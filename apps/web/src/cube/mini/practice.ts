@@ -45,7 +45,7 @@ function defaultStorage(): StorageLike | null {
 export interface MenuStage {
   id: string;
   title: string;
-  /** 묶음 이름(「초보자」·「CFOP」) */
+  /** 묶음 이름(「처음 맞추기」·「CFOP」) */
   group: string;
 }
 

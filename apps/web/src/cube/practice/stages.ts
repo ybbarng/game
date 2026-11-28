@@ -124,7 +124,8 @@ export const PRACTICE_STAGES: PracticeStage[] = [
 export const PRACTICE_METHODS: PracticeMethod[] = ["beginner", "cfop", "zz"];
 
 export const METHOD_TITLE: Record<PracticeMethod, string> = {
-  beginner: "초보자",
+  // 해법 카드 이름과 같게(2026-11-29 HQ, docs/47 16-41)
+  beginner: "처음 맞추기",
   cfop: "CFOP",
   zz: "ZZ",
 };

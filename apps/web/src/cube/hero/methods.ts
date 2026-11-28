@@ -35,7 +35,10 @@ export interface HeroMethodDef {
   /** 저장값(크기를 앞에 붙여 겹치지 않게) */
   id: string;
   size: HeroSize;
-  /** 설정·꼬리표에 보이는 이름 */
+  /**
+   * 설정·꼬리표에 보이는 이름: 해법 공식 이름 「<해법 카드 이름> 해법」(별칭 없음, 크기는 시연 큐브로 보여 붙이지
+   * 않는다). 걷는 단계가 같은 카드의 이름을 쓴다(2026-11-29 HQ, docs/47 16-41). 점검: `hero-names.test.ts`
+   */
   label: string;
   /**
    * `first`: 첫 면 색(0 흰 · 1 빨강 · 2 초록 · 3 노랑 · 4 주황 · 5 파랑).
@@ -66,7 +69,8 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "2-beginner",
     size: 2,
-    label: "초보자 해법",
+    // 첫 층 → 코너 자리 → 코너 방향: 2×2 「3×3을 아는 사람」 카드의 단계(배우기 그 강의와 같은 길)
+    label: "3×3을 아는 사람 해법",
     solve: async (s) => (await ai()).solveBeginner2(s, TAUGHT),
     view: { up: ["first-layer"] },
     first: WHITE,
@@ -74,7 +78,8 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "2-algs",
     size: 2,
-    label: "공식 해법",
+    // 첫 층 → 윗면 → 위 층 자리: 2×2 「처음 맞추기」 카드의 단계(윗면·위 층 자리를 공식 하나씩으로)
+    label: "처음 맞추기 해법",
     solve: async (s, first, until) =>
       (await ai()).solveIntermediate2(s, { first, until }),
     view: {},
@@ -83,7 +88,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "3-beginner",
     size: 3,
-    label: "초보자 해법",
+    label: "처음 맞추기 해법",
     solve: async (s) => (await ai()).solveBeginner3(s, TAUGHT),
     // 흰 십자는 넣을 자리를 y로 앞에 가져와 앞면으로 올리는 모습을 그대로 보인다
     // 조각마다 「큐브 돌리기 → 반대 면(D) → 공식」 사이를 쉬어 보인다
@@ -98,7 +103,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "3-cfop",
     size: 3,
-    label: "프리드리히",
+    label: "CFOP 해법",
     solve: async (s, first, until) =>
       (await ai()).solveCfop(s, { first, until }),
     view: { ...CROSS_VIEW, search: true },
@@ -107,7 +112,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "3-roux",
     size: 3,
-    label: "루",
+    label: "루 해법",
     solve: async (s, first, until) =>
       (await ai()).solveRoux(s, { first, until }),
     // 첫 블록은 왼쪽 아래라 카메라(위-앞-오른쪽)에서 가려진다: y2로 돌려 오른쪽에 보이고 되돌린다
@@ -117,7 +122,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "3-zz",
     size: 3,
-    label: "ZZ",
+    label: "ZZ 해법",
     solve: async (s, first, until) => (await ai()).solveZZ(s, { first, until }),
     // 왼쪽 블록도 같은 까닭으로 y2
     view: { mirror: ["zz-left"] },
@@ -127,7 +132,8 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
     {
       id: `${size}-beginner`,
       size,
-      label: "축소법(초보자)",
+      // 「축소법」 카드, 괄호는 「3×3처럼」 뒤에 쓰는 3×3 해법(카드 이름)
+      label: "축소법(처음 맞추기) 해법",
       solve: async (s) =>
         (await ai()).solveHuman("beginner", size, s, undefined, TAUGHT),
       view: TAUGHT_VIEW,
@@ -136,7 +142,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
     {
       id: `${size}-cfop`,
       size,
-      label: "축소법(프리드리히)",
+      label: "축소법(CFOP) 해법",
       solve: async (s, first, until) =>
         (await ai()).solveHuman("advanced", size, s, undefined, {
           first,
@@ -152,7 +158,7 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
           {
             id: "4-yau",
             size,
-            label: "야우",
+            label: "야우 해법",
             solve: async (s: PuzzleState, first: number, until?: StageName) =>
               (await yau()).solveYauHuman(s, first, until),
             view: TAUGHT_VIEW,

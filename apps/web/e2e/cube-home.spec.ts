@@ -442,7 +442,9 @@ test(
     ).toHaveAttribute("aria-pressed", "true");
     await expect(hero.locator("[data-hero-method='4-cfop']")).toBeVisible();
     // 4×4에는 야우도 있다(4×4만)
-    await expect(hero.locator("[data-hero-method='4-yau']")).toHaveText("야우");
+    await expect(hero.locator("[data-hero-method='4-yau']")).toHaveText(
+      "야우 해법",
+    );
     // 6×6·7×7도(Cubie 홈 시연과 같은 해법 표)
     await page.goto("/cube");
     await pickSize(page, "[data-cube-home-size]", 7);
@@ -506,14 +508,22 @@ test(
     test.setTimeout(600_000);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const cases = [
-      { size: 3, method: "3-beginner", label: /초보자 해법 · 흰 십자/ },
-      { size: 4, method: "4-cfop", label: /축소법\(프리드리히\) · \S+ 십자/ },
-      { size: 4, method: "4-yau", label: /야우 · \S+ 십자 셋/ },
-      { size: 5, method: "5-beginner", label: /축소법\(초보자\) · 흰 십자/ },
+      { size: 3, method: "3-beginner", label: /처음 맞추기 해법 · 흰 십자/ },
+      {
+        size: 4,
+        method: "4-cfop",
+        label: /축소법\(CFOP\) 해법 · \S+ 십자/,
+      },
+      { size: 4, method: "4-yau", label: /야우 해법 · \S+ 십자 셋/ },
+      {
+        size: 5,
+        method: "5-beginner",
+        label: /축소법\(처음 맞추기\) 해법 · 흰 십자/,
+      },
       {
         size: 7,
         method: "7-beginner",
-        label: /축소법\(초보자\) · 나머지 센터/,
+        label: /축소법\(처음 맞추기\) 해법 · 나머지 센터/,
       },
     ];
     for (const c of cases) {

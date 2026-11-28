@@ -5,7 +5,7 @@
 ///   창과 키(창 ▸·키 배치·색…·단축키 보기) / 문제 해결과 앱(다시 불러오기·업데이트 확인…·끝내기)
 /// - 「창」 하위 메뉴: 창 크기 넷 / 화면 옮기기(모니터 둘 이상) · 거울 / 자리 처음으로.
 ///   거울은 창에 무엇을 그릴지 정하는 보기 설정이고 창이 작으면 접히므로 창 크기 옆에 둔다.
-/// - 「공식 연습」 하위 메뉴(docs/47 16-11): 묶음(초보자·CFOP)마다 이름 줄과 단계 / 보고 치기 / 연습 끝내기.
+/// - 「공식 연습」 하위 메뉴(docs/47 16-11): 묶음(처음 맞추기·CFOP)마다 이름 줄과 단계 / 보고 치기 / 연습 끝내기.
 /// - 「상황 놓기」 하위 메뉴(docs/47 16-24): 묶음(2단계 OLL·2단계 PLL·OLL·PLL) ▸ 상황(모양 묶음 사이에 구분선).
 public enum MenuEntry: Equatable, Sendable {
   case separator
@@ -168,7 +168,7 @@ public enum MenuLayout {
 public struct PracticeStageItem: Equatable, Sendable {
   public let id: String
   public let title: String
-  /// 묶음 이름(「초보자」·「CFOP」)
+  /// 묶음 이름(「처음 맞추기」·「CFOP」)
   public let group: String
 
   public init(id: String, title: String, group: String) {
