@@ -208,14 +208,17 @@ export function CardsView({
   ctx,
   onOpen,
   aside,
+  id,
 }: {
   ctx: MapCtx;
   onOpen: (m: MapMethod) => void;
   /** 「공식 n개 · n수」 옆에 둘 값(강 진도 숫자) */
   aside?: (m: MapMethod) => ReactNode;
+  /** 「다른 해법」 단추가 가리키는 id(`aria-controls`) */
+  id?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3" data-map-cards>
+    <div id={id} className="flex flex-col gap-3" data-map-cards>
       {ctx.methods.map((m) => (
         // 띠(목록)를 품으려고 단추 대신 링크로 둔다(주소는 해법 화면, 누르면 이 페이지 안에서 바꾼다)
         <a

@@ -104,10 +104,36 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(bld).toContainText("블라인드(올드 포흐만)");
   await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
   await expect(bld.locator("[data-card-strip]")).toHaveCount(0);
-  // 접은 해법은 「다른 해법」으로 펼친다
-  await page.locator("[data-more-methods]").click();
-  await expect(page.locator('[data-card="zz-zbll"]')).toBeVisible();
+  // 접은 해법은 「다른 해법」으로 펼친다. 켜고 끄는 스위치가 아니라 펴고 접는 단추(aria-expanded, 고정 규칙 3절)
+  const more = page.locator("[data-more-methods]");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).not.toHaveAttribute("aria-pressed", /.*/);
+  await expect(page.locator('[data-card="zz-zbll"]')).toHaveCount(0);
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  const controls = await more.getAttribute("aria-controls");
+  await expect(
+    page.locator(`[id="${controls}"] [data-card="zz-zbll"]`),
+  ).toBeVisible();
   await expect(page).toHaveURL(/more=1/);
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator('[data-card="zz-zbll"]')).toHaveCount(0);
+
+  // 전체 보기(지도)의 「다른 해법」도 같은 펴고 접는 단추: 펼치면 칩 줄에 접어 둔 해법 칩
+  await page.goto("/cube/methods?view=map");
+  const mapMore = page.getByRole("button", { name: "다른 해법" });
+  await expect(mapMore).toHaveAttribute("aria-expanded", "false");
+  const chips = page.locator(
+    `[id="${await mapMore.getAttribute("aria-controls")}"]`,
+  );
+  await expect(chips).toHaveAttribute("data-map-methods", "");
+  const before = await chips.locator("button").count();
+  await mapMore.click();
+  await expect(mapMore).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(() => chips.locator("button").count())
+    .toBeGreaterThan(before);
 });
 
 test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법의 강의를 보고, 단원 없는 걸음은 누를 수 없고, ← 해법 목록으로 돌아온다", async ({
