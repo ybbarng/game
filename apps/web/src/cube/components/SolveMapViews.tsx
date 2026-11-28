@@ -21,6 +21,7 @@ import {
   type CubeSize,
   edgeById,
   FINISH_METHODS,
+  LAST_LAYER_NODES,
   MAP_METHODS,
   type MapEdge,
   type MapMethod,
@@ -651,6 +652,72 @@ function mapGeometry(
   return out as Geometry;
 }
 
+/** 띠 안 여백 */
+const BAND_PAD = 14;
+/** 띠 이름(「마지막 층」)이 놓이는 위쪽 여백 */
+const BAND_HEAD = 18;
+/** 띠 밖 지점·꼬리표와 띠 사이 */
+const BAND_GAP = 10;
+
+/**
+ * 3×3 지도 「마지막 층」 띠의 자리(2026-11-29 HQ, docs/47 16-40): 「아래 두 층」부터 「다 맞음」까지의 지점
+ * (`LAST_LAYER_NODES`)과 그 사이 걸음 꼬리표를 감싸고, 띠 밖 지점·꼬리표(루 노선 등)와 옆으로 겹치면 그쪽 가장자리를
+ * 줄인다. 「아래 두 층」이 없는 지도(큰 큐브)는 띠가 없다
+ */
+type Band = { l: number; t: number; r: number; b: number };
+
+function lastLayerBand(
+  layout: Layout,
+  geo: Geometry["geo"],
+  sizeOf: (e: MapEdge) => { w: number; h: number },
+): Band | null {
+  if (!layout.pos.has("f2l")) return null;
+  type Rect = { l: number; t: number; r: number; b: number };
+  const nodeRect = (p: Pt): Rect => ({
+    l: p.x - BOX_W / 2,
+    r: p.x + BOX_W / 2,
+    t: p.y,
+    b: p.y + layout.nodeH,
+  });
+  const labelRect = (g: Geometry["geo"][number]): Rect => {
+    const s = sizeOf(g.e);
+    return {
+      l: g.label.x - s.w / 2,
+      r: g.label.x + s.w / 2,
+      t: g.label.y - s.h / 2,
+      b: g.label.y + s.h / 2,
+    };
+  };
+  const inside: Rect[] = [];
+  const outside: Rect[] = [];
+  for (const [id, p] of layout.pos)
+    (LAST_LAYER_NODES.has(id) ? inside : outside).push(nodeRect(p));
+  for (const g of geo) {
+    if (LAST_LAYER_NODES.has(g.e.from) && LAST_LAYER_NODES.has(g.e.to))
+      inside.push(labelRect(g));
+    // 띠 안 지점으로 들어오는 걸음(루 「LSE 가운데 줄」 → 다 맞음 등)은 선이 띠를 지나야 하니 그 꼬리표로 띠를 줄이지
+    // 않는다(줄이면 「다 맞음」 왼쪽 줄 전체가 띠 밖으로 밀렸다)
+    else if (!LAST_LAYER_NODES.has(g.e.to)) outside.push(labelRect(g));
+  }
+  const band = {
+    l: Math.min(...inside.map((x) => x.l)) - BAND_PAD,
+    r: Math.max(...inside.map((x) => x.r)) + BAND_PAD,
+    t: Math.min(...inside.map((x) => x.t)) - BAND_PAD - BAND_HEAD,
+    b: Math.max(...inside.map((x) => x.b)) + BAND_PAD,
+  };
+  const mid = (band.l + band.r) / 2;
+  for (const o of outside) {
+    if (o.t >= band.b || o.b <= band.t) continue;
+    if (o.r <= band.l || o.l >= band.r) continue;
+    // 위로 걸치는 것(아래 두 층으로 들어오는 꼬리표)은 위 끝을, 옆에 있는 것은 그쪽 끝을 줄인다
+    if (o.b <= Math.min(...inside.map((x) => x.t)))
+      band.t = Math.max(band.t, o.b + BAND_GAP);
+    else if ((o.l + o.r) / 2 >= mid) band.r = Math.min(band.r, o.l - BAND_GAP);
+    else band.l = Math.max(band.l, o.r + BAND_GAP);
+  }
+  return band;
+}
+
 /** 지도 자리: 보이는 해법(`more`)과 꼬리표에 들 기록(공식 연습·혼자 맞추기)이 바뀔 때만 다시 센다 */
 function useGeometry(ctx: MapCtx): Geometry {
   const { methods, train, solo } = ctx;
@@ -827,6 +894,12 @@ function parallelOffset(e: MapEdge, edges: MapEdge[]): number {
 
 export function MapView({ ctx }: { ctx: MapCtx }) {
   const { layout, geo } = useGeometry(ctx);
+  const { methods, train, solo } = ctx;
+  const band = useMemo(
+    () =>
+      lastLayerBand(layout, geo, (e) => labelSize(e, { methods, train, solo })),
+    [layout, geo, methods, train, solo],
+  );
   const edges = geo.map((g) => g.e);
   const selectedEdges = new Set(ctx.selected.flatMap((m) => m.edges));
   const selectedNodes = new Set(ctx.selected.flatMap(methodNodes));
@@ -880,6 +953,19 @@ export function MapView({ ctx }: { ctx: MapCtx }) {
 
   const mini = (
     <svg width={width} height={height} aria-hidden>
+      {/* 「마지막 층」 띠도 옅게(어디가 마지막 층인지 미니맵에서도 찾게) */}
+      {band && (
+        <rect
+          x={band.l}
+          y={band.t}
+          width={band.r - band.l}
+          height={band.b - band.t}
+          rx={24}
+          fill="#fff"
+          fillOpacity={0.07}
+          data-map-mini-band
+        />
+      )}
       {panel && (
         <rect
           x={panel.x}
@@ -934,6 +1020,7 @@ export function MapView({ ctx }: { ctx: MapCtx }) {
         geo={geo}
         selectedEdges={selectedEdges}
         selectedNodes={selectedNodes}
+        band={band}
       />
       {panel && (
         <>
@@ -973,9 +1060,12 @@ function MapLayer({
   geo,
   selectedEdges,
   selectedNodes,
+  band,
 }: {
   ctx: MapCtx;
   layout: Layout;
+  /** 「마지막 층」 띠 자리(`lastLayerBand`, 없으면 띠를 그리지 않는다) */
+  band: Band | null;
   /** 걸음마다 꺾은선과 꼬리표 자리(`mapGeometry`가 지점 자리와 함께 정함) */
   geo: Geometry["geo"];
   selectedEdges: Set<string>;
@@ -988,6 +1078,26 @@ function MapLayer({
       className="relative"
       style={{ width: layout.width, height: layout.height }}
     >
+      {/* 「마지막 층」 띠: 맨 뒤 층(선·꼬리표·지점보다 먼저 그려 그 아래에 깔린다), 이름은 띠 안 왼쪽 위에 작게 */}
+      {band && (
+        <div
+          className="pointer-events-none absolute rounded-2xl bg-white/[0.035] ring-1 ring-white/[0.06]"
+          style={{
+            left: band.l,
+            top: band.t,
+            width: band.r - band.l,
+            height: band.b - band.t,
+          }}
+          data-map-band="last-layer"
+        >
+          <span
+            className="absolute top-1.5 left-3 text-[11px] text-white/40 leading-none"
+            data-map-band-name
+          >
+            마지막 층
+          </span>
+        </div>
+      )}
       <svg
         className="absolute inset-0"
         width={layout.width}

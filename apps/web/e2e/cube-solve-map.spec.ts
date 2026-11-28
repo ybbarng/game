@@ -913,3 +913,110 @@ test("휴대폰 폭(320·375·390·430)과 PC에서 카드·지도는 넘치거�
     ).toEqual([]);
   }
 });
+
+test("전체 보기 3×3: 「마지막 층」 띠는 아래 두 층부터 다 맞음까지를 맨 뒤에 묶고, 위쪽 지점과 루 노선은 띠 밖이며, 옮기고 확대해도 함께 움직인다", async ({
+  page,
+}) => {
+  // 2026-11-29 HQ, docs/47 16-40
+  await page.goto("/cube/methods?view=map&sel=beginner,two-look,roux");
+  const band = page.locator('[data-map-band="last-layer"]');
+  await expect(band).toBeVisible();
+  // 이름 하나뿐(덧붙임 문구 없음)
+  await expect(band).toHaveText("마지막 층");
+  await expect(band.locator("[data-map-band-name]")).toHaveText("마지막 층");
+  // 미니맵에도 옅게
+  await expect(page.locator("[data-map-mini-band]")).toHaveCount(1);
+  // 맨 뒤 층: 지도 층의 첫 자식이라 선(svg)·꼬리표·지점보다 먼저 그려진다
+  expect(
+    await band.evaluate((el) => el.parentElement?.firstElementChild === el),
+  ).toBe(true);
+
+  type R = { x: number; y: number; width: number; height: number };
+  const box = async (sel: string) =>
+    (await page.locator(sel).boundingBox()) as R;
+  const contains = (o: R, i: R) =>
+    i.x >= o.x &&
+    i.y >= o.y &&
+    i.x + i.width <= o.x + o.width &&
+    i.y + i.height <= o.y + o.height;
+  const apart = (a: R, b: R) =>
+    a.x + a.width <= b.x ||
+    b.x + b.width <= a.x ||
+    a.y + a.height <= b.y ||
+    b.y + b.height <= a.y;
+  const IN = ["f2l", "yellow-cross", "oll", "pll-corners", "solved"];
+  const OUT = [
+    "first-layer",
+    "roux-fb",
+    "roux-sb",
+    "roux-co",
+    "cmll",
+    "lse-eo",
+    "lse-ulur",
+  ];
+  const check = async (when: string) => {
+    const b = await box('[data-map-band="last-layer"]');
+    for (const id of IN)
+      expect(
+        contains(b, await box(`[data-node="${id}"]`)),
+        `${when} ${id}`,
+      ).toBe(true);
+    for (const id of OUT)
+      expect(apart(b, await box(`[data-node="${id}"]`)), `${when} ${id}`).toBe(
+        true,
+      );
+    // 「아래 두 층」 위쪽 지점(첫 층)은 띠 위 끝보다 위에 있다
+    const first = await box('[data-node="first-layer"]');
+    expect(first.y + first.height, when).toBeLessThanOrEqual(b.y);
+    return b;
+  };
+  const start = await check("처음");
+
+  // 확대하면 띠도 같은 배율로 커지고 지점을 그대로 묶는다
+  const zoom = page.locator("[data-map-content]");
+  const k0 = Number(await zoom.getAttribute("data-map-zoom"));
+  await page.getByRole("button", { name: "크게" }).click();
+  await expect(zoom).not.toHaveAttribute("data-map-zoom", k0.toFixed(2));
+  const k1 = Number(await zoom.getAttribute("data-map-zoom"));
+  const zoomed = await check("확대");
+  expect(zoomed.width / start.width).toBeCloseTo(k1 / k0, 1);
+
+  // 끌어 옮기면 띠도 지점과 같이 옮겨 간다
+  const f2l0 = await box('[data-node="f2l"]');
+  const frame = (await box('[data-solve-map="map"]')) as R;
+  const sx = frame.x + frame.width / 2;
+  const sy = frame.y + frame.height / 2;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx - 60, sy - 80, { steps: 6 });
+  await page.mouse.up();
+  const f2l1 = await box('[data-node="f2l"]');
+  expect(f2l1.y).toBeLessThan(f2l0.y);
+  const moved = await check("옮김");
+  expect(moved.x - zoomed.x).toBeCloseTo(f2l1.x - f2l0.x, 0);
+  expect(moved.y - zoomed.y).toBeCloseTo(f2l1.y - f2l0.y, 0);
+});
+
+test("전체 보기: 큰 큐브 지도(펼친 칸 포함)와 2×2 지도에는 「마지막 층」 띠가 없고, 4×4에서 들른 3×3 지도에는 있다", async ({
+  page,
+}) => {
+  for (const [n, q, count] of [
+    [2, "", 0],
+    [4, "", 0],
+    [4, "&sel=444-reduction&x=beginner", 0],
+    [5, "", 0],
+    [3, "&sel=cfop&from=4", 1],
+  ] as const) {
+    await page.addInitScript((size) => {
+      localStorage.setItem("cube.size.v1", JSON.stringify({ v: 1, n: size }));
+    }, n);
+    await page.goto(`/cube/methods?view=map${q}`);
+    await expect(page.locator("[data-node]").first()).toBeVisible();
+    await expect(page.locator("[data-map-band]"), `${n}${q}`).toHaveCount(
+      count,
+    );
+    await expect(page.locator("[data-map-mini-band]"), `${n}${q}`).toHaveCount(
+      count,
+    );
+  }
+});

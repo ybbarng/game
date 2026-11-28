@@ -1351,6 +1351,21 @@ export function methodNodes(m: MapMethod): MapNodeId[] {
 }
 
 /**
+ * 3×3 지도의 「마지막 층」 옅은 배경 띠가 묶는 지점: 루를 뺀 3×3 해법이 「아래 두 층」부터 「다 맞음」까지 지나는
+ * 지점(2026-11-29 HQ, docs/47 16-40). 루는 아래 두 층을 거치지 않고 따로 가는 노선이라 띠 밖이다. ZZ·페트루스는
+ * 아래 두 층 대신 노란 십자로 들어오지만 그 뒤 지점은 이미 다른 해법이 지나 띠에 든다
+ */
+export const LAST_LAYER_NODES: ReadonlySet<MapNodeId> = new Set(
+  MAP_METHODS.filter((m) => (m.size ?? 3) === 3 && m.id !== "roux").flatMap(
+    (m) => {
+      const ns = methodNodes(m);
+      const i = ns.indexOf("f2l");
+      return i < 0 ? [] : ns.slice(i);
+    },
+  ),
+);
+
+/**
  * 해법 하나에서 길마다 새로 배우는 공식 수(앞 길에서 배운 공식은 다시 세지 않는다). 셀 자료가 없는 길은 null
  */
 export interface MethodStage {
