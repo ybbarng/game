@@ -54,6 +54,7 @@ import {
   METHOD_COLOR,
   nodeHref,
   parityMeasure,
+  pinchView,
   seconds,
   visibleEdges,
   visibleNodes,
@@ -1356,18 +1357,64 @@ function MapFrame({
   }, [fitKey]);
 
   // 휠·트랙패드(Figma 방식): Ctrl·⌘ + 휠과 오므리기는 가리킨 자리를 두고 줌, 그 밖은 옮기기(`wheelView`).
-  // 페이지 스크롤·브라우저 페이지 확대와 싸우지 않게 지도 위 휠은 모두 막는다
+  // 페이지 스크롤·브라우저 페이지 확대와 싸우지 않게 지도 위 휠은 모두 막는다.
+  // 맥 Safari 오므리기는 휠이 아니라 제스처 사건으로 온다(`pinchView`). 막지 않으면 페이지가 확대된다
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    // 오므리는 중이면 앞 사건의 모인 배율, 아니면 null
+    let gesture: number | null = null;
+    const at = (ev: { clientX?: number; clientY?: number }) => {
+      const r = el.getBoundingClientRect();
+      return Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)
+        ? {
+            x: (ev.clientX as number) - r.left,
+            y: (ev.clientY as number) - r.top,
+          }
+        : { x: r.width / 2, y: r.height / 2 };
+    };
     const onWheel = (ev: WheelEvent) => {
       ev.preventDefault();
+      // 같은 오므리기를 제스처와 Ctrl 휠로 함께 주는 브라우저에서 두 번 줌하지 않는다
+      if (gesture !== null && ev.ctrlKey) return;
       const r = el.getBoundingClientRect();
       const p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
       setView((v) => wheelView(v, ev, p, r.height));
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    type Gesture = Event & {
+      scale?: number;
+      clientX?: number;
+      clientY?: number;
+    };
+    const onGestureStart = (ev: Event) => {
+      ev.preventDefault();
+      gesture = 1;
+    };
+    const onGestureChange = (ev: Event) => {
+      ev.preventDefault();
+      const g = ev as Gesture;
+      const scale = g.scale;
+      if (typeof scale !== "number") return;
+      const ratio = scale / (gesture ?? 1);
+      gesture = scale;
+      const p = at(g);
+      setView((v) => pinchView(v, ratio, p));
+    };
+    const onGestureEnd = (ev: Event) => {
+      ev.preventDefault();
+      gesture = null;
+    };
+    const opts = { passive: false } as const;
+    el.addEventListener("wheel", onWheel, opts);
+    el.addEventListener("gesturestart", onGestureStart, opts);
+    el.addEventListener("gesturechange", onGestureChange, opts);
+    el.addEventListener("gestureend", onGestureEnd, opts);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGestureStart);
+      el.removeEventListener("gesturechange", onGestureChange);
+      el.removeEventListener("gestureend", onGestureEnd);
+    };
   }, [setView]);
 
   const local = (ev: ReactPointerEvent): Pt => {

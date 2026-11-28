@@ -460,6 +460,65 @@ test("전체 보기: 휠·두 손가락 밀기는 지도를 옮기고(Shift는 �
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+/**
+ * 맥 Safari 트랙패드 오므리기처럼 지도 틀 가운데에 제스처 사건(`gesturestart`·`gesturechange`·`gestureend`)을 보낸다.
+ * 시험 브라우저(Chrome)는 이 사건을 만들지 않아 같은 이름·값(`scale`, 모인 배율)의 사건을 직접 보낸다.
+ * 사건마다 막혔는지(`defaultPrevented`)를 돌려준다
+ */
+async function sendGesture(page: Page, type: string, scale: number) {
+  return page.locator("[data-map-frame]").evaluate(
+    (el, [t, s]) => {
+      const r = el.getBoundingClientRect();
+      const ev = new Event(t as string, { bubbles: true, cancelable: true });
+      Object.assign(ev, {
+        scale: s,
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      });
+      el.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    },
+    [type, scale] as const,
+  );
+}
+
+test("전체 보기: 맥 Safari 오므리기(제스처 사건)는 페이지 확대를 막고 가리킨 자리를 두고 줌하며, 그동안 오는 Ctrl 휠로 두 번 줌하지 않는다", {
+  tag: ONLY_DESKTOP,
+}, async ({ page }) => {
+  await page.goto("/cube/methods?view=map&sel=beginner&more=1");
+  const frame = page.locator("[data-map-frame]");
+  await expect(frame).toBeVisible();
+  await expect.poll(() => mapView(page)).not.toBeNull();
+  const start = await mapView(page);
+  if (!start) throw new Error("지도 보기 없음");
+
+  expect(await sendGesture(page, "gesturestart", 1)).toBe(true);
+  expect(await sendGesture(page, "gesturechange", 1.2)).toBe(true);
+  await expect
+    .poll(async () => (await mapView(page))?.k.toFixed(3))
+    .toBe((start.k * 1.2).toFixed(3));
+  // 같은 오므리기를 Ctrl 휠로도 주는 브라우저: 오므리는 동안 Ctrl 휠은 배율을 바꾸지 않는다
+  const box = await frame.boundingBox();
+  if (!box) throw new Error("지도 틀 없음");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -20);
+  await page.keyboard.up("Control");
+  // 모인 배율 1.2 → 1.44: 이번 사건은 1.2배만 더한다
+  expect(await sendGesture(page, "gesturechange", 1.44)).toBe(true);
+  await expect
+    .poll(async () => (await mapView(page))?.k.toFixed(3))
+    .toBe((start.k * 1.44).toFixed(3));
+  expect(await sendGesture(page, "gestureend", 1.44)).toBe(true);
+  // 오므리기가 끝나면 Ctrl 휠은 다시 줌한다
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -20);
+  await page.keyboard.up("Control");
+  await expect
+    .poll(async () => (await mapView(page))?.k ?? 0)
+    .toBeGreaterThan(start.k * 1.44 + 0.01);
+});
+
 /** 견본 기록: 초보자 흰 십자 강 둘(안전한 회전·흰 십자)의 진도 */
 const CROSS_SCENES = {
   없음: null,

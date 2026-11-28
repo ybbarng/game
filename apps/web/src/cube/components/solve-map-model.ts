@@ -245,15 +245,7 @@ export function wheelView(
   const unit = ev.deltaMode === 1 ? LINE_PX : ev.deltaMode === 2 ? pageH : 1;
   let dx = ev.deltaX * unit;
   let dy = ev.deltaY * unit;
-  if (ev.ctrlKey || ev.metaKey) {
-    const step = Math.max(-MAX_ZOOM_STEP, Math.min(MAX_ZOOM_STEP, -dy * 0.01));
-    const k = clampK(v.k * Math.exp(step));
-    return {
-      k,
-      x: p.x - ((p.x - v.x) / v.k) * k,
-      y: p.y - ((p.y - v.y) / v.k) * k,
-    };
-  }
+  if (ev.ctrlKey || ev.metaKey) return zoomAt(v, -dy * 0.01, p);
   // Shift + 마우스 휠: 브라우저가 이미 가로(deltaX)로 바꿔 주지 않았으면 세로 밀기를 가로로
   if (ev.shiftKey && dx === 0) {
     dx = dy;
@@ -263,7 +255,36 @@ export function wheelView(
 }
 
 /**
- * 보기를 지도 범위 안으로:지도가 틀보다 넓으면 지도 끝이 틀 끝을 넘어 들어오지 않게(지도 밖 빈칸이 보이지 않게),
+ * 맥 Safari 트랙패드 오므리기(2026-11-29). Safari는 오므리기를 Ctrl 휠이 아니라 `gesturestart`·`gesturechange`·
+ * `gestureend`로 주고, `scale`은 오므리기를 시작한 뒤 모인 배율이다. 앞 사건 뒤 배율 비(`ratio` = 이번 scale ÷ 앞
+ * scale)만큼 가리킨 자리를 두고 줌한다. 한 번 상한은 휠과 같다
+ */
+export function pinchView(
+  v: FrameView,
+  ratio: number,
+  p: { x: number; y: number },
+): FrameView {
+  if (!(ratio > 0) || !Number.isFinite(ratio)) return v;
+  return zoomAt(v, Math.log(ratio), p);
+}
+
+/** 가리킨 자리 `p`를 그대로 두고 배율을 e^step배(한 번에 ±`MAX_ZOOM_STEP`까지) */
+function zoomAt(
+  v: FrameView,
+  step: number,
+  p: { x: number; y: number },
+): FrameView {
+  const s = Math.max(-MAX_ZOOM_STEP, Math.min(MAX_ZOOM_STEP, step));
+  const k = clampK(v.k * Math.exp(s));
+  return {
+    k,
+    x: p.x - ((p.x - v.x) / v.k) * k,
+    y: p.y - ((p.y - v.y) / v.k) * k,
+  };
+}
+
+/**
+ * 보기를 지도 범위 안으로: 지도가 틀보다 넓으면 지도 끝이 틀 끝을 넘어 들어오지 않게(지도 밖 빈칸이 보이지 않게),
  * 좁으면 가운데에 둔다(전체 보기). `w`·`h`는 틀 크기, `width`·`height`는 지도 크기(배율 1)
  */
 export function clampView(
