@@ -36,7 +36,7 @@ import { detours, METHOD_COLOR, methodTotals } from "./solve-map-model";
 /**
  * 해법 화면 머리에서 이름과 별칭을 합친 어림 폭(한글 한 글자 1, 영문·숫자·빈칸·괄호 0.6)이 이보다 넓으면 휴대폰
  * 폭(400px 아래)에서 별칭을 숨긴다. 「처음 맞추기(코너 방향 먼저) 신광사 해법」 19.6은 넘고(360에서 이 맥 여유 20%),
- * 「마지막 층을 공식으로 2단계 OLL·PLL」 18은 넘지 않는다(360에서 28%)
+ * 「CFOP 프리드리히 해법」은 넘지 않는다
  */
 const LONG_HEAD = 19;
 const headWidth = (s: string) =>

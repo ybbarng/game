@@ -233,7 +233,7 @@ describe("CFOP F2L 짝", () => {
   });
 });
 
-describe("마지막 층을 공식으로: 첫 단원 그림", () => {
+describe("2단계 OLL·PLL: 첫 강 그림", () => {
   it("아래 두 층은 맞고 위 층은 흐트러졌으며, 가로줄 → 수네 → T퍼뮤 → Ua퍼뮤로 걸음마다 그 걸음의 목표가 된다", () => {
     const intro = lessonOf("333-2look-intro");
     let s = stateOf(step(intro, "quiz", 0));
@@ -247,7 +247,7 @@ describe("마지막 층을 공식으로: 첫 단원 그림", () => {
   });
 });
 
-describe("마지막 층을 공식으로: 모양 16가지 개괄", () => {
+describe("2단계 OLL·PLL: 모양 16가지 개괄", () => {
   it("걸음마다 3·7·2·4가지, 모두 그 걸음 전 모양이고 그 공식을 치면 그 걸음의 목표가 된다", () => {
     const goals = ["yellow-cross", "oll", "yellow-corners", "solved"] as const;
     expect(TWO_LOOK_GROUPS.map((g) => g.cases.length)).toEqual([3, 7, 2, 4]);

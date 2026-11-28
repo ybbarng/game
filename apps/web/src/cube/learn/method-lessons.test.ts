@@ -64,6 +64,13 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       [["first-corners"], ["333-first-corners-up"]],
       [["second-layer"], ["333-second-layer"]],
     ]);
+    // 마지막 층 네 걸음은 걸음마다 강 하나(docs/47 16-41)
+    expect(shape("two-look").slice(3)).toEqual([
+      [["two-look-cross"], ["333-2look-cross"]],
+      [["two-look-face"], ["333-2look-face"]],
+      [["two-look-corners"], ["333-2look-corners"]],
+      [["two-look-edges"], ["333-2look-edges"]],
+    ]);
     // 강이 없는 단계(페트루스 F2L 마무리)는 강 없이 줄만
     expect(shape("petrus")).toContainEqual([["petrus-f2l"], []]);
   });
