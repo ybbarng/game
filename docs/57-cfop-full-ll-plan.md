@@ -103,8 +103,6 @@ CFOP 해법 카드 띠는 십자 → F2L → OLL → PLL이다(`solve-map.ts` `c
 - OLL 2(사이트 대표 `r U r' U2 r U2 R' U2 R U' r'`, CubeSkills·2단계 점 공식 `F (R U R' U') F' f (R U R' U') f'`는 사이트 대안), OLL 3·4(사이트 대표는 `r'`·`M` 공식, CubeSkills 제안·사이트 대안은 `f (R U R' U') f'` + `U'`/`U` + `F (R U R' U') F'`), OLL 17(CubeSkills 제안은 사이트 대안 `R U R' U R' F R F' U2 R' F R F'`), OLL 51(사이트 `F U R U' R' U R U' R' F'`, CubeSkills `f (R U R' U') (R U R' U') f'`), OLL 44(사이트 대표 `F U R U' R' F'`, 2단계 ㄱ자 공식 `f R U R' U' f'`가 CubeSkills 제안).
 - 그 밖에 사이트와 CubeSkills가 다른 곳(구현 때 위 기준으로 하나씩 본다): OLL 11·13·18·19·20·30·32·36·43·47·52·53·54, PLL Ua·Ub(사이트 대표는 M 공식, CubeSkills는 R·U 공식, 2단계에서 M 공식으로 배웠으니 그대로가 기본)·Z·H(같은 수, 덩어리 괄호만 다름)·Rb·Gb·Gd.
 - 이 대조는 눈으로 한 것이라 구현 첫 걸음에서 엔진으로 다시 한다(같은 공식을 돌려 쥔 것인지, 윗면 돌리기까지 그 경우를 푸는지). 공식이 맞는지는 지금도 `oll.test.ts`·`pll.test.ts`가 본다.
-- `algs-oll.ts`·`algs-pll.ts` 머리 주석은 「번호·묶음은 기억으로 옮겼고 바깥 자료와 대조하지 못했다(2026-11-04)」다. 이번 대조로 번호와 묶음이 CubeSkills 표와 같음을 확인했으니(번개 나눔만 다름), 구현 때 주석을 출처와 함께 고친다.
-
 ## 5. Cubie 앱 영향
 
 - 앱 「공식 연습」 자료(`native/cube-core/src/practice_data.rs`)는 사이트 `practice/stages.ts`에서 만든 파일이고, 상황 id·이름·`group`·`algs`·고를 공식(`choices`)을 담는다. CI `native-parity`가 `learn/alg-sets.ts`·`cube/practice/`·`algs/candidates*.ts`를 본다.
