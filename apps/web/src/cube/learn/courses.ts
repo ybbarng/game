@@ -155,7 +155,7 @@ export const METHOD_COURSES: Course[] = [
   }),
   withFinale(staged(TWO_LOOK_LL), {
     rule: "random-cross",
-    stages: ["아래 두 층", "OLL(방향)", "PLL(자리)"],
+    stages: ["아래 두 층", "노란 십자", "노란 면", "코너 자리", "엣지 자리"],
     elsewhere: "아래 두 층은 3×3 처음 맞추기 강의에 있어요.",
   }),
   withFinale(staged(CFOP_INTRO), {

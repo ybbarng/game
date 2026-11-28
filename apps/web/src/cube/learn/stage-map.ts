@@ -103,7 +103,8 @@ function twoLookDemoMoves(scramble: string): string[] {
   }
   const ll = solveTwoLook(s);
   const text = (xs: string[]) => xs.filter(Boolean).join(" ");
-  return [text(lower), text(ll.oll), text(ll.pll)];
+  // 걸음마다 한 단계(노란 십자·노란 면·코너 자리·엣지 자리, docs/47 16-41)
+  return [text(lower), ...ll.steps4];
 }
 
 // 코너 방향 먼저: 일곱 단계 모두 twist-first-path.ts(신광사 설명서 공식)로, 둘째 층 앞에서 흰 면을 아래로 뒤집는다
@@ -328,19 +329,21 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
   },
   "333-2look": {
     stages: [
-      // 칸 이름에 「2단계」를 쓰지 않는다: 띠의 「3단계 중 2단계」와 겹쳐 「둘째 단계」로 읽힌다(독자 검토)
+      // 칸 이름에 「2단계」를 쓰지 않는다: 띠의 「5단계 중 2단계」와 겹쳐 「둘째 단계」로 읽힌다(독자 검토).
+      // 해법 카드 띠·지도 걸음과 같은 칸, 걸음마다 강 하나(노란 십자 → 노란 면 → 코너 자리 → 엣지 자리, docs/47 16-41)
       { title: "아래 두 층", lessons: [], goal: "second-layer" },
-      // 걸음마다 강이 하나씩(노란 십자·노란 면 / 코너 자리·엣지 자리, docs/47 16-41). 단계 지도는 세 칸 그대로
       {
-        title: "OLL(방향)",
-        lessons: ["333-2look-cross", "333-2look-face"],
-        goal: "oll",
+        title: "노란 십자",
+        lessons: ["333-2look-cross"],
+        goal: "yellow-cross",
       },
+      { title: "노란 면", lessons: ["333-2look-face"], goal: "oll" },
       {
-        title: "PLL(자리)",
-        lessons: ["333-2look-corners", "333-2look-edges"],
-        goal: "solved",
+        title: "코너 자리",
+        lessons: ["333-2look-corners"],
+        goal: "yellow-corners",
       },
+      { title: "엣지 자리", lessons: ["333-2look-edges"], goal: "solved" },
     ],
     lead: "처음 맞추기 해법의 마지막 층이 어떻게 바뀌는지 봤어요. 이번에는 섞인 큐브 하나를 처음부터 끝까지 맞추는 것을 봐요. 아래 두 층은 처음 맞추기 해법 그대로예요.",
     demo: {

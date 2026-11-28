@@ -97,8 +97,7 @@ test("배우기: 2단계 OLL·PLL 걸음마다의 강은 첫머리에 그 걸음
   ] as const) {
     await page.goto(`/cube/learn?lesson=${lesson}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-    const first = lesson === "333-2look-cross" ? 1 : 0;
-    if (first) await goStep(page, first);
+    // 첫 쪽에 표가 있다(맥락 + 모든 모양, docs/47 16-41)
     const box = page.locator(`[data-sheet="${sheet}"]`);
     await expect(
       box.locator("[data-sheet-case] [data-alg-picture]"),

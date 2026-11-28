@@ -41,10 +41,18 @@ export interface LlRun {
 export function solveTwoLook(s: PuzzleState): {
   oll: string[];
   pll: string[];
+  /** 네 걸음(노란 십자·노란 면·코너 자리·엣지 자리)의 수. 코너 자리 끝의 윗면 맞추기는 코너 자리에 넣는다 */
+  steps4: [string, string, string, string];
   run: LlRun;
 } {
   const cross = yellowCrossByFormula(s);
   const rest = runZzLl(play(s, cross));
+  const of = (...stages: string[]) =>
+    rest.steps
+      .filter((x) => stages.includes(x.stage))
+      .map(stepMovesLl)
+      .filter(Boolean)
+      .join(" ");
   const oll = [
     cross,
     ...rest.steps.filter((x) => x.stage === "oll").map(stepMovesLl),
@@ -60,6 +68,7 @@ export function solveTwoLook(s: PuzzleState): {
   return {
     oll,
     pll,
+    steps4: [cross, of("oll"), of("pll-corners", "align"), of("pll-edges")],
     run: { steps: [...oll, ...pll], formulas, state: rest.state },
   };
 }

@@ -431,12 +431,18 @@ describe("2단계 OLL·PLL 걸음마다의 강: 모양마다 시연(덩어리)�
         expect(c.action, c.id).toContain(c.alg);
       }
     }
-    // 강 첫머리 쪽이 그 표를 보인다
-    expect(
-      Object.values(TWO_LOOK_STEP_LESSONS).map(
-        (id) => lessonOf(id).steps.find((s) => s.sheet)?.sheet,
-      ),
-    ).toEqual(["2look-cross", "2look-face", "2look-corners", "2look-edges"]);
+    // 강 첫 쪽이 그 표를 보이고, 글은 맥락 몇 문장뿐이다(자세한 설명은 다음 쪽, standing-rules 1절 첫머리)
+    const firsts = Object.values(TWO_LOOK_STEP_LESSONS).map(
+      (id) => lessonOf(id).steps[0] as LessonStep,
+    );
+    expect(firsts.map((s) => s.sheet)).toEqual([
+      "2look-cross",
+      "2look-face",
+      "2look-corners",
+      "2look-edges",
+    ]);
+    for (const s of firsts)
+      expect(s.body.split(/(?<=요\.)\s/).length, s.body).toBeLessThanOrEqual(4);
   });
 });
 
@@ -507,10 +513,13 @@ describe("CFOP 2단계 PLL", () => {
 
   it("고르기 문제: 헤드라이트 없음 → Y퍼뮤, 엣지 모양 → 답의 공식만 맞춘다", () => {
     const lesson = lessonOf(TWO_LOOK_STEP_LESSONS.corners);
-    const noLights = step(lesson, "quiz", 1);
+    // 첫 쪽(몇 면인가)은 한 면, 둘째 쪽은 어디에 둘까
+    expect(headlights(stateOf(step(lesson, "quiz", 0)))).toEqual(["L"]);
+    expect(answer(step(lesson, "quiz", 0))).toBe("한 면");
+    const noLights = step(lesson, "quiz", 2);
     expect(headlights(stateOf(noLights))).toEqual([]);
     expect(answer(noLights)).toBe("Y퍼뮤 한 번");
-    const all = step(lesson, "quiz", 2);
+    const all = step(lesson, "quiz", 3);
     expect(headlights(stateOf(all))).toHaveLength(4);
     const edges = step(lessonOf(TWO_LOOK_STEP_LESSONS.edges), "quiz", 0);
     const s = stateOf(edges);

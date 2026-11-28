@@ -168,7 +168,7 @@ describe("배우기 진도", () => {
     expect(p.lessons["333-2look-cross"]).toEqual({ passed: [3], done: false });
     expect(p.lessons["333-2look-face"]).toEqual({ passed: [5], done: false });
     expect(p.lessons["333-2look-corners"]).toEqual({
-      passed: [3],
+      passed: [4],
       done: true,
     });
     expect(p.lessons["333-2look-edges"]).toEqual({ passed: [1], done: false });
