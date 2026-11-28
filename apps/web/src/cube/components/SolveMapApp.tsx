@@ -199,11 +199,17 @@ export function MethodCards({
   progress,
   onOpen,
   onMap,
+  aside,
+  more,
 }: {
   n: CubeSize;
   progress: LearnProgress;
   onOpen: (m: MapMethod) => void;
   onMap: () => void;
+  /** 카드의 「공식 n개 · n수」 옆 값(강 진도 숫자) */
+  aside?: (m: MapMethod) => ReactNode;
+  /** 지도 자료가 없는 강의 카드(해법 카드 다음, 블라인드 등) */
+  more?: ReactNode;
 }) {
   const [extra, setExtra] = useState(false);
   useEffect(() => {
@@ -236,7 +242,8 @@ export function MethodCards({
           🗺️ 전체 보기
         </button>
       </div>
-      <CardsView ctx={ctx} onOpen={onOpen} />
+      <CardsView ctx={ctx} onOpen={onOpen} {...(aside ? { aside } : {})} />
+      {more}
       {hasExtra && (
         <button
           type="button"

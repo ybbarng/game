@@ -159,8 +159,10 @@ test("보는 화면에서 크기를 바꿔도 지금 크기는 그대로다", {
   await page.locator('[data-sizes-tab="6"]').click();
   expect(await homeSize(page)).toBe("5");
 
-  // 해법 배우기를 과정 주소(?m=)로 열면 그 과정 크기를 보이되 지금 크기는 그대로
+  // 해법 배우기를 강의 주소(?m=)로 열면 그 해법 화면, 해법 목록으로 돌아오면 그 크기를 보이되 지금 크기는 그대로
   await page.goto("/cube/methods?m=222-beginner");
+  await expect(page).toHaveURL(/\/cube\/methods\?method=222-beginner$/);
+  await page.locator("[data-method-back]").click();
   await pressed(page, '[data-size-tab="2"]');
   expect(await homeSize(page)).toBe("5");
 

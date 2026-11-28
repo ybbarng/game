@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { METHOD_COURSES } from "../src/cube/learn/courses";
 import { ONLY_DESKTOP } from "./projects";
 import { expect, test } from "./test";
 import { lineSlack, renderedLines } from "./word-wrap";
@@ -94,10 +95,15 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   ]);
   // 시안 고르기 단추·견본 기록은 없다
   await expect(page.getByRole("button", { name: "견본 기록" })).toHaveCount(0);
-  // 강의 목록(단원·연습)은 카드 아래에 그대로
-  await expect(
-    page.locator('[data-course-size="3"] [data-course="cfop"]'),
-  ).toBeVisible();
+  // 강의 목록은 따로 없고(2026-11-29 사용자), 진도 숫자는 카드에 값만(마친 강 / 강 수), 지도 자료가 없는 블라인드는
+  // 띠 없는 카드로 해법 카드 다음에
+  await expect(page.locator("[data-course]")).toHaveCount(0);
+  await expect(page.locator("[data-lesson]")).toHaveCount(0);
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/6");
+  const bld = page.locator('[data-card-course="bld-op"]');
+  await expect(bld).toContainText("블라인드(올드 포흐만)");
+  await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
+  await expect(bld.locator("[data-card-strip]")).toHaveCount(0);
   // 접은 해법은 「다른 해법」으로 펼친다
   await page.locator("[data-more-methods]").click();
   await expect(page.locator('[data-card="zz-zbll"]')).toBeVisible();
@@ -120,9 +126,16 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
       .locator("li [data-edge]")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-edge"))),
   ).toEqual(["cross", "f2l", "oll", "pll"]);
+  // 강의에 딸린 것: 먼저 배우면 좋아요, 연습 칩
+  await expect(screen.locator("[data-course-requires]")).toHaveAttribute(
+    "data-course-requires",
+    "333-2look",
+  );
   await expect(
-    screen.locator('[data-method-course] [data-course="cfop"]'),
-  ).toBeVisible();
+    screen.locator(
+      '[data-course-practice="cfop"] [data-practice="practice"][href="/cube/train?set=f2l"]',
+    ),
+  ).toHaveCount(1);
   await screen.locator("[data-method-back]").click();
   await expect(page).toHaveURL(/\/cube\/methods$/);
   await expect(page.locator('[data-card="cfop"]')).toBeVisible();
@@ -149,6 +162,143 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-method-screen] [data-edge="petrus-f2l"]'),
   ).toHaveAttribute("aria-disabled", "true");
+});
+
+/** 해법 화면의 강 차례: 앞 강, 걸음 묶음마다 [걸음들, 그 아래 강들], 뒤 강 */
+async function screenLessons(page: Page) {
+  const screen = page.locator("[data-method-screen]");
+  const ids = (l: Locator, attr: string) =>
+    l.evaluateAll((els, a) => els.map((el) => el.getAttribute(a) ?? ""), attr);
+  const groups = screen.locator("[data-step-group]");
+  const out: [string, string[]][] = [];
+  for (const g of await groups.all())
+    out.push([
+      (await g.getAttribute("data-step-group")) ?? "",
+      await ids(g.locator("[data-lessons-step] [data-lesson]"), "data-lesson"),
+    ]);
+  return {
+    front: await ids(
+      screen.locator("[data-lessons-front] [data-lesson]"),
+      "data-lesson",
+    ),
+    groups: out,
+    tail: await ids(
+      screen.locator("[data-lessons-tail] [data-lesson]"),
+      "data-lesson",
+    ),
+    // 화면 위에서 아래 차례의 강 전체(앞 → 걸음 묶음 → 뒤가 실제로 그 차례로 그려지는지)
+    all: await ids(screen.locator("[data-lesson]"), "data-lesson"),
+  };
+}
+
+test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강, 해법 전체 강은 맨 앞, 「처음부터 끝까지」는 맨 뒤", async ({
+  page,
+}) => {
+  await withProgress(page);
+  // 강 하나가 걸음 여럿: CFOP OLL·PLL은 한 묶음 아래 「전체 OLL·PLL로 넓히기」 하나
+  await page.goto("/cube/methods?method=cfop");
+  const cfop = await screenLessons(page);
+  expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
+  expect(cfop.groups).toEqual([
+    ["cross", ["cfop-cross"]],
+    ["f2l", ["cfop-f2l-pair"]],
+    ["oll pll", ["cfop-full"]],
+  ]);
+  expect(cfop.tail).toEqual(["cfop-finale"]);
+  expect(cfop.all).toEqual([
+    "cfop-overview",
+    "cfop-map",
+    "cfop-cross",
+    "cfop-f2l-pair",
+    "cfop-full",
+    "cfop-finale",
+  ]);
+  // 강마다 진도: 마친 강은 ✓, 진도 숫자는 머리에도
+  await expect(page.locator('[data-lesson="cfop-cross"]')).toContainText("✓");
+  await expect(page.locator('[data-lesson="cfop-f2l-pair"]')).not.toContainText(
+    "✓",
+  );
+  await expect(
+    page.locator("[data-method-screen] [data-card-progress]"),
+  ).toHaveText("1/6");
+
+  // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
+  await page.goto("/cube/methods?method=beginner");
+  const beginner = await screenLessons(page);
+  expect(beginner.front).toEqual(["333-beginner-map", "333-safe-turns"]);
+  expect(beginner.groups[0]).toEqual(["cross", ["333-white-cross"]]);
+  expect(beginner.groups).toHaveLength(7);
+  for (const [, lessons] of beginner.groups) expect(lessons).toHaveLength(1);
+  expect(beginner.tail).toEqual(["333-beginner-finale"]);
+
+  // 루: CMLL 둘·LSE 셋도 묶음마다 강 하나
+  await page.goto("/cube/methods?method=roux");
+  expect((await screenLessons(page)).groups).toEqual([
+    ["roux-fb", ["roux-fb"]],
+    ["roux-sb", ["roux-sb"]],
+    ["roux-co roux-cp", ["roux-cmll"]],
+    ["lse-eo lse-ulur lse-ep", ["roux-lse"]],
+  ]);
+
+  // 걸음 하나에 강 여럿: ZZ EO라인 아래 강 차례대로 둘
+  await page.goto("/cube/methods?method=zz");
+  expect((await screenLessons(page)).groups[0]).toEqual([
+    "eoline",
+    ["zz-eo", "zz-eoline"],
+  ]);
+
+  // 강이 없는 걸음(페트루스 F2L 마무리)은 줄만, 덧붙임 글 없이
+  await page.goto("/cube/methods?method=petrus");
+  const petrus = await screenLessons(page);
+  expect(petrus.groups).toContainEqual(["petrus-f2l", []]);
+  // (걸음 줄 꼬리표의 「강 없음」은 지도 꼬리표와 같은 내용이라 그대로, 그 아래 강 칸은 그리지 않는다)
+  await expect(
+    page.locator('[data-step-group="petrus-f2l"] [data-lessons-step]'),
+  ).toHaveCount(0);
+
+  // 같은 강의를 쓰는 다른 카드(오르테가)는 그 걸음의 강만, 강의 앞뒤 강은 주인 카드(2×2 처음 맞추기)에
+  await page.goto("/cube/methods?method=ortega");
+  const ortega = await screenLessons(page);
+  expect(ortega.all).toEqual(["222-ortega"]);
+  await expect(page.locator("[data-course-practice]")).toHaveCount(0);
+});
+
+test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈 수 있다(크기 탭 → 카드 → 해법·강의 화면)", async ({
+  page,
+}) => {
+  const seen = new Set<string>();
+  await page.goto("/cube/methods");
+  const tabs = await page
+    .locator("[data-size-tab]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-size-tab")));
+  for (const tab of tabs) {
+    await page.locator(`[data-size-tab="${tab}"]`).click();
+    await expect(page.locator(`[data-course-size="${tab}"]`)).toBeVisible();
+    const cards = await page
+      .locator("[data-card], [data-card-course]")
+      .evaluateAll((els) =>
+        els.map((el) =>
+          el.hasAttribute("data-card")
+            ? `[data-card="${el.getAttribute("data-card")}"]`
+            : `[data-card-course="${el.getAttribute("data-card-course")}"]`,
+        ),
+      );
+    expect(cards.length, `${tab} 카드`).toBeGreaterThan(0);
+    for (const card of cards) {
+      await page.locator(card).click();
+      const screen = page.locator("[data-method-screen], [data-course-screen]");
+      await expect(screen).toBeVisible();
+      for (const id of await screen
+        .locator("[data-lesson]")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-lesson"))))
+        if (id) seen.add(id);
+      await screen.locator("[data-method-back]").click();
+      await expect(page.locator(card)).toBeVisible();
+    }
+  }
+  expect([...seen].sort()).toEqual(
+    METHOD_COURSES.flatMap((c) => c.lessons.map((l) => l.id)).sort(),
+  );
 });
 
 test("해법 화면 머리: 이름과 둘째 이름은 휴대폰 360·390에서도 한 줄에, 360 아래(이름이 길면 400 아래)에서는 둘째 이름을 숨기고, 화면 밖으로 넘치지 않는다", {

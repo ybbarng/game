@@ -1,0 +1,118 @@
+import { describe, expect, test } from "vitest";
+
+import { courseSizes, METHOD_COURSES } from "./courses";
+import { courseCardsFor, courseOwner, methodLessons } from "./method-lessons";
+import { MAP_METHODS, type MapMethodId, methodSize } from "./solve-map";
+
+const method = (id: MapMethodId) =>
+  MAP_METHODS.find((m) => m.id === id) as (typeof MAP_METHODS)[number];
+/** 묶음마다 [단계 id들, 강 id들] */
+const shape = (id: MapMethodId) =>
+  methodLessons(method(id)).groups.map((g) => [
+    g.edges.map((e) => e.id),
+    g.lessons,
+  ]);
+
+describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
+  test("단계 하나에 강 하나: 처음 맞추기는 일곱 단계마다 그 단계 강, 「안전한 회전」은 맨 앞", () => {
+    const r = methodLessons(method("beginner"));
+    expect(r.front).toEqual(["333-beginner-map", "333-safe-turns"]);
+    expect(shape("beginner")).toEqual([
+      [["cross"], ["333-white-cross"]],
+      [["first-corners"], ["333-first-corners-up"]],
+      [["second-layer"], ["333-second-layer"]],
+      [["beginner-yellow-cross"], ["333-ll-cross"]],
+      [["beginner-edges"], ["333-ll-edges"]],
+      [["beginner-corner-place"], ["333-ll-corner-place"]],
+      [["beginner-corner-twist"], ["333-ll-corner-twist"]],
+    ]);
+    expect(r.tail).toEqual(["333-beginner-finale"]);
+  });
+
+  test("강 하나가 단계 여럿: CFOP OLL·PLL과 루 CMLL 둘·LSE 셋은 묶어 그 아래 강 하나", () => {
+    const cfop = methodLessons(method("cfop"));
+    expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
+    expect(shape("cfop")).toEqual([
+      [["cross"], ["cfop-cross"]],
+      [["f2l"], ["cfop-f2l-pair"]],
+      [["oll", "pll"], ["cfop-full"]],
+    ]);
+    expect(cfop.tail).toEqual(["cfop-finale"]);
+    expect(shape("roux")).toEqual([
+      [["roux-fb"], ["roux-fb"]],
+      [["roux-sb"], ["roux-sb"]],
+      [["roux-co", "roux-cp"], ["roux-cmll"]],
+      [["lse-eo", "lse-ulur", "lse-ep"], ["roux-lse"]],
+    ]);
+    expect(methodLessons(method("roux")).front).toEqual([
+      "roux-intro",
+      "roux-map",
+    ]);
+  });
+
+  test("단계 하나를 강 여럿: ZZ EO라인과 5×5 엣지는 그 단계 아래 강 차례대로 모두", () => {
+    expect(shape("zz")[0]).toEqual([["eoline"], ["zz-eo", "zz-eoline"]]);
+    expect(shape("555-reduction")[1]).toEqual([
+      ["555-edges"],
+      ["555-edges", "555-last-two-edges"],
+    ]);
+  });
+
+  test("강의에 없는 단계는 그 단계를 가르치는 앞 강의의 강(진도 밝기와 같은 판정)", () => {
+    expect(shape("two-look").slice(0, 3)).toEqual([
+      [["cross"], ["333-white-cross"]],
+      [["first-corners"], ["333-first-corners-up"]],
+      [["second-layer"], ["333-second-layer"]],
+    ]);
+    // 강이 없는 단계(페트루스 F2L 마무리)는 강 없이 줄만
+    expect(shape("petrus")).toContainEqual([["petrus-f2l"], []]);
+  });
+
+  test("주인이 아닌 해법(오르테가)은 단계에 붙은 강만, 앞뒤 강은 강의 주인 해법 화면에", () => {
+    const r = methodLessons(method("ortega"));
+    expect(r.front).toEqual([]);
+    expect(r.tail).toEqual([]);
+    expect(shape("ortega")).toEqual([
+      [["ortega-face", "ortega-oll", "ortega-pbl"], ["222-ortega"]],
+    ]);
+    expect(methodLessons(method("222-beginner")).tail).toEqual([
+      "222-ortega",
+      "222-beginner-finale",
+    ]);
+  });
+
+  test("주인 해법 화면은 강의의 강을 하나도 빠짐없이, 강의 차례 그대로 보인다", () => {
+    for (const c of METHOD_COURSES) {
+      const m = courseOwner(c.id);
+      if (!m) continue;
+      const r = methodLessons(m);
+      const mine = new Set(c.lessons.map((l) => l.id));
+      const seen = [
+        ...r.front,
+        ...r.groups.flatMap((g) => g.lessons),
+        ...r.tail,
+      ].filter((l) => mine.has(l));
+      expect(seen, c.id).toEqual(c.lessons.map((l) => l.id));
+      expect(r.own, c.id).toEqual(c.lessons.map((l) => l.id));
+    }
+  });
+});
+
+describe("해법 배우기 첫 화면: 모든 강의에 카드가 있다", () => {
+  test("강의마다 그 크기 탭마다 주인 해법 카드나 강의 카드가 있다", () => {
+    for (const c of METHOD_COURSES)
+      for (const size of courseSizes(c)) {
+        const owner = courseOwner(c.id);
+        const byMethod = owner !== undefined && methodSize(owner) === size;
+        const byCourse = courseCardsFor(size).includes(c);
+        expect([c.id, size, byMethod || byCourse]).toEqual([c.id, size, true]);
+      }
+  });
+
+  test("지도 자료가 없는 강의는 블라인드(3×3)와 6×6·7×7 축소법(6×6·7×7)뿐이다", () => {
+    expect(courseCardsFor(3).map((c) => c.id)).toEqual(["bld-op"]);
+    expect(courseCardsFor(6).map((c) => c.id)).toEqual(["big-666-777"]);
+    expect(courseCardsFor(7).map((c) => c.id)).toEqual(["big-666-777"]);
+    for (const n of [2, 4, 5]) expect(courseCardsFor(n)).toEqual([]);
+  });
+});

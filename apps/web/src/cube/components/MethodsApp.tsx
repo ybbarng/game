@@ -3,23 +3,30 @@
 import { useEffect, useState } from "react";
 
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
-import { courseLabel } from "../learn/course-method";
+import { courseLabel, courseMethod } from "../learn/course-method";
 import {
   courseById,
   courseSizes,
   isBasicsCourse,
   METHOD_COURSES,
 } from "../learn/courses";
+import {
+  courseCardsFor,
+  courseOwner,
+  methodLessons,
+} from "../learn/method-lessons";
 import { type LearnProgress, loadLearn } from "../learn/progress";
 import {
   MAP_METHODS,
   type MapMethod,
   type MapMethodId,
+  methodSize,
 } from "../learn/solve-map";
 import type { Course } from "../learn/types";
 import { BASICS_ICON, BASICS_TITLE, METHODS_TITLE } from "../nav/learn-names";
-import { CourseGrid, findLesson } from "./LearnApp";
+import { findLesson } from "./LearnApp";
 import { lessonHref } from "./LearnLinks";
+import { CourseExtras, LessonCount, LessonList } from "./MethodLessons";
 import { SizePicker } from "./SizePicker";
 import {
   MapScreen,
@@ -32,9 +39,10 @@ import { MethodScreen } from "./SolveMapCards";
 import "@/cube/components/cube-fx.css";
 
 /**
- * 해법 배우기(`/cube/methods`, docs/47 16-2·16-26·16-27·16-30): 첫 모습은 그 크기의 해법 카드(초보자 → 고급), 그 아래 강의
- * 목록(강의마다 단원과 연습). 「전체 보기」(`?view=map`)는 해법 지도, 카드를 누르면 해법 화면(`?method=<해법>`, 세부 걸음과
- * 그 해법의 강의). `?m=<과정 id>`로 열면 그 강의를 보인다(예전 주소 그대로).
+ * 해법 배우기(`/cube/methods`, docs/47 16-2·16-26·16-27·16-30·16-42): 첫 모습은 그 크기의 해법 카드(초보자 → 고급, 지도
+ * 자료가 없는 강의는 띠 없는 카드). 강의 목록은 따로 두지 않는다. 「전체 보기」(`?view=map`)는 해법 지도, 카드를 누르면
+ * 해법 화면(`?method=<해법>`, 걸음 줄마다 그 아래 그 걸음을 배우는 강). `?m=<과정 id>`(예전 주소)는 그 강의의 해법 화면,
+ * 카드가 없는 강의는 강의 화면.
  */
 export function MethodsApp() {
   const [progress, setProgress] = useState<LearnProgress | null>(null);
@@ -83,6 +91,7 @@ export function MethodsApp() {
                     ...("view" in patch
                       ? { view: patch.view === "map" ? "map" : null }
                       : {}),
+                    ...("m" in patch ? { picked: patch.m ?? null } : {}),
                     ...("method" in patch
                       ? { method: (patch.method as MapMethodId | null) ?? null }
                       : {}),
@@ -97,15 +106,15 @@ export function MethodsApp() {
   );
 }
 
-/** 크기별로 과정을 묶는다(3×3 → 2×2 → 4×4 → 5×5 → 6×6 → 7×7, 크기 안에서는 COURSES 차례) */
-const COURSES_BY_SIZE: [number, Course[]][] = [3, 2, 4, 5, 6, 7]
-  .map((size): [number, Course[]] => [
-    size,
-    METHOD_COURSES.filter((c) => courseSizes(c).includes(size)),
-  ])
-  .filter(([, list]) => list.length > 0);
 /** 해법 배우기에서 고를 수 있는 크기(과정이 있는 크기) */
-const COURSE_SIZES = COURSES_BY_SIZE.map(([s]) => s);
+const COURSE_SIZES = [3, 2, 4, 5, 6, 7].filter((size) =>
+  METHOD_COURSES.some((c) => courseSizes(c).includes(size)),
+);
+
+/** 크기 탭의 카드 수(기본으로 보이는 해법 카드 + 지도 자료가 없는 강의 카드) */
+const cardCount = (n: number) =>
+  MAP_METHODS.filter((m) => !m.extra && methodSize(m) === n).length +
+  courseCardsFor(n).length;
 
 function MethodsHome({
   progress,
@@ -124,10 +133,16 @@ function MethodsHome({
   const found = progress.last ? findLesson(progress.last) : null;
   const last = found && !isBasicsCourse(found.course) ? found : null;
   const pickedCourse = picked ? courseById(picked) : undefined;
+  // `?m=<강의>`(예전 강의 목록 주소): 주인 해법 카드가 있으면 그 해법 화면, 없으면 강의 화면(docs/47 16-42)
+  const pickedOwner = pickedCourse ? courseOwner(pickedCourse.id) : undefined;
+  useEffect(() => {
+    if (pickedOwner && !method && !view)
+      patchQuery({ m: null, method: pickedOwner.id });
+  }, [pickedOwner, method, view]);
   // 보이는 크기: 지금 크기(이 화면에 없으면 3×3, docs/47 16-28). `?m=`로 연 해법은 그 해법 크기를 보이되 지금 크기는
   // 그대로 둔다(보기). 크기 단추를 누르면 지금 크기도 바뀐다
   const current = useCurrentSize();
-  // 두 크기에 보이는 과정(6×6·7×7로 넓히기)은 지금 크기가 그 가운데 하나면 지금 크기 그대로
+  // 두 크기에 보이는 과정(6×6·7×7 축소법)은 지금 크기가 그 가운데 하나면 지금 크기 그대로
   const [viewing, setViewing] = useState<number | null>(() =>
     pickedCourse && !courseSizes(pickedCourse).includes(current)
       ? pickedCourse.size
@@ -138,12 +153,6 @@ function MethodsHome({
     setViewing(null);
     setCurrentSize(s);
   };
-  useEffect(() => {
-    if (pickedCourse && !view && !method)
-      document
-        .getElementById(`course-${pickedCourse.id}`)
-        ?.scrollIntoView({ block: "start" });
-  }, [pickedCourse, view, method]);
   const mapN = mapSizeFor(size);
 
   if (view === "map")
@@ -157,15 +166,31 @@ function MethodsHome({
         }
       />
     );
-  const open = method ? MAP_METHODS.find((m) => m.id === method) : undefined;
+  const open = method ? MAP_METHODS.find((m) => m.id === method) : pickedOwner;
   if (open)
     return (
       <OpenMethod
         m={open}
         progress={progress}
-        onBack={() => go({ method: null, x: null })}
+        onBack={() => go({ method: null, m: null, x: null })}
       />
     );
+  if (pickedCourse)
+    return (
+      <CourseScreen
+        course={pickedCourse}
+        progress={progress}
+        onBack={() => go({ m: null })}
+      />
+    );
+  const courseCards = courseCardsFor(size).map((c) => (
+    <CourseCard
+      key={c.id}
+      course={c}
+      progress={progress}
+      onOpen={() => go({ m: c.id })}
+    />
+  ));
 
   return (
     <>
@@ -220,37 +245,108 @@ function MethodsHome({
         sizes={COURSE_SIZES}
         value={size}
         onPick={pickSize}
-        badge={(s) => COURSES_BY_SIZE.find(([k]) => k === s)?.[1].length ?? 0}
+        badge={cardCount}
         className="self-start"
       />
-      {mapN && (
-        <MethodCards
-          key={mapN}
-          n={mapN}
-          progress={progress}
-          onOpen={(m) => go({ method: m.id })}
-          onMap={() => go({ view: "map" })}
-        />
-      )}
-      {COURSES_BY_SIZE.filter(([s]) => s === size).map(([s, courses]) => (
-        <section
-          key={s}
-          data-course-size={s}
-          className="cube-rise flex flex-col gap-2"
-        >
-          {mapN && <h2 className="font-semibold">강의</h2>}
-          <CourseGrid
-            courses={courses}
+      {/* 강의 목록은 따로 두지 않는다: 강의마다 해법 카드가 하나씩이고(지도 자료가 없는 강의는 띠 없는 카드), 강은
+          해법 화면에서 단계 줄 아래(2026-11-29 사용자, docs/47 16-42) */}
+      <div data-course-size={size} className="cube-rise flex flex-col gap-3">
+        {mapN ? (
+          <MethodCards
+            key={mapN}
+            n={mapN}
             progress={progress}
-            picked={pickedCourse?.id ?? null}
+            onOpen={(m) => go({ method: m.id })}
+            onMap={() => go({ view: "map" })}
+            aside={(m) => (
+              <LessonCount ids={methodLessons(m).own} progress={progress} />
+            )}
+            more={courseCards.length > 0 ? courseCards : null}
           />
-        </section>
-      ))}
+        ) : (
+          <section className="flex flex-col gap-3">
+            <h2 className="font-semibold">해법</h2>
+            {courseCards}
+          </section>
+        )}
+      </div>
     </>
   );
 }
 
-/** 해법 화면: 세부 걸음과 그 아래 그 해법의 강의(단원·연습) */
+const CARD =
+  "flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-neutral-800/70 p-3 text-left hover:border-white/30";
+
+/** 지도 자료가 없는 강의의 카드: 띠 없이 해법 이름과 진도만(해법 카드와 같은 꼴) */
+function CourseCard({
+  course,
+  progress,
+  onOpen,
+}: {
+  course: Course;
+  progress: LearnProgress;
+  onOpen: () => void;
+}) {
+  return (
+    <a
+      href={`?m=${course.id}`}
+      onClick={(ev) => {
+        ev.preventDefault();
+        onOpen();
+      }}
+      className={CARD}
+      data-card-course={course.id}
+    >
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="break-keep font-semibold text-lg">
+          {courseMethod(course)?.title ?? course.title}
+        </span>
+        <LessonCount
+          ids={course.lessons.map((l) => l.id)}
+          progress={progress}
+        />
+      </span>
+    </a>
+  );
+}
+
+/** 강의 화면(지도 자료가 없는 강의): 머리, 먼저 배우면 좋아요·연습, 강 차례 */
+function CourseScreen({
+  course,
+  progress,
+  onBack,
+}: {
+  course: Course;
+  progress: LearnProgress;
+  onBack: () => void;
+}) {
+  const ids = course.lessons.map((l) => l.id);
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      data-course-screen={course.id}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
+          data-method-back
+        >
+          ← 해법 목록
+        </button>
+        <h2 className="flex-none break-keep font-semibold text-lg sm:text-xl">
+          {courseMethod(course)?.title ?? course.title}
+        </h2>
+        <LessonCount ids={ids} progress={progress} />
+      </div>
+      <CourseExtras course={course} />
+      <LessonList ids={ids} progress={progress} data-lessons-front="" />
+    </section>
+  );
+}
+
+/** 해법 화면: 걸음 줄마다 그 아래 그 걸음을 배우는 강, 앞뒤에 해법 전체 강(docs/47 16-42) */
 function OpenMethod({
   m,
   progress,
@@ -261,19 +357,31 @@ function OpenMethod({
   onBack: () => void;
 }) {
   const ctx = useMethodCtx(m, progress);
-  const course = m.course ? courseById(m.course) : undefined;
+  const layout = methodLessons(m);
+  // 강의에 딸린 것(먼저 배우면 좋아요·연습)은 강의의 주인 해법 화면에(오르테가 같은 다른 해법은 그 강의 강 하나만 쓴다)
+  const course =
+    m.course && courseOwner(m.course) === m ? courseById(m.course) : undefined;
   return (
-    <MethodScreen m={m} ctx={ctx} onBack={onBack}>
-      {course && (
-        <section className="flex flex-col gap-2" data-method-course>
-          <h3 className="font-semibold">강의</h3>
-          <CourseGrid
-            courses={[course]}
-            progress={progress}
-            picked={course.id}
-          />
-        </section>
+    <MethodScreen
+      m={m}
+      ctx={ctx}
+      onBack={onBack}
+      layout={layout}
+      head={course ? <CourseExtras course={course} /> : null}
+      aside={<LessonCount ids={layout.own} progress={progress} />}
+      lessonList={(ids, place) => (
+        <LessonList
+          ids={ids}
+          progress={progress}
+          className={
+            // 앞·뒤 강은 걸음 흐름과 갈리게 테두리 카드로(제목·표시 없이 생김새로, 2026-11-29 사용자)
+            place === "step"
+              ? "pt-1 pl-7"
+              : "rounded-xl border border-white/15 p-1.5"
+          }
+          {...{ [`data-lessons-${place}`]: "" }}
+        />
       )}
-    </MethodScreen>
+    />
   );
 }

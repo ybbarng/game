@@ -18,10 +18,9 @@ test.beforeEach(({ page }) => no3d(page));
 test("배우기: 3×3 초보자 지도는 일곱 단계 띠와 단계별 시연, 고르기", async ({
   page,
 }, info) => {
-  await page.goto("/cube/methods");
-  await expect(
-    page.locator('[data-course="333-beginner"] [data-course-stages]'),
-  ).toHaveText("7단계");
+  // 해법 화면의 걸음 줄도 일곱(강의 단계 지도와 같은 나눔)
+  await page.goto("/cube/methods?method=beginner");
+  await expect(page.locator("[data-step-group]")).toHaveCount(7);
 
   await page.goto("/cube/learn?lesson=333-beginner-map");
   await expect(page.locator("[data-stage-header]")).toHaveAttribute(
