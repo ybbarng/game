@@ -68,32 +68,46 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
     expect(shape("petrus")).toContainEqual([["petrus-f2l"], []]);
   });
 
-  test("주인이 아닌 해법(오르테가)은 단계에 붙은 강만, 앞뒤 강은 강의 주인 해법 화면에", () => {
+  test("같은 강의를 쓰는 두 카드: 오르테가 화면은 「오르테가 소개」만, 2×2 처음 맞추기 화면에는 그 강이 없다", () => {
     const r = methodLessons(method("ortega"));
     expect(r.front).toEqual([]);
     expect(r.tail).toEqual([]);
     expect(shape("ortega")).toEqual([
       [["ortega-face", "ortega-oll", "ortega-pbl"], ["222-ortega"]],
     ]);
-    expect(methodLessons(method("222-beginner")).tail).toEqual([
-      "222-ortega",
+    const beginner = methodLessons(method("222-beginner"));
+    expect(beginner.front).toEqual(["222-intro", "222-beginner-map"]);
+    expect(beginner.tail).toEqual(["222-beginner-finale"]);
+    expect(beginner.own).toEqual([
+      "222-intro",
+      "222-beginner-map",
+      "222-first-layer-up",
+      "222-top-face",
+      "222-top-layer",
       "222-beginner-finale",
     ]);
   });
 
-  test("주인 해법 화면은 강의의 강을 하나도 빠짐없이, 강의 차례 그대로 보인다", () => {
+  test("강의의 강은 그 강의를 쓰는 기본 카드 화면들에 빠짐없이 한 번씩, 주인 화면에서는 강의 차례 그대로 보인다", () => {
     for (const c of METHOD_COURSES) {
-      const m = courseOwner(c.id);
-      if (!m) continue;
-      const r = methodLessons(m);
+      const owner = courseOwner(c.id);
+      if (!owner) continue;
       const mine = new Set(c.lessons.map((l) => l.id));
-      const seen = [
-        ...r.front,
-        ...r.groups.flatMap((g) => g.lessons),
-        ...r.tail,
-      ].filter((l) => mine.has(l));
-      expect(seen, c.id).toEqual(c.lessons.map((l) => l.id));
-      expect(r.own, c.id).toEqual(c.lessons.map((l) => l.id));
+      const shown = (m: (typeof MAP_METHODS)[number]) => {
+        const r = methodLessons(m);
+        return [
+          ...r.front,
+          ...r.groups.flatMap((g) => g.lessons),
+          ...r.tail,
+        ].filter((l) => mine.has(l));
+      };
+      const ownerSeen = shown(owner);
+      expect(ownerSeen, c.id).toEqual(
+        c.lessons.map((l) => l.id).filter((l) => ownerSeen.includes(l)),
+      );
+      const cards = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
+      const all = cards.flatMap(shown);
+      expect([...all].sort(), c.id).toEqual(c.lessons.map((l) => l.id).sort());
     }
   });
 });

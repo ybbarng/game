@@ -51,8 +51,9 @@ export interface MethodLessons {
  * 해법 화면의 단계 줄과 강. 단계마다 가르치는 강은 진도 밝기와 같은 판정(`teachingLessons`: 해법 강의의 강, 없으면
  * 앞 강의의 강)이다. 이어진 단계들이 같은 강을 나눠 가지면(CFOP OLL·PLL, 루 CMLL·LSE) 한 묶음으로 두고 강은 그 아래
  * 한 번. 단계 하나를 강 여럿이 맡으면(ZZ EO라인, 5×5 엣지) 강 차례대로 모두 둔다. 강의 주인 해법이면 단계에 붙지
- * 않은 강을 강의 차례대로 앞(첫 단계 강보다 앞)과 뒤로 나눠 두어 강의의 강이 모두 보인다. 주인이 아닌 해법(오르테가,
- * 다른 해법)은 단계에 붙은 강만 둔다
+ * 않은 강을 강의 차례대로 앞(첫 단계 강보다 앞)과 뒤로 나눠 둔다. 같은 강의를 쓰는 다른 카드의 단계에만 붙는 강(2×2
+ * 처음 맞추기 강의의 「오르테가 소개」)은 주인 화면에서도 빼고 그 카드 화면에만 둔다. 주인이 아닌 해법(오르테가, 다른
+ * 해법)은 단계에 붙은 강만 둔다. 그래서 강의의 강은 그 강의를 쓰는 카드 화면들 어딘가에 꼭 한 번 보인다
  */
 export function methodLessons(m: MapMethod): MethodLessons {
   const course = m.course ? courseById(m.course) : undefined;
@@ -86,9 +87,18 @@ export function methodLessons(m: MapMethod): MethodLessons {
   const tail: string[] = [];
   const mine = course?.lessons.map((l) => l.id) ?? [];
   if (course && courseOwner(course.id) === m) {
+    // 같은 강의를 쓰는 다른 카드의 걸음에만 붙는 강(2×2 처음 맞추기 강의의 「오르테가 소개」)은 그 카드 화면에만 둔다
+    const others = new Set(
+      MAP_METHODS.filter((x) => x !== m && x.course === course.id).flatMap(
+        (x) =>
+          x.edges.flatMap((id) =>
+            teachingLessons(edgeById(id) as MapEdge, x, courseOfLesson),
+          ),
+      ),
+    );
     const firstPlaced = mine.findIndex((l) => placed.has(l));
     mine.forEach((l, i) => {
-      if (placed.has(l)) return;
+      if (placed.has(l) || others.has(l)) return;
       if (firstPlaced < 0 || i < firstPlaced) front.push(l);
       else tail.push(l);
     });

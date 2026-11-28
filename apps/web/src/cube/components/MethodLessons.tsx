@@ -56,11 +56,14 @@ export function LessonRow({
             "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs",
             p?.done ? "bg-emerald-500 text-black" : "bg-white/10 text-white/70",
           )}
+          data-lesson-no
         >
           {p?.done ? "✓" : i + 1}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm">{l.title}</span>
+          <span className="text-sm" data-lesson-title>
+            {l.title}
+          </span>
           <span className="break-keep text-[11px] text-white/50">
             {l.summary}
           </span>

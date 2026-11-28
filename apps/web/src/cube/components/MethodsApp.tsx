@@ -32,7 +32,6 @@ import {
   LessonList,
   LessonRow,
 } from "./MethodLessons";
-import type { ScreenVariant } from "./MethodSteps";
 import { SizePicker } from "./SizePicker";
 import {
   MapScreen,
@@ -364,12 +363,6 @@ function OpenMethod({
 }) {
   const ctx = useMethodCtx(m, progress);
   const layout = methodLessons(m);
-  // 꼴 시안(고르기 전, 2026-11-29): `?v=a|b|c`
-  const [variant, setVariant] = useState<ScreenVariant | undefined>();
-  useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("v");
-    if (v === "a" || v === "b" || v === "c") setVariant(v);
-  }, []);
   // 강의에 딸린 것(먼저 배우면 좋아요·연습)은 강의의 주인 해법 화면에(오르테가 같은 다른 해법은 그 강의 강 하나만 쓴다)
   const course =
     m.course && courseOwner(m.course) === m ? courseById(m.course) : undefined;
@@ -381,22 +374,8 @@ function OpenMethod({
       layout={layout}
       head={course ? <CourseExtras course={course} /> : null}
       aside={<LessonCount ids={layout.own} progress={progress} />}
-      variant={variant}
       lessonRow={(id, look) => (
         <LessonRow key={id} id={id} progress={progress} {...look} />
-      )}
-      lessonList={(ids, place) => (
-        <LessonList
-          ids={ids}
-          progress={progress}
-          className={
-            // 앞·뒤 강은 걸음 흐름과 갈리게 테두리 카드로(제목·표시 없이 생김새로, 2026-11-29 사용자)
-            place === "step"
-              ? "pt-1 pl-7"
-              : "rounded-xl border border-white/15 p-1.5"
-          }
-          {...{ [`data-lessons-${place}`]: "" }}
-        />
       )}
     />
   );

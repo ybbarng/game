@@ -17,24 +17,19 @@ import {
   arrowLit,
   cellLit,
   type EdgeSkill,
-  edgeProgress,
   type StepProgress,
   stageProgress,
 } from "../learn/solve-map-me";
 import type { LessonRowLook } from "./MethodLessons";
-import { MethodSteps, type ScreenVariant } from "./MethodSteps";
+import { MethodSteps } from "./MethodSteps";
 import {
   CUBE_CELL,
   DIM,
-  EdgeLines,
-  FinishPanel,
-  hrefOf,
   LoopChip,
   type MapCtx,
   MethodAlias,
   NodeCube,
   ProgressSr,
-  toggleClick,
 } from "./SolveMapViews";
 import { detours, METHOD_COLOR, methodTotals } from "./solve-map-model";
 
@@ -263,89 +258,45 @@ export interface ScreenLessons {
 }
 
 /**
- * 해법 화면: 세부 걸음마다 지점 그림·공식 수·내 기록, 걸음 줄 바로 아래 그 걸음을 배우는 강(같은 강이 맡는 걸음들은
- * 묶어 그 아래 한 번). 해법 전체에 걸친 강은 맨 앞, 「처음부터 끝까지」는 맨 뒤(2026-11-29 사용자, docs/47 16-42).
- * 강 줄은 `lessonList`가 그린다(강의 자료를 이 파일이 부르지 않게)
+ * 해법 화면: 머리, 강의에 딸린 것, 앞 카드(해법 전체 강) → 걸음과 그 강 → 뒤 카드(처음부터 끝까지). 걸음과 강이 1:1이면
+ * 한 줄(`MethodSteps`, docs/47 16-42). 맨 위 띠는 두지 않는다(걸음 줄 그림과 되풀이되어, 띠는 해법 카드에서 본다)
  */
 export function MethodScreen({
   m,
   ctx,
   onBack,
   layout,
-  lessonList,
+  lessonRow,
   head,
   aside,
-  variant,
-  lessonRow,
 }: {
   m: MapMethod;
   ctx: MapCtx;
   onBack: () => void;
   layout: ScreenLessons;
-  lessonList: (
-    ids: readonly string[],
-    place: "front" | "step" | "tail",
-  ) => ReactNode;
-  /** 띠 아래 강의에 딸린 것(먼저 배우면 좋아요·연습) */
+  /** 강 줄 하나(강의 자료를 이 파일이 부르지 않게 화면이 그린다) */
+  lessonRow: (id: string, look: LessonRowLook) => ReactNode;
+  /** 머리 아래 강의에 딸린 것(요약·먼저 배우면 좋아요·연습) */
   head?: ReactNode;
   /** 「공식 n개 · n수」 옆 값(강 진도 숫자) */
   aside?: ReactNode;
-  /** 꼴 시안(고르기 전, `?v=`). 없으면 지금 꼴 */
-  variant?: ScreenVariant | undefined;
-  /** 시안이 쓰는 강 줄 하나 */
-  lessonRow?: (id: string, look: LessonRowLook) => ReactNode;
 }) {
   const one = { ...ctx, selected: [m] };
-  let step = 0;
-  if (variant && lessonRow)
-    return (
-      <section
-        className="flex min-w-0 flex-col gap-3"
-        data-method-screen={m.id}
-        data-screen-variant={variant}
-      >
-        <MethodHead m={m} onBack={onBack} aside={aside} />
-        {variant !== "a" && <Strip m={m} ctx={ctx} />}
-        {head}
-        <MethodSteps
-          variant={variant}
-          m={m}
-          ctx={one}
-          layout={layout}
-          row={lessonRow}
-        />
-      </section>
-    );
   return (
     <section className="flex min-w-0 flex-col gap-3" data-method-screen={m.id}>
       <MethodHead m={m} onBack={onBack} aside={aside} />
-      <Strip m={m} ctx={ctx} />
       {head}
-      {lessonList(layout.front, "front")}
-      <ol className="flex flex-col" data-method-steps>
-        {layout.groups.map((g) => (
-          <li
-            key={g.edges[0]?.id}
-            className="flex flex-col"
-            data-step-group={g.edges.map((e) => e.id).join(" ")}
-          >
-            <ol className="flex flex-col">
-              {g.edges.map((e) => (
-                <StepRow
-                  key={e.id}
-                  e={e}
-                  i={step++}
-                  m={m}
-                  ctx={ctx}
-                  one={one}
-                />
-              ))}
-            </ol>
-            {lessonList(g.lessons, "step")}
-          </li>
-        ))}
-      </ol>
-      {lessonList(layout.tail, "tail")}
+      <MethodSteps
+        m={m}
+        ctx={one}
+        layout={layout}
+        row={lessonRow}
+        loops={(e) =>
+          loopsAt(m, e.to, ctx).map((d) => (
+            <LoopChip key={d.loop.kind} d={d} ctx={ctx} />
+          ))
+        }
+      />
     </section>
   );
 }
@@ -390,88 +341,5 @@ function MethodHead({
         {aside}
       </span>
     </div>
-  );
-}
-
-/** 해법 화면의 걸음 줄 하나(번호·끝 모습 그림·이름·공식 수와 기록), 앞 걸음에서 들어오는 화살표 */
-function StepRow({
-  e,
-  i,
-  m,
-  ctx,
-  one,
-}: {
-  e: MapEdge;
-  i: number;
-  m: MapMethod;
-  ctx: MapCtx;
-  one: MapCtx;
-}) {
-  const id = e.id;
-  const href = hrefOf(e, m, ctx);
-  const progress = edgeProgress(e, m, ctx.progress, ctx.courseOf);
-  const lit = cellLit(false, progress);
-  const body = (
-    <>
-      {/* 걸음 번호는 두지 않는다: 바로 아래 강 줄의 강 번호(n강)와 번호가 둘이 되어 헷갈린다. 차례는 화살표로 보인다 */}
-      <span
-        className={cn("shrink-0", CUBE_CELL, !lit && DIM)}
-        data-step-lit={lit ? "lit" : "dim"}
-      >
-        <NodeCube id={e.to} settings={ctx.settings} px={56} method={m} />
-      </span>
-      <span className="flex min-w-0 flex-col break-keep text-[11px] leading-tight wrap-anywhere">
-        <span className="font-medium text-sm">
-          {e.title} → {nodeById(e.to).title}
-          <ProgressSr p={progress} />
-        </span>
-        <EdgeLines e={e} ctx={one} full />
-      </span>
-    </>
-  );
-  return (
-    <li key={id}>
-      {i > 0 && (
-        // 이 걸음으로 들어오는 화살표: 배우는 중부터 해법 색
-        <span aria-hidden className="flex py-0.5 pl-[32px]">
-          <StepArrow
-            dir="down"
-            color={METHOD_COLOR[m.id]}
-            lit={arrowLit(progress)}
-          />
-        </span>
-      )}
-      {href ? (
-        <a
-          href={href}
-          onClick={toggleClick(e.jump, ctx)}
-          aria-expanded={e.jump ? !!ctx.fin : undefined}
-          className="flex items-center gap-2 rounded-lg bg-neutral-800/70 px-2 py-1.5 hover:bg-neutral-800"
-          data-edge={id}
-        >
-          {body}
-        </a>
-      ) : (
-        <div
-          className="flex items-center gap-2 rounded-lg bg-neutral-800/40 px-2 py-1.5 opacity-70"
-          data-edge={id}
-          aria-disabled
-        >
-          {body}
-        </div>
-      )}
-      {e.jump && ctx.fin && (
-        <div className="py-1 pl-[72px]">
-          <FinishPanel ctx={ctx} />
-        </div>
-      )}
-      {loopsAt(m, e.to, ctx).length > 0 && (
-        <span className="flex flex-wrap gap-2 py-1 pl-[72px]">
-          {loopsAt(m, e.to, ctx).map((d) => (
-            <LoopChip key={d.loop.kind} d={d} ctx={ctx} />
-          ))}
-        </span>
-      )}
-    </li>
   );
 }
