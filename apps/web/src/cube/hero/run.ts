@@ -37,17 +37,6 @@ export interface HeroHandle {
   dispose(): void;
 }
 
-function nextFrames(count: number): Promise<void> {
-  if (typeof requestAnimationFrame === "undefined") return Promise.resolve();
-  return new Promise((resolve) => {
-    const step = (left: number) => {
-      if (left <= 0) resolve();
-      else requestAnimationFrame(() => step(left - 1));
-    };
-    step(count);
-  });
-}
-
 export async function startHero(
   canvas: HTMLCanvasElement,
   o: HeroOptions,
@@ -98,9 +87,11 @@ export async function startHero(
     view.resize(canvas.clientWidth, canvas.clientHeight),
   );
   ro.observe(canvas);
-  // 첫 장면(맞춘 큐브)을 다 그린 뒤에 돌려준다. 화면은 그때부터 캔버스를 대기 그림 위로 서서히 띄운다
+  // 첫 장면(맞춘 큐브)을 GPU가 다 그린 뒤에 돌려준다. 화면은 그때부터 캔버스를 대기 그림 위로 서서히 띄운다.
+  // 그리라고 보내기만 하고 띄우면, GPU 없는 기기에서는 캔버스가 처음 보이는 순간 화면이 몇 초 멈추고
+  // 그동안 나타나기 연출과 그 뒤 섞기 시작도 함께 멈춘다(2026-11-29 CI)
   view.resize(canvas.clientWidth, canvas.clientHeight);
-  await nextFrames(2);
+  await view.firstDrawn;
   return {
     pause: () => loop.pause(),
     resume: () => loop.resume(),
