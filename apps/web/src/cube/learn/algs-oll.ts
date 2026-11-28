@@ -1,6 +1,8 @@
 // OLL(Orientation of the Last Layer, 윗면 한 색 만들기) 57 상황.
-// 수순 확인: 번호(1~57)·모양 묶음 분류는 널리 쓰는 표준 번호(SpeedSolving Wiki OLL 표 등)를 기억으로 옮겼고,
-//   바깥 자료와 하나하나 다시 대조하지는 못했다(2026-11-04, 그곳 쪽글은 막혀 열지 못함) — 공식과 번호·묶음 이름만 옮겼다.
+// 수순 확인: 번호(1~57)·모양 묶음 분류는 2026-11-04 기억으로 옮겼고, 2026-11-29 CubeSkills 「OLL Algorithms」
+//   (Feliks Zemdegs·Andy Klise, https://www.cubeskills.com/uploads/pdf/tutorials/oll-algorithms.pdf) 표와 대조해
+//   번호·묶음이 같음을 확인했다. 다른 점은 하나: CubeSkills는 번개 여섯(7·8·11·12·39·40)을 한 묶음으로 두고 여기서는
+//   작은 번개·큰 번개로 나눴다. 공식 자체의 대조는 아직 눈으로만 했고, 엔진 확인은 docs/57 구현 첫 걸음이다.
 //   공식이 맞는지는 oll.test.ts가 시뮬레이터로 확인한다(F2L을 지키고 57 상황이 서로 다름). 묶음 이름과 설명(note)은 우리말로 새로 썼다.
 // 상황 만드는 공식이 따로 없으면 대표 공식의 거꾸로를 쓴다(docs/47 2-3).
 import type { AlgCase } from "./types";
