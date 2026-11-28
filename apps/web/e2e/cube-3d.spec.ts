@@ -195,8 +195,9 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
   // 조각과 만나기의 「센터 블럭 세기」: 기본 설정(뒷면 보기 = 거울)이라 판 셋이 뜬다
   await page.goto("/cube/learn?lesson=333-start");
   await goToStep(page, "find");
+  // 첫 장을 GPU가 다 그린 뒤에 누른다(`data-cube-drawn`, cube-mini.spec `sceneDrawn`과 같은 까닭)
   const canvas = page.locator(
-    "[data-cube-still] [data-cube-canvas][data-cube-ready]",
+    "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
   );
   await expect(canvas).toHaveAttribute("data-cube-mirror", "on", SCENE);
   await expect(
