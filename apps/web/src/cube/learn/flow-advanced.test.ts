@@ -16,9 +16,14 @@ import { BASICS, findLesson, METHOD_COURSES, nextLesson } from "./courses";
 import { COURSES, courseById, nextCourses } from "./index";
 import { goalMet } from "./judge";
 import {
+  CORNER_CASES,
+  CROSS_CASES,
+  EDGE_CASES,
+  FACE_CASES,
   INTRO_LL,
   T_PERM,
   TWO_LOOK_LL,
+  TWO_LOOK_STEP_LESSONS,
   Y_PERM,
   Z_PERM_AUF,
 } from "./lessons-2look";
@@ -53,8 +58,8 @@ import {
   WHITE_UP,
 } from "./lessons-cfop";
 import { setupFor } from "./notation";
-import { TWO_LOOK_GROUPS } from "./two-look-sheets";
-import type { Lesson, LessonStep, QuizSpec } from "./types";
+import { TWO_LOOK_GROUPS, TWO_LOOK_STEP_SHEETS } from "./two-look-sheets";
+import type { GoalName, Lesson, LessonStep, QuizSpec } from "./types";
 
 const play = (n: number, alg: string, s: PuzzleState = solvedCube(n)) =>
   applyMoves(n, s, parseMoves(n, alg));
@@ -298,7 +303,7 @@ describe("CFOP 2단계 OLL", () => {
   });
 
   it("모양 이름 문제: 답의 공식만 윗면을 노랗게 한다", () => {
-    const st = step(lessonOf("cfop-2look-oll"), "quiz", 1);
+    const st = step(lessonOf(TWO_LOOK_STEP_LESSONS.face), "quiz", 1);
     const s = stateOf(st);
     const byName = (name: string) =>
       TWO_LOOK_OLL.find((c) => c.name.replace(/^코너: /, "").startsWith(name))
@@ -310,9 +315,128 @@ describe("CFOP 2단계 OLL", () => {
     expect(ok.filter(Boolean)).toHaveLength(1);
   });
 
-  it("단원에 2단계 OLL 열 개가 모두 해 보기로 있다", () => {
-    const algs = lessonOf("cfop-2look-oll").steps.map((s) => s.alg);
-    for (const c of TWO_LOOK_OLL) expect(algs, c.id).toContain(c.algs[0]);
+  it("노란 십자 강에 엣지 공식 셋, 노란 면 강에 코너 공식 일곱이 시연과 해 보기로 하나씩 있다", () => {
+    const of = (id: string, kind: LessonStep["kind"]) =>
+      lessonOf(id)
+        .steps.filter((s) => s.kind === kind)
+        .map((s) => s.alg);
+    for (const [lesson, group] of [
+      [TWO_LOOK_STEP_LESSONS.cross, "edges"],
+      [TWO_LOOK_STEP_LESSONS.face, "corners"],
+    ] as const) {
+      const algs = TWO_LOOK_OLL.filter((c) => c.group === group).map(
+        (c) => c.algs[0],
+      );
+      expect(new Set(of(lesson, "demo")), lesson).toEqual(new Set(algs));
+      expect(of(lesson, "demo"), lesson).toHaveLength(algs.length);
+      // 해 보기는 모양마다 하나 + 끝의 섞인 해 보기(공식 없음)
+      expect(of(lesson, "try")).toEqual([...of(lesson, "demo"), undefined]);
+    }
+  });
+
+  it("점 모양: 가로줄 공식 한 번이면 아래 두 층은 그대로이고 앞·오른쪽 ㄱ자가 된다", () => {
+    const dot = held(
+      TWO_LOOK_OLL.find((c) => c.id === "2look-oll-dot")?.algs[0] as string,
+    );
+    const s = play(3, "F R U R' U' F'", dot);
+    expect(goalMet(3, s, "f2l")).toBe(true);
+    const up = ["UF", "UR", "UB", "UL"].filter((e) => col(s, e) === "D");
+    expect(up).toEqual(["UF", "UR"]);
+  });
+});
+
+/** 공식 짜임 덩어리 글의 「아래 두 층이 흐트러져요·돌아와요」가 엔진으로 잰 것과 같다(docs/47 16-41) */
+describe("2단계 OLL·PLL 걸음마다의 강: 모양마다 시연(덩어리)과 해 보기", () => {
+  const ALL = [...CROSS_CASES, ...FACE_CASES, ...CORNER_CASES, ...EDGE_CASES];
+
+  it("덩어리를 이으면 시연 공식이고, 시연과 해 보기는 같은 상황이며 그 걸음의 목표가 된다", () => {
+    const lessons = Object.values(TWO_LOOK_STEP_LESSONS).map(lessonOf);
+    for (const c of ALL) {
+      const demo = lessons
+        .flatMap((l) => l.steps)
+        .find((s) => s.kind === "demo" && s.body === c.demo) as LessonStep;
+      expect(demo, c.id).toBeDefined();
+      expect(demo.chunks?.map((k) => k.moves).join(" "), c.id).toBe(demo.alg);
+      const all = lessons.flatMap((l) => l.steps);
+      const t = all[all.indexOf(demo) + 1] as LessonStep;
+      expect([t.kind, t.alg, t.setup], c.id).toEqual([
+        "try",
+        demo.alg,
+        demo.setup,
+      ]);
+      expect(
+        goalMet(
+          3,
+          play(3, demo.alg as string, stateOf(demo)),
+          t.goal as GoalName,
+        ),
+        c.id,
+      ).toBe(true);
+    }
+  });
+
+  it("덩어리 글이 「흐트러져요」면 그 뒤 아래 두 층이 흐트러졌고, 「아래 두 층이 돌아와요」면 맞아 있다", () => {
+    for (const c of ALL) {
+      const alg =
+        c.alg ??
+        ([...TWO_LOOK_OLL, ...TWO_LOOK_PLL].find((x) => x.id === c.id)
+          ?.algs[0] as string);
+      let s = held(alg);
+      for (const k of c.chunks) {
+        s = play(3, k.moves, s);
+        const f2l = goalMet(3, s, "f2l");
+        if (/아래 두 층(이|은)? ?(흐트러져|흐트러진)/.test(k.says))
+          expect(f2l, `${c.id} ${k.moves}`).toBe(false);
+        if (/아래 두 층(이|은)? 돌아와/.test(k.says))
+          expect(f2l, `${c.id} ${k.moves}`).toBe(true);
+      }
+    }
+  });
+
+  it("Y퍼뮤는 헤드라이트가 없으면 어느 쪽으로 쥐어도 코너 자리를 맞춘다", () => {
+    for (const u of ["", "U", "U2", "U'"])
+      expect(
+        goalMet(3, play(3, Y_PERM, play(3, u, held(Y_PERM))), "yellow-corners"),
+        u,
+      ).toBe(true);
+  });
+
+  it("걸음마다의 첫머리 표는 그 걸음의 모든 모양(끝난 모양 포함)이고, 칸마다 공식이 그 걸음을 끝낸다", () => {
+    const goals = {
+      "2look-cross": "yellow-cross",
+      "2look-face": "oll",
+      "2look-corners": "yellow-corners",
+      "2look-edges": "solved",
+    } as const;
+    const prev = {
+      "2look-cross": "f2l",
+      "2look-face": "yellow-cross",
+      "2look-corners": "oll",
+      "2look-edges": "yellow-corners",
+    } as const;
+    expect(
+      Object.values(TWO_LOOK_STEP_SHEETS).map((s) => s.cases.length),
+    ).toEqual([4, 8, 3, 5]);
+    for (const [name, sheet] of Object.entries(TWO_LOOK_STEP_SHEETS)) {
+      const goal = goals[name as keyof typeof goals];
+      for (const c of sheet.cases) {
+        const s = held(c.alg);
+        expect(goalMet(3, s, prev[name as keyof typeof prev]), c.id).toBe(true);
+        if (c.id === "done") {
+          expect(goalMet(3, s, goal), `${name} done`).toBe(true);
+          continue;
+        }
+        expect(goalMet(3, s, goal), c.id).toBe(false);
+        expect(goalMet(3, play(3, c.alg, s), goal), c.id).toBe(true);
+        expect(c.action, c.id).toContain(c.alg);
+      }
+    }
+    // 강 첫머리 쪽이 그 표를 보인다
+    expect(
+      Object.values(TWO_LOOK_STEP_LESSONS).map(
+        (id) => lessonOf(id).steps.find((s) => s.sheet)?.sheet,
+      ),
+    ).toEqual(["2look-cross", "2look-face", "2look-corners", "2look-edges"]);
   });
 });
 
@@ -382,13 +506,13 @@ describe("CFOP 2단계 PLL", () => {
   });
 
   it("고르기 문제: 헤드라이트 없음 → Y퍼뮤, 엣지 모양 → 답의 공식만 맞춘다", () => {
-    const lesson = lessonOf("cfop-2look-pll");
+    const lesson = lessonOf(TWO_LOOK_STEP_LESSONS.corners);
     const noLights = step(lesson, "quiz", 1);
     expect(headlights(stateOf(noLights))).toEqual([]);
     expect(answer(noLights)).toBe("Y퍼뮤 한 번");
     const all = step(lesson, "quiz", 2);
     expect(headlights(stateOf(all))).toHaveLength(4);
-    const edges = step(lesson, "quiz", 3);
+    const edges = step(lessonOf(TWO_LOOK_STEP_LESSONS.edges), "quiz", 0);
     const s = stateOf(edges);
     const algs = [
       ["2look-pll-ua", "2look-pll-ub"],
@@ -637,7 +761,7 @@ describe("블라인드 외우기", () => {
 // ── 과정 끝 ──────────────────────────────────────────────
 
 describe("과정 끝과 먼저 배울 과정", () => {
-  it("3×3·2×2·마지막 층을 공식으로·CFOP·4×4 과정 끝에 섞인 큐브를 처음부터 맞추는 마무리가 있다", () => {
+  it("3×3·2×2·2단계 OLL·PLL·CFOP·4×4 과정 끝에 섞인 큐브를 처음부터 맞추는 마무리가 있다", () => {
     for (const id of [
       "333-beginner",
       "222-beginner",
@@ -687,19 +811,21 @@ describe("과정 끝과 먼저 배울 과정", () => {
     expect(beginner && last && nextLesson(beginner, last.id)).toBeNull();
   });
 
-  it("초보자 → 마지막 층을 공식으로 → CFOP 차례이고, 2단계 단원은 다리 과정에만 있다", () => {
+  it("초보자 → 2단계 OLL·PLL → CFOP 차례이고, 걸음마다의 강 넷은 다리 강의에만 있다", () => {
     expect(courseById("333-2look")?.requires).toEqual(["333-beginner"]);
     expect(courseById("cfop")?.requires).toEqual(["333-2look"]);
     const where = (id: string) =>
       COURSES.filter((c) => c.lessons.some((l) => l.id === id)).map(
         (c) => c.id,
       );
-    // 단원 id는 CFOP에 있던 때 그대로(진행 기록·힌트가 이 id를 쓴다)
-    expect(where("cfop-2look-oll")).toEqual(["333-2look"]);
-    expect(where("cfop-2look-pll")).toEqual(["333-2look"]);
+    for (const id of Object.values(TWO_LOOK_STEP_LESSONS))
+      expect(where(id), id).toEqual(["333-2look"]);
+    // 옛 강 둘은 없어지고 나눈 강으로 옮긴다(progress.ts LESSON_SPLITS)
+    expect(where("cfop-2look-oll")).toEqual([]);
+    expect(where("cfop-2look-pll")).toEqual([]);
   });
 
-  it("CFOP·다리 과정 단원은 훈련 묶음으로 이어진다", () => {
+  it("CFOP·다리 강의 강은 훈련 묶음으로 이어진다", () => {
     expect(CFOP_INTRO.lessons.map((l) => l.drill)).toEqual([
       undefined,
       undefined,
@@ -709,6 +835,8 @@ describe("과정 끝과 먼저 배울 과정", () => {
     expect(TWO_LOOK_LL.lessons.map((l) => l.drill)).toEqual([
       undefined,
       "2look-oll",
+      "2look-oll",
+      "2look-pll",
       "2look-pll",
     ]);
   });

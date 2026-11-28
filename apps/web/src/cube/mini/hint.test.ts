@@ -39,7 +39,8 @@ describe("공식 고르기", () => {
     expect(a.hint.name).toBe("엣지: 가로줄");
     expect(a.hint.alg).toBe("F R U R' U' F'");
     expect(a.hint.before).toBe("");
-    expect(a.hint.lesson).toBe("cfop-2look-oll");
+    // 걸음마다 강 하나(docs/47 16-41)
+    expect(a.hint.lesson).toBe("333-2look-cross");
   });
 
   it("흰 면이 위인 채로 쥐었으면 쥐는 법(돌리기)을 앞에 붙이고, 그대로 두면 다음 단계로 간다", () => {

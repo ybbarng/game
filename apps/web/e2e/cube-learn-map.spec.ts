@@ -57,7 +57,7 @@ test("배우기: 3×3 초보자 지도는 일곱 단계 띠와 단계별 시연,
   ).toHaveAttribute("data-stage", "4");
 });
 
-test("배우기: 마지막 층을 공식으로 지도는 아래 두 층 → OLL → PLL 세 단계, 2단계 OLL 단원은 둘째 단계", async ({
+test("배우기: 2단계 OLL·PLL 지도는 아래 두 층 → OLL → PLL 세 단계, OLL 두 걸음 강은 둘째·PLL 두 걸음 강은 셋째 단계", async ({
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=333-2look-map");
@@ -69,8 +69,20 @@ test("배우기: 마지막 층을 공식으로 지도는 아래 두 층 → OLL 
   await expect(page.locator("[data-stage-now]")).toContainText("OLL(방향)");
   await shot(page, "learn-2look-map", info.project.name);
 
+  for (const [lesson, label] of [
+    ["333-2look-cross", "3단계 중 2단계"],
+    ["333-2look-face", "3단계 중 2단계"],
+    ["333-2look-corners", "3단계 중 3단계"],
+    ["333-2look-edges", "3단계 중 3단계"],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=${lesson}`);
+    await expect(page.locator("[data-stage-label]"), lesson).toHaveText(label);
+  }
+  // 옛 주소(나누기 전 OLL 강)는 첫 걸음 강으로 간다(progress.ts LESSON_RENAMES)
   await page.goto("/cube/learn?lesson=cfop-2look-oll");
-  await expect(page.locator("[data-stage-label]")).toHaveText("3단계 중 2단계");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "3강 노란 십자(OLL 첫 걸음)",
+  );
   // CFOP 지도의 OLL·PLL 칸은 앞 과정에서 배워 이 과정 단원으로 잇지 않는다
   await page.goto("/cube/learn?lesson=cfop-f2l-pair");
   await expect(page.locator("[data-stage-header] li")).toHaveCount(4);

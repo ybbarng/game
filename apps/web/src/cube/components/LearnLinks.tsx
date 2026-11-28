@@ -5,10 +5,15 @@ import { isBeginnerSheet } from "../learn/beginner-cases";
 import { BLD_CORNER_TARGETS, BLD_EDGE_TARGETS } from "../learn/bld";
 import { courseLabel } from "../learn/course-method";
 import { nextCourses } from "../learn/courses";
+import { isTwoLookStepSheet } from "../learn/two-look-sheets";
 import type { AlgSet, Course, SheetName } from "../learn/types";
 import { BeginnerCasesSheet, TwistFlowSheet } from "./BeginnerCasesSheet";
 import { MoveText } from "./MoveChip";
-import { LlCompareSheet, TwoLookCasesSheet } from "./TwoLookSheets";
+import {
+  LlCompareSheet,
+  TwoLookCasesSheet,
+  TwoLookStepSheet,
+} from "./TwoLookSheets";
 
 /** 배우기 화면의 연결 조각: 공식 훈련 단추, 과정 끝 「다음에 할 것」, 블라인드 글자 표(docs/47 8-1) */
 
@@ -164,6 +169,8 @@ export function LessonSheet({
       />
     );
   if (name === "2look-cases") return <TwoLookCasesSheet colors={colors} />;
+  if (isTwoLookStepSheet(name))
+    return <TwoLookStepSheet name={name} colors={colors} />;
   if (name === "ll-compare") return <LlCompareSheet />;
   const sheet = SHEET_DATA[name];
   return (

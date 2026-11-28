@@ -85,7 +85,38 @@ test("배우기: 루 첫 블록은 조각 찾기, ZZ 엣지 방향은 고르기 
   await shot(page, "learn-zz-eo-quiz", info.project.name);
 });
 
-test("배우기: 마지막 층을 공식으로 첫 단원은 모양 16가지 평면도와 처음 맞추기 해법 견주기 표를 보인다", async ({
+test("배우기: 2단계 OLL·PLL 걸음마다의 강은 첫머리에 그 걸음의 모든 모양을 평면도와 공식으로 보이고, 모양마다 시연(덩어리)과 해 보기가 있다", async ({
+  page,
+}, info) => {
+  for (const [lesson, sheet, count, title] of [
+    // 1강 처음 맞추기 해법에서 무엇이 바뀌나, 2강 전체 흐름 다음
+    ["333-2look-cross", "2look-cross", 4, "3강 노란 십자(OLL 첫 걸음)"],
+    ["333-2look-face", "2look-face", 8, "4강 노란 면(OLL 둘째 걸음)"],
+    ["333-2look-corners", "2look-corners", 3, "5강 코너 자리(PLL 첫 걸음)"],
+    ["333-2look-edges", "2look-edges", 5, "6강 엣지 자리(PLL 둘째 걸음)"],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=${lesson}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    const first = lesson === "333-2look-cross" ? 1 : 0;
+    if (first) await goStep(page, first);
+    const box = page.locator(`[data-sheet="${sheet}"]`);
+    await expect(
+      box.locator("[data-sheet-case] [data-alg-picture]"),
+    ).toHaveCount(count);
+    // 모양마다 공식(수 표기)이 그림 곁에 있다(끝난 모양 칸은 건너뛰기라 공식 없음)
+    await expect(box.locator('[data-sheet-case="done"]')).toHaveCount(1);
+    await shot(page, `learn-${sheet}`, info.project.name);
+  }
+  // 노란 면 첫 모양(수네): 시연은 공식 덩어리를 나란히 보인다
+  await page.goto("/cube/learn?lesson=333-2look-face");
+  await goStep(page, 2);
+  const chunks = page.locator("[data-alg-chunks] [data-alg-chunk]");
+  await expect(chunks).toHaveCount(3);
+  await expect(chunks.first()).toHaveAttribute("data-alg-chunk", "R U R'");
+  await shot(page, "learn-2look-face-sune", info.project.name);
+});
+
+test("배우기: 2단계 OLL·PLL 첫 강은 모양 16가지 평면도와 처음 맞추기 해법 견주기 표를 보인다", async ({
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=333-2look-intro");
@@ -110,7 +141,7 @@ test("배우기: 마지막 층을 공식으로 첫 단원은 모양 16가지 평
 test("배우기: F2L 짝 문제, 과정 끝 「다음에 할 것」, 블라인드 글자 표", async ({
   page,
 }, info) => {
-  // 목록: 먼저 배울 과정이 보인다(잠그지 않음). 초보자 → 마지막 층을 공식으로 → CFOP(docs/47 16-25)
+  // 목록: 먼저 배울 과정이 보인다(잠그지 않음). 초보자 → 2단계 OLL·PLL → CFOP(docs/47 16-25)
   await page.goto("/cube/methods");
   await expect(
     page.locator('[data-course="cfop"] [data-course-requires]'),
@@ -487,11 +518,7 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
       "처음 맞추기(코너 방향 먼저) 해법",
       "/cube/methods?method=beginner-twist-first",
     ],
-    [
-      "333-2look-intro",
-      "마지막 층을 공식으로 해법",
-      "/cube/methods?method=two-look",
-    ],
+    ["333-2look-intro", "2단계 OLL·PLL 해법", "/cube/methods?method=two-look"],
     ["bld-edges", "블라인드(올드 포흐만) 해법", "/cube/methods?m=bld-op"],
   ] as const) {
     await page.goto(`/cube/learn?lesson=${lesson}`);
@@ -502,7 +529,7 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
       href,
     );
     await expect(crumbs.locator("[data-lesson-back]")).toHaveText(label);
-    await expect(crumbs).not.toContainText(/신광사|프리드리히|2단계/);
+    await expect(crumbs).not.toContainText(/신광사|프리드리히/);
   }
   // 강 제목은 「n강 이름」(블라인드 강의는 블라인드란 → 지도 → 글자 붙이기 → 엣지 보내기)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

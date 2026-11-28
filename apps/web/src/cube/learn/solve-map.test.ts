@@ -234,7 +234,7 @@ describe("그래프", () => {
       "333-safe-turns",
       "333-safe-turns",
       "zz-ll",
-      "cfop-2look-oll",
+      "333-2look-face",
       "zz-eo",
       "333-tf-twist",
     ]);

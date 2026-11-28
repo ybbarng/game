@@ -90,7 +90,7 @@ const BEGINNER_333_MOVES = (() => {
   });
 })();
 
-// 마지막 층을 공식으로: 초보자와 같은 섞기를 아래 두 층은 초보자 단원 규칙으로, 마지막 층은 2단계 OLL·PLL로(docs/47 16-25)
+// 2단계 OLL·PLL: 초보자와 같은 섞기를 아래 두 층은 초보자 단원 규칙으로, 마지막 층은 2단계 OLL·PLL로(docs/47 16-25)
 function twoLookDemoMoves(scramble: string): string[] {
   let s = play(solvedCube(3), scramble);
   const lower: string[] = [];
@@ -330,8 +330,17 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     stages: [
       // 칸 이름에 「2단계」를 쓰지 않는다: 띠의 「3단계 중 2단계」와 겹쳐 「둘째 단계」로 읽힌다(독자 검토)
       { title: "아래 두 층", lessons: [], goal: "second-layer" },
-      { title: "OLL(방향)", lessons: ["cfop-2look-oll"], goal: "oll" },
-      { title: "PLL(자리)", lessons: ["cfop-2look-pll"], goal: "solved" },
+      // 걸음마다 강이 하나씩(노란 십자·노란 면 / 코너 자리·엣지 자리, docs/47 16-41). 단계 지도는 세 칸 그대로
+      {
+        title: "OLL(방향)",
+        lessons: ["333-2look-cross", "333-2look-face"],
+        goal: "oll",
+      },
+      {
+        title: "PLL(자리)",
+        lessons: ["333-2look-corners", "333-2look-edges"],
+        goal: "solved",
+      },
     ],
     lead: "처음 맞추기 해법의 마지막 층이 어떻게 바뀌는지 봤어요. 이번에는 섞인 큐브 하나를 처음부터 끝까지 맞추는 것을 봐요. 아래 두 층은 처음 맞추기 해법 그대로예요.",
     demo: {
@@ -351,7 +360,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     ],
   },
   cfop: {
-    // 마지막 층의 2단계 OLL·PLL 단원은 앞 과정 「마지막 층을 공식으로」에 있다(docs/47 16-25). 이 과정은 단계 이름만 둔다
+    // 마지막 층의 2단계 OLL·PLL 강은 앞 강의 「2단계 OLL·PLL」에 있다(docs/47 16-25). 이 과정은 단계 이름만 둔다
     stages: [
       { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
       { title: "F2L(짝 넷)", lessons: ["cfop-f2l-pair"], goal: "f2l" },
@@ -371,7 +380,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "「마지막 층을 공식으로」에서는 OLL을 두 번에 나눠 맞췄어요. 먼저 맞추는 것은?",
+          "2단계 OLL·PLL 해법에서는 OLL을 두 번에 나눠 맞췄어요. 먼저 맞추는 것은?",
         choices: ["엣지 방향(노란 십자)", "코너 방향"],
         answer: 0,
         why: "OLL을 두 번에 나눌 때는 노란 십자를 먼저 만들고, 그다음 위 층 코너의 노란색을 위로 돌려요. PLL도 코너 자리 → 엣지 자리 두 번으로 나눠요.",

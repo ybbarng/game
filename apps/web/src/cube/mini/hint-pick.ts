@@ -34,11 +34,16 @@ const TWO_LOOK: readonly AlgCase[] = ALG_SETS.filter(
 const AUF = ["U", "U2", "U'"] as const;
 
 const LESSON = {
-  "2look-oll": "cfop-2look-oll",
-  "2look-pll": "cfop-2look-pll",
   cross: "cfop-cross",
   f2l: "cfop-f2l-pair",
 } as const satisfies Record<string, string>;
+
+/** 2단계 상황을 가르치는 강: 걸음마다 하나(docs/47 16-41, 코어 hint.rs `two_look_lesson`) */
+function twoLookLesson(c: AlgCase): string {
+  if (c.set === "2look-oll")
+    return c.group === "edges" ? "333-2look-cross" : "333-2look-face";
+  return c.group === "corners" ? "333-2look-corners" : "333-2look-edges";
+}
 
 /** 「OLL 1단계: 노란 십자」 같은 단계 이름 */
 function twoLookStage(c: AlgCase): string {
@@ -98,7 +103,7 @@ export function pickHint(n: number, state: PuzzleState): HintAnswer {
           name: c.name,
           before: [rot, pre].filter(Boolean).join(" "),
           alg: c.algs[0] as string,
-          lesson: LESSON[c.set as "2look-oll" | "2look-pll"],
+          lesson: twoLookLesson(c),
         },
       };
     }

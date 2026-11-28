@@ -22,7 +22,9 @@ async function withProgress(page: Page) {
       "333-first-corners-up": done,
       "333-second-layer": done,
       "333-ll-cross": { passed: [1], done: false },
-      "cfop-2look-oll": done,
+      // 2단계 OLL 두 걸음(노란 십자·노란 면, docs/47 16-41)
+      "333-2look-cross": done,
+      "333-2look-face": done,
       "cfop-cross": done,
       "roux-fb": done,
     },
@@ -51,18 +53,18 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "zz",
     "petrus",
   ]);
-  // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, 마지막 층을 공식으로 카드에는 「2단계 OLL·PLL」,
-  // CFOP 카드에는 「프리드리히 해법」이 함께 보이고, 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28·11-29)
-  await expect(page.locator("[data-card] [data-method-alias]")).toHaveCount(3);
+  // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, CFOP 카드에는 「프리드리히 해법」이 함께 보이고,
+  // 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28. 2단계 OLL·PLL은 2026-11-29 사용자 확정으로 둘째 이름 없음)
+  await expect(page.locator("[data-card] [data-method-alias]")).toHaveCount(2);
   await expect(page.locator('[data-card="beginner"]')).toContainText(
     "처음 맞추기",
   );
   await expect(
     page.locator('[data-card="beginner-twist-first"] [data-method-alias]'),
   ).toHaveText("신광사 해법");
-  await expect(
-    page.locator('[data-card="two-look"] [data-method-alias]'),
-  ).toHaveText("2단계 OLL·PLL");
+  await expect(page.locator('[data-card="two-look"]')).toContainText(
+    "2단계 OLL·PLL",
+  );
   await expect(
     page.locator('[data-card="cfop"] [data-method-alias]'),
   ).toHaveText("프리드리히 해법");
@@ -165,7 +167,6 @@ test("해법 화면 머리: 이름과 둘째 이름은 휴대폰 360·390에서�
         "신광사 해법",
         400,
       ],
-      ["two-look", "마지막 층을 공식으로", "2단계 OLL·PLL", 360],
       ["cfop", "CFOP", "프리드리히 해법", 360],
     ] as const) {
       await page.setViewportSize({ width, height: 700 });

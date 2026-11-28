@@ -9,6 +9,57 @@ const course = (id: string) => {
   return c;
 };
 
+const FIXED_COURSE_TITLES = [
+  "333-beginner | 3×3 처음 맞추기",
+  "333-twist-first | 처음 맞추기(코너 방향 먼저)",
+  "222-beginner | 2×2 처음 맞추기",
+  "222-from333 | 2×2(3×3을 아는 사람)",
+  // 2026-11-29 사용자 확정(「마지막 층을 공식으로」를 되돌림, docs/47 16-39)
+  "333-2look | 2단계 OLL·PLL",
+  "cfop | CFOP",
+  "roux | 루",
+  "zz | ZZ",
+  "petrus | 페트루스",
+  "444-reduction | 4×4 축소법",
+  "444-yau | 4×4 야우",
+  "555-reduction | 5×5 축소법",
+  "big-666-777 | 6×6·7×7 축소법",
+  "bld-op | 블라인드(올드 포흐만)",
+];
+
+describe("해법·강의 이름은 사용자가 정한 값 그대로(docs/standing-rules.md 2절, 2026-11-29)", () => {
+  // 이름을 바꾸면 이 시험이 깨진다. 기대값은 사용자 확인을 받은 뒤에만 고친다(#482에서 HQ가 묻지 않고 바꾼 일)
+  it("해법 카드 이름과 둘째 이름", () => {
+    expect(
+      MAP_METHODS.map((m) => [m.id, m.title, m.alias ?? ""].join(" | ")),
+    ).toEqual([
+      "beginner | 처음 맞추기 | ",
+      "beginner-twist-first | 처음 맞추기(코너 방향 먼저) | 신광사 해법",
+      "two-look | 2단계 OLL·PLL | ",
+      "cfop | CFOP | 프리드리히 해법",
+      "roux | 루 | ",
+      "zz | ZZ | ",
+      "petrus | 페트루스 | ",
+      "zz-coll | ZZ(COLL·EPLL) | ",
+      "zz-zbll | ZZ(ZBLL) | ",
+      "cfop-1lll | CFOP(1LLL) | ",
+      "corners-first | 코너 먼저 | ",
+      "222-beginner | 처음 맞추기 | ",
+      "222-from333 | 3×3을 아는 사람 | ",
+      "ortega | 오르테가 | ",
+      "444-reduction | 축소법 | ",
+      "444-yau | 야우 | ",
+      "555-reduction | 축소법 | ",
+    ]);
+  });
+
+  it("강의 이름", () => {
+    expect(METHOD_COURSES.map((c) => `${c.id} | ${c.title}`)).toEqual(
+      FIXED_COURSE_TITLES,
+    );
+  });
+});
+
 describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
   it("해법 배우기의 모든 강의가 해법 이름을 갖는다", () => {
     const missing = METHOD_COURSES.filter((c) => !courseMethod(c)).map(
@@ -37,9 +88,7 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     expect(courseMethod(course("333-twist-first"))?.label).toBe(
       "처음 맞추기(코너 방향 먼저) 해법",
     );
-    expect(courseMethod(course("333-2look"))?.label).toBe(
-      "마지막 층을 공식으로 해법",
-    );
+    expect(courseMethod(course("333-2look"))?.label).toBe("2단계 OLL·PLL 해법");
     expect(courseMethod(course("222-beginner"))?.label).toBe(
       "2×2 처음 맞추기 해법",
     );
@@ -60,7 +109,6 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     const named = MAP_METHODS.filter((m) => m.alias && m.course);
     expect(named.map((m) => m.alias)).toEqual([
       "신광사 해법",
-      "2단계 OLL·PLL",
       "프리드리히 해법",
     ]);
     for (const m of named) {
