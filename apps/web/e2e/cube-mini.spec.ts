@@ -1,7 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
 import { installClock, no3d, pauseClock, shot, useNotationKeys } from "./cube";
-import { expect, fastForwardUntil, type Page, test } from "./test";
+import {
+  expect,
+  fastForwardUntil,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
 
 /**
  * 큐브 미니 모드(/cube/mini, 맥 앱 Cubie의 화면, docs/47 15절). 3D 그림은 보지 않으므로 끈다(`no3d`).
@@ -19,6 +25,17 @@ test.beforeEach(async ({ page }, info) => {
 
 /** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한, cube-3d.spec과 같다) */
 const SCENE = { timeout: 30_000 };
+
+/**
+ * 장면을 만들고(`data-cube-ready`) GPU가 첫 장을 다 그릴 때까지(`data-cube-drawn`) 기다린다. 진짜 시간으로 도는 3D
+ * 시험만 쓴다(그리기 확인은 타이머·프레임으로 해서 멈춘 가짜 시계에서는 붙지 않는다). GPU 없는 CI는 첫 장에 몇 초
+ * 걸리고, 다 그리기 전에 판을 진행하면 밀린 GPU 일 때문에 뒤의 짧은 기다림 도중 화면이 몇 초 멈춘다
+ * (2026-11-29 CI, 거울 숨기기 확인이 5초를 넘김)
+ */
+async function sceneDrawn(canvas: Locator) {
+  await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
+  await expect(canvas).toHaveAttribute("data-cube-drawn", "", SCENE);
+}
 
 /** 앱 다리 흉내: 웹이 앱에 보내는 것을 `__toApp`에 모은다 */
 async function fakeApp(page: Page) {
@@ -256,7 +273,7 @@ test(
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
     const canvas = page.locator("[data-cube-canvas]");
-    await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
+    await sceneDrawn(canvas);
     await expect(main).toHaveAttribute("data-input-ready", "", {
       timeout: SCRAMBLE_TIMEOUT,
     });
@@ -361,7 +378,7 @@ test(
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
     const canvas = page.locator("[data-cube-canvas]");
-    await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
+    await sceneDrawn(canvas);
     await expect(main).toHaveAttribute("data-input-ready", "", {
       timeout: SCRAMBLE_TIMEOUT,
     });
@@ -446,7 +463,7 @@ test("브라우저 미니 모드는 바탕이 있어 윤곽을 두지 않는다"
   await page.setViewportSize({ width: 320, height: 380 });
   await page.goto("/cube/mini");
   const canvas = page.locator("[data-cube-canvas]");
-  await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
+  await sceneDrawn(canvas);
   await expect(page.locator("main[data-mini]")).toHaveAttribute(
     "data-input-ready",
     "",
@@ -657,7 +674,7 @@ test(
     // SVG 큐브 그림 둘이 아니라 3D 장면 하나
     await expect(canvas).toHaveCount(1);
     await expect(box.locator("svg")).toHaveCount(0);
-    await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
+    await sceneDrawn(canvas);
     await expect(box).toHaveAttribute("data-mini-replay-mirror", "on");
     await expect(canvas).toHaveAttribute("data-cube-mirror", "on");
     // Cubie 기록 창의 다시 보기도 마우스 둘러보기가 없다

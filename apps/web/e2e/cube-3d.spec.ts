@@ -4,8 +4,10 @@ import { expect, type Page, test } from "./test";
 /**
  * 3D 길 확인(2026-11-04, #1 느린 시험 줄이기와 함께). 다른 큐브 화면 시험은 시간을 아끼려고 「3D 끄기」(e2e/cube.ts
  * `no3d`)로 큐브 그림(SVG) 길을 탄다. 그러면 3D 그림이 깨져도 그 시험들은 모두 통과하므로, 3D를 띄우는 부품마다 하나씩
- * 3D를 켠 채로 장면이 만들어지는지(`data-cube-ready`/`data-hero-ready`) 여기서 본다. 장면 하나만 띄우고 끝낸다
- * (GPU 없는 CI는 장면 하나에 몇 초 걸린다). 친 수를 따라 그리는지는 cube-lab, 손가락 밀기는 cube-home이 본다.
+ * 3D를 켠 채로 장면이 만들어져 GPU가 첫 장을 다 그리는지(`data-cube-ready`·`data-cube-drawn`/`data-hero-shown`) 여기서
+ * 본다. 장면 하나만 띄우고 끝낸다(GPU 없는 CI는 장면 하나에 몇 초 걸린다). 첫 장을 다 그리기 전에 끝내면 같은 작업자의
+ * 다음 시험이 남은 GPU 일을 떠안아 화면이 몇 초 멈춘다(2026-11-29 cube-tiers). 친 수를 따라 그리는지는 cube-lab,
+ * 손가락 밀기는 cube-home이 본다.
  *
  * | 부품 | 화면 |
  * |---|---|
@@ -33,7 +35,9 @@ test("3D: 혼자 맞추기 큐브(CubePlay)", async ({ page }) => {
   await skipSplash(page);
   await page.goto("/cube/solo");
   await expect(
-    page.locator("[data-cube-stage] [data-cube-canvas][data-cube-ready]"),
+    page.locator(
+      "[data-cube-stage] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
+    ),
   ).toBeVisible(SCENE);
 });
 
@@ -43,7 +47,9 @@ test("3D: 시연 큐브(DemoCube)", async ({ page }) => {
   // 넘어가 장면을 둘 만들었다(CI 14초, 2026-11-04 game-85). 시연이 도는 것은 기다리지 않고 장면이 생겼는지만 본다
   await page.goto("/cube/fingers");
   await expect(
-    page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
+    page.locator(
+      "[data-cube-demo] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
+    ),
   ).toBeVisible(SCENE);
 });
 
@@ -55,37 +61,42 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
   await page.goto("/cube/learn?lesson=333-white-cross");
   await goToStep(page, "demo");
   await expect(
-    page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
+    page.locator(
+      "[data-cube-demo] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
+    ),
   ).toHaveAttribute("data-cube-mirror", "on", SCENE);
   // 곁 그림(220px 칸이던 작은 3×3)과 단계 큐브 모두
   await page.goto("/cube/learn?lesson=222-from333-corners");
   const still = page.locator("[data-cube-still] [data-cube-canvas]");
   await expect(still).toHaveCount(2);
-  for (const c of await still.all())
+  for (const c of await still.all()) {
     await expect(c).toHaveAttribute("data-cube-mirror", "on", SCENE);
+    await expect(c).toHaveAttribute("data-cube-drawn", "", SCENE);
+  }
   // 잡는 법 문제 그림(MiniCube) 넷도. 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
   await page.goto("/cube/learn?lesson=333-tf-place");
   await goStep(page, 4);
   const grips = page.locator("[data-quiz-picture] [data-cube-canvas]");
   await expect(grips).toHaveCount(4);
-  for (const c of await grips.all())
+  for (const c of await grips.all()) {
     await expect(c).toHaveAttribute("data-cube-mirror", "on", SCENE);
+    await expect(c).toHaveAttribute("data-cube-drawn", "", SCENE);
+  }
 });
 
 test("3D: 정지 큐브(StillCube)", async ({ page }) => {
   await skipSplash(page);
   await page.goto("/cube/learn?lesson=333-white-cross");
-  await expect(page.locator("[data-cube-still] [data-cube-ready]")).toHaveCount(
-    1,
-    SCENE,
-  );
+  await expect(
+    page.locator("[data-cube-still] [data-cube-ready][data-cube-drawn]"),
+  ).toHaveCount(1, SCENE);
 });
 
 test("3D: 연습 큐브(PracticeCube)", async ({ page }) => {
   await skipSplash(page);
   await page.goto("/cube/intro?part=keys");
   await expect(
-    page.locator("[data-practice-cube] [data-cube-ready]"),
+    page.locator("[data-practice-cube] [data-cube-ready][data-cube-drawn]"),
   ).toHaveCount(1, SCENE);
 });
 
@@ -94,7 +105,9 @@ test("3D: 수학 큐브(StateCube)", async ({ page }) => {
   await page.goto("/cube/math#orient");
   await expect(page.locator("[data-cube-math='orient']")).toBeVisible();
   await expect(
-    page.locator("[data-cube-math='orient'] [data-cube-ready]"),
+    page.locator(
+      "[data-cube-math='orient'] [data-cube-ready][data-cube-drawn]",
+    ),
   ).toHaveCount(1, SCENE);
 });
 
@@ -195,8 +208,9 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
   // 조각과 만나기의 「센터 블럭 세기」: 기본 설정(뒷면 보기 = 거울)이라 판 셋이 뜬다
   await page.goto("/cube/learn?lesson=333-start");
   await goToStep(page, "find");
+  // 첫 장을 GPU가 다 그린 뒤에 누른다(`data-cube-drawn`, cube-mini.spec `sceneDrawn`과 같은 까닭)
   const canvas = page.locator(
-    "[data-cube-still] [data-cube-canvas][data-cube-ready]",
+    "[data-cube-still] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
   );
   await expect(canvas).toHaveAttribute("data-cube-mirror", "on", SCENE);
   await expect(

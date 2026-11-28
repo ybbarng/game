@@ -98,16 +98,12 @@ test(
     await expect(page.locator("[data-learn-quiz]")).toContainText(
       "오른쪽 센터 블럭은",
     );
+    // 장면이 실제로 그려질 때까지(GPU가 첫 장을 끝내 캔버스가 보인다, `data-cube-drawn`) 기다린 뒤 찍는다
     await expect(
-      page.locator("[data-cube-still] [data-cube-ready]").first(),
+      page
+        .locator("[data-cube-still] [data-cube-ready][data-cube-drawn]")
+        .first(),
     ).toBeAttached(SCENE);
-    // 장면이 실제로 그려질 때까지(그리기 두 번) 기다린 뒤 찍는다
-    await page.evaluate(
-      () =>
-        new Promise<void>((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done())),
-        ),
-    );
     await shot(page, "color-scheme-quiz-3d", info.project.name);
   },
 );
@@ -124,7 +120,10 @@ test(
     await page.goto("/cube/learn?lesson=333-start");
     await goToStep(page, "build");
     const build = page.locator('[data-act="build"]');
-    const canvas = build.locator("[data-cube-canvas][data-cube-ready]");
+    // 첫 장을 GPU가 다 그린 뒤에 누른다(그 전에 진행하면 밀린 GPU 일로 뒤의 짧은 기다림 도중 화면이 멈출 수 있다)
+    const canvas = build.locator(
+      "[data-cube-canvas][data-cube-ready][data-cube-drawn]",
+    );
     await expect(canvas).toBeVisible(SCENE);
     await build.locator("[data-build-start]").click();
     await expect(build).toHaveAttribute("data-build-phase", "core");

@@ -396,8 +396,21 @@ export class CubeView {
   private done = 0;
   private raf = 0;
   private disposed = false;
-  /** 첫 장을 그렸는지(`data-cube-drawn`) */
+  /** 첫 장을 그리라고 보냈는지 */
   private drawn = false;
+  private markDrawn: () => void = () => {};
+  private readonly hideUntilDrawn: boolean;
+  /**
+   * 첫 장이 GPU에서 다 그려지면(또는 그 사이 장면을 치우거나 문맥을 잃으면) 풀린다. 다 그렸으면 캔버스에
+   * `data-cube-drawn`도 붙인다.
+   * `render`는 할 일을 GPU에 보내기만 하고 바로 돌아온다. GPU 없는 기기(소프트웨어로 그림)는 방 환경·첫 장을 다
+   * 그리는 데 몇 초 걸리고, 그 사이 브라우저가 캔버스를 화면에 처음 낼 때 화면 스레드가 그 일이 끝나기를 기다리며
+   * 멈춘다(CI에서 5초 가까이, 2026-11-29 첫 화면 연출 시험). 그래서 「그렸다」는 GPU가 끝났다는 신호(fence)를 받은
+   * 뒤에 알린다. 기다리는 동안 화면 스레드는 막지 않는다
+   */
+  readonly firstDrawn: Promise<void> = new Promise((resolve) => {
+    this.markDrawn = resolve;
+  });
 
   private yaw = DEFAULT_YAW;
   private pitch = DEFAULT_PITCH;
@@ -459,6 +472,9 @@ export class CubeView {
     this.keepView = o.keepView ?? true;
     this.interactive = o.interactive ?? true;
     this.maxDpr = Math.min(o.maxDpr ?? this.spec.maxDpr, this.spec.maxDpr);
+    // 문맥을 만들기 전에 숨긴다(첫 장을 다 그리면 `waitFirstDraw`가 보인다)
+    this.hideUntilDrawn = o.hideUntilDrawn ?? true;
+    if (this.hideUntilDrawn) canvas.style.opacity = "0";
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -1136,6 +1152,7 @@ export class CubeView {
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     // 같은 캔버스에 새 장면을 만들면 그 장면이 다시 붙인다
     delete this.canvas.dataset.cubeDrawn;
+    if (this.hideUntilDrawn) this.canvas.style.opacity = "";
     const c = this.canvas;
     c.removeEventListener("pointerdown", this.onPointerDown);
     c.removeEventListener("pointermove", this.onPointerMove);
@@ -1631,13 +1648,41 @@ export class CubeView {
     if (this.disposed) return;
     const busy = this.update(now);
     this.renderer.render(this.scene, this.camera);
-    // 첫 장을 그렸다(장면을 만든 것과 그림이 나온 것 사이가 GPU 없는 기기에서 몇 초): 화면 시험이 이것을 기다린다
+    // 첫 장을 보냈다. GPU가 다 그리면 알린다(장면을 만든 것과 그림이 나온 것 사이가 GPU 없는 기기에서 몇 초).
+    // 화면 시험이 `data-cube-drawn`을 기다린다
     if (!this.drawn) {
       this.drawn = true;
-      this.canvas.dataset.cubeDrawn = "";
+      this.waitFirstDraw();
     }
     if (busy) this.invalidate();
   };
+
+  /**
+   * 지금까지 보낸 GPU 일(방 환경·첫 장)이 다 끝나면 `data-cube-drawn`을 붙이고 `firstDrawn`을 푼다. 신호(fence)
+   * 상태는 화면 스레드를 막지 않고 틈틈이 본다(`clientWaitSync`·`finish`·`readPixels`는 그 자리에서 기다려 화면이
+   * 멈춘다). 장면을 치웠거나 문맥을 잃었으면 붙이지 않고 풀기만 한다
+   */
+  private waitFirstDraw(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
+    gl.flush();
+    const poll = () => {
+      if (this.disposed || gl.isContextLost()) {
+        this.markDrawn();
+        return;
+      }
+      if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) {
+        setTimeout(poll, 16);
+        return;
+      }
+      if (sync) gl.deleteSync(sync);
+      // 화면이 제 값을 단 곳(실험실은 그린 수)은 덮지 않는다
+      this.canvas.dataset.cubeDrawn ??= "";
+      if (this.hideUntilDrawn) this.canvas.style.opacity = "";
+      this.markDrawn();
+    };
+    setTimeout(poll, 0);
+  }
 
   /** 끄는 동안 손가락이 캔버스 밖으로 나가도 이어 받는다. 이미 끝난 포인터면 브라우저가 던지므로 넘긴다 */
   private capture(pointerId: number, on: boolean): void {
