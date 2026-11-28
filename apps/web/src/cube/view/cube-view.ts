@@ -399,6 +399,7 @@ export class CubeView {
   /** 첫 장을 그리라고 보냈는지 */
   private drawn = false;
   private markDrawn: () => void = () => {};
+  private readonly hideUntilDrawn: boolean;
   /**
    * 첫 장이 GPU에서 다 그려지면(또는 그 사이 장면을 치우거나 문맥을 잃으면) 풀린다. 다 그렸으면 캔버스에
    * `data-cube-drawn`도 붙인다.
@@ -471,6 +472,9 @@ export class CubeView {
     this.keepView = o.keepView ?? true;
     this.interactive = o.interactive ?? true;
     this.maxDpr = Math.min(o.maxDpr ?? this.spec.maxDpr, this.spec.maxDpr);
+    // 문맥을 만들기 전에 숨긴다(첫 장을 다 그리면 `waitFirstDraw`가 보인다)
+    this.hideUntilDrawn = o.hideUntilDrawn ?? true;
+    if (this.hideUntilDrawn) canvas.style.opacity = "0";
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -1148,6 +1152,7 @@ export class CubeView {
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     // 같은 캔버스에 새 장면을 만들면 그 장면이 다시 붙인다
     delete this.canvas.dataset.cubeDrawn;
+    if (this.hideUntilDrawn) this.canvas.style.opacity = "";
     const c = this.canvas;
     c.removeEventListener("pointerdown", this.onPointerDown);
     c.removeEventListener("pointermove", this.onPointerMove);
@@ -1673,6 +1678,7 @@ export class CubeView {
       if (sync) gl.deleteSync(sync);
       // 화면이 제 값을 단 곳(실험실은 그린 수)은 덮지 않는다
       this.canvas.dataset.cubeDrawn ??= "";
+      if (this.hideUntilDrawn) this.canvas.style.opacity = "";
       this.markDrawn();
     };
     setTimeout(poll, 0);

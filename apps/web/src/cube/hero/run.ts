@@ -50,6 +50,8 @@ export async function startHero(
     colors: o.colors,
     stickerless: o.stickerless,
     interactive: false,
+    // 캔버스 투명도는 화면(CubeHero)이 나타나기 연출로 다룬다
+    hideUntilDrawn: false,
     moveMs: 90,
   });
   let moveMs = 90;

@@ -523,6 +523,9 @@ export class EmblemStage implements ViewTurnTarget {
       c.style.touchAction = "pan-y";
       c.style.cursor = "grab";
       c.className = "block rounded-2xl";
+      // 첫 장을 GPU가 다 그릴 때까지 투명하게 둔다(대기 그림이 덮고 있다). 보이는 캔버스에 첫 장을 그리면 GPU 없는
+      // 기기에서 그 일이 끝날 때까지 화면이 멈춘다(큐브 `CubeView.hideUntilDrawn`과 같다)
+      c.style.opacity = "0";
       host.prepend(c);
       return c;
     };
@@ -771,10 +774,14 @@ export class EmblemStage implements ViewTurnTarget {
       this.frames += 1;
       this.dirty = false;
       if (this.shown) {
-        // 그린 장은 다음 화면 갱신에 나간다. 그 뒤에 대기 그림을 걷는다
+        // GPU가 첫 장을 다 그리면 캔버스를 보이고, 그 장이 다음 화면 갱신에 나간 뒤에 대기 그림을 걷는다
         const done = this.shown;
         this.shown = null;
-        requestAnimationFrame(() => done());
+        void this.painter.gpuDone().then(() => {
+          if (this.disposed) return;
+          this.canvas.style.opacity = "";
+          requestAnimationFrame(() => done());
+        });
       }
       // 움직이는 동안 그린 장이 GPU에서 끝나기까지 걸린 시간을 잰다(한 번에 하나, 배율을 바꾼 장은 빼고). 흔드는 장은
       // 흔들기 간격(`pacer`), 끄는 장은 해상도(`quality`)에 적는다
