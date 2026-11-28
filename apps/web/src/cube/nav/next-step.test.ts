@@ -81,7 +81,7 @@ describe("다음에 할 것", () => {
     });
   });
 
-  it("처음 맞추기를 끝냈고 혼자 완성 기록이 없으면 초보자 해법 연습", () => {
+  it("처음 맞추기를 끝냈고 혼자 완성 기록이 없으면 처음 맞추기 해법 연습", () => {
     expect(
       nextStep(
         input({ learn: { lessons: doneAll("cube-basics", "333-beginner") } }),
@@ -89,6 +89,7 @@ describe("다음에 할 것", () => {
       ),
     ).toMatchObject({
       kind: "beginner-practice",
+      title: "처음 맞추기 해법 연습",
       href: "/cube/train?set=beginner-cross",
     });
   });
@@ -111,8 +112,8 @@ describe("다음에 할 것", () => {
       ),
     ).toMatchObject({
       kind: "method",
-      // 해법 카드 이름(강의 이름 「마지막 층을 공식으로」가 아니라)
-      title: "다음 해법: 2단계 OLL·PLL",
+      // 해법 카드 이름(강의 이름과 같다, 둘째 이름 「2단계 OLL·PLL」은 넣지 않는다)
+      title: "다음 해법: 마지막 층을 공식으로",
       href: `/cube/learn?lesson=${bridge.lessons[0]?.id}`,
     });
   });

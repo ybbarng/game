@@ -1281,7 +1281,7 @@ const place: Lesson = {
 export const TWIST_FIRST_333: Course = {
   id: "333-twist-first",
   size: 3,
-  title: "코너 방향 먼저 맞추기",
+  title: "처음 맞추기(코너 방향 먼저)",
   summary:
     "예전 문방구 신광사 큐브 설명서의 해법이에요. 설명서 공식으로 흰 십자, 첫 층 코너, 둘째 층 엣지, 엣지 방향, 엣지 위치, 코너 방향, 코너 위치 차례로 맞춰요.",
   lessons: [cross, corners, second, edgeFlip, edgePlace, twist, place],
