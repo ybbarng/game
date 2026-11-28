@@ -333,7 +333,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "OLL(방향)", lessons: ["cfop-2look-oll"], goal: "oll" },
       { title: "PLL(자리)", lessons: ["cfop-2look-pll"], goal: "solved" },
     ],
-    lead: "초보자 해법의 마지막 층이 어떻게 바뀌는지 봤어요. 이번에는 섞인 큐브 하나를 처음부터 끝까지 맞추는 것을 봐요. 아래 두 층은 초보자 해법 그대로예요.",
+    lead: "처음 맞추기 해법의 마지막 층이 어떻게 바뀌는지 봤어요. 이번에는 섞인 큐브 하나를 처음부터 끝까지 맞추는 것을 봐요. 아래 두 층은 처음 맞추기 해법 그대로예요.",
     demo: {
       scramble: BEGINNER_333_SCRAMBLE,
       moves: twoLookDemoMoves(BEGINNER_333_SCRAMBLE),
@@ -343,7 +343,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "초보자 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 두 번에 나눈 OLL·PLL에서는 언제 맞출까요?",
+          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 두 번에 나눈 OLL·PLL에서는 언제 맞출까요?",
         choices: ["OLL에서, 자리보다 먼저", "PLL 뒤 맨 끝에"],
         answer: 0,
         why: "OLL로 위 층 조각의 방향을 먼저 다 맞추고(노란 십자 → 노란 면), PLL로 자리를 맞춰요(코너 → 엣지).",

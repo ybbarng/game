@@ -37,6 +37,17 @@ import {
 } from "./SolveMapViews";
 import { detours, METHOD_COLOR, methodTotals } from "./solve-map-model";
 
+/**
+ * 해법 화면 머리에서 이름과 별칭을 합친 어림 폭(한글 한 글자 1, 영문·숫자·빈칸·괄호 0.6)이 이보다 넓으면 휴대폰
+ * 폭(400px 아래)에서 별칭을 숨긴다. 「처음 맞추기(코너 방향 먼저) 신광사 해법」 19.6은 넘고(360에서 이 맥 여유 20%),
+ * 「마지막 층을 공식으로 2단계 OLL·PLL」 18은 넘지 않는다(360에서 28%)
+ */
+const LONG_HEAD = 19;
+const headWidth = (s: string) =>
+  [...s].reduce((w, ch) => w + (ch.charCodeAt(0) < 128 ? 0.6 : 1), 0);
+const longHead = (m: MapMethod) =>
+  headWidth(m.title) + headWidth(m.alias ?? "") > LONG_HEAD;
+
 const SKILL_RING = {
   strong: "#6ee7b7",
   weak: "#fdba74",
@@ -260,12 +271,17 @@ export function MethodScreen({
         </button>
         {/* 둘째 이름은 이름 옆에 작게, 휴대폰 320에서도 한 줄(2026-11-28 사용자 「두 줄이라 어색」, docs/47 16-38).
             글꼴이 다른 기기에서도 한 줄이게 휴대폰 폭에서는 한 단계 작게 써 폭을 넉넉히 남기고, 360px 아래에서는 별칭을
-            숨긴다(별칭이라 빠져도 된다, 사용자가 정한 차례 ③. CI 리눅스 글꼴 320px에서 여유가 모자랐다) */}
+            숨긴다(별칭이라 빠져도 된다, 사용자가 정한 차례 ③. CI 리눅스 글꼴 320px에서 여유가 모자랐다). 이름과 별칭을
+            합쳐 긴 것(LONG_HEAD 넘게, 「처음 맞추기(코너 방향 먼저) 신광사 해법」)은 400px 아래에서 숨긴다: 360·390에서
+            이 맥 여유가 20%·27%뿐이었다(2026-11-29, docs/47 16-39) */}
         <h2 className="flex flex-none flex-wrap items-baseline gap-x-2 break-keep font-semibold text-lg sm:text-xl">
           <span style={{ color: METHOD_COLOR[m.id] }}>{m.title}</span>
           <MethodAlias
             m={m}
-            className="hidden text-xs min-[360px]:inline sm:text-sm"
+            className={cn(
+              "hidden text-xs sm:text-sm",
+              longHead(m) ? "min-[400px]:inline" : "min-[360px]:inline",
+            )}
           />
         </h2>
         <Totals m={m} />

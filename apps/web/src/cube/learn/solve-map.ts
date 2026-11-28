@@ -839,7 +839,7 @@ export interface MapMethod {
   /**
    * 함께 부르는 둘째 이름. 이름이 보이는 곳(카드·해법 화면 머리·지도의 해법 칩·강 경로)에 이름과 함께 보인다
    * (2026-11-27 사용자: 「초보자(코너 방향 먼저)」는 그대로 두고 「신광사 해법」을 함께 적는다, 2026-11-28 CFOP에
-   * 「프리드리히 해법」)
+   * 「프리드리히 해법」). 2026-11-29 해법 이름을 강의 이름에 맞추며 「마지막 층을 공식으로」에 「2단계 OLL·PLL」
    */
   alias?: string;
   /** 기본으로 접어 두는 해법(사이트에 단원이 없거나 다른 크기). 켜고 끌 수 있다 */
@@ -868,7 +868,8 @@ const TWO_LOOK_LL = [
 const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "beginner",
-    title: "초보자",
+    // 2×2 카드와 같은 이름(2026-11-29 HQ, docs/47 16-39). 크기 붙인 이름은 「3×3 처음 맞추기」(course-method.ts)
+    title: "처음 맞추기",
     course: "333-beginner",
     edges: [
       ...BEGINNER_LOWER,
@@ -880,7 +881,7 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   },
   {
     id: "beginner-twist-first",
-    title: "초보자(코너 방향 먼저)",
+    title: "처음 맞추기(코너 방향 먼저)",
     alias: "신광사 해법",
     course: "333-twist-first",
     edges: [
@@ -895,7 +896,9 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   },
   {
     id: "two-look",
-    title: "2단계 OLL·PLL",
+    // OLL을 모르는 사람도 무엇인지 알게 하는 일을 이름으로, 널리 쓰는 이름은 둘째 이름으로(2026-11-29 HQ)
+    title: "마지막 층을 공식으로",
+    alias: "2단계 OLL·PLL",
     course: "333-2look",
     edges: [...BEGINNER_LOWER, "two-look-cross", ...TWO_LOOK_LL],
     // 아래 두 층 → 2단계 OLL(노란 십자 → 노란 면) → 2단계 PLL(코너 자리 → 엣지 자리). 두 번에 나누는 것이 이

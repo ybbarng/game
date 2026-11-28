@@ -77,7 +77,7 @@ export const TWO_LOOK_GROUPS: CaseGroup[] = [
 
 /** 견주기 표: 마지막 층 네 걸음과 잰 숫자(ll-compare.ts) */
 export const LL_COMPARE_TABLE = {
-  heads: ["초보자 해법", "2단계 OLL·PLL"],
+  heads: ["처음 맞추기 해법", "2단계 OLL·PLL"],
   rows: [
     ["노란 십자", "노란 십자"],
     ["옆면 맞추기", "노란 면"],
