@@ -33,7 +33,7 @@ const BEGINNER_LINKS: { id: string; title: string }[] = [
 ];
 
 const practiceHref = (id: string) => `/cube/train?set=${id}`;
-/** 2단계 마지막 층 연습 단계(ZZ 해법 카드와 「마지막 층을 공식으로」 카드가 잇는다) */
+/** 2단계 마지막 층 연습 단계(ZZ 해법 카드와 「2단계 OLL·PLL」 카드가 잇는다) */
 const LL_STAGES = ["2look-oll", "2look-pll"];
 const ZZ_LL_STAGES = LL_STAGES;
 const TWO_LOOK_COURSE = "333-2look";
@@ -48,7 +48,7 @@ export function practiceLinks(
     method === "beginner"
       ? BEGINNER_LINKS
       : course.id === TWO_LOOK_COURSE
-        ? // 마지막 층을 공식으로: CFOP 연습 단계 가운데 2단계 둘(docs/47 16-25)
+        ? // 2단계 OLL·PLL 강의: CFOP 연습 단계 가운데 2단계 둘(docs/47 16-25)
           LL_STAGES.flatMap((id) => {
             const s = stageById(id);
             return s ? [{ id: s.id, title: s.title }] : [];

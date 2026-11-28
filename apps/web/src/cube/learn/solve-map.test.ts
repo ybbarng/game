@@ -234,7 +234,7 @@ describe("그래프", () => {
       "333-safe-turns",
       "333-safe-turns",
       "zz-ll",
-      "cfop-2look-oll",
+      "333-2look-face",
       "zz-eo",
       "333-tf-twist",
     ]);
@@ -939,10 +939,10 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
     expect(off).toEqual([]);
   });
 
-  it("단계 지도가 있는 과정의 기본 해법은 카드 띠 칸 수가 그 과정의 단계 수와 같다(2단계 OLL·PLL은 OLL·PLL 안 걸음까지)", () => {
-    // 2단계 OLL·PLL은 두 번에 나누는 것이 해법의 정체라 카드 띠에 OLL 둘·PLL 둘을 보인다(2026-11-26 사용자). 과정의
-    // 단계 지도(아래 두 층·OLL·PLL 세 칸)보다 둘 많다
-    const more: Partial<Record<string, number>> = { "two-look": 2 };
+  it("단계 지도가 있는 과정의 기본 해법은 카드 띠 칸 수가 그 과정의 단계 수와 같다", () => {
+    // 2단계 OLL·PLL은 두 번에 나누는 것이 해법의 정체라 카드 띠에 OLL 둘·PLL 둘을 보인다(2026-11-26 사용자). 강 화면
+    // 단계 지도도 같은 다섯 칸이다(2026-11-29, docs/47 16-41. 예전에는 아래 두 층·OLL·PLL 세 칸이라 둘 모자랐다)
+    const more: Partial<Record<string, number>> = {};
     const got = Object.fromEntries(
       MAP_METHODS.filter(
         (m) => !m.extra && m.course && STAGE_SPECS[m.course],

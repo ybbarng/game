@@ -6,6 +6,7 @@ import {
   averageMs,
   LEARN_KEY,
   LESSON_RENAMES,
+  LESSON_SPLITS,
   loadLearn,
   loadTrain,
   markLessonDone,
@@ -146,6 +147,79 @@ describe("배우기 진도", () => {
     const ids = new Set(COURSES.flatMap((c) => c.lessons.map((l) => l.id)));
     for (const to of Object.values(LESSON_RENAMES))
       expect(ids.has(to), to).toBe(true);
+  });
+
+  it("걸음마다 넷으로 나눈 2단계 OLL·PLL(2026-11-29)은 옛 해 보기를 같은 상황의 새 강 쪽으로 옮기고, 마쳤으면 나눈 강 모두 마침", () => {
+    const s = memory();
+    s.setItem(
+      LEARN_KEY,
+      JSON.stringify({
+        lessons: {
+          // 옛 OLL 강: 쪽 1(가로줄 해 보기)·6(안티수네 해 보기) 통과
+          "cfop-2look-oll": { passed: [1, 6], done: false },
+          "cfop-2look-pll": { passed: [2, 10], done: true },
+          // 새 강에 이미 기록이 있으면 그대로
+          "333-2look-edges": { passed: [1], done: false },
+        },
+        last: "cfop-2look-pll",
+      }),
+    );
+    const p = loadLearn(s);
+    expect(p.lessons["333-2look-cross"]).toEqual({ passed: [3], done: false });
+    expect(p.lessons["333-2look-face"]).toEqual({ passed: [5], done: false });
+    expect(p.lessons["333-2look-corners"]).toEqual({
+      passed: [4],
+      done: true,
+    });
+    expect(p.lessons["333-2look-edges"]).toEqual({ passed: [1], done: false });
+    expect(p.last).toBe("333-2look-corners");
+  });
+
+  it("나눈 강의 옮긴 쪽은 옛 쪽과 같은 활동이다(해 보기는 같은 공식, 문제는 문제)", () => {
+    const steps = (id: string) =>
+      COURSES.flatMap((c) => c.lessons).find((l) => l.id === id)?.steps ?? [];
+    // 옛 강의 해 보기 공식(쪽 번호 차례, 마지막은 섞인 해 보기)
+    const OLD: Record<string, (string | null)[]> = {
+      "cfop-2look-oll": [
+        null,
+        "F R U R' U' F'",
+        "F U R U' R' F'",
+        "F R U R' U' F' f R U R' U' f'",
+        null,
+        "R U R' U R U2 R'",
+        "R U2 R' U' R U' R'",
+        "R U2 R' U' R U R' U' R U' R'",
+        "R U2 R2 U' R2 U' R2 U2 R",
+        "R2 D' R U2 R' D R U2 R",
+        "r U R' U' r' F R F'",
+        "F' r U R' U' r' F R",
+        "rule",
+      ],
+      "cfop-2look-pll": [
+        null,
+        null,
+        "R U R' U' R' F R2 U' R' U' R U R' F'",
+        null,
+        "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+        null,
+        null,
+        "M2 U M U2 M' U M2",
+        "M2 U' M U2 M' U' M2",
+        "M2 U M2 U2 M2 U M2",
+        "M' U M2 U M2 U M' U2 M2 U'",
+        "rule",
+      ],
+    };
+    for (const [old, map] of Object.entries(LESSON_SPLITS))
+      for (const [i, [to, at]] of Object.entries(map)) {
+        const want = OLD[old]?.[Number(i)];
+        const st = steps(to)[at];
+        expect(st, `${old} ${i}`).toBeDefined();
+        if (want === null) expect(st?.kind, `${old} ${i}`).not.toBe("try");
+        else if (want === "rule")
+          expect(st?.setup && "rule" in st.setup, `${old} ${i}`).toBe(true);
+        else expect([st?.kind, st?.alg], `${old} ${i}`).toEqual(["try", want]);
+      }
   });
 
   it("쪽 차례를 다시 짠 3×3 처음 맞추기(2026-11-26)는 옛 쪽 번호를 같은 활동의 새 번호로 옮기고, 없어진 쪽은 버린다", () => {

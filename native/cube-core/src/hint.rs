@@ -37,8 +37,16 @@ pub enum HintAnswer {
 
 const LESSON_CROSS: &str = "cfop-cross";
 const LESSON_F2L: &str = "cfop-f2l-pair";
-const LESSON_2LOOK_OLL: &str = "cfop-2look-oll";
-const LESSON_2LOOK_PLL: &str = "cfop-2look-pll";
+
+/// 2단계 상황을 가르치는 강: 걸음마다 하나(docs/47 16-41, 사이트 `hint-pick.ts` `twoLookLesson`)
+fn two_look_lesson(c: &crate::spot::AlgCase) -> &'static str {
+    match (c.set, c.group) {
+        (crate::spot::AlgSet::TwoLookOll, Some("edges")) => "333-2look-cross",
+        (crate::spot::AlgSet::TwoLookOll, _) => "333-2look-face",
+        (_, Some("corners")) => "333-2look-corners",
+        _ => "333-2look-edges",
+    }
+}
 
 fn is_rotation(t: &str) -> bool {
     t.starts_with(['x', 'y', 'z'])
@@ -98,20 +106,16 @@ pub fn pick_hint(n: usize, state: &State) -> HintAnswer {
             before,
             alg,
         } => {
-            let oll = crate::data::TWO_LOOK_CASES
+            let lesson = crate::data::TWO_LOOK_CASES
                 .iter()
                 .find(|c| c.id == case_id)
-                .is_some_and(|c| c.set == crate::spot::AlgSet::TwoLookOll);
+                .map(two_look_lesson);
             return HintAnswer::Hint(FormulaHint {
                 stage: stage.to_string(),
                 name: Some(name.to_string()),
                 before,
                 alg: alg.to_string(),
-                lesson: Some(if oll {
-                    LESSON_2LOOK_OLL
-                } else {
-                    LESSON_2LOOK_PLL
-                }),
+                lesson,
             });
         }
         LastLayerHint::Finish { alg } => {

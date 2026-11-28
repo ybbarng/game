@@ -100,7 +100,7 @@ describe("다음에 할 것", () => {
     );
   });
 
-  it("5번 평균이 나오면 다리 과정(마지막 층을 공식으로) 첫 단원", () => {
+  it("5번 평균이 나오면 다리 과정(2단계 OLL·PLL) 첫 단원", () => {
     expect(
       nextStep(
         input({
@@ -112,8 +112,8 @@ describe("다음에 할 것", () => {
       ),
     ).toMatchObject({
       kind: "method",
-      // 해법 카드 이름(강의 이름과 같다, 둘째 이름 「2단계 OLL·PLL」은 넣지 않는다)
-      title: "다음 해법: 마지막 층을 공식으로",
+      // 해법 카드 이름(강의 이름과 같다)
+      title: "다음 해법: 2단계 OLL·PLL",
       href: `/cube/learn?lesson=${bridge.lessons[0]?.id}`,
     });
   });

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { courseSizes, METHOD_COURSES } from "./courses";
-import { courseCardsFor, courseOwner, methodLessons } from "./method-lessons";
+import {
+  courseCardsFor,
+  courseOwner,
+  lessonNumber,
+  methodLessons,
+} from "./method-lessons";
 import { MAP_METHODS, type MapMethodId, methodSize } from "./solve-map";
 
 const method = (id: MapMethodId) =>
@@ -12,6 +17,36 @@ const shape = (id: MapMethodId) =>
     g.edges.map((e) => e.id),
     g.lessons,
   ]);
+
+describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
+  /** 화면 차례대로 강 줄마다 번호(가져온 강은 undefined) */
+  const numbers = (m: (typeof MAP_METHODS)[number]) => {
+    const r = methodLessons(m);
+    return [...r.front, ...r.groups.flatMap((g) => g.lessons), ...r.tail].map(
+      (id) => [id, lessonNumber(m, id)] as const,
+    );
+  };
+
+  test("해법 화면 강 번호가 겹치지 않는다: 번호는 이 해법 강의의 강에만, 다른 강의에서 가져온 강은 번호 없음", () => {
+    for (const m of MAP_METHODS) {
+      const ns = numbers(m).flatMap(([, n]) => (n === undefined ? [] : [n]));
+      expect(new Set(ns).size, m.id).toBe(ns.length);
+    }
+    // 2단계 OLL·PLL: 아래 두 층 세 강(처음 맞추기 강의)은 번호 없음, 이 강의 강은 1~7
+    expect(numbers(method("two-look"))).toEqual([
+      ["333-2look-intro", 1],
+      ["333-2look-map", 2],
+      ["333-white-cross", undefined],
+      ["333-first-corners-up", undefined],
+      ["333-second-layer", undefined],
+      ["333-2look-cross", 3],
+      ["333-2look-face", 4],
+      ["333-2look-corners", 5],
+      ["333-2look-edges", 6],
+      ["333-2look-finale", 7],
+    ]);
+  });
+});
 
 describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
   test("단계 하나에 강 하나: 처음 맞추기는 일곱 단계마다 그 단계 강, 「안전한 회전」은 맨 앞", () => {
@@ -63,6 +98,13 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       [["cross"], ["333-white-cross"]],
       [["first-corners"], ["333-first-corners-up"]],
       [["second-layer"], ["333-second-layer"]],
+    ]);
+    // 마지막 층 네 걸음은 걸음마다 강 하나(docs/47 16-41)
+    expect(shape("two-look").slice(3)).toEqual([
+      [["two-look-cross"], ["333-2look-cross"]],
+      [["two-look-face"], ["333-2look-face"]],
+      [["two-look-corners"], ["333-2look-corners"]],
+      [["two-look-edges"], ["333-2look-edges"]],
     ]);
     // 강이 없는 단계(페트루스 F2L 마무리)는 강 없이 줄만
     expect(shape("petrus")).toContainEqual([["petrus-f2l"], []]);

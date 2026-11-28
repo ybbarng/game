@@ -28,9 +28,15 @@ export function LessonRow({
   lead,
   below,
   card,
+  no,
 }: {
   id: string;
   progress: LearnProgress;
+  /**
+   * 번호 자리에 쓸 번호. 없으면(undefined) 그 강이 든 강의 안 차례, null이면 번호 없이 같은 크기의 빈 동그라미(해법
+   * 화면에서 다른 강의에서 가져온 강, 마치면 같은 자리 ✓)
+   */
+  no?: number | null;
 } & LessonRowLook) {
   const found = findLesson(id);
   if (!found) return null;
@@ -56,9 +62,9 @@ export function LessonRow({
             "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs",
             p?.done ? "bg-emerald-500 text-black" : "bg-white/10 text-white/70",
           )}
-          data-lesson-no
+          data-lesson-no={no === null ? "" : (no ?? i + 1)}
         >
-          {p?.done ? "✓" : i + 1}
+          {p?.done ? "✓" : no === null ? "" : (no ?? i + 1)}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm" data-lesson-title>
