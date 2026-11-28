@@ -24,13 +24,18 @@ test("6×6·7×7로 넓히기: 지금 크기 7이면 7×7 탭에 과정이 보�
     "7",
   );
   await expect(
-    page.locator('[data-course-size="7"] [data-course="big-666-777"]'),
+    page.locator('[data-course-size="7"] [data-card-course="big-666-777"]'),
   ).toBeVisible();
   await shot(page, "big67-methods-7", info.project.name);
   await page.locator('[data-size-tab="6"]').click();
   await expect(
-    page.locator('[data-course-size="6"] [data-course="big-666-777"]'),
+    page.locator('[data-course-size="6"] [data-card-course="big-666-777"]'),
   ).toBeVisible();
+  // 카드를 누르면 강의 화면에 강 셋
+  await page.locator('[data-card-course="big-666-777"]').click();
+  await expect(
+    page.locator('[data-course-screen="big-666-777"] [data-lesson]'),
+  ).toHaveCount(3);
   // 탭을 누르면 지금 크기도 바뀐다(하는 화면 규칙)
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("cube.size.v1") ?? ""))

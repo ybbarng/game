@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import {
-  edgeById,
   type MapEdge,
   type MapMethod,
   type MapNodeId,
@@ -18,22 +17,19 @@ import {
   arrowLit,
   cellLit,
   type EdgeSkill,
-  edgeProgress,
   type StepProgress,
   stageProgress,
 } from "../learn/solve-map-me";
+import type { LessonRowLook } from "./MethodLessons";
+import { MethodSteps } from "./MethodSteps";
 import {
   CUBE_CELL,
   DIM,
-  EdgeLines,
-  FinishPanel,
-  hrefOf,
   LoopChip,
   type MapCtx,
   MethodAlias,
   NodeCube,
   ProgressSr,
-  toggleClick,
 } from "./SolveMapViews";
 import { detours, METHOD_COLOR, methodTotals } from "./solve-map-model";
 
@@ -208,12 +204,18 @@ function Strip({ m, ctx }: { m: MapMethod; ctx: MapCtx }) {
 export function CardsView({
   ctx,
   onOpen,
+  aside,
+  id,
 }: {
   ctx: MapCtx;
   onOpen: (m: MapMethod) => void;
+  /** 「공식 n개 · n수」 옆에 둘 값(강 진도 숫자) */
+  aside?: (m: MapMethod) => ReactNode;
+  /** 「다른 해법」 단추가 가리키는 id(`aria-controls`) */
+  id?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3" data-map-cards>
+    <div id={id} className="flex flex-col gap-3" data-map-cards>
       {ctx.methods.map((m) => (
         // 띠(목록)를 품으려고 단추 대신 링크로 둔다(주소는 해법 화면, 누르면 이 페이지 안에서 바꾼다)
         <a
@@ -236,7 +238,10 @@ export function CardsView({
               </span>
               <MethodAlias m={m} className="text-sm" />
             </span>
-            <Totals m={m} />
+            <span className="flex items-baseline gap-2">
+              <Totals m={m} />
+              {aside?.(m)}
+            </span>
           </span>
           <Strip m={m} ctx={ctx} />
         </a>
@@ -245,127 +250,96 @@ export function CardsView({
   );
 }
 
-/** 해법 화면: 세부 걸음마다 지점 그림·공식 수·단원·내 기록. 아래 `children`(그 과정의 단원·연습) */
+/** 해법 화면의 단계·강 차례(`learn/method-lessons.ts` methodLessons) */
+export interface ScreenLessons {
+  front: readonly string[];
+  groups: readonly { edges: readonly MapEdge[]; lessons: readonly string[] }[];
+  tail: readonly string[];
+}
+
+/**
+ * 해법 화면: 머리, 강의에 딸린 것, 앞 카드(해법 전체 강) → 걸음과 그 강 → 뒤 카드(처음부터 끝까지). 걸음과 강이 1:1이면
+ * 한 줄(`MethodSteps`, docs/47 16-42). 맨 위 띠는 두지 않는다(걸음 줄 그림과 되풀이되어, 띠는 해법 카드에서 본다)
+ */
 export function MethodScreen({
   m,
   ctx,
   onBack,
-  children,
+  layout,
+  lessonRow,
+  head,
+  aside,
 }: {
   m: MapMethod;
   ctx: MapCtx;
   onBack: () => void;
-  children?: ReactNode;
+  layout: ScreenLessons;
+  /** 강 줄 하나(강의 자료를 이 파일이 부르지 않게 화면이 그린다) */
+  lessonRow: (id: string, look: LessonRowLook) => ReactNode;
+  /** 머리 아래 강의에 딸린 것(요약·먼저 배우면 좋아요·연습) */
+  head?: ReactNode;
+  /** 「공식 n개 · n수」 옆 값(강 진도 숫자) */
+  aside?: ReactNode;
 }) {
   const one = { ...ctx, selected: [m] };
   return (
     <section className="flex min-w-0 flex-col gap-3" data-method-screen={m.id}>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
-          data-method-back
-        >
-          ← 해법 목록
-        </button>
-        {/* 둘째 이름은 이름 옆에 작게, 휴대폰 320에서도 한 줄(2026-11-28 사용자 「두 줄이라 어색」, docs/47 16-38).
+      <MethodHead m={m} onBack={onBack} aside={aside} />
+      {head}
+      <MethodSteps
+        m={m}
+        ctx={one}
+        layout={layout}
+        row={lessonRow}
+        loops={(e) =>
+          loopsAt(m, e.to, ctx).map((d) => (
+            <LoopChip key={d.loop.kind} d={d} ctx={ctx} />
+          ))
+        }
+      />
+    </section>
+  );
+}
+
+/** 해법 화면 머리: 돌아가기, 이름(과 둘째 이름), 공식 수·수, 진도 숫자 */
+function MethodHead({
+  m,
+  onBack,
+  aside,
+}: {
+  m: MapMethod;
+  onBack: () => void;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
+        data-method-back
+      >
+        ← 해법 목록
+      </button>
+      {/* 둘째 이름은 이름 옆에 작게, 휴대폰 320에서도 한 줄(2026-11-28 사용자 「두 줄이라 어색」, docs/47 16-38).
             글꼴이 다른 기기에서도 한 줄이게 휴대폰 폭에서는 한 단계 작게 써 폭을 넉넉히 남기고, 360px 아래에서는 별칭을
             숨긴다(별칭이라 빠져도 된다, 사용자가 정한 차례 ③. CI 리눅스 글꼴 320px에서 여유가 모자랐다). 이름과 별칭을
             합쳐 긴 것(LONG_HEAD 넘게, 「처음 맞추기(코너 방향 먼저) 신광사 해법」)은 400px 아래에서 숨긴다: 360·390에서
             이 맥 여유가 20%·27%뿐이었다(2026-11-29, docs/47 16-39) */}
-        <h2 className="flex flex-none flex-wrap items-baseline gap-x-2 break-keep font-semibold text-lg sm:text-xl">
-          <span style={{ color: METHOD_COLOR[m.id] }}>{m.title}</span>
-          <MethodAlias
-            m={m}
-            className={cn(
-              "hidden text-xs sm:text-sm",
-              longHead(m) ? "min-[400px]:inline" : "min-[360px]:inline",
-            )}
-          />
-        </h2>
+      <h2 className="flex flex-none flex-wrap items-baseline gap-x-2 break-keep font-semibold text-lg sm:text-xl">
+        <span style={{ color: METHOD_COLOR[m.id] }}>{m.title}</span>
+        <MethodAlias
+          m={m}
+          className={cn(
+            "hidden text-xs sm:text-sm",
+            longHead(m) ? "min-[400px]:inline" : "min-[360px]:inline",
+          )}
+        />
+      </h2>
+      <span className="flex items-baseline gap-2">
         <Totals m={m} />
-      </div>
-      <Strip m={m} ctx={ctx} />
-      <ol className="flex flex-col">
-        {m.edges.map((id, i) => {
-          const e = edgeById(id) as MapEdge;
-          const href = hrefOf(e, m, ctx);
-          const progress = edgeProgress(e, m, ctx.progress, ctx.courseOf);
-          const lit = cellLit(false, progress);
-          const body = (
-            <>
-              <span className="w-5 shrink-0 text-right text-sm text-white/50">
-                {i + 1}
-              </span>
-              <span
-                className={cn("shrink-0", CUBE_CELL, !lit && DIM)}
-                data-step-lit={lit ? "lit" : "dim"}
-              >
-                <NodeCube
-                  id={e.to}
-                  settings={ctx.settings}
-                  px={56}
-                  method={m}
-                />
-              </span>
-              <span className="flex min-w-0 flex-col break-keep text-[11px] leading-tight wrap-anywhere">
-                <span className="font-medium text-sm">
-                  {e.title} → {nodeById(e.to).title}
-                  <ProgressSr p={progress} />
-                </span>
-                <EdgeLines e={e} ctx={one} full />
-              </span>
-            </>
-          );
-          return (
-            <li key={id}>
-              {i > 0 && (
-                // 이 걸음으로 들어오는 화살표: 배우는 중부터 해법 색
-                <span aria-hidden className="flex py-0.5 pl-[58px]">
-                  <StepArrow
-                    dir="down"
-                    color={METHOD_COLOR[m.id]}
-                    lit={arrowLit(progress)}
-                  />
-                </span>
-              )}
-              {href ? (
-                <a
-                  href={href}
-                  onClick={toggleClick(e.jump, ctx)}
-                  aria-expanded={e.jump ? !!ctx.fin : undefined}
-                  className="flex items-center gap-2 rounded-lg bg-neutral-800/70 px-2 py-1.5 hover:bg-neutral-800"
-                  data-edge={id}
-                >
-                  {body}
-                </a>
-              ) : (
-                <div
-                  className="flex items-center gap-2 rounded-lg bg-neutral-800/40 px-2 py-1.5 opacity-70"
-                  data-edge={id}
-                  aria-disabled
-                >
-                  {body}
-                </div>
-              )}
-              {e.jump && ctx.fin && (
-                <div className="py-1 pl-[58px]">
-                  <FinishPanel ctx={ctx} />
-                </div>
-              )}
-              {loopsAt(m, e.to, ctx).length > 0 && (
-                <span className="flex flex-wrap gap-2 py-1 pl-[58px]">
-                  {loopsAt(m, e.to, ctx).map((d) => (
-                    <LoopChip key={d.loop.kind} d={d} ctx={ctx} />
-                  ))}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {children}
-    </section>
+        {aside}
+      </span>
+    </div>
   );
 }

@@ -140,13 +140,14 @@ test("배우기: 2단계 OLL·PLL 첫 강은 모양 16가지 평면도와 처음
 test("배우기: F2L 짝 문제, 과정 끝 「다음에 할 것」, 블라인드 글자 표", async ({
   page,
 }, info) => {
-  // 목록: 먼저 배울 과정이 보인다(잠그지 않음). 초보자 → 2단계 OLL·PLL → CFOP(docs/47 16-25)
-  await page.goto("/cube/methods");
+  // 해법 화면: 먼저 배울 강의가 보인다(잠그지 않음). 처음 맞추기 → 2단계 OLL·PLL → CFOP(docs/47 16-25·16-42)
+  await page.goto("/cube/methods?method=cfop");
   await expect(
-    page.locator('[data-course="cfop"] [data-course-requires]'),
+    page.locator('[data-method-screen="cfop"] [data-course-requires]'),
   ).toHaveAttribute("data-course-requires", "333-2look");
+  await page.goto("/cube/methods?method=two-look");
   await expect(
-    page.locator('[data-course="333-2look"] [data-course-requires]'),
+    page.locator('[data-method-screen="two-look"] [data-course-requires]'),
   ).toHaveAttribute("data-course-requires", "333-beginner");
 
   // F2L 진짜 짝 문제
@@ -598,7 +599,7 @@ test("강은 아무 곳이나 자유롭게: 처음 온 기기에서 마지막 �
 }) => {
   // 해법 배우기의 강 목록은 모두 링크(잠긴 칸 없음)
   await page.goto("/cube/methods?m=bld-op");
-  const lessons = page.locator('[data-course="bld-op"] [data-lesson]');
+  const lessons = page.locator('[data-course-screen="bld-op"] [data-lesson]');
   await expect(lessons.first()).toBeVisible();
   for (const a of await lessons.all()) {
     await expect(a).toHaveAttribute("href", /^\/cube\/learn\?lesson=/);
