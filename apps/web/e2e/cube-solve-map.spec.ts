@@ -200,7 +200,16 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
   page,
 }) => {
   await withProgress(page);
-  for (const id of ["beginner", "cfop", "zz", "roux", "222-beginner"]) {
+  for (const id of [
+    "beginner",
+    "beginner-twist-first",
+    "two-look",
+    "cfop",
+    "zz",
+    "roux",
+    "petrus",
+    "222-beginner",
+  ]) {
     await page.goto(`/cube/methods?method=${id}`);
     const screen = page.locator("[data-method-screen]");
     await expect(screen.locator("[data-lesson]").first()).toBeVisible();
@@ -227,8 +236,15 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
         els.map((el) => Math.round(el.getBoundingClientRect().left)),
       );
     expect(new Set(lefts).size, `${id} 강 번호 자리`).toBe(1);
+    // 강 번호는 겹치지 않는다(다른 강의에서 가져온 강은 번호 없이 빈 동그라미, 2026-11-29 HQ)
+    const nos = (
+      await screen.locator("[data-lesson] [data-lesson-no]").allInnerTexts()
+    ).filter((t) => /^\d+$/.test(t));
+    expect(new Set(nos).size, `${id} 강 번호 겹침`).toBe(nos.length);
     // 「X → X」 꼴 걸음 이름이 없고, 걸음 이름은 그 아래 강 이름과 같지 않다
-    await expect(screen).not.toContainText(/(\S+) → \1(\s|$)/);
+    // 걸음 묶음 안에서만 본다: 강 요약 「둘째 층 엣지 → 엣지 방향」은 「엣지 → 엣지」로 잘못 걸린다(신광사)
+    for (const g of await screen.locator("[data-step-group]").all())
+      await expect(g).not.toContainText(/(?<!\S)(\S+) → \1(\s|$)/);
     for (const g of await screen.locator("[data-step-group]").all()) {
       const names = await g.locator("[data-step-name]").allInnerTexts();
       const titles = await g

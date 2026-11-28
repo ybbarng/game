@@ -112,6 +112,17 @@ export function methodLessons(m: MapMethod): MethodLessons {
   };
 }
 
+/**
+ * 해법 화면 강 줄의 번호: 이 해법 강의의 강이면 강의 안 차례(1부터), 다른 강의에서 가져온 강(2단계 OLL·PLL 화면의 흰
+ * 십자 등)이면 없음. 가져온 강에 그 강의의 번호를 달면 이 해법 강의 번호와 겹쳤다(2026-11-29 HQ, docs/47 16-42)
+ */
+export function lessonNumber(m: MapMethod, id: string): number | undefined {
+  if (!m.course || courseOfLesson(id) !== m.course) return undefined;
+  const c = courseById(m.course);
+  const i = c ? c.lessons.findIndex((l) => l.id === id) : -1;
+  return i < 0 ? undefined : i + 1;
+}
+
 /** 해법 배우기 첫 화면의 카드 하나: 지도 자료가 있는 해법이거나, 카드가 없는 강의(띠 없이 이름·진도) */
 export type HomeCard =
   | { kind: "method"; m: MapMethod }
