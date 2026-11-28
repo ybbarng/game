@@ -27,19 +27,32 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     }
   });
 
-  it("3×3은 해법 이름만, 다른 크기는 크기를 앞에 붙인다", () => {
-    expect(courseMethod(course("333-beginner"))?.label).toBe("초보자 해법");
+  it("3×3은 해법 이름만, 다른 크기는 크기를 앞에 붙인다(3×3도 같은 이름이 다른 크기에 있으면, 크기로 시작하는 이름은 괄호로)", () => {
+    // 「처음 맞추기」는 2×2·3×3 둘이라 3×3도 크기를 붙인다(2026-11-29 HQ, docs/47 16-39)
+    expect(courseMethod(course("333-beginner"))?.label).toBe(
+      "3×3 처음 맞추기 해법",
+    );
     // 해법을 이름으로 부르는 곳은 공식 이름만, 별칭은 넣지 않는다(2026-11-28 사용자)
     expect(courseMethod(course("cfop"))?.label).toBe("CFOP 해법");
     expect(courseMethod(course("333-twist-first"))?.label).toBe(
-      "초보자(코너 방향 먼저) 해법",
+      "처음 맞추기(코너 방향 먼저) 해법",
+    );
+    expect(courseMethod(course("333-2look"))?.label).toBe(
+      "마지막 층을 공식으로 해법",
     );
     expect(courseMethod(course("222-beginner"))?.label).toBe(
       "2×2 처음 맞추기 해법",
     );
+    // 「2×2 3×3을 아는 사람」은 크기 둘이 이어져 어색하다
+    expect(courseMethod(course("222-from333"))?.label).toBe(
+      "2×2(3×3을 아는 사람) 해법",
+    );
     expect(courseMethod(course("444-yau"))?.label).toBe("4×4 야우 해법");
     expect(courseMethod(course("big-666-777"))?.label).toBe(
       "6×6·7×7 축소법 해법",
+    );
+    expect(courseMethod(course("bld-op"))?.label).toBe(
+      "블라인드(올드 포흐만) 해법",
     );
   });
 
@@ -47,6 +60,7 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     const named = MAP_METHODS.filter((m) => m.alias && m.course);
     expect(named.map((m) => m.alias)).toEqual([
       "신광사 해법",
+      "2단계 OLL·PLL",
       "프리드리히 해법",
     ]);
     for (const m of named) {
@@ -69,21 +83,14 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     );
   });
 
-  it("강의 이름은 해법 이름과 같다(3×3이 아니면 크기를 앞에, 사용자 결정을 기다리는 다섯만 따로)", () => {
+  it("강의 이름은 해법 이름과 같다(크기 붙인 꼴, 따로 두는 강의 없음)", () => {
     // 해법마다 강의가 하나라 강의 이름(이어서 하기·강의 목록·다음에 할 것·첫 화면 「다음 해법」)이 해법 이름과 다르면
-    // 같은 것을 두 이름으로 부른다(2026-11-28 사용자 「문제를 찾았으면 고쳐야지」, docs/47 16-38). 아래 다섯은 강의
-    // 이름이 입문자에게 더 쉬워, 해법 이름을 강의 이름에 맞출지 사용자가 정한다(그때까지 지금 이름을 확인한다)
-    const PENDING: Record<string, string> = {
-      "333-beginner": "3×3 처음 맞추기",
-      "333-twist-first": "코너 방향 먼저 맞추기",
-      "333-2look": "마지막 층을 공식으로",
-      "222-from333": "3×3을 아는 사람의 2×2",
-      "bld-op": "블라인드(올드 포흐만)",
-    };
+    // 같은 것을 두 이름으로 부른다(2026-11-28 사용자 「문제를 찾았으면 고쳐야지」, docs/47 16-38). 강의 이름이 더
+    // 쉬웠던 다섯은 해법 이름을 강의 이름 쪽으로 맞췄다(2026-11-29 HQ, docs/47 16-39)
     const got = METHOD_COURSES.map((c) => [
       c.id,
       c.title,
-      PENDING[c.id] ?? courseMethod(c)?.name,
+      courseMethod(c)?.name,
     ]);
     expect(got.filter(([, title, want]) => title !== want)).toEqual([]);
   });
@@ -91,7 +98,7 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
   it("강의를 부르는 이름(이어서 하기·강의 끝 글·다음 강의 링크)은 해법 공식 이름, 기초는 강의 이름", () => {
     expect(courseLabel(course("cfop"))).toBe("CFOP 해법");
     expect(courseLabel(course("333-twist-first"))).toBe(
-      "초보자(코너 방향 먼저) 해법",
+      "처음 맞추기(코너 방향 먼저) 해법",
     );
     expect(courseLabel(course("444-yau"))).toBe("4×4 야우 해법");
     expect(courseLabel(BASICS)).toBe("큐브의 기초");

@@ -85,7 +85,7 @@ test("배우기: 루 첫 블록은 조각 찾기, ZZ 엣지 방향은 고르기 
   await shot(page, "learn-zz-eo-quiz", info.project.name);
 });
 
-test("배우기: 마지막 층을 공식으로 첫 단원은 모양 16가지 평면도와 초보자 해법 견주기 표를 보인다", async ({
+test("배우기: 마지막 층을 공식으로 첫 단원은 모양 16가지 평면도와 처음 맞추기 해법 견주기 표를 보인다", async ({
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=333-2look-intro");
@@ -471,19 +471,28 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
   // 돌아가는 길이다. 해법은 공식 이름 「○○ 해법」으로 부르고 별칭은 넣지 않는다(별칭은 해법 카드·해법 화면 머리에만)
   for (const [lesson, label, href] of [
     ["cfop-f2l-pair", "CFOP 해법", "/cube/methods?method=cfop"],
-    ["333-white-cross", "초보자 해법", "/cube/methods?method=beginner"],
+    [
+      "333-white-cross",
+      "3×3 처음 맞추기 해법",
+      "/cube/methods?method=beginner",
+    ],
     [
       // 첫 강 「3×3에서 2×2로」는 큐브의 기초로 옮겼다(docs/47 16-35)
       "222-from333-first-layer-up",
-      "2×2 3×3을 아는 사람 해법",
+      "2×2(3×3을 아는 사람) 해법",
       "/cube/methods?method=222-from333",
     ],
     [
       "333-tf-twist",
-      "초보자(코너 방향 먼저) 해법",
+      "처음 맞추기(코너 방향 먼저) 해법",
       "/cube/methods?method=beginner-twist-first",
     ],
-    ["bld-edges", "올드 포흐만 해법", "/cube/methods?m=bld-op"],
+    [
+      "333-2look-intro",
+      "마지막 층을 공식으로 해법",
+      "/cube/methods?method=two-look",
+    ],
+    ["bld-edges", "블라인드(올드 포흐만) 해법", "/cube/methods?m=bld-op"],
   ] as const) {
     await page.goto(`/cube/learn?lesson=${lesson}`);
     const crumbs = page.getByRole("navigation", { name: "이동 경로" });
@@ -493,13 +502,13 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
       href,
     );
     await expect(crumbs.locator("[data-lesson-back]")).toHaveText(label);
-    await expect(crumbs).not.toContainText(/신광사|프리드리히/);
+    await expect(crumbs).not.toContainText(/신광사|프리드리히|2단계/);
   }
   // 강 제목은 「n강 이름」(블라인드 강의는 블라인드란 → 지도 → 글자 붙이기 → 엣지 보내기)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "4강 엣지 보내기",
   );
-  // 휴대폰 320·390에서 이동 경로는 한 줄(가장 긴 「초보자(코너 방향 먼저) 해법」). 글꼴이 다른 CI에서도 한 줄이게 폭의
+  // 휴대폰 320·390에서 이동 경로는 한 줄(가장 긴 「처음 맞추기(코너 방향 먼저) 해법」). 글꼴이 다른 CI에서도 한 줄이게 폭의
   // 15% 넘게 남아야 한다(별칭을 넣었을 때는 맥에서만 한 줄이고 CI에서 두 줄이었다, 2026-11-28)
   for (const width of [320, 390])
     for (const lesson of ["333-tf-twist", "cfop-f2l-pair"]) {

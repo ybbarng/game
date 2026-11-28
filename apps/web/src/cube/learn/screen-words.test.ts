@@ -107,6 +107,17 @@ describe("큐브 배우기 화면 글의 구조 낱말과 첫머리 틀(standing
     expect([...new Set(found)].sort()).toEqual(ALLOWED);
   });
 
+  it("둘째 이름 「2단계 OLL·PLL」로 해법을 부르지 않는다: 해법은 「마지막 층을 공식으로 해법」, 2단계 OLL·PLL은 하는 일 이름으로만", () => {
+    // 2026-11-29 해법 이름을 강의 이름에 맞추며 「2단계 OLL·PLL」은 둘째 이름이 됐다(docs/47 16-39). 강 글은 마지막
+    // 층을 두 번에 나눠 맞추는 일을 이 이름으로 부르고(「마지막 층을 2단계 OLL·PLL로 끝내요」), 해법은 공식 이름으로 부른다
+    const found = Object.entries(CUBE_SOURCES).flatMap(([file, src]) =>
+      sourceTexts(src)
+        .filter((t) => t.text.includes("2단계 OLL·PLL 해법"))
+        .map((t) => `${file}: ${t.text}`),
+    );
+    expect(found).toEqual([]);
+  });
+
   it("「이번 강에서는」·「이 강의에서는」 같은 가리킴 틀과 「화면의 큐브는 …상태예요」로 열지 않는다", () => {
     expect(FRAMES.flatMap(hits)).toEqual([]);
   });

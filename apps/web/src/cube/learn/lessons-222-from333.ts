@@ -101,7 +101,7 @@ const corners: Lesson = {
       body: "다른 점 둘: 2×2에는 엣지 블럭이 없어요.",
       mask: "all",
       quiz: {
-        question: "3×3 초보자 해법에서 2×2에는 없는 단계는?",
+        question: "3×3 처음 맞추기 해법에서 2×2에는 없는 단계는?",
         choices: [
           "흰 십자, 둘째 층 엣지, 노란 십자, 옆면 맞추기",
           "첫 층 코너와 코너 자리",
@@ -275,9 +275,9 @@ const cornerTwist: Lesson = {
 export const FROM_333_222: Course = {
   id: "222-from333",
   size: 2,
-  title: "3×3을 아는 사람의 2×2",
+  title: "2×2(3×3을 아는 사람)",
   summary:
-    "3×3 초보자 해법을 배웠다면: 코너 단계만 떠올려 같은 공식 둘과 그 거꾸로로 맞춰요.",
+    "3×3 처음 맞추기 해법을 배웠다면: 코너 단계만 떠올려 같은 공식 둘과 그 거꾸로로 맞춰요.",
   lessons: [firstLayer, cornerPlace, cornerTwist],
   recommendAfter: "333-beginner",
 };

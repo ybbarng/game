@@ -795,9 +795,10 @@ function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
     <nav
       aria-label="이동 경로"
       data-lesson-crumbs
-      // 휴대폰 폭에서는 한 단계 작게: 가장 긴 「해법 배우기 › 초보자(코너 방향 먼저) 해법」도 글꼴이 다른 기기(CI 리눅스
-      // 글꼴은 이 맥보다 넓다)에서 한 줄에 넉넉히 들어가게(2026-11-28 #476)
-      className="flex flex-wrap items-center gap-x-1 break-keep text-white/65 text-xs sm:gap-x-1.5 sm:text-sm"
+      // 휴대폰 폭에서는 한 단계 작게: 가장 긴 「해법 배우기 › 처음 맞추기(코너 방향 먼저) 해법」도 글꼴이 다른 기기(CI
+      // 리눅스 글꼴은 이 맥보다 넓다)에서 한 줄에 넉넉히 들어가게(2026-11-28 #476). 360px 아래는 11px(지도 칸 이름과 같은
+      // 읽히는 크기): 이름을 「처음 맞추기」로 바꾼 뒤 320에서 이 맥 여유가 21%뿐이었다(2026-11-29, docs/47 16-39)
+      className="flex flex-wrap items-center gap-x-1 break-keep text-[11px] text-white/65 min-[360px]:text-xs sm:gap-x-1.5 sm:text-sm"
     >
       {basics ? (
         <a

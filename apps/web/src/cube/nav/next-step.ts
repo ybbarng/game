@@ -96,7 +96,7 @@ export function nextStep(input: NextInput, courses: Course[]): NextStep {
     return {
       kind: "beginner-practice",
       icon: "🎯",
-      title: "초보자 해법 연습",
+      title: "처음 맞추기 해법 연습",
       // 공식 연습의 초보자 첫 단계(docs/47 16-9)
       href: BEGINNER_PRACTICE,
     };
