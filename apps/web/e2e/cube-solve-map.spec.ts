@@ -383,6 +383,67 @@ test("전체 보기: 처음 모습은 칸 이름이 11px 이상으로 읽히고 
     .toBeGreaterThanOrEqual(11);
 });
 
+/** 지도 보기의 옮긴 자리와 배율(`translate(x, y) scale(k)`) */
+async function mapView(page: Page) {
+  return page.locator("[data-map-content]").evaluate((el) => {
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(
+      (el as HTMLElement).style.transform,
+    );
+    return m ? { x: Number(m[1]), y: Number(m[2]), k: Number(m[3]) } : null;
+  });
+}
+
+test("전체 보기: 휠·두 손가락 밀기는 지도를 옮기고(Shift는 가로), Ctrl + 휠·오므리기만 확대·축소한다(Figma 방식)", {
+  tag: ONLY_DESKTOP,
+}, async ({ page }) => {
+  // 3×3 다른 해법을 펼쳐 지도가 틀보다 가로·세로로 넓게
+  await page.goto("/cube/methods?view=map&sel=beginner&more=1");
+  const frame = page.locator("[data-map-frame]");
+  await expect(frame).toBeVisible();
+  await expect.poll(() => mapView(page)).not.toBeNull();
+  // 두 번 키워 지도가 틀보다 넉넉히 넓게(지도 끝에 막히지 않고 옮겨지게)
+  const content = page.locator("[data-map-content]");
+  for (const zoom of ["1.25", "1.56"]) {
+    await page.getByRole("button", { name: "크게" }).click();
+    await expect(content).toHaveAttribute("data-map-zoom", zoom);
+  }
+  const box = await frame.boundingBox();
+  if (!box) throw new Error("지도 틀 없음");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const start = await mapView(page);
+  if (!start) throw new Error("지도 보기 없음");
+
+  // 그냥 휠(아래로 120): 지도가 위로 120 옮겨지고 배율은 그대로, 페이지는 스크롤되지 않는다
+  await page.mouse.wheel(0, 120);
+  await expect
+    .poll(() => mapView(page))
+    .toEqual({ x: start.x, y: start.y - 120, k: start.k });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  // 가로 휠(두 손가락 옆으로 밀기)
+  await page.mouse.wheel(80, 0);
+  await expect
+    .poll(() => mapView(page))
+    .toEqual({ x: start.x - 80, y: start.y - 120, k: start.k });
+
+  // Shift + 세로 휠은 가로로
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 40);
+  await page.keyboard.up("Shift");
+  await expect
+    .poll(() => mapView(page))
+    .toEqual({ x: start.x - 120, y: start.y - 120, k: start.k });
+
+  // Ctrl + 휠(트랙패드 오므리기와 같은 사건): 배율이 바뀐다. 위로 굴리면 커진다
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -20);
+  await page.keyboard.up("Control");
+  await expect
+    .poll(async () => (await mapView(page))?.k)
+    .toBeGreaterThan(start.k);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 /** 견본 기록: 초보자 흰 십자 강 둘(안전한 회전·흰 십자)의 진도 */
 const CROSS_SCENES = {
   없음: null,
@@ -412,7 +473,7 @@ const beginnerStrip = (page: Page) =>
     );
 
 for (const [scene, lessons] of Object.entries(CROSS_SCENES)) {
-  test(`진도 밝기(${scene}): 다 섞임은 늘 밝고, 배우는 중이면 화살표만, 완료면 화살표와 칸이 밝다. 글자 표시는 없다`, async ({
+  test(`진도(${scene}): 카드 띠는 다 섞임은 늘 밝고 배우는 중이면 화살표만, 완료면 화살표와 칸이 밝다. 지도는 늘 또렷하고 마친 지점에만 초록 테두리. 글자 표시는 없다`, async ({
     page,
   }) => {
     if (lessons)
@@ -452,30 +513,113 @@ for (const [scene, lessons] of Object.entries(CROSS_SCENES)) {
     expect(await page.locator("[data-map-cards]").innerText()).not.toContain(
       "✓",
     );
-    // 지도: 걸음 선은 화살표, 끝 지점은 칸과 같은 규칙
+    // 지도: 고른 길의 지점·선은 진도와 상관없이 또렷하고, 진도는 마친 지점의 초록 테두리로만(2026-11-29 사용자)
     await page.goto("/cube/methods?view=map&sel=beginner");
     await expect(page.locator('[data-node="cross"]')).toBeVisible();
-    expect([
-      await page
-        .locator('[data-node="scrambled"] [data-node-lit]')
-        .getAttribute("data-node-lit"),
-      await page
-        .locator('[data-edge-line="cross"]')
-        .getAttribute("data-edge-lit"),
-      await page
-        .locator('[data-node="cross"] [data-node-lit]')
-        .getAttribute("data-node-lit"),
-      await page
-        .locator('[data-edge-line="first-corners"]')
-        .getAttribute("data-edge-lit"),
-    ]).toEqual([
-      "lit",
-      cross.startsWith("lit") ? "lit" : "dim",
-      cross.endsWith(":lit") ? "lit" : "dim",
-      "dim",
+    const looks = await mapNodeLooks(page);
+    const crossDone = scene === "흰 십자 완료";
+    expect([looks.scrambled, looks.cross, looks["first-layer"]]).toEqual([
+      "또렷",
+      crossDone ? "또렷 · 완료 테두리" : "또렷",
+      "또렷",
     ]);
+    expect(await mapLineLooks(page, ["cross", "first-corners"])).toEqual([
+      "또렷",
+      "또렷",
+    ]);
+    // 마친 지점은 화면 읽기용 이름에도 「완료」
+    await expect(page.locator('[data-node="cross"]')).toHaveText(
+      crossDone ? /흰 십자\s*완료/ : /^\s*흰 십자\s*$/,
+    );
   });
 }
+
+/**
+ * 지도의 고른 지점마다 보이는 모습: 흐린지(opacity < 1), 진도 테두리(초록 outline)가 있는지, 그 밖의 테두리
+ * (예전 여러 해법이 지나는 지점의 흰 `ring`, 퍼짐이 0이 아닌 box-shadow)가 있는지
+ */
+async function mapNodeLooks(page: Page): Promise<Record<string, string>> {
+  return page.locator("[data-node]").evaluateAll((els) =>
+    Object.fromEntries(
+      els.flatMap((el) => {
+        const inner = el.querySelector<HTMLElement>("[data-node-progress]");
+        if (!inner) return [];
+        const s = getComputedStyle(el);
+        const parts = [
+          Number(getComputedStyle(inner).opacity) < 1 ? "흐림" : "또렷",
+        ];
+        const ring = s.outlineStyle !== "none" && s.outlineWidth !== "0px";
+        if (ring) parts.push("완료 테두리");
+        if (
+          /(?:^|\s)-?[\d.]+px -?[\d.]+px [\d.]+px [1-9][\d.]*px/.test(
+            s.boxShadow,
+          )
+        )
+          parts.push("다른 테두리");
+        // 화면 읽기용 속성과 보이는 테두리는 늘 함께다
+        if (ring !== (inner.getAttribute("data-node-progress") === "done"))
+          parts.push("속성 어긋남");
+        return [[el.getAttribute("data-node") as string, parts.join(" · ")]];
+      }),
+    ),
+  );
+}
+
+/** 지도의 고른 걸음 선이 또렷한지(선 굵기 4.5, 투명도 1) */
+async function mapLineLooks(page: Page, edges: string[]) {
+  return page.evaluate(
+    (ids) =>
+      ids.map((id) => {
+        const line = document.querySelector(`[data-edge-line="${id}"]`);
+        if (!line) return "없음";
+        const s = getComputedStyle(line);
+        return Number(s.strokeOpacity) === 1 && s.strokeWidth === "4.5px"
+          ? "또렷"
+          : "흐림";
+      }),
+    edges,
+  );
+}
+
+test("지도 진도 테두리: 진도 없이 CFOP를 고르면 마디가 모두 또렷하고 테두리가 없다. 진도가 있는 초보자는 마친 지점에만 테두리", async ({
+  page,
+}) => {
+  await page.goto("/cube/methods?view=map&sel=cfop");
+  await expect(page.locator('[data-node="f2l"]')).toBeVisible();
+  const cfop = await mapNodeLooks(page);
+  expect(Object.keys(cfop).sort()).toEqual(
+    ["scrambled", "cross", "f2l", "oll", "solved"].sort(),
+  );
+  expect(new Set(Object.values(cfop))).toEqual(new Set(["또렷"]));
+
+  await withProgress(page);
+  await page.goto("/cube/methods?view=map&sel=beginner");
+  await expect(page.locator('[data-node="cross"]')).toBeVisible();
+  // 노란 십자는 배우는 중이라 테두리 없음, 다 섞임은 진도 표시 없음
+  expect(await mapNodeLooks(page)).toEqual({
+    scrambled: "또렷",
+    cross: "또렷 · 완료 테두리",
+    "first-layer": "또렷 · 완료 테두리",
+    f2l: "또렷 · 완료 테두리",
+    "yellow-cross": "또렷",
+    "yellow-edges": "또렷",
+    "ll-corners-placed": "또렷",
+    solved: "또렷",
+  });
+
+  // 초보자·CFOP가 함께 지나도 흰 테두리는 없다(흰색 해법처럼 보였다, 2026-11-29 사용자). 마친 흰 십자만 초록
+  await page.goto("/cube/methods?view=map&sel=beginner,cfop");
+  await expect(page.locator('[data-node="cross"]')).toBeVisible();
+  const both = await mapNodeLooks(page);
+  expect([both.scrambled, both.cross, both.solved]).toEqual([
+    "또렷",
+    "또렷 · 완료 테두리",
+    "또렷",
+  ]);
+  expect(Object.values(both).filter((x) => x.includes("다른 테두리"))).toEqual(
+    [],
+  );
+});
 
 /**
  * 카드·해법 화면·지도 안의 글 조각(화면 읽기용 글 포함) 가운데 같은 단계 표시(「= 초보자」·「초보자와 같음」)나
