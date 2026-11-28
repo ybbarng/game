@@ -26,7 +26,13 @@ import type { Course } from "../learn/types";
 import { BASICS_ICON, BASICS_TITLE, METHODS_TITLE } from "../nav/learn-names";
 import { findLesson } from "./LearnApp";
 import { lessonHref } from "./LearnLinks";
-import { CourseExtras, LessonCount, LessonList } from "./MethodLessons";
+import {
+  CourseExtras,
+  LessonCount,
+  LessonList,
+  LessonRow,
+} from "./MethodLessons";
+import type { ScreenVariant } from "./MethodSteps";
 import { SizePicker } from "./SizePicker";
 import {
   MapScreen,
@@ -358,6 +364,12 @@ function OpenMethod({
 }) {
   const ctx = useMethodCtx(m, progress);
   const layout = methodLessons(m);
+  // 꼴 시안(고르기 전, 2026-11-29): `?v=a|b|c`
+  const [variant, setVariant] = useState<ScreenVariant | undefined>();
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("v");
+    if (v === "a" || v === "b" || v === "c") setVariant(v);
+  }, []);
   // 강의에 딸린 것(먼저 배우면 좋아요·연습)은 강의의 주인 해법 화면에(오르테가 같은 다른 해법은 그 강의 강 하나만 쓴다)
   const course =
     m.course && courseOwner(m.course) === m ? courseById(m.course) : undefined;
@@ -369,6 +381,10 @@ function OpenMethod({
       layout={layout}
       head={course ? <CourseExtras course={course} /> : null}
       aside={<LessonCount ids={layout.own} progress={progress} />}
+      variant={variant}
+      lessonRow={(id, look) => (
+        <LessonRow key={id} id={id} progress={progress} {...look} />
+      )}
       lessonList={(ids, place) => (
         <LessonList
           ids={ids}

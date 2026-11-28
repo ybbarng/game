@@ -21,6 +21,8 @@ import {
   type StepProgress,
   stageProgress,
 } from "../learn/solve-map-me";
+import type { LessonRowLook } from "./MethodLessons";
+import { MethodSteps, type ScreenVariant } from "./MethodSteps";
 import {
   CUBE_CELL,
   DIM,
@@ -273,6 +275,8 @@ export function MethodScreen({
   lessonList,
   head,
   aside,
+  variant,
+  lessonRow,
 }: {
   m: MapMethod;
   ctx: MapCtx;
@@ -286,40 +290,35 @@ export function MethodScreen({
   head?: ReactNode;
   /** 「공식 n개 · n수」 옆 값(강 진도 숫자) */
   aside?: ReactNode;
+  /** 꼴 시안(고르기 전, `?v=`). 없으면 지금 꼴 */
+  variant?: ScreenVariant | undefined;
+  /** 시안이 쓰는 강 줄 하나 */
+  lessonRow?: (id: string, look: LessonRowLook) => ReactNode;
 }) {
   const one = { ...ctx, selected: [m] };
   let step = 0;
+  if (variant && lessonRow)
+    return (
+      <section
+        className="flex min-w-0 flex-col gap-3"
+        data-method-screen={m.id}
+        data-screen-variant={variant}
+      >
+        <MethodHead m={m} onBack={onBack} aside={aside} />
+        {variant !== "a" && <Strip m={m} ctx={ctx} />}
+        {head}
+        <MethodSteps
+          variant={variant}
+          m={m}
+          ctx={one}
+          layout={layout}
+          row={lessonRow}
+        />
+      </section>
+    );
   return (
     <section className="flex min-w-0 flex-col gap-3" data-method-screen={m.id}>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
-          data-method-back
-        >
-          ← 해법 목록
-        </button>
-        {/* 둘째 이름은 이름 옆에 작게, 휴대폰 320에서도 한 줄(2026-11-28 사용자 「두 줄이라 어색」, docs/47 16-38).
-            글꼴이 다른 기기에서도 한 줄이게 휴대폰 폭에서는 한 단계 작게 써 폭을 넉넉히 남기고, 360px 아래에서는 별칭을
-            숨긴다(별칭이라 빠져도 된다, 사용자가 정한 차례 ③. CI 리눅스 글꼴 320px에서 여유가 모자랐다). 이름과 별칭을
-            합쳐 긴 것(LONG_HEAD 넘게, 「처음 맞추기(코너 방향 먼저) 신광사 해법」)은 400px 아래에서 숨긴다: 360·390에서
-            이 맥 여유가 20%·27%뿐이었다(2026-11-29, docs/47 16-39) */}
-        <h2 className="flex flex-none flex-wrap items-baseline gap-x-2 break-keep font-semibold text-lg sm:text-xl">
-          <span style={{ color: METHOD_COLOR[m.id] }}>{m.title}</span>
-          <MethodAlias
-            m={m}
-            className={cn(
-              "hidden text-xs sm:text-sm",
-              longHead(m) ? "min-[400px]:inline" : "min-[360px]:inline",
-            )}
-          />
-        </h2>
-        <span className="flex items-baseline gap-2">
-          <Totals m={m} />
-          {aside}
-        </span>
-      </div>
+      <MethodHead m={m} onBack={onBack} aside={aside} />
       <Strip m={m} ctx={ctx} />
       {head}
       {lessonList(layout.front, "front")}
@@ -348,6 +347,49 @@ export function MethodScreen({
       </ol>
       {lessonList(layout.tail, "tail")}
     </section>
+  );
+}
+
+/** 해법 화면 머리: 돌아가기, 이름(과 둘째 이름), 공식 수·수, 진도 숫자 */
+function MethodHead({
+  m,
+  onBack,
+  aside,
+}: {
+  m: MapMethod;
+  onBack: () => void;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
+        data-method-back
+      >
+        ← 해법 목록
+      </button>
+      {/* 둘째 이름은 이름 옆에 작게, 휴대폰 320에서도 한 줄(2026-11-28 사용자 「두 줄이라 어색」, docs/47 16-38).
+            글꼴이 다른 기기에서도 한 줄이게 휴대폰 폭에서는 한 단계 작게 써 폭을 넉넉히 남기고, 360px 아래에서는 별칭을
+            숨긴다(별칭이라 빠져도 된다, 사용자가 정한 차례 ③. CI 리눅스 글꼴 320px에서 여유가 모자랐다). 이름과 별칭을
+            합쳐 긴 것(LONG_HEAD 넘게, 「처음 맞추기(코너 방향 먼저) 신광사 해법」)은 400px 아래에서 숨긴다: 360·390에서
+            이 맥 여유가 20%·27%뿐이었다(2026-11-29, docs/47 16-39) */}
+      <h2 className="flex flex-none flex-wrap items-baseline gap-x-2 break-keep font-semibold text-lg sm:text-xl">
+        <span style={{ color: METHOD_COLOR[m.id] }}>{m.title}</span>
+        <MethodAlias
+          m={m}
+          className={cn(
+            "hidden text-xs sm:text-sm",
+            longHead(m) ? "min-[400px]:inline" : "min-[360px]:inline",
+          )}
+        />
+      </h2>
+      <span className="flex items-baseline gap-2">
+        <Totals m={m} />
+        {aside}
+      </span>
+    </div>
   );
 }
 
