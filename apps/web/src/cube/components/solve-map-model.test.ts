@@ -9,6 +9,7 @@ import {
   type MapWheel,
   methodById,
   parseSelected,
+  pinchView,
   visibleMethods,
   wheelView,
 } from "./solve-map-model";
@@ -119,6 +120,28 @@ describe("휠·트랙패드(Figma 방식)", () => {
       wheelView({ ...v, k: 0.13 }, wheel({ deltaY: 50, ctrlKey: true }), p, 600)
         .k,
     ]).toEqual([2.5, 0.12]);
+  });
+});
+
+describe("Safari 오므리기(제스처 사건)", () => {
+  const v = { x: -100, y: -200, k: 1 };
+  const p = { x: 400, y: 300 };
+
+  it("앞 사건 뒤 배율 비만큼 가리킨 자리를 두고 키운다(1.2배)", () => {
+    const z = pinchView(v, 1.2, p);
+    expect(z.k).toBeCloseTo(1.2, 10);
+    expect((p.x - z.x) / z.k).toBeCloseTo((p.x - v.x) / v.k, 10);
+    expect((p.y - z.y) / z.k).toBeCloseTo((p.y - v.y) / v.k, 10);
+  });
+
+  it("모인 배율 1 → 1.1 → 1.21을 사건마다 비로 넘기면 휠과 같은 셈으로 1.21배가 된다", () => {
+    const z = pinchView(pinchView(v, 1.1, p), 1.21 / 1.1, p);
+    expect(z.k).toBeCloseTo(1.21, 10);
+  });
+
+  it("한 사건에 e^0.5배를 넘게 바뀌지 않고(휠과 같은 상한), 배율 비가 0·NaN이면 그대로", () => {
+    expect(pinchView(v, 3, p).k).toBeCloseTo(Math.exp(0.5), 10);
+    expect([pinchView(v, 0, p), pinchView(v, Number.NaN, p)]).toEqual([v, v]);
   });
 });
 
