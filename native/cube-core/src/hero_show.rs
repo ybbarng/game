@@ -1587,21 +1587,21 @@ pub fn hero_move_ms(step_ms: f64, parsed: &[CubeMove]) -> f64 {
 /// 시연 해법(사이트 `HERO_METHODS`의 id)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeroMethod {
-    /// `2-beginner` 초보자 해법(배우는 방식, 첫 면 늘 흰색)
+    /// `2-beginner` 3×3을 아는 사람 해법(배우는 방식, 첫 면 늘 흰색)
     Beginner2,
-    /// `2-algs` 공식 해법(첫 면은 첫 층이 가장 싼 색)
+    /// `2-algs` 처음 맞추기 해법(첫 면은 첫 층이 가장 싼 색)
     Algs2,
-    /// `3-beginner` 초보자 해법(배우는 방식, 첫 면 늘 흰색)
+    /// `3-beginner` 처음 맞추기 해법(배우는 방식, 첫 면 늘 흰색)
     Beginner3,
-    /// `3-cfop` 프리드리히(첫 면은 십자가 가장 싼 색)
+    /// `3-cfop` CFOP 해법(첫 면은 십자가 가장 싼 색)
     Cfop3,
     /// `3-roux` 루(첫 면은 첫 블록이 가장 싼 색)
     Roux3,
     /// `3-zz` ZZ(첫 면은 EO라인이 가장 싼 색)
     Zz3,
-    /// `n-beginner` 축소법(초보자): 축소 뒤 배우는 방식 3×3 초보자(첫 면 흰색), 4~7
+    /// `n-beginner` 축소법(처음 맞추기) 해법: 축소 뒤 배우는 방식 3×3 처음 맞추기(첫 면 흰색), 4~7
     BigBeginner(u8),
-    /// `n-cfop` 축소법(프리드리히): 축소 뒤 3×3 프리드리히(첫 면은 십자가 가장 싼 색), 4~7
+    /// `n-cfop` 축소법(CFOP) 해법: 축소 뒤 3×3 CFOP(첫 면은 십자가 가장 싼 색), 4~7
     BigCfop(u8),
     /// `4-yau` 야우(배우기 단원의 경우별 길, 첫 면은 십자 셋이 가장 싼 색)
     Yau4,
@@ -1661,16 +1661,18 @@ impl HeroMethod {
         }
     }
 
+    /// 꼬리표 이름: 해법 공식 이름 「<해법 카드 이름> 해법」(별칭 없음, 사이트 `HeroMethodDef.label`과 같은 글,
+    /// docs/47 16-41)
     pub fn label(self) -> &'static str {
         match self {
-            HeroMethod::Beginner2 | HeroMethod::Beginner3 => "초보자 해법",
-            HeroMethod::Algs2 => "공식 해법",
-            HeroMethod::Cfop3 => "프리드리히",
-            HeroMethod::Roux3 => "루",
-            HeroMethod::Zz3 => "ZZ",
-            HeroMethod::BigBeginner(_) => "축소법(초보자)",
-            HeroMethod::BigCfop(_) => "축소법(프리드리히)",
-            HeroMethod::Yau4 => "야우",
+            HeroMethod::Beginner2 => "3×3을 아는 사람 해법",
+            HeroMethod::Algs2 | HeroMethod::Beginner3 => "처음 맞추기 해법",
+            HeroMethod::Cfop3 => "CFOP 해법",
+            HeroMethod::Roux3 => "루 해법",
+            HeroMethod::Zz3 => "ZZ 해법",
+            HeroMethod::BigBeginner(_) => "축소법(처음 맞추기) 해법",
+            HeroMethod::BigCfop(_) => "축소법(CFOP) 해법",
+            HeroMethod::Yau4 => "야우 해법",
         }
     }
 

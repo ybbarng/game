@@ -55,19 +55,19 @@ describe("Cubie 공식 연습 기록 자리", () => {
 });
 
 describe("앱 메뉴에 넘길 단계", () => {
-  it("사이트 연습 단계 그대로, 초보자 묶음 → CFOP 묶음 → ZZ 묶음", () => {
+  it("사이트 연습 단계 그대로, 처음 맞추기 묶음 → CFOP 묶음 → ZZ 묶음(해법 카드 이름)", () => {
     expect(MENU_STAGES.map((s) => s.id)).toEqual(
       PRACTICE_STAGES.map((s) => s.id),
     );
     expect([...new Set(MENU_STAGES.map((s) => s.group))]).toEqual([
-      "초보자",
+      "처음 맞추기",
       "CFOP",
       "ZZ",
     ]);
     expect(MENU_STAGES[0]).toEqual({
       id: "beginner-cross",
       title: "십자",
-      group: "초보자",
+      group: "처음 맞추기",
     });
   });
 });

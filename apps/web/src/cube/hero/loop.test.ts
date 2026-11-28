@@ -146,11 +146,11 @@ const stateForSolve = (s: PuzzleState) => play(3, s, orientForSolve(3, s));
 
 describe("차례 만들기", () => {
   it("섞기는 「섞는 중」 수들 뒤에 해법 이름으로 멈춘다", () => {
-    const steps = scrambleSteps(["R", "U'"], "프리드리히", T3);
+    const steps = scrambleSteps(["R", "U'"], "CFOP 해법", T3);
     expect(steps.map((s) => s.label)).toEqual([
       SCRAMBLING_LABEL,
       SCRAMBLING_LABEL,
-      "프리드리히",
+      "CFOP 해법",
     ]);
     expect(steps[2]).toMatchObject({ kind: "wait" });
   });
@@ -165,20 +165,20 @@ describe("차례 만들기", () => {
       ],
       looks: [4],
     };
-    const steps = solveSteps(solve, "초보자 해법", T3);
+    const steps = solveSteps(solve, "처음 맞추기 해법", T3);
     expect(
       steps.map((s) => (s.kind === "move" ? s.move : `(${s.label})`)),
     ).toEqual([
       "F",
       "R",
-      "(초보자 해법 · 둘째 층 엣지)",
+      "(처음 맞추기 해법 · 둘째 층 엣지)",
       "U",
       "R'",
-      "(초보자 해법 · 둘째 층 엣지)",
+      "(처음 맞추기 해법 · 둘째 층 엣지)",
       "U'",
-      "(초보자 해법 · 맞춤)",
+      "(처음 맞추기 해법 · 맞춤)",
     ]);
-    expect(steps[0]?.label).toBe("초보자 해법 · 십자");
+    expect(steps[0]?.label).toBe("처음 맞추기 해법 · 십자");
     // 꼬리표는 마침표 없이
     for (const s of steps) expect(s.label.endsWith(".")).toBe(false);
   });
@@ -244,7 +244,7 @@ function harness(
 }
 
 describe("HeroLoop", () => {
-  it("섞기 → 멈춤 → 초보자 해법으로 맞춤 → 멈춤 → 프리드리히 차례로 되풀이한다", async () => {
+  it("섞기 → 멈춤 → 처음 맞추기 해법으로 맞춤 → 멈춤 → CFOP 해법 차례로 되풀이한다", async () => {
     const h = harness(solveForHero);
     h.loop.start();
     expect(h.labels).toEqual([SCRAMBLING_LABEL]);
@@ -252,34 +252,34 @@ describe("HeroLoop", () => {
     h.advanceUntil(() => h.loop.currentLabel !== SCRAMBLING_LABEL);
     expect(h.moves).toHaveLength(20);
     expect(isSolved(3, h.loop.current)).toBe(false);
-    expect(h.loop.currentLabel).toBe("초보자 해법");
+    expect(h.loop.currentLabel).toBe("처음 맞추기 해법");
     await h.settled();
     // 풀이가 와 있어도 섞은 뒤 멈춤은 지킨다(섞기 끝에서 이미 몇 ms 감았을 수 있어 한 걸음 앞에서 본다)
     const before = h.moves.length;
     h.clock.advance(T3.afterScramble - 10);
     expect(h.moves).toHaveLength(before);
-    h.advanceUntil(() => h.loop.currentLabel !== "초보자 해법", 1);
+    h.advanceUntil(() => h.loop.currentLabel !== "처음 맞추기 해법", 1);
     expect([
-      "초보자 해법 · 흰 십자",
-      `초보자 해법 · ${ORIENT_LABEL}`,
+      "처음 맞추기 해법 · 흰 십자",
+      `처음 맞추기 해법 · ${ORIENT_LABEL}`,
     ]).toContain(h.loop.currentLabel);
 
     h.advanceUntil(() => h.loop.currentLabel.endsWith("맞춤"));
     expect(isSolved(3, h.loop.current)).toBe(true);
-    expect(h.labels).toContain("초보자 해법 · 둘째 층 엣지");
+    expect(h.labels).toContain("처음 맞추기 해법 · 둘째 층 엣지");
 
     h.clock.advance(T3.solved);
     expect(h.loop.currentLabel).toBe(SCRAMBLING_LABEL);
     expect(h.loop.currentMethod).toBe("3-cfop");
-    h.advanceUntil(() => h.loop.currentLabel === "프리드리히");
+    h.advanceUntil(() => h.loop.currentLabel === "CFOP 해법");
     await h.settled();
     h.advanceUntil(() => h.loop.currentLabel.includes("·"));
     h.advanceUntil(() => !h.loop.currentLabel.endsWith(ORIENT_LABEL));
-    // 프리드리히는 십자가 가장 싼 색부터(색 중립)
-    expect(h.loop.currentLabel).toMatch(CROSS_LABEL("프리드리히"));
+    // CFOP 해법는 십자가 가장 싼 색부터(색 중립)
+    expect(h.loop.currentLabel).toMatch(CROSS_LABEL("CFOP 해법"));
     h.advanceUntil(() => h.loop.currentLabel.endsWith("맞춤"));
     expect(isSolved(3, h.loop.current)).toBe(true);
-    expect(h.labels.some((l) => l.startsWith("프리드리히 · F2L"))).toBe(true);
+    expect(h.labels.some((l) => l.startsWith("CFOP 해법 · F2L"))).toBe(true);
     expect(h.resets).toHaveLength(0);
   });
 
@@ -287,11 +287,11 @@ describe("HeroLoop", () => {
     const h = harness(solveForHero, 2, "2-algs");
     const t = heroTiming(2);
     h.loop.start();
-    h.advanceUntil(() => h.loop.currentLabel === "공식 해법");
+    h.advanceUntil(() => h.loop.currentLabel === "처음 맞추기 해법");
     await h.settled();
-    h.advanceUntil(() => h.loop.currentLabel !== "공식 해법");
+    h.advanceUntil(() => h.loop.currentLabel !== "처음 맞추기 해법");
     // 2×2는 센터 블럭이 없어 방향 맞추기 없이 바로 첫 단계
-    expect(h.loop.currentLabel).toBe("공식 해법 · 첫 층");
+    expect(h.loop.currentLabel).toBe("처음 맞추기 해법 · 첫 층");
     h.advanceUntil(() => h.loop.currentLabel.endsWith("맞춤"));
     expect(isSolved(2, h.loop.current)).toBe(true);
     h.clock.advance(t.solved);
@@ -377,7 +377,7 @@ describe("HeroLoop", () => {
     h.clock.advance(T3.scrambleMove * 20 * 2 + T3.afterScramble);
     h.clock.advance(5000);
     expect(h.moves).toHaveLength(20);
-    expect(h.loop.currentLabel).toBe("초보자 해법");
+    expect(h.loop.currentLabel).toBe("처음 맞추기 해법");
     (resolve as unknown as (s: HeroSolve) => void)({
       moves: ["R"],
       stages: [{ label: "십자", start: 0, end: 1 }],
@@ -386,8 +386,8 @@ describe("HeroLoop", () => {
     await h.settled();
     expect(h.moves).toHaveLength(21);
     expect([
-      "초보자 해법 · 흰 십자",
-      `초보자 해법 · ${ORIENT_LABEL}`,
+      "처음 맞추기 해법 · 흰 십자",
+      `처음 맞추기 해법 · ${ORIENT_LABEL}`,
     ]).toContain(h.loop.currentLabel);
   });
 
@@ -403,7 +403,7 @@ describe("HeroLoop", () => {
 
   /** 섞기와 섞은 뒤 멈춤을 다 두고 풀이를 기다리기 시작한 순간까지 */
   function untilWaiting(h: ReturnType<typeof harness>) {
-    h.advanceUntil(() => h.loop.currentLabel === "초보자 해법", 1);
+    h.advanceUntil(() => h.loop.currentLabel === "처음 맞추기 해법", 1);
     h.clock.advance(T3.afterScramble);
   }
 
@@ -414,7 +414,7 @@ describe("HeroLoop", () => {
     untilWaiting(h);
     const moves = h.moves.length;
     h.clock.advance(T3.solveWait - 1);
-    expect(h.loop.currentLabel).toBe("초보자 해법");
+    expect(h.loop.currentLabel).toBe("처음 맞추기 해법");
     expect(h.moves).toHaveLength(moves);
     expect(h.resets).toHaveLength(0);
     h.clock.advance(1);
@@ -446,7 +446,7 @@ describe("HeroLoop", () => {
     h.clock.advance(T3.solveWait * 10);
     expect(h.resets).toHaveLength(0);
     h.loop.resume();
-    expect(h.loop.currentLabel).toBe("초보자 해법");
+    expect(h.loop.currentLabel).toBe("처음 맞추기 해법");
     h.clock.advance(T3.solveWait - 1);
     expect(h.resets).toHaveLength(0);
     h.clock.advance(1);
@@ -467,7 +467,7 @@ describe("HeroLoop", () => {
     h.clock.advance(T3.solveWait - 1);
     s.answers[0]?.(await solveForHero("3-beginner", stateForSolve(state)));
     await flush();
-    expect(h.loop.currentLabel).not.toBe("초보자 해법");
+    expect(h.loop.currentLabel).not.toBe("처음 맞추기 해법");
     expect(h.clock.pending()).toBe(1);
     h.advanceUntil(() => h.loop.currentLabel.endsWith("맞춤"));
     expect(isSolved(3, h.loop.current)).toBe(true);
@@ -854,7 +854,7 @@ describe("회전이 겹치지 않는 차례(2026-11-05 사용자 「x, y, z 회�
       }
     };
     loop.start();
-    until(() => loop.currentLabel === "초보자 해법");
+    until(() => loop.currentLabel === "처음 맞추기 해법");
     await asked;
     await flush();
     const solveFrom = played.length;

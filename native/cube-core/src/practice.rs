@@ -52,7 +52,7 @@ pub struct PracticeStage {
     pub title: &'static str,
     /// "beginner" · "cfop" · "zz"
     pub method: &'static str,
-    /// 메뉴 묶음 이름(「초보자」·「CFOP」·「ZZ」)
+    /// 메뉴 묶음 이름(「처음 맞추기」·「CFOP」·「ZZ」)
     pub method_title: &'static str,
     /// 시작할 때 쥐는 큐브 돌리기("" 또는 "z2")
     pub hold: &'static str,
@@ -78,7 +78,7 @@ pub fn stage_by_id(id: &str) -> Option<&'static PracticeStage> {
 pub struct MenuStage {
     pub id: &'static str,
     pub title: &'static str,
-    /// 묶음 이름(「초보자」·「CFOP」·「ZZ」)
+    /// 묶음 이름(「처음 맞추기」·「CFOP」·「ZZ」)
     pub group: &'static str,
 }
 

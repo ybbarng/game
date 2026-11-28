@@ -10,10 +10,10 @@ const beginner = await solveForHero("6-beginner", start);
 const cfop = await solveForHero("6-cfop", start);
 
 describe("6×6 첫 화면 연출", () => {
-  it("축소법(초보자): 흰 면부터 끝까지 맞춘다", () => {
+  it("축소법(처음 맞추기) 해법: 흰 면부터 끝까지 맞춘다", () => {
     expectBigHero(6, "6-beginner", start, beginner);
   });
-  it("축소법(프리드리히): 십자가 가장 싼 색으로 끝까지 맞춘다", () => {
+  it("축소법(CFOP) 해법: 십자가 가장 싼 색으로 끝까지 맞춘다", () => {
     expectBigHero(6, "6-cfop", start, cfop);
   });
 });

@@ -5,8 +5,8 @@ import Testing
 struct MenuLayoutTests {
   /// 웹이 보내는 연습 단계(사이트 `practice/stages.ts` 차례 일부)
   private let stages = [
-    PracticeStageItem(id: "beginner-cross", title: "십자", group: "초보자"),
-    PracticeStageItem(id: "beginner-second", title: "2층", group: "초보자"),
+    PracticeStageItem(id: "beginner-cross", title: "십자", group: "처음 맞추기"),
+    PracticeStageItem(id: "beginner-second", title: "2층", group: "처음 맞추기"),
     PracticeStageItem(id: "f2l", title: "F2L", group: "CFOP"),
     PracticeStageItem(id: "2look-oll", title: "2단계 OLL", group: "CFOP"),
   ]
@@ -136,7 +136,7 @@ struct MenuLayoutTests {
   @Test func 공식_연습_하위_메뉴는_묶음마다_이름_줄과_단계_맨_아래_연습_끝내기() {
     #expect(
       titles(MenuLayout.practice(stages: stages)) == [
-        "[초보자]", "십자", "2층", "—",
+        "[처음 맞추기]", "십자", "2층", "—",
         "[CFOP]", "F2L", "2단계 OLL", "—",
         "보고 치기", "—", "연습 끝내기",
       ])
