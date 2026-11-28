@@ -57,15 +57,23 @@ async function stillsLoaded(scope: Locator, count: number) {
 /** 사다리 칸 그림의 중간 밝기(보고 있지 않은 칸, TierShowcase.tsx `LADDER_REST`) */
 const REST = "brightness(0.72) saturate(0.85)";
 
-/** 사다리 칸 열 개의 그림 필터(티어 차례) */
+/**
+ * 사다리 칸 열 개의 그림 필터(티어 차례). 밝기 전환(0.2초)은 끝으로 보내고 읽는다. 전환은 화면이 그려져야 흐르는데,
+ * GPU 없는 CI는 같은 브라우저의 GPU 일이 밀리면 몇 초씩 그리지 않아 전환이 처음 값에 머문다(2026-11-29 run
+ * 46178044389, 아이언·다이아몬드가 전환 시작 값으로 5초)
+ */
 async function artFilters(page: Page): Promise<string[]> {
   const got = await page
     .locator("[data-cube-ladder] [data-cube-ladder-art]")
     .evaluateAll((els) =>
-      els.map((e) => [
-        e.closest("[data-cube-ladder]")?.getAttribute("data-cube-ladder") ?? "",
-        getComputedStyle(e).filter,
-      ]),
+      els.map((e) => {
+        for (const a of e.getAnimations()) a.finish();
+        return [
+          e.closest("[data-cube-ladder]")?.getAttribute("data-cube-ladder") ??
+            "",
+          getComputedStyle(e).filter,
+        ];
+      }),
     );
   const by = new Map(got.map(([t, f]) => [t, f]));
   return TIERS.map((t) => by.get(t) ?? "");
@@ -82,7 +90,7 @@ async function expectShown(page: Page, tier: string) {
     "aria-pressed",
     "true",
   );
-  // 밝기는 0.2초 동안 바뀌므로 다 바뀔 때까지 기다린다(티어 차례대로 열 칸)
+  // 밝기 전환이 끝난 값(티어 차례대로 열 칸)
   const want = TIERS.map((t) => (t === tier ? "none" : REST));
   await expect.poll(() => artFilters(page)).toEqual(want);
   // 고른 칸 테두리: 3px, 어두운 바탕(#171717)과 내 칸 배경 판(#2e2e2e) 둘 다에 대해 명도 대비 3:1 이상
@@ -129,8 +137,12 @@ const TIERS = [
 ];
 
 /** 칸 테두리(box-shadow) */
+/** 칸 테두리. 칸의 전환(0.15초)도 끝으로 보내고 읽는다(`artFilters`와 같은 까닭) */
 const ringOf = (cell: Locator) =>
-  cell.evaluate((e) => getComputedStyle(e).boxShadow);
+  cell.evaluate((e) => {
+    for (const a of e.getAnimations()) a.finish();
+    return getComputedStyle(e).boxShadow;
+  });
 
 /** 사다리 칸 열 개가 미리 찍은 그림을 받았다 */
 async function spritesLoaded(page: Page) {
