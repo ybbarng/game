@@ -32,19 +32,15 @@ test(
     await expect(page).toHaveTitle("해법 배우기");
     // 기초 단원은 해법 목록에 없다(큐브의 기초 페이지에 있다)
     await expect(page.locator('[data-lesson="333-notation"]')).toHaveCount(0);
-    await expect(page.locator("[data-course]").first()).toBeVisible();
-    // 해법마다 배우기와 연습이 한 카드에
-    await expect(
-      page.locator(
-        '[data-course-practice="cfop"] [data-practice="practice"][href="/cube/train?set=f2l"]',
-      ),
-    ).toHaveCount(1);
+    await expect(page.locator("[data-card]").first()).toBeVisible();
+    await shot(page, "learn-list", info.project.name);
+    // 해법 화면에 강과 연습이 함께(docs/47 16-42)
+    await page.locator('[data-card="beginner"]').click();
     await expect(
       page.locator(
         '[data-course-practice="333-beginner"] [data-practice="practice"][href="/cube/train?set=beginner-cross"]',
       ),
     ).toHaveCount(1);
-    await shot(page, "learn-list", info.project.name);
 
     await page.goto("/cube/basics");
     await page.locator('[data-lesson="333-notation"]').click();
@@ -187,21 +183,21 @@ test("배우기: 크기별 해법 목록과 ZZ 엣지 방향 해 보기", async 
   await useNotationKeys(page);
   await page.goto("/cube/methods");
   const size3 = page.locator('[data-course-size="3"]');
-  await expect(size3.locator('[data-course="roux"]')).toBeVisible();
-  await expect(size3.locator('[data-course="zz"]')).toBeVisible();
-  // 크기 탭: 4×4를 고르면 4×4 과정만
+  await expect(size3.locator('[data-card="roux"]')).toBeVisible();
+  await expect(size3.locator('[data-card="zz"]')).toBeVisible();
+  // 크기 탭: 4×4를 고르면 4×4 해법만
   await page.locator('[data-size-tab="4"]').click();
   await expect(
-    page.locator('[data-course-size="4"] [data-course="444-yau"]'),
+    page.locator('[data-course-size="4"] [data-card="444-yau"]'),
   ).toBeVisible();
   await expect(page.locator('[data-course-size="3"]')).toHaveCount(0);
   await page.locator('[data-size-tab="3"]').click();
 
-  // 첫 과정이 아닌 과정의 단원 목록은 접혀 있다. 펼쳐서 ZZ 엣지 방향으로
-  const zz = page.locator('[data-course-lessons="zz"]');
-  await expect(zz).not.toHaveAttribute("open", "");
-  await zz.locator("summary").click();
-  await page.locator('[data-lesson="zz-eo"]').click();
+  // ZZ 해법 화면의 EO라인 걸음 아래 엣지 방향 강으로
+  await page.locator('[data-card="zz"]').click();
+  await page
+    .locator('[data-step-group="eoline"] [data-lesson="zz-eo"]')
+    .click();
   await goToStep(page, "try");
   await inputReady(page);
   await shot(page, "learn-zz-eo", info.project.name);

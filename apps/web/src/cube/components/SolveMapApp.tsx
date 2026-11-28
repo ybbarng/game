@@ -199,11 +199,17 @@ export function MethodCards({
   progress,
   onOpen,
   onMap,
+  aside,
+  more,
 }: {
   n: CubeSize;
   progress: LearnProgress;
   onOpen: (m: MapMethod) => void;
   onMap: () => void;
+  /** 카드의 「공식 n개 · n수」 옆 값(강 진도 숫자) */
+  aside?: (m: MapMethod) => ReactNode;
+  /** 지도 자료가 없는 강의 카드(해법 카드 다음, 블라인드 등) */
+  more?: ReactNode;
 }) {
   const [extra, setExtra] = useState(false);
   useEffect(() => {
@@ -236,25 +242,23 @@ export function MethodCards({
           🗺️ 전체 보기
         </button>
       </div>
-      <CardsView ctx={ctx} onOpen={onOpen} />
+      <CardsView
+        id={CARDS_ID}
+        ctx={ctx}
+        onOpen={onOpen}
+        {...(aside ? { aside } : {})}
+      />
+      {more}
       {hasExtra && (
-        <button
-          type="button"
-          aria-pressed={extra}
-          onClick={() => {
+        <MoreMethodsButton
+          expanded={extra}
+          controls={CARDS_ID}
+          onToggle={() => {
             setExtra((x) => !x);
             patchQuery({ more: extra ? null : "1" });
           }}
-          className={cn(
-            "self-start rounded-full border border-dashed px-3 py-1 text-sm",
-            extra
-              ? "border-white/60 text-white"
-              : "border-white/25 text-white/60",
-          )}
-          data-more-methods
-        >
-          다른 해법
-        </button>
+          className="self-start px-3 py-1"
+        />
       )}
     </section>
   );
@@ -413,6 +417,7 @@ export function MapScreen({
             </button>
           )}
           <ScrollRow
+            id={MAP_CHIPS_ID}
             className="min-w-0 basis-full md:basis-0 md:flex-1"
             attr="data-map-methods"
           >
@@ -452,19 +457,12 @@ export function MapScreen({
               );
             })}
             {MAP_METHODS.some((m) => ofSize(m) && m.extra) && (
-              <button
-                type="button"
-                aria-pressed={extra}
-                onClick={() => setExtra((x) => !x)}
-                className={cn(
-                  "rounded-full border border-dashed px-2.5 py-1 text-sm",
-                  extra
-                    ? "border-white/60 text-white"
-                    : "border-white/25 text-white/50",
-                )}
-              >
-                다른 해법
-              </button>
+              <MoreMethodsButton
+                expanded={extra}
+                controls={MAP_CHIPS_ID}
+                onToggle={() => setExtra((x) => !x)}
+                className="px-2.5 py-1"
+              />
             )}
           </ScrollRow>
         </div>
@@ -478,11 +476,61 @@ export function MapScreen({
  * 가로로 미는 한 줄. 넘쳐 가려진 것이 오른쪽(또는 왼쪽)에 있으면 그쪽 끝을 흐리게 하고 화살 표시를 두어 밀 수
  * 있다는 것이 보인다(`data-scroll-more`). 화면 시험은 이 표시로 잘린 칩이 밀어서 볼 수 있는 것인지 본다
  */
+/** 카드 묶음과 지도 칩 줄의 id(「다른 해법」 단추의 `aria-controls`) */
+const CARDS_ID = "method-cards";
+const MAP_CHIPS_ID = "map-method-chips";
+
+/**
+ * 「다른 해법」: 접어 둔 해법 카드·칩을 펼치고 접는 단추(고정 규칙 3절의 펴고 접는 단추, 스위치가 아니다).
+ * `aria-expanded`와 펼친 곳 `aria-controls`, 펼침은 도는 화살표로 보인다(이름은 그대로)
+ */
+function MoreMethodsButton({
+  expanded,
+  controls,
+  onToggle,
+  className,
+}: {
+  expanded: boolean;
+  controls: string;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={onToggle}
+      className={cn(
+        "flex items-center gap-1 rounded-full border border-dashed text-sm",
+        expanded
+          ? "border-white/60 text-white"
+          : "border-white/25 text-white/60",
+        className,
+      )}
+      data-more-methods
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block transition-transform motion-reduce:transition-none",
+          expanded && "rotate-90",
+        )}
+      >
+        ▸
+      </span>
+      다른 해법
+    </button>
+  );
+}
+
 function ScrollRow({
+  id,
   attr,
   className,
   children,
 }: {
+  id?: string;
   attr: string;
   className?: string;
   children: ReactNode;
@@ -528,6 +576,7 @@ function ScrollRow({
     <div className={cn("relative", className)}>
       <div
         ref={ref}
+        id={id}
         className="flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0"
         {...{ [attr]: "" }}
       >
