@@ -198,6 +198,11 @@ describe("본문 속 수 찾기", () => {
   test("키 이름·모양 이름은 수가 아니다(R 키, U자)", () => {
     expect(moves("R 키를 누르면")).toEqual([]);
     expect(moves("U자 모양")).toEqual([]);
+    // 「자」 뒤에 한글이 바로 붙어도(JS의 \b는 한글을 낱말 글자로 보지 않는다, 2026-11-29 노란 면 강 「U자처럼」)
+    expect(moves("U자처럼 보여요")).toEqual([]);
+    expect(moves("U자로 놓여요")).toEqual([]);
+    // 「자리」는 모양 이름이 아니다: 「U 자리」의 U는 수로 남긴다
+    expect(moves("윗면 U 자리를 봐요")).toEqual(["U"]);
     expect(moves("F 퍼뮤테이션")).toEqual([]);
   });
 

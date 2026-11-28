@@ -93,7 +93,66 @@ export const LESSON_RENAMES: Readonly<Record<string, string>> = {
   "222-from333-yellow-corners": "222-from333-corner-twist",
   // 2026-11-05 「조각의 움직임」을 센터 → 엣지 → 코너 차례로 바꾸고 자리·방향 단계를 더함(해 보기 번호가 달라짐)
   "333-pieces": "333-piece-moves",
+  // 2026-11-29 2단계 OLL·PLL 강 둘을 걸음마다 넷으로 나눔(docs/47 16-41). 옛 주소·마지막 강은 첫 걸음 강으로,
+  // 진도는 아래 `LESSON_SPLITS`가 옮긴다
+  "cfop-2look-oll": "333-2look-cross",
+  "cfop-2look-pll": "333-2look-corners",
 };
+
+/**
+ * 여러 강으로 나눈 옛 강: 옛 쪽 번호 → [새 강, 새 쪽 번호](2026-11-29 2단계 OLL·PLL, docs/47 16-41). 같은 활동(같은
+ * 문제·같은 상황의 해 보기)으로 옮긴 쪽만 적는다. 옛 강을 마쳤으면 나눈 강 모두 마친 것으로 옮긴다. 새 강에 이미
+ * 기록이 있으면 건드리지 않는다
+ */
+export const LESSON_SPLITS: Readonly<
+  Record<string, Readonly<Record<number, readonly [string, number]>>>
+> = {
+  "cfop-2look-oll": {
+    0: ["333-2look-cross", 0],
+    1: ["333-2look-cross", 3],
+    2: ["333-2look-cross", 5],
+    3: ["333-2look-cross", 7],
+    4: ["333-2look-face", 1],
+    5: ["333-2look-face", 3],
+    6: ["333-2look-face", 5],
+    7: ["333-2look-face", 7],
+    8: ["333-2look-face", 9],
+    9: ["333-2look-face", 11],
+    10: ["333-2look-face", 13],
+    11: ["333-2look-face", 15],
+    12: ["333-2look-face", 16],
+  },
+  "cfop-2look-pll": {
+    0: ["333-2look-corners", 1],
+    1: ["333-2look-corners", 2],
+    2: ["333-2look-corners", 4],
+    3: ["333-2look-corners", 5],
+    4: ["333-2look-corners", 7],
+    5: ["333-2look-corners", 8],
+    6: ["333-2look-edges", 0],
+    7: ["333-2look-edges", 2],
+    8: ["333-2look-edges", 4],
+    9: ["333-2look-edges", 6],
+    10: ["333-2look-edges", 8],
+    11: ["333-2look-edges", 9],
+  },
+};
+
+function splitLesson(
+  old: LessonProgress,
+  map: Readonly<Record<number, readonly [string, number]>>,
+): Record<string, LessonProgress> {
+  const out: Record<string, LessonProgress> = {};
+  for (const [to] of Object.values(map))
+    out[to] ??= { passed: [], done: old.done === true };
+  const passed = Array.isArray(old.passed) ? old.passed.filter(validStep) : [];
+  for (const i of passed) {
+    const at = map[i];
+    if (at) out[at[0]]?.passed.push(at[1]);
+  }
+  for (const p of Object.values(out)) p.passed.sort((a, b) => a - b);
+  return out;
+}
 
 /**
  * 쪽을 더하거나 차례를 바꿨지만 id는 그대로 둔 단원(2026-11-26 3×3 처음 맞추기 다시 쓰기, docs/47 16-32). id를 바꾸면
@@ -245,6 +304,11 @@ function migrate(
       ...(acted.length > 0 ? { acted } : {}),
       ...(typeof p.v === "number" ? { v: p.v } : {}),
     });
+  }
+  for (const [from, map] of Object.entries(LESSON_SPLITS)) {
+    const old = lessons[from];
+    if (typeof old !== "object" || old === null) continue;
+    for (const [to, p] of Object.entries(splitLesson(old, map))) out[to] ??= p;
   }
   for (const [from, to] of Object.entries(LESSON_RENAMES)) {
     const old = lessons[from];

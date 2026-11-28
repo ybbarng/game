@@ -88,7 +88,9 @@ describe("진도 밝기", () => {
         "333-white-cross": done,
         "333-first-corners-up": done,
         "333-second-layer": done,
-        "cfop-2look-oll": { passed: [1], done: false },
+        // 걸음마다 강 하나(docs/47 16-41)
+        "333-2look-cross": done,
+        "333-2look-face": { passed: [3], done: false },
       },
     };
     expect(
@@ -97,7 +99,7 @@ describe("진도 밝기", () => {
       ),
     ).toEqual([
       "f2l:done",
-      "yellow-cross:learning",
+      "yellow-cross:done",
       "oll:learning",
       "pll-corners:none",
       "solved:none",

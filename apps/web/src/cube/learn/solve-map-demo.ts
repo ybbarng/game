@@ -18,7 +18,9 @@ export const DEMO_PROGRESS: LearnProgress = {
     "333-first-corners-up": done,
     "333-second-layer": done,
     "333-ll-cross": { passed: [1], done: false },
-    "cfop-2look-oll": done,
+    // 2단계 OLL 두 걸음(docs/47 16-41)
+    "333-2look-cross": done,
+    "333-2look-face": done,
     "cfop-cross": done,
     "roux-fb": done,
   },

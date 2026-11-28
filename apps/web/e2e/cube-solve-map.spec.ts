@@ -23,7 +23,9 @@ async function withProgress(page: Page) {
       "333-first-corners-up": done,
       "333-second-layer": done,
       "333-ll-cross": { passed: [1], done: false },
-      "cfop-2look-oll": done,
+      // 2단계 OLL 두 걸음(노란 십자·노란 면, docs/47 16-41)
+      "333-2look-cross": done,
+      "333-2look-face": done,
       "cfop-cross": done,
       "roux-fb": done,
     },
@@ -52,18 +54,18 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "zz",
     "petrus",
   ]);
-  // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, 마지막 층을 공식으로 카드에는 「2단계 OLL·PLL」,
-  // CFOP 카드에는 「프리드리히 해법」이 함께 보이고, 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28·11-29)
-  await expect(page.locator("[data-card] [data-method-alias]")).toHaveCount(3);
+  // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, CFOP 카드에는 「프리드리히 해법」이 함께 보이고,
+  // 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28. 2단계 OLL·PLL은 2026-11-29 사용자 확정으로 둘째 이름 없음)
+  await expect(page.locator("[data-card] [data-method-alias]")).toHaveCount(2);
   await expect(page.locator('[data-card="beginner"]')).toContainText(
     "처음 맞추기",
   );
   await expect(
     page.locator('[data-card="beginner-twist-first"] [data-method-alias]'),
   ).toHaveText("신광사 해법");
-  await expect(
-    page.locator('[data-card="two-look"] [data-method-alias]'),
-  ).toHaveText("2단계 OLL·PLL");
+  await expect(page.locator('[data-card="two-look"]')).toContainText(
+    "2단계 OLL·PLL",
+  );
   await expect(
     page.locator('[data-card="cfop"] [data-method-alias]'),
   ).toHaveText("프리드리히 해법");
@@ -198,7 +200,16 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
   page,
 }) => {
   await withProgress(page);
-  for (const id of ["beginner", "cfop", "zz", "roux", "222-beginner"]) {
+  for (const id of [
+    "beginner",
+    "beginner-twist-first",
+    "two-look",
+    "cfop",
+    "zz",
+    "roux",
+    "petrus",
+    "222-beginner",
+  ]) {
     await page.goto(`/cube/methods?method=${id}`);
     const screen = page.locator("[data-method-screen]");
     await expect(screen.locator("[data-lesson]").first()).toBeVisible();
@@ -225,8 +236,15 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
         els.map((el) => Math.round(el.getBoundingClientRect().left)),
       );
     expect(new Set(lefts).size, `${id} 강 번호 자리`).toBe(1);
+    // 강 번호는 겹치지 않는다(다른 강의에서 가져온 강은 번호 없이 빈 동그라미, 2026-11-29 HQ)
+    const nos = (
+      await screen.locator("[data-lesson] [data-lesson-no]").allInnerTexts()
+    ).filter((t) => /^\d+$/.test(t));
+    expect(new Set(nos).size, `${id} 강 번호 겹침`).toBe(nos.length);
     // 「X → X」 꼴 걸음 이름이 없고, 걸음 이름은 그 아래 강 이름과 같지 않다
-    await expect(screen).not.toContainText(/(\S+) → \1(\s|$)/);
+    // 걸음 묶음 안에서만 본다: 강 요약 「둘째 층 엣지 → 엣지 방향」은 「엣지 → 엣지」로 잘못 걸린다(신광사)
+    for (const g of await screen.locator("[data-step-group]").all())
+      await expect(g).not.toContainText(/(?<!\S)(\S+) → \1(\s|$)/);
     for (const g of await screen.locator("[data-step-group]").all()) {
       const names = await g.locator("[data-step-name]").allInnerTexts();
       const titles = await g
@@ -398,7 +416,6 @@ test("해법 화면 머리: 이름과 둘째 이름은 휴대폰 360·390에서�
         "신광사 해법",
         400,
       ],
-      ["two-look", "마지막 층을 공식으로", "2단계 OLL·PLL", 360],
       ["cfop", "CFOP", "프리드리히 해법", 360],
     ] as const) {
       await page.setViewportSize({ width, height: 700 });

@@ -1,5 +1,5 @@
 // 프리드리히(CFOP) 소개(docs/47 8-2 고급). 십자를 아래에서 → F2L 짝 → 전체 OLL 57·PLL 21.
-// 마지막 층의 2단계 OLL·PLL은 앞 과정 「마지막 층을 공식으로」(lessons-2look.ts)에서 배운다(docs/47 16-25).
+// 마지막 층의 2단계 OLL·PLL은 앞 강의 「2단계 OLL·PLL」(lessons-2look.ts)에서 배운다(docs/47 16-25).
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
 import { flip } from "./lessons-2look";
@@ -56,7 +56,7 @@ const overview: Lesson = {
   steps: [
     {
       kind: "quiz",
-      body: "「마지막 층을 공식으로」 해법에서는 아래 두 층을 처음 맞추기 해법으로 맞추고, 마지막 층을 2단계 OLL·PLL로 끝냈어요. 이제 아래 두 층도 빠르게 맞추는, 대회 선수 대부분이 쓰는 방법을 배워요. CFOP는 네 단계 이름의 첫 글자예요. Cross(십자), F2L(First Two Layers, 아래 두 층을 한꺼번에), OLL(Orientation of the Last Layer, 마지막 층 조각의 방향을 맞춰 노란 스티커가 모두 위를 보게), PLL(Permutation of the Last Layer, 마지막 층 조각의 자리 맞추기). 제시카 프리드리히가 1997년 인터넷에 정리해 올리면서 널리 퍼져, 그 이름을 따 프리드리히 해법이라고도 해요.",
+      body: "2단계 OLL·PLL 해법에서는 아래 두 층을 처음 맞추기 해법으로 맞추고, 마지막 층을 네 걸음의 공식으로 끝냈어요. 이제 아래 두 층도 빠르게 맞추는, 대회 선수 대부분이 쓰는 방법을 배워요. CFOP는 네 단계 이름의 첫 글자예요. Cross(십자), F2L(First Two Layers, 아래 두 층을 한꺼번에), OLL(Orientation of the Last Layer, 마지막 층 조각의 방향을 맞춰 노란 스티커가 모두 위를 보게), PLL(Permutation of the Last Layer, 마지막 층 조각의 자리 맞추기). 제시카 프리드리히가 1997년 인터넷에 정리해 올리면서 널리 퍼져, 그 이름을 따 프리드리히 해법이라고도 해요.",
       setup: { alg: "z2" },
       mask: "f2l",
       quiz: {
@@ -75,7 +75,7 @@ const overview: Lesson = {
     },
     {
       kind: "quiz",
-      body: "처음 맞추기 해법의 아래 두 층과 다른 점은 둘이에요. 십자를 처음부터 아래에 만들어요. 첫 층 코너와 둘째 층 엣지를 짝으로 묶어 한 번에 넣어요. 마지막 층은 「마지막 층을 공식으로」 해법과 같아요.",
+      body: "처음 맞추기 해법의 아래 두 층과 다른 점은 둘이에요. 십자를 처음부터 아래에 만들어요. 첫 층 코너와 둘째 층 엣지를 짝으로 묶어 한 번에 넣어요. 마지막 층은 2단계 OLL·PLL 해법과 같아요.",
       setup: { alg: "z2" },
       mask: "cross",
       quiz: {
@@ -87,7 +87,7 @@ const overview: Lesson = {
     },
     {
       kind: "quiz",
-      body: "마지막 층 공식은 한 번에 다 외우지 않아도 돼요. 「마지막 층을 공식으로」 해법에서 익힌 **2단계 OLL**(10개)·**2단계 PLL**(6개)로 시작하고, 손에 익으면 자주 나오는 것부터 전체 OLL 57·PLL 21로 넓혀요(「전체 OLL·PLL로 넓히기」 강). 그래서 새로 익힐 것은 아래 십자와 F2L 짝이에요.",
+      body: "마지막 층 공식은 한 번에 다 외우지 않아도 돼요. 2단계 OLL·PLL 해법에서 익힌 **2단계 OLL**(10개)·**2단계 PLL**(6개)로 시작하고, 손에 익으면 자주 나오는 것부터 전체 OLL 57·PLL 21로 넓혀요(「전체 OLL·PLL로 넓히기」 강). 그래서 새로 익힐 것은 아래 십자와 F2L 짝이에요.",
       setup: { alg: "z2" },
       mask: "f2l-oll",
       quiz: {

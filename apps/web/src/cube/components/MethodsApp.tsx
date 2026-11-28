@@ -13,6 +13,7 @@ import {
 import {
   courseCardsFor,
   courseOwner,
+  lessonNumber,
   methodLessons,
 } from "../learn/method-lessons";
 import { type LearnProgress, loadLearn } from "../learn/progress";
@@ -375,7 +376,13 @@ function OpenMethod({
       head={course ? <CourseExtras course={course} /> : null}
       aside={<LessonCount ids={layout.own} progress={progress} />}
       lessonRow={(id, look) => (
-        <LessonRow key={id} id={id} progress={progress} {...look} />
+        <LessonRow
+          key={id}
+          id={id}
+          progress={progress}
+          no={lessonNumber(m, id) ?? null}
+          {...look}
+        />
       )}
     />
   );

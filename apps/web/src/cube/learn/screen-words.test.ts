@@ -107,12 +107,14 @@ describe("큐브 배우기 화면 글의 구조 낱말과 첫머리 틀(standing
     expect([...new Set(found)].sort()).toEqual(ALLOWED);
   });
 
-  it("둘째 이름 「2단계 OLL·PLL」로 해법을 부르지 않는다: 해법은 「마지막 층을 공식으로 해법」, 2단계 OLL·PLL은 하는 일 이름으로만", () => {
-    // 2026-11-29 해법 이름을 강의 이름에 맞추며 「2단계 OLL·PLL」은 둘째 이름이 됐다(docs/47 16-39). 강 글은 마지막
-    // 층을 두 번에 나눠 맞추는 일을 이 이름으로 부르고(「마지막 층을 2단계 OLL·PLL로 끝내요」), 해법은 공식 이름으로 부른다
+  it("되돌린 옛 이름 「마지막 층을 공식으로」로 해법·강의를 부르지 않는다: 이름은 「2단계 OLL·PLL」", () => {
+    // 2026-11-29 사용자 확정: 다른 해법도 공식을 써서 이 해법만 공식이라는 뜻으로 읽힌다(docs/47 16-39). 하는 일을
+    // 풀어 쓰는 일반 문장(「마지막 층을 공식으로 바꿔」)은 이름이 아니라 괜찮다
     const found = Object.entries(CUBE_SOURCES).flatMap(([file, src]) =>
       sourceTexts(src)
-        .filter((t) => t.text.includes("2단계 OLL·PLL 해법"))
+        .filter((t) =>
+          /「마지막 층을 공식으로」|마지막 층을 공식으로 해법/.test(t.text),
+        )
         .map((t) => `${file}: ${t.text}`),
     );
     expect(found).toEqual([]);

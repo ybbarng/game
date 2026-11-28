@@ -313,6 +313,11 @@ export const SHEETS = {
     "2단계 OLL·PLL 네 걸음의 모양 16가지 평면도(two-look-sheets.ts TWO_LOOK_GROUPS)",
   "ll-compare":
     "초보자 해법 마지막 층과 2단계 OLL·PLL 견주기(two-look-sheets.ts LL_COMPARE_TABLE)",
+  // 2단계 OLL·PLL 걸음마다의 강 첫머리: 그 걸음의 모든 모양과 쥐는 법·공식(two-look-sheets.ts TWO_LOOK_STEP_SHEETS)
+  "2look-cross": "노란 십자 걸음: 가로줄·ㄱ자·점·십자",
+  "2look-face": "노란 면 걸음: 일곱 모양과 노란 면",
+  "2look-corners": "코너 자리 걸음: 헤드라이트 한 면·없음·네 면",
+  "2look-edges": "엣지 자리 걸음: Ua·Ub·H·Z퍼뮤와 다 맞음",
   // 3×3 처음 맞추기 단계마다 나올 수 있는 모든 경우(beginner-cases.ts, docs/47 16-32)
   "beginner-cross-look":
     "흰 십자: 흰 엣지 블럭이 있을 수 있는 여섯 모양(첫머리, 올리는 법을 배우기 전이라 할 일 없이)",
