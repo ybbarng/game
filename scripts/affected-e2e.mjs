@@ -37,8 +37,16 @@ import {
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** 무엇이 바뀌든 화면 시험을 돌린다면 함께 도는 작은 묶음(첫 화면·없는 주소·뒤로 가기) */
-export const BASE_SPECS = ["home", "not-found", "back-navigation"];
+/**
+ * 무엇이 바뀌든 화면 시험을 돌린다면 함께 도는 작은 묶음(첫 화면·없는 주소·뒤로 가기, 시험 틀의 창 크기 바꾸기).
+ * viewport-resize는 주소를 열지 않고 시험 틀(`e2e/test.ts`)의 약속만 본다(1초 안쪽)
+ */
+export const BASE_SPECS = [
+  "home",
+  "not-found",
+  "back-navigation",
+  "viewport-resize",
+];
 
 /**
  * 공용 주소(내 기록·복기 등, 게임 묶음 밖)만 시험하는 spec. 묶음에 넣지 않는다: 공용 주소는 「그 주소를 여는 spec」으로
