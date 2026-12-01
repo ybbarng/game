@@ -1,6 +1,7 @@
 // CFOP 전체 OLL 57·PLL 21 강에서 가르칠 공식 고르기 초안(docs/57 6절 1번 「공식 대조표와 고르기」).
-// 아직 화면·훈련 자료(`algs-oll.ts`·`algs-pll.ts`)는 바꾸지 않았다. 강을 만들 때 이 표의 `alg`를 대표 공식(`algs[0]`)으로
-// 옮기고, 옛 대표 공식은 대안으로 남긴다(docs/57 4절). 그림은 지금처럼 `picture`의 거꾸로로 두면 `auf`가 그대로 맞는다.
+// 2026-12-02(docs/57 6절 7번) 이 표의 `alg`를 훈련 자료(`algs-oll.ts`·`algs-pll.ts`)의 대표 공식(`algs[0]`)으로 옮겼다.
+// 옛 대표 공식(`picture`)은 바로 뒤 대안으로 남고, 자료의 `setup`이 그 거꾸로라 시작 모양과 `auf`가 그대로 맞는다.
+// 시험 `full-ll-picks.test.ts`가 대표 공식 = `alg`, 시작 모양 = 그림을 본다.
 //
 // 출처
 // - CubeSkills 「OLL Algorithms」·「PLL Algorithms」(Feliks Zemdegs·Andy Klise), 2026-12-01 받아 읽음:

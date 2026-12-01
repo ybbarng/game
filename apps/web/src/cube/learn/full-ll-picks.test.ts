@@ -125,6 +125,30 @@ describe("전체 OLL·PLL 공식 고르기: 경우가 빠짐없다", () => {
       expect(site?.algs, c.id).toContain(c.picture);
     }
   });
+
+  it("사이트 대표 공식(algs[0])은 강이 가르치는 고른 공식과 같다(공식 연습·Cubie 「공식 보기」가 강과 같은 공식)", () => {
+    const differ = LL_CASES.filter(
+      (c) => SITE.find((x) => x.id === c.id)?.algs[0] !== c.alg,
+    ).map((c) => c.id);
+    expect(differ).toEqual([]);
+  });
+
+  it("대표 공식을 옮겨도 공식 연습의 시작 모양(setup, 없으면 대표 공식의 거꾸로)은 강 그림과 같다", () => {
+    for (const c of LL_CASES) {
+      const site = SITE.find((x) => x.id === c.id);
+      if (!site) throw new Error(c.id);
+      const make = site.setup
+        ? parseMoves(n, site.setup)
+        : invertMoves(parseMoves(n, site.algs[0] as string));
+      const start = applyMoves(n, solvedCube(n), [
+        ...parseMoves(n, "z2"),
+        ...make,
+      ]);
+      expect(Array.from(faceColors(n, start)).join(""), c.id).toBe(
+        Array.from(faceColors(n, pictureOf(c))).join(""),
+      );
+    }
+  });
 });
 
 describe("전체 OLL·PLL 공식 고르기: 엔진으로 푼다", () => {

@@ -445,6 +445,34 @@ fn practice_matches_site() {
     );
 }
 
+/// 2026-12-02 대표 공식을 CFOP 강의 고른 공식으로 옮긴 경우(docs/57 6절 7번): 사이트 저장값(`cube.algs.v1`)에
+/// 「쓰는 공식」으로 옛 대표 공식이 남아 있으면 앱 공식 연습도 그 공식을 내 공식으로 고른다. 옛 대표 공식은 바로 뒤 대안이다
+#[test]
+fn moved_main_algs_keep_old_saved_choice() {
+    let moved: [(&str, &str, &str); 3] = [
+        ("pll", "pll-ja", "x R2 F R F' R U2 r' U r U2 x'"),
+        ("pll", "pll-gb", "R' U' R U D' R2 U R' U R U' R U' R2 D"),
+        ("oll", "oll-5", "l' U2 L U L' U l"),
+    ];
+    let km = preset_keymap(Preset::Notation);
+    for (stage_id, id, old) in moved {
+        let stage = stage_by_id(stage_id).expect("단계");
+        let case = stage.cases.iter().find(|c| c.id == id).expect("상황");
+        assert_eq!(case.algs[1], old, "{id}");
+        let mut book = AlgBook::new();
+        book.insert(
+            id.to_string(),
+            CaseAlgs {
+                mine: vec![],
+                use_alg: Some(old.to_string()),
+            },
+        );
+        let picked = pick_alg(case, &km, &book, stage.n);
+        assert_eq!(picked.alg, old, "{id}");
+        assert_eq!(picked.common, case.algs[0], "{id}");
+    }
+}
+
 /// 상황 놓기: 마지막 층 네 단계의 모든 상황에서, 놓은 모양에 보일 공식을 두면 그 단계가 풀린다(두 배치 모두).
 /// 상황 놓기 단계가 아니면 놓지 않는다
 #[test]

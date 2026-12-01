@@ -5,6 +5,9 @@
 //   표와 대조해 이름·묶음(엣지만·코너만·이웃 코너·대각 코너·G)이 같음을 확인했다. 공식 자체의 대조는 아직 눈으로만 했고,
 //   엔진 확인은 docs/57 구현 첫 걸음이다. pll.test.ts가 21 상황이 서로 다르고
 //   묶음(이웃·대각 코너 바꿈 등)과 맞는지 시뮬레이터로 확인한다. 설명(note)은 우리말로 새로 썼다.
+// 대표 공식(algs[0])은 CFOP 전체 PLL 강이 가르치는 고른 공식(`full-ll-picks.ts` LL_PICKS alg)과 같다(2026-12-02, docs/57 6절 7번).
+//   그때 바꾼 Ja·Rb·Gb·Gd는 옛 대표 공식을 바로 뒤 대안으로 남기고(내 공식으로 고른 저장값이 그대로 쓰인다),
+//   시작 모양이 바뀌지 않게 옛 대표 공식의 거꾸로를 setup에 둔다(강 그림 `picture`와 같은 모양).
 import type { AlgCase } from "./types";
 
 const pll = (
@@ -12,7 +15,7 @@ const pll = (
   group: string,
   name: string,
   algs: string[],
-  extra: Partial<Pick<AlgCase, "fingers" | "note">> = {},
+  extra: Partial<Pick<AlgCase, "fingers" | "note" | "setup">> = {},
 ): AlgCase => ({ id: `pll-${id}`, set: "pll", name, group, algs, ...extra });
 
 export const PLL_GROUPS = {
@@ -72,15 +75,24 @@ export const PLL_CASES: AlgCase[] = [
   pll("f", "adjacent", "F 퍼뮤", [
     "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
   ]),
-  pll("ja", "adjacent", "Ja 퍼뮤", [
-    "x R2 F R F' R U2 r' U r U2 x'",
-    "R' U L' U2 R U' R' U2 R L",
-  ]),
+  pll(
+    "ja",
+    "adjacent",
+    "Ja 퍼뮤",
+    ["R' U L' U2 R U' R' U2 R L", "x R2 F R F' R U2 r' U r U2 x'"],
+    { setup: "x U2 r' U' r U2 R' F R' F' R2 x'" },
+  ),
   pll("jb", "adjacent", "Jb 퍼뮤", ["R U R' F' R U R' U' R' F R2 U' R'"], {
     fingers: "RW RI RW LIf RW RI RW LI RW RIf RW LI RW",
   }),
   pll("ra", "adjacent", "Ra 퍼뮤", ["R U' R' U' R U R D R' U' R D' R' U2 R'"]),
-  pll("rb", "adjacent", "Rb 퍼뮤", ["R2 F R U R U' R' F' R U2 R' U2 R"]),
+  pll(
+    "rb",
+    "adjacent",
+    "Rb 퍼뮤",
+    ["R' U2 R U2 R' F R U R' U' R' F' R2", "R2 F R U R U' R' F' R U2 R' U2 R"],
+    { setup: "R' U2 R U2 R' F R U R' U' R' F' R2" },
+  ),
   pll("v", "diagonal", "V 퍼뮤", ["R' U R' U' y R' F' R2 U' R' U R' F R F"]),
   pll("y", "diagonal", "Y 퍼뮤", [
     "F R U' R' U' R U R' F' R U R' U' R' F R F'",
@@ -92,7 +104,25 @@ export const PLL_CASES: AlgCase[] = [
     "R' U R U' R' F' U' F R U R' F R' F' R U' R",
   ]),
   pll("ga", "g", "Ga 퍼뮤", ["R2 U R' U R' U' R U' R2 U' D R' U R D'"]),
-  pll("gb", "g", "Gb 퍼뮤", ["R' U' R U D' R2 U R' U R U' R U' R2 D"]),
+  pll(
+    "gb",
+    "g",
+    "Gb 퍼뮤",
+    [
+      "D R' U' R U D' R2 U R' U R U' R U' R2",
+      "R' U' R U D' R2 U R' U R U' R U' R2 D",
+    ],
+    { setup: "D' R2 U R' U R' U' R U' R2 D U' R' U R" },
+  ),
   pll("gc", "g", "Gc 퍼뮤", ["R2 U' R U' R U R' U R2 U D' R U' R' D"]),
-  pll("gd", "g", "Gd 퍼뮤", ["R U R' U' D R2 U' R U' R' U R' U R2 D'"]),
+  pll(
+    "gd",
+    "g",
+    "Gd 퍼뮤",
+    [
+      "D' R U R' U' D R2 U' R U' R' U R' U R2",
+      "R U R' U' D R2 U' R U' R' U R' U R2 D'",
+    ],
+    { setup: "D R2 U' R U' R U R' U R2 D' U R U' R'" },
+  ),
 ];
