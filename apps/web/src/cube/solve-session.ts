@@ -25,6 +25,7 @@ import {
   EMPTY_COMBO,
   pushCombo,
 } from "./flow/combo";
+import { withCenterStep } from "./picture/centers";
 import {
   formatReplay,
   formatSplits,
@@ -357,7 +358,8 @@ export class SolveSession {
   get progress(): SolveProgress {
     const hit = this.progressCache;
     if (hit && hit.state === this.state) return hit.value;
-    const value = solveProgress(this.n, this.state);
+    const base = solveProgress(this.n, this.state);
+    const value = this.opts.picture ? withCenterStep(base, this.state) : base;
     this.progressCache = { state: this.state, value };
     return value;
   }

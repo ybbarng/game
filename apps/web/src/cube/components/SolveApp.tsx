@@ -774,7 +774,8 @@ export function SolveApp({
   // 차례로 하므로 빠르게 칠수록 지난 상태들의 답을 다 기다린 뒤에야 지금 상태의 답이 온다(2026-11-05 CI에서
   // 5초 넘게 늦음). 답이 왔을 때 그사이 상태가 바뀌었으면 그 답은 버리고 마지막 상태만 다시 묻는다
   const [near, setNear] = useState<number | null>(null);
-  const tracking = mode === "solo" && n <= 3 && phase === "solving";
+  // 그림 큐브는 해법기 거리(조각만)가 센터 방향을 세지 않아 「완성까지 k수」를 보이지 않는다
+  const tracking = mode === "solo" && n <= 3 && phase === "solving" && !picture;
   const nearAsk = useRef({ busy: false, live: false, n, session });
   nearAsk.current.n = n;
   nearAsk.current.session = session;

@@ -51,6 +51,26 @@ describe("그림 큐브 혼자 맞추기(docs/55)", () => {
     expect(records.map((r) => r.kind)).toEqual(["picture"]);
   });
 
+  it("진행 막대에 「센터 방향」 걸음이 들어가, 조각이 다 맞아도 센터가 돌아 있으면 가득 차지 않는다", () => {
+    const { s, type } = setup({ picture: true });
+    s.start(U_HALF, 7);
+    type("R");
+    type("R'");
+    // 조각 20점 + 방향이 맞은 센터 다섯
+    expect(s.progress.pieces.max).toBe(26);
+    expect(s.progress.pieces.score).toBe(25);
+    expect(s.progress.value).toBeLessThan(1);
+    type(U_HALF);
+    expect(s.progress.value).toBe(1);
+  });
+
+  it("일반 큐브의 진행 막대는 조각 점수 그대로다", () => {
+    const { s, type } = setup();
+    s.start(U_HALF, 7);
+    type("R");
+    expect(s.progress.pieces.max).toBe(20);
+  });
+
   it("일반 큐브는 센터가 돌아 있어도 조각이 맞으면 끝나고 기록에 종류를 적지 않는다", () => {
     const { records, s, type } = setup();
     s.start(U_HALF, 7);
