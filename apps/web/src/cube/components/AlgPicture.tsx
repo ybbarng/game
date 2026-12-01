@@ -257,7 +257,7 @@ function ArrowLayer({
         const heads = [head(e, t1.x, t1.y)];
         if (l.both) heads.push(head(s, -t0.x, -t0.y));
         const path = `M${lineStart.x},${lineStart.y} Q${ctrl.x},${ctrl.y} ${lineEnd.x},${lineEnd.y}`;
-        // 코너는 흰 테에 검은 줄, 엣지는 검은 테에 흰 줄(조각 종류가 한눈에 갈리게)
+        // 코너는 흰 테에 검은 줄, 엣지는 검은 테에 흰 줄(조각 종류가 한눈에 갈리게). 줄을 테보다 굵게 해 줄 색이 먼저 보인다
         const [halo, ink] =
           l.piece === "corner" ? ["#fff", "#111"] : ["#111", "#fff"];
         return (
@@ -270,7 +270,7 @@ function ArrowLayer({
               d={path}
               fill="none"
               stroke={halo}
-              strokeWidth={1.9}
+              strokeWidth={2.1}
               strokeLinecap="round"
             />
             {heads.map((p) => (
@@ -287,7 +287,7 @@ function ArrowLayer({
               d={path}
               fill="none"
               stroke={ink}
-              strokeWidth={0.9}
+              strokeWidth={1.4}
               strokeLinecap="round"
             />
             {heads.map((p) => (

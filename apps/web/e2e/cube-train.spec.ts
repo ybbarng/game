@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import {
+  goStep,
   inputReady,
   installClock,
   keysFor,
@@ -138,10 +139,11 @@ test(
   },
 );
 
-test("전체 PLL 열람 표: 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
+test("전체 PLL 열람 표(이웃한 코너 둘 강 첫 쪽): 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
   page,
 }, info) => {
-  await page.goto("/cube/lab/ll?sheet=ll-pll-adjacent");
+  await page.goto("/cube/learn?lesson=cfop-pll-adjacent");
+  await expect(page).toHaveURL(/\/cube\/learn\?lesson=cfop-pll-adjacent$/);
   const sheet = page.locator('[data-sheet="ll-pll-adjacent"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(6);
   // T퍼뮤: 코너 둘·엣지 둘을 맞바꾸는 양쪽 머리 줄 둘
@@ -174,19 +176,55 @@ test("전체 PLL 열람 표: 평면도에 화살표, 경우를 누르면 그 경
   await expect(page).toHaveURL(/\/cube\/train\?set=pll$/);
 });
 
-test("전체 PLL 훑기 표: 21개 모두 화살표가 있다", async ({ page }, info) => {
-  await page.goto("/cube/lab/ll?sheet=ll-pll-all");
+test("전체 PLL 훑기 표(첫 강 둘째 쪽): 21개 모두 화살표가 있다, 묶음 강 첫 쪽마다 그 묶음 표", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=cfop-full");
+  await goStep(page, 1);
   const sheet = page.locator('[data-sheet="ll-pll-all"]');
   await expect(sheet.locator("a[data-sheet-case]")).toHaveCount(21);
   await expect(sheet.locator("[data-pll-arrows]")).toHaveCount(21);
   await shot(page, "ll-sheet-pll-all", info.project.name);
-  for (const g of ["pll-diagonal", "pll-g"]) {
-    await page.goto(`/cube/lab/ll?sheet=ll-${g}`);
+  for (const [g, count] of [
+    ["pll-edges", 4],
+    ["pll-corners", 3],
+    ["pll-diagonal", 4],
+    ["pll-g", 4],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=cfop-${g}`);
     await expect(
       page.locator(`[data-sheet="ll-${g}"] li[data-sheet-case]`),
-    ).toHaveCount(4);
+    ).toHaveCount(count);
     await shot(page, `ll-sheet-${g}`, info.project.name);
   }
+  // G퍼뮤: 코너 줄 셋과 엣지 줄 셋이 다른 꼴
+  const ga = page.locator(
+    '[data-sheet="ll-pll-g"] li[data-sheet-case="pll-ga"]',
+  );
+  await expect(ga.locator('[data-pll-arrow-piece="corner"]')).toHaveCount(3);
+  await expect(ga.locator('[data-pll-arrow-piece="edge"]')).toHaveCount(3);
+});
+
+test("PLL 묶음 강 끝: 그 묶음 연습과 다 익혔는지 확인으로 잇는다", async ({
+  page,
+}) => {
+  await page.goto("/cube/learn?lesson=cfop-pll-g");
+  const pages = page.locator("[data-lesson-pages] li");
+  await goStep(page, (await pages.count()) - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=pll&group=pll-g",
+  );
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=pll&group=pll-g&mode=check",
+  );
+  await page.goto("/cube/learn?lesson=cfop-pll-recognize");
+  await goStep(page, (await pages.count()) - 1);
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=pll&mode=check",
+  );
 });
 
 test("다 익혔는지 확인(손가락): 공식 보기로 넘기면 모두 실패로 남고 다시 할 수 있다", async ({
@@ -213,10 +251,11 @@ test("다 익혔는지 확인(손가락): 공식 보기로 넘기면 모두 실�
   await shot(page, "check-summary-touch", info.project.name);
 });
 
-test("전체 OLL 훑기 표: 묶음 여덟에 57개, 그림을 누르면 그 경우 연습", async ({
+test("전체 OLL 훑기 표(첫 강 셋째 쪽): 묶음 여덟에 57개, 그림을 누르면 그 경우 연습", async ({
   page,
 }, info) => {
-  await page.goto("/cube/lab/ll?sheet=ll-oll-all");
+  await page.goto("/cube/learn?lesson=cfop-full");
+  await goStep(page, 2);
   const sheet = page.locator('[data-sheet="ll-oll-all"]');
   await expect(sheet.locator("[data-sheet-group]")).toHaveCount(8);
   await expect(sheet.locator("a[data-sheet-case]")).toHaveCount(57);
@@ -240,7 +279,7 @@ test("공식 연습 group 인자: 그 묶음 경우만 낸다", {
   await page.goto("/cube/train?set=pll&group=pll-corners");
   const main = page.locator("main[data-practice-stage]");
   await expect(page.locator("[data-practice-target]")).toContainText(
-    "코너만 바꿈",
+    "코너 블럭만 바꿈",
   );
   await expect(page.locator("[data-practice-check-link]")).toHaveAttribute(
     "href",
@@ -276,7 +315,9 @@ test(
     await page.goto("/cube/train?set=pll&group=pll-edges&mode=check");
     const main = page.locator("main[data-check-set]");
     await expect(main).toHaveAttribute("data-check-scope", "4");
-    await expect(page.locator("[data-check-label]")).toHaveText("엣지만 바꿈");
+    await expect(page.locator("[data-check-label]")).toHaveText(
+      "엣지 블럭만 바꿈",
+    );
     await atCheck(page, 0);
     await pauseClock(page);
     const outcome = page.locator("[data-check-outcome]");
