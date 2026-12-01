@@ -1,5 +1,6 @@
 import {
   applyMoves,
+  faceColors,
   invertMoves,
   isSolved,
   parseMoves,
@@ -267,6 +268,38 @@ describe("전체 OLL·PLL 공식 고르기: 글", () => {
         expect(s.length, c.id).toBeGreaterThan(5);
         expect(s, c.id).toMatch(/요\.$|요\)\.?$|\)\.$/);
       }
+  });
+
+  it("PLL 알아보는 법이 「○를 △에 두면」으로 말하는 자리는 쥐는 법의 자리와 같다(헤드라이트를 뒤에 두고 알아본 뒤 오른쪽에 쥐게 하지 않는다)", () => {
+    let checked = 0;
+    for (const c of LL_CASES.filter(isPll)) {
+      const said = c.look.match(/[을를] (앞|뒤|왼쪽|오른쪽)에 두면/)?.[1];
+      const held = c.grip.match(
+        /[을를] (앞|뒤|왼쪽|오른쪽)에 두고 쥐어요/,
+      )?.[1];
+      if (said) expect(held, c.id).toBe(said);
+      checked += said ? 1 : 0;
+    }
+    expect(checked).toBe(12);
+  });
+
+  it("PLL 쥐는 법이 말한 옆면에 헤드라이트(양 끝 같은 색)나 윗줄 셋이 같은 색이 실제로 있다", () => {
+    const FACE = { 앞: 2, 오른쪽: 1, 뒤: 5, 왼쪽: 4 } as const;
+    let checked = 0;
+    for (const c of LL_CASES.filter(isPll)) {
+      const m = c.grip.match(
+        /^(헤드라이트|윗줄 셋이 같은 색인 옆면)[을를] (앞|뒤|왼쪽|오른쪽)에 두고 쥐/,
+      );
+      if (!m) continue;
+      checked++;
+      const s = applyMoves(n, pictureOf(c), parseMoves(n, c.auf));
+      const col = faceColors(n, s);
+      const f = FACE[m[2] as keyof typeof FACE];
+      const row = [0, 1, 2].map((i) => col[f * 9 + i]);
+      expect(row[0], c.id).toBe(row[2]);
+      if (m[1] !== "헤드라이트") expect(row[1], c.id).toBe(row[0]);
+    }
+    expect(checked).toBe(14);
   });
 
   it("낱말표(docs/47 1-1)에서 다른 뜻으로 정한 「칸」·「막대」와 화면 글에 안 쓰는 「단원」·「과정」을 쓰지 않는다", () => {
