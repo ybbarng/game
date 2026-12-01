@@ -395,7 +395,7 @@ function FacesStep({ onDone }: { onDone: () => void }) {
       >
         {word
           ? (miss ??
-            `${topic(`${word.letter}(${word.word})`)} 어느 면일까요? 그 면의 칸을 눌러 보세요.`)
+            `${topic(`${word.letter}(${word.word})`)} 어느 면일까요? 그 면의 스티커를 눌러 보세요.`)
           : "여섯 면을 다 찾았어요. 영어 머리글자라 외우기 쉬워요."}
       </p>
       <StillCube
@@ -745,7 +745,7 @@ function KeysStep({ onDone }: { onDone: () => void }) {
       />
       <p className="break-keep text-white/60 text-xs">
         {noKeyboard
-          ? "휴대폰은 큐브를 밀어서 돌려요. 칸 위를 밀면 그 줄이, 빈 곳을 밀면 큐브 전체가 돌아요. 아래 단추 줄도 있어요."
+          ? "휴대폰은 큐브를 밀어서 돌려요. 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요. 아래 단추 줄도 있어요."
           : "키보드 그림은 지금 배치의 키예요. 굵은 글은 그냥 칠 때의 수예요. 배치는 설정에서 바꿔요."}{" "}
         더 익히려면{" "}
         <a href="/cube/intro?part=keys" className="underline" data-intro-keys>
@@ -792,10 +792,12 @@ function ViewStep({ onDone }: { onDone: () => void }) {
           <li data-intro-mirror>
             큐브 둘레의 작은 판 셋은 거울이에요. 안 보이는 뒤(오른쪽
             위)·왼쪽·아래 면이 비쳐 보여요. 거울에 비친 모습이라 큐브 모서리와
-            판의 칸이 바로 이어져요. 큐브를 둘러보는 동안에는 판이 흐려져요.
+            판의 스티커가 바로 이어져요. 큐브를 둘러보는 동안에는 판이 흐려져요.
           </li>
         ) : null}
-        <li>휴대폰은 칸 위를 밀면 그 줄이, 빈 곳을 밀면 큐브 전체가 돌아요.</li>
+        <li>
+          휴대폰은 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요.
+        </li>
         <li>
           뒷면 보기(거울·끔)는{" "}
           <a href="/cube/settings" className="underline">
@@ -812,7 +814,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             data-intro-back={ask === undefined ? "done" : FACE_NAME[ask]}
           >
             {miss ??
-              `해 봐요: 거울에서 ${FACE_NAME[ask ?? 5]} 면의 칸을 눌러 보세요.`}
+              `해 봐요: 거울에서 ${FACE_NAME[ask ?? 5]} 면의 스티커를 눌러 보세요.`}
           </p>
           <StillCube
             n={3}
