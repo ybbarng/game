@@ -322,28 +322,70 @@ public enum CubeGeometry {
     return best
   }
 
-  /// 화면에서 큐브와 판 사이에 두는 틈
+  /// 화면에서 큐브와 판 사이에 두는 틈(정사영)
   static func margin(_ n: Int) -> Double { 0.3 + 0.06 * Double(n) }
 
-  /// 판 셋의 자리: 그 면 바깥으로 조금 띄우고, 기준 각의 화면에서 그 면이 있는 쪽으로 큐브와 겹치지 않을 만큼 옮긴다
+  /// 원근으로 본 화면에서 큐브와 판 사이에 남길 틈(바라보는 점 깊이의 세계 단위, 사이트 `mirrorPerspectiveMargin`).
+  /// n에 비례해 화면 높이에 대한 틈의 비율이 크기와 상관없이 같다(2026-12-01)
+  static func perspectiveMargin(_ n: Int) -> Double { 0.03 * Double(n) }
+
+  /// 원근 화면 자리(바라보는 점 깊이에서 세계 단위로 맞춤, 사이트 `perspectiveAll`)
+  static func projectPerspective(_ pts: [Vec3], _ c: Camera) -> [[Double]] {
+    let b = viewBasis()
+    let eye = add(c.target, b.toward, c.dist)
+    return pts.map { q in
+      let r = add(q, eye, -1)
+      let z = -dot(r, b.toward)
+      return [dot(r, b.right) * c.dist / z, dot(r, b.up) * c.dist / z]
+    }
+  }
+
+  /// 판이 원근 화면에서 큐브와 가장 가까워지는 카메라(가로가 끝없이 넓은 창, 사이트 `nearestMirrorFrame`)
+  static func nearestMirrorFrame(n: Int, panels: [MirrorPanel]) -> Camera {
+    mirrorFrame(n: n, panels: panels, aspect: .infinity)
+  }
+
+  /// 원근 화면에서 큐브와 판 사이의 틈(가장 가까운 카메라, 사이트 `perspectiveGap`). 0 이하면 겹친다
+  static func perspectiveGap(n: Int, panels: [MirrorPanel], _ panel: MirrorPanel) -> Double {
+    let c = nearestMirrorFrame(n: n, panels: panels)
+    return polygonGap(hull(projectPerspective(cubeCorners(n), c)), hull(projectPerspective(panelCorners(n: n, panel), c)))
+  }
+
+  /// 판 셋의 자리: 그 면 바깥으로 조금 띄우고, 기준 각의 화면에서 그 면이 있는 쪽으로 큐브와 겹치지 않을 만큼 옮긴다.
+  /// 정사영으로 띄운 뒤 실제 카메라(원근)에서도 `perspectiveMargin`만큼 떨어질 때까지 더 민다. 정사영만 보던 예전에는
+  /// 원근이 틈을 먹어 4×4부터 왼쪽 판, 5×5부터 아래 판이 큐브 모서리에 닿았다(사이트 `mirrorPanels`, 2026-12-01)
   public static func mirrorPanels(n: Int) -> [MirrorPanel] {
     let toward = viewDir()
     let cube = hull(projectFlat(cubeCorners(n)))
-    return flat.map { f in
+    let makers: [(Double) -> MirrorPanel] = flat.map { f in
       let out = f.normal.map(Double.init)
       let facing = scale(out, -1)
       let base = scale(out, Double(n) / 2 + 0.35)
       let side = norm(add(out, toward, -dot(out, toward)))
-      func make(_ s: Double) -> MirrorPanel {
+      return { s in
         MirrorPanel(normal: f.normal, center: add(base, side, s), right: f.right, up: f.up, facing: facing)
       }
+    }
+    var steps: [Double] = makers.map { make in
       var s = 0.0
       for _ in 0..<400 {
         if polygonGap(cube, hull(projectFlat(panelCorners(n: n, make(s))))) >= margin(n) { break }
         s += 0.05
       }
-      return make(s)
+      return s
     }
+    var panels = zip(makers, steps).map { $0($1) }
+    // 판을 밀면 카메라도 물러나 원근이 약해지므로, 한 걸음마다 카메라를 다시 잡는다
+    for _ in 0..<400 {
+      var moved = false
+      for i in panels.indices where perspectiveGap(n: n, panels: panels, panels[i]) < perspectiveMargin(n) {
+        steps[i] += 0.05
+        panels[i] = makers[i](steps[i])
+        moved = true
+      }
+      if !moved { break }
+    }
+    return panels
   }
 
   /// 큐브와 판 셋이 화면에 다 들어오는 카메라(바라보는 점과 거리)

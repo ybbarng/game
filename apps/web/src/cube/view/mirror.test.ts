@@ -58,8 +58,117 @@ function panelHull(n: number, p: MirrorPanel) {
   return hull2(projectAll(panelCorners(n, p)) as [number, number][]);
 }
 
+/** 시험용 볼록 껍질(원근 화면의 점은 각 정렬만으로 껍질이 되지 않을 수 있어 단조 사슬로) */
+function convexHull(points: readonly [number, number][]): [number, number][] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  type P = [number, number];
+  const turn = (o: P, a: P, b: P) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const chain = (pts: P[]) => {
+    const out: P[] = [];
+    for (const q of pts) {
+      while (
+        out.length >= 2 &&
+        turn(out[out.length - 2] as P, out[out.length - 1] as P, q) <= 0
+      )
+        out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  return [...chain(p), ...chain([...p].reverse())];
+}
+
+/**
+ * 3D 장면(cube-view)이 그리는 것과 같은 원근 화면: 카메라는 `mirrorFrame`이 잡은 바라보는 점에서 기준 각 쪽으로
+ * 거리만큼 떨어지고, 화면 자리는 바라보는 점 깊이에서 세계 단위로 맞춘다. 제품 코드의 원근 계산을 쓰지 않고 따로 계산한다
+ */
+function drawnGaps(n: number, aspect: number): number[] {
+  const panels = mirrorPanels(n);
+  const f = mirrorFrame(n, panels, aspect, 30);
+  const yaw = (32 * Math.PI) / 180;
+  const pitch = (26 * Math.PI) / 180;
+  const right: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const up: Vec3 = [
+    -Math.sin(pitch) * Math.sin(yaw),
+    Math.cos(pitch),
+    -Math.sin(pitch) * Math.cos(yaw),
+  ];
+  const toward: Vec3 = [
+    Math.cos(pitch) * Math.sin(yaw),
+    Math.sin(pitch),
+    Math.cos(pitch) * Math.cos(yaw),
+  ];
+  const eye = f.target.map((t, i) => t + (toward[i] as number) * f.dist);
+  const dot = (a: readonly number[], b: readonly number[]) =>
+    a.reduce((s, x, i) => s + x * (b[i] as number), 0);
+  const screen = (q: Vec3): [number, number] => {
+    const r = q.map((x, i) => x - (eye[i] as number));
+    const depth = -dot(r, toward);
+    return [(dot(r, right) * f.dist) / depth, (dot(r, up) * f.dist) / depth];
+  };
+  const h = n / 2;
+  const corners: Vec3[] = [];
+  for (const x of [-h, h])
+    for (const y of [-h, h]) for (const z of [-h, h]) corners.push([x, y, z]);
+  const cube = convexHull(corners.map(screen));
+  return panels.map((p) =>
+    polygonGap(cube, convexHull(panelCorners(n, p).map(screen))),
+  );
+}
+
 describe("거울 판 배치", () => {
-  for (const n of [2, 3, 4, 5, 7])
+  // 2026-12-01: 정사영으로만 틈을 재던 때는 원근(큐브 앞 모서리는 가까워 커 보이고 판은 멀어 작아 보임)이 틈을 먹어,
+  // 넓은 창에서 4×4 왼쪽 판 −0.049, 5×5 왼쪽 −0.137·아래 −0.085, 7×7 왼쪽 −0.312·아래 −0.236으로 큐브와 겹쳤다
+  for (const n of [2, 3, 4, 5, 6, 7])
+    it(`${n}×${n}: 실제로 그리는 원근 화면에서 판 셋이 큐브 모서리에서 0.03×${n} 넘게 떨어져 있다(좁은 창부터 끝없이 넓은 창까지)`, () => {
+      for (const aspect of [0.6, 1, 1.6, 3, Number.POSITIVE_INFINITY])
+        for (const gap of drawnGaps(n, aspect))
+          expect(gap).toBeGreaterThanOrEqual(0.03 * n);
+    });
+
+  it("판 가운데 자리는 웹과 Cubie 앱(CubeGeometryTests 「mirrorPanelCentersMatchSite」)이 같은 값이고, 2×2는 원근을 보기 전 자리 그대로다", () => {
+    const want: Record<number, number[][]> = {
+      2: [
+        [1.1217, 1.0324, -2.6446],
+        [-2.2733, 0.2493, 0.4335],
+        [0.2323, -2.2488, 0.3718],
+      ],
+      3: [
+        [1.6264, 1.4969, -3.7272],
+        [-3.3008, 0.3918, 0.6812],
+        [0.3485, -3.1982, 0.5576],
+      ],
+      4: [
+        [2.1312, 1.9615, -4.8098],
+        [-4.3284, 0.5343, 0.929],
+        [0.4878, -4.2375, 0.7807],
+      ],
+      5: [
+        [2.692, 2.4777, -5.9571],
+        [-5.356, 0.6767, 1.1767],
+        [0.6156, -5.2318, 0.9852],
+      ],
+      6: [
+        [3.2528, 2.9939, -7.1044],
+        [-6.4275, 0.8311, 1.4451],
+        [0.755, -6.2711, 1.2082],
+      ],
+      7: [
+        [3.8137, 3.5101, -8.2518],
+        [-7.4551, 0.9736, 1.6928],
+        [0.8827, -7.2654, 1.4127],
+      ],
+    };
+    for (let n = 2; n <= 7; n++)
+      mirrorPanels(n).forEach((p, i) => {
+        p.center.forEach((c, k) => {
+          expect(c).toBeCloseTo(want[n]?.[i]?.[k] as number, 3);
+        });
+      });
+  });
+
+  for (const n of [2, 3, 4, 5, 6, 7])
     it(`${n}×${n}: 판 셋은 기준 각에서 큐브와도, 서로도 겹치지 않는다`, () => {
       const panels = mirrorPanels(n);
       expect(panels.map((p) => p.normal)).toEqual(["-z", "-x", "-y"]);

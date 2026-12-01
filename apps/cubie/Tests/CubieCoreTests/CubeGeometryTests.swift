@@ -107,6 +107,47 @@ struct CubeGeometryTests {
     }
   }
 
+  /// 실제로 그리는 원근 화면(`camera`·`project`)에서 판 셋이 큐브 모서리에서 0.03n 넘게 떨어진다(사이트 `mirror.test.ts`
+  /// 「실제로 그리는 원근 화면에서…」와 같은 기준). 2026-12-01 전에는 정사영 틈만 봐서 넓은 창의 5×5 왼쪽 판이 −0.137,
+  /// 7×7 왼쪽 판이 −0.312만큼 큐브와 겹쳤다. 틈은 바라보는 점 깊이의 세계 단위로 잰다(화면 pt × 거리 / 원근 거리)
+  @Test func 원근_화면에서도_거울_판은_큐브_모서리_밖에_있다() {
+    let height = 100.0
+    let p = G.perspective(height: height)
+    for n in 2...7 {
+      let panels = G.mirrorPanels(n: n)
+      for aspect in [0.6, 1, 1.6, 3, 100] {
+        let cam = G.camera(n: n, aspect: aspect, panels: panels, fade: 1)
+        let screen = { (pts: [CubeGeometry.Vec3]) in
+          G.hull(pts.map { q in
+            let s = G.project(cam, height: height, q)!
+            return [s.x * cam.dist / p, s.y * cam.dist / p]
+          })
+        }
+        let cube = screen(G.cubeCorners(n))
+        for panel in panels {
+          let gap = G.polygonGap(cube, screen(G.panelCorners(n: n, panel)))
+          #expect(gap >= 0.03 * Double(n), "\(n)×\(n) 비율 \(aspect) 판 \(panel.normal): \(gap)")
+        }
+      }
+    }
+  }
+
+  /// 판 가운데 자리는 사이트 `mirror.test.ts` 「판 가운데 자리는 웹과 Cubie 앱…」과 같은 값이다(2×2는 원근을 보기 전 자리 그대로)
+  @Test func mirrorPanelCentersMatchSite() {
+    let want: [Int: [[Double]]] = [
+      2: [[1.1217, 1.0324, -2.6446], [-2.2733, 0.2493, 0.4335], [0.2323, -2.2488, 0.3718]],
+      3: [[1.6264, 1.4969, -3.7272], [-3.3008, 0.3918, 0.6812], [0.3485, -3.1982, 0.5576]],
+      4: [[2.1312, 1.9615, -4.8098], [-4.3284, 0.5343, 0.929], [0.4878, -4.2375, 0.7807]],
+      5: [[2.692, 2.4777, -5.9571], [-5.356, 0.6767, 1.1767], [0.6156, -5.2318, 0.9852]],
+      6: [[3.2528, 2.9939, -7.1044], [-6.4275, 0.8311, 1.4451], [0.755, -6.2711, 1.2082]],
+      7: [[3.8137, 3.5101, -8.2518], [-7.4551, 0.9736, 1.6928], [0.8827, -7.2654, 1.4127]],
+    ]
+    for n in 2...7 {
+      let got = G.mirrorPanels(n: n).map(\.center)
+      #expect(zip(got, want[n]!).allSatisfy { close($0, $1, 1e-3) }, "\(n)×\(n): \(got)")
+    }
+  }
+
   /// 사이트 `mirrorCells`와 같은 거울상: 큐브 위-오른쪽-뒤 꼭짓점에 붙은 뒷면 칸은 뒤 판의 위-오른쪽
   @Test func 거울_칸_자리() {
     let back = G.mirrorCell(pos2: [2, 2, -2], normal: [0, 0, -1])!
