@@ -191,13 +191,25 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
     await expect(
       page.locator(`[data-step-group="${edge}"] [data-lesson]`),
     ).toHaveAttribute("href", `/cube/learn?lesson=${lesson}`);
-  // 강이 없는 걸음(페트루스 F2L 마무리)은 누를 강이 없다
+  // 페트루스 F2L 마무리는 그 강으로(2026-12-02), 강이 없는 걸음(ZZ(COLL·EPLL)의 COLL)은 누를 강이 없다
   await page.goto("/cube/methods?method=petrus");
   await expect(
-    page.locator('[data-step-group="petrus-f2l"] [data-edge="petrus-f2l"]'),
+    page.locator('[data-step-group="petrus-f2l"] [data-lesson]'),
+  ).toHaveAttribute("href", "/cube/learn?lesson=petrus-f2l-finish");
+  // 5×5 「3×3 맞추기」도 그 강으로(2026-12-02), 펼치기 단추는 강 이름과 같아도 제 이름을 단다
+  await page.goto("/cube/methods?method=555-reduction");
+  await expect(
+    page.locator('[data-step-group="555-reduction:333"] [data-lesson]'),
+  ).toHaveAttribute("href", "/cube/learn?lesson=555-as-333");
+  await expect(
+    page.locator('[data-step-jump="555-reduction:333"] [data-step-name]'),
+  ).toHaveText("3×3 맞추기");
+  await page.goto("/cube/methods?method=zz-coll");
+  await expect(
+    page.locator('[data-step-group="coll"] [data-edge="coll"]'),
   ).toBeVisible();
   await expect(
-    page.locator('[data-step-group="petrus-f2l"] [data-lesson]'),
+    page.locator('[data-step-group="coll"] [data-lesson]'),
   ).toHaveCount(0);
 });
 
@@ -346,13 +358,17 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     ["zz-eo", "zz-eoline"],
   ]);
 
-  // 강이 없는 걸음(페트루스 F2L 마무리)은 줄만, 덧붙임 글 없이
+  // 페트루스 F2L 마무리는 걸음 하나에 강 하나(2026-12-02)
   await page.goto("/cube/methods?method=petrus");
   const petrus = await screenLessons(page);
-  expect(petrus.groups).toContainEqual(["petrus-f2l", []]);
+  expect(petrus.groups).toContainEqual(["petrus-f2l", ["petrus-f2l-finish"]]);
+  // 강이 없는 걸음(ZZ(COLL·EPLL)의 COLL)은 줄만, 덧붙임 글 없이
+  await page.goto("/cube/methods?method=zz-coll");
+  const coll = await screenLessons(page);
+  expect(coll.groups).toContainEqual(["coll", []]);
   // (걸음 줄 꼬리표의 「강 없음」은 지도 꼬리표와 같은 내용이라 그대로, 그 아래 강 칸은 그리지 않는다)
   await expect(
-    page.locator('[data-step-group="petrus-f2l"] [data-lessons-step]'),
+    page.locator('[data-step-group="coll"] [data-lessons-step]'),
   ).toHaveCount(0);
 
   // 같은 강의를 쓰는 다른 카드(오르테가)는 그 걸음의 강만, 강의 앞뒤 강은 주인 카드(2×2 처음 맞추기)에

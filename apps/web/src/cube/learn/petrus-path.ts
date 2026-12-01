@@ -6,7 +6,16 @@
 import { cubeTopology, faceColors } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
-import { badEdges, play3 } from "./zz-path";
+import {
+  badEdges,
+  mirrorPairAlg,
+  nextBase,
+  nextPair,
+  type PairEdge,
+  type PairWhite,
+  play3,
+  type ZzBlockStep,
+} from "./zz-path";
 
 const FN = "URFDLB";
 const TOPO = cubeTopology(3);
@@ -215,7 +224,7 @@ export function nextPetrusEo(s: PuzzleState): PetrusEoStep | null {
 }
 
 /** 이웃한 같은 면 돌리기를 합친다(R과 R2 → R', R과 R' → 없음) */
-function mergeTurns(alg: string): string {
+export function mergeTurns(alg: string): string {
   const out: [string, number][] = [];
   for (const m of alg.split(/\s+/).filter(Boolean)) {
     const q = m.endsWith("2") ? 2 : m.endsWith("'") ? 3 : 1;
@@ -243,5 +252,159 @@ export function runPetrusEo(s: PuzzleState): {
     steps.push(st);
     if (steps.length > 3) throw new Error("엣지 방향이 끝나지 않는다");
     state = play3(state, stepMovesPetrusEo(st));
+  }
+}
+
+// ── F2L 마무리(엣지 방향 뒤) ─────────────────────────────────────────────
+// 흰 면 위·초록 앞 그대로. 2×2×3 블록(왼쪽 아래 두 층)과 엣지 방향이 맞은 큐브에서 R·U만 돌려 오른쪽 1×2×3을 채운다.
+// 차례: 바닥 엣지 블럭(노랑-빨강, 아래-오른쪽) → 앞-오른쪽 짝(노랑-초록-빨강 코너 블럭 + 초록-빨강 엣지 블럭) →
+// 뒤-오른쪽 짝(노랑-파랑-빨강 + 파랑-빨강). ZZ 오른쪽 블록과 같은 조각 자리·같은 수다(zz-path.ts nextBase·nextPair).
+// 다른 것은 흰 면을 위로 쥐어 바닥 색이 노랑이라는 것뿐이라, 짝 표의 「흰색」을 「노란색」으로 읽는다.
+
+/** 오른쪽 1×2×3의 색(엔진 색 번호: 0 흰 1 빨강 2 초록 3 노랑 4 주황 5 파랑) */
+export const PETRUS_F2L_COLORS = {
+  base: [3, 1],
+  FR: { corner: [3, 2, 1], edge: [2, 1] },
+  BR: { corner: [3, 5, 1], edge: [5, 1] },
+} as const;
+
+// 짝 넣기는 외우는 표 대신 기본 넣기 둘과 그 모양을 만드는 법으로 가르친다(docs/standing-rules.md 1절 직관 단계).
+// 코너 블럭을 칸 바로 위(앞-오른쪽 위)에 둔 뒤 ① 붙은 짝 넣기 U R U' R'(흰색 대신 노란색이 앞, 엣지 블럭 위-오른쪽),
+// ② 올리며 붙여 넣기 R U R'(노란색이 오른쪽, 엣지 블럭 위-뒤). 나머지 아홉은 만들기 수(3~4수) → U로 코너 블럭을 다시
+// 칸 바로 위에 → ①·②. 이렇게 이은 수는 ZZ 짝 표(ZZ_PAIR_CASES)의 공식과 같다(petrus-path.test.ts가 본다). 엣지 블럭이
+// 위-앞(코너 블럭과 같은 앞쪽)에 있는 셋은 R U2 R'로 떼면 다른 경우가 된다. 뒤-오른쪽 칸은 수의 방향을 모두 반대로.
+
+/** 기본 넣기 둘 */
+export const PETRUS_BASIC = { one: "U R U' R'", two: "R U R'" } as const;
+/** 엣지 블럭이 위-앞일 때 떼는 수 */
+export const PETRUS_SPLIT = "R U2 R'";
+
+export interface PetrusPairWay {
+  white: PairWhite;
+  edge: PairEdge;
+  /** 만들기 수(기본 모양이면 빈 글) */
+  make: string;
+  /** 만든 뒤 넣는 기본 넣기(위-앞 엣지 블럭은 떼기만 하고 다음 걸음에서 다시 본다) */
+  basic: "one" | "two" | null;
+}
+
+export const PETRUS_PAIR_WAYS: PetrusPairWay[] = [
+  { white: "fb", edge: "side", make: "", basic: "one" },
+  { white: "side", edge: "far", make: "", basic: "two" },
+  { white: "fb", edge: "far", make: "U' R U R'", basic: "one" },
+  { white: "fb", edge: "across", make: "U' R U2 R'", basic: "one" },
+  { white: "up", edge: "far", make: "U R U2 R'", basic: "one" },
+  { white: "side", edge: "side", make: "U' R U' R'", basic: "two" },
+  { white: "side", edge: "across", make: "U2 R U' R'", basic: "two" },
+  { white: "up", edge: "side", make: "R U2 R'", basic: "two" },
+  { white: "up", edge: "across", make: "R U' R'", basic: "two" },
+  { white: "fb", edge: "near", make: PETRUS_SPLIT, basic: null },
+  { white: "side", edge: "near", make: PETRUS_SPLIT, basic: null },
+  { white: "up", edge: "near", make: PETRUS_SPLIT, basic: null },
+];
+
+export const petrusWay = (white: PairWhite, edge: PairEdge): PetrusPairWay =>
+  PETRUS_PAIR_WAYS.find(
+    (w) => w.white === white && w.edge === edge,
+  ) as PetrusPairWay;
+
+/** 만들기 뒤 코너 블럭을 칸 바로 위에 되돌리는 U(앞-오른쪽 칸 기준) */
+export function petrusAdjust(way: PetrusPairWay): string {
+  if (!way.make || !way.basic) return "";
+  return ADJUST[`${way.white}-${way.edge}`] ?? "";
+}
+
+/** 만들기 수 뒤에 코너 블럭이 간 자리에서 칸 바로 위로 되돌리는 U(엔진으로 확인, petrus-path.test.ts) */
+const ADJUST: Record<string, string> = {
+  "fb-far": "U",
+  "fb-across": "U",
+  "up-far": "",
+  "side-side": "U",
+  "side-across": "U'",
+  "up-side": "U'",
+  "up-across": "U2",
+};
+
+/** 앞-오른쪽 칸에서 그 경우에 치는 수(만들기 → U → 기본 넣기, 이웃한 U는 합친다) */
+export function petrusWayAlg(way: PetrusPairWay): string {
+  if (!way.basic) return way.make;
+  return mergeTurns(
+    [way.make, petrusAdjust(way), PETRUS_BASIC[way.basic]].join(" "),
+  );
+}
+
+/** F2L 마무리의 다음 한 걸음(다 맞았으면 null) */
+export function nextPetrusF2l(s: PuzzleState): ZzBlockStep | null {
+  const base = nextBase(s, "DR", PETRUS_F2L_COLORS.base);
+  if (base) return base;
+  for (const slot of ["FR", "BR"] as const) {
+    const st = nextPair(s, slot, false, PETRUS_F2L_COLORS[slot]);
+    if (!st) continue;
+    const m = /^pair-(up|fb|side)-(near|side|far|across)$/.exec(st.caseId);
+    if (!m) return st;
+    const way = petrusWay(m[1] as PairWhite, m[2] as PairEdge);
+    return { ...st, alg: mirrorPairAlg(petrusWayAlg(way), slot) };
+  }
+  return null;
+}
+
+/** 경우 그림 묶음: 모두(첫머리) · 바닥 엣지 블럭 · 짝 조각 꺼내기 · 짝 넣기 열둘 */
+export type PetrusF2lSheetId = "all" | "base" | "out" | "pair";
+
+const PAIR_SHAPE: Record<string, string> = {
+  up: "코너 블럭 노란색 위",
+  fb: "코너 블럭 노란색 앞",
+  side: "코너 블럭 노란색 오른쪽",
+};
+const EDGE_SHAPE: Record<string, string> = {
+  near: "엣지 블럭 위-앞",
+  side: "엣지 블럭 위-오른쪽",
+  far: "엣지 블럭 위-뒤",
+  across: "엣지 블럭 위-왼쪽",
+};
+
+const F2L_CASES: Record<
+  Exclude<PetrusF2lSheetId, "all">,
+  { id: string; shape: string }[]
+> = {
+  base: [
+    { id: "base-top", shape: "바닥 엣지 블럭이 위 층" },
+    { id: "base-middle", shape: "바닥 엣지 블럭이 가운데 층" },
+  ],
+  out: [
+    { id: "pair-out-own", shape: "짝 조각이 넣을 자리에 박힘" },
+    { id: "pair-out-other", shape: "짝 조각이 다른 넣을 자리에 박힘" },
+  ],
+  pair: PETRUS_PAIR_WAYS.map((w) => ({
+    id: `pair-${w.white}-${w.edge}`,
+    shape: `${PAIR_SHAPE[w.white]}, ${EDGE_SHAPE[w.edge]}`,
+  })),
+};
+
+/** 그 묶음에 들 경우(경우 그림 시험이 빠짐없이 그렸는지 본다) */
+export function petrusF2lStage(id: PetrusF2lSheetId): {
+  cases: { id: string; shape: string }[];
+} {
+  if (id === "all")
+    return { cases: [...F2L_CASES.base, ...F2L_CASES.out, ...F2L_CASES.pair] };
+  return { cases: F2L_CASES[id] };
+}
+
+/** 걸음 하나의 수(쥐는 U와 공식 사이 이웃한 같은 면 돌리기는 합친다: R과 R2 → R') */
+export const stepMovesPetrusF2l = (st: ZzBlockStep) =>
+  mergeTurns([st.hold, st.alg].filter(Boolean).join(" "));
+
+export function runPetrusF2l(s: PuzzleState): {
+  state: PuzzleState;
+  steps: ZzBlockStep[];
+} {
+  const steps: ZzBlockStep[] = [];
+  let state = s;
+  for (;;) {
+    const st = nextPetrusF2l(state);
+    if (!st) return { state, steps };
+    steps.push(st);
+    if (steps.length > 12) throw new Error("F2L 마무리가 끝나지 않는다");
+    state = play3(state, stepMovesPetrusF2l(st));
   }
 }

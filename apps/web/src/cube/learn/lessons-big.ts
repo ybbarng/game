@@ -14,6 +14,7 @@ import {
 } from "./big-path";
 import { solveReduced } from "./big-solve";
 import { setupFor } from "./notation";
+import { mergeTurns } from "./petrus-path";
 import type { Course, Lesson } from "./types";
 
 const algOf = (list: { id: string; algs: string[] }[], id: string): string => {
@@ -746,19 +747,109 @@ const lastEdges5: Lesson = {
       setup: { rule: "5x5-two-edges-left" },
       goal: "edges-paired",
     },
+  ],
+};
+
+// 5×5 「3×3 맞추기」(docs/47 16-45): 3×3 맞추는 법은 해법 화면의 「3×3 맞추기」 펼치기로 고른 3×3 해법 강에서 배운
+// 그대로다. 이 강은 5×5에서 달라지는 것만 가르친다: 바깥 층만 돌리기, 잘못 돌렸을 때 되돌리기, 패리티가 없다는 것.
+// 시연·해 보기 수는 3×3 처음 맞추기 규칙(big-solve.ts solveReduced)이 낸 수다(big-solve.test.ts).
+/** 센터가 맞고 엣지가 묶인 5×5(바깥 층만 섞음) */
+export const REDUCED_555 = "R U F2 L' D B R2 U' F L2 D' B2 R' U2 F' L";
+const reduced555 = solveReduced(
+  5,
+  applyMoves(5, solvedCube(5), parseMoves(5, REDUCED_555)),
+).stages;
+/** 흰 십자 단계(쥐기 포함) */
+export const AS333_CROSS_555 = mergeTurns(reduced555[0]?.moves as string);
+/** 흰 십자 뒤 끝까지(이웃한 같은 면 돌리기는 합친다: D2 D' → D) */
+export const AS333_REST_555 = mergeTurns(
+  reduced555
+    .slice(1)
+    .map((s) => s.moves)
+    .filter(Boolean)
+    .join(" "),
+);
+/** 잘못 돌린 바깥 두 층 */
+export const MISTURN_555 = "Rw";
+
+const solve5: Lesson = {
+  id: "555-as-333",
+  size: 5,
+  title: "3×3 맞추기",
+  summary:
+    "바깥 층만 돌려 3×3처럼 맞춰요. 잘못 돌렸을 때 되돌리기, 토끼이빨·바보토끼이빨은 나오지 않아요.",
+  steps: [
     {
       kind: "quiz",
-      body: "엣지를 다 묶으면 3×3처럼 풀어요. 5×5는 한가운데 센터 블럭이 고정이라 4×4의 바보토끼이빨은 나오지 않고, 엣지를 묶을 때 날개를 바로잡았으니 토끼이빨도 나오지 않아요.",
+      body: "엣지를 다 묶었어요. 이제 5×5를 3×3처럼 맞춰요. 한 면에 모은 센터 블럭 아홉은 3×3의 센터 블럭 하나, 묶은 엣지 하나는 3×3의 엣지 블럭 하나, 코너 블럭은 3×3의 코너 블럭과 같아요. 그래서 3×3에서 배운 해법을 차례 그대로 쓰면 돼요. 5×5에서 지킬 것은 하나예요. 바깥 층(R·U·F·L·D·B)과 큐브 돌려 쥐기(x·y·z)만 써요. 3×3 처음 맞추기 공식은 모두 바깥 층만 써서 그대로 칠 수 있어요. 다른 3×3 해법 공식에 가운데 층 돌리기나 두 층 돌리기(Rw 같은)가 들어 있으면 5×5에서는 쓰지 말고, 바깥 층만 쓰는 공식으로 맞춰요.",
+      setup: { alg: REDUCED_555 },
       quiz: {
-        question: "5×5에서 나오지 않는 것은?",
-        choices: ["4×4의 바보토끼이빨", "날개 바꾸기로 고치는 엣지"],
+        question: "5×5를 3×3처럼 맞출 때 돌리는 것은?",
+        choices: [
+          "바깥 층과 큐브 돌려 쥐기만",
+          "Rw처럼 바깥 두 층도",
+          "2R처럼 안쪽 층도",
+        ],
         answer: 0,
-        why: "한가운데 센터 블럭이 고정이라 3×3에서 나오는 모양만 나와요.",
+        why: "바깥 층은 모은 센터와 묶은 엣지를 통째로 옮기기만 해요. 바깥 두 층(Rw)이나 안쪽 층(2R)을 돌리면 센터와 엣지가 다시 흩어져요.",
+      },
+    },
+    {
+      kind: "quiz",
+      body: "실수로 Rw처럼 안쪽 층까지 함께 돌리면 이렇게 센터가 줄무늬로 갈라지고 엣지가 풀려요. 이 모양이면 방금 돌린 층을 거꾸로 돌려 되돌려요. 갈라진 줄이 바깥에서 두 층까지면 Rw', 안쪽 한 층(2R)만이면 2R'예요. 그 뒤에 몇 수 더 돌렸으면 친 수를 마지막 것부터 하나씩 거꾸로 되돌려요.",
+      setup: { alg: `${REDUCED_555} ${MISTURN_555}` },
+      quiz: {
+        question: "R을 돌리려다 Rw를 돌려 센터가 갈라졌어요. 어떻게 할까요?",
+        choices: [
+          "바로 Rw'로 되돌려요",
+          "R'로 되돌려요",
+          "센터부터 다시 모아요",
+        ],
+        answer: 0,
+        why: "Rw는 바깥 두 층을 함께 돌린 것이라, R'로는 안쪽 층이 돌아간 채 남아요. Rw'로 두 층을 함께 되돌리면 센터와 엣지가 다시 맞아요.",
       },
     },
     {
       kind: "try",
-      body: "섞인 5×5를 끝까지 맞춰요.",
+      body: "Rw'로 되돌려 센터와 엣지를 다시 맞춰 보세요(앞 문제의 큐브).",
+      setup: { alg: `${REDUCED_555} ${MISTURN_555}` },
+      alg: `${MISTURN_555}'`,
+      goal: "edges-paired",
+    },
+    {
+      kind: "quiz",
+      body: "4×4와 달리 5×5에서는 토끼이빨(마지막 층 엣지 하나만 뒤집힘)과 바보토끼이빨(엣지 둘만 맞바뀜)이 나오지 않아요. 면마다 한가운데 센터 블럭은 3×3의 센터 블럭처럼 늘 제자리에 있고, 엣지마다 가운데 엣지 블럭이 3×3의 엣지 블럭처럼 움직이며, 날개는 엣지를 묶을 때 그 양옆에 바르게 붙였기 때문이에요. 그래서 3×3처럼 맞추는 동안 3×3에서 나오는 모양만 나와요.",
+      setup: { alg: REDUCED_555 },
+      quiz: {
+        question:
+          "3×3처럼 맞추다 노란 십자에서 위를 보는 노란 엣지가 1개나 3개일 수 있을까요?",
+        choices: ["없어요, 3×3처럼 늘 0·2·4개", "있어요, 토끼이빨 공식으로"],
+        answer: 0,
+        why: "엣지 하나만 뒤집힌 모양은 4×4에서 날개 둘이 따로 놀아 생겨요. 5×5 엣지는 가운데 엣지 블럭이 3×3의 엣지 블럭처럼 움직이니 생기지 않아요. 엣지 둘만 맞바뀐 모양(바보토끼이빨)도 같은 까닭으로 생기지 않아요.",
+      },
+    },
+    {
+      kind: "demo",
+      body: "3×3 처음 맞추기 차례로 흰 십자부터 맞춰요. 흰 면 위·초록 앞으로 쥐고, 3×3에서 치던 수를 그대로 바깥 층에 쳐요.",
+      setup: { alg: REDUCED_555 },
+      alg: AS333_CROSS_555,
+    },
+    {
+      kind: "try",
+      body: "3×3 처음 맞추기 차례대로 끝까지 맞춰 보세요(첫 층 코너 → 둘째 층 엣지 → 노란 십자 → 옆면 맞추기 → 코너 자리 → 코너 방향). 흰 십자까지 맞춘 큐브예요. 바깥 층만 쓰는 다른 3×3 해법을 배웠으면 그 차례로 맞춰도 돼요. 힌트의 모범 답은 3×3 처음 맞추기 차례예요.",
+      setup: { alg: `${REDUCED_555} ${AS333_CROSS_555}` },
+      alg: AS333_REST_555,
+      goal: "solved",
+    },
+    {
+      kind: "try",
+      body: "센터와 엣지가 맞은 5×5를 끝까지 맞춰요. 「다른 상황」으로 몇 번이고 새로 섞을 수 있어요.",
+      setup: { rule: "5x5-reduced" },
+      goal: "solved",
+    },
+    {
+      kind: "try",
+      body: "섞인 5×5를 처음부터 끝까지 맞춰요(센터 → 엣지 묶기 → 3×3 맞추기).",
       setup: { rule: "5x5-random" },
       goal: "solved",
     },
@@ -801,5 +892,5 @@ export const REDUCTION_555: Course = {
   title: "5×5 축소법",
   summary:
     "센터(대각선 쪽 → 십자 쪽) → 엣지 블럭 셋 묶기 → 마지막 두 엣지 → 3×3처럼.",
-  lessons: [centers5, edges5, lastEdges5],
+  lessons: [centers5, edges5, lastEdges5, solve5],
 };

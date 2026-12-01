@@ -54,6 +54,8 @@ export const GOALS = {
   "zz-left": "EO라인 + 왼쪽 블록",
   "petrus-222": "페트루스 2×2×2(왼쪽-뒤-아래)",
   "petrus-223": "페트루스 2×2×3(왼쪽 아래 두 층)",
+  // 판정은 지금 쥔 방향의 윗면에 닿지 않는 조각 모두(바닥 색은 안 봄, judge-methods.ts)
+  "petrus-f2l": "아래 두 층(F2L)",
   "yau-ud-centers": "4×4 흰·노랑 센터(맞은편 두 면)",
   "yau-cross3": "4×4 흰·노랑 센터 + 흰 십자 엣지 셋",
   "yau-centers": "4×4 센터 여섯 + 흰 십자 엣지 셋",
@@ -95,6 +97,8 @@ export const MASKS = {
   "roux-blocks": "루 두 블록과 센터만 보임",
   cmll: "루 두 블록 + 위 코너만 보임(나머지 엣지는 회색)",
   "eo-edges": "엣지와 센터만 보임(코너는 회색)",
+  "petrus-f2l":
+    "페트루스 아래 두 층(흰 면을 위로 쥐어 노란 쪽 두 층)과 센터만 보임, 위 층(흰 쪽) 조각은 회색",
 } as const;
 export type MaskName = keyof typeof MASKS;
 
@@ -131,6 +135,7 @@ export const SCRAMBLE_RULES = {
   "5x5-random": "5×5 모두 섞음",
   "5x5-centers-solved": "5×5 센터만 맞음",
   "5x5-two-edges-left": "5×5 엣지 둘만 남음",
+  "5x5-reduced": "5×5 센터와 엣지 묶기까지 맞음(3×3처럼 풀기)",
   "bld-random": "블라인드 연습용 모두 섞음",
   "roux-fb-solved": "루 첫 블록만 맞음(흰 면 아래)",
   "roux-blocks-solved": "루 두 블록 맞음",
@@ -138,6 +143,8 @@ export const SCRAMBLE_RULES = {
   "roux-eo-solved": "루 LSE 엣지 방향까지 맞음(M2·U로 섞음)",
   "roux-ulur-solved": "루 왼쪽·오른쪽 위 엣지까지 맞음(가운데 줄만 섞임)",
   "zz-eoline-solved": "ZZ EO라인 맞음(R·U·L로 섞음)",
+  "petrus-eo-solved":
+    "페트루스 2×2×3 블록과 엣지 방향 맞음(흰 면 위, R·U로 섞음, F2L 마무리 연습)",
   "4x4-yau-ud-centers": "4×4 흰·노랑 센터만 맞음",
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",
@@ -350,6 +357,13 @@ export const SHEETS = {
   "beginner-oa-twist":
     "위 코너 방향: 노란 면 아래, 앞-오른쪽 아래 코너 블럭으로 보는 경우",
   "beginner-oa-place": "위 코너 위치: 제자리 코너 블럭으로 가르는 경우",
+  // 페트루스 F2L 마무리(beginner-cases.ts PT_SHEETS, petrus-path.ts nextPetrusF2l)
+  "beginner-pt-look":
+    "페트루스 F2L 마무리: 나오는 모양 열여섯(첫머리, 할 일 없이)",
+  "beginner-pt-base": "페트루스 F2L 마무리: 바닥 엣지 블럭의 두 경우",
+  "beginner-pt-pair":
+    "페트루스 F2L 마무리: 코너 블럭을 넣을 자리 위에 둔 짝 열둘과 할 일(만들기 → 기본 넣기)",
+  "beginner-pt-out": "페트루스 F2L 마무리: 짝 조각이 자리에 박힌 두 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
 } as const;

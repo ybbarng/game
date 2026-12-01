@@ -523,7 +523,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
         lessons: ["555-edges", "555-last-two-edges"],
         goal: "edges-paired",
       },
-      { title: "3×3처럼", lessons: [], goal: "solved" },
+      { title: "3×3처럼", lessons: ["555-as-333"], goal: "solved" },
     ],
     demo: {
       scramble: SCRAMBLE_555,
