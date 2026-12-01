@@ -14,6 +14,7 @@ import {
 import { BIG_666_777 } from "./lessons-big67";
 import { BLD_OP } from "./lessons-bld";
 import { CFOP_INTRO } from "./lessons-cfop";
+import { ONE_ALG_333 } from "./lessons-one-alg";
 import { ROUX } from "./lessons-roux";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
 import { YAU_444 } from "./lessons-yau";
@@ -29,6 +30,8 @@ import type { Course, Lesson } from "./types";
 const REQUIRES: Record<string, string[]> = {
   // 코너 방향 먼저(신광사 해법)는 일곱 단계 모두 따로 가르치지만, 3×3 처음 맞추기와 견주어 배우면 좋다(docs/47 16-33)
   "333-twist-first": ["333-beginner"],
+  // 공식 하나로 맞추기는 흰 십자를 3×3 처음 맞추기 강으로 잇는다(docs/56 3-2)
+  "333-one-alg": ["333-beginner"],
   "222-from333": ["333-beginner"],
   "333-2look": ["333-beginner"],
   cfop: ["333-2look"],
@@ -142,6 +145,19 @@ export const METHOD_COURSES: Course[] = [
       "코너 방향",
       "코너 위치",
     ],
+  }),
+  withFinale(staged(ONE_ALG_333), {
+    rule: "random-cross",
+    stages: [
+      "흰 십자",
+      "첫 층 코너",
+      "둘째 층 엣지",
+      "노란 십자",
+      "위 엣지 위치",
+      "위 코너 방향",
+      "위 코너 위치",
+    ],
+    elsewhere: "흰 십자는 3×3 처음 맞추기 강의에 있어요.",
   }),
   withFinale(staged(BEGINNER_222), {
     rule: "2x2-random",

@@ -12,6 +12,8 @@ const course = (id: string) => {
 const FIXED_COURSE_TITLES = [
   "333-beginner | 3×3 처음 맞추기",
   "333-twist-first | 처음 맞추기(코너 방향 먼저)",
+  // 2026-12-01 사용자 확정(docs/56 2·7절)
+  "333-one-alg | 공식 하나로 맞추기",
   "222-beginner | 2×2 처음 맞추기",
   "222-from333 | 2×2(3×3을 아는 사람)",
   // 2026-11-29 사용자 확정(「마지막 층을 공식으로」를 되돌림, docs/47 16-39)
@@ -35,6 +37,8 @@ describe("해법·강의 이름은 사용자가 정한 값 그대로(docs/standi
     ).toEqual([
       "beginner | 처음 맞추기 | ",
       "beginner-twist-first | 처음 맞추기(코너 방향 먼저) | 신광사 해법",
+      // 2026-12-01 사용자 확정, 둘째 이름 없음(docs/56 2·7절)
+      "one-alg | 공식 하나로 맞추기 | ",
       "two-look | 2단계 OLL·PLL | ",
       "cfop | CFOP | 프리드리히 해법",
       "roux | 루 | ",

@@ -340,6 +340,16 @@ export const SHEETS = {
   "beginner-tf-ep": "엣지 위치: 윗면을 반시계 방향으로 돌려 찾은 세 경우",
   "beginner-tf-twist": "코너 방향: 위 엣지가 맞은 윗면 모양 여덟",
   "beginner-tf-place": "코너 위치: 제자리 코너 블럭으로 가르는 경우",
+  // 3×3 공식 하나로 맞추기(beginner-cases.ts OA_SHEETS, docs/56)
+  "beginner-oa-corners-look":
+    "첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 횟수를 배우기 전이라 할 일 없이)",
+  "beginner-oa-corners": "첫 층 코너: 흰 코너 블럭의 여섯 경우와 트위스트 횟수",
+  "beginner-oa-second": "둘째 층 엣지: 넣을 엣지 블럭의 세 경우",
+  "beginner-oa-eo": "노란 십자: 윗면 모양 넷",
+  "beginner-oa-ep": "위 엣지 위치: 윗면을 돌려 가며 센 경우",
+  "beginner-oa-twist":
+    "위 코너 방향: 노란 면 아래, 앞-오른쪽 아래 코너 블럭으로 보는 경우",
+  "beginner-oa-place": "위 코너 위치: 제자리 코너 블럭으로 가르는 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
 } as const;

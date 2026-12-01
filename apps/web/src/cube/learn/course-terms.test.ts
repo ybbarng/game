@@ -235,6 +235,38 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     { term: "거울(쓰지 않음)", use: /거울(?! 판)/, define: /$^/ },
     { term: "퍼뮤(쓰지 않음)", use: /퍼뮤|수네/, define: /$^/ },
   ],
+  // 공식 하나로 맞추기(docs/56): 덩어리 이름 넷은 공식을 먼저 보인 뒤 이름을 붙인다(사용자가 이 해법에서 쓰기로 한 말, 3-3절)
+  "333-one-alg": [
+    ...NOTATION,
+    {
+      term: "트위스트",
+      use: /(?<![역손] ?)트위스트/,
+      define: /R U R' U'예요.*이 네 수를 「트위스트」라고/,
+    },
+    {
+      term: "역트위스트",
+      use: /(?<!왼손 )역트위스트/,
+      define: /U R U' R'을 「역트위스트」라고/,
+    },
+    {
+      term: "왼손 트위스트",
+      use: /왼손 트위스트/,
+      define: /L' U' L U, .*「왼손 트위스트」라고/,
+    },
+    {
+      term: "왼손 역트위스트",
+      use: /왼손 역트위스트/,
+      define: /U' L' U L, 「왼손 역트위스트」라고/,
+    },
+    {
+      term: "엣지 위치·코너 위치 공식",
+      use: /「(엣지|코너) 위치」 공식/,
+      define:
+        /「(엣지|코너) 위치」 공식을 쳐요\. 공식은 열여섯 수지만|「코너 위치」 공식을 쳐요\. 열여섯 수지만/,
+    },
+    { term: "거울(쓰지 않음)", use: /거울(?! 판)/, define: /$^/ },
+    { term: "퍼뮤(쓰지 않음)", use: /퍼뮤|수네|헤드라이트/, define: /$^/ },
+  ],
   "333-2look": [...NOTATION, ...CFOP_TERMS],
   cfop: [...NOTATION, ...CFOP_TERMS],
   roux: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],

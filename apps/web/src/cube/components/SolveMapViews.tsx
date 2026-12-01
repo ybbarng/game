@@ -754,7 +754,13 @@ function routeEdge(e: MapEdge, layout: Layout, a: Pt, b: Pt, dx: number): Pt[] {
     const n = nodeById(id);
     return n.col === na.col && n.row > na.row && n.row < nb.row;
   });
-  if (na.col === nb.col && !between) return [a, b];
+  // 곧게 이어지는 길도 같은 두 지점을 잇는 길이 여럿이면 옆으로 비켜 나란히 그린다(신광사와 「공식 하나로 맞추기」처럼
+  // 같은 지점을 지나는 노선이 서로 덮지 않게, docs/56 3-1)
+  if (na.col === nb.col && !between)
+    return [
+      { x: a.x + dx, y: a.y },
+      { x: b.x + dx, y: b.y },
+    ];
   const ya = a.y + Math.min(gapA / 2, (b.y - a.y) / 2);
   const yb = b.y - Math.min(gapB / 2, (b.y - a.y) / 2);
   const oneRow = nb.row - na.row <= 1;
