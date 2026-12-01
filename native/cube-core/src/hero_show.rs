@@ -883,7 +883,6 @@ pub fn present_solve(
         .collect();
     let first_up = up_idx.first().copied();
     let last_up = up_idx.last().copied();
-    let mut down_checked = !up_idx.is_empty();
     let shaped =
         |name: &str| !KEEP.contains(&name) && (up.contains(&name) || insert_kind(name).is_some());
     let last_shaped = (0..stages.len()).rev().find(|&i| shaped(&stages[i].0));
@@ -959,13 +958,6 @@ pub fn present_solve(
             }
         }
         let kind = insert_kind(name);
-        if kind.is_some() && !down_checked {
-            down_checked = true;
-            let face = first_face(n, &p.peek(st_start, st_end, false), first);
-            let lift = list_mat(&lift_to_up(face));
-            let tokens = tokens_for(&mul(&rotation_mat(2, 2), &lift));
-            p.turn(&tokens, si, false, false);
-        }
         let units = if view.search {
             units_for_stage(n, name, first)
         } else {

@@ -500,7 +500,6 @@ export function presentSolve(
   const upStages = solve.stages.filter((s) => up.includes(s.name));
   const firstUp = upStages[0];
   const lastUp = upStages.at(-1);
-  let downChecked = upStages.length > 0;
   /** 연출이 돌려 쥐는 단계(위 단계·넣는 단계). 그 밖은 해법의 돌리기를 그대로 둔다 */
   const shaped = (name: string) =>
     !KEEP.has(name) && (up.includes(name) || insertKind(name) !== null);
@@ -579,21 +578,6 @@ export function presentSolve(
       turn(keepY.has(st.name) ? tokensFor(lead) : liftToUp(face), si);
     }
     const kind = insertKind(st.name);
-    if (kind && !downChecked) {
-      // 위 단계 없이 바로 넣는 해법(2×2 공식 해법): 첫 층 면을 아래로
-      downChecked = true;
-      const face = firstFace(n, peek(st.start, st.end, false), first);
-      const lift = liftToUp(face);
-      turn(
-        tokensFor(
-          mul(
-            rotationMat("z", 2),
-            lift.reduce((acc, t) => mul(tokenMat(t), acc), I),
-          ),
-        ),
-        si,
-      );
-    }
     // 이 단계에 맞출 조각만 본다(해법의 수 꼴에는 기대지 않는다)
     const units = view.search ? unitsForStage(n, st.name, first) : null;
     if (units)
