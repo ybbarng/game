@@ -11,6 +11,8 @@ export type CubeSize = 2 | 3 | 4 | 5 | 6 | 7;
  */
 export const GOALS = {
   solved: "다 맞춤",
+  // 그림 큐브(docs/55): 센터 블럭 방향까지 다 맞음(`isSolved(…, { orientCenters: true })`)
+  "picture-solved": "그림 큐브 다 맞춤(센터 방향까지)",
   // 조각 하나(3×3 「큐브의 조각」). 이름은 엔진 pieceName(닿은 면 U·D, F·B, R·L 차례)
   "piece:UFR": "흰-초록-빨강 코너 블럭이 제자리·바른 방향",
   "piece:UF": "흰-초록 엣지 블럭이 제자리·바른 방향",
@@ -395,6 +397,8 @@ export interface Lesson {
   drill?: AlgSet;
   /** 과정의 단계 지도 단원(단계마다 그림이 붙은 띠를 크게 보인다) */
   stageMap?: boolean;
+  /** 그림 큐브 강(docs/55): 이 강의 큐브는 모두 센터 블럭에 무늬를 그린다(`picture/current-mark.ts`) */
+  picture?: boolean;
 }
 
 /** 과정의 큰 단계 하나(단계 지도 띠의 칸, stage-map.ts) */

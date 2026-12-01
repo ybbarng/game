@@ -103,7 +103,9 @@ function StepArrow({
 function loopsAt(m: MapMethod, id: MapNodeId, ctx: MapCtx) {
   // 큰 큐브에서 펼쳤으면 고리는 펼친 칸 안에
   if (ctx.fin && ctx.size !== 3) return [];
-  return detours(ctx.size, ctx.from, [m]).filter((d) => d.at === id);
+  return detours(ctx.size, ctx.from, [m], ctx.picture).filter(
+    (d) => d.at === id,
+  );
 }
 
 interface StripCell {

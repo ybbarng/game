@@ -60,6 +60,7 @@ import {
   edgeFormulaLabel,
   edgeHref,
   edgeTurns,
+  lessonHref,
   METHOD_COLOR,
   nodeHref,
   parityMeasure,
@@ -294,12 +295,8 @@ export function LoopChip({
     },
     ctx.train,
   );
-  return (
-    <span
-      className="flex flex-col rounded-md border border-dashed bg-neutral-900/95 px-1.5 py-0.5 text-[10px] leading-tight"
-      style={{ borderColor: LOOP_COLOR }}
-      data-parity-loop={d.loop.kind}
-    >
+  const body = (
+    <>
       <span
         className="whitespace-nowrap font-semibold text-xs"
         style={{ color: LOOP_COLOR }}
@@ -310,7 +307,9 @@ export function LoopChip({
         <>
           <span className="whitespace-nowrap text-white/60">{d.loop.sub}</span>
           <span className="whitespace-nowrap text-white/80">
-            {`공식 ${f}개 · ${pm.turns}수 · ${pm.rate}% 판에 나옴`}
+            {pm.rate === undefined
+              ? `공식 ${f}개 · ${pm.turns}수`
+              : `공식 ${f}개 · ${pm.turns}수 · ${pm.rate}% 판에 나옴`}
           </span>
           {train && (
             <span className="whitespace-nowrap text-sky-200">
@@ -320,6 +319,27 @@ export function LoopChip({
           )}
         </>
       )}
+    </>
+  );
+  const box =
+    "flex flex-col rounded-md border border-dashed bg-neutral-900/95 px-1.5 py-0.5 text-[10px] leading-tight";
+  // 가르치는 강이 있는 고리(센터 방향)는 누르면 그 강으로
+  return d.loop.lesson ? (
+    <a
+      href={lessonHref(d.loop.lesson)}
+      className={cn(box, "hover:bg-neutral-800")}
+      style={{ borderColor: LOOP_COLOR }}
+      data-parity-loop={d.loop.kind}
+    >
+      {body}
+    </a>
+  ) : (
+    <span
+      className={box}
+      style={{ borderColor: LOOP_COLOR }}
+      data-parity-loop={d.loop.kind}
+    >
+      {body}
     </span>
   );
 }
@@ -340,6 +360,8 @@ export interface MapCtx {
   toggle: (id: MapMethod["id"]) => void;
   /** 지도 크기 */
   size: CubeSize;
+  /** 큐브 종류가 그림(3×3만, docs/55): 「다 맞음」 곁에 「센터 방향」 고리 */
+  picture: boolean;
   /** 3×3 지도를 큰 큐브에서 건너와 열었으면 그 크기(패리티 우회 역) */
   from: 4 | 5 | null;
   /** 큰 큐브 「3×3 맞추기」를 펼쳤으면 그 안에서 고른 3×3 해법(접었으면 null) */
@@ -947,7 +969,7 @@ function Loops({
   dx: number;
   dy: number;
 }) {
-  const ds = detours(ctx.size, ctx.from, ctx.selected);
+  const ds = detours(ctx.size, ctx.from, ctx.selected, ctx.picture);
   // 펼쳤으면 고리는 펼친 칸 안에 그 해법의 자리로 들어간다
   if (!ds.length || (ctx.fin && ctx.size !== 3)) return null;
   const big = ctx.size !== 3;

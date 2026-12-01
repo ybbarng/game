@@ -15,6 +15,7 @@ import { BIG_666_777 } from "./lessons-big67";
 import { BLD_OP } from "./lessons-bld";
 import { CFOP_INTRO } from "./lessons-cfop";
 import { ONE_ALG_333 } from "./lessons-one-alg";
+import { PICTURE_333 } from "./lessons-picture";
 import { ROUX } from "./lessons-roux";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
 import { YAU_444 } from "./lessons-yau";
@@ -259,10 +260,20 @@ export const METHOD_COURSES: Course[] = [
 ].map(needs);
 
 /**
+ * 해법 배우기 목록 밖의 강의(docs/47 16-50): 그림 큐브 「센터 방향 맞추기」 강 하나. 해법이 아니라 아는 해법 끝에 붙는
+ * 걸음이라 해법 카드가 없고, 지도·해법 화면의 「센터 방향」 고리(종류가 그림일 때)가 연다
+ */
+export const EXTRA_COURSES: Course[] = [PICTURE_333];
+
+/**
  * 단원이 든 과정 모두: 큐브의 기초 다음에 해법 과정. 단원을 id로 찾는 곳(단원 화면·「다음에 할 것」)과 단원을 모두 보는
  * 시험은 이것을 쓴다(기초 단원 id·진도는 3×3 초보자 과정에 있던 때 그대로)
  */
-export const COURSES: Course[] = [...BASICS_COURSES, ...METHOD_COURSES];
+export const COURSES: Course[] = [
+  ...BASICS_COURSES,
+  ...METHOD_COURSES,
+  ...EXTRA_COURSES,
+];
 
 /** 이 과정 다음에 배우면 좋은 과정(그 과정을 먼저 배울 것으로 둔 과정들, COURSES 차례) */
 export function nextCourses(course: Course): Course[] {

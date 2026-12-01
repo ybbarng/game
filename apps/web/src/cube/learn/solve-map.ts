@@ -50,6 +50,7 @@ import {
   WHITE_UP,
 } from "./lessons-cfop";
 import { TWIST as ONE_TWIST } from "./one-alg-path";
+import { CENTER_FORMULAS } from "./picture-path";
 import {
   CORNER_A,
   CORNER_B,
@@ -1177,7 +1178,10 @@ const BIG_HEADS: BigHead[] = [
 ];
 
 export interface ParityLoop {
-  kind: "oll" | "pll";
+  /** oll·pll: 4×4 패리티, centers: 그림 큐브 센터 방향(docs/55) */
+  kind: "oll" | "pll" | "centers";
+  /** 누르면 열 강(없으면 누를 수 없다) */
+  lesson?: string;
   /** 한국에서 부르는 이름(2026-11-25 사용자: 「토끼이빨」·「바보토끼이빨」) */
   name: string;
   /**
@@ -1212,6 +1216,27 @@ export const PARITY_LOOPS: Readonly<Record<CubeSize, readonly ParityLoop[]>> = {
   ],
   5: [],
 };
+
+/** 「센터 방향 맞추기」 강 id(docs/55 3절 6번) */
+export const PICTURE_LESSON = "333-picture-centers";
+
+/**
+ * 그림 큐브의 「센터 방향」 걸음(docs/55, docs/47 16-50). 3×3 지도에서 종류가 그림일 때만 「다 맞음」 곁에 4×4 패리티
+ * 고리처럼 빠졌다 돌아오는 고리로 붙는다(「그림 큐브에만 있는 걸음」). 공식은 강이 가르치는 셋
+ */
+export const CENTER_LOOP: ParityLoop = {
+  kind: "centers",
+  name: "센터 방향",
+  sub: "그림 큐브에만",
+  formulas: CENTER_FORMULAS,
+  lesson: PICTURE_LESSON,
+};
+
+/**
+ * 「센터 방향」 걸음의 잰 평균 수: 강 규칙(picture-path.ts `centerRuleMoves`)으로 센터 방향 2048가지를 맞춘 면 돌린 수
+ * 평균의 반올림. 조각을 맞춘 뒤 센터 방향은 2048가지가 고르게 나오므로 그대로 평균이다(picture-path.test.ts가 다시 잰다)
+ */
+export const CENTER_RULE_TURNS = 56;
 
 /**
  * 큰 큐브 뒤: 앞부분 끝 「3×3처럼」 → 「3×3 맞추기」 한 칸 → 다 맞음. 3×3은 해법별로 쪼개지 않고, 누르면 3×3
