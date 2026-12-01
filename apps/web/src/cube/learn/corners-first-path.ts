@@ -304,8 +304,8 @@ export const CORNERS_FIRST_STAGES: CornersFirstStage[] = [
     cases: [
       {
         id: "centers",
-        shape: "가운데 층 센터 블럭이 비켜 있음",
-        hold: "가운데 층을 돌려(M) 앞 센터 블럭을 앞면 코너 블럭과 같은 색으로",
+        shape: "가운데 층 센터 블럭이 제자리가 아님",
+        hold: "가운데 층을 돌려(M) 앞면 코너 블럭의 앞 스티커 색 센터 블럭을 앞으로",
         alg: "",
         times: 0,
       },

@@ -189,6 +189,12 @@ describe("고르기 문제와 글이 말하는 조각 = 엔진", () => {
     expect(answer(st)).toBe("하나");
   });
 
+  it("「지금 쥔 그대로는 제자리 코너 블럭이 하나가 아니에요」 해 보기: 정말 하나가 아니고, 윗면을 돌리면 하나가 된다", () => {
+    const s = stateOf(setupFor("U y U R U' L' U R' U' L", "z2"));
+    expect(placedCorners(s).length).not.toBe(1);
+    expect(nextCornersFirstStep("place", s)?.hold).toBe("U y");
+  });
+
   it("「제자리가 하나만 되지 않음」: 윗면을 어떻게 돌려도 하나·넷이 아니고, 그대로 한 번 치면 하나나 넷인 방향이 생긴다", () => {
     const s = stateOf(setupFor(CF_PLACE_NONE, "z2"));
     const counts = ["", "U", "U2", "U'"].map(

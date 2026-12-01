@@ -283,7 +283,7 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     {
       term: "빈자리",
       use: /빈자리/,
-      define: /흰 자리를 「빈자리」라고 부를게요/,
+      define: /않은 자리를 「빈자리」라고 부를게요/,
     },
     { term: "키홀(쓰지 않음)", use: /키홀/, define: /$^/ },
   ],

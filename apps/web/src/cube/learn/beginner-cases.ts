@@ -657,7 +657,8 @@ const CF_CORNERS: BeginnerCaseSheet = {
   stage: { path: "corners-first", id: "corners" },
   set: "f2l",
   mask: "corners-centers",
-  title: "흰 코너 블럭의 여섯 경우(넣을 자리를 앞-오른쪽 위로 쥐고 봐요)",
+  title:
+    "흰 코너 블럭의 여섯 경우(넣을 자리를 앞-오른쪽 위로 쥐고, 아래 층 블럭은 아랫면을 돌려 자리 밑에 두고 봐요)",
   cases: [
     {
       id: "bottom-front",
@@ -714,7 +715,7 @@ const CF_SHEETS = {
         id: "align",
         alg: cfFlip("U"),
         caption: "윗면을 돌리면 넷 다 제자리",
-        action: "윗면을 돌려 맞추면 끝이에요.",
+        action: "윗면을 그 방향에 두고 방향 맞추기로 넘어가요.",
       },
       {
         id: "diagonal",
@@ -731,8 +732,8 @@ const CF_SHEETS = {
       {
         id: "none",
         alg: cfFlip(`${CORNER_CYCLE} y' ${CORNER_CYCLE}`),
-        caption: "어떻게 돌려도 하나도 넷도 아님",
-        action: "그대로 한 번 치면 하나인 방향이 생겨요.",
+        caption: "어떻게 돌려도 둘이거나 하나도 없음",
+        action: "그대로 한 번 치면 하나나 넷인 방향이 생겨요.",
       },
     ],
   },
@@ -770,32 +771,33 @@ const CF_SHEETS = {
       {
         id: "front",
         alg: cfUp(KEYHOLE_FRONT),
-        caption: "가운데 층, 흰 스티커가 오른쪽을 보면 앞-오른쪽",
+        caption: "가운데 층(흰 스티커를 오른쪽으로 돌리면 앞-오른쪽)",
         action: "L E' L'을 쳐요.",
       },
       {
         id: "back",
         alg: cfUp(KEYHOLE_BACK),
-        caption: "가운데 층, 흰 스티커가 오른쪽을 보면 뒤-오른쪽",
+        caption: "가운데 층(흰 스티커를 오른쪽으로 돌리면 뒤-오른쪽)",
         action: "L' E L을 쳐요.",
       },
       {
         id: "down",
         alg: cfUp(`${KEYHOLE_FRONT} ${KEYHOLE_BACK}`),
         caption: "아래 층(아랫면을 돌려 아래-왼쪽에)",
-        action: "L E' L'로 가운데 층에 꺼내요.",
+        action: "L E' L'로 가운데 층에 꺼낸 뒤 가운데 층 경우대로 넣어요.",
       },
       {
         id: "top",
         alg: cfUp(`${KEYHOLE_FRONT} ${KEYHOLE_FRONT} ${KEYHOLE_BACK}`),
         caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
-        action: "그 자리를 위-왼쪽에 두고 L E' L'로 아래 층에 내려요.",
+        action:
+          "그 자리를 위-왼쪽에 두고 L E' L'로 아래 층에 내린 뒤 아래 층 경우대로 넣어요.",
       },
       {
         id: "align",
         alg: cfUp("D'"),
         caption: "흰 엣지 넷이 다 맞고 아래 층만 비켜 있음",
-        action: "아랫면을 돌려 아래 층 코너 블럭을 맞추면 끝이에요.",
+        action: "아랫면을 돌려 아래 층 코너 블럭을 제자리로 옮기면 끝이에요.",
       },
     ],
   },
@@ -820,7 +822,8 @@ const CF_SHEETS = {
         id: "top",
         alg: cfFlip(`${LAST_SLOT} E ${LAST_SLOT}`),
         caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
-        action: "그 자리를 위-오른쪽에 두고 한 번 쳐서 가운데 층에 꺼내요.",
+        action:
+          "그 자리를 위-오른쪽에 두고 한 번 쳐서 가운데 층에 꺼낸 뒤 가운데 층 경우대로 넣어요.",
       },
     ],
   },
@@ -832,19 +835,20 @@ const CF_SHEETS = {
       {
         id: "centers",
         alg: cfSide("M'"),
-        caption: "센터 블럭이 비켜 있음",
-        action: "M을 돌려 앞 센터 블럭을 앞면 코너 블럭 색에 맞춰요.",
+        caption: "센터 블럭이 제자리가 아님",
+        action:
+          "M을 돌려 앞면 코너 블럭의 앞 스티커 색 센터 블럭을 앞으로 옮겨요.",
       },
       {
         id: "cycle",
         alg: cfSide(MID_CYCLE),
-        caption: "제자리 하나(아래-뒤), 위-뒤 → 위-앞 → 아래-앞",
+        caption: "제자리 하나(x로 아래-뒤에), 위-뒤 블럭의 제자리가 위-앞",
         action: "M' U2 M U2를 쳐요.",
       },
       {
         id: "cycle-back",
         alg: cfSide(MID_CYCLE_BACK),
-        caption: "제자리 하나(아래-뒤), 위-앞 → 위-뒤 → 아래-앞",
+        caption: "제자리 하나(x로 아래-뒤에), 위-뒤 블럭의 제자리가 아래-앞",
         action: "거꾸로 U2 M' U2 M을 쳐요.",
       },
       {
@@ -869,13 +873,13 @@ const CF_SHEETS = {
       {
         id: "pair",
         alg: cfSide(MID_FLIP),
-        caption: "이웃한 둘(위-앞·위-뒤)",
+        caption: "이웃한 둘(x로 위-앞·위-뒤에)",
         action: "뒤집기 공식을 쳐요.",
       },
       {
         id: "diagonal",
         alg: cfSide(`F2 ${MID_FLIP} F2`),
-        caption: "대각선 둘(위-뒤·아래-앞)",
+        caption: "대각선 둘(x로 위-뒤·아래-앞에)",
         action: "F2, 뒤집기 공식, F2예요.",
       },
     ],
