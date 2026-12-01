@@ -208,7 +208,7 @@ export function CubePoster({
               role={press ? "button" : undefined}
               tabIndex={press ? 0 : undefined}
               aria-label={
-                press && slot !== undefined ? `칸 ${slot + 1}` : undefined
+                press && slot !== undefined ? `스티커 ${slot + 1}` : undefined
               }
               onClick={
                 press && slot !== undefined ? () => press(slot) : undefined
