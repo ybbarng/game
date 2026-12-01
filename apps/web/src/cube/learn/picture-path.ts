@@ -41,8 +41,8 @@ const TO_FRONT: Record<number, string> = { 1: "y", 2: "", 4: "y'", 5: "y2" };
 
 /**
  * 조각이 다 맞은 그림 3×3의 센터를 강 규칙으로 맞추는 수(큐브 돌리기 포함). 차례:
- * 1. 90° 돈 센터가 있으면 하나(면 차례 U R F D L B의 첫째)를 위로 쥔다. 90° 돈 다른 센터가 아래면 맞은편 공식,
- *    옆이면 그 면을 앞으로 쥐고 이웃 공식. 위 센터가 돌아야 할 쪽에 맞춰 거꾸로 꼴을 고른다.
+ * 1. 90° 돈 센터가 있으면 하나(면 차례 U R F D L B의 첫째)를 위로 쥔다. 90° 돈 다른 센터가 옆에 있으면 그 면을 앞으로
+ *    쥐고 이웃 공식, 옆에 없고 아래에 있으면 맞은편 공식. 위 센터가 돌아야 할 쪽에 맞춰 거꾸로 꼴을 고른다.
  * 2. 90° 돈 센터가 없으면 반 바퀴 돈 센터 하나를 위로 쥐고 반 바퀴 공식.
  * 모두 맞을 때까지 되풀이한다.
  */
@@ -62,7 +62,9 @@ export function centerRuleMoves(start: PuzzleState): string[] {
     if (odd >= 0) {
       play(TO_TOP[odd] as string);
       const now = centerTurnsToFix(state) as number[];
-      const other = now.findIndex((t, f) => f !== 0 && t % 2 === 1);
+      // 옆 면(R F L B)에 90° 돈 센터가 있으면 그것, 없으면 아래(강 글: 「아래와 옆에 모두 있으면 옆 것」)
+      const side = [1, 2, 4, 5].find((f) => (now[f] as number) % 2 === 1);
+      const other = side ?? 3;
       const upCw = now[0] === 1;
       if (other === 3) play(upCw ? CENTER_OPPOSITE : CENTER_OPPOSITE_BACK);
       else {
