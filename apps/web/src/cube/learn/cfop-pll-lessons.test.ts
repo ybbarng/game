@@ -16,11 +16,15 @@ import {
   caseSteps,
   demoAlg,
   heldSetup,
+  LEFT_VIEW,
+  leftViewTurn,
+  type PairAt,
   PLL_GROUP_LESSONS,
   PLL_LESSONS,
   PLL_RECOGNIZE,
   PLL_TEXT,
   permName,
+  pllCase,
   pllChunks,
   trySetup,
 } from "./lessons-cfop-pll";
@@ -133,7 +137,9 @@ describe("PLL 강: 경우마다 시연과 해 보기", () => {
       expect(chunks.map((k) => k.moves).join(" "), c.id).toBe(demoAlg(c));
       for (const k of chunks)
         expect(k.says, `${c.id} ${k.moves}`).toMatch(/요\.$/);
-      expect(PLL_TEXT[c.id]?.says, c.id).toHaveLength(chunks.length);
+      // 2단계 덩어리를 다시 쓰는 경우(`chunks`)가 아니면 덩어리마다 글이 하나씩
+      if (!PLL_TEXT[c.id]?.chunks)
+        expect(PLL_TEXT[c.id]?.says, c.id).toHaveLength(chunks.length);
     }
   });
 
@@ -249,6 +255,70 @@ describe("PLL 강: 공식 짜임 글", () => {
         const ref = `pll-${(m[1] as string).toLowerCase()}`;
         expect(lessonOf(ref), `${c.id} → ${ref}`).toBeLessThan(lessonOf(c.id));
       }
+    }
+  });
+});
+
+describe("헤드라이트를 왼쪽에 두고 가르기(LEFT_VIEW)", () => {
+  /** 옆면 윗줄에서 나란히 같은 색인 두 스티커(셋이 다 같은 옆면은 빼고)의 자리 */
+  const pairsAt = (s: PuzzleState): PairAt[] => {
+    const out: PairAt[] = [];
+    const add = (side: Side, a: PairAt, b: PairAt) => {
+      const [x, y, z] = row(s, side);
+      if (x === y && y === z) return;
+      if (x === y) out.push(a);
+      if (y === z) out.push(b);
+    };
+    add("앞", "앞면 왼쪽", "앞면 오른쪽");
+    add("오른쪽", "오른쪽 면 앞쪽", "오른쪽 면 뒤쪽");
+    add("뒤", "뒷면 오른쪽", "뒷면 왼쪽");
+    return out;
+  };
+
+  it("헤드라이트가 한 면인 열두 경우 모두 있고, 보기에서 헤드라이트(또는 윗줄 셋)가 왼쪽에 있다", () => {
+    const ones = PLLS.filter((c) => headlights(held(c)) === 1).map((c) => c.id);
+    expect(Object.keys(LEFT_VIEW).sort()).toEqual(ones.sort());
+    for (const id of ones) {
+      const s = play(`${heldSetup(pllCase(id))} ${LEFT_VIEW[id]?.pre ?? ""}`);
+      const r = row(s, "왼쪽");
+      expect(r[0], id).toBe(r[2]);
+    }
+  });
+
+  it("보기에서 나란히 같은 색인 두 스티커의 자리가 적어 둔 자리와 같고, 열둘이 모두 서로 갈린다", () => {
+    const seen = new Set<string>();
+    for (const [id, v] of Object.entries(LEFT_VIEW)) {
+      const s = play(`${heldSetup(pllCase(id))} ${v.pre}`);
+      expect(pairsAt(s).sort(), id).toEqual([...v.pairs].sort());
+      seen.add(`${blocks(s)}:${[...v.pairs].sort().join(",")}`);
+    }
+    expect(seen.size).toBe(12);
+  });
+
+  it("윗줄 셋이 같은 셋(Ja·Jb·F)은 글이 말하는 앞면 윗줄만으로 서로 갈린다", () => {
+    const front = (id: string) => {
+      const v = LEFT_VIEW[id];
+      for (const p of v?.say ?? []) expect(v?.pairs, id).toContain(p);
+      return (v?.say ?? v?.pairs ?? [])
+        .filter((p) => p.startsWith("앞면"))
+        .join(",");
+    };
+    expect(new Set(["pll-ja", "pll-jb", "pll-f"].map(front)).size).toBe(3);
+  });
+
+  it("알아본 뒤 옮겨 쥐는 글의 윗면 돌리기는 보기에서 쥐는 자리로 되돌리는 수다", () => {
+    for (const [id, v] of Object.entries(LEFT_VIEW)) {
+      const turn = leftViewTurn(id);
+      if (!v.pre) {
+        expect(turn, id).toBe("");
+        continue;
+      }
+      const m = turn.match(/퍼뮤는 (U2|U'|U)(?:로|으로) /);
+      expect(m?.[1], id).toBeDefined();
+      const back = play(`${heldSetup(pllCase(id))} ${v.pre} ${m?.[1] ?? ""}`);
+      expect(Array.from(back.perm), id).toEqual(
+        Array.from(held(pllCase(id)).perm),
+      );
     }
   });
 });
