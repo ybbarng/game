@@ -795,6 +795,8 @@ describe("과정 끝과 먼저 배울 과정", () => {
     expect(base && nextCourses(base).map((c) => c.id)).toEqual([
       // 노란 십자까지 같은 강을 쓰고 그 뒤를 코너 방향부터(docs/47 16-33)
       "333-twist-first",
+      // 흰 십자를 3×3 처음 맞추기 강으로 잇는다(docs/56 3-2)
+      "333-one-alg",
       "222-from333",
       "333-2look",
       "444-reduction",

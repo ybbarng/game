@@ -23,6 +23,12 @@ import {
 import { solveReduced } from "./big-solve";
 import { solveTwoLook } from "./ll-compare";
 import {
+  ONE_ALG_FLIP_BEFORE,
+  ONE_ALG_ORDER,
+  oneAlgMoves,
+  runOneAlgStage,
+} from "./one-alg-path";
+import {
   runTwistFirstStage,
   TWIST_FIRST_FLIP_BEFORE,
   TWIST_FIRST_ORDER,
@@ -121,6 +127,21 @@ function twistFirstDemoMoves(scramble: string): string[] {
     const r = runTwistFirstStage(id, s);
     s = r.state;
     return text([flip, ...r.steps.map(twistFirstMoves)]);
+  });
+}
+
+// 공식 하나로 맞추기(docs/56): 흰 십자는 처음 맞추기 규칙, 나머지는 one-alg-path.ts. 첫 층 코너·위 코너 방향·위 코너
+// 위치 앞에서 큐브를 위아래로 뒤집는다(ONE_ALG_FLIP_BEFORE)
+const ONE_ALG_SCRAMBLE = TWIST_FIRST_SCRAMBLE;
+function oneAlgDemoMoves(scramble: string): string[] {
+  let s = play(solvedCube(3), scramble);
+  const text = (xs: string[]) => xs.filter(Boolean).join(" ");
+  return ONE_ALG_ORDER.map((id) => {
+    const flip = ONE_ALG_FLIP_BEFORE.includes(id) ? "z2" : "";
+    s = play(s, flip);
+    const r = runOneAlgStage(id, s);
+    s = r.state;
+    return text([flip, ...r.steps.map(oneAlgMoves)]);
   });
 }
 
@@ -324,6 +345,45 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
         ],
         answer: 0,
         why: "위 층 엣지 블럭 뒤에 코너 블럭의 방향을 먼저 맞추고, 마지막에 코너 블럭의 자리를 맞춰요.",
+      },
+    ],
+  },
+  "333-one-alg": {
+    // 기준 영상 차례(docs/56 3-1). 흰 십자 강은 3×3 처음 맞추기 강의에 있다
+    stages: [
+      { title: "흰 십자", lessons: [], goal: "white-cross" },
+      {
+        title: "첫 층 코너",
+        lessons: ["333-one-alg-corners"],
+        goal: "first-layer",
+      },
+      {
+        title: "둘째 층 엣지",
+        lessons: ["333-one-alg-second"],
+        goal: "second-layer",
+      },
+      { title: "노란 십자", lessons: ["333-one-alg-eo"], goal: "yellow-cross" },
+      {
+        title: "위 엣지 위치",
+        lessons: ["333-one-alg-ep"],
+        goal: "yellow-edges",
+      },
+      { title: "위 코너 방향", lessons: ["333-one-alg-twist"], goal: "oll" },
+      { title: "위 코너 위치", lessons: ["333-one-alg-place"], goal: "solved" },
+    ],
+    lead: "흰 십자는 3×3 처음 맞추기와 같고, 그 뒤 여섯 단계는 모두 트위스트를 쥐는 방향과 횟수만 바꿔 맞춰요.",
+    demo: {
+      scramble: ONE_ALG_SCRAMBLE,
+      moves: oneAlgDemoMoves(ONE_ALG_SCRAMBLE),
+      source:
+        "단원 규칙(흰 십자 beginner-path.ts · one-alg-path.ts runOneAlgStage)",
+    },
+    quizzes: [
+      {
+        question: "위 코너 방향 단계에서는 노란 면을 어디에 둘까요?",
+        choices: ["아래", "위"],
+        answer: 0,
+        why: "노란 면을 아래로 뒤집어, 첫 층 코너와 같은 앞-오른쪽 아래 자리에서 트위스트로 돌려요. 마지막 위 코너 위치에서 다시 위로 뒤집어요.",
       },
     ],
   },

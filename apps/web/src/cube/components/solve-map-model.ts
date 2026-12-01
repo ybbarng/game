@@ -23,6 +23,7 @@ import {
 export const METHOD_COLOR: Readonly<Record<MapMethodId, string>> = {
   beginner: "#f59e0b",
   "beginner-twist-first": "#fb7185",
+  "one-alg": "#fdba74",
   "two-look": "#a3e635",
   cfop: "#38bdf8",
   roux: "#c084fc",
@@ -63,6 +64,9 @@ export function visibleMethods(
 }
 
 export const isExtra = (m: MapMethod) => !!m.extra;
+
+/** 지도(전체 보기)에서 접어 두는 해법: 카드에서 접는 해법과 지도에서만 접는 해법(`mapExtra`, docs/56 3-1) */
+export const isMapExtra = (m: MapMethod) => !!m.extra || !!m.mapExtra;
 
 /** 보일 지점(보일 해법이 지나는 지점) */
 export function visibleNodes(methods: readonly MapMethod[]): Set<MapNodeId> {

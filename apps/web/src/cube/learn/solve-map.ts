@@ -49,6 +49,7 @@ import {
   SPLIT_RIGHT,
   WHITE_UP,
 } from "./lessons-cfop";
+import { TWIST as ONE_TWIST } from "./one-alg-path";
 import {
   CORNER_A,
   CORNER_B,
@@ -169,6 +170,8 @@ const PAIRED_YAU = {
 export const MAP_LANES: Readonly<Record<string, number>> = {
   beginner: 0,
   "beginner-twist-first": 1,
+  // 신광사 노선 옆 나란한 한 줄(docs/56 3-1). 같은 칸이라 MAP_METHODS 차례로 신광사 바로 다음이다
+  "one-alg": 1,
   "two-look": 2,
   cfop: 3,
   roux: 4,
@@ -474,6 +477,64 @@ const BASE_EDGES: readonly MapEdge[] = [
     title: "코너 위치",
     lessons: ["333-tf-place"],
     formulas: [CORNER_A, CORNER_B],
+  },
+  // 공식 하나로 맞추기(docs/56): 신광사 노선과 같은 지점을 지나는 나란한 노선. 길 이름은 짧은 쓰는 법이고(3-1절),
+  // 공식은 트위스트 하나로 센다(역트위스트·왼손 꼴은 같은 공식을 거꾸로·좌우를 바꿔 친 것). 흰 십자는 처음 맞추기 강
+  {
+    id: "one-alg-cross",
+    from: "scrambled",
+    to: "cross",
+    title: "흰 십자",
+    lessons: ["333-white-cross"],
+    formulas: [],
+  },
+  {
+    id: "one-alg-corners",
+    from: "cross",
+    to: "first-layer",
+    title: "트위스트 1~5번",
+    lessons: ["333-one-alg-corners"],
+    formulas: [ONE_TWIST],
+  },
+  {
+    id: "one-alg-second",
+    from: "first-layer",
+    to: "f2l",
+    title: "역트위스트 두 덩어리",
+    lessons: ["333-one-alg-second"],
+    formulas: [ONE_TWIST],
+  },
+  {
+    id: "one-alg-eo",
+    from: "f2l",
+    to: "yellow-cross",
+    title: "F 트위스트 F'",
+    lessons: ["333-one-alg-eo"],
+    formulas: [ONE_TWIST],
+  },
+  {
+    id: "one-alg-ep",
+    from: "yellow-cross",
+    to: "yellow-edges",
+    title: "트위스트 넷 잇기",
+    lessons: ["333-one-alg-ep"],
+    formulas: [ONE_TWIST],
+  },
+  {
+    id: "one-alg-twist",
+    from: "yellow-edges",
+    to: "ll-corners-oriented",
+    title: "트위스트 2·4번",
+    lessons: ["333-one-alg-twist"],
+    formulas: [ONE_TWIST],
+  },
+  {
+    id: "one-alg-place",
+    from: "ll-corners-oriented",
+    to: "solved",
+    title: "트위스트 덩어리 넷",
+    lessons: ["333-one-alg-place"],
+    formulas: [ONE_TWIST],
   },
   // 2단계 OLL·PLL(ZZ·페트루스 마지막 층도 같은 공식, zz-path.ts runZzLl)
   {
@@ -818,6 +879,7 @@ const BASE_EDGES: readonly MapEdge[] = [
 export type MapMethodId =
   | "beginner"
   | "beginner-twist-first"
+  | "one-alg"
   | "two-look"
   | "cfop"
   | "roux"
@@ -845,6 +907,11 @@ export interface MapMethod {
   alias?: string;
   /** 기본으로 접어 두는 해법(사이트에 단원이 없거나 다른 크기). 켜고 끌 수 있다 */
   extra?: boolean;
+  /**
+   * 지도에서만 「더 보기」를 펼칠 때 보이는 해법. 해법 카드 목록에는 보통 카드로 둔다(2026-11-28 사용자: 「공식 하나로
+   * 맞추기」는 신광사 노선 옆이라 3×3 아래 두 층 구간이 빽빽해져 처음에는 지도에서 접어 둔다, docs/56 3-1)
+   */
+  mapExtra?: boolean;
   /** 길을 누르면 이 과정의 단원을 먼저 연다(길에 단원이 여럿일 때) */
   course?: string;
   /** 지나는 길(다 섞임 → 다 맞음 차례) */
@@ -893,6 +960,22 @@ const MAP_METHODS_3: readonly MapMethod[] = [
       "twist-first-ep",
       "twist-first",
       "twist-first-place",
+    ],
+  },
+  {
+    id: "one-alg",
+    // 2026-12-01 사용자 확정 이름, 둘째 이름 없음(docs/56 2·7절)
+    title: "공식 하나로 맞추기",
+    mapExtra: true,
+    course: "333-one-alg",
+    edges: [
+      "one-alg-cross",
+      "one-alg-corners",
+      "one-alg-second",
+      "one-alg-eo",
+      "one-alg-ep",
+      "one-alg-twist",
+      "one-alg-place",
     ],
   },
   {
@@ -1228,6 +1311,7 @@ export const MAP_MEASURE: {
   turns: {
     beginner: 125,
     "beginner-twist-first": 134,
+    // 공식 하나로 맞추기는 평균 수를 카드·지도에 보이지 않는다(2026-12-01 사용자, docs/56 7절). 기록은 one-alg-path.test.ts
     "two-look": 116,
     cfop: 55,
     roux: 54,
