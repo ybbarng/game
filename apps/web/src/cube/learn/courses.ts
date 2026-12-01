@@ -183,7 +183,7 @@ export const METHOD_COURSES: Course[] = [
   withFinale(staged(CFOP_INTRO), {
     rule: "random-cross",
     stages: ["아래 십자", "F2L 짝 넷", "OLL", "PLL"],
-    hold: "큐브 전체를 돌려 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 z2로 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
     drill: "f2l",
   }),
   // 루·ZZ·야우·페트루스의 차례 고르기는 해법 지도 걸음 이름 그대로(docs/47 16-47·16-48, method-lessons.test.ts가 본다)

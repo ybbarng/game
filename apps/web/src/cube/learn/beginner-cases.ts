@@ -594,7 +594,7 @@ const PT_BLOCK_SHEETS = {
       },
       {
         id: "lift-f",
-        // 꺼낸 짝의 코너 블럭을 F2로 아래-앞-왼쪽에 내린 모습
+        // 꺼낸 짝의 코너 블럭을 F2로 앞-왼쪽 아래에 내린 모습
         alg: "z2 L U2 L' F2",
         caption: blockOutShape("bl-out", "lift-f"),
         action:
