@@ -30,6 +30,19 @@ const held = (s: PuzzleState) => ({
 const petrus = METHOD_COURSES.find((c) => c.id === "petrus");
 
 describe("페트루스 강의는 노란 면 위·초록 앞으로 쥔다", () => {
+  it("강의 끝에 다른 강의처럼 「처음부터 끝까지」 강이 붙고, 섞인 큐브도 노란 면 위로 쥔다", () => {
+    expect(petrus?.lessons.map((l) => l.title)).toEqual([
+      "페트루스 한눈에",
+      "F2L 마무리",
+      "처음부터 끝까지",
+    ]);
+    const finale = petrus?.lessons.at(-1);
+    expect(finale?.steps.map((s) => s.setup)).toEqual([
+      { rule: "petrus-random" },
+      { rule: "petrus-random" },
+    ]);
+  });
+
   it("쪽마다 시작 큐브는 노란 면 위·초록 앞이다(첫 쪽 둘러보기는 흰 면 위에서 z2로 돌려 보는 곳이라 뺀다)", () => {
     const wrong: string[] = [];
     for (const l of petrus?.lessons ?? [])
