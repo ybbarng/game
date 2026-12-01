@@ -23,7 +23,7 @@ import {
 export const METHOD_COLOR: Readonly<Record<MapMethodId, string>> = {
   beginner: "#f59e0b",
   "beginner-twist-first": "#fb7185",
-  "one-alg": "#fdba74",
+  "one-alg": "#22d3ee",
   "two-look": "#a3e635",
   cfop: "#38bdf8",
   roux: "#c084fc",
