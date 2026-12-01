@@ -576,7 +576,19 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "f2l",
     to: "oll",
     title: "OLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 OLL 묶음 강 여덟과 「OLL 57 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-oll-ocll",
+      "cfop-oll-tscw",
+      "cfop-oll-ccp",
+      "cfop-oll-ifish",
+      "cfop-oll-knight",
+      "cfop-oll-l",
+      "cfop-oll-bolt",
+      "cfop-oll-dot",
+      "cfop-oll-recognize",
+    ],
     formulas: ids(OLL_CASES),
   },
   {

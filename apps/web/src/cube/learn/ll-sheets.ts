@@ -49,14 +49,15 @@ export function llCase(id: string): LlCase {
 }
 
 /**
- * 경우 이름. OLL은 사이트 자료 이름, PLL은 강 글과 같은 「Ua퍼뮤」 꼴(사이트 자료 이름 「Ua 퍼뮤(엣지 셋 돌리기, …)」의
- * 띄어쓰기와 괄호 풀이를 뺀 것: 강 글은 공식 이름에 「퍼뮤」를 붙여 쓰고, 풀이의 「엣지 셋」은 블럭 낱말 규칙과 어긋난다)
+ * 경우 이름. 강 글과 같은 꼴: PLL은 「Ua퍼뮤」(사이트 자료 이름 「Ua 퍼뮤(엣지 셋 돌리기, …)」의 띄어쓰기와 괄호 풀이를 뺀
+ * 것: 강 글은 공식 이름에 「퍼뮤」를 붙여 쓰고, 풀이의 「엣지 셋」은 블럭 낱말 규칙과 어긋난다), OLL은 「OLL 57」(사이트 자료
+ * 이름 「H(엣지 둘 뒤집힘)」 등은 「모양」 없는 H와 블럭 없는 엣지를 써서 강 글의 번호로 부른다. 자료 이름은 Cubie 공식
+ * 연습과 함께 쓰여 그대로 둔다)
  */
 export function llCaseName(set: LlSet, id: string): string {
+  if (set === "oll") return `OLL ${id.slice(4)}`;
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
-  return set === "pll"
-    ? name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤")
-    : name;
+  return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");
 }
 
 /**

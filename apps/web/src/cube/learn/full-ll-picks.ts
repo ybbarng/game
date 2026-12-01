@@ -27,9 +27,10 @@ export const LL_LESSONS = [
   { key: "pll-adjacent", title: "PLL: 이웃한 코너 둘 바꾸기" },
   { key: "pll-diagonal", title: "PLL: 대각선 코너 둘 바꾸기" },
   { key: "pll-g", title: "PLL: G 넷" },
-  { key: "oll-ocll", title: "OLL: 엣지가 다 위를 볼 때" },
-  { key: "oll-tscw", title: "OLL: T·네모·C·W" },
-  { key: "oll-ccp", title: "OLL: 코너만 맞음·P" },
+  // OLL 제목 셋은 docs/57 2-2 표의 제목을 고정 규칙 2절(조각 하나는 블럭)과 OLL 모양 이름(「T 모양」, docs/47 16-16)대로 적었다
+  { key: "oll-ocll", title: "OLL: 엣지 블럭이 다 위를 볼 때" },
+  { key: "oll-tscw", title: "OLL: T 모양·네모·C 모양·W 모양" },
+  { key: "oll-ccp", title: "OLL: 코너 블럭만 맞음·P" },
   { key: "oll-ifish", title: "OLL: 가로줄·물고기" },
   { key: "oll-knight", title: "OLL: 기사·어색한 모양" },
   { key: "oll-l", title: "OLL: L" },
@@ -1165,12 +1166,12 @@ export const LL_HOLDS: Record<string, LlHold> = {
   // OLL: 엣지가 다 위를 볼 때
   "oll-27": h(
     "",
-    "엣지는 다 노랗고 위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 앞-왼쪽에 두면 앞-오른쪽 코너 블럭의 노랑이 앞을 봐요(수네 모양).",
+    "엣지 블럭은 다 위를 보고 위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 앞-왼쪽에 두면 앞-오른쪽 코너 블럭의 노랑이 앞을 봐요(수네 모양).",
     "위를 보는 노란 코너 블럭을 앞-왼쪽에 두고 쥐어요.",
   ),
   "oll-26": h(
     "",
-    "엣지는 다 노랗고 위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 뒤-오른쪽에 두면 앞-왼쪽 코너 블럭의 노랑이 앞을 봐요(안티수네 모양).",
+    "엣지 블럭은 다 위를 보고 위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 뒤-오른쪽에 두면 앞-왼쪽 코너 블럭의 노랑이 앞을 봐요(안티수네 모양).",
     "위를 보는 노란 코너 블럭을 뒤-오른쪽에 두고 쥐어요.",
   ),
   "oll-21": h(

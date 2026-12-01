@@ -420,7 +420,22 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     stages: [
       { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
       { title: "F2L(짝 넷)", lessons: ["cfop-f2l-pair"], goal: "f2l" },
-      { title: "OLL", lessons: ["cfop-full"], goal: "oll" },
+      {
+        title: "OLL",
+        lessons: [
+          "cfop-full",
+          "cfop-oll-ocll",
+          "cfop-oll-tscw",
+          "cfop-oll-ccp",
+          "cfop-oll-ifish",
+          "cfop-oll-knight",
+          "cfop-oll-l",
+          "cfop-oll-bolt",
+          "cfop-oll-dot",
+          "cfop-oll-recognize",
+        ],
+        goal: "oll",
+      },
       {
         title: "PLL",
         lessons: [

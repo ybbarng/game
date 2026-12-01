@@ -93,12 +93,11 @@ describe("PLL 강: 강 짜임(docs/57 2절)", () => {
     ]);
   });
 
-  it("지도 PLL 길의 강은 첫 강과 PLL 강 여섯이고, OLL 길은 아직 첫 강 하나다", () => {
+  it("지도 PLL 길의 강은 첫 강과 PLL 강 여섯이다(OLL 길은 cfop-oll-lessons.test.ts)", () => {
     expect(edgeById("pll")?.lessons).toEqual([
       "cfop-full",
       ...PLL_LESSONS.map((l) => l.id),
     ]);
-    expect(edgeById("oll")?.lessons).toEqual(["cfop-full"]);
   });
 
   it("묶음 강을 모두 합치면 PLL 21이 빠짐없이 한 번씩 시연과 해 보기로 나온다", () => {

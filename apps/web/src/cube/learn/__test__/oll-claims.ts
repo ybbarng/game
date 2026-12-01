@@ -113,7 +113,7 @@ export function ollClaims(text: string): OllClaim[] {
   }
   // 「그 코너 블럭을 X에 두면」(위를 보는 코너 블럭을 가리킨다)
   for (const m of text.matchAll(
-    new RegExp(`그 코너 블럭을 (${POS})에 두면`, "g"),
+    new RegExp(`그 코너 블럭을 (${POS})에 두(?:면|고)`, "g"),
   )) {
     const spots = cornerSpots(m[1] as string);
     add(m[0], (s) => spots.every((i) => look(s).up(i)));
@@ -225,6 +225,22 @@ export function ollClaims(text: string): OllClaim[] {
   )) {
     const faces = [m[1], m[2]] as Face[];
     add(m[0], (s) => faces.every((f) => look(s).row(f) === ".#."));
+  }
+  // 한쪽 끝 스티커 하나만 노람(「앞면 윗줄 오른쪽 끝만」)
+  for (const m of text.matchAll(
+    new RegExp(
+      `(${FACES}) 윗줄의? (왼쪽|오른쪽|앞쪽|뒤쪽|왼쪽 면 쪽|오른쪽 면 쪽) 끝만 노(?:래|랗)`,
+      "g",
+    ),
+  )) {
+    const face = m[1] as Face;
+    const two = TWO[face][m[2] as string];
+    // 두 스티커 꼴(「##.」)에서 가운데를 뺀 것이 그쪽 끝 하나
+    const want =
+      two === undefined
+        ? undefined
+        : `${two[0] === "#" ? "#" : "."}.${two[2] === "#" ? "#" : "."}`;
+    add(m[0], (s) => want !== undefined && look(s).row(face) === want);
   }
   return out;
 }
