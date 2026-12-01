@@ -6,6 +6,7 @@ mod json;
 
 use cube_core::judge::{goal_met, Goal};
 use cube_core::notation::format_moves;
+use cube_core::picture::{center_twist_algorithm, scramble_picture_333};
 use cube_core::replay::{
     format_replay, format_splits, parse_replay, parse_splits, replay_length, replay_steps,
     REPLAY_MAX_PAUSE_MS,
@@ -74,6 +75,43 @@ fn scramble_text_matches_site() {
         let what = format!("{} 씨앗 {seed}", event.id());
         r.check(&what, s.text.as_str(), c.get("text").str());
         r.check(&what, s.official, c.get("official").bool());
+    }
+    r.finish();
+}
+
+#[test]
+fn picture_cube_matches_site() {
+    let mut r = Report::new("그림 큐브");
+    for c in cases(include_str!("../fixtures/picture.json")) {
+        r.total += 1;
+        match c.get("kind").str() {
+            "centers" => {
+                let turns: Vec<u8> = c.get("turns").arr().iter().map(|t| t.num() as u8).collect();
+                let turns: [u8; 6] = turns.try_into().expect("면 여섯");
+                r.check(
+                    &format!("가운데 {turns:?}"),
+                    center_twist_algorithm(turns).as_deref(),
+                    Some(c.get("alg").str()),
+                );
+            }
+            "scramble" => {
+                let seed = c.get("seed").num() as u32;
+                r.check(
+                    &format!("섞기 씨앗 {seed}"),
+                    scramble_picture_333(seed).as_str(),
+                    c.get("text").str(),
+                );
+            }
+            _ => {
+                let alg = c.get("alg").str();
+                let s = apply_moves(3, &solved_cube(3), &parse_moves(3, alg).expect("표기"));
+                r.check(
+                    &format!("판정 「{alg}」"),
+                    (is_solved_with(3, &s, false), is_solved_with(3, &s, true)),
+                    (c.get("solved").bool(), c.get("picture").bool()),
+                );
+            }
+        }
     }
     r.finish();
 }

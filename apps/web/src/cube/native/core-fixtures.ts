@@ -14,12 +14,18 @@ import {
   applyMoves,
   faceColors,
   formatMoves,
+  invertMoves,
   isSolved,
   NotationError,
   parseMoves,
   solvedCube,
 } from "@game/cube-engine";
-import { SCRAMBLE_EVENTS, scramble } from "@game/cube-scramble";
+import {
+  centerTwistAlgorithm,
+  SCRAMBLE_EVENTS,
+  scramble,
+  scramblePicture333,
+} from "@game/cube-scramble";
 import { createRng, nextInt, type RngState } from "@game/mighty-engine";
 
 import { spotCase, spotHold } from "../algs/spot";
@@ -135,6 +141,64 @@ export function buildScramble(): string {
     }),
   );
   return fixtureJson({ what: "씨앗 → 섞기 글(packages/cube-scramble)" }, cases);
+}
+
+// ── 그림 큐브(docs/55) ───────────────────────────────────
+
+/** 가운데 방향 몇 가지(합이 짝수): 고른 예와 씨앗으로 뽑은 것 */
+function pictureTurnCases(): number[][] {
+  const out: number[][] = [
+    [0, 0, 0, 0, 0, 0],
+    [1, 3, 0, 0, 0, 0],
+    [1, 0, 0, 3, 0, 0],
+    [2, 0, 0, 0, 0, 0],
+    [1, 1, 0, 0, 0, 0],
+    [3, 3, 3, 3, 3, 3],
+    [2, 2, 2, 2, 2, 2],
+    [1, 1, 1, 1, 1, 1],
+  ];
+  const rng = createRng(0x9c7e55);
+  while (out.length < 72) {
+    const t = Array.from({ length: 6 }, () => nextInt(rng, 4));
+    if (t.reduce((a, b) => a + b, 0) % 2 === 0) out.push(t);
+  }
+  return out;
+}
+
+export function buildPicture(): string {
+  const centers = pictureTurnCases().map((turns) => ({
+    kind: "centers",
+    turns,
+    alg: centerTwistAlgorithm(turns),
+  }));
+  const scrambles = scrambleSeeds("333").map((seed) => ({
+    kind: "scramble",
+    seed,
+    text: scramblePicture333(seed).text,
+  }));
+  const judgeAlgs = [
+    "U U U U",
+    "R",
+    centerTwistAlgorithm([1, 3, 0, 0, 0, 0]),
+    centerTwistAlgorithm([2, 0, 0, 0, 0, 0]),
+    scramblePicture333(0).text,
+    `${scramblePicture333(0).text} ${formatMoves(3, invertMoves(parseMoves(3, scramblePicture333(0).text)))}`,
+  ];
+  const judges = judgeAlgs.map((alg) => {
+    const s = applyMoves(3, solvedCube(3), parseMoves(3, alg));
+    return {
+      kind: "judge",
+      alg,
+      solved: isSolved(3, s),
+      picture: isSolved(3, s, { orientCenters: true }),
+    };
+  });
+  return fixtureJson(
+    {
+      what: "그림 큐브: 가운데 방향 → 공식, 씨앗 → 섞기 글, 그림 판정(packages/cube-scramble picture.ts)",
+    },
+    [...centers, ...scrambles, ...judges],
+  );
 }
 
 // ── 표기와 상태 ──────────────────────────────────────────
@@ -916,6 +980,7 @@ export const BUILDERS = {
   "fixtures/tier-band.json": buildTierBand,
   "fixtures/tier-progress.json": buildTierProgress,
   "fixtures/scramble.json": buildScramble,
+  "fixtures/picture.json": buildPicture,
   "fixtures/moves.json": buildMoves,
   "fixtures/spot.json": buildSpot,
   "fixtures/tier.json": buildTier,
