@@ -34,7 +34,7 @@ fn all_frames(n: usize) -> &'static [Frame] {
 
 /// 홀수 크기: 면 정가운데 색 하나. 짝수 크기: 24가지 모두
 fn frames_of(n: usize, colors: &[u8]) -> Vec<Frame> {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return all_frames(n).to_vec();
     }
     let nn = n * n;
@@ -305,7 +305,9 @@ fn flow_groups(n: usize) -> &'static FlowGroups {
                 let topo = cube_topology(n);
                 let face_of = |s: usize| topo.stickers[s].face;
                 let mut centers = vec![Vec::new(); 6];
-                let mut lines: Vec<((usize, usize), Vec<(usize, usize)>)> = Vec::new();
+                // (두 면, 그 두 면 사이 엣지·날개의 스티커 짝들)
+                type Line = ((usize, usize), Vec<(usize, usize)>);
+                let mut lines: Vec<Line> = Vec::new();
                 for p in &topo.pieces {
                     match p.kind {
                         PieceKind::Center | PieceKind::InnerCenter => {
@@ -552,12 +554,11 @@ fn layer_milestones(n: usize, colors: &[u8], frame: &Frame, out: &mut Vec<Milest
     let p = pieces_of(n);
     let units = units_of(n);
     let ok = |i: usize| unit_ok(&units[i], colors, frame);
-    for f in 0..6 {
+    for (f, &top) in OPPOSITE_FACE.iter().enumerate() {
         if !p.edges_on[f].iter().all(|&i| ok(i)) {
             continue;
         }
         out.push(Milestone::Cross);
-        let top = OPPOSITE_FACE[f];
         let (mut pairs, mut corners) = (0, 0);
         for &c in &p.corners_on[f] {
             if !ok(c) {
@@ -721,7 +722,7 @@ fn corners_milestone(n: usize, colors: &[u8], out: &mut Vec<Milestone>) {
 fn pocket_milestones(colors: &[u8], out: &mut Vec<Milestone>) {
     let corners = units_of(2);
     for fr in all_frames(2) {
-        for f in 0..6 {
+        for (f, &top) in OPPOSITE_FACE.iter().enumerate() {
             if !corners
                 .iter()
                 .filter(|u| u.sides.contains(&f))
@@ -730,7 +731,6 @@ fn pocket_milestones(colors: &[u8], out: &mut Vec<Milestone>) {
                 continue;
             }
             out.push(Milestone::Layer1);
-            let top = OPPOSITE_FACE[f];
             if (0..4).all(|k| colors[top * 4 + k] == fr[top]) {
                 out.push(Milestone::Oll);
             }

@@ -137,7 +137,7 @@ pub fn push_combo(
     }
     let step = combo_step_moves(n);
     let top = recent.iter().copied().max().unwrap_or(0);
-    if combo % step == 0 && top < start + combo / step {
+    if combo.is_multiple_of(step) && top < start + combo / step {
         return fresh(0, run);
     }
     ComboState {

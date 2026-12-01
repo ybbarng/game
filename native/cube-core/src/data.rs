@@ -121,7 +121,8 @@ pub const TIER_TABLE: &[(usize, &[&[f64]])] = &[
 ];
 
 /// 크기 → (그 크기 평균 기록이 있는 WCA 경기자 수, 티어 열 개의 (진입 시간 이하 경기자 수, 상위 %)). 대회 밖 티어는 None
-pub const TIER_WCA: &[(usize, u32, &[Option<(u32, f64)>])] = &[
+pub type TierWcaRow = (usize, u32, &'static [Option<(u32, f64)>]);
+pub const TIER_WCA: &[TierWcaRow] = &[
     (2, 185000, &[None, None, Some((182580, 98.7)), Some((165170, 89.3)), Some((132579, 71.7)), Some((81050, 43.8)), Some((35337, 19.1)), Some((9753, 5.3)), Some((1040, 0.56)), Some((275, 0.15))]),
     (3, 284562, &[None, None, Some((280971, 98.7)), Some((246256, 86.5)), Some((175391, 61.6)), Some((101129, 35.5)), Some((36339, 12.8)), Some((8802, 3.1)), Some((1209, 0.42)), Some((295, 0.1))]),
     (4, 55653, &[None, None, None, Some((55554, 99.8)), Some((54294, 97.6)), Some((46993, 84.4)), Some((26319, 47.3)), Some((9473, 17.0)), Some((1025, 1.84)), Some((276, 0.5))]),

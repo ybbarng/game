@@ -219,10 +219,10 @@ fn parse_token(n: usize, token: &str, index: usize) -> Result<CubeMove, Notation
         if parts.a.is_some() || parts.w {
             return Err(fail("가운데 층에는 층 번호·w를 붙이지 않아요."));
         }
-        if n % 2 == 0 {
+        if n.is_multiple_of(2) {
             return Err(fail(&format!("{n}×{n}에는 정가운데 층이 없어요.")));
         }
-        let mid = (n + 1) / 2;
+        let mid = n.div_ceil(2);
         return Ok(to_axis_move(n, &slice, mid, mid, turns));
     }
 
@@ -310,7 +310,7 @@ pub fn format_move(n: usize, m: &CubeMove) -> String {
     }
     if m.from == m.to {
         let l = m.from;
-        if n % 2 == 1 && l == (n + 1) / 2 {
+        if n % 2 == 1 && l == n.div_ceil(2) {
             // M·E는 반대쪽(L·D) 방향, S는 F 방향
             return format!("{}{}", SLICE_NAME[a], SUFFIX[if a == 2 { t } else { inv }]);
         }

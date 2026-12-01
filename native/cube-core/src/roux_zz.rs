@@ -348,10 +348,13 @@ fn pieces_home(s: &Solve, tracked: &[Tracked]) -> R<bool> {
     }))
 }
 
+/// 상태에서 탐색 조건을 만드는 함수
+type SpecFn = Box<dyn Fn(&Solve) -> R<Spec>>;
+
 /// 후보 하나: 먼저 둘 큐브 돌리기와 그 뒤 상태에서 만드는 탐색
 struct Candidate {
     pre: &'static str,
-    spec: Box<dyn Fn(&Solve) -> R<Spec>>,
+    spec: SpecFn,
 }
 
 /// 후보 가운데 가장 짧게 끝나는 것을 길이 0부터 함께 찾아 둔다(사이트 `bestOf`)
@@ -376,7 +379,7 @@ fn best_of(s: &mut Solve, cands: &[Candidate], max_depth: usize) -> R<()> {
 }
 
 /// 지켜볼 조각이 모두 제자리가 되게(사이트 `blockSpec`)
-fn block_spec(tracked: Vec<Tracked>, layers: &'static str) -> Box<dyn Fn(&Solve) -> R<Spec>> {
+fn block_spec(tracked: Vec<Tracked>, layers: &'static str) -> SpecFn {
     Box::new(move |t| {
         Ok(Spec {
             start: coords_of(&t.cubie()?, &tracked),
@@ -474,7 +477,7 @@ const LSE_TRACKED: [Tracked; 7] = [e(0), e(1), e(2), e(3), e(5), e(7), c(0)];
 const LSE_HOME: [u8; 7] = [0, 2, 4, 6, 10, 14, 0];
 
 fn lse_eo_done(x: &[u8], center: u8) -> bool {
-    center % 2 == 0 && (0..6).all(|i| x[i] % 2 == 0)
+    center.is_multiple_of(2) && (0..6).all(|i| x[i].is_multiple_of(2))
 }
 
 fn ulur_done(x: &[u8], center: u8) -> bool {

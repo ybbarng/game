@@ -1393,7 +1393,7 @@ pub fn random_scramble(rng: &mut dyn FnMut() -> f64, length: usize, n: usize) ->
 
 /// 풀기 전에 흰 센터 위·초록 앞으로 쥐는 가장 짧은 큐브 돌리기(사이트 `orientForSolve`). 짝수 크기는 빈 목록
 pub fn orient_for_solve(n: usize, state: &State) -> Vec<String> {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return vec![];
     }
     let nn = n * n;

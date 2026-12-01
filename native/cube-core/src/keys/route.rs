@@ -200,7 +200,7 @@ fn routes_at<'k>(
         .into_iter()
         .find(|l| !l.is_empty())
         .unwrap_or_default();
-    first.sort_by(|a, b| a.rank.cmp(&b.rank));
+    first.sort_by_key(|a| a.rank);
     // 공식과 같은 글자의 키가 있으면 그것만
     let best = first.first().map(|o| o.rank[0]);
     let sorted: Vec<Vec<KeyChord>> = first

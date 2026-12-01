@@ -939,6 +939,8 @@ impl PracticeRound {
     }
 
     /// 다음 문제로. 판이 끝났으면 false
+    // 반복자가 아니다(판이 끝났는지를 돌려준다). 이름은 사이트 `practice/round.ts` `next`와 같게 둔다
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> bool {
         if self.over() {
             return false;
