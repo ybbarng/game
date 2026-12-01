@@ -14,12 +14,17 @@ import {
   project,
   solveReduced,
 } from "./big-solve";
-import { stateForRule } from "./judge";
+import { goalMet, stateForRule } from "./judge";
 import {
   ADJ_EDGES_444,
   ADJ_EDGES_444_SETUP,
+  AS333_CROSS_555,
+  AS333_REST_555,
   CORNER_SWAP_444,
   CORNER_SWAP_444_SETUP,
+  MISTURN_555,
+  REDUCED_555,
+  REDUCTION_555,
 } from "./lessons-big";
 import { setupFor } from "./notation";
 
@@ -103,5 +108,50 @@ describe("5×5 3×3처럼", () => {
       expect(r.stages.map((x) => x.id)).not.toContain("oll-parity");
       expect(r.stages.map((x) => x.id)).not.toContain("pll-parity");
     }
+  });
+
+  it("센터와 엣지가 맞은 무작위 5×5(섞기 규칙 5x5-reduced) 40개도 패리티 없이 규칙만으로 맞는다", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = stateForRule("5x5-reduced", seed);
+      expect(goalMet(5, s, "edges-paired")).toBe(true);
+      const r = solveReduced(5, s);
+      expect(isSolved(5, r.state), `씨앗 ${seed}`).toBe(true);
+      expect(r.stages.map((x) => x.id)).not.toContain("oll-parity");
+      expect(r.stages.map((x) => x.id)).not.toContain("pll-parity");
+    }
+  });
+});
+
+describe("5×5 「3×3 맞추기」 강", () => {
+  const lesson = REDUCTION_555.lessons.find((l) => l.id === "555-as-333");
+  const steps = lesson?.steps ?? [];
+
+  it("5×5 축소법 강의의 마지막 강이고 이름은 해법 지도 걸음 이름 그대로다", () => {
+    expect(REDUCTION_555.lessons.at(-1)?.id).toBe("555-as-333");
+    expect(lesson?.title).toBe("3×3 맞추기");
+  });
+
+  it("시연·해 보기의 모범 답은 3×3 처음 맞추기 규칙이 낸 수이고, 이어 치면 다 맞는다", () => {
+    const r = solveReduced(5, fromSolved(5, REDUCED_555));
+    expect(AS333_CROSS_555).toBe(r.stages[0]?.moves);
+    const done = fromSolved(
+      5,
+      `${REDUCED_555} ${AS333_CROSS_555} ${AS333_REST_555}`,
+    );
+    expect(isSolved(5, done)).toBe(true);
+    const tries = steps.filter((s) => s.kind === "try" && s.alg);
+    expect(tries.map((s) => s.alg)).toEqual([
+      `${MISTURN_555}'`,
+      AS333_REST_555,
+    ]);
+  });
+
+  it("잘못 돌린 Rw는 센터를 흩뜨리고, Rw'로 되돌리면 센터와 엣지가 다시 맞는다(R'로는 안 된다)", () => {
+    const broken = fromSolved(5, `${REDUCED_555} ${MISTURN_555}`);
+    expect(goalMet(5, broken, "centers")).toBe(false);
+    const back = applyMoves(5, broken, parseMoves(5, `${MISTURN_555}'`));
+    expect(goalMet(5, back, "edges-paired")).toBe(true);
+    const wrong = applyMoves(5, broken, parseMoves(5, "R'"));
+    expect(goalMet(5, wrong, "centers")).toBe(false);
   });
 });

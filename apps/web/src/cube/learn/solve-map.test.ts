@@ -242,15 +242,7 @@ describe("그래프", () => {
 
   it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래·코너 먼저다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리는 그 강이 있다)", () => {
     expect(MAP_EDGES.filter((e) => !e.lessons.length).map((e) => e.id)).toEqual(
-      [
-        "coll",
-        "zbll",
-        "1lll",
-        "cf-corners",
-        "cf-edges",
-        // 5×5 「3×3 맞추기」(5×5 과정에 3×3처럼 단원이 없다. 누르면 3×3 지도로)
-        "555-reduction:333",
-      ],
+      ["coll", "zbll", "1lll", "cf-corners", "cf-edges"],
     );
   });
 

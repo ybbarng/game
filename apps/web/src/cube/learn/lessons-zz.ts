@@ -8,7 +8,6 @@ import { solvedCube } from "@game/cube-engine";
 import { setupFor } from "./notation";
 import {
   PETRUS_BASIC,
-  PETRUS_SPLIT,
   runPetrusEo,
   runPetrusF2l,
   stepMovesPetrusEo,

@@ -1172,7 +1172,7 @@ const BIG_HEADS: BigHead[] = [
     size: 5,
     course: "555-reduction",
     head: ["555-centers", "555-edges"],
-    tailLessons: [],
+    tailLessons: ["555-as-333"],
   },
 ];
 
