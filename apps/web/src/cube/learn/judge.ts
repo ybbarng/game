@@ -452,6 +452,24 @@ export function maskFor(
         ],
         "gray",
       );
+    case "petrus-222":
+    case "petrus-223":
+      // 노란 면을 위로 쥔 페트루스 블록(docs/47 16-48): 맞춘 상태(흰 면 위)에서 아래·왼쪽 면에 닿지 않는 조각이 z2로 쥔
+      // 왼쪽 아래 두 층이고, 2×2×2는 앞면에도 닿지 않는 것
+      return maskFromPieces(
+        n,
+        [
+          ...piecesWhere(
+            n,
+            (f) =>
+              !f.includes(FACE_D) &&
+              !f.includes(FACE_L) &&
+              (name === "petrus-223" || !f.includes(FACE_F)),
+          ),
+          ...cubeGroups(n, U).centers,
+        ],
+        "gray",
+      );
     case "eo-edges":
       return maskFromPieces(
         n,
@@ -566,6 +584,7 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "zz-eoline-solved": 3,
   "petrus-eo-solved": 3,
   "petrus-random": 3,
+  "petrus-222-solved": 3,
   "roux-random": 3,
   "zz-random": 3,
   "4x4-yau-ud-centers": 4,
@@ -740,6 +759,7 @@ const RULE_NEXT: Record<ScrambleRule, GoalName> = {
   "zz-eoline-solved": "zz-left",
   "petrus-eo-solved": "petrus-f2l",
   "petrus-random": "petrus-222",
+  "petrus-222-solved": "petrus-223",
   "roux-random": "roux-fb",
   "zz-random": "eoline",
   "4x4-yau-ud-centers": "yau-cross3",
@@ -877,6 +897,21 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
     case "zz-random":
       // 모두 섞고 그 강의처럼 흰 면을 아래로(노란 면 위로) 쥔다
       return z2(keepRandom(n, rng, []));
+    case "petrus-222-solved":
+      // 맞춘 상태(흰 면 위)에서 아래·왼쪽·앞면에 닿지 않는 조각이 z2로 쥔 뒤-왼쪽 아래 2×2×2 블록
+      return z2(
+        keepRandom(
+          n,
+          rng,
+          piecesWhere(
+            n,
+            (f) =>
+              !f.includes(FACE_INDEX.D as number) &&
+              !f.includes(FACE_INDEX.L as number) &&
+              !f.includes(FACE_INDEX.F as number),
+          ),
+        ),
+      );
     case "4x4-yau-ud-centers":
       return keepRandom(n, rng, centersOn(n, [FACE_INDEX.U, FACE_D]));
     case "4x4-yau-cross3":

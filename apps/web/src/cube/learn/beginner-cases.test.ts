@@ -20,7 +20,12 @@ import { BEGINNER_333 } from "./lessons-333";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
 import { oneAlgStage, runOneAlgStage } from "./one-alg-path";
-import { nextPetrusF2l, petrusF2lStage } from "./petrus-path";
+import {
+  nextBlockPair,
+  nextPetrusF2l,
+  petrusBlockStage,
+  petrusF2lStage,
+} from "./petrus-path";
 import { runTwistFirstStage, twistFirstStage } from "./twist-first-path";
 
 const stateOf = (alg: string) =>
@@ -29,6 +34,8 @@ const stateOf = (alg: string) =>
 /** 그 단계 규칙이 이 상황에서 고르는 첫 경우(끝났으면 "done") */
 function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
   if (stage.path === "petrus") return nextPetrusF2l(s)?.caseId ?? "done";
+  if (stage.path === "petrus-block")
+    return nextBlockPair(s, petrusBlockStage(stage.id).slot)?.caseId ?? "done";
   const r =
     stage.path === "beginner"
       ? runStage(stage.id, s)
@@ -45,7 +52,9 @@ const casesOf = (stage: CaseSheetStage) =>
       ? oneAlgStage(stage.id).cases
       : stage.path === "petrus"
         ? petrusF2lStage(stage.id).cases
-        : twistFirstStage(stage.id).cases;
+        : stage.path === "petrus-block"
+          ? petrusBlockStage(stage.id).cases
+          : twistFirstStage(stage.id).cases;
 
 describe("단계마다 모든 경우 그림", () => {
   for (const [name, sheet] of Object.entries(BEGINNER_CASE_SHEETS)) {
