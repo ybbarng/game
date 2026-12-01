@@ -42,7 +42,38 @@ const CPU_SLOW = Number(process.env.E2E_CPU_SLOW ?? 0);
 
 function prepare(page: Page): void {
   waitForReady(page);
+  waitForFrameAfterResize(page);
   if (SKIP_SCREENSHOTS) skipSavedScreenshots(page);
+}
+
+/**
+ * 창 크기를 바꾼 뒤 브라우저가 화면을 한 번 그릴 때까지 기다린다. ResizeObserver·matchMedia `change`·`resize`는
+ * 화면을 그리는 차례에만 전해지는데, 같은 브라우저의 GPU 프로세스가 앞 시험의 3D 그리기로 밀려 있으면(GPU 없는 CI는
+ * 소프트웨어로 그린다) 그 차례가 몇 초씩 오지 않는다. 그 사이 화면은 옛 폭 그대로라, 칸 폭을 재 다시 그리는 화면을
+ * 보는 시험이 5초 안에 바뀌기를 기다리다 실패했다(2026-11-28·12-01 티어 이력 그래프, 둘 다 3D 시험 바로 뒤).
+ * 시간 대신 「그리는 차례가 한 번 왔다」를 조건으로 기다린다. 이 페이지에 새로 건 ResizeObserver의 첫 알림이 그
+ * 차례에 오고, 화면의 관찰자들도 같은 차례에 바뀐 폭을 받는다. 가짜 시계(`page.clock`)는 ResizeObserver를 건드리지 않는다
+ */
+function waitForFrameAfterResize(page: Page): void {
+  const setViewportSize = page.setViewportSize.bind(page);
+  page.setViewportSize = async (
+    ...args: Parameters<Page["setViewportSize"]>
+  ) => {
+    await setViewportSize(...args);
+    await page
+      .evaluate(
+        () =>
+          new Promise<void>((done) => {
+            const ro = new ResizeObserver(() => {
+              ro.disconnect();
+              done();
+            });
+            ro.observe(document.documentElement);
+          }),
+      )
+      // 문서를 옮기는 중이면 기다릴 화면이 없다(새 문서는 새 폭으로 처음부터 그린다)
+      .catch(() => undefined);
+  };
 }
 
 /**
