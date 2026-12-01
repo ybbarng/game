@@ -79,6 +79,16 @@ const EXCEPTIONS: { file: string; place: string; why: string }[] = [
     place: '${changed ? displayRound(changed, liveFrom).label : ""}로',
     why: "회차 표시(`displayRound().label`)는 늘 「n회」(받침 없음)로 끝나고, 이 글은 바뀐 일정(changed)이 있을 때만 보인다",
   },
+  {
+    file: "apps/web/src/galaxy/tutorial.ts",
+    place: "${cardById(4).text}」예요",
+    why: "우주국 공문 글(galaxy-engine cards.ts)은 늘 「~드립니다.」로 끝나 받침이 없다",
+  },
+  {
+    file: "apps/web/src/galaxy/tutorial.ts",
+    place: "${cardById(2).text}」예요",
+    why: "우주국 공문 글(galaxy-engine cards.ts)은 늘 「~드립니다.」로 끝나 받침이 없다",
+  },
 ];
 
 /** 조사 꼴. 긴 것부터 맞춘다(「이에요」를 「이」로 자르지 않게) */
@@ -86,12 +96,14 @@ const JOSA = "(이에요|예요|으로|이|가|은|는|을|를|와|과|로)(?![�
 const JOSA_AT = new RegExp(`^${JOSA}`);
 
 /**
- * 자리 바로 뒤(`from`)의 조사. 사이에 굵은 글씨 표시(`**`)와 괄호 풀이(`(${magText(m)})`, 같은 줄 안에서 짝을 맞춤)가
+ * 자리 바로 뒤(`from`)의 조사. 사이에 굵은 글씨 표시(`**`)·닫는 낫표(」』)와 괄호 풀이(`(${magText(m)})`, 같은 줄 안에서 짝을 맞춤)가
  * 있으면 건너뛴다. 조사는 그 앞 자리 값에 붙기 때문이다. 조사가 없으면 null, 있으면 건너뛴 글부터 조사까지
  */
 function tailAt(source: string, from: number): string | null {
   let i = from;
   if (source.startsWith("**", i)) i += 2;
+  // 닫는 낫표(「${x}」을)도 건너뛴다. 조사 도우미도 끝의 」·』를 건너뛰고 앞 글자로 본다(2026-12-02 경우 그림 글)
+  while (source[i] === "」" || source[i] === "』") i++;
   if (source[i] === "(") {
     let depth = 0;
     for (; ; i++) {

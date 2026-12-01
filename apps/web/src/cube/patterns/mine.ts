@@ -1,5 +1,7 @@
 import { formatMoves, NotationError, parseMoves } from "@game/cube-engine";
 
+import { obj } from "@/lib/josa";
+
 import { MAX_ALG_LENGTH } from "../algs/check";
 
 /**
@@ -92,7 +94,7 @@ export function readPatternAlg(size: number, text: string): ReadAlg {
     if (e instanceof NotationError)
       return {
         ok: false,
-        message: `${e.index + 1}번째 글자 「${e.token}」을 읽을 수 없어요.`,
+        message: `${e.index + 1}번째 글자 ${obj(`「${e.token}」`)} 읽을 수 없어요.`,
       };
     return { ok: false, message: "공식을 읽을 수 없어요." };
   }
