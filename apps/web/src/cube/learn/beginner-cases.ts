@@ -890,7 +890,8 @@ const CF_SHEETS = {
       },
       {
         id: "pair",
-        alg: cfSide(`${MID_FLIP} x2 ${MID_FLIP}`),
+        // 다른 그림과 같은 쥔 모습(흰 면 왼쪽·초록 앞)이 되게 돌려 쥐기를 되돌려 둔 풀이의 거꾸로
+        alg: cfSide(`${MID_FLIP} x2 ${MID_FLIP} x2`),
         caption: "넷 다 뒤집힘",
         action: "이웃한 둘씩 두 번 쳐요(둘째는 x2로 쥐고).",
       },
