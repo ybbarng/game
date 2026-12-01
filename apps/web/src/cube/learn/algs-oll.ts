@@ -25,8 +25,8 @@ const oll = (
 /** 모양 묶음. 키는 group 값, 값은 화면에 보일 설명 */
 export const OLL_GROUPS = {
   dot: "점: 윗면 엣지가 하나도 노랗지 않음",
-  ocll: "십자: 엣지는 다 노랗고 코너만 남음",
-  "edges-only": "코너는 다 노랗고 엣지만 남음",
+  ocll: "십자: 엣지 블럭은 다 노랗고 코너 블럭만 남음",
+  "edges-only": "코너 블럭은 다 노랗고 엣지 블럭만 남음",
   square: "네모",
   "small-lightning": "작은 번개",
   fish: "물고기",

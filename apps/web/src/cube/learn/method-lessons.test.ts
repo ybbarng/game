@@ -70,7 +70,18 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
     expect(shape("cfop")).toEqual([
       [["cross"], ["cfop-cross"]],
       [["f2l"], ["cfop-f2l-pair"]],
-      [["oll", "pll"], ["cfop-full"]],
+      [
+        ["oll", "pll"],
+        [
+          "cfop-full",
+          "cfop-pll-edges",
+          "cfop-pll-corners",
+          "cfop-pll-adjacent",
+          "cfop-pll-diagonal",
+          "cfop-pll-g",
+          "cfop-pll-recognize",
+        ],
+      ],
     ]);
     expect(cfop.tail).toEqual(["cfop-finale"]);
     expect(shape("roux")).toEqual([

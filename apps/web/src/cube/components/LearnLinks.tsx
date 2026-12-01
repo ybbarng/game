@@ -5,9 +5,13 @@ import { isBeginnerSheet } from "../learn/beginner-cases";
 import { BLD_CORNER_TARGETS, BLD_EDGE_TARGETS } from "../learn/bld";
 import { courseLabel } from "../learn/course-method";
 import { nextCourses } from "../learn/courses";
+import { groupLabelOf } from "../learn/ll-groups";
+import { isLlSheet } from "../learn/ll-sheets";
+import { trainHref as trainTargetHref } from "../learn/train-target";
 import { isTwoLookStepSheet } from "../learn/two-look-sheets";
 import type { AlgSet, Course, SheetName } from "../learn/types";
 import { BeginnerCasesSheet, TwistFlowSheet } from "./BeginnerCasesSheet";
+import { LlSheet } from "./LlSheet";
 import { MoveText } from "./MoveChip";
 import {
   LlCompareSheet,
@@ -22,6 +26,24 @@ export const lessonHref = (id: string) => `/cube/learn?lesson=${id}`;
 
 export function drillTitle(set: AlgSet): string {
   return ALG_SETS.find((s) => s.set === set)?.title ?? set;
+}
+
+/**
+ * 강 끝 연습 주소(`Lesson.drillGroup`이 있으면 그 묶음으로 좁히고, `check`면 다 익혔는지 확인). 「all」은 묶음 전부
+ */
+export function drillHref(set: AlgSet, group?: string, check = false): string {
+  if (!group && !check) return trainHref(set);
+  return trainTargetHref({
+    set,
+    ...(group && group !== "all" ? { group } : {}),
+    check,
+  });
+}
+
+/** 강 끝 연습 단추 이름: 묶음 강이면 그 묶음 이름표, 아니면 연습 묶음 이름 */
+export function drillLabel(set: AlgSet, group?: string): string {
+  if (!group || group === "all") return drillTitle(set);
+  return groupLabelOf(set, group) ?? drillTitle(set);
 }
 
 const linkClass =
@@ -172,6 +194,7 @@ export function LessonSheet({
   if (isTwoLookStepSheet(name))
     return <TwoLookStepSheet name={name} colors={colors} />;
   if (name === "ll-compare") return <LlCompareSheet />;
+  if (isLlSheet(name)) return <LlSheet name={name} colors={colors} />;
   const sheet = SHEET_DATA[name];
   return (
     <details

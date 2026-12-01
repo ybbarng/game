@@ -103,7 +103,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/6");
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/12");
   const bld = page.locator('[data-card-course="bld-op"]');
   await expect(bld).toContainText("블라인드(올드 포흐만)");
   await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
@@ -294,14 +294,24 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   page,
 }) => {
   await withProgress(page);
-  // 강 하나가 걸음 여럿: CFOP OLL·PLL은 한 묶음 아래 「전체 OLL·PLL로 넓히기」 하나
+  // 강 하나가 걸음 여럿: CFOP OLL·PLL은 「전체 OLL·PLL로 넓히기」를 나눠 가져 한 묶음, 그 아래 PLL 강들
   await page.goto("/cube/methods?method=cfop");
   const cfop = await screenLessons(page);
   expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
+  // 전체 OLL·PLL 첫 강 뒤에 PLL 강 여섯(docs/57 2절, OLL 강은 아직)
+  const pll = [
+    "cfop-full",
+    "cfop-pll-edges",
+    "cfop-pll-corners",
+    "cfop-pll-adjacent",
+    "cfop-pll-diagonal",
+    "cfop-pll-g",
+    "cfop-pll-recognize",
+  ];
   expect(cfop.groups).toEqual([
     ["cross", ["cfop-cross"]],
     ["f2l", ["cfop-f2l-pair"]],
-    ["oll pll", ["cfop-full"]],
+    ["oll pll", pll],
   ]);
   expect(cfop.tail).toEqual(["cfop-finale"]);
   expect(cfop.all).toEqual([
@@ -309,7 +319,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "cfop-map",
     "cfop-cross",
     "cfop-f2l-pair",
-    "cfop-full",
+    ...pll,
     "cfop-finale",
   ]);
   // 강마다 진도: 마친 강은 ✓, 진도 숫자는 머리에도
@@ -319,7 +329,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("1/6");
+  ).toHaveText("1/12");
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods?method=beginner");

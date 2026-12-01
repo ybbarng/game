@@ -415,12 +415,24 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     ],
   },
   cfop: {
-    // 마지막 층의 2단계 OLL·PLL 강은 앞 강의 「2단계 OLL·PLL」에 있다(docs/47 16-25). 이 과정은 단계 이름만 둔다
+    // 마지막 층의 2단계 OLL·PLL 강은 앞 강의 「2단계 OLL·PLL」에 있다(docs/47 16-25). 전체 OLL·PLL은 첫 강 「전체
+    // OLL·PLL로 넓히기」를 OLL 칸에, PLL 강 여섯을 PLL 칸에 둔다(docs/57, 강 머리가 「마무리」로 보이지 않게)
     stages: [
       { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
       { title: "F2L(짝 넷)", lessons: ["cfop-f2l-pair"], goal: "f2l" },
-      { title: "OLL", lessons: [], goal: "oll" },
-      { title: "PLL", lessons: [], goal: "solved" },
+      { title: "OLL", lessons: ["cfop-full"], goal: "oll" },
+      {
+        title: "PLL",
+        lessons: [
+          "cfop-pll-edges",
+          "cfop-pll-corners",
+          "cfop-pll-adjacent",
+          "cfop-pll-diagonal",
+          "cfop-pll-g",
+          "cfop-pll-recognize",
+        ],
+        goal: "solved",
+      },
     ],
     demo: {
       scramble: CFOP_SCRAMBLE,

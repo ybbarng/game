@@ -10,14 +10,12 @@ import { caseOfAlg, loadAlgBook, usedAlg } from "../algs/store";
 import type { Command } from "../input";
 import { courseById } from "../learn/courses";
 import { focusMarks, focusMoves } from "../learn/focus";
-import {
-  countsAsMove,
-  goalMet,
-  maskFor,
-  stepIsRandom,
-  stepStart,
-} from "../learn/judge";
+import { countsAsMove, goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
+import {
+  lessonStepIsRandom as stepIsRandom,
+  lessonStepStart as stepStart,
+} from "../learn/step-start";
 import type { HintPlan, TaughtHint } from "../learn/taught-hint";
 import { BEGINNER_COURSE_ID, taughtHintKind } from "../learn/taught-kind";
 import { GOALS, type Lesson, type LessonStep } from "../learn/types";

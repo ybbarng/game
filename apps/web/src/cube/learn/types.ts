@@ -248,6 +248,12 @@ export interface LessonStep {
   passedText?: string;
   /** 시작 상황(모든 종류). 없으면 맞춘 큐브 */
   setup?: LessonSetup;
+  /**
+   * 묶음 섞기(`setup` 대신): 공식 묶음의 경우 가운데 하나를 흰 면 아래로 쥐고 앞뒤 윗면 돌리기를 무작위로, 다른 칸은
+   * 그 묶음 「보통」 훈련처럼(`step-start.ts`). 전체 OLL·PLL 묶음 강은 `ll-groups.ts` `llGroupSetup`. 판정 모듈
+   * (judge.ts, Cubie와 같은 값)을 건드리지 않으려 따로 둔다
+   */
+  cases?: { set: AlgSet; ids: string[] };
   /** try: 통과 조건 */
   goal?: GoalName;
   /** 「가리기」 모드에서 쓸 마스크 */
@@ -352,6 +358,23 @@ export const SHEETS = {
   "beginner-oa-place": "위 코너 위치: 제자리 코너 블럭으로 가르는 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
+  // 전체 OLL 57·PLL 21 묶음 열람 표(ll-sheets.ts, docs/57 3절 2): 경우마다 평면도(PLL은 화살표)·고른 공식·덩어리·알아보는
+  // 법·쥐는 법과 그 경우 연습, 표 끝에 그 묶음 연습·다 익혔는지 확인. 「-all」은 묶음별 평면도만 훑는 표
+  "ll-pll-all": "PLL 21: 묶음별 평면도",
+  "ll-oll-all": "OLL 57: 묶음별 평면도",
+  "ll-pll-edges": "PLL 엣지만 바꾸는 넷",
+  "ll-pll-corners": "PLL 코너만 바꾸는 셋",
+  "ll-pll-adjacent": "PLL 이웃한 코너 둘을 바꾸는 여섯",
+  "ll-pll-diagonal": "PLL 대각선 코너 둘을 바꾸는 넷",
+  "ll-pll-g": "PLL G 넷",
+  "ll-oll-ocll": "OLL 엣지가 다 위를 보는 일곱",
+  "ll-oll-tscw": "OLL T·네모·C·W 여덟",
+  "ll-oll-ccp": "OLL 코너만 맞음·P 여섯",
+  "ll-oll-ifish": "OLL 가로줄·물고기 여덟",
+  "ll-oll-knight": "OLL 기사·어색한 모양 여덟",
+  "ll-oll-l": "OLL L 여섯",
+  "ll-oll-bolt": "OLL 번개 여섯",
+  "ll-oll-dot": "OLL 점 여덟",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -364,6 +387,11 @@ export interface Lesson {
   steps: LessonStep[];
   /** 이 단원과 짝인 공식 훈련 묶음. 단원 끝에 「이 공식 훈련하기」로 잇는다 */
   drill?: AlgSet;
+  /**
+   * 전체 OLL·PLL 강(docs/57 3절 5·6): 강 끝 연습을 `drill` 묶음 가운데 이 묶음 강 키(`ll-groups.ts`, 예 `pll-g`)로 좁히고
+   * 「다 익혔는지 확인」도 함께 잇는다. 「all」이면 그 묶음 전부를 연습·확인한다
+   */
+  drillGroup?: string;
   /** 과정의 단계 지도 단원(단계마다 그림이 붙은 띠를 크게 보인다) */
   stageMap?: boolean;
 }

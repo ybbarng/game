@@ -25,7 +25,7 @@ import {
   stepIsActive,
   stepPicture,
 } from "../learn/interact";
-import { maskFor, stepStart } from "../learn/judge";
+import { maskFor } from "../learn/judge";
 import {
   LESSON_RENAMES,
   type LearnProgress,
@@ -37,6 +37,7 @@ import {
   markTryPassed,
   resumeStep,
 } from "../learn/progress";
+import { lessonStepStart as stepStart } from "../learn/step-start";
 import type { BesideCube, Course, Lesson } from "../learn/types";
 import {
   BASICS_HREF,
@@ -51,10 +52,10 @@ import { AlgChunks } from "./AlgChunks";
 import { DemoCube } from "./DemoCube";
 import {
   CourseNext,
-  drillTitle,
+  drillHref,
+  drillLabel,
   LessonSheet,
   lessonHref,
-  trainHref,
 } from "./LearnLinks";
 import {
   FindPanel,
@@ -299,7 +300,11 @@ function LessonView({
         data-step={at}
         data-step-kind={step.kind}
       >
-        <p className="break-keep text-base leading-relaxed" data-step-body>
+        {/* 줄바꿈(\n)은 줄로 보인다: 경우를 하나씩 줄로 늘어놓는 쪽(PLL 가르기, lessons-cfop-pll.ts) */}
+        <p
+          className="whitespace-pre-line break-keep text-base leading-relaxed"
+          data-step-body
+        >
           {step.kind === "demo" ? (
             // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
             demoBodyParts(step.body).map((part, i) => (
@@ -531,11 +536,21 @@ function LessonView({
             {lesson.drill && (
               <a
                 data-lesson-drill={lesson.drill}
-                href={trainHref(lesson.drill)}
+                href={drillHref(lesson.drill, lesson.drillGroup)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
                 className="rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
               >
-                이 공식 연습하기: {drillTitle(lesson.drill)}
+                이 공식 연습하기: {drillLabel(lesson.drill, lesson.drillGroup)}
+              </a>
+            )}
+            {lesson.drill && lesson.drillGroup && (
+              <a
+                data-lesson-check={lesson.drillGroup}
+                href={drillHref(lesson.drill, lesson.drillGroup, true)}
+                onClick={() => setProgress(markLessonDone(lesson.id))}
+                className="rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
+              >
+                다 익혔는지 확인
               </a>
             )}
             {next && tryLeft && at !== lastTry && (
