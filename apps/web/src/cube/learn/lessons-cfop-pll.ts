@@ -439,7 +439,8 @@ function spotStep(
         : "",
     ]
       .filter((x) => x !== "")
-      .join(" "),
+      // 경우마다 한 줄(쪽 글은 줄바꿈을 줄로 보인다)
+      .join("\n"),
     setup: { alg: `${heldSetup(c)} ${LEFT_VIEW[quizId]?.pre ?? ""}`.trim() },
     mask: MASK,
     quiz: {

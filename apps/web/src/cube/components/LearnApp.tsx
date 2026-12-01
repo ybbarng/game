@@ -300,7 +300,11 @@ function LessonView({
         data-step={at}
         data-step-kind={step.kind}
       >
-        <p className="break-keep text-base leading-relaxed" data-step-body>
+        {/* 줄바꿈(\n)은 줄로 보인다: 경우를 하나씩 줄로 늘어놓는 쪽(PLL 가르기, lessons-cfop-pll.ts) */}
+        <p
+          className="whitespace-pre-line break-keep text-base leading-relaxed"
+          data-step-body
+        >
           {step.kind === "demo" ? (
             // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
             demoBodyParts(step.body).map((part, i) => (
