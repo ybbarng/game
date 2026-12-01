@@ -1,0 +1,293 @@
+import {
+  applyMoves,
+  faceColors,
+  isSolved,
+  parseMoves,
+  solvedCube,
+} from "@game/cube-engine";
+import type { PuzzleState } from "@game/puzzle-core";
+import { describe, expect, it } from "vitest";
+
+import { LL_CASES, type LlCase } from "./full-ll-picks";
+import { goalMet } from "./judge";
+import { CFOP_INTRO } from "./lessons-cfop";
+import {
+  anyGrip,
+  caseSteps,
+  demoAlg,
+  heldSetup,
+  PLL_GROUP_LESSONS,
+  PLL_LESSONS,
+  PLL_RECOGNIZE,
+  PLL_TEXT,
+  permName,
+  pllChunks,
+  trySetup,
+} from "./lessons-cfop-pll";
+import { llGroup, llGroupsOf } from "./ll-groups";
+import { edgeById } from "./solve-map";
+import type { LessonStep } from "./types";
+
+const n = 3;
+const PLLS = LL_CASES.filter((c) => c.id.startsWith("pll-"));
+const play = (alg: string, s: PuzzleState = solvedCube(n)) =>
+  applyMoves(n, s, parseMoves(n, alg));
+const held = (c: LlCase) => play(heldSetup(c));
+
+/** 옆면 윗줄 세 스티커 색(앞 F: 왼→오른, 오른 R: 앞→뒤, 뒤 B: 오른→왼, 왼 L: 뒤→앞) */
+const SIDE = { 앞: 2, 오른쪽: 1, 뒤: 5, 왼쪽: 4 } as const;
+type Side = keyof typeof SIDE;
+const row = (s: PuzzleState, side: Side) => {
+  const col = faceColors(n, s);
+  return [0, 1, 2].map((i) => col[SIDE[side] * 9 + i]);
+};
+const SIDES = Object.keys(SIDE) as Side[];
+const headlights = (s: PuzzleState) =>
+  SIDES.filter((x) => row(s, x)[0] === row(s, x)[2]).length;
+const blocks = (s: PuzzleState) =>
+  SIDES.filter((x) => new Set(row(s, x)).size === 1).length;
+/** 옆면 윗줄에 나란히 같은 색인 두 스티커(코너-엣지)가 있는 옆면 수(셋이 같은 옆면 빼고) */
+const pairs = (s: PuzzleState) =>
+  SIDES.filter((x) => {
+    const [a, b, c] = row(s, x);
+    return (a === b) !== (b === c);
+  }).length;
+
+/** 옆면의 윗층 조각 자리 이름(쥐는 기준 고리 이름) */
+const SIDE_PIECES: Record<Side, string[]> = {
+  앞: ["UFL", "UF", "UFR"],
+  뒤: ["UBL", "UB", "UBR"],
+  왼쪽: ["UFL", "UL", "UBL"],
+  오른쪽: ["UFR", "UR", "UBR"],
+};
+const corners = (names: string[]) => names.filter((x) => x.length === 3);
+
+describe("PLL 강: 강 짜임(docs/57 2절)", () => {
+  it("CFOP 강의에서 첫 강 「전체 OLL·PLL로 넓히기」 바로 뒤에 PLL 묶음 강 다섯과 「PLL 21 한 번에 알아보기」가 온다", () => {
+    const ids = CFOP_INTRO.lessons.map((l) => l.id);
+    const at = ids.indexOf("cfop-full");
+    expect(ids.slice(at, at + 7)).toEqual([
+      "cfop-full",
+      "cfop-pll-edges",
+      "cfop-pll-corners",
+      "cfop-pll-adjacent",
+      "cfop-pll-diagonal",
+      "cfop-pll-g",
+      "cfop-pll-recognize",
+    ]);
+  });
+
+  it("강 제목은 docs/57 2-2 표의 제목(조각 이름은 블럭을 붙여)이다", () => {
+    expect(PLL_LESSONS.map((l) => l.title)).toEqual([
+      "PLL: 엣지 블럭만 바꾸기",
+      "PLL: 코너 블럭만 바꾸기",
+      "PLL: 이웃한 코너 둘 바꾸기",
+      "PLL: 대각선 코너 둘 바꾸기",
+      "PLL: G 넷",
+      "PLL 21 한 번에 알아보기",
+    ]);
+  });
+
+  it("지도 PLL 길의 강은 첫 강과 PLL 강 여섯이고, OLL 길은 아직 첫 강 하나다", () => {
+    expect(edgeById("pll")?.lessons).toEqual([
+      "cfop-full",
+      ...PLL_LESSONS.map((l) => l.id),
+    ]);
+    expect(edgeById("oll")?.lessons).toEqual(["cfop-full"]);
+  });
+
+  it("묶음 강을 모두 합치면 PLL 21이 빠짐없이 한 번씩 시연과 해 보기로 나온다", () => {
+    const shown = PLL_GROUP_LESSONS.flatMap((l) =>
+      l.steps.filter((s) => s.kind === "demo").map((s) => s.alg),
+    );
+    expect(shown).toHaveLength(21);
+    expect(new Set(shown).size).toBe(21);
+    expect([...shown].sort()).toEqual(PLLS.map(demoAlg).sort());
+  });
+
+  it("묶음 강마다 첫 쪽은 그 묶음 열람 표, 끝 쪽은 그 묶음 섞기 해 보기, 강 끝 연습은 그 묶음으로 좁힌다", () => {
+    for (const [i, l] of PLL_GROUP_LESSONS.entries()) {
+      const key = llGroupsOf("pll")[i]?.key as string;
+      expect(l.id).toBe(`cfop-${key}`);
+      expect(l.steps[0]?.sheet).toBe(`ll-${key}`);
+      const last = l.steps.at(-1) as LessonStep;
+      expect(last.kind).toBe("try");
+      expect(last.cases?.ids).toEqual(llGroup(key)?.caseIds);
+      expect(l.drill).toBe("pll");
+      expect(l.drillGroup).toBe(key);
+    }
+    expect(PLL_RECOGNIZE.drillGroup).toBe("all");
+    expect(PLL_RECOGNIZE.steps.at(-1)?.cases?.ids).toHaveLength(21);
+  });
+});
+
+describe("PLL 강: 경우마다 시연과 해 보기", () => {
+  it("시연 상황에서 공식과 그 뒤 윗면 돌리기를 치면 큐브가 다 맞는다", () => {
+    for (const c of PLLS)
+      expect(isSolved(n, play(demoAlg(c), held(c))), c.id).toBe(true);
+  });
+
+  it("덩어리를 이으면 시연 공식이고, 덩어리마다 하는 일 글이 있다", () => {
+    for (const c of PLLS) {
+      const chunks = pllChunks(c);
+      expect(chunks.map((k) => k.moves).join(" "), c.id).toBe(demoAlg(c));
+      for (const k of chunks)
+        expect(k.says, `${c.id} ${k.moves}`).toMatch(/요\.$/);
+      expect(PLL_TEXT[c.id]?.says, c.id).toHaveLength(chunks.length);
+    }
+  });
+
+  it("덩어리 글이 「아래 두 층이 흐트러져요」면 그 뒤 아래 두 층이 흐트러졌고, 「아래 두 층이 돌아와요·돌아오고」면 맞아 있다", () => {
+    let checked = 0;
+    for (const c of PLLS) {
+      let s = held(c);
+      for (const k of pllChunks(c)) {
+        s = play(k.moves, s);
+        const f2l = goalMet(n, s, "f2l");
+        if (/아래 두 층(이|은)? ?(흐트러져|흐트러진)/.test(k.says)) {
+          expect(f2l, `${c.id} ${k.moves}`).toBe(false);
+          checked++;
+        }
+        if (/아래 두 층(이|은)? 돌아(와|오고)/.test(k.says)) {
+          expect(f2l, `${c.id} ${k.moves}`).toBe(true);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(30);
+  });
+
+  it("쥐는 기준 고리는 쥐는 법이 말한 옆면의 헤드라이트 코너 블럭 둘이나 윗줄 셋 조각이고, 실제로 그 옆면이 그렇다", () => {
+    for (const c of PLLS) {
+      const focus = PLL_TEXT[c.id]?.focus;
+      const m = c.grip.match(
+        /^(헤드라이트|윗줄 셋이 같은 색인 옆면)[을를] (앞|뒤|왼쪽|오른쪽)에 두고/,
+      );
+      if (!m) continue;
+      const side = m[2] as Side;
+      const want =
+        m[1] === "헤드라이트" ? corners(SIDE_PIECES[side]) : SIDE_PIECES[side];
+      expect([...(focus ?? [])].sort(), c.id).toEqual([...want].sort());
+      const r = row(held(c), side);
+      expect(r[0], c.id).toBe(r[2]);
+    }
+  });
+
+  it("어느 쪽으로 쥐어도 되는 경우는 고리가 없고, 정말 윗면을 어떻게 돌려 둬도 공식이 위 층을 맞춘다", () => {
+    for (const c of PLLS.filter(anyGrip)) {
+      expect(PLL_TEXT[c.id]?.focus, c.id).toBeUndefined();
+      for (const u of ["U", "U2", "U'"])
+        expect(
+          goalMet(n, play(c.alg, play(u, held(c))), "ll"),
+          `${c.id} ${u}`,
+        ).toBe(true);
+    }
+  });
+
+  it("해 보기는 시연 모양에서 윗면을 한 번 돌려 둬서, 쥐는 법대로 U'로 되돌려야 풀린다", () => {
+    for (const c of PLLS) {
+      const [, t] = caseSteps(c.id) as [LessonStep, LessonStep];
+      const start = play(trySetup(c));
+      expect(goalMet(n, play(t.alg as string, start), "ll"), c.id).toBe(true);
+      if (anyGrip(c)) continue;
+      expect(t.alg?.startsWith("U' "), c.id).toBe(true);
+      // 돌려 둔 채 공식만 치면 맞지 않는다(쥐는 법이 필요하다)
+      expect(goalMet(n, play(demoAlg(c), start), "ll"), c.id).toBe(false);
+    }
+  });
+
+  it("해 보기 글이 말한 자리에 정말 헤드라이트나 윗줄 셋이 와 있다", () => {
+    for (const c of PLLS) {
+      const [, t] = caseSteps(c.id) as [LessonStep, LessonStep];
+      const m = t.body.match(
+        /^(헤드라이트가|윗줄 셋이 같은 색인 옆면이) (앞|뒤|왼쪽|오른쪽)에 있어요/,
+      );
+      if (!m) continue;
+      const r = row(play(trySetup(c)), m[2] as Side);
+      expect(r[0], c.id).toBe(r[2]);
+      if (m[1] !== "헤드라이트가") expect(r[1], c.id).toBe(r[0]);
+    }
+  });
+});
+
+describe("PLL 강: 공식 짜임 글", () => {
+  const tok = (a: string) => a.split(" ");
+  const flip = (t: string) =>
+    t.endsWith("2") ? t : t.endsWith("'") ? t.slice(0, -1) : `${t}'`;
+  const alg = (id: string) => LL_CASES.find((c) => c.id === id)?.alg as string;
+
+  it("Ab퍼뮤는 Aa퍼뮤를 거꾸로 친 공식이다", () => {
+    expect(alg("pll-ab")).toBe(
+      tok(alg("pll-aa")).toReversed().map(flip).join(" "),
+    );
+  });
+
+  it("Gc퍼뮤는 Ga퍼뮤의 수마다 '를 붙이고 뗀 공식이다", () => {
+    expect(alg("pll-gc")).toBe(tok(alg("pll-ga")).map(flip).join(" "));
+  });
+
+  it("Aa퍼뮤는 2×2 처음 맞추기의 위 층 코너 바꾸기를 큐브를 x로 굴려 친 것과 같은 일을 한다", () => {
+    expect(Array.from(play(alg("pll-aa")).perm)).toEqual(
+      Array.from(play("R' F R' B2 R F' R' B2 R2").perm),
+    );
+  });
+
+  it("「앞 강에서 배운」 공식은 정말 앞 강에 있다(Na퍼뮤 안의 Jb퍼뮤)", () => {
+    const lessonOf = (id: string) =>
+      PLL_GROUP_LESSONS.findIndex((l) =>
+        l.steps.some(
+          (s) =>
+            s.kind === "demo" &&
+            s.alg === demoAlg(LL_CASES.find((c) => c.id === id) as LlCase),
+        ),
+      );
+    for (const c of PLLS) {
+      const text = [PLL_TEXT[c.id]?.plan, ...(PLL_TEXT[c.id]?.says ?? [])].join(
+        " ",
+      );
+      for (const m of text.matchAll(/앞 강(?:에서 배운|의) (\w+)퍼뮤/g)) {
+        const ref = `pll-${(m[1] as string).toLowerCase()}`;
+        expect(lessonOf(ref), `${c.id} → ${ref}`).toBeLessThan(lessonOf(c.id));
+      }
+    }
+  });
+});
+
+describe("PLL 21 한 번에 알아보기: 묶음을 좁히는 법", () => {
+  const groupOf = (id: string) =>
+    llGroupsOf("pll").find((g) => g.caseIds.includes(id))?.key;
+
+  it("헤드라이트(윗줄 셋도 셈)는 네 면·한 면·없음뿐이고, 네 면은 엣지 블럭만 바꾸는 넷뿐이다", () => {
+    for (const c of PLLS) {
+      const h = headlights(held(c));
+      expect([0, 1, 4], c.id).toContain(h);
+      expect(h === 4, c.id).toBe(groupOf(c.id) === "pll-edges");
+    }
+  });
+
+  it("헤드라이트가 없으면 E퍼뮤이거나 대각선 코너 둘 바꾸기이고, 나란히 같은 색 두 스티커가 없는 것은 E퍼뮤뿐이다", () => {
+    for (const c of PLLS.filter((x) => headlights(held(x)) === 0)) {
+      expect(c.id === "pll-e" || groupOf(c.id) === "pll-diagonal", c.id).toBe(
+        true,
+      );
+      expect(pairs(held(c)) === 0, c.id).toBe(c.id === "pll-e");
+    }
+  });
+
+  it("헤드라이트가 한 면이고 윗줄 셋이 같은 옆면이 있으면 Ja·Jb·F퍼뮤뿐이다", () => {
+    const hit = PLLS.filter(
+      (c) => headlights(held(c)) === 1 && blocks(held(c)) === 1,
+    ).map((c) => c.id);
+    expect(hit.sort()).toEqual(["pll-f", "pll-ja", "pll-jb"]);
+  });
+
+  it("이름 맞히기 문제의 답은 그 쪽 큐브의 이름이다", () => {
+    for (const s of PLL_RECOGNIZE.steps) {
+      if (s.quiz?.question !== "이 큐브는 어느 것일까요?") continue;
+      const c = PLLS.find(
+        (x) => s.setup && "alg" in s.setup && s.setup.alg === heldSetup(x),
+      ) as LlCase;
+      expect(s.quiz.choices[s.quiz.answer]).toBe(permName(c.id));
+    }
+  });
+});

@@ -3,6 +3,7 @@
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
 import { flip } from "./lessons-2look";
+import { PLL_LESSONS } from "./lessons-cfop-pll";
 import type { Course, Lesson } from "./types";
 
 // 시연용: @game/cube-ai의 solveCfop가 3×3 섞기 씨앗 21(루 소개와 같은 섞기)을 푼 단계별 수
@@ -353,28 +354,57 @@ const f2lPair: Lesson = {
   ],
 };
 
+// 전체 OLL·PLL의 첫 강(docs/57 3절 「첫 강」). id는 그대로 두어 진도(`cube.learn.v1`)가 남는다. 뒤에 PLL 묶음 강 다섯과
+// 「PLL 21 한 번에 알아보기」가 이어진다(lessons-cfop-pll.ts, PLL 먼저, docs/57 2-1)
 const fullSets: Lesson = {
   id: "cfop-full",
   size: 3,
   title: "전체 OLL·PLL로 넓히기",
-  summary: "2단계에 익숙해지면 한 번에 끝내는 공식을 늘려요.",
+  summary:
+    "마지막 층을 공식 두 번으로 끝내는 전체 OLL 57·PLL 21을 훑고, PLL부터 묶음별로 익혀요.",
   drill: "pll",
   steps: [
     {
       kind: "quiz",
-      body: "아래 십자와 F2L 짝을 익혔으니, 마지막 층을 2단계 OLL·PLL로 하면 CFOP로 끝까지 맞출 수 있어요. 2단계 OLL·PLL에 익숙해지면, 마지막 층을 공식 한 번씩으로 끝내는 전체 공식으로 넓혀요. PLL 21개를 먼저 다 외우는 사람이 많아요. 21개 가운데 2단계 PLL 6개는 이미 알고, OLL 57개보다 적어요. OLL 57개는 비슷한 모양끼리 묶어 조금씩 외워요.",
+      body: "아래 십자와 F2L 짝을 익혔으니, 마지막 층을 2단계 OLL·PLL로 하면 CFOP로 끝까지 맞출 수 있어요. 2단계는 마지막 층에 공식을 많으면 네 번 쳐요(노란 십자·노란 면·코너 자리·엣지 자리). 전체 OLL 57가지와 PLL 21가지를 외우면 OLL 한 번, PLL 한 번, 공식 두 번으로 끝나요. OLL은 윗면을 한 번에 노랗게, PLL은 위 층 자리를 한 번에 맞추는 공식이에요.",
+      setup: { rule: "f2l-solved" },
+      mask: "f2l-oll",
+      quiz: {
+        question: "전체 OLL·PLL을 다 외우면 마지막 층에 공식을 몇 번 칠까요?",
+        choices: ["많으면 네 번", "두 번"],
+        answer: 1,
+        why: "윗면을 노랗게 하는 OLL 한 번, 위 층 자리를 맞추는 PLL 한 번이에요.",
+      },
+    },
+    {
+      kind: "quiz",
+      body: "PLL부터 익혀요. 21가지 가운데 Ua퍼뮤·Ub퍼뮤·H퍼뮤·Z퍼뮤·T퍼뮤·Y퍼뮤 여섯은 2단계에서 배운 공식 그대로이고, OLL 57가지보다 훨씬 적어요. 표는 PLL 21가지를 다섯 묶음으로 모은 것이에요. 화살표는 조각이 갈 자리이고, 코너 블럭은 검은 줄, 엣지 블럭은 흰 줄이에요. 이어지는 강에서 묶음 하나씩 모든 경우를 익혀요.",
       setup: { rule: "oll-solved" },
       mask: "pll",
+      sheet: "ll-pll-all",
       quiz: {
-        question: "전체 공식으로 넓힐 때 보통 무엇부터 다 외울까요?",
-        choices: ["PLL 21개", "OLL 57개"],
+        question: "PLL 21가지 가운데 2단계에서 이미 배운 공식은 몇 가지인가요?",
+        choices: ["여섯", "열", "없음"],
         answer: 0,
-        why: "PLL은 21개로 OLL보다 적고, 그 가운데 6개는 2단계 PLL로 이미 알아요. 공식 훈련에서 하나씩 연습해 보세요.",
+        why: "엣지 자리 걸음의 Ua퍼뮤·Ub퍼뮤·H퍼뮤·Z퍼뮤와 코너 자리 걸음의 T퍼뮤·Y퍼뮤예요.",
+      },
+    },
+    {
+      kind: "quiz",
+      body: "OLL 57가지는 PLL을 다 익힌 뒤 모양 묶음별로 익혀요. 엣지 블럭이 다 위를 보는 일곱은 2단계 노란 면 공식 그대로이고, OLL 45·44·2는 2단계 노란 십자의 가로줄·ㄱ자·점 공식 그대로예요. 다만 2단계 가로줄 공식은 코너가 어떻든 썼지만, OLL 45로 쓰려면 코너까지 보고 T 모양인지 알아봐야 해요. 표는 OLL 57가지를 모양 묶음별로 모은 것이에요.",
+      setup: { rule: "f2l-solved" },
+      mask: "f2l-oll",
+      sheet: "ll-oll-all",
+      quiz: {
+        question: "전체 OLL·PLL은 어느 것부터 익힐까요?",
+        choices: ["PLL 21가지", "OLL 57가지"],
+        answer: 0,
+        why: "PLL은 21가지로 적고, 그 가운데 여섯은 이미 알아요.",
       },
     },
     {
       kind: "try",
-      body: "윗면이 노란 큐브에서, 공식 훈련에서 익힌 PLL이 있으면 하나로 끝내 보세요. 모르는 모양이면 2단계로 풀어요.",
+      body: "윗면이 노란 큐브에서 마지막 층을 맞춰요. 2단계 코너 자리·엣지 자리 공식으로 풀어도 돼요. 이어지는 PLL 강을 마치면 어떤 모양이든 공식 한 번으로 끝낼 수 있어요.",
       setup: { rule: "oll-solved" },
       goal: "ll",
       mask: "pll",
@@ -388,5 +418,5 @@ export const CFOP_INTRO: Course = {
   title: "CFOP",
   summary:
     "아래 십자 → F2L 짝 → 전체 OLL·PLL. 마지막 층은 2단계 OLL·PLL로 시작해요.",
-  lessons: [overview, cross, f2lPair, fullSets],
+  lessons: [overview, cross, f2lPair, fullSets, ...PLL_LESSONS],
 };

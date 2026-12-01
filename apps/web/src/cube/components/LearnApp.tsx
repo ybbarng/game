@@ -52,10 +52,10 @@ import { AlgChunks } from "./AlgChunks";
 import { DemoCube } from "./DemoCube";
 import {
   CourseNext,
-  drillTitle,
+  drillHref,
+  drillLabel,
   LessonSheet,
   lessonHref,
-  trainHref,
 } from "./LearnLinks";
 import {
   FindPanel,
@@ -532,11 +532,21 @@ function LessonView({
             {lesson.drill && (
               <a
                 data-lesson-drill={lesson.drill}
-                href={trainHref(lesson.drill)}
+                href={drillHref(lesson.drill, lesson.drillGroup)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
                 className="rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
               >
-                이 공식 연습하기: {drillTitle(lesson.drill)}
+                이 공식 연습하기: {drillLabel(lesson.drill, lesson.drillGroup)}
+              </a>
+            )}
+            {lesson.drill && lesson.drillGroup && (
+              <a
+                data-lesson-check={lesson.drillGroup}
+                href={drillHref(lesson.drill, lesson.drillGroup, true)}
+                onClick={() => setProgress(markLessonDone(lesson.id))}
+                className="rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
+              >
+                다 익혔는지 확인
               </a>
             )}
             {next && tryLeft && at !== lastTry && (

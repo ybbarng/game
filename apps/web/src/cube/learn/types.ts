@@ -387,6 +387,11 @@ export interface Lesson {
   steps: LessonStep[];
   /** 이 단원과 짝인 공식 훈련 묶음. 단원 끝에 「이 공식 훈련하기」로 잇는다 */
   drill?: AlgSet;
+  /**
+   * 전체 OLL·PLL 강(docs/57 3절 5·6): 강 끝 연습을 `drill` 묶음 가운데 이 묶음 강 키(`ll-groups.ts`, 예 `pll-g`)로 좁히고
+   * 「다 익혔는지 확인」도 함께 잇는다. 「all」이면 그 묶음 전부를 연습·확인한다
+   */
+  drillGroup?: string;
   /** 과정의 단계 지도 단원(단계마다 그림이 붙은 띠를 크게 보인다) */
   stageMap?: boolean;
 }

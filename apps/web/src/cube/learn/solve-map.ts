@@ -584,7 +584,16 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "oll",
     to: "solved",
     title: "PLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 PLL 묶음 강 다섯과 「PLL 21 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-pll-edges",
+      "cfop-pll-corners",
+      "cfop-pll-adjacent",
+      "cfop-pll-diagonal",
+      "cfop-pll-g",
+      "cfop-pll-recognize",
+    ],
     formulas: ids(PLL_CASES),
   },
   // 루

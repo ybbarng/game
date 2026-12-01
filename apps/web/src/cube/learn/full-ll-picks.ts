@@ -22,8 +22,8 @@
 
 /** 묶음 강(docs/57 2-2 표). 차례가 곧 권하는 배우는 차례(PLL 먼저, CubeSkills가 보인 차례) */
 export const LL_LESSONS = [
-  { key: "pll-edges", title: "PLL: 엣지만 바꾸기" },
-  { key: "pll-corners", title: "PLL: 코너만 바꾸기" },
+  { key: "pll-edges", title: "PLL: 엣지 블럭만 바꾸기" },
+  { key: "pll-corners", title: "PLL: 코너 블럭만 바꾸기" },
   { key: "pll-adjacent", title: "PLL: 이웃한 코너 둘 바꾸기" },
   { key: "pll-diagonal", title: "PLL: 대각선 코너 둘 바꾸기" },
   { key: "pll-g", title: "PLL: G 넷" },
@@ -1032,7 +1032,7 @@ export const LL_HOLDS: Record<string, LlHold> = {
   ),
   "pll-ub": h(
     "",
-    "Ua처럼 옆면 하나만 윗줄 셋이 같은 색이고, 엣지 블럭 셋이 반대로 돌아요.",
+    "Ua퍼뮤처럼 옆면 하나만 윗줄 셋이 같은 색이고, 엣지 블럭 셋이 반대로 돌아요.",
     "윗줄 셋이 같은 색인 옆면을 뒤에 두고 쥐면 앞 엣지 블럭의 제자리가 왼쪽이에요.",
     "",
   ),
