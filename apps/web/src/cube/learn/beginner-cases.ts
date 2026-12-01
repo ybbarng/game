@@ -62,10 +62,21 @@ import {
   oneAlgGrip,
 } from "./one-alg-path";
 import {
+  blockAlgOf,
+  blockCaseId,
+  blockCaseSetup,
+  blockCaseShape,
+  blockWay,
+  nextBlockPair,
   nextPetrusF2l,
+  PETRUS_BLOCK_CASES,
   PETRUS_PAIR_WAYS,
+  type PetrusBlockCase,
+  type PetrusBlockSheetId,
+  type PetrusBlockSlot,
   type PetrusF2lSheetId,
   petrusAdjust,
+  petrusBlockStage,
   petrusF2lStage,
 } from "./petrus-path";
 import {
@@ -101,7 +112,8 @@ export type CaseSheetStage =
   | { path: "beginner"; id: PathStageId }
   | { path: "twist-first"; id: TwistFirstStageId }
   | { path: "one-alg"; id: OneAlgStageId }
-  | { path: "petrus"; id: PetrusF2lSheetId };
+  | { path: "petrus"; id: PetrusF2lSheetId }
+  | { path: "petrus-block"; id: PetrusBlockSheetId };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -514,6 +526,113 @@ const PT_SHEETS = {
   },
 } satisfies Record<`beginner-pt-${string}`, BeginnerCaseSheet>;
 
+// 페트루스 블록 짝 넣기(petrus-path.ts nextBlockPair, docs/47 16-48). 2×2×2 ③ 뒤-왼쪽 자리와 2×2×3 ② 앞-왼쪽 자리.
+// 짝 그림은 코너 블럭을 넣을 자리 바로 위에 둔 모습이다. 기본 넣기는 왼쪽 면(L) ①·②와 그 자리 앞뒤 면 ③·④.
+// ①(일)·②(이)·④(사)는 「로」, ③(삼)은 「으로」
+const BLOCK_BASIC_WITH_RO = {
+  fb: { one: "①로", two: "②로" },
+  red: { one: "③으로", two: "④로" },
+} as const;
+const blockPairAction = (c: PetrusBlockCase, slot: PetrusBlockSlot): string => {
+  const w = blockWay(c);
+  const to = (alg: string) => blockAlgOf(alg, slot, c.fbUp);
+  const basic = BLOCK_BASIC_WITH_RO[c.fbUp ? "fb" : "red"];
+  if (!w.make) return `그대로 ${basic[w.basic ?? "one"]} 넣어요.`;
+  if (!w.basic) {
+    // 엣지 블럭이 코너 블럭에 잘못 붙은 셋: 뗀 뒤 규칙이 고르는 쥐기와 경우까지 적는다
+    const split = to(w.make);
+    const next = nextBlockPair(
+      play(play(solvedCube(3), blockCaseSetup(c, slot)), split),
+      slot,
+    );
+    const shape = petrusBlockStage(
+      slot === "BL" ? "bl-pair" : "fl-pair",
+    ).cases.find((x) => x.id === next?.caseId)?.shape;
+    return `${ro(split)} 떼고 ${obj(next?.hold ?? "")} 치면 「${shape}」 모양이 돼요.`;
+  }
+  const adjust = petrusAdjust(w);
+  return `${ro(to(w.make))} 만들고${adjust ? ` ${obj(to(adjust))} 친 뒤` : ""} ${basic[w.basic]} 넣어요.`;
+};
+const blockPairCases = (slot: PetrusBlockSlot): BeginnerCase[] =>
+  PETRUS_BLOCK_CASES.map((c) => ({
+    id: blockCaseId(c),
+    alg: blockCaseSetup(c, slot),
+    caption: blockCaseShape(c, slot),
+    action: blockPairAction(c, slot),
+  }));
+const blockOutShape = (id: "bl-out" | "fl-out", caseId: string) =>
+  petrusBlockStage(id).cases.find((c) => c.id === caseId)?.shape as string;
+const PT_BLOCK_SHEETS = {
+  "beginner-pt-bl-pair": {
+    stage: { path: "petrus-block", id: "bl-pair" },
+    set: "f2l",
+    mask: "petrus-222",
+    title: "코너 블럭을 뒤-왼쪽 위에 둔 짝 스물넷",
+    cases: blockPairCases("BL"),
+  },
+  "beginner-pt-bl-out": {
+    stage: { path: "petrus-block", id: "bl-out" },
+    set: "f2l",
+    mask: "petrus-222",
+    title: "짝 조각이 위 층 밖에 있는 세 경우",
+    cases: [
+      {
+        id: "out-own",
+        // 뒤-왼쪽 자리에 코너 블럭이 돌아간 채 박힘(F2L 마무리 그림을 y2로 돌려 본 것)
+        alg: "z2 L U L' U' L U L'",
+        caption: blockOutShape("bl-out", "out-own"),
+        action:
+          "L U L'로 꺼내요. 위 층의 다른 짝 조각이 뒤-왼쪽 위나 위-앞에 있으면 먼저 U2로 비켜요.",
+      },
+      {
+        id: "lift-r",
+        // 꺼낸 짝의 코너 블럭을 R로 뒤-오른쪽 아래에 내린 모습
+        alg: "z2 L U L' R",
+        caption: blockOutShape("bl-out", "lift-r"),
+        action:
+          "R·R'·R2 가운데 그 조각을 위 층에 올리는 하나를 쳐요. 위 층의 다른 짝 조각이 위 층 오른쪽 세 자리(위-오른쪽과 그 양쪽 구석)에 있으면 먼저 U2로 비켜요.",
+      },
+      {
+        id: "lift-f",
+        // 꺼낸 짝의 코너 블럭을 F2로 앞-왼쪽 아래에 내린 모습
+        alg: "z2 L U2 L' F2",
+        caption: blockOutShape("bl-out", "lift-f"),
+        action:
+          "F·F'·F2 가운데 그 조각을 위 층에 올리는 하나를 쳐요. 위 층의 다른 짝 조각이 위 층 앞쪽 세 자리(위-앞과 그 양쪽 구석)에 있으면 먼저 U2로 비켜요.",
+      },
+    ],
+  },
+  "beginner-pt-fl-pair": {
+    stage: { path: "petrus-block", id: "fl-pair" },
+    set: "f2l",
+    mask: "petrus-223",
+    title: "코너 블럭을 앞-왼쪽 위에 둔 짝 스물넷",
+    cases: blockPairCases("FL"),
+  },
+  "beginner-pt-fl-out": {
+    stage: { path: "petrus-block", id: "fl-out" },
+    set: "f2l",
+    mask: "petrus-223",
+    title: "짝 조각이 위 층 밖에 있는 두 경우",
+    cases: [
+      {
+        id: "out-own",
+        alg: "z2 L' U' L U L' U' L",
+        caption: blockOutShape("fl-out", "out-own"),
+        action:
+          "L' U' L로 꺼내요. 위 층의 다른 짝 조각이 앞-왼쪽 위나 위-뒤에 있으면 먼저 U2로 비켜요.",
+      },
+      {
+        id: "lift-r",
+        alg: "z2 L' U2 L R",
+        caption: blockOutShape("fl-out", "lift-r"),
+        action:
+          "R·R'·R2 가운데 그 조각을 위 층에 올리는 하나를 쳐요. 위 층의 다른 짝 조각이 위 층 오른쪽 세 자리에 있으면 먼저 U2로 비켜요.",
+      },
+    ],
+  },
+} satisfies Record<`beginner-pt-${string}`, BeginnerCaseSheet>;
+
 export const BEGINNER_CASE_SHEETS: Record<
   Extract<SheetName, `beginner-${string}`>,
   BeginnerCaseSheet
@@ -905,6 +1024,7 @@ export const BEGINNER_CASE_SHEETS: Record<
   },
   ...OA_SHEETS,
   ...PT_SHEETS,
+  ...PT_BLOCK_SHEETS,
 };
 
 export interface TwistFlowNode {
