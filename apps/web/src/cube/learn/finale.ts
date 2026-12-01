@@ -28,9 +28,10 @@ function shuffledOrders(stages: string[]): string[][] {
 
 export function finaleLesson(course: Course, spec: FinaleSpec): Lesson {
   const order = spec.stages.join(" → ");
-  const [wrongA, wrongB] = shuffledOrders(spec.stages).map((s) =>
-    s.join(" → "),
-  );
+  // 단계가 둘뿐이면(코너 먼저) 두 바꿈이 같은 차례라 틀린 보기는 하나다
+  const [wrongA, wrongB] = [
+    ...new Set(shuffledOrders(spec.stages).map((s) => s.join(" → "))),
+  ];
   return {
     id: `${course.id}-finale`,
     size: course.size,
@@ -45,7 +46,9 @@ export function finaleLesson(course: Course, spec: FinaleSpec): Lesson {
         quiz: {
           question: "맞추는 차례로 알맞은 것은?",
           // 답 자리를 가운데에 둔다
-          choices: [wrongA as string, order, wrongB as string],
+          choices: wrongB
+            ? [wrongA as string, order, wrongB]
+            : [wrongA as string, order],
           answer: 1,
           why: `${order} 차례예요. 막히면 그 단계의 강으로 돌아가 다시 봐도 돼요.${spec.elsewhere ? ` ${spec.elsewhere}` : ""}`,
         },
