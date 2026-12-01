@@ -38,7 +38,7 @@ export const PLL_CASES: AlgCase[] = [
     "R2 U R U R' U' R' U' R' U R'",
   ]),
   pll("h", "edges", "H 퍼뮤(맞은편 엣지끼리 바꾸기)", ["M2 U M2 U2 M2 U M2"], {
-    note: "네 옆면 모두 가운데 칸만 맞은편 색",
+    note: "네 옆면 모두 가운데 스티커만 맞은편 색",
   }),
   pll("z", "edges", "Z 퍼뮤(이웃 엣지 두 쌍 바꾸기)", [
     "M' U M2 U M2 U M' U2 M2",
@@ -67,7 +67,7 @@ export const PLL_CASES: AlgCase[] = [
   ),
   pll("t", "adjacent", "T 퍼뮤", ["R U R' U' R' F R2 U' R' U' R U R' F'"], {
     fingers: "RW RI RW LI RW RIf RW LI RW LI RW RI RW LIf",
-    note: "왼쪽에 헤드라이트(사이 칸만 다른 색), 앞·뒤에는 왼쪽 두 칸이 같은 색으로 붙어 있음",
+    note: "왼쪽에 헤드라이트(사이 스티커만 다른 색), 앞·뒤에는 왼쪽 스티커 둘이 같은 색으로 붙어 있음",
   }),
   pll("f", "adjacent", "F 퍼뮤", [
     "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",

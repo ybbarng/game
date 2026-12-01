@@ -1,15 +1,15 @@
-// F2L(First Two Layers, 아래 두 층 한꺼번에) 41 상황. 모두 앞-오른쪽 칸(FR)에 짝을 넣는 공식이다.
-// 다른 칸은 큐브를 y로 돌려 같은 공식을 쓴다. 공식 앞의 U는 짝을 알맞은 자리로 옮기는 준비 돌리기다.
+// F2L(First Two Layers, 아래 두 층 한꺼번에) 41 상황. 모두 앞-오른쪽 자리(FR)에 짝을 넣는 공식이다.
+// 다른 자리는 큐브를 y로 돌려 같은 공식을 쓴다. 공식 앞의 U는 짝을 알맞은 자리로 옮기는 준비 돌리기다.
 // 수순 확인: 번호(1~41)는 널리 쓰는 F2L 번호를 기억으로 옮겼고 바깥 자료와 다시 대조하지는 못했다(2026-11-04)
 //   — 공식과 번호만 옮겼다. f2l.test.ts가 41 상황이 서로 다르고 다른 칸을 지키는지 시뮬레이터로 확인한다. 이름은 우리말로 새로 지었다.
 import type { AlgCase } from "./types";
 
-/** 묶음: 코너와 엣지가 위층에 있나, 칸(넣을 자리)에 있나 */
+/** 묶음: 코너와 엣지가 위층에 있나, 넣을 자리에 있나(F2L 자리는 「칸」이 아니라 「자리」, docs/47 1-1) */
 export const F2L_GROUPS = {
   "corner-top/edge-top": "코너·엣지 모두 위층",
-  "corner-top/edge-slot": "코너는 위층, 엣지는 칸에",
-  "corner-slot/edge-top": "코너는 칸에, 엣지는 위층",
-  "corner-slot/edge-slot": "둘 다 칸에 있지만 틀림",
+  "corner-top/edge-slot": "코너는 위층, 엣지는 자리에",
+  "corner-slot/edge-top": "코너는 자리에, 엣지는 위층",
+  "corner-slot/edge-slot": "둘 다 자리에 있지만 틀림",
 } as const;
 
 const f2l = (
@@ -76,32 +76,38 @@ export const F2L_CASES: AlgCase[] = [
   f2l(24, "corner-top/edge-top", "흰색 위·뒤집힌 짝 2", [
     "F U R U' R' F' R U' R'",
   ]),
-  f2l(25, "corner-slot/edge-top", "코너 칸에·엣지 위 1", [
+  f2l(25, "corner-slot/edge-top", "코너 자리에·엣지 위 1", [
     "U' R' F R F' R U R'",
   ]),
-  f2l(26, "corner-slot/edge-top", "코너 칸에·엣지 위 2", [
+  f2l(26, "corner-slot/edge-top", "코너 자리에·엣지 위 2", [
     "U R U' R' F R' F' R",
   ]),
-  f2l(27, "corner-slot/edge-top", "코너 칸에·엣지 위 3", ["R U' R' U R U' R'"]),
-  f2l(28, "corner-slot/edge-top", "코너 칸에·엣지 위 4", ["F' U F U' F' U F"]),
-  f2l(29, "corner-slot/edge-top", "코너 칸에·엣지 위 5", ["R U' R' F' U' F"]),
-  f2l(30, "corner-slot/edge-top", "코너 칸에·엣지 위 6", ["R U R' U' R U R'"]),
-  f2l(31, "corner-top/edge-slot", "엣지 칸에·코너 위 1", [
+  f2l(27, "corner-slot/edge-top", "코너 자리에·엣지 위 3", [
+    "R U' R' U R U' R'",
+  ]),
+  f2l(28, "corner-slot/edge-top", "코너 자리에·엣지 위 4", [
+    "F' U F U' F' U F",
+  ]),
+  f2l(29, "corner-slot/edge-top", "코너 자리에·엣지 위 5", ["R U' R' F' U' F"]),
+  f2l(30, "corner-slot/edge-top", "코너 자리에·엣지 위 6", [
+    "R U R' U' R U R'",
+  ]),
+  f2l(31, "corner-top/edge-slot", "엣지 자리에·코너 위 1", [
     "U' R' F R F' R U' R'",
   ]),
-  f2l(32, "corner-top/edge-slot", "엣지 칸에·코너 위 2", [
+  f2l(32, "corner-top/edge-slot", "엣지 자리에·코너 위 2", [
     "U R U' R' U R U' R' U R U' R'",
   ]),
-  f2l(33, "corner-top/edge-slot", "엣지 칸에·코너 위 3", [
+  f2l(33, "corner-top/edge-slot", "엣지 자리에·코너 위 3", [
     "U' R U' R' U2 R U' R'",
   ]),
-  f2l(34, "corner-top/edge-slot", "엣지 칸에·코너 위 4", [
+  f2l(34, "corner-top/edge-slot", "엣지 자리에·코너 위 4", [
     "U R U R' U2 R U R'",
   ]),
-  f2l(35, "corner-top/edge-slot", "엣지 칸에·코너 위 5", [
+  f2l(35, "corner-top/edge-slot", "엣지 자리에·코너 위 5", [
     "U2 R U' R' U' F' U' F",
   ]),
-  f2l(36, "corner-top/edge-slot", "엣지 칸에·코너 위 6", [
+  f2l(36, "corner-top/edge-slot", "엣지 자리에·코너 위 6", [
     "U F' U' F U' R U R'",
   ]),
   f2l(37, "corner-slot/edge-slot", "엣지만 뒤집힘", [

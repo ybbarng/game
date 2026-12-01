@@ -10,6 +10,9 @@ import {
   type TextPlace,
 } from "@/tutorial/term-order";
 
+import { CUBIE_STAGES } from "../practice/size-stages";
+import { stageSize } from "../practice/types";
+import { ALG_SETS } from "./alg-sets";
 import { loosePieceWords, movedPieceWords } from "./glossary-333";
 import { COURSES, courseById } from "./index";
 import { coursePlaces, courseSummaries } from "./term-places";
@@ -362,15 +365,37 @@ describe("큰 큐브 엣지 낱말", () => {
 describe("「칸」은 한 면의 센터 블럭 자리에만", () => {
   const NOT_CENTER_PLACE =
     /(흰|노란|노랑|초록|파랑|빨강|주황|색|아홉) 칸|(앞|뒤)-(왼쪽|오른쪽) 칸|한두? 칸(씩)? (더 )?(돌|밀)/;
+  /** 크기 n의 글에서 다른 뜻으로 쓴 「칸」 */
+  const misused = (n: number, where: string, text: string): string[] => {
+    const m = n < 4 ? /칸/.exec(text) : NOT_CENTER_PLACE.exec(text);
+    if (!m) return [];
+    return [
+      `${where}: …${text.slice(Math.max(0, m.index - 12), m.index + 8)}…`,
+    ];
+  };
+  // 공식 모음(공식 화면·강의 공식 표)과 공식 연습 단계(사이트·Cubie)의 이름·묶음·설명도 같은 낱말을 쓴다
+  it("공식 모음·공식 연습의 이름·묶음·설명", () => {
+    const found = [
+      ...ALG_SETS.flatMap((s) =>
+        s.cases.flatMap((c) =>
+          [c.name, c.group ?? "", c.note ?? ""].flatMap((t) =>
+            misused(s.size, c.id, t),
+          ),
+        ),
+      ),
+      ...CUBIE_STAGES.flatMap((st) =>
+        [st.title, ...st.cases.flatMap((c) => [c.name, c.group ?? ""])].flatMap(
+          (t) => misused(stageSize(st), st.id, t),
+        ),
+      ),
+    ];
+    expect(found).toEqual([]);
+  });
   for (const course of COURSES) {
     it(`${course.title}: 「칸」을 다른 뜻으로 쓰지 않는다`, () => {
-      const found = bigCourseTexts(course).flatMap(({ where, text }) => {
-        const m =
-          course.size < 4 ? /칸/.exec(text) : NOT_CENTER_PLACE.exec(text);
-        if (!m) return [];
-        const at = m.index;
-        return [`${where}: …${text.slice(Math.max(0, at - 12), at + 8)}…`];
-      });
+      const found = bigCourseTexts(course).flatMap(({ where, text }) =>
+        misused(course.size, where, text),
+      );
       expect(found).toEqual([]);
     });
   }
