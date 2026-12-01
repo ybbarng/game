@@ -199,14 +199,86 @@ export function projectAll(
   return points.map((q) => [dot(q, b.right), dot(q, b.up)] as const);
 }
 
-/** 화면에서 큐브와 판 사이에 두는 틈(큐브 한 변 기준) */
+/** 화면에서 큐브와 판 사이에 두는 틈(큐브 한 변 기준, 정사영) */
 function marginFor(n: number): number {
   return 0.3 + 0.06 * n;
 }
 
+/** 큐브 화면의 세로 시야각(도). 3D 장면·CSS 장면·Cubie 앱 모두 30° */
+export const MIRROR_FOV = 30;
+
+/**
+ * 원근으로 본 화면에서 큐브와 판 사이에 남길 틈(바라보는 점 깊이의 세계 단위). 큐브가 클수록 카메라가 그만큼 멀어지므로
+ * n에 비례하게 두면 화면 높이에 대한 틈의 비율이 크기와 상관없이 같다(2026-12-01)
+ */
+export function mirrorPerspectiveMargin(n: number): number {
+  return 0.03 * n;
+}
+
+/**
+ * 원근 화면 자리(바라보는 점 깊이에서 세계 단위로 맞춤). 카메라는 `f`(바라보는 점과 거리), 각은 기준 각
+ */
+export function perspectiveAll(
+  points: readonly Vec3[],
+  f: Frame,
+  yaw = MIRROR_YAW,
+  pitch = MIRROR_PITCH,
+): P2[] {
+  const b = viewBasis(yaw, pitch);
+  const eye = add(f.target, b.toward, f.dist);
+  return points.map((q) => {
+    const r = add(q, eye, -1);
+    const z = -dot(r, b.toward);
+    return [
+      (dot(r, b.right) * f.dist) / z,
+      (dot(r, b.up) * f.dist) / z,
+    ] as const;
+  });
+}
+
+/**
+ * 판이 원근 화면에서 큐브와 가장 가까워지는 카메라. 창이 가로로 넓을수록 카메라가 세로에 맞춰 다가와 원근이 세지고,
+ * 세로가 맞닿은 뒤로는 더 넓어도 같다(가로 시야가 끝없이 넓은 것과 같다)
+ */
+export function nearestMirrorFrame(
+  n: number,
+  panels: readonly MirrorPanel[],
+  yaw = MIRROR_YAW,
+  pitch = MIRROR_PITCH,
+): Frame {
+  return mirrorFrame(
+    n,
+    panels,
+    Number.POSITIVE_INFINITY,
+    MIRROR_FOV,
+    yaw,
+    pitch,
+  );
+}
+
+/** 원근 화면에서 큐브와 판 사이의 틈(가장 가까운 카메라, 바라보는 점 깊이의 세계 단위). 0 이하면 겹친다 */
+export function perspectiveGap(
+  n: number,
+  panels: readonly MirrorPanel[],
+  panel: MirrorPanel,
+  yaw = MIRROR_YAW,
+  pitch = MIRROR_PITCH,
+): number {
+  const f = nearestMirrorFrame(n, panels, yaw, pitch);
+  return polygonGap(
+    hull(perspectiveAll(cubeCorners(n), f, yaw, pitch)),
+    hull(perspectiveAll(panelCorners(n, panel), f, yaw, pitch)),
+  );
+}
+
 /**
  * 판 셋의 자리. 판은 그 면 바깥으로 조금 띄우고, 기준 각의 화면에서 그 면이 있는 쪽(뒤는 위-오른쪽, 왼쪽은 왼쪽,
- * 아래는 아래)으로 큐브와 겹치지 않을 만큼 옮긴다. 판 위 칸의 차례는 그 면 앞에 거울을 세운 것과 같다
+ * 아래는 아래)으로 큐브와 겹치지 않을 만큼 옮긴다. 판 위 칸의 차례는 그 면 앞에 거울을 세운 것과 같다.
+ *
+ * 먼저 정사영 화면에서 `marginFor`만큼 띄우고, 다음에 실제 카메라(원근)에서도 `mirrorPerspectiveMargin`만큼 떨어질 때까지
+ * 더 민다. 원근에서는 큐브 앞 모서리가 카메라에 가까워 커 보이고 판은 멀어 작아 보여 둘이 서로 다가선다. 정사영 틈은
+ * 0.06n씩 늘지만 원근이 줄이는 틈은 0.14n쯤씩 늘어, 정사영만 보던 예전에는 4×4부터 왼쪽 판이, 5×5부터 아래 판도 큐브
+ * 모서리에 닿았다(2026-12-01). 작은 큐브는 정사영 틈만으로 원근 틈이 넉넉해 자리가 그대로다
  */
 export function mirrorPanels(
   n: number,
@@ -216,7 +288,7 @@ export function mirrorPanels(
   const toward = viewDir(yaw, pitch);
   const cube = hull(projectAll(cubeCorners(n), yaw, pitch));
   const margin = marginFor(n);
-  return BACK_NORMALS.map((normal) => {
+  const placed = BACK_NORMALS.map((normal) => {
     const out = OUT[normal];
     // 판은 그 면과 평행하고 큐브 쪽(카메라 쪽)을 본다. 칸 줄이 큐브 테두리 선과 나란하다
     const facing = scale(out, -1);
@@ -238,8 +310,30 @@ export function mirrorPanels(
       if (polygonGap(cube, poly) >= margin) break;
       s += 0.05;
     }
-    return make(s);
+    return { make, s };
   });
+  const panels = placed.map((p) => p.make(p.s));
+  const want = mirrorPerspectiveMargin(n);
+  // 판을 밀면 카메라도 물러나 원근이 약해지므로, 한 걸음마다 카메라를 다시 잡는다
+  for (let round = 0; round < 400; round++) {
+    let moved = false;
+    for (let i = 0; i < panels.length; i++) {
+      const gap = perspectiveGap(
+        n,
+        panels,
+        panels[i] as MirrorPanel,
+        yaw,
+        pitch,
+      );
+      if (gap >= want) continue;
+      const p = placed[i] as (typeof placed)[number];
+      p.s += 0.05;
+      panels[i] = p.make(p.s);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return panels;
 }
 
 // ---------------------------------------------------------------- 칸
@@ -361,7 +455,7 @@ export function mirrorFrame(
   n: number,
   panels: readonly MirrorPanel[],
   aspect: number,
-  fovDeg = 30,
+  fovDeg = MIRROR_FOV,
   yaw = MIRROR_YAW,
   pitch = MIRROR_PITCH,
 ): Frame {
