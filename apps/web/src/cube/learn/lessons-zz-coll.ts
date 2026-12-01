@@ -90,6 +90,8 @@ function demoBody(c: CollPick): string {
 
 function tryBody(c: CollPick): string {
   if (collAnyGrip(c)) return `${obj(c.name)} 한 번 쳐 보세요.`;
+  if (c.id === "coll-o-adj")
+    return "U'로 윗면을 돌려 헤드라이트를 왼쪽에 두고 T퍼뮤를 쳐 보세요.";
   const start = `U'로 윗면을 돌려 ${c.name}의 모양대로 쥐어 보세요.`;
   if (!c.pre) return `${start} 그대로 공식을 쳐요.`;
   const merged = MERGED[c.pre];
