@@ -89,7 +89,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await goStep(page, 1);
   await expect(cases("beginner-oa-place")).toHaveCount(5);
   await shot(page, "learn-oa-place-cases", info.project.name);
-  await goStep(page, 2);
+  await goStep(page, 3);
   await expect(chunks).toHaveCount(4);
   await shot(page, "learn-oa-place-chunks", info.project.name);
 });

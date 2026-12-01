@@ -242,8 +242,8 @@ describe("고르기 문제의 답 = 그림 상황", () => {
     });
   });
 
-  it("위 엣지 위치 「하나만 맞는 자리가 없을 때」 쪽: 정말 하나만 맞는 윗면 돌리기가 없다", () => {
-    const step = stepWith("333-one-alg-ep", "하나만 맞는 자리가 없을 때");
+  it("위 엣지 위치 「하나만 맞는 방향이 없을 때」 쪽: 정말 하나만 맞는 윗면 돌리기가 없다", () => {
+    const step = stepWith("333-one-alg-ep", "하나만 맞는 방향이 없을 때");
     const setup = (step.setup as { alg: string }).alg;
     expect(
       ["", "U", "U'", "U2"].map(
@@ -262,6 +262,40 @@ describe("고르기 문제의 답 = 그림 상황", () => {
         hold: "",
       });
     }
+  });
+
+  it("둘째 층 빼기 시연: 첫 덩어리(역트위스트)만 쳐도 뒤집혀 있던 앞-오른쪽 엣지 블럭이 위 층으로 올라온다", () => {
+    const step = stepWith("333-one-alg-second", "잘못 든 엣지 블럭이 있어요");
+    const s = stateOf(step);
+    const c = faceColors(3, s);
+    // 앞-오른쪽 자리(스티커 23·12)에 든 엣지 블럭의 두 색
+    const colors = [c[23], c[12]].sort().join();
+    const after = faceColors(3, applyMoves(3, s, parseMoves(3, "U R U' R'")));
+    const TOP_EDGES = [
+      [5, 10],
+      [7, 19],
+      [3, 37],
+      [1, 46],
+    ];
+    expect(
+      TOP_EDGES.some(
+        (slot) =>
+          slot
+            .map((i) => after[i])
+            .sort()
+            .join() === colors,
+      ),
+    ).toBe(true);
+  });
+
+  it("위 코너 방향 둘째 블럭 시연: 노란색이 앞을 볼 블럭은 앞-왼쪽 아래에 있고 D 한 번으로 앞-오른쪽 아래에 온다", () => {
+    const step = stepWith("333-one-alg-twist", "앞-왼쪽 아래에 있어요");
+    const s = stateOf(step);
+    expect(nextOneAlgStep("twist", s)).toMatchObject({
+      caseId: "front",
+      hold: "D",
+    });
+    expect(step.focus?.map((x) => [...x].sort().join(""))).toEqual(["DFL"]);
   });
 
   it("위 코너 위치 첫 두 쪽: 제자리 코너 블럭은 앞-오른쪽 위 하나이고 한 번", () => {

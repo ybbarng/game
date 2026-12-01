@@ -371,21 +371,13 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "위 코너 방향", lessons: ["333-one-alg-twist"], goal: "oll" },
       { title: "위 코너 위치", lessons: ["333-one-alg-place"], goal: "solved" },
     ],
-    lead: "흰 십자는 3×3 처음 맞추기와 같고, 그 뒤 여섯 단계는 모두 트위스트를 쥐는 방향과 횟수만 바꿔 맞춰요.",
+    lead: "흰 십자는 3×3 처음 맞추기와 같고, 그 뒤 여섯 단계는 트위스트 덩어리를 쥐는 방향과 치는 횟수를 바꿔 맞춰요. 노란 십자 하나만 트위스트를 F·F'로 감싸요.",
     demo: {
       scramble: ONE_ALG_SCRAMBLE,
       moves: oneAlgDemoMoves(ONE_ALG_SCRAMBLE),
       source:
         "단원 규칙(흰 십자 beginner-path.ts · one-alg-path.ts runOneAlgStage)",
     },
-    quizzes: [
-      {
-        question: "위 코너 방향 단계에서는 노란 면을 어디에 둘까요?",
-        choices: ["아래", "위"],
-        answer: 0,
-        why: "노란 면을 아래로 뒤집어, 첫 층 코너와 같은 앞-오른쪽 아래 자리에서 트위스트로 돌려요. 마지막 위 코너 위치에서 다시 위로 뒤집어요.",
-      },
-    ],
   },
   "333-2look": {
     stages: [

@@ -320,7 +320,7 @@ const OA_SHEETS = {
       {
         id: "align",
         alg: flip("U"),
-        caption: "넷 다 맞는 자리가 있음",
+        caption: "윗면을 돌리면 넷 다 맞음",
         action: "윗면만 돌리면 끝이에요.",
       },
       {
@@ -338,7 +338,7 @@ const OA_SHEETS = {
       {
         id: "pairs",
         alg: flip(`U ${OA_EDGE_CYCLE} y2 ${OA_EDGE_CYCLE} ${OA_EDGE_CYCLE}`),
-        caption: "하나만 맞는 자리가 없음",
+        caption: "어느 방향이든 하나만 맞지는 않음",
         action: "하나도 안 맞게 윗면을 돌리고 한 번 치면 하나만 맞아요.",
       },
     ],
