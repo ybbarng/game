@@ -419,8 +419,8 @@ const OA_SHEETS = {
   },
 } satisfies Record<`beginner-oa-${string}`, BeginnerCaseSheet>;
 
-// 페트루스 F2L 마무리(petrus-path.ts nextPetrusF2l). 흰 면 위·초록 앞 그대로 쥔 그림이다(이 해법은 노란 쪽에 블록을
-// 쌓는다). 짝 그림은 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 둔 모습이다.
+// 페트루스 F2L 마무리(petrus-path.ts nextPetrusF2l). 노란 면 위·초록 앞(z2)으로 쥔 그림이다(블록은 흰 쪽에 쌓는다,
+// docs/47 16-47). 짝 그림은 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 둔 모습이다.
 // ①은 「일」, ②는 「이」로 읽어 뒤 조사는 늘 「로」라 조사까지 붙여 둔다
 const PT_BASIC_WITH_RO = { one: "①로", two: "②로" } as const;
 /** 짝 경우마다 할 일: 기본 모양이면 넣기, 아니면 만들기 → U → 기본 넣기, 위-앞 엣지 블럭은 떼기 */
@@ -435,14 +435,14 @@ const ptShape = (id: string) =>
 const PT_BASE_CASES: BeginnerCase[] = [
   {
     id: "base-top",
-    alg: setupFor("U R2"),
+    alg: flip("U R2"),
     caption: ptShape("base-top"),
     action: "윗면을 돌려 위-오른쪽에 두고 R2.",
   },
   {
     id: "base-middle",
     // 맞춘 큐브에서 R 한 번: 바닥 엣지 블럭이 앞-오른쪽에 올라온다
-    alg: "R",
+    alg: "z2 R",
     caption: ptShape("base-middle"),
     action:
       "앞-오른쪽이면 R, 뒤-오른쪽이면 R'로 위 층에 올리고 위 층일 때처럼.",
@@ -451,14 +451,14 @@ const PT_BASE_CASES: BeginnerCase[] = [
 const PT_OUT_CASES: BeginnerCase[] = [
   {
     id: "pair-out-own",
-    alg: setupFor("R U R' U' R U R'"),
+    alg: flip("R U R' U' R U R'"),
     caption: ptShape("pair-out-own"),
     action: "앞-오른쪽이면 R U R', 뒤-오른쪽이면 R' U' R로 꺼내요.",
   },
   {
     id: "pair-out-other",
     // 앞-오른쪽 짝을 꺼내 뒤-오른쪽 자리에 밀어 넣은 모습(규칙은 R' U' R로 꺼낸다, beginner-cases.test.ts)
-    alg: "R U R2 U' R U",
+    alg: "z2 R U R2 U' R U",
     caption: ptShape("pair-out-other"),
     action: "박힌 넣을 자리의 꺼내는 수로 꺼내요(뒤-오른쪽이면 R' U' R).",
   },
@@ -470,12 +470,12 @@ const PT_PAIR_CASES: BeginnerCase[] = PETRUS_PAIR_WAYS.map((w) => {
   let action = ptPairAction(w);
   if (!w.basic) {
     // 위-앞 엣지 블럭: 뗀 뒤 규칙이 고르는 쥐기와 경우까지 적는다
-    const next = nextPetrusF2l(play(play(solvedCube(3), setupFor(zz)), w.make));
+    const next = nextPetrusF2l(play(play(solvedCube(3), flip(zz)), w.make));
     action = `${ro(w.make)} 떼고 ${obj(next?.hold ?? "")} 치면 「${ptShape(next?.caseId ?? "")}」예요.`;
   }
   return {
     id: `pair-${w.white}-${w.edge}`,
-    alg: setupFor(zz),
+    alg: flip(zz),
     caption: ptShape(`pair-${w.white}-${w.edge}`),
     action,
   };
@@ -495,7 +495,7 @@ const PT_SHEETS = {
     stage: { path: "petrus", id: "base" },
     set: "f2l",
     mask: "petrus-f2l",
-    title: "바닥 엣지 블럭(노랑-빨강)의 두 경우",
+    title: "바닥 엣지 블럭(흰-주황)의 두 경우",
     cases: PT_BASE_CASES,
   },
   "beginner-pt-pair": {

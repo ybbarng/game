@@ -437,15 +437,15 @@ const BASE_LIFT: Record<string, string> = {
 const U_ALIGN = ["", "U", "U'", "U2"];
 
 /**
- * 바닥 엣지 블럭의 다음 걸음. `colors`를 주면 그 색 엣지 블럭으로 본다(페트루스는 흰 면을 위로 쥐어 노랑-빨강,
- * petrus-path.ts). 자리와 수는 같다
+ * 바닥 엣지 블럭의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 바닥(흰-주황)을 이것으로
+ * 본다(petrus-path.ts, docs/47 16-47)
  */
 export function nextBase(
   s: PuzzleState,
   part: "DL" | "DR",
-  colors: readonly number[] = BASES[part].colors,
 ): ZzBlockStep | null {
   const b = BASES[part];
+  const colors = b.colors;
   if (pieceSolved(s, [...colors])) return null;
   const at = pieceAt(s, [...colors]).slot;
   const lift = inTop(at) ? "" : (BASE_LIFT[at] as string);
@@ -477,26 +477,16 @@ function slotOfPosition(pos: string): ZzSlot | "DR" | null {
 /** 오른쪽 블록이 아직 없을 때(왼쪽 블록을 만들 때) 오른쪽의 조각을 R 한 번으로 위 층에 올리는 수 */
 const RIGHT_LIFT = ["R", "R'", "R2"];
 
-/** 짝 조각의 색(코너 블럭은 첫 색이 바닥 색: 흰색이 보는 쪽으로 경우를 가른다) */
-export interface PairColors {
-  corner: readonly number[];
-  edge: readonly number[];
-}
-
 /**
- * 그 칸 짝의 다음 걸음. `colors`를 주면 그 색 짝으로 본다(페트루스는 흰 면을 위로 쥐어 바닥 색이 노랑,
- * petrus-path.ts). 표의 「흰색」은 코너 블럭의 첫 색이다
+ * 그 칸 짝의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 두 칸을 이것으로 본다
+ * (petrus-path.ts, docs/47 16-47)
  */
 export function nextPair(
   s: PuzzleState,
   slot: ZzSlot,
   rightFree: boolean,
-  colors?: PairColors,
 ): ZzBlockStep | null {
-  const g0 = SLOT_GEOM[slot];
-  const g = colors
-    ? { ...g0, corner: [...colors.corner], edge: [...colors.edge] }
-    : g0;
+  const g = SLOT_GEOM[slot];
   const cSolved = pieceSolved(s, g.corner);
   const eSolved = pieceSolved(s, g.edge);
   if (cSolved && eSolved) return null;

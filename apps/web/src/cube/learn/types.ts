@@ -98,7 +98,7 @@ export const MASKS = {
   cmll: "루 두 블록 + 위 코너만 보임(나머지 엣지는 회색)",
   "eo-edges": "엣지와 센터만 보임(코너는 회색)",
   "petrus-f2l":
-    "페트루스 아래 두 층(흰 면을 위로 쥐어 노란 쪽 두 층)과 센터만 보임, 위 층(흰 쪽) 조각은 회색",
+    "페트루스 아래 두 층(노란 면을 위로 쥐어 흰 쪽 두 층)과 센터만 보임, 위 층(노란 쪽) 조각은 회색",
 } as const;
 export type MaskName = keyof typeof MASKS;
 
@@ -144,7 +144,8 @@ export const SCRAMBLE_RULES = {
   "roux-ulur-solved": "루 왼쪽·오른쪽 위 엣지까지 맞음(가운데 줄만 섞임)",
   "zz-eoline-solved": "ZZ EO라인 맞음(R·U·L로 섞음)",
   "petrus-eo-solved":
-    "페트루스 2×2×3 블록과 엣지 방향 맞음(흰 면 위, R·U로 섞음, F2L 마무리 연습)",
+    "페트루스 2×2×3 블록과 엣지 방향 맞음(노란 면 위, R·U로 섞음, F2L 마무리 연습)",
+  "petrus-random": "모두 섞음(페트루스 강의처럼 노란 면 위로 쥠)",
   "4x4-yau-ud-centers": "4×4 흰·노랑 센터만 맞음",
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",
