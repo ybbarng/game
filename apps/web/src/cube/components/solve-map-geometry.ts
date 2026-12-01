@@ -344,6 +344,11 @@ export function nearestOnLine(l: Box & { ps: Pt[] }, p: Pt): Pt {
  */
 export function placeLabels(items: (Box & { ps: Pt[] })[], fixed: Box[]): Pt[] {
   const ps = items.map((b) => ({ ...b }));
+  const stick = (a: (typeof ps)[number]) => {
+    const q = nearestOnLine(a, a);
+    a.x = q.x;
+    a.y = q.y;
+  };
   // 같은 자리에서 시작한 둘은 같은 쪽으로 함께 밀려 영영 겹치니, 자리가 같으면 순서(tie)로 방향을 가른다
   const dir = (p: number, q: number, tie: number) =>
     p > q ? 1 : p < q ? -1 : tie;
@@ -359,6 +364,7 @@ export function placeLabels(items: (Box & { ps: Pt[] })[], fixed: Box[]): Pt[] {
       for (const f of fixed) push(a, f, 1, 1);
       for (const [j, b] of ps.entries())
         if (i !== j) push(a, b, 0.5, i < j ? -1 : 1);
+      stick(a);
     }
   }
   // 마무리: 위아래 지점 상자 사이 좁은 틈에 몰려 아직 겹친 꼬리표끼리는 뒤의 것을 옆으로 뗀다(위아래로는 상자에
@@ -368,7 +374,10 @@ export function placeLabels(items: (Box & { ps: Pt[] })[], fixed: Box[]): Pt[] {
       for (const b of ps.slice(i + 1)) {
         const ox = (a.w + b.w) / 2 + 8 - Math.abs(a.x - b.x);
         const oy = (a.h + b.h) / 2 - Math.abs(a.y - b.y);
-        if (ox > 0 && oy > 0) b.x += dir(b.x, a.x, 1) * ox;
+        if (ox > 0 && oy > 0) {
+          b.x += dir(b.x, a.x, 1) * ox;
+          stick(b);
+        }
       }
   return ps.map(({ x, y }) => ({ x, y }));
 }
