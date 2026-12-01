@@ -16,11 +16,11 @@ const pll = (
 ): AlgCase => ({ id: `pll-${id}`, set: "pll", name, group, algs, ...extra });
 
 export const PLL_GROUPS = {
-  edges: "엣지만 바꿈",
-  corners: "코너만 바꿈",
-  adjacent: "이웃 코너 둘 + 엣지 바꿈",
-  diagonal: "대각 코너 둘 + 엣지 바꿈",
-  g: "G 묶음(코너 셋·엣지 셋 돌림)",
+  edges: "엣지 블럭만 바꿈",
+  corners: "코너 블럭만 바꿈",
+  adjacent: "이웃 코너 둘 + 엣지 블럭 바꿈",
+  diagonal: "대각선 코너 둘 + 엣지 블럭 바꿈",
+  g: "G 묶음(코너 블럭 셋·엣지 블럭 셋 돌림)",
 } as const;
 
 export const PLL_CASES: AlgCase[] = [

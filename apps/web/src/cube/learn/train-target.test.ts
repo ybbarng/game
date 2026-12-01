@@ -74,7 +74,7 @@ describe("공식 연습 주소 인자", () => {
     );
     expect(
       targetLabel(pll("?set=pll&group=pll-corners"), PLL_CASES, "pll"),
-    ).toBe("코너만 바꿈");
+    ).toBe("코너 블럭만 바꿈");
     expect(
       targetLabel(pll("?set=pll&case=pll-t,pll-y"), PLL_CASES, "pll"),
     ).toBe("경우 2개");

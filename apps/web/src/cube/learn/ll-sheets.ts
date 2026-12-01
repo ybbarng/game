@@ -48,9 +48,15 @@ export function llCase(id: string): LlCase {
   return c;
 }
 
-/** 경우 이름(사이트 자료 이름) */
+/**
+ * 경우 이름. OLL은 사이트 자료 이름, PLL은 강 글과 같은 「Ua퍼뮤」 꼴(사이트 자료 이름 「Ua 퍼뮤(엣지 셋 돌리기, …)」의
+ * 띄어쓰기와 괄호 풀이를 뺀 것: 강 글은 공식 이름에 「퍼뮤」를 붙여 쓰고, 풀이의 「엣지 셋」은 블럭 낱말 규칙과 어긋난다)
+ */
 export function llCaseName(set: LlSet, id: string): string {
-  return LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
+  const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
+  return set === "pll"
+    ? name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤")
+    : name;
 }
 
 /**

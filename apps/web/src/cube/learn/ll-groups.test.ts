@@ -45,7 +45,7 @@ describe("전체 OLL·PLL 묶음", () => {
   });
 
   it("이름표는 사이트 모양 묶음 이름을 잇는다(강 제목은 쓰지 않는다)", () => {
-    expect(llGroup("pll-corners")?.label).toBe("코너만 바꿈");
+    expect(llGroup("pll-corners")?.label).toBe("코너 블럭만 바꿈");
     expect(llGroup("oll-tscw")?.label).toBe("T 모양 · 네모 · C 모양 · W 모양");
     expect(llGroup("oll-bolt")?.label).toBe("작은 번개 · 큰 번개");
     for (const g of LL_GROUPS) expect(g.label, g.key).not.toBe("");
