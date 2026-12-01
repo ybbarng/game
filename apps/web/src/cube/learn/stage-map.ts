@@ -455,7 +455,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
         "z2 L' B R L2 F' D",
         "F L2 F2 L2 F' B2 R' U2 R U2 B2 B' R B' R' B2 U F' U2 F R U R'",
         "U R U R' U R U2 R'",
-        "U R U R' U' D R2 U' R U' R' U R' U R2 D' U",
+        "U D' R U R' U' D R2 U' R U' R' U R' U R2 U",
       ],
       source: "solveCfop(cross · f2l-1~4 · oll · pll)",
     },

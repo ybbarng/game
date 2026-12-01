@@ -18,7 +18,7 @@ export const CFOP21 = {
     "U F' U2 F R U R'",
   ],
   oll: "U R U R' U R U2 R'",
-  pll: "U R U R' U' D R2 U' R U' R' U R' U R2 D' U",
+  pll: "U D' R U R' U' D R2 U' R U' R' U R' U R2 U",
 };
 
 // F2L 짝 단원의 상황(모두 앞-오른쪽 칸에 넣는 풀이)
