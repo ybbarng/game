@@ -892,7 +892,7 @@ const place: Lesson = {
         { moves: T, says: "트위스트예요. 위 층과 오른쪽 층이 흐트러져요." },
         {
           moves: "B' L' B L",
-          says: "앞 쪽에서 쳐 본 뒷면 덩어리예요.",
+          says: "3쪽에서 쳐 본 뒷면 덩어리예요.",
         },
         {
           moves: BACK_TWIST,
