@@ -1,3 +1,4 @@
+import { pictureRight, pictureUp } from "../picture/geometry";
 import { normalVec, type Vec3 } from "../view/geometry";
 import {
   cellPoint,
@@ -8,6 +9,7 @@ import {
   mirrorCells,
   mirrorFrame,
   mirrorPanels,
+  mirrorPictureAxes,
 } from "../view/mirror";
 import type { Normal, Sticker } from "../view/types";
 
@@ -166,6 +168,23 @@ function roundedOn(
   return out;
 }
 
+/** 칸 안 자리(0~1)의 세 점(왼쪽 위·오른쪽 위·왼쪽 아래)을 그림 좌표로 옮긴 SVG 행렬 */
+const svgFrame = (
+  o: readonly number[],
+  ux: readonly number[],
+  vy: readonly number[],
+): string =>
+  `matrix(${[
+    (ux[0] ?? 0) - (o[0] ?? 0),
+    (ux[1] ?? 0) - (o[1] ?? 0),
+    (vy[0] ?? 0) - (o[0] ?? 0),
+    (vy[1] ?? 0) - (o[1] ?? 0),
+    o[0] ?? 0,
+    o[1] ?? 0,
+  ]
+    .map((x) => x.toFixed(3))
+    .join(" ")})`;
+
 const pts = (cam: PosterCamera, ps: Vec3[]): string =>
   ps
     .map((p) => {
@@ -195,6 +214,8 @@ export interface PosterShapes {
     id?: number | undefined;
     /** 칸 둘레 표시(받은 `Sticker.mark`) */
     mark?: Sticker["mark"];
+    /** 그림 큐브 무늬 자리(0~1, 위가 무늬의 위) → 그림 좌표 SVG 행렬. 스티커가 돈 만큼 돈다 */
+    artFrame: string;
   }[];
   /** 바닥 그림자(타원) */
   shadow: { cx: number; cy: number; rx: number; ry: number };
@@ -207,6 +228,8 @@ export interface PosterShapes {
       color: number | null;
       id?: number | undefined;
       mark?: Sticker["mark"];
+      /** 그림 큐브 무늬 자리(거울상) */
+      artFrame: string;
     }[];
   } | null;
 }
@@ -264,13 +287,23 @@ export function posterShapes(
     const o = at(-0.5, -0.5);
     const ux = at(0.5, -0.5);
     const vy = at(-0.5, 0.5);
+    // 그림 큐브 무늬 자리: 무늬의 오른쪽·아래(위의 반대)를 칸에 놓은 행렬(스티커가 돈 만큼 돈다)
+    const up = pictureUp(s.normal, s.twist ?? 0);
+    const right = pictureRight(s.normal, up);
+    const pic = (x: number, y: number) =>
+      project(cam, [
+        c[0] + (right[0] * x - up[0] * y) * look.size,
+        c[1] + (right[1] * x - up[1] * y) * look.size,
+        c[2] + (right[2] * x - up[2] * y) * look.size,
+      ]);
     return {
       normal: s.normal,
       points: pts(cam, roundedSquare(c, nv, look.size, look.radius, 3)),
       color: s.color,
       id: s.id,
       mark: s.mark ?? null,
-      frame: `matrix(${[ux[0] - o[0], ux[1] - o[1], vy[0] - o[0], vy[1] - o[1], o[0], o[1]].map((x) => x.toFixed(3)).join(" ")})`,
+      frame: svgFrame(o, ux, vy),
+      artFrame: svgFrame(pic(-0.5, -0.5), pic(0.5, -0.5), pic(-0.5, 0.5)),
     };
   });
   // 그림자: cube-view.ts와 같은 높이·크기의 둥근 판을 투영한 테두리 상자
@@ -327,7 +360,21 @@ function mirrorShapes(
   const cells = mirrorCells(back).map((c, i) => {
     const p = panels.find((q) => q.normal === c.panel);
     if (!p) throw new Error(`거울 판 없음: ${c.panel}`);
+    // 그림 큐브 무늬 자리(거울상: 무늬의 오른쪽·위를 판의 두 축에)
+    const ax = mirrorPictureAxes(c.panel, c.twist);
+    const size = MIRROR_STICKER * MIRROR_CELL;
+    const mid = cellPoint(p, c.u, c.v);
+    const pic = (x: number, y: number) => {
+      const a = (ax.right[0] * x - ax.up[0] * y) * size;
+      const b = (ax.right[1] * x - ax.up[1] * y) * size;
+      return project(cam, [
+        mid[0] + p.right[0] * a + p.up[0] * b,
+        mid[1] + p.right[1] * a + p.up[1] * b,
+        mid[2] + p.right[2] * a + p.up[2] * b,
+      ]);
+    };
     return {
+      artFrame: svgFrame(pic(-0.5, -0.5), pic(0.5, -0.5), pic(-0.5, 0.5)),
       normal: c.panel as Normal,
       points: pts(
         cam,

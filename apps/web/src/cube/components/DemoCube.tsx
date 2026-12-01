@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { type StickerMarks, stickersFromState } from "../bridge";
 import { algTokens } from "../learn/notation";
+import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
 import { type CubeView, loadCubeView } from "../view";
 import { CubePosterPair } from "./CubePosterPair";
@@ -88,6 +89,7 @@ export function DemoCube({
   const [failed, setFailed] = useState(false);
   /** 3D 장면을 만들었다(화면 시험이 3D 길을 확인하는 표시) */
   const [ready, setReady] = useState(false);
+  usePictureOnView(viewRef, ready);
   /**
    * 보이는 칸(frame). 「맞출 조각」 칸이 있으면(pre 1) 0번이 그 칸, 1번이 시작 상태(「들어갈 자리」), 그 뒤가 수마다.
    * 없으면 0번이 시작 상태

@@ -3,6 +3,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { PATTERN_INK, patternShape, type StickerPattern } from "../item-look";
+import { pictureRight, pictureUp, twistOf } from "../picture/geometry";
+import { type MarkArt, markArtOf, type PictureMark } from "../picture/mark";
 import {
   cubiePositions,
   inMove,
@@ -28,6 +30,7 @@ import {
   mirrorFrame,
   mirrorHitAt,
   mirrorPanels,
+  mirrorPictureAxes,
   rayPanel,
 } from "./mirror";
 import { cellOfPoint, type SwipeHit, swipeToMove } from "./swipe";
@@ -126,6 +129,13 @@ interface StickerSlot {
   mark: MarkTone | null;
   /** 스티커 정체(`Sticker.id`). 모르면 null */
   id: number | null;
+  /** 스티커가 돌아간 정도(`Sticker.twist`) */
+  twist: number;
+  /** 그림 큐브 무늬(그림 큐브가 아니거나 민무늬면 null)와 조각 안에서 무늬 판의 놓임(위가 무늬의 위) */
+  art: MarkArt | null;
+  artLocal: THREE.Matrix4;
+  /** 조각 안에서 무늬의 위(조각이 처음 방향일 때의 세계 방향). 거울 판이 지금 방향을 읽는다 */
+  artUp: THREE.Vector3;
 }
 
 interface Running {
@@ -266,6 +276,8 @@ interface Mirror {
   patterns: { key: StickerPattern; mesh: THREE.InstancedMesh }[];
   /** 칸 인스턴스 번호(판·u·v) */
   index: Map<string, number>;
+  /** 그림 큐브 무늬 판(무늬 그림마다 하나, 처음 필요할 때 만든다) */
+  pictures: Map<string, THREE.InstancedMesh>;
 }
 
 /** 거울 판 칸의 색은 큐브보다 조금 어둡게(비친 모습) */
@@ -325,6 +337,30 @@ function patternTexture(p: StickerPattern): THREE.CanvasTexture {
   return tex;
 }
 
+/** 그림 큐브 무늬 그림(투명 바탕, 칸 한 변 = 그림 한 변, 위가 무늬의 위) */
+function artTexture(art: MarkArt): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  g.scale(size, size);
+  g.lineJoin = "round";
+  for (const p of art.paths) {
+    const path = new Path2D(p.d);
+    g.fillStyle = p.fill;
+    g.fill(path);
+    if (p.stroke && p.strokeWidth) {
+      g.strokeStyle = p.stroke;
+      g.lineWidth = p.strokeWidth;
+      g.stroke(path);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function prefersReducedMotion(): MediaQueryList | null {
   if (typeof window === "undefined" || !window.matchMedia) return null;
   return window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -354,6 +390,12 @@ export class CubeView {
   private readonly frameMesh: THREE.InstancedMesh;
   /** 흑백 화면: 색 번호마다 무늬(없으면 끔). 무늬 판은 처음 켤 때 만든다 */
   private patterns: readonly (StickerPattern | null)[] | null = null;
+  private picture: PictureMark | null = null;
+  private readonly pictureMeshes = new Map<string, THREE.InstancedMesh>();
+  private readonly pictureMaterials = new Map<
+    string,
+    THREE.MeshBasicMaterial
+  >();
   private patternMeshes: { key: StickerPattern; mesh: THREE.InstancedMesh }[] =
     [];
   private readonly shadow: THREE.Mesh | null = null;
@@ -568,6 +610,10 @@ export class CubeView {
             color: null,
             mark: null,
             id: null,
+            twist: 0,
+            art: null,
+            artLocal: new THREE.Matrix4(),
+            artUp: new THREE.Vector3(),
           });
         }
       });
@@ -657,6 +703,7 @@ export class CubeView {
       s.color = null;
       s.mark = null;
       s.id = null;
+      s.twist = 0;
     }
     for (const s of stickers) {
       const i = this.slotIndex.get(slotKey(s.center, s.normal));
@@ -665,8 +712,10 @@ export class CubeView {
         slot.color = s.color;
         slot.mark = s.mark ?? null;
         slot.id = s.id ?? null;
+        slot.twist = s.twist ?? 0;
       }
     }
+    this.placeArts();
     this.cubies.forEach((_, i) => {
       this.writeCubie(i);
     });
@@ -709,6 +758,72 @@ export class CubeView {
    * 흑백 화면(아이템전, docs/47 9-7): 색 번호(면 번호)마다 붙일 무늬. null이면 끈다. 색은 `setOptions({ colors })`로 따로
    * 바꾼다(같은 회색). 무늬는 스티커 위에 조금 떠 있는 판이라 조각과 함께 돌고 거울 판에도 같은 무늬가 비친다
    */
+  /**
+   * 그림 큐브 무늬(docs/55, `picture/mark.ts`). 주면 스티커 정체마다 무늬를 스티커 위에 조금 띄워 그리고, 스티커가
+   * 돌아간 정도(`Sticker.twist`)만큼 돌린다. 무늬는 조각과 함께 돌고 거울 판에도 비친다. null이면 일반 큐브
+   */
+  setPicture(mark: PictureMark | null): void {
+    if (mark === this.picture) return;
+    this.picture = mark;
+    this.placeArts();
+    for (let i = 0; i < this.cubies.length; i++) this.writeCubie(i);
+    this.writeMirror();
+    this.invalidate();
+  }
+
+  /** 칸마다 무늬와 조각 안 놓임을 정한다(`setStickers` 직후라 조각은 모두 처음 방향이다) */
+  private placeArts(): void {
+    const zAxis = new THREE.Vector3();
+    const yAxis = new THREE.Vector3();
+    const xAxis = new THREE.Vector3();
+    for (const s of this.slots) {
+      const art =
+        this.picture && s.id !== null && s.color !== null
+          ? markArtOf(this.picture, this.n, s.id)
+          : null;
+      s.art = art;
+      if (!art) continue;
+      const up = pictureUp(s.normal, s.twist);
+      const right = pictureRight(s.normal, up);
+      zAxis.set(...normalVec(s.normal));
+      yAxis.set(...up);
+      xAxis.set(...right);
+      s.artUp.copy(yAxis);
+      s.artLocal.makeBasis(xAxis, yAxis, zAxis);
+      if (!this.pictureMeshes.has(art.key)) this.addPictureMesh(art);
+    }
+  }
+
+  private addPictureMesh(art: MarkArt): void {
+    const size = this.stickerless ? CUBIE - 0.06 : 0.8;
+    const geo = new THREE.PlaneGeometry(size, size);
+    geo.translate(0, 0, CUBIE / 2 + LIFT + 0.02);
+    const mat = this.pictureMaterial(art);
+    this.disposables.push(geo);
+    const mesh = new THREE.InstancedMesh(geo, mat, this.slots.length);
+    mesh.frustumCulled = false;
+    for (let i = 0; i < this.slots.length; i++) mesh.setMatrixAt(i, ZERO);
+    this.scene.add(mesh);
+    this.pictureMeshes.set(art.key, mesh);
+  }
+
+  /** 무늬 그림의 재질(3D 큐브와 거울 판이 함께 쓴다). 면이 뒤집혀 보이는 거울 판을 위해 양면 */
+  private pictureMaterial(art: MarkArt): THREE.MeshBasicMaterial {
+    const hit = this.pictureMaterials.get(art.key);
+    if (hit) return hit;
+    const tex = artTexture(art);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(tex, mat);
+    this.pictureMaterials.set(art.key, mat);
+    return mat;
+  }
+
   setPatterns(patterns: readonly (StickerPattern | null)[] | null): void {
     this.patterns = patterns;
     if (patterns && this.patternMeshes.length === 0) {
@@ -1166,6 +1281,8 @@ export class CubeView {
     this.mirror?.marks.dispose();
     for (const p of this.mirror?.patterns ?? []) p.mesh.dispose();
     for (const p of this.patternMeshes) p.mesh.dispose();
+    for (const mesh of this.pictureMeshes.values()) mesh.dispose();
+    for (const mesh of this.mirror?.pictures.values() ?? []) mesh.dispose();
     for (const d of this.disposables) d.dispose();
     this.envTexture?.dispose();
     this.renderer.dispose();
@@ -1230,9 +1347,17 @@ export class CubeView {
         for (const p of this.patternMeshes)
           p.mesh.setMatrixAt(si, p.key === want ? tmpM2 : ZERO);
       }
+      if (this.pictureMeshes.size > 0) {
+        const key = this.picture ? slot.art?.key : undefined;
+        if (key) tmpM2.multiplyMatrices(tmpM, slot.artLocal);
+        for (const [k, mesh] of this.pictureMeshes)
+          mesh.setMatrixAt(si, k === key ? tmpM2 : ZERO);
+      }
     }
     for (const p of this.patternMeshes)
       p.mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.pictureMeshes.values())
+      mesh.instanceMatrix.needsUpdate = true;
     this.body.instanceMatrix.needsUpdate = true;
     this.stickerMesh.instanceMatrix.needsUpdate = true;
     this.frameMesh.instanceMatrix.needsUpdate = true;
@@ -1569,7 +1694,24 @@ export class CubeView {
       markMat,
       patterns,
       index,
+      pictures: new Map(),
     };
+  }
+
+  /** 거울 판의 무늬 판(무늬 그림마다 하나). 없으면 만든다 */
+  private mirrorPicture(m: Mirror, art: MarkArt): THREE.InstancedMesh {
+    const hit = m.pictures.get(art.key);
+    if (hit) return hit;
+    const geo = new THREE.PlaneGeometry(0.86 * MIRROR_CELL, 0.86 * MIRROR_CELL);
+    this.disposables.push(geo);
+    const count = m.cells.count;
+    const mesh = new THREE.InstancedMesh(geo, this.pictureMaterial(art), count);
+    mesh.renderOrder = 3;
+    mesh.frustumCulled = false;
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, ZERO);
+    m.group.add(mesh);
+    m.pictures.set(art.key, mesh);
+    return mesh;
   }
 
   /** 지금 조각 자리에서 세계의 스티커(조각 중심·향하는 쪽·색·표시)를 읽는다 */
@@ -1589,11 +1731,15 @@ export class CubeView {
             ? `${nv.y > 0 ? "+" : "-"}y`
             : `${nv.z > 0 ? "+" : "-"}z`
       ) as Normal;
+      // 그림 큐브 무늬의 지금 방향(조각이 돈 만큼 돈 무늬의 위를 세계 자리 기준으로 다시 읽는다)
+      const up = s.art ? tmpV.copy(s.artUp).applyQuaternion(c.quat) : null;
       return {
         center: [c.pos.x + 0, c.pos.y + 0, c.pos.z + 0],
         normal,
         color: s.color,
         mark: s.mark,
+        ...(s.id === null ? {} : { id: s.id }),
+        ...(up ? { twist: twistOf(normal, [up.x, up.y, up.z]) } : {}),
       };
     });
   }
@@ -1629,8 +1775,41 @@ export class CubeView {
           p.mesh.setMatrixAt(k, tmpM.multiply(tmpM2));
         } else p.mesh.setMatrixAt(k, ZERO);
       }
+      // 그림 큐브 무늬: 판의 두 축에 놓은 무늬의 오른쪽·위(거울상)
+      const art =
+        this.picture && c.color !== null && c.id !== undefined
+          ? markArtOf(this.picture, this.n, c.id)
+          : null;
+      if (art) this.mirrorPicture(m, art);
+      for (const [key, mesh] of m.pictures) {
+        if (art && key === art.key) {
+          const ax = mirrorPictureAxes(c.panel, c.twist);
+          m.cells.getMatrixAt(k, tmpM);
+          tmpM2.set(
+            ax.right[0],
+            ax.up[0],
+            0,
+            0,
+            ax.right[1],
+            ax.up[1],
+            0,
+            0,
+            0,
+            0,
+            1,
+            0.003,
+            0,
+            0,
+            0,
+            1,
+          );
+          mesh.setMatrixAt(k, tmpM.multiply(tmpM2));
+        } else mesh.setMatrixAt(k, ZERO);
+      }
     }
     for (const p of m.patterns) p.mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of m.pictures.values())
+      mesh.instanceMatrix.needsUpdate = true;
     if (m.cells.instanceColor) m.cells.instanceColor.needsUpdate = true;
     if (m.marks.instanceColor) m.marks.instanceColor.needsUpdate = true;
     m.marks.instanceMatrix.needsUpdate = true;

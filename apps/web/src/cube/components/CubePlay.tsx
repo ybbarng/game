@@ -40,6 +40,7 @@ import {
   orientFromCenters,
 } from "../keys/key-colors";
 import { stickerAtHit } from "../learn/interact";
+import { usePictureOnView } from "../picture/context";
 import type { SolveInput } from "../records";
 import {
   type CubeSettings,
@@ -284,6 +285,9 @@ export function CubePlay({
   useEffect(() => {
     if (ready) viewRef.current?.setMirror(mirror);
   }, [mirror, ready]);
+
+  // 그림 큐브 무늬(그림 종류 혼자 맞추기·「센터 방향 맞추기」 강, docs/55)
+  const picture = usePictureOnView(viewRef, ready);
 
   useEffect(() => setKeymap(loadKeymap()), []);
   useEffect(() => {
@@ -587,6 +591,7 @@ export function CubePlay({
                 ref={canvasRef}
                 data-cube-canvas
                 data-cube-ready={ready ? "" : undefined}
+                data-picture-mark={picture?.id}
                 className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
               />
             )}

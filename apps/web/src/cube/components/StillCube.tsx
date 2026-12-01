@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { type StickerMarks, stickersFromState } from "../bridge";
 import { stickerAtHit } from "../learn/interact";
+import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
 import { type CubeView, loadCubeView } from "../view";
 import { CubePosterPair } from "./CubePosterPair";
@@ -57,6 +58,7 @@ export function StillCube({
   useEffect(() => {
     if (ready) viewRef.current?.setMirror(mirror);
   }, [mirror, ready]);
+  usePictureOnView(viewRef, ready);
 
   useEffect(() => {
     const canvas = canvasRef.current;
