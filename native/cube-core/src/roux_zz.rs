@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::human::{
-    apply_match, coords_of, f2l_ok, facelets_first, finish, read_cubie, top_oriented, white_down,
-    HumanSolve, Solve, SolveError, StageName, Tracked, R,
+    apply_match, coords_of, f2l_ok, facelets_first, finish, read_cubie, top_corners_permuted,
+    top_oriented, white_down, HumanSolve, Solve, SolveError, StageName, Tracked, R,
 };
 use crate::human_data;
 use crate::notation::parse_moves;
@@ -448,7 +448,7 @@ fn blocks_ok(t: &Solve) -> bool {
     pieces_home(t, &all).unwrap_or(false)
 }
 
-/// CMLL(2단계): 위 코너 방향(공식 7가지) → 자리(2가지). 두 블록을 지킨다
+/// CMLL(2단계, 루 CMLL 강): 위 코너 방향(2단계 코너 공식 7가지) → 자리(A퍼뮤·Y퍼뮤). 두 블록을 지킨다
 fn cmll(s: &mut Solve) -> R<()> {
     apply_match(
         s,
@@ -458,7 +458,7 @@ fn cmll(s: &mut Solve) -> R<()> {
     )?;
     apply_match(
         s,
-        human_data::CPLL,
+        human_data::ROUX_CMLL_CP,
         &|t| {
             blocks_ok(t)
                 && t.cubie().is_ok_and(|cb| {
@@ -601,7 +601,8 @@ fn eo_line_spec(t: &Solve) -> R<Spec> {
     })
 }
 
-/// 3×3 ZZ(사이트 `solveZZ(state, { first })`): EO라인 → 왼쪽 블록 → 오른쪽 블록(R·U·L만) → 윗면(코너 7) → PLL
+/// 3×3 ZZ(사이트 `solveZZ(state, { first })`): EO라인 → 왼쪽 블록 → 오른쪽 블록(R·U·L만) → 노란 면(코너 7) →
+/// 코너 자리(T·Y퍼뮤) → 엣지 자리(Ua·Ub·H·Z퍼뮤). 마지막 층은 ZZ 강처럼 2단계 공식이다
 pub fn solve_zz(state: &State, first: usize) -> R<HumanSolve> {
     let mut s = Solve::new(3, facelets_first(3, state, first), None);
     white_down(&mut s)?;
@@ -631,10 +632,19 @@ pub fn solve_zz(state: &State, first: usize) -> R<HumanSolve> {
         &|t| f2l_ok(t) && top_oriented(&t.rel(), 3),
         false,
     )?;
-    s.stage(StageName::Oll);
-    let pll: Vec<&str> = human_data::PLL.iter().map(|(_, alg)| *alg).collect();
-    apply_match(&mut s, &pll, &|t| t.is_solved(), true)?;
-    s.stage(StageName::Pll);
+    s.stage(StageName::Co);
+    apply_match(
+        &mut s,
+        human_data::CPLL,
+        &|t| {
+            let rel = t.rel();
+            f2l_ok(t) && top_oriented(&rel, 3) && top_corners_permuted(&rel, 3)
+        },
+        false,
+    )?;
+    s.stage(StageName::Cp);
+    apply_match(&mut s, human_data::EPLL, &|t| t.is_solved(), true)?;
+    s.stage(StageName::Ep);
     finish(&s)
 }
 

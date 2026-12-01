@@ -50,9 +50,10 @@ pub enum StageName {
     LlEdges,
     LlCornerPlace,
     LlCornerTwist,
-    // 2×2 초보자(배우지 않는 방식)
+    // 2×2 초보자(배우지 않는 방식), ZZ 마지막 층(노란 면 → 코너 자리 → 엣지 자리)
     Co,
     Cp,
+    Ep,
     // 4×4~7×7 축소법
     CentersUd,
     CentersRest,
@@ -97,6 +98,7 @@ impl StageName {
             StageName::LlCornerTwist => "ll-corner-twist",
             StageName::Co => "co",
             StageName::Cp => "cp",
+            StageName::Ep => "ep",
             StageName::CentersUd => "centers-ud",
             StageName::YauCenters => "yau-centers",
             StageName::YauCross3 => "yau-cross3",
@@ -137,6 +139,7 @@ impl StageName {
             StageName::LlCornerTwist => "코너 방향",
             StageName::Co => "노란 면",
             StageName::Cp => "위 코너 자리",
+            StageName::Ep => "위 엣지 자리",
             StageName::CentersUd => "흰·노랑 센터",
             StageName::YauCenters => "흰·노랑 센터",
             StageName::YauCross3 => "흰 십자 셋",
@@ -764,6 +767,14 @@ pub(crate) fn top_oriented(rel: &[u8], n: usize) -> bool {
     rel[..n * n].iter().all(|&c| c == 0)
 }
 
+/// 옆면 네 개 모두 윗줄 양 끝 코너 색이 같은가(위 코너끼리 자리가 맞음, 사이트 `topCornersPermuted`)
+pub(crate) fn top_corners_permuted(rel: &[u8], n: usize) -> bool {
+    let nn = n * n;
+    [1usize, 2, 4, 5]
+        .iter()
+        .all(|&face| rel[face * nn] == rel[face * nn + n - 1])
+}
+
 fn reached(s: &Solve, goal: &dyn Fn(&Solve) -> bool, post_auf: bool) -> Option<usize> {
     if !post_auf {
         return goal(s).then_some(0);
@@ -997,7 +1008,7 @@ fn last_layer2(s: &mut Solve) -> R<()> {
         false,
     )?;
     s.stage(StageName::Oll);
-    apply_match(s, human_data::CPLL, &|t| t.is_solved(), true)?;
+    apply_match(s, human_data::CPLL_2X2, &|t| t.is_solved(), true)?;
     s.stage(StageName::Pll);
     Ok(())
 }

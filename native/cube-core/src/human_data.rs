@@ -5,17 +5,17 @@
 /// 2단계 OLL 첫째: 노란 십자
 pub const EO_2LOOK: &[&str] = &[
     "F R U R' U' F'",
-    "f R U R' U' f'",
+    "F U R U' R' F'",
     "F R U R' U' F' f R U R' U' f'",
 ];
 
-/// 2단계 OLL 둘째: 꼭짓점 방향 7
+/// 2단계 OLL 둘째: 꼭짓점 방향 7(ZZ 노란 면·루 CMLL 방향도)
 pub const OCLL: &[&str] = &[
     "R U R' U R U2 R'",
     "R U2 R' U' R U' R'",
-    "R U R' U R U' R' U R U2 R'",
+    "R U2 R' U' R U R' U' R U' R'",
     "R U2 R2 U' R2 U' R2 U2 R",
-    "R2 D R' U2 R D' R' U2 R'",
+    "R2 D' R U2 R' D R U2 R",
     "r U R' U' r' F R F'",
     "F' r U R' U' r' F R",
 ];
@@ -31,16 +31,28 @@ pub const OCLL_2X2: &[&str] = &[
     "F R' F' R U R U' R'",
 ];
 
-/// 2단계 PLL 첫째·2×2 윗층: 꼭짓점 자리
+/// 2단계 PLL 첫째: 꼭짓점 자리(ZZ 코너 자리도)
 pub const CPLL: &[&str] = &[
+    "R U R' U' R' F R2 U' R' U' R U R' F'",
+    "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+];
+
+/// 2×2 윗층: 꼭짓점 자리
+pub const CPLL_2X2: &[&str] = &[
     "R' F R' B2 R F' R' B2 R2",
     "F R U' R' U' R U R' F' R U R' U' R' F R F'",
 ];
 
-/// 2단계 PLL 둘째: 모서리 자리
+/// 루 CMLL 둘째: 위 코너 자리
+pub const ROUX_CMLL_CP: &[&str] = &[
+    "R' F R' B2 R F' R' B2 R2",
+    "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+];
+
+/// 2단계 PLL 둘째: 모서리 자리(ZZ 엣지 자리도)
 pub const EPLL: &[&str] = &[
-    "R U' R U R U R U' R' U' R2",
-    "R2 U R U R' U' R' U' R' U R'",
+    "M2 U M U2 M' U M2",
+    "M2 U' M U2 M' U' M2",
     "M2 U M2 U2 M2 U M2",
     "M' U M2 U M2 U M' U2 M2",
 ];
