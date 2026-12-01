@@ -1,5 +1,5 @@
 // 3×3 「공식 하나로 맞추기」의 경우별 정해진 길(docs/56). 트위스트(R U R' U')와 역트위스트(U R U' R'), 그 거울(왼손),
-// 그리고 쥐는 방향만 바꾼 꼴로 모든 단계를 맞춘다. 단계 차례는 기준 영상(굿맨의 큐브 이야기 「트위스트 하나로 맞추기」)
+// 그리고 쥐는 방향만 바꾼 꼴로 모든 단계를 맞춘다. 예외는 노란 십자 하나로, 트위스트를 F·F' 한 쌍으로 감싼다. 단계 차례는 기준 영상(굿맨의 큐브 이야기 「트위스트 하나로 맞추기」)
 // 차례 그대로다: 흰 십자 → 첫 층 코너 → 둘째 층 엣지 → 노란 십자 → 위 엣지 위치 → 위 코너 방향 → 위 코너 위치.
 //
 // 공식 출처(docs/56 7절): 영상의 설명란·타임라인(공개 글)에서 단계 차례와 이름만 확인했다. 영상 속 공식은 글로 얻지
@@ -36,10 +36,10 @@ export const SECOND_RIGHT = RIGHT;
 /** 둘째 층 왼쪽으로 넣기(그 면을 오른쪽으로 쥐고): 돌려 쥔 왼손 역트위스트 + 역트위스트(처음 맞추기와 같은 수) */
 export const SECOND_LEFT = FROM_RIGHT;
 /**
- * 노란 십자: 트위스트 · 뒷면을 위로 쥔 트위스트 · 왼손 역트위스트를 돌려 쥔 꼴 · 둘째 덩어리 되돌림 · 첫 덩어리 되돌림
- * (역트위스트). 덩어리 둘로 흐트러뜨리고, 가운데 덩어리로 바꾸고, 앞 둘을 거꾸로 되돌린다. 아래 두 층은 그대로
+ * 노란 십자: F로 흐트러뜨리고, 트위스트로 바꾸고, F'로 되돌린다. 아래 두 층은 그대로. 이 해법에서 트위스트 덩어리가
+ * 아닌 수(F·F' 한 쌍으로 감싸기)가 드는 유일한 공식이다(2026-12-01 HQ 결정, 트위스트만으로는 20수라 docs/56 7-5)
  */
-export const EDGE_FLIP = "R U R' U' R B R' B' U' F' U F B R B' R' U R U' R'";
+export const EDGE_FLIP = `F ${TWIST} F'`;
 /**
  * 위 엣지 위치: 트위스트 · 왼손 트위스트 · 역트위스트 · 왼손 역트위스트. 앞 엣지 블럭은 그대로, 오른쪽 → 뒤 → 왼쪽
  * → 오른쪽으로 셋을 돌린다(위에서 보아 반시계). 코너 블럭과 아래 두 층은 그대로
@@ -116,6 +116,27 @@ export function twistChunks(alg: string): string[] | null {
     out.push(chunk);
   }
   return out;
+}
+
+/** 공식의 짜임: 트위스트 덩어리만이거나, 한 수 X와 그 거꾸로 X'로 트위스트 덩어리를 감싼 꼴(`wrap`) */
+export interface TwistFormula {
+  wrap?: string;
+  chunks: string[];
+}
+
+/**
+ * 공식이 이 해법의 공식인지(트위스트 덩어리만, 또는 F·F' 같은 한 수 한 쌍으로 덩어리를 감싼 꼴). 아니면 null. 감싸기는
+ * 노란 십자 하나만 쓴다(시험이 본다)
+ */
+export function twistFormula(alg: string): TwistFormula | null {
+  const plain = twistChunks(alg);
+  if (plain) return { chunks: plain };
+  const m = alg.trim().split(/\s+/).filter(Boolean);
+  const first = m[0] ?? "";
+  const last = m[m.length - 1] ?? "";
+  if (!/^[URFDLB]$/.test(first) || last !== `${first}'`) return null;
+  const inner = twistChunks(m.slice(1, -1).join(" "));
+  return inner ? { wrap: first, chunks: inner } : null;
 }
 
 // ── 단계와 경우 ───────────────────────────────────────
@@ -267,7 +288,7 @@ export const ONE_ALG_STAGES: OneAlgStage[] = [
       {
         id: "ell",
         shape: "위를 보는 노란 엣지 둘이 꺾여 이어짐(ㄱ자)",
-        hold: "윗면을 돌려 노란 엣지 둘을 앞과 오른쪽으로",
+        hold: "윗면을 돌려 노란 엣지 둘을 뒤와 왼쪽으로",
         alg: EDGE_FLIP,
         times: 1,
         next: ["line"],
@@ -656,7 +677,7 @@ function eoNext(s: PuzzleState): OneAlgStep | null {
   return step(
     "eo",
     "ell",
-    firstTurn(s, U4, (t) => hasUp(t, "F", "R")),
+    firstTurn(s, U4, (t) => hasUp(t, "B", "L")),
   );
 }
 

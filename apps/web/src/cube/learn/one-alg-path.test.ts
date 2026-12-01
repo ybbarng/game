@@ -34,6 +34,7 @@ import {
   SECOND_RIGHT,
   TWIST,
   twistChunks,
+  twistFormula,
   twistKind,
 } from "./one-alg-path";
 
@@ -182,13 +183,33 @@ describe("공식은 트위스트 덩어리로만", () => {
     expect(twistChunks("R U R' U' R")).toBe(null);
   });
 
-  it("모든 단계의 모든 경우 공식이 트위스트 덩어리로 나뉜다(흰 십자는 공식 없이 처음 맞추기 규칙)", () => {
+  it("한 수 한 쌍으로 감싸기는 같은 면의 바로·거꾸로 한 쌍이 트위스트 덩어리를 감쌀 때만 받는다", () => {
+    expect(twistFormula("F R U R' U' F'")).toEqual({
+      wrap: "F",
+      chunks: [TWIST],
+    });
+    for (const bad of [
+      "F R U R' U' F", // 되돌리지 않음
+      "F R U R' U' R'", // 다른 면으로 닫음
+      "F2 R U R' U' F2", // 반 바퀴
+      "F R U R F'", // 가운데가 덩어리가 아님
+      "F F'", // 가운데가 빔
+    ])
+      expect(twistFormula(bad), bad).toBe(null);
+  });
+
+  it("모든 단계의 모든 경우 공식이 트위스트 덩어리로 나뉘고, 감싸기(F·F')는 노란 십자 하나뿐이다(흰 십자는 공식 없이 처음 맞추기 규칙)", () => {
     const bad: string[] = [];
+    const wrapped = new Set<string>();
     for (const st of STAGES_WITH_FORMULA)
-      for (const c of st.cases)
-        if (c.alg && !twistChunks(c.alg))
-          bad.push(`${st.id} ${c.id}: ${c.alg}`);
+      for (const c of st.cases) {
+        if (!c.alg) continue;
+        const f = twistFormula(c.alg);
+        if (!f) bad.push(`${st.id} ${c.id}: ${c.alg}`);
+        else if (f.wrap) wrapped.add(`${st.id} ${f.wrap}`);
+      }
     expect(bad).toEqual([]);
+    expect([...wrapped]).toEqual(["eo F"]);
     expect(
       ONE_ALG_STAGES.filter((st) => st.noFormula).map((st) => st.id),
     ).toEqual(["cross"]);
@@ -201,7 +222,7 @@ describe("공식은 트위스트 덩어리로만", () => {
         if (id === "cross") continue;
         for (const st of runs[id]) {
           if (st.alg)
-            expect(twistChunks(st.alg), `${id} ${st.alg}`).not.toBe(null);
+            expect(twistFormula(st.alg), `${id} ${st.alg}`).not.toBe(null);
           for (const m of st.hold.split(" ").filter(Boolean))
             expect(m, `${id} 쥐기 ${st.hold}`).toMatch(/^[yUD]['2]?$/);
         }
@@ -209,7 +230,7 @@ describe("공식은 트위스트 덩어리로만", () => {
     }
   });
 
-  it("공식마다 덩어리 짜임: 엣지 위치는 [트위스트, 왼손 트위스트], 코너 위치는 [트위스트, 뒷면 위 왼손 역트위스트], 노란 십자는 앞 둘로 감싼 꼴", () => {
+  it("공식마다 덩어리 짜임: 엣지 위치는 [트위스트, 왼손 트위스트], 코너 위치는 [트위스트, 뒷면 위 왼손 역트위스트], 노란 십자는 트위스트를 F·F'로 감싼 꼴", () => {
     expect(twistChunks(EDGE_CYCLE)).toEqual([
       TWIST,
       LEFT_TWIST,
@@ -222,13 +243,8 @@ describe("공식은 트위스트 덩어리로만", () => {
       BACK_TWIST,
       "L' B' L B",
     ]);
-    expect(twistChunks(EDGE_FLIP)).toEqual([
-      TWIST,
-      "R B R' B'",
-      LEFT_BACK_TWIST.replace(/L/g, "F"),
-      "B R B' R'",
-      BACK_TWIST,
-    ]);
+    expect(EDGE_FLIP).toBe("F R U R' U' F'");
+    expect(twistFormula(EDGE_FLIP)).toEqual({ wrap: "F", chunks: [TWIST] });
     // 둘째 층은 처음 맞추기와 같은 수: 역트위스트 + 돌려 쥔 왼손 역트위스트
     expect(SECOND_RIGHT).toBe(RIGHT);
     expect(SECOND_LEFT).toBe(FROM_RIGHT);
@@ -262,12 +278,12 @@ describe("무작위 섞기를 규칙만으로 끝까지", () => {
     expect(missing).toEqual([]);
   });
 
-  it("평균 수(면 돌리기, 큐브 전체 돌리기 빼고)를 잰다: 섞기 50개 평균 214수", () => {
+  it("평균 수(면 돌리기, 큐브 전체 돌리기 빼고)를 잰다: 섞기 50개 평균 195수", () => {
     let total = 0;
     for (let seed = 1; seed <= 50; seed++)
       total += solveByRules(stateForRule("random-cross", seed)).moves;
     // docs/56 7절에 적은 값(카드에는 보이지 않는다). 규칙·공식을 바꾸면 다시 재서 문서와 함께 고친다
-    expect(Math.round(total / 50)).toBe(214);
+    expect(Math.round(total / 50)).toBe(195);
   });
 
   it("단계마다 연습 섞기도 규칙대로 그 단계를 끝낸다", () => {
@@ -461,7 +477,7 @@ describe("공식이 조각을 옮기는 법(강 글이 말할 것)", () => {
     }
   });
 
-  it("노란 십자 공식은 위 층만 바꾸고, ㄱ자를 앞·오른쪽에 두면 가로 한 줄, 가로 한 줄이면 십자가 된다", () => {
+  it("노란 십자 공식은 위 층만 바꾸고, ㄱ자를 뒤·왼쪽에 두면 가로 한 줄, 가로 한 줄이면 십자가 된다", () => {
     const one = play(yellowUp(), EDGE_FLIP);
     expect(goalMet(3, one, "f2l")).toBe(true);
     // 거꾸로 쳐서 그 모양을 만든 뒤 공식 한 번
@@ -474,7 +490,7 @@ describe("공식이 조각을 옮기는 법(강 글이 말할 것)", () => {
     const line = play(yellowUp(), back(EDGE_FLIP));
     expect(edgesUp(line).sort()).toEqual(["L", "R"]);
     const ell = play(line, back(EDGE_FLIP));
-    expect(edgesUp(ell).sort()).toEqual(["F", "R"]);
+    expect(edgesUp(ell).sort()).toEqual(["B", "L"]);
   });
 
   it("위 엣지 위치 공식 한 번: 앞 엣지 블럭은 그대로, 오른쪽 → 뒤 → 왼쪽 → 오른쪽, 코너 블럭은 그대로", () => {
