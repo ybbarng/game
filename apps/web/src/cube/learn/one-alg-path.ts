@@ -768,3 +768,130 @@ export function runOneAlgStage(
 
 /** 한 걸음을 수 하나의 문자열로 */
 export const oneAlgMoves = (st: OneAlgStep) => join(st.hold, st.alg);
+
+// ── 쥐는 기준(그림의 노란 고리, docs/47 16-33 「쥐는 기준은 자리 또는 조각」) ──────────
+
+const EDGE_SLOTS: readonly (readonly number[])[] = [
+  [5, 10],
+  [7, 19],
+  [3, 37],
+  [1, 46],
+  [32, 16],
+  [28, 25],
+  [30, 43],
+  [34, 52],
+  [23, 12],
+  [21, 41],
+  [50, 39],
+  [48, 14],
+];
+
+/** 면 글자들이 만나는 자리의 스티커 번호(엣지·코너) */
+function slotByFaces(faces: string): readonly number[] {
+  const want = [...faces].sort().join("");
+  const slot = [...EDGE_SLOTS, ...CORNER_SLOTS].find(
+    (sl) =>
+      sl
+        .map((i) => faceOf(i))
+        .sort()
+        .join("") === want,
+  );
+  if (!slot) throw new Error(`자리 없음: ${faces}`);
+  return slot;
+}
+const colorsAt = (s: PuzzleState, faces: string) => {
+  const col = faceColors(3, s);
+  return slotByFaces(faces).map((i) => col[i] as number);
+};
+/** 색 묶음의 조각이 지금 든 자리 이름(면 글자) */
+function placeOf(s: PuzzleState, colors: readonly number[]): string {
+  const col = faceColors(3, s);
+  const want = [...colors].sort().join();
+  const slot = [...EDGE_SLOTS, ...CORNER_SLOTS].find(
+    (sl) =>
+      sl
+        .map((i) => col[i] as number)
+        .sort()
+        .join() === want,
+  );
+  if (!slot) throw new Error(`조각 없음: ${colors.join()}`);
+  return slot.map((i) => faceOf(i)).join("");
+}
+
+/**
+ * 쥔 모습에서 기준으로 보는 자리(면 글자). `slot`이면 조각이 아니라 그 자리(넣을 자리), `centers`면 조각과 함께 그
+ * 조각 색의 센터(흰색·노란색 말고). 강 글이 「○○가 △△에 오게 쥐어요」라고 하는 것과 같다
+ */
+const GRIP_AT: Record<
+  string,
+  { places: string[]; centers?: boolean; slot?: boolean }
+> = {
+  // 첫 층 코너: 넣을 자리를 앞-오른쪽 아래로(자리). 아래 층 다른 자리에 잘못 든 블럭은 그 블럭을(조각)
+  "corners/up-right": { places: ["DFR"], slot: true },
+  "corners/up-top": { places: ["DFR"], slot: true },
+  "corners/up-front": { places: ["DFR"], slot: true },
+  "corners/slot-right": { places: ["DFR"], slot: true },
+  "corners/slot-front": { places: ["DFR"], slot: true },
+  "corners/stuck": { places: ["DFR"] },
+  // 둘째 층: 엣지 블럭이 옆 색 센터 위에 있는 면을 앞(오른쪽 넣기)이나 오른쪽(왼쪽 넣기)으로(조각과 두 색 센터)
+  "second/front": { places: ["UF"], centers: true },
+  "second/left": { places: ["UR"], centers: true },
+  "second/stuck": { places: ["FR"] },
+  "eo/line": { places: ["UL", "UR"] },
+  "eo/ell": { places: ["UB", "UL"] },
+  "ep/one-back": { places: ["UF"] },
+  "ep/one-left": { places: ["UF"] },
+  // 위 코너 방향: 노란색이 아래를 보지 않는 코너 블럭을 앞-오른쪽 아래로(조각)
+  "twist/right": { places: ["DFR"] },
+  "twist/front": { places: ["DFR"] },
+  "place/one-back": { places: ["UFR"] },
+  "place/one-left": { places: ["UFR"] },
+};
+
+/**
+ * 그 단계 다음 한 걸음의 쥐는 기준이 지금(쥐기 전) 보이는 자리 이름. 기준이 자리면 「@」를 붙인다(`focus.ts`).
+ * 쥐는 기준이 없는 걸음(노란 십자 점, 윗면만 돌리기, 하나도 안 맞는 모양)은 빈 목록
+ */
+export function oneAlgGrip(stage: OneAlgStageId, s: PuzzleState): string[] {
+  const st = NEXT[stage](s);
+  if (!st) return [];
+  const held = play(s, st.hold);
+  const at = GRIP_AT[`${stage}/${st.caseId}`];
+  if (!at) return [];
+  const col = faceColors(3, s);
+  const heldCol = faceColors(3, held);
+  const out: string[] = [];
+  for (const p of at.places) {
+    if (at.slot) {
+      // 자리: 쥔 모습에서 그 자리를 둘러싼 센터 색들이 지금(쥐기 전) 보는 면
+      out.push(
+        `@${[...p].map((f) => centerOf(col, center(heldCol, f as Face))).join("")}`,
+      );
+      continue;
+    }
+    const colors = colorsAt(held, p);
+    out.push(placeOf(s, colors));
+    if (at.centers)
+      for (const c of colors)
+        if (c !== WHITE && c !== YELLOW) out.push(centerOf(col, c));
+  }
+  return out;
+}
+
+/**
+ * 쥐는 기준이 자리인 걸음(첫 층 코너)의 맞출 조각: 그 자리가 제자리인 조각이 지금 든 자리 이름. 쥐는 법 차례 「맞출
+ * 조각 → 들어갈 자리 → 쥐기 → 옮겨 넣기」의 첫째. 기준이 조각인 걸음은 빈 목록
+ */
+export function oneAlgPick(stage: OneAlgStageId, s: PuzzleState): string[] {
+  const st = NEXT[stage](s);
+  if (!st) return [];
+  const at = GRIP_AT[`${stage}/${st.caseId}`];
+  if (!at?.slot) return [];
+  const heldCol = faceColors(3, play(s, st.hold));
+  return at.places.map((p) =>
+    placeOf(
+      s,
+      [...p].map((f) => center(heldCol, f as Face)),
+    ),
+  );
+}
