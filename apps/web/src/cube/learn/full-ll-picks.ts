@@ -340,16 +340,6 @@ export const LL_PICKS: LlPick[] = [
     ],
   },
   {
-    id: "pll-gb",
-    lesson: "pll-g",
-    picture: "R' U' R U D' R2 U R' U R U' R U' R2 D",
-    cubeSkills: "(F' U' F) (R2 u R' U) (R U' R u') R2'",
-    alg: "F' U' F R2 u R' U R U' R u' R2",
-    reason: "cubeskills",
-    why: "어느 쪽도 앞에서 배운 덩어리로 나뉘지 않아 CubeSkills 제안을 골랐어요. 지금 대표 공식(R' U' R U D' R2 U R' U R U' R U' R2 D)은 대안으로 남겨요.",
-    chunks: [c("F' U' F"), c("R2 u R' U"), c("R U' R u'"), c("R2")],
-  },
-  {
     id: "pll-gc",
     lesson: "pll-g",
     picture: "R2 U' R U' R U R' U R2 U D' R U' R' D",
@@ -381,6 +371,24 @@ export const LL_PICKS: LlPick[] = [
       c("R2 U' R U'"),
       c("R' U R' U"),
       c("R2"),
+    ],
+  },
+  // Gb는 바로 앞 Gd와 짝으로 가르치려고 Gd 뒤에 둔다(Gc가 Ga 뒤에 오는 것과 같은 까닭)
+  {
+    id: "pll-gb",
+    lesson: "pll-g",
+    picture: "R' U' R U D' R2 U R' U R U' R U' R2 D",
+    cubeSkills: "(F' U' F) (R2 u R' U) (R U' R u') R2'",
+    alg: "D R' U' R U D' R2 U R' U R U' R U' R2",
+    reason: "chunks",
+    why: "바로 앞 Gd퍼뮤의 고른 공식을 수마다 '를 붙이고 뗀 것이라 짝으로 외워요(R2는 그대로). 지금 대표 공식은 이 공식의 맨 앞 D를 맨 뒤로 옮긴 꼴이라 대안으로 남겨요. CubeSkills 제안(F' U' F R2 u R' U R U' R u' R2)은 앞에서 배운 것으로 나뉘지 않아요.",
+    chunks: [
+      c("D", part("pll-gd", "flip")),
+      c("R' U' R U", part("pll-gd", "flip")),
+      c("D'", part("pll-gd", "flip")),
+      c("R2 U R' U", part("pll-gd", "flip")),
+      c("R U' R U'", part("pll-gd", "flip")),
+      c("R2", part("pll-gd", "flip")),
     ],
   },
   // ── OLL: 엣지가 다 위를 볼 때(2단계 노란 면 일곱) ──
@@ -1137,9 +1145,9 @@ export const LL_HOLDS: Record<string, LlHold> = {
     "",
   ),
   "pll-gb": h(
-    "U",
-    "헤드라이트가 한 옆면에 있고, 헤드라이트를 뒤에 두면 앞면 윗줄 오른쪽 두 스티커가 같은 색이에요.",
-    "헤드라이트를 뒤에 두고 쥐어요.",
+    "",
+    "헤드라이트가 한 옆면에 있고, 헤드라이트를 왼쪽에 두면 오른쪽 면 윗줄의 뒷면 쪽 두 스티커가 같은 색이에요.",
+    "헤드라이트를 왼쪽에 두고 쥐어요.",
     "",
   ),
   "pll-gc": h(

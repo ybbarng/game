@@ -8,6 +8,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { pairClaimErrors, pairClaims } from "./__test__/ll-pairs";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
 import { goalMet } from "./judge";
 import { CFOP_INTRO } from "./lessons-cfop";
@@ -230,6 +231,34 @@ describe("PLL 강: 공식 짜임 글", () => {
 
   it("Gc퍼뮤는 Ga퍼뮤의 수마다 '를 붙이고 뗀 공식이다", () => {
     expect(alg("pll-gc")).toBe(tok(alg("pll-ga")).map(flip).join(" "));
+  });
+
+  it("Gb퍼뮤는 Gd퍼뮤의 수마다 '를 붙이고 뗀 공식이고, G 강에서 Gd퍼뮤 바로 뒤에 온다", () => {
+    expect(alg("pll-gb")).toBe(tok(alg("pll-gd")).map(flip).join(" "));
+    expect(llGroup("pll-g")?.caseIds).toEqual([
+      "pll-ga",
+      "pll-gc",
+      "pll-gd",
+      "pll-gb",
+    ]);
+  });
+
+  it("G 넷은 모두 헤드라이트를 왼쪽에 두고 쥔다", () => {
+    for (const id of ["pll-ga", "pll-gb", "pll-gc", "pll-gd"])
+      expect(pllCase(id).grip, id).toBe("헤드라이트를 왼쪽에 두고 쥐어요.");
+  });
+
+  it("덩어리 글이 말하는 흐트러진 짝(앞-오른쪽 등)이 엔진 상태와 같다", () => {
+    let checked = 0;
+    for (const c of PLLS) {
+      let s = held(c);
+      for (const k of pllChunks(c)) {
+        s = play(k.moves, s);
+        expect(pairClaimErrors(k.says, s), `${c.id} ${k.moves}`).toEqual([]);
+        checked += pairClaims(k.says).length;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it("Aa퍼뮤는 2×2 처음 맞추기의 위 층 코너 바꾸기를 큐브를 x로 굴려 친 것과 같은 일을 한다", () => {
