@@ -72,6 +72,13 @@ describe("ZZ·페트루스 판정", () => {
     expect(met("R U", "petrus-223")).toBe(true);
     expect(met("F", "petrus-223")).toBe(false);
   });
+
+  it("페트루스 아래 두 층은 지금 쥔 방향의 윗면에 닿지 않는 조각 모두(바닥 색은 안 봄)", () => {
+    expect(met("U R U' R' U2", "petrus-f2l")).toBe(false);
+    expect(met("U2", "petrus-f2l")).toBe(true);
+    // 흰 면을 아래로 돌려 쥔 F2L(바닥 흰색)도 지금 윗면 기준으로 본다
+    expect(met("z2 U", "petrus-f2l")).toBe(true);
+  });
 });
 
 describe("야우 판정", () => {
