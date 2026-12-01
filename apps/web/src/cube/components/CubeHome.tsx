@@ -17,8 +17,10 @@ import {
   METHODS_TITLE,
 } from "../nav/learn-names";
 import type { NextKind, NextStep } from "../nav/next-step";
+import { kindFor, setCurrentKind, useCurrentKind } from "../picture/kind";
 import { loadRecords } from "../records";
 import { CubeHero } from "./CubeHero";
+import { KindPicker } from "./KindPicker";
 import { SizePicker } from "./SizePicker";
 import "@/cube/components/cube-fx.css";
 
@@ -152,6 +154,7 @@ function useNextStep(): NextStep | null {
 export function CubeHome() {
   const next = useNextStep();
   const size = useCurrentSize();
+  const kind = useCurrentKind();
   return (
     <main
       data-game="cube"
@@ -164,13 +167,20 @@ export function CubeHome() {
           <CubeHero />
           <h1 className="mt-1 font-bold text-2xl">큐브 맞추기</h1>
           {/* 지금 크기(docs/47 16-28): 하는 화면이 이 크기로 열린다. 위 큐브 연출도 이 크기 */}
-          <SizePicker
-            attr="data-cube-home-size"
-            sizes={ALL_SIZES}
-            value={size}
-            onPick={setCurrentSize}
-            className="mt-2"
-          />
+          {/* 종류(docs/47 16-50): 3×3일 때만 일반·그림 칩이 크기 옆에 붙는다 */}
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+            <SizePicker
+              attr="data-cube-home-size"
+              sizes={ALL_SIZES}
+              value={size}
+              onPick={setCurrentSize}
+            />
+            <KindPicker
+              n={size}
+              value={kindFor(size, kind)}
+              onPick={setCurrentKind}
+            />
+          </div>
         </div>
         <section className="flex flex-col gap-1.5" data-cube-next-section>
           <h2 className="px-1 font-semibold text-white/50 text-xs">
