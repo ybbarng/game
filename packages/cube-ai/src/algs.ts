@@ -70,10 +70,104 @@ export const EPLL: readonly string[] = [
 ];
 
 /**
- * OLL 57가지(번호 차례). 번호와 공식은 널리 쓰는 표준 표(SpeedSolving 위키 「OLL」 쪽의
- * 1~57번 대표 공식)를 따른다. 맞는지는 시험이 확인한다.
+ * OLL 57가지(번호 차례). 번호는 널리 쓰는 표준 표(SpeedSolving 위키 「OLL」 쪽)를 따르고, 공식은 CFOP 강에서
+ * 가르치는 고른 공식(사이트 `apps/web/src/cube/learn/full-ll-picks.ts`의 `alg`, 훈련 자료 대표 공식)과 같다
+ * (2026-12-02, 자동 맞추기·홈 시연이 강에서 배운 공식을 보이게). 같은지는 사이트 시험
+ * `cube/learn/ai-algs-match-picks.test.ts`가, 맞는지는 이 파일의 시험이 확인한다.
  */
 export const OLL: readonly string[] = [
+  "R U2 R2 F R F' U2 R' F R F'",
+  "F R U R' U' F' f R U R' U' f'",
+  "f R U R' U' f' U' F R U R' U' F'",
+  "f R U R' U' f' U F R U R' U' F'",
+  "r' U2 R U R' U r",
+  "r U2 R' U' R U' r'",
+  "r U R' U R U2 r'",
+  "r' U' R U' R' U2 r",
+  "R U R' U' R' F R2 U R' U' F'",
+  "R U R' U R' F R F' R U2 R'",
+  "r U R' U R' F R F' R U2 r'",
+  "M' R' U' R U' R' U2 R U' M",
+  "r U' r' U' r U r' y' R' U R",
+  "R' F R U R' F' R F U' F'",
+  "r' U' r R' U' R U r' U r",
+  "r U r' R U R' U' r U' r'",
+  "R U R' U R' F R F' U2 R' F R F'",
+  "r U R' U R U2 r2 U' R U' R' U2 r",
+  "M U R U R' U' M' R' F R F'",
+  "M U R U R' U' M2 U R U' r'",
+  "R U2 R' U' R U R' U' R U' R'",
+  "R U2 R2 U' R2 U' R2 U2 R",
+  "R2 D' R U2 R' D R U2 R",
+  "r U R' U' r' F R F'",
+  "F' r U R' U' r' F R",
+  "R U2 R' U' R U' R'",
+  "R U R' U R U2 R'",
+  "r U R' U' M U R U' R'",
+  "R U R' U' R U' R' F' U' F R U R'",
+  "F U R U2 R' U' R U2 R' U' F'",
+  "R' U' F U R U' R' F' R",
+  "R U B' U' R' U R B R'",
+  "R U R' U' R' F R F'",
+  "R U R2 U' R' F R U R U' F'",
+  "R U2 R2 F R F' R U2 R'",
+  "R' U' R U' R' U R U l U' R' U x",
+  "F R' F' R U R U' R'",
+  "R U R' U R U' R' U' R' F R F'",
+  "L F' L' U' L U F U' L'",
+  "R' F R U R' U' F' U R",
+  "R U R' U R U2 R' F R U R' U' F'",
+  "R' U' R U' R' U2 R F R U R' U' F'",
+  "R' U' F' U F R",
+  "F U R U' R' F'",
+  "F R U R' U' F'",
+  "R' U' R' F R F' U R",
+  "R' U' R' F R F' R' F R F' U R",
+  "F R U R' U' R U R' U' F'",
+  "r U' r2 U r2 U r2 U' r",
+  "r' U r2 U' r2 U' r2 U r'",
+  "f R U R' U' R U R' U' f'",
+  "R' U' R U' R' U y' R' U R B",
+  "r' U' R U' R' U R U' R' U2 r",
+  "r U R' U R U' R' U R U2 r'",
+  "R' F R U R U' R2 F' R2 U' R' U R U R'",
+  "r' U' r U' R' U R U' R' U R r' U r",
+  "R U R' U' M' U R U' r'",
+];
+
+/**
+ * PLL 21가지(이름, 공식). 이름은 널리 쓰는 표준 표(SpeedSolving 위키 「PLL」 쪽)를 따르고, 공식은 OLL처럼
+ * CFOP 강의 고른 공식(`full-ll-picks.ts`)과 같다. 같은지·맞는지는 OLL과 같은 시험이 확인한다.
+ */
+export const PLL: readonly (readonly [string, string])[] = [
+  ["Aa", "x R' U R' D2 R U' R' D2 R2 x'"],
+  ["Ab", "x R2 D2 R U R' D2 R U' R x'"],
+  ["E", "x' R U' R' D R U R' D' R U R' D R U' R' D' x"],
+  ["F", "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"],
+  ["Ga", "R2 U R' U R' U' R U' R2 U' D R' U R D'"],
+  ["Gb", "D R' U' R U D' R2 U R' U R U' R U' R2"],
+  ["Gc", "R2 U' R U' R U R' U R2 U D' R U' R' D"],
+  ["Gd", "D' R U R' U' D R2 U' R U' R' U R' U R2"],
+  ["H", "M2 U M2 U2 M2 U M2"],
+  ["Ja", "R' U L' U2 R U' R' U2 R L"],
+  ["Jb", "R U R' F' R U R' U' R' F R2 U' R'"],
+  ["Na", "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"],
+  ["Nb", "R' U R U' R' F' U' F R U R' F R' F' R U' R"],
+  ["Ra", "R U' R' U' R U R D R' U' R D' R' U2 R'"],
+  ["Rb", "R' U2 R U2 R' F R U R' U' R' F' R2"],
+  ["T", "R U R' U' R' F R2 U' R' U' R U R' F'"],
+  ["Ua", "M2 U M U2 M' U M2"],
+  ["Ub", "M2 U' M U2 M' U' M2"],
+  ["V", "R' U R' U' y R' F' R2 U' R' U R' F R F"],
+  ["Y", "F R U' R' U' R U R' F' R U R' U' R' F R F'"],
+  ["Z", "M' U M2 U M2 U M' U2 M2"],
+];
+
+/**
+ * 계획 표 6까지(2026-12-02 전) 쓰던 OLL 57(번호 차례, SpeedSolving 위키 대표 공식). 옛 표 글(버전 3~6·버전 없는 옛 값)의
+ * 컴퓨터를 다른 기기가 그대로 다시 계산하도록 남긴다(`plan.ts`, `HumanOptions.llTable`). 바꾸지 않는다
+ */
+export const OLL_V6: readonly string[] = [
   "R U2 R2 F R F' U2 R' F R F'",
   "F R U R' U' F' f R U R' U' f'",
   "f R U R' U' f' U' F R U R' U' F'",
@@ -133,30 +227,27 @@ export const OLL: readonly string[] = [
   "R U R' U' M' U R U' r'",
 ];
 
-/**
- * PLL 21가지(이름, 공식). 이름과 공식은 널리 쓰는 표준 표(SpeedSolving 위키 「PLL」 쪽의
- * 대표 공식)를 따른다. 맞는지는 시험이 확인한다.
- */
-export const PLL: readonly (readonly [string, string])[] = [
-  ["Aa", "R' F R' B2 R F' R' B2 R2"],
-  ["Ab", "R2 B2 R F R' B2 R F' R"],
-  ["E", "x' R U' R' D R U R' D' R U R' D R U' R' D' x"],
-  ["F", "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"],
-  ["Ga", "R2 U R' U R' U' R U' R2 U' D R' U R D'"],
-  ["Gb", "R' U' R U D' R2 U R' U R U' R U' R2 D"],
-  ["Gc", "R2 U' R U' R U R' U R2 U D' R U' R' D"],
-  ["Gd", "R U R' U' D R2 U' R U' R' U R' U R2 D'"],
-  ["H", "M2 U M2 U2 M2 U M2"],
-  ["Ja", "L' U' L F L' U' L U L F' L2 U L"],
-  ["Jb", "R U R' F' R U R' U' R' F R2 U' R'"],
-  ["Na", "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"],
-  ["Nb", "R' U R U' R' F' U' F R U R' F R' F' R U' R"],
-  ["Ra", "R U' R' U' R U R D R' U' R D' R' U2 R'"],
-  ["Rb", "R2 F R U R U' R' F' R U2 R' U2 R"],
-  ["T", "R U R' U' R' F R2 U' R' U' R U R' F'"],
-  ["Ua", "R U' R U R U R U' R' U' R2"],
-  ["Ub", "R2 U R U R' U' R' U' R' U R'"],
-  ["V", "R' U R' U' y R' F' R2 U' R' U R' F R F"],
-  ["Y", "F R U' R' U' R U R' F' R U R' U' R' F R F'"],
-  ["Z", "M' U M2 U M2 U M' U2 M2"],
+/** 계획 표 6까지 쓰던 PLL 21(공식만, `PLL` 이름 차례). `OLL_V6`과 같은 까닭으로 남긴다. 바꾸지 않는다 */
+export const PLL_V6: readonly string[] = [
+  "R' F R' B2 R F' R' B2 R2",
+  "R2 B2 R F R' B2 R F' R",
+  "x' R U' R' D R U R' D' R U R' D R U' R' D' x",
+  "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
+  "R2 U R' U R' U' R U' R2 U' D R' U R D'",
+  "R' U' R U D' R2 U R' U R U' R U' R2 D",
+  "R2 U' R U' R U R' U R2 U D' R U' R' D",
+  "R U R' U' D R2 U' R U' R' U R' U R2 D'",
+  "M2 U M2 U2 M2 U M2",
+  "L' U' L F L' U' L U L F' L2 U L",
+  "R U R' F' R U R' U' R' F R2 U' R'",
+  "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
+  "R' U R U' R' F' U' F R U R' F R' F' R U' R",
+  "R U' R' U' R U R D R' U' R D' R' U2 R'",
+  "R2 F R U R U' R' F' R U2 R' U2 R",
+  "R U R' U' R' F R2 U' R' U' R U R' F'",
+  "R U' R U R U R U' R' U' R2",
+  "R2 U R U R' U' R' U' R' U R'",
+  "R' U R' U' y R' F' R2 U' R' U R' F R F",
+  "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+  "M' U M2 U M2 U M' U2 M2",
 ];

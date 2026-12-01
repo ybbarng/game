@@ -100,11 +100,11 @@ test("컴퓨터와 대결: 단계마다 예상 시간이 보이고, 컴퓨터를
   await pickSize(page, "[data-cube-vs-size]", 3);
   // 기록이 없으니 「내 실력에 맞춤」은 초보 목표(약 1분)
   for (const [value, label, time] of [
-    ["6:novice", "입문", "약 2분"],
-    ["6:casual", "초보", "약 1분"],
-    ["6:club", "중수", "약 35초"],
-    ["6:fast", "고수", "약 18초"],
-    ["6:pro", "초고수", "약 10초"],
+    ["7:novice", "입문", "약 2분"],
+    ["7:casual", "초보", "약 1분"],
+    ["7:club", "중수", "약 35초"],
+    ["7:fast", "고수", "약 18초"],
+    ["7:pro", "초고수", "약 10초"],
     ["fit", "내 실력에 맞춤", "약 1분"],
   ] as const) {
     const b = page.locator(`[data-cube-bot-level="${value}"]`);
@@ -112,11 +112,11 @@ test("컴퓨터와 대결: 단계마다 예상 시간이 보이고, 컴퓨터를
     await expect(b).toContainText(time);
   }
   await pickSize(page, "[data-cube-vs-size]", 2);
-  await expect(page.locator('[data-cube-bot-level="6:pro"]')).toContainText(
+  await expect(page.locator('[data-cube-bot-level="7:pro"]')).toContainText(
     "약 3초",
   );
   await page.getByRole("button", { name: "초고수", exact: true }).click();
-  await expect(page.locator('[data-cube-bot-level="6:pro"]')).toHaveAttribute(
+  await expect(page.locator('[data-cube-bot-level="7:pro"]')).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -141,8 +141,8 @@ test("컴퓨터와 대결: 단계마다 예상 시간이 보이고, 컴퓨터를
  * 센터 → 십자 → 엣지 짝 차례로 처음 켜진다(축소법이면 센터 다음이 엣지 짝이고 십자는 그 뒤). 시계를 감아 컴퓨터 계획대로 둔 수를 본다
  */
 for (const [value, label, time, step] of [
-  ["6:club", "중수", "약 2분 40초", 5_000],
-  ["6:pro", "초고수", "약 45초", 1_500],
+  ["7:club", "중수", "약 2분 40초", 5_000],
+  ["7:pro", "초고수", "약 45초", 1_500],
 ] as const) {
   test(`컴퓨터와 대결: 4×4 ${label} 컴퓨터는 야우 차례로 맞춘다`, async ({
     page,
@@ -192,7 +192,7 @@ test("오늘의 섞기: 컴퓨터와 겨루면 같은 섞기를 나란히 맞추
   await pauseClock(page);
   await pickSize(page, "[data-cube-size]", 2);
   // 2×2 초고수(평균 약 3초): 수 사이 1초씩 느리게 맞추면 컴퓨터가 이긴다
-  await page.locator("[data-cube-rival-pick]").selectOption("6:pro");
+  await page.locator("[data-cube-rival-pick]").selectOption("7:pro");
   const text = await receiveWithRival(page);
   await expect(page.locator("[data-cube-daily-attempt]")).toHaveAttribute(
     "data-cube-daily-attempt",
@@ -238,7 +238,7 @@ test("제한 도전: 컴퓨터도 같은 체력 규칙으로 겨루고, 점수�
   await pauseClock(page);
   await pickSize(page, "[data-cube-size]", 2);
   // 2×2 입문(평균 약 45초): 빨리 맞추면 내가 이긴다
-  await page.locator("[data-cube-rival-pick]").selectOption("6:novice");
+  await page.locator("[data-cube-rival-pick]").selectOption("7:novice");
   const text = await receiveWithRival(page);
   // 씨앗이 고정됐는지(안 되면 운에 맡긴 시험으로 돌아간다)
   expect(text).toBe("U R' U' F U' R2 F U F R U'");

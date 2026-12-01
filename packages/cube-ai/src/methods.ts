@@ -9,7 +9,9 @@ import {
   OCLL,
   OCLL_2X2,
   OLL,
+  OLL_V6,
   PLL,
+  PLL_V6,
 } from "./algs";
 import { solveBigExpert, solveBigHuman } from "./big";
 import { cornerFacelets, FACE_MOVE_COUNT, faceMoveName } from "./cubie";
@@ -549,25 +551,40 @@ export const FOURLOOK3_STEPS: readonly Step[] = [
   pll2Look,
 ];
 
+/** CFOP 차례(십자, F2L 네 쌍, OLL 57, PLL 21)를 주어진 OLL·PLL 표로 */
+function cfopSteps(
+  oll: readonly string[],
+  pll: readonly string[],
+): readonly Step[] {
+  return [
+    (s) => {
+      whiteDown(s);
+      crossOptimal(s);
+      s.stage("cross");
+      f2lPairs(s);
+    },
+    "oll-parity",
+    (s) => {
+      applyMatch(s, oll, (t) => f2lOk(t) && topOriented(t.rel(), 3));
+      s.stage("oll");
+    },
+    "pll-parity",
+    (s) => {
+      applyMatch(s, pll, (t) => t.isSolved(), true);
+      s.stage("pll");
+    },
+  ];
+}
+
 /** 고수: CFOP(십자, F2L 네 쌍, OLL 57, PLL 21) */
-export const CFOP_STEPS: readonly Step[] = [
-  (s) => {
-    whiteDown(s);
-    crossOptimal(s);
-    s.stage("cross");
-    f2lPairs(s);
-  },
-  "oll-parity",
-  (s) => {
-    applyMatch(s, OLL, (t) => f2lOk(t) && topOriented(t.rel(), 3));
-    s.stage("oll");
-  },
-  "pll-parity",
-  (s) => {
-    applyMatch(s, PLL_ALGS, (t) => t.isSolved(), true);
-    s.stage("pll");
-  },
-];
+export const CFOP_STEPS: readonly Step[] = cfopSteps(OLL, PLL_ALGS);
+
+/** 계획 표 6까지의 CFOP(옛 OLL·PLL 표, `HumanOptions.llTable`) */
+const CFOP_STEPS_V6: readonly Step[] = cfopSteps(OLL_V6, PLL_V6);
+
+/** 옵션이 고른 OLL·PLL 표의 CFOP 차례 */
+const cfopStepsFor = (opts: HumanOptions): readonly Step[] =>
+  opts.llTable === "v6" ? CFOP_STEPS_V6 : CFOP_STEPS;
 
 /** 3×3에서는 패리티 칸을 건너뛰고 차례대로 둔다 */
 function run3(
@@ -599,6 +616,11 @@ export interface HumanOptions {
    * 수 합치기는 단계 안에서만 하므로 그 단계까지의 수는 끝까지 푼 판과 같다
    */
   until?: StageName | undefined;
+  /**
+   * CFOP OLL·PLL 표. `v6`은 계획 표 6까지 쓰던 옛 표(`OLL_V6`·`PLL_V6`)로, 옛 표 글의 컴퓨터를 다시 계산할 때만 쓴다
+   * (`plan.ts`). 없으면 CFOP 강의 고른 공식과 같은 지금 표
+   */
+  llTable?: "v6";
 }
 
 /** 3×3 입문: 층별 맞추기(초보자 공식만) */
@@ -626,7 +648,7 @@ export function solveCfop(
   state: PuzzleState,
   opts: HumanOptions = {},
 ): HumanSolve {
-  return run3(CFOP_STEPS, state, opts);
+  return run3(cfopStepsFor(opts), state, opts);
 }
 
 /** 3×3 초고수: 2단계 해법(사람을 넘는 짧은 해) */
@@ -780,7 +802,7 @@ export function solveHuman(
   if (level === "yau-cfop" || level === "yau-cfop-v5") {
     if (size !== 4) throw new RangeError(`${size}×${size} 야우는 없다`);
     const hold = level === "yau-cfop" ? "orange" : "shortest";
-    return solveYauHuman(CFOP_STEPS, state, opts.until, "short", hold);
+    return solveYauHuman(cfopStepsFor(opts), state, opts.until, "short", hold);
   }
   if (size === 3) {
     if (level === "beginner") return solveBeginner3(state, opts);
@@ -804,7 +826,7 @@ export function solveHuman(
       return big(opts.taught ? BEGINNER3_TAUGHT_STEPS : BEGINNER3_STEPS);
     if (level === "intermediate") return big(INTERMEDIATE3_STEPS);
     if (level === "fourlook") return big(FOURLOOK3_STEPS);
-    if (level === "advanced") return big(CFOP_STEPS);
+    if (level === "advanced") return big(cfopStepsFor(opts));
     return solveBigExpert(size, state, limits);
   }
   throw new RangeError(`${size}×${size} 컴퓨터는 아직 없다`);
