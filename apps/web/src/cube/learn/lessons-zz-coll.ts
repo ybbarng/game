@@ -96,8 +96,8 @@ function tryBody(c: CollPick): string {
   if (!c.pre) return `${start} 그다음 공식을 쳐 보세요.`;
   const merged = MERGED[c.pre];
   const join = merged
-    ? `두 돌리기를 합쳐 ${merged} 한 번으로 쳐도 돼요.`
-    : "U'와 U는 서로 지워지니 그대로 공식만 쳐도 돼요.";
+    ? `두 돌리기는 합쳐 ${merged} 한 번으로 돌려도 돼요.`
+    : "U'와 U는 서로 지워지니 윗면을 돌리지 않고 바로 공식을 시작해도 돼요.";
   return `${start} 그다음 ${ro(c.pre)} 한 번 더 돌리고 공식을 쳐요. ${join}`;
 }
 
