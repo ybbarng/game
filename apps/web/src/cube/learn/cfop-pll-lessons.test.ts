@@ -238,7 +238,7 @@ describe("PLL 강: 공식 짜임 글", () => {
     );
   });
 
-  it("「앞 강에서 배운」 공식은 정말 앞 강에 있다(Na퍼뮤 안의 Jb퍼뮤)", () => {
+  it("「「강 이름」 강에서 배운 ○퍼뮤」는 정말 그 강에 있고 그 강은 앞에 온다(Na퍼뮤 안의 Jb퍼뮤)", () => {
     const lessonOf = (id: string) =>
       PLL_GROUP_LESSONS.findIndex((l) =>
         l.steps.some(
@@ -247,15 +247,20 @@ describe("PLL 강: 공식 짜임 글", () => {
             s.alg === demoAlg(LL_CASES.find((c) => c.id === id) as LlCase),
         ),
       );
+    let checked = 0;
     for (const c of PLLS) {
       const text = [PLL_TEXT[c.id]?.plan, ...(PLL_TEXT[c.id]?.says ?? [])].join(
         " ",
       );
-      for (const m of text.matchAll(/앞 강(?:에서 배운|의) (\w+)퍼뮤/g)) {
-        const ref = `pll-${(m[1] as string).toLowerCase()}`;
-        expect(lessonOf(ref), `${c.id} → ${ref}`).toBeLessThan(lessonOf(c.id));
+      for (const m of text.matchAll(/「([^」]+)」 강에서 배운 (\w+)퍼뮤/g)) {
+        const ref = `pll-${(m[2] as string).toLowerCase()}`;
+        const at = lessonOf(ref);
+        expect(PLL_GROUP_LESSONS[at]?.title, `${c.id} → ${ref}`).toBe(m[1]);
+        expect(at, `${c.id} → ${ref}`).toBeLessThan(lessonOf(c.id));
+        checked++;
       }
     }
+    expect(checked).toBe(2);
   });
 });
 
