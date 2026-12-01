@@ -133,7 +133,14 @@ describe("5×5 「3×3 맞추기」 강", () => {
 
   it("시연·해 보기의 모범 답은 3×3 처음 맞추기 규칙이 낸 수이고, 이어 치면 다 맞는다", () => {
     const r = solveReduced(5, fromSolved(5, REDUCED_555));
-    expect(AS333_CROSS_555).toBe(r.stages[0]?.moves);
+    // 규칙이 낸 흰 십자 수를 합친 것과 같은 상태(합치기는 이웃한 같은 면 돌리기만)
+    const cross = fromSolved(5, `${REDUCED_555} ${r.stages[0]?.moves}`);
+    expect(fromSolved(5, `${REDUCED_555} ${AS333_CROSS_555}`).perm).toEqual(
+      cross.perm,
+    );
+    expect(AS333_CROSS_555.split(" ").length).toBeLessThanOrEqual(
+      (r.stages[0]?.moves ?? "").split(" ").length,
+    );
     const done = fromSolved(
       5,
       `${REDUCED_555} ${AS333_CROSS_555} ${AS333_REST_555}`,

@@ -224,7 +224,7 @@ export function nextPetrusEo(s: PuzzleState): PetrusEoStep | null {
 }
 
 /** 이웃한 같은 면 돌리기를 합친다(R과 R2 → R', R과 R' → 없음) */
-function mergeTurns(alg: string): string {
+export function mergeTurns(alg: string): string {
   const out: [string, number][] = [];
   for (const m of alg.split(/\s+/).filter(Boolean)) {
     const q = m.endsWith("2") ? 2 : m.endsWith("'") ? 3 : 1;
@@ -352,9 +352,9 @@ export function nextPetrusF2l(s: PuzzleState): ZzBlockStep | null {
 export type PetrusF2lSheetId = "all" | "base" | "out" | "pair";
 
 const PAIR_SHAPE: Record<string, string> = {
-  up: "노란색 위",
-  fb: "노란색 앞",
-  side: "노란색 오른쪽",
+  up: "코너 블럭 노란색 위",
+  fb: "코너 블럭 노란색 앞",
+  side: "코너 블럭 노란색 오른쪽",
 };
 const EDGE_SHAPE: Record<string, string> = {
   near: "엣지 블럭 위-앞",
@@ -373,7 +373,7 @@ const F2L_CASES: Record<
   ],
   out: [
     { id: "pair-out-own", shape: "짝 조각이 넣을 자리에 박힘" },
-    { id: "pair-out-other", shape: "짝 조각이 다른 자리에 박힘" },
+    { id: "pair-out-other", shape: "짝 조각이 다른 넣을 자리에 박힘" },
   ],
   pair: PETRUS_PAIR_WAYS.map((w) => ({
     id: `pair-${w.white}-${w.edge}`,
@@ -390,8 +390,9 @@ export function petrusF2lStage(id: PetrusF2lSheetId): {
   return { cases: F2L_CASES[id] };
 }
 
+/** 걸음 하나의 수(쥐는 U와 공식 사이 이웃한 같은 면 돌리기는 합친다: R과 R2 → R') */
 export const stepMovesPetrusF2l = (st: ZzBlockStep) =>
-  [st.hold, st.alg].filter(Boolean).join(" ");
+  mergeTurns([st.hold, st.alg].filter(Boolean).join(" "));
 
 export function runPetrusF2l(s: PuzzleState): {
   state: PuzzleState;

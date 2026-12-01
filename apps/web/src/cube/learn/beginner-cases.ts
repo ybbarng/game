@@ -61,6 +61,7 @@ import {
   oneAlgGrip,
 } from "./one-alg-path";
 import {
+  nextPetrusF2l,
   PETRUS_PAIR_WAYS,
   type PetrusF2lSheetId,
   petrusAdjust,
@@ -434,7 +435,7 @@ const PT_BASE_CASES: BeginnerCase[] = [
     id: "base-top",
     alg: setupFor("U R2"),
     caption: ptShape("base-top"),
-    action: "U로 위-오른쪽에 두고 R2.",
+    action: "윗면을 돌려 위-오른쪽에 두고 R2.",
   },
   {
     id: "base-middle",
@@ -450,25 +451,31 @@ const PT_OUT_CASES: BeginnerCase[] = [
     id: "pair-out-own",
     alg: setupFor("R U R' U' R U R'"),
     caption: ptShape("pair-out-own"),
-    action: "앞-오른쪽 자리면 R U R', 뒤-오른쪽 자리면 R' U' R로 꺼내요.",
+    action: "앞-오른쪽이면 R U R', 뒤-오른쪽이면 R' U' R로 꺼내요.",
   },
   {
     id: "pair-out-other",
     // 앞-오른쪽 짝을 꺼내 뒤-오른쪽 자리에 밀어 넣은 모습(규칙은 R' U' R로 꺼낸다, beginner-cases.test.ts)
     alg: "R U R2 U' R U",
     caption: ptShape("pair-out-other"),
-    action: "그 자리의 꺼내는 수로 꺼내요(뒤-오른쪽 R' U' R).",
+    action: "박힌 넣을 자리의 꺼내는 수로 꺼내요(뒤-오른쪽이면 R' U' R).",
   },
 ];
 const PT_PAIR_CASES: BeginnerCase[] = PETRUS_PAIR_WAYS.map((w) => {
   // 상황은 ZZ 짝 표 공식(같은 자리·같은 수)을 거꾸로 친 것
   const zz = ZZ_PAIR_CASES.find((c) => c.white === w.white && c.edge === w.edge)
     ?.alg as string;
+  let action = ptPairAction(w);
+  if (!w.basic) {
+    // 위-앞 엣지 블럭: 뗀 뒤 규칙이 고르는 쥐기와 경우까지 적는다
+    const next = nextPetrusF2l(play(play(solvedCube(3), setupFor(zz)), w.make));
+    action = `${w.make}로 떼고 ${next?.hold}를 치면 「${ptShape(next?.caseId ?? "")}」예요.`;
+  }
   return {
     id: `pair-${w.white}-${w.edge}`,
     alg: setupFor(zz),
     caption: ptShape(`pair-${w.white}-${w.edge}`),
-    action: ptPairAction(w),
+    action,
   };
 });
 const PT_SHEETS = {
