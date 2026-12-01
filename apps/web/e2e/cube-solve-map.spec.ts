@@ -396,7 +396,8 @@ test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈
   page,
 }) => {
   const seen = new Set<string>();
-  await page.goto("/cube/methods");
+  // 접은 해법(코너 먼저)의 강도 들어갈 수 있어야 하니 「다른 해법」을 펼친 채로 본다
+  await page.goto("/cube/methods?more=1");
   const tabs = await page
     .locator("[data-size-tab]")
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-size-tab")));
