@@ -3,6 +3,7 @@
 // 첫 층·둘째 층이 비스듬한 큐브(위·앞·오른쪽), 마지막 층이 윗면 평면도다(전개도 아님). 경우마다 그 상황을 만드는 수와
 // 경우별 정해진 길(beginner-path.ts)의 경우 이름을 두어, 시험(beginner-cases.test.ts)이 그림이 정말 그 경우인지 본다.
 import { solvedCube } from "@game/cube-engine";
+import { obj, ro } from "@/lib/josa";
 
 import { type PathStageId, play, TWIST } from "./beginner-path";
 import {
@@ -420,13 +421,14 @@ const OA_SHEETS = {
 
 // 페트루스 F2L 마무리(petrus-path.ts nextPetrusF2l). 흰 면 위·초록 앞 그대로 쥔 그림이다(이 해법은 노란 쪽에 블록을
 // 쌓는다). 짝 그림은 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 둔 모습이다.
-const PT_BASIC_NAME = { one: "①", two: "②" } as const;
+// ①은 「일」, ②는 「이」로 읽어 뒤 조사는 늘 「로」라 조사까지 붙여 둔다
+const PT_BASIC_WITH_RO = { one: "①로", two: "②로" } as const;
 /** 짝 경우마다 할 일: 기본 모양이면 넣기, 아니면 만들기 → U → 기본 넣기, 위-앞 엣지 블럭은 떼기 */
 const ptPairAction = (w: (typeof PETRUS_PAIR_WAYS)[number]): string => {
-  if (!w.make) return `그대로 ${PT_BASIC_NAME[w.basic ?? "one"]}로 넣어요.`;
-  if (!w.basic) return `${w.make}로 떼면 다른 경우가 돼요.`;
+  if (!w.make) return `그대로 ${PT_BASIC_WITH_RO[w.basic ?? "one"]} 넣어요.`;
+  if (!w.basic) return `${ro(w.make)} 떼면 다른 경우가 돼요.`;
   const adjust = petrusAdjust(w);
-  return `${w.make}로 만들고${adjust ? ` ${adjust}를 친 뒤` : ""} ${PT_BASIC_NAME[w.basic]}로 넣어요.`;
+  return `${ro(w.make)} 만들고${adjust ? ` ${obj(adjust)} 친 뒤` : ""} ${PT_BASIC_WITH_RO[w.basic]} 넣어요.`;
 };
 const ptShape = (id: string) =>
   petrusF2lStage("all").cases.find((c) => c.id === id)?.shape as string;
@@ -469,7 +471,7 @@ const PT_PAIR_CASES: BeginnerCase[] = PETRUS_PAIR_WAYS.map((w) => {
   if (!w.basic) {
     // 위-앞 엣지 블럭: 뗀 뒤 규칙이 고르는 쥐기와 경우까지 적는다
     const next = nextPetrusF2l(play(play(solvedCube(3), setupFor(zz)), w.make));
-    action = `${w.make}로 떼고 ${next?.hold}를 치면 「${ptShape(next?.caseId ?? "")}」예요.`;
+    action = `${ro(w.make)} 떼고 ${obj(next?.hold ?? "")} 치면 「${ptShape(next?.caseId ?? "")}」예요.`;
   }
   return {
     id: `pair-${w.white}-${w.edge}`,
