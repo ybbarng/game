@@ -371,6 +371,69 @@ describe("OLL 57 한 번에 알아보기: 묶음을 좁히는 법", () => {
     }
   });
 
+  it("ㄱ자 안의 갈래(안쪽·맞은편·끝 코너 블럭)와 가로줄 T·C 갈래 글의 경우 목록이 엔진이 가른 것과 같다", () => {
+    // 윗면 스티커 자리: 0 뒤-왼쪽 2 뒤-오른쪽 6 앞-왼쪽 8 앞-오른쪽, 엣지 1 뒤 3 왼쪽 5 오른쪽 7 앞
+    const INSIDE: Record<string, number> = {
+      "1,3": 0,
+      "1,5": 2,
+      "3,7": 6,
+      "5,7": 8,
+    };
+    const OPP: Record<number, number> = { 0: 8, 2: 6, 6: 2, 8: 0 };
+    /** 위를 보는 코너 블럭이 이웃한 둘인가(대각선 둘이 아님) */
+    const adj = (k: number[]) => k.length === 2 && OPP[k[0] as number] !== k[1];
+    const lInfo = (c: LlCase) => {
+      const col = faceColors(n, held(c));
+      const up = (i: number) => col[i] === col[4];
+      const e = [1, 3, 5, 7].filter(up);
+      const k = [0, 2, 6, 8].filter(up);
+      const inside = INSIDE[e.join()] as number;
+      return { k, inside, opp: OPP[inside] as number };
+    };
+    const ells = OLLS.filter((c) => {
+      const x = classify(c);
+      return x.edges === 2 && !x.line;
+    });
+    const pick = (f: (i: ReturnType<typeof lInfo>) => boolean) =>
+      ells.filter((c) => f(lInfo(c))).map((c) => c.id);
+    expect(nums(OLL_TREE.Lsplit)).toEqual([
+      pick((i) => i.k.length === 1 && i.k[0] === i.inside),
+      pick((i) => i.k.length === 1 && i.k[0] === i.opp),
+      pick((i) => i.k.length === 1 && i.k[0] !== i.inside && i.k[0] !== i.opp),
+      pick((i) => adj(i.k) && i.k.includes(i.inside)),
+      pick((i) => adj(i.k) && !i.k.includes(i.inside)),
+      pick(
+        (i) =>
+          i.k.length === 2 && i.k.includes(i.inside) && i.k.includes(i.opp),
+      ),
+      pick(
+        (i) =>
+          i.k.length === 2 &&
+          OPP[i.k[0] as number] === i.k[1] &&
+          !i.k.includes(i.inside),
+      ),
+    ]);
+    // 가로줄 + 이웃한 코너 블럭 둘: 둘이 가로줄 끝 쪽 옆면(가로줄이 가리키는 옆면)에 붙으면 T, 가로줄 옆을 따라 붙으면 C
+    const lines = OLLS.filter((c) => {
+      const x = classify(c);
+      return x.edges === 2 && x.line && x.corner === "adj";
+    });
+    const atEnd = (c: LlCase) => {
+      const col = faceColors(n, held(c));
+      const up = (i: number) => col[i] === col[4];
+      const lr = up(3) && up(5);
+      const k = [0, 2, 6, 8].filter(up);
+      // 가로줄이 왼쪽-오른쪽이면 끝 쪽 옆면은 왼쪽·오른쪽(코너 둘이 같은 열), 앞-뒤면 앞·뒤(같은 줄)
+      const sameCol =
+        k[0] !== undefined && k[1] !== undefined && k[0] % 3 === k[1] % 3;
+      return lr ? sameCol : !sameCol;
+    };
+    expect(nums(OLL_TREE.lineSplit)).toEqual([
+      lines.filter(atEnd).map((c) => c.id),
+      lines.filter((c) => !atEnd(c)).map((c) => c.id),
+    ]);
+  });
+
   it("이름 맞히기 문제의 답 글이 그 쪽 큐브에 맞다", () => {
     const last = OLL_RECOGNIZE.steps.at(-2) as LessonStep;
     const s = play(last.setup && "alg" in last.setup ? last.setup.alg : "");

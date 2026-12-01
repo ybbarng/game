@@ -384,6 +384,25 @@ describe("PLL 21 한 번에 알아보기: 묶음을 좁히는 법", () => {
     expect(hit.sort()).toEqual(["pll-f", "pll-ja", "pll-jb"]);
   });
 
+  it("대각선 코너 둘 바꾸기 가르기: 나란히 같은 색 두 스티커가 Na·Nb는 네 옆면, Y·V는 두 옆면이고, V만 그 둘이 한 코너 블럭을 사이에 둔다", () => {
+    for (const id of ["pll-na", "pll-nb"])
+      expect(pairs(held(pllCase(id))), id).toBe(4);
+    for (const id of ["pll-y", "pll-v"])
+      expect(pairs(held(pllCase(id))), id).toBe(2);
+    // 쥔 모양에서 두 스티커를 품은 코너 블럭: 앞면 왼쪽 둘은 앞-왼쪽 코너, 왼쪽 면 앞쪽 둘도 앞-왼쪽 코너(V), Y는 앞-왼쪽과 뒤-오른쪽
+    const sides = (id: string) => {
+      const s = held(pllCase(id));
+      return SIDES.filter((x) => {
+        const [a, b, c] = row(s, x);
+        return a === b || b === c;
+      });
+    };
+    expect(sides("pll-y").sort()).toEqual(["앞", "오른쪽"].sort());
+    expect(sides("pll-v").sort()).toEqual(["앞", "왼쪽"].sort());
+    const quiz = PLL_GROUP_LESSONS[3]?.steps.at(-2);
+    expect(quiz?.quiz?.choices[quiz.quiz.answer]).toBe("Y퍼뮤");
+  });
+
   it("이름 맞히기 문제의 답은 그 쪽 큐브의 이름이다", () => {
     for (const s of PLL_RECOGNIZE.steps) {
       if (s.quiz?.question !== "이 큐브는 어느 것일까요?") continue;
