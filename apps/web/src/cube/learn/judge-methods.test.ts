@@ -127,8 +127,8 @@ describe("새 해법 고르기 문제의 답(엔진으로 센다)", () => {
     return count;
   };
   /**
-   * 3×3 자리(닿은 면들)의 엣지에서 기준 칸이 있는 면. 기준 칸은 위·아래 센터 색 칸,
-   * 없으면(fb가 참일 때만) 앞·뒤 센터 색 칸. 그런 칸이 없으면 null
+   * 3×3 자리(닿은 면들)의 엣지에서 기준 스티커가 있는 면. 기준 스티커는 위·아래 센터 색 스티커,
+   * 없으면(fb가 참일 때만) 앞·뒤 센터 색 스티커. 그런 스티커가 없으면 null
    */
   const udStickerFace = (s: PuzzleState, at: number[], fb = false) => {
     const c = faceColors(3, s);
@@ -196,7 +196,7 @@ describe("새 해법 고르기 문제의 답(엔진으로 센다)", () => {
     expect(udStickerFace(ul.state, [U, F])).toBe(F);
     expect(ul.answer).toBe("좋은 엣지예요");
     const fr = quiz("zz-eo", 2);
-    // 가운데 층 자리는 앞·뒤를 봐야 좋은데 기준 칸이 오른쪽을 본다
+    // 가운데 층 자리는 앞·뒤를 봐야 좋은데 기준 스티커가 오른쪽을 본다
     expect(udStickerFace(fr.state, [F, R])).toBe(R);
     expect(fr.answer).toBe("나쁜 엣지예요");
     expect(goalMet(3, play(3, fr.state, EO_CHECK), "eo")).toBe(true);

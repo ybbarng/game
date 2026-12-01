@@ -282,10 +282,10 @@ export const PETRUS_F2L_COLORS = {
 } as const;
 
 // 짝 넣기는 외우는 표 대신 기본 넣기 둘과 그 모양을 만드는 법으로 가르친다(docs/standing-rules.md 1절 직관 단계).
-// 코너 블럭을 칸 바로 위(앞-오른쪽 위)에 둔 뒤 ① 붙은 짝 넣기 U R U' R'(흰색이 앞, 엣지 블럭 위-오른쪽),
+// 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 둔 뒤 ① 붙은 짝 넣기 U R U' R'(흰색이 앞, 엣지 블럭 위-오른쪽),
 // ② 올리며 붙여 넣기 R U R'(흰색이 오른쪽, 엣지 블럭 위-뒤). 나머지 아홉은 만들기 수(3~4수) → U로 코너 블럭을 다시
-// 칸 바로 위에 → ①·②. 이렇게 이은 수는 ZZ 짝 표(ZZ_PAIR_CASES)의 공식과 같다(petrus-path.test.ts가 본다). 엣지 블럭이
-// 위-앞(코너 블럭과 같은 앞쪽)에 있는 셋은 R U2 R'로 떼면 다른 경우가 된다. 뒤-오른쪽 칸은 수의 방향을 모두 반대로.
+// 자리 바로 위에 → ①·②. 이렇게 이은 수는 ZZ 짝 표(ZZ_PAIR_CASES)의 공식과 같다(petrus-path.test.ts가 본다). 엣지 블럭이
+// 위-앞(코너 블럭과 같은 앞쪽)에 있는 셋은 R U2 R'로 떼면 다른 경우가 된다. 뒤-오른쪽 자리는 수의 방향을 모두 반대로.
 
 /** 기본 넣기 둘 */
 export const PETRUS_BASIC = { one: "U R U' R'", two: "R U R'" } as const;
@@ -321,13 +321,13 @@ export const petrusWay = (white: PairWhite, edge: PairEdge): PetrusPairWay =>
     (w) => w.white === white && w.edge === edge,
   ) as PetrusPairWay;
 
-/** 만들기 뒤 코너 블럭을 칸 바로 위에 되돌리는 U(앞-오른쪽 칸 기준) */
+/** 만들기 뒤 코너 블럭을 넣을 자리 바로 위에 되돌리는 U(앞-오른쪽 자리 기준) */
 export function petrusAdjust(way: PetrusPairWay): string {
   if (!way.make || !way.basic) return "";
   return ADJUST[`${way.white}-${way.edge}`] ?? "";
 }
 
-/** 만들기 수 뒤에 코너 블럭이 간 자리에서 칸 바로 위로 되돌리는 U(엔진으로 확인, petrus-path.test.ts) */
+/** 만들기 수 뒤에 코너 블럭이 간 자리에서 넣을 자리 바로 위로 되돌리는 U(엔진으로 확인, petrus-path.test.ts) */
 const ADJUST: Record<string, string> = {
   "fb-far": "U",
   "fb-across": "U",
@@ -338,7 +338,7 @@ const ADJUST: Record<string, string> = {
   "up-across": "U2",
 };
 
-/** 앞-오른쪽 칸에서 그 경우에 치는 수(만들기 → U → 기본 넣기, 이웃한 U는 합친다) */
+/** 앞-오른쪽 자리에서 그 경우에 치는 수(만들기 → U → 기본 넣기, 이웃한 U는 합친다) */
 export function petrusWayAlg(way: PetrusPairWay): string {
   if (!way.basic) return way.make;
   return mergeTurns(
@@ -438,7 +438,7 @@ const BLOCK_SLOT: Record<
   {
     corner: number[];
     edge: number[];
-    /** 칸 바로 위 코너 자리 */
+    /** 넣을 자리 바로 위 코너 자리 */
     above: string;
     /** 그 자리의 앞뒤 면 */
     fb: string;
@@ -517,7 +517,7 @@ export function blockWay(c: PetrusBlockCase): PetrusPairWay {
     : petrusWay(SWAP_WHITE[c.white], SWAP_EDGE[c.edge]);
 }
 
-/** 앞-오른쪽 칸 수(R·U)를 그 블록 경우의 수로 */
+/** 앞-오른쪽 자리 수(R·U)를 그 블록 경우의 수로 */
 export function blockAlgOf(
   alg: string,
   slot: PetrusBlockSlot,
@@ -598,7 +598,7 @@ export function nextBlockPair(
       alg: turn,
     };
   }
-  // 둘 다 위 층: 윗면을 돌려 코너 블럭을 칸 바로 위에 두고 경우를 본다
+  // 둘 다 위 층: 윗면을 돌려 코너 블럭을 넣을 자리 바로 위에 두고 경우를 본다
   const u = ["", "U", "U'", "U2"].find(
     (x) => pieceAt(play3(s, x), g.corner).slot === sortL(g.above),
   ) as string;
@@ -637,7 +637,7 @@ export function nextPetrusBlock(
   return nextBlockPair(s, "FL");
 }
 
-/** 경우 스물넷(앞뒤 색 위 열둘 다음 빨강 위 열둘, 흰색 앞뒤 → 옆 → 위, 엣지 블럭 칸 쪽 앞뒤 → 옆 → 맞은편 앞뒤 → 맞은편 옆) */
+/** 경우 스물넷(앞뒤 색 위 열둘 다음 빨강 위 열둘, 흰색 앞뒤 → 옆 → 위, 엣지 블럭 넣을 자리 쪽 앞뒤 → 옆 → 맞은편 앞뒤 → 맞은편 옆) */
 export const PETRUS_BLOCK_CASES: PetrusBlockCase[] = [true, false].flatMap(
   (fbUp) =>
     (["fb", "side", "up"] as PairWhite[]).flatMap((white) =>

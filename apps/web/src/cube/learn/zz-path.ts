@@ -42,7 +42,7 @@ const edgeAt = (faces: number[]) =>
   ) as (typeof EDGES)[number];
 
 /**
- * 좋은 엣지인가: 기준 칸(흰·노랑, 없으면 초록·파랑)이 기준 면(위·아래 층 자리면 위·아래, 가운데 층이면 앞·뒤)을 본다
+ * 좋은 엣지인가: 기준 스티커(흰·노랑, 없으면 초록·파랑)이 기준 면(위·아래 층 자리면 위·아래, 가운데 층이면 앞·뒤)을 본다
  */
 function goodAt(col: Uint8Array, e: (typeof EDGES)[number]): boolean {
   const colors = e.stickers.map((st) => col[st] as number);
@@ -241,32 +241,32 @@ export function runZz(
 
 export { B, D, F, L, R, U };
 
-// ── ZZ 블록(ZZF2L): 바닥 엣지 블럭 → 앞 칸 짝 → 뒤 칸 짝, 왼쪽 블록 다음 오른쪽 블록 ──────────────
+// ── ZZ 블록(ZZF2L): 바닥 엣지 블럭 → 앞 자리 짝 → 뒤 자리 짝, 왼쪽 블록 다음 오른쪽 블록 ──────────────
 // EO라인 뒤 흰 면 아래(z2)·초록 앞 그대로 쥐고 R·U·L만 쓴다(F·B는 엣지 방향을 깨고, D는 줄을 옮긴다).
-// 짝 넣기의 원본은 오른쪽 앞 칸(앞-오른쪽) 표 하나(ZZ_PAIR_CASES)다. 뒤 칸은 앞↔뒤를 바꿔 읽고 수의 방향을 모두 반대로,
+// 짝 넣기의 원본은 앞-오른쪽 자리 표 하나(ZZ_PAIR_CASES)다. 뒤 자리는 앞↔뒤를 바꿔 읽고 수의 방향을 모두 반대로,
 // 왼쪽 블록은 오른쪽↔왼쪽을 바꿔 읽고 R을 L로·방향을 모두 반대로 쓴다(mirrorPairAlg). 큐브를 돌려 쥐지 않는다.
 // 엣지 방향이 맞았으니 위 층에 온 가운데 층 엣지 블럭은 늘 앞뒤 색(초록·파랑)이 위를 본다. 그래서 짝의 경우는
-// 「코너 블럭의 흰색이 어디를 보나(위·칸의 앞뒤 면·블록 쪽 옆면) × 엣지 블럭이 위 층 어디에 있나(넷)」 열둘뿐이다.
+// 「코너 블럭의 흰색이 어디를 보나(위·자리의 앞뒤 면·블록 쪽 옆면) × 엣지 블럭이 위 층 어디에 있나(넷)」 열둘뿐이다.
 
-/** 블록 칸: 앞-왼쪽·뒤-왼쪽·앞-오른쪽·뒤-오른쪽 */
+/** 블록의 F2L 자리: 앞-왼쪽·뒤-왼쪽·앞-오른쪽·뒤-오른쪽 */
 export type ZzSlot = "FL" | "BL" | "FR" | "BR";
 
-/** 코너 블럭의 흰색이 보는 쪽: 위, 칸의 앞뒤 면(앞 칸이면 앞), 블록 쪽 옆면(오른쪽 블록이면 오른쪽) */
+/** 코너 블럭의 흰색이 보는 쪽: 위, 자리의 앞뒤 면(앞 자리면 앞), 블록 쪽 옆면(오른쪽 블록이면 오른쪽) */
 export type PairWhite = "up" | "fb" | "side";
-/** 엣지 블럭의 위 층 자리(칸 기준): 칸 쪽 앞뒤(앞 칸이면 위-앞), 블록 쪽(위-오른쪽), 맞은편 앞뒤(위-뒤), 맞은편 옆(위-왼쪽) */
+/** 엣지 블럭의 위 층 자리(넣을 자리 기준): 그 자리 쪽 앞뒤(앞 자리면 위-앞), 블록 쪽(위-오른쪽), 맞은편 앞뒤(위-뒤), 맞은편 옆(위-왼쪽) */
 export type PairEdge = "near" | "side" | "far" | "across";
 
 export interface PairCase {
   white: PairWhite;
   edge: PairEdge;
-  /** 오른쪽 앞 칸에서: 코너 블럭을 U로 칸 바로 위(위-앞-오른쪽)에 둔 뒤 치는 공식 */
+  /** 앞-오른쪽 자리에서: 코너 블럭을 U로 그 자리 바로 위(위-앞-오른쪽)에 둔 뒤 치는 공식 */
   alg: string;
 }
 
 /**
- * 오른쪽 앞 칸(앞-오른쪽) 짝 넣기 열두 경우. 코너 블럭은 칸 바로 위에 있다.
+ * 앞-오른쪽 자리 짝 넣기 열두 경우. 코너 블럭은 그 자리 바로 위에 있다.
  * 공식은 R·U만으로 가장 짧은 것 가운데 R 4분의 1 돌리기 짝(R … R')으로 읽히는 것을 골랐다(zz-path.test.ts가
- * 뒤 칸·아래-오른쪽 엣지 블럭·왼쪽 블록·줄·엣지 방향을 지키며 짝을 넣는지 본다).
+ * 뒤 자리·아래-오른쪽 엣지 블럭·왼쪽 블록·줄·엣지 방향을 지키며 짝을 넣는지 본다).
  */
 export const ZZ_PAIR_CASES: PairCase[] = [
   { white: "fb", edge: "side", alg: "U R U' R'" },
@@ -283,7 +283,7 @@ export const ZZ_PAIR_CASES: PairCase[] = [
   { white: "up", edge: "near", alg: "U2 R2 U2 R' U' R U' R2" },
 ];
 
-/** 오른쪽 앞 칸 공식을 다른 칸 공식으로: 뒤 칸은 방향을 모두 반대로, 왼쪽은 R을 L로 바꾸고 방향을 모두 반대로 */
+/** 앞-오른쪽 자리 공식을 다른 자리 공식으로: 뒤 자리는 방향을 모두 반대로, 왼쪽은 R을 L로 바꾸고 방향을 모두 반대로 */
 export function mirrorPairAlg(alg: string, slot: ZzSlot): string {
   const back = slot[0] === "B";
   const left = slot[1] === "L";
@@ -299,7 +299,7 @@ export function mirrorPairAlg(alg: string, slot: ZzSlot): string {
     .join(" ");
 }
 
-/** 칸마다 쓰는 면 글자: 칸 바로 위 코너 자리, 앞뒤 면, 옆면, 위 층 엣지 네 자리(near·side·far·across), 꺼내기 공식 */
+/** F2L 자리마다 쓰는 면 글자: 그 자리 바로 위 코너 자리, 앞뒤 면, 옆면, 위 층 엣지 네 자리(near·side·far·across), 꺼내기 공식 */
 const SLOT_GEOM: Record<
   ZzSlot,
   {
@@ -308,7 +308,7 @@ const SLOT_GEOM: Record<
     side: string;
     edges: Record<PairEdge, string>;
     out: string;
-    /** 꺼내기 공식이 칸으로 내리는 위 층 자리(코너, 엣지) */
+    /** 꺼내기 공식이 F2L 자리로 내리는 위 층 자리(코너, 엣지) */
     danger: [string, string];
     corner: number[];
     edge: number[];
@@ -359,7 +359,7 @@ const SLOT_GEOM: Record<
 const FACE_LETTERS = "URFDLB";
 const sortLetters = (s: string) => [...s].sort().join("");
 
-/** 그 색 조각의 자리(면 글자 정렬)와 첫 색 칸이 보는 면 */
+/** 그 색 조각의 자리(면 글자 정렬)와 첫 색 스티커가 보는 면 */
 export function pieceAt(
   s: PuzzleState,
   colors: number[],
@@ -380,7 +380,7 @@ export function pieceAt(
   throw new Error("조각을 못 찾음");
 }
 
-/** 그 색 조각이 제자리에 바르게 있나(센터 색과 칸 색이 모두 같다) */
+/** 그 색 조각이 제자리에 바르게 있나(스티커마다 그 면 센터 색과 같다) */
 export function pieceSolved(s: PuzzleState, colors: number[]): boolean {
   const col = faceColors(3, s);
   const centerColor = (f: number) => {
@@ -415,7 +415,7 @@ export type ZzBlockCaseId =
 
 export interface ZzBlockStep {
   caseId: ZzBlockCaseId;
-  /** 어느 단계인가: 바닥 엣지 블럭(DL·DR) 또는 칸 */
+  /** 어느 단계인가: 바닥 엣지 블럭(DL·DR) 또는 F2L 자리 */
   part: "DL" | "DR" | ZzSlot;
   hold: string;
   alg: string;
@@ -463,7 +463,7 @@ export function nextBase(
   };
 }
 
-/** 칸 자리(코너 자리·엣지 자리) → 그 칸 */
+/** 조각 자리(F2L 자리의 코너 자리·엣지 자리) → 그 F2L 자리 */
 function slotOfPosition(pos: string): ZzSlot | "DR" | null {
   for (const k of Object.keys(SLOT_GEOM) as ZzSlot[]) {
     const g = k.split("").concat();
@@ -478,7 +478,7 @@ function slotOfPosition(pos: string): ZzSlot | "DR" | null {
 const RIGHT_LIFT = ["R", "R'", "R2"];
 
 /**
- * 그 칸 짝의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 두 칸을 이것으로 본다
+ * 그 자리 짝의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 두 자리를 이것으로 본다
  * (petrus-path.ts, docs/47 16-47)
  */
 export function nextPair(
@@ -517,7 +517,7 @@ export function nextPair(
       alg: trig.out,
     };
   }
-  // ② 둘 다 위 층: U로 코너 블럭을 칸 바로 위에 두고 표의 공식
+  // ② 둘 다 위 층: U로 코너 블럭을 넣을 자리 바로 위에 두고 표의 공식
   const u = U_ALIGN.find(
     (x) => pieceAt(play3(s, x), g.corner).slot === sortLetters(g.above),
   ) as string;
@@ -540,7 +540,7 @@ export function nextPair(
   };
 }
 
-/** ZZ 블록의 다음 한 걸음: 왼쪽 블록(바닥 → 앞 칸 → 뒤 칸) 다음 오른쪽 블록(같은 차례). 다 맞으면 null */
+/** ZZ 블록의 다음 한 걸음: 왼쪽 블록(바닥 → 앞 자리 → 뒤 자리) 다음 오른쪽 블록(같은 차례). 다 맞으면 null */
 export function nextBlock(s: PuzzleState): ZzBlockStep | null {
   return (
     nextBase(s, "DL") ??
