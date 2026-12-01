@@ -499,7 +499,23 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     stages: [
       { title: "EO라인", lessons: ["zz-eo", "zz-eoline"], goal: "eoline" },
       { title: "블록(F2L)", lessons: ["zz-f2l"], goal: "f2l" },
-      { title: "마지막 층", lessons: ["zz-ll"], goal: "solved" },
+      // COLL 강(ZZ(COLL·EPLL)의 COLL, docs/47 16-51)도 마지막 층 칸(빠지면 강 머리 띠가 「마무리」로 보였다)
+      {
+        title: "마지막 층",
+        lessons: [
+          "zz-ll",
+          "zz-coll-intro",
+          "zz-coll-s",
+          "zz-coll-as",
+          "zz-coll-l",
+          "zz-coll-t",
+          "zz-coll-u",
+          "zz-coll-pi",
+          "zz-coll-h",
+          "zz-coll-recognize",
+        ],
+        goal: "solved",
+      },
     ],
     demo: {
       scramble: CFOP_SCRAMBLE,
