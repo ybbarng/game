@@ -272,6 +272,57 @@ test("전체 OLL 훑기 표(첫 강 셋째 쪽): 묶음 여덟에 57개, 그림�
   );
 });
 
+test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경우마다 한 줄, 강 끝은 그 묶음 연습과 확인", async ({
+  page,
+}, info) => {
+  for (const [g, count] of [
+    ["oll-ocll", 7],
+    ["oll-tscw", 8],
+    ["oll-ccp", 6],
+    ["oll-ifish", 8],
+    ["oll-knight", 8],
+    ["oll-l", 6],
+    ["oll-bolt", 6],
+    ["oll-dot", 8],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=cfop-${g}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=cfop-${g}$`));
+    const sheet = page.locator(`[data-sheet="ll-${g}"]`);
+    await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
+    await shot(page, `ll-sheet-${g}`, info.project.name);
+  }
+  // 열람 표의 이름은 강 글과 같은 「OLL n」
+  await expect(
+    page.locator('[data-sheet="ll-oll-dot"] li[data-sheet-case="oll-2"]'),
+  ).toContainText("OLL 2");
+
+  // 가르기 쪽(L 모양 여섯): 끝에서 둘째 쪽, 경우마다 한 줄
+  await page.goto("/cube/learn?lesson=cfop-oll-l");
+  const pages = page.locator("[data-lesson-pages] li");
+  const n = await pages.count();
+  await goStep(page, n - 2);
+  const body = page.locator("[data-step-body]");
+  for (const id of [48, 47, 49, 50, 54, 53])
+    await expect(body).toContainText(new RegExp(`(^|\\n)OLL ${id}[은는] `));
+  await shot(page, "oll-spot-l", info.project.name);
+
+  await goStep(page, n - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=oll&group=oll-l",
+  );
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=oll&group=oll-l&mode=check",
+  );
+  await page.goto("/cube/learn?lesson=cfop-oll-recognize");
+  await goStep(page, (await pages.count()) - 1);
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=oll&mode=check",
+  );
+});
+
 test("공식 연습 group 인자: 그 묶음 경우만 낸다", {
   tag: "@only-desktop",
 }, async ({ page }) => {

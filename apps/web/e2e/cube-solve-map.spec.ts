@@ -103,7 +103,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/12");
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/21");
   const bld = page.locator('[data-card-course="bld-op"]');
   await expect(bld).toContainText("블라인드(올드 포흐만)");
   await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
@@ -298,7 +298,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   await page.goto("/cube/methods?method=cfop");
   const cfop = await screenLessons(page);
   expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
-  // 전체 OLL·PLL 첫 강 뒤에 PLL 강 여섯(docs/57 2절, OLL 강은 아직)
+  // 전체 OLL·PLL 첫 강 뒤에 PLL 강 여섯, 그 뒤 OLL 강 아홉(docs/57 2절, 강의 차례대로)
   const pll = [
     "cfop-full",
     "cfop-pll-edges",
@@ -307,6 +307,15 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "cfop-pll-diagonal",
     "cfop-pll-g",
     "cfop-pll-recognize",
+    "cfop-oll-ocll",
+    "cfop-oll-tscw",
+    "cfop-oll-ccp",
+    "cfop-oll-ifish",
+    "cfop-oll-knight",
+    "cfop-oll-l",
+    "cfop-oll-bolt",
+    "cfop-oll-dot",
+    "cfop-oll-recognize",
   ];
   expect(cfop.groups).toEqual([
     ["cross", ["cfop-cross"]],
@@ -329,7 +338,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("1/12");
+  ).toHaveText("1/21");
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods?method=beginner");
