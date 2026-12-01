@@ -125,9 +125,9 @@ uint32_t cubie_game_key_table(const CubieGame *game, uint32_t n, uint8_t *out, u
 uint32_t cubie_key_tone(uint32_t rgb, uint32_t which);
 /// 그 배색(사이트 colorScheme)에서 이 면 색 칸에 사선 무늬를 넣나
 bool cubie_key_striped(const char *scheme, uint8_t color);
-/// 공식 연습 단계 목록(메뉴): 줄마다 「id\t이름\t묶음」. 글 바이트 수
-uint32_t cubie_practice_menu(uint8_t *out, uint32_t len);
-/// 공식 연습을 연다(3×3 한 판만). 기록 글은 사이트와 같은 JSON. 못 열면 false
+/// 크기 n 큐브의 공식 연습 단계 목록(메뉴): 줄마다 「id\t이름\t묶음」. 글 바이트 수
+uint32_t cubie_practice_menu(uint32_t n, uint8_t *out, uint32_t len);
+/// 공식 연습을 연다(그 단계 크기의 한 판만). 기록 글은 사이트와 같은 JSON. 못 열면 false
 bool cubie_game_practice_start(CubieGame *game, const char *stage, bool see, const char *alg_book, const char *record,
                                const char *train, uint32_t seed);
 void cubie_game_practice_stop(CubieGame *game);

@@ -15,9 +15,12 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import type { GoalName } from "../learn/types";
-import type { DrillCase, PracticeStage } from "./types";
+import { type AnyStage, type DrillCase, stageSize } from "./types";
 
+/** 사이트 공식 연습·같이 하기의 큐브 크기(3×3 단계). Cubie는 단계마다 `stageSize` */
 export const PRACTICE_N = 3;
+
+type PracticeStage = AnyStage;
 
 /** 시작 모양에 더하는 윗면 돌리기 */
 export const SHAPE_TURNS = ["", "U", "U2", "U'"] as const;
@@ -50,7 +53,7 @@ export function caseStart(
   c: DrillCase,
   turn = "",
 ): PuzzleState {
-  const n = PRACTICE_N;
+  const n = stageSize(stage);
   const hold = stage.hold ? parseMoves(n, stage.hold) : [];
   const make: CubeMove[] = c.setup
     ? parseMoves(n, c.setup)
@@ -61,7 +64,7 @@ export function caseStart(
 
 /** 쥐기 + 공식의 거꾸로(그 공식만으로 만든 모양. 시험이 단원 자료를 맞춰 볼 때 쓴다) */
 export function problemStart(stage: PracticeStage, alg: string): PuzzleState {
-  const n = PRACTICE_N;
+  const n = stageSize(stage);
   const hold = stage.hold ? parseMoves(n, stage.hold) : [];
   return applyMoves(n, solvedCube(n), [
     ...hold,
@@ -83,7 +86,7 @@ export function alignPrefix(
   start: PuzzleState,
   alg: string,
 ): string | null {
-  const n = PRACTICE_N;
+  const n = stageSize(stage);
   let body: CubeMove[];
   try {
     body = parseMoves(n, alg);
@@ -140,7 +143,7 @@ export function boardFor(
   return {
     tokens: algTokens(problem.alg),
     start: caseStart(stage, c, problem.turn),
-    mask: maskFor(PRACTICE_N, stage.mask),
+    mask: maskFor(stageSize(stage), stage.mask),
     goal: stage.goal(c),
   };
 }

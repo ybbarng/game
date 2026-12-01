@@ -264,8 +264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: 단축키 표
 
-  /// 표에 보일 큐브 크기(공식 연습은 3×3만)
-  private var keysN: Int { cube.state.practice != nil ? 3 : cube.state.n }
+  /// 표에 보일 큐브 크기(공식 연습도 지금 크기로 한다, docs/47 16-43)
+  private var keysN: Int { cube.state.n }
 
   func toggleKeys() {
     if keys.isShown { hideKeys() } else { showKeys() }

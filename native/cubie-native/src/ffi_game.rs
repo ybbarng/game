@@ -520,20 +520,20 @@ pub unsafe extern "C" fn cubie_key_striped(scheme: *const c_char, color: u8) -> 
     cube_core::keys::paint::striped_color(scheme, color)
 }
 
-/// 공식 연습 단계 목록(메뉴): 줄마다 「id\t이름\t묶음」. 글 전체 바이트 수를 돌려준다
+/// 크기 n 큐브의 공식 연습 단계 목록(메뉴, docs/47 16-43): 줄마다 「id\t이름\t묶음」. 글 전체 바이트 수를 돌려준다
 ///
 /// # Safety
 /// `out`은 `len`바이트를 쓸 수 있는 자리(NULL이면 길이만).
 #[no_mangle]
-pub unsafe extern "C" fn cubie_practice_menu(out: *mut u8, len: u32) -> u32 {
-    let lines: Vec<String> = cube_core::practice::menu_stages()
+pub unsafe extern "C" fn cubie_practice_menu(n: u32, out: *mut u8, len: u32) -> u32 {
+    let lines: Vec<String> = cube_core::practice::menu_stages(n as usize)
         .iter()
         .map(|s| format!("{}\t{}\t{}", s.id, s.title, s.group))
         .collect();
     unsafe { write_str(&lines.join("\n"), out, len) }
 }
 
-/// 공식 연습을 연다(3×3 한 판만, 시각은 [`cubie_game_set_now`]). 기록 글은 사이트와 같은 JSON. 못 열면 false
+/// 공식 연습을 연다(그 단계 크기의 한 판만, 시각은 [`cubie_game_set_now`]). 기록 글은 사이트와 같은 JSON. 못 열면 false
 ///
 /// # Safety
 /// [`cubie_game_size`]와 같다. 글은 NUL로 끝나는 C 글(NULL이면 빈 글).

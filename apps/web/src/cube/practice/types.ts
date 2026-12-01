@@ -1,5 +1,5 @@
 // 공식 연습(docs/47 16-9)의 자료 모양. 화면과 떨어진 순수 자료라 웹 미니 모드·겨루기(3단계)도 그대로 읽는다.
-import type { AlgCase, GoalName, MaskName } from "../learn/types";
+import type { AlgCase, CubeSize, GoalName, MaskName } from "../learn/types";
 
 /** 연습 상황 하나 */
 export interface DrillCase {
@@ -16,14 +16,28 @@ export interface DrillCase {
   source?: AlgCase;
 }
 
+/** 3×3 해법(사이트 공식 연습·같이 하기가 보인다) */
 export type PracticeMethod = "beginner" | "cfop" | "zz";
 
-/** 연습 단계 하나(`/cube/train?set=<id>`) */
-export interface PracticeStage {
+/** 다른 크기 해법(Cubie 공식 연습만, `size-stages.ts`) */
+export type SizeMethod =
+  | "222-beginner"
+  | "ortega"
+  | "444-reduction"
+  | "555-reduction"
+  | "big-666-777";
+
+/**
+ * 연습 단계 하나(`/cube/train?set=<id>`). 사이트 공식 연습·같이 하기는 3×3 해법만(`PracticeStage`), Cubie는 크기마다
+ * (`AnyStage`, `size-stages.ts`)
+ */
+export interface PracticeStage<M extends string = PracticeMethod> {
   id: string;
   /** 해법 카드·단계 칩에 보이는 이름 */
   title: string;
-  method: PracticeMethod;
+  method: M;
+  /** 큐브 크기(없으면 3) */
+  n?: CubeSize;
   /** 시작할 때 쥐는 큐브 돌리기(흰 면 아래면 "z2") */
   hold: "" | "z2";
   /** 그 단계와 상관없는 칸 가리기 */
@@ -34,3 +48,9 @@ export interface PracticeStage {
   goal: (c: DrillCase) => GoalName;
   cases: DrillCase[];
 }
+
+/** 크기와 상관없이 단계 하나(Cubie 공식 연습·진행기) */
+export type AnyStage = PracticeStage<PracticeMethod | SizeMethod>;
+
+/** 단계의 큐브 크기 */
+export const stageSize = (s: { n?: CubeSize }): CubeSize => s.n ?? 3;

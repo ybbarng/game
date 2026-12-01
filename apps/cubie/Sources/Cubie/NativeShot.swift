@@ -196,11 +196,15 @@ enum NativeShot {
     hintView.scramble(seed: 42, show: Int32(CUBIE_SHOW_INSTANT))
     let bubble = HintBubble()
     ok = shoot2D("native-hint", bubble.layoutForShot(lines: NativeCubeWindow.hintLines(game: hintView.game).lines)) && ok
-    // 공식 연습 말풍선(메뉴 첫 단계 따라 치기, 한 수 친 뒤)
-    let practiceView = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
-    let first = NativeCore.string { cubie_practice_menu($0, $1) }.split(separator: "\n").first.map {
-      String($0.split(separator: "\t")[0])
-    } ?? ""
+    // 공식 연습 말풍선(그 크기 메뉴 첫 단계 따라 치기, docs/47 16-43). `CUBIE_NATIVE_N`이 크기
+    let practiceView = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: n)
+    let first = NativeCubeWindow.practiceMenu(n: n).first?.id ?? ""
+    // 크기마다 공식 연습 장면(같은 단계·씨앗의 큐브, 가리기 칠함)
+    ok =
+      shoot("native-practice-scene", after: 1) { v in
+        _ = cubie_game_practice_start(v.game, first, false, "", "", "", 7)
+        v.paintShown()
+      } && ok
     if cubie_game_practice_start(practiceView.game, first, false, "", "", "", 7) {
       let lines = "Enter".withCString { a in NativeCore.string { cubie_game_practice_lines(practiceView.game, a, $0, $1) } }
       let parsed = lines.split(separator: "\n").map { BubbleLines.line(String($0)) }
@@ -225,7 +229,7 @@ enum NativeShot {
     for spec in (ProcessInfo.processInfo.environment["CUBIE_NATIVE_SHOT_PRACTICE"] ?? "").split(separator: ",") {
       let parts = spec.split(separator: ":")
       guard parts.count == 2, let seed = UInt32(parts[1]) else { continue }
-      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
+      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: n)
       guard cubie_game_practice_start(v.game, String(parts[0]), false, "", "", "", seed) else {
         print("[shot] 연습을 열지 못했다: \(spec)")
         ok = false

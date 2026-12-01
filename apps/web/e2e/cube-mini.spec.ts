@@ -1546,6 +1546,49 @@ test(
   },
 );
 
+test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브도 그 크기(2×2 윗면), 크기를 바꾸면 연습이 끝나고 메뉴가 바뀐다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await fakeApp(page);
+  await fixSeed(page, 20261201);
+  await page.setViewportSize({ width: 96, height: 96 });
+  await installClock(page);
+  await page.goto("/cube/mini");
+  const main = page.locator("main[data-mini]");
+  await expect(main).toHaveAttribute("data-input-ready", "", {
+    timeout: SCRAMBLE_TIMEOUT,
+  });
+  await pauseClock(page);
+  await fromApp(page, { type: "focus", focused: true });
+  await fromApp(page, { type: "caps", hintBubble: true });
+  const menuIds = async () =>
+    (await sentLast(page, "state"))?.practiceStages?.map((s) => s.id);
+
+  await fromApp(page, { type: "size", n: 2 });
+  await expect(main).toHaveAttribute("data-mini-n", "2");
+  await expect
+    .poll(menuIds)
+    .toEqual(["222-top-face", "222-top-layer", "ortega-oll", "ortega-pbl"]);
+
+  await fromApp(page, { type: "practice", stage: "222-top-face" });
+  await expect(main).toHaveAttribute("data-mini-practice", "222-top-face");
+  await expect(main).toHaveAttribute("data-mini-cube-n", "2");
+  await expect
+    .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
+    .toBe("윗면 1/10 · 콤보 0");
+  const answer = (await main.getAttribute(
+    "data-mini-practice-answer",
+  )) as string;
+  for (const k of formulaKeys(answer)) await page.keyboard.press(k);
+  await expect(main).toHaveAttribute("data-mini-practice-phase", "pause");
+
+  await fromApp(page, { type: "size", n: 4 });
+  await expect(main).toHaveAttribute("data-mini-n", "4");
+  await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
+  await expect(main).toHaveAttribute("data-mini-cube-n", "4");
+  await expect.poll(menuIds).toEqual(["444-edge-pairs", "parity-4x4"]);
+});
+
 test(
   "공식 연습: 큰 창은 창 안에, 구석 메뉴로 시작, 틀린 한 수만 키캡, 판 끝 결과, Esc로 끝내기",
   { tag: "@only-desktop" },

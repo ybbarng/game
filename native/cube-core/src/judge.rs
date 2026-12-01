@@ -5,9 +5,11 @@
 use crate::groups::cube_groups;
 use crate::notation::CubeMove;
 use crate::state::{apply_move, face_colors, is_solved, rotated_solved, State};
-use crate::topology::{cube_rotations, cube_topology, OPPOSITE_FACE, U};
+use crate::topology::{cube_rotations, cube_topology, PieceKind, OPPOSITE_FACE, U};
 
 const WHITE: u8 = U as u8;
+/// 흰색 맞은편(엔진 색 번호: 흰0 빨1 초2 노3 주4 파5)
+const YELLOW: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Goal {
@@ -29,6 +31,12 @@ pub enum Goal {
     LlCornersPlaced,
     /// 다 맞음, 어느 면이든 한 번 돌리기는 봐준다
     Ll,
+    /// 2×2 오르테가 위아래 면: 흰 면과 그 맞은편 노란 면이 한 색(옆색은 안 봄)
+    BothFaces,
+    /// 큰 큐브 센터: 면마다 센터 블럭이 한 색
+    Centers,
+    /// 큰 큐브 엣지 묶기: 센터 + 엣지 줄마다 한 엣지로 묶임
+    EdgesPaired,
 }
 
 impl Goal {
@@ -39,7 +47,11 @@ impl Goal {
             "white-cross" | "cross" => Goal::Cross,
             "second-layer" | "f2l" => Goal::F2l,
             "yellow-cross" => Goal::YellowCross,
-            "oll" => Goal::Oll,
+            // 2×2 윗면 한 색은 사이트에서도 OLL과 같은 판정(첫 층 + 윗면)
+            "oll" | "2x2-top-face" => Goal::Oll,
+            "2x2-both-faces" => Goal::BothFaces,
+            "centers" => Goal::Centers,
+            "edges-paired" => Goal::EdgesPaired,
             "yellow-corners" => Goal::YellowCorners,
             "yellow-edges" => Goal::YellowEdges,
             "ll-corners-placed" => Goal::LlCornersPlaced,
@@ -104,6 +116,53 @@ fn piece_placed(v: &View, piece: usize) -> bool {
     have == want
 }
 
+/// 같은 묶음(면마다)의 칸이 모두 한 색인가: 묶음 열쇠는 `key(스티커)`, 빈 묶음은 맞음
+fn uniform_by(colors: &[u8], stickers: impl Iterator<Item = (usize, usize)>) -> bool {
+    let mut seen: Vec<(usize, u8)> = Vec::new();
+    for (key, s) in stickers {
+        match seen.iter().find(|(k, _)| *k == key) {
+            Some(&(_, c)) if c != colors[s] => return false,
+            Some(_) => {}
+            None => seen.push((key, colors[s])),
+        }
+    }
+    true
+}
+
+/// 큰 큐브 센터가 맞았나(사이트 `centersSolved`): 면마다 센터 블럭 칸이 한 색
+fn centers_solved(n: usize, colors: &[u8]) -> bool {
+    let topo = cube_topology(n);
+    uniform_by(
+        colors,
+        topo.pieces
+            .iter()
+            .filter(|p| matches!(p.kind, PieceKind::Center | PieceKind::InnerCenter))
+            .flat_map(|p| p.stickers.iter().map(|&s| (topo.stickers[s].face, s))),
+    )
+}
+
+/// 엣지 줄(두 면 사이 한 줄)마다 칸이 면마다 한 색인가(사이트 `unpairedEdgeLines` = 0)
+fn edges_paired(n: usize, colors: &[u8]) -> bool {
+    let topo = cube_topology(n);
+    let mut lines: Vec<((usize, usize), Vec<usize>)> = Vec::new();
+    for p in topo
+        .pieces
+        .iter()
+        .filter(|p| matches!(p.kind, PieceKind::Edge | PieceKind::Wing))
+    {
+        let mut faces: Vec<usize> = p.stickers.iter().map(|&s| topo.stickers[s].face).collect();
+        faces.sort_unstable();
+        let key = (faces[0], faces[1]);
+        match lines.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, list)) => list.extend(&p.stickers),
+            None => lines.push((key, p.stickers.clone())),
+        }
+    }
+    lines.iter().all(|(_, stickers)| {
+        uniform_by(colors, stickers.iter().map(|&s| (topo.stickers[s].face, s)))
+    })
+}
+
 fn face_is(n: usize, colors: &[u8], f: usize, color: u8) -> bool {
     let nn = n * n;
     (0..nn).all(|k| colors[f * nn + k] == color)
@@ -162,7 +221,9 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
     let white = v.frame.iter().position(|&c| c == WHITE).unwrap_or(0);
     let g = cube_groups(n, white);
     match goal {
-        Goal::Solved | Goal::Ll => unreachable!(),
+        Goal::Solved | Goal::Ll | Goal::BothFaces | Goal::Centers | Goal::EdgesPaired => {
+            unreachable!()
+        }
         Goal::Cross => all_ok(v, &g.cross),
         Goal::F2l => all_ok(v, &g.f2l),
         Goal::YellowCross => all_ok(v, &g.f2l) && top_edges_oriented(v, &g.last_layer_edges),
@@ -209,6 +270,16 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         return (0..6).any(|f| (0..4).any(|k| is_solved(n, &turn_face(n, state, f, k))));
     }
     let colors = face_colors(n, state);
+    match goal {
+        Goal::BothFaces => {
+            return (0..6).any(|f| {
+                face_is(n, &colors, f, WHITE) && face_is(n, &colors, OPPOSITE_FACE[f], YELLOW)
+            })
+        }
+        Goal::Centers => return centers_solved(n, &colors),
+        Goal::EdgesPaired => return centers_solved(n, &colors) && edges_paired(n, &colors),
+        _ => {}
+    }
     frames_of(n, &colors).into_iter().any(|frame| {
         let white = frame.iter().position(|&c| c == WHITE).unwrap_or(0);
         let v = View {
