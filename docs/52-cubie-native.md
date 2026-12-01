@@ -817,7 +817,7 @@ node apps/cubie/scripts/mirror-compare.mjs sheet <결과.png> <전 폴더> <후 
 | 해법(id) | 사이트 원본 | 코어 | 첫 면 색 |
 |---|---|---|---|
 | 2×2 초보자 해법(`2-beginner`) | `solveBeginner2(s, { taught: true })`, `taught.ts` `cornerPlace2Taught`·`llCornerTwistTaught` | `taught.rs` `solve_beginner2_taught` | 늘 흰색 |
-| 2×2 공식 해법(`2-algs`) | `solveIntermediate2`, `methods.ts` `firstLayerCorners`·`lastLayer2` | `human.rs` `solve_intermediate2` | 첫 층이 가장 싼 색 |
+| 2×2 처음 맞추기 해법(`2-algs`) | `learn/beginner-222-hero.ts` `solve222Human`(강 길 `beginner-path-222.ts` `solve222`, docs/47 16-50) | `path222.rs` `solve_222_beginner_human` | 늘 흰색 |
 | 3×3 루(`3-roux`) | `methods-roux-zz.ts` `solveRoux`, `piece-search.ts` | `roux_zz.rs` `solve_roux` | 첫 블록이 가장 싼 색 |
 | 3×3 ZZ(`3-zz`) | `methods-roux-zz.ts` `solveZZ` | `roux_zz.rs` `solve_zz` | EO라인이 가장 싼 색 |
 | 4×4~7×7 축소법(초보자)(`n-beginner`) | `solveHuman("beginner", n, s, undefined, { taught: true })`, `big.ts`, `packages/cube-reduction` | `reduction.rs`(축소 네 단계)·`big.rs` | 늘 흰색 |
