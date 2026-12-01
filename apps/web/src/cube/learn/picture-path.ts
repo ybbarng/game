@@ -71,7 +71,7 @@ export function centerRuleMoves(start: PuzzleState): string[] {
       }
       continue;
     }
-    const half = turns.findIndex((t) => t === 2);
+    const half = turns.indexOf(2);
     play(TO_TOP[half] as string);
     play(CENTER_HALF);
   }

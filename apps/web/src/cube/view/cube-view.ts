@@ -797,7 +797,8 @@ export class CubeView {
   private addPictureMesh(art: MarkArt): void {
     const size = this.stickerless ? CUBIE - 0.06 : 0.8;
     const geo = new THREE.PlaneGeometry(size, size);
-    geo.translate(0, 0, CUBIE / 2 + LIFT + 0.02);
+    // 스티커 윗면(바닥 경사 + 두께 + 위 경사 = 0.02 위)보다 조금 더 띄운다. 같은 높이면 앞면에서 깜빡이며 끊겨 보인다
+    geo.translate(0, 0, CUBIE / 2 + LIFT + 0.03);
     const mat = this.pictureMaterial(art);
     this.disposables.push(geo);
     const mesh = new THREE.InstancedMesh(geo, mat, this.slots.length);
