@@ -84,6 +84,8 @@ export const MASKS = {
   "centers:UF":
     "위·앞 센터 블럭 둘만 보임(색 배치 문제: 나머지 센터 색으로 답이 드러나지 않게)",
   corners: "코너만 보임(3×3에서 엣지·센터를 지우면 2×2)",
+  "corners-centers":
+    "코너 블럭과 센터만 보임(코너 먼저 「코너 여덟」: 엣지 블럭은 보지 않고 제자리는 센터 색으로 찾는다)",
   "piece:UFR": "흰-초록-빨강 코너 블럭과 센터만 보임",
   "piece:UF": "흰-초록 엣지 블럭과 센터만 보임",
   cross: "십자 엣지와 센터만 보임",
@@ -395,6 +397,19 @@ export const SHEETS = {
   "beginner-pt-fl-pair":
     "페트루스 2×2×3 ②: 코너 블럭을 앞-왼쪽 위에 둔 짝 스물넷과 할 일(초록 위 열둘, 빨강 위 열둘)",
   "beginner-pt-fl-out": "페트루스 2×2×3 ②: 짝 조각이 위 층 밖에 있는 두 경우",
+  // 코너 먼저(beginner-cases.ts CF_SHEETS, corners-first-path.ts, docs/47 16-50)
+  "beginner-cf-corners-look":
+    "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 횟수 없이)",
+  "beginner-cf-corners": "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우",
+  "beginner-cf-place":
+    "코너 먼저 위 코너 자리: 윗면을 돌려 가며 센 제자리 코너 블럭으로 가르는 경우",
+  "beginner-cf-twist": "코너 먼저 위 코너 방향: 앞-오른쪽 위 코너 블럭의 경우",
+  "beginner-cf-white":
+    "코너 먼저 흰 엣지: 넣을 엣지 블럭의 네 경우(빈자리를 위-왼쪽으로 쥐고)",
+  "beginner-cf-yellow":
+    "코너 먼저 노란 엣지: 넣을 엣지 블럭의 세 경우(빈자리를 위-오른쪽으로 쥐고)",
+  "beginner-cf-middle": "코너 먼저 가운데 층 자리: 센터 블럭과 엣지 블럭 자리",
+  "beginner-cf-flip": "코너 먼저 가운데 층 뒤집기: 이웃한 둘·대각선 둘",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
 } as const;

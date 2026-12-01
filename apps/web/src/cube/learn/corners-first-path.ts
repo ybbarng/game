@@ -41,15 +41,15 @@ export const KEYHOLE_BACK = "L' E L";
  * (위·아래 층의 다른 조각은 그대로, 오르테가 해설의 마지막 키홀 공식)
  */
 export const LAST_SLOT = "R' E' R2 E' R'";
-/** 가운데 줄 셋 돌리기: 위-뒤 → 위-앞 → 아래-앞 → 위-뒤(아래-뒤는 그대로) */
+/** 가운데 층 셋 돌리기: 위-뒤 → 위-앞 → 아래-앞 → 위-뒤(아래-뒤는 그대로) */
 export const MID_CYCLE = "M' U2 M U2";
-/** 가운데 줄 셋 돌리기를 거꾸로 친 것 */
+/** 가운데 층 셋 돌리기를 거꾸로 친 것 */
 export const MID_CYCLE_BACK = "U2 M' U2 M";
-/** 가운데 줄 둘씩 바꾸기: 위-앞 ↔ 위-뒤, 아래-앞 ↔ 아래-뒤 */
+/** 가운데 층 둘씩 바꾸기: 위-앞 ↔ 위-뒤, 아래-앞 ↔ 아래-뒤 */
 export const MID_SWAP = "M2 U2 M2 U2";
-/** 가운데 줄 대각선 바꾸기: 위-앞 ↔ 아래-뒤, 위-뒤 ↔ 아래-앞 */
+/** 가운데 층 대각선 바꾸기: 위-앞 ↔ 아래-뒤, 위-뒤 ↔ 아래-앞 */
 export const MID_CROSS = "E2 M' E2 M'";
-/** 가운데 줄 뒤집기: 위-앞과 위-뒤 엣지 블럭을 제자리에서 뒤집는다 */
+/** 가운데 층 뒤집기: 위-앞과 위-뒤 엣지 블럭을 제자리에서 뒤집는다 */
 export const MID_FLIP = "M' U M' U M' U2 M U M U M U2";
 
 // ── 단계와 경우 ───────────────────────────────────────
@@ -298,14 +298,14 @@ export const CORNERS_FIRST_STAGES: CornersFirstStage[] = [
   },
   {
     id: "middle",
-    title: "가운데 줄 자리",
+    title: "가운데 층 자리",
     grip: "z",
     up: "옆",
     cases: [
       {
         id: "centers",
-        shape: "가운데 줄 센터 블럭이 비켜 있음",
-        hold: "가운데 줄을 돌려(M) 앞 센터 블럭을 앞면 코너 블럭과 같은 색으로",
+        shape: "가운데 층 센터 블럭이 비켜 있음",
+        hold: "가운데 층을 돌려(M) 앞 센터 블럭을 앞면 코너 블럭과 같은 색으로",
         alg: "",
         times: 0,
       },
@@ -343,7 +343,7 @@ export const CORNERS_FIRST_STAGES: CornersFirstStage[] = [
   },
   {
     id: "flip",
-    title: "가운데 줄 뒤집기",
+    title: "가운데 층 뒤집기",
     grip: "",
     up: "옆",
     goal: "solved",
@@ -395,7 +395,6 @@ export const CORNERS_FIRST_ORDER: CornersFirstStageId[] = [
 type Face = "U" | "R" | "F" | "D" | "L" | "B";
 const FACES: readonly Face[] = ["U", "R", "F", "D", "L", "B"];
 const faceOf = (i: number) => FACES[Math.floor(i / 9)] as Face;
-const WHITE = 0;
 const YELLOW = 3;
 
 /** 엣지 자리: 이름의 면 글자 차례대로 스티커 번호 */
@@ -507,7 +506,7 @@ function layersAligned(s: PuzzleState): boolean {
   );
 }
 
-/** 가운데 줄(M) 센터 블럭 넷이 코너 블럭과 같은 색(z로 쥔 모습) */
+/** 가운데 층(M) 센터 블럭 넷이 코너 블럭과 같은 색(z로 쥔 모습) */
 function middleCentersOk(s: PuzzleState): boolean {
   const col = faceColors(3, s);
   const of = (corner: string, f: Face) =>
@@ -661,7 +660,7 @@ function yellowNext(s: PuzzleState): CornersFirstStep | null {
   return step("yellow", "top", y);
 }
 
-/** 가운데 줄(z로 쥔 모습의 M 자리 넷) 가운데 들어갈 엣지 블럭이 든 자리(방향은 안 봄) */
+/** 가운데 층(z로 쥔 모습의 M 자리 넷) 가운데 들어갈 엣지 블럭이 든 자리(방향은 안 봄) */
 function middlePlaced(s: PuzzleState): string[] {
   return M_SLOTS.filter(
     (slot) =>
@@ -686,7 +685,7 @@ function middleNext(s: PuzzleState): CornersFirstStep | null {
     );
   }
   if (placed.length !== 0)
-    throw new Error(`가운데 줄 제자리가 ${placed.length}개다`);
+    throw new Error(`가운데 층 제자리가 ${placed.length}개다`);
   if (middlePlaced(play(s, MID_CROSS)).length === 4)
     return step("middle", "cross", "");
   const x = firstTurn(
@@ -697,7 +696,7 @@ function middleNext(s: PuzzleState): CornersFirstStep | null {
   return step("middle", "swap", x);
 }
 
-/** 가운데 줄 자리 가운데 엣지 블럭이 제자리에서 뒤집힌 곳 */
+/** 가운데 층 자리 가운데 엣지 블럭이 제자리에서 뒤집힌 곳 */
 function middleFlipped(s: PuzzleState): string[] {
   return M_SLOTS.filter((slot) => !edgeOk(s, slot));
 }
@@ -782,7 +781,7 @@ export function solveCornersFirst(s: PuzzleState): {
   return { state, stages };
 }
 
-/** 이 걸음까지 두 지도 걸음: 코너 여덟(첫 층 코너~위 코너 방향) · 엣지 열둘(흰 엣지~가운데 줄 뒤집기) */
+/** 이 걸음까지 두 지도 걸음: 코너 여덟(첫 층 코너~위 코너 방향) · 엣지 열둘(흰 엣지~가운데 층 뒤집기) */
 export const CF_MAP_STEP: Record<CornersFirstStageId, "corners" | "edges"> = {
   corners: "corners",
   place: "corners",
@@ -793,4 +792,98 @@ export const CF_MAP_STEP: Record<CornersFirstStageId, "corners" | "edges"> = {
   flip: "edges",
 };
 
-export { WHITE };
+// ── 쥐는 기준 고리(docs/47 16-33 「쥐는 기준은 자리 또는 조각」) ──────────────
+
+/**
+ * 쥔 모습(그 걸음의 쥐는 수를 친 뒤)에서 기준으로 보는 자리. 「@」는 조각이 아니라 그 자리(넣을 자리)다. 코너 여덟은
+ * 센터가 움직이지 않아 첫 층 코너를 넣을 자리로 본다. 엣지 열둘은 가운데 층을 돌리면 센터가 따라 움직여, 센터로 찾는
+ * 자리 고리가 엉뚱한 곳으로 옮겨 간다. 그래서 넣을 엣지 블럭(조각)을 기준으로 본다
+ */
+const GRIP_AT: Record<string, string[]> = {
+  "corners/bottom-right": ["@UFR"],
+  "corners/bottom-front": ["@UFR"],
+  "corners/bottom-down": ["@UFR"],
+  "corners/slot-right": ["@UFR"],
+  "corners/slot-front": ["@UFR"],
+  "corners/stuck": ["UFR"],
+  "place/diagonal": ["UFR"],
+  "place/behind": ["UFR"],
+  "twist/right": ["UFR"],
+  "twist/front": ["UFR"],
+  "white/front": ["FR"],
+  "white/back": ["BR"],
+  "white/down": ["DL"],
+  "white/top": ["UL"],
+  "yellow/front-left": ["FL"],
+  "yellow/back-left": ["BL"],
+  "yellow/top": ["UR"],
+  "middle/cycle": ["DB"],
+  "middle/cycle-back": ["DB"],
+  "flip/pair": ["UF", "UB"],
+  "flip/diagonal": ["UB", "DF"],
+};
+
+/** 색 묶음의 조각이 지금 든 자리 이름(면 글자) */
+function placeOfColors(s: PuzzleState, colors: readonly number[]): string {
+  const col = faceColors(3, s);
+  const want = [...colors].sort().join();
+  for (const [slot, ix] of [
+    ...Object.entries(EDGE_AT),
+    ...Object.entries(CORNER_AT),
+  ]) {
+    if (
+      ix
+        .map((i) => col[i] as number)
+        .sort()
+        .join() === want
+    )
+      return slot;
+  }
+  throw new Error(`조각 없음: ${colors.join()}`);
+}
+
+const colorsAt = (s: PuzzleState, place: string) => {
+  const col = faceColors(3, s);
+  const ix = EDGE_AT[place] ?? (CORNER_AT[place] as readonly number[]);
+  return ix.map((i) => col[i] as number);
+};
+
+const centerColor = (s: PuzzleState, f: string) =>
+  faceColors(3, s)[FACES.indexOf(f as Face) * 9 + 4] as number;
+
+/**
+ * 그 단계 다음 한 걸음의 쥐는 기준이 지금(쥐기 전) 보이는 자리 이름(`focus`). 자리가 기준이면 「@」를 붙인다.
+ * 기준이 없는 걸음(윗면만 돌리기, 제자리 없음, 센터 맞추기, 대각선 바꾸기)은 빈 목록
+ */
+export function cfGrip(stage: CornersFirstStageId, s: PuzzleState): string[] {
+  const st = NEXT[stage](s);
+  if (!st) return [];
+  const at = GRIP_AT[`${stage}/${st.caseId}`];
+  if (!at) return [];
+  const held = play(s, st.hold);
+  return at.map((p) => {
+    if (!p.startsWith("@")) return placeOfColors(s, colorsAt(held, p));
+    // 자리: 쥔 모습에서 그 자리를 둘러싼 센터 색들이 지금(쥐기 전) 보는 면
+    return `@${[...p.slice(1)]
+      .map(
+        (f) =>
+          FACES.find((g) => centerColor(s, g) === centerColor(held, f)) as Face,
+      )
+      .join("")}`;
+  });
+}
+
+/** 기준이 자리인 걸음(첫 층 코너)의 맞출 조각: 그 자리가 제자리인 흰 코너 블럭이 지금 든 자리. 아니면 빈 목록 */
+export function cfPick(stage: CornersFirstStageId, s: PuzzleState): string[] {
+  const st = NEXT[stage](s);
+  if (!st) return [];
+  const at = GRIP_AT[`${stage}/${st.caseId}`];
+  if (!at?.[0]?.startsWith("@")) return [];
+  const held = play(s, st.hold);
+  return [
+    placeOfColors(
+      s,
+      [..."UFR"].map((f) => centerColor(held, f)),
+    ),
+  ];
+}

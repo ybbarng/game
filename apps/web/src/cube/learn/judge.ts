@@ -417,6 +417,11 @@ export function maskFor(
     }
     case "corners":
       return maskFromPieces(n, piecesOfKind(n, "corner"));
+    case "corners-centers":
+      return maskFromPieces(n, [
+        ...piecesOfKind(n, "corner"),
+        ...cubeGroups(n, U).centers,
+      ]);
     case "piece:UFR":
     case "piece:UF": {
       const p = pieceByName(n, name.slice(PIECE_PREFIX.length));

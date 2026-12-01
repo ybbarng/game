@@ -7,6 +7,18 @@ import { obj, ro } from "@/lib/josa";
 
 import { type PathStageId, play, TWIST } from "./beginner-path";
 import {
+  type CornersFirstStageId,
+  cfGrip,
+  KEYHOLE_BACK,
+  KEYHOLE_FRONT,
+  LAST_SLOT,
+  MID_CROSS,
+  MID_CYCLE,
+  MID_CYCLE_BACK,
+  MID_FLIP,
+  MID_SWAP,
+} from "./corners-first-path";
+import {
   CORNER_CYCLE,
   CORNER_CYCLE_BACK,
   CORNERS_NONE,
@@ -113,7 +125,8 @@ export type CaseSheetStage =
   | { path: "twist-first"; id: TwistFirstStageId }
   | { path: "one-alg"; id: OneAlgStageId }
   | { path: "petrus"; id: PetrusF2lSheetId }
-  | { path: "petrus-block"; id: PetrusBlockSheetId };
+  | { path: "petrus-block"; id: PetrusBlockSheetId }
+  | { path: "corners-first"; id: CornersFirstStageId };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -633,6 +646,242 @@ const PT_BLOCK_SHEETS = {
   },
 } satisfies Record<`beginner-pt-${string}`, BeginnerCaseSheet>;
 
+// 코너 먼저(corners-first-path.ts, docs/47 16-50). 첫 층 코너는 처음 맞추기와 같은 여섯 경우를 코너 블럭과 센터만
+// 보이게 그린다. 엣지 그림은 쥘 모습대로(빈자리를 위-왼쪽·위-오른쪽에, 가운데 층을 돌린 뒤) 그린다
+const cfUp = (solution: string) => setupFor(solution);
+const cfFlip = (solution: string) => setupFor(solution, "z2");
+const cfSide = (solution: string) => setupFor(solution, "z'");
+const CF_T = (k: number) => reps(TWIST, k);
+const CF_TB = (k: number) => reps(TWIST_BACK, k);
+const CF_CORNERS: BeginnerCaseSheet = {
+  stage: { path: "corners-first", id: "corners" },
+  set: "f2l",
+  mask: "corners-centers",
+  title: "흰 코너 블럭의 여섯 경우(넣을 자리를 앞-오른쪽 위로 쥐고 봐요)",
+  cases: [
+    {
+      id: "bottom-front",
+      alg: cfUp(CF_TB(1)),
+      caption: "자리 밑, 흰색이 앞",
+      action: "거꾸로 한 번 쳐요.",
+    },
+    {
+      id: "slot-front",
+      alg: cfUp(CF_TB(2)),
+      caption: "제자리, 흰색이 앞",
+      action: "거꾸로 두 번 쳐요.",
+    },
+    {
+      id: "bottom-down",
+      alg: cfUp(CF_T(3)),
+      caption: "자리 밑, 흰색이 아래",
+      action: "세 번 쳐요.",
+    },
+    {
+      id: "slot-right",
+      alg: cfUp(CF_T(2)),
+      caption: "제자리, 흰색이 오른쪽",
+      action: "두 번 쳐요.",
+    },
+    {
+      id: "bottom-right",
+      alg: cfUp(CF_T(1)),
+      caption: "자리 밑, 흰색이 오른쪽",
+      action: "한 번 쳐요.",
+    },
+    {
+      id: "stuck",
+      alg: STUCK_CORNER_SETUP,
+      caption: "다른 위 자리에 들어감",
+      action: "그 자리를 앞-오른쪽 위에 두고 한 번 쳐서 아래 층으로 빼요.",
+    },
+  ],
+};
+
+const CF_SHEETS = {
+  "beginner-cf-corners-look": {
+    ...CF_CORNERS,
+    cases: CF_CORNERS.cases.map((c) => ({ ...c, action: "" })),
+  },
+  "beginner-cf-corners": CF_CORNERS,
+  "beginner-cf-place": {
+    stage: { path: "corners-first", id: "place" },
+    set: "2look-pll",
+    mask: "corners-centers",
+    title: "제자리 코너 블럭으로 가르는 경우(윗면을 돌려 가며 세요)",
+    cases: [
+      {
+        id: "align",
+        alg: cfFlip("U"),
+        caption: "윗면을 돌리면 넷 다 제자리",
+        action: "윗면을 돌려 맞추면 끝이에요.",
+      },
+      {
+        id: "diagonal",
+        alg: cfFlip(CORNER_CYCLE),
+        caption: "하나, 앞-왼쪽 위 블럭의 제자리가 뒤-오른쪽",
+        action: "제자리 블럭을 앞-오른쪽 위에 두고 「코너 자리」 공식을 쳐요.",
+      },
+      {
+        id: "behind",
+        alg: cfFlip(CORNER_CYCLE_BACK),
+        caption: "하나, 앞-왼쪽 위 블럭의 제자리가 뒤-왼쪽",
+        action: "제자리 블럭을 앞-오른쪽 위에 두고 거꾸로 쳐요.",
+      },
+      {
+        id: "none",
+        alg: cfFlip(`${CORNER_CYCLE} y' ${CORNER_CYCLE}`),
+        caption: "어떻게 돌려도 하나도 넷도 아님",
+        action: "그대로 한 번 치면 하나인 방향이 생겨요.",
+      },
+    ],
+  },
+  "beginner-cf-twist": {
+    stage: { path: "corners-first", id: "twist" },
+    set: "2look-oll",
+    mask: "corners-centers",
+    title: "앞-오른쪽 위 코너 블럭의 경우",
+    cases: [
+      {
+        id: "right",
+        alg: cfFlip(CF_T(2)),
+        caption: "노란색이 오른쪽",
+        action: "코너 돌리기를 두 번 쳐요.",
+      },
+      {
+        id: "front",
+        alg: cfFlip(CF_TB(2)),
+        caption: "노란색이 앞",
+        action: "거꾸로 두 번 쳐요.",
+      },
+      {
+        id: "align",
+        alg: cfFlip("U"),
+        caption: "노란색이 모두 위",
+        action: "윗면을 돌려 제자리에 맞추면 끝이에요.",
+      },
+    ],
+  },
+  "beginner-cf-white": {
+    stage: { path: "corners-first", id: "white" },
+    set: "f2l",
+    title: "흰 엣지 블럭의 네 경우와 끝맺기(빈자리를 위-왼쪽으로 쥐고 봐요)",
+    cases: [
+      {
+        id: "front",
+        alg: cfUp(KEYHOLE_FRONT),
+        caption: "가운데 층, 흰 스티커가 오른쪽을 보면 앞-오른쪽",
+        action: "L E' L'을 쳐요.",
+      },
+      {
+        id: "back",
+        alg: cfUp(KEYHOLE_BACK),
+        caption: "가운데 층, 흰 스티커가 오른쪽을 보면 뒤-오른쪽",
+        action: "L' E L을 쳐요.",
+      },
+      {
+        id: "down",
+        alg: cfUp(`${KEYHOLE_FRONT} ${KEYHOLE_BACK}`),
+        caption: "아래 층(아랫면을 돌려 아래-왼쪽에)",
+        action: "L E' L'로 가운데 층에 꺼내요.",
+      },
+      {
+        id: "top",
+        alg: cfUp(`${KEYHOLE_FRONT} ${KEYHOLE_FRONT} ${KEYHOLE_BACK}`),
+        caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
+        action: "그 자리를 위-왼쪽에 두고 L E' L'로 아래 층에 내려요.",
+      },
+      {
+        id: "align",
+        alg: cfUp("D'"),
+        caption: "흰 엣지 넷이 다 맞고 아래 층만 비켜 있음",
+        action: "아랫면을 돌려 아래 층 코너 블럭을 맞추면 끝이에요.",
+      },
+    ],
+  },
+  "beginner-cf-yellow": {
+    stage: { path: "corners-first", id: "yellow" },
+    set: "f2l",
+    title: "노란 엣지 블럭의 세 경우(빈자리를 위-오른쪽으로 쥐고 봐요)",
+    cases: [
+      {
+        id: "front-left",
+        alg: cfFlip(LAST_SLOT),
+        caption: "앞-왼쪽, 노란 스티커가 앞",
+        action: "R' E' R2 E' R'을 한 번 쳐요.",
+      },
+      {
+        id: "back-left",
+        alg: cfFlip(`${LAST_SLOT} ${LAST_SLOT}`),
+        caption: "앞-왼쪽에 바르게 둘 수 없음(뒤-왼쪽, 노란 스티커가 뒤)",
+        action: "두 번 쳐요.",
+      },
+      {
+        id: "top",
+        alg: cfFlip(`${LAST_SLOT} E ${LAST_SLOT}`),
+        caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
+        action: "그 자리를 위-오른쪽에 두고 한 번 쳐서 가운데 층에 꺼내요.",
+      },
+    ],
+  },
+  "beginner-cf-middle": {
+    stage: { path: "corners-first", id: "middle" },
+    set: "f2l",
+    title: "가운데 층 센터 블럭과 엣지 블럭 자리(흰 면을 왼쪽에 쥐고 봐요)",
+    cases: [
+      {
+        id: "centers",
+        alg: cfSide("M'"),
+        caption: "센터 블럭이 비켜 있음",
+        action: "M을 돌려 앞 센터 블럭을 앞면 코너 블럭 색에 맞춰요.",
+      },
+      {
+        id: "cycle",
+        alg: cfSide(MID_CYCLE),
+        caption: "제자리 하나(아래-뒤), 위-뒤 → 위-앞 → 아래-앞",
+        action: "M' U2 M U2를 쳐요.",
+      },
+      {
+        id: "cycle-back",
+        alg: cfSide(MID_CYCLE_BACK),
+        caption: "제자리 하나(아래-뒤), 위-앞 → 위-뒤 → 아래-앞",
+        action: "거꾸로 U2 M' U2 M을 쳐요.",
+      },
+      {
+        id: "swap",
+        alg: cfSide(MID_SWAP),
+        caption: "제자리 없음, 위 둘·아래 둘이 앞뒤로 바뀜",
+        action: "M2 U2 M2 U2를 쳐요(위아래로 바뀌었으면 x로 쥐고).",
+      },
+      {
+        id: "cross",
+        alg: cfSide(MID_CROSS),
+        caption: "제자리 없음, 대각선끼리 바뀜",
+        action: "E2 M' E2 M'를 쳐요.",
+      },
+    ],
+  },
+  "beginner-cf-flip": {
+    stage: { path: "corners-first", id: "flip" },
+    set: "f2l",
+    title: "뒤집힌 가운데 층 엣지 블럭(흰 면을 왼쪽에 쥐고 봐요)",
+    cases: [
+      {
+        id: "pair",
+        alg: cfSide(MID_FLIP),
+        caption: "이웃한 둘(위-앞·위-뒤)",
+        action: "뒤집기 공식을 쳐요.",
+      },
+      {
+        id: "diagonal",
+        alg: cfSide(`F2 ${MID_FLIP} F2`),
+        caption: "대각선 둘(위-뒤·아래-앞)",
+        action: "F2, 뒤집기 공식, F2예요.",
+      },
+    ],
+  },
+} satisfies Record<`beginner-cf-${string}`, BeginnerCaseSheet>;
+
 export const BEGINNER_CASE_SHEETS: Record<
   Extract<SheetName, `beginner-${string}`>,
   BeginnerCaseSheet
@@ -1025,6 +1274,7 @@ export const BEGINNER_CASE_SHEETS: Record<
   ...OA_SHEETS,
   ...PT_SHEETS,
   ...PT_BLOCK_SHEETS,
+  ...CF_SHEETS,
 };
 
 export interface TwistFlowNode {
@@ -1128,6 +1378,7 @@ export function withFlowPick(
 export function caseFocus(sheet: BeginnerCaseSheet, c: BeginnerCase): string[] {
   const s = play(solvedCube(3), c.alg);
   if (sheet.stage.path === "one-alg") return oneAlgGrip(sheet.stage.id, s);
+  if (sheet.stage.path === "corners-first") return cfGrip(sheet.stage.id, s);
   if (sheet.stage.path !== "twist-first") return [];
   return gripPieces(sheet.stage.id, s);
 }

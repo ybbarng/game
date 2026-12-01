@@ -1,9 +1,9 @@
 // 「코너 먼저」의 경우별 정해진 길(corners-first-path.ts)을 엔진으로 확인한다(docs/47 16-50).
 // 1. 공식마다 조각을 어떻게 옮기는지(강 글이 말할 것): 키홀 공식은 왼쪽 층 두 자리와 가운데 층만, 노란 엣지 공식은
-//    셋만, 가운데 줄 공식은 가운데 줄만 바꾸고, 엣지 열둘의 공식은 모두 코너 블럭을 제자리로 되돌린다.
+//    셋만, 가운데 층 공식은 가운데 층만 바꾸고, 엣지 열둘의 공식은 모두 코너 블럭을 제자리로 되돌린다.
 // 2. 무작위로 섞은 큐브를 단원 규칙만으로 처음부터 끝까지 맞추고, 단계마다 목표(판정)를 지나며 모든 경우를 만나는지.
 // 3. 단계마다 나올 수 있는 모양을 모두 만들어 규칙이 적은 걸음 안에 끝나는지(흰·노란 엣지의 가운데 층 여덟 모양,
-//    위 코너 자리 스물넷, 가운데 줄 자리·방향).
+//    위 코너 자리 스물넷, 가운데 층 자리·방향).
 import { faceColors, isSolved, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
@@ -100,7 +100,7 @@ describe("공식이 조각을 옮기는 법", () => {
     });
   });
 
-  it("가운데 줄 공식은 가운데 줄(위-앞·위-뒤·아래-앞·아래-뒤)만 바꾸고 센터는 그대로 둔다", () => {
+  it("가운데 층 공식은 가운데 층(위-앞·위-뒤·아래-앞·아래-뒤)만 바꾸고 센터는 그대로 둔다", () => {
     expect(movedEdges(MID_CYCLE)).toEqual({ UF: "UB", UB: "DF", DF: "UF" });
     expect(movedEdges(MID_CYCLE_BACK)).toEqual({
       UF: "DF",
@@ -287,9 +287,9 @@ describe("위 코너 자리: 스물넷 모두", () => {
   });
 });
 
-describe("가운데 줄: 자리와 방향", () => {
-  it("가운데 줄 엣지 넷이 어떻게 놓였든(자리 열둘 × 뒤집힘) 자리 공식 한 번, 뒤집기 두 번 안에 끝난다", () => {
-    // 흰 면 왼쪽(z')으로 쥔 맞춘 큐브에서 가운데 줄 공식으로 닿는 모든 모양
+describe("가운데 층: 자리와 방향", () => {
+  it("가운데 층 엣지 넷이 어떻게 놓였든(자리 열둘 × 뒤집힘) 자리 공식 한 번, 뒤집기 두 번 안에 끝난다", () => {
+    // 흰 면 왼쪽(z')으로 쥔 맞춘 큐브에서 가운데 층 공식으로 닿는 모든 모양
     const seen = new Map<string, PuzzleState>();
     const key = (s: PuzzleState) => Array.from(faceColors(3, s)).join("");
     let layer = [play(solvedCube(3), "z'")];

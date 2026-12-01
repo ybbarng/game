@@ -240,9 +240,9 @@ describe("그래프", () => {
     ]);
   });
 
-  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래·코너 먼저다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리는 그 강이 있다)", () => {
+  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·코너 먼저 두 걸음은 그 강이 있다)", () => {
     expect(MAP_EDGES.filter((e) => !e.lessons.length).map((e) => e.id)).toEqual(
-      ["coll", "zbll", "1lll", "cf-corners", "cf-edges"],
+      ["coll", "zbll", "1lll"],
     );
   });
 
@@ -321,8 +321,9 @@ describe("공식 수", () => {
       coll: null,
       zbll: null,
       "1lll": null,
-      "cf-corners": null,
-      "cf-edges": null,
+      // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-50)
+      "cf-corners": 2,
+      "cf-edges": 7,
       "222-first-layer": 1,
       "222-top-face": 1,
       "222-top-layer": 1,
@@ -362,7 +363,7 @@ describe("공식 수", () => {
       "zz-coll": null,
       "zz-zbll": null,
       "cfop-1lll": null,
-      "corners-first": null,
+      "corners-first": 9,
       "222-beginner": 3,
       "222-from333": 2,
       ortega: 12,
