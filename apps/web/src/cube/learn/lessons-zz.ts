@@ -51,7 +51,7 @@ export function blockRuleMoves(start: string, until: "left" | "all"): string {
     .join(" ");
 }
 
-/** 오른쪽 앞 칸 짝 넣기 표의 공식 */
+/** 앞-오른쪽 자리 짝 넣기 표의 공식 */
 export const pairAlg = (white: PairWhite, edge: PairEdge) =>
   ZZ_PAIR_CASES.find((c) => c.white === white && c.edge === edge)
     ?.alg as string;
@@ -80,9 +80,9 @@ export const PETRUS_223_QUIZ = petrusSetup("F");
 /** 2×2×2 셋째(뒤-왼쪽 자리)와 2×2×3 둘째(앞-왼쪽 자리)의 기본 넣기 넷 */
 export const PT_BL = blockBasics("BL");
 export const PT_FL = blockBasics("FL");
-/** 페트루스 2×2×2 마지막 짝: 코너 블럭 뒤-왼쪽 위, 엣지 블럭 위-왼쪽 → 뒤-왼쪽 칸(①) */
+/** 페트루스 2×2×2 마지막 짝: 코너 블럭 뒤-왼쪽 위, 엣지 블럭 위-왼쪽 → 뒤-왼쪽 자리(①) */
 export const PETRUS_BACK_PAIR = PT_BL.one;
-/** 페트루스 2×2×3 앞쪽 짝: 코너 블럭 앞-왼쪽 위, 엣지 블럭 위-왼쪽 → 앞-왼쪽 칸(①) */
+/** 페트루스 2×2×3 앞쪽 짝: 코너 블럭 앞-왼쪽 위, 엣지 블럭 위-왼쪽 → 앞-왼쪽 자리(①) */
 export const PETRUS_FRONT_PAIR = PT_FL.one;
 const blCase = (white: PairWhite, edge: PairEdge, fbUp: boolean) =>
   blockCaseSetup({ white, edge, fbUp }, "BL");
@@ -112,17 +112,17 @@ export function petrusBlockSteps(
     stepMovesPetrusBlock,
   );
 }
-/** ZZ 블록 짝 넣기 해 보기: 오른쪽 앞 칸 표(zz-path.ts)의 대표 경우 셋. 흰색 앞·엣지 블럭 위-오른쪽(붙은 짝) */
+/** ZZ 블록 짝 넣기 해 보기: 앞-오른쪽 자리 표(zz-path.ts)의 대표 경우 셋. 흰색 앞·엣지 블럭 위-오른쪽(붙은 짝) */
 export const ZZ_PAIR_RIGHT = pairAlg("fb", "side");
 /** 흰색 오른쪽·엣지 블럭 위-뒤(올리는 동안 붙는 짝) */
 export const ZZ_PAIR_JOIN = pairAlg("side", "far");
 /** 흰색 위·엣지 블럭 위-오른쪽 */
 export const ZZ_PAIR_WHITE_UP = pairAlg("up", "side");
-/** 오른쪽 블록 뒤 칸(뒤-오른쪽): 앞 칸 공식(흰색 앞·엣지 블럭 위-오른쪽)의 방향을 모두 반대로 */
+/** 오른쪽 블록 뒤 자리(뒤-오른쪽): 앞 자리 공식(흰색 앞·엣지 블럭 위-오른쪽)의 방향을 모두 반대로 */
 export const ZZ_PAIR_BACK = mirrorPairAlg(ZZ_PAIR_RIGHT, "BR");
-/** 왼쪽 블록 앞 칸(앞-왼쪽): 같은 경우를 R → L, 방향을 모두 반대로 */
+/** 왼쪽 블록 앞 자리(앞-왼쪽): 같은 경우를 R → L, 방향을 모두 반대로 */
 export const ZZ_PAIR_LEFT = mirrorPairAlg(ZZ_PAIR_RIGHT, "FL");
-/** 칸에 박힌 코너 블럭: 흰 면 아래로 쥔 맞춘 큐브에서 앞-오른쪽 칸의 코너 블럭만 돌아가 박힌 상황 */
+/** 자리에 박힌 코너 블럭: 흰 면 아래로 쥔 맞춘 큐브에서 앞-오른쪽 자리의 코너 블럭만 돌아가 박힌 상황 */
 export const ZZ_STUCK_SETUP = setupFor("R U R' U' R U R'", "z2");
 /** 그 상황에서 규칙이 내는 수(꺼내기 → 표의 공식) */
 export const ZZ_STUCK = blockRuleMoves(ZZ_STUCK_SETUP, "all");

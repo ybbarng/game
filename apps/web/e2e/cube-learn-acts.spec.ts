@@ -198,7 +198,7 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   await expect(section).toHaveAttribute("data-step-kind", "welcome");
   await page.locator("[data-welcome-start]").click();
   await expect(section).toHaveAttribute("data-step-kind", "parts");
-  // 스티커로 보기 → 칸을 누르면 그 조각이 들린다 → 조각으로 보기
+  // 스티커로 보기 → 스티커를 누르면 그 조각이 들린다 → 조각으로 보기
   const parts = page.locator('[data-act="parts"]');
   await page.locator('[data-sticker-cell="7"]').click();
   await expect(parts.getByRole("status")).toContainText("흰-초록 엣지 블럭");

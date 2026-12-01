@@ -40,8 +40,8 @@ export const MEMO_CORNERS_2 = "C H";
 /** 제자리에서 뒤집힌 위-앞 엣지와 버퍼: 위-앞 조각의 두 글자 C, I를 차례로 */
 export const FLIPPED_EDGE = "C I";
 /**
- * 제자리에서 돌아간 위-앞-오른쪽 코너와 버퍼: 그 조각의 윗면 칸 글자 C, 그다음 C 칸에 지금 있는 스티커(초록)가 제자리에서 놓일 칸 J.
- * flow-advanced.test.ts가 버퍼와 그 코너 칸만 다르고 C J로 맞는지 엔진으로 본다
+ * 제자리에서 돌아간 위-앞-오른쪽 코너와 버퍼: 그 조각의 윗면 스티커 자리 글자 C, 그다음 C 자리에 지금 있는 스티커(초록)가
+ * 제자리에서 놓일 스티커 자리 J. flow-advanced.test.ts가 버퍼와 그 코너 스티커만 다르고 C J로 맞는지 엔진으로 본다
  */
 export const TWISTED_CORNER = "C J";
 

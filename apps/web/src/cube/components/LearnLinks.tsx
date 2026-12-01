@@ -119,14 +119,14 @@ const FACE_WORD: Record<string, string> = {
 /** 자리 이름 차례: 위·아래 → 앞·뒤 → 왼쪽·오른쪽 */
 const RANK: Record<string, number> = { U: 0, D: 0, F: 1, B: 1, L: 2, R: 2 };
 
-/** 스티커 자리(첫 글자가 그 칸의 면) → 「앞면 칸 · 앞-오른쪽」 */
+/** 스티커 자리(첫 글자가 그 스티커의 면) → 「앞면 · 앞-오른쪽」(강 글 「윗면 C」처럼 면과 조각 자리로) */
 export function stickerPlace(sticker: string): string {
   const face = FACE_WORD[sticker[0] as string];
   const piece = [...sticker]
     .sort((a, b) => (RANK[a] as number) - (RANK[b] as number))
     .map((c) => FACE_WORD[c])
     .join("-");
-  return `${face}면 칸 · ${piece}`;
+  return `${face}면 · ${piece}`;
 }
 
 const SHEET_DATA = {

@@ -21,7 +21,7 @@ import type { PuzzleState, Vec3 } from "@game/puzzle-core";
  * 상태를 조각 단위로 손보기(뽑아서 다시 끼우기), 방향·짝 계기, 수 묶음의 차수·바뀐 조각·고리 세기.
  */
 
-/** 조각 자리 q의 스티커 자리를 기준 칸(U·D, 없으면 F·B 면) → 오른손 차례로 늘어놓는다 */
+/** 조각 자리 q의 스티커 자리를 기준 스티커(U·D, 없으면 F·B 면) → 오른손 차례로 늘어놓는다 */
 function orderedSlots(n: number, q: number): number[] {
   const topo = cubeTopology(n);
   const piece = topo.pieces[q];
@@ -46,7 +46,7 @@ function cloneState(s: PuzzleState): { perm: Uint16Array; twist: Uint8Array } {
   return { perm: new Uint16Array(s.perm), twist: new Uint8Array(s.twist) };
 }
 
-/** 조각 자리 q의 조각을 뽑아 제자리에서 한 칸 돌려 끼운다(엣지는 뒤집기, 코너는 비틀기) */
+/** 조각 자리 q의 조각을 뽑아 제자리에서 한 번 돌려 끼운다(엣지는 뒤집기, 코너는 비틀기) */
 export function rotatePieceInPlace(
   n: number,
   state: PuzzleState,
@@ -64,7 +64,7 @@ export function rotatePieceInPlace(
   return out;
 }
 
-/** 같은 종류 조각 둘을 뽑아 서로 자리를 바꿔 끼운다(방향은 기준 칸끼리 맞춘다) */
+/** 같은 종류 조각 둘을 뽑아 서로 자리를 바꿔 끼운다(방향은 기준 스티커끼리 맞춘다) */
 export function swapPieces(
   n: number,
   state: PuzzleState,
@@ -148,7 +148,7 @@ export function changedPieces(
 }
 
 /**
- * 같은 수 묶음을 되풀이해 처음 모양(스티커 자리 기준, 칸 방향은 보지 않는다)으로 돌아오는 횟수.
+ * 같은 수 묶음을 되풀이해 처음 모양(스티커 자리 기준, 센터 블럭이 돈 방향은 보지 않는다)으로 돌아오는 횟수.
  * `limit`번 안에 안 돌아오면 null
  */
 export function orderOf(
