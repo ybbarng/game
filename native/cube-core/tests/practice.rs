@@ -16,8 +16,8 @@ use cube_core::practice::{
 use cube_core::state::{face_colors, State};
 use json::Json;
 
-fn colors(s: &State) -> String {
-    face_colors(PRACTICE_N, s)
+fn colors(n: usize, s: &State) -> String {
+    face_colors(n, s)
         .iter()
         .map(|c| char::from(b'0' + c))
         .collect()
@@ -84,23 +84,27 @@ fn practice_matches_site() {
     let mut bad = Bad(vec![]);
     let mut total = 0;
 
-    let menu: Vec<(String, String, String)> = menu_stages()
-        .into_iter()
-        .map(|m| (m.id.to_string(), m.title.to_string(), m.group.to_string()))
-        .collect();
-    let want_menu: Vec<(String, String, String)> = root
-        .get("menu")
-        .arr()
-        .iter()
-        .map(|m| {
-            (
-                m.get("id").str().to_string(),
-                m.get("title").str().to_string(),
-                m.get("group").str().to_string(),
-            )
-        })
-        .collect();
-    bad.check("메뉴", menu, want_menu);
+    // 크기마다 메뉴(docs/47 16-42)
+    for (size, list) in obj(root.get("menus")) {
+        let n: usize = size.parse().expect("크기");
+        let menu: Vec<(String, String, String)> = menu_stages(n)
+            .into_iter()
+            .map(|m| (m.id.to_string(), m.title.to_string(), m.group.to_string()))
+            .collect();
+        let want_menu: Vec<(String, String, String)> = list
+            .arr()
+            .iter()
+            .map(|m| {
+                (
+                    m.get("id").str().to_string(),
+                    m.get("title").str().to_string(),
+                    m.get("group").str().to_string(),
+                )
+            })
+            .collect();
+        assert!(!want_menu.is_empty(), "{n}×{n} 메뉴가 비었다");
+        bad.check(&format!("{n}×{n} 메뉴"), menu, want_menu);
+    }
 
     for c in root.get("cases").arr() {
         let stage = stage_by_id(c.get("stage").str()).expect("단계");
@@ -109,8 +113,8 @@ fn practice_matches_site() {
                 let km = preset_keymap(preset(p));
                 for (case, want) in stage.cases.iter().zip(list.arr()) {
                     total += 1;
-                    let alg = pick_alg(case, &km, &AlgBook::new()).alg;
-                    let cost = key_cost(&alg, &km, PRACTICE_N);
+                    let alg = pick_alg(case, &km, &AlgBook::new(), stage.n).alg;
+                    let cost = key_cost(&alg, &km, stage.n);
                     let w = want.arr();
                     bad.check(
                         &format!("{} {p} {} 고른 공식·키 비용", stage.id, case.id),
@@ -142,7 +146,7 @@ fn practice_matches_site() {
                             stage,
                             case,
                             dr.turn,
-                            &pick_alg(case, &two, &AlgBook::new()).alg,
+                            &pick_alg(case, &two, &AlgBook::new(), stage.n).alg,
                         );
                         let b = board_for(stage, case, &p);
                         format!(
@@ -152,7 +156,7 @@ fn practice_matches_site() {
                             p.alg,
                             p.pre_auf,
                             b.tokens.join(" "),
-                            colors(&case_start(stage, case, p.turn))
+                            colors(stage.n, &case_start(stage, case, p.turn))
                         )
                     })
                     .collect();
@@ -210,7 +214,7 @@ fn practice_matches_site() {
                         .expect("놓기");
                     bad.check(
                         &format!("{} {} {p} 놓기", stage.id, x.get("id").str()),
-                        (colors(&placed.start), placed.alg.clone()),
+                        (colors(PRACTICE_N, &placed.start), placed.alg.clone()),
                         (x.get("start").str().to_string(), want_alg.str().to_string()),
                     );
                 }
@@ -261,7 +265,7 @@ fn practice_matches_site() {
             let what = format!("{name} 차례 {i} {op:?}");
             let result: Option<String> = match op.get("op").str() {
                 "move" => {
-                    let m = notation_to_move(PRACTICE_N, op.get("notation").str()).unwrap();
+                    let m = notation_to_move(stage.n, op.get("notation").str()).unwrap();
                     Some(
                         match s.input(&m, t) {
                             PracticeInput::Applied => "applied",
@@ -331,7 +335,7 @@ fn practice_matches_site() {
                 s.peeked,
                 s.round.combo.current,
                 s.round.combo.best,
-                s.state.as_ref().map(colors),
+                s.state.as_ref().map(|st| colors(stage.n, st)),
                 s.common_alg(),
                 s.suggest_see(),
             );

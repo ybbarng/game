@@ -7,7 +7,7 @@ use cube_core::keys::keymap::KeyBinding;
 use cube_core::keys::paint::{calm_line, calm_tint, stripe_tint, striped_color};
 use cube_core::keys::{cubie_uses, key_paint, key_table, preset_keymap, KeyPaint, Keymap, Preset};
 use cube_core::mask::{mask_at_slots, mask_for, Visibility};
-use cube_core::practice::{case_start, stage_by_id, PRACTICE_N};
+use cube_core::practice::{case_start, stage_by_id};
 use cube_core::state::face_colors;
 use json::Json;
 
@@ -56,12 +56,12 @@ fn mask_matches_site() {
                 assert_eq!(stage.mask, c.get("mask").str(), "{id} 가리기 이름");
                 let case = stage.case(c.get("case").str()).expect("상황");
                 let start = case_start(stage, case, "");
-                let colors: String = face_colors(PRACTICE_N, &start)
+                let colors: String = face_colors(stage.n, &start)
                     .iter()
                     .map(|c| char::from(b'0' + c))
                     .collect();
                 assert_eq!(colors, c.get("colors").str(), "{id} 시작 모양");
-                let have = mask_for(PRACTICE_N, stage.mask)
+                let have = mask_for(stage.n, stage.mask)
                     .map(|m| letters(&mask_at_slots(&start, &m)))
                     .unwrap_or_default();
                 if have != c.get("slots").str() {

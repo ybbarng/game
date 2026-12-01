@@ -6,7 +6,6 @@ use cube_core::keys::{keycap_label, keys_for_move, Command, KeyInput, KeyResult,
 use cube_core::mask::{mask_at_slots, mask_for, Visibility};
 use cube_core::practice::{
     stage_by_id, PracticeEvent, PracticeInput, PracticeMode, PracticePhase, PracticeSession,
-    PRACTICE_N,
 };
 
 use crate::game::{Game, Outcome};
@@ -77,7 +76,8 @@ pub fn format_ms(ms: f64) -> String {
 }
 
 impl Game {
-    /// 공식 연습을 연다(3×3 한 판만). 기록·보고 치기 기록·내 공식은 사이트와 같은 JSON 글. 모르는 단계면 false
+    /// 공식 연습을 연다(그 단계 크기의 한 판, docs/47 16-42). 기록·보고 치기 기록·내 공식은 사이트와 같은 JSON 글.
+    /// 모르는 단계이거나 한 판의 크기가 단계 크기와 다르면 false
     pub fn practice_start(
         &mut self,
         stage: &str,
@@ -87,12 +87,12 @@ impl Game {
         train: &str,
         seed: u32,
     ) -> bool {
-        if self.n != PRACTICE_N {
-            return false;
-        }
         let Some(stage) = stage_by_id(stage) else {
             return false;
         };
+        if self.n != stage.n {
+            return false;
+        }
         let mode = if see {
             PracticeMode::See
         } else {
@@ -307,7 +307,7 @@ impl Game {
         if let Some((_, token)) = &s.wrong {
             // 수 표기(고정폭 글자)와 그 수의 키(키캡 상자)를 갈라 보인다(사이트 `practiceBubbleLines`)
             let mut sp = vec![span("move", token), span("plain", "  ")];
-            sp.extend(move_key_spans(self.keymap(), PRACTICE_N, token));
+            sp.extend(move_key_spans(self.keymap(), s.stage.n, token));
             lines.push(format!("keys\t{}", spans_fields(&sp)));
         }
         if s.phase == PracticePhase::Pause {
@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn wrong_move_line_keeps_move_and_keycaps_apart() {
         let mut g = Game::new(3);
-        assert!(g.practice_start(menu_stages()[0].id, false, "{}", "", "", 7));
+        assert!(g.practice_start(menu_stages(3)[0].id, false, "{}", "", "", 7));
         let want = g.practice.as_ref().unwrap().tokens()[0].clone();
         let other = if want.starts_with('D') { "B" } else { "D" };
         let mv = cube_core::parse_moves(3, other).unwrap()[0];
@@ -376,7 +376,7 @@ mod tests {
     #[test]
     fn practice_runs_inside_the_game() {
         let mut g = Game::new(3);
-        let stage = menu_stages()[0].id;
+        let stage = menu_stages(3)[0].id;
         assert!(g.practice_start(stage, false, "{}", "", "", 7));
         assert!(g.practicing());
         let lines = g.practice_lines("Enter");
@@ -401,5 +401,42 @@ mod tests {
         assert!(g.shown_mask().is_none());
         assert!(!Game::new(4).practice_start(stage, false, "", "", "", 1));
         assert_eq!(format_ms(62_050.0), "1:02.05");
+    }
+
+    // 크기마다 메뉴의 단계를 그 크기 한 판에서 연다(docs/47 16-42). 다른 크기 한 판에서는 열지 않는다
+    #[test]
+    fn practice_follows_cube_size() {
+        for n in 2..=7 {
+            let stages = menu_stages(n);
+            assert!(!stages.is_empty(), "{n}×{n} 메뉴");
+            for st in &stages {
+                let mut g = Game::new(n);
+                assert!(
+                    g.practice_start(st.id, false, "{}", "", "", 7),
+                    "{n} {}",
+                    st.id
+                );
+                let p = g.practice.as_ref().unwrap();
+                assert_eq!(p.stage.n, n);
+                // 보인 공식을 차례로 치면 그 문제를 맞춘다(그 크기의 수로)
+                let tokens = p.tokens().to_vec();
+                for (i, t) in tokens.iter().enumerate() {
+                    let mv = cube_core::parse_moves(n, t).unwrap()[0];
+                    let r = g.practice.as_mut().unwrap().input(&mv, i as f64 * 100.0);
+                    assert_eq!(r, PracticeInput::Applied, "{} {t}", st.id);
+                }
+                assert_eq!(
+                    g.practice.as_ref().unwrap().phase,
+                    PracticePhase::Pause,
+                    "{}",
+                    st.id
+                );
+                let other = if n == 3 { 4 } else { 3 };
+                assert!(!Game::new(other).practice_start(st.id, false, "", "", "", 1));
+            }
+        }
+        let ids = |n| menu_stages(n).into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(4), ["444-edge-pairs", "parity-4x4"]);
+        assert_ne!(ids(2), ids(3));
     }
 }

@@ -11,7 +11,7 @@ import type { AlgBook } from "../algs/store";
 import { notationToMove } from "../input/actions";
 import { type Keymap, notationKeymap, twoHandKeymap } from "../input/keymaps";
 import type { CaseStats, TrainBook } from "../learn/progress";
-import { MENU_STAGES } from "../mini/practice";
+import { menuStagesFor, methodTitle } from "../mini/practice";
 import { drawRound } from "../practice/deck";
 import { keyCost } from "../practice/key-cost";
 import { choicesOf, pickAlg } from "../practice/pick-alg";
@@ -19,8 +19,13 @@ import { PLACE_STAGES, placeCase } from "../practice/place";
 import { boardFor, caseStart, problemOf } from "../practice/problem";
 import type { PracticeMode } from "../practice/round";
 import { PracticeSession } from "../practice/session";
-import { METHOD_TITLE, PRACTICE_STAGES } from "../practice/stages";
-import type { DrillCase, PracticeStage } from "../practice/types";
+import { CUBIE_STAGES } from "../practice/size-stages";
+import { type AnyStage, type DrillCase, stageSize } from "../practice/types";
+
+type PracticeStage = AnyStage;
+/** 메뉴를 견줄 크기 */
+const SIZES = [2, 3, 4, 5, 6, 7] as const;
+
 import { fixtureJson } from "./core-fixtures";
 
 type Preset = "twoHand" | "notation";
@@ -29,11 +34,11 @@ const KEYMAPS: Record<Preset, () => Keymap> = {
   notation: notationKeymap,
 };
 
-const colorsOf = (s: Parameters<typeof faceColors>[1]) =>
-  Array.from(faceColors(3, s)).join("");
+const colorsOf = (s: Parameters<typeof faceColors>[1], n = 3) =>
+  Array.from(faceColors(n, s)).join("");
 
 const stageOf = (id: string) =>
-  PRACTICE_STAGES.find((s) => s.id === id) as PracticeStage;
+  CUBIE_STAGES.find((s) => s.id === id) as PracticeStage;
 
 // ── Rust 자료(단계·상황) ──────────────────────────────────
 
@@ -61,13 +66,14 @@ function rustCase(stage: PracticeStage, c: DrillCase): string {
 }
 
 export function buildRustPracticeData(): string {
-  const stages = PRACTICE_STAGES.map((s) =>
+  const stages = CUBIE_STAGES.map((s) =>
     [
       "    PracticeStage {",
       `        id: ${lit(s.id)},`,
       `        title: ${lit(s.title)},`,
       `        method: ${lit(s.method)},`,
-      `        method_title: ${lit(METHOD_TITLE[s.method])},`,
+      `        method_title: ${lit(methodTitle(s))},`,
+      `        n: ${stageSize(s)},`,
       `        hold: ${lit(s.hold)},`,
       `        mask: ${lit(s.mask)},`,
       `        auf: ${s.auf},`,
@@ -80,12 +86,12 @@ export function buildRustPracticeData(): string {
   return [
     "// 사이트 자료에서 만든 파일이다. 손으로 고치지 않는다.",
     "// 다시 만들기: CUBE_CORE_FIXTURES=write pnpm vitest run apps/web/src/cube/native/",
-    "// 원본: apps/web/src/cube/practice/stages.ts(단계·상황), pick-alg.ts choicesOf(고를 공식: 자료 + 후보),",
+    "// 원본: apps/web/src/cube/practice/stages.ts·size-stages.ts(단계·상황, 크기), pick-alg.ts choicesOf(고를 공식: 자료 + 후보),",
     "// 단계의 goal(상황마다 통과 모양)",
     "",
     "use crate::practice::{DrillCase, PracticeStage};",
     "",
-    "/// 공식 연습 단계(해법 차례, 사이트 `PRACTICE_STAGES`)",
+    "/// 공식 연습 단계(3×3 해법 차례 다음에 다른 크기, 사이트 `CUBIE_STAGES`)",
     "pub const PRACTICE_STAGES: &[PracticeStage] = &[",
     ...stages,
     "];",
@@ -120,15 +126,16 @@ function fakeBook(stage: PracticeStage, rng: RngState): TrainBook {
 
 function picksAndDraws() {
   const rng = createRng(1611);
-  return PRACTICE_STAGES.map((stage) => {
+  return CUBIE_STAGES.map((stage) => {
+    const n = stageSize(stage);
     const picks = Object.fromEntries(
       (Object.keys(KEYMAPS) as Preset[]).map((preset) => {
         const km = KEYMAPS[preset]();
         return [
           preset,
           stage.cases.map((c) => {
-            const p = pickAlg(c, km);
-            return [p.alg, keyCost(p.alg, km)];
+            const p = pickAlg(c, km, {}, n);
+            return [p.alg, keyCost(p.alg, km, n)];
           }),
         ];
       }),
@@ -147,14 +154,14 @@ function picksAndDraws() {
         { seed, book, auf: stage.auf, everyTurn },
       ).map((d) => {
         const c = stage.cases.find((x) => x.id === d.caseId) as DrillCase;
-        const p = problemOf(stage, c, d.turn, pickAlg(c, km).alg);
+        const p = problemOf(stage, c, d.turn, pickAlg(c, km, {}, n).alg);
         return {
           caseId: p.caseId,
           turn: p.turn,
           alg: p.alg,
           preAuf: p.preAuf,
           tokens: boardFor(stage, c, p).tokens,
-          start: colorsOf(caseStart(stage, c, p.turn)),
+          start: colorsOf(caseStart(stage, c, p.turn), n),
         };
       }),
     }));
@@ -195,6 +202,13 @@ const SCENARIOS: Scenario[] = [
   { stage: "2look-pll", mode: "see", preset: "notation", seed: 9 },
   { stage: "zz-pair", mode: "follow", preset: "twoHand", seed: 10 },
   { stage: "beginner-twist", mode: "follow", preset: "twoHand", seed: 11 },
+  // 다른 크기(docs/47 16-42): 2×2·4×4·5×5·7×7
+  { stage: "ortega-pbl", mode: "follow", preset: "twoHand", seed: 12 },
+  { stage: "222-top-face", mode: "see", preset: "notation", seed: 13 },
+  { stage: "parity-4x4", mode: "follow", preset: "notation", seed: 14 },
+  { stage: "444-edge-pairs", mode: "follow", preset: "twoHand", seed: 15 },
+  { stage: "edges-5x5", mode: "see", preset: "twoHand", seed: 16 },
+  { stage: "7-rabbits", mode: "follow", preset: "twoHand", seed: 17 },
 ];
 
 const FACES = ["U", "R", "F", "D", "L", "B"];
@@ -219,7 +233,7 @@ function snapshot(s: PracticeSession) {
     wrong: s.wrong ? [s.wrong.index, s.wrong.token] : null,
     peeked: s.peeked,
     combo: [s.round.combo.current, s.round.combo.best],
-    state: s.state ? colorsOf(s.state) : null,
+    state: s.state ? colorsOf(s.state, s.n) : null,
     commonAlg: s.commonAlg,
     suggestSee: s.suggestSee,
     summary: sum && {
@@ -233,7 +247,7 @@ function snapshot(s: PracticeSession) {
 }
 
 /** 진행기가 받을 수 하나(표기 → 수) */
-const moveOf = (t: string) => notationToMove(3, t) as CubeMove;
+const moveOf = (n: number, t: string) => notationToMove(n, t) as CubeMove;
 
 function runScenario(sc: Scenario) {
   const rng = createRng(sc.seed * 97);
@@ -272,7 +286,9 @@ function runScenario(sc: Scenario) {
     return t;
   };
   const play = (notation: string) =>
-    step({ op: "move", notation, t: later() }, () => s.input(moveOf(notation)));
+    step({ op: "move", notation, t: later() }, () =>
+      s.input(moveOf(s.n, notation)),
+    );
   const wait = (dt: number) => {
     t += dt;
     step({ op: "wait", t }, () => null);
@@ -347,8 +363,8 @@ function places() {
 export function buildPractice(): string {
   return fixtureJson(
     {
-      what: "공식 연습(practice/): 메뉴 단계, 단계·키 배치마다 고른 공식과 키 비용, 씨앗·기록 → 출제와 시작 모양, 진행기 차례(ManualClock) → 화면 상태·소리·기록, 상황 놓기(place): 단계·상황 × 키 배치 → 시작 모양과 보일 공식",
-      menu: MENU_STAGES,
+      what: "공식 연습(practice/): 크기마다 메뉴 단계, 단계(모든 크기)·키 배치마다 고른 공식과 키 비용, 씨앗·기록 → 출제와 시작 모양, 진행기 차례(ManualClock) → 화면 상태·소리·기록, 상황 놓기(place): 단계·상황 × 키 배치 → 시작 모양과 보일 공식",
+      menus: Object.fromEntries(SIZES.map((n) => [n, menuStagesFor(n)])),
     },
     [
       ...picksAndDraws().map((x) => ({ kind: "stage", ...x })),

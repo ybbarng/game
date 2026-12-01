@@ -18,6 +18,7 @@ use crate::rng::Rng;
 use crate::state::{apply_move, apply_moves, solved_cube, State};
 use crate::tier::js_round;
 
+/// 사이트 공식 연습·상황 놓기의 큐브 크기(3×3 단계). 단계마다 크기는 [`PracticeStage::n`]
 pub const PRACTICE_N: usize = 3;
 pub const ROUND_SIZE: usize = 10;
 /// 다 맞춘 모습을 보이는 시간
@@ -52,8 +53,10 @@ pub struct PracticeStage {
     pub title: &'static str,
     /// "beginner" · "cfop" · "zz"
     pub method: &'static str,
-    /// 메뉴 묶음 이름(「처음 맞추기」·「CFOP」·「ZZ」)
+    /// 메뉴 묶음 이름(「처음 맞추기」·「CFOP」·「ZZ」, 다른 크기는 「오르테가」·「축소법」 등)
     pub method_title: &'static str,
+    /// 큐브 크기(docs/47 16-42)
+    pub n: usize,
     /// 시작할 때 쥐는 큐브 돌리기("" 또는 "z2")
     pub hold: &'static str,
     /// 가리기 이름(사이트 `MaskName`). 그리기는 앱이 한다
@@ -82,9 +85,11 @@ pub struct MenuStage {
     pub group: &'static str,
 }
 
-pub fn menu_stages() -> Vec<MenuStage> {
+/// 크기 n의 큐브에서 메뉴에 보일 단계(사이트 `menuStagesFor`): 그 크기 해법들의 단계만
+pub fn menu_stages(n: usize) -> Vec<MenuStage> {
     PRACTICE_STAGES
         .iter()
+        .filter(|s| s.n == n)
         .map(|s| MenuStage {
             id: s.id,
             title: s.title,
@@ -219,7 +224,7 @@ pub struct PickedAlg {
 }
 
 /// 내 공식에서 고른 것이 있으면 그것, 없으면 키 비용이 가장 싼 공식(흔한 공식보다 [`SWITCH_MARGIN`] 넘게 쌀 때만)
-pub fn pick_alg(c: &DrillCase, keymap: &Keymap, book: &AlgBook) -> PickedAlg {
+pub fn pick_alg(c: &DrillCase, keymap: &Keymap, book: &AlgBook, n: usize) -> PickedAlg {
     let common = c.algs[0];
     if let Some(src) = c.source {
         if let Some(entry) = book.get(src) {
@@ -235,10 +240,10 @@ pub fn pick_alg(c: &DrillCase, keymap: &Keymap, book: &AlgBook) -> PickedAlg {
             }
         }
     }
-    let common_cost = key_cost(common, keymap, PRACTICE_N);
+    let common_cost = key_cost(common, keymap, n);
     let (mut best, mut best_cost) = (common, common_cost);
     for &alg in c.choices {
-        let cost = key_cost(alg, keymap, PRACTICE_N);
+        let cost = key_cost(alg, keymap, n);
         if cost < best_cost {
             best = alg;
             best_cost = cost;
@@ -457,19 +462,20 @@ pub struct ProblemBoard {
     pub goal: Goal,
 }
 
-fn parse3(alg: &str) -> Vec<CubeMove> {
-    parse_moves(PRACTICE_N, alg).expect("연습 공식")
+fn parse_n(n: usize, alg: &str) -> Vec<CubeMove> {
+    parse_moves(n, alg).expect("연습 공식")
 }
 
 /// 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기
 pub fn case_start(stage: &PracticeStage, c: &DrillCase, turn: &str) -> State {
-    let mut moves = parse3(stage.hold);
+    let n = stage.n;
+    let mut moves = parse_n(n, stage.hold);
     match c.setup {
-        Some(s) => moves.extend(parse3(s)),
-        None => moves.extend(invert_moves(&parse3(c.algs[0]))),
+        Some(s) => moves.extend(parse_n(n, s)),
+        None => moves.extend(invert_moves(&parse_n(n, c.algs[0]))),
     }
-    moves.extend(parse3(turn));
-    apply_moves(PRACTICE_N, &solved_cube(PRACTICE_N), &moves)
+    moves.extend(parse_n(n, turn));
+    apply_moves(n, &solved_cube(n), &moves)
 }
 
 fn align_prefixes() -> &'static [&'static str] {
@@ -480,16 +486,16 @@ fn align_prefixes() -> &'static [&'static str] {
 }
 
 /// 이 모양을 이 공식으로 목표까지 풀려면 앞에 무엇을 붙여야 하나(사이트 `alignPrefix`)
-pub fn align_prefix(c: &DrillCase, start: &State, alg: &str) -> Option<&'static str> {
-    let body = parse_moves(PRACTICE_N, alg).ok()?;
+pub fn align_prefix(n: usize, c: &DrillCase, start: &State, alg: &str) -> Option<&'static str> {
+    let body = parse_moves(n, alg).ok()?;
     if body.is_empty() {
         return None;
     }
     let goal = goal_of(c);
     align_prefixes().iter().copied().find(|pre| {
-        let mut moves = parse3(pre);
+        let mut moves = parse_n(n, pre);
         moves.extend(&body);
-        goal_met(PRACTICE_N, &apply_moves(PRACTICE_N, start, &moves), goal)
+        goal_met(n, &apply_moves(n, start, &moves), goal)
     })
 }
 
@@ -503,7 +509,7 @@ pub fn problem_for(
     turn: &'static str,
     alg: &str,
 ) -> Option<Problem> {
-    let pre = align_prefix(c, &case_start(stage, c, turn), alg)?;
+    let pre = align_prefix(stage.n, c, &case_start(stage, c, turn), alg)?;
     Some(Problem {
         case_id: c.id.to_string(),
         turn,
@@ -566,7 +572,7 @@ pub fn place_case(
     }
     let stage = stage_by_id(stage_id)?;
     let case = stage.case(case_id)?;
-    let picked = pick_alg(case, keymap, book);
+    let picked = pick_alg(case, keymap, book, stage.n);
     let alg = problem_of(stage, case, "", &picked.alg).alg;
     Some(PlacedCase {
         stage,
@@ -578,12 +584,9 @@ pub fn place_case(
 
 /// 놓은 상황의 공식을 시작 상태에 두면 그 상황의 통과 모양이 되는가(시험·확인용)
 pub fn placed_solves(p: &PlacedCase) -> bool {
-    let moves = parse3(&alg_tokens(&p.alg).join(" "));
-    goal_met(
-        PRACTICE_N,
-        &apply_moves(PRACTICE_N, &p.start, &moves),
-        goal_of(p.case),
-    )
+    let n = p.stage.n;
+    let moves = parse_n(n, &alg_tokens(&p.alg).join(" "));
+    goal_met(n, &apply_moves(n, &p.start, &moves), goal_of(p.case))
 }
 
 // ── 따라 치기 판정(사이트 `MoveMatcher`·`FormulaRun`·`FollowJudge`) ─────
@@ -659,6 +662,7 @@ pub enum FollowStep {
 
 #[derive(Clone, Debug)]
 pub struct FollowJudge {
+    n: usize,
     pub tokens: Vec<String>,
     i: usize,
     matcher: Option<MoveMatcher>,
@@ -668,9 +672,10 @@ pub struct FollowJudge {
 }
 
 impl FollowJudge {
-    pub fn new(tokens: Vec<String>) -> Self {
-        let matcher = tokens.first().map(|t| MoveMatcher::new(PRACTICE_N, t));
+    pub fn new(n: usize, tokens: Vec<String>) -> Self {
+        let matcher = tokens.first().map(|t| MoveMatcher::new(n, t));
         FollowJudge {
+            n,
             tokens,
             i: 0,
             matcher,
@@ -707,10 +712,7 @@ impl FollowJudge {
                 self.pending.clear();
                 self.hits += 1;
                 self.i += 1;
-                self.matcher = self
-                    .tokens
-                    .get(self.i)
-                    .map(|t| MoveMatcher::new(PRACTICE_N, t));
+                self.matcher = self.tokens.get(self.i).map(|t| MoveMatcher::new(self.n, t));
                 Some(if self.matcher.is_some() {
                     FollowStep::Hit { index: at }
                 } else {
@@ -787,6 +789,7 @@ pub struct RoundSummary {
 
 #[derive(Clone, Debug)]
 pub struct PracticeRound {
+    n: usize,
     pub index: usize,
     pub problems: Vec<Problem>,
     pub mode: PracticeMode,
@@ -803,9 +806,15 @@ pub struct PracticeRound {
 }
 
 impl PracticeRound {
-    /// `tokens`: 문제마다 공식 낱말
-    pub fn new(problems: Vec<Problem>, tokens: Vec<Vec<String>>, mode: PracticeMode) -> Self {
+    /// `n`: 큐브 크기, `tokens`: 문제마다 공식 낱말
+    pub fn new(
+        n: usize,
+        problems: Vec<Problem>,
+        tokens: Vec<Vec<String>>,
+        mode: PracticeMode,
+    ) -> Self {
         let mut r = PracticeRound {
+            n,
             index: 0,
             problems,
             mode,
@@ -838,7 +847,7 @@ impl PracticeRound {
 
     fn reset(&mut self) {
         self.judge = match (self.mode, self.tokens.get(self.index)) {
-            (PracticeMode::Follow, Some(t)) => Some(FollowJudge::new(t.clone())),
+            (PracticeMode::Follow, Some(t)) => Some(FollowJudge::new(self.n, t.clone())),
             _ => None,
         };
         self.started_at = None;
@@ -1064,7 +1073,7 @@ impl PracticeSession {
         let mut picked = HashMap::new();
         let mut common = HashMap::new();
         for c in stage.cases {
-            let p = pick_alg(c, keymap, book);
+            let p = pick_alg(c, keymap, book, stage.n);
             common.insert(c.id, p.common);
             picked.insert(c.id, p.alg);
         }
@@ -1072,7 +1081,7 @@ impl PracticeSession {
         let mut s = PracticeSession {
             stage,
             mode,
-            round: PracticeRound::new(vec![], vec![], mode),
+            round: PracticeRound::new(stage.n, vec![], vec![], mode),
             board: None,
             state: None,
             phase: PracticePhase::Play,
@@ -1161,7 +1170,7 @@ impl PracticeSession {
         })
         .collect();
         let tokens = problems.iter().map(|p| alg_tokens(&p.alg)).collect();
-        self.round = PracticeRound::new(problems, tokens, self.mode);
+        self.round = PracticeRound::new(self.stage.n, problems, tokens, self.mode);
         self.summary = None;
         self.show_problem();
     }
@@ -1219,7 +1228,7 @@ impl PracticeSession {
         let Some(state) = self.state.clone() else {
             return PracticeInput::Ignored;
         };
-        let n = PRACTICE_N;
+        let n = self.stage.n;
         if self.mode == PracticeMode::Follow {
             let Some((step, result)) = self.round.feed_follow(m, now) else {
                 return PracticeInput::Ignored;
@@ -1287,7 +1296,7 @@ impl PracticeSession {
         let state = self.state.clone()?;
         let last = self.history.pop()?;
         let back = last.inverse();
-        self.state = Some(apply_move(PRACTICE_N, &state, &back));
+        self.state = Some(apply_move(self.stage.n, &state, &back));
         Some(back)
     }
 

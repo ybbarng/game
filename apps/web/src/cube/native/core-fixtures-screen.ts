@@ -30,8 +30,9 @@ import {
 } from "../keys/layout";
 import { maskFor } from "../learn/judge";
 import type { MaskName } from "../learn/types";
-import { caseStart, PRACTICE_N } from "../practice/problem";
-import { PRACTICE_STAGES } from "../practice/stages";
+import { caseStart } from "../practice/problem";
+import { CUBIE_STAGES } from "../practice/size-stages";
+import { stageSize } from "../practice/types";
 import { COLOR_SCHEMES } from "../settings";
 import { fixtureJson } from "./core-fixtures";
 import { forCubie, KEYMAPS } from "./core-fixtures-keytable";
@@ -67,17 +68,18 @@ export function buildMask(): string {
       if (!m) throw new Error(`가리기 ${name}이 없다`);
       cases.push({ kind: "mask", name, n, mask: letters(m) });
     }
-  for (const stage of PRACTICE_STAGES) {
+  for (const stage of CUBIE_STAGES) {
     const c = stage.cases[0];
     if (!c) continue;
+    const n = stageSize(stage);
     const start = caseStart(stage, c);
-    const m = maskFor(PRACTICE_N, stage.mask);
+    const m = maskFor(n, stage.mask);
     cases.push({
       kind: "stage",
       stage: stage.id,
       mask: stage.mask,
       case: c.id,
-      colors: Array.from(faceColors(PRACTICE_N, start)).join(""),
+      colors: Array.from(faceColors(n, start)).join(""),
       // 가리지 않는 단계("all")는 빈 글
       slots: m ? letters(maskAtSlots(start, m)) : "",
     });

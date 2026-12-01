@@ -85,10 +85,7 @@ final class NativeCubeWindow: FloatingWindow {
     super.init()
     state.n = n
     state.mirror = book.mirror
-    state.practiceStages = NativeCore.string { cubie_practice_menu($0, $1) }.split(separator: "\n").compactMap {
-      let f = $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-      return f.count == 3 ? PracticeStageItem(id: f[0], title: f[1], group: f[2]) : nil
-    }
+    state.practiceStages = Self.practiceMenu(n: n)
     state.placeSets = PlaceSetItem.list(from: NativeCore.string { cubie_place_menu($0, $1) })
     readSettings()
     install(cube)
@@ -188,6 +185,7 @@ final class NativeCubeWindow: FloatingWindow {
     cube = CACubeView(frame: host.bounds, n: n)
     install(cube)
     state.n = n
+    state.practiceStages = Self.practiceMenu(n: n)
     refreshProfile()
     syncPlaced()
     updateMirror()
@@ -532,14 +530,23 @@ final class NativeCubeWindow: FloatingWindow {
       look: .init(colors: settings.colors, scheme: settings.colorScheme, on: settings.keyColors))
   }
 
-  // MARK: 공식 연습(docs/47 16-11)
+  // MARK: 공식 연습(docs/47 16-11·16-42)
+
+  /// 크기 n 큐브의 메뉴 「공식 연습 ▸」 단계(그 크기 해법들의 공식, 코어 `menu_stages`)
+  static func practiceMenu(n: Int) -> [PracticeStageItem] {
+    NativeCore.string { cubie_practice_menu(UInt32(n), $0, $1) }.split(separator: "\n").compactMap {
+      let f = $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+      return f.count == 3 ? PracticeStageItem(id: f[0], title: f[1], group: f[2]) : nil
+    }
+  }
 
   private func startPractice(_ id: String, see: Bool) {
     idle.setActive(false)
     hintGate.hide()
     hideHint()
     if mainCube == nil { mainCube = cube }
-    let view = CACubeView(frame: host.bounds, n: 3)
+    // 메뉴는 지금 크기의 단계만 보이니 연습 판도 지금 크기다(코어가 단계 크기와 다르면 열지 않는다)
+    let view = CACubeView(frame: host.bounds, n: state.n)
     cube = view
     install(view)
     cubie_game_set_now(view.game, practiceClock.now())
