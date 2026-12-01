@@ -41,7 +41,7 @@ export const FINGER_DRILLS: FingerDrill[] = [
     "U 밀기",
     "U U U U",
     "RI RI RI RI",
-    "오른 검지 끝으로 윗면을 한 칸씩 밀어요. 민 뒤 검지를 제자리로 빨리 되돌려요.",
+    "오른 검지 끝으로 윗면을 한 번씩 밀어요. 민 뒤 검지를 제자리로 빨리 되돌려요.",
   ),
   d(
     "u-prime-flick",
@@ -55,7 +55,7 @@ export const FINGER_DRILLS: FingerDrill[] = [
     "U2 이어 밀기",
     "U2 U2",
     "RI2 RI2",
-    "오른 검지와 가운뎃손가락으로 이어서 두 칸 밀어요.",
+    "오른 검지와 가운뎃손가락으로 이어서 두 번 밀어요.",
     10,
   ),
   d(

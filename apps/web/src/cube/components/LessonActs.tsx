@@ -221,13 +221,15 @@ export function FindPanel({
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Status passed={passed && !explore}>
           {explore
-            ? (miss ?? "칸을 눌러 보세요")
+            ? (miss ?? "스티커를 눌러 보세요")
             : passed
               ? counting
                 ? "다 찾았어요!"
                 : "찾았어요!"
               : (miss ??
-                (counting ? "하나씩 눌러 세어 보세요" : "칸을 눌러 보세요"))}
+                (counting
+                  ? "하나씩 눌러 세어 보세요"
+                  : "스티커를 눌러 보세요"))}
         </Status>
         {counting && (
           <span
