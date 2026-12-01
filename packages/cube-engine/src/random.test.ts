@@ -1,10 +1,14 @@
-import { isValidPerm, statesEqual } from "@game/puzzle-core";
+import { isValidPerm, type PuzzleState, statesEqual } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 import { applyMoves } from "./move";
 import { parseMoves } from "./notation";
 import {
+  centerTwistParity,
+  centerTwists,
+  cornerPermParity,
   cornerTwistSum,
   edgeFlipSum,
+  isPictureSolvable,
   isSolvable,
   orbitParityMask,
   randomCubeState,
@@ -103,5 +107,77 @@ describe("무작위 상태", () => {
       wings.add((mask >> wing) & 1);
     }
     expect(wings.size).toBe(2);
+  });
+});
+
+describe("그림 큐브(가운데 방향까지)", () => {
+  const PICTURE_SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
+  const centerValues = (s: PuzzleState) =>
+    centerTwists(3, s).map((c) => c.twist);
+
+  it("섞은 수가 무엇이든(큐브 돌리기·가운데 층 포함) 가운데 합의 홀짝은 꼭짓점 순열 홀짝과 같다", () => {
+    for (const alg of [
+      "R",
+      "R U",
+      "M E S",
+      "x y' z2 R",
+      "R U' F2 M' x D L2 E' y B S2 z' U",
+    ]) {
+      const s = applyMoves(3, solvedCube(3), parseMoves(3, alg));
+      expect([alg, centerTwistParity(3, s)]).toEqual([
+        alg,
+        cornerPermParity(3, s),
+      ]);
+      expect([alg, isPictureSolvable(3, s)]).toEqual([alg, true]);
+    }
+  });
+
+  it("다 맞은 모습에서 가운데 하나만 90° 돈 상태는 그림으로 맞출 수 없고, 둘이면 맞출 수 있다", () => {
+    const one = { perm: solvedCube(3).perm, twist: new Uint8Array(54) };
+    one.twist[4] = 1;
+    expect(isPictureSolvable(3, one)).toBe(false);
+    const two = { perm: one.perm, twist: one.twist.slice() };
+    two.twist[13] = 1;
+    expect(isPictureSolvable(3, two)).toBe(true);
+  });
+
+  it("무작위 상태는 씨앗마다 짝 조건을 지키고, 가운데 방향 네 값이 모두 나온다", () => {
+    const seen = new Set<number>();
+    for (const seed of PICTURE_SEEDS) {
+      const s = randomCubeState(3, seed, { orientCenters: true });
+      expect([seed, isPictureSolvable(3, s)]).toEqual([seed, true]);
+      for (const t of centerValues(s)) seen.add(t);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it("가운데 방향만 다르고 조각 자리·방향은 일반 무작위 상태와 같다", () => {
+    const topo = cubeTopology(3);
+    const centerSlots = new Set(
+      topo.pieces
+        .filter((p) => p.kind === "center")
+        .map((p) => p.stickers[0] as number),
+    );
+    for (const seed of PICTURE_SEEDS) {
+      const plain = randomCubeState(3, seed);
+      const picture = randomCubeState(3, seed, { orientCenters: true });
+      expect([...picture.perm]).toEqual([...plain.perm]);
+      const off = [...picture.twist].map((t, i) =>
+        centerSlots.has(i) ? 0 : t,
+      );
+      expect(off).toEqual([...plain.twist]);
+    }
+  });
+
+  it("같은 씨앗이면 같은 그림 큐브 상태", () => {
+    expect(
+      centerValues(randomCubeState(3, 42, { orientCenters: true })),
+    ).toEqual(centerValues(randomCubeState(3, 42, { orientCenters: true })));
+  });
+
+  it("3×3이 아니면 그림 큐브 상태를 만들지 않는다", () => {
+    expect(() => randomCubeState(5, 1, { orientCenters: true })).toThrow(
+      "3×3만",
+    );
   });
 });

@@ -196,8 +196,9 @@ export function edgeFlips(
 
 /**
  * 홀수 크기의 정가운데 칸마다 그 자리 칸이 돌아간 정도(90° 단위 0~3). 그림 큐브(가운데 방향까지 맞추기)용.
- * 상태의 `twist`를 읽는다. 큐브 전체 돌리기·가운데 줄 돌리기(M·E·S)는 가운데를 다른 자리로 옮기므로,
- * 「가운데 회전 합의 홀짝 = 꼭짓점 자리 짝」 같은 규칙은 면 돌리기만 했을 때 그대로 읽힌다.
+ * 상태의 `twist`를 자리 기준으로 읽는다. 「가운데 회전 합의 홀짝 = 꼭짓점 순열 홀짝」(`isPictureSolvable`)은
+ * 큐브 전체 돌리기·가운데 층 돌리기(M·E·S)를 섞어도 이 값으로 그대로 읽힌다(random.test.ts).
+ * 값 1은 반시계 90°다: 면을 시계 방향으로 한 번 돌리면 그 면 칸의 값은 3이 된다.
  */
 export function centerTwists(
   n: number,
@@ -211,6 +212,31 @@ export function centerTwists(
     out.push({ piece: q, twist: state.twist[slot] as number });
   });
   return out;
+}
+
+/** 정가운데 칸 돌아간 정도의 합의 홀짝(0·1). 홀수 크기만 뜻이 있다 */
+export function centerTwistParity(n: number, state: PuzzleState): number {
+  return centerTwists(n, state).reduce((s, c) => s + c.twist, 0) % 2;
+}
+
+/** 꼭짓점 조각 순열의 홀짝(0·1) */
+export function cornerPermParity(n: number, state: PuzzleState): number {
+  const topo = cubeTopology(n);
+  const corner = topo.orbits.findIndex((o) => o.kind === "corner");
+  return (orbitParityMask(n, state) >> corner) & 1;
+}
+
+/**
+ * 그림 큐브(가운데 방향까지 맞추기)로 맞출 수 있는 상태인가. 3×3만 판정한다(docs/55 6절).
+ * 일반으로 맞출 수 있고(`isSolvable`), 가운데 돌아간 정도 합의 홀짝이 꼭짓점 순열의 홀짝과 같아야 한다.
+ * 다 맞은 모습에서는 「가운데가 돌아간 양의 합이 180°의 배수」가 된다. 큐브 돌리기·가운데 층 돌리기를 섞어도 그대로다.
+ */
+export function isPictureSolvable(n: number, state: PuzzleState): boolean {
+  if (n !== 3) throw new Error("그림 큐브 판정은 3×3만 한다");
+  return (
+    isSolvable(n, state) &&
+    centerTwistParity(n, state) === cornerPermParity(n, state)
+  );
 }
 
 /** 꼭짓점 방향 합(3으로 나눈 나머지). 맞출 수 있으면 0 */
@@ -276,15 +302,19 @@ export interface RandomStateOptions {
    * 홀수 크기의 면 정가운데 조각은 늘 그대로 둔다.
    */
   keep?: readonly number[];
+  /**
+   * 그림 큐브: 가운데 조각의 방향(`twist`)도 섞는다(3×3만). 가운데 돌아간 정도 합의 홀짝을 꼭짓점 순열의
+   * 홀짝에 맞춘다(`isPictureSolvable`). 끄면 가운데 방향은 늘 0이고, 켜도 조각 자리·방향은 끈 것과 같다
+   * (난수를 조각을 다 놓은 뒤에 더 뽑는다).
+   */
+  orientCenters?: boolean;
 }
 
 /**
  * 맞출 수 있는 무작위 상태. 같은 씨앗이면 같은 상태가 나온다.
  * 큐브 전체 방향은 맞춘 상태 그대로(위 흰색·앞 초록)다.
  *
- * 가운데 조각의 방향(`twist`)은 늘 0으로 둔다. 그래서 그림 큐브(`orientCenters`)에는 아직 맞지 않는다:
- * 실물에서는 가운데 방향 합의 홀짝이 꼭짓점 순열의 홀짝과 묶여 있어, 그림 큐브용으로 쓰려면
- * 그 조건에 맞춰 가운데 방향도 무작위로 정해야 한다.
+ * 가운데 조각의 방향(`twist`)은 `orientCenters`를 켜야 섞는다(그림 큐브, docs/55).
  */
 export function randomCubeState(
   n: number,
@@ -339,6 +369,23 @@ export function randomCubeState(
       if (sum(n, state) === 0) break;
       place(topo, perm, twist, last.p, g);
     }
+  }
+
+  // 4. 그림 큐브: 가운데 여섯의 방향. 다섯은 자유, 마지막은 합의 홀짝이 꼭짓점 순열 홀짝과 같게
+  if (opts.orientCenters) {
+    if (n !== 3) throw new Error("그림 큐브 무작위 상태는 3×3만 만든다");
+    const slots = topo.pieces
+      .filter((p) => p.kind === "center")
+      .map((p) => p.stickers[0] as number);
+    let sum = 0;
+    slots.forEach((slot, i) => {
+      const t =
+        i < slots.length - 1
+          ? nextInt(rng, 4)
+          : 2 * nextInt(rng, 2) + ((cornerPermParity(n, state) + sum) % 2);
+      twist[slot] = t;
+      sum += t;
+    });
   }
   return state;
 }

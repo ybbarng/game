@@ -9,6 +9,7 @@
 //! | [`topology`]·[`state`]·[`notation`]·[`groups`] | `packages/cube-engine`(스티커 순열·방향, 표기, 맞춤 판정, 조각 묶음) |
 //! | [`solver`] | `packages/cube-solver`(조각 표현, 2×2 거리표, 3×3 2단계 해법) |
 //! | [`scramble`] | `packages/cube-scramble`(대회 규칙 섞기) |
+//! | [`picture`] | `packages/cube-scramble/src/picture.ts`·`scramblePicture333`(그림 큐브 가운데 돌리기 공식·섞기) |
 //! | [`judge`]·[`spot`] | `apps/web/src/cube/learn/judge.ts`·`algs/check.ts`·`algs/spot.ts`·`mini/hint-pick.ts`(OLL·PLL 알아보기) |
 //! | [`tier`] | `apps/web/src/cube/timer/stats.ts`·`tiers/rank.ts`·`tiers/table.ts` |
 //! | [`summary`] | 웹 `mini/store.ts` `summarize`(Cubie 기록 창 요약: 최고·평균·5번·12번 평균) |
@@ -43,6 +44,7 @@ pub mod keymap_data;
 pub mod keys;
 pub mod mask;
 pub mod notation;
+pub mod picture;
 pub mod practice;
 #[rustfmt::skip]
 pub mod practice_data;

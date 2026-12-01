@@ -25,6 +25,13 @@ import {
   solve3x3,
   solvedFacelets,
 } from "@game/cube-solver";
+import { centerTwistAlgorithm, simplifyFaceTurns } from "./picture";
+
+export {
+  centerTwistAlgorithm,
+  PICTURE_FACES,
+  simplifyFaceTurns,
+} from "./picture";
 
 /** WCA 종목 번호 */
 export type ScrambleEvent =
@@ -253,6 +260,28 @@ function scramble333(rng: RngState, lastAxisNot?: "U" | "R" | "F"): string {
       }),
     );
   }
+}
+
+/**
+ * 그림 큐브 3×3 섞기(docs/55). 대회 종목이 아니라 `official: false`다.
+ *
+ * 같은 씨앗의 3×3 섞기(조각 자리·방향이 무작위인 상태의 해 거꾸로)를 먼저 만들고, 같은 난수에서 가운데 여섯의
+ * 방향(합이 180°의 배수)을 뽑아 그 가운데 돌리기 공식(`centerTwistAlgorithm`)을 앞에 붙인 뒤 이어지는 같은 축 수를
+ * 줄인다. 가운데만 도는 공식은 면 돌리기와 순서를 바꿔도 결과가 같아, 다 둔 상태는 조각이 3×3 섞기와 같고
+ * 가운데 방향은 짝 조건 안에서 고르게 무작위다. 조각만 1수 안에 맞는 상태를 다시 뽑는 것은 3×3 섞기와 같다.
+ */
+export function scramblePicture333(seed: number): Scramble {
+  const rng = createRng(seed);
+  const pieces = scramble333(rng);
+  const turns: number[] = [];
+  for (let i = 0; i < 5; i++) turns.push(nextInt(rng, 4));
+  const sum = turns.reduce((a, b) => a + b, 0);
+  turns.push(2 * nextInt(rng, 2) + (sum % 2));
+  return {
+    event: "333",
+    text: simplifyFaceTurns(`${centerTwistAlgorithm(turns)} ${pieces}`),
+    official: false,
+  };
 }
 
 /**

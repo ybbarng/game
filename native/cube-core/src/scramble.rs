@@ -258,7 +258,7 @@ fn trivial_333(c: &CubieCube) -> bool {
     *c == SOLVED || face_move_cubies().iter().any(|m| m == c)
 }
 
-fn scramble_333(rng: &mut Rng, last_axis_not: Option<usize>) -> String {
+pub(crate) fn scramble_333(rng: &mut Rng, last_axis_not: Option<usize>) -> String {
     loop {
         let cube = random_cube_333(rng);
         if trivial_333(&cube) {
