@@ -362,6 +362,8 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   await page.goto("/cube/methods?method=petrus");
   const petrus = await screenLessons(page);
   expect(petrus.groups).toContainEqual(["petrus-f2l", ["petrus-f2l-finish"]]);
+  // 다른 강의처럼 「처음부터 끝까지」가 맨 뒤(2026-12-02, docs/47 16-47)
+  expect(petrus.tail).toEqual(["petrus-finale"]);
   // 강이 없는 걸음(ZZ(COLL·EPLL)의 COLL)은 줄만, 덧붙임 글 없이
   await page.goto("/cube/methods?method=zz-coll");
   const coll = await screenLessons(page);

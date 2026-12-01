@@ -61,7 +61,8 @@ describe("내 패턴", () => {
     expect(readPatternAlg(3, "")).toMatchObject({ ok: false });
     const bad = readPatternAlg(3, "R Q");
     expect(bad.ok).toBe(false);
-    if (!bad.ok) expect(bad.message).toContain("Q");
+    // 조사는 글자 이름의 받침으로(Q 「큐」는 받침이 없어 「를」)
+    if (!bad.ok) expect(bad.message).toContain("「Q」를 읽을 수 없어요.");
     // 짝수 크기에는 가운데 층 M이 없다
     expect(readPatternAlg(4, "M2").ok).toBe(false);
   });

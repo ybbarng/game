@@ -316,7 +316,7 @@ export function methodGoalMet(
     case "petrus-223":
       return any(slab(n, "p223", (f) => !f.includes(U) && !f.includes(R)));
     case "petrus-f2l":
-      // 흰 면을 위로 쥔 채 아래 두 층(윗면 U에 닿지 않는 조각 모두). 바닥 색은 보지 않는다(페트루스는 노랑이 아래)
+      // 지금 쥔 방향의 아래 두 층(윗면 U에 닿지 않는 조각 모두). 바닥 색은 보지 않는다(페트루스 강의는 흰색이 아래)
       return any(slab(n, "pf2l", (f) => !f.includes(U)));
     case "yau-ud-centers":
       return whiteCenterFace(n, colors) >= 0;

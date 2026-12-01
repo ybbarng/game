@@ -18,12 +18,14 @@ import {
   PT_STUCK_SETUP,
   petrusF2lSteps,
 } from "./lessons-zz";
-import { setupFor } from "./notation";
 import {
   nextPetrusF2l,
   PETRUS_BASIC,
+  PETRUS_F2L_COLORS,
+  PETRUS_HOLD,
   PETRUS_PAIR_WAYS,
   PETRUS_SPLIT,
+  petrusSetup,
   petrusWayAlg,
   runPetrusEo,
   runPetrusF2l,
@@ -31,7 +33,7 @@ import {
 } from "./petrus-path";
 import { pieceAt, pieceSolved, play3, ZZ_PAIR_CASES } from "./zz-path";
 
-/** 2×2×3 블록 조각(위·오른쪽 면에 닿지 않는 자리) */
+/** 2×2×3 블록 조각: 맞춘 큐브(흰 면 위)에서 노랑·주황 면에 닿지 않는 조각. z2로 쥐면 왼쪽 아래 두 층 */
 const BLOCK = (() => {
   const topo = cubeTopology(3);
   return topo.pieces
@@ -39,12 +41,15 @@ const BLOCK = (() => {
       i,
       faces: p.stickers.map((st) => topo.stickers[st]?.face),
     }))
-    .filter(({ faces }) => !faces.includes(0) && !faces.includes(1))
+    .filter(({ faces }) => !faces.includes(3) && !faces.includes(4))
     .map(({ i }) => i);
 })();
 
-const caseAt = (setup: string) =>
-  nextPetrusF2l(play3(solvedCube(3), setupFor(setup)));
+const { base: BASE, FR, BR } = PETRUS_F2L_COLORS;
+
+/** 강의처럼 노란 면 위로 쥔 맞춘 큐브에서 이 풀이로 풀리는 상황 */
+const held = (solution: string) => play3(solvedCube(3), petrusSetup(solution));
+const caseAt = (setup: string) => nextPetrusF2l(held(setup));
 
 describe("짝 넣기: 기본 넣기 둘과 만들기", () => {
   it("열두 경우마다 하나의 넣는 법이 있다", () => {
@@ -62,7 +67,7 @@ describe("짝 넣기: 기본 넣기 둘과 만들기", () => {
       );
       expect(petrusWayAlg(w), `${w.white}-${w.edge}`).toBe(zz?.alg);
       // 만들기 뒤 상태가 정말 기본 모양(U 하나 차이)이다: 만들기만 친 상태에서 규칙이 기본 넣기 하나를 고른다
-      const s = play3(play3(solvedCube(3), setupFor(zz?.alg ?? "")), w.make);
+      const s = play3(held(zz?.alg ?? ""), w.make);
       const st = nextPetrusF2l(s);
       expect(st?.caseId, `${w.white}-${w.edge}`).toBe(
         w.basic === "one" ? "pair-fb-side" : "pair-side-far",
@@ -89,7 +94,7 @@ describe("짝 넣기: 기본 넣기 둘과 만들기", () => {
       const zz = ZZ_PAIR_CASES.find(
         (c) => c.white === w.white && c.edge === w.edge,
       ) as { alg: string };
-      const s = play3(solvedCube(3), setupFor(zz.alg));
+      const s = held(zz.alg);
       expect(nextPetrusF2l(s)?.alg).toBe(PETRUS_SPLIT);
       const next = nextPetrusF2l(play3(s, PETRUS_SPLIT));
       after[w.white] = next?.caseId ?? "done";
@@ -106,7 +111,9 @@ describe("무작위 섞기를 규칙만으로", () => {
   it("2×2×3 블록만 맞은 무작위 200개: 엣지 방향 → F2L 마무리를 규칙만으로 끝내고, R·U만 쓰며, 모든 경우를 만난다", () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
-      const eo = runPetrusEo(randomCubeState(3, seed, { keep: BLOCK })).state;
+      const eo = runPetrusEo(
+        play3(randomCubeState(3, seed, { keep: BLOCK }), PETRUS_HOLD),
+      ).state;
       expect(methodGoalMet(3, eo, "petrus-223")).toBe(true);
       let s = eo;
       for (let i = 0; ; i++) {
@@ -209,28 +216,33 @@ describe("F2L 마무리 강(lessons-zz.ts)", () => {
     expect(PT_F2L_DEMO).toEqual(st.map(stepMovesPetrusF2l));
     // 둘째 걸음: 앞-오른쪽 짝 엣지 블럭은 제자리에 바르게 있고 코너 블럭만 아직
     const afterBase = play3(at(PT_F2L_DEMO_START), PT_F2L_DEMO[0] as string);
-    expect(pieceSolved(afterBase, [2, 1])).toBe(true);
-    expect(pieceSolved(afterBase, [3, 2, 1])).toBe(false);
+    expect(pieceSolved(afterBase, [...FR.edge])).toBe(true);
+    expect(pieceSolved(afterBase, [...FR.corner])).toBe(false);
   });
 
-  it("글이 말하는 자리: 해 보기 바닥 엣지 블럭은 위-뒤, 꺼내기 문제의 엣지 블럭은 위-오른쪽, 뒤 자리 문제는 노란색 뒤·엣지 블럭 위-오른쪽", () => {
-    expect(pieceAt(at(PT_F2L_TRY_START), [3, 1])).toEqual({
+  it("글이 말하는 자리: 해 보기 바닥 엣지 블럭(흰-주황)은 위-뒤, 꺼내기 문제의 엣지 블럭은 위-오른쪽, 뒤 자리 문제는 흰색 뒤·엣지 블럭 위-오른쪽", () => {
+    expect(pieceAt(at(PT_F2L_TRY_START), [...BASE])).toEqual({
       slot: "BU",
       ref: "U",
     });
-    expect(pieceAt(at(PT_BASE_TOP), [3, 1])).toEqual({ slot: "BU", ref: "U" });
-    expect(pieceAt(at(PT_STUCK_SETUP), [2, 1]).slot).toBe("RU");
-    expect(pieceAt(at(PT_STUCK_SETUP), [3, 2, 1]).slot).toBe("DFR");
-    const back = at(setupFor(PT_BACK_ONE));
-    expect(pieceAt(back, [3, 5, 1])).toEqual({ slot: "BRU", ref: "B" });
-    expect(pieceAt(back, [5, 1]).slot).toBe("RU");
+    expect(pieceAt(at(PT_BASE_TOP), [...BASE])).toEqual({
+      slot: "BU",
+      ref: "U",
+    });
+    expect(pieceAt(at(PT_STUCK_SETUP), [...FR.edge]).slot).toBe("RU");
+    expect(pieceAt(at(PT_STUCK_SETUP), [...FR.corner]).slot).toBe("DFR");
+    const back = held(PT_BACK_ONE);
+    expect(pieceAt(back, [...BR.corner])).toEqual({ slot: "BRU", ref: "B" });
+    expect(pieceAt(back, [...BR.edge]).slot).toBe("RU");
   });
 
   it("문제의 답 = 규칙이 고르는 수", () => {
     expect(first(PT_BASE_TOP)).toMatchObject({ hold: "U", alg: "R2" });
-    expect(first(setupFor(PT_MAKE_UP_ACROSS))?.alg).toBe("R U' R' U2 R U R'");
+    expect(nextPetrusF2l(held(PT_MAKE_UP_ACROSS))?.alg).toBe(
+      "R U' R' U2 R U R'",
+    );
     expect(first(PT_STUCK_SETUP)).toMatchObject({ hold: "", alg: "R U R'" });
-    expect(first(setupFor(PT_BACK_ONE))).toMatchObject({
+    expect(nextPetrusF2l(held(PT_BACK_ONE))).toMatchObject({
       part: "BR",
       alg: "U' R' U R",
     });
