@@ -329,13 +329,23 @@ const isRotationMove = (m: string) => /^[xyz]/.test(m);
  * 결과가 같아서, 다시 풀어도 똑같이 막힌다.
  */
 /**
- * 기본 해법 고르기. 옛 표 글(버전 3~6·버전 없는 옛 값)은 계획 표 6까지 쓰던 옛 OLL·PLL 표로 푼다(계획 표 7, 2026-12-02:
- * CFOP 공식을 강에서 가르치는 공식으로 바꿈). 그래야 그 글을 만든 옛 화면 기기와 같은 계획이 나온다
+ * 기본 해법 고르기. 옛 표 글은 그 글을 만든 옛 화면 기기의 마지막 층 표로 푼다(`oldLlTable`): 버전 3~6·버전 없는 옛 값은
+ * 계획 표 6까지의 표(계획 표 7에서 CFOP 공식을, 8에서 2단계 공식을 강의 공식으로 바꿈), 버전 7은 계획 표 7의 표.
+ * 그래야 옛 기기와 같은 계획이 나온다
  */
-function defaultSolve(oldTable: boolean): NonNullable<BotPlanOptions["solve"]> {
-  if (!oldTable) return solveHuman;
+function defaultSolve(
+  llTable: "v6" | "v7" | undefined,
+): NonNullable<BotPlanOptions["solve"]> {
+  if (!llTable) return solveHuman;
   return (method, size, state) =>
-    solveHuman(method, size, state, undefined, { llTable: "v6" });
+    solveHuman(method, size, state, undefined, { llTable });
+}
+
+/** 옛 표 글이 쓰던 마지막 층 표(계획 표 8, 2026-12-02: 2단계 공식을 2단계 OLL·PLL 강의 공식으로 바꿈) */
+function oldLlTable(read: BotSkill): "v6" | "v7" | undefined {
+  if (read.kind === "legacy") return "v6";
+  if (read.version === undefined) return undefined;
+  return read.version === 7 ? "v7" : "v6";
 }
 
 function solveOrFallback(
@@ -392,8 +402,10 @@ export function botPlan(
 ): BotPlan {
   const read = typeof skill === "string" ? readBotSkill(skill) : skill;
   if (!read) throw new RangeError(`모르는 컴퓨터 단계: ${String(skill)}`);
-  const oldTable = read.kind === "legacy" || read.version !== undefined;
-  const opts = { ...given, solve: given.solve ?? defaultSolve(oldTable) };
+  const opts = {
+    ...given,
+    solve: given.solve ?? defaultSolve(oldLlTable(read)),
+  };
   if (read.kind === "legacy") {
     if (opts.shape !== undefined)
       throw new RangeError("옛 단계는 모양 만들기를 모른다");

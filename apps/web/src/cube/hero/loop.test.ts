@@ -32,6 +32,7 @@ import {
   type HeroSize,
   type HeroSolve,
   heroRotation,
+  heroStageLabel,
   solveForHero,
 } from "./methods";
 
@@ -600,7 +601,14 @@ describe("해법 표", () => {
       const { applyMoves, parseMoves, randomCubeState, isSolved } =
         await import("@game/cube-engine");
       const { STAGE_LABELS } = await import("@game/cube-ai");
-      const names = new Set(Object.values(STAGE_LABELS));
+      // 색이 든 꼬리표(ZZ 「노란 면」 등)는 첫 면 색에 따라 바뀐다
+      const names = new Set(
+        Object.keys(STAGE_LABELS).flatMap((name) =>
+          [0, 1, 2, 3, 4, 5].map((first) =>
+            heroStageLabel(name, first, STAGE_LABELS),
+          ),
+        ),
+      );
       const start = randomCubeState(3, 5);
       const r = await solveForHero(id, start);
       expect(

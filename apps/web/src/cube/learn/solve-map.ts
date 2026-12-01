@@ -1335,7 +1335,7 @@ export const MAP_MEASURE: {
     // 공식 하나로 맞추기는 평균 수를 카드·지도에 보이지 않는다(2026-12-01 사용자, docs/56 7절). 기록은 one-alg-path.test.ts
     "two-look": 116,
     cfop: 55,
-    roux: 54,
+    roux: 55,
     zz: 84,
     "222-beginner": 50,
     "222-from333": 57,
@@ -1380,8 +1380,8 @@ export const MAP_MEASURE: {
     roux: {
       "roux-fb": 8,
       "roux-sb": 13,
-      cmll: 18,
-      "lse-eo": 6,
+      cmll: 19,
+      "lse-eo": 7,
       "lse-ulur": 5,
       "lse-ep": 4,
     },

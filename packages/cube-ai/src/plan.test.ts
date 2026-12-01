@@ -203,18 +203,50 @@ describe("계획 표 7: CFOP OLL·PLL 공식을 강에서 가르치는 공식으
   it("버전 6 글은 옛 OLL·PLL 표로 다시 계산해 그 글을 만든 옛 기기와 같은 계획이다", () => {
     const s = randomCubeState(3, 11);
     const v6 = botPlan("6:fast", 3, s, 1);
-    expect(v6).toEqual(botPlan("7:fast", 3, s, 1, { solve: oldTable }));
+    expect(v6).toEqual(botPlan("8:fast", 3, s, 1, { solve: oldTable }));
   });
 
-  it("버전 7 글은 지금 표로 계획해, OLL·PLL이 갈리는 섞기에서 버전 6과 계획이 다르다", () => {
+  it("버전 7 글은 CFOP를 그 표(지금 표)로 계획해, OLL·PLL이 갈리는 섞기에서 버전 6과 계획이 다르다", () => {
     const s = randomCubeState(3, 11);
     const v7 = botPlan("7:fast", 3, s, 1);
     expect(v7).toEqual(
-      botPlan("7:fast", 3, s, 1, {
+      botPlan("8:fast", 3, s, 1, {
         solve: (m, size, st) => solveHuman(m, size, st),
       }),
     );
     expect(v7.finishAt).not.toBe(botPlan("6:fast", 3, s, 1).finishAt);
+  });
+});
+
+describe("계획 표 8: 2단계 OLL·PLL 공식을 2단계 강의 공식으로(2026-12-02)", () => {
+  const withTable =
+    (llTable?: "v7") =>
+    (
+      m: Parameters<typeof solveHuman>[0],
+      size: number,
+      st: ReturnType<typeof randomCubeState>,
+    ) =>
+      solveHuman(m, size, st, undefined, llTable ? { llTable } : {});
+
+  it("버전 7 글의 중수(4단계 마지막 층)는 옛 2단계 표로 다시 계산해 옛 기기와 같은 계획이다", () => {
+    const s = randomCubeState(3, 11);
+    expect(botPlan("7:club", 3, s, 1)).toEqual(
+      botPlan("8:club", 3, s, 1, { solve: withTable("v7") }),
+    );
+  });
+
+  it("버전 8 글은 2단계 강의 공식으로 계획해, 2단계 공식이 갈리는 섞기에서 버전 7과 계획이 다르다", () => {
+    const s = randomCubeState(3, 11);
+    const v8 = botPlan("8:club", 3, s, 1);
+    expect(v8).toEqual(botPlan("8:club", 3, s, 1, { solve: withTable() }));
+    expect(v8.moves.map((m) => m.move)).not.toEqual(
+      botPlan("7:club", 3, s, 1).moves.map((m) => m.move),
+    );
+  });
+
+  it("2단계 공식을 쓰지 않는 CFOP 고수는 버전 7과 8이 같은 계획이다", () => {
+    const s = randomCubeState(3, 11);
+    expect(botPlan("7:fast", 3, s, 1)).toEqual(botPlan("8:fast", 3, s, 1));
   });
 });
 

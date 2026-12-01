@@ -69,14 +69,14 @@ describe("계획 표 6 이후: 4×4 중수·고수·초고수가 야우", () => 
     expect(levelMethod("casual", 4)).toBe("intermediate");
     expect(levelMethod("fast", 5)).toBe("advanced");
     expect(levelMethod("club", 3)).toBe("fourlook");
-    expect(BOT_PLAN_VERSION).toBe(7);
-    expect(levelText("pro")).toBe("7:pro");
+    expect(BOT_PLAN_VERSION).toBe(8);
+    expect(levelText("pro")).toBe("8:pro");
   });
 
   it("다른 기기가 다시 계산해도 같은 계획이고, 단계는 야우 차례다", () => {
     const s = start(2);
     const a = botPlan(levelText("pro"), 4, s, 77, { inspectionMs: 15_000 });
-    expect(botPlan("7:pro", 4, s, 77, { inspectionMs: 15_000 })).toEqual(a);
+    expect(botPlan("8:pro", 4, s, 77, { inspectionMs: 15_000 })).toEqual(a);
     expect(a.fallback).toBeUndefined();
     expect(a.stages[0]?.name).toBe("yau-centers");
     const solved = applyMoves(
@@ -88,7 +88,7 @@ describe("계획 표 6 이후: 4×4 중수·고수·초고수가 야우", () => 
   });
 });
 
-describe("옛 계획 표 3·4·5·6 글", () => {
+describe("옛 계획 표 3·4·5·6·7 글", () => {
   it("읽으면 버전이 붙고, 글로 되돌리면 그대로다", () => {
     expect(readBotSkill("3:club")).toEqual({
       kind: "level",
@@ -118,10 +118,15 @@ describe("옛 계획 표 3·4·5·6 글", () => {
       level: "club",
       version: 6,
     });
-    expect(readBotSkill("7:club")).toEqual({ kind: "level", level: "club" });
+    expect(readBotSkill("7:club")).toEqual({
+      kind: "level",
+      level: "club",
+      version: 7,
+    });
+    expect(readBotSkill("8:club")).toEqual({ kind: "level", level: "club" });
     // 그보다 옛 표와 모르는 표는 다시 계산하지 않는다
     expect(readBotSkill("2:club")).toBeNull();
-    expect(readBotSkill("8:club")).toBeNull();
+    expect(readBotSkill("9:club")).toBeNull();
     expect(botSkillLabel("3:club")).toBe("중수");
     expect(botSkillLabel("4:pro")).toBe("초고수");
   });
@@ -134,7 +139,8 @@ describe("옛 계획 표 3·4·5·6 글", () => {
     const base = BASE_MEAN_MS_V3[4]?.club as number;
     expect(old).toEqual(
       botPlan("6:club", 4, s, 5, {
-        solve: (_m, size, st) => solveHuman("fourlook", size, st),
+        solve: (_m, size, st) =>
+          solveHuman("fourlook", size, st, undefined, { llTable: "v6" }),
         scale: club / base,
       }),
     );
@@ -171,7 +177,8 @@ describe("옛 계획 표 3·4·5·6 글", () => {
       const method = level === "club" ? "yau-v5" : "yau-cfop-v5";
       expect(old).toEqual(
         botPlan(`6:${level}`, 4, s, 9, {
-          solve: (_m, size, st) => solveHuman(method, size, st),
+          solve: (_m, size, st) =>
+            solveHuman(method, size, st, undefined, { llTable: "v6" }),
         }),
       );
       // 표 6은 쥐기가 달라 계획이 다르다

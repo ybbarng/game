@@ -4,6 +4,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import {
   BEGINNER,
   CPLL,
+  CPLL_2X2,
   EO_2LOOK,
   EPLL,
   OCLL,
@@ -12,6 +13,7 @@ import {
   OLL_V6,
   PLL,
   PLL_V6,
+  TWO_LOOK_V7,
 } from "./algs";
 import { solveBigExpert, solveBigHuman } from "./big";
 import { cornerFacelets, FACE_MOVE_COUNT, faceMoveName } from "./cubie";
@@ -484,72 +486,85 @@ function lastLayerBeginner(): Step[] {
   ];
 }
 
-/**
- * 중수: 층별 + 짧은 공식. 첫 층 꼭짓점은 되풀이 공식 대신 짧은 수로 넣고(익숙해진 사람처럼),
- * 윗층은 2단계 OLL(십자 3·꼭짓점 7)·2단계 PLL(꼭짓점 2·모서리 4).
- */
-export const INTERMEDIATE3_STEPS: readonly Step[] = [
-  (s) => firstTwoLayersBeginner(s, true),
-  "oll-parity",
-  (s) => {
-    applyMatch(s, EO_2LOOK, (t) => f2lOk(t) && topEdgesOriented(t.rel()));
-    s.stage("eo");
-    applyMatch(s, OCLL, (t) => f2lOk(t) && topOriented(t.rel(), 3));
-    s.stage("co");
-  },
-  "pll-parity",
-  (s) => {
-    applyMatch(
-      s,
-      CPLL,
-      (t) =>
-        f2lOk(t) && topOriented(t.rel(), 3) && topCornersPermuted(t.rel(), 3),
-    );
-    s.stage("cp");
-    applyMatch(s, EPLL, (t) => t.isSolved(), true);
-    s.stage("ep");
-  },
-];
+/** 2단계 OLL·PLL 표(십자 3·꼭짓점 7, 꼭짓점 2·모서리 4) */
+interface TwoLookTable {
+  eo: readonly string[];
+  co: readonly string[];
+  cp: readonly string[];
+  ep: readonly string[];
+}
 
-const PLL_ALGS = PLL.map(([, alg]) => alg);
+/** 지금 표: 2단계 OLL·PLL 강의 공식(`algs.ts` 머리말) */
+const TWO_LOOK: TwoLookTable = { eo: EO_2LOOK, co: OCLL, cp: CPLL, ep: EPLL };
 
 /** 2단계 OLL(십자 3·꼭짓점 7) */
-function oll2Look(s: Solve): void {
-  applyMatch(s, EO_2LOOK, (t) => f2lOk(t) && topEdgesOriented(t.rel()));
+function oll2Look(s: Solve, t: TwoLookTable): void {
+  applyMatch(s, t.eo, (x) => f2lOk(x) && topEdgesOriented(x.rel()));
   s.stage("eo");
-  applyMatch(s, OCLL, (t) => f2lOk(t) && topOriented(t.rel(), 3));
+  applyMatch(s, t.co, (x) => f2lOk(x) && topOriented(x.rel(), 3));
   s.stage("co");
 }
 
 /** 2단계 PLL(꼭짓점 2·모서리 4) */
-function pll2Look(s: Solve): void {
+function pll2Look(s: Solve, t: TwoLookTable): void {
   applyMatch(
     s,
-    CPLL,
-    (t) =>
-      f2lOk(t) && topOriented(t.rel(), 3) && topCornersPermuted(t.rel(), 3),
+    t.cp,
+    (x) =>
+      f2lOk(x) && topOriented(x.rel(), 3) && topCornersPermuted(x.rel(), 3),
   );
   s.stage("cp");
-  applyMatch(s, EPLL, (t) => t.isSolved(), true);
+  applyMatch(s, t.ep, (x) => x.isSolved(), true);
   s.stage("ep");
+}
+
+/**
+ * 중수: 층별 + 짧은 공식. 첫 층 꼭짓점은 되풀이 공식 대신 짧은 수로 넣고(익숙해진 사람처럼),
+ * 윗층은 2단계 OLL(십자 3·꼭짓점 7)·2단계 PLL(꼭짓점 2·모서리 4).
+ */
+function intermediate3Steps(t: TwoLookTable): readonly Step[] {
+  return [
+    (s) => firstTwoLayersBeginner(s, true),
+    "oll-parity",
+    (s) => oll2Look(s, t),
+    "pll-parity",
+    (s) => pll2Look(s, t),
+  ];
 }
 
 /**
  * 4단계 마지막 층 CFOP(CFOP를 배우는 중인 사람): 십자는 하나씩, F2L 네 쌍, 윗층은 2단계 OLL·2단계 PLL.
  * 공식 78개를 다 외우기 전 많이 거치는 길이다
  */
-export const FOURLOOK3_STEPS: readonly Step[] = [
-  (s) => {
-    whiteDown(s);
-    crossOneByOne(s);
-    s.stage("cross");
-    f2lPairs(s);
-  },
-  "oll-parity",
-  oll2Look,
-  "pll-parity",
-  pll2Look,
-];
+function fourlook3Steps(t: TwoLookTable): readonly Step[] {
+  return [
+    (s) => {
+      whiteDown(s);
+      crossOneByOne(s);
+      s.stage("cross");
+      f2lPairs(s);
+    },
+    "oll-parity",
+    (s) => oll2Look(s, t),
+    "pll-parity",
+    (s) => pll2Look(s, t),
+  ];
+}
+
+export const INTERMEDIATE3_STEPS: readonly Step[] =
+  intermediate3Steps(TWO_LOOK);
+export const FOURLOOK3_STEPS: readonly Step[] = fourlook3Steps(TWO_LOOK);
+/** 계획 표 7까지의 2단계 표(`TWO_LOOK_V7`, `HumanOptions.llTable`) */
+const INTERMEDIATE3_STEPS_V7 = intermediate3Steps(TWO_LOOK_V7);
+const FOURLOOK3_STEPS_V7 = fourlook3Steps(TWO_LOOK_V7);
+
+/** 옵션이 고른 2단계 표의 중수·4단계 차례 */
+const intermediate3StepsFor = (opts: HumanOptions) =>
+  opts.llTable ? INTERMEDIATE3_STEPS_V7 : INTERMEDIATE3_STEPS;
+const fourlook3StepsFor = (opts: HumanOptions) =>
+  opts.llTable ? FOURLOOK3_STEPS_V7 : FOURLOOK3_STEPS;
+
+const PLL_ALGS = PLL.map(([, alg]) => alg);
 
 /** CFOP 차례(십자, F2L 네 쌍, OLL 57, PLL 21)를 주어진 OLL·PLL 표로 */
 function cfopSteps(
@@ -617,10 +632,10 @@ export interface HumanOptions {
    */
   until?: StageName | undefined;
   /**
-   * CFOP OLL·PLL 표. `v6`은 계획 표 6까지 쓰던 옛 표(`OLL_V6`·`PLL_V6`)로, 옛 표 글의 컴퓨터를 다시 계산할 때만 쓴다
-   * (`plan.ts`). 없으면 CFOP 강의 고른 공식과 같은 지금 표
+   * 옛 마지막 층 표. 옛 표 글의 컴퓨터를 다시 계산할 때만 쓴다(`plan.ts`). `v6`은 계획 표 6까지(CFOP는 `OLL_V6`·`PLL_V6`,
+   * 2단계는 `TWO_LOOK_V7`), `v7`은 계획 표 7(CFOP는 지금 표, 2단계는 `TWO_LOOK_V7`). 없으면 해법마다 그 강의 공식인 지금 표
    */
-  llTable?: "v6";
+  llTable?: "v6" | "v7";
 }
 
 /** 3×3 입문: 층별 맞추기(초보자 공식만) */
@@ -640,7 +655,7 @@ export function solveIntermediate3(
   state: PuzzleState,
   opts: HumanOptions = {},
 ): HumanSolve {
-  return run3(INTERMEDIATE3_STEPS, state, opts);
+  return run3(intermediate3StepsFor(opts), state, opts);
 }
 
 /** 3×3 고수: CFOP(십자, F2L 네 쌍, OLL 57, PLL 21) */
@@ -704,7 +719,7 @@ function firstLayerOptimal(s: Solve): void {
 function lastLayer2(s: Solve): void {
   applyMatch(s, OCLL_2X2, (t) => f2lOk(t) && topOriented(t.rel(), 2));
   s.stage("oll");
-  applyMatch(s, CPLL, (t) => t.isSolved(), true);
+  applyMatch(s, CPLL_2X2, (t) => t.isSolved(), true);
   s.stage("pll");
 }
 
@@ -797,7 +812,13 @@ export function solveHuman(
   if (level === "yau" || level === "yau-v5") {
     if (size !== 4) throw new RangeError(`${size}×${size} 야우는 없다`);
     const hold = level === "yau" ? "orange" : "shortest";
-    return solveYauHuman(FOURLOOK3_STEPS, state, opts.until, "taught", hold);
+    return solveYauHuman(
+      fourlook3StepsFor(opts),
+      state,
+      opts.until,
+      "taught",
+      hold,
+    );
   }
   if (level === "yau-cfop" || level === "yau-cfop-v5") {
     if (size !== 4) throw new RangeError(`${size}×${size} 야우는 없다`);
@@ -807,7 +828,7 @@ export function solveHuman(
   if (size === 3) {
     if (level === "beginner") return solveBeginner3(state, opts);
     if (level === "intermediate") return solveIntermediate3(state, opts);
-    if (level === "fourlook") return run3(FOURLOOK3_STEPS, state, opts);
+    if (level === "fourlook") return run3(fourlook3StepsFor(opts), state, opts);
     if (level === "advanced") return solveCfop(state, opts);
     return solveExpert3(state);
   }
@@ -824,8 +845,8 @@ export function solveHuman(
       solveBigHuman(steps, size, state, limits, first, opts.until);
     if (level === "beginner")
       return big(opts.taught ? BEGINNER3_TAUGHT_STEPS : BEGINNER3_STEPS);
-    if (level === "intermediate") return big(INTERMEDIATE3_STEPS);
-    if (level === "fourlook") return big(FOURLOOK3_STEPS);
+    if (level === "intermediate") return big(intermediate3StepsFor(opts));
+    if (level === "fourlook") return big(fourlook3StepsFor(opts));
     if (level === "advanced") return big(cfopStepsFor(opts));
     return solveBigExpert(size, state, limits);
   }
