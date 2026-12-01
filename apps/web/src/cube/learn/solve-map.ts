@@ -1549,7 +1549,7 @@ const sideBlock = (side: number) =>
 interface Look {
   /** 다 맞은 조각 */
   solved: number[];
-  /** 방향만 맞은 조각과 그 기준 색(그 색 칸만 보인다) */
+  /** 방향만 맞은 조각과 그 기준 색(그 색 스티커만 보인다) */
   oriented?: { pieces: number[]; colors: number[] };
   /** 자리만 맞은 조각(회색) */
   placed?: number[];
@@ -1564,7 +1564,7 @@ const f2l = G.f2l as number[];
 const llEdges = G.lastLayerEdges as number[];
 const llCorners = G.lastLayerCorners as number[];
 const UD = [WHITE, YELLOW];
-/** ZZ·페트루스 엣지 방향의 기준 칸: 위·아래 색, 없으면 앞·뒤 색(흰 면 위에서 앞·뒤는 초록·파랑) */
+/** ZZ·페트루스 엣지 방향의 기준 스티커: 위·아래 색, 없으면 앞·뒤 색(흰 면 위에서 앞·뒤는 초록·파랑) */
 const EO_COLORS = [WHITE, YELLOW, F, B];
 const line = edges.filter((p) => touches(p, WHITE) && touches(p, F, B));
 const red = sideBlock(R);

@@ -3,6 +3,7 @@
 // 읽는다. 3×3·2×2 처음 맞추기는 glossary-333 쪽이 따로 본다. 실제로 보이는 공식 줄([공식])은 시연이라 빼고 글만 읽는다.
 import { describe, expect, it } from "vitest";
 
+import { sourceTexts } from "@/lib/source-texts";
 import {
   earlySummaryUses,
   earlyUses,
@@ -10,6 +11,10 @@ import {
   type TextPlace,
 } from "@/tutorial/term-order";
 
+import { PATTERN_LINKS, PATTERNS } from "../patterns/data";
+import { CUBIE_STAGES } from "../practice/size-stages";
+import { stageSize } from "../practice/types";
+import { ALG_SETS } from "./alg-sets";
 import { loosePieceWords, movedPieceWords } from "./glossary-333";
 import { COURSES, courseById } from "./index";
 import { coursePlaces, courseSummaries } from "./term-places";
@@ -354,7 +359,99 @@ describe("큰 큐브 엣지 낱말", () => {
   }
 });
 
-/** 큰 큐브 과정의 글: 단원 요약·단계 글과 해 보기 화면의 「목표:」 글(GOALS) */
+// 「칸」은 한 면의 센터 블럭 자리에만 쓴다(docs/47 1-1 낱말표, 2026-11-26 사용자 확인). 스티커 하나는 「스티커」,
+// F2L 자리는 「자리」(「앞-오른쪽 칸」 아님), 블라인드 글자가 붙는 곳은 「스티커 자리」, 면을 90° 돌리는 것은 「한 번」,
+// 조각이 옆 자리로 옮기는 것은 「한 자리씩」(docs/47 16-49). 3×3은 면마다 센터 블럭이 하나, 2×2는 없어 센터 블럭 자리를
+// 가를 일이 없으니 「칸」이 아예 나오지 않는다. 큰 큐브는 센터 블럭 자리(「위-앞 칸」·「위 두 칸」·「십자 칸」)로 쓰고,
+// 그 밖의 뜻으로 쓰인 꼴(색 이름 + 칸, F2L 자리 이름 + 칸, 한 칸 돌리기)을 막는다.
+describe("「칸」은 한 면의 센터 블럭 자리에만", () => {
+  const NOT_CENTER_PLACE =
+    /(흰|노란|노랑|초록|파랑|빨강|주황|색|아홉) 칸|(앞|뒤)-(왼쪽|오른쪽) 칸|한두? 칸(씩)? (더 )?(돌|밀)/;
+  /** 크기 n의 글에서 다른 뜻으로 쓴 「칸」 */
+  const misused = (n: number, where: string, text: string): string[] => {
+    const m = n < 4 ? /칸/.exec(text) : NOT_CENTER_PLACE.exec(text);
+    if (!m) return [];
+    return [
+      `${where}: …${text.slice(Math.max(0, m.index - 12), m.index + 8)}…`,
+    ];
+  };
+  // 공식 모음(공식 화면·강의 공식 표)과 공식 연습 단계(사이트·Cubie)의 이름·묶음·설명도 같은 낱말을 쓴다
+  it("공식 모음·공식 연습의 이름·묶음·설명", () => {
+    const found = [
+      ...ALG_SETS.flatMap((s) =>
+        s.cases.flatMap((c) =>
+          [c.name, c.group ?? "", c.note ?? ""].flatMap((t) =>
+            misused(s.size, c.id, t),
+          ),
+        ),
+      ),
+      ...CUBIE_STAGES.flatMap((st) =>
+        [st.title, ...st.cases.flatMap((c) => [c.name, c.group ?? ""])].flatMap(
+          (t) => misused(stageSize(st), st.id, t),
+        ),
+      ),
+    ];
+    expect(found).toEqual([]);
+  });
+  for (const course of COURSES) {
+    it(`${course.title}: 「칸」을 다른 뜻으로 쓰지 않는다`, () => {
+      const found = bigCourseTexts(course).flatMap(({ where, text }) =>
+        misused(course.size, where, text),
+      );
+      expect(found).toEqual([]);
+    });
+  }
+  // 강 밖 큐브 화면(큐브 사이트 쓰는 법·조각 들기·큐브의 수학·블라인드 표·모양 만들기 설명)도 같은 낱말을
+  // 쓴다(docs/47 16-49). 이 화면들에는 표 칸·쪽 칸처럼 화면 UI를 가리키는 「칸」이 있어 「칸」을 통째로 막지 않고,
+  // 스티커·조각 자리 뜻으로 쓴 꼴을 막는다
+  const OFF_LESSON_MISUSE =
+    /칸을 (눌러|누르면)|칸 위를|그 칸은|(색|기준|옆) 칸|칸 셋|한 칸씩 (자리|옮)|모든 칸|(코너|엣지|센터) 칸|면 칸 ·|판의 칸/;
+  const offLesson = (where: string, text: string): string[] => {
+    const m = OFF_LESSON_MISUSE.exec(text) ?? NOT_CENTER_PLACE.exec(text);
+    return m
+      ? [`${where}: …${text.slice(Math.max(0, m.index - 12), m.index + 8)}…`]
+      : [];
+  };
+  it("강 밖 큐브 화면 글(사이트 쓰는 법·조각 들기·큐브의 수학·블라인드 표)", () => {
+    const found = Object.entries(OFF_LESSON_SOURCES).flatMap(([file, src]) =>
+      sourceTexts(src).flatMap((t) => offLesson(`${file}:${t.line}`, t.text)),
+    );
+    expect(found).toEqual([]);
+  });
+  it("모양 만들기의 모양 설명과 이어 하기 결과(3×3은 「칸」이 아예 없다)", () => {
+    const check = (n: number, where: string, text: string) => {
+      const strict = misused(n, where, text);
+      return strict.length > 0 ? strict : offLesson(where, text);
+    };
+    const found = [
+      ...PATTERNS.flatMap((p) => check(p.size, p.id, p.look)),
+      ...PATTERN_LINKS.flatMap((l) =>
+        check(
+          PATTERNS.find((p) => p.id === l.from)?.size ?? 3,
+          `${l.from} → ${l.next}`,
+          l.result,
+        ),
+      ),
+    ];
+    expect(found).toEqual([]);
+  });
+});
+
+/** 강 밖 큐브 화면 소스(「칸」 시험이 화면 글만 뽑아 읽는다) */
+const OFF_LESSON_SOURCES: Record<string, string> = import.meta.glob(
+  [
+    "../components/CubeIntroApp.tsx",
+    "../components/PieceStage.tsx",
+    "../components/StillCube.tsx",
+    "../components/LearnLinks.tsx",
+    "../components/math/*.tsx",
+    "../math/*.ts",
+    "!../**/*.test.{ts,tsx}",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
+
+/** 과정의 글: 단원 요약·단계 글과 해 보기 화면의 「목표:」 글(GOALS). 큰 큐브 낱말 시험과 「칸」 시험이 쓴다 */
 function bigCourseTexts(course: Course): { where: string; text: string }[] {
   const goals = course.lessons.flatMap((l) =>
     l.steps.flatMap((s, si) =>

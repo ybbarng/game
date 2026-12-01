@@ -17,14 +17,14 @@ const EDGE_NAME: Record<PairEdge, string> = {
   across: "엣지 블럭 위-왼쪽",
 };
 
-/** ZZ 블록 짝 넣기(오른쪽 앞 칸): 코너 블럭 흰색 셋 × 엣지 블럭 자리 넷 */
+/** ZZ 블록 짝 넣기(앞-오른쪽 자리): 코너 블럭 흰색 셋 × 엣지 블럭 자리 넷 */
 export const ZZ_PAIRS: DrillCase[] = (
   ["fb", "side", "up"] as PairWhite[]
 ).flatMap((white) =>
   ZZ_PAIR_CASES.filter((c) => c.white === white).map((c) => ({
     id: `zz-pair-${c.white}-${c.edge}`,
     name: `${WHITE_NAME[c.white]} · ${EDGE_NAME[c.edge]}`,
-    group: `오른쪽 앞 칸 · ${WHITE_NAME[c.white]}`,
+    group: `앞-오른쪽 자리 · ${WHITE_NAME[c.white]}`,
     algs: [c.alg],
   })),
 );

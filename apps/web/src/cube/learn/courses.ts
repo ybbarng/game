@@ -119,12 +119,16 @@ export function basicsSizeFor(
   return 3;
 }
 
-/** 해법 배우기(`/cube/methods`) 과정(차례대로 보여 줄 순서). 끝에 섞인 큐브를 처음부터 맞추는 마무리가 없는 과정에는 붙인다 */
+/**
+ * 해법 배우기(`/cube/methods`) 과정(차례대로 보여 줄 순서). 끝에 섞인 큐브를 처음부터 맞추는 마무리가 없는 과정에는 붙인다.
+ * 마무리의 차례 고르기는 해법 지도 걸음 이름 그대로(docs/47 16-47·16-48·16-49, finale.test.ts가 모든 강의를 본다).
+ * 공식 하나로 맞추기만 지도 걸음 이름이 길 꼬리표(쓰는 법, docs/56 3-1)라 그 걸음이 가리키는 강 제목(단계 이름)으로 둔다
+ */
 export const METHOD_COURSES: Course[] = [
   withFinale(staged(BEGINNER_333), {
     rule: "random-cross",
     stages: [
-      "흰 십자",
+      "십자",
       "첫 층 코너",
       "둘째 층 엣지",
       "노란 십자",
@@ -176,17 +180,24 @@ export const METHOD_COURSES: Course[] = [
   }),
   withFinale(staged(TWO_LOOK_LL), {
     rule: "random-cross",
-    stages: ["아래 두 층", "노란 십자", "노란 면", "코너 자리", "엣지 자리"],
+    stages: [
+      "십자",
+      "첫 층 코너",
+      "둘째 층 엣지",
+      "노란 십자",
+      "노란 면",
+      "코너 자리",
+      "엣지 자리",
+    ],
     hold: "흰 면이 위, 초록 면이 앞인 그대로 3×3 처음 맞추기처럼 첫 층 코너까지 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
-    elsewhere: "아래 두 층은 3×3 처음 맞추기 강의에 있어요.",
+    elsewhere: "십자·첫 층 코너·둘째 층 엣지는 3×3 처음 맞추기 강의에 있어요.",
   }),
   withFinale(staged(CFOP_INTRO), {
     rule: "random-cross",
-    stages: ["아래 십자", "F2L 짝 넷", "OLL", "PLL"],
+    stages: ["십자", "F2L", "OLL", "PLL"],
     hold: "흰 면이 위, 초록 면이 앞인 그대로 z2로 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
     drill: "f2l",
   }),
-  // 루·ZZ·야우·페트루스의 차례 고르기는 해법 지도 걸음 이름 그대로(docs/47 16-47·16-48, method-lessons.test.ts가 본다)
   withFinale(staged(ROUX), {
     rule: "roux-random",
     stages: [
@@ -223,7 +234,7 @@ export const METHOD_COURSES: Course[] = [
   }),
   withFinale(staged(REDUCTION_444), {
     rule: "4x4-random",
-    stages: ["센터", "엣지 짝", "3×3처럼(패리티)"],
+    stages: ["센터", "엣지 짝", "3×3 맞추기"],
     hold: "지금 윗면을 흰 면, 앞면을 초록 면으로 정하고 센터부터 모아요.",
     drill: "parity-4x4",
   }),

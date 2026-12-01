@@ -230,7 +230,7 @@ export const TWIST_FIRST_STAGES: TwistFirstStage[] = [
       {
         id: "adjacent",
         shape: "윗면을 돌려 맞춘 둘이 이웃",
-        hold: "윗면을 반시계 방향(U')으로 한 칸 더 돌려 하나만 맞게 하고, 맞은 것을 뒤로 돌려 쥐고(y)",
+        hold: "윗면을 반시계 방향(U')으로 한 번 더 돌려 하나만 맞게 하고, 맞은 것을 뒤로 돌려 쥐고(y)",
         alg: EDGE_CYCLE,
         times: 1,
       },

@@ -4,7 +4,7 @@ import { parseMoves } from "@game/cube-engine";
  * 예쁜 패턴 모음(`/cube/patterns`). 맞춘 큐브에서 공식을 하면 그 모양이 된다.
  *
  * 공식은 널리 알려진 것만 넣고, 모두 엔진으로 해 본 결과를 확인했다.
- * `check`가 "property"인 것은 `data.test.ts`가 이름대로의 성질(체커보드면 칸이 엇갈린다 등)을 시험하고,
+ * `check`가 "property"인 것은 `data.test.ts`가 이름대로의 성질(체커보드면 스티커가 엇갈린다 등)을 시험하고,
  * "eye"인 것은 모양을 말로 쓰기 어려워 펼친 그림 스냅숏과 스크린샷을 눈으로 보고 넣었다.
  */
 
@@ -39,7 +39,7 @@ export const PATTERNS: readonly Pattern[] = [
     name: "체커보드",
     en: "Checkerboard",
     alg: "R2 L2 U2 D2 F2 B2",
-    look: "모든 면이 맞은편 색과 한 칸씩 엇갈려요.",
+    look: "모든 면이 맞은편 색과 스티커 하나씩 엇갈려요.",
     alt: "M2 E2 S2",
     check: "property",
   },
@@ -49,7 +49,7 @@ export const PATTERNS: readonly Pattern[] = [
     name: "여섯 점",
     en: "Six Spots",
     alg: "U D' R L' F B' U D'",
-    look: "면마다 가운데 한 칸만 다른 색이에요.",
+    look: "면마다 센터 블럭만 다른 색이에요.",
     check: "property",
   },
   {
@@ -236,7 +236,7 @@ export const PATTERNS: readonly Pattern[] = [
     name: "체커보드",
     en: "Checkerboard",
     alg: "R2 3R2 L2 U2 3U2 D2 F2 3F2 B2",
-    look: "한 층 건너 하나씩 반 바퀴 돌려 모든 칸이 엇갈려요.",
+    look: "한 층 건너 하나씩 반 바퀴 돌려 모든 스티커가 엇갈려요.",
     check: "property",
   },
   {
@@ -291,7 +291,7 @@ export const PATTERN_LINKS: readonly PatternLink[] = [
     from: "3-checkerboard",
     next: "3-six-spots",
     result:
-      "면마다 코너·엣지·센터 칸이 세 가지 색으로 엇갈리는 체커보드가 돼요.",
+      "면마다 코너·엣지·센터 블럭이 세 가지 색으로 엇갈리는 체커보드가 돼요.",
   },
   {
     from: "3-six-spots",

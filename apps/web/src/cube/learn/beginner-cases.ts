@@ -931,7 +931,7 @@ export const BEGINNER_CASE_SHEETS: Record<
         alg: flip(EP_ADJACENT),
         caption: "제자리인 둘이 이웃",
         action:
-          "윗면을 반시계 방향으로 한 칸 더 돌려 하나만 맞게 하고, 그 하나를 뒤에 두고 한 번 쳐요.",
+          "윗면을 반시계 방향으로 한 번 더 돌려 하나만 맞게 하고, 그 하나를 뒤에 두고 한 번 쳐요.",
       },
       {
         id: "opposite",

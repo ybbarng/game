@@ -170,7 +170,7 @@ function rouxLast(
   return false;
 }
 
-/** LSE의 EO: 위·아래 센터가 위·아래 색이고, 엣지 여섯의 위·아래 색 칸이 위나 아래를 본다 */
+/** LSE의 EO: 위·아래 센터가 위·아래 색이고, 엣지 여섯의 위·아래 색 스티커가 위나 아래를 본다 */
 function lseOriented(n: number, colors: Uint8Array, fr: Uint8Array) {
   const nn = n * n;
   const mid = (nn - 1) / 2;
@@ -181,7 +181,7 @@ function lseOriented(n: number, colors: Uint8Array, fr: Uint8Array) {
 }
 
 /**
- * ZZ의 엣지 방향: F·B를 4분의 1 돌리지 않고 맞출 수 있는가. 엣지마다 기준 칸(위·아래 색, 없으면
+ * ZZ의 엣지 방향: F·B를 4분의 1 돌리지 않고 맞출 수 있는가. 엣지마다 기준 스티커(위·아래 색, 없으면
  * 앞·뒤 색)이 기준 면(위·아래에 닿은 자리면 위·아래, 가운데 줄이면 앞·뒤)에 있으면 바른 방향이다.
  */
 function edgesOriented(n: number, colors: Uint8Array, fr: Uint8Array) {

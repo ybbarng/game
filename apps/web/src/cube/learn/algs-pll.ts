@@ -70,7 +70,7 @@ export const PLL_CASES: AlgCase[] = [
   ),
   pll("t", "adjacent", "T 퍼뮤", ["R U R' U' R' F R2 U' R' U' R U R' F'"], {
     fingers: "RW RI RW LI RW RIf RW LI RW LI RW RI RW LIf",
-    note: "왼쪽에 헤드라이트(사이 스티커만 다른 색), 앞·뒤에는 왼쪽 두 스티커가 같은 색으로 붙어 있음",
+    note: "왼쪽에 헤드라이트(사이 스티커만 다른 색), 앞·뒤에는 왼쪽 스티커 둘이 같은 색으로 붙어 있음",
   }),
   pll("f", "adjacent", "F 퍼뮤", [
     "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",

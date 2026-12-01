@@ -291,7 +291,7 @@ function roleOf(c: AlgCase): Role {
             F2L_SLOTS.filter((k) => !met(x, `f2l-pair:${k}`));
           const before = broken(start);
           if (broken(s).some((k) => !before.includes(k)))
-            return "다른 칸이 깨짐";
+            return "다른 자리가 깨짐";
           return "짝이 안 들어감";
         },
       };

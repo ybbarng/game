@@ -148,7 +148,7 @@ test(
     await page.locator("[data-intro-quiz] [data-choice='1']").click();
     await expect(next).toHaveText("다음");
     await next.click();
-    // 면 여섯: R U F L D B 차례로 그 면의 칸을 누른다(큐브 그림의 면 가운데)
+    // 면 여섯: R U F L D B 차례로 그 면의 스티커를 누른다(큐브 그림의 면 가운데)
     await expect(intro).toHaveAttribute("data-cube-intro", "faces");
     const ask = page.locator("[data-intro-face]");
     await page.locator('[data-sticker-cell="4"]').click();
@@ -549,7 +549,7 @@ test(
 );
 
 test(
-  "휴대폰: 칸 위를 밀면 그 층이 돈다",
+  "휴대폰: 스티커 위를 밀면 그 층이 돈다",
   { tag: "@only-phone-portrait" },
   async ({ page }, info) => {
     // 휴대폰 세로에서만

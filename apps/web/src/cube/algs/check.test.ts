@@ -100,11 +100,11 @@ describe("역할 확인: 까닭", () => {
     if (!jb.ok) expect(jb.other?.id).toBe("pll-jb");
   });
 
-  it("F2L: 십자·다른 칸·짝을 나눠 말한다", () => {
+  it("F2L: 십자·다른 자리·짝을 나눠 말한다", () => {
     const c = byId("f2l-1");
     expect(checkAlg(c, "U").message).toBe("짝이 안 들어감");
     expect(checkAlg(c, "U R U' R' F2").message).toBe("십자가 깨짐");
-    expect(checkAlg(c, "U R U' R' L U L'").message).toBe("다른 칸이 깨짐");
+    expect(checkAlg(c, "U R U' R' L U L'").message).toBe("다른 자리가 깨짐");
   });
 
   it("단원 상황에 그대로 해 봐서 목표가 되는지(앞 윗면 돌리기가 어긋나면 아니다)", () => {
@@ -116,18 +116,18 @@ describe("역할 확인: 까닭", () => {
     expect(fitsStart(3, start, "R Q", "oll")).toBe(false);
   });
 
-  it("F2L 좌우 거울은 FL 칸을 푼다: 어느 상황의 어느 칸인지 알려 준다", () => {
-    // 상황 1의 거울(U' L' U L)은 상황 2를 FL 칸에서 푼다
+  it("F2L 좌우 거울은 FL 자리를 푼다: 어느 상황의 어느 자리인지 알려 준다", () => {
+    // 상황 1의 거울(U' L' U L)은 상황 2를 FL 자리에서 푼다
     const r = checkAlg(byId("f2l-1"), mirrorAlg(3, "U R U' R'", "M"));
     expect(r).toMatchObject({
       ok: false,
-      message: "다른 칸이 깨짐",
+      message: "다른 자리가 깨짐",
       other: { id: "f2l-2", slot: "FL" },
     });
-    // 같은 상황을 다른 칸에서 풀어도 알려 준다(상황 2 자리에 상황 2의 FL판)
+    // 같은 상황을 다른 자리에서 풀어도 알려 준다(상황 2 자리에 상황 2의 FL판)
     const r2 = checkAlg(byId("f2l-2"), "U' L' U L");
     expect(r2.ok || r2.other).toMatchObject({ id: "f2l-2", slot: "FL" });
-    // FR 칸의 다른 상황을 풀면 칸은 붙이지 않는다
+    // FR 자리의 다른 상황을 풀면 자리는 붙이지 않는다
     const r3 = checkAlg(byId("f2l-2"), "U R U' R'");
     expect(r3.ok || r3.other).toEqual({
       id: "f2l-1",

@@ -13,7 +13,7 @@ import { CubePosterPair } from "./CubePosterPair";
 import { StageBox, useBackView } from "./StageBox";
 import { ViewHome } from "./ViewHome";
 
-/** 정지한 큐브(돌리지 않음). 끌면 보는 각만 바뀌고, `onSticker`가 있으면 누른 칸을 알린다 */
+/** 정지한 큐브(돌리지 않음). 끌면 보는 각만 바뀌고, `onSticker`가 있으면 누른 스티커를 알린다 */
 export function StillCube({
   n,
   state,
@@ -33,11 +33,11 @@ export function StillCube({
   mask: StickerMask | null;
   settings: CubeSettings;
   onSticker?: (sticker: number) => void;
-  /** 칸 표시(스티커 정체마다): 고른 조각·맞음·틀림을 3D 고리와 큐브 그림 테두리로 */
+  /** 스티커 표시(스티커 정체마다): 고른 조각·맞음·틀림을 3D 고리와 큐브 그림 테두리로 */
   marks?: StickerMarks | null;
-  /** 3D를 못 그릴 때 대신 보일 것. 없으면 비스듬한 큐브 그림 둘(앞쪽 셋·뒤쪽 셋, 칸을 누를 수 있다) */
+  /** 3D를 못 그릴 때 대신 보일 것. 없으면 비스듬한 큐브 그림 둘(앞쪽 셋·뒤쪽 셋, 스티커를 누를 수 있다) */
   fallback?: ReactNode;
-  /** 칸을 눌러 답하는 큐브(`onSticker`) 아래 「칸을 눌러요」 안내. 끌어 둘러보기는 알리지 않는다(동작 힌트 금지, 2026-11-27) */
+  /** 스티커를 눌러 답하는 큐브(`onSticker`) 아래 「스티커를 눌러요」 안내. 끌어 둘러보기는 알리지 않는다(동작 힌트 금지, 2026-11-27) */
   hint?: boolean;
   /** 거울 판을 보일 가장 좁은 자리. 보기만 하는 작은 큐브(모양 만들기 목표)는 `MIRROR_VIEW_MIN_WIDTH` */
   mirrorMinWidth?: number;
@@ -137,7 +137,7 @@ export function StillCube({
       ) : (
         <StageBox
           boxRef={back.ref}
-          // 뒤쪽 칸도 고를 수 있게 거울 판까지 들인다
+          // 뒤쪽 스티커도 고를 수 있게 거울 판까지 들인다
           maxWidth={mirror ? 440 : 360}
           stage={
             <div className="relative aspect-square w-full">
@@ -160,10 +160,10 @@ export function StillCube({
       {hint && onSticker && !(failed && fallback) && (
         <p className="text-white/50 text-xs">
           {failed
-            ? "두 그림에서 칸을 눌러요."
+            ? "두 그림에서 스티커를 눌러요."
             : back.mode === "mirror"
-              ? "큐브나 거울에서 칸을 눌러요."
-              : "큐브에서 칸을 눌러요."}
+              ? "큐브나 거울에서 스티커를 눌러요."
+              : "큐브에서 스티커를 눌러요."}
         </p>
       )}
     </div>

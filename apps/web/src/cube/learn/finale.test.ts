@@ -1,14 +1,17 @@
-// 강의 끝 「처음부터 끝까지」 강(finale.ts, docs/47 16-47·16-48): 루·ZZ·야우·페트루스는 차례 고르기가 해법 지도 걸음
+// 강의 끝 「처음부터 끝까지」 강(finale.ts, docs/47 16-47·16-48·16-49): 모든 강의의 차례 고르기가 해법 지도 걸음
 // 이름 그대로, 섞인 큐브는 그 해법이 쥐는 방향대로, 해 보기 쪽 글에 쥐는 법이 있다.
 import { faceColors } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
-import { courseById, METHOD_COURSES } from "./courses";
+import { courseById, findLesson, METHOD_COURSES } from "./courses";
 import { stepStart } from "./judge";
 import { courseOwner } from "./method-lessons";
 import { edgeById, type MapEdge } from "./solve-map";
 import type { Course, Lesson } from "./types";
+
+/** 지도 걸음 이름이 길 꼬리표인 강의(차례 고르기는 걸음이 가리키는 강 제목과 맞춘다) */
+const ONE_ALG_TAGGED = new Set(["333-one-alg"]);
 
 const finaleOf = (c: Course): Lesson | undefined =>
   c.lessons.find((l) => l.id === `${c.id}-finale`);
@@ -41,14 +44,24 @@ describe("「처음부터 끝까지」 강", () => {
     ).toBe(true);
   });
 
-  it("루·ZZ·야우·페트루스: 차례 고르기 답은 해법 지도 걸음 이름을 차례대로 이은 것", () => {
-    for (const id of ["roux", "zz", "444-yau", "petrus"]) {
-      const c = courseById(id) as Course;
-      const owner = courseOwner(id);
-      const titles = owner?.edges.map((e) => (edgeById(e) as MapEdge).title);
+  it("「처음부터 끝까지」가 붙은 모든 강의: 차례 고르기 답은 해법 지도 걸음 이름을 차례대로 이은 것", () => {
+    const withFinale = METHOD_COURSES.filter((c) => finaleOf(c));
+    expect(withFinale.length).toBeGreaterThanOrEqual(12);
+    const differ = withFinale.flatMap((c) => {
+      const titles = courseOwner(c.id)?.edges.map((e) => {
+        const edge = edgeById(e) as MapEdge;
+        // 공식 하나로 맞추기의 지도 걸음 이름은 단계 이름이 아니라 길 꼬리표(「트위스트 1~5번」, 쓰는 법, docs/56 3-1)라
+        // 그 걸음이 가리키는 강 제목(사용자가 정한 단계 이름 「첫 층 코너」 등)과 맞춘다(docs/47 16-49)
+        if (ONE_ALG_TAGGED.has(c.id))
+          return findLesson(edge.lessons[0] as string)?.lesson.title;
+        return edge.title;
+      });
+      const map = titles?.join(" → ") ?? "(해법 지도 주인 카드 없음)";
       const q = quizOf(finaleOf(c) as Lesson)?.quiz;
-      expect(q?.choices[q.answer], id).toBe(titles?.join(" → "));
-    }
+      const said = q?.choices[q.answer];
+      return said === map ? [] : [`${c.id}: ${said} ≠ 지도 ${map}`];
+    });
+    expect(differ).toEqual([]);
   });
 
   it("섞기 규칙은 그 해법이 쥐는 방향대로: 루·ZZ는 흰 면 아래·초록 앞, 페트루스는 노란 면 위·초록 앞", () => {

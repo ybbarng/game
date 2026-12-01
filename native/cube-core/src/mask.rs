@@ -1,6 +1,6 @@
 //! 가리기(사이트 `packages/cube-engine/src/mask.ts`, 웹 `learn/judge.ts` `maskFor`). 스티커 번호(맞춘 큐브에서의
 //! 자리)마다 보임·까맣게·회색. 스티커 번호에 붙으므로 조각이 움직이면 가리기도 따라간다. 화면은 [`mask_at_slots`]로
-//! 자리마다의 값을 얻어 칠한다(사이트처럼 까맣게·회색 모두 설정의 「가린 칸 색」 하나로 칠한다).
+//! 자리마다의 값을 얻어 칠한다(사이트처럼 까맣게·회색 모두 설정의 「가린 스티커」 색 하나로 칠한다).
 //!
 //! 공식 연습 단계가 쓰는 이름은 모두 옮겼다(공통 시험 자료 `fixtures/mask.json`이 단계마다 본다). 배우기 화면만 쓰는
 //! 이름(`centers:UF`·`piece:*`·루 블록·`cmll`)은 앱에 없어 옮기지 않았고, [`mask_for`]가 `None`(가리지 않음)을 준다.
@@ -93,7 +93,7 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
             let edges = pieces_of_kind(n, &[PieceKind::Edge, PieceKind::Wing]);
             mask_from_pieces(n, &cat(&edges, &g.centers), Gray)
         }
-        // 윗층 엣지의 노란 칸만 보이고 코너의 노란 칸·엣지의 옆 칸은 회색(노란 십자 모양만 드러난다)
+        // 윗층 엣지의 노란 스티커만 보이고 코너의 노란 스티커·엣지의 옆 스티커는 회색(노란 십자 모양만 드러난다)
         "ll-cross" => {
             let mut out = mask_from_pieces(n, &g.f2l, Gray);
             for &p in &g.last_layer_edges {
@@ -106,7 +106,7 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
             out
         }
         "ll-edges" => mask_from_pieces(n, &cat(&g.f2l, &g.last_layer_edges), Gray),
-        // 아래 두 층(2×2는 첫 층)은 색, 윗층 조각은 노란 칸만 색이고 나머지 칸은 회색(노란 면 단계)
+        // 아래 두 층(2×2는 첫 층)은 색, 윗층 조각은 노란 스티커만 색이고 나머지 스티커는 회색(노란 면 단계)
         "f2l-oll" => {
             let mut out = mask_from_pieces(n, &g.f2l, Gray);
             for &p in g.last_layer_corners.iter().chain(&g.last_layer_edges) {
