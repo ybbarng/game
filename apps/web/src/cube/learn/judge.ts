@@ -441,6 +441,17 @@ export function maskFor(
       return maskFromPieces(n, rouxPieces(n, "blocks"));
     case "cmll":
       return maskFromPieces(n, rouxPieces(n, "cmll"), "gray");
+    case "petrus-f2l":
+      // 노란 면을 위로 쥔 페트루스(docs/47 16-47): 흰 쪽 두 층의 조각(맞춘 상태에서 노란 면에 닿지 않는 조각)과 센터는
+      // 색, 노란 쪽 조각은 회색
+      return maskFromPieces(
+        n,
+        [
+          ...piecesWhere(n, (f) => !f.includes(FACE_D)),
+          ...cubeGroups(n, U).centers,
+        ],
+        "gray",
+      );
     case "eo-edges":
       return maskFromPieces(
         n,
@@ -545,6 +556,7 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "5x5-random": 5,
   "5x5-centers-solved": 5,
   "5x5-two-edges-left": 5,
+  "5x5-reduced": 5,
   "bld-random": 3,
   "roux-fb-solved": 3,
   "roux-blocks-solved": 3,
@@ -552,6 +564,8 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "roux-eo-solved": 3,
   "roux-ulur-solved": 3,
   "zz-eoline-solved": 3,
+  "petrus-eo-solved": 3,
+  "petrus-random": 3,
   "4x4-yau-ud-centers": 4,
   "4x4-yau-cross3": 4,
   "4x4-yau-centers": 4,
@@ -715,12 +729,15 @@ const RULE_NEXT: Record<ScrambleRule, GoalName> = {
   "5x5-random": "centers",
   "5x5-centers-solved": "edges-paired",
   "5x5-two-edges-left": "edges-paired",
+  "5x5-reduced": "solved",
   "roux-fb-solved": "roux-sb",
   "roux-blocks-solved": "cmll",
   "roux-cmll-solved": "lse-eo",
   "roux-eo-solved": "lse-ulur",
   "roux-ulur-solved": "solved",
   "zz-eoline-solved": "zz-left",
+  "petrus-eo-solved": "petrus-f2l",
+  "petrus-random": "petrus-222",
   "4x4-yau-ud-centers": "yau-cross3",
   "4x4-yau-cross3": "yau-centers",
   "4x4-yau-centers": "yau-cross",
@@ -823,6 +840,7 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
       return keepRandom(n, rng, keep);
     }
     case "4x4-reduced":
+    case "5x5-reduced":
       return fromAlg(n, randomOuterTurns(rng, 30));
     case "roux-fb-solved":
       return z2(keepRandom(n, rng, rouxPieces(n, "fb")));
@@ -847,6 +865,12 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
     case "zz-eoline-solved":
       // R·U·L은 엣지 방향과 아래 앞·뒤 엣지를 건드리지 않는다
       return fromAlg(n, randomOuterFaces(rng, "RUL", 25), z2Solved());
+    case "petrus-eo-solved":
+      // 노란 면 위(z2). R·U는 왼쪽 아래 2×2×3 블록과 엣지 방향을 건드리지 않는다
+      return fromAlg(n, randomOuterFaces(rng, "RU", 25), z2Solved());
+    case "petrus-random":
+      // 모두 섞고 페트루스 강의처럼 노란 면 위로 쥔다
+      return z2(keepRandom(n, rng, []));
     case "4x4-yau-ud-centers":
       return keepRandom(n, rng, centersOn(n, [FACE_INDEX.U, FACE_D]));
     case "4x4-yau-cross3":

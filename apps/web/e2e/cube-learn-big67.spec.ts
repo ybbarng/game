@@ -46,7 +46,8 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
   page,
 }) => {
   await no3d(page);
-  await page.goto("/cube/learn?lesson=555-last-two-edges");
+  // 5×5 축소법의 마지막 강(2026-12-02부터 「3×3 맞추기」)
+  await page.goto("/cube/learn?lesson=555-as-333");
   await goStep(page, (await page.locator(`${PAGES} li`).count()) - 1);
   const next = page.locator(
     '[data-course-next="555-reduction"] [data-next-course="big-666-777"]',

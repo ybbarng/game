@@ -683,7 +683,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ["zz-f2l"],
     formulas: ZZ_PAIR,
   },
-  // 페트루스(소개 단원 하나. F2L 마무리는 단원 없음)
+  // 페트루스(처음 세 걸음은 소개 강 하나, F2L 마무리는 그 강, docs/47 16-45)
   {
     id: "petrus-222",
     from: "scrambled",
@@ -713,7 +713,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "zz-left",
     to: "yellow-cross",
     title: "F2L 마무리",
-    lessons: [],
+    lessons: ["petrus-f2l-finish"],
     formulas: [],
   },
   // 사이트에 단원이 없는 마지막 층 갈래와 코너 먼저 해법(공식 모음 자료가 없어 공식 수는 비운다)
@@ -1193,7 +1193,7 @@ const BIG_HEADS: BigHead[] = [
     size: 5,
     course: "555-reduction",
     head: ["555-centers", "555-edges"],
-    tailLessons: [],
+    tailLessons: ["555-as-333"],
   },
 ];
 

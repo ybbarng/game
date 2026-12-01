@@ -126,8 +126,12 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       [["two-look-corners"], ["333-2look-corners"]],
       [["two-look-edges"], ["333-2look-edges"]],
     ]);
-    // 강이 없는 단계(페트루스 F2L 마무리)는 강 없이 줄만
-    expect(shape("petrus")).toContainEqual([["petrus-f2l"], []]);
+    // 강이 없는 단계(ZZ(COLL·EPLL)의 COLL)는 강 없이 줄만, 페트루스 F2L 마무리는 2026-12-02부터 강이 있다
+    expect(shape("zz-coll")).toContainEqual([["coll"], []]);
+    expect(shape("petrus")).toContainEqual([
+      ["petrus-f2l"],
+      ["petrus-f2l-finish"],
+    ]);
   });
 
   test("같은 강의를 쓰는 두 카드: 오르테가 화면은 「오르테가 소개」만, 2×2 처음 맞추기 화면에는 그 강이 없다", () => {

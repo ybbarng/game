@@ -181,7 +181,20 @@ export const METHOD_COURSES: Course[] = [
   }),
   staged(ROUX),
   staged(ZZ),
-  PETRUS,
+  // 해법 지도 페트루스 걸음 차례 그대로(docs/47 16-47). 마지막 층 세 걸음은 2단계 OLL·PLL 강의의 강이 가르친다
+  withFinale(PETRUS, {
+    rule: "petrus-random",
+    stages: [
+      "2×2×2",
+      "2×2×3",
+      "엣지 방향",
+      "F2L 마무리",
+      "노란 면",
+      "코너 자리",
+      "엣지 자리",
+    ],
+    elsewhere: "노란 면·코너 자리·엣지 자리는 2단계 OLL·PLL 강의에 있어요.",
+  }),
   withFinale(staged(REDUCTION_444), {
     rule: "4x4-random",
     stages: ["센터", "엣지 짝", "3×3처럼(패리티)"],

@@ -436,16 +436,24 @@ const BASE_LIFT: Record<string, string> = {
 };
 const U_ALIGN = ["", "U", "U'", "U2"];
 
-function nextBase(s: PuzzleState, part: "DL" | "DR"): ZzBlockStep | null {
+/**
+ * 바닥 엣지 블럭의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 바닥(흰-주황)을 이것으로
+ * 본다(petrus-path.ts, docs/47 16-47)
+ */
+export function nextBase(
+  s: PuzzleState,
+  part: "DL" | "DR",
+): ZzBlockStep | null {
   const b = BASES[part];
-  if (pieceSolved(s, [...b.colors])) return null;
-  const at = pieceAt(s, [...b.colors]).slot;
+  const colors = b.colors;
+  if (pieceSolved(s, [...colors])) return null;
+  const at = pieceAt(s, [...colors]).slot;
   const lift = inTop(at) ? "" : (BASE_LIFT[at] as string);
   if (!inTop(at) && !lift)
     throw new Error(`바닥 엣지 블럭 자리를 모른다: ${at}`);
   const t = play3(s, lift);
   const u = U_ALIGN.find(
-    (x) => pieceAt(play3(t, x), [...b.colors]).slot === sortLetters(b.top),
+    (x) => pieceAt(play3(t, x), [...colors]).slot === sortLetters(b.top),
   ) as string;
   return {
     caseId: inTop(at) ? "base-top" : at === "DR" ? "base-right" : "base-middle",
@@ -469,7 +477,11 @@ function slotOfPosition(pos: string): ZzSlot | "DR" | null {
 /** 오른쪽 블록이 아직 없을 때(왼쪽 블록을 만들 때) 오른쪽의 조각을 R 한 번으로 위 층에 올리는 수 */
 const RIGHT_LIFT = ["R", "R'", "R2"];
 
-function nextPair(
+/**
+ * 그 칸 짝의 다음 걸음. 페트루스 F2L 마무리도 같은 쥐는 방향(흰 면 아래)이라 오른쪽 두 칸을 이것으로 본다
+ * (petrus-path.ts, docs/47 16-47)
+ */
+export function nextPair(
   s: PuzzleState,
   slot: ZzSlot,
   rightFree: boolean,
