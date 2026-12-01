@@ -7,6 +7,7 @@ import {
   EO_2LOOK,
   EPLL,
   type HumanSolve,
+  mergeMoves,
   OCLL,
   OCLL_2X2,
   OLL,
@@ -19,16 +20,25 @@ import {
 } from "@game/cube-ai";
 import {
   applyMoves,
+  formatMove,
+  isSolved,
   parseMoves,
   randomCubeState,
   solvedCube,
 } from "@game/cube-engine";
 import { scramble } from "@game/cube-scramble";
 import { describe, expect, it } from "vitest";
+import { findHeroMethod } from "../hero/methods";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { ORTEGA_OLL } from "./algs-ortega";
 import { PLL_CASES } from "./algs-pll";
-import { TOP_FACE, TOP_FACE_BACK, TOP_SWAP } from "./beginner-path-222";
+import {
+  BEGINNER_222_STAGES,
+  solve222,
+  TOP_FACE,
+  TOP_FACE_BACK,
+  TOP_SWAP,
+} from "./beginner-path-222";
 import { LL_PICKS } from "./full-ll-picks";
 import { Y_PERM as Y_PERM_222 } from "./lessons-222";
 import { ROUX } from "./lessons-roux";
@@ -220,7 +230,106 @@ describe("루 해법 CMLL = 루 CMLL 강의 공식", () => {
   });
 });
 
-describe("2×2 해법 = 2×2 강의 공식", () => {
+describe("홈 시연 2×2 처음 맞추기 해법 = 2×2 처음 맞추기 강의 정해진 길", () => {
+  const split = (text: string) => text.split(" ").filter(Boolean);
+  /**
+   * 강의 걸음 하나(쥐는 수 + 공식 n번)를 시연이 치는 꼴로: 그대로 잇되, 쥐는 수 끝과 공식 첫 수가 같은 층이면 그 둘만
+   * 합친다(`D` + `D' R' D R` → `R' D R`). 공식 n번의 이음매는 합치지 않는다
+   */
+  function lessonStep(hold: string, alg: string): string[] {
+    const h = split(hold);
+    const a = split(alg);
+    const last = h.at(-1);
+    const head = a[0];
+    if (
+      !last ||
+      !head ||
+      last.replace(/['2]$/, "") !== head.replace(/['2]$/, "")
+    )
+      return [...h, ...a];
+    const seam = mergeMoves(parseMoves(2, `${last} ${head}`)).map((m) =>
+      formatMove(2, m),
+    );
+    return [...h.slice(0, -1), ...seam, ...a.slice(1)];
+  }
+
+  /** 시연이 낸 수를 단계마다 걸음(살피는 자리 사이)으로 자른다 */
+  function heroSteps(r: HumanSolve): Record<string, string[][]> {
+    const out: Record<string, string[][]> = {};
+    for (const st of r.stages) {
+      const cuts = [
+        st.start,
+        ...r.looks.filter((l) => l > st.start && l < st.end),
+        st.end,
+      ];
+      out[st.name] = cuts
+        .slice(0, -1)
+        .map((from, i) => r.moves.slice(from, cuts[i + 1]))
+        .filter((s) => s.length > 0);
+    }
+    return out;
+  }
+
+  it.each(Array.from({ length: 24 }, (_, i) => i + 1))(
+    "씨앗 %i: 첫 층 → 윗면 → 위 층 자리를 강 규칙이 고른 걸음 그대로 친다",
+    async (seed) => {
+      const start = randomCubeState(2, seed);
+      const def = findHeroMethod("2-algs");
+      if (!def) throw new Error("2-algs");
+      expect(def.first).toBe("white");
+      const r = await def.solve(start, 0);
+      const lesson = solve222(start, BEGINNER_222_STAGES);
+      const want = lesson.steps.map((steps) =>
+        steps.map((st) => lessonStep(st.hold, st.alg)).filter((t) => t.length),
+      );
+      // 강은 윗면 단계 앞에 뒤집기 z2를 둔다. 시연은 첫 층 마지막 걸음 끝에 둔다(흰 면을 내리며 첫 층 단계를 끝낸다)
+      const firstLayer = want[0] as string[][];
+      if (firstLayer.length) firstLayer.at(-1)?.push("z2");
+      else firstLayer.push(["z2"]);
+      expect(heroSteps(r)).toEqual({
+        "first-layer": want[0],
+        "top-face": want[1],
+        "top-layer": want[2],
+      });
+      expect(
+        isSolved(2, applyMoves(2, start, parseMoves(2, r.moves.join(" ")))),
+      ).toBe(true);
+    },
+  );
+
+  it("윗면은 윗면 공식(수네)과 그 거꾸로만, 위 층 자리는 위 층 코너 바꾸기(A퍼뮤)만 친다", async () => {
+    const def = findHeroMethod("2-algs");
+    if (!def) throw new Error("2-algs");
+    const algs = {
+      "top-face": new Set<string>(),
+      "top-layer": new Set<string>(),
+    };
+    for (let seed = 1; seed <= 24; seed++) {
+      const steps = heroSteps(await def.solve(randomCubeState(2, seed), 0));
+      for (const name of ["top-face", "top-layer"] as const)
+        for (const st of steps[name] ?? []) {
+          // 걸음 = 윗면 돌리기(쥐기) + 공식 n번
+          const body = (AUF.test(st[0] ?? "") ? st.slice(1) : st).join(" ");
+          algs[name].add(body);
+        }
+    }
+    const repsOf = (alg: string, k: number) =>
+      Array.from({ length: k }, () => alg).join(" ");
+    const topFace = [TOP_FACE, repsOf(TOP_FACE, 2), TOP_FACE_BACK];
+    expect([...algs["top-face"]].filter((a) => !topFace.includes(a))).toEqual(
+      [],
+    );
+    // 수네·두 번·거꾸로가 모두 나오는 씨앗들이다(두 번이 이음매에서 합쳐지지 않는지까지 본다)
+    expect([...algs["top-face"]].sort()).toEqual([...topFace].sort());
+    // 「네 면 모두 바른 짝」은 윗면 돌리기만이라 공식이 없다
+    expect(
+      [...algs["top-layer"]].filter((a) => a !== TOP_SWAP && a !== ""),
+    ).toEqual([]);
+    expect(algs["top-layer"].has(TOP_SWAP)).toBe(true);
+  });
+});
+
+describe("대결 컴퓨터 2×2 중수·고수 공식 표 = 2×2 강의 공식", () => {
   it("윗층 자리는 처음 맞추기의 위 층 코너 바꾸기(A퍼뮤)와 2×2 강의 Y퍼뮤", () => {
     expect(CPLL_2X2).toEqual([TOP_SWAP, Y_PERM_222]);
   });
