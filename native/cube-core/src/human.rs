@@ -43,6 +43,9 @@ pub enum StageName {
     Oll,
     Pll,
     FirstLayer,
+    // 2×2 처음 맞추기 강의 길(홈 시연, [`crate::path222`])
+    TopFace,
+    TopLayer,
     // 배우는 방식 초보자(홈 시연, 사이트 `BEGINNER3_TAUGHT_STEPS`)
     Corners,
     Middle,
@@ -90,6 +93,8 @@ impl StageName {
             StageName::Oll => "oll",
             StageName::Pll => "pll",
             StageName::FirstLayer => "first-layer",
+            StageName::TopFace => "top-face",
+            StageName::TopLayer => "top-layer",
             StageName::Corners => "corners",
             StageName::Middle => "middle",
             StageName::Eo => "eo",
@@ -131,6 +136,8 @@ impl StageName {
             StageName::Oll => "윗면(OLL)",
             StageName::Pll => "윗층 자리(PLL)",
             StageName::FirstLayer => "첫 층",
+            StageName::TopFace => "윗면",
+            StageName::TopLayer => "위 층 자리",
             StageName::Corners => "첫 층 코너",
             StageName::Middle => "둘째 층 엣지",
             StageName::Eo => "노란 십자",
@@ -329,7 +336,7 @@ impl Solve {
 }
 
 /// 이어진 같은 층 수 합치기(사이트 `mergeMarked`). `barrier`면 살피는 표시가 붙은 수는 앞 수와 합치지 않는다
-fn merge_marked(list: &[(CubeMove, bool)], barrier: bool) -> Vec<(CubeMove, bool)> {
+pub(crate) fn merge_marked(list: &[(CubeMove, bool)], barrier: bool) -> Vec<(CubeMove, bool)> {
     let mut out: Vec<(CubeMove, bool)> = Vec::new();
     let mut carry = false;
     for &(m, look) in list {
