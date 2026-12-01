@@ -60,6 +60,15 @@ export const GOALS = {
   "yau-cross3": "4×4 흰·노랑 센터 + 흰 십자 엣지 셋",
   "yau-centers": "4×4 센터 여섯 + 흰 십자 엣지 셋",
   "yau-cross": "4×4 센터 여섯 + 흰 십자 엣지 넷",
+  // 코너 먼저(judge-methods.ts). 코너 여덟까지는 센터 기준, 엣지 열둘은 가운데 층이 돌아 센터 대신 코너 블럭 기준
+  "cf-white-corners": "코너 먼저 첫 층 코너(흰 코너 넷, 엣지는 안 봄)",
+  "cf-corners-placed":
+    "코너 먼저 위 코너 자리(흰 코너 넷 + 위 코너 넷이 제자리, 위 코너 방향·엣지는 안 봄)",
+  "cf-corners": "코너 여덟(센터 기준 제자리·바른 방향, 엣지는 안 봄)",
+  "cf-white-edges":
+    "코너 여덟 + 흰 엣지 넷(코너 블럭 기준, 가운데 층 센터는 안 봄)",
+  "cf-yellow-edges":
+    "코너 여덟 + 흰·노란 엣지 여덟(코너 블럭 기준, 가운데 층 센터는 안 봄)",
 } as const;
 export type GoalName = keyof typeof GOALS;
 
@@ -157,6 +166,13 @@ export const SCRAMBLE_RULES = {
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",
   "4x4-yau-cross": "4×4 센터 여섯과 흰 십자 엣지 넷 맞음",
+  "cf-white-corners-solved":
+    "흰 코너 넷만 맞음, 노란 면 위(코너 먼저 위 코너 연습)",
+  "cf-corners-solved": "코너 여덟만 맞음, 흰 면 위(코너 먼저 엣지 연습)",
+  "cf-white-edges-solved":
+    "코너 여덟과 흰 엣지 넷 맞음, 노란 면 위(코너 먼저 노란 엣지 연습)",
+  "cf-ud-solved":
+    "코너 여덟과 흰·노란 엣지 여덟 맞음, 가운데 층 엣지·센터만 섞임, 흰 면 왼쪽(z')으로 쥠(코너 먼저 가운데 줄 연습)",
 } as const;
 export type ScrambleRule = keyof typeof SCRAMBLE_RULES;
 

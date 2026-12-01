@@ -38,6 +38,11 @@ export const METHOD_GOALS = [
   "yau-cross3",
   "yau-centers",
   "yau-cross",
+  "cf-white-corners",
+  "cf-corners-placed",
+  "cf-corners",
+  "cf-white-edges",
+  "cf-yellow-edges",
 ] as const;
 export type MethodGoal = (typeof METHOD_GOALS)[number];
 
@@ -272,6 +277,35 @@ function crossLinesOk(
   return best;
 }
 
+/**
+ * 코너 먼저 「코너 여덟」 걸음의 목표(센터 색 기준, 엣지는 안 본다). 흰 코너 넷 · 흰 코너 넷 + 맞은편 코너 넷이 제자리
+ * (방향은 안 봄) · 코너 여덟이 제자리·바른 방향
+ */
+function cornersFirstCorners(
+  n: number,
+  colors: Uint8Array,
+  goal: "cf-white-corners" | "cf-corners-placed" | "cf-corners",
+): boolean {
+  const fr = centerFrame(n, colors);
+  const corners = (f: number) =>
+    slab(n, `cfCornersOn${f}`, (x) => x.includes(f), ["corner"]);
+  const white = fr.indexOf(WHITE);
+  const yellow = fr.indexOf(YELLOW);
+  if (goal === "cf-corners")
+    return ok(n, colors, fr, [...corners(white), ...corners(yellow)]);
+  if (!ok(n, colors, fr, corners(white))) return false;
+  if (goal === "cf-white-corners") return true;
+  const topo = cubeTopology(n);
+  return corners(yellow).every((p) => {
+    const st = topo.pieces[p]?.stickers ?? [];
+    const got = st.map((s) => colors[s] as number).sort();
+    const want = st
+      .map((s) => fr[topo.stickers[s]?.face as number] as number)
+      .sort();
+    return got.join() === want.join();
+  });
+}
+
 /** 새 해법 목표가 됐나 */
 export function methodGoalMet(
   n: number,
@@ -318,6 +352,28 @@ export function methodGoalMet(
     case "petrus-f2l":
       // 지금 쥔 방향의 아래 두 층(윗면 U에 닿지 않는 조각 모두). 바닥 색은 보지 않는다(페트루스 강의는 흰색이 아래)
       return any(slab(n, "pf2l", (f) => !f.includes(U)));
+    case "cf-white-corners":
+    case "cf-corners-placed":
+    case "cf-corners":
+      return cornersFirstCorners(n, colors, goal);
+    case "cf-white-edges":
+    case "cf-yellow-edges": {
+      // 가운데 층(E·M)을 돌려 옆 센터가 비켜도 되게 센터가 아니라 큐브 전체 방향 24가지로 본다
+      const allCorners = slab(n, "cfCorners", () => true, ["corner"]);
+      return frames(n).some((fr) => {
+        if (!ok(n, colors, fr, allCorners)) return false;
+        const faces = [fr.indexOf(WHITE)];
+        if (goal === "cf-yellow-edges") faces.push(fr.indexOf(YELLOW));
+        return faces.every((f) =>
+          ok(
+            n,
+            colors,
+            fr,
+            slab(n, `cfEdges${f}`, (x) => x.includes(f), ["edge"]),
+          ),
+        );
+      });
+    }
     case "yau-ud-centers":
       return whiteCenterFace(n, colors) >= 0;
     case "yau-cross3":
