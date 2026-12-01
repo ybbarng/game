@@ -8,6 +8,7 @@ import {
 } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
+import { ollClaims } from "./__test__/oll-claims";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { OLL_CASES } from "./algs-oll";
 import { PLL_CASES } from "./algs-pll";
@@ -300,6 +301,39 @@ describe("전체 OLL·PLL 공식 고르기: 글", () => {
       if (m[1] !== "헤드라이트") expect(row[1], c.id).toBe(row[0]);
     }
     expect(checked).toBe(14);
+  });
+
+  it("OLL 알아보는 법이 「○를 △에 두면」으로 말하는 자리는 쥐는 법이 「○를 △에 두고」로 말하는 자리와 같다", () => {
+    let checked = 0;
+    const P = "(?:앞|뒤)-(?:왼쪽|오른쪽)|앞|뒤|왼쪽|오른쪽";
+    const place = (end: string) =>
+      new RegExp(`[을를] ((?:${P})(?:(?:과|와) (?:${P}))?)에 ${end}`);
+    for (const c of LL_CASES.filter((x) => !isPll(x))) {
+      // 쥐는 법은 「엣지 블럭 둘을 뒤와 왼쪽에, 코너 블럭을 뒤-오른쪽에 두고」처럼 자리를 여럿 말할 수 있다
+      const said = c.look.match(place("두면"))?.[1];
+      const held = [
+        ...c.grip.matchAll(
+          new RegExp(`[을를] ((?:${P})(?:(?:과|와) (?:${P}))?)에`, "g"),
+        ),
+      ].map((m) => m[1]);
+      if (said) expect(held, c.id).toContain(said);
+      checked += said ? 1 : 0;
+    }
+    expect(checked).toBe(28);
+  });
+
+  it("OLL 알아보는 법·쥐는 법이 말하는 모양(위를 보는 블럭, 옆면 윗줄 노란 스티커)이 쥔 모양에 실제로 있다", () => {
+    let claims = 0;
+    for (const c of LL_CASES.filter((x) => !isPll(x))) {
+      const s = applyMoves(n, pictureOf(c), parseMoves(n, c.auf));
+      const found = ollClaims(`${c.look} ${c.grip}`);
+      for (const k of found)
+        expect(k.holds(s), `${c.id}: ${k.text}`).toBe(true);
+      if (!c.grip.startsWith("어느 쪽으로"))
+        expect(found.length, `${c.id}: 맞춰 볼 낱말이 없음`).toBeGreaterThan(0);
+      claims += found.length;
+    }
+    expect(claims).toBeGreaterThan(120);
   });
 
   it("낱말표(docs/47 1-1)에서 다른 뜻으로 정한 「칸」·「막대」와 화면 글에 안 쓰는 「단원」·「과정」을 쓰지 않는다", () => {
