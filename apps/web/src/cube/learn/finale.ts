@@ -5,8 +5,10 @@ import type { AlgSet, Course, Lesson, ScrambleRule } from "./types";
 export interface FinaleSpec {
   /** 모두 섞는 규칙(random-cross·2x2-random·4x4-random 등) */
   rule: ScrambleRule;
-  /** 배운 차례(단계 이름) */
+  /** 배운 차례: 해법 지도 걸음 이름 그대로 */
   stages: string[];
+  /** 해 보기 쪽 글: 섞인 큐브를 어떻게 쥐고 시작하는지 한 문장(해법마다 다르다) */
+  hold: string;
   /** 이 마무리 뒤에 이어 할 공식 훈련 묶음 */
   drill?: AlgSet;
   /** 이 과정에 단원이 없는 단계를 어디서 다시 볼지(고르기 풀이 끝에 붙인다) */
@@ -50,7 +52,15 @@ export function finaleLesson(course: Course, spec: FinaleSpec): Lesson {
       },
       {
         kind: "try",
-        body: `섞인 큐브를 끝까지 맞춰요(${order}). 「다른 상황」으로 몇 번이고 새로 섞을 수 있어요.`,
+        // 문제 쪽을 건너뛰고 이 쪽을 바로 열어도 시작하는 법을 알게 쥐는 법과 다른 강의 안내를 함께 둔다(docs/47 16-48)
+        body: [
+          `섞인 큐브를 끝까지 맞춰요(${order}).`,
+          spec.hold,
+          spec.elsewhere,
+          "「다른 상황」으로 몇 번이고 새로 섞을 수 있어요.",
+        ]
+          .filter(Boolean)
+          .join(" "),
         setup: { rule: spec.rule },
         goal: "solved",
       },

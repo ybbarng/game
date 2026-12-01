@@ -99,6 +99,10 @@ export const MASKS = {
   "eo-edges": "엣지와 센터만 보임(코너는 회색)",
   "petrus-f2l":
     "페트루스 아래 두 층(노란 면을 위로 쥐어 흰 쪽 두 층)과 센터만 보임, 위 층(노란 쪽) 조각은 회색",
+  "petrus-222":
+    "페트루스 2×2×2 블록(노란 면을 위로 쥐어 뒤-왼쪽 아래 구석)과 센터만 보임, 나머지는 회색",
+  "petrus-223":
+    "페트루스 2×2×3 블록(노란 면을 위로 쥐어 왼쪽 아래 두 층)과 센터만 보임, 나머지는 회색",
 } as const;
 export type MaskName = keyof typeof MASKS;
 
@@ -146,6 +150,9 @@ export const SCRAMBLE_RULES = {
   "petrus-eo-solved":
     "페트루스 2×2×3 블록과 엣지 방향 맞음(노란 면 위, R·U로 섞음, F2L 마무리 연습)",
   "petrus-random": "모두 섞음(페트루스 강의처럼 노란 면 위로 쥠)",
+  "petrus-222-solved": "페트루스 2×2×2 블록만 맞음(노란 면 위, 2×2×3 연습)",
+  "roux-random": "모두 섞음(루 강의처럼 흰 면 아래로 쥠)",
+  "zz-random": "모두 섞음(ZZ 강의처럼 흰 면 아래로 쥠)",
   "4x4-yau-ud-centers": "4×4 흰·노랑 센터만 맞음",
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",
@@ -371,6 +378,13 @@ export const SHEETS = {
   "beginner-pt-pair":
     "페트루스 F2L 마무리: 코너 블럭을 넣을 자리 위에 둔 짝 열둘과 할 일(만들기 → 기본 넣기)",
   "beginner-pt-out": "페트루스 F2L 마무리: 짝 조각이 자리에 박힌 두 경우",
+  // 페트루스 블록 짝 넣기(beginner-cases.ts PT_BLOCK_SHEETS, petrus-path.ts nextBlockPair, docs/47 16-48)
+  "beginner-pt-bl-pair":
+    "페트루스 2×2×2 ③: 코너 블럭을 뒤-왼쪽 위에 둔 짝 스물넷과 할 일(파랑 위 열둘, 빨강 위 열둘)",
+  "beginner-pt-bl-out": "페트루스 2×2×2 ③: 짝 조각이 위 층 밖에 있는 세 경우",
+  "beginner-pt-fl-pair":
+    "페트루스 2×2×3 ②: 코너 블럭을 앞-왼쪽 위에 둔 짝 스물넷과 할 일(초록 위 열둘, 빨강 위 열둘)",
+  "beginner-pt-fl-out": "페트루스 2×2×3 ②: 짝 조각이 위 층 밖에 있는 두 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
   // 전체 OLL 57·PLL 21 묶음 열람 표(ll-sheets.ts, docs/57 3절 2): 경우마다 평면도(PLL은 화살표)·고른 공식·덩어리·알아보는

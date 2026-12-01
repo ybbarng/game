@@ -122,7 +122,8 @@ export function StageHeader({
 
 /**
  * 마무리 해 보기의 진행 띠(docs/47 8-1): 지금 큐브가 몇 단계까지 맞았는지(`reached`, 이미 있는 목표 판정)와
- * 지금 할 단계. 칸마다 그 단원으로 가는 링크(「다시 보기」), 흰 면 위에서 하는 단계 표시와 뒤집기 안내.
+ * 지금 할 단계. 칸마다 그 단원으로 가는 링크(「다시 보기」)와 흰 면 위에서 하는 단계 표시. 뒤집기 안내는 해 보기
+ * 본문(finale.ts `hold`)이 말해 여기에 되풀이하지 않는다(docs/47 16-48).
  * `upTo`: 흰 면을 위로 들고 하는 단계 수(3×3 초보자는 흰 십자·첫 층 코너 둘)
  */
 export function StageProgress({
@@ -210,12 +211,6 @@ export function StageProgress({
           </>
         )}
       </p>
-      {upTo > 0 && (
-        <p className="break-keep text-center text-[11px] text-white/45">
-          1~{upTo}단계는 흰 면을 위로 들고 해요. 첫 층이 끝나면 큐브를
-          뒤집어(z2) 흰 면을 아래로 두고 나머지를 해요.
-        </p>
-      )}
     </nav>
   );
 }
