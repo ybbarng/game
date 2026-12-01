@@ -61,19 +61,15 @@ function panelHull(n: number, p: MirrorPanel) {
 /** 시험용 볼록 껍질(원근 화면의 점은 각 정렬만으로 껍질이 되지 않을 수 있어 단조 사슬로) */
 function convexHull(points: readonly [number, number][]): [number, number][] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const turn = (o: number[], a: number[], b: number[]) =>
-    (a[0] - (o[0] as number)) * (b[1] - (o[1] as number)) -
-    (a[1] - (o[1] as number)) * (b[0] - (o[0] as number));
-  const chain = (pts: [number, number][]) => {
-    const out: [number, number][] = [];
+  type P = [number, number];
+  const turn = (o: P, a: P, b: P) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const chain = (pts: P[]) => {
+    const out: P[] = [];
     for (const q of pts) {
       while (
         out.length >= 2 &&
-        turn(
-          out[out.length - 2] as number[],
-          out[out.length - 1] as number[],
-          q,
-        ) <= 0
+        turn(out[out.length - 2] as P, out[out.length - 1] as P, q) <= 0
       )
         out.pop();
       out.push(q);
