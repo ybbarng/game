@@ -1,6 +1,8 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
+import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { centerTurnsToFix } from "../picture/centers";
 import { courseById, findLesson } from "./courses";
 import { goalMet } from "./judge";
 import { ruleAnswer } from "./lessons-picture";
@@ -48,6 +50,25 @@ describe("「센터 방향 맞추기」 강(docs/55 3절 6번)", () => {
       const end = applyMoves(3, start, parseMoves(3, s.alg as string));
       expect(goalMet(3, end, "picture-solved"), s.body).toBe(true);
     }
+  });
+
+  it("고르기 그림 셋은 모두 조각이 맞고 정답(첫째)만 센터까지 맞으며, 둘째는 초록 면 센터만 반 바퀴 돌았다", () => {
+    const quiz = lesson?.steps.find((s) => s.quiz?.pictures)?.quiz;
+    const states = (quiz?.pictures ?? []).map((p) => at(p.alg));
+    expect(states.map((s) => goalMet(3, s, "solved"))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(states.map((s) => goalMet(3, s, "picture-solved"))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(quiz?.answer).toBe(0);
+    expect(centerTurnsToFix(states[1] as PuzzleState)).toEqual([
+      0, 0, 2, 0, 0, 0,
+    ]);
   });
 
   it("공식 덩어리를 이으면 공식과 같다", () => {

@@ -52,8 +52,13 @@ const centers: Lesson = {
         question: "센터 방향까지 다 맞은 큐브는 어느 것일까요?",
         choices: ["첫째", "둘째", "셋째"],
         answer: 0,
-        why: "첫째예요. 둘째는 흰 면 화살표가 반 바퀴 돌아 초록 면 쪽을 가리키고, 셋째는 흰 면과 초록 면 화살표가 옆으로 돌아 있어요.",
-        pictures: [{ alg: "" }, { alg: CENTER_HALF }, { alg: CENTER_ADJACENT }],
+        why: "첫째예요. 둘째는 초록 면 화살표가 반 바퀴 돌아 노란 면 쪽을 가리키고, 셋째는 흰 면과 초록 면 화살표가 옆으로 돌아 있어요.",
+        // 둘째: 앞면(초록) 센터만 반 바퀴(작은 그림에서 잘 보이는 앞면으로, 큐브를 돌려 쥐고 친 뒤 되돌린다)
+        pictures: [
+          { alg: "" },
+          { alg: `x ${CENTER_HALF} x'` },
+          { alg: CENTER_ADJACENT },
+        ],
       },
     },
     {
