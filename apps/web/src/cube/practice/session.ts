@@ -15,9 +15,10 @@ import type { AlgBook } from "../algs/store";
 import type { Keymap } from "../input/keymaps";
 import { countsAsMove, goalMet } from "../learn/judge";
 import { loadTrain, recordSolve } from "../learn/progress";
+import type { CubeSize } from "../learn/types";
 import { drawRound } from "./deck";
 import { pickAlg } from "./pick-alg";
-import { boardFor, PRACTICE_N, type ProblemBoard, problemOf } from "./problem";
+import { boardFor, type ProblemBoard, problemOf } from "./problem";
 import {
   type PracticeMode,
   PracticeRound,
@@ -32,7 +33,9 @@ import {
   rememberStage,
   suggestSee,
 } from "./store";
-import type { DrillCase, PracticeStage } from "./types";
+import { type AnyStage, type DrillCase, stageSize } from "./types";
+
+type PracticeStage = AnyStage;
 
 /** 다 맞춘 모습을 보이는 시간(사이트 공식 연습과 같다) */
 export const SOLVED_PAUSE_MS = 700;
@@ -91,12 +94,17 @@ export class PracticeSession {
     this.stage = opts.stage;
     this.mode = opts.mode;
     for (const c of this.stage.cases) {
-      const p = pickAlg(c, opts.keymap, opts.algBook ?? {});
+      const p = pickAlg(c, opts.keymap, opts.algBook ?? {}, this.n);
       this.picked.set(c.id, p.alg);
       this.common.set(c.id, p.common);
     }
     this.record = rememberStage(this.stage.id, this.storage);
     this.newRound();
+  }
+
+  /** 큐브 크기(단계의 크기) */
+  get n(): CubeSize {
+    return stageSize(this.stage);
   }
 
   private get storage(): StorageLike | null | undefined {
@@ -170,7 +178,7 @@ export class PracticeSession {
       problems,
       this.mode,
       (p) => boardFor(this.stage, this.caseOf(p.caseId) as DrillCase, p).tokens,
-      PRACTICE_N,
+      this.n,
     );
     this.summary = null;
     this.showProblem();
@@ -195,7 +203,7 @@ export class PracticeSession {
     if (this.disposed || this.phase !== "play" || !this.board || !this.state)
       return "ignored";
     const now = this.opts.clock.now();
-    const n = PRACTICE_N;
+    const n = this.n;
     if (this.mode === "follow") {
       const r = this.round.feedFollow(move, now);
       if (!r) return "ignored";
@@ -246,7 +254,7 @@ export class PracticeSession {
     const last = this.history.pop();
     if (!last) return null;
     const back = invertMove(last);
-    this.state = applyMove(PRACTICE_N, this.state, back);
+    this.state = applyMove(this.n, this.state, back);
     this.changed();
     return back;
   }

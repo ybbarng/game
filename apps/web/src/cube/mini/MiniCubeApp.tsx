@@ -50,7 +50,7 @@ import { PLACE_STAGES, placeCase } from "../practice/place";
 import { PRACTICE_N } from "../practice/problem";
 import type { PracticeMode } from "../practice/round";
 import { PracticeSession } from "../practice/session";
-import { stageById } from "../practice/stages";
+import { cubieStageById } from "../practice/size-stages";
 import { formatMs, type SolveInput } from "../records";
 import { ReplayPlayer, type ReplayStatus, solveSteps } from "../replay-player";
 import {
@@ -127,8 +127,8 @@ import {
   placeTokens,
 } from "./place";
 import {
-  MENU_STAGES,
   MODE_TITLE,
+  menuStagesFor,
   miniPracticeStorage,
   practiceBubbleLines,
 } from "./practice";
@@ -634,15 +634,15 @@ function MiniCube() {
 
   const clock = useMemo(() => new FocusClock(realClock, false), []);
   /**
-   * 공식 연습(docs/47 16-11). 연습하는 동안은 큐브가 3×3 연습 문제를 보이고, 맞추던 판(`SolveSession`)은 그대로 두되
+   * 공식 연습(docs/47 16-11·16-42). 연습하는 동안은 큐브가 그 크기 연습 문제를 보이고, 맞추던 판(`SolveSession`)은 그대로 두되
    * 그 시계는 멈춘다(연습 시간이 맞추기 기록에 섞이지 않게). 연습 시간은 따로 포커스 시계로 잰다
    */
   const [practice, setPracticeState] = useState<PracticeSession | null>(null);
   const practiceRef = useRef<PracticeSession | null>(null);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("follow");
   const practiceClock = useMemo(() => new FocusClock(realClock, false), []);
-  /** 큐브 장면의 크기: 연습은 3×3만 */
-  const cubeN = practice ? PRACTICE_N : n;
+  /** 큐브 장면의 크기: 연습 중이면 그 단계의 크기(메뉴는 지금 크기의 단계만 보인다) */
+  const cubeN = practice ? practice.n : n;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /**
@@ -763,11 +763,9 @@ function MiniCube() {
     if (!v) return;
     const p = practiceRef.current;
     if (p?.state) {
-      // 장면이 아직 3×3으로 다시 만들어지기 전이면 만든 뒤에 칠한다
-      if (v.n !== PRACTICE_N) return;
-      v.setStickers(
-        stickersFromState(PRACTICE_N, p.state, p.board?.mask ?? null),
-      );
+      // 장면이 아직 연습 크기로 다시 만들어지기 전이면 만든 뒤에 칠한다
+      if (v.n !== p.n) return;
+      v.setStickers(stickersFromState(p.n, p.state, p.board?.mask ?? null));
     } else {
       if (v.n !== n) return;
       v.setStickers(stickersFromState(n, sessionRef.current.state, null));
@@ -1186,7 +1184,7 @@ function MiniCube() {
   /** 공식 연습 시작(앱 메뉴 「공식 연습 ▸」·브라우저 구석 메뉴). 하던 연습이 있으면 버리고 새 판 */
   const startPractice = useCallback(
     (stageId: string, mode: PracticeMode) => {
-      const stage = stageById(stageId);
+      const stage = cubieStageById(stageId);
       if (!stage || !keymap) return;
       practiceRef.current?.dispose();
       idleRef.current.reset();
@@ -1603,7 +1601,7 @@ function MiniCube() {
           : [],
         practice: practice?.stage.id ?? null,
         practiceMode: practice?.mode ?? practiceMode,
-        practiceStages: MENU_STAGES,
+        practiceStages: menuStagesFor(n),
         placed: placed
           ? { set: placed.placed.stage.id, id: placed.placed.case.id }
           : null,
@@ -1981,6 +1979,7 @@ function BrowserMenu({
           </MenuItem>
           {practiceOpen && (
             <PracticeMenu
+              n={n}
               practice={practice}
               mode={practiceMode}
               onPick={onPractice}
@@ -2567,36 +2566,41 @@ function HintCard({
 
 /** 구석 메뉴의 「공식 연습」 펼침(앱 메뉴 「공식 연습 ▸」과 같은 항목, docs/47 16-11) */
 function PracticeMenu({
+  n,
   practice,
   mode,
   onPick,
   onStop,
 }: {
+  n: number;
   practice: string | null;
   mode: PracticeMode;
   onPick: (stageId: string, mode: PracticeMode) => void;
   onStop: () => void;
 }) {
   const [want, setWant] = useState<PracticeMode>(mode);
-  const groups = [...new Set(MENU_STAGES.map((s) => s.group))];
+  const stages = menuStagesFor(n);
+  const groups = [...new Set(stages.map((s) => s.group))];
   return (
     <div data-mini-practice-menu className="flex flex-col pl-2 text-xs">
       {groups.map((g) => (
         <div key={g} className="flex flex-col">
           <span className="px-2 pt-1 text-white/45">{g}</span>
-          {MENU_STAGES.filter((s) => s.group === g).map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              data-mini-practice-stage={s.id}
-              aria-pressed={s.id === practice}
-              onClick={() => onPick(s.id, want)}
-              className="flex rounded px-2 py-0.5 text-left hover:bg-white/10"
-            >
-              <span className="w-3">{s.id === practice ? "✓" : ""}</span>
-              {s.title}
-            </button>
-          ))}
+          {stages
+            .filter((s) => s.group === g)
+            .map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                data-mini-practice-stage={s.id}
+                aria-pressed={s.id === practice}
+                onClick={() => onPick(s.id, want)}
+                className="flex rounded px-2 py-0.5 text-left hover:bg-white/10"
+              >
+                <span className="w-3">{s.id === practice ? "✓" : ""}</span>
+                {s.title}
+              </button>
+            ))}
         </div>
       ))}
       <button
@@ -2914,7 +2918,7 @@ function PracticeCard({
                 {t}
                 {miss && roomy && keymap && (
                   <span data-mini-practice-wrong-keys>
-                    <KeyCaps keys={keysForMove(keymap, PRACTICE_N, t)} />
+                    <KeyCaps keys={keysForMove(keymap, p.n, t)} />
                   </span>
                 )}
               </li>
@@ -2933,9 +2937,7 @@ function PracticeCard({
       )}
       {!roomy && p.wrong && (
         <span data-mini-practice-wrong-keys className="text-red-200">
-          {keymap && (
-            <KeyCaps keys={keysForMove(keymap, PRACTICE_N, p.wrong.token)} />
-          )}
+          {keymap && <KeyCaps keys={keysForMove(keymap, p.n, p.wrong.token)} />}
         </span>
       )}
       {roomy && p.commonAlg && showTokens && (

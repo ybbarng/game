@@ -1,14 +1,22 @@
-import { type CubeMove, parseMoves } from "@game/cube-engine";
+import { type CubeMove, faceColors, parseMoves } from "@game/cube-engine";
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
 import { twoHandKeymap } from "../input/keymaps";
-import { PracticeSession, SOLVED_PAUSE_MS } from "../practice/session";
+import { keysForMove } from "../keys/move-keys";
+import {
+  PracticeSession,
+  SOLVED_PAUSE_MS,
+  WRONG_SHOW_MS,
+} from "../practice/session";
+import { cubieStageById } from "../practice/size-stages";
 import { PRACTICE_STAGES, stageById } from "../practice/stages";
 import { PRACTICE_KEY } from "../practice/store";
 import { parseFromApp } from "./app-bridge";
+import { moveKeySpans } from "./key-spans";
 import {
   MENU_STAGES,
+  menuStagesFor,
   miniPracticeStorage,
   practiceBubbleLines,
 } from "./practice";
@@ -70,6 +78,58 @@ describe("앱 메뉴에 넘길 단계", () => {
       group: "처음 맞추기",
     });
   });
+});
+
+describe("크기마다 메뉴와 연습(docs/47 16-42)", () => {
+  it("메뉴는 지금 큐브 크기의 해법 묶음만 보인다", () => {
+    const groups = (n: number) => [
+      ...new Set(menuStagesFor(n).map((s) => `${s.group}: ${s.title}`)),
+    ];
+    expect(groups(2)).toEqual([
+      "처음 맞추기: 윗면",
+      "처음 맞추기: 위 층 자리",
+      "오르테가: 반대 면(OLL)",
+      "오르테가: 두 층 자리(PBL)",
+    ]);
+    expect(groups(4)).toEqual(["축소법: 엣지 짝", "축소법: 패리티"]);
+    expect(groups(5)).toEqual(["축소법: 엣지 짝", "축소법: 마지막 두 엣지"]);
+    expect(groups(7)).toEqual(["축소법: 엣지 짝", "축소법: 토끼이빨"]);
+    expect(menuStagesFor(3)).toEqual(MENU_STAGES);
+  });
+
+  // 크기마다 첫 단계를 따라 치기로 한 문제: 보인 공식을 그 크기 큐브에 차례로 치면 맞춤, 틀린 수의 키는 그 크기 배치에서
+  for (const n of [2, 4, 5, 6, 7]) {
+    it(`${n}×${n}: 그 크기 큐브로 연습하고 공식을 치면 맞춘다`, () => {
+      const stage = cubieStageById(menuStagesFor(n)[0]?.id);
+      if (!stage) throw new Error(`${n}×${n} 단계 없음`);
+      const clock = new ManualClock();
+      const s = new PracticeSession({
+        stage,
+        mode: "follow",
+        keymap,
+        clock,
+        seed: () => 5,
+        storage: miniPracticeStorage(memory()),
+      });
+      expect(s.n).toBe(n);
+      expect(faceColors(n, s.state as never)).toHaveLength(6 * n * n);
+      const want = s.tokens[0] as string;
+      const wrongTok = want.startsWith("B") ? "F" : "B";
+      s.input(parseMoves(n, wrongTok)[0] as CubeMove);
+      const keyLine = practiceBubbleLines(s, keymap, KEYS).find(
+        (l) => l.style === "keys",
+      );
+      expect(keyLine?.spans?.slice(2)).toEqual(
+        moveKeySpans(keysForMove(keymap, n, want)),
+      );
+      clock.advance(WRONG_SHOW_MS);
+      for (const t of s.tokens) {
+        clock.advance(100);
+        expect(s.input(parseMoves(n, t)[0] as CubeMove), t).toBe("applied");
+      }
+      expect(s.phase).toBe("pause");
+    });
+  }
 });
 
 describe("작은 창의 말풍선 줄", () => {

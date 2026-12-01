@@ -30,16 +30,17 @@ export function pickAlg(
   c: DrillCase,
   keymap: Keymap,
   book: AlgBook = {},
+  n = 3,
 ): PickedAlg {
   const common = c.algs[0] as string;
   const use = c.source ? book[c.source.id]?.use : undefined;
   if (c.source && use && knownAlg(book, c.source, use))
     return { alg: use, common, why: "mine" };
-  const commonCost = keyCost(common, keymap);
+  const commonCost = keyCost(common, keymap, n);
   let best = common;
   let bestCost = commonCost;
   for (const alg of choicesOf(c)) {
-    const cost = keyCost(alg, keymap);
+    const cost = keyCost(alg, keymap, n);
     if (cost < bestCost) {
       best = alg;
       bestCost = cost;

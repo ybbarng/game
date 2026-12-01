@@ -3,10 +3,11 @@
 // 작은 창일 때 앱 말풍선에 보낼 줄.
 import type { Keymap } from "../input/keymaps";
 import { keysForMove } from "../keys/move-keys";
-import { PRACTICE_N } from "../practice/problem";
 import type { PracticeMode } from "../practice/round";
 import type { PracticeSession } from "../practice/session";
-import { METHOD_TITLE, PRACTICE_STAGES } from "../practice/stages";
+import { SIZE_METHOD_TITLE, stagesForSize } from "../practice/size-stages";
+import { METHOD_TITLE } from "../practice/stages";
+import type { AnyStage, PracticeMethod, SizeMethod } from "../practice/types";
 import { formatSeconds } from "../records";
 import type { BubbleLine, BubbleSpan } from "./app-bridge";
 import { moveKeySpans, spansText } from "./key-spans";
@@ -49,11 +50,23 @@ export interface MenuStage {
   group: string;
 }
 
-export const MENU_STAGES: MenuStage[] = PRACTICE_STAGES.map((s) => ({
-  id: s.id,
-  title: s.title,
-  group: METHOD_TITLE[s.method],
-}));
+/** 해법 묶음 이름(3×3은 사이트 공식 연습과 같은 이름, 다른 크기는 그 크기 해법 카드 이름) */
+export const methodTitle = (s: AnyStage): string =>
+  s.method in METHOD_TITLE
+    ? METHOD_TITLE[s.method as PracticeMethod]
+    : SIZE_METHOD_TITLE[s.method as SizeMethod];
+
+/** 크기 n의 큐브에서 메뉴에 보일 단계: 그 크기 해법들의 공식(docs/47 16-42) */
+export function menuStagesFor(n: number): MenuStage[] {
+  return stagesForSize(n).map((s) => ({
+    id: s.id,
+    title: s.title,
+    group: methodTitle(s),
+  }));
+}
+
+/** 3×3 메뉴(사이트 공식 연습 단계 그대로) */
+export const MENU_STAGES: MenuStage[] = menuStagesFor(3);
 
 /** 판 끝 결과의 「한 판 더」·「끝내기」 키 이름 */
 export interface RoundKeys {
@@ -105,7 +118,7 @@ export function practiceBubbleLines(
     const wordSpans: BubbleSpan[] = [
       { text: s.wrong.token, style: "move" },
       { text: "  ", style: "plain" },
-      ...moveKeySpans(keysForMove(keymap, PRACTICE_N, s.wrong.token)),
+      ...moveKeySpans(keysForMove(keymap, s.n, s.wrong.token)),
     ];
     lines.push({ text: spansText(wordSpans), style: "keys", spans: wordSpans });
   }
