@@ -348,6 +348,23 @@ export const SHEETS = {
   "beginner-tf-place": "코너 위치: 제자리 코너 블럭으로 가르는 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
+  // 전체 OLL 57·PLL 21 묶음 열람 표(ll-sheets.ts, docs/57 3절 2): 경우마다 평면도(PLL은 화살표)·고른 공식·덩어리·알아보는
+  // 법·쥐는 법과 그 경우 연습, 표 끝에 그 묶음 연습·다 익혔는지 확인. 「-all」은 묶음별 평면도만 훑는 표
+  "ll-pll-all": "PLL 21: 묶음별 평면도",
+  "ll-oll-all": "OLL 57: 묶음별 평면도",
+  "ll-pll-edges": "PLL 엣지만 바꾸는 넷",
+  "ll-pll-corners": "PLL 코너만 바꾸는 셋",
+  "ll-pll-adjacent": "PLL 이웃한 코너 둘을 바꾸는 여섯",
+  "ll-pll-diagonal": "PLL 대각선 코너 둘을 바꾸는 넷",
+  "ll-pll-g": "PLL G 넷",
+  "ll-oll-ocll": "OLL 엣지가 다 위를 보는 일곱",
+  "ll-oll-tscw": "OLL T·네모·C·W 여덟",
+  "ll-oll-ccp": "OLL 코너만 맞음·P 여섯",
+  "ll-oll-ifish": "OLL 가로줄·물고기 여덟",
+  "ll-oll-knight": "OLL 기사·어색한 모양 여덟",
+  "ll-oll-l": "OLL L 여섯",
+  "ll-oll-bolt": "OLL 번개 여섯",
+  "ll-oll-dot": "OLL 점 여덟",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 

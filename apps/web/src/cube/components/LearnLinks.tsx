@@ -5,9 +5,11 @@ import { isBeginnerSheet } from "../learn/beginner-cases";
 import { BLD_CORNER_TARGETS, BLD_EDGE_TARGETS } from "../learn/bld";
 import { courseLabel } from "../learn/course-method";
 import { nextCourses } from "../learn/courses";
+import { isLlSheet } from "../learn/ll-sheets";
 import { isTwoLookStepSheet } from "../learn/two-look-sheets";
 import type { AlgSet, Course, SheetName } from "../learn/types";
 import { BeginnerCasesSheet, TwistFlowSheet } from "./BeginnerCasesSheet";
+import { LlSheet } from "./LlSheet";
 import { MoveText } from "./MoveChip";
 import {
   LlCompareSheet,
@@ -172,6 +174,7 @@ export function LessonSheet({
   if (isTwoLookStepSheet(name))
     return <TwoLookStepSheet name={name} colors={colors} />;
   if (name === "ll-compare") return <LlCompareSheet />;
+  if (isLlSheet(name)) return <LlSheet name={name} colors={colors} />;
   const sheet = SHEET_DATA[name];
   return (
     <details

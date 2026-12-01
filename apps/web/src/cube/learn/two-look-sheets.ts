@@ -9,6 +9,7 @@ import {
 } from "./beginner-cases";
 import { Z_PERM_AUF } from "./lessons-2look";
 import { LL_COMPARE } from "./ll-compare";
+import { isLlSheet, llSheetText } from "./ll-sheets";
 import type { AlgCase, AlgSet, MaskName, SheetName } from "./types";
 
 export interface CaseGroup {
@@ -237,6 +238,7 @@ export const LL_COMPARE_TABLE = {
 /** 표의 글(용어 순서 시험이 단계 글과 함께 읽는다). 블라인드 글자 표처럼 글이 거의 없는 표는 "" */
 export function sheetText(name: SheetName): string {
   if (isBeginnerSheet(name)) return beginnerSheetText(name);
+  if (isLlSheet(name)) return llSheetText(name);
   if (name === "tf-flow") return twistFlowText();
   if (isTwoLookStepSheet(name)) {
     const s: StepSheet = TWO_LOOK_STEP_SHEETS[name];
