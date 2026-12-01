@@ -5,7 +5,7 @@
 import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
 import { PLL_CASES, PLL_GROUPS } from "./algs-pll";
 import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
-import type { AlgCase, LessonSetup } from "./types";
+import type { AlgCase, LessonStep } from "./types";
 
 export type LlSet = "oll" | "pll";
 
@@ -65,9 +65,11 @@ export function llGroupsOf(set: LlSet): LlGroup[] {
   return LL_GROUPS.filter((g) => g.set === set);
 }
 
-/** 강 해 보기의 섞기: F2L이 맞고 윗층이 이 묶음 경우 가운데 하나(앞뒤 윗면 돌리기 무작위, judge.ts `stepStart`) */
-export function llGroupSetup(key: LlLessonKey): LessonSetup {
+/** 강 해 보기의 섞기(쪽의 `cases`): F2L이 맞고 윗층이 이 묶음 경우 가운데 하나(앞뒤 윗면 돌리기 무작위, `step-start.ts`) */
+export function llGroupSetup(
+  key: LlLessonKey,
+): NonNullable<LessonStep["cases"]> {
   const g = llGroup(key);
   if (!g) throw new Error(`묶음 없음: ${key}`);
-  return { cases: { set: g.set, ids: g.caseIds } };
+  return { set: g.set, ids: g.caseIds };
 }

@@ -25,7 +25,7 @@ import {
   stepIsActive,
   stepPicture,
 } from "../learn/interact";
-import { maskFor, stepStart } from "../learn/judge";
+import { maskFor } from "../learn/judge";
 import {
   LESSON_RENAMES,
   type LearnProgress,
@@ -37,6 +37,7 @@ import {
   markTryPassed,
   resumeStep,
 } from "../learn/progress";
+import { lessonStepStart as stepStart } from "../learn/step-start";
 import type { BesideCube, Course, Lesson } from "../learn/types";
 import {
   BASICS_HREF,

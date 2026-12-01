@@ -4,9 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { OLL_CASES } from "./algs-oll";
 import { PLL_CASES } from "./algs-pll";
-import { goalMet, stateForCases, stepIsRandom } from "./judge";
+import { goalMet } from "./judge";
 import { LL_GROUPS, llGroup, llGroupSetup, llGroupsOf } from "./ll-groups";
-import type { LessonStep } from "./types";
+import {
+  lessonStepIsRandom,
+  lessonStepStart,
+  stateForCases,
+} from "./step-start";
+import type { Lesson, LessonStep } from "./types";
 
 const n = 3;
 const TURNS = ["", "U", "U2", "U'"];
@@ -47,13 +52,22 @@ describe("전체 OLL·PLL 묶음", () => {
   });
 });
 
-describe("묶음 섞기(해 보기 setup.cases)", () => {
-  it("묶음 섞기 해 보기는 무작위 상황으로 친다(「다른 상황」을 보일 수 있다)", () => {
+describe("묶음 섞기(해 보기 쪽의 cases)", () => {
+  it("묶음 섞기 해 보기는 무작위 상황으로 치고, 쪽 시작 상황이 그 섞기다", () => {
     const step = {
       kind: "try",
-      setup: llGroupSetup("pll-g"),
+      goal: "ll",
+      cases: llGroupSetup("pll-g"),
     } as unknown as LessonStep;
-    expect(stepIsRandom(step)).toBe(true);
+    const lesson = { id: "x", size: 3, steps: [step] } as unknown as Lesson;
+    expect(lessonStepIsRandom(step)).toBe(true);
+    expect(Array.from(lessonStepStart(lesson, step, 9).perm)).toEqual(
+      Array.from(stateForCases("pll", llGroupSetup("pll-g").ids, 9).perm),
+    );
+    // 공식으로 만든 쪽은 그대로 무작위가 아니다
+    expect(
+      lessonStepIsRandom({ kind: "try", setup: { alg: "R" } } as LessonStep),
+    ).toBe(false);
   });
 
   it("모든 묶음: F2L이 맞고, 그 묶음 경우 공식으로 끝나며, 아직 끝난 상태는 아니다", () => {

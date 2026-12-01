@@ -145,14 +145,8 @@ export const SCRAMBLE_RULES = {
 } as const;
 export type ScrambleRule = keyof typeof SCRAMBLE_RULES;
 
-/**
- * 상황 만들기: 맞춘 큐브에 적용할 공식, 스스로 섞기 규칙, 또는 묶음 섞기(공식 묶음의 경우 가운데 하나를 흰 면 아래로
- * 쥐고 앞뒤 윗면 돌리기를 무작위로, 다른 칸은 그 묶음 「보통」 훈련처럼. 전체 OLL·PLL 묶음 강은 `ll-groups.ts` `llGroupSetup`)
- */
-export type LessonSetup =
-  | { alg: string }
-  | { rule: ScrambleRule }
-  | { cases: { set: AlgSet; ids: string[] } };
+/** 상황 만들기: 맞춘 큐브에 적용할 공식, 또는 스스로 섞기 규칙 */
+export type LessonSetup = { alg: string } | { rule: ScrambleRule };
 
 /**
  * 단계 종류. 글만 읽고 넘기는 단계는 두지 않는다(사용자가 직접 하는 것이 있어야 한다, 2026-11-04).
@@ -254,6 +248,12 @@ export interface LessonStep {
   passedText?: string;
   /** 시작 상황(모든 종류). 없으면 맞춘 큐브 */
   setup?: LessonSetup;
+  /**
+   * 묶음 섞기(`setup` 대신): 공식 묶음의 경우 가운데 하나를 흰 면 아래로 쥐고 앞뒤 윗면 돌리기를 무작위로, 다른 칸은
+   * 그 묶음 「보통」 훈련처럼(`step-start.ts`). 전체 OLL·PLL 묶음 강은 `ll-groups.ts` `llGroupSetup`. 판정 모듈
+   * (judge.ts, Cubie와 같은 값)을 건드리지 않으려 따로 둔다
+   */
+  cases?: { set: AlgSet; ids: string[] };
   /** try: 통과 조건 */
   goal?: GoalName;
   /** 「가리기」 모드에서 쓸 마스크 */

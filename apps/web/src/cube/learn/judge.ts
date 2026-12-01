@@ -33,7 +33,7 @@ import {
 } from "@game/cube-engine";
 import { nextInt, type RngState } from "@game/mighty-engine";
 import type { PuzzleState } from "@game/puzzle-core";
-import { ALG_SETS, type AlgSetInfo } from "./alg-sets";
+import type { AlgSetInfo } from "./alg-sets";
 import { EDGES_5X5 } from "./algs-big";
 // 단원 글(lessons-333)의 CORNER_TWIST와 같은 값. 채점기가 단원 글에 기대지 않게 원본에서 바로 가져온다
 import { TWIST as CORNER_TWIST } from "./beginner-path";
@@ -41,7 +41,6 @@ import { LAST_EDGE_WINGS } from "./big-path";
 import { isMethodGoal, methodGoalMet } from "./judge-methods";
 import type {
   AlgCase,
-  AlgSet,
   CubeSize,
   GoalName,
   Lesson,
@@ -896,35 +895,12 @@ export function stepStart(
   const setup = step.setup;
   if (!setup) return solvedCube(n);
   if ("alg" in setup) return fromAlg(n, setup.alg);
-  if ("cases" in setup)
-    return stateForCases(setup.cases.set, setup.cases.ids, seed);
   return stateForRule(setup.rule, seed);
-}
-
-/**
- * 묶음 섞기: 공식 묶음의 경우 가운데 하나를 씨앗으로 골라 그 묶음 「보통」 훈련처럼 만든다(흰 면 아래, 앞뒤 윗면 돌리기
- * 무작위, OLL은 윗층 자리도 섞음). 같은 씨앗이면 같은 상황이다
- */
-export function stateForCases(
-  set: AlgSet,
-  ids: readonly string[],
-  seed: Seed,
-): PuzzleState {
-  const info = ALG_SETS.find((s) => s.set === set);
-  const cases = (info?.cases ?? []).filter((c) => ids.includes(c.id));
-  if (!info || cases.length === 0)
-    throw new Error(`묶음 섞기에 쓸 경우가 없다: ${set} ${ids.join(",")}`);
-  const rng = createRngFromSeed(seed);
-  const c = cases[nextInt(rng, cases.length)] as AlgCase;
-  // 같은 난수 흐름을 이어 쓴다(경우 고르기 → 바탕 섞기·윗면 돌리기)
-  return makeTrainCase(info, c, "normal", rng).state;
 }
 
 /** 단계가 무작위 상황을 쓰나(「다른 상황」을 보여 줄 수 있나) */
 export function stepIsRandom(step: LessonStep): boolean {
-  return (
-    step.setup !== undefined && ("rule" in step.setup || "cases" in step.setup)
-  );
+  return step.setup !== undefined && "rule" in step.setup;
 }
 
 /** 수 하나가 면 돌리기인가(큐브 전체 돌리기 x·y·z는 수로 세지 않는다) */
