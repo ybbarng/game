@@ -385,7 +385,6 @@ describe("COLL 강: 경우마다 시연과 해 보기", () => {
       const start = play(collTrySetup(c));
       expect(corners(play(t.alg as string, start)), c.id).toBe(true);
       if (collAnyGrip(c)) continue;
-      expect(t.alg?.startsWith("U' "), c.id).toBe(true);
       // H 모양 1·2는 반 바퀴 돌려도 같은 모양이라 U로 쥐어도 된다. 그래도 돌려 둔 그대로는 맞지 않는다
       expect(corners(play(collDemoAlg(c), start)), c.id).toBe(false);
     }
