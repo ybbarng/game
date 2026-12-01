@@ -20,7 +20,7 @@
 // 알아보는 법: 모양마다 2단계 노란 면 걸음과 같은 방향으로 쥐고(`COLL_SHAPES` hold), 옆면 윗줄 양 끝 스티커(코너 블럭의 옆
 // 스티커) 가운데 같은 색인 두 스티커·맞은편 색인 두 스티커로 여섯 경우를 가른다(`spot`). 시험이 엔진으로 그 모양에서 정말
 // 그런지, 같은 모양의 다른 경우는 그렇지 않은지 본다.
-import { subj, topic, wa } from "@/lib/josa";
+import { ro, subj, topic, wa } from "@/lib/josa";
 import type { ChunkFrom, LlChunk, PickReason } from "./full-ll-picks";
 
 /** 모양(묶음 강). 차례는 CubeSkills 표의 차례(수네 → 안티수네 → L → T → U → Pi → H), 맨 앞은 코너 방향이 다 맞은 둘 */
@@ -1020,12 +1020,10 @@ export function collShape(key: CollKey) {
   return s;
 }
 
-/** 경우마다 알아보는 글(쥔 모양에서). 코너 방향이 다 맞은 둘은 따로 */
-export function collLook(p: CollPick): string {
-  if (p.id === "coll-o-adj")
-    return "코너 블럭이 다 위를 보고(윗면이 다 노랑) 헤드라이트가 한 면이에요.";
-  if (p.id === "coll-o-diag")
-    return "코너 블럭이 다 위를 보고(윗면이 다 노랑) 어느 옆면에도 헤드라이트가 없어요.";
+/** 같은 모양 안에서 이 경우를 가르는 글(모양대로 쥔 모양에서 본 스티커). 코너 방향이 다 맞은 둘은 따로 */
+export function collSpotText(p: CollPick): string {
+  if (p.id === "coll-o-adj") return "헤드라이트가 한 면이에요.";
+  if (p.id === "coll-o-diag") return "어느 옆면에도 헤드라이트가 없어요.";
   const out: string[] = [];
   const faceSame = p.spot.filter(
     (r) => r.kind === "same" && ENDS_FACE[r.a] === ENDS_FACE[r.b],
@@ -1057,12 +1055,18 @@ export function collLook(p: CollPick): string {
   return out.join(" ");
 }
 
-/** 쥐는 법: 모양 쥐는 법 다음 공식 앞 윗면 돌리기 */
+/** 알아보는 법: 모양대로 쥐는 법, 그다음 가르는 스티커 */
+export function collLook(p: CollPick): string {
+  if (p.lesson === "coll-o")
+    return `코너 블럭이 다 위를 봐요(윗면이 다 노랑). ${collSpotText(p)}`;
+  return `${collShape(p.lesson).hold} ${collSpotText(p)}`;
+}
+
+/** 쥐는 법: 알아본 모양에서 공식 앞 윗면 돌리기 */
 export function collGrip(p: CollPick): string {
   if (p.id === "coll-o-adj") return "헤드라이트를 왼쪽에 두고 쥐어요.";
   if (p.id === "coll-o-diag") return "어느 쪽으로 쥐어도 돼요.";
-  const turn = p.pre
-    ? `알아본 뒤 ${p.pre}로 윗면을 돌리고 공식을 쳐요.`
+  return p.pre
+    ? `알아본 뒤 ${ro(p.pre)} 윗면을 돌리고 공식을 쳐요.`
     : "알아본 그대로 공식을 쳐요.";
-  return `${collShape(p.lesson).hold} ${turn}`;
 }
