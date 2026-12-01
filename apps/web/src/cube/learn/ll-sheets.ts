@@ -9,6 +9,7 @@ import {
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
+import { COLL_PICKS, type CollPick, collGrip, collLook } from "./coll-picks";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
 import {
   LL_GROUPS,
@@ -30,20 +31,54 @@ export const isLlSheet = (name: SheetName): name is LlSheetName =>
 /** 「-all」 표인가(묶음별 평면도만) */
 export const isLlOverview = (name: LlSheetName) => name.endsWith("-all");
 
-/** 표가 보이는 묶음과 그 묶음 이름(PLL·OLL) */
+/** 표가 보이는 묶음과 그 묶음 이름(PLL·OLL·COLL) */
 export function llSheetGroups(name: LlSheetName): {
   set: LlSet;
   groups: LlGroup[];
 } {
   if (name === "ll-pll-all") return { set: "pll", groups: llGroupsOf("pll") };
   if (name === "ll-oll-all") return { set: "oll", groups: llGroupsOf("oll") };
+  if (name === "ll-coll-all")
+    return { set: "coll", groups: llGroupsOf("coll") };
   const g = LL_GROUPS.find((x) => `ll-${x.key}` === name);
   if (!g) throw new Error(`묶음 표 없음: ${name}`);
   return { set: g.set, groups: [g] };
 }
 
-export function llCase(id: string): LlCase {
-  const c = LL_CASES.find((x) => x.id === id);
+/** 표에 보이는 경우 하나: 그림을 만드는 공식, 공식(덩어리), 알아보는 법·쥐는 법 */
+export type LlShown = Pick<
+  LlCase,
+  "id" | "picture" | "auf" | "alg" | "chunks" | "look" | "grip"
+>;
+
+/**
+ * COLL 경우를 표의 꼴로: 그림은 알아보는 쥔 모양(공식 앞 윗면 돌리기 `pre`까지 거꾸로 친 것)이고, 공식은 `pre`를 첫
+ * 덩어리로 붙인 것이다(그림 그대로 쥐고 차례대로 치면 코너 블럭이 맞는다)
+ */
+function collShown(p: CollPick): LlShown {
+  const alg = `${p.pre} ${p.alg}`.trim();
+  return {
+    id: p.id,
+    picture: alg,
+    auf: "",
+    alg,
+    chunks: p.pre ? [{ moves: p.pre }, ...p.chunks] : p.chunks,
+    look: collLook(p),
+    grip: collGrip(p),
+  };
+}
+
+const COLL_SHOWN = COLL_PICKS.map(collShown);
+
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL). 없으면 undefined */
+export function llShownById(id: string): LlShown | undefined {
+  return (
+    LL_CASES.find((x) => x.id === id) ?? COLL_SHOWN.find((x) => x.id === id)
+  );
+}
+
+export function llCase(id: string): LlShown {
+  const c = llShownById(id);
   if (!c) throw new Error(`경우 없음: ${id}`);
   return c;
 }
@@ -56,6 +91,7 @@ export function llCase(id: string): LlCase {
  */
 export function llCaseName(set: LlSet, id: string): string {
   if (set === "oll") return `OLL ${id.slice(4)}`;
+  if (set === "coll") return COLL_PICKS.find((p) => p.id === id)?.name ?? id;
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
   return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");
 }
@@ -64,7 +100,7 @@ export function llCaseName(set: LlSet, id: string): string {
  * 표에 그리는 모양: 맞춘 큐브를 흰 면 아래로(z2) 쥐고 그림 공식의 거꾸로, 그다음 쥐는 법대로 윗면 돌리기. 그래서 그림
  * 그대로 쥐고 고른 공식을 치면 된다(PLL은 공식 뒤 윗면 돌리기가 남을 수 있다)
  */
-export function llShownState(c: LlCase): PuzzleState {
+export function llShownState(c: Pick<LlShown, "picture" | "auf">): PuzzleState {
   return applyMoves(3, solvedCube(3), [
     ...parseMoves(3, "z2"),
     ...invertMoves(parseMoves(3, c.picture)),
