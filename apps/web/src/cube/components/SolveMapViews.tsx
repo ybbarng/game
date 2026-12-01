@@ -266,6 +266,9 @@ export function finishPanelSize(ctx: MapCtx): { w: number; h: number } {
   return { w: 260, h: 90 + ctx.fin.edges.length * 54 + loops * 70 };
 }
 
+/** 지도에서 「센터 방향」 고리를 「다 맞음」 지점보다 위(들어오는 선 곁)로 올리는 거리 */
+const CENTER_LIFT = 64;
+
 /** 패리티 고리 색(두 고리를 같은 색·모양으로 묶어 「큰 큐브에만 있는 걸음」으로 보이게) */
 export const LOOP_COLOR = "#fbbf24";
 
@@ -979,10 +982,13 @@ function Loops({
     const p = pos.get(d.at);
     if (!p) return [];
     const i = ds.filter((x) => x.at === d.at).indexOf(d);
-    // 3×3: 그 지점 오른쪽에
+    // 3×3: 그 지점 오른쪽에. 그림 큐브 「센터 방향」은 「다 맞음」 바로 앞 걸음이라 그 지점으로 들어오는 선 곁(위쪽)에
+    const centers = d.loop.kind === "centers";
     const at = big
       ? { x: right + dx, y: p.y - 90 + i * 58 }
-      : { x: p.x + dx + 6, y: p.y + dy - 24 + i * 58 };
+      : centers
+        ? { x: p.x + dx + 6, y: p.y + dy - CENTER_LIFT + i * 58 }
+        : { x: p.x + dx + 6, y: p.y + dy - 24 + i * 58 };
     return [{ d, p, at }];
   });
   return (
@@ -995,7 +1001,12 @@ function Loops({
       >
         {items.map(({ d, p, at }) => {
           const sx = p.x + 20;
-          const sy = big ? p.y - 30 : p.y + dy;
+          // 「센터 방향」은 「다 맞음」으로 들어오는 선에서 빠졌다가 돌아온다(지점 위쪽)
+          const sy = big
+            ? p.y - 30
+            : d.loop.kind === "centers"
+              ? p.y + dy - CENTER_LIFT + 20
+              : p.y + dy;
           return (
             <path
               key={`${d.at}-${d.loop.kind}`}

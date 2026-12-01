@@ -120,8 +120,39 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     await expect(page.locator('[data-parity-loop="centers"]')).toHaveCount(0);
     await page.goto("/cube/methods");
     await page.locator(`${KIND} [data-kind-option="picture"]`).click();
+    // 카드 띠: 「센터 방향」은 「다 맞음」 칸 바로 앞
+    const card = page.locator("[data-card-strip]").first();
+    await expect(card.locator('[data-parity-loop="centers"]')).toBeVisible();
+    expect(
+      await card.evaluate((el) => {
+        const loop = el.querySelector('[data-parity-loop="centers"]');
+        const solved = el.querySelector('[data-strip-node="solved"]');
+        return (
+          !!loop &&
+          !!solved &&
+          (loop.compareDocumentPosition(solved) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0
+        );
+      }),
+    ).toBe(true);
     await page.goto("/cube/methods?method=beginner");
     const loop = page.locator('[data-parity-loop="centers"]').first();
+    // 해법 화면: 마지막 걸음(코너 방향)의 강 목록 다음
+    expect(
+      await page.locator("[data-method-steps]").evaluate((el) => {
+        const loop = el.querySelector('[data-parity-loop="centers"]');
+        const rows = el.querySelectorAll("[data-lessons-step]");
+        const last = rows[rows.length - 1];
+        return (
+          !!loop &&
+          !!last &&
+          (last.compareDocumentPosition(loop) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0
+        );
+      }),
+    ).toBe(true);
     await expect(loop).toContainText("센터 방향");
     await loop.click();
     await expect(page).toHaveURL(/\/cube\/learn\?lesson=333-picture-centers/);
@@ -174,6 +205,13 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
       page.locator('[data-parity-loop="centers"]').first(),
     ).toBeVisible();
     await shot(page, "picture-method", p);
+    await page.goto("/cube/methods");
+    await shot(page, "picture-cards", p);
+    // 지도는 「다 맞음」까지 보이게 화면을 길게
+    await page.setViewportSize({
+      width: page.viewportSize()?.width ?? 1280,
+      height: 2400,
+    });
     await page.goto("/cube/methods?view=map");
     await expect(
       page.locator('[data-parity-loop="centers"]').first(),

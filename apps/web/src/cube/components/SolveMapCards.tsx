@@ -153,7 +153,15 @@ function Strip({ m, ctx }: { m: MapMethod; ctx: MapCtx }) {
     <ol className="flex flex-wrap items-start gap-x-1 gap-y-2" data-card-strip>
       {stripCells(m, ctx).map(({ id, progress, skill, loops }, i) => {
         const lit = cellLit(i === 0, progress);
+        // 그림 큐브 「센터 방향」은 마지막 걸음 뒤에 하는 걸음이라 「다 맞음」 칸 앞에, 패리티 고리는 그 칸 뒤에
+        const before = loops.filter((d) => d.loop.kind === "centers");
+        const after = loops.filter((d) => d.loop.kind !== "centers");
         return [
+          ...before.map((d) => (
+            <li key={`${id}-loop-${d.loop.kind}`} className="pt-4">
+              <LoopChip d={d} ctx={ctx} compact />
+            </li>
+          )),
           // 화살표는 다음 칸과 한 덩이(줄이 바뀌어도 줄 끝에 화살표만 남지 않게)
           <li key={id} className="flex shrink-0 items-start gap-1">
             {i > 0 && (
@@ -191,7 +199,7 @@ function Strip({ m, ctx }: { m: MapMethod; ctx: MapCtx }) {
               </span>
             </div>
           </li>,
-          ...loops.map((d) => (
+          ...after.map((d) => (
             <li key={`${id}-loop-${d.loop.kind}`} className="pt-4">
               <LoopChip d={d} ctx={ctx} compact />
             </li>
@@ -294,9 +302,14 @@ export function MethodScreen({
         layout={layout}
         row={lessonRow}
         loops={(e) =>
-          loopsAt(m, e.to, ctx).map((d) => (
-            <LoopChip key={d.loop.kind} d={d} ctx={ctx} />
-          ))
+          loopsAt(m, e.to, ctx)
+            .filter((d) => d.loop.kind !== "centers")
+            .map((d) => <LoopChip key={d.loop.kind} d={d} ctx={ctx} />)
+        }
+        after={(e) =>
+          loopsAt(m, e.to, ctx)
+            .filter((d) => d.loop.kind === "centers")
+            .map((d) => <LoopChip key={d.loop.kind} d={d} ctx={ctx} />)
         }
       />
     </section>
