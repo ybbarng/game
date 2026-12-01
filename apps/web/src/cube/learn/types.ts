@@ -146,6 +146,8 @@ export const SCRAMBLE_RULES = {
   "petrus-eo-solved":
     "페트루스 2×2×3 블록과 엣지 방향 맞음(노란 면 위, R·U로 섞음, F2L 마무리 연습)",
   "petrus-random": "모두 섞음(페트루스 강의처럼 노란 면 위로 쥠)",
+  "roux-random": "모두 섞음(루 강의처럼 흰 면 아래로 쥠)",
+  "zz-random": "모두 섞음(ZZ 강의처럼 흰 면 아래로 쥠)",
   "4x4-yau-ud-centers": "4×4 흰·노랑 센터만 맞음",
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",

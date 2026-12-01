@@ -171,6 +171,8 @@ describe("스스로 섞기 규칙", () => {
     "zz-eoline-solved": { yes: ["eo", "eoline"], no: ["zz-left"] },
     "petrus-eo-solved": { yes: ["eo", "petrus-223"], no: ["petrus-f2l"] },
     "petrus-random": { yes: [], no: ["petrus-222"] },
+    "roux-random": { yes: [], no: ["roux-fb"] },
+    "zz-random": { yes: [], no: ["eoline"] },
     "4x4-yau-ud-centers": { yes: ["yau-ud-centers"], no: ["yau-cross3"] },
     "4x4-yau-cross3": { yes: ["yau-cross3"], no: ["yau-centers"] },
     "4x4-yau-centers": { yes: ["yau-centers"], no: ["yau-cross"] },

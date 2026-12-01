@@ -132,6 +132,7 @@ export const METHOD_COURSES: Course[] = [
       "코너 자리",
       "코너 방향",
     ],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 흰 십자부터 맞추고, 첫 층 코너까지 맞추면 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     // 공식 훈련 묶음은 잇지 않는다: 2단계 OLL(10)은 이 과정에서 안 배운 공식이 대부분이다(다음 강의 「2단계 OLL·PLL」에서)
   }),
   withFinale(staged(TWIST_FIRST_333), {
@@ -145,6 +146,7 @@ export const METHOD_COURSES: Course[] = [
       "코너 방향",
       "코너 위치",
     ],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 흰 십자부터 맞추고, 첫 층 코너까지 맞추면 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
   }),
   withFinale(staged(ONE_ALG_333), {
     rule: "random-cross",
@@ -157,30 +159,53 @@ export const METHOD_COURSES: Course[] = [
       "위 코너 방향",
       "위 코너 위치",
     ],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 흰 십자부터 맞추고, 첫 층 코너를 넣기 전에 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     elsewhere: "흰 십자는 3×3 처음 맞추기 강의에 있어요.",
   }),
   withFinale(staged(BEGINNER_222), {
     rule: "2x2-random",
     stages: ["첫 층", "윗면", "위 층 자리"],
+    hold: "흰 코너 하나를 기준 코너로 삼아 흰 면을 위에 두고 첫 층을 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     drill: "ortega-oll",
   }),
   withFinale(staged(FROM_333_222), {
     rule: "2x2-random",
     stages: ["첫 층", "코너 자리", "코너 방향"],
+    hold: "흰 코너 하나를 기준 코너로 삼아 흰 면을 위에 두고 첫 층을 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     // 오르테가 OLL은 이 과정에서 배우지 않는다(2×2 처음 맞추기의 오르테가 단원에서)
   }),
   withFinale(staged(TWO_LOOK_LL), {
     rule: "random-cross",
     stages: ["아래 두 층", "노란 십자", "노란 면", "코너 자리", "엣지 자리"],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 3×3 처음 맞추기처럼 첫 층 코너까지 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     elsewhere: "아래 두 층은 3×3 처음 맞추기 강의에 있어요.",
   }),
   withFinale(staged(CFOP_INTRO), {
     rule: "random-cross",
     stages: ["아래 십자", "F2L 짝 넷", "OLL", "PLL"],
+    hold: "큐브 전체를 돌려 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
     drill: "f2l",
   }),
-  staged(ROUX),
-  staged(ZZ),
+  // 루·ZZ·야우·페트루스의 차례 고르기는 해법 지도 걸음 이름 그대로(docs/47 16-47·16-48, method-lessons.test.ts가 본다)
+  withFinale(staged(ROUX), {
+    rule: "roux-random",
+    stages: [
+      "첫 블록",
+      "둘째 블록",
+      "CMLL 방향",
+      "CMLL 자리",
+      "LSE 엣지 방향",
+      "LSE 왼쪽·오른쪽",
+      "LSE 가운데 줄",
+    ],
+    hold: "큐브는 흰 면이 아래로 가게 쥐어 두었으니, 지금 왼쪽에 있는 센터 블럭의 색으로 왼쪽에 첫 블록부터 만들어요.",
+  }),
+  // ZZ(COLL·EPLL)·ZZ(ZBLL) 카드도 이 강의를 쓰지만 COLL·ZBLL 강이 없어 그 카드 화면에는 붙지 않는다(주인 카드 ZZ에만)
+  withFinale(staged(ZZ), {
+    rule: "zz-random",
+    stages: ["EO라인", "블록", "노란 면", "코너 자리", "엣지 자리"],
+    hold: "큐브는 흰 면이 아래, 초록 면이 앞이게 쥐어 두었으니, 돌려 쥐지 않고 그대로 EO라인부터 만들어요.",
+  }),
   // 해법 지도 페트루스 걸음 차례 그대로(docs/47 16-47). 마지막 층 세 걸음은 2단계 OLL·PLL 강의의 강이 가르친다
   withFinale(PETRUS, {
     rule: "petrus-random",
@@ -193,14 +218,29 @@ export const METHOD_COURSES: Course[] = [
       "코너 자리",
       "엣지 자리",
     ],
+    hold: "큐브는 노란 면이 위, 초록 면이 앞이게 쥐어 두었으니, 그대로 뒤-왼쪽 아래 구석의 2×2×2 블록부터 만들어요.",
     elsewhere: "노란 면·코너 자리·엣지 자리는 2단계 OLL·PLL 강의에 있어요.",
   }),
   withFinale(staged(REDUCTION_444), {
     rule: "4x4-random",
     stages: ["센터", "엣지 짝", "3×3처럼(패리티)"],
+    hold: "지금 윗면을 흰 면, 앞면을 초록 면으로 정하고 센터부터 모아요.",
     drill: "parity-4x4",
   }),
-  staged(YAU_444),
+  withFinale(staged(YAU_444), {
+    rule: "4x4-random",
+    stages: [
+      "흰·노랑 센터",
+      "흰 십자 셋",
+      "옆 센터",
+      "마지막 십자 엣지",
+      "엣지 여덟",
+      "3×3 맞추기",
+    ],
+    hold: "지금 윗면을 흰 면으로 정하고 흰 센터와 노란 센터부터 모은 뒤, 흰 십자 엣지 셋을 넣을 때부터는 흰 면을 아래로 쥐어요.",
+    elsewhere: "3×3 맞추기의 F2L과 마지막 층은 CFOP 강의에 있어요.",
+  }),
+  // 5×5는 마지막 강 「3×3 맞추기」에 섞인 큐브를 처음부터 끝까지 맞추는 해 보기가 있어 붙이지 않는다(docs/47 16-45·16-48)
   staged(REDUCTION_555),
   // 6×6·7×7은 4×4·5×5의 응용이라 새로 부딪히는 셋만 짧게(docs/47 16-29). 6×6·7×7 탭 둘에 함께 보인다(`sizes`)
   BIG_666_777,

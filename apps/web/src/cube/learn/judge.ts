@@ -566,6 +566,8 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "zz-eoline-solved": 3,
   "petrus-eo-solved": 3,
   "petrus-random": 3,
+  "roux-random": 3,
+  "zz-random": 3,
   "4x4-yau-ud-centers": 4,
   "4x4-yau-cross3": 4,
   "4x4-yau-centers": 4,
@@ -738,6 +740,8 @@ const RULE_NEXT: Record<ScrambleRule, GoalName> = {
   "zz-eoline-solved": "zz-left",
   "petrus-eo-solved": "petrus-f2l",
   "petrus-random": "petrus-222",
+  "roux-random": "roux-fb",
+  "zz-random": "eoline",
   "4x4-yau-ud-centers": "yau-cross3",
   "4x4-yau-cross3": "yau-centers",
   "4x4-yau-centers": "yau-cross",
@@ -869,7 +873,9 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
       // 노란 면 위(z2). R·U는 왼쪽 아래 2×2×3 블록과 엣지 방향을 건드리지 않는다
       return fromAlg(n, randomOuterFaces(rng, "RU", 25), z2Solved());
     case "petrus-random":
-      // 모두 섞고 페트루스 강의처럼 노란 면 위로 쥔다
+    case "roux-random":
+    case "zz-random":
+      // 모두 섞고 그 강의처럼 흰 면을 아래로(노란 면 위로) 쥔다
       return z2(keepRandom(n, rng, []));
     case "4x4-yau-ud-centers":
       return keepRandom(n, rng, centersOn(n, [FACE_INDEX.U, FACE_D]));
