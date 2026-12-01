@@ -368,7 +368,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "코너 여덟", lessons: ["333-cf-corners"], goal: "cf-corners" },
       { title: "엣지 열둘", lessons: ["333-cf-edges"], goal: "solved" },
     ],
-    lead: "코너 블럭 여덟을 3×3 처음 맞추기의 공식으로 먼저 맞추고, 엣지 블럭 열둘은 코너 블럭이 없는 가운데 층을 돌리는 공식으로 넣어요.",
+    lead: "코너 블럭은 처음 맞추기 공식으로, 엣지 블럭은 가운데 층을 돌리는 공식으로 맞춰요.",
     demo: {
       scramble: CORNERS_FIRST_SCRAMBLE,
       moves: cornersFirstDemoMoves(CORNERS_FIRST_SCRAMBLE),

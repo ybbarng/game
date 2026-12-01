@@ -23,6 +23,7 @@ import {
   stepMovesCf,
 } from "./corners-first-path";
 import { METHOD_COURSES } from "./courses";
+import { STUCK_CORNER_SETUP } from "./lessons-333";
 import {
   CF_PLACE_NONE,
   CF_TWIST_TWO,
@@ -187,6 +188,17 @@ describe("고르기 문제와 글이 말하는 조각 = 엔진", () => {
     const { st, s } = quiz("333-cf-corners", 2);
     expect(placedCorners(s)).toEqual(["UFR"]);
     expect(answer(st)).toBe("하나");
+  });
+
+  it("흰 코너 「다른 위 자리」 해 보기: 뺀 블럭의 제자리(쥔 뒤 앞-오른쪽 위)에 다른 흰 코너 블럭이 들어 있어 넣을 때 밀려난다", () => {
+    const s = stateOf(STUCK_CORNER_SETUP);
+    const held = play(s, "y' R' D' R D y D");
+    const ufr = [8, 20, 9].map((i) => faceColors(3, held)[i]);
+    expect(ufr).toContain(0);
+    // 쥔 앞-오른쪽 위 자리의 제자리 블럭은 흰-초록-빨강이 아니라 지금 자리 밑(앞-오른쪽 아래)에 있다
+    expect(
+      nextCornersFirstStep("corners", play(s, "y' R' D' R D"))?.caseId,
+    ).toBe("bottom-right");
   });
 
   it("「지금 쥔 그대로는 제자리 코너 블럭이 하나가 아니에요」 해 보기: 정말 하나가 아니고, 윗면을 돌리면 하나가 된다", () => {

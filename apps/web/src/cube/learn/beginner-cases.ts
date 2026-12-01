@@ -791,7 +791,7 @@ const CF_SHEETS = {
         alg: cfUp(`${KEYHOLE_FRONT} ${KEYHOLE_FRONT} ${KEYHOLE_BACK}`),
         caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
         action:
-          "그 자리를 위-왼쪽에 두고 L E' L'로 아래 층에 내린 뒤 아래 층 경우대로 넣어요.",
+          "그 자리를 위-왼쪽에 두고 L E' L'로 아래 층에 내려요. 빈자리를 다시 위-왼쪽에 쥐고 아래 층 경우대로 넣어요.",
       },
       {
         id: "align",
@@ -823,7 +823,7 @@ const CF_SHEETS = {
         alg: cfFlip(`${LAST_SLOT} E ${LAST_SLOT}`),
         caption: "위 층 다른 자리이거나 제자리에서 뒤집힘",
         action:
-          "그 자리를 위-오른쪽에 두고 한 번 쳐서 가운데 층에 꺼낸 뒤 가운데 층 경우대로 넣어요.",
+          "그 자리를 위-오른쪽에 두고 한 번 쳐서 가운데 층에 꺼내요. 빈자리를 다시 위-오른쪽에 쥐고 가운데 층 경우대로 넣어요.",
       },
     ],
   },
@@ -863,6 +863,12 @@ const CF_SHEETS = {
         caption: "제자리 없음, 대각선끼리 바뀜",
         action: "E2 M' E2 M'를 쳐요.",
       },
+      {
+        id: "done",
+        alg: cfSide(""),
+        caption: "센터 블럭과 엣지 블럭 넷이 다 제자리",
+        action: "뒤집기로 넘어가요.",
+      },
     ],
   },
   "beginner-cf-flip": {
@@ -881,6 +887,18 @@ const CF_SHEETS = {
         alg: cfSide(`F2 ${MID_FLIP} F2`),
         caption: "대각선 둘(x로 위-뒤·아래-앞에)",
         action: "F2, 뒤집기 공식, F2예요.",
+      },
+      {
+        id: "pair",
+        alg: cfSide(`${MID_FLIP} x2 ${MID_FLIP}`),
+        caption: "넷 다 뒤집힘",
+        action: "이웃한 둘씩 두 번 쳐요(둘째는 x2로 쥐고).",
+      },
+      {
+        id: "done",
+        alg: cfSide(""),
+        caption: "뒤집힌 것 없음",
+        action: "다 맞았어요.",
       },
     ],
   },
