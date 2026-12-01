@@ -25,10 +25,14 @@ const WHOLE_METHOD_LESSONS = new Set(["333-safe-turns"]);
 
 /**
  * 강의의 주인 해법 카드: 그 강의를 가르치는 카드 가운데 기본으로 보이는 첫째(2×2 처음 맞추기 강의는 처음 맞추기,
- * 오르테가는 그 강의의 강 하나만 쓴다). 카드가 없는 강의(블라인드, 6×6·7×7)는 없다
+ * 오르테가는 그 강의의 강 하나만 쓴다), 기본 카드가 없으면 접힌 카드. 카드가 없는 강의(블라인드, 6×6·7×7)는 없다
  */
 export function courseOwner(courseId: string): MapMethod | undefined {
-  return MAP_METHODS.find((m) => m.course === courseId && !m.extra);
+  // 접힌 카드(「더 보기」)만 있는 강의(코너 먼저)는 그 카드가 주인이다
+  return (
+    MAP_METHODS.find((m) => m.course === courseId && !m.extra) ??
+    MAP_METHODS.find((m) => m.course === courseId)
+  );
 }
 
 /** 해법 화면의 한 묶음: 이어진 단계(걸음) 줄과 그 아래 그 단계들을 배우는 강(강 차례) */

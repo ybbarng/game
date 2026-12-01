@@ -61,7 +61,10 @@ export const courseLabel = (course: Course): string =>
  * 해법이 아닌 강의(큐브의 기초)는 없다
  */
 export function courseMethod(course: Course): CourseMethod | undefined {
-  const card = MAP_METHODS.find((m) => m.course === course.id && !m.extra);
+  // 접힌 카드(「더 보기」)만 있는 해법(코너 먼저)은 그 카드를 쓴다
+  const card =
+    MAP_METHODS.find((m) => m.course === course.id && !m.extra) ??
+    MAP_METHODS.find((m) => m.course === course.id);
   const title = card?.title ?? NO_CARD[course.id];
   if (!title) return undefined;
   const name = sizedName(course, title);
