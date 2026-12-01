@@ -1648,6 +1648,7 @@ function MiniCube() {
       data-mini
       data-mini-build={MINI_BUILD}
       data-mini-n={n}
+      data-mini-cube-n={cubeN}
       data-scramble-show={show.running ? "on" : undefined}
       data-mini-practice={practice?.stage.id}
       data-mini-practice-mode={practice?.mode}
