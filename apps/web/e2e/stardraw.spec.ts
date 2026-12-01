@@ -1605,6 +1605,9 @@ test(
     // 서명 칸(「(인)」 자리)에 빛나는 지문 자리(11-70). 서명 칸 안에 들어 있다
     const seal = form.getByRole("button", { name: "서명 칸에 지문으로 서명" });
     await expect(seal).toBeVisible();
+    // 지문 자리는 신청서가 올라온 뒤 아래에서 6px 떠오르며 나타난다(sd-finger-in). 떠오르는 중에 재면 칸 밖으로
+    // 1px쯤 나와 가끔 실패했다(2026-12-02 이 맥, 588.46 > 587.5). 떠오름이 끝난 자리를 잰다
+    await animationsDone(seal);
     const sealBox = await seal.boundingBox();
     const cellBox = await form
       .locator("td:has([data-register-seal])")
