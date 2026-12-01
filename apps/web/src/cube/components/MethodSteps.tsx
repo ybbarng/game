@@ -90,7 +90,8 @@ function GroupHead({
   ctx: MapCtx;
   loops: (e: MapEdge) => ReactNode[];
 }) {
-  // 걸음 이름이 아래 강 이름 가운데 하나와 같으면 다시 쓰지 않는다(ZZ 「EO라인」)
+  // 걸음 이름이 아래 강 이름 가운데 하나와 같으면 다시 쓰지 않는다(ZZ 「EO라인」). 큰 큐브 「3×3 맞추기」 펼치기 단추는
+  // 이름이 단추 글이라 강 이름과 같아도 남긴다(5×5 강 「3×3 맞추기」, docs/47 16-45)
   const titles = new Set(g.lessons.map((id) => findLesson(id)?.lesson.title));
   return (
     <div className="flex flex-col gap-1 px-2 py-1">
@@ -101,7 +102,7 @@ function GroupHead({
             <>
               <StepCube e={e} m={m} ctx={ctx} px={32} />
               <span className="flex min-w-0 flex-col">
-                {!titles.has(e.title) && (
+                {(e.jump || !titles.has(e.title)) && (
                   <span
                     className="font-medium text-white/80 text-xs"
                     data-step-name

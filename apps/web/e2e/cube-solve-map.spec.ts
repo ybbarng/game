@@ -196,6 +196,14 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-step-group="petrus-f2l"] [data-lesson]'),
   ).toHaveAttribute("href", "/cube/learn?lesson=petrus-f2l-finish");
+  // 5×5 「3×3 맞추기」도 그 강으로(2026-12-02), 펼치기 단추는 강 이름과 같아도 제 이름을 단다
+  await page.goto("/cube/methods?method=555-reduction");
+  await expect(
+    page.locator('[data-step-group="555-reduction:333"] [data-lesson]'),
+  ).toHaveAttribute("href", "/cube/learn?lesson=555-as-333");
+  await expect(
+    page.locator('[data-step-jump="555-reduction:333"] [data-step-name]'),
+  ).toHaveText("3×3 맞추기");
   await page.goto("/cube/methods?method=zz-coll");
   await expect(
     page.locator('[data-step-group="coll"] [data-edge="coll"]'),
