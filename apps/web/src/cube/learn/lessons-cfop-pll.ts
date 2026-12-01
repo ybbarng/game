@@ -9,8 +9,11 @@
 // 시험 `cfop-pll-lessons.test.ts`가 엔진으로 본다: 시연 상황에서 공식이 마지막 층을 맞추는지, 덩어리를 이으면 공식인지,
 // 덩어리 글의 「아래 두 층이 흐트러져요·돌아와요」, 쥐는 기준 고리가 헤드라이트·윗줄 셋 조각인지, 해 보기가 쥐는 법을 한 번
 // 써야 하는지, 묶음 강을 합치면 PLL 21이 한 번씩인지.
+
+import { obj, subj } from "@/lib/josa";
 import { LL_CASES, type LlCase, type LlLessonKey } from "./full-ll-picks";
 import { llGroup, llGroupSetup } from "./ll-groups";
+
 import { invertAlg } from "./notation";
 import type { AlgChunk, Lesson, LessonStep, SheetName } from "./types";
 
@@ -290,16 +293,15 @@ export const tryAlg = (c: LlCase): string =>
 
 function tryBody(c: LlCase): string {
   const name = permName(c.id);
-  if (anyGrip(c)) return `${name}를 한 번 쳐 보세요.`;
+  if (anyGrip(c)) return `${obj(name)} 한 번 쳐 보세요.`;
   const m = c.grip.match(
     /^(헤드라이트|윗줄 셋이 같은 색인 옆면)[을를] (앞|뒤|왼쪽|오른쪽)에 두고/,
   );
   if (m) {
     const [, what, side] = m as unknown as [string, string, string];
-    const subject = what === "헤드라이트" ? "헤드라이트가" : `${what}이`;
-    return `${subject} ${AFTER_U[side]}에 있어요. U'로 ${side}에 옮겨 쥐고 ${name}를 쳐 보세요.`;
+    return `${subj(what)} ${AFTER_U[side]}에 있어요. U'로 ${side}에 옮겨 쥐고 ${obj(name)} 쳐 보세요.`;
   }
-  return `윗면이 한 번 돌아가 있어요. U'로 앞 쪽 그림처럼 쥐고 ${name}를 쳐 보세요.`;
+  return `윗면이 한 번 돌아가 있어요. U'로 앞 쪽 그림처럼 쥐고 ${obj(name)} 쳐 보세요.`;
 }
 
 /** 경우 하나의 두 쪽: 시연(알아보는 법 → 쥐는 법 → 공식 짜임과 덩어리) → 한 번 돌려 둔 상황 해 보기 */
