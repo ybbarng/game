@@ -344,19 +344,23 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
 
   // 루: CMLL 둘·LSE 셋도 묶음마다 강 하나
   await page.goto("/cube/methods?method=roux");
-  expect((await screenLessons(page)).groups).toEqual([
+  const roux = await screenLessons(page);
+  expect(roux.groups).toEqual([
     ["roux-fb", ["roux-fb"]],
     ["roux-sb", ["roux-sb"]],
     ["roux-co roux-cp", ["roux-cmll"]],
     ["lse-eo lse-ulur lse-ep", ["roux-lse"]],
   ]);
+  // 루·ZZ·야우도 「처음부터 끝까지」가 맨 뒤(2026-12-02, docs/47 16-48)
+  expect(roux.tail).toEqual(["roux-finale"]);
 
   // 걸음 하나에 강 여럿: ZZ EO라인 아래 강 차례대로 둘
   await page.goto("/cube/methods?method=zz");
-  expect((await screenLessons(page)).groups[0]).toEqual([
-    "eoline",
-    ["zz-eo", "zz-eoline"],
-  ]);
+  const zz = await screenLessons(page);
+  expect(zz.groups[0]).toEqual(["eoline", ["zz-eo", "zz-eoline"]]);
+  expect(zz.tail).toEqual(["zz-finale"]);
+  await page.goto("/cube/methods?method=444-yau");
+  expect((await screenLessons(page)).tail).toEqual(["444-yau-finale"]);
 
   // 페트루스 F2L 마무리는 걸음 하나에 강 하나(2026-12-02)
   await page.goto("/cube/methods?method=petrus");
