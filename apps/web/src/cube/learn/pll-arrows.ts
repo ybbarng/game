@@ -140,16 +140,100 @@ export function turnSlot(k: number, turn: string): number {
   return to;
 }
 
-/** 화살표 묶음을 그리기 좋게: 맞바꾸는 두 칸은 한 줄(양쪽 머리), 셋 넘게 도는 것은 한쪽 머리 줄 여럿 */
-export function arrowLines(
-  arrows: readonly PllArrow[],
-): { a: number; b: number; both: boolean }[] {
-  const lines: { a: number; b: number; both: boolean }[] = [];
+/**
+ * 그릴 줄 하나. `piece`는 옮기는 조각 종류(코너 칸 0·2·6·8, 엣지 칸 1·3·5·7): 그림이 종류마다 다른 꼴로 그린다.
+ * `bend`는 줄을 휘는 쪽: 진행 방향 왼쪽(+1)·오른쪽(−1)·곧게(0). 셋 넘게 도는 고리에서 평면도 가운데를 지나는 줄만
+ * 그 고리 가운데에서 바깥으로 휘어, G퍼뮤처럼 코너 셋·엣지 셋이 함께 돌 때 두 고리의 줄이 가운데 한 점에서 만나지 않는다
+ */
+export interface ArrowLine {
+  a: number;
+  b: number;
+  both: boolean;
+  piece: "corner" | "edge";
+  bend: -1 | 0 | 1;
+}
+
+/** 휜 줄의 굽기: 2차 곡선 조절점을 줄 가운데에서 줄 길이의 이만큼 옆으로 */
+export const ARROW_BEND = 0.22;
+
+/** 줄의 2차 곡선 조절점(칸 단위, 왼쪽 위 칸 가운데가 (0,0)). 곧은 줄은 가운데 점 */
+export function arrowControl(l: ArrowLine): { x: number; y: number } {
+  const pa = gridOf(l.a);
+  const pb = gridOf(l.b);
+  // 진행 방향 (dx, dy)의 왼쪽은 (dy, −dx)
+  return {
+    x: (pa.x + pb.x) / 2 + (pb.y - pa.y) * l.bend * ARROW_BEND,
+    y: (pa.y + pb.y) / 2 - (pb.x - pa.x) * l.bend * ARROW_BEND,
+  };
+}
+
+const CORNER_SLOTS = new Set([0, 2, 6, 8]);
+/** 윗면 칸 k의 칸 단위 자리(왼쪽 위 칸 가운데가 (0,0)) */
+export const gridOf = (k: number) => ({ x: k % 3, y: Math.floor(k / 3) });
+
+/** 칸 k가 든 고리의 칸들(from → to를 따라간 차례) */
+function cycleOf(arrows: readonly PllArrow[], k: number): number[] {
+  const next = new Map(arrows.map((a) => [a.from, a.to]));
+  const out = [k];
+  let at = next.get(k);
+  while (at !== undefined && at !== k && out.length <= 8) {
+    out.push(at);
+    at = next.get(at);
+  }
+  return out;
+}
+
+/** 줄 a → b를 고리 가운데에서 바깥으로 휘는 쪽(왼쪽 +1·오른쪽 −1) */
+function outwardBend(a: number, b: number, cycle: readonly number[]): -1 | 1 {
+  const pa = gridOf(a);
+  const pb = gridOf(b);
+  const c = cycle
+    .map(gridOf)
+    .reduce(
+      (s, p) => ({ x: s.x + p.x / cycle.length, y: s.y + p.y / cycle.length }),
+      {
+        x: 0,
+        y: 0,
+      },
+    );
+  // 진행 방향 (dx, dy)의 왼쪽은 (dy, −dx)(칸 그림은 y가 아래로 는다)
+  const nx = pb.y - pa.y;
+  const ny = -(pb.x - pa.x);
+  const mx = (pa.x + pb.x) / 2 - c.x;
+  const my = (pa.y + pb.y) / 2 - c.y;
+  return nx * mx + ny * my < 0 ? -1 : 1;
+}
+
+/** 줄 a → b가 평면도 가운데(칸 (1,1))를 지나나 */
+export function crossesMiddle(a: number, b: number): boolean {
+  const pa = gridOf(a);
+  const pb = gridOf(b);
+  return pa.x + pb.x === 2 && pa.y + pb.y === 2;
+}
+
+/**
+ * 화살표 묶음을 그리기 좋게: 맞바꾸는 두 칸은 곧은 한 줄(양쪽 머리), 셋 넘게 도는 것은 한쪽 머리 줄 여럿. 셋 넘게 도는
+ * 고리의 줄 가운데 평면도 가운데를 지나는 줄만 고리 바깥으로 휜다(가장자리 줄은 곧게 두어 옆면 줄로 넘어가지 않게).
+ * 줄마다 옮기는 조각 종류를 붙인다
+ */
+export function arrowLines(arrows: readonly PllArrow[]): ArrowLine[] {
+  const lines: ArrowLine[] = [];
   for (const x of arrows) {
+    const piece = CORNER_SLOTS.has(x.from) ? "corner" : "edge";
     const swap = arrows.some((y) => y.from === x.to && y.to === x.from);
     if (swap) {
-      if (x.from < x.to) lines.push({ a: x.from, b: x.to, both: true });
-    } else lines.push({ a: x.from, b: x.to, both: false });
+      if (x.from < x.to)
+        lines.push({ a: x.from, b: x.to, both: true, piece, bend: 0 });
+    } else
+      lines.push({
+        a: x.from,
+        b: x.to,
+        both: false,
+        piece,
+        bend: crossesMiddle(x.from, x.to)
+          ? outwardBend(x.from, x.to, cycleOf(arrows, x.from))
+          : 0,
+      });
   }
   return lines;
 }

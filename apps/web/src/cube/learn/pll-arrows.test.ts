@@ -10,7 +10,11 @@ import { describe, expect, it } from "vitest";
 import { PLL_CASES } from "./algs-pll";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
 import {
+  type ArrowLine,
+  arrowControl,
   arrowLines,
+  crossesMiddle,
+  gridOf,
   type PllArrow,
   pllArrows,
   slotCenters,
@@ -118,6 +122,78 @@ describe("PLL 화살표", () => {
     const ul = arrowLines(pllArrows(shown(ua)));
     expect(ul).toHaveLength(3);
     expect(ul.every((l) => !l.both)).toBe(true);
+  });
+
+  it("줄마다 옮기는 조각 종류가 붙는다: T퍼뮤는 코너 한 줄·엣지 한 줄, G퍼뮤는 코너 셋·엣지 셋", () => {
+    const kinds = (id: string) =>
+      arrowLines(pllArrows(shown(PLLS.find((c) => c.id === id) as LlCase)))
+        .map((l) => l.piece)
+        .sort();
+    expect(kinds("pll-t")).toEqual(["corner", "edge"]);
+    for (const id of ["pll-ga", "pll-gb", "pll-gc", "pll-gd"])
+      expect(kinds(id), id).toEqual([
+        "corner",
+        "corner",
+        "corner",
+        "edge",
+        "edge",
+        "edge",
+      ]);
+  });
+
+  /** 줄의 가운데 점(2차 곡선의 t = 1/2)이 평면도 가운데 칸 (1,1)에서 떨어진 거리 */
+  const middleGap = (l: ArrowLine) => {
+    const a = gridOf(l.a);
+    const b = gridOf(l.b);
+    const k = arrowControl(l);
+    const x = (a.x + 2 * k.x + b.x) / 4;
+    const y = (a.y + 2 * k.y + b.y) / 4;
+    return Math.hypot(x - 1, y - 1);
+  };
+
+  it("맞바꾸는 줄과 가장자리 줄은 곧고, 셋이 도는 고리에서 가운데를 지나는 줄만 고리 바깥으로 휜다", () => {
+    let bent = 0;
+    for (const c of PLLS) {
+      const arrows = pllArrows(shown(c));
+      for (const l of arrowLines(arrows)) {
+        if (l.both || !crossesMiddle(l.a, l.b)) {
+          expect(l.bend, `${c.id} ${l.a}→${l.b}`).toBe(0);
+          continue;
+        }
+        bent++;
+        const ring = [l.a];
+        let at = l.b;
+        while (at !== l.a) {
+          ring.push(at);
+          at = arrows.find((x) => x.from === at)?.to as number;
+        }
+        const cx = ring.reduce((s, k) => s + gridOf(k).x, 0) / ring.length;
+        const cy = ring.reduce((s, k) => s + gridOf(k).y, 0) / ring.length;
+        const k = arrowControl(l);
+        // 조절점이 고리 가운데에서 가운데 칸 (1,1)보다 멀다 = 바깥으로 휨
+        expect(
+          Math.hypot(k.x - cx, k.y - cy),
+          `${c.id} ${l.a}→${l.b}`,
+        ).toBeGreaterThan(Math.hypot(1 - cx, 1 - cy));
+      }
+    }
+    // Ua·Ub·Aa·Ab 한 줄씩, G 넷 두 줄씩
+    expect(bent).toBe(12);
+  });
+
+  it("G퍼뮤 넷은 가운데 칸 가까이(칸 너비의 0.2 안)를 지나는 줄이 없다(코너 줄과 엣지 줄이 가운데 한 점에서 겹치지 않는다)", () => {
+    for (const id of ["pll-ga", "pll-gb", "pll-gc", "pll-gd"]) {
+      const lines = arrowLines(
+        pllArrows(shown(PLLS.find((c) => c.id === id) as LlCase)),
+      );
+      // 휘기 전에는 두 줄이 가운데를 지났다
+      expect(
+        lines.filter((l) => crossesMiddle(l.a, l.b)),
+        id,
+      ).toHaveLength(2);
+      for (const l of lines)
+        expect(middleGap(l), `${id} ${l.a}→${l.b}`).toBeGreaterThan(0.2);
+    }
   });
 
   it("다 맞은 윗층, 윗면만 돌린 윗층, 윗면이 덜 맞은 상태는 화살표가 없다", () => {

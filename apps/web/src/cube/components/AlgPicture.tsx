@@ -8,7 +8,12 @@ import {
 } from "../bridge";
 import { ALG_SETS } from "../learn/alg-sets";
 import { maskFor } from "../learn/judge";
-import { arrowLines, type PllArrow } from "../learn/pll-arrows";
+import {
+  arrowControl,
+  arrowLines,
+  gridOf,
+  type PllArrow,
+} from "../learn/pll-arrows";
 import type { AlgSet, MaskName } from "../learn/types";
 import { hexColor } from "../settings";
 import { MARK_COLOR, type MarkTone } from "../view/types";
@@ -222,37 +227,49 @@ function ArrowLayer({
   at: (k: number) => { x: number; y: number };
 }) {
   const inset = 2.2;
+  const unit = (x: number, y: number) => {
+    const d = Math.hypot(x, y);
+    return { x: x / d, y: y / d };
+  };
   return (
     <g data-pll-arrows={arrows.length} pointerEvents="none">
       {arrowLines(arrows).map((l) => {
         const a = at(l.a);
         const b = at(l.b);
         const d = Math.hypot(b.x - a.x, b.y - a.y);
-        const ux = (b.x - a.x) / d;
-        const uy = (b.y - a.y) / d;
-        // 셋 넘게 도는 고리는 줄마다 진행 방향 오른쪽으로 조금 비켜, 한 칸에서 들어오는 머리와 나가는 꼬리가 겹쳐
-        // 양쪽 머리처럼 보이지 않게 한다
-        const side = l.both ? 0 : 1;
-        const px = -uy * side;
-        const py = ux * side;
-        const s = {
-          x: a.x + ux * inset + px,
-          y: a.y + uy * inset + py,
+        // 셋 넘게 도는 고리는 고리 바깥으로 휜다(`bend`, 진행 방향 왼쪽은 (uy, −ux)). 한 칸에서 들어오는 머리와 나가는
+        // 꼬리가 다른 방향이 되고, G퍼뮤의 코너 셋·엣지 셋 줄이 가운데에서 덜 겹친다
+        const ga = gridOf(l.a);
+        const gb = gridOf(l.b);
+        const scale = d / Math.hypot(gb.x - ga.x, gb.y - ga.y);
+        const gc = arrowControl(l);
+        const ctrl = {
+          x: a.x + (gc.x - ga.x) * scale,
+          y: a.y + (gc.y - ga.y) * scale,
         };
-        const e = { x: b.x - ux * inset + px, y: b.y - uy * inset + py };
+        const t0 = unit(ctrl.x - a.x, ctrl.y - a.y);
+        const t1 = unit(b.x - ctrl.x, b.y - ctrl.y);
+        const s = { x: a.x + t0.x * inset, y: a.y + t0.y * inset };
+        const e = { x: b.x - t1.x * inset, y: b.y - t1.y * inset };
         // 줄은 머리 밑동까지만(끝이 뾰족하게 보이게)
-        const lineEnd = { x: e.x - ux * 2, y: e.y - uy * 2 };
-        const lineStart = l.both ? { x: s.x + ux * 2, y: s.y + uy * 2 } : s;
-        const heads = [head(e, ux, uy)];
-        if (l.both) heads.push(head(s, -ux, -uy));
+        const lineEnd = { x: e.x - t1.x * 2, y: e.y - t1.y * 2 };
+        const lineStart = l.both ? { x: s.x + t0.x * 2, y: s.y + t0.y * 2 } : s;
+        const heads = [head(e, t1.x, t1.y)];
+        if (l.both) heads.push(head(s, -t0.x, -t0.y));
+        const path = `M${lineStart.x},${lineStart.y} Q${ctrl.x},${ctrl.y} ${lineEnd.x},${lineEnd.y}`;
+        // 코너는 흰 테에 검은 줄, 엣지는 검은 테에 흰 줄(조각 종류가 한눈에 갈리게)
+        const [halo, ink] =
+          l.piece === "corner" ? ["#fff", "#111"] : ["#111", "#fff"];
         return (
-          <g key={`${l.a}-${l.b}`} data-pll-arrow={`${l.a}-${l.b}`}>
-            <line
-              x1={lineStart.x}
-              y1={lineStart.y}
-              x2={lineEnd.x}
-              y2={lineEnd.y}
-              stroke="#fff"
+          <g
+            key={`${l.a}-${l.b}`}
+            data-pll-arrow={`${l.a}-${l.b}`}
+            data-pll-arrow-piece={l.piece}
+          >
+            <path
+              d={path}
+              fill="none"
+              stroke={halo}
               strokeWidth={1.9}
               strokeLinecap="round"
             />
@@ -260,23 +277,21 @@ function ArrowLayer({
               <polygon
                 key={p}
                 points={p}
-                fill="#fff"
-                stroke="#fff"
+                fill={halo}
+                stroke={halo}
                 strokeWidth={0.9}
                 strokeLinejoin="round"
               />
             ))}
-            <line
-              x1={lineStart.x}
-              y1={lineStart.y}
-              x2={lineEnd.x}
-              y2={lineEnd.y}
-              stroke="#111"
+            <path
+              d={path}
+              fill="none"
+              stroke={ink}
               strokeWidth={0.9}
               strokeLinecap="round"
             />
             {heads.map((p) => (
-              <polygon key={`b${p}`} points={p} fill="#111" />
+              <polygon key={`b${p}`} points={p} fill={ink} />
             ))}
           </g>
         );
