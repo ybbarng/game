@@ -14,7 +14,7 @@
 - 엔진 상태가 스티커 방향(`twist`)을 처음부터 들고 다닌다(docs/47 2-1).
 - 맞춤 판정에 `orientCenters` 선택이 있다(`packages/cube-engine/src/state.ts` 67줄).
 - 큐브의 수학 카드가 그림 큐브 경우의 수 「4⁶÷2배」를 이미 다룬다(docs/47 0절).
-- 없는 것: 무작위 상태가 센터 `twist`를 늘 0으로 둔다(`random.ts` 285줄). 그래서 그림 큐브 섞기는 아직 안 된다.
+- 2026-12-01 더함: 그림 큐브 무작위 상태·섞기 글·가운데 공식, Rust 코어와 공통 자료(6-3).
 
 ## 3. 할 일(차례대로)
 
@@ -54,6 +54,11 @@
 - 그림 3×3에 티어를 따로 둘지, 기록만 둘지.
 - 대결·컴퓨터 대결까지 넣을지, 혼자 맞추기와 배우기만 할지.
 
+## 4-1. 정한 것(2026-12-01 HQ 전달)
+
+- 처음 범위는 3×3만. 티어는 두지 않고 기록만(5단계). 대결은 혼자 맞추기·배우기 뒤.
+- 무늬는 사용자가 시안을 보고 고른다(6-4).
+
 ## 5. 크기와 끝 기준
 
 - 대략 크기: 서브에이전트 네다섯 번(엔진·코어, 그리기·네이티브, 종류·기록, 배우기·지도, 컴퓨터·대결).
@@ -62,3 +67,56 @@
   - 배우기 단원과 지도 걸음이 있다.
   - 웹과 Cubie 앱이 같은 그림을 그린다.
   - 위 시험(웹·코어 같은 값, 판정, 짝 조건)이 있다.
+
+## 6. 자료 확인과 엔진(2026-12-01, 3절 1·2단계)
+
+### 6-1. 짝 조건
+
+다 맞은 모습에서 가운데가 돌아간 양의 합은 늘 180°의 배수다. 그래서 가운데 하나만 90° 돈 모양은 생기지 않고, 90° 돈 가운데는 늘 짝수 개다. 더 일반적으로는 「가운데 돌아간 90° 횟수 합의 홀짝 = 꼭짓점 순열의 홀짝」이다. 가운데 방향 가짓수는 4⁶÷2 = 2048이다.
+
+- Wikipedia 「Rubik's Cube」: 「an even permutation of the corners implies an even number of quarter turns of centres」, 4⁶/2 (2,048).
+- Jaap Scherphuis 「Rubik's Cube 3x3x3」(https://www.jaapsch.net/puzzles/cube3.htm) 해법 1의 8단계: 「the number of quarter turns of the centres must have the same parity as the permutation of the corners」.
+- Ruwix 「Rubik's Cube Sticker Mods And Picture Cubes」(https://ruwix.com/twisty-puzzles/rubiks-cube-sticker-mods-and-picture-cubes-orient-center/): 가운데 하나만 어긋날 수는 없다.
+- 엔진 확인: 면 돌리기만이 아니라 큐브 돌리기·가운데 층 돌리기(M·E·S)를 섞어도 자리 기준으로 읽은 가운데 값과 꼭짓점 순열 홀짝이 맞는다(무작위 수 30개짜리 300판을 한 번 재 봄, 시험은 `packages/cube-engine/src/random.test.ts` 「그림 큐브」 다섯 가지).
+
+### 6-2. 가운데를 고치는 공식
+
+모두 맞춘 큐브에 두면 조각은 제자리이고 가운데만 돈다는 것을 엔진으로 확인했다(`packages/cube-scramble/src/picture.test.ts`). 「시계」는 그 면을 바깥에서 볼 때다.
+
+| 공식 | 하는 일 | 출처 |
+|---|---|---|
+| `R L' F B' U D' R' U' D F' B R' L U` | U 시계 90°, R 반시계 90° | Jaap |
+| `R L' F B' U D' R2 U' D F' B R' L U2` | U·R 180° | Jaap |
+| `R L' F B' U D' R U' D F' B R' L U'` | U 반시계, R 시계 | Jaap |
+| `R L' F2 B2 R L' U R L' F2 B2 R L' D'` | U 시계, D 반시계 | Jaap |
+| `R L' F2 B2 R L' U2 R L' F2 B2 R L' D2` | U·D 180° | Jaap |
+| `R L' F2 B2 R L' U' R L' F2 B2 R L' D` | U 반시계, D 시계 | Jaap |
+| `R L U2 R' L' U R L U2 R' L' U` | U 180° | Jaap |
+| `(M' U M U') ×5` | F 시계, U 반시계 | Ruwix |
+| `(M' U' M U) ×5` | F 반시계, U 시계 | Ruwix |
+| `(R U R' U) ×5` | U 180° | Ruwix |
+| `(R U R' U' R' F R2 U' R' U' R U R' F') ×2`(T 퍼뮤 두 번) | U 180° | Ruwix |
+
+Jaap 공식의 일반 꼴은 `R L' F B' U D' R{x} U' D F' B R' L U{y}`(U 가운데 y, R 가운데 x만큼 시계 방향, x + y는 4의 배수)와 `R L' F2 B2 R L' U{y} R L' F2 B2 R L' D{x}`(같은 조건)다.
+
+### 6-3. 엔진·코어
+
+- 엔진의 가운데 값(`state.twist`, `centerTwists`)은 반시계 90° 횟수다. 면을 시계 방향으로 한 번 돌리면 그 면 가운데 값은 3이 된다.
+- `randomCubeState(3, 씨앗, { orientCenters: true })`: 조각을 다 놓은 뒤 가운데 여섯의 방향을 뽑는다. 다섯은 자유, 마지막은 짝 조건에 맞춘다. 조각 자리·방향은 같은 씨앗의 일반 무작위 상태와 같다. 판정은 `isPictureSolvable`(3×3만).
+- 섞기 `scramblePicture333(씨앗)`(`packages/cube-scramble`, `official: false`): 같은 씨앗의 3×3 섞기(조각 무작위 상태 → 해법기 해의 거꾸로) 앞에, 같은 난수로 뽑은 가운데 방향(합이 짝수)의 공식(`centerTwistAlgorithm`)을 붙이고 이어지는 같은 축 수를 합친다. 가운데만 도는 공식은 면 돌리기와 차례를 바꿔도 결과가 같아, 조각은 3×3 섞기와 같고 가운데 방향은 고르게 무작위다.
+- `centerTwistAlgorithm`: 90° 홀수인 면을 차례로 둘씩 짝지어 Jaap 두 면 공식으로 앞 면을 맞추고(뒤 면엔 짝수가 남음), 180°가 남은 면을 둘씩 두 면 공식으로, 하나 남으면 한 면 180° 공식. 다른 면은 큐브를 통째로 돌린 것처럼 면 글자만 바꾼다. 2048가지 모두 시험한다. 줄인 공식 길이는 평균 38수, 가장 긴 것 66수. 그래서 그림 섞기 글은 평균 59수(씨앗 200개에서 가장 긴 것 77수)로 일반 3×3 섞기(21수 이하)보다 길다.
+- 판정은 이미 있던 `isSolved(…, { orientCenters: true })`(코어 `is_solved_with`).
+- Rust 코어 `native/cube-core/src/picture.rs`가 같은 공식·섞기 글을 낸다. 공통 자료 `fixtures/picture.json`(가운데 방향 72가지 → 공식, 씨앗 14개 → 섞기 글, 일반·그림 판정 6가지), 사이트 `core-fixtures-picture.test.ts`, 코어 `tests/fixtures.rs` 「그림 큐브」.
+- 조각만 1수 안에 맞는 상태를 다시 뽑는 3×3 섞기 규칙을 그대로 써서, 조각은 다 맞고 가운데만 돈 상태는 섞기로 나오지 않는다(조각 상태 약 4.3×10¹⁹가지 가운데 19가지라 무시할 만하다).
+
+### 6-4. 흔한 무늬와 시안
+
+자료에 나온 갈래:
+
+- 화살표: Shepherd's Cube는 흰 스티커 모든 칸에 검은 화살표, 맞으면 한 면 아홉 화살표가 같은 쪽을 본다(Ruwix).
+- 숫자: 스도쿠 큐브는 면마다 1~9, 숫자가 모두 같은 쪽을 봐야 한다(Ruwix).
+- 슈퍼큐브 표시: 가운데 칸에 이웃 면 색 표시 넷(Wikipedia). 스티커마다 다른 표시를 붙인 「Pochmann 슈퍼큐브」도 있다(Ruwix).
+- 그림: 면마다 그림 한 장이 아홉 칸에 걸치거나(Wikipedia), 지구 그림처럼 면이 이어진 그림, 회사 로고(Ruwix). 루오슈 마방진·카드 무늬처럼 모든 칸에 표시가 있는 것도 있다(Wikipedia).
+- 확인 안 함: 판매 중인 개별 제품(TheCubicle 「super cube 3x3」·「chinese mahjong cube」·스도쿠 큐브 등)은 검색 결과 제목만 보았고 생김새는 열어 보지 않았다. speedsolving 위키는 자동 읽기를 막아(403) 보지 못했다.
+
+시안 넷(가운데 칸 화살표, 슈퍼큐브 표시, 숫자 1~9, 면마다 그림 한 장)은 사이트 거울 판 계산(`apps/web/src/cube/view/mirror.ts`)으로 같은 각도에서 그린 그림으로 사용자에게 보였다(git 밖, 2026-12-01). 거울 판은 거울상이라 숫자·글자는 좌우가 뒤집혀 보인다. 면마다 그림의 그림 여섯은 시안용으로 지은 것이라, 고르면 실제 그림을 다시 정한다.

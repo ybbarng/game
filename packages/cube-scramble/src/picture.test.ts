@@ -53,6 +53,23 @@ describe("가운데 돌리기 공식(Jaap 해법 8단계)", () => {
     ]);
   });
 
+  it("Ruwix 자료의 공식 넷도 적힌 대로 가운데만 돌린다(docs/55 6절)", () => {
+    const times = (alg: string, k: number) => Array(k).fill(alg).join(" ");
+    const cases: [string, number[]][] = [
+      [times("M' U M U'", 5), [3, 0, 1, 0, 0, 0]],
+      [times("M' U' M U", 5), [1, 0, 3, 0, 0, 0]],
+      [times("R U R' U", 5), [2, 0, 0, 0, 0, 0]],
+      [times("R U R' U' R' F R2 U' R' U' R U R' F'", 2), [2, 0, 0, 0, 0, 0]],
+    ];
+    for (const [alg, want] of cases) {
+      expect([alg, isSolved(3, run(alg)), clockwise(alg)]).toEqual([
+        alg,
+        true,
+        want,
+      ]);
+    }
+  });
+
   it("합이 180°의 배수인 2048가지 방향 모두를, 조각은 제자리에 둔 채 그대로 만든다", () => {
     const wrong: string[] = [];
     for (const t of EVEN_PATTERNS) {
