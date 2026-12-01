@@ -292,6 +292,88 @@ describe("COLL 알아보는 법", () => {
   });
 });
 
+describe("COLL 알아보는 법: 첫 쪽의 가르는 차례(T·U·파이·H)", () => {
+  /** 쥔 모양의 스티커 견주기 도우미 */
+  const view = (s: PuzzleState) => {
+    const col = faceColors(n, s);
+    const at = (e: End) => {
+      const [f, i] = END_AT[e];
+      return col[f * 9 + i] as number;
+    };
+    return {
+      eq: (a: End, b: End) => at(a) === at(b),
+      opp: (a: End, b: End) => OPP[at(a)] === at(b),
+    };
+  };
+  // 강 첫 쪽 글의 차례를 그대로 옮긴 것(번호는 「○○ 모양 n」)
+  const TREES: Record<string, (s: PuzzleState) => number> = {
+    "coll-t": (s) => {
+      const v = view(s);
+      const r = v.eq("오앞", "오뒤");
+      const l = v.eq("왼뒤", "왼앞");
+      if (r && l) return 3;
+      if (r) return 2;
+      if (l) return 4;
+      if (v.eq("앞오", "뒤오")) return 5;
+      if (v.eq("앞오", "왼앞")) return 6;
+      return 1;
+    },
+    "coll-u": (s) => {
+      const v = view(s);
+      if (v.eq("앞왼", "앞오")) return v.eq("오뒤", "왼뒤") ? 4 : 5;
+      const left = v.eq("앞왼", "왼뒤");
+      const right = v.eq("앞오", "오뒤");
+      if (left && right) return 3;
+      if (left) return 1;
+      if (right) return 2;
+      return 6;
+    },
+    "coll-pi": (s) => {
+      const v = view(s);
+      if (v.eq("오앞", "오뒤")) return v.eq("앞왼", "뒤왼") ? 2 : 3;
+      if (v.eq("앞왼", "뒤왼")) return 1;
+      const a = v.eq("앞왼", "오뒤");
+      const b = v.eq("오앞", "뒤왼");
+      if (a && b) return 4;
+      return a ? 5 : 6;
+    },
+    "coll-h": (s) => {
+      const v = view(s);
+      const r = v.eq("오앞", "오뒤");
+      const l = v.eq("왼뒤", "왼앞");
+      if (r && l) return 2;
+      if (r || l) return 3;
+      return v.eq("오앞", "왼앞") && v.eq("오뒤", "왼뒤") ? 1 : 4;
+    },
+  };
+
+  it("모양대로 쥔 열람 표 모양에서 첫 쪽의 차례를 따라가면 그 경우의 번호가 나온다", () => {
+    for (const [key, tree] of Object.entries(TREES))
+      for (const c of COLL_PICKS.filter((x) => x.lesson === key))
+        expect(
+          `${c.name.split(" ").slice(0, -1).join(" ")} ${tree(shown(c))}`,
+          c.id,
+        ).toBe(c.name);
+  });
+
+  it("U 모양 5는 두 옆면 모두 양 끝이 맞은편 색이고, H 모양 4는 한 쌍만 같은 색이고 다른 쌍은 맞은편 색이다(글의 괄호 풀이)", () => {
+    const u5 = view(
+      shown(COLL_PICKS.find((c) => c.name === "U 모양 5") as CollPick),
+    );
+    expect([u5.opp("오앞", "오뒤"), u5.opp("왼뒤", "왼앞")]).toEqual([
+      true,
+      true,
+    ]);
+    const h4 = view(
+      shown(COLL_PICKS.find((c) => c.name === "H 모양 4") as CollPick),
+    );
+    expect([h4.eq("오뒤", "왼뒤"), h4.opp("오앞", "왼앞")]).toEqual([
+      true,
+      true,
+    ]);
+  });
+});
+
 describe("COLL 강: 짜임", () => {
   it("ZZ 강의에서 「마지막 층」 바로 뒤에 첫 강, 모양 강 일곱, 「COLL 42 한 번에 알아보기」가 온다", () => {
     const ids = ZZ.lessons.map((l) => l.id);
