@@ -634,7 +634,7 @@ function MiniCube() {
 
   const clock = useMemo(() => new FocusClock(realClock, false), []);
   /**
-   * 공식 연습(docs/47 16-11·16-42). 연습하는 동안은 큐브가 그 크기 연습 문제를 보이고, 맞추던 판(`SolveSession`)은 그대로 두되
+   * 공식 연습(docs/47 16-11·16-43). 연습하는 동안은 큐브가 그 크기 연습 문제를 보이고, 맞추던 판(`SolveSession`)은 그대로 두되
    * 그 시계는 멈춘다(연습 시간이 맞추기 기록에 섞이지 않게). 연습 시간은 따로 포커스 시계로 잰다
    */
   const [practice, setPracticeState] = useState<PracticeSession | null>(null);

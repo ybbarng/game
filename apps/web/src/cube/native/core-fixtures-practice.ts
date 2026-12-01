@@ -202,7 +202,7 @@ const SCENARIOS: Scenario[] = [
   { stage: "2look-pll", mode: "see", preset: "notation", seed: 9 },
   { stage: "zz-pair", mode: "follow", preset: "twoHand", seed: 10 },
   { stage: "beginner-twist", mode: "follow", preset: "twoHand", seed: 11 },
-  // 다른 크기(docs/47 16-42): 2×2·4×4·5×5·7×7
+  // 다른 크기(docs/47 16-43): 2×2·4×4·5×5·7×7
   { stage: "ortega-pbl", mode: "follow", preset: "twoHand", seed: 12 },
   { stage: "222-top-face", mode: "see", preset: "notation", seed: 13 },
   { stage: "parity-4x4", mode: "follow", preset: "notation", seed: 14 },

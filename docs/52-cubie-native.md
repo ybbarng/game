@@ -554,7 +554,7 @@ apps/cubie/scripts/measure-memory.sh --native --onscreen  # 화면 왼쪽 아래
 | 힌트: F2L 전(3×3 십자·F2L 짝, 2×2 전부) | `solveCfop`·`solveAdvanced2` | 코어 `human.rs`(공통 시험 자료 어긋남 0) | 옮김 |
 | 힌트 키캡 줄(공식·쥐는 법) | `keysForMove` | 코어 `keys/route.rs` | 옮김 |
 | 힌트 제한(5초 보임·20초에 한 번·판당 3번·티어 제외)과 말풍선 | `hint.ts`·`HintBubble` | `HintGate` + 말풍선 | 옮김(창이 커도 늘 말풍선) |
-| 공식 연습(단계·따라 치기·보고 치기·콤보·10문제·판 끝 결과·기록) | `practice/`·`mini/practice.ts` | 코어 `practice.rs`(어긋남 0) + `cubie-native/practice.rs`(말풍선 줄) | 옮김(창이 커도 늘 말풍선) |
+| 공식 연습(단계·따라 치기·보고 치기·콤보·10문제·판 끝 결과·기록) | `practice/`·`mini/practice.ts` | 코어 `practice.rs`(어긋남 0) + `cubie-native/practice.rs`(말풍선 줄) | 옮김(창이 커도 늘 말풍선). 2026-12-01부터 지금 큐브 크기의 단계(docs/47 16-43) |
 | 공식 연습 가리기(그 단계와 상관없는 스티커를 설정의 가린 칸 색으로) | `learn/judge.ts` `maskFor`·`bridge.ts` | 코어 `mask.rs`(`mask_for`·`mask_at_slots`, 공통 자료 `mask.json` 어긋남 0) → 칸 색 `CUBIE_COLOR_MASKED` → `CACubeView`가 설정 `hidden`(검정·회색)으로 칠함 | 옮김(2026-11-12) |
 | F1 단축키 표(키보드 그림, 누른 키 빛남) | `?view=keys&panel=1` | `NativeKeysView`(앱이 그림, 칸 글은 코어 `keys::table`, 칸 색은 코어 `keys::paint`) | 옮김(칸 바탕 면 색·사선 무늬·큐브 돌리기 점선·가운데 층 짧은 선까지 사이트와 같게, 공통 자료 `keypaint.json`, 2026-11-12) |
 | 다 맞춘 축하(움츠렸다 튐·빛 고리·시간 숫자, 최고면 금색) | `SolveCheer.tsx` | `CACubeView.cheer`(합성기 애니메이션) | 옮김 |

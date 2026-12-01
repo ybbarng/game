@@ -84,7 +84,7 @@ fn practice_matches_site() {
     let mut bad = Bad(vec![]);
     let mut total = 0;
 
-    // 크기마다 메뉴(docs/47 16-42)
+    // 크기마다 메뉴(docs/47 16-43)
     for (size, list) in obj(root.get("menus")) {
         let n: usize = size.parse().expect("크기");
         let menu: Vec<(String, String, String)> = menu_stages(n)

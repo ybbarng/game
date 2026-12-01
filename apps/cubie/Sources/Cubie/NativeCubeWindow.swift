@@ -530,7 +530,7 @@ final class NativeCubeWindow: FloatingWindow {
       look: .init(colors: settings.colors, scheme: settings.colorScheme, on: settings.keyColors))
   }
 
-  // MARK: 공식 연습(docs/47 16-11·16-42)
+  // MARK: 공식 연습(docs/47 16-11·16-43)
 
   /// 크기 n 큐브의 메뉴 「공식 연습 ▸」 단계(그 크기 해법들의 공식, 코어 `menu_stages`)
   static func practiceMenu(n: Int) -> [PracticeStageItem] {

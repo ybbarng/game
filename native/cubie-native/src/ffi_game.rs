@@ -520,7 +520,7 @@ pub unsafe extern "C" fn cubie_key_striped(scheme: *const c_char, color: u8) -> 
     cube_core::keys::paint::striped_color(scheme, color)
 }
 
-/// 크기 n 큐브의 공식 연습 단계 목록(메뉴, docs/47 16-42): 줄마다 「id\t이름\t묶음」. 글 전체 바이트 수를 돌려준다
+/// 크기 n 큐브의 공식 연습 단계 목록(메뉴, docs/47 16-43): 줄마다 「id\t이름\t묶음」. 글 전체 바이트 수를 돌려준다
 ///
 /// # Safety
 /// `out`은 `len`바이트를 쓸 수 있는 자리(NULL이면 길이만).

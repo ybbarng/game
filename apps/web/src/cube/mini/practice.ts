@@ -56,7 +56,7 @@ export const methodTitle = (s: AnyStage): string =>
     ? METHOD_TITLE[s.method as PracticeMethod]
     : SIZE_METHOD_TITLE[s.method as SizeMethod];
 
-/** 크기 n의 큐브에서 메뉴에 보일 단계: 그 크기 해법들의 공식(docs/47 16-42) */
+/** 크기 n의 큐브에서 메뉴에 보일 단계: 그 크기 해법들의 공식(docs/47 16-43) */
 export function menuStagesFor(n: number): MenuStage[] {
   return stagesForSize(n).map((s) => ({
     id: s.id,

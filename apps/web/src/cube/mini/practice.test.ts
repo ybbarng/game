@@ -80,7 +80,7 @@ describe("앱 메뉴에 넘길 단계", () => {
   });
 });
 
-describe("크기마다 메뉴와 연습(docs/47 16-42)", () => {
+describe("크기마다 메뉴와 연습(docs/47 16-43)", () => {
   it("메뉴는 지금 큐브 크기의 해법 묶음만 보인다", () => {
     const groups = (n: number) => [
       ...new Set(menuStagesFor(n).map((s) => `${s.group}: ${s.title}`)),

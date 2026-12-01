@@ -55,7 +55,7 @@ pub struct PracticeStage {
     pub method: &'static str,
     /// 메뉴 묶음 이름(「처음 맞추기」·「CFOP」·「ZZ」, 다른 크기는 「오르테가」·「축소법」 등)
     pub method_title: &'static str,
-    /// 큐브 크기(docs/47 16-42)
+    /// 큐브 크기(docs/47 16-43)
     pub n: usize,
     /// 시작할 때 쥐는 큐브 돌리기("" 또는 "z2")
     pub hold: &'static str,

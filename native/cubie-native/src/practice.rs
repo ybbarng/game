@@ -76,7 +76,7 @@ pub fn format_ms(ms: f64) -> String {
 }
 
 impl Game {
-    /// 공식 연습을 연다(그 단계 크기의 한 판, docs/47 16-42). 기록·보고 치기 기록·내 공식은 사이트와 같은 JSON 글.
+    /// 공식 연습을 연다(그 단계 크기의 한 판, docs/47 16-43). 기록·보고 치기 기록·내 공식은 사이트와 같은 JSON 글.
     /// 모르는 단계이거나 한 판의 크기가 단계 크기와 다르면 false
     pub fn practice_start(
         &mut self,
@@ -403,7 +403,7 @@ mod tests {
         assert_eq!(format_ms(62_050.0), "1:02.05");
     }
 
-    // 크기마다 메뉴의 단계를 그 크기 한 판에서 연다(docs/47 16-42). 다른 크기 한 판에서는 열지 않는다
+    // 크기마다 메뉴의 단계를 그 크기 한 판에서 연다(docs/47 16-43). 다른 크기 한 판에서는 열지 않는다
     #[test]
     fn practice_follows_cube_size() {
         for n in 2..=7 {

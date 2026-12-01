@@ -196,7 +196,7 @@ enum NativeShot {
     hintView.scramble(seed: 42, show: Int32(CUBIE_SHOW_INSTANT))
     let bubble = HintBubble()
     ok = shoot2D("native-hint", bubble.layoutForShot(lines: NativeCubeWindow.hintLines(game: hintView.game).lines)) && ok
-    // 공식 연습 말풍선(그 크기 메뉴 첫 단계 따라 치기, docs/47 16-42). `CUBIE_NATIVE_N`이 크기
+    // 공식 연습 말풍선(그 크기 메뉴 첫 단계 따라 치기, docs/47 16-43). `CUBIE_NATIVE_N`이 크기
     let practiceView = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: n)
     let first = NativeCubeWindow.practiceMenu(n: n).first?.id ?? ""
     // 크기마다 공식 연습 장면(같은 단계·씨앗의 큐브, 가리기 칠함)
