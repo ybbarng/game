@@ -106,6 +106,18 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
             out
         }
         "ll-edges" => mask_from_pieces(n, &cat(&g.f2l, &g.last_layer_edges), Gray),
+        // 아래 두 층(2×2는 첫 층)은 색, 윗층 조각은 노란 칸만 색이고 나머지 칸은 회색(노란 면 단계)
+        "f2l-oll" => {
+            let mut out = mask_from_pieces(n, &g.f2l, Gray);
+            for &p in g.last_layer_corners.iter().chain(&g.last_layer_edges) {
+                for &s in &topo.pieces[p].stickers {
+                    if sticker_face(n, s) == YELLOW {
+                        out[s] = Visible;
+                    }
+                }
+            }
+            out
+        }
         _ => return None,
     })
 }
