@@ -68,7 +68,7 @@ pub fn average_of(list: &[Timeable]) -> Option<f64> {
     let mut sorted: Vec<f64> = list.iter().map(recorded_ms).collect();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let kept = &sorted[trim..n - trim];
-    if kept.iter().any(|&v| v == DNF) {
+    if kept.contains(&DNF) {
         return Some(DNF);
     }
     Some(round_average(

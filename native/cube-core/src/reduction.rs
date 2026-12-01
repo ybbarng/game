@@ -288,9 +288,9 @@ fn sticker_classes(n: usize) -> Vec<usize> {
             )
             .dest
             .clone();
-            for i in 0..size {
+            for (i, &d) in dest.iter().enumerate() {
                 let a = find(&parent, i);
-                let b = find(&parent, dest[i] as usize);
+                let b = find(&parent, d as usize);
                 if a != b {
                     parent[a] = b;
                 }
@@ -379,8 +379,8 @@ fn compile_macro(n: usize, list: Vec<CubeMove>) -> Macro {
     let mut moves_corners = false;
     let mut centers_keep_face = true;
     let mut center_faces: Vec<usize> = vec![];
-    for p in 0..src.len() {
-        let from = src[p] as usize;
+    for (p, &from) in src.iter().enumerate() {
+        let from = from as usize;
         if from == p {
             continue;
         }
@@ -714,7 +714,8 @@ fn replace_inner(text: &str, f: impl Fn(char) -> String) -> String {
 }
 
 fn edge_parity_macros(n: usize, depth: usize) -> Arc<Vec<Macro>> {
-    static CACHE: OnceLock<Mutex<HashMap<(usize, usize), Arc<Vec<Macro>>>>> = OnceLock::new();
+    type Cache = Mutex<HashMap<(usize, usize), Arc<Vec<Macro>>>>;
+    static CACHE: OnceLock<Cache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(hit) = cache.lock().unwrap().get(&(n, depth)) {
         return hit.clone();
@@ -760,7 +761,7 @@ pub fn pll_parity_text(n: usize) -> String {
 // ── 단계(사이트 `solve.ts`) ─────────────────────────────
 
 fn center_targets(n: usize, colors: &[u8]) -> [u8; 6] {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return [0, 1, 2, 3, 4, 5];
     }
     let g = geometry(n);
@@ -1187,17 +1188,16 @@ pub fn solve_reduction(n: usize, state: &State) -> Result<Reduction, ReductionSt
     let mut all: Vec<CubeMove> = vec![];
     let mut stages = vec![];
     let mut cur = colors;
-    let mut run = |id: ReductionStage,
-                   cur: Colors,
-                   body: &dyn Fn(Colors, &mut Vec<CubeMove>) -> Result<Colors, ReductionStuck>|
-     -> Result<Colors, ReductionStuck> {
-        let mut out = vec![];
-        let next = body(cur, &mut out)?;
-        let list = simplify(&out);
-        stages.push((id, all.len(), all.len() + list.len()));
-        all.extend(list);
-        Ok(next)
-    };
+    type Body<'a> = dyn Fn(Colors, &mut Vec<CubeMove>) -> Result<Colors, ReductionStuck> + 'a;
+    let mut run =
+        |id: ReductionStage, cur: Colors, body: &Body<'_>| -> Result<Colors, ReductionStuck> {
+            let mut out = vec![];
+            let next = body(cur, &mut out)?;
+            let list = simplify(&out);
+            stages.push((id, all.len(), all.len() + list.len()));
+            all.extend(list);
+            Ok(next)
+        };
     use ReductionStage as S;
     cur = run(S::CentersUd, cur, &|c, out| {
         let up = solve_center_phase(

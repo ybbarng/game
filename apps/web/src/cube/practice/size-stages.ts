@@ -160,7 +160,7 @@ export const SIZE_STAGES: AnyStage[] = [
     2,
     TOP_FACE_CASES,
     "2x2-top-face",
-    { hold: "z2", mask: "oll" },
+    { hold: "z2", mask: "f2l-oll" },
   ),
   plainStage(
     "222-top-layer",

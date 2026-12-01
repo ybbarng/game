@@ -892,10 +892,10 @@ pub unsafe extern "C" fn cubie_game_sticker_slot(
         return false;
     };
     let p = topo.pieces[s.piece].position;
-    for k in 0..3 {
+    for (k, (&pk, &nk)) in p.iter().zip(&s.normal).enumerate() {
         unsafe {
-            *pos2.add(k) = p[k];
-            *normal.add(k) = s.normal[k];
+            *pos2.add(k) = pk;
+            *normal.add(k) = nk;
         }
     }
     true

@@ -187,10 +187,10 @@ pub fn notation_to_move(n: usize, text: &str) -> Option<CubeMove> {
         }
         Token::Lower(face) => (n >= 2).then(|| face_move(n, face, 1, 2, turns)),
         Token::Slice(s) => {
-            if n < 3 || n % 2 == 0 {
+            if n < 3 || n.is_multiple_of(2) {
                 return None;
             }
-            let mid = (n + 1) / 2;
+            let mid = n.div_ceil(2);
             let face = match s {
                 b'M' => b'L',
                 b'E' => b'D',
@@ -307,14 +307,14 @@ fn slice_of(face: u8) -> (char, bool) {
 
 /// 홀수 크기에서 한가운데 층을 면 글자와 깊이로 적은 수(3×3의 2U, 5×5의 3U)의 보통 이름(E'·S·M …). 그 밖은 None
 pub fn middle_slice_name(n: usize, notation: &str) -> Option<String> {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return None;
     }
     let (num, face, wide, tail) = split_face_notation(notation)?;
     if num.is_empty() || wide || !tail_2_prime(tail) {
         return None;
     }
-    if num.parse::<usize>().ok()? != (n + 1) / 2 {
+    if num.parse::<usize>().ok()? != n.div_ceil(2) {
         return None;
     }
     let (name, same) = slice_of(face);

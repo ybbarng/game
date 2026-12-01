@@ -519,10 +519,8 @@ impl Game {
                 let q = self.queue.pop_front().expect("줄");
                 self.shown = apply_move(self.n, &self.shown, &q.mv);
             }
-            match self.queue.pop_front() {
-                Some(q) => self.turning = Some((q.mv, now, q.ms.unwrap_or(MOVE_MS))),
-                None => return None,
-            }
+            let q = self.queue.pop_front()?;
+            self.turning = Some((q.mv, now, q.ms.unwrap_or(MOVE_MS)));
         }
     }
 }

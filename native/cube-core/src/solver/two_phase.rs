@@ -251,8 +251,8 @@ fn tables() -> &'static Tables {
                 for i in 0..8 {
                     c.ep[i] = i as u8;
                 }
-                for i in 0..4 {
-                    c.ep[8 + i] = p[i] + 8;
+                for (i, &v) in p.iter().enumerate() {
+                    c.ep[8 + i] = v + 8;
                 }
             },
             slice_perm_of,

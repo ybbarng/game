@@ -1878,7 +1878,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         method_title: "처음 맞추기",
         n: 2,
         hold: "z2",
-        mask: "oll",
+        mask: "f2l-oll",
         auf: false,
         cases: &[
         DrillCase {

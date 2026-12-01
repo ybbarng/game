@@ -216,7 +216,7 @@ fn parse_rust(text: &str) -> Api {
         let start = at + off + "extern \"C\" fn ".len();
         let open = start + code[start..].find('(').expect("인자 시작");
         let name = code[start..open].trim().to_string();
-        let close = matching(&code, open);
+        let close = matching(code, open);
         let body = close + code[close..].find('{').expect("함수 몸");
         let after = code[close + 1..body].trim();
         let ret = after

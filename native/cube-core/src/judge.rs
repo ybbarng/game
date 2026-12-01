@@ -75,7 +75,7 @@ fn all_frames(n: usize) -> Vec<[u8; 6]> {
 
 /// 판정에 쓸 기준 방향들. 홀수 크기는 정가운데 색 하나로 정해진다
 fn frames_of(n: usize, colors: &[u8]) -> Vec<[u8; 6]> {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return all_frames(n);
     }
     let nn = n * n;
