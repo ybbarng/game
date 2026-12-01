@@ -42,12 +42,14 @@ describe("진도 밝기", () => {
         courseOf,
       ),
       teachingLessons(edge("petrus-f2l"), method("petrus"), courseOf),
+      teachingLessons(edge("coll"), method("zz-coll"), courseOf),
     ]).toEqual([
       ["cfop-cross"],
       ["333-safe-turns", "333-white-cross"],
       ["333-safe-turns", "333-white-cross"],
       ["333-ll-edges"],
       ["333-tf-twist"],
+      ["petrus-f2l-finish"],
       [],
     ]);
   });
@@ -67,8 +69,9 @@ describe("진도 밝기", () => {
       p("beginner-edges", "beginner", DEMO_PROGRESS),
       p("cross", "beginner", half),
       p("cross", "cfop", half),
-      p("petrus-f2l", "petrus", all),
+      p("coll", "zz-coll", all),
       p("twist-first-place", "beginner-twist-first", all),
+      p("petrus-f2l", "petrus", all),
     ]).toEqual([
       "done",
       "learning",
@@ -76,6 +79,7 @@ describe("진도 밝기", () => {
       "learning",
       "none",
       "none",
+      "done",
       "done",
     ]);
   });

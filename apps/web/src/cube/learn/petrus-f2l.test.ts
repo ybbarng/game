@@ -5,6 +5,19 @@ import { cubeTopology, randomCubeState, solvedCube } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
 import { methodGoalMet } from "./judge-methods";
+import {
+  PETRUS,
+  PT_BACK_ONE,
+  PT_BACK_TWO,
+  PT_BASE_TOP,
+  PT_F2L_DEMO,
+  PT_F2L_DEMO_START,
+  PT_F2L_TRY_START,
+  PT_MAKE_UP_ACROSS,
+  PT_NEAR,
+  PT_STUCK_SETUP,
+  petrusF2lSteps,
+} from "./lessons-zz";
 import { setupFor } from "./notation";
 import {
   nextPetrusF2l,
@@ -16,7 +29,7 @@ import {
   runPetrusF2l,
   stepMovesPetrusF2l,
 } from "./petrus-path";
-import { play3, ZZ_PAIR_CASES } from "./zz-path";
+import { pieceAt, pieceSolved, play3, ZZ_PAIR_CASES } from "./zz-path";
 
 /** 2×2×3 블록 조각(위·오른쪽 면에 닿지 않는 자리) */
 const BLOCK = (() => {
@@ -77,9 +90,8 @@ describe("짝 넣기: 기본 넣기 둘과 만들기", () => {
         (c) => c.white === w.white && c.edge === w.edge,
       ) as { alg: string };
       const s = play3(solvedCube(3), setupFor(zz.alg));
-      const first = nextPetrusF2l(s);
-      expect(first?.alg).toBe(PETRUS_SPLIT);
-      const next = nextPetrusF2l(play3(s, stepMovesPetrusF2l(first!)));
+      expect(nextPetrusF2l(s)?.alg).toBe(PETRUS_SPLIT);
+      const next = nextPetrusF2l(play3(s, PETRUS_SPLIT));
       after[w.white] = next?.caseId ?? "done";
     }
     expect(after).toEqual({
@@ -119,5 +131,110 @@ describe("무작위 섞기를 규칙만으로", () => {
         ...ZZ_PAIR_CASES.map((c) => `pair-${c.white}-${c.edge}`),
       ].sort(),
     );
+  });
+});
+
+describe("F2L 마무리 강(lessons-zz.ts)", () => {
+  const lesson = PETRUS.lessons.find((l) => l.id === "petrus-f2l-finish");
+  const steps = lesson?.steps ?? [];
+  const at = (setup: string) => play3(solvedCube(3), setup);
+  const first = (setup: string) => nextPetrusF2l(at(setup));
+
+  it("페트루스 강의의 둘째 강이고 이름은 해법 지도 걸음 이름 그대로다", () => {
+    expect(PETRUS.lessons.map((l) => l.id)).toEqual([
+      "petrus-intro",
+      "petrus-f2l-finish",
+    ]);
+    expect(lesson?.title).toBe("F2L 마무리");
+  });
+
+  it("시연·해 보기의 모범 답은 규칙이 낸 수이고, 치면 아래 두 층이 맞는다", () => {
+    const withAlg = steps.filter(
+      (s) =>
+        (s.kind === "try" || s.kind === "demo") &&
+        s.alg &&
+        s.setup &&
+        "alg" in s.setup,
+    );
+    expect(withAlg.length).toBeGreaterThanOrEqual(9);
+    for (const s of withAlg) {
+      const setup = (s.setup as { alg: string }).alg;
+      expect(s.alg, setup).toBe(petrusF2lSteps(setup).join(" "));
+      expect(
+        methodGoalMet(3, play3(at(setup), s.alg ?? ""), "petrus-f2l"),
+      ).toBe(true);
+    }
+  });
+
+  it("해 보기와 시연이 바닥 엣지 블럭·꺼내기·위-앞 떼기·뒤 자리까지 지난다", () => {
+    const seen = new Set<string>();
+    for (const s of steps) {
+      if (!s.setup || !("alg" in s.setup) || !s.alg) continue;
+      let t = at(s.setup.alg);
+      for (;;) {
+        const st = nextPetrusF2l(t);
+        if (!st) break;
+        seen.add(`${st.part}:${st.caseId}`);
+        t = play3(t, stepMovesPetrusF2l(st));
+      }
+    }
+    for (const want of [
+      "DR:base-top",
+      "DR:base-middle",
+      "FR:pair-fb-side",
+      "FR:pair-side-far",
+      "FR:pair-fb-far",
+      "FR:pair-up-across",
+      "FR:pair-side-side",
+      "FR:pair-fb-near",
+      "FR:pair-out-own",
+      "BR:pair-fb-side",
+      "BR:pair-side-far",
+      "BR:pair-out-own",
+    ])
+      expect([...seen], want).toContain(want);
+  });
+
+  it("시연 덩어리는 규칙 걸음 하나씩이고 글이 말하는 경우와 같다", () => {
+    const st = runPetrusF2l(at(PT_F2L_DEMO_START)).steps;
+    expect(st.map((x) => `${x.part}:${x.caseId}`)).toEqual([
+      "DR:base-top",
+      "FR:pair-out-own",
+      "FR:pair-fb-near",
+      "FR:pair-up-across",
+      "BR:pair-out-own",
+      "BR:pair-fb-near",
+      "BR:pair-up-across",
+    ]);
+    expect(PT_F2L_DEMO).toEqual(st.map(stepMovesPetrusF2l));
+    // 둘째 걸음: 앞-오른쪽 짝 엣지 블럭은 제자리에 바르게 있고 코너 블럭만 아직
+    const afterBase = play3(at(PT_F2L_DEMO_START), PT_F2L_DEMO[0] as string);
+    expect(pieceSolved(afterBase, [2, 1])).toBe(true);
+    expect(pieceSolved(afterBase, [3, 2, 1])).toBe(false);
+  });
+
+  it("글이 말하는 자리: 해 보기 바닥 엣지 블럭은 위-뒤, 꺼내기 문제의 엣지 블럭은 위-오른쪽, 뒤 자리 문제는 노란색 뒤·엣지 블럭 위-오른쪽", () => {
+    expect(pieceAt(at(PT_F2L_TRY_START), [3, 1])).toEqual({
+      slot: "BU",
+      ref: "U",
+    });
+    expect(pieceAt(at(PT_BASE_TOP), [3, 1])).toEqual({ slot: "BU", ref: "U" });
+    expect(pieceAt(at(PT_STUCK_SETUP), [2, 1]).slot).toBe("RU");
+    expect(pieceAt(at(PT_STUCK_SETUP), [3, 2, 1]).slot).toBe("DFR");
+    const back = at(setupFor(PT_BACK_ONE));
+    expect(pieceAt(back, [3, 5, 1])).toEqual({ slot: "BRU", ref: "B" });
+    expect(pieceAt(back, [5, 1]).slot).toBe("RU");
+  });
+
+  it("문제의 답 = 규칙이 고르는 수", () => {
+    expect(first(PT_BASE_TOP)).toMatchObject({ hold: "U", alg: "R2" });
+    expect(first(setupFor(PT_MAKE_UP_ACROSS))?.alg).toBe("R U' R' U2 R U R'");
+    expect(first(PT_STUCK_SETUP)).toMatchObject({ hold: "", alg: "R U R'" });
+    expect(first(setupFor(PT_BACK_ONE))).toMatchObject({
+      part: "BR",
+      alg: "U' R' U R",
+    });
+    expect(PT_BACK_TWO).toBe("R' U' R");
+    expect(PT_NEAR.startsWith(`${PETRUS_SPLIT} U'`)).toBe(true);
   });
 });

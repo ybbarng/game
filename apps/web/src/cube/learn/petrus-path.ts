@@ -348,6 +348,48 @@ export function nextPetrusF2l(s: PuzzleState): ZzBlockStep | null {
   return null;
 }
 
+/** 경우 그림 묶음: 모두(첫머리) · 바닥 엣지 블럭 · 짝 조각 꺼내기 · 짝 넣기 열둘 */
+export type PetrusF2lSheetId = "all" | "base" | "out" | "pair";
+
+const PAIR_SHAPE: Record<string, string> = {
+  up: "노란색 위",
+  fb: "노란색 앞",
+  side: "노란색 오른쪽",
+};
+const EDGE_SHAPE: Record<string, string> = {
+  near: "엣지 블럭 위-앞",
+  side: "엣지 블럭 위-오른쪽",
+  far: "엣지 블럭 위-뒤",
+  across: "엣지 블럭 위-왼쪽",
+};
+
+const F2L_CASES: Record<
+  Exclude<PetrusF2lSheetId, "all">,
+  { id: string; shape: string }[]
+> = {
+  base: [
+    { id: "base-top", shape: "바닥 엣지 블럭이 위 층" },
+    { id: "base-middle", shape: "바닥 엣지 블럭이 가운데 층" },
+  ],
+  out: [
+    { id: "pair-out-own", shape: "짝 조각이 넣을 자리에 박힘" },
+    { id: "pair-out-other", shape: "짝 조각이 다른 자리에 박힘" },
+  ],
+  pair: PETRUS_PAIR_WAYS.map((w) => ({
+    id: `pair-${w.white}-${w.edge}`,
+    shape: `${PAIR_SHAPE[w.white]}, ${EDGE_SHAPE[w.edge]}`,
+  })),
+};
+
+/** 그 묶음에 들 경우(경우 그림 시험이 빠짐없이 그렸는지 본다) */
+export function petrusF2lStage(id: PetrusF2lSheetId): {
+  cases: { id: string; shape: string }[];
+} {
+  if (id === "all")
+    return { cases: [...F2L_CASES.base, ...F2L_CASES.out, ...F2L_CASES.pair] };
+  return { cases: F2L_CASES[id] };
+}
+
 export const stepMovesPetrusF2l = (st: ZzBlockStep) =>
   [st.hold, st.alg].filter(Boolean).join(" ");
 

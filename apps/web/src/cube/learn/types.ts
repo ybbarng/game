@@ -357,6 +357,13 @@ export const SHEETS = {
   "beginner-oa-twist":
     "위 코너 방향: 노란 면 아래, 앞-오른쪽 아래 코너 블럭으로 보는 경우",
   "beginner-oa-place": "위 코너 위치: 제자리 코너 블럭으로 가르는 경우",
+  // 페트루스 F2L 마무리(beginner-cases.ts PT_SHEETS, petrus-path.ts nextPetrusF2l)
+  "beginner-pt-look":
+    "페트루스 F2L 마무리: 나오는 모양 열여섯(첫머리, 할 일 없이)",
+  "beginner-pt-base": "페트루스 F2L 마무리: 바닥 엣지 블럭의 두 경우",
+  "beginner-pt-pair":
+    "페트루스 F2L 마무리: 코너 블럭을 넣을 자리 위에 둔 짝 열둘과 할 일(만들기 → 기본 넣기)",
+  "beginner-pt-out": "페트루스 F2L 마무리: 짝 조각이 자리에 박힌 두 경우",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
 } as const;

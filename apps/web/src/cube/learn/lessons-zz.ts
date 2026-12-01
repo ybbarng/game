@@ -6,7 +6,14 @@
 import { solvedCube } from "@game/cube-engine";
 
 import { setupFor } from "./notation";
-import { runPetrusEo, stepMovesPetrusEo } from "./petrus-path";
+import {
+  PETRUS_BASIC,
+  PETRUS_SPLIT,
+  runPetrusEo,
+  runPetrusF2l,
+  stepMovesPetrusEo,
+  stepMovesPetrusF2l,
+} from "./petrus-path";
 import type { Course, Lesson } from "./types";
 import {
   mirrorPairAlg,
@@ -643,10 +650,306 @@ const petrus: Lesson = {
   ],
 };
 
+// ── F2L 마무리(petrus-path.ts nextPetrusF2l) ─────────────────────────────
+// 시연·해 보기의 수는 규칙이 낸 수다(petrus-f2l.test.ts). 흰 면 위·초록 앞 그대로 쥔다.
+
+/** petrus-path.ts F2L 마무리 규칙이 그 상태에서 내는 수(걸음마다) */
+export function petrusF2lSteps(start: string): string[] {
+  return runPetrusF2l(play3(solvedCube(3), start)).steps.map(
+    stepMovesPetrusF2l,
+  );
+}
+const petrusF2lMoves = (start: string) => petrusF2lSteps(start).join(" ");
+const pairAlgOf = (white: PairWhite, edge: PairEdge) =>
+  ZZ_PAIR_CASES.find((c) => c.white === white && c.edge === edge)
+    ?.alg as string;
+
+/** 시연: 엣지 방향 해 보기(나쁜 엣지 넷)를 끝낸 큐브 */
+export const PT_F2L_DEMO_START = `${PETRUS_EO_FOUR} ${PETRUS_EO_FOUR_ANSWER}`;
+export const PT_F2L_DEMO = petrusF2lSteps(PT_F2L_DEMO_START);
+/** 해 보기: 엣지 방향 해 보기(나쁜 엣지 둘)를 끝낸 큐브 */
+export const PT_F2L_TRY_START = `${PETRUS_EO_TWO} ${PETRUS_EO_TWO_ANSWER}`;
+export const PT_F2L_TRY = petrusF2lMoves(PT_F2L_TRY_START);
+/** 바닥 엣지 블럭 위-뒤(노란색 위) */
+export const PT_BASE_TOP = setupFor("U R2");
+/** 바닥 엣지 블럭 앞-오른쪽(맞춘 큐브에서 R 한 번) */
+export const PT_BASE_MIDDLE = "R";
+/** 만들기 시연: 노란색 앞·엣지 블럭 위-뒤 */
+export const PT_MAKE_DEMO = pairAlgOf("fb", "far");
+/** 만들기 해 보기 둘과 위-앞 떼기 해 보기 */
+export const PT_MAKE_UP_ACROSS = pairAlgOf("up", "across");
+export const PT_MAKE_SIDE_SIDE = pairAlgOf("side", "side");
+export const PT_NEAR_SETUP = setupFor(pairAlgOf("fb", "near"));
+export const PT_NEAR = petrusF2lMoves(PT_NEAR_SETUP);
+/** 앞-오른쪽 자리에 코너 블럭이 돌아간 채 박힘 */
+export const PT_STUCK_SETUP = setupFor("R U R' U' R U R'");
+export const PT_STUCK = petrusF2lMoves(PT_STUCK_SETUP);
+/** 뒤-오른쪽 자리: ①·② 거꾸로 */
+export const PT_BACK_ONE = mirrorPairAlg(PETRUS_BASIC.one, "BR");
+export const PT_BACK_TWO = mirrorPairAlg(PETRUS_BASIC.two, "BR");
+
+const ptMask = "petrus-f2l" as const;
+
+const petrusF2l: Lesson = {
+  id: "petrus-f2l-finish",
+  size: 3,
+  title: "F2L 마무리",
+  summary:
+    "R과 U만으로 오른쪽 조각 다섯을 채워요. 기본 넣기 둘과 그 모양을 만드는 법.",
+  steps: [
+    {
+      kind: "quiz",
+      body: "엣지 방향을 다 고쳤어요. 이제 R과 U만 돌려 오른쪽에 남은 조각 다섯을 채우면 F2L(아래 두 층)이 끝나요. 조각 다섯은 바닥 엣지 블럭(노랑-빨강) 하나와 짝 둘이에요. 짝은 한 자리에 함께 들어가는 코너 블럭 하나와 엣지 블럭 하나예요. 짝이 들어갈 곳은 앞-오른쪽 자리(노랑-초록-빨강 코너 블럭과 초록-빨강 엣지 블럭)와 뒤-오른쪽 자리(노랑-파랑-빨강 코너 블럭과 파랑-빨강 엣지 블럭) 둘이고, 이 둘을 「넣을 자리」라고 불러요. 차례는 바닥 엣지 블럭 → 앞-오른쪽 짝 → 뒤-오른쪽 짝이에요. 큐브는 흰 면 위·초록 앞 그대로 쥐고 돌려 쥐지 않아요. 그림은 이 단계에서 나오는 모양 열여섯이에요. 바닥 엣지 블럭이 있는 곳 둘, 짝 조각이 자리에 박힌 것 둘, 코너 블럭을 넣을 자리 바로 위에 둔 짝 열둘이에요. 차례로 하나씩 배워요.",
+      setup: { alg: PT_F2L_DEMO_START },
+      mask: ptMask,
+      sheet: "beginner-pt-look",
+      quiz: {
+        question: "F2L 마무리에서 돌리는 면은?",
+        choices: ["R과 U만", "F도 자주", "L과 D도"],
+        answer: 0,
+        why: "F를 한 번 돌리면 고쳐 둔 엣지 방향이 깨지고, L·D·B는 왼쪽 2×2×3 블록을 옮겨요. R과 U는 둘 다 건드리지 않아요.",
+      },
+    },
+    {
+      kind: "find",
+      body: "앞-오른쪽 자리에 들어갈 코너 블럭(노랑-초록-빨강)을 찾아 눌러 보세요.",
+      setup: { alg: PT_F2L_DEMO_START },
+      mask: ptMask,
+      find: { piece: "corner", colors: ["D", "F", "R"] },
+    },
+    {
+      kind: "quiz",
+      body: "먼저 바닥 엣지 블럭(노랑-빨강)을 아래-오른쪽에 넣어요. 엣지 방향이 맞았으니 이 블럭이 위 층에 있으면 노란색이 늘 위를 봐요. 그래서 U로 위-오른쪽에 두고 R2 한 번이면 들어가요. 가운데 층(앞-오른쪽·뒤-오른쪽)에 있으면 노란색이 앞이나 뒤를 보고, 앞-오른쪽이면 R, 뒤-오른쪽이면 R'로 위-오른쪽에 올라와요. 그다음은 위 층일 때와 같아요. 아래-오른쪽에 뒤집힌 채 있는 일은 없어요(엣지 방향이 맞았으니까요).",
+      setup: { alg: PT_BASE_TOP },
+      mask: ptMask,
+      sheet: "beginner-pt-base",
+      quiz: {
+        question: "바닥 엣지 블럭이 위-뒤에 있어요. 어떻게 할까요?",
+        choices: [
+          "U로 위-오른쪽에 두고 R2",
+          "U'로 위-오른쪽에 두고 R2",
+          "그대로 R2",
+        ],
+        answer: 0,
+        why: "U는 위-뒤 엣지 블럭을 위-오른쪽으로 옮겨요(U'는 위-왼쪽으로). 그다음 R2로 아래-오른쪽에 내려요. 그대로 R2를 치면 위-오른쪽에 있던 다른 조각이 내려가요.",
+      },
+    },
+    {
+      kind: "try",
+      body: "바닥 엣지 블럭이 앞-오른쪽(가운데 층)에 있어요. R로 위 층에 올리면 위-오른쪽에 오니, U는 치지 않고 R2로 내려 보세요.",
+      setup: { alg: PT_BASE_MIDDLE },
+      alg: petrusF2lMoves(PT_BASE_MIDDLE),
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "turn",
+      body: "이제 짝을 넣어요. 짝은 늘 U로 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 두고 봐요. 코너 블럭의 노란색이 앞을 보고 엣지 블럭이 위-오른쪽에 있으면, 둘이 자리에 들어갈 때와 같은 모양으로 붙어 있어요. 맞닿은 스티커의 색이 이어지는 것이 그 표시예요. 이 모양을 「붙은 짝」이라고 해요. 기본 넣기 ① U R U' R'로 넣어요. 쳐 보세요.",
+      setup: { alg: setupFor(PETRUS_BASIC.one) },
+      alg: PETRUS_BASIC.one,
+      mask: ptMask,
+      chunks: [
+        {
+          moves: "U",
+          says: "짝을 비켜 놓아요. 코너 블럭은 앞-왼쪽 위, 엣지 블럭은 위-앞으로 가요.",
+        },
+        { moves: "R", says: "넣을 자리를 위로 올려요." },
+        {
+          moves: "U'",
+          says: "짝을 넣을 자리 위로 되돌려요.",
+        },
+        { moves: "R'", says: "자리를 내리며 짝이 함께 들어가요." },
+      ],
+    },
+    {
+      kind: "turn",
+      body: "기본 넣기 ②: 코너 블럭의 노란색이 오른쪽을 보고 엣지 블럭이 위-뒤에 있으면 R U R'로 넣어요. 둘이 떨어져 있지만 자리를 올리는 동안 붙어요. 쳐 보세요.",
+      setup: { alg: setupFor(PETRUS_BASIC.two) },
+      alg: PETRUS_BASIC.two,
+      mask: ptMask,
+      chunks: [
+        {
+          moves: "R",
+          says: "자리를 올리면 코너 블럭이 뒤-오른쪽 위로 가며 위-뒤 엣지 블럭 옆에 붙어요.",
+        },
+        { moves: "U", says: "붙은 짝을 넣을 자리 위로 되돌려요." },
+        { moves: "R'", says: "자리를 내리며 짝이 함께 들어가요." },
+      ],
+    },
+    {
+      kind: "quiz",
+      body: "나머지 열 경우는 먼저 ①이나 ② 모양을 만들어요. 만들기 수(서너 수)를 친 뒤 U로 코너 블럭을 다시 넣을 자리 바로 위에 두면 ①이나 ② 모양이 돼요. 그림마다 적힌 할 일이 그 차례예요. 만들기 수는 R로 자리를 올렸다가 R'로 되돌리는 사이에 U로 조각을 옮기는 꼴이라, 이미 넣은 조각은 흐트러지지 않아요. 엣지 블럭이 위-앞에 있는 셋은 바로 만들 수 없어서 먼저 R U2 R'로 떼어요. 그러면 그림에 있는 다른 경우가 되니 그 경우대로 넣어요.",
+      setup: { alg: setupFor(PT_MAKE_UP_ACROSS) },
+      mask: ptMask,
+      sheet: "beginner-pt-pair",
+      quiz: {
+        question:
+          "코너 블럭의 노란색이 위를 보고 엣지 블럭이 위-왼쪽에 있어요. 어떻게 할까요?",
+        choices: [
+          "R U' R'로 만들고 U2를 친 뒤 ②",
+          "그대로 ①",
+          "R U2 R'로 떼기",
+        ],
+        answer: 0,
+        why: "노란색이 위면 바로 넣을 수 없어요. R U' R'로 만들면 ② 모양이 되고, U2로 코너 블럭을 넣을 자리 위에 되돌려 R U R'로 넣어요. 떼기는 엣지 블럭이 위-앞일 때만 써요.",
+      },
+    },
+    {
+      kind: "demo",
+      body: "만들기를 하나 봐요. 코너 블럭의 노란색이 앞을 보고 엣지 블럭이 위-뒤에 있어요. U' R U R'로 붙은 짝을 만들면 짝이 뒤-오른쪽 위에 생겨요. U로 넣을 자리 위에 되돌리면 ① 모양이니, 그 U와 ①의 첫 U를 이어 U2로 치고 ①의 나머지 R U' R'로 넣어요.",
+      setup: { alg: setupFor(PT_MAKE_DEMO) },
+      alg: PT_MAKE_DEMO,
+      mask: ptMask,
+      chunks: [
+        {
+          moves: "U' R U R'",
+          says: "만들기: U'로 코너 블럭을 뒤-오른쪽 위로 옮기고, R로 잠깐 내린 사이 U로 엣지 블럭을 위-뒤로 옮겨 두고, R'로 코너 블럭을 다시 올리면 둘이 붙어요.",
+        },
+        {
+          moves: "U2 R U' R'",
+          says: "U로 짝을 넣을 자리 위에 되돌리고 ①로 넣어요. 그 U와 ①의 첫 U가 이어져 U2예요.",
+        },
+      ],
+    },
+    {
+      kind: "try",
+      body: "코너 블럭의 노란색이 위를 보고 엣지 블럭이 위-왼쪽에 있어요(앞 문제의 모양). R U' R'로 만들고, U2로 코너 블럭을 넣을 자리 위에 되돌린 뒤 ②(R U R')로 넣어 보세요.",
+      setup: { alg: setupFor(PT_MAKE_UP_ACROSS) },
+      alg: PT_MAKE_UP_ACROSS,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "try",
+      body: "코너 블럭의 노란색이 오른쪽을 보고 엣지 블럭이 위-오른쪽에 있어요. U' R U' R'로 만들고, U로 코너 블럭을 넣을 자리 위에 되돌린 뒤 ②(R U R')로 넣어 보세요.",
+      setup: { alg: setupFor(PT_MAKE_SIDE_SIDE) },
+      alg: PT_MAKE_SIDE_SIDE,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "try",
+      body: "엣지 블럭이 위-앞에 있고 코너 블럭의 노란색은 앞을 봐요. 먼저 R U2 R'로 떼면 노란색이 위, 엣지 블럭이 위-왼쪽인 경우가 돼요. U'로 코너 블럭을 넣을 자리 위에 둔 뒤 앞 해 보기처럼 R U' R'로 만들고 U2를 친 뒤 ②로 넣어 보세요.",
+      setup: { alg: PT_NEAR_SETUP },
+      alg: PT_NEAR,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "quiz",
+      body: "짝 조각이 위 층이 아니라 자리에 박혀 있으면 먼저 위 층으로 꺼내요. 앞-오른쪽 자리는 R U R', 뒤-오른쪽 자리는 R' U' R로 꺼내요. 둘 다 박혀 있으면 코너 블럭부터 꺼내요. 한 조각이 제자리에 바르게 들어 있어도 다른 하나가 아직이면 그 자리를 꺼내 둘 다 위로 올려요. 꺼내는 수는 그 자리 바로 위 코너 자리와 맞은편 위 엣지 자리(앞-오른쪽 자리면 위-뒤, 뒤-오른쪽 자리면 위-앞)에 있던 조각을 자리로 내려요. 그래서 위 층의 다른 짝 조각이 그 두 곳에 있으면 먼저 U2로 비켜요.",
+      setup: { alg: PT_STUCK_SETUP },
+      mask: ptMask,
+      sheet: "beginner-pt-out",
+      quiz: {
+        question:
+          "앞-오른쪽 자리에 짝 코너 블럭이 돌아간 채 박혀 있고, 짝 엣지 블럭은 위-오른쪽에 있어요. 먼저 무엇을 할까요?",
+        choices: ["R U R'로 꺼내요", "U2 하고 R U R'로 꺼내요", "그대로 ①"],
+        answer: 0,
+        why: "R U R'가 자리로 내리는 곳은 앞-오른쪽 위 코너 자리와 위-뒤 엣지 자리예요. 엣지 블럭이 위-오른쪽이면 비킬 필요가 없어요.",
+      },
+    },
+    {
+      kind: "try",
+      body: "방금 본 큐브예요. R U R'로 코너 블럭을 꺼내면 코너 블럭이 위 층에 올라와요. U'로 코너 블럭을 넣을 자리 위에 두면 노란색이 오른쪽, 엣지 블럭이 위-뒤라 ② 모양이에요. R U R'로 넣어 보세요.",
+      setup: { alg: PT_STUCK_SETUP },
+      alg: PT_STUCK,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "quiz",
+      body: "앞-오른쪽 짝을 넣었으면 뒤-오른쪽 짝도 같은 법이에요. U로 코너 블럭을 뒤-오른쪽 위에 두고, 그림의 「앞」과 「뒤」를 바꿔 읽어요(노란색 앞 → 뒤, 엣지 블럭 위-앞 ↔ 위-뒤). 수는 모두 반대 방향으로 쳐요(R ↔ R', U ↔ U', 2는 그대로). 그래서 ①은 U' R' U R, ②는 R' U' R, 떼기는 R' U2 R, 꺼내기는 R' U' R이에요.",
+      setup: { alg: setupFor(PT_BACK_ONE) },
+      mask: ptMask,
+      quiz: {
+        question:
+          "코너 블럭이 뒤-오른쪽 위에서 노란색이 뒤를 보고, 엣지 블럭이 위-오른쪽에 있어요. 무엇으로 넣을까요?",
+        choices: ["U' R' U R", "U R U' R'", "R' U' R"],
+        answer: 0,
+        why: "앞-오른쪽 자리의 「노란색 앞·엣지 블럭 위-오른쪽」(①)과 같은 모양을 뒤에서 본 것이에요. ① U R U' R'의 방향을 모두 바꿔 U' R' U R로 넣어요.",
+      },
+    },
+    {
+      kind: "try",
+      body: "코너 블럭이 뒤-오른쪽 위에서 노란색이 오른쪽을 보고, 엣지 블럭이 위-앞에 있어요. 앞-오른쪽 자리의 ② 모양을 뒤에서 본 것이라, ②의 방향을 모두 바꾼 R' U' R로 넣어 보세요.",
+      setup: { alg: setupFor(PT_BACK_TWO) },
+      alg: PT_BACK_TWO,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "demo",
+      body: "엣지 방향 해 보기(나쁜 엣지 넷)를 끝낸 큐브에서 F2L을 끝까지 채워요. 바닥 엣지 블럭 → 앞-오른쪽 짝 → 뒤-오른쪽 짝 차례이고, 걸음마다 그림의 경우 그대로예요.",
+      setup: { alg: PT_F2L_DEMO_START },
+      alg: PT_F2L_DEMO.join(" "),
+      mask: ptMask,
+      chunks: [
+        {
+          moves: PT_F2L_DEMO[0] as string,
+          says: "바닥 엣지 블럭이 위-오른쪽에서 노란색이 위라 R2로 내려요.",
+        },
+        {
+          moves: PT_F2L_DEMO[1] as string,
+          says: "앞-오른쪽 짝: 짝 엣지 블럭은 제자리에 들어 있지만 코너 블럭이 아직이라 R U R'로 꺼내요.",
+        },
+        {
+          moves: PT_F2L_DEMO[2] as string,
+          says: "노란색 앞·엣지 블럭 위-앞이라 R U2 R'로 떼요.",
+        },
+        {
+          moves: PT_F2L_DEMO[3] as string,
+          says: "U'로 코너 블럭을 자리 위에 두면 노란색 위·엣지 블럭 위-왼쪽이라, R U' R'로 만들고 U2 뒤 ②로 넣어요.",
+        },
+        {
+          moves: PT_F2L_DEMO[4] as string,
+          says: "뒤-오른쪽 짝: 짝 조각이 뒤-오른쪽 자리에 박혀 있어 R' U' R로 꺼내요.",
+        },
+        {
+          moves: PT_F2L_DEMO[5] as string,
+          says: "노란색 뒤·엣지 블럭 위-뒤(앞-오른쪽 자리의 위-앞)라 R' U2 R로 떼요.",
+        },
+        {
+          moves: PT_F2L_DEMO[6] as string,
+          says: "U로 코너 블럭을 자리 위에 두면 노란색 위·엣지 블럭 위-왼쪽이라, 앞-오른쪽 자리 수의 방향을 모두 바꿔 R' U R로 만들고 U2 뒤 R' U' R로 넣어요.",
+        },
+      ],
+    },
+    {
+      kind: "try",
+      body: "엣지 방향 해 보기(나쁜 엣지 둘)를 끝낸 큐브예요. 같은 차례로 F2L을 끝내 보세요. 바닥 엣지 블럭은 위-뒤에 있어요. 그것을 넣고 나면 앞-오른쪽 짝은 ② 모양, 그다음 뒤-오른쪽 짝은 뒤에서 본 ① 모양이에요.",
+      setup: { alg: PT_F2L_TRY_START },
+      alg: PT_F2L_TRY,
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "try",
+      body: "2×2×3 블록과 엣지 방향만 맞은 큐브에서 F2L을 끝내 보세요. 「다른 상황」으로 몇 번이고 새로 섞을 수 있어요.",
+      setup: { rule: "petrus-eo-solved" },
+      goal: "petrus-f2l",
+      mask: ptMask,
+    },
+    {
+      kind: "quiz",
+      body: "F2L을 다 채웠어요. 엣지 방향을 먼저 고쳐 두었으니 위 층 엣지 블럭 넷은 모두 흰색이 위를 봐요. 그래서 윗면에는 십자가 저절로 있어요.",
+      setup: {
+        alg: `${PT_F2L_DEMO_START} ${PT_F2L_DEMO.join(" ")}`,
+      },
+      quiz: {
+        question: "F2L 마무리가 끝나면 윗면 십자는?",
+        choices: ["저절로 있어요", "공식으로 만들어야 해요"],
+        answer: 0,
+        why: "엣지 방향을 F2L 앞에서 고쳤기 때문이에요. 마지막 층은 십자를 만드는 걸음 없이 윗면 코너부터 시작해요.",
+      },
+    },
+  ],
+};
+
 export const PETRUS: Course = {
   id: "petrus",
   size: 3,
   title: "페트루스",
   summary: "작은 블록을 키우고, 엣지 방향을 고친 뒤 R·U만으로 F2L.",
-  lessons: [petrus],
+  lessons: [petrus, petrusF2l],
 };

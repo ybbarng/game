@@ -61,6 +61,12 @@ import {
   oneAlgGrip,
 } from "./one-alg-path";
 import {
+  PETRUS_PAIR_WAYS,
+  type PetrusF2lSheetId,
+  petrusAdjust,
+  petrusF2lStage,
+} from "./petrus-path";
+import {
   CORNER_A,
   CORNER_B,
   CORNER_IN,
@@ -73,6 +79,7 @@ import {
   type TwistFirstStageId,
 } from "./twist-first-path";
 import type { AlgSet, LessonStep, MaskName, SheetName } from "./types";
+import { ZZ_PAIR_CASES } from "./zz-path";
 
 export interface BeginnerCase {
   /** 경우별 정해진 길의 경우 이름(`PathCase.id`). 끝난 모양은 "done" */
@@ -91,7 +98,8 @@ export interface BeginnerCase {
 export type CaseSheetStage =
   | { path: "beginner"; id: PathStageId }
   | { path: "twist-first"; id: TwistFirstStageId }
-  | { path: "one-alg"; id: OneAlgStageId };
+  | { path: "one-alg"; id: OneAlgStageId }
+  | { path: "petrus"; id: PetrusF2lSheetId };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -408,6 +416,94 @@ const OA_SHEETS = {
     ],
   },
 } satisfies Record<`beginner-oa-${string}`, BeginnerCaseSheet>;
+
+// 페트루스 F2L 마무리(petrus-path.ts nextPetrusF2l). 흰 면 위·초록 앞 그대로 쥔 그림이다(이 해법은 노란 쪽에 블록을
+// 쌓는다). 짝 그림은 코너 블럭을 넣을 자리 바로 위(앞-오른쪽 위)에 둔 모습이다.
+const PT_BASIC_NAME = { one: "①", two: "②" } as const;
+/** 짝 경우마다 할 일: 기본 모양이면 넣기, 아니면 만들기 → U → 기본 넣기, 위-앞 엣지 블럭은 떼기 */
+const ptPairAction = (w: (typeof PETRUS_PAIR_WAYS)[number]): string => {
+  if (!w.make) return `그대로 ${PT_BASIC_NAME[w.basic ?? "one"]}로 넣어요.`;
+  if (!w.basic) return `${w.make}로 떼면 다른 경우가 돼요.`;
+  const adjust = petrusAdjust(w);
+  return `${w.make}로 만들고${adjust ? ` ${adjust}를 친 뒤` : ""} ${PT_BASIC_NAME[w.basic]}로 넣어요.`;
+};
+const ptShape = (id: string) =>
+  petrusF2lStage("all").cases.find((c) => c.id === id)?.shape as string;
+const PT_BASE_CASES: BeginnerCase[] = [
+  {
+    id: "base-top",
+    alg: setupFor("U R2"),
+    caption: ptShape("base-top"),
+    action: "U로 위-오른쪽에 두고 R2.",
+  },
+  {
+    id: "base-middle",
+    // 맞춘 큐브에서 R 한 번: 바닥 엣지 블럭이 앞-오른쪽에 올라온다
+    alg: "R",
+    caption: ptShape("base-middle"),
+    action:
+      "앞-오른쪽이면 R, 뒤-오른쪽이면 R'로 위 층에 올리고 위 층일 때처럼.",
+  },
+];
+const PT_OUT_CASES: BeginnerCase[] = [
+  {
+    id: "pair-out-own",
+    alg: setupFor("R U R' U' R U R'"),
+    caption: ptShape("pair-out-own"),
+    action: "앞-오른쪽 자리면 R U R', 뒤-오른쪽 자리면 R' U' R로 꺼내요.",
+  },
+  {
+    id: "pair-out-other",
+    // 앞-오른쪽 짝을 꺼내 뒤-오른쪽 자리에 밀어 넣은 모습(규칙은 R' U' R로 꺼낸다, beginner-cases.test.ts)
+    alg: "R U R2 U' R U",
+    caption: ptShape("pair-out-other"),
+    action: "그 자리의 꺼내는 수로 꺼내요(뒤-오른쪽 R' U' R).",
+  },
+];
+const PT_PAIR_CASES: BeginnerCase[] = PETRUS_PAIR_WAYS.map((w) => {
+  // 상황은 ZZ 짝 표 공식(같은 자리·같은 수)을 거꾸로 친 것
+  const zz = ZZ_PAIR_CASES.find((c) => c.white === w.white && c.edge === w.edge)
+    ?.alg as string;
+  return {
+    id: `pair-${w.white}-${w.edge}`,
+    alg: setupFor(zz),
+    caption: ptShape(`pair-${w.white}-${w.edge}`),
+    action: ptPairAction(w),
+  };
+});
+const PT_SHEETS = {
+  "beginner-pt-look": {
+    stage: { path: "petrus", id: "all" },
+    set: "f2l",
+    mask: "petrus-f2l",
+    title: "F2L 마무리에서 나오는 모양 열여섯",
+    cases: [...PT_BASE_CASES, ...PT_OUT_CASES, ...PT_PAIR_CASES].map((c) => ({
+      ...c,
+      action: "",
+    })),
+  },
+  "beginner-pt-base": {
+    stage: { path: "petrus", id: "base" },
+    set: "f2l",
+    mask: "petrus-f2l",
+    title: "바닥 엣지 블럭(노랑-빨강)의 두 경우",
+    cases: PT_BASE_CASES,
+  },
+  "beginner-pt-pair": {
+    stage: { path: "petrus", id: "pair" },
+    set: "f2l",
+    mask: "petrus-f2l",
+    title: "코너 블럭을 넣을 자리 바로 위에 둔 짝 열둘",
+    cases: PT_PAIR_CASES,
+  },
+  "beginner-pt-out": {
+    stage: { path: "petrus", id: "out" },
+    set: "f2l",
+    mask: "petrus-f2l",
+    title: "짝 조각이 자리에 박힌 두 경우",
+    cases: PT_OUT_CASES,
+  },
+} satisfies Record<`beginner-pt-${string}`, BeginnerCaseSheet>;
 
 export const BEGINNER_CASE_SHEETS: Record<
   Extract<SheetName, `beginner-${string}`>,
@@ -799,6 +895,7 @@ export const BEGINNER_CASE_SHEETS: Record<
     ],
   },
   ...OA_SHEETS,
+  ...PT_SHEETS,
 };
 
 export interface TwistFlowNode {
