@@ -61,7 +61,7 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
 
   test("혼자 맞추기: 그림 종류는 센터에 무늬가 있고, 섞어 거꾸로 맞추면 그림 기록에만 쌓인다", async ({
     page,
-  }) => {
+  }, info) => {
     await no3d(page);
     await useNotationKeys(page);
     await presetCurrentSize(page, 3);
@@ -99,6 +99,7 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     );
     expect(Object.keys(book)).toEqual(["solo-3-picture"]);
     expect(book["solo-3-picture"][0].kind).toBe("picture");
+    await shot(page, "picture-solo-record", info.project.name);
     // 종류를 일반으로 바꾸면 일반 기록(비어 있음)을 보인다
     await page.locator(`${KIND} [data-kind-option="normal"]`).click();
     await expect(page.locator("[data-cube-records-title]")).toHaveText(
