@@ -471,7 +471,7 @@ const PT_PAIR_CASES: BeginnerCase[] = PETRUS_PAIR_WAYS.map((w) => {
   if (!w.basic) {
     // 위-앞 엣지 블럭: 뗀 뒤 규칙이 고르는 쥐기와 경우까지 적는다
     const next = nextPetrusF2l(play(play(solvedCube(3), flip(zz)), w.make));
-    action = `${ro(w.make)} 떼고 ${obj(next?.hold ?? "")} 치면 「${ptShape(next?.caseId ?? "")}」예요.`;
+    action = `${ro(w.make)} 떼고 ${obj(next?.hold ?? "")} 치면 「${ptShape(next?.caseId ?? "")}」 모양이 돼요.`;
   }
   return {
     id: `pair-${w.white}-${w.edge}`,
