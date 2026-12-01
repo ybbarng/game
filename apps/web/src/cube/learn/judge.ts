@@ -1015,6 +1015,9 @@ export function goalForCase(set: AlgSetInfo, c: AlgCase): GoalName {
       return c.group === "corners" ? "yellow-corners" : "ll";
     case "ortega-oll":
       return "2x2-both-faces";
+    // COLL: 코너 블럭 넷이 방향·자리 모두 맞으면 된다(엣지 블럭 자리는 다음 EPLL)
+    case "coll":
+      return "yellow-corners";
     default:
       return "solved";
   }
@@ -1030,6 +1033,7 @@ function heldSet(set: AlgSetInfo): boolean {
     "2look-pll",
     "ortega-oll",
     "ortega-pbl",
+    "coll",
   ].includes(set.set);
 }
 
@@ -1051,7 +1055,9 @@ function normalBase(set: AlgSetInfo, c: AlgCase, rng: RngState): PuzzleState {
           )
         : fromAlg(n, randomLastLayer(rng, PLL_ALGS, 4), z2Solved());
     case "2look-pll":
-      return c.group === "corners"
+    case "coll":
+      // 코너 블럭만 보는 상황: 위 층 엣지 블럭 자리를 섞어 둔다(방향은 그대로)
+      return set.set === "coll" || c.group === "corners"
         ? fromAlg(n, randomLastLayer(rng, EDGE_CYCLES, 3, true), z2Solved())
         : z2Solved();
     case "ortega-oll":

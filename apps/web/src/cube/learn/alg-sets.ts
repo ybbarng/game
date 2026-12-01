@@ -1,6 +1,7 @@
 // 공식 훈련 묶음(docs/47 8절). 상황 자료(algs-*.ts, bld.ts)만 부르고 단원 글(courses.ts)은 부르지 않는다.
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { EDGES_5X5, PARITY_4X4 } from "./algs-big";
+import { COLL_CASES } from "./algs-coll";
 import { F2L_CASES } from "./algs-f2l";
 import { OLL_CASES } from "./algs-oll";
 import { ORTEGA_OLL, ORTEGA_PBL } from "./algs-ortega";
@@ -71,6 +72,8 @@ export const ALG_SETS: AlgSetInfo[] = [
     mask: "all",
     cases: BLD_ALGS,
   },
+  // ZZ(COLL·EPLL) 강의 COLL(docs/47 16-51). Cubie 공식 연습 단계에는 없고 사이트 「더 보기」 자유 훈련으로 연다
+  { set: "coll", size: 3, title: "COLL(42)", mask: "pll", cases: COLL_CASES },
 ];
 
 export const ALL_ALG_CASES: AlgCase[] = ALG_SETS.flatMap((s) => s.cases);

@@ -19,14 +19,13 @@ import {
   recordCheck,
 } from "../learn/alg-check";
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
-import { LL_CASES } from "../learn/full-ll-picks";
 import {
   countsAsMove,
   goalMet,
   makeTrainCase,
   type TrainCase,
 } from "../learn/judge";
-import { llShownState } from "../learn/ll-sheets";
+import { llShownById, llShownState } from "../learn/ll-sheets";
 import { pllArrows } from "../learn/pll-arrows";
 import {
   parseTrainTarget,
@@ -47,7 +46,7 @@ import { MoveText } from "./MoveChip";
  * 전체 OLL·PLL(묶음 열람 표가 잇는 곳)만 연다. 다른 묶음 주소는 PLL 전체로 연다.
  */
 
-const CHECK_SETS = ["pll", "oll"] as const;
+const CHECK_SETS = ["pll", "oll", "coll"] as const;
 
 function randomSeed(): number {
   try {
@@ -392,7 +391,7 @@ function ResultPicture({
   colors: readonly number[];
 }) {
   const shown = useMemo(() => {
-    const ll = LL_CASES.find((x) => x.id === c.id);
+    const ll = llShownById(c.id);
     const state = ll
       ? llShownState(ll)
       : makeTrainCase(info, c, "mask", 1).state;
