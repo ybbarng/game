@@ -242,6 +242,17 @@ describe("PLL 강: 공식 짜임 글", () => {
     ]);
   });
 
+  it("Ua·Ub 쥐는 법: 앞 엣지 블럭의 옆면 스티커가 오른쪽(Ua)·왼쪽(Ub) 옆면 헤드라이트 색이다", () => {
+    expect(row(held(pllCase("pll-ua")), "앞")[1]).toBe(
+      row(held(pllCase("pll-ua")), "오른쪽")[0],
+    );
+    expect(row(held(pllCase("pll-ub")), "앞")[1]).toBe(
+      row(held(pllCase("pll-ub")), "왼쪽")[0],
+    );
+    expect(pllCase("pll-ua").grip).toContain("오른쪽 옆면 헤드라이트 색");
+    expect(pllCase("pll-ub").grip).toContain("왼쪽 옆면 헤드라이트 색");
+  });
+
   it("G 넷은 모두 헤드라이트를 왼쪽에 두고 쥔다", () => {
     for (const id of ["pll-ga", "pll-gb", "pll-gc", "pll-gd"])
       expect(pllCase(id).grip, id).toBe("헤드라이트를 왼쪽에 두고 쥐어요.");
