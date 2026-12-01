@@ -48,6 +48,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   expect(await cardIds(page)).toEqual([
     "beginner",
     "beginner-twist-first",
+    // 지도에서만 접어 두고 카드 목록에는 보통 카드(docs/56 3-1)
+    "one-alg",
     "two-look",
     "cfop",
     "roux",
@@ -131,11 +133,14 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   );
   await expect(chips).toHaveAttribute("data-map-methods", "");
   const before = await chips.locator("button").count();
+  // 「공식 하나로 맞추기」는 지도에서는 접어 두고 「다른 해법」을 펼칠 때 칩이 생긴다(카드 목록에는 보통 카드, docs/56 3-1)
+  await expect(chips.locator('[data-method="one-alg"]')).toHaveCount(0);
   await mapMore.click();
   await expect(mapMore).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => chips.locator("button").count())
     .toBeGreaterThan(before);
+  await expect(chips.locator('[data-method="one-alg"]')).toBeVisible();
 });
 
 test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법의 강의를 보고, 단원 없는 걸음은 누를 수 없고, ← 해법 목록으로 돌아온다", async ({
@@ -203,6 +208,7 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
   for (const id of [
     "beginner",
     "beginner-twist-first",
+    "one-alg",
     "two-look",
     "cfop",
     "zz",
@@ -555,8 +561,10 @@ const OVERLAP_MAPS = [
   [3, "sel=beginner,cfop,zz&more=1"],
   [
     3,
-    "sel=beginner,beginner-twist-first,two-look,cfop,roux,zz,petrus,zz-coll,zz-zbll,cfop-1lll,corners-first&more=1",
+    "sel=beginner,beginner-twist-first,one-alg,two-look,cfop,roux,zz,petrus,zz-coll,zz-zbll,cfop-1lll,corners-first&more=1",
   ],
+  // 신광사 노선과 나란한 「공식 하나로 맞추기」(같은 지점 사이 길이 둘씩, docs/56 3-1)
+  [3, "sel=beginner-twist-first,one-alg&more=1"],
   [3, "sel=cfop&from=4&x=cfop"],
   [4, ""],
   [4, "sel=444-reduction,444-yau"],

@@ -50,6 +50,17 @@ import {
 } from "./lessons-twist-first";
 import { setupFor } from "./notation";
 import {
+  CORNER_CYCLE as OA_CORNER_CYCLE,
+  EDGE_CYCLE as OA_EDGE_CYCLE,
+  EDGE_FLIP as OA_EDGE_FLIP,
+  SECOND_LEFT as OA_SECOND_LEFT,
+  SECOND_RIGHT as OA_SECOND_RIGHT,
+  TWIST as OA_TWIST,
+  type OneAlgStageId,
+  reps as oaReps,
+  oneAlgGrip,
+} from "./one-alg-path";
+import {
   CORNER_A,
   CORNER_B,
   CORNER_IN,
@@ -79,7 +90,8 @@ export interface BeginnerCase {
 /** 그림이 보이는 단계: 3×3 처음 맞추기(beginner-path.ts) 또는 코너 방향 먼저 마지막 층(twist-first-path.ts) */
 export type CaseSheetStage =
   | { path: "beginner"; id: PathStageId }
-  | { path: "twist-first"; id: TwistFirstStageId };
+  | { path: "twist-first"; id: TwistFirstStageId }
+  | { path: "one-alg"; id: OneAlgStageId };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -188,6 +200,214 @@ const CROSS: BeginnerCaseSheet = {
     },
   ],
 };
+
+// 공식 하나로 맞추기(docs/56, lessons-one-alg.ts). 상황 수는 강 파일과 같은 풀이의 거꾸로다(강 파일을 부르면 서로 부르게
+// 되어 여기 따로 둔다, 시험이 규칙으로 본다)
+const OT = (k: number) => oaReps(OA_TWIST, k);
+const OA_CORNERS: BeginnerCaseSheet = {
+  stage: { path: "one-alg", id: "corners" },
+  set: "f2l",
+  mask: "first-layer",
+  title: "흰 코너 블럭의 여섯 경우(넣을 자리를 앞-오른쪽 아래로 쥐고 봐요)",
+  cases: [
+    {
+      id: "up-right",
+      alg: flip(OT(1)),
+      caption: "위 층, 흰색이 오른쪽",
+      action: "트위스트를 한 번 쳐요.",
+    },
+    {
+      id: "up-top",
+      alg: flip(OT(3)),
+      caption: "위 층, 흰색이 위",
+      action: "트위스트를 세 번 쳐요.",
+    },
+    {
+      id: "up-front",
+      alg: flip(OT(5)),
+      caption: "위 층, 흰색이 앞",
+      action: "트위스트를 다섯 번 쳐요.",
+    },
+    {
+      id: "slot-right",
+      alg: flip(OT(2)),
+      caption: "제자리, 흰색이 오른쪽",
+      action: "트위스트를 두 번 쳐요.",
+    },
+    {
+      id: "slot-front",
+      alg: flip(OT(4)),
+      caption: "제자리, 흰색이 앞",
+      action: "트위스트를 네 번 쳐요.",
+    },
+    {
+      id: "stuck",
+      alg: flip(`${OT(1)} y2 U2 ${OT(1)} y2 U2 ${OT(1)}`),
+      caption: "아래 층 다른 자리에 잘못 들어감",
+      action: "그 블럭을 앞-오른쪽 아래에 두고 한 번 쳐서 위 층으로 꺼내요.",
+    },
+  ],
+};
+
+const OA_SHEETS = {
+  // 첫머리에서 훑을 때는 횟수를 배우기 전이라 모양만
+  "beginner-oa-corners-look": {
+    ...OA_CORNERS,
+    cases: OA_CORNERS.cases.map((c) => ({ ...c, action: "" })),
+  },
+  "beginner-oa-corners": OA_CORNERS,
+  "beginner-oa-second": {
+    stage: { path: "one-alg", id: "second" },
+    set: "f2l",
+    mask: "f2l",
+    title: "넣을 엣지 블럭의 세 경우(위 층은 옆 색 센터 위에 두고 봐요)",
+    cases: [
+      {
+        id: "front",
+        alg: flip(OA_SECOND_RIGHT),
+        caption: "위 색이 오른쪽 센터 색",
+        action: "옆 색 센터가 있는 면을 앞으로 쥐고 앞에서 넣기를 쳐요.",
+      },
+      {
+        id: "left",
+        alg: flip(OA_SECOND_LEFT),
+        caption: "위 색이 왼쪽 센터 색",
+        action:
+          "옆 색 센터가 있는 면을 오른쪽으로 쥐고 오른쪽에서 넣기를 쳐요.",
+      },
+      {
+        id: "stuck",
+        alg: flip(`${OA_SECOND_RIGHT} U2 ${OA_SECOND_RIGHT}`),
+        caption: "가운데 층에 잘못 들어가 있음",
+        action:
+          "그 자리를 앞-오른쪽으로 돌려 쥐고 앞에서 넣기를 쳐서 위 층으로 빼요.",
+      },
+    ],
+  },
+  "beginner-oa-eo": {
+    stage: { path: "one-alg", id: "eo" },
+    set: "2look-oll",
+    mask: "ll-cross",
+    title: "윗면 모양 넷",
+    cases: [
+      {
+        id: "line",
+        alg: flip(OA_EDGE_FLIP),
+        caption: "일자",
+        action: "가로로 눕혀 두고 한 번 치면 십자예요.",
+      },
+      {
+        id: "ell",
+        alg: flip(`${OA_EDGE_FLIP} ${OA_EDGE_FLIP}`),
+        caption: "ㄱ자",
+        action: "노란 스티커 둘을 뒤와 왼쪽에 두고 한 번 치면 가로 일자예요.",
+      },
+      {
+        id: "dot",
+        alg: flip(`${OA_EDGE_FLIP} U2 ${OA_EDGE_FLIP} ${OA_EDGE_FLIP}`),
+        caption: "점",
+        action: "그대로 한 번 치면 ㄱ자예요.",
+      },
+      { id: "done", alg: "z2", caption: "십자", action: "끝이에요." },
+    ],
+  },
+  "beginner-oa-ep": {
+    stage: { path: "one-alg", id: "ep" },
+    set: "2look-pll",
+    mask: "ll-edges",
+    title: "윗면을 돌려 가며 제자리 엣지 블럭을 센 경우",
+    cases: [
+      {
+        id: "align",
+        alg: flip("U"),
+        caption: "윗면을 돌리면 넷 다 맞음",
+        action: "윗면만 돌리면 끝이에요.",
+      },
+      {
+        id: "one-back",
+        alg: flip(OA_EDGE_CYCLE),
+        caption: "하나만 맞음, 오른쪽 블럭이 갈 곳이 뒤",
+        action: "맞은 블럭을 앞에 두고 한 번 쳐요.",
+      },
+      {
+        id: "one-left",
+        alg: flip(`${OA_EDGE_CYCLE} ${OA_EDGE_CYCLE}`),
+        caption: "하나만 맞음, 오른쪽 블럭이 갈 곳이 왼쪽",
+        action: "맞은 블럭을 앞에 두고 두 번 쳐요.",
+      },
+      {
+        id: "pairs",
+        alg: flip(`U ${OA_EDGE_CYCLE} y2 ${OA_EDGE_CYCLE} ${OA_EDGE_CYCLE}`),
+        caption: "어느 방향이든 하나만 맞지는 않음",
+        action: "하나도 안 맞게 윗면을 돌리고 한 번 치면 하나만 맞아요.",
+      },
+    ],
+  },
+  "beginner-oa-twist": {
+    stage: { path: "one-alg", id: "twist" },
+    set: "f2l",
+    mask: "ll-twist",
+    title: "노란 면을 아래로 두고 앞-오른쪽 아래 코너 블럭으로 보는 경우",
+    cases: [
+      {
+        id: "right",
+        alg: setupFor(`${OT(2)} D ${OT(4)}`),
+        caption: "노란색이 오른쪽",
+        action: "트위스트를 두 번 쳐요.",
+      },
+      {
+        id: "front",
+        alg: setupFor(`${OT(4)} D ${OT(2)}`),
+        caption: "노란색이 앞",
+        action: "트위스트를 네 번 쳐요.",
+      },
+      {
+        id: "right",
+        alg: `${setupFor(`${OT(2)} D ${OT(4)}`)} D'`,
+        caption: "노란색이 아래인데 다른 코너 블럭이 돌아가 있음",
+        action: "아랫면만 돌려 돌아간 블럭을 앞-오른쪽 아래로 데려와요.",
+      },
+      {
+        id: "done",
+        alg: "",
+        caption: "노란색이 모두 아래",
+        action: "끝이에요.",
+      },
+    ],
+  },
+  "beginner-oa-place": {
+    stage: { path: "one-alg", id: "place" },
+    set: "2look-pll",
+    title: "제자리 코너 블럭으로 가르는 경우",
+    cases: [
+      {
+        id: "align",
+        alg: `${flip(OA_CORNER_CYCLE)} U`,
+        caption: "윗면이 돌아가 있음",
+        action: "윗면을 돌려 위 엣지 블럭 넷을 제자리로 맞춰요.",
+      },
+      {
+        id: "one-back",
+        alg: flip(OA_CORNER_CYCLE),
+        caption: "하나, 앞-왼쪽 위 블럭이 갈 곳이 뒤-오른쪽 위",
+        action: "제자리 블럭을 앞-오른쪽 위에 두고 한 번 쳐요.",
+      },
+      {
+        id: "one-left",
+        alg: flip(`${OA_CORNER_CYCLE} ${OA_CORNER_CYCLE}`),
+        caption: "하나, 앞-왼쪽 위 블럭이 갈 곳이 뒤-왼쪽 위",
+        action: "제자리 블럭을 앞-오른쪽 위에 두고 두 번 쳐요.",
+      },
+      {
+        id: "none",
+        alg: flip(`${OA_CORNER_CYCLE} y ${OA_CORNER_CYCLE}`),
+        caption: "하나도 없음",
+        action: "그대로 한 번 치면 제자리가 하나 생겨요.",
+      },
+      { id: "done", alg: "z2", caption: "넷 다 제자리", action: "끝이에요." },
+    ],
+  },
+} satisfies Record<`beginner-oa-${string}`, BeginnerCaseSheet>;
 
 export const BEGINNER_CASE_SHEETS: Record<
   Extract<SheetName, `beginner-${string}`>,
@@ -578,6 +798,7 @@ export const BEGINNER_CASE_SHEETS: Record<
       },
     ],
   },
+  ...OA_SHEETS,
 };
 
 export interface TwistFlowNode {
@@ -679,8 +900,10 @@ export function withFlowPick(
  * 다음 한 걸음에서 쥐는 기준(`gripPieces`, 시연·해 보기의 고리와 같다), 끝난 모양과 처음 맞추기 표는 없음
  */
 export function caseFocus(sheet: BeginnerCaseSheet, c: BeginnerCase): string[] {
+  const s = play(solvedCube(3), c.alg);
+  if (sheet.stage.path === "one-alg") return oneAlgGrip(sheet.stage.id, s);
   if (sheet.stage.path !== "twist-first") return [];
-  return gripPieces(sheet.stage.id, play(solvedCube(3), c.alg));
+  return gripPieces(sheet.stage.id, s);
 }
 
 export const isBeginnerSheet = (

@@ -17,7 +17,9 @@ import {
 } from "./beginner-cases";
 import { pathStage, runStage } from "./beginner-path";
 import { BEGINNER_333 } from "./lessons-333";
+import { ONE_ALG_333 } from "./lessons-one-alg";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
+import { oneAlgStage, runOneAlgStage } from "./one-alg-path";
 import { runTwistFirstStage, twistFirstStage } from "./twist-first-path";
 
 const stateOf = (alg: string) =>
@@ -28,14 +30,18 @@ function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
   const r =
     stage.path === "beginner"
       ? runStage(stage.id, s)
-      : runTwistFirstStage(stage.id, s);
+      : stage.path === "one-alg"
+        ? runOneAlgStage(stage.id, s)
+        : runTwistFirstStage(stage.id, s);
   return r.steps[0]?.caseId ?? "done";
 }
 
 const casesOf = (stage: CaseSheetStage) =>
   stage.path === "beginner"
     ? pathStage(stage.id).cases
-    : twistFirstStage(stage.id).cases;
+    : stage.path === "one-alg"
+      ? oneAlgStage(stage.id).cases
+      : twistFirstStage(stage.id).cases;
 
 describe("단계마다 모든 경우 그림", () => {
   for (const [name, sheet] of Object.entries(BEGINNER_CASE_SHEETS)) {
@@ -92,8 +98,18 @@ describe("단계마다 모든 경우 그림", () => {
       "333-tf-ep": "beginner-tf-ep",
       "333-tf-twist": "beginner-tf-twist",
       "333-tf-place": "beginner-tf-place",
+      "333-one-alg-corners": "beginner-oa-corners-look",
+      "333-one-alg-second": "beginner-oa-second",
+      "333-one-alg-eo": "beginner-oa-eo",
+      "333-one-alg-ep": "beginner-oa-ep",
+      "333-one-alg-twist": "beginner-oa-twist",
+      "333-one-alg-place": "beginner-oa-place",
     };
-    const lessons = [...BEGINNER_333.lessons, ...TWIST_FIRST_333.lessons];
+    const lessons = [
+      ...BEGINNER_333.lessons,
+      ...TWIST_FIRST_333.lessons,
+      ...ONE_ALG_333.lessons,
+    ];
     for (const [id, sheet] of Object.entries(want)) {
       const lesson = lessons.find((l) => l.id === id);
       const at = lesson?.steps.findIndex((s) => s.sheet === sheet) ?? -1;

@@ -48,6 +48,7 @@ import { CardsView } from "./SolveMapCards";
 import { type MapCtx, MapView, MethodAlias } from "./SolveMapViews";
 import {
   isExtra,
+  isMapExtra,
   METHOD_COLOR,
   methodById,
   methodTotals,
@@ -96,6 +97,8 @@ interface MapState {
   n: CubeSize;
   selected: MapMethodId[];
   extra: boolean;
+  /** 접어 두는 해법(카드는 `isExtra`, 지도는 `isMapExtra`) */
+  folded: (m: MapMethod) => boolean;
   from: 4 | 5 | null;
   fin: MapMethodId | null;
   progress: LearnProgress;
@@ -126,7 +129,7 @@ function useMapCtx(s: MapState): MapCtx {
     });
   }, [n]);
   const ofSize = (m: MapMethod) => methodSize(m) === n;
-  const methods = visibleMethods(s.selected, s.extra, isExtra)
+  const methods = visibleMethods(s.selected, s.extra, s.folded)
     .filter(ofSize)
     .sort(byLane);
   const picked = s.selected.filter((id) => ofSize(methodById(id)));
@@ -219,6 +222,7 @@ export function MethodCards({
     n,
     selected: [],
     extra,
+    folded: isExtra,
     from: null,
     fin: null,
     progress,
@@ -276,6 +280,7 @@ export function useMethodCtx(m: MapMethod, progress: LearnProgress): MapCtx {
     n: methodSize(m),
     selected: [m.id],
     extra: !!m.extra,
+    folded: isMapExtra,
     from: null,
     fin,
     progress,
@@ -353,6 +358,7 @@ export function MapScreen({
     n,
     selected,
     extra,
+    folded: isMapExtra,
     from,
     fin,
     progress,
@@ -367,7 +373,7 @@ export function MapScreen({
   });
   const ofSize = (m: MapMethod) => methodSize(m) === n;
   const chips = MAP_METHODS.filter(
-    (m) => ofSize(m) && (!m.extra || extra || selected.includes(m.id)),
+    (m) => ofSize(m) && (!isMapExtra(m) || extra || selected.includes(m.id)),
   ).sort(byLane);
   const chosenIds = ctx.selected.map((m) => m.id);
   return (
@@ -456,7 +462,7 @@ export function MapScreen({
                 </button>
               );
             })}
-            {MAP_METHODS.some((m) => ofSize(m) && m.extra) && (
+            {MAP_METHODS.some((m) => ofSize(m) && isMapExtra(m)) && (
               <MoreMethodsButton
                 expanded={extra}
                 controls={MAP_CHIPS_ID}

@@ -259,6 +259,7 @@ describe("그래프", () => {
     expect(MAP_METHODS.filter((m) => !m.extra).map((m) => m.id)).toEqual([
       "beginner",
       "beginner-twist-first",
+      "one-alg",
       "two-look",
       "cfop",
       "roux",
@@ -299,6 +300,14 @@ describe("공식 수", () => {
       "twist-first-ep": 1,
       "twist-first": 1,
       "twist-first-place": 2,
+      // 공식 하나로 맞추기: 모든 길이 트위스트 하나(docs/56)
+      "one-alg-cross": 0,
+      "one-alg-corners": 1,
+      "one-alg-second": 1,
+      "one-alg-eo": 1,
+      "one-alg-ep": 1,
+      "one-alg-twist": 1,
+      "one-alg-place": 1,
       "two-look-cross": 3,
       "two-look-face": 7,
       "two-look-corners": 2,
@@ -353,6 +362,7 @@ describe("공식 수", () => {
     ).toEqual({
       beginner: 6,
       "beginner-twist-first": 12,
+      "one-alg": 1,
       "two-look": 19,
       cfop: 87,
       roux: 9,
@@ -386,6 +396,12 @@ describe("공식 수", () => {
         "twist-first-place",
       ].map((id) => twistFirst.get(id)),
     ).toEqual([2, 3, 2, 1, 1, 1, 2]);
+    // 공식 하나로 맞추기: 첫 층 코너에서 배운 트위스트 하나를 뒤 걸음에서 다시 세지 않는다
+    expect(
+      method("one-alg").edges.map((id) =>
+        newFormulas(method("one-alg")).get(id),
+      ),
+    ).toEqual([0, 1, 0, 0, 0, 0, 0]);
     expect(newFormulas(method("beginner")).get("beginner-corner-twist")).toBe(
       0,
     );
@@ -901,6 +917,7 @@ describe("다 맞음 그림의 쥐기(2026-11-26 사용자 「다 맞춤만 흰 
       "노랑 위 · 초록 앞": [
         "beginner",
         "beginner-twist-first",
+        "one-alg",
         "two-look",
         "cfop",
         "zz",
@@ -961,6 +978,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
       [
         "beginner",
         "beginner-twist-first",
+        "one-alg",
         "two-look",
         "cfop",
         "roux",
