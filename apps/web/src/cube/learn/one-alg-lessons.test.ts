@@ -296,6 +296,9 @@ describe("고르기 문제의 답 = 그림 상황", () => {
       hold: "D",
     });
     expect(step.focus?.map((x) => [...x].sort().join(""))).toEqual(["DFL"]);
+    // 데려오기 전 앞-왼쪽 아래 블럭의 노란색은 왼쪽, D 뒤 앞-오른쪽 아래에서는 앞(그래서 네 번)
+    expect(bottomYellows(s)[1]).toBe("L");
+    expect(bottomYellows(applyMoves(3, s, parseMoves(3, "D")))[0]).toBe("F");
   });
 
   it("위 코너 위치 첫 두 쪽: 제자리 코너 블럭은 앞-오른쪽 위 하나이고 한 번", () => {
