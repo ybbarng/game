@@ -137,7 +137,7 @@ function CaseList({
                 id={id}
                 set={group.set}
                 colors={colors}
-                className="h-20 w-20 shrink-0"
+                className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="break-keep font-semibold">

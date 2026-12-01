@@ -230,10 +230,16 @@ function ArrowLayer({
         const d = Math.hypot(b.x - a.x, b.y - a.y);
         const ux = (b.x - a.x) / d;
         const uy = (b.y - a.y) / d;
-        const s = l.both
-          ? { x: a.x + ux * inset, y: a.y + uy * inset }
-          : { x: a.x + ux * inset * 0.6, y: a.y + uy * inset * 0.6 };
-        const e = { x: b.x - ux * inset, y: b.y - uy * inset };
+        // 셋 넘게 도는 고리는 줄마다 진행 방향 오른쪽으로 조금 비켜, 한 칸에서 들어오는 머리와 나가는 꼬리가 겹쳐
+        // 양쪽 머리처럼 보이지 않게 한다
+        const side = l.both ? 0 : 1;
+        const px = -uy * side;
+        const py = ux * side;
+        const s = {
+          x: a.x + ux * inset + px,
+          y: a.y + uy * inset + py,
+        };
+        const e = { x: b.x - ux * inset + px, y: b.y - uy * inset + py };
         // 줄은 머리 밑동까지만(끝이 뾰족하게 보이게)
         const lineEnd = { x: e.x - ux * 2, y: e.y - uy * 2 };
         const lineStart = l.both ? { x: s.x + ux * 2, y: s.y + uy * 2 } : s;

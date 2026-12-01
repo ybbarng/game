@@ -405,7 +405,7 @@ function ResultPicture({
       state={shown.state}
       arrows={shown.arrows}
       colors={colors}
-      className="h-12 w-12 shrink-0"
+      className="h-14 w-14 shrink-0"
     />
   );
 }
