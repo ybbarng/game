@@ -47,6 +47,7 @@ import {
   type TrainBook,
   weakCases,
 } from "../learn/progress";
+import { parseTrainTarget } from "../learn/train-target";
 import {
   type AlgCase,
   FINGER_NOTATION,
@@ -127,7 +128,19 @@ export function TrainApp() {
     // 배우기 단원의 「이 공식 훈련하기」는 `?set=`으로 묶음을 골라 연다
     const want = new URLSearchParams(window.location.search).get("set");
     const found = ALG_SETS.find((s) => s.set === want);
-    if (found) setSetId(found.set);
+    if (found) {
+      setSetId(found.set);
+      // `case`·`group`(docs/57 3절 5)이 있으면 「고른 것」으로 채워 연다
+      const t = parseTrainTarget(
+        window.location.search,
+        found.cases,
+        found.set,
+      );
+      if (t.cases) {
+        setPicked(new Set(t.cases));
+        setPick("picked");
+      }
+    }
     setBook(loadTrain());
     setAlgBook(loadAlgBook());
     setHabitLog(loadHabit());

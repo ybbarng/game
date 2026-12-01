@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { inputReady, keysFor, no3d, shot, useNotationKeys } from "./cube";
+import {
+  inputReady,
+  installClock,
+  keysFor,
+  no3d,
+  pauseClock,
+  shot,
+  useNotationKeys,
+} from "./cube";
 import { expect, test } from "./test";
 
 /**
@@ -127,6 +135,210 @@ test(
     );
     await page.getByRole("button", { name: "공식 보기" }).click();
     await shot(page, "train-done", info.project.name);
+  },
+);
+
+test("전체 PLL 열람 표: 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/lab/ll?sheet=ll-pll-adjacent");
+  const sheet = page.locator('[data-sheet="ll-pll-adjacent"]');
+  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(6);
+  // T퍼뮤: 코너 둘·엣지 둘을 맞바꾸는 양쪽 머리 줄 둘
+  const t = sheet.locator('li[data-sheet-case="pll-t"]');
+  await expect(t.locator("[data-pll-arrows]")).toHaveAttribute(
+    "data-pll-arrows",
+    "4",
+  );
+  await expect(t.locator("[data-pll-arrow]")).toHaveCount(2);
+  await expect(t.locator("[data-sheet-chunk]").first()).toBeVisible();
+  await shot(page, "ll-sheet-pll-adjacent", info.project.name);
+
+  await t.locator("[data-sheet-train]").click();
+  await expect(page).toHaveURL(/\/cube\/train\?set=pll&case=pll-t$/);
+  const main = page.locator("main[data-practice-stage]");
+  await expect(main).toHaveAttribute("data-practice-stage", "pll");
+  await expect(main).toHaveAttribute("data-practice-case", "pll-t");
+  const chip = page.locator("[data-practice-target]");
+  await expect(chip).toHaveAttribute("data-practice-target", "pll-t");
+  await expect(chip).toContainText("T 퍼뮤");
+  await expect(page.locator("[data-practice-check-link]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=pll&case=pll-t&mode=check",
+  );
+  await shot(page, "practice-one-case", info.project.name);
+
+  // 풀면 단계 전부로, 주소의 case도 지운다
+  await page.locator("[data-practice-target-clear]").click();
+  await expect(chip).toHaveCount(0);
+  await expect(page).toHaveURL(/\/cube\/train\?set=pll$/);
+});
+
+test("전체 PLL 훑기 표: 21개 모두 화살표가 있다", async ({ page }, info) => {
+  await page.goto("/cube/lab/ll?sheet=ll-pll-all");
+  const sheet = page.locator('[data-sheet="ll-pll-all"]');
+  await expect(sheet.locator("a[data-sheet-case]")).toHaveCount(21);
+  await expect(sheet.locator("[data-pll-arrows]")).toHaveCount(21);
+  await shot(page, "ll-sheet-pll-all", info.project.name);
+  for (const g of ["pll-diagonal", "pll-g"]) {
+    await page.goto(`/cube/lab/ll?sheet=ll-${g}`);
+    await expect(
+      page.locator(`[data-sheet="ll-${g}"] li[data-sheet-case]`),
+    ).toHaveCount(4);
+    await shot(page, `ll-sheet-${g}`, info.project.name);
+  }
+});
+
+test("다 익혔는지 확인(손가락): 공식 보기로 넘기면 모두 실패로 남고 다시 할 수 있다", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/train?set=pll&group=pll-corners&mode=check");
+  const main = page.locator("main[data-check-set]");
+  await expect(main).toHaveAttribute("data-check-scope", "3");
+  await shot(page, "check-start", info.project.name);
+  for (let i = 0; i < 3; i++) {
+    await expect(main).toHaveAttribute("data-check-index", String(i));
+    await page.locator("[data-check-peek]").click();
+    await expect(page.locator("[data-check-outcome]")).toHaveAttribute(
+      "data-check-outcome",
+      "peeked",
+    );
+    await page.locator("[data-check-next]").click();
+  }
+  const summary = page.locator("[data-check-summary]");
+  await expect(
+    summary.locator('[data-check-result-outcome="peeked"]'),
+  ).toHaveCount(3);
+  await expect(page.locator("[data-check-retry]")).toHaveText("틀린 3개 다시");
+  await shot(page, "check-summary-touch", info.project.name);
+});
+
+test("전체 OLL 훑기 표: 묶음 여덟에 57개, 그림을 누르면 그 경우 연습", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/lab/ll?sheet=ll-oll-all");
+  const sheet = page.locator('[data-sheet="ll-oll-all"]');
+  await expect(sheet.locator("[data-sheet-group]")).toHaveCount(8);
+  await expect(sheet.locator("a[data-sheet-case]")).toHaveCount(57);
+  await expect(sheet.locator("[data-sheet-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=oll&mode=check",
+  );
+  await shot(page, "ll-sheet-oll-all", info.project.name);
+  await sheet.locator('a[data-sheet-case="oll-33"]').click();
+  await expect(page).toHaveURL(/\/cube\/train\?set=oll&case=oll-33$/);
+  await expect(page.locator("main[data-practice-stage]")).toHaveAttribute(
+    "data-practice-case",
+    "oll-33",
+  );
+});
+
+test("공식 연습 group 인자: 그 묶음 경우만 낸다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await useNotationKeys(page);
+  await page.goto("/cube/train?set=pll&group=pll-corners");
+  const main = page.locator("main[data-practice-stage]");
+  await expect(page.locator("[data-practice-target]")).toContainText(
+    "코너만 바꿈",
+  );
+  await expect(page.locator("[data-practice-check-link]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=pll&group=pll-corners&mode=check",
+  );
+  await inputReady(page);
+  // 키보드 조작은 데스크톱만
+  for (let i = 0; i < 3; i++) {
+    const answer = await atProblem(page, i);
+    expect(["pll-aa", "pll-ab", "pll-e"]).toContain(
+      await main.getAttribute("data-practice-case"),
+    );
+    for (const k of keysFor(answer)) await page.keyboard.press(k);
+  }
+});
+
+/** 확인 화면의 지금 경우가 i번째(0부터)이고 키를 받을 때까지. 모범 답을 돌려준다 */
+async function atCheck(page: Page, i: number): Promise<string> {
+  const main = page.locator("main[data-check-set]");
+  await expect(main).toHaveAttribute("data-check-index", String(i));
+  await expect(main).toHaveAttribute("data-check-phase", "ready");
+  await inputReady(page);
+  return (await main.getAttribute("data-check-answer")) as string;
+}
+
+test(
+  "다 익혔는지 확인: 느림·공식 보기는 실패, 틀린 것만 다시 풀면 다 익힘으로 남는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await useNotationKeys(page);
+    // 시간은 가짜 시계로 잰다: 멈춘 채 치면 0초, 「느림」은 기준(6초)을 넘게 감는다
+    await installClock(page);
+    await page.goto("/cube/train?set=pll&group=pll-edges&mode=check");
+    const main = page.locator("main[data-check-set]");
+    await expect(main).toHaveAttribute("data-check-scope", "4");
+    await expect(page.locator("[data-check-label]")).toHaveText("엣지만 바꿈");
+    await atCheck(page, 0);
+    await pauseClock(page);
+    const outcome = page.locator("[data-check-outcome]");
+
+    // 1: 바로 풀기 → 통과
+    for (const k of keysFor(await atCheck(page, 0)))
+      await page.keyboard.press(k);
+    await expect(outcome).toHaveAttribute("data-check-outcome", "pass");
+    await shot(page, "check-pass", info.project.name);
+    await page.keyboard.press("Enter");
+
+    // 2: 첫 수 뒤 7초 → 느림
+    const second = keysFor(await atCheck(page, 1));
+    await page.keyboard.press(second[0] as string);
+    await expect(main).toHaveAttribute("data-check-phase", "solving");
+    await page.clock.fastForward(7000);
+    for (const k of second.slice(1)) await page.keyboard.press(k);
+    await expect(outcome).toHaveAttribute("data-check-outcome", "slow");
+    await expect(page.locator("[data-check-shown-alg]")).toBeVisible();
+    await page.keyboard.press("Enter");
+
+    // 3: 공식 보기 → 실패, 공식이 보인다
+    await atCheck(page, 2);
+    await page.locator("[data-check-peek]").click();
+    await expect(outcome).toHaveAttribute("data-check-outcome", "peeked");
+    await expect(page.locator("[data-check-shown-alg]")).toBeVisible();
+    await shot(page, "check-peeked", info.project.name);
+    await page.locator("[data-check-next]").click();
+
+    // 4: 통과
+    for (const k of keysFor(await atCheck(page, 3)))
+      await page.keyboard.press(k);
+    await expect(outcome).toHaveAttribute("data-check-outcome", "pass");
+    await page.keyboard.press("Enter");
+
+    const summary = page.locator("[data-check-summary]");
+    await expect(summary).toBeVisible();
+    await expect(main).toHaveAttribute("data-check-phase", "over");
+    await expect(summary).not.toHaveAttribute("data-check-mastered");
+    await expect(
+      summary.locator('[data-check-result-outcome="pass"]'),
+    ).toHaveCount(2);
+    await shot(page, "check-summary", info.project.name);
+
+    // 틀린 둘만 다시
+    await page.locator("[data-check-retry]").click();
+    await expect(main).toHaveAttribute("data-check-index", "0");
+    for (let i = 0; i < 2; i++) {
+      for (const k of keysFor(await atCheck(page, i)))
+        await page.keyboard.press(k);
+      await expect(outcome).toHaveAttribute("data-check-outcome", "pass");
+      await page.keyboard.press("Enter");
+    }
+    await expect(summary).toHaveAttribute("data-check-mastered", "");
+    await expect(summary.locator("li[data-check-result]")).toHaveCount(2);
+    await shot(page, "check-mastered", info.project.name);
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("cube.algcheck.v1") ?? "{}"),
+    );
+    expect(
+      ["pll-ua", "pll-ub", "pll-h", "pll-z"].map((id) => saved[id]?.ok),
+    ).toEqual([true, true, true, true]);
   },
 );
 
