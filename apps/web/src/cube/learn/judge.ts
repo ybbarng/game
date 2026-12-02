@@ -366,6 +366,29 @@ export function goalMet(
 }
 
 /**
+ * 상황 반복 연습의 통과(docs/47 16-55, 코어 `drill_goal_met`). `goalMet`과 같되 「ll」만 좁힌다: 다 맞았거나, 남은 차이가
+ * 쥐기 기준 윗면(색 `topColor`의 층) 돌리기 하나일 때만. `goalMet`의 「ll」은 강 해 보기에서 일부러 넓게 둔 것(어느 면이든
+ * 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다. 다른 목표는 처음부터
+ * 정해진 면만 봐주거나 정확한 모양이라 그대로 `goalMet`이다
+ */
+export function drillGoalMet(
+  n: number,
+  state: PuzzleState,
+  goal: GoalName,
+  topColor: number,
+): boolean {
+  if (goal !== "ll") return goalMet(n, state, goal);
+  if (isSolved(n, state)) return true;
+  for (let f = 0; f < 6; f++)
+    for (let k = 1; k < 4; k++) {
+      const s = turnFace(n, state, f, k);
+      if (isSolved(n, s) && faceIs(n, faceColors(n, s), f, topColor))
+        return true;
+    }
+  return false;
+}
+
+/**
  * 첫 층(흰 코너 넷)이 맞은 방향에서, 지금 위층 코너 중 제자리(방향은 안 봄)인 것의 수.
  * 첫 층이 맞은 방향이 없으면 -1. 초보자 「코너 자리」 단계의 고르기·시험이 쓴다
  */

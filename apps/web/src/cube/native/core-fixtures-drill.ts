@@ -49,6 +49,36 @@ function follows() {
   }));
 }
 
+/**
+ * 통과 판정(docs/47 16-55): 모든 단계·상황 × 씨앗 하나에서 공식 목록의 공식마다 고른 낱말을 한 낱말씩 쳐서 처음 통과한
+ * 낱말 차례(맞출 수 없으면 null, 끝까지 쳐도 통과하지 않으면 -1)
+ */
+function passes() {
+  return CUBIE_STAGES.map((stage, si) => ({
+    kind: "pass",
+    stage: stage.id,
+    cases: stage.cases.map((c, ci) => {
+      const seed = 1652 + si * 101 + ci * 7;
+      const probe = DrillSession.open(stage.id, c.id, seed) as DrillSession;
+      return {
+        id: c.id,
+        seed,
+        at: probe.algs().map((_, i) => {
+          const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
+          if (!d.setFollow(i)) return null;
+          const tokens = [...d.followTokens];
+          for (let k = 0; k < tokens.length; k++) {
+            for (const m of parseMoves(d.n, tokens[k] as string) as CubeMove[])
+              d.input(m, k);
+            if (d.phase === "passed") return k;
+          }
+          return -1;
+        }),
+      };
+    }),
+  }));
+}
+
 /** 앞 돌리기와 공식 잇기(`joinAligned`): 합쳐지는 것·지워지는 것·안 합쳐지는 것 */
 const JOIN_PAIRS: [string, string][] = [
   ["", "R U R'"],
@@ -174,11 +204,12 @@ function runScenario(sc: Scenario) {
 export function buildDrill(): string {
   return fixtureJson(
     {
-      what: "상황 반복 연습(practice/drill.ts ↔ 코어 drill.rs): 단계·상황·씨앗 → 시작 모양, 진행기 차례(수·되돌리기·다음 상황·맞춘 모양·공식 고르기) → 상황·단계·통과·시간·수·친 수·공식 목록·모양",
+      what: "상황 반복 연습(practice/drill.ts ↔ 코어 drill.rs): 단계·상황·씨앗 → 시작 모양, 공식마다 처음 통과한 낱말 차례, 진행기 차례(수·되돌리기·다음 상황·맞춘 모양·공식 고르기) → 상황·단계·통과·시간·수·친 수·공식 목록·모양",
     },
     [
       ...starts(),
       ...follows(),
+      ...passes(),
       {
         kind: "join",
         pairs: JOIN_PAIRS.map(([pre, alg]) => [

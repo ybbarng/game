@@ -2,7 +2,8 @@
 // 같은 시작 모양을 낸다(공통 시험 자료 `fixtures/drill.json`이 견준다). 사이트 Cubie 미니 화면이 쓴다.
 //
 // 공식 연습 단계의 상황 하나(또는 그 단계 상황을 섞어서)를 섞기 키마다 새로 만들고, 사용자는 공식 강요 없이 자유롭게
-// 돌린다. 상황의 통과 모양(`goalMet`)에 닿으면 통과로 알리고 걸린 시간·수를 낸다. 맞추기 기록·티어에는 넣지 않는다.
+// 돌린다. 상황의 통과 모양(`drillGoalMet`: `goalMet`과 같되 마지막 층 「ll」은 남은 차이가 쥐기 기준 윗면 돌리기 하나이거나
+// 없을 때만, docs/47 16-55)에 닿으면 통과로 알리고 걸린 시간·수를 낸다. 맞추기 기록·티어에는 넣지 않는다.
 //
 // 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(채우기) → 상황 만들기(setup, 없으면 흔한 공식의 거꾸로)
 // → 윗면 돌리기(쥐기가 z2인 단계, 무작위). 채우기 수는 맞춘 큐브(쥔 방향)에서 그 단계가 보는 것을 그대로 두는 공식만 쓴다.
@@ -12,6 +13,7 @@ import {
   applyMove,
   applyMoves,
   type CubeMove,
+  faceColors,
   invertMove,
   invertMoves,
   isRotation,
@@ -22,7 +24,7 @@ import { createRng, nextInt, type RngState } from "@game/mighty-engine";
 import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 
 import { countMoves } from "../keys/formula";
-import { goalMet } from "../learn/judge";
+import { drillGoalMet } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import { choicesOf } from "./pick-alg";
 import { alignPrefix } from "./problem";
@@ -117,6 +119,13 @@ export function fillAlgs(stage: AnyStage): readonly string[] {
 
 /** 상황을 만들 때 윗면을 무작위로 돌려 두나(쥐기가 z2라 위가 마지막 층인 단계) */
 export const randomAuf = (stage: AnyStage): boolean => stage.hold === "z2";
+
+/** 쥔 방향의 윗면 색(맞춘 큐브에 쥐기를 둔 모양의 윗면 칸, 코어 `hold_top_color`). 통과 판정이 남은 윗면 돌리기를 이 색으로 가린다 */
+export function holdTopColor(stage: AnyStage): number {
+  const n = stageSize(stage);
+  const s = applyMoves(n, solvedCube(n), parse(n, stage.hold));
+  return faceColors(n, s)[0] as number;
+}
 
 const parse = (n: number, alg: string): CubeMove[] =>
   alg.trim() ? parseMoves(n, alg) : [];
@@ -226,6 +235,8 @@ export class DrillSession {
   result: DrillResult | null = null;
   /** 통과한 횟수(이번 연습) */
   passes = 0;
+  /** 쥔 방향의 윗면 색(통과 판정의 남은 윗면 돌리기) */
+  private readonly topColor: number;
   private readonly rng: RngState;
   private startedAt: number | null = null;
   private moves = 0;
@@ -248,6 +259,7 @@ export class DrillSession {
   private constructor(stage: AnyStage, pick: string | null, seed: number) {
     this.stage = stage;
     this.n = stageSize(stage);
+    this.topColor = holdTopColor(stage);
     this.pick = pick;
     this.case = stage.cases[0] as DrillCase;
     this.start = solvedCube(this.n);
@@ -303,7 +315,12 @@ export class DrillSession {
   private check(now: number): void {
     if (
       this.phase !== "play" ||
-      !goalMet(this.n, this.state, this.stage.goal(this.case))
+      !drillGoalMet(
+        this.n,
+        this.state,
+        this.stage.goal(this.case),
+        this.topColor,
+      )
     )
       return;
     this.phase = "passed";
