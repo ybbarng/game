@@ -1,5 +1,5 @@
 // 크기마다 공식 연습 장면의 웹·네이티브 비교판(docs/47 16-43).
-// 웹은 앱과 같은 엔진 WebKit(배율 2, 앱처럼 투명 바탕, 96pt 창)으로 미니 화면에 크기 → 그 크기 메뉴 첫 단계 따라 치기를
+// 웹은 앱과 같은 엔진 WebKit(배율 2, 앱처럼 투명 바탕, 96pt 창)으로 미니 화면에 크기 → 그 크기 메뉴 첫 단계(모든 상황 섞어서)를
 // 보내 찍고, 웹이 앱에 보낸 말풍선 줄(`hint`)을 글로 옮긴다. 네이티브는 화면 밖 스크린샷의 그 크기 큐브와 말풍선이다.
 // 문제는 웹(무작위 씨앗)과 네이티브(씨앗 7)가 달라 상황이 다를 수 있다. 크기·단계·가리기·말풍선 꼴을 본다.
 //
@@ -101,7 +101,7 @@ try {
     );
     const menu = (await lastSent(page, "state")).practiceStages;
     const stage = menu[0].id;
-    await fromApp(page, { type: "practice", stage, mode: "follow" });
+    await fromApp(page, { type: "practice", stage });
     await page.waitForSelector(
       `main[data-mini-practice='${stage}'][data-mini-cube-n='${n}']`,
     );
