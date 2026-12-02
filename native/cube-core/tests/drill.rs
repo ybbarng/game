@@ -3,7 +3,7 @@
 
 mod json;
 
-use cube_core::drill::{DrillEvent, DrillPhase, DrillSession};
+use cube_core::drill::{join_aligned, DrillEvent, DrillPhase, DrillSession};
 use cube_core::notation::{parse_moves, AXIS_NAMES};
 use cube_core::state::{face_colors, State};
 use json::Json;
@@ -83,7 +83,12 @@ fn drill_matches_site() {
     let mut bad = Bad(vec![]);
     let mut total = 0;
     for c in root.get("cases").arr() {
-        let stage = c.get("stage").str();
+        // 잇기 판(join)은 단계가 없다
+        let stage = if c.has("stage") {
+            c.get("stage").str()
+        } else {
+            ""
+        };
         match c.get("kind").str() {
             "start" => {
                 for x in c.get("cases").arr() {
@@ -95,6 +100,36 @@ fn drill_matches_site() {
                         &format!("{stage} {id} 씨앗 {seed} 시작 모양"),
                         colors(d.stage.n, &d.start).as_str(),
                         x.get("start").str(),
+                    );
+                }
+            }
+            // 고른 공식의 낱말(앞 돌리기를 이음매에서 합친 것)
+            "follow" => {
+                for x in c.get("cases").arr() {
+                    total += 1;
+                    let id = x.get("id").str();
+                    let seed = x.get("seed").num() as u32;
+                    let mut d = DrillSession::new(stage, id, seed).expect("상황");
+                    let have: Vec<Option<String>> = (0..d.algs().len())
+                        .map(|i| d.set_follow(Some(i)).then(|| d.follow_tokens().join(" ")))
+                        .collect();
+                    let want: Vec<Option<String>> = x
+                        .get("tokens")
+                        .arr()
+                        .iter()
+                        .map(|t| t.opt_str().map(str::to_string))
+                        .collect();
+                    bad.check(&format!("{stage} {id} 씨앗 {seed} 고른 공식"), have, want);
+                }
+            }
+            "join" => {
+                for p in c.get("pairs").arr() {
+                    total += 1;
+                    let a = p.arr();
+                    bad.check(
+                        &format!("잇기 「{}」 + 「{}」", a[0].str(), a[1].str()),
+                        join_aligned(a[0].str(), a[1].str()).join(" "),
+                        a[2].str().to_string(),
                     );
                 }
             }

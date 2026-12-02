@@ -140,6 +140,60 @@ pub fn drill_start(stage: &PracticeStage, c: &DrillCase, rng: &mut Rng) -> State
     drill_start_with(stage, c, &fill, turn)
 }
 
+/// 낱말 하나 → (면·돌리기 이름, 시계 방향 쿼터 수 1·2·3). 「U」 1, 「U2」·「U2'」 2, 「U'」 3
+fn turn_of(token: &str) -> (&str, u8) {
+    if let Some(base) = token.strip_suffix("2'") {
+        (base, 2)
+    } else if let Some(base) = token.strip_suffix('2') {
+        (base, 2)
+    } else if let Some(base) = token.strip_suffix('\'') {
+        (base, 3)
+    } else {
+        (token, 1)
+    }
+}
+
+/// 같은 면(같은 큐브 돌리기) 두 낱말을 합친다: `Some(None)`이면 서로 지워지고, 다른 면이면 `None`
+fn merge_turns(a: &str, b: &str) -> Option<Option<String>> {
+    let (fa, ka) = turn_of(a);
+    let (fb, kb) = turn_of(b);
+    if fa != fb {
+        return None;
+    }
+    Some(match (ka + kb) % 4 {
+        0 => None,
+        1 => Some(fa.to_string()),
+        2 => Some(format!("{fa}2")),
+        _ => Some(format!("{fa}'")),
+    })
+}
+
+/// 앞 돌리기(`pre`, U·y)와 공식(`alg`)을 잇는다. 이음매에서 같은 면 수가 이어지면 하나로 합친다(U2 + U → U',
+/// U + U' → 없앰, y + y' → 없앰). 서로 지워지면 그 앞 낱말과 공식의 다음 낱말을 다시 견준다. 합쳐지는 것은 앞 돌리기
+/// 낱말과 공식 낱말 사이뿐이다(공식 안의 낱말끼리는 합치지 않는다). 사이트 `joinAligned`와 같다
+pub fn join_aligned(pre: &str, alg: &str) -> Vec<String> {
+    let mut out = alg_tokens(pre);
+    let rest = alg_tokens(alg);
+    let mut i = 0;
+    while i < rest.len() {
+        let Some(top) = out.last() else { break };
+        match merge_turns(top, &rest[i]) {
+            None => break,
+            Some(None) => {
+                out.pop();
+                i += 1;
+            }
+            Some(Some(m)) => {
+                *out.last_mut().expect("앞 낱말") = m;
+                i += 1;
+                break;
+            }
+        }
+    }
+    out.extend(rest[i..].iter().cloned());
+    out
+}
+
 /// 상황의 공식 목록(자료의 공식 다음에 고를 공식, 같은 것은 한 번)
 pub fn case_algs(c: &DrillCase) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
@@ -371,8 +425,7 @@ impl DrillSession {
         let Some(pre) = align_prefix(n, self.case, &self.start, alg) else {
             return false;
         };
-        let mut tokens = alg_tokens(pre);
-        tokens.extend(alg_tokens(alg));
+        let tokens = join_aligned(pre, alg);
         let mut prefix = vec![self.start.clone()];
         for t in &tokens {
             let last = prefix.last().expect("앞 모양").clone();
@@ -619,5 +672,65 @@ mod tests {
             case_start(stage, c, "")
         );
         assert_eq!(PRACTICE_N, 3);
+    }
+
+    fn joined(pre: &str, alg: &str) -> String {
+        join_aligned(pre, alg).join(" ")
+    }
+
+    #[test]
+    fn aligned_turn_merges_with_the_same_face_first_move() {
+        assert_eq!(joined("U2", "U R U' R'"), "U' R U' R'");
+        assert_eq!(joined("U'", "U2 R"), "U R");
+        assert_eq!(joined("U", "U' R U"), "R U");
+        // 서로 지워지면 그 앞 낱말과 다음 낱말을 다시 견준다(y U + U' y' → 모두 지워짐)
+        assert_eq!(joined("y U", "U' y' R U"), "R U");
+        assert_eq!(joined("y'", "y2 R"), "y R");
+        assert_eq!(joined("y", "y' R"), "R");
+    }
+
+    #[test]
+    fn aligned_turn_keeps_other_faces_and_moves_inside_the_alg() {
+        assert_eq!(joined("", "R U R'"), "R U R'");
+        assert_eq!(joined("U", "R U R'"), "U R U R'");
+        assert_eq!(joined("y", "U R"), "y U R");
+        assert_eq!(joined("y U", "R"), "y U R");
+        // 넓게 돌리기(u)·Uw는 U와 다른 수다
+        assert_eq!(joined("U", "u R"), "U u R");
+        // 공식 안의 같은 면 수끼리는 합치지 않는다(합치는 것은 이음매 한 번)
+        assert_eq!(joined("U", "U R R"), "U2 R R");
+        assert_eq!(joined("U2", "U U R"), "U' U R");
+    }
+
+    #[test]
+    fn merged_follow_tokens_still_reach_the_goal() {
+        // 모든 단계·상황·공식: 합친 낱말을 시작 모양에 차례로 두면 통과 모양이다(합쳐도 같은 수)
+        let mut merged = 0;
+        for stage in crate::practice_data::PRACTICE_STAGES {
+            for c in stage.cases {
+                let mut d = DrillSession::new(stage.id, c.id, 11).unwrap();
+                for i in 0..d.algs().len() {
+                    if !d.set_follow(Some(i)) {
+                        continue;
+                    }
+                    let t = d.follow_tokens().to_vec();
+                    let pre = align_prefix(stage.n, c, &d.start, case_algs(c)[i]).unwrap();
+                    if t.len() < alg_tokens(pre).len() + alg_tokens(case_algs(c)[i]).len() {
+                        merged += 1;
+                    }
+                    let mut s = d.start.clone();
+                    for tok in &t {
+                        s = apply_moves(stage.n, &s, &parse(stage.n, tok));
+                    }
+                    assert!(
+                        goal_met(stage.n, &s, d.goal()),
+                        "{} {} {t:?}",
+                        stage.id,
+                        c.id
+                    );
+                }
+            }
+        }
+        assert!(merged > 0, "합쳐진 공식이 하나도 없다");
     }
 }

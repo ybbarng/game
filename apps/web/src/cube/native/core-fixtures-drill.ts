@@ -6,7 +6,7 @@
 import { type CubeMove, faceColors, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
-import { DrillSession } from "../practice/drill";
+import { DrillSession, joinAligned } from "../practice/drill";
 import { CUBIE_STAGES } from "../practice/size-stages";
 import { stageSize } from "../practice/types";
 import { fixtureJson } from "./core-fixtures";
@@ -26,6 +26,45 @@ function starts() {
     }),
   }));
 }
+
+/**
+ * 고른 공식의 낱말(앞 돌리기를 이음매에서 합친 것): 모든 단계·상황 × 씨앗 하나에서 공식 목록의 공식마다
+ * `followTokens`(맞출 수 없으면 null)
+ */
+function follows() {
+  return CUBIE_STAGES.map((stage, si) => ({
+    kind: "follow",
+    stage: stage.id,
+    cases: stage.cases.map((c, ci) => {
+      const seed = 1652 + si * 101 + ci * 7;
+      const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
+      return {
+        id: c.id,
+        seed,
+        tokens: d
+          .algs()
+          .map((_, i) => (d.setFollow(i) ? d.followTokens.join(" ") : null)),
+      };
+    }),
+  }));
+}
+
+/** 앞 돌리기와 공식 잇기(`joinAligned`): 합쳐지는 것·지워지는 것·안 합쳐지는 것 */
+const JOIN_PAIRS: [string, string][] = [
+  ["", "R U R'"],
+  ["U2", "U R U' R'"],
+  ["U'", "U2 R"],
+  ["U", "U' R U"],
+  ["y U", "U' y' R U"],
+  ["y'", "y2 R"],
+  ["y", "y' R"],
+  ["U", "R U R'"],
+  ["y", "U R"],
+  ["U", "u R"],
+  ["U", "U R R"],
+  ["U2", "U U R"],
+  ["y U2", "U2' R"],
+];
 
 type DrillOp =
   | { op: "move"; notation: string; t: number }
@@ -137,6 +176,18 @@ export function buildDrill(): string {
     {
       what: "상황 반복 연습(practice/drill.ts ↔ 코어 drill.rs): 단계·상황·씨앗 → 시작 모양, 진행기 차례(수·되돌리기·다음 상황·맞춘 모양·공식 고르기) → 상황·단계·통과·시간·수·친 수·공식 목록·모양",
     },
-    [...starts(), ...SCENARIOS.map(runScenario)],
+    [
+      ...starts(),
+      ...follows(),
+      {
+        kind: "join",
+        pairs: JOIN_PAIRS.map(([pre, alg]) => [
+          pre,
+          alg,
+          joinAligned(pre, alg).join(" "),
+        ]),
+      },
+      ...SCENARIOS.map(runScenario),
+    ],
   );
 }
