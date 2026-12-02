@@ -712,6 +712,20 @@ pub unsafe extern "C" fn cubie_game_drill_algs(g: *const CubieGame, out: *mut u8
     unsafe { write_str(&g.game.drill_alg_lines().join("\n"), out, len) }
 }
 
+/// 반복 연습에 수 표기를 키 없이 넣는다(스크린샷·확인용, 키처럼 장면에도 넣는다). 읽지 못하면 false
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다. `notation`은 NUL로 끝나는 C 글(NULL이면 빈 글).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_input(
+    g: *mut CubieGame,
+    notation: *const c_char,
+) -> bool {
+    let g = unsafe { &mut *g };
+    let text = unsafe { c_str(notation) }.unwrap_or("");
+    g.game.drill_input(text)
+}
+
 /// 따라 칠 공식 고르기(음수면 끈다, 고른 공식을 다시 고르면 끈다). 고른 차례(없으면 -1)를 돌려준다
 ///
 /// # Safety

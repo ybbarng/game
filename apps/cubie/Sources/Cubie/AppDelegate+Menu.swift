@@ -99,11 +99,19 @@ extension AppDelegate {
     case .practiceGroup:
       return [NSMenuItem.sectionHeader(title: title)]
     case .practiceStage(let id, _):
-      let i = item(title, #selector(menuPracticeStage(_:)), on: s.practice == id)
-      i.representedObject = id
+      guard let stage = s.practiceStages.first(where: { $0.id == id }) else { return [] }
+      let i = submenu(title, menu(of: MenuLayout.practiceCases(stage)))
+      i.state = s.practice == id ? .on : .off
       return [i]
-    case .practiceSee:
-      return [item(title, #selector(menuPracticeSee), on: s.practiceSee)]
+    case .practiceMixed, .practiceCase:
+      guard let pick = MenuLayout.drillPick(e) else { return [] }
+      let i = item(title, #selector(menuPracticeCase(_:)), on: s.practice == pick.stage && s.practiceCase == pick.caseID)
+      i.representedObject = [pick.stage, pick.caseID]
+      return [i]
+    case .practiceAlgs:
+      let i = item(title, #selector(menuAlgs), key: MenuKey.algs, on: algs.isShown)
+      i.isEnabled = s.practice != nil
+      return [i]
     case .practiceStop:
       let i = item(title, #selector(menuPracticeStop))
       i.isEnabled = s.practice != nil
@@ -193,23 +201,19 @@ extension AppDelegate {
   }
   @objc func menuMirror() { cube.send(.toggleMirror) }
   @objc func menuHint() { cube.send(.hint) }
-  /// 공식 연습 단계 고르기(지금 하는 단계를 다시 고르면 새 판). 키를 바로 칠 수 있게 큐브에 키 입력을 준다
-  @objc func menuPracticeStage(_ sender: NSMenuItem) {
-    guard let id = sender.representedObject as? String else { return }
-    cube.send(.practice(stage: id, see: cube.state.practiceSee))
+  /// 반복 연습 상황 고르기(「모든 상황 섞어서」면 상황이 빈 글). 키를 바로 칠 수 있게 큐브에 키 입력을 준다
+  @objc func menuPracticeCase(_ sender: NSMenuItem) {
+    guard let f = sender.representedObject as? [String], f.count == 2 else { return }
+    cube.send(.practice(stage: f[0], caseID: f[1]))
     if !cube.focused { focusCube() }
   }
-  /// 보고 치기 켜고 끄기. 연습 중이면 같은 단계를 새 방식으로 새 판
-  @objc func menuPracticeSee() {
-    let s = cube.state
-    if let stage = s.practice {
-      cube.send(.practice(stage: stage, see: !s.practiceSee))
-    } else {
-      // 연습 전이면 방식만 기억해 둔다(다음에 고르는 단계가 그 방식으로 열린다)
-      cube.setPracticeSee(!s.practiceSee)
-    }
+  @objc func menuPracticeStop() { cube.send(.practice(stage: nil, caseID: "")) }
+  /// 공식 목록 창 켜고 끄기(F2와 같은 일)
+  @objc func menuAlgs() {
+    // 메뉴가 열린 채 F2를 눌러 이 항목이 불렸다면 메뉴가 키를 받아 큐브 창 키 감시에는 닿지 않는다. 여기서 한 번만 한다
+    toggleAlgs()
+    if algs.isShown, !cube.focused { focusCube() }
   }
-  @objc func menuPracticeStop() { cube.send(.practice(stage: nil, see: false)) }
   /// 사이트 해법 익히기(해법을 고르면 배우기 단원과 공식 연습)를 기본 브라우저로
   @objc func menuLearn() { NSWorkspace.shared.open(Config.site(Config.learnPath)) }
   @objc func menuMoveScreen(_ sender: NSMenuItem) {

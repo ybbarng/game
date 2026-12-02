@@ -94,6 +94,26 @@ impl Game {
         self.drain_drill();
     }
 
+    /// 수 표기를 키 없이 넣는다(스크린샷·확인용). 키로 둔 수처럼 장면에도 넣는다. 연습 밖이거나 읽지 못하면 false
+    pub fn drill_input(&mut self, notation: &str) -> bool {
+        let now = self.now();
+        let n = self.n;
+        let Ok(moves) = cube_core::parse_moves(n, notation) else {
+            return false;
+        };
+        if self.drill.is_none() {
+            return false;
+        }
+        for m in moves {
+            let d = self.drill.as_mut().expect("연습");
+            d.input(&m, now);
+            let st = d.state.clone();
+            self.push_with_state(m, st);
+        }
+        self.drain_drill();
+        true
+    }
+
     /// 맞춘 모양으로(앱이 맞춘 상태로 메뉴로 부른다, 맞추기 키와 같다)
     pub fn drill_show_solved(&mut self) -> bool {
         let ok = self.drill.as_mut().is_some_and(DrillSession::show_solved);

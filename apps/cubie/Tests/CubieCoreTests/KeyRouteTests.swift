@@ -57,15 +57,30 @@ struct KeyRouteTests {
     #expect(route(KeyRoute.shortcutsKey, cube, mods: [.function, .shift]) == KeyRoute.Decision(.pass(keyOrigin: true)))
   }
 
+  // MARK: F2(공식 목록)
+
+  @Test func f2TogglesAlgListOnlyWhilePracticingOnCubeWindow() {
+    let practicing = with(cube) { $0.practicing = true }
+    #expect(route(KeyRoute.algsKey, practicing, mods: .function) == KeyRoute.Decision(.toggleAlgs))
+    #expect(route(KeyRoute.algsKey, practicing, mods: .function, repeat: true) == KeyRoute.Decision(.swallow))
+    // 연습 밖이면 큐브 키로 그대로(사용자 배치가 F2를 쓸 수 있다)
+    #expect(route(KeyRoute.algsKey, cube, mods: .function) == KeyRoute.Decision(.pass(keyOrigin: true)))
+    #expect(route(KeyRoute.algsKey, with(sheet) { $0.practicing = true }) == KeyRoute.Decision(.pass(keyOrigin: false)))
+    #expect(route(KeyRoute.algsKey, practicing, mods: [.function, .shift]) == KeyRoute.Decision(.pass(keyOrigin: true)))
+  }
+
   // MARK: Esc
 
-  @Test func escOnCubeClosesShortcutsThenPracticeThenReturnsFocus() {
+  @Test func escOnCubeClosesShortcutsThenAlgListThenPracticeThenReturnsFocus() {
     var c = with(cube) {
       $0.keysShown = true
+      $0.algsShown = true
       $0.practicing = true
     }
     #expect(route(KeyRoute.escape, c) == KeyRoute.Decision(.hideKeys))
     c.keysShown = false
+    #expect(route(KeyRoute.escape, c) == KeyRoute.Decision(.hideAlgs))
+    c.algsShown = false
     #expect(route(KeyRoute.escape, c) == KeyRoute.Decision(.stopPractice))
     c.practicing = false
     #expect(route(KeyRoute.escape, c) == KeyRoute.Decision(.returnFocus))

@@ -158,6 +158,8 @@ uint32_t cubie_game_drill_lines(const CubieGame *game, uint8_t *out, uint32_t le
 uint32_t cubie_game_drill_algs(const CubieGame *game, uint8_t *out, uint32_t len);
 /// 따라 칠 공식 고르기(음수면 끈다, 고른 공식을 다시 고르면 끈다). 고른 차례(없으면 -1)
 int32_t cubie_game_drill_follow(CubieGame *game, int32_t index);
+/// 반복 연습에 수 표기를 키 없이 넣는다(스크린샷·확인용). 읽지 못하면 false
+bool cubie_game_drill_input(CubieGame *game, const char *notation);
 /// 상황 놓기 메뉴(docs/47 16-24): 줄마다 「단계 id\t단계 이름\t상황 id\t상황 이름\t모양 묶음」. 글 바이트 수
 uint32_t cubie_place_menu(uint8_t *out, uint32_t len);
 /// 상황 하나를 놓는다(3×3, 공식 연습 밖). 맞추던 판은 기록 없이 끝난다. 못 놓으면 false

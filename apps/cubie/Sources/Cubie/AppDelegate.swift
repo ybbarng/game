@@ -14,6 +14,7 @@ final class RunningApp: FocusApp {
 /// - ⌃⌥⌘C(`Config.hotKey*`)를 누르면 그때 앞에 있던 앱을 기억하고 큐브 창에 키 입력을 준다. 다시 누르면 돌려준다.
 /// - 큐브 창이 키를 받는 동안 Esc를 누르면 기억한 앱으로 돌아가고 창은 그대로 떠 있다.
 /// - F1(맥북은 fn+F1)은 큐브 옆 단축키 표를 켜고 끈다. 표는 키를 받지 않아 보면서 친 키가 그대로 큐브로 간다(`KeysPanel`).
+/// - 공식 연습 중 F2는 그 상황의 공식 목록 창을 켜고 끈다(`AlgsPanel`, 누르기만 받고 키는 큐브로 간다).
 /// - 메뉴 막대 아이콘과 창의 오른쪽 누르기 메뉴에서 섞기·큐브 크기·기록·대결·창·키 배치를 고른다(`AppDelegate+Menu`, 짜임은
 ///   `MenuLayout`). 보통 창(기록·티어표·설정·사이트 창)은 `SheetWindows`, 재기 모드는 `MeasureWiring`이 잇는다.
 @MainActor
@@ -24,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let bubble = HintBubble()
   /// 큐브 옆 단축키 표(F1·메뉴 「단축키 보기」, docs/47 15-25)
   private(set) lazy var keys = KeysPanel { [weak cube] n in cube?.keyBindings(n: n) ?? .empty }
+  /// 반복 연습의 공식 목록 창(F2·메뉴 「공식 연습 ▸ 공식 목록」, docs/47 16-52)
+  private(set) lazy var algs = AlgsPanel { [weak cube] i in cube?.send(.followAlg(i)) }
   /// 따로 여는 보통 창(기록·티어표·설정·「모든 설정…」 사이트 창)
   private(set) lazy var sheets = SheetWindows(cube: cube)
   private var statusItem: NSStatusItem!
@@ -112,14 +115,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     cube.onState = { [weak self] in
       guard let self, self.keys.isShown else { return }
       self.keys.setSize(self.keysN)
+      // 공식 연습을 열거나 끝내면 위 줄(힌트 · 공식 목록)이 바뀐다
+      self.keys.reload()
     }
     cube.onPressed = { [weak self] code in self?.keys.pressed(code) }
+    // 반복 연습의 상황·고른 공식이 바뀌면 공식 목록을 다시 그리고, 연습이 끝나면 닫는다
+    cube.onDrill = { [weak self] in
+      guard let self else { return }
+      if let list = self.cube.algList() {
+        self.algs.update(list, cube: self.cube.panel.frame, visible: self.cubeScreen)
+      } else {
+        self.algs.hide()
+      }
+    }
     // 다른 앱으로 가면(Esc·⌃⌥⌘C·다른 앱 누르기) 단축키 표도 닫는다. 표는 큐브를 돌릴 때만 쓴다
     NotificationCenter.default.addObserver(
       forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
         self?.hideKeys()
+        self?.algs.hide()
         self?.hideUpdateNotice()
       }
     }
@@ -188,7 +203,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let context = KeyRoute.Context(
       toCube: w === cube.panel, cubeIsKey: cube.panel.isKeyWindow, window: w.map(sheets.escKind),
       editingText: (w?.firstResponder as? NSText)?.isEditable == true,
-      noticeUp: updateNoticeUp, keysShown: keys.isShown, practicing: cube.state.practice != nil)
+      noticeUp: updateNoticeUp, keysShown: keys.isShown, practicing: cube.state.practice != nil,
+      algsShown: algs.isShown)
     let mods = KeyRoute.Mods(rawValue: event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue)
     let d = KeyRoute.route(keyCode: event.keyCode, mods: mods, isRepeat: event.isARepeat, context)
     if d.dismissNotice { hideUpdateNotice() }
@@ -200,7 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case .installUpdate: installFromNotice()
     case .toggleKeys: toggleKeys()
     case .hideKeys: hideKeys()
-    case .stopPractice: cube.send(.practice(stage: nil, see: false))
+    case .toggleAlgs: toggleAlgs()
+    case .hideAlgs: algs.hide()
+    case .stopPractice: cube.send(.practice(stage: nil, caseID: ""))
     case .returnFocus: returnFocus()
     case .closeWindow: w?.close()
     }
@@ -209,7 +227,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// 확인용(CUBIE_DEBUG): 다른 프로세스가 보낸 알림으로 메뉴와 같은 일을 한다(메뉴를 마우스로 누르지 않고 확인).
   /// 알림 이름 `kr.byb.cubie.debug`, object는 "scramble"·"reset"(맞춘 상태로)·"hint"·"place:<묶음 id>,<상황 id>"·"mirror"·"size:4"·"records"·"tiers"·"settings"·"site-settings"(「모든 설정…」)·
-  /// "visible"(숨기기·보이기)·"reload"·"practice:<단계 id>"(비우면 끝내기)·"keys"·"update-check"(메뉴 「업데이트 확인…」)·"frame:x,y,w,h"·"dump"
+  /// "visible"(숨기기·보이기)·"reload"·"practice:<단계 id>[,<상황 id>]"(상황이 없으면 섞어서, 비우면 끝내기)·"algs"(공식 목록)·
+  /// "follow:<차례>"(따라 칠 공식)·"keys"·"update-check"(메뉴 「업데이트 확인…」)·"frame:x,y,w,h"·"dump"
   private func listenDebug() {
     DistributedNotificationCenter.default().addObserver(
       forName: Notification.Name("kr.byb.cubie.debug"), object: nil, queue: .main
@@ -235,7 +254,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "site-settings": self.sheets.openSiteSettings()
         case "visible": self.menuToggleVisible()
         case "reload": self.menuReload()
-        case "practice": self.cube.send(.practice(stage: parts.count > 1 ? parts[1] : nil, see: false))
+        case "practice":
+          let f = parts.count > 1 ? parts[1].split(separator: ",", omittingEmptySubsequences: false).map(String.init) : []
+          self.cube.send(.practice(stage: f.first, caseID: f.count > 1 ? f[1] : ""))
+        case "algs": self.toggleAlgs()
+        case "follow": self.cube.send(.followAlg(Int(parts.last ?? "") ?? -1))
         case "keys": self.menuKeys()
         case "update-check": self.menuCheckForUpdates()
         case "frame":
@@ -260,6 +283,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func followCube() {
     bubble.follow(cube: cube.panel.frame, visible: cubeScreen)
     keys.follow(cube: cube.panel.frame, visible: cubeScreen)
+    algs.follow(cube: cube.panel.frame, visible: cubeScreen)
+  }
+
+  // MARK: 공식 목록(F2, docs/47 16-52)
+
+  /// 공식 목록 켜고 끄기(반복 연습 중에만). 단축키 표와 같은 자리라 켜면 표를 닫는다
+  func toggleAlgs() {
+    if algs.isShown {
+      algs.hide()
+    } else if let list = cube.algList() {
+      hideKeys()
+      algs.show(list, cube: cube.panel.frame, visible: cubeScreen)
+    }
   }
 
   // MARK: 단축키 표
@@ -272,6 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func showKeys() {
+    algs.hide()
     keys.show(cube: cube.panel.frame, visible: cubeScreen, n: keysN)
     cube.send(.keysPanel(true))
   }
