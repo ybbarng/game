@@ -2941,10 +2941,11 @@ function AlgsList({
       aria-label={ALGS_TITLE}
       className="absolute inset-x-1 bottom-1 z-20 flex max-h-[55%] flex-col overflow-hidden rounded-lg border border-white/15 bg-neutral-950/95 text-white text-xs shadow-xl [@media(max-height:240px)]:max-h-[calc(100%-0.5rem)]"
     >
-      {/* 상황 이름이 길면 줄을 덮지 않게 두 줄, 낮은 창에서는 한 줄로 자른다 */}
+      {/* 상황 이름이 길면 줄을 덮지 않게 두 줄, 낮은 창에서는 한 줄로 자른다. 위아래 여백은 바깥 여백(margin)으로 둔다:
+          안쪽 여백(padding)이면 잘린 다음 줄의 윗부분이 그 여백 안에 비쳐 보인다(96pt 창) */}
       <h2
         title={drillTitle(p)}
-        className="line-clamp-2 shrink-0 break-keep px-3 py-2 font-semibold [@media(max-height:240px)]:line-clamp-1 [@media(max-height:240px)]:py-1"
+        className="mx-3 my-2 line-clamp-2 shrink-0 break-keep font-semibold [@media(max-height:240px)]:my-1 [@media(max-height:240px)]:line-clamp-1"
       >
         {drillTitle(p)}
       </h2>
