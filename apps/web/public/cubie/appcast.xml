@@ -7,6 +7,20 @@
     <language>ko</language>
     <!-- release.sh: 새 판 -->
     <item>
+      <title>Cubie 0.12.15</title>
+      <pubDate>Wed, 02 Dec 2026 07:21:01 +0000</pubDate>
+      <sparkle:version>0.12.15</sparkle:version>
+      <sparkle:shortVersionString>0.12.15</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description>&lt;p&gt;공식 연습에서 루, 페트루스, 야우, 공식 하나로 맞추기 등 다른 해법의 상황도 골라 연습할 수 있습니다.&lt;/p&gt;</description>
+      <enclosure url="https://github.com/ybbarng/game/releases/download/cubie-v0.12.15/Cubie.zip" length="10863537" type="application/octet-stream" sparkle:edSignature="NrvcE+ZSY9WbBUPA3Ue9G9Zk+cueQbvaTy8uhcUC2ZPaeHMyYNV1MR/4SS0aH8q/Bjcm/dmlBZBv8cCAxP0LCQ=="/>
+      <sparkle:deltas>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.14-0.12.15.delta" sparkle:deltaFrom="0.12.14" length="270250" type="application/octet-stream" sparkle:edSignature="ooXdxcxVRJ226Ju9D/IsEto0VeSUZDOVZtR4tYcd5lfrXyrfI/i/Ut5nBjtWkjCCGvmiFCh/DZzWgP1laZVxCw=="/>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.13-0.12.15.delta" sparkle:deltaFrom="0.12.13" length="455198" type="application/octet-stream" sparkle:edSignature="M+9vB2BpZYbWbu0jEN3oyEjY9Wep7v5KeYcrLTIgL3AvxLZYk7Uu/LVZReVqWXGKSQYKxM1WiDBpj6v2s6wzAw=="/>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.12-0.12.15.delta" sparkle:deltaFrom="0.12.12" length="455842" type="application/octet-stream" sparkle:edSignature="HwLwzEQb7YM73vYqX55GOw/fpkVNuCiRDqESjrbzDbHV4qGCrdLA12BNxdrfOMQKO9nWfPtDnsg8pcH62sOsDA=="/>
+      </sparkle:deltas>
+    </item>
+    <item>
       <title>Cubie 0.12.14</title>
       <pubDate>Wed, 02 Dec 2026 06:11:15 +0000</pubDate>
       <sparkle:version>0.12.14</sparkle:version>
@@ -14,11 +28,6 @@
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
       <description>&lt;p&gt;공식 연습이 상황 하나를 되풀이하는 연습으로 바뀌었습니다. 단계 안 상황을 골라 섞을 때마다 새로 만들고, F2로 공식 목록을 열어 따라 칠 수 있습니다.&lt;/p&gt;</description>
       <enclosure url="https://github.com/ybbarng/game/releases/download/cubie-v0.12.14/Cubie.zip" length="10828135" type="application/octet-stream" sparkle:edSignature="gIzOYaxZiyGFTzbeFjoRZpo/+2I49W25T0gA2Oi+N+OtmTSedPxnAC7Z6Zb+w8xcU9hUbE0JRtoXSO4s6SCODg=="/>
-      <sparkle:deltas>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.13-0.12.14.delta" sparkle:deltaFrom="0.12.13" length="392478" type="application/octet-stream" sparkle:edSignature="vkst/x2OM8bVSd41dgyfac9aVGv6t1hJP34xw+36+JXgJPG91Se+tQj4DAvB3RYKXh4BdD/bbOuyPE1cNE2KCw=="/>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.12-0.12.14.delta" sparkle:deltaFrom="0.12.12" length="392638" type="application/octet-stream" sparkle:edSignature="1HqPrAWZn5mzLoXWFY0zPcG+OaBRy8rJoSSB4THRF8ruDK1/zn6daO9Ebm1Al+xyzOjr1au0TdC7SIGj7vCRBQ=="/>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.11-0.12.14.delta" sparkle:deltaFrom="0.12.11" length="423330" type="application/octet-stream" sparkle:edSignature="6z0z8VywljRISoJpf0q3GHCQralvDvpeK145xrAJV3aB5h6kyTg3F4jJhvdv7EkMkGjYTY4F6UWX4TRy5pXPCA=="/>
-      </sparkle:deltas>
     </item>
     <item>
       <title>Cubie 0.12.13</title>
