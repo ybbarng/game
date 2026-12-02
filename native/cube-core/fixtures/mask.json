@@ -133,6 +133,8 @@
 {"kind":"stage","stage":"pt-f2l","mask":"petrus-f2l","case":"pt-f2l-base-top","colors":"000333333225444444111225225003003003255111111444255255","slots":"vvvgvggggggvvvvggggggvvvvvgvvgvvgvvgvggvvvvvvvvvvvvgvv"},
 {"kind":"stage","stage":"222-top-face","mask":"f2l-oll","case":"222-top-one-front","colors":"423153445322000024111355","slots":"ggvggvvvgvvvvvvvggvvgvvv"},
 {"kind":"stage","stage":"222-top-layer","mask":"pll","case":"222-swap-one","colors":"333352442422000011114555","slots":"vvvvvvggvvggggggvvggvvgg"},
+{"kind":"stage","stage":"222-from333-place","mask":"all","case":"222-from333-place-once","colors":"132542441322000053114355","slots":""},
+{"kind":"stage","stage":"222-from333-twist","mask":"all","case":"222-from333-twist-two","colors":"353233442422000011114555","slots":""},
 {"kind":"stage","stage":"ortega-oll","mask":"oll","case":"ortega-oll-sune","colors":"423153445322000024111355","slots":"ggvggvgggvgggggggggggvgg"},
 {"kind":"stage","stage":"ortega-pbl","mask":"all","case":"ortega-pbl-adj-top","colors":"333352442422000011114555","slots":""},
 {"kind":"stage","stage":"444-edge-pairs","mask":"all","case":"4-edge-pair-down","colors":"400200020002000120004111111111114440222222221222033333333333333325554444444144454113555555555555","slots":""},

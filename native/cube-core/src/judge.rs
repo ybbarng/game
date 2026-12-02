@@ -39,6 +39,8 @@ pub enum Goal {
     EdgesPaired,
     /// 첫 층(흰 십자 + 흰 코너 넷)
     FirstLayer,
+    /// 2×2 위 코너 자리: 첫 층 + 윗면 돌리기 하나 안에서 위 코너 넷이 제자리(방향은 안 봄)
+    CornersPlaced2,
     /// 페트루스 2×2×2: 지금 쥔 방향의 왼쪽-뒤-아래 구석(위·오른쪽·앞면에 닿지 않는 조각)
     Petrus222,
     /// 페트루스 2×2×3: 지금 쥔 방향의 왼쪽 아래 두 층(위·오른쪽 면에 닿지 않는 조각)
@@ -77,6 +79,7 @@ impl Goal {
             "ll-corners-placed" => Goal::LlCornersPlaced,
             "ll" => Goal::Ll,
             "first-layer" | "2x2-first-layer" => Goal::FirstLayer,
+            "2x2-corners-placed" => Goal::CornersPlaced2,
             "petrus-222" => Goal::Petrus222,
             "petrus-223" => Goal::Petrus223,
             "petrus-f2l" => Goal::PetrusF2l,
@@ -386,6 +389,18 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         }
         Goal::Cross => all_ok(v, &g.cross),
         Goal::FirstLayer => all_ok(v, &g.cross) && all_ok(v, &g.first_layer_corners),
+        Goal::CornersPlaced2 => {
+            all_ok(v, &g.first_layer_corners)
+                && (0..4).any(|k| {
+                    let s = turn_face(n, state, v.top, k);
+                    let colors = face_colors(n, &s);
+                    let tv = View {
+                        colors: &colors,
+                        ..*v
+                    };
+                    g.last_layer_corners.iter().all(|&p| piece_placed(&tv, p))
+                })
+        }
         Goal::F2l => all_ok(v, &g.f2l),
         Goal::YellowCross => all_ok(v, &g.f2l) && top_edges_oriented(v, &g.last_layer_edges),
         Goal::Oll => all_ok(v, &g.f2l) && face_is(n, v.colors, v.top, v.frame[v.top]),

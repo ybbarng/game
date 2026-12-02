@@ -19,6 +19,8 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
     expect(ids(2)).toEqual([
       "222-top-face",
       "222-top-layer",
+      "222-from333-place",
+      "222-from333-twist",
       "ortega-oll",
       "ortega-pbl",
     ]);
@@ -58,10 +60,12 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
           ).toEqual([]);
   });
 
-  it("상황 수: 2×2 윗면 5·위 층 자리 2·오르테가 OLL 7·PBL 5, 4×4 엣지 짝 2·패리티 2, 5×5 엣지 짝 2·마지막 두 엣지 2, 6×6 2·1, 7×7 2·2", () => {
+  it("상황 수: 2×2 윗면 5·위 층 자리 2·3×3을 아는 사람 코너 자리 4·코너 방향 1·오르테가 OLL 7·PBL 5, 4×4 엣지 짝 2·패리티 2, 5×5 엣지 짝 2·마지막 두 엣지 2, 6×6 2·1, 7×7 2·2", () => {
     expect(SIZE_STAGES.map((s) => [s.id, s.cases.length])).toEqual([
       ["222-top-face", 5],
       ["222-top-layer", 2],
+      ["222-from333-place", 4],
+      ["222-from333-twist", 1],
       ["ortega-oll", 7],
       ["ortega-pbl", 5],
       ["444-edge-pairs", 2],

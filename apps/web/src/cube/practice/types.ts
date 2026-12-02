@@ -22,6 +22,7 @@ export type PracticeMethod = "beginner" | "cfop" | "zz";
 /** 다른 크기 해법(Cubie 공식 연습만, `size-stages.ts`) */
 export type SizeMethod =
   | "222-beginner"
+  | "222-from333"
   | "ortega"
   | "444-reduction"
   | "555-reduction"

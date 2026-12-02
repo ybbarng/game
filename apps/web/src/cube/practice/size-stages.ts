@@ -13,12 +13,23 @@ import {
 } from "../learn/beginner-path-222";
 import { goalForCase } from "../learn/judge";
 import {
+  T_PERM,
   TOP_NONE_PAIR_SOLVE,
   TOP_NONE_SIDES_SOLVE,
   TOP_NONE_SOLVE,
   TOP_ONE_SOLVE,
   TOP_TWO_SOLVE,
 } from "../learn/lessons-222";
+import {
+  DIAGONAL_222,
+  DIAGONAL_222_SOLVE,
+  NEIGHBORS_222_SOLVE,
+} from "../learn/lessons-222-from333";
+import {
+  CORNER_CYCLE,
+  CORNER_CYCLE_BACK,
+  TWIST_TWO_BACK,
+} from "../learn/lessons-333";
 import { EDGE_PAIR_DOWN, EDGE_PAIR_UP } from "../learn/lessons-big";
 import {
   PAIR_INNER,
@@ -26,6 +37,7 @@ import {
   RABBIT_INNER,
   RABBIT_OUTER,
 } from "../learn/lessons-big67";
+import { setupFor } from "../learn/notation";
 import type { AlgCase, AlgSet, CubeSize, GoalName } from "../learn/types";
 import { MORE_STAGES } from "./method-stages";
 import { PRACTICE_STAGES } from "./stages";
@@ -40,6 +52,7 @@ import type {
 /** 다른 크기 해법 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
 export const SIZE_METHOD_TITLE: Record<SizeMethod, string> = {
   "222-beginner": "처음 맞추기",
+  "222-from333": "3×3을 아는 사람",
   ortega: "오르테가",
   "444-reduction": "축소법",
   "555-reduction": "축소법",
@@ -140,6 +153,46 @@ const TOP_LAYER_CASES: GoalCase[] = [
   one("222-swap-none", shape222("top-layer", "none"), TOP_NONE_PAIR_SOLVE),
 ];
 
+// 3×3을 아는 사람의 2×2(lessons-222-from333.ts): 강은 경우 표 없이 해 보기로 경우를 하나씩 보인다. 그 해 보기의
+// 상황과 모범 답 그대로이고, 이름은 해 보기 글이 그 상황을 부르는 말이다(코너 방향은 3×3 처음 맞추기 연습과 같은
+// 이름). 코너 방향의 「윗면만 돌리면 끝」 해 보기는 연습 상황이 아니라 뺐다
+const FROM333_PLACE_CASES: GoalCase[] = [
+  one(
+    "222-from333-place-once",
+    "제자리 하나, 앞-왼쪽 위 코너 블럭의 제자리가 뒤-오른쪽 위",
+    `U ${CORNER_CYCLE}`,
+  ),
+  one(
+    "222-from333-place-back",
+    "제자리 하나, 앞-왼쪽 위 코너 블럭의 제자리가 뒤-왼쪽 위",
+    CORNER_CYCLE_BACK,
+  ),
+  {
+    ...one(
+      "222-from333-place-diagonal",
+      "대각선 두 코너 블럭이 바뀜",
+      DIAGONAL_222_SOLVE,
+    ),
+    setup: setupFor(DIAGONAL_222),
+  },
+  {
+    ...one(
+      "222-from333-place-neighbors",
+      "이웃한 두 코너 블럭이 바뀜",
+      NEIGHBORS_222_SOLVE,
+    ),
+    setup: setupFor(T_PERM),
+  },
+];
+
+const FROM333_TWIST_CASES: GoalCase[] = [
+  one(
+    "222-from333-twist-two",
+    "노란색 오른쪽 → 다음 코너 블럭 노란색 앞",
+    TWIST_TWO_BACK,
+  ),
+];
+
 // 4×4·5×5 축소법 엣지 짝(lessons-big.ts 「Dw 경우」·「Uw 경우」)
 const edgePairs = (n: CubeSize): GoalCase[] => [
   one(`${n}-edge-pair-down`, "Dw 경우", EDGE_PAIR_DOWN),
@@ -177,6 +230,24 @@ export const SIZE_STAGES: AnyStage[] = [
     TOP_LAYER_CASES,
     "solved",
     { hold: "z2", mask: "pll" },
+  ),
+  plainStage(
+    "222-from333-place",
+    "코너 자리",
+    "222-from333",
+    2,
+    FROM333_PLACE_CASES,
+    "2x2-corners-placed",
+    { hold: "z2" },
+  ),
+  plainStage(
+    "222-from333-twist",
+    "코너 방향",
+    "222-from333",
+    2,
+    FROM333_TWIST_CASES,
+    "solved",
+    { hold: "z2" },
   ),
   setStage("ortega-oll", "반대 면(OLL)", "ortega", 2),
   setStage("ortega-pbl", "두 층 자리(PBL)", "ortega", 2),
