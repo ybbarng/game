@@ -28,7 +28,7 @@ export type SizeMethod =
   | "big-666-777";
 
 /** 3×3 다른 해법(Cubie 공식 연습만, `method-stages.ts`) */
-export type MoreMethod = "twist-first";
+export type MoreMethod = "twist-first" | "one-alg";
 
 /**
  * 연습 단계 하나(`/cube/train?set=<id>`). 사이트 공식 연습·같이 하기는 3×3 해법만(`PracticeStage`), Cubie는 크기마다

@@ -244,6 +244,7 @@ export const SIZE_STAGES: AnyStage[] = [
 const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "beginner",
   "twist-first",
+  "one-alg",
   "cfop",
   "zz",
 ];

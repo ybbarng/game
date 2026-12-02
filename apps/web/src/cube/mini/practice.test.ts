@@ -69,6 +69,7 @@ describe("앱 메뉴에 넘길 단계", () => {
     expect([...new Set(MENU_STAGES.map((s) => s.group))]).toEqual([
       "처음 맞추기",
       "처음 맞추기(코너 방향 먼저)",
+      "공식 하나로 맞추기",
       "CFOP",
       "ZZ",
     ]);

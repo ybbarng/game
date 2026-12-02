@@ -26,6 +26,12 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
       ["tf-ep", "엣지 위치", 2],
       ["tf-twist", "코너 방향", 7],
       ["tf-place", "코너 위치", 3],
+      ["oa-corners", "첫 층 코너", 6],
+      ["oa-second", "둘째 층 엣지", 3],
+      ["oa-eo", "노란 십자", 3],
+      ["oa-ep", "위 엣지 위치", 3],
+      ["oa-twist", "위 코너 방향", 3],
+      ["oa-place", "위 코너 위치", 4],
     ]);
   });
 
@@ -58,7 +64,7 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
           }
     expect(fails).toEqual([]);
     // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷
-    expect(checked).toBe(80);
+    expect(checked).toBe(159);
   });
 
   it("시작 모양에는 아직 통과 모양이 이뤄져 있지 않다", () => {

@@ -12,6 +12,11 @@ import {
 } from "../learn/beginner-cases";
 import { goalMet } from "../learn/judge";
 import {
+  type OneAlgStageId,
+  oneAlgMoves,
+  runOneAlgStage,
+} from "../learn/one-alg-path";
+import {
   runTwistFirstStage,
   type TwistFirstStageId,
   twistFirstMoves,
@@ -22,6 +27,7 @@ import type { AnyStage, DrillCase, MoreMethod } from "./types";
 /** 해법 묶음 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
 export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
   "twist-first": "처음 맞추기(코너 방향 먼저)",
+  "one-alg": "공식 하나로 맞추기",
 };
 
 type SheetId = keyof typeof BEGINNER_CASE_SHEETS;
@@ -105,6 +111,11 @@ const twistFirst =
   (s: PuzzleState): string =>
     join(runTwistFirstStage(stage, s).steps.map(twistFirstMoves));
 
+const oneAlg =
+  (stage: OneAlgStageId) =>
+  (s: PuzzleState): string =>
+    join(runOneAlgStage(stage, s).steps.map(oneAlgMoves));
+
 const SPECS: SheetSpec[] = [
   // 처음 맞추기(코너 방향 먼저, lessons-twist-first.ts): 흰 십자·첫 층 코너는 흰 면 위, 둘째 층부터 흰 면 아래
   {
@@ -170,6 +181,63 @@ const SPECS: SheetSpec[] = [
     hold: "z2",
     goal: "solved",
     solve: twistFirst("place"),
+  },
+  // 공식 하나로 맞추기(lessons-one-alg.ts): 흰 십자는 처음 맞추기 강의 눈으로 맞추기라 공식 연습이 없다. 첫 층 코너부터
+  // 흰 면 아래, 위 코너 방향만 노란 면 아래(흰 면 위)
+  {
+    id: "oa-corners",
+    title: "첫 층 코너",
+    method: "one-alg",
+    sheets: ["beginner-oa-corners"],
+    hold: "z2",
+    goal: "first-layer",
+    solve: oneAlg("corners"),
+  },
+  {
+    id: "oa-second",
+    title: "둘째 층 엣지",
+    method: "one-alg",
+    sheets: ["beginner-oa-second"],
+    hold: "z2",
+    goal: "second-layer",
+    solve: oneAlg("second"),
+  },
+  {
+    id: "oa-eo",
+    title: "노란 십자",
+    method: "one-alg",
+    sheets: ["beginner-oa-eo"],
+    hold: "z2",
+    goal: "yellow-cross",
+    solve: oneAlg("eo"),
+  },
+  {
+    id: "oa-ep",
+    title: "위 엣지 위치",
+    method: "one-alg",
+    sheets: ["beginner-oa-ep"],
+    hold: "z2",
+    goal: "yellow-edges",
+    solve: oneAlg("ep"),
+    skip: ["align"],
+  },
+  {
+    id: "oa-twist",
+    title: "위 코너 방향",
+    method: "one-alg",
+    sheets: ["beginner-oa-twist"],
+    hold: "",
+    goal: "oll",
+    solve: oneAlg("twist"),
+  },
+  {
+    id: "oa-place",
+    title: "위 코너 위치",
+    method: "one-alg",
+    sheets: ["beginner-oa-place"],
+    hold: "z2",
+    goal: "solved",
+    solve: oneAlg("place"),
   },
 ];
 
