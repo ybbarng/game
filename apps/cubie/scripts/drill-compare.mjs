@@ -113,6 +113,9 @@ async function openDrill(browser, n, stage, caseId) {
   });
   await page.waitForSelector("[data-cube-canvas][data-cube-ready]");
   await page.clock.runFor(800);
+  // 설치한 가짜 시계는 실제 시간으로도 흐른다. 찍는 동안(약 20ms) 흐른 시간이 통과 시간에 더해지지 않게 멈추고,
+  // 그 뒤로는 runFor로 감은 만큼만 흐르게 한다
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   return page;
 }
 
@@ -158,7 +161,9 @@ try {
     const half = Math.floor(tokens.length / 2);
     for (const [i, t] of tokens.slice(0, half).entries())
       await typeMove(page, t, i === 0);
-    await page.clock.runFor(300);
+    // 찍으려고 감는 시간도 판 시간에 들어간다. 다음 수까지의 간격(GAP) 안에서 찍고, 다음 수는 간격 없이 친다
+    // (앱 스크린샷처럼 수 사이가 늘 GAP. 예전에는 여기서 300ms를 더 감아 통과 시간이 0.3초 길게 나왔다)
+    await page.clock.runFor(GAP);
     scenes.push({
       key: "half",
       title: "공식을 반쯤 친 화면",
@@ -166,8 +171,8 @@ try {
       lines: await lastHint(page),
       tokens,
     });
-    for (const t of ["D", "D'", ...tokens.slice(half)])
-      await typeMove(page, t, false);
+    for (const [i, t] of ["D", "D'", ...tokens.slice(half)].entries())
+      await typeMove(page, t, i === 0);
     await page.waitForSelector("main[data-mini-practice-passes='1']");
     await page.clock.runFor(300);
     scenes.push({
