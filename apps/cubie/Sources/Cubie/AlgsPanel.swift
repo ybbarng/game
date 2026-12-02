@@ -83,10 +83,20 @@ final class AlgsView: NSView {
     bg.lineWidth = 1
     bg.stroke()
     let pad = AlgList.pad
+    // 상황 이름이 길면(2×2 「윗면 · 노란색이 위를 보는 코너 블럭 하나, …」) 창 폭에서 한 줄로 자른다(끝에 …)
+    let titleStyle = NSMutableParagraphStyle()
+    titleStyle.lineBreakMode = .byTruncatingTail
     let title = NSAttributedString(
       string: list.title,
-      attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
-    title.draw(at: NSPoint(x: pad, y: (AlgList.headerHeight - title.size().height) / 2))
+      attributes: [
+        .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white,
+        .paragraphStyle: titleStyle,
+      ])
+    let titleHeight = title.size().height
+    title.draw(
+      with: NSRect(
+        x: pad, y: (AlgList.headerHeight - titleHeight) / 2, width: bounds.width - pad * 2, height: titleHeight),
+      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     NSGraphicsContext.saveGraphicsState()
     NSBezierPath(rect: NSRect(x: 0, y: AlgList.headerHeight, width: bounds.width, height: bounds.height - AlgList.headerHeight))
       .setClip()
