@@ -69,6 +69,7 @@ import {
   WCA_PEOPLE,
   WCA_RESULTS_URL,
 } from "../tiers/table";
+import { buildDrill } from "./core-fixtures-drill";
 import {
   buildHero,
   buildHeroShow,
@@ -991,6 +992,7 @@ export const BUILDERS = {
   "fixtures/session-yau.json": buildSessionYau,
   "fixtures/hint.json": buildHint,
   "fixtures/practice.json": buildPractice,
+  "fixtures/drill.json": buildDrill,
   "fixtures/keycaps.json": buildKeycaps,
   "fixtures/keytable.json": buildKeyTable,
   "fixtures/summary.json": buildSummary,
