@@ -2941,7 +2941,11 @@ function AlgsList({
       aria-label={ALGS_TITLE}
       className="absolute inset-x-1 bottom-1 z-20 flex max-h-[55%] flex-col overflow-hidden rounded-lg border border-white/15 bg-neutral-950/95 text-white text-xs shadow-xl [@media(max-height:240px)]:max-h-[calc(100%-0.5rem)]"
     >
-      <h2 className="shrink-0 break-keep px-3 py-2 font-semibold">
+      {/* 상황 이름이 길면 줄을 덮지 않게 두 줄, 낮은 창에서는 한 줄로 자른다 */}
+      <h2
+        title={drillTitle(p)}
+        className="line-clamp-2 shrink-0 break-keep px-3 py-2 font-semibold [@media(max-height:240px)]:line-clamp-1 [@media(max-height:240px)]:py-1"
+      >
         {drillTitle(p)}
       </h2>
       {/* min-h-0: 세로 flex 안에서 목록이 줄어들어 넘친 줄을 스크롤로 보이게 */}
