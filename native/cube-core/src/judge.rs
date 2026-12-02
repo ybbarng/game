@@ -5,7 +5,7 @@
 use crate::groups::{cube_groups, piece_faces};
 use crate::notation::CubeMove;
 use crate::state::{apply_move, face_colors, is_solved, rotated_solved, State};
-use crate::topology::{cube_rotations, cube_topology, PieceKind, B, D, F, OPPOSITE_FACE, R, U};
+use crate::topology::{cube_rotations, cube_topology, PieceKind, B, D, F, L, OPPOSITE_FACE, R, U};
 
 const WHITE: u8 = U as u8;
 /// 흰색 맞은편(엔진 색 번호: 흰0 빨1 초2 노3 주4 파5)
@@ -47,6 +47,16 @@ pub enum Goal {
     PetrusF2l,
     /// 엣지 방향(ZZ·페트루스): 나쁜 엣지 없음, 센터 색 기준
     Eo,
+    /// 루 첫 블록: 지금 쥔 방향의 왼쪽 1×2×3(왼쪽 면에 닿고 윗면에 닿지 않는 조각)
+    RouxFb,
+    /// 루 두 블록(왼쪽·오른쪽 1×2×3)
+    RouxSb,
+    /// 루 CMLL: 두 블록 + 위 코너(윗면 돌리기 하나는 봐준다)
+    Cmll,
+    /// 루 LSE 엣지 방향: CMLL + 위·아래 센터가 위·아래 색, 엣지 여섯의 위·아래 색 스티커가 위나 아래
+    LseEo,
+    /// 루 LSE 왼쪽·오른쪽: 엣지 방향 + 위-왼쪽·위-오른쪽 엣지
+    LseUlur,
 }
 
 impl Goal {
@@ -71,6 +81,11 @@ impl Goal {
             "petrus-223" => Goal::Petrus223,
             "petrus-f2l" => Goal::PetrusF2l,
             "eo" => Goal::Eo,
+            "roux-fb" => Goal::RouxFb,
+            "roux-sb" => Goal::RouxSb,
+            "cmll" => Goal::Cmll,
+            "lse-eo" => Goal::LseEo,
+            "lse-ulur" => Goal::LseUlur,
             _ => return None,
         })
     }
@@ -203,6 +218,60 @@ fn any_frame(n: usize, colors: &[u8], pieces: &[usize]) -> bool {
     })
 }
 
+/// 루 1×2×3 블록: 옆면 `side`에 닿고 윗면에 닿지 않는 자리(옆 센터 포함)
+fn roux_block(n: usize, side: usize) -> Vec<usize> {
+    slab(n, |f| f.contains(&side) && !f.contains(&U))
+}
+
+/// 엣지 조각 가운데 닿은 면 조건에 맞는 것
+fn edge_slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
+    let topo = cube_topology(n);
+    slab(n, pred)
+        .into_iter()
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Edge)
+        .collect()
+}
+
+/// 루 마지막 단계들(사이트 `rouxLast`): 두 블록 + 위 코너가 윗면 돌리기 하나 안에서 맞고, 단계마다 더 볼 것
+fn roux_last(n: usize, state: &State, goal: Goal) -> bool {
+    let topo = cube_topology(n);
+    let top_corners: Vec<usize> = slab(n, |f| f.contains(&U))
+        .into_iter()
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Corner)
+        .collect();
+    let pieces = [roux_block(n, L), roux_block(n, R), top_corners].concat();
+    // LSE가 다루는 엣지 여섯(위 넷 + 아래 앞·뒤)과 위-왼쪽·위-오른쪽 엣지
+    let lse = edge_slab(n, |f| f.contains(&U) || (f.contains(&D) && has(f, &[F, B])));
+    let ulur = edge_slab(n, |f| f.contains(&U) && has(f, &[L, R]));
+    let nn = n * n;
+    let mid = (nn - 1) / 2;
+    (0..4).any(|k| {
+        let s = turn_face(n, state, U, k);
+        let colors = face_colors(n, &s);
+        all_frames(n).into_iter().any(|fr| {
+            let v = View {
+                n,
+                colors: &colors,
+                frame: fr,
+                top: U,
+            };
+            if !all_ok(&v, &pieces) {
+                return false;
+            }
+            if goal == Goal::Cmll {
+                return true;
+            }
+            let ud = [fr[U], fr[D]];
+            let oriented = ud.contains(&colors[U * nn + mid])
+                && ud.contains(&colors[D * nn + mid])
+                && lse
+                    .iter()
+                    .all(|&p| sticker_on(n, &colors, p, &ud, &[U, D]).unwrap_or(false));
+            oriented && (goal == Goal::LseEo || all_ok(&v, &ulur))
+        })
+    })
+}
+
 /// 홀수 크기의 센터 색 기준(사이트 `judge-methods.ts` `centerFrame`, 짝수 크기는 면 첫 칸)
 fn center_frame(n: usize, colors: &[u8]) -> [u8; 6] {
     let nn = n * n;
@@ -307,7 +376,12 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         | Goal::Petrus222
         | Goal::Petrus223
         | Goal::PetrusF2l
-        | Goal::Eo => {
+        | Goal::Eo
+        | Goal::RouxFb
+        | Goal::RouxSb
+        | Goal::Cmll
+        | Goal::LseEo
+        | Goal::LseUlur => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
@@ -370,6 +444,11 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         Goal::Petrus223 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R]))),
         Goal::PetrusF2l => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U]))),
         Goal::Eo => return edges_oriented(n, &colors, &center_frame(n, &colors)),
+        Goal::RouxFb => return any_frame(n, &colors, &roux_block(n, L)),
+        Goal::RouxSb => {
+            return any_frame(n, &colors, &[roux_block(n, L), roux_block(n, R)].concat())
+        }
+        Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {

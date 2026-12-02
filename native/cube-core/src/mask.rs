@@ -3,7 +3,7 @@
 //! 자리마다의 값을 얻어 칠한다(사이트처럼 까맣게·회색 모두 설정의 「가린 스티커」 색 하나로 칠한다).
 //!
 //! 공식 연습 단계가 쓰는 이름은 모두 옮겼다(공통 시험 자료 `fixtures/mask.json`이 단계마다 본다). 배우기 화면만 쓰는
-//! 이름(`centers:UF`·`piece:*`)은 앱에 없어 옮기지 않았고, [`mask_for`]가 `None`(가리지 않음)을 준다.
+//! 이름(`centers:UF`·`piece:*`·루 블록·`cmll`)은 앱에 없어 옮기지 않았고, [`mask_for`]가 `None`(가리지 않음)을 준다.
 
 use crate::groups::{cube_groups, piece_faces};
 use crate::state::State;

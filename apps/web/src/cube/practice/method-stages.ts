@@ -12,6 +12,12 @@ import {
 } from "../learn/beginner-cases";
 import { goalMet } from "../learn/judge";
 import {
+  CMLL_H,
+  LSE_EO4,
+  ROUX_PAIR_LEFT,
+  ROUX_SOLVES,
+} from "../learn/lessons-roux";
+import {
   EO_CHECK,
   PETRUS_EO_FOUR,
   PETRUS_EO_QUIZ,
@@ -44,6 +50,7 @@ import type { AnyStage, DrillCase, MoreMethod } from "./types";
 export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
   "twist-first": "처음 맞추기(코너 방향 먼저)",
   "one-alg": "공식 하나로 맞추기",
+  roux: "루",
   petrus: "페트루스",
 };
 
@@ -63,8 +70,8 @@ interface SheetSpec {
   sheets: readonly (SheetId | CaseTable)[];
   hold: "" | "z2";
   goal: GoalName;
-  /** 그 시작 모양에서 강의 정해진 길이 내는 수 */
-  solve: (s: PuzzleState) => string;
+  /** 그 시작 모양에서 강의 정해진 길이 내는 수(정해진 길이 없는 강은 상황마다 강의 모범 답) */
+  solve: (s: PuzzleState, caseId: string) => string;
   /** 표에 있어도 연습 상황이 아닌 경우: 윗면만 돌리면 끝나는 그림(시작이 이미 통과 모양). 「끝」 그림은 늘 뺀다 */
   skip?: readonly string[];
 }
@@ -79,9 +86,10 @@ function setupOf(spec: SheetSpec, alg: string): string {
       throw new Error(`${spec.id}: 쥐기 없는 단계인데 큐브 돌리기로 시작함`);
     return words.join(" ");
   }
-  if (words[0] !== spec.hold)
-    throw new Error(`${spec.id}: 그림 수가 쥐기(${spec.hold})로 시작하지 않음`);
-  return words.slice(1).join(" ");
+  if (words[0] === spec.hold) return words.slice(1).join(" ");
+  // 대회 섞기에서 이어 온 상황(루 시연·해 보기)은 흰 면 위로 쥔 섞기부터라 쥐기(z2)를 한 번 더 쳐서 되돌린다
+  if (spec.hold === "z2") return ["z2", ...words].join(" ");
+  throw new Error(`${spec.id}: 그림 수가 쥐기(${spec.hold})로 시작하지 않음`);
 }
 
 function sheetStage(spec: SheetSpec): AnyStage {
@@ -106,7 +114,7 @@ function sheetStage(spec: SheetSpec): AnyStage {
         solvedCube(3),
         parseMoves(3, join([spec.hold, setup])),
       );
-      const alg = spec.solve(start);
+      const alg = spec.solve(start, c.id);
       if (!alg) throw new Error(`${id}: 정해진 길이 수를 내지 않음`);
       cases.push({
         id,
@@ -149,6 +157,57 @@ const petrusBlock =
 
 const petrusEo = (s: PuzzleState): string =>
   join(runPetrusEo(s).steps.map(stepMovesPetrusEo));
+
+/**
+ * 루는 경우별 정해진 길이 없다(lessons-roux.ts). 단계마다 강이 보여 주는 상황(대표 경우 그림, 시연 섞기, 해 보기
+ * 섞기)을 표로 두고, 모범 답은 강이 그 상황에 보인 수(시연·해 보기는 solveRoux가 섞기를 실제로 푼 단계별 수)다.
+ * 섞기 상황 이름은 강 글이 부르는 말(「실제 섞기」·「다른 섞기」)에서 왔다. 섞기에서 이어 온 상황은 블록이 초록·파랑
+ * 쪽이라 두 블록을 빨강·주황 쪽으로 보는 가리기(roux-blocks·cmll)와 맞지 않아, 블록·CMLL 단계는 가리지 않는다(강도
+ * 섞기 시연·해 보기는 가리지 않는다)
+ */
+type RouxStep = "fb" | "sb" | "cmll" | "eo" | "ulur" | "ep";
+const ROUX_STEPS: readonly RouxStep[] = [
+  "fb",
+  "sb",
+  "cmll",
+  "eo",
+  "ulur",
+  "ep",
+];
+/** 섞기 상황: 섞기와 앞 단계까지의 수, 모범 답은 그 단계의 수 */
+const rouxSolve = (which: "demo" | "try", step: RouxStep) => {
+  const parts = ROUX_SOLVES[which];
+  const k = ROUX_STEPS.indexOf(step) + 1;
+  return { setup: parts.slice(0, k).join(" "), answer: parts[k] as string };
+};
+const ROUX_ANSWERS: Record<string, string> = {};
+function rouxTable(
+  step: RouxStep,
+  mask: MaskName,
+  shown: { id: string; caption: string; solution: string }[],
+): CaseTable {
+  const cases = shown.map((c) => {
+    ROUX_ANSWERS[`${step}/${c.id}`] = c.solution;
+    return { id: c.id, alg: setupFor(c.solution, "z2"), caption: c.caption };
+  });
+  for (const [which, caption] of [
+    ["demo", "실제 섞기"],
+    ["try", "다른 섞기"],
+  ] as const) {
+    const r = rouxSolve(which, step);
+    ROUX_ANSWERS[`${step}/${which}`] = r.answer;
+    cases.push({ id: which, alg: r.setup, caption });
+  }
+  return {
+    title: step,
+    mask,
+    cases: cases.map((c) => ({ ...c, action: "" })),
+  };
+}
+const rouxAnswer =
+  (step: RouxStep) =>
+  (_: PuzzleState, caseId: string): string =>
+    ROUX_ANSWERS[`${step}/${caseId}`] as string;
 
 const zzEo = (s: PuzzleState): string =>
   join(runZz(s, nextEo).steps.map(stepMovesZz));
@@ -327,6 +386,85 @@ const SPECS: SheetSpec[] = [
     hold: "z2",
     goal: "solved",
     solve: oneAlg("place"),
+  },
+  // 루(lessons-roux.ts): 흰 면 아래로 쥐고 왼쪽 → 오른쪽 블록, 위 층 코너, 남은 엣지 여섯(세 걸음)
+  {
+    id: "roux-fb",
+    title: "첫 블록",
+    method: "roux",
+    sheets: [
+      rouxTable("fb", "all", [
+        {
+          id: "pair-left",
+          caption: "대표 경우: 앞-왼쪽 짝이 위 층에 붙음, 엣지 블럭 위-왼쪽",
+          solution: ROUX_PAIR_LEFT,
+        },
+      ]),
+    ],
+    hold: "z2",
+    goal: "roux-fb",
+    solve: rouxAnswer("fb"),
+  },
+  {
+    id: "roux-sb",
+    title: "둘째 블록",
+    method: "roux",
+    sheets: [rouxTable("sb", "all", [])],
+    hold: "z2",
+    goal: "roux-sb",
+    solve: rouxAnswer("sb"),
+  },
+  {
+    id: "roux-cmll",
+    title: "위 층 코너(CMLL)",
+    method: "roux",
+    sheets: [
+      rouxTable("cmll", "all", [
+        {
+          id: "none-up",
+          caption: "위를 보는 노란 코너 0개",
+          solution: CMLL_H,
+        },
+      ]),
+    ],
+    hold: "z2",
+    goal: "cmll",
+    solve: rouxAnswer("cmll"),
+  },
+  {
+    id: "roux-lse-eo",
+    title: "LSE 엣지 방향",
+    method: "roux",
+    sheets: [
+      rouxTable("eo", "eo-edges", [
+        {
+          id: "bad-four",
+          caption: "나쁜 엣지 넷: 위 왼쪽·오른쪽·앞, 아래 앞",
+          solution: LSE_EO4,
+        },
+      ]),
+    ],
+    hold: "z2",
+    goal: "lse-eo",
+    solve: rouxAnswer("eo"),
+  },
+  {
+    id: "roux-lse-ulur",
+    title: "LSE 왼쪽·오른쪽",
+    method: "roux",
+    sheets: [rouxTable("ulur", "all", [])],
+    hold: "z2",
+    goal: "lse-ulur",
+    solve: rouxAnswer("ulur"),
+  },
+  {
+    id: "roux-lse-ep",
+    title: "LSE 가운데 줄",
+    method: "roux",
+    sheets: [rouxTable("ep", "all", [])],
+    hold: "z2",
+    goal: "solved",
+    solve: rouxAnswer("ep"),
   },
   // ZZ(lessons-zz.ts): 엣지 방향. 블록 짝 넣기와 마지막 층은 사이트 공식 연습 단계(stages.ts)에 있다
   {

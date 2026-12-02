@@ -62,6 +62,9 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
         (3, "ll-twist") => &[AA_PERM, AB_PERM, "y x R' U R' D2 R U' R' D2 R2 x' y'"],
         // 페트루스(노란 면 위로 쥠): F2L은 마지막 층(엣지 방향은 그대로), 블록은 블록에 닿지 않는 면 돌리기
         (3, "petrus-f2l") => &["U", SUNE, ANTI_SUNE, T_PERM, UA_PERM],
+        // 루 LSE는 위 코너가 통과 모양에 들어 코너를 흐트러뜨리지 않는다(루 블록·CMLL 단계는 섞기에서 이어 온 상황이 있어
+        // 가리지 않는다)
+        (3, "eo-edges") if stage.method == "roux" => &[],
         // 엣지 방향(엣지와 센터만 봄, 코너는 회색): 위 층 코너만 옮기거나 비트는 공식(블록 코너는 그대로)
         (3, "eo-edges") => &[
             AA_PERM,

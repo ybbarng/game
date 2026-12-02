@@ -246,6 +246,7 @@ const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "twist-first",
   "one-alg",
   "cfop",
+  "roux",
   "zz",
   "petrus",
 ];
