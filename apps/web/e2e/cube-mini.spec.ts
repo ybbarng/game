@@ -1464,6 +1464,19 @@ test(
     // F2: 공식 목록. 줄을 누르면 그 공식을 고르고, 말풍선에 공식이 다음 수 밑줄(now)부터
     await page.keyboard.press("F2");
     await expect(main).toHaveAttribute("data-mini-practice-algs", "open");
+    // 96pt 창: 목록 머리는 한 줄로 잘리고, 잘린 다음 줄이 머리 상자 안에 비치지 않는다(상자 높이 = 줄 높이 한 줄)
+    const head = await page.locator("[data-mini-algs] h2").evaluate((h) => {
+      const cs = getComputedStyle(h);
+      return {
+        box: h.clientHeight,
+        line: Number.parseFloat(cs.lineHeight),
+        padding:
+          Number.parseFloat(cs.paddingTop) +
+          Number.parseFloat(cs.paddingBottom),
+      };
+    });
+    expect(head.padding).toBe(0);
+    expect(Math.abs(head.box - head.line)).toBeLessThan(1);
     await page.locator('[data-mini-alg="0"]').click();
     await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
     await expect(main).toHaveAttribute("data-mini-practice-progress", "0:on");
