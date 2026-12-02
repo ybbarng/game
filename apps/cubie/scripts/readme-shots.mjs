@@ -30,7 +30,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, "../docs");
 const require = createRequire(path.join(here, "../../web/package.json"));
 // 앱과 같은 엔진으로 찍는다. Chromium은 drop-shadow 흐림 등을 앱과 다르게 그려 생김새 판단이 어긋났다(2026-11-11)
-const { webkit } = require("@playwright/test");
+const { webkit: pwWebkit } = require("@playwright/test");
+/**
+ * 이 Playwright 판의 WebKit을 받지 않았으면 `CUBIE_WEBKIT=<이미 받아 둔 WebKit의 pw_run.sh>`로 그것을 쓴다
+ * (브라우저를 새로 받지 않는다. 예: ~/Library/Caches/ms-playwright/webkit-2336/pw_run.sh)
+ */
+const webkit = {
+  launch: (o = {}) =>
+    pwWebkit.launch(
+      process.env.CUBIE_WEBKIT
+        ? { ...o, executablePath: process.env.CUBIE_WEBKIT }
+        : o,
+    ),
+};
 
 const args = process.argv.slice(2);
 /**
