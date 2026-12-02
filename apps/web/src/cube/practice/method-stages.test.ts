@@ -1,0 +1,93 @@
+import { applyMoves, parseMoves } from "@game/cube-engine";
+import { describe, expect, it } from "vitest";
+
+import { notationKeymap, twoHandKeymap } from "../input/keymaps";
+import { keysForMove } from "../keys/move-keys";
+import { BEGINNER_CASE_SHEETS } from "../learn/beginner-cases";
+import { goalMet } from "../learn/judge";
+import { algTokens } from "../learn/notation";
+import { MORE_STAGES, startsAtGoal } from "./method-stages";
+import { choicesOf } from "./pick-alg";
+import { alignPrefix, caseStart, SHAPE_TURNS } from "./problem";
+
+const stage = (id: string) => {
+  const s = MORE_STAGES.find((x) => x.id === id);
+  if (!s) throw new Error(id);
+  return s;
+};
+
+describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
+  it("해법마다 강의 단계 차례대로, 상황 수는 강 경우 표 그대로(끝 그림·윗면만 돌리는 그림 뺌)", () => {
+    expect(MORE_STAGES.map((s) => [s.id, s.title, s.cases.length])).toEqual([
+      ["tf-cross", "흰 십자", 4],
+      ["tf-corners", "첫 층 코너", 4],
+      ["tf-second", "둘째 층 엣지", 3],
+      ["tf-eo", "엣지 방향", 3],
+      ["tf-ep", "엣지 위치", 2],
+      ["tf-twist", "코너 방향", 7],
+      ["tf-place", "코너 위치", 3],
+    ]);
+  });
+
+  it("상황 이름은 강 경우 표의 그림 글 그대로다", () => {
+    const tf = stage("tf-twist");
+    expect(tf.cases.map((c) => c.name)).toEqual(
+      BEGINNER_CASE_SHEETS["beginner-tf-twist"].cases
+        .filter((c) => c.id !== "done")
+        .map((c) => c.caption),
+    );
+  });
+
+  // 강의 정해진 길이 내는 수라 그 시작 모양에서 정확히 통과 모양이 된다. 윗면을 돌려 둔 모양은 맞춤(U·y)을 붙여서
+  it("모든 단계·상황·윗면 돌리기에서, 맞춤을 붙인 공식이 시작 모양을 통과 모양까지 푼다", () => {
+    const fails: string[] = [];
+    let checked = 0;
+    for (const st of MORE_STAGES)
+      for (const c of st.cases)
+        for (const alg of choicesOf(c))
+          for (const turn of st.auf ? SHAPE_TURNS : [""]) {
+            checked++;
+            const start = caseStart(st, c, turn);
+            const pre = alignPrefix(st, c, start, alg);
+            const end =
+              pre === null
+                ? null
+                : applyMoves(3, start, parseMoves(3, `${pre} ${alg}`));
+            if (!end || !goalMet(3, end, st.goal(c)))
+              fails.push(`${st.id} ${c.id} [${turn}]`);
+          }
+    expect(fails).toEqual([]);
+    // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷
+    expect(checked).toBe(80);
+  });
+
+  it("시작 모양에는 아직 통과 모양이 이뤄져 있지 않다", () => {
+    const done = MORE_STAGES.flatMap((st) =>
+      st.cases.filter((c) => startsAtGoal(st, c)).map((c) => c.id),
+    );
+    expect(done).toEqual([]);
+  });
+
+  it("단계 id와 상황 id가 겹치지 않는다", () => {
+    const ids = MORE_STAGES.flatMap((s) => s.cases.map((c) => c.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("모든 공식의 수마다 3×3 두 손·표기 배치에 키가 있다", () => {
+    const missing: string[] = [];
+    for (const km of [twoHandKeymap(), notationKeymap()])
+      for (const st of MORE_STAGES)
+        for (const c of st.cases)
+          for (const t of algTokens(c.algs[0] as string))
+            if (!keysForMove(km, 3, t)?.length)
+              missing.push(`${km.preset} ${st.id} ${t}`);
+    expect(missing).toEqual([]);
+  });
+
+  it("공식은 강의 경우별 정해진 길 그대로다(예: 코너 방향 먼저 엣지 방향 점 = 공식 → U → 공식 두 번)", () => {
+    const eo = stage("tf-eo");
+    const dot = eo.cases.find((c) => c.id === "tf-eo-dot");
+    const flip = "R' U' F' U F R";
+    expect(dot?.algs).toEqual([`${flip} U ${flip} ${flip}`]);
+  });
+});

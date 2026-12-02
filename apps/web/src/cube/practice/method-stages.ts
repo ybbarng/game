@@ -1,0 +1,189 @@
+// Cubie 공식 연습의 3×3 다른 해법 단계(docs/47 16-53). 사이트 공식 연습(stages.ts)에 없는 해법이고 Cubie에만 보인다.
+// 상황은 그 해법 강이 단계 첫머리에서 모든 경우를 훑는 경우 표(learn/beginner-cases.ts)를 그대로 옮긴다: 상황 id·이름은
+// 표의 경우 id·그림 글, 상황 만들기는 표 그림을 만드는 수(맞춘 큐브에서, 단계의 쥐기를 뺀 나머지), 가리기는 표의 가리기.
+// 공식은 새로 짓지 않는다. 그 시작 모양에서 강의 경우별 정해진 길(learn/*-path.ts)이 내는 수 그대로다(쥐는 y·U까지).
+// 그래서 강이 「이 모양이면 → 이렇게 쥐고 → 이 공식 n번」으로 가르친 것을 그대로 되풀이한다.
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
+import type { PuzzleState } from "@game/puzzle-core";
+
+import {
+  BEGINNER_CASE_SHEETS,
+  type BeginnerCaseSheet,
+} from "../learn/beginner-cases";
+import { goalMet } from "../learn/judge";
+import {
+  runTwistFirstStage,
+  type TwistFirstStageId,
+  twistFirstMoves,
+} from "../learn/twist-first-path";
+import type { GoalName, MaskName } from "../learn/types";
+import type { AnyStage, DrillCase, MoreMethod } from "./types";
+
+/** 해법 묶음 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
+export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
+  "twist-first": "처음 맞추기(코너 방향 먼저)",
+};
+
+type SheetId = keyof typeof BEGINNER_CASE_SHEETS;
+
+interface SheetSpec {
+  id: string;
+  title: string;
+  method: MoreMethod;
+  /** 경우 표(여럿이면 차례대로 잇고, 표마다 모양 묶음으로 가른다) */
+  sheets: readonly SheetId[];
+  hold: "" | "z2";
+  goal: GoalName;
+  /** 그 시작 모양에서 강의 정해진 길이 내는 수 */
+  solve: (s: PuzzleState) => string;
+  /** 표에 있어도 연습 상황이 아닌 경우: 윗면만 돌리면 끝나는 그림(시작이 이미 통과 모양). 「끝」 그림은 늘 뺀다 */
+  skip?: readonly string[];
+}
+
+const join = (xs: string[]) => xs.filter(Boolean).join(" ");
+
+/** 표 그림을 만드는 수에서 단계의 쥐기를 뗀다(표는 맞춘 큐브에서 쥐기까지 친 수다) */
+function setupOf(spec: SheetSpec, alg: string): string {
+  const words = alg.split(/\s+/).filter(Boolean);
+  if (!spec.hold) {
+    if (/^[xyz]/.test(words[0] ?? ""))
+      throw new Error(`${spec.id}: 쥐기 없는 단계인데 큐브 돌리기로 시작함`);
+    return words.join(" ");
+  }
+  if (words[0] !== spec.hold)
+    throw new Error(`${spec.id}: 그림 수가 쥐기(${spec.hold})로 시작하지 않음`);
+  return words.slice(1).join(" ");
+}
+
+function sheetStage(spec: SheetSpec): AnyStage {
+  const sheets: BeginnerCaseSheet[] = spec.sheets.map(
+    (id) => BEGINNER_CASE_SHEETS[id],
+  );
+  const masks = [...new Set(sheets.map((s) => s.mask ?? "all"))];
+  if (masks.length !== 1) throw new Error(`${spec.id}: 표마다 가리기가 다름`);
+  const skip = new Set(["done", ...(spec.skip ?? [])]);
+  const seen = new Set<string>();
+  const cases: DrillCase[] = [];
+  for (const sheet of sheets)
+    for (const c of sheet.cases) {
+      if (skip.has(c.id)) continue;
+      // 같은 경우가 다른 모습으로 한 번 더 나오면(아랫면을 돌려 둔 그림) 뒤에 숫자를 붙여 가른다
+      let id = `${spec.id}-${c.id}`;
+      for (let k = 2; seen.has(id); k++) id = `${spec.id}-${c.id}-${k}`;
+      seen.add(id);
+      const setup = setupOf(spec, c.alg);
+      const start = applyMoves(
+        3,
+        solvedCube(3),
+        parseMoves(3, join([spec.hold, setup])),
+      );
+      const alg = spec.solve(start);
+      if (!alg) throw new Error(`${id}: 정해진 길이 수를 내지 않음`);
+      cases.push({
+        id,
+        name: c.caption,
+        ...(sheets.length > 1 ? { group: sheet.title } : {}),
+        algs: [alg],
+        setup,
+      });
+    }
+  return {
+    id: spec.id,
+    title: spec.title,
+    method: spec.method,
+    hold: spec.hold,
+    mask: masks[0] as MaskName,
+    // 흰 면 아래로 쥔 단계는 윗면을 돌려 둔 채 낸다(Cubie 상황 만들기와 같다)
+    auf: spec.hold === "z2",
+    goal: () => spec.goal,
+    cases,
+  };
+}
+
+const twistFirst =
+  (stage: TwistFirstStageId) =>
+  (s: PuzzleState): string =>
+    join(runTwistFirstStage(stage, s).steps.map(twistFirstMoves));
+
+const SPECS: SheetSpec[] = [
+  // 처음 맞추기(코너 방향 먼저, lessons-twist-first.ts): 흰 십자·첫 층 코너는 흰 면 위, 둘째 층부터 흰 면 아래
+  {
+    id: "tf-cross",
+    title: "흰 십자",
+    method: "twist-first",
+    sheets: ["beginner-tf-cross"],
+    hold: "",
+    goal: "white-cross",
+    solve: twistFirst("cross"),
+  },
+  {
+    id: "tf-corners",
+    title: "첫 층 코너",
+    method: "twist-first",
+    sheets: ["beginner-tf-corners"],
+    hold: "",
+    goal: "first-layer",
+    solve: twistFirst("corners"),
+  },
+  {
+    id: "tf-second",
+    title: "둘째 층 엣지",
+    method: "twist-first",
+    sheets: ["beginner-tf-second"],
+    hold: "z2",
+    goal: "second-layer",
+    solve: twistFirst("second"),
+  },
+  {
+    id: "tf-eo",
+    title: "엣지 방향",
+    method: "twist-first",
+    sheets: ["beginner-tf-eo"],
+    hold: "z2",
+    goal: "yellow-cross",
+    solve: twistFirst("eo"),
+  },
+  {
+    id: "tf-ep",
+    title: "엣지 위치",
+    method: "twist-first",
+    sheets: ["beginner-tf-ep"],
+    hold: "z2",
+    goal: "yellow-edges",
+    solve: twistFirst("ep"),
+    skip: ["align"],
+  },
+  {
+    id: "tf-twist",
+    title: "코너 방향",
+    method: "twist-first",
+    sheets: ["beginner-tf-twist"],
+    hold: "z2",
+    goal: "oll",
+    solve: twistFirst("twist"),
+  },
+  {
+    id: "tf-place",
+    title: "코너 위치",
+    method: "twist-first",
+    sheets: ["beginner-tf-place"],
+    hold: "z2",
+    goal: "solved",
+    solve: twistFirst("place"),
+  },
+];
+
+/** 3×3 다른 해법 단계(해법 카드 차례) */
+export const MORE_STAGES: AnyStage[] = SPECS.map(sheetStage);
+
+/** 시작 모양(윗면 돌리기 없이)이 이미 통과 모양인가(시험용) */
+export const startsAtGoal = (stage: AnyStage, c: DrillCase): boolean =>
+  goalMet(
+    3,
+    applyMoves(
+      3,
+      solvedCube(3),
+      parseMoves(3, join([stage.hold, c.setup ?? ""])),
+    ),
+    stage.goal(c),
+  );

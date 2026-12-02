@@ -27,8 +27,15 @@ import {
   RABBIT_OUTER,
 } from "../learn/lessons-big67";
 import type { AlgCase, AlgSet, CubeSize, GoalName } from "../learn/types";
+import { MORE_STAGES } from "./method-stages";
 import { PRACTICE_STAGES } from "./stages";
-import type { AnyStage, DrillCase, SizeMethod } from "./types";
+import type {
+  AnyStage,
+  DrillCase,
+  MoreMethod,
+  PracticeMethod,
+  SizeMethod,
+} from "./types";
 
 /** 다른 크기 해법 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
 export const SIZE_METHOD_TITLE: Record<SizeMethod, string> = {
@@ -233,8 +240,20 @@ export const SIZE_STAGES: AnyStage[] = [
   ]),
 ];
 
-/** Cubie 공식 연습의 모든 단계(3×3 다음에 다른 크기) */
-export const CUBIE_STAGES: AnyStage[] = [...PRACTICE_STAGES, ...SIZE_STAGES];
+/** Cubie 3×3 해법 차례(사이트 해법 카드 차례, learn/solve-map.ts). 메뉴는 해법마다 단계를 이어 묶는다 */
+const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
+  "beginner",
+  "twist-first",
+  "cfop",
+  "zz",
+];
+
+const STAGES_3: AnyStage[] = CUBIE_METHODS_3.flatMap((m) =>
+  [...PRACTICE_STAGES, ...MORE_STAGES].filter((s) => s.method === m),
+);
+
+/** Cubie 공식 연습의 모든 단계(3×3 해법 차례대로 다음에 다른 크기) */
+export const CUBIE_STAGES: AnyStage[] = [...STAGES_3, ...SIZE_STAGES];
 
 export function cubieStageById(
   id: string | null | undefined,

@@ -27,6 +27,9 @@ export type SizeMethod =
   | "555-reduction"
   | "big-666-777";
 
+/** 3×3 다른 해법(Cubie 공식 연습만, `method-stages.ts`) */
+export type MoreMethod = "twist-first";
+
 /**
  * 연습 단계 하나(`/cube/train?set=<id>`). 사이트 공식 연습·같이 하기는 3×3 해법만(`PracticeStage`), Cubie는 크기마다
  * (`AnyStage`, `size-stages.ts`)
@@ -50,7 +53,7 @@ export interface PracticeStage<M extends string = PracticeMethod> {
 }
 
 /** 크기와 상관없이 단계 하나(Cubie 공식 연습·진행기) */
-export type AnyStage = PracticeStage<PracticeMethod | SizeMethod>;
+export type AnyStage = PracticeStage<PracticeMethod | SizeMethod | MoreMethod>;
 
 /** 단계의 큐브 크기 */
 export const stageSize = (s: { n?: CubeSize }): CubeSize => s.n ?? 3;

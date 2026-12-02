@@ -6,6 +6,7 @@ import { keysForMove } from "../keys/move-keys";
 import { runStage222, stepMoves222 } from "../learn/beginner-path-222";
 import { goalMet } from "../learn/judge";
 import { algTokens } from "../learn/notation";
+import { MORE_STAGES } from "./method-stages";
 import { choicesOf } from "./pick-alg";
 import { alignPrefix, caseStart, SHAPE_TURNS } from "./problem";
 import { CUBIE_STAGES, SIZE_STAGES, stagesForSize } from "./size-stages";
@@ -21,7 +22,16 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       "ortega-oll",
       "ortega-pbl",
     ]);
-    expect(ids(3)).toEqual(PRACTICE_STAGES.map((s) => s.id));
+    // 사이트 공식 연습 단계와 다른 해법 단계를 해법 카드 차례로 잇는다
+    expect(ids(3)).toEqual([
+      ...PRACTICE_STAGES.filter((s) => s.method === "beginner").map(
+        (s) => s.id,
+      ),
+      ...MORE_STAGES.map((s) => s.id),
+      ...PRACTICE_STAGES.filter((s) => s.method !== "beginner").map(
+        (s) => s.id,
+      ),
+    ]);
     expect(ids(4)).toEqual(["444-edge-pairs", "parity-4x4"]);
     expect(ids(5)).toEqual(["555-edge-pairs", "edges-5x5"]);
     expect(ids(6)).toEqual(["6-edge-pairs", "6-rabbits"]);

@@ -2,10 +2,10 @@
 //! 모두 "지금 보이는 색"으로 본다. 홀수 크기는 면 정가운데 색이 기준이고, 짝수 크기는 큐브 전체 방향 24가지 중 하나라도
 //! 맞으면 맞은 것으로 본다. 힌트(OLL·PLL 알아보기)에 쓰는 목표만 옮겼다.
 
-use crate::groups::cube_groups;
+use crate::groups::{cube_groups, piece_faces};
 use crate::notation::CubeMove;
 use crate::state::{apply_move, face_colors, is_solved, rotated_solved, State};
-use crate::topology::{cube_rotations, cube_topology, PieceKind, OPPOSITE_FACE, U};
+use crate::topology::{cube_rotations, cube_topology, PieceKind, F, OPPOSITE_FACE, R, U};
 
 const WHITE: u8 = U as u8;
 /// 흰색 맞은편(엔진 색 번호: 흰0 빨1 초2 노3 주4 파5)
@@ -37,6 +37,14 @@ pub enum Goal {
     Centers,
     /// 큰 큐브 엣지 묶기: 센터 + 엣지 줄마다 한 엣지로 묶임
     EdgesPaired,
+    /// 첫 층(흰 십자 + 흰 코너 넷)
+    FirstLayer,
+    /// 페트루스 2×2×2: 지금 쥔 방향의 왼쪽-뒤-아래 구석(위·오른쪽·앞면에 닿지 않는 조각)
+    Petrus222,
+    /// 페트루스 2×2×3: 지금 쥔 방향의 왼쪽 아래 두 층(위·오른쪽 면에 닿지 않는 조각)
+    Petrus223,
+    /// 페트루스 F2L: 지금 쥔 방향의 아래 두 층(윗면에 닿지 않는 조각, 바닥 색은 안 봄)
+    PetrusF2l,
 }
 
 impl Goal {
@@ -56,6 +64,10 @@ impl Goal {
             "yellow-edges" => Goal::YellowEdges,
             "ll-corners-placed" => Goal::LlCornersPlaced,
             "ll" => Goal::Ll,
+            "first-layer" | "2x2-first-layer" => Goal::FirstLayer,
+            "petrus-222" => Goal::Petrus222,
+            "petrus-223" => Goal::Petrus223,
+            "petrus-f2l" => Goal::PetrusF2l,
             _ => return None,
         })
     }
@@ -163,6 +175,31 @@ fn edges_paired(n: usize, colors: &[u8]) -> bool {
     })
 }
 
+/// 닿은 면 가운데 하나라도 `faces`에 드나
+fn has(piece_faces_: &[usize], faces: &[usize]) -> bool {
+    piece_faces_.iter().any(|f| faces.contains(f))
+}
+
+/// 닿은 면 조건에 맞는 조각 자리(센터 포함, 사이트 `judge-methods.ts` `slab`)
+fn slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
+    (0..cube_topology(n).pieces.len())
+        .filter(|&p| pred(&piece_faces(n, p)))
+        .collect()
+}
+
+/// 조각들이 큐브 전체 방향 24가지 중 하나에서 모두 제자리·바른 방향인가(사이트 `judge-methods.ts` `any`)
+fn any_frame(n: usize, colors: &[u8], pieces: &[usize]) -> bool {
+    all_frames(n).into_iter().any(|frame| {
+        let v = View {
+            n,
+            colors,
+            frame,
+            top: U,
+        };
+        all_ok(&v, pieces)
+    })
+}
+
 fn face_is(n: usize, colors: &[u8], f: usize, color: u8) -> bool {
     let nn = n * n;
     (0..nn).all(|k| colors[f * nn + k] == color)
@@ -221,10 +258,18 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
     let white = v.frame.iter().position(|&c| c == WHITE).unwrap_or(0);
     let g = cube_groups(n, white);
     match goal {
-        Goal::Solved | Goal::Ll | Goal::BothFaces | Goal::Centers | Goal::EdgesPaired => {
+        Goal::Solved
+        | Goal::Ll
+        | Goal::BothFaces
+        | Goal::Centers
+        | Goal::EdgesPaired
+        | Goal::Petrus222
+        | Goal::Petrus223
+        | Goal::PetrusF2l => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
+        Goal::FirstLayer => all_ok(v, &g.cross) && all_ok(v, &g.first_layer_corners),
         Goal::F2l => all_ok(v, &g.f2l),
         Goal::YellowCross => all_ok(v, &g.f2l) && top_edges_oriented(v, &g.last_layer_edges),
         Goal::Oll => all_ok(v, &g.f2l) && face_is(n, v.colors, v.top, v.frame[v.top]),
@@ -278,6 +323,10 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         }
         Goal::Centers => return centers_solved(n, &colors),
         Goal::EdgesPaired => return centers_solved(n, &colors) && edges_paired(n, &colors),
+        // 다른 해법 목표(사이트 `judge-methods.ts`): 지금 쥔 방향의 자리로 보고, 색은 큐브 전체 방향 24가지 중 하나
+        Goal::Petrus222 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R, F]))),
+        Goal::Petrus223 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R]))),
+        Goal::PetrusF2l => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U]))),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {
