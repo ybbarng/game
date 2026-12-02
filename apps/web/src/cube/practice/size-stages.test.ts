@@ -41,7 +41,13 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       "pt-eo",
       "pt-f2l",
     ]);
-    expect(ids(4)).toEqual(["444-edge-pairs", "parity-4x4"]);
+    expect(ids(4)).toEqual([
+      "444-edge-pairs",
+      "parity-4x4",
+      "yau-cross3",
+      "yau-side",
+      "yau-last",
+    ]);
     expect(ids(5)).toEqual(["555-edge-pairs", "edges-5x5"]);
     expect(ids(6)).toEqual(["6-edge-pairs", "6-rabbits"]);
     expect(ids(7)).toEqual(["7-edge-pairs", "7-rabbits"]);
@@ -70,6 +76,9 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       ["ortega-pbl", 5],
       ["444-edge-pairs", 2],
       ["parity-4x4", 2],
+      ["yau-cross3", 6],
+      ["yau-side", 4],
+      ["yau-last", 9],
       ["555-edge-pairs", 2],
       ["edges-5x5", 2],
       ["6-edge-pairs", 2],

@@ -25,6 +25,7 @@ export type SizeMethod =
   | "222-from333"
   | "ortega"
   | "444-reduction"
+  | "yau"
   | "555-reduction"
   | "big-666-777";
 

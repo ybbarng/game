@@ -101,7 +101,13 @@ describe("크기마다 메뉴와 연습(docs/47 16-43)", () => {
       "오르테가: 반대 면(OLL)",
       "오르테가: 두 층 자리(PBL)",
     ]);
-    expect(groups(4)).toEqual(["축소법: 엣지 짝", "축소법: 패리티"]);
+    expect(groups(4)).toEqual([
+      "축소법: 엣지 짝",
+      "축소법: 패리티",
+      "야우: 흰 십자 엣지 셋",
+      "야우: 옆 센터",
+      "야우: 마지막 십자 엣지",
+    ]);
     expect(groups(5)).toEqual(["축소법: 엣지 짝", "축소법: 마지막 두 엣지"]);
     expect(groups(7)).toEqual(["축소법: 엣지 짝", "축소법: 토끼이빨"]);
     expect(menuStagesFor(3)).toEqual(MENU_STAGES);

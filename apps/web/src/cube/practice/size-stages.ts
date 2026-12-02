@@ -48,6 +48,7 @@ import type {
   PracticeMethod,
   SizeMethod,
 } from "./types";
+import { YAU_STAGES } from "./yau-stages";
 
 /** 다른 크기 해법 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
 export const SIZE_METHOD_TITLE: Record<SizeMethod, string> = {
@@ -55,6 +56,7 @@ export const SIZE_METHOD_TITLE: Record<SizeMethod, string> = {
   "222-from333": "3×3을 아는 사람",
   ortega: "오르테가",
   "444-reduction": "축소법",
+  yau: "야우",
   "555-reduction": "축소법",
   "big-666-777": "축소법",
 };
@@ -275,6 +277,8 @@ export const SIZE_STAGES: AnyStage[] = [
     "solved",
     { hold: "z2" },
   ),
+  // 4×4 야우(yau-stages.ts): 흰 십자 엣지 셋 → 옆 센터 → 마지막 십자 엣지
+  ...YAU_STAGES,
   plainStage(
     "555-edge-pairs",
     "엣지 짝",

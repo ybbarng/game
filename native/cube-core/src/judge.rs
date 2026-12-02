@@ -59,6 +59,12 @@ pub enum Goal {
     LseEo,
     /// 루 LSE 왼쪽·오른쪽: 엣지 방향 + 위-왼쪽·위-오른쪽 엣지
     LseUlur,
+    /// 야우: 흰·노랑 센터 + 흰 십자 엣지 셋
+    YauCross3,
+    /// 야우: 센터 여섯 + 흰 십자 엣지 셋
+    YauCenters,
+    /// 야우: 센터 여섯 + 흰 십자 엣지 넷
+    YauCross,
 }
 
 impl Goal {
@@ -89,6 +95,9 @@ impl Goal {
             "cmll" => Goal::Cmll,
             "lse-eo" => Goal::LseEo,
             "lse-ulur" => Goal::LseUlur,
+            "yau-cross3" => Goal::YauCross3,
+            "yau-centers" => Goal::YauCenters,
+            "yau-cross" => Goal::YauCross,
             _ => return None,
         })
     }
@@ -275,6 +284,72 @@ fn roux_last(n: usize, state: &State, goal: Goal) -> bool {
     })
 }
 
+/// 센터 블럭(정가운데·안쪽 센터) 스티커: (면, 스티커) 차례
+fn center_stickers(n: usize) -> Vec<(usize, usize)> {
+    let topo = cube_topology(n);
+    topo.pieces
+        .iter()
+        .filter(|p| matches!(p.kind, PieceKind::Center | PieceKind::InnerCenter))
+        .flat_map(|p| p.stickers.iter().map(|&s| (topo.stickers[s].face, s)))
+        .collect()
+}
+
+/// 면 f의 센터 블럭이 모두 color인가(사이트 `centerFaceIs`)
+fn center_face_is(centers: &[(usize, usize)], colors: &[u8], f: usize, color: u8) -> bool {
+    centers
+        .iter()
+        .all(|&(face, s)| face != f || colors[s] == color)
+}
+
+/// 야우 목표(사이트 `judge-methods.ts` yau-*): 흰 센터가 있는 면(맞은편이 노랑) 기준, 흰 면 쪽 십자 엣지 줄 수
+fn yau_goal(n: usize, colors: &[u8], goal: Goal) -> bool {
+    let centers = center_stickers(n);
+    let Some(white) = (0..6).find(|&f| {
+        center_face_is(&centers, colors, f, WHITE)
+            && center_face_is(&centers, colors, OPPOSITE_FACE[f], YELLOW)
+    }) else {
+        return false;
+    };
+    // 면마다 첫 센터 스티커 색(센터가 없는 면은 없다: 야우는 4×4)
+    let own: [u8; 6] = std::array::from_fn(|f| {
+        centers
+            .iter()
+            .find(|&&(face, _)| face == f)
+            .map_or(255, |&(_, s)| colors[s])
+    });
+    let all = goal != Goal::YauCross3;
+    if all && !(0..6).all(|f| center_face_is(&centers, colors, f, own[f])) {
+        return false;
+    }
+    let topo = cube_topology(n);
+    let lines: Vec<Vec<usize>> = (0..6)
+        .filter(|&g| g != white && g != OPPOSITE_FACE[white])
+        .map(|g| {
+            slab(n, |f| f.contains(&white) && f.contains(&g))
+                .into_iter()
+                .filter(|&p| matches!(topo.pieces[p].kind, PieceKind::Edge | PieceKind::Wing))
+                .collect()
+        })
+        .collect();
+    // 센터가 다 맞았으면 면마다 센터 색을 기준으로 센다(옆 센터가 십자와 어긋나 돌아간 것을 걸러 낸다)
+    let frames = if all { vec![own] } else { all_frames(n) };
+    let best = frames
+        .into_iter()
+        .filter(|fr| fr[white] == WHITE)
+        .map(|frame| {
+            let v = View {
+                n,
+                colors,
+                frame,
+                top: U,
+            };
+            lines.iter().filter(|pieces| all_ok(&v, pieces)).count()
+        })
+        .max()
+        .unwrap_or(0);
+    best >= if goal == Goal::YauCross { 4 } else { 3 }
+}
+
 /// 홀수 크기의 센터 색 기준(사이트 `judge-methods.ts` `centerFrame`, 짝수 크기는 면 첫 칸)
 fn center_frame(n: usize, colors: &[u8]) -> [u8; 6] {
     let nn = n * n;
@@ -384,7 +459,10 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         | Goal::RouxSb
         | Goal::Cmll
         | Goal::LseEo
-        | Goal::LseUlur => {
+        | Goal::LseUlur
+        | Goal::YauCross3
+        | Goal::YauCenters
+        | Goal::YauCross => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
@@ -464,6 +542,7 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
             return any_frame(n, &colors, &[roux_block(n, L), roux_block(n, R)].concat())
         }
         Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal),
+        Goal::YauCross3 | Goal::YauCenters | Goal::YauCross => return yau_goal(n, &colors, goal),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {
