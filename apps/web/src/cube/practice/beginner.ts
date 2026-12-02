@@ -2,6 +2,9 @@
 // 2026-11-10: 상황마다 경우별 정해진 길(learn/beginner-path.ts)이 그 시작 모양에서 내는 수 그대로다
 // (「노란색 오른쪽 → R' D' R D 두 번, 노란색 앞 → 거꾸로 D' R' D R 두 번」처럼). 시작 모양(공식의 거꾸로)에
 // 공식을 치면 그 단계가 끝나고, 규칙으로 풀어도 같은 수가 나온다(stages.test.ts).
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
+
+import { BEGINNER_CASE_SHEETS } from "../learn/beginner-cases";
 import {
   CORNER_CYCLE,
   CORNER_CYCLE_BACK,
@@ -9,6 +12,8 @@ import {
   FROM_RIGHT,
   RIGHT,
   reps,
+  runStage,
+  stepMoves,
   TWIST,
   TWIST_BACK,
   YELLOW_CROSS,
@@ -71,6 +76,23 @@ export const BEGINNER_CROSS: DrillCase[] = [
     CROSS_WRONG_TOP_TRY,
   ),
 ];
+
+/**
+ * 첫 층 코너: 강 「첫 층 코너」 첫머리 경우 표(learn/beginner-cases.ts `beginner-corners`, 흰 면 위)의 여섯 경우 그대로.
+ * 이름은 표의 그림 글, 상황 만들기는 표 그림을 만드는 수, 공식은 그 시작 모양에서 정해진 길이 내는 수
+ * (「코너 돌리기 공식 몇 번」, 다른 자리에 들어간 것은 한 번 빼고 다시)
+ */
+export const BEGINNER_FIRST_CORNERS: DrillCase[] = BEGINNER_CASE_SHEETS[
+  "beginner-corners"
+].cases.map((c) => {
+  const start = applyMoves(3, solvedCube(3), parseMoves(3, c.alg));
+  return {
+    id: `beginner-first-corners-${c.id}`,
+    name: c.caption,
+    algs: [runStage("corners", start).steps.map(stepMoves).join(" ")],
+    setup: c.alg,
+  };
+});
 
 /** 둘째 층: 위 색이 오른쪽 센터 색이면 앞에서, 왼쪽 센터 색이면 오른쪽에서. 잘못 든 엣지는 앞에서 넣기로 뺀다 */
 export const BEGINNER_SECOND: DrillCase[] = [

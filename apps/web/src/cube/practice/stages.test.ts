@@ -6,6 +6,7 @@ import {
 } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
+import { BEGINNER_CASE_SHEETS } from "../learn/beginner-cases";
 import { type PathStageId, runStage, stepMoves } from "../learn/beginner-path";
 import { goalMet } from "../learn/judge";
 import { nextBlock, runBlocks, stepMovesBlock } from "../learn/zz-path";
@@ -23,9 +24,10 @@ const n = PRACTICE_N;
 const beginner = stagesOf("beginner");
 
 describe("공식 연습 단계", () => {
-  it("차례: 십자 → 2층 → 3층 넷 → F2L → 2단계 OLL·PLL → OLL·PLL → ZZ 짝 넣기", () => {
+  it("차례: 십자 → 첫 층 코너 → 2층 → 3층 넷 → F2L → 2단계 OLL·PLL → OLL·PLL → ZZ 짝 넣기", () => {
     expect(PRACTICE_STAGES.map((s) => s.id)).toEqual([
       "beginner-cross",
+      "beginner-first-corners",
       "beginner-second",
       "beginner-yellow-cross",
       "beginner-edges",
@@ -39,8 +41,18 @@ describe("공식 연습 단계", () => {
       "zz-pair",
     ]);
     expect(PRACTICE_STAGES.map((s) => s.cases.length)).toEqual([
-      10, 3, 3, 2, 3, 4, 41, 10, 6, 57, 21, 12,
+      10, 6, 3, 3, 2, 3, 4, 41, 10, 6, 57, 21, 12,
     ]);
+  });
+
+  it("첫 층 코너: 강 첫머리 경우 표의 여섯 경우를 차례·이름 그대로", () => {
+    const sheet = BEGINNER_CASE_SHEETS["beginner-corners"];
+    expect(
+      stageById("beginner-first-corners")?.cases.map((c) => [c.id, c.name]),
+    ).toEqual(
+      sheet.cases.map((c) => [`beginner-first-corners-${c.id}`, c.caption]),
+    );
+    expect(stageById("beginner-first-corners")?.title).toBe("첫 층 코너");
   });
 
   it("더 보기는 연습 단계 밖의 옛 묶음", () => {
@@ -80,6 +92,7 @@ describe("공식 연습 단계", () => {
   // 초보자 묶음: 시작 큐브에서 단원의 경우별 정해진 길이 내는 수 = 보이는 공식(단원과 같은 길)
   const PATH: Record<string, PathStageId> = {
     "beginner-cross": "cross",
+    "beginner-first-corners": "corners",
     "beginner-second": "second",
     "beginner-yellow-cross": "yellow-cross",
     "beginner-edges": "edges",
