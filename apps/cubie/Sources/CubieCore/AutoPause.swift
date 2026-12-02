@@ -1,10 +1,5 @@
 import Foundation
 
-/// 공식 연습 0.1초 시계를 돌릴지: 연습 중이고 큐브에 포커스가 있을 때만(연습 시간은 포커스가 있을 때만 흐른다)
-public enum PracticeTick {
-  public static func runs(practicing: Bool, focused: Bool) -> Bool { practicing && focused }
-}
-
 /// 창이 안 보이는 동안 저절로 멈췄다가 다시 보이면 이어 가기(기록 창 다시 보기). 사람이 멈춘 것은 다시 보여도 그대로 둔다
 public struct AutoPause: Equatable, Sendable {
   public enum Action: Equatable, Sendable { case none, pause, resume }
