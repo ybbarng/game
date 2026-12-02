@@ -46,11 +46,10 @@ import {
   resolveAction,
 } from "../input";
 import { keysForMove } from "../keys/move-keys";
+import { maskFor } from "../learn/judge";
+import { DrillSession } from "../practice/drill";
 import { PLACE_STAGES, placeCase } from "../practice/place";
 import { PRACTICE_N } from "../practice/problem";
-import type { PracticeMode } from "../practice/round";
-import { PracticeSession } from "../practice/session";
-import { cubieStageById } from "../practice/size-stages";
 import { formatMs, type SolveInput } from "../records";
 import { ReplayPlayer, type ReplayStatus, solveSteps } from "../replay-player";
 import {
@@ -127,10 +126,16 @@ import {
   placeTokens,
 } from "./place";
 import {
-  MODE_TITLE,
+  ALGS_KEY,
+  ALGS_TITLE,
+  drillBubbleLines,
+  drillPassText,
+  drillTitle,
+  followStates,
+  MIXED_TITLE,
+  menuCasesFor,
   menuStagesFor,
-  miniPracticeStorage,
-  practiceBubbleLines,
+  toggleFollow,
 } from "./practice";
 import {
   hasReplay,
@@ -634,12 +639,19 @@ function MiniCube() {
 
   const clock = useMemo(() => new FocusClock(realClock, false), []);
   /**
-   * 공식 연습(docs/47 16-11·16-43). 연습하는 동안은 큐브가 그 크기 연습 문제를 보이고, 맞추던 판(`SolveSession`)은 그대로 두되
-   * 그 시계는 멈춘다(연습 시간이 맞추기 기록에 섞이지 않게). 연습 시간은 따로 포커스 시계로 잰다
+   * 공식 연습(상황 반복 연습, docs/47 16-52, Cubie 앱과 같다). 연습하는 동안은 큐브가 그 상황을 보이고, 맞추던 판
+   * (`SolveSession`)은 그대로 두되 그 시계는 멈춘다(연습 시간이 맞추기 기록에 섞이지 않게). 통과 시간은 따로 포커스 시계로 잰다.
+   * 연습은 기록·티어에 넣지 않는다
    */
-  const [practice, setPracticeState] = useState<PracticeSession | null>(null);
-  const practiceRef = useRef<PracticeSession | null>(null);
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("follow");
+  const [practice, setPracticeState] = useState<DrillSession | null>(null);
+  const practiceRef = useRef<DrillSession | null>(null);
+  /** 공식 목록(F2·메뉴 「공식 목록」)이 열렸나 */
+  const [algsOpen, setAlgsOpenState] = useState(false);
+  const algsOpenRef = useRef(false);
+  const setAlgsOpen = useCallback((open: boolean) => {
+    algsOpenRef.current = open;
+    setAlgsOpenState(open);
+  }, []);
   const practiceClock = useMemo(() => new FocusClock(realClock, false), []);
   /** 큐브 장면의 크기: 연습 중이면 그 단계의 크기(메뉴는 지금 크기의 단계만 보인다) */
   const cubeN = practice ? practice.n : n;
@@ -762,10 +774,12 @@ function MiniCube() {
     const v = viewRef.current;
     if (!v) return;
     const p = practiceRef.current;
-    if (p?.state) {
+    if (p) {
       // 장면이 아직 연습 크기로 다시 만들어지기 전이면 만든 뒤에 칠한다
       if (v.n !== p.n) return;
-      v.setStickers(stickersFromState(p.n, p.state, p.board?.mask ?? null));
+      v.setStickers(
+        stickersFromState(p.n, p.state, maskFor(p.n, p.stage.mask)),
+      );
     } else {
       if (v.n !== n) return;
       v.setStickers(stickersFromState(n, sessionRef.current.state, null));
@@ -987,6 +1001,18 @@ function MiniCube() {
   );
   const repaintRef = useRef(repaint);
   repaintRef.current = repaint;
+  /** 진행기가 알린 일: 새 상황·맞춘 모양이면 장면을 통째 다시 칠하고, 통과면 소리. 보일 것이 바뀌었으니 다시 그린다 */
+  const drainDrillRef = useRef(() => {
+    const p = practiceRef.current;
+    if (!p) return;
+    for (const e of p.takeEvents()) {
+      if (e === "repaint") repaintRef.current();
+      else playCubeCue(settingsRef.current, "cubeSolved");
+    }
+    bumpRef.current();
+  });
+  const bumpRef = useRef(bump);
+  bumpRef.current = bump;
   useEffect(() => () => idle.dispose(), [idle]);
   const practicing = practice !== null;
   useEffect(() => {
@@ -1139,12 +1165,13 @@ function MiniCube() {
     ) => {
       idleRef.current.setActive(false);
       hintGateRef.current.hide();
-      // 공식 연습: 판정이 받은 수만 큐브에 넣는다(틀린 수는 넣지 않고 그 수의 키를 잠깐 보인다)
+      // 공식 연습: 수는 모두 받는다(틀린 수도 막지 않는다). 통과 모양에 닿으면 진행기가 알린다
       const p = practiceRef.current;
       if (p) {
-        if (p.input(move) !== "applied") return;
+        p.input(move, practiceClock.now());
         viewRef.current?.enqueue(move);
         playCubeCue(settingsRef.current, "cubeTurn");
+        drainDrillRef.current();
         return;
       }
       const s = sessionRef.current;
@@ -1181,47 +1208,46 @@ function MiniCube() {
   const interpreterRef = useRef<KeyInterpreter | null>(interpreter);
   interpreterRef.current = interpreter;
 
-  /** 공식 연습 시작(앱 메뉴 「공식 연습 ▸」·브라우저 구석 메뉴). 하던 연습이 있으면 버리고 새 판 */
-  const startPractice = useCallback(
-    (stageId: string, mode: PracticeMode) => {
-      const stage = cubieStageById(stageId);
-      if (!stage || !keymap) return;
-      practiceRef.current?.dispose();
-      idleRef.current.reset();
-      hintGateRef.current.hide();
-      const p = new PracticeSession({
-        stage,
-        mode,
-        keymap,
-        algBook: loadAlgBook(),
-        clock: practiceClock,
-        seed: randomSeed,
-        storage: miniPracticeStorage(),
-        onChange: bump,
-        onRepaint: () => repaintRef.current(),
-        onCue: (cue) =>
-          playCubeCue(
-            settingsRef.current,
-            cue === "invalid" ? "invalid" : "cubeSolved",
-          ),
-      });
-      practiceRef.current = p;
-      setPracticeState(p);
-      setPracticeMode(mode);
-      repaintRef.current();
-    },
-    [keymap, practiceClock, bump],
-  );
-  /** 연습 끝내기: 맞추던 판으로 돌아간다(Esc, 메뉴 「연습 끝내기」, 섞기·큐브 크기 고르기) */
+  /**
+   * 공식 연습 시작(메뉴 「공식 연습 ▸ 묶음 ▸ 단계 ▸」). `caseId`가 빈 글이면 그 단계 상황을 섞어서. 같은 것을 다시 고르면
+   * 새 모양으로 처음부터
+   */
+  const startPractice = useCallback((stageId: string, caseId: string) => {
+    const p = DrillSession.open(stageId, caseId, randomSeed());
+    if (!p) return;
+    idleRef.current.reset();
+    hintGateRef.current.hide();
+    p.takeEvents();
+    practiceRef.current = p;
+    setPracticeState(p);
+    repaintRef.current();
+  }, []);
+  /** 연습 끝내기: 맞추던 판으로 돌아간다(Esc, 메뉴 「연습 끝내기」, 큐브 크기 고르기) */
   const stopPractice = useCallback(() => {
     if (!practiceRef.current) return;
-    practiceRef.current.dispose();
     practiceRef.current = null;
     setPracticeState(null);
+    setAlgsOpen(false);
     repaintRef.current();
+  }, [setAlgsOpen]);
+  /** 다음 상황(섞기 키·메뉴 「섞기」): 같은 상황(섞어서면 다른 상황)을 새로 만든다 */
+  const nextDrill = useCallback(() => {
+    practiceRef.current?.next();
+    drainDrillRef.current();
+  }, []);
+  /** 맞추기 키·메뉴 「맞춘 상태로」: 그 상황을 맞춘 모양으로(통과로 치지 않는다) */
+  const showDrillSolved = useCallback(() => {
+    practiceRef.current?.showSolved();
+    drainDrillRef.current();
   }, []);
   const stopPracticeRef = useRef(stopPractice);
   stopPracticeRef.current = stopPractice;
+  const nextDrillRef = useRef(nextDrill);
+  nextDrillRef.current = nextDrill;
+  const showDrillSolvedRef = useRef(showDrillSolved);
+  showDrillSolvedRef.current = showDrillSolved;
+  const setAlgsOpenRef = useRef(setAlgsOpen);
+  setAlgsOpenRef.current = setAlgsOpen;
 
   /** 판을 비운다(맞춘 상태로·상황 놓기 앞): 기다리던 섞기·섞기 연출·힌트·입력 방식 */
   const clearRound = useCallback(() => {
@@ -1236,10 +1262,13 @@ function MiniCube() {
   }, []);
   /**
    * 맞춘 상태로(메뉴·배치의 Esc 아닌 맞춘 상태로 키, docs/47 16-24): 맞추던 판은 기록 없이 끝난다(묻지 않는다).
-   * 공식 연습 중이면 끝내고 맞추던 판을 맞춘 상태로
+   * 공식 연습 중이면 맞추기 키처럼 그 상황을 맞춘 모양으로(Cubie 앱과 같다)
    */
   const resetCube = useCallback(() => {
-    stopPracticeRef.current();
+    if (practiceRef.current) {
+      showDrillSolved();
+      return;
+    }
     clearRound();
     pendingPlace.current = null;
     setPlacedState(null);
@@ -1247,7 +1276,7 @@ function MiniCube() {
     setPlaceN(null);
     sessionRef.current.reset();
     repaintRef.current();
-  }, [clearRound]);
+  }, [clearRound, showDrillSolved]);
   /** 놓을 상황이 있고 세션이 3×3이면 놓는다 */
   const applyPlace = useCallback(() => {
     const p = pendingPlace.current;
@@ -1302,12 +1331,8 @@ function MiniCube() {
     });
   }, []);
   const requestHint = useCallback(async () => {
-    // 공식 연습: 따라 치기는 공식이 이미 보여 힌트가 없다. 보고 치기는 힌트 키가 「공식 보기」(펼치면 그 문제는 콤보에서 빠진다)
-    const p = practiceRef.current;
-    if (p) {
-      p.peek();
-      return;
-    }
+    // 공식 연습 중에는 힌트가 없다. 공식은 공식 목록(F2)에서 고른다(Cubie 앱과 같다)
+    if (practiceRef.current) return;
     // 놓은 상황: 힌트 키는 그 상황 공식 펼치기·접기(제한 없음, docs/47 16-24)
     const pl = placedRef.current;
     if (pl) {
@@ -1376,16 +1401,26 @@ function MiniCube() {
       if (r.kind !== "command") return;
       const p = practiceRef.current;
       if (p) {
-        // 공식 연습: 섞기 키는 판 끝 결과에서만 「한 판 더」(문제를 치다가 잘못 눌러 판을 버리지 않게),
-        // 되돌리기는 보고 치기만(따라 치기는 틀린 수가 큐브에 남지 않는다). 살펴보기 키는 그대로
-        if (r.command === "scramble") {
-          if (p.phase === "over") p.newRound();
+        // 공식 연습: 섞기 키는 다음 상황, 맞추기 키(맞춘 상태로, 기본 Shift+Enter)는 그 상황을 맞춘 모양으로,
+        // 되돌리기는 마지막 수를 되돌린다. 살펴보기 키는 그대로
+        if (r.command === "scramble") nextDrillRef.current();
+        else if (r.command === "reset") {
+          // 아무것도 함께 누르지 않은 Esc 자리는 연습 끝내기(`onEsc`)라 쓰지 않는다
+          const chord = {
+            code: e.code,
+            shift: e.shiftKey,
+            alt: e.altKey,
+            ctrl: e.ctrlKey,
+            action: "reset" as const,
+          };
+          if (cubieUses(chord)) showDrillSolvedRef.current();
         } else if (r.command === "undo") {
-          const m = p.undo();
+          const m = p.undo(practiceClock.now());
           if (m) {
             viewRef.current?.enqueue(m);
             playCubeCue(settingsRef.current, "cubeTurn");
           }
+          drainDrillRef.current();
         } else if (r.command === "peekBack" || r.command === "peekDown") {
           const pk = PEEK[r.command];
           viewRef.current?.setView(pk.yaw, pk.pitch);
@@ -1434,13 +1469,18 @@ function MiniCube() {
       viewRef.current?.setView(DEFAULT_VIEW.yaw, DEFAULT_VIEW.pitch);
     };
     window.addEventListener("keyup", onKeyUp);
-    // Esc: 연습 중이면 연습 끝내기(맞추기로 돌아가기). 앱 안에서는 앱이 Esc를 가로채 `practice` 메시지로 보낸다
+    // 연습 중의 Esc·F2(Cubie 앱과 같다): Esc는 공식 목록이 열렸으면 닫고, 아니면 연습 끝내기(맞추기로 돌아가기).
+    // F2는 공식 목록 켜고 끄기(연습 밖에서는 가로채지 않는다)
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !practiceRef.current) return;
+      if (!practiceRef.current) return;
+      if (e.key !== "Escape" && e.code !== "F2") return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      stopPracticeRef.current();
+      if (e.code === "F2") {
+        if (!e.repeat) setAlgsOpenRef.current(!algsOpenRef.current);
+      } else if (algsOpenRef.current) setAlgsOpenRef.current(false);
+      else stopPracticeRef.current();
     };
     window.addEventListener("keydown", onEsc, true);
     return () => {
@@ -1449,7 +1489,7 @@ function MiniCube() {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", take, true);
     };
-  }, []);
+  }, [practiceClock]);
 
   // 힌트 키(`\`). 사용자 배치가 `\`에 동작을 놓았으면 그 배치를 따른다
   useEffect(() => {
@@ -1512,10 +1552,9 @@ function MiniCube() {
     n,
     recordsOpen,
     openRecords,
-    practiceMode,
     pickSize,
   });
-  live.current = { prefs, n, recordsOpen, openRecords, practiceMode, pickSize };
+  live.current = { prefs, n, recordsOpen, openRecords, pickSize };
   useEffect(
     () =>
       onAppMessage((msg: FromApp) => {
@@ -1531,9 +1570,9 @@ function MiniCube() {
             setVisible(msg.visible);
             break;
           case "scramble":
-            // 메뉴 「섞기」는 연습을 끝내고 맞추기로 돌아가 섞는다
-            stopPracticeRef.current();
-            void scrambleRef.current();
+            // 메뉴 「섞기」: 공식 연습 중이면 섞기 키처럼 다음 상황(Cubie 앱과 같다)
+            if (practiceRef.current) nextDrillRef.current();
+            else void scrambleRef.current();
             break;
           case "reset":
             resetCubeRef.current();
@@ -1567,11 +1606,7 @@ function MiniCube() {
             break;
           case "practice":
             if (msg.stage === null) stopPracticeRef.current();
-            else
-              startPracticeRef.current(
-                msg.stage,
-                msg.mode ?? practiceRef.current?.mode ?? c.practiceMode,
-              );
+            else startPracticeRef.current(msg.stage, msg.case ?? "");
             break;
           case "keysPanel":
             keysPanelRef.current = msg.open;
@@ -1600,13 +1635,13 @@ function MiniCube() {
             }))
           : [],
         practice: practice?.stage.id ?? null,
-        practiceMode: practice?.mode ?? practiceMode,
+        practiceCase: practice?.pick ?? "",
         practiceStages: menuStagesFor(n),
         placed: placed
           ? { set: placed.placed.stage.id, id: placed.placed.case.id }
           : null,
       });
-  }, [app, prefs, n, recordsOpen, keymap, practice, practiceMode, placed]);
+  }, [app, prefs, n, recordsOpen, keymap, practice, placed]);
   // 기록을 보다가 포커스를 잃으면 닫는다(떠 있는 창은 큐브만)
   useEffect(() => {
     if (!focused && app) setRecordsOpen(false);
@@ -1617,15 +1652,11 @@ function MiniCube() {
   const shortSide = windowShort;
   const bubble = app && appBubble && shortSide < HINT_INLINE_MIN;
   // 공식 연습도 같은 자리: 작은 앱 창이면 말풍선(포커스가 있는 동안만, 다른 앱을 쓰는 동안 화면에 남지 않게), 넉넉하면 창 안
-  const againKey = keymap
-    ? chordsFor(keymap, "scramble")
-        .map((ch) => chordLabel(ch))
-        .join(", ") || "섞기 키"
-    : "섞기 키";
   const practiceRoomy = !!practice && !bubble && shortSide >= HINT_INLINE_MIN;
+  const followProgress = practice?.followProgress() ?? null;
   const bubbleLines = practice
     ? bubble && focused
-      ? practiceBubbleLines(practice, keymap, { again: againKey })
+      ? drillBubbleLines(practice)
       : null
     : placed
       ? bubble && focused
@@ -1651,22 +1682,25 @@ function MiniCube() {
       data-mini-cube-n={cubeN}
       data-scramble-show={show.running ? "on" : undefined}
       data-mini-practice={practice?.stage.id}
-      data-mini-practice-mode={practice?.mode}
+      data-mini-practice-pick={
+        practice ? (practice.pick ?? "mixed") : undefined
+      }
+      data-mini-practice-case={practice?.case.id}
       data-mini-practice-phase={practice?.phase}
+      data-mini-practice-passes={practice?.passes}
       data-mini-practice-where={
         practice ? (bubble ? "bubble" : "inline") : undefined
       }
-      data-mini-practice-index={
-        practice && !practice.round.over ? practice.round.index : undefined
+      data-mini-practice-follow={practice?.followIndex ?? undefined}
+      data-mini-practice-follow-tokens={
+        practice?.followTokens.join(" ") || undefined
       }
-      data-mini-practice-answer={practice?.round.current?.alg}
-      data-mini-practice-next={
-        practice?.phase === "play"
-          ? (practice.round.follow?.expected ?? undefined)
+      data-mini-practice-progress={
+        followProgress
+          ? `${followProgress.at}:${followProgress.onTrack ? "on" : "off"}`
           : undefined
       }
-      data-mini-practice-combo={practice?.round.combo.current}
-      data-mini-practice-wrong={practice?.wrong?.token}
+      data-mini-practice-algs={practice && algsOpen ? "open" : undefined}
       data-mini-placed={
         placed
           ? `${placed.placed.stage.id}:${placed.placed.case.id}`
@@ -1785,25 +1819,16 @@ function MiniCube() {
       )}
 
       {practice && !bubble && (
-        <PracticeCard
-          practice={practice}
-          keymap={keymap}
-          shortSide={shortSide}
-          againKey={againKey}
-          browser={!app}
-          onAgain={() => practice.newRound()}
-          onPeek={() => practice.peek()}
-          onStop={stopPractice}
-        />
+        <DrillCard practice={practice} shortSide={shortSide} browser={!app} />
       )}
-      {practice?.phase === "pause" && (
-        <span
-          data-mini-practice-ok
-          aria-hidden="true"
-          className="mini-practice-ok pointer-events-none absolute top-1 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full bg-emerald-500 font-bold text-[11px] text-black"
-        >
-          ✓
-        </span>
+      {practice && algsOpen && (
+        <AlgsList
+          practice={practice}
+          onPick={(i) => {
+            toggleFollow(practice, i);
+            bump();
+          }}
+        />
       )}
 
       {placed && !practice && !bubble && (
@@ -1833,8 +1858,9 @@ function MiniCube() {
           mirror={mirrorWanted}
           onScramble={() => {
             setMenuOpen(false);
-            stopPractice();
-            void doScramble();
+            // 공식 연습 중이면 섞기 키처럼 다음 상황(Cubie 앱과 같다)
+            if (practiceRef.current) nextDrill();
+            else void doScramble();
           }}
           onReset={() => {
             setMenuOpen(false);
@@ -1865,11 +1891,19 @@ function MiniCube() {
             setMenuOpen(false);
             void requestHint();
           }}
-          practice={practice?.stage.id ?? null}
-          practiceMode={practice?.mode ?? practiceMode}
-          onPractice={(id, mode) => {
+          practice={
+            practice
+              ? { stage: practice.stage.id, case: practice.pick ?? "" }
+              : null
+          }
+          onPractice={(id, caseId) => {
             setMenuOpen(false);
-            startPractice(id, mode);
+            startPractice(id, caseId);
+          }}
+          algsOpen={algsOpen}
+          onAlgs={() => {
+            setMenuOpen(false);
+            setAlgsOpen(!algsOpen);
           }}
           onPracticeStop={() => {
             setMenuOpen(false);
@@ -1918,8 +1952,9 @@ function BrowserMenu({
   onRecords,
   onHint,
   practice,
-  practiceMode,
   onPractice,
+  algsOpen,
+  onAlgs,
   onPracticeStop,
 }: {
   open: boolean;
@@ -1935,10 +1970,11 @@ function BrowserMenu({
   onSize: (n: number) => void;
   onRecords: () => void;
   onHint: () => void;
-  /** 지금 하는 연습 단계(안 하면 null) */
-  practice: string | null;
-  practiceMode: PracticeMode;
-  onPractice: (stageId: string, mode: PracticeMode) => void;
+  /** 지금 하는 연습(단계 id, 상황 id — 섞어서면 빈 글). 안 하면 null */
+  practice: { stage: string; case: string } | null;
+  onPractice: (stageId: string, caseId: string) => void;
+  algsOpen: boolean;
+  onAlgs: () => void;
   onPracticeStop: () => void;
 }) {
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -1982,8 +2018,9 @@ function BrowserMenu({
             <PracticeMenu
               n={n}
               practice={practice}
-              mode={practiceMode}
               onPick={onPractice}
+              algsOpen={algsOpen}
+              onAlgs={onAlgs}
               onStop={onPracticeStop}
             />
           )}
@@ -2565,23 +2602,30 @@ function HintCard({
   );
 }
 
-/** 구석 메뉴의 「공식 연습」 펼침(앱 메뉴 「공식 연습 ▸」과 같은 항목, docs/47 16-11) */
+/**
+ * 구석 메뉴의 「공식 연습」 펼침(Cubie 앱 메뉴 「공식 연습 ▸」와 같은 짜임, docs/47 16-52): 묶음(해법)마다 이름 줄과
+ * 단계, 단계를 펼치면 「모든 상황 섞어서」와 그 단계의 상황들(모양 묶음 사이에 가는 선). 맨 아래 공식 목록·연습 끝내기
+ */
 function PracticeMenu({
   n,
   practice,
-  mode,
   onPick,
+  algsOpen,
+  onAlgs,
   onStop,
 }: {
   n: number;
-  practice: string | null;
-  mode: PracticeMode;
-  onPick: (stageId: string, mode: PracticeMode) => void;
+  practice: { stage: string; case: string } | null;
+  onPick: (stageId: string, caseId: string) => void;
+  algsOpen: boolean;
+  onAlgs: () => void;
   onStop: () => void;
 }) {
-  const [want, setWant] = useState<PracticeMode>(mode);
+  const [open, setOpen] = useState<string | null>(practice?.stage ?? null);
   const stages = menuStagesFor(n);
   const groups = [...new Set(stages.map((s) => s.group))];
+  const picked = (stageId: string, caseId: string) =>
+    practice?.stage === stageId && practice.case === caseId;
   return (
     <div data-mini-practice-menu className="flex flex-col pl-2 text-xs">
       {groups.map((g) => (
@@ -2590,43 +2634,94 @@ function PracticeMenu({
           {stages
             .filter((s) => s.group === g)
             .map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                data-mini-practice-stage={s.id}
-                aria-pressed={s.id === practice}
-                onClick={() => onPick(s.id, want)}
-                className="flex rounded px-2 py-0.5 text-left hover:bg-white/10"
-              >
-                <span className="w-3">{s.id === practice ? "✓" : ""}</span>
-                {s.title}
-              </button>
+              <div key={s.id} className="flex flex-col">
+                <button
+                  type="button"
+                  data-mini-practice-stage={s.id}
+                  aria-expanded={open === s.id}
+                  onClick={() => setOpen(open === s.id ? null : s.id)}
+                  className="flex rounded px-2 py-0.5 text-left hover:bg-white/10"
+                >
+                  <span className="w-3 shrink-0">
+                    {practice?.stage === s.id ? "✓" : ""}
+                  </span>
+                  {s.title} {open === s.id ? "▾" : "▸"}
+                </button>
+                {open === s.id && (
+                  <PracticeCases
+                    stageId={s.id}
+                    picked={(c) => picked(s.id, c)}
+                    onPick={(c) => onPick(s.id, c)}
+                  />
+                )}
+              </div>
             ))}
         </div>
       ))}
       <button
         type="button"
-        data-mini-practice-see
-        aria-pressed={want === "see"}
-        onClick={() => {
-          const next = want === "see" ? "follow" : "see";
-          setWant(next);
-          if (practice) onPick(practice, next);
-        }}
-        className="mt-1 flex rounded border-white/10 border-t px-2 py-0.5 pt-1 text-left hover:bg-white/10"
+        data-mini-practice-algs-item
+        aria-expanded={algsOpen}
+        disabled={!practice}
+        onClick={onAlgs}
+        className="mt-1 flex rounded border-white/10 border-t px-2 py-0.5 pt-1 text-left hover:bg-white/10 disabled:opacity-40"
       >
-        <span className="w-3">{want === "see" ? "✓" : ""}</span>
-        {MODE_TITLE.see}
+        <span className="w-3 shrink-0" />
+        {ALGS_TITLE}
+        <span className="ml-auto text-white/45">{ALGS_KEY}</span>
       </button>
       <button
         type="button"
         data-mini-practice-stop
         disabled={!practice}
         onClick={onStop}
-        className="rounded px-2 py-0.5 text-left hover:bg-white/10 disabled:opacity-40"
+        className="flex rounded px-2 py-0.5 text-left hover:bg-white/10 disabled:opacity-40"
       >
+        <span className="w-3 shrink-0" />
         연습 끝내기
       </button>
+    </div>
+  );
+}
+
+/** 단계 하나의 하위 메뉴: 「모든 상황 섞어서」 / 상황들(자료 차례, 모양 묶음이 바뀌는 곳에 가는 선) */
+function PracticeCases({
+  stageId,
+  picked,
+  onPick,
+}: {
+  stageId: string;
+  picked: (caseId: string) => boolean;
+  onPick: (caseId: string) => void;
+}) {
+  const cases = menuCasesFor(stageId);
+  const item = (
+    caseId: string,
+    name: string,
+    line: boolean,
+    key: string = caseId,
+  ) => (
+    <button
+      key={key}
+      type="button"
+      data-mini-practice-case={caseId}
+      aria-pressed={picked(caseId)}
+      onClick={() => onPick(caseId)}
+      className={cn(
+        "flex break-keep rounded px-2 py-0.5 text-left hover:bg-white/10",
+        line && "mt-0.5 border-white/10 border-t",
+      )}
+    >
+      <span className="w-3 shrink-0">{picked(caseId) ? "✓" : ""}</span>
+      {name}
+    </button>
+  );
+  return (
+    <div className="flex flex-col pl-2">
+      {item("", MIXED_TITLE, false, "mixed")}
+      {cases.map((c, i) =>
+        item(c.id, c.name, i === 0 || cases[i - 1]?.group !== c.group),
+      )}
     </div>
   );
 }
@@ -2743,144 +2838,35 @@ function PlaceCard({
 }
 
 /**
- * 창 안의 공식 연습(창이 넉넉하거나 앱 말풍선이 없을 때). 넉넉하면 단계·차례·콤보·상황 이름과 공식 낱말 칸을 위에,
- * 판 끝에는 결과를 가운데에. 작으면 공식만 작게. 따라 치기는 키를 숨기고, 틀린 그 한 수의 키만 잠깐 보인다
+ * 창 안의 공식 연습(창이 넉넉하거나 앱 말풍선이 없을 때, 앱 말풍선과 같은 줄): 「단계 · 상황」, 공식 목록에서 고른 공식이
+ * 있으면 친 데까지 초록·다음 수 밑줄·벗어나면 그 수 빨강, 통과하면 「통과 · 시간 · 수」. 작은 창이면 작게
  */
-function PracticeCard({
+function DrillCard({
   practice: p,
-  keymap,
   shortSide,
-  againKey,
   browser,
-  onAgain,
-  onPeek,
-  onStop,
 }: {
-  practice: PracticeSession;
+  practice: DrillSession;
   browser: boolean;
-  keymap: Keymap | null;
   shortSide: number;
-  againKey: string;
-  onAgain: () => void;
-  onPeek: () => void;
-  onStop: () => void;
 }) {
   const roomy = shortSide >= HINT_INLINE_MIN;
-  const round = p.round;
-  const tokens = p.tokens;
-  const showTokens = p.mode === "follow" || p.peeked || p.phase !== "play";
-
-  if (p.phase === "over" && p.summary) {
-    const sum = p.summary;
-    return (
-      <section
-        data-mini-practice-summary
-        className={cn(
-          "absolute inset-1 z-10 flex flex-col overflow-y-auto rounded-lg bg-neutral-950/90 text-white",
-          roomy ? "gap-2 p-3 text-xs" : "gap-0.5 p-1 text-[9px] leading-tight",
-        )}
-      >
-        <h2 className={cn("font-bold", roomy && "text-sm")}>
-          {p.stage.title} 한 판 끝
-        </h2>
-        <dl
-          className={cn(
-            "grid grid-cols-2 tabular-nums",
-            roomy ? "gap-1.5" : "gap-x-1",
-          )}
-        >
-          <PracticeStat
-            label="정확도"
-            value={`${Math.round(sum.accuracy * 100)}%`}
-            data="accuracy"
-          />
-          <PracticeStat
-            label="평균 시간"
-            value={formatMs(sum.avgMs)}
-            data="avg"
-          />
-          <PracticeStat
-            label="1분에 친 수"
-            value={String(Math.round(sum.perMinute))}
-            data="per-minute"
-          />
-          <PracticeStat
-            label="가장 긴 콤보"
-            value={String(sum.bestCombo)}
-            data="combo"
-          />
-        </dl>
-        {sum.slow.length > 0 && (
-          <div className="flex flex-col">
-            <h3 className="text-white/60">느렸던 공식</h3>
-            <ol data-mini-practice-slow className="flex flex-col">
-              {sum.slow.map((x) => (
-                <li key={x.caseId} className="flex justify-between gap-2">
-                  <span className="truncate">
-                    {p.caseOf(x.caseId)?.name ?? x.caseId}
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    {formatMs(x.ms)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div className="mt-auto flex flex-wrap gap-1">
-          <button
-            type="button"
-            data-mini-practice-again
-            onClick={(e) => {
-              onAgain();
-              e.currentTarget.blur();
-            }}
-            className="rounded bg-sky-500 px-2 py-0.5 font-semibold text-black"
-          >
-            한 판 더 ({againKey})
-          </button>
-          <button
-            type="button"
-            onClick={onStop}
-            className="rounded bg-white/10 px-2 py-0.5"
-          >
-            연습 끝내기 (Esc)
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  const c = p.current;
+  const states = followStates(p);
+  const pass = drillPassText(p);
   return (
     <div
       data-mini-practice-card={roomy ? "full" : "small"}
       className={cn(
-        "pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-center rounded-md bg-black/70 text-white",
+        "pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-center break-keep rounded-md bg-black/70 text-center text-white wrap-anywhere",
         // 브라우저는 오른쪽 위에 구석 메뉴(⋯)가 있다
         browser ? "right-9" : "right-1",
         roomy ? "gap-1 p-2 text-xs" : "px-1 py-0.5 text-[9px] leading-tight",
       )}
     >
-      {roomy && (
-        <div className="flex w-full items-baseline justify-between gap-2">
-          <span className="font-mono text-white/70 tabular-nums">
-            {p.stage.title} {round.index + 1}/{round.problems.length}
-          </span>
-          <span className="truncate font-semibold" data-mini-practice-name>
-            {c?.name}
-          </span>
-          <span
-            className={cn(
-              "font-mono tabular-nums",
-              round.combo.current > 0 ? "text-amber-300" : "text-white/40",
-            )}
-          >
-            콤보 {round.combo.current}
-          </span>
-        </div>
-      )}
-      {showTokens ? (
+      <span className="font-semibold" data-mini-practice-name>
+        {drillTitle(p)}
+      </span>
+      {states.length > 0 && (
         <ol
           data-mini-practice-tokens
           className={cn(
@@ -2888,84 +2874,92 @@ function PracticeCard({
             roomy ? "gap-1" : "gap-x-1",
           )}
         >
-          {tokens.map((t, i) => {
-            const done = i < p.at;
-            const now = !done && i === p.at && p.mode === "follow";
-            const miss = !done && i === p.at && p.wrong?.index === i;
-            return (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: 같은 수가 되풀이된다
-                key={i}
-                data-token-state={
-                  miss ? "wrong" : done ? "done" : now ? "now" : "next"
-                }
-                className={cn(
-                  "flex flex-col items-center rounded font-mono font-semibold transition-colors duration-300",
-                  roomy && "min-w-7 px-1 py-0.5 text-sm",
-                  done && "text-emerald-300",
-                  roomy && done && "bg-emerald-500/25",
-                  now &&
-                    !miss &&
-                    (roomy
-                      ? "bg-white/15 ring-1 ring-sky-300"
-                      : "text-sky-200 underline"),
-                  miss &&
-                    (roomy
-                      ? "bg-red-500/40 ring-1 ring-red-400"
-                      : "text-red-300"),
-                  !done && !now && !miss && "text-white/60",
-                )}
-              >
-                {t}
-                {miss && roomy && keymap && (
-                  <span data-mini-practice-wrong-keys>
-                    <KeyCaps keys={keysForMove(keymap, p.n, t)} />
-                  </span>
-                )}
-              </li>
-            );
-          })}
+          {states.map(({ token, state }, i) => (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: 같은 수가 되풀이된다
+              key={i}
+              data-token-state={state}
+              className={cn(
+                "rounded font-mono font-semibold transition-colors duration-300",
+                roomy && "min-w-7 px-1 py-0.5 text-center text-sm",
+                state === "done" && "text-emerald-300",
+                roomy && state === "done" && "bg-emerald-500/25",
+                state === "now" &&
+                  (roomy
+                    ? "bg-white/15 underline ring-1 ring-sky-300"
+                    : "text-sky-200 underline"),
+                state === "wrong" &&
+                  (roomy
+                    ? "bg-red-500/40 text-red-100 ring-1 ring-red-400"
+                    : "text-red-300"),
+                state === "next" && "text-white/60",
+              )}
+            >
+              {token}
+            </li>
+          ))}
         </ol>
-      ) : (
-        <button
-          type="button"
-          data-mini-practice-peek
-          onClick={onPeek}
-          className="pointer-events-auto rounded bg-white/10 px-2 py-0.5 hover:bg-white/15"
+      )}
+      {pass && (
+        <span
+          data-mini-practice-pass
+          className="font-semibold text-emerald-300"
         >
-          공식 보기 ({HINT_KEY_LABEL})
-        </button>
-      )}
-      {!roomy && p.wrong && (
-        <span data-mini-practice-wrong-keys className="text-red-200">
-          {keymap && <KeyCaps keys={keysForMove(keymap, p.n, p.wrong.token)} />}
+          {pass}
         </span>
-      )}
-      {roomy && p.commonAlg && showTokens && (
-        <p className="text-[10px] text-white/45">
-          실물에서 흔한 공식 <span className="font-mono">{p.commonAlg}</span>
-        </p>
       )}
     </div>
   );
 }
 
-function PracticeStat({
-  label,
-  value,
-  data,
+/**
+ * 공식 목록(F2·메뉴 「공식 목록」, Cubie 앱 공식 목록 창과 같은 자료, docs/47 16-52): 머리 「단계 · 상황」, 줄마다 공식과
+ * 수 개수. 누르면 그 공식을 따라 칠 공식으로 고르고(노란 막대), 고른 줄을 다시 누르면 끈다. 키는 계속 큐브로 간다
+ */
+function AlgsList({
+  practice: p,
+  onPick,
 }: {
-  label: string;
-  value: string;
-  data: string;
+  practice: DrillSession;
+  onPick: (index: number) => void;
 }) {
+  const sel = p.followIndex;
   return (
-    <div
-      className="flex flex-col rounded bg-white/5 px-1 py-0.5"
-      data-stat={data}
+    <section
+      data-mini-algs
+      aria-label={ALGS_TITLE}
+      className="absolute inset-x-1 bottom-1 z-20 flex max-h-[55%] flex-col overflow-hidden rounded-lg border border-white/15 bg-neutral-950/95 text-white text-xs shadow-xl"
     >
-      <dt className="text-white/50">{label}</dt>
-      <dd className="font-mono font-semibold">{value}</dd>
-    </div>
+      <h2 className="break-keep px-3 py-2 font-semibold">{drillTitle(p)}</h2>
+      <ol className="flex flex-col overflow-y-auto pb-1">
+        {p.algs().map((a, i) => (
+          <li key={a.alg}>
+            <button
+              type="button"
+              data-mini-alg={i}
+              aria-pressed={sel === i}
+              onClick={(e) => {
+                onPick(i);
+                // Enter·Space가 이 단추를 다시 누르지 않고 큐브(섞기 등)로 가게
+                e.currentTarget.blur();
+              }}
+              className={cn(
+                "relative flex w-full items-baseline gap-2 py-1 pr-3 pl-4 text-left hover:bg-white/5",
+                sel === i && "bg-amber-400/20",
+              )}
+            >
+              {sel === i && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 bottom-1.5 left-1.5 w-[3px] rounded-full bg-amber-400"
+                />
+              )}
+              <span className="min-w-0 flex-1 truncate font-mono">{a.alg}</span>
+              <span className="shrink-0 text-white/55">{a.moves}수</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

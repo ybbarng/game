@@ -45,10 +45,10 @@ export type FromApp =
   /** 앱이 할 수 있는 것(0.1.3부터, 화면이 떴을 때). `hintBubble`: 창 옆 말풍선을 그린다 */
   | { type: "caps"; hintBubble: boolean }
   /**
-   * 공식 연습(docs/47 16-11, 앱 메뉴 「공식 연습 ▸」). `stage`: 시작할 단계 id, null이면 연습 끝내기(앱이 연습 중 Esc를
-   * 가로채 보낸다). 지금 하는 단계를 다시 고르면 새 판. `mode`: 따라 치기·보고 치기(없으면 지금 방식). 0.1.6 이하 앱은 보내지 않는다
+   * 공식 연습(상황 반복 연습, docs/47 16-52, 메뉴 「공식 연습 ▸ 묶음 ▸ 단계 ▸」). `stage`: 시작할 단계 id, null이면 연습
+   * 끝내기. `case`: 그 상황만 되풀이(없거나 빈 글이면 「모든 상황 섞어서」). 같은 것을 다시 고르면 새 모양으로 처음부터
    */
-  | { type: "practice"; stage: string | null; mode?: "follow" | "see" }
+  | { type: "practice"; stage: string | null; case?: string }
   /**
    * 큐브 옆 단축키 표가 떠 있는가(0.1.9부터, F1·메뉴 「단축키 보기」). 떠 있는 동안 화면은 누른 키를 `pressed`로 알린다
    */
@@ -93,11 +93,11 @@ export type ToApp =
       records: boolean;
       scrambleKeys: KeyChord[];
       /**
-       * 공식 연습(0.1.7부터 앱이 메뉴 「공식 연습 ▸」를 만든다). `practice`: 지금 하는 단계 id(안 하면 null),
-       * `practiceMode`: 따라 치기·보고 치기, `practiceStages`: 메뉴에 보일 단계(묶음 이름 차례대로)
+       * 공식 연습(상황 반복 연습). `practice`: 지금 하는 단계 id(안 하면 null), `practiceCase`: 되풀이하는 상황 id
+       * (섞어서면 빈 글), `practiceStages`: 메뉴에 보일 단계(묶음 이름 차례대로)
        */
       practice: string | null;
-      practiceMode: "follow" | "see";
+      practiceCase: string;
       practiceStages: { id: string; title: string; group: string }[];
       /** 놓은 상황(묶음 id·상황 id, 없으면 null, docs/47 16-24) */
       placed?: { set: string; id: string } | null;
@@ -199,8 +199,8 @@ export function parseFromApp(d: unknown): FromApp | null {
     case "practice": {
       if (x.stage !== null && typeof x.stage !== "string") return null;
       const stage = x.stage;
-      return x.mode === "follow" || x.mode === "see"
-        ? { type: "practice", stage, mode: x.mode }
+      return typeof x.case === "string" && x.case !== "" && stage !== null
+        ? { type: "practice", stage, case: x.case }
         : { type: "practice", stage };
     }
     case "keysPanel":
