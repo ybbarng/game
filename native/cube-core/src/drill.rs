@@ -36,11 +36,46 @@ const AB_PERM: &str = "x R2 D2 R U R' D2 R U' R x'";
 /// 위 층 코너 둘을 반대로 비튼다(아래 두 층은 그대로, 초보자 코너 방향 공식 둘 사이에 U)
 const TWIST_PAIR: &str = "R' D' R D R' D' R D U R' D' R D R' D' R D R' D' R D R' D' R D U'";
 
+/// 둘째 층 엣지 넣기(첫 층은 그대로, 가운데 층 엣지를 위 층과 바꾼다)
+const SECOND_IN: &str = "U R U' R' U' F' U F";
+
 /// 단계가 보지 않는 곳을 흐트러뜨리는 공식들(쥔 방향). 빈 목록이면 흐트러뜨리지 않는다
 pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
+    let white_up = stage.hold.is_empty();
     match (stage.n, stage.mask) {
+        // 첫 층(흰 십자 + 흰 코너): 첫 층 밖 두 층. 흰 면 아래면 위 층 공식과 둘째 층 넣기, 흰 면 위면 그것을 x2로 뒤집어
+        (3, "first-layer") if white_up => &[
+            "D",
+            "x2 R U R' U R U2 R' x2",
+            "x2 R U R' U' R' F R2 U' R' U' R U R' F' x2",
+            "x2 F R U R' U' F' x2",
+            "x2 U R U' R' U' F' U F x2",
+        ],
+        (3, "first-layer") => &["U", SUNE, T_PERM, EDGE_FLIP, SECOND_IN],
+        // 코너 방향(아래 두 층 + 윗층 엣지 + 윗층 코너 노란 스티커만 봄): 방향을 그대로 두고 코너 자리만 돌리는 공식
+        // (A 퍼뮤 둘은 같은 코너 셋을 돌려 모습이 셋뿐이라, 큐브를 y로 돌려 다른 코너 셋을 도는 것을 더한다)
+        (3, "ll-twist") if white_up => &[
+            "x2 x R' U R' D2 R U' R' D2 R2 x' x2",
+            "x2 x R2 D2 R U R' D2 R U' R x' x2",
+            "y x2 x R' U R' D2 R U' R' D2 R2 x' x2 y'",
+        ],
+        (3, "ll-twist") => &[AA_PERM, AB_PERM, "y x R' U R' D2 R U' R' D2 R2 x' y'"],
+        // 페트루스(노란 면 위로 쥠): F2L은 마지막 층(엣지 방향은 그대로), 블록은 블록에 닿지 않는 면 돌리기
+        (3, "petrus-f2l") => &["U", SUNE, ANTI_SUNE, T_PERM, UA_PERM],
+        // 루 LSE는 위 코너가 통과 모양에 들어 코너를 흐트러뜨리지 않는다(루 블록·CMLL 단계는 섞기에서 이어 온 상황이 있어
+        // 가리지 않는다)
+        (3, "eo-edges") if stage.method == "roux" => &[],
+        // 엣지 방향(엣지와 센터만 봄, 코너는 회색): 위 층 코너만 옮기거나 비트는 공식(블록 코너는 그대로)
+        (3, "eo-edges") => &[
+            AA_PERM,
+            AB_PERM,
+            "y x R' U R' D2 R U' R' D2 R2 x' y'",
+            TWIST_PAIR,
+        ],
+        (3, "petrus-222") => &["R", "U", "F", "R'", "U'", "F'", "R2", "U2", "F2"],
+        (3, "petrus-223") => &["R", "U", "R'", "U'", "R2", "U2"],
         // 흰 십자(쥐기 없음, 십자가 위): 아래 층과, 옆면을 내렸다가 아래를 돌리고 다시 올리기(십자 엣지는 제자리)
-        (3, "cross") => &[
+        (3, "cross") if white_up => &[
             "D", "R D R'", "R' D R", "L D L'", "L' D L", "F D F'", "F' D F", "B D B'", "B' D B",
         ],
         // 첫 두 층: 마지막 층 전부. ZZ는 엣지 방향을 그대로 둔다

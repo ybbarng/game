@@ -13,12 +13,23 @@ import {
 } from "../learn/beginner-path-222";
 import { goalForCase } from "../learn/judge";
 import {
+  T_PERM,
   TOP_NONE_PAIR_SOLVE,
   TOP_NONE_SIDES_SOLVE,
   TOP_NONE_SOLVE,
   TOP_ONE_SOLVE,
   TOP_TWO_SOLVE,
 } from "../learn/lessons-222";
+import {
+  DIAGONAL_222,
+  DIAGONAL_222_SOLVE,
+  NEIGHBORS_222_SOLVE,
+} from "../learn/lessons-222-from333";
+import {
+  CORNER_CYCLE,
+  CORNER_CYCLE_BACK,
+  TWIST_TWO_BACK,
+} from "../learn/lessons-333";
 import { EDGE_PAIR_DOWN, EDGE_PAIR_UP } from "../learn/lessons-big";
 import {
   PAIR_INNER,
@@ -26,15 +37,26 @@ import {
   RABBIT_INNER,
   RABBIT_OUTER,
 } from "../learn/lessons-big67";
+import { setupFor } from "../learn/notation";
 import type { AlgCase, AlgSet, CubeSize, GoalName } from "../learn/types";
+import { MORE_STAGES } from "./method-stages";
 import { PRACTICE_STAGES } from "./stages";
-import type { AnyStage, DrillCase, SizeMethod } from "./types";
+import type {
+  AnyStage,
+  DrillCase,
+  MoreMethod,
+  PracticeMethod,
+  SizeMethod,
+} from "./types";
+import { YAU_STAGES } from "./yau-stages";
 
 /** 다른 크기 해법 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
 export const SIZE_METHOD_TITLE: Record<SizeMethod, string> = {
   "222-beginner": "처음 맞추기",
+  "222-from333": "3×3을 아는 사람",
   ortega: "오르테가",
   "444-reduction": "축소법",
+  yau: "야우",
   "555-reduction": "축소법",
   "big-666-777": "축소법",
 };
@@ -133,6 +155,46 @@ const TOP_LAYER_CASES: GoalCase[] = [
   one("222-swap-none", shape222("top-layer", "none"), TOP_NONE_PAIR_SOLVE),
 ];
 
+// 3×3을 아는 사람의 2×2(lessons-222-from333.ts): 강은 경우 표 없이 해 보기로 경우를 하나씩 보인다. 그 해 보기의
+// 상황과 모범 답 그대로이고, 이름은 해 보기 글이 그 상황을 부르는 말이다(코너 방향은 3×3 처음 맞추기 연습과 같은
+// 이름). 코너 방향의 「윗면만 돌리면 끝」 해 보기는 연습 상황이 아니라 뺐다
+const FROM333_PLACE_CASES: GoalCase[] = [
+  one(
+    "222-from333-place-once",
+    "제자리 하나, 앞-왼쪽 위 코너 블럭의 제자리가 뒤-오른쪽 위",
+    `U ${CORNER_CYCLE}`,
+  ),
+  one(
+    "222-from333-place-back",
+    "제자리 하나, 앞-왼쪽 위 코너 블럭의 제자리가 뒤-왼쪽 위",
+    CORNER_CYCLE_BACK,
+  ),
+  {
+    ...one(
+      "222-from333-place-diagonal",
+      "대각선 두 코너 블럭이 바뀜",
+      DIAGONAL_222_SOLVE,
+    ),
+    setup: setupFor(DIAGONAL_222),
+  },
+  {
+    ...one(
+      "222-from333-place-neighbors",
+      "이웃한 두 코너 블럭이 바뀜",
+      NEIGHBORS_222_SOLVE,
+    ),
+    setup: setupFor(T_PERM),
+  },
+];
+
+const FROM333_TWIST_CASES: GoalCase[] = [
+  one(
+    "222-from333-twist-two",
+    "노란색 오른쪽 → 다음 코너 블럭 노란색 앞",
+    TWIST_TWO_BACK,
+  ),
+];
+
 // 4×4·5×5 축소법 엣지 짝(lessons-big.ts 「Dw 경우」·「Uw 경우」)
 const edgePairs = (n: CubeSize): GoalCase[] => [
   one(`${n}-edge-pair-down`, "Dw 경우", EDGE_PAIR_DOWN),
@@ -171,6 +233,24 @@ export const SIZE_STAGES: AnyStage[] = [
     "solved",
     { hold: "z2", mask: "pll" },
   ),
+  plainStage(
+    "222-from333-place",
+    "코너 자리",
+    "222-from333",
+    2,
+    FROM333_PLACE_CASES,
+    "2x2-corners-placed",
+    { hold: "z2" },
+  ),
+  plainStage(
+    "222-from333-twist",
+    "코너 방향",
+    "222-from333",
+    2,
+    FROM333_TWIST_CASES,
+    "solved",
+    { hold: "z2" },
+  ),
   setStage("ortega-oll", "반대 면(OLL)", "ortega", 2),
   setStage("ortega-pbl", "두 층 자리(PBL)", "ortega", 2),
   plainStage(
@@ -197,6 +277,8 @@ export const SIZE_STAGES: AnyStage[] = [
     "solved",
     { hold: "z2" },
   ),
+  // 4×4 야우(yau-stages.ts): 흰 십자 엣지 셋 → 옆 센터 → 마지막 십자 엣지
+  ...YAU_STAGES,
   plainStage(
     "555-edge-pairs",
     "엣지 짝",
@@ -233,8 +315,24 @@ export const SIZE_STAGES: AnyStage[] = [
   ]),
 ];
 
-/** Cubie 공식 연습의 모든 단계(3×3 다음에 다른 크기) */
-export const CUBIE_STAGES: AnyStage[] = [...PRACTICE_STAGES, ...SIZE_STAGES];
+/** Cubie 3×3 해법 차례(사이트 해법 카드 차례, learn/solve-map.ts). 메뉴는 해법마다 단계를 이어 묶는다 */
+const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
+  "beginner",
+  "twist-first",
+  "one-alg",
+  "cfop",
+  "roux",
+  "zz",
+  "petrus",
+];
+
+// 한 해법에 둘 다 있으면(ZZ) 다른 해법 단계(엣지 방향)가 먼저, 사이트 단계(블록 짝 넣기)가 뒤다
+const STAGES_3: AnyStage[] = CUBIE_METHODS_3.flatMap((m) =>
+  [...MORE_STAGES, ...PRACTICE_STAGES].filter((s) => s.method === m),
+);
+
+/** Cubie 공식 연습의 모든 단계(3×3 해법 차례대로 다음에 다른 크기) */
+export const CUBIE_STAGES: AnyStage[] = [...STAGES_3, ...SIZE_STAGES];
 
 export function cubieStageById(
   id: string | null | undefined,

@@ -1451,10 +1451,10 @@ test(
     await fromApp(page, { type: "focus", focused: true });
     await fromApp(page, { type: "caps", hintBubble: true });
 
-    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 그대로)
+    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 12개 + 나머지 해법 단계 24개)
     await expect
       .poll(async () => (await sentLast(page, "state"))?.practiceStages?.length)
-      .toBe(12);
+      .toBe(36);
     expect((await sentLast(page, "state"))?.practice).toBeNull();
 
     // 앱 메뉴 「공식 연습 ▸ 2층」
@@ -1568,7 +1568,14 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await expect(main).toHaveAttribute("data-mini-n", "2");
   await expect
     .poll(menuIds)
-    .toEqual(["222-top-face", "222-top-layer", "ortega-oll", "ortega-pbl"]);
+    .toEqual([
+      "222-top-face",
+      "222-top-layer",
+      "222-from333-place",
+      "222-from333-twist",
+      "ortega-oll",
+      "ortega-pbl",
+    ]);
 
   await fromApp(page, { type: "practice", stage: "222-top-face" });
   await expect(main).toHaveAttribute("data-mini-practice", "222-top-face");
@@ -1586,7 +1593,15 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await expect(main).toHaveAttribute("data-mini-n", "4");
   await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
   await expect(main).toHaveAttribute("data-mini-cube-n", "4");
-  await expect.poll(menuIds).toEqual(["444-edge-pairs", "parity-4x4"]);
+  await expect
+    .poll(menuIds)
+    .toEqual([
+      "444-edge-pairs",
+      "parity-4x4",
+      "yau-cross3",
+      "yau-side",
+      "yau-last",
+    ]);
 });
 
 test(

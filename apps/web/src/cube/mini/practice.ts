@@ -3,11 +3,17 @@
 // 작은 창일 때 앱 말풍선에 보낼 줄.
 import type { Keymap } from "../input/keymaps";
 import { keysForMove } from "../keys/move-keys";
+import { MORE_METHOD_TITLE } from "../practice/method-stages";
 import type { PracticeMode } from "../practice/round";
 import type { PracticeSession } from "../practice/session";
 import { SIZE_METHOD_TITLE, stagesForSize } from "../practice/size-stages";
 import { METHOD_TITLE } from "../practice/stages";
-import type { AnyStage, PracticeMethod, SizeMethod } from "../practice/types";
+import type {
+  AnyStage,
+  MoreMethod,
+  PracticeMethod,
+  SizeMethod,
+} from "../practice/types";
 import { formatSeconds } from "../records";
 import type { BubbleLine, BubbleSpan } from "./app-bridge";
 import { moveKeySpans, spansText } from "./key-spans";
@@ -54,7 +60,9 @@ export interface MenuStage {
 export const methodTitle = (s: AnyStage): string =>
   s.method in METHOD_TITLE
     ? METHOD_TITLE[s.method as PracticeMethod]
-    : SIZE_METHOD_TITLE[s.method as SizeMethod];
+    : s.method in MORE_METHOD_TITLE
+      ? MORE_METHOD_TITLE[s.method as MoreMethod]
+      : SIZE_METHOD_TITLE[s.method as SizeMethod];
 
 /** 크기 n의 큐브에서 메뉴에 보일 단계: 그 크기 해법들의 공식(docs/47 16-43) */
 export function menuStagesFor(n: number): MenuStage[] {

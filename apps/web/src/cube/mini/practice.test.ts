@@ -63,15 +63,23 @@ describe("Cubie 공식 연습 기록 자리", () => {
 });
 
 describe("앱 메뉴에 넘길 단계", () => {
-  it("사이트 연습 단계 그대로, 처음 맞추기 묶음 → CFOP 묶음 → ZZ 묶음(해법 카드 이름)", () => {
-    expect(MENU_STAGES.map((s) => s.id)).toEqual(
-      PRACTICE_STAGES.map((s) => s.id),
-    );
+  it("사이트 연습 단계와 다른 해법 단계를 해법 카드 차례로, 묶음 이름은 해법 카드 이름", () => {
+    const ids = MENU_STAGES.map((s) => s.id);
+    for (const s of PRACTICE_STAGES) expect(ids).toContain(s.id);
     expect([...new Set(MENU_STAGES.map((s) => s.group))]).toEqual([
       "처음 맞추기",
+      "처음 맞추기(코너 방향 먼저)",
+      "공식 하나로 맞추기",
       "CFOP",
+      "루",
       "ZZ",
+      "페트루스",
     ]);
+    // 한 해법의 단계는 메뉴에서 이어져 있다(앱 메뉴가 묶음이 바뀔 때마다 묶음 이름을 단다)
+    const runs = MENU_STAGES.map((s) => s.group).filter(
+      (g, i, a) => i === 0 || a[i - 1] !== g,
+    );
+    expect(new Set(runs).size).toBe(runs.length);
     expect(MENU_STAGES[0]).toEqual({
       id: "beginner-cross",
       title: "십자",
@@ -88,10 +96,18 @@ describe("크기마다 메뉴와 연습(docs/47 16-43)", () => {
     expect(groups(2)).toEqual([
       "처음 맞추기: 윗면",
       "처음 맞추기: 위 층 자리",
+      "3×3을 아는 사람: 코너 자리",
+      "3×3을 아는 사람: 코너 방향",
       "오르테가: 반대 면(OLL)",
       "오르테가: 두 층 자리(PBL)",
     ]);
-    expect(groups(4)).toEqual(["축소법: 엣지 짝", "축소법: 패리티"]);
+    expect(groups(4)).toEqual([
+      "축소법: 엣지 짝",
+      "축소법: 패리티",
+      "야우: 흰 십자 엣지 셋",
+      "야우: 옆 센터",
+      "야우: 마지막 십자 엣지",
+    ]);
     expect(groups(5)).toEqual(["축소법: 엣지 짝", "축소법: 마지막 두 엣지"]);
     expect(groups(7)).toEqual(["축소법: 엣지 짝", "축소법: 토끼이빨"]);
     expect(menuStagesFor(3)).toEqual(MENU_STAGES);

@@ -126,6 +126,8 @@ export const ZZ_PAIR_LEFT = mirrorPairAlg(ZZ_PAIR_RIGHT, "FL");
 export const ZZ_STUCK_SETUP = setupFor("R U R' U' R U R'", "z2");
 /** 그 상황에서 규칙이 내는 수(꺼내기 → 표의 공식) */
 export const ZZ_STUCK = blockRuleMoves(ZZ_STUCK_SETUP, "all");
+/** 페트루스 엣지 방향 물음의 상황(나쁜 엣지가 앞-오른쪽과 위-뒤) */
+export const PETRUS_EO_QUIZ = `${PETRUS_HOLD} F' U F R U2 F' U' F R'`;
 /** 페트루스 엣지 방향 해 보기 둘의 상황(2×2×3 블록은 맞고 블록 밖에 나쁜 엣지 둘·넷) */
 export const PETRUS_EO_TWO = `${PETRUS_HOLD} R U F' U2 F R' U F' U F`;
 export const PETRUS_EO_FOUR = `${PETRUS_HOLD} R' F' U F U2 R F' U2 F U'`;
@@ -833,7 +835,7 @@ const petrus: Lesson = {
     {
       kind: "quiz",
       body: "2×2×3 블록을 다 만든 뒤에는 나쁜 엣지를 고쳐요. 그러면 남은 F2L은 R과 U만으로 끝나요. 좋은 엣지는 R·U·L·D만 돌려서 제자리에 바른 방향으로 넣을 수 있는 엣지 블럭, 나쁜 엣지는 그렇지 않은 엣지 블럭이에요(ZZ 해법의 엣지 방향과 같은 뜻). 알아보는 법: 엣지 블럭의 흰·노랑 스티커(없으면 초록·파랑 스티커)를 기준 스티커로 보고, 위·아래 층 자리에서는 기준 스티커가 위나 아래를, 가운데 층 자리에서는 앞이나 뒤를 보면 좋은 엣지예요. 블록 밖 엣지 블럭 일곱(위 층 넷, 앞-오른쪽, 뒤-오른쪽, 아래-오른쪽) 가운데 나쁜 엣지는 0·2·4·6개예요. F를 그냥 돌리면 블록이 깨지니, 공식 한 번에 꼭 둘씩 고쳐요. 먼저 나쁜 엣지 하나를 앞-오른쪽에 둬요. 이미 있으면 그대로, 아니면 아래-오른쪽 R, 뒤-오른쪽 R2, 위-오른쪽 R'(이 차례로 처음 나오는 것). 앞-오른쪽·아래-오른쪽·뒤-오른쪽·위-오른쪽이 모두 좋은 엣지면 윗면을 돌려 위 층의 나쁜 엣지를 위-오른쪽에 옮기고(위-앞 U', 위-뒤 U, 위-왼쪽 U2, 이 차례로 처음 나오는 것) R'. 그다음 그 수를 친 뒤 바뀐 자리에서 다른 나쁜 엣지를 찾아요. 다른 나쁜 엣지가 위-오른쪽이면 F' U F, 위-뒤면 F' U2 F, 위-왼쪽이면 F' U' F(이 차례로 처음 나오는 것). 위 층에서는 위-앞에만 있으면(위-오른쪽·위-뒤·위-왼쪽에 없으면) U'로 위-오른쪽에 옮기고 F' U F. 위 층에 없으면 뒤-오른쪽은 R' U' R, 아래-오른쪽은 R2 U' R2로 위-뒤에 올리고(앞-오른쪽은 제자리로 돌아와요) F' U2 F. F'가 블록의 앞쪽 조각을 U가 닿지 않는 자리로 비켜 두고 F가 되돌려서 블록은 그대로예요. 나쁜 엣지 수의 절반만큼(넷이면 두 번) 하면 끝나요.",
-      setup: { alg: `${PETRUS_HOLD} F' U F R U2 F' U' F R'` },
+      setup: { alg: PETRUS_EO_QUIZ },
       mask: "eo-edges",
       quiz: {
         question: "나쁜 엣지가 앞-오른쪽과 위-뒤, 둘이에요. 어떻게 할까요?",
