@@ -250,8 +250,61 @@ enum NativeShot {
         play("D'")
         alg.dropFirst(half).forEach(play)
         ok = shoot2D("native-drill-passed", HintBubble().layoutForShot(lines: drillLines(v.game))) && ok
+        // 같은 판의 큐브 장면 셋과 그 말풍선(목록을 연 처음 모양, 반쯤 친 모양, 통과한 모양). 키로 치듯 「R2」는
+        // R 두 번으로 넣는다(사람이 키로 친 수 개수와 같게). `scripts/drill-compare.mjs`가 사이트 미니 화면의 같은
+        // 단계·상황·씨앗과 나란히 얹는다
+        let keyed = { (moves: [String]) in
+          moves.flatMap { $0.hasSuffix("2") ? [String($0.dropLast()), String($0.dropLast())] : [$0] }
+        }
+        let scenes: [(String, [String])] = [
+          ("start", []),
+          ("half", keyed(Array(alg.prefix(half)))),
+          ("passed", keyed(Array(alg.prefix(half)) + ["D", "D'"] + Array(alg.dropFirst(half)))),
+        ]
+        let replay = { (g: OpaquePointer, moves: [String]) in
+          _ = cubie_game_drill_start(g, "pll", "pll-t", 7)
+          // 처음 장면은 공식을 고르기 전(목록만 연 때)
+          if !moves.isEmpty { _ = cubie_game_drill_follow(g, 0) }
+          var at = 0.0
+          for m in moves {
+            at += 250
+            cubie_game_set_now(g, at)
+            _ = m.withCString { cubie_game_drill_input(g, $0) }
+          }
+        }
+        for (name, moves) in scenes {
+          ok =
+            shoot("native-drill-scene-\(name)", after: 1) { c in
+              replay(c.game, moves)
+              var t = CubieTurn()
+              while cubie_game_take_turn(c.game, &t) {}
+              c.paintShown()
+            } && ok
+          let b = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
+          replay(b.game, moves)
+          ok = shoot2D("native-drill-bubble-\(name)", HintBubble().layoutForShot(lines: drillLines(b.game))) && ok
+        }
       } else {
         print("[shot] 반복 연습을 열지 못했다")
+        ok = false
+      }
+    }
+    // 2×2 「윗면」 단계에서 이름이 가장 긴 상황의 공식 목록 창(긴 머리가 창 폭 안에 드는지 본다). 고른 상황 id는
+    // drill-222.txt에 적는다(비교 스크립트가 사이트에서 같은 상황을 연다)
+    if n == 2, let stage = NativeCubeWindow.practiceMenu(n: 2).first(where: { $0.id == "222-top-face" }),
+      let longest = stage.cases.max(by: { $0.title.count < $1.title.count })
+    {
+      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 2)
+      if cubie_game_drill_start(v.game, stage.id, longest.id, 7) {
+        let list = AlgList(
+          title: drillLines(v.game).first?["text"] as? String ?? "",
+          rows: AlgList.rows(from: NativeCore.string { cubie_game_drill_algs(v.game, $0, $1) }))
+        ok = shoot2D("native-drill-algs-222", AlgsPanel.viewForShot(list)) && ok
+        try? "\(stage.id) \(longest.id)\n".write(
+          toFile: URL(fileURLWithPath: dir).appendingPathComponent("drill-222.txt").path, atomically: true,
+          encoding: .utf8)
+      } else {
+        print("[shot] 2×2 반복 연습을 열지 못했다")
         ok = false
       }
     }
