@@ -122,6 +122,48 @@ fn drill_matches_site() {
                     bad.check(&format!("{stage} {id} 씨앗 {seed} 고른 공식"), have, want);
                 }
             }
+            // 통과 판정: 고른 공식을 한 낱말씩 쳐서 처음 통과한 낱말 차례(docs/47 16-55)
+            "pass" => {
+                for x in c.get("cases").arr() {
+                    total += 1;
+                    let id = x.get("id").str();
+                    let seed = x.get("seed").num() as u32;
+                    let count = DrillSession::new(stage, id, seed)
+                        .expect("상황")
+                        .algs()
+                        .len();
+                    let have: Vec<Option<i64>> = (0..count)
+                        .map(|i| {
+                            let mut d = DrillSession::new(stage, id, seed).expect("상황");
+                            if !d.set_follow(Some(i)) {
+                                return None;
+                            }
+                            let n = d.stage.n;
+                            let tokens = d.follow_tokens().to_vec();
+                            for (k, tok) in tokens.iter().enumerate() {
+                                for m in parse_moves(n, tok).expect("낱말") {
+                                    d.input(&m, k as f64);
+                                }
+                                if d.phase == DrillPhase::Passed {
+                                    return Some(k as i64);
+                                }
+                            }
+                            Some(-1)
+                        })
+                        .collect();
+                    let want: Vec<Option<i64>> = x
+                        .get("at")
+                        .arr()
+                        .iter()
+                        .map(|t| t.opt_num().map(|v| v as i64))
+                        .collect();
+                    bad.check(
+                        &format!("{stage} {id} 씨앗 {seed} 처음 통과한 낱말"),
+                        have,
+                        want,
+                    );
+                }
+            }
             "join" => {
                 for p in c.get("pairs").arr() {
                     total += 1;

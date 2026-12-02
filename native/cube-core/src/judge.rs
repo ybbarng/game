@@ -557,6 +557,24 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
     })
 }
 
+/// 상황 반복 연습의 통과(docs/47 16-55, 사이트 `drillGoalMet`). [`goal_met`]과 같되 [`Goal::Ll`]만 좁힌다: 다 맞았거나,
+/// 남은 차이가 쥐기 기준 윗면(색 `top_color`의 층) 돌리기 하나일 때만. [`goal_met`]의 `Ll`은 강 해 보기에서 일부러 넓게 둔
+/// 것(어느 면이든 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다
+pub fn drill_goal_met(n: usize, state: &State, goal: Goal, top_color: u8) -> bool {
+    if goal != Goal::Ll {
+        return goal_met(n, state, goal);
+    }
+    if is_solved(n, state) {
+        return true;
+    }
+    (0..6).any(|f| {
+        (1..4).any(|k| {
+            let s = turn_face(n, state, f, k);
+            is_solved(n, &s) && face_is(n, &face_colors(n, &s), f, top_color)
+        })
+    })
+}
+
 /// 홀수 크기에서 흰 센터 맞은편(윗면) 자리 면
 fn top_face_odd(n: usize, state: &State) -> usize {
     let colors = face_colors(n, state);

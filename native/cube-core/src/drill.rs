@@ -1,5 +1,6 @@
 //! Cubie 상황 반복 연습(docs/47 16-52). 공식 연습 단계([`crate::practice_data`])의 상황 하나(또는 그 단계 상황을 섞어서)를
-//! 섞기 키마다 새로 만들고, 사용자는 공식 강요 없이 자유롭게 돌린다. 상황의 통과 모양([`goal_met`])에 닿으면 통과로 알리고
+//! 섞기 키마다 새로 만들고, 사용자는 공식 강요 없이 자유롭게 돌린다. 상황의 통과 모양([`drill_goal_met`]: 강 판정과 같되
+//! 마지막 층 `Ll`은 남은 차이가 쥐기 기준 윗면 돌리기 하나이거나 없을 때만, docs/47 16-55)에 닿으면 통과로 알리고
 //! 걸린 시간·수를 낸다. 큐브 맞춘 기록(앱 `SolveRecord`·티어)에는 넣지 않는다. 앱은 연습하는 동안 키를 이 진행기로만 보낸다.
 //!
 //! 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(아래 「채우기」) → 상황 만들기(setup, 없으면 흔한 공식의 거꾸로)
@@ -13,13 +14,15 @@
 //! 지금 큐브에 맞춘 앞 돌리기(U·y)를 붙여 보이고, 상황을 만든 모양에서 그 공식 앞 k수를 둔 모양과 지금 모양이 같은 가장 큰
 //! k까지를 「친 수」로 표시한다(틀린 수를 막지 않는다. 되돌리면 다시 맞는다).
 
-use crate::judge::{goal_met, Goal};
+#[cfg(test)]
+use crate::judge::goal_met;
+use crate::judge::{drill_goal_met, Goal};
 use crate::notation::{invert_moves, parse_moves, CubeMove};
 use crate::practice::{
     alg_tokens, align_prefix, count_moves, stage_by_id, DrillCase, PracticeStage,
 };
 use crate::rng::Rng;
-use crate::state::{apply_move, apply_moves, solved_cube, State};
+use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
 
 const AUFS: [&str; 4] = ["", "U", "U2", "U'"];
 /// 채우기 공식을 이만큼 이어 붙인다
@@ -102,6 +105,12 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
 /// 상황을 만들 때 윗면을 무작위로 돌려 두나(쥐기가 z2라 위가 마지막 층인 단계)
 pub fn random_auf(stage: &PracticeStage) -> bool {
     stage.hold == "z2"
+}
+
+/// 쥔 방향의 윗면 색(맞춘 큐브에 쥐기를 둔 모양의 윗면 칸, 사이트 `holdTopColor`). 통과 판정이 남은 윗면 돌리기를 이 색으로 가린다
+pub fn hold_top_color(stage: &PracticeStage) -> u8 {
+    let n = stage.n;
+    face_colors(n, &apply_moves(n, &solved_cube(n), &parse(n, stage.hold)))[0]
 }
 
 fn parse(n: usize, alg: &str) -> Vec<CubeMove> {
@@ -358,7 +367,10 @@ impl DrillSession {
     }
 
     fn check(&mut self, now: f64) {
-        if self.phase != DrillPhase::Play || !goal_met(self.stage.n, &self.state, self.goal()) {
+        let top = hold_top_color(self.stage);
+        if self.phase != DrillPhase::Play
+            || !drill_goal_met(self.stage.n, &self.state, self.goal(), top)
+        {
             return;
         }
         self.phase = DrillPhase::Passed;
@@ -700,6 +712,29 @@ mod tests {
         // 공식 안의 같은 면 수끼리는 합치지 않는다(합치는 것은 이음매 한 번)
         assert_eq!(joined("U", "U R R"), "U2 R R");
         assert_eq!(joined("U2", "U U R"), "U' U R");
+    }
+
+    #[test]
+    fn t_perm_does_not_pass_before_its_last_move_f_prime() {
+        // 강 판정 Ll은 끝 수 F′ 전 모양도 맞음으로 보지만(어느 면이든 한 번), 연습은 남은 윗면 돌리기만 봐준다(docs/47 16-55)
+        let mut d = DrillSession::new("pll", "pll-t", 7).unwrap();
+        assert!(d.set_follow(Some(0)));
+        let t = d.follow_tokens().to_vec();
+        assert_eq!(t.last().map(String::as_str), Some("F'"));
+        let mut passed_at = None;
+        for (k, tok) in t.iter().enumerate() {
+            for m in parse(3, tok) {
+                d.input(&m, k as f64);
+            }
+            if k + 1 == t.len() - 1 {
+                assert!(goal_met(3, &d.state, Goal::Ll));
+            }
+            if passed_at.is_none() && d.phase == DrillPhase::Passed {
+                passed_at = Some(k);
+            }
+        }
+        assert_eq!(passed_at, Some(t.len() - 1));
+        assert_eq!(hold_top_color(d.stage), 3, "z2로 쥐면 윗면은 노랑");
     }
 
     #[test]
