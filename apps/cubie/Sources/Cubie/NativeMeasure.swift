@@ -103,11 +103,11 @@ final class NativeMeasure {
     case "keys":
       if arg == "load" { openKeys?() } else { dropKeys?() }
     case "practice":
-      // 공식 연습: 메뉴 첫 단계(따라 치기). `practice stop`이면 끝내기
+      // 공식 연습: 메뉴 첫 단계 상황 섞어서. `practice stop`이면 끝내기
       if arg == "stop" {
-        cube.send(.practice(stage: nil, see: false))
+        cube.send(.practice(stage: nil, caseID: ""))
       } else if let first = cube.state.practiceStages.first {
-        cube.send(.practice(stage: first.id, see: false))
+        cube.send(.practice(stage: first.id, caseID: ""))
       }
     case "hero":
       // 홈 시연(떠 있을 때 다시 볼 판이 없으면 하는 것)을 바로 시작·멈춤

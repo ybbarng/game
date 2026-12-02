@@ -36,14 +36,14 @@ final class NativeCubeWindow: FloatingWindow {
   private var pendingOrigin: String?
   private var peekKey: UInt16?
   private var hintMsgCancel: (() -> Void)?
-  /// 공식 연습(docs/47 16-11): 연습하는 동안 맞추던 판(`mainCube`)은 그대로 두고 3×3 연습 판을 보인다
+  /// 공식 연습(docs/47 16-11·16-52 상황 반복): 연습하는 동안 맞추던 판(`mainCube`)은 그대로 두고 연습 판을 보인다.
+  /// 연습 시간은 포커스가 있을 때만 흐른다(`practiceClock`)
   private var mainCube: CACubeView?
   private let practiceClock: FocusClock
-  private var practiceTimer: Timer?
   private var practiceLines: [String] = []
-  static let practiceKey = "cube.mini.practice.v1"
-  static let trainKey = "cube.mini.train.v1"
   static let algsKey = "cube.algs.v1"
+  /// 반복 연습의 상황·고른 공식이 바뀌었거나 연습이 끝났다(앱이 공식 목록 창을 고친다)
+  var onDrill: (() -> Void)?
   private var mirrorRecheck: (() -> Void)?
 
   var onReady: (() -> Void)?
@@ -212,8 +212,13 @@ final class NativeCubeWindow: FloatingWindow {
       requestHint()
     case .size(let n):
       setSize(n)
-    case .practice(let stage, let see):
-      if let stage { startPractice(stage, see: see) } else { stopPractice() }
+    case .practice(let stage, let caseID):
+      if let stage { startDrill(stage, caseID: caseID) } else { stopPractice() }
+    case .followAlg(let i):
+      guard state.practice != nil else { return }
+      _ = cubie_game_drill_follow(cube.game, Int32(i))
+      drillChanged(force: true)
+      onDrill?()
     case .keysPanel(let open):
       keysPanelOpen = open
     }
@@ -226,7 +231,7 @@ final class NativeCubeWindow: FloatingWindow {
     onReady?()
     // 앱이 `onReady`에서 말풍선을 숨긴다. 공식 연습 중·놓은 상황이 있으면 줄이 그대로여도 다시 그린다
     if state.practice != nil {
-      practiceChanged(force: true)
+      drillChanged(force: true)
     } else if state.placedCase != nil {
       placeChanged(force: true)
     }
@@ -239,7 +244,6 @@ final class NativeCubeWindow: FloatingWindow {
   }
 
   func takeKeys() { panel.makeFirstResponder(cube) }
-  func setPracticeSee(_ on: Bool) { state.practiceSee = on }
 
   func keyArriving(_ event: NSEvent) {
     let source = KeySource.of(event)
@@ -255,7 +259,6 @@ final class NativeCubeWindow: FloatingWindow {
     let practicing = state.practice != nil
     clock.setFocused(f && !practicing)
     practiceClock.setFocused(f && practicing)
-    updatePracticeTimer()
     idle.setActive(!f && visible && !reducedMotion && !practicing)
     updateMirror()
     if Config.debug { dump("focus=\(f) visible=\(visible)") }
@@ -284,21 +287,13 @@ final class NativeCubeWindow: FloatingWindow {
     pendingOrigin = nil
     if keysPanelOpen, let code = WebKeyCode.of(e.keyCode), !e.isARepeat { onPressed?(code) }
     let mods = e.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.function, .numericPad, .capsLock])
-    // 힌트 키 `\`(사용자 배치가 `\`를 쓰면 배치를 따른다, 사이트 `HINT_KEYS`). 공식 연습 보고 치기는 공식 펼치기
+    // 힌트 키 `\`(사용자 배치가 `\`를 쓰면 배치를 따른다, 사이트 `HINT_KEYS`). 공식 연습 중에는 먹기만 한다(공식은 F2 목록)
     if e.keyCode == 42, mods.isEmpty, !keymap.usesBackslash {
-      if !e.isARepeat {
-        if state.practice != nil {
-          cubie_game_set_now(cube.game, practiceClock.now())
-          _ = cubie_game_practice_peek(cube.game)
-          practiceChanged()
-        } else {
-          // 놓은 상황이면 공식 펼치기·접기(`requestHint`가 가른다)
-          requestHint()
-        }
-      }
+      // 놓은 상황이면 공식 펼치기·접기(`requestHint`가 가른다)
+      if !e.isARepeat, state.practice == nil { requestHint() }
       return true
     }
-    if state.practice != nil { return practiceKey(e.keyCode, flags: CACubeView.flags(e)) }
+    if state.practice != nil { return drillKey(e.keyCode, flags: CACubeView.flags(e)) }
     // 떠 있을 때 연출 중이면 멈추고 장면을 되돌린 뒤 받는다
     idle.setActive(false)
     let seed = UInt32.random(in: 0...UInt32.max)
@@ -340,9 +335,13 @@ final class NativeCubeWindow: FloatingWindow {
     cube.setPeek(nil)
   }
 
-  /// 섞기(메뉴·재기). 섞기 연출은 설정을 따르고, 동작 줄이기면 바로. 공식 연습 중이면 끝내고 섞는다
+  /// 섞기(메뉴·재기). 섞기 연출은 설정을 따르고, 동작 줄이기면 바로. 공식 연습 중이면 섞기 키처럼 다음 상황
   private func scramble() {
-    stopPractice()
+    if state.practice != nil {
+      cubie_game_drill_next(cube.game)
+      drillChanged()
+      return
+    }
     // 상황을 놓느라 잠시 든 3×3이면 사용자 크기로 돌아가 섞는다
     if let n = size.release() { showSize(n) }
     idle.setActive(false)
@@ -376,9 +375,13 @@ final class NativeCubeWindow: FloatingWindow {
 
   // MARK: 맞춘 상태로·상황 놓기(docs/47 16-24)
 
-  /// 맞춘 상태로(메뉴): 공식 연습 중이면 끝내고 맞추던 판을 맞춘 상태로. 맞추던 판은 기록 없이 끝난다(묻지 않는다)
+  /// 맞춘 상태로(메뉴): 공식 연습 중이면 맞추기 키처럼 그 상황을 맞춘 모양으로. 아니면 맞추던 판이 기록 없이 끝난다(묻지 않는다)
   private func resetCube() {
-    stopPractice()
+    if state.practice != nil {
+      _ = cubie_game_drill_show_solved(cube.game)
+      drillChanged()
+      return
+    }
     idle.setActive(false)
     // 상황을 놓느라 잠시 든 3×3이면 사용자 크기의 맞춘 큐브로(새 한 판)
     if let n = size.release() { showSize(n) } else { cube.reset() }
@@ -527,20 +530,24 @@ final class NativeCubeWindow: FloatingWindow {
   func keyBindings(n: Int) -> NativeKeysView.Source {
     NativeKeysView.Source.of(
       game: (mainCube ?? cube).game, n: n, preset: keymap.preset,
-      look: .init(colors: settings.colors, scheme: settings.colorScheme, on: settings.keyColors))
+      look: .init(colors: settings.colors, scheme: settings.colorScheme, on: settings.keyColors),
+      practicing: state.practice != nil)
   }
 
-  // MARK: 공식 연습(docs/47 16-11·16-43)
+  // MARK: 공식 연습 — 상황 반복(docs/47 16-11·16-43·16-52)
 
-  /// 크기 n 큐브의 메뉴 「공식 연습 ▸」 단계(그 크기 해법들의 공식, 코어 `menu_stages`)
+  /// 크기 n 큐브의 메뉴 「공식 연습 ▸」 단계와 그 상황들(그 크기 해법들의 단계, 코어 `menu_stages`)
   static func practiceMenu(n: Int) -> [PracticeStageItem] {
     NativeCore.string { cubie_practice_menu(UInt32(n), $0, $1) }.split(separator: "\n").compactMap {
       let f = $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-      return f.count == 3 ? PracticeStageItem(id: f[0], title: f[1], group: f[2]) : nil
+      guard f.count == 3 else { return nil }
+      let cases = PracticeStageItem.cases(from: f[0].withCString { s in NativeCore.string { cubie_practice_cases(s, $0, $1) } })
+      return PracticeStageItem(id: f[0], title: f[1], group: f[2], cases: cases)
     }
   }
 
-  private func startPractice(_ id: String, see: Bool) {
+  /// 반복 연습을 연다(`caseID`가 빈 글이면 그 단계 상황 섞어서). 같은 것을 다시 고르면 새 모양으로 처음부터
+  private func startDrill(_ id: String, caseID: String) {
     idle.setActive(false)
     hintGate.hide()
     hideHint()
@@ -550,53 +557,24 @@ final class NativeCubeWindow: FloatingWindow {
     cube = view
     install(view)
     cubie_game_set_now(view.game, practiceClock.now())
-    let ok = cubie_game_practice_start(
-      view.game, id, see, store.string(Self.algsKey) ?? "", store.string(Self.practiceKey) ?? "",
-      store.string(Self.trainKey) ?? "", UInt32.random(in: 0...UInt32.max))
-    guard ok else {
+    guard cubie_game_drill_start(view.game, id, caseID, UInt32.random(in: 0...UInt32.max)) else {
       stopPractice()
       return
     }
     state.practice = id
-    state.practiceSee = see
-    view.showJump(solved: false)
+    state.practiceCase = caseID
     sendFocus()
-    practiceChanged(force: true)
+    drillChanged(force: true)
+    onDrill?()
     onState?()
   }
 
-  /// 연습 시계(0.1초)는 연습 중이고 큐브에 포커스가 있을 때만 돈다. 연습 시간은 포커스가 있을 때만 흘러(`practiceClock`)
-  /// 포커스 없이 돌려도 바뀌는 것이 없다. 포커스가 돌아오면 바로 한 번 센다
-  private func updatePracticeTimer() {
-    let want = PracticeTick.runs(practicing: state.practice != nil, focused: focused)
-    if !want {
-      practiceTimer?.invalidate()
-      practiceTimer = nil
-      return
-    }
-    guard practiceTimer == nil else { return }
-    let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.practiceTick() }
-    }
-    RunLoop.main.add(t, forMode: .common)
-    practiceTimer = t
-    practiceTick()
-  }
-
-  private func practiceTick() {
-    guard state.practice != nil else { return }
-    cubie_game_practice_tick(cube.game, practiceClock.now())
-    practiceChanged()
-  }
-
-  /// 연습 끝내기: 맞추던 판으로 돌아간다(Esc·메뉴·섞기·크기)
+  /// 연습 끝내기: 맞추던 판으로 돌아간다(Esc·메뉴·크기)
   private func stopPractice() {
     guard state.practice != nil || mainCube != nil else { return }
-    savePractice()
-    cubie_game_practice_stop(cube.game)
-    practiceTimer?.invalidate()
-    practiceTimer = nil
+    cubie_game_drill_stop(cube.game)
     state.practice = nil
+    state.practiceCase = ""
     practiceLines = []
     if let main = mainCube {
       cube = main
@@ -607,18 +585,11 @@ final class NativeCubeWindow: FloatingWindow {
     // 연습 전에 놓은 상황이 있었으면 그 말풍선을 다시
     if state.placedCase != nil { placeChanged(force: true) }
     sendFocus()
+    onDrill?()
     onState?()
   }
 
-  private func savePractice() {
-    guard state.practice != nil, !Config.measure else { return }
-    let rec = NativeCore.string { cubie_game_practice_record(cube.game, 0, $0, $1) }
-    let train = NativeCore.string { cubie_game_practice_record(cube.game, 1, $0, $1) }
-    if !rec.isEmpty { store.set(rec, for: Self.practiceKey) }
-    if !train.isEmpty { store.set(train, for: Self.trainKey) }
-  }
-
-  private func practiceKey(_ keyCode: UInt16, flags: UInt32) -> Bool {
+  private func drillKey(_ keyCode: UInt16, flags: UInt32) -> Bool {
     cubie_game_set_now(cube.game, practiceClock.now())
     let r = cube.press(keyCode: keyCode, flags: flags, seed: UInt32.random(in: 0...UInt32.max))
     switch r {
@@ -629,28 +600,37 @@ final class NativeCubeWindow: FloatingWindow {
     case Int32(CUBIE_KEY_PEEK_DOWN):
       cube.setPeek(CACubeView.peekDown)
       peekKey = keyCode
+    case Int32(CUBIE_KEY_VIEW_HOME):
+      cube.setPeek(nil)
     default: break
     }
-    practiceChanged()
+    drillChanged()
     return r != Int32(CUBIE_KEY_IGNORED)
   }
 
-  /// 진행기가 알린 일을 처리하고 말풍선 줄을 고친다
-  private func practiceChanged(force: Bool = false) {
-    let ev = cubie_game_practice_events(cube.game)
-    if ev & 1 != 0 { cube.showJump(solved: false) }
-    if ev & 2 != 0 {
-      sound.play(.solved)
-      savePractice()
+  /// 진행기가 알린 일(1 다시 칠함 · 2 통과)을 처리하고 말풍선 줄을 고친다. 새 상황이면 공식 목록도 고친다
+  private func drillChanged(force: Bool = false) {
+    let ev = cubie_game_drill_events(cube.game)
+    if ev & 1 != 0 {
+      cube.showJump(solved: false)
+      onDrill?()
     }
-    if ev & 4 != 0 { sound.play(.invalid) }
-    if ev & 8 != 0 { savePractice() }
-    let again = keymap.scrambleKey.map { BubbleLines.keyLabel($0.code) } ?? "Enter"
-    let text = again.withCString { a in NativeCore.string { cubie_game_practice_lines(cube.game, a, $0, $1) } }
-    let lines = text.split(separator: "\n").map(String.init)
+    if ev & 2 != 0 { sound.play(.solved) }
+    let lines = NativeCore.string { cubie_game_drill_lines(cube.game, $0, $1) }.split(separator: "\n").map(String.init)
     guard force || lines != practiceLines else { return }
     practiceLines = lines
     onHint?(lines.map(BubbleLines.line))
+  }
+
+  /// 지금 상황의 공식 목록(반복 연습 중이 아니면 nil). 머리는 말풍선 제목과 같은 「단계 · 상황」
+  func algList() -> AlgList? {
+    guard state.practice != nil else { return nil }
+    let rows = AlgList.rows(from: NativeCore.string { cubie_game_drill_algs(cube.game, $0, $1) })
+    let title = practiceLines.first.flatMap { l -> String? in
+      let f = l.split(separator: "\t", omittingEmptySubsequences: false)
+      return f.count >= 2 && f[0] == "title" ? String(f[1]) : nil
+    } ?? ""
+    return AlgList(title: title, rows: rows)
   }
 
   // MARK: 거울(사이트 `mirror.ts`, docs/47 15-14)
@@ -830,7 +810,7 @@ final class NativeCubeWindow: FloatingWindow {
   /// 키 하나를 실제 키처럼(재기의 돌리기)
   func measurePress(_ keyCode: UInt16) {
     if state.practice != nil {
-      _ = practiceKey(keyCode, flags: 0)
+      _ = drillKey(keyCode, flags: 0)
       return
     }
     cubie_game_set_now(cube.game, clock.now())
