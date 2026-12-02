@@ -436,7 +436,16 @@ mod tests {
             }
         }
         let ids = |n| menu_stages(n).into_iter().map(|s| s.id).collect::<Vec<_>>();
-        assert_eq!(ids(4), ["444-edge-pairs", "parity-4x4"]);
+        assert_eq!(
+            ids(4),
+            [
+                "444-edge-pairs",
+                "parity-4x4",
+                "yau-cross3",
+                "yau-side",
+                "yau-last"
+            ]
+        );
         assert_ne!(ids(2), ids(3));
     }
 }
