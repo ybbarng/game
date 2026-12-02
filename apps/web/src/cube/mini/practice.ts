@@ -1,12 +1,13 @@
-// Cubie 공식 연습(docs/47 16-11): 미니 모드에서 사이트 공식 연습과 같은 단계·출제·판정·콤보·판 결과를 쓴다
-// (`practice/session.ts`가 잇는다). 이 파일은 미니 모드에만 있는 것: 기록 자리, 앱 메뉴에 넘길 단계 목록,
-// 작은 창일 때 앱 말풍선에 보낼 줄.
-import type { Keymap } from "../input/keymaps";
-import { keysForMove } from "../keys/move-keys";
+// Cubie 공식 연습(상황 반복 연습, docs/47 16-52): 미니 모드는 Cubie 앱과 같은 방식이다. 상황 만들기·통과·공식 고르기는
+// `practice/drill.ts`(코어 drill.rs와 같은 결과)가 하고, 이 파일은 미니 모드에만 있는 것을 둔다: 메뉴에 보일 단계·상황,
+// 화면 글(앱 말풍선 줄과 같은 낱말), 작은 창일 때 앱 말풍선에 보낼 줄.
+import type { DrillSession } from "../practice/drill";
 import { MORE_METHOD_TITLE } from "../practice/method-stages";
-import type { PracticeMode } from "../practice/round";
-import type { PracticeSession } from "../practice/session";
-import { SIZE_METHOD_TITLE, stagesForSize } from "../practice/size-stages";
+import {
+  cubieStageById,
+  SIZE_METHOD_TITLE,
+  stagesForSize,
+} from "../practice/size-stages";
 import { METHOD_TITLE } from "../practice/stages";
 import type {
   AnyStage,
@@ -16,39 +17,8 @@ import type {
 } from "../practice/types";
 import { formatSeconds } from "../records";
 import type { BubbleLine, BubbleSpan } from "./app-bridge";
-import { moveKeySpans, spansText } from "./key-spans";
 
-/**
- * 미니 모드 연습 기록은 사이트 연습 기록(`cube.practice.v1`·보고 치기 `cube.train.v1`)과 같은 꼴로 `cube.mini.` 아래에 둔다.
- * 앱의 웹 저장소는 원래 브라우저와 따로지만, 브라우저에서 연 미니 모드에서도 사이트 기록과 섞이지 않게 이름을 바꾼다.
- * 맞추기 기록·티어(`cube.mini.v1`)와도 따로다(docs/47 15-6).
- */
-export const MINI_PRACTICE_PREFIX = "cube.mini.";
-
-type StorageLike = Pick<Storage, "getItem" | "setItem">;
-
-/** 「cube.practice.v1」 → 「cube.mini.practice.v1」처럼 이름을 바꿔 읽고 쓰는 저장소 */
-export function miniPracticeStorage(
-  base: StorageLike | null = defaultStorage(),
-): StorageLike | null {
-  if (!base) return null;
-  const rename = (k: string) =>
-    k.startsWith("cube.") ? `${MINI_PRACTICE_PREFIX}${k.slice(5)}` : k;
-  return {
-    getItem: (k) => base.getItem(rename(k)),
-    setItem: (k, v) => base.setItem(rename(k), v),
-  };
-}
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** 앱 메뉴 「공식 연습 ▸」에 보일 단계(해법 차례대로) */
+/** 메뉴 「공식 연습 ▸」에 보일 단계(해법 차례대로) */
 export interface MenuStage {
   id: string;
   title: string;
@@ -73,102 +43,86 @@ export function menuStagesFor(n: number): MenuStage[] {
   }));
 }
 
-/** 3×3 메뉴(사이트 공식 연습 단계 그대로) */
+/** 3×3 메뉴 */
 export const MENU_STAGES: MenuStage[] = menuStagesFor(3);
 
-/** 판 끝 결과의 「한 판 더」·「끝내기」 키 이름 */
-export interface RoundKeys {
-  again: string;
+/** 단계 하위 메뉴 맨 위 항목(앱 `MenuLayout`과 같은 임시 이름, 사용자가 정한다) */
+export const MIXED_TITLE = "모든 상황 섞어서";
+/** 공식 목록 창·메뉴 항목 이름(앱과 같다, F2) */
+export const ALGS_TITLE = "공식 목록";
+export const ALGS_KEY = "F2";
+
+/** 단계 하위 메뉴의 상황들(자료 차례, 모양 묶음이 바뀌는 곳에 구분선을 그을 수 있게 묶음 이름과 함께) */
+export function menuCasesFor(
+  stageId: string,
+): { id: string; name: string; group: string | null }[] {
+  return (cubieStageById(stageId)?.cases ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    group: c.group ?? null,
+  }));
 }
 
-export const MODE_TITLE: Record<PracticeMode, string> = {
-  follow: "따라 치기",
-  see: "보고 치기",
-};
+/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」 */
+export const drillTitle = (d: DrillSession): string =>
+  `${d.stage.title} · ${d.case.name}`;
+
+/** 통과 줄: 「통과 · 3.50초 · 15수」(1분 넘으면 「1:02.00」, 뒤에 「초」를 붙이지 않는다) */
+export function drillPassText(d: DrillSession): string | null {
+  if (d.phase !== "passed" || !d.result) return null;
+  return `통과 · ${formatSeconds(d.result.ms)} · ${d.result.moves}수`;
+}
+
+export type FollowState = "done" | "now" | "wrong" | "next";
 
 /**
- * 작은 창일 때 앱 말풍선 줄(앱은 줄마다 글꼴만 고른다). 공식 줄은 낱말마다 꼴(`spans`)을 붙인다:
- * 친 것 done, 지금 칠 것 now, 남은 것 next, 틀린 것 wrong. 따라 치기는 키를 보이지 않고, 틀린 그 한 수의 키만 잠깐 보인다.
+ * 고른 공식의 낱말마다 꼴(앱 말풍선과 같다): 친 데까지 done(초록), 다음 수 now(밑줄), 벗어났으면 그 수 wrong(빨강),
+ * 남은 것 next. 통과했거나 맞춘 모양이면 모두 done. 고른 공식이 없으면 빈 목록
  */
-export function practiceBubbleLines(
-  s: PracticeSession,
-  keymap: Keymap | null,
-  keys: RoundKeys,
-): BubbleLine[] {
-  if (s.phase === "over" && s.summary) return summaryLines(s, keys);
-  const round = s.round;
-  const c = s.current;
-  const lines: BubbleLine[] = [
-    {
-      text: `${s.stage.title} ${Math.min(round.index + 1, round.problems.length)}/${round.problems.length} · 콤보 ${round.combo.current}`,
-      style: "title",
-    },
-  ];
-  if (c) lines.push({ text: c.name, style: "note" });
-  const tokens = s.tokens;
-  if (s.mode === "see" && !s.peeked && s.phase === "play") return lines;
-  const spans: BubbleSpan[] = tokens.map((t, i) => ({
-    text: t,
-    style:
-      s.phase !== "play" || i < s.at
+export function followStates(
+  d: DrillSession,
+): { token: string; state: FollowState }[] {
+  const p = d.followProgress();
+  if (!p) return [];
+  const finished = d.phase !== "play";
+  return d.followTokens.map((token, i) => ({
+    token,
+    state:
+      finished || i < p.at
         ? "done"
-        : i === s.at
-          ? s.wrong?.index === i
-            ? "wrong"
-            : s.mode === "follow"
-              ? "now"
-              : "next"
+        : i === p.at
+          ? p.onTrack
+            ? "now"
+            : "wrong"
           : "next",
   }));
-  lines.push({ text: tokens.join(" "), style: "alg", spans: spaced(spans) });
-  if (s.wrong && keymap) {
-    // 수 표기(고정폭 글자)와 그 수의 키(키캡 상자)를 갈라 보인다(docs/47 4-4 「수 표기와 키」)
-    const wordSpans: BubbleSpan[] = [
-      { text: s.wrong.token, style: "move" },
-      { text: "  ", style: "plain" },
-      ...moveKeySpans(keysForMove(keymap, s.n, s.wrong.token)),
-    ];
-    lines.push({ text: spansText(wordSpans), style: "keys", spans: wordSpans });
+}
+
+/** 작은 창일 때 앱 말풍선 줄(코어 `drill_lines`와 같은 줄): 제목, 고른 공식, 통과 */
+export function drillBubbleLines(d: DrillSession): BubbleLine[] {
+  const lines: BubbleLine[] = [{ text: drillTitle(d), style: "title" }];
+  const states = followStates(d);
+  if (states.length > 0) {
+    const spans: BubbleSpan[] = [];
+    states.forEach((s, i) => {
+      if (i > 0) spans.push({ text: " ", style: "next" });
+      spans.push({ text: s.token, style: s.state });
+    });
+    lines.push({
+      text: states.map((s) => s.token).join(" "),
+      style: "alg",
+      spans,
+    });
   }
-  if (s.phase === "pause") lines.push({ text: "맞춤", style: "ok" });
+  const pass = drillPassText(d);
+  if (pass) lines.push({ text: pass, style: "ok" });
   return lines;
 }
 
-/** 낱말 사이에 빈칸(꼴 없는 plain)을 끼운다 */
-function spaced(spans: BubbleSpan[]): BubbleSpan[] {
-  const out: BubbleSpan[] = [];
-  spans.forEach((sp, i) => {
-    if (i > 0) out.push({ text: " ", style: "next" });
-    out.push(sp);
-  });
-  return out;
-}
-
-function summaryLines(s: PracticeSession, keys: RoundKeys): BubbleLine[] {
-  const sum = s.summary;
-  if (!sum) return [];
-  const lines: BubbleLine[] = [
-    { text: `${s.stage.title} 한 판 끝`, style: "title" },
-    {
-      text: `정확도 ${Math.round(sum.accuracy * 100)}% · 평균 ${formatSeconds(sum.avgMs)}`,
-      style: "plain",
-    },
-    {
-      text: `1분에 ${Math.round(sum.perMinute)}수 · 가장 긴 콤보 ${sum.bestCombo}`,
-      style: "plain",
-    },
-  ];
-  if (sum.slow.length > 0) {
-    lines.push({ text: "느렸던 공식", style: "note" });
-    for (const x of sum.slow)
-      lines.push({
-        text: `${s.caseOf(x.caseId)?.name ?? x.caseId}  ${formatSeconds(x.ms)}`,
-        style: "plain",
-      });
-  }
-  lines.push({
-    text: `${keys.again} 한 판 더 · Esc 연습 끝내기`,
-    style: "keys",
-  });
-  return lines;
+/**
+ * 공식 목록에서 줄 하나를 눌렀다(코어 `drill_follow`): 같은 줄을 다시 누르면 끄고, 지금 모양에 맞출 수 없는 공식이면 끈다
+ */
+export function toggleFollow(d: DrillSession, index: number): void {
+  const next = d.followIndex === index ? null : index;
+  if (!d.setFollow(next)) d.setFollow(null);
 }

@@ -14,6 +14,17 @@ use crate::practice::format_ms;
 pub const DRILL_EV_REPAINT: u32 = 1;
 pub const DRILL_EV_PASSED: u32 = 2;
 
+/// 통과 줄: 「통과 · 3.50초 · 15수」. 1분 넘으면 「1:02.00」처럼 분:초 꼴 뒤에 「초」를 붙이지 않는다(사이트 `drillPassText`와 같다)
+pub fn pass_text(ms: f64, moves: u32) -> String {
+    let t = format_ms(ms);
+    let t = if t.contains(':') {
+        t
+    } else {
+        format!("{t}초")
+    };
+    format!("통과 · {t} · {moves}수")
+}
+
 /// 단계의 상황들(메뉴): 줄마다 「상황 id\t상황 이름\t모양 묶음(없으면 빈칸)」. 모르는 단계면 빈 목록
 pub fn case_menu_lines(stage: &str) -> Vec<String> {
     stage_by_id(stage).map_or_else(Vec::new, |s| {
@@ -208,7 +219,7 @@ impl Game {
             ));
         }
         if let (DrillPhase::Passed, Some(r)) = (d.phase, d.result) {
-            lines.push(format!("ok\t통과 · {}초 · {}수", format_ms(r.ms), r.moves));
+            lines.push(format!("ok\t{}", pass_text(r.ms, r.moves)));
         }
         lines
     }
@@ -326,6 +337,12 @@ mod tests {
         let st = g.state().clone();
         g.key(&key("Escape"), 0);
         assert_eq!(g.state(), &st);
+    }
+
+    #[test]
+    fn pass_text_drops_seconds_unit_after_minutes() {
+        assert_eq!(pass_text(3_500.0, 15), "통과 · 3.50초 · 15수");
+        assert_eq!(pass_text(62_000.0, 30), "통과 · 1:02.00 · 30수");
     }
 
     #[test]

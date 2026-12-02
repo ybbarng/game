@@ -486,8 +486,9 @@ async function keysShot(browser) {
 }
 
 /**
- * 공식 연습(docs/47 16-11): 작은 큐브 창(짧은 변 240px 아래) 옆 말풍선에 공식이 뜨고, 틀린 한 수의 키만 잠깐
- * 보이는 장면. 다른 그림과 같은 150pt 창으로 찍는다. 「2단계 OLL」 첫 문제에서 앞 두 수를 맞게 치고 한 수 틀린다
+ * 공식 연습(상황 반복 연습, docs/47 16-52): 작은 큐브 창(짧은 변 240px 아래) 옆 말풍선에 「단계 · 상황」과 공식 목록(F2)에서
+ * 고른 공식이 뜨고, 친 수는 초록, 벗어난 수는 빨강으로 보이는 장면. 다른 그림과 같은 150pt 창으로 찍는다. 「2단계 OLL」
+ * 상황에서 흔한 공식을 고르고 앞 두 수를 맞게 친 뒤 한 수 틀린다
  */
 async function practiceShot(browser) {
   const CUBE = 150;
@@ -496,9 +497,12 @@ async function practiceShot(browser) {
   await fromApp(p, { type: "caps", hintBubble: true });
   await fromApp(p, { type: "practice", stage: "2look-oll" });
   await waitAttr(p, "main[data-mini]", "data-mini-practice-phase", "play");
+  await p.keyboard.press("F2");
+  await p.locator('[data-mini-alg="0"]').click();
+  await p.keyboard.press("F2");
   const answer = await p
     .locator("main[data-mini]")
-    .getAttribute("data-mini-practice-answer");
+    .getAttribute("data-mini-practice-follow-tokens");
   const tokens = answer.split(" ");
   let typed = 0;
   for (const t of tokens) {
@@ -513,7 +517,12 @@ async function practiceShot(browser) {
   }
   const next = tokens[typed] ?? "";
   await p.keyboard.press(next.startsWith("D") ? "KeyB" : "KeyD");
-  await waitAttr(p, "main[data-mini]", "data-mini-practice-wrong", null);
+  await waitAttr(
+    p,
+    "main[data-mini]",
+    "data-mini-practice-progress",
+    `${typed}:off`,
+  );
   await p.clock.runFor(300);
   const cube = await shot(p);
   const lines = await p.evaluate(
