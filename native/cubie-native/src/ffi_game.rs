@@ -623,6 +623,104 @@ pub unsafe extern "C" fn cubie_game_practice_record(
     unsafe { write_str(if which == 0 { &rec } else { &train }, out, len) }
 }
 
+/// 단계 하나의 상황들(메뉴 「공식 연습 ▸ 묶음 ▸ 단계 ▸ 상황」, docs/47 16-52): 줄마다 「상황 id\t상황 이름\t모양 묶음」.
+/// 글 바이트 수를 돌려준다
+///
+/// # Safety
+/// `stage`는 NUL로 끝나는 C 글(NULL이면 빈 글), `out`은 `len`바이트를 쓸 수 있는 자리(NULL이면 길이만).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_practice_cases(stage: *const c_char, out: *mut u8, len: u32) -> u32 {
+    let stage = unsafe { c_str(stage) }.unwrap_or("");
+    unsafe { write_str(&crate::drill::case_menu_lines(stage).join("\n"), out, len) }
+}
+
+/// 상황 반복 연습을 연다(그 단계 크기의 한 판만, 시각은 [`cubie_game_set_now`]). `case_id`가 빈 글이면 그 단계 상황
+/// 섞어서. 못 열면 false
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다. 글은 NUL로 끝나는 C 글(NULL이면 빈 글).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_start(
+    g: *mut CubieGame,
+    stage: *const c_char,
+    case_id: *const c_char,
+    seed: u32,
+) -> bool {
+    let g = unsafe { &mut *g };
+    let s = |p| unsafe { c_str(p) }.unwrap_or("");
+    let (stage, case_id) = (s(stage), s(case_id));
+    g.game.drill_start(stage, case_id, seed)
+}
+
+/// 반복 연습 끝내기
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_stop(g: *mut CubieGame) {
+    unsafe { &mut *g }.game.drill_stop();
+}
+
+/// 다음 상황(섞기 메뉴, 섞기 키와 같다)
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_next(g: *mut CubieGame) {
+    unsafe { &mut *g }.game.drill_next();
+}
+
+/// 그 상황을 맞춘 모양으로(맞춘 상태로 메뉴, 맞추기 키와 같다)
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_show_solved(g: *mut CubieGame) -> bool {
+    unsafe { &mut *g }.game.drill_show_solved()
+}
+
+/// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과)을 꺼낸다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_events(g: *mut CubieGame) -> u32 {
+    unsafe { &mut *g }.game.take_drill_events()
+}
+
+/// 반복 연습 말풍선 줄(공식 연습 줄과 같은 꼴, 줄바꿈으로 이음). 글 바이트 수를 돌려준다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다. `out`은 `len`바이트를 쓸 수 있는 자리(NULL이면 길이만).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_lines(
+    g: *const CubieGame,
+    out: *mut u8,
+    len: u32,
+) -> u32 {
+    let g = unsafe { &*g };
+    unsafe { write_str(&g.game.drill_lines().join("\n"), out, len) }
+}
+
+/// 지금 상황의 공식 목록: 줄마다 「공식\t수 개수\t고름(1·0)」. 글 바이트 수를 돌려준다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다. `out`은 `len`바이트를 쓸 수 있는 자리(NULL이면 길이만).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_algs(g: *const CubieGame, out: *mut u8, len: u32) -> u32 {
+    let g = unsafe { &*g };
+    unsafe { write_str(&g.game.drill_alg_lines().join("\n"), out, len) }
+}
+
+/// 따라 칠 공식 고르기(음수면 끈다, 고른 공식을 다시 고르면 끈다). 고른 차례(없으면 -1)를 돌려준다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_follow(g: *mut CubieGame, index: i32) -> i32 {
+    unsafe { &mut *g }.game.drill_follow(index)
+}
+
 /// 상황 놓기 메뉴(docs/47 16-24): 줄마다 「단계 id\t단계 이름\t상황 id\t상황 이름\t모양 묶음(없으면 빈칸)」. 글 바이트 수를
 /// 돌려준다
 ///
@@ -917,7 +1015,7 @@ pub unsafe extern "C" fn cubie_game_shown_colors(
 ) -> u32 {
     let g = unsafe { &*g };
     let mut colors = face_colors(g.game.n, g.game.shown());
-    if let Some(mask) = g.game.shown_mask() {
+    if let Some(mask) = g.game.shown_mask().or_else(|| g.game.drill_mask()) {
         for (c, v) in colors.iter_mut().zip(mask) {
             if v != cube_core::mask::Visibility::Visible {
                 *c = COLOR_MASKED;

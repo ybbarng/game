@@ -141,6 +141,23 @@ uint32_t cubie_game_practice_events(CubieGame *game);
 uint32_t cubie_game_practice_lines(const CubieGame *game, const char *again, uint8_t *out, uint32_t len);
 /// 저장할 기록 글(which 0 공식 연습 기록, 1 보고 치기 기록). 글 바이트 수
 uint32_t cubie_game_practice_record(const CubieGame *game, uint32_t which, uint8_t *out, uint32_t len);
+/// 단계 하나의 상황들(메뉴, docs/47 16-52): 줄마다 「상황 id\t상황 이름\t모양 묶음」. 글 바이트 수
+uint32_t cubie_practice_cases(const char *stage, uint8_t *out, uint32_t len);
+/// 상황 반복 연습을 연다(그 단계 크기의 한 판만). case_id가 빈 글이면 그 단계 상황 섞어서. 못 열면 false
+bool cubie_game_drill_start(CubieGame *game, const char *stage, const char *case_id, uint32_t seed);
+void cubie_game_drill_stop(CubieGame *game);
+/// 다음 상황(섞기 키와 같다)
+void cubie_game_drill_next(CubieGame *game);
+/// 그 상황을 맞춘 모양으로(맞추기 키와 같다)
+bool cubie_game_drill_show_solved(CubieGame *game);
+/// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과)
+uint32_t cubie_game_drill_events(CubieGame *game);
+/// 반복 연습 말풍선 줄들(공식 연습 줄과 같은 꼴). 글 바이트 수
+uint32_t cubie_game_drill_lines(const CubieGame *game, uint8_t *out, uint32_t len);
+/// 지금 상황의 공식 목록: 줄마다 「공식\t수 개수\t고름(1·0)」. 글 바이트 수
+uint32_t cubie_game_drill_algs(const CubieGame *game, uint8_t *out, uint32_t len);
+/// 따라 칠 공식 고르기(음수면 끈다, 고른 공식을 다시 고르면 끈다). 고른 차례(없으면 -1)
+int32_t cubie_game_drill_follow(CubieGame *game, int32_t index);
 /// 상황 놓기 메뉴(docs/47 16-24): 줄마다 「단계 id\t단계 이름\t상황 id\t상황 이름\t모양 묶음」. 글 바이트 수
 uint32_t cubie_place_menu(uint8_t *out, uint32_t len);
 /// 상황 하나를 놓는다(3×3, 공식 연습 밖). 맞추던 판은 기록 없이 끝난다. 못 놓으면 false
