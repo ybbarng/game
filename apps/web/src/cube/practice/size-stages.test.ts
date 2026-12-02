@@ -27,10 +27,12 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       ...PRACTICE_STAGES.filter((s) => s.method === "beginner").map(
         (s) => s.id,
       ),
-      ...MORE_STAGES.filter((s) => s.method !== "petrus").map((s) => s.id),
-      ...PRACTICE_STAGES.filter((s) => s.method !== "beginner").map(
-        (s) => s.id,
-      ),
+      ...MORE_STAGES.filter(
+        (s) => s.method === "twist-first" || s.method === "one-alg",
+      ).map((s) => s.id),
+      ...PRACTICE_STAGES.filter((s) => s.method === "cfop").map((s) => s.id),
+      "zz-eo",
+      "zz-pair",
       "pt-222",
       "pt-223",
       "pt-eo",

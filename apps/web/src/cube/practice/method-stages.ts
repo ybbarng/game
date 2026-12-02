@@ -12,10 +12,12 @@ import {
 } from "../learn/beginner-cases";
 import { goalMet } from "../learn/judge";
 import {
+  EO_CHECK,
   PETRUS_EO_FOUR,
   PETRUS_EO_QUIZ,
   PETRUS_EO_TWO,
 } from "../learn/lessons-zz";
+import { setupFor } from "../learn/notation";
 import {
   type OneAlgStageId,
   oneAlgMoves,
@@ -35,6 +37,7 @@ import {
   twistFirstMoves,
 } from "../learn/twist-first-path";
 import type { GoalName, MaskName } from "../learn/types";
+import { nextEo, runZz, stepMovesZz } from "../learn/zz-path";
 import type { AnyStage, DrillCase, MoreMethod } from "./types";
 
 /** 해법 묶음 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
@@ -51,7 +54,8 @@ type CaseTable = Pick<BeginnerCaseSheet, "title" | "mask" | "cases">;
 interface SheetSpec {
   id: string;
   title: string;
-  method: MoreMethod;
+  /** 사이트 공식 연습에 있는 해법(ZZ)이면 그 해법 묶음에 든다 */
+  method: MoreMethod | "zz";
   /**
    * 경우 표(여럿이면 차례대로 잇고, 표마다 모양 묶음으로 가른다). 경우 표가 없는 단계는 강 쪽이 보여 주는 상황으로
    * 같은 꼴의 표를 직접 둔다
@@ -145,6 +149,32 @@ const petrusBlock =
 
 const petrusEo = (s: PuzzleState): string =>
   join(runPetrusEo(s).steps.map(stepMovesPetrusEo));
+
+const zzEo = (s: PuzzleState): string =>
+  join(runZz(s, nextEo).steps.map(stepMovesZz));
+
+/**
+ * ZZ 엣지 방향도 경우 표 없이 규칙을 글로 가르친다(lessons-zz.ts 「엣지 방향」). 강의 해 보기 둘을 표로 둔다. 이름은 강
+ * 글이 그 상황을 부르는 말이다
+ */
+const ZZ_EO_TABLE: CaseTable = {
+  title: "엣지 방향",
+  mask: "eo-edges",
+  cases: [
+    {
+      id: "front-three",
+      alg: setupFor("U F", "z2"),
+      caption: "나쁜 엣지 셋이 앞면에, 하나가 위 층",
+      action: "",
+    },
+    {
+      id: "scattered",
+      alg: setupFor(EO_CHECK, "z2"),
+      caption: "나쁜 엣지가 여럿 흩어짐",
+      action: "",
+    },
+  ],
+};
 
 /**
  * 페트루스 엣지 방향은 경우 표 없이 규칙을 글로 가르친다(lessons-zz.ts). 강이 보여 주는 상황 셋(물음 하나, 해 보기
@@ -297,6 +327,16 @@ const SPECS: SheetSpec[] = [
     hold: "z2",
     goal: "solved",
     solve: oneAlg("place"),
+  },
+  // ZZ(lessons-zz.ts): 엣지 방향. 블록 짝 넣기와 마지막 층은 사이트 공식 연습 단계(stages.ts)에 있다
+  {
+    id: "zz-eo",
+    title: "엣지 방향",
+    method: "zz",
+    sheets: [ZZ_EO_TABLE],
+    hold: "z2",
+    goal: "eo",
+    solve: zzEo,
   },
   // 페트루스(petrus-path.ts): 노란 면 위로 쥐고 흰 쪽에 블록을 쌓는다. 블록 단계는 짝 넣기 표 다음에 짝 조각이 위 층 밖인 표
   {

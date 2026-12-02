@@ -119,6 +119,7 @@
 {"kind":"stage","stage":"2look-pll","mask":"pll","case":"2look-pll-headlights","colors":"333333333512444444224222222000000000141111111455555555","slots":"vvvvvvvvvvvvgvggggvvvgvggggggggvggggvvvgvggggvvvgvgggg"},
 {"kind":"stage","stage":"oll","mask":"oll","case":"oll-1","colors":"512532444333444444235222222000000000333111111131555555","slots":"ggggvggggvvvgggggggvggggggggggggggggvvvgggggggvggggggg"},
 {"kind":"stage","stage":"pll","mask":"pll","case":"pll-ua","colors":"333333333414444444242222222000000000121111111555555555","slots":"vvvvvvvvvvvvgvggggvvvgvggggggggvggggvvvgvggggvvvgvgggg"},
+{"kind":"stage","stage":"zz-eo","mask":"eo-edges","case":"zz-eo-front-three","colors":"334334334222044044113222222111000000555113113044555555","slots":"gvgvvvgvggvgvvvgvggvgvvvgvggvgvvvgvggvgvvvgvggvgvvvgvg"},
 {"kind":"stage","stage":"zz-pair","mask":"f2l","case":"zz-pair-fb-side","colors":"331332332443544344220223222004000000511111111544555555","slots":"hhhhvvhhvvvhhvvhvvhhvvvhvvhvvhvvvvvvhhhvvvvvvhhhvvvvvv"},
 {"kind":"stage","stage":"pt-222","mask":"petrus-222","case":"pt-222-pair-fb-near-fb","colors":"552333534323444444315222222000000300151411211110553554","slots":"vvggvggggggggvggggggggvgggggggvvggvgvgggvggvggvvgvggvg"},
 {"kind":"stage","stage":"pt-223","mask":"petrus-223","case":"pt-223-pair-fb-near-fb","colors":"234333225353444444011322422300000000121114115213555555","slots":"ggggvgvvgggggvggggvvggvggvggvgvvgvvgggvvvgvvgggggvvgvv"},

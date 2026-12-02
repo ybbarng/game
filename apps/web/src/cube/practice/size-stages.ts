@@ -250,8 +250,9 @@ const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "petrus",
 ];
 
+// 한 해법에 둘 다 있으면(ZZ) 다른 해법 단계(엣지 방향)가 먼저, 사이트 단계(블록 짝 넣기)가 뒤다
 const STAGES_3: AnyStage[] = CUBIE_METHODS_3.flatMap((m) =>
-  [...PRACTICE_STAGES, ...MORE_STAGES].filter((s) => s.method === m),
+  [...MORE_STAGES, ...PRACTICE_STAGES].filter((s) => s.method === m),
 );
 
 /** Cubie 공식 연습의 모든 단계(3×3 해법 차례대로 다음에 다른 크기) */
