@@ -50,6 +50,7 @@ import { maskFor } from "../learn/judge";
 import { DrillSession } from "../practice/drill";
 import { PLACE_STAGES, placeCase } from "../practice/place";
 import { PRACTICE_N } from "../practice/problem";
+import { stageSize } from "../practice/types";
 import { formatMs, type SolveInput } from "../records";
 import { ReplayPlayer, type ReplayStatus, solveSteps } from "../replay-player";
 import {
@@ -1654,6 +1655,14 @@ function MiniCube() {
   // 공식 연습도 같은 자리: 작은 앱 창이면 말풍선(포커스가 있는 동안만, 다른 앱을 쓰는 동안 화면에 남지 않게), 넉넉하면 창 안
   const practiceRoomy = !!practice && !bubble && shortSide >= HINT_INLINE_MIN;
   const followProgress = practice?.followProgress() ?? null;
+  const practiceStage = practice?.stage ?? null;
+  const practiceMask = useMemo(
+    () =>
+      practiceStage
+        ? maskFor(stageSize(practiceStage), practiceStage.mask)
+        : null,
+    [practiceStage],
+  );
   const bubbleLines = practice
     ? bubble && focused
       ? drillBubbleLines(practice)
@@ -1763,6 +1772,8 @@ function MiniCube() {
             <CubePosterPair
               n={cubeN}
               state={practice?.state ?? idleState ?? session.state}
+              // 공식 연습은 3D 장면처럼 단계 가리기를 건다
+              mask={practiceMask}
               settings={settings}
               captions={false}
               frontOnly={!mirrorShown}
@@ -2880,7 +2891,7 @@ function DrillCard({
               key={i}
               data-token-state={state}
               className={cn(
-                "rounded font-mono font-semibold transition-colors duration-300",
+                "rounded font-mono font-semibold",
                 roomy && "min-w-7 px-1 py-0.5 text-center text-sm",
                 state === "done" && "text-emerald-300",
                 roomy && state === "done" && "bg-emerald-500/25",
