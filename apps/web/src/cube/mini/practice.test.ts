@@ -72,6 +72,7 @@ describe("앱 메뉴에 넘길 단계", () => {
       "공식 하나로 맞추기",
       "CFOP",
       "ZZ",
+      "페트루스",
     ]);
     // 한 해법의 단계는 메뉴에서 이어져 있다(앱 메뉴가 묶음이 바뀔 때마다 묶음 이름을 단다)
     const runs = MENU_STAGES.map((s) => s.group).filter(

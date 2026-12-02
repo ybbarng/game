@@ -27,10 +27,14 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       ...PRACTICE_STAGES.filter((s) => s.method === "beginner").map(
         (s) => s.id,
       ),
-      ...MORE_STAGES.map((s) => s.id),
+      ...MORE_STAGES.filter((s) => s.method !== "petrus").map((s) => s.id),
       ...PRACTICE_STAGES.filter((s) => s.method !== "beginner").map(
         (s) => s.id,
       ),
+      "pt-222",
+      "pt-223",
+      "pt-eo",
+      "pt-f2l",
     ]);
     expect(ids(4)).toEqual(["444-edge-pairs", "parity-4x4"]);
     expect(ids(5)).toEqual(["555-edge-pairs", "edges-5x5"]);

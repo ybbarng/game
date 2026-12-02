@@ -5,7 +5,7 @@
 use crate::groups::{cube_groups, piece_faces};
 use crate::notation::CubeMove;
 use crate::state::{apply_move, face_colors, is_solved, rotated_solved, State};
-use crate::topology::{cube_rotations, cube_topology, PieceKind, F, OPPOSITE_FACE, R, U};
+use crate::topology::{cube_rotations, cube_topology, PieceKind, B, D, F, OPPOSITE_FACE, R, U};
 
 const WHITE: u8 = U as u8;
 /// 흰색 맞은편(엔진 색 번호: 흰0 빨1 초2 노3 주4 파5)
@@ -45,6 +45,8 @@ pub enum Goal {
     Petrus223,
     /// 페트루스 F2L: 지금 쥔 방향의 아래 두 층(윗면에 닿지 않는 조각, 바닥 색은 안 봄)
     PetrusF2l,
+    /// 엣지 방향(ZZ·페트루스): 나쁜 엣지 없음, 센터 색 기준
+    Eo,
 }
 
 impl Goal {
@@ -68,6 +70,7 @@ impl Goal {
             "petrus-222" => Goal::Petrus222,
             "petrus-223" => Goal::Petrus223,
             "petrus-f2l" => Goal::PetrusF2l,
+            "eo" => Goal::Eo,
             _ => return None,
         })
     }
@@ -200,6 +203,44 @@ fn any_frame(n: usize, colors: &[u8], pieces: &[usize]) -> bool {
     })
 }
 
+/// 홀수 크기의 센터 색 기준(사이트 `judge-methods.ts` `centerFrame`, 짝수 크기는 면 첫 칸)
+fn center_frame(n: usize, colors: &[u8]) -> [u8; 6] {
+    let nn = n * n;
+    let mid = (nn - 1) / 2;
+    std::array::from_fn(|f| colors[f * nn + mid])
+}
+
+/// 조각의 스티커 가운데 `want` 색인 첫 스티커가 `faces` 가운데 한 면에 있나(그런 스티커가 없으면 `None`)
+fn sticker_on(n: usize, colors: &[u8], piece: usize, want: &[u8], faces: &[usize]) -> Option<bool> {
+    let topo = cube_topology(n);
+    topo.pieces[piece]
+        .stickers
+        .iter()
+        .find(|&&s| want.contains(&colors[s]))
+        .map(|&s| faces.contains(&topo.stickers[s].face))
+}
+
+/// ZZ의 엣지 방향(사이트 `edgesOriented`): 엣지마다 기준 스티커(위·아래 색, 없으면 앞·뒤 색)가 기준 면(위·아래에 닿은
+/// 자리면 위·아래, 가운데 줄이면 앞·뒤)에 있으면 바른 방향
+fn edges_oriented(n: usize, colors: &[u8], fr: &[u8; 6]) -> bool {
+    let ud = [fr[U], fr[D]];
+    let fb = [fr[F], fr[B]];
+    let topo = cube_topology(n);
+    (0..topo.pieces.len())
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Edge)
+        .all(|p| {
+            let faces = piece_faces(n, p);
+            let ref_faces: &[usize] = if has(&faces, &[U, D]) {
+                &[U, D]
+            } else {
+                &[F, B]
+            };
+            sticker_on(n, colors, p, &ud, ref_faces)
+                .or_else(|| sticker_on(n, colors, p, &fb, ref_faces))
+                .unwrap_or(false)
+        })
+}
+
 fn face_is(n: usize, colors: &[u8], f: usize, color: u8) -> bool {
     let nn = n * n;
     (0..nn).all(|k| colors[f * nn + k] == color)
@@ -265,7 +306,8 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         | Goal::EdgesPaired
         | Goal::Petrus222
         | Goal::Petrus223
-        | Goal::PetrusF2l => {
+        | Goal::PetrusF2l
+        | Goal::Eo => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
@@ -327,6 +369,7 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         Goal::Petrus222 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R, F]))),
         Goal::Petrus223 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R]))),
         Goal::PetrusF2l => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U]))),
+        Goal::Eo => return edges_oriented(n, &colors, &center_frame(n, &colors)),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {

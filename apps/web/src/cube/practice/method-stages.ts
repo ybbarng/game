@@ -12,10 +12,23 @@ import {
 } from "../learn/beginner-cases";
 import { goalMet } from "../learn/judge";
 import {
+  PETRUS_EO_FOUR,
+  PETRUS_EO_QUIZ,
+  PETRUS_EO_TWO,
+} from "../learn/lessons-zz";
+import {
   type OneAlgStageId,
   oneAlgMoves,
   runOneAlgStage,
 } from "../learn/one-alg-path";
+import {
+  runPetrusBlock,
+  runPetrusEo,
+  runPetrusF2l,
+  stepMovesPetrusBlock,
+  stepMovesPetrusEo,
+  stepMovesPetrusF2l,
+} from "../learn/petrus-path";
 import {
   runTwistFirstStage,
   type TwistFirstStageId,
@@ -28,16 +41,22 @@ import type { AnyStage, DrillCase, MoreMethod } from "./types";
 export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
   "twist-first": "처음 맞추기(코너 방향 먼저)",
   "one-alg": "공식 하나로 맞추기",
+  petrus: "페트루스",
 };
 
 type SheetId = keyof typeof BEGINNER_CASE_SHEETS;
+/** 경우 표에서 연습 단계가 읽는 것 */
+type CaseTable = Pick<BeginnerCaseSheet, "title" | "mask" | "cases">;
 
 interface SheetSpec {
   id: string;
   title: string;
   method: MoreMethod;
-  /** 경우 표(여럿이면 차례대로 잇고, 표마다 모양 묶음으로 가른다) */
-  sheets: readonly SheetId[];
+  /**
+   * 경우 표(여럿이면 차례대로 잇고, 표마다 모양 묶음으로 가른다). 경우 표가 없는 단계는 강 쪽이 보여 주는 상황으로
+   * 같은 꼴의 표를 직접 둔다
+   */
+  sheets: readonly (SheetId | CaseTable)[];
   hold: "" | "z2";
   goal: GoalName;
   /** 그 시작 모양에서 강의 정해진 길이 내는 수 */
@@ -62,8 +81,8 @@ function setupOf(spec: SheetSpec, alg: string): string {
 }
 
 function sheetStage(spec: SheetSpec): AnyStage {
-  const sheets: BeginnerCaseSheet[] = spec.sheets.map(
-    (id) => BEGINNER_CASE_SHEETS[id],
+  const sheets: CaseTable[] = spec.sheets.map((s) =>
+    typeof s === "string" ? BEGINNER_CASE_SHEETS[s] : s,
   );
   const masks = [...new Set(sheets.map((s) => s.mask ?? "all"))];
   if (masks.length !== 1) throw new Error(`${spec.id}: 표마다 가리기가 다름`);
@@ -115,6 +134,46 @@ const oneAlg =
   (stage: OneAlgStageId) =>
   (s: PuzzleState): string =>
     join(runOneAlgStage(stage, s).steps.map(oneAlgMoves));
+
+const petrusF2l = (s: PuzzleState): string =>
+  join(runPetrusF2l(s).steps.map(stepMovesPetrusF2l));
+
+const petrusBlock =
+  (until: "222" | "223") =>
+  (s: PuzzleState): string =>
+    join(runPetrusBlock(s, until).steps.map(stepMovesPetrusBlock));
+
+const petrusEo = (s: PuzzleState): string =>
+  join(runPetrusEo(s).steps.map(stepMovesPetrusEo));
+
+/**
+ * 페트루스 엣지 방향은 경우 표 없이 규칙을 글로 가르친다(lessons-zz.ts). 강이 보여 주는 상황 셋(물음 하나, 해 보기
+ * 둘)을 표로 둔다. 이름은 강 글이 그 상황을 부르는 말(나쁜 엣지 자리)이다
+ */
+const PETRUS_EO_TABLE: CaseTable = {
+  title: "엣지 방향",
+  mask: "eo-edges",
+  cases: [
+    {
+      id: "two-ub",
+      alg: PETRUS_EO_QUIZ,
+      caption: "나쁜 엣지 둘: 앞-오른쪽, 위-뒤",
+      action: "",
+    },
+    {
+      id: "two-dr",
+      alg: PETRUS_EO_TWO,
+      caption: "나쁜 엣지 둘: 아래-오른쪽, 위-왼쪽",
+      action: "",
+    },
+    {
+      id: "four",
+      alg: PETRUS_EO_FOUR,
+      caption: "나쁜 엣지 넷: 앞-오른쪽, 위-왼쪽, 뒤-오른쪽, 위-앞",
+      action: "",
+    },
+  ],
+};
 
 const SPECS: SheetSpec[] = [
   // 처음 맞추기(코너 방향 먼저, lessons-twist-first.ts): 흰 십자·첫 층 코너는 흰 면 위, 둘째 층부터 흰 면 아래
@@ -238,6 +297,43 @@ const SPECS: SheetSpec[] = [
     hold: "z2",
     goal: "solved",
     solve: oneAlg("place"),
+  },
+  // 페트루스(petrus-path.ts): 노란 면 위로 쥐고 흰 쪽에 블록을 쌓는다. 블록 단계는 짝 넣기 표 다음에 짝 조각이 위 층 밖인 표
+  {
+    id: "pt-222",
+    title: "2×2×2",
+    method: "petrus",
+    sheets: ["beginner-pt-bl-pair", "beginner-pt-bl-out"],
+    hold: "z2",
+    goal: "petrus-222",
+    solve: petrusBlock("222"),
+  },
+  {
+    id: "pt-223",
+    title: "2×2×3",
+    method: "petrus",
+    sheets: ["beginner-pt-fl-pair", "beginner-pt-fl-out"],
+    hold: "z2",
+    goal: "petrus-223",
+    solve: petrusBlock("223"),
+  },
+  {
+    id: "pt-eo",
+    title: "엣지 방향",
+    method: "petrus",
+    sheets: [PETRUS_EO_TABLE],
+    hold: "z2",
+    goal: "eo",
+    solve: petrusEo,
+  },
+  {
+    id: "pt-f2l",
+    title: "F2L 마무리",
+    method: "petrus",
+    sheets: ["beginner-pt-base", "beginner-pt-out", "beginner-pt-pair"],
+    hold: "z2",
+    goal: "petrus-f2l",
+    solve: petrusF2l,
   },
 ];
 

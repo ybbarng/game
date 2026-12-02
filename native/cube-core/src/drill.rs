@@ -62,6 +62,13 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
         (3, "ll-twist") => &[AA_PERM, AB_PERM, "y x R' U R' D2 R U' R' D2 R2 x' y'"],
         // 페트루스(노란 면 위로 쥠): F2L은 마지막 층(엣지 방향은 그대로), 블록은 블록에 닿지 않는 면 돌리기
         (3, "petrus-f2l") => &["U", SUNE, ANTI_SUNE, T_PERM, UA_PERM],
+        // 엣지 방향(엣지와 센터만 봄, 코너는 회색): 위 층 코너만 옮기거나 비트는 공식(블록 코너는 그대로)
+        (3, "eo-edges") => &[
+            AA_PERM,
+            AB_PERM,
+            "y x R' U R' D2 R U' R' D2 R2 x' y'",
+            TWIST_PAIR,
+        ],
         (3, "petrus-222") => &["R", "U", "F", "R'", "U'", "F'", "R2", "U2", "F2"],
         (3, "petrus-223") => &["R", "U", "R'", "U'", "R2", "U2"],
         // 흰 십자(쥐기 없음, 십자가 위): 아래 층과, 옆면을 내렸다가 아래를 돌리고 다시 올리기(십자 엣지는 제자리)

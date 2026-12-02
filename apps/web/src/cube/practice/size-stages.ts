@@ -247,6 +247,7 @@ const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "one-alg",
   "cfop",
   "zz",
+  "petrus",
 ];
 
 const STAGES_3: AnyStage[] = CUBIE_METHODS_3.flatMap((m) =>

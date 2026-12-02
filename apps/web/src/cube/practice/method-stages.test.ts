@@ -32,6 +32,10 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
       ["oa-ep", "위 엣지 위치", 3],
       ["oa-twist", "위 코너 방향", 3],
       ["oa-place", "위 코너 위치", 4],
+      ["pt-222", "2×2×2", 27],
+      ["pt-223", "2×2×3", 26],
+      ["pt-eo", "엣지 방향", 3],
+      ["pt-f2l", "F2L 마무리", 16],
     ]);
   });
 
@@ -42,6 +46,14 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
         .filter((c) => c.id !== "done")
         .map((c) => c.caption),
     );
+    // 표 여럿을 이은 단계는 표마다 모양 묶음으로 가른다
+    const f2l = stage("pt-f2l");
+    expect(f2l.cases[0]?.name).toBe("바닥 엣지 블럭이 위 층");
+    expect([...new Set(f2l.cases.map((c) => c.group))]).toEqual([
+      BEGINNER_CASE_SHEETS["beginner-pt-base"].title,
+      BEGINNER_CASE_SHEETS["beginner-pt-out"].title,
+      BEGINNER_CASE_SHEETS["beginner-pt-pair"].title,
+    ]);
   });
 
   // 강의 정해진 길이 내는 수라 그 시작 모양에서 정확히 통과 모양이 된다. 윗면을 돌려 둔 모양은 맞춤(U·y)을 붙여서
@@ -64,7 +76,7 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
           }
     expect(fails).toEqual([]);
     // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷
-    expect(checked).toBe(159);
+    expect(checked).toBe(159 + (27 + 26 + 3 + 16) * 4);
   });
 
   it("시작 모양에는 아직 통과 모양이 이뤄져 있지 않다", () => {
