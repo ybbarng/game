@@ -760,11 +760,15 @@ export type LessonPlace =
   | { kind: "stage"; index: number }
   | { kind: "after" };
 
-/** 단원 머리에 보일 띠: 다른 해법 카드의 단계로 배우는 강이면 그 띠(`altStages`), 아니면 과정 띠 */
+/** 단원 머리에 보일 띠: 과정 띠에 없고 다른 해법 카드의 단계로만 배우는 강이면 그 띠(`altStages`), 아니면 과정 띠 */
 export function stagesFor(
   course: Course,
   lessonId: string,
 ): CourseStage[] | undefined {
+  // 과정 띠에 든 강(십자·F2L 등)은 과정 띠를 먼저 쓴다. 따로 띠에만 든 강만 따로 띠로.
+  if (course.stages?.some((s) => s.lessons.includes(lessonId))) {
+    return course.stages;
+  }
   const alt = course.altStages;
   if (alt?.some((s) => s.lessons.includes(lessonId))) return alt;
   return course.stages;

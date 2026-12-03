@@ -101,6 +101,17 @@ describe("단계 지도", () => {
       "OLL",
       "PLL",
     ]);
+    // 두 띠에 모두 든 F2L 강은 CFOP 띠(네 칸)의 둘째 칸
+    expect(titles("cfop-f2l-pair")).toEqual([
+      "십자",
+      "F2L(짝 넷)",
+      "OLL",
+      "PLL",
+    ]);
+    expect(lessonPlace(c, "cfop-f2l-pair")).toEqual({
+      kind: "stage",
+      index: 1,
+    });
     expect(lessonPlace(c, "cfop-pll-g")).toEqual({ kind: "stage", index: 3 });
     // 1LLL 강은 CFOP 띠(PLL 칸)에 들지 않는다
     expect(
