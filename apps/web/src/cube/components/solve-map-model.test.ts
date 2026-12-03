@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   CENTER_RULE_TURNS,
   edgeById,
+  MAP_METHODS,
   type MapEdge,
   PICTURE_LESSON,
 } from "../learn/solve-map";
@@ -55,12 +56,16 @@ describe("고른 해법", () => {
     ]).toEqual([["beginner", "cfop"], ["beginner"], ["beginner"]]);
   });
 
+  // 2026-12-03 마지막 접은 해법 CFOP(1LLL)에 강이 생겨(docs/47 16-73) 지금은 접은 해법이 없다. 장치는 남기고 접는 판정을 넘겨 본다
   it("접은 해법은 펼치거나 고를 때만 보인다", () => {
     const ids = (xs: { id: string }[]) => xs.map((m) => m.id);
-    expect(ids(visibleMethods(["cfop-1lll"], false, isExtra))).toContain(
+    const folded = (m: { id: string }) => m.id === "cfop-1lll";
+    expect(ids(visibleMethods(["cfop-1lll"], false, folded))).toContain(
       "cfop-1lll",
     );
-    expect(ids(visibleMethods([], false, isExtra))).not.toContain("cfop-1lll");
+    expect(ids(visibleMethods([], false, folded))).not.toContain("cfop-1lll");
+    expect(ids(visibleMethods([], true, folded))).toContain("cfop-1lll");
+    expect(MAP_METHODS.filter(isExtra)).toEqual([]);
   });
 });
 
@@ -188,6 +193,6 @@ describe("길 꼬리표", () => {
       // 첫 층 코너에서 배운 코너 돌리기 공식을 다시 쓴다
       edgeFormulaLabel(e("beginner-corner-twist"), beginner),
       edgeFormulaLabel(e("1lll"), cfop),
-    ]).toEqual([null, "공식 9개", "배운 공식", null]);
+    ]).toEqual([null, "공식 9개", "배운 공식", "공식 3,894개"]);
   });
 });

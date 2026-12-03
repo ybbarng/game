@@ -6,12 +6,12 @@
 //   읽는다(「ll1-o33-ua-ui」 → 「OLL 33 + U' + Ua퍼뮤」). 해법 화면 공식 수, 묶음 키, 훈련 묶음 이름, 강 요약·해 보기 수가 쓴다.
 // - `ll1-algs.json`(gzip 22KB, 1LLL 훈련·표·강을 열 때만): 경우마다 「공식 앞 윗면 돌리기|공식」. 그림은 흰 면 아래로 쥐고
 //   「공식 앞 윗면 돌리기 + 공식」을 거꾸로 친 모양이다(OLL 강 쥔 모양에서 그대로 치면 다 맞는다).
-// 단위 시험은 `ll1-sync.ts` 별칭이 자료를 바로 넣어 준다(사이트에서는 null).
+// 단위 시험은 `ll1-data-sync.ts` 별칭이 자료를 바로 넣어 준다(사이트에서는 null).
 import { LL_PICKS } from "./full-ll-picks";
 import type { Ll1BundleKey } from "./ll1-cases";
+import { LL1_DATA_SYNC } from "./ll1-data-sync";
 // 화면 시험(Playwright)이 강 자료를 노드 ESM으로 불러와 JSON 표시가 있어야 한다
 import idData from "./ll1-ids.json" with { type: "json" };
-import { LL1_SYNC } from "./ll1-sync";
 import type { AlgCase } from "./types";
 
 export type Ll1Turn = "" | "U" | "U'" | "U2";
@@ -146,7 +146,7 @@ function fill(data: Record<string, string[]>): void {
   }
   algs = m;
 }
-if (LL1_SYNC) fill(LL1_SYNC.algs);
+if (LL1_DATA_SYNC) fill(LL1_DATA_SYNC.algs);
 
 /** 1LLL 공식을 불러왔나 */
 export const ll1AlgsReady = (): boolean => algs !== null;

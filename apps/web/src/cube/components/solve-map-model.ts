@@ -119,7 +119,8 @@ export function edgeFormulaLabel(
   if (!e.formulas?.length) return null;
   const k = edgeFormulaCount(e, selected);
   // 「공식 9」는 9번 공식처럼 읽혀 개수임을 드러낸다(2026-11-26 사용자). 「앞 공식」도 뜻이 흐려 「배운 공식」
-  return k === 0 ? "배운 공식" : `공식 ${k}개`;
+  // 1LLL처럼 천이 넘으면 「공식 3,894개」로 자릿점을 찍는다
+  return k === 0 ? "배운 공식" : `공식 ${k?.toLocaleString("ko-KR")}개`;
 }
 
 /**

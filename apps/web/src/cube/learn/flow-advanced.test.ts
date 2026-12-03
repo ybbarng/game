@@ -9,6 +9,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { LL1_OLLS } from "./algs-1lll";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { PARITY_4X4 } from "./algs-big";
 import { BLD_CORNER_TARGETS, BLD_EDGE_TARGETS } from "./bld";
@@ -850,6 +851,8 @@ describe("과정 끝과 먼저 배울 과정", () => {
       "f2l",
       ...Array(7).fill("pll"),
       ...Array(9).fill("oll"),
+      // 1LLL 강 52(소개·OLL 강 50·한 번에 알아보기)는 1LLL로(docs/47 16-73)
+      ...Array(52).fill("1lll"),
     ]);
     expect(CFOP_INTRO.lessons.map((l) => l.drillGroup)).toEqual([
       undefined,
@@ -871,6 +874,10 @@ describe("과정 끝과 먼저 배울 과정", () => {
       "oll-bolt",
       "oll-dot",
       "all",
+      // 1LLL 소개는 OLL 45 묶음, OLL 강은 그 OLL 묶음, 한 번에 알아보기는 1LLL 전부
+      "1lll-o45",
+      ...LL1_OLLS.map((o) => `1lll-o${o.num}`),
+      undefined,
     ]);
     expect(TWO_LOOK_LL.lessons.map((l) => l.drill)).toEqual([
       undefined,

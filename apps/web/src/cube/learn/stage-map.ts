@@ -22,6 +22,7 @@ import {
 } from "./big-path";
 import { solveReduced } from "./big-solve";
 import { CF_MAP_STEP, solveCornersFirst } from "./corners-first-path";
+import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { solveTwoLook } from "./ll-compare";
 import {
@@ -484,6 +485,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
           "cfop-pll-diagonal",
           "cfop-pll-g",
           "cfop-pll-recognize",
+          // 1LLL 강(CFOP(1LLL)의 1LLL, docs/47 16-73)도 마지막 칸(강 머리가 「마무리」로 보이지 않게)
+          ...CFOP_1LLL_LESSONS.map((l) => l.id),
         ],
         goal: "solved",
       },

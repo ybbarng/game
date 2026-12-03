@@ -16,8 +16,8 @@ import { LL_PICKS, type UpTurn } from "./full-ll-picks";
 import { keepsCenters } from "./ll-cases";
 import type { Ll1BundleKey, Ll1Case } from "./ll1-cases";
 import { ollName, pllName } from "./ll1-cases";
+import { LL1_DATA_SYNC } from "./ll1-data-sync";
 import stats from "./ll1-picks/stats.json" with { type: "json" };
-import { LL1_SYNC } from "./ll1-sync";
 import { type AlgChunk, chunkAlg } from "./zbll-chunks";
 import { htm, refAlg, refName } from "./zbll-known";
 import type { PairRelation } from "./zbll-picks";
@@ -69,11 +69,11 @@ export async function loadLl1Picks(
   return cases;
 }
 
-/** 이미 불러온 묶음의 고른 공식(단위 시험은 늘 있다, `ll1-sync.ts`) */
+/** 이미 불러온 묶음의 고른 공식(단위 시험은 늘 있다, `ll1-data-sync.ts`) */
 export function ll1PicksNow(
   bundle: Ll1BundleKey,
 ): Record<string, Ll1Pick> | undefined {
-  return loaded.get(bundle) ?? LL1_SYNC?.picks[bundle];
+  return loaded.get(bundle) ?? LL1_DATA_SYNC?.picks[bundle];
 }
 
 /** 불러온 묶음에서 경우 하나의 고른 공식 */
