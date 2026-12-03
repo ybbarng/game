@@ -324,6 +324,7 @@ const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "roux",
   "zz",
   "petrus",
+  "corners-first",
 ];
 
 // 한 해법에 둘 다 있으면(ZZ) 다른 해법 단계(엣지 방향)가 먼저, 사이트 단계(블록 짝 넣기)가 뒤다

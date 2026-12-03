@@ -40,6 +40,8 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       "pt-223",
       "pt-eo",
       "pt-f2l",
+      "cf-corners",
+      "cf-edges",
     ]);
     expect(ids(4)).toEqual([
       "444-edge-pairs",
