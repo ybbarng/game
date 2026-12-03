@@ -55,6 +55,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "roux",
     "zz",
     "petrus",
+    // 강의를 이어 2026-12-03부터 카드 목록에 기본으로(지도에서는 접음, docs/47 16-59)
+    "corners-first",
   ]);
   // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, CFOP 카드에는 「프리드리히 해법」이 함께 보이고,
   // 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28. 2단계 OLL·PLL은 2026-11-29 사용자 확정으로 둘째 이름 없음)
@@ -134,13 +136,16 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(chips).toHaveAttribute("data-map-methods", "");
   const before = await chips.locator("button").count();
   // 「공식 하나로 맞추기」는 지도에서는 접어 두고 「다른 해법」을 펼칠 때 칩이 생긴다(카드 목록에는 보통 카드, docs/56 3-1)
+  // 「코너 먼저」도 같다(docs/47 16-59)
   await expect(chips.locator('[data-method="one-alg"]')).toHaveCount(0);
+  await expect(chips.locator('[data-method="corners-first"]')).toHaveCount(0);
   await mapMore.click();
   await expect(mapMore).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => chips.locator("button").count())
     .toBeGreaterThan(before);
   await expect(chips.locator('[data-method="one-alg"]')).toBeVisible();
+  await expect(chips.locator('[data-method="corners-first"]')).toBeVisible();
 });
 
 test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법의 강의를 보고, 단원 없는 걸음은 누를 수 없고, ← 해법 목록으로 돌아온다", async ({
@@ -226,6 +231,7 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
     "zz",
     "roux",
     "petrus",
+    "corners-first",
     "222-beginner",
   ]) {
     await page.goto(`/cube/methods?method=${id}`);
@@ -396,8 +402,7 @@ test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈
   page,
 }) => {
   const seen = new Set<string>();
-  // 접은 해법(코너 먼저)의 강도 들어갈 수 있어야 하니 「다른 해법」을 펼친 채로 본다
-  await page.goto("/cube/methods?more=1");
+  await page.goto("/cube/methods");
   const tabs = await page
     .locator("[data-size-tab]")
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-size-tab")));

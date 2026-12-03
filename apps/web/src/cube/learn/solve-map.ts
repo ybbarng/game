@@ -734,7 +734,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "scrambled",
     to: "corners-first",
     title: "코너 여덟",
-    // 3×3 처음 맞추기의 코너 돌리기·「코너 자리」 공식 그대로(거꾸로 친 것은 같은 공식, docs/47 16-50)
+    // 3×3 처음 맞추기의 코너 돌리기·「코너 자리」 공식 그대로(거꾸로 친 것은 같은 공식, docs/47 16-59)
     lessons: ["333-cf-corners"],
     formulas: [TWIST, CORNER_CYCLE],
   },
@@ -1081,7 +1081,9 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "corners-first",
     title: "코너 먼저",
-    extra: true,
+    // 2026-12-03 HQ(사용자가 맡김): 강의를 이었으니 해법 카드 목록에 기본으로 보인다. 지도는 「공식 하나로 맞추기」처럼
+    // 3×3 노선이 빽빽해지지 않게 「더 보기」를 펼칠 때만(docs/47 16-59)
+    mapExtra: true,
     course: "333-corners-first",
     edges: ["cf-corners", "cf-edges"],
   },

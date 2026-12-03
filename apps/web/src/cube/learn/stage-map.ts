@@ -146,7 +146,7 @@ function oneAlgDemoMoves(scramble: string): string[] {
   });
 }
 
-// 코너 먼저(docs/47 16-50): 단원 규칙으로 푼 수를 지도 걸음 둘(코너 여덟 · 엣지 열둘)로 묶는다. 단계 사이의
+// 코너 먼저(docs/47 16-59): 단원 규칙으로 푼 수를 지도 걸음 둘(코너 여덟 · 엣지 열둘)로 묶는다. 단계 사이의
 // 뒤집기·돌려 쥐기(z2·z)도 그 단계 수에 든다
 const CORNERS_FIRST_SCRAMBLE = TWIST_FIRST_SCRAMBLE;
 function cornersFirstDemoMoves(scramble: string): string[] {
@@ -363,7 +363,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     ],
   },
   "333-corners-first": {
-    // 해법 지도 걸음 둘 그대로(docs/47 16-50)
+    // 해법 지도 걸음 둘 그대로(docs/47 16-59)
     stages: [
       { title: "코너 여덟", lessons: ["333-cf-corners"], goal: "cf-corners" },
       { title: "엣지 열둘", lessons: ["333-cf-edges"], goal: "solved" },

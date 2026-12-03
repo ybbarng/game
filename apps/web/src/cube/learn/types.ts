@@ -397,7 +397,7 @@ export const SHEETS = {
   "beginner-pt-fl-pair":
     "페트루스 2×2×3 ②: 코너 블럭을 앞-왼쪽 위에 둔 짝 스물넷과 할 일(초록 위 열둘, 빨강 위 열둘)",
   "beginner-pt-fl-out": "페트루스 2×2×3 ②: 짝 조각이 위 층 밖에 있는 두 경우",
-  // 코너 먼저(beginner-cases.ts CF_SHEETS, corners-first-path.ts, docs/47 16-50)
+  // 코너 먼저(beginner-cases.ts CF_SHEETS, corners-first-path.ts, docs/47 16-59)
   "beginner-cf-corners-look":
     "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 횟수 없이)",
   "beginner-cf-corners": "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우",

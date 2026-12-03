@@ -256,12 +256,20 @@ describe("그래프", () => {
       "roux",
       "zz",
       "petrus",
+      "corners-first",
       "222-beginner",
       "222-from333",
       "ortega",
       "444-reduction",
       "444-yau",
       "555-reduction",
+    ]);
+  });
+
+  it("지도에서만 접는 해법은 공식 하나로 맞추기와 코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59)", () => {
+    expect(MAP_METHODS.filter((m) => m.mapExtra).map((m) => m.id)).toEqual([
+      "one-alg",
+      "corners-first",
     ]);
   });
 });
@@ -321,7 +329,7 @@ describe("공식 수", () => {
       coll: null,
       zbll: null,
       "1lll": null,
-      // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-50)
+      // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-59)
       "cf-corners": 2,
       "cf-edges": 7,
       "222-first-layer": 1,
@@ -975,6 +983,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
         "cfop",
         "roux",
         "zz",
+        "corners-first",
         "222-beginner",
         "222-from333",
         "ortega",

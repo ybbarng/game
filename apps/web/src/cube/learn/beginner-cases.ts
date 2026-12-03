@@ -646,7 +646,7 @@ const PT_BLOCK_SHEETS = {
   },
 } satisfies Record<`beginner-pt-${string}`, BeginnerCaseSheet>;
 
-// 코너 먼저(corners-first-path.ts, docs/47 16-50). 첫 층 코너는 처음 맞추기와 같은 여섯 경우를 코너 블럭과 센터만
+// 코너 먼저(corners-first-path.ts, docs/47 16-59). 첫 층 코너는 처음 맞추기와 같은 여섯 경우를 코너 블럭과 센터만
 // 보이게 그린다. 엣지 그림은 쥘 모습대로(빈자리를 위-왼쪽·위-오른쪽에, 가운데 층을 돌린 뒤) 그린다
 const cfUp = (solution: string) => setupFor(solution);
 const cfFlip = (solution: string) => setupFor(solution, "z2");

@@ -28,7 +28,7 @@ const WHOLE_METHOD_LESSONS = new Set(["333-safe-turns"]);
  * 오르테가는 그 강의의 강 하나만 쓴다), 기본 카드가 없으면 접힌 카드. 카드가 없는 강의(블라인드, 6×6·7×7)는 없다
  */
 export function courseOwner(courseId: string): MapMethod | undefined {
-  // 접힌 카드(「더 보기」)만 있는 강의(코너 먼저)는 그 카드가 주인이다
+  // 접힌 카드(「더 보기」)만 있는 강의는 그 카드가 주인이다
   return (
     MAP_METHODS.find((m) => m.course === courseId && !m.extra) ??
     MAP_METHODS.find((m) => m.course === courseId)

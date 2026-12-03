@@ -971,7 +971,7 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
           ...whiteLines(n, 4),
         ]),
       );
-    // 코너 먼저(docs/47 16-50): 맞춘 상태(흰 면 위)의 코너 블럭은 닿은 면이 셋, 엣지 블럭은 둘
+    // 코너 먼저(docs/47 16-59): 맞춘 상태(흰 면 위)의 코너 블럭은 닿은 면이 셋, 엣지 블럭은 둘
     case "cf-white-corners-solved":
       return z2(
         keepRandom(

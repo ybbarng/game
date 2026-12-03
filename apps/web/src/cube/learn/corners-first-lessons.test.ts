@@ -1,4 +1,4 @@
-// 「코너 먼저」 강(lessons-corners-first.ts)이 단원 규칙(corners-first-path.ts)과 맞는지 본다(docs/47 16-50).
+// 「코너 먼저」 강(lessons-corners-first.ts)이 단원 규칙(corners-first-path.ts)과 맞는지 본다(docs/47 16-59).
 // 시연·해 보기의 모범 답과 고리는 규칙이 같은 상황에서 내는 것, 해 보기는 단계의 모든 경우를 지나고, 고르기 문제의 답과
 // 글이 말하는 조각 움직임은 엔진으로 확인한다.
 import { faceColors, solvedCube } from "@game/cube-engine";

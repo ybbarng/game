@@ -2,7 +2,7 @@ import { goStep, no3d, shot } from "./cube";
 import { expect, test } from "./test";
 
 /**
- * 「코너 먼저」 강(docs/47 16-50): 단계마다 첫머리의 모든 경우 그림, 공식 덩어리 짜임, 쥐는 기준 고리가 화면에 보이는지
+ * 「코너 먼저」 강(docs/47 16-59): 단계마다 첫머리의 모든 경우 그림, 공식 덩어리 짜임, 쥐는 기준 고리가 화면에 보이는지
  * 본다. 모범 답·경우·고리가 규칙과 같은지는 단위 시험(corners-first-lessons.test.ts)이 엔진으로 본다.
  */
 
@@ -95,10 +95,12 @@ test("배우기: 코너 먼저 강은 M·E를 먼저 세우고, 코너 여덟·�
   await shot(page, "learn-cf-flip-cases", info.project.name);
 });
 
-test("해법 카드 「코너 먼저」(더 보기)를 누르면 해법 화면에 이 강의의 강이 차례대로 있다", async ({
+test("해법 카드 「코너 먼저」는 해법 카드 목록에 기본으로 보이고, 누르면 해법 화면에 이 강의의 강이 차례대로 있다", async ({
   page,
 }, info) => {
-  await page.goto("/cube/methods?method=corners-first");
+  await page.goto("/cube/methods");
+  await page.locator('[data-card="corners-first"]').click();
+  await expect(page).toHaveURL(/method=corners-first/);
   const screen = page.locator('[data-method-screen="corners-first"]');
   await expect(screen.locator("h2")).toContainText("코너 먼저");
   const ids = [
