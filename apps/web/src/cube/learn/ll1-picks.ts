@@ -14,9 +14,8 @@
 import { obj } from "@/lib/josa";
 import { LL_PICKS, type UpTurn } from "./full-ll-picks";
 import { keepsCenters } from "./ll-cases";
-import type { Ll1BundleKey, Ll1Case } from "./ll1-cases";
+import type { Ll1Case } from "./ll1-cases";
 import { ollName, pllName } from "./ll1-cases";
-import { LL1_DATA_SYNC } from "./ll1-data-sync";
 import stats from "./ll1-picks/stats.json" with { type: "json" };
 import { type AlgChunk, chunkAlg } from "./zbll-chunks";
 import { htm, refAlg, refName } from "./zbll-known";
@@ -41,47 +40,8 @@ export interface Ll1Pick {
   source?: string;
 }
 
-interface BundleFile {
-  cases: Record<string, Ll1Pick>;
-}
-
-const LOADERS: Record<Ll1BundleKey, () => Promise<{ default: unknown }>> = {
-  "oll-dot": () => import("./ll1-picks/dot.json"),
-  "oll-tscw": () => import("./ll1-picks/tscw.json"),
-  "oll-ccp": () => import("./ll1-picks/ccp.json"),
-  "oll-ifish": () => import("./ll1-picks/ifish.json"),
-  "oll-knight": () => import("./ll1-picks/knight.json"),
-  "oll-l": () => import("./ll1-picks/l.json"),
-  "oll-bolt": () => import("./ll1-picks/bolt.json"),
-};
-
-const loaded = new Map<Ll1BundleKey, Record<string, Ll1Pick>>();
-
-/** 묶음 하나의 고른 공식(경우 id → 공식) */
-export async function loadLl1Picks(
-  bundle: Ll1BundleKey,
-): Promise<Record<string, Ll1Pick>> {
-  const hit = ll1PicksNow(bundle);
-  if (hit) return hit;
-  const m = await LOADERS[bundle]();
-  const cases = (m.default as BundleFile).cases;
-  loaded.set(bundle, cases);
-  return cases;
-}
-
-/** 이미 불러온 묶음의 고른 공식(단위 시험은 늘 있다, `ll1-data-sync.ts`) */
-export function ll1PicksNow(
-  bundle: Ll1BundleKey,
-): Record<string, Ll1Pick> | undefined {
-  return loaded.get(bundle) ?? LL1_DATA_SYNC?.picks[bundle];
-}
-
-/** 불러온 묶음에서 경우 하나의 고른 공식 */
-export function ll1Pick(bundle: Ll1BundleKey, id: string): Ll1Pick {
-  const p = ll1PicksNow(bundle)?.[id];
-  if (!p) throw new Error(`고른 공식 없음(불러오기 전이거나 모르는 id): ${id}`);
-  return p;
-}
+// 묶음 파일을 불러오는 길은 작은 모듈에 있다(열람 표 장치가 처음부터 부른다)
+export { ll1Pick, ll1PicksNow, loadLl1Picks } from "./ll1-picks-load";
 
 export const LL1_PICK_STATS = stats;
 

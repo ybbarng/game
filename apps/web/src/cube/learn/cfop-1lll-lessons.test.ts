@@ -78,7 +78,7 @@ describe("1LLL 강(lessons-cfop-1lll.ts)", () => {
     const edge = edgeById("1lll");
     expect(edge?.lessons[0]).toBe("cfop-1lll-intro");
     expect(edge?.lessons.at(-1)).toBe("cfop-1lll-recognize");
-    expect(edge?.lessons).toContain("zz-zbll-intro");
+    expect(edge?.lessons.length).toBe(52);
     // 공식 수: ZBLL 472 + 1LLL 3,422
     expect(edge?.formulas?.length).toBe(3894);
   });
@@ -87,7 +87,7 @@ describe("1LLL 강(lessons-cfop-1lll.ts)", () => {
     const seen: string[] = [];
     for (const o of LL1_OLLS) {
       const steps = lessonOf(o.oll).steps;
-      const table = steps.find((s) => s.table?.head[1] === "이어 칠 공식");
+      const table = steps.find((s) => s.table?.head[2] === "이어 칠 공식");
       const comboNames = (table?.table?.rows ?? []).map((r) => r[0]);
       const combos = o.caseIds.filter((id) => ll1Role(id).role === "combo");
       expect(comboNames, o.oll).toEqual(combos.map(ll1Name));

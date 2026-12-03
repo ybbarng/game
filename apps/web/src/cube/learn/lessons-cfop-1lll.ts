@@ -63,7 +63,7 @@ function ollLesson(o: Ll1OllInfo): Lesson {
     id: ll1LessonId(o.oll),
     size: 3,
     title: `1LLL: OLL ${o.num}`,
-    summary: `OLL ${o.num} 모양의 ${o.caseIds.length}가지를 공식 하나로 끝내요. ${c.combo}가지는 앞에서 배운 공식 둘을 이어 친 공식이에요.${rest.length > 0 ? ` 나머지는 ${copula(rest.join("와 "))}.` : ""}`,
+    summary: `OLL ${o.num} 모양의 ${o.caseIds.length}가지를 공식 하나로 끝내요. ${c.combo}가지는 앞에서 배운 공식으로 이루어진 공식이에요.${rest.length > 0 ? ` 나머지는 ${copula(rest.join("와 "))}.` : ""}`,
     drill: "1lll",
     drillGroup: ll1GroupKey(o.oll),
     section: ll1BundleTitle(o.bundle),

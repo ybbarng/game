@@ -59,6 +59,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "zz-coll",
     // 2026-12-03 ZBLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-68)
     "zz-zbll",
+    // 2026-12-03 1LLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-73)
+    "cfop-1lll",
     // 강의를 이어 2026-12-03부터 카드 목록에 기본으로(지도에서는 접음, docs/47 16-59)
     "corners-first",
   ]);
@@ -114,21 +116,10 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(bld).toContainText("블라인드(올드 포흐만)");
   await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
   await expect(bld.locator("[data-card-strip]")).toHaveCount(0);
-  // 접은 해법은 「다른 해법」으로 펼친다. 켜고 끄는 스위치가 아니라 펴고 접는 단추(aria-expanded, 고정 규칙 3절)
-  const more = page.locator("[data-more-methods]");
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(more).not.toHaveAttribute("aria-pressed", /.*/);
-  await expect(page.locator('[data-card="cfop-1lll"]')).toHaveCount(0);
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  const controls = await more.getAttribute("aria-controls");
-  await expect(
-    page.locator(`[id="${controls}"] [data-card="cfop-1lll"]`),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/more=1/);
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator('[data-card="cfop-1lll"]')).toHaveCount(0);
+  // 3×3 카드에는 접은 해법이 없다(2026-12-03 마지막 접은 해법 CFOP(1LLL)에 강이 생겨 보통 카드, docs/47 16-73).
+  // 그래서 카드 목록의 「다른 해법」 단추도 없다
+  await expect(page.locator("[data-more-methods]")).toHaveCount(0);
+  await expect(page.locator('[data-card="cfop-1lll"]')).toBeVisible();
 
   // 전체 보기(지도)의 「다른 해법」도 같은 펴고 접는 단추: 펼치면 칩 줄에 접어 둔 해법 칩
   await page.goto("/cube/methods?view=map");
@@ -218,18 +209,16 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-step-group="coll"] [data-lesson]').first(),
   ).toHaveAttribute("href", "/cube/learn?lesson=zz-coll-intro");
-  // ZZ(ZBLL)의 ZBLL도 첫 강 「ZBLL 소개」부터(2026-12-03, docs/47 16-68). 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL
+  // ZZ(ZBLL)의 ZBLL도 첫 강 「ZBLL 소개」부터(2026-12-03, docs/47 16-68)
   await page.goto("/cube/methods?method=zz-zbll");
   await expect(
     page.locator('[data-step-group="zbll"] [data-lesson]').first(),
   ).toHaveAttribute("href", "/cube/learn?lesson=zz-zbll-intro");
+  // CFOP(1LLL)의 1LLL도 첫 강 「1LLL 소개」부터(2026-12-03, docs/47 16-73)
   await page.goto("/cube/methods?method=cfop-1lll");
   await expect(
-    page.locator('[data-step-group="1lll"] [data-edge="1lll"]'),
-  ).toBeVisible();
-  await expect(
-    page.locator('[data-step-group="1lll"] [data-lesson]'),
-  ).toHaveCount(0);
+    page.locator('[data-step-group="1lll"] [data-lesson]').first(),
+  ).toHaveAttribute("href", "/cube/learn?lesson=cfop-1lll-intro");
 });
 
 test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 카드 모든 강 줄에서 같고, 걸음 이름과 강 이름을 되풀이하지 않으며, 맨 위 띠는 없다", async ({
@@ -479,14 +468,20 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   await expect(tSection.locator('[data-lesson="zz-zbll-t2"]')).toBeHidden();
   await tSection.locator("summary").click();
   await expect(tSection.locator('[data-lesson="zz-zbll-t2"]')).toBeVisible();
-  // 강이 없는 걸음(CFOP(1LLL)의 1LLL)은 줄만, 덧붙임 글 없이
+  // CFOP(1LLL)의 1LLL: 소개 → OLL 강 50(OLL 강 묶음 소제목) → 한 번에 알아보기(docs/47 16-73)
   await page.goto("/cube/methods?method=cfop-1lll");
   const lll = await screenLessons(page);
-  expect(lll.groups).toContainEqual(["1lll", []]);
-  // (걸음 줄 꼬리표의 「강 없음」은 지도 꼬리표와 같은 내용이라 그대로, 그 아래 강 칸은 그리지 않는다)
-  await expect(
-    page.locator('[data-step-group="1lll"] [data-lessons-step]'),
-  ).toHaveCount(0);
+  const lllStep = lll.groups.find(([g]) => g === "1lll")?.[1] ?? [];
+  expect(lllStep[0]).toBe("cfop-1lll-intro");
+  expect(lllStep[1]).toBe("cfop-1lll-o2");
+  expect(lllStep.at(-1)).toBe("cfop-1lll-recognize");
+  expect(lllStep).toHaveLength(1 + 50 + 1);
+  const dot = page.locator(
+    '[data-step-group="1lll"] [data-lessons-section="점"]',
+  );
+  await expect(dot.locator('[data-lesson="cfop-1lll-o2"]')).toBeHidden();
+  await dot.locator("summary").click();
+  await expect(dot.locator('[data-lesson="cfop-1lll-o2"]')).toBeVisible();
 
   // 같은 강의를 쓰는 다른 카드(오르테가)는 그 걸음의 강만, 강의 앞뒤 강은 주인 카드(2×2 처음 맞추기)에
   await page.goto("/cube/methods?method=ortega");

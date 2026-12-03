@@ -27,7 +27,7 @@ import {
   llGroupsOf,
 } from "./ll-groups";
 import type { Ll1BundleKey } from "./ll1-cases";
-import { ll1PicksNow, loadLl1Picks } from "./ll1-picks";
+import { ll1PicksNow, loadLl1Picks } from "./ll1-picks-load";
 import { LL1_SYNC } from "./ll1-sync";
 import {
   TWO_LOOK_DONE,

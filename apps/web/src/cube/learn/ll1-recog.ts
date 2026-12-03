@@ -14,7 +14,7 @@
 // 경우 목록(`ll1-cases.ts`)을 세지 않고 고른 공식(`algs-1lll.ts`)에서 그림을 만든다: 흰 면 아래로 쥐고 「공식 앞 윗면
 // 돌리기 + 공식」을 거꾸로 친 모양. 시험(`ll1-recog.test.ts`)이 경우 목록의 3,422경우 모두를 엔진으로 맞춰 본다.
 import { cubieToFacelets } from "@game/cube-solver";
-import { subj, wa } from "@/lib/josa";
+import { copula, subj, wa } from "@/lib/josa";
 import { type Ll1Turn, ll1Alg, ll1Name, ll1OllInfo } from "./algs-1lll";
 import { LL_SOLVED, type Ll, llInverse, llMul, llOfAlg } from "./ll-cases";
 
@@ -37,9 +37,10 @@ export const STICKER_NAME: Record<number, string> = {
   36: "왼쪽 면 뒤쪽 끝",
   37: "왼쪽 면 가운데",
   38: "왼쪽 면 앞쪽 끝",
-  45: "뒷면 오른쪽 끝",
+  // 뒷면은 앞에서 본 왼쪽·오른쪽과 뒤에서 본 쪽이 반대라 옆면 이름으로 부른다(독자 검토)
+  45: "뒷면의 오른쪽 면 쪽 끝",
   46: "뒷면 가운데",
-  47: "뒷면 왼쪽 끝",
+  47: "뒷면의 왼쪽 면 쪽 끝",
 };
 
 /** 코너 블럭 자리마다 스티커(위, 옆 둘): 앞-오른쪽, 앞-왼쪽, 뒤-왼쪽, 뒤-오른쪽(이 차례로 돌면 이웃한다) */
@@ -341,7 +342,7 @@ export function formText(form: Pick<Ll1CornerForm, "same" | "opp">): string {
 /** 경우 하나를 알아보는 글(그림 방향에서) */
 export function unitText(look: Ll1OllLook, u: Ll1Unit): string {
   const form = look.forms[u.form] as Ll1CornerForm;
-  return `${form.name}: ${formText(form)} 기준과 같은 색인 엣지 블럭은 ${SIDE_WORD[u.same]}, 맞은편 색인 엣지 블럭은 ${SIDE_WORD[u.opp]}에 있어요.`;
+  return `코너 꼴은 ${copula(`「${form.name}」`)}(${formText(form).replace(/\.$/, "")}). 기준과 같은 색인 엣지 블럭은 ${SIDE_WORD[u.same]}, 맞은편 색인 엣지 블럭은 ${SIDE_WORD[u.opp]}에 있어요.`;
 }
 
 /** 그 경우를 그림 방향으로 쥔 줄 */

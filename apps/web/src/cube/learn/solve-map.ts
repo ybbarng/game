@@ -758,19 +758,15 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ZZ_ZBLL_LESSONS.map((l) => l.id),
     formulas: ids(ZBLL_CASES),
   },
-  // CFOP(1LLL)의 1LLL: 「1LLL 소개」 → ZBLL 강(엣지 블럭이 다 위를 보는 472, ZZ(ZBLL)와 함께 쓴다) → OLL 강 50 → 「1LLL 한 번에
-  // 알아보기」(lessons-cfop-1lll.ts, docs/47 16-73). 공식 수는 ZBLL 472 + 1LLL 3,422(PLL 21은 CFOP PLL 강에서 배운다)
+  // CFOP(1LLL)의 1LLL: 「1LLL 소개」 → OLL 강 50 → 「1LLL 한 번에 알아보기」(lessons-cfop-1lll.ts, docs/47 16-73). 엣지 블럭이 다
+  // 위를 보는 ZBLL 472는 ZZ(ZBLL) 카드의 ZBLL 강에서 배운다(해법 화면은 그 해법 강의의 강만 걸음 아래 둔다, `teachingLessons`).
+  // 공식 수는 ZBLL 472 + 1LLL 3,422(PLL 21은 CFOP PLL 강에서 배운다)
   {
     id: "1lll",
     from: "f2l",
     to: "solved",
     title: "1LLL",
-    lessons: [
-      LL1_INTRO.id,
-      ...ZZ_ZBLL_LESSONS.map((l) => l.id),
-      ...LL1_OLL_LESSONS.map((l) => l.id),
-      LL1_RECOG.id,
-    ],
+    lessons: [LL1_INTRO.id, ...LL1_OLL_LESSONS.map((l) => l.id), LL1_RECOG.id],
     formulas: [...ids(ZBLL_CASES), ...LL1_IDS],
   },
   {

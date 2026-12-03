@@ -27,7 +27,7 @@ import {
   ll1Role,
   loadLl1Algs,
 } from "./algs-1lll";
-import { teachChunks } from "./chunk-words";
+import { NEW_CHUNK, NEXT_CHUNK, teachChunks } from "./chunk-words";
 import { LL_HOLDS } from "./full-ll-picks";
 import { goalMet } from "./judge";
 import {
@@ -172,7 +172,13 @@ export function ll1Plan(id: string): string {
       r.rel === "mirror"
         ? "덩어리 차례는 그대로예요."
         : "거꾸로 치니 덩어리 차례도 뒤집혀요.";
-    return `앞에서 익힌 「${ll1Name(r.src)}」 공식을 ${REL[r.rel]} 친 공식이에요. 그 공식의 덩어리를 하나씩 바꿔요. ${order}`;
+    const srcOll = ll1Parse(r.src).oll;
+    // 다른 OLL 강의 공식이면 그 강 이름과 원 공식을 함께 적는다(강은 아무 데서나 시작한다, 독자 검토)
+    const where =
+      srcOll === ll1Parse(id).oll
+        ? "앞에서 익힌"
+        : `「1LLL: OLL ${ollNum(srcOll)}」 강에서 익히는`;
+    return `${where} 「${ll1Name(r.src)}」 공식을 ${REL[r.rel]} 친 공식이에요(원 공식 ${ll1Alg(r.src).alg}). 그 공식의 덩어리를 하나씩 바꿔요. ${order}`;
   }
   const slice = /\b(R2 r2|r2 R2|L2 l2|l2 L2)\b/.test(alg)
     ? " R2와 r2(L2와 l2)를 이어 치면 가운데 층만 반 바퀴 돌아요."
@@ -184,6 +190,10 @@ export function ll1Plan(id: string): string {
     return `${ro(setup.moves)} 블럭을 옮겨 두고 가운데 덩어리를 친 뒤 ${ro(undo.moves)} 되돌리는 공식이에요. 새로 외우는 공식이니 덩어리마다 나눠 익혀요.${slice}`;
   if (chunks.some((c) => c.kind === "repeat"))
     return `같은 덩어리 ${topic(chunks[0]?.moves ?? "")} 되풀이하는 공식이에요.${slice}`;
+  // 덩어리가 모두 앞에서 배운 공식(의 일부)이면 그렇게 부른다(독자 검토: 「새로 외우는」과 어긋났다)
+  const said = teachChunks(chunks).map((c) => c.says);
+  if (said.every((s) => s !== NEW_CHUNK && s !== NEXT_CHUNK))
+    return `앞에서 배운 공식(의 일부)을 이어 친 공식이에요. 덩어리마다 어느 공식인지 봐요.${slice}`;
   return `새로 외우는 공식이에요. 덩어리로 나눠 익혀요.${slice}`;
 }
 
@@ -192,8 +202,12 @@ export function ll1Plan(id: string): string {
 const lookOf = (id: string): Ll1OllLook => ll1OllLook(ll1Parse(id).oll);
 
 /** 표 줄의 경우 이름(대칭인 OLL의 다른 쪽은 쥔 쪽을 붙인다) */
-const unitName = (u: Ll1Unit): string =>
-  u.view ? `${ll1Name(u.id)}(그림에서 ${u.view} 돌린 쪽)` : ll1Name(u.id);
+export const unitName = (u: Ll1Unit): string =>
+  !u.view
+    ? ll1Name(u.id)
+    : u.view === "U2"
+      ? `${ll1Name(u.id)}(반대쪽으로 쥔 모습)`
+      : `${ll1Name(u.id)}(${u.view}만큼 돌려 쥔 모습)`;
 
 const stickers = (xs: number[]) =>
   xs.length === 0 ? "—" : xs.map((s) => STICKER_NAME[s]).join(", ");
@@ -208,8 +222,13 @@ export function ll1CaseSteps(id: string, first: boolean): LessonStep[] {
   const name = ll1Name(id);
   const focus = gripFocus(LL_HOLDS[oll]?.grip ?? "");
   const turn = pre ? ` 공식 앞에 ${ro(pre)} 윗면을 돌려요.` : "";
+  // 대칭인 OLL은 두 쪽 모두 표 그림과 같은 모양이다
+  const both =
+    look.views > 1
+      ? " 이 OLL은 다른 쪽으로 돌려도 같은 모양이니, 어느 쪽에서 멈췄든 알아보는 표에서 맞는 줄의 공식 앞 윗면 돌리기를 따라요."
+      : "";
   const start = first
-    ? `섞인 큐브에서는 윗면이 돌아가 있어요. 큐브를 통째로 돌리지 말고, 노란 스티커가 표 그림과 같은 모양이 될 때까지 윗면을 돌려요. 여기서는 표 그림에서 윗면을 한 번 돌려 두었으니 U'로 되돌려 ${name}의 표 그림과 같게 놓아요.`
+    ? `섞인 큐브에서는 윗면이 돌아가 있어요. 큐브를 통째로 돌리지 말고, 노란 스티커가 표 그림과 같은 모양이 될 때까지 윗면을 돌려요.${both} 여기서는 표 그림에서 윗면을 한 번 돌려 두었으니 U'로 되돌려 ${name}의 표 그림과 같게 놓아요.`
     : `U'로 윗면을 되돌려 ${name}의 표 그림과 같게 놓아요.`;
   const merged = MERGED[pre];
   const join = !pre
@@ -229,7 +248,7 @@ export function ll1CaseSteps(id: string, first: boolean): LessonStep[] {
     },
     {
       kind: "try",
-      body: `${start} ${join} 끝에 위 층이 옆 센터와 어긋나 있으면 윗면을 돌려 맞춰요.`,
+      body: `${start} ${join}${first ? " 끝에 위 층이 옆 센터와 어긋나 있으면 윗면을 돌려 맞춰요." : ""}`,
       setup: { alg: ll1TrySetup(id) },
       alg: ll1TryAlg(id),
       goal: GOAL,
@@ -256,24 +275,33 @@ export function edgeChoices(units: Ll1Unit[], quiz: Ll1Unit): Ll1Unit[] {
 }
 
 /** 알아보기 ② 한 쪽: 코너 꼴 하나의 열두 줄과 문제 */
-function edgeStep(look: Ll1OllLook, form: number): LessonStep {
+function edgeStep(look: Ll1OllLook, form: number, seed: number): LessonStep {
   const f = look.forms[form] as Ll1OllLook["forms"][number];
   const units = look.units.filter((u) => u.form === form);
-  // 문제: 다섯째 줄부터 보아 보기 넷이 서는 첫 줄
-  const order = [...units.slice(4), ...units.slice(0, 4)];
+  // 문제: 쪽마다·강마다 다른 줄부터 보아 보기 넷이 서는 첫 줄(늘 같은 자리면 보지 않고 맞힌다, 독자 검토)
+  const from = (seed + form * 5) % units.length;
+  const order = [...units.slice(from), ...units.slice(0, from)];
   const quiz =
     order.find((u) => edgeChoices(units, u).length === 4) ??
     (order[0] as Ll1Unit);
   const choices = edgeChoices(units, quiz);
+  const lead =
+    form === 0
+      ? `② 코너 꼴마다 열두 가지는 노랗지 않은 스티커가 기준과 같은 색인 엣지 블럭, 맞은편 색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 갈려요. 같은 색이면 기준 스티커와 같은 옆면이 제자리인 블럭이고, 맞은편 색이면 그 맞은편 면이 제자리인 블럭이에요. 엣지 블럭이 뒤집혀 있으면 그 스티커는 윗면에 있어요. 표 마지막 열은 공식 하나로 칠 때 그 공식 앞에 칠 윗면 돌리기예요(이름 가운데의 돌리기는 미리 읽기 때 PLL 공식 앞에 쳐요).${
+          look.views > 1
+            ? ` 반대쪽으로 쥔 모습도 줄로 있어 같은 경우가 두 줄에 나와요. 둘 중 어느 쪽으로 쥐었든 맞는 줄의 마지막 열대로 돌리고 공식을 쳐요. 「반대쪽으로 쥔 모습」 줄을 미리 읽기로 풀 때는 먼저 U2로 돌려 그림 쪽으로 쥐어요.`
+            : ""
+        } 코너 꼴 「${f.name}」의 열두 가지예요.`
+      : `코너 꼴 「${f.name}」(${formText(f).replace(/\.$/, "")})의 열두 가지예요.`;
   return {
     kind: "quiz",
-    body: `코너 꼴 「${f.name}」(${formText(f)}) 열두 가지는 기준과 같은 색인 엣지 블럭, 맞은편 색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 갈려요. 엣지 블럭은 노랗지 않은 스티커로 봐요. 아래 큐브를 보고 골라 보세요.`,
+    body: `${lead} 아래 큐브를 보고 골라 보세요.`,
     table: {
       head: [
         "경우",
         "같은 색 엣지 블럭",
         "맞은편 색 엣지 블럭",
-        "공식 앞 윗면 돌리기",
+        "공식 하나로 칠 때 공식 앞",
       ],
       rows: units.map((u) => [
         unitName(u),
@@ -306,7 +334,7 @@ function cornerStep(
   const quiz = (inForm.find((u) => u.view === "") ?? inForm[0]) as Ll1Unit;
   return {
     kind: "quiz",
-    body: `알아보기는 두 걸음이에요. ① 코너 꼴: 위 층 코너 블럭 넷이 서로 제자리인지, 대각선으로 놓인 둘이 바뀌었는지, 이웃한 둘이 바뀌었는지(바뀐 둘이 있는 옆)로 여섯 가지예요. OLL ${num} 모양대로 쥐면 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}. 코너 꼴은 아래 표처럼 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색인지로 갈려요. ② 다음 쪽부터 코너 꼴마다 엣지 블럭 둘의 자리로 경우를 가려요.${symmetric}`,
+    body: `알아보기는 두 걸음이에요. ① 코너 꼴: 위 층 코너 블럭 넷이 서로 제자리인지(윗면만 돌리면 넷이 모두 맞는 꼴), 대각선으로 놓인 둘이 바뀌었는지, 이웃한 둘이 바뀌었는지(바뀐 둘이 있는 옆)로 여섯 가지예요. OLL ${num} 모양대로 쥐면 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}. 코너 꼴은 아래 표처럼 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색인지로 갈려요. 「—」는 그 색인 스티커를 보지 않는다는 뜻이고, 한 자리에 둘이 적혀 있으면 둘 다 그 색이에요. ② 다음 쪽부터 코너 꼴마다 엣지 블럭 둘의 자리로 경우를 가려요.${symmetric}`,
     table: {
       head: ["코너 꼴", "기준과 같은 색", "기준과 맞은편 색"],
       rows: look.forms.map((f) => [f.name, stickers(f.same), stickers(f.opp)]),
@@ -343,7 +371,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
       ? ""
       : ` ${topic(`OLL ${o.num}`)} 윗면을 ${look.views === 2 ? "반 바퀴(U2)" : "한 번(U)"} 돌려도 같은 모양이라 OLL 강처럼 쥐는 쪽이 ${look.views === 2 ? "둘이에요" : "넷이에요"}. 어느 쪽으로 쥐었든 표에서 맞는 줄은 하나이고, 그 줄이 그 쪽에서 칠 공식 앞 윗면 돌리기를 알려 줘요.`;
   const parts = [
-    `${counts.combo}가지는 앞에서 배운 공식 둘을 이어 치는 공식`,
+    `${counts.combo}가지는 앞에서 배운 공식으로 이루어진 공식`,
     counts.fresh > 0 ? `${counts.fresh}가지는 새로 외우는 공식` : "",
     counts.pair > 0
       ? `${counts.pair}가지는 앞에서 익힌 공식을 거꾸로·거울로 친 짝`
@@ -365,7 +393,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
       })()
     : {
         question: `OLL ${o.num} 모양은 몇 가지인가요?`,
-        choices: ["22", String(n), "72"],
+        choices: ["36", String(n), "72"],
         answer: 1,
         why: `윗면을 돌려도 같은 모양이라 72가지보다 적은 ${n}가지예요.`,
       };
@@ -377,21 +405,22 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
   return [
     {
       kind: "quiz",
-      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}${symmetric} ${n}가지 가운데 ${copula(parts.join(", "))}. 이름대로 OLL ${o.num} 공식 → 윗면 돌리기 → PLL 공식을 치면(미리 읽기) 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
+      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold} ${n}가지 가운데 ${copula(parts.join(", "))}. 이름대로 OLL ${o.num} 공식 → 윗면 돌리기 → PLL 공식을 치면(미리 읽기) 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
       setup: { alg: ll1HeldSetup(skip ?? (o.caseIds[0] as string)) },
       mask: MASK,
       sheet: `ll-1lll-o${o.num}` as SheetName,
       quiz: firstQuiz,
     },
     cornerStep(look, o.num, symmetric),
-    ...look.forms.map((_, k) => edgeStep(look, k)),
+    ...look.forms.map((_, k) => edgeStep(look, k, i)),
     {
       kind: "look",
-      body: `${counts.combo}가지는 앞에서 배운 공식(전체 OLL·PLL, 2단계 공식, COLL·ZBLL 공식이나 그 거꾸로·거울) 하나나 둘을 이어 친 공식이에요. 둘 사이에 윗면 돌리기 하나가 들어갈 때도 있어요. 새로 외울 것은 어느 공식을 잇는지뿐이에요. 미리 읽기보다 짧으니 이것부터 바꿔 가요. 표는 경우마다 이을 공식이에요.`,
+      body: `${counts.combo}가지는 앞에서 배운 공식(전체 OLL·PLL, 2단계 공식, COLL·ZBLL 공식이나 그 거꾸로·거울) 하나나 둘을 이어 친 공식이에요. 둘 사이에 윗면 돌리기 하나가 들어갈 때도 있어요. 새로 외울 것은 어느 공식을 잇는지뿐이에요. 미리 읽기보다 짧으니 이것부터 바꿔 가요. 표는 경우마다 공식 앞 윗면 돌리기와 이을 공식이에요. COLL 공식은 ZZ(COLL·EPLL) 카드의 COLL 강, ZBLL 공식은 ZZ(ZBLL) 카드의 ZBLL 강에서 익히고, 공식 수는 OLL 열람 표에 모두 있어요.`,
       table: {
-        head: ["경우", "이어 칠 공식"],
+        head: ["경우", "공식 앞", "이어 칠 공식"],
         rows: combos.map((id) => [
           ll1Name(id),
+          ll1Alg(id).pre || "없음",
           refWords(pickOf(id).refs as string).join(" → "),
         ]),
       },
@@ -401,7 +430,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
     ll1CaseSteps(demoCombo, true)[0] as LessonStep,
     {
       kind: "try",
-      body: `이어 치는 ${counts.combo}가지 가운데 하나가 나와요. 노란 스티커가 표 그림과 같은 모양이 될 때까지 윗면을 돌려(U·U'·U2 가운데 하나) 놓고, 코너 꼴과 엣지 블럭 둘의 자리로 알아본 뒤 이을 공식을 쳐요. 「다른 상황」 단추를 눌러 여러 번 만나 보세요.`,
+      body: `이어 치는 ${counts.combo}가지 가운데 하나가 나와요. 노란 스티커가 표 그림과 같은 모양이 될 때까지 윗면을 돌려(U·U'·U2 가운데 하나) 놓고, 코너 꼴과 엣지 블럭 둘의 자리로 알아본 뒤 공식 앞 윗면 돌리기와 이을 공식을 쳐요. 「다른 상황」 단추를 눌러 여러 번 만나 보세요.`,
       cases: { set: "1lll", ids: combos },
       goal: GOAL,
       mask: MASK,
@@ -456,7 +485,7 @@ function introSteps(): LessonStep[] {
   return [
     {
       kind: "look",
-      body: "아래 두 층을 맞춘 뒤 전체 OLL·PLL로는 OLL 한 번, PLL 한 번, 공식 두 번으로 마지막 층을 끝냈어요. 1LLL은 마지막 층을 공식 한 번으로 끝내요(영어 1-Look Last Layer, 마지막 층을 한 번 보고 끝낸다는 뜻이에요). 마지막 층 경우는 다 맞은 것을 빼면 3,915가지예요. 엣지 블럭이 다 위를 보는 493가지는 PLL 21가지와 ZBLL 472가지예요. ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로 끝내는 모음이고, 이 걸음에 ZBLL 강이 함께 있어요. ZBLL 강은 ZZ 해법을 위해 만든 강이라 아래 두 층을 ZZ 방식으로 채운 큐브에서 시작하지만 마지막 층은 같아요. ZBLL 강은 COLL 강(위 층 코너 블럭의 방향과 자리를 한 번에 맞추는 공식)을 먼저 보면 쉬워요. 나머지 3,422가지를 이 강들에서 익혀요.",
+      body: "아래 두 층을 맞춘 뒤 전체 OLL·PLL로는 OLL 한 번, PLL 한 번, 공식 두 번으로 마지막 층을 끝냈어요. 1LLL은 마지막 층을 공식 한 번으로 끝내요(영어 1-Look Last Layer, 마지막 층을 한 번 보고 끝낸다는 뜻이에요). 마지막 층 경우는 다 맞은 것을 빼면 3,915가지 = PLL 21 + ZBLL 472 + 나머지 3,422예요. ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로 끝내는 모음이에요. 해법 카드 ZZ(ZBLL)의 ZBLL 강으로 익히고(아래 두 층을 ZZ 해법으로 채운 큐브에서 시작하지만 마지막 층은 같아요), 그 강은 COLL 강(위 층 코너 블럭의 방향과 자리를 한 번에 맞추는 공식을 가르치는 ZZ 해법 강)을 먼저 보면 쉬워요. 나머지 3,422가지를 이 단계의 OLL 강에서 익혀요. OLL 강의 이어 치기는 ZBLL·COLL 공식도 쓰니 ZBLL 강을 먼저 봐요.",
       setup: held,
       mask: MASK,
     },
@@ -492,29 +521,29 @@ function introSteps(): LessonStep[] {
     },
     {
       ...(ll1CaseSteps(id, true)[0] as LessonStep),
-      body: `같은 경우를 공식 하나로 치면 ${pvLen}수가 ${oneLen}수로 줄어요. ${ll1Plan(id)}`,
+      body: `같은 경우를 공식 하나로 치면 ${pvLen}수가 ${oneLen}수로 줄어요(공식 앞뒤 윗면 돌리기는 빼고, 가운데 층 돌리기 M은 두 수로 세요). ${ll1Alg(id).pre ? `공식 하나는 OLL 45 공식을 칠 때와 쥐는 방향이 달라 공식 앞에 ${ro(ll1Alg(id).pre)} 먼저 돌려요. ` : ""}${ll1Plan(id)}`,
     },
     {
       kind: "quiz",
-      body: `3,422가지는 OLL 강 묶음 일곱(점, T 모양·네모·C 모양·W 모양, …)과 그 안의 OLL 50으로 나눠 OLL마다 강 하나로 익혀요. 한 OLL은 72가지이고, 윗면을 돌려도 같은 모양인 OLL(1·20·55·56·57)은 더 적어요. 알아보기는 OLL 강처럼 쥔 뒤 두 걸음이에요. 먼저 「기준 스티커」를 정해요. 위 층 코너 블럭의 스티커 가운데 앞면 오른쪽 끝부터 정한 차례로 보아 노랗지 않은 첫 것이고, OLL 모양마다 늘 같은 자리예요. ① 코너 꼴: 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색(맞춘 큐브에서 마주 보는 면의 색)인지로 위 층 코너 블럭이 어떻게 놓였는지 여섯 가지 가운데 하나로 가려요. ② 노랗지 않은 스티커가 기준과 같은 색인 엣지 블럭, 맞은편 색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 열둘 가운데 하나로 가려요. 위 층 블럭은 노랗지 않은 스티커가 윗면을 볼 때가 있어요. 그 스티커는 「윗면 앞-오른쪽 스티커」처럼 윗면에서의 자리로 불러요. 이 그림을 두 걸음으로 읽으면 ${unitText(look, u)}`,
+      body: `알아보기는 OLL 강처럼 쥔 뒤 두 걸음이에요. 먼저 「기준 스티커」를 정해요. 위 층 코너 블럭의 노랗지 않은 스티커 가운데 OLL 모양마다 정해 둔 한 자리이고, 각 OLL 강의 알아보기 쪽이 그 자리를 알려 줘요. 이 그림에서는 ${copula(STICKER_NAME[look.ref] as string)}.\n① 코너 꼴: 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색(맞춘 큐브에서 마주 보는 면의 색)인지로 위 층 코너 블럭이 어떻게 놓였는지 여섯 가지 가운데 하나로 가려요. 색은 블럭을 알아보는 표시예요. 같은 색이면 기준 스티커와 같은 옆면이 제자리인 블럭이에요.\n② 엣지 블럭: 노랗지 않은 스티커가 기준과 같은 색인 엣지 블럭, 맞은편 색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 열둘 가운데 하나로 가려요.\n위 층 블럭은 노랗지 않은 스티커가 윗면을 볼 때가 있어요. 그 스티커는 「윗면 앞-오른쪽 스티커」처럼 윗면에서의 자리로 불러요. 그림에서 두 걸음을 찾아보세요.`,
       setup: held,
       mask: MASK,
       quiz: {
         question: "기준과 맞은편 색인 엣지 블럭은 어느 옆에 있나요?",
         choices: ["앞", "오른쪽", "뒤", "왼쪽"],
         answer: ["f", "r", "b", "l"].indexOf(u.opp),
-        why: `맞은편 색인 엣지 블럭은 ${SIDE_WORD[u.opp]}에 있어요.`,
+        why: unitText(look, u),
       },
     },
     {
       kind: "look",
-      body: `공식은 세 갈래예요. ① 이어 치기 ${combos.toLocaleString("ko-KR")}가지: 앞에서 배운 공식(전체 OLL·PLL, 2단계 공식, COLL·ZBLL 공식)이나 그 거꾸로·거울 하나, 또는 둘을 이어 친 것이에요(필요하면 사이에 윗면 돌리기 하나). 「거꾸로」는 공식을 끝 수부터 거슬러 올라가며 수마다 도는 방향을 반대로 친 것이고(R U R'의 거꾸로는 R U' R'), 「거울에 비춘」 것은 왼쪽과 오른쪽을 맞바꾼 것이에요(R은 L', U는 U'). ② 새로 외우는 공식 ${news}가지: 덩어리로 나눠 익혀요. ③ 짝 ${pairs}가지: 앞에서 익힌 공식을 거꾸로 치거나 거울에 비춰 친 것이에요. 공식에 나오는 소문자 r·l·f·u는 그 쪽 두 층을 함께 돌리는 수예요.`,
+      body: `공식은 세 갈래예요. ① 이어 치기 ${combos.toLocaleString("ko-KR")}가지: CFOP·2단계·COLL·ZBLL 강에서 배운 공식이나 그 거꾸로·거울 하나, 또는 둘을 이어 친 것이에요(필요하면 사이에 윗면 돌리기 하나). 「거꾸로」는 공식을 끝 수부터 거슬러 올라가며 수마다 도는 방향을 반대로 친 것이고(R U R'의 거꾸로는 R U' R'), 「거울에 비춘」 것은 왼쪽과 오른쪽을 맞바꾼 것이에요(R은 L', U는 U'). ② 새로 외우는 공식 ${news}가지: 1LLL 강에서 처음 배우는 공식이라 덩어리로 나눠 익혀요. ③ 짝 ${pairs}가지: 1LLL 강에서 익힌 새 공식을 거꾸로 치거나 거울에 비춰 친 것이에요. 공식에 나오는 소문자 r·l·f·u는 그 쪽 두 층을 함께 돌리는 수예요.`,
       setup: held,
       mask: MASK,
     },
     {
       kind: "look",
-      body: "배우는 차례는 OLL 강 묶음 차례(점 → T 모양·네모·C 모양·W 모양 → 코너 블럭만 맞음·P → 가로줄·물고기 → 기사·어색한 모양 → L → 번개)로 OLL 하나씩이에요. OLL 1·55·56·57은 다른 OLL의 절반, OLL 20은 4분의 1만큼만 나와요. 한 OLL 안에서는 이어 치기 → 새로 외우는 공식 → 짝 차례로 공식 하나로 바꿔 가고, 아직 못 바꾼 경우는 미리 읽기로 풀어요. 강은 어느 것부터 골라도 돼요. 표는 OLL마다 접고 펴며 3,422가지를 모두 보여요. 그림을 누르면 그 경우를 연습해요.",
+      body: "3,422가지는 엣지 블럭이 하나라도 뒤집힌 OLL 50가지마다 강 하나로 익혀요. 강은 OLL 강 묶음 차례(점 → T 모양·네모·C 모양·W 모양 → 코너 블럭만 맞음·P → 가로줄·물고기 → 기사·어색한 모양 → L → 번개)로 놓였어요. 한 OLL은 72가지이고, 윗면을 돌려도 같은 모양인 OLL 1·55·56·57은 40가지, OLL 20은 22가지예요. 이 다섯은 섞인 큐브에서 나오는 일도 다른 OLL의 절반(OLL 20은 4분의 1)이라 뒤로 미뤄도 돼요. 한 OLL 안에서는 이어 치기 → 새로 외우는 공식 → 짝 차례로 공식 하나로 바꿔 가고, 아직 못 바꾼 경우는 미리 읽기로 풀어요. 강은 어느 것부터 골라도 돼요. 표는 OLL마다 접고 펴며 3,422가지를 모두 보여요. 그림을 누르면 그 경우를 연습해요.",
       setup: held,
       mask: MASK,
       sheet: "ll-1lll-all",
@@ -539,21 +568,21 @@ function recogSteps(): LessonStep[] {
   return [
     {
       kind: "look",
-      body: "OLL 50 강을 모두 익혔다면 실제로 풀 때는 어느 경우인지 모른 채 마지막 층을 만나요. 알아보기는 네 걸음이에요. ① 위를 보는 노란 엣지 블럭이 넷이면 ZBLL이나 PLL이에요. ZBLL 강의 알아보기로 가요. ② 아니면 OLL 강 「OLL 57 한 번에 알아보기」처럼 OLL 모양을 알아보고 그 OLL 강처럼 쥐어요. ③ 기준 스티커로 코너 꼴을, ④ 엣지 블럭 둘의 자리로 경우를 알아봐요. 그 경우의 공식을 아직 모르면 이름대로 미리 읽기로 풀어요. 표는 3,422가지를 OLL마다 접고 펴며 모은 것이에요.",
+      body: "실제로 풀 때는 어느 경우인지 모른 채 마지막 층을 만나요. 알아보기는 네 걸음이에요. ① 위를 보는 노란 엣지 블럭이 넷이면 윗면이 다 노란지 봐요. 다 노라면 PLL 공식, 아니면 ZBLL 강의 「ZBLL 472 한 번에 알아보기」로 가요. ② 엣지 블럭이 하나라도 뒤집혀 있으면 CFOP OLL 강의 마지막 강 「OLL 57 한 번에 알아보기」처럼 OLL 모양을 알아보고 그 OLL 강처럼 쥐어요. ③ 기준 스티커로 코너 꼴을, ④ 엣지 블럭 둘의 자리로 경우를 알아봐요. 그 경우의 공식을 아직 모르면 이름대로 미리 읽기로 풀어요. 표는 3,422가지를 OLL마다 접고 펴며 모은 것이에요.",
       setup: held,
       mask: MASK,
       sheet: "ll-1lll-all",
     },
     {
       kind: "quiz",
-      body: "② OLL 모양을 알아봐요. 위를 보는 노란 엣지 블럭 둘이 가로줄이고 위를 보는 노란 코너 블럭 둘이 이웃해요.",
+      body: "② OLL 모양을 알아봐요. 노란 스티커 모양과 옆면 윗줄의 노란 스티커를 보고 골라 보세요.",
       setup: held,
       mask: MASK,
       quiz: {
         question: "어느 OLL 모양일까요?",
         choices: olls.map((x) => `OLL ${ollNum(x)}`),
         answer: olls.indexOf(ll1Parse(id).oll),
-        why: "노란 엣지 가로줄 한쪽 끝에 위를 보는 코너 블럭 둘이 붙어 T 모양이고, 옆면 윗줄로 가르면 OLL 33이에요.",
+        why: `위를 보는 노란 엣지 블럭 둘이 가로줄이고, 그 한쪽 끝에 위를 보는 코너 블럭 둘이 붙어 T 모양이에요. ${LL_HOLDS["oll-33"]?.look ?? ""} 그래서 OLL 33이에요.`,
       },
     },
     {
