@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(here, "../../web/package.json"));
-const { webkit } = require("@playwright/test");
+const { webkit, chromium } = require("@playwright/test");
 
 const dir = path.resolve(process.argv[2] ?? ".");
 const BASE = process.argv[3] ?? "https://game.byb.kr";
@@ -108,11 +108,29 @@ function sampleStore() {
     (ms, i) => record(i + 1, 7, ms),
   );
   seven.reverse();
+  // 3×3 그림 큐브 기록(docs/47 16-64): 「3-picture」 목록, 최고 5판(티어)에는 들지 않는다
+  const picture = [41_200, 38_950, 45_310, 36_780, 40_020, 39_640].map(
+    (ms, i) =>
+      record(i + 1, 3, ms, {
+        kind: "picture",
+        ...(i % 2 === 0
+          ? { scramble: SCRAMBLE, seed: 3000 + i, replay: replayOf(sol, 300) }
+          : {}),
+      }),
+  );
+  picture.reverse();
   const mini = {
     version: 1,
     n: 3,
     mirror: true,
-    records: { 3: three, 2: two, 5: five, 6: six, 7: seven },
+    records: {
+      3: three,
+      "3-picture": picture,
+      2: two,
+      5: five,
+      6: six,
+      7: seven,
+    },
     best5: {},
   };
   // 사이트 혼자 맞추기 기록도 넣어 둔다(앱 티어표·`records=cubie` 사이트 창은 이것을 보지 않아야 한다)
@@ -197,6 +215,13 @@ const WINDOWS = [
     ],
   },
   {
+    // 그림 큐브 기록(docs/47 16-64): 종류 칩 「그림」을 고른 기록 창(최고 5판 평균·구간 막대·다음 판 목표 없음)과 다시 보기
+    name: "records-picture",
+    path: "/cube/mini?view=records",
+    size: { width: 380, height: 600 },
+    shots: ["records-picture", "records-picture-replay"],
+  },
+  {
     // 가장 작은 기록 창(docs/52 5-8 「창 최소 크기」, `SheetSize.records`): 글이 잘리지 않는지, 안내 문단이 「5판」처럼
     // 숫자와 단위 사이에서 줄을 바꾸지 않는지. 티어표·설정 창은 가장 작은 너비가 처음 너비라 네이티브만 찍는다(native-*-min)
     name: "records-min",
@@ -234,9 +259,17 @@ const WINDOWS = [
   },
 ];
 
-const browser = await webkit.launch();
+// 이 맥에 Playwright WebKit이 없으면 `WINDOW_COMPARE_BROWSER=chrome`으로 시스템 Chrome을 쓴다(`playwright install`은 하지 않는다).
+// 생김새 판단은 WebKit 그림이 기준이라(standing-rules 2-1) Chrome으로 찍은 판은 그 사실을 PR에 적는다.
+// `WINDOW_COMPARE_ONLY=<창 이름,…>`이면 그 창만 찍는다(예: records-picture)
+const useChrome = process.env.WINDOW_COMPARE_BROWSER === "chrome";
+const only = (process.env.WINDOW_COMPARE_ONLY ?? "").split(",").filter(Boolean);
+const browser = useChrome
+  ? await chromium.launch({ channel: "chrome" })
+  : await webkit.launch();
 try {
   for (const w of WINDOWS) {
+    if (only.length > 0 && !only.includes(w.name)) continue;
     const open = async (data, viewport = w.size) => {
       const c = await browser.newContext({
         viewport,
@@ -293,7 +326,16 @@ try {
           .click();
         await page.waitForSelector("[data-keymap-message]");
       }
-      if (shot === "records-replay" || shot === "records-min-replay") {
+      if (shot === "records-picture") {
+        await page.locator("[data-mini-records-kind-option='picture']").click();
+        await page.waitForSelector("[data-mini-records-kind='picture']");
+        await page.waitForTimeout(300);
+      }
+      if (
+        shot === "records-replay" ||
+        shot === "records-min-replay" ||
+        shot === "records-picture-replay"
+      ) {
         await page.locator("[data-mini-replay-open]").first().click();
         await page.waitForSelector("[data-cube-ready]");
         await page.waitForTimeout(300);
@@ -329,6 +371,7 @@ try {
   // 비교판: 왼쪽 네이티브, 오른쪽 사이트(WebKit)
   const sheet = await browser.newPage({ deviceScaleFactor: 1 });
   for (const w of WINDOWS) {
+    if (only.length > 0 && !only.includes(w.name)) continue;
     const pairs = w.shots.filter(
       (s) =>
         existsSync(path.join(dir, `native-${s}.png`)) &&
@@ -344,7 +387,7 @@ try {
             ? 320
             : w.size.width;
         return `<figure><figcaption>네이티브 · ${s}</figcaption><img src="${img(`native-${s}.png`)}" style="width:${width}px"></figure>
-<figure><figcaption>사이트(WebKit) · ${s}</figcaption><img src="${img(`web-${s}.png`)}" style="width:${width}px"></figure>`;
+<figure><figcaption>사이트(${useChrome ? "Chrome" : "WebKit"}) · ${s}</figcaption><img src="${img(`web-${s}.png`)}" style="width:${width}px"></figure>`;
       })
       .join("");
     const html = path.join(dir, `compare-${w.name}.html`);

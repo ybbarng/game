@@ -172,7 +172,7 @@ export function RaceView(props: RaceViewProps) {
     ? room.game()?.practice
     : room.state?.settings.practice;
   if (practice) return <PracticeRaceView {...props} />;
-  // 그림 큐브 판(docs/47 16-66): 내 큐브·상대 작은 큐브·다시 보기가 모두 화살표를 그린다. 판이 열렸으면 그 판의 종류,
+  // 그림 큐브 판(docs/47 16-67): 내 큐브·상대 작은 큐브·다시 보기가 모두 화살표를 그린다. 판이 열렸으면 그 판의 종류,
   // 아니면 방 설정의 종류(다시 보기는 판 기록의 종류로 따로 감싼다)
   const game = room.game();
   const picture = game ? !!game.picture : room.kind() === "picture";

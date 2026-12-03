@@ -255,6 +255,78 @@ test(
   },
 );
 
+test("그림 큐브(docs/47 16-64): 3×3에서 종류 칩으로 고르고 기억하며, 그림 섞기를 거꾸로 맞추면 「3-picture」 기록에만 남는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 380 });
+  await installClock(page);
+  await page.goto("/cube/mini");
+  const main = page.locator("main[data-mini]");
+  await expect(main).toHaveAttribute("data-input-ready", "", {
+    timeout: SCRAMBLE_TIMEOUT,
+  });
+  await pauseClock(page);
+  await fromApp(page, { type: "focus", focused: true });
+  await expect(main).toHaveAttribute("data-mini-kind", "normal");
+  // 구석 메뉴: 크기 단추 아래 칩 둘(여럿 중 하나 고르기)
+  await page.locator("[data-mini-menu]").click();
+  const picture = page.locator("[data-mini-kind-option='picture']");
+  await expect(page.locator("[data-mini-kinds] button")).toHaveText([
+    "일반",
+    "그림",
+  ]);
+  await picture.click();
+  await expect(main).toHaveAttribute("data-mini-kind", "picture");
+  await expect(picture).toHaveAttribute("aria-pressed", "true");
+
+  // 그림 섞기(씨앗 42)를 거꾸로 두면 센터까지 맞아 끝난다
+  await fromApp(page, { type: "scramble", seed: 42 });
+  await expect(main).toHaveAttribute("data-mini-phase", "ready", {
+    timeout: SCRAMBLE_TIMEOUT,
+  });
+  const text = (await main.getAttribute("data-mini-scramble")) ?? "";
+  // 그림 섞기는 센터 공식이 붙어 일반 3×3 섞기(21수 이하)보다 길다
+  expect(text.split(" ").length).toBeGreaterThan(25);
+  for (const k of inverseKeys(text)) await page.keyboard.press(k);
+  await expect(main).toHaveAttribute("data-mini-phase", "done");
+  const book = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("cube.mini.v1") ?? "{}"),
+  );
+  expect(book.kind).toBe("picture");
+  expect(book.records["3-picture"]).toHaveLength(1);
+  expect(book.records["3-picture"][0].kind).toBe("picture");
+  expect(book.records["3"]).toBeUndefined();
+  expect(book.best5).toEqual({});
+
+  // 기록 칸: 3×3이면 종류 칩, 처음은 큐브가 기억한 그림. 그림은 「3-picture」 한 판, 최고 5판 평균 줄이 없다
+  await fromApp(page, { type: "records", open: true });
+  const panel = page.locator("[data-mini-records='3']");
+  await expect(panel).toHaveAttribute("data-mini-records-kind", "picture");
+  await expect(panel.locator("[data-mini-records-kinds] button")).toHaveText([
+    "일반",
+    "그림",
+  ]);
+  await expect(panel.locator("[data-mini-record]")).toHaveCount(1);
+  await expect(panel.locator("[data-mini-best5]")).toHaveCount(0);
+  await panel.locator("[data-mini-records-kind-option='normal']").click();
+  await expect(panel).toHaveAttribute("data-mini-records-kind", "normal");
+  await expect(panel.locator("[data-mini-record]")).toHaveCount(0);
+  await expect(panel.locator("[data-mini-best5]")).toHaveCount(1);
+  await fromApp(page, { type: "records", open: false });
+
+  // 다른 크기는 일반으로 열고 칩이 없다. 3×3으로 돌아오면 다시 그림(기억한 값은 그대로)
+  await page.locator("[data-mini-size='4']").click();
+  await expect(main).toHaveAttribute("data-mini-kind", "normal");
+  await expect(page.locator("[data-mini-kinds]")).toHaveCount(0);
+  await page.reload();
+  await expect(main).toHaveAttribute("data-input-ready", "", {
+    timeout: SCRAMBLE_TIMEOUT,
+  });
+  await expect(main).toHaveAttribute("data-mini-n", "4");
+  await fromApp(page, { type: "size", n: 3 });
+  await expect(main).toHaveAttribute("data-mini-kind", "picture");
+});
+
 /**
  * 거울은 직접 맞출 때만(docs/47 15-14): 맞춘 큐브에는 없고, 섞으면 나타나고, 포커스를 잃거나 다 맞추면 숨는다.
  * 숨으면 앱에 알리는 누르는 자리(`hit`)도 큐브 하나로 줄어 그 밖의 누르기가 아래 앱으로 간다. 시계는 진짜 시간

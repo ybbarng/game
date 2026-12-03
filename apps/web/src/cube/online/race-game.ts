@@ -102,7 +102,7 @@ export interface CubeRaceGame extends RaceGame<CubeAct, PuzzleState> {
   shape?: RaceShape;
   /** 공식 연습 대결의 규칙(docs/47 16-14). 일반 판은 없다 */
   practice?: VersusRule;
-  /** 그림 큐브 판(docs/47 16-66): 센터 방향까지 맞아야 끝. 일반 판은 없다 */
+  /** 그림 큐브 판(docs/47 16-67): 센터 방향까지 맞아야 끝. 일반 판은 없다 */
   picture?: true;
 }
 
@@ -205,7 +205,7 @@ export function createCubeRaceGame(
    */
   shape?: RaceShape,
   /**
-   * 그림 큐브(docs/47 16-66, 3×3만): `scrambler`는 그림 섞기(`scramblePicture333`)를 내고, 끝 판정은 센터 방향까지 본다.
+   * 그림 큐브(docs/47 16-67, 3×3만): `scrambler`는 그림 섞기(`scramblePicture333`)를 내고, 끝 판정은 센터 방향까지 본다.
    * 시작 상태 지문에 `|picture`를 붙여 모든 기기가 같은 종류로 섞었는지 맞춰 본다. 파티 모드·목표 다르게·모양 만들기와는
    * 함께 쓰지 않는다(방이 막는다)
    */

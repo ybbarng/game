@@ -21,6 +21,8 @@ interface CaseData {
   from?: [string, string];
   sets: Record<string, number | string | null>;
   algs: [string, string, string][];
+  /** 무리 대표에만: 후보 늘리기(R·U, R·U·F, R·U·L 묶음 최단부터 두 수 더 긴 것까지) */
+  extra?: [string, string, string][];
   combos?: [string, string, string][];
 }
 const CASES = data.cases as unknown as Record<string, CaseData>;
@@ -54,6 +56,7 @@ describe("ZBLL 공식 후보(zbll-candidates.json)", () => {
       const d = CASES[c.id] as CaseData;
       const all = [
         ...d.algs.map(([, pre, alg]) => [pre, alg] as const),
+        ...(d.extra ?? []).map(([, pre, alg]) => [pre, alg] as const),
         ...(d.combos ?? []).map(([pre, alg]) => [pre, alg] as const),
       ];
       for (const [pre, alg] of all) {
@@ -75,7 +78,7 @@ describe("ZBLL 공식 후보(zbll-candidates.json)", () => {
         if (set === "all") expect(htm(alg), c.id).toBe(d.opt);
         else expect(htm(alg), c.id).toBeLessThanOrEqual(base + 4);
       }
-      for (const [, , alg] of d.combos ?? [])
+      for (const [, , alg] of [...(d.combos ?? []), ...(d.extra ?? [])])
         expect(htm(alg), c.id).toBeLessThanOrEqual(base + 4);
     }
   });

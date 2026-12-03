@@ -105,7 +105,7 @@ export function CubeVsApp() {
   });
   const party = partyMode !== null && !practiceOn;
   const shapeNow = shapeOn && shapeSupports(n) && !practiceOn;
-  // 종류(docs/47 16-66): 기억한 종류로 열고 여기서 바꾸면 기억도 바꾼다. 그림은 3×3 일반 규칙에서만
+  // 종류(docs/47 16-67): 기억한 종류로 열고 여기서 바꾸면 기억도 바꾼다. 그림은 3×3 일반 규칙에서만
   const kind = useKindFor(n);
   const picture = kind === "picture" && !party && !shapeNow && !practiceOn;
   // 크기를 바꿔 고른 어려움이 없으면 그 크기의 첫 어려움으로

@@ -3,7 +3,7 @@ import { ONLY_DESKTOP } from "./projects";
 import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
 
 /**
- * 그림 큐브 대결(docs/47 16-66): 방 설정 「종류」 칩, 그림 판의 화살표(내 큐브·상대 작은 큐브·다시 보기), 컴퓨터가 센터까지
+ * 그림 큐브 대결(docs/47 16-67): 방 설정 「종류」 칩, 그림 판의 화살표(내 큐브·상대 작은 큐브·다시 보기), 컴퓨터가 센터까지
  * 맞춰 끝냄. 3D 그림은 끄고 무늬는 3D를 못 그릴 때의 큐브 그림(`data-picture-mark`)으로 본다. 컴퓨터 시간은 시계를 감아
  * 기다린다(`fastForwardUntil`). 판은 씨앗을 정하지 않아도 같은 조건으로 끝난다(초고수 컴퓨터가 제한 시간 안에 맞춘다).
  */
@@ -101,7 +101,7 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await expect(
       guest.locator('[data-cube-kind] [data-kind-option="normal"]'),
     ).toBeDisabled();
-    // 초고수(그림 3×3 계획 13~18초, docs/47 16-66)
+    // 초고수(그림 3×3 계획 13~18초, docs/47 16-67)
     const pro = await host
       .locator('[data-cube-bot-level] option[value$=":pro"]')
       .getAttribute("value");

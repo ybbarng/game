@@ -87,6 +87,19 @@ public enum CubeGeometry {
     }
   }
 
+  /// 그림 큐브 무늬를 스티커 층 위에서 돌릴 각(라디안, 층 평면에서 시계 반대가 +, docs/47 16-64). 무늬는 층의 위(+y)를
+  /// 가리키게 그려 두고 이만큼 돌리면 세계 방향 `up`(코어 `picture_up`, 사이트 `pictureUp`)을 가리킨다.
+  /// 스티커 층의 두 축은 조각 면 행렬 [`faceRotation`]의 첫째·둘째 열이다. 거울 판의 스티커는 같은 층을 판 평면으로 누른
+  /// 것이라 같은 각이면 사이트 `mirrorPictureAxes`처럼 무늬의 세계 방향이 판에 그대로 놓인다(거울상)
+  public static func pictureAngle(normal: [Int], up: [Int]) -> Double {
+    let m = faceRotation(normal)
+    let u = up.map(Double.init)
+    let a = m[0] * u[0] + m[1] * u[1] + m[2] * u[2]
+    let b = m[4] * u[0] + m[5] * u[1] + m[6] * u[2]
+    // 층의 위(0, 1)를 θ만큼 돌리면 (−sin θ, cos θ)
+    return atan2(-a, b)
+  }
+
   /// 수의 각(라디안, 오른손 방향). 축의 + 쪽에서 시계 90°(turns 1)는 −90°, 반 바퀴는 −180°, 반대(turns 3)는 +90°
   public static func moveAngle(turns: Int) -> Double {
     switch turns {

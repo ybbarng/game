@@ -238,6 +238,7 @@ final class CACubeView: NSView {
     buildPieces()
     panels = CubeGeometry.mirrorPanels(n: n)
     buildPanels()
+    buildArrows()
     painted = painted.map { _ in 255 }
     paintShown()
     applyCamera(animated: false)
@@ -405,11 +406,101 @@ final class CACubeView: NSView {
     var colors = [UInt8](repeating: 0, count: painted.count)
     _ = cubie_game_shown_colors(game, &colors, UInt32(colors.count))
     paint(colors)
+    guard !arrows.isEmpty else { return }
+    var ups = [Int8](repeating: 0, count: painted.count * 3)
+    _ = cubie_game_shown_picture_ups(game, &ups, UInt32(ups.count))
+    paintArrows { i in ups[(3 * i)..<(3 * i + 3)].map(Int.init) }
   }
 
-  /// 맞춘 큐브 색(자리 번호 = 면 × n² + …라 면 번호가 곧 색)
+  /// 맞춘 큐브 색(자리 번호 = 면 × n² + …라 면 번호가 곧 색). 그림 큐브 무늬도 맞춘 방향(자리 기준 위)으로
   private func paintSolved() {
     paint((0..<painted.count).map { UInt8($0 / (n * n)) })
+    paintArrows { i in Self.slotUp(self.slots[i].normal) }
+  }
+
+  // MARK: 그림 큐브 무늬(docs/55, docs/47 16-64)
+
+  /// 그림 큐브를 켜고 끈다(3×3에서만 켜진다, 코어 `cubie_game_set_picture`). 다음 섞기부터 그림 섞기·센터 방향까지 판정이고,
+  /// 센터 블럭 스티커(큐브와 거울 판 모두)에 화살표를 그린다
+  func setPicture(_ on: Bool) {
+    cubie_game_set_picture(game, on)
+    picture = cubie_game_picture(game)
+    guard !stickerLayers.isEmpty else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    buildArrows()
+    paintShown()
+    CATransaction.commit()
+  }
+
+  private(set) var picture = false
+  /// 스티커 자리마다 무늬 층(큐브 하나 + 거울 판마다 하나). 그림 큐브의 센터 블럭 자리만 있다
+  private var arrows: [Int: [CAShapeLayer]] = [:]
+  /// 무늬마다 지금 돌린 각(바뀐 것만 고친다)
+  private var arrowAngles: [Int: Double] = [:]
+
+  /// 자리 기준 위(코어 `picture.rs` `slot_up`, 사이트 `slotUp`): 윗면은 뒤, 아랫면은 앞, 옆 네 면은 위
+  static func slotUp(_ normal: [Int]) -> [Int] {
+    switch (normal[0], normal[1], normal[2]) {
+    case (0, 1, 0): return [0, 0, -1]
+    case (0, -1, 0): return [0, 0, 1]
+    default: return [0, 1, 0]
+    }
+  }
+
+  /// 화살표 무늬(사이트 `picture/arrow.ts` `ARROW`와 같은 경로·색). 경로는 스티커 한 변 1인 정사각형 위(위쪽이 −y)라
+  /// 층 좌표(y가 위)로 뒤집어 한 변 `side`로 늘린다. 화살표는 층의 위(+y)를 가리킨다
+  static func arrowLayer(side: CGFloat) -> CAShapeLayer {
+    let pts: [(CGFloat, CGFloat)] = [
+      (0.5, 0.13), (0.8, 0.45), (0.61, 0.45), (0.61, 0.86), (0.39, 0.86), (0.39, 0.45), (0.2, 0.45),
+    ]
+    let path = CGMutablePath()
+    for (k, p) in pts.enumerated() {
+      let q = CGPoint(x: p.0 * side, y: (1 - p.1) * side)
+      if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
+    }
+    path.closeSubpath()
+    let l = CAShapeLayer()
+    l.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+    l.path = path
+    l.fillColor = CGColor(srgbRed: 18 / 255, green: 18 / 255, blue: 20 / 255, alpha: 0.86)
+    l.strokeColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.7)
+    l.lineWidth = 0.035 * side
+    l.lineJoin = .miter
+    l.allowsEdgeAntialiasing = true
+    return l
+  }
+
+  /// 무늬 층을 (다시) 둔다. 그림 큐브가 아니면 모두 지운다
+  private func buildArrows() {
+    for ls in arrows.values { ls.forEach { $0.removeFromSuperlayer() } }
+    arrows = [:]
+    arrowAngles = [:]
+    guard picture, stickerLayers.count == slots.count else { return }
+    for (i, s) in slots.enumerated() where s.pos2.filter({ $0 != 0 }).count == 1 {
+      var ls: [CAShapeLayer] = []
+      for host in [stickerLayers[i]] + mirrorStickers.map({ $0[i] }) {
+        let a = Self.arrowLayer(side: host.bounds.width)
+        a.position = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+        host.addSublayer(a)
+        ls.append(a)
+      }
+      arrows[i] = ls
+    }
+  }
+
+  /// 무늬를 자리마다 세계 방향 `up`으로 돌린다(바뀐 것만)
+  private func paintArrows(_ up: (Int) -> [Int]) {
+    guard !arrows.isEmpty else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (i, ls) in arrows {
+      let t = CubeGeometry.pictureAngle(normal: slots[i].normal, up: up(i))
+      guard arrowAngles[i] != t else { continue }
+      arrowAngles[i] = t
+      for l in ls { l.setAffineTransform(CGAffineTransform(rotationAngle: t)) }
+    }
+    CATransaction.commit()
   }
 
   // MARK: 입력

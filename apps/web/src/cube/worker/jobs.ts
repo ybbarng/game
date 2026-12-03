@@ -28,7 +28,7 @@ export type CubeJob =
       seed: number;
       /** 모양 만들기: 목표 모양 공식 */
       shape?: string;
-      /** 그림 큐브: 끝에 「센터 방향」 단계를 붙이고 센터까지 맞춘다(docs/47 16-66) */
+      /** 그림 큐브: 끝에 「센터 방향」 단계를 붙이고 센터까지 맞춘다(docs/47 16-67) */
       picture?: true;
     }
   | {

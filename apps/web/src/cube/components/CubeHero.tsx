@@ -10,6 +10,8 @@ import {
 } from "../hero/methods";
 import { HERO_BOX, heroPosterSrc } from "../hero/poster";
 import type { HeroHandle } from "../hero/run";
+import { pictureMarkFor } from "../picture/current-mark";
+import { useKindFor } from "../picture/kind";
 import { useCubeSettings } from "../settings";
 import { useReducedMotion } from "../use-reduced-motion";
 import { solvedStickers } from "../view/geometry";
@@ -57,6 +59,10 @@ export function CubeHero() {
   // 크기는 지금 크기(docs/47 16-28). 고른 해법이 다른 크기의 것이면 「번갈아」
   const n = sizeFor(HERO_SIZES, useCurrentSize()) as HeroSize;
   const choice = effectiveHeroChoice(settings.heroMethod, n);
+  // 종류가 그림이면(3×3만) 센터 블럭에 화살표를 그린다(docs/47 16-64). 맞추는 해법은 같다
+  const picture = pictureMarkFor(useKindFor(n));
+  const pictureRef = useRef(picture);
+  pictureRef.current = picture;
   const { quality, stickerless } = settings;
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -133,8 +139,9 @@ export function CubeHero() {
           return;
         }
         handleRef.current = h;
-        // 불러오는 동안 강조를 바꿨을 수 있다
+        // 불러오는 동안 강조·종류를 바꿨을 수 있다
         h.setHighlight(highlightRef.current);
+        h.setPicture(pictureRef.current);
         setReady(true);
         fade = setTimeout(() => {
           started = true;
@@ -168,7 +175,13 @@ export function CubeHero() {
     handleRef.current?.setHighlight(settings.heroHighlight);
   }, [settings.heroHighlight]);
 
-  const src = heroPosterSrc(n, settings);
+  // 종류도 큐브를 새로 띄우지 않고 무늬만 바꾼다
+  useEffect(() => {
+    handleRef.current?.setPicture(picture);
+  }, [picture]);
+
+  // 그림 큐브는 찍어 둔 대기 이미지(무늬 없음) 대신 무늬를 그린 SVG를 대기 그림으로 둔다(3D와 같은 생김새)
+  const src = picture ? null : heroPosterSrc(n, settings);
   const posterSrc = src !== null && src !== failedSrc ? src : null;
   const imageReady = posterSrc !== null && loadedSrc === posterSrc;
   /**
@@ -188,6 +201,7 @@ export function CubeHero() {
       ref={wrapRef}
       data-cube-hero
       data-hero-n={n}
+      data-hero-picture={picture?.id}
       data-hero-ready={live ? "" : undefined}
       data-hero-shown={live && shown ? "" : undefined}
       className="flex w-full flex-col items-center"
@@ -207,6 +221,7 @@ export function CubeHero() {
               width={HERO_BOX.width}
               height={HERO_BOX.height}
               stickerless={stickerless}
+              picture={picture}
               shadow={quality !== "low"}
               className="h-full w-full"
             />

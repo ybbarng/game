@@ -368,12 +368,16 @@ function makeSearcher(tables) {
    * 상태 x(쥔 모양)의 공식: 앞 윗면 돌리기 넷에서 시작해 길이 from..to 가운데 처음 찾은 길이의 공식들.
    * 예산을 넘으면 len 없이 lb(그보다 짧은 공식이 없음을 다 확인한 길이)를 돌려준다
    */
-  return function search(x, faces, from, to, maxCount, maxNodes) {
+  return function search(x, faces, from, to, maxCount, maxNodes, span = 0) {
     setAllowed(faces);
     budget = maxNodes;
     nodes = 0;
     const roots = U_POW.map((u, pre) => ({ pre, c: coords(mul(x, u)) }));
+    // span > 0: 처음 찾은 길이부터 span수 더 긴 것까지 길이마다 maxCount개씩 모은다(후보 늘리기)
+    const all = [];
+    let first = null;
     for (let bound = from; bound <= to; bound++) {
+      if (first !== null && bound > first + span) break;
       const out = [];
       for (const r of roots) {
         found = [];
@@ -386,10 +390,17 @@ function makeSearcher(tables) {
         for (const p of found) out.push({ pre: r.pre, moves: p });
         if (nodes > budget || out.length >= maxCount) break;
       }
+      if (span > 0) {
+        if (out.length > 0 && first === null) first = bound;
+        all.push(...out.slice(0, maxCount));
+        if (nodes > budget) break;
+        continue;
+      }
       if (out.length > 0)
         return { len: bound, algs: out.slice(0, maxCount), nodes };
       if (nodes > budget) return { len: null, lb: bound, algs: [], nodes };
     }
+    if (span > 0) return { len: first, algs: all, nodes };
     return { len: null, lb: to + 1, algs: [], nodes };
   };
 }
@@ -434,11 +445,41 @@ function solveRep(search, held) {
   };
 }
 
+/**
+ * 후보 늘리기(외우기 좋은 공식 고르기용, 2026-12-03 HQ 결정): R·U, R·U·F, R·U·L 묶음마다 그 묶음 최단부터 두 수 더 긴
+ * 것까지(최단 + 4수 안) 길이마다 CAP_EXTRA개
+ */
+const EXTRA_SETS = ["RU", "RUF", "RUL"];
+const CAP_EXTRA = 6;
+const BUDGET_EXTRA = 3e7;
+function solveExtra(search, held, base) {
+  const x = fromLl(held);
+  const algs = [];
+  for (const name of EXTRA_SETS) {
+    const s = search(
+      x,
+      SETS[name],
+      base,
+      base + SLACK,
+      CAP_EXTRA,
+      BUDGET_EXTRA,
+      2,
+    );
+    for (const a of s.algs) algs.push([name, PRE[a.pre], algText(a.moves)]);
+  }
+  return algs;
+}
+
 if (!isMainThread) {
   const search = makeSearcher(workerData.tables);
   parentPort.on("message", (job) => {
     if (job === null) process.exit(0);
-    parentPort.postMessage({ id: job.id, r: solveRep(search, job.held) });
+    if (job.kind === "extra")
+      parentPort.postMessage({
+        id: job.id,
+        extra: solveExtra(search, job.held, job.base),
+      });
+    else parentPort.postMessage({ id: job.id, r: solveRep(search, job.held) });
   });
   parentPort.postMessage({ ready: true });
 } else {
@@ -450,7 +491,6 @@ async function main() {
     "../src/cube/learn/algs-2look.ts"
   );
   const { COLL_PICKS } = await import("../src/cube/learn/coll-picks.ts");
-  const { LL_PICKS } = await import("../src/cube/learn/full-ll-picks.ts");
   const L = await import("../src/cube/learn/ll-cases.ts");
   const { invertAlg } = await import("../src/cube/learn/notation.ts");
 
@@ -477,31 +517,21 @@ async function main() {
   const checkpoint = fs.existsSync(checkpointFile)
     ? JSON.parse(fs.readFileSync(checkpointFile, "utf8"))
     : {};
-  const todo = families.map((m) => m[0]).filter((rep) => !checkpoint[rep.id]);
-  const tSearch = Date.now();
-  let done = families.length - todo.length;
-  if (todo.length > 0) {
-    await new Promise((resolve, reject) => {
+  const runPool = (jobs, onResult) =>
+    new Promise((resolve, reject) => {
+      if (jobs.length === 0) return resolve();
       let running = 0;
-      const n = Math.min(WORKERS, todo.length);
+      const n = Math.min(WORKERS, jobs.length);
       for (let w = 0; w < n; w++) {
         const worker = new Worker(fileURLToPath(import.meta.url), {
           workerData: { tables },
         });
         running++;
-        const giveJob = () => {
-          const rep = todo.shift();
-          worker.postMessage(rep ? { id: rep.id, held: rep.held } : null);
-        };
+        const giveJob = () => worker.postMessage(jobs.shift() ?? null);
         worker.on("message", (msg) => {
           if (msg.ready) return giveJob();
-          checkpoint[msg.id] = msg.r;
+          onResult(msg);
           fs.writeFileSync(checkpointFile, JSON.stringify(checkpoint));
-          done++;
-          const r = msg.r;
-          process.stderr.write(
-            `무리 ${done}/${families.length} ${msg.id} 최단 ${r.opt ?? `≥${r.lb}`} ${JSON.stringify(r.sets)} 마디 ${r.nodes} ${r.seconds.toFixed(1)}초\n`,
-          );
           giveJob();
         });
         worker.on("error", reject);
@@ -511,8 +541,42 @@ async function main() {
         });
       }
     });
-  }
+  const tSearch = Date.now();
+  const todo = families.map((m) => m[0]).filter((rep) => !checkpoint[rep.id]);
+  let done = families.length - todo.length;
+  await runPool(
+    todo.map((rep) => ({ id: rep.id, held: rep.held })),
+    (msg) => {
+      checkpoint[msg.id] = msg.r;
+      done++;
+      const r = msg.r;
+      process.stderr.write(
+        `무리 ${done}/${families.length} ${msg.id} 최단 ${r.opt ?? `≥${r.lb}`} ${JSON.stringify(r.sets)} 마디 ${r.nodes} ${r.seconds.toFixed(1)}초\n`,
+      );
+    },
+  );
   const searchSec = (Date.now() - tSearch) / 1000;
+  const tExtra = Date.now();
+  const extraTodo = families
+    .map((m) => m[0])
+    .filter((rep) => !checkpoint[rep.id].extra);
+  let extraDone = 0;
+  await runPool(
+    extraTodo.map((rep) => ({
+      kind: "extra",
+      id: rep.id,
+      held: rep.held,
+      base: checkpoint[rep.id].lb,
+    })),
+    (msg) => {
+      checkpoint[msg.id].extra = msg.extra;
+      extraDone++;
+      process.stderr.write(
+        `후보 늘리기 ${extraDone}/${extraTodo.length} ${msg.id} ${msg.extra.length}개\n`,
+      );
+    },
+  );
+  const extraSec = (Date.now() - tExtra) / 1000;
 
   // 무리 대표 → 모든 경우(거꾸로·거울)
   const MIRROR_SET = {
@@ -582,6 +646,8 @@ async function main() {
         ...(m === rep ? {} : { from: [rep.id, t.name] }),
         sets,
         algs,
+        // 후보 늘리기는 무리 대표에만 둔다(짝은 고를 때 거꾸로·거울로 옮긴다, 자료 크기를 줄이려고)
+        ...(m === rep && r.extra ? { extra: r.extra } : {}),
       };
     }
   }
@@ -628,8 +694,9 @@ async function main() {
       known.push({ ref: r2, alg: a, len: htm(a), eff: L.llOfAlg(a) });
     }
   };
+  // ZZ 강 공식(2단계·COLL)만(HQ 결정 2026-12-03). 고르기는 zbll-picks.mjs가 다시 하고, 여기서는 이어 치기가 있는
+  // 무리를 가려 후보 늘리기를 그 밖의 무리에만 남긴다(자료 크기)
   for (const c of [...TWO_LOOK_OLL, ...TWO_LOOK_PLL]) addKnown(c.id, c.algs[0]);
-  for (const p of LL_PICKS) addKnown(p.id, p.alg);
   for (const p of COLL_PICKS) addKnown(p.id, p.alg);
   const tCombo = Date.now();
   const maxLen = Math.max(...baseOf.values()) + SLACK;
@@ -638,7 +705,8 @@ async function main() {
     const c = byKey.get(L.caseKey(L.llInverse(eff)));
     if (!c) return;
     const alg = joinAlgs(parts);
-    if (htm(alg) > baseOf.get(c.id) + SLACK) return;
+    // 고르기(zbll-picks.mjs)와 같은 기준: B·D 면을 쓰는 이어 치기는 세지 않는다
+    if (htm(alg) > baseOf.get(c.id) + SLACK || /(^|\s)[BDbd]/.test(alg)) return;
     const list = combos.get(c.id) ?? [];
     if (list.some((x) => x[1] === alg)) return;
     list.push([PRE[preOf(c.held, eff)], alg, refs.join(" + ")]);
@@ -657,10 +725,9 @@ async function main() {
         );
       }
   }
-  for (const [id, list] of combos) {
-    list.sort((a, b) => htm(a[1]) - htm(b[1]));
-    result[id].combos = list.slice(0, 6);
-  }
+  for (const members of families)
+    if (members.some((m) => combos.has(m.id)))
+      delete result[members[0].id].extra;
   const comboSec = (Date.now() - tCombo) / 1000;
 
   const opts = Object.values(result).map((r) => r.opt ?? r.lb);
@@ -686,13 +753,18 @@ async function main() {
           reps.filter((r) => typeof r.sets[s] === "number").length,
         ]),
     ),
-    casesWithCombo: combos.size,
+    casesWithBasicCombo: combos.size,
     repSecondsTotal: +reps.reduce((s, r) => s + r.seconds, 0).toFixed(1),
     repSecondsMax: +Math.max(...reps.map((r) => r.seconds)).toFixed(1),
     fullNodesTotal: reps.reduce((s, r) => s + r.fullNodes, 0),
     workers: WORKERS,
     tablesSeconds: +tablesSec.toFixed(1),
     searchWallSeconds: +searchSec.toFixed(1),
+    extraAlgs: Object.values(result).reduce(
+      (s, r) => s + (r.extra?.length ?? 0),
+      0,
+    ),
+    extraWallSeconds: +extraSec.toFixed(1),
     comboSeconds: +comboSec.toFixed(1),
   };
   process.stderr.write(`${JSON.stringify(stats, null, 2)}\n`);
@@ -700,7 +772,7 @@ async function main() {
   if (only.length === 0) {
     const data = {
       about:
-        "scripts/zbll-search.mjs가 만든 ZBLL 공식 후보. algs: [수 묶음, 공식 앞 윗면 돌리기(COLL 강 쥔 모양 기준), 공식]. combos: [앞 윗면 돌리기, 공식, 이은 공식]. opt: 모든 면 돌리기 최단(반 바퀴 한 수, 앞뒤 윗면 돌리기 뺌), 탐색 예산을 넘으면 null이고 lb가 하한. sets: 수 묶음마다 하한 + 4수 안 가장 짧은 길이(≥n은 예산을 넘어 n보다 짧은 것은 없음만 확인, null은 + 4수 안에 없음). from: 이 경우를 만든 무리 대표와 바꿈(거꾸로·거울)",
+        "scripts/zbll-search.mjs가 만든 ZBLL 공식 후보. algs: [수 묶음, 공식 앞 윗면 돌리기(COLL 강 쥔 모양 기준), 공식]. extra: 무리 대표에만, ZZ 강 공식 이어 치기가 없는 무리의 후보 늘리기(R·U, R·U·F, R·U·L 묶음 최단부터 두 수 더 긴 것까지, 꼴은 algs와 같음). 이어 치기는 zbll-picks.mjs가 고른다. opt: 모든 면 돌리기 최단(반 바퀴 한 수, 앞뒤 윗면 돌리기 뺌), 탐색 예산을 넘으면 null이고 lb가 하한. sets: 수 묶음마다 하한 + 4수 안 가장 짧은 길이(≥n은 예산을 넘어 n보다 짧은 것은 없음만 확인, null은 + 4수 안에 없음). from: 이 경우를 만든 무리 대표와 바꿈(거꾸로·거울)",
       stats,
       cases: result,
     };

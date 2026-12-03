@@ -63,7 +63,7 @@ export type PlanFn = (
   seed: number,
   /** 모양 만들기(docs/47 9-10): 목표 모양 공식. 없으면 맞추기 */
   shape?: string,
-  /** 그림 큐브(docs/47 16-66): 끝에 「센터 방향」 단계를 붙여 센터까지 맞춘다 */
+  /** 그림 큐브(docs/47 16-67): 끝에 「센터 방향」 단계를 붙여 센터까지 맞춘다 */
   picture?: boolean,
 ) => BotPlan | Promise<BotPlan>;
 

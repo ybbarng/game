@@ -1,6 +1,7 @@
 import { realClock } from "@game/fair-play/clock";
 
 import { stickersFromState } from "../bridge";
+import type { PictureMark } from "../picture/mark";
 import { loadCubeView } from "../view";
 import type { MarkTone, Quality } from "../view/types";
 import { heroSolveInWorker } from "../worker";
@@ -34,6 +35,8 @@ export interface HeroHandle {
   resume(): void;
   setColors(colors: readonly number[]): void;
   setHighlight(mode: HeroHighlight): void;
+  /** 그림 큐브 무늬(종류가 그림이면 센터 블럭 화살표, docs/47 16-64). null이면 일반 큐브 */
+  setPicture(mark: PictureMark | null): void;
   dispose(): void;
 }
 
@@ -99,6 +102,7 @@ export async function startHero(
     resume: () => loop.resume(),
     setColors: (colors) => view.setOptions({ colors }),
     setHighlight: (mode) => loop.setHighlight(mode),
+    setPicture: (mark) => view.setPicture(mark),
     dispose: () => {
       loop.stop();
       ro.disconnect();
