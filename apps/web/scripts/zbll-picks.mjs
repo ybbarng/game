@@ -35,6 +35,11 @@ const { obj } = await import("../src/lib/josa.ts");
 const cand = JSON.parse(
   fs.readFileSync(path.join(LEARN, "zbll-candidates.json"), "utf8"),
 );
+// ③ zbll-memorable.mjs가 찾은 감싼 꼴(앞 수 X → 가운데 → X의 거꾸로) 후보. 없으면 비어 있다
+const wrapsFile = path.join(LEARN, "zbll-wraps.json");
+const wraps = fs.existsSync(wrapsFile)
+  ? JSON.parse(fs.readFileSync(wrapsFile, "utf8")).cases
+  : {};
 const SLACK = 4;
 const PRE = ["", "U", "U2", "U'"];
 const t0 = Date.now();
@@ -311,6 +316,13 @@ for (const fam of families) {
         from: `${set}+`,
       })),
       ...(wrapped.get(c.id) ?? []).map((alg) => ({ alg, from: "wrap" })),
+      // 감싼 꼴 탐색은 무리의 한 경우에서 찾았으니 그 경우 → 이 경우의 거꾸로·거울로 옮긴다(감싼 꼴은 그대로 남는다)
+      ...fam.flatMap((m) =>
+        (wraps[m.id] ?? []).map(([, alg]) => ({
+          alg: humanize(m === c ? alg : relation(m, c).alg(alg)).alg,
+          from: "conj",
+        })),
+      ),
     ];
     for (const p of pool) {
       if (
@@ -320,12 +332,29 @@ for (const fam of families) {
       )
         continue;
       const cost = C.memoCost(p.alg, opt);
+      // 짜임(흐트러뜨리고 되돌리기·되풀이)이 보이고 F·L 반 바퀴가 둘 이하인 후보를 먼저(고정 규칙 1절: 가장 짧은 것보다
+      // 외우기 좋은 것, 길이는 최단 + 4수 안). 같은 갈래 안에서는 외우기 점수
+      const shaped =
+        C.hasShape(C.chunkAlg(p.alg)) &&
+        p.alg.split(" ").filter((m) => /^[FLfl]2/.test(m)).length <= 2;
       if (
         !best ||
-        cost < best.cost ||
-        (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))
+        (shaped && !best.shaped) ||
+        (shaped === best.shaped &&
+          (cost < best.cost ||
+            (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))))
       )
-        best = { ...p, cost, c };
+        best = { ...p, cost, c, shaped };
+    }
+  }
+  // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).
+  // 거울로 옮기면 R이 L이 되어 점수가 나빠지는 무리는 그대로 둔다
+  for (const c of fam) {
+    if (c === best.c) break;
+    const alg = relation(best.c, c).alg(best.alg);
+    if (C.memoCost(alg, optOf(c.id)) <= best.cost) {
+      best = { ...best, alg, c };
+      break;
     }
   }
   // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).

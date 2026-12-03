@@ -11,7 +11,9 @@ import {
   llOfAlg,
   zbllCatalog,
 } from "./ll-cases";
+import { invertAlg } from "./notation";
 import data from "./zbll-candidates.json";
+import wraps from "./zbll-wraps.json";
 
 interface CaseData {
   /** 모든 면 돌리기 최단(탐색 예산을 넘으면 null, 그때는 lb가 하한) */
@@ -101,6 +103,32 @@ describe("ZBLL 공식 후보(zbll-candidates.json)", () => {
             ? caseKey(llMirror(repHeld))
             : caseKey(llMirror(llInverse(repHeld)));
       expect(c.key, c.id).toBe(want);
+    }
+  });
+});
+
+describe("감싼 꼴 후보(zbll-wraps.json, scripts/zbll-memorable.mjs가 만듦)", () => {
+  const WRAPS = wraps.cases as unknown as Record<string, [string, string][]>;
+
+  it("모든 후보는 앞 두세 수와 그 거꾸로로 감싸였고, 뒷면·아랫면이 없고, 최단 + 4수 안이며, 그 경우를 푼다", () => {
+    expect(Object.keys(WRAPS).length).toBeGreaterThan(0);
+    for (const [id, list] of Object.entries(WRAPS)) {
+      const c = cases.find((x) => x.id === id) as (typeof cases)[number];
+      const d = CASES[id] as CaseData;
+      for (const [pre, alg] of list) {
+        // 「a b」와 「a b a′」 둘 다 앞 두 수의 거꾸로가 끝 두 수다
+        const t = alg.split(" ");
+        expect(invertAlg(t.slice(0, 2).join(" ")), `${id} ${alg}`).toBe(
+          t.slice(-2).join(" "),
+        );
+        expect(/[BD]/.test(alg), `${id} ${alg}`).toBe(false);
+        expect(htm(alg), `${id} ${alg}`).toBeLessThanOrEqual(
+          (d.opt ?? (d.lb as number)) + 4,
+        );
+        expect(solvesHeld(c.held, pre, llOfAlg(alg)), `${id} ${alg}`).toBe(
+          true,
+        );
+      }
     }
   });
 });
