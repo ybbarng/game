@@ -108,6 +108,8 @@ struct SwayFramesTests {
 
   /// 그림을 풀거나(WebP) HDR로 만들거나 그림을 베껴 칠하는 셈. 한 번에 수 ms라 흔드는 길(시계 한 칸)에 두면 120Hz 예산을 넘는다
   private let costly = ["EmblemArt.decode", "EmblemArt.hdr(", "EmblemHdr.image", "EmblemArt.copy", "makeFrame(", "makeStrip(", "split(",
+    // 크기별 그림 풀기·얹기(docs/47 16-63)
+    "EmblemArt.image(", "swayImage(", "hdrGainImage(", "ladderImage(", "menuImage(", "EmblemPatch.compose",
     // 예전 큰 칸: 없으면 그 자리에서 풀고 HDR로 만드는 `image(_:)`
     "image(f.",
   ]

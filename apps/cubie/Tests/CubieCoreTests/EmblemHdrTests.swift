@@ -89,8 +89,8 @@ struct EmblemHdrTests {
   }
 
   @Test func bundledDiamondFrameShinesAboveWhiteOnlyWhereTheGainMapSays() throws {
-    let color = try #require(load("Resources/Emblems/sway/diamond/10.webp"))
-    let gain = try #require(load("Resources/Emblems/hdr/diamond/10.webp"))
+    let color = try #require(load("Resources/Emblems/sway/diamond/10.avif"))
+    let gain = try #require(load("Resources/Emblems/hdr/diamond/10.avif"))
     let img = try #require(EmblemHdr.image(color: color, gain: gain))
     #expect(img.contentHeadroom == EmblemHdr.headroom)
     #expect(img.bitsPerComponent == 16)
@@ -120,19 +120,25 @@ struct EmblemHdrTests {
     return out
   }
 
-  /// 배율 지도가 찍기 스크립트(`ONLY=cubie-hdr`)와 같은 장 수·크기이고 보석 티어에만 있는지
+  /// 배율 지도가 찍기 스크립트(`ONLY=cubie`)와 같은 장 수이고 보석 티어에만 있는지(3×3은 흔들기 그림과 같은 크기, 다른 크기는
+  /// 큐브 네모, `EmblemPatchTests`)
   @Test func bundledGainMapsMatchTheSwayFrames() throws {
-    let hdr = root.appendingPathComponent("Resources/Emblems/hdr")
-    for id in TierInfo.ids {
-      let dir = hdr.appendingPathComponent(id).path
-      if EmblemHdr.tiers.contains(id) {
-        let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".webp") }
-        #expect(files.count == TierShowcase.heroFrames, "\(id) 큰 칸 배율 지도 장 수")
-        #expect(load("Resources/Emblems/hdr/\(id)/00.webp").map { [$0.width, $0.height] } == [560, 560])
-        #expect(
-          load("Resources/Emblems/hdr/\(id)-menu.webp").map { [$0.width, $0.height] } == [64 * TierShowcase.menuFrames, 64])
-      } else {
-        #expect(!FileManager.default.fileExists(atPath: dir), "\(id)는 HDR 없음")
+    for n in TierShowcase.emblemCubes {
+      let base = "Resources/\(TierShowcase.emblemDir(n))/hdr"
+      let hdr = root.appendingPathComponent(base)
+      for id in TierInfo.ids {
+        let dir = hdr.appendingPathComponent(id).path
+        if EmblemHdr.tiers.contains(id) {
+          let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".avif") }
+          #expect(files.count == TierShowcase.heroFrames, "\(n)×\(n) \(id) 큰 칸 배율 지도 장 수")
+          if n == 3 {
+            #expect(load("\(base)/\(id)/00.avif").map { [$0.width, $0.height] } == [560, 560])
+            #expect(
+              load("\(base)/\(id)-menu.avif").map { [$0.width, $0.height] } == [64 * TierShowcase.menuFrames, 64])
+          }
+        } else {
+          #expect(!FileManager.default.fileExists(atPath: dir), "\(n)×\(n) \(id)는 HDR 없음")
+        }
       }
     }
   }

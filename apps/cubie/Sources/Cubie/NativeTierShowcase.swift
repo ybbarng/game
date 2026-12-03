@@ -25,44 +25,71 @@ enum EmblemArt {
   /// 그림 만들기 줄(큰 칸 각도 그림·사다리 띠, 하나씩 차례로). 흔드는 길(주 스레드)은 여기서 만든 그림을 꺼내기만 한다
   nonisolated static let work = DispatchQueue(label: "kr.byb.cubie.emblem-frames", qos: .userInitiated)
 
-  /// 정지 그림(사이트 3D 엠블럼을 정면에서 찍은 PNG, `Resources/Emblems` 32pt·`Emblems/big` 64pt). 메뉴 프로필 칸·기록 창
-  /// 티어 칸·티어표 줄과 「내 티어」 상자가 쓴다
-  nonisolated static func still(_ id: String, big: Bool = false) -> URL? {
-    Bundle.main.url(forResource: id, withExtension: "png", subdirectory: big ? "Emblems/big" : "Emblems")
+  /// 정지 그림(사이트 3D 엠블럼을 정면에서 찍은 AVIF, `Resources/Emblems` 32pt·`Emblems/big` 64pt). 메뉴 프로필 칸·기록 창
+  /// 티어 칸·티어표 줄과 「내 티어」 상자가 쓴다. `n`은 티어를 매긴 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63). 작아서
+  /// 크기마다 통째로 묶는다
+  nonisolated static func still(_ id: String, n: Int, big: Bool = false) -> URL? {
+    let dir = TierShowcase.emblemDir(n)
+    return Bundle.main.url(forResource: id, withExtension: "avif", subdirectory: big ? "\(dir)/big" : dir)
   }
 
-  nonisolated static func stillImage(_ id: String, big: Bool = false) -> NSImage? {
-    still(id, big: big).flatMap(NSImage.init(contentsOf:))
+  nonisolated static func stillImage(_ id: String, n: Int, big: Bool = false) -> NSImage? {
+    still(id, n: n, big: big).flatMap(NSImage.init(contentsOf:))
   }
 
   /// 정지 그림 파일 그대로(메뉴 프로필 칸 `Profile.emblem`)
-  nonisolated static func stillData(_ id: String) -> Data? {
-    still(id).flatMap { try? Data(contentsOf: $0) }
+  nonisolated static func stillData(_ id: String, n: Int) -> Data? {
+    still(id, n: n).flatMap { try? Data(contentsOf: $0) }
   }
 
-  nonisolated static func swayFrame(_ id: String, _ i: Int) -> URL? {
-    Bundle.main.url(
-      forResource: String(format: "%02d", i), withExtension: "webp", subdirectory: "Emblems/sway/\(id)")
+  /// 크기별 그림 네모 자리(`Emblems/patches.json`)
+  nonisolated static let patches: [EmblemPatch.Kind: [String: EmblemPatch.Rect]] = {
+    guard let url = Bundle.main.url(forResource: "patches", withExtension: "json", subdirectory: "Emblems"),
+      let data = try? Data(contentsOf: url)
+    else { return [:] }
+    return EmblemPatch.parse(data)
+  }()
+
+  /// 그 크기의 그림을 푼다(다 푼 그림). 3×3은 묶은 그림 그대로, 다른 크기는 3×3 그림 위에 그 크기의 큐브 네모를 얹는다
+  /// (`EmblemPatch.compose`). `name`은 `Emblems`(또는 `Emblems/<n>x<n>`) 안 자리, `frames`는 띠의 장 수. 백그라운드에서도 부른다
+  nonisolated static func image(_ kind: EmblemPatch.Kind, _ id: String, n: Int, name: String, frames: Int = 1) -> CGImage? {
+    func file(_ dir: String) -> URL? {
+      let parts = name.split(separator: "/").map(String.init)
+      let sub = ([dir] + parts.dropLast()).joined(separator: "/")
+      return Bundle.main.url(forResource: parts.last, withExtension: "avif", subdirectory: sub)
+    }
+    guard let base = file("Emblems").flatMap(decode) else { return nil }
+    let dir = TierShowcase.emblemDir(n)
+    guard dir != "Emblems" else { return base }
+    guard let patch = file(dir).flatMap(decode), let rect = patches[kind]?[id] else { return nil }
+    return EmblemPatch.compose(base: base, patch: patch, rect: rect, frames: frames)
   }
 
-  static func menuStrip(_ id: String) -> URL? {
-    Bundle.main.url(forResource: "\(id)-menu", withExtension: "webp", subdirectory: "Emblems/sway")
+  /// 큰 칸 흔들기 그림 `i`번
+  nonisolated static func swayImage(_ id: String, n: Int, _ i: Int) -> CGImage? {
+    image(.sway, id, n: n, name: "sway/\(id)/\(String(format: "%02d", i))")
   }
 
-  nonisolated static func ladderStrip(_ id: String) -> URL? {
-    Bundle.main.url(forResource: id, withExtension: "webp", subdirectory: "Emblems/ladder")
+  /// 메뉴 프로필 칸 흔들기 띠
+  static func menuImage(_ id: String, n: Int) -> CGImage? {
+    image(.menu, id, n: n, name: "sway/\(id)-menu", frames: TierShowcase.menuFrames)
+  }
+
+  /// 사다리 칸 띠(사이트 진열 칸 그림과 같은 장)
+  nonisolated static func ladderImage(_ id: String, n: Int) -> CGImage? {
+    image(.ladder, id, n: n, name: "ladder/\(id)", frames: TierShowcase.ladderFrames)
   }
 
   // MARK: HDR(docs/52 5-16)
 
   /// 큰 칸 그림 `i`번과 같은 각의 HDR 배율 지도(보석 티어만)
-  nonisolated static func hdrGain(_ id: String, _ i: Int) -> URL? {
-    Bundle.main.url(forResource: String(format: "%02d", i), withExtension: "webp", subdirectory: "Emblems/hdr/\(id)")
+  nonisolated static func hdrGainImage(_ id: String, n: Int, _ i: Int) -> CGImage? {
+    image(.hdr, id, n: n, name: "hdr/\(id)/\(String(format: "%02d", i))")
   }
 
   /// 메뉴 띠와 같은 각들의 HDR 배율 지도 띠(보석 티어만)
-  static func hdrMenuGain(_ id: String) -> URL? {
-    Bundle.main.url(forResource: "\(id)-menu", withExtension: "webp", subdirectory: "Emblems/hdr")
+  static func hdrMenuImage(_ id: String, n: Int) -> CGImage? {
+    image(.hdrMenu, id, n: n, name: "hdr/\(id)-menu", frames: TierShowcase.menuFrames)
   }
 
   /// 숨은 강제 설정: 환경 변수 `CUBIE_EMBLEM_HDR`, 없으면 `defaults write kr.byb.cubie emblemHdr off|on`
@@ -289,6 +316,8 @@ final class EmblemSwayView: NSView, ShotPicture {
   private let lo = CALayer()
   private let hi = CALayer()
   private(set) var tier = -1
+  /// 큐브 크기(엠블럼 속 큐브 칸 수)
+  private(set) var cube = 3
   private var locked = false
   /// 각도 그림 창고: 흔드는 길은 여기서 꺼내기만 한다(docs/52 5-16 「흔들기 끊김」)
   private var frames = SwayFrames<CGImage>(count: TierShowcase.heroFrames)
@@ -341,11 +370,13 @@ final class EmblemSwayView: NSView, ShotPicture {
   }
 
   /// 티어를 바꾼다. 바뀌면 정면에서 다시 흔든다(사이트: 새 3D 칸이 정면에서 시작, 그 사이 200ms 겹쳐 바뀜)
-  func show(tier t: Int, locked l: Bool, label: String) {
+  /// `n`은 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63). 크기가 바뀌어도 그림을 바꾼다
+  func show(tier t: Int, n c: Int, locked l: Bool, label: String) {
     setAccessibilityLabel(label)
-    guard t != tier || l != locked else { return }
+    guard t != tier || c != cube || l != locked else { return }
     let first = tier < 0
     tier = t
+    cube = c
     locked = l
     sway = .from(0)
     yaw = 0
@@ -359,7 +390,7 @@ final class EmblemSwayView: NSView, ShotPicture {
     let f = TierShowcase.frames(yaw: 0, count: TierShowcase.heroFrames)
     let id = TierInfo.ids[min(max(t, 0), 9)]
     for i in Set([f.lo, f.hi]) {
-      if let img = Self.makeFrame(tier: id, i, locked: l, hdr: false) {
+      if let img = Self.makeFrame(tier: id, n: c, i, locked: l, hdr: false) {
         if hdr { frames.placeholder(i, img) } else { frames.deliver(i, img, generation: frames.generation) }
       }
     }
@@ -383,10 +414,12 @@ final class EmblemSwayView: NSView, ShotPicture {
 
   /// 각도 그림 한 장을 만든다(풀기, 잠김이면 어둡게, HDR이면 배율 지도 곱하기). HDR 한 장은 수~십수 ms라 흔드는 길에서
   /// 부르지 않는다: 티어를 고를 때 정면 SDR 한 장만 주 스레드에서, 나머지는 `prepare`가 백그라운드에서(docs/52 5-16)
-  nonisolated static func makeFrame(tier id: String, _ i: Int, locked: Bool, hdr: Bool) -> CGImage? {
-    guard let url = EmblemArt.swayFrame(id, i), var img = EmblemArt.decode(url) else { return nil }
+  nonisolated static func makeFrame(tier id: String, n: Int, _ i: Int, locked: Bool, hdr: Bool) -> CGImage? {
+    guard var img = EmblemArt.swayImage(id, n: n, i) else { return nil }
     if locked, let d = EmblemArt.copy(img, dim: TierShowcase.locked) { img = d }
-    if hdr, let g = EmblemArt.hdrGain(id, i).flatMap(EmblemArt.decode), let h = EmblemArt.hdr(img, gain: g) { img = h }
+    if hdr, let g = EmblemArt.hdrGainImage(id, n: n, i), let h = EmblemArt.hdr(img, gain: g) {
+      img = h
+    }
     return img
   }
 
@@ -394,10 +427,10 @@ final class EmblemSwayView: NSView, ShotPicture {
   private func prepare(_ todo: [Int]) {
     guard !todo.isEmpty, tier >= 0 else { return }
     let id = TierInfo.ids[min(tier, 9)]
-    let (locked, hdr, gen) = (self.locked, self.hdr, frames.generation)
+    let (cube, locked, hdr, gen) = (self.cube, self.locked, self.hdr, frames.generation)
     for i in todo {
       EmblemArt.work.async { [weak self] in
-        let img = Self.makeFrame(tier: id, i, locked: locked, hdr: hdr).map(FrameBox.init)
+        let img = Self.makeFrame(tier: id, n: cube, i, locked: locked, hdr: hdr).map(FrameBox.init)
         DispatchQueue.main.async {
           MainActor.assumeIsolated {
             guard let self, self.frames.deliver(i, img?.image, generation: gen) else { return }
@@ -771,6 +804,8 @@ final class TierLadderView: NSView {
   private var sweepingCell: LadderCellView?
   private let watch = MotionWatch()
   private var loaded = false
+  /// 칸 그림의 큐브 크기(엠블럼 속 큐브 칸 수)
+  private var cube = 3
 
   /// 보고 있는 칸 테두리 색(사이트 `ladderRing.ts` `TIER_RING`)
   static let ring: [UInt32] = [
@@ -802,7 +837,15 @@ final class TierLadderView: NSView {
   /// 사다리 높이(둘레 여백 빼고): 두 줄, 줄마다 칸 + 계단 40
   static var contentHeight: CGFloat { 2 * (LadderCellView.height + 4 * step) + gap }
 
-  func show(_ state: TierShowcase.State) {
+  /// `n`은 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63). 크기가 바뀌면 칸 그림을 그 크기 것으로 다시 떼어 둔다
+  func show(_ state: TierShowcase.State, n: Int) {
+    if n != cube {
+      cube = n
+      loaded = false
+      sweepingCell?.endSweep()
+      sweepingCell = nil
+      readyStrip = nil
+    }
     loadFronts()
     for c in state.cells {
       let v = cells[c.tier]
@@ -822,7 +865,7 @@ final class TierLadderView: NSView {
     for c in cells {
       // 띠(3808×224)를 푼 큰 임시 그림을 칸마다 바로 놓는다(열 장을 한꺼번에 쥐고 있지 않게)
       autoreleasepool {
-        guard let url = EmblemArt.ladderStrip(TierInfo.ids[c.tier]), let strip = EmblemArt.decode(url) else { return }
+        guard let strip = EmblemArt.ladderImage(TierInfo.ids[c.tier], n: cube) else { return }
         let w = strip.width / n
         let r = CGRect(x: w * ((n - 1) / 2), y: 0, width: w, height: strip.height)
         c.front = (EmblemArt.copy(strip, rect: r), EmblemArt.copy(strip, rect: r, dim: TierShowcase.rest))
@@ -1029,11 +1072,12 @@ final class TierLadderView: NSView {
     let c = cell(at: index)
     let id = TierInfo.ids[c.tier]
     let viewing = c.viewing
+    let n = cube
     EmblemArt.work.async { [weak self] in
-      let box = Self.makeStrip(id, viewing: viewing).map(FrameBox.init)
+      let box = Self.makeStrip(id, n: n, viewing: viewing).map(FrameBox.init)
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
-          guard let self, let box, self.timer != nil else { return }
+          guard let self, let box, self.timer != nil, self.cube == n else { return }
           if start {
             let c = self.cell(at: index)
             if self.sweepIndex == index + 1, self.sweepingCell == nil, c.viewing == viewing { self.startSweep(c, box.image) }
@@ -1046,8 +1090,8 @@ final class TierLadderView: NSView {
   }
 
   /// 칸 띠: 보고 있는 칸은 제 밝기, 쉬는 칸은 쉬는 밝기
-  nonisolated static func makeStrip(_ id: String, viewing: Bool) -> CGImage? {
-    guard let url = EmblemArt.ladderStrip(id), let raw = EmblemArt.decode(url) else { return nil }
+  nonisolated static func makeStrip(_ id: String, n: Int, viewing: Bool) -> CGImage? {
+    guard let raw = EmblemArt.ladderImage(id, n: n) else { return nil }
     return viewing ? raw : (EmblemArt.copy(raw, dim: TierShowcase.rest) ?? raw)
   }
 }

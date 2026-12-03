@@ -258,7 +258,7 @@ describe("그래프", () => {
       "petrus",
       // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(지도에서는 mapExtra로 접어 둔다, docs/47 16-60)
       "zz-coll",
-      // 2026-12-03 ZBLL 강이 생겼다(지도에서는 접어 둔다, docs/47 16-67)
+      // 2026-12-03 ZBLL 강이 생겼다(지도에서는 접어 둔다, docs/47 16-68)
       "zz-zbll",
       "corners-first",
       "222-beginner",
@@ -270,7 +270,7 @@ describe("그래프", () => {
     ]);
   });
 
-  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·ZZ(ZBLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60·16-67)", () => {
+  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·ZZ(ZBLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60·16-68)", () => {
     expect(MAP_METHODS.filter((m) => m.mapExtra).map((m) => m.id)).toEqual([
       "one-alg",
       "zz-coll",
@@ -376,7 +376,7 @@ describe("공식 수", () => {
       petrus: 13,
       // EO라인·블록은 ZZ와 같고, COLL 42와 엣지 자리 공식(docs/47 16-60)
       "zz-coll": 58,
-      // EO라인·블록은 ZZ와 같고, ZBLL 472(docs/47 16-67)
+      // EO라인·블록은 ZZ와 같고, ZBLL 472(docs/47 16-68)
       "zz-zbll": 484,
       "cfop-1lll": null,
       "corners-first": 9,

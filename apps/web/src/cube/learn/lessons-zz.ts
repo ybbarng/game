@@ -607,7 +607,7 @@ export const ZZ: Course = {
   title: "ZZ",
   summary: "EO라인 → 왼쪽·오른쪽 블록(R·U·L만) → 윗면 코너 → PLL.",
   // COLL 강(ZZ(COLL·EPLL) 카드의 COLL 단계, docs/47 16-60)은 「마지막 층」 뒤. 해법 화면에서는 그 카드에만 보인다.
-  // ZBLL 강(ZZ(ZBLL) 카드의 ZBLL 단계, docs/47 16-67)은 COLL 강 뒤. 해법 화면에서는 그 카드에만 보인다
+  // ZBLL 강(ZZ(ZBLL) 카드의 ZBLL 단계, docs/47 16-68)은 COLL 강 뒤. 해법 화면에서는 그 카드에만 보인다
   lessons: [
     zzIntro,
     zzEo,

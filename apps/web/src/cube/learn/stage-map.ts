@@ -552,7 +552,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
           "zz-coll-pi",
           "zz-coll-h",
           "zz-coll-recognize",
-          // ZBLL 강(ZZ(ZBLL)의 ZBLL, docs/47 16-67)도 마지막 층 칸
+          // ZBLL 강(ZZ(ZBLL)의 ZBLL, docs/47 16-68)도 마지막 층 칸
           ...ZZ_ZBLL_LESSONS.map((l) => l.id),
         ],
         goal: "solved",

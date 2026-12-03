@@ -64,7 +64,7 @@ describe("공식 연습 단계", () => {
       "bld-op",
       // ZZ(COLL·EPLL) 강의 COLL은 사이트 공식 연습 단계에 넣지 않고 자유 훈련으로 연다(Cubie는 COLL 단계, docs/47 16-60)
       "coll",
-      // ZZ(ZBLL) 강의 ZBLL도 자유 훈련으로만 연다(Cubie 공식 연습에도 넣지 않았다, docs/47 16-67)
+      // ZZ(ZBLL) 강의 ZBLL도 자유 훈련으로만 연다(Cubie 공식 연습에도 넣지 않았다, docs/47 16-68)
       "zbll",
     ]);
     expect(stageById("pll")?.method).toBe("cfop");

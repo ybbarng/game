@@ -77,7 +77,7 @@ function collShown(p: CollPick): LlShown {
 const COLL_SHOWN = COLL_PICKS.map(collShown);
 
 /**
- * ZBLL 경우를 표의 꼴로(docs/47 16-67): 그림은 COLL 강 쥔 모양(Tran 꼴 알아보는 글이 이 쥔 모양 기준이다)이고, 공식은 공식 앞
+ * ZBLL 경우를 표의 꼴로(docs/47 16-68): 그림은 COLL 강 쥔 모양(Tran 꼴 알아보는 글이 이 쥔 모양 기준이다)이고, 공식은 공식 앞
  * 윗면 돌리기 + 고른 공식 + 공식 뒤 윗면 돌리기(그림 그대로 쥐고 차례대로 치면 다 맞는다)
  */
 function zbllShown(id: string): LlShown | undefined {

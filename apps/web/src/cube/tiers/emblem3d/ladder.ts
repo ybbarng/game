@@ -1,7 +1,13 @@
 import type { TierId } from "../table";
 import { BASE_BLOOM, GEM_STYLE_LOOK, TIER_STYLE } from "./gemStyle";
 import type { LookParts, LookStat } from "./lookStats";
-import { GEM_BACK_GAIN, GEM_BIG_PANEL, GEM_GAIN, LOOK } from "./scene";
+import {
+  GEM_BACK_GAIN,
+  GEM_BIG_PANEL,
+  GEM_GAIN,
+  LOOK,
+  POLY_SMALL_ENV,
+} from "./scene";
 
 /**
  * 밝기 사다리(docs/47 14-7 「밝기 사다리」, 고정 규칙 2-1절): 위 티어일수록 밝고 화려하게, 숫자로 확인한다.
@@ -176,6 +182,7 @@ export function lookPrint(): string {
       tierStyle: TIER_STYLE,
       base: BASE_BLOOM,
       gain: [GEM_GAIN, GEM_BACK_GAIN, GEM_BIG_PANEL],
+      polySmall: POLY_SMALL_ENV,
     }),
   );
 }

@@ -57,7 +57,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "petrus",
     // 2026-12-02 COLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-60)
     "zz-coll",
-    // 2026-12-03 ZBLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-67)
+    // 2026-12-03 ZBLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-68)
     "zz-zbll",
     // 강의를 이어 2026-12-03부터 카드 목록에 기본으로(지도에서는 접음, docs/47 16-59)
     "corners-first",
@@ -218,7 +218,7 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-step-group="coll"] [data-lesson]').first(),
   ).toHaveAttribute("href", "/cube/learn?lesson=zz-coll-intro");
-  // ZZ(ZBLL)의 ZBLL도 첫 강 「ZBLL 소개」부터(2026-12-03, docs/47 16-67). 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL
+  // ZZ(ZBLL)의 ZBLL도 첫 강 「ZBLL 소개」부터(2026-12-03, docs/47 16-68). 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL
   await page.goto("/cube/methods?method=zz-zbll");
   await expect(
     page.locator('[data-step-group="zbll"] [data-lesson]').first(),
@@ -424,7 +424,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
       "zz-coll-recognize",
     ],
   ]);
-  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」 다음 묶음 강은 모양마다 접고 펴는 소제목 아래(2026-12-03, docs/47 16-67)
+  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」 다음 묶음 강은 모양마다 접고 펴는 소제목 아래(2026-12-03, docs/47 16-68)
   await page.goto("/cube/methods?method=zz-zbll");
   const zbll = await screenLessons(page);
   expect(zbll.groups).toContainEqual([

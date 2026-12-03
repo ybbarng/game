@@ -120,7 +120,7 @@ const BLOCK_TERMS: OrderedTerm[] = [
   },
 ];
 
-/** ZZ(ZBLL)의 ZBLL 강(docs/47 16-67): 새 낱말은 HQ가 정했다(docs/59 0절) */
+/** ZZ(ZBLL)의 ZBLL 강(docs/47 16-68): 새 낱말은 HQ가 정했다(docs/59 0절) */
 const ZBLL_TERMS: OrderedTerm[] = [
   {
     term: "ZBLL",

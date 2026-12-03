@@ -5,6 +5,8 @@ import { milestoneLabel } from "@game/cube-engine";
 
 import type { Split } from "../records";
 
+const CENTER_SPLIT_ID = "center-orient";
+
 export interface SplitGroup {
   /** 이 순간 켜진 이정표(목록 차례) */
   readonly ids: readonly string[];
@@ -41,7 +43,19 @@ export const MILESTONE_RANK: Readonly<Record<string, number>> = {
   layer2: 80,
   oll: 90,
   ll: 100,
+  [CENTER_SPLIT_ID]: 110,
 };
+
+/**
+ * 그림 큐브 「센터 방향」 구간(docs/47 16-67): 조각이 다 맞은(윗층) 뒤 센터 방향까지 맞은 순간. 엔진 이정표 목록에는 없고
+ * 그림 큐브 대결의 구간 기록(`StageTracker` `picture`)만 낸다
+ */
+export const CENTER_SPLIT = CENTER_SPLIT_ID;
+
+/** 구간 이름(엔진 이정표 + 그림 큐브 「센터 방향」) */
+export function splitLabel(id: string): string {
+  return id === CENTER_SPLIT ? "센터 방향" : milestoneLabel(id);
+}
 
 export function groupSplits(splits: readonly Split[]): SplitGroup[] {
   const byMs = new Map<number, string[]>();
@@ -50,15 +64,20 @@ export function groupSplits(splits: readonly Split[]): SplitGroup[] {
   let prev = 0;
   for (const ms of [...byMs.keys()].sort((a, b) => a - b)) {
     const all = byMs.get(ms) ?? [];
-    const ids = all.includes("ll") ? ["ll"] : all;
+    // 다 맞춘 순간(그림 큐브는 센터 방향까지, 아니면 윗층)에 함께 켜진 것은 그것만 남긴다
+    const ids = all.includes(CENTER_SPLIT)
+      ? [CENTER_SPLIT]
+      : all.includes("ll")
+        ? ["ll"]
+        : all;
     const main = ids.reduce((a, b) =>
       (MILESTONE_RANK[b] ?? 0) > (MILESTONE_RANK[a] ?? 0) ? b : a,
     );
     out.push({
       ids,
       main,
-      label: `${milestoneLabel(main)}${ids.length > 1 ? ` +${ids.length - 1}` : ""}`,
-      full: ids.map(milestoneLabel).join(" · "),
+      label: `${splitLabel(main)}${ids.length > 1 ? ` +${ids.length - 1}` : ""}`,
+      full: ids.map(splitLabel).join(" · "),
       ms,
       lap: ms - prev,
     });

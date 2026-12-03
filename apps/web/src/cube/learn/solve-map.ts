@@ -748,7 +748,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     ],
     formulas: ids(COLL_CASES),
   },
-  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」와 묶음 강(lessons-zz-zbll.ts, docs/47 16-67, 지금은 T 모양 여섯까지). 공식 수는 472 전부
+  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」와 묶음 강(lessons-zz-zbll.ts, docs/47 16-68, 지금은 T 모양 여섯까지). 공식 수는 472 전부
   {
     id: "zbll",
     from: "yellow-cross",
@@ -1104,7 +1104,7 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "zz-zbll",
     title: "ZZ(ZBLL)",
-    // 2026-12-03 ZBLL 강이 생겨(docs/47 16-67) COLL처럼 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
+    // 2026-12-03 ZBLL 강이 생겨(docs/47 16-68) COLL처럼 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
     mapExtra: true,
     course: "zz",
     edges: ["eoline", "zz-blocks", "zbll"],

@@ -75,7 +75,7 @@ export const ALG_SETS: AlgSetInfo[] = [
   },
   // ZZ(COLL·EPLL) 강의 COLL(docs/47 16-60). 사이트는 「더 보기」 자유 훈련으로 열고, Cubie 공식 연습은 「COLL」 단계(method-stages.ts)
   { set: "coll", size: 3, title: "COLL(42)", mask: "pll", cases: COLL_CASES },
-  // ZZ(ZBLL) 강의 ZBLL(docs/47 16-67). 사이트는 강과 「더 보기」 자유 훈련으로 열고, Cubie 공식 연습에는 넣지 않았다
+  // ZZ(ZBLL) 강의 ZBLL(docs/47 16-68). 사이트는 강과 「더 보기」 자유 훈련으로 열고, Cubie 공식 연습에는 넣지 않았다
   { set: "zbll", size: 3, title: "ZBLL(472)", mask: "pll", cases: ZBLL_CASES },
 ];
 

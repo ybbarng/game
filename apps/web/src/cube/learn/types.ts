@@ -448,7 +448,7 @@ export const SHEETS = {
   "ll-coll-u": "COLL U 모양 여섯",
   "ll-coll-pi": "COLL 파이 모양 여섯",
   "ll-coll-h": "COLL H 모양 넷",
-  // ZZ(ZBLL) ZBLL 472 묶음 열람 표(zbll-picks.ts, docs/47 16-67): 묶음 = COLL 경우 하나, 배우는 차례(ll-cases.ts ZBLL_SHAPES)
+  // ZZ(ZBLL) ZBLL 472 묶음 열람 표(zbll-picks.ts, docs/47 16-68): 묶음 = COLL 경우 하나, 배우는 차례(ll-cases.ts ZBLL_SHAPES)
   "ll-zbll-all": "ZBLL 472: 묶음별 평면도",
   "ll-zbll-t2": "ZBLL T 모양 2 묶음 열둘",
   "ll-zbll-t4": "ZBLL T 모양 4 묶음 열둘",
@@ -512,7 +512,7 @@ export interface Lesson {
   /** 그림 큐브 강(docs/55): 이 강의 큐브는 모두 센터 블럭에 무늬를 그린다(`picture/current-mark.ts`) */
   picture?: boolean;
   /**
-   * 해법 화면에서 이 강을 묶는 소제목(ZBLL 묶음 강 40은 모양 이름 「T 모양」 등, docs/47 16-67). 같은 소제목의 이어진 강을
+   * 해법 화면에서 이 강을 묶는 소제목(ZBLL 묶음 강 40은 모양 이름 「T 모양」 등, docs/47 16-68). 같은 소제목의 이어진 강을
    * 걸음 아래 접고 펴는 묶음 하나로 보인다
    */
   section?: string;

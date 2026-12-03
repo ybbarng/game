@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { cubeDir, EMBLEM_CUBES } from "./cubes";
 import { GEM_TIERS } from "./gemStyle";
 import {
   HDR_POSTERS,
@@ -12,6 +13,7 @@ import {
   POSTER_DPR,
   POSTER_PAGE,
   POSTERS,
+  posterDir,
   posterFile,
   posterHdrFile,
   posterHdrSrc,
@@ -21,13 +23,16 @@ import {
   SPRITE_FRAMES,
   SPRITE_FRONT,
   SPRITE_YAWS,
+  spriteDir,
   spriteFile,
+  spriteSrc,
 } from "./poster";
 import {
   STILL_CSS,
   STILL_DIR,
   STILL_DPR,
   STILLS,
+  stillDir,
   stillFile,
   stillSrc,
   stillStep,
@@ -53,9 +58,15 @@ const SCRIPT_SOURCE = Object.values(
 )[0] as string;
 
 /** PNG 그림의 가로·세로와 알파가 있는지(색 형식 6 = RGBA) */
-function pngInfo(b: Buffer): { w: number; h: number; alpha: boolean } {
-  expect(b.toString("ascii", 1, 4)).toBe("PNG");
-  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), alpha: b[25] === 6 };
+function avifInfo(b: Buffer): { w: number; h: number; alpha: boolean } {
+  expect(b.toString("ascii", 4, 12)).toBe("ftypavif");
+  // 첫 ispe 상자(판·플래그 4바이트 뒤 가로·세로)
+  const at = b.indexOf("ispe", 0, "ascii");
+  return {
+    w: b.readUInt32BE(at + 8),
+    h: b.readUInt32BE(at + 12),
+    alpha: b.includes("auxiliary:alpha", 0, "ascii"),
+  };
 }
 
 /** WebP 그림의 가로·세로(VP8 손실·VP8L 무손실·VP8X 확장 머리) */
@@ -72,24 +83,51 @@ function webpSize(b: Buffer): [number, number] {
   return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
 }
 
+describe("큐브 크기별 그림 폴더(docs/47 16-63)", () => {
+  it("3×3은 예전 자리, 그 밖은 <n>x<n> 아래, 찍지 않은 크기는 3×3", () => {
+    expect(posterDir(3)).toBe(POSTER_DIR);
+    expect(posterDir(undefined)).toBe(POSTER_DIR);
+    expect(posterDir(2)).toBe(`${POSTER_DIR}/2x2`);
+    expect(posterDir(7)).toBe(`${POSTER_DIR}/7x7`);
+    expect(posterDir(8)).toBe(POSTER_DIR);
+    expect(spriteSrc("gold", 5)).toBe(`${POSTER_DIR}/5x5/sprite/gold.webp`);
+    expect(stillSrc("gold", 28, 4)).toBe(`${POSTER_DIR}/4x4/still/gold-s.webp`);
+    expect(posterSrc("gold", HERO_SIZE, undefined, 6)).toBe(
+      `${POSTER_DIR}/6x6/gold-dark.webp`,
+    );
+    expect(posterHdrSrc("master", HERO_SIZE, undefined, 2)).toBe(
+      `${POSTER_DIR}/2x2/master-dark-hdr.avif`,
+    );
+  });
+
+  it("찍기 스크립트의 크기 목록이 cubes.ts와 같다", () => {
+    expect(SCRIPT_SOURCE).toContain(
+      `const ALL_CUBES = [${EMBLEM_CUBES.join(", ")}];`,
+    );
+  });
+});
+
 describe("3D 엠블럼 대기 그림(고정 규칙 2-1절, docs/47 14-7)", () => {
-  it("열 티어 모두 있고, 내 티어 3D 칸과 같은 크기(2배 화소)다", () => {
+  it("크기마다 열 티어 모두 있고, 내 티어 3D 칸과 같은 크기(2배 화소)다", () => {
     expect(POSTERS).toHaveLength(10);
-    for (const t of POSTERS) {
-      const file = join(PUBLIC, POSTER_DIR, posterFile(t));
-      expect(webpSize(readFileSync(file)), posterFile(t)).toEqual([
-        HERO_SIZE * POSTER_DPR,
-        HERO_SIZE * POSTER_DPR,
-      ]);
-    }
+    for (const n of EMBLEM_CUBES)
+      for (const t of POSTERS) {
+        const file = join(PUBLIC, posterDir(n), posterFile(t));
+        expect(webpSize(readFileSync(file)), `${n} ${posterFile(t)}`).toEqual([
+          HERO_SIZE * POSTER_DPR,
+          HERO_SIZE * POSTER_DPR,
+        ]);
+      }
   });
 
   it("남은 그림은 목록에 있는 것뿐(쓰지 않는 그림을 남기지 않는다)", () => {
     const want = new Set(POSTERS.map(posterFile));
-    const have = readdirSync(join(PUBLIC, POSTER_DIR)).filter((f) =>
-      f.endsWith(".webp"),
-    );
-    expect(have.filter((f) => !want.has(f))).toEqual([]);
+    for (const n of EMBLEM_CUBES) {
+      const have = readdirSync(join(PUBLIC, posterDir(n))).filter((f) =>
+        f.endsWith(".webp"),
+      );
+      expect(have.filter((f) => !want.has(f))).toEqual([]);
+    }
   });
 
   it("칸에 맞는 그림만 고른다: 크기·바탕이 다르면 없다(그때는 작은 로딩 표시)", () => {
@@ -120,18 +158,21 @@ function avifCicp(b: Buffer): [number, number, number] | null {
 describe("HDR 대기 그림(docs/47 14-7 「HDR 길」)", () => {
   it("보석 다섯 티어만 있고, BT.2020 PQ(9/16/9) AVIF다", () => {
     expect([...HDR_POSTERS]).toEqual([...GEM_TIERS]);
-    for (const t of HDR_POSTERS) {
-      const b = readFileSync(join(PUBLIC, POSTER_DIR, posterHdrFile(t)));
-      expect(avifCicp(b), posterHdrFile(t)).toEqual([9, 16, 9]);
-    }
+    for (const n of EMBLEM_CUBES)
+      for (const t of HDR_POSTERS) {
+        const b = readFileSync(join(PUBLIC, posterDir(n), posterHdrFile(t)));
+        expect(avifCicp(b), `${n} ${posterHdrFile(t)}`).toEqual([9, 16, 9]);
+      }
   });
 
   it("남은 HDR 그림은 목록에 있는 것뿐", () => {
     const want = new Set(HDR_POSTERS.map(posterHdrFile));
-    const have = readdirSync(join(PUBLIC, POSTER_DIR)).filter((f) =>
-      f.endsWith(".avif"),
-    );
-    expect(have.filter((f) => !want.has(f))).toEqual([]);
+    for (const n of EMBLEM_CUBES) {
+      const have = readdirSync(join(PUBLIC, posterDir(n))).filter((f) =>
+        f.endsWith(".avif"),
+      );
+      expect(have.filter((f) => !want.has(f))).toEqual([]);
+    }
   });
 
   it("보석 티어의 찍은 크기·바탕에만 HDR 그림을 고른다", () => {
@@ -146,17 +187,20 @@ describe("HDR 대기 그림(docs/47 14-7 「HDR 길」)", () => {
 
 describe("진열 칸 그림(각도별 장을 이어 붙인 그림)", () => {
   it("열 티어 모두 있고, 사다리 칸 크기(2배 화소)의 장이 좌우 각 수만큼 가로로 이어진다", () => {
-    for (const t of POSTERS) {
-      const px = LADDER_SIZE * POSTER_DPR;
-      expect(
-        webpSize(readFileSync(join(PUBLIC, SPRITE_DIR, spriteFile(t)))),
-        spriteFile(t),
-      ).toEqual([px * SPRITE_FRAMES, px]);
-    }
+    expect(spriteDir(3)).toBe(SPRITE_DIR);
     const want = new Set(POSTERS.map(spriteFile));
-    expect(
-      readdirSync(join(PUBLIC, SPRITE_DIR)).filter((f) => !want.has(f)),
-    ).toEqual([]);
+    for (const n of EMBLEM_CUBES) {
+      for (const t of POSTERS) {
+        const px = LADDER_SIZE * POSTER_DPR;
+        expect(
+          webpSize(readFileSync(join(PUBLIC, spriteDir(n), spriteFile(t)))),
+          `${n} ${spriteFile(t)}`,
+        ).toEqual([px * SPRITE_FRAMES, px]);
+      }
+      expect(
+        readdirSync(join(PUBLIC, spriteDir(n))).filter((f) => !want.has(f)),
+      ).toEqual([]);
+    }
   });
 
   it("각은 정면 둘레로 고르게, 가운데 장이 정면", () => {
@@ -178,17 +222,24 @@ describe("진열 칸 그림(각도별 장을 이어 붙인 그림)", () => {
 describe("3D 엠블럼 정지 그림(docs/47 14-7 「정지 그림」)", () => {
   it("열 티어 × 세 단계가 모두 있고, 단계 크기의 두 배 화소다", () => {
     expect(STILLS).toHaveLength(30);
-    for (const s of STILLS) {
-      const file = join(PUBLIC, STILL_DIR, stillFile(s));
-      const px = STILL_CSS[s.step] * STILL_DPR;
-      expect(webpSize(readFileSync(file)), stillFile(s)).toEqual([px, px]);
-    }
+    expect(stillDir(3)).toBe(STILL_DIR);
+    for (const n of EMBLEM_CUBES)
+      for (const s of STILLS) {
+        const file = join(PUBLIC, stillDir(n), stillFile(s));
+        const px = STILL_CSS[s.step] * STILL_DPR;
+        expect(webpSize(readFileSync(file)), `${n} ${stillFile(s)}`).toEqual([
+          px,
+          px,
+        ]);
+      }
   });
 
   it("남은 그림은 목록에 있는 것뿐", () => {
     const want = new Set(STILLS.map(stillFile));
-    const have = readdirSync(join(PUBLIC, STILL_DIR));
-    expect(have.filter((f) => !want.has(f))).toEqual([]);
+    for (const n of EMBLEM_CUBES) {
+      const have = readdirSync(join(PUBLIC, stillDir(n)));
+      expect(have.filter((f) => !want.has(f))).toEqual([]);
+    }
   });
 
   it("칸보다 크거나 같은 가장 작은 단계를 고른다", () => {
@@ -202,12 +253,15 @@ describe("3D 엠블럼 정지 그림(docs/47 14-7 「정지 그림」)", () => {
     expect(stillSrc("master", 28)).toBe(`${STILL_DIR}/master-s.webp`);
   });
 
-  it("Cubie에 묶는 PNG는 같은 길로 찍은 투명 그림(32pt 64px, 64pt 128px)", () => {
-    for (const s of STILLS.filter((x) => x.step === "s")) {
-      const small = pngInfo(readFileSync(join(CUBIE, `${s.tier}.png`)));
-      expect(small).toEqual({ w: 64, h: 64, alpha: true });
-      const big = pngInfo(readFileSync(join(CUBIE, "big", `${s.tier}.png`)));
-      expect(big).toEqual({ w: 128, h: 128, alpha: true });
+  it("Cubie에 묶는 정지 그림은 같은 길로 찍은 투명 AVIF(32pt 64px, 64pt 128px), 크기마다", () => {
+    for (const n of EMBLEM_CUBES) {
+      const dir = join(CUBIE, cubeDir(n));
+      for (const s of STILLS.filter((x) => x.step === "s")) {
+        const small = avifInfo(readFileSync(join(dir, `${s.tier}.avif`)));
+        expect(small).toEqual({ w: 64, h: 64, alpha: true });
+        const big = avifInfo(readFileSync(join(dir, "big", `${s.tier}.avif`)));
+        expect(big).toEqual({ w: 128, h: 128, alpha: true });
+      }
     }
   });
 });
