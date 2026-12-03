@@ -46,7 +46,7 @@ import { MoveText } from "./MoveChip";
  * 전체 OLL·PLL과 COLL(묶음 열람 표가 잇는 곳)만 연다. 다른 묶음 주소는 PLL 전체로 연다.
  */
 
-const CHECK_SETS = ["pll", "oll", "coll"] as const;
+const CHECK_SETS = ["pll", "oll", "coll", "zbll"] as const;
 
 function randomSeed(): number {
   try {

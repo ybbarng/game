@@ -219,9 +219,31 @@ export function MethodSteps({
               ) : (
                 <>
                   <GroupHead g={g} m={m} ctx={ctx} loops={loops} />
-                  {g.lessons.length > 0 && (
+                  {g.lessons.length > 0 && !g.sections && (
                     <ol data-lessons-step>
                       {g.lessons.map((id) => row(id, { lead: LEAD_GAP }))}
+                    </ol>
+                  )}
+                  {g.sections && (
+                    <ol data-lessons-step>
+                      {g.sections.map((s) =>
+                        s.title === null ? (
+                          s.lessons.map((id) => row(id, { lead: LEAD_GAP }))
+                        ) : (
+                          <li key={s.title} data-lessons-section={s.title}>
+                            <details>
+                              <summary className="cursor-pointer py-1 pl-12 font-semibold text-sm text-white/80">
+                                {s.title}
+                              </summary>
+                              <ol>
+                                {s.lessons.map((id) =>
+                                  row(id, { lead: LEAD_GAP }),
+                                )}
+                              </ol>
+                            </details>
+                          </li>
+                        ),
+                      )}
                     </ol>
                   )}
                 </>

@@ -6,14 +6,19 @@
 import { COLL_CASES, COLL_GROUPS } from "./algs-coll";
 import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
 import { PLL_CASES, PLL_GROUPS } from "./algs-pll";
+import { ZBLL_CASES, ZBLL_GROUPS } from "./algs-zbll";
 import { COLL_PICKS, COLL_SHAPES, type CollKey } from "./coll-picks";
 import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
+import { zbllCatalog } from "./ll-cases";
 import type { AlgCase, LessonStep } from "./types";
 
-export type LlSet = "oll" | "pll" | "coll";
+export type LlSet = "oll" | "pll" | "coll" | "zbll";
 
-/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양) */
-export type LlGroupKey = LlLessonKey | CollKey;
+/** ZBLL 묶음 키(「zbll-t3」, ll-cases.ts `zbllCatalog`) */
+export type ZbllGroupKey = `zbll-${string}`;
+
+/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, ZBLL 묶음) */
+export type LlGroupKey = LlLessonKey | CollKey | ZbllGroupKey;
 
 export interface LlGroup {
   key: LlGroupKey;
@@ -28,12 +33,14 @@ const GROUP_NAMES: Record<LlSet, Record<string, string>> = {
   oll: OLL_GROUPS,
   pll: PLL_GROUPS,
   coll: COLL_GROUPS,
+  zbll: ZBLL_GROUPS,
 };
 
 export const LL_SET_CASES: Record<LlSet, AlgCase[]> = {
   oll: OLL_CASES,
   pll: PLL_CASES,
   coll: COLL_CASES,
+  zbll: ZBLL_CASES,
 };
 
 /** 묶음 이름의 짧은 꼴(「점: 윗면 엣지가 …」 → 「점」) */
@@ -59,6 +66,15 @@ export const LL_GROUPS: LlGroup[] = [
     const caseIds = COLL_PICKS.filter((c) => c.lesson === key).map((c) => c.id);
     return { key, set: "coll", caseIds, label: groupLabel("coll", caseIds) };
   }),
+  // ZBLL 묶음 40(배우는 차례: T·U → 나비넥타이 → H·파이 → 수네·안티수네, 모양 안에서 코너 제자리 → 대각선 → 이웃)
+  ...zbllCatalog().groups.map(
+    ({ key, caseIds }): LlGroup => ({
+      key: key as ZbllGroupKey,
+      set: "zbll",
+      caseIds,
+      label: ZBLL_GROUPS[key] as string,
+    }),
+  ),
 ];
 
 export function llGroup(key: string): LlGroup | undefined {

@@ -9,8 +9,10 @@ import {
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
+import { ro } from "@/lib/josa";
 import { COLL_PICKS, type CollPick, collGrip, collLook } from "./coll-picks";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
+import { zbllCatalog } from "./ll-cases";
 import {
   LL_GROUPS,
   LL_SET_CASES,
@@ -19,6 +21,8 @@ import {
   llGroupsOf,
 } from "./ll-groups";
 import type { SheetName } from "./types";
+import { ZBLL_PICKS } from "./zbll-picks";
+import { tranRule } from "./zbll-recog";
 
 export type LlSheetName = Exclude<
   Extract<SheetName, `ll-${string}`>,
@@ -40,6 +44,8 @@ export function llSheetGroups(name: LlSheetName): {
   if (name === "ll-oll-all") return { set: "oll", groups: llGroupsOf("oll") };
   if (name === "ll-coll-all")
     return { set: "coll", groups: llGroupsOf("coll") };
+  if (name === "ll-zbll-all")
+    return { set: "zbll", groups: llGroupsOf("zbll") };
   const g = LL_GROUPS.find((x) => `ll-${x.key}` === name);
   if (!g) throw new Error(`묶음 표 없음: ${name}`);
   return { set: g.set, groups: [g] };
@@ -70,8 +76,40 @@ function collShown(p: CollPick): LlShown {
 
 const COLL_SHOWN = COLL_PICKS.map(collShown);
 
-/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL). 없으면 undefined */
+/**
+ * ZBLL 경우를 표의 꼴로(docs/47 16-67): 그림은 COLL 강 쥔 모양(Tran 꼴 알아보는 글이 이 쥔 모양 기준이다)이고, 공식은 공식 앞
+ * 윗면 돌리기 + 고른 공식 + 공식 뒤 윗면 돌리기(그림 그대로 쥐고 차례대로 치면 다 맞는다)
+ */
+function zbllShown(id: string): LlShown | undefined {
+  const p = ZBLL_PICKS[id];
+  const c = zbllCatalog().cases.find((x) => x.id === id);
+  if (!p || !c) return undefined;
+  const solve = [p.pre, p.alg, p.post].filter((m) => m !== "").join(" ");
+  const grip = p.pre
+    ? `알아본 뒤 ${ro(p.pre)} 윗면을 돌리고 공식을 쳐요.`
+    : "알아본 그대로 공식을 쳐요.";
+  return {
+    id,
+    picture: solve,
+    auf: "",
+    alg: solve,
+    chunks: [
+      ...(p.pre ? [{ moves: p.pre }] : []),
+      ...p.chunks.map((k) => ({ moves: k.moves })),
+      ...(p.post ? [{ moves: p.post }] : []),
+    ],
+    look: tranRule(c.held).say,
+    grip: p.post ? `${grip} 끝나면 ${ro(p.post)} 윗면을 맞춰요.` : grip,
+  };
+}
+const zbllShownCache = new Map<string, LlShown | undefined>();
+
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL). 없으면 undefined */
 export function llShownById(id: string): LlShown | undefined {
+  if (id.startsWith("zbll-")) {
+    if (!zbllShownCache.has(id)) zbllShownCache.set(id, zbllShown(id));
+    return zbllShownCache.get(id);
+  }
   return (
     LL_CASES.find((x) => x.id === id) ?? COLL_SHOWN.find((x) => x.id === id)
   );
@@ -92,6 +130,8 @@ export function llCase(id: string): LlShown {
 export function llCaseName(set: LlSet, id: string): string {
   if (set === "oll") return `OLL ${id.slice(4)}`;
   if (set === "coll") return COLL_PICKS.find((p) => p.id === id)?.name ?? id;
+  if (set === "zbll")
+    return zbllCatalog().cases.find((c) => c.id === id)?.name ?? id;
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
   return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");
 }

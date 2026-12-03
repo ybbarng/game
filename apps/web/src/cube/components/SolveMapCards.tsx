@@ -263,7 +263,15 @@ export function CardsView({
 /** 해법 화면의 단계·강 차례(`learn/method-lessons.ts` methodLessons) */
 export interface ScreenLessons {
   front: readonly string[];
-  groups: readonly { edges: readonly MapEdge[]; lessons: readonly string[] }[];
+  groups: readonly {
+    edges: readonly MapEdge[];
+    lessons: readonly string[];
+    /** 소제목마다 나눈 강(ZBLL 묶음 강의 모양 이름, `method-lessons.ts` sectionsOf) */
+    sections?: readonly {
+      title: string | null;
+      lessons: readonly string[];
+    }[];
+  }[];
   tail: readonly string[];
 }
 

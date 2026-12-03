@@ -71,7 +71,7 @@ describe("진도 밝기", () => {
       p("beginner-edges", "beginner", DEMO_PROGRESS),
       p("cross", "beginner", half),
       p("cross", "cfop", half),
-      p("zbll", "zz-zbll", all),
+      p("1lll", "cfop-1lll", all),
       p("twist-first-place", "beginner-twist-first", all),
       p("petrus-f2l", "petrus", all),
       p("coll", "zz-coll", all),
@@ -81,7 +81,7 @@ describe("진도 밝기", () => {
       "none",
       "learning",
       "none",
-      // 강이 없는 걸음 예는 ZZ(ZBLL)의 ZBLL(2026-12-02 COLL에 강이 생겨 바꿈)
+      // 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL(2026-12-02 COLL에, 2026-12-03 ZBLL에 강이 생겨 바꿈)
       "none",
       "done",
       "done",

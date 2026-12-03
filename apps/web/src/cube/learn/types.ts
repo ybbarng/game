@@ -448,6 +448,48 @@ export const SHEETS = {
   "ll-coll-u": "COLL U 모양 여섯",
   "ll-coll-pi": "COLL 파이 모양 여섯",
   "ll-coll-h": "COLL H 모양 넷",
+  // ZZ(ZBLL) ZBLL 472 묶음 열람 표(zbll-picks.ts, docs/47 16-67): 묶음 = COLL 경우 하나, 배우는 차례(ll-cases.ts ZBLL_SHAPES)
+  "ll-zbll-all": "ZBLL 472: 묶음별 평면도",
+  "ll-zbll-t2": "ZBLL T 모양 2 묶음 열둘",
+  "ll-zbll-t4": "ZBLL T 모양 4 묶음 열둘",
+  "ll-zbll-t1": "ZBLL T 모양 1 묶음 열둘",
+  "ll-zbll-t3": "ZBLL T 모양 3 묶음 열둘",
+  "ll-zbll-t5": "ZBLL T 모양 5 묶음 열둘",
+  "ll-zbll-t6": "ZBLL T 모양 6 묶음 열둘",
+  "ll-zbll-u4": "ZBLL U 모양 4 묶음 열둘",
+  "ll-zbll-u3": "ZBLL U 모양 3 묶음 열둘",
+  "ll-zbll-u1": "ZBLL U 모양 1 묶음 열둘",
+  "ll-zbll-u2": "ZBLL U 모양 2 묶음 열둘",
+  "ll-zbll-u5": "ZBLL U 모양 5 묶음 열둘",
+  "ll-zbll-u6": "ZBLL U 모양 6 묶음 열둘",
+  "ll-zbll-l5": "ZBLL 나비넥타이 모양 5 묶음 열둘",
+  "ll-zbll-l6": "ZBLL 나비넥타이 모양 6 묶음 열둘",
+  "ll-zbll-l1": "ZBLL 나비넥타이 모양 1 묶음 열둘",
+  "ll-zbll-l2": "ZBLL 나비넥타이 모양 2 묶음 열둘",
+  "ll-zbll-l3": "ZBLL 나비넥타이 모양 3 묶음 열둘",
+  "ll-zbll-l4": "ZBLL 나비넥타이 모양 4 묶음 열둘",
+  "ll-zbll-h1": "ZBLL H 모양 1 묶음 여덟",
+  "ll-zbll-h2": "ZBLL H 모양 2 묶음 여덟",
+  "ll-zbll-h3": "ZBLL H 모양 3 묶음 열둘",
+  "ll-zbll-h4": "ZBLL H 모양 4 묶음 열둘",
+  "ll-zbll-p1": "ZBLL 파이 모양 1 묶음 열둘",
+  "ll-zbll-p3": "ZBLL 파이 모양 3 묶음 열둘",
+  "ll-zbll-p2": "ZBLL 파이 모양 2 묶음 열둘",
+  "ll-zbll-p4": "ZBLL 파이 모양 4 묶음 열둘",
+  "ll-zbll-p5": "ZBLL 파이 모양 5 묶음 열둘",
+  "ll-zbll-p6": "ZBLL 파이 모양 6 묶음 열둘",
+  "ll-zbll-s1": "ZBLL 수네 모양 1 묶음 열둘",
+  "ll-zbll-s4": "ZBLL 수네 모양 4 묶음 열둘",
+  "ll-zbll-s2": "ZBLL 수네 모양 2 묶음 열둘",
+  "ll-zbll-s3": "ZBLL 수네 모양 3 묶음 열둘",
+  "ll-zbll-s5": "ZBLL 수네 모양 5 묶음 열둘",
+  "ll-zbll-s6": "ZBLL 수네 모양 6 묶음 열둘",
+  "ll-zbll-a1": "ZBLL 안티수네 모양 1 묶음 열둘",
+  "ll-zbll-a5": "ZBLL 안티수네 모양 5 묶음 열둘",
+  "ll-zbll-a2": "ZBLL 안티수네 모양 2 묶음 열둘",
+  "ll-zbll-a3": "ZBLL 안티수네 모양 3 묶음 열둘",
+  "ll-zbll-a4": "ZBLL 안티수네 모양 4 묶음 열둘",
+  "ll-zbll-a6": "ZBLL 안티수네 모양 6 묶음 열둘",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -469,6 +511,11 @@ export interface Lesson {
   stageMap?: boolean;
   /** 그림 큐브 강(docs/55): 이 강의 큐브는 모두 센터 블럭에 무늬를 그린다(`picture/current-mark.ts`) */
   picture?: boolean;
+  /**
+   * 해법 화면에서 이 강을 묶는 소제목(ZBLL 묶음 강 40은 모양 이름 「T 모양」 등, docs/47 16-67). 같은 소제목의 이어진 강을
+   * 걸음 아래 접고 펴는 묶음 하나로 보인다
+   */
+  section?: string;
 }
 
 /** 과정의 큰 단계 하나(단계 지도 띠의 칸, stage-map.ts) */
@@ -519,7 +566,8 @@ export type AlgSet =
   | "parity-4x4"
   | "edges-5x5"
   | "bld-op"
-  | "coll";
+  | "coll"
+  | "zbll";
 
 export interface AlgCase {
   id: string;
