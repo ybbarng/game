@@ -10,6 +10,7 @@ import {
   cornersOriented,
   EDGE_FORMS,
   edgesOriented,
+  keepsCenters,
   LL_SOLVED,
   type Ll,
   llInverse,
@@ -49,6 +50,15 @@ describe("마지막 층 상태 셈(ll-cases.ts)", () => {
         llKey(llMul(s, llOfAlg("U"))),
       );
     }
+  });
+
+  it("큐브를 돌린 채 끝나는 공식은 센터 블럭이 제자리가 아니다(이어 치기에서 뺀다), 읽은 위 층은 다시 쥐고 읽는다", () => {
+    expect(keepsCenters("r U R' U' r' F R F'")).toBe(true);
+    expect(keepsCenters("R U R' y")).toBe(false);
+    expect(keepsCenters("r U R'")).toBe(false);
+    expect(llKey(llOfAlg("R U R' U R U2 R' y"))).toBe(
+      llKey(llOfAlg("R U R' U R U2 R'")),
+    );
   });
 
   it("위 층 상태는 62,208가지이고, 앞뒤 윗면 돌리기로 묶으면 다 맞음 하나를 더해 3,916경우(1LLL 3,915)다", () => {

@@ -39,6 +39,15 @@ const ROTS = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) =>
   ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()),
 );
 
+/** 공식을 치고 나면 센터 블럭이 제자리인가(큐브를 통째로 돌린 채 끝나지 않는가). 아니면 뒤에 이어 친 공식의 뜻이 바뀐다 */
+export function keepsCenters(alg: string): boolean {
+  const toks = algTokens(alg);
+  if (toks.length === 0) return true;
+  const s = applyMoves(3, solvedCube(3), parseMoves(3, toks.join(" ")));
+  const col = faceColors(3, s);
+  return [0, 1, 2, 3, 4, 5].every((k) => col[k * 9 + 4] === k);
+}
+
 /**
  * 공식을 맞춘 큐브에 친 상태의 위 층. 공식이 큐브를 통째로 돌린 채 끝나면(두 층 돌리기·큐브 돌리기) 센터 블럭이 제자리에
  * 오게 다시 쥐고 읽는다. 아래 두 층을 바꾸는 공식이면 오류
@@ -204,11 +213,6 @@ export function allLlStates(): Ll[] {
       for (const co of cos) for (const eo of eos) out.push({ cp, co, ep, eo });
     }
   return out;
-}
-
-export interface LlCaseSet {
-  /** 열쇠 → 대표 상태(열쇠 상태) */
-  cases: Map<string, Ll>;
 }
 
 /** 모든 경우(다 맞은 상태 포함 3,916)를 열쇠로 */
