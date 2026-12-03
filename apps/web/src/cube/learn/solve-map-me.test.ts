@@ -51,7 +51,7 @@ describe("진도 밝기", () => {
       ["333-ll-edges"],
       ["333-tf-twist"],
       ["petrus-f2l-finish"],
-      // ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(docs/47 16-51)
+      // ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(docs/47 16-59)
       ZZ_COLL_LESSONS.map((l) => l.id),
     ]);
   });

@@ -382,7 +382,7 @@ describe("COLL 강: 짜임", () => {
       ZZ_COLL_LESSONS.map((l) => l.id),
     );
     expect(ZZ_COLL_LESSONS.map((l) => l.title)).toEqual([
-      "COLL 소개",
+      "COLL로 넓히기",
       "COLL: 수네 모양",
       "COLL: 안티수네 모양",
       "COLL: 나비넥타이 모양",

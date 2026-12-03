@@ -717,7 +717,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ["petrus-f2l-finish"],
     formulas: [],
   },
-  // ZZ(COLL·EPLL)의 COLL: 첫 강 · 모양 강 일곱 · 한 번에 알아보기(lessons-zz-coll.ts, docs/47 16-51)
+  // ZZ(COLL·EPLL)의 COLL: 첫 강 · 모양 강 일곱 · 한 번에 알아보기(lessons-zz-coll.ts, docs/47 16-59)
   {
     id: "coll",
     from: "yellow-cross",
@@ -1072,7 +1072,7 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "zz-coll",
     title: "ZZ(COLL·EPLL)",
-    // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(docs/47 16-51): 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
+    // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(docs/47 16-59): 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
     mapExtra: true,
     course: "zz",
     edges: ["eoline", "zz-blocks", "coll", "two-look-edges"],

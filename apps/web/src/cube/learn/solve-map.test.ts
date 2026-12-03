@@ -256,7 +256,7 @@ describe("그래프", () => {
       "roux",
       "zz",
       "petrus",
-      // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(지도에서는 mapExtra로 접어 둔다, docs/47 16-51)
+      // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(지도에서는 mapExtra로 접어 둔다, docs/47 16-59)
       "zz-coll",
       "222-beginner",
       "222-from333",
@@ -361,7 +361,7 @@ describe("공식 수", () => {
       roux: 9,
       zz: 25,
       petrus: 13,
-      // EO라인·블록은 ZZ와 같고, COLL 42와 엣지 자리 공식(docs/47 16-51)
+      // EO라인·블록은 ZZ와 같고, COLL 42와 엣지 자리 공식(docs/47 16-59)
       "zz-coll": 58,
       "zz-zbll": null,
       "cfop-1lll": null,
@@ -954,7 +954,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
     // 2단계 OLL·PLL은 두 번에 나누는 것이 해법의 정체라 카드 띠에 OLL 둘·PLL 둘을 보인다(2026-11-26 사용자). 강 화면
     // 단계 지도도 같은 다섯 칸이다(2026-11-29, docs/47 16-41. 예전에는 아래 두 층·OLL·PLL 세 칸이라 둘 모자랐다)
     // ZZ(COLL·EPLL)은 이름이 가리키는 COLL·EPLL 나눔이 띠에 보여 ZZ 강의 단계 지도(마지막 층 한 칸)보다 한 칸 많다
-    // (2026-12-02 COLL 강이 생겨 기본 카드가 됨, docs/47 16-51)
+    // (2026-12-02 COLL 강이 생겨 기본 카드가 됨, docs/47 16-59)
     const more: Partial<Record<string, number>> = { "zz-coll": 1 };
     const got = Object.fromEntries(
       MAP_METHODS.filter(

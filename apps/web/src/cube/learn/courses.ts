@@ -212,7 +212,7 @@ export const METHOD_COURSES: Course[] = [
     hold: "큐브는 흰 면이 아래로 가게 쥐어 두었으니, 지금 왼쪽에 있는 센터 블럭의 색으로 왼쪽에 첫 블록부터 만들어요.",
   }),
   // ZZ(COLL·EPLL)·ZZ(ZBLL) 카드도 이 강의를 쓰지만 「처음부터 끝까지」는 주인 카드 ZZ 화면에만 붙는다. COLL 강(docs/47
-  // 16-51)은 「마지막 층」 뒤에 들고 ZZ(COLL·EPLL) 화면의 COLL 걸음에만 보인다. ZBLL 강은 없다
+  // 16-59)은 「마지막 층」 뒤에 들고 ZZ(COLL·EPLL) 화면의 COLL 걸음에만 보인다. ZBLL 강은 없다
 
   withFinale(staged(ZZ), {
     rule: "zz-random",

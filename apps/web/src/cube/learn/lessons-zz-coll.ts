@@ -1,4 +1,4 @@
-// ZZ(COLL·EPLL) 해법의 「COLL」 단계 강(docs/47 16-51, 고정 규칙 1절 「모든 경우」): 첫 강 「COLL 소개」(COLL이 무엇인지,
+// ZZ(COLL·EPLL) 해법의 「COLL」 단계 강(docs/47 16-59, 고정 규칙 1절 「모든 경우」): 첫 강 「COLL로 넓히기」(COLL이 무엇인지,
 // 코너 방향이 다 맞은 둘), 모양 강 일곱(CubeSkills 차례: 수네 → 안티수네 → 나비넥타이 → T → U → 파이 → H), 「COLL 42 한 번에
 // 알아보기」. 단계 차례·카드 띠(EO라인 → 블록 → COLL → EPLL)는 그대로다.
 //
@@ -206,7 +206,7 @@ const ALL_COLL = COLL_PICKS.map((c) => c.id);
 export const COLL_INTRO: Lesson = {
   id: "zz-coll-intro",
   size: 3,
-  title: "COLL 소개",
+  title: "COLL로 넓히기",
   summary:
     "엣지 방향이 맞은 큐브에서 코너 블럭 넷의 방향과 자리를 공식 하나로 맞추고, 엣지 블럭 자리만 남겨요.",
   drill: "coll",

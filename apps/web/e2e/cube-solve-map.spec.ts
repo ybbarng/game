@@ -55,7 +55,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "roux",
     "zz",
     "petrus",
-    // 2026-12-02 COLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-51)
+    // 2026-12-02 COLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-59)
     "zz-coll",
   ]);
   // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, CFOP 카드에는 「프리드리히 해법」이 함께 보이고,
@@ -193,7 +193,7 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
     await expect(
       page.locator(`[data-step-group="${edge}"] [data-lesson]`),
     ).toHaveAttribute("href", `/cube/learn?lesson=${lesson}`);
-  // 페트루스 F2L 마무리는 그 강으로(2026-12-02), 강이 없는 걸음(ZZ(COLL·EPLL)의 COLL)은 누를 강이 없다
+  // 페트루스 F2L 마무리는 그 강으로(2026-12-02), 강이 없는 걸음(ZZ(ZBLL)의 ZBLL)은 누를 강이 없다
   await page.goto("/cube/methods?method=petrus");
   await expect(
     page.locator('[data-step-group="petrus-f2l"] [data-lesson]'),
@@ -206,7 +206,7 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-step-jump="555-reduction:333"] [data-step-name]'),
   ).toHaveText("3×3 맞추기");
-  // ZZ(COLL·EPLL)의 COLL은 첫 강부터 그 강으로(2026-12-02, docs/47 16-51)
+  // ZZ(COLL·EPLL)의 COLL은 첫 강부터 그 강으로(2026-12-02, docs/47 16-59)
   await page.goto("/cube/methods?method=zz-coll");
   await expect(
     page.locator('[data-step-group="coll"] [data-lesson]').first(),
@@ -394,7 +394,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   expect(petrus.groups).toContainEqual(["petrus-f2l", ["petrus-f2l-finish"]]);
   // 다른 강의처럼 「처음부터 끝까지」가 맨 뒤(2026-12-02, docs/47 16-47)
   expect(petrus.tail).toEqual(["petrus-finale"]);
-  // ZZ(COLL·EPLL)의 COLL은 COLL 강 아홉(2026-12-02, docs/47 16-51)
+  // ZZ(COLL·EPLL)의 COLL은 COLL 강 아홉(2026-12-02, docs/47 16-59)
   await page.goto("/cube/methods?method=zz-coll");
   const coll = await screenLessons(page);
   expect(coll.groups).toContainEqual([
