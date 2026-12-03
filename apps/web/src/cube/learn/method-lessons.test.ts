@@ -127,7 +127,7 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       [["two-look-corners"], ["333-2look-corners"]],
       [["two-look-edges"], ["333-2look-edges"]],
     ]);
-    // 페트루스 F2L 마무리와 ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(COLL은 docs/47 16-59)
+    // 페트루스 F2L 마무리와 ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(COLL은 docs/47 16-60)
     expect(shape("zz-coll")).toContainEqual([
       ["coll"],
       ZZ_COLL_LESSONS.map((l) => l.id),

@@ -1,4 +1,4 @@
-// 전체 OLL 57·PLL 21의 묶음 강(docs/57 2-2)과 ZZ(COLL·EPLL) COLL 42의 모양 묶음(docs/47 16-59)을 화면 장치가 쓰는 꼴로:
+// 전체 OLL 57·PLL 21의 묶음 강(docs/57 2-2)과 ZZ(COLL·EPLL) COLL 42의 모양 묶음(docs/47 16-60)을 화면 장치가 쓰는 꼴로:
 // 묶음마다 경우 id와 이름표. 묶음 열람 표(LlSheet)·훈련 주소 `group` 인자·다 익혔는지 확인·묶음 섞기(해 보기
 // `setup.cases`)가 같은 묶음을 본다. 이름표는 새로 짓지 않고 사이트 자료의 모양 묶음 이름(`OLL_GROUPS`·`PLL_GROUPS`·
 // `COLL_GROUPS`)을 이어 쓴다. 강 제목(`LL_LESSONS`의 title)은 사용자가 강 짜임을 정할 때까지 화면에 쓰지 않는다(docs/57 6절

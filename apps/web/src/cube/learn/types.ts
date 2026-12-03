@@ -404,7 +404,7 @@ export const SHEETS = {
   "ll-oll-l": "OLL L 여섯",
   "ll-oll-bolt": "OLL 번개 여섯",
   "ll-oll-dot": "OLL 점 여덟",
-  // ZZ(COLL·EPLL) COLL 42 모양 묶음 열람 표(coll-picks.ts, docs/47 16-59). 짜임은 위 전체 OLL·PLL 표와 같다
+  // ZZ(COLL·EPLL) COLL 42 모양 묶음 열람 표(coll-picks.ts, docs/47 16-60). 짜임은 위 전체 OLL·PLL 표와 같다
   "ll-coll-all": "COLL 42: 모양별 평면도",
   "ll-coll-o": "COLL 코너 방향이 다 맞은 둘(T퍼뮤·Y퍼뮤)",
   "ll-coll-s": "COLL 수네 모양 여섯",
