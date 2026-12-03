@@ -69,6 +69,20 @@ struct KeyRouteTests {
     #expect(route(KeyRoute.algsKey, practicing, mods: [.function, .shift]) == KeyRoute.Decision(.pass(keyOrigin: true)))
   }
 
+  // MARK: F3(연습할 상황 고르기)
+
+  @Test func f3OpensPickerOnCubeWindowWhenTheSizeHasStages() {
+    let available = with(cube) { $0.pickerAvailable = true }
+    #expect(route(KeyRoute.pickerKey, available, mods: .function) == KeyRoute.Decision(.openPicker))
+    // 연습 중에도 연다(다른 상황으로 바꾸기)
+    #expect(route(KeyRoute.pickerKey, with(available) { $0.practicing = true }) == KeyRoute.Decision(.openPicker))
+    #expect(route(KeyRoute.pickerKey, available, mods: .function, repeat: true) == KeyRoute.Decision(.swallow))
+    // 연습할 단계가 없는 크기·다른 창·수식 키를 함께 누르면 그대로
+    #expect(route(KeyRoute.pickerKey, cube, mods: .function) == KeyRoute.Decision(.pass(keyOrigin: true)))
+    #expect(route(KeyRoute.pickerKey, with(sheet) { $0.pickerAvailable = true }) == KeyRoute.Decision(.pass(keyOrigin: false)))
+    #expect(route(KeyRoute.pickerKey, available, mods: [.function, .shift]) == KeyRoute.Decision(.pass(keyOrigin: true)))
+  }
+
   // MARK: Esc
 
   @Test func escOnCubeClosesShortcutsThenAlgListThenPracticeThenReturnsFocus() {

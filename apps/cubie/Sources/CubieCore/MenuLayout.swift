@@ -5,8 +5,8 @@
 ///   창과 키(창 ▸·키 배치·색…·단축키 보기) / 문제 해결과 앱(다시 불러오기·업데이트 확인…·끝내기)
 /// - 「창」 하위 메뉴: 창 크기 넷 / 화면 옮기기(모니터 둘 이상) · 거울 / 자리 처음으로.
 ///   거울은 창에 무엇을 그릴지 정하는 보기 설정이고 창이 작으면 접히므로 창 크기 옆에 둔다.
-/// - 「공식 연습」 하위 메뉴(docs/47 16-11·16-52): 묶음(처음 맞추기·CFOP)마다 이름 줄과 단계 / 공식 목록 · 연습 끝내기.
-///   단계 ▸ 「모든 상황 섞어서」 / 상황들(모양 묶음 사이에 구분선). 상황을 고르면 그 상황만 섞기마다 새로 만든다.
+/// - 「공식 연습」 하위 메뉴(docs/47 16-52·16-56): 「연습할 상황 고르기…」(F3, 상황 그림을 보며 고르는 창) /
+///   공식 목록 · 연습 끝내기. 예전의 묶음 ▸ 단계 ▸ 상황 하위 메뉴는 너무 길고 무슨 상황인지 알기 어려워 창으로 옮겼다.
 /// - 「상황 놓기」 하위 메뉴(docs/47 16-24): 묶음(2단계 OLL·2단계 PLL·OLL·PLL) ▸ 상황(모양 묶음 사이에 구분선).
 public enum MenuEntry: Equatable, Sendable {
   case separator
@@ -25,14 +25,8 @@ public enum MenuEntry: Equatable, Sendable {
   case hint
   /// 하위 메뉴: `MenuLayout.practice`
   case practice
-  /// 「공식 연습」 안의 묶음 이름 줄(누를 수 없다)
-  case practiceGroup(String)
-  /// 「공식 연습」 안의 단계 하나(지금 하는 단계에 체크). 하위 메뉴: `MenuLayout.practiceCases`
-  case practiceStage(id: String, title: String)
-  /// 단계 하위 메뉴 맨 위: 그 단계 상황을 섞어서 반복(docs/47 16-52)
-  case practiceMixed(stage: String)
-  /// 단계 하위 메뉴의 상황 하나(누르면 그 상황만 반복, 지금 하는 상황에 체크)
-  case practiceCase(stage: String, id: String, title: String)
+  /// 「공식 연습」 맨 위: 연습할 상황 고르기 창을 연다(F3, docs/47 16-56)
+  case practicePicker
   /// 「공식 연습」 안의 공식 목록 창 켜고 끄기(연습 중일 때만 누를 수 있다, F2)
   case practiceAlgs
   /// 「공식 연습」 맨 아래 연습 끝내기(연습 중일 때만 누를 수 있다)
@@ -72,10 +66,7 @@ public enum MenuEntry: Equatable, Sendable {
     case .reset: "맞춘 상태로"
     case .hint: "힌트"
     case .practice: "공식 연습"
-    case .practiceGroup(let name): name
-    case .practiceStage(_, let title): title
-    case .practiceMixed: "모든 상황 섞어서"
-    case .practiceCase(_, _, let title): title
+    case .practicePicker: PracticePicker.menuTitle
     case .practiceAlgs: "공식 목록"
     case .practiceStop: "연습 끝내기"
     case .place: "상황 놓기"
@@ -128,43 +119,8 @@ public enum MenuLayout {
     return m
   }
 
-  /// 「공식 연습」 하위 메뉴. 단계는 웹이 보낸 차례대로, 묶음이 바뀔 때마다 구분선과 묶음 이름 줄
-  public static func practice(stages: [PracticeStageItem]) -> [MenuEntry] {
-    var m: [MenuEntry] = []
-    var group: String?
-    for s in stages {
-      if s.group != group {
-        if group != nil { m.append(.separator) }
-        m.append(.practiceGroup(s.group))
-        group = s.group
-      }
-      m.append(.practiceStage(id: s.id, title: s.title))
-    }
-    if !m.isEmpty { m.append(.separator) }
-    m += [.practiceAlgs, .practiceStop]
-    return m
-  }
-
-  /// 단계 하나의 하위 메뉴: 「모든 상황 섞어서」 / 상황들(자료 차례, 모양 묶음이 바뀌는 곳에 구분선)
-  public static func practiceCases(_ stage: PracticeStageItem) -> [MenuEntry] {
-    var m: [MenuEntry] = [.practiceMixed(stage: stage.id)]
-    var group: String?
-    for (i, c) in stage.cases.enumerated() {
-      if i == 0 || c.group != group { m.append(.separator) }
-      group = c.group
-      m.append(.practiceCase(stage: stage.id, id: c.id, title: c.title))
-    }
-    return m
-  }
-
-  /// 항목을 골랐을 때 열 반복 연습: (단계 id, 상황 id). 「모든 상황 섞어서」면 상황 id가 빈 글. 연습 항목이 아니면 nil
-  public static func drillPick(_ e: MenuEntry) -> (stage: String, caseID: String)? {
-    switch e {
-    case .practiceMixed(let stage): (stage, "")
-    case .practiceCase(let stage, let id, _): (stage, id)
-    default: nil
-    }
-  }
+  /// 「공식 연습」 하위 메뉴: 고르기 창 / 공식 목록 · 연습 끝내기
+  public static let practice: [MenuEntry] = [.practicePicker, .separator, .practiceAlgs, .practiceStop]
 
   /// 「상황 놓기」 하위 메뉴: 묶음마다 한 줄(코어가 보낸 차례)
   public static func place(sets: [PlaceSetItem]) -> [MenuEntry] {

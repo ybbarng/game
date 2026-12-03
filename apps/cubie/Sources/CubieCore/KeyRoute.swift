@@ -6,6 +6,7 @@ import Foundation
 ///    닫고 그대로 아래 차례로.
 /// 2. F1(맥북은 fn+F1, docs/47 15-25): 큐브 옆 단축키 표 켜고 끄기(누르고 있어 되풀이되는 키는 먹기만).
 /// 3. F2, 공식 연습 중(docs/47 16-52): 공식 목록 창 켜고 끄기(연습 밖이면 그대로 보낸다).
+///    F3(docs/47 16-56): 연습할 상황 고르기 창 열기(연습할 단계가 없는 크기면 그대로 보낸다).
 /// 4. Esc가 아닌 키: 그대로 보낸다. 큐브 창으로 가는 키면 그 전에 키 출처를 알린다(docs/47 15-8).
 /// 5. Esc, 큐브 창이 키를 받는 중: 단축키 표 닫기 → 공식 목록 닫기 → 공식 연습 끝내기 → 이전 앱으로(차례대로 하나).
 /// 6. Esc, 다른 창: 보통 창이면 닫는다(`EscClose`, 글 칸에 쓰는 중·「모든 설정…」 사이트 창은 그대로 보낸다).
@@ -31,6 +32,8 @@ public enum KeyRoute {
   public static let shortcutsKey: UInt16 = 122
   /// 「공식 목록」 키 F2(`kVK_F2`). 메뉴 표시는 `MenuKey.algs`
   public static let algsKey: UInt16 = 120
+  /// 「연습할 상황 고르기」 키 F3(`kVK_F3`). 메뉴 표시는 `MenuKey.picker`
+  public static let pickerKey: UInt16 = 99
 
   /// 키가 어디로 가는지와 그때 앱 상태
   public struct Context: Sendable {
@@ -47,11 +50,15 @@ public enum KeyRoute {
     public var practicing: Bool
     /// 공식 목록 창이 떠 있다
     public var algsShown: Bool
+    /// 지금 큐브 크기에 연습할 단계가 있다(메뉴 「공식 연습」이 있다)
+    public var pickerAvailable: Bool
     public init(
       toCube: Bool = false, cubeIsKey: Bool = false, window: EscClose.Window? = nil, editingText: Bool = false,
-      noticeUp: Bool = false, keysShown: Bool = false, practicing: Bool = false, algsShown: Bool = false
+      noticeUp: Bool = false, keysShown: Bool = false, practicing: Bool = false, algsShown: Bool = false,
+      pickerAvailable: Bool = false
     ) {
       self.algsShown = algsShown
+      self.pickerAvailable = pickerAvailable
       self.toCube = toCube
       self.cubeIsKey = cubeIsKey
       self.window = window
@@ -72,6 +79,8 @@ public enum KeyRoute {
     case hideKeys
     case toggleAlgs
     case hideAlgs
+    /// 연습할 상황 고르기 창을 연다(이미 열려 있으면 앞으로)
+    case openPicker
     case stopPractice
     case returnFocus
     /// 키가 가는 보통 창을 닫는다
@@ -102,6 +111,9 @@ public enum KeyRoute {
     }
     if keyCode == algsKey, c.toCube, c.practicing, bare {
       return Decision(dismissNotice: dismiss, isRepeat ? .swallow : .toggleAlgs)
+    }
+    if keyCode == pickerKey, c.toCube, c.pickerAvailable, bare {
+      return Decision(dismissNotice: dismiss, isRepeat ? .swallow : .openPicker)
     }
     guard keyCode == escape, bare else { return Decision(dismissNotice: dismiss, .pass(keyOrigin: c.toCube)) }
     if c.cubeIsKey {

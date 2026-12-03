@@ -8,7 +8,7 @@ import WebKit
 /// - 사이트 창은 앱 저장소 글을 넣어 열고 닫을 때 바뀐 키만 읽어 온다(`WebStoreSync`)
 @MainActor
 final class SheetWindows: NSObject, NSWindowDelegate {
-  enum Kind { case records, tiers, settings }
+  enum Kind { case records, tiers, settings, picker }
 
   private let cube: NativeCubeWindow
   /// 설정 창이 값을 바꿨다(큐브 창·단축키 표가 다시 읽는다)
@@ -65,11 +65,31 @@ final class SheetWindows: NSObject, NSWindowDelegate {
         loginItem: SystemLoginItem.ifAvailable(),
         onChange: { [weak self] in self?.onSettingsChanged?() },
         openWeb: { [weak self] in self?.openSiteSettings() })
+    case .picker:
+      // 고르기 창은 지금 연습·고른 뒤 할 일을 받아야 해서 `openPicker`로 연다
+      return
     }
     s.onClose = { [weak self] in self?.sheets[kind] = nil }
     sheets[kind] = s
     place(s.window, name: "CubieWindow.\(kind)")
     present(s.window)
+  }
+
+  /// 연습할 상황 고르기 창(docs/47 16-56). 이미 열려 있으면 지금 크기·지금 연습으로 고쳐 앞으로. `pick`: (단계 id, 상황 id)
+  func openPicker(pick: @escaping (String, String) -> Void) {
+    let s = cube.state
+    if let p = sheets[.picker] as? PracticePickerWindow {
+      p.update(n: s.n, stages: s.practiceStages, practice: s.practice, practiceCase: s.practiceCase, settings: cube.settings)
+      present(p.window)
+      return
+    }
+    let p = PracticePickerWindow(
+      n: s.n, stages: s.practiceStages, practice: s.practice, practiceCase: s.practiceCase, settings: cube.settings,
+      pick: pick)
+    p.onClose = { [weak self] in self?.sheets[.picker] = nil }
+    sheets[.picker] = p
+    place(p.window, name: "CubieWindow.picker")
+    present(p.window)
   }
 
   func close(_ kind: Kind) {
