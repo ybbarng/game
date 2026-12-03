@@ -8,6 +8,8 @@ import {
 } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
+import { caseAlgs } from "../practice/drill";
+import { CUBIE_STAGES } from "../practice/size-stages";
 import { ollClaims } from "./__test__/oll-claims";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { OLL_CASES } from "./algs-oll";
@@ -130,6 +132,21 @@ describe("전체 OLL·PLL 공식 고르기: 경우가 빠짐없다", () => {
     const differ = LL_CASES.filter(
       (c) => SITE.find((x) => x.id === c.id)?.algs[0] !== c.alg,
     ).map((c) => c.id);
+    expect(differ).toEqual([]);
+  });
+
+  it("Cubie 상황 반복 연습의 OLL·PLL 단계는 78개 경우를 모두 갖고, 공식 목록 첫 줄이 강의 고른 공식이다", () => {
+    const stages = CUBIE_STAGES.filter((s) => s.id === "oll" || s.id === "pll");
+    expect(stages.map((s) => [s.id, s.cases.length])).toEqual([
+      ["oll", 57],
+      ["pll", 21],
+    ]);
+    const first = new Map(
+      stages.flatMap((s) => s.cases.map((c) => [c.id, caseAlgs(c)[0]])),
+    );
+    const differ = LL_CASES.filter((c) => first.get(c.id) !== c.alg).map(
+      (c) => c.id,
+    );
     expect(differ).toEqual([]);
   });
 
