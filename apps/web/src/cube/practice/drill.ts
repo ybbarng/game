@@ -112,6 +112,10 @@ export function fillAlgs(stage: AnyStage): readonly string[] {
       return [AA_PERM, AB_PERM, TWIST_PAIR];
     case "oll":
       return ["U", T_PERM, UA_PERM];
+    case "coll":
+      // ZZ(COLL·EPLL) COLL(코너 블럭만 봄): 위 층 엣지 블럭 자리만 섞는 3-사이클 둘(코너 블럭은 그대로라 윗면 돌리기 없이
+      // 같은 상황, 둘을 섞어 짝 맞는 엣지 자리 열두 가지가 모두 나온다)
+      return [UA_PERM, `y ${UA_PERM} y'`];
     default:
       return [];
   }

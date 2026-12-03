@@ -33,6 +33,8 @@ const SUNE: &str = "R U R' U R U2 R'";
 const ANTI_SUNE: &str = "R U2 R' U' R U' R'";
 const T_PERM: &str = "R U R' U' R' F R2 U' R' U' R U R' F'";
 const UA_PERM: &str = "R U' R U R U R U' R' U' R2";
+/// 같은 Ua를 큐브를 돌려 다른 세 엣지에(사이트 `y ${UA_PERM} y'`)
+const UA_PERM_Y: &str = "y R U' R U R U R U' R' U' R2 y'";
 const EDGE_FLIP: &str = "F R U R' U' F'";
 const AA_PERM: &str = "x R' U R' D2 R U' R' D2 R2 x'";
 const AB_PERM: &str = "x R2 D2 R U R' D2 R U' R x'";
@@ -90,6 +92,8 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
         (3, "ll-edges") => &[AA_PERM, AB_PERM, TWIST_PAIR],
         // OLL(윗면 색만 봄): 방향을 그대로 두고 자리만 옮기는 공식
         (3, "oll") => &["U", T_PERM, UA_PERM],
+        // ZZ(COLL·EPLL) COLL(코너만 봄): 위 층 엣지 자리만 섞는 3-사이클 둘(코너는 그대로)
+        (3, "coll") => &[UA_PERM, UA_PERM_Y],
         // 2×2 윗면·오르테가 OLL: 위 층 코너 자리(오르테가는 아래 층 자리도 안 봄)
         (2, "f2l-oll") => &["U", T_PERM],
         (2, "oll") => &[

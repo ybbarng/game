@@ -2840,7 +2840,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         method_title: "ZZ(COLL·EPLL)",
         n: 3,
         hold: "z2",
-        mask: "pll",
+        mask: "coll",
         auf: true,
         cases: &[
         DrillCase {

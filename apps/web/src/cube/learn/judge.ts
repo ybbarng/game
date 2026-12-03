@@ -514,6 +514,17 @@ export function maskFor(
       const g = cubeGroups(n, U);
       return maskFromPieces(n, [...g.f2l, ...g.lastLayerEdges], "gray");
     }
+    case "coll": {
+      // ZZ(COLL·EPLL) COLL은 코너 블럭만 보고 알아본다: 아래 두 층과 윗층 코너 블럭은 색, 윗층 엣지 블럭은 노란 스티커만
+      // 색이고 옆 스티커는 회색(방향은 보이되 자리는 드러나지 않는다. 엣지 블럭 자리는 다음 EPLL)
+      const g = cubeGroups(n, U);
+      const out = maskFromPieces(n, [...g.f2l, ...g.lastLayerCorners], "gray");
+      const topo = cubeTopology(n);
+      for (const p of g.lastLayerEdges)
+        for (const s of topo.pieces[p]?.stickers ?? [])
+          if (stickerFace(n, s) === YELLOW) out[s] = "visible";
+      return out;
+    }
     case "ll-twist":
     case "f2l-oll": {
       // 앞 단계까지 맞춘 조각(아래 두 층, ll-twist는 윗층 엣지까지)은 색으로, 이번 단계에서 볼 노란 칸도 색으로,

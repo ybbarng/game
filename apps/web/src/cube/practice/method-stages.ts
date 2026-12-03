@@ -534,7 +534,8 @@ function collStage(): AnyStage {
     title: "COLL",
     method: "zz-coll",
     hold: "z2",
-    mask: set.mask,
+    // 코너 블럭만 보고 알아보게 위 층 엣지 블럭은 노란 스티커만(진행기가 엣지 블럭 자리를 섞는다, drill.ts `fillAlgs`)
+    mask: "coll",
     auf: true,
     goal: (c) => goalForCase(set, c.source as AlgCase),
     cases: set.cases.map(

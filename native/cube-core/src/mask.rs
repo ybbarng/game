@@ -106,6 +106,19 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
             out
         }
         "ll-edges" => mask_from_pieces(n, &cat(&g.f2l, &g.last_layer_edges), Gray),
+        // ZZ(COLL·EPLL) COLL: 아래 두 층과 윗층 코너는 색, 윗층 엣지는 노란 스티커만 색이고 옆 스티커는 회색(자리가
+        // 드러나지 않는다)
+        "coll" => {
+            let mut out = mask_from_pieces(n, &cat(&g.f2l, &g.last_layer_corners), Gray);
+            for &p in &g.last_layer_edges {
+                for &s in &topo.pieces[p].stickers {
+                    if sticker_face(n, s) == YELLOW {
+                        out[s] = Visible;
+                    }
+                }
+            }
+            out
+        }
         // 페트루스(노란 면 위로 쥠): 맞춘 큐브(흰 면 위)에서 노란 면에 닿지 않는 조각(F2L), 거기에 왼쪽 면에도 닿지 않는
         // 조각(2×2×3), 앞면에도 닿지 않는 조각(2×2×2)과 센터는 색, 나머지는 회색
         "petrus-f2l" | "petrus-222" | "petrus-223" => {
