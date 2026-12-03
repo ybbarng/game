@@ -43,6 +43,9 @@ pub enum StageName {
     Oll,
     Pll,
     FirstLayer,
+    // 2×2 처음 맞추기 강의 길(홈 시연, [`crate::path222`])
+    TopFace,
+    TopLayer,
     // 배우는 방식 초보자(홈 시연, 사이트 `BEGINNER3_TAUGHT_STEPS`)
     Corners,
     Middle,
@@ -50,9 +53,10 @@ pub enum StageName {
     LlEdges,
     LlCornerPlace,
     LlCornerTwist,
-    // 2×2 초보자(배우지 않는 방식)
+    // 2×2 초보자(배우지 않는 방식), ZZ 마지막 층(노란 면 → 코너 자리 → 엣지 자리)
     Co,
     Cp,
+    Ep,
     // 4×4~7×7 축소법
     CentersUd,
     CentersRest,
@@ -89,6 +93,8 @@ impl StageName {
             StageName::Oll => "oll",
             StageName::Pll => "pll",
             StageName::FirstLayer => "first-layer",
+            StageName::TopFace => "top-face",
+            StageName::TopLayer => "top-layer",
             StageName::Corners => "corners",
             StageName::Middle => "middle",
             StageName::Eo => "eo",
@@ -97,6 +103,7 @@ impl StageName {
             StageName::LlCornerTwist => "ll-corner-twist",
             StageName::Co => "co",
             StageName::Cp => "cp",
+            StageName::Ep => "ep",
             StageName::CentersUd => "centers-ud",
             StageName::YauCenters => "yau-centers",
             StageName::YauCross3 => "yau-cross3",
@@ -129,6 +136,8 @@ impl StageName {
             StageName::Oll => "윗면(OLL)",
             StageName::Pll => "윗층 자리(PLL)",
             StageName::FirstLayer => "첫 층",
+            StageName::TopFace => "윗면",
+            StageName::TopLayer => "위 층 자리",
             StageName::Corners => "첫 층 코너",
             StageName::Middle => "둘째 층 엣지",
             StageName::Eo => "노란 십자",
@@ -137,6 +146,7 @@ impl StageName {
             StageName::LlCornerTwist => "코너 방향",
             StageName::Co => "노란 면",
             StageName::Cp => "위 코너 자리",
+            StageName::Ep => "위 엣지 자리",
             StageName::CentersUd => "흰·노랑 센터",
             StageName::YauCenters => "흰·노랑 센터",
             StageName::YauCross3 => "흰 십자 셋",
@@ -326,7 +336,7 @@ impl Solve {
 }
 
 /// 이어진 같은 층 수 합치기(사이트 `mergeMarked`). `barrier`면 살피는 표시가 붙은 수는 앞 수와 합치지 않는다
-fn merge_marked(list: &[(CubeMove, bool)], barrier: bool) -> Vec<(CubeMove, bool)> {
+pub(crate) fn merge_marked(list: &[(CubeMove, bool)], barrier: bool) -> Vec<(CubeMove, bool)> {
     let mut out: Vec<(CubeMove, bool)> = Vec::new();
     let mut carry = false;
     for &(m, look) in list {
@@ -764,6 +774,14 @@ pub(crate) fn top_oriented(rel: &[u8], n: usize) -> bool {
     rel[..n * n].iter().all(|&c| c == 0)
 }
 
+/// 옆면 네 개 모두 윗줄 양 끝 코너 색이 같은가(위 코너끼리 자리가 맞음, 사이트 `topCornersPermuted`)
+pub(crate) fn top_corners_permuted(rel: &[u8], n: usize) -> bool {
+    let nn = n * n;
+    [1usize, 2, 4, 5]
+        .iter()
+        .all(|&face| rel[face * nn] == rel[face * nn + n - 1])
+}
+
 fn reached(s: &Solve, goal: &dyn Fn(&Solve) -> bool, post_auf: bool) -> Option<usize> {
     if !post_auf {
         return goal(s).then_some(0);
@@ -997,7 +1015,7 @@ fn last_layer2(s: &mut Solve) -> R<()> {
         false,
     )?;
     s.stage(StageName::Oll);
-    apply_match(s, human_data::CPLL, &|t| t.is_solved(), true)?;
+    apply_match(s, human_data::CPLL_2X2, &|t| t.is_solved(), true)?;
     s.stage(StageName::Pll);
     Ok(())
 }

@@ -1,4 +1,5 @@
-// 설명 글(note)의 위치 낱말이 실제 상황과 맞는지 본다. 상황은 맞춘 큐브에 대표 공식의 거꾸로를 돌려 만든다.
+// 설명 글(note)의 위치 낱말이 실제 상황과 맞는지 본다. 상황은 맞춘 큐브에 상황 만드는 공식(setup)을, 없으면 대표 공식의
+// 거꾸로를 돌려 만든다.
 // ① 위치를 말하는 설명마다 그 말이 사실인지 확인한다(아래 CLAIMS).
 // ② 모든 상황을 위에서 내려다본 문자 그림으로 뽑아 __snapshots__/ll-pictures.txt에 둔다. 공식이나 설명을 바꾸면
 //    그림 파일이 달라져 시험이 실패하므로, 그림과 설명을 사람이 다시 대조한 뒤 `vitest -u`로 고친다.
@@ -41,6 +42,9 @@ function colorAt(c: Cube, pos: number[], dir: Dir): number {
 }
 
 const stateOf = (alg: string) => normalize(apply(solved(3), invert(alg)));
+/** 상황 모양: 상황 만드는 공식(setup)이 있으면 그것, 없으면 대표 공식의 거꾸로(공식 연습·훈련이 쓰는 모양) */
+const caseState = (c: AlgCase) =>
+  c.setup ? normalize(apply(solved(3), c.setup)) : stateOf(c.algs[0] as string);
 
 const ALL = [
   ...OLL_CASES,
@@ -180,7 +184,8 @@ describe("설명 글의 위치 낱말", () => {
     "$id (공식 $alg)",
     ({ id, alg, claims }) => {
       const c = byId(id);
-      const s = stateOf(c.algs[alg] as string);
+      // 공식 0번은 그 상황의 모양(대표 공식을 옮긴 경우 setup)으로 본다. 이름·설명은 그 모양을 말한다
+      const s = alg === 0 ? caseState(c) : stateOf(c.algs[alg] as string);
       for (const [label, check] of claims)
         expect(check(s), `${c.name}: ${label}`).toBe(true);
     },
@@ -224,6 +229,11 @@ describe("상황 그림 표", () => {
         const s = stateOf(alg);
         out.push(`## ${c.id} ${c.name}${i > 0 ? ` (대안 ${i})` : ""}`);
         out.push(`공식: ${alg}`);
+        if (i === 0 && c.setup !== undefined) {
+          // 대표 공식을 옮긴 경우: 시작 모양(setup)을 따로 그린다(설명은 이 모양을 말한다)
+          out.push(`시작 모양(setup): ${c.setup}`);
+          out.push(picture(caseState(c), mode, 2, small));
+        }
         if (c.note !== undefined) out.push(`설명: ${c.note}`);
         out.push(picture(s, mode, 2, small));
         if (c.set === "ortega-pbl")

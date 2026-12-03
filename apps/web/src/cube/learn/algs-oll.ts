@@ -5,6 +5,9 @@
 //   작은 번개·큰 번개로 나눴다. 공식 자체의 대조는 아직 눈으로만 했고, 엔진 확인은 docs/57 구현 첫 걸음이다.
 //   공식이 맞는지는 oll.test.ts가 시뮬레이터로 확인한다(F2L을 지키고 57 상황이 서로 다름). 묶음 이름과 설명(note)은 우리말로 새로 썼다.
 // 상황 만드는 공식이 따로 없으면 대표 공식의 거꾸로를 쓴다(docs/47 2-3).
+// 대표 공식(algs[0])은 CFOP 전체 OLL 강이 가르치는 고른 공식(`full-ll-picks.ts` LL_PICKS alg)과 같다(2026-12-02, docs/57 6절 7번).
+//   그때 바꾼 18개(`moved`)는 옛 대표 공식을 바로 뒤 대안으로 남기고(내 공식으로 고른 저장값이 그대로 쓰인다),
+//   시작 모양이 바뀌지 않게 옛 대표 공식의 거꾸로를 setup에 둔다(강 그림 `picture`와 같은 모양).
 import type { AlgCase } from "./types";
 
 const oll = (
@@ -13,6 +16,7 @@ const oll = (
   name: string,
   algs: string[],
   note?: string,
+  setup?: string,
 ): AlgCase => ({
   id: `oll-${n}`,
   set: "oll",
@@ -20,13 +24,26 @@ const oll = (
   group,
   algs,
   ...(note === undefined ? {} : { note }),
+  ...(setup === undefined ? {} : { setup }),
 });
+
+/** 대표 공식을 강의 고른 공식으로 옮긴 경우: 옛 대표 공식을 바로 뒤 대안으로, 그 거꾸로를 시작 모양(setup)으로 */
+const moved = (
+  n: number,
+  group: string,
+  name: string,
+  picked: string,
+  old: string,
+  oldInverse: string,
+  rest: string[] = [],
+  note?: string,
+): AlgCase => oll(n, group, name, [picked, old, ...rest], note, oldInverse);
 
 /** 모양 묶음. 키는 group 값, 값은 화면에 보일 설명 */
 export const OLL_GROUPS = {
   dot: "점: 윗면 엣지가 하나도 노랗지 않음",
-  ocll: "십자: 엣지는 다 노랗고 코너만 남음",
-  "edges-only": "코너는 다 노랗고 엣지만 남음",
+  ocll: "십자: 엣지 블럭은 다 노랗고 코너 블럭만 남음",
+  "edges-only": "코너 블럭은 다 노랗고 엣지 블럭만 남음",
   square: "네모",
   "small-lightning": "작은 번개",
   fish: "물고기",
@@ -43,22 +60,48 @@ export const OLL_GROUPS = {
 
 export const OLL_CASES: AlgCase[] = [
   oll(1, "dot", "점·옆줄 둘", ["R U2 R2 F R F' U2 R' F R F'"]),
-  oll(2, "dot", "점·옆줄 하나", [
-    "r U r' U2 r U2 R' U2 R U' r'",
+  moved(
+    2,
+    "dot",
+    "점·옆줄 하나",
     "F R U R' U' F' f R U R' U' f'",
-  ]),
-  oll(3, "dot", "점·왼쪽 앞 코너", [
-    "r' R2 U R' U r U2 r' U M'",
+    "r U r' U2 r U2 R' U2 R U' r'",
+    "r U R' U2 R U2 r' U2 r U' r'",
+  ),
+  moved(
+    3,
+    "dot",
+    "점·왼쪽 앞 코너",
     "f R U R' U' f' U' F R U R' U' F'",
-  ]),
-  oll(4, "dot", "점·오른쪽 앞 코너", [
-    "M U' r U2 r' U' R U' R' M'",
+    "r' R2 U R' U r U2 r' U M'",
+    "M U' r U2 r' U' R U' R2 r",
+  ),
+  moved(
+    4,
+    "dot",
+    "점·오른쪽 앞 코너",
     "f R U R' U' f' U F R U R' U' F'",
-  ]),
-  oll(5, "square", "네모 왼쪽", ["l' U2 L U L' U l"]),
+    "M U' r U2 r' U' R U' R' M'",
+    "M R U R' U r U2 r' U M'",
+  ),
+  moved(
+    5,
+    "square",
+    "네모 왼쪽",
+    "r' U2 R U R' U r",
+    "l' U2 L U L' U l",
+    "l' U' L U' L' U2 l",
+  ),
   oll(6, "square", "네모 오른쪽", ["r U2 R' U' R U' r'"]),
   oll(7, "small-lightning", "작은 번개 왼쪽", ["r U R' U R U2 r'"]),
-  oll(8, "small-lightning", "작은 번개 오른쪽", ["l' U' L U' L' U2 l"]),
+  moved(
+    8,
+    "small-lightning",
+    "작은 번개 오른쪽",
+    "r' U' R U' R' U2 r",
+    "l' U' L U' L' U2 l",
+    "l' U2 L U L' U l",
+  ),
   oll(9, "fish", "물고기 왼쪽", ["R U R' U' R' F R2 U R' U' F'"]),
   oll(10, "fish", "물고기 오른쪽", ["R U R' U R' F R F' R U2 R'"]),
   oll(11, "small-lightning", "작은 번개 왼쪽 2", [
@@ -67,21 +110,49 @@ export const OLL_CASES: AlgCase[] = [
   oll(12, "small-lightning", "작은 번개 오른쪽 2", [
     "M' R' U' R U' R' U2 R U' M",
   ]),
-  oll(13, "knight", "기사 1", ["F U R U' R2 F' R U R U' R'"]),
+  moved(
+    13,
+    "knight",
+    "기사 1",
+    "r U' r' U' r U r' y' R' U R",
+    "F U R U' R2 F' R U R U' R'",
+    "R U R' U' R' F R2 U R' U' F'",
+  ),
   oll(14, "knight", "기사 2", ["R' F R U R' F' R F U' F'"]),
-  oll(15, "knight", "기사 3", ["l' U' l L' U' L U l' U l"]),
+  moved(
+    15,
+    "knight",
+    "기사 3",
+    "r' U' r R' U' R U r' U r",
+    "l' U' l L' U' L U l' U l",
+    "l' U' l U' L' U L l' U l",
+  ),
   oll(16, "knight", "기사 4", ["r U r' R U R' U' r U' r'"]),
-  oll(17, "dot", "점·대각 코너", [
-    "F R' F' R2 r' U R U' R' U' M'",
+  moved(
+    17,
+    "dot",
+    "점·대각 코너",
     "R U R' U R' F R F' U2 R' F R F'",
-  ]),
+    "F R' F' R2 r' U R U' R' U' M'",
+    "M U R U R' U' r R2 F R F'",
+  ),
   oll(18, "dot", "점·뒤 코너 둘", ["r U R' U R U2 r2 U' R U' R' U2 r"]),
-  oll(19, "dot", "점·화살촉", ["r' R U R U R' U' M' R' F R F'"]),
-  oll(
+  moved(
+    19,
+    "dot",
+    "점·화살촉",
+    "M U R U R' U' M' R' F R F'",
+    "r' R U R U R' U' M' R' F R F'",
+    "F R' F' R M U R U' R' U' R' r",
+  ),
+  moved(
     20,
     "dot",
     "점·코너 다 노랑",
-    ["r U R' U' M2 U R U' R' U' M'"],
+    "M U R U R' U' M2 U R U' r'",
+    "r U R' U' M2 U R U' R' U' M'",
+    "M U R U R' U' M2 U R U' r'",
+    [],
     "코너 넷이 다 노랗고 엣지 넷이 모두 뒤집힌 「X」 모양",
   ),
   oll(
@@ -123,20 +194,41 @@ export const OLL_CASES: AlgCase[] = [
   ),
   oll(28, "edges-only", "화살표", ["r U R' U' M U R U' R'"]),
   oll(29, "awkward", "어색한 1", ["R U R' U' R U' R' F' U' F R U R'"]),
-  oll(30, "awkward", "어색한 2", ["F R' F R2 U' R' U' R U R' F2"]),
+  moved(
+    30,
+    "awkward",
+    "어색한 2",
+    "F U R U2 R' U' R U2 R' U' F'",
+    "F R' F R2 U' R' U' R U R' F2",
+    "F2 R U' R' U R U R2 F' R F'",
+  ),
   oll(31, "p", "P 거꾸로", ["R' U' F U R U' R' F' R"]),
-  oll(32, "p", "P", ["L U F' U' L' U L F L'"]),
+  moved(
+    32,
+    "p",
+    "P",
+    "R U B' U' R' U R B R'",
+    "L U F' U' L' U L F L'",
+    "L F' L' U' L U F U' L'",
+  ),
   oll(33, "t", "T 1", ["R U R' U' R' F R F'"]),
   oll(34, "c", "C 1", ["R U R2 U' R' F R U R U' F'"]),
   oll(35, "fish", "물고기 3", ["R U2 R2 F R F' R U2 R'"]),
-  oll(36, "w", "W 1", ["L' U' L U' L' U L U L F' L' F"]),
+  moved(
+    36,
+    "w",
+    "W 1",
+    "R' U' R U' R' U R U l U' R' U x",
+    "L' U' L U' L' U L U L F' L' F",
+    "F' L F L' U' L' U' L U L' U L",
+  ),
   oll(37, "fish", "물고기 4", ["F R' F' R U R U' R'"]),
   oll(38, "w", "W 2", ["R U R' U R U' R' U' R' F R F'"]),
   oll(39, "big-lightning", "큰 번개 1", ["L F' L' U' L U F U' L'"]),
   oll(40, "big-lightning", "큰 번개 2", ["R' F R U R' U' F' U R"]),
   oll(41, "awkward", "어색한 3", ["R U R' U R U2 R' F R U R' U' F'"]),
   oll(42, "awkward", "어색한 4", ["R' U' R U' R' U2 R F R U R' U' F'"]),
-  oll(43, "p", "P 2", ["F' U' L' U L F"]),
+  moved(43, "p", "P 2", "R' U' F' U F R", "F' U' L' U L F", "F' L' U' L U F"),
   oll(44, "p", "P 3", ["F U R U' R' F'"]),
   oll(45, "t", "T 2", ["F R U R' U' F'"]),
   oll(46, "c", "C 2", ["R' U' R' F R F' U R"]),
@@ -144,10 +236,38 @@ export const OLL_CASES: AlgCase[] = [
   oll(48, "small-l", "작은 L 2", ["F R U R' U' R U R' U' F'"]),
   oll(49, "small-l", "작은 L 3", ["r U' r2 U r2 U r2 U' r"]),
   oll(50, "small-l", "작은 L 4", ["r' U r2 U' r2 U' r2 U r'"]),
-  oll(51, "i", "가로줄 1", ["F U R U' R' U R U' R' F'"]),
-  oll(52, "i", "가로줄 2", ["R U R' U R U' B U' B' R'"]),
-  oll(53, "small-l", "작은 L 5", ["l' U2 L U L' U' L U L' U l"]),
-  oll(54, "small-l", "작은 L 6", ["r U2 R' U' R U R' U' R U' r'"]),
+  moved(
+    51,
+    "i",
+    "가로줄 1",
+    "f R U R' U' R U R' U' f'",
+    "F U R U' R' U R U' R' F'",
+    "F R U R' U' R U R' U' F'",
+  ),
+  moved(
+    52,
+    "i",
+    "가로줄 2",
+    "R' U' R U' R' U y' R' U R B",
+    "R U R' U R U' B U' B' R'",
+    "R B U B' U R' U' R U' R'",
+  ),
+  moved(
+    53,
+    "small-l",
+    "작은 L 5",
+    "r' U' R U' R' U R U' R' U2 r",
+    "l' U2 L U L' U' L U L' U l",
+    "l' U' L U' L' U L U' L' U2 l",
+  ),
+  moved(
+    54,
+    "small-l",
+    "작은 L 6",
+    "r U R' U R U' R' U R U2 r'",
+    "r U2 R' U' R U R' U' R U' r'",
+    "r U R' U R U' R' U R U2 r'",
+  ),
   oll(55, "i", "가로줄 3", ["R' F R U R U' R2 F' R2 U' R' U R U R'"]),
   oll(56, "i", "가로줄 4", ["r' U' r U' R' U R U' R' U R r' U r"]),
   oll(57, "edges-only", "H(엣지 둘 뒤집힘)", ["R U R' U' M' U R U' r'"]),

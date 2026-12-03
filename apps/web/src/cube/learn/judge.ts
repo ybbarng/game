@@ -1161,12 +1161,25 @@ export function makeTrainCase(
     ...caseMoves,
     ...parseMoves(n, uTurn(after)),
   ];
-  const preAuf = uTurn((4 - after) % 4);
+  const state = applyMoves(n, base, setup);
+  const goal = goalForCase(set, c);
+  // 대표 공식이 상황 만드는 공식(setup)의 거꾸로가 아니면(강의 고른 공식으로 옮긴 OLL·PLL) 쥐는 윗면 돌리기가 더 붙는다.
+  // 뒤에 붙인 윗면 돌리기를 되돌리는 것부터 네 가지를 차례로 보고 대표 공식이 목표를 이루는 첫 것을 쓴다
+  const undo = (4 - after) % 4;
+  const tries = auf ? [0, 1, 2, 3].map((k) => uTurn((undo + k) % 4)) : [""];
+  const preAuf =
+    tries.find((pre) =>
+      goalMet(
+        n,
+        applyMoves(n, state, parseMoves(n, `${pre} ${alg}`.trim())),
+        goal,
+      ),
+    ) ?? uTurn(undo);
   return {
     n,
-    state: applyMoves(n, base, setup),
+    state,
     mask: mode === "mask" ? maskFor(n, set.mask) : null,
-    goal: goalForCase(set, c),
+    goal,
     preAuf,
     answer: `${preAuf} ${alg}`.trim(),
   };

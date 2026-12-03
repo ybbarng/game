@@ -34,6 +34,9 @@ export type StageName =
   | "oll"
   | "pll"
   | "first-layer"
+  // 2×2 처음 맞추기 강의 길(첫 화면 연출만, 웹 `cube/learn/beginner-222-hero.ts`)
+  | "top-face"
+  | "top-layer"
   // 배우는 방식 마지막 층(첫 화면 연출만, taught.ts). 노란 십자는 `eo`
   | "ll-edges"
   | "ll-corner-place"
@@ -80,6 +83,8 @@ export const STAGE_LABELS: Readonly<Record<StageName, string>> = {
   oll: "윗면(OLL)",
   pll: "윗층 자리(PLL)",
   "first-layer": "첫 층",
+  "top-face": "윗면",
+  "top-layer": "위 층 자리",
   "ll-edges": "옆면 맞추기",
   "ll-corner-place": "코너 자리",
   "ll-corner-twist": "코너 방향",

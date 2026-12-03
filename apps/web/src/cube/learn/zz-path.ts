@@ -584,6 +584,19 @@ const algOf2 = (id: string) =>
 const LL_CORNER_ORDER = [21, 22, 23, 24, 25, 26, 27].map(
   (k) => `2look-oll-${k}`,
 );
+const LL_EDGE_ORDER = [
+  "2look-pll-ua",
+  "2look-pll-ub",
+  "2look-pll-h",
+  "2look-pll-z",
+];
+
+/** ZZ 마지막 층 강이 쓰는 공식(코너 방향 일곱, 코너 자리 T·Y퍼뮤, 엣지 자리 넷). 자동 맞추기 ZZ 표가 이와 같은지 시험이 본다 */
+export const ZZ_LL_ALGS = {
+  co: LL_CORNER_ORDER.map(algOf2),
+  cp: ["2look-pll-headlights", "2look-pll-diagonal"].map(algOf2),
+  ep: LL_EDGE_ORDER.map(algOf2),
+};
 const YELLOW = 3;
 const AUF = ["", "U", "U'", "U2"];
 const YROT = ["", "y", "y'", "y2"];
@@ -655,12 +668,7 @@ export function nextZzLl(s: PuzzleState): ZzLlStep | null {
     return { stage: "align", caseId: "align", hold: "", alg: u };
   }
   if (allSolved(s)) return null;
-  for (const id of [
-    "2look-pll-ua",
-    "2look-pll-ub",
-    "2look-pll-h",
-    "2look-pll-z",
-  ]) {
+  for (const id of LL_EDGE_ORDER) {
     const alg = id === "2look-pll-z" ? `${algOf2(id)} U'` : algOf2(id);
     for (const y of YROT)
       if (allSolved(play3(s, join(y, alg))))

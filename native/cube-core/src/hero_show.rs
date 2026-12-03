@@ -14,7 +14,7 @@
 use std::collections::HashSet;
 
 use crate::hero::solve_with_cheapest_first;
-use crate::human::{solve_cfop_first, solve_intermediate2, HumanSolve, SolveError, StageName};
+use crate::human::{solve_cfop_first, HumanSolve, SolveError, StageName};
 use crate::notation::{format_move, parse_moves, CubeMove};
 use crate::roux_zz::{solve_roux, solve_zz};
 use crate::state::{apply_alg, apply_move, apply_moves, face_colors, solved_cube, State};
@@ -883,7 +883,6 @@ pub fn present_solve(
         .collect();
     let first_up = up_idx.first().copied();
     let last_up = up_idx.last().copied();
-    let mut down_checked = !up_idx.is_empty();
     let shaped =
         |name: &str| !KEEP.contains(&name) && (up.contains(&name) || insert_kind(name).is_some());
     let last_shaped = (0..stages.len()).rev().find(|&i| shaped(&stages[i].0));
@@ -959,13 +958,6 @@ pub fn present_solve(
             }
         }
         let kind = insert_kind(name);
-        if kind.is_some() && !down_checked {
-            down_checked = true;
-            let face = first_face(n, &p.peek(st_start, st_end, false), first);
-            let lift = list_mat(&lift_to_up(face));
-            let tokens = tokens_for(&mul(&rotation_mat(2, 2), &lift));
-            p.turn(&tokens, si, false, false);
-        }
         let units = if view.search {
             units_for_stage(n, name, first)
         } else {
@@ -1589,7 +1581,7 @@ pub fn hero_move_ms(step_ms: f64, parsed: &[CubeMove]) -> f64 {
 pub enum HeroMethod {
     /// `2-beginner` 3×3을 아는 사람 해법(배우는 방식, 첫 면 늘 흰색)
     Beginner2,
-    /// `2-algs` 처음 맞추기 해법(첫 면은 첫 층이 가장 싼 색)
+    /// `2-algs` 처음 맞추기 해법(그 강의 경우별 길 [`crate::path222`], 첫 면 늘 흰색)
     Algs2,
     /// `3-beginner` 처음 맞추기 해법(배우는 방식, 첫 면 늘 흰색)
     Beginner3,
@@ -1678,11 +1670,10 @@ impl HeroMethod {
 
     pub fn view(self) -> HeroView {
         match self {
-            HeroMethod::Beginner2 => HeroView {
+            HeroMethod::Beginner2 | HeroMethod::Algs2 => HeroView {
                 up: vec!["first-layer"],
                 ..HeroView::default()
             },
-            HeroMethod::Algs2 => HeroView::default(),
             HeroMethod::Beginner3 => HeroView {
                 up: vec!["cross", "corners"],
                 search: true,
@@ -1717,10 +1708,10 @@ impl HeroMethod {
 
     fn first_rule(self) -> FirstRule {
         match self {
-            HeroMethod::Beginner2 | HeroMethod::Beginner3 | HeroMethod::BigBeginner(_) => {
-                FirstRule::White
-            }
-            HeroMethod::Algs2 => FirstRule::Cheapest(StageName::FirstLayer),
+            HeroMethod::Beginner2
+            | HeroMethod::Algs2
+            | HeroMethod::Beginner3
+            | HeroMethod::BigBeginner(_) => FirstRule::White,
             HeroMethod::Cfop3 | HeroMethod::BigCfop(_) => FirstRule::Cheapest(StageName::Cross),
             HeroMethod::Roux3 => FirstRule::Cheapest(StageName::Fb),
             HeroMethod::Zz3 => FirstRule::Cheapest(StageName::Eoline),
@@ -1732,7 +1723,7 @@ impl HeroMethod {
     fn solve_first(self, state: &State, first: usize) -> Result<HumanSolve, SolveError> {
         match self {
             HeroMethod::Beginner2 => solve_beginner2_taught(state),
-            HeroMethod::Algs2 => solve_intermediate2(state, first),
+            HeroMethod::Algs2 => crate::path222::solve_222_beginner_human(state),
             HeroMethod::Beginner3 => solve_beginner3_taught(state),
             HeroMethod::Cfop3 => solve_cfop_first(state, first),
             HeroMethod::Roux3 => solve_roux(state, first),
