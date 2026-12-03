@@ -21,6 +21,7 @@ import {
   stepMovesBig,
 } from "./big-path";
 import { solveReduced } from "./big-solve";
+import { CF_MAP_STEP, solveCornersFirst } from "./corners-first-path";
 import { solveTwoLook } from "./ll-compare";
 import {
   ONE_ALG_FLIP_BEFORE,
@@ -143,6 +144,19 @@ function oneAlgDemoMoves(scramble: string): string[] {
     s = r.state;
     return text([flip, ...r.steps.map(oneAlgMoves)]);
   });
+}
+
+// 코너 먼저(docs/47 16-59): 단원 규칙으로 푼 수를 지도 걸음 둘(코너 여덟 · 엣지 열둘)로 묶는다. 단계 사이의
+// 뒤집기·돌려 쥐기(z2·z)도 그 단계 수에 든다
+const CORNERS_FIRST_SCRAMBLE = TWIST_FIRST_SCRAMBLE;
+function cornersFirstDemoMoves(scramble: string): string[] {
+  const { stages } = solveCornersFirst(play(solvedCube(3), scramble));
+  const text = (xs: string[]) => xs.filter(Boolean).join(" ");
+  return ["corners", "edges"].map((step) =>
+    text(
+      stages.filter((st) => CF_MAP_STEP[st.id] === step).map((st) => st.moves),
+    ),
+  );
 }
 
 // 2×2 둘: 같은 섞기 하나를 단원의 경우별 정해진 길(beginner-path-222.ts)로 푼 수(2026-11-10)
@@ -345,6 +359,30 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
         ],
         answer: 0,
         why: "위 층 엣지 블럭 뒤에 코너 블럭의 방향을 먼저 맞추고, 마지막에 코너 블럭의 자리를 맞춰요.",
+      },
+    ],
+  },
+  "333-corners-first": {
+    // 해법 지도 걸음 둘 그대로(docs/47 16-59)
+    stages: [
+      { title: "코너 여덟", lessons: ["333-cf-corners"], goal: "cf-corners" },
+      { title: "엣지 열둘", lessons: ["333-cf-edges"], goal: "solved" },
+    ],
+    lead: "코너 블럭은 처음 맞추기 공식으로, 엣지 블럭은 가운데 층을 돌리는 공식으로 맞춰요.",
+    demo: {
+      scramble: CORNERS_FIRST_SCRAMBLE,
+      moves: cornersFirstDemoMoves(CORNERS_FIRST_SCRAMBLE),
+      source: "단원 규칙(corners-first-path.ts solveCornersFirst)",
+    },
+    quizzes: [
+      {
+        question: "「코너 여덟」을 마치면 큐브는 어떤 모습일까요?",
+        choices: [
+          "코너 블럭 여덟만 맞고 엣지 블럭은 흩어진 모습",
+          "흰 면 쪽 첫 층이 다 맞은 모습",
+        ],
+        answer: 0,
+        why: "코너 여덟에서는 엣지 블럭을 보지 않아요. 엣지 블럭 열둘은 다음 단계 「엣지 열둘」에서 모두 넣어요.",
       },
     ],
   },
@@ -649,7 +687,11 @@ export function mapLesson(course: Course, spec: StageSpec): Lesson {
       setup: { alg: spec.demo.scramble },
       alg: spec.demo.moves.join(" "),
     });
-  const quizzes = [nextStageQuiz(spec.stages), ...(spec.quizzes ?? [])];
+  // 단계가 둘뿐이면(코너 먼저) 「다음 단계」 문제의 틀린 보기를 만들 수 없어 과정이 정한 문제만 둔다
+  const quizzes = [
+    ...(spec.stages.length >= 3 ? [nextStageQuiz(spec.stages)] : []),
+    ...(spec.quizzes ?? []),
+  ];
   quizzes.forEach((quiz, i) => {
     steps.push({
       kind: "quiz",

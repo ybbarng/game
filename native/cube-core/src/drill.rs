@@ -94,6 +94,15 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
         (3, "oll") => &["U", T_PERM, UA_PERM],
         // ZZ(COLL·EPLL) COLL(코너만 봄): 위 층 엣지 자리만 섞는 3-사이클 둘(코너는 그대로)
         (3, "coll") => &[UA_PERM, UA_PERM_Y],
+        // 코너 블럭과 센터 블럭만 보는 단계(코너 먼저 「코너 여덟」): 엣지 블럭만 옮기거나 뒤집는 공식(위·옆·아래 층 엣지
+        // 셋 돌리기, 위 엣지 둘 뒤집기). 어느 쪽으로 쥐어도 코너·센터는 그대로다
+        (3, "corners-centers") => &[
+            UA_PERM,
+            "y R U' R U R U R U' R' U' R2 y'",
+            "x2 R U' R U R U R U' R' U' R2 x2",
+            "z R U' R U R U R U' R' U' R2 z'",
+            "M' U M' U M' U2 M U M U M U2",
+        ],
         // 2×2 윗면·오르테가 OLL: 위 층 코너 자리(오르테가는 아래 층 자리도 안 봄)
         (2, "f2l-oll") => &["U", T_PERM],
         (2, "oll") => &[

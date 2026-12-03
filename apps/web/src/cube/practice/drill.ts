@@ -48,6 +48,17 @@ const TWIST_PAIR =
   "R' D' R D R' D' R D U R' D' R D R' D' R D R' D' R D R' D' R D U'";
 /** 둘째 층 엣지 넣기(첫 층은 그대로) */
 const SECOND_IN = "U R U' R' U' F' U F";
+/**
+ * 코너 블럭과 센터 블럭만 보는 단계(코너 먼저 「코너 여덟」): 엣지 블럭만 옮기거나 뒤집는 공식(위·옆·아래 층 엣지 셋 돌리기,
+ * 위 엣지 둘 뒤집기). 어느 쪽으로 쥐어도 코너·센터는 그대로다
+ */
+const CORNERS_CENTERS_FILL = [
+  UA_PERM,
+  `y ${UA_PERM} y'`,
+  `x2 ${UA_PERM} x2`,
+  `z ${UA_PERM} z'`,
+  "M' U M' U M' U2 M U M U M U2",
+];
 
 /** 단계가 보지 않는 곳을 흐트러뜨리는 공식들(쥔 방향, 코어 `fill_algs`). 빈 목록이면 흐트러뜨리지 않는다 */
 export function fillAlgs(stage: AnyStage): readonly string[] {
@@ -116,6 +127,8 @@ export function fillAlgs(stage: AnyStage): readonly string[] {
       // ZZ(COLL·EPLL) COLL(코너 블럭만 봄): 위 층 엣지 블럭 자리만 섞는 3-사이클 둘(코너 블럭은 그대로라 윗면 돌리기 없이
       // 같은 상황, 둘을 섞어 짝 맞는 엣지 자리 열두 가지가 모두 나온다)
       return [UA_PERM, `y ${UA_PERM} y'`];
+    case "corners-centers":
+      return CORNERS_CENTERS_FILL;
     default:
       return [];
   }

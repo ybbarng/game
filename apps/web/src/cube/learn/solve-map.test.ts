@@ -240,9 +240,9 @@ describe("그래프", () => {
     ]);
   });
 
-  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래·코너 먼저다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·ZZ(COLL·EPLL) COLL은 그 강이 있다)", () => {
+  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·코너 먼저 두 걸음·ZZ(COLL·EPLL) COLL은 그 강이 있다)", () => {
     expect(MAP_EDGES.filter((e) => !e.lessons.length).map((e) => e.id)).toEqual(
-      ["zbll", "1lll", "cf-corners", "cf-edges"],
+      ["zbll", "1lll"],
     );
   });
 
@@ -258,12 +258,21 @@ describe("그래프", () => {
       "petrus",
       // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(지도에서는 mapExtra로 접어 둔다, docs/47 16-60)
       "zz-coll",
+      "corners-first",
       "222-beginner",
       "222-from333",
       "ortega",
       "444-reduction",
       "444-yau",
       "555-reduction",
+    ]);
+  });
+
+  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60)", () => {
+    expect(MAP_METHODS.filter((m) => m.mapExtra).map((m) => m.id)).toEqual([
+      "one-alg",
+      "zz-coll",
+      "corners-first",
     ]);
   });
 });
@@ -323,8 +332,9 @@ describe("공식 수", () => {
       coll: 42,
       zbll: null,
       "1lll": null,
-      "cf-corners": null,
-      "cf-edges": null,
+      // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-59)
+      "cf-corners": 2,
+      "cf-edges": 7,
       "222-first-layer": 1,
       "222-top-face": 1,
       "222-top-layer": 1,
@@ -365,7 +375,7 @@ describe("공식 수", () => {
       "zz-coll": 58,
       "zz-zbll": null,
       "cfop-1lll": null,
-      "corners-first": null,
+      "corners-first": 9,
       "222-beginner": 3,
       "222-from333": 2,
       ortega: 12,
@@ -980,6 +990,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
         "roux",
         "zz",
         "zz-coll",
+        "corners-first",
         "222-beginner",
         "222-from333",
         "ortega",

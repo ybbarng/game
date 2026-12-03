@@ -35,7 +35,8 @@ export type MoreMethod =
   | "one-alg"
   | "roux"
   | "zz-coll"
-  | "petrus";
+  | "petrus"
+  | "corners-first";
 
 /**
  * 연습 단계 하나(`/cube/train?set=<id>`). 사이트 공식 연습·같이 하기는 3×3 해법만(`PracticeStage`), Cubie는 크기마다

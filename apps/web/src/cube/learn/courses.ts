@@ -14,6 +14,7 @@ import {
 import { BIG_666_777 } from "./lessons-big67";
 import { BLD_OP } from "./lessons-bld";
 import { CFOP_INTRO } from "./lessons-cfop";
+import { CORNERS_FIRST_333 } from "./lessons-corners-first";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import { ROUX } from "./lessons-roux";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
@@ -38,6 +39,8 @@ const REQUIRES: Record<string, string[]> = {
   roux: ["cfop"],
   zz: ["cfop"],
   petrus: ["zz"],
+  // 코너 먼저의 「코너 여덟」은 3×3 처음 맞추기의 코너 돌리기·「코너 자리」 공식 그대로다(docs/47 16-59)
+  "333-corners-first": ["333-beginner"],
   "444-reduction": ["333-beginner"],
   "444-yau": ["444-reduction", "cfop"],
   "555-reduction": ["444-reduction"],
@@ -233,6 +236,12 @@ export const METHOD_COURSES: Course[] = [
     ],
     hold: "큐브는 노란 면이 위, 초록 면이 앞이게 쥐어 두었으니, 그대로 뒤-왼쪽 아래 구석의 2×2×2 블록부터 만들어요.",
     elsewhere: "노란 면·코너 자리·엣지 자리는 2단계 OLL·PLL 강의에 있어요.",
+  }),
+  // 해법 지도 코너 먼저 걸음 둘 그대로(docs/47 16-59)
+  withFinale(staged(CORNERS_FIRST_333), {
+    rule: "random-cross",
+    stages: ["코너 여덟", "엣지 열둘"],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 흰 코너 블럭 넷부터 넣고, 큐브를 뒤집어(z2) 노란 코너 블럭 넷을 맞춘 뒤, 다시 뒤집어 흰 엣지부터 넣어요.",
   }),
   withFinale(staged(REDUCTION_444), {
     rule: "4x4-random",

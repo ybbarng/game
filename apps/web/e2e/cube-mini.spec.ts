@@ -1436,10 +1436,10 @@ test(
     await fromApp(page, { type: "focus", focused: true });
     await fromApp(page, { type: "caps", hintBubble: true });
 
-    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 13개 + 나머지 해법 단계 25개, ZZ(COLL·EPLL) COLL 포함)
+    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 13개 + 나머지 해법 단계 27개, 코너 먼저 둘·ZZ(COLL·EPLL) COLL 포함)
     await expect
       .poll(async () => (await sentLast(page, "state"))?.practiceStages?.length)
-      .toBe(38);
+      .toBe(40);
     expect((await sentLast(page, "state"))?.practice).toBeNull();
 
     // 메뉴 「공식 연습 ▸ CFOP ▸ PLL ▸ T 퍼뮤」(상황 하나)

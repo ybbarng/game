@@ -175,7 +175,9 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       expect(ownerSeen, c.id).toEqual(
         c.lessons.map((l) => l.id).filter((l) => ownerSeen.includes(l)),
       );
-      const cards = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
+      // 기본 카드들, 기본 카드가 없으면 주인인 접힌 카드
+      const base = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
+      const cards = base.length > 0 ? base : [owner];
       // 같은 강의의 갈래 카드(ZZ와 ZZ(COLL·EPLL))는 주인과 같은 단계(EO라인·블록)를 지나 그 강을 함께 보인다. 그 강을
       // 빼면 카드끼리 강이 겹치지 않는다
       const sharedLessons = (m: (typeof MAP_METHODS)[number]) =>

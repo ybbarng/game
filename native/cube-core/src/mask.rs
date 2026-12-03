@@ -69,6 +69,11 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
         "none" => mask_from_pieces(n, &[], Hidden),
         "centers" => mask_from_pieces(n, &g.centers, Hidden),
         "corners" => mask_from_pieces(n, &pieces_of_kind(n, &[PieceKind::Corner]), Hidden),
+        // 코너 먼저 「코너 여덟」: 코너 블럭과 제자리를 알려 주는 센터 블럭만 색
+        "corners-centers" => {
+            let corners = pieces_of_kind(n, &[PieceKind::Corner]);
+            mask_from_pieces(n, &cat(&corners, &g.centers), Hidden)
+        }
         "first-layer" => {
             let pieces = [&g.cross[..], &g.first_layer_corners[..], &g.centers[..]].concat();
             mask_from_pieces(n, &pieces, Hidden)
