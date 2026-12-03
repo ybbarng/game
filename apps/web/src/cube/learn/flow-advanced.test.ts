@@ -426,6 +426,9 @@ describe("2단계 OLL·PLL 걸음마다의 강: 모양마다 시연(덩어리)�
       // 끝에 그 걸음을 건너뛰는 모양 한 칸
       const done = llGroupExtra(key).done;
       expect(done, key).toBeDefined();
+      // 건너뛰는 칸 이름은 표 제목(걸음 이름)과 달라야 끝난 모양인 줄 안다
+      expect(done?.name, key).not.toBe(group?.label);
+      expect(done?.name, key).not.toBe(group?.label.replace(/^노란 /, ""));
       const s = llShownState({ picture: done?.picture ?? "", auf: "" });
       expect(goalMet(3, s, prev), `${key} done`).toBe(true);
       expect(goalMet(3, s, goal), `${key} done`).toBe(true);

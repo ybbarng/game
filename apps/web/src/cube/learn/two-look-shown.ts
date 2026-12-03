@@ -135,8 +135,17 @@ export const TWO_LOOK_DONE: Record<
   string,
   { picture: string; name: string; note: string }
 > = {
-  "2look-oll-edges": { picture: "", name: "십자", note: "건너뛰어요." },
-  "2look-oll-corners": { picture: "", name: "노란 면", note: "건너뛰어요." },
+  // 표 제목(걸음 이름)과 같은 이름이면 그 걸음의 모양인지 끝난 모양인지 헷갈려 「이미」를 붙인다
+  "2look-oll-edges": {
+    picture: "",
+    name: "이미 노란 십자",
+    note: "건너뛰어요.",
+  },
+  "2look-oll-corners": {
+    picture: "",
+    name: "이미 노란 면",
+    note: "건너뛰어요.",
+  },
   "2look-pll-corners": {
     picture: TWO_LOOK_PLL.find((c) => c.id === "2look-pll-ua")
       ?.algs[0] as string,
