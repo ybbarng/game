@@ -1076,6 +1076,52 @@ pub unsafe extern "C" fn cubie_game_shown_colors(
     k as u32
 }
 
+/// 큐브 종류(docs/55): `picture`면 그림 큐브(3×3에서만 켜진다, 다음 섞기부터 그림 섞기·센터 방향까지 판정)
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_set_picture(g: *mut CubieGame, picture: bool) {
+    unsafe { &mut *g }.game.set_picture(picture);
+}
+
+/// 그림 큐브인가(3×3에서 그림을 골랐을 때만 참)
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_picture(g: *const CubieGame) -> bool {
+    unsafe { &*g }.game.picture()
+}
+
+/// 화면 상태의 스티커 자리마다 무늬의 위(세계 방향 x·y·z 세 칸, 각 −1·0·1, 코어 `picture::picture_up`)를 `out`에
+/// `len`칸까지 쓴다(자리 i는 `out[3i..3i+3]`). 쓴 칸 수를 돌려준다. 그림 큐브 무늬를 그 방향으로 그린다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다. `out`은 `len`바이트를 쓸 수 있는 자리.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_shown_picture_ups(
+    g: *const CubieGame,
+    out: *mut i8,
+    len: u32,
+) -> u32 {
+    let g = unsafe { &*g };
+    let topo = cube_topology(g.game.n);
+    let shown = g.game.shown();
+    let ups: Vec<i8> = topo
+        .stickers
+        .iter()
+        .enumerate()
+        .flat_map(|(i, s)| {
+            let normal = [s.normal[0], s.normal[1], s.normal[2]];
+            cube_core::picture::picture_up(normal, shown.twist[i]).map(|v| v as i8)
+        })
+        .collect();
+    let k = ups.len().min(len as usize);
+    unsafe { std::ptr::copy_nonoverlapping(ups.as_ptr(), out, k) };
+    k as u32
+}
+
 /// # Safety
 /// [`cubie_game_size`]와 같다.
 #[no_mangle]
@@ -1104,6 +1150,25 @@ pub unsafe extern "C" fn cubie_game_move_count(g: *const CubieGame) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 그림 큐브 무늬의 위: 윗면 센터(자리 4)는 처음에 뒤(−z), U 한 번(시계) 뒤 화면 상태에서는 오른쪽(+x)
+    #[test]
+    fn picture_ups_follow_the_shown_center_twist() {
+        unsafe {
+            let g = cubie_game_new(3);
+            cubie_game_set_picture(g, true);
+            assert!(cubie_game_picture(g));
+            let mut ups = [0i8; 54 * 3];
+            assert_eq!(cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3), 162);
+            assert_eq!(&ups[12..15], &[0, 0, -1]);
+            let u = cube_core::parse_moves(3, "U").unwrap()[0];
+            (*g).game.key_move_for_test(u);
+            assert!((*g).game.take_turn().is_some());
+            cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3);
+            assert_eq!(&ups[12..15], &[1, 0, 0]);
+            cubie_game_free(g);
+        }
+    }
 
     /// C로 부르는 차례 그대로: 섞고(연출 하나씩), 수를 꺼내 화면 상태가 논리 상태를 따라가는지
     #[test]

@@ -8,7 +8,7 @@ use crate::combo::{push_combo, ComboState, COMBO_SHOW};
 use crate::notation::{format_move, parse_moves, CubeMove, NotationError};
 use crate::progress::{flow_score, milestones_of, solve_progress, Milestone, SolveProgress};
 use crate::replay::{format_replay, format_splits};
-use crate::state::{apply_move, apply_moves, is_solved, solved_cube, State};
+use crate::state::{apply_move, apply_moves, is_solved_with, solved_cube, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SolvePhase {
@@ -83,6 +83,8 @@ pub struct SolveSession {
     solve_start: f64,
     solve_end: f64,
     pub result_ms: Option<f64>,
+    /// 그림 큐브(docs/55, 3×3만): 센터 방향까지 맞아야 다 맞음(사이트 `SolveSession` `picture`)
+    pub picture: bool,
 }
 
 impl SolveSession {
@@ -105,6 +107,7 @@ impl SolveSession {
             solve_start: 0.0,
             solve_end: 0.0,
             result_ms: None,
+            picture: false,
         }
     }
 
@@ -256,7 +259,7 @@ impl SolveSession {
             self.move_count += 1;
         }
         let solving = self.phase == SolvePhase::Solving;
-        let solved = solving && is_solved(n, &self.state);
+        let solved = solving && is_solved_with(n, &self.state, self.picture && n == 3);
         if solving && !rotation {
             self.track(now - self.solve_start, solved, &mut out);
         }

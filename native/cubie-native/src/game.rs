@@ -13,7 +13,8 @@ use cube_core::keys::{two_hand_keymap, Command, KeyInput, KeyInterpreter, KeyRes
 use cube_core::notation::format_move;
 use cube_core::scramble::{scramble, ScrambleEvent};
 use cube_core::session::{SessionCue, SolvePhase, SolveRecord, SolveSession};
-use cube_core::state::{apply_move, is_solved, State};
+use cube_core::picture::scramble_picture_333;
+use cube_core::state::{apply_move, is_solved_with, State};
 use cube_core::{parse_moves, solved_cube, CubeMove};
 
 /// 한 수를 돌리는 시간(사이트 설정 기본값 `moveMs`)
@@ -136,6 +137,8 @@ pub struct Game {
     pub(crate) drill: Option<cube_core::drill::DrillSession>,
     /// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과), 앱이 꺼내 간다
     pub(crate) drill_events: u32,
+    /// 그림 큐브(docs/55, 3×3만): 섞기는 그림 섞기, 맞춤은 센터 방향까지(사이트 미니 `kind`, 웹 `picture/`)
+    picture: bool,
 }
 
 impl Game {
@@ -164,7 +167,19 @@ impl Game {
             placed: None,
             drill: None,
             drill_events: 0,
+            picture: false,
         }
+    }
+
+    /// 큐브 종류를 고른다(그림은 3×3에서만 켜진다). 다음 섞기부터 그림 섞기·그림 판정이다
+    pub fn set_picture(&mut self, on: bool) {
+        self.picture = on && self.n == 3;
+        self.session.picture = self.picture;
+    }
+
+    /// 그림 큐브인가(3×3에서 그림을 골랐을 때만)
+    pub fn picture(&self) -> bool {
+        self.picture
     }
 
     /// 키 배치를 바꾼다(사용자 배치·「표기」). 기억해 둔 깊이는 버린다
@@ -280,8 +295,9 @@ impl Game {
         &self.state
     }
 
+    /// 다 맞았나(그림 큐브는 센터 방향까지)
     pub fn is_solved(&self) -> bool {
-        is_solved(self.n, &self.state)
+        is_solved_with(self.n, &self.state, self.picture)
     }
 
     pub fn move_count(&self) -> usize {
@@ -395,9 +411,14 @@ impl Game {
             _ => ScrambleEvent::from_id("333"),
         }
         .expect("종목");
-        let s = scramble(event, seed);
-        self.scramble_text = s.text.clone();
-        let moves = parse_moves(self.n, &s.text).expect("섞기 글");
+        // 그림 큐브는 같은 씨앗의 3×3 섞기 앞에 센터 방향 공식을 붙인 섞기(사이트 `scramblePicture333`, 코어 `picture.rs`)
+        let text = if self.picture {
+            scramble_picture_333(seed)
+        } else {
+            scramble(event, seed).text
+        };
+        self.scramble_text = text.clone();
+        let moves = parse_moves(self.n, &text).expect("섞기 글");
         let mut st = solved_cube(self.n);
         for m in &moves {
             st = apply_move(self.n, &st, m);
@@ -407,14 +428,14 @@ impl Game {
         self.placed = None;
         self.record = None;
         self.milestone = false;
-        let _ = self.session.start(&s.text, Some(seed), self.now);
+        let _ = self.session.start(&text, Some(seed), self.now);
         if show == ScrambleShow::Moves && !moves.is_empty() {
             self.shown = solved_cube(self.n);
             let step = moves_show_ms(moves.len()) / moves.len() as f64;
             self.queue
                 .extend(moves.into_iter().map(|mv| Queued { mv, ms: Some(step) }));
         }
-        Outcome::Scrambled { text: s.text }
+        Outcome::Scrambled { text }
     }
 
     /// 맞춘 상태로: 맞추던 판은 기록 없이 끝나고(코어 세션 「마음대로」), 놓은 상황도 끝난다
@@ -594,6 +615,40 @@ mod tests {
             g.key(&key("KeyK"), 0),
             Outcome::Moved { solved: false, .. }
         ));
+    }
+
+    #[test]
+    fn picture_cube_scrambles_with_center_turns_and_ends_only_with_centers() {
+        let mut g = Game::new(3);
+        g.set_picture(true);
+        assert!(
+            matches!(g.scramble(42), Outcome::Scrambled { ref text } if *text == scramble_picture_333(42))
+        );
+        // 조각은 같은 씨앗의 일반 섞기와 같다: 그 섞기를 거꾸로 두면 조각만 맞고 센터는 돌아 있어 끝나지 않는다
+        let plain = scramble(ScrambleEvent::from_id("333").unwrap(), 42).text;
+        for m in cube_core::notation::invert_moves(&parse_moves(3, &plain).unwrap()) {
+            assert!(!g.play(m));
+        }
+        assert!(is_solved_with(3, g.state(), false));
+        assert!(!g.is_solved());
+        // 그림 섞기 전체를 거꾸로 두면 센터까지 맞아 마지막 수에서 끝난다
+        g.scramble(42);
+        let inverse = cube_core::notation::invert_moves(&parse_moves(3, &scramble_picture_333(42)).unwrap());
+        let last = inverse.len() - 1;
+        for (i, m) in inverse.into_iter().enumerate() {
+            assert_eq!(g.play(m), i == last);
+        }
+        assert!(g.is_solved());
+    }
+
+    #[test]
+    fn picture_kind_only_turns_on_for_3x3() {
+        let mut g = Game::new(4);
+        g.set_picture(true);
+        assert!(!g.picture());
+        let mut g = Game::new(3);
+        g.set_picture(true);
+        assert!(g.picture());
     }
 
     #[test]
