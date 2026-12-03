@@ -1,5 +1,6 @@
 import { botSkillText, fitTargetMs, readBotSkill } from "@game/cube-ai";
 import type { CubeMove } from "@game/cube-engine";
+import type { Scramble } from "@game/cube-scramble";
 import type { Clock } from "@game/fair-play";
 import type { PuzzleState } from "@game/puzzle-core";
 
@@ -22,6 +23,7 @@ import {
   shapeRuleOk,
   shapeSupports,
 } from "../patterns/race";
+import { type CubeKind, kindsFor } from "../picture/kind";
 import { ruleOk, type VersusRule } from "../practice/versus";
 import { versusBotLevel } from "../practice/versus-bot";
 import {
@@ -148,9 +150,22 @@ export interface RoomSettings {
    * 않는다. 파티 모드·모양 만들기·핸디캡 목표·평균 대비·도움과는 함께 쓰지 않는다. 쓸 때만 판정 설정 지문에 넣는다
    */
   practice?: VersusRule;
+  /**
+   * 큐브 종류(docs/47 16-66): 그림 큐브만 적는다(없으면 일반, 옛 판 방장은 보내지 않는다). 3×3만, 크기를 바꾸면 일반으로.
+   * 파티 모드·모양 만들기·공식 연습·핸디캡 목표·평균 대비와는 함께 쓰지 않는다. 쓸 때만 판정 설정 지문에 넣는다
+   */
+  kind?: "picture";
 }
 
 export type { PartyMode, ShapeRule, VersusRule };
+
+/** 그림 섞기 만들기(씨앗 → 섞기). 제품은 웹 워커(`pictureScrambleInWorker`), 시험은 짧은 가짜 섞기 */
+export type PictureScrambler = (seed: number) => Scramble | Promise<Scramble>;
+
+/** 이 방 설정이 그림 큐브 판인가(3×3이고 다른 규칙과 겹치지 않을 때만, `kindSettingsOk`와 같은 조건) */
+export function isPictureRoom(s: RoomSettings): boolean {
+  return s.kind === "picture" && kindSettingsOk(s);
+}
 
 /**
  * 공식 연습 대결의 준비 시간(ms). 15초 살펴보기 대신 첫 문제를 읽을 3초를 모두에게 같이 준다(이 동안 칠 수 없다)
@@ -252,6 +267,8 @@ export interface RoundRecord extends RoundSummary {
   shape?: RaceShape;
   /** 공식 연습 대결 판의 규칙 */
   practice?: VersusRule;
+  /** 그림 큐브 판(다시 보기·결과에 화살표를 그린다) */
+  kind?: "picture";
   /**
    * 이 기기가 계획을 맞춰 보지 못해 순위·승자·점수에서 뺀 컴퓨터(모르는 계획 표 버전 등, docs/47 10-2). 기기마다 다를 수 있다
    */
@@ -370,6 +387,8 @@ export interface CubeRoomInit {
   /** 이 기기의 크기별 내 평균(ms, 키 "2"~"5"). 방에 알리고, 판정 설정 지문에서 내 칸을 이 값으로 맞춰 본다 */
   avgs?: Record<string, number>;
   scrambler: Scrambler;
+  /** 그림 큐브 판의 섞기. 없으면 같은 스레드에서 `scramblePicture333`을 늦게 불러 만든다 */
+  pictureScrambler?: PictureScrambler;
   settings?: Partial<RoomSettings>;
   /** 시험: 정해진 공개값·컴퓨터 계획 */
   random?: () => string;
@@ -430,6 +449,9 @@ export function raceOptionsFor(
     suspicion: suspicionFor(s.n, !!shape || !!practice),
   };
   const game: Record<string, unknown> = {};
+  // 그림 큐브: 종류를 지문에 넣는다(방장이 기기마다 다른 종류를 보내면 「섞기 어긋남」). 시작 상태 지문에도 `|picture`가
+  // 붙는다(`createCubeRaceGame`). 일반이면 예전 지문 그대로
+  if (isPictureRoom(s)) game.kind = "picture";
   // 공식 연습 대결: 단계와 방식을 지문에 넣는다(방장이 기기마다 다른 단계를 보내면 「섞기 어긋남」). 문제 목록은 대결 틀이
   // 시작 상태 지문으로 따로 맞춰 본다. 쓰지 않으면 예전 지문 그대로
   if (practice)
@@ -480,7 +502,10 @@ export function raceOptionsFor(
   return options;
 }
 
-/** 모양 만들기·공식 연습은 공식 몇 수로 끝날 수 있어 「수가 지나치게 적음」을 보지 않는다 */
+/**
+ * 모양 만들기·공식 연습은 공식 몇 수로 끝날 수 있어 「수가 지나치게 적음」을 보지 않는다. 그림 큐브 판도 같은 30수다: 센터
+ * 공식까지 더 길어(컴퓨터 계획 가장 적은 것 77수, 2단계 해법 + 센터 공식 35수, docs/47 16-66) 사람을 잘못 의심하지 않는다
+ */
 function suspicionFor(n: number, shape = false): SuspicionRules {
   const common: SuspicionRules = {
     windowMs: 500,
@@ -601,6 +626,14 @@ export class CubeRoom {
   private savedRaceKey = "";
   /** 방장: 판 사이에 나간 손님을 뺄 예약 */
   private readonly dropTimers = new Map<string, () => void>();
+  /** 그림 큐브 판의 섞기(대결 틀 `Scrambler` 꼴로). 3×3 그림 섞기만 낸다 */
+  private readonly pictureScrambler: Scrambler = (_event, seed) => {
+    const make = this.init.pictureScrambler;
+    if (make) return make(seed);
+    return import("@game/cube-scramble").then((m) =>
+      m.scramblePicture333(seed),
+    );
+  };
 
   constructor(init: CubeRoomInit) {
     this.init = init;
@@ -983,6 +1016,24 @@ export class CubeRoom {
     if (s.settings.party === undefined) delete s.settings.party;
     if (s.settings.shape === undefined) delete s.settings.shape;
     if (s.settings.practice === undefined) delete s.settings.practice;
+    // 그림 큐브는 3×3 일반 대결만: 크기를 바꾸거나 다른 규칙(파티·모양 만들기·공식 연습)을 켜면 일반으로
+    if (
+      s.settings.kind !== "picture" ||
+      s.settings.n !== 3 ||
+      s.settings.party ||
+      s.settings.shape ||
+      s.settings.practice
+    )
+      delete s.settings.kind;
+    if (s.settings.kind) {
+      const h = s.settings.handicap;
+      if (h?.goal || h?.score) {
+        const rest = { ...h };
+        delete rest.goal;
+        delete rest.score;
+        s.settings.handicap = rest;
+      }
+    }
     // 공식 연습 대결은 3×3만. 크기를 바꾸면 끈다. 켜져 있으면 파티 모드·모양 만들기·핸디캡 목표·평균 대비·도움을 뺀다
     if (s.settings.practice && s.settings.n !== 3) delete s.settings.practice;
     if (s.settings.practice) {
@@ -1166,6 +1217,36 @@ export class CubeRoom {
       practice,
       n: 3,
       ...(s.settings.practice ? {} : { timeLimitSec: PRACTICE_TIME_LIMIT_SEC }),
+    });
+  }
+
+  /** 이 방의 큐브 종류(그림 큐브 판이 아니면 일반) */
+  kind(): CubeKind {
+    const s = this.state?.settings;
+    return s && isPictureRoom(s) ? "picture" : "normal";
+  }
+
+  /**
+   * 큐브 종류를 바꾼다(새 경기가 된다, docs/47 16-66). 그림은 3×3에서만 고를 수 있고, 고르면 파티 모드·모양 만들기·공식 연습을
+   * 끄고 일반 규칙으로 돌린다(핸디캡 목표·평균 대비도 뺀다). 다른 크기에서 그림을 고르면 받지 않는다
+   */
+  setKind(kind: CubeKind): void {
+    const s = this.state;
+    if (!this.isHost || !s || s.status === "racing") return;
+    if (kind === "normal") {
+      delete s.settings.kind;
+      this.setSettings({});
+      return;
+    }
+    if (kind !== "picture" || !kindsFor(s.settings.n).includes(kind)) return;
+    delete s.settings.party;
+    delete s.settings.shape;
+    const leavingPractice = !!s.settings.practice;
+    delete s.settings.practice;
+    this.setSettings({
+      kind,
+      // 공식 연습의 긴 제한 시간은 그 규칙 것이라 3×3 기본으로 돌린다
+      ...(leavingPractice ? { timeLimitSec: TIME_LIMIT_SEC[3] ?? 300 } : {}),
     });
   }
 
@@ -1825,6 +1906,7 @@ export class CubeRoom {
     // 계획을 맞춰 보지 못하는 컴퓨터(고친 방장이 모르는 버전 글을 붙였거나 버전이 다른 기기): 아무 시각에나 끝냈다고 해도
     // 가려낼 수 없으므로 이 기기에서는 순위·승자·점수·파티 판정에서 뺀다(9-2 「직접 확인한 만큼만 따른다」)
     const practice = s.settings.practice;
+    const picture = isPictureRoom(s.settings);
     const unverified = s.players
       .filter(
         (p) =>
@@ -1832,18 +1914,19 @@ export class CubeRoom {
           race.players.includes(p.id) &&
           !(practice
             ? versusBotLevel(p.bot) !== null
-            : botVerifiable(p.bot, !!shape)),
+            : botVerifiable(p.bot, !!shape || picture)),
       )
       .map((p) => p.id);
     const game = practice
       ? createPracticeRaceGame(practice)
       : createCubeRaceGame(
           s.settings.n,
-          this.init.scrambler,
+          picture ? this.pictureScrambler : this.init.scrambler,
           undefined,
           handicap.goal,
           mode ?? false,
           shape,
+          picture,
         );
     const botHandles = new Map<string, BotHandle>();
     const options = raceOptionsFor(s.settings, handicap, shape);
@@ -1918,6 +2001,7 @@ export class CubeRoom {
           n: s.settings.n,
           clock: this.init.clock,
           ...(shape ? { shape: shape.id } : {}),
+          ...(picture ? { picture: true } : {}),
           ...(this.init.botPlan ? { plan: this.init.botPlan } : {}),
           onPlanned: (attempt) => {
             planned.set(p.id, attempt);
@@ -1988,6 +2072,7 @@ export class CubeRoom {
       ...(hasHandicap(c.handicap) ? { handicap: c.handicap } : {}),
       ...(c.game.shape ? { shape: c.game.shape } : {}),
       ...(c.game.practice ? { practice: c.game.practice } : {}),
+      ...(c.game.picture ? { kind: "picture" as const } : {}),
       ...(c.unverified.length > 0 ? { unverified: [...c.unverified] } : {}),
     };
     // 체력바: 순위·승자를 체력 판정으로 다시 매긴다. 판이 정해진 뒤의 일은 판정에 끼지 않으므로(판 도중 판정과 같다)
@@ -2289,6 +2374,23 @@ function practiceSettingsOk(s: RoomSettings): boolean {
 }
 
 /**
+ * 그림 큐브는 3×3만, 파티 모드·모양 만들기·공식 연습·핸디캡 목표·평균 대비와는 함께 쓰지 않는다(docs/47 16-66).
+ * 종류 칸이 없으면(일반) 늘 된다
+ */
+function kindSettingsOk(s: RoomSettings): boolean {
+  if (s.kind === undefined) return true;
+  return (
+    s.kind === "picture" &&
+    s.n === 3 &&
+    s.party === undefined &&
+    s.shape === undefined &&
+    s.practice === undefined &&
+    !s.handicap?.goal &&
+    !s.handicap?.score
+  );
+}
+
+/**
  * 아이템만인 판: 아이템 규칙을 어긴 사람(갖지 않은 아이템을 씀, 맞은 섞기를 넣지 않고 맞춤 등)을 DNF로 돌리고 순위를 다시 매긴다.
  * 판정이 같은 순수 함수라 모든 기기가 같은 값을 낸다
  */
@@ -2405,6 +2507,7 @@ function isRoomState(
       partySettingsOk(s.settings) &&
       shapeSettingsOk(s.settings) &&
       practiceSettingsOk(s.settings) &&
+      kindSettingsOk(s.settings) &&
       handicapOk(s.settings.handicap, s.settings.n) &&
       s.players.every((p) => p.avgs === undefined || averagesOk(p.avgs))
     )
