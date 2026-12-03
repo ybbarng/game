@@ -1,12 +1,12 @@
 // ZZ(ZBLL) 해법의 「ZBLL」 단계 강 목록(docs/59, docs/47 16-68): 「ZBLL 소개」와 묶음 강(COLL 경우 하나 = 묶음 하나). 단계 차례·
-// 카드 띠(EO라인 → 블록 → ZBLL)는 그대로다. 지금은 소개와 배우는 차례 맨 앞 T 모양 묶음 강 여섯이고, 나머지 묶음 서른넷과
-// 「ZBLL 472 한 번에 알아보기」는 다음 단위다(docs/59 6절 5번).
+// 카드 띠(EO라인 → 블록 → ZBLL)는 그대로다. 묶음 강은 모양 차례(T·U·나비넥타이·H·파이·수네·안티수네)로
+// 놓고, 마지막에 「ZBLL 472 한 번에 알아보기」를 둔다(docs/59 6절 5번).
 //
 // 이 모듈은 해법 화면·지도가 처음부터 쓰는 것(제목·요약·소제목·해 보기 수)만 둔다. 쪽은 고른 공식 자료가 커서
 // `lessons-zz-zbll-steps.ts`에 두고 강을 열 때 불러온다(`load`). 단위 시험은 `zbll-sync.ts` 별칭으로 쪽을 바로 만든다.
 import { copula } from "@/lib/josa";
 import { zbllKind } from "./algs-zbll";
-import { collShape } from "./coll-picks";
+import { type CollKey, collShape } from "./coll-picks";
 import { type ZbllGroup, zbllCatalog } from "./ll-cases";
 import type { Lesson, LessonStep } from "./types";
 import { ZBLL_SYNC } from "./zbll-sync";
@@ -21,10 +21,21 @@ export const PLACE_WORD: Record<ZbllGroup["place"], string> = {
 
 const { groups } = zbllCatalog();
 
-/** 지금 만든 묶음 강(배우는 차례 맨 앞 T 모양 여섯) */
+/** 묶음 강을 만든 모양(배우는 차례, ll-cases.ts ZBLL_SHAPES) */
+export const ZBLL_DONE_SHAPES: CollKey[] = [
+  "coll-t",
+  "coll-u",
+  "coll-l",
+  "coll-h",
+  "coll-pi",
+  "coll-s",
+  "coll-as",
+];
+
+/** 지금 만든 묶음 강(배우는 차례) */
 export const ZBLL_LESSON_GROUPS = groups
-  .map((g) => g.key)
-  .filter((k) => k.startsWith("zbll-t"));
+  .filter((g) => ZBLL_DONE_SHAPES.includes(g.coll.lesson))
+  .map((g) => g.key);
 
 export const zbllLessonId = (key: string) => `zz-${key}`;
 
@@ -82,8 +93,23 @@ export const ZBLL_INTRO: Lesson = lazyLesson({
   tries: 1,
 });
 
-/** ZZ 강의에 ZBLL 강을 놓는 차례(COLL 강 뒤) */
+export const ZBLL_RECOG_ID = "zz-zbll-recognize";
+
+/** 「ZBLL 472 한 번에 알아보기」: 묶음을 모른 채 만나는 마지막 층을 알아보는 두 걸음, 빠르게 하는 법(BH 꼴), 모든 묶음 섞기 */
+export const ZBLL_RECOG: Lesson = lazyLesson({
+  id: ZBLL_RECOG_ID,
+  size: 3,
+  title: "ZBLL 472 한 번에 알아보기",
+  summary:
+    "40묶음을 섞어 만나요. 코너 블럭으로 묶음을, 기준 스티커로 엣지 꼴을 알아보고, 더 빠르게 알아보는 BH 꼴도 봐요.",
+  drill: "zbll",
+  // 모든 묶음 섞기 해 보기 하나
+  tries: 1,
+});
+
+/** ZZ 강의에 ZBLL 강을 놓는 차례(COLL 강 뒤): 소개 → 묶음 강 40 → 한 번에 알아보기 */
 export const ZZ_ZBLL_LESSONS: Lesson[] = [
   ZBLL_INTRO,
   ...ZBLL_LESSON_GROUPS.map(groupLesson),
+  ZBLL_RECOG,
 ];

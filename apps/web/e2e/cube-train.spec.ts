@@ -493,6 +493,46 @@ test("ZBLL 소개 강(ZZ(ZBLL)): 훑기 표 40묶음 472와 전체 확인 링크
   await shot(page, "zbll-sheet-all", info.project.name);
 });
 
+test("ZBLL 묶음 강(H 모양 1): 8가지 묶음 열람 표, 알아보는 쪽 표 8줄·보기 넷", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=zz-zbll-h1");
+  await expect(page.locator("[data-lesson-title]")).toContainText(
+    "ZBLL: H 모양 1",
+  );
+  const sheet = page.locator('[data-sheet="ll-zbll-h1"]');
+  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(8);
+  await shot(page, "zbll-sheet-h1", info.project.name);
+  await goStep(page, 1);
+  await expect(
+    page.locator("[data-step-table] [data-step-table-row]"),
+  ).toHaveCount(8);
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
+  await shot(page, "zbll-spot-h1", info.project.name);
+});
+
+test("ZBLL 472 한 번에 알아보기: 40묶음 표, BH 꼴 문제, 끝 쪽은 472가지 섞기 해 보기와 ZBLL 전체 연습", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=zz-zbll-recognize");
+  await expect(page.locator("[data-lesson-title]")).toContainText(
+    "ZBLL 472 한 번에 알아보기",
+  );
+  const all = page.locator('[data-sheet="ll-zbll-all"]');
+  await expect(all.locator("[data-sheet-group]")).toHaveCount(40);
+  await shot(page, "zbll-recognize-1", info.project.name);
+  await goStep(page, 2);
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
+  await shot(page, "zbll-recognize-bh", info.project.name);
+  const pages = page.locator("[data-lesson-pages] li");
+  await goStep(page, (await pages.count()) - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    /^\/cube\/train\?set=zbll/,
+  );
+  await shot(page, "zbll-recognize-try", info.project.name);
+});
+
 test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 끝은 그 묶음 연습과 확인, 표의 경우 하나 연습", async ({
   page,
 }, info) => {
