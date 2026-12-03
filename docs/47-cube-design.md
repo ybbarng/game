@@ -3473,6 +3473,8 @@ docs/55 3절 7번의 마지막 「대결방 「종류」 설정」(16-64 「남�
 
 **대결 틀(`createCubeRaceGame`의 `picture`).** 섞기는 그림 섞기(제품 `pictureScrambleInWorker`, 방 `pictureScrambler`), 끝 판정은 `isSolved(…, { orientCenters: true })`, 시작 상태 지문 끝에 `|picture`(`PICTURE_TAG`), 판정 설정 지문에 `kind: "picture"`. 진행은 조각 20 + 방향이 맞은 센터 블럭 6(다 맞기 전에는 0.99를 넘지 않는다), 단계 이름은 조각이 다 맞으면 「센터 방향」. 판 기록에 `kind`가 남아 결과 상자의 컴퓨터 계획 확인과 다시 보기가 그 종류로 그린다.
 
+**구간·칩·머리 줄(2026-12-03 HQ 검토).** ① 그림 판 구간 기록에 「센터 방향」(`progress/splits.ts` `CENTER_SPLIT`, `StageTracker`의 `picture`)을 더해 결과 구간 표가 윗층과 마지막 「센터 방향」 칸을 둔다(일반 판은 예전처럼 다 맞춘 윗층 칸을 두지 않는다, `splitColumns`·`splitCell`의 `picture`). 칩·톡도 「센터 방향」으로 끝난다. ② 단계 칩(`PeerStages`, 상대 칸과 내 칸)은 자리가 모자라면 지금 칩 이름을 자르지 않고 오래된 칩부터 줄 밖으로 넘겨 숨긴다(지금 칩을 먼저 두고 `flex-row-reverse flex-wrap`, 한 줄 높이 밖은 숨김). 일반 판에서도 「윗…」처럼 잘리던 같은 원인이라 함께 고쳐졌다. ③ 컴퓨터와 대결 머리 줄도 친구와 대결처럼 「· 그림 큐브」(여러 판이면 「n번째 판 · 그림 큐브」, `data-cube-vs-head`).
+
 **컴퓨터.** `botPlan`에 `centerFix`(조각이 다 맞은 상태 → 센터 공식)를 넘기면 해법 끝에 「센터 방향」 단계(`withCenterFix`)를 붙이고 센터까지 맞은 수에서 계획을 끝낸다. 웹은 `centerFixAlgorithm`(섞기와 같은 Jaap 공식)을 넘기고, 혼자 맞추기의 `solvePictureHuman`도 같은 `withCenterFix`다. 워커 일 `plan`의 `picture`, `planInWorker`·`planHere`·`checkBotRun`·`sameAsBotSolve`의 그림 표시로 모든 기기가 같은 계획을 다시 계산한다. 「센터 방향」은 공식 단계 빠르기(`ALG_STAGES`)에 앞 멈춤 두 배(`STAGE_PAUSE_FACTOR`). 옛 단계 글은 그림 판에서 순위에서 뺀다(`botVerifiable`). 옛 「2단계 해법」 계획은 `centerFix`를 받아 「컴퓨터 풀이와 같음」 후보로만 쓴다.
 
 **잰 값(씨앗 40개, 이 맥 2026-12-03, `botPlan`).** 큐브 돌리기를 뺀 수와 끝낸 시각.

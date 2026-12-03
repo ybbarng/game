@@ -64,6 +64,24 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await expect(
       page.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
     ).toBeVisible();
+    // 머리 줄에 종류(친구와 대결과 같은 꼴)
+    await expect(page.locator("[data-cube-vs-head]")).toHaveText("그림 큐브");
+    // 구간 표 마지막 칸은 「센터 방향」, 컴퓨터 칸에 시각이 있다
+    const splits = page.locator("[data-cube-race-splits]");
+    await expect(splits).toHaveAttribute(
+      "data-cube-race-splits",
+      / ll center-orient$/,
+    );
+    await expect(splits.locator("th").last()).toHaveText("센터 방향");
+    await expect(
+      splits.locator('[data-cube-race-split-row="bot1"] td').last(),
+    ).toHaveText(/\d\.\d\d/);
+    // 지금 단계 칩은 이름이 잘리지 않는다(자리가 모자라면 앞 칩이 숨는다)
+    const current = page.locator('[data-cube-peer="bot1"] li[data-current]');
+    await expect(current).toContainText("센터 방향");
+    expect(
+      await current.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
     await shot(page, "picture-vs-result", info.project.name);
     await page.locator("[data-cube-replay]").click();
     await expect(
@@ -133,6 +151,11 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await expect(
       guest.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
     ).toBeVisible();
+    const chip = guest.locator('[data-cube-peer="bot1"] li[data-current]');
+    await expect(chip).toContainText("센터 방향");
+    expect(await chip.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
     await shot(guest, "picture-online-result", info.project.name);
   });
 });
