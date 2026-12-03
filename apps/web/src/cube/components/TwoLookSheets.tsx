@@ -3,15 +3,8 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 
 import { setupFor } from "../learn/notation";
-import {
-  LL_COMPARE_TABLE,
-  type StepSheet,
-  TWO_LOOK_GROUPS,
-  TWO_LOOK_STEP_SHEETS,
-  type TwoLookStepSheetName,
-} from "../learn/two-look-sheets";
+import { LL_COMPARE_TABLE, TWO_LOOK_GROUPS } from "../learn/two-look-sheets";
 import { AlgPicture } from "./AlgPicture";
-import { MoveText } from "./MoveChip";
 
 /**
  * 「2단계 OLL·PLL」 강의의 표(docs/47 16-25). 모양 그림은 윗면 평면도(`AlgPicture`, 윗면 + 옆면 윗줄)이고
@@ -115,55 +108,5 @@ export function LlCompareSheet() {
         </tbody>
       </table>
     </div>
-  );
-}
-
-/**
- * 걸음마다의 강 첫머리: 그 걸음의 모든 모양을 평면도로, 모양마다 쥐는 법과 공식을 나란히(docs/47 16-41,
- * docs/standing-rules.md 1절 「공식이 많은 단계는 윗면 평면도와 공식을 나란히」). 공식은 수 표기 칩으로 보인다
- */
-export function TwoLookStepSheet({
-  name,
-  colors,
-}: {
-  name: TwoLookStepSheetName;
-  colors: readonly number[];
-}) {
-  const sheet: StepSheet = TWO_LOOK_STEP_SHEETS[name];
-  return (
-    <section
-      data-sheet={name}
-      className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 text-sm"
-    >
-      <h3 className="font-semibold">{sheet.title}</h3>
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {sheet.cases.map((c) => (
-          <li
-            key={c.id}
-            data-sheet-case={c.id}
-            className="flex flex-col items-center gap-1 rounded-lg bg-white/5 p-2"
-          >
-            <AlgPicture
-              set={sheet.set}
-              n={3}
-              state={applyMoves(
-                3,
-                solvedCube(3),
-                parseMoves(3, setupFor(c.alg, "z2")),
-              )}
-              colors={colors}
-              mask={sheet.mask}
-              className="h-16 w-16"
-            />
-            <span className="break-keep text-center font-semibold text-xs">
-              {c.caption}
-            </span>
-            <span className="break-keep text-center text-white/75 text-xs wrap-anywhere">
-              <MoveText text={c.action} n={3} keys={false} />
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

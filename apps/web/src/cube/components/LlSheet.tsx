@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { LlGroup, LlSet } from "../learn/ll-groups";
 import {
   isLlOverview,
+  isPllSet,
   type LlSheetName,
   llCase,
   llCaseName,
+  llGroupExtra,
   llSheetGroups,
   llShownState,
   loadZbllShown,
@@ -15,6 +17,7 @@ import {
 } from "../learn/ll-sheets";
 import { pllArrows } from "../learn/pll-arrows";
 import { trainHref } from "../learn/train-target";
+import type { MaskName } from "../learn/types";
 import { AlgPicture } from "./AlgPicture";
 import { MoveText } from "./MoveChip";
 
@@ -23,6 +26,7 @@ import { MoveText } from "./MoveChip";
  * 칸, 내 키캡)·알아보는 법·쥐는 법을 나란히 두고, 누르면 그 경우만 공식 연습으로 간다. 표 끝에 그 묶음 연습과 다
  * 익혔는지 확인. 「-all」 표는 묶음별 평면도만 훑고, 그림을 누르면 그 경우 연습.
  * 덩어리 이름은 사용자가 정하는 중이라 붙이지 않는다(수로만 보인다).
+ * 「2단계 OLL·PLL」 걸음 강의 표(docs/47 16-69)도 이 화면이고, 표 끝에 그 걸음을 건너뛰는 모양 한 칸이 더 있다.
  */
 export function LlSheet({
   name,
@@ -77,16 +81,18 @@ function Picture({
   set,
   colors,
   className,
+  mask,
 }: {
   id: string;
   set: LlSet;
   colors: readonly number[];
   className: string;
+  mask?: MaskName | undefined;
 }) {
   const c = llCase(id);
   const state = useMemo(() => llShownState(c), [c]);
   const arrows = useMemo(
-    () => (set === "pll" ? pllArrows(state) : null),
+    () => (isPllSet(set) ? pllArrows(state) : null),
     [set, state],
   );
   return (
@@ -97,7 +103,44 @@ function Picture({
       colors={colors}
       arrows={arrows}
       className={className}
+      {...(mask ? { mask } : {})}
     />
+  );
+}
+
+/** 그 걸음을 건너뛰는 모양 한 칸(2단계 걸음 표 끝). 연습할 공식이 없어 그림과 이름만 */
+function DoneCase({
+  set,
+  done,
+  mask,
+  colors,
+}: {
+  set: LlSet;
+  done: { picture: string; name: string; note: string };
+  mask: MaskName | undefined;
+  colors: readonly number[];
+}) {
+  const state = useMemo(
+    () => llShownState({ picture: done.picture, auf: "" }),
+    [done.picture],
+  );
+  return (
+    <li data-sheet-done className="flex gap-3 rounded-lg bg-white/5 p-2">
+      <AlgPicture
+        set={set}
+        n={3}
+        state={state}
+        colors={colors}
+        className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
+        {...(mask ? { mask } : {})}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="break-keep font-semibold">{done.name}</span>
+        <p className="break-keep text-white/75 text-xs wrap-anywhere">
+          {done.note}
+        </p>
+      </div>
+    </li>
   );
 }
 
@@ -141,6 +184,7 @@ function CaseList({
   group: LlGroup;
   colors: readonly number[];
 }) {
+  const { mask, done } = llGroupExtra(group.key);
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-2">
       <h3 className="break-keep font-semibold">{group.label}</h3>
@@ -157,6 +201,7 @@ function CaseList({
                 id={id}
                 set={group.set}
                 colors={colors}
+                mask={mask}
                 className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -195,6 +240,9 @@ function CaseList({
             </li>
           );
         })}
+        {done && (
+          <DoneCase set={group.set} done={done} mask={mask} colors={colors} />
+        )}
       </ol>
     </div>
   );
