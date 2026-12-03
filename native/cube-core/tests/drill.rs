@@ -3,8 +3,11 @@
 
 mod json;
 
-use cube_core::drill::{join_aligned, DrillEvent, DrillPhase, DrillSession};
+use cube_core::drill::{
+    join_aligned, picture_colors, picture_is_top, DrillEvent, DrillPhase, DrillSession,
+};
 use cube_core::notation::{parse_moves, AXIS_NAMES};
+use cube_core::practice::stage_by_id;
 use cube_core::state::{face_colors, State};
 use json::Json;
 
@@ -100,6 +103,29 @@ fn drill_matches_site() {
                         &format!("{stage} {id} 씨앗 {seed} 시작 모양"),
                         colors(d.stage.n, &d.start).as_str(),
                         x.get("start").str(),
+                    );
+                }
+            }
+            // 고르기 창 상황 그림(docs/47 16-62): 평면도인가·상황마다 칸 색(가린 칸 6)
+            "picture" => {
+                let st = stage_by_id(stage).expect("단계");
+                total += 1;
+                bad.check(
+                    &format!("{stage} 평면도"),
+                    picture_is_top(st),
+                    c.get("top").bool(),
+                );
+                for x in c.get("cases").arr() {
+                    total += 1;
+                    let id = x.get("id").str();
+                    let have: String = picture_colors(st, st.case(id).expect("상황"))
+                        .iter()
+                        .map(|c| char::from(b'0' + c))
+                        .collect();
+                    bad.check(
+                        &format!("{stage} {id} 그림"),
+                        have.as_str(),
+                        x.get("colors").str(),
                     );
                 }
             }
