@@ -278,6 +278,12 @@ enum NativeWindowShot {
     else { return false }
     rep.size = size
     view.cacheDisplay(in: view.bounds, to: rep)
+    // 창 바탕을 먼저 깐다. 굴리는 창의 바탕은 스크롤 보기가 그려 문서 보기만 찍으면 빠지고, 그러면 반투명 칸(크기 단추·상자
+    // 바탕·고른 칸 빛)이 투명 바탕 위에 남아 알파를 무시하는 보기 도구에서 흰 상자·붉은 번짐으로 보였다(실제 창은 정상)
+    if let bg = shotBackground(window) {
+      ctx.setFillColor(bg)
+      ctx.fill(CGRect(x: 0, y: 0, width: px.w, height: px.h))
+    }
     if let flat = rep.cgImage { ctx.draw(flat, in: CGRect(x: 0, y: 0, width: px.w, height: px.h)) }
     // 층 그림(티어표 진열의 엠블럼)은 보기 그리기에 들지 않아 따로 얹는다
     for p in allSubviews(view).compactMap({ $0 as? ShotPicture }) where !p.isHiddenOrHasHiddenAncestor {
@@ -319,6 +325,20 @@ enum NativeWindowShot {
   }
 
   static func allSubviews(_ v: NSView) -> [NSView] { v.subviews + v.subviews.flatMap(allSubviews) }
+
+  /// 창에서 내용 뒤에 보이는 바탕색(굴리는 창은 스크롤 보기 바탕, 아니면 창 바탕). 창 모양(어두운·밝은)으로 푼다
+  static func shotBackground(_ window: NSWindow) -> CGColor? {
+    let color: NSColor? =
+      if let scroll = window.contentView as? NSScrollView, scroll.drawsBackground {
+        scroll.backgroundColor
+      } else {
+        window.backgroundColor
+      }
+    guard let color else { return nil }
+    var out: CGColor?
+    window.effectiveAppearance.performAsCurrentDrawingAppearance { out = color.cgColor }
+    return out
+  }
 
   /// 큐브 층 트리를 Metal 텍스처에 그린다(`NativeShot`과 같은 방법). 그린 뒤 그 층은 창에서 떨어진다(스크린샷 끝에만 부른다)
   static func render3D(_ view: CACubeView, scale: CGFloat) -> CGImage? {
