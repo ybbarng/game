@@ -21,9 +21,13 @@
  *    회색 한 장. HDR 화면에서 앱이 색 그림에 곱해 반짝임을 흰색보다 밝게 그린다(docs/52 5-16). 4-1을 다시 찍으면 함께.
  * 5) README 그림 `apps/cubie/docs/tiers.webp`: 열 티어를 아래에서 위로 오르는 사다리로(투명 바탕, GitHub 밝은·어두운 화면 모두).
  *
+ * 큐브 크기(docs/47 16-63): 위 그림을 모두 큐브 크기 여섯(2×2~7×7)마다 그 칸 수의 엠블럼으로 찍는다. 3×3은 위 자리 그대로,
+ * 그 밖은 같은 꼴을 `<n>x<n>/` 아래에(사이트 `emblem3d/<n>x<n>/…`, Cubie `Emblems/<n>x<n>/…`, 사다리 `ladder-measure-<n>.json`).
+ * README 그림은 3×3 하나.
+ *
  * 쓰는 법(apps/web에서):
  *   pnpm build                                        # out/ 이 있어야 한다
- *   E2E_PORT=5892 node scripts/render-emblem-posters.mjs   # ONLY=ladder|posters|hdr|sprites|stills|cubie|cubie-sway|cubie-hdr|readme, TIER=gold
+ *   E2E_PORT=5892 node scripts/render-emblem-posters.mjs   # ONLY=ladder|posters|hdr|sprites|stills|cubie|cubie-sway|cubie-hdr|readme, TIER=gold, CUBES=2,7
  *   BASE=http://localhost:3456 …                      # 띄워 둔 서버를 쓴다(빌드 없이 잴 때)
  *
  * - 목록은 `poster.ts`·`still.ts`와 같아야 한다(.ts를 그대로 불러올 수 없어 여기 다시 적는다). 어긋나면 단위 시험
@@ -49,12 +53,47 @@ import { chromium } from "@playwright/test";
 import { BROWSER } from "../e2e/browser.ts";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
-const posterDir = join(web, "public/cube/tiers/emblem3d");
-const stillDir = join(posterDir, "still");
-const spriteDir = join(posterDir, "sprite");
-const cubieDir = join(web, "../cubie/Resources/Emblems");
 const readmeFile = join(web, "../cubie/docs/tiers.webp");
-const ladderFile = join(web, "src/cube/tiers/emblem3d/ladder-measure.json");
+
+/**
+ * 큐브 크기(docs/47 16-63): 티어는 크기마다 매기므로 엠블럼 속 큐브도 그 크기 칸 수로 찍는다. 3×3은 예전 자리 그대로,
+ * 그 밖은 `<n>x<n>/` 아래 같은 꼴로 둔다(`emblem3d/cubes.ts` `cubeDir`와 같게). `CUBES=2,7`로 몇 크기만 찍는다
+ */
+const ALL_CUBES = [2, 3, 4, 5, 6, 7];
+const CUBES = process.env.CUBES
+  ? process.env.CUBES.split(",").map(Number)
+  : ALL_CUBES;
+const cubeSub = (n) => (n === 3 ? "" : `${n}x${n}`);
+let posterDir;
+let stillDir;
+let spriteDir;
+let cubieDir;
+let cubieSwayDir;
+let cubieHdrDir;
+let ladderFile;
+let CUBIE;
+/** 이 크기의 큐브로 찍게 자리를 바꾼다(찍기 고리에도 칸 수를 넘긴다) */
+async function pickCube(page, n) {
+  posterDir = join(web, "public/cube/tiers/emblem3d", cubeSub(n));
+  stillDir = join(posterDir, "still");
+  spriteDir = join(posterDir, "sprite");
+  cubieDir = join(web, "../cubie/Resources/Emblems", cubeSub(n));
+  cubieSwayDir = join(cubieDir, "sway");
+  cubieHdrDir = join(cubieDir, "hdr");
+  ladderFile = join(
+    web,
+    `src/cube/tiers/emblem3d/ladder-measure${n === 3 ? "" : `-${n}`}.json`,
+  );
+  // Cubie: 32pt(64px)는 작은 단계 맞춤, 64pt(128px)는 보통
+  CUBIE = [
+    { dir: cubieDir, px: 64, ...SMALL, small: true },
+    { dir: join(cubieDir, "big"), px: 128 },
+  ];
+  await page.evaluate((c) => {
+    window.__emblemCube = c;
+  }, n);
+  console.log(`\n== ${n}×${n} ==`);
+}
 const PORT = Number(process.env.E2E_PORT ?? 5892);
 const QUALITY = 0.9;
 const ONLY = process.env.ONLY ?? "";
@@ -123,11 +162,6 @@ const STILLS = [
   { step: "m", px: 128 },
   { step: "l", px: 256 },
 ];
-// Cubie: 32pt(64px)는 작은 단계 맞춤, 64pt(128px)는 보통
-const CUBIE = [
-  { dir: cubieDir, px: 64, ...SMALL, small: true },
-  { dir: join(cubieDir, "big"), px: 128 },
-];
 
 /**
  * Cubie 앱 티어표 창 진열의 흔들기 그림(docs/52 5-11). 앱은 3D를 띄우지 않고(GPU로 그리면 드라이버가 약 108MB를 붙인다)
@@ -148,14 +182,12 @@ const CUBIE_MENU_FRAMES = 13;
 const CUBIE_MENU_YAWS = evenYaws(CUBIE_MENU_FRAMES);
 const CUBIE_SWAY_QUALITY = Number(process.env.CUBIE_SWAY_QUALITY ?? 0.72);
 const CUBIE_MENU_QUALITY = 0.8;
-const cubieSwayDir = join(cubieDir, "sway");
 /**
  * Cubie HDR 배율 지도(`ONLY=cubie-hdr`, docs/52 5-16): 보석 티어의 흔들기 그림마다 같은 각의 회색 그림 한 장. 값 v는
  * 배율 1 + (HDR_HEADROOM-1)·v/255. HDR 화면이면 앱이 색 그림(4-1)을 선형으로 펴서 이 배율을 곱해 흰색보다 밝게 그린다.
  * 큰 칸은 사이트 HDR 길이 그 각에서 그리는 장 그대로에서 잰 배율(SDR 화면 값으로 찍은 장과 1/3로 줄여 찍은 장의 비),
  * 메뉴 칸은 정지 그림 작은 단계와 같은 맞춤에서 HDR 길과 같은 규칙으로 잰 배율(`ShotJob.boost`)
  */
-const cubieHdrDir = join(cubieDir, "hdr");
 /** 배율 지도 WebP 품질(회색, 거의 검정이라 작다) */
 const CUBIE_HDR_QUALITY = Number(process.env.CUBIE_HDR_QUALITY ?? 0.8);
 /** 큰 칸 배율을 잴 때 이 아래 SDR 값(선형, 가장 큰 채널)은 키우지 않는다(키우는 곳은 톤 매핑 전 1.5 넘는 밝은 곳뿐) */
@@ -233,6 +265,15 @@ async function capturePage(browser) {
   await page.waitForFunction(() => !!window.__emblemCapture, null, {
     timeout: 90_000,
   });
+  // 찍는 일마다 지금 큐브 크기(`pickCube`)를 넘긴다
+  await page.evaluate(() => {
+    const c = window.__emblemCapture;
+    const cube = (j) => ({ ...j, cubeCells: window.__emblemCube ?? 3 });
+    const { frames, measure, stills } = c;
+    c.frames = (j) => frames(cube(j));
+    c.measure = (j) => measure(cube(j));
+    c.stills = (js) => stills(js.map(cube));
+  });
   return { context, page };
 }
 
@@ -293,7 +334,7 @@ async function ladder(page) {
     console.error(`\n사다리 규칙을 어김:\n${bad.join("\n")}`);
     if (process.env.LADDER_SAVE_ANYWAY !== "1") return false;
   }
-  writeFileSync(ladderFile, `${JSON.stringify(m, null, 1)}\n`);
+  writeFileSync(ladderFile, `${JSON.stringify(m, null, 2)}\n`);
   console.log(`\n${ladderFile.slice(web.length + 1)} 남김`);
   return bad.length === 0;
 }
@@ -826,11 +867,34 @@ try {
   });
   const { context, page } = await capturePage(browser);
   if (want("ladder") && !TIER) {
-    if (!(await ladder(page))) {
+    const bad = [];
+    for (const n of CUBES) {
+      await pickCube(page, n);
+      if (!(await ladder(page))) bad.push(`${n}×${n}`);
+    }
+    if (bad.length) {
       failed = true;
-      throw new Error("밝기 사다리 규칙을 어겨 그림을 찍지 않았다");
+      throw new Error(
+        `밝기 사다리 규칙을 어겨 그림을 찍지 않았다(${bad.join(", ")})`,
+      );
     }
   }
+  for (const n of CUBES) {
+    await pickCube(page, n);
+    await renderCube(page, n);
+  }
+  await context.close();
+} catch (e) {
+  console.error(e.message);
+  failed = true;
+} finally {
+  await browser?.close();
+  server?.kill();
+}
+process.exit(failed ? 1 : 0);
+
+/** 한 크기의 그림 전부(사다리 다음) */
+async function renderCube(page, n) {
   if (want("posters")) await posters(page);
   if (want("hdr") && !(await hdrPosters(page))) {
     failed = true;
@@ -865,13 +929,6 @@ try {
         });
     }
   if (jobs.length) await stills(page, jobs);
-  if (want("readme") && !TIER) await readme(page);
-  await context.close();
-} catch (e) {
-  console.error(e.message);
-  failed = true;
-} finally {
-  await browser?.close();
-  server?.kill();
+  // README 그림은 3×3 하나(사이트 첫 화면·README가 3×3을 보인다)
+  if (want("readme") && !TIER && n === 3) await readme(page);
 }
-process.exit(failed ? 1 : 0);
