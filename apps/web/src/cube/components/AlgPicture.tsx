@@ -1,3 +1,4 @@
+import type { StickerMask } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
 import {
@@ -72,11 +73,6 @@ export function AlgPicture({
 }) {
   // OLL 묶음은 노란 칸만 색으로(훈련 「가리기」와 같은 마스크), 나머지는 회색
   const setMask = ALG_SETS.find((s) => s.set === set)?.mask;
-  const faces = faceGrid(
-    n,
-    state,
-    mask ? maskFor(n, mask) : setMask === "oll" ? maskFor(n, setMask) : null,
-  );
   if (!TOP_SETS.has(set))
     return (
       <CubePoster
@@ -95,6 +91,40 @@ export function AlgPicture({
         className={className}
       />
     );
+  return (
+    <TopPicture
+      n={n}
+      state={state}
+      colors={colors}
+      className={className}
+      mask={
+        mask ? maskFor(n, mask) : setMask === "oll" ? maskFor(n, setMask) : null
+      }
+      marks={marks}
+    />
+  );
+}
+
+/**
+ * 윗면 평면도: 위에서 본 윗면 + 둘레 옆면 윗줄(가린 칸은 회색). 공식 모음·경우 표(`AlgPicture`)와 Cubie 미니의
+ * 「연습할 상황 고르기」 카드가 쓴다
+ */
+export function TopPicture({
+  n,
+  state,
+  colors,
+  className,
+  mask,
+  marks = null,
+}: {
+  n: number;
+  state: PuzzleState;
+  colors: readonly number[];
+  className: string;
+  mask: StickerMask | null;
+  marks?: StickerMarks | null;
+}) {
+  const faces = faceGrid(n, state, mask);
   const cell = 10;
   const strip = 3;
   const gap = 1.5;

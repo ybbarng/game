@@ -1,0 +1,335 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+
+import { stickersFromState } from "../bridge";
+import { TopPicture } from "../components/AlgPicture";
+import { CubePoster } from "../components/CubePoster";
+import { maskFor } from "../learn/judge";
+import { pictureIsTop, pictureState } from "../practice/drill";
+import { cubieStageById } from "../practice/size-stages";
+import { type AnyStage, type DrillCase, stageSize } from "../practice/types";
+import type { CubeSettings } from "../settings";
+import { MIXED_TITLE, menuStagesFor, PICKER_TITLE } from "./practice";
+
+/**
+ * 「연습할 상황 고르기」(docs/47 16-62): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
+ * (상황 그림 + 상황 이름, 맨 앞은 「모든 상황 섞어서」). 카드를 누르거나 화살표로 옮겨 Enter를 치면 그 상황 연습을 시작하고
+ * 닫는다. Esc는 닫기. 창이 좁으면(컨테이너 15rem 아래) 단계 목록 대신 고르기 상자를 위에 두고 카드 열 수를 줄인다.
+ * 앱(Cubie 맥 앱)의 같은 창은 `apps/cubie/Sources/Cubie/PracticePickerWindow.swift`
+ */
+export function PracticePicker({
+  n,
+  practice,
+  settings,
+  onPick,
+  onClose,
+}: {
+  n: number;
+  /** 지금 하는 연습(단계 id, 상황 id — 섞어서면 빈 글). 안 하면 null */
+  practice: { stage: string; case: string } | null;
+  settings: CubeSettings;
+  onPick: (stageId: string, caseId: string) => void;
+  onClose: () => void;
+}) {
+  const stages = menuStagesFor(n);
+  const groups = [...new Set(stages.map((s) => s.group))];
+  const startStage =
+    practice && stages.some((s) => s.id === practice.stage)
+      ? practice.stage
+      : (stages[0]?.id ?? "");
+  const [stageId, setStageId] = useState(startStage);
+  const stage = cubieStageById(stageId);
+  const cases = stage?.cases ?? [];
+  // 카드 차례: 0 = 「모든 상황 섞어서」, i + 1 = 상황 i
+  const pickedIndex =
+    practice?.stage === stageId
+      ? practice.case === ""
+        ? 0
+        : cases.findIndex((c) => c.id === practice.case) + 1
+      : -1;
+  const [focus, setFocus] = useState(Math.max(0, pickedIndex));
+  const gridRef = useRef<HTMLUListElement>(null);
+
+  // 열 때·단계를 바꿀 때 카드에 키 입력을 준다. 열 때는 지금 고른 카드가 보이게 굴리고, 단계를 바꿀 때는 굴리지 않는다
+  // (좁은 창에서 고르기 상자가 위로 밀려 사라지지 않게)
+  const opened = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 단계가 바뀔 때만
+  useEffect(() => {
+    const i = Math.max(0, pickedIndex);
+    setFocus(i);
+    cardAt(gridRef.current, i)?.focus({ preventScroll: opened.current });
+    opened.current = true;
+  }, [stageId]);
+
+  const move = (to: number) => {
+    const i = Math.min(Math.max(0, to), cases.length);
+    setFocus(i);
+    cardAt(gridRef.current, i)?.focus();
+  };
+  const onGridKey = (e: React.KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Enter·Space는 여기서 고르고 키를 멈춘다(창 키 감시에 닿으면 Enter가 섞기 키로도 쓰인다)
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat)
+        onPick(stageId, focus === 0 ? "" : (cases[focus - 1]?.id ?? ""));
+      return;
+    }
+    const cols = columns(gridRef.current);
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -cols,
+      ArrowDown: cols,
+    };
+    const d = step[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    move(focus + d);
+  };
+
+  return (
+    <section
+      data-mini-picker
+      aria-label={PICKER_TITLE}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+      className="@container absolute inset-0 z-30 bg-neutral-950/95 text-xs"
+    >
+      {/* 좁은 창은 머리·고르기 상자·카드가 한꺼번에 세로로 굴러가고, 넓은 창은 머리를 두고 두 칸이 따로 굴러간다 */}
+      <div className="flex h-full flex-col overflow-y-auto @min-[15rem]:overflow-hidden">
+        <header className="flex shrink-0 items-start gap-1 px-2 pt-1.5 pb-1">
+          <h1 className="min-w-0 flex-1 break-keep font-bold text-xs wrap-anywhere @min-[10rem]:text-sm">
+            {PICKER_TITLE}
+          </h1>
+          <button
+            type="button"
+            aria-label="닫기"
+            data-mini-picker-close
+            onClick={onClose}
+            className="h-6 w-6 shrink-0 rounded-md text-white/50 hover:bg-white/10 hover:text-white"
+          >
+            ×
+          </button>
+        </header>
+        <div className="flex flex-col @min-[15rem]:min-h-0 @min-[15rem]:flex-1 @min-[15rem]:flex-row">
+          {/* 좁은 창: 단계 고르기 상자 */}
+          <select
+            aria-label="단계"
+            data-mini-picker-select
+            value={stageId}
+            onChange={(e) => setStageId(e.target.value)}
+            className="mx-1 mb-1 shrink-0 rounded border border-white/15 bg-neutral-900 px-1 py-0.5 @min-[15rem]:hidden"
+          >
+            {groups.map((g) => (
+              <optgroup key={g} label={g}>
+                {stages
+                  .filter((s) => s.group === g)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+          {/* 넓은 창: 해법 → 단계 목록 */}
+          <nav
+            data-mini-picker-stages
+            className="hidden w-32 shrink-0 flex-col overflow-y-auto border-white/10 border-r px-1 pb-2 @min-[15rem]:flex"
+          >
+            {groups.map((g) => (
+              <div key={g} className="flex flex-col">
+                <h2 className="break-keep px-1.5 pt-1.5 pb-0.5 text-white/50 wrap-anywhere">
+                  {g}
+                </h2>
+                {stages
+                  .filter((s) => s.group === g)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      data-mini-picker-stage={s.id}
+                      aria-current={s.id === stageId ? "true" : undefined}
+                      onClick={() => setStageId(s.id)}
+                      className={cn(
+                        "break-keep rounded px-1.5 py-0.5 text-left wrap-anywhere",
+                        s.id === stageId
+                          ? "bg-white/15 text-white"
+                          : "text-white/80 hover:bg-white/10",
+                      )}
+                    >
+                      {s.title}
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </nav>
+          {stage && (
+            <ul
+              ref={gridRef}
+              data-mini-picker-grid={stageId}
+              aria-label={stage.title}
+              onKeyDown={onGridKey}
+              className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] content-start gap-1 p-1 @min-[15rem]:overflow-y-auto"
+            >
+              <PickCard
+                index={0}
+                caseId=""
+                name={MIXED_TITLE}
+                picked={pickedIndex === 0}
+                focused={focus === 0}
+                onPick={() => onPick(stageId, "")}
+                onFocus={() => setFocus(0)}
+              >
+                <MixedPicture stage={stage} settings={settings} />
+              </PickCard>
+              {cases.map((c, i) => (
+                <PickCard
+                  key={c.id}
+                  index={i + 1}
+                  caseId={c.id}
+                  name={c.name}
+                  picked={pickedIndex === i + 1}
+                  focused={focus === i + 1}
+                  onPick={() => onPick(stageId, c.id)}
+                  onFocus={() => setFocus(i + 1)}
+                >
+                  <CasePicture stage={stage} c={c} settings={settings} />
+                </PickCard>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PickCard({
+  index,
+  caseId,
+  name,
+  picked,
+  focused,
+  onPick,
+  onFocus,
+  children,
+}: {
+  index: number;
+  caseId: string;
+  name: string;
+  picked: boolean;
+  focused: boolean;
+  onPick: () => void;
+  onFocus: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="min-w-0">
+      <button
+        type="button"
+        data-mini-picker-card={caseId}
+        data-index={index}
+        aria-current={picked ? "true" : undefined}
+        tabIndex={focused ? 0 : -1}
+        onClick={onPick}
+        onFocus={onFocus}
+        className={cn(
+          "flex h-full w-full flex-col items-center gap-0.5 rounded-lg p-1 outline-none",
+          picked ? "bg-sky-500/25 ring-1 ring-sky-400" : "bg-white/5",
+          "hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300",
+        )}
+      >
+        <span className="flex aspect-square w-full items-center justify-center">
+          {children}
+        </span>
+        <span className="w-full break-keep text-center leading-tight wrap-anywhere">
+          {name}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** 상황 그림: 위 층만 보는 단계는 윗면 평면도, 나머지는 비스듬한 입체 그림(전개도는 쓰지 않는다) */
+function CasePicture({
+  stage,
+  c,
+  settings,
+}: {
+  stage: AnyStage;
+  c: DrillCase;
+  settings: CubeSettings;
+}) {
+  const n = stageSize(stage);
+  const top = useMemo(() => pictureIsTop(stage), [stage]);
+  const state = useMemo(() => pictureState(stage, c), [stage, c]);
+  const mask = maskFor(n, stage.mask);
+  if (top)
+    return (
+      <span data-mini-picker-picture="top" className="block h-full w-full">
+        <TopPicture
+          n={n}
+          state={state}
+          colors={settings.colors}
+          mask={mask}
+          className="h-full w-full"
+        />
+      </span>
+    );
+  return (
+    <span data-mini-picker-picture="cube" className="block h-full w-full">
+      <CubePoster
+        n={n}
+        stickers={stickersFromState(n, state, mask)}
+        colors={settings.colors}
+        hidden={settings.hidden}
+        width={200}
+        height={200}
+        shadow={false}
+        className="h-full w-full"
+      />
+    </span>
+  );
+}
+
+/** 「모든 상황 섞어서」 그림: 그 단계 앞 상황 넷을 작게 모아 둔다 */
+function MixedPicture({
+  stage,
+  settings,
+}: {
+  stage: AnyStage;
+  settings: CubeSettings;
+}) {
+  return (
+    <span className="grid h-full w-full grid-cols-2 gap-0.5">
+      {stage.cases.slice(0, 4).map((c) => (
+        <span key={c.id} className="min-h-0 min-w-0">
+          <CasePicture stage={stage} c={c} settings={settings} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const cardAt = (grid: HTMLElement | null, i: number) =>
+  grid?.querySelector<HTMLButtonElement>(`[data-index="${i}"]`) ?? null;
+
+/** 격자의 열 수(첫 줄에 놓인 카드 수) */
+function columns(grid: HTMLElement | null): number {
+  const items = grid ? [...grid.children] : [];
+  const first = (items[0] as HTMLElement | undefined)?.offsetTop;
+  return Math.max(
+    1,
+    items.filter((el) => (el as HTMLElement).offsetTop === first).length,
+  );
+}
