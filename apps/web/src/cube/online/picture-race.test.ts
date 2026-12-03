@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { DelayNet, OffsetClock, runUntil } from "@/net/race/race-fixture";
 import type { Transport } from "@/net/transport";
+import { CENTER_SPLIT, groupSplits } from "../progress/splits";
 import { checkBotRun, planHere, sameAsBotSolve } from "./bot-racer";
 import {
   createCubeRaceGame,
@@ -22,6 +23,7 @@ import {
   scrambleSeed,
   stageLabel,
 } from "./race-game";
+import { splitCell, splitColumns, splitsFromLog } from "./race-stages";
 import {
   CubeRoom,
   type PictureScrambler,
@@ -434,5 +436,40 @@ describe("그림 판 컴퓨터", () => {
     expect(isSolved(3, end, { orientCenters: true })).toBe(true);
     expect(await sameAsBotSolve(3, s, auto, planHere, true)).toBe("2단계 해법");
     expect(await sameAsBotSolve(3, s, auto, planHere, false)).toBeNull();
+  });
+});
+
+describe("구간 기록 「센터 방향」", () => {
+  // 섞기: 윗면 센터 반 바퀴 + R. 풀이: R'(조각이 다 맞음, 1초) → 센터 공식(마지막 수 3초)
+  const startState = start(`${U_CENTER_HALF} R`);
+  const centerMoves = parseMoves(3, U_CENTER_HALF).length;
+  const log = [
+    { m: "R'", t: 1_000 },
+    ...U_CENTER_HALF.split(" ").map((m, i) => ({
+      m,
+      t: i === centerMoves - 1 ? 3_000 : 1_000 + i + 1,
+    })),
+  ];
+
+  it("그림 판은 조각이 다 맞은 윗층 뒤에 센터 방향까지 맞은 순간을 「센터 방향」 구간으로 더하고, 일반 판은 더하지 않는다", () => {
+    const picture = splitsFromLog(3, startState, log, true);
+    expect(picture.find((s) => s.id === "ll")?.ms).toBe(1_000);
+    expect(picture.find((s) => s.id === CENTER_SPLIT)?.ms).toBe(3_000);
+    expect(
+      splitsFromLog(3, startState, log).some((s) => s.id === CENTER_SPLIT),
+    ).toBe(false);
+    const groups = groupSplits(picture);
+    expect(groups.at(-1)?.label).toBe("센터 방향");
+    expect(groups.at(-1)?.lap).toBe(2_000);
+  });
+
+  it("결과 구간 표: 그림 판은 윗층과 마지막 「센터 방향」 칸에 시각이 있고, 일반 판은 다 맞춘 윗층 칸을 두지 않는다", () => {
+    const picture = splitsFromLog(3, startState, log, true);
+    const cols = splitColumns([groupSplits(picture)], true);
+    expect(cols.slice(-2)).toEqual(["ll", CENTER_SPLIT]);
+    expect(splitCell(picture, "ll", true)).toBe(1_000);
+    expect(splitCell(picture, CENTER_SPLIT, true)).toBe(3_000);
+    const normal = splitsFromLog(3, startState, log.slice(0, 1));
+    expect(splitColumns([groupSplits(normal)])).not.toContain("ll");
   });
 });

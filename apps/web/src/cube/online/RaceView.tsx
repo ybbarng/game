@@ -3,7 +3,6 @@
 import {
   type CubeMove,
   invertMove,
-  milestoneLabel,
   type StickerMask,
   solvedCube,
   stageMask,
@@ -34,7 +33,7 @@ import { ShapeGoal } from "../patterns/ShapeGoal";
 import { PictureMarkContext } from "../picture/context";
 import { PICTURE_MARK } from "../picture/current-mark";
 import { methodSplits } from "../progress/methods";
-import { groupSplits, type SplitGroup } from "../progress/splits";
+import { groupSplits, type SplitGroup, splitLabel } from "../progress/splits";
 import { formatMs, type Split } from "../records";
 import { effectiveRaceAlerts, useCubeSettings } from "../settings";
 import { INSPECTION_MS } from "../solve-session";
@@ -390,7 +389,10 @@ function CubeRaceView({
   const start = snap?.seed ? session?.startState() : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: 섞기가 바뀔 때만 새로 센다
   const tracker = useMemo(
-    () => (start && !shape ? new StageTracker(n, start) : null),
+    () =>
+      start && !shape
+        ? new StageTracker(n, start, !!room.game()?.picture)
+        : null,
     [syncKey, n, start !== undefined, !shape],
   );
   const stages = new Map<string, { splits: Split[]; groups: SplitGroup[] }>();
@@ -1333,7 +1335,12 @@ function ResultBox({
           })}
         </tbody>
       </table>
-      <RaceSplits room={room} ids={result.ranking} splitsOf={splitsOf} />
+      <RaceSplits
+        room={room}
+        ids={result.ranking}
+        splitsOf={splitsOf}
+        picture={round ? round.kind === "picture" : !!room.game()?.picture}
+      />
       <MatchBoard room={room} />
       {!local && <ResultDetails room={room} snap={snap} />}
       {actions && (
@@ -1462,18 +1469,24 @@ function RaceSplits({
   room,
   ids,
   splitsOf,
+  picture = false,
 }: {
   room: CubeRoom;
   ids: readonly string[];
   splitsOf: (id: string) => readonly Split[];
+  /** 그림 큐브 판: 윗층과 마지막 「센터 방향」 칸을 둔다 */
+  picture?: boolean;
 }) {
   const rows = ids.map((id) => ({ id, splits: splitsOf(id) }));
-  const columns = splitColumns(rows.map((r) => groupSplits(r.splits)));
+  const columns = splitColumns(
+    rows.map((r) => groupSplits(r.splits)),
+    picture,
+  );
   if (columns.length === 0) return null;
   const fastest = new Map<string, number>();
   for (const c of columns)
     for (const r of rows) {
-      const t = splitCell(r.splits, c);
+      const t = splitCell(r.splits, c, picture);
       if (t !== null && t < (fastest.get(c) ?? Number.POSITIVE_INFINITY))
         fastest.set(c, t);
     }
@@ -1488,7 +1501,7 @@ function RaceSplits({
                 key={c}
                 className="whitespace-nowrap pl-4 text-right font-normal"
               >
-                {milestoneLabel(c)}
+                {splitLabel(c)}
               </th>
             ))}
           </tr>
@@ -1500,7 +1513,7 @@ function RaceSplits({
                 {room.playerName(r.id)}
               </td>
               {columns.map((c) => {
-                const t = splitCell(r.splits, c);
+                const t = splitCell(r.splits, c, picture);
                 return (
                   <td
                     key={c}
