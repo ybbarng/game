@@ -12,11 +12,12 @@ public enum TierShowcase {
   /// 위쪽 큰 칸 한 변(pt, 사이트 `HERO_SIZE`)과 사다리 칸(사이트 `LADDER_SIZE`)
   public static let heroSize: Double = 280
   public static let ladderSize: Double = 112
-  /// 큰 칸 흔들기 그림 장 수(`CUBIE_SWAY_FRAMES`, 파일 `Emblems/sway/<티어>/NN.webp`)
+  /// 큰 칸 흔들기 그림 장 수(`CUBIE_SWAY_FRAMES`, 파일 `Emblems/sway/<티어>/NN.avif`)
   public static let heroFrames = 21
-  /// 메뉴 프로필 칸 흔들기 그림 장 수(`CUBIE_MENU_FRAMES`, 가로로 이어 붙인 `Emblems/sway/<티어>-menu.webp`)
+  /// 메뉴 프로필 칸 흔들기 그림 장 수(`CUBIE_MENU_FRAMES`, 가로로 이어 붙인 `Emblems/sway/<티어>-menu.avif`)
   public static let menuFrames = 13
-  /// 사다리 칸 그림(사이트 진열 칸 그림 `sprite/<티어>.webp`를 그대로 묶는다, `SPRITE_FRAMES`)
+  /// 사다리 칸 그림(사이트 진열 칸 그림 `sprite/<티어>.webp`와 같은 장을 AVIF 띠로 묶는다 `Emblems/ladder/<티어>.avif`,
+  /// `SPRITE_FRAMES`)
   public static let ladderFrames = 17
   /// 그림이 덮는 좌우 폭(라디안, 사이트 `SPRITE_AMP`·`SWAY_AMP`)
   public static let amp = 0.5
