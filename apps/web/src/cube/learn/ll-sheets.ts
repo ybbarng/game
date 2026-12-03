@@ -9,7 +9,6 @@ import {
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
-import { ro } from "@/lib/josa";
 import { COLL_PICKS, type CollPick, collGrip, collLook } from "./coll-picks";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
 import { zbllCatalog } from "./ll-cases";
@@ -21,8 +20,7 @@ import {
   llGroupsOf,
 } from "./ll-groups";
 import type { SheetName } from "./types";
-import { ZBLL_PICKS } from "./zbll-picks";
-import { tranRule } from "./zbll-recog";
+import { ZBLL_SYNC } from "./zbll-sync";
 
 export type LlSheetName = Exclude<
   Extract<SheetName, `ll-${string}`>,
@@ -77,39 +75,25 @@ function collShown(p: CollPick): LlShown {
 const COLL_SHOWN = COLL_PICKS.map(collShown);
 
 /**
- * ZBLL 경우를 표의 꼴로(docs/47 16-68): 그림은 COLL 강 쥔 모양(Tran 꼴 알아보는 글이 이 쥔 모양 기준이다)이고, 공식은 공식 앞
- * 윗면 돌리기 + 고른 공식 + 공식 뒤 윗면 돌리기(그림 그대로 쥐고 차례대로 치면 다 맞는다)
+ * ZBLL 경우의 표 꼴(`zbll-shown.ts`). 고른 공식 자료가 커서 ZBLL 열람 표·확인 화면을 열 때 `loadZbllShown`으로 불러온다
+ * (docs/47 16-68). 불러오기 전에는 ZBLL 경우가 없다(단위 시험은 `zbll-sync.ts` 별칭으로 바로 만든다)
  */
-function zbllShown(id: string): LlShown | undefined {
-  const p = ZBLL_PICKS[id];
-  const c = zbllCatalog().cases.find((x) => x.id === id);
-  if (!p || !c) return undefined;
-  const solve = [p.pre, p.alg, p.post].filter((m) => m !== "").join(" ");
-  const grip = p.pre
-    ? `알아본 뒤 ${ro(p.pre)} 윗면을 돌리고 공식을 쳐요.`
-    : "알아본 그대로 공식을 쳐요.";
-  return {
-    id,
-    picture: solve,
-    auf: "",
-    alg: solve,
-    chunks: [
-      ...(p.pre ? [{ moves: p.pre }] : []),
-      ...p.chunks.map((k) => ({ moves: k.moves })),
-      ...(p.post ? [{ moves: p.post }] : []),
-    ],
-    look: tranRule(c.held).say,
-    grip: p.post ? `${grip} 끝나면 ${ro(p.post)} 윗면을 맞춰요.` : grip,
-  };
-}
-const zbllShownCache = new Map<string, LlShown | undefined>();
+let zbllShownFn: ((id: string) => LlShown | undefined) | null =
+  ZBLL_SYNC?.shown ?? null;
 
-/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL). 없으면 undefined */
+/** ZBLL 경우의 표 꼴을 불러왔나 */
+export const zbllShownReady = (): boolean => zbllShownFn !== null;
+
+/** ZBLL 경우의 표 꼴을 불러온다(ZBLL 열람 표·확인 화면을 열 때) */
+export async function loadZbllShown(): Promise<void> {
+  if (zbllShownFn) return;
+  const m = await import("./zbll-shown");
+  zbllShownFn = m.zbllShown;
+}
+
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL). 없으면 undefined(ZBLL은 불러오기 전에도) */
 export function llShownById(id: string): LlShown | undefined {
-  if (id.startsWith("zbll-")) {
-    if (!zbllShownCache.has(id)) zbllShownCache.set(id, zbllShown(id));
-    return zbllShownCache.get(id);
-  }
+  if (id.startsWith("zbll-")) return zbllShownFn?.(id);
   return (
     LL_CASES.find((x) => x.id === id) ?? COLL_SHOWN.find((x) => x.id === id)
   );

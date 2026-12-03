@@ -22,9 +22,9 @@
     "usesBD": 0,
     "usesWideFU": 0,
     "seconds": {
-      "combos": 1.357,
-      "wrapped": 7.1,
-      "total": 10
+      "combos": 0.25,
+      "wrapped": 1.2,
+      "total": 2
     }
   },
   "cases": {

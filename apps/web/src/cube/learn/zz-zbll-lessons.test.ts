@@ -7,12 +7,15 @@ import {
   ZBLL_INTRO,
   ZBLL_LESSON_GROUPS,
   ZZ_ZBLL_LESSONS,
+  zbllLessonId,
+} from "./lessons-zz-zbll";
+import {
   zbllCase,
   zbllHeldSetup,
-  zbllLessonId,
+  zbllLessonSteps,
   zbllPick,
   zbllPlan,
-} from "./lessons-zz-zbll";
+} from "./lessons-zz-zbll-steps";
 import { zbllCatalog } from "./ll-cases";
 import { llGroup } from "./ll-groups";
 import { llCase, llShownState } from "./ll-sheets";
@@ -116,21 +119,41 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       }
   });
 
-  it("알아보는 쪽 문제의 답은 쥔 모양 그림의 경우이고, 보기는 묶음 경우 전부다", () => {
+  it("알아보는 쪽: 표는 묶음 경우마다 같은 색·맞은편 색 엣지 블럭 자리이고, 문제 보기는 답과 헷갈리기 쉬운 것 셋(같은 색이나 맞은편 색 자리가 답과 같음), 답은 쥔 모양 그림의 경우다", () => {
+    const SIDE = { f: "앞", r: "오른쪽", b: "뒤", l: "왼쪽" } as const;
     for (const key of ZBLL_LESSON_GROUPS) {
       const l = ZZ_ZBLL_LESSONS.find((x) => x.id === zbllLessonId(key));
-      const spot = l?.steps[1];
-      const quiz = spot?.quiz;
-      const choices = quiz?.choices ?? [];
-      expect(choices, key).toEqual(
-        llGroup(key)?.caseIds.map((id) => zbllCase(id).name),
+      const spot = l?.steps[1] as LessonStep;
+      const ids = llGroup(key)?.caseIds ?? [];
+      expect(spot.table?.rows, key).toEqual(
+        ids.map((id) => {
+          const r = tranRule(zbllCase(id).held);
+          return [zbllCase(id).name, SIDE[r.same], SIDE[r.opp]];
+        }),
       );
-      const answerName = choices[quiz?.answer ?? -1];
-      const answerId = llGroup(key)?.caseIds.find(
-        (id) => zbllCase(id).name === answerName,
+      const choices = spot.quiz?.choices ?? [];
+      expect(choices, key).toHaveLength(4);
+      const idOf = (name: string) =>
+        ids.find((id) => zbllCase(id).name === name) as string;
+      const answerId = idOf(choices[spot.quiz?.answer ?? -1] as string);
+      expect(setupAlg(spot), key).toBe(zbllHeldSetup(answerId));
+      const a = tranRule(zbllCase(answerId).held);
+      for (const name of choices) {
+        const r = tranRule(zbllCase(idOf(name)).held);
+        expect(r.same === a.same || r.opp === a.opp, `${key} ${name}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("해법 화면이 쓰는 해 보기 수는 만든 쪽의 해 보기 수와 같고, 사이트가 강을 열 때 불러오는 쪽(load)도 같은 쪽이다", async () => {
+    for (const l of ZZ_ZBLL_LESSONS) {
+      expect(l.tries, l.id).toBe(
+        l.steps.filter((s) => s.kind === "try").length,
       );
-      expect(setupAlg(spot as LessonStep), key).toBe(
-        zbllHeldSetup(answerId as string),
+      expect((await l.load?.())?.length, l.id).toBe(
+        zbllLessonSteps(l.id).length,
       );
     }
   });

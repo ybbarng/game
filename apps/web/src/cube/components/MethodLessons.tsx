@@ -43,7 +43,8 @@ export function LessonRow({
   const { course, lesson: l } = found;
   const i = course.lessons.findIndex((x) => x.id === id);
   const p = progress.lessons[id];
-  const tries = l.steps.filter((s) => s.kind === "try").length;
+  // 쪽을 나중에 불러오는 강(ZBLL 강)은 자료에 적어 둔 해 보기 수
+  const tries = l.tries ?? l.steps.filter((s) => s.kind === "try").length;
   return (
     <li>
       <a

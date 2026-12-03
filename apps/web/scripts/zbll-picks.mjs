@@ -402,6 +402,18 @@ const stats = {
   },
 };
 process.stderr.write(`${JSON.stringify(stats, null, 2)}\n`);
+// 공식 훈련·해법 화면이 처음부터 쓰는 작은 자료(경우마다 [고른 공식, 갈래]). 나머지(덩어리·근거)는 강·열람 표를 열 때만
+// zbll-picks.json을 불러온다(docs/47 16-68)
+const slim = path.join(LEARN, "zbll-algs.json");
+fs.writeFileSync(
+  slim,
+  `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([id, v]) => [id, [v.alg, v.kind]])))}\n`,
+);
+execFileSync(
+  path.join(HERE, "../../../node_modules/.bin/biome"),
+  ["format", "--write", slim],
+  { stdio: "inherit" },
+);
 const file = path.join(LEARN, "zbll-picks.json");
 fs.writeFileSync(
   file,

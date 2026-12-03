@@ -426,11 +426,12 @@ test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 �
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);
   await shot(page, "zbll-sheet-t2", info.project.name);
 
-  // 알아보는 쪽(둘째 쪽): 경우마다 Tran 꼴 한 줄
+  // 알아보는 쪽(둘째 쪽): 경우마다 같은 색·맞은편 색 엣지 블럭 자리를 표로, 문제 보기는 넷, 큐브 그림이 보인다
   await goStep(page, 1);
-  const body = page.locator("[data-step-body]");
-  await expect(body).toContainText("T 모양 2 + 엣지 맞음: 같은 색은");
-  await expect(body).toContainText("T 모양 2 + Ub퍼뮤(왼쪽): 같은 색은");
+  const rows = page.locator("[data-step-table] [data-step-table-row]");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.first()).toContainText("T 모양 2 + 엣지 맞음");
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
   await shot(page, "zbll-spot-t2", info.project.name);
 
   const pages = page.locator("[data-lesson-pages] li");

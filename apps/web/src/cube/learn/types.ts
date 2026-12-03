@@ -331,6 +331,11 @@ export interface LessonStep {
    * 수 앞에 「맞출 조각」(이 조각에 고리) → 「들어갈 자리」(`focus`에 고리) 두 칸을 먼저 보인다. 기준이 자리인 쪽만
    */
   pick?: readonly string[];
+  /** 쪽 글 아래 표(경우마다 같은 꼴의 줄을 표로 늘어놓을 때, ZBLL 알아보는 쪽) */
+  table?: {
+    head: readonly string[];
+    rows: readonly (readonly string[])[];
+  };
 }
 
 /** 공식의 덩어리 하나: 수와 그 수가 하는 일(해요체 한두 문장) */
@@ -516,6 +521,13 @@ export interface Lesson {
    * 걸음 아래 접고 펴는 묶음 하나로 보인다
    */
   section?: string;
+  /**
+   * 쪽을 나중에 불러오는 강(ZBLL 강, 고른 공식 자료가 커서 강을 열 때만 받는다, docs/47 16-68). 있으면 사이트에서는 `steps`가
+   * 비어 있고 강 화면이 이것으로 쪽을 받는다. 단위 시험은 같은 쪽을 바로 만든다(`zbll-sync.ts`)
+   */
+  load?: () => Promise<LessonStep[]>;
+  /** `load` 강의 해 보기 쪽 수(해법 화면 「해보기 0/n」) */
+  tries?: number;
 }
 
 /** 과정의 큰 단계 하나(단계 지도 띠의 칸, stage-map.ts) */
