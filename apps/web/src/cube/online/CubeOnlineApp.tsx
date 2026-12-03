@@ -483,8 +483,10 @@ function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
                     value={c.value}
                     className="bg-neutral-800"
                   >
-                    {/* 공식 연습 대결은 맞추기 시간이 아니라 단계 이름만 */}
-                    {s.practice ? c.label : `${c.label} · ${c.time}`}
+                    {/* 공식 연습 대결은 맞추기 시간이 아니라 단계 이름만. 그림 큐브도 이름만(시간은 일반 큐브 평균) */}
+                    {s.practice || room.kind() === "picture"
+                      ? c.label
+                      : `${c.label} · ${c.time}`}
                   </option>
                 ))}
               </select>

@@ -236,7 +236,8 @@ export function CubeVsApp() {
               average={practiceOn ? averages?.["3"] : myAverage}
               value={level}
               onChange={setLevel}
-              times={!practiceOn}
+              // 단계별 평균 시간은 일반 큐브 것이라 그림 큐브(센터 공식까지 1.2~1.5배)에서는 보이지 않는다
+              times={!practiceOn && !picture}
             />
             <label className="flex items-center justify-between text-sm">
               컴퓨터 수
