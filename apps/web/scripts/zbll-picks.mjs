@@ -328,6 +328,16 @@ for (const fam of families) {
         best = { ...p, cost, c };
     }
   }
+  // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).
+  // 거울로 옮기면 R이 L이 되어 점수가 나빠지는 무리는 그대로 둔다
+  for (const c of fam) {
+    if (c === best.c) break;
+    const alg = relation(best.c, c).alg(best.alg);
+    if (C.memoCost(alg, optOf(c.id)) <= best.cost) {
+      best = { ...best, alg, c };
+      break;
+    }
+  }
   const anchor = best.c;
   const pre = preOf(anchor.held, L.llOfAlg(best.alg));
   if (pre < 0)
@@ -404,10 +414,17 @@ const stats = {
 process.stderr.write(`${JSON.stringify(stats, null, 2)}\n`);
 // 공식 훈련·해법 화면이 처음부터 쓰는 작은 자료(경우마다 [고른 공식, 갈래]). 나머지(덩어리·근거)는 강·열람 표를 열 때만
 // zbll-picks.json을 불러온다(docs/47 16-68)
+// 작은 자료의 갈래는 강에서 보이는 갈래다: 원 공식이 배우는 차례에서 뒤에 나오는 짝(거울로 옮기면 왼손 공식이 되어 남긴
+// 네 무리)은 강에서 새 공식으로 가르치니 「new」로 적는다(강 요약의 갈래 수가 시연과 맞게)
+const learnAt = new Map(cases.map((c, i) => [c.id, i]));
+const shownKind = (id, v) =>
+  v.kind === "pair" && learnAt.get(v.from[0]) > learnAt.get(id)
+    ? "new"
+    : v.kind;
 const slim = path.join(LEARN, "zbll-algs.json");
 fs.writeFileSync(
   slim,
-  `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([id, v]) => [id, [v.alg, v.kind]])))}\n`,
+  `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([id, v]) => [id, [v.alg, shownKind(id, v)]])))}\n`,
 );
 execFileSync(
   path.join(HERE, "../../../node_modules/.bin/biome"),
