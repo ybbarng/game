@@ -77,13 +77,13 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   },
   "2look-pll-ua": {
     name: "Ua퍼뮤",
-    look: "위 층 엣지 블럭 셋이 돌았고, 다 맞은 옆면을 뒤에 두면 앞 엣지 블럭의 제자리가 오른쪽이에요.",
-    grip: U_GRIP,
+    look: "위 층 엣지 블럭 셋이 돌았어요.",
+    grip: `${U_GRIP} 앞 엣지 블럭의 제자리가 오른쪽이면 Ua퍼뮤예요.`,
   },
   "2look-pll-ub": {
     name: "Ub퍼뮤",
-    look: "위 층 엣지 블럭 셋이 돌았고, 다 맞은 옆면을 뒤에 두면 앞 엣지 블럭의 제자리가 왼쪽이에요.",
-    grip: U_GRIP,
+    look: "위 층 엣지 블럭 셋이 돌았어요.",
+    grip: `${U_GRIP} 앞 엣지 블럭의 제자리가 왼쪽이면 Ub퍼뮤예요.`,
   },
   "2look-pll-h": {
     name: "H퍼뮤",
