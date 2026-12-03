@@ -19,6 +19,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 
 import type { RaceSession } from "@/net/race/race-session";
 import { patternById } from "../patterns/data";
+import { centerFixAlgorithm } from "../picture/computer";
 import { isItemText, parseItemText, undoMoves } from "./items";
 import { BOT_NO_PLAN, type CubeAct } from "./race-game";
 
@@ -62,11 +63,32 @@ export type PlanFn = (
   seed: number,
   /** 모양 만들기(docs/47 9-10): 목표 모양 공식. 없으면 맞추기 */
   shape?: string,
+  /** 그림 큐브(docs/47 16-66): 끝에 「센터 방향」 단계를 붙여 센터까지 맞춘다 */
+  picture?: boolean,
 ) => BotPlan | Promise<BotPlan>;
 
-/** 같은 스레드에서 바로(시험·워커를 못 쓸 때) */
-export const planHere: PlanFn = (level, n, start, seed, shape) =>
-  botPlan(level, n, start, seed, shape === undefined ? {} : { shape });
+/** 같은 스레드에서 바로(시험·워커를 못 쓸 때). 그림 큐브 센터 공식은 워커 일(`jobs.ts`)과 같은 `centerFixAlgorithm` */
+export const planHere: PlanFn = (level, n, start, seed, shape, picture) =>
+  botPlan(level, n, start, seed, {
+    ...(shape === undefined ? {} : { shape }),
+    ...(picture ? { centerFix: centerFixAlgorithm } : {}),
+  });
+
+/** 계획 하나 부르기(모양·그림을 실을 때만 실어 옛 시험 가짜 계획 함수의 인자 수를 바꾸지 않는다) */
+function callPlan(
+  plan: PlanFn,
+  level: string,
+  n: number,
+  start: PuzzleState,
+  seed: number,
+  shape: string | undefined,
+  picture: boolean,
+): BotPlan | Promise<BotPlan> {
+  if (picture) return plan(level, n, start, seed, shape, true);
+  return shape === undefined
+    ? plan(level, n, start, seed)
+    : plan(level, n, start, seed, shape);
+}
 
 /** 모양 아이디 → 컴퓨터가 둘 공식. 모르는 모양이면 RangeError(그 컴퓨터는 그 판 기권) */
 export function shapeAlg(id: string): string {
@@ -84,6 +106,8 @@ export interface AttachBotInit {
   clock: Clock;
   /** 모양 만들기 판의 목표 모양 아이디(`patterns/data.ts`) */
   shape?: string;
+  /** 그림 큐브 판(센터 방향까지 맞춘다) */
+  picture?: boolean;
   plan?: PlanFn;
   /** 그 시도의 계획을 받았다(화면 표시·시험용) */
   onPlanned?: (attempt: number) => void;
@@ -218,16 +242,15 @@ export function attachBot(init: AttachBotInit): BotHandle {
       };
       let made: BotPlan | Promise<BotPlan>;
       try {
-        made =
-          init.shape === undefined
-            ? planOf(level, n, start, botSeed(snap.seed, id))
-            : planOf(
-                level,
-                n,
-                start,
-                botSeed(snap.seed, id),
-                shapeAlg(init.shape),
-              );
+        made = callPlan(
+          planOf,
+          level,
+          n,
+          start,
+          botSeed(snap.seed, id),
+          init.shape === undefined ? undefined : shapeAlg(init.shape),
+          !!init.picture,
+        );
       } catch {
         fail();
         return;
@@ -267,13 +290,17 @@ export function attachBot(init: AttachBotInit): BotHandle {
 
 /**
  * 이 기기가 그 컴퓨터의 계획을 다시 계산해 맞춰 볼 수 있나(docs/47 10-2). 모르는 계획 표 버전(「9:pro」 등)이면 못 한다.
- * 옛 단계 글은 모양 만들기 계획이 없어 모양 판에서도 못 한다(새 방장은 옛 글을 만들지 않는다).
+ * 옛 단계 글은 모양 만들기·그림 큐브 계획이 없어 그 판에서도 못 한다(새 방장은 옛 글을 만들지 않는다).
  * 못 하는 컴퓨터는 아무 시각에나 끝냈다고 해도 가려낼 수 없으므로 이 기기에서는 순위·승자·점수에서 뺀다(`excludeUnverified`)
  */
-export function botVerifiable(level: string, shape: boolean): boolean {
+export function botVerifiable(
+  level: string,
+  /** 모양 만들기 또는 그림 큐브 판 */
+  special: boolean,
+): boolean {
   const skill = readBotSkill(level);
   if (!skill) return false;
-  return !(shape && skill.kind === "legacy");
+  return !(special && skill.kind === "legacy");
 }
 
 /** 계획을 맞춰 보지 못해 순위에서 뺀 컴퓨터에 붙이는 글(결과 상자) */
@@ -301,12 +328,20 @@ export async function checkBotRun(
   stopped = false,
   /** 모양 만들기 판의 목표 모양 아이디 */
   shape?: string,
+  /** 그림 큐브 판: 센터 방향까지 맞추는 계획으로 다시 계산한다 */
+  picture = false,
 ): Promise<boolean | null> {
-  if (!botVerifiable(level, shape !== undefined)) return null;
+  if (!botVerifiable(level, shape !== undefined || picture)) return null;
   const seed = botSeed(raceSeed, botId);
-  const made = await (shape === undefined
-    ? plan(level, n, start, seed)
-    : plan(level, n, start, seed, shapeAlg(shape)));
+  const made = await callPlan(
+    plan,
+    level,
+    n,
+    start,
+    seed,
+    shape === undefined ? undefined : shapeAlg(shape),
+    picture,
+  );
   if (log.some((x) => isItemText(x.m)))
     return checkItemBotRun(n, made, log, stopped);
   const expected = made.moves
@@ -416,6 +451,8 @@ export async function sameAsBotSolve(
   start: PuzzleState,
   log: readonly { m: string }[],
   plan: PlanFn = planHere,
+  /** 그림 큐브 판: 센터 방향 단계까지 붙인 풀이와 견준다 */
+  picture = false,
 ): Promise<string | null> {
   if (!botSupports(n)) return null;
   const mine = turnsOnly(
@@ -426,7 +463,7 @@ export async function sameAsBotSolve(
   for (const { bot, label } of sameCandidates(n)) {
     let made: BotPlan;
     try {
-      made = await plan(bot, n, start, 0);
+      made = await callPlan(plan, bot, n, start, 0, undefined, picture);
     } catch {
       continue;
     }
