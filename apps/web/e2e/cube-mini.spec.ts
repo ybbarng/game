@@ -1913,6 +1913,16 @@ test(
         .last(),
     ).toHaveAttribute("data-mini-picker-picture", "cube");
     await shot(page, "mini-picker-f2l", info.project.name);
+    // ZZ(COLL·EPLL) COLL: 42경우와 섞어서 카드, 코너 블럭만 보이는 가리기라 윗면 평면도(docs/47 16-60)
+    await picker.locator('[data-mini-picker-stage="zzc-coll"]').click();
+    const coll = picker.locator('[data-mini-picker-grid="zzc-coll"]');
+    await expect(coll.locator("[data-mini-picker-card]")).toHaveCount(43);
+    await expect(
+      coll.locator(
+        '[data-mini-picker-card="coll-s1"] [data-mini-picker-picture]',
+      ),
+    ).toHaveAttribute("data-mini-picker-picture", "top");
+    await shot(page, "mini-picker-coll", info.project.name);
   },
 );
 
