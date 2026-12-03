@@ -46,6 +46,11 @@ struct PictureCubeTests {
     #expect(n["kind"] == nil)
   }
 
+  @Test func 그림_기록_요약에는_티어를_정하는_최고_5판_평균이_없다() {
+    #expect(RecordsSheet.summaryLabels(kind: .normal) == RecordsSheet.summaryLabels)
+    #expect(RecordsSheet.summaryLabels(kind: .picture) == ["최고", "평균", "최근 5판 평균", "최근 12판 평균"])
+  }
+
   @Test func 메뉴의_큐브_종류는_고를_수_있을_때만_큐브_크기_바로_아래에() {
     let with = MenuLayout.main(
       forWindow: true, hotKeyOK: true, pendingUpdate: false, updaterAvailable: false, practiceAvailable: false,

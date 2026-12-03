@@ -276,12 +276,24 @@ function RecordsPage() {
       window.removeEventListener("storage", reload);
     };
   }, [n]);
+  const [kind, setKind] = useState<CubeKind>("normal");
   return (
     <main className="fixed inset-0 flex flex-col bg-neutral-950 text-white">
-      <MiniTiers version={records} n={n} onSize={setN} />
+      <MiniTiers
+        version={records}
+        n={n}
+        onSize={setN}
+        picture={kind === "picture"}
+      />
       <div className="relative flex-1">
         {/* 앱(Cubie)이 여는 기록 창이라 다시 보기도 마우스 둘러보기 없이 */}
-        <RecordsPanel n={n} records={records} onSize={setN} orbit={false} />
+        <RecordsPanel
+          n={n}
+          records={records}
+          onSize={setN}
+          onKind={setKind}
+          orbit={false}
+        />
       </div>
     </main>
   );
@@ -318,10 +330,13 @@ function MiniTiers({
   version,
   n,
   onSize,
+  picture = false,
 }: {
   version: unknown;
   n: number;
   onSize: (n: number) => void;
+  /** 기록 칸이 그림 기록을 보는 중: 고른 크기의 구간 막대·다음 판 목표를 두지 않는다(docs/55 4-1) */
+  picture?: boolean;
 }) {
   const [tiers, setTiers] = useState<(MyTier | null)[]>([]);
   const [goal, setGoal] = useState<NextSolve | null>(null);
@@ -390,12 +405,13 @@ function MiniTiers({
           );
         })}
       </ul>
-      {(() => {
-        // 고른 크기의 구간 안 자리(docs/47 14-9). 5판 평균이 없으면 없다(칸의 「5판 뒤에」)
-        const t = tiers[(MINI_SIZES as readonly number[]).indexOf(n)] ?? null;
-        return t ? <TierBandBar n={n} ms={t.ao5} className="mt-1" /> : null;
-      })()}
-      {goal && (
+      {!picture &&
+        (() => {
+          // 고른 크기의 구간 안 자리(docs/47 14-9). 5판 평균이 없으면 없다(칸의 「5판 뒤에」)
+          const t = tiers[(MINI_SIZES as readonly number[]).indexOf(n)] ?? null;
+          return t ? <TierBandBar n={n} ms={t.ao5} className="mt-1" /> : null;
+        })()}
+      {!picture && goal && (
         <p data-mini-next-solve={goal.kind} className="break-keep">
           <NoBreakTimes text={nextSolveText(goal)} />
         </p>
@@ -2227,28 +2243,48 @@ function RecordsPanel({
   onSize,
   onClose,
   orbit = true,
+  onKind,
 }: {
   n: number;
   records: readonly MiniRecord[];
   onSize: (n: number) => void;
+  /** 보이는 종류가 바뀌었다(기록 창 위 티어 칸이 구간 막대를 숨긴다) */
+  onKind?: (kind: CubeKind) => void;
   /** 없으면 닫기 단추가 없다(앱의 기록 창은 창을 닫는다) */
   onClose?: () => void;
   /** 다시 보기에서 마우스로 끌어 둘러보기(Cubie에서는 끈다) */
   orbit?: boolean;
 }) {
-  const sum = summarize(records);
+  /**
+   * 종류(docs/47 16-64): 3×3이면 크기 단추 아래 칩 둘. 그림을 고르면 「3-picture」 기록(최근 판·최고)을 보이고 최고 5판
+   * 평균(티어를 정하는 값)은 두지 않는다(docs/55 4-1). 처음에는 큐브 창이 기억한 종류로 연다. Cubie 기록 창과 같다
+   */
+  const [chosenKind, setKind] = useState<CubeKind>(
+    () => loadMiniPrefs().kind ?? "normal",
+  );
+  const kind = kindFor(n, chosenKind);
+  useEffect(() => onKind?.(kind), [kind, onKind]);
+  // 그림 기록은 부모가 들고 있지 않아 이 칸이 읽는다(부모가 기록을 다시 읽으면 함께)
+  const shown = useMemo(
+    () =>
+      kind === "picture" ? loadMiniRecords(n, undefined, "picture") : records,
+    [kind, n, records],
+  );
+  const sum = summarize(shown);
   // 티어를 정한 5판(최고 5판 평균): 요약에 값과 번호, 기록 줄에 그 5판과 빠진 두 판. 기록이 바뀌면 남겨 둔 최고 5판도 다시 읽는다
   const best5 = useMemo(
-    () => bestFiveView(records, loadMiniBestFive(n)),
-    [records, n],
+    () =>
+      kind === "picture" ? null : bestFiveView(records, loadMiniBestFive(n)),
+    [records, n, kind],
   );
   const [watching, setWatching] = useState<MiniRecord | null>(null);
-  // 크기를 바꾸면 보던 판을 닫는다
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 크기가 바뀔 때만
-  useEffect(() => setWatching(null), [n]);
+  // 크기·종류를 바꾸면 보던 판을 닫는다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 크기·종류가 바뀔 때만
+  useEffect(() => setWatching(null), [n, kind]);
   return (
     <section
       data-mini-records={n}
+      data-mini-records-kind={kind}
       className="absolute inset-0 z-20 flex flex-col gap-1.5 overflow-hidden bg-neutral-950/95 p-2 text-xs"
     >
       <div className="flex items-center gap-1">
@@ -2281,6 +2317,25 @@ function RecordsPanel({
           </button>
         )}
       </div>
+      {kindsFor(n).length > 1 && (
+        <div className="flex gap-0.5" data-mini-records-kinds>
+          {kindsFor(n).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === kind}
+              data-mini-records-kind-option={k}
+              onClick={() => setKind(k)}
+              className={cn(
+                "rounded px-1.5",
+                k === kind ? "bg-white/20" : "text-white/60 hover:bg-white/10",
+              )}
+            >
+              {KIND_LABELS[k]}
+            </button>
+          ))}
+        </div>
+      )}
       <dl
         data-mini-summary
         className="grid grid-cols-2 gap-x-2 rounded bg-white/5 p-1.5 tabular-nums"
@@ -2293,10 +2348,14 @@ function RecordsPanel({
         <dd>{formatMs(sum.ao5)}</dd>
         <dt className="text-white/60">{RECENT12_LABEL}</dt>
         <dd>{formatMs(sum.ao12)}</dd>
-        <dt className="text-amber-200/80">{BEST5_LABEL}</dt>
-        <dd data-mini-best5>
-          {best5 ? `${formatMs(best5.ms)} · ${rangeText(best5)}` : "-"}
-        </dd>
+        {kind === "normal" && (
+          <>
+            <dt className="text-amber-200/80">{BEST5_LABEL}</dt>
+            <dd data-mini-best5>
+              {best5 ? `${formatMs(best5.ms)} · ${rangeText(best5)}` : "-"}
+            </dd>
+          </>
+        )}
       </dl>
       {/* 다시 보는 동안은 큐브·거울이 남은 높이의 3/4, 기록 목록이 1/4(목록은 그 안에서 굴린다) */}
       {watching && (
@@ -2307,11 +2366,11 @@ function RecordsPanel({
           orbit={orbit}
         />
       )}
-      {records.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-white/60">아직 기록이 없어요.</p>
       ) : (
         <ol className="min-h-12 flex-1 overflow-y-auto tabular-nums">
-          {records.map((r) => {
+          {shown.map((r) => {
             const mark =
               r.no === undefined ? undefined : best5?.marks.get(r.no);
             const out = mark === "fast" || mark === "slow";
@@ -2488,6 +2547,8 @@ function ReplayBox({
         });
         // 장면이 늦게 떴으면 그동안 둔 수까지 반영한 상태에서
         view.setStickers(stickersFromState(n, stateRef.current, null));
+        // 그림 큐브 판은 센터 블럭 화살표도(docs/47 16-64)
+        view.setPicture(pictureMarkFor(record.kind ?? "normal"));
         viewRef.current = view;
         view.resize(canvas.clientWidth, canvas.clientHeight);
         setReady(true);
@@ -2499,7 +2560,7 @@ function ReplayBox({
       viewRef.current?.dispose();
       viewRef.current = null;
     };
-  }, [n, quality, orbit]);
+  }, [n, quality, orbit, record.kind]);
 
   useEffect(() => {
     viewRef.current?.setOptions({

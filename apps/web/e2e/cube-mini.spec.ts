@@ -298,6 +298,22 @@ test("그림 큐브(docs/47 16-64): 3×3에서 종류 칩으로 고르고 기억
   expect(book.records["3"]).toBeUndefined();
   expect(book.best5).toEqual({});
 
+  // 기록 칸: 3×3이면 종류 칩, 처음은 큐브가 기억한 그림. 그림은 「3-picture」 한 판, 최고 5판 평균 줄이 없다
+  await fromApp(page, { type: "records", open: true });
+  const panel = page.locator("[data-mini-records='3']");
+  await expect(panel).toHaveAttribute("data-mini-records-kind", "picture");
+  await expect(panel.locator("[data-mini-records-kinds] button")).toHaveText([
+    "일반",
+    "그림",
+  ]);
+  await expect(panel.locator("[data-mini-record]")).toHaveCount(1);
+  await expect(panel.locator("[data-mini-best5]")).toHaveCount(0);
+  await panel.locator("[data-mini-records-kind-option='normal']").click();
+  await expect(panel).toHaveAttribute("data-mini-records-kind", "normal");
+  await expect(panel.locator("[data-mini-record]")).toHaveCount(0);
+  await expect(panel.locator("[data-mini-best5]")).toHaveCount(1);
+  await fromApp(page, { type: "records", open: false });
+
   // 다른 크기는 일반으로 열고 칩이 없다. 3×3으로 돌아오면 다시 그림(기억한 값은 그대로)
   await page.locator("[data-mini-size='4']").click();
   await expect(main).toHaveAttribute("data-mini-kind", "normal");

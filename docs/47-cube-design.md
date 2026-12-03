@@ -3346,7 +3346,9 @@ docs/55 7절 「남은 것」 가운데 큐브 창(웹·네이티브 함께, sta
 
 **섞기·판정은 코어.** cubie-native 한 판(`game.rs`)이 그림이면 `scramble_picture_333`(사이트 `scramblePicture333`과 같은 글, 공통 자료 `picture.json`)으로 섞고 맞춤을 센터 방향까지 본다(`is_solved_with`). 코어 한 판 세션 `SolveSession.picture`가 기록을 낼지 정한다(사이트 `SolveSession` `picture`). C ABI `cubie_game_set_picture`·`cubie_game_picture`. 사이트 미니는 워커 `pictureScrambleInWorker`와 `SolveSession({ picture })`. 앱 메시지 섞기에 `seed`를 실을 수 있게 했다(같은 씨앗이면 코어와 같은 섞기, 비교 그림·화면 시험).
 
-**기록.** 그림 판은 기록 책의 「3-picture」 목록에 `kind: "picture"`로 쌓고(사이트 `miniRecordKey`, 앱 `CubeKind.recordKey`, 혼자 맞추기 `solo-3-picture`와 같은 꼴) 최고 5판(티어)에는 넣지 않는다(docs/55 4-1). 축하의 「최고보다 빠름」은 그림 기록끼리 견준다. 기록 창·티어표는 일반 기록만 보인다(남은 것).
+**기록.** 그림 판은 기록 책의 「3-picture」 목록에 `kind: "picture"`로 쌓고(사이트 `miniRecordKey`, 앱 `CubeKind.recordKey`, 혼자 맞추기 `solo-3-picture`와 같은 꼴) 최고 5판(티어)에는 넣지 않는다(docs/55 4-1). 축하의 「최고보다 빠름」은 그림 기록끼리 견준다.
+
+**그림 기록 볼 곳(2026-12-03 HQ).** Cubie 기록 창과 사이트 미니 기록 칸(창 안 겹칸·`?view=records`)에서 3×3이면 크기 단추 아래 종류 칩 둘(일반·그림, 여럿 중 하나 고르기라 칩, 사이트 `data-mini-records-kinds`·`data-mini-records-kind-option`, 칸 표시 `data-mini-records-kind`). 처음에는 큐브 창이 기억한 종류로 연다. 그림을 고르면 「3-picture」 기록(최고·평균·최근 5판 평균·최근 12판 평균과 판마다 줄)을 보이고, 티어를 정하는 「최고 5판 평균」 줄·최고 5판 표시·고른 크기의 구간 막대·다음 판 목표는 두지 않는다(docs/55 4-1, 앱 `RecordsSheet.summaryLabels(kind:)`). 위쪽 크기별 티어 칸은 모든 크기의 일반 기록 티어라 그대로다. 그림 판 다시 보기는 화살표도 그린다. 비교 그림 `window-compare.mjs`의 `records-picture`·`records-picture-replay` → `docs/cubie-native/compare-windows-records-picture.webp`(`WINDOW_COMPARE_ONLY=records-picture`, 이 맥은 `WINDOW_COMPARE_BROWSER=chrome`으로 사이트를 찍었다). 티어표 창은 일반 기록만이다.
 
 **무늬 그리기.** 무늬 방향은 코어 `picture::picture_up`(면 방향 + 스티커 twist → 세계 방향, 사이트 `picture/geometry.ts` `pictureUp`과 공통 자료 `picture.json` 「up」 스물넷으로 견줌)이 정하고, 앱은 C ABI `cubie_game_shown_picture_ups`로 화면 상태의 자리마다 받는다. 앱 `CACubeView`는 그림이면 센터 블럭 스티커 층(큐브와 거울 판 셋 모두)에 화살표 층(`CAShapeLayer`, 사이트 `arrow.ts`와 같은 경로·색)을 얹고, 층의 위를 그 방향으로 돌릴 각을 `CubeGeometry.pictureAngle`(스티커 층의 두 축 = 조각 면 행렬의 첫째·둘째 열)로 구한다. 거울 판의 스티커는 같은 층을 판 평면으로 누른 것이라 같은 각이면 사이트 `mirrorPictureAxes`처럼 거울상으로 놓인다. 칸 색과 달리 센터 색은 바뀌지 않으므로 무늬 각은 칠할 때마다 따로 고친다(바뀐 것만). 수를 돌리는 동안 무늬는 스티커와 함께 돈다. 사이트 미니는 3D 장면 `setPicture`(16-62)를 맞추는 판에만 건다. CSS 3D 장면(실험 주소 `?render=css`)은 무늬를 그리지 않는다.
 
@@ -3358,7 +3360,7 @@ docs/55 7절 「남은 것」 가운데 큐브 창(웹·네이티브 함께, sta
 
 **시험.** 코어 `picture.rs` 「picture_session_ends_only_when_centers_are_oriented_too」·「picture_up_turns_counter_clockwise_like_the_site」, `tests/fixtures.rs` 「그림 큐브」(무늬 위 스물넷), cubie-native `game.rs` 「picture_cube_scrambles_with_center_turns_and_ends_only_with_centers」·「picture_kind_only_turns_on_for_3x3」, `ffi_game.rs` 「picture_ups_follow_the_shown_center_twist」, 머리 파일 검사 `header_abi`(`int8_t`). 앱 `PictureCubeTests`(종류·기억·「3-picture」 목록과 최고 5판 제외·기록 `kind`·메뉴 자리·무늬 각이 층의 위를 코어 방향으로 보냄). 사이트 `mini.test.ts`(종류 기억·「3-picture」·다리 `kind`·`seed`), 화면 시험 `cube-mini.spec.ts` 「그림 큐브…」(칩·기억·그림 섞기를 거꾸로 맞추면 「3-picture」에만, 4×4에서 칩 없음), `cube-picture.spec.ts` 첫 화면(연출 `data-hero-picture`·무늬 그린 대기 그림).
 
-**남은 것.** 대결방 「종류」 설정(docs/55 4-1, 사이트 /cube/online·/cube/vs): 방 설정에 종류(3×3만)를 두고 `createCubeRaceGame`에 그림 판(그림 섞기 `scramblePicture333`·판정 `orientCenters`·시작 지문에 `|picture`)을, 컴퓨터는 `solvePictureHuman` 계획, 대결 화면은 `PictureMarkContext`로 무늬, 방 설정 바꿈 검사·되찾기·의심 규칙(그림 섞기는 수가 길다)을 함께 본다. Cubie 기록 창·사이트 미니 기록 창에 그림 기록을 보일지(종류 칸을 둘지)는 정할 것.
+**남은 것.** 대결방 「종류」 설정(docs/55 4-1, 사이트 /cube/online·/cube/vs): 방 설정에 종류(3×3만)를 두고 `createCubeRaceGame`에 그림 판(그림 섞기 `scramblePicture333`·판정 `orientCenters`·시작 지문에 `|picture`)을, 컴퓨터는 `solvePictureHuman` 계획, 대결 화면은 `PictureMarkContext`로 무늬, 방 설정 바꿈 검사·되찾기·의심 규칙(그림 섞기는 수가 길다)을 함께 본다(HQ가 따로 맡긴다).
 
 ### 16-62. 그림 큐브: 종류 고르기·혼자 맞추기·「센터 방향 맞추기」 강·컴퓨터(2026-12-02, 브랜치 picture-cube-play, 처음 쓴 번호 16-50을 머지 때 옮김)
 
