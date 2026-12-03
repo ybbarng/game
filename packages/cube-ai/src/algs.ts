@@ -24,7 +24,7 @@ export const BEGINNER = {
 } as const;
 
 /*
- * 마지막 층 표는 해법마다 그 해법 강이 가르치는 공식이다(2026-12-02, docs/47 16-50). 홈 시연·대결 컴퓨터가 강에서 배운 것과
+ * 마지막 층 표는 해법마다 그 해법 강이 가르치는 공식이다(2026-12-02, docs/47 16-57). 홈 시연·대결 컴퓨터가 강에서 배운 것과
  * 다른 공식을 보이지 않게 한다. 같은지는 사이트 시험 `cube/learn/ai-algs-match-picks.test.ts`가 본다.
  * - 2단계 OLL·PLL(3×3 중수·4단계 마지막 층 CFOP, 큰 큐브·야우의 같은 단계): `EO_2LOOK`·`OCLL`·`CPLL`·`EPLL` = 2단계 OLL·PLL 강
  *   (`algs-2look.ts`)의 첫 공식
