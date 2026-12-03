@@ -53,6 +53,7 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       ...["zbll-u4", "zbll-u3", "zbll-u1", "zbll-u2", "zbll-u5", "zbll-u6"],
       ...["zbll-l5", "zbll-l6", "zbll-l1", "zbll-l2", "zbll-l3", "zbll-l4"],
       ...["zbll-h1", "zbll-h2", "zbll-h3", "zbll-h4"],
+      ...["zbll-p1", "zbll-p3", "zbll-p2", "zbll-p4", "zbll-p5", "zbll-p6"],
     ]);
     expect(edgeById("zbll")?.lessons).toEqual(ZZ_ZBLL_LESSONS.map((l) => l.id));
   });
