@@ -46,6 +46,8 @@ import {
   METHODS_TITLE,
 } from "../nav/learn-names";
 import { redirectTarget } from "../nav/redirect";
+import { PictureMarkContext } from "../picture/context";
+import { PICTURE_MARK } from "../picture/current-mark";
 import { type BackView, type CubeSettings, useCubeSettings } from "../settings";
 import { touchText } from "../touch-text";
 import { AlgChunks } from "./AlgChunks";
@@ -116,13 +118,18 @@ export function LearnApp() {
         data-cube-learn={found ? found.lesson.id : "list"}
       >
         {found ? (
-          <LessonView
-            key={found.lesson.id}
-            course={found.course}
-            lesson={found.lesson}
-            progress={progress}
-            setProgress={setProgress}
-          />
+          // 그림 큐브 강(docs/55)은 강 안의 큐브를 모두 센터 블럭에 무늬를 그린 그림 큐브로
+          <PictureMarkContext.Provider
+            value={found.lesson.picture ? PICTURE_MARK : null}
+          >
+            <LessonView
+              key={found.lesson.id}
+              course={found.course}
+              lesson={found.lesson}
+              progress={progress}
+              setProgress={setProgress}
+            />
+          </PictureMarkContext.Provider>
         ) : null}
       </main>
     </div>

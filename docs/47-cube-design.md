@@ -3338,6 +3338,36 @@ HQ 결정: 상황 반복 연습(앱·사이트 미니)의 통과는 남은 차�
 - 코어에 옮긴 것: 통과 모양 다섯(`judge.rs`, 사이트 `judge-methods.ts`와 같은 판정), 가리기 `corners-centers`(`mask.rs`), 채우기(코너 여덟은 엣지 블럭을 안 보니 엣지만 옮기거나 뒤집는 공식: Ua 퍼뮤를 위·옆·아래 층으로 쥐어 넷, 가운데 층 뒤집기 공식. `drill.rs`·웹 `drill.ts`). 공통 자료 `practice.json`·`drill.json`·`mask.json`과 `practice_data.rs`를 다시 만들었다. 엣지 판정에서 노란 면을 빼면 코어 `tests/drill.rs`가, 위 코너 자리 판정을 틀리게 하면 코어 `every_drill_start_is_that_case`가 실패함을 봤다.
 - 메뉴 코드(앱 `MenuLayout.swift`, 미니 `MiniCubeApp.tsx`)는 건드리지 않았다(단계 자료만). 앱 메뉴에 새 단계가 보이려면 Cubie 새 판이 필요하다(고정 규칙 5절).
 
+### 16-62. 그림 큐브: 종류 고르기·혼자 맞추기·「센터 방향 맞추기」 강·컴퓨터(2026-12-02, 브랜치 picture-cube-play, 처음 쓴 번호 16-50을 머지 때 옮김)
+
+docs/55 3절 3~7번 가운데 무늬와 상관없는 부분. 무늬 하나를 모듈 하나로 바꿔 끼우게 만들었다.
+
+**무늬와 강의 이름(2026-12-03, 사용자가 맡겨 HQ가 정함).** 무늬는 화살표(센터 블럭에만, `arrow.ts`). 강을 담는 강의 이름은 「그림 큐브」라 이동 경로가 「그림 큐브 강의 › 1강 센터 방향 맞추기」다. 강의는 해법 카드 밖 다른 강의 목록(`EXTRA_COURSES`)에 둔다.
+
+**무늬 모듈(`apps/web/src/cube/picture/`).**
+- 계약 `mark.ts` `PictureMark`: 스티커 정체(맞춘 큐브의 면·줄·자리·조각 종류)마다 무늬(`MarkArt`, 스티커 한 변 1인 정사각형 위 SVG 경로, 위쪽이 스티커의 위)를 낸다. 같은 그림은 같은 `key`.
+- 화살표 `arrow.ts`: 센터 블럭에만 위를 가리키는 화살표(짙은 몸 + 옅은 테, 흰 면·파란 면 어디서나 보이게).
+- 고르는 곳 `current-mark.ts` `PICTURE_MARK` 한 줄. **무늬를 바꿀 때는 새 모듈을 하나 두고 이 줄만 바꾼다.** 그리기는 계약만 부른다.
+- 스티커의 「위」는 엔진 `FACE_UPS`와 같다(옆 네 면은 흰 면 쪽, 흰 면은 파란 면 쪽, 노란 면은 초록 면 쪽). 다리(`bridge.ts`)가 스티커에 엔진 `twist`를 실어(0이면 싣지 않음) 무늬를 그만큼 돌린다(`picture/geometry.ts` `pictureUp`).
+
+**그리기(웹).** 3D 큐브 `CubeView.setPicture(mark)`: 무늬 그림마다 인스턴스 판 하나를 스티커 위 0.03에 띄워 조각과 함께 돌린다(스티커 윗면이 0.02 위라 같은 높이면 앞면에서 끊겨 보였다). 거울 판은 비추는 스티커의 지금 무늬 방향을 판의 두 축에 놓는다(`mirror.ts` `mirrorPictureAxes`, 거울상). 정지 그림 `CubePoster` `picture`(무늬 자리 행렬 `artFrame`, 거울 판 칸도). 화면은 `PictureMarkContext`로 무늬를 넘기고 장면을 만드는 부품(`CubePlay`·`StillCube`·`DemoCube`·강의 문제 그림·`CubePosterPair`)이 읽는다. 일반 큐브(무늬 없음)는 그림이 그대로다. Cubie 미니 화면·네이티브는 손대지 않았다(큐브 창 종류 고르기는 웹·네이티브 함께 할 일, standing-rules 5절).
+
+**종류 고르기.** `picture/kind.ts`: 종류 `normal`·`picture`, 저장 `cube.kind.v1`(`{"v":1,"kind":"picture"}`), 그림은 3×3에서만(`kindsFor`, 다른 크기 화면은 일반으로 열고 기억한 값은 그대로 `kindFor`). 칩 묶음 `components/KindPicker.tsx`(여럿 중 하나 고르기라 스위치가 아님, 고를 종류가 하나면 그리지 않음)를 크기 단추 옆에 둔다. 하는 화면(종류를 바꾸면 기억도 바뀜): 첫 화면 위, 혼자 맞추기(오늘의 섞기·제한 도전·블라인드는 일반만), 해법 배우기 크기 탭, 지도. 화면 시험 표시 `data-cube-kind`(값 `data-value`)·`data-kind-option`.
+
+**혼자 맞추기·기록.** 그림 종류는 워커 일 `picture-scramble`(`scramblePicture333`, 대회 방식이 아니어도 임시 섞기 알림을 띄우지 않음), 판정 `SolveSession` `picture`(`isSolved(…, { orientCenters: true })`), 기록에 `kind: "picture"`·저장 키 `solo-3-picture`(`records.ts` `bookKey`). 티어·최고 5판(`cube.best5.v1`)·다음 판 목표·짧은 풀이는 두지 않는다(docs/55 4-1). 기록 제목 「3×3 그림 큐브 기록」.
+
+**배우기.** 강의 `333-picture` 「그림 큐브」·강 `333-picture-centers` 「센터 방향 맞추기」(`learn/lessons-picture.ts`, `Lesson.picture`로 강 안 큐브를 모두 그림 큐브로). 쪽 열둘: 둘러보기(그림 큐브·센터 방향 뜻과 맞은 화살표 방향) → 면을 돌리면 센터도 돈다(U 네 번) → 다 맞은 것 고르기(그림 셋) → 90° 돈 센터 블럭은 늘 짝수 → 한 면 반 바퀴 공식 시연·한 수 해 보기 → 맞은편 두 면 공식 → 이웃한 두 면 공식 → 차례대로 맞추는 해 보기 둘(목표 `picture-solved`). 공식은 외우기 좋은 것(docs/55 6-2): `(R L U2 R' L' U) ×2`(같은 여섯 수 두 번, 윗면이 여섯 수마다 세 번 돌아 센터만 반 바퀴), `R L' F2 B2 R L' U R L' F2 B2 R L' D'`(같은 여섯 수 사이에 U, 조각만 보면 D와 같아져 D'로 되돌림), `(M' U M U') ×5`. 강 규칙 `learn/picture-path.ts` `centerRuleMoves`(90° 돈 센터를 위로 → 다른 하나가 아래면 맞은편, 옆이면 앞으로 쥐고 이웃 → 반 바퀴는 하나씩)가 센터 방향 2048가지를 모두 맞추고 평균 56수. 강의 이름 고정 값은 `course-method.test.ts` 「다른 강의 이름」이 본다.
+
+**지도 「센터 방향」 걸음.** 종류가 그림이면 3×3 지도·해법 화면·카드 띠에서 「다 맞음」 곁에 4×4 토끼이빨 고리처럼 빠졌다 돌아오는 점선 고리 「센터 방향 · 그림 큐브에만 · 공식 3개 · 56수」(`solve-map.ts` `CENTER_LOOP`, `solve-map-model.ts` `detours(…, picture)`). 판에 나오는 비율은 붙이지 않는다(조각을 맞춘 뒤 센터가 다 맞아 있을 확률이 2048분의 1). 고리를 누르면 강으로 간다(`ParityLoop.lesson`). **자리는 4×4 패리티 고리와 다르게 「다 맞음」 바로 앞으로 읽히게 둔다(2026-12-02 HQ)**: 해법 화면은 마지막 걸음의 강 목록 다음(`MethodSteps` `after`), 카드 띠는 「다 맞음」 칸 앞, 지도는 「다 맞음」으로 들어오는 선 곁(지점 위쪽, `CENTER_LIFT`). 까닭: 패리티는 3×3처럼 맞추는 걸음 도중(OLL·PLL에서) 끼어드는 일이라 그 걸음 머리 곁에 두지만, 센터 방향은 마지막 걸음을 다 마친 뒤에 하는 걸음이다.
+
+**진행 막대(2026-12-02 HQ).** 그림 혼자 맞추기의 막대는 조각 점수(20)에 방향이 맞은 센터 블럭 수(6)를 더한다(`picture/centers.ts` `withCenterStep`, 센터 자리로 쥔 방향을 정해 센다). 조각이 다 맞아도 센터가 돌아 있으면 가득 차지 않고(예: 25/26) 판이 끝날 때만 가득 찬다. 해법기 거리 「완성까지 k수」는 센터를 세지 않아 그림 큐브에서는 보이지 않는다. 시험 `solve-session.test.ts` 「진행 막대에 「센터 방향」 걸음이 들어가…」.
+
+**컴퓨터.** `picture/computer.ts` `solvePictureHuman`: 컴퓨터 해법(`solveHuman`) 끝에 「센터 방향」 단계(`cube-ai` 단계 이름 `center-orient`)를 붙인다. 조각을 다 맞춘 뒤 통째로 돌려 쥔 방향의 맞춘 모습과 견줘 센터마다 더 돌릴 양을 읽고(`picture/centers.ts` `centerTurnsToFix`), 섞기와 같은 센터 공식(`centerTwistAlgorithm`)을 붙인다. 지금 이 해법을 보이는 화면은 없다(대결방 「종류」 설정은 docs/55 4-1대로 혼자 맞추기·배우기 뒤).
+
+**Cubie.** 큐브 창·미니 화면은 종류를 읽지 않는다. 바뀐 감시 파일(`cube/view/`·`records.ts`·`solve-session.ts`·`learn/judge.ts`)은 무늬 없음·일반 종류면 예전과 같은 결과라 PR 본문에 「네이티브 해당 없음: 그림 큐브는 사이트 혼자 맞추기·배우기에만 있고 Cubie 큐브 창은 종류를 고르지 않는다」를 적는다.
+
+**시험.** 단위 `picture/picture-draw.test.tsx`(무늬 방향이 엔진 twist와 같은 뜻, 일반 큐브는 돌아간 정도가 있어도 그림이 그대로, 센터가 돌면 그 무늬 자리만 돈다, 가린 스티커에는 그리지 않음, 거울 판 칸이 돌아간 정도를 넘겨받음, **무늬 모듈을 바꿔 끼우면 무늬 그림만 바뀌고 나머지는 같다**), `picture/kind.test.ts`(기억·크기마다 종류), `records.test.ts` 「그림 큐브 기록」(저장 키 분리, 최고 5판에 안 듦), `solve-session.test.ts` 「그림 큐브 혼자 맞추기」(조각만 맞으면 안 끝남, 일반은 끝남), `picture/computer.test.ts`(컴퓨터 다섯 단계가 그림 섞기를 센터까지), `learn/picture-path.test.ts`(공식 다섯 꼴의 효과, 2048가지·평균 56수), `learn/picture-lessons.test.ts`(해 보기 모범 답 = 규칙, 시연·한 수 해 보기가 센터까지 맞춤, 덩어리 = 공식), `course-terms.test.ts` 「333-picture」 용어(그림 큐브·센터 방향·시계 방향·M), `solve-map-model.test.ts` 「그림 큐브 「센터 방향」 고리」. 시뮬레이터 시험(`__test__/lessons.test.ts`)은 센터 방향을 보지 않아 `picture-solved`는 엔진 시험으로 넘겼다. 화면 `cube-picture.spec.ts`(첫 화면 칩·기억·다른 크기에서 숨음, 혼자 맞추기 무늬·거꾸로 맞춰 그림 기록만, 해법 화면 고리 → 「그림 큐브 강의 › 1강 센터 방향 맞추기」).
+
 ### 16-61. 공식 연습 상황을 그림으로 보며 고르는 창(2026-12-03, 브랜치 practice-picker)
 
 사용자: 공식 연습 메뉴가 너무 길고 각각이 무엇을 말하는지 알기 어렵다. 연습할 공식 선택 창을 열고 각 상황의 그림을 보면서 고르게. 16-52·16-54의 「공식 연습 ▸ 묶음 ▸ 단계 ▸ 모든 상황 섞어서 | 상황」 하위 메뉴(3×3만 서른여섯 단계 남짓, 상황 수백 개)를 창으로 옮긴다. 짜임은 HQ가 정했다.

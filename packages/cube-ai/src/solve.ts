@@ -65,7 +65,9 @@ export type StageName =
   | "zz-left"
   | "zz-right"
   // 모양 만들기(대결, 맞춘 큐브에서 패턴 공식)
-  | "shape";
+  | "shape"
+  // 그림 큐브(docs/55): 조각을 다 맞춘 뒤 센터 방향(웹 `cube/picture/computer.ts`가 붙인다)
+  | "center-orient";
 
 export const STAGE_LABELS: Readonly<Record<StageName, string>> = {
   solve: "맞추기",
@@ -108,6 +110,7 @@ export const STAGE_LABELS: Readonly<Record<StageName, string>> = {
   "zz-left": "왼쪽 블록",
   "zz-right": "오른쪽 블록",
   shape: "모양 공식",
+  "center-orient": "센터 방향",
 };
 
 export interface SolveStage {

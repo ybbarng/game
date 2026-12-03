@@ -60,6 +60,11 @@ export interface Sticker {
    * 없으면 그 칸은 `setMarks`로 표시하지 않는다
    */
   id?: number;
+  /**
+   * 스티커가 돌아간 정도(엔진 `state.twist`, 자리 기준 위에서 바깥에서 볼 때 시계 반대 방향 90° 횟수). 그림 큐브 무늬의
+   * 방향에만 쓴다(`picture/geometry.ts`). 없으면 0
+   */
+  twist?: number;
 }
 
 /**

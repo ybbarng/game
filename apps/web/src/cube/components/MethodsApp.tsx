@@ -25,6 +25,8 @@ import {
 } from "../learn/solve-map";
 import type { Course } from "../learn/types";
 import { BASICS_ICON, BASICS_TITLE, METHODS_TITLE } from "../nav/learn-names";
+import { setCurrentKind, useKindFor } from "../picture/kind";
+import { KindPicker } from "./KindPicker";
 import { findLesson } from "./LearnApp";
 import { lessonHref } from "./LearnLinks";
 import {
@@ -155,6 +157,7 @@ function MethodsHome({
       : null,
   );
   const size = viewing ?? sizeFor(COURSE_SIZES, current);
+  const kind = useKindFor(size);
   const pickSize = (s: number) => {
     setViewing(null);
     setCurrentSize(s);
@@ -245,15 +248,18 @@ function MethodsHome({
           {BASICS_ICON} {BASICS_TITLE}
         </a>
       </p>
-      <SizePicker
-        attr="data-course-sizes"
-        optionAttr="data-size-tab"
-        sizes={COURSE_SIZES}
-        value={size}
-        onPick={pickSize}
-        badge={cardCount}
-        className="self-start"
-      />
+      {/* 크기 옆 종류(docs/47 16-62): 3×3에서 그림을 고르면 지도·카드에 「센터 방향」 걸음이 붙는다 */}
+      <div className="flex flex-wrap items-center gap-1.5 self-start">
+        <SizePicker
+          attr="data-course-sizes"
+          optionAttr="data-size-tab"
+          sizes={COURSE_SIZES}
+          value={size}
+          onPick={pickSize}
+          badge={cardCount}
+        />
+        <KindPicker n={size} value={kind} onPick={setCurrentKind} />
+      </div>
       {/* 강의 목록은 따로 두지 않는다: 강의마다 해법 카드가 하나씩이고(지도 자료가 없는 강의는 띠 없는 카드), 강은
           해법 화면에서 단계 줄 아래(2026-11-29 사용자, docs/47 16-42) */}
       <div data-course-size={size} className="cube-rise flex flex-col gap-3">

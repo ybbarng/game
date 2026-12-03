@@ -177,6 +177,7 @@ export function MethodSteps({
   layout,
   row,
   loops,
+  after,
 }: {
   m: MapMethod;
   ctx: MapCtx;
@@ -184,6 +185,11 @@ export function MethodSteps({
   row: LessonRowFn;
   /** 걸음 곁 패리티 고리(큰 큐브) */
   loops: (e: MapEdge) => ReactNode[];
+  /**
+   * 걸음과 그 강 목록 다음에 붙는 고리(그림 큐브 「센터 방향」: 마지막 걸음 뒤, 「다 맞음」 바로 앞에 하는 걸음이라
+   * 패리티 고리처럼 걸음 머리 아래가 아니라 강 목록 뒤에 둔다)
+   */
+  after?: (e: MapEdge) => ReactNode[];
 }) {
   return (
     <>
@@ -196,6 +202,7 @@ export function MethodSteps({
         {layout.groups.map((g) => {
           const e = g.edges[0] as MapEdge;
           const chips = loops(e);
+          const tail = g.edges.flatMap((x) => after?.(x) ?? []);
           return (
             <li
               key={e.id}
@@ -218,6 +225,9 @@ export function MethodSteps({
                     </ol>
                   )}
                 </>
+              )}
+              {tail.length > 0 && (
+                <span className="flex flex-wrap gap-2 pt-1 pl-12">{tail}</span>
               )}
             </li>
           );

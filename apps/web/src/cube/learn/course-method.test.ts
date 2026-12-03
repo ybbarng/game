@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { courseLabel, courseMethod } from "./course-method";
-import { BASICS, courseById, METHOD_COURSES } from "./courses";
+import { BASICS, courseById, EXTRA_COURSES, METHOD_COURSES } from "./courses";
 import { MAP_METHODS } from "./solve-map";
 
 const course = (id: string) => {
@@ -63,6 +63,14 @@ describe("해법·강의 이름은 사용자가 정한 값 그대로(docs/standi
     expect(METHOD_COURSES.map((c) => `${c.id} | ${c.title}`)).toEqual(
       FIXED_COURSE_TITLES,
     );
+  });
+
+  it("다른 강의 이름(해법 카드 밖)", () => {
+    // 2026-12-03 사용자가 이름을 맡겨 HQ가 정함: 그림 큐브 강의(docs/47 16-62)
+    expect(EXTRA_COURSES.map((c) => `${c.id} | ${c.title}`)).toEqual([
+      "333-picture | 그림 큐브",
+    ]);
+    expect(courseLabel(course("333-picture"))).toBe("그림 큐브");
   });
 });
 

@@ -1,4 +1,6 @@
 import type { StickerPattern } from "../item-look";
+import { markArtOf, type PictureMark } from "../picture/mark";
+import { PictureArt } from "../picture/PictureArt";
 import { hexColor } from "../settings";
 import { MARK_COLOR, type Normal, type Sticker } from "../view/types";
 import { posterShapes } from "./cube-poster-art";
@@ -57,7 +59,10 @@ export function CubePoster({
   slotOf,
   onSticker,
   mirror = false,
+  picture = null,
 }: {
+  /** 그림 큐브 무늬(docs/55). 없으면 일반 큐브 */
+  picture?: PictureMark | null | undefined;
   /**
    * 3D 장면의 거울 판(뒤·왼쪽·아랫면의 거울상)을 같은 자리·같은 크기로 함께 그린다. 카메라도 장면처럼 큐브와 판 셋이
    * 다 들어오는 자리로 물러난다. 배우기의 작은 그림이 여럿인 곳(단계 띠·경우 표)이 쓴다(docs/47 16-37)
@@ -86,6 +91,11 @@ export function CubePoster({
   className?: string;
 }) {
   const s = posterShapes(n, stickers, width, height, stickerless, mirror);
+  // 그림 큐브 무늬(가린 칸·정체를 모르는 칸에는 그리지 않는다)
+  const artOf = (color: number | null, id: number | undefined) =>
+    picture && color !== null && id !== undefined
+      ? markArtOf(picture, n, id)
+      : null;
   const gid = `cube-poster-shadow-${n}`;
   const glassId = `cube-poster-glass-${n}`;
   return (
@@ -97,6 +107,7 @@ export function CubePoster({
       aria-hidden
       data-cube-poster={n}
       data-cube-poster-mirror={s.mirror ? "" : undefined}
+      data-picture-mark={picture?.id}
     >
       {shadow && (
         <>
@@ -140,21 +151,24 @@ export function CubePoster({
             const color =
               c.color === null ? HIDDEN[hidden] : (colors[c.color] ?? 0);
             const mark = c.mark ?? null;
+            const art = artOf(c.color, c.id);
             return (
-              <polygon
-                // biome-ignore lint/suspicious/noArrayIndexKey: 판 칸 차례가 곧 열쇠
-                key={`m${i}`}
-                points={c.points}
-                fill={shade(color, MIRROR_TINT, 0)}
-                stroke={mark ? hexColor(MARK_COLOR[mark]) : undefined}
-                strokeWidth={mark ? 1.6 : undefined}
-                strokeLinejoin="round"
-                data-poster-mirror={c.color ?? "hidden"}
-                data-mirror-face={c.normal}
-                data-mirror-sticker={
-                  slotOf && c.id !== undefined ? slotOf(c.id) : undefined
-                }
-              />
+              // biome-ignore lint/suspicious/noArrayIndexKey: 판 칸 차례가 곧 열쇠
+              <g key={`m${i}`}>
+                <polygon
+                  points={c.points}
+                  fill={shade(color, MIRROR_TINT, 0)}
+                  stroke={mark ? hexColor(MARK_COLOR[mark]) : undefined}
+                  strokeWidth={mark ? 1.6 : undefined}
+                  strokeLinejoin="round"
+                  data-poster-mirror={c.color ?? "hidden"}
+                  data-mirror-face={c.normal}
+                  data-mirror-sticker={
+                    slotOf && c.id !== undefined ? slotOf(c.id) : undefined
+                  }
+                />
+                {art && <PictureArt art={art} transform={c.artFrame} />}
+              </g>
             );
           })}
         </>
@@ -185,6 +199,7 @@ export function CubePoster({
         const k = FACE_SHADE[t.normal] ?? 0.85;
         const c = t.color === null ? HIDDEN[hidden] : (colors[t.color] ?? 0);
         const p = t.color === null ? null : patterns?.[t.color];
+        const art = artOf(t.color, t.id);
         const slot = slotOf && t.id !== undefined ? slotOf(t.id) : undefined;
         const press = onSticker && slot !== undefined ? onSticker : undefined;
         const mark = t.mark ?? null;
@@ -225,6 +240,7 @@ export function CubePoster({
               }
               className={press ? "cursor-pointer" : undefined}
             />
+            {art && <PictureArt art={art} transform={t.artFrame} />}
             {p && p !== "none" && (
               <PatternGlyph pattern={p} transform={t.frame} />
             )}

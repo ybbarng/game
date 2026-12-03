@@ -65,6 +65,11 @@ export interface SolveRecord {
   inputs?: SolveInput[];
   /** 15초 살펴보기를 켠 판인지(2026-11-09). 칸이 없으면 알 수 없음 */
   inspection?: boolean;
+  /**
+   * 큐브 종류(docs/55, docs/47 16-62). 그림 큐브(센터 방향까지 맞춘 판)만 "picture"를 적고, 칸이 없으면 일반이다.
+   * 그림 기록은 일반과 다른 목록(저장 키 `solo-3-picture`)에 쌓고 티어(최고 5판)에는 넣지 않는다
+   */
+  kind?: "picture";
 }
 
 export const RECORDS_KEY = "cube.records.v1";
@@ -91,7 +96,15 @@ function defaultStorage(): StorageLike | null {
 
 type Book = Record<string, SolveRecord[]>;
 
-const bookKey = (mode: SolveMode, n: number) => `${mode}-${n}`;
+/** 기록 종류: 일반 큐브와 그림 큐브(docs/55) */
+export type RecordKind = "normal" | "picture";
+
+/** 크기·모드·종류마다 목록 하나. 일반은 옛 키 그대로, 그림은 끝에 `-picture` */
+export const bookKey = (
+  mode: SolveMode,
+  n: number,
+  kind: RecordKind = "normal",
+) => (kind === "picture" ? `${mode}-${n}-picture` : `${mode}-${n}`);
 
 function readBook(storage: StorageLike | null): Book {
   try {
@@ -111,8 +124,9 @@ export function loadRecords(
   mode: SolveMode,
   n: number,
   storage: StorageLike | null = defaultStorage(),
+  kind: RecordKind = "normal",
 ): SolveRecord[] {
-  const list = readBook(storage)[bookKey(mode, n)];
+  const list = readBook(storage)[bookKey(mode, n, kind)];
   return Array.isArray(list) ? numbered(list.filter(isRecord)) : [];
 }
 
@@ -145,7 +159,7 @@ export function addRecord(
   storage: StorageLike | null = defaultStorage(),
 ): SolveRecord[] {
   const book = readBook(storage);
-  const key = bookKey(record.mode, record.n);
+  const key = bookKey(record.mode, record.n, record.kind ?? "normal");
   const before = Array.isArray(book[key])
     ? numbered((book[key] as unknown[]).filter(isRecord))
     : [];
@@ -153,7 +167,9 @@ export function addRecord(
     0,
     MAX_RECORDS,
   );
-  if (record.mode === "solo") keepBestFive(record.n, list, storage);
+  // 티어를 정하는 5판은 일반 혼자 맞추기만(그림 큐브는 티어를 두지 않는다, docs/55 4-1)
+  if (record.mode === "solo" && record.kind !== "picture")
+    keepBestFive(record.n, list, storage);
   book[key] = withoutOldReplays(list, KEEP_REPLAYS);
   try {
     storage?.setItem(RECORDS_KEY, JSON.stringify(book));

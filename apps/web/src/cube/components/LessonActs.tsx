@@ -39,6 +39,7 @@ import {
 } from "../learn/interact";
 import { algTokens as algTokensOf } from "../learn/notation";
 import type { Lesson, LessonStep } from "../learn/types";
+import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
 import { type CubeView, loadCubeView, type MarkTone } from "../view";
 import { CubeHero } from "./CubeHero";
@@ -835,6 +836,7 @@ function MiniCube({
   useEffect(() => {
     if (ready) viewRef.current?.setMirror(mirror);
   }, [mirror, ready]);
+  usePictureOnView(viewRef, ready);
   const live = useRef({ state, mask, marks });
   live.current = { state, mask, marks };
   useEffect(() => {
