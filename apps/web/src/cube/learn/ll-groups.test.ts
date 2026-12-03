@@ -2,6 +2,7 @@ import { applyMoves, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_CASES } from "./algs-coll";
 import { OLL_CASES } from "./algs-oll";
 import { PLL_CASES } from "./algs-pll";
@@ -13,6 +14,7 @@ import {
   lessonStepStart,
   stateForCases,
 } from "./step-start";
+import { parseTrainTarget, targetLabel } from "./train-target";
 import type { Lesson, LessonStep } from "./types";
 
 const n = 3;
@@ -42,7 +44,7 @@ function solvedBy(
 describe("전체 OLL·PLL 묶음", () => {
   it("묶음을 합치면 OLL 57·PLL 21이 빠짐없이 한 번씩", () => {
     const ids = LL_GROUPS.filter(
-      (g) => g.set !== "coll" && g.set !== "zbll",
+      (g) => g.set === "oll" || g.set === "pll",
     ).flatMap((g) => g.caseIds);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual(ALL.map((c) => c.id).sort());
@@ -55,6 +57,56 @@ describe("전체 OLL·PLL 묶음", () => {
     expect(llGroup("oll-tscw")?.label).toBe("T 모양 · 네모 · C 모양 · W 모양");
     expect(llGroup("oll-bolt")?.label).toBe("작은 번개 · 큰 번개");
     for (const g of LL_GROUPS) expect(g.label, g.key).not.toBe("");
+  });
+});
+
+describe("2단계 OLL·PLL 걸음 묶음", () => {
+  it("네 걸음을 합치면 2단계 OLL 10·PLL 6이 빠짐없이 한 번씩이고, 걸음마다 자료의 모양 묶음과 같다", () => {
+    const oll = llGroupsOf("2look-oll");
+    const pll = llGroupsOf("2look-pll");
+    expect(oll.map((g) => g.key)).toEqual([
+      "2look-oll-edges",
+      "2look-oll-corners",
+    ]);
+    expect(pll.map((g) => g.key)).toEqual([
+      "2look-pll-corners",
+      "2look-pll-edges",
+    ]);
+    for (const [groups, data] of [
+      [oll, TWO_LOOK_OLL],
+      [pll, TWO_LOOK_PLL],
+    ] as const) {
+      const ids = groups.flatMap((g) => g.caseIds);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect([...ids].sort()).toEqual(data.map((c) => c.id).sort());
+      for (const g of groups)
+        for (const id of g.caseIds)
+          expect(`${g.set}-${data.find((c) => c.id === id)?.group}`, id).toBe(
+            g.key,
+          );
+    }
+  });
+
+  it("이름표는 해법 카드 띠 칸 이름이고, 훈련 주소 group이 그 걸음 경우만 고른다", () => {
+    expect(
+      [
+        "2look-oll-edges",
+        "2look-oll-corners",
+        "2look-pll-corners",
+        "2look-pll-edges",
+      ].map((k) => llGroup(k)?.label),
+    ).toEqual(["노란 십자", "노란 면", "코너 자리", "엣지 자리"]);
+    const t = parseTrainTarget(
+      "?set=2look-pll&group=2look-pll-corners&mode=check",
+      TWO_LOOK_PLL,
+      "2look-pll",
+    );
+    expect(t).toEqual({
+      cases: ["2look-pll-headlights", "2look-pll-diagonal"],
+      groups: ["2look-pll-corners"],
+      check: true,
+    });
+    expect(targetLabel(t, TWO_LOOK_PLL, "2look-pll")).toBe("코너 자리");
   });
 });
 
@@ -77,7 +129,8 @@ describe("묶음 섞기(해 보기 쪽의 cases)", () => {
   });
 
   it("모든 묶음: F2L이 맞고, 그 묶음 경우 공식으로 끝나며, 아직 끝난 상태는 아니다", () => {
-    for (const g of LL_GROUPS) {
+    // 2단계 걸음 강은 묶음 섞기 대신 앞 걸음까지 맞춘 섞기(규칙 setup)로 해 본다
+    for (const g of LL_GROUPS.filter((x) => !x.set.startsWith("2look"))) {
       const goal =
         g.set === "pll" || g.set === "zbll"
           ? "ll"

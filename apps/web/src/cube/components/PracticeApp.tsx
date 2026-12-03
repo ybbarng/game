@@ -51,6 +51,14 @@ function randomSeed(): number {
 
 const MORE_TITLE = new Map(ALG_SETS.map((s) => [s.set, s.title]));
 
+/** 「다 익혔는지 확인」을 잇는 단계(묶음 열람 표가 있는 전체 OLL·PLL과 2단계 OLL·PLL) */
+const CHECK_STAGES: ReadonlySet<string> = new Set([
+  "oll",
+  "pll",
+  "2look-oll",
+  "2look-pll",
+]);
+
 export function PracticeApp() {
   const settings = useCubeSettings();
   const [stageId, setStageId] = useState<string>(
@@ -310,7 +318,7 @@ export function PracticeApp() {
                 </button>
               </span>
             )}
-            {(stage.id === "oll" || stage.id === "pll") && (
+            {CHECK_STAGES.has(stage.id) && (
               <a
                 href={trainHref({
                   set: stage.id,

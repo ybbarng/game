@@ -3,6 +3,11 @@
 // `setup.cases`)가 같은 묶음을 본다. 이름표는 새로 짓지 않고 사이트 자료의 모양 묶음 이름(`OLL_GROUPS`·`PLL_GROUPS`·
 // `COLL_GROUPS`)을 이어 쓴다. 강 제목(`LL_LESSONS`의 title)은 사용자가 강 짜임을 정할 때까지 화면에 쓰지 않는다(docs/57 6절
 // 물을 것 2번).
+//
+// 「2단계 OLL·PLL」 강의의 네 걸음 강(노란 십자·노란 면·코너 자리·엣지 자리, docs/47 16-69)도 같은 장치를 쓴다. 키는 CFOP
+// 묶음 강 키 꼴(`<묶음>-<자료의 모양 묶음 값>`, 예 `pll-edges`)을 따라 `2look-oll-edges`처럼 짓고, 이름표는 해법 카드 띠 칸
+// 이름(「노란 십자」 등) 그대로다.
+import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_CASES, COLL_GROUPS } from "./algs-coll";
 import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
 import { PLL_CASES, PLL_GROUPS } from "./algs-pll";
@@ -12,13 +17,56 @@ import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
 import { zbllCatalog } from "./ll-cases";
 import type { AlgCase, LessonStep } from "./types";
 
-export type LlSet = "oll" | "pll" | "coll" | "zbll";
+export type LlSet = "oll" | "pll" | "coll" | "zbll" | "2look-oll" | "2look-pll";
 
 /** ZBLL 묶음 키(「zbll-t3」, ll-cases.ts `zbllCatalog`) */
 export type ZbllGroupKey = `zbll-${string}`;
 
-/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, ZBLL 묶음) */
-export type LlGroupKey = LlLessonKey | CollKey | ZbllGroupKey;
+/** 2단계 OLL·PLL 걸음 강 키(걸음 차례) */
+export type TwoLookKey =
+  | "2look-oll-edges"
+  | "2look-oll-corners"
+  | "2look-pll-corners"
+  | "2look-pll-edges";
+
+/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, ZBLL 묶음, 2단계 걸음) */
+export type LlGroupKey = LlLessonKey | CollKey | ZbllGroupKey | TwoLookKey;
+
+/** 2단계 걸음마다 경우(그 강이 가르치는 차례, lessons-2look.ts `CROSS_CASES`·`FACE_CASES`·`CORNER_CASES`·`EDGE_CASES`) */
+export const TWO_LOOK_STEP_CASES: {
+  key: TwoLookKey;
+  set: "2look-oll" | "2look-pll";
+  caseIds: string[];
+}[] = [
+  {
+    key: "2look-oll-edges",
+    set: "2look-oll",
+    caseIds: ["2look-oll-line", "2look-oll-l", "2look-oll-dot"],
+  },
+  {
+    key: "2look-oll-corners",
+    set: "2look-oll",
+    caseIds: [
+      "2look-oll-27",
+      "2look-oll-26",
+      "2look-oll-21",
+      "2look-oll-22",
+      "2look-oll-23",
+      "2look-oll-24",
+      "2look-oll-25",
+    ],
+  },
+  {
+    key: "2look-pll-corners",
+    set: "2look-pll",
+    caseIds: ["2look-pll-headlights", "2look-pll-diagonal"],
+  },
+  {
+    key: "2look-pll-edges",
+    set: "2look-pll",
+    caseIds: ["2look-pll-ua", "2look-pll-ub", "2look-pll-h", "2look-pll-z"],
+  },
+];
 
 export interface LlGroup {
   key: LlGroupKey;
@@ -34,6 +82,9 @@ const GROUP_NAMES: Record<LlSet, Record<string, string>> = {
   pll: PLL_GROUPS,
   coll: COLL_GROUPS,
   zbll: ZBLL_GROUPS,
+  // 해법 카드 띠 칸 이름(lessons-2look.ts 강 제목의 앞부분)
+  "2look-oll": { edges: "노란 십자", corners: "노란 면" },
+  "2look-pll": { corners: "코너 자리", edges: "엣지 자리" },
 };
 
 export const LL_SET_CASES: Record<LlSet, AlgCase[]> = {
@@ -41,6 +92,8 @@ export const LL_SET_CASES: Record<LlSet, AlgCase[]> = {
   pll: PLL_CASES,
   coll: COLL_CASES,
   zbll: ZBLL_CASES,
+  "2look-oll": TWO_LOOK_OLL,
+  "2look-pll": TWO_LOOK_PLL,
 };
 
 /** 묶음 이름의 짧은 꼴(「점: 윗면 엣지가 …」 → 「점」) */
@@ -73,6 +126,14 @@ export const LL_GROUPS: LlGroup[] = [
       set: "zbll",
       caseIds,
       label: ZBLL_GROUPS[key] as string,
+    }),
+  ),
+  ...TWO_LOOK_STEP_CASES.map(
+    ({ key, set, caseIds }): LlGroup => ({
+      key,
+      set,
+      caseIds,
+      label: groupLabel(set, caseIds),
     }),
   ),
 ];
