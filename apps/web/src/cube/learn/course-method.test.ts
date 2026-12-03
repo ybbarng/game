@@ -22,6 +22,8 @@ const FIXED_COURSE_TITLES = [
   "roux | 루",
   "zz | ZZ",
   "petrus | 페트루스",
+  // 2026-12-03 사용자가 이름을 맡겨 HQ가 정함: 해법 카드 이름 그대로(docs/47 16-59)
+  "333-corners-first | 코너 먼저",
   "444-reduction | 4×4 축소법",
   "444-yau | 4×4 야우",
   "555-reduction | 5×5 축소법",

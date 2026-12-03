@@ -55,6 +55,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "roux",
     "zz",
     "petrus",
+    // 강의를 이어 2026-12-03부터 카드 목록에 기본으로(지도에서는 접음, docs/47 16-59)
+    "corners-first",
   ]);
   // 처음 맞추기(코너 방향 먼저) 카드에는 둘째 이름 「신광사 해법」, CFOP 카드에는 「프리드리히 해법」이 함께 보이고,
   // 다른 카드에는 둘째 이름이 없다(2026-11-27·11-28. 2단계 OLL·PLL은 2026-11-29 사용자 확정으로 둘째 이름 없음)
@@ -103,7 +105,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/6");
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/21");
   const bld = page.locator('[data-card-course="bld-op"]');
   await expect(bld).toContainText("블라인드(올드 포흐만)");
   await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
@@ -134,13 +136,16 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(chips).toHaveAttribute("data-map-methods", "");
   const before = await chips.locator("button").count();
   // 「공식 하나로 맞추기」는 지도에서는 접어 두고 「다른 해법」을 펼칠 때 칩이 생긴다(카드 목록에는 보통 카드, docs/56 3-1)
+  // 「코너 먼저」도 같다(docs/47 16-59)
   await expect(chips.locator('[data-method="one-alg"]')).toHaveCount(0);
+  await expect(chips.locator('[data-method="corners-first"]')).toHaveCount(0);
   await mapMore.click();
   await expect(mapMore).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => chips.locator("button").count())
     .toBeGreaterThan(before);
   await expect(chips.locator('[data-method="one-alg"]')).toBeVisible();
+  await expect(chips.locator('[data-method="corners-first"]')).toBeVisible();
 });
 
 test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법의 강의를 보고, 단원 없는 걸음은 누를 수 없고, ← 해법 목록으로 돌아온다", async ({
@@ -226,6 +231,7 @@ test("해법 화면 꼴: 오른쪽 해보기 자리는 앞 카드·걸음·뒤 �
     "zz",
     "roux",
     "petrus",
+    "corners-first",
     "222-beginner",
   ]) {
     await page.goto(`/cube/methods?method=${id}`);
@@ -306,14 +312,33 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   page,
 }) => {
   await withProgress(page);
-  // 강 하나가 걸음 여럿: CFOP OLL·PLL은 한 묶음 아래 「전체 OLL·PLL로 넓히기」 하나
+  // 강 하나가 걸음 여럿: CFOP OLL·PLL은 「전체 OLL·PLL로 넓히기」를 나눠 가져 한 묶음, 그 아래 PLL 강들
   await page.goto("/cube/methods?method=cfop");
   const cfop = await screenLessons(page);
   expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
+  // 전체 OLL·PLL 첫 강 뒤에 PLL 강 여섯, 그 뒤 OLL 강 아홉(docs/57 2절, 강의 차례대로)
+  const pll = [
+    "cfop-full",
+    "cfop-pll-edges",
+    "cfop-pll-corners",
+    "cfop-pll-adjacent",
+    "cfop-pll-diagonal",
+    "cfop-pll-g",
+    "cfop-pll-recognize",
+    "cfop-oll-ocll",
+    "cfop-oll-tscw",
+    "cfop-oll-ccp",
+    "cfop-oll-ifish",
+    "cfop-oll-knight",
+    "cfop-oll-l",
+    "cfop-oll-bolt",
+    "cfop-oll-dot",
+    "cfop-oll-recognize",
+  ];
   expect(cfop.groups).toEqual([
     ["cross", ["cfop-cross"]],
     ["f2l", ["cfop-f2l-pair"]],
-    ["oll pll", ["cfop-full"]],
+    ["oll pll", pll],
   ]);
   expect(cfop.tail).toEqual(["cfop-finale"]);
   expect(cfop.all).toEqual([
@@ -321,7 +346,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "cfop-map",
     "cfop-cross",
     "cfop-f2l-pair",
-    "cfop-full",
+    ...pll,
     "cfop-finale",
   ]);
   // 강마다 진도: 마친 강은 ✓, 진도 숫자는 머리에도
@@ -331,7 +356,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("1/6");
+  ).toHaveText("1/21");
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods?method=beginner");

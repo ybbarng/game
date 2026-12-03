@@ -30,7 +30,8 @@ describe("배우기 과정", () => {
       expect(step.body.length, where).toBeGreaterThan(0);
       if (step.kind === "demo") expect(step.alg, where).toBeDefined();
       if (step.kind === "try") {
-        expect(step.setup, where).toBeDefined();
+        // 시작 상황: 공식·섞기 규칙(`setup`)이나 묶음 섞기(`cases`, 전체 OLL·PLL 묶음 강) 가운데 하나
+        expect(step.setup ?? step.cases, where).toBeDefined();
         expect(step.goal, where).toBeDefined();
       }
       if (step.goal !== undefined) expect(step.goal in GOALS, where).toBe(true);

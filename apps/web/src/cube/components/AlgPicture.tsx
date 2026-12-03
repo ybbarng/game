@@ -8,6 +8,12 @@ import {
 } from "../bridge";
 import { ALG_SETS } from "../learn/alg-sets";
 import { maskFor } from "../learn/judge";
+import {
+  arrowControl,
+  arrowLines,
+  gridOf,
+  type PllArrow,
+} from "../learn/pll-arrows";
 import type { AlgSet, MaskName } from "../learn/types";
 import { hexColor } from "../settings";
 import { MARK_COLOR, type MarkTone } from "../view/types";
@@ -48,7 +54,10 @@ export function AlgPicture({
   mask,
   mirror = false,
   marks = null,
+  arrows = null,
 }: {
+  /** PLL 화살표(윗면 칸 번호, `learn/pll-arrows.ts`). 윗면 평면도에만 그린다 */
+  arrows?: readonly PllArrow[] | null;
   /** 칸 표시(스티커 정체마다, 경우 표의 쥐는 기준 조각 고리) */
   marks?: StickerMarks | null;
   /** 비스듬한 큐브에 거울 판(배우기 경우 표, docs/47 16-37). 윗면 평면도에는 쓰지 않는다 */
@@ -183,6 +192,110 @@ export function AlgPicture({
           </g>
         ) : null,
       )}
+      {arrows && arrows.length > 0 && (
+        <ArrowLayer arrows={arrows} at={(k) => cellCenter(k, n, o, cell)} />
+      )}
     </svg>
+  );
+}
+
+function cellCenter(k: number, n: number, o: number, cell: number) {
+  return {
+    x: o + (k % n) * cell + cell / 2,
+    y: o + Math.floor(k / n) * cell + cell / 2,
+  };
+}
+
+/** 화살 머리(끝 점 tip, 오는 방향 단위 벡터 ux·uy) */
+function head(tip: { x: number; y: number }, ux: number, uy: number) {
+  const len = 2.6;
+  const half = 1.5;
+  const bx = tip.x - ux * len;
+  const by = tip.y - uy * len;
+  return `${tip.x},${tip.y} ${bx - uy * half},${by + ux * half} ${bx + uy * half},${by - ux * half}`;
+}
+
+/**
+ * PLL 화살표: 칸 가운데끼리 줄. 맞바꾸는 두 칸은 양쪽 머리 한 줄. 노란 칸 위에서 보이게 흰 테 위에 검은 줄을 겹친다.
+ * 머리는 svg marker 대신 다각형으로 그린다(한 쪽에 그림이 여럿이라 marker id가 겹치지 않게)
+ */
+function ArrowLayer({
+  arrows,
+  at,
+}: {
+  arrows: readonly PllArrow[];
+  at: (k: number) => { x: number; y: number };
+}) {
+  const inset = 2.2;
+  const unit = (x: number, y: number) => {
+    const d = Math.hypot(x, y);
+    return { x: x / d, y: y / d };
+  };
+  return (
+    <g data-pll-arrows={arrows.length} pointerEvents="none">
+      {arrowLines(arrows).map((l) => {
+        const a = at(l.a);
+        const b = at(l.b);
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        // 셋 넘게 도는 고리는 고리 바깥으로 휜다(`bend`, 진행 방향 왼쪽은 (uy, −ux)). 한 칸에서 들어오는 머리와 나가는
+        // 꼬리가 다른 방향이 되고, G퍼뮤의 코너 셋·엣지 셋 줄이 가운데에서 덜 겹친다
+        const ga = gridOf(l.a);
+        const gb = gridOf(l.b);
+        const scale = d / Math.hypot(gb.x - ga.x, gb.y - ga.y);
+        const gc = arrowControl(l);
+        const ctrl = {
+          x: a.x + (gc.x - ga.x) * scale,
+          y: a.y + (gc.y - ga.y) * scale,
+        };
+        const t0 = unit(ctrl.x - a.x, ctrl.y - a.y);
+        const t1 = unit(b.x - ctrl.x, b.y - ctrl.y);
+        const s = { x: a.x + t0.x * inset, y: a.y + t0.y * inset };
+        const e = { x: b.x - t1.x * inset, y: b.y - t1.y * inset };
+        // 줄은 머리 밑동까지만(끝이 뾰족하게 보이게)
+        const lineEnd = { x: e.x - t1.x * 2, y: e.y - t1.y * 2 };
+        const lineStart = l.both ? { x: s.x + t0.x * 2, y: s.y + t0.y * 2 } : s;
+        const heads = [head(e, t1.x, t1.y)];
+        if (l.both) heads.push(head(s, -t0.x, -t0.y));
+        const path = `M${lineStart.x},${lineStart.y} Q${ctrl.x},${ctrl.y} ${lineEnd.x},${lineEnd.y}`;
+        // 코너는 흰 테에 검은 줄, 엣지는 검은 테에 흰 줄(조각 종류가 한눈에 갈리게). 줄을 테보다 굵게 해 줄 색이 먼저 보인다
+        const [halo, ink] =
+          l.piece === "corner" ? ["#fff", "#111"] : ["#111", "#fff"];
+        return (
+          <g
+            key={`${l.a}-${l.b}`}
+            data-pll-arrow={`${l.a}-${l.b}`}
+            data-pll-arrow-piece={l.piece}
+          >
+            <path
+              d={path}
+              fill="none"
+              stroke={halo}
+              strokeWidth={2.1}
+              strokeLinecap="round"
+            />
+            {heads.map((p) => (
+              <polygon
+                key={p}
+                points={p}
+                fill={halo}
+                stroke={halo}
+                strokeWidth={0.9}
+                strokeLinejoin="round"
+              />
+            ))}
+            <path
+              d={path}
+              fill="none"
+              stroke={ink}
+              strokeWidth={1.4}
+              strokeLinecap="round"
+            />
+            {heads.map((p) => (
+              <polygon key={`b${p}`} points={p} fill={ink} />
+            ))}
+          </g>
+        );
+      })}
+    </g>
   );
 }

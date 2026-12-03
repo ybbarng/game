@@ -5,9 +5,9 @@
 //! 공식 연습 단계가 쓰는 이름은 모두 옮겼다(공통 시험 자료 `fixtures/mask.json`이 단계마다 본다). 배우기 화면만 쓰는
 //! 이름(`centers:UF`·`piece:*`·루 블록·`cmll`)은 앱에 없어 옮기지 않았고, [`mask_for`]가 `None`(가리지 않음)을 준다.
 
-use crate::groups::cube_groups;
+use crate::groups::{cube_groups, piece_faces};
 use crate::state::State;
-use crate::topology::{cube_topology, PieceKind, OPPOSITE_FACE, U};
+use crate::topology::{cube_topology, PieceKind, D, F, L, OPPOSITE_FACE, U};
 
 /// 스티커 하나를 어떻게 보일지(사이트 `StickerVisibility`)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +69,11 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
         "none" => mask_from_pieces(n, &[], Hidden),
         "centers" => mask_from_pieces(n, &g.centers, Hidden),
         "corners" => mask_from_pieces(n, &pieces_of_kind(n, &[PieceKind::Corner]), Hidden),
+        // 코너 먼저 「코너 여덟」: 코너 블럭과 제자리를 알려 주는 센터 블럭만 색
+        "corners-centers" => {
+            let corners = pieces_of_kind(n, &[PieceKind::Corner]);
+            mask_from_pieces(n, &cat(&corners, &g.centers), Hidden)
+        }
         "first-layer" => {
             let pieces = [&g.cross[..], &g.first_layer_corners[..], &g.centers[..]].concat();
             mask_from_pieces(n, &pieces, Hidden)
@@ -106,9 +111,28 @@ pub fn mask_for(n: usize, name: &str) -> Option<Vec<Visibility>> {
             out
         }
         "ll-edges" => mask_from_pieces(n, &cat(&g.f2l, &g.last_layer_edges), Gray),
-        // 아래 두 층(2×2는 첫 층)은 색, 윗층 조각은 노란 스티커만 색이고 나머지 스티커는 회색(노란 면 단계)
-        "f2l-oll" => {
-            let mut out = mask_from_pieces(n, &g.f2l, Gray);
+        // 페트루스(노란 면 위로 쥠): 맞춘 큐브(흰 면 위)에서 노란 면에 닿지 않는 조각(F2L), 거기에 왼쪽 면에도 닿지 않는
+        // 조각(2×2×3), 앞면에도 닿지 않는 조각(2×2×2)과 센터는 색, 나머지는 회색
+        "petrus-f2l" | "petrus-222" | "petrus-223" => {
+            let not: &[usize] = match name {
+                "petrus-f2l" => &[D],
+                "petrus-223" => &[D, L],
+                _ => &[D, L, F],
+            };
+            let pieces: Vec<usize> = (0..topo.pieces.len())
+                .filter(|&p| !piece_faces(n, p).iter().any(|f| not.contains(f)))
+                .collect();
+            mask_from_pieces(n, &cat(&pieces, &g.centers), Gray)
+        }
+        // 아래 두 층(2×2는 첫 층, ll-twist는 윗층 엣지까지)은 색, 윗층 조각은 노란 스티커만 색이고 나머지 스티커는 회색
+        // (노란 면 단계, 코너 방향 먼저의 코너 방향 단계)
+        "f2l-oll" | "ll-twist" => {
+            let shown = if name == "ll-twist" {
+                cat(&g.f2l, &g.last_layer_edges)
+            } else {
+                g.f2l.clone()
+            };
+            let mut out = mask_from_pieces(n, &shown, Gray);
             for &p in g.last_layer_corners.iter().chain(&g.last_layer_edges) {
                 for &s in &topo.pieces[p].stickers {
                     if sticker_face(n, s) == YELLOW {

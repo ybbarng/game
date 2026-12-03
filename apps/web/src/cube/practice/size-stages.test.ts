@@ -6,6 +6,7 @@ import { keysForMove } from "../keys/move-keys";
 import { runStage222, stepMoves222 } from "../learn/beginner-path-222";
 import { goalMet } from "../learn/judge";
 import { algTokens } from "../learn/notation";
+import { MORE_STAGES } from "./method-stages";
 import { choicesOf } from "./pick-alg";
 import { alignPrefix, caseStart, SHAPE_TURNS } from "./problem";
 import { CUBIE_STAGES, SIZE_STAGES, stagesForSize } from "./size-stages";
@@ -18,11 +19,37 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
     expect(ids(2)).toEqual([
       "222-top-face",
       "222-top-layer",
+      "222-from333-place",
+      "222-from333-twist",
       "ortega-oll",
       "ortega-pbl",
     ]);
-    expect(ids(3)).toEqual(PRACTICE_STAGES.map((s) => s.id));
-    expect(ids(4)).toEqual(["444-edge-pairs", "parity-4x4"]);
+    // 사이트 공식 연습 단계와 다른 해법 단계를 해법 카드 차례로 잇는다
+    expect(ids(3)).toEqual([
+      ...PRACTICE_STAGES.filter((s) => s.method === "beginner").map(
+        (s) => s.id,
+      ),
+      ...MORE_STAGES.filter(
+        (s) => s.method === "twist-first" || s.method === "one-alg",
+      ).map((s) => s.id),
+      ...PRACTICE_STAGES.filter((s) => s.method === "cfop").map((s) => s.id),
+      ...MORE_STAGES.filter((s) => s.method === "roux").map((s) => s.id),
+      "zz-eo",
+      "zz-pair",
+      "pt-222",
+      "pt-223",
+      "pt-eo",
+      "pt-f2l",
+      "cf-corners",
+      "cf-edges",
+    ]);
+    expect(ids(4)).toEqual([
+      "444-edge-pairs",
+      "parity-4x4",
+      "yau-cross3",
+      "yau-side",
+      "yau-last",
+    ]);
     expect(ids(5)).toEqual(["555-edge-pairs", "edges-5x5"]);
     expect(ids(6)).toEqual(["6-edge-pairs", "6-rabbits"]);
     expect(ids(7)).toEqual(["7-edge-pairs", "7-rabbits"]);
@@ -41,14 +68,19 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
           ).toEqual([]);
   });
 
-  it("상황 수: 2×2 윗면 5·위 층 자리 2·오르테가 OLL 7·PBL 5, 4×4 엣지 짝 2·패리티 2, 5×5 엣지 짝 2·마지막 두 엣지 2, 6×6 2·1, 7×7 2·2", () => {
+  it("상황 수: 2×2 윗면 5·위 층 자리 2·3×3을 아는 사람 코너 자리 4·코너 방향 1·오르테가 OLL 7·PBL 5, 4×4 엣지 짝 2·패리티 2, 5×5 엣지 짝 2·마지막 두 엣지 2, 6×6 2·1, 7×7 2·2", () => {
     expect(SIZE_STAGES.map((s) => [s.id, s.cases.length])).toEqual([
       ["222-top-face", 5],
       ["222-top-layer", 2],
+      ["222-from333-place", 4],
+      ["222-from333-twist", 1],
       ["ortega-oll", 7],
       ["ortega-pbl", 5],
       ["444-edge-pairs", 2],
       ["parity-4x4", 2],
+      ["yau-cross3", 6],
+      ["yau-side", 4],
+      ["yau-last", 9],
       ["555-edge-pairs", 2],
       ["edges-5x5", 2],
       ["6-edge-pairs", 2],

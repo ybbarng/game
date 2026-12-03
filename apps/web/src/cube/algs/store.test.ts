@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { twoHandKeymap } from "../input/keymaps";
 import { ALG_SETS, type AlgCase } from "../learn";
+import { pickAlg } from "../practice/pick-alg";
+import { stageById } from "../practice/stages";
 import { caseById } from "./check";
 import { algLink, parseAlgLink } from "./link";
 import {
@@ -221,5 +224,144 @@ describe("복사·링크", () => {
     });
     expect(parseAlgLink("?case=nope&alg=R")).toBeNull();
     expect(parseAlgLink("")).toBeNull();
+  });
+});
+
+// 2026-12-02 대표 공식을 CFOP 강의 고른 공식으로 옮긴 22개(docs/57 6절 7번). 옛 대표 공식은 그때의 값을 그대로 적어 둔다
+const MOVED: Record<string, { old: string; picked: string }> = {
+  "pll-ja": {
+    old: "x R2 F R F' R U2 r' U r U2 x'",
+    picked: "R' U L' U2 R U' R' U2 R L",
+  },
+  "pll-rb": {
+    old: "R2 F R U R U' R' F' R U2 R' U2 R",
+    picked: "R' U2 R U2 R' F R U R' U' R' F' R2",
+  },
+  "pll-gb": {
+    old: "R' U' R U D' R2 U R' U R U' R U' R2 D",
+    picked: "D R' U' R U D' R2 U R' U R U' R U' R2",
+  },
+  "pll-gd": {
+    old: "R U R' U' D R2 U' R U' R' U R' U R2 D'",
+    picked: "D' R U R' U' D R2 U' R U' R' U R' U R2",
+  },
+  "oll-2": {
+    old: "r U r' U2 r U2 R' U2 R U' r'",
+    picked: "F R U R' U' F' f R U R' U' f'",
+  },
+  "oll-3": {
+    old: "r' R2 U R' U r U2 r' U M'",
+    picked: "f R U R' U' f' U' F R U R' U' F'",
+  },
+  "oll-4": {
+    old: "M U' r U2 r' U' R U' R' M'",
+    picked: "f R U R' U' f' U F R U R' U' F'",
+  },
+  "oll-5": { old: "l' U2 L U L' U l", picked: "r' U2 R U R' U r" },
+  "oll-8": { old: "l' U' L U' L' U2 l", picked: "r' U' R U' R' U2 r" },
+  "oll-13": {
+    old: "F U R U' R2 F' R U R U' R'",
+    picked: "r U' r' U' r U r' y' R' U R",
+  },
+  "oll-15": {
+    old: "l' U' l L' U' L U l' U l",
+    picked: "r' U' r R' U' R U r' U r",
+  },
+  "oll-17": {
+    old: "F R' F' R2 r' U R U' R' U' M'",
+    picked: "R U R' U R' F R F' U2 R' F R F'",
+  },
+  "oll-19": {
+    old: "r' R U R U R' U' M' R' F R F'",
+    picked: "M U R U R' U' M' R' F R F'",
+  },
+  "oll-20": {
+    old: "r U R' U' M2 U R U' R' U' M'",
+    picked: "M U R U R' U' M2 U R U' r'",
+  },
+  "oll-30": {
+    old: "F R' F R2 U' R' U' R U R' F2",
+    picked: "F U R U2 R' U' R U2 R' U' F'",
+  },
+  "oll-32": { old: "L U F' U' L' U L F L'", picked: "R U B' U' R' U R B R'" },
+  "oll-36": {
+    old: "L' U' L U' L' U L U L F' L' F",
+    picked: "R' U' R U' R' U R U l U' R' U x",
+  },
+  "oll-43": { old: "F' U' L' U L F", picked: "R' U' F' U F R" },
+  "oll-51": {
+    old: "F U R U' R' U R U' R' F'",
+    picked: "f R U R' U' R U R' U' f'",
+  },
+  "oll-52": {
+    old: "R U R' U R U' B U' B' R'",
+    picked: "R' U' R U' R' U y' R' U R B",
+  },
+  "oll-53": {
+    old: "l' U2 L U L' U' L U L' U l",
+    picked: "r' U' R U' R' U R U' R' U2 r",
+  },
+  "oll-54": {
+    old: "r U2 R' U' R U R' U' R U' r'",
+    picked: "r U R' U R U' R' U R U2 r'",
+  },
+};
+
+describe("대표 공식을 옮긴 22개: 옛 저장값이 깨지지 않는다", () => {
+  const ids = Object.keys(MOVED);
+
+  it("대표 공식은 고른 공식이고 옛 대표 공식은 바로 뒤 대안으로 남는다", () => {
+    for (const id of ids) {
+      const c = byId(id);
+      expect(c.algs.slice(0, 2), id).toEqual([
+        MOVED[id]?.picked,
+        MOVED[id]?.old,
+      ]);
+    }
+  });
+
+  it("「쓰는 공식」으로 옛 대표 공식을 저장한 값은 그대로 그 공식을 쓴다(사이트 저장 꼴 그대로 읽어서)", () => {
+    const st = memory();
+    st.data.set(
+      ALGS_KEY,
+      JSON.stringify(
+        Object.fromEntries(
+          ids.map((id) => [id, { mine: [], use: MOVED[id]?.old }]),
+        ),
+      ),
+    );
+    const book = loadAlgBook(st);
+    for (const id of ids)
+      expect(usedAlg(book, byId(id)), id).toBe(MOVED[id]?.old);
+  });
+
+  it("공식 연습도 옛 대표 공식을 내 공식(「mine」)으로 고른다", () => {
+    const book: AlgBook = Object.fromEntries(
+      ids.map((id) => [id, { mine: [], use: MOVED[id]?.old as string }]),
+    );
+    const two = twoHandKeymap();
+    for (const id of ids) {
+      const stage = stageById(id.startsWith("pll") ? "pll" : "oll");
+      const c = stage?.cases.find((x) => x.id === id);
+      if (!c) throw new Error(id);
+      expect(pickAlg(c, two, book), id).toMatchObject({
+        alg: MOVED[id]?.old,
+        why: "mine",
+      });
+    }
+  });
+
+  it("「내 공식」에 넣어 둔 옛 대표 공식은 대안으로 보여 겹치지 않는다", () => {
+    const c = byId("oll-5");
+    const book: AlgBook = {
+      "oll-5": { mine: [MOVED["oll-5"]?.old as string] },
+    };
+    const kinds = algsOf(book, c).filter((x) => x.alg === MOVED["oll-5"]?.old);
+    expect(kinds).toEqual([{ alg: MOVED["oll-5"]?.old, kind: "alt" }]);
+  });
+
+  it("고르지 않은 사람(저장값 없음)은 새 대표 공식을 쓴다", () => {
+    for (const id of ids)
+      expect(usedAlg({}, byId(id)), id).toBe(MOVED[id]?.picked);
   });
 });

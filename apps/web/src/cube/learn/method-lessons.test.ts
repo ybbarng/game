@@ -70,7 +70,27 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
     expect(shape("cfop")).toEqual([
       [["cross"], ["cfop-cross"]],
       [["f2l"], ["cfop-f2l-pair"]],
-      [["oll", "pll"], ["cfop-full"]],
+      [
+        ["oll", "pll"],
+        [
+          "cfop-full",
+          "cfop-pll-edges",
+          "cfop-pll-corners",
+          "cfop-pll-adjacent",
+          "cfop-pll-diagonal",
+          "cfop-pll-g",
+          "cfop-pll-recognize",
+          "cfop-oll-ocll",
+          "cfop-oll-tscw",
+          "cfop-oll-ccp",
+          "cfop-oll-ifish",
+          "cfop-oll-knight",
+          "cfop-oll-l",
+          "cfop-oll-bolt",
+          "cfop-oll-dot",
+          "cfop-oll-recognize",
+        ],
+      ],
     ]);
     expect(cfop.tail).toEqual(["cfop-finale"]);
     expect(shape("roux")).toEqual([
@@ -151,7 +171,9 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       expect(ownerSeen, c.id).toEqual(
         c.lessons.map((l) => l.id).filter((l) => ownerSeen.includes(l)),
       );
-      const cards = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
+      // 기본 카드들, 기본 카드가 없으면 주인인 접힌 카드
+      const base = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
+      const cards = base.length > 0 ? base : [owner];
       const all = cards.flatMap(shown);
       expect([...all].sort(), c.id).toEqual(c.lessons.map((l) => l.id).sort());
     }

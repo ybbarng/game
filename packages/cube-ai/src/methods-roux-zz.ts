@@ -1,9 +1,9 @@
 import { FACES, type Face } from "@game/cube-solver";
 import type { PuzzleState } from "@game/puzzle-core";
-import { CPLL, OCLL, PLL } from "./algs";
+import { CPLL, EPLL, OCLL, ROUX_CMLL_CP } from "./algs";
 import { cornerCoord, edgeCoord } from "./cubie";
 import { firstFaceMap, toFacelets } from "./facelets";
-import { applyMatch, lowerSolved, topOriented } from "./ll";
+import { applyMatch, lowerSolved, topCornersPermuted, topOriented } from "./ll";
 import {
   CENTER_OFFSET,
   chunkHeuristic,
@@ -174,7 +174,9 @@ function startFramed(state: PuzzleState, first = 0): Solve {
 
 const blocksOk = (t: Solve) => piecesHome(t, [...LEFT_BLOCK, ...RIGHT_BLOCK]);
 
-/** CMLL(2단계): 위 꼭짓점 방향(공식 7가지) → 자리(2가지). 두 블록을 지킨다 */
+/**
+ * CMLL(2단계, 루 CMLL 강): 위 꼭짓점 방향(2단계 코너 공식 7가지) → 자리(A퍼뮤·Y퍼뮤). 두 블록을 지킨다
+ */
 function cmll(s: Solve): void {
   applyMatch(s, OCLL, (t) => {
     const cb = t.cubie();
@@ -182,7 +184,7 @@ function cmll(s: Solve): void {
   });
   applyMatch(
     s,
-    CPLL,
+    ROUX_CMLL_CP,
     (t) => {
       const cb = t.cubie();
       return blocksOk(t) && cb.cp.every((p, i) => p === i && cb.co[i] === 0);
@@ -322,9 +324,10 @@ function eoLineSpec(t: Solve): SearchSpec {
 }
 
 const f2lOk = (t: Solve) => lowerSolved(t.rel(), 3);
-const PLL_ALGS = PLL.map(([, alg]) => alg);
-
-/** 3×3 ZZ: EO라인 → 왼쪽 블록 → 오른쪽 블록(R·U·L만) → 윗면(꼭짓점 7가지) → PLL */
+/**
+ * 3×3 ZZ: EO라인 → 왼쪽 블록 → 오른쪽 블록(R·U·L만) → 노란 면(꼭짓점 7가지) → 코너 자리 → 엣지 자리.
+ * 마지막 층은 ZZ 강(`zz-path.ts` `nextZzLl`)처럼 2단계 코너 일곱과 2단계 PLL(T·Y퍼뮤 → Ua·Ub·H·Z퍼뮤)이다
+ */
 export function solveZZ(
   state: PuzzleState,
   opts: { first?: number; until?: StageName | undefined } = {},
@@ -345,9 +348,16 @@ export function solveZZ(
     squareThenPair(s, LEFT_BLOCK, RIGHT_SQUARES, RIGHT_PAIRS, RUL_MOVES);
     s.stage("zz-right");
     applyMatch(s, OCLL, (t) => f2lOk(t) && topOriented(t.rel(), 3));
-    s.stage("oll");
-    applyMatch(s, PLL_ALGS, (t) => t.isSolved(), true);
-    s.stage("pll");
+    s.stage("co");
+    applyMatch(
+      s,
+      CPLL,
+      (t) =>
+        f2lOk(t) && topOriented(t.rel(), 3) && topCornersPermuted(t.rel(), 3),
+    );
+    s.stage("cp");
+    applyMatch(s, EPLL, (t) => t.isSolved(), true);
+    s.stage("ep");
     return finish(s);
   });
 }

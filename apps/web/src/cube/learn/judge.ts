@@ -368,6 +368,29 @@ export function goalMet(
 }
 
 /**
+ * 상황 반복 연습의 통과(docs/47 16-55, 코어 `drill_goal_met`). `goalMet`과 같되 「ll」만 좁힌다: 다 맞았거나, 남은 차이가
+ * 쥐기 기준 윗면(색 `topColor`의 층) 돌리기 하나일 때만. `goalMet`의 「ll」은 강 해 보기에서 일부러 넓게 둔 것(어느 면이든
+ * 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다. 다른 목표는 처음부터
+ * 정해진 면만 봐주거나 정확한 모양이라 그대로 `goalMet`이다
+ */
+export function drillGoalMet(
+  n: number,
+  state: PuzzleState,
+  goal: GoalName,
+  topColor: number,
+): boolean {
+  if (goal !== "ll") return goalMet(n, state, goal);
+  if (isSolved(n, state)) return true;
+  for (let f = 0; f < 6; f++)
+    for (let k = 1; k < 4; k++) {
+      const s = turnFace(n, state, f, k);
+      if (isSolved(n, s) && faceIs(n, faceColors(n, s), f, topColor))
+        return true;
+    }
+  return false;
+}
+
+/**
  * 첫 층(흰 코너 넷)이 맞은 방향에서, 지금 위층 코너 중 제자리(방향은 안 봄)인 것의 수.
  * 첫 층이 맞은 방향이 없으면 -1. 초보자 「코너 자리」 단계의 고르기·시험이 쓴다
  */
@@ -419,6 +442,11 @@ export function maskFor(
     }
     case "corners":
       return maskFromPieces(n, piecesOfKind(n, "corner"));
+    case "corners-centers":
+      return maskFromPieces(n, [
+        ...piecesOfKind(n, "corner"),
+        ...cubeGroups(n, U).centers,
+      ]);
     case "piece:UFR":
     case "piece:UF": {
       const p = pieceByName(n, name.slice(PIECE_PREFIX.length));
@@ -593,6 +621,10 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "4x4-yau-cross3": 4,
   "4x4-yau-centers": 4,
   "4x4-yau-cross": 4,
+  "cf-white-corners-solved": 3,
+  "cf-corners-solved": 3,
+  "cf-white-edges-solved": 3,
+  "cf-ud-solved": 3,
 };
 
 export function ruleSize(rule: ScrambleRule): CubeSize {
@@ -768,6 +800,10 @@ const RULE_NEXT: Record<ScrambleRule, GoalName> = {
   "4x4-yau-cross3": "yau-centers",
   "4x4-yau-centers": "yau-cross",
   "4x4-yau-cross": "edges-paired",
+  "cf-white-corners-solved": "cf-corners-placed",
+  "cf-corners-solved": "cf-white-edges",
+  "cf-white-edges-solved": "cf-yellow-edges",
+  "cf-ud-solved": "solved",
 };
 
 /** 스스로 섞기 규칙으로 상황을 만든다. 같은 씨앗이면 같은 상황이다 */
@@ -937,6 +973,46 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
           ...whiteLines(n, 4),
         ]),
       );
+    // 코너 먼저(docs/47 16-59): 맞춘 상태(흰 면 위)의 코너 블럭은 닿은 면이 셋, 엣지 블럭은 둘
+    case "cf-white-corners-solved":
+      return z2(
+        keepRandom(
+          n,
+          rng,
+          piecesWhere(n, (f) => f.length === 3 && f.includes(U)),
+        ),
+      );
+    case "cf-corners-solved":
+      return keepRandom(
+        n,
+        rng,
+        piecesWhere(n, (f) => f.length === 3),
+      );
+    case "cf-white-edges-solved":
+      return z2(
+        keepRandom(
+          n,
+          rng,
+          piecesWhere(
+            n,
+            (f) => f.length === 3 || (f.length === 2 && f.includes(U)),
+          ),
+        ),
+      );
+    case "cf-ud-solved": {
+      // 가운데 층 엣지 넷만 섞고, 강에서처럼 가운데 층을 돌려 센터도 비켜 둔 뒤 가운데 층을 세로로 쥔다(노란 면 위 → z)
+      const ud = keepRandom(
+        n,
+        rng,
+        piecesWhere(
+          n,
+          (f) =>
+            f.length === 3 ||
+            (f.length === 2 && (f.includes(U) || f.includes(FACE_D))),
+        ),
+      );
+      return held(n, ud, `${pick(rng, ["", "E", "E'", "E2"])} z2 z`);
+    }
     case "5x5-two-edges-left": {
       const pairAlg =
         EDGES_5X5.find((c) => c.id === "edges-5x5-pair")?.algs[0] ?? "";
@@ -1087,12 +1163,25 @@ export function makeTrainCase(
     ...caseMoves,
     ...parseMoves(n, uTurn(after)),
   ];
-  const preAuf = uTurn((4 - after) % 4);
+  const state = applyMoves(n, base, setup);
+  const goal = goalForCase(set, c);
+  // 대표 공식이 상황 만드는 공식(setup)의 거꾸로가 아니면(강의 고른 공식으로 옮긴 OLL·PLL) 쥐는 윗면 돌리기가 더 붙는다.
+  // 뒤에 붙인 윗면 돌리기를 되돌리는 것부터 네 가지를 차례로 보고 대표 공식이 목표를 이루는 첫 것을 쓴다
+  const undo = (4 - after) % 4;
+  const tries = auf ? [0, 1, 2, 3].map((k) => uTurn((undo + k) % 4)) : [""];
+  const preAuf =
+    tries.find((pre) =>
+      goalMet(
+        n,
+        applyMoves(n, state, parseMoves(n, `${pre} ${alg}`.trim())),
+        goal,
+      ),
+    ) ?? uTurn(undo);
   return {
     n,
-    state: applyMoves(n, base, setup),
+    state,
     mask: mode === "mask" ? maskFor(n, set.mask) : null,
-    goal: goalForCase(set, c),
+    goal,
     preAuf,
     answer: `${preAuf} ${alg}`.trim(),
   };

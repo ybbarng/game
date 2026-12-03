@@ -296,8 +296,8 @@ describe("풀이 함수와 판정이 맞는다", () => {
         eoline: "eoline",
         "zz-left": "zz-left",
         "zz-right": "f2l",
-        oll: "oll",
-        pll: "solved",
+        co: "oll",
+        ep: "solved",
       },
       seed,
     );

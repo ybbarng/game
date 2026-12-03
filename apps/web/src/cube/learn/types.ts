@@ -21,7 +21,7 @@ export const GOALS = {
   "first-layer": "첫 층(흰 십자 + 흰 코너 넷)",
   "second-layer": "둘째 층까지(첫 층 + 가운데 줄 엣지 넷)",
   f2l: "F2L(아래 두 층 전부)",
-  "f2l-pair:FR": "앞-오른쪽 자리 짝(코너+엣지)",
+  "f2l-pair:FR": "앞-오른쪽 자리 짝(코너 블럭+엣지 블럭)",
   "f2l-pair:FL": "앞-왼쪽 자리 짝",
   "f2l-pair:BR": "뒤-오른쪽 자리 짝",
   "f2l-pair:BL": "뒤-왼쪽 자리 짝",
@@ -62,6 +62,15 @@ export const GOALS = {
   "yau-cross3": "4×4 흰·노랑 센터 + 흰 십자 엣지 셋",
   "yau-centers": "4×4 센터 여섯 + 흰 십자 엣지 셋",
   "yau-cross": "4×4 센터 여섯 + 흰 십자 엣지 넷",
+  // 코너 먼저(judge-methods.ts). 코너 여덟까지는 센터 기준, 엣지 열둘은 가운데 층이 돌아 센터 대신 코너 블럭 기준
+  "cf-white-corners": "코너 먼저 첫 층 코너(흰 코너 넷, 엣지는 안 봄)",
+  "cf-corners-placed":
+    "코너 먼저 위 코너 자리(흰 코너 넷 + 위 코너 넷이 제자리, 위 코너 방향·엣지는 안 봄)",
+  "cf-corners": "코너 여덟(센터 기준 제자리·바른 방향, 엣지는 안 봄)",
+  "cf-white-edges":
+    "코너 여덟 + 흰 엣지 넷(코너 블럭 기준, 가운데 층 센터는 안 봄)",
+  "cf-yellow-edges":
+    "코너 여덟 + 흰·노란 엣지 여덟(코너 블럭 기준, 가운데 층 센터는 안 봄)",
 } as const;
 export type GoalName = keyof typeof GOALS;
 
@@ -77,6 +86,8 @@ export const MASKS = {
   "centers:UF":
     "위·앞 센터 블럭 둘만 보임(색 배치 문제: 나머지 센터 색으로 답이 드러나지 않게)",
   corners: "코너만 보임(3×3에서 엣지·센터를 지우면 2×2)",
+  "corners-centers":
+    "코너 블럭과 센터만 보임(코너 먼저 「코너 여덟」: 엣지 블럭은 보지 않고 제자리는 센터 색으로 찾는다)",
   "piece:UFR": "흰-초록-빨강 코너 블럭과 센터만 보임",
   "piece:UF": "흰-초록 엣지 블럭과 센터만 보임",
   cross: "십자 엣지와 센터만 보임",
@@ -159,6 +170,13 @@ export const SCRAMBLE_RULES = {
   "4x4-yau-cross3": "4×4 흰·노랑 센터와 흰 십자 엣지 셋 맞음",
   "4x4-yau-centers": "4×4 센터 여섯과 흰 십자 엣지 셋 맞음",
   "4x4-yau-cross": "4×4 센터 여섯과 흰 십자 엣지 넷 맞음",
+  "cf-white-corners-solved":
+    "흰 코너 넷만 맞음, 노란 면 위(코너 먼저 위 코너 연습)",
+  "cf-corners-solved": "코너 여덟만 맞음, 흰 면 위(코너 먼저 엣지 연습)",
+  "cf-white-edges-solved":
+    "코너 여덟과 흰 엣지 넷 맞음, 노란 면 위(코너 먼저 노란 엣지 연습)",
+  "cf-ud-solved":
+    "코너 여덟과 흰·노란 엣지 여덟 맞음, 가운데 층 엣지·센터만 섞임, 흰 면 왼쪽(z')으로 쥠(코너 먼저 가운데 줄 연습)",
 } as const;
 export type ScrambleRule = keyof typeof SCRAMBLE_RULES;
 
@@ -265,6 +283,12 @@ export interface LessonStep {
   passedText?: string;
   /** 시작 상황(모든 종류). 없으면 맞춘 큐브 */
   setup?: LessonSetup;
+  /**
+   * 묶음 섞기(`setup` 대신): 공식 묶음의 경우 가운데 하나를 흰 면 아래로 쥐고 앞뒤 윗면 돌리기를 무작위로, 다른 칸은
+   * 그 묶음 「보통」 훈련처럼(`step-start.ts`). 전체 OLL·PLL 묶음 강은 `ll-groups.ts` `llGroupSetup`. 판정 모듈
+   * (judge.ts, Cubie와 같은 값)을 건드리지 않으려 따로 둔다
+   */
+  cases?: { set: AlgSet; ids: string[] };
   /** try: 통과 조건 */
   goal?: GoalName;
   /** 「가리기」 모드에서 쓸 마스크 */
@@ -381,8 +405,38 @@ export const SHEETS = {
   "beginner-pt-fl-pair":
     "페트루스 2×2×3 ②: 코너 블럭을 앞-왼쪽 위에 둔 짝 스물넷과 할 일(초록 위 열둘, 빨강 위 열둘)",
   "beginner-pt-fl-out": "페트루스 2×2×3 ②: 짝 조각이 위 층 밖에 있는 두 경우",
+  // 코너 먼저(beginner-cases.ts CF_SHEETS, corners-first-path.ts, docs/47 16-59)
+  "beginner-cf-corners-look":
+    "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 횟수 없이)",
+  "beginner-cf-corners": "코너 먼저 첫 층 코너: 흰 코너 블럭의 여섯 경우",
+  "beginner-cf-place":
+    "코너 먼저 위 코너 자리: 윗면을 돌려 가며 센 제자리 코너 블럭으로 가르는 경우",
+  "beginner-cf-twist": "코너 먼저 위 코너 방향: 앞-오른쪽 위 코너 블럭의 경우",
+  "beginner-cf-white":
+    "코너 먼저 흰 엣지: 넣을 엣지 블럭의 네 경우(빈자리를 위-왼쪽으로 쥐고)",
+  "beginner-cf-yellow":
+    "코너 먼저 노란 엣지: 넣을 엣지 블럭의 세 경우(빈자리를 위-오른쪽으로 쥐고)",
+  "beginner-cf-middle": "코너 먼저 가운데 층 자리: 센터 블럭과 엣지 블럭 자리",
+  "beginner-cf-flip": "코너 먼저 가운데 층 뒤집기: 이웃한 둘·대각선 둘",
   "tf-flow":
     "코너 방향 관계도: 모양마다 그림처럼 쥐고 공식을 한 번 치면 가는 모양(beginner-cases.ts TWIST_FLOW)",
+  // 전체 OLL 57·PLL 21 묶음 열람 표(ll-sheets.ts, docs/57 3절 2): 경우마다 평면도(PLL은 화살표)·고른 공식·덩어리·알아보는
+  // 법·쥐는 법과 그 경우 연습, 표 끝에 그 묶음 연습·다 익혔는지 확인. 「-all」은 묶음별 평면도만 훑는 표
+  "ll-pll-all": "PLL 21: 묶음별 평면도",
+  "ll-oll-all": "OLL 57: 묶음별 평면도",
+  "ll-pll-edges": "PLL 엣지 블럭만 바꾸는 넷",
+  "ll-pll-corners": "PLL 코너 블럭만 바꾸는 셋",
+  "ll-pll-adjacent": "PLL 이웃한 코너 블럭 둘을 바꾸는 여섯",
+  "ll-pll-diagonal": "PLL 대각선 코너 블럭 둘을 바꾸는 넷",
+  "ll-pll-g": "PLL G퍼뮤 넷",
+  "ll-oll-ocll": "OLL 엣지 블럭이 다 위를 보는 일곱",
+  "ll-oll-tscw": "OLL T·네모·C·W 여덟",
+  "ll-oll-ccp": "OLL 코너 블럭만 맞음·P 여섯",
+  "ll-oll-ifish": "OLL 가로줄·물고기 여덟",
+  "ll-oll-knight": "OLL 기사·어색한 모양 여덟",
+  "ll-oll-l": "OLL L 여섯",
+  "ll-oll-bolt": "OLL 번개 여섯",
+  "ll-oll-dot": "OLL 점 여덟",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -395,6 +449,11 @@ export interface Lesson {
   steps: LessonStep[];
   /** 이 단원과 짝인 공식 훈련 묶음. 단원 끝에 「이 공식 훈련하기」로 잇는다 */
   drill?: AlgSet;
+  /**
+   * 전체 OLL·PLL 강(docs/57 3절 5·6): 강 끝 연습을 `drill` 묶음 가운데 이 묶음 강 키(`ll-groups.ts`, 예 `pll-g`)로 좁히고
+   * 「다 익혔는지 확인」도 함께 잇는다. 「all」이면 그 묶음 전부를 연습·확인한다
+   */
+  drillGroup?: string;
   /** 과정의 단계 지도 단원(단계마다 그림이 붙은 띠를 크게 보인다) */
   stageMap?: boolean;
   /** 그림 큐브 강(docs/55): 이 강의 큐브는 모두 센터 블럭에 무늬를 그린다(`picture/current-mark.ts`) */

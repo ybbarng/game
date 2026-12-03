@@ -33,7 +33,7 @@ const CASES: Case[] = [
   {
     name: "ZZ",
     solve: solveZZ,
-    stages: ["eoline", "zz-left", "zz-right", "oll", "pll"],
+    stages: ["eoline", "zz-left", "zz-right", "co", "cp", "ep"],
     limited: ["zz-left", "zz-right"],
     allowed: /^[RUL]['2]?$/,
   },

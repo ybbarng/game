@@ -8,6 +8,7 @@
 //! | [`scene`] | 조각·스티커 모양, 상태 → 인스턴스, 카메라(사이트 생김새 값) |
 //! | [`render`] | wgpu 그리기(장면 + 실루엣 윤곽), 창 또는 화면 밖 |
 //! | [`practice`] | 공식 연습: 코어 진행기를 한 판에 붙이기, 말풍선 줄(사이트 `practiceBubbleLines`) |
+//! | [`drill`] | 상황 반복 연습: 상황 하나를 섞기마다 새로 만들고 자유롭게 맞추기(기록 없음), 메뉴·말풍선·공식 목록 줄 |
 //! | [`place`] | 상황 놓기: 마지막 층 상황 하나를 한 판에 두기(채점·기록 없음), 메뉴·말풍선 줄 |
 //! | [`json`] | 작은 JSON 읽기·쓰기(연습 기록·내 공식, 사이트와 같은 꼴) |
 //! | [`keycode`] | 맥 키 코드 → `KeyboardEvent.code` |
@@ -19,6 +20,7 @@
 //! 이 크레이트는 CI에서 시험하지 않는다(기능 `wgpu`는 Metal이 있는 맥에서만 돈다). CI는 의존 없는 코어만 본다.
 //! 기능 없이 `cargo test`면 한 판·C ABI·장면 계산만, `cargo test --release --features wgpu`면 그리기 시험까지 돈다.
 
+pub mod drill;
 #[cfg(feature = "wgpu")]
 pub mod ffi;
 pub mod ffi_game;

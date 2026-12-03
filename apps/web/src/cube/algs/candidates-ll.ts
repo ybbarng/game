@@ -129,7 +129,11 @@ export const LL_CANDIDATES: Record<string, CandidateSpec[]> = {
     { alg: "M U R U R' U' M' R' F R F'" },
     { alg: "R' U2 F R U R' U' F2 U2 F R" },
   ],
-  "oll-20": [{ alg: "M U R U R' U' M2 U R U' r'" }],
+  // 첫 후보는 2026-12-02 대표 공식이 되어 자료와 겹친다(후보 목록에서 빠짐). S' 공식은 검사기로 확인해 더했다
+  "oll-20": [
+    { alg: "M U R U R' U' M2 U R U' r'" },
+    { alg: "S' R U R' S U' M' U R U' r'" },
+  ],
   "oll-21": [
     { alg: "U R U R' U R U' R' U R U2 R'" },
     { alg: "F R U R' U' R U R' U' R U R' U' F'" },

@@ -70,16 +70,20 @@ export type BotSkill =
  * 4(2026-11-17): 4×4 중수가 축소법 대신 야우(docs/47 10-4)
  * 5(2026-11-17): 4×4 고수·초고수도 야우(십자를 지키는 짧은 엣지 짝 + CFOP, docs/47 10-5)
  * 6(2026-11-17): 야우 옆 센터를 흰-주황 자리를 오른쪽에 두고 시작(넣은 흰 십자 엣지를 빼지 않게, docs/47 16-22)
+ * 7(2026-12-02): CFOP OLL·PLL 공식을 CFOP 강에서 가르치는 고른 공식으로(`algs.ts`, docs/47 16-57)
+ * 8(2026-12-02): 2단계 OLL·PLL 공식(중수·4단계 마지막 층, 큰 큐브·4×4 야우 포함)을 2단계 OLL·PLL 강의 공식으로(`algs.ts`, docs/47 16-57)
  */
-export const BOT_PLAN_VERSION = 6;
+export const BOT_PLAN_VERSION = 8;
 
 /**
  * 옛 계획 표 가운데 이 기기가 그대로 다시 계산하는 것. 3은 4×4 중수·고수·초고수가 축소법, 4는 4×4 고수·초고수가 축소법이고
  * 중수 야우가 옛 쥐기, 5는 4×4 야우가 옛 쥐기(옆 센터를 가장 짧은 쥐기로 시작)인 것만 다르다(`levelMethod`, `plan.ts`
- * `BASE_MEAN_MS_V3`·`BASE_MEAN_MS_V4`. 표 5와 6은 배율 1 평균이 같다: 쥐기가 갈리는 섞기가 bench 섞기에 없다). 배포 직후
+ * `BASE_MEAN_MS_V3`·`BASE_MEAN_MS_V4`. 표 5와 6은 배율 1 평균이 같다: 쥐기가 갈리는 섞기가 bench 섞기에 없다). 6은 해법·쥐기가
+ * 지금 표와 같고 CFOP OLL·PLL 공식만 옛 표다. 3~6 모두 옛 OLL·PLL 표(`OLL_V6`·`PLL_V6`)로 다시 계산한다(`plan.ts`). 7은 2단계
+ * 공식만 옛 표다. 3~7 모두 옛 2단계 표(`TWO_LOOK_V7`)로 다시 계산한다. 배포 직후
  * 옛 화면 방장의 컴퓨터도 계획을 맞춰 보고, 옛 판의 단계 이름도 그대로 읽힌다
  */
-export const OLD_PLAN_VERSIONS = [3, 4, 5] as const;
+export const OLD_PLAN_VERSIONS = [3, 4, 5, 6, 7] as const;
 export type OldPlanVersion = (typeof OLD_PLAN_VERSIONS)[number];
 
 /** 크기별 단계 목표(한 판 평균, ms). 근거는 docs/47 10-1 */

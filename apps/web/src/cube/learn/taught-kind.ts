@@ -3,7 +3,7 @@
 import type { TaughtStage } from "@game/cube-ai";
 
 import { courseById } from "./courses";
-import { stepIsRandom } from "./judge";
+import { lessonStepIsRandom as stepIsRandom } from "./step-start";
 import type { Lesson, LessonStep } from "./types";
 
 export const BEGINNER_COURSE_ID = "333-beginner";

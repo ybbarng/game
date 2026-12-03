@@ -62,12 +62,33 @@ describe("기본 공식 고르기", () => {
         }
   });
 
-  it("두 손 배치에서 Ja 퍼뮤는 큐브 돌리기 없는 공식으로 바꾼다", () => {
+  // 2026-12-02 Ja 퍼뮤의 대표 공식이 강의 고른 공식(큐브 돌리기 없는 공식)이 되어 예를 Aa 퍼뮤로 옮겼다(docs/57 6절 7번)
+  it("두 손 배치에서 Aa 퍼뮤는 큐브 돌리기 없는 공식으로 바꾼다", () => {
+    const aa = stageById("pll")?.cases.find((c) => c.id === "pll-aa");
+    if (!aa) throw new Error("no Aa");
+    const picked = pickAlg(aa, two);
+    expect(picked.common).toBe("x R' U R' D2 R U' R' D2 R2 x'");
+    expect(picked.alg).toBe("R' F R' B2 R F' R' B2 R2");
+  });
+
+  it("대표 공식을 옮긴 Ja 퍼뮤는 두 손 배치에서 그 대표 공식을 그대로 쓴다(옛 대표 공식이 더 비싸다)", () => {
     const ja = stageById("pll")?.cases.find((c) => c.id === "pll-ja");
     if (!ja) throw new Error("no Ja");
-    const picked = pickAlg(ja, two);
-    expect(picked.common).toBe("x R2 F R F' R U2 r' U r U2 x'");
-    expect(picked.alg).toBe("R' U L' U2 R U' R' U2 R L");
+    expect(pickAlg(ja, two)).toMatchObject({
+      common: "R' U L' U2 R U' R' U2 R L",
+      alg: "R' U L' U2 R U' R' U2 R L",
+      why: "keys",
+    });
+  });
+
+  it("대표 공식을 옮긴 OLL 5는 두 손 배치에서 옛 대표 공식이 키 하나 넘게 싸서 그것을 고른다(고르는 규칙은 그대로)", () => {
+    const c = stageById("oll")?.cases.find((x) => x.id === "oll-5");
+    if (!c) throw new Error("no OLL 5");
+    expect(pickAlg(c, two)).toMatchObject({
+      common: "r' U2 R U R' U r",
+      alg: "l' U2 L U L' U l",
+      why: "keys",
+    });
   });
 
   it("값이 같으면 실물에서 흔한 공식(자료의 첫 공식)을 그대로 쓴다", () => {

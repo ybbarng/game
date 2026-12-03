@@ -4,7 +4,9 @@
 //
 //   apps/cubie/build.sh
 //   CUBIE_NATIVE_SHOT=<폴더> CUBIE_NATIVE_SHOT_HERO=3-beginner:5 apps/cubie/Cubie.app/Contents/MacOS/Cubie
-//   (3×3 밖은 크기도: CUBIE_NATIVE_N=7 CUBIE_NATIVE_SHOT_HERO=7-cfop:5 …, 해법 id는 사이트 `HERO_METHODS`)
+//   (3×3 밖은 크기도: CUBIE_NATIVE_N=7 CUBIE_NATIVE_SHOT_HERO=7-cfop:5 …, 해법 id는 사이트 `HERO_METHODS`.
+//    멈춤이 없는 곳(마지막 층 공식 도중 등)을 견주려면 CUBIE_NATIVE_SHOT_HERO_AT=<수 번호>,… 수 번호는 공통 자료
+//    hero-show.json steps에서 빈 걸음(멈춤)을 뺀 차례, 그 수 앞까지 둔 모습을 찍는다)
 //   node apps/cubie/scripts/hero-compare.mjs <폴더> [사이트 주소, 기본 https://game.byb.kr]
 //
 // 결과: <폴더>/web-hero-<i>.png, <폴더>/compare-hero.png(위 줄 웹, 아래 줄 네이티브, 어두운 회색·#000 바탕).
@@ -15,7 +17,13 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(here, "../../web/package.json"));
-const { webkit } = require("@playwright/test");
+const { chromium, webkit } = require("@playwright/test");
+// 이 맥에 Playwright WebKit이 없으면 `HERO_COMPARE_CHROME=1`로 시스템 Chrome을 쓴다(브라우저를 새로 받지 않는다,
+// e2e/browser.ts와 같은 방식). 생김새 판단은 WebKit이 기준이라(고정 규칙 2-1) Chrome으로 찍은 판은 수·자리 비교용이다
+const launch = () =>
+  process.env.HERO_COMPARE_CHROME === "1"
+    ? chromium.launch({ channel: "chrome", chromiumSandbox: true })
+    : webkit.launch();
 
 const dir = path.resolve(process.argv[2] ?? ".");
 const BASE = process.argv[3] ?? "https://game.byb.kr";
@@ -43,7 +51,7 @@ function appLike() {
   else document.addEventListener("DOMContentLoaded", put);
 }
 
-const browser = await webkit.launch();
+const browser = await launch();
 try {
   const ctx = await browser.newContext({
     viewport: { width: SIDE, height: SIDE },

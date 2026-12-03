@@ -200,12 +200,12 @@ describe("큐브 대결 방", () => {
     expect(guest.state?.players.map((p) => p.bot)).toEqual([
       undefined,
       undefined,
-      "6:fit:41200",
+      "8:fit:41200",
     ]);
     // 2×2 평균은 없다: 초보 목표
     host.setSettings({ n: 2 });
     clock.advance(100);
-    expect(guest.state?.players.at(-1)?.bot).toBe("6:fit:20000");
+    expect(guest.state?.players.at(-1)?.bot).toBe("8:fit:20000");
   });
 });
 

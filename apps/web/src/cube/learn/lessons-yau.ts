@@ -61,7 +61,7 @@ export const YAU_APART_FLIP =
  */
 export const YAU_CROSS3_STATE = "z2 R 2U R' 2D' R2 2U2 R 2D";
 /** 십자 셋 단원 상황의 바탕: 위 상태를 흰-파랑 자리(뒤)가 앞에 오게 쥔 것 */
-const CROSS3_BLUE_FRONT = `${YAU_CROSS3_STATE} y2`;
+export const CROSS3_BLUE_FRONT = `${YAU_CROSS3_STATE} y2`;
 /** 십자 셋 시연(짝 방향이 어긋남): y2로 쥐면 흰-파랑이 앞-왼쪽 줄에 붙어 있고 흰색이 앞. 2U'·2D로 앞-오른쪽 줄(흰색 오른쪽)에 옮겨 F */
 export const YAU_CROSS_PAIR_DEMO = "y2 2U' 2D F";
 /** 같은 시연에서 y2로 쥔 뒤 남은 수(줄·자리 문제와 2U' 한 수 해 보기의 상황) */

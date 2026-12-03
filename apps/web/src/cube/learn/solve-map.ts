@@ -39,6 +39,15 @@ import {
 } from "./beginner-path";
 import { TOP_FACE, TOP_SWAP } from "./beginner-path-222";
 import {
+  KEYHOLE_BACK as CF_KEYHOLE_BACK,
+  KEYHOLE_FRONT as CF_KEYHOLE_FRONT,
+  LAST_SLOT as CF_LAST_SLOT,
+  MID_CROSS as CF_MID_CROSS,
+  MID_CYCLE as CF_MID_CYCLE,
+  MID_FLIP as CF_MID_FLIP,
+  MID_SWAP as CF_MID_SWAP,
+} from "./corners-first-path";
+import {
   CORNER_STUCK,
   EDGE_STUCK,
   JOIN_FRONT,
@@ -577,7 +586,19 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "f2l",
     to: "oll",
     title: "OLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 OLL 묶음 강 여덟과 「OLL 57 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-oll-ocll",
+      "cfop-oll-tscw",
+      "cfop-oll-ccp",
+      "cfop-oll-ifish",
+      "cfop-oll-knight",
+      "cfop-oll-l",
+      "cfop-oll-bolt",
+      "cfop-oll-dot",
+      "cfop-oll-recognize",
+    ],
     formulas: ids(OLL_CASES),
   },
   {
@@ -585,7 +606,16 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "oll",
     to: "solved",
     title: "PLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 PLL 묶음 강 다섯과 「PLL 21 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-pll-edges",
+      "cfop-pll-corners",
+      "cfop-pll-adjacent",
+      "cfop-pll-diagonal",
+      "cfop-pll-g",
+      "cfop-pll-recognize",
+    ],
     formulas: ids(PLL_CASES),
   },
   // 루
@@ -696,7 +726,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ["petrus-f2l-finish"],
     formulas: [],
   },
-  // 사이트에 단원이 없는 마지막 층 갈래와 코너 먼저 해법(공식 모음 자료가 없어 공식 수는 비운다)
+  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
   {
     id: "coll",
     from: "yellow-cross",
@@ -726,16 +756,26 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "scrambled",
     to: "corners-first",
     title: "코너 여덟",
-    lessons: [],
-    formulas: null,
+    // 3×3 처음 맞추기의 코너 돌리기·「코너 자리」 공식 그대로(거꾸로 친 것은 같은 공식, docs/47 16-59)
+    lessons: ["333-cf-corners"],
+    formulas: [TWIST, CORNER_CYCLE],
   },
   {
     id: "cf-edges",
     from: "corners-first",
     to: "solved",
     title: "엣지 열둘",
-    lessons: [],
-    formulas: null,
+    // 오르테가 코너 먼저 해설의 공식(키홀 둘·마지막 키홀·가운데 층 셋·뒤집기, 거꾸로 친 것은 같은 공식)
+    lessons: ["333-cf-edges"],
+    formulas: [
+      CF_KEYHOLE_FRONT,
+      CF_KEYHOLE_BACK,
+      CF_LAST_SLOT,
+      CF_MID_CYCLE,
+      CF_MID_SWAP,
+      CF_MID_CROSS,
+      CF_MID_FLIP,
+    ],
   },
   // 2×2(2×2 처음 맞추기·3×3을 아는 사람의 2×2·오르테가)
   {
@@ -1063,7 +1103,10 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "corners-first",
     title: "코너 먼저",
-    extra: true,
+    // 2026-12-03 HQ(사용자가 맡김): 강의를 이었으니 해법 카드 목록에 기본으로 보인다. 지도는 「공식 하나로 맞추기」처럼
+    // 3×3 노선이 빽빽해지지 않게 「더 보기」를 펼칠 때만(docs/47 16-59)
+    mapExtra: true,
+    course: "333-corners-first",
     edges: ["cf-corners", "cf-edges"],
   },
 ];
@@ -1339,7 +1382,7 @@ export const MAP_MEASURE: {
     // 공식 하나로 맞추기는 평균 수를 카드·지도에 보이지 않는다(2026-12-01 사용자, docs/56 7절). 기록은 one-alg-path.test.ts
     "two-look": 116,
     cfop: 55,
-    roux: 54,
+    roux: 55,
     zz: 84,
     "222-beginner": 50,
     "222-from333": 57,
@@ -1384,8 +1427,8 @@ export const MAP_MEASURE: {
     roux: {
       "roux-fb": 8,
       "roux-sb": 13,
-      cmll: 18,
-      "lse-eo": 6,
+      cmll: 19,
+      "lse-eo": 7,
       "lse-ulur": 5,
       "lse-ep": 4,
     },

@@ -1374,19 +1374,7 @@ test(
   },
 );
 
-// ── 공식 연습(docs/47 16-11) ───────────────────────────────
-
-/** 공식 낱말(면 돌리기만)을 「표기」 배치 키로. R2는 같은 키 두 번(반 바퀴를 나눠 쳐도 맞다) */
-function formulaKeys(alg: string): string[] {
-  return alg
-    .trim()
-    .split(/\s+/)
-    .flatMap((t) => {
-      const code = `Key${t[0] as string}`;
-      if (t.endsWith("2")) return [code, code];
-      return [t.endsWith("'") ? `Shift+${code}` : code];
-    });
-}
+// ── 공식 연습(상황 반복 연습, docs/47 16-52) ─────────────────────
 
 type PracticeSent = {
   type: string;
@@ -1398,6 +1386,7 @@ type PracticeSent = {
       }[]
     | null;
   practice?: string | null;
+  practiceCase?: string;
   practiceStages?: { id: string; title: string; group: string }[];
 };
 
@@ -1410,32 +1399,28 @@ const sentLast = (page: Page, type: string) =>
     type,
   );
 
-/** 연습 한 판의 남은 문제를 끝까지 친다(문제마다 맞춤 표시 0.7초를 시계로 감는다) */
-async function finishRound(page: Page) {
+/**
+ * 고른 공식(앞 돌리기 포함, `data-mini-practice-follow-tokens`)을 「표기」 배치 키로 한 수씩, 통과할 때까지 친다
+ * (PLL처럼 끝 윗면 돌리기 전에 통과할 수 있다)
+ */
+async function playFollowUntilPass(page: Page) {
   const main = page.locator("main[data-mini]");
-  for (;;) {
-    const phase = await main.getAttribute("data-mini-practice-phase");
-    if (phase === "over") return;
-    expect(phase).toBe("play");
-    const index = (await main.getAttribute(
-      "data-mini-practice-index",
-    )) as string;
-    const answer = (await main.getAttribute(
-      "data-mini-practice-answer",
-    )) as string;
-    for (const k of formulaKeys(answer)) await page.keyboard.press(k);
-    await expect(main).toHaveAttribute("data-mini-practice-phase", "pause");
-    await expect(page.locator("[data-mini-practice-ok]")).toHaveCount(1);
-    await page.clock.fastForward(700);
-    await expect(main).not.toHaveAttribute("data-mini-practice-index", index);
+  const tokens = (
+    (await main.getAttribute("data-mini-practice-follow-tokens")) as string
+  ).split(" ");
+  for (const t of tokens) {
+    for (const k of tokenKeys(t)) await page.keyboard.press(k);
+    if ((await main.getAttribute("data-mini-practice-phase")) === "passed")
+      return;
   }
+  await expect(main).toHaveAttribute("data-mini-practice-phase", "passed");
 }
 
 /** 첫 낱말과 다른 면의 키(틀린 수) */
 const wrongKey = (first: string) => (first.startsWith("D") ? "KeyB" : "KeyD");
 
 test(
-  "공식 연습: 작은 앱 창은 말풍선에 공식만(키는 틀린 한 수만), 10문제 뒤 판 끝 결과, Esc로 끝내기",
+  "공식 연습(상황 반복): 작은 앱 창은 말풍선에 「단계 · 상황」, F2 공식 목록에서 고른 공식을 친 데까지 표시, 통과 알림, 섞기는 같은 상황, Esc는 목록 → 연습 끝내기",
   { tag: "@only-desktop" },
   async ({ page }, _info) => {
     await fakeApp(page);
@@ -1451,81 +1436,103 @@ test(
     await fromApp(page, { type: "focus", focused: true });
     await fromApp(page, { type: "caps", hintBubble: true });
 
-    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 그대로)
+    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 13개 + 나머지 해법 단계 26개, 코너 먼저 둘 포함)
     await expect
       .poll(async () => (await sentLast(page, "state"))?.practiceStages?.length)
-      .toBe(12);
+      .toBe(39);
     expect((await sentLast(page, "state"))?.practice).toBeNull();
 
-    // 앱 메뉴 「공식 연습 ▸ 2층」
-    await fromApp(page, { type: "practice", stage: "beginner-second" });
-    await expect(main).toHaveAttribute("data-mini-practice", "beginner-second");
+    // 메뉴 「공식 연습 ▸ CFOP ▸ PLL ▸ T 퍼뮤」(상황 하나)
+    await fromApp(page, { type: "practice", stage: "pll", case: "pll-t" });
+    await expect(main).toHaveAttribute("data-mini-practice", "pll");
+    await expect(main).toHaveAttribute("data-mini-practice-pick", "pll-t");
     await expect(main).toHaveAttribute("data-mini-practice-where", "bubble");
     await expect
-      .poll(async () => (await sentLast(page, "state"))?.practice)
-      .toBe("beginner-second");
+      .poll(async () => {
+        const s = await sentLast(page, "state");
+        return [s?.practice, s?.practiceCase];
+      })
+      .toEqual(["pll", "pll-t"]);
+    // 말풍선 첫 줄은 「단계 · 상황」, 공식을 고르기 전에는 공식 줄이 없다
     await expect
       .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
-      .toBe("2층 1/10 · 콤보 0");
-    let lines = (await sentLast(page, "hint"))?.lines ?? [];
-    const answer = (await main.getAttribute(
-      "data-mini-practice-answer",
-    )) as string;
-    expect(lines.find((l) => l.style === "alg")?.text).toBe(answer);
-    // 따라 치기는 키를 보이지 않는다
-    expect(lines.some((l) => l.style === "keys")).toBe(false);
+      .toBe("PLL · T 퍼뮤");
+    const lines = (await sentLast(page, "hint"))?.lines ?? [];
+    expect(lines.map((l) => l.style)).toEqual(["title"]);
     await expect(page.locator("[data-mini-practice-card]")).toHaveCount(0);
 
-    // 틀린 수: 큐브에 넣지 않고 그 한 수의 키만 잠깐
-    const first = answer.split(" ")[0] as string;
-    await page.keyboard.press(wrongKey(first));
-    await expect(main).toHaveAttribute("data-mini-practice-wrong", first);
-    await expect(main).toHaveAttribute("data-mini-practice-index", "0");
+    // F2: 공식 목록. 줄을 누르면 그 공식을 고르고, 말풍선에 공식이 다음 수 밑줄(now)부터
+    await page.keyboard.press("F2");
+    await expect(main).toHaveAttribute("data-mini-practice-algs", "open");
+    // 96pt 창: 목록 머리는 한 줄로 잘리고, 잘린 다음 줄이 머리 상자 안에 비치지 않는다(상자 높이 = 줄 높이 한 줄)
+    const head = await page.locator("[data-mini-algs] h2").evaluate((h) => {
+      const cs = getComputedStyle(h);
+      return {
+        box: h.clientHeight,
+        line: Number.parseFloat(cs.lineHeight),
+        padding:
+          Number.parseFloat(cs.paddingTop) +
+          Number.parseFloat(cs.paddingBottom),
+      };
+    });
+    expect(head.padding).toBe(0);
+    expect(Math.abs(head.box - head.line)).toBeLessThan(1);
+    await page.locator('[data-mini-alg="0"]').click();
+    await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
+    await expect(main).toHaveAttribute("data-mini-practice-progress", "0:on");
     await expect
       .poll(
         async () =>
-          (await sentLast(page, "hint"))?.lines?.find((l) => l.style === "keys")
+          (await sentLast(page, "hint"))?.lines?.find((l) => l.style === "alg")
+            ?.spans?.[0]?.style,
+      )
+      .toBe("now");
+    const tokens = (await main.getAttribute(
+      "data-mini-practice-follow-tokens",
+    )) as string;
+    const first = tokens.split(" ")[0] as string;
+
+    // 틀린 수도 막지 않고 큐브에 넣는다. 그 수는 빨강(wrong), 되돌리기(Backspace)로 다시 제 길
+    await page.keyboard.press(wrongKey(first));
+    await expect(main).toHaveAttribute("data-mini-practice-progress", "0:off");
+    await expect
+      .poll(
+        async () =>
+          (await sentLast(page, "hint"))?.lines?.find((l) => l.style === "alg")
+            ?.spans?.[0]?.style,
+      )
+      .toBe("wrong");
+    await page.keyboard.press("Backspace");
+    await expect(main).toHaveAttribute("data-mini-practice-progress", "0:on");
+
+    // 공식대로 치면 통과: 말풍선 「통과 · 시간 · 수」
+    await page.clock.fastForward(300);
+    await playFollowUntilPass(page);
+    await expect(main).toHaveAttribute("data-mini-practice-passes", "1");
+    await expect
+      .poll(
+        async () =>
+          (await sentLast(page, "hint"))?.lines?.find((l) => l.style === "ok")
             ?.text,
       )
-      .toMatch(/^\S+ {2}\S/);
-    lines = (await sentLast(page, "hint"))?.lines ?? [];
-    expect(lines.find((l) => l.style === "keys")?.text.split("  ")[0]).toBe(
-      first,
-    );
-    // 수 표기(move)와 키(key, 앱이 키캡 상자로 그림)를 다른 꼴로 보낸다(docs/47 4-4 「수 표기와 키」)
-    const keySpans = lines.find((l) => l.style === "keys")?.spans ?? [];
-    expect(keySpans[0]).toEqual({ text: first, style: "move" });
-    expect(keySpans.some((x) => x.style === "key")).toBe(true);
-    await page.clock.fastForward(1500);
-    await expect(main).not.toHaveAttribute("data-mini-practice-wrong", /.+/);
+      .toMatch(/^통과 · \d+\.\d\d초 · \d+수$/);
 
-    // 10문제를 끊김 없이 치면 판 끝 결과(말풍선)
-    await finishRound(page);
-    await expect
-      .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
-      .toBe("2층 한 판 끝");
-    const texts = ((await sentLast(page, "hint"))?.lines ?? []).map(
-      (l) => l.text,
-    );
-    expect(texts.some((t) => /^정확도 \d+% · 평균 /.test(t))).toBe(true);
-    expect(texts).toContain("느렸던 공식");
-    expect(texts.at(-1)).toBe("Enter 한 판 더 · Esc 연습 끝내기");
-
-    // 연습은 맞추기 기록에 남지 않고, 연습 기록은 앱 저장소의 cube.mini. 아래에
+    // 연습은 맞추기 기록에 남지 않는다
     expect(
       (await page.evaluate(() => localStorage.getItem("cube.mini.v1"))) ?? "",
     ).not.toContain('"ms"');
-    expect(
-      await page.evaluate(() => localStorage.getItem("cube.mini.practice.v1")),
-    ).toContain('"beginner-second"');
-    expect(
-      await page.evaluate(() => localStorage.getItem("cube.practice.v1")),
-    ).toBeNull();
 
-    // 섞기 키(Enter)는 판 끝에서 「한 판 더」
+    // 섞기 키(Enter): 같은 상황을 새로 만든다. 고른 공식은 남는다
     await page.keyboard.press("Enter");
     await expect(main).toHaveAttribute("data-mini-practice-phase", "play");
-    await expect(main).toHaveAttribute("data-mini-practice-index", "0");
+    await expect(main).toHaveAttribute("data-mini-practice-case", "pll-t");
+    await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
+    await expect(main).toHaveAttribute("data-mini-practice-progress", "0:on");
+
+    // 맞추기 키(Shift+Enter): 그 상황을 맞춘 모양으로(통과로 치지 않는다)
+    await page.keyboard.press("Shift+Enter");
+    await expect(main).toHaveAttribute("data-mini-practice-phase", "shown");
+    await expect(main).toHaveAttribute("data-mini-practice-passes", "1");
 
     // 포커스를 잃으면 말풍선을 숨긴다(다른 앱을 쓰는 동안 화면에 남지 않게)
     await fromApp(page, { type: "focus", focused: false });
@@ -1534,8 +1541,11 @@ test(
       .toBeNull();
     await fromApp(page, { type: "focus", focused: true });
 
-    // Esc(앱이 가로채 practice null로 보낸다): 연습 끝내기, 맞추기로
-    await fromApp(page, { type: "practice", stage: null });
+    // Esc는 공식 목록을 먼저 닫고, 다시 누르면 연습 끝내기
+    await page.keyboard.press("Escape");
+    await expect(main).not.toHaveAttribute("data-mini-practice-algs", /.+/);
+    await expect(main).toHaveAttribute("data-mini-practice", "pll");
+    await page.keyboard.press("Escape");
     await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
     await expect
       .poll(async () => (await sentLast(page, "hint"))?.lines)
@@ -1568,29 +1578,46 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await expect(main).toHaveAttribute("data-mini-n", "2");
   await expect
     .poll(menuIds)
-    .toEqual(["222-top-face", "222-top-layer", "ortega-oll", "ortega-pbl"]);
+    .toEqual([
+      "222-top-face",
+      "222-top-layer",
+      "222-from333-place",
+      "222-from333-twist",
+      "ortega-oll",
+      "ortega-pbl",
+    ]);
 
   await fromApp(page, { type: "practice", stage: "222-top-face" });
   await expect(main).toHaveAttribute("data-mini-practice", "222-top-face");
   await expect(main).toHaveAttribute("data-mini-cube-n", "2");
+  // 「모든 상황 섞어서」: 그 단계 상황 하나를 2×2로 만들고, 고른 공식을 치면 통과
+  await expect(main).toHaveAttribute("data-mini-practice-pick", "mixed");
   await expect
     .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
-    .toBe("윗면 1/10 · 콤보 0");
-  const answer = (await main.getAttribute(
-    "data-mini-practice-answer",
-  )) as string;
-  for (const k of formulaKeys(answer)) await page.keyboard.press(k);
-  await expect(main).toHaveAttribute("data-mini-practice-phase", "pause");
+    .toMatch(/^윗면 · \S/);
+  await page.keyboard.press("F2");
+  await page.locator('[data-mini-alg="0"]').click();
+  await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
+  await playFollowUntilPass(page);
+  await expect(main).toHaveAttribute("data-mini-practice-passes", "1");
 
   await fromApp(page, { type: "size", n: 4 });
   await expect(main).toHaveAttribute("data-mini-n", "4");
   await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
   await expect(main).toHaveAttribute("data-mini-cube-n", "4");
-  await expect.poll(menuIds).toEqual(["444-edge-pairs", "parity-4x4"]);
+  await expect
+    .poll(menuIds)
+    .toEqual([
+      "444-edge-pairs",
+      "parity-4x4",
+      "yau-cross3",
+      "yau-side",
+      "yau-last",
+    ]);
 });
 
 test(
-  "공식 연습: 큰 창은 창 안에, 구석 메뉴로 시작, 틀린 한 수만 키캡, 판 끝 결과, Esc로 끝내기",
+  "공식 연습(상황 반복): 큰 창은 창 안에, 구석 메뉴 「공식 연습 ▸ 묶음 ▸ 단계 ▸ 모든 상황 섞어서 | 상황」, 섞어서는 다음 상황이 앞과 다르고, 공식 목록·통과·맞춘 모양·연습 끝내기",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await fixSeed(page, 20261110);
@@ -1602,51 +1629,105 @@ test(
       timeout: SCRAMBLE_TIMEOUT,
     });
     await pauseClock(page);
-    await page.locator("[data-mini-menu]").click();
+    const menu = page.locator("[data-mini-menu]");
+    await menu.click();
     await page.locator('[data-mini-item="practice"]').click();
+    // 연습 밖에서는 공식 목록·연습 끝내기를 누를 수 없다
+    await expect(page.locator("[data-mini-practice-algs-item]")).toBeDisabled();
+    await expect(page.locator("[data-mini-practice-stop]")).toBeDisabled();
+    // 단계를 펼치면 「모든 상황 섞어서」와 상황들
     await page.locator('[data-mini-practice-stage="beginner-second"]').click();
+    const cases = page.locator(
+      "[data-mini-practice-menu] [data-mini-practice-case]",
+    );
+    await expect(cases.first()).toHaveText("모든 상황 섞어서");
+    await expect(cases).not.toHaveCount(1);
+    await shot(page, "mini-drill-menu", info.project.name);
+    await cases.first().click();
     await expect(main).toHaveAttribute("data-mini-practice", "beginner-second");
+    await expect(main).toHaveAttribute("data-mini-practice-pick", "mixed");
     await expect(main).toHaveAttribute("data-mini-practice-where", "inline");
     const card = page.locator("[data-mini-practice-card]");
     await expect(card).toHaveAttribute("data-mini-practice-card", "full");
-    await expect(card.locator("[data-mini-practice-name]")).not.toBeEmpty();
+    await expect(card.locator("[data-mini-practice-name]")).toHaveText(
+      /^2층 · \S/,
+    );
+    await expect(card.locator("[data-mini-practice-tokens]")).toHaveCount(0);
+    await shot(page, "mini-drill-start", info.project.name);
+
+    // 섞어서: 수를 둔 뒤 섞기 키를 누르면 앞 상황과 다른 상황
+    for (let i = 0; i < 3; i++) {
+      const before = (await main.getAttribute(
+        "data-mini-practice-case",
+      )) as string;
+      await page.keyboard.press("KeyR");
+      await page.keyboard.press("Enter");
+      await expect(main).not.toHaveAttribute("data-mini-practice-case", before);
+    }
+
+    // 메뉴 「공식 목록」: 줄마다 공식과 수 개수, 고르면 노란 막대(aria-pressed)와 창 안에 공식
+    await menu.click();
+    await page.locator("[data-mini-practice-algs-item]").click();
+    await expect(main).toHaveAttribute("data-mini-practice-algs", "open");
+    const rows = page.locator("[data-mini-alg]");
+    await expect(rows.first()).toContainText(/\d+수$/);
+    await rows.first().click();
+    await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
     await expect(card.locator('[data-token-state="now"]')).toHaveCount(1);
-    // 키는 숨긴다
-    await expect(page.locator("[data-mini-practice-wrong-keys]")).toHaveCount(
-      0,
-    );
-    await shot(page, "mini-practice-inline", info.project.name);
+    await shot(page, "mini-drill-algs", info.project.name);
 
-    const answer = (await main.getAttribute(
-      "data-mini-practice-answer",
-    )) as string;
-    await page.keyboard.press(wrongKey(answer.split(" ")[0] as string));
+    // 틀린 수: 그 수는 빨강(막지 않는다)
+    const first = (
+      (await main.getAttribute("data-mini-practice-follow-tokens")) as string
+    ).split(" ")[0] as string;
+    await page.keyboard.press(wrongKey(first));
     await expect(card.locator('[data-token-state="wrong"]')).toHaveCount(1);
-    await expect(page.locator("[data-mini-practice-wrong-keys]")).toHaveCount(
-      1,
-    );
-    await shot(page, "mini-practice-wrong", info.project.name);
-    await page.clock.fastForward(1500);
-    await expect(page.locator("[data-mini-practice-wrong-keys]")).toHaveCount(
-      0,
-    );
+    await shot(page, "mini-drill-wrong", info.project.name);
+    await page.keyboard.press("Backspace");
+    await expect(card.locator('[data-token-state="now"]')).toHaveCount(1);
 
-    await finishRound(page);
-    const summary = page.locator("[data-mini-practice-summary]");
-    await expect(summary).toBeVisible();
-    await expect(summary.locator('[data-stat="accuracy"] dd')).toHaveText(
-      /^\d+%$/,
+    // 통과: 창 안에 「통과 · 시간 · 수」, 공식 낱말은 모두 초록
+    await page.clock.fastForward(1200);
+    await playFollowUntilPass(page);
+    await expect(card.locator("[data-mini-practice-pass]")).toHaveText(
+      /^통과 · \d+\.\d\d초 · \d+수$/,
     );
-    // 첫 문제에서 한 번 틀려 그 뒤 아홉 문제가 이어진 콤보
-    await expect(summary.locator('[data-stat="combo"] dd')).toHaveText("9");
-    await expect(
-      summary.locator("[data-mini-practice-slow] li"),
-    ).not.toHaveCount(0);
-    await shot(page, "mini-practice-summary", info.project.name);
+    await expect(card.locator('[data-token-state="next"]')).toHaveCount(0);
+    await shot(page, "mini-drill-passed", info.project.name);
 
-    await page.keyboard.press("Escape");
+    // 같은 줄을 다시 누르면 고른 공식을 끈다
+    await rows.first().click();
+    await expect(main).not.toHaveAttribute("data-mini-practice-follow", /.+/);
+    // F2로 목록을 닫는다
+    await page.keyboard.press("F2");
+    await expect(main).not.toHaveAttribute("data-mini-practice-algs", /.+/);
+
+    // 메뉴 「맞춘 상태로」: 그 상황을 맞춘 모양으로(연습은 그대로)
+    await page.keyboard.press("Enter");
+    await menu.click();
+    await page.locator('[data-mini-item="reset"]').click();
+    await expect(main).toHaveAttribute("data-mini-practice-phase", "shown");
+    await expect(main).toHaveAttribute("data-mini-practice", "beginner-second");
+
+    // 상황 하나 고르기: 메뉴에서 그 상황만, 섞기 키를 눌러도 같은 상황
+    await menu.click();
+    const second = cases.nth(1);
+    const caseId = (await second.getAttribute(
+      "data-mini-practice-case",
+    )) as string;
+    await second.click();
+    await expect(main).toHaveAttribute("data-mini-practice-pick", caseId);
+    await page.keyboard.press("Enter");
+    await expect(main).toHaveAttribute("data-mini-practice-case", caseId);
+
+    // 메뉴 「연습 끝내기」: 맞추던 판으로, 기록은 없다
+    await menu.click();
+    await page.locator("[data-mini-practice-stop]").click();
     await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
-    await expect(summary).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    expect(
+      (await page.evaluate(() => localStorage.getItem("cube.mini.v1"))) ?? "",
+    ).not.toContain('"ms"');
   },
 );
 

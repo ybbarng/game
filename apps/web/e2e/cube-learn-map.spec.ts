@@ -82,10 +82,12 @@ test("배우기: 2단계 OLL·PLL 지도는 해법 카드 띠와 같은 다섯 �
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "3강 노란 십자(OLL 첫 걸음)",
   );
-  // CFOP 지도의 OLL·PLL 칸은 앞 과정에서 배워 이 과정 단원으로 잇지 않는다
+  // CFOP 지도의 OLL·PLL 칸은 전체 OLL·PLL 강으로 잇는다(docs/57: OLL 칸은 첫 강, PLL 칸은 PLL 강)
   await page.goto("/cube/learn?lesson=cfop-f2l-pair");
   await expect(page.locator("[data-stage-header] li")).toHaveCount(4);
-  await expect(page.locator("[data-stage-header] li a")).toHaveCount(2);
+  await expect(page.locator("[data-stage-header] li a")).toHaveCount(4);
+  await page.goto("/cube/learn?lesson=cfop-pll-g");
+  await expect(page.locator("[data-stage-label]")).toHaveText("4단계 중 4단계");
 });
 
 test("배우기: 4×4 야우 지도도 다섯 단계를 단계별로 시연한다(야우 풀이 함수의 수)", async ({

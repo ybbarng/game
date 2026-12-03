@@ -6,7 +6,7 @@ import {
 } from "@game/cube-engine";
 import { cubieToFacelets, solvedCubie } from "@game/cube-solver";
 import { describe, expect, it } from "vitest";
-import { CPLL, OCLL_2X2 } from "./algs";
+import { CPLL_2X2, OCLL_2X2 } from "./algs";
 import { lowerSolved, matchAlg, topOriented } from "./ll";
 import {
   solveAdvanced2,
@@ -55,7 +55,7 @@ function state2(co: number[], cp: number[] = [0, 1, 2, 3]): Solve {
 
 describe("2×2 공식 표", () => {
   it("2×2 공식은 바깥 면 수만 쓴다(r·M은 2×2에서 뜻이 바뀐다)", () => {
-    for (const alg of [...OCLL_2X2, ...CPLL]) {
+    for (const alg of [...OCLL_2X2, ...CPLL_2X2]) {
       expect(alg).toMatch(/^[RUFLDB2' ]+$/);
     }
   });
@@ -92,7 +92,7 @@ describe("2×2 공식 표", () => {
     for (const cp of perms) {
       const m = matchAlg(
         state2([0, 0, 0, 0], cp),
-        CPLL,
+        CPLL_2X2,
         (s) => s.isSolved(),
         true,
       );

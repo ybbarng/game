@@ -5,15 +5,16 @@ mod json;
 
 use std::collections::HashMap;
 
+use cube_core::judge::{goal_met, Goal};
 use cube_core::keys::{notation_to_move, preset_keymap, Preset};
-use cube_core::notation::AXIS_NAMES;
+use cube_core::notation::{parse_moves, AXIS_NAMES};
 use cube_core::practice::{
-    board_for, case_start, draw_round, key_cost, menu_stages, pick_alg, place_case, place_stages,
-    placed_solves, problem_of, stage_by_id, AlgBook, CaseAlgs, CaseStats, DrawOptions,
-    PracticeEvent, PracticeInput, PracticeMode, PracticePhase, PracticeRecord, PracticeSession,
-    TrainBook, PRACTICE_N, ROUND_SIZE,
+    alg_tokens, board_for, case_start, draw_round, key_cost, menu_stages, pick_alg, place_case,
+    place_stages, placed_solves, problem_of, stage_by_id, AlgBook, CaseAlgs, CaseStats,
+    DrawOptions, PracticeEvent, PracticeInput, PracticeMode, PracticePhase, PracticeRecord,
+    PracticeSession, TrainBook, PRACTICE_N, ROUND_SIZE,
 };
-use cube_core::state::{face_colors, State};
+use cube_core::state::{apply_moves, face_colors, State};
 use json::Json;
 
 fn colors(n: usize, s: &State) -> String {
@@ -108,6 +109,33 @@ fn practice_matches_site() {
 
     for c in root.get("cases").arr() {
         let stage = stage_by_id(c.get("stage").str()).expect("단계");
+        // 통과 모양: 상황의 시작 모양에서 흔한 공식을 한 수씩 둔 모양마다 통과 모양인가
+        if c.get("kind").str() == "goal" {
+            for x in c.get("cases").arr() {
+                total += 1;
+                let case = stage.case(x.get("id").str()).expect("상황");
+                bad.check(
+                    &format!("{} {} 통과 모양 이름", stage.id, case.id),
+                    case.goal,
+                    x.get("goal").str(),
+                );
+                let goal = Goal::from_id(case.goal).expect("통과 모양");
+                let n = stage.n;
+                let mut s = case_start(stage, case, "");
+                let mut met = String::new();
+                met.push(if goal_met(n, &s, goal) { '1' } else { '0' });
+                for t in alg_tokens(case.algs[0]) {
+                    s = apply_moves(n, &s, &parse_moves(n, &t).expect("수"));
+                    met.push(if goal_met(n, &s, goal) { '1' } else { '0' });
+                }
+                bad.check(
+                    &format!("{} {} 통과 모양", stage.id, case.id),
+                    met.as_str(),
+                    x.get("met").str(),
+                );
+            }
+            continue;
+        }
         if c.get("kind").str() == "stage" {
             for (p, list) in obj(c.get("picks")) {
                 let km = preset_keymap(preset(p));
@@ -443,6 +471,34 @@ fn practice_matches_site() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// 2026-12-02 대표 공식을 CFOP 강의 고른 공식으로 옮긴 경우(docs/57 6절 7번): 사이트 저장값(`cube.algs.v1`)에
+/// 「쓰는 공식」으로 옛 대표 공식이 남아 있으면 앱 공식 연습도 그 공식을 내 공식으로 고른다. 옛 대표 공식은 바로 뒤 대안이다
+#[test]
+fn moved_main_algs_keep_old_saved_choice() {
+    let moved: [(&str, &str, &str); 3] = [
+        ("pll", "pll-ja", "x R2 F R F' R U2 r' U r U2 x'"),
+        ("pll", "pll-gb", "R' U' R U D' R2 U R' U R U' R U' R2 D"),
+        ("oll", "oll-5", "l' U2 L U L' U l"),
+    ];
+    let km = preset_keymap(Preset::Notation);
+    for (stage_id, id, old) in moved {
+        let stage = stage_by_id(stage_id).expect("단계");
+        let case = stage.cases.iter().find(|c| c.id == id).expect("상황");
+        assert_eq!(case.algs[1], old, "{id}");
+        let mut book = AlgBook::new();
+        book.insert(
+            id.to_string(),
+            CaseAlgs {
+                mine: vec![],
+                use_alg: Some(old.to_string()),
+            },
+        );
+        let picked = pick_alg(case, &km, &book, stage.n);
+        assert_eq!(picked.alg, old, "{id}");
+        assert_eq!(picked.common, case.algs[0], "{id}");
+    }
 }
 
 /// 상황 놓기: 마지막 층 네 단계의 모든 상황에서, 놓은 모양에 보일 공식을 두면 그 단계가 풀린다(두 배치 모두).

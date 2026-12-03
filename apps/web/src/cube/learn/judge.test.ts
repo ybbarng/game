@@ -178,6 +178,16 @@ describe("스스로 섞기 규칙", () => {
     "4x4-yau-cross3": { yes: ["yau-cross3"], no: ["yau-centers"] },
     "4x4-yau-centers": { yes: ["yau-centers"], no: ["yau-cross"] },
     "4x4-yau-cross": { yes: ["yau-cross", "centers"], no: ["edges-paired"] },
+    "cf-white-corners-solved": {
+      yes: ["cf-white-corners"],
+      no: ["cf-corners-placed"],
+    },
+    "cf-corners-solved": { yes: ["cf-corners"], no: ["cf-white-edges"] },
+    "cf-white-edges-solved": {
+      yes: ["cf-corners", "cf-white-edges"],
+      no: ["cf-yellow-edges"],
+    },
+    "cf-ud-solved": { yes: ["cf-yellow-edges"], no: ["solved"] },
   };
 
   it("규칙 이름을 모두 다룬다", () => {

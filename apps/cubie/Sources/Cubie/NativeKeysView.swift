@@ -4,7 +4,7 @@ import CubieNativeC
 
 /// 네이티브 단축키 표(F1, docs/47 15-25·docs/52 5-6): 사이트 `?view=keys&panel=1`(`KeysPanelPage` + `KeyboardMap` 「모두」)과
 /// 같은 내용을 앱이 그린다. 웹 화면을 띄우지 않아 F1을 켜도 웹 프로세스(약 35MB)가 생기지 않는다.
-/// - 위 줄: 섞기·되돌리기 키(지금 배치에서 읽음), 힌트 `\`, 닫기 F1·Esc, 오른쪽에 크기·배치 이름
+/// - 위 줄: 섞기·되돌리기 키(지금 배치에서 읽음), 힌트 `\`(공식 연습 중이면 공식 목록 F2), 닫기 F1·Esc, 오른쪽에 크기·배치 이름
 /// - 키보드 그림: 실제 키보드 비례, 칸마다 맨 위 굵은 글은 그냥 칠 때, 그 아래 Shift, 맨 아래 Alt. 칸 글은 Rust 코어가
 ///   사이트와 같게 만든다(`cubie_game_key_table`, 3×3의 2L′ → M′, 못 쓰는 수는 흐리게). 칸 색도 사이트와 같다: 면 돌리기는
 ///   칸 바탕에 면 색을 옅게, 큐브 돌리기는 칸 아래 점선·가운데 층은 짧은 선에 빌린 면 색(코어 `keys::paint`, `keypaint.json`)
@@ -42,11 +42,13 @@ final class NativeKeysView: NSView {
     var bindings: [Binding]
     var cells: [String: [Line]]
     var look = Look()
+    /// 공식 연습 중(위 줄에 힌트 대신 공식 목록 F2)
+    var practicing = false
 
     static let empty = Source(preset: "twoHand", bindings: [], cells: [:])
 
     /// 코어 게임의 지금 배치에서 크기 n의 표
-    static func of(game: OpaquePointer, n: Int, preset: String, look: Look = Look()) -> Source {
+    static func of(game: OpaquePointer, n: Int, preset: String, look: Look = Look(), practicing: Bool = false) -> Source {
       let bindings = NativeCore.string { cubie_game_key_bindings(game, UInt32(n), $0, $1) }.split(separator: "\n")
         .compactMap { line -> Binding? in
           let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
@@ -54,7 +56,8 @@ final class NativeKeysView: NSView {
           return Binding(code: f[0], mods: m, action: f[2])
         }
       let table = NativeCore.string { cubie_game_key_table(game, UInt32(n), $0, $1) }
-      return Source(preset: preset, bindings: bindings, cells: NativeKeysView.parseTable(table), look: look)
+      return Source(
+        preset: preset, bindings: bindings, cells: NativeKeysView.parseTable(table), look: look, practicing: practicing)
     }
   }
 
@@ -198,7 +201,7 @@ final class NativeKeysView: NSView {
     // 위 줄
     var x = pad
     let topY: CGFloat = 8
-    for (keys, what) in [(label(0), "섞기"), (label(1), "되돌리기"), ("\\", "힌트"), ("F1, Esc", "닫기")] where !keys.isEmpty {
+    for (keys, what) in KeysTopLine.items(scramble: label(0), undo: label(1), practicing: source.practicing) {
       let k = NSAttributedString(string: keys + " ", attributes: [.font: bold, .foregroundColor: NSColor.white])
       let w = NSAttributedString(string: what, attributes: [.font: small, .foregroundColor: dim])
       k.draw(at: NSPoint(x: x, y: topY))

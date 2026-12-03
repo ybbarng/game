@@ -21,6 +21,7 @@ export * from "./plan";
 export * from "./skill";
 export {
   type HumanSolve,
+  mergeMoves,
   type SolveStage,
   STAGE_LABELS,
   type StageName,
