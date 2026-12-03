@@ -32,6 +32,12 @@ const EO7 = "M' U M";
 const ULUR7 = "U2 M U2 M U'";
 const EP7 = "U2 M' U2 M'";
 
+/** 시연·해 보기 섞기의 단계별 수(Cubie 공식 연습이 단계마다 시작 상황과 모범 답으로 쓴다) */
+export const ROUX_SOLVES = {
+  demo: [S21, FB21, SB21, CMLL21, EO21, ULUR21, EP21],
+  try: [S7, FB7, SB7, CMLL7, EO7, ULUR7, EP7],
+} as const;
+
 const intro: Lesson = {
   id: "roux-intro",
   size: 3,

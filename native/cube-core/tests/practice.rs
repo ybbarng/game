@@ -5,15 +5,16 @@ mod json;
 
 use std::collections::HashMap;
 
+use cube_core::judge::{goal_met, Goal};
 use cube_core::keys::{notation_to_move, preset_keymap, Preset};
-use cube_core::notation::AXIS_NAMES;
+use cube_core::notation::{parse_moves, AXIS_NAMES};
 use cube_core::practice::{
-    board_for, case_start, draw_round, key_cost, menu_stages, pick_alg, place_case, place_stages,
-    placed_solves, problem_of, stage_by_id, AlgBook, CaseAlgs, CaseStats, DrawOptions,
-    PracticeEvent, PracticeInput, PracticeMode, PracticePhase, PracticeRecord, PracticeSession,
-    TrainBook, PRACTICE_N, ROUND_SIZE,
+    alg_tokens, board_for, case_start, draw_round, key_cost, menu_stages, pick_alg, place_case,
+    place_stages, placed_solves, problem_of, stage_by_id, AlgBook, CaseAlgs, CaseStats,
+    DrawOptions, PracticeEvent, PracticeInput, PracticeMode, PracticePhase, PracticeRecord,
+    PracticeSession, TrainBook, PRACTICE_N, ROUND_SIZE,
 };
-use cube_core::state::{face_colors, State};
+use cube_core::state::{apply_moves, face_colors, State};
 use json::Json;
 
 fn colors(n: usize, s: &State) -> String {
@@ -108,6 +109,33 @@ fn practice_matches_site() {
 
     for c in root.get("cases").arr() {
         let stage = stage_by_id(c.get("stage").str()).expect("단계");
+        // 통과 모양: 상황의 시작 모양에서 흔한 공식을 한 수씩 둔 모양마다 통과 모양인가
+        if c.get("kind").str() == "goal" {
+            for x in c.get("cases").arr() {
+                total += 1;
+                let case = stage.case(x.get("id").str()).expect("상황");
+                bad.check(
+                    &format!("{} {} 통과 모양 이름", stage.id, case.id),
+                    case.goal,
+                    x.get("goal").str(),
+                );
+                let goal = Goal::from_id(case.goal).expect("통과 모양");
+                let n = stage.n;
+                let mut s = case_start(stage, case, "");
+                let mut met = String::new();
+                met.push(if goal_met(n, &s, goal) { '1' } else { '0' });
+                for t in alg_tokens(case.algs[0]) {
+                    s = apply_moves(n, &s, &parse_moves(n, &t).expect("수"));
+                    met.push(if goal_met(n, &s, goal) { '1' } else { '0' });
+                }
+                bad.check(
+                    &format!("{} {} 통과 모양", stage.id, case.id),
+                    met.as_str(),
+                    x.get("met").str(),
+                );
+            }
+            continue;
+        }
         if c.get("kind").str() == "stage" {
             for (p, list) in obj(c.get("picks")) {
                 let km = preset_keymap(preset(p));

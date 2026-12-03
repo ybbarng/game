@@ -3,13 +3,20 @@
  * 공식 고르기·판정·콤보·한 판 끝을 사이트 코드로 돌린 결과다. 꼴과 다시 쓰는 법은 `core-fixtures.ts` 머리말과 같다.
  * 화면은 이 파일을 부르지 않는다(시험 전용).
  */
-import { type CubeMove, faceColors } from "@game/cube-engine";
+import {
+  applyMoves,
+  type CubeMove,
+  faceColors,
+  parseMoves,
+} from "@game/cube-engine";
 import { ManualClock } from "@game/fair-play";
 import { createRng, nextInt, type RngState } from "@game/mighty-engine";
 
 import type { AlgBook } from "../algs/store";
 import { notationToMove } from "../input/actions";
 import { type Keymap, notationKeymap, twoHandKeymap } from "../input/keymaps";
+import { goalMet } from "../learn/judge";
+import { algTokens } from "../learn/notation";
 import type { CaseStats, TrainBook } from "../learn/progress";
 import { menuStagesFor, methodTitle } from "../mini/practice";
 import { drawRound } from "../practice/deck";
@@ -342,6 +349,33 @@ function runScenario(sc: Scenario) {
   return { ...sc, ops, out, record: follow, train };
 }
 
+/**
+ * 통과 모양(`goalMet`): 단계마다 상황의 시작 모양에서 흔한 공식을 한 수씩 둔 모양들이 그 상황의 통과 모양인가(「0」·「1」,
+ * 시작 모양부터). 통과 모양이 아닌 모양까지 보게 공식 가운데 모양을 모두 견준다. Cubie 상황 반복 연습(drill.rs)이 쓴다
+ */
+function goalChecks() {
+  return CUBIE_STAGES.map((stage) => {
+    const n = stageSize(stage);
+    return {
+      stage: stage.id,
+      cases: stage.cases.map((c) => {
+        const tokens = algTokens(c.algs[0] as string);
+        let s = caseStart(stage, c);
+        const met = [goalMet(n, s, stage.goal(c))];
+        for (const t of tokens) {
+          s = applyMoves(n, s, parseMoves(n, t));
+          met.push(goalMet(n, s, stage.goal(c)));
+        }
+        return {
+          id: c.id,
+          goal: stage.goal(c),
+          met: met.map((m) => (m ? "1" : "0")).join(""),
+        };
+      }),
+    };
+  });
+}
+
 /** 상황 놓기(`place.ts`): 단계·상황 × 키 배치 → 시작 모양과 보일 공식 */
 function places() {
   return PLACE_STAGES.map((stage) => ({
@@ -363,13 +397,14 @@ function places() {
 export function buildPractice(): string {
   return fixtureJson(
     {
-      what: "공식 연습(practice/): 크기마다 메뉴 단계, 단계(모든 크기)·키 배치마다 고른 공식과 키 비용, 씨앗·기록 → 출제와 시작 모양, 진행기 차례(ManualClock) → 화면 상태·소리·기록, 상황 놓기(place): 단계·상황 × 키 배치 → 시작 모양과 보일 공식",
+      what: "공식 연습(practice/): 크기마다 메뉴 단계, 단계(모든 크기)·키 배치마다 고른 공식과 키 비용, 씨앗·기록 → 출제와 시작 모양, 진행기 차례(ManualClock) → 화면 상태·소리·기록, 상황 놓기(place): 단계·상황 × 키 배치 → 시작 모양과 보일 공식, 통과 모양(goal): 상황마다 시작 모양에서 흔한 공식을 한 수씩 둔 모양이 통과 모양인가",
       menus: Object.fromEntries(SIZES.map((n) => [n, menuStagesFor(n)])),
     },
     [
       ...picksAndDraws().map((x) => ({ kind: "stage", ...x })),
       ...SCENARIOS.map((sc) => ({ kind: "session", ...runScenario(sc) })),
       ...places().map((x) => ({ kind: "place", ...x })),
+      ...goalChecks().map((x) => ({ kind: "goal", ...x })),
     ],
   );
 }

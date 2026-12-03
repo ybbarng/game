@@ -44,7 +44,7 @@ pub fn place_menu_lines() -> Vec<String> {
 impl Game {
     /// 상황 하나를 놓는다(3×3, 공식 연습 밖에서만). 내 공식은 사이트와 같은 JSON(`cube.algs.v1`). 못 놓으면 false
     pub fn place(&mut self, stage: &str, case: &str, alg_book: &str) -> bool {
-        if self.n != PRACTICE_N || self.practicing() {
+        if self.n != PRACTICE_N || self.practicing() || self.drilling() {
             return false;
         }
         let Some(p) = place_case(stage, case, self.keymap(), &json::alg_book(alg_book)) else {

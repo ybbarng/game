@@ -51,6 +51,10 @@ export const CORE_MASKS: readonly MaskName[] = [
   "ll-cross",
   "ll-edges",
   "f2l-oll",
+  "ll-twist",
+  "petrus-f2l",
+  "petrus-222",
+  "petrus-223",
 ];
 
 const LETTER: Record<StickerVisibility, string> = {

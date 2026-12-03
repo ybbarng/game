@@ -7,6 +7,7 @@ import {
   BEGINNER_CORNERS,
   BEGINNER_CROSS,
   BEGINNER_EDGES,
+  BEGINNER_FIRST_CORNERS,
   BEGINNER_SECOND,
   BEGINNER_TWIST,
   BEGINNER_YELLOW_CROSS,
@@ -51,6 +52,17 @@ export const PRACTICE_STAGES: PracticeStage[] = [
     auf: false,
     goal: () => "white-cross",
     cases: BEGINNER_CROSS,
+  },
+  {
+    // 강 차례대로 십자 다음(learn/lessons-333.ts 「첫 층 코너」). 흰 면을 위에 둔 채 넣는다(쥐기 없음)
+    id: "beginner-first-corners",
+    title: "첫 층 코너",
+    method: "beginner",
+    hold: "",
+    mask: "first-layer",
+    auf: false,
+    goal: () => "first-layer",
+    cases: BEGINNER_FIRST_CORNERS,
   },
   {
     id: "beginner-second",

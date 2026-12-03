@@ -24,6 +24,7 @@
 //! | [`reduction`]·[`big`] | `packages/cube-reduction`(축소법 네 단계)·`packages/cube-ai` `big.ts`(축소 뒤 3×3 사람 해법, 홈 시연 4×4~7×7) |
 //! | [`human`]·[`hint`] | `packages/cube-ai`(`solveCfop`·`solveAdvanced2`와 그 단계·탐색), 웹 `mini/hint-pick.ts`(공식 보기 고르기) |
 //! | [`mask`] | `packages/cube-engine/src/mask.ts`·웹 `learn/judge.ts` `maskFor`(공식 연습 가리기) |
+//! | [`drill`] | (Cubie만) 상황 반복 연습: 공식 연습 단계의 상황 하나를 섞기마다 새로 만들고 자유롭게 맞춘다(docs/47 16-52) |
 //! | [`practice`] | 웹 `practice/`(단계·키 비용·공식 고르기·출제·문제·따라 치기 판정·한 판·진행기)와 `mini/practice.ts`(메뉴 단계) |
 //!
 //! [`data`]·[`keymap_data`]·[`human_data`]·[`practice_data`]는 사이트 자료(공식 상황·티어 표·키 배치)에서 만든 파일이라 손으로 고치지 않는다.
@@ -32,6 +33,7 @@
 pub mod data;
 pub mod big;
 pub mod combo;
+pub mod drill;
 pub mod groups;
 pub mod hero;
 pub mod hero_show;
