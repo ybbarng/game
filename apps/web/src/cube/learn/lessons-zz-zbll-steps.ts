@@ -8,11 +8,16 @@
 //
 // 시험 `zz-zbll-lessons.test.ts`가 엔진으로 본다: 시연·해 보기 상황에서 공식이 다 맞추는지, 알아보는 쪽의 답, 묶음 강이
 // 그 묶음 경우를 한 번씩 가르치는지, 짝이라고 부른 공식이 앞에서 익힌 공식의 거꾸로·거울인지.
-import { copula, obj, ro, topic, wa } from "@/lib/josa";
+import { copula, ro, topic, wa } from "@/lib/josa";
 import { collShape } from "./coll-picks";
 import { SHAPE_FOCUS } from "./lessons-zz-coll";
 import { PLACE_WORD, ZBLL_INTRO_ID } from "./lessons-zz-zbll";
-import { type ZbllCase, type ZbllGroup, zbllCatalog } from "./ll-cases";
+import {
+  mirrorAlg,
+  type ZbllCase,
+  type ZbllGroup,
+  zbllCatalog,
+} from "./ll-cases";
 import { llGroupSetup } from "./ll-groups";
 import { invertAlg } from "./notation";
 import type { AlgChunk, LessonStep, SheetName } from "./types";
@@ -42,12 +47,15 @@ const groupOf = (key: string): ZbllGroup => {
 };
 
 /**
- * 시연이 치는 공식: 공식 앞 윗면 돌리기 + 고른 공식의 덩어리 차례대로 + 공식 뒤 윗면 돌리기. 이어 치기는 두 공식이 맞닿는
- * 곳에서 같은 면 수를 합친 것이 고른 공식이라, 시연은 합치기 전 덩어리 그대로 친다(같은 일을 한다)
+ * 시연이 치는 공식: 공식 앞 윗면 돌리기 + 덩어리 차례대로(`bodyChunks`) + 공식 뒤 윗면 돌리기. 이어 치기는 두 공식이 맞닿는
+ * 곳에서 같은 면 수를 합친 것이 고른 공식이라, 시연은 합치기 전 덩어리 그대로 친다(같은 일을 한다). 짝은 원 공식의 덩어리를
+ * 바꾼 것이라 원 공식이 합치기 전 덩어리였으면 시연도 합치기 전 꼴이다
  */
 export const zbllDemoAlg = (id: string): string => {
   const p = zbllPick(id);
-  const moves = p.chunks.map((c) => c.moves).join(" ");
+  const moves = bodyChunks(id)
+    .map((c) => c.moves)
+    .join(" ");
   return [p.pre, moves, p.post].filter((m) => m !== "").join(" ");
 };
 
@@ -78,39 +86,117 @@ const REL: Record<NonNullable<ZbllPick["from"]>[1], string> = {
   "inverse-mirror": "거울에 비춰 거꾸로",
 };
 
-/** 덩어리 하나의 글(시연 덩어리 말풍선) */
-function chunkSays(c: PickChunk): string {
+/**
+ * 덩어리 하나의 글(시연 덩어리 말풍선). 앞에서 배운 공식의 일부는 짧고 잘 아는 2단계 공식의 앞부분·뒷부분만 이름을 대고,
+ * 다른 공식의 가운데 몇 수에 맞춘 것은 떠올릴 수 없어 이름을 대지 않는다(새로 외우는 덩어리로 묶는다)
+ */
+function chunkSays(c: PickChunk): string | null {
   switch (c.kind) {
     case "known":
       return `앞에서 배운 ${copula(refName(c.ref as string))}.`;
     case "part": {
-      const where = c.say.includes("앞부분")
-        ? "앞부분"
-        : c.say.includes("뒷부분")
-          ? "뒷부분"
-          : "가운데 부분";
-      return `${refName(c.ref as string)}의 ${wa(where)} 같은 수예요.`;
+      const name = refName(c.ref as string);
+      if (!name.startsWith("2단계") || c.say.includes("가운데")) return null;
+      const where = c.say.includes("앞부분") ? "앞부분" : "뒷부분";
+      return `${name}의 ${wa(where)} 같은 수예요.`;
     }
     case "setup":
       return "먼저 이 수로 블럭을 옮겨 둬요. 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.";
     case "undo":
-      return "처음에 옮겨 둔 수를 거꾸로 쳐 되돌려요. 아래 두 층이 돌아와요.";
+      return "처음에 옮겨 둔 수를 거꾸로 쳐 되돌려요.";
     case "repeat":
       return "같은 덩어리를 한 번 더 쳐요.";
-    case "auf":
-      return "윗면을 돌려요.";
     default:
-      return "앞에서 배운 공식에 없는, 새로 외우는 수예요.";
+      return null;
   }
 }
 
-/** 시연 덩어리: 공식 앞 윗면 돌리기 → 고른 공식의 덩어리(가운데는 펼침) → 공식 뒤 윗면 돌리기 */
+const NEW_CHUNK = "새로 외우는 덩어리예요.";
+
+/** 고른 공식의 덩어리(가운데는 펼침). 이름 댈 것이 없는 수(나머지 수·윗면 돌리기·이름 대지 않는 일부)는 이어서 한 덩어리로 묶는다 */
+function ownChunks(id: string): AlgChunk[] {
+  const out: AlgChunk[] = [];
+  for (const c of zbllPick(id).chunks.flatMap((x) => x.inner ?? [x])) {
+    const says = chunkSays(c);
+    const last = out[out.length - 1];
+    if (says === null && last?.says === NEW_CHUNK)
+      out[out.length - 1] = {
+        moves: `${last.moves} ${c.moves}`,
+        says: NEW_CHUNK,
+      };
+    else out.push({ moves: c.moves, says: says ?? NEW_CHUNK });
+  }
+  // 길게 묶인 새 덩어리는 손 움직임 단위로 다시 나누고, 한 덩어리로 남은 윗면 돌리기 한 수는 윗면 돌리기로 부른다
+  return out
+    .flatMap((c) =>
+      c.says === NEW_CHUNK
+        ? splitNew(c.moves).map((moves, i) => ({
+            moves,
+            says: i === 0 ? NEW_CHUNK : NEXT_CHUNK,
+          }))
+        : [c],
+    )
+    .map((c) =>
+      c.says !== NEW_CHUNK && c.says !== NEXT_CHUNK
+        ? c
+        : ["U", "U'", "U2"].includes(c.moves)
+          ? { ...c, says: "윗면을 돌려요." }
+          : c,
+    );
+}
+
+const NEXT_CHUNK = "이어서 외우는 덩어리예요.";
+const MAX_NEW = 5;
+
+/** 새 덩어리를 나눈다: 세 수 넘게 모였고 바로 앞이 윗면 돌리기인 옆면 수에서 끊고(「R U R' U2 | R …」), 다섯 수를 넘기지 않는다 */
+export function splitNew(moves: string): string[] {
+  const t = moves.split(" ");
+  const out: string[][] = [[]];
+  t.forEach((m, i) => {
+    const cur = out[out.length - 1] as string[];
+    const prev = t[i - 1] ?? "";
+    const cut =
+      cur.length >= MAX_NEW ||
+      (cur.length >= 3 && !m.startsWith("U") && prev.startsWith("U"));
+    if (cut) out.push([m]);
+    else cur.push(m);
+  });
+  return out.map((x) => x.join(" "));
+}
+
+/** 짝이 앞에서 익힌 경우의 공식에서 만들어졌나 */
+const pairFrom = (id: string): [string, keyof typeof REL] | null => {
+  const p = zbllPick(id);
+  return p.kind === "pair" && p.from && learnedBefore(p.from[0], id)
+    ? p.from
+    : null;
+};
+
+/** 시연 덩어리의 몸통(공식 앞뒤 윗면 돌리기 빼고). 짝은 원 공식의 덩어리를 하나씩 바꾼 것(거꾸로는 덩어리 차례도 뒤집힌다) */
+function bodyChunks(id: string): AlgChunk[] {
+  const from = pairFrom(id);
+  if (!from) return ownChunks(id);
+  const [src, rel] = from;
+  const name = zbllCase(src).name;
+  const turn = (m: string) =>
+    rel === "inverse"
+      ? invertAlg(m)
+      : rel === "mirror"
+        ? mirrorAlg(m)
+        : invertAlg(mirrorAlg(m));
+  const made = bodyChunks(src).map((c) => ({
+    moves: turn(c.moves),
+    says: `${name} 공식의 「${c.moves}」 덩어리를 ${REL[rel]} 친 수예요.`,
+  }));
+  return rel === "mirror" ? made : made.reverse();
+}
+
+/** 시연 덩어리: 공식 앞 윗면 돌리기 → 몸통 덩어리 → 공식 뒤 윗면 돌리기 */
 export function zbllChunks(id: string): AlgChunk[] {
   const p = zbllPick(id);
-  const flat: PickChunk[] = p.chunks.flatMap((c) => c.inner ?? [c]);
   return [
     ...(p.pre ? [{ moves: p.pre, says: "공식 앞에 윗면을 돌려요." }] : []),
-    ...flat.map((c) => ({ moves: c.moves, says: chunkSays(c) })),
+    ...bodyChunks(id),
     ...(p.post ? [{ moves: p.post, says: "끝으로 윗면을 돌려 맞춰요." }] : []),
   ];
 }
@@ -136,31 +222,41 @@ export function zbllPlan(id: string): string {
         : ` 두 공식이 맞닿는 곳에서 같은 면 수를 합치면 이렇게 돼요: ${p.alg}.`;
     return `앞에서 배운 공식으로 이루어져요: ${parts.join(" → ")}.${merge}`;
   }
-  if (p.kind === "pair" && p.from && learnedBefore(p.from[0], id)) {
-    const src = zbllCase(p.from[0]);
-    return `앞에서 익힌 ${src.name}의 공식을 ${REL[p.from[1]]} 친 공식이에요. 새로 외울 것 없이 그 공식에서 만들어요.`;
+  const from = pairFrom(id);
+  if (from) {
+    const src = zbllCase(from[0]);
+    const order =
+      from[1] === "mirror"
+        ? "덩어리 차례는 그대로예요."
+        : "거꾸로 치니 덩어리 차례도 뒤집혀요.";
+    return `앞에서 익힌 ${src.name}의 공식을 ${REL[from[1]]} 친 공식이에요. 그 공식의 덩어리를 하나씩 바꿔요. ${order}`;
   }
+  const slice = /\b(R2 r2|r2 R2|L2 l2|l2 L2)\b/.test(p.alg)
+    ? " R2와 r2(L2와 l2)를 이어 치면 가운데 층만 반 바퀴 돌아요."
+    : "";
   const setup = p.chunks.find((c) => c.kind === "setup");
   const undo = p.chunks.find((c) => c.kind === "undo");
   if (setup && undo)
-    return `${ro(setup.moves)} 블럭을 옮겨 두고 가운데 덩어리를 친 뒤 ${ro(undo.moves)} 되돌리는 공식이에요. 새로 외우는 공식이니 덩어리마다 나눠 익혀요.`;
+    return `${ro(setup.moves)} 블럭을 옮겨 두고 가운데 덩어리를 친 뒤 ${ro(undo.moves)} 되돌리는 공식이에요. 새로 외우는 공식이니 덩어리마다 나눠 익혀요.${slice}`;
   if (p.chunks.some((c) => c.kind === "repeat"))
-    return `같은 덩어리 ${topic(p.chunks[0]?.moves ?? "")} 되풀이하는 공식이에요.`;
-  return "새로 외우는 공식이에요. 앞에서 배운 공식 조각으로 나눠 익혀요.";
+    return `같은 덩어리 ${topic(p.chunks[0]?.moves ?? "")} 되풀이하는 공식이에요.${slice}`;
+  return `새로 외우는 공식이에요. 덩어리로 나눠 익혀요.${slice}`;
 }
 
 // ── 쪽 ──
 
 /** 경우 하나의 두 쪽: 시연(알아보는 글 → 공식 근거 → 덩어리) → 한 번 돌려 둔 상황 해 보기 */
-export function zbllCaseSteps(id: string): LessonStep[] {
+export function zbllCaseSteps(id: string, first = true): LessonStep[] {
   const c = zbllCase(id);
   const p = zbllPick(id);
   const g = groupOf(c.group);
   const focus = SHAPE_FOCUS[g.coll.lesson];
   const turn = p.pre ? ` 공식 앞에 ${ro(p.pre)} 윗면을 돌려요.` : "";
-  const end = p.post ? ` 공식 끝의 ${topic(p.post)} 윗면을 맞추는 수예요.` : "";
   const tryEnd = p.post ? ` 공식 끝에 ${ro(p.post)} 윗면을 맞춰요.` : "";
-  const start = `섞인 큐브에서는 윗면이 아무 쪽으로나 돌아가 있어요. U'로 윗면을 되돌려 ${c.name}의 표 그림과 같게 놓아 보세요(표 그림에서 윗면만 한 번 돌려 두었어요).`;
+  // 윗면을 맞추는 규칙은 강의 첫 해 보기에서 한 번 알리고, 다음부터는 줄인다
+  const start = first
+    ? `섞인 큐브에서는 윗면이 돌아가 있어요. 큐브를 통째로 돌리지 말고, 코너 블럭이 표 그림과 같은 모양이 될 때까지 윗면을 돌려요. 여기서는 표 그림에서 윗면을 한 번 돌려 두었으니 U'로 되돌려 ${c.name}의 표 그림과 같게 놓아요.`
+    : `U'로 윗면을 되돌려 ${c.name}의 표 그림과 같게 놓아요.`;
   const merged = MERGED[p.pre];
   const join = !p.pre
     ? "그다음 공식을 쳐 보세요."
@@ -170,7 +266,7 @@ export function zbllCaseSteps(id: string): LessonStep[] {
   return [
     {
       kind: "demo",
-      body: `${c.name}: ${tranRule(c.held).say}${turn} ${zbllPlan(id)}${end}`,
+      body: `${c.name}: ${tranRule(c.held).say}${turn} ${zbllPlan(id)}`,
       setup: { alg: zbllHeldSetup(id) },
       alg: zbllDemoAlg(id),
       mask: MASK,
@@ -234,7 +330,7 @@ function spotStep(g: ZbllGroup, quizId: string): LessonStep {
   const quiz = zbllCase(quizId);
   return {
     kind: "quiz",
-    body: `COLL 강 「${g.coll.name}」처럼 쥐면 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커가 ${copula(end)}. 이 기준 스티커 ${obj(end)} 봐요. 위 층 엣지 블럭 넷 가운데 옆 스티커가 기준과 같은 색인 것, 맞은편 색인 것이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 ${n}가지가 갈려요. 아래 큐브를 보고 골라 보세요.`,
+    body: `COLL 강 「${g.coll.name}」처럼 쥐면 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커인 ${topic(end)} 기준 스티커예요. 위 층 엣지 블럭 넷 가운데 옆 스티커가 기준과 같은 색인 것, 맞은편 색인 것이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 ${n}가지가 갈려요. 아래 큐브를 보고 골라 보세요.`,
     table: {
       head: ["경우", "같은 색 엣지 블럭", "맞은편 색 엣지 블럭"],
       rows: g.caseIds.map((id) => {
@@ -270,6 +366,11 @@ function groupSteps(key: string): LessonStep[] {
     : prev.coll.lesson !== g.coll.lesson
       ? `${collShape(prev.coll.lesson).name} 묶음을 모두 익혔어요. 이제 ${shape}의 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 ${shape} 가운데 먼저 익혀요.`
       : `${prev.coll.name} 묶음을 익혔어요. 이제 ${g.coll.name} 묶음 ${n}가지를 익혀요.`;
+  // H 모양 1·2: 반 바퀴 돌려 쥐어도 같은 모양이라 12가지 가운데 넷이 다른 엣지 꼴과 같은 경우다(zbll-recog.test 다른 방향 쥐기)
+  const eight =
+    n === 8
+      ? ` ${topic(g.coll.name)} 큐브를 반 바퀴 돌려 쥐어도 같은 모양이라, 엣지 꼴 넷이 다른 엣지 꼴과 같은 경우가 되어 8가지예요. 앞뒤 어느 쪽으로 쥐어도 기준 스티커로 읽으면 같은 경우가 나와요.`
+      : "";
   const none = g.caseIds.find((id) => zbllCase(id).edge.kind === "none");
   // 답 자리는 묶음마다 돌린다(늘 첫 보기면 읽지 않고도 맞힌다)
   const others = g.caseIds.filter((id) => id !== none).slice(0, 2);
@@ -282,7 +383,7 @@ function groupSteps(key: string): LessonStep[] {
   return [
     {
       kind: "quiz",
-      body: `${lead} 모두 COLL 강 「${g.coll.name}」처럼 쥐어요. ${collShape(g.coll.lesson).hold} 이름은 COLL 「${g.coll.name}」 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 꼴이에요. COLL 공식과 엣지 자리 공식 두 번 칠 것을 표의 공식 하나로 끝내요.`,
+      body: `${lead}${eight} 모두 COLL 강 「${g.coll.name}」처럼 쥐어요. ${collShape(g.coll.lesson).hold} 이름은 COLL 「${g.coll.name}」 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 꼴이에요. COLL 공식과 엣지 자리 공식 두 번 칠 것을 표의 공식 하나로 끝내요.`,
       setup: { alg: zbllHeldSetup(first) },
       mask: MASK,
       sheet: `ll-${key}` as SheetName,
@@ -294,10 +395,10 @@ function groupSteps(key: string): LessonStep[] {
       },
     },
     spotStep(g, spotQuizId(g)),
-    ...g.caseIds.flatMap(zbllCaseSteps),
+    ...g.caseIds.flatMap((id, i) => zbllCaseSteps(id, i === 0)),
     {
       kind: "try",
-      body: `${g.coll.name} 묶음 ${n}가지 가운데 하나가 나와요. 모양대로 쥐고 기준 스티커로 어느 것인지 알아본 뒤, 정한 윗면 돌리기와 공식을 쳐요. 「다른 상황」 단추를 눌러 여러 번 만나 보세요.`,
+      body: `${g.coll.name} 묶음 ${n}가지 가운데 하나가 나와요. 윗면이 어느 쪽으로든 돌아가 있으니, 코너 블럭이 표 그림과 같은 모양이 될 때까지 윗면을 돌려(U·U'·U2 가운데 하나) 놓아요. 그다음 기준 스티커로 어느 것인지 알아본 뒤, 정한 윗면 돌리기와 공식을 쳐요. 「다른 상황」 단추를 눌러 여러 번 만나 보세요.`,
       cases: llGroupSetup(key as `zbll-${string}`),
       goal: GOAL,
       mask: MASK,

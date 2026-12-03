@@ -10,15 +10,17 @@ import {
   zbllLessonId,
 } from "./lessons-zz-zbll";
 import {
+  splitNew,
   zbllCase,
   zbllHeldSetup,
   zbllLessonSteps,
   zbllPick,
   zbllPlan,
 } from "./lessons-zz-zbll-steps";
-import { zbllCatalog } from "./ll-cases";
+import { mirrorAlg, zbllCatalog } from "./ll-cases";
 import { llGroup } from "./ll-groups";
 import { llCase, llShownState } from "./ll-sheets";
+import { invertAlg } from "./notation";
 import { edgeById } from "./solve-map";
 import { type LessonStep, SHEETS } from "./types";
 import { tranRule } from "./zbll-recog";
@@ -203,5 +205,117 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       tranRule(zbllCase(id).held).opp,
     );
     expect(setupAlg(step as LessonStep)).toBe(zbllHeldSetup(id));
+  });
+
+  describe("시연 덩어리와 글(둘째 독자 검토)", () => {
+    const demoOf = (id: string) => {
+      const l = ZZ_ZBLL_LESSONS.find(
+        (x) => x.id === zbllLessonId(zbllCase(id).group),
+      );
+      return l?.steps.find(
+        (s) => s.kind === "demo" && s.body.startsWith(`${zbllCase(id).name}:`),
+      ) as LessonStep;
+    };
+    const allIds = groups.flatMap((g) => g.caseIds);
+    const pairIds = allIds.filter((id) =>
+      zbllPlan(id).startsWith("앞에서 익힌"),
+    );
+
+    it("짝의 시연 덩어리는 원 공식 덩어리를 하나씩 거꾸로·거울로 바꾼 것이고(거꾸로는 차례도 뒤집힘), 새로 외우는 덩어리가 없다", () => {
+      expect(pairIds.length).toBeGreaterThan(100);
+      for (const id of pairIds) {
+        const p = zbllPick(id);
+        const [src, rel] = p.from as [string, string];
+        const body = (s: LessonStep) =>
+          (s.chunks ?? []).filter(
+            (c) =>
+              !c.says.startsWith("공식 앞에") && !c.says.startsWith("끝으로"),
+          );
+        const mine = body(demoOf(id));
+        const theirs = body(demoOf(src));
+        const turn = (m: string) =>
+          rel === "inverse"
+            ? invertAlg(m)
+            : rel === "mirror"
+              ? mirrorAlg(m)
+              : invertAlg(mirrorAlg(m));
+        const expected = theirs.map((c) => turn(c.moves));
+        if (rel !== "mirror") expected.reverse();
+        expect(
+          mine.map((c) => c.moves),
+          id,
+        ).toEqual(expected);
+        for (const c of mine) {
+          expect(c.says, id).toContain(`${zbllCase(src).name} 공식의 「`);
+          expect(c.says, id).not.toContain("새로 외우는");
+        }
+      }
+    });
+
+    it("강 요약의 갈래 수(이어 치기·새 공식·짝)는 시연이 말하는 공식 근거 수와 같다", () => {
+      for (const key of ZBLL_LESSON_GROUPS) {
+        const l = ZZ_ZBLL_LESSONS.find((x) => x.id === zbllLessonId(key));
+        const ids = llGroup(key)?.caseIds ?? [];
+        const pairs = ids.filter((id) => pairIds.includes(id)).length;
+        const combos = ids.filter((id) =>
+          zbllPlan(id).startsWith("앞에서 배운 공식으로"),
+        ).length;
+        const news = ids.length - pairs - combos;
+        expect(l?.summary, key).toContain(`${combos}가지는 앞에서 배운 공식`);
+        if (pairs > 0) expect(l?.summary, key).toContain(`짝 ${pairs}가지`);
+        else expect(l?.summary, key).not.toContain("짝");
+        if (news > 0)
+          expect(l?.summary, key).toContain(`새로 외우는 공식 ${news}가지`);
+        else expect(l?.summary, key).not.toContain("새로 외우는 공식");
+      }
+    });
+
+    it("새로 외우는 덩어리는 한 수씩 쪼개지지 않고 다섯 수를 넘지 않으며(이어지면 「이어서 외우는」), 「아래 두 층이 돌아와요」처럼 맞지 않는 말이 없다", () => {
+      expect(splitNew("R' U R U2 R L' U' L U R2 U2 L' U2 R L")).toEqual([
+        "R' U R U2",
+        "R L' U'",
+        "L U R2 U2",
+        "L' U2 R L",
+      ]);
+      for (const id of allIds) {
+        const chunks = demoOf(id).chunks ?? [];
+        for (const c of chunks.filter((x) => x.says.includes("외우는 덩어리")))
+          expect(c.moves.split(" ").length, id).toBeLessThanOrEqual(5);
+        const says = chunks.map((c) => c.says);
+        for (let i = 1; i < says.length; i++)
+          expect(
+            says[i] === "새로 외우는 덩어리예요." &&
+              says[i - 1] === "새로 외우는 덩어리예요.",
+            id,
+          ).toBe(false);
+        expect(says.join(" "), id).not.toContain("아래 두 층이 돌아와요");
+        expect(says.join(" "), id).not.toContain("가운데 부분");
+      }
+    });
+
+    it("해 보기에서 윗면을 맞추는 규칙(코너 블럭이 표 그림 모양이 될 때까지 윗면을 돌림)은 강의 첫 해 보기에만 길게 쓴다", () => {
+      for (const key of ZBLL_LESSON_GROUPS) {
+        const l = ZZ_ZBLL_LESSONS.find((x) => x.id === zbllLessonId(key));
+        const tries = (l?.steps ?? []).filter(
+          (s) => s.kind === "try" && s.setup,
+        );
+        const rule =
+          "코너 블럭이 표 그림과 같은 모양이 될 때까지 윗면을 돌려요";
+        expect(tries[0]?.body, key).toContain(rule);
+        for (const s of tries.slice(1))
+          expect(s.body.startsWith("U'로 윗면을 되돌려"), key).toBe(true);
+      }
+    });
+
+    it("H 모양 1·2(8가지) 묶음 강 첫머리는 8가지인 까닭과 어느 쪽으로 쥐어도 된다는 것을 말한다", () => {
+      for (const key of ["zbll-h1", "zbll-h2"]) {
+        const body = zbllLessonSteps(zbllLessonId(key))[0]?.body ?? "";
+        expect(body).toContain("반 바퀴 돌려 쥐어도 같은 모양이라");
+        expect(body).toContain("8가지예요.");
+      }
+      expect(zbllLessonSteps("zz-zbll-h3")[0]?.body).not.toContain(
+        "반 바퀴 돌려 쥐어도",
+      );
+    });
   });
 });
