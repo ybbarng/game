@@ -66,7 +66,7 @@ export interface SolveRecord {
   /** 15초 살펴보기를 켠 판인지(2026-11-09). 칸이 없으면 알 수 없음 */
   inspection?: boolean;
   /**
-   * 큐브 종류(docs/55, docs/47 16-50). 그림 큐브(센터 방향까지 맞춘 판)만 "picture"를 적고, 칸이 없으면 일반이다.
+   * 큐브 종류(docs/55, docs/47 16-62). 그림 큐브(센터 방향까지 맞춘 판)만 "picture"를 적고, 칸이 없으면 일반이다.
    * 그림 기록은 일반과 다른 목록(저장 키 `solo-3-picture`)에 쌓고 티어(최고 5판)에는 넣지 않는다
    */
   kind?: "picture";

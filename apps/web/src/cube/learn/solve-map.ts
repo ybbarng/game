@@ -1264,7 +1264,7 @@ export const PARITY_LOOPS: Readonly<Record<CubeSize, readonly ParityLoop[]>> = {
 export const PICTURE_LESSON = "333-picture-centers";
 
 /**
- * 그림 큐브의 「센터 방향」 걸음(docs/55, docs/47 16-50). 3×3 지도에서 종류가 그림일 때만 「다 맞음」 곁에 4×4 패리티
+ * 그림 큐브의 「센터 방향」 걸음(docs/55, docs/47 16-62). 3×3 지도에서 종류가 그림일 때만 「다 맞음」 곁에 4×4 패리티
  * 고리처럼 빠졌다 돌아오는 고리로 붙는다(「그림 큐브에만 있는 걸음」). 공식은 강이 가르치는 셋
  */
 export const CENTER_LOOP: ParityLoop = {

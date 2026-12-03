@@ -224,7 +224,7 @@ export function SolveApp({
     : challenge
       ? CHALLENGE_SIZES
       : SIZES;
-  // 큐브 종류(docs/47 16-50): 혼자 맞추기만 그림 큐브를 고른다(오늘의 섞기·제한 도전·블라인드는 일반)
+  // 큐브 종류(docs/47 16-62): 혼자 맞추기만 그림 큐브를 고른다(오늘의 섞기·제한 도전·블라인드는 일반)
   const savedKind = useCurrentKind();
   const kindPickable = mode === "solo" && !daily && !challenge;
   const cubeKind: CubeKind = kindPickable ? kindFor(n, savedKind) : "normal";

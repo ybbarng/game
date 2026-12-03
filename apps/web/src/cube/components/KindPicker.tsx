@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { type CubeKind, KIND_LABELS, kindsFor } from "../picture/kind";
 
 /**
- * 큐브 종류 칩 묶음(docs/55 3절 4번, docs/47 16-50): 일반·그림. 크기 단추(`SizePicker`) 옆에 같은 모양으로 둔다.
+ * 큐브 종류 칩 묶음(docs/55 3절 4번, docs/47 16-62): 일반·그림. 크기 단추(`SizePicker`) 옆에 같은 모양으로 둔다.
  * 여럿 중 하나를 고르는 단추 묶음이라 스위치가 아니다. 그 크기에 고를 종류가 하나뿐이면(3×3이 아니면) 그리지 않는다.
  *
  * 저장하지 않는다. 하는 화면은 `onPick`에서 `setCurrentKind`를 부른다.

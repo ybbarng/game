@@ -123,7 +123,7 @@ function useMapCtx(s: MapState): MapCtx {
     method: SolveMethod;
   }>({ train: {}, records: [], method: "auto" });
   const { n } = s;
-  // 큐브 종류(그림이면 3×3 지도 「다 맞음」 곁에 「센터 방향」 고리, docs/47 16-50)
+  // 큐브 종류(그림이면 3×3 지도 「다 맞음」 곁에 「센터 방향」 고리, docs/47 16-62)
   const kind = useKindFor(n);
   useEffect(() => {
     setMine({

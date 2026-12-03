@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_SIZE } from "../current-size";
 
 /**
- * 큐브 「종류」(docs/55 3절 4번, docs/47 16-50): 일반 큐브와 그림 큐브(센터 방향까지 맞춰야 다 맞은 큐브).
+ * 큐브 「종류」(docs/55 3절 4번, docs/47 16-62): 일반 큐브와 그림 큐브(센터 방향까지 맞춰야 다 맞은 큐브).
  * 「지금 크기」(`current-size.ts`)와 함께 사이트가 기억하는 값 하나다. 그림은 3×3에서만 고를 수 있다.
  *
  * - 하는 화면(첫 화면 위·혼자 맞추기·해법 배우기)은 이 종류로 열고, 화면 안에서 바꾸면 이 값도 바꾼다(`setCurrentKind`).

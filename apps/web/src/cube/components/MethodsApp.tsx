@@ -248,7 +248,7 @@ function MethodsHome({
           {BASICS_ICON} {BASICS_TITLE}
         </a>
       </p>
-      {/* 크기 옆 종류(docs/47 16-50): 3×3에서 그림을 고르면 지도·카드에 「센터 방향」 걸음이 붙는다 */}
+      {/* 크기 옆 종류(docs/47 16-62): 3×3에서 그림을 고르면 지도·카드에 「센터 방향」 걸음이 붙는다 */}
       <div className="flex flex-wrap items-center gap-1.5 self-start">
         <SizePicker
           attr="data-course-sizes"

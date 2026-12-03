@@ -12,7 +12,7 @@ import { NO_PHONE_LANDSCAPE } from "./projects";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
 /**
- * 그림 큐브(docs/55, docs/47 16-50): 지금 크기 옆 「종류」 칩, 그림 3×3 혼자 맞추기와 따로 쌓이는 기록, 해법 배우기의
+ * 그림 큐브(docs/55, docs/47 16-62): 지금 크기 옆 「종류」 칩, 그림 3×3 혼자 맞추기와 따로 쌓이는 기록, 해법 배우기의
  * 「센터 방향」 고리와 「센터 방향 맞추기」 강. 판정은 스크린샷이 아니라 화면 표시로 한다. 3D 그림은 보지 않으므로 끄고,
  * 무늬는 3D를 못 그릴 때의 큐브 그림(`data-picture-mark`)으로 본다. 맨 끝 시험만 사람이 볼 3D 스크린샷을 찍는다.
  */
@@ -156,9 +156,13 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     await expect(loop).toContainText("센터 방향");
     await loop.click();
     await expect(page).toHaveURL(/\/cube\/learn\?lesson=333-picture-centers/);
+    // 이동 경로: 그림 큐브 강의 › 1강 센터 방향 맞추기(docs/47 16-62)
     await expect(
-      page.locator("h1, h2").filter({ hasText: "센터 방향 맞추기" }).first(),
-    ).toBeVisible();
+      page.locator("[data-lesson-crumbs] [data-lesson-back]"),
+    ).toHaveText("그림 큐브 강의");
+    await expect(page.locator("[data-lesson-title]")).toHaveText(
+      "1강 센터 방향 맞추기",
+    );
     await expect(
       page.locator('svg[data-picture-mark="arrow"]').first(),
     ).toBeVisible();

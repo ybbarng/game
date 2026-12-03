@@ -4,7 +4,7 @@ import type { PictureMark } from "./mark";
 
 /**
  * 지금 쓰는 그림 큐브 무늬. 무늬를 바꿀 때는 이 줄 하나만 다른 무늬 모듈로 바꾼다(docs/55 3절 3번).
- * 무늬는 사용자가 아직 고르지 않았다(시안: 화살표·슈퍼큐브 표시·숫자·그림). 지금은 추천안 화살표.
+ * 무늬는 화살표(센터 블럭에만, 2026-12-03 사용자가 맡겨 HQ가 정함, docs/55 4-1).
  */
 export const PICTURE_MARK: PictureMark = arrowMark;
 

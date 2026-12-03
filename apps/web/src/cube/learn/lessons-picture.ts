@@ -1,4 +1,4 @@
-// 「센터 방향 맞추기」 강(그림 큐브, docs/55 3절 6번, docs/47 16-50). 조각을 다 맞춘 그림 3×3에서 돌아간 센터 블럭을
+// 「센터 방향 맞추기」 강(그림 큐브, docs/55 3절 6번, docs/47 16-62). 조각을 다 맞춘 그림 3×3에서 돌아간 센터 블럭을
 // 공식 셋으로 바로 세운다. 경우와 공식의 원본은 picture-path.ts이고, 해 보기의 모범 답은 그 규칙이 같은 상황에서 내는
 // 수다(picture-lessons.test.ts). 강 안의 큐브는 모두 센터 블럭에 무늬를 그린다(`Lesson.picture`).
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
@@ -166,13 +166,12 @@ const centers: Lesson = {
 };
 
 /**
- * 그림 큐브 강의(docs/55). 강 하나뿐이다. 강의 이름은 아직 사용자가 정하지 않아 강 이름(계획 문서의 「센터 방향 맞추기」)을
- * 그대로 쓴다(docs/47 16-50 「정할 것」)
+ * 그림 큐브 강의(docs/55). 강 하나뿐이다. 강의 이름 「그림 큐브」는 2026-12-03 사용자가 맡겨 HQ가 정했다(docs/47 16-62)
  */
 export const PICTURE_333: Course = {
   id: "333-picture",
   size: 3,
-  title: "센터 방향 맞추기",
+  title: "그림 큐브",
   summary:
     "센터 블럭에 화살표가 그려진 큐브를 끝까지 맞춰요. 조각은 아는 해법으로 맞추고, 마지막에 센터 블럭의 화살표 방향을 맞춰요.",
   lessons: [centers],
