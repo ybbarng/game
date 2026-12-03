@@ -151,6 +151,8 @@ export const KNOWN_MS: Readonly<Record<AlgSet, number>> = {
   "bld-op": 10000,
   // COLL 공식은 PLL만큼 길다(열 수 안팎)
   coll: 6000,
+  // ZBLL 공식도 열네 수 안팎(docs/47 16-66)
+  zbll: 6000,
 };
 
 /** 내 공식으로 KNOWN_STREAK번 잇달아, 그 평균이 시간 기준 안이면 익숙함으로 옮기자고 한다 */

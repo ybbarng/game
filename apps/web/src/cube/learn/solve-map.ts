@@ -30,6 +30,7 @@ import { F2L_CASES } from "./algs-f2l";
 import { OLL_CASES } from "./algs-oll";
 import { ORTEGA_OLL, ORTEGA_PBL } from "./algs-ortega";
 import { PLL_CASES } from "./algs-pll";
+import { ZBLL_CASES } from "./algs-zbll";
 import {
   CORNER_CYCLE,
   EDGE_SWAP,
@@ -59,6 +60,7 @@ import {
   SPLIT_RIGHT,
   WHITE_UP,
 } from "./lessons-cfop";
+import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { TWIST as ONE_TWIST } from "./one-alg-path";
 import { CENTER_FORMULAS } from "./picture-path";
 import {
@@ -746,15 +748,16 @@ const BASE_EDGES: readonly MapEdge[] = [
     ],
     formulas: ids(COLL_CASES),
   },
-  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
+  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」와 묶음 강(lessons-zz-zbll.ts, docs/47 16-68, 지금은 T 모양 여섯까지). 공식 수는 472 전부
   {
     id: "zbll",
     from: "yellow-cross",
     to: "solved",
     title: "ZBLL",
-    lessons: [],
-    formulas: null,
+    lessons: ZZ_ZBLL_LESSONS.map((l) => l.id),
+    formulas: ids(ZBLL_CASES),
   },
+  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
   {
     id: "1lll",
     from: "f2l",
@@ -1101,7 +1104,8 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "zz-zbll",
     title: "ZZ(ZBLL)",
-    extra: true,
+    // 2026-12-03 ZBLL 강이 생겨(docs/47 16-68) COLL처럼 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
+    mapExtra: true,
     course: "zz",
     edges: ["eoline", "zz-blocks", "zbll"],
   },

@@ -120,6 +120,22 @@ const BLOCK_TERMS: OrderedTerm[] = [
   },
 ];
 
+/** ZZ(ZBLL)의 ZBLL 강(docs/47 16-68): 새 낱말은 HQ가 정했다(docs/59 0절) */
+const ZBLL_TERMS: OrderedTerm[] = [
+  {
+    term: "ZBLL",
+    use: /ZBLL/,
+    define: /ZBLL\(마지막 층을 공식 하나로\)|ZBLL은 이 두 공식을 공식 하나로/,
+  },
+  { term: "엣지 꼴", use: /엣지 꼴/, define: /「엣지 꼴」로 붙여요/ },
+  {
+    // ZZ 엣지 방향 강에서 먼저 「견주는 기준이 되는 스티커」로 알리고, ZBLL 소개에서 그 강의 기준을 다시 정한다
+    term: "기준 스티커",
+    use: /기준 스티커/,
+    define: /기준 스티커로 봐요|기준 스티커는 앞면·오른쪽 면 윗줄 끝/,
+  },
+];
+
 /** 큰 큐브 */
 const BIG_TERMS: OrderedTerm[] = [
   { term: "날개", use: /날개/, define: /「날개」/ },
@@ -301,7 +317,7 @@ const SCOPE: Record<string, OrderedTerm[]> = {
   "333-2look": [...NOTATION, ...CFOP_TERMS],
   cfop: [...NOTATION, ...CFOP_TERMS],
   roux: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
-  zz: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
+  zz: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS, ...ZBLL_TERMS],
   petrus: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
   "444-reduction": [...NOTATION, ...BIG_TERMS],
   "444-yau": [

@@ -478,6 +478,84 @@ test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모�
   );
 });
 
+test("ZBLL 소개 강(ZZ(ZBLL)): 훑기 표 40묶음 472와 전체 확인 링크", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=zz-zbll-intro");
+  await goStep(page, 1);
+  const all = page.locator('[data-sheet="ll-zbll-all"]');
+  await expect(all.locator("[data-sheet-group]")).toHaveCount(40);
+  await expect(all.locator("a[data-sheet-case]")).toHaveCount(472);
+  await expect(all.locator("[data-sheet-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=zbll&mode=check",
+  );
+  await shot(page, "zbll-sheet-all", info.project.name);
+});
+
+test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 끝은 그 묶음 연습과 확인, 표의 경우 하나 연습", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=zz-zbll-t2");
+  await expect(page).toHaveURL(/\/cube\/learn\?lesson=zz-zbll-t2$/);
+  // 쪽을 나중에 불러오는 강도 강 번호가 맞다(쪽을 붙인 새 객체로 넘어와 0강으로 보인 적이 있다)
+  await expect(page.locator("[data-lesson-title]")).toHaveText(
+    "17강 ZBLL: T 모양 2",
+  );
+  const sheet = page.locator('[data-sheet="ll-zbll-t2"]');
+  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);
+  await shot(page, "zbll-sheet-t2", info.project.name);
+
+  // 알아보는 쪽(둘째 쪽): 경우마다 같은 색·맞은편 색 엣지 블럭 자리를 표로, 문제 보기는 넷, 큐브 그림이 보인다
+  await goStep(page, 1);
+  const rows = page.locator("[data-step-table] [data-step-table-row]");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.first()).toContainText("T 모양 2 + 엣지 맞음");
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
+  await shot(page, "zbll-spot-t2", info.project.name);
+
+  const pages = page.locator("[data-lesson-pages] li");
+  await goStep(page, (await pages.count()) - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=zbll&group=zbll-t2",
+  );
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=zbll&group=zbll-t2&mode=check",
+  );
+  await page.locator("[data-lesson-check]").click();
+  await expect(page).toHaveURL(
+    /\/cube\/train\?set=zbll&group=zbll-t2&mode=check$/,
+  );
+  await expect(page.locator("[data-check-set]")).toHaveAttribute(
+    "data-check-set",
+    "zbll",
+  );
+  await expect(page.locator("[data-check-set]")).toHaveAttribute(
+    "data-check-scope",
+    "12",
+  );
+  await shot(page, "zbll-check-t2", info.project.name);
+
+  // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련(강을 다시 열면 마지막에 본 쪽이라 첫 쪽으로 간다)
+  await page.goto("/cube/learn?lesson=zz-zbll-t2");
+  await goStep(page, 0);
+  await page
+    .locator('[data-sheet="ll-zbll-t2"] [data-sheet-train="zbll-t2-h"]')
+    .click();
+  await expect(page).toHaveURL(/\/cube\/train\?set=zbll&case=zbll-t2-h$/);
+  await expect(page.locator("[data-train-set]")).toHaveAttribute(
+    "data-train-set",
+    "zbll",
+  );
+  await expect(page.locator("[data-train-set]")).toHaveAttribute(
+    "data-train-pick",
+    "picked",
+  );
+  await shot(page, "zbll-train-t2-h", info.project.name);
+});
+
 test("공식 연습 group 인자: 그 묶음 경우만 낸다", {
   tag: "@only-desktop",
 }, async ({ page }) => {

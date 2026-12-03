@@ -11,6 +11,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 
 import { COLL_PICKS, type CollPick, collGrip, collLook } from "./coll-picks";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
+import { zbllCatalog } from "./ll-cases";
 import {
   LL_GROUPS,
   LL_SET_CASES,
@@ -24,6 +25,7 @@ import {
   twoLookCaseName,
 } from "./two-look-shown";
 import type { MaskName, SheetName } from "./types";
+import { ZBLL_SYNC } from "./zbll-sync";
 
 export type LlSheetName = Exclude<
   Extract<SheetName, `ll-${string}`>,
@@ -45,6 +47,8 @@ export function llSheetGroups(name: LlSheetName): {
   if (name === "ll-oll-all") return { set: "oll", groups: llGroupsOf("oll") };
   if (name === "ll-coll-all")
     return { set: "coll", groups: llGroupsOf("coll") };
+  if (name === "ll-zbll-all")
+    return { set: "zbll", groups: llGroupsOf("zbll") };
   const g = LL_GROUPS.find((x) => `ll-${x.key}` === name);
   if (!g) throw new Error(`묶음 표 없음: ${name}`);
   return { set: g.set, groups: [g] };
@@ -75,8 +79,26 @@ function collShown(p: CollPick): LlShown {
 
 const COLL_SHOWN = COLL_PICKS.map(collShown);
 
-/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, 2단계 OLL·PLL). 없으면 undefined */
+/**
+ * ZBLL 경우의 표 꼴(`zbll-shown.ts`). 고른 공식 자료가 커서 ZBLL 열람 표·확인 화면을 열 때 `loadZbllShown`으로 불러온다
+ * (docs/47 16-68). 불러오기 전에는 ZBLL 경우가 없다(단위 시험은 `zbll-sync.ts` 별칭으로 바로 만든다)
+ */
+let zbllShownFn: ((id: string) => LlShown | undefined) | null =
+  ZBLL_SYNC?.shown ?? null;
+
+/** ZBLL 경우의 표 꼴을 불러왔나 */
+export const zbllShownReady = (): boolean => zbllShownFn !== null;
+
+/** ZBLL 경우의 표 꼴을 불러온다(ZBLL 열람 표·확인 화면을 열 때) */
+export async function loadZbllShown(): Promise<void> {
+  if (zbllShownFn) return;
+  const m = await import("./zbll-shown");
+  zbllShownFn = m.zbllShown;
+}
+
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL, 2단계 OLL·PLL). 없으면 undefined(ZBLL은 불러오기 전에도) */
 export function llShownById(id: string): LlShown | undefined {
+  if (id.startsWith("zbll-")) return zbllShownFn?.(id);
   return (
     LL_CASES.find((x) => x.id === id) ??
     COLL_SHOWN.find((x) => x.id === id) ??
@@ -117,6 +139,8 @@ export function llCase(id: string): LlShown {
 export function llCaseName(set: LlSet, id: string): string {
   if (set === "oll") return `OLL ${id.slice(4)}`;
   if (set === "coll") return COLL_PICKS.find((p) => p.id === id)?.name ?? id;
+  if (set === "zbll")
+    return zbllCatalog().cases.find((c) => c.id === id)?.name ?? id;
   if (set === "2look-oll" || set === "2look-pll") return twoLookCaseName(id);
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
   return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { LlGroup, LlSet } from "../learn/ll-groups";
 import {
@@ -12,6 +12,8 @@ import {
   llGroupExtra,
   llSheetGroups,
   llShownState,
+  loadZbllShown,
+  zbllShownReady,
 } from "../learn/ll-sheets";
 import { pllArrows } from "../learn/pll-arrows";
 import { trainHref } from "../learn/train-target";
@@ -35,6 +37,24 @@ export function LlSheet({
 }) {
   const { set, groups } = llSheetGroups(name);
   const overview = isLlOverview(name);
+  // ZBLL 표는 고른 공식 자료가 커서 표를 열 때 불러온다(docs/47 16-68)
+  const [ready, setReady] = useState(() => set !== "zbll" || zbllShownReady());
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    void loadZbllShown().then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, [ready]);
+  if (!ready)
+    return (
+      <section
+        data-sheet={name}
+        data-sheet-loading
+        className="min-h-24 rounded-xl bg-black/25 p-3"
+      />
+    );
   return (
     <section
       data-sheet={name}

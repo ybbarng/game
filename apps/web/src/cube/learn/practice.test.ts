@@ -33,7 +33,7 @@ describe("해법 배우기의 연습 칸", () => {
     expect(links[0]?.href).toBe("/cube/train?set=beginner-cross");
   });
 
-  it("ZZ는 블록 짝 넣기(경우 열둘)와 마지막 층의 2단계 OLL·PLL 공식 연습, 십자 훈련, COLL 자유 훈련을 잇는다", () => {
+  it("ZZ는 블록 짝 넣기(경우 열둘)와 마지막 층의 2단계 OLL·PLL 공식 연습, 십자 훈련, COLL·ZBLL 자유 훈련을 잇는다", () => {
     const c = courseById("zz");
     const links = c ? practiceLinks(c, title) : [];
     expect(links.map((l) => l.href)).toEqual([
@@ -43,6 +43,8 @@ describe("해법 배우기의 연습 칸", () => {
       "/cube/train/cross",
       // ZZ(COLL·EPLL)의 COLL 강(docs/47 16-60). 사이트 공식 연습 단계가 아니라 자유 훈련으로 연다(Cubie는 COLL 단계)
       "/cube/train?set=coll",
+      // ZZ(ZBLL)의 ZBLL 강(docs/47 16-68). 자유 훈련으로 연다(Cubie 공식 연습에는 넣지 않았다)
+      "/cube/train?set=zbll",
     ]);
     expect(links.slice(0, 3).every((l) => l.kind === "practice")).toBe(true);
     expect(stageById("zz-pair")?.cases).toHaveLength(12);

@@ -6,6 +6,7 @@ import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_CASES } from "./algs-coll";
 import { OLL_CASES } from "./algs-oll";
 import { PLL_CASES } from "./algs-pll";
+import { ZBLL_CASES } from "./algs-zbll";
 import { goalMet } from "./judge";
 import { LL_GROUPS, llGroup, llGroupSetup, llGroupsOf } from "./ll-groups";
 import {
@@ -19,7 +20,7 @@ import type { Lesson, LessonStep } from "./types";
 const n = 3;
 const TURNS = ["", "U", "U2", "U'"];
 const ALL = [...OLL_CASES, ...PLL_CASES];
-const WITH_COLL = [...ALL, ...COLL_CASES];
+const WITH_COLL = [...ALL, ...COLL_CASES, ...ZBLL_CASES];
 
 /** 이 상태를 그 묶음의 어느 경우 공식(앞 윗면 돌리기 포함)이 끝내나. 끝내는 경우 id들 */
 function solvedBy(
@@ -131,8 +132,14 @@ describe("묶음 섞기(해 보기 쪽의 cases)", () => {
     // 2단계 걸음 강은 묶음 섞기 대신 앞 걸음까지 맞춘 섞기(규칙 setup)로 해 본다
     for (const g of LL_GROUPS.filter((x) => !x.set.startsWith("2look"))) {
       const goal =
-        g.set === "pll" ? "ll" : g.set === "coll" ? "yellow-corners" : "oll";
-      for (let seed = 1; seed <= 12; seed++) {
+        g.set === "pll" || g.set === "zbll"
+          ? "ll"
+          : g.set === "coll"
+            ? "yellow-corners"
+            : "oll";
+      // ZBLL 묶음은 40개라 씨앗을 줄인다(묶음마다 경우가 고루 나오는지는 아래 씨앗 시험이 PLL로 본다)
+      const seeds = g.set === "zbll" ? 2 : 12;
+      for (let seed = 1; seed <= seeds; seed++) {
         const s = stateForCases(g.set, g.caseIds, seed);
         expect(goalMet(n, s, "f2l"), `${g.key} ${seed}`).toBe(true);
         expect(goalMet(n, s, goal), `${g.key} ${seed}`).toBe(false);

@@ -57,10 +57,10 @@ describe("고른 해법", () => {
 
   it("접은 해법은 펼치거나 고를 때만 보인다", () => {
     const ids = (xs: { id: string }[]) => xs.map((m) => m.id);
-    expect(ids(visibleMethods(["zz-zbll"], false, isExtra))).toContain(
-      "zz-zbll",
+    expect(ids(visibleMethods(["cfop-1lll"], false, isExtra))).toContain(
+      "cfop-1lll",
     );
-    expect(ids(visibleMethods([], false, isExtra))).not.toContain("zz-zbll");
+    expect(ids(visibleMethods([], false, isExtra))).not.toContain("cfop-1lll");
   });
 });
 
@@ -187,7 +187,7 @@ describe("길 꼬리표", () => {
       edgeFormulaLabel(e("f2l"), cfop),
       // 첫 층 코너에서 배운 코너 돌리기 공식을 다시 쓴다
       edgeFormulaLabel(e("beginner-corner-twist"), beginner),
-      edgeFormulaLabel(e("zbll"), cfop),
+      edgeFormulaLabel(e("1lll"), cfop),
     ]).toEqual([null, "공식 9개", "배운 공식", null]);
   });
 });

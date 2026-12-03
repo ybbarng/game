@@ -43,8 +43,9 @@ let pieceTable: Map<string, Piece> | null = null;
 function pieces(): Map<string, Piece> {
   if (pieceTable) return pieceTable;
   const m = new Map<string, Piece>();
-  for (const k of KNOWN_ALGS.filter((x) => x.basic))
-    for (const v of VARIANTS) {
+  // 바꿈 차례를 바깥에 둔다: 같은 수가 여러 공식에 있으면 바꾸지 않은 공식 이름이 먼저 잡는다(안티수네 공식의 거꾸로 = 수네 공식)
+  for (const v of VARIANTS)
+    for (const k of KNOWN_ALGS.filter((x) => x.basic)) {
       const ref = v ? `${k.id}:${v}` : k.id;
       const t = toks(refAlg(ref));
       const whole = t.join(" ");

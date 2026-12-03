@@ -41,6 +41,7 @@ const HELD: ReadonlySet<AlgSet> = new Set([
   "ortega-oll",
   "ortega-pbl",
   "coll",
+  "zbll",
 ]);
 
 const AUF = ["", "U", "U2", "U'"] as const;
@@ -258,6 +259,7 @@ function roleOf(c: AlgCase): Role {
         why: f2lFirst(() => "윗면이 다 노랑이 아님"),
       };
     case "pll":
+    case "zbll":
       return { auf: true, met: (s) => llDone(n, s), why: f2lFirst(llPieces) };
     case "2look-oll":
       return c.group === "edges"

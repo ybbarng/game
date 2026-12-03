@@ -11,11 +11,16 @@ import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_CASES, COLL_GROUPS } from "./algs-coll";
 import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
 import { PLL_CASES, PLL_GROUPS } from "./algs-pll";
+import { ZBLL_CASES, ZBLL_GROUPS } from "./algs-zbll";
 import { COLL_PICKS, COLL_SHAPES, type CollKey } from "./coll-picks";
 import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
+import { zbllCatalog } from "./ll-cases";
 import type { AlgCase, LessonStep } from "./types";
 
-export type LlSet = "oll" | "pll" | "coll" | "2look-oll" | "2look-pll";
+export type LlSet = "oll" | "pll" | "coll" | "zbll" | "2look-oll" | "2look-pll";
+
+/** ZBLL 묶음 키(「zbll-t3」, ll-cases.ts `zbllCatalog`) */
+export type ZbllGroupKey = `zbll-${string}`;
 
 /** 2단계 OLL·PLL 걸음 강 키(걸음 차례) */
 export type TwoLookKey =
@@ -24,8 +29,8 @@ export type TwoLookKey =
   | "2look-pll-corners"
   | "2look-pll-edges";
 
-/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, 2단계 걸음) */
-export type LlGroupKey = LlLessonKey | CollKey | TwoLookKey;
+/** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, ZBLL 묶음, 2단계 걸음) */
+export type LlGroupKey = LlLessonKey | CollKey | ZbllGroupKey | TwoLookKey;
 
 /** 2단계 걸음마다 경우(그 강이 가르치는 차례, lessons-2look.ts `CROSS_CASES`·`FACE_CASES`·`CORNER_CASES`·`EDGE_CASES`) */
 export const TWO_LOOK_STEP_CASES: {
@@ -76,6 +81,7 @@ const GROUP_NAMES: Record<LlSet, Record<string, string>> = {
   oll: OLL_GROUPS,
   pll: PLL_GROUPS,
   coll: COLL_GROUPS,
+  zbll: ZBLL_GROUPS,
   // 해법 카드 띠 칸 이름(lessons-2look.ts 강 제목의 앞부분)
   "2look-oll": { edges: "노란 십자", corners: "노란 면" },
   "2look-pll": { corners: "코너 자리", edges: "엣지 자리" },
@@ -85,6 +91,7 @@ export const LL_SET_CASES: Record<LlSet, AlgCase[]> = {
   oll: OLL_CASES,
   pll: PLL_CASES,
   coll: COLL_CASES,
+  zbll: ZBLL_CASES,
   "2look-oll": TWO_LOOK_OLL,
   "2look-pll": TWO_LOOK_PLL,
 };
@@ -112,6 +119,15 @@ export const LL_GROUPS: LlGroup[] = [
     const caseIds = COLL_PICKS.filter((c) => c.lesson === key).map((c) => c.id);
     return { key, set: "coll", caseIds, label: groupLabel("coll", caseIds) };
   }),
+  // ZBLL 묶음 40(배우는 차례: T·U → 나비넥타이 → H·파이 → 수네·안티수네, 모양 안에서 코너 제자리 → 대각선 → 이웃)
+  ...zbllCatalog().groups.map(
+    ({ key, caseIds }): LlGroup => ({
+      key: key as ZbllGroupKey,
+      set: "zbll",
+      caseIds,
+      label: ZBLL_GROUPS[key] as string,
+    }),
+  ),
   ...TWO_LOOK_STEP_CASES.map(
     ({ key, set, caseIds }): LlGroup => ({
       key,

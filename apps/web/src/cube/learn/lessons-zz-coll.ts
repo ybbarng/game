@@ -47,7 +47,7 @@ export function collChunks(c: CollPick): AlgChunk[] {
 }
 
 /** 모양을 쥐는 기준 고리(모양 쥐는 법이 말한 코너 블럭 자리) */
-const SHAPE_FOCUS: Record<CollKey, string[] | undefined> = {
+export const SHAPE_FOCUS: Record<CollKey, string[] | undefined> = {
   "coll-o": ["UFL", "UBL"],
   "coll-s": ["UFL"],
   "coll-as": ["UBR"],

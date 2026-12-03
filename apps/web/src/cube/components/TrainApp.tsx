@@ -96,6 +96,7 @@ const AUF_SETS = new Set([
   "2look-pll",
   "ortega-oll",
   "coll",
+  "zbll",
 ]);
 
 /** 이번 판이 내 공식으로 풀렸나(버릇 상태가 있는 상황만 본다) */
