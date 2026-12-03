@@ -7,8 +7,9 @@
 // - Tran 꼴([R1]): 기준 스티커(여기서는 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커)와 같은 색인 엣지 블럭과 맞은편
 //   색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지 본다. 찾는 엣지 블럭이 뒤·왼쪽에 있으면 거울 판이나 기울여 봐야 한다.
 import { cubieToFacelets, faceletsToCubie } from "@game/cube-solver";
-import type { End } from "./coll-picks";
-import { type Ll, zbllCatalog } from "./ll-cases";
+import { wa } from "@/lib/josa";
+import { ENDS, type End, type SpotRule } from "./coll-picks";
+import { type Ll, llInverse, llMul, llOfAlg, zbllCatalog } from "./ll-cases";
 
 export type EdgeSide = "f" | "r" | "b" | "l";
 /** 옆면 윗줄 끝 스티커 번호(면 U R F D L B 차례, coll-picks `ENDS`와 같은 자리). 가운데는 앞 19·오른쪽 10·뒤 46·왼쪽 37 */
@@ -37,6 +38,8 @@ const OPP: Record<string, string> = {
 export function topRowColors(held: Ll): {
   edge: Record<EdgeSide, string>;
   end: Record<End, string>;
+  /** 윗면 코너 스티커(뒤-왼쪽·뒤-오른쪽·앞-왼쪽·앞-오른쪽) */
+  top: string[];
 } {
   const f = cubieToFacelets({
     cp: [...held.cp, 4, 5, 6, 7],
@@ -54,6 +57,7 @@ export function topRowColors(held: Ll): {
     end: Object.fromEntries(
       Object.entries(END_AT).map(([k, i]) => [k, at(i)]),
     ) as Record<End, string>,
+    top: [at(0), at(2), at(6), at(8)],
   };
 }
 
@@ -167,4 +171,71 @@ export function compareRecog(): { bh: RecogStats; tran: RecogStats } {
   bh.stickersAverage = +(bhStickers / cases.length).toFixed(2);
   tran.stickersAverage = +(tranStickers / cases.length).toFixed(2);
   return { bh, tran };
+}
+
+// ── Tran 꼴 알아보는 조건(HQ 결정 2026-12-03: 가르기는 Tran 꼴) ──
+
+const SIDE_WORD: Record<EdgeSide, string> = {
+  f: "앞",
+  r: "오른쪽",
+  b: "뒤",
+  l: "왼쪽",
+};
+
+export interface TranRule {
+  /** 기준 스티커(묶음 안에서 같다) */
+  ref: End;
+  /** 옆 스티커가 기준과 같은 색인 엣지 블럭의 옆 */
+  same: EdgeSide;
+  /** 옆 스티커가 기준과 맞은편 색인 엣지 블럭의 옆 */
+  opp: EdgeSide;
+  /** 알아보는 글(COLL 강 쥔 모양에서) */
+  say: string;
+}
+
+/** 경우의 Tran 꼴 조건과 글 */
+export function tranRule(held: Ll): TranRule {
+  const ref = tranRef(held);
+  const { same, opp } = tranFind(held, ref);
+  return {
+    ref,
+    same,
+    opp,
+    say: `옆 스티커가 ${wa(ENDS[ref])} 같은 색인 엣지 블럭이 ${SIDE_WORD[same]}에, 맞은편 색인 엣지 블럭이 ${SIDE_WORD[opp]}에 있어요.`,
+  };
+}
+
+const yellowPattern = (h: Ll) => {
+  const { end, top } = topRowColors(h);
+  return [...top, ...Object.values(end)]
+    .map((c) => (c === "U" ? 1 : 0))
+    .join("");
+};
+/** COLL 강 알아보는 조건(spot)이 이 보기에서 맞나 */
+function spotHolds(h: Ll, spot: SpotRule[]): boolean {
+  const { end } = topRowColors(h);
+  return spot.every((r) =>
+    r.kind === "same"
+      ? end[r.a] === end[r.b] && end[r.a] !== "U"
+      : r.kind === "differ"
+        ? end[r.a] !== end[r.b]
+        : OPP[end[r.a]] === end[r.b],
+  );
+}
+
+/**
+ * 같은 경우를 큐브를 세로축으로 돌려 쥔 다른 보기 가운데 COLL 강 쥐는 법(노란 스티커 자리)과 알아보는 조건이 모두
+ * 맞는 것: 배우는 사람이 이렇게 쥘 수도 있다
+ */
+export function otherHolds(held: Ll, spot: SpotRule[]): Ll[] {
+  const u = llOfAlg("U");
+  const ui = llInverse(u);
+  const out: Ll[] = [];
+  let v = held;
+  for (let k = 1; k < 4; k++) {
+    v = llMul(llMul(ui, v), u);
+    if (yellowPattern(v) === yellowPattern(held) && spotHolds(v, spot))
+      out.push(v);
+  }
+  return out;
 }

@@ -12,17 +12,45 @@ export interface KnownAlg {
   alg: string;
   /** ZZ 해법 강(2단계 마지막 층·COLL)에서 배운 공식 */
   basic: boolean;
+  /** 글에서 부르는 이름(「수네 모양 공식」·「COLL 「T 모양 2」 공식」) */
+  name: string;
 }
+
+/** 2단계 공식 이름 「코너: 수네 모양」·「엣지: Ua퍼뮤(셋 돌리기)」 → 「수네 모양」·「Ua퍼뮤」 */
+const shortName = (s: string) =>
+  s
+    .replace(/^(코너|엣지): /, "")
+    .replace(/\(.*\)$/, "")
+    .trim();
 
 export const KNOWN_ALGS: KnownAlg[] = [
   ...[...TWO_LOOK_OLL, ...TWO_LOOK_PLL].map((c) => ({
     id: c.id,
     alg: c.algs[0] as string,
     basic: true,
+    name: `2단계 「${shortName(c.name)}」 공식`,
   })),
-  ...COLL_PICKS.map((p) => ({ id: p.id, alg: p.alg, basic: true })),
-  ...LL_PICKS.map((p) => ({ id: p.id, alg: p.alg, basic: false })),
+  ...COLL_PICKS.map((p) => ({
+    id: p.id,
+    alg: p.alg,
+    basic: true,
+    name: `COLL 「${p.name}」 공식`,
+  })),
+  ...LL_PICKS.map((p) => ({
+    id: p.id,
+    alg: p.alg,
+    basic: false,
+    name: `CFOP 「${p.id.replace("oll-", "OLL ").replace("pll-", "PLL ")}」 공식`,
+  })),
 ];
+
+/** 이름(ref) → 글에서 부르는 이름(「2단계 「수네 모양」 공식의 거꾸로」) */
+export function refName(ref: string): string {
+  const [id, v = ""] = ref.split(":");
+  const k = KNOWN_ALGS.find((x) => x.id === id);
+  if (!k) throw new Error(`모르는 공식: ${ref}`);
+  return v ? `${k.name}의 ${v}` : k.name;
+}
 
 export const VARIANTS = ["", "거꾸로", "거울", "거울 거꾸로"] as const;
 
