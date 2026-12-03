@@ -132,6 +132,10 @@ pub struct Game {
     pub(crate) practice_events: u32,
     /// 상황 놓기로 둔 상황(docs/47 16-24). 섞기·맞춘 상태로에서 지운다
     pub(crate) placed: Option<crate::place::Placed>,
+    /// 상황 반복 연습 중이면 그 진행기(docs/47 16-52). 키는 진행기로 가고 한 판 세션에는 수를 넣지 않는다(기록 없음)
+    pub(crate) drill: Option<cube_core::drill::DrillSession>,
+    /// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과), 앱이 꺼내 간다
+    pub(crate) drill_events: u32,
 }
 
 impl Game {
@@ -158,6 +162,8 @@ impl Game {
             practice: None,
             practice_events: 0,
             placed: None,
+            drill: None,
+            drill_events: 0,
         }
     }
 
@@ -284,6 +290,9 @@ impl Game {
 
     /// 키 누름 하나
     pub fn key(&mut self, input: &KeyInput, seed: u32) -> Outcome {
+        if self.drill.is_some() {
+            return self.drill_key(input);
+        }
         if self.practice.is_some() {
             return self.practice_key(input, seed);
         }

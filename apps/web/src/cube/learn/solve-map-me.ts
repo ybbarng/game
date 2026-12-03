@@ -96,6 +96,7 @@ export const PROGRESS_SR: Readonly<Record<StepProgress, string | null>> = {
 /** 초보자 걸음 → 공식 연습 단계(그 단계의 상황이 그 걸음의 상황이다) */
 const BEGINNER_STAGE: Readonly<Record<string, string>> = {
   cross: "beginner-cross",
+  "first-corners": "beginner-first-corners",
   "second-layer": "beginner-second",
   "beginner-yellow-cross": "beginner-yellow-cross",
   "beginner-edges": "beginner-edges",

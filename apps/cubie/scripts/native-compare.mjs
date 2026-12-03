@@ -94,7 +94,7 @@ try {
   await fromApp(page, { type: "mirror", on: false });
   const webPractice = {};
   for (const stage of ["beginner-cross", "beginner-yellow-cross"]) {
-    await fromApp(page, { type: "practice", stage, mode: "follow" });
+    await fromApp(page, { type: "practice", stage });
     await page.waitForSelector(`main[data-mini-practice='${stage}']`, {
       timeout: 30_000,
     });

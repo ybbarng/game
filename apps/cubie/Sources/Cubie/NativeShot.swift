@@ -147,7 +147,16 @@ enum NativeShot {
       {
         ok =
           shoot(name, after: 1) { v in
-            _ = cubie_game_practice_start(v.game, stage, false, "", "", "", 7)
+            _ = cubie_game_drill_start(v.game, stage, "", 7)
+            v.paintShown()
+          } && ok
+      }
+      // 상황 반복(docs/47 16-52): F2L 첫 상황을 씨앗 셋으로(가린 곳·윗면 돌리기가 매번 다르다)
+      let f2lFirst = NativeCubeWindow.practiceMenu(n: 3).first { $0.id == "f2l" }?.cases.first?.id ?? ""
+      for seed: UInt32 in [1, 2, 3] {
+        ok =
+          shoot("native-drill-f2l-\(seed)", after: 1) { v in
+            _ = cubie_game_drill_start(v.game, "f2l", f2lFirst, seed)
             v.paintShown()
           } && ok
       }
@@ -196,19 +205,108 @@ enum NativeShot {
     hintView.scramble(seed: 42, show: Int32(CUBIE_SHOW_INSTANT))
     let bubble = HintBubble()
     ok = shoot2D("native-hint", bubble.layoutForShot(lines: NativeCubeWindow.hintLines(game: hintView.game).lines)) && ok
-    // 공식 연습 말풍선(그 크기 메뉴 첫 단계 따라 치기, docs/47 16-43). `CUBIE_NATIVE_N`이 크기
+    // 공식 연습 말풍선(그 크기 메뉴 첫 단계 상황 섞어서, docs/47 16-43·16-52). `CUBIE_NATIVE_N`이 크기
     let practiceView = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: n)
     let first = NativeCubeWindow.practiceMenu(n: n).first?.id ?? ""
     // 크기마다 공식 연습 장면(같은 단계·씨앗의 큐브, 가리기 칠함)
     ok =
       shoot("native-practice-scene", after: 1) { v in
-        _ = cubie_game_practice_start(v.game, first, false, "", "", "", 7)
+        _ = cubie_game_drill_start(v.game, first, "", 7)
         v.paintShown()
       } && ok
-    if cubie_game_practice_start(practiceView.game, first, false, "", "", "", 7) {
-      let lines = "Enter".withCString { a in NativeCore.string { cubie_game_practice_lines(practiceView.game, a, $0, $1) } }
-      let parsed = lines.split(separator: "\n").map { BubbleLines.line(String($0)) }
-      ok = shoot2D("native-practice", HintBubble().layoutForShot(lines: parsed)) && ok
+    let drillLines = { (g: OpaquePointer) in
+      NativeCore.string { cubie_game_drill_lines(g, $0, $1) }.split(separator: "\n").map { BubbleLines.line(String($0)) }
+    }
+    if cubie_game_drill_start(practiceView.game, first, "", 7) {
+      ok = shoot2D("native-practice", HintBubble().layoutForShot(lines: drillLines(practiceView.game))) && ok
+    }
+    // 상황 반복의 공식 목록 창과 따라 치기(3×3 PLL T 퍼뮤): 고르기 전 목록, 첫 공식을 고른 목록, 반쯤 친 말풍선,
+    // 하나 틀린 말풍선, 통과 말풍선
+    if n == 3 {
+      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
+      if cubie_game_drill_start(v.game, "pll", "pll-t", 7) {
+        let list = {
+          AlgList(
+            title: drillLines(v.game).first?["text"] as? String ?? "",
+            rows: AlgList.rows(from: NativeCore.string { cubie_game_drill_algs(v.game, $0, $1) }))
+        }
+        ok = shoot2D("native-drill-algs", AlgsPanel.viewForShot(list())) && ok
+        _ = cubie_game_drill_follow(v.game, 0)
+        ok = shoot2D("native-drill-algs-picked", AlgsPanel.viewForShot(list())) && ok
+        let alg = (drillLines(v.game).first { $0["style"] as? String == "alg" }?["text"] as? String ?? "")
+          .split(separator: " ").map(String.init)
+        let half = alg.count / 2
+        // 수마다 0.25초(통과 시간이 보기 값이 되게)
+        var now = 0.0
+        let play = { (t: String) in
+          now += 250
+          cubie_game_set_now(v.game, now)
+          _ = t.withCString { cubie_game_drill_input(v.game, $0) }
+        }
+        alg.prefix(half).forEach(play)
+        ok = shoot2D("native-drill-following", HintBubble().layoutForShot(lines: drillLines(v.game))) && ok
+        play("D")
+        ok = shoot2D("native-drill-off", HintBubble().layoutForShot(lines: drillLines(v.game))) && ok
+        play("D'")
+        alg.dropFirst(half).forEach(play)
+        ok = shoot2D("native-drill-passed", HintBubble().layoutForShot(lines: drillLines(v.game))) && ok
+        // 같은 판의 큐브 장면 셋과 그 말풍선(목록을 연 처음 모양, 반쯤 친 모양, 통과한 모양). 키로 치듯 「R2」는
+        // R 두 번으로 넣는다(사람이 키로 친 수 개수와 같게). `scripts/drill-compare.mjs`가 사이트 미니 화면의 같은
+        // 단계·상황·씨앗과 나란히 얹는다
+        let keyed = { (moves: [String]) in
+          moves.flatMap { $0.hasSuffix("2") ? [String($0.dropLast()), String($0.dropLast())] : [$0] }
+        }
+        let scenes: [(String, [String])] = [
+          ("start", []),
+          ("half", keyed(Array(alg.prefix(half)))),
+          ("passed", keyed(Array(alg.prefix(half)) + ["D", "D'"] + Array(alg.dropFirst(half)))),
+        ]
+        let replay = { (g: OpaquePointer, moves: [String]) in
+          _ = cubie_game_drill_start(g, "pll", "pll-t", 7)
+          // 처음 장면은 공식을 고르기 전(목록만 연 때)
+          if !moves.isEmpty { _ = cubie_game_drill_follow(g, 0) }
+          var at = 0.0
+          for m in moves {
+            at += 250
+            cubie_game_set_now(g, at)
+            _ = m.withCString { cubie_game_drill_input(g, $0) }
+          }
+        }
+        for (name, moves) in scenes {
+          ok =
+            shoot("native-drill-scene-\(name)", after: 1) { c in
+              replay(c.game, moves)
+              var t = CubieTurn()
+              while cubie_game_take_turn(c.game, &t) {}
+              c.paintShown()
+            } && ok
+          let b = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
+          replay(b.game, moves)
+          ok = shoot2D("native-drill-bubble-\(name)", HintBubble().layoutForShot(lines: drillLines(b.game))) && ok
+        }
+      } else {
+        print("[shot] 반복 연습을 열지 못했다")
+        ok = false
+      }
+    }
+    // 2×2 「윗면」 단계에서 이름이 가장 긴 상황의 공식 목록 창(긴 머리가 창 폭 안에 드는지 본다). 고른 상황 id는
+    // drill-222.txt에 적는다(비교 스크립트가 사이트에서 같은 상황을 연다)
+    if n == 2, let stage = NativeCubeWindow.practiceMenu(n: 2).first(where: { $0.id == "222-top-face" }),
+      let longest = stage.cases.max(by: { $0.title.count < $1.title.count })
+    {
+      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 2)
+      if cubie_game_drill_start(v.game, stage.id, longest.id, 7) {
+        let list = AlgList(
+          title: drillLines(v.game).first?["text"] as? String ?? "",
+          rows: AlgList.rows(from: NativeCore.string { cubie_game_drill_algs(v.game, $0, $1) }))
+        ok = shoot2D("native-drill-algs-222", AlgsPanel.viewForShot(list)) && ok
+        try? "\(stage.id) \(longest.id)\n".write(
+          toFile: URL(fileURLWithPath: dir).appendingPathComponent("drill-222.txt").path, atomically: true,
+          encoding: .utf8)
+      } else {
+        print("[shot] 2×2 반복 연습을 열지 못했다")
+        ok = false
+      }
     }
     // 상황 놓기 말풍선(docs/47 16-24): 접힌 것(상황 이름)과 힌트 키로 펼친 것(공식 + 키캡)
     let placeView = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: 3)
@@ -223,31 +321,6 @@ enum NativeShot {
     } else {
       print("[shot] 상황을 놓지 못했다")
       ok = false
-    }
-    // 공식 연습에서 틀린 장면(docs/47 4-4 「수 표기와 키」): `CUBIE_NATIVE_SHOT_PRACTICE=oll:20,oll:79`(단계:씨앗).
-    // 첫 수와 다른 수의 키를 쳐서 틀린 줄을 띄운다. `-plain`은 낱말 꼴을 뺀 줄(옛 앱·옛 줄이 그리던 모양)
-    for spec in (ProcessInfo.processInfo.environment["CUBIE_NATIVE_SHOT_PRACTICE"] ?? "").split(separator: ",") {
-      let parts = spec.split(separator: ":")
-      guard parts.count == 2, let seed = UInt32(parts[1]) else { continue }
-      let v = CACubeView(frame: NSRect(x: 0, y: 0, width: side, height: side), n: n)
-      guard cubie_game_practice_start(v.game, String(parts[0]), false, "", "", "", seed) else {
-        print("[shot] 연습을 열지 못했다: \(spec)")
-        ok = false
-        continue
-      }
-      let read = {
-        "Enter".withCString { a in NativeCore.string { cubie_game_practice_lines(v.game, a, $0, $1) } }
-          .split(separator: "\n").map { BubbleLines.line(String($0)) }
-      }
-      let first = (read().first { $0["style"] as? String == "alg" }?["text"] as? String ?? "").split(separator: " ").first ?? ""
-      // 「두 손」 D 키 = L, S 키 = D. 첫 수가 L이면 S를 친다
-      _ = cubie_game_key(v.game, first.hasPrefix("L") ? 1 : 2, 0, seed)
-      let lines = read()
-      ok = shoot2D("native-practice-wrong-\(parts[0])-\(seed)", HintBubble().layoutForShot(lines: lines)) && ok
-      let plain = lines.map { l -> [String: Any] in
-        l["style"] as? String == "alg" ? l : l.filter { $0.key != "spans" }
-      }
-      ok = shoot2D("native-practice-wrong-\(parts[0])-\(seed)-plain", HintBubble().layoutForShot(lines: plain)) && ok
     }
     // 새 판 알림 말풍선(docs/47 15-12, 판 번호는 보기)
     ok = shoot2D("native-update", HintBubble().layoutForShot(lines: HintBubble.updateLines(version: "0.3.1"))) && ok

@@ -2,10 +2,10 @@
 //! 모두 "지금 보이는 색"으로 본다. 홀수 크기는 면 정가운데 색이 기준이고, 짝수 크기는 큐브 전체 방향 24가지 중 하나라도
 //! 맞으면 맞은 것으로 본다. 힌트(OLL·PLL 알아보기)에 쓰는 목표만 옮겼다.
 
-use crate::groups::cube_groups;
+use crate::groups::{cube_groups, piece_faces};
 use crate::notation::CubeMove;
 use crate::state::{apply_move, face_colors, is_solved, rotated_solved, State};
-use crate::topology::{cube_rotations, cube_topology, PieceKind, OPPOSITE_FACE, U};
+use crate::topology::{cube_rotations, cube_topology, PieceKind, B, D, F, L, OPPOSITE_FACE, R, U};
 
 const WHITE: u8 = U as u8;
 /// 흰색 맞은편(엔진 색 번호: 흰0 빨1 초2 노3 주4 파5)
@@ -37,6 +37,34 @@ pub enum Goal {
     Centers,
     /// 큰 큐브 엣지 묶기: 센터 + 엣지 줄마다 한 엣지로 묶임
     EdgesPaired,
+    /// 첫 층(흰 십자 + 흰 코너 넷)
+    FirstLayer,
+    /// 2×2 위 코너 자리: 첫 층 + 윗면 돌리기 하나 안에서 위 코너 넷이 제자리(방향은 안 봄)
+    CornersPlaced2,
+    /// 페트루스 2×2×2: 지금 쥔 방향의 왼쪽-뒤-아래 구석(위·오른쪽·앞면에 닿지 않는 조각)
+    Petrus222,
+    /// 페트루스 2×2×3: 지금 쥔 방향의 왼쪽 아래 두 층(위·오른쪽 면에 닿지 않는 조각)
+    Petrus223,
+    /// 페트루스 F2L: 지금 쥔 방향의 아래 두 층(윗면에 닿지 않는 조각, 바닥 색은 안 봄)
+    PetrusF2l,
+    /// 엣지 방향(ZZ·페트루스): 나쁜 엣지 없음, 센터 색 기준
+    Eo,
+    /// 루 첫 블록: 지금 쥔 방향의 왼쪽 1×2×3(왼쪽 면에 닿고 윗면에 닿지 않는 조각)
+    RouxFb,
+    /// 루 두 블록(왼쪽·오른쪽 1×2×3)
+    RouxSb,
+    /// 루 CMLL: 두 블록 + 위 코너(윗면 돌리기 하나는 봐준다)
+    Cmll,
+    /// 루 LSE 엣지 방향: CMLL + 위·아래 센터가 위·아래 색, 엣지 여섯의 위·아래 색 스티커가 위나 아래
+    LseEo,
+    /// 루 LSE 왼쪽·오른쪽: 엣지 방향 + 위-왼쪽·위-오른쪽 엣지
+    LseUlur,
+    /// 야우: 흰·노랑 센터 + 흰 십자 엣지 셋
+    YauCross3,
+    /// 야우: 센터 여섯 + 흰 십자 엣지 셋
+    YauCenters,
+    /// 야우: 센터 여섯 + 흰 십자 엣지 넷
+    YauCross,
 }
 
 impl Goal {
@@ -56,6 +84,20 @@ impl Goal {
             "yellow-edges" => Goal::YellowEdges,
             "ll-corners-placed" => Goal::LlCornersPlaced,
             "ll" => Goal::Ll,
+            "first-layer" | "2x2-first-layer" => Goal::FirstLayer,
+            "2x2-corners-placed" => Goal::CornersPlaced2,
+            "petrus-222" => Goal::Petrus222,
+            "petrus-223" => Goal::Petrus223,
+            "petrus-f2l" => Goal::PetrusF2l,
+            "eo" => Goal::Eo,
+            "roux-fb" => Goal::RouxFb,
+            "roux-sb" => Goal::RouxSb,
+            "cmll" => Goal::Cmll,
+            "lse-eo" => Goal::LseEo,
+            "lse-ulur" => Goal::LseUlur,
+            "yau-cross3" => Goal::YauCross3,
+            "yau-centers" => Goal::YauCenters,
+            "yau-cross" => Goal::YauCross,
             _ => return None,
         })
     }
@@ -163,6 +205,189 @@ fn edges_paired(n: usize, colors: &[u8]) -> bool {
     })
 }
 
+/// 닿은 면 가운데 하나라도 `faces`에 드나
+fn has(piece_faces_: &[usize], faces: &[usize]) -> bool {
+    piece_faces_.iter().any(|f| faces.contains(f))
+}
+
+/// 닿은 면 조건에 맞는 조각 자리(센터 포함, 사이트 `judge-methods.ts` `slab`)
+fn slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
+    (0..cube_topology(n).pieces.len())
+        .filter(|&p| pred(&piece_faces(n, p)))
+        .collect()
+}
+
+/// 조각들이 큐브 전체 방향 24가지 중 하나에서 모두 제자리·바른 방향인가(사이트 `judge-methods.ts` `any`)
+fn any_frame(n: usize, colors: &[u8], pieces: &[usize]) -> bool {
+    all_frames(n).into_iter().any(|frame| {
+        let v = View {
+            n,
+            colors,
+            frame,
+            top: U,
+        };
+        all_ok(&v, pieces)
+    })
+}
+
+/// 루 1×2×3 블록: 옆면 `side`에 닿고 윗면에 닿지 않는 자리(옆 센터 포함)
+fn roux_block(n: usize, side: usize) -> Vec<usize> {
+    slab(n, |f| f.contains(&side) && !f.contains(&U))
+}
+
+/// 엣지 조각 가운데 닿은 면 조건에 맞는 것
+fn edge_slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
+    let topo = cube_topology(n);
+    slab(n, pred)
+        .into_iter()
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Edge)
+        .collect()
+}
+
+/// 루 마지막 단계들(사이트 `rouxLast`): 두 블록 + 위 코너가 윗면 돌리기 하나 안에서 맞고, 단계마다 더 볼 것
+fn roux_last(n: usize, state: &State, goal: Goal) -> bool {
+    let topo = cube_topology(n);
+    let top_corners: Vec<usize> = slab(n, |f| f.contains(&U))
+        .into_iter()
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Corner)
+        .collect();
+    let pieces = [roux_block(n, L), roux_block(n, R), top_corners].concat();
+    // LSE가 다루는 엣지 여섯(위 넷 + 아래 앞·뒤)과 위-왼쪽·위-오른쪽 엣지
+    let lse = edge_slab(n, |f| f.contains(&U) || (f.contains(&D) && has(f, &[F, B])));
+    let ulur = edge_slab(n, |f| f.contains(&U) && has(f, &[L, R]));
+    let nn = n * n;
+    let mid = (nn - 1) / 2;
+    (0..4).any(|k| {
+        let s = turn_face(n, state, U, k);
+        let colors = face_colors(n, &s);
+        all_frames(n).into_iter().any(|fr| {
+            let v = View {
+                n,
+                colors: &colors,
+                frame: fr,
+                top: U,
+            };
+            if !all_ok(&v, &pieces) {
+                return false;
+            }
+            if goal == Goal::Cmll {
+                return true;
+            }
+            let ud = [fr[U], fr[D]];
+            let oriented = ud.contains(&colors[U * nn + mid])
+                && ud.contains(&colors[D * nn + mid])
+                && lse
+                    .iter()
+                    .all(|&p| sticker_on(n, &colors, p, &ud, &[U, D]).unwrap_or(false));
+            oriented && (goal == Goal::LseEo || all_ok(&v, &ulur))
+        })
+    })
+}
+
+/// 센터 블럭(정가운데·안쪽 센터) 스티커: (면, 스티커) 차례
+fn center_stickers(n: usize) -> Vec<(usize, usize)> {
+    let topo = cube_topology(n);
+    topo.pieces
+        .iter()
+        .filter(|p| matches!(p.kind, PieceKind::Center | PieceKind::InnerCenter))
+        .flat_map(|p| p.stickers.iter().map(|&s| (topo.stickers[s].face, s)))
+        .collect()
+}
+
+/// 면 f의 센터 블럭이 모두 color인가(사이트 `centerFaceIs`)
+fn center_face_is(centers: &[(usize, usize)], colors: &[u8], f: usize, color: u8) -> bool {
+    centers
+        .iter()
+        .all(|&(face, s)| face != f || colors[s] == color)
+}
+
+/// 야우 목표(사이트 `judge-methods.ts` yau-*): 흰 센터가 있는 면(맞은편이 노랑) 기준, 흰 면 쪽 십자 엣지 줄 수
+fn yau_goal(n: usize, colors: &[u8], goal: Goal) -> bool {
+    let centers = center_stickers(n);
+    let Some(white) = (0..6).find(|&f| {
+        center_face_is(&centers, colors, f, WHITE)
+            && center_face_is(&centers, colors, OPPOSITE_FACE[f], YELLOW)
+    }) else {
+        return false;
+    };
+    // 면마다 첫 센터 스티커 색(센터가 없는 면은 없다: 야우는 4×4)
+    let own: [u8; 6] = std::array::from_fn(|f| {
+        centers
+            .iter()
+            .find(|&&(face, _)| face == f)
+            .map_or(255, |&(_, s)| colors[s])
+    });
+    let all = goal != Goal::YauCross3;
+    if all && !(0..6).all(|f| center_face_is(&centers, colors, f, own[f])) {
+        return false;
+    }
+    let topo = cube_topology(n);
+    let lines: Vec<Vec<usize>> = (0..6)
+        .filter(|&g| g != white && g != OPPOSITE_FACE[white])
+        .map(|g| {
+            slab(n, |f| f.contains(&white) && f.contains(&g))
+                .into_iter()
+                .filter(|&p| matches!(topo.pieces[p].kind, PieceKind::Edge | PieceKind::Wing))
+                .collect()
+        })
+        .collect();
+    // 센터가 다 맞았으면 면마다 센터 색을 기준으로 센다(옆 센터가 십자와 어긋나 돌아간 것을 걸러 낸다)
+    let frames = if all { vec![own] } else { all_frames(n) };
+    let best = frames
+        .into_iter()
+        .filter(|fr| fr[white] == WHITE)
+        .map(|frame| {
+            let v = View {
+                n,
+                colors,
+                frame,
+                top: U,
+            };
+            lines.iter().filter(|pieces| all_ok(&v, pieces)).count()
+        })
+        .max()
+        .unwrap_or(0);
+    best >= if goal == Goal::YauCross { 4 } else { 3 }
+}
+
+/// 홀수 크기의 센터 색 기준(사이트 `judge-methods.ts` `centerFrame`, 짝수 크기는 면 첫 칸)
+fn center_frame(n: usize, colors: &[u8]) -> [u8; 6] {
+    let nn = n * n;
+    let mid = (nn - 1) / 2;
+    std::array::from_fn(|f| colors[f * nn + mid])
+}
+
+/// 조각의 스티커 가운데 `want` 색인 첫 스티커가 `faces` 가운데 한 면에 있나(그런 스티커가 없으면 `None`)
+fn sticker_on(n: usize, colors: &[u8], piece: usize, want: &[u8], faces: &[usize]) -> Option<bool> {
+    let topo = cube_topology(n);
+    topo.pieces[piece]
+        .stickers
+        .iter()
+        .find(|&&s| want.contains(&colors[s]))
+        .map(|&s| faces.contains(&topo.stickers[s].face))
+}
+
+/// ZZ의 엣지 방향(사이트 `edgesOriented`): 엣지마다 기준 스티커(위·아래 색, 없으면 앞·뒤 색)가 기준 면(위·아래에 닿은
+/// 자리면 위·아래, 가운데 줄이면 앞·뒤)에 있으면 바른 방향
+fn edges_oriented(n: usize, colors: &[u8], fr: &[u8; 6]) -> bool {
+    let ud = [fr[U], fr[D]];
+    let fb = [fr[F], fr[B]];
+    let topo = cube_topology(n);
+    (0..topo.pieces.len())
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Edge)
+        .all(|p| {
+            let faces = piece_faces(n, p);
+            let ref_faces: &[usize] = if has(&faces, &[U, D]) {
+                &[U, D]
+            } else {
+                &[F, B]
+            };
+            sticker_on(n, colors, p, &ud, ref_faces)
+                .or_else(|| sticker_on(n, colors, p, &fb, ref_faces))
+                .unwrap_or(false)
+        })
+}
+
 fn face_is(n: usize, colors: &[u8], f: usize, color: u8) -> bool {
     let nn = n * n;
     (0..nn).all(|k| colors[f * nn + k] == color)
@@ -221,10 +446,39 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
     let white = v.frame.iter().position(|&c| c == WHITE).unwrap_or(0);
     let g = cube_groups(n, white);
     match goal {
-        Goal::Solved | Goal::Ll | Goal::BothFaces | Goal::Centers | Goal::EdgesPaired => {
+        Goal::Solved
+        | Goal::Ll
+        | Goal::BothFaces
+        | Goal::Centers
+        | Goal::EdgesPaired
+        | Goal::Petrus222
+        | Goal::Petrus223
+        | Goal::PetrusF2l
+        | Goal::Eo
+        | Goal::RouxFb
+        | Goal::RouxSb
+        | Goal::Cmll
+        | Goal::LseEo
+        | Goal::LseUlur
+        | Goal::YauCross3
+        | Goal::YauCenters
+        | Goal::YauCross => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
+        Goal::FirstLayer => all_ok(v, &g.cross) && all_ok(v, &g.first_layer_corners),
+        Goal::CornersPlaced2 => {
+            all_ok(v, &g.first_layer_corners)
+                && (0..4).any(|k| {
+                    let s = turn_face(n, state, v.top, k);
+                    let colors = face_colors(n, &s);
+                    let tv = View {
+                        colors: &colors,
+                        ..*v
+                    };
+                    g.last_layer_corners.iter().all(|&p| piece_placed(&tv, p))
+                })
+        }
         Goal::F2l => all_ok(v, &g.f2l),
         Goal::YellowCross => all_ok(v, &g.f2l) && top_edges_oriented(v, &g.last_layer_edges),
         Goal::Oll => all_ok(v, &g.f2l) && face_is(n, v.colors, v.top, v.frame[v.top]),
@@ -278,6 +532,17 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         }
         Goal::Centers => return centers_solved(n, &colors),
         Goal::EdgesPaired => return centers_solved(n, &colors) && edges_paired(n, &colors),
+        // 다른 해법 목표(사이트 `judge-methods.ts`): 지금 쥔 방향의 자리로 보고, 색은 큐브 전체 방향 24가지 중 하나
+        Goal::Petrus222 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R, F]))),
+        Goal::Petrus223 => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U, R]))),
+        Goal::PetrusF2l => return any_frame(n, &colors, &slab(n, |f| !has(f, &[U]))),
+        Goal::Eo => return edges_oriented(n, &colors, &center_frame(n, &colors)),
+        Goal::RouxFb => return any_frame(n, &colors, &roux_block(n, L)),
+        Goal::RouxSb => {
+            return any_frame(n, &colors, &[roux_block(n, L), roux_block(n, R)].concat())
+        }
+        Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal),
+        Goal::YauCross3 | Goal::YauCenters | Goal::YauCross => return yau_goal(n, &colors, goal),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {
@@ -289,6 +554,24 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
             top: OPPOSITE_FACE[white],
         };
         frame_goal(goal, &v, state)
+    })
+}
+
+/// 상황 반복 연습의 통과(docs/47 16-55, 사이트 `drillGoalMet`). [`goal_met`]과 같되 [`Goal::Ll`]만 좁힌다: 다 맞았거나,
+/// 남은 차이가 쥐기 기준 윗면(색 `top_color`의 층) 돌리기 하나일 때만. [`goal_met`]의 `Ll`은 강 해 보기에서 일부러 넓게 둔
+/// 것(어느 면이든 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다
+pub fn drill_goal_met(n: usize, state: &State, goal: Goal, top_color: u8) -> bool {
+    if goal != Goal::Ll {
+        return goal_met(n, state, goal);
+    }
+    if is_solved(n, state) {
+        return true;
+    }
+    (0..6).any(|f| {
+        (1..4).any(|k| {
+            let s = turn_face(n, state, f, k);
+            is_solved(n, &s) && face_is(n, &face_colors(n, &s), f, top_color)
+        })
     })
 }
 
