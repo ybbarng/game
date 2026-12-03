@@ -443,6 +443,12 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
       "zz-zbll-u2",
       "zz-zbll-u5",
       "zz-zbll-u6",
+      "zz-zbll-l5",
+      "zz-zbll-l6",
+      "zz-zbll-l1",
+      "zz-zbll-l2",
+      "zz-zbll-l3",
+      "zz-zbll-l4",
     ],
   ]);
   const tSection = page.locator('[data-lessons-section="T 모양"]');

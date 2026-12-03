@@ -22,7 +22,7 @@ export const PLACE_WORD: Record<ZbllGroup["place"], string> = {
 const { groups } = zbllCatalog();
 
 /** 묶음 강을 만든 모양(배우는 차례, ll-cases.ts ZBLL_SHAPES) */
-export const ZBLL_DONE_SHAPES: CollKey[] = ["coll-t", "coll-u"];
+export const ZBLL_DONE_SHAPES: CollKey[] = ["coll-t", "coll-u", "coll-l"];
 
 /** 지금 만든 묶음 강(배우는 차례) */
 export const ZBLL_LESSON_GROUPS = groups
