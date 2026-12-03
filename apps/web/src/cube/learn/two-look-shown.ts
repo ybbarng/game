@@ -11,7 +11,8 @@ import {
 } from "./lessons-2look";
 import type { LlShown } from "./ll-sheets";
 
-const U_GRIP = "위 층 엣지 블럭까지 모두 제자리인 옆면을 뒤에 두고 쥐어요.";
+const U_GRIP =
+  "다 맞은 옆면이 뒤에 오게 쥐어요(오른쪽이면 y', 왼쪽이면 y, 앞이면 y2).";
 
 /** 경우마다 이름·알아보는 법·쥐는 법 */
 const WORDS: Record<string, { name: string; look: string; grip: string }> = {
@@ -28,7 +29,7 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   "2look-oll-dot": {
     name: "점",
     look: "노란 센터 블럭만 위를 보고, 위를 보는 노란 엣지 블럭이 없어요.",
-    grip: "어느 쪽으로 쥐어도 돼요. 가로줄 공식 뒤에 생긴 ㄱ자는 그대로 쥔 채 이어 쳐요.",
+    grip: "어느 쪽으로 쥐어도 돼요. 가로줄 공식 뒤 앞과 오른쪽에 생긴 ㄱ자는 돌리지 말고 그대로 쥔 채 이어 쳐요.",
   },
   "2look-oll-27": {
     name: "수네 모양",
@@ -37,23 +38,23 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   },
   "2look-oll-26": {
     name: "안티수네 모양",
-    look: "위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 뒤-오른쪽에 두면 앞-왼쪽 코너 블럭의 노랑이 앞을 봐요.",
+    look: "위를 보는 노란 코너 블럭이 하나예요. 그 코너 블럭을 앞-왼쪽에 두면 앞-오른쪽 코너 블럭의 노랑이 오른쪽을 봐요.",
     grip: "위를 보는 노란 코너 블럭을 뒤-오른쪽에 두고 쥐어요.",
   },
   "2look-oll-21": {
     name: "H 모양",
-    look: "위를 보는 노란 코너 블럭이 없고, 노란 스티커가 둘씩 마주 보는 옆면이 둘이에요.",
-    grip: "노란 스티커가 둘씩 마주 보는 옆면을 앞과 뒤에 두고 쥐어요.",
+    look: "위를 보는 노란 코너 블럭이 없고, 노란 스티커 둘이 나란히 선 옆면이 서로 맞은편에 둘이에요.",
+    grip: "그 두 옆면을 앞과 뒤에 두고 쥐어요.",
   },
   "2look-oll-22": {
     name: "파이 모양",
     look: "위를 보는 노란 코너 블럭이 없고, 노란 스티커 둘이 나란히 선 옆면이 하나예요.",
-    grip: "노란 스티커 둘이 나란히 선 옆면을 왼쪽에 두고 쥐어요.",
+    grip: "그 옆면을 왼쪽에 두고 쥐어요.",
   },
   "2look-oll-23": {
     name: "U 모양",
     look: "위를 보는 노란 코너 블럭이 이웃한 둘이고, 나머지 두 코너 블럭의 노랑은 한 옆면에 나란히 서요.",
-    grip: "위를 보는 노란 코너 블럭 둘을 앞쪽에, 나란히 선 노란 스티커 둘을 뒤 옆면에 두고 쥐어요.",
+    grip: "위를 보는 노란 코너 블럭 둘을 앞-왼쪽과 앞-오른쪽에, 나란히 선 노란 스티커 둘을 뒤 옆면에 두고 쥐어요.",
   },
   "2look-oll-24": {
     name: "T 모양",
@@ -63,7 +64,7 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   "2look-oll-25": {
     name: "나비넥타이 모양",
     look: "위를 보는 노란 코너 블럭 둘이 대각선으로 놓여요.",
-    grip: "위를 보는 노란 코너 블럭 둘을 앞-왼쪽과 뒤-오른쪽에 두고, 앞-오른쪽 코너 블럭의 노랑이 앞을 보게 쥐어요.",
+    grip: "위를 보는 노란 코너 블럭 둘을 앞-왼쪽과 뒤-오른쪽에 두고, 앞-오른쪽 코너 블럭의 노랑이 앞을 보게 쥐어요. 오른쪽을 보면 U2로 돌려 쥐어요.",
   },
   "2look-pll-headlights": {
     name: "T퍼뮤",
@@ -77,13 +78,13 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   },
   "2look-pll-ua": {
     name: "Ua퍼뮤",
-    look: "위 층 엣지 블럭 셋이 돌았어요.",
-    grip: `${U_GRIP} 앞 엣지 블럭의 제자리가 오른쪽이면 Ua퍼뮤예요.`,
+    look: "위 층 엣지 블럭 셋이 돌았어요. 다 맞은 옆면을 뒤에 두면 앞 엣지 블럭의 제자리가 오른쪽이에요.",
+    grip: U_GRIP,
   },
   "2look-pll-ub": {
     name: "Ub퍼뮤",
-    look: "위 층 엣지 블럭 셋이 돌았어요.",
-    grip: `${U_GRIP} 앞 엣지 블럭의 제자리가 왼쪽이면 Ub퍼뮤예요.`,
+    look: "위 층 엣지 블럭 셋이 돌았어요. 다 맞은 옆면을 뒤에 두면 앞 엣지 블럭의 제자리가 왼쪽이에요.",
+    grip: U_GRIP,
   },
   "2look-pll-h": {
     name: "H퍼뮤",
@@ -93,7 +94,7 @@ const WORDS: Record<string, { name: string; look: string; grip: string }> = {
   "2look-pll-z": {
     name: "Z퍼뮤",
     look: "이웃한 엣지 블럭끼리 두 쌍이 자리가 바뀌었어요.",
-    grip: "바뀐 두 쌍이 앞·왼쪽 엣지 블럭끼리와 오른쪽·뒤 엣지 블럭끼리가 되게 쥐어요. 그렇게 쥐면 공식 뒤에 U'를 하나 더 쳐요.",
+    grip: "바뀐 두 쌍이 앞·왼쪽 엣지 블럭끼리와 오른쪽·뒤 엣지 블럭끼리가 되게 쥐어요. 그렇게 쥐면 공식 끝의 U'까지 쳐야 끝나요.",
   },
 };
 
@@ -140,7 +141,7 @@ export const TWO_LOOK_DONE: Record<
     picture: TWO_LOOK_PLL.find((c) => c.id === "2look-pll-ua")
       ?.algs[0] as string,
     name: "네 면 모두 헤드라이트",
-    note: "건너뛰어요.",
+    note: "U로 코너 블럭을 제자리에 맞추고 건너뛰어요.",
   },
   "2look-pll-edges": { picture: "", name: "다 맞음", note: "끝이에요." },
 };
