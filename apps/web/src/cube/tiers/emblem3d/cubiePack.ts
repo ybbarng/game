@@ -59,7 +59,7 @@ export function decodePng(buf: Uint8Array): Pixels {
     if (kind === "IHDR") {
       w = body.readUInt32BE(0);
       h = body.readUInt32BE(4);
-      if (body[8] !== 8) throw new Error(`PNG 깊이 ${body[8]}는 못 읽음`);
+      if (body[8] !== 8) throw new Error(`못 읽는 PNG 깊이: ${body[8]}`);
       type = body[9] as number;
       if (body[12] !== 0) throw new Error("비월 PNG는 못 읽음");
     } else if (kind === "IDAT") idat.push(body);
@@ -67,7 +67,7 @@ export function decodePng(buf: Uint8Array): Pixels {
     at += 12 + len;
   }
   const ch = ({ 0: 1, 2: 3, 4: 2, 6: 4 } as Record<number, number>)[type];
-  if (!ch) throw new Error(`PNG 색 형식 ${type}는 못 읽음`);
+  if (!ch) throw new Error(`못 읽는 PNG 색 형식: ${type}`);
   const raw = inflateSync(Buffer.concat(idat));
   const stride = w * ch;
   const cur = new Uint8Array(stride);
