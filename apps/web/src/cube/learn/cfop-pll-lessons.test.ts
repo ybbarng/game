@@ -82,13 +82,13 @@ describe("PLL 강: 강 짜임(docs/57 2절)", () => {
     ]);
   });
 
-  it("강 제목은 docs/57 2-2 표의 제목(조각 이름은 블럭을 붙여)이다", () => {
+  it("강 제목은 docs/57 2-2 표의 제목(조각 이름은 블럭을 붙여, G는 퍼뮤 이름으로, docs/47 16-58)이다", () => {
     expect(PLL_LESSONS.map((l) => l.title)).toEqual([
       "PLL: 엣지 블럭만 바꾸기",
       "PLL: 코너 블럭만 바꾸기",
-      "PLL: 이웃한 코너 둘 바꾸기",
-      "PLL: 대각선 코너 둘 바꾸기",
-      "PLL: G 넷",
+      "PLL: 이웃한 코너 블럭 둘 바꾸기",
+      "PLL: 대각선 코너 블럭 둘 바꾸기",
+      "PLL: G퍼뮤 넷",
       "PLL 21 한 번에 알아보기",
     ]);
   });
@@ -253,7 +253,7 @@ describe("PLL 강: 공식 짜임 글", () => {
     expect(pllCase("pll-ub").grip).toContain("왼쪽 옆면 헤드라이트 색");
   });
 
-  it("G 넷은 모두 헤드라이트를 왼쪽에 두고 쥔다", () => {
+  it("G퍼뮤 넷은 모두 헤드라이트를 왼쪽에 두고 쥔다", () => {
     for (const id of ["pll-ga", "pll-gb", "pll-gc", "pll-gd"])
       expect(pllCase(id).grip, id).toBe("헤드라이트를 왼쪽에 두고 쥐어요.");
   });
@@ -379,7 +379,7 @@ describe("PLL 21 한 번에 알아보기: 묶음을 좁히는 법", () => {
     }
   });
 
-  it("헤드라이트가 없으면 E퍼뮤이거나 대각선 코너 둘 바꾸기이고, 나란히 같은 색 두 스티커가 없는 것은 E퍼뮤뿐이다", () => {
+  it("헤드라이트가 없으면 E퍼뮤이거나 대각선 코너 블럭 둘 바꾸기이고, 나란히 같은 색 두 스티커가 없는 것은 E퍼뮤뿐이다", () => {
     for (const c of PLLS.filter((x) => headlights(held(x)) === 0)) {
       expect(c.id === "pll-e" || groupOf(c.id) === "pll-diagonal", c.id).toBe(
         true,
@@ -395,7 +395,7 @@ describe("PLL 21 한 번에 알아보기: 묶음을 좁히는 법", () => {
     expect(hit.sort()).toEqual(["pll-f", "pll-ja", "pll-jb"]);
   });
 
-  it("대각선 코너 둘 바꾸기 가르기: 나란히 같은 색 두 스티커가 Na·Nb는 네 옆면, Y·V는 두 옆면이고, V만 그 둘이 한 코너 블럭을 사이에 둔다", () => {
+  it("대각선 코너 블럭 둘 바꾸기 가르기: 나란히 같은 색 두 스티커가 Na·Nb는 네 옆면, Y·V는 두 옆면이고, V만 그 둘이 한 코너 블럭을 사이에 둔다", () => {
     for (const id of ["pll-na", "pll-nb"])
       expect(pairs(held(pllCase(id))), id).toBe(4);
     for (const id of ["pll-y", "pll-v"])

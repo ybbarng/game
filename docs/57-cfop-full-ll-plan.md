@@ -41,13 +41,15 @@ CFOP 해법 카드 띠는 십자 → F2L → OLL → PLL이다(`solve-map.ts` `c
 
 **PLL 강(21)**
 
-| 강(제목 안) | 묶음(CubeSkills 이름) | 경우 | 2단계에서 이미 아는 것 |
+제목은 2026-12-03에 정했다(docs/47 16-58): 셋째·넷째·다섯째 강을 「이웃한 코너 블럭 둘 바꾸기」·「대각선 코너 블럭 둘 바꾸기」·「G퍼뮤 넷」으로 바꾸고 나머지는 안 그대로 둔다.
+
+| 강(제목) | 묶음(CubeSkills 이름) | 경우 | 2단계에서 이미 아는 것 |
 |---|---|---|---|
 | PLL: 엣지 블럭만 바꾸기 | Permutations of Edges Only | Ua·Ub·H·Z | 넷 모두 |
 | PLL: 코너 블럭만 바꾸기 | Permutations of Corners Only | Aa·Ab·E | 없음(2×2 처음 맞추기의 「위 층 코너 바꾸기」 `R' F R' B2 R F' R' B2 R2`가 Aa와 같다. 2×2를 배운 사람만 안다) |
-| PLL: 이웃한 코너 둘 바꾸기 | Swap One Set of Adjacent Corners | T·Jb·F·Ja·Ra·Rb | T |
-| PLL: 대각선 코너 둘 바꾸기 | Swap One Set of Diagonal Corners | Y·V·Na·Nb | Y |
-| PLL: G 넷 | G Permutations(Double cycles) | Ga·Gb·Gc·Gd | 없음 |
+| PLL: 이웃한 코너 블럭 둘 바꾸기 | Swap One Set of Adjacent Corners | T·Jb·F·Ja·Ra·Rb | T |
+| PLL: 대각선 코너 블럭 둘 바꾸기 | Swap One Set of Diagonal Corners | Y·V·Na·Nb | Y |
+| PLL: G퍼뮤 넷 | G Permutations(Double cycles) | Ga·Gb·Gc·Gd | 없음 |
 | PLL 21 한 번에 알아보기 | — | 21 모두 | — |
 
 **OLL 강(57)**

@@ -139,7 +139,7 @@ test(
   },
 );
 
-test("전체 PLL 열람 표(이웃한 코너 둘 강 첫 쪽): 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
+test("전체 PLL 열람 표(이웃한 코너 블럭 둘 강 첫 쪽): 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=cfop-pll-adjacent");

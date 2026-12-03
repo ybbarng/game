@@ -25,9 +25,10 @@
 export const LL_LESSONS = [
   { key: "pll-edges", title: "PLL: 엣지 블럭만 바꾸기" },
   { key: "pll-corners", title: "PLL: 코너 블럭만 바꾸기" },
-  { key: "pll-adjacent", title: "PLL: 이웃한 코너 둘 바꾸기" },
-  { key: "pll-diagonal", title: "PLL: 대각선 코너 둘 바꾸기" },
-  { key: "pll-g", title: "PLL: G 넷" },
+  // PLL 제목 셋은 HQ가 정했다(2026-12-03, 사용자가 맡김, docs/47 16-58): 조각 하나는 블럭, G는 퍼뮤 이름
+  { key: "pll-adjacent", title: "PLL: 이웃한 코너 블럭 둘 바꾸기" },
+  { key: "pll-diagonal", title: "PLL: 대각선 코너 블럭 둘 바꾸기" },
+  { key: "pll-g", title: "PLL: G퍼뮤 넷" },
   // OLL 제목 셋은 docs/57 2-2 표의 제목을 고정 규칙 2절(조각 하나는 블럭)과 OLL 모양 이름(「T 모양」, docs/47 16-16)대로 적었다
   { key: "oll-ocll", title: "OLL: 엣지 블럭이 다 위를 볼 때" },
   { key: "oll-tscw", title: "OLL: T 모양·네모·C 모양·W 모양" },
@@ -197,7 +198,7 @@ export const LL_PICKS: LlPick[] = [
       c("x"),
     ],
   },
-  // ── PLL: 이웃한 코너 둘 바꾸기 ──
+  // ── PLL: 이웃한 코너 블럭 둘 바꾸기 ──
   {
     id: "pll-t",
     lesson: "pll-adjacent",
@@ -267,7 +268,7 @@ export const LL_PICKS: LlPick[] = [
     why: "CubeSkills 제안은 가운데에 R U R' U' 덩어리가 그대로 들어 있어 골랐어요(한 수 더 길어요). 지금 대표 공식(R2 F R U R U' R' F' R U2 R' U2 R)은 대안으로 남겨요.",
     chunks: [c("R' U2 R U2"), c("R' F"), c("R U R' U'", TWIST), c("R' F' R2")],
   },
-  // ── PLL: 대각선 코너 둘 바꾸기 ──
+  // ── PLL: 대각선 코너 블럭 둘 바꾸기 ──
   {
     id: "pll-y",
     lesson: "pll-diagonal",
@@ -324,7 +325,7 @@ export const LL_PICKS: LlPick[] = [
     why: "사이트와 CubeSkills가 같아요.",
     chunks: [c("R' U R U'"), c("R' F' U' F"), c("R U R' F"), c("R' F' R U' R")],
   },
-  // ── PLL: G 넷 ──
+  // ── PLL: G퍼뮤 넷 ──
   {
     id: "pll-ga",
     lesson: "pll-g",
