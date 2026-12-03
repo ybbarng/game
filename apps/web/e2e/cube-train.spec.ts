@@ -422,6 +422,10 @@ test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 �
 }, info) => {
   await page.goto("/cube/learn?lesson=zz-zbll-t2");
   await expect(page).toHaveURL(/\/cube\/learn\?lesson=zz-zbll-t2$/);
+  // 쪽을 나중에 불러오는 강도 강 번호가 맞다(쪽을 붙인 새 객체로 넘어와 0강으로 보인 적이 있다)
+  await expect(page.locator("[data-lesson-title]")).toHaveText(
+    "17강 ZBLL: T 모양 2",
+  );
   const sheet = page.locator('[data-sheet="ll-zbll-t2"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);
   await shot(page, "zbll-sheet-t2", info.project.name);

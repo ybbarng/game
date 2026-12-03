@@ -195,7 +195,8 @@ function LessonView({
     () => baseStep && withFlowPick(baseStep, flowPick),
     [baseStep, flowPick],
   );
-  const lessonIndex = course.lessons.indexOf(lesson);
+  // id로 찾는다(쪽을 나중에 불러온 강은 쪽을 붙인 새 객체로 넘어온다)
+  const lessonIndex = course.lessons.findIndex((l) => l.id === lesson.id);
   // 기초 단원의 마지막은 초보자 과정 첫 단원으로 이어진다(docs/47 16-27)
   const next = nextLesson(course, lesson.id);
   const basics = isBasicsCourse(course);
