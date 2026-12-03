@@ -571,6 +571,10 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표 72, 코너 꼴 표 6줄, 코너 꼴�
   await expect(page.locator("[data-lesson-title]")).toContainText(
     "1LLL: OLL 33",
   );
+  // 강 머리 띠는 CFOP(1LLL) 카드 단계(십자 → F2L → 1LLL)의 셋째 칸(CFOP 띠의 「4 PLL」이 아니다)
+  const band = page.locator("[data-stage-header]");
+  await expect(band.locator("[data-stage-label]")).toHaveText("3단계 중 3단계");
+  await expect(band.locator("ol > li")).toHaveText([/십자/, /F2L/, /1LLL/]);
   const sheet = page.locator('[data-sheet="ll-1lll-o33"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(72);
   await expect(page.locator("[data-choice]")).toHaveCount(3);

@@ -145,7 +145,7 @@ const LL1_TERMS: OrderedTerm[] = [
   {
     term: "1LLL",
     use: /1LLL/,
-    define: /1LLL은 마지막 층을 공식 한 번으로/,
+    define: /1LLL(\([^)]*\))?은 마지막 층을 공식 한 번으로/,
   },
   {
     term: "미리 읽기",

@@ -617,6 +617,11 @@ export interface Course {
   continues?: string;
   /** 큰 단계(준비 단원·마무리는 넣지 않는다). 단원 머리에 「n단계 중 k단계」 띠를 보인다 */
   stages?: CourseStage[];
+  /**
+   * 같은 과정 안에서 다른 해법 카드의 단계로 배우는 강의 띠(CFOP 강의의 1LLL 강은 CFOP(1LLL) 카드의 「십자 → F2L → 1LLL」,
+   * docs/47 16-73). 이 칸들에 든 강은 단원 머리에 `stages` 대신 이 띠를 보인다(`stagesFor`)
+   */
+  altStages?: CourseStage[];
   /** 단계 지도 시연(단계마다 나눈 수, stage-map.ts) */
   stageDemo?: { scramble: string; moves: string[] };
 }

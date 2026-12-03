@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { COURSES } from "./index";
 import { goalMet } from "./judge";
-import { lessonPlace, mapLessonId, STAGE_SPECS } from "./stage-map";
+import { lessonPlace, mapLessonId, STAGE_SPECS, stagesFor } from "./stage-map";
 import type { CubeSize } from "./types";
 
 const courseOf = (id: string) => {
@@ -81,6 +81,31 @@ describe("단계 지도", () => {
       expect(c.lessons.find((l) => l.id === st.lessons.at(-1))?.title).toBe(
         st.title,
       );
+  });
+
+  it("CFOP 강의의 1LLL 강 머리 띠는 CFOP(1LLL) 카드 단계(십자 → F2L → 1LLL)의 셋째 칸이고, 다른 CFOP 강은 그대로 네 칸이다(docs/47 16-73)", () => {
+    const c = COURSES.find((x) => x.id === "cfop");
+    if (!c) throw new Error("CFOP 과정 없음");
+    const titles = (id: string) => stagesFor(c, id)?.map((s) => s.title);
+    for (const id of [
+      "cfop-1lll-intro",
+      "cfop-1lll-o33",
+      "cfop-1lll-recognize",
+    ]) {
+      expect(titles(id), id).toEqual(["십자", "F2L", "1LLL"]);
+      expect(lessonPlace(c, id), id).toEqual({ kind: "stage", index: 2 });
+    }
+    expect(titles("cfop-oll-dot")).toEqual([
+      "십자",
+      "F2L(짝 넷)",
+      "OLL",
+      "PLL",
+    ]);
+    expect(lessonPlace(c, "cfop-pll-g")).toEqual({ kind: "stage", index: 3 });
+    // 1LLL 강은 CFOP 띠(PLL 칸)에 들지 않는다
+    expect(
+      (c.stages ?? []).some((s) => s.lessons.includes("cfop-1lll-o33")),
+    ).toBe(false);
   });
 
   it("고르기 답: 흰 십자 다음은 첫 층 코너, 마지막 단계 공식은 2단계에서", () => {
