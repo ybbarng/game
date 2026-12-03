@@ -16,7 +16,8 @@ import { LL_PICKS, type UpTurn } from "./full-ll-picks";
 import { keepsCenters } from "./ll-cases";
 import type { Ll1BundleKey, Ll1Case } from "./ll1-cases";
 import { ollName, pllName } from "./ll1-cases";
-import stats from "./ll1-picks/stats.json";
+import stats from "./ll1-picks/stats.json" with { type: "json" };
+import { LL1_SYNC } from "./ll1-sync";
 import { type AlgChunk, chunkAlg } from "./zbll-chunks";
 import { htm, refAlg, refName } from "./zbll-known";
 import type { PairRelation } from "./zbll-picks";
@@ -54,12 +55,32 @@ const LOADERS: Record<Ll1BundleKey, () => Promise<{ default: unknown }>> = {
   "oll-bolt": () => import("./ll1-picks/bolt.json"),
 };
 
+const loaded = new Map<Ll1BundleKey, Record<string, Ll1Pick>>();
+
 /** 묶음 하나의 고른 공식(경우 id → 공식) */
 export async function loadLl1Picks(
   bundle: Ll1BundleKey,
 ): Promise<Record<string, Ll1Pick>> {
+  const hit = ll1PicksNow(bundle);
+  if (hit) return hit;
   const m = await LOADERS[bundle]();
-  return (m.default as BundleFile).cases;
+  const cases = (m.default as BundleFile).cases;
+  loaded.set(bundle, cases);
+  return cases;
+}
+
+/** 이미 불러온 묶음의 고른 공식(단위 시험은 늘 있다, `ll1-sync.ts`) */
+export function ll1PicksNow(
+  bundle: Ll1BundleKey,
+): Record<string, Ll1Pick> | undefined {
+  return loaded.get(bundle) ?? LL1_SYNC?.picks[bundle];
+}
+
+/** 불러온 묶음에서 경우 하나의 고른 공식 */
+export function ll1Pick(bundle: Ll1BundleKey, id: string): Ll1Pick {
+  const p = ll1PicksNow(bundle)?.[id];
+  if (!p) throw new Error(`고른 공식 없음(불러오기 전이거나 모르는 id): ${id}`);
+  return p;
 }
 
 export const LL1_PICK_STATS = stats;
@@ -124,7 +145,9 @@ function regripOf(alg: string): string {
 }
 
 /** 미리 읽기 대안: OLL 강 쥔 모양에서 그 OLL 공식 → 윗면 돌리기 → 남는 PLL 공식 */
-export function ll1Preview(c: Ll1Case): Ll1Preview {
+export function ll1Preview(
+  c: Pick<Ll1Case, "oll" | "pll" | "pllPre" | "after">,
+): Ll1Preview {
   const steps: Ll1Preview["steps"] = [
     {
       moves: pickAlg(c.oll),
