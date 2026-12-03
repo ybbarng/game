@@ -1,6 +1,6 @@
 // 「2단계 OLL·PLL」 강의의 표(docs/47 16-25·16-41): 첫 강의 네 걸음 모양 개괄과 초보자 해법 마지막 층 견주기. 화면은
 // TwoLookSheets.tsx가 그린다. 걸음마다의 강 첫머리 표는 CFOP 묶음 열람 표(`ll-2look-*`, ll-sheets.ts·two-look-shown.ts,
-// docs/47 16-68)다. 글은 term-places.ts가 단계 글과 함께 읽어 용어 순서 시험(course-terms.test.ts)이 본다.
+// docs/47 16-69)다. 글은 term-places.ts가 단계 글과 함께 읽어 용어 순서 시험(course-terms.test.ts)이 본다.
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import {
   beginnerSheetText,

@@ -443,7 +443,7 @@ export const SHEETS = {
   "ll-coll-u": "COLL U 모양 여섯",
   "ll-coll-pi": "COLL 파이 모양 여섯",
   "ll-coll-h": "COLL H 모양 넷",
-  // 2단계 OLL·PLL 걸음마다의 강 첫머리 열람 표(ll-groups.ts TWO_LOOK_STEP_CASES, docs/47 16-68). 짜임은 위 표와 같고,
+  // 2단계 OLL·PLL 걸음마다의 강 첫머리 열람 표(ll-groups.ts TWO_LOOK_STEP_CASES, docs/47 16-69). 짜임은 위 표와 같고,
   // 끝에 그 걸음을 건너뛰는 모양 한 칸을 더 둔다
   "ll-2look-oll-edges": "노란 십자 걸음: 가로줄·ㄱ자·점과 십자",
   "ll-2look-oll-corners": "노란 면 걸음: 일곱 모양과 노란 면",

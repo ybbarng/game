@@ -6,7 +6,7 @@
 // 예전 강 둘(cfop-2look-oll·cfop-2look-pll)의 진도는 progress.ts `LESSON_SPLITS`가 새 강으로 옮긴다.
 // 단계 글이 말하는 모양은 flow-advanced.test.ts가 엔진으로 확인한다.
 // 걸음 강 첫머리 표는 CFOP 전체 OLL·PLL 강과 같은 열람 표(`ll-2look-*`, two-look-shown.ts)이고, 경우를 누르면 그 경우 연습,
-// 강 끝은 그 걸음 연습과 다 익혔는지 확인으로 잇는다(`drillGroup`, docs/47 16-68).
+// 강 끝은 그 걸음 연습과 다 익혔는지 확인으로 잇는다(`drillGroup`, docs/47 16-69).
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { LL_COMPARE } from "./ll-compare";
 import { setupFor } from "./notation";
