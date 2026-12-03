@@ -156,7 +156,7 @@ const LL1_TERMS: OrderedTerm[] = [
   {
     term: "맞은편 색",
     use: /맞은편 색/,
-    define: /맞은편 색\(맞춘 큐브에서 마주 보는 면의 색\)/,
+    define: /맞은편 색은 맞춘 큐브에서/,
   },
 ];
 

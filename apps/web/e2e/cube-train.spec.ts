@@ -638,9 +638,9 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표 72, 코너 꼴 표 6줄, 코너 꼴�
   );
 });
 
-test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 쥔 쪽과 공식 앞 윗면 돌리기", async ({
+test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 윗면을 돌려 둔 모습과 공식 앞 윗면 돌리기", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/cube/learn?lesson=cfop-1lll-o57");
   const sheet = page.locator('[data-sheet="ll-1lll-o57"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(40);
@@ -649,7 +649,8 @@ test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 쥔 쪽과 공
   for (let k = 2; k <= 7; k++) {
     await goStep(page, k);
     await expect(rows).toHaveCount(12);
-    other += await rows.filter({ hasText: "반대쪽으로 쥔 모습" }).count();
+    other += await rows.filter({ hasText: "윗면 U2만큼 돌려 둔 모습" }).count();
+    if (k === 2) await shot(page, "1lll-o57-edges", info.project.name);
   }
   // 72줄 = 그림 쪽 40 + 반 바퀴 돌려 쥔 쪽 32(스스로 반 바퀴 대칭인 경우는 한 줄)
   expect(other).toBe(32);
