@@ -8,6 +8,7 @@ import {
   isLlOverview,
   isPllSet,
   type LlSheetName,
+  ll1SheetFormsOf,
   ll1ShownReady,
   llCase,
   llCaseName,
@@ -90,6 +91,8 @@ export function LlSheet({
     >
       {overview && set === "1lll" ? (
         <Ll1Overview groups={groups} colors={colors} />
+      ) : set === "1lll" ? (
+        groups.map((g) => <Ll1FormList key={g.key} group={g} colors={colors} />)
       ) : (
         groups.map((g) =>
           overview ? (
@@ -276,6 +279,64 @@ function OverviewGroup({
   );
 }
 
+/**
+ * 1LLL OLL 표: 72줄을 한 번에 펼치면 휴대폰에서 아주 길어, 코너 꼴(여섯)마다 접고 펴며 편 꼴의 줄만 그린다(docs/47 16-74).
+ * 그 OLL 연습·다 익혔는지 확인은 표 끝 그대로다
+ */
+function Ll1FormList({
+  group,
+  colors,
+}: {
+  group: LlGroup;
+  colors: readonly number[];
+}) {
+  const forms = useMemo(() => ll1SheetFormsOf(group), [group]);
+  return (
+    <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
+      <h3 className="break-keep font-semibold">{group.label}</h3>
+      {forms.map((f) => (
+        <Ll1Form
+          key={f.name}
+          name={f.name}
+          group={group}
+          ids={f.ids}
+          colors={colors}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Ll1Form({
+  name,
+  group,
+  ids,
+  colors,
+}: {
+  name: string;
+  group: LlGroup;
+  ids: string[];
+  colors: readonly number[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      data-sheet-form={name}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-lg bg-white/5 px-2 py-1"
+    >
+      <summary className="cursor-pointer break-keep py-1">
+        {name} · {ids.length}가지
+      </summary>
+      {open && (
+        <div className="pb-1">
+          <CaseRows group={group} ids={ids} colors={colors} />
+        </div>
+      )}
+    </details>
+  );
+}
+
 function CaseList({
   group,
   colors,
@@ -283,67 +344,81 @@ function CaseList({
   group: LlGroup;
   colors: readonly number[];
 }) {
-  const { mask, done } = llGroupExtra(group.key);
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-2">
       <h3 className="break-keep font-semibold">{group.label}</h3>
-      <ol className="grid gap-2 lg:grid-cols-2">
-        {group.caseIds.map((id) => {
-          const c = llCase(id);
-          return (
-            <li
-              key={id}
-              data-sheet-case={id}
-              className="flex gap-3 rounded-lg bg-white/5 p-2"
-            >
-              <Picture
-                id={id}
-                set={group.set}
-                colors={colors}
-                mask={mask}
-                className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="break-keep font-semibold">
-                  {llCaseName(group.set, id)}
-                </span>
-                <span
-                  className="flex flex-wrap gap-x-1.5 gap-y-1 font-mono"
-                  data-sheet-alg={c.alg}
-                >
-                  {c.chunks.map((ch, i) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: 같은 덩어리가 되풀이될 수 있다
-                      key={i}
-                      data-sheet-chunk={ch.moves}
-                      className="rounded-md border border-white/15 px-0.5 py-0.5"
-                    >
-                      <MoveText text={ch.moves} n={3} />
-                    </span>
-                  ))}
-                </span>
-                <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                  {c.look}
-                </p>
-                <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                  {c.grip}
-                </p>
-                <a
-                  href={trainHref({ set: group.set, cases: [id] })}
-                  data-sheet-train={id}
-                  className="mt-auto self-start rounded-lg bg-sky-500 px-3 py-1 font-semibold text-black text-xs hover:bg-sky-400"
-                >
-                  연습
-                </a>
-              </div>
-            </li>
-          );
-        })}
-        {done && (
-          <DoneCase set={group.set} done={done} mask={mask} colors={colors} />
-        )}
-      </ol>
+      <CaseRows group={group} ids={group.caseIds} colors={colors} />
     </div>
+  );
+}
+
+function CaseRows({
+  group,
+  ids,
+  colors,
+}: {
+  group: LlGroup;
+  ids: string[];
+  colors: readonly number[];
+}) {
+  const { mask, done } = llGroupExtra(group.key);
+  return (
+    <ol className="grid gap-2 lg:grid-cols-2">
+      {ids.map((id) => {
+        const c = llCase(id);
+        return (
+          <li
+            key={id}
+            data-sheet-case={id}
+            className="flex gap-3 rounded-lg bg-white/5 p-2"
+          >
+            <Picture
+              id={id}
+              set={group.set}
+              colors={colors}
+              mask={mask}
+              className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="break-keep font-semibold">
+                {llCaseName(group.set, id)}
+              </span>
+              <span
+                className="flex flex-wrap gap-x-1.5 gap-y-1 font-mono"
+                data-sheet-alg={c.alg}
+              >
+                {c.chunks.map((ch, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: 같은 덩어리가 되풀이될 수 있다
+                    key={i}
+                    data-sheet-chunk={ch.moves}
+                    className="rounded-md border border-white/15 px-0.5 py-0.5"
+                  >
+                    <MoveText text={ch.moves} n={3} />
+                  </span>
+                ))}
+              </span>
+              <p className="break-keep text-white/75 text-xs wrap-anywhere">
+                {c.look}
+              </p>
+              <p className="break-keep text-white/75 text-xs wrap-anywhere">
+                {c.grip}
+              </p>
+              <a
+                href={trainHref({ set: group.set, cases: [id] })}
+                data-sheet-train={id}
+                className="mt-auto self-start rounded-lg bg-sky-500 px-3 py-1 font-semibold text-black text-xs hover:bg-sky-400"
+              >
+                연습
+              </a>
+            </div>
+          </li>
+        );
+      })}
+      {done && (
+        <DoneCase set={group.set} done={done} mask={mask} colors={colors} />
+      )}
+    </ol>
   );
 }
 

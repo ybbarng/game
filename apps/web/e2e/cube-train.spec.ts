@@ -564,7 +564,7 @@ test("1LLL 소개 강(CFOP(1LLL)): 첫 쪽, 훑기 표는 OLL 강 묶음 일곱 
   await shot(page, "1lll-sheet-all", info.project.name);
 });
 
-test("1LLL OLL 강(OLL 33): OLL 열람 표 72, 코너 꼴 표 6줄, 코너 꼴마다 12줄 표와 보기 넷, 시연, 강 끝은 그 OLL 연습과 확인", async ({
+test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 두고 편 칸만 12줄, 코너 꼴 표 6줄, 코너 꼴마다 12줄 표와 보기 넷, 시연, 강 끝은 그 OLL 연습과 확인", async ({
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=cfop-1lll-o33");
@@ -575,10 +575,23 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표 72, 코너 꼴 표 6줄, 코너 꼴�
   const band = page.locator("[data-stage-header]");
   await expect(band.locator("[data-stage-label]")).toHaveText("3단계 중 3단계");
   await expect(band.locator("ol > li")).toHaveText([/십자/, /F2L/, /1LLL/]);
+  // OLL 열람 표는 코너 꼴 여섯 칸을 접어 두고(72줄을 한 번에 펼치지 않는다) 편 칸의 열두 줄만 그린다
   const sheet = page.locator('[data-sheet="ll-1lll-o33"]');
-  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(72);
+  const forms = sheet.locator("details[data-sheet-form]");
+  await expect(forms).toHaveCount(6);
+  await expect(forms.first().locator("summary")).toHaveText(
+    "코너 블럭이 서로 제자리 · 12가지",
+  );
+  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(0);
+  await expect(sheet.locator("[data-sheet-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=1lll&group=1lll-o33&mode=check",
+  );
   await expect(page.locator("[data-choice]")).toHaveCount(3);
   await shot(page, "1lll-o33-first", info.project.name);
+  await forms.nth(1).locator("summary").click();
+  await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);
+  await shot(page, "1lll-o33-first-open", info.project.name);
 
   // 알아보기 ①: 코너 꼴 여섯
   await goStep(page, 1);
@@ -624,6 +637,12 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표 72, 코너 꼴 표 6줄, 코너 꼴�
   // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련
   await page.goto("/cube/learn?lesson=cfop-1lll-o33");
   await goStep(page, 0);
+  // 「PLL 없음」은 공식 앞에 윗면을 돌리는 경우라 그림 방향에서는 앞 코너 블럭 둘이 바뀐 꼴이다
+  await page
+    .locator(
+      '[data-sheet="ll-1lll-o33"] details[data-sheet-form="앞 코너 블럭 둘이 바뀜"] summary',
+    )
+    .click();
   await page
     .locator('[data-sheet="ll-1lll-o33"] [data-sheet-train="ll1-o33-skip"]')
     .click();
@@ -642,7 +661,16 @@ test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 윗면을 돌�
   page,
 }, info) => {
   await page.goto("/cube/learn?lesson=cfop-1lll-o57");
+  // 코너 꼴 칸을 모두 펴면 40줄(대칭이라 그림 방향 줄이 없는 꼴 둘은 칸이 없다)
   const sheet = page.locator('[data-sheet="ll-1lll-o57"]');
+  const summaries = sheet.locator("details[data-sheet-form] > summary");
+  await expect(summaries).toHaveText([
+    "코너 블럭이 서로 제자리 · 8가지",
+    "대각선 코너 블럭 둘이 바뀜 · 8가지",
+    "오른쪽 코너 블럭 둘이 바뀜 · 12가지",
+    "뒤 코너 블럭 둘이 바뀜 · 12가지",
+  ]);
+  for (let k = 0; k < 4; k++) await summaries.nth(k).click();
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(40);
   const rows = page.locator("[data-step-table] [data-step-table-row]");
   let other = 0;

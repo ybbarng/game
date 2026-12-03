@@ -3,9 +3,11 @@
 // 시험들이 1LLL 강 쪽도 그대로 본다(ZBLL의 `zbll-sync.ts`와 같은 장치). 공식 자료는 `ll1-data-sync.ts`.
 
 import type { LlShown } from "./ll-sheets";
+import type { Ll1SheetForm } from "./ll1-shown";
 import type { LessonStep } from "./types";
 
 export const LL1_SYNC: null | {
   steps: (lessonId: string) => LessonStep[];
   shown: (id: string) => LlShown;
+  forms: (oll: string, ids: string[]) => Ll1SheetForm[];
 } = null;

@@ -28,6 +28,7 @@ import {
 } from "./ll-groups";
 import type { Ll1BundleKey } from "./ll1-cases";
 import { ll1PicksNow, loadLl1Picks } from "./ll1-picks-load";
+import type { Ll1SheetForm } from "./ll1-shown";
 import { LL1_SYNC } from "./ll1-sync";
 import {
   TWO_LOOK_DONE,
@@ -113,6 +114,7 @@ export async function loadZbllShown(): Promise<void> {
  * 단위 시험은 모든 묶음이 바로 있다(`ll1-sync.ts`)
  */
 let ll1ShownFn: ((id: string) => LlShown) | null = null;
+let ll1FormsFn: ((oll: string, ids: string[]) => Ll1SheetForm[]) | null = null;
 let ll1ShownSync: Promise<void> | null = null;
 
 /** 그 묶음의 1LLL 경우 표 꼴을 불러왔나(그림만 쓰는 「-all」 표는 1LLL 공식만 있으면 된다) */
@@ -128,8 +130,20 @@ export async function loadLl1Shown(bundle: Ll1BundleKey | null): Promise<void> {
   if (bundle === null) return;
   ll1ShownSync ??= import("./ll1-shown").then((m) => {
     ll1ShownFn = m.ll1Shown;
+    ll1FormsFn = m.ll1SheetForms;
   });
   await Promise.all([ll1ShownSync, loadLl1Picks(bundle)]);
+}
+
+/**
+ * 1LLL OLL 표를 코너 꼴로 나눈 칸(`ll1-shown.ts` `ll1SheetForms`, 표 꼴과 함께 불러온다). 첫 쪽에 72줄을 한 번에 펼치지 않고
+ * 꼴 여섯만 보이다가 편 꼴의 줄만 그린다(docs/47 16-74)
+ */
+export function ll1SheetFormsOf(group: LlGroup): Ll1SheetForm[] {
+  const oll = ll1Parse(group.caseIds[0] as string).oll;
+  const fn = ll1FormsFn ?? LL1_SYNC?.forms;
+  if (!fn) throw new Error("1LLL 표 꼴을 아직 불러오지 않음");
+  return fn(oll, group.caseIds);
 }
 
 /** 1LLL 공식만으로 만든 그림 꼴(표 꼴을 불러오기 전 「-all」 표·확인 화면 결과 칸) */
@@ -225,18 +239,21 @@ function doneText(key: string): string[] {
 /** 표의 글(용어 순서 시험용): 묶음 이름, 경우마다 이름·알아보는 법·쥐는 법 */
 export function llSheetText(name: LlSheetName): string {
   const { set, groups } = llSheetGroups(name);
+  const rows = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const c = llCase(id);
+      return [llCaseName(set, id), c.look, c.grip];
+    });
   return groups
     .flatMap((g) =>
       isLlOverview(name)
         ? [g.label]
-        : [
-            g.label,
-            ...g.caseIds.flatMap((id) => {
-              const c = llCase(id);
-              return [llCaseName(set, id), c.look, c.grip];
-            }),
-            ...doneText(g.key),
-          ],
+        : set === "1lll"
+          ? [
+              g.label,
+              ...ll1SheetFormsOf(g).flatMap((f) => [f.name, ...rows(f.ids)]),
+            ]
+          : [g.label, ...rows(g.caseIds), ...doneText(g.key)],
     )
     .join("\n");
 }
