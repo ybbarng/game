@@ -19,14 +19,13 @@ import {
   recordCheck,
 } from "../learn/alg-check";
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
-import { LL_CASES } from "../learn/full-ll-picks";
 import {
   countsAsMove,
   goalMet,
   makeTrainCase,
   type TrainCase,
 } from "../learn/judge";
-import { llShownState } from "../learn/ll-sheets";
+import { llShownById, llShownState } from "../learn/ll-sheets";
 import { pllArrows } from "../learn/pll-arrows";
 import {
   parseTrainTarget,
@@ -44,10 +43,10 @@ import { MoveText } from "./MoveChip";
  * 다 익혔는지 확인(`/cube/train?set=pll&group=pll-adjacent&mode=check`, docs/57 3절 6). 고른 범위의 경우를 한 번씩
  * 무작위 차례·무작위 윗면 돌리기로 내고 공식은 보이지 않는다. 경우마다 첫 면 돌리기부터 맞출 때까지가 기준 시간 안이면
  * 통과, 넘기거나 공식을 펼치면 실패. 판정·차례·기록은 `learn/alg-check.ts`, 이 화면은 그리기만 한다.
- * 전체 OLL·PLL(묶음 열람 표가 잇는 곳)만 연다. 다른 묶음 주소는 PLL 전체로 연다.
+ * 전체 OLL·PLL과 COLL(묶음 열람 표가 잇는 곳)만 연다. 다른 묶음 주소는 PLL 전체로 연다.
  */
 
-const CHECK_SETS = ["pll", "oll"] as const;
+const CHECK_SETS = ["pll", "oll", "coll"] as const;
 
 function randomSeed(): number {
   try {
@@ -392,7 +391,7 @@ function ResultPicture({
   colors: readonly number[];
 }) {
   const shown = useMemo(() => {
-    const ll = LL_CASES.find((x) => x.id === c.id);
+    const ll = llShownById(c.id);
     const state = ll
       ? llShownState(ll)
       : makeTrainCase(info, c, "mask", 1).state;

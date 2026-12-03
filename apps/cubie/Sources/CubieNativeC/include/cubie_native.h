@@ -143,6 +143,10 @@ uint32_t cubie_game_practice_lines(const CubieGame *game, const char *again, uin
 uint32_t cubie_game_practice_record(const CubieGame *game, uint32_t which, uint8_t *out, uint32_t len);
 /// 단계 하나의 상황들(메뉴, docs/47 16-52): 줄마다 「상황 id\t상황 이름\t모양 묶음」. 글 바이트 수
 uint32_t cubie_practice_cases(const char *stage, uint8_t *out, uint32_t len);
+/// 「연습할 상황 고르기」 상황 그림 칸 색(docs/47 16-61): 스티커 자리마다 0~5, 가린 칸 6. 쓴 칸 수(모르는 단계·상황이면 0)
+uint32_t cubie_drill_picture(const char *stage, const char *case_id, uint8_t *out, uint32_t len);
+/// 단계의 상황 그림이 윗면 평면도인가(아니면 비스듬한 입체 그림)
+bool cubie_drill_picture_top(const char *stage);
 /// 상황 반복 연습을 연다(그 단계 크기의 한 판만). case_id가 빈 글이면 그 단계 상황 섞어서. 못 열면 false
 bool cubie_game_drill_start(CubieGame *game, const char *stage, const char *case_id, uint32_t seed);
 void cubie_game_drill_stop(CubieGame *game);

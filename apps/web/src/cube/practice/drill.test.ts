@@ -1,8 +1,18 @@
-import { type CubeMove, parseMoves } from "@game/cube-engine";
+import {
+  type CubeMove,
+  faceColors,
+  maskAtSlots,
+  parseMoves,
+  type StickerMask,
+} from "@game/cube-engine";
+import { createRng } from "@game/mighty-engine";
+import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
-import { goalMet } from "../learn/judge";
-import { DrillSession } from "./drill";
+import { goalMet, maskFor } from "../learn/judge";
+import { DrillSession, drillStart, drillStartWith, fillAlgs } from "./drill";
+import { cubieStageById } from "./size-stages";
+import type { AnyStage, DrillCase } from "./types";
 
 const open = (stage: string, pick: string, seed = 7) =>
   DrillSession.open(stage, pick, seed) as DrillSession;
@@ -81,5 +91,43 @@ describe("상황 반복 연습 진행기", () => {
     one.setFollow(1);
     one.next();
     expect([one.case.id, one.followIndex]).toEqual(["pll-t", 1]);
+  });
+});
+
+describe("ZZ(COLL·EPLL) COLL 연습: 위 층 엣지 블럭 자리를 섞고 코너 블럭으로 알아본다", () => {
+  const stage = cubieStageById("zzc-coll") as AnyStage;
+  const mask = maskFor(3, "coll") as StickerMask;
+  const shown = (s: PuzzleState) => {
+    const v = maskAtSlots(s, mask);
+    const c = faceColors(3, s);
+    return v.map((x, i) => (x === "visible" ? c[i] : "-")).join("");
+  };
+
+  it("섞을 때마다 보이는 모습(아래 두 층·코너 블럭·엣지 블럭 노란 스티커)은 같은 윗면 돌리기의 처음 모양과 같다", () => {
+    const bad: string[] = [];
+    for (const c of stage.cases)
+      for (let seed = 1; seed <= 6; seed++) {
+        const start = drillStart(stage, c, createRng(seed));
+        const canon = ["", "U", "U2", "U'"].map((t) =>
+          shown(drillStartWith(stage, c, [], t)),
+        );
+        if (!canon.includes(shown(start))) bad.push(`${c.id} ${seed}`);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it("위 층 엣지 블럭 자리는 섞을 때마다 달라진다(옆 스티커는 회색이라 보이지 않는다)", () => {
+    const c = stage.cases.find((x) => x.id === "coll-s1") as DrillCase;
+    const rng = createRng(3);
+    const sides = new Set(
+      Array.from({ length: 12 }, () =>
+        faceColors(3, drillStart(stage, c, rng)).join(""),
+      ),
+    );
+    expect(sides.size).toBeGreaterThan(1);
+    expect(fillAlgs(stage)).toEqual([
+      "R U' R U R U R U' R' U' R2",
+      "y R U' R U R U R U' R' U' R2 y'",
+    ]);
   });
 });

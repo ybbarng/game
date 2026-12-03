@@ -25,6 +25,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { EDGES_5X5, PARITY_4X4 } from "./algs-big";
+import { COLL_CASES } from "./algs-coll";
 import { F2L_CASES } from "./algs-f2l";
 import { OLL_CASES } from "./algs-oll";
 import { ORTEGA_OLL, ORTEGA_PBL } from "./algs-ortega";
@@ -725,15 +726,26 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ["petrus-f2l-finish"],
     formulas: [],
   },
-  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
+  // ZZ(COLL·EPLL)의 COLL: 첫 강 · 모양 강 일곱 · 한 번에 알아보기(lessons-zz-coll.ts, docs/47 16-60)
   {
     id: "coll",
     from: "yellow-cross",
     to: "pll-corners",
     title: "COLL",
-    lessons: [],
-    formulas: null,
+    lessons: [
+      "zz-coll-intro",
+      "zz-coll-s",
+      "zz-coll-as",
+      "zz-coll-l",
+      "zz-coll-t",
+      "zz-coll-u",
+      "zz-coll-pi",
+      "zz-coll-h",
+      "zz-coll-recognize",
+    ],
+    formulas: ids(COLL_CASES),
   },
+  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
   {
     id: "zbll",
     from: "yellow-cross",
@@ -1079,7 +1091,8 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "zz-coll",
     title: "ZZ(COLL·EPLL)",
-    extra: true,
+    // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(docs/47 16-60): 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
+    mapExtra: true,
     course: "zz",
     edges: ["eoline", "zz-blocks", "coll", "two-look-edges"],
     // 걸음마다(이름이 가리키는 COLL·EPLL 나눔이 띠에 보인다)

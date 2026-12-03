@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { notationKeymap, twoHandKeymap } from "../input/keymaps";
 import { keysForMove } from "../keys/move-keys";
 import { BEGINNER_CASE_SHEETS } from "../learn/beginner-cases";
+import { COLL_PICKS } from "../learn/coll-picks";
 import { goalMet } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import { MORE_STAGES, startsAtGoal } from "./method-stages";
@@ -46,6 +47,8 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
       // 코너 먼저: 첫 층 코너 6 · 위 코너 자리 3 · 위 코너 방향 2 / 흰 엣지 4 · 노란 엣지 3 · 가운데 층 자리 5 · 뒤집기 3
       ["cf-corners", "코너 여덟", 11],
       ["cf-edges", "엣지 열둘", 15],
+      // ZZ(COLL·EPLL)의 COLL은 경우 표 대신 강의 공식 묶음 42 그대로(docs/47 16-60)
+      ["zzc-coll", "COLL", 42],
     ]);
   });
 
@@ -134,8 +137,10 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
               fails.push(`${st.id} ${c.id} [${turn}]`);
           }
     expect(fails).toEqual([]);
-    // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷
-    expect(checked).toBe(159 + 11 + 15 + (15 + 2 + 27 + 26 + 3 + 16) * 4);
+    // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷. COLL은 42에 H 모양 1의 CubeSkills 대안 하나
+    expect(checked).toBe(
+      159 + 11 + 15 + (15 + 2 + 27 + 26 + 3 + 16) * 4 + (42 + 1) * 4,
+    );
   });
 
   it("시작 모양에는 아직 통과 모양이 이뤄져 있지 않다", () => {
@@ -159,6 +164,14 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
             if (!keysForMove(km, 3, t)?.length)
               missing.push(`${km.preset} ${st.id} ${t}`);
     expect(missing).toEqual([]);
+  });
+
+  it("ZZ(COLL·EPLL) COLL 단계의 상황은 강의 42경우 그대로, 대표 공식은 강이 고른 공식이다", () => {
+    const coll = stage("zzc-coll");
+    expect(coll.method).toBe("zz-coll");
+    expect(coll.cases.map((c) => [c.id, c.name, c.algs[0]])).toEqual(
+      COLL_PICKS.map((p) => [p.id, p.name, p.alg]),
+    );
   });
 
   it("공식은 강의 경우별 정해진 길 그대로다(예: 코너 방향 먼저 엣지 방향 점 = 공식 → U → 공식 두 번)", () => {

@@ -119,6 +119,7 @@ import {
 import { IDLE_TIMING, IdleShow, jigglePlan, playMoves } from "./idle";
 import { algKeySpans, spansText } from "./key-spans";
 import { miniMirrorShown } from "./mirror";
+import { PracticePicker } from "./PracticePicker";
 import { ProfileToApp } from "./ProfileToApp";
 import {
   type MiniPlaced,
@@ -133,9 +134,9 @@ import {
   drillPassText,
   drillTitle,
   followStates,
-  MIXED_TITLE,
-  menuCasesFor,
   menuStagesFor,
+  PICKER_ITEM,
+  PICKER_KEY,
   toggleFollow,
 } from "./practice";
 import {
@@ -624,6 +625,10 @@ function MiniCube() {
   const [recordsN, setRecordsN] = useState(n);
   const [records, setRecords] = useState<MiniRecord[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 「연습할 상황 고르기」 겹창(F3·메뉴, docs/47 16-61). 떠 있는 동안 큐브 키를 받지 않는다 */
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerOpenRef = useRef(pickerOpen);
+  pickerOpenRef.current = pickerOpen;
   /** 다 맞춘 순간의 짧은 축하(`SolveCheer`, `CHEER_MS` 뒤 지운다) */
   const [cheer, setCheer] = useState<{
     id: number;
@@ -1460,7 +1465,9 @@ function MiniCube() {
       window,
       () => {
         const it = interpreterRef.current;
-        return it && !recordsOpenRef.current ? it : LOCKED;
+        return it && !recordsOpenRef.current && !pickerOpenRef.current
+          ? it
+          : LOCKED;
       },
       handle,
     );
@@ -1473,7 +1480,8 @@ function MiniCube() {
     // 연습 중의 Esc·F2(Cubie 앱과 같다): Esc는 공식 목록이 열렸으면 닫고, 아니면 연습 끝내기(맞추기로 돌아가기).
     // F2는 공식 목록 켜고 끄기(연습 밖에서는 가로채지 않는다)
     const onEsc = (e: KeyboardEvent) => {
-      if (!practiceRef.current) return;
+      // 고르기 겹창이 떠 있으면 Esc는 겹창이 받는다(닫기)
+      if (!practiceRef.current || pickerOpenRef.current) return;
       if (e.key !== "Escape" && e.code !== "F2") return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       e.preventDefault();
@@ -1499,12 +1507,25 @@ function MiniCube() {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (keymap && resolveAction(keymap, e)) return;
       e.preventDefault();
-      if (recordsOpenRef.current) return;
+      if (recordsOpenRef.current || pickerOpenRef.current) return;
       void requestHintRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [keymap]);
+
+  // 「연습할 상황 고르기」 키 F3(앱과 같다): 겹창 켜고 끄기. 기록을 보는 동안은 쓰지 않는다
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== PICKER_KEY || e.repeat) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      if (recordsOpenRef.current) return;
+      setPickerOpen(!pickerOpenRef.current);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // 포커스: 앱이면 앱이 알린다. 브라우저면 창의 포커스·보임
   useEffect(() => {
@@ -1907,9 +1928,9 @@ function MiniCube() {
               ? { stage: practice.stage.id, case: practice.pick ?? "" }
               : null
           }
-          onPractice={(id, caseId) => {
+          onPicker={() => {
             setMenuOpen(false);
-            startPractice(id, caseId);
+            setPickerOpen(true);
           }}
           algsOpen={algsOpen}
           onAlgs={() => {
@@ -1920,6 +1941,25 @@ function MiniCube() {
             setMenuOpen(false);
             stopPractice();
           }}
+        />
+      )}
+
+      {pickerOpen && (
+        <PracticePicker
+          // 크기가 바뀌면 그 크기의 단계로 새로 연다(옛 크기 단계가 남지 않게)
+          key={n}
+          n={n}
+          practice={
+            practice
+              ? { stage: practice.stage.id, case: practice.pick ?? "" }
+              : null
+          }
+          settings={settings}
+          onPick={(id, caseId) => {
+            setPickerOpen(false);
+            startPractice(id, caseId);
+          }}
+          onClose={() => setPickerOpen(false)}
         />
       )}
 
@@ -1963,7 +2003,7 @@ function BrowserMenu({
   onRecords,
   onHint,
   practice,
-  onPractice,
+  onPicker,
   algsOpen,
   onAlgs,
   onPracticeStop,
@@ -1983,7 +2023,8 @@ function BrowserMenu({
   onHint: () => void;
   /** 지금 하는 연습(단계 id, 상황 id — 섞어서면 빈 글). 안 하면 null */
   practice: { stage: string; case: string } | null;
-  onPractice: (stageId: string, caseId: string) => void;
+  /** 「연습할 상황 고르기…」: 고르기 겹창을 연다 */
+  onPicker: () => void;
   algsOpen: boolean;
   onAlgs: () => void;
   onPracticeStop: () => void;
@@ -2027,9 +2068,8 @@ function BrowserMenu({
           </MenuItem>
           {practiceOpen && (
             <PracticeMenu
-              n={n}
               practice={practice}
-              onPick={onPractice}
+              onPicker={onPicker}
               algsOpen={algsOpen}
               onAlgs={onAlgs}
               onStop={onPracticeStop}
@@ -2614,61 +2654,34 @@ function HintCard({
 }
 
 /**
- * 구석 메뉴의 「공식 연습」 펼침(Cubie 앱 메뉴 「공식 연습 ▸」와 같은 짜임, docs/47 16-52): 묶음(해법)마다 이름 줄과
- * 단계, 단계를 펼치면 「모든 상황 섞어서」와 그 단계의 상황들(모양 묶음 사이에 가는 선). 맨 아래 공식 목록·연습 끝내기
+ * 구석 메뉴의 「공식 연습」 펼침(Cubie 앱 메뉴 「공식 연습 ▸」와 같은 짜임, docs/47 16-61): 「연습할 상황 고르기…」(F3,
+ * 고르기 겹창을 연다) / 공식 목록 · 연습 끝내기
  */
 function PracticeMenu({
-  n,
   practice,
-  onPick,
+  onPicker,
   algsOpen,
   onAlgs,
   onStop,
 }: {
-  n: number;
   practice: { stage: string; case: string } | null;
-  onPick: (stageId: string, caseId: string) => void;
+  onPicker: () => void;
   algsOpen: boolean;
   onAlgs: () => void;
   onStop: () => void;
 }) {
-  const [open, setOpen] = useState<string | null>(practice?.stage ?? null);
-  const stages = menuStagesFor(n);
-  const groups = [...new Set(stages.map((s) => s.group))];
-  const picked = (stageId: string, caseId: string) =>
-    practice?.stage === stageId && practice.case === caseId;
   return (
     <div data-mini-practice-menu className="flex flex-col pl-2 text-xs">
-      {groups.map((g) => (
-        <div key={g} className="flex flex-col">
-          <span className="px-2 pt-1 text-white/45">{g}</span>
-          {stages
-            .filter((s) => s.group === g)
-            .map((s) => (
-              <div key={s.id} className="flex flex-col">
-                <button
-                  type="button"
-                  data-mini-practice-stage={s.id}
-                  aria-expanded={open === s.id}
-                  onClick={() => setOpen(open === s.id ? null : s.id)}
-                  className="flex rounded px-2 py-0.5 text-left hover:bg-white/10"
-                >
-                  <span className="w-3 shrink-0">
-                    {practice?.stage === s.id ? "✓" : ""}
-                  </span>
-                  {s.title} {open === s.id ? "▾" : "▸"}
-                </button>
-                {open === s.id && (
-                  <PracticeCases
-                    stageId={s.id}
-                    picked={(c) => picked(s.id, c)}
-                    onPick={(c) => onPick(s.id, c)}
-                  />
-                )}
-              </div>
-            ))}
-        </div>
-      ))}
+      <button
+        type="button"
+        data-mini-practice-picker-item
+        onClick={onPicker}
+        className="flex break-keep rounded px-2 py-0.5 text-left hover:bg-white/10"
+      >
+        <span className="w-3 shrink-0" />
+        {PICKER_ITEM}
+        <span className="ml-auto pl-1 text-white/45">{PICKER_KEY}</span>
+      </button>
       <button
         type="button"
         data-mini-practice-algs-item
@@ -2691,48 +2704,6 @@ function PracticeMenu({
         <span className="w-3 shrink-0" />
         연습 끝내기
       </button>
-    </div>
-  );
-}
-
-/** 단계 하나의 하위 메뉴: 「모든 상황 섞어서」 / 상황들(자료 차례, 모양 묶음이 바뀌는 곳에 가는 선) */
-function PracticeCases({
-  stageId,
-  picked,
-  onPick,
-}: {
-  stageId: string;
-  picked: (caseId: string) => boolean;
-  onPick: (caseId: string) => void;
-}) {
-  const cases = menuCasesFor(stageId);
-  const item = (
-    caseId: string,
-    name: string,
-    line: boolean,
-    key: string = caseId,
-  ) => (
-    <button
-      key={key}
-      type="button"
-      data-mini-practice-case={caseId}
-      aria-pressed={picked(caseId)}
-      onClick={() => onPick(caseId)}
-      className={cn(
-        "flex break-keep rounded px-2 py-0.5 text-left hover:bg-white/10",
-        line && "mt-0.5 border-white/10 border-t",
-      )}
-    >
-      <span className="w-3 shrink-0">{picked(caseId) ? "✓" : ""}</span>
-      {name}
-    </button>
-  );
-  return (
-    <div className="flex flex-col pl-2">
-      {item("", MIXED_TITLE, false, "mixed")}
-      {cases.map((c, i) =>
-        item(c.id, c.name, i === 0 || cases[i - 1]?.group !== c.group),
-      )}
     </div>
   );
 }

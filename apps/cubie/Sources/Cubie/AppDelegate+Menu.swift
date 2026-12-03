@@ -95,19 +95,11 @@ extension AppDelegate {
       i.representedObject = [set, id]
       return [i]
     case .practice:
-      return [submenu(title, menu(of: MenuLayout.practice(stages: s.practiceStages)))]
-    case .practiceGroup:
-      return [NSMenuItem.sectionHeader(title: title)]
-    case .practiceStage(let id, _):
-      guard let stage = s.practiceStages.first(where: { $0.id == id }) else { return [] }
-      let i = submenu(title, menu(of: MenuLayout.practiceCases(stage)))
-      i.state = s.practice == id ? .on : .off
+      let i = submenu(title, menu(of: MenuLayout.practice))
+      i.state = s.practice != nil ? .on : .off
       return [i]
-    case .practiceMixed, .practiceCase:
-      guard let pick = MenuLayout.drillPick(e) else { return [] }
-      let i = item(title, #selector(menuPracticeCase(_:)), on: s.practice == pick.stage && s.practiceCase == pick.caseID)
-      i.representedObject = [pick.stage, pick.caseID]
-      return [i]
+    case .practicePicker:
+      return [item(title, #selector(menuPracticePicker), key: MenuKey.picker)]
     case .practiceAlgs:
       let i = item(title, #selector(menuAlgs), key: MenuKey.algs, on: algs.isShown)
       i.isEnabled = s.practice != nil
@@ -201,11 +193,17 @@ extension AppDelegate {
   }
   @objc func menuMirror() { cube.send(.toggleMirror) }
   @objc func menuHint() { cube.send(.hint) }
-  /// 반복 연습 상황 고르기(「모든 상황 섞어서」면 상황이 빈 글). 키를 바로 칠 수 있게 큐브에 키 입력을 준다
-  @objc func menuPracticeCase(_ sender: NSMenuItem) {
-    guard let f = sender.representedObject as? [String], f.count == 2 else { return }
-    cube.send(.practice(stage: f[0], caseID: f[1]))
-    if !cube.focused { focusCube() }
+  /// 「연습할 상황 고르기…」(F3과 같은 일): 고르기 창을 연다. 카드를 고르면 창을 닫고 그 상황 연습을 연 뒤(「모든 상황
+  /// 섞어서」면 상황이 빈 글) 키를 바로 칠 수 있게 큐브에 키 입력을 준다
+  @objc func menuPracticePicker() { openPicker() }
+
+  func openPicker() {
+    sheets.openPicker { [weak self] stage, caseID in
+      guard let self else { return }
+      self.sheets.close(.picker)
+      self.cube.send(.practice(stage: stage, caseID: caseID))
+      self.focusCube()
+    }
   }
   @objc func menuPracticeStop() { cube.send(.practice(stage: nil, caseID: "")) }
   /// 공식 목록 창 켜고 끄기(F2와 같은 일)

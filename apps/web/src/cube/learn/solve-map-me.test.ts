@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SolveRecord } from "../records";
 import { COURSES } from "./courses";
+import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import type { LearnProgress } from "./progress";
 import { edgeById, MAP_METHODS, type MapEdge, methodStages } from "./solve-map";
 import { DEMO_PROGRESS, DEMO_RECORDS, DEMO_TRAIN } from "./solve-map-demo";
@@ -50,7 +51,8 @@ describe("진도 밝기", () => {
       ["333-ll-edges"],
       ["333-tf-twist"],
       ["petrus-f2l-finish"],
-      [],
+      // ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(docs/47 16-60)
+      ZZ_COLL_LESSONS.map((l) => l.id),
     ]);
   });
 
@@ -69,16 +71,19 @@ describe("진도 밝기", () => {
       p("beginner-edges", "beginner", DEMO_PROGRESS),
       p("cross", "beginner", half),
       p("cross", "cfop", half),
-      p("coll", "zz-coll", all),
+      p("zbll", "zz-zbll", all),
       p("twist-first-place", "beginner-twist-first", all),
       p("petrus-f2l", "petrus", all),
+      p("coll", "zz-coll", all),
     ]).toEqual([
       "done",
       "learning",
       "none",
       "learning",
       "none",
+      // 강이 없는 걸음 예는 ZZ(ZBLL)의 ZBLL(2026-12-02 COLL에 강이 생겨 바꿈)
       "none",
+      "done",
       "done",
       "done",
     ]);

@@ -1,13 +1,9 @@
 // Cubie 공식 연습(상황 반복 연습, docs/47 16-52): 미니 모드는 Cubie 앱과 같은 방식이다. 상황 만들기·통과·공식 고르기는
-// `practice/drill.ts`(코어 drill.rs와 같은 결과)가 하고, 이 파일은 미니 모드에만 있는 것을 둔다: 메뉴에 보일 단계·상황,
+// `practice/drill.ts`(코어 drill.rs와 같은 결과)가 하고, 이 파일은 미니 모드에만 있는 것을 둔다: 고르기 창에 보일 단계,
 // 화면 글(앱 말풍선 줄과 같은 낱말), 작은 창일 때 앱 말풍선에 보낼 줄.
 import type { DrillSession } from "../practice/drill";
 import { MORE_METHOD_TITLE } from "../practice/method-stages";
-import {
-  cubieStageById,
-  SIZE_METHOD_TITLE,
-  stagesForSize,
-} from "../practice/size-stages";
+import { SIZE_METHOD_TITLE, stagesForSize } from "../practice/size-stages";
 import { METHOD_TITLE } from "../practice/stages";
 import type {
   AnyStage,
@@ -18,7 +14,7 @@ import type {
 import { formatSeconds } from "../records";
 import type { BubbleLine, BubbleSpan } from "./app-bridge";
 
-/** 메뉴 「공식 연습 ▸」에 보일 단계(해법 차례대로) */
+/** 「연습할 상황 고르기」 왼쪽에 보일 단계(해법 차례대로) */
 export interface MenuStage {
   id: string;
   title: string;
@@ -46,22 +42,15 @@ export function menuStagesFor(n: number): MenuStage[] {
 /** 3×3 메뉴 */
 export const MENU_STAGES: MenuStage[] = menuStagesFor(3);
 
-/** 단계 하위 메뉴 맨 위 항목(앱 `MenuLayout`과 같은 임시 이름, 사용자가 정한다) */
+/** 고르기 창의 맨 앞 카드(앱 `PracticePicker`와 같은 이름) */
 export const MIXED_TITLE = "모든 상황 섞어서";
+/** 「연습할 상황 고르기」 창 이름과 메뉴 항목·키(앱과 같다, docs/47 16-61) */
+export const PICKER_TITLE = "연습할 상황 고르기";
+export const PICKER_ITEM = "연습할 상황 고르기…";
+export const PICKER_KEY = "F3";
 /** 공식 목록 창·메뉴 항목 이름(앱과 같다, F2) */
 export const ALGS_TITLE = "공식 목록";
 export const ALGS_KEY = "F2";
-
-/** 단계 하위 메뉴의 상황들(자료 차례, 모양 묶음이 바뀌는 곳에 구분선을 그을 수 있게 묶음 이름과 함께) */
-export function menuCasesFor(
-  stageId: string,
-): { id: string; name: string; group: string | null }[] {
-  return (cubieStageById(stageId)?.cases ?? []).map((c) => ({
-    id: c.id,
-    name: c.name,
-    group: c.group ?? null,
-  }));
-}
 
 /** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」 */
 export const drillTitle = (d: DrillSession): string =>
