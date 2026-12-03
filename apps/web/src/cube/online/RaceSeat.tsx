@@ -287,7 +287,10 @@ function PeerHandicap({
 
 /**
  * 단계 칩 한 줄(docs/51 1-3). 수마다 움직이지 않고 이정표를 지날 때만 칩이 하나 는다. 최근 셋, 마지막 칩만
- * 시각을 붙이고 앞 칩은 흐리게. 좁은 자리(`lastOnly`)는 마지막 칩만. 지난 것이 없으면 `empty`(기본 「-」)
+ * 시각을 붙이고 앞 칩은 흐리게. 좁은 자리(`lastOnly`)는 마지막 칩만. 지난 것이 없으면 `empty`(기본 「-」).
+ * 자리가 모자라면 칩 이름을 자르지 않고 오래된 칩부터 줄 밖으로 넘겨 숨긴다(지금 칩이 늘 다 보인다, 2026-12-03 「윗…」으로
+ * 잘림). 지금 칩을 맨 앞에 두고 거꾸로 늘어놓아(`flex-row-reverse`) 왼쪽부터 지난 차례로 보이게 한다. 지금 칩 하나도 들지
+ * 않을 만큼 좁을 때만 그 칩을 줄인다
  */
 export function PeerStages({
   groups,
@@ -300,26 +303,28 @@ export function PeerStages({
   empty?: string | null;
   className?: string;
 }) {
-  const shown = groups.slice(lastOnly ? -1 : -3);
+  // 지금 칩이 먼저(거꾸로 늘어놓아 화면에서는 오른쪽 끝)
+  const shown = groups.slice(lastOnly ? -1 : -3).reverse();
   return (
     <ol
       data-cube-peer-stages={groups.map((g) => g.ids.join("+")).join(" ")}
-      className={`flex h-5 min-w-0 items-center gap-1 overflow-hidden ${className}`}
+      className={`flex h-5 min-w-0 flex-row-reverse flex-wrap content-start items-center justify-end gap-1 overflow-hidden ${className}`}
     >
       {shown.length === 0 && empty && (
         <li className="text-[11px] text-white/35">{empty}</li>
       )}
       {shown.map((g, i) => {
-        const last = i === shown.length - 1;
+        const last = i === 0;
         return (
           <li
             key={`${g.ms}-${g.ids.join("+")}`}
             data-milestone={g.ids.join("+")}
+            data-current={last ? "" : undefined}
             title={`${g.full} ${formatMs(g.ms)}`}
-            className={`min-w-0 truncate rounded-full border px-1.5 py-px text-[11px] ${
+            className={`max-w-full truncate whitespace-nowrap rounded-full border px-1.5 py-px text-[11px] ${
               last
-                ? "cube-milestone-in shrink border-sky-300/35 bg-sky-400/10 text-sky-100"
-                : "shrink-0 border-white/10 text-white/45"
+                ? "cube-milestone-in border-sky-300/35 bg-sky-400/10 text-sky-100"
+                : "border-white/10 text-white/45"
             }`}
           >
             {g.label}

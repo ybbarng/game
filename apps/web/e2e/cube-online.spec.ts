@@ -393,7 +393,11 @@ test(
         await host.locator("input[readonly]").inputValue(),
       ).searchParams.get("room"),
     ).toBe(room);
-    await expect(host.getByLabel("종목")).toHaveValue("2");
+    // 종목은 크기 단추 묶음(`SizePicker`, #424부터 고르기 칸이 아니다)
+    await expect(host.locator("[data-cube-room-size]")).toHaveAttribute(
+      "data-value",
+      "2",
+    );
     // 손님 탭은 같은 방에 남고, 방장 자리를 확인한 새 연결을 받는다(끊김 표시 없음)
     await expect(guest.locator("[data-cube-host-away]")).toHaveCount(0);
     await expect(guest.locator("main[data-cube-online]")).toHaveAttribute(
