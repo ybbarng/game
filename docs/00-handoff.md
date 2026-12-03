@@ -10,7 +10,7 @@
   - `cube-ai-per-method-ll` — 맨 위. `cfop-full-ll-v2`(CFOP 전체 OLL 57·PLL 21 강 열여섯, 열람 표·훈련 주소·다 익혔는지 확인·PLL 화살표 장치, 대표 공식 22개 옮김, 자동 맞추기 표 7) 위에 자동 맞추기 마지막 층 표를 해법마다 그 강 공식으로(계획 표 8). 막는 카드: CFOP 강 제목. 머지 뒤 Cubie 새 판.
   - `zz-coll-lessons` — `cfop-full-ll-v2`의 옛 판 위 ZZ COLL 42 강 아홉. 막는 카드: COLL 이름·카드 노출. CFOP 뒤 main을 합쳐 머지.
   - `corners-first-lessons` — 「코너 먼저」 강 다섯. 막는 카드: 이름·짜임·카드 위치.
-  - `picture-cube-play` — 그림 큐브 그리기(무늬 모듈 하나, 지금 화살표)·종류 고르기·기록·컴퓨터·「센터 방향 맞추기」 강. 막는 카드: 무늬, 강의 이름. 무늬를 고르면 `apps/web/src/cube/picture/current-mark.ts` 한 줄, 그 뒤 Cubie 네이티브 그리기·큐브 창 종류.
+  - `picture-cube-course`(`picture-cube-play`에 main을 합침) — 그림 큐브 그리기(화살표)·종류 고르기·기록·컴퓨터·「그림 큐브 강의 › 1강 센터 방향 맞추기」(무늬·강의 이름은 2026-12-03 HQ가 정함, docs/47 16-62). 남은 것: Cubie 네이티브 그리기·큐브 창 종류, 첫 화면 연출 큐브 무늬, 대결방 종류(docs/55 7절).
   - `emblem-cube-sizes-draft`(작업 트리 `agent-a03cc0df…`) — 크기별 엠블럼 시안. 막는 카드: 안 고르기. 고르면 모든 크기 그림 다시 찍기·밝기 사다리·반영·Cubie 새 판.
   - 여러 브랜치가 docs/47 절 번호(16-49~16-51)를 따로 썼다. 머지할 때 겹치지 않게 옮긴다.
 - **그 밖에 답 기다림(책상)**: ZBLL·1LLL 채우는 법, 「공식 하나로 맞추기」 영상 공식 확인, 강·CFOP 공식 22개 확인, #482 이름 넷 되돌리기, 취약한 Chromium 사본(`~/Library/Caches/ms-playwright/chromium_headless_shell-1248`) 지우기 승인.
