@@ -3,14 +3,6 @@ import Testing
 @testable import CubieCore
 
 struct MenuLayoutTests {
-  /// 웹이 보내는 연습 단계(사이트 `practice/stages.ts` 차례 일부)
-  private let stages = [
-    PracticeStageItem(id: "beginner-cross", title: "십자", group: "처음 맞추기"),
-    PracticeStageItem(id: "beginner-second", title: "2층", group: "처음 맞추기"),
-    PracticeStageItem(id: "f2l", title: "F2L", group: "CFOP"),
-    PracticeStageItem(id: "2look-oll", title: "2단계 OLL", group: "CFOP"),
-  ]
-
   private func titles(_ entries: [MenuEntry]) -> [String] {
     entries.map { e in
       switch e {
@@ -20,7 +12,6 @@ struct MenuLayoutTests {
       case .installUpdate: "(새 판)"
       case .toggleVisible: "(숨기기·보이기)"
       case .windowSizes: "(창 크기 넷)"
-      case .practiceGroup(let g): "[\(g)]"
       default: e.title ?? "?"
       }
     }
@@ -104,10 +95,7 @@ struct MenuLayoutTests {
   @Test func 구분선은_처음_끝에_없고_겹치지_않는다() {
     var all: [[MenuEntry]] = [
       MenuLayout.window(multipleScreens: false), MenuLayout.window(multipleScreens: true),
-      MenuLayout.practice(stages: stages), MenuLayout.practice(stages: []),
-      MenuLayout.practiceCases(
-        PracticeStageItem(id: "pll", title: "PLL", group: "CFOP", cases: PracticeStageItem.cases(from: pllCases))),
-      MenuLayout.practiceCases(PracticeStageItem(id: "x", title: "빈", group: "g")),
+      MenuLayout.practice,
     ]
     all += PlaceSetItem.list(from: placeText).map(MenuLayout.placeCases)
     for forWindow in [false, true] {
@@ -136,46 +124,15 @@ struct MenuLayoutTests {
     }
   }
 
-  @Test func 공식_연습_하위_메뉴는_묶음마다_이름_줄과_단계_맨_아래_공식_목록과_연습_끝내기() {
-    #expect(
-      titles(MenuLayout.practice(stages: stages)) == [
-        "[처음 맞추기]", "십자", "2층", "—",
-        "[CFOP]", "F2L", "2단계 OLL", "—",
-        "공식 목록", "연습 끝내기",
-      ])
-    #expect(MenuLayout.practice(stages: stages)[1] == .practiceStage(id: "beginner-cross", title: "십자"))
-    #expect(!MenuLayout.practice(stages: stages).contains { $0.title == "보고 치기" })
+  @Test func 공식_연습_하위_메뉴는_고르기_창_항목_하나와_공식_목록_연습_끝내기뿐() {
+    // 단계·상황 하위 메뉴는 두지 않는다(상황 그림을 보며 고르는 창으로 옮김, docs/47 16-61)
+    #expect(titles(MenuLayout.practice) == ["연습할 상황 고르기…", "—", "공식 목록", "연습 끝내기"])
   }
 
-  /// 코어 `cubie_practice_cases` 꼴(상황 id·상황 이름·모양 묶음)
-  private let pllCases = [
-    "pll-ua\tUa 퍼뮤\tedges-only",
-    "pll-ub\tUb 퍼뮤\tedges-only",
-    "pll-t\tT 퍼뮤\tadjacent",
-    "칸이 모자람",
-    "\t빈 id\tx",
-  ].joined(separator: "\n")
-
-  @Test func 단계_하위_메뉴는_섞어서_다음에_상황마다_한_줄_모양_묶음_사이에_구분선() {
-    let stage = PracticeStageItem(id: "pll", title: "PLL", group: "CFOP", cases: PracticeStageItem.cases(from: pllCases))
-    #expect(stage.cases.map(\.id) == ["pll-ua", "pll-ub", "pll-t"])
-    let m = MenuLayout.practiceCases(stage)
-    #expect(titles(m) == ["모든 상황 섞어서", "—", "Ua 퍼뮤", "Ub 퍼뮤", "—", "T 퍼뮤"])
-    #expect(m[3] == .practiceCase(stage: "pll", id: "pll-ub", title: "Ub 퍼뮤"))
-    // 묶음이 없는 상황들은 섞어서 아래 구분선 하나뿐
-    let plain = PracticeStageItem(
-      id: "beginner-cross", title: "십자", group: "처음 맞추기",
-      cases: PracticeStageItem.cases(from: "a\t가\t\nb\t나\t"))
-    #expect(titles(MenuLayout.practiceCases(plain)) == ["모든 상황 섞어서", "—", "가", "나"])
-  }
-
-  @Test func 상황을_고르면_그_단계와_상황_id로_섞어서는_빈_상황_id로_연다() {
-    let stage = PracticeStageItem(id: "pll", title: "PLL", group: "CFOP", cases: PracticeStageItem.cases(from: pllCases))
-    let m = MenuLayout.practiceCases(stage)
-    let picks = m.compactMap(MenuLayout.drillPick).map { "\($0.stage)/\($0.caseID)" }
-    #expect(picks == ["pll/", "pll/pll-ua", "pll/pll-ub", "pll/pll-t"])
-    #expect(MenuLayout.drillPick(.practiceStage(id: "pll", title: "PLL")) == nil)
-    #expect(MenuLayout.drillPick(.practiceStop) == nil)
+  @Test func 코어_상황_글_읽기는_틀린_줄을_버린다() {
+    let text = ["pll-ua\tUa 퍼뮤\tedges-only", "pll-t\tT 퍼뮤\tadjacent", "칸이 모자람", "\t빈 id\tx"]
+      .joined(separator: "\n")
+    #expect(PracticeStageItem.cases(from: text).map(\.id) == ["pll-ua", "pll-t"])
   }
 
   @Test func 옛_화면이면_공식_연습이_없다() {

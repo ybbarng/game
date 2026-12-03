@@ -28,6 +28,14 @@ enum NativeWindowShot {
     let settings = CubeSettings.parse(store.string(CubeSettings.key))
     var ok = true
 
+    // 연습할 상황 고르기(docs/47 16-61): 3×3 OLL 단계(OLL 21을 연습하는 중), F2L 단계, 가장 작은 크기, 2×2.
+    // `CUBIE_WINDOW_SHOT_ONLY=picker`면 이것만 찍고 끝난다
+    ok = shootPickers(dir: dir, settings: settings) && ok
+    if ProcessInfo.processInfo.environment["CUBIE_WINDOW_SHOT_ONLY"] == "picker" {
+      fflush(stdout)
+      return ok ? 0 : 1
+    }
+
     let records = NativeRecordsWindow(book: book) { settings }
     ok = shoot(records.window, name: "native-records", dir: dir) && ok
     if let first = book.records(book.n).first(where: RecordsSheet.canReplay) {
@@ -169,6 +177,45 @@ enum NativeWindowShot {
   }
 
   /// 창을 가장 작은 내용 크기로 줄인다(사람이 창 모서리를 끝까지 끌어 줄인 것과 같다)
+  static func shootPickers(dir: String, settings: CubeSettings) -> Bool {
+    var ok = true
+    let stages3 = NativeCubeWindow.practiceMenu(n: 3)
+    let oll = PracticePickerWindow(
+      n: 3, stages: stages3, practice: "oll", practiceCase: "oll-21", settings: settings, pick: { _, _ in })
+    oll.window.makeFirstResponder(oll.page.grid)
+    ok = shoot(oll.window, name: "native-picker-oll", dir: dir) && ok
+    let f2l = PracticePickerWindow(
+      n: 3, stages: stages3, practice: nil, practiceCase: "", settings: settings, pick: { _, _ in })
+    f2l.page.showStage("f2l", card: nil)
+    f2l.window.makeFirstResponder(f2l.page.grid)
+    ok = shoot(f2l.window, name: "native-picker-f2l", dir: dir) && ok
+    let small = PracticePickerWindow(
+      n: 3, stages: stages3, practice: "pll", practiceCase: "", settings: settings, pick: { _, _ in })
+    shrink(small)
+    small.window.makeFirstResponder(small.page.grid)
+    ok = shoot(small.window, name: "native-picker-min", dir: dir) && ok
+    let two = PracticePickerWindow(
+      n: 2, stages: NativeCubeWindow.practiceMenu(n: 2), practice: nil, practiceCase: "", settings: settings,
+      pick: { _, _ in })
+    two.page.showStage("ortega-pbl", card: nil)
+    ok = shoot(two.window, name: "native-picker-222", dir: dir) && ok
+    // 긴 글: 해법 이름·단계 이름·상황 이름이 길어도 잘리지 않고 줄을 바꾼다(가장 작은 창)
+    if let pt = stages3.first(where: { $0.id == "pt-f2l" }) {
+      let longName = "아주 긴 경우 표 제목처럼 여러 낱말로 된 상황 이름"
+      let long = PracticeStageItem(
+        id: pt.id, title: "긴 단계 이름이 목록 폭을 넘는 경우 마무리", group: "아주 긴 해법 이름(경우 표 제목처럼 긴 묶음)",
+        cases: pt.cases.enumerated().map { i, c in
+          i == 0 ? PlaceSetItem.Case(id: c.id, title: longName, group: c.group) : c
+        })
+      let w = PracticePickerWindow(
+        n: 3, stages: [long] + stages3.filter { $0.id != "pt-f2l" }, practice: nil, practiceCase: "", settings: settings,
+        pick: { _, _ in })
+      shrink(w)
+      ok = shoot(w.window, name: "native-picker-long", dir: dir) && ok
+    }
+    return ok
+  }
+
   static func shrink(_ sheet: NativeSheetWindow) {
     sheet.window.setContentSize(sheet.window.contentMinSize)
     sheet.window.contentView?.needsLayout = true
