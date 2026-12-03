@@ -99,6 +99,8 @@ test("해법 카드 「코너 먼저」는 해법 카드 목록에 기본으로 
   page,
 }, info) => {
   await page.goto("/cube/methods");
+  await expect(page.locator('[data-card="corners-first"]')).toBeVisible();
+  await shot(page, "learn-cf-cards", info.project.name);
   await page.locator('[data-card="corners-first"]').click();
   await expect(page).toHaveURL(/method=corners-first/);
   const screen = page.locator('[data-method-screen="corners-first"]');
