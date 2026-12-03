@@ -189,6 +189,11 @@ export class SolveSession {
     this.state = solvedCube(opts.n);
   }
 
+  /** 그림 큐브 판인가(센터 방향까지 맞아야 끝남, docs/55) */
+  get picture(): boolean {
+    return !!this.opts.picture;
+  }
+
   /** 지금 가림(블라인드 맞추기 중에는 모두 까맣게, 끝나면 공개) */
   get mask(): StickerMask | null {
     return this.phase === "blindSolve" ? stageMask(this.n, "all-hidden") : null;

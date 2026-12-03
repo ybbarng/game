@@ -157,9 +157,24 @@ public final class MiniBook {
     write(b)
   }
 
+  /// 기억한 큐브 종류(칸 `kind`, 사이트 미니 `MiniPrefs.kind`와 같은 칸). 없거나 모르는 값이면 일반
+  public var kind: CubeKind {
+    (read().raw["kind"] as? String).flatMap(CubeKind.init(rawValue:)) ?? .normal
+  }
+
+  public func saveKind(_ kind: CubeKind) {
+    var b = read()
+    b.raw["kind"] = kind.rawValue
+    write(b)
+  }
+
   // MARK: 기록
 
   public func records(_ n: Int) -> [[String: Any]] { read().records[String(n)] ?? [] }
+  /// 그 크기·종류의 기록(그림 큐브는 「3-picture」 목록, docs/47 16-64)
+  public func records(_ n: Int, kind: CubeKind) -> [[String: Any]] {
+    read().records[CubeKind.recordKey(n: n, kind: kind)] ?? []
+  }
   public func bestFive(_ n: Int) -> [[String: Any]] { read().best5[String(n)] ?? [] }
 
   /// 다시 보기 글을 앞의 `keep`판에만 남긴다(사이트 `withoutOldReplays`)
@@ -172,12 +187,14 @@ public final class MiniBook {
     }
   }
 
-  /// 기록을 더하고 그 크기의 새 목록(다시 보기 글을 줄이기 전)을 돌려준다(사이트 `addMiniRecord`)
+  /// 기록을 더하고 그 크기의 새 목록(다시 보기 글을 줄이기 전)을 돌려준다(사이트 `addMiniRecord`).
+  /// 그림 큐브 판(`kind: "picture"`)은 「3-picture」 목록에 쌓고 최고 5판(티어)에는 넣지 않는다(docs/55 4-1)
   @discardableResult
   public func add(_ record: [String: Any]) -> [[String: Any]] {
     var b = read()
     let size = (record["n"] as? NSNumber)?.intValue ?? b.n
-    let key = String(size)
+    let kind: CubeKind = (record["kind"] as? String) == CubeKind.picture.rawValue ? .picture : .normal
+    let key = CubeKind.recordKey(n: size, kind: kind)
     let before = b.records[key] ?? []
     var first = record
     first["no"] = ((before.first?["no"] as? NSNumber)?.intValue ?? 0) + 1
@@ -187,7 +204,7 @@ public final class MiniBook {
       kept.flatMap { k in
         k.count == 5 && !k.contains(where: { Timeable(record: $0).hints > 0 }) ? math.ao5(k.map(Timeable.init)) : nil
       }
-    if let found = math.bestAo5(list.map(Timeable.init)), keptMs == nil || found.ms < keptMs! {
+    if kind == .normal, let found = math.bestAo5(list.map(Timeable.init)), keptMs == nil || found.ms < keptMs! {
       b.best5[key] = Array(list[found.at..<min(list.count, found.at + 5)])
     }
     b.records[key] = Self.withoutOldReplays(list, keep: Self.keepReplays)
@@ -221,7 +238,7 @@ public final class MiniBook {
   }
 
   /// 그 크기의 가장 빠른 시간(사이트 `summarize().best`). 기록이 없으면 nil
-  public func best(_ n: Int) -> Double? {
-    records(n).compactMap { Timeable(record: $0).result }.min()
+  public func best(_ n: Int, kind: CubeKind = .normal) -> Double? {
+    records(n, kind: kind).compactMap { Timeable(record: $0).result }.min()
   }
 }

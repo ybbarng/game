@@ -6,7 +6,7 @@ mod json;
 
 use cube_core::judge::{goal_met, Goal};
 use cube_core::notation::format_moves;
-use cube_core::picture::{center_twist_algorithm, scramble_picture_333};
+use cube_core::picture::{center_twist_algorithm, picture_up, scramble_picture_333};
 use cube_core::replay::{
     format_replay, format_splits, parse_replay, parse_splits, replay_length, replay_steps,
     REPLAY_MAX_PAUSE_MS,
@@ -100,6 +100,19 @@ fn picture_cube_matches_site() {
                     &format!("섞기 씨앗 {seed}"),
                     scramble_picture_333(seed).as_str(),
                     c.get("text").str(),
+                );
+            }
+            "up" => {
+                let v = |k: &str| -> [i32; 3] {
+                    let a: Vec<i32> = c.get(k).arr().iter().map(|t| t.num() as i32).collect();
+                    a.try_into().expect("세 칸")
+                };
+                let normal = v("normal");
+                let twist = c.get("twist").num() as u8;
+                r.check(
+                    &format!("무늬 위 {normal:?} {twist}"),
+                    picture_up(normal, twist),
+                    v("up"),
                 );
             }
             _ => {

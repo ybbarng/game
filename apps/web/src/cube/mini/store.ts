@@ -1,3 +1,4 @@
+import { type CubeKind, isCubeKind } from "../picture/kind";
 import {
   averageOf,
   KEEP_REPLAYS,
@@ -68,7 +69,19 @@ export interface MiniPrefs {
   n: number;
   /** 거울 판(뒤·왼쪽·아래 면 비추기). 끄면 브라우저는 끌어 돌려 보고, Cubie는 키보드 x·y·z로 돌려 본다 */
   mirror: boolean;
+  /**
+   * 큐브 종류(docs/55, docs/47 16-64). 그림은 3×3에서만 쓰고 다른 크기는 일반으로 연다(기억한 값은 그대로).
+   * 칸이 없으면 일반. Cubie 앱 큐브 창(`MiniBook.kind`)과 같은 칸이다
+   */
+  kind?: CubeKind;
 }
+
+/**
+ * 크기·종류마다 기록 목록 키(혼자 맞추기 `bookKey`와 같은 꼴): 일반은 「3」, 그림은 「3-picture」. 그림 기록은 최고 5판
+ * (티어)에 넣지 않는다(docs/55 4-1)
+ */
+export const miniRecordKey = (n: number, kind: CubeKind = "normal") =>
+  kind === "picture" ? `${n}-picture` : String(n);
 
 interface MiniBook extends MiniPrefs {
   version: 1;
@@ -130,6 +143,7 @@ function read(storage: StorageLike | null): MiniBook {
       version: 1,
       n: isSize(data.n) ? data.n : DEFAULT_MINI_SIZE,
       mirror: typeof data.mirror === "boolean" ? data.mirror : true,
+      ...(isCubeKind(data.kind) ? { kind: data.kind } : {}),
       records: lists(data.records),
       best5: lists(data.best5),
     };
@@ -152,7 +166,7 @@ export function loadMiniPrefs(
   storage: StorageLike | null = defaultStorage(),
 ): MiniPrefs {
   const b = read(storage);
-  return { n: b.n, mirror: b.mirror };
+  return { n: b.n, mirror: b.mirror, ...(b.kind ? { kind: b.kind } : {}) };
 }
 
 export function saveMiniPrefs(
@@ -160,19 +174,22 @@ export function saveMiniPrefs(
   storage: StorageLike | null = defaultStorage(),
 ): void {
   const b = read(storage);
+  const kind = isCubeKind(prefs.kind) ? prefs.kind : b.kind;
   write(storage, {
     ...b,
     n: isSize(prefs.n) ? prefs.n : b.n,
     mirror: prefs.mirror,
+    ...(kind ? { kind } : {}),
   });
 }
 
-/** 그 크기의 최근 기록(새것이 앞) */
+/** 그 크기(·종류)의 최근 기록(새것이 앞) */
 export function loadMiniRecords(
   n: number,
   storage: StorageLike | null = defaultStorage(),
+  kind: CubeKind = "normal",
 ): MiniRecord[] {
-  return read(storage).records[String(n)] ?? [];
+  return read(storage).records[miniRecordKey(n, kind)] ?? [];
 }
 
 /** 그 크기의 최고 Ao5 5판(없으면 빈 목록) */
@@ -185,14 +202,16 @@ export function loadMiniBestFive(
 
 /**
  * 기록을 더하고 그 크기의 새 목록을 돌려준다. 번호(`no`)는 크기마다 1부터 이어진다.
- * 새 목록에서 더 좋은 Ao5가 나오면 그 5판을 `best5`에 남긴다
+ * 새 목록에서 더 좋은 Ao5가 나오면 그 5판을 `best5`에 남긴다. 그림 큐브 판(`kind: "picture"`)은 「3-picture」 목록에 쌓고
+ * 최고 5판에는 넣지 않는다
  */
 export function addMiniRecord(
   record: MiniRecord,
   storage: StorageLike | null = defaultStorage(),
 ): MiniRecord[] {
   const b = read(storage);
-  const key = String(record.n);
+  const picture = record.kind === "picture";
+  const key = miniRecordKey(record.n, picture ? "picture" : "normal");
   const before = b.records[key] ?? [];
   const list = [{ ...record, no: (before[0]?.no ?? 0) + 1 }, ...before].slice(
     0,
@@ -206,7 +225,7 @@ export function addMiniRecord(
       ? ao5(kept)
       : null;
   // 최고 5판은 다시 보기 글까지 그대로 남긴다(목록에서는 30판 뒤로 지워져도)
-  if (found && (keptMs === null || found.ms < keptMs))
+  if (!picture && found && (keptMs === null || found.ms < keptMs))
     best5[key] = list.slice(found.at, found.at + 5);
   const records = {
     ...b.records,

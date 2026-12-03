@@ -813,6 +813,9 @@ export class CubeView {
     const hit = this.pictureMaterials.get(art.key);
     if (hit) return hit;
     const tex = artTexture(art);
+    // 윗면처럼 비스듬히 보이는 면은 무늬가 한쪽으로만 크게 줄어든다. 비등방 거르기가 없으면 밉맵이 짙은 몸과 옅은 테를
+    // 섞어 흰 면 위 화살표가 옅은 회색이 된다(2026-12-03 HQ, docs/47 16-64). 기기가 허락하는 만큼 켠다
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,

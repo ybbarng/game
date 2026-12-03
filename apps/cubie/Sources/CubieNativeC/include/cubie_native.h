@@ -77,6 +77,11 @@ bool cubie_game_sticker_slot(const CubieGame *game, uint32_t i, int32_t *pos2, i
 #define CUBIE_COLOR_MASKED 6
 /// 화면 상태의 칸 색(자리마다 0~5, U R F D L B, 가린 칸은 CUBIE_COLOR_MASKED)을 len칸까지 쓴다. 쓴 칸 수를 돌려준다
 uint32_t cubie_game_shown_colors(const CubieGame *game, uint8_t *out, uint32_t len);
+/// 큐브 종류: 그림 큐브(3×3에서만 켜진다, 다음 섞기부터 그림 섞기·센터 방향까지 판정, docs/55)
+void cubie_game_set_picture(CubieGame *game, bool picture);
+bool cubie_game_picture(const CubieGame *game);
+/// 화면 상태의 자리마다 무늬의 위(세계 방향 x·y·z 세 칸, −1·0·1)를 len칸까지 쓴다(자리 i는 out[3i..3i+3]). 쓴 칸 수
+uint32_t cubie_game_shown_picture_ups(const CubieGame *game, int8_t *out, uint32_t len);
 bool cubie_game_is_solved(const CubieGame *game);
 /// 섞인 큐브를 맞추는 중인가(거울 판을 보일지)
 bool cubie_game_is_scrambled(const CubieGame *game);

@@ -79,6 +79,7 @@ fn c_type(tokens: &[&str]) -> String {
         "char" => "c_char",
         "double" => "f64",
         "uint8_t" => "u8",
+        "int8_t" => "i8",
         "uint16_t" => "u16",
         "uint32_t" => "u32",
         "int32_t" => "i32",

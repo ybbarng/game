@@ -14,6 +14,9 @@ final class NativeRecordsWindow: NativeSheetWindow {
   private let settings: () -> CubeSettings
   private let root = RecordsRootView()
   private(set) var n: Int
+  /// 고른 종류(3×3이면 칩 둘, docs/47 16-64). 처음에는 큐브 창이 기억한 종류. 다른 크기는 일반으로 보인다
+  private(set) var chosenKind: CubeKind
+  var kind: CubeKind { CubeKind.shown(n: n, remembered: chosenKind) }
   private var watching: [String: Any]?
   /// 티어표를 연다(크기)
   var onTiers: ((Int) -> Void)?
@@ -22,6 +25,7 @@ final class NativeRecordsWindow: NativeSheetWindow {
     self.book = book
     self.settings = settings
     n = book.n
+    chosenKind = book.kind
     super.init(title: "Cubie 기록", size: Self.size, content: root)
     root.owner = self
     reload()
@@ -29,7 +33,7 @@ final class NativeRecordsWindow: NativeSheetWindow {
 
   /// 기록·크기를 다시 읽는다(창이 앞에 올 때, 큐브 창이 기록을 더할 때. 사이트 `focus`·`storage` 다시 읽기)
   func reload() {
-    root.show(n: n, book: book, watching: watching)
+    root.show(n: n, kind: kind, book: book, watching: watching)
   }
 
   override func becameKey() { reload() }
@@ -38,6 +42,13 @@ final class NativeRecordsWindow: NativeSheetWindow {
     guard size != n else { return }
     n = size
     // 크기를 바꾸면 보던 판을 닫는다
+    close(replay: true)
+  }
+
+  /// 종류를 고른다(칩): 그 종류의 기록을 보인다. 보던 판은 닫는다
+  func pickKind(_ k: CubeKind) {
+    guard k != kind else { return }
+    chosenKind = k
     close(replay: true)
   }
 
@@ -108,6 +119,14 @@ final class RecordsRootView: FlippedView {
     RecordsSheet.sizes, label: { "\($0)" },
     look: { on in Chip.Look(fill: on ? NUI.white(0.2) : .clear, text: on ? .white : NUI.white(0.6), padX: 4) },
     onPick: { [weak self] s in self?.owner?.pick(s) })
+  /// 종류 칩(일반·그림, 3×3에서만 크기 단추 아래 줄, 사이트 `data-mini-records-kinds`)
+  private lazy var kindButtons = SizeChips(
+    CubeKind.allCases.indices.map { $0 }, label: { CubeKind.allCases[$0].label },
+    look: { on in Chip.Look(fill: on ? NUI.white(0.2) : .clear, text: on ? .white : NUI.white(0.6), padX: 6) },
+    onPick: { [weak self] i in self?.owner?.pickKind(CubeKind.allCases[i]) })
+  private var kindsShown = false
+  /// 보이는 요약 줄 수(그림 기록은 「최고 5판 평균」을 두지 않는다)
+  private var summaryCount = RecordsSheet.summaryLabels.count
   private let summary = FlippedView()
   private var summaryValues: [NSTextField] = []
   private var summaryLabels: [NSTextField] = []
@@ -136,6 +155,7 @@ final class RecordsRootView: FlippedView {
     }
     addSubview(title)
     sizeButtons.add(to: self)
+    kindButtons.add(to: self)
     summary.fill = NUI.white(0.05)
     summary.radius = 4
     for t in RecordsSheet.summaryLabels {
@@ -165,27 +185,37 @@ final class RecordsRootView: FlippedView {
 
   required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
 
-  func show(n: Int, book: MiniBook, watching: [String: Any]?) {
+  func show(n: Int, kind: CubeKind, book: MiniBook, watching: [String: Any]?) {
     self.n = n
     for (i, s) in RecordsSheet.sizes.enumerated() {
       tierButtons[i].show(tier: book.tier(s), on: s == n)
     }
     sizeButtons.select(n)
-    let records = book.records(n)
+    kindsShown = CubeKind.kinds(for: n).count > 1
+    kindButtons.chips.forEach { $0.isHidden = !kindsShown }
+    kindButtons.select(CubeKind.allCases.firstIndex(of: kind) ?? 0)
+    let picture = kind == .picture
+    // 그림 기록은 「3-picture」 목록. 티어·최고 5판 평균·구간 막대·다음 판 목표는 두지 않는다(docs/55 4-1)
+    let records = book.records(n, kind: kind)
     let sum = NativeCore.summary(records)
     for (i, v) in [sum.best, sum.mean, sum.ao5, sum.ao12].enumerated() {
       NUI.set(summaryValues[i], RecordsSheet.summaryText(v), color: .white)
     }
+    summaryCount = RecordsSheet.summaryLabels(kind: kind).count
+    for i in summaryLabels.indices {
+      summaryLabels[i].isHidden = i >= summaryCount
+      summaryValues[i].isHidden = i >= summaryCount
+    }
     // 티어를 정한 5판(최고 5판 평균): 요약에 값과 번호, 기록 줄에 그 5판과 빠진 두 판
-    let best5 = book.bestFiveView(n)
+    let best5 = picture ? nil : book.bestFiveView(n)
     NUI.set(summaryValues[4], RecordsSheet.best5Text(best5), color: .white)
-    if let b = book.band(n) {
+    if !picture, let b = book.band(n) {
       band.show(b.band, ms: b.ms)
       band.isHidden = false
     } else {
       band.isHidden = true
     }
-    let goal = book.nextSolve(n)
+    let goal = picture ? nil : book.nextSolve(n)
     goalLine.isHidden = goal == nil
     goalLine.attributedStringValue = NUI.attributed(
       goal.map(TierProgress.nextSolveText) ?? "", size: 12, color: .white, lineHeight: 16)
@@ -269,12 +299,16 @@ final class RecordsRootView: FlippedView {
     title.frame = NSRect(x: 8, y: y, width: NUI.width(title), height: 20)
     sizeButtons.layoutFlow(x: title.frame.maxX + 4, y: y + 2, height: 16, gap: 2)
     y += 20 + 6
+    if kindsShown {
+      kindButtons.layoutFlow(x: 8, y: y, height: 16, gap: 2)
+      y += 16 + 6
+    }
     let half = (inner - 12 - 8) / 2
     for i in 0..<summaryLabels.count {
       summaryLabels[i].frame = NSRect(x: 6, y: 6 + CGFloat(i) * 16, width: half, height: 16)
       summaryValues[i].frame = NSRect(x: 6 + half + 8, y: 6 + CGFloat(i) * 16, width: half, height: 16)
     }
-    let sh = 12 + CGFloat(summaryLabels.count) * 16
+    let sh = 12 + CGFloat(summaryCount) * 16
     summary.frame = NSRect(x: 8, y: y, width: inner, height: sh)
     y += sh + 6
 
@@ -698,6 +732,8 @@ final class ReplayBoxView: FlippedView {
     cube.reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     cube.setColors(settings.colors, masked: settings.hiddenColor)
     cube.setMoveMs(settings.moveMs)
+    // 그림 큐브 판은 센터 블럭 화살표도(docs/47 16-64)
+    cube.setPicture((record["kind"] as? String) == CubeKind.picture.rawValue)
     if settings.stickerless {
       cube.stickerless = true
       cube.rebuild()
@@ -776,6 +812,7 @@ final class ReplayBoxView: FlippedView {
     let c = CACubeView(frame: cube.frame, n: n)
     c.setColors(colors, masked: cube.maskedColor)
     if cube.stickerless { c.stickerless = true }
+    c.setPicture(cube.picture)
     c.buildForShot()
     c.showJump(solved: true)
     _ = scrambleText.withCString { cubie_game_show_push(c.game, $0, 0) }

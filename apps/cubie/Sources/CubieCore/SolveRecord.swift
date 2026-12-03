@@ -9,14 +9,17 @@ public enum SolveRecord {
   /// - `inputs`: 이번 판 입력 방식(처음 쓴 차례, 되돌리기는 세지 않음). 비면 칸을 두지 않는다
   /// - `origins`: 이번 판 키 출처들. 가장 나쁜 것 하나를 `keyOrigin`에
   /// - `hints`: 이번 판에 본 힌트 수. 0이면 칸을 두지 않는다
+  /// - `kind`: 그림 큐브 판이면 `kind: "picture"`(사이트 `SolveRecord.kind`, 일반은 칸을 두지 않는다)
   /// - 혼자 맞추기(`mode: solo`)이고 Cubie는 살펴보기가 없다(`inspection: false`)
   public static func compose(
-    partial: [String: Any], n: Int, atMs: Int, inputs: [String], origins: Set<String>, hints: Int
+    partial: [String: Any], n: Int, atMs: Int, inputs: [String], origins: Set<String>, hints: Int,
+    kind: CubeKind = .normal
   ) -> [String: Any] {
     var r = partial
     r["at"] = atMs
     r["n"] = n
     r["mode"] = "solo"
+    if kind == .picture { r["kind"] = kind.rawValue }
     r["inspection"] = false
     if !inputs.isEmpty { r["inputs"] = inputs }
     if let o = origins.max(by: { (originRank[$0] ?? 1) < (originRank[$1] ?? 1) }) { r["keyOrigin"] = o }
