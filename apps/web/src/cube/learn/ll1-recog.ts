@@ -342,7 +342,7 @@ export function formText(form: Pick<Ll1CornerForm, "same" | "opp">): string {
 /** 경우 하나를 알아보는 글(그림 방향에서) */
 export function unitText(look: Ll1OllLook, u: Ll1Unit): string {
   const form = look.forms[u.form] as Ll1CornerForm;
-  return `코너 꼴은 ${copula(`「${form.name}」`)}(${formText(form).replace(/\.$/, "")}). 기준과 같은 색인 엣지 블럭은 ${SIDE_WORD[u.same]}, 맞은편 색인 엣지 블럭은 ${SIDE_WORD[u.opp]}에 있어요.`;
+  return `코너 꼴은 ${copula(`「${form.name}」`)}. ${formText(form)} 기준과 같은 색인 엣지 블럭은 ${SIDE_WORD[u.same]}, 맞은편 색인 엣지 블럭은 ${SIDE_WORD[u.opp]}에 있어요.`;
 }
 
 /** 그 경우를 그림 방향으로 쥔 줄 */
