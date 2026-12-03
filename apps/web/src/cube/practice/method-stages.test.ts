@@ -43,7 +43,59 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
       ["pt-223", "2×2×3", 26],
       ["pt-eo", "엣지 방향", 3],
       ["pt-f2l", "F2L 마무리", 16],
+      // 코너 먼저: 첫 층 코너 6 · 위 코너 자리 3 · 위 코너 방향 2 / 흰 엣지 4 · 노란 엣지 3 · 가운데 층 자리 5 · 뒤집기 3
+      ["cf-corners", "코너 여덟", 11],
+      ["cf-edges", "엣지 열둘", 15],
     ]);
+  });
+
+  it("코너 먼저는 강의 경우 표를 차례대로 잇고, 표마다 그 쥔 모습으로 상황을 만들며 통과 모양도 표마다 다르다", () => {
+    const cf = stage("cf-corners");
+    expect([...new Set(cf.cases.map((c) => c.group))]).toEqual([
+      BEGINNER_CASE_SHEETS["beginner-cf-corners"].title,
+      BEGINNER_CASE_SHEETS["beginner-cf-place"].title,
+      BEGINNER_CASE_SHEETS["beginner-cf-twist"].title,
+    ]);
+    expect(cf.cases.map((c) => c.name)).toEqual([
+      ...BEGINNER_CASE_SHEETS["beginner-cf-corners"].cases.map(
+        (c) => c.caption,
+      ),
+      ...BEGINNER_CASE_SHEETS["beginner-cf-place"].cases
+        .filter((c) => c.id !== "align")
+        .map((c) => c.caption),
+      ...BEGINNER_CASE_SHEETS["beginner-cf-twist"].cases
+        .filter((c) => c.id !== "align")
+        .map((c) => c.caption),
+    ]);
+    const edges = stage("cf-edges");
+    // 흰 엣지는 흰 면 위, 노란 엣지는 z2(노란 면 위), 가운데 층은 z′(흰 면 왼쪽)로 쥔 모습에서 시작한다
+    const grip = (setup = "") => {
+      const first = setup.split(" ")[0] ?? "";
+      return /^[xyz]/.test(first) ? first : "";
+    };
+    expect(
+      edges.cases.map((c) => [c.id, grip(c.setup), edges.goal(c)]),
+    ).toEqual([
+      ["cf-edges-front", "", "cf-white-edges"],
+      ["cf-edges-back", "", "cf-white-edges"],
+      ["cf-edges-down", "", "cf-white-edges"],
+      ["cf-edges-top", "", "cf-white-edges"],
+      ["cf-edges-front-left", "z2", "cf-yellow-edges"],
+      ["cf-edges-back-left", "z2", "cf-yellow-edges"],
+      ["cf-edges-top-2", "z2", "cf-yellow-edges"],
+      ["cf-edges-centers", "z'", "solved"],
+      ["cf-edges-cycle", "z'", "solved"],
+      ["cf-edges-cycle-back", "z'", "solved"],
+      ["cf-edges-swap", "z'", "solved"],
+      ["cf-edges-cross", "z'", "solved"],
+      ["cf-edges-pair", "z'", "solved"],
+      ["cf-edges-diagonal", "z'", "solved"],
+      ["cf-edges-pair-2", "z'", "solved"],
+    ]);
+    // 공식은 강의 정해진 길 그대로(노란 엣지 앞-왼쪽 = R' E' R2 E' R' 한 번)
+    expect(
+      edges.cases.find((c) => c.id === "cf-edges-front-left")?.algs,
+    ).toEqual(["R' E' R2 E' R'"]);
   });
 
   it("상황 이름은 강 경우 표의 그림 글 그대로다", () => {
@@ -83,7 +135,7 @@ describe("Cubie 공식 연습: 3×3 다른 해법 단계", () => {
           }
     expect(fails).toEqual([]);
     // 상황마다 공식 하나, 흰 면 아래로 쥔 단계는 윗면 돌리기 넷
-    expect(checked).toBe(159 + (15 + 2 + 27 + 26 + 3 + 16) * 4);
+    expect(checked).toBe(159 + 11 + 15 + (15 + 2 + 27 + 26 + 3 + 16) * 4);
   });
 
   it("시작 모양에는 아직 통과 모양이 이뤄져 있지 않다", () => {

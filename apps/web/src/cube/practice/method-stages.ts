@@ -10,6 +10,11 @@ import {
   BEGINNER_CASE_SHEETS,
   type BeginnerCaseSheet,
 } from "../learn/beginner-cases";
+import {
+  type CornersFirstStageId,
+  runCornersFirstStage,
+  stepMovesCf,
+} from "../learn/corners-first-path";
 import { goalMet } from "../learn/judge";
 import {
   CMLL_H,
@@ -52,11 +57,25 @@ export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
   "one-alg": "공식 하나로 맞추기",
   roux: "루",
   petrus: "페트루스",
+  "corners-first": "코너 먼저",
 };
 
 type SheetId = keyof typeof BEGINNER_CASE_SHEETS;
 /** 경우 표에서 연습 단계가 읽는 것 */
 type CaseTable = Pick<BeginnerCaseSheet, "title" | "mask" | "cases">;
+
+/**
+ * 쥔 방향이 표마다 다른 단계의 표 하나(코너 먼저: 한 지도 걸음 안에서 큐브를 뒤집어 가며 표를 잇는다). 단계 쥐기는
+ * 「」(흰 면 위)이고, 그 표의 쥐기 수(맞춘 큐브에서 친 큐브 돌리기)는 상황 만들기에 그대로 남긴다. 그래서 상황이 그
+ * 표의 쥔 모습으로 나온다. 통과 모양과 공식도 표마다 다르다
+ */
+interface HeldSheet {
+  sheet: SheetId;
+  grip: "" | "z2" | "z'";
+  goal: GoalName;
+  solve: (s: PuzzleState) => string;
+  skip?: readonly string[];
+}
 
 interface SheetSpec {
   id: string;
@@ -67,21 +86,27 @@ interface SheetSpec {
    * 경우 표(여럿이면 차례대로 잇고, 표마다 모양 묶음으로 가른다). 경우 표가 없는 단계는 강 쪽이 보여 주는 상황으로
    * 같은 꼴의 표를 직접 둔다
    */
-  sheets: readonly (SheetId | CaseTable)[];
+  sheets: readonly (SheetId | CaseTable | HeldSheet)[];
   hold: "" | "z2";
-  goal: GoalName;
+  /** 통과 모양(표마다 다르면 `HeldSheet`에) */
+  goal?: GoalName;
   /** 그 시작 모양에서 강의 정해진 길이 내는 수(정해진 길이 없는 강은 상황마다 강의 모범 답) */
-  solve: (s: PuzzleState, caseId: string) => string;
+  solve?: (s: PuzzleState, caseId: string) => string;
   /** 표에 있어도 연습 상황이 아닌 경우: 윗면만 돌리면 끝나는 그림(시작이 이미 통과 모양). 「끝」 그림은 늘 뺀다 */
   skip?: readonly string[];
 }
 
 const join = (xs: string[]) => xs.filter(Boolean).join(" ");
 
+const isHeld = (s: SheetId | CaseTable | HeldSheet): s is HeldSheet =>
+  typeof s === "object" && "grip" in s;
+
 /** 표 그림을 만드는 수에서 단계의 쥐기를 뗀다(표는 맞춘 큐브에서 쥐기까지 친 수다) */
-function setupOf(spec: SheetSpec, alg: string): string {
+function setupOf(spec: SheetSpec, alg: string, grip?: string): string {
   const words = alg.split(/\s+/).filter(Boolean);
   if (!spec.hold) {
+    // 표마다 쥐는 단계: 그 표의 쥐기로 시작하면 그대로 둔다(상황이 그 쥔 모습으로 나온다)
+    if (grip && words[0] === grip) return words.join(" ");
     if (/^[xyz]/.test(words[0] ?? ""))
       throw new Error(`${spec.id}: 쥐기 없는 단계인데 큐브 돌리기로 시작함`);
     return words.join(" ");
@@ -93,37 +118,59 @@ function setupOf(spec: SheetSpec, alg: string): string {
 }
 
 function sheetStage(spec: SheetSpec): AnyStage {
-  const sheets: CaseTable[] = spec.sheets.map((s) =>
-    typeof s === "string" ? BEGINNER_CASE_SHEETS[s] : s,
-  );
-  const masks = [...new Set(sheets.map((s) => s.mask ?? "all"))];
+  const parts = spec.sheets.map((s) => {
+    if (isHeld(s)) {
+      if (spec.hold)
+        throw new Error(`${spec.id}: 표마다 쥐는 단계는 단계 쥐기가 없다`);
+      return {
+        table: BEGINNER_CASE_SHEETS[s.sheet] as CaseTable,
+        grip: s.grip,
+        goal: s.goal,
+        solve: s.solve,
+        skip: s.skip ?? [],
+      };
+    }
+    const { goal, solve } = spec;
+    if (!goal || !solve) throw new Error(`${spec.id}: 통과 모양·공식이 없음`);
+    return {
+      table: typeof s === "string" ? BEGINNER_CASE_SHEETS[s] : s,
+      grip: undefined,
+      goal,
+      solve,
+      skip: spec.skip ?? [],
+    };
+  });
+  const masks = [...new Set(parts.map((p) => p.table.mask ?? "all"))];
   if (masks.length !== 1) throw new Error(`${spec.id}: 표마다 가리기가 다름`);
-  const skip = new Set(["done", ...(spec.skip ?? [])]);
   const seen = new Set<string>();
   const cases: DrillCase[] = [];
-  for (const sheet of sheets)
-    for (const c of sheet.cases) {
+  const goals = new Map<string, GoalName>();
+  for (const part of parts) {
+    const skip = new Set(["done", ...part.skip]);
+    for (const c of part.table.cases) {
       if (skip.has(c.id)) continue;
       // 같은 경우가 다른 모습으로 한 번 더 나오면(아랫면을 돌려 둔 그림) 뒤에 숫자를 붙여 가른다
       let id = `${spec.id}-${c.id}`;
       for (let k = 2; seen.has(id); k++) id = `${spec.id}-${c.id}-${k}`;
       seen.add(id);
-      const setup = setupOf(spec, c.alg);
+      const setup = setupOf(spec, c.alg, part.grip);
       const start = applyMoves(
         3,
         solvedCube(3),
         parseMoves(3, join([spec.hold, setup])),
       );
-      const alg = spec.solve(start, c.id);
+      const alg = part.solve(start, c.id);
       if (!alg) throw new Error(`${id}: 정해진 길이 수를 내지 않음`);
+      goals.set(id, part.goal);
       cases.push({
         id,
         name: c.caption,
-        ...(sheets.length > 1 ? { group: sheet.title } : {}),
+        ...(parts.length > 1 ? { group: part.table.title } : {}),
         algs: [alg],
         setup,
       });
     }
+  }
   return {
     id: spec.id,
     title: spec.title,
@@ -132,7 +179,7 @@ function sheetStage(spec: SheetSpec): AnyStage {
     mask: masks[0] as MaskName,
     // 흰 면 아래로 쥔 단계는 윗면을 돌려 둔 채 낸다(Cubie 상황 만들기와 같다)
     auf: spec.hold === "z2",
-    goal: () => spec.goal,
+    goal: (c) => goals.get(c.id) as GoalName,
     cases,
   };
 }
@@ -157,6 +204,20 @@ const petrusBlock =
 
 const petrusEo = (s: PuzzleState): string =>
   join(runPetrusEo(s).steps.map(stepMovesPetrusEo));
+
+/** 코너 먼저: 그 단계(들)를 정해진 길대로. 단계 앞 쥐기는 상황 만들기에 들어 있어 치지 않는다 */
+const cornersFirst =
+  (...stages: CornersFirstStageId[]) =>
+  (s: PuzzleState): string => {
+    const moves: string[] = [];
+    let state = s;
+    for (const id of stages) {
+      const run = runCornersFirstStage(id, state);
+      moves.push(...run.steps.map(stepMovesCf));
+      state = run.state;
+    }
+    return join(moves);
+  };
 
 /**
  * 루는 경우별 정해진 길이 없다(lessons-roux.ts). 단계마다 강이 보여 주는 상황(대표 경우 그림, 시연 섞기, 해 보기
@@ -512,6 +573,71 @@ const SPECS: SheetSpec[] = [
     hold: "z2",
     goal: "petrus-f2l",
     solve: petrusF2l,
+  },
+  // 코너 먼저(lessons-corners-first.ts, corners-first-path.ts): 지도 걸음이자 강인 「코너 여덟」·「엣지 열둘」마다 그 강
+  // 경우 표를 차례대로 잇는다. 한 강 안에서 큐브를 뒤집어 쥐니 표마다 쥔 모습·통과 모양이 다르다(흰 면 위 → z2 → …).
+  // 윗면만 돌리면 끝나는 그림(위 코너 자리·방향의 「윗면을 돌리면」, 흰 엣지의 「아래 층만 비켜 있음」)은 뺀다
+  {
+    id: "cf-corners",
+    title: "코너 여덟",
+    method: "corners-first",
+    sheets: [
+      {
+        sheet: "beginner-cf-corners",
+        grip: "",
+        goal: "cf-white-corners",
+        solve: cornersFirst("corners"),
+      },
+      {
+        sheet: "beginner-cf-place",
+        grip: "z2",
+        goal: "cf-corners-placed",
+        solve: cornersFirst("place"),
+        skip: ["align"],
+      },
+      {
+        sheet: "beginner-cf-twist",
+        grip: "z2",
+        goal: "cf-corners",
+        solve: cornersFirst("twist"),
+        skip: ["align"],
+      },
+    ],
+    hold: "",
+  },
+  {
+    id: "cf-edges",
+    title: "엣지 열둘",
+    method: "corners-first",
+    sheets: [
+      {
+        sheet: "beginner-cf-white",
+        grip: "",
+        goal: "cf-white-edges",
+        solve: cornersFirst("white"),
+        skip: ["align"],
+      },
+      {
+        sheet: "beginner-cf-yellow",
+        grip: "z2",
+        goal: "cf-yellow-edges",
+        solve: cornersFirst("yellow"),
+      },
+      // 가운데 층 자리 그림은 뒤집힌 엣지 블럭이 없어 자리를 맞추면 다 맞는다(뒤집기 단계는 할 일이 없다)
+      {
+        sheet: "beginner-cf-middle",
+        grip: "z'",
+        goal: "solved",
+        solve: cornersFirst("middle", "flip"),
+      },
+      {
+        sheet: "beginner-cf-flip",
+        grip: "z'",
+        goal: "solved",
+        solve: cornersFirst("flip"),
+      },
+    ],
+    hold: "",
   },
 ];
 

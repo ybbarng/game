@@ -16,7 +16,9 @@ import {
   caseFocus,
 } from "./beginner-cases";
 import { pathStage, runStage } from "./beginner-path";
+import { cornersFirstStage, nextCornersFirstStep } from "./corners-first-path";
 import { BEGINNER_333 } from "./lessons-333";
+import { CORNERS_FIRST_333 } from "./lessons-corners-first";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
 import { oneAlgStage, runOneAlgStage } from "./one-alg-path";
@@ -34,6 +36,8 @@ const stateOf = (alg: string) =>
 /** 그 단계 규칙이 이 상황에서 고르는 첫 경우(끝났으면 "done") */
 function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
   if (stage.path === "petrus") return nextPetrusF2l(s)?.caseId ?? "done";
+  if (stage.path === "corners-first")
+    return nextCornersFirstStep(stage.id, s)?.caseId ?? "done";
   if (stage.path === "petrus-block")
     return nextBlockPair(s, petrusBlockStage(stage.id).slot)?.caseId ?? "done";
   const r =
@@ -54,7 +58,9 @@ const casesOf = (stage: CaseSheetStage) =>
         ? petrusF2lStage(stage.id).cases
         : stage.path === "petrus-block"
           ? petrusBlockStage(stage.id).cases
-          : twistFirstStage(stage.id).cases;
+          : stage.path === "corners-first"
+            ? cornersFirstStage(stage.id).cases
+            : twistFirstStage(stage.id).cases;
 
 describe("단계마다 모든 경우 그림", () => {
   for (const [name, sheet] of Object.entries(BEGINNER_CASE_SHEETS)) {
@@ -117,11 +123,14 @@ describe("단계마다 모든 경우 그림", () => {
       "333-one-alg-ep": "beginner-oa-ep",
       "333-one-alg-twist": "beginner-oa-twist",
       "333-one-alg-place": "beginner-oa-place",
+      "333-cf-corners": "beginner-cf-corners-look",
+      "333-cf-edges": "beginner-cf-white",
     };
     const lessons = [
       ...BEGINNER_333.lessons,
       ...TWIST_FIRST_333.lessons,
       ...ONE_ALG_333.lessons,
+      ...CORNERS_FIRST_333.lessons,
     ];
     for (const [id, sheet] of Object.entries(want)) {
       const lesson = lessons.find((l) => l.id === id);

@@ -65,6 +65,16 @@ pub enum Goal {
     YauCenters,
     /// 야우: 센터 여섯 + 흰 십자 엣지 넷
     YauCross,
+    /// 코너 먼저 첫 층 코너: 흰 코너 넷(센터 색 기준, 엣지는 안 봄)
+    CfWhiteCorners,
+    /// 코너 먼저 위 코너 자리: 흰 코너 넷 + 맞은편 코너 넷이 제자리(방향은 안 봄)
+    CfCornersPlaced,
+    /// 코너 먼저 코너 여덟: 코너 여덟이 제자리·바른 방향(센터 색 기준)
+    CfCorners,
+    /// 코너 먼저 흰 엣지: 코너 여덟 + 흰 면 엣지 넷(가운데 층이 센터를 옮겨 큐브 전체 방향 24가지로 본다)
+    CfWhiteEdges,
+    /// 코너 먼저 노란 엣지: 코너 여덟 + 흰·노란 면 엣지 여덟(방향 24가지)
+    CfYellowEdges,
 }
 
 impl Goal {
@@ -98,6 +108,11 @@ impl Goal {
             "yau-cross3" => Goal::YauCross3,
             "yau-centers" => Goal::YauCenters,
             "yau-cross" => Goal::YauCross,
+            "cf-white-corners" => Goal::CfWhiteCorners,
+            "cf-corners-placed" => Goal::CfCornersPlaced,
+            "cf-corners" => Goal::CfCorners,
+            "cf-white-edges" => Goal::CfWhiteEdges,
+            "cf-yellow-edges" => Goal::CfYellowEdges,
             _ => return None,
         })
     }
@@ -357,6 +372,65 @@ fn center_frame(n: usize, colors: &[u8]) -> [u8; 6] {
     std::array::from_fn(|f| colors[f * nn + mid])
 }
 
+/// 닿은 면 조건에 맞는 코너 조각
+fn corner_slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
+    let topo = cube_topology(n);
+    slab(n, pred)
+        .into_iter()
+        .filter(|&p| topo.pieces[p].kind == PieceKind::Corner)
+        .collect()
+}
+
+/// 코너 먼저 「코너 여덟」 걸음의 목표(사이트 `judge-methods.ts` `cornersFirstCorners`, 센터 색 기준, 엣지는 안 본다)
+fn corners_first_corners(n: usize, colors: &[u8], goal: Goal) -> bool {
+    let frame = center_frame(n, colors);
+    let v = View {
+        n,
+        colors,
+        frame,
+        top: U,
+    };
+    let white = frame.iter().position(|&c| c == WHITE).unwrap_or(0);
+    let yellow = frame.iter().position(|&c| c == YELLOW).unwrap_or(0);
+    let corners = |f: usize| corner_slab(n, |x| x.contains(&f));
+    if goal == Goal::CfCorners {
+        return all_ok(&v, &[corners(white), corners(yellow)].concat());
+    }
+    if !all_ok(&v, &corners(white)) {
+        return false;
+    }
+    goal == Goal::CfWhiteCorners || corners(yellow).iter().all(|&p| piece_placed(&v, p))
+}
+
+/// 코너 먼저 흰·노란 엣지 목표(사이트 `judge-methods.ts`): 가운데 층을 돌려 옆 센터가 비켜도 되게 센터가 아니라 큐브
+/// 전체 방향 24가지 가운데 하나에서 코너 여덟과 흰 면(노란 엣지면 노란 면도)에 닿은 엣지가 맞으면
+fn corners_first_edges(n: usize, colors: &[u8], goal: Goal) -> bool {
+    let all_corners = corner_slab(n, |_| true);
+    let topo = cube_topology(n);
+    let edges_on = |f: usize| -> Vec<usize> {
+        slab(n, |x| x.contains(&f))
+            .into_iter()
+            .filter(|&p| topo.pieces[p].kind == PieceKind::Edge)
+            .collect()
+    };
+    all_frames(n).into_iter().any(|frame| {
+        let v = View {
+            n,
+            colors,
+            frame,
+            top: U,
+        };
+        if !all_ok(&v, &all_corners) {
+            return false;
+        }
+        let mut faces = vec![frame.iter().position(|&c| c == WHITE).unwrap_or(0)];
+        if goal == Goal::CfYellowEdges {
+            faces.push(frame.iter().position(|&c| c == YELLOW).unwrap_or(0));
+        }
+        faces.iter().all(|&f| all_ok(&v, &edges_on(f)))
+    })
+}
+
 /// 조각의 스티커 가운데 `want` 색인 첫 스티커가 `faces` 가운데 한 면에 있나(그런 스티커가 없으면 `None`)
 fn sticker_on(n: usize, colors: &[u8], piece: usize, want: &[u8], faces: &[usize]) -> Option<bool> {
     let topo = cube_topology(n);
@@ -462,7 +536,12 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         | Goal::LseUlur
         | Goal::YauCross3
         | Goal::YauCenters
-        | Goal::YauCross => {
+        | Goal::YauCross
+        | Goal::CfWhiteCorners
+        | Goal::CfCornersPlaced
+        | Goal::CfCorners
+        | Goal::CfWhiteEdges
+        | Goal::CfYellowEdges => {
             unreachable!()
         }
         Goal::Cross => all_ok(v, &g.cross),
@@ -543,6 +622,10 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         }
         Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal),
         Goal::YauCross3 | Goal::YauCenters | Goal::YauCross => return yau_goal(n, &colors, goal),
+        Goal::CfWhiteCorners | Goal::CfCornersPlaced | Goal::CfCorners => {
+            return corners_first_corners(n, &colors, goal)
+        }
+        Goal::CfWhiteEdges | Goal::CfYellowEdges => return corners_first_edges(n, &colors, goal),
         _ => {}
     }
     frames_of(n, &colors).into_iter().any(|frame| {

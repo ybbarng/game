@@ -42,6 +42,7 @@ export const CORE_MASKS: readonly MaskName[] = [
   "none",
   "centers",
   "corners",
+  "corners-centers",
   "first-layer",
   "cross",
   "f2l",

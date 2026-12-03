@@ -272,6 +272,21 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     { term: "거울(쓰지 않음)", use: /거울(?! 판)/, define: /$^/ },
     { term: "퍼뮤(쓰지 않음)", use: /퍼뮤|수네|헤드라이트/, define: /$^/ },
   ],
+  // 코너 먼저(docs/47 16-59): 가운데 층 돌리기 M·E와 「빈자리」를 먼저 알리고 쓴다. 전문 이름(키홀)은 쓰지 않는다
+  "333-corners-first": [
+    ...NOTATION,
+    {
+      term: "E",
+      use: /(^|[^A-Za-z])E['2]?(?![A-Za-z])/m,
+      define: /E는 U와 D 사이 가운데 층/,
+    },
+    {
+      term: "빈자리",
+      use: /빈자리/,
+      define: /않은 자리를 「빈자리」라고 부를게요/,
+    },
+    { term: "키홀(쓰지 않음)", use: /키홀/, define: /$^/ },
+  ],
   "333-2look": [...NOTATION, ...CFOP_TERMS],
   cfop: [...NOTATION, ...CFOP_TERMS],
   roux: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],

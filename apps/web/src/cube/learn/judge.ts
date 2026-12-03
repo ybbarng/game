@@ -440,6 +440,11 @@ export function maskFor(
     }
     case "corners":
       return maskFromPieces(n, piecesOfKind(n, "corner"));
+    case "corners-centers":
+      return maskFromPieces(n, [
+        ...piecesOfKind(n, "corner"),
+        ...cubeGroups(n, U).centers,
+      ]);
     case "piece:UFR":
     case "piece:UF": {
       const p = pieceByName(n, name.slice(PIECE_PREFIX.length));
@@ -614,6 +619,10 @@ const RULE_SIZE: Record<ScrambleRule, CubeSize> = {
   "4x4-yau-cross3": 4,
   "4x4-yau-centers": 4,
   "4x4-yau-cross": 4,
+  "cf-white-corners-solved": 3,
+  "cf-corners-solved": 3,
+  "cf-white-edges-solved": 3,
+  "cf-ud-solved": 3,
 };
 
 export function ruleSize(rule: ScrambleRule): CubeSize {
@@ -789,6 +798,10 @@ const RULE_NEXT: Record<ScrambleRule, GoalName> = {
   "4x4-yau-cross3": "yau-centers",
   "4x4-yau-centers": "yau-cross",
   "4x4-yau-cross": "edges-paired",
+  "cf-white-corners-solved": "cf-corners-placed",
+  "cf-corners-solved": "cf-white-edges",
+  "cf-white-edges-solved": "cf-yellow-edges",
+  "cf-ud-solved": "solved",
 };
 
 /** 스스로 섞기 규칙으로 상황을 만든다. 같은 씨앗이면 같은 상황이다 */
@@ -958,6 +971,46 @@ function ruleOnce(rule: ScrambleRule, rng: RngState): PuzzleState {
           ...whiteLines(n, 4),
         ]),
       );
+    // 코너 먼저(docs/47 16-59): 맞춘 상태(흰 면 위)의 코너 블럭은 닿은 면이 셋, 엣지 블럭은 둘
+    case "cf-white-corners-solved":
+      return z2(
+        keepRandom(
+          n,
+          rng,
+          piecesWhere(n, (f) => f.length === 3 && f.includes(U)),
+        ),
+      );
+    case "cf-corners-solved":
+      return keepRandom(
+        n,
+        rng,
+        piecesWhere(n, (f) => f.length === 3),
+      );
+    case "cf-white-edges-solved":
+      return z2(
+        keepRandom(
+          n,
+          rng,
+          piecesWhere(
+            n,
+            (f) => f.length === 3 || (f.length === 2 && f.includes(U)),
+          ),
+        ),
+      );
+    case "cf-ud-solved": {
+      // 가운데 층 엣지 넷만 섞고, 강에서처럼 가운데 층을 돌려 센터도 비켜 둔 뒤 가운데 층을 세로로 쥔다(노란 면 위 → z)
+      const ud = keepRandom(
+        n,
+        rng,
+        piecesWhere(
+          n,
+          (f) =>
+            f.length === 3 ||
+            (f.length === 2 && (f.includes(U) || f.includes(FACE_D))),
+        ),
+      );
+      return held(n, ud, `${pick(rng, ["", "E", "E'", "E2"])} z2 z`);
+    }
     case "5x5-two-edges-left": {
       const pairAlg =
         EDGES_5X5.find((c) => c.id === "edges-5x5-pair")?.algs[0] ?? "";
