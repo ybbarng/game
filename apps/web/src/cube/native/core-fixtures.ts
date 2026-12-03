@@ -41,6 +41,7 @@ import { ALG_SETS } from "../learn/alg-sets";
 import { goalMet } from "../learn/judge";
 import type { AlgCase, AlgSet } from "../learn/types";
 import { pickHint } from "../mini/hint-pick";
+import { pictureUp } from "../picture/geometry";
 import {
   formatReplay,
   formatSplits,
@@ -194,11 +195,28 @@ export function buildPicture(): string {
       picture: isSolved(3, s, { orientCenters: true }),
     };
   });
+  // 무늬의 위(세계 방향): 면 여섯 × 스티커 방향 넷(`picture/geometry.ts` `pictureUp`, Cubie 큐브 창이 같은 방향으로 그린다)
+  const normals = [
+    ["+x", [1, 0, 0]],
+    ["-x", [-1, 0, 0]],
+    ["+y", [0, 1, 0]],
+    ["-y", [0, -1, 0]],
+    ["+z", [0, 0, 1]],
+    ["-z", [0, 0, -1]],
+  ] as const;
+  const ups = normals.flatMap(([name, normal]) =>
+    [0, 1, 2, 3].map((twist) => ({
+      kind: "up",
+      normal,
+      twist,
+      up: pictureUp(name, twist),
+    })),
+  );
   return fixtureJson(
     {
-      what: "그림 큐브: 가운데 방향 → 공식, 씨앗 → 섞기 글, 그림 판정(packages/cube-scramble picture.ts)",
+      what: "그림 큐브: 가운데 방향 → 공식, 씨앗 → 섞기 글, 그림 판정(packages/cube-scramble picture.ts), 무늬의 위(picture/geometry.ts)",
     },
-    [...centers, ...scrambles, ...judges],
+    [...centers, ...scrambles, ...judges, ...ups],
   );
 }
 

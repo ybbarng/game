@@ -19,6 +19,11 @@ public enum RecordsSheet {
   public static let summaryLabels = ["최고", "평균", TierProgress.recent5, TierProgress.recent12, TierProgress.best5]
 
   /// 요약 「최고 5판 평균」 값(「2:35.09 · 7~11번」, 없으면 「-」)
+  /// 요약 줄 이름. 그림 큐브 기록은 티어를 정하는 「최고 5판 평균」을 두지 않는다(docs/55 4-1, 사이트 미니 기록 칸과 같다)
+  public static func summaryLabels(kind: CubeKind) -> [String] {
+    kind == .picture ? summaryLabels.filter { $0 != TierProgress.best5 } : summaryLabels
+  }
+
   public static func best5Text(_ v: TierProgress.View?) -> String {
     v.map { "\(MiniBook.formatMs($0.ms)) · \(TierProgress.rangeText($0))" } ?? "-"
   }

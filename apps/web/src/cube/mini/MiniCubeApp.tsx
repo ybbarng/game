@@ -47,6 +47,9 @@ import {
 } from "../input";
 import { keysForMove } from "../keys/move-keys";
 import { maskFor } from "../learn/judge";
+import { pictureMarkFor } from "../picture/current-mark";
+import { type CubeKind, KIND_LABELS, kindFor, kindsFor } from "../picture/kind";
+import type { PictureMark } from "../picture/mark";
 import { DrillSession } from "../practice/drill";
 import { PLACE_STAGES, placeCase } from "../practice/place";
 import { PRACTICE_N } from "../practice/problem";
@@ -90,6 +93,7 @@ import {
 import { MIRROR_FADE_MS } from "../view/mirror";
 import {
   heroSolveInWorker,
+  pictureScrambleInWorker,
   releaseCubeWorkers,
   scrambleInWorker,
   warmUpScramble,
@@ -213,6 +217,13 @@ function randomSeed(): number {
 
 const eventFor = (n: number) => `${n}${n}${n}` as ScrambleEvent;
 
+/** 장면에 그림 큐브 무늬를 건다(three.js 장면만 그린다. CSS 3D 장면은 `setPicture`가 없어 그대로) */
+function setScenePicture(view: CubeScene, mark: PictureMark | null): void {
+  (view as Partial<{ setPicture(m: PictureMark | null): void }>).setPicture?.(
+    mark,
+  );
+}
+
 /**
  * `?view=records`면 기록만 보인다(앱이 따로 여는 기록 창, 떠 있는 창은 아주 작을 수 있어서). `?view=keys`는 단축키 창,
  * `?view=keys&panel=1`은 큐브 옆 단축키 표. 아니면 큐브.
@@ -265,12 +276,24 @@ function RecordsPage() {
       window.removeEventListener("storage", reload);
     };
   }, [n]);
+  const [kind, setKind] = useState<CubeKind>("normal");
   return (
     <main className="fixed inset-0 flex flex-col bg-neutral-950 text-white">
-      <MiniTiers version={records} n={n} onSize={setN} />
+      <MiniTiers
+        version={records}
+        n={n}
+        onSize={setN}
+        picture={kind === "picture"}
+      />
       <div className="relative flex-1">
         {/* 앱(Cubie)이 여는 기록 창이라 다시 보기도 마우스 둘러보기 없이 */}
-        <RecordsPanel n={n} records={records} onSize={setN} orbit={false} />
+        <RecordsPanel
+          n={n}
+          records={records}
+          onSize={setN}
+          onKind={setKind}
+          orbit={false}
+        />
       </div>
     </main>
   );
@@ -307,10 +330,13 @@ function MiniTiers({
   version,
   n,
   onSize,
+  picture = false,
 }: {
   version: unknown;
   n: number;
   onSize: (n: number) => void;
+  /** 기록 칸이 그림 기록을 보는 중: 고른 크기의 구간 막대·다음 판 목표를 두지 않는다(docs/55 4-1) */
+  picture?: boolean;
 }) {
   const [tiers, setTiers] = useState<(MyTier | null)[]>([]);
   const [goal, setGoal] = useState<NextSolve | null>(null);
@@ -379,12 +405,13 @@ function MiniTiers({
           );
         })}
       </ul>
-      {(() => {
-        // 고른 크기의 구간 안 자리(docs/47 14-9). 5판 평균이 없으면 없다(칸의 「5판 뒤에」)
-        const t = tiers[(MINI_SIZES as readonly number[]).indexOf(n)] ?? null;
-        return t ? <TierBandBar n={n} ms={t.ao5} className="mt-1" /> : null;
-      })()}
-      {goal && (
+      {!picture &&
+        (() => {
+          // 고른 크기의 구간 안 자리(docs/47 14-9). 5판 평균이 없으면 없다(칸의 「5판 뒤에」)
+          const t = tiers[(MINI_SIZES as readonly number[]).indexOf(n)] ?? null;
+          return t ? <TierBandBar n={n} ms={t.ao5} className="mt-1" /> : null;
+        })()}
+      {!picture && goal && (
         <p data-mini-next-solve={goal.kind} className="break-keep">
           <NoBreakTimes text={nextSolveText(goal)} />
         </p>
@@ -595,6 +622,8 @@ function MiniCube() {
    */
   const [placeN, setPlaceN] = useState<number | null>(null);
   const n = placeN ?? prefs?.n ?? 3;
+  /** 큐브 종류(docs/47 16-64): 기억한 종류를 지금 크기로 거른 것(그림은 3×3만, Cubie 큐브 창과 같다) */
+  const kind: CubeKind = kindFor(n, prefs?.kind ?? "normal");
   const setPrefs = useCallback((next: MiniPrefs) => {
     setPrefsState(next);
     saveMiniPrefs(next);
@@ -607,6 +636,17 @@ function MiniCube() {
       // 지금 크기를 다시 골라 세션이 그대로면 놓은 상황만 끝낸다(맞춘 큐브, 앱의 크기 고르기처럼 새 판)
       if (placedRef.current && sessionRef.current.n === size)
         resetCubeRef.current();
+    },
+    [setPrefs],
+  );
+  /**
+   * 종류 고르기(구석 메뉴·앱 메시지 `kind`, Cubie 메뉴 「큐브 종류」와 같다): 기억하고 그 종류의 새 판(맞추던 판은 버린다).
+   * 놓은 상황은 끝나고 사용자 크기로 돌아간다
+   */
+  const pickKind = useCallback(
+    (base: MiniPrefs, k: CubeKind) => {
+      setPlaceN(null);
+      setPrefs({ ...base, kind: k });
     },
     [setPrefs],
   );
@@ -694,6 +734,7 @@ function MiniCube() {
         n,
         mode: "solo",
         inspection: false,
+        picture: kind === "picture",
         clock,
         onChange: bump,
         onCue: (cue) => {
@@ -704,7 +745,9 @@ function MiniCube() {
           const origin = keyOriginOf(originsRef.current);
           // 다 맞춘 판이면 짧은 축하(이 판 전의 최고보다 빠르면 금색 숫자)
           if (r.ms !== null) {
-            const before = summarize(loadMiniRecords(r.n)).best;
+            const before = summarize(
+              loadMiniRecords(r.n, undefined, r.kind ?? "normal"),
+            ).best;
             const ms = r.ms + r.penalty;
             setCheer({
               id: r.at,
@@ -725,10 +768,11 @@ function MiniCube() {
               : {}),
           });
           hintGateRef.current.hide();
-          setRecords(list);
+          // 기록 창은 일반 기록만 보인다(그림 기록은 「3-picture」 목록에 따로, Cubie 기록 창과 같다)
+          if (r.kind !== "picture") setRecords(list);
         },
       }),
-    `${n}`,
+    `${n}-${kind}`,
   );
   session.inspection = false;
   const sessionRef = useRef(session);
@@ -790,9 +834,14 @@ function MiniCube() {
       if (v.n !== n) return;
       v.setStickers(stickersFromState(n, sessionRef.current.state, null));
     }
+    // 그림 큐브 무늬(센터 블럭 화살표, 엔진 twist대로 돌림): 맞추는 판만. 공식 연습은 일반 큐브로 그린다.
+    // CSS 3D 장면(실험 주소 `?render=css`)은 무늬를 그리지 않는다(`setPicture`가 없다)
+    setScenePicture(v, p ? null : pictureMarkFor(kindRef.current));
     v.setMarks(null);
     v.setOptions({ moveMs: settingsRef.current.moveMs });
   }, [n]);
+  const kindRef = useRef(kind);
+  kindRef.current = kind;
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -1007,6 +1056,11 @@ function MiniCube() {
   );
   const repaintRef = useRef(repaint);
   repaintRef.current = repaint;
+  // 종류를 바꾸면 새 판(세션)이 생긴다: 장면을 그 판으로 다시 칠하고 무늬를 건다(크기와 달리 장면은 그대로)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 종류·세션이 바뀔 때만
+  useEffect(() => {
+    if (ready) repaintRef.current();
+  }, [kind, session, ready]);
   /** 진행기가 알린 일: 새 상황·맞춘 모양이면 장면을 통째 다시 칠하고, 통과면 소리. 보일 것이 바뀌었으니 다시 그린다 */
   const drainDrillRef = useRef(() => {
     const p = practiceRef.current;
@@ -1097,49 +1151,55 @@ function MiniCube() {
   const scrambleAfterPlace = useRef(false);
   const placeNRef = useRef(placeN);
   placeNRef.current = placeN;
-  const doScramble = useCallback(async () => {
-    // 상황을 놓느라 잠시 든 3×3이면 사용자 크기로 돌아가 그 큐브를 섞는다
-    if (placeNRef.current !== null) {
-      scrambleAfterPlace.current = true;
-      setPlaceN(null);
-      return;
-    }
-    if (preparing.current) return;
-    preparing.current = true;
-    showRef.current.cancel();
-    const id = ++scrambleId.current;
-    const s = sessionRef.current;
-    const seed = randomSeed();
-    try {
-      const made = await scrambleInWorker(eventFor(s.n), seed);
-      if (id !== scrambleId.current || s.disposed) return;
-      idle.reset();
-      const kind = resolveScrambleShow(
-        settingsRef.current.scrambleShow,
-        s.n,
-        reducedRef.current,
-      );
-      s.start(made.text, seed, undefined, { hold: kind !== "instant" });
-      setPlacedState(null);
-      hintGateRef.current.reset();
-      inputsRef.current = [];
-      originsRef.current = new Set();
-      repaintRef.current();
-      if (!practiceRef.current)
-        showScramble(showRef.current, {
-          kind,
-          n: s.n,
-          scramble: made.text,
-          scrambled: s.state,
-          getView: () => viewRef.current,
-          onDone: () => s.release(),
-        });
-    } catch {
-      // 섞기를 못 만들었다: 다음에 다시 누르면 된다
-    } finally {
-      if (id === scrambleId.current) preparing.current = false;
-    }
-  }, [idle]);
+  const doScramble = useCallback(
+    async (fixedSeed?: number) => {
+      // 상황을 놓느라 잠시 든 3×3이면 사용자 크기로 돌아가 그 큐브를 섞는다
+      if (placeNRef.current !== null) {
+        scrambleAfterPlace.current = true;
+        setPlaceN(null);
+        return;
+      }
+      if (preparing.current) return;
+      preparing.current = true;
+      showRef.current.cancel();
+      const id = ++scrambleId.current;
+      const s = sessionRef.current;
+      const seed = fixedSeed ?? randomSeed();
+      try {
+        // 그림 큐브는 같은 씨앗의 3×3 섞기 앞에 센터 방향 공식을 붙인 섞기(Cubie 코어 `scramble_picture_333`과 같다)
+        const made = s.picture
+          ? await pictureScrambleInWorker(seed)
+          : await scrambleInWorker(eventFor(s.n), seed);
+        if (id !== scrambleId.current || s.disposed) return;
+        idle.reset();
+        const kind = resolveScrambleShow(
+          settingsRef.current.scrambleShow,
+          s.n,
+          reducedRef.current,
+        );
+        s.start(made.text, seed, undefined, { hold: kind !== "instant" });
+        setPlacedState(null);
+        hintGateRef.current.reset();
+        inputsRef.current = [];
+        originsRef.current = new Set();
+        repaintRef.current();
+        if (!practiceRef.current)
+          showScramble(showRef.current, {
+            kind,
+            n: s.n,
+            scramble: made.text,
+            scrambled: s.state,
+            getView: () => viewRef.current,
+            onDone: () => s.release(),
+          });
+      } catch {
+        // 섞기를 못 만들었다: 다음에 다시 누르면 된다
+      } finally {
+        if (id === scrambleId.current) preparing.current = false;
+      }
+    },
+    [idle],
+  );
   useEffect(() => {
     if (prefs) warmUpScramble(eventFor(n));
     return () => {
@@ -1575,8 +1635,9 @@ function MiniCube() {
     recordsOpen,
     openRecords,
     pickSize,
+    pickKind,
   });
-  live.current = { prefs, n, recordsOpen, openRecords, pickSize };
+  live.current = { prefs, n, recordsOpen, openRecords, pickSize, pickKind };
   useEffect(
     () =>
       onAppMessage((msg: FromApp) => {
@@ -1594,7 +1655,13 @@ function MiniCube() {
           case "scramble":
             // 메뉴 「섞기」: 공식 연습 중이면 섞기 키처럼 다음 상황(Cubie 앱과 같다)
             if (practiceRef.current) nextDrillRef.current();
-            else void scrambleRef.current();
+            else void scrambleRef.current(msg.seed);
+            break;
+          case "kind":
+            if (c.prefs) {
+              stopPracticeRef.current();
+              c.pickKind(c.prefs, msg.kind);
+            }
             break;
           case "reset":
             resetCubeRef.current();
@@ -1709,6 +1776,7 @@ function MiniCube() {
       data-mini
       data-mini-build={MINI_BUILD}
       data-mini-n={n}
+      data-mini-kind={kind}
       data-mini-cube-n={cubeN}
       data-scramble-show={show.running ? "on" : undefined}
       data-mini-practice={practice?.stage.id}
@@ -1915,6 +1983,12 @@ function MiniCube() {
             stopPractice();
             pickSize(prefs, size);
           }}
+          kind={kind}
+          onKind={(k) => {
+            if (!prefs) return;
+            stopPractice();
+            pickKind(prefs, k);
+          }}
           onRecords={() => {
             setMenuOpen(false);
             openRecords(true);
@@ -2000,6 +2074,8 @@ function BrowserMenu({
   onPlace,
   onMirror,
   onSize,
+  kind,
+  onKind,
   onRecords,
   onHint,
   practice,
@@ -2012,6 +2088,9 @@ function BrowserMenu({
   setOpen: (v: boolean) => void;
   n: number;
   mirror: boolean;
+  /** 지금 큐브 종류(그림은 3×3에서만, 크기 단추 아래 칩 둘) */
+  kind: CubeKind;
+  onKind: (kind: CubeKind) => void;
   onScramble: () => void;
   onReset: () => void;
   /** 놓은 상황(묶음 id·상황 id) */
@@ -2105,6 +2184,25 @@ function BrowserMenu({
               </button>
             ))}
           </div>
+          {kindsFor(n).length > 1 && (
+            <div className="grid grid-cols-2 gap-0.5" data-mini-kinds>
+              {kindsFor(n).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  data-mini-kind-option={k}
+                  aria-pressed={k === kind}
+                  onClick={() => onKind(k)}
+                  className={cn(
+                    "rounded px-1 py-0.5 text-xs",
+                    k === kind ? "bg-white/20" : "hover:bg-white/10",
+                  )}
+                >
+                  {KIND_LABELS[k]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -2145,28 +2243,48 @@ function RecordsPanel({
   onSize,
   onClose,
   orbit = true,
+  onKind,
 }: {
   n: number;
   records: readonly MiniRecord[];
   onSize: (n: number) => void;
+  /** 보이는 종류가 바뀌었다(기록 창 위 티어 칸이 구간 막대를 숨긴다) */
+  onKind?: (kind: CubeKind) => void;
   /** 없으면 닫기 단추가 없다(앱의 기록 창은 창을 닫는다) */
   onClose?: () => void;
   /** 다시 보기에서 마우스로 끌어 둘러보기(Cubie에서는 끈다) */
   orbit?: boolean;
 }) {
-  const sum = summarize(records);
+  /**
+   * 종류(docs/47 16-64): 3×3이면 크기 단추 아래 칩 둘. 그림을 고르면 「3-picture」 기록(최근 판·최고)을 보이고 최고 5판
+   * 평균(티어를 정하는 값)은 두지 않는다(docs/55 4-1). 처음에는 큐브 창이 기억한 종류로 연다. Cubie 기록 창과 같다
+   */
+  const [chosenKind, setKind] = useState<CubeKind>(
+    () => loadMiniPrefs().kind ?? "normal",
+  );
+  const kind = kindFor(n, chosenKind);
+  useEffect(() => onKind?.(kind), [kind, onKind]);
+  // 그림 기록은 부모가 들고 있지 않아 이 칸이 읽는다(부모가 기록을 다시 읽으면 함께)
+  const shown = useMemo(
+    () =>
+      kind === "picture" ? loadMiniRecords(n, undefined, "picture") : records,
+    [kind, n, records],
+  );
+  const sum = summarize(shown);
   // 티어를 정한 5판(최고 5판 평균): 요약에 값과 번호, 기록 줄에 그 5판과 빠진 두 판. 기록이 바뀌면 남겨 둔 최고 5판도 다시 읽는다
   const best5 = useMemo(
-    () => bestFiveView(records, loadMiniBestFive(n)),
-    [records, n],
+    () =>
+      kind === "picture" ? null : bestFiveView(records, loadMiniBestFive(n)),
+    [records, n, kind],
   );
   const [watching, setWatching] = useState<MiniRecord | null>(null);
-  // 크기를 바꾸면 보던 판을 닫는다
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 크기가 바뀔 때만
-  useEffect(() => setWatching(null), [n]);
+  // 크기·종류를 바꾸면 보던 판을 닫는다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 크기·종류가 바뀔 때만
+  useEffect(() => setWatching(null), [n, kind]);
   return (
     <section
       data-mini-records={n}
+      data-mini-records-kind={kind}
       className="absolute inset-0 z-20 flex flex-col gap-1.5 overflow-hidden bg-neutral-950/95 p-2 text-xs"
     >
       <div className="flex items-center gap-1">
@@ -2199,6 +2317,25 @@ function RecordsPanel({
           </button>
         )}
       </div>
+      {kindsFor(n).length > 1 && (
+        <div className="flex gap-0.5" data-mini-records-kinds>
+          {kindsFor(n).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === kind}
+              data-mini-records-kind-option={k}
+              onClick={() => setKind(k)}
+              className={cn(
+                "rounded px-1.5",
+                k === kind ? "bg-white/20" : "text-white/60 hover:bg-white/10",
+              )}
+            >
+              {KIND_LABELS[k]}
+            </button>
+          ))}
+        </div>
+      )}
       <dl
         data-mini-summary
         className="grid grid-cols-2 gap-x-2 rounded bg-white/5 p-1.5 tabular-nums"
@@ -2211,10 +2348,14 @@ function RecordsPanel({
         <dd>{formatMs(sum.ao5)}</dd>
         <dt className="text-white/60">{RECENT12_LABEL}</dt>
         <dd>{formatMs(sum.ao12)}</dd>
-        <dt className="text-amber-200/80">{BEST5_LABEL}</dt>
-        <dd data-mini-best5>
-          {best5 ? `${formatMs(best5.ms)} · ${rangeText(best5)}` : "-"}
-        </dd>
+        {kind === "normal" && (
+          <>
+            <dt className="text-amber-200/80">{BEST5_LABEL}</dt>
+            <dd data-mini-best5>
+              {best5 ? `${formatMs(best5.ms)} · ${rangeText(best5)}` : "-"}
+            </dd>
+          </>
+        )}
       </dl>
       {/* 다시 보는 동안은 큐브·거울이 남은 높이의 3/4, 기록 목록이 1/4(목록은 그 안에서 굴린다) */}
       {watching && (
@@ -2225,11 +2366,11 @@ function RecordsPanel({
           orbit={orbit}
         />
       )}
-      {records.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-white/60">아직 기록이 없어요.</p>
       ) : (
         <ol className="min-h-12 flex-1 overflow-y-auto tabular-nums">
-          {records.map((r) => {
+          {shown.map((r) => {
             const mark =
               r.no === undefined ? undefined : best5?.marks.get(r.no);
             const out = mark === "fast" || mark === "slow";
@@ -2406,6 +2547,8 @@ function ReplayBox({
         });
         // 장면이 늦게 떴으면 그동안 둔 수까지 반영한 상태에서
         view.setStickers(stickersFromState(n, stateRef.current, null));
+        // 그림 큐브 판은 센터 블럭 화살표도(docs/47 16-64)
+        view.setPicture(pictureMarkFor(record.kind ?? "normal"));
         viewRef.current = view;
         view.resize(canvas.clientWidth, canvas.clientHeight);
         setReady(true);
@@ -2417,7 +2560,7 @@ function ReplayBox({
       viewRef.current?.dispose();
       viewRef.current = null;
     };
-  }, [n, quality, orbit]);
+  }, [n, quality, orbit, record.kind]);
 
   useEffect(() => {
     viewRef.current?.setOptions({

@@ -88,6 +88,7 @@ final class NativeCubeWindow: FloatingWindow {
     state.practiceStages = Self.practiceMenu(n: n)
     state.placeSets = PlaceSetItem.list(from: NativeCore.string { cubie_place_menu($0, $1) })
     readSettings()
+    applyKind()
     install(cube)
     refreshProfile()
     NSWorkspace.shared.notificationCenter.addObserver(
@@ -183,6 +184,7 @@ final class NativeCubeWindow: FloatingWindow {
     hintGate.reset()
     hideHint()
     cube = CACubeView(frame: host.bounds, n: n)
+    applyKind()
     install(cube)
     state.n = n
     state.practiceStages = Self.practiceMenu(n: n)
@@ -190,6 +192,19 @@ final class NativeCubeWindow: FloatingWindow {
     syncPlaced()
     updateMirror()
     onState?()
+  }
+
+  /// 기억한 큐브 종류를 지금 크기에 맞춰 큐브에 넣는다(그림은 3×3에서만, 다른 크기는 일반으로 열고 기억은 그대로)
+  private func applyKind() {
+    state.kind = CubeKind.shown(n: cube.n, remembered: book.kind)
+    cube.setPicture(state.kind == .picture)
+  }
+
+  /// 종류를 고른다(메뉴): 기억하고 그 종류의 새 한 판을 보인다(맞추던 판은 버린다, 크기 고르기와 같다)
+  private func setKind(_ kind: CubeKind) {
+    guard CubeKind.kinds(for: cube.n).contains(kind) else { return }
+    book.saveKind(kind)
+    showSize(cube.n)
   }
 
   // MARK: 앱이 시키는 일
@@ -212,6 +227,8 @@ final class NativeCubeWindow: FloatingWindow {
       requestHint()
     case .size(let n):
       setSize(n)
+    case .kind(let k):
+      setKind(k)
     case .practice(let stage, let caseID):
       if let stage { startDrill(stage, caseID: caseID) } else { stopPractice() }
     case .followAlg(let i):
@@ -462,8 +479,8 @@ final class NativeCubeWindow: FloatingWindow {
     let n = cube.n
     let r = SolveRecord.compose(
       partial: partial, n: n, atMs: Int(Date().timeIntervalSince1970 * 1000), inputs: inputs, origins: origins,
-      hints: hintGate.used)
-    let before = book.best(n)
+      hints: hintGate.used, kind: state.kind)
+    let before = book.best(n, kind: state.kind)
     let ms = Timeable(record: r).result ?? 0
     book.add(r)
     hintGate.hide()

@@ -16,7 +16,8 @@ extension AppDelegate {
     let entries = MenuLayout.main(
       forWindow: forWindow, hotKeyOK: hotKeyOK,
       pendingUpdate: updater.pendingVersion != nil, updaterAvailable: updater.isAvailable,
-      practiceAvailable: !cube.state.practiceStages.isEmpty, placeAvailable: !cube.state.placeSets.isEmpty)
+      practiceAvailable: !cube.state.practiceStages.isEmpty, placeAvailable: !cube.state.placeSets.isEmpty,
+      kindAvailable: CubeKind.kinds(for: cube.state.n).count > 1)
     return menu(of: entries)
   }
 
@@ -115,6 +116,13 @@ extension AppDelegate {
         sizes.addItem(item("\(n)×\(n)", #selector(menuSize(_:)), tag: n, on: s.n == n))
       }
       return [submenu(title, sizes)]
+    case .cubeKind:
+      // 일반·그림(docs/55). 그림 큐브는 센터 블럭에 화살표를 그리고 센터 방향까지 맞춰야 다 맞는다
+      let kinds = NSMenu()
+      for (i, k) in CubeKind.kinds(for: s.n).enumerated() {
+        kinds.addItem(item(k.label, #selector(menuKind(_:)), tag: i, on: s.kind == k))
+      }
+      return [submenu(title, kinds)]
     case .records:
       return [item(title, #selector(menuRecords))]
     case .tiers:
@@ -222,6 +230,11 @@ extension AppDelegate {
     cube.saveFrame()
   }
   @objc func menuSize(_ sender: NSMenuItem) { cube.send(.size(sender.tag)) }
+  @objc func menuKind(_ sender: NSMenuItem) {
+    let kinds = CubeKind.kinds(for: cube.state.n)
+    guard kinds.indices.contains(sender.tag) else { return }
+    cube.send(.kind(kinds[sender.tag]))
+  }
   @objc func menuWindowSize(_ sender: NSMenuItem) { cube.setSide(CGFloat(sender.tag)) }
 
   @objc func menuRecords() { sheets.open(.records) }

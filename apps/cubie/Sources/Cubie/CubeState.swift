@@ -4,6 +4,8 @@ import CubieCore
 /// 큐브 화면이 앱에 알려 주는 값(메뉴 체크 표시·단축키 표)
 struct CubeState {
   var n = 3
+  /// 지금 큐브 창의 종류(그림은 3×3에서만, docs/55)
+  var kind = CubeKind.normal
   var mirror = true
   /// 지금 키 배치의 섞기 키(메뉴 「섞기」 옆에 보인다). 모르면 비어 있다
   var scrambleKey: MenuKey?
@@ -30,6 +32,8 @@ enum CubeCommand {
   case toggleMirror
   case hint
   case size(Int)
+  /// 큐브 종류 고르기(일반·그림): 기억하고 그 종류의 새 한 판
+  case kind(CubeKind)
   /// 반복 연습 열기(단계·상황, 상황이 빈 글이면 섞어서). 단계가 nil이면 끝내기
   case practice(stage: String?, caseID: String)
   /// 공식 목록 창에서 따라 칠 공식을 골랐다(고른 줄을 다시 고르면 끈다)
