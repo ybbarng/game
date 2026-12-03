@@ -198,12 +198,22 @@ export function spotChoices(g: ZbllGroup, quizId: string): string[] {
   const a = tranRule(zbllCase(quizId).held);
   const others = g.caseIds.filter((id) => id !== quizId);
   const rule = (id: string) => tranRule(zbllCase(id).held);
-  const near = [
+  const near = new Set([
     ...others.filter((id) => rule(id).same === a.same),
     ...others.filter((id) => rule(id).opp === a.opp),
-  ];
-  const picked = new Set([quizId, ...near.slice(0, 3)]);
+  ]);
+  const picked = new Set([quizId, ...[...near].slice(0, 3)]);
   return g.caseIds.filter((id) => picked.has(id));
+}
+
+/** 알아보는 쪽 문제의 경우: 넷째 경우부터 차례로 보아 헷갈리기 쉬운 보기 셋이 서는 첫 경우(H 모양 8가지 묶음은 셋이 안 서는 경우가 있다) */
+function spotQuizId(g: ZbllGroup): string {
+  const n = g.caseIds.length;
+  const from = Math.min(3, n - 1);
+  const order = [...g.caseIds.slice(from), ...g.caseIds.slice(0, from)];
+  return (
+    order.find((id) => spotChoices(g, id).length === 4) ?? (order[0] as string)
+  );
 }
 
 /** 알아보는 쪽: 기준 스티커와 경우마다 같은 색·맞은편 색 엣지 블럭 자리를 표로, 한 경우를 쥔 모양으로 보인 문제(보기 넷) */
@@ -283,7 +293,7 @@ function groupSteps(key: string): LessonStep[] {
         why: `「엣지 맞음」은 COLL 공식을 쳤을 때 엣지 블럭이 다 맞는 경우예요. 그래서 ${copula(zbllCase(none as string).name)}.`,
       },
     },
-    spotStep(g, g.caseIds[Math.min(3, n - 1)] as string),
+    spotStep(g, spotQuizId(g)),
     ...g.caseIds.flatMap(zbllCaseSteps),
     {
       kind: "try",
