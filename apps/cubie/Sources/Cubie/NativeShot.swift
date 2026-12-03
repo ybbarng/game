@@ -210,6 +210,8 @@ enum NativeShot {
           lines.append("\(k) \(show.steps[k].at)")
           ok =
             shoot("native-hero-\(i)", after: 1) { v in
+              // `CUBIE_NATIVE_SHOT_PICTURE=1`이면 그림 큐브 창의 홈 시연(센터 블럭 화살표, docs/47 16-64)
+              if ProcessInfo.processInfo.environment["CUBIE_NATIVE_SHOT_PICTURE"] == "1" { v.setPicture(true) }
               v.showJump(solved: true)
               for j in 0..<k { _ = show.steps[j].move.withCString { cubie_game_show_push(v.game, $0, 0) } }
               var t = CubieTurn()

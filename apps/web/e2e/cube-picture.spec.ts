@@ -52,9 +52,17 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("cube.kind.v1")))
       .toBe('{"v":1,"kind":"picture"}');
+    // 첫 화면 연출 큐브도 무늬를 그린다(3D가 없으면 무늬를 그린 큐브 그림이 대기 그림, docs/47 16-64)
+    const hero = page.locator("[data-cube-hero]");
+    await expect(hero).toHaveAttribute("data-hero-picture", "arrow");
+    await expect(
+      hero.locator('[data-hero-poster="svg"] svg[data-picture-mark="arrow"]'),
+    ).toBeVisible();
+    await expect(hero.locator('[data-hero-poster="image"]')).toHaveCount(0);
     await shot(page, "picture-home", info.project.name);
     await pickSize(page, "[data-cube-home-size]", 4);
     await expect(kind).toHaveCount(0);
+    await expect(hero).not.toHaveAttribute("data-hero-picture");
     await pickSize(page, "[data-cube-home-size]", 3);
     await expect(kind).toHaveAttribute("data-value", "picture");
   });
