@@ -3338,6 +3338,26 @@ HQ 결정: 상황 반복 연습(앱·사이트 미니)의 통과는 남은 차�
 - 코어에 옮긴 것: 통과 모양 다섯(`judge.rs`, 사이트 `judge-methods.ts`와 같은 판정), 가리기 `corners-centers`(`mask.rs`), 채우기(코너 여덟은 엣지 블럭을 안 보니 엣지만 옮기거나 뒤집는 공식: Ua 퍼뮤를 위·옆·아래 층으로 쥐어 넷, 가운데 층 뒤집기 공식. `drill.rs`·웹 `drill.ts`). 공통 자료 `practice.json`·`drill.json`·`mask.json`과 `practice_data.rs`를 다시 만들었다. 엣지 판정에서 노란 면을 빼면 코어 `tests/drill.rs`가, 위 코너 자리 판정을 틀리게 하면 코어 `every_drill_start_is_that_case`가 실패함을 봤다.
 - 메뉴 코드(앱 `MenuLayout.swift`, 미니 `MiniCubeApp.tsx`)는 건드리지 않았다(단계 자료만). 앱 메뉴에 새 단계가 보이려면 Cubie 새 판이 필요하다(고정 규칙 5절).
 
+### 16-64. 그림 큐브: Cubie 큐브 창·사이트 미니 화면 종류, 첫 화면 연출·홈 시연 무늬(2026-12-03, 브랜치 picture-cube-native)
+
+docs/55 7절 「남은 것」 가운데 큐브 창(웹·네이티브 함께, standing-rules 5절)과 첫 화면 연출. 16-62의 무늬·판정·기록 규칙을 큐브 창으로 옮긴 것이다.
+
+**큐브 창 종류(앱·미니 같다).** Cubie 메뉴 「큐브 크기」 바로 아래 하위 메뉴 「큐브 종류」(일반·그림, 고른 것에 체크)를 고를 종류가 둘인 크기(3×3)에서만 둔다(`MenuLayout.main` `kindAvailable`, `MenuEntry.cubeKind`). 사이트 미니 화면(브라우저 구석 메뉴)은 크기 단추 아래 칩 둘(`data-mini-kinds`·`data-mini-kind-option`, 여럿 중 하나 고르기라 스위치가 아님)이고 앱 메시지 `{type:"kind"}`도 받는다. 기억은 기록 책 `cube.mini.v1`의 `kind` 칸(앱 `MiniBook.kind`·`saveKind`, 사이트 `MiniPrefs.kind`) 하나로, 사이트 혼자 맞추기의 `cube.kind.v1`과는 따로다(크기도 따로인 것과 같다). 다른 크기는 일반으로 열고 기억한 값은 그대로(사이트 `kindFor`, 앱 `CubeKind.shown`). 종류를 바꾸면 그 종류의 새 한 판이다(크기 고르기와 같다, 맞추던 판은 버린다). 공식 연습·상황 놓기는 종류와 상관없이 일반 큐브로 둔다.
+
+**섞기·판정은 코어.** cubie-native 한 판(`game.rs`)이 그림이면 `scramble_picture_333`(사이트 `scramblePicture333`과 같은 글, 공통 자료 `picture.json`)으로 섞고 맞춤을 센터 방향까지 본다(`is_solved_with`). 코어 한 판 세션 `SolveSession.picture`가 기록을 낼지 정한다(사이트 `SolveSession` `picture`). C ABI `cubie_game_set_picture`·`cubie_game_picture`. 사이트 미니는 워커 `pictureScrambleInWorker`와 `SolveSession({ picture })`. 앱 메시지 섞기에 `seed`를 실을 수 있게 했다(같은 씨앗이면 코어와 같은 섞기, 비교 그림·화면 시험).
+
+**기록.** 그림 판은 기록 책의 「3-picture」 목록에 `kind: "picture"`로 쌓고(사이트 `miniRecordKey`, 앱 `CubeKind.recordKey`, 혼자 맞추기 `solo-3-picture`와 같은 꼴) 최고 5판(티어)에는 넣지 않는다(docs/55 4-1). 축하의 「최고보다 빠름」은 그림 기록끼리 견준다. 기록 창·티어표는 일반 기록만 보인다(남은 것).
+
+**무늬 그리기.** 무늬 방향은 코어 `picture::picture_up`(면 방향 + 스티커 twist → 세계 방향, 사이트 `picture/geometry.ts` `pictureUp`과 공통 자료 `picture.json` 「up」 스물넷으로 견줌)이 정하고, 앱은 C ABI `cubie_game_shown_picture_ups`로 화면 상태의 자리마다 받는다. 앱 `CACubeView`는 그림이면 센터 블럭 스티커 층(큐브와 거울 판 셋 모두)에 화살표 층(`CAShapeLayer`, 사이트 `arrow.ts`와 같은 경로·색)을 얹고, 층의 위를 그 방향으로 돌릴 각을 `CubeGeometry.pictureAngle`(스티커 층의 두 축 = 조각 면 행렬의 첫째·둘째 열)로 구한다. 거울 판의 스티커는 같은 층을 판 평면으로 누른 것이라 같은 각이면 사이트 `mirrorPictureAxes`처럼 거울상으로 놓인다. 칸 색과 달리 센터 색은 바뀌지 않으므로 무늬 각은 칠할 때마다 따로 고친다(바뀐 것만). 수를 돌리는 동안 무늬는 스티커와 함께 돈다. 사이트 미니는 3D 장면 `setPicture`(16-62)를 맞추는 판에만 건다. CSS 3D 장면(실험 주소 `?render=css`)은 무늬를 그리지 않는다.
+
+**첫 화면 연출·홈 시연.** 사이트 첫 화면 연출(`CubeHero`)은 지금 크기의 종류(`useKindFor`)가 그림이면 장면에 무늬를 걸고(`HeroHandle.setPicture`), 대기 그림은 무늬 없는 찍은 이미지 대신 무늬를 그린 큐브 그림(`CubePoster` `picture`)으로 둔다(3D와 같은 생김새, 2-1절 「대기 그림과 3D는 같은 생김새」). 맞추는 해법은 일반과 같아 연출 끝에 센터가 돌아 있을 수 있다. Cubie 홈 시연과 사이트 미니 시연은 같은 큐브 층에 그리므로 종류를 따라 무늬가 보인다(코어 `hero_show.rs`는 바꾸지 않았다).
+
+**비교 그림.** `apps/cubie/scripts/picture-compare.mjs`(맞춘 큐브·U 한 번·씨앗 42 그림 섞기·거울 보임, 바탕 넷) → `docs/cubie-native/compare-picture-96.webp`(창 96pt)·`-240.webp`. 네이티브는 `CUBIE_NATIVE_SHOT=<폴더>`의 `native-picture-*`, 홈 시연은 `CUBIE_NATIVE_SHOT_PICTURE=1 CUBIE_NATIVE_SHOT_HERO=3-beginner:5`. 2026-12-03 이 맥에는 저장소 Playwright 판에 맞는 WebKit이 없어(`playwright install`은 하지 않음) 웹 쪽은 `PICTURE_COMPARE_BROWSER=chrome`(시스템 Chrome)으로 찍었다. 웹과 네이티브의 화살표 방향이 큐브·거울 판 모두 같다.
+
+**시험.** 코어 `picture.rs` 「picture_session_ends_only_when_centers_are_oriented_too」·「picture_up_turns_counter_clockwise_like_the_site」, `tests/fixtures.rs` 「그림 큐브」(무늬 위 스물넷), cubie-native `game.rs` 「picture_cube_scrambles_with_center_turns_and_ends_only_with_centers」·「picture_kind_only_turns_on_for_3x3」, `ffi_game.rs` 「picture_ups_follow_the_shown_center_twist」, 머리 파일 검사 `header_abi`(`int8_t`). 앱 `PictureCubeTests`(종류·기억·「3-picture」 목록과 최고 5판 제외·기록 `kind`·메뉴 자리·무늬 각이 층의 위를 코어 방향으로 보냄). 사이트 `mini.test.ts`(종류 기억·「3-picture」·다리 `kind`·`seed`), 화면 시험 `cube-mini.spec.ts` 「그림 큐브…」(칩·기억·그림 섞기를 거꾸로 맞추면 「3-picture」에만, 4×4에서 칩 없음), `cube-picture.spec.ts` 첫 화면(연출 `data-hero-picture`·무늬 그린 대기 그림).
+
+**남은 것.** 대결방 「종류」 설정(docs/55 4-1, 사이트 /cube/online·/cube/vs): 방 설정에 종류(3×3만)를 두고 `createCubeRaceGame`에 그림 판(그림 섞기 `scramblePicture333`·판정 `orientCenters`·시작 지문에 `|picture`)을, 컴퓨터는 `solvePictureHuman` 계획, 대결 화면은 `PictureMarkContext`로 무늬, 방 설정 바꿈 검사·되찾기·의심 규칙(그림 섞기는 수가 길다)을 함께 본다. Cubie 기록 창·사이트 미니 기록 창에 그림 기록을 보일지(종류 칸을 둘지)는 정할 것.
+
 ### 16-62. 그림 큐브: 종류 고르기·혼자 맞추기·「센터 방향 맞추기」 강·컴퓨터(2026-12-02, 브랜치 picture-cube-play, 처음 쓴 번호 16-50을 머지 때 옮김)
 
 docs/55 3절 3~7번 가운데 무늬와 상관없는 부분. 무늬 하나를 모듈 하나로 바꿔 끼우게 만들었다.
@@ -3364,7 +3384,7 @@ docs/55 3절 3~7번 가운데 무늬와 상관없는 부분. 무늬 하나를 �
 
 **컴퓨터.** `picture/computer.ts` `solvePictureHuman`: 컴퓨터 해법(`solveHuman`) 끝에 「센터 방향」 단계(`cube-ai` 단계 이름 `center-orient`)를 붙인다. 조각을 다 맞춘 뒤 통째로 돌려 쥔 방향의 맞춘 모습과 견줘 센터마다 더 돌릴 양을 읽고(`picture/centers.ts` `centerTurnsToFix`), 섞기와 같은 센터 공식(`centerTwistAlgorithm`)을 붙인다. 지금 이 해법을 보이는 화면은 없다(대결방 「종류」 설정은 docs/55 4-1대로 혼자 맞추기·배우기 뒤).
 
-**Cubie.** 큐브 창·미니 화면은 종류를 읽지 않는다. 바뀐 감시 파일(`cube/view/`·`records.ts`·`solve-session.ts`·`learn/judge.ts`)은 무늬 없음·일반 종류면 예전과 같은 결과라 PR 본문에 「네이티브 해당 없음: 그림 큐브는 사이트 혼자 맞추기·배우기에만 있고 Cubie 큐브 창은 종류를 고르지 않는다」를 적는다.
+**Cubie.** (2026-12-03 16-64에서 큐브 창·미니 화면도 종류를 고르게 바꿨다.) 큐브 창·미니 화면은 종류를 읽지 않는다. 바뀐 감시 파일(`cube/view/`·`records.ts`·`solve-session.ts`·`learn/judge.ts`)은 무늬 없음·일반 종류면 예전과 같은 결과라 PR 본문에 「네이티브 해당 없음: 그림 큐브는 사이트 혼자 맞추기·배우기에만 있고 Cubie 큐브 창은 종류를 고르지 않는다」를 적는다.
 
 **시험.** 단위 `picture/picture-draw.test.tsx`(무늬 방향이 엔진 twist와 같은 뜻, 일반 큐브는 돌아간 정도가 있어도 그림이 그대로, 센터가 돌면 그 무늬 자리만 돈다, 가린 스티커에는 그리지 않음, 거울 판 칸이 돌아간 정도를 넘겨받음, **무늬 모듈을 바꿔 끼우면 무늬 그림만 바뀌고 나머지는 같다**), `picture/kind.test.ts`(기억·크기마다 종류), `records.test.ts` 「그림 큐브 기록」(저장 키 분리, 최고 5판에 안 듦), `solve-session.test.ts` 「그림 큐브 혼자 맞추기」(조각만 맞으면 안 끝남, 일반은 끝남), `picture/computer.test.ts`(컴퓨터 다섯 단계가 그림 섞기를 센터까지), `learn/picture-path.test.ts`(공식 다섯 꼴의 효과, 2048가지·평균 56수), `learn/picture-lessons.test.ts`(해 보기 모범 답 = 규칙, 시연·한 수 해 보기가 센터까지 맞춤, 덩어리 = 공식), `course-terms.test.ts` 「333-picture」 용어(그림 큐브·센터 방향·시계 방향·M), `solve-map-model.test.ts` 「그림 큐브 「센터 방향」 고리」. 시뮬레이터 시험(`__test__/lessons.test.ts`)은 센터 방향을 보지 않아 `picture-solved`는 엔진 시험으로 넘겼다. 화면 `cube-picture.spec.ts`(첫 화면 칩·기억·다른 크기에서 숨음, 혼자 맞추기 무늬·거꾸로 맞춰 그림 기록만, 해법 화면 고리 → 「그림 큐브 강의 › 1강 센터 방향 맞추기」).
 
