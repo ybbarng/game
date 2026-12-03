@@ -12,7 +12,13 @@ const byId = (id: string): AlgCase => {
   return c;
 };
 
-const ALL = ALG_SETS.flatMap((s) => s.cases);
+// 1LLL 3,422가지는 OLL마다 첫 경우만 본다(경우마다 공식이 맞는지는 아래 「대표 공식이 자기 상황에서 맞다」와
+// algs-1lll.test.ts가 모두 본다. 3,422가지를 다 넣으면 이 파일이 2분 걸렸다)
+const ALL = ALG_SETS.flatMap((s) =>
+  s.set === "1lll"
+    ? s.cases.filter((c, i, xs) => i === 0 || xs[i - 1]?.group !== c.group)
+    : s.cases,
+);
 
 describe("역할 확인: 자료 공식", () => {
   it.each(ALG_SETS.map((s) => ({ set: s.set, cases: s.cases })))(

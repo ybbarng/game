@@ -30,7 +30,7 @@ import {
   watchAlgBook,
 } from "../algs/store";
 import type { Command } from "../input";
-import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
+import { ALG_SETS, type AlgSetInfo, loadAlgSetOf } from "../learn/alg-sets";
 import {
   countsAsMove,
   goalMet,
@@ -97,12 +97,32 @@ const AUF_SETS = new Set([
   "ortega-oll",
   "coll",
   "zbll",
+  "1lll",
 ]);
 
 /** 이번 판이 내 공식으로 풀렸나(버릇 상태가 있는 상황만 본다) */
 type SameResult = "mine" | "other" | null;
 
+/**
+ * 1LLL 공식은 자료가 커서 1LLL을 열 때만 불러온다(docs/47 16-73). 주소(`?set=1lll`)나 내 목록이 1LLL을 쓰면 불러온 뒤에 그린다
+ */
 export function TrainApp() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadAlgSetOf(window.location.search, Object.keys(loadAlgBook())).then(
+      () => live && setReady(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!ready)
+    return <div data-game="cube" className="min-h-dvh bg-neutral-900" />;
+  return <TrainAppMain />;
+}
+
+function TrainAppMain() {
   const settings = useCubeSettings();
   const [setId, setSetId] = useState<AlgSetInfo["set"]>("pll");
   const set =
@@ -358,9 +378,12 @@ export function TrainApp() {
               aria-pressed={s.set === setId}
               data-train-set-button={s.set}
               onClick={(e) => {
-                setSetId(s.set);
-                setPicked(new Set());
                 e.currentTarget.blur();
+                // 1LLL 공식은 고를 때 불러온다(docs/47 16-73)
+                void loadAlgSetOf(`?set=${s.set}`).then(() => {
+                  setSetId(s.set);
+                  setPicked(new Set());
+                });
               }}
               className={cn(
                 "rounded-full px-3 py-1 text-sm",

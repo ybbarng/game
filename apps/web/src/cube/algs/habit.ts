@@ -153,6 +153,8 @@ export const KNOWN_MS: Readonly<Record<AlgSet, number>> = {
   coll: 6000,
   // ZBLL 공식도 열네 수 안팎(docs/47 16-66)
   zbll: 6000,
+  // 1LLL 공식도 열다섯 수 안팎(docs/47 16-72)
+  "1lll": 6000,
 };
 
 /** 내 공식으로 KNOWN_STREAK번 잇달아, 그 평균이 시간 기준 안이면 익숙함으로 옮기자고 한다 */

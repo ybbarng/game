@@ -66,6 +66,8 @@ describe("공식 연습 단계", () => {
       "coll",
       // ZZ(ZBLL) 강의 ZBLL도 자유 훈련으로만 연다(Cubie 공식 연습에도 넣지 않았다, docs/47 16-68)
       "zbll",
+      // CFOP(1LLL) 강의 1LLL(ZBLL이 아닌 3,422)도 자유 훈련으로만 연다(docs/47 16-73)
+      "1lll",
     ]);
     expect(stageById("pll")?.method).toBe("cfop");
     expect(stageById("ortega-oll")).toBeUndefined();

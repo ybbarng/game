@@ -30,6 +30,7 @@ const TOP_SETS: ReadonlySet<AlgSet> = new Set([
   "ortega-pbl",
   "coll",
   "zbll",
+  "1lll",
 ]);
 
 /** 그 묶음 그림이 윗면 평면도인지 */

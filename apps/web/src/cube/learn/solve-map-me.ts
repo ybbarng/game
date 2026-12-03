@@ -10,6 +10,7 @@ import { PRACTICE_STAGES } from "../practice/stages";
 import { methodSplits, type SolveMethod } from "../progress/methods";
 import { parseSplits, type SolveRecord } from "../records";
 import { ALL_ALG_CASES } from "./alg-sets";
+import { LL1_IDS } from "./algs-1lll";
 import { averageMs, type LearnProgress, type TrainBook } from "./progress";
 import { MAP_MEASURE, type MapEdge, type MapMethod } from "./solve-map";
 
@@ -108,6 +109,8 @@ const BEGINNER_STAGE: Readonly<Record<string, string>> = {
 const PRACTICE_CASES = new Set([
   ...PRACTICE_STAGES.flatMap((s) => s.cases.map((c) => c.id)),
   ...ALL_ALG_CASES.map((c) => c.id),
+  // 1LLL은 공식을 열 때 불러와 처음엔 `ALL_ALG_CASES`에 없다(id 목록은 처음부터 있다)
+  ...LL1_IDS,
 ]);
 
 /** 길의 공식 연습 상황 id(공식 연습에 없는 걸음은 빈 목록) */

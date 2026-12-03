@@ -8,7 +8,14 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
-
+import {
+  ll1Alg,
+  ll1AlgsReady,
+  ll1Name,
+  ll1OllInfo,
+  ll1Parse,
+  loadLl1Algs,
+} from "./algs-1lll";
 import { COLL_PICKS, type CollPick, collGrip, collLook } from "./coll-picks";
 import { LL_CASES, type LlCase } from "./full-ll-picks";
 import { zbllCatalog } from "./ll-cases";
@@ -19,6 +26,9 @@ import {
   type LlSet,
   llGroupsOf,
 } from "./ll-groups";
+import type { Ll1BundleKey } from "./ll1-cases";
+import { ll1PicksNow, loadLl1Picks } from "./ll1-picks";
+import { LL1_SYNC } from "./ll1-sync";
 import {
   TWO_LOOK_DONE,
   TWO_LOOK_SHOWN,
@@ -49,6 +59,8 @@ export function llSheetGroups(name: LlSheetName): {
     return { set: "coll", groups: llGroupsOf("coll") };
   if (name === "ll-zbll-all")
     return { set: "zbll", groups: llGroupsOf("zbll") };
+  if (name === "ll-1lll-all")
+    return { set: "1lll", groups: llGroupsOf("1lll") };
   const g = LL_GROUPS.find((x) => `ll-${x.key}` === name);
   if (!g) throw new Error(`묶음 표 없음: ${name}`);
   return { set: g.set, groups: [g] };
@@ -96,9 +108,55 @@ export async function loadZbllShown(): Promise<void> {
   zbllShownFn = m.zbllShown;
 }
 
-/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL, 2단계 OLL·PLL). 없으면 undefined(ZBLL은 불러오기 전에도) */
+/**
+ * 1LLL 경우의 표 꼴(`ll1-shown.ts`, 고른 공식 묶음·알아보기가 들어 OLL 표를 열 때 `loadLl1Shown`으로 불러온다, docs/47 16-73).
+ * 단위 시험은 모든 묶음이 바로 있다(`ll1-sync.ts`)
+ */
+let ll1ShownFn: ((id: string) => LlShown) | null = null;
+let ll1ShownSync: Promise<void> | null = null;
+
+/** 그 묶음의 1LLL 경우 표 꼴을 불러왔나(그림만 쓰는 「-all」 표는 1LLL 공식만 있으면 된다) */
+export function ll1ShownReady(bundle: Ll1BundleKey | null): boolean {
+  if (!ll1AlgsReady()) return false;
+  if (bundle === null) return true;
+  return ll1ShownFn !== null && ll1PicksNow(bundle) !== undefined;
+}
+
+/** 1LLL 경우의 표 꼴을 불러온다(묶음을 주면 그 묶음 고른 공식까지) */
+export async function loadLl1Shown(bundle: Ll1BundleKey | null): Promise<void> {
+  await loadLl1Algs();
+  if (bundle === null) return;
+  ll1ShownSync ??= import("./ll1-shown").then((m) => {
+    ll1ShownFn = m.ll1Shown;
+  });
+  await Promise.all([ll1ShownSync, loadLl1Picks(bundle)]);
+}
+
+/** 1LLL 공식만으로 만든 그림 꼴(표 꼴을 불러오기 전 「-all」 표·확인 화면 결과 칸) */
+function ll1Picture(id: string): LlShown | undefined {
+  if (!ll1AlgsReady()) return undefined;
+  const { pre, alg } = ll1Alg(id);
+  const solve = `${pre} ${alg}`.trim();
+  return {
+    id,
+    picture: solve,
+    auf: "",
+    alg: solve,
+    chunks: [{ moves: solve }],
+    look: "",
+    grip: "",
+  };
+}
+
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, ZBLL, 1LLL, 2단계 OLL·PLL). 없으면 undefined(ZBLL·1LLL은 불러오기 전에도) */
 export function llShownById(id: string): LlShown | undefined {
   if (id.startsWith("zbll-")) return zbllShownFn?.(id);
+  if (id.startsWith("ll1-")) {
+    const bundle = ll1OllInfo(ll1Parse(id).oll).bundle;
+    if (ll1ShownFn && ll1PicksNow(bundle)) return ll1ShownFn(id);
+    if (LL1_SYNC) return LL1_SYNC.shown(id);
+    return ll1Picture(id);
+  }
   return (
     LL_CASES.find((x) => x.id === id) ??
     COLL_SHOWN.find((x) => x.id === id) ??
@@ -141,6 +199,7 @@ export function llCaseName(set: LlSet, id: string): string {
   if (set === "coll") return COLL_PICKS.find((p) => p.id === id)?.name ?? id;
   if (set === "zbll")
     return zbllCatalog().cases.find((c) => c.id === id)?.name ?? id;
+  if (set === "1lll") return ll1Name(id);
   if (set === "2look-oll" || set === "2look-pll") return twoLookCaseName(id);
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
   return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");
