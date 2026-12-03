@@ -12,6 +12,7 @@ import type { TierId } from "./table";
 export async function emblemPng(
   tier: TierId,
   pt: number,
+  n?: number,
 ): Promise<string | null> {
   const px = pt * 2;
   try {
@@ -20,7 +21,7 @@ export async function emblemPng(
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error("emblem"));
-      img.src = stillSrc(tier, pt);
+      img.src = stillSrc(tier, pt, n);
     });
     const canvas = document.createElement("canvas");
     canvas.width = px;

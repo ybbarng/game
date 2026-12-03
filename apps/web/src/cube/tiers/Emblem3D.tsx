@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ViewHome } from "@/cube/components/ViewHome";
 import { cn } from "@/lib/cn";
 import { EmblemStill } from "./EmblemStill";
+import { emblemCube } from "./emblem3d/cubes";
 import { styleOfTier } from "./emblem3d/gemStyle";
 import { posterHdrSrc, posterSrc } from "./emblem3d/poster";
 import type { DraftTier } from "./emblem3d/scene";
@@ -42,6 +43,7 @@ export function prefersReducedMotion(): boolean {
  */
 export function Emblem3D({
   tier,
+  n,
   size,
   className,
   pageColor,
@@ -49,6 +51,8 @@ export function Emblem3D({
   label,
 }: {
   tier: DraftTier;
+  /** 티어를 매긴 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63). 없으면 3×3 */
+  n?: number;
   size: number;
   className?: string;
   /** 바탕색(배경판 가장자리가 녹아든다). 기본은 티어 화면 바탕(neutral-900) */
@@ -77,10 +81,13 @@ export function Emblem3D({
     return () => window.clearTimeout(id);
   }, [shown]);
   const [posterBroken, setPosterBroken] = useState(false);
-  const poster = posterSrc(tier, size, pageColor);
+  const cube = emblemCube(n);
+  const poster = posterSrc(tier, size, pageColor, cube);
   // HDR 화면이면 보석 티어는 HDR 길과 같은 밝기의 대기 그림(emblem3d.css가 고른다). 못 받으면 SDR 그림으로
   const [hdrBroken, setHdrBroken] = useState(false);
-  const posterHdr = hdrBroken ? null : posterHdrSrc(tier, size, pageColor);
+  const posterHdr = hdrBroken
+    ? null
+    : posterHdrSrc(tier, size, pageColor, cube);
 
   // 대기 그림 주소가 바뀌면 다시 불러 본다. 되돌리기는 그리는 중에 해서, 새 주소의 <img>가 DOM에 들어가기 전에 끝낸다.
   // effect로 되돌리면 새 주소의 실패(onError)가 effect보다 먼저 올 때 그 실패를 지워, 대기 그림도 로딩 표시도 없는 빈
@@ -121,7 +128,13 @@ export function Emblem3D({
     Promise.all([import("./emblem3d/stage"), hold])
       .then(([{ EmblemStage }]) => {
         if (!live) return null;
-        return EmblemStage.create(host, { tier, size, force, pageColor });
+        return EmblemStage.create(host, {
+          tier,
+          size,
+          force,
+          pageColor,
+          cubeCells: cube,
+        });
       })
       .then((s) => {
         if (!s) return;
@@ -151,7 +164,7 @@ export function Emblem3D({
       stage.current = null;
       host.remove();
     };
-  }, [tier, size, pageColor]);
+  }, [tier, size, pageColor, cube]);
 
   // 흔들기는 첫 장이 나가고 대기 그림을 걷은 뒤에 시작한다(대기 그림과 다른 각으로 겹쳐 사라지지 않게)
   useEffect(() => {
@@ -165,6 +178,7 @@ export function Emblem3D({
   return (
     <div
       data-emblem3d={tier}
+      data-emblem3d-cube={cube}
       data-emblem3d-path={state === "3d" ? (path ?? "loading") : state}
       data-emblem3d-shown={state === "3d" && shown ? "" : undefined}
       data-emblem3d-style={styleOfTier(tier) ?? undefined}
@@ -232,7 +246,7 @@ export function Emblem3D({
           className="absolute inset-0 flex items-center justify-center"
           style={{ background: pageColor ?? undefined }}
         >
-          <EmblemStill tier={tier} size={Math.round(size * 0.72)} />
+          <EmblemStill tier={tier} n={cube} size={Math.round(size * 0.72)} />
         </span>
       )}
       {!swaying && <ViewHome viewRef={stage} ready={state === "3d"} />}

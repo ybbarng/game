@@ -351,7 +351,7 @@ function MiniTiers({
               >
                 {/* 사이트 티어 화면과 같은 엠블럼 정지 그림(3D를 정면에서 찍은 그림) */}
                 {t ? (
-                  <EmblemStill tier={t.place.tier} size={28} />
+                  <EmblemStill tier={t.place.tier} n={s} size={28} />
                 ) : (
                   <span
                     aria-hidden="true"

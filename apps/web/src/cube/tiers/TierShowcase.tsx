@@ -151,6 +151,7 @@ function TierHero({
         >
           <Emblem3D
             tier={tier}
+            n={n}
             size={HERO_SIZE}
             sway
             label={`${TIER_LABEL[tier]} 엠블럼`}
@@ -231,7 +232,7 @@ function TierHero({
             data-cube-next-tier={next.tier}
             className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2"
           >
-            <EmblemStill tier={next.tier} size={48} />
+            <EmblemStill tier={next.tier} n={n} size={48} />
             <p className="min-w-0 break-keep">
               <span data-cube-next-line className="block">
                 <span className={cn("font-semibold", TIER_TONE[next.tier])}>
@@ -259,7 +260,7 @@ function TierHero({
             data-cube-picked-mine
             className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2"
           >
-            <EmblemStill tier={mine.place.tier} size={48} />
+            <EmblemStill tier={mine.place.tier} n={n} size={48} />
             <p className="min-w-0 break-keep">
               <span className="block">
                 <span
@@ -319,10 +320,13 @@ const SWEEP_CSS = sweepCss();
 /** 진열 칸 그림(미리 찍은 각도별 장을 이어 붙인 그림의 한 장) */
 function LadderSprite({
   tier,
+  n,
   size,
   order,
 }: {
   tier: TierId;
+  /** 큐브 크기(엠블럼 속 큐브 칸 수) */
+  n: number;
   size: number;
   /** 흔드는 차례(아래 티어부터 0) */
   order: number;
@@ -336,7 +340,7 @@ function LadderSprite({
       style={{
         width: size,
         height: size,
-        backgroundImage: `url(${spriteSrc(tier)})`,
+        backgroundImage: `url(${spriteSrc(tier, n)})`,
         backgroundSize: `${SPRITE_FRAMES * 100}% 100%`,
         backgroundPosition: `${(SPRITE_FRONT / (SPRITE_FRAMES - 1)) * 100}% 0`,
         backgroundRepeat: "no-repeat",
@@ -412,7 +416,7 @@ function TierLadder({
                     className="block transition-[filter] duration-200"
                     style={viewing ? undefined : LADDER_REST}
                   >
-                    <LadderSprite tier={t} size={size} order={i} />
+                    <LadderSprite tier={t} n={n} size={size} order={i} />
                   </span>
                   <span
                     className={cn(

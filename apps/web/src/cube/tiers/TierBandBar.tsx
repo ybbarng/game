@@ -21,11 +21,14 @@ function tint(hex: string, alpha: number): string {
 
 /** 칸 이름 글(엠블럼 정지 그림 + 구간 이름). `short`면 엠블럼만 */
 function NameLabel({
+  n,
   place,
   name,
   strong,
   short,
 }: {
+  /** 큐브 크기(엠블럼 속 큐브 칸 수) */
+  n: number;
   place: TierPlace;
   name: string;
   strong?: boolean;
@@ -33,7 +36,7 @@ function NameLabel({
 }): ReactNode {
   return (
     <>
-      <EmblemStill tier={place.tier} size={BAND_EMBLEM} />
+      <EmblemStill tier={place.tier} n={n} size={BAND_EMBLEM} />
       {!short && (
         <span
           className={
@@ -130,15 +133,15 @@ export function TierBandBar({
       <span aria-hidden="true" className="invisible absolute top-0 left-0">
         {band.down && v.downName && (
           <span ref={mDown} data-band-measure="down" className={name}>
-            <NameLabel place={band.down} name={v.downName} />
+            <NameLabel n={n} place={band.down} name={v.downName} />
           </span>
         )}
         <span ref={mHere} data-band-measure="here" className={name}>
-          <NameLabel place={band.here} name={v.hereName} strong />
+          <NameLabel n={n} place={band.here} name={v.hereName} strong />
         </span>
         {band.up && v.upName && (
           <span ref={mUp} data-band-measure="up" className={name}>
-            <NameLabel place={band.up} name={v.upName} />
+            <NameLabel n={n} place={band.up} name={v.upName} />
           </span>
         )}
       </span>
@@ -232,6 +235,7 @@ export function TierBandBar({
       {band.down && v.downName && (
         <span data-band-name="down" className={name} style={at(lay?.downX)}>
           <NameLabel
+            n={n}
             place={band.down}
             name={v.downName}
             short={lay?.downShort ?? false}
@@ -239,11 +243,12 @@ export function TierBandBar({
         </span>
       )}
       <span data-band-name="here" className={name} style={at(lay?.hereX)}>
-        <NameLabel place={band.here} name={v.hereName} strong />
+        <NameLabel n={n} place={band.here} name={v.hereName} strong />
       </span>
       {band.up && v.upName && (
         <span data-band-name="up" className={name} style={at(lay?.upX)}>
           <NameLabel
+            n={n}
             place={band.up}
             name={v.upName}
             short={lay?.upShort ?? false}
