@@ -8,7 +8,12 @@ import {
   lessonNumber,
   methodLessons,
 } from "./method-lessons";
-import { MAP_METHODS, type MapMethodId, methodSize } from "./solve-map";
+import {
+  edgeById,
+  MAP_METHODS,
+  type MapMethodId,
+  methodSize,
+} from "./solve-map";
 
 const method = (id: MapMethodId) =>
   MAP_METHODS.find((m) => m.id === id) as (typeof MAP_METHODS)[number];
@@ -50,6 +55,15 @@ describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
 });
 
 describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
+  test("CFOP(1LLL)의 1LLL 단계 줄 아래는 소개 → OLL 강 50 → 알아보기(docs/47 16-73)", () => {
+    const g = methodLessons(method("cfop-1lll")).groups.find((x) =>
+      x.edges.some((e) => e.id === "1lll"),
+    );
+    expect(g?.lessons).toEqual(edgeById("1lll")?.lessons);
+    expect(g?.lessons.length).toBe(52);
+    expect(g?.lessons.slice(0, 2)).toEqual(["cfop-1lll-intro", "cfop-1lll-o2"]);
+  });
+
   test("단계 하나에 강 하나: 처음 맞추기는 일곱 단계마다 그 단계 강, 「안전한 회전」은 맨 앞", () => {
     const r = methodLessons(method("beginner"));
     expect(r.front).toEqual(["333-beginner-map", "333-safe-turns"]);

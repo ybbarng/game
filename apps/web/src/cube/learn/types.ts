@@ -490,6 +490,59 @@ export const SHEETS = {
   "ll-zbll-a3": "ZBLL 안티수네 모양 3 묶음 열둘",
   "ll-zbll-a4": "ZBLL 안티수네 모양 4 묶음 열둘",
   "ll-zbll-a6": "ZBLL 안티수네 모양 6 묶음 열둘",
+  // CFOP(1LLL) 1LLL 가운데 ZBLL이 아닌 3,422 열람 표(algs-1lll.ts, docs/47 16-73): 묶음 = OLL 하나. 「-all」은 묶음 일곱(OLL 강
+  // 묶음)으로 나눠 OLL마다 접고 펴는 평면도
+  "ll-1lll-all": "1LLL 3,422: OLL별 평면도(OLL마다 접고 펴기)",
+  "ll-1lll-o2": "1LLL OLL 2: 72가지",
+  "ll-1lll-o1": "1LLL OLL 1: 40가지",
+  "ll-1lll-o3": "1LLL OLL 3: 72가지",
+  "ll-1lll-o4": "1LLL OLL 4: 72가지",
+  "ll-1lll-o17": "1LLL OLL 17: 72가지",
+  "ll-1lll-o18": "1LLL OLL 18: 72가지",
+  "ll-1lll-o19": "1LLL OLL 19: 72가지",
+  "ll-1lll-o20": "1LLL OLL 20: 22가지",
+  "ll-1lll-o45": "1LLL OLL 45: 72가지",
+  "ll-1lll-o33": "1LLL OLL 33: 72가지",
+  "ll-1lll-o6": "1LLL OLL 6: 72가지",
+  "ll-1lll-o5": "1LLL OLL 5: 72가지",
+  "ll-1lll-o34": "1LLL OLL 34: 72가지",
+  "ll-1lll-o46": "1LLL OLL 46: 72가지",
+  "ll-1lll-o38": "1LLL OLL 38: 72가지",
+  "ll-1lll-o36": "1LLL OLL 36: 72가지",
+  "ll-1lll-o28": "1LLL OLL 28: 72가지",
+  "ll-1lll-o57": "1LLL OLL 57: 40가지",
+  "ll-1lll-o44": "1LLL OLL 44: 72가지",
+  "ll-1lll-o43": "1LLL OLL 43: 72가지",
+  "ll-1lll-o31": "1LLL OLL 31: 72가지",
+  "ll-1lll-o32": "1LLL OLL 32: 72가지",
+  "ll-1lll-o51": "1LLL OLL 51: 72가지",
+  "ll-1lll-o56": "1LLL OLL 56: 40가지",
+  "ll-1lll-o52": "1LLL OLL 52: 72가지",
+  "ll-1lll-o55": "1LLL OLL 55: 40가지",
+  "ll-1lll-o9": "1LLL OLL 9: 72가지",
+  "ll-1lll-o10": "1LLL OLL 10: 72가지",
+  "ll-1lll-o35": "1LLL OLL 35: 72가지",
+  "ll-1lll-o37": "1LLL OLL 37: 72가지",
+  "ll-1lll-o16": "1LLL OLL 16: 72가지",
+  "ll-1lll-o15": "1LLL OLL 15: 72가지",
+  "ll-1lll-o13": "1LLL OLL 13: 72가지",
+  "ll-1lll-o14": "1LLL OLL 14: 72가지",
+  "ll-1lll-o29": "1LLL OLL 29: 72가지",
+  "ll-1lll-o30": "1LLL OLL 30: 72가지",
+  "ll-1lll-o41": "1LLL OLL 41: 72가지",
+  "ll-1lll-o42": "1LLL OLL 42: 72가지",
+  "ll-1lll-o48": "1LLL OLL 48: 72가지",
+  "ll-1lll-o47": "1LLL OLL 47: 72가지",
+  "ll-1lll-o49": "1LLL OLL 49: 72가지",
+  "ll-1lll-o50": "1LLL OLL 50: 72가지",
+  "ll-1lll-o54": "1LLL OLL 54: 72가지",
+  "ll-1lll-o53": "1LLL OLL 53: 72가지",
+  "ll-1lll-o7": "1LLL OLL 7: 72가지",
+  "ll-1lll-o8": "1LLL OLL 8: 72가지",
+  "ll-1lll-o11": "1LLL OLL 11: 72가지",
+  "ll-1lll-o12": "1LLL OLL 12: 72가지",
+  "ll-1lll-o39": "1LLL OLL 39: 72가지",
+  "ll-1lll-o40": "1LLL OLL 40: 72가지",
   // 2단계 OLL·PLL 걸음마다의 강 첫머리 열람 표(ll-groups.ts TWO_LOOK_STEP_CASES, docs/47 16-69). 짜임은 위 표와 같고,
   // 끝에 그 걸음을 건너뛰는 모양 한 칸을 더 둔다
   "ll-2look-oll-edges": "노란 십자 걸음: 가로줄·ㄱ자·점과 십자",
@@ -564,6 +617,11 @@ export interface Course {
   continues?: string;
   /** 큰 단계(준비 단원·마무리는 넣지 않는다). 단원 머리에 「n단계 중 k단계」 띠를 보인다 */
   stages?: CourseStage[];
+  /**
+   * 같은 과정 안에서 다른 해법 카드의 단계로 배우는 강의 띠(CFOP 강의의 1LLL 강은 CFOP(1LLL) 카드의 「십자 → F2L → 1LLL」,
+   * docs/47 16-73). 이 칸들에 든 강은 단원 머리에 `stages` 대신 이 띠를 보인다(`stagesFor`)
+   */
+  altStages?: CourseStage[];
   /** 단계 지도 시연(단계마다 나눈 수, stage-map.ts) */
   stageDemo?: { scramble: string; moves: string[] };
 }
@@ -580,7 +638,8 @@ export type AlgSet =
   | "edges-5x5"
   | "bld-op"
   | "coll"
-  | "zbll";
+  | "zbll"
+  | "1lll";
 
 export interface AlgCase {
   id: string;

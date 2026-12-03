@@ -1,20 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-
+import { ll1OllInfo, ll1Parse } from "../learn/algs-1lll";
+import { LL_LESSONS } from "../learn/full-ll-picks";
 import type { LlGroup, LlSet } from "../learn/ll-groups";
 import {
   isLlOverview,
   isPllSet,
   type LlSheetName,
+  ll1ShownReady,
   llCase,
   llCaseName,
   llGroupExtra,
   llSheetGroups,
   llShownState,
+  loadLl1Shown,
   loadZbllShown,
   zbllShownReady,
 } from "../learn/ll-sheets";
+
+/** 1LLL 묶음 일곱(docs/59 4-1 차례, ll1-cases.ts `LL1_BUNDLES`와 같다) */
+const LL1_BUNDLE_KEYS = [
+  "oll-dot",
+  "oll-tscw",
+  "oll-ccp",
+  "oll-ifish",
+  "oll-knight",
+  "oll-l",
+  "oll-bolt",
+] as const;
+
 import { pllArrows } from "../learn/pll-arrows";
 import { trainHref } from "../learn/train-target";
 import type { MaskName } from "../learn/types";
@@ -37,16 +52,29 @@ export function LlSheet({
 }) {
   const { set, groups } = llSheetGroups(name);
   const overview = isLlOverview(name);
-  // ZBLL 표는 고른 공식 자료가 커서 표를 열 때 불러온다(docs/47 16-68)
-  const [ready, setReady] = useState(() => set !== "zbll" || zbllShownReady());
+  // 1LLL OLL 표는 그 묶음 고른 공식까지, 「-all」 표는 1LLL 공식만 불러온다(docs/47 16-73)
+  const bundle =
+    set === "1lll" && !overview
+      ? ll1OllInfo(ll1Parse(groups[0]?.caseIds[0] as string).oll).bundle
+      : null;
+  // ZBLL·1LLL 표는 고른 공식 자료가 커서 표를 열 때 불러온다(docs/47 16-68)
+  const [ready, setReady] = useState(() =>
+    set === "zbll"
+      ? zbllShownReady()
+      : set === "1lll"
+        ? ll1ShownReady(bundle)
+        : true,
+  );
   useEffect(() => {
     if (ready) return;
     let live = true;
-    void loadZbllShown().then(() => live && setReady(true));
+    void (set === "1lll" ? loadLl1Shown(bundle) : loadZbllShown()).then(
+      () => live && setReady(true),
+    );
     return () => {
       live = false;
     };
-  }, [ready]);
+  }, [ready, set, bundle]);
   if (!ready)
     return (
       <section
@@ -60,12 +88,16 @@ export function LlSheet({
       data-sheet={name}
       className="flex flex-col gap-4 rounded-xl bg-black/25 p-3 text-sm"
     >
-      {groups.map((g) =>
-        overview ? (
-          <OverviewGroup key={g.key} group={g} colors={colors} />
-        ) : (
-          <CaseList key={g.key} group={g} colors={colors} />
-        ),
+      {overview && set === "1lll" ? (
+        <Ll1Overview groups={groups} colors={colors} />
+      ) : (
+        groups.map((g) =>
+          overview ? (
+            <OverviewGroup key={g.key} group={g} colors={colors} />
+          ) : (
+            <CaseList key={g.key} group={g} colors={colors} />
+          ),
+        )
       )}
       <Actions
         set={set}
@@ -144,16 +176,83 @@ function DoneCase({
   );
 }
 
-function OverviewGroup({
+/**
+ * 1LLL 「-all」 표: 3,422가지를 한 번에 그리지 않는다. OLL 강 묶음 일곱으로 나누고 OLL마다 접고 펴며, 편 OLL만 그린다
+ * (docs/59 4-1, docs/47 16-73)
+ */
+function Ll1Overview({
+  groups,
+  colors,
+}: {
+  groups: LlGroup[];
+  colors: readonly number[];
+}) {
+  const bundles = LL1_BUNDLE_KEYS.map((key) => ({
+    key,
+    title: (LL_LESSONS.find((l) => l.key === key)?.title ?? key).replace(
+      /^OLL: /,
+      "",
+    ),
+    groups: groups.filter(
+      (g) => ll1OllInfo(ll1Parse(g.caseIds[0] as string).oll).bundle === key,
+    ),
+  }));
+  return (
+    <>
+      {bundles.map((b) => (
+        <div
+          key={b.key}
+          data-sheet-bundle={b.key}
+          className="flex flex-col gap-1.5"
+        >
+          <h3 className="break-keep font-semibold">{b.title}</h3>
+          {b.groups.map((g) => (
+            <Ll1OverviewGroup key={g.key} group={g} colors={colors} />
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Ll1OverviewGroup({
   group,
   colors,
 }: {
   group: LlGroup;
   colors: readonly number[];
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
-      <h3 className="break-keep font-semibold">{group.label}</h3>
+    <details
+      data-sheet-group={group.key}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-lg bg-white/5 px-2 py-1"
+    >
+      <summary className="cursor-pointer break-keep py-1">
+        {group.label} · {group.caseIds.length}가지
+      </summary>
+      {open && <OverviewGroup group={group} colors={colors} bare />}
+    </details>
+  );
+}
+
+function OverviewGroup({
+  group,
+  colors,
+  bare = false,
+}: {
+  group: LlGroup;
+  colors: readonly number[];
+  /** 제목 없이 그림만(접고 펴는 칸 안) */
+  bare?: boolean;
+}) {
+  return (
+    <div
+      {...(bare ? {} : { "data-sheet-group": group.key })}
+      className="flex flex-col gap-1.5"
+    >
+      {!bare && <h3 className="break-keep font-semibold">{group.label}</h3>}
       <ul className="flex flex-wrap gap-2">
         {group.caseIds.map((id) => (
           <li key={id}>
@@ -265,7 +364,7 @@ function Actions({
         data-sheet-train-all
         className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15"
       >
-        {n}개 모두 연습
+        {n.toLocaleString("ko-KR")}개 모두 연습
       </a>
       <a
         href={trainHref({ ...base, check: true })}

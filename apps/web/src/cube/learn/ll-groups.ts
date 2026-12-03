@@ -7,6 +7,7 @@
 // 「2단계 OLL·PLL」 강의의 네 걸음 강(노란 십자·노란 면·코너 자리·엣지 자리, docs/47 16-69)도 같은 장치를 쓴다. 키는 CFOP
 // 묶음 강 키 꼴(`<묶음>-<자료의 모양 묶음 값>`, 예 `pll-edges`)을 따라 `2look-oll-edges`처럼 짓고, 이름표는 해법 카드 띠 칸
 // 이름(「노란 십자」 등) 그대로다.
+import { LL1_GROUPS, LL1_OLLS, ll1AlgCases, ll1GroupKey } from "./algs-1lll";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_CASES, COLL_GROUPS } from "./algs-coll";
 import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
@@ -17,7 +18,17 @@ import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
 import { zbllCatalog } from "./ll-cases";
 import type { AlgCase, LessonStep } from "./types";
 
-export type LlSet = "oll" | "pll" | "coll" | "zbll" | "2look-oll" | "2look-pll";
+export type LlSet =
+  | "oll"
+  | "pll"
+  | "coll"
+  | "zbll"
+  | "1lll"
+  | "2look-oll"
+  | "2look-pll";
+
+/** 1LLL 묶음 키(OLL 하나 = 묶음 하나, 「1lll-o33」, algs-1lll.ts) */
+export type Ll1GroupKey = `1lll-o${string}`;
 
 /** ZBLL 묶음 키(「zbll-t3」, ll-cases.ts `zbllCatalog`) */
 export type ZbllGroupKey = `zbll-${string}`;
@@ -30,7 +41,12 @@ export type TwoLookKey =
   | "2look-pll-edges";
 
 /** 묶음 강 키(전체 OLL·PLL 묶음, COLL 모양, ZBLL 묶음, 2단계 걸음) */
-export type LlGroupKey = LlLessonKey | CollKey | ZbllGroupKey | TwoLookKey;
+export type LlGroupKey =
+  | LlLessonKey
+  | CollKey
+  | ZbllGroupKey
+  | Ll1GroupKey
+  | TwoLookKey;
 
 /** 2단계 걸음마다 경우(그 강이 가르치는 차례, lessons-2look.ts `CROSS_CASES`·`FACE_CASES`·`CORNER_CASES`·`EDGE_CASES`) */
 export const TWO_LOOK_STEP_CASES: {
@@ -82,6 +98,7 @@ const GROUP_NAMES: Record<LlSet, Record<string, string>> = {
   pll: PLL_GROUPS,
   coll: COLL_GROUPS,
   zbll: ZBLL_GROUPS,
+  "1lll": LL1_GROUPS,
   // 해법 카드 띠 칸 이름(lessons-2look.ts 강 제목의 앞부분)
   "2look-oll": { edges: "노란 십자", corners: "노란 면" },
   "2look-pll": { corners: "코너 자리", edges: "엣지 자리" },
@@ -92,6 +109,10 @@ export const LL_SET_CASES: Record<LlSet, AlgCase[]> = {
   pll: PLL_CASES,
   coll: COLL_CASES,
   zbll: ZBLL_CASES,
+  // 1LLL 공식은 열 때 불러온다(그 전에는 빈 목록)
+  get "1lll"() {
+    return ll1AlgCases();
+  },
   "2look-oll": TWO_LOOK_OLL,
   "2look-pll": TWO_LOOK_PLL,
 };
@@ -126,6 +147,15 @@ export const LL_GROUPS: LlGroup[] = [
       set: "zbll",
       caseIds,
       label: ZBLL_GROUPS[key] as string,
+    }),
+  ),
+  // 1LLL 묶음 50(OLL 하나 = 묶음 하나, 묶음 차례 → OLL 강 차례, docs/47 16-73)
+  ...LL1_OLLS.map(
+    (o): LlGroup => ({
+      key: ll1GroupKey(o.oll),
+      set: "1lll",
+      caseIds: o.caseIds,
+      label: `OLL ${o.num}`,
     }),
   ),
   ...TWO_LOOK_STEP_CASES.map(

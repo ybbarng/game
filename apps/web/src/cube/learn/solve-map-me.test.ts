@@ -81,8 +81,8 @@ describe("진도 밝기", () => {
       "none",
       "learning",
       "none",
-      // 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL(2026-12-02 COLL에, 2026-12-03 ZBLL에 강이 생겨 바꿈)
-      "none",
+      // CFOP(1LLL)의 1LLL도 강이 생겨(2026-12-03, docs/47 16-73) 모두 마치면 완료다. 강이 없는 걸음은 이제 없다
+      "done",
       "done",
       "done",
       "done",

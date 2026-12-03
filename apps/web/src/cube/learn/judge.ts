@@ -1073,6 +1073,7 @@ export function goalForCase(set: AlgSetInfo, c: AlgCase): GoalName {
       return "oll";
     case "pll":
     case "zbll":
+    case "1lll":
       return "ll";
     case "f2l":
       return "f2l";
@@ -1102,6 +1103,7 @@ function heldSet(set: AlgSetInfo): boolean {
     "ortega-pbl",
     "coll",
     "zbll",
+    "1lll",
   ].includes(set.set);
 }
 

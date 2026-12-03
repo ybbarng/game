@@ -55,7 +55,7 @@ import {
   regripAlg,
   removeRotations,
 } from "../algs/transform";
-import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
+import { ALG_SETS, type AlgSetInfo, loadAlgSetOf } from "../learn/alg-sets";
 import { movesOf } from "../learn/judge";
 import type { AlgCase, AlgSet } from "../learn/types";
 import { METHODS_TITLE } from "../nav/learn-names";
@@ -103,7 +103,24 @@ const KIND_LABEL = { main: "대표", alt: "대안", mine: "내 공식" } as cons
 /** 가져오기에서 뺀 공식을 몇 개까지 보이나(나머지는 개수만) */
 const REJECTED_SHOWN = 100;
 
+/** 1LLL 공식은 자료가 커서 1LLL을 쓸 때만 불러온다(주소의 경우나 내 공식에 1LLL이 있으면 먼저, docs/47 16-73) */
 export function AlgsApp() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadAlgSetOf(window.location.search, Object.keys(loadAlgBook())).then(
+      () => live && setReady(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!ready)
+    return <div data-game="cube" className="min-h-dvh bg-neutral-900" />;
+  return <AlgsAppMain />;
+}
+
+function AlgsAppMain() {
   const settings = useCubeSettings();
   const [book, setBookState] = useState<AlgBook>({});
   const [setId, setSetId] = useState<AlgSet>("oll");
@@ -201,8 +218,10 @@ export function AlgsApp() {
               aria-pressed={s.set === setId}
               data-algs-set={s.set}
               onClick={() => {
-                setSetId(s.set);
-                openCase(null);
+                void loadAlgSetOf(`?set=${s.set}`).then(() => {
+                  setSetId(s.set);
+                  openCase(null);
+                });
               }}
               className={cn(
                 "rounded-full px-3 py-1 text-sm",
@@ -367,7 +386,11 @@ export function AlgsApp() {
               const differs = differsFromLesson(book, c);
               const habit = habitOf(book, c);
               return (
-                <li key={c.id}>
+                // 1LLL은 3,422칸이라 화면 밖 칸은 그리지 않게 둔다
+                <li
+                  key={c.id}
+                  className="[contain-intrinsic-size:auto_7rem] [content-visibility:auto]"
+                >
                   <button
                     type="button"
                     data-case-open={c.id}

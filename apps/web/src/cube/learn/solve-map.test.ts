@@ -240,9 +240,9 @@ describe("그래프", () => {
     ]);
   });
 
-  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·코너 먼저 두 걸음·ZZ(COLL·EPLL) COLL·ZZ(ZBLL) ZBLL은 그 강이 있다)", () => {
+  it("모든 걸음에 강이 있다(2026-12-03 마지막으로 CFOP(1LLL) 1LLL에 강이 생겼다, docs/47 16-73)", () => {
     expect(MAP_EDGES.filter((e) => !e.lessons.length).map((e) => e.id)).toEqual(
-      ["1lll"],
+      [],
     );
   });
 
@@ -260,6 +260,8 @@ describe("그래프", () => {
       "zz-coll",
       // 2026-12-03 ZBLL 강이 생겼다(지도에서는 접어 둔다, docs/47 16-68)
       "zz-zbll",
+      // 2026-12-03 1LLL 강이 생겼다(지도에서는 접어 둔다, docs/47 16-73)
+      "cfop-1lll",
       "corners-first",
       "222-beginner",
       "222-from333",
@@ -270,11 +272,12 @@ describe("그래프", () => {
     ]);
   });
 
-  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·ZZ(ZBLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60·16-68)", () => {
+  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·ZZ(ZBLL)·CFOP(1LLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60·16-68·16-73)", () => {
     expect(MAP_METHODS.filter((m) => m.mapExtra).map((m) => m.id)).toEqual([
       "one-alg",
       "zz-coll",
       "zz-zbll",
+      "cfop-1lll",
       "corners-first",
     ]);
   });
@@ -334,7 +337,8 @@ describe("공식 수", () => {
       "petrus-f2l": 0,
       coll: 42,
       zbll: 472,
-      "1lll": null,
+      // ZBLL 472 + ZBLL이 아닌 3,422(docs/47 16-73)
+      "1lll": 3894,
       // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-59)
       "cf-corners": 2,
       "cf-edges": 7,
@@ -378,7 +382,8 @@ describe("공식 수", () => {
       "zz-coll": 58,
       // EO라인·블록은 ZZ와 같고, ZBLL 472(docs/47 16-68)
       "zz-zbll": 484,
-      "cfop-1lll": null,
+      // 십자·F2L은 CFOP와 같고, 1LLL 3,894(docs/47 16-73)
+      "cfop-1lll": 3903,
       "corners-first": 9,
       "222-beginner": 3,
       "222-from333": 2,
@@ -969,7 +974,11 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
     // 단계 지도도 같은 다섯 칸이다(2026-11-29, docs/47 16-41. 예전에는 아래 두 층·OLL·PLL 세 칸이라 둘 모자랐다)
     // ZZ(COLL·EPLL)은 이름이 가리키는 COLL·EPLL 나눔이 띠에 보여 ZZ 강의 단계 지도(마지막 층 한 칸)보다 한 칸 많다
     // (2026-12-02 COLL 강이 생겨 기본 카드가 됨, docs/47 16-60)
-    const more: Partial<Record<string, number>> = { "zz-coll": 1 };
+    // CFOP(1LLL)는 CFOP 과정의 OLL·PLL 두 칸을 1LLL 한 칸으로 줄인 띠다(「십자 → F2L → 1LLL」, 사용자가 아는 차례 그대로)
+    const more: Partial<Record<string, number>> = {
+      "zz-coll": 1,
+      "cfop-1lll": -1,
+    };
     const got = Object.fromEntries(
       MAP_METHODS.filter(
         (m) => !m.extra && m.course && STAGE_SPECS[m.course],
@@ -995,6 +1004,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
         "zz",
         "zz-coll",
         "zz-zbll",
+        "cfop-1lll",
         "corners-first",
         "222-beginner",
         "222-from333",

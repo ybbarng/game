@@ -3,6 +3,7 @@
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
 import { flip } from "./lessons-2look";
+import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { OLL_LESSONS } from "./lessons-cfop-oll";
 import { PLL_LESSONS } from "./lessons-cfop-pll";
 import type { Course, Lesson } from "./types";
@@ -420,5 +421,14 @@ export const CFOP_INTRO: Course = {
   title: "CFOP",
   summary:
     "아래 십자 → F2L 짝 → 전체 OLL·PLL. 마지막 층은 2단계 OLL·PLL로 시작해요.",
-  lessons: [overview, cross, f2lPair, fullSets, ...PLL_LESSONS, ...OLL_LESSONS],
+  // 1LLL 강(CFOP(1LLL) 카드의 1LLL 단계, docs/47 16-73)은 OLL 강 뒤
+  lessons: [
+    overview,
+    cross,
+    f2lPair,
+    fullSets,
+    ...PLL_LESSONS,
+    ...OLL_LESSONS,
+    ...CFOP_1LLL_LESSONS,
+  ],
 };

@@ -54,7 +54,7 @@ function Totals({ m }: { m: MapMethod }) {
   const t = methodTotals(m);
   const parts = [
     // 「공식 87」은 87번 공식처럼 읽혀 개수임을 드러낸다(2026-11-26 사용자)
-    t.formulas !== null ? `공식 ${t.formulas}개` : null,
+    t.formulas !== null ? `공식 ${t.formulas.toLocaleString("ko-KR")}개` : null,
     t.turns !== undefined ? `${t.turns}수` : null,
   ].filter(Boolean);
   return parts.length ? (

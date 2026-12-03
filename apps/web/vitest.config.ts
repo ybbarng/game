@@ -13,6 +13,21 @@ export default defineProject({
           import.meta.url,
         ).pathname,
       },
+      // 1LLL 공식·고른 공식(src/cube/learn/ll1-data-sync.ts)과 강 쪽·표 꼴(ll1-sync.ts)도 같다
+      {
+        find: /^\.\/ll1-data-sync$/,
+        replacement: new URL(
+          "./src/cube/learn/ll1-data-sync.vitest.ts",
+          import.meta.url,
+        ).pathname,
+      },
+      {
+        find: /^\.\/ll1-sync$/,
+        replacement: new URL(
+          "./src/cube/learn/ll1-sync.vitest.ts",
+          import.meta.url,
+        ).pathname,
+      },
       { find: "@", replacement: new URL("./src", import.meta.url).pathname },
     ],
   },

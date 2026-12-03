@@ -123,16 +123,40 @@ const BLOCK_TERMS: OrderedTerm[] = [
 /** ZZ(ZBLL)의 ZBLL 강(docs/47 16-68): 새 낱말은 HQ가 정했다(docs/59 0절) */
 const ZBLL_TERMS: OrderedTerm[] = [
   {
+    // CFOP 강의의 「1LLL 소개」(ZZ보다 먼저 읽는 CFOP 강의 끝)에서도 뜻을 먼저 알린다
     term: "ZBLL",
     use: /ZBLL/,
-    define: /ZBLL\(마지막 층을 공식 하나로\)|ZBLL은 이 두 공식을 공식 하나로/,
+    define:
+      /ZBLL\(마지막 층을 공식 하나로\)|ZBLL은 이 두 공식을 공식 하나로|ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로/,
   },
   { term: "엣지 꼴", use: /엣지 꼴/, define: /「엣지 꼴」로 붙여요/ },
   {
-    // ZZ 엣지 방향 강에서 먼저 「견주는 기준이 되는 스티커」로 알리고, ZBLL 소개에서 그 강의 기준을 다시 정한다
+    // ZZ 엣지 방향 강에서 먼저 「견주는 기준이 되는 스티커」로 알리고, ZBLL 소개에서 그 강의 기준을 다시 정한다.
+    // CFOP 「1LLL 소개」도 먼저 정한다
     term: "기준 스티커",
     use: /기준 스티커/,
-    define: /기준 스티커로 봐요|기준 스티커는 앞면·오른쪽 면 윗줄 끝/,
+    define:
+      /기준 스티커로 봐요|기준 스티커는 앞면·오른쪽 면 윗줄 끝|먼저 「기준 스티커」를 정해요/,
+  },
+];
+
+/** CFOP(1LLL)의 1LLL 강(docs/47 16-73): 새 낱말은 HQ가 정했다(docs/59 0절·5절) */
+const LL1_TERMS: OrderedTerm[] = [
+  {
+    term: "1LLL",
+    use: /1LLL/,
+    define: /1LLL(\([^)]*\))?은 마지막 층을 공식 한 번으로/,
+  },
+  {
+    term: "미리 읽기",
+    use: /미리 읽/,
+    define: /미리 읽기는 OLL 공식을 치기 전에/,
+  },
+  { term: "코너 꼴", use: /코너 꼴/, define: /① 코너 꼴:/ },
+  {
+    term: "맞은편 색",
+    use: /맞은편 색/,
+    define: /맞은편 색은 맞춘 큐브에서/,
   },
 ];
 
@@ -315,7 +339,12 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     { term: "키홀(쓰지 않음)", use: /키홀/, define: /$^/ },
   ],
   "333-2look": [...NOTATION, ...CFOP_TERMS],
-  cfop: [...NOTATION, ...CFOP_TERMS],
+  cfop: [
+    ...NOTATION,
+    ...CFOP_TERMS,
+    ...LL1_TERMS,
+    ...ZBLL_TERMS.filter((t) => t.term !== "엣지 꼴"),
+  ],
   roux: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
   zz: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS, ...ZBLL_TERMS],
   petrus: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],

@@ -13,6 +13,7 @@ import {
   zbllCatalog,
 } from "./ll-cases";
 import { invertAlg } from "./notation";
+import zbllAlgs from "./zbll-algs.json" with { type: "json" };
 import { type AlgChunk, hasShape, memoCost } from "./zbll-chunks";
 import { htm, refAlg, refIsBasic, usesBD } from "./zbll-known";
 import { ZBLL_PICK_STATS, ZBLL_PICKS, type ZbllPick } from "./zbll-picks";
@@ -53,6 +54,14 @@ describe("ZBLL 고른 공식(zbll-picks.ts)", () => {
       );
       expect(llKey(end), c.id).toBe(SOLVED);
     }
+  });
+
+  // 갈래는 강이 가르치는 대로 다를 수 있다(원 공식이 배우는 차례에서 뒤에 나오는 짝은 새 공식으로 센다, docs/47 16-70)
+  it("작은 색인(zbll-algs.json, 1LLL 근거 이름과 훈련이 쓴다)의 공식은 고른 공식 자료와 같다", () => {
+    const slim = zbllAlgs as unknown as Record<string, [string, string]>;
+    expect(Object.keys(slim).sort()).toEqual(Object.keys(ZBLL_PICKS).sort());
+    for (const [id, [alg]] of Object.entries(slim))
+      expect(alg, id).toBe(pickOf(id).alg);
   });
 
   it("길이는 적힌 수 그대로이고 최단 + 4수 안, B·D 면은 쓰지 않는다", () => {

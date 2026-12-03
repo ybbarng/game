@@ -22,6 +22,7 @@ import {
 } from "./big-path";
 import { solveReduced } from "./big-solve";
 import { CF_MAP_STEP, solveCornersFirst } from "./corners-first-path";
+import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { solveTwoLook } from "./ll-compare";
 import {
@@ -63,6 +64,8 @@ export interface StageDemo {
 
 export interface StageSpec {
   stages: CourseStage[];
+  /** 다른 해법 카드의 단계로 배우는 강의 띠(`Course.altStages`) */
+  altStages?: CourseStage[];
   demo?: StageDemo;
   /** 지도 단원 첫 단계 첫머리에 붙일 맥락(지금까지 한 것 → 이번에 할 것) */
   lead?: string;
@@ -488,6 +491,17 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
         goal: "solved",
       },
     ],
+    // 1LLL 강은 CFOP(1LLL) 카드의 단계(십자 → F2L → 1LLL, 해법 화면 걸음 이름)로 보인다(docs/47 16-73). CFOP 띠의 PLL 칸에
+    // 두면 강 머리가 「4단계 중 4단계 / 4 PLL」로 읽혔다
+    altStages: [
+      { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
+      { title: "F2L", lessons: ["cfop-f2l-pair"], goal: "f2l" },
+      {
+        title: "1LLL",
+        lessons: CFOP_1LLL_LESSONS.map((l) => l.id),
+        goal: "solved",
+      },
+    ],
     demo: {
       scramble: CFOP_SCRAMBLE,
       moves: [
@@ -728,6 +742,7 @@ export function withStages(course: Course, spec: StageSpec): Course {
     ...course,
     lessons,
     stages: spec.stages,
+    ...(spec.altStages ? { altStages: spec.altStages } : {}),
     ...(spec.demo
       ? {
           stageDemo: {
@@ -745,9 +760,23 @@ export type LessonPlace =
   | { kind: "stage"; index: number }
   | { kind: "after" };
 
+/** 단원 머리에 보일 띠: 과정 띠에 없고 다른 해법 카드의 단계로만 배우는 강이면 그 띠(`altStages`), 아니면 과정 띠 */
+export function stagesFor(
+  course: Course,
+  lessonId: string,
+): CourseStage[] | undefined {
+  // 과정 띠에 든 강(십자·F2L 등)은 과정 띠를 먼저 쓴다. 따로 띠에만 든 강만 따로 띠로.
+  if (course.stages?.some((s) => s.lessons.includes(lessonId))) {
+    return course.stages;
+  }
+  const alt = course.altStages;
+  if (alt?.some((s) => s.lessons.includes(lessonId))) return alt;
+  return course.stages;
+}
+
 /** 과정 안에서 단원의 자리(띠에 보일 꼬리표) */
 export function lessonPlace(course: Course, lessonId: string): LessonPlace {
-  const stages = course.stages ?? [];
+  const stages = stagesFor(course, lessonId) ?? [];
   const index = stages.findIndex((s) => s.lessons.includes(lessonId));
   if (index >= 0) return { kind: "stage", index };
   if (lessonId === mapLessonId(course.id)) return { kind: "map" };

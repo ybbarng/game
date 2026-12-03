@@ -7,8 +7,8 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { lessonBackView } from "../back-view";
 import type { LearnProgress } from "../learn/progress";
-import { lessonPlace } from "../learn/stage-map";
-import type { Course } from "../learn/types";
+import { lessonPlace, stagesFor } from "../learn/stage-map";
+import type { Course, CourseStage } from "../learn/types";
 import type { CubeSettings } from "../settings";
 import { CubePosterPair } from "./CubePosterPair";
 import { DemoCube } from "./DemoCube";
@@ -32,8 +32,12 @@ function stageStates(course: Course): PuzzleState[] | null {
   return out;
 }
 
-const stageDone = (course: Course, i: number, progress: LearnProgress) => {
-  const st = course.stages?.[i];
+const stageDone = (
+  stages: readonly CourseStage[],
+  i: number,
+  progress: LearnProgress,
+) => {
+  const st = stages[i];
   return (
     st !== undefined &&
     st.lessons.length > 0 &&
@@ -51,7 +55,8 @@ export function StageHeader({
   lessonId: string;
   progress: LearnProgress;
 }) {
-  const stages = course.stages;
+  // 다른 해법 카드의 단계로 배우는 강(CFOP 강의의 1LLL 강)은 그 카드의 띠(docs/47 16-73)
+  const stages = stagesFor(course, lessonId);
   if (!stages || stages.length === 0) return null;
   const place = lessonPlace(course, lessonId);
   const label =
@@ -78,7 +83,7 @@ export function StageHeader({
       </span>
       <ol className="flex flex-wrap items-center gap-1">
         {stages.map((st, i) => {
-          const done = stageDone(course, i, progress);
+          const done = stageDone(stages, i, progress);
           const first = st.lessons[0];
           const cell = (
             <span

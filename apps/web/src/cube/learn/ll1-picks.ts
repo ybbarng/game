@@ -14,9 +14,9 @@
 import { obj } from "@/lib/josa";
 import { LL_PICKS, type UpTurn } from "./full-ll-picks";
 import { keepsCenters } from "./ll-cases";
-import type { Ll1BundleKey, Ll1Case } from "./ll1-cases";
+import type { Ll1Case } from "./ll1-cases";
 import { ollName, pllName } from "./ll1-cases";
-import stats from "./ll1-picks/stats.json";
+import stats from "./ll1-picks/stats.json" with { type: "json" };
 import { type AlgChunk, chunkAlg } from "./zbll-chunks";
 import { htm, refAlg, refName } from "./zbll-known";
 import type { PairRelation } from "./zbll-picks";
@@ -40,27 +40,8 @@ export interface Ll1Pick {
   source?: string;
 }
 
-interface BundleFile {
-  cases: Record<string, Ll1Pick>;
-}
-
-const LOADERS: Record<Ll1BundleKey, () => Promise<{ default: unknown }>> = {
-  "oll-dot": () => import("./ll1-picks/dot.json"),
-  "oll-tscw": () => import("./ll1-picks/tscw.json"),
-  "oll-ccp": () => import("./ll1-picks/ccp.json"),
-  "oll-ifish": () => import("./ll1-picks/ifish.json"),
-  "oll-knight": () => import("./ll1-picks/knight.json"),
-  "oll-l": () => import("./ll1-picks/l.json"),
-  "oll-bolt": () => import("./ll1-picks/bolt.json"),
-};
-
-/** 묶음 하나의 고른 공식(경우 id → 공식) */
-export async function loadLl1Picks(
-  bundle: Ll1BundleKey,
-): Promise<Record<string, Ll1Pick>> {
-  const m = await LOADERS[bundle]();
-  return (m.default as BundleFile).cases;
-}
+// 묶음 파일을 불러오는 길은 작은 모듈에 있다(열람 표 장치가 처음부터 부른다)
+export { ll1Pick, ll1PicksNow, loadLl1Picks } from "./ll1-picks-load";
 
 export const LL1_PICK_STATS = stats;
 
@@ -77,6 +58,69 @@ export function ll1PickChunks(p: Ll1Pick): AlgChunk[] {
           say: `앞에서 배운 ${obj(refName(r))} 쳐요.`,
         },
   );
+}
+
+/** 강에서 가르치는 갈래: 이어 치기 / 외우는 공식(무리에서 배우는 차례가 가장 앞선 경우) / 그 짝(앞에서 익힌 공식의 거꾸로·거울) */
+export type Ll1Role =
+  | { role: "combo" }
+  | { role: "new" }
+  | { role: "pair"; src: string; rel: PairRelation };
+
+const BITS: Record<PairRelation, number> = {
+  inverse: 1,
+  mirror: 2,
+  "inverse-mirror": 3,
+};
+const REL_OF: PairRelation[] = [
+  "inverse",
+  "inverse",
+  "mirror",
+  "inverse-mirror",
+];
+
+/**
+ * 고른 공식의 무리(새 공식 하나 + 그 거꾸로·거울 짝)에서 배우는 차례(`order`, 강 차례 = 경우 목록 차례)가 가장 앞선 경우를 외우는
+ * 공식으로, 나머지를 그 공식의 짝으로 다시 정한다. 자료의 새 공식이 배우는 차례에서 뒤에 오면 짝이 먼저 나오기 때문이다
+ * (ZBLL은 이런 짝을 새 공식으로 가르쳤다, docs/47 16-70). 거꾸로·거울은 서로 바꿔도 같고 두 번 하면 처음으로 돌아오니, 짝 사이
+ * 관계는 두 관계를 겹친 것이다
+ */
+export function ll1TeachRoles(
+  order: readonly string[],
+  picks: Record<string, Ll1Pick>,
+): Map<string, Ll1Role> {
+  const at = new Map(order.map((id, i) => [id, i]));
+  const fam = new Map<string, { id: string; bits: number }[]>();
+  for (const id of order) {
+    const p = picks[id];
+    if (!p) throw new Error(`고른 공식 없음: ${id}`);
+    if (p.kind === "combo") continue;
+    const root = p.kind === "pair" ? (p.from as [string, PairRelation])[0] : id;
+    const bits =
+      p.kind === "pair" ? BITS[(p.from as [string, PairRelation])[1]] : 0;
+    const list = fam.get(root) ?? [];
+    list.push({ id, bits });
+    fam.set(root, list);
+  }
+  const out = new Map<string, Ll1Role>();
+  for (const id of order)
+    if (picks[id]?.kind === "combo") out.set(id, { role: "combo" });
+  for (const members of fam.values()) {
+    const first = [...members].sort(
+      (a, b) => (at.get(a.id) as number) - (at.get(b.id) as number),
+    )[0] as { id: string; bits: number };
+    for (const m of members)
+      out.set(
+        m.id,
+        m === first
+          ? { role: "new" }
+          : {
+              role: "pair",
+              src: first.id,
+              rel: REL_OF[first.bits ^ m.bits] as PairRelation,
+            },
+      );
+  }
+  return out;
 }
 
 const amount = (t: string) => (t.endsWith("2") ? 2 : t.endsWith("'") ? 3 : 1);
@@ -124,7 +168,9 @@ function regripOf(alg: string): string {
 }
 
 /** 미리 읽기 대안: OLL 강 쥔 모양에서 그 OLL 공식 → 윗면 돌리기 → 남는 PLL 공식 */
-export function ll1Preview(c: Ll1Case): Ll1Preview {
+export function ll1Preview(
+  c: Pick<Ll1Case, "oll" | "pll" | "pllPre" | "after">,
+): Ll1Preview {
   const steps: Ll1Preview["steps"] = [
     {
       moves: pickAlg(c.oll),

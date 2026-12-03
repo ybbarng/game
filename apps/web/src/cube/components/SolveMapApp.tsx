@@ -464,7 +464,7 @@ export function MapScreen({
                   <MethodAlias m={m} className="text-xs" />
                   {t.formulas !== null && (
                     <span className="whitespace-nowrap text-white/60 text-xs">
-                      공식 {t.formulas}개
+                      공식 {t.formulas.toLocaleString("ko-KR")}개
                     </span>
                   )}
                   {t.turns !== undefined && (

@@ -22,7 +22,7 @@ import {
   U,
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
-
+import { LL1_IDS } from "./algs-1lll";
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { EDGES_5X5, PARITY_4X4 } from "./algs-big";
 import { COLL_CASES } from "./algs-coll";
@@ -60,6 +60,7 @@ import {
   SPLIT_RIGHT,
   WHITE_UP,
 } from "./lessons-cfop";
+import { LL1_INTRO, LL1_OLL_LESSONS, LL1_RECOG } from "./lessons-cfop-1lll";
 import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { TWIST as ONE_TWIST } from "./one-alg-path";
 import { CENTER_FORMULAS } from "./picture-path";
@@ -757,14 +758,16 @@ const BASE_EDGES: readonly MapEdge[] = [
     lessons: ZZ_ZBLL_LESSONS.map((l) => l.id),
     formulas: ids(ZBLL_CASES),
   },
-  // 사이트에 단원이 없는 마지막 층 갈래(공식 모음 자료가 없어 공식 수는 비운다)
+  // CFOP(1LLL)의 1LLL: 「1LLL 소개」 → OLL 강 50 → 「1LLL 한 번에 알아보기」(lessons-cfop-1lll.ts, docs/47 16-73). 엣지 블럭이 다
+  // 위를 보는 ZBLL 472는 ZZ(ZBLL) 카드의 ZBLL 강에서 배운다(해법 화면은 그 해법 강의의 강만 걸음 아래 둔다, `teachingLessons`).
+  // 공식 수는 ZBLL 472 + 1LLL 3,422(PLL 21은 CFOP PLL 강에서 배운다)
   {
     id: "1lll",
     from: "f2l",
     to: "solved",
     title: "1LLL",
-    lessons: [],
-    formulas: null,
+    lessons: [LL1_INTRO.id, ...LL1_OLL_LESSONS.map((l) => l.id), LL1_RECOG.id],
+    formulas: [...ids(ZBLL_CASES), ...LL1_IDS],
   },
   {
     id: "cf-corners",
@@ -1112,7 +1115,8 @@ const MAP_METHODS_3: readonly MapMethod[] = [
   {
     id: "cfop-1lll",
     title: "CFOP(1LLL)",
-    extra: true,
+    // 2026-12-03 1LLL 강이 생겨(docs/47 16-73) ZZ(ZBLL)처럼 해법 카드로 보이고, 지도에서는 그대로 접어 둔다
+    mapExtra: true,
     course: "cfop",
     // 십자 → F2L → 마지막 층 한 번
     edges: ["cross", "f2l", "1lll"],
