@@ -14,11 +14,12 @@
  *    이어 붙인 그림. 칸은 이 그림을 넘겨 도는 것처럼 보인다(3D 문맥을 여럿 띄우지 않는다).
  * 3) 정지 그림 `public/cube/tiers/emblem3d/still/<티어>-<s|m|l>.webp`(emblem3d/still.ts): 정면 한 장, 투명 바탕. 작은
  *    단계(s)는 작게 봐도 알아보게 맞춰 찍는다(칸을 더 채움·밝힘·테두리, 티어 색 살리기 `SMALL_TINT`).
- * 4) Cubie 앱에 묶는 PNG `apps/cubie/Resources/Emblems/<티어>.png`(32pt·64px)와 `Emblems/big/<티어>.png`(64pt·128px).
- * 4-1) Cubie 티어표 진열과 메뉴 프로필 칸의 흔들기 그림 `apps/cubie/Resources/Emblems/sway/`(`ONLY=cubie-sway`). 사다리
- *    칸은 2) 진열 칸 그림을 앱이 그대로 묶는다(`apps/cubie/build.sh`).
- * 4-2) Cubie HDR 배율 지도 `apps/cubie/Resources/Emblems/hdr/`(`ONLY=cubie-hdr`, 보석 티어만): 4-1 그림과 같은 각마다
- *    회색 한 장. HDR 화면에서 앱이 색 그림에 곱해 반짝임을 흰색보다 밝게 그린다(docs/52 5-16). 4-1을 다시 찍으면 함께.
+ * 4) Cubie 앱에 묶는 그림(`ONLY=cubie`, `cubie-sway`·`cubie-hdr`도 같은 일, 모두 AVIF, 크기 여섯을 한 번에 찍어야 한다):
+ *    정지 그림 `apps/cubie/Resources/Emblems/<티어>.avif`(32pt·64px)·`big/<티어>.avif`(64pt·128px), 티어표 진열과 메뉴
+ *    프로필 칸의 흔들기 그림 `sway/`, 사다리 칸 띠 `ladder/`(2) 진열 칸 그림과 같은 장), HDR 배율 지도 `hdr/`(보석 티어만,
+ *    흔들기 그림과 같은 각마다 회색 한 장. HDR 화면에서 앱이 색 그림에 곱해 반짝임을 흰색보다 밝게 그린다, docs/52 5-16).
+ *    3×3이 아닌 크기는 3×3 장과 다른 큐브 둘레 네모만 잘라 `<n>x<n>/` 아래에 두고, 앱이 3×3 장 위에 얹는다(네모 자리
+ *    `Emblems/patches.json`, 얹은 결과와 원래 장의 차 `apps/cubie/docs/emblem-patch-check.json`, docs/47 16-63 「앱 용량」).
  * 5) README 그림 `apps/cubie/docs/tiers.webp`: 열 티어를 아래에서 위로 오르는 사다리로(투명 바탕, GitHub 밝은·어두운 화면 모두).
  *
  * 큐브 크기(docs/47 16-63): 위 그림을 모두 큐브 크기 여섯(2×2~7×7)마다 그 칸 수의 엠블럼으로 찍는다. 3×3은 위 자리 그대로,
@@ -34,7 +35,7 @@
  *   `emblem3d/poster.test.ts`가 빠진 파일·남은 파일을 잡는다.
  * - 브라우저는 화면 시험과 같이 시스템 Chrome(`e2e/browser.ts`), 헤드리스. 찍는 고리는 티어 화면의 `?emblemCapture=1`.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -51,6 +52,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 import { BROWSER } from "../e2e/browser.ts";
+import * as pack from "../src/cube/tiers/emblem3d/cubiePack.ts";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const readmeFile = join(web, "../cubie/docs/tiers.webp");
@@ -67,28 +69,16 @@ const cubeSub = (n) => (n === 3 ? "" : `${n}x${n}`);
 let posterDir;
 let stillDir;
 let spriteDir;
-let cubieDir;
-let cubieSwayDir;
-let cubieHdrDir;
 let ladderFile;
-let CUBIE;
 /** 이 크기의 큐브로 찍게 자리를 바꾼다(찍기 고리에도 칸 수를 넘긴다) */
 async function pickCube(page, n) {
   posterDir = join(web, "public/cube/tiers/emblem3d", cubeSub(n));
   stillDir = join(posterDir, "still");
   spriteDir = join(posterDir, "sprite");
-  cubieDir = join(web, "../cubie/Resources/Emblems", cubeSub(n));
-  cubieSwayDir = join(cubieDir, "sway");
-  cubieHdrDir = join(cubieDir, "hdr");
   ladderFile = join(
     web,
     `src/cube/tiers/emblem3d/ladder-measure${n === 3 ? "" : `-${n}`}.json`,
   );
-  // Cubie: 32pt(64px)는 작은 단계 맞춤, 64pt(128px)는 보통
-  CUBIE = [
-    { dir: cubieDir, px: 64, ...SMALL, small: true },
-    { dir: join(cubieDir, "big"), px: 128 },
-  ];
   await page.evaluate((c) => {
     window.__emblemCube = c;
   }, n);
@@ -169,7 +159,8 @@ const STILLS = [
  * 고르게 나누고, 앱은 이웃한 두 장을 겹쳐 사이 각을 메운다. 한 장씩 파일로 둔다(앱이 지금 보이는 장만 풀어 메모리를
  * 아낀다). 메뉴 프로필 칸(32pt)은 정지 그림 작은 단계와 같은 맞춤으로 `CUBIE_MENU_FRAMES`각을 투명 바탕에 찍어 가로로
  * 이어 붙인다. 앱 `TierShowcase.heroFrames`·`menuFrames`와 같아야 한다(앱 시험 `TierShowcaseTests`가 묶은 파일 수를 본다).
- * 장 수·품질은 앱 크기와 맞바꾼 값이다(25장 품질 0.75면 큰 칸만 4.9MB, docs/52 5-11)
+ * 장 수는 앱 크기와 맞바꾼 값이다(docs/52 5-11). 품질은 AVIF q50(4:4:4): 예전 WebP q0.72와 평균 화소 차가 같고 0.6배쯤
+ * 작다(docs/47 16-63 「앱 용량」)
  */
 const evenYaws = (count) =>
   Array.from(
@@ -180,24 +171,53 @@ const CUBIE_SWAY_FRAMES = 21;
 const CUBIE_SWAY_YAWS = evenYaws(CUBIE_SWAY_FRAMES);
 const CUBIE_MENU_FRAMES = 13;
 const CUBIE_MENU_YAWS = evenYaws(CUBIE_MENU_FRAMES);
-const CUBIE_SWAY_QUALITY = Number(process.env.CUBIE_SWAY_QUALITY ?? 0.72);
-const CUBIE_MENU_QUALITY = 0.8;
+/** Cubie: 32pt(64px)는 작은 단계 맞춤, 64pt(128px)는 보통 */
+const CUBIE_SMALL = { px: 64, ...SMALL, small: true };
+const CUBIE_BIG = { px: 128 };
 /**
- * Cubie HDR 배율 지도(`ONLY=cubie-hdr`, docs/52 5-16): 보석 티어의 흔들기 그림마다 같은 각의 회색 그림 한 장. 값 v는
+ * AVIF 품질 후보(낮은 것부터). 종류·티어마다 얹은 결과가 원래 장과 `CUBIE_AIM` 안인 가장 낮은 품질을 고른다(금속은 낮게,
+ * 반짝이는 보석·작은 메뉴 띠는 높게). 알파 품질은 색 품질 + 20(최대 100)
+ */
+const CUBIE_QS = [35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
+/** 고를 때 겨냥하는 차(상한 3보다 조금 낮게, 모든 장으로 다시 잴 때 넘지 않게) */
+const CUBIE_AIM = 2.85;
+const cubieOut = join(web, "../cubie/Resources/Emblems");
+const cubieCheckFile = join(web, "../cubie/docs/emblem-patch-check.json");
+/**
+ * 크기마다 찍은 무손실 원본(짐을 꾸린 뒤 지운다). `CUBIE_SRC=<폴더>`면 남겨 둔 원본(`CUBIE_KEEP_SRC=1`)으로 찍지 않고
+ * 짐만 다시 꾸린다(`ONLY=cubie-pack`)
+ */
+const cubieReuse = process.env.CUBIE_SRC ?? "";
+const cubieSrc = cubieReuse || mkdtempSync(join(tmpdir(), "cubie-emblem-src-"));
+/**
+ * Cubie HDR 배율 지도(docs/52 5-16): 보석 티어의 흔들기 그림마다 같은 각의 회색 그림 한 장. 값 v는
  * 배율 1 + (HDR_HEADROOM-1)·v/255. HDR 화면이면 앱이 색 그림(4-1)을 선형으로 펴서 이 배율을 곱해 흰색보다 밝게 그린다.
  * 큰 칸은 사이트 HDR 길이 그 각에서 그리는 장 그대로에서 잰 배율(SDR 화면 값으로 찍은 장과 1/3로 줄여 찍은 장의 비),
  * 메뉴 칸은 정지 그림 작은 단계와 같은 맞춤에서 HDR 길과 같은 규칙으로 잰 배율(`ShotJob.boost`)
  */
-/** 배율 지도 WebP 품질(회색, 거의 검정이라 작다) */
-const CUBIE_HDR_QUALITY = Number(process.env.CUBIE_HDR_QUALITY ?? 0.8);
 /** 큰 칸 배율을 잴 때 이 아래 SDR 값(선형, 가장 큰 채널)은 키우지 않는다(키우는 곳은 톤 매핑 전 1.5 넘는 밝은 곳뿐) */
 const BOOST_FLOOR = 0.2;
 
 const want = (k) => !ONLY || ONLY === k;
+/**
+ * Cubie 그림은 크기 여섯을 견줘 네모를 정하므로 여섯을 한 번에, 열 티어를 모두 찍을 때만 만든다
+ * (`ONLY=cubie`, 예전 이름 `cubie-sway`·`cubie-hdr`도 같은 일)
+ */
+const cubieWanted =
+  (want("cubie") || ONLY === "cubie-sway" || ONLY === "cubie-hdr") &&
+  !TIER &&
+  ALL_CUBES.every((n) => CUBES.includes(n));
+if (ONLY.startsWith("cubie") && ONLY !== "cubie-pack" && !cubieWanted) {
+  console.error(
+    "Cubie 그림은 크기 여섯·열 티어를 한 번에 찍는다(CUBES·TIER를 빼고 다시)",
+  );
+  if (!cubieReuse) rmSync(cubieSrc, { recursive: true, force: true });
+  process.exit(1);
+}
 
 let server = null;
 let base = process.env.BASE ?? "";
-if (!base) {
+if (!base && ONLY !== "cubie-pack") {
   if (
     !existsSync(join(web, "out/cube/tiers.html")) &&
     !existsSync(join(web, "out/cube/tiers/index.html"))
@@ -559,102 +579,430 @@ async function sprites(page) {
   }
 }
 
-/** PNG data URL 여럿 → 각각 WebP 바이트(브라우저 안에서) */
-async function webpsOf(page, urls, quality) {
-  const list = await page.evaluate(
-    async ([us, q]) => {
-      const out = [];
-      for (const u of us) {
-        const bmp = await createImageBitmap(await (await fetch(u)).blob());
-        const c = new OffscreenCanvas(bmp.width, bmp.height);
-        c.getContext("2d").drawImage(bmp, 0, 0);
-        const blob = await c.convertToBlob({ type: "image/webp", quality: q });
-        const buf = new Uint8Array(await blob.arrayBuffer());
-        let s = "";
-        for (const x of buf) s += String.fromCharCode(x);
-        out.push(btoa(s));
-      }
-      return out;
-    },
-    [urls, quality],
-  );
-  return list.map((b) => Buffer.from(b, "base64"));
-}
-
-/** Cubie 흔들기 그림: 큰 칸(280pt·배율 2, 불투명 티어표 바탕) 한 장씩과 메뉴 프로필 칸(32pt, 투명) 띠 */
-async function cubieSway(page) {
-  let total = 0;
-  for (const tier of TIERS) {
-    const dir = join(cubieSwayDir, tier);
-    rmSync(dir, { recursive: true, force: true });
+/**
+ * Cubie 그림의 무손실 원본을 이 크기로 찍어 둔다(`cubieSrc/<n>/<종류>/<티어>/NN.png`). 종류: 큰 칸 흔들기 `sway`(280pt·
+ * 배율 2, 불투명 티어표 바탕), 메뉴 프로필 칸 `menu`(32pt, 투명, 정지 그림 작은 단계와 같은 맞춤), 사다리 칸 `ladder`
+ * (사이트 진열 칸 그림과 같은 장), 보석 티어의 HDR 배율 지도 `hdr`·`hdrMenu`, 정지 그림 `still`(00 작은 단계, 01 큰 단계)
+ */
+async function cubieSources(page, n) {
+  const put = (kind, tier, list) => {
+    const dir = join(cubieSrc, String(n), kind, tier);
     mkdirSync(dir, { recursive: true });
-    const urls = await page.evaluate((j) => window.__emblemCapture.frames(j), {
+    for (const [i, u] of list.entries())
+      writeFileSync(
+        join(dir, `${String(i).padStart(2, "0")}.png`),
+        fromDataUrl(u),
+      );
+  };
+  const frames = (j) =>
+    page.evaluate((x) => window.__emblemCapture.frames(x), j);
+  const room = await page.evaluate(() => window.__emblemCapture.hdrHeadroom);
+  for (const tier of TIERS) {
+    put(
+      "sway",
+      tier,
+      await frames({
+        tier,
+        size: HERO_SIZE,
+        yaws: CUBIE_SWAY_YAWS,
+        pageColor: PAGE.dark,
+      }),
+    );
+    const menu = [];
+    for (const yaw of CUBIE_MENU_YAWS)
+      menu.push(
+        await stillPng(page, { ...CUBIE_SMALL, tier, yaws: [yaw], yaw }),
+      );
+    put("menu", tier, menu);
+    put(
+      "ladder",
+      tier,
+      await frames({
+        tier,
+        size: LADDER_SIZE,
+        yaws: SPRITE_YAWS,
+        pageColor: PAGE.dark,
+      }),
+    );
+    put("still", tier, [
+      await stillPng(page, { ...CUBIE_SMALL, tier }),
+      await stillPng(page, { ...CUBIE_BIG, tier }),
+    ]);
+    if (!HDR_TIERS.includes(tier)) continue;
+    const job = {
       tier,
       size: HERO_SIZE,
       yaws: CUBIE_SWAY_YAWS,
       pageColor: PAGE.dark,
-    });
-    const files = await webpsOf(page, urls, CUBIE_SWAY_QUALITY);
-    let sum = 0;
-    files.forEach((b, i) => {
-      writeFileSync(join(dir, `${String(i).padStart(2, "0")}.webp`), b);
-      sum += b.length;
-    });
-    total += sum;
-    console.log(`${shown(dir)} ${files.length}장 ${(sum / 1024).toFixed(1)}KB`);
-    // 메뉴 프로필 칸: 정지 그림 작은 단계와 같은 맞춤(칸 채움·밝힘·테두리·티어 색)으로 각마다, 가로로 이어 붙인 PNG
-    const cubieSmall = CUBIE[0];
-    const frames = [];
+      path: "hdr",
+    };
+    const flat = await frames({ ...job, headroom: 1 });
+    const third = await frames({ ...job, view: 1 / room });
+    put("hdr", tier, await gainUrls(page, flat, third, room));
+    const boost = [];
     for (const yaw of CUBIE_MENU_YAWS)
-      frames.push(
-        await stillPng(page, { ...cubieSmall, tier, yaws: [yaw], yaw }),
+      boost.push(
+        await stillPng(page, {
+          ...CUBIE_SMALL,
+          tier,
+          yaws: [yaw],
+          yaw,
+          boost: true,
+        }),
       );
-    const strip = await page.evaluate(
-      async ([list, quality]) => {
-        const imgs = await Promise.all(
-          list.map(async (u) =>
-            createImageBitmap(await (await fetch(u)).blob()),
-          ),
-        );
-        const w = imgs[0].width;
-        const c = new OffscreenCanvas(w * imgs.length, w);
-        const ctx = c.getContext("2d");
-        for (const [i, im] of imgs.entries()) ctx.drawImage(im, i * w, 0);
-        const blob = await c.convertToBlob({ type: "image/webp", quality });
-        const buf = new Uint8Array(await blob.arrayBuffer());
-        let s = "";
-        for (const x of buf) s += String.fromCharCode(x);
-        return btoa(s);
-      },
-      [frames, CUBIE_MENU_QUALITY],
-    );
-    const bytes = Buffer.from(strip, "base64");
-    total += bytes.length;
-    save(join(cubieSwayDir, `${tier}-menu.webp`), bytes);
+    put("hdrMenu", tier, boost);
   }
-  console.log(`Cubie 흔들기 그림 합계 ${(total / 1024 / 1024).toFixed(2)}MB`);
+  console.log(`Cubie 원본 ${n}×${n} 찍음`);
 }
 
-/** 그림 여럿(data URL)을 가로로 이어 붙인 WebP 바이트 */
-async function stripWebp(page, urls, quality) {
-  const b64 = await page.evaluate(
-    async ([list, q]) => {
-      const imgs = await Promise.all(
-        list.map(async (u) => createImageBitmap(await (await fetch(u)).blob())),
-      );
-      const w = imgs[0].width;
-      const c = new OffscreenCanvas(w * imgs.length, w);
-      const ctx = c.getContext("2d");
-      for (const [i, im] of imgs.entries()) ctx.drawImage(im, i * w, 0);
-      const blob = await c.convertToBlob({ type: "image/webp", quality: q });
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      let s = "";
-      for (const x of buf) s += String.fromCharCode(x);
-      return btoa(s);
-    },
-    [urls, quality],
+/**
+ * Cubie 그림 종류: 장 수, 투명한지, 띠(가로로 이어 붙임)인지, 묶는 자리(3×3 기준 `Emblems` 아래, 다른 크기는
+ * `Emblems/<n>x<n>` 아래 같은 자리). 앱 `EmblemArt`·`EmblemPatch`와 같아야 한다(앱 시험 `TierShowcaseTests`가 본다)
+ */
+const CUBIE_KINDS = [
+  {
+    key: "sway",
+    frames: CUBIE_SWAY_FRAMES,
+    alpha: false,
+    strip: false,
+    gems: false,
+    file: (t, i) => `sway/${t}/${String(i).padStart(2, "0")}.avif`,
+  },
+  {
+    key: "menu",
+    frames: CUBIE_MENU_FRAMES,
+    alpha: true,
+    strip: true,
+    gems: false,
+    file: (t) => `sway/${t}-menu.avif`,
+  },
+  {
+    key: "ladder",
+    frames: SPRITE_FRAMES,
+    alpha: false,
+    strip: true,
+    gems: false,
+    file: (t) => `ladder/${t}.avif`,
+  },
+  {
+    key: "hdr",
+    frames: CUBIE_SWAY_FRAMES,
+    alpha: false,
+    strip: false,
+    gems: true,
+    file: (t, i) => `hdr/${t}/${String(i).padStart(2, "0")}.avif`,
+  },
+  {
+    key: "hdrMenu",
+    frames: CUBIE_MENU_FRAMES,
+    alpha: false,
+    strip: true,
+    gems: true,
+    file: (t) => `hdr/${t}-menu.avif`,
+  },
+];
+
+/** 일을 `limit`개씩 함께 돌린다 */
+async function pool(jobs, limit) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (next < jobs.length) {
+        const i = next++;
+        out[i] = await jobs[i]();
+      }
+    }),
   );
-  return Buffer.from(b64, "base64");
+  return out;
+}
+
+const run = (cmd, args) =>
+  new Promise((resolve, reject) =>
+    execFile(cmd, args, (e) => (e ? reject(e) : resolve())),
+  );
+
+/** 화소 → AVIF 파일, 다시 풀어 화소로(얹은 결과를 잴 때 쓰는 값은 앱이 받는 것과 같은 손실 뒤 값) */
+async function avif(px, alpha, file, q) {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = mkdtempSync(join(tmpdir(), "cubie-avif-"));
+  try {
+    const src = join(tmp, "in.png");
+    const back = join(tmp, "out.png");
+    writeFileSync(src, pack.encodePng(px, alpha));
+    await run("avifenc", [
+      "-q",
+      String(q),
+      ...(alpha ? ["--qalpha", String(Math.min(100, q + 20))] : []),
+      "--yuv",
+      "444",
+      "-s",
+      "4",
+      "-j",
+      "1",
+      "--ignore-icc",
+      src,
+      file,
+    ]);
+    await run("avifdec", ["--depth", "8", file, back]);
+    return pack.decodePng(readFileSync(back));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+const readSrc = (n, kind, tier, count) =>
+  Array.from({ length: count }, (_, i) =>
+    pack.decodePng(
+      readFileSync(
+        join(
+          cubieSrc,
+          String(n),
+          kind,
+          tier,
+          `${String(i).padStart(2, "0")}.png`,
+        ),
+      ),
+    ),
+  );
+
+/**
+ * 네모 고르기: 문턱(`pack.PATCH_THRESHOLDS`, 큰 것부터)마다 크기 다섯·모든 장에서 3×3 장과 문턱 넘게 다른 곳을 덮는 네모를
+ * 잡고, 무손실 원본끼리 얹었을 때 네모 밖에 남는 차가 `pack.PATCH_LEFT`(평균·이음매 띠) 안인 가장 작은 네모. 금속은 큐브 둘레만
+ * 달라 어느 문턱이든 같은 네모이고, 보석은 번짐이 큐브 밖으로 옅게 퍼져 문턱을 올리면 네모가 많이 줄어든다
+ */
+function pickBox(src, kind, w, h) {
+  let last = null;
+  for (const th of pack.PATCH_THRESHOLDS) {
+    let box = null;
+    for (const n of ALL_CUBES)
+      if (n !== 3)
+        for (let i = 0; i < kind.frames; i++)
+          box = pack.unionBox(box, pack.diffBox(src[3][i], src[n][i], th));
+    box = pack.padBox(box ?? { x: 0, y: 0, w: 1, h: 1 }, pack.PATCH_PAD, w, h);
+    last = box;
+    let mean = 0;
+    let seam = 0;
+    for (const n of ALL_CUBES)
+      if (n !== 3)
+        for (let i = 0; i < kind.frames; i++) {
+          const made = pack.paste(
+            src[3][i],
+            pack.crop(src[n][i], box),
+            box.x,
+            box.y,
+          );
+          mean = Math.max(mean, pack.meanDiff(made, src[n][i], kind.alpha));
+          seam = Math.max(
+            seam,
+            pack.meanDiff(made, src[n][i], kind.alpha, pack.inSeam(box)),
+          );
+        }
+    if (mean <= pack.PATCH_LEFT.mean && seam <= pack.PATCH_LEFT.seam)
+      return box;
+  }
+  return last;
+}
+
+/**
+ * 짐 꾸리기(docs/47 16-63 「앱 용량」): 크기 여섯의 원본에서 3×3 장은 통째로, 다른 크기는 3×3 장과 다른 큐브 둘레 네모
+ * (그 종류·티어의 모든 크기·모든 장에서 문턱 넘게 다른 곳을 덮는 하나)만 잘라 AVIF로 묶는다. 앱처럼 3×3 장 위에 얹은
+ * 결과를 그 크기의 원래 장과 견줘 평균 화소 차·이음매 띠 차가 상한을 넘으면 실패한다
+ */
+async function cubiePack() {
+  const rects = {};
+  const check = {
+    limit: pack.PATCH_MAX_DIFF,
+    seamLimit: pack.PATCH_SEAM_MAX_DIFF,
+    kinds: {},
+  };
+  const bad = [];
+  rmSync(cubieOut, { recursive: true, force: true });
+  const dirOf = (n) => join(cubieOut, cubeSub(n));
+  for (const kind of CUBIE_KINDS) {
+    rects[kind.key] = {};
+    check.kinds[kind.key] = {};
+    for (const tier of ALL_TIERS) {
+      if (kind.gems && !HDR_TIERS.includes(tier)) continue;
+      const src = Object.fromEntries(
+        ALL_CUBES.map((n) => [n, readSrc(n, kind.key, tier, kind.frames)]),
+      );
+      const { w, h } = src[3][0];
+      const box = pickBox(src, kind, w, h);
+      rects[kind.key][tier] = [box.x, box.y, box.w, box.h];
+      /**
+       * 품질 `q`로 장 `idx`들을 묶고(3×3은 통째로, 다른 크기는 네모만) 크기마다 얹은 결과의 가장 큰 평균 화소 차·이음매 띠 차.
+       * 띠는 한 파일이라 늘 모든 장
+       */
+      const tryQ = async (q, idx) => {
+        let base;
+        const patches = {};
+        if (kind.strip) {
+          base = pack.hsplit(
+            await avif(
+              pack.hstack(src[3]),
+              kind.alpha,
+              join(dirOf(3), kind.file(tier)),
+              q,
+            ),
+            kind.frames,
+          );
+          for (const n of ALL_CUBES)
+            if (n !== 3)
+              patches[n] = pack.hsplit(
+                await avif(
+                  pack.hstack(src[n].map((f) => pack.crop(f, box))),
+                  kind.alpha,
+                  join(dirOf(n), kind.file(tier)),
+                  q,
+                ),
+                kind.frames,
+              );
+        } else {
+          const jobs = [];
+          base = [];
+          for (const i of idx) {
+            jobs.push(async () => {
+              base[i] = await avif(
+                src[3][i],
+                kind.alpha,
+                join(dirOf(3), kind.file(tier, i)),
+                q,
+              );
+            });
+            for (const n of ALL_CUBES)
+              if (n !== 3)
+                jobs.push(async () => {
+                  patches[n] ??= [];
+                  patches[n][i] = await avif(
+                    pack.crop(src[n][i], box),
+                    kind.alpha,
+                    join(dirOf(n), kind.file(tier, i)),
+                    q,
+                  );
+                });
+          }
+          await pool(jobs, 6);
+        }
+        const row = {};
+        for (const n of ALL_CUBES) {
+          let mean = 0;
+          let seam = 0;
+          for (const i of kind.strip ? [...src[3].keys()] : idx) {
+            const made =
+              n === 3
+                ? base[i]
+                : pack.paste(base[i], patches[n][i], box.x, box.y);
+            mean = Math.max(mean, pack.meanDiff(made, src[n][i], kind.alpha));
+            if (n !== 3)
+              seam = Math.max(
+                seam,
+                pack.meanDiff(made, src[n][i], kind.alpha, pack.inSeam(box)),
+              );
+          }
+          row[n] = {
+            mean: Number(mean.toFixed(3)),
+            seam: Number(seam.toFixed(3)),
+          };
+        }
+        return row;
+      };
+      const all = [...src[3].keys()];
+      const sample = kind.strip
+        ? all
+        : [0, Math.floor(kind.frames / 2), kind.frames - 1];
+      const worst = (row, k) => Math.max(...ALL_CUBES.map((n) => row[n][k]));
+      let qi = 0;
+      // 몇 장으로 겨냥하는 차 안의 가장 낮은 품질을 찾고, 모든 장으로 다시 재서 상한을 넘으면 한 단계씩 올린다
+      while (qi < CUBIE_QS.length - 1) {
+        const r = await tryQ(CUBIE_QS[qi], sample);
+        if (worst(r, "mean") <= CUBIE_AIM && worst(r, "seam") <= CUBIE_AIM)
+          break;
+        qi++;
+      }
+      let row;
+      for (;;) {
+        row = await tryQ(CUBIE_QS[qi], all);
+        const ok =
+          worst(row, "mean") <= pack.PATCH_MAX_DIFF &&
+          worst(row, "seam") <= pack.PATCH_SEAM_MAX_DIFF;
+        if (ok || qi === CUBIE_QS.length - 1) break;
+        qi++;
+      }
+      for (const n of ALL_CUBES)
+        if (
+          row[n].mean > pack.PATCH_MAX_DIFF ||
+          row[n].seam > pack.PATCH_SEAM_MAX_DIFF
+        )
+          bad.push(
+            `${kind.key} ${tier} ${n}×${n}: 평균 ${row[n].mean} 이음매 ${row[n].seam}`,
+          );
+      check.kinds[kind.key][tier] = { q: CUBIE_QS[qi], ...row };
+      console.log(
+        `${kind.key} ${LABEL[tier]} q${CUBIE_QS[qi]} 네모 ${box.w}×${box.h}/${w}×${h} ${ALL_CUBES.map((n) => `${n}:${row[n].mean}/${row[n].seam}`).join(" ")}`,
+      );
+    }
+  }
+  // 정지 그림: 작아서 크기마다 통째로(품질은 티어마다 같은 방식으로 고른다)
+  check.kinds.still = {};
+  for (const tier of ALL_TIERS) {
+    const pics = Object.fromEntries(
+      ALL_CUBES.map((n) => [n, readSrc(n, "still", tier, 2)]),
+    );
+    let qi = 0;
+    let row;
+    for (;;) {
+      row = {};
+      for (const n of ALL_CUBES) {
+        const [small, big] = pics[n];
+        const q = CUBIE_QS[qi];
+        const a = await avif(small, true, join(dirOf(n), `${tier}.avif`), q);
+        const b = await avif(
+          big,
+          true,
+          join(dirOf(n), "big", `${tier}.avif`),
+          q,
+        );
+        const mean = Math.max(
+          pack.meanDiff(a, small, true),
+          pack.meanDiff(b, big, true),
+        );
+        row[n] = { mean: Number(mean.toFixed(3)), seam: 0 };
+      }
+      if (
+        ALL_CUBES.every((n) => row[n].mean <= CUBIE_AIM) ||
+        qi === CUBIE_QS.length - 1
+      )
+        break;
+      qi++;
+    }
+    for (const n of ALL_CUBES)
+      if (row[n].mean > pack.PATCH_MAX_DIFF)
+        bad.push(`still ${tier} ${n}×${n}: 평균 ${row[n].mean}`);
+    check.kinds.still[tier] = { q: CUBIE_QS[qi], ...row };
+    console.log(
+      `still ${LABEL[tier]} q${CUBIE_QS[qi]} ${ALL_CUBES.map((n) => `${n}:${row[n].mean}`).join(" ")}`,
+    );
+  }
+  // 네모 하나는 한 줄로(biome 꼴과 같게)
+  const kindsJson = Object.entries(rects).map(
+    ([k, tiers]) =>
+      `  ${JSON.stringify(k)}: {\n${Object.entries(tiers)
+        .map(([t, r]) => `    ${JSON.stringify(t)}: [${r.join(", ")}]`)
+        .join(",\n")}\n  }`,
+  );
+  writeFileSync(
+    join(cubieOut, "patches.json"),
+    `{\n${kindsJson.join(",\n")}\n}\n`,
+  );
+  writeFileSync(cubieCheckFile, `${JSON.stringify(check, null, 2)}\n`);
+  const total = execFileSync("du", ["-sk", cubieOut]).toString().split("\t")[0];
+  console.log(`Cubie 엠블럼 합계 ${(Number(total) / 1024).toFixed(1)}MB`);
+  if (bad.length) {
+    console.error(`얹은 결과가 원래 장과 다르다:\n${bad.join("\n")}`);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -709,59 +1057,6 @@ async function gainUrls(page, flat, third, room) {
     },
     [flat, third, room, BOOST_FLOOR],
   );
-}
-
-/** Cubie HDR 배율 지도: 보석 티어마다 큰 칸 21장(한 장씩)과 메뉴 프로필 칸 13각 띠 */
-async function cubieHdr(page) {
-  const room = await page.evaluate(() => window.__emblemCapture.hdrHeadroom);
-  let total = 0;
-  for (const tier of HDR_TIERS.filter((t) => TIERS.includes(t))) {
-    const dir = join(cubieHdrDir, tier);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    const job = {
-      tier,
-      size: HERO_SIZE,
-      yaws: CUBIE_SWAY_YAWS,
-      pageColor: PAGE.dark,
-      path: "hdr",
-    };
-    const flat = await page.evaluate((j) => window.__emblemCapture.frames(j), {
-      ...job,
-      headroom: 1,
-    });
-    const third = await page.evaluate((j) => window.__emblemCapture.frames(j), {
-      ...job,
-      view: 1 / room,
-    });
-    const files = await webpsOf(
-      page,
-      await gainUrls(page, flat, third, room),
-      CUBIE_HDR_QUALITY,
-    );
-    let sum = 0;
-    files.forEach((b, i) => {
-      writeFileSync(join(dir, `${String(i).padStart(2, "0")}.webp`), b);
-      sum += b.length;
-    });
-    total += sum;
-    console.log(`${shown(dir)} ${files.length}장 ${(sum / 1024).toFixed(1)}KB`);
-    const frames = [];
-    for (const yaw of CUBIE_MENU_YAWS)
-      frames.push(
-        await stillPng(page, {
-          ...CUBIE[0],
-          tier,
-          yaws: [yaw],
-          yaw,
-          boost: true,
-        }),
-      );
-    const bytes = await stripWebp(page, frames, CUBIE_HDR_QUALITY);
-    total += bytes.length;
-    save(join(cubieHdrDir, `${tier}-menu.webp`), bytes);
-  }
-  console.log(`Cubie HDR 배율 지도 합계 ${(total / 1024).toFixed(1)}KB`);
 }
 
 /** 정지 그림 한 장(투명 PNG data URL). 작은 단계는 티어 색을 살린다 */
@@ -857,6 +1152,15 @@ async function readme(page) {
   save(readmeFile, Buffer.from(b64, "base64"));
 }
 
+if (ONLY === "cubie-pack") {
+  // 남겨 둔 원본으로 짐만 다시 꾸린다(브라우저를 띄우지 않는다)
+  if (!cubieReuse) {
+    console.error("ONLY=cubie-pack은 CUBIE_SRC=<남겨 둔 원본 폴더>와 함께");
+    process.exit(1);
+  }
+  process.exit((await cubiePack()) ? 0 : 1);
+}
+
 let browser;
 let failed = false;
 try {
@@ -884,12 +1188,22 @@ try {
     await renderCube(page, n);
   }
   await context.close();
+  if (cubieWanted && !(await cubiePack())) {
+    failed = true;
+    throw new Error(
+      "Cubie 그림 짐을 꾸리지 못했다(얹은 결과가 원래 장과 다르다)",
+    );
+  }
 } catch (e) {
   console.error(e.message);
   failed = true;
 } finally {
   await browser?.close();
   server?.kill();
+  // `CUBIE_KEEP_SRC=1`이면 무손실 원본을 남긴다(견줌 그림을 만들 때)
+  if (process.env.CUBIE_KEEP_SRC === "1" || cubieReuse)
+    console.log(`원본 남김: ${cubieSrc}`);
+  else rmSync(cubieSrc, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);
 
@@ -903,8 +1217,7 @@ async function renderCube(page, n) {
     );
   }
   if (want("sprites")) await sprites(page);
-  if (want("cubie-sway")) await cubieSway(page);
-  if (want("cubie-hdr")) await cubieHdr(page);
+  if (cubieWanted) await cubieSources(page, n);
   const jobs = [];
   if (want("stills")) {
     mkdirSync(stillDir, { recursive: true });
@@ -917,17 +1230,6 @@ async function renderCube(page, n) {
           file: join(stillDir, `${tier}-${s.step}.webp`),
         });
   }
-  if (want("cubie"))
-    for (const c of CUBIE) {
-      mkdirSync(c.dir, { recursive: true });
-      for (const tier of TIERS)
-        jobs.push({
-          ...c,
-          tier,
-          webp: false,
-          file: join(c.dir, `${tier}.png`),
-        });
-    }
   if (jobs.length) await stills(page, jobs);
   // README 그림은 3×3 하나(사이트 첫 화면·README가 3×3을 보인다)
   if (want("readme") && !TIER && n === 3) await readme(page);

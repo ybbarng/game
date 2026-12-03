@@ -58,9 +58,15 @@ const SCRIPT_SOURCE = Object.values(
 )[0] as string;
 
 /** PNG 그림의 가로·세로와 알파가 있는지(색 형식 6 = RGBA) */
-function pngInfo(b: Buffer): { w: number; h: number; alpha: boolean } {
-  expect(b.toString("ascii", 1, 4)).toBe("PNG");
-  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), alpha: b[25] === 6 };
+function avifInfo(b: Buffer): { w: number; h: number; alpha: boolean } {
+  expect(b.toString("ascii", 4, 12)).toBe("ftypavif");
+  // 첫 ispe 상자(판·플래그 4바이트 뒤 가로·세로)
+  const at = b.indexOf("ispe", 0, "ascii");
+  return {
+    w: b.readUInt32BE(at + 8),
+    h: b.readUInt32BE(at + 12),
+    alpha: b.includes("auxiliary:alpha", 0, "ascii"),
+  };
 }
 
 /** WebP 그림의 가로·세로(VP8 손실·VP8L 무손실·VP8X 확장 머리) */
@@ -247,13 +253,13 @@ describe("3D 엠블럼 정지 그림(docs/47 14-7 「정지 그림」)", () => {
     expect(stillSrc("master", 28)).toBe(`${STILL_DIR}/master-s.webp`);
   });
 
-  it("Cubie에 묶는 PNG는 같은 길로 찍은 투명 그림(32pt 64px, 64pt 128px)", () => {
+  it("Cubie에 묶는 정지 그림은 같은 길로 찍은 투명 AVIF(32pt 64px, 64pt 128px), 크기마다", () => {
     for (const n of EMBLEM_CUBES) {
       const dir = join(CUBIE, cubeDir(n));
       for (const s of STILLS.filter((x) => x.step === "s")) {
-        const small = pngInfo(readFileSync(join(dir, `${s.tier}.png`)));
+        const small = avifInfo(readFileSync(join(dir, `${s.tier}.avif`)));
         expect(small).toEqual({ w: 64, h: 64, alpha: true });
-        const big = pngInfo(readFileSync(join(dir, "big", `${s.tier}.png`)));
+        const big = avifInfo(readFileSync(join(dir, "big", `${s.tier}.avif`)));
         expect(big).toEqual({ w: 128, h: 128, alpha: true });
       }
     }
