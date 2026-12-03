@@ -101,6 +101,7 @@ export function AlgPicture({
         mask ? maskFor(n, mask) : setMask === "oll" ? maskFor(n, setMask) : null
       }
       marks={marks}
+      arrows={arrows}
     />
   );
 }
@@ -116,6 +117,7 @@ export function TopPicture({
   className,
   mask,
   marks = null,
+  arrows = null,
 }: {
   n: number;
   state: PuzzleState;
@@ -123,6 +125,8 @@ export function TopPicture({
   className: string;
   mask: StickerMask | null;
   marks?: StickerMarks | null;
+  /** PLL 화살표(윗면 칸 번호, `learn/pll-arrows.ts`) */
+  arrows?: readonly PllArrow[] | null;
 }) {
   const faces = faceGrid(n, state, mask);
   const cell = 10;
