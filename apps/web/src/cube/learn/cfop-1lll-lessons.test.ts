@@ -16,7 +16,14 @@ import {
   previewOf,
 } from "./lessons-cfop-1lll-steps";
 import { LL_SOLVED, type Ll, llMul, llOfAlg } from "./ll-cases";
-import { llCase, llShownState } from "./ll-sheets";
+import type { LlGroup } from "./ll-groups";
+import {
+  type LlSheetName,
+  ll1SheetFormsOf,
+  llCase,
+  llSheetGroups,
+  llShownState,
+} from "./ll-sheets";
 import { facelets, identify, ll1Held, ll1OllLook } from "./ll1-recog";
 import { edgeById } from "./solve-map";
 import type { LessonStep } from "./types";
@@ -173,6 +180,55 @@ describe("1LLL 강(lessons-cfop-1lll.ts)", () => {
             ll1Name(id as string),
           );
       }
+    }
+  });
+
+  it("코너 꼴마다 열두 줄 쪽 글: 첫 쪽만 표 보는 법을 문단 넷 안(문단 하나 120자 안)으로 풀고, 다음 꼴 쪽은 한 문단 90자 안, 돌려 둔 모습 설명은 대칭인 OLL 강에만", () => {
+    for (const o of LL1_OLLS) {
+      const look = ll1OllLook(o.oll);
+      const edges = lessonOf(o.oll).steps.filter(
+        (s) => s.table?.head[1] === "같은 색 엣지 블럭",
+      );
+      const [first, ...rest] = edges.map((s) => s.body.split("\n"));
+      expect(first?.length, o.oll).toBe(look.views > 1 ? 4 : 3);
+      for (const p of first ?? [])
+        expect(p.length, `${o.oll}: ${p}`).toBeLessThanOrEqual(120);
+      for (const ps of rest) {
+        expect(ps.length, o.oll).toBe(1);
+        expect(ps[0]?.length, `${o.oll}: ${ps[0]}`).toBeLessThanOrEqual(90);
+      }
+      const all = edges.map((s) => s.body).join("\n");
+      expect(all.includes("돌려 둔 모습"), o.oll).toBe(look.views > 1);
+      // 표 보는 법(마지막 열·미리 읽기)은 첫 표 쪽에서 한 번만
+      expect(all.split("마지막 열").length - 1, o.oll).toBe(2);
+    }
+  });
+
+  it("OLL 열람 표는 코너 꼴 칸으로 나뉘고(대칭이 아니면 여섯 칸에 열둘씩), 칸을 합치면 그 OLL 경우 목록 그대로다", () => {
+    for (const o of LL1_OLLS) {
+      const forms = ll1SheetFormsOf(
+        llSheetGroups(`ll-1lll-o${o.num}` as LlSheetName).groups[0] as LlGroup,
+      );
+      const look = ll1OllLook(o.oll);
+      expect(
+        forms.map((f) => f.name),
+        o.oll,
+      ).toEqual(
+        look.forms
+          .map((f) => f.name)
+          .filter((name) => forms.some((x) => x.name === name)),
+      );
+      if (look.views === 1)
+        expect(
+          forms.map((f) => f.ids.length),
+          o.oll,
+        ).toEqual([12, 12, 12, 12, 12, 12]);
+      expect(forms.flatMap((f) => f.ids).sort(), o.oll).toEqual(
+        [...o.caseIds].sort(),
+      );
+      for (const f of forms)
+        for (const id of f.ids)
+          expect(llCase(id).look, id).toContain(`「${f.name}」`);
     }
   });
 

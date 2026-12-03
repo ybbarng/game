@@ -11,6 +11,26 @@ import { ll1OllLook, mainUnit, unitText } from "./ll1-recog";
 
 const cache = new Map<string, LlShown>();
 
+/** 표의 코너 꼴 칸 하나: 꼴 이름과 그림 방향으로 쥐었을 때 그 꼴인 경우 */
+export interface Ll1SheetForm {
+  name: string;
+  ids: string[];
+}
+
+/**
+ * OLL 열람 표를 코너 꼴(여섯)로 나눈 칸(접고 펴는 칸, 휴대폰에서 72줄이 한 번에 펼쳐지지 않게). 꼴 차례는 알아보기 ① 표와
+ * 같고, 경우는 그 OLL 경우 목록 차례다. 대칭인 OLL은 그림 방향 줄이 없는 꼴을 뺀다(합치면 경우 목록과 같다)
+ */
+export function ll1SheetForms(oll: string, ids: string[]): Ll1SheetForm[] {
+  const look = ll1OllLook(oll);
+  return look.forms
+    .map((f, k) => ({
+      name: f.name,
+      ids: ids.filter((id) => mainUnit(look, id).form === k),
+    }))
+    .filter((f) => f.ids.length > 0);
+}
+
 /** 1LLL 경우의 표 꼴(그 묶음 고른 공식을 불러온 뒤) */
 export function ll1Shown(id: string): LlShown {
   const hit = cache.get(id);
