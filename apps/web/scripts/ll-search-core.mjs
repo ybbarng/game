@@ -1,4 +1,4 @@
-// 마지막 층 공식 탐색의 공통 부분(docs/47 16-65·16-70). ZBLL(`zbll-search.mjs`)과 1LLL(`ll1-search.mjs`)이 함께 쓴다.
+// 마지막 층 공식 탐색의 공통 부분(docs/47 16-65·16-72). ZBLL(`zbll-search.mjs`)과 1LLL(`ll1-search.mjs`)이 함께 쓴다.
 // 시험에 넣지 않는 오래 걸리는 탐색이다.
 //
 // 하는 일(무리 대표 하나마다, `solveRep`)

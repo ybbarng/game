@@ -1,0 +1,4058 @@
+{
+  "about": "scripts/ll1-search.mjs가 만든 1LLL 공식 후보(무리 대표만, 키가 대표 경우 id). members: 같은 무리의 다른 경우(대표 공식의 거꾸로·거울로 푼다). algs: [수 묶음, 공식 앞 윗면 돌리기(대표의 OLL 강 쥔 모양 기준), 공식]. extra: 앞에서 배운 공식 이어 치기가 무리 안 어디에도 없을 때의 후보 늘리기(R·U·F, R·U·F·L 묶음 최단부터 두 수 더 긴 것까지). opt: 모든 면 돌리기 최단(반 바퀴 한 수, 앞뒤 윗면 돌리기 뺌), 탐색 예산을 넘으면 null이고 lb가 하한. sets: 수 묶음마다 최단(하한) + 4수 안 가장 짧은 길이(≥n은 예산을 넘어 n보다 짧은 것은 없음만 확인, null은 + 4수 안에 없음)",
+  "families": {
+    "ll1-o16-skip": {
+      "members": ["ll1-o15-skip", "ll1-o7-ub-u2", "ll1-o8-ua-0"],
+      "opt": 10,
+      "sets": {
+        "all": 10,
+        "RUF": 12,
+        "RUFL": 10,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "L F R L' U R' U' L F' L'"],
+        ["all", "U", "B L F B' U F' U' B L' B'"],
+        ["all", "U2", "R B R' L U L' U' R B' R'"],
+        ["all", "U'", "F R F' B U B' U' F R' F'"],
+        ["RUF", "U", "F U2 R' U' F R F' R' U R U2 F'"],
+        ["RUF", "U'", "F R2 U' R U' F' U F R' U R2 F'"],
+        ["RUFL", "", "L F R L' U R' U' L F' L'"],
+        ["RUFD", "U", "F U2 R' U' F R F' R' U R U2 F'"],
+        ["RUFD", "U'", "F R2 U' R U' F' U F R' U R2 F'"]
+      ]
+    },
+    "ll1-o16-ua-0": {
+      "members": ["ll1-o15-ub-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U2 R2 U2 B' L2 U' R' U R2 L2 B U2 R"],
+        ["all", "", "R U2 R' U F' L' B' R' U2 R U' B L F"],
+        ["all", "", "R U2 F R2 L2 U R' U' L2 F' U2 R2 U2 R"],
+        ["all", "", "R U2 D2 F R2 U R' U R2 U2 R2 F' D2 R'"],
+        ["all", "", "R B L U' F U2 F' L' B' R' U F' U2 F"],
+        ["all", "", "R' D2 B' R2 U2 R2 U R' U R2 B U2 D2 R"],
+        ["RUF", "U2", "F R2 F' U R' U F' U2 F R2 U2 R U2 R'"],
+        ["RUF", "U'", "F' U2 F U2 F2 R U2 R' U F' U R' F2 R"],
+        ["RUFL", "", "R U2 F R2 L2 U R' U' L2 F' U2 R2 U2 R"],
+        ["RUFL", "", "L' U2 L U2 L2 F U2 F' U L' U F' L2 F"],
+        ["RUFL", "U2", "F R2 F' U R' U F' U2 F R2 U2 R U2 R'"],
+        ["RUFL", "U2", "L U2 L2 U2 F' R2 U' L' U R2 L2 F U2 L"],
+        ["RUFD", "", "R U2 D2 F R2 U R' U R2 U2 R2 F' D2 R'"],
+        ["RUFD", "U", "F' D2 R' F2 U2 F2 U F' U F2 R U2 D2 F"],
+        ["RUFD", "U2", "F R2 F' U R' U F' U2 F R2 U2 R U2 R'"],
+        ["RUFD", "U'", "F' U2 F U2 F2 R U2 R' U F' U R' F2 R"]
+      ]
+    },
+    "ll1-o16-ua-u2": {
+      "members": ["ll1-o15-ub-0", "ll1-o13-gb-ui", "ll1-o14-gd-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F R2 U R2 F R F2 U F U2 R' F'"],
+        ["all", "", "F R2 B2 D B D2 R D R2 B R' F'"],
+        ["all", "", "B U2 L U2 F U F2 L F L2 U' B'"],
+        ["all", "", "B U2 B2 R B R2 U R U2 B U' B'"],
+        ["all", "U", "R U2 R2 F R F2 U F U2 R U' R'"],
+        ["all", "U", "R U2 B U2 L U L2 B L B2 U' R'"],
+        ["RUF", "", "F R2 U R2 F R F2 U F U2 R' F'"],
+        ["RUF", "U", "R U2 R2 F R F2 U F U2 R U' R'"],
+        ["RUFL", "", "F R2 U R2 F R F2 U F U2 R' F'"],
+        ["RUFL", "U", "R U2 R2 F R F2 U F U2 R U' R'"],
+        ["RUFL", "U", "L F2 U F2 L F L2 U L U2 F' L'"],
+        ["RUFL", "U2", "F U2 F2 L F L2 U L U2 F U' F'"],
+        ["RUFD", "", "F R2 U R2 F R F2 U F U2 R' F'"],
+        ["RUFD", "U", "R U2 R2 F R F2 U F U2 R U' R'"]
+      ]
+    },
+    "ll1-o16-ub-u": {
+      "members": ["ll1-o15-ua-u", "ll1-o13-ja-u2", "ll1-o14-jb-ui"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 11
+      },
+      "algs": [
+        ["all", "", "B' U2 B2 U L' D L' D' L2 U' B'"],
+        ["all", "U", "R' U2 R2 U B' D B' D' B2 U' R'"],
+        ["all", "U2", "F' U2 F2 U R' D R' D' R2 U' F'"],
+        ["all", "U'", "L' U2 L2 U F' D F' D' F2 U' L'"],
+        ["RUF", "U2", "F U' R2 U2 R2 U' R2 U' R' U R' U2 F'"],
+        ["RUF", "U2", "F' U2 F2 U R2 U' R F' R' U R' U2 R'"],
+        ["RUF", "U2", "F' U2 F2 U R' F' R2 U' R' U F U' F'"],
+        ["RUFL", "U2", "F U' R2 U2 R2 U' R2 U' R' U R' U2 F'"],
+        ["RUFL", "U2", "F' U2 F2 U R2 U' R F' R' U R' U2 R'"],
+        ["RUFL", "U2", "F' U2 F2 U R' F' R2 U' R' U F U' F'"],
+        ["RUFL", "U2", "L' F U R U' F' L2 F R2 F R F2 L'"],
+        ["RUFD", "U2", "F' U2 F2 U R' D R' D' R2 U' F'"]
+      ],
+      "extra": [
+        ["RUF", "U2", "F U' R2 U2 R2 U' R2 U' R' U R' U2 F'"],
+        ["RUF", "U2", "F' U2 F2 U R2 U' R F' R' U R' U2 R'"],
+        ["RUF", "U2", "F' U2 F2 U R' F' R2 U' R' U F U' F'"],
+        ["RUF", "", "R F U R2 U' R' U R2 U2 R' U' R U F' R'"],
+        ["RUF", "", "R' F R U2 F U' R U' R' U F' U' R' F' R"],
+        ["RUF", "U", "R' U F U2 F' U' R F R' U' F' U F R F'"],
+        ["RUF", "U", "R' U2 R F U' R' U' R U2 R' F R F' U' F'"],
+        ["RUF", "U", "F' U F U R U R' F R' F' R U2 F' U' F"],
+        ["RUF", "U2", "F U F' U F R U2 R U2 R2 U' R2 U' R2 F'"],
+        ["RUFL", "U2", "F U' R2 U2 R2 U' R2 U' R' U R' U2 F'"],
+        ["RUFL", "U2", "F' U2 F2 U R2 U' R F' R' U R' U2 R'"],
+        ["RUFL", "U2", "F' U2 F2 U R' F' R2 U' R' U F U' F'"],
+        ["RUFL", "U2", "L' F U R U' F' L2 F R2 F R F2 L'"],
+        ["RUFL", "U'", "L U' F2 U2 F2 U' F2 U' F' U F' U2 L'"],
+        ["RUFL", "U'", "L' U2 L2 U F2 U' F L' F' U F' U2 F'"],
+        ["RUFL", "", "L F' L' U2 R U' R' U' L F R' F2 R L'"],
+        ["RUFL", "", "L F' L' U2 R U' R' U' L F' R L' U2 R'"],
+        ["RUFL", "U", "R' U2 R L F U' R' U2 F' U' F R F' L'"],
+        ["RUFL", "U2", "R F' U' L U F R' L' U2 L U L2 U L"],
+        ["RUFL", "U2", "F2 U R2 F' R F' R' F2 R2 L' U2 L U' F2"],
+        ["RUFL", "U2", "F2 U R' F2 L' F' L F' R L2 U2 L2 U' F2"],
+        ["RUFL", "", "R U L F R2 U R' U' R2 U2 F' U2 L' U2 R'"],
+        ["RUFL", "", "R U' L U R2 F U' F' U R U F U2 F' L'"],
+        ["RUFL", "", "R F U R2 U' R' U R2 U2 R' U' R U F' R'"],
+        ["RUFL", "", "R' U L F U F U' R U' R' U F2 L' U' R"],
+        ["RUFL", "", "R' U' L F U2 L2 U' L2 U' F' L2 U2 L U' R"],
+        ["RUFL", "", "R' F R U2 F U' R U' R' U F' U' R' F' R"]
+      ]
+    },
+    "ll1-o16-ub-ui": {
+      "members": ["ll1-o15-ua-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "B' U' B R D' B2 U B' U' B2 D R'"],
+        ["all", "", "B' D R2 U' R' U R2 D' B R U' R'"],
+        ["all", "U", "R' U' R F D' R2 U R' U' R2 D F'"],
+        ["all", "U", "R' D F2 U' F' U F2 D' R F U' F'"],
+        ["all", "U2", "F' U' F L D' F2 U F' U' F2 D L'"],
+        ["all", "U2", "F' D L2 U' L' U L2 D' F L U' L'"],
+        ["RUF", "", "R' U' F' U F R2 U2 R2 F R F' R U2 R'"],
+        ["RUF", "", "F U R' U2 R' U R' U' R2 U F' R' U R"],
+        ["RUF", "", "F U F' R' U F2 U' F' U F' U2 F' U R"],
+        ["RUF", "U", "R' U' R F R F' R U R' U' R' F R' F'"],
+        ["RUFL", "", "R U' R' F' U' L F R F' L' F U2 R'"],
+        ["RUFL", "U", "L' U2 F R' F' L F R U' F' L' U' L"],
+        ["RUFL", "U2", "L U2 R' U L' U' R U' L F U' F' L'"],
+        ["RUFL", "U'", "R' F' U' F R U' L U' R' U L' U2 R"],
+        ["RUFD", "U", "R' U' R F D' R2 U R' U' R2 D F'"],
+        ["RUFD", "U", "R' D F2 U' F' U F2 D' R F U' F'"]
+      ]
+    },
+    "ll1-o16-h-0": {
+      "members": ["ll1-o15-h-0", "ll1-o11-y-u", "ll1-o12-ub-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' U' L' U L F2 R U' R' F' L' U L"],
+        ["all", "", "B2 U L2 B' L B' R' U2 R B2 L U' B2"],
+        ["all", "", "B2 D F2 L' F L' B' U2 B L2 F D' B2"],
+        ["all", "", "B' U2 B L' B2 L B U R' U R2 B R'"],
+        ["all", "U", "R2 U B2 R' B R' F' U2 F R2 B U' R2"],
+        ["all", "U", "R2 D L2 B' L B' R' U2 R B2 L D' R2"],
+        ["RUF", "", "F R U2 R U2 R U2 R2 U2 R2 U R U' R2 F'"],
+        ["RUF", "", "F U2 F2 U' R' F2 R F R U' R' U2 F U2 F'"],
+        ["RUF", "U2", "F2 U R' F' U' F' U2 F U2 F' U' F2 R U' F2"],
+        ["RUFL", "", "F' U' L' U L F2 R U' R' F' L' U L"],
+        ["RUFL", "U2", "F2 U R2 F' R F' L' U2 L F2 R U' F2"],
+        ["RUFL", "U2", "F' U2 F R' F2 R F U L' U L2 F L'"],
+        ["RUFD", "", "R F' D2 R' U R' D' F2 D R2 U' D2 F R'"],
+        ["RUFD", "U", "R' U' D' F R' F2 R F D F' U F2 R F'"],
+        ["RUFD", "U'", "R U2 F D' F' U F' U' F2 D R2 F' U2 R'"]
+      ]
+    },
+    "ll1-o16-z-0": {
+      "members": ["ll1-o15-z-u", "ll1-o11-v-u2", "ll1-o12-ua-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R B L U' L' B' R' U' F' U2 F"],
+        ["all", "U", "F R B U' B' R' F' U' L' U2 L"],
+        ["all", "U2", "L F R U' R' F' L' U' B' U2 B"],
+        ["all", "U'", "B L F U' F' L' B' U' R' U2 R"],
+        ["RUF", "U2", "F' U' F' R2 U2 R' F' R U2 R2 F U F"],
+        ["RUFL", "", "F' U2 R' L' U' F' U F R L U2 F"],
+        ["RUFD", "", "R F U R' U' F' R' U2 D R' U2 R D'"],
+        ["RUFD", "", "D' R F U R' U' F' R' U2 D R' U2 R"],
+        ["RUFD", "U2", "F' U' F' R2 U2 R' F' R U2 R2 F U F"]
+      ]
+    },
+    "ll1-o16-z-u": {
+      "members": ["ll1-o15-z-0", "ll1-o7-ua-ui", "ll1-o8-ub-ui"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F' U' F U' R B L U2 L' B' R'"],
+        ["all", "U", "L' U' L U' F R B U2 B' R' F'"],
+        ["all", "U2", "B' U' B U' L F R U2 R' F' L'"],
+        ["all", "U'", "R' U' R U' B L F U2 F' L' B'"],
+        ["RUF", "U2", "R F R' U R' U' R2 U R2 U' F' R'"],
+        ["RUFL", "", "L F U' R U' R' U2 R U2 R' F' L'"],
+        ["RUFL", "", "L F' R F2 L' U' R U' R2 L F' L'"],
+        ["RUFL", "U2", "R F R' U R' U' R2 U R2 U' F' R'"],
+        ["RUFL", "U'", "F L F' U F' U' F2 U F2 U' L' F'"],
+        ["RUFD", "U2", "R F R' U R' U' R2 U R2 U' F' R'"],
+        ["RUFD", "U2", "R F' R' U R' D' F2 D R2 U' F R'"],
+        ["RUFD", "U'", "R' U' R D' R F U R2 U' F' R' D"],
+        ["RUFD", "U'", "D R' U' R D' R F U R2 U' F' R'"]
+      ]
+    },
+    "ll1-o16-aa-0": {
+      "members": ["ll1-o15-ab-ui", "ll1-o7-gd-0", "ll1-o8-gb-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R F R2 D' R U R' F2 U F2 U2 D F' R'"],
+        ["all", "", "R F' R2 D R U R' D2 F2 D R2 U' F R'"],
+        ["all", "", "R B U2 R' U L U' F2 L F2 R L2 B' R'"],
+        ["all", "", "R B' D2 L D R D' L2 F2 L D2 R' B R'"],
+        ["all", "", "B' U' B U' F R' F' L F R2 U2 R' F' L'"],
+        ["all", "U", "R' U' R U' L F' L' B L F2 U2 F' L' B'"],
+        ["RUF", "", "R F R' F' U R' U' R F R U R2 U' F' R'"],
+        ["RUF", "", "R' F R' U R2 F R F2 R F U' R2 F' U' R2"],
+        ["RUF", "", "F U R' F' R F' U F2 U2 R' F' R F' U F"],
+        ["RUFL", "", "R F R' F' U R' U' R F R U R2 U' F' R'"],
+        ["RUFL", "", "R' U R U R2 F R U2 L F2 L' U2 F' U2 R"],
+        ["RUFL", "", "R' F R' U R2 F R F2 R F U' R2 F' U' R2"],
+        ["RUFL", "", "R' F2 L F L' F' L F2 R F' L2 U' L U F"],
+        ["RUFD", "", "R F R2 D' R U R' F2 U F2 U2 D F' R'"],
+        ["RUFD", "", "R F' R2 D R U R' D2 F2 D R2 U' F R'"]
+      ],
+      "extra": [
+        ["RUF", "", "R F R' F' U R' U' R F R U R2 U' F' R'"],
+        ["RUF", "", "R' F R' U R2 F R F2 R F U' R2 F' U' R2"],
+        ["RUF", "", "F U R' F' R F' U F2 U2 R' F' R F' U F"],
+        ["RUF", "", "F R2 U R2 U F2 U' F R U F U2 R' F2 U F"],
+        ["RUF", "", "F2 U' F U F U2 F U2 F' U' R' U' F2 U R F"],
+        ["RUF", "U", "R' F2 U2 R' F' R2 F R' U2 F2 U' F' U F2 R F'"],
+        ["RUF", "U2", "F' U R' F2 U F2 U F' U' F' U2 F2 U F2 R F"],
+        ["RUF", "", "R' F' U' F U2 F R' F2 U' F U R F' U2 F U R"],
+        ["RUF", "", "F R U2 R' F2 R U2 F' U2 R' U R' F' R' U' R2 F"],
+        ["RUFL", "", "R F R' F' U R' U' R F R U R2 U' F' R'"],
+        ["RUFL", "", "R' U R U R2 F R U2 L F2 L' U2 F' U2 R"],
+        ["RUFL", "", "R' F R' U R2 F R F2 R F U' R2 F' U' R2"],
+        ["RUFL", "", "R' F2 L F L' F' L F2 R F' L2 U' L U F"],
+        ["RUFL", "", "F U R' F' R F' U F2 U2 R' F' R F' U F"],
+        ["RUFL", "U", "F L F' L' U F' U' F L F U F2 U' L' F'"]
+      ]
+    },
+    "ll1-o16-aa-ui": {
+      "members": ["ll1-o15-ab-0", "ll1-o11-jb-ui", "ll1-o12-gc-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "L U L' U' F' B2 R F' D2 F R' B2 L' F"],
+        ["all", "", "B' L F2 R2 F2 U' R' U R F2 R F2 L' B"],
+        ["all", "U", "R' B L2 F2 L2 U' F' U F L2 F L2 B' R"],
+        ["all", "U", "B U B' U' R2 L' F L' D2 L F' R2 B' L"],
+        ["all", "U2", "R U R' U' F2 B' L B' D2 B L' F2 R' B"],
+        ["all", "U2", "F' R B2 L2 B2 U' L' U L B2 L B2 R' F"],
+        ["RUF", "U", "R' U' F R2 F' R2 F R2 U F' R2 F U' F' R'"],
+        ["RUF", "U2", "F' U2 F U F' U' F U2 R U2 R' U' F' U' F"],
+        ["RUFL", "", "R2 L' U R2 U R L F' U2 F' R2 F2 R2 U2 R'"],
+        ["RUFL", "", "F' R F U F' R' F U' L F' R' F2 R F' L'"],
+        ["RUFL", "U", "R' U' F R2 F' R2 F R2 U F' R2 F U' F' R'"],
+        ["RUFL", "U", "F U L' U L U' F' U2 L F' R' F2 R F' L'"],
+        ["RUFD", "U", "R' U' F R2 F' R2 F R2 U F' R2 F U' F' R'"],
+        ["RUFD", "U2", "R U2 F D R D' F2 R' U' R U' F R U' R2"],
+        ["RUFD", "U2", "F2 U F R' F U' R F' D R' D' R' U F' R"],
+        ["RUFD", "U2", "F' U2 F U F' U' F U2 R U2 R' U' F' U' F"]
+      ],
+      "extra": [
+        ["RUF", "U", "R' U' F R2 F' R2 F R2 U F' R2 F U' F' R'"],
+        ["RUF", "U2", "F' U2 F U F' U' F U2 R U2 R' U' F' U' F"],
+        ["RUF", "U2", "R U2 F R' U R2 U' F' U2 R U' F' U' F U2 R2"],
+        ["RUF", "U2", "R' U' R' F R2 U2 R' F U F2 U F U2 F2 U R"],
+        ["RUF", "U2", "F' U' R' F2 U' F' U F2 R U2 F U R' F R F'"],
+        ["RUF", "U'", "R' U2 R2 U R F R F2 U F2 R U R U' R' F'"],
+        ["RUF", "U'", "F R2 U2 R U' R F' U F R U R2 U2 R2 U F'"],
+        ["RUF", "", "R U R2 F2 R F R' U' F R' U' R U R F U R"],
+        ["RUF", "", "R2 U R' F' U' F R2 U R2 U' R2 U R U2 R' U R'"],
+        ["RUF", "", "R' F' R U F R2 U2 F' R' F' U F2 U R F R F'"],
+        ["RUF", "", "F2 R2 U' R' U2 R' U R' F' R F R U R U R2 F2"],
+        ["RUFL", "", "R2 L' U R2 U R L F' U2 F' R2 F2 R2 U2 R'"],
+        ["RUFL", "", "F' R F U F' R' F U' L F' R' F2 R F' L'"],
+        ["RUFL", "U", "R' U' F R2 F' R2 F R2 U F' R2 F U' F' R'"],
+        ["RUFL", "U", "F U L' U L U' F' U2 L F' R' F2 R F' L'"],
+        ["RUFL", "U", "L U F2 U' R2 U F' U2 R2 U2 F U' R2 F2 L'"],
+        ["RUFL", "U2", "R2 F' R2 L' U L F U2 F' U' R2 F R U2 R"],
+        ["RUFL", "", "R U2 R2 U' F' U F R2 U' R2 F' L F' L' F2 R"],
+        ["RUFL", "", "R L' U R' U2 L U R2 U' L' U R L F R F'"],
+        ["RUFL", "", "R2 F R F R2 L' U' L2 F L' F' U R2 F2 U2 R"],
+        ["RUFL", "", "R2 F2 R2 U' F U F' U2 R' F' U' R U L' U2 L"],
+        ["RUFL", "", "R2 L' U R2 U R L F' U2 F' R' L F2 L2 U2 L"],
+        ["RUFL", "", "R' U L2 F U L F2 L2 F L2 F L' U' F' R L2"],
+        ["RUFL", "", "R U R2 F2 R F R' U' F R' U' R U R F U R"],
+        ["RUFL", "", "R U R2 F' R F R U' R L F2 L' F' R F U2 R"],
+        ["RUFL", "", "R U R' U2 F U2 F' L' U2 L F U' F2 U2 L F L'"],
+        ["RUFL", "", "R U F2 R' F U' L U F2 U' F2 L' F' R F2 U' R'"]
+      ]
+    },
+    "ll1-o16-ab-0": {
+      "members": ["ll1-o15-aa-ui", "ll1-o7-rb-0", "ll1-o8-ra-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R2 U2 R' B R L U' L' U2 R' U B' U' R'"],
+        ["all", "", "R2 L' D2 L D F' D R2 U' L B U' L2 B'"],
+        ["all", "", "F R U R' F2 D B' D' F2 D B U' D' F'"],
+        ["all", "", "F R F' U D R' U R D' R2 B' R' B R2"],
+        ["all", "", "B' D' F D B R U R' U' B2 D' F' D B2"],
+        ["all", "U", "R' D' L D R F U F' U' R2 D' L' D R2"],
+        ["RUF", "", "F R U R2 F' R U2 R2 U2 R' F R U2 R2 U F'"],
+        ["RUF", "", "F U R F U F' R' U F U2 R' F' R2 U' R' F'"],
+        ["RUF", "", "F U R' U F2 U' F2 U' R F' R' F R F2 U2 F"],
+        ["RUF", "U", "F2 U2 F' R F R' U2 F' U' F R F' U R' U' F'"],
+        ["RUFL", "U2", "L2 U2 L' F R L U' R' U2 L' U F' U' L'"],
+        ["RUFD", "", "R2 D R' U2 R D' R' U2 R' F R U R' U' F'"]
+      ]
+    },
+    "ll1-o16-ab-u": {
+      "members": ["ll1-o15-aa-u2", "ll1-o11-rb-ui", "ll1-o12-ja-0"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L F U' F' L D R' F R D' L2"],
+        ["all", "U", "B L U' L' B D F' L F D' B2"],
+        ["all", "U2", "R B U' B' R D L' B L D' R2"],
+        ["all", "U'", "F R U' R' F D B' R B D' F2"],
+        ["RUF", "", "R U2 R2 U' F' U F R2 U R' U2 R' F R F'"],
+        ["RUF", "U'", "R' F' U' R' F R F R F R' F U R U' F2"],
+        ["RUF", "U'", "R' F' U' R' F U2 F' R F U R' U R U R"],
+        ["RUFL", "", "F' U' F L U F' U' R' F2 L F' R F L2"],
+        ["RUFL", "U'", "F L U F L F L' F' U' R L' U' R' F'"],
+        ["RUFD", "", "F2 U F' U F U' D F R F' R' U' D' F2"],
+        ["RUFD", "U'", "R2 U2 D' F' U F U' D F R F' R' U2 R2"]
+      ],
+      "extra": [
+        ["RUF", "", "R U2 R2 U' F' U F R2 U R' U2 R' F R F'"],
+        ["RUF", "U'", "R' F' U' R' F R F R F R' F U R U' F2"],
+        ["RUF", "U'", "R' F' U' R' F U2 F' R F U R' U R U R"],
+        ["RUFL", "", "F' U' F L U F' U' R' F2 L F' R F L2"],
+        ["RUFL", "U'", "F L U F L F L' F' U' R L' U' R' F'"],
+        ["RUFL", "", "R U2 R2 U' F' U F R2 U R' U2 R' F R F'"],
+        ["RUFL", "", "F U' F' L F2 U L' F L U' L' F2 R U2 R'"],
+        ["RUFL", "", "F' L' U' F' L U2 L' F L U F' U F U F"],
+        ["RUFL", "", "F' L' U' F' L F L F L F' L U F U' L2"],
+        ["RUFL", "", "L U F U R' F R F' R U R' U2 F' U' L'"],
+        ["RUFL", "U", "R' F R F' L F2 U F' R' U' F2 U R U' L'"]
+      ]
+    },
+    "ll1-o16-t-ui": {
+      "members": ["ll1-o15-t-u", "ll1-o7-jb-0", "ll1-o8-ja-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R F B L F' U F L' F' U' B' R'"],
+        ["all", "", "R B U' F' U L U L' U' F B' R'"],
+        ["all", "", "B L U L' U' B2 U F U' B U F'"],
+        ["all", "U", "R B U B' U' R2 U L U' R U L'"],
+        ["all", "U", "F R U' L' U B U B' U' R' L F'"],
+        ["all", "U", "F R L B L' U L B' L' U' R' F'"],
+        ["RUF", "U'", "R' U' R' U' F' U F R F' U' F U2 R"],
+        ["RUF", "U'", "R' F R F' U' F R U R' U' F2 U2 F"],
+        ["RUFL", "U'", "L F U F' U' L2 U R U' L U R'"],
+        ["RUFD", "U'", "R' U' R' U' F' U F R F' U' F U2 R"],
+        ["RUFD", "U'", "R' F R F' U' F R U R' U' F2 U2 F"]
+      ]
+    },
+    "ll1-o16-t-u2": {
+      "members": ["ll1-o15-t-u2", "ll1-o7-ga-u", "ll1-o8-gc-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R B L B' R B R' U L' U' R B' R2"],
+        ["all", "U", "F R B R' F R F' U B' U' F R' F2"],
+        ["all", "U2", "L F R F' L F L' U R' U' L F' L2"],
+        ["all", "U'", "B L F L' B L B' U F' U' B L' B2"],
+        ["RUF", "U'", "R U' R' U R' F R2 F U2 F' R' F U2 F2"],
+        ["RUFL", "U2", "L F R F' L F L' U R' U' L F' L2"],
+        ["RUFD", "U'", "R U' R' U R' F R2 F U2 F' R' F U2 F2"]
+      ],
+      "extra": [
+        ["RUF", "U'", "R U' R' U R' F R2 F U2 F' R' F U2 F2"],
+        ["RUF", "U2", "R' F R2 U2 R' F' R' F R U' R U' R2 F' R"],
+        ["RUF", "", "F' U' F U2 F' U F' U' F2 U' F2 U2 F' R' F' R"],
+        ["RUF", "U", "R2 U' R U' R U R F R F' U R2 U R' U' R"],
+        ["RUF", "U", "R' U' R F U R' F R' F' U' R U R U' R F'"],
+        ["RUF", "U", "F R U R U2 R F' U2 F R' U' R2 U' R U' F'"],
+        ["RUF", "U", "F2 R2 U R F' R' F U F' U R F R' U R2 F2"],
+        ["RUF", "U", "F2 U F R' F' R2 U' R' F U' F2 U F R' F2 R"],
+        ["RUFL", "U2", "L F R F' L F L' U R' U' L F' L2"],
+        ["RUFL", "", "F U' F' U F' L F2 L U2 L' F' L U2 L2"],
+        ["RUFL", "U2", "L2 U L F' L' F2 R' U' F U R U' F2 L2"],
+        ["RUFL", "U2", "L2 F U' R U F U F' R' U F U2 F2 L2"],
+        ["RUFL", "U2", "L2 F2 R' F' R U R' U' F U R U' F2 L2"],
+        ["RUFL", "U2", "L2 F2 R' F' R F' L U' L2 U L F' L2 F"],
+        ["RUFL", "U'", "R U' R' U R' F R2 F U2 F' R' F U2 F2"],
+        ["RUFL", "U", "F U' F' U2 F2 U R U' R' F L F L2 U L"],
+        ["RUFL", "U2", "R' F R2 U2 R' F' R' F R U' R U' R2 F' R"],
+        ["RUFL", "U2", "L F R F U' R' F R F2 U2 R' U' L F' L2"],
+        ["RUFL", "U2", "L F2 L2 F' R U R' U' R' F L2 F' R F' L'"],
+        ["RUFL", "U2", "L2 F2 R' F' R F' U' F' L F L' F U F' L2"],
+        ["RUFL", "U2", "L2 F2 R' F' R F' L2 U' L U L F' L' F L'"]
+      ]
+    },
+    "ll1-o16-jb-0": {
+      "members": ["ll1-o15-ja-ui", "ll1-o7-gd-u2", "ll1-o8-gb-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U2 R B L U' L' U' B' U R' U2 R"],
+        ["all", "U", "F' U2 F R B U' B' U' R' U F' U2 F"],
+        ["all", "U2", "L' U2 L F R U' R' U' F' U L' U2 L"],
+        ["all", "U'", "B' U2 B L F U' F' U' L' U B' U2 B"],
+        ["RUF", "U", "R2 U R U R2 U' R' U' R2 U2 R' F R F'"],
+        ["RUF", "U", "R2 U' R F' U2 F R' F R F' U2 R' U R2"],
+        ["RUF", "U", "F' U2 F U2 F' U' F R U R' U F' U2 F"],
+        ["RUFL", "U2", "L' U2 L F R U' R' U' F' U L' U2 L"],
+        ["RUFD", "U", "R2 U R U R2 U' R' U' R2 U2 R' F R F'"],
+        ["RUFD", "U", "R2 U' R F' U2 F R' F R F' U2 R' U R2"],
+        ["RUFD", "U", "F' U2 F U2 F' U' F R U R' U F' U2 F"]
+      ],
+      "extra": [
+        ["RUF", "U", "R2 U R U R2 U' R' U' R2 U2 R' F R F'"],
+        ["RUF", "U", "R2 U' R F' U2 F R' F R F' U2 R' U R2"],
+        ["RUF", "U", "F' U2 F U2 F' U' F R U R' U F' U2 F"],
+        ["RUF", "", "F U' R' U2 R2 U F R2 F' U' R2 U2 F R F2"],
+        ["RUF", "U", "F2 R' F R U F U F2 R' F2 R U2 F' U' F2"],
+        ["RUF", "U2", "R2 U R2 U' R' F U' R2 U' R2 U2 R2 U' F' R'"],
+        ["RUF", "U2", "F R U F2 R F' U2 R2 U2 F R' F2 R' U F'"],
+        ["RUF", "U2", "F2 U' F2 R' F R F' R U2 R' F' U2 F' U F2"],
+        ["RUF", "", "R2 F' R U2 R U2 R' F R U R' U F' U2 F R"],
+        ["RUF", "", "R' U2 R U2 F U F R' F' U' R F' U R' U2 R"],
+        ["RUF", "", "R' U2 R' U' R U F R' F' R' F R2 F2 U2 F R"],
+        ["RUF", "", "F R U F R2 U R' F' R F R U' F' R U' F'"],
+        ["RUF", "U", "R U' R2 U' F' U F R U' R' U' R2 U' R2 U2 R"],
+        ["RUF", "U", "R2 U R U R2 U' R' U' R2 U' F' U' F R U' R'"],
+        ["RUFL", "U2", "L' U2 L F R U' R' U' F' U L' U2 L"],
+        ["RUFL", "", "R' L F R F' L' U2 R U' R' U F' U2 F"],
+        ["RUFL", "U", "R2 U R U R2 U' R' U' R2 U2 R' F R F'"],
+        ["RUFL", "U", "R2 U' R F' U2 F R' F R F' U2 R' U R2"],
+        ["RUFL", "U", "F' U2 F U2 F' U' F R U R' U F' U2 F"],
+        ["RUFL", "U2", "R' F' R U R' F2 U' F2 U L F L' F2 R"],
+        ["RUFL", "U2", "F2 U F U F2 U' F' U' F2 U2 F' L F L'"],
+        ["RUFL", "", "R' L F R F' L' U2 F' U F' L F L' U F"],
+        ["RUFL", "", "R' L F2 L' F' R U' R' U' F' U R L' U2 L"],
+        ["RUFL", "", "F U' R' U2 R2 U F R2 F' U' R2 U2 F R F2"],
+        ["RUFL", "U", "F2 R' F R U F U F2 R' F2 R U2 F' U' F2"],
+        ["RUFL", "U", "L U' F' U2 F2 U L F2 L' U' F2 U2 L F L2"],
+        ["RUFL", "U2", "R U2 R' F' L F' L' F2 R U R' U F' U2 F"]
+      ]
+    },
+    "ll1-o16-jb-u": {
+      "members": ["ll1-o15-ja-u2", "ll1-o13-gc-0", "ll1-o14-ga-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "B U B' U2 R2 F2 R U' F' U R' F2 R2"],
+        ["all", "U", "R U R' U2 F2 L2 F U' L' U F' L2 F2"],
+        ["all", "U2", "F U F' U2 L2 B2 L U' B' U L' B2 L2"],
+        ["all", "U'", "L U L' U2 B2 R2 B U' R' U B' R2 B2"],
+        ["RUF", "", "R U2 R' U F' U' F2 R' F' R U2 R' F R F'"],
+        ["RUF", "", "F R' U' R2 U' R2 U R2 U' R2 U2 R2 U R' F'"],
+        ["RUF", "", "F U' R2 U R2 U R' U' R' U R' U2 R2 U F'"],
+        ["RUF", "", "F2 R2 F' U R' U' F2 R' F U F' R F' R2 F2"],
+        ["RUFL", "U", "R U R' U2 F2 L2 F U' L' U F' L2 F2"],
+        ["RUFD", "", "R U2 R2 F2 D' F' D F' R U2 R' F R F'"]
+      ],
+      "extra": [
+        ["RUF", "", "R U2 R' U F' U' F2 R' F' R U2 R' F R F'"],
+        ["RUF", "", "F R' U' R2 U' R2 U R2 U' R2 U2 R2 U R' F'"],
+        ["RUF", "", "F U' R2 U R2 U R' U' R' U R' U2 R2 U F'"],
+        ["RUF", "", "F2 R2 F' U R' U' F2 R' F U F' R F' R2 F2"],
+        ["RUF", "U", "R2 U' F2 R F R F R' F R F2 R2 F2 U R2"],
+        ["RUF", "U2", "F R' U2 R U2 R U' R' U' R U' R2 U2 R F'"],
+        ["RUF", "", "R U F' R F U' F' R U F2 R F2 U' R2 F R'"],
+        ["RUF", "", "R2 F2 U2 R' U R U2 F R' F' U F' R F' U' R2"],
+        ["RUF", "", "R' U R U2 R' F U F' U F U2 F2 U2 F U' R"],
+        ["RUF", "", "R' F R2 U2 F2 U' R' F R U F U' F R' U' F'"],
+        ["RUF", "", "F R U R2 U2 R2 U R U' R U R U R U' F'"],
+        ["RUF", "", "F R U R2 U' R U F' U F U2 F' U2 R' U R"],
+        ["RUF", "", "R U2 R2 U' R2 U' R2 U' F R' F' R F' U2 F U R"],
+        ["RUF", "", "R U2 R' U F' U' F U' R2 U R' F' U2 F R U' R2"],
+        ["RUF", "", "R U2 R' U F' U' F2 R' F' R U' F' U' F R U' R'"],
+        ["RUF", "", "R F R2 U R' U2 R2 U2 R U2 R U2 R2 U' R2 F' R'"],
+        ["RUF", "", "R2 F R' U2 F2 U' R' F R U F U' F R2 U' R F'"],
+        ["RUF", "", "R' U2 R' U2 R' U' R' U F' U2 F U' R U R' U2 R'"],
+        ["RUFL", "U", "R U R' U2 F2 L2 F U' L' U F' L2 F2"],
+        ["RUFL", "", "R U2 R' U F' L F' L' F2 U R' F R F'"],
+        ["RUFL", "", "R U2 R' U F' U' F2 R' F' R U2 R' F R F'"],
+        ["RUFL", "", "F R' U' R2 U' R2 U R2 U' R2 U2 R2 U R' F'"],
+        ["RUFL", "", "F U' R2 U R2 U R' U' R' U R' U2 R2 U F'"],
+        ["RUFL", "", "F2 R2 F' U R' U' F2 R' F U F' R F' R2 F2"],
+        ["RUFL", "", "F2 U' F2 L F L F L' F L F2 L2 F2 U F2"],
+        ["RUFL", "U", "R2 U' F2 R F R F R' F R F2 R2 F2 U R2"]
+      ]
+    },
+    "ll1-o16-jb-ui": {
+      "members": ["ll1-o15-ja-0", "ll1-o13-ub-u2", "ll1-o14-ua-u2"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 12,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' U B L' B2 U' B U' L' F' L2 F2"],
+        ["all", "U", "L' U R B' R2 U' R U' B' L' B2 L2"],
+        ["all", "U2", "B' U F R' F2 U' F U' R' B' R2 B2"],
+        ["all", "U'", "R' U L F' L2 U' L U' F' R' F2 R2"],
+        ["RUF", "", "F R' U F2 U' R2 U R2 F2 U' R F2 U2 F"],
+        ["RUFL", "U'", "R' U L F' L2 U' L U' F' R' F2 R2"],
+        ["RUFD", "", "F R' U F2 U' R2 U R2 F2 U' R F2 U2 F"]
+      ],
+      "extra": [
+        ["RUF", "", "F R' U F2 U' R2 U R2 F2 U' R F2 U2 F"],
+        ["RUF", "", "F' R U2 R' U2 R' F2 R2 F U F' R' F U' F2"],
+        ["RUF", "", "F' U2 F U R' F2 R2 U F U2 F' U R2 F2 R"],
+        ["RUF", "U", "R U' F R2 F2 U2 F' R2 F U2 F' R2 F2 U R'"],
+        ["RUF", "U", "R U' F R' U R2 U' R' F' U' R' U2 R U2 R'"],
+        ["RUF", "U", "R' F R2 U F' U2 R2 F R2 U F2 U F U R'"],
+        ["RUF", "U2", "F2 R2 F' U R U2 R' U F R2 F2 U R' U2 R"],
+        ["RUF", "", "F' R2 F2 R' U2 F R' F' R2 U' R2 U' R F2 R2 F"],
+        ["RUF", "", "F' U' F2 U F' R U R' U' F2 R' U' F U F2 R"],
+        ["RUF", "U", "R2 U2 R' U' R' U' R2 U R2 F R' U R2 U' F' R"],
+        ["RUF", "U", "R' U2 R2 U R' F R' U R2 U' R2 F' R F' U2 F"],
+        ["RUF", "U", "R' U' F U2 F2 U2 F2 U' R F U F2 U' F U F"],
+        ["RUF", "U", "R' U' F' U F' U F U' F' U' F' R U' F U F'"],
+        ["RUFL", "U'", "R' U L F' L2 U' L U' F' R' F2 R2"],
+        ["RUFL", "", "F R' U F2 U' R2 U R2 F2 U' R F2 U2 F"],
+        ["RUFL", "U", "L F' U L2 U' F2 U F2 L2 U' F L2 U2 L"],
+        ["RUFL", "U2", "F U' R2 U2 R' U2 L' U2 L F2 R' F2 U F'"]
+      ]
+    },
+    "ll1-o16-f-ui": {
+      "members": ["ll1-o15-f-u", "ll1-o11-ga-0", "ll1-o12-gb-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 16,
+        "RUFL": 16,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' U B L' F2 D' B D' R' B' D2 F' B'"],
+        ["all", "U", "L' U R B' L2 D' R D' F' R' D2 R' L'"],
+        ["all", "U2", "B' U F R' B2 D' F D' L' F' D2 F' B'"],
+        ["all", "U'", "R' U L F' R2 D' L D' B' L' D2 R' L'"],
+        ["RUF", "", "R U2 R' U' R' U' R F R' F' U R U2 R U R'"],
+        ["RUF", "", "F R F U R' F R F R' F' U R F2 R' U2 F2"],
+        ["RUF", "", "F2 U R2 F' R F R F2 U2 R' U2 R U2 F2 U' F2"],
+        ["RUF", "U2", "R2 U2 R' U R U' R U2 R2 F R' F' U2 F R F'"],
+        ["RUFL", "", "R U2 R' U' R' U' R F R' F' U R U2 R U R'"],
+        ["RUFL", "", "R U2 R' L F U' F' U' F U F2 L' U L F L'"],
+        ["RUFL", "", "R L' U L U' F' U2 R F R' F' R' F U2 F R'"],
+        ["RUFL", "", "R' U2 R L' U R' U' L F2 L F' R' F2 L' F R2"],
+        ["RUFD", "U2", "F U R U' R' U R2 D R' U' R D' R2 F'"]
+      ],
+      "extra": [
+        ["RUF", "", "R U2 R' U' R' U' R F R' F' U R U2 R U R'"],
+        ["RUF", "", "F R F U R' F R F R' F' U R F2 R' U2 F2"],
+        ["RUF", "", "F2 U R2 F' R F R F2 U2 R' U2 R U2 F2 U' F2"],
+        ["RUF", "U2", "R2 U2 R' U R U' R U2 R2 F R' F' U2 F R F'"],
+        ["RUF", "U2", "R' U2 R U2 R2 U R' F' U' F U' R' U2 R2 U2 R"],
+        ["RUF", "U2", "R' U' F' U' F2 R' F' R2 U R' U2 F' U2 F U' R"],
+        ["RUF", "", "R U' R' F' R' U' F U R2 F' U' R U R' U F R'"],
+        ["RUF", "", "R' U2 R F U' R' U R U2 R U' R' F' U' R' U R"],
+        ["RUF", "", "F R2 F' U' F R2 U R2 F' U' F R' U2 R' F R2 F2"],
+        ["RUF", "", "F U R2 U' R F' R' U R2 U2 R U' R' U R U2 R'"],
+        ["RUF", "", "F U F U F U2 F' U2 F2 U2 F U F' R' F R F2"],
+        ["RUF", "", "F' R U2 F2 R' F' R2 F' U F U' F R' F2 U2 R' F"]
+      ]
+    },
+    "ll1-o16-f-u2": {
+      "members": ["ll1-o15-f-u2", "ll1-o11-gd-ui", "ll1-o12-ra-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F' U' F2 D' F L F L' U F' D F2"],
+        ["all", "U", "L' U' L2 D' L B L B' U L' D L2"],
+        ["all", "U2", "B' U' B2 D' B R B R' U B' D B2"],
+        ["all", "U'", "R' U' R2 D' R F R F' U R' D R2"],
+        ["RUF", "U2", "F U' R' F R' F2 U' F R F' U F2 R2 F2"],
+        ["RUFL", "U2", "F R' F' R U2 F2 L F L2 U' L U F"],
+        ["RUFD", "U'", "R' U' R2 D' R F R F' U R' D R2"]
+      ],
+      "extra": [
+        ["RUF", "U2", "F U' R' F R' F2 U' F R F' U F2 R2 F2"],
+        ["RUF", "", "R F' U' R U' F U' R' F' U2 R' U' F U' R'"],
+        ["RUF", "", "R2 F R' F' U' R' F' U' F U2 R' U R2 U R2"],
+        ["RUF", "", "F2 U R' F2 U F U' F R U' F2 U2 R' U R"],
+        ["RUF", "", "F' U2 F' U F2 U' F' R' F R F U2 F2 U2 F'"],
+        ["RUF", "U", "R' U F R' F' R2 U R2 F R F2 U' F U R"],
+        ["RUF", "U", "R' U2 F' U2 F U F' U2 F U R U' R' U' R"],
+        ["RUF", "", "R F R' U R' U2 R' U R U F' R U R2 U' R2"],
+        ["RUF", "", "R2 F R' U F' R F U' R2 F' U2 R U2 R' U R"],
+        ["RUF", "", "F' U2 R F2 R' F' R F' U' R' U F2 U2 F2 U2 F'"],
+        ["RUF", "", "F' U2 F U2 F R F U2 R' U' R U' F' R2 F' R"],
+        ["RUF", "U", "R U2 F R F R2 F' R2 F' U F U' R F' U2 R'"],
+        ["RUF", "U", "R2 U R' F' U F R U' R F R F' U F' U F"],
+        ["RUFL", "U2", "F R' F' R U2 F2 L F L2 U' L U F"],
+        ["RUFL", "", "F' U' L' U' R U' L U' L' U L U2 R' F"],
+        ["RUFL", "U2", "F U' R' F R' F2 U' F R F' U F2 R2 F2"],
+        ["RUFL", "U'", "R' F2 U2 F' R' F2 R U F' L' U L F2 R"],
+        ["RUFL", "U'", "R' F2 U' F L' U' F' U2 F U' L U F R"],
+        ["RUFL", "U'", "L U' F' L F' L2 U' L F L' U L2 F2 L2"],
+        ["RUFL", "U'", "L F' L' F2 R U' R2 F R F2 U2 L' U L"],
+        ["RUFL", "", "R F' U' R U' F U' R' F' U2 R' U' F U' R'"],
+        ["RUFL", "", "R2 F R' F' U' R' F' U' F U2 R' U R2 U R2"],
+        ["RUFL", "", "F2 U R' F2 U F U' F R U' F2 U2 R' U R"],
+        ["RUFL", "", "F' U2 F' U F2 U' F' R' F R F U2 F2 U2 F'"],
+        ["RUFL", "", "F' U' L' U' L U F U R' U' F' U F2 R F'"],
+        ["RUFL", "", "F' L2 U2 L' F' L2 F U' F U F' L' U2 L2 F"]
+      ]
+    },
+    "ll1-o16-ja-0": {
+      "members": ["ll1-o15-jb-ui", "ll1-o7-rb-u2", "ll1-o8-ra-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "B U2 L U' L U F U' F' L2 U2 B'"],
+        ["all", "U", "R U2 B U' B U L U' L' B2 U2 R'"],
+        ["all", "U2", "F U2 R U' R U B U' B' R2 U2 F'"],
+        ["all", "U'", "L U2 F U' F U R U' R' F2 U2 L'"],
+        ["RUF", "", "R' U F' R' F' U' F U R U' F U' R"],
+        ["RUF", "U2", "F U2 R F U R U' R' F' U' R' U2 F'"],
+        ["RUF", "U2", "F U2 F' U R' F' U' F' R' F2 R U R"],
+        ["RUFL", "U'", "L U2 F U' F U R U' R' F2 U2 L'"],
+        ["RUFD", "", "R' U F' R' F' U' F U R U' F U' R"],
+        ["RUFD", "U", "F' D F' R' F' U' F U R U' F D' F"],
+        ["RUFD", "U2", "F U2 R F U R U' R' F' U' R' U2 F'"],
+        ["RUFD", "U2", "F U2 F' U R' F' U' F' R' F2 R U R"]
+      ]
+    },
+    "ll1-o16-ja-u": {
+      "members": ["ll1-o15-jb-u2", "ll1-o13-ra-u2", "ll1-o14-rb-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U' L U' R F R' U2 R F' R2 U L'"],
+        ["all", "", "R' B R2 U' L U R' U L' U R' B' R"],
+        ["all", "", "F U R U B' R' F R2 B R F' R F'"],
+        ["all", "", "F2 U F' R F U' F' R B' R' B R' F'"],
+        ["all", "", "L' U' B2 D2 F' R' F D2 B2 U B L B'"],
+        ["all", "U", "F U' B U' F L F' U2 F L' F2 U B'"],
+        ["RUF", "", "R F' U2 F2 U R U' R2 F' R2 U' R' U' R'"],
+        ["RUF", "U", "F U' F' U2 F2 U R U' R2 F' R2 U' R' F'"],
+        ["RUFL", "", "R U' L U' R F R' U2 R F' R2 U L'"],
+        ["RUFL", "U", "L U F U R' F' L F2 R F L' F L'"],
+        ["RUFL", "U", "L2 U L' F L U' L' F R' F' R F' L'"],
+        ["RUFL", "U2", "L' F L2 U' R U L' U R' U L' F' L"],
+        ["RUFD", "", "R F' U2 F2 U R U' R2 F' R2 U' R' U' R'"],
+        ["RUFD", "", "F U F2 D' F U F' D F2 U' R U' R' F'"],
+        ["RUFD", "", "F2 D F' U F D' F2 U F U' R U' R' F'"],
+        ["RUFD", "U", "F U' F' U2 F2 U R U' R2 F' R2 U' R' F'"]
+      ]
+    },
+    "ll1-o16-ja-ui": {
+      "members": ["ll1-o15-jb-0", "ll1-o13-v-u", "ll1-o14-v-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F U' B2 L' D2 L' D2 L2 B2 U2 R U' F'"],
+        ["all", "", "B L' B2 D' R2 D' R2 D2 B2 L2 U L' B'"],
+        ["all", "", "B2 L2 F R' D' R F' L2 B2 U2 F' U F"],
+        ["all", "U", "R B' R2 D' F2 D' F2 D2 R2 B2 U B' R'"],
+        ["all", "U", "R2 B2 L F' D' F L' B2 R2 U2 L' U L"],
+        ["all", "U", "L U' R2 B' D2 B' D2 B2 R2 U2 F U' L'"],
+        ["RUF", "", "R U2 R2 F R U R' U' F' U R U2 R U' R'"],
+        ["RUF", "", "R' F U F' R F2 R2 F' R2 U' F' U2 R' U R"],
+        ["RUFL", "U2", "L U2 L' U2 R' U L F U F' U' R U' L'"],
+        ["RUFD", "U2", "F R' F2 U2 D R2 D' R2 U2 F2 R2 U R' F'"],
+        ["RUFD", "U2", "F R' F2 U' F2 D R2 D2 F2 U2 F2 D R' F'"],
+        ["RUFD", "U2", "F R' F2 U' F2 D' F2 U D F2 R2 U R' F'"]
+      ],
+      "extra": [
+        ["RUF", "", "R U2 R2 F R U R' U' F' U R U2 R U' R'"],
+        ["RUF", "", "R' F U F' R F2 R2 F' R2 U' F' U2 R' U R"],
+        ["RUF", "", "R2 U2 R2 U' F' U F R U R U2 R2 U2 F' U2 F"],
+        ["RUF", "", "R2 U2 F U R F' R F R F' R2 F U' F' U2 R2"],
+        ["RUF", "", "R2 F' U' R' F2 R' F U R' F' R F R2 U2 F R"],
+        ["RUF", "", "R' F R2 U F R U F U' R' F2 R F R2 U' F'"],
+        ["RUF", "", "F U R F2 R2 F2 R' F2 R F2 R' F2 R' F2 U' F'"],
+        ["RUF", "U", "R2 U' R2 U R' U R U2 F R' F' R' U R' U R2"],
+        ["RUF", "", "R U R F R2 F' R' U' R2 F U R U' R2 F' U' R'"],
+        ["RUF", "", "R U R2 F R U F U2 F' U2 F2 U2 F U R' F' R"],
+        ["RUF", "", "R F2 R2 F U' F2 U' R F' U2 F2 R2 U2 F' U2 R' F2"],
+        ["RUF", "", "R2 F U R' U' R U F' R2 F R' U' R' F' R2 U R"],
+        ["RUF", "", "R' U R' U' R' F U R U' F' R' U2 R2 U2 R U2 R"],
+        ["RUF", "", "R' F R' F' R2 F' U' R U' F U R2 F' U' R F R2"],
+        ["RUFL", "U2", "L U2 L' U2 R' U L F U F' U' R U' L'"],
+        ["RUFL", "", "R U2 R2 U L F U F' U' R L' U2 R U' R'"],
+        ["RUFL", "", "R U2 R2 F R U R' U' F' U R U2 R U' R'"],
+        ["RUFL", "", "R' F U F' R F2 R2 F' R2 U' F' U2 R' U R"],
+        ["RUFL", "", "F U' R2 U2 F2 R L F2 L' F2 R' F2 R' U' F'"],
+        ["RUFL", "", "F U' R2 U2 F2 R2 U2 L' U2 R2 L F2 R' U' F'"],
+        ["RUFL", "", "F2 U R' F' R F2 U' F' L F2 U F2 U' L' F'"],
+        ["RUFL", "", "R U2 R2 U L F U F' U' F2 R F2 R L' U R'"],
+        ["RUFL", "", "R U2 R' F R U' R' U' F' U' R U R' L' U2 L"],
+        ["RUFL", "", "R U2 R' F R U' R' U' F' U' L' U2 R L U' R'"],
+        ["RUFL", "", "R U' F U' F L2 U F R' F' U' R L2 F2 U2 R'"],
+        ["RUFL", "", "R L' U' L F U F' U R2 L F2 L' F2 R2 U' R'"],
+        ["RUFL", "", "R L' U' L F U F' U R' U2 R U R' L' U2 L"]
+      ]
+    },
+    "ll1-o16-ra-0": {
+      "members": ["ll1-o15-rb-ui", "ll1-o7-jb-u2", "ll1-o8-ja-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F R U' B2 D B' U B D' B2 R' F'"],
+        ["all", "", "F' B U' L' U L F U2 L U' L' B'"],
+        ["all", "", "B U2 B' U' R' U R B L U' L' B'"],
+        ["all", "U", "R U2 R' U' F' U F R B U' B' R'"],
+        ["all", "U", "R L' U' B' U B L U2 B U' B' R'"],
+        ["all", "U", "L F U' R2 D R' U R D' R2 F' L'"],
+        ["RUF", "U2", "F U R' U' F' U F R U R U' R' F'"],
+        ["RUFL", "U2", "F U2 F' U' L' U L F R U' R' F'"],
+        ["RUFL", "U'", "R' L U' F' U F R U2 F U' F' L'"],
+        ["RUFD", "", "F R U R' F2 D' F U F' D F2 U2 F'"],
+        ["RUFD", "U2", "F U R' U' F' U F R U R U' R' F'"]
+      ]
+    },
+    "ll1-o16-ra-u": {
+      "members": ["ll1-o16-rb-ui", "ll1-o15-ra-0", "ll1-o15-rb-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R B2 U D2 F L F' D2 R' B2 R U' B2 R'"],
+        ["all", "", "F' U B U' L2 U L U2 L U L2 B' U' F"],
+        ["all", "", "L F' L2 B L' D2 B D2 B2 L U' L U F"],
+        ["all", "", "L F' L' U2 F U F' U F L2 B L B' L"],
+        ["all", "", "B' R' U R' B2 D' L F2 L' D B2 R2 U B"],
+        ["all", "", "B' R' B L F2 L' U R2 F' R F' U' F2 R2"],
+        ["RUF", "U", "F2 R U' R2 F R U2 F U2 F' U2 R U R' F2"],
+        ["RUF", "U'", "F' R' F' U' F U R U2 F2 U2 F2 U' F2 U' F'"],
+        ["RUFL", "U'", "R' U L U' F2 U F U2 F U F2 L' U' R"],
+        ["RUFL", "U'", "F R' F' U2 R U R' U R F2 L F L' F"],
+        ["RUFD", "U", "F2 R U' R2 F R U2 F U2 F' U2 R U R' F2"],
+        ["RUFD", "U'", "R' U' F' U2 F' D' F U2 F2 D F' U R2 U2 R'"],
+        ["RUFD", "U'", "F' R' F' U' F U R U2 F2 U2 F2 U' F2 U' F'"]
+      ]
+    },
+    "ll1-o16-ra-ui": {
+      "members": ["ll1-o15-rb-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R U' L F L' B L U F' L' B2 R B R2"],
+        ["all", "", "R F U D R D2 L' F2 L U' D R2 F' R'"],
+        ["all", "", "R B R L U R2 D' F2 D R L' U2 B' R'"],
+        ["all", "", "R B L U F R U' R' F' L' B2 R B R2"],
+        ["all", "", "R' F' U2 R L' D B2 D' R2 U R L F R"],
+        ["all", "", "R' B' R2 U' D L B2 L' D2 R U D B R"],
+        ["RUF", "U", "R2 U' R F2 R' U R F U' F2 U R F U' F'"],
+        ["RUF", "U", "R' U' R F U R2 U' R F U F' R2 F U' F2"],
+        ["RUF", "U2", "R F U F' R2 F R' U' R2 F' R' U R U' R"],
+        ["RUF", "U2", "R2 F R F' R F R U2 R U' R U R2 U2 F'"],
+        ["RUFL", "", "R U' L U' R' U R' L' F' U' F U R2 U R'"],
+        ["RUFL", "", "R' L' U R U' R2 L U2 R U F R' F' U R2"],
+        ["RUFL", "", "F' U L' U2 L U2 F U F' U2 F U' F' U F"],
+        ["RUFL", "", "F' U2 L2 U L U' L U2 L F L F' L F L2"],
+        ["RUFD", "U", "R2 U' R F2 R' U R F U' F2 U R F U' F'"],
+        ["RUFD", "U", "R' U' R F U R2 U' R F U F' R2 F U' F2"],
+        ["RUFD", "U2", "R F U F' R2 F R' U' R2 F' R' U R U' R"],
+        ["RUFD", "U2", "R2 F R F' R F R U2 R U' R U R2 U2 F'"]
+      ],
+      "extra": [
+        ["RUF", "U", "R2 U' R F2 R' U R F U' F2 U R F U' F'"],
+        ["RUF", "U", "R' U' R F U R2 U' R F U F' R2 F U' F2"],
+        ["RUF", "U2", "R F U F' R2 F R' U' R2 F' R' U R U' R"],
+        ["RUF", "U2", "R2 F R F' R F R U2 R U' R U R2 U2 F'"],
+        ["RUF", "U'", "R' U F' U2 F U2 R U R' U2 R U' R' U R"],
+        ["RUF", "U'", "R' U2 F2 U F U' F U2 F R F R' F R F2"],
+        ["RUF", "", "F U R' U2 R U R' U R' U R' U R U2 R2 F'"],
+        ["RUF", "", "F U2 R U' R' F2 U F' U2 F2 U F U2 F2 U' F2"],
+        ["RUF", "U", "R' U' R F U R2 U' F' R U R2 U' R' F R F'"],
+        ["RUF", "U", "R' F R F' U' F2 U F R' U' F2 U R F U' F'"],
+        ["RUF", "U", "R' F2 U2 F U F' U F' U F' U F U2 F' U R"],
+        ["RUF", "U", "F R2 U R2 F' U F U R2 U2 R2 U2 R U' R' F'"],
+        ["RUF", "", "R U2 R2 U2 R' F R2 F' R' U' R U' R' F R' F' R2"],
+        ["RUF", "", "R U2 R' U R U R' U2 R U' R2 F R F' R U R'"],
+        ["RUF", "", "R U2 F R' U R U' F' U R2 F' U' F U R2 U R'"],
+        ["RUF", "", "R F R F R' U R2 F' R' F U' F' R2 F R2 F2 R'"],
+        ["RUF", "", "R2 F' R2 F R U2 R2 U2 R2 U' R' U2 F' U R' F R"],
+        ["RUF", "", "R' U2 R' U' R2 U' R U2 F' U F R U F R2 F' R"],
+        ["RUFL", "", "R U' L U' R' U R' L' F' U' F U R2 U R'"],
+        ["RUFL", "", "R' L' U R U' R2 L U2 R U F R' F' U R2"],
+        ["RUFL", "", "F' U L' U2 L U2 F U F' U2 F U' F' U F"],
+        ["RUFL", "", "F' U2 L2 U L U' L U2 L F L F' L F L2"],
+        ["RUFL", "", "L U F U' F' L2 U2 L2 F2 R' F' R F2 L' F"],
+        ["RUFL", "", "L U L' U' L U2 F U2 R U R' U2 F' U L'"],
+        ["RUFL", "", "R' F2 R2 U L' U' R' L2 F L' U L' U L2 F' L'"],
+        ["RUFL", "", "R' F2 U2 F2 U L2 F L' F L F2 L2 F2 U F2 R"],
+        ["RUFL", "", "R' F' R' L F2 U F2 U' F2 L2 U' R L U2 F R"]
+      ]
+    },
+    "ll1-o16-rb-0": {
+      "members": ["ll1-o15-ra-ui", "ll1-o7-ga-ui", "ll1-o8-gc-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R2 B2 L F' L D' L' D' F' D F2 L' B2 R2"],
+        ["all", "", "F' L2 F' B' D B2 L' D L' F2 U B2 R2 B"],
+        ["all", "", "L F' L2 B L' D2 F' D2 F2 L' U L' U' B'"],
+        ["all", "", "B U' B' L' B2 U' B' U B2 L U' R' U2 R"],
+        ["all", "U", "R U' R' B' R2 U' R' U R2 B U' F' U2 F"],
+        ["all", "U", "F2 R2 B L' B D' B' D' L' D L2 B' R2 F2"],
+        ["RUF", "U2", "R2 F R U F' U R2 U2 R' U2 R' F U2 R F'"],
+        ["RUF", "U2", "F U R' U2 R' U2 R U F R2 F2 U F2 R2 F2"],
+        ["RUF", "U'", "R' U' F' R' U' R U2 F2 R' F' U F' U' F R2"],
+        ["RUFL", "U2", "F U' F' R' F2 U' F' U F2 R U' L' U2 L"],
+        ["RUFD", "U2", "R2 F R U F' U R2 U2 R' U2 R' F U2 R F'"],
+        ["RUFD", "U2", "F U R' U2 R' U2 R U F R2 F2 U F2 R2 F2"],
+        ["RUFD", "U'", "R' U' F' R' U' R U2 F2 R' F' U F' U' F R2"]
+      ]
+    },
+    "ll1-o16-rb-u": {
+      "members": ["ll1-o15-ra-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "F' R U2 L' U' B U' B' L U2 R' U2 F"],
+        ["all", "", "L U2 B' U2 F R' U' R U' F' U2 B L'"],
+        ["all", "U", "L' F U2 B' U' R U' R' B U2 F' U2 L"],
+        ["all", "U", "B U2 R' U2 L F' U' F U' L' U2 R B'"],
+        ["all", "U2", "R U2 F' U2 B L' U' L U' B' U2 F R'"],
+        ["all", "U2", "B' L U2 R' U' F U' F' R U2 L' U2 B"],
+        ["RUF", "", "R U R' U' R' F2 R F2 U F U R U R' F'"],
+        ["RUF", "", "F U R F R' F R2 F' R' F R' F2 R' U' F'"],
+        ["RUF", "U", "R' F' U F U R U R2 F R2 F' U' F' U F"],
+        ["RUF", "U'", "R' U' F' R2 F' R F' R' F2 R F' R F U R"],
+        ["RUFL", "", "L U L F2 L' F' U F' U' R U2 R' U L'"],
+        ["RUFL", "", "L F R L U' R2 U L' U' R U' F' U2 L'"],
+        ["RUFL", "U", "F U F' R' F' L F L' F R U R' F' R"],
+        ["RUFL", "U", "L' F U R U L2 F' L' F L' U2 R' F' L"],
+        ["RUFD", "", "R U R' U' R' F2 R F2 U F U R U R' F'"],
+        ["RUFD", "", "F U R F R' F R2 F' R' F R' F2 R' U' F'"],
+        ["RUFD", "U", "R2 D F2 U' F' U F2 D' F R F' R F U' F'"],
+        ["RUFD", "U", "R' F' U F U R U R2 F R2 F' U' F' U F"]
+      ]
+    },
+    "ll1-o16-y-0": {
+      "members": ["ll1-o15-y-u", "ll1-o7-y-0", "ll1-o8-y-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "R2 F R F' R U R' F' U' F U' R"],
+        ["all", "", "R' F' R U' L' U R' U L U' F R"],
+        ["all", "", "R' B' D R' U' R D' R U R' B R"],
+        ["all", "U", "F2 L F L' F U F' L' U' L U' F"],
+        ["all", "U", "F' R' D F' U' F D' F U F' R F"],
+        ["all", "U", "F' L' F U' B' U F' U B U' L F"],
+        ["RUF", "", "R2 F R F' R U R' F' U' F U' R"],
+        ["RUFL", "", "R2 F R F' R U R' F' U' F U' R"],
+        ["RUFL", "", "R' F' R U' L' U R' U L U' F R"],
+        ["RUFL", "U", "F2 L F L' F U F' L' U' L U' F"],
+        ["RUFD", "", "R2 F R F' R U R' F' U' F U' R"],
+        ["RUFD", "U", "F' R' D F' U' F D' F U F' R F"]
+      ]
+    },
+    "ll1-o16-y-u": {
+      "members": ["ll1-o15-y-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R F U D' R U' R B' R' B R' D F' R'"],
+        ["all", "", "R F U D' F' U F U' R U' R' D F' R'"],
+        ["all", "", "R F' L2 D' B' D' B' R' B R D2 L2 F R'"],
+        ["all", "", "R B R' L U L' U B' U' B U' R B' R'"],
+        ["all", "", "R B R' L F' L F L' U L' U' R B' R'"],
+        ["all", "", "R' F' R U' F U' F' U L' U R' L F R"],
+        ["RUF", "", "R' U' F2 U' F U F U2 R' F' R U' F U' R"],
+        ["RUF", "", "F R2 F2 U R' U R' F R F' R U2 F2 R2 F'"],
+        ["RUF", "U", "R' U' F U2 F2 U2 F2 U' F' R F2 R' F' R F'"],
+        ["RUF", "U", "R' F2 R2 U2 F R' F R F' U F' U R2 F2 R"],
+        ["RUFL", "", "R' F' R U' F U' F' U L' U R' L F R"],
+        ["RUFL", "U2", "L F R L' U R' U F' U' F U' L F' L'"],
+        ["RUFD", "", "R F U D' F' U F U' R U' R' D F' R'"],
+        ["RUFD", "U", "F' R' D F' U' F U' R U R' U D' R F"]
+      ]
+    },
+    "ll1-o16-y-ui": {
+      "members": ["ll1-o15-y-u2", "ll1-o13-ja-0", "ll1-o14-jb-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "B L U L' U' B2 U' B U' B' U2 B"],
+        ["all", "", "B L2 F' L' F L' B2 R' U' R U B"],
+        ["all", "U", "R B U B' U' R2 U' R U' R' U2 R"],
+        ["all", "U", "R B2 L' B' L B' R2 F' U' F U R"],
+        ["all", "U2", "F R U R' U' F2 U' F U' F' U2 F"],
+        ["all", "U2", "F R2 B' R' B R' F2 L' U' L U F"],
+        ["RUF", "U2", "F R U R' U' F2 U' F U' F' U2 F"],
+        ["RUFL", "U2", "F R U R' U' F2 U' F U' F' U2 F"],
+        ["RUFL", "U'", "L F U F' U' L2 U' L U' L' U2 L"],
+        ["RUFD", "U2", "F R U R' U' F2 U' F U' F' U2 F"]
+      ]
+    },
+    "ll1-o16-y-u2": {
+      "members": ["ll1-o15-y-ui", "ll1-o7-v-u", "ll1-o8-v-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U2 F R F' U R2 U R B' R2 B R2"],
+        ["all", "", "L' F D2 L U2 R U' R' U' L' D2 F' L"],
+        ["all", "", "L' B R2 D L2 U L' U' L' D' R2 B' L"],
+        ["all", "U", "F U2 L F L' U F2 U F R' F2 R F2"],
+        ["all", "U", "B' R F2 D B2 U B' U' B' D' F2 R' B"],
+        ["all", "U", "B' L D2 B U2 F U' F' U' B' D2 L' B"],
+        ["RUF", "U", "F U2 F U' F R U R' U F U2 F2 U' F'"],
+        ["RUFL", "U", "F U2 L F L' U F2 U F R' F2 R F2"],
+        ["RUFD", "U", "F U2 F U' F R U R' U F U2 F2 U' F'"],
+        ["RUFD", "U2", "F D' F2 U R' F2 U' F2 U F2 R F2 D F'"]
+      ]
+    },
+    "ll1-o16-v-0": {
+      "members": ["ll1-o15-v-ui", "ll1-o13-gb-u", "ll1-o14-gd-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R B' R2 U' R U' L2 F' R D2 R' L' F L'"],
+        ["all", "", "B2 U' B' U2 F' B' L' B L F2 D' R2 D F'"],
+        ["all", "U", "R2 U' R' U2 R' L' B' R B L2 D' F2 D L'"],
+        ["all", "U", "F R' F2 U' F U' B2 L' F D2 F' B' L B'"],
+        ["all", "U2", "F2 U' F' U2 F' B' R' F R B2 D' L2 D B'"],
+        ["all", "U2", "L F' L2 U' L U' R2 B' L D2 R' L' B R'"],
+        ["RUF", "U", "R U' F2 U R F' R F U' R' F2 R2 F2 R F2"],
+        ["RUF", "U2", "F R U R' F2 U' F2 U' F2 U F2 U' F2 U2 F"],
+        ["RUFL", "U", "R U' F2 U R F' R F U' R' F2 R2 F2 R F2"],
+        ["RUFL", "U", "R U' F2 U R F' R F U' L' U2 R2 U2 L F2"],
+        ["RUFL", "U", "L' U2 L2 F' L' F2 R U2 R' U' F' U2 L' U L"],
+        ["RUFL", "U2", "F R U R' F2 U' F2 U' F2 U F2 U' F2 U2 F"],
+        ["RUFD", "U", "R U' F2 U R F' R F U' R' F2 R2 F2 R F2"],
+        ["RUFD", "U2", "F R U R' F2 U' F2 U' F2 U F2 U' F2 U2 F"]
+      ]
+    },
+    "ll1-o16-v-u": {
+      "members": ["ll1-o15-v-u2", "ll1-o11-ub-ui", "ll1-o12-v-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R U R' F' B' U' F U R U2 R' U2 B"],
+        ["all", "", "F U' B U B2 R B R2 U R2 U' R' F'"],
+        ["all", "", "F R U R2 F D' F D F2 R2 U' R' F'"],
+        ["all", "", "F R B2 D B D' B R2 U R2 U' R' F'"],
+        ["all", "", "F D' F2 U' L2 B L B' L U F2 D F'"],
+        ["all", "", "L' U' L F R U2 R' U' R U R' U' F'"],
+        ["RUF", "", "F R U R2 F R F2 U F U' R U' R' F'"],
+        ["RUF", "U", "R' F' U F U F' U F U R U2 R' U' R"],
+        ["RUF", "U2", "F R U' R' U2 R U2 R' U' R U R' U' F'"],
+        ["RUFL", "", "L' U' L F R U2 R' U' R U R' U' F'"],
+        ["RUFL", "U", "F U F' R' L' U' L U F U2 F' U2 R"],
+        ["RUFL", "U", "L U' R U R2 F R F2 U F2 U' F' L'"],
+        ["RUFD", "", "F R U R2 F D' F D F2 R2 U' R' F'"]
+      ]
+    },
+    "ll1-o16-v-ui": {
+      "members": ["ll1-o15-v-0", "ll1-o11-ua-0", "ll1-o12-y-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L' U' L U' R U2 F2 R2 F' R2 F' U2 R'"],
+        ["all", "U", "B' U' B U' F U2 L2 F2 L' F2 L' U2 F'"],
+        ["all", "U2", "R' U' R U' L U2 B2 L2 B' L2 B' U2 L'"],
+        ["all", "U'", "F' U' F U' B U2 R2 B2 R' B2 R' U2 B'"],
+        ["RUF", "U2", "F R U R' U F2 U2 F2 U F2 U F2 U' F'"],
+        ["RUFL", "", "L' U' L U' R U2 F2 R2 F' R2 F' U2 R'"],
+        ["RUFD", "", "F U2 F' U' R' D' F' D R F' U F2 U2 F'"],
+        ["RUFD", "U2", "F R U R' U F2 U2 F2 U F2 U F2 U' F'"],
+        ["RUFD", "U2", "F R U R' U F2 U2 F2 D R2 U R2 D' F'"],
+        ["RUFD", "U2", "F R U R' D R2 U2 R2 U R2 U R2 D' F'"]
+      ]
+    },
+    "ll1-o16-v-u2": {
+      "members": ["ll1-o15-v-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 14,
+        "RUFL": 11,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U2 R B2 L' B' L2 U L' U' B'"],
+        ["all", "", "B' U' R' U R2 B' R' B2 L U2 L'"],
+        ["all", "U", "R' U' F' U F2 R' F' R2 B U2 B'"],
+        ["all", "U", "F' U2 F R2 B' R' B2 U B' U' R'"],
+        ["all", "U2", "F' U' L' U L2 F' L' F2 R U2 R'"],
+        ["all", "U2", "L' U2 L F2 R' F' R2 U R' U' F'"],
+        ["RUF", "", "R' F R2 U R' F' U' R U2 F U2 F' U R'"],
+        ["RUF", "", "R' F R2 U' F' U' R U2 R' U F R' U' F'"],
+        ["RUF", "U", "R' U' F' R U F' U2 F U' R' U' F2 R F'"],
+        ["RUF", "U2", "R' U F' U F R2 U2 F R' F' U2 R2 U' R"],
+        ["RUFL", "U2", "F' U' L' U L2 F' L' F2 R U2 R'"],
+        ["RUFL", "U2", "L' U2 L F2 R' F' R2 U R' U' F'"],
+        ["RUFD", "", "R2 D R' U R2 D' F' R U' R' F R2 U' R'"],
+        ["RUFD", "", "R' F R2 U R' F' U' R U2 F U2 F' U R'"],
+        ["RUFD", "", "R' F R2 U' R' D R F' U2 F R' U' D' F'"],
+        ["RUFD", "", "R' F R2 U' F' U' R U2 R' U F R' U' F'"]
+      ]
+    },
+    "ll1-o16-ga-0": {
+      "members": ["ll1-o16-gc-u", "ll1-o15-ga-ui", "ll1-o15-gc-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "B U2 B' U' B L' U' B' U B L B'"],
+        ["all", "U", "R U2 R' U' R B' U' R' U R B R'"],
+        ["all", "U2", "F U2 F' U' F R' U' F' U F R F'"],
+        ["all", "U'", "L U2 L' U' L F' U' L' U L F L'"],
+        ["RUF", "U2", "F U2 F' U' F R' U' F' U F R F'"],
+        ["RUFL", "U2", "F U2 F' U' F R' U' F' U F R F'"],
+        ["RUFL", "U'", "L U2 L' U' L F' U' L' U L F L'"],
+        ["RUFD", "U2", "F U2 F' U' F R' U' F' U F R F'"]
+      ],
+      "extra": [
+        ["RUF", "U2", "F U2 F' U' F R' U' F' U F R F'"],
+        ["RUF", "U", "R U2 R' U' R U R' U' F' U F R U' R'"],
+        ["RUF", "U", "R U2 R' F R' F' U' R U' R' U2 F R F'"],
+        ["RUFL", "U2", "F U2 F' U' F R' U' F' U F R F'"],
+        ["RUFL", "U'", "L U2 L' U' L F' U' L' U L F L'"],
+        ["RUFL", "U'", "L F R U' R' U2 F2 U' L' U L F L'"],
+        ["RUFL", "U", "R U2 R' U' R U R' U' F' U F R U' R'"],
+        ["RUFL", "U", "R U2 R' U' R U R' U' F' U' L' U' L F"],
+        ["RUFL", "U", "R U2 R' U' R U2 F' U' L' U L F U2 R'"],
+        ["RUFL", "U", "R U2 R' F R' F' U' R U' R' U2 F R F'"],
+        ["RUFL", "U", "R U2 F' L' F R' U F' U' F' L2 F L' F"],
+        ["RUFL", "U2", "F U2 F' U2 R F' U' L F L' F' U F R'"]
+      ]
+    },
+    "ll1-o16-ga-u": {
+      "members": ["ll1-o15-gc-ui", "ll1-o11-jb-u", "ll1-o12-ra-u2"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "B D F' L F D' B2 R' U' R B"],
+        ["all", "U", "R D L' B L D' R2 F' U' F R"],
+        ["all", "U2", "F D B' R B D' F2 L' U' L F"],
+        ["all", "U'", "L D R' F R D' L2 B' U' B L"],
+        ["RUF", "", "F R2 U R U' R' U F R2 F' U' R' F'"],
+        ["RUFL", "", "F R2 U R U' R' U F R2 F' U' R' F'"],
+        ["RUFL", "U", "R' L F2 R U F' U' F U F2 U' F' L'"],
+        ["RUFL", "U", "L F2 U F U' F' U L F2 L' U' F' L'"],
+        ["RUFL", "U'", "L U2 L' U' F L U' R U' R' U L' F'"],
+        ["RUFD", "", "F R2 U R' F D R' D' F' U' R' F'"]
+      ],
+      "extra": [
+        ["RUF", "", "F R2 U R U' R' U F R2 F' U' R' F'"],
+        ["RUF", "", "F R2 U F' U F U' R' F R' F' U' R' F'"],
+        ["RUF", "", "F' U2 F R' F U F2 U F2 U' R2 U' R' F'"],
+        ["RUF", "", "F' U2 F2 R U' R' U2 R U R2 F' R2 U' R'"],
+        ["RUF", "", "R F2 U2 F' R F2 R' F' U' F' R' F U' F2 R'"],
+        ["RUF", "", "R' U' R' U R' U2 F R F' U2 R U' R U R"],
+        ["RUF", "", "F R2 U2 F R' F' R2 F R F' U' R U' R2 F'"],
+        ["RUF", "", "F R2 U2 F R' F' R' U F' U' F R U2 R2 F'"],
+        ["RUF", "", "F R2 U2 F U' R' U' R U R' F' R' U' R' F'"],
+        ["RUF", "", "F' R2 F U2 F U R' U2 R' U2 R U F2 R2 F"],
+        ["RUFL", "", "F R2 U R U' R' U F R2 F' U' R' F'"],
+        ["RUFL", "U", "R' L F2 R U F' U' F U F2 U' F' L'"],
+        ["RUFL", "U", "L F2 U F U' F' U L F2 L' U' F' L'"],
+        ["RUFL", "U'", "L U2 L' U' F L U' R U' R' U L' F'"],
+        ["RUFL", "", "F R2 U F' U F U' R' F R' F' U' R' F'"],
+        ["RUFL", "", "F' U2 F R' F U F2 U F2 U' R2 U' R' F'"],
+        ["RUFL", "", "F' U2 F2 R U' R' U2 R U R2 F' R2 U' R'"],
+        ["RUFL", "U", "R L' U' L U2 R' U R' F2 L F' R F' L'"],
+        ["RUFL", "U", "R' L F' R F' U' R U R' U F2 U' F' L'"],
+        ["RUFL", "U", "L F2 U L' U L U' F' L F' L' U' F' L'"],
+        ["RUFL", "", "R F2 U2 F' R F2 R' F' U' F' R' F U' F2 R'"],
+        ["RUFL", "", "R' U L F2 U F' U' R' F' R F' U' R U L'"],
+        ["RUFL", "", "R' U' R' U R' U2 F R F' U2 R U' R U R"],
+        ["RUFL", "", "F R2 U2 F R' F' R2 F R F' U' R U' R2 F'"],
+        ["RUFL", "", "F R2 U2 F R' F' R' U F' U' F R U2 R2 F'"],
+        ["RUFL", "", "F R2 U2 F U' R' U' R U R' F' R' U' R' F'"]
+      ]
+    },
+    "ll1-o16-ga-u2": {
+      "members": ["ll1-o15-gc-u2"],
+      "opt": 15,
+      "sets": {
+        "all": 15,
+        "RUF": 16,
+        "RUFL": 16,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "R2 L2 D2 R F L2 U' R B L U' R2 F R2 L'"],
+        ["all", "", "R2 L' B R2 U' L F R U' L2 B R D2 R2 L2"],
+        ["all", "U", "F2 B2 D2 F L B2 U' F R B U' F2 L F2 B'"],
+        ["all", "U", "F2 B' R F2 U' B L F U' B2 R F D2 F2 B2"],
+        ["all", "U2", "R2 L2 D2 L B R2 U' L F R U' L2 B R' L2"],
+        ["all", "U2", "R' L2 F L2 U' R B L U' R2 F L D2 R2 L2"],
+        ["RUF", "", "F R F' U R' U2 F' U F R U2 R U2 R' U2 R'"],
+        ["RUF", "", "F' U2 F' U2 F U2 F R U R' U2 F' U R' F R"],
+        ["RUF", "U", "F' R U R' U2 F U2 R' F' R2 F U F' U2 R' F"],
+        ["RUF", "U'", "R F' U2 R' U R F2 R' F' U2 R U2 F' U F R'"],
+        ["RUFL", "", "R2 F2 L F' R2 L' U R' U F U2 F2 U2 R' F R2"],
+        ["RUFL", "", "F R F' U R' U2 F' U F R U2 R U2 R' U2 R'"],
+        ["RUFL", "", "F R F' U R' U2 F' U F R U2 L F2 R' F2 L'"],
+        ["RUFL", "", "F R F' U R' U2 F' U F L F2 R F2 L' U2 R'"],
+        ["RUFD", "", "F R F' U R' U2 F' U F R U2 R U2 R' U2 R'"],
+        ["RUFD", "", "F' U2 F' U2 F U2 F R U R' U2 F' U R' F R"]
+      ]
+    },
+    "ll1-o16-gc-0": {
+      "members": ["ll1-o15-ga-0", "ll1-o11-rb-u", "ll1-o12-gb-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "B2 R2 B R' U' R F R2 F2 U2 B U F"],
+        ["all", "", "B2 R2 B R' U' R B' R2 B2 U2 F' U F"],
+        ["all", "", "B' R D L2 D' R2 U' R U D L2 D' B"],
+        ["all", "U", "R2 F2 R F' U' F R' F2 R2 U2 L' U L"],
+        ["all", "U", "R2 F2 R F' U' F L F2 L2 U2 R U L"],
+        ["all", "U", "R' F D B2 D' F2 U' F U D B2 D' R"],
+        ["RUF", "U", "R' F U' R2 U F2 U' F2 U' R2 U F' U R"],
+        ["RUFL", "U", "R2 F2 R F' U' F R' F2 R2 U2 L' U L"],
+        ["RUFL", "U", "R2 F2 R F' U' F L F2 L2 U2 R U L"],
+        ["RUFD", "U", "R' F U' R2 U F2 U' F2 U' R2 U F' U R"],
+        ["RUFD", "U", "R' F U' R2 D R2 U' R2 D' R2 U F' U R"],
+        ["RUFD", "U", "R' F U' R2 D R2 D' F2 D' F2 D F' U R"],
+        ["RUFD", "U", "R' F D' F2 D F2 U' F2 D' F2 D F' U R"]
+      ]
+    },
+    "ll1-o16-gc-ui": {
+      "members": ["ll1-o15-ga-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F2 D' F' D' L B' L' D2 F' U' R' U2 R'"],
+        ["all", "", "B' U2 B' U' L' D2 F' R' F D' L' D' L2"],
+        ["all", "U", "R' U2 R' U' B' D2 L' F' L D' B' D' B2"],
+        ["all", "U", "L2 D' L' D' B R' B' D2 L' U' F' U2 F'"],
+        ["all", "U2", "F' U2 F' U' R' D2 B' L' B D' R' D' R2"],
+        ["all", "U2", "B2 D' B' D' R F' R' D2 B' U' L' U2 L'"],
+        ["RUF", "", "R2 F R2 U R U' F' U R2 U' R F R' F'"],
+        ["RUF", "U'", "R' F' R F U' F2 U R' U' F U F2 R F2"],
+        ["RUFL", "", "R2 F R2 U R U' F' U R2 U' R F R' F'"],
+        ["RUFL", "", "F' R' L' U' F' U F R U' L F R U R'"],
+        ["RUFL", "", "F' L' F L U' L2 U F' U' L U L2 F L2"],
+        ["RUFL", "U", "F2 L F2 U F U' L' U F2 U' F L F' L'"],
+        ["RUFD", "", "R2 F R2 U R U' F' U R2 U' R F R' F'"],
+        ["RUFD", "U'", "R' F' R F U' F2 U R' U' F U F2 R F2"]
+      ],
+      "extra": [
+        ["RUF", "", "R2 F R2 U R U' F' U R2 U' R F R' F'"],
+        ["RUF", "U'", "R' F' R F U' F2 U R' U' F U F2 R F2"],
+        ["RUF", "", "R F' U2 R' F U F2 U' F2 R' F' R2 U2 F R'"],
+        ["RUF", "U2", "F' R U2 F2 R' F' R2 U' R2 U R F' U2 R' F"],
+        ["RUF", "", "R U R' U2 F' U R' F R F' U2 F' U2 F U2 F"],
+        ["RUF", "", "R U2 R U2 R' U2 R' F R F' U R' U2 F' U F"],
+        ["RUF", "", "F' U F R' U' R F2 R' F' U R F2 R' F' R F"],
+        ["RUF", "U2", "R F R' F' R2 F U R' F' R2 F U' F' R U R'"],
+        ["RUF", "U'", "F' U2 F U' F' U2 F2 R' F' R2 U2 R' U' R U2 R'"],
+        ["RUFL", "", "R2 F R2 U R U' F' U R2 U' R F R' F'"],
+        ["RUFL", "", "F' R' L' U' F' U F R U' L F R U R'"],
+        ["RUFL", "", "F' L' F L U' L2 U F' U' L U L2 F L2"],
+        ["RUFL", "U", "F2 L F2 U F U' L' U F2 U' F L F' L'"],
+        ["RUFL", "U'", "R' U' F U F2 R F2 U' F2 U' F L F' L'"],
+        ["RUFL", "U'", "R' F' R F U' F2 U R' U' F U F2 R F2"],
+        ["RUFL", "", "R U' F U2 F' U2 F' L F R' L' U2 F' U F"],
+        ["RUFL", "", "R F' U2 R' F U F2 U' F2 R' F' R2 U2 F R'"],
+        ["RUFL", "", "R F' L' U2 R' F R' F' U L U' R2 U2 F R'"],
+        ["RUFL", "", "R2 L' U R' U' R L F R2 U R U' F' U R2"],
+        ["RUFL", "", "F L2 U F2 U F2 U2 R' L2 F' R U2 R U R'"],
+        ["RUFL", "", "F2 U' R U L' U R' L F' U F R' F' R F"],
+        ["RUFL", "", "R U R' U2 F' U R' F R F' U2 F' U2 F U2 F"],
+        ["RUFL", "", "R U R' U2 F' U F R U' R2 F2 R F2 L' U2 L"],
+        ["RUFL", "", "R U R' U2 F' U2 F' L F R' F2 L' F2 R U F"],
+        ["RUFL", "", "R U R' U2 F' U2 F' L F L' U2 L' U2 L U F"],
+        ["RUFL", "", "R U2 R U2 R' U2 R' F R F' U R' U2 F' U F"],
+        ["RUFL", "", "R U2 L F2 R' F2 L' F R F' U R' U2 F' U F"]
+      ]
+    },
+    "ll1-o16-gd-0": {
+      "members": ["ll1-o15-gb-0", "ll1-o11-ga-u2", "ll1-o12-ja-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F' U2 R' U' R U R' F2 R' F2 R2 U2 F"],
+        ["all", "U", "L' U2 F' U' F U F' L2 F' L2 F2 U2 L"],
+        ["all", "U2", "B' U2 L' U' L U L' B2 L' B2 L2 U2 B"],
+        ["all", "U'", "R' U2 B' U' B U B' R2 B' R2 B2 U2 R"],
+        ["RUF", "", "F' U2 R' U' R U R' F2 R' F2 R2 U2 F"],
+        ["RUFL", "", "F' U2 R' U' R U R' F2 R' F2 R2 U2 F"],
+        ["RUFL", "U", "L' U2 F' U' F U F' L2 F' L2 F2 U2 L"],
+        ["RUFD", "", "F' U2 R' U' R U R' F2 R' F2 R2 U2 F"]
+      ]
+    },
+    "ll1-o16-gd-u": {
+      "members": ["ll1-o15-gb-ui", "ll1-o13-ra-0", "ll1-o14-rb-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L U2 L' U2 B' U2 B' D' F R F' D B2"],
+        ["all", "", "L U2 L' U' L U2 F' L F L2 B' U B"],
+        ["all", "U", "B U2 B' U2 R' U2 R' D' L F L' D R2"],
+        ["all", "U", "B U2 B' U' B U2 L' B L B2 R' U R"],
+        ["all", "U2", "R U2 R' U2 F' U2 F' D' B L B' D F2"],
+        ["all", "U2", "R U2 R' U' R U2 B' R B R2 F' U F"],
+        ["RUF", "U2", "R U2 R' U' R U' R2 F R F' U' F' U F"],
+        ["RUF", "U2", "F U R2 U' R' F R F' R F' U F2 R2 F2"],
+        ["RUFL", "U'", "F U2 F' U' F U2 R' F R F2 L' U L"],
+        ["RUFD", "U2", "R U2 R' U' R U' R2 F R F' U' F' U F"],
+        ["RUFD", "U2", "F U R2 U' R' F R F' R F' U F2 R2 F2"]
+      ]
+    },
+    "ll1-o16-gd-ui": {
+      "members": ["ll1-o15-gb-u", "ll1-o13-ua-ui", "ll1-o14-ub-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R2 F R2 U' B U R' F' R B' U R' U' R"],
+        ["all", "", "F2 R' F R' U' L' U L2 D2 R D2 R F L'"],
+        ["all", "", "F' U F R U' B' R B2 R2 D2 L2 F L2 D2"],
+        ["all", "", "F' U F R' F R U' R' L F2 R L' U' F'"],
+        ["all", "", "F' U F B L U L' B' R' F' U' F2 R F'"],
+        ["all", "", "F' U L' U2 L U F R2 U2 F R2 F' U2 R2"],
+        ["RUF", "U'", "R' U F' U2 F U' F2 U2 R' F2 R U2 F2 R"],
+        ["RUF", "U'", "R' U2 R U2 F' U' F R' F' U F R2 U2 R'"],
+        ["RUF", "U'", "F R U' R' U' R U2 R2 U' F' U F R F'"],
+        ["RUFL", "", "F' U F R' F R U' R' L F2 R L' U' F'"],
+        ["RUFL", "", "F' U L' U2 L U F R2 U2 F R2 F' U2 R2"],
+        ["RUFL", "", "F' U L' U2 L U' L2 U2 F' L2 F U2 L2 F"],
+        ["RUFL", "", "F' U2 F U2 L' U' L F' L' U L F2 U2 F'"],
+        ["RUFD", "U'", "R' U F' U2 F U' F2 U2 R' F2 R U2 F2 R"],
+        ["RUFD", "U'", "R' U2 R U2 F' U' F R' F' U F R2 U2 R'"],
+        ["RUFD", "U'", "F R U' R' U' R U2 R2 U' F' U F R F'"]
+      ],
+      "extra": [
+        ["RUF", "U'", "R' U F' U2 F U' F2 U2 R' F2 R U2 F2 R"],
+        ["RUF", "U'", "R' U2 R U2 F' U' F R' F' U F R2 U2 R'"],
+        ["RUF", "U'", "F R U' R' U' R U2 R2 U' F' U F R F'"],
+        ["RUF", "", "R' F R F' R U' R' U R U R' U F' U' F"],
+        ["RUF", "", "F R' U R F R F2 U F2 R F' R' U2 R' F'"],
+        ["RUF", "U", "R' U2 R' F' U2 R U R U' R2 U2 R F U2 R"],
+        ["RUF", "U", "R' F2 R F' U' F2 U F' R' F2 R U2 R U2 R'"],
+        ["RUF", "U", "R' F2 U F U2 F' U' R F2 U2 R U2 R' U2 F2"],
+        ["RUF", "U'", "R' U2 R U F R2 F R2 F2 U R' F2 R' F2 R2"],
+        ["RUF", "", "R U R U F' U2 F U' R U R U2 R2 F R2 F'"],
+        ["RUF", "", "R2 F R2 U' R' U R U R' F' U' R U R' U' R"],
+        ["RUF", "", "R2 F' R U R F R U' R F2 U2 F U2 F2 R2 F'"],
+        ["RUF", "", "R' F2 U' F' R F' U2 F2 R' F2 U' R U2 F U F"],
+        ["RUF", "", "F R F' R' F R2 U R2 F R F U F2 U2 R' F'"],
+        ["RUF", "", "F U' R' F R F' U2 R U2 R2 U' F' U F R F'"],
+        ["RUFL", "", "F' U F R' F R U' R' L F2 R L' U' F'"],
+        ["RUFL", "", "F' U L' U2 L U F R2 U2 F R2 F' U2 R2"],
+        ["RUFL", "", "F' U L' U2 L U' L2 U2 F' L2 F U2 L2 F"],
+        ["RUFL", "", "F' U2 F U2 L' U' L F' L' U L F2 U2 F'"],
+        ["RUFL", "", "F' U2 F2 R U' R' U2 F2 L' U L F2 U2 F'"],
+        ["RUFL", "", "L F U' F' U' F U2 F2 U' L' U L F L'"],
+        ["RUFL", "", "R' F R F' R U' R' U R U R' U F' U' F"],
+        ["RUFL", "", "F R' U R F R F2 U F2 R F' R' U2 R' F'"],
+        ["RUFL", "", "F2 R' F R' U' L' U R L F2 R F2 L F L'"],
+        ["RUFL", "", "F2 R' F R' U' L' U R2 U2 R U2 R' L2 F L'"],
+        ["RUFL", "", "F' U F R' F R U R U2 R' L F2 L' U' F'"],
+        ["RUFL", "", "F' U F R' F R U R L' U2 R' L F2 U' F'"],
+        ["RUFL", "", "R U R U F' U2 F U' R U R U2 R2 F R2 F'"],
+        ["RUFL", "", "R U F' U' F' U F R' F R U' R2 L F2 R L'"],
+        ["RUFL", "", "R U2 R' F' R U2 R' U L' U R' L2 F' L' F2 R"],
+        ["RUFL", "", "R2 F R2 U' R' U R U R' F' U' R U R' U' R"],
+        ["RUFL", "", "R2 F R2 U' R' U' F' L' U L U R U R' U' R"],
+        ["RUFL", "", "R2 F' R U R F R U' R F2 U2 F U2 F2 R2 F'"]
+      ]
+    },
+    "ll1-o16-gb-0": {
+      "members": ["ll1-o15-gd-0", "ll1-o13-y-0", "ll1-o14-y-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F R U R U2 R2 F2 D' F U' F2 D F2"],
+        ["all", "", "L U F2 R' F' U' F U R2 U' R' F2 L'"],
+        ["all", "U", "L F U F U2 F2 L2 D' L U' L2 D L2"],
+        ["all", "U", "B U L2 F' L' U' L U F2 U' F' L2 B'"],
+        ["all", "U2", "R U B2 L' B' U' B U L2 U' L' B2 R'"],
+        ["all", "U2", "B L U L U2 L2 B2 D' B U' B2 D B2"],
+        ["RUF", "", "F U' R2 F2 U' R2 U' R' U2 F2 R' U2 R' U' F"],
+        ["RUF", "U'", "R U2 R' U2 R' F R F' U2 R' F' U' F U R"],
+        ["RUFL", "", "L U F2 R' F' U' F U R2 U' R' F2 L'"],
+        ["RUFD", "", "F R U R U2 R2 F2 D' F U' F2 D F2"]
+      ],
+      "extra": [
+        ["RUF", "", "F U' R2 F2 U' R2 U' R' U2 F2 R' U2 R' U' F"],
+        ["RUF", "U'", "R U2 R' U2 R' F R F' U2 R' F' U' F U R"],
+        ["RUF", "", "R U R2 U' F' U F R U F2 U2 R' F R U2 F2"],
+        ["RUF", "", "F' R U R U' R' F R2 F' U F2 R F2 U' F R"],
+        ["RUF", "", "F' U2 F R U R' U2 R' F' R U2 R U2 R' U' F"],
+        ["RUF", "U", "R F' R' F' R U' R2 F R2 U R' F U' R F R'"],
+        ["RUF", "U", "R' U R F U' F2 U F R' U2 F2 U F' R U' F2"],
+        ["RUF", "U", "R' U' R F R2 U2 F' U' R' U' R U F U' R F'"],
+        ["RUF", "", "R U2 F U R' U2 R' U2 F R F' R U2 R2 U' F' R'"],
+        ["RUF", "", "R F U F' R F U' F' R F' U F2 R F2 U' F R"],
+        ["RUF", "", "R2 U R' F U2 F' U' R U2 R2 F R2 U2 R' U' F' R'"],
+        ["RUF", "", "R2 F2 R2 U2 R2 F2 R2 F U2 F' U' R' F' R F U' F'"],
+        ["RUF", "", "R' U2 F2 R F U' R' U R F' R2 F' R F2 U2 F R"],
+        ["RUF", "", "R' F2 U2 F R U F' U F2 U R' U' F R F2 U' F"],
+        ["RUFL", "", "L U F2 R' F' U' F U R2 U' R' F2 L'"],
+        ["RUFL", "", "F2 L2 F L2 F L U' R U2 R' L' F' U F"],
+        ["RUFL", "U", "R U2 R2 F' U F U2 F' L' U' L F2 R F'"],
+        ["RUFL", "", "R' U R' U' F2 L F' R2 F2 L' F U2 R U' R2"],
+        ["RUFL", "", "R' U2 F' U' F L F2 U F' U' F2 U' R U L'"],
+        ["RUFL", "", "R' F' U2 F R U' R' F' U' F L U' R U L'"],
+        ["RUFL", "", "R' F' L' U' L F U2 F' U' F L U' R U L'"],
+        ["RUFL", "", "F R2 F' U2 L F' U' R' F' U' R F R2 U L'"],
+        ["RUFL", "", "F U2 F' U2 F' L F L' U R' F' U' F U R"]
+      ]
+    },
+    "ll1-o16-gb-u": {
+      "members": ["ll1-o15-gd-ui", "ll1-o11-gd-u", "ll1-o12-gc-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' L2 D2 B2 L' D2 L' F2 U' R U' R2 F'"],
+        ["all", "", "B2 R2 F2 D2 L D L' D F2 R' B R' B"],
+        ["all", "", "B' L F' D F' R2 F' R F2 D' L' F B"],
+        ["all", "U", "R2 F2 L2 D2 B D B' D L2 F' R F' R"],
+        ["all", "U", "R' B L' D L' F2 L' F L2 D' B' R L"],
+        ["all", "U", "L' B2 D2 R2 B' D2 B' L2 U' F U' F2 L'"],
+        ["RUF", "U2", "R U2 F R' F' U2 R' F R2 U R U' R2 F'"],
+        ["RUFL", "", "F2 R2 F' L' U R' U2 L U L F R2 F2 L'"],
+        ["RUFL", "", "F' R2 U2 F2 L' U2 R2 L F2 U' R U' R2 F'"],
+        ["RUFL", "U2", "R U2 F R' F' U2 R' F R2 U R U' R2 F'"],
+        ["RUFL", "U2", "F' L' U2 L2 U' R' U L2 U' R U2 L U F"],
+        ["RUFD", "U", "R' F2 D F' U2 F D' F' U2 F2 U' F U R"],
+        ["RUFD", "U2", "R U2 F R' F' U2 R' F R2 U R U' R2 F'"]
+      ]
+    },
+    "ll1-o16-gb-u2": {
+      "members": ["ll1-o15-gd-u2", "ll1-o13-gc-u2", "ll1-o14-ga-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "L U2 L' U' L2 U F' U' L' U F U2 L'"],
+        ["all", "U", "B U2 B' U' B2 U L' U' B' U L U2 B'"],
+        ["all", "U2", "R U2 R' U' R2 U B' U' R' U B U2 R'"],
+        ["all", "U'", "F U2 F' U' F2 U R' U' F' U R U2 F'"],
+        ["RUF", "U'", "F U2 F' U' F2 U R' U' F' U R U2 F'"],
+        ["RUFL", "", "L U2 L' U' L2 U F' U' L' U F U2 L'"],
+        ["RUFL", "U'", "F U2 F' U' F2 U R' U' F' U R U2 F'"],
+        ["RUFD", "U'", "F U2 F' U' F2 U R' U' F' U R U2 F'"]
+      ]
+    },
+    "ll1-o13-ua-0": {
+      "members": ["ll1-o14-ub-0", "ll1-o11-ja-ui", "ll1-o12-ga-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R U2 F' L' F R' F' B' U2 B U' L U F"],
+        ["all", "", "F U2 L2 D F' D' L2 U2 F' U' B L' B' L"],
+        ["all", "", "L F' L' U' L' D2 R2 B' R2 D2 L F' U F"],
+        ["all", "", "L' U' B' U B U' L F2 D B' R B D' F2"],
+        ["all", "", "B2 L2 F' L D' B D' B' D2 B' L' F L2 B'"],
+        ["all", "U", "R2 B2 L' B D' R D' R' D2 R' B' L B2 R'"],
+        ["RUF", "U", "F R' F' R U2 F' R' F' U' F2 U F' R U F"],
+        ["RUF", "U", "F' R U2 R' U' F2 U' F' U R U R' F' U' F'"],
+        ["RUFL", "", "R' U2 F R' F L F L2 F R2 F' U' L U F"],
+        ["RUFL", "", "F2 R2 F' R2 F U' R2 U' R2 U R2 F L F L'"],
+        ["RUFL", "U", "R L U2 R' F U' R U' R' U2 R' F' R U2 L'"],
+        ["RUFL", "U", "R' F' U2 L F' L' F U2 L' U2 L U' F U R"],
+        ["RUFD", "U", "F R' F' R U2 F' R' F' U' F2 U F' R U F"],
+        ["RUFD", "U", "F' R U2 R' U' F2 U' F' U R U R' F' U' F'"],
+        ["RUFD", "U2", "R' D R2 F D' R U R' U' D F' U R2 D' R"]
+      ],
+      "extra": [
+        ["RUF", "U", "F R' F' R U2 F' R' F' U' F2 U F' R U F"],
+        ["RUF", "U", "F' R U2 R' U' F2 U' F' U R U R' F' U' F'"],
+        ["RUF", "", "R U2 F R' F' U2 F' U2 F U' R U' F R2 F' R"],
+        ["RUF", "", "R' U2 F U R' U' F' R F U' R' U2 R U F' R"],
+        ["RUF", "", "R' U2 F U R' U' F' R2 U F' R U R2 U' R' F"],
+        ["RUF", "", "R' F R' F' R F2 U2 F2 R U R' F' U' R' F R2"],
+        ["RUF", "U", "R U2 R U2 R' U2 R' F' U' F U' R U2 F R' F'"],
+        ["RUF", "U", "R' F2 U' R' F R U2 F2 U2 F' U R U R2 F R2"],
+        ["RUF", "", "R U R' F' U F U F' R' F' U' F2 U F' R U F"],
+        ["RUF", "", "R U2 R U2 R' U2 R' U' F' U' F U' R U2 F R' F'"],
+        ["RUF", "", "R U' R U2 R2 U F' U' F2 R F' R U2 R2 F' U' F"],
+        ["RUF", "", "R2 F2 U F R' F R F' U' F2 R U R U F U2 F'"],
+        ["RUF", "", "R' U R2 U2 R2 U' R F R F2 U F2 R' F' R' U R"],
+        ["RUF", "", "F R' U R U' R2 F2 U2 R' U R2 U R' U' R' U F"],
+        ["RUFL", "", "R' U2 F R' F L F L2 F R2 F' U' L U F"],
+        ["RUFL", "", "F2 R2 F' R2 F U' R2 U' R2 U R2 F L F L'"],
+        ["RUFL", "U", "R L U2 R' F U' R U' R' U2 R' F' R U2 L'"],
+        ["RUFL", "U", "R' F' U2 L F' L' F U2 L' U2 L U' F U R"],
+        ["RUFL", "U", "F R2 F' L F U' R' U R2 F' U' R' U R L'"],
+        ["RUFL", "U", "F R' F' R U2 F' R' F' U' F2 U F' R U F"],
+        ["RUFL", "", "R U2 R2 L' F R F L2 F L U' L U F U' L"],
+        ["RUFL", "", "R U2 F R' F' U2 F' U2 F U' R U' F R2 F' R"],
+        ["RUFL", "", "R2 F L F' R F2 L' F' R L' U' L U' F U2 F'"],
+        ["RUFL", "", "R2 F' U R' F2 L F2 L' F U2 F' U2 R U F R2"],
+        ["RUFL", "", "R2 F' U L' U2 L U2 R' F U2 F' U2 R U F R2"]
+      ]
+    },
+    "ll1-o13-ua-u": {
+      "members": ["ll1-o14-ub-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 15,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "R2 U' B' R2 B R2 L' D B2 U' B U D' L"],
+        ["all", "", "F U D' R U' R2 D F' B2 R B2 R' U' B2"],
+        ["all", "U", "F2 U' R' F2 R F2 B' D R2 U' R U D' B"],
+        ["all", "U", "L U D' F U' F2 D R2 L' F R2 F' U' R2"],
+        ["all", "U2", "L2 U' F' L2 F R' L2 D F2 U' F U D' R"],
+        ["all", "U2", "B U D' L U' L2 D F2 B' L F2 L' U' F2"],
+        ["RUF", "", "F R F' U2 F R' U F' U' R U2 F U2 R2 F' R"],
+        ["RUF", "U", "F R U R2 U' F' U F R2 U' R' U R U R' F'"],
+        ["RUF", "U", "F R' F' R' F2 R2 U2 F' U F U2 R U' R F2 R2"],
+        ["RUF", "U", "F2 R2 F U' F U2 R U R' U2 F2 R2 F' R' F' R"],
+        ["RUFL", "", "R' F2 U L' U L2 F L' F U F' U' R' F R2"],
+        ["RUFL", "U2", "R' F' U2 R U' L' U2 R' U' R' L2 F' L' F2 R2"],
+        ["RUFL", "U'", "L2 F L' U' F' U F R' F R2 U R' U F2 L'"],
+        ["RUFL", "U'", "L2 F2 R' F' R2 L' U' L' U2 R' U' L U2 F' L'"],
+        ["RUFD", "", "R F U D' R' U2 R F R' F' U' R U2 D F' R'"],
+        ["RUFD", "", "F R F' U2 F R' U F' U' R U2 F U2 R2 F' R"]
+      ],
+      "extra": [
+        ["RUF", "", "F R F' U2 F R' U F' U' R U2 F U2 R2 F' R"],
+        ["RUF", "U", "F R U R2 U' F' U F R2 U' R' U R U R' F'"],
+        ["RUF", "U", "F R' F' R' F2 R2 U2 F' U F U2 R U' R F2 R2"],
+        ["RUF", "U", "F2 R2 F U' F U2 R U R' U2 F2 R2 F' R' F' R"],
+        ["RUF", "U2", "F R' F2 U2 R U2 F U' R' U F' R U2 R' F R"],
+        ["RUF", "U'", "R U' R2 U F' U' F R' U' R U R' U R2 U' R"],
+        ["RUF", "", "R U R F2 R2 U2 F' U F U2 R U' R F2 R' U' R'"],
+        ["RUF", "", "R U2 R' U F' U F R U' R2 U' F U R2 U' R' F'"],
+        ["RUF", "", "R U' R' F' U2 F U2 F' R' F R U2 R' F' R U' F"],
+        ["RUF", "", "R2 U R F R2 F2 U' R' U' F' U F U2 R U' F R'"],
+        ["RUF", "", "R2 U2 F' U2 F R F' R' U2 R F2 U R' U' F' U2 R2"],
+        ["RUF", "", "F R2 U F' R' F U' R2 F' U2 F' U2 F U2 R U2 R'"],
+        ["RUF", "", "R U R' U2 F' R' U F U' F' U' R U F U' R U2 R'"],
+        ["RUF", "", "R U R' U2 F' U R F R' U' R F' R' F U' R U2 R'"],
+        ["RUF", "", "R U2 R U2 R' F' R F2 U2 R' U2 F2 R' F2 U R' U' F'"],
+        ["RUFL", "", "R' F2 U L' U L2 F L' F U F' U' R' F R2"],
+        ["RUFL", "U2", "R' F' U2 R U' L' U2 R' U' R' L2 F' L' F2 R2"]
+      ]
+    },
+    "ll1-o13-ua-u2": {
+      "members": ["ll1-o14-ub-u2", "ll1-o11-gb-0", "ll1-o12-rb-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R' B L U' F' U F B' R2 B L' B' R'"],
+        ["all", "", "B2 D' R' B U B U2 B' R U2 B2 D B'"],
+        ["all", "U", "R2 D' F' R U R U2 R' F U2 R2 D R'"],
+        ["all", "U", "F' R B U' L' U R' L F2 R B' R' F'"],
+        ["all", "U2", "F2 D' L' F U F U2 F' L U2 F2 D F'"],
+        ["all", "U2", "L' F R U' B' U F' B L2 F R' F' L'"],
+        ["RUF", "U", "F R' F' U' F' U2 F2 R F2 U2 F R' U R"],
+        ["RUF", "U'", "R' U' F U F R U F U' F' U' R' F' R"],
+        ["RUFL", "", "F' U' L U L F U L U' L' U' F' L' F"],
+        ["RUFL", "", "F' U' L F R2 L' U' L' U R2 L F' U F"],
+        ["RUFL", "U", "F R' F' U' F' U2 F2 R F2 U2 F R' U R"],
+        ["RUFL", "U2", "R2 U R' U' L F' R' L F' R F L2 U R'"],
+        ["RUFD", "U", "R2 D' F' R U R U2 R' F U2 R2 D R'"]
+      ]
+    },
+    "ll1-o13-ub-0": {
+      "members": ["ll1-o14-ua-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' L' U' L U' F' D' B L2 B' D F2"],
+        ["all", "", "L2 D R' F2 R D' L' U' F U' F' L'"],
+        ["all", "U", "L' B' U' B U' L' D' R B2 R' D L2"],
+        ["all", "U", "B2 D F' L2 F D' B' U' L U' L' B'"],
+        ["all", "U2", "R2 D L' B2 L D' R' U' B U' B' R'"],
+        ["all", "U2", "B' R' U' R U' B' D' F R2 F' D B2"],
+        ["RUF", "", "R' U2 R U2 F U' R' U R U2 R U' R' F'"],
+        ["RUF", "U'", "R' F' U' F U2 F U F' U' R U2 F U2 F'"],
+        ["RUFL", "", "L F' L' F' U L F' R' F' R L' U F2"],
+        ["RUFL", "U'", "F2 U R' L F' L' F' R U F' R' F' R"],
+        ["RUFD", "", "R' U2 R U2 F U' R' U R U2 R U' R' F'"],
+        ["RUFD", "U'", "R' F' U' F U2 F U F' U' R U2 F U2 F'"]
+      ],
+      "extra": [
+        ["RUF", "", "R' U2 R U2 F U' R' U R U2 R U' R' F'"],
+        ["RUF", "U'", "R' F' U' F U2 F U F' U' R U2 F U2 F'"],
+        ["RUF", "U", "F R' F' U' R F2 R' F' U R F U' F' U F2"],
+        ["RUF", "U2", "R2 U R' U' R F U R' F' R2 F U' R' F' R"],
+        ["RUF", "U'", "F R' F' R' U R' U R F R2 F' U2 R' U2 R'"],
+        ["RUF", "U'", "F' U2 F' U2 R' F2 R F U F' U F' R' F' R"],
+        ["RUF", "", "R F R U' R2 U2 R' F' R U2 F R2 U2 R2 U' F'"],
+        ["RUF", "", "R' U' F2 U2 F2 R U2 F R' F' U2 F2 U' F R F"],
+        ["RUF", "", "R' F U2 R U R2 F' R U R U' F R U2 R' F'"],
+        ["RUF", "", "F' U R' U2 F2 U' F U' F' U F2 U F2 U R F"],
+        ["RUF", "", "F' U' F' U2 R' F2 R F U R U' R' U' F' U2 F2"],
+        ["RUF", "U", "F R' F' U R2 F R2 U R2 F' R2 U F U2 R F'"],
+        ["RUFL", "", "L F' L' F' U L F' R' F' R L' U F2"],
+        ["RUFL", "U'", "F2 U R' L F' L' F' R U F' R' F' R"],
+        ["RUFL", "", "R' U2 R U2 F U' R' U R U2 R U' R' F'"],
+        ["RUFL", "", "R' U2 R U' L U2 R' U R U' F U' F' L'"],
+        ["RUFL", "", "F' U F2 L F R' F' R L' F U' F' U F2"],
+        ["RUFL", "", "F' L' U' L U2 L U L' U' F U2 L U2 L'"],
+        ["RUFL", "U", "F' U2 F U2 L U' F' U F U2 F U' F' L'"],
+        ["RUFL", "U'", "R' F' U' F U2 F U F' U' R U2 F U2 F'"],
+        ["RUFL", "", "R' U L U R U R' F U F' R F U2 F' L'"],
+        ["RUFL", "", "R' U2 R2 U' L U R' U F R' U R U2 F' L'"],
+        ["RUFL", "", "R' L F2 R U' F L F L' U F2 R U R' L'"],
+        ["RUFL", "", "R' L' F' U L U' F' L' F2 R U' L2 F' L' F"],
+        ["RUFL", "", "F R' F' R2 U' L F2 R' F' U' R U F' R' L'"],
+        ["RUFL", "", "L F' L' F' U F' U F L F2 L' U2 F' U2 F'"]
+      ]
+    },
+    "ll1-o13-ub-u": {
+      "members": ["ll1-o14-ua-ui", "ll1-o7-gc-0", "ll1-o8-ga-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U L U' R U2 F U' F' U F U' F' L'"],
+        ["all", "", "F U2 L U' R U L' U2 R' U R U' R' F'"],
+        ["all", "", "B2 U' B2 R2 D' R U2 R U2 R D B' R' B"],
+        ["all", "U", "R2 U' R2 F2 D' F U2 F U2 F D R' F' R"],
+        ["all", "U", "F' U B U' F U2 L U' L' U L U' L' B'"],
+        ["all", "U", "L U2 B U' F U B' U2 F' U F U' F' L'"],
+        ["RUF", "", "R U R' U2 F2 U2 F2 U F' R U R' F' U F2"],
+        ["RUF", "U'", "R' U' F' U F2 R F' U2 F' U F U' F' U2 F"],
+        ["RUFL", "", "R' U L U' R U2 F U' F' U F U' F' L'"],
+        ["RUFL", "", "F U2 L U' R U L' U2 R' U R U' R' F'"],
+        ["RUFD", "U", "R2 U' R2 F2 D' F U2 F U2 F D R' F' R"]
+      ]
+    },
+    "ll1-o13-ub-ui": {
+      "members": ["ll1-o14-ua-u", "ll1-o7-ra-0", "ll1-o8-rb-ui"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "L U L' F B2 R B R' F' U' B"],
+        ["all", "U", "B U B' R2 L F R F' L' U' R"],
+        ["all", "U2", "R U R' F2 B L F L' B' U' F"],
+        ["all", "U'", "F U F' R L2 B L B' R' U' L"],
+        ["RUF", "U", "R' U' F U R' F U F U' F' U' F' R2"],
+        ["RUF", "U'", "R' F2 U' F U F U' R' F' R F U R"],
+        ["RUFL", "", "F' L2 U' L U L U' F' L' F L U F"],
+        ["RUFL", "", "L U' R' U L' U' R L F U F' U' L'"],
+        ["RUFL", "", "L' U2 L' F2 R' F' R F2 L U' L U F"],
+        ["RUFL", "U", "R' U' F U R' F U F U' F' U' F' R2"],
+        ["RUFD", "U", "R' U' F U R' F U F U' F' U' F' R2"],
+        ["RUFD", "U'", "R' F2 U' F U F U' R' F' R F U R"],
+        ["RUFD", "U'", "R' F2 U' F' R' D' F D F R F U R"]
+      ]
+    },
+    "ll1-o13-aa-u": {
+      "members": ["ll1-o14-ab-0", "ll1-o11-gb-u2", "ll1-o12-ga-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U2 R U B U B' R2 F R F' U R"],
+        ["all", "", "R' U2 R U2 R B' R2 U F' U' F R B"],
+        ["all", "", "F' U R U' L2 D' B2 D L2 U2 R' U2 F"],
+        ["all", "", "L' B2 R B2 L B' R2 U F' U' F R B"],
+        ["all", "", "B R L2 B2 R' U L U' R B2 R' L2 B'"],
+        ["all", "U", "R F B2 R2 F' U B U' F R2 F' B2 R'"],
+        ["RUF", "U", "F' U2 F U R U R' U' R' F R F2 U2 F"],
+        ["RUF", "U", "F' U2 F U2 F R' F2 U' F R U' R' U2 R"],
+        ["RUF", "U", "F' U2 F U2 F R' F' U' R' F R F' U R"],
+        ["RUF", "U2", "F R U R' U' R U' R' U' R U2 R' U' F'"],
+        ["RUFL", "U", "F' U2 F U R U R' F2 L F L' U F"],
+        ["RUFL", "U", "F' U2 F U2 F R' F2 U L' U' L F R"],
+        ["RUFL", "U2", "F R2 L F2 L' U R U' L F2 R2 L' F'"],
+        ["RUFD", "", "F' U R U D2 R2 D' F2 D R2 D2 R' U2 F"],
+        ["RUFD", "U", "R' F D' F2 D F R2 U2 R' F' U F2 U2 F'"],
+        ["RUFD", "U", "F' U2 F U R U R' U' R' F R F2 U2 F"],
+        ["RUFD", "U", "F' U2 F U2 F R' F2 U' F R U' R' U2 R"]
+      ]
+    },
+    "ll1-o13-aa-u2": {
+      "members": ["ll1-o14-ab-ui", "ll1-o11-ua-u2", "ll1-o12-v-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' R D2 R' L' U' L U R D2 R' F"],
+        ["all", "", "B R' U F2 B L' B' L F2 U' R B'"],
+        ["all", "U", "R F' U R L2 B' R' B L2 U' F R'"],
+        ["all", "U", "L' F D2 F' B' U' B U F D2 F' L"],
+        ["all", "U2", "F L' U F B2 R' F' R B2 U' L F'"],
+        ["all", "U2", "B' L D2 R' L' U' R U L D2 L' B"],
+        ["RUF", "", "F R U R' U' F2 U2 F2 U F2 U F2 U2 F'"],
+        ["RUFL", "", "R U' L U R2 L F' L' F R2 U' L' U R'"],
+        ["RUFL", "", "F R U R' U' F2 U2 F2 U F2 U F2 U2 F'"],
+        ["RUFL", "", "F' R2 L' F2 R2 U' L U R2 L' F2 R2 L F"],
+        ["RUFL", "", "F' L' F2 R2 F2 U' L U L' F2 R2 F2 L F"],
+        ["RUFD", "", "F R U R' U' F2 U2 F2 U F2 U F2 U2 F'"]
+      ]
+    },
+    "ll1-o13-ab-ui": {
+      "members": ["ll1-o14-aa-u2", "ll1-o7-y-u2", "ll1-o8-y-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F' L2 U' D' L2 D L D' L U D L2 F"],
+        ["all", "U", "L' B2 U' D' B2 D B D' B U D B2 L"],
+        ["all", "U2", "B' R2 U' D' R2 D R D' R U D R2 B"],
+        ["all", "U'", "R' F2 U' D' F2 D F D' F U D F2 R"],
+        ["RUF", "U2", "F R' U2 R2 U' R' F' U R' F U2 F' U R"],
+        ["RUFL", "", "F' U2 R U2 L' U' L U L2 U R' U' L2 F"],
+        ["RUFL", "", "F' L' U' L' U F' R2 F U' L2 U F' R2 F2"],
+        ["RUFL", "U2", "R' U2 F L2 U R' F' R F U' L2 F' U2 R"],
+        ["RUFL", "U2", "F R' U2 R2 U' R' F' U R' F U2 F' U R"],
+        ["RUFD", "U'", "R' F2 U' D' F2 D F D' F U D F2 R"]
+      ],
+      "extra": [
+        ["RUF", "U2", "F R' U2 R2 U' R' F' U R' F U2 F' U R"],
+        ["RUF", "U'", "R' F R' F U' F R F R' F2 U F' R F' R"],
+        ["RUF", "U'", "R' F2 U' F2 U' F2 U F U' F U F2 U F2 R"],
+        ["RUF", "U'", "R' F2 U' F' R' F2 R F R' F R F U F2 R"],
+        ["RUF", "U'", "F2 U' R F2 R' F' R2 U R' U' F' R' F2 U F2"],
+        ["RUF", "", "R' F' R U2 F2 R' F' R2 U' R' U F' U2 R' F R"],
+        ["RUF", "", "F' U' F U' F U F2 U F2 U' F R' F' R U' F'"],
+        ["RUF", "", "F' U' F' U F2 U' F2 U' F' U F' R' F' R U' F'"],
+        ["RUF", "U", "R2 U' F R F' R U2 R U R2 U2 R' U R2 U2 R"],
+        ["RUF", "U2", "F R F' U2 R' F' U2 F2 R F' U R' U2 F' U F"],
+        ["RUF", "U'", "R2 F' U F' U' F' R' F2 R U' F2 R F U F2 R"],
+        ["RUFL", "", "F' U2 R U2 L' U' L U L2 U R' U' L2 F"],
+        ["RUFL", "", "F' L' U' L' U F' R2 F U' L2 U F' R2 F2"],
+        ["RUFL", "U2", "R' U2 F L2 U R' F' R F U' L2 F' U2 R"],
+        ["RUFL", "U2", "F R' U2 R2 U' R' F' U R' F U2 F' U R"],
+        ["RUFL", "U'", "L F' U2 F2 U' F' L' U F' L U2 L' U F"],
+        ["RUFL", "", "R2 F R F2 L' U' L U' L' U2 L F2 R' F' R2"],
+        ["RUFL", "", "R' F' L' F R L2 F' L U' L' U L2 F U' L'"],
+        ["RUFL", "", "F' U2 F U' R L U2 F R' U R F' U2 R' L'"],
+        ["RUFL", "", "F' L F' L U' L F L F' L2 U L' F L' F"],
+        ["RUFL", "", "F' L2 U' L2 U' L2 U L U' L U L2 U L2 F"],
+        ["RUFL", "", "F' L2 U' L' F' L2 F L F' L F L U L2 F"],
+        ["RUFL", "", "R F2 U' R L U L F L' F' U' R' L' U F2 R'"],
+        ["RUFL", "", "R2 F' R F2 L' U' L U L F2 R' F R2 F' L' F"],
+        ["RUFL", "", "R' U' F' U F R2 L' U' L2 F' L' F2 U' F' U2 R'"],
+        ["RUFL", "", "R' F2 L' U L F R U R2 F2 L F' R2 F' L' F"],
+        ["RUFL", "", "R' F' R U2 F2 R' F' R2 U' R' U F' U2 R' F R"],
+        ["RUFL", "", "F R F' L F R' L' U' L U L F2 L' F U' L'"]
+      ]
+    },
+    "ll1-o13-ab-u2": {
+      "members": ["ll1-o14-aa-ui", "ll1-o7-ra-u2", "ll1-o8-rb-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 14,
+        "RUFL": 11,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R' F' L F R F' L2 U' L U F"],
+        ["all", "U", "F' L' B L F L' B2 U' B U L"],
+        ["all", "U2", "L' B' R B L B' R2 U' R U B"],
+        ["all", "U'", "B' R' F R B R' F2 U' F U R"],
+        ["RUF", "", "R' U' R' F R U R U' R' F2 U' F U R"],
+        ["RUF", "U'", "R' F2 R2 U2 R' F R F U F' U R2 F2 R"],
+        ["RUFL", "", "R' F' L F R F' L2 U' L U F"],
+        ["RUFD", "U'", "R' F' U2 R' D R U R' D' R F U R"]
+      ]
+    },
+    "ll1-o13-e-0": {
+      "members": ["ll1-o14-e-0", "ll1-o11-ra-u", "ll1-o12-gd-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "B U2 R2 B D B2 D' R' B U R' U B'"],
+        ["all", "", "B U' F U' F' U L U2 L' F U2 F' B'"],
+        ["all", "", "B L' U' L2 B2 U2 D' B2 D L' B2 U2 B"],
+        ["all", "U", "R U2 F2 R D R2 D' F' R U F' U R'"],
+        ["all", "U", "R U' L U' L' U B U2 B' L U2 R' L'"],
+        ["all", "U", "R B' U' B2 R2 U2 D' R2 D B' R2 U2 R"],
+        ["RUF", "", "F U R' F' R2 F U' F' U R' U R U' R'"],
+        ["RUFL", "U'", "L U' R U' R' U F U2 F' R U2 R' L'"],
+        ["RUFD", "U", "R U2 F2 R D R2 D' F' R U F' U R'"],
+        ["RUFD", "U2", "F R' U' R2 F2 U2 D' F2 D R' F2 U2 F"]
+      ]
+    },
+    "ll1-o13-e-u": {
+      "members": ["ll1-o14-e-u", "ll1-o7-ja-u2", "ll1-o8-jb-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 12,
+        "RUFL": 11,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F' U R U' L' U R' U2 L U F"],
+        ["all", "U", "L' U F U' B' U F' U2 B U L"],
+        ["all", "U2", "B' U L U' R' U L' U2 R U B"],
+        ["all", "U'", "R' U B U' F' U B' U2 F U R"],
+        ["RUF", "U2", "F R U R' F' R' U F U2 F' U' R"],
+        ["RUF", "U'", "R U' F U F R2 F' R U' R F' R'"],
+        ["RUFL", "", "F' U R U' L' U R' U2 L U F"],
+        ["RUFD", "U2", "F R U R' F' R' U F U2 F' U' R"],
+        ["RUFD", "U'", "R U' F U F R2 F' R U' R F' R'"]
+      ]
+    },
+    "ll1-o13-t-0": {
+      "members": ["ll1-o14-t-u2", "ll1-o11-ja-u", "ll1-o12-rb-u2"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "B' U L' U B2 U B2 U' B2 L U2 B"],
+        ["all", "", "B' U L' D L2 U L2 D' B2 L U2 B"],
+        ["all", "U", "R' U B' U R2 U R2 U' R2 B U2 R"],
+        ["all", "U", "R' U B' D B2 U B2 D' R2 B U2 R"],
+        ["all", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["all", "U2", "F' U R' D R2 U R2 D' F2 R U2 F"],
+        ["RUF", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["RUFL", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["RUFL", "U'", "L' U F' U L2 U L2 U' L2 F U2 L"],
+        ["RUFD", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["RUFD", "U2", "F' U R' D R2 U R2 D' F2 R U2 F"]
+      ],
+      "extra": [
+        ["RUF", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["RUF", "U", "R U R' U' R2 U2 F R F' U2 R2 F' U2 F"],
+        ["RUFL", "U2", "F' U R' U F2 U F2 U' F2 R U2 F"],
+        ["RUFL", "U'", "L' U F' U L2 U L2 U' L2 F U2 L"],
+        ["RUFL", "U", "R' U' F2 L' F U F U' F' L U F R"],
+        ["RUFL", "U", "R' L U' F' U F U L' U2 F' U F R"],
+        ["RUFL", "", "R2 F R U F' U F' L F' L' F' U2 F' R"],
+        ["RUFL", "", "F U R' U2 R2 U R2 U F R F2 L' U2 L"],
+        ["RUFL", "", "F U2 F' U2 F U' R U2 R' U F' L' U' L"],
+        ["RUFL", "U", "R U R' U' R2 U2 F R F' U2 R2 F' U2 F"],
+        ["RUFL", "U", "R' U' F' L U L' F L U' L' F' U F R"],
+        ["RUFL", "U", "R' U' L' F' L U L' F L U' F' U F R"]
+      ]
+    },
+    "ll1-o13-t-u": {
+      "members": ["ll1-o14-t-u", "ll1-o7-v-ui", "ll1-o8-v-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "B' U' R B2 R' B2 U' L U' L' U' B"],
+        ["all", "U", "R' U' F R2 F' R2 U' B U' B' U' R"],
+        ["all", "U2", "F' U' L F2 L' F2 U' R U' R' U' F"],
+        ["all", "U'", "L' U' B L2 B' L2 U' F U' F' U' L"],
+        ["RUF", "U", "R' U2 R U R' F R' F' R2 U' R' U2 R"],
+        ["RUF", "U2", "F' U2 F U F' U' F2 R' F' R F' U2 F"],
+        ["RUFL", "U2", "F' U' L F2 L' F2 U' R U' R' U' F"],
+        ["RUFD", "U", "R' U2 R U R' F R' F' R2 U' R' U2 R"],
+        ["RUFD", "U2", "F' U2 F R' F2 D' F' D F' R F' U2 F"],
+        ["RUFD", "U2", "F' U2 F U F' U' F2 R' F' R F' U2 F"]
+      ]
+    },
+    "ll1-o13-jb-0": {
+      "members": ["ll1-o13-y-u2", "ll1-o14-ja-u", "ll1-o14-y-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' F' U2 R B2 D L' D' B2 R' F R"],
+        ["all", "U", "F' L' U2 F R2 D B' D' R2 F' L F"],
+        ["all", "U2", "L' B' U2 L F2 D R' D' F2 L' B L"],
+        ["all", "U'", "B' R' U2 B L2 D F' D' L2 B' R B"],
+        ["RUF", "U", "R' U' R F R' F' U F' R U2 R U2 R' F"],
+        ["RUFL", "U", "R' U' R F U' R' U2 F R F2 L' U L"],
+        ["RUFD", "U", "R' U' R F R' F' U F' R U2 R U2 R' F"]
+      ]
+    },
+    "ll1-o13-jb-ui": {
+      "members": ["ll1-o14-ja-u2", "ll1-o7-ub-0", "ll1-o8-ua-u2"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "B' R2 U' D' F' R' F R U D R2 B"],
+        ["all", "U", "R' F2 U' D' L' F' L F U D F2 R"],
+        ["all", "U2", "F' L2 U' D' B' L' B L U D L2 F"],
+        ["all", "U'", "L' B2 U' D' R' B' R B U D B2 L"],
+        ["RUF", "U", "R' F2 U' F2 U' R' F' R F U F2 U F2 R"],
+        ["RUFL", "", "F' U2 F2 U2 L F L' U' R' U' F' U R"],
+        ["RUFL", "", "F' L' U' R L U' F U' F' U2 R' U F"],
+        ["RUFL", "U'", "R' F' U' F U' R L U' R' U L' U2 R"],
+        ["RUFL", "U'", "F' U' L' U L F2 U R' F R F' U' F'"],
+        ["RUFD", "U2", "R U2 F D R' U R' U' D' F2 U2 F R'"],
+        ["RUFD", "U'", "R' F' R U' F U' D R F' U' F R' D'"],
+        ["RUFD", "U'", "D' R' F' R U' F U' D R F' U' F R'"]
+      ]
+    },
+    "ll1-o13-jb-u2": {
+      "members": ["ll1-o14-ja-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "R B' R' B U2 R' U R U2 B U' B'"],
+        ["all", "", "R B' R' B U2 B U2 L U L' U' B'"],
+        ["all", "", "R' U' R U2 B U B' U2 R B' R' B"],
+        ["all", "", "R' U' F' U F U2 R U2 R B' R' B"],
+        ["all", "U", "F R' F' R U2 R U2 B U B' U' R'"],
+        ["all", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUF", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUF", "U", "F' U' F U2 R U R' U2 F R' F' R"],
+        ["RUFL", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUFL", "U", "F' U' F U2 R U R' U2 F R' F' R"],
+        ["RUFL", "U", "F' U' L' U L U2 F U2 F R' F' R"],
+        ["RUFL", "U2", "L F' L' F U2 F U2 R U R' U' F'"],
+        ["RUFD", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUFD", "U", "F' U' F U2 R U R' U2 F R' F' R"]
+      ],
+      "extra": [
+        ["RUF", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUF", "U", "F' U' F U2 R U R' U2 F R' F' R"],
+        ["RUF", "", "R U R' F' U F U F' U F U2 R U' R'"],
+        ["RUF", "", "R' U' F' U F U2 R U2 R' U F R' F' R2"],
+        ["RUF", "", "R' U' F' U F U2 R U' R' F' U F U' R"],
+        ["RUF", "U", "F U' R U R' F' U' F U2 R U R' U' F'"],
+        ["RUF", "U", "F2 R' F' R U F' U2 F U2 R U R' U' F'"],
+        ["RUF", "U", "F' U' F U2 R U R' U R U R' F' U F"],
+        ["RUFL", "U", "F R' F' R U2 F' U F U2 R U' R'"],
+        ["RUFL", "U", "F' U' F U2 R U R' U2 F R' F' R"],
+        ["RUFL", "U", "F' U' L' U L U2 F U2 F R' F' R"],
+        ["RUFL", "U2", "L F' L' F U2 F U2 R U R' U' F'"],
+        ["RUFL", "U2", "L F' L' F U2 L' U L U2 F U' F'"],
+        ["RUFL", "U2", "L' U' L U2 F U F' U2 L F' L' F"],
+        ["RUFL", "", "R U R' F' U F U F' U F U2 R U' R'"],
+        ["RUFL", "", "R' U' F' U F U2 R U2 R' U F R' F' R2"],
+        ["RUFL", "", "R' U' F' U F U2 R U' R' F' U F U' R"],
+        ["RUFL", "", "R' U' L F2 U F U' F U F U' L' U R"],
+        ["RUFL", "", "R' L' U' L F2 U R' F R F U' R' F2 R2"],
+        ["RUFL", "U", "F U F' L' U L U F U2 R U R' U' F'"]
+      ]
+    },
+    "ll1-o13-f-0": {
+      "members": ["ll1-o14-f-u2", "ll1-o7-gc-u2", "ll1-o8-ga-u2"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R' F' U L' U L U' F R B U2 B'"],
+        ["all", "", "F U F' U L' B' U B L F U2 F'"],
+        ["all", "", "F R' U' R2 U R2 U R F' B U2 B'"],
+        ["all", "", "F R' U' R2 U R2 U R' B' R2 F' B"],
+        ["all", "", "F R' D' F2 U F2 D R F' B U2 B'"],
+        ["all", "", "F R' D' F2 U F2 D R' B' R2 F' B"],
+        ["RUF", "U'", "R U R' U' R U R' F' U2 F R U2 R'"],
+        ["RUFL", "U", "L F' U' F2 U F2 U F R L' U2 R'"],
+        ["RUFL", "U", "L F' U' F2 U F2 U F' R' F2 R L'"],
+        ["RUFL", "U'", "R U R' U F' L' U L F R U2 R'"],
+        ["RUFD", "", "F2 D R F' U F R' D' F2 U2 F U2 F'"],
+        ["RUFD", "U'", "R U R' U' R U R' F' U2 F R U2 R'"]
+      ],
+      "extra": [
+        ["RUF", "U'", "R U R' U' R U R' F' U2 F R U2 R'"],
+        ["RUF", "", "R2 F R U R' F' R2 U' R' U2 F U2 F' R"],
+        ["RUF", "", "F R U F' U' F U F R' F2 U2 F U2 F'"],
+        ["RUF", "", "F U' R U2 R' F' U F U' F' U2 F U2 F'"],
+        ["RUF", "", "F U' R2 U2 R2 U2 R' U' R U R' U' R2 F'"],
+        ["RUF", "U'", "R U R' F R' F' R U F' U F R U2 R'"],
+        ["RUF", "U'", "R U F R2 F' R U2 F R F' U' R U' R2"],
+        ["RUF", "", "F U F' U2 R2 U R' U' R' U' F R U2 F' R'"],
+        ["RUF", "", "F U' R U R' U F R' F' R F' U2 F U2 F'"],
+        ["RUF", "", "F2 R F' U' R U R' U F R' F2 U2 F U2 F'"],
+        ["RUF", "", "F' U2 F2 U2 F2 U' F' U F U' F' U' R' F' R"],
+        ["RUF", "U", "F U' R' F' R F R' F2 R2 U R' F2 R' F R"],
+        ["RUF", "U2", "F R F' U' R2 U' F U F' R2 U F U2 R' F'"],
+        ["RUFL", "U", "L F' U' F2 U F2 U F R L' U2 R'"],
+        ["RUFL", "U", "L F' U' F2 U F2 U F' R' F2 R L'"],
+        ["RUFL", "U'", "R U R' U F' L' U L F R U2 R'"],
+        ["RUFL", "", "F U F' U' F U F' L' U2 L F U2 F'"],
+        ["RUFL", "U", "L U' F R U R' F' U L' U2 L U2 L'"],
+        ["RUFL", "U'", "R U R' U' R U R' F' U2 F R U2 R'"],
+        ["RUFL", "", "R2 F R U R' F' R2 U' R' U2 F U2 F' R"],
+        ["RUFL", "", "R' F' U L' U L2 F' L' F2 R U2 R' U2 R"],
+        ["RUFL", "", "F R U F' U' F U F R' F2 U2 F U2 F'"],
+        ["RUFL", "", "F U F2 L' U L U F U' R' F R U' F'"],
+        ["RUFL", "", "F U F2 L' U L F R U' R' U F U' F'"],
+        ["RUFL", "", "F U F' L F' L' F U L' U L F U2 F'"]
+      ]
+    },
+    "ll1-o13-f-u": {
+      "members": ["ll1-o14-f-u", "ll1-o11-ub-u", "ll1-o12-y-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "L' B2 R' L2 U' R U R L2 B R' B L"],
+        ["all", "U", "B' R2 F' B2 U' F U F B2 R F' R B"],
+        ["all", "U2", "R' F2 R2 L' U' L U R2 L F L' F R"],
+        ["all", "U'", "F' L2 F2 B' U' B U F2 B L B' L F"],
+        ["RUF", "U", "R U R2 F2 R' U' F U' F' U2 R F2 R2 U' R'"],
+        ["RUF", "U", "R' U' R U' R' U F' U F U' R U' R' U2 R"],
+        ["RUF", "U", "F2 R U' R2 U' F' U F' U' F2 U R2 U R' F2"],
+        ["RUF", "U2", "R2 F R F2 R U2 R' U' R U' R' F2 R' F' R2"],
+        ["RUFL", "U2", "R' F2 R2 L' U' L U R2 L F L' F R"],
+        ["RUFD", "U", "R U R2 F2 R' U' F U' F' U2 R F2 R2 U' R'"],
+        ["RUFD", "U", "R' U' R U' R' U F' U F U' R U' R' U2 R"],
+        ["RUFD", "U", "F R' F' D' F' D R2 U2 R' U' F2 U' F' U F2"],
+        ["RUFD", "U", "F2 R U' R2 U' F' U F' U' F2 U R2 U R' F2"]
+      ]
+    },
+    "ll1-o13-ja-u": {
+      "members": ["ll1-o14-jb-0", "ll1-o11-gc-ui", "ll1-o12-gd-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L F' L' U L2 D2 R B R' D2 L2 U' F"],
+        ["all", "U", "B L' B' U B2 D2 F R F' D2 B2 U' L"],
+        ["all", "U2", "R B' R' U R2 D2 L F L' D2 R2 U' B"],
+        ["all", "U'", "F R' F' U F2 D2 B L B' D2 F2 U' R"],
+        ["RUF", "", "R F U R' U' F' U R' U' R2 U R' U' R2"],
+        ["RUFL", "", "R F U R' U' F' U R' U' R2 U R' U' R2"],
+        ["RUFL", "U", "F L U F' U' L' U F' U' F2 U F' U' F2"],
+        ["RUFD", "", "R F U R' U' F' U R' U' R2 U R' U' R2"]
+      ]
+    },
+    "ll1-o13-ra-ui": {
+      "members": ["ll1-o14-rb-u2", "ll1-o7-ua-u", "ll1-o8-ub-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F U R' F R F2 L' B' U' B L"],
+        ["all", "U", "L U F' L F L2 B' R' U' R B"],
+        ["all", "U2", "B U L' B L B2 R' F' U' F R"],
+        ["all", "U'", "R U B' R B R2 F' L' U' L F"],
+        ["RUF", "U'", "R U2 R2 F R F' U' F' U2 F R U' R'"],
+        ["RUFL", "", "R' F2 R U2 L' U L2 F L' F U F2"],
+        ["RUFL", "", "F U R' F R F2 L' U2 L F U' F'"],
+        ["RUFL", "U'", "R U2 R2 F R F' U' F' L' U' L F"],
+        ["RUFD", "U'", "R U2 R2 F R F' U' F' U2 F R U' R'"]
+      ]
+    },
+    "ll1-o13-rb-0": {
+      "members": ["ll1-o14-ra-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F R U R' U F2 U' F2 U' F2 U2 F"],
+        ["all", "", "F R U R' D R2 U' R2 D' F2 U2 F"],
+        ["all", "", "F R' F2 L F2 R F2 L2 U' L U F"],
+        ["all", "", "F L' U2 L U2 L F2 L2 U' L U F"],
+        ["all", "", "B U L U' L2 B2 R B2 L B2 R' B"],
+        ["all", "", "B U L U' L2 B2 L U2 L U2 L' B"],
+        ["RUF", "", "F R U R' U F2 U' F2 U' F2 U2 F"],
+        ["RUF", "U", "R U2 R2 U' R2 U' R2 U F' U F R"],
+        ["RUF", "U2", "F U R U' R2 F2 R U2 R U2 R' F"],
+        ["RUF", "U'", "R F' U2 F U2 F R2 F2 U' F U R"],
+        ["RUFL", "", "F R U R' U F2 U' F2 U' F2 U2 F"],
+        ["RUFL", "", "F R' F2 L F2 R F2 L2 U' L U F"],
+        ["RUFL", "", "F L' U2 L U2 L F2 L2 U' L U F"],
+        ["RUFL", "U", "R U2 R2 U' R2 U' R2 U F' U F R"],
+        ["RUFD", "", "F R U R' U F2 U' F2 U' F2 U2 F"],
+        ["RUFD", "", "F R U R' D R2 U' R2 D' F2 U2 F"],
+        ["RUFD", "U", "R U2 R2 U' R2 U' R2 U F' U F R"],
+        ["RUFD", "U", "R U2 R2 D' F2 U' F2 D F' U F R"]
+      ]
+    },
+    "ll1-o13-rb-u": {
+      "members": ["ll1-o14-ra-0", "ll1-o11-ra-ui", "ll1-o12-jb-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R B' R' F R2 B R2 F2 L' U' L U F"],
+        ["all", "U", "F R' F' L F2 R F2 L2 B' U' B U L"],
+        ["all", "U2", "L F' L' B L2 F L2 B2 R' U' R U B"],
+        ["all", "U'", "B L' B' R B2 L B2 R2 F' U' F U R"],
+        ["RUF", "U", "F R' F' R U2 R U2 R' U2 R' F' U' F U R"],
+        ["RUFL", "U2", "L2 F2 R' F' R F2 L2 U' L F L' F' U F"],
+        ["RUFD", "U", "F R' F' R U2 R U2 R' U2 R' F' U' F U R"],
+        ["RUFD", "U2", "R' U2 R' D' R U2 R' D R2 F R U R' U' F'"],
+        ["RUFD", "U2", "F R U R' U' R2 D' R U2 R' D R U2 R F'"],
+        ["RUFD", "U2", "F R U R' F2 D' F U2 F' D F U2 F U' F'"]
+      ]
+    },
+    "ll1-o13-rb-u2": {
+      "members": ["ll1-o14-ra-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "L U2 R' U R U2 R' L' F' U F R"],
+        ["all", "", "B L U L' F' B' U2 B U B' U2 F"],
+        ["all", "", "B L U L' B2 R B R2 F' U F R"],
+        ["all", "U", "R B U B' R2 F R F2 L' U L F"],
+        ["all", "U", "R B U B' R' L' U2 R U R' U2 L"],
+        ["all", "U", "B U2 F' U F U2 F' B' L' U L F"],
+        ["RUF", "U2", "F R U R' F' U R' U F U F' U' R"],
+        ["RUF", "U2", "F R U R' F' U2 R F R' U R F' R'"],
+        ["RUF", "U2", "F' R' F U F' R F U2 R' F' U F R"],
+        ["RUF", "U'", "F U' R' U R U F' U R' F' U F R"],
+        ["RUFL", "", "L U2 R' U R U2 R' L' F' U F R"],
+        ["RUFL", "U'", "L F U F' R' L' U2 L U L' U2 R"],
+        ["RUFD", "U2", "F R U R' F' U R' U F U F' U' R"],
+        ["RUFD", "U2", "F R U R' F' U2 R F R' U R F' R'"],
+        ["RUFD", "U2", "F' R' F U F' R F U2 R' F' U F R"],
+        ["RUFD", "U'", "F U' R' U R U F' U R' F' U F R"]
+      ]
+    },
+    "ll1-o13-v-ui": {
+      "members": ["ll1-o13-gd-0", "ll1-o14-v-u2", "ll1-o14-gb-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F U L U F U' F2 R' F2 R F L' F'"],
+        ["all", "", "F R' F' R U R B U2 B' R' F' U F"],
+        ["all", "U", "L U B U L U' L2 F' L2 F L B' L'"],
+        ["all", "U", "L F' L' F U F R U2 R' F' L' U L"],
+        ["all", "U2", "B U R U B U' B2 L' B2 L B R' B'"],
+        ["all", "U2", "B L' B' L U L F U2 F' L' B' U B"],
+        ["RUF", "U2", "R' U2 F' U' R' F2 U' F2 U F2 R F U2 R"],
+        ["RUFL", "", "F U L U F U' F2 R' F2 R F L' F'"],
+        ["RUFL", "U", "L F' L' F U F R U2 R' F' L' U L"],
+        ["RUFD", "U2", "R' U2 F' U' R' F2 U' F2 U F2 R F U2 R"]
+      ]
+    },
+    "ll1-o13-na-0": {
+      "members": ["ll1-o14-nb-0", "ll1-o7-gb-ui", "ll1-o8-gd-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R B' R D' R F R' F' D R2 B2 U2 B'"],
+        ["all", "", "F U' R U L' U' B' U B R' L U F'"],
+        ["all", "", "F U' R F' U' L' U L F U R' U F'"],
+        ["all", "", "B' R' U' R2 B2 D L' B' L B2 D' R' B2"],
+        ["all", "U", "R' F' U' F2 R2 D B' R' B R2 D' F' R2"],
+        ["all", "U", "F R' F D' F L F' L' D F2 R2 U2 R'"],
+        ["RUF", "", "F U' R U' R' U' F' U F R U2 R' U F'"],
+        ["RUFL", "", "F U' R F' U' L' U L F U R' U F'"],
+        ["RUFD", "", "R2 D' F U' F U F' D R F' U2 F U R"],
+        ["RUFD", "", "F U' R U' R' U' F' U F R U2 R' U F'"]
+      ],
+      "extra": [
+        ["RUF", "", "F U' R U' R' U' F' U F R U2 R' U F'"],
+        ["RUF", "", "R U R2 F2 U' F' R F2 R' F' U F2 R2 U2 R'"],
+        ["RUF", "U", "R' F' U' F2 R2 U R' F' R2 F R' U' R2 F' R"],
+        ["RUF", "U2", "R' U2 R U R' U F U F2 U F2 U2 F' U R"],
+        ["RUF", "", "F R2 F2 U' R' F' U' F U' F U F' R U' F R2"],
+        ["RUF", "", "F U R F R' F' U' F' U2 F R F' U2 F R' F'"],
+        ["RUF", "", "F U F' U F2 U2 F' U2 R U2 F U2 F' U2 R' F'"],
+        ["RUF", "", "F U2 R F R2 F' U' R U R' U' R' U R' U2 F'"],
+        ["RUF", "", "F U2 R' U' R2 F R F' R' F' R' U R F U2 F'"],
+        ["RUF", "", "F U2 R' U' R2 F R2 F' R2 F U R U' F' U' F'"],
+        ["RUFL", "", "F U' R F' U' L' U L F U R' U F'"],
+        ["RUFL", "", "F U' R U' R' U' F' U F R U2 R' U F'"],
+        ["RUFL", "", "F L' U' L U2 F2 U' F2 U R U R' U' F"],
+        ["RUFL", "U", "L U' F U2 R' U' F' U F R U' F' U L'"],
+        ["RUFL", "U", "L U' F U' F' U' L' U L F U2 F' U L'"],
+        ["RUFL", "", "R U R2 F2 U' F' R F2 R' F' U F2 R2 U2 R'"],
+        ["RUFL", "", "R U2 R2 F R F2 L' U L U F U' R U2 R'"],
+        ["RUFL", "", "F U R L F R' F' L' U F R F' U2 R' F'"],
+        ["RUFL", "", "L F' L' U2 R' F R U F U' F' U2 L F L'"],
+        ["RUFL", "", "L2 U' R' U L U' F L2 F' U L2 U' F' R L'"],
+        ["RUFL", "U", "R' F' U' F2 R2 U R' F' R2 F R' U' R2 F' R"]
+      ]
+    },
+    "ll1-o13-nb-0": {
+      "members": ["ll1-o14-na-0", "ll1-o11-gc-u", "ll1-o12-jb-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R B' R2 D2 R U' R' D2 R2 U B U' R'"],
+        ["all", "U", "F R' F2 D2 F U' F' D2 F2 U R U' F'"],
+        ["all", "U2", "L F' L2 D2 L U' L' D2 L2 U F U' L'"],
+        ["all", "U'", "B L' B2 D2 B U' B' D2 B2 U L U' B'"],
+        ["RUF", "", "F U R U' R2 F' U2 R U R U' R2 U2 R"],
+        ["RUF", "", "F U2 F' U' R' F U' R' F' R F' U F R"],
+        ["RUFL", "", "F U R U' R2 F' U2 R U R U' R2 U2 R"],
+        ["RUFL", "", "F U2 F' U' R' F U' R' F' R F' U F R"],
+        ["RUFL", "", "F' U L2 F2 R' F2 U L2 U' F2 R F2 L2 F"],
+        ["RUFL", "U", "L U F U' F2 L' U2 F U F U' F2 U2 F"],
+        ["RUFD", "U", "F R' F2 D2 F U' F' D2 F2 U R U' F'"]
+      ]
+    },
+    "ll1-o13-ga-u": {
+      "members": ["ll1-o14-gc-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' U2 R U R' U F' U F R U B U2 B'"],
+        ["all", "", "R' U2 R U B U2 L U F U' F' U L' B'"],
+        ["all", "", "R' L' U2 R B2 L2 F' L B2 L U' L U F"],
+        ["all", "", "F' L' U B' U' B U L U2 F U R U2 R'"],
+        ["all", "", "B U L U' L F2 L B' L2 F2 R U2 R' L'"],
+        ["all", "", "B' U2 B U L F U F' U L' U L U2 L'"],
+        ["RUF", "", "R' U2 R U R' U R F U R' F R F' U' F'"],
+        ["RUF", "U", "R2 U' F R F' U' R' U2 R U' R U' R' U R"],
+        ["RUF", "U", "F U F' U' F U' F U2 F' U' R' F R U' F2"],
+        ["RUF", "U", "F' U2 F U R F U R U' R' F' R' F' U F"],
+        ["RUFL", "U", "F' U2 F U F' U L' U L F U R U2 R'"],
+        ["RUFL", "U'", "L' U2 L U F R U R' U F' U F U2 F'"],
+        ["RUFD", "", "R' U2 R U R' U R F U R' F R F' U' F'"],
+        ["RUFD", "U", "R2 U' F R F' U' R' U2 R U' R U' R' U R"],
+        ["RUFD", "U", "F U F' U' F U' F U2 F' U' R' F R U' F2"],
+        ["RUFD", "U", "F' U2 F U R F U R U' R' F' R' F' U F"]
+      ]
+    },
+    "ll1-o13-ga-ui": {
+      "members": ["ll1-o14-gc-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R2 L D' L D' B' D' B2 D L' D2 R2 F' L'"],
+        ["all", "", "R' U2 R U L U2 R' U2 F U F' R U2 L'"],
+        ["all", "", "F' U2 B L' U L U2 B' U2 F U B U2 B'"],
+        ["all", "", "F' L' B2 D2 F' D R2 D' R' D' F D' F B2"],
+        ["all", "U", "F2 B D' B D' R' D' R2 D B' D2 F2 L' B'"],
+        ["all", "U", "F' U2 F U B U2 F' U2 L U L' F U2 B'"],
+        ["RUF", "U", "R' F2 R2 U R U R2 F R U F U R2 F2 R"],
+        ["RUF", "U'", "F R2 F2 U R U F R F2 U F U F2 R2 F'"],
+        ["RUFL", "", "R' U2 R U L U2 R' U2 F U F' R U2 L'"],
+        ["RUFL", "U'", "R' U2 L F' U F U2 L' U2 R U L U2 L'"],
+        ["RUFD", "U", "R' F2 R2 U R U R2 F R U F U R2 F2 R"],
+        ["RUFD", "U'", "F R2 F2 U R U F R F2 U F U F2 R2 F'"]
+      ]
+    },
+    "ll1-o13-ga-u2": {
+      "members": ["ll1-o14-gc-0", "ll1-o7-gb-u", "ll1-o8-gd-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' U R B2 D B' U B U D' L U' L' B2"],
+        ["all", "", "F' U' R U R' U L' U R U L U2 R' F"],
+        ["all", "U", "F' U F R2 D R' U R U D' B U' B' R2"],
+        ["all", "U", "L' U' F U F' U B' U F U B U2 F' L"],
+        ["all", "U2", "L' U L F2 D F' U F U D' R U' R' F2"],
+        ["all", "U2", "B' U' L U L' U R' U L U R U2 L' B"],
+        ["RUF", "U", "R2 F2 R U' F U R' F U F U' F' U' F R2"],
+        ["RUF", "U'", "R' F R F' R U2 R2 U' F' U F2 R F2 U2 F"],
+        ["RUFL", "", "F' U' R U R' U L' U R U L U2 R' F"],
+        ["RUFD", "U", "R2 F2 R U' F U R' F U F U' F' U' F R2"],
+        ["RUFD", "U", "R2 D' F2 D R2 U F' U2 R2 F' R F2 R U2 F"],
+        ["RUFD", "U'", "R U' R' U F D F' U' F D' R' F' R2 U R'"],
+        ["RUFD", "U'", "R2 F2 U' F2 R2 D' F' U2 F U2 F D R' F' R"]
+      ]
+    },
+    "ll1-o13-gc-ui": {
+      "members": ["ll1-o14-ga-ui", "ll1-o11-y-ui", "ll1-o12-ua-ui"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "L' U' B' U B L F U R U' R' F'"],
+        ["all", "U", "B' U' R' U R B L U F U' F' L'"],
+        ["all", "U2", "R' U' F' U F R B U L U' L' B'"],
+        ["all", "U'", "F' U' L' U L F R U B U' B' R'"],
+        ["RUF", "U2", "R' U' F' U F R U2 F U R U' R' F'"],
+        ["RUFL", "U2", "R' U' F' U F R U2 F U R U' R' F'"],
+        ["RUFL", "U2", "R' U' F' U F R U' L U F U' F' L'"],
+        ["RUFL", "U'", "F' U' L' U L F U F U R U' R' F'"],
+        ["RUFL", "U'", "F' U' L' U L F U2 L U F U' F' L'"],
+        ["RUFD", "U2", "R' U' F' U F R U2 F U R U' R' F'"]
+      ]
+    },
+    "ll1-o13-gd-ui": {
+      "members": ["ll1-o14-gb-ui", "ll1-o11-v-0", "ll1-o12-ub-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L U L' U' L' B2 D2 F' R F D2 B2 L"],
+        ["all", "", "L F R2 D L B2 L' D2 R D R F' L'"],
+        ["all", "", "L F' L2 F' D B' R' B D' F2 L' U' L2"],
+        ["all", "", "L' B' U2 B2 D F' L F D' B2 U2 B L"],
+        ["all", "", "B L2 F2 D R D R D' R' D' F2 L2 B'"],
+        ["all", "", "B2 U B' L' B L B2 R' U2 R B2 U' B2"],
+        ["RUF", "U'", "R' F U F U2 F' U2 F2 U2 F U F' U' R"],
+        ["RUFL", "U2", "F2 U F' R' F R F2 L' U2 L F2 U' F2"],
+        ["RUFD", "U'", "R' F U F U2 F' U2 F2 U2 F U F' U' R"]
+      ]
+    },
+    "ll1-o13-gd-u2": {
+      "members": ["ll1-o14-gb-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 15,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "L2 D R2 D2 B' D' B2 D L' D2 R2 F' D' L'"],
+        ["all", "", "B' D' R' F2 D2 B' D L2 D' L' D2 F2 D B2"],
+        ["all", "U", "R' D' F' L2 D2 R' D B2 D' B' D2 L2 D R2"],
+        ["all", "U", "B2 D F2 D2 R' D' R2 D B' D2 F2 L' D' B'"],
+        ["all", "U2", "R2 D L2 D2 F' D' F2 D R' D2 L2 B' D' R'"],
+        ["all", "U2", "F' D' L' B2 D2 F' D R2 D' R' D2 B2 D F2"],
+        ["RUF", "U", "R U' R F R F R F2 R2 U R2 F2 R' F2 U' R2"],
+        ["RUF", "U2", "R2 F' R U R U' R2 F R U' R' F' R U F R"],
+        ["RUF", "U2", "F R U F R' F' U' F R F2 U' F U F R' F2"],
+        ["RUF", "U2", "F2 U' F2 U' F U2 F U F' U' R U2 R' F U F2"],
+        ["RUFL", "", "R' F R F' U2 F' U L' U L U' L' U L F"],
+        ["RUFL", "", "F' L' U' L U R' F U' F' R F U' R' U2 R"],
+        ["RUFL", "U'", "F R U R' U' R U R' U F' U2 F' L F L'"],
+        ["RUFL", "U'", "L U2 L' U' F L F' U' F L' U R U' R' F'"],
+        ["RUFD", "", "F R2 F' R2 U R2 D' R U2 R2 F' R F U2 D R'"],
+        ["RUFD", "", "F2 R2 U F' R' F R2 D' F2 U' R' D F2 D' R D"],
+        ["RUFD", "", "F2 U F' R' F U' R' U R2 D' R U' R' D R' F2"],
+        ["RUFD", "", "F2 D R F' U2 F U' R' U R U2 R U' R2 D' F2"]
+      ],
+      "extra": [
+        ["RUF", "U", "R U' R F R F R F2 R2 U R2 F2 R' F2 U' R2"],
+        ["RUF", "U2", "R2 F' R U R U' R2 F R U' R' F' R U F R"],
+        ["RUF", "U2", "F R U F R' F' U' F R F2 U' F U F R' F2"],
+        ["RUF", "U2", "F2 U' F2 U' F U2 F U F' U' R U2 R' F U F2"],
+        ["RUF", "U'", "R2 U R F' U2 F U' R' U R U2 R U' R2 U' R2"],
+        ["RUF", "U'", "F2 U' R2 F' R2 F2 U F2 R2 F R F R F U' F"],
+        ["RUF", "", "R F R2 F' U2 F U R' U' F' R U2 R U' R2 U' R2"],
+        ["RUF", "", "R F2 R' U R' U' R2 F' R' U R2 U' F' R2 F R F'"],
+        ["RUF", "", "R2 U2 F' R U2 F R2 U' R' U F' U2 R' F R' U2 R'"],
+        ["RUF", "", "R2 F R F' U' R U2 R' U F' U F U' F' U F R"],
+        ["RUF", "", "R' U F' U' F R U R' U F' U F U' F' U F R"],
+        ["RUF", "", "F R F U F' R' F2 U' F' U' F U2 F U' F2 U' F2"],
+        ["RUF", "", "R U2 R' U F' U' F U2 R2 U' R F R' U R' U' R' F'"],
+        ["RUFL", "", "R' F R F' U2 F' U L' U L U' L' U L F"],
+        ["RUFL", "", "F' L' U' L U R' F U' F' R F U' R' U2 R"],
+        ["RUFL", "U'", "F R U R' U' R U R' U F' U2 F' L F L'"],
+        ["RUFL", "U'", "L U2 L' U' F L F' U' F L' U R U' R' F'"],
+        ["RUFL", "", "R U2 R2 F' L' F2 R F2 U L' U L2 F R U2 R'"]
+      ]
+    },
+    "ll1-o13-gb-u2": {
+      "members": ["ll1-o14-gd-0", "ll1-o7-ja-0", "ll1-o8-jb-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R2 D' F' D' F2 D R U2 F U R2 D R'"],
+        ["all", "", "F U' B2 U R' D B2 D' B2 R F' U' B2"],
+        ["all", "", "F2 D' F U2 F' D F2 U R B U B' R'"],
+        ["all", "", "F' B' L' F R' U F' U' F' L F2 R B"],
+        ["all", "", "B' U B U' L F R U R' U2 F' U L'"],
+        ["all", "", "B' L U L' U' L' B U2 F' L' F U2 L"],
+        ["RUF", "", "F R' U' F' U R U' F U2 R U' R2 F' R"],
+        ["RUF", "", "F U R F' U' R U R' U F U2 R2 F' R"],
+        ["RUF", "", "F U F' R U F' U' F U F U2 R2 F' R"],
+        ["RUF", "U", "R' U' F' R' F U' F2 U F R U' F U2 R"],
+        ["RUFL", "U'", "L' F U F' U' F' L U2 R' F' R U2 F"],
+        ["RUFD", "", "R2 D' F' D' F2 D R U2 F U R2 D R'"]
+      ]
+    },
+    "ll1-o29-ub-0": {
+      "members": ["ll1-o30-z-u", "ll1-o41-aa-0", "ll1-o42-ja-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F R2 F2 D R U2 R U2 D' R' F2 U' R2 F'"],
+        ["all", "", "F L2 F R' L2 F' D2 L' D2 R U' L U L'"],
+        ["all", "", "F B' R' D B R' B' D' F2 R B R' F R"],
+        ["all", "", "F' U2 L' F' B L2 B' L' D' B' L B D F2"],
+        ["all", "U", "R' L F' D R F' R' D' L2 F R F' L F"],
+        ["all", "U", "L F2 L2 D F U2 F U2 D' F' L2 U' F2 L'"],
+        ["RUF", "U", "F U2 R U2 R2 F R2 U R' U' R U R' U' F2"],
+        ["RUF", "U2", "F R2 U2 R F R F' R2 U' R' U R U2 R2 F'"],
+        ["RUFL", "U", "R' L U L' U' R L F' U2 R' F' R U2 F L'"],
+        ["RUFL", "U", "F U2 R U2 R2 F R2 U R' U' R U R' U' F2"],
+        ["RUFL", "U", "F2 R2 F L F' R' L2 U' L U2 R' U' R' F2 R"],
+        ["RUFL", "U2", "F R2 U2 R F R F' R2 U' R' U R U2 R2 F'"],
+        ["RUFD", "", "F R2 F2 D R U2 R U2 D' R' F2 U' R2 F'"]
+      ],
+      "extra": [
+        ["RUF", "U", "F U2 R U2 R2 F R2 U R' U' R U R' U' F2"],
+        ["RUF", "U2", "F R2 U2 R F R F' R2 U' R' U R U2 R2 F'"],
+        ["RUF", "", "F U2 F2 U' F' U F U' F' U' F' U F R' F' R"],
+        ["RUF", "", "F2 U' F2 R' U' R F2 U R' F2 U F R' F R2 F2"],
+        ["RUF", "U", "R' U2 F' R' F R F U2 F2 U2 F' U F2 U F2 R"],
+        ["RUF", "U", "F2 R2 U' R2 F U R F' U' F' R F R2 F' R2 F2"],
+        ["RUF", "U2", "F' U2 F U2 R F U' R2 U' R2 U2 R' U' R2 F' R'"],
+        ["RUF", "U'", "R' F' R U' F U' F' U2 R' F2 R F' U2 F' U2 F"],
+        ["RUF", "", "R2 U' R2 F R' F' R' F R' F' U R U' F' U F R"],
+        ["RUF", "", "R' U2 F' U' F' R2 F2 U2 F' U F U F2 R2 F2 U R"],
+        ["RUF", "", "R' F R U R2 F' R2 U2 F' U2 R2 F R2 U2 F2 U F'"],
+        ["RUF", "", "R' F R' U' R2 F R U F' U' F2 R F2 R2 F2 U R2"],
+        ["RUF", "", "R' F U2 R U' F U F2 R' F U' F' R U' F2 U F"],
+        ["RUF", "", "F R U' R U2 R' F R' F' R2 F R F' U2 R2 U' F'"],
+        ["RUFL", "U", "R' L U L' U' R L F' U2 R' F' R U2 F L'"],
+        ["RUFL", "U", "F U2 R U2 R2 F R2 U R' U' R U R' U' F2"],
+        ["RUFL", "U", "F2 R2 F L F' R' L2 U' L U2 R' U' R' F2 R"],
+        ["RUFL", "U2", "F R2 U2 R F R F' R2 U' R' U R U2 R2 F'"],
+        ["RUFL", "U2", "L U2 F U2 F2 L F2 U F' U' F U F' U' L2"],
+        ["RUFL", "U'", "L F2 U2 F L F L' F2 U' F' U F U2 F2 L'"]
+      ]
+    },
+    "ll1-o29-ub-u2": {
+      "members": ["ll1-o30-h-0", "ll1-o41-t-ui", "ll1-o42-rb-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U B2 L' B' U' L U' L' U2 L B' U' R'"],
+        ["all", "", "R B' U R' B2 D2 F2 L' U' F2 D2 B' U' R'"],
+        ["all", "", "R B' U L' D2 F2 U2 R' U' F2 D2 B' U' R'"],
+        ["all", "", "R2 F R F2 L F' L' F2 U F' U' F U2 R"],
+        ["all", "", "R2 L D F D2 F D2 F2 D' F R F' R L'"],
+        ["all", "", "R' U' R U F' R2 B2 R F2 R' F2 B2 R2 F"],
+        ["RUF", "U", "R' U2 R2 U2 R U' F' U F R' U' R2 U R"],
+        ["RUF", "U'", "R2 U2 F R F' R' U R2 U2 R' U2 R' U R2"],
+        ["RUFL", "", "R2 F R F2 L F' L' F2 U F' U' F U2 R"],
+        ["RUFL", "", "F2 U2 L F L' F' U F2 U2 F' U2 F' U F2"],
+        ["RUFL", "", "L F U F2 U' F' U F2 U' F' R' F' R L'"],
+        ["RUFL", "U", "R' U2 R2 U2 R U' F' U F R' U' R2 U R"],
+        ["RUFD", "U", "R' U2 R2 U2 R U' F' U F R' U' R2 U R"],
+        ["RUFD", "U'", "R2 U2 F R F' R' U R2 U2 R' U2 R' U R2"]
+      ]
+    },
+    "ll1-o29-h-0": {
+      "members": ["ll1-o30-ub-u", "ll1-o41-ga-ui", "ll1-o42-ab-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' U2 B' R2 B R B2 L' D2 R D2 B2 L"],
+        ["all", "", "R' U2 B' R2 B L U2 L' B2 R B2 U2 R"],
+        ["all", "U", "F' U2 R' F2 R F R2 B' D2 F D2 R2 B"],
+        ["all", "U", "F' U2 R' F2 R B U2 B' R2 F R2 U2 F"],
+        ["all", "U2", "L' U2 F' L2 F R U2 R' F2 L F2 U2 L"],
+        ["all", "U2", "L' U2 F' L2 F L F2 R' D2 L D2 F2 R"],
+        ["RUF", "U2", "R2 U2 R2 F2 R F U2 R' U2 F R F' R2 F2 R"],
+        ["RUF", "U'", "R2 F2 R2 U R' F R2 U' R F R' U R F R2"],
+        ["RUF", "U'", "R2 F2 R2 U R' F R' F R F' U' F U F R"],
+        ["RUF", "U'", "R' F2 R2 U F' U' F' U F R2 F2 R F' U F"],
+        ["RUFL", "U2", "L' U2 F' L2 F R U2 R' F2 L F2 U2 L"],
+        ["RUFD", "U2", "R U2 R2 F' U' F D' F2 R' F R F2 U D R"],
+        ["RUFD", "U2", "R2 U2 R2 F2 R F U2 R' U2 F R F' R2 F2 R"],
+        ["RUFD", "U'", "R2 F2 R2 U R' F R2 U' R F R' U R F R2"],
+        ["RUFD", "U'", "R2 F2 R2 U R' F R' F R F' U' F U F R"]
+      ],
+      "extra": [
+        ["RUF", "U2", "R2 U2 R2 F2 R F U2 R' U2 F R F' R2 F2 R"],
+        ["RUF", "U'", "R2 F2 R2 U R' F R2 U' R F R' U R F R2"],
+        ["RUF", "U'", "R2 F2 R2 U R' F R' F R F' U' F U F R"],
+        ["RUF", "U'", "R' F2 R2 U F' U' F' U F R2 F2 R F' U F"],
+        ["RUF", "", "F2 R2 F' R U' R2 U2 R U2 R U F' U F2 R2 F2"],
+        ["RUF", "U", "R U' F2 R F' R F R2 F' R' U R2 U' R2 F' R'"],
+        ["RUF", "U", "F R2 F2 U R' U2 R F2 R2 F' U R' U2 R2 U2 R"],
+        ["RUF", "U", "F R' U' R2 U R2 U2 R' U' F R2 F2 U F2 R2 F2"],
+        ["RUF", "U", "F2 R U' R2 F R2 U R' F2 R U' R' U2 F' U2 F"],
+        ["RUF", "U", "F' U2 F2 R F2 U' F2 R2 F2 U' F R' U R' U' R2"],
+        ["RUF", "", "R U' R' F R2 U F' R F' U F2 U2 R F' R' U R2"],
+        ["RUF", "", "R2 F R2 F2 U' F U' R2 U' R F' U' F2 R F' U2 R2"],
+        ["RUF", "", "R2 F' R' U R F R F' R' F U' F' R U F2 R2 F'"],
+        ["RUF", "", "R' U2 F' U2 R F U2 R F2 U2 R' U2 F' R F' R' F'"],
+        ["RUF", "", "R' U2 F' U2 F R2 U2 R' F2 R2 F2 R' F2 R' F2 U2 R'"],
+        ["RUF", "", "R' U' R U R' F U R U' R' F' U R U R' U' R"],
+        ["RUFL", "U2", "L' U2 F' L2 F R U2 R' F2 L F2 U2 L"],
+        ["RUFL", "", "R' F L F2 L2 U2 F U2 F U2 F' U2 L F' R"],
+        ["RUFL", "", "F2 L2 F2 U F' L F2 U' F L F' U F L F2"],
+        ["RUFL", "", "F2 L2 F2 U F' L F' L F L' U' L U L F"],
+        ["RUFL", "", "F' L2 F2 U L' U' L' U L F2 L2 F L' U L"],
+        ["RUFL", "U", "F2 R U' R2 F R2 U R' F U2 L' U' L U2 F"],
+        ["RUFL", "U", "F2 U2 F' U2 F U2 R2 L F L' F' R F2 R F"]
+      ]
+    },
+    "ll1-o29-z-0": {
+      "members": ["ll1-o30-ub-ui", "ll1-o41-gb-ui", "ll1-o42-f-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "L F' L F D F R' F R F2 D' L2"],
+        ["all", "U", "B L' B L D L F' L F L2 D' B2"],
+        ["all", "U2", "R B' R B D B L' B L B2 D' R2"],
+        ["all", "U'", "F R' F R D R B' R B R2 D' F2"],
+        ["RUF", "U", "R' U2 R2 U R U' R2 U R U F R F'"],
+        ["RUFL", "U", "R' U2 R2 U R U' R2 U R U F R F'"],
+        ["RUFL", "U2", "F' U2 F2 U F U' F2 U F U L F L'"],
+        ["RUFD", "U", "R' U2 R2 U R U' R2 U R U F R F'"]
+      ]
+    },
+    "ll1-o29-ab-0": {
+      "members": ["ll1-o30-gc-u", "ll1-o41-y-0", "ll1-o42-e-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R2 F2 U2 R' B' R' B R2 U2 F2 R F R"],
+        ["all", "", "L' B2 D2 F' R' F D2 L2 F' L F L2 B2"],
+        ["all", "U", "F2 L2 U2 F' R' F' R F2 U2 L2 F L F"],
+        ["all", "U", "B' R2 D2 L' F' L D2 B2 L' B L B2 R2"],
+        ["all", "U2", "R' F2 D2 B' L' B D2 R2 B' R B R2 F2"],
+        ["all", "U2", "L2 B2 U2 L' F' L' F L2 U2 B2 L B L"],
+        ["RUF", "", "R' U' F' U F U' R U2 F' R' F U' F' R F"],
+        ["RUF", "", "R' U' F' U F U' R U' F U' R' U' R U F'"],
+        ["RUF", "", "R' F2 U2 R U2 R' F' U2 F U2 F' U2 R' F2 R2"],
+        ["RUF", "", "F R' U R F2 R2 F2 R' F2 R' F2 R2 U' R F'"],
+        ["RUFL", "U", "F2 L2 U2 F' R' F' R F2 U2 L2 F L F"],
+        ["RUFD", "", "R' U' F' U F U' R U2 F' R' F U' F' R F"],
+        ["RUFD", "", "R' U' F' U F U' R U' F U' R' U' R U F'"],
+        ["RUFD", "", "R' F2 U2 R U2 R' F' U2 F U2 F' U2 R' F2 R2"],
+        ["RUFD", "", "R' D' F U' F2 D R F2 R' F' U F' R2 U2 R'"]
+      ]
+    },
+    "ll1-o29-ab-u2": {
+      "members": ["ll1-o30-gd-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R U2 B' U2 F R' F2 L2 F' L D2 L F2"],
+        ["all", "", "R2 B D2 B R' B2 R2 F' R U2 L' U2 F"],
+        ["all", "U", "F U2 R' U2 L F' L2 B2 L' B D2 B L2"],
+        ["all", "U", "F2 R D2 R F' R2 F2 L' F U2 B' U2 L"],
+        ["all", "U2", "L U2 F' U2 B L' B2 R2 B' R D2 R B2"],
+        ["all", "U2", "L2 F D2 F L' F2 L2 B' L U2 R' U2 B"],
+        ["RUF", "", "R2 U R2 F' U' F R2 U' R' U2 R' U2 F' U' F"],
+        ["RUF", "", "R2 F R F U' F2 U' F2 U2 F2 R U' R' U R"],
+        ["RUF", "U", "R U' R' U2 F' U2 F' U' F2 R U' R' F2 U F2"],
+        ["RUF", "U'", "F U F' U' F R2 U2 R2 U' R2 U' R F R F2"],
+        ["RUFL", "", "R' F' L2 F' R F' L2 F R' F2 L2 F' R L2"],
+        ["RUFL", "U", "R2 L F' R2 F2 L' F R2 F' L F' R2 F' L'"],
+        ["RUFD", "", "R2 U R2 F' U' F R2 U' R' U2 R' U2 F' U' F"],
+        ["RUFD", "", "R2 F R F U' F2 U' F2 U2 F2 R U' R' U R"],
+        ["RUFD", "U", "R U' R' U2 F' U2 F' U' F2 R U' R' F2 U F2"],
+        ["RUFD", "U'", "F U F' U' F R2 U2 R2 U' R2 U' R F R F2"]
+      ]
+    },
+    "ll1-o29-e-u": {
+      "members": ["ll1-o30-y-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R2 U2 B' R B U2 F2 L F L' F R2"],
+        ["all", "", "R2 F' L F' L' F2 U2 B' R' B U2 R2"],
+        ["all", "U", "F2 U2 R' F R U2 L2 B L B' L F2"],
+        ["all", "U", "F2 L' B L' B' L2 U2 R' F' R U2 F2"],
+        ["all", "U2", "L2 U2 F' L F U2 B2 R B R' B L2"],
+        ["all", "U2", "L2 B' R B' R' B2 U2 F' L' F U2 L2"],
+        ["RUF", "", "F' U' F U' F' U F R U R' U' F' U2 F"],
+        ["RUF", "U", "R' U' F U R U' R' F' U2 R U R' U R"],
+        ["RUF", "U2", "F' U2 F U R U' R' F' U' F U F' U F"],
+        ["RUF", "U'", "R' U' R U' R' U2 F R U R' U' F' U R"],
+        ["RUFL", "U", "R' L U F U' F' L' U R U R' U R"],
+        ["RUFL", "U", "F2 U2 R' F R U F' L F L2 U L F2"],
+        ["RUFL", "U", "F2 L' U' L2 F' L' F U' R' F' R U2 F2"],
+        ["RUFL", "U", "L' U' L U' L' F R U R' U' F' U' L"],
+        ["RUFD", "", "F' U' F U' F' U F R U R' U' F' U2 F"],
+        ["RUFD", "U", "R' U' F U R U' R' F' U2 R U R' U R"],
+        ["RUFD", "U2", "F' U2 F U R U' R' F' U' F U F' U F"],
+        ["RUFD", "U'", "R' U' R U' R' U2 F R U R' U' F' U R"]
+      ],
+      "extra": [
+        ["RUF", "", "F' U' F U' F' U F R U R' U' F' U2 F"],
+        ["RUF", "U", "R' U' F U R U' R' F' U2 R U R' U R"],
+        ["RUF", "U2", "F' U2 F U R U' R' F' U' F U F' U F"],
+        ["RUF", "U'", "R' U' R U' R' U2 F R U R' U' F' U R"],
+        ["RUF", "", "F R' F' R U R F' U R' U R U2 F U' R'"],
+        ["RUF", "U2", "R U F R2 U R U' R F' U F R F' U2 R'"],
+        ["RUF", "U2", "R U2 F R' F' U' F R' U R' U' R2 F' U' R'"],
+        ["RUF", "U'", "R U F' U2 R' U' R U' F R' U' R' F R F'"],
+        ["RUF", "", "R2 U2 R U R' F' R' U' R U F2 R F2 U F R2"],
+        ["RUF", "", "R2 U' R2 F R F' U' R2 U R' F R F2 U F R2"],
+        ["RUF", "", "R2 F' U' F2 R' F2 U' R' U R F R U' R' U2 R2"],
+        ["RUF", "", "R2 F' U' F2 R' F' R U' R2 U F R' F' R2 U R2"],
+        ["RUF", "", "R' U R F R' U' R' F' U' F2 R' F2 U F R2 F'"],
+        ["RUF", "", "R' F' R U' F U' F' R U2 R' U F U2 R U' R'"],
+        ["RUFL", "U", "R' L U F U' F' L' U R U R' U R"],
+        ["RUFL", "U", "F2 U2 R' F R U F' L F L2 U L F2"],
+        ["RUFL", "U", "F2 L' U' L2 F' L' F U' R' F' R U2 F2"],
+        ["RUFL", "U", "L' U' L U' L' F R U R' U' F' U' L"],
+        ["RUFL", "U'", "R' U' R U' R' U' L F U F' U' R L'"],
+        ["RUFL", "U'", "L' U F U R U' R' F' L U L' U L"],
+        ["RUFL", "", "F' U' F U' F' U F R U R' U' F' U2 F"],
+        ["RUFL", "", "F' U' F U' F' U2 L F U F' U' L' U F"],
+        ["RUFL", "U", "R2 U' L F2 U F U' F L' U L F R2 L'"],
+        ["RUFL", "U", "R2 L F R F2 R' L' F R F R L' U2 L"],
+        ["RUFL", "U", "R2 L F R F2 R' L' F R F' L F2 R L'"],
+        ["RUFL", "U", "R2 L F L' F' R L F2 L' F R L' U2 L"],
+        ["RUFL", "", "R U R' U R2 F2 L F L' F2 R' U R' U' F'"],
+        ["RUFL", "", "R2 U' R2 F R F' U' R2 U2 F2 L F L' F R2"],
+        ["RUFL", "", "R2 F' L F' L' F2 U2 R2 U F R' F' R2 U R2"],
+        ["RUFL", "", "R' U L' U' L2 F' L' F' U' F' U L F2 R L'"],
+        ["RUFL", "", "R' L F2 L' U' F U F L F L2 U L U' R"],
+        ["RUFL", "", "F R' F' R U R U R' L' U R U' L U2 R'"]
+      ]
+    },
+    "ll1-o29-t-0": {
+      "members": ["ll1-o30-gc-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 13,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R U' R' U' F' U2 F L' U R U' R' L"],
+        ["all", "", "R' L U' R U L' B U2 B' U' R' U' R"],
+        ["all", "U", "F U' F' U' L' U2 L B' U F U' F' B"],
+        ["all", "U", "F' B U' F U B' R U2 R' U' F' U' F"],
+        ["all", "U2", "R L' U' L U R' F U2 F' U' L' U' L"],
+        ["all", "U2", "L U' L' U' B' U2 B R' U L U' R L'"],
+        ["RUF", "", "F R U2 R' U' R U R' F U F' U F U2 F2"],
+        ["RUF", "U2", "R U2 R' F R2 F' R2 F R2 F' R' U2 R2 U2 R"],
+        ["RUF", "U2", "R' U2 R F2 R2 F' R2 F' U2 F U2 F' R' U2 R"],
+        ["RUF", "U'", "R2 U2 R U R' U R F' U F U' F' U2 F R"],
+        ["RUFL", "", "R U' R' U' F' U2 F L' U R U' R' L"],
+        ["RUFL", "U2", "R L' U' L U R' F U2 F' U' L' U' L"],
+        ["RUFD", "", "R2 F U2 F D' F' U2 D R F' R U R' U2 R"],
+        ["RUFD", "", "R' F U2 R' D R U2 R' D' R2 F' U2 F' U2 F"],
+        ["RUFD", "", "F R U2 R' U' R U R' F U F' U F U2 F2"],
+        ["RUFD", "U", "R U2 R' U2 R' F2 D' F' U2 F D F' U2 R F'"]
+      ]
+    },
+    "ll1-o29-t-u2": {
+      "members": ["ll1-o30-gd-u", "ll1-o41-y-u2", "ll1-o42-nb-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F' U F R' F R F2 U2 L' U' L U2 F"],
+        ["all", "U", "L' U L F' L F L2 U2 B' U' B U2 L"],
+        ["all", "U2", "B' U B L' B L B2 U2 R' U' R U2 B"],
+        ["all", "U'", "R' U R B' R B R2 U2 F' U' F U2 R"],
+        ["RUF", "", "F' U F R' F R F' R U' R' U2 F' U2 F"],
+        ["RUF", "U'", "R' U R U R2 F R F' U F' U' F U2 R"],
+        ["RUFL", "", "F' U F R' F R F2 U2 L' U' L U2 F"],
+        ["RUFD", "", "F' U F R' F R F' R U' R' U2 F' U2 F"],
+        ["RUFD", "U'", "R' U R U R2 F R F' U F' U' F U2 R"]
+      ],
+      "extra": [
+        ["RUF", "", "F' U F R' F R F' R U' R' U2 F' U2 F"],
+        ["RUF", "U'", "R' U R U R2 F R F' U F' U' F U2 R"],
+        ["RUF", "", "R U R2 U' F U R2 U' R F' U2 F' U2 F R2"],
+        ["RUF", "", "R' U' R U' R' U2 R F' U' F2 R' F' R2 U' R'"],
+        ["RUF", "", "F' R2 F2 R' U R' U R' U' R2 U' R F2 R2 F"],
+        ["RUF", "U", "R' F R2 F U2 R2 F R F' R U2 F' R2 F' R"],
+        ["RUF", "", "R U R U' R F R' U R' U' R' F' U2 F' U2 F"],
+        ["RUF", "", "R F' U F R2 F R2 F' U' F R' F' U2 F' U2 F"],
+        ["RUF", "", "R2 U' R' U2 R2 F R2 F' U F' U R' U R F R'"],
+        ["RUF", "", "R2 F R' U R F' R F R2 U' R' F' U2 F' U2 F"],
+        ["RUF", "", "F' U2 F' U' R F2 R' F' R F' R2 F' R2 U' R' F"],
+        ["RUF", "U", "F2 U2 R F' U2 F U2 F R2 F R F2 R' F' R F"],
+        ["RUFL", "", "F' U F R' F R F2 U2 L' U' L U2 F"],
+        ["RUFL", "", "F L' U2 L U2 F' L F2 L' U2 R' F' R F"],
+        ["RUFL", "", "F2 U L F2 L' U R U2 R' U' R' F' R F'"],
+        ["RUFL", "", "F' U F R' F R F' R U' R' U2 F' U2 F"],
+        ["RUFL", "", "F' U F U F2 L F L' U L' U' L U2 F"],
+        ["RUFL", "U", "F U' R' F' R U2 F2 L F2 L' U L' U2 L"],
+        ["RUFL", "U", "F' L F' L2 U' R' L F2 R U L' U' L F2"],
+        ["RUFL", "", "R U R2 U' F U R2 U' R F' U2 F' U2 F R2"],
+        ["RUFL", "", "R2 L F' R F' L' U2 L2 F L' F L F2 R L2"],
+        ["RUFL", "", "R' U' R U' R' U2 R F' U' F2 R' F' R2 U' R'"],
+        ["RUFL", "", "R' F R F' L' U R2 U' L U R2 U F' U2 F"],
+        ["RUFL", "", "F' R2 F2 R' U R' U R' U' R2 U' R F2 R2 F"],
+        ["RUFL", "", "F' L F R' F R F L' F2 R U2 R' F' U2 F"]
+      ]
+    },
+    "ll1-o29-jb-u": {
+      "members": ["ll1-o30-gc-u2", "ll1-o39-gc-u2", "ll1-o40-ga-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 12,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F2 U2 F L F' L' U L' U' L U2 F2"],
+        ["all", "", "F2 D2 B R B' R' U R' U' R D2 F2"],
+        ["all", "U", "L2 U2 L B L' B' U B' U' B U2 L2"],
+        ["all", "U", "L2 D2 R F R' F' U F' U' F D2 L2"],
+        ["all", "U2", "B2 U2 B R B' R' U R' U' R U2 B2"],
+        ["all", "U2", "B2 D2 F L F' L' U L' U' L D2 B2"],
+        ["RUF", "U'", "R2 U2 R F R' F' U F' U' F U2 R2"],
+        ["RUFL", "", "F2 U2 F L F' L' U L' U' L U2 F2"],
+        ["RUFL", "U'", "R2 U2 R F R' F' U F' U' F U2 R2"],
+        ["RUFD", "U'", "R2 U2 R F R' F' U F' U' F U2 R2"]
+      ],
+      "extra": [
+        ["RUF", "U'", "R2 U2 R F R' F' U F' U' F U2 R2"],
+        ["RUF", "", "F2 U F R F U F' U2 R' U2 F' U2 F2"],
+        ["RUF", "", "F' R2 F2 R F' R U R' U' R' F' R2 F"],
+        ["RUF", "U", "R' U2 R2 U R' U' R' U F R F' R' U R"],
+        ["RUFL", "", "F2 U2 F L F' L' U L' U' L U2 F2"],
+        ["RUFL", "U'", "R2 U2 R F R' F' U F' U' F U2 R2"],
+        ["RUFL", "", "F R F' L F R2 F' R L' U R U' R'"],
+        ["RUFL", "", "F R' F' R L' U R2 U' L U R' U' R'"],
+        ["RUFL", "", "F2 U F R F U F' U2 R' U2 F' U2 F2"],
+        ["RUFL", "", "F' R2 F2 R F' R U R' U' R' F' R2 F"],
+        ["RUFL", "U", "L2 U L F L U L' U2 F' U2 L' U2 L2"],
+        ["RUFL", "U", "L' F2 L2 F L' F U F' U' F' L' F2 L"],
+        ["RUFL", "", "R' F' U F U2 F' L' U' L2 F R F' L' F"],
+        ["RUFL", "U", "R' U2 R2 U R' U' R' U F R F' R' U R"],
+        ["RUFL", "U", "F R' F R F L U L2 U L2 U' F U' L'"],
+        ["RUFL", "U2", "R U2 R' F U F' U' F2 U F U' L F2 L'"],
+        ["RUFL", "U2", "F' U2 F2 R' F' U L U' R U L' F' U F"],
+        ["RUFL", "U2", "F' U2 F2 U F' U' F' U L F L' F' U F"]
+      ]
+    },
+    "ll1-o29-jb-ui": {
+      "members": ["ll1-o30-ra-0", "ll1-o39-z-0", "ll1-o40-z-u"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F B' D R D' F' R U' R' U B"],
+        ["all", "U", "R' L D F D' L' F U' F' U R"],
+        ["all", "U2", "F' B D L D' B' L U' L' U F"],
+        ["all", "U'", "R L' D B D' R' B U' B' U L"],
+        ["RUF", "U", "R' F2 U' F' U F U' R' F2 R F U R"],
+        ["RUFL", "U", "R' L F2 L' U' F U F' U' F' U R"],
+        ["RUFD", "U", "R' F2 U' F R' D' F D R F U R"]
+      ]
+    },
+    "ll1-o29-ra-u": {
+      "members": ["ll1-o30-jb-u2", "ll1-o39-ub-0", "ll1-o40-ua-0"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 14,
+        "RUFL": 12,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F U' L' B2 D' R D B2 L U' F'"],
+        ["all", "U", "L U' B' R2 D' F D R2 B U' L'"],
+        ["all", "U2", "B U' R' F2 D' L D F2 R U' B'"],
+        ["all", "U'", "R U' F' L2 D' B D L2 F U' R'"],
+        ["RUF", "", "R' U' F' R' U F U' F' U' R U F U R"],
+        ["RUF", "", "R' U' F' U R F R' U' R F' R' F U R"],
+        ["RUF", "U", "F' U2 F' U' F' R U R' U' F U2 F U F"],
+        ["RUF", "U'", "R' U2 R' F R F' U2 R' U2 R2 U R2 U R2"],
+        ["RUFL", "", "R' U' F' R' U L' U' R U L F R"],
+        ["RUFD", "", "R' U2 F D F' U2 F D' F' U' F' U F R"],
+        ["RUFD", "", "R' U' F' R' U F U' F' U' R U F U R"],
+        ["RUFD", "", "R' U' F' R' F R F R' D' F' D R U R"],
+        ["RUFD", "", "R' U' F' U R F R' U' R F' R' F U R"]
+      ]
+    },
+    "ll1-o29-ra-ui": {
+      "members": ["ll1-o30-gd-0", "ll1-o39-t-u2", "ll1-o40-t-0"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 15,
+        "RUFL": 11,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "L F R' F' R L2 U R U' R' L"],
+        ["all", "U", "B L F' L' F B2 U F U' F' B"],
+        ["all", "U2", "R B L' B' R2 L U L U' R L'"],
+        ["all", "U'", "F R B' R' F2 B U B U' F B'"],
+        ["RUF", "", "F U F' R' U F U2 R' F' R F' U2 F U R"],
+        ["RUF", "", "F2 U R' F R F2 R U' R' U F U' F' U F'"],
+        ["RUF", "U", "F R' F' U2 R U R U' R2 U2 F' U' F U R"],
+        ["RUF", "U2", "R U2 F U' R U R' F' U2 R2 F U' F' U R"],
+        ["RUFL", "", "L F R' F' R L2 U R U' R' L"],
+        ["RUFD", "U'", "F R U F R' F R D R' D' F2 R' U' F'"]
+      ],
+      "extra": [
+        ["RUF", "", "F U F' R' U F U2 R' F' R F' U2 F U R"],
+        ["RUF", "", "F2 U R' F R F2 R U' R' U F U' F' U F'"],
+        ["RUF", "U", "F R' F' U2 R U R U' R2 U2 F' U' F U R"],
+        ["RUF", "U2", "R U2 F U' R U R' F' U2 R2 F U' F' U R"],
+        ["RUF", "U2", "R U2 F2 R' F' R U F' U R2 F U' F' U R"],
+        ["RUF", "U2", "R' U' F U F' R F2 U R' U' F' U R U2 F'"],
+        ["RUFL", "", "L F R' F' R L2 U R U' R' L"],
+        ["RUFL", "", "R L F R2 F' R L2 U R2 U' R2 L"],
+        ["RUFL", "U2", "R U' L F' L' F U R2 F U' F' U R"]
+      ]
+    },
+    "ll1-o29-y-0": {
+      "members": ["ll1-o30-nb-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' U R U B' D F' D' B' D L' F D' B2"],
+        ["all", "", "R' F' L2 U' B L B' U' F2 R' F2 L F R2"],
+        ["all", "", "L F R' F2 L' F2 R2 B U B' U2 R' U' F'"],
+        ["all", "", "L2 D R' F2 R D' L2 B' U B U' L U2 L'"],
+        ["all", "", "L2 D R' F2 R D' L' U' L F' L' F U' L'"],
+        ["all", "", "L' U' B' U2 R' U R B2 L2 F' L2 B' L F"],
+        ["RUF", "", "R U' F R2 F' U' R U2 F R F2 U F U R2"],
+        ["RUF", "", "F R F' U' R' F' U F R2 U2 R2 U' R U' R'"],
+        ["RUF", "U", "F2 U R U R2 F R U2 F U' R' F2 R U' F"],
+        ["RUF", "U2", "F' U' F U' F2 U2 F2 R U R' F' U' R' F R"],
+        ["RUFL", "", "R U' F R2 F' U' R U2 F R F2 U F U R2"],
+        ["RUFL", "", "R F' U2 R2 F2 R F2 U L' U' R U2 L F R'"],
+        ["RUFL", "", "F R F' U' R' F' U F R2 U2 R2 U' R U' R'"],
+        ["RUFL", "", "F U2 F2 L' U' R U2 R' L2 F2 L' U' F2 U2 F"],
+        ["RUFD", "", "R U' F R2 F' U' R U2 F R F2 U F U R2"],
+        ["RUFD", "", "F R F' U' R' F' U F R2 U2 R2 U' R U' R'"],
+        ["RUFD", "U", "F2 U R U R2 F R U2 F U' R' F2 R U' F"],
+        ["RUFD", "U2", "F' U' F U' F2 U2 F2 R U R' F' U' R' F R"]
+      ]
+    },
+    "ll1-o29-y-u2": {
+      "members": ["ll1-o30-e-0"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' B' U2 B U B2 D' R2 D B2 R B' U B"],
+        ["all", "", "F2 B' R2 U R U' R F' R F' B L U L'"],
+        ["all", "", "F2 B' R' F' R F' B U F B U' F' U B'"],
+        ["all", "", "F2 B' R' B R F' B' R F' B U B U B'"],
+        ["all", "", "L U L' F L2 D F2 D' L2 U L U2 L' F'"],
+        ["all", "", "L B' D F' D' B2 U2 L' U2 D F D' B' L'"],
+        ["RUF", "", "R' F R F' U R' U R U F' U F R' U R"],
+        ["RUF", "U", "F R' F' U' F R F' U' R' U2 F' U' F U R"],
+        ["RUF", "U", "F U F' R U R' U F U F' U R' F R F'"],
+        ["RUF", "U'", "F U R U' R' U2 F' U' R' F R U' R' F' R"],
+        ["RUFL", "U", "R' L2 F' R F R' L' F R L' U R U R'"],
+        ["RUFL", "U", "R' L2 F' L' F R L' U R L U' L' U R'"],
+        ["RUFL", "U'", "L' U R' U' R L U R' L F R' F' R2 L'"],
+        ["RUFL", "U'", "L' U L U R' L F R' L' F L F' R2 L'"],
+        ["RUFD", "U", "F' R' U2 R U R2 D' F2 D R2 F R' U R"],
+        ["RUFD", "U'", "F U F' R F2 D R2 D' F2 U F U2 F' R'"]
+      ],
+      "extra": [
+        ["RUF", "", "R' F R F' U R' U R U F' U F R' U R"],
+        ["RUF", "U", "F R' F' U' F R F' U' R' U2 F' U' F U R"],
+        ["RUF", "U", "F U F' R U R' U F U F' U R' F R F'"],
+        ["RUF", "U'", "F U R U' R' U2 F' U' R' F R U' R' F' R"],
+        ["RUF", "", "R2 U' F U F' R F2 U F2 U' F2 U F U2 F' R"],
+        ["RUF", "", "R' F' U' F2 R' F' R F U F' R F R U' R' F'"],
+        ["RUF", "", "F R U2 R2 U2 F U' R' U' R' F2 U F2 R2 U F2"],
+        ["RUF", "U", "R2 U F2 R2 U R2 F' U' F' U' R U2 F2 U2 F R"],
+        ["RUF", "U", "R' F' U' F R F R' U R F R' F' R2 U' R' F'"],
+        ["RUF", "U", "R' F' U' F U F R F' U2 F R' F' R F' U2 F"],
+        ["RUF", "", "R U' R2 F R U2 R U' R' U F2 U F2 U R' F' R"],
+        ["RUF", "", "R' U2 F U2 F U F U' R U2 F U2 F' R' F' U' R"],
+        ["RUF", "", "R' U' F U F' R F U F' U' F2 R' F' R2 U' R' F'"],
+        ["RUF", "", "R' F2 U2 F U' R' U' F2 U F2 R F2 U2 F U F' R"],
+        ["RUF", "", "R' F' U' F2 R' F' R2 F' R' F2 U R U' R' F2 R F"],
+        ["RUF", "", "F R U' R' U2 F U F' R U R' U F U F' U2 F'"],
+        ["RUFL", "U", "R' L2 F' R F R' L' F R L' U R U R'"],
+        ["RUFL", "U", "R' L2 F' L' F R L' U R L U' L' U R'"],
+        ["RUFL", "U'", "L' U R' U' R L U R' L F R' F' R2 L'"],
+        ["RUFL", "U'", "L' U L U R' L F R' L' F L F' R2 L'"],
+        ["RUFL", "", "R2 F R F' L U' R L2 U R' U' R L2 U L'"],
+        ["RUFL", "", "R' F R F' U R' U R U F' U F R' U R"],
+        ["RUFL", "", "R' F' L F' L' F2 L U F U' F' U' R U L'"],
+        ["RUFL", "", "F' U2 F' U F U L' U L F' U F2 R U' R'"],
+        ["RUFL", "", "L U F U' R U' R' U F' U' R' U L' U' R"],
+        ["RUFL", "", "L U F U' F' U2 L' U' F' L F U' F' L' F"],
+        ["RUFL", "", "R U R' U2 F U F' U' R U R' U' F' L F L'"],
+        ["RUFL", "", "R2 U' F U F' R F2 U F2 U' F2 U F U2 F' R"],
+        ["RUFL", "", "R' U R U R' U F2 U' L' U L F U F U R"],
+        ["RUFL", "", "R' F R F' U' L' U L U' F' U F U2 L' U L"],
+        ["RUFL", "", "R' F' U' F2 R' F' R F U F' R F R U' R' F'"],
+        ["RUFL", "", "R' F' U' F2 R' F' R2 U L F U' R' U R F' L'"]
+      ]
+    },
+    "ll1-o29-nb-0": {
+      "members": ["ll1-o30-y-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U2 R B2 L' B2 U' B U L2 U' L' B'"],
+        ["all", "", "F R U R2 U' F' U F2 R F2 L' U2 L"],
+        ["all", "U", "F' U2 F R2 B' R2 U' R U B2 U' B' R'"],
+        ["all", "U", "L F U F2 U' L' U L2 F L2 B' U2 B"],
+        ["all", "U2", "L' U2 L F2 R' F2 U' F U R2 U' R' F'"],
+        ["all", "U2", "B L U L2 U' B' U B2 L B2 R' U2 R"],
+        ["RUF", "", "R' U2 R2 U F R2 F' R2 F' U F R2 U2 R'"],
+        ["RUF", "", "R' F' U' F2 U F' R U F U' R U' R' F'"],
+        ["RUF", "", "F R U R2 U' F2 U R U2 R U2 R' U F"],
+        ["RUF", "", "F R U R' U F' U' R' F U' F2 U F R"],
+        ["RUFL", "", "F R U R2 U' F' U F2 R F2 L' U2 L"],
+        ["RUFL", "U2", "L' U2 L F2 R' F2 U' F U R2 U' R' F'"],
+        ["RUFD", "", "R' U2 R2 U F R2 F' R2 F' U F R2 U2 R'"],
+        ["RUFD", "", "R' F' U' F2 U F' R U F U' R U' R' F'"],
+        ["RUFD", "", "F R U R2 U' F2 U R U2 R U2 R' U F"],
+        ["RUFD", "", "F R U R' U F' U' R' F U' F2 U F R"]
+      ],
+      "extra": [
+        ["RUF", "", "R' U2 R2 U F R2 F' R2 F' U F R2 U2 R'"],
+        ["RUF", "", "R' F' U' F2 U F' R U F U' R U' R' F'"],
+        ["RUF", "", "F R U R2 U' F2 U R U2 R U2 R' U F"],
+        ["RUF", "", "F R U R' U F' U' R' F U' F2 U F R"],
+        ["RUF", "U", "F' U' R U2 R' U2 R' U' F2 U R2 U' R' F'"],
+        ["RUF", "U'", "R U2 R2 F' U' F R2 F R2 F' U' R2 U2 R"],
+        ["RUF", "", "R' U2 F R F2 R' F' U2 F R F U2 F' U2 F"],
+        ["RUF", "", "R' U2 F U2 F2 U2 F R U2 R' U2 F2 R' F2 R2"],
+        ["RUF", "", "F2 U' F' U' R U2 R' U2 F U2 F2 U2 F U' F'"],
+        ["RUF", "U2", "R' U2 R U' F2 R' F' U F' U2 F2 U R U' F2"],
+        ["RUF", "U2", "F U F' U2 F2 U2 F' U2 R U2 R' U F U F2"],
+        ["RUF", "U'", "R2 F2 R F2 U2 R U2 R' F' U2 F2 U2 F' U2 R"],
+        ["RUF", "", "R F2 R2 F' R2 F' R' F2 U' F2 U2 F2 U' F' U' F'"],
+        ["RUF", "", "R2 F R U R' F R F' R' U2 R2 U R2 U F' R2"],
+        ["RUF", "", "R2 F U' R2 U' R2 U2 R F R' F' R U' R' F' R2"],
+        ["RUF", "", "R' U2 R2 U R U R2 U' R U F R' F' R' U2 R'"],
+        ["RUF", "", "F R U R F' R2 F R' U2 R2 U2 R2 U F' U R"],
+        ["RUF", "", "F R U R2 U' F2 U F R U' R U R' F' U' F"],
+        ["RUFL", "", "F R U R2 U' F' U F2 R F2 L' U2 L"],
+        ["RUFL", "U2", "L' U2 L F2 R' F2 U' F U R2 U' R' F'"],
+        ["RUFL", "", "R U F' L F R' U F' U' L2 U2 L U F"],
+        ["RUFL", "", "R' U2 R2 U F R2 F' R2 F' U F R2 U2 R'"],
+        ["RUFL", "", "R' F2 L2 F L2 F L' U2 L' F2 R' L2 F2 R2"],
+        ["RUFL", "", "R' F' U' F2 U F' R U F U' R U' R' F'"],
+        ["RUFL", "", "F R U R2 U' F2 U R U2 R U2 R' U F"],
+        ["RUFL", "", "F R U R2 U' F2 U L F2 R F2 L' U F"],
+        ["RUFL", "", "R2 F L2 F' R2 F U2 L F2 L' U2 L2 F2 U2 F"],
+        ["RUFL", "", "R' U F' L U F' L' F U L U2 L' F U2 R"],
+        ["RUFL", "", "R' U2 F R F2 R' F' U2 F R F U2 F' U2 F"],
+        ["RUFL", "", "R' U2 F U2 F2 U2 F R U2 R' U2 F2 R' F2 R2"],
+        ["RUFL", "", "R' F2 L F2 R L2 F R' F' L2 F R F2 L' F"],
+        ["RUFL", "", "R' F2 L F' L' F2 L F L2 U2 L U2 R' F2 R2"]
+      ]
+    },
+    "ll1-o29-gc-0": {
+      "members": ["ll1-o30-t-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F D' L2 U2 D L F2 L' U2 D' L2 D F'"],
+        ["all", "U", "L D' B2 U2 D B L2 B' U2 D' B2 D L'"],
+        ["all", "U2", "B D' R2 U2 D R B2 R' U2 D' R2 D B'"],
+        ["all", "U'", "R D' F2 U2 D F R2 F' U2 D' F2 D R'"],
+        ["RUF", "", "R2 F2 R U F U F' U' F' R U' R2 F2 R2"],
+        ["RUF", "U'", "R2 F2 R2 U R' F U F U' F' U' R' F2 R2"],
+        ["RUFL", "", "R2 F2 R U F U F' U' F' R U' R2 F2 R2"],
+        ["RUFL", "", "R' F2 U2 R' F R F U L F' L' U F2 R"],
+        ["RUFL", "", "F2 L2 F2 U F' L U L U' L' U' F' L2 F2"],
+        ["RUFL", "", "F' R U2 R' L' U L F2 L F2 L2 U L F"],
+        ["RUFD", "U'", "R D' F2 U2 D F R2 F' U2 D' F2 D R'"]
+      ]
+    },
+    "ll1-o29-gc-u": {
+      "members": ["ll1-o30-gd-u2", "ll1-o39-ub-u2", "ll1-o40-ua-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' F2 L2 D R' B' R B D B' D2 L2 F2 R"],
+        ["all", "", "R' F' U' F2 U R U' R2 F' R2 U' B U' B'"],
+        ["all", "", "R' B2 R2 U L' B' L B U B' U2 R2 B2 R"],
+        ["all", "", "F' L' F R' F' L U' F U F' U' F U R"],
+        ["all", "", "L2 D' B R' B' D2 L' F2 R' F' R L D' L2"],
+        ["all", "U", "F' R2 F2 U B' R' B R U R' U2 F2 R2 F"],
+        ["RUF", "", "R F R U R2 U2 R2 U R2 U2 R2 U' R' F' R'"],
+        ["RUF", "", "F R U R2 U2 R2 U R2 U R U R U' R' F'"],
+        ["RUF", "U", "F' R2 F2 U2 R' F' U' R' U R F U2 F2 R2 F"],
+        ["RUFL", "", "F' L' F R' F' L U' F U F' U' F U R"],
+        ["RUFL", "U", "F' L' U' L2 U F U' F2 L' F2 U' R U' R'"],
+        ["RUFL", "U2", "L' F2 L2 U R' F' R F U F' U2 L2 F2 L"],
+        ["RUFD", "", "R F R U R2 U2 R2 U R2 U2 R2 U' R' F' R'"],
+        ["RUFD", "", "F R U R2 U2 R2 U R2 U R U R U' R' F'"],
+        ["RUFD", "U", "R2 U' R2 U' R U F D R' D' R' F' R2 U R2"],
+        ["RUFD", "U", "F' R2 F2 U2 R' F' U' R' U R F U2 F2 R2 F"]
+      ]
+    },
+    "ll1-o29-gc-ui": {
+      "members": ["ll1-o30-jb-0", "ll1-o39-ab-0", "ll1-o40-aa-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R F' U F U' F' B U' L2 F' L2 F2 B' R'"],
+        ["all", "", "R' U' R B' D2 R U' R' D R2 U R' D B"],
+        ["all", "", "F U2 F' B' R' B U L' U' B' U2 R B L"],
+        ["all", "", "F' U' L' U B' U2 B L2 F2 R' F2 L' F R"],
+        ["all", "", "F' D' L' D F2 U2 F' L' U' F' L2 F U2 L"],
+        ["all", "", "F' B U' L2 U2 L2 U2 L' U' L' U' F U B'"],
+        ["RUF", "", "F' U F R U' R U2 R2 U' F' U' F R2 U' R2"],
+        ["RUF", "U2", "R U2 R' F2 U' F2 U' F2 U2 F U' F R U2 R'"],
+        ["RUF", "U'", "R' U' F U F2 R2 U2 R2 F R2 U2 R' F U' F'"],
+        ["RUF", "U'", "F U F' R' U' F2 U R F' U' F2 U' F' U2 F"],
+        ["RUFL", "U'", "R' L U' F2 U2 F2 U2 F' U' F' U' R U L'"],
+        ["RUFD", "U", "F' U' F R' D2 F U' F' D F2 U F' D R"],
+        ["RUFD", "U'", "R' D' F' D R2 U2 R' F' U' R' F2 R U2 F"]
+      ],
+      "extra": [
+        ["RUF", "", "F' U F R U' R U2 R2 U' F' U' F R2 U' R2"],
+        ["RUF", "U2", "R U2 R' F2 U' F2 U' F2 U2 F U' F R U2 R'"],
+        ["RUF", "U'", "R' U' F U F2 R2 U2 R2 F R2 U2 R' F U' F'"],
+        ["RUF", "U'", "F U F' R' U' F2 U R F' U' F2 U' F' U2 F"],
+        ["RUF", "", "F2 R U2 R U F' R F' U' R' U2 R F2 U' R2 F2"],
+        ["RUF", "", "F' R' F2 R U2 F2 U' F U' F U' F U' F' U' F2"],
+        ["RUF", "", "F' U' F' U F R' U' F2 R U F U' F' R' U R"],
+        ["RUF", "U", "F2 R2 F' R' F' U' F R' F' U' R' U2 R F2 R2 F2"],
+        ["RUF", "U", "F' U R2 F' U F' U2 R' F R2 U' R F2 U' F' R"],
+        ["RUF", "U2", "R2 U2 R2 U2 R' U2 F U' R2 U2 R2 U R2 F' U R'"],
+        ["RUF", "", "R U2 R2 F2 R2 U' F R' U' R F' U' R' U2 R' F2 R"],
+        ["RUF", "", "R F R2 F' U R U F' R U2 R2 U2 R' F R2 U' R2"],
+        ["RUF", "", "R2 U2 R' U2 R' U2 F' U2 F R2 U' R' U' F R2 F' R"],
+        ["RUF", "", "R2 F R F' R' U R2 U R U R' U2 R2 U R U2 R2"],
+        ["RUF", "", "R2 F R' F' R' F' R' U' F' U F2 U2 F' U2 R F R'"],
+        ["RUF", "", "R2 F2 R U2 R2 U2 R' F2 R' U' R2 U' R2 F' U F R"],
+        ["RUFL", "U'", "R' L U' F2 U2 F2 U2 F' U' F' U' R U L'"],
+        ["RUFL", "", "F R' U2 R L U' R U' R F2 R2 L F2 L2 F'"],
+        ["RUFL", "", "F2 L' U' L2 F L2 F' U F U L F R U R'"],
+        ["RUFL", "", "F' R' U F U F' U2 F' U L' F R F' L F2"],
+        ["RUFL", "", "F' U F R U' R U2 R2 U' F' U' F R2 U' R2"],
+        ["RUFL", "", "F' U' L U L2 F2 U2 F2 L F2 U2 F' L U' L'"],
+        ["RUFL", "", "F' U' L2 U2 L F U R U2 R' L' U' L U L"]
+      ]
+    },
+    "ll1-o29-gc-u2": {
+      "members": ["ll1-o30-ab-ui", "ll1-o41-na-0", "ll1-o42-v-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "F2 D2 B2 R F' U' B U F B D2 F2 U L"],
+        ["all", "", "F2 D' F U' F' D F' R U R' U' F2 U2 F"],
+        ["all", "U", "L2 D2 R2 F L' U' R U R L D2 L2 U B"],
+        ["all", "U", "L2 D' L U' L' D L' F U F' U' L2 U2 L"],
+        ["all", "U2", "B2 D2 F2 L B' U' F U F B D2 B2 U R"],
+        ["all", "U2", "B2 D' B U' B' D B' L U L' U' B2 U2 B"],
+        ["RUF", "", "R2 F2 U' R F R' U F2 R2 U2 R' F' U' F R"],
+        ["RUF", "", "R' U2 F' U F U2 R' U' R2 F R' F' R2 U R2"],
+        ["RUF", "U", "R' F' U2 F2 R2 U F' R F U' R2 F2 U2 F R"],
+        ["RUF", "U2", "R F' U2 F U' R U2 R F R2 F' U R U2 R2"],
+        ["RUFL", "", "R2 F2 U' R F R' U F2 R2 U2 R' F' U' F R"],
+        ["RUFL", "", "R' U2 F' U F U2 R' U' R2 F R' F' R2 U R2"],
+        ["RUFL", "", "F R' F' U L' U R U' L U2 R U' R2 U2 R"],
+        ["RUFL", "", "F U2 F2 L' F U' L U' F U2 F2 L' F U' L"],
+        ["RUFD", "", "F2 D' F U' F' D F' R U R' U' F2 U2 F"]
+      ]
+    },
+    "ll1-o29-gd-0": {
+      "members": ["ll1-o30-ab-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R2 D L' B2 L D' R' U' R' U' R' F R F'"],
+        ["all", "", "F R' F' R U R U R D L' B2 L D' R2"],
+        ["all", "U", "F2 D B' R2 B D' F' U' F' U' F' L F L'"],
+        ["all", "U", "L F' L' F U F U F D B' R2 B D' F2"],
+        ["all", "U2", "L2 D R' F2 R D' L' U' L' U' L' B L B'"],
+        ["all", "U2", "B L' B' L U L U L D R' F2 R D' L2"],
+        ["RUF", "", "R' U F' U' F2 U F' R U R' U F U F' R"],
+        ["RUF", "U", "F R' F' U' F R' U R2 U' R2 F' U2 R' U2 R"],
+        ["RUF", "U2", "R' U2 R U2 F R2 U R2 U' R F' U F R F'"],
+        ["RUF", "U2", "R' F U' F' U' R U' R' F U' F2 U F U' R"],
+        ["RUFL", "", "R' U F' U' F2 U F' R U R' U F U F' R"],
+        ["RUFL", "", "R' L' U2 F' L U2 L' F L U' L' U2 R U' L"],
+        ["RUFL", "", "F2 U' R2 U R L2 F' R2 F R L2 U' R2 U2 F2"],
+        ["RUFL", "", "L U L2 U L U' F L U' L' F' U L' U' L"],
+        ["RUFD", "", "R' U F' U' F2 U F' R U R' U F U F' R"],
+        ["RUFD", "", "R' U' F' U2 F U F2 D' F U2 F' D F2 U R"],
+        ["RUFD", "U", "F R' F' U' F R' U R2 U' R2 F' U2 R' U2 R"],
+        ["RUFD", "U2", "R' U2 R U2 F R2 U R2 U' R F' U F R F'"]
+      ]
+    },
+    "ll1-o29-gd-u": {
+      "members": ["ll1-o30-ra-u2", "ll1-o39-gd-u2", "ll1-o40-gb-0"],
+      "opt": 11,
+      "sets": {
+        "all": 11,
+        "RUF": 14,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R' U2 B L2 D F2 D' L2 B' U' R"],
+        ["all", "U", "F' U2 R B2 D L2 D' B2 R' U' F"],
+        ["all", "U2", "L' U2 F R2 D B2 D' R2 F' U' L"],
+        ["all", "U'", "B' U2 L F2 D R2 D' F2 L' U' B"],
+        ["RUF", "U", "F' U' F U F U2 R' U' F' U R F U2 F'"],
+        ["RUFL", "U", "F' R U2 L' U' R' U2 R U L U2 R' U F"],
+        ["RUFL", "U", "F' U' F U F U2 R' U' F' U R F U2 F'"],
+        ["RUFL", "U", "L F U' F2 U' F' U F R' U' F2 U R L'"],
+        ["RUFL", "U2", "L' U' L U L U2 F' U' L' U F L U2 L'"],
+        ["RUFD", "U", "F' U' F U F U2 R' U' F' U R F U2 F'"]
+      ],
+      "extra": [
+        ["RUF", "U", "F' U' F U F U2 R' U' F' U R F U2 F'"],
+        ["RUFL", "U", "F' R U2 L' U' R' U2 R U L U2 R' U F"],
+        ["RUFL", "U", "F' U' F U F U2 R' U' F' U R F U2 F'"],
+        ["RUFL", "U", "L F U' F2 U' F' U F R' U' F2 U R L'"],
+        ["RUFL", "U2", "L' U' L U L U2 F' U' L' U F L U2 L'"],
+        ["RUFL", "", "R' U2 F U2 F2 U2 F' U' L F2 U F2 U' R L'"],
+        ["RUFL", "", "R' L F' R U2 R' L' F' U' F U L2 F' R L2"],
+        ["RUFL", "U", "F' R' L F2 L F2 U L2 U' R L' U2 L' U' F"],
+        ["RUFL", "U", "F' U2 L U2 R' L U L2 U' R L' U2 L' U' F"],
+        ["RUFL", "U", "L U2 L' F L F' U' F2 U' R F' L' F R' F2"],
+        ["RUFL", "U2", "F U R U2 R2 L F R F' L' U' F' L' U2 L"]
+      ]
+    },
+    "ll1-o29-gd-ui": {
+      "members": ["ll1-o30-gc-0", "ll1-o39-h-0", "ll1-o40-h-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R L' U B2 U2 B2 U2 B U B L U R'"],
+        ["all", "", "R2 B2 R F2 R' B2 R F2 U' F' U F R"],
+        ["all", "", "R' F2 U B U' F2 U B' U2 F' U F R"],
+        ["all", "U", "F B' U R2 U2 R2 U2 R U R B U F'"],
+        ["all", "U", "F2 R2 F L2 F' R2 F L2 U' L' U L F"],
+        ["all", "U", "F' L2 U R U' L2 U R' U2 L' U L F"],
+        ["RUF", "", "R' U2 R F U' R' U2 F R' F' R U R F'"],
+        ["RUFL", "U", "F2 R2 F L2 F' R2 F L2 U' L' U L F"],
+        ["RUFL", "U", "F' L2 U R U' L2 U R' U2 L' U L F"],
+        ["RUFL", "U2", "R' L U F2 U2 F2 U2 F U F R U L'"],
+        ["RUFD", "", "R' U2 R F U' R' U2 F R' F' R U R F'"],
+        ["RUFD", "U", "F' U2 F2 U R' F' D' F2 D F U' F' U R"]
+      ],
+      "extra": [
+        ["RUF", "", "R' U2 R F U' R' U2 F R' F' R U R F'"],
+        ["RUF", "", "R2 F R F' R' U2 R2 U R' U' R U R2 U R2"],
+        ["RUF", "", "R' U2 R U2 F' U2 F U' R' U2 F' U F2 R F'"],
+        ["RUF", "", "R' U2 R U' R' U' R U2 R' U' F' U' F U2 R"],
+        ["RUF", "", "R' U2 R F U' R' U R U R' F' U F R F'"],
+        ["RUF", "", "R' U' F' U2 F' R2 F U' F U F2 R2 F2 U' R"],
+        ["RUF", "", "F' U' F' U F2 U F' U2 R' F2 U' F U F' R"],
+        ["RUF", "", "R U2 R' U F' U' F2 R2 F2 R' U2 R F2 R F' R"],
+        ["RUF", "", "R2 F' U' F2 R' F' R' U' R2 U2 R U' F R' F' R2"],
+        ["RUF", "", "R' F R F2 U F' U2 F2 U F' U' F U F2 U F2"],
+        ["RUF", "", "R' F2 R2 U F U' R U2 R' U' F' U' R2 F' R F'"],
+        ["RUF", "", "F2 R U2 F2 R2 U2 F2 R2 F2 U F' U F R U2 F2"],
+        ["RUF", "", "F2 U F U F' U' R' F' R2 U2 R' U R U R' F2"],
+        ["RUFL", "U", "F2 R2 F L2 F' R2 F L2 U' L' U L F"],
+        ["RUFL", "U", "F' L2 U R U' L2 U R' U2 L' U L F"],
+        ["RUFL", "U2", "R' L U F2 U2 F2 U2 F U F R U L'"],
+        ["RUFL", "", "R2 F2 R F2 U2 L F2 L' F2 U F' U F R"],
+        ["RUFL", "", "R' U2 R F U' R' U2 F R' F' R U R F'"],
+        ["RUFL", "", "R' U' F' U F2 R' F L2 F' R F L2 F2 R"],
+        ["RUFL", "U", "F' U2 F L U' F' U2 L F' L' F U F L'"],
+        ["RUFL", "U'", "F2 U R' L F' L' F' R U F2 U2 F' U2 F"],
+        ["RUFL", "", "R2 F R F' R' U2 R2 U R' U' R U R2 U R2"],
+        ["RUFL", "", "R' U2 R U2 F' U2 F U' R' U2 F' U F2 R F'"],
+        ["RUFL", "", "R' U2 R U' R' U' R U2 R' U' F' U' F U2 R"],
+        ["RUFL", "", "R' U2 R F U' R' U R U R' F' U F R F'"],
+        ["RUFL", "", "R' U2 R F U' R' U2 F' U L F' L' F2 R F'"],
+        ["RUFL", "", "R' U2 R F U' R' U' F' L' U L U' F R F'"]
+      ]
+    },
+    "ll1-o29-gd-u2": {
+      "members": ["ll1-o30-t-u", "ll1-o41-e-0", "ll1-o42-v-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 14,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "R' F R U' R2 F2 R2 B U' B' U' R2 F2 R2"],
+        ["all", "U", "F' L F U' F2 L2 F2 R U' R' U' F2 L2 F2"],
+        ["all", "U2", "L' B L U' L2 B2 L2 F U' F' U' L2 B2 L2"],
+        ["all", "U'", "B' R B U' B2 R2 B2 L U' L' U' B2 R2 B2"],
+        ["RUF", "", "R' U' F U2 F U2 R' F R2 U2 F U' F' R2 F2 R2"],
+        ["RUF", "", "R' F R U' R2 F2 R U2 F' U' F R U R2 F2 R2"],
+        ["RUF", "", "R' F2 U F2 U F2 U' F U F2 U2 F' U2 F' U' R"],
+        ["RUF", "", "F R2 U' R U2 R U R' U R' U R' U R' U' F'"],
+        ["RUFL", "U", "F' L F U' F2 L2 F2 R U' R' U' F2 L2 F2"],
+        ["RUFD", "", "R F' U2 F2 R2 U F D' F U D F2 U2 F' U2 R'"],
+        ["RUFD", "", "R' U' F U2 F U2 R' F R2 U2 F U' F' R2 F2 R2"],
+        ["RUFD", "", "R' F R U' R2 F2 R U2 F' U' F R U R2 F2 R2"],
+        ["RUFD", "", "R' F2 U F2 U F2 U' F U F2 U2 F' U2 F' U' R"]
+      ]
+    },
+    "ll1-o41-ua-u": {
+      "members": ["ll1-o42-skip"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R U R' U R U2 R' B' R' U' R U B"],
+        ["all", "", "R U B U B' U' R2 L D' F2 D R L'"],
+        ["all", "", "F U R U' R' F' R' U2 R U R' U R"],
+        ["all", "", "F' B D L2 D' F B2 U' R' U R U B"],
+        ["all", "U", "R L' D B2 D' R2 L U' F' U F U R"],
+        ["all", "U", "F U R U R' U' F2 B D' L2 D F B'"],
+        ["RUF", "", "F U R U' R' F' R' U2 R U R' U R"],
+        ["RUF", "U", "F U F' U F U2 F' R' F' U' F U R"],
+        ["RUFL", "", "F U R U' R' F' R' U2 R U R' U R"],
+        ["RUFL", "U", "F U F' U F U2 F' R' F' U' F U R"],
+        ["RUFL", "U", "L U F U' F' L' F' U2 F U F' U F"],
+        ["RUFL", "U2", "L U L' U L U2 L' F' L' U' L U F"],
+        ["RUFD", "", "F U R U' R' F' R' U2 R U R' U R"],
+        ["RUFD", "U", "F U F' U F U2 F' R' F' U' F U R"]
+      ]
+    },
+    "ll1-o41-ua-ui": {
+      "members": ["ll1-o42-z-u"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F U2 R' U2 R2 U2 R F B' R2 F2 B"],
+        ["all", "", "F U2 L F2 L F2 L2 U2 F' B' U2 B"],
+        ["all", "", "F U2 L' B2 R2 B2 L F B' R2 F2 B"],
+        ["all", "", "F2 B L2 F B' R B2 L2 B2 R' U2 F"],
+        ["all", "", "F2 B L2 F B' L U2 L2 U2 L' U2 F"],
+        ["all", "", "B U2 F' B' U2 R2 F2 R F2 R U2 F"],
+        ["RUF", "", "F U R' U' R2 U' R2 U2 R2 U2 R' U' F'"],
+        ["RUF", "U'", "R' U' F' U2 F2 U2 F2 U' F2 U' F' U R"],
+        ["RUFL", "U", "R U2 R' L' U2 F2 L2 F L2 F U2 L"],
+        ["RUFL", "U", "L U2 F' U2 F2 U2 F R' L F2 R L2"],
+        ["RUFL", "U'", "R U2 F R2 F R2 F2 U2 R' L' U2 L"],
+        ["RUFL", "U'", "R2 L F2 R L' F U2 F2 U2 F' U2 R"],
+        ["RUFD", "", "F U R' U' R2 U' R2 U2 R2 U2 R' U' F'"],
+        ["RUFD", "U'", "R' U' F' U2 F2 U2 F2 U' F2 U' F' U R"]
+      ]
+    },
+    "ll1-o41-h-0": {
+      "members": ["ll1-o42-ub-0"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 12,
+        "RUFD": 12
+      },
+      "algs": [
+        ["all", "", "F U2 L F L' U' F' R F U' F' R'"],
+        ["all", "", "F U2 L D F D' L' F U' F' U' F'"],
+        ["all", "", "F L U L' F' L U B L' B' U2 L'"],
+        ["all", "", "F2 R2 L2 B' D R' B R' L2 F' U' F'"],
+        ["all", "", "F' B D' L' D F' B2 D R D' F2 B"],
+        ["all", "", "F' B2 D L' D' F2 B D' R D F' B"],
+        ["RUF", "", "F U2 F2 U' R' F R F R F U' F' R'"],
+        ["RUF", "U2", "R U R U R U' R' U F R2 F' U2 R'"],
+        ["RUF", "U'", "R U2 F R2 F' U' R U R' U' R' U' R'"],
+        ["RUF", "U'", "R F U F' R' F' R' F' R U F2 U2 F'"],
+        ["RUFL", "", "F U2 L F L' U' F' R F U' F' R'"],
+        ["RUFL", "U'", "R F U F' R' F U L F' L' U2 F'"],
+        ["RUFD", "U2", "R U R U R' F D R' D' F' U2 R'"],
+        ["RUFD", "U'", "R U2 F D R D' F' R U' R' U' R'"]
+      ]
+    },
+    "ll1-o41-z-0": {
+      "members": ["ll1-o42-ub-u2"],
+      "opt": 12,
+      "sets": {
+        "all": 12,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R U B U B' R L' D B2 D' R2 L"],
+        ["all", "", "R' L2 D F2 D' R L' F U' F' U' L'"],
+        ["all", "U", "F U R U R' F B' D R2 D' F2 B"],
+        ["all", "U", "F' B2 D L2 D' F B' L U' L' U' B'"],
+        ["all", "U2", "R2 L' D B2 D' R' L B U' B' U' R'"],
+        ["all", "U2", "L U F U F' R' L D F2 D' R L2"],
+        ["RUF", "", "R' F' R F' U' F' R U R' U F2 U2 F'"],
+        ["RUF", "U'", "F U2 F2 U' R U' R' F U F R' F R"],
+        ["RUFL", "", "R' F' R F' U' F' R U R' U F2 U2 F'"],
+        ["RUFL", "", "L U2 L2 U' F U' F' L U L F' L F"],
+        ["RUFL", "U", "F' L' F L' U' L' F U F' U L2 U2 L'"],
+        ["RUFL", "U'", "F U2 F2 U' R U' R' F U F R' F R"],
+        ["RUFD", "", "R' F' R F' U' F' R U R' U F2 U2 F'"],
+        ["RUFD", "U'", "F U2 F2 U' R U' R' F U F R' F R"]
+      ]
+    },
+    "ll1-o41-aa-u2": {
+      "members": ["ll1-o42-rb-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 15,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' F2 D' F' R2 B2 D B2 R2 F D F2 U R"],
+        ["all", "", "F U R2 D R F2 L2 D L2 F2 R' D' R2 F'"],
+        ["all", "U", "F' L2 D' L' F2 R2 D R2 F2 L D L2 U F"],
+        ["all", "U", "L U F2 D F L2 B2 D B2 L2 F' D' F2 L'"],
+        ["all", "U2", "L' B2 D' B' L2 F2 D F2 L2 B D B2 U L"],
+        ["all", "U2", "B U L2 D L B2 R2 D R2 B2 L' D' L2 B'"],
+        ["RUF", "", "R2 F2 R U' F' U F R' F2 R F R U F U' F'"],
+        ["RUF", "", "R' U' R' U' R F U' R' U2 R U F2 U' F U R"],
+        ["RUF", "", "F U R U' R2 U F U2 F' U' R F U' F' U' F'"],
+        ["RUF", "", "F2 R' F' U F R' F' R F U2 F2 U' F2 R U' F2"],
+        ["RUFL", "", "R' F' R F' U' F2 R U R' L U F2 U' F' L'"],
+        ["RUFL", "", "R' F' U' F2 U R L' U L F2 U' F' L F' L'"],
+        ["RUFL", "", "F R' F' R U2 L F' U F2 U' F' L' F' U F"],
+        ["RUFL", "", "F U F2 L2 U' L2 F2 R U' R' F2 L2 U L2 F"],
+        ["RUFD", "", "F U' R2 D' F' D R' U R' U' F' U2 R2 F2 R2"],
+        ["RUFD", "U2", "F2 R2 F2 U2 R' U' F' U F' D R' D' F2 U' R"]
+      ]
+    },
+    "ll1-o41-t-u": {
+      "members": ["ll1-o42-ja-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 14,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "R' U2 F' R B' R' F R2 B R' U R' U R"],
+        ["all", "", "R' F2 L F' D F2 U F' D' F U' L' F R"],
+        ["all", "", "F U F' U F' L F2 R F' L' F R' U2 F'"],
+        ["all", "", "F R B' U' R D' R' U R2 D R' B R2 F'"],
+        ["all", "", "F R' F R2 U R2 F2 R U2 L U F2 U' L'"],
+        ["all", "", "L' U' B2 U L U2 R B2 R2 U R2 B R' B"],
+        ["RUF", "", "R' U2 R F U F' R' F U' F' U2 F' U' F U R"],
+        ["RUF", "", "R' U2 F' R U R' U' R' F R U2 F' U' F U R"],
+        ["RUF", "", "R' U' R' F R U F U' F2 U F2 R U2 F U2 F'"],
+        ["RUF", "", "F U R U' R' U2 R' U' R F' R' U R F U2 F'"],
+        ["RUFL", "", "F R' F R2 U R2 F2 R U2 L U F2 U' L'"],
+        ["RUFL", "", "F U F' U F' L F2 R F' L' F R' U2 F'"],
+        ["RUFL", "U", "F' U2 L' F R' F' L F2 R F' U F' U F"],
+        ["RUFL", "U2", "R' U' F2 U R U2 L F2 L2 U L2 F L' F"],
+        ["RUFD", "", "R' U2 R F U F' R' F U' F' U2 F' U' F U R"],
+        ["RUFD", "", "R' U2 F' R U R' U' R' F R U2 F' U' F U R"],
+        ["RUFD", "", "R' U' R' F R U F U' F2 U F2 R U2 F U2 F'"],
+        ["RUFD", "", "F R' F' U' F U D' R U' R' D R2 U R' U' F'"]
+      ]
+    },
+    "ll1-o41-ja-u": {
+      "members": ["ll1-o42-gb-u2", "ll1-o39-nb-0", "ll1-o40-na-0"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["all", "", "F U2 F' U' F' L F2 U F' U' L2 U2 L"],
+        ["all", "", "F R' F2 L2 F2 R U R U' R' F2 L2 F"],
+        ["all", "", "F L' U2 L2 U2 L U R U' R' F2 L2 F"],
+        ["all", "U", "L U F U' F2 U2 F L' F' L U2 L' F"],
+        ["all", "U", "L U2 L' U' L' B L2 U L' U' B2 U2 B"],
+        ["RUF", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["RUF", "U'", "R U2 R' U' R' F R2 U R' U' F2 U2 F"],
+        ["RUFL", "", "F R' F2 L2 F2 R U R U' R' F2 L2 F"],
+        ["RUFL", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["RUFL", "", "F U2 F' U' F' L F2 U F' U' L2 U2 L"],
+        ["RUFL", "", "F L' U2 L2 U2 L U R U' R' F2 L2 F"],
+        ["RUFD", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["RUFD", "U'", "R U2 R' U' R' F R2 U R' U' F2 U2 F"]
+      ],
+      "extra": [
+        ["RUF", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["RUF", "U'", "R U2 R' U' R' F R2 U R' U' F2 U2 F"],
+        ["RUF", "", "F R U R' F' R' F U' F' R' F R F' U R"],
+        ["RUF", "", "F R' F' U2 R U R2 U' R' U R U R2 U' R'"],
+        ["RUF", "", "F R' F' U' R U R U R' U' R U' R2 U2 R"],
+        ["RUF", "", "F2 U R' F R F2 R F2 R2 F' R2 U' F' R' F'"],
+        ["RUF", "U2", "F U F' R' F R U' F' U2 R' F R F2 U2 F"],
+        ["RUFL", "", "F R' F2 L2 F2 R U R U' R' F2 L2 F"],
+        ["RUFL", "", "F U R U' R2 U2 R F' R' F U2 F' R"],
+        ["RUFL", "", "F U2 F' U' F' L F2 U F' U' L2 U2 L"],
+        ["RUFL", "", "F L' U2 L2 U2 L U R U' R' F2 L2 F"],
+        ["RUFL", "U", "L U F U' F2 U2 F L' F' L U2 L' F"],
+        ["RUFL", "U'", "R U2 R' U' R' F R2 U R' U' F2 U2 F"],
+        ["RUFL", "", "F R' L2 F2 R L2 U R U' R' L2 F2 L2 F'"],
+        ["RUFL", "U2", "F U R U2 R' F' L F U F' U' L2 U2 L"],
+        ["RUFL", "", "F R U R' F' R' F U' F' R' F R F' U R"],
+        ["RUFL", "", "F R' F2 R L2 U2 L' U' R U L U2 R' L2 F"],
+        ["RUFL", "", "F R' F' U2 R U R2 U' R' U R U R2 U' R'"],
+        ["RUFL", "", "F R' F' U' R U R U R' U' R U' R2 U2 R"],
+        ["RUFL", "", "F U F' R2 F R U F2 L F' L' F' U2 F' R"],
+        ["RUFL", "", "F U F' R2 F2 R F2 U L F2 L' F' U2 F' R"]
+      ]
+    },
+    "ll1-o41-ja-ui": {
+      "members": ["ll1-o42-ja-ui", "ll1-o39-gd-0", "ll1-o40-gb-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 14,
+        "RUFL": 13,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U B U2 L' U' L B' L' U2 R' U' L"],
+        ["all", "U", "F U R U2 B' U' B R' B' U2 F' U' B"],
+        ["all", "U2", "L U F U2 R' U' R F' R' U2 L' U' R"],
+        ["all", "U'", "B U L U2 F' U' F L' F' U2 B' U' F"],
+        ["RUF", "U'", "F' U' F U F R' U F2 U F2 U2 F' U R"],
+        ["RUFL", "U2", "L U F U2 R' U' R F' R' U2 L' U' R"],
+        ["RUFD", "U'", "F' U' F U F R' U F2 U F2 U2 F' U R"]
+      ],
+      "extra": [
+        ["RUF", "U'", "F' U' F U F R' U F2 U F2 U2 F' U R"],
+        ["RUF", "U'", "F2 U' F2 R U2 R' F2 U F U F R' F R F'"],
+        ["RUF", "", "R2 F' R2 F' R' U2 F2 R F U' R' U R2 U2 R' F"],
+        ["RUF", "U2", "R2 U F' U R' F R' F' U' F' U F R2 F U' R2"],
+        ["RUF", "U2", "F R F2 U' F2 R' F' U R U2 R2 U2 F' U2 F R"],
+        ["RUF", "U2", "F' U' F U' F' U' F2 U R U' R' F' U F' U2 F"],
+        ["RUF", "U'", "F' R2 U' R F R' U2 F2 U F2 U' R F' R U' F"],
+        ["RUF", "U'", "F' R' U2 R F U2 R2 U' F R' F' R U' R U2 R2"],
+        ["RUFL", "U2", "L U F U2 R' U' R F' R' U2 L' U' R"],
+        ["RUFL", "", "L' U' L U L F' U L2 U L2 U2 L' U F"],
+        ["RUFL", "U", "R' F' L2 U L2 U L U2 L2 F L U2 R L'"],
+        ["RUFL", "U'", "F U2 L F' L' U2 F2 R' F U' F' U R F"],
+        ["RUFL", "U'", "F2 U' F2 R U2 R' F2 L U F U' L' U F"],
+        ["RUFL", "U'", "F' U' F R2 U2 R' F2 L F2 R' F' L' U F"],
+        ["RUFL", "U'", "F' U' F U F R' U F2 U F2 U2 F' U R"],
+        ["RUFL", "", "R' F2 L F L' F' U F2 U' F2 U' R L' U2 L"],
+        ["RUFL", "", "R' L F' R U2 F U F2 U' L F2 L' U F L'"],
+        ["RUFL", "", "F R' F' L F2 U' F2 U F2 U L' U' R2 U' R'"],
+        ["RUFL", "", "L2 U' L2 F U2 F' L2 U L U L F' L F L'"],
+        ["RUFL", "", "L' F' U2 F L U2 F2 U2 F U' R U R' U2 F2"],
+        ["RUFL", "U", "F U R U' R' F' R' F R' F2 L F' L' F2 R2"]
+      ]
+    },
+    "ll1-o41-rb-u": {
+      "members": ["ll1-o42-rb-u", "ll1-o39-ab-u2", "ll1-o40-aa-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R U B U' B' R F2 L F L' F2 R F' R"],
+        ["all", "", "R' F2 D R F2 U' F' U F' R' F' D' F' R"],
+        ["all", "", "L F2 R D2 R2 L D' F D' F' R' L2 F2 R2"],
+        ["all", "", "L2 D L' U2 L' U' B' U B L2 D' L' U' L'"],
+        ["all", "", "B' U F' L F R' L' U' L' U R L U' B"],
+        ["all", "", "B' D R' F R F' B' U' F' U F B D' B"],
+        ["RUF", "", "F R U2 R' F2 U2 F2 R U2 R' F U' F2 U F2"],
+        ["RUF", "", "F2 U2 F2 U' R' F R U F2 U2 F2 U' F U2 F'"],
+        ["RUF", "", "F' R' F2 U2 F2 U2 F2 R' U F U2 F' U' R2 F"],
+        ["RUF", "U2", "R' U2 R2 U2 R F' U2 F R' U' R2 U' R U2 R"],
+        ["RUFL", "", "R' F' U' F' U' R2 U' L' U2 R2 U L F' R F'"],
+        ["RUFL", "", "F R U2 R' F2 U2 F2 R U2 R' F U' F2 U F2"],
+        ["RUFL", "", "F L' U2 L U2 F2 U2 L' U2 L F U' F2 U F2"],
+        ["RUFL", "", "F2 U2 F2 U' R' F R U F2 U2 F2 U' F U2 F'"],
+        ["RUFD", "", "R' F2 D R F2 U' F' U F' R' F' D' F' R"],
+        ["RUFD", "U2", "R2 D R' U2 R' U' F' U F R2 D' R' U' R'"]
+      ]
+    },
+    "ll1-o41-rb-ui": {
+      "members": ["ll1-o42-ga-0", "ll1-o39-y-u2", "ll1-o40-y-u"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R U B U' R B' R D2 L' F L D2 R"],
+        ["all", "", "R D2 L' F L' U2 L2 U D2 B U' R B'"],
+        ["all", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"],
+        ["all", "U", "F U R U' F R' F D2 B' L B D2 F"],
+        ["all", "U", "F D2 B' L B' U2 B2 U D2 R U' F R'"],
+        ["all", "U", "L2 F2 L' F L' F U F' U' F' L2 F2 L2"],
+        ["RUF", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"],
+        ["RUFL", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"],
+        ["RUFL", "U", "L2 F2 L' F L' F U F' U' F' L2 F2 L2"],
+        ["RUFD", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"]
+      ],
+      "extra": [
+        ["RUF", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"],
+        ["RUF", "U2", "R2 U2 R' U R' U' F U R U' F' R U2 R2"],
+        ["RUF", "", "R U R U' R' F R' U R' U' R2 U R U' F'"],
+        ["RUF", "", "F R' F' U F2 R' U R' U' R2 F2 U2 R' U R"],
+        ["RUF", "", "F2 R2 F' R2 F U F' R' F U' F' R' F R2 F2"],
+        ["RUF", "U", "R' U' F R' U F2 R F R2 F' R F2 U' F' R2"],
+        ["RUF", "U2", "R2 U2 R' U2 F' U2 F U R U2 R' U R U2 R2"],
+        ["RUF", "U'", "F2 U2 F' U2 F R' F R F' U' F' U' F U2 F2"],
+        ["RUFL", "", "F2 R2 F' R F' R U R' U' R' F2 R2 F2"],
+        ["RUFL", "U", "L2 F2 L' F L' F U F' U' F' L2 F2 L2"],
+        ["RUFL", "", "R' L2 F' R F L2 U F' U2 F U L F' L'"],
+        ["RUFL", "", "L2 U2 L' U2 L F U R U' R' F2 L F L"],
+        ["RUFL", "U2", "R2 U2 R' U R' U' F U R U' F' R U2 R2"],
+        ["RUFL", "U2", "R2 U2 R' F' U' F' L F L' F U R U2 R2"],
+        ["RUFL", "U'", "F2 U2 F' U F' U' L U F U' L' F U2 F2"],
+        ["RUFL", "", "R U R U' R' F R' U R' U' R2 U R U' F'"],
+        ["RUFL", "", "R2 L F R F U F2 U' F2 R L' U R' U R"],
+        ["RUFL", "", "R' L2 U' F2 U F2 U L2 F U2 F' U2 F' U R"],
+        ["RUFL", "", "R' L2 F' R F L2 U F' U2 F' R' F' R U F2"],
+        ["RUFL", "", "R' L' F2 L' F2 R F U R U' R' F2 L F L"],
+        ["RUFL", "", "F R' F' U F2 R' U R' U' R2 F2 U2 R' U R"]
+      ]
+    },
+    "ll1-o41-ga-0": {
+      "members": ["ll1-o42-rb-ui", "ll1-o39-y-0", "ll1-o40-y-ui"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 15,
+        "RUFL": 15,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "R' U2 B U2 R2 D B2 D' R2 U2 B' U' R"],
+        ["all", "", "R' U2 B D2 L2 D F2 D' L2 D2 B' U' R"],
+        ["all", "U", "F' U2 R U2 F2 D R2 D' F2 U2 R' U' F"],
+        ["all", "U", "F' U2 R D2 B2 D L2 D' B2 D2 R' U' F"],
+        ["all", "U2", "L' U2 F U2 L2 D F2 D' L2 U2 F' U' L"],
+        ["all", "U2", "L' U2 F D2 R2 D B2 D' R2 D2 F' U' L"],
+        ["RUF", "", "R2 U R2 F' R' F' U' F U R U' F R2 U' R2"],
+        ["RUF", "", "F R' F' R' F2 R U F2 R F2 U' R' F2 U R"],
+        ["RUF", "U", "F' U2 R U2 F2 U F2 U R2 U2 F2 U2 R U' F"],
+        ["RUF", "U", "F' U2 R' U2 F2 U2 R2 U' F2 U' F2 U2 R' U' F"],
+        ["RUFL", "", "R U R' F R2 F' U' R' F' L' U L F2 R2 F'"],
+        ["RUFL", "", "R2 U R2 F' R' F' U' F U R U' F R2 U' R2"],
+        ["RUFL", "", "F R' F' R' F2 R U F2 R F2 U' R' F2 U R"],
+        ["RUFL", "", "F U2 R U' R' U L F2 U F2 U' F2 L' U2 F'"],
+        ["RUFD", "U", "F' U2 R U2 F2 D R2 D' F2 U2 R' U' F"]
+      ],
+      "extra": [
+        ["RUF", "", "R2 U R2 F' R' F' U' F U R U' F R2 U' R2"],
+        ["RUF", "", "F R' F' R' F2 R U F2 R F2 U' R' F2 U R"],
+        ["RUF", "U", "F' U2 R U2 F2 U F2 U R2 U2 F2 U2 R U' F"],
+        ["RUF", "U", "F' U2 R' U2 F2 U2 R2 U' F2 U' F2 U2 R' U' F"],
+        ["RUF", "U'", "R2 F2 R2 U R' F R U2 F U2 F' U' R2 F2 R2"],
+        ["RUF", "", "R' U R F2 R F U' F U' R2 U F' U F' R' F2"],
+        ["RUF", "", "F U R' U F2 U' F2 U' F' R2 U' R' U2 F' U F"],
+        ["RUF", "", "F U2 F2 U' F2 R U2 R2 F' R2 U' R' U F U F'"],
+        ["RUF", "U", "R' U' R' U' F' U F R2 U' R' U' R U R' U2 R"],
+        ["RUF", "U", "F' R U2 F2 R2 F2 U' R' U R F2 R F2 U2 R' F"],
+        ["RUF", "U'", "R U R U' R2 U R F U R2 U' R2 U R U' F'"],
+        ["RUF", "", "R U R' F R2 F' U' R' U2 R U R' F' U2 F2 R2 F'"],
+        ["RUF", "", "R U' R2 U2 F U' F2 R2 U R2 F2 U F' U2 R2 U R'"],
+        ["RUF", "", "R2 U' R U' R2 U2 R2 U' R2 U' R2 F' R' U R F R"],
+        ["RUF", "", "R2 U' R2 U R' F U F' R U' R2 U F R U' F' R"],
+        ["RUF", "", "R' U' R U2 R2 U' F U R F' U F' U' F2 U' F' R"],
+        ["RUF", "", "R' F U2 F2 U' F U R F2 R' F' U' F R F' U' F'"],
+        ["RUFL", "", "R U R' F R2 F' U' R' F' L' U L F2 R2 F'"],
+        ["RUFL", "", "R2 U R2 F' R' F' U' F U R U' F R2 U' R2"],
+        ["RUFL", "", "F R' F' R' F2 R U F2 R F2 U' R' F2 U R"],
+        ["RUFL", "", "F U2 R U' R' U L F2 U F2 U' F2 L' U2 F'"],
+        ["RUFL", "", "F2 L2 F2 U F' L F U2 L U2 L' U' F2 L2 F2"],
+        ["RUFL", "", "L U2 L' U2 R' F' L2 U L' U' F R F' L2 F"],
+        ["RUFL", "", "R2 U R2 F' U F' L' U' L U F U2 F R2 U' R2"],
+        ["RUFL", "", "R' U R F2 R F U' F U' R2 U F' U F' R' F2"],
+        ["RUFL", "", "R' U F' L2 U' F2 U2 F' L2 F U2 F2 U L2 F R"],
+        ["RUFL", "", "R' U' L U F' U' L' F' U2 F2 U2 F' U2 F' U' R"],
+        ["RUFL", "", "R' U' L U' F' U R' F2 R F2 U F L F2 R L2"],
+        ["RUFL", "", "R' F' L F2 L' F' R F' L' U R U L U2 R' F"],
+        ["RUFL", "", "R U R2 F' U' F U R2 U2 R' L' U' L U' L' U2 L"],
+        ["RUFL", "", "R U R' F R2 F' U' R' U2 R U R' F' U2 F2 R2 F'"]
+      ]
+    },
+    "ll1-o41-ga-u": {
+      "members": ["ll1-o42-f-ui"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R' F' R B' R' F2 R B R2 F' R2 B U2 B'"],
+        ["all", "", "L U2 L' B2 R B2 L' B' R2 B L B' R B"],
+        ["all", "U", "F' L' F R' F' L2 F R F2 L' F2 R U2 R'"],
+        ["all", "U", "B U2 B' R2 F R2 B' R' F2 R B R' F R"],
+        ["all", "U2", "R U2 R' F2 L F2 R' F' L2 F R F' L F"],
+        ["all", "U2", "L' B' L F' L' B2 L F L2 B' L2 F U2 F'"],
+        ["RUF", "", "F' U F U R U2 R' U2 F U F2 U F2 U2 F'"],
+        ["RUF", "U", "F U R U2 R2 U2 R U F R' F' U R U F'"],
+        ["RUF", "U2", "F U' R' U' F R F' U' R' U2 R2 U2 R' U' F'"],
+        ["RUF", "U2", "F U' R' U' F R' F' R' U' R2 U2 R2 U' R' F'"],
+        ["RUFL", "U", "F' L' F R' F' L2 F R F2 L' F2 R U2 R'"],
+        ["RUFL", "U2", "R U2 R' F2 L F2 R' F' L2 F R F' L F"],
+        ["RUFD", "", "F' U F U R U2 R' U2 F U F2 U F2 U2 F'"],
+        ["RUFD", "U", "F U R U2 R2 U2 R U F R' F' U R U F'"],
+        ["RUFD", "U", "F' R' D F' U' F D' R F2 R' U R2 U' R' F'"],
+        ["RUFD", "U2", "F U' R' U' F R F' U' R' U2 R2 U2 R' U' F'"]
+      ],
+      "extra": [
+        ["RUF", "", "F' U F U R U2 R' U2 F U F2 U F2 U2 F'"],
+        ["RUF", "U", "F U R U2 R2 U2 R U F R' F' U R U F'"],
+        ["RUF", "U2", "F U' R' U' F R F' U' R' U2 R2 U2 R' U' F'"],
+        ["RUF", "U2", "F U' R' U' F R' F' R' U' R2 U2 R2 U' R' F'"],
+        ["RUF", "U'", "F R U R2 U2 R2 U R F R F' U R U F'"],
+        ["RUF", "U'", "F U2 F2 U' F2 U' F' U2 R U2 R' U' F' U' F"],
+        ["RUF", "", "R' F' U F2 R' F' R' U2 R2 U2 R2 U' R F R2 F'"],
+        ["RUF", "", "F U F' R' U R U' F2 U R' U' F' R2 U' R' F'"],
+        ["RUF", "", "F U F' R' F' U' F R F2 R' F' U R2 U' R' F'"],
+        ["RUF", "", "F2 R' F' U2 R2 U F R2 F' U' R' U F' R' U R"],
+        ["RUF", "", "F2 U F2 R' F' U' F R F' R' F2 U R2 U' R' F'"],
+        ["RUF", "", "F2 U F' R' F U' F' R2 U' R2 U2 R2 U2 R' U' F'"],
+        ["RUF", "", "R F' U R' U2 R U' F R U2 R2 U2 R U' F R' F'"],
+        ["RUF", "", "R2 F R F2 R' F R U R' U F' R F U2 R' U R2"],
+        ["RUF", "", "R' U R' F2 R F2 R U2 F2 R2 F' R F' U F R F'"],
+        ["RUF", "", "R' F R F' U2 R F2 R2 F U2 F U2 F2 R2 F' R' F'"],
+        ["RUF", "", "R' F R2 U F' U2 R' U' R U2 F' U F2 U2 F' U R'"],
+        ["RUF", "", "R' F2 U2 F2 U2 F R' F2 R F U2 F' U2 F2 R' F' R2"],
+        ["RUFL", "U", "F' L' F R' F' L2 F R F2 L' F2 R U2 R'"],
+        ["RUFL", "U2", "R U2 R' F2 L F2 R' F' L2 F R F' L F"],
+        ["RUFL", "", "R' F2 U' L U L' F2 L U2 F' U2 F R U L'"],
+        ["RUFL", "", "F' U F U R U2 R' U2 F U F2 U F2 U2 F'"],
+        ["RUFL", "", "L U2 L2 U' L2 U' L' U2 F U2 F' U' L' U' L"],
+        ["RUFL", "", "L U' R' F' U2 F U2 L' F2 L U' L' U F2 R"],
+        ["RUFL", "", "L F R2 U2 R2 U2 R' F R2 F' R' F2 L F L2"],
+        ["RUFL", "", "L F U F2 U2 F2 U F L F L' U F U L'"],
+        ["RUFL", "", "R U R2 F' U' L' U2 L U' F2 R2 F2 U2 F2 R' F'"],
+        ["RUFL", "", "R2 F R' F2 U' L' U2 L F R2 U2 F' R' U R F"],
+        ["RUFL", "", "R' F' U F2 R' F' R' U2 R2 U2 R2 U' R F R2 F'"],
+        ["RUFL", "", "R' F' U2 F L F2 L' F' U2 F2 U2 F2 U2 R' F' R2"],
+        ["RUFL", "", "R' F' U' F2 U F2 R L' U' L F2 U' F' L F' L'"],
+        ["RUFL", "", "R' L U' L' U F2 U' L U F L2 F R F' L F"]
+      ]
+    },
+    "ll1-o41-ga-u2": {
+      "members": ["ll1-o42-ga-u2", "ll1-o39-t-0", "ll1-o40-t-u2"],
+      "opt": 13,
+      "sets": {
+        "all": 13,
+        "RUF": 13,
+        "RUFL": 13,
+        "RUFD": 13
+      },
+      "algs": [
+        ["all", "", "F U' B' R' U' R U F' R' U' R U B"],
+        ["all", "", "F R' F' U2 R U R U' R' U R' U R"],
+        ["all", "", "F L U' R U R' U' F' U F U L' F'"],
+        ["all", "", "L2 F U' R U R' U' F' U F U F' L2"],
+        ["all", "", "B U L U2 L' U' B D F' L F D' B2"],
+        ["all", "U", "R U B U2 B' U' R D L' B L D' R2"],
+        ["RUF", "", "F R' F' U2 R U R U' R' U R' U R"],
+        ["RUFL", "", "F R' F' U2 R U R U' R' U R' U R"],
+        ["RUFL", "", "F L U' R U R' U' F' U F U L' F'"],
+        ["RUFL", "", "L2 F U' R U R' U' F' U F U F' L2"],
+        ["RUFL", "U", "L U' R' F' U' F U L' F' U' F U R"],
+        ["RUFD", "", "F R' F' U2 R U R U' R' U R' U R"]
+      ]
+    },
+    "ll1-o41-gb-0": {
+      "members": ["ll1-o42-gb-0", "ll1-o39-gc-0", "ll1-o40-ga-u2"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 15
+      },
+      "algs": [
+        ["all", "", "R D L2 D F U2 L2 B' U' B D2 B U' R"],
+        ["all", "", "F U F2 L F L2 B U B' L U B U2 B'"],
+        ["all", "", "F' L F U' B' U' B2 L D L D' B' U2 L'"],
+        ["all", "U", "F D B2 D L U2 B2 R' U' R D2 R U' F"],
+        ["all", "U", "L U L2 B L B2 R U R' B U R U2 R'"],
+        ["all", "U", "L' B L U' R' U' R2 B D B D' R' U2 B'"],
+        ["RUF", "U", "R U2 R' U' F' U' F U R U' R' U R U2 R'"],
+        ["RUF", "U2", "R' U R U R' U' R2 U2 F R2 F' U2 R2 U' R"],
+        ["RUFL", "U'", "R U R2 F R F2 L U L' F U L U2 L'"],
+        ["RUFD", "U", "R U2 R' U' F' U' F U R U' R' U R U2 R'"],
+        ["RUFD", "U2", "R' U R U R' U' R2 U2 F R2 F' U2 R2 U' R"]
+      ],
+      "extra": [
+        ["RUF", "U", "R U2 R' U' F' U' F U R U' R' U R U2 R'"],
+        ["RUF", "U2", "R' U R U R' U' R2 U2 F R2 F' U2 R2 U' R"],
+        ["RUF", "U", "F' R' U' R U F' U2 R' U2 F' R F U' F' U F2"],
+        ["RUF", "U", "F' U' F' R U' R' F' U' R' F' R2 F U2 F' R' F2"],
+        ["RUF", "U2", "F U R' U' R F' U F R U R' U' F' R' U R"],
+        ["RUF", "U2", "F2 U2 R2 F2 R U2 F2 R U' F' R' F2 U R U F"],
+        ["RUF", "U2", "F2 U' F2 U2 R' U F U F' U' F' R U F2 U F2"],
+        ["RUF", "U'", "R' U' F2 U2 F2 U2 R U2 R' U F' U2 F' U' F2 R"],
+        ["RUF", "", "R2 U2 R' U R U' R U2 R F' U F R U' R' U2 R"],
+        ["RUF", "", "R2 U' F' R' U F U' F' U' R U F2 R F' R' U R2"],
+        ["RUF", "", "R2 U' F' R' F R U' F' R U F' U' F2 U R' U R2"],
+        ["RUF", "", "R2 U' F' U R F R' U' R F' R' F2 R F' R' U R2"],
+        ["RUF", "", "R2 F U' F R F R' U F2 R U' F R U' R' U R"],
+        ["RUF", "", "R2 F U' F R F R' U F2 R F U' R' F R F' R"],
+        ["RUFL", "U'", "R U R2 F R F2 L U L' F U L U2 L'"],
+        ["RUFL", "", "F2 U' L F2 R U' R' F' U' F U F2 L' U F2"],
+        ["RUFL", "", "L' U L U R' F' L2 F2 U L2 U' F2 L2 F' R"],
+        ["RUFL", "U", "R U2 R' U' F' U' F U R U' R' U R U2 R'"],
+        ["RUFL", "U", "L F2 L' F U F' U' F' R U' R' U L F2 L'"],
+        ["RUFL", "U2", "R L U2 R2 U F U' F' L' U' R2 L U2 R' L'"],
+        ["RUFL", "U2", "R' U R U R' U' R2 U2 F R2 F' U2 R2 U' R"],
+        ["RUFL", "", "R2 U2 R' U R U' R U2 R F' U' L' U' L F R"],
+        ["RUFL", "", "R2 F2 R L F2 U L F L' U' F' L' U' R' F2 R2"]
+      ]
+    },
+    "ll1-o41-gb-u": {
+      "members": ["ll1-o42-ab-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 16,
+        "RUFL": 15,
+        "RUFD": 16
+      },
+      "algs": [
+        ["all", "", "R' F U2 R2 B' R' B R' U2 L F' L' F' R"],
+        ["all", "", "R' F U' F' U L2 D' B D' B' D2 L2 F' R"],
+        ["all", "", "R' F L F L' U2 R B' R B R2 U2 F' R"],
+        ["all", "", "R' F L2 D2 B D B' D L2 U' F U F' R"],
+        ["all", "", "R' F L2 D' L U B L' B' D L U' R L"],
+        ["all", "", "R' L' U L' D' B L B' U' L' D L2 F' R"],
+        ["RUF", "", "R U R U' R' F U R2 U' F2 R' F U F' R F"],
+        ["RUF", "", "R U R' F' U' F2 R2 U F' R' F U' R2 F2 U2 F"],
+        ["RUF", "", "R U2 R2 F2 R2 F' U2 F2 R2 F' R2 U2 F2 U2 F' R'"],
+        ["RUF", "", "R F U2 F2 U2 R2 F R2 F2 U2 F R2 F2 R2 U2 R'"],
+        ["RUFL", "", "R' F U' F R' F' R2 U' R' U2 L F' L' F' R"],
+        ["RUFL", "", "R' F L F L' U2 R U R2 F R F' U F' R"],
+        ["RUFL", "", "R' L F2 R U F U2 F' L F L' F U F2 L'"],
+        ["RUFL", "", "L F R2 U' R2 U R F R F2 L' U R' U R"],
+        ["RUFD", "", "R U R U' R' F U R2 U' F2 R' F U F' R F"],
+        ["RUFD", "", "R U R' F' U' F2 R2 U F' R' F U' R2 F2 U2 F"],
+        ["RUFD", "", "R U2 R2 F2 R2 F' U2 F2 R2 F' R2 U2 F2 U2 F' R'"],
+        ["RUFD", "", "R F U2 F2 U2 R2 F R2 F2 U2 F R2 F2 R2 U2 R'"]
+      ],
+      "extra": [
+        ["RUF", "", "R U R U' R' F U R2 U' F2 R' F U F' R F"],
+        ["RUF", "", "R U R' F' U' F2 R2 U F' R' F U' R2 F2 U2 F"],
+        ["RUF", "", "R U2 R2 F2 R2 F' U2 F2 R2 F' R2 U2 F2 U2 F' R'"],
+        ["RUF", "", "R F U2 F2 U2 R2 F R2 F2 U2 F R2 F2 R2 U2 R'"],
+        ["RUF", "", "R' F U R' U' F U F R F' R' F' R U' F2 R"],
+        ["RUF", "", "R' F U2 F' U2 F R F R' U2 R F' R' U2 F2 R"],
+        ["RUF", "", "R U R U' R' F U R2 U' R' F U F' R F U' F2"],
+        ["RUF", "", "R U R U' R' F U R2 F U' R' U R U F' U2 F'"],
+        ["RUF", "", "R U R2 F' U R' U' R F R2 U R2 U2 R' F R F'"],
+        ["RUF", "", "R F U2 F2 R2 F R2 U2 F2 U2 F' U2 R2 F2 R2 F2 R'"],
+        ["RUF", "", "R F2 R2 F2 R2 U2 F U2 F2 U2 R2 F' R2 F2 U2 F' R'"],
+        ["RUF", "", "R F2 U R' U' F' R F' U R' U' F' U R' F' R F"],
+        ["RUF", "", "R U R U' R' F U R2 U' F R' F U F' R F U' F"],
+        ["RUF", "", "R U R U' R' F U R2 U' F' R' F U F' R F U' F'"],
+        ["RUF", "", "R U R U' R' F U R2 U' F' U F U' R' U R U F'"],
+        ["RUF", "", "R U R' U' F' R F2 U R' U' F2 R2 F U R' F' R2 F"],
+        ["RUF", "", "R U2 R U2 R' F R' F' R2 F R F' U2 R2 U2 R U2 R'"],
+        ["RUF", "", "R U2 R2 U' F U R U2 F R' U' F' U R2 U2 R' U2 F2"],
+        ["RUFL", "", "R' F U' F R' F' R2 U' R' U2 L F' L' F' R"],
+        ["RUFL", "", "R' F L F L' U2 R U R2 F R F' U F' R"],
+        ["RUFL", "", "R' L F2 R U F U2 F' L F L' F U F2 L'"],
+        ["RUFL", "", "L F R2 U' R2 U R F R F2 L' U R' U R"],
+        ["RUFL", "", "L2 F2 U L' F' L U' F' R' F R F2 L' U L'"],
+        ["RUFL", "U", "R' U' R U' L F2 R' F' R' U' R2 U R2 F' L'"],
+        ["RUFL", "", "R U R U' R' F U R2 U' F2 R' F U F' R F"],
+        ["RUFL", "", "R U R' F' U' F2 R2 U F' R' F U' R2 F2 U2 F"],
+        ["RUFL", "", "R U2 R2 F2 R2 F' U2 F2 R2 F' R2 U2 F2 U2 F' R'"],
+        ["RUFL", "", "R U2 R' F L2 U2 L F L' U2 L2 F L F L' F"],
+        ["RUFL", "", "R F U2 F2 U2 R2 F R2 F2 U2 F R2 F2 R2 U2 R'"],
+        ["RUFL", "", "R2 L2 F' R2 F L2 F L F R2 F2 R F R L' F2"],
+        ["RUFL", "", "R U R U' R' F U R2 U' R' F U F' R F U' F2"],
+        ["RUFL", "", "R U R U' R' F U R2 F U' R' U R U F' U2 F'"],
+        ["RUFL", "", "R U R2 F' U R' U' R F R2 U R2 U2 R' F R F'"],
+        ["RUFL", "", "R U F R2 F R2 F2 U2 F U F' U2 R' U L' U L"],
+        ["RUFL", "", "R U2 R2 L F2 R' F L2 U2 L2 F' L' F2 R F2 R2 F2"]
+      ]
+    },
+    "ll1-o41-gb-u2": {
+      "members": ["ll1-o42-ja-u", "ll1-o39-e-u", "ll1-o40-e-u"],
+      "opt": 14,
+      "sets": {
+        "all": 14,
+        "RUF": 15,
+        "RUFL": 14,
+        "RUFD": 14
+      },
+      "algs": [
+        ["all", "", "R2 F' U L B' D2 B L' F' R2 F U' F R2"],
+        ["all", "", "F B D2 B' U B R B' U' B R' D2 F' B'"],
+        ["all", "", "F2 U L' U' B' U' B R' L2 F2 R F' L' F'"],
+        ["all", "", "F2 L2 F' U B R B' U' B R' F B' L2 F2"],
+        ["all", "", "F2 L2 F' B2 R' F R' D' R D R B2 L2 F2"],
+        ["all", "", "F2 L2 F' B' U R U' R' U' B U F L2 F2"],
+        ["RUF", "", "F U R U' R2 U R U F' R' U F U F' R"],
+        ["RUF", "", "F U R' U' F2 U F' R2 F U' F' R2 F' R F'"],
+        ["RUF", "U2", "R2 U2 R F R2 F' R U2 R' U' R' U' R U2 R'"],
+        ["RUF", "U'", "F' U2 R' F R U R' F' R U2 F U' R U2 R'"],
+        ["RUFL", "", "F' R' F2 U' F U L F L2 F R F' L F2"],
+        ["RUFD", "U", "R2 F2 U2 R' F' R F D' F D F' U2 F2 R2"]
+      ]
+    }
+  }
+}
