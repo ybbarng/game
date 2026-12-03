@@ -69,6 +69,21 @@ describe("앱 다리", () => {
     expect(parseFromApp({ type: "erase" })).toBeNull();
     expect(parseFromApp("scramble")).toBeNull();
   });
+
+  it("섞기 씨앗과 큐브 종류를 읽고 틀린 값은 버린다", () => {
+    expect(parseFromApp({ type: "scramble", seed: 42 })).toEqual({
+      type: "scramble",
+      seed: 42,
+    });
+    expect(parseFromApp({ type: "scramble", seed: -1 })).toEqual({
+      type: "scramble",
+    });
+    expect(parseFromApp({ type: "kind", kind: "picture" })).toEqual({
+      type: "kind",
+      kind: "picture",
+    });
+    expect(parseFromApp({ type: "kind", kind: "photo" })).toBeNull();
+  });
 });
 
 function memoryStorage() {
@@ -424,6 +439,32 @@ describe("미니 모드 저장", () => {
     expect(loadMiniPrefs(st)).toEqual({ n: 3, mirror: true });
     st.setItem(MINI_KEY, "{깨짐");
     expect(loadMiniPrefs(st)).toEqual({ n: 3, mirror: true });
+  });
+
+  it("큐브 종류를 크기·거울과 함께 기억하고 모르는 값은 버린다(Cubie 큐브 창과 같은 칸)", () => {
+    const st = memoryStorage();
+    saveMiniPrefs({ n: 3, mirror: true, kind: "picture" }, st);
+    // 크기만 바꿔 저장해도 종류는 남는다
+    saveMiniPrefs({ n: 4, mirror: true }, st);
+    expect(loadMiniPrefs(st)).toEqual({ n: 4, mirror: true, kind: "picture" });
+    expect(JSON.parse(st.getItem(MINI_KEY) ?? "{}").kind).toBe("picture");
+    st.setItem(MINI_KEY, JSON.stringify({ n: 3, mirror: true, kind: "photo" }));
+    expect(loadMiniPrefs(st)).toEqual({ n: 3, mirror: true });
+  });
+
+  it("그림 큐브 판은 「3-picture」 목록에 쌓이고 최고 5판(티어)에 들지 않는다", () => {
+    const st = memoryStorage();
+    for (let i = 0; i < 5; i++)
+      addMiniRecord({ ...rec(3, 9000 + i), kind: "picture" }, st);
+    addMiniRecord(rec(3, 20_000), st);
+    expect(loadMiniRecords(3, st, "picture").map((r) => r.ms)).toEqual([
+      9004, 9003, 9002, 9001, 9000,
+    ]);
+    expect(loadMiniRecords(3, st).map((r) => r.ms)).toEqual([20_000]);
+    expect(
+      Object.keys(JSON.parse(st.getItem(MINI_KEY) ?? "{}").records).sort(),
+    ).toEqual(["3", "3-picture"]);
+    expect(loadMiniBestFive(3, st)).toEqual([]);
   });
 
   it("기록은 크기마다 따로, 혼자 맞추기 기록과도 따로 둔다", () => {

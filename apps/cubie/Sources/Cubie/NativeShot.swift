@@ -160,6 +160,25 @@ enum NativeShot {
             v.paintShown()
           } && ok
       }
+      // 그림 큐브(docs/47 16-64): 맞춘 큐브·U 한 번(윗면 화살표가 오른쪽)·씨앗 42 그림 섞기(거울 없음·보임)
+      ok = shoot("native-picture-solved", after: 1) { $0.setPicture(true) } && ok
+      ok =
+        shoot("native-picture-u", after: 1) {
+          $0.setPicture(true)
+          // J = U(두 손 배치)
+          $0.press(keyCode: 38)
+        } && ok
+      ok =
+        shoot("native-picture-scrambled", after: 1) {
+          $0.setPicture(true)
+          $0.scramble(seed: 42, show: Int32(CUBIE_SHOW_INSTANT))
+        } && ok
+      ok =
+        shoot("native-picture-mirror", after: 1) {
+          $0.setPicture(true)
+          $0.scramble(seed: 42, show: Int32(CUBIE_SHOW_INSTANT))
+          $0.setMirror(true)
+        } && ok
       // 상황 놓기(docs/47 16-24): PLL T 퍼뮤를 놓은 큐브(거울 보임, 맞추는 중과 같다)
       ok =
         shoot("native-place-pll-t", after: 1) { v in

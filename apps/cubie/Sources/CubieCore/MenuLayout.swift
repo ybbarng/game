@@ -1,6 +1,6 @@
 /// Cubie 메뉴의 짜임(무엇을 어떤 차례로, 어디에 구분선을 둘지, docs/47 15-19). 메뉴 막대 메뉴와 큐브 위 오른쪽 클릭
 /// 메뉴가 같이 쓴다. AppKit 항목은 앱(`AppDelegate+Menu` `buildMenu`)이 이 차례대로 만들고, 차례는 화면 없이 시험한다.
-/// - (메뉴 막대 메뉴만) 프로필 칸 / 맞추기(섞기·맞춘 상태로·힌트·공식 연습·상황 놓기·큐브 크기) / 기록(기록 보기·티어표) /
+/// - (메뉴 막대 메뉴만) 프로필 칸 / 맞추기(섞기·맞춘 상태로·힌트·공식 연습·상황 놓기·큐브 크기·3×3이면 큐브 종류) / 기록(기록 보기·티어표) /
 ///   사이트로 나가기(대결하기·배우기) /
 ///   창과 키(창 ▸·키 배치·색…·단축키 보기) / 문제 해결과 앱(다시 불러오기·업데이트 확인…·끝내기)
 /// - 「창」 하위 메뉴: 창 크기 넷 / 화면 옮기기(모니터 둘 이상) · 거울 / 자리 처음으로.
@@ -39,6 +39,8 @@ public enum MenuEntry: Equatable, Sendable {
   case placeCase(set: String, id: String, title: String)
   /// 하위 메뉴: 2×2 … 7×7
   case cubeSize
+  /// 하위 메뉴: `CubeKind.all`(일반·그림, docs/55). 고를 종류가 둘인 크기(3×3)에서만 「큐브 크기」 바로 아래에 둔다
+  case cubeKind
   case records
   case tiers
   /// 하위 메뉴: 친구와 대결 · 컴퓨터와 대결
@@ -73,6 +75,7 @@ public enum MenuEntry: Equatable, Sendable {
     case .placeSet(_, let title): title
     case .placeCase(_, _, let title): title
     case .cubeSize: "큐브 크기"
+    case .cubeKind: "큐브 종류"
     case .records: "기록 보기"
     case .tiers: "티어표"
     case .versus: "대결하기"
@@ -97,9 +100,10 @@ public enum MenuLayout {
   /// 노치·숨기기 앱에 가려지면 오른쪽 클릭이 앱을 끄고 새 판을 설치하는 유일한 길이다(2026-11-16, docs/47 15-12·15-19)
   /// `practiceAvailable`: 웹이 연습 단계를 알려 줬나(0.1.6 이하 화면이면 「공식 연습」을 두지 않는다)
   /// `placeAvailable`: 상황 놓기 묶음이 있나(없으면 「상황 놓기」를 두지 않는다)
+  /// `kindAvailable`: 지금 크기에서 큐브 종류를 고를 수 있나(그림 큐브는 3×3만, 아니면 「큐브 종류」를 두지 않는다)
   public static func main(
     forWindow: Bool, hotKeyOK: Bool, pendingUpdate: Bool, updaterAvailable: Bool,
-    practiceAvailable: Bool, placeAvailable: Bool = false
+    practiceAvailable: Bool, placeAvailable: Bool = false, kindAvailable: Bool = false
   ) -> [MenuEntry] {
     var m: [MenuEntry] = []
     if !forWindow { m += [.profile, .separator] }
@@ -109,7 +113,9 @@ public enum MenuLayout {
     m += [.scramble, .reset, .hint]
     if practiceAvailable { m.append(.practice) }
     if placeAvailable { m.append(.place) }
-    m += [.cubeSize, .separator]
+    m.append(.cubeSize)
+    if kindAvailable { m.append(.cubeKind) }
+    m.append(.separator)
     m += [.records, .tiers, .separator]
     m += [.versus, .learn, .separator]
     m += [.window, .keySettings, .shortcuts, .separator]

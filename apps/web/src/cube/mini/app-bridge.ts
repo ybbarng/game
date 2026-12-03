@@ -10,6 +10,7 @@
  */
 
 import type { KeyChord } from "../input";
+import { type CubeKind, isCubeKind } from "../picture/kind";
 
 export const BRIDGE_EVENT = "cubie";
 
@@ -26,7 +27,10 @@ export type FromApp =
   | { type: "focus"; focused: boolean }
   /** 창이 화면에 보이는가(숨기면 떠 있을 때 움직임도 쉰다) */
   | { type: "visible"; visible: boolean }
-  | { type: "scramble" }
+  /** 섞기. `seed`가 있으면 그 씨앗으로(같은 씨앗이면 Cubie 코어와 같은 섞기, 비교 그림·화면 시험) */
+  | { type: "scramble"; seed?: number }
+  /** 큐브 종류 고르기(일반·그림, 그림은 3×3에서만 쓰인다, docs/47 16-64) */
+  | { type: "kind"; kind: CubeKind }
   /** 맞춘 상태로(docs/47 16-24): 맞추던 판은 기록 없이 끝난다. 공식 연습 중이면 끝낸다 */
   | { type: "reset" }
   /** 상황 놓기(docs/47 16-24): 그 묶음(단계 id)의 상황 하나를 처음 모양으로 둔다 */
@@ -171,7 +175,14 @@ export function parseFromApp(d: unknown): FromApp | null {
         ? { type: "visible", visible: x.visible }
         : null;
     case "scramble":
-      return { type: "scramble" };
+      return typeof x.seed === "number" &&
+        Number.isInteger(x.seed) &&
+        x.seed >= 0 &&
+        x.seed < 2 ** 32
+        ? { type: "scramble", seed: x.seed }
+        : { type: "scramble" };
+    case "kind":
+      return isCubeKind(x.kind) ? { type: "kind", kind: x.kind } : null;
     case "reset":
       return { type: "reset" };
     case "place":
