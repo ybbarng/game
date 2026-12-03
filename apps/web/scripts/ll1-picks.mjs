@@ -7,11 +7,11 @@
 //
 // 고르는 차례(거꾸로·거울 무리마다, ZBLL 고르기와 같은 기준, docs/59 3-3절)
 // 1. 이어 치기(kind combo): 앞에서 배운 공식과 그 거꾸로·거울 하나나 둘을 윗면 돌리기 하나로 이어 그 경우를 푸는 것(최단 +
-//    4수 안, B·D 면 없음). 1LLL은 CFOP 학습자라 2단계 OLL·PLL, COLL에 더해 CFOP 전체 OLL·PLL도 앞에서 배운 공식이다(HQ 결정
-//    2026-12-03). 하나짜리·짧은 것 차례로 낫다.
+//    4수 안, B·D 면 없음). 1LLL은 CFOP 학습자라 2단계 OLL·PLL, COLL에 더해 CFOP 전체 OLL·PLL도 앞에서 배운 공식이고(HQ 결정
+//    2026-12-03), 1LLL 강이 ZBLL 강을 함께 쓰니 ZBLL 고른 공식 472도 앞에서 배운 공식이다. 하나짜리·짧은 것 차례로 낫다.
 // 2. 이어 치기가 없는 무리는 새 공식(kind new) 하나를 고르고 나머지는 그 거꾸로·거울(kind pair)로 친다. 새 공식 후보는
 //    ① 탐색 후보를 사람이 치는 꼴로 옮겨 적은 것 ② 앞에서 배운 공식을 짧은 수로 감싼 것이다. 덩어리로 나뉘고 되풀이가
-//    보이는 것, F2·L2 같은 반 바퀴가 적은 것을 먼저(zbll-chunks.ts `memoCost`, 앞에서 배운 공식 범위는 cfop). 최단(하한) + 4수 안.
+//    보이는 것, F2·L2 같은 반 바퀴가 적은 것을 먼저(zbll-chunks.ts `memoCost`, 앞에서 배운 공식 범위는 ll1). 최단(하한) + 4수 안.
 // 덩어리는 자료에 두지 않는다(ll1-picks.ts가 근거·공식에서 다시 나눈다, 자료 크기).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -217,7 +217,7 @@ for (const fam of families) {
         !L.keepsCenters(p.alg)
       )
         continue;
-      const cost = Ch.memoCost(p.alg, opt, Ch.chunkAlg(p.alg, "cfop"));
+      const cost = Ch.memoCost(p.alg, opt, Ch.chunkAlg(p.alg, "ll1"));
       if (
         !best ||
         cost < best.cost ||
@@ -280,7 +280,7 @@ const statsOf = (vals, fams) => {
     pair: count((v) => v.kind === "pair"),
     newFromWrap: newOnes.filter((v) => v.source === "wrap").length,
     newFromCombo: newOnes.filter((v) => v.source === "combo").length,
-    newShaped: newOnes.filter((v) => Ch.hasShape(Ch.chunkAlg(v.alg, "cfop")))
+    newShaped: newOnes.filter((v) => Ch.hasShape(Ch.chunkAlg(v.alg, "ll1")))
       .length,
     usesBD: count((v) => K.usesBD(v.alg)),
     usesWideFU: count((v) => /(^|\s)[fu]/.test(v.alg)),

@@ -39,17 +39,17 @@ interface Piece {
   where: "whole" | "front" | "back" | "middle";
 }
 /**
- * 앞에서 배운 공식의 범위: zz는 ZZ 해법 강 공식(2단계 OLL·PLL, COLL)만, cfop은 CFOP 전체 OLL·PLL까지(1LLL, HQ 결정
- * 2026-12-03 「1LLL(CFOP 학습자)에서는 전체 OLL·PLL 이어 치기를 그대로 써도 된다」)
+ * 앞에서 배운 공식의 범위: zz는 ZZ 해법 강 공식(2단계 OLL·PLL, COLL)만, ll1은 CFOP 전체 OLL·PLL과 ZBLL 강 공식까지
+ * (1LLL, HQ 결정 2026-12-03 「1LLL(CFOP 학습자)에서는 전체 OLL·PLL 이어 치기를 그대로 써도 된다」, 1LLL은 ZBLL 강을 함께 쓴다)
  */
-export type KnownScope = "zz" | "cfop";
+export type KnownScope = "zz" | "ll1";
 const pieceTables = new Map<KnownScope, Map<string, Piece>>();
 /** 앞에서 배운 공식(범위 안 공식과 그 거꾸로·거울)의 통째와 이어진 일부(세 수 이상) → 이름 */
 function pieces(scope: KnownScope): Map<string, Piece> {
   const cached = pieceTables.get(scope);
   if (cached) return cached;
   const m = new Map<string, Piece>();
-  for (const k of KNOWN_ALGS.filter((x) => scope === "cfop" || x.basic))
+  for (const k of KNOWN_ALGS.filter((x) => scope === "ll1" || x.basic))
     for (const v of VARIANTS) {
       const ref = v ? `${k.id}:${v}` : k.id;
       const t = toks(refAlg(ref));

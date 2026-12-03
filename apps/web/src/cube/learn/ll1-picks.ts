@@ -3,7 +3,7 @@
 // (묶음 일곱이 따로 쪼개져 번들에 한꺼번에 들지 않는다).
 //
 // kind
-// - combo: 앞에서 배운 공식(2단계 OLL·PLL, COLL, CFOP 전체 OLL·PLL)과 그 거꾸로·거울 하나나 둘을 윗면 돌리기 하나로 이은 것.
+// - combo: 앞에서 배운 공식(2단계 OLL·PLL, COLL, CFOP 전체 OLL·PLL, ZBLL 고른 공식)과 그 거꾸로·거울 하나나 둘을 윗면 돌리기 하나로 이은 것.
 //   `refs`가 근거(이름 풀이는 zbll-known.ts `refAlg`·`refName`). 1LLL은 CFOP 학습자라 전체 OLL·PLL도 쓴다(HQ 결정 2026-12-03).
 // - pair: 무리 안 다른 경우(`from`)의 공식을 거꾸로·거울로 친 것.
 // - new: 새로 외울 공식(엔진 탐색 후보를 사람이 치는 꼴로 옮겨 적은 것, 앞에서 배운 공식을 감싼 것 가운데 외우기 좋은 것).
@@ -66,7 +66,7 @@ export const LL1_PICK_STATS = stats;
 
 /** 덩어리: 이어 치기는 근거 차례대로, 그 밖은 앞에서 배운 공식(CFOP 범위) 조각으로 나눈다 */
 export function ll1PickChunks(p: Ll1Pick): AlgChunk[] {
-  if (p.kind !== "combo" || !p.refs) return chunkAlg(p.alg, "cfop");
+  if (p.kind !== "combo" || !p.refs) return chunkAlg(p.alg, "ll1");
   return p.refs.split(" + ").map((r) =>
     r === "U" || r === "U'" || r === "U2"
       ? { moves: r, kind: "auf", say: "윗면을 돌려요." }
