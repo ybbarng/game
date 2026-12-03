@@ -1,0 +1,36 @@
+{
+  "cases": 3422,
+  "families": 1035,
+  "exactOptFamilies": 1035,
+  "lowerBoundFamilies": 0,
+  "optAverageLowerBound": 12.65,
+  "optMax": 16,
+  "optHistogram": {
+    "6": 4,
+    "7": 4,
+    "8": 16,
+    "9": 14,
+    "10": 112,
+    "11": 352,
+    "12": 845,
+    "13": 1281,
+    "14": 716,
+    "15": 77,
+    "16": 1
+  },
+  "setReach": {
+    "RUF": 1033,
+    "RUFL": 1035,
+    "RUFD": 1025
+  },
+  "casesWithCombo": 2206,
+  "extraFamilies": 387,
+  "repSecondsTotal": 14265.2,
+  "repSecondsMax": 593.8,
+  "fullNodesTotal": 16746049599,
+  "workers": 2,
+  "tablesSeconds": 1.1,
+  "searchWallSeconds": 7173.3,
+  "extraWallSeconds": 1233.5,
+  "comboSeconds": 1.1
+}

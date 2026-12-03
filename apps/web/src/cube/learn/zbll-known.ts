@@ -1,11 +1,13 @@
 // ZBLL 공식을 「앞에서 배운 ○○ + △△」로 가르칠 때 쓰는 앞선 공식들(docs/47 16-66).
 // 이름(ref)은 공식 id에 바꿈을 붙인 꼴이다: 「coll-t1」(그대로)·「coll-t1:거꾸로」·「coll-t1:거울」·「coll-t1:거울 거꾸로」.
 // ZZ 해법으로 오는 사람이 배운 것은 2단계 OLL·PLL과 COLL이고(`basic`), 전체 OLL·PLL은 CFOP 강에서 배운다.
+// ZBLL 강 고른 공식(`zbll`)은 1LLL 고르기에서만 근거로 쓴다(이름 「zbll-t3-ua-b」).
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { COLL_PICKS } from "./coll-picks";
 import { LL_PICKS } from "./full-ll-picks";
-import { mirrorAlg } from "./ll-cases";
+import { mirrorAlg, zbllCatalog } from "./ll-cases";
 import { invertAlg } from "./notation";
+import { ZBLL_PICKS } from "./zbll-picks";
 
 export interface KnownAlg {
   id: string;
@@ -14,6 +16,8 @@ export interface KnownAlg {
   basic: boolean;
   /** 글에서 부르는 이름(「수네 모양 공식」·「COLL 「T 모양 2」 공식」) */
   name: string;
+  /** ZBLL 강 고른 공식(1LLL에서만 앞에서 배운 공식으로 쓴다) */
+  zbll?: boolean;
 }
 
 /** 2단계 공식 이름 「코너: 수네 모양」·「엣지: Ua퍼뮤(셋 돌리기)」 → 「수네 모양」·「Ua퍼뮤」 */
@@ -41,6 +45,17 @@ export const KNOWN_ALGS: KnownAlg[] = [
     alg: p.alg,
     basic: false,
     name: `CFOP 「${p.id.replace("oll-", "OLL ").replace("pll-", "PLL ")}」 공식`,
+  })),
+  // ZBLL 강 고른 공식(1LLL 강이 ZBLL 강을 함께 쓰니 1LLL에서는 앞에서 배운 공식이다, docs/59 4절). 이름은 쓸 때 경우 목록에서 읽는다
+  ...Object.entries(ZBLL_PICKS).map(([id, p]) => ({
+    id,
+    alg: p.alg,
+    basic: false,
+    zbll: true,
+    get name() {
+      const c = zbllCatalog().cases.find((x) => x.id === id);
+      return `ZBLL 「${c?.name ?? id}」 공식`;
+    },
   })),
 ];
 

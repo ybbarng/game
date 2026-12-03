@@ -1,0 +1,4635 @@
+{
+  "about": "scripts/ll1-picks.mjs가 고른 1LLL 공식(이 묶음 경우만). kind: combo(앞에서 배운 공식 이어 치기, refs가 근거, 이름 풀이는 zbll-known.ts) · pair(from 경우의 공식을 거꾸로·거울로) · new(새로 외울 공식, source: 탐색한 수 묶음(「+」는 후보 늘리기), wrap(앞에서 배운 공식을 감싼 꼴), combo(무리 일부에만 있던 이어 치기)). pre: OLL 강 쥔 모양에서 공식 앞 윗면 돌리기. len: 수(반 바퀴·두 층 돌리기 한 수, M 두 수). opt: 모든 면 돌리기 최단(탐색 예산을 넘은 무리는 null, lb가 하한)",
+  "stats": {
+    "cases": 576,
+    "families": 270,
+    "lenAverage": 14.44,
+    "lenMax": 19,
+    "optAverage": 12.4,
+    "overOptHistogram": {
+      "0": 138,
+      "1": 73,
+      "2": 116,
+      "3": 127,
+      "4": 122
+    },
+    "combo": 410,
+    "newAlgs": 80,
+    "pair": 86,
+    "newFromWrap": 0,
+    "newFromCombo": 0,
+    "newShaped": 31,
+    "usesBD": 0,
+    "usesWideFU": 6
+  },
+  "cases": {
+    "ll1-o45-skip": {
+      "kind": "combo",
+      "alg": "F R U R' U' F'",
+      "pre": "",
+      "refs": "2look-oll-line",
+      "len": 6,
+      "opt": 6
+    },
+    "ll1-o45-ua-0": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' r' U2 R U R' U r",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + oll-5",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o45-ua-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울",
+      "len": 6,
+      "opt": 6
+    },
+    "ll1-o45-ua-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L U2 L2 U' L2 U' L2 U2 L",
+      "pre": "U2",
+      "refs": "2look-oll-line + 2look-oll-22:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o45-ua-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L' U2 L2 U L2 U L2 U2 L'",
+      "pre": "U2",
+      "refs": "2look-oll-line + 2look-oll-22:거울",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-ub-0": {
+      "kind": "new",
+      "alg": "F U' R' U2 R U2 R2 U' F' R U R' U' R'",
+      "pre": "",
+      "source": "RUF",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o45-ub-u": {
+      "kind": "combo",
+      "alg": "M2 U M U2 M' U M2 L U F U' F' L'",
+      "pre": "U'",
+      "refs": "2look-pll-ua + oll-43:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-ub-ui": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F l U2 L' U' L U' l'",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + oll-5:거울",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o45-ub-u2": {
+      "kind": "new",
+      "alg": "F U R2 U2 R2 U' R U R U2 R2 U' F'",
+      "pre": "",
+      "source": "RUF",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o45-h-0": {
+      "kind": "pair",
+      "alg": "F' U L U2 L' U2 L2 U F L' U' L U L",
+      "pre": "U2",
+      "from": ["ll1-o45-ub-0", "mirror"],
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o45-z-0": {
+      "kind": "pair",
+      "alg": "F' U' L2 U2 L2 U L' U' L' U2 L2 U F",
+      "pre": "U2",
+      "from": ["ll1-o45-ub-u2", "mirror"],
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o45-z-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F R' U2 R2 U R2 U R2 U2 R'",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + 2look-oll-22:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o45-aa-0": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L F R U R' U' F'",
+      "pre": "U",
+      "refs": "coll-s3 + 2look-oll-line",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o45-aa-u": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R F' U F R U R' U' F'",
+      "pre": "U'",
+      "refs": "2look-oll-24 + U + 2look-oll-line",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-aa-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L2 F U F' U' L'",
+      "pre": "U2",
+      "refs": "coll-s3 + oll-43:거울 거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o45-aa-u2": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l U F R U R' U' F'",
+      "pre": "U'",
+      "refs": "2look-oll-24:거울 거꾸로 + U + 2look-oll-line",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-ab-0": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' L F U F' U' L'",
+      "pre": "",
+      "refs": "coll-s3:거꾸로 + oll-43:거울 거꾸로",
+      "len": 13,
+      "opt": 10
+    },
+    "ll1-o45-ab-u": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' U F R U R' U' F'",
+      "pre": "U'",
+      "refs": "2look-oll-24:거꾸로 + U + 2look-oll-line",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-ab-ui": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' U2 F R U R' U' F'",
+      "pre": "U",
+      "refs": "coll-s3:거꾸로 + U2 + 2look-oll-line",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o45-ab-u2": {
+      "kind": "new",
+      "alg": "F R F' L F R' U F' U' L'",
+      "pre": "U",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o45-e-0": {
+      "kind": "new",
+      "alg": "L U2 r2 F U' F U F2 r2 U2 L'",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o45-e-u": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L r U2 R' U' R U' r'",
+      "pre": "",
+      "refs": "2look-oll-26:거울 + oll-6",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o45-t-0": {
+      "kind": "combo",
+      "alg": "F R U R' U' R U' R' U R U R2 F' R U R U' R'",
+      "pre": "",
+      "refs": "2look-oll-line + 2look-pll-headlights:거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o45-t-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U R L U2 L' U' L U2 R' U L'",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + U + pll-ja:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-t-ui": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R U R U' R' U R U' R' F'",
+      "pre": "U2",
+      "refs": "2look-oll-24 + oll-48:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o45-t-u2": {
+      "kind": "new",
+      "alg": "R' L U L' U2 F' U F R U2 L U' L'",
+      "pre": "U'",
+      "source": "RUFL+",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o45-jb-0": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U2 R L U2 L' U' L U2 R' U L'",
+      "pre": "",
+      "refs": "2look-oll-line + U2 + pll-ja:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-jb-u": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L l U2 L' U' L U' l'",
+      "pre": "U",
+      "refs": "oll-33:거울 거꾸로 + oll-5:거울",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-jb-ui": {
+      "kind": "combo",
+      "alg": "R U' L U L' R' U2 L U2 F' L F L' U' L'",
+      "pre": "",
+      "refs": "coll-t3:거울 거꾸로 + oll-46:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-jb-u2": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R2 F' U' F U R",
+      "pre": "",
+      "refs": "coll-s3:거꾸로 + oll-43:거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o45-f-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U R' U L' U2 R U' R' U2 R L",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + U + pll-ja",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-f-u": {
+      "kind": "combo",
+      "alg": "F U R' U' R' F' R U R2 U' R' F U R U' R' F'",
+      "pre": "U2",
+      "refs": "oll-34:거꾸로 + 2look-oll-line:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-f-ui": {
+      "kind": "combo",
+      "alg": "L F' L' U' L U F U' L' U' R U R' U R U2 R'",
+      "pre": "",
+      "refs": "oll-31:거울 거꾸로 + U' + 2look-oll-26:거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o45-f-u2": {
+      "kind": "combo",
+      "alg": "R' U' R' F R F' U R U L' U R U' L U R'",
+      "pre": "U'",
+      "refs": "oll-46 + U + coll-s3:거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o45-ja-0": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' F' L' U' L U F",
+      "pre": "U",
+      "refs": "coll-s3:거꾸로 + 2look-oll-line:거울",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o45-ja-u": {
+      "kind": "combo",
+      "alg": "L F U F' U' L' R' U L' U2 R U' R' U2 R L",
+      "pre": "U",
+      "refs": "oll-43:거울 거꾸로 + pll-ja",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o45-ja-ui": {
+      "kind": "combo",
+      "alg": "R' U R U2 L' R' U R U' L2 U F U' F' L'",
+      "pre": "U",
+      "refs": "coll-t3 + oll-43:거울",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o45-ja-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U2 R' U L' U2 R U' R' U2 R L",
+      "pre": "",
+      "refs": "2look-oll-line + U2 + pll-ja",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-ra-0": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' F U2 R' F' U' F U R",
+      "pre": "U'",
+      "refs": "2look-oll-24:거울 + U2 + oll-43:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-ra-u": {
+      "kind": "new",
+      "alg": "L U2 L' U R' F' U' F U2 L U' R L'",
+      "pre": "U2",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o45-ra-ui": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' r' U2 R U R' U r",
+      "pre": "U",
+      "refs": "oll-33:거꾸로 + oll-5",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-ra-u2": {
+      "kind": "combo",
+      "alg": "L U L F' L' F U' L' U' R U' L' U R' U' L",
+      "pre": "U'",
+      "refs": "oll-46:거울 + U' + coll-s3",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o45-rb-0": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' U' L' U L U' L' U L F",
+      "pre": "",
+      "refs": "2look-oll-24:거울 + oll-48:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o45-rb-u": {
+      "kind": "new",
+      "alg": "R' U F' U F U2 F' L' U F R F' L F",
+      "pre": "",
+      "source": "all",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o45-rb-ui": {
+      "kind": "pair",
+      "alg": "L' U' L2 F' L2 U' L U F2 U2 F'",
+      "pre": "U",
+      "from": ["ll1-o45-ga-0", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o45-rb-u2": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' U2 R' F' U' F U R",
+      "pre": "U'",
+      "refs": "2look-oll-24:거꾸로 + U2 + oll-43:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-y-0": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' l' U2 L U L' U l",
+      "pre": "U2",
+      "refs": "2look-oll-26 + oll-6:거울",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o45-y-u": {
+      "kind": "new",
+      "alg": "F' R' U2 R F R2 U2 F U R' U' F' R' U2 R2",
+      "pre": "U2",
+      "source": "RUF",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o45-y-ui": {
+      "kind": "combo",
+      "alg": "l' U2 L F' L F L2 U2 l F' U' L' U L F",
+      "pre": "U",
+      "refs": "coll-l2:거울 거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o45-y-u2": {
+      "kind": "combo",
+      "alg": "L F U' R U R' L' U R U' R' L U F' U' L'",
+      "pre": "U2",
+      "refs": "zbll-l6-ua-r:거울 + oll-43:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o45-v-0": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R2 U2 r' F U R U' R' F'",
+      "pre": "U",
+      "refs": "coll-l2:거꾸로 + 2look-oll-line:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o45-v-u": {
+      "kind": "pair",
+      "alg": "R' U2 l2 F' U F' U' F2 l2 U2 R",
+      "pre": "U",
+      "from": ["ll1-o45-e-0", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o45-v-ui": {
+      "kind": "combo",
+      "alg": "l' U2 L U L' U l r U r' R U R' U' r U' r'",
+      "pre": "",
+      "refs": "oll-6:거울 + oll-16",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-v-u2": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R2 U2 r' L U F' L F L' U' L'",
+      "pre": "U",
+      "refs": "coll-l2:거꾸로 + oll-46:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-na-0": {
+      "kind": "combo",
+      "alg": "r U2 R' U' R U' r' l' U' l L' U' L U l' U l",
+      "pre": "U2",
+      "refs": "oll-6 + oll-16:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-nb-0": {
+      "kind": "combo",
+      "alg": "R' F' U L' U' L R U' L' U L R' U' F U R",
+      "pre": "",
+      "refs": "zbll-l6-ua-r + oll-43:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o45-ga-0": {
+      "kind": "new",
+      "alg": "R U R2 F R2 U R' U' F2 U2 F",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o45-ga-u": {
+      "kind": "combo",
+      "alg": "R' F R U R' U' F' U R U L' U' L U' L' U2 L",
+      "pre": "U2",
+      "refs": "oll-31:거꾸로 + U + 2look-oll-26:거울 거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o45-ga-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L U R' F' U' F U R",
+      "pre": "U",
+      "refs": "coll-s3 + U + oll-43:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o45-ga-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L' U R U' L U' R' U' R U' R'",
+      "pre": "U2",
+      "refs": "2look-oll-line + coll-h4:거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o45-gc-0": {
+      "kind": "pair",
+      "alg": "F' L' F R' F' L U' F U R",
+      "pre": "U",
+      "from": ["ll1-o45-ab-u2", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o45-gc-u": {
+      "kind": "combo",
+      "alg": "L' U R' U' R L U2 R' U2 F R' F' R U R",
+      "pre": "U2",
+      "refs": "coll-t3:거꾸로 + oll-46:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-gc-ui": {
+      "kind": "new",
+      "alg": "F U' R2 U R' U R U2 R2 U2 F' U2 F U F'",
+      "pre": "",
+      "source": "RUF+",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o45-gc-u2": {
+      "kind": "pair",
+      "alg": "L R' U' R U2 F U' F' L' U2 R' U R",
+      "pre": "U'",
+      "from": ["ll1-o45-t-u2", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o45-gd-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U L' U L U' L' U' L2 F L' U' L' U L",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + 2look-pll-headlights:거울 거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o45-gd-u": {
+      "kind": "pair",
+      "alg": "F' U L2 U' L U' L' U2 L2 U2 F U2 F' U' F",
+      "pre": "U2",
+      "from": ["ll1-o45-gc-ui", "mirror"],
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o45-gd-ui": {
+      "kind": "pair",
+      "alg": "R' U2 R U' L F U F' U2 R' U L' R",
+      "pre": "",
+      "from": ["ll1-o45-ra-u", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o45-gd-u2": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L R' F' U' F U R",
+      "pre": "U2",
+      "refs": "coll-s3 + oll-43:거꾸로",
+      "len": 13,
+      "opt": 10
+    },
+    "ll1-o45-gb-0": {
+      "kind": "combo",
+      "alg": "R U R' U F' R U2 R' U2 R' F R F' U' L' U L F",
+      "pre": "U'",
+      "refs": "coll-p5 + 2look-oll-line:거울 거꾸로",
+      "len": 18,
+      "opt": 15
+    },
+    "ll1-o45-gb-u": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l U2 R' F' U' F U R",
+      "pre": "U'",
+      "refs": "2look-oll-24:거울 거꾸로 + U2 + oll-43:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o45-gb-ui": {
+      "kind": "combo",
+      "alg": "F' U' L U L F L' U' L2 U L F' U' L' U L F",
+      "pre": "",
+      "refs": "oll-34:거울 거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o45-gb-u2": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R L U' R U2 L' U L U2 L' R'",
+      "pre": "U",
+      "refs": "oll-43:거꾸로 + pll-ja:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-skip": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F'",
+      "pre": "",
+      "refs": "oll-33",
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o33-ua-0": {
+      "kind": "combo",
+      "alg": "L U2 L' F' U L U L' U' F2 R' F' R U R U' R'",
+      "pre": "",
+      "refs": "coll-u6:거울 + oll-33:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-ua-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F r U R' U' r' F R F'",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + 2look-oll-24",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o33-ua-ui": {
+      "kind": "pair",
+      "alg": "L2 U L2 F' L F U L U' L U' L2",
+      "pre": "U",
+      "from": ["ll1-o33-nb-0", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o33-ua-u2": {
+      "kind": "combo",
+      "alg": "R U2 R' U2 L' U R U' R' L F U R U' R' F'",
+      "pre": "",
+      "refs": "coll-s4:거꾸로 + 2look-oll-line:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-ub-0": {
+      "kind": "combo",
+      "alg": "F U R U2 R' U R U2 R' U' F2 U' L' U L F",
+      "pre": "",
+      "refs": "oll-30:거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o33-ub-u": {
+      "kind": "combo",
+      "alg": "r' U r2 U' r2 U' r2 U r' L' U' L U L F' L' F",
+      "pre": "U2",
+      "refs": "oll-49:거꾸로 + oll-33:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o33-ub-ui": {
+      "kind": "new",
+      "alg": "F U' R U' R' F' U' F R U2 R' F'",
+      "pre": "U",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o33-ub-u2": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' U2 F R' F' R U R U' R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + U2 + oll-33:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o33-h-0": {
+      "kind": "combo",
+      "alg": "F U R U' R' U R U' R' F' l' U' L U l F' L' F",
+      "pre": "",
+      "refs": "oll-48:거꾸로 + 2look-oll-24:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o33-z-0": {
+      "kind": "new",
+      "alg": "R F U R' U2 R' U' R' U R2 U F' R'",
+      "pre": "",
+      "source": "RUF",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o33-z-u": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F U R U2 R2 U' R2 U' R2 U2 R",
+      "pre": "",
+      "refs": "oll-33:거울 + U + 2look-oll-22",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o33-aa-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F R U R' U R U L' U R' U' L",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + coll-h4",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-aa-u": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' l' U' L U' L' U2 l",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + oll-6:거울 거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o33-aa-ui": {
+      "kind": "combo",
+      "alg": "r' U2 L2 F' R' F R L2 U R U' R' U2 r",
+      "pre": "U2",
+      "refs": "zbll-l6-ua-b:거울 거꾸로 + oll-5:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o33-aa-u2": {
+      "kind": "pair",
+      "alg": "L' U2 L2 F' L2 U' L U F U' L' U' L",
+      "pre": "U2",
+      "from": ["ll1-o33-ja-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o33-ab-0": {
+      "kind": "new",
+      "alg": "R' F R U R2 U' R F' R' U R2",
+      "pre": "",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-ab-u": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F U F R' F' R U R U' R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + U + oll-33:거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o33-ab-ui": {
+      "kind": "combo",
+      "alg": "F U2 R F' L F R' F' L' F U2 R U R' U' F'",
+      "pre": "",
+      "refs": "zbll-u1-none + 2look-oll-line",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-ab-u2": {
+      "kind": "new",
+      "alg": "l U2 r2 F2 U' F' U F' r2 U2 l'",
+      "pre": "U'",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-e-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U2 L U' L' U2 L U F2 U R U' R' F'",
+      "pre": "U2",
+      "refs": "oll-30:거울 거꾸로 + 2look-oll-line:거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o33-e-u": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' l' U' L U l F' L' F",
+      "pre": "",
+      "refs": "2look-oll-line + 2look-oll-24:거울",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o33-t-0": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' r' U2 R U R' U r",
+      "pre": "U",
+      "refs": "2look-oll-26 + oll-5",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o33-t-u": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R F U R U2 R' U' R U2 R' U' F'",
+      "pre": "U'",
+      "refs": "oll-43 + oll-30",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o33-t-ui": {
+      "kind": "pair",
+      "alg": "R U R' F' L' U' L2 F L' U' L' U L",
+      "pre": "",
+      "from": ["ll1-o33-ja-u2", "mirror"],
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o33-t-u2": {
+      "kind": "combo",
+      "alg": "L F U F' U L' U' L U' L2 U2 L U L' U L",
+      "pre": "U",
+      "refs": "oll-43:거울 거꾸로 + coll-u1:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-jb-0": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L l U2 L' U' L U' l'",
+      "pre": "U",
+      "refs": "2look-oll-26:거울 + oll-5:거울",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o33-jb-u": {
+      "kind": "combo",
+      "alg": "F U R' U' R' F' R U R2 U R2 F R F' R U2 R'",
+      "pre": "U",
+      "refs": "oll-34:거꾸로 + oll-35",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-jb-ui": {
+      "kind": "new",
+      "alg": "L' U2 L U F U' R U2 R' U' F'",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-jb-u2": {
+      "kind": "pair",
+      "alg": "L F' L' U' L2 U L' F L U' L2",
+      "pre": "U2",
+      "from": ["ll1-o33-ab-0", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-f-0": {
+      "kind": "pair",
+      "alg": "r' U2 L2 F2 U F U' F L2 U2 r",
+      "pre": "U'",
+      "from": ["ll1-o33-gd-0", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-f-u": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l L F' L' U' L F L' F' U F",
+      "pre": "U2",
+      "refs": "oll-6:거울 거꾸로 + oll-14:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-f-ui": {
+      "kind": "pair",
+      "alg": "R L' F' U L U2 L U L2 U' L2 F L U R'",
+      "pre": "",
+      "from": ["ll1-o33-gb-ui", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-f-u2": {
+      "kind": "combo",
+      "alg": "L' U R U' L U2 R2 U' R' F R U R U' F'",
+      "pre": "U",
+      "refs": "coll-s3:거꾸로 + oll-34",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-ja-0": {
+      "kind": "new",
+      "alg": "R U2 R2 F R2 U R' U' F' U R U R'",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o33-ja-u": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R r U2 R' U' R U R' U' R U' r'",
+      "pre": "U",
+      "refs": "oll-43 + oll-54:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-ja-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' L' U2 L F' L F L2 U2 L",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + oll-35:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-ja-u2": {
+      "kind": "new",
+      "alg": "L' U' L F R U R2 F' R U R U' R'",
+      "pre": "U2",
+      "source": "RUFL+",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o33-ra-0": {
+      "kind": "pair",
+      "alg": "r' U2 l2 F2 U F U' F l2 U2 r",
+      "pre": "U'",
+      "from": ["ll1-o33-ab-u2", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-ra-u": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' R U R' U R U L' U R' U' L",
+      "pre": "U2",
+      "refs": "2look-oll-line + coll-h4",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-ra-ui": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R2 U' L U L' R' U2 L U L'",
+      "pre": "U",
+      "refs": "oll-43:거꾸로 + coll-t3:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-ra-u2": {
+      "kind": "combo",
+      "alg": "R' F' U' F U' R U R' U R2 U2 R' U' R U' R'",
+      "pre": "U",
+      "refs": "oll-43:거꾸로 + coll-u1:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-rb-0": {
+      "kind": "combo",
+      "alg": "L U F U' F' L' F' U' L' U2 L U L' U2 L U F",
+      "pre": "U'",
+      "refs": "oll-43:거울 + oll-30:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o33-rb-u": {
+      "kind": "combo",
+      "alg": "L F U F' U' L2 U2 L U L' U' L U L' U L",
+      "pre": "U'",
+      "refs": "oll-43:거울 거꾸로 + 2look-oll-21:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-rb-ui": {
+      "kind": "pair",
+      "alg": "R2 U2 R F U R U' F' U2 R2 F' R' U2 R F",
+      "pre": "",
+      "from": ["ll1-o45-y-u", "inverse"],
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o33-rb-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L' U' L U' L' U' R U' L U R'",
+      "pre": "U2",
+      "refs": "2look-oll-line + coll-h4:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-y-0": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F",
+      "pre": "U2",
+      "refs": "oll-33:거울",
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o33-y-u": {
+      "kind": "combo",
+      "alg": "l U' l2 U l2 U l2 U' l R U R' U' R' F R F'",
+      "pre": "",
+      "refs": "oll-49:거울 거꾸로 + oll-33",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o33-y-ui": {
+      "kind": "combo",
+      "alg": "R' U2 R F U' R' U' R U F2 L F L' U' L' U L",
+      "pre": "U2",
+      "refs": "coll-u6 + oll-33:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-y-u2": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' U R' U2 R2 U R2 U R2 U2 R'",
+      "pre": "U2",
+      "refs": "oll-33 + U + 2look-oll-22:거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o33-v-0": {
+      "kind": "pair",
+      "alg": "F' U L' U L F U F' L' U2 L F",
+      "pre": "U",
+      "from": ["ll1-o33-ub-ui", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o33-v-u": {
+      "kind": "combo",
+      "alg": "F' U' L' U L U' L' U L F r U R' U' r' F R F'",
+      "pre": "U2",
+      "refs": "oll-48:거울 거꾸로 + 2look-oll-24",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o33-v-ui": {
+      "kind": "pair",
+      "alg": "L' F' U' L U2 L U L U' L2 U' F L",
+      "pre": "U2",
+      "from": ["ll1-o33-z-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o33-v-u2": {
+      "kind": "combo",
+      "alg": "L' U2 L U2 R U' L' U L R' F' U' L' U L F",
+      "pre": "U2",
+      "refs": "coll-s4:거울 거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-na-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F U2 F' L F L' U' L' U L",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + U2 + oll-33:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o33-nb-0": {
+      "kind": "new",
+      "alg": "R2 U' R2 F R' F' U' R' U R' U R2",
+      "pre": "U",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o33-ga-0": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' l' U' l U' L' U L l' U l",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + oll-16:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-ga-u": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r' R' F R U R' F' R F U' F'",
+      "pre": "",
+      "refs": "oll-6:거꾸로 + oll-14",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-ga-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' U' F' L F L' U' L' U L",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + U' + oll-33:거울 거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o33-ga-u2": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R2 U2 R' U' R U R' U' R U' R'",
+      "pre": "U'",
+      "refs": "oll-43:거꾸로 + 2look-oll-21",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-gc-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L r U R' U R U2 r'",
+      "pre": "U2",
+      "refs": "2look-oll-26:거울 거꾸로 + oll-6:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o33-gc-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F L' U' L U' L' U' R U' L U R'",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + coll-h4:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o33-gc-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L F L' U2 L' U2 L F' U L' U L",
+      "pre": "U2",
+      "refs": "2look-oll-line + coll-p5:거울 거꾸로",
+      "len": 18,
+      "opt": 15
+    },
+    "ll1-o33-gc-u2": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U2 L2 U L F' L' U' L' U F",
+      "pre": "U",
+      "refs": "coll-s3 + oll-34:거울",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-gd-0": {
+      "kind": "new",
+      "alg": "l U2 R2 F2 U' F' U F' R2 U2 l'",
+      "pre": "U'",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-gd-u": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R' U' R2 U F R2 U R2 U' F' R2 U R2",
+      "pre": "U'",
+      "refs": "oll-43:거꾸로 + zbll-h4-z-r:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o33-gd-ui": {
+      "kind": "pair",
+      "alg": "R U2 R' U' F' U L' U2 L U F",
+      "pre": "U",
+      "from": ["ll1-o33-jb-ui", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o33-gd-u2": {
+      "kind": "combo",
+      "alg": "l U2 R2 F L F' L' R2 U' L' U L U2 l'",
+      "pre": "",
+      "refs": "zbll-l6-ua-b:거꾸로 + oll-5:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o33-gb-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F R U2 R' F R' F' R2 U2 R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + oll-35:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-gb-u": {
+      "kind": "combo",
+      "alg": "F' U2 L' F R' F' L F R F' U2 L' U' L U F",
+      "pre": "U2",
+      "refs": "zbll-u1-none:거울 + 2look-oll-line:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o33-gb-ui": {
+      "kind": "new",
+      "alg": "L' R F U' R' U2 R' U' R2 U R2 F' R' U' L",
+      "pre": "U2",
+      "source": "RUFL+",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o33-gb-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L' U' L U' L' U L U' L' U2 L",
+      "pre": "U2",
+      "refs": "2look-oll-line + 2look-oll-21:거울 거꾸로",
+      "len": 17,
+      "opt": 15
+    },
+    "ll1-o6-skip": {
+      "kind": "combo",
+      "alg": "r U2 R' U' R U' r'",
+      "pre": "",
+      "refs": "oll-6",
+      "len": 7,
+      "opt": 7
+    },
+    "ll1-o6-ua-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F L F U F' U' L'",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + oll-43:거울 거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o6-ua-u": {
+      "kind": "new",
+      "alg": "R U R2 F R F2 U F",
+      "pre": "U2",
+      "source": "all",
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o6-ua-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F R' F' U' F U R",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + oll-43:거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o6-ua-u2": {
+      "kind": "combo",
+      "alg": "L U F U2 R U R' L' U R U' R' L F' L'",
+      "pre": "",
+      "refs": "oll-43:거울 + zbll-l6-ua-r:거울",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o6-ub-0": {
+      "kind": "combo",
+      "alg": "L U F U' F' U F' L F L' U' L'",
+      "pre": "U'",
+      "refs": "oll-43:거울 + oll-46:거울 거꾸로",
+      "len": 12,
+      "opt": 10
+    },
+    "ll1-o6-ub-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L2 F' L' F L' U L F2 U R U' R' F'",
+      "pre": "U2",
+      "refs": "zbll-l6-ub-r:거울 거꾸로 + 2look-oll-line:거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-ub-ui": {
+      "kind": "new",
+      "alg": "L' U' L U' F U' F' U2 F R U R' F'",
+      "pre": "U",
+      "source": "RUFL",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o6-ub-u2": {
+      "kind": "combo",
+      "alg": "R U R' U' M' U R U R' U' R U' r'",
+      "pre": "",
+      "refs": "oll-28:거꾸로 + oll-6",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-h-0": {
+      "kind": "combo",
+      "alg": "r' U r2 U' r2 U' r2 U r2 U2 R U R' U r",
+      "pre": "",
+      "refs": "oll-49:거꾸로 + oll-5",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o6-z-0": {
+      "kind": "combo",
+      "alg": "M' U' L U2 L' U' L U' L' M",
+      "pre": "U'",
+      "refs": "oll-12:거울 거꾸로",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o6-z-u": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L U F U' F' L'",
+      "pre": "",
+      "refs": "2look-oll-line + oll-43:거울",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o6-aa-0": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U2 F' U' F L F' L' U L F L'",
+      "pre": "U2",
+      "refs": "2look-oll-line + U2 + oll-14:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-aa-u": {
+      "kind": "new",
+      "alg": "r2 F2 R F R' F r2 F U2 F'",
+      "pre": "U2",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o6-aa-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L r' U2 R U R' U r",
+      "pre": "U2",
+      "refs": "coll-s3 + oll-5",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-aa-u2": {
+      "kind": "pair",
+      "alg": "F' U2 F l2 F L' F L F2 l2",
+      "pre": "U2",
+      "from": ["ll1-o6-aa-u", "inverse-mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o6-ab-0": {
+      "kind": "new",
+      "alg": "R' U2 R U2 L F U2 R' U2 R U2 F' L'",
+      "pre": "U2",
+      "source": "RUFL",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o6-ab-u": {
+      "kind": "new",
+      "alg": "L F2 U R' F' R F R U' R' F2 L'",
+      "pre": "",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o6-ab-ui": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l U l U2 L' U' L U' l'",
+      "pre": "U",
+      "refs": "2look-oll-24:거울 거꾸로 + U + oll-5:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-ab-u2": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R F' U l' U' L U' L' U2 l",
+      "pre": "U'",
+      "refs": "2look-oll-24 + U + oll-6:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o6-e-0": {
+      "kind": "combo",
+      "alg": "r' U' R U' R' U2 r R U2 R' F R' F' R2 U2 R'",
+      "pre": "U",
+      "refs": "oll-5:거꾸로 + oll-35:거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o6-e-u": {
+      "kind": "combo",
+      "alg": "R U2 R2 U' R2 U' R2 U2 F' U' F U R",
+      "pre": "U2",
+      "refs": "2look-oll-22 + oll-43:거꾸로",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o6-t-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U2 L U L' U' L U' L' U L F",
+      "pre": "U'",
+      "refs": "oll-30:거울 + oll-48:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-t-u": {
+      "kind": "new",
+      "alg": "R F' r2 F' L F' L' F r2 F R'",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o6-t-ui": {
+      "kind": "new",
+      "alg": "R U' R2 U R U2 R2 F R F' R' U R' U' R2",
+      "pre": "U",
+      "source": "RUF+",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-t-u2": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U L' U' L U L F' L' F",
+      "pre": "U2",
+      "refs": "2look-oll-26:거울 거꾸로 + U + oll-33:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-jb-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U' R U R' U' R' F R F'",
+      "pre": "U2",
+      "refs": "2look-oll-26:거울 거꾸로 + U' + oll-33",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-jb-u": {
+      "kind": "combo",
+      "alg": "F R U' R' U R U2 R' U' F'",
+      "pre": "",
+      "refs": "2look-oll-line + oll-30:거꾸로",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o6-jb-ui": {
+      "kind": "new",
+      "alg": "F L' U2 L U L' U2 R U' R' L F'",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o6-jb-u2": {
+      "kind": "new",
+      "alg": "F' U r2 U' r F' r' U r2 U' F",
+      "pre": "",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o6-f-0": {
+      "kind": "pair",
+      "alg": "L' F l2 F R' F' R F' l2 F' L",
+      "pre": "",
+      "from": ["ll1-o6-t-u", "inverse-mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o6-f-u": {
+      "kind": "new",
+      "alg": "F R2 F' U R' U' R2 U R' U' R' F R2 F'",
+      "pre": "U'",
+      "source": "RUF",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-f-ui": {
+      "kind": "new",
+      "alg": "L F R F' L' U R U2 F R' F' U' R' U' R'",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-f-u2": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L r' U2 L2 R' F' R F L2 U2 r",
+      "pre": "",
+      "refs": "oll-33:거울 거꾸로 + zbll-l6-ua-b:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o6-ja-0": {
+      "kind": "combo",
+      "alg": "L F U F' U' L' R' F R U R' U' F' U R",
+      "pre": "U2",
+      "refs": "oll-43:거울 거꾸로 + oll-31:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-ja-u": {
+      "kind": "combo",
+      "alg": "F' U2 L' F R' F' L F R F' U L' U L F",
+      "pre": "",
+      "refs": "zbll-u1-none:거울 + 2look-oll-line:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-ja-ui": {
+      "kind": "combo",
+      "alg": "L U F U' F' L' F R' F' r U R U' r'",
+      "pre": "",
+      "refs": "oll-43:거울 + 2look-oll-24:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o6-ja-u2": {
+      "kind": "combo",
+      "alg": "l U2 L' U' L U' l' R' U L' U2 R U' R' U2 R L",
+      "pre": "U2",
+      "refs": "oll-5:거울 + pll-ja",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-ra-0": {
+      "kind": "combo",
+      "alg": "L' U R U' L U' R' U' R U R' F R' F' R2 U2 R'",
+      "pre": "",
+      "refs": "coll-h4:거꾸로 + oll-35:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-ra-u": {
+      "kind": "new",
+      "alg": "L F R U' R' U R F' L' F R' F'",
+      "pre": "U'",
+      "source": "RUFL",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o6-ra-ui": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' L U F U' F' L'",
+      "pre": "U'",
+      "refs": "coll-s3:거꾸로 + oll-43:거울",
+      "len": 13,
+      "opt": 10
+    },
+    "ll1-o6-ra-u2": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l F' U' L U L F L' U' L2 U L",
+      "pre": "U'",
+      "refs": "oll-6:거울 거꾸로 + oll-34:거울 거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o6-rb-0": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F R' F' U' F U R",
+      "pre": "U2",
+      "refs": "oll-33:거울 + oll-43:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-rb-u": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' U' l' U' L U l F' L' F",
+      "pre": "U'",
+      "refs": "oll-33:거꾸로 + U' + 2look-oll-24:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-rb-ui": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' L U L F' L' F U' L'",
+      "pre": "U",
+      "refs": "oll-33 + oll-46:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-rb-u2": {
+      "kind": "pair",
+      "alg": "l L2 U L U F U2 F' U2 l' U2 L",
+      "pre": "U",
+      "from": ["ll1-o5-ra-u", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o6-y-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U R' F' U' F U R",
+      "pre": "",
+      "refs": "2look-oll-26:거울 거꾸로 + U + oll-43:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o6-y-u": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' L U F U' F' L'",
+      "pre": "U'",
+      "refs": "2look-oll-26 + oll-43:거울",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o6-y-ui": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' F R' F' R U R U' R'",
+      "pre": "U2",
+      "refs": "coll-s3:거꾸로 + oll-33:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o6-y-u2": {
+      "kind": "pair",
+      "alg": "L' F l2 L' U' F' U F L F' l2 F' L",
+      "pre": "",
+      "from": ["ll1-o5-y-ui", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o6-v-0": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' U' L U F' L F L' U' L'",
+      "pre": "U'",
+      "refs": "2look-oll-26 + U' + oll-46:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o6-v-u": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R U' R U' r'",
+      "pre": "U'",
+      "refs": "oll-11:거꾸로",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o6-v-ui": {
+      "kind": "combo",
+      "alg": "l' U2 L2 F' L' F L' U2 l2 U2 L' U' L U' l'",
+      "pre": "U",
+      "refs": "coll-l2:거울 + oll-5:거울",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o6-v-u2": {
+      "kind": "combo",
+      "alg": "f' L' U' L U L' U' L U f L F U F' U' L'",
+      "pre": "",
+      "refs": "oll-51:거울 + oll-43:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o6-na-0": {
+      "kind": "new",
+      "alg": "F U R U' R2 U' R2 U' R2 U R F' R' U R",
+      "pre": "",
+      "source": "RUF",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o6-nb-0": {
+      "kind": "combo",
+      "alg": "l F' l2 F' L U2 L' F l2 F U2 L' U' L U' l'",
+      "pre": "U2",
+      "refs": "zbll-t4-none:거울 + oll-5:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o6-ga-0": {
+      "kind": "combo",
+      "alg": "R U2 R' U2 L' U R U' R' L2 U F U' F' L'",
+      "pre": "U'",
+      "refs": "coll-s4:거꾸로 + oll-43:거울",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o6-ga-u": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l F' L F L' U' L' U L",
+      "pre": "U'",
+      "refs": "oll-6:거울 거꾸로 + oll-33:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o6-ga-ui": {
+      "kind": "new",
+      "alg": "R F' R' U L' U2 R' U L U' R2 F R'",
+      "pre": "",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o6-ga-u2": {
+      "kind": "pair",
+      "alg": "F' L F L2 F' L' U' F' L' F U L F U L",
+      "pre": "",
+      "from": ["ll1-o5-gc-u2", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-gc-0": {
+      "kind": "new",
+      "alg": "L U F L U' R U L' U2 R' U F' L'",
+      "pre": "U'",
+      "source": "RUFL+",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o6-gc-u": {
+      "kind": "combo",
+      "alg": "L' U' L2 U L F' L' U' L2 U L2 F L' U' L' U L",
+      "pre": "",
+      "refs": "oll-34:거울 + oll-9:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-gc-ui": {
+      "kind": "pair",
+      "alg": "l L2 U L U' l2 U2 F' L2 F U2 l U2 L",
+      "pre": "U",
+      "from": ["ll1-o5-ga-u", "mirror"],
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o6-gc-u2": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L U l' U2 L2 F' L' F L' U2 l",
+      "pre": "",
+      "refs": "oll-33:거울 거꾸로 + U + coll-l2:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o6-gd-0": {
+      "kind": "new",
+      "alg": "F' U' R' F U L F L' U F' U' R U' F",
+      "pre": "",
+      "source": "all",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o6-gd-u": {
+      "kind": "combo",
+      "alg": "f U R U' R' U R U' R' f' R U' L' U R' U' L",
+      "pre": "U",
+      "refs": "oll-51:거꾸로 + coll-s3",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-gd-ui": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' r' F r2 F R' U2 R F' r2 F' r",
+      "pre": "U'",
+      "refs": "oll-33:거꾸로 + zbll-t4-none",
+      "len": 19,
+      "opt": 15
+    },
+    "ll1-o6-gd-u2": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U' R U' L U R2 F' U' F U R",
+      "pre": "",
+      "refs": "coll-h4:거울 + oll-43:거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o6-gb-0": {
+      "kind": "combo",
+      "alg": "L U F U' F' L' F R' F' R U2 F R' F' R2 U2 R'",
+      "pre": "U2",
+      "refs": "oll-43:거울 + oll-1:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-gb-u": {
+      "kind": "combo",
+      "alg": "L' U2 L U2 R U' L' U L R' r' U2 R U R' U r",
+      "pre": "U2",
+      "refs": "coll-s4:거울 거꾸로 + oll-5",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o6-gb-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F2 U' F L F' L' U L F L'",
+      "pre": "",
+      "refs": "2look-oll-line:거꾸로 + oll-14:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o6-gb-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U L' U R' U' L2 U F U' F' L'",
+      "pre": "U2",
+      "refs": "coll-h4 + oll-43:거울",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o5-skip": {
+      "kind": "combo",
+      "alg": "l' U2 L U L' U l",
+      "pre": "U2",
+      "refs": "oll-6:거울",
+      "len": 7,
+      "opt": 7
+    },
+    "ll1-o5-ua-0": {
+      "kind": "combo",
+      "alg": "L' U' L U M' U' L' U' L U L' U l",
+      "pre": "U2",
+      "refs": "oll-28:거울 거꾸로 + oll-6:거울",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-ua-u": {
+      "kind": "combo",
+      "alg": "F R U R2 F R F' R U' R' F2 U' L' U L F",
+      "pre": "",
+      "refs": "zbll-l6-ub-r:거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o5-ua-ui": {
+      "kind": "pair",
+      "alg": "R U R' U F' U F U2 F' L' U' L F",
+      "pre": "U",
+      "from": ["ll1-o6-ub-ui", "mirror"],
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o5-ua-u2": {
+      "kind": "combo",
+      "alg": "R' U' F' U F U' F R' F' R U R",
+      "pre": "U'",
+      "refs": "oll-43 + oll-46:거꾸로",
+      "len": 12,
+      "opt": 10
+    },
+    "ll1-o5-ub-0": {
+      "kind": "combo",
+      "alg": "R' U' F' U2 L' U' L R U' L' U L R' F R",
+      "pre": "U2",
+      "refs": "oll-43 + zbll-l6-ua-r",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o5-ub-u": {
+      "kind": "pair",
+      "alg": "F' U' F2 R' F' R2 U' R'",
+      "pre": "U'",
+      "from": ["ll1-o6-ua-u", "inverse"],
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o5-ub-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L F U F' U' L'",
+      "pre": "",
+      "refs": "2look-oll-line + oll-43:거울 거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o5-ub-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' R' F' U' F U R",
+      "pre": "",
+      "refs": "2look-oll-line + oll-43:거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o5-h-0": {
+      "kind": "combo",
+      "alg": "r U' r2 U r2 U r2 U' r2 U2 R' U' R U' r'",
+      "pre": "",
+      "refs": "oll-49 + oll-6",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o5-z-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F R' U' F' U F R",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + oll-43",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o5-z-u": {
+      "kind": "combo",
+      "alg": "M' U R' U2 R U R' U R M",
+      "pre": "U'",
+      "refs": "oll-12:거꾸로",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o5-aa-0": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' U l' U2 L U L' U l",
+      "pre": "U",
+      "refs": "2look-oll-24:거꾸로 + U + oll-6:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o5-aa-u": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' F U l U L' U L U2 l'",
+      "pre": "U'",
+      "refs": "2look-oll-24:거울 + U + oll-5:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o5-aa-ui": {
+      "kind": "pair",
+      "alg": "L U2 L' U2 R' F' U2 L U2 L' U2 F R",
+      "pre": "",
+      "from": ["ll1-o6-ab-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o5-aa-u2": {
+      "kind": "pair",
+      "alg": "R' F2 U' L F L' F' L' U L F2 R",
+      "pre": "U2",
+      "from": ["ll1-o6-ab-u", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o5-ab-0": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' l U2 L' U' L U' l'",
+      "pre": "",
+      "refs": "coll-s3:거꾸로 + oll-5:거울",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-ab-u": {
+      "kind": "pair",
+      "alg": "F U2 F' r2 F' R F' R' F2 r2",
+      "pre": "",
+      "from": ["ll1-o6-aa-u", "inverse"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o5-ab-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U2 F U F' R' F R U' R' F' R",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + U2 + oll-14:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-ab-u2": {
+      "kind": "pair",
+      "alg": "l2 F2 L' F' L F' l2 F' U2 F",
+      "pre": "",
+      "from": ["ll1-o6-aa-u", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o5-e-0": {
+      "kind": "combo",
+      "alg": "l U L' U L U2 l' L' U2 L F' L F L2 U2 L",
+      "pre": "U",
+      "refs": "oll-5:거울 거꾸로 + oll-35:거울 거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o5-e-u": {
+      "kind": "combo",
+      "alg": "L' U2 L2 U L2 U L2 U2 F U F' U' L'",
+      "pre": "",
+      "refs": "2look-oll-22:거울 + oll-43:거울 거꾸로",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o5-t-0": {
+      "kind": "combo",
+      "alg": "F U R U2 R' U' R U R' U R U' R' F'",
+      "pre": "U'",
+      "refs": "oll-30 + oll-48:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-t-u": {
+      "kind": "pair",
+      "alg": "L' U L2 U' L' U2 L2 F' L' F L U' L U L2",
+      "pre": "U",
+      "from": ["ll1-o6-t-ui", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-t-ui": {
+      "kind": "pair",
+      "alg": "L' F l2 F R' F R F' l2 F' L",
+      "pre": "U",
+      "from": ["ll1-o6-t-u", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o5-t-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U' R U R' U' R' F R F'",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + U' + oll-33",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o5-jb-0": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R F' L F l' U' L' U l",
+      "pre": "U2",
+      "refs": "oll-43 + 2look-oll-24:거울 거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o5-jb-u": {
+      "kind": "combo",
+      "alg": "r' U2 R U R' U r L U' R U2 L' U L U2 L' R'",
+      "pre": "",
+      "refs": "oll-5 + pll-ja:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-jb-ui": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R L F' L' U' L U F U' L'",
+      "pre": "",
+      "refs": "oll-43:거꾸로 + oll-31:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-jb-u2": {
+      "kind": "combo",
+      "alg": "F U2 R F' L F R' F' L' F U' R U' R' F'",
+      "pre": "U2",
+      "refs": "zbll-u1-none + 2look-oll-line:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-f-0": {
+      "kind": "pair",
+      "alg": "R F' r2 F' L F L' F r2 F R'",
+      "pre": "U2",
+      "from": ["ll1-o6-t-u", "inverse"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o5-f-u": {
+      "kind": "pair",
+      "alg": "R' F' L' F R U' L' U2 F' L F U L U L",
+      "pre": "U2",
+      "from": ["ll1-o6-f-ui", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-f-ui": {
+      "kind": "pair",
+      "alg": "F' L2 F U' L U L2 U' L U L F' L2 F",
+      "pre": "U'",
+      "from": ["ll1-o6-f-u", "mirror"],
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-f-u2": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' l U2 R2 L F L' F' R2 U2 l'",
+      "pre": "U2",
+      "refs": "oll-33:거꾸로 + zbll-l6-ua-b",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o5-ja-0": {
+      "kind": "pair",
+      "alg": "F' R U2 R' U' R U2 L' U L R' F",
+      "pre": "U2",
+      "from": ["ll1-o6-jb-ui", "mirror"],
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o5-ja-u": {
+      "kind": "pair",
+      "alg": "F' U r2 U' r F r' U r2 U' F",
+      "pre": "U2",
+      "from": ["ll1-o6-jb-u2", "inverse"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o5-ja-ui": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U L' U' L U L F' L' F",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + U + oll-33:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o5-ja-u2": {
+      "kind": "combo",
+      "alg": "F' L' U L U' L' U2 L U F",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + oll-30:거울 거꾸로",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o5-ra-0": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F R' U' R' F R F' U R",
+      "pre": "U",
+      "refs": "oll-33:거울 + oll-46",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o5-ra-u": {
+      "kind": "new",
+      "alg": "r' R2 U' R' U' F' U2 F U2 r U2 R'",
+      "pre": "U",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o5-ra-ui": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' L F U F' U' L'",
+      "pre": "",
+      "refs": "oll-33 + oll-43:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-ra-u2": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L U r U R' U' r' F R F'",
+      "pre": "U'",
+      "refs": "oll-33:거울 거꾸로 + U + 2look-oll-24",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-rb-0": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L R' U' F' U F R",
+      "pre": "U'",
+      "refs": "coll-s3 + oll-43",
+      "len": 13,
+      "opt": 10
+    },
+    "ll1-o5-rb-u": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r' F U R' U' R' F' R U R2 U' R'",
+      "pre": "U'",
+      "refs": "oll-6:거꾸로 + oll-34:거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o5-rb-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U L U L' U' L F' L F L2 U2 L",
+      "pre": "U2",
+      "refs": "coll-h4:거울 거꾸로 + oll-35:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-rb-u2": {
+      "kind": "pair",
+      "alg": "R' F' L' U L U' L' F R F' L F",
+      "pre": "U'",
+      "from": ["ll1-o6-ra-u", "mirror"],
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o5-y-0": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L R' U' F' U F R",
+      "pre": "U'",
+      "refs": "2look-oll-26:거울 + oll-43",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o5-y-u": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U2 F R U R' U' F'",
+      "pre": "U2",
+      "refs": "2look-oll-26:거꾸로 + U2 + 2look-oll-line",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o5-y-ui": {
+      "kind": "new",
+      "alg": "R F' r2 R U F U' F' R' F r2 F R'",
+      "pre": "U2",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o5-y-u2": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L F' L F L' U' L' U L",
+      "pre": "",
+      "refs": "coll-s3 + oll-33:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o5-v-0": {
+      "kind": "combo",
+      "alg": "r U2 R2 F R F' R U2 r2 U2 R U R' U r",
+      "pre": "U",
+      "refs": "coll-l2 + oll-5",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o5-v-u": {
+      "kind": "combo",
+      "alg": "f R U R' U' R U R' U' f' R' F' U' F U R",
+      "pre": "U2",
+      "refs": "oll-51 + oll-43:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o5-v-ui": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L U R' U' F R' F' R U R",
+      "pre": "U'",
+      "refs": "2look-oll-26:거울 + U + oll-46:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o5-v-u2": {
+      "kind": "combo",
+      "alg": "l' U2 L F' L F L' U L' U l",
+      "pre": "U'",
+      "refs": "oll-11:거울 거꾸로",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o5-na-0": {
+      "kind": "combo",
+      "alg": "r' F r2 F R' U2 R F' r2 F' U2 R U R' U r",
+      "pre": "",
+      "refs": "zbll-t4-none + oll-5",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o5-nb-0": {
+      "kind": "pair",
+      "alg": "R' U' R F R' U' R2 U R2 U R2 U R' U' F'",
+      "pre": "",
+      "from": ["ll1-o6-na-0", "inverse"],
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o5-ga-0": {
+      "kind": "pair",
+      "alg": "R' U' F' R' U L' U' R U2 L U' F R",
+      "pre": "U'",
+      "from": ["ll1-o6-gc-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o5-ga-u": {
+      "kind": "new",
+      "alg": "r' R2 U' R' U r2 U2 F R2 F' U2 r' U2 R'",
+      "pre": "U",
+      "source": "all",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o5-ga-ui": {
+      "kind": "combo",
+      "alg": "R U R2 U' R' F R U R2 U' R2 F' R U R U' R'",
+      "pre": "U2",
+      "refs": "oll-34 + oll-9:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-ga-u2": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' U2 r U2 R' F R' F' R2 U2 r'",
+      "pre": "U2",
+      "refs": "oll-33:거꾸로 + U2 + coll-l2:거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o5-gc-0": {
+      "kind": "combo",
+      "alg": "L' U2 L U2 R U' L' U L R2 U' F' U F R",
+      "pre": "U'",
+      "refs": "coll-s4:거울 거꾸로 + oll-43",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o5-gc-u": {
+      "kind": "pair",
+      "alg": "R F' R2 U L' U' R U2 L U' R F R'",
+      "pre": "U2",
+      "from": ["ll1-o6-ga-ui", "inverse"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o5-gc-ui": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r' F R' F' R U R U' R'",
+      "pre": "U'",
+      "refs": "oll-6:거꾸로 + oll-33:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o5-gc-u2": {
+      "kind": "new",
+      "alg": "F R' F' R2 F R U F R F' U' R' F' U' R'",
+      "pre": "U2",
+      "source": "RUFL+",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-gd-0": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R F' L F L' U2 F' L F L2 U2 L",
+      "pre": "",
+      "refs": "oll-43 + oll-1:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-gd-u": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F2 U F' R' F R U' R' F' R",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 거꾸로 + oll-14:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o5-gd-ui": {
+      "kind": "combo",
+      "alg": "R U2 R' U2 L' U R U' R' L l U2 L' U' L U' l'",
+      "pre": "",
+      "refs": "coll-s4:거꾸로 + oll-5:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-gd-u2": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U' R U' L U R2 U' F' U F R",
+      "pre": "",
+      "refs": "coll-h4:거울 + oll-43",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o5-gb-0": {
+      "kind": "pair",
+      "alg": "F U L F' U' R' F' R U' F U L' U F'",
+      "pre": "U2",
+      "from": ["ll1-o6-gd-0", "mirror"],
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o5-gb-u": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L l F' l2 F' L U2 L' F l2 F l'",
+      "pre": "U'",
+      "refs": "oll-33:거울 거꾸로 + zbll-t4-none:거울",
+      "len": 19,
+      "opt": 15
+    },
+    "ll1-o5-gb-ui": {
+      "kind": "combo",
+      "alg": "f' U' L' U L U' L' U L f L' U R U' L U R'",
+      "pre": "U",
+      "refs": "oll-51:거울 거꾸로 + coll-s3:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o5-gb-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U L' U R' U' L2 F U F' U' L'",
+      "pre": "U2",
+      "refs": "coll-h4 + oll-43:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-skip": {
+      "kind": "combo",
+      "alg": "R U R2 U' R' F R U R U' F'",
+      "pre": "",
+      "refs": "oll-34",
+      "len": 11,
+      "opt": 10
+    },
+    "ll1-o34-ua-0": {
+      "kind": "new",
+      "alg": "F R U R' U R' F' U' F U R2 U2 R' F'",
+      "pre": "U'",
+      "source": "RUF",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o34-ua-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U L F l' U' L' U l",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + 2look-oll-24:거울 거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-ua-ui": {
+      "kind": "new",
+      "alg": "R U2 F R2 U' R2 F' U F R2 U F' U2 R'",
+      "pre": "U",
+      "source": "RUF",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o34-ua-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' F' L F L' U' L' U L",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + oll-33:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o34-ub-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L U' L' U L F R U' L' U R' U' L",
+      "pre": "U2",
+      "refs": "oll-48:거울 거꾸로 + coll-s3",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-ub-u": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L U l U L' U L U2 l'",
+      "pre": "U2",
+      "refs": "oll-33:거울 거꾸로 + U + oll-5:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-ub-ui": {
+      "kind": "pair",
+      "alg": "L' U2 L U' L F U F' U' L2 U' L",
+      "pre": "U2",
+      "from": ["ll1-o34-y-ui", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-ub-u2": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' L F' L' U' L U F U' L'",
+      "pre": "U'",
+      "refs": "coll-s3:거꾸로 + oll-31:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-h-0": {
+      "kind": "combo",
+      "alg": "f R U R' U' R U R' U' f' R U' L' U R' U' L",
+      "pre": "U2",
+      "refs": "oll-51 + coll-s3",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o34-z-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F U2 R' U' F U R U' R' F' R",
+      "pre": "U'",
+      "refs": "2look-oll-line:거울 거꾸로 + U2 + oll-31",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-z-u": {
+      "kind": "combo",
+      "alg": "L' U' L2 U L F' L' U' L2 U L F2 R U R' U' F'",
+      "pre": "U2",
+      "refs": "oll-34:거울 + zbll-p1-z-l:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-aa-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U L' U' L2 F' L' F L' U L F",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + zbll-l6-ub-r:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-aa-u": {
+      "kind": "combo",
+      "alg": "R U2 R' F R' F' R2 U2 R' U2 L' U' L U L F' L' F",
+      "pre": "U2",
+      "refs": "oll-35:거꾸로 + U2 + oll-33:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o34-aa-ui": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F U2 R U R' U R U2 R'",
+      "pre": "U2",
+      "refs": "oll-33:거울 + U2 + 2look-oll-26:거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o34-aa-u2": {
+      "kind": "combo",
+      "alg": "r U2 R2 F R F' R U2 r' l U2 L' U' L U' l'",
+      "pre": "U2",
+      "refs": "coll-l2 + oll-5:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-ab-0": {
+      "kind": "new",
+      "alg": "F' U' F U' R U' R' U' F R' F' R",
+      "pre": "U'",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-ab-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F l U2 R2 L F L' F' R2 U2 l'",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + zbll-l6-ua-b",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-ab-ui": {
+      "kind": "new",
+      "alg": "R2 F2 r U' F' U F r' F2 R2",
+      "pre": "U",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o34-ab-u2": {
+      "kind": "combo",
+      "alg": "L F U F' U' L' F R' F' r U R U' r'",
+      "pre": "U",
+      "refs": "oll-43:거울 거꾸로 + 2look-oll-24:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o34-e-0": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L R' F R U R' U' F' U R",
+      "pre": "U",
+      "refs": "coll-s3 + oll-31:거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-e-u": {
+      "kind": "pair",
+      "alg": "L' U2 F' L2 U L2 F U' F' L2 U' F U2 L",
+      "pre": "U'",
+      "from": ["ll1-o34-ua-ui", "mirror"],
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o34-t-0": {
+      "kind": "combo",
+      "alg": "L F U F' U' L' F' L F l' U' L' U l",
+      "pre": "U'",
+      "refs": "oll-43:거울 거꾸로 + 2look-oll-24:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o34-t-u": {
+      "kind": "pair",
+      "alg": "F2 L2 F' R U R' U' F L2 F2",
+      "pre": "U2",
+      "from": ["ll1-o34-ja-0", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o34-t-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F l' U2 L F' L F L2 U2 l",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + coll-l2:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-t-u2": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r' U' L' U' L U L F' L' F",
+      "pre": "U",
+      "refs": "oll-6:거꾸로 + U' + oll-33:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-jb-0": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R F' L F l' U' L' U l",
+      "pre": "U'",
+      "refs": "oll-43:거꾸로 + 2look-oll-24:거울 거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o34-jb-u": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U L U' L' U2 L2 U F U' F' L'",
+      "pre": "",
+      "refs": "2look-oll-21:거울 거꾸로 + oll-43:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-jb-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' R U R' F R' F' R2 U' R' F'",
+      "pre": "",
+      "refs": "2look-oll-line + zbll-l6-ub-r",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-jb-u2": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l U R U R' U' R' F R F'",
+      "pre": "U'",
+      "refs": "oll-6:거울 거꾸로 + U + oll-33",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-f-0": {
+      "kind": "combo",
+      "alg": "R' U2 R2 U R2 U R U2 R' F R F'",
+      "pre": "",
+      "refs": "zbll-s1-ub-f + oll-33",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-f-u": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L U' R U R' U' R' F R F'",
+      "pre": "",
+      "refs": "coll-s3 + U' + oll-33",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-f-ui": {
+      "kind": "combo",
+      "alg": "l' U2 L F' L F L' F' L F L' U L' U l",
+      "pre": "U'",
+      "refs": "coll-l2:거울 거꾸로 + oll-11:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o34-f-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F2 U2 F R' F' L' F R F' L U2 F",
+      "pre": "U2",
+      "refs": "2look-oll-line + zbll-u1-none:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-ja-0": {
+      "kind": "new",
+      "alg": "F2 R2 F L' U' L U F' R2 F2",
+      "pre": "U2",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o34-ja-u": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L F' U' F L F' L' U L F L'",
+      "pre": "",
+      "refs": "2look-oll-26:거울 + oll-14:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-ja-ui": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' U2 L' U2 L U L' U L",
+      "pre": "",
+      "refs": "oll-33 + U2 + 2look-oll-26:거울",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o34-ja-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' R U R2 F R F' R U' R' F'",
+      "pre": "U2",
+      "refs": "2look-oll-line + zbll-l6-ub-r:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-ra-0": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R F R' F' r U R U' r'",
+      "pre": "U",
+      "refs": "oll-43:거꾸로 + 2look-oll-24:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o34-ra-u": {
+      "kind": "new",
+      "alg": "R2 U' R U' R2 U R' U R2 U2 R2 U' F R' F' U R2",
+      "pre": "",
+      "source": "RUF+",
+      "len": 17,
+      "opt": 15
+    },
+    "ll1-o34-ra-ui": {
+      "kind": "combo",
+      "alg": "F R U R U2 R2 F' U F U' R2 U2 R2 U' F'",
+      "pre": "",
+      "refs": "2look-oll-line + zbll-l6-ua-f",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-ra-u2": {
+      "kind": "pair",
+      "alg": "F U F' U L' U L U F' L F L'",
+      "pre": "U",
+      "from": ["ll1-o34-ab-0", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-rb-0": {
+      "kind": "combo",
+      "alg": "l' U2 L2 F' L' F L' U2 l r' U2 R U R' U r",
+      "pre": "U2",
+      "refs": "coll-l2:거울 + oll-5",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-rb-u": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U R2 F R F' R U2 R'",
+      "pre": "U'",
+      "refs": "oll-33:거꾸로 + oll-35",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o34-rb-ui": {
+      "kind": "pair",
+      "alg": "F' U2 F2 U R U' R2 F' R2 U' R'",
+      "pre": "",
+      "from": ["ll1-o45-ga-0", "inverse"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o34-rb-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' r U2 R' F R' F' R2 U2 r'",
+      "pre": "",
+      "refs": "2look-oll-line + coll-l2:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-y-0": {
+      "kind": "combo",
+      "alg": "R U R2 U' R' F R U R2 U' R' F2 L' U' L U F",
+      "pre": "U2",
+      "refs": "oll-34 + zbll-p1-z-l",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-y-u": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L F R' F' R U R U' R'",
+      "pre": "",
+      "refs": "2look-oll-26:거울 거꾸로 + oll-33:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o34-y-ui": {
+      "kind": "new",
+      "alg": "R U2 R' U R' F' U' F U R2 U R'",
+      "pre": "U2",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-y-u2": {
+      "kind": "combo",
+      "alg": "L' U' L2 U L F' L' U' L' U F",
+      "pre": "",
+      "refs": "oll-34:거울",
+      "len": 11,
+      "opt": 10
+    },
+    "ll1-o34-v-0": {
+      "kind": "pair",
+      "alg": "F' L' U' L U' L F U F' U' L2 U2 L F",
+      "pre": "U",
+      "from": ["ll1-o34-ua-0", "mirror"],
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o34-v-u": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' U2 L U F' U' L' U L F L'",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + U2 + oll-31:거울",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-v-ui": {
+      "kind": "combo",
+      "alg": "f' L' U' L U L' U' L U f L' U R U' L U R'",
+      "pre": "U2",
+      "refs": "oll-51:거울 + coll-s3:거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o34-v-u2": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' U l' U' L U' L' U2 l",
+      "pre": "U2",
+      "refs": "oll-33:거꾸로 + U + oll-6:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o34-na-0": {
+      "kind": "combo",
+      "alg": "F U R U' R' U R U' R' F' L' U R U' L U R'",
+      "pre": "U2",
+      "refs": "oll-48:거꾸로 + coll-s3:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-nb-0": {
+      "kind": "combo",
+      "alg": "F R U R' U' R' F' r U R U' r'",
+      "pre": "U2",
+      "refs": "2look-oll-line + 2look-oll-24:거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-ga-0": {
+      "kind": "pair",
+      "alg": "F U2 F2 U' L' U L2 F L2 U L",
+      "pre": "",
+      "from": ["ll1-o45-ga-0", "inverse-mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o34-ga-u": {
+      "kind": "pair",
+      "alg": "L2 F2 l' U F U' F' l F2 L2",
+      "pre": "U'",
+      "from": ["ll1-o34-ab-ui", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o34-ga-ui": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R F R' F' R U' R U' r'",
+      "pre": "U",
+      "refs": "coll-l2:거꾸로 + oll-11:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o34-ga-u2": {
+      "kind": "new",
+      "alg": "R F R U2 R' U R2 U R2 U2 R2 U R' U2 R' F' R'",
+      "pre": "",
+      "source": "RUF+",
+      "len": 17,
+      "opt": 16
+    },
+    "ll1-o34-gc-0": {
+      "kind": "combo",
+      "alg": "L U2 L2 U' L2 U' L' U2 L F' L' F",
+      "pre": "",
+      "refs": "zbll-s1-ub-f:거울 + oll-33:거울",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o34-gc-u": {
+      "kind": "new",
+      "alg": "R2 U' R2 U R U2 R' U2 R2 U F R' F' U R2",
+      "pre": "",
+      "source": "RUF",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o34-gc-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' r U2 R2 F R F' R U2 r'",
+      "pre": "U2",
+      "refs": "2look-oll-line + coll-l2",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o34-gc-u2": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' U2 L' U' L U' L' U2 L",
+      "pre": "U2",
+      "refs": "oll-33 + U2 + 2look-oll-26:거울 거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o34-gd-0": {
+      "kind": "combo",
+      "alg": "R U2 R' F R' F' R2 U2 R' U' R U R' U' R' F R F'",
+      "pre": "U'",
+      "refs": "oll-35:거꾸로 + U' + oll-33",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o34-gd-u": {
+      "kind": "combo",
+      "alg": "R U R' U R U' R' U R U2 R2 U' F' U F R",
+      "pre": "",
+      "refs": "2look-oll-21:거꾸로 + oll-43",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-gd-ui": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R r U2 R2 F R F' R U2 r'",
+      "pre": "U",
+      "refs": "oll-43:거꾸로 + coll-l2",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o34-gd-u2": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F2 U2 F' L F R F' L' F R' U2 F'",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + zbll-u1-none:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o34-gb-0": {
+      "kind": "combo",
+      "alg": "R' F' U' F U F2 U R U2 L' U L U2 R' U2 F2 R",
+      "pre": "U'",
+      "refs": "oll-43:거꾸로 + zbll-t1-ua-f:거울 거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o34-gb-u": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' U L' U' L U L F' L' F",
+      "pre": "",
+      "refs": "coll-s3:거꾸로 + U + oll-33:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-gb-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' r' U2 L2 R' F' R F L2 U2 r",
+      "pre": "U2",
+      "refs": "2look-oll-line + zbll-l6-ua-b:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o34-gb-u2": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' F U F' R' F R U' R' F' R",
+      "pre": "",
+      "refs": "2look-oll-26 + oll-14:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-skip": {
+      "kind": "combo",
+      "alg": "R' U' R' F R F' U R",
+      "pre": "",
+      "refs": "oll-46",
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o46-ua-0": {
+      "kind": "pair",
+      "alg": "R' L F' r U F U' F' l L2",
+      "pre": "U2",
+      "from": ["ll1-o46-z-u", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o46-ua-u": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' L' U2 L U L' U L",
+      "pre": "U",
+      "refs": "2look-oll-line + 2look-oll-26:거울",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-ua-ui": {
+      "kind": "combo",
+      "alg": "l U L' U L U2 l' F' L' U' L U F",
+      "pre": "U",
+      "refs": "oll-5:거울 거꾸로 + 2look-oll-line:거울",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-ua-u2": {
+      "kind": "new",
+      "alg": "F' U2 F U' R U2 R' F' U F R U2 R'",
+      "pre": "U'",
+      "source": "RUF",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o46-ub-0": {
+      "kind": "combo",
+      "alg": "r U2 R' U' R U' r' R' F' U' F U R",
+      "pre": "U2",
+      "refs": "oll-6 + oll-43:거꾸로",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o46-ub-u": {
+      "kind": "combo",
+      "alg": "L U L F' L' F U' L'",
+      "pre": "U2",
+      "refs": "oll-46:거울",
+      "len": 8,
+      "opt": 8
+    },
+    "ll1-o46-ub-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U2 R U2 R' U' R U' R'",
+      "pre": "U'",
+      "refs": "2look-oll-line + U2 + 2look-oll-26",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o46-ub-u2": {
+      "kind": "combo",
+      "alg": "r' U' R U' R' U2 r F R U R' U' F'",
+      "pre": "U",
+      "refs": "oll-5:거꾸로 + 2look-oll-line",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-h-0": {
+      "kind": "pair",
+      "alg": "F U2 F' U L' U2 L F U' F' L' U2 L",
+      "pre": "U'",
+      "from": ["ll1-o46-ua-u2", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o46-z-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U2 L' U2 L U L' U L",
+      "pre": "U'",
+      "refs": "2look-oll-line:거울 + U2 + 2look-oll-26:거울",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o46-z-u": {
+      "kind": "new",
+      "alg": "L R' F l' U' F' U F r' R2",
+      "pre": "",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o46-aa-0": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l U' R' U' R' F R F' U R",
+      "pre": "U",
+      "refs": "2look-oll-24:거울 거꾸로 + U' + oll-46",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-aa-u": {
+      "kind": "combo",
+      "alg": "F U R U' R' U F' R' F R U' R' F' R",
+      "pre": "U'",
+      "refs": "2look-oll-line:거꾸로 + oll-14:거꾸로",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o46-aa-ui": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R F' U' R' U' R' F R F' U R",
+      "pre": "U",
+      "refs": "2look-oll-24 + U' + oll-46",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-aa-u2": {
+      "kind": "new",
+      "alg": "L F' L' U' L F L' U' F' U2 F",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o46-ab-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U L F L' U2 F' L F L2 U2 L",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + oll-1:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-ab-u": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R2 U' R' F R F' U R",
+      "pre": "U'",
+      "refs": "coll-s3:거꾸로 + oll-46",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o46-ab-ui": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R2 U' F' U F R",
+      "pre": "U",
+      "refs": "oll-33:거꾸로 + oll-43",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-ab-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U' L' U R U' L U R'",
+      "pre": "U'",
+      "refs": "2look-oll-line + U' + coll-s3:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o46-e-0": {
+      "kind": "combo",
+      "alg": "R U2 R2 F R F' R U2 R2 F' U' F U R",
+      "pre": "",
+      "refs": "oll-35 + oll-43:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o46-e-u": {
+      "kind": "combo",
+      "alg": "R U2 R' F R' F' R2 U2 R' F' L' U' L U F",
+      "pre": "U'",
+      "refs": "oll-35:거꾸로 + 2look-oll-line:거울",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-t-0": {
+      "kind": "combo",
+      "alg": "R' U' F U R U' R' F' R F R' F' R U R U' R'",
+      "pre": "U2",
+      "refs": "oll-31 + oll-33:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-t-u": {
+      "kind": "pair",
+      "alg": "F2 L2 F' R F U F' R' F U' L2 F2",
+      "pre": "U",
+      "from": ["ll1-o46-ra-ui", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o46-t-ui": {
+      "kind": "combo",
+      "alg": "L U F U' F' L2 U' L U L F' L2 U' L U F",
+      "pre": "",
+      "refs": "oll-43:거울 + oll-9:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o46-t-u2": {
+      "kind": "new",
+      "alg": "F' U2 F U L F' L' U2 L F R U' R' U L'",
+      "pre": "",
+      "source": "RUFL",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o46-jb-0": {
+      "kind": "new",
+      "alg": "R2 U' F' U F R' U2 R F R2 F' R U2 R2 U R",
+      "pre": "U",
+      "source": "RUF",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o46-jb-u": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R2 U R' U' R' F R2 U R' U' F'",
+      "pre": "U2",
+      "refs": "oll-43 + oll-9",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o46-jb-ui": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L2 U F U' F' L'",
+      "pre": "U",
+      "refs": "oll-33:거울 거꾸로 + oll-43:거울",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-jb-u2": {
+      "kind": "pair",
+      "alg": "F' U' L' U2 L U' F U R U2 R'",
+      "pre": "U",
+      "from": ["ll1-o33-jb-ui", "inverse-mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o46-f-0": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U' R U' L' U R' U' L",
+      "pre": "U",
+      "refs": "2look-oll-line + U' + coll-s3",
+      "len": 14,
+      "opt": 10
+    },
+    "ll1-o46-f-u": {
+      "kind": "new",
+      "alg": "R2 U R2 U R' U' F' U F R' U' R2",
+      "pre": "",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o46-f-ui": {
+      "kind": "combo",
+      "alg": "F' U' F L F' L' U L F L' U R' U' F' U F R",
+      "pre": "",
+      "refs": "oll-14:거울 거꾸로 + U + oll-43",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o46-f-u2": {
+      "kind": "combo",
+      "alg": "L U F' U' L' U L F L' U R' U' F' U F R",
+      "pre": "U'",
+      "refs": "oll-31:거울 + U + oll-43",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o46-ja-0": {
+      "kind": "combo",
+      "alg": "R' U' R' F R F' U2 L' U2 R U' R' U2 R L",
+      "pre": "",
+      "refs": "oll-46 + pll-ja",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o46-ja-u": {
+      "kind": "combo",
+      "alg": "F R U R' U' R' F' R U2 F R' F' R2 U2 R'",
+      "pre": "",
+      "refs": "2look-oll-line + oll-1:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-ja-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U L' U R U' L U R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 + U + coll-s3:거꾸로",
+      "len": 14,
+      "opt": 10
+    },
+    "ll1-o46-ja-u2": {
+      "kind": "new",
+      "alg": "F R2 U' R2 U' F' U F U2 R U2 R U R2 F'",
+      "pre": "",
+      "source": "RUF+",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-ra-0": {
+      "kind": "combo",
+      "alg": "R L U2 L' U' L U2 R' U L' R' U' F' U F R",
+      "pre": "",
+      "refs": "pll-ja:거울 거꾸로 + oll-43",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o46-ra-u": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L2 U L F' L' F U' L'",
+      "pre": "U'",
+      "refs": "coll-s3 + oll-46:거울",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o46-ra-ui": {
+      "kind": "new",
+      "alg": "F2 R2 F L' F' U' F L F' U R2 F2",
+      "pre": "U",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o46-ra-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U2 F' L F L' U' L' U L",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + U2 + oll-33:거울 거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o46-rb-0": {
+      "kind": "pair",
+      "alg": "F' L2 U L2 U F U' F' U2 L' U2 L' U' L2 F",
+      "pre": "U2",
+      "from": ["ll1-o46-ja-u2", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-rb-u": {
+      "kind": "combo",
+      "alg": "R' U' F U R U' R' F' R U2 F U R U' R' F'",
+      "pre": "U'",
+      "refs": "oll-31 + U2 + 2look-oll-line:거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o46-rb-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U R U' L' U R' U' L",
+      "pre": "U'",
+      "refs": "2look-oll-line:거울 + U + coll-s3",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o46-rb-u2": {
+      "kind": "new",
+      "alg": "F' U' F U' F' U F R U' R' F' U F",
+      "pre": "U",
+      "source": "RUF",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o46-y-0": {
+      "kind": "combo",
+      "alg": "F R U R2 F R F' R U' R' U R U' R' F'",
+      "pre": "U",
+      "refs": "zbll-l6-ub-r:거꾸로 + 2look-oll-line:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-y-u": {
+      "kind": "combo",
+      "alg": "L' U2 L F' L F L2 U2 L F R U R' U' F'",
+      "pre": "U'",
+      "refs": "oll-35:거울 거꾸로 + 2look-oll-line",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-y-ui": {
+      "kind": "combo",
+      "alg": "R U R' U R' F R F' R' F R F' R U2 R'",
+      "pre": "U2",
+      "refs": "oll-10 + oll-35",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-y-u2": {
+      "kind": "combo",
+      "alg": "R U2 R2 F R F' R U2 R' L F U F' U' L'",
+      "pre": "",
+      "refs": "oll-35 + oll-43:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-v-0": {
+      "kind": "new",
+      "alg": "L' U L U' F R' F R F2 U2 L' U2 L",
+      "pre": "",
+      "source": "RUFL",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o46-v-u": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R2 U2 r' R' U' F' U F R",
+      "pre": "",
+      "refs": "coll-l2:거꾸로 + oll-43",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o46-v-ui": {
+      "kind": "combo",
+      "alg": "R U2 R2 F R F' R U2 R' F' L' U' L U F",
+      "pre": "U",
+      "refs": "oll-35 + 2look-oll-line:거울",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-v-u2": {
+      "kind": "combo",
+      "alg": "L' U2 L2 F' L' F L' U2 L2 F U F' U' L'",
+      "pre": "U2",
+      "refs": "oll-35:거울 + oll-43:거울 거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o46-na-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L F' L' F L F' L' F L' U2 L",
+      "pre": "",
+      "refs": "oll-10:거울 + oll-35:거울",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o46-nb-0": {
+      "kind": "pair",
+      "alg": "R U' R' U F' L F' L' F2 U2 R U2 R'",
+      "pre": "U2",
+      "from": ["ll1-o46-v-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o46-ga-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L U' F L F' L' U L F L'",
+      "pre": "U'",
+      "refs": "2look-oll-line:거울 거꾸로 + oll-14:거울 거꾸로",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o46-ga-u": {
+      "kind": "pair",
+      "alg": "F' L2 U2 L2 F' L F L2 U L' U L2 F",
+      "pre": "U'",
+      "from": ["ll1-o46-gb-ui", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-ga-ui": {
+      "kind": "combo",
+      "alg": "L U L F' L' F U2 R U2 L' U L U2 L' R'",
+      "pre": "U2",
+      "refs": "oll-46:거울 + pll-ja:거울",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o46-ga-u2": {
+      "kind": "pair",
+      "alg": "F U2 F' U' R' F R U2 R' F' L' U L U' R",
+      "pre": "U2",
+      "from": ["ll1-o46-t-u2", "mirror"],
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o46-gc-0": {
+      "kind": "combo",
+      "alg": "L' R' U2 R U R' U2 L U' R L U F U' F' L'",
+      "pre": "U2",
+      "refs": "pll-ja:거꾸로 + oll-43:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o46-gc-u": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' U L U L F' L' F U' L'",
+      "pre": "U",
+      "refs": "2look-oll-24:거꾸로 + U + oll-46:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-gc-ui": {
+      "kind": "pair",
+      "alg": "L2 U' L2 U' L U F U' F' L U L2",
+      "pre": "U2",
+      "from": ["ll1-o46-f-u", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o46-gc-u2": {
+      "kind": "combo",
+      "alg": "L F2 U2 L' U2 R U R' U2 L U F2 U F U' F' L'",
+      "pre": "U",
+      "refs": "zbll-t1-ua-f + oll-43:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o46-gd-0": {
+      "kind": "new",
+      "alg": "R' U2 R F' U2 R' U' R U' F R' F' U' F U2 R",
+      "pre": "",
+      "source": "RUF+",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o46-gd-u": {
+      "kind": "combo",
+      "alg": "F U F' R' F R U' R' F' R U2 F U R U' R' F'",
+      "pre": "U2",
+      "refs": "oll-14:거꾸로 + U2 + 2look-oll-line:거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o46-gd-ui": {
+      "kind": "pair",
+      "alg": "R' F R U R' F' R U F U2 F'",
+      "pre": "U",
+      "from": ["ll1-o46-aa-u2", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o46-gd-u2": {
+      "kind": "pair",
+      "alg": "F U R U2 R' U F' U' L' U2 L",
+      "pre": "U",
+      "from": ["ll1-o33-jb-ui", "inverse"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o46-gb-0": {
+      "kind": "combo",
+      "alg": "L U F' U' L' U L F L' F' L F L' U' L' U L",
+      "pre": "",
+      "refs": "oll-31:거울 + oll-33:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o46-gb-u": {
+      "kind": "pair",
+      "alg": "F U F' U F U' F' L' U L F U' F'",
+      "pre": "U",
+      "from": ["ll1-o46-rb-u2", "mirror"],
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o46-gb-ui": {
+      "kind": "new",
+      "alg": "F R2 U2 R2 F R' F' R2 U' R U' R2 F'",
+      "pre": "U'",
+      "source": "RUFL",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o46-gb-u2": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' F U L U L F' L' F U' L'",
+      "pre": "U",
+      "refs": "2look-oll-24:거울 + U + oll-46:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-skip": {
+      "kind": "combo",
+      "alg": "R U R' U R U' R' U' R' F R F'",
+      "pre": "",
+      "refs": "oll-38",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o38-ua-0": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F2 U R U2 R' U' R U2 R' U' F'",
+      "pre": "",
+      "refs": "2look-oll-line:거울 + oll-30",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o38-ua-u": {
+      "kind": "new",
+      "alg": "R' L F R U R' U' F' U R F U' F' L'",
+      "pre": "U",
+      "source": "RUFL+",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o38-ua-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L r' U r2 U' r2 U' r2 U r'",
+      "pre": "U'",
+      "refs": "coll-s3 + oll-49:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-ua-u2": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R U R U' R' F'",
+      "pre": "",
+      "refs": "2look-oll-24 + 2look-oll-line:거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o38-ub-0": {
+      "kind": "new",
+      "alg": "R U R U F R F' U2 R' U' F R' F'",
+      "pre": "",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o38-ub-u": {
+      "kind": "pair",
+      "alg": "L' U2 F' U L2 F U F' L2 U' L2 F U2 L",
+      "pre": "U2",
+      "from": ["ll1-o34-ua-ui", "inverse-mirror"],
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o38-ub-ui": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' U2 F R U R' U' F'",
+      "pre": "",
+      "refs": "oll-33 + U2 + 2look-oll-line",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-ub-u2": {
+      "kind": "combo",
+      "alg": "L F U F2 U' L' U L F L'",
+      "pre": "",
+      "refs": "oll-43:거울 거꾸로 + oll-31:거울",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o38-h-0": {
+      "kind": "combo",
+      "alg": "R' U2 R2 U R2 U R2 U2 R2 F R U R' U' F' U R",
+      "pre": "U2",
+      "refs": "2look-oll-22:거꾸로 + oll-31:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-z-0": {
+      "kind": "new",
+      "alg": "R r U R2 U R2 F R2 F' U2 r' U' R'",
+      "pre": "",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o38-z-u": {
+      "kind": "pair",
+      "alg": "L' U' L2 F U F' U' L2 U2 L",
+      "pre": "U",
+      "from": ["ll1-o36-z-0", "mirror"],
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o38-aa-0": {
+      "kind": "combo",
+      "alg": "L U F' U' L' U L F L2 R U R' U' L U2 R U2 R'",
+      "pre": "",
+      "refs": "oll-31:거울 + coll-s4",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o38-aa-u": {
+      "kind": "pair",
+      "alg": "F l2 L U2 L U' F2 U L' U2 l2 L' F'",
+      "pre": "",
+      "from": ["ll1-o36-ab-u2", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o38-aa-ui": {
+      "kind": "combo",
+      "alg": "R' U' F R' F' R U R2 U R' U R U2 R'",
+      "pre": "U",
+      "refs": "oll-46:거꾸로 + 2look-oll-26:거꾸로",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o38-aa-u2": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L F U R U' R' F'",
+      "pre": "",
+      "refs": "oll-33:거울 거꾸로 + 2look-oll-line:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-ab-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F R U R' U R U2 R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + 2look-oll-26:거꾸로",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o38-ab-u": {
+      "kind": "pair",
+      "alg": "F2 U L U' L F R U R' F' U' L2 U' F2",
+      "pre": "U2",
+      "from": ["ll1-o36-aa-u2", "mirror"],
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o38-ab-ui": {
+      "kind": "new",
+      "alg": "l U F' U' F U L F L' U' l'",
+      "pre": "",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o38-ab-u2": {
+      "kind": "new",
+      "alg": "R L U' L' U R' U2 F' L F U2 F' L' F",
+      "pre": "",
+      "source": "all",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o38-e-0": {
+      "kind": "combo",
+      "alg": "R L' U' L U R' U2 L' U2 L2 F U F' U' L'",
+      "pre": "U'",
+      "refs": "coll-s4:거울 + oll-43:거울 거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o38-e-u": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F r U R' U R U2 r'",
+      "pre": "",
+      "refs": "oll-33:거울 + oll-6:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-t-0": {
+      "kind": "new",
+      "alg": "F U2 L U' R U R' L' U' F' U2 F U F'",
+      "pre": "U",
+      "source": "RUFL",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o38-t-u": {
+      "kind": "combo",
+      "alg": "R' F' U L' U L U L' U2 L U' F U R",
+      "pre": "U'",
+      "refs": "zbll-t1-ub-r:거울 + oll-43:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-t-ui": {
+      "kind": "combo",
+      "alg": "r U2 R' F R' F' R U' R U' r' R U' L' U R' U' L",
+      "pre": "",
+      "refs": "oll-11:거꾸로 + coll-s3",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o38-t-u2": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U2 R' F' U' F U R",
+      "pre": "U2",
+      "refs": "2look-oll-26:거꾸로 + U2 + oll-43:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o38-jb-0": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r2 U' R U' R' U R U' R' U2 r",
+      "pre": "U'",
+      "refs": "oll-6:거꾸로 + oll-53",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-jb-u": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l L U F' L F L' U' L'",
+      "pre": "",
+      "refs": "2look-oll-24:거울 거꾸로 + oll-46:거울 거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o38-jb-ui": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' U L U F' U' L' U L F L'",
+      "pre": "U2",
+      "refs": "2look-oll-26 + U + oll-31:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o38-jb-u2": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U' R' U' R' F R F' U R",
+      "pre": "U",
+      "refs": "2look-oll-26:거울 거꾸로 + U' + oll-46",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-f-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U r U R' U R U2 r'",
+      "pre": "U2",
+      "refs": "2look-oll-26:거울 거꾸로 + U + oll-6:거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o38-f-u": {
+      "kind": "combo",
+      "alg": "F' L F L' U' L' U L2 U F' L F L' U' L'",
+      "pre": "",
+      "refs": "oll-33:거울 거꾸로 + oll-46:거울 거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o38-f-ui": {
+      "kind": "combo",
+      "alg": "L F U F' U' L' R U R' U' R' F R F'",
+      "pre": "U'",
+      "refs": "oll-43:거울 거꾸로 + oll-33",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o38-f-u2": {
+      "kind": "combo",
+      "alg": "r' U2 R U R' U r F U R U' R' F'",
+      "pre": "U",
+      "refs": "oll-5 + 2look-oll-line:거꾸로",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o38-ja-0": {
+      "kind": "new",
+      "alg": "F' R F R U2 F R' F' U2 R' U2 F' R' F",
+      "pre": "U2",
+      "source": "RUF",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-ja-u": {
+      "kind": "combo",
+      "alg": "R' U' F' U F R l U2 L' U' L U' l'",
+      "pre": "U'",
+      "refs": "oll-43 + oll-5:거울",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o38-ja-ui": {
+      "kind": "new",
+      "alg": "R U R2 F R F2 U' F U F' U F",
+      "pre": "U'",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o38-ja-u2": {
+      "kind": "combo",
+      "alg": "l' U l2 U' l2 U' l2 U l' F R' F' r U R U' r'",
+      "pre": "",
+      "refs": "oll-49:거울 + 2look-oll-24:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-ra-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F r U2 R' F R' F' R U' R U' r'",
+      "pre": "",
+      "refs": "2look-oll-line:거울 거꾸로 + oll-11:거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-ra-u": {
+      "kind": "pair",
+      "alg": "R2 U' R U' R U F R F' R2 U R2",
+      "pre": "",
+      "from": ["ll1-o33-nb-0", "inverse"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o38-ra-ui": {
+      "kind": "combo",
+      "alg": "L U F' L F L' U' L' U' r U R' U' r' F R F'",
+      "pre": "",
+      "refs": "oll-46:거울 거꾸로 + U' + 2look-oll-24",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-ra-u2": {
+      "kind": "pair",
+      "alg": "l' F2 L2 F2 R U R' U' F2 L2 F2 l",
+      "pre": "",
+      "from": ["ll1-o36-rb-u", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o38-rb-0": {
+      "kind": "new",
+      "alg": "F R U2 R' F' U2 F U F' U2 F U2 F'",
+      "pre": "U",
+      "source": "RUF",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o38-rb-u": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L U2 F U R U' R' F'",
+      "pre": "U'",
+      "refs": "2look-oll-26:거울 + U2 + 2look-oll-line:거꾸로",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o38-rb-ui": {
+      "kind": "combo",
+      "alg": "l U2 L' U' L U' l' R U R' U R U2 R'",
+      "pre": "U'",
+      "refs": "oll-5:거울 + 2look-oll-26:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-rb-u2": {
+      "kind": "pair",
+      "alg": "L F2 l U L' F2 L U' l2 U l L'",
+      "pre": "U",
+      "from": ["ll1-o36-ra-u", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o38-y-0": {
+      "kind": "new",
+      "alg": "r F R' U R F' r' U F U2 F'",
+      "pre": "U",
+      "source": "all",
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o38-y-u": {
+      "kind": "combo",
+      "alg": "R' U' F R' F' R U R2 U' L' U R' U' L",
+      "pre": "U",
+      "refs": "oll-46:거꾸로 + coll-s3",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-y-ui": {
+      "kind": "combo",
+      "alg": "F' L' U' L U L' U' L U L F l' U' L' U l",
+      "pre": "U",
+      "refs": "oll-48:거울 + 2look-oll-24:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-y-u2": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U' L U L' U' L U L' U l",
+      "pre": "U",
+      "refs": "2look-oll-24:거울 거꾸로 + oll-54:거울 거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o38-v-0": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F R U' L' U R' U' L",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + coll-s3",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o38-v-u": {
+      "kind": "combo",
+      "alg": "R L' U' L U R' U2 L' U2 L R' F' U' F U R",
+      "pre": "U'",
+      "refs": "coll-s4:거울 + oll-43:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-v-ui": {
+      "kind": "combo",
+      "alg": "l U2 L' U' L U' l' R U' L' U R' U' L",
+      "pre": "U'",
+      "refs": "oll-5:거울 + coll-s3",
+      "len": 14,
+      "opt": 10
+    },
+    "ll1-o38-v-u2": {
+      "kind": "combo",
+      "alg": "F' U' L' U L2 F L' U' L' U L2 F U F' U' L'",
+      "pre": "U'",
+      "refs": "oll-9:거울 거꾸로 + oll-43:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-na-0": {
+      "kind": "new",
+      "alg": "R2 U' F R2 U' R' U' R U2 R2 U' F' U2 R2",
+      "pre": "U2",
+      "source": "RUF+",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o38-nb-0": {
+      "kind": "combo",
+      "alg": "L U' R U2 L' U L U2 L' R2 F' U' F U R",
+      "pre": "",
+      "refs": "pll-ja:거울 + oll-43:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-ga-0": {
+      "kind": "combo",
+      "alg": "L' U' L U' L F' L' F L' U2 L F R U R' U' F'",
+      "pre": "U",
+      "refs": "oll-10:거울 + 2look-oll-line",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-ga-u": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' F r U2 R' U' R U' r'",
+      "pre": "U",
+      "refs": "2look-oll-24:거울 + oll-6",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o38-ga-ui": {
+      "kind": "new",
+      "alg": "F' U2 R U' R' F' R' F R U' F U2 R' F R",
+      "pre": "U2",
+      "source": "RUF",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o38-ga-u2": {
+      "kind": "combo",
+      "alg": "R' U' F' U F U2 R2 U R2 U R U' R U' R'",
+      "pre": "",
+      "refs": "oll-43 + zbll-s1-ub-f",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o38-gc-0": {
+      "kind": "new",
+      "alg": "R U R2 F R F2 U F R U R' U R U2 R'",
+      "pre": "U'",
+      "source": "RUF",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o38-gc-u": {
+      "kind": "combo",
+      "alg": "F' L F l' U' L' U l F U R U' R' F'",
+      "pre": "",
+      "refs": "2look-oll-24:거울 거꾸로 + 2look-oll-line:거꾸로",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o38-gc-ui": {
+      "kind": "combo",
+      "alg": "F R U R' U' F' U2 R' F R U R' F' R F U' F'",
+      "pre": "",
+      "refs": "2look-oll-line + U2 + oll-14",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o38-gc-u2": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F U L' U2 L U L' U L",
+      "pre": "U",
+      "refs": "2look-oll-line:거울 거꾸로 + U + 2look-oll-26:거울",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o38-gd-0": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l U r U R' U R U2 r'",
+      "pre": "U2",
+      "refs": "oll-6:거울 거꾸로 + U + oll-6:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-gd-u": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' F' L' U' L U L' U' L U F",
+      "pre": "",
+      "refs": "coll-s3:거꾸로 + oll-48:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o38-gd-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' U' r U R' U' r' F R F'",
+      "pre": "",
+      "refs": "2look-oll-line:거꾸로 + U' + 2look-oll-24",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-gd-u2": {
+      "kind": "new",
+      "alg": "F' U' F R2 U R' U R U2 R2 U' F' U2 F",
+      "pre": "U2",
+      "source": "RUF",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o38-gb-0": {
+      "kind": "combo",
+      "alg": "r' F r2 F R' U2 R F' r2 F' r F' U' L' U L F",
+      "pre": "U'",
+      "refs": "zbll-t4-none + 2look-oll-line:거울 거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o38-gb-u": {
+      "kind": "combo",
+      "alg": "R' F R U R' U' F' U R U2 F U R U' R' F'",
+      "pre": "U",
+      "refs": "oll-31:거꾸로 + U2 + 2look-oll-line:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o38-gb-ui": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' U r U R' U R U2 r'",
+      "pre": "U2",
+      "refs": "coll-s3:거꾸로 + U + oll-6:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o38-gb-u2": {
+      "kind": "combo",
+      "alg": "r' U' R U' R' U2 r L U2 L' F' U L U L' U' F",
+      "pre": "U'",
+      "refs": "oll-5:거꾸로 + coll-u6:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o36-skip": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U L U L F' L' F",
+      "pre": "U2",
+      "refs": "oll-38:거울",
+      "len": 12,
+      "opt": 11
+    },
+    "ll1-o36-ua-0": {
+      "kind": "combo",
+      "alg": "R' F' U' F2 U R U' R' F' R",
+      "pre": "U2",
+      "refs": "oll-43:거꾸로 + oll-31",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o36-ua-u": {
+      "kind": "pair",
+      "alg": "R U2 F U' R2 F' U' F R2 U R2 F' U2 R'",
+      "pre": "",
+      "from": ["ll1-o34-ua-ui", "inverse"],
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o36-ua-ui": {
+      "kind": "combo",
+      "alg": "L' U' L U L F' L' F U R' F' U' F U R",
+      "pre": "U2",
+      "refs": "oll-33:거울 + U + oll-43:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-ua-u2": {
+      "kind": "pair",
+      "alg": "L' U' L' U' F' L' F U2 L U F' L F",
+      "pre": "U2",
+      "from": ["ll1-o38-ub-0", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o36-ub-0": {
+      "kind": "combo",
+      "alg": "l' U' L U l F' L' U' L' U L F",
+      "pre": "U2",
+      "refs": "2look-oll-24:거울 + 2look-oll-line:거울 거꾸로",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o36-ub-u": {
+      "kind": "pair",
+      "alg": "L R' F' L' U' L U F U' L' F' U F R",
+      "pre": "U",
+      "from": ["ll1-o38-ua-u", "mirror"],
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o36-ub-ui": {
+      "kind": "combo",
+      "alg": "L' U R U' L U R' l U' l2 U l2 U l2 U' l",
+      "pre": "U'",
+      "refs": "coll-s3:거꾸로 + oll-49:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-ub-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' F2 U' L' U2 L U L' U2 L U F",
+      "pre": "U2",
+      "refs": "2look-oll-line + oll-30:거울",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o36-h-0": {
+      "kind": "combo",
+      "alg": "L U2 L2 U' L2 U' L2 U2 L2 F' L' U' L U F U' L'",
+      "pre": "",
+      "refs": "2look-oll-22:거울 거꾸로 + oll-31:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-z-0": {
+      "kind": "new",
+      "alg": "R U R2 F' U' F U R2 U2 R'",
+      "pre": "U",
+      "source": "all",
+      "len": 10,
+      "opt": 10
+    },
+    "ll1-o36-z-u": {
+      "kind": "pair",
+      "alg": "L' l' U' L2 U' L2 F' L2 F U2 l U L",
+      "pre": "U2",
+      "from": ["ll1-o38-z-0", "mirror"],
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o36-aa-0": {
+      "kind": "pair",
+      "alg": "r' U' F U F' U' R' F' R U r",
+      "pre": "U2",
+      "from": ["ll1-o38-ab-ui", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o36-aa-u": {
+      "kind": "pair",
+      "alg": "F' L F U2 F' L' F U2 R U' L U L' R'",
+      "pre": "U'",
+      "from": ["ll1-o38-ab-u2", "inverse"],
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o36-aa-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' L' U' L U' L' U2 L",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + 2look-oll-26:거울 거꾸로",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o36-aa-u2": {
+      "kind": "new",
+      "alg": "F2 U' R' U R' F' L' U' L F U R2 U F2",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o36-ab-0": {
+      "kind": "combo",
+      "alg": "L U F' L F L' U' L2 U' L U' L' U2 L",
+      "pre": "U",
+      "refs": "oll-46:거울 거꾸로 + 2look-oll-26:거울 거꾸로",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o36-ab-u": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R' F' U' L' U L F",
+      "pre": "U2",
+      "refs": "oll-33:거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-ab-ui": {
+      "kind": "combo",
+      "alg": "R' U' F U R U' R' F' R2 L' U' L U R' U2 L' U2 L",
+      "pre": "U2",
+      "refs": "oll-31 + coll-s4:거울",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o36-ab-u2": {
+      "kind": "new",
+      "alg": "F' r2 R' U2 R' U F2 U' R U2 r2 R F",
+      "pre": "U2",
+      "source": "all",
+      "len": 13,
+      "opt": 13
+    },
+    "ll1-o36-e-0": {
+      "kind": "combo",
+      "alg": "L' R U R' U' L U2 R U2 R2 F' U' F U R",
+      "pre": "U'",
+      "refs": "coll-s4 + oll-43:거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o36-e-u": {
+      "kind": "combo",
+      "alg": "R U R' U' R' F R F' l' U' L U' L' U2 l",
+      "pre": "U2",
+      "refs": "oll-33 + oll-6:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-t-0": {
+      "kind": "pair",
+      "alg": "F U' F' U2 F U L R U' R' U L' U2 F'",
+      "pre": "",
+      "from": ["ll1-o38-t-0", "inverse"],
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o36-t-u": {
+      "kind": "combo",
+      "alg": "l' U2 L F' L F L' U L' U l L' U R U' L U R'",
+      "pre": "U2",
+      "refs": "oll-11:거울 거꾸로 + coll-s3:거꾸로",
+      "len": 18,
+      "opt": 14
+    },
+    "ll1-o36-t-ui": {
+      "kind": "combo",
+      "alg": "L F U' R U' R' U' R U2 R' U F' U' L'",
+      "pre": "U'",
+      "refs": "zbll-t1-ub-r + oll-43:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-t-u2": {
+      "kind": "combo",
+      "alg": "L' U' L U' L' U2 L U F R U R' U' F'",
+      "pre": "",
+      "refs": "2look-oll-26:거울 거꾸로 + U + 2look-oll-line",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o36-jb-0": {
+      "kind": "pair",
+      "alg": "L' U' L2 F' L' F2 U F' U' F U' F'",
+      "pre": "U'",
+      "from": ["ll1-o38-ja-ui", "mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o36-jb-u": {
+      "kind": "combo",
+      "alg": "r U' r2 U r2 U r2 U' r F' L F l' U' L' U l",
+      "pre": "U2",
+      "refs": "oll-49 + 2look-oll-24:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-jb-ui": {
+      "kind": "pair",
+      "alg": "F L' F' L' U2 F' L F U2 L U2 F L F'",
+      "pre": "",
+      "from": ["ll1-o38-ja-0", "mirror"],
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-jb-u2": {
+      "kind": "combo",
+      "alg": "L U F U' F' L' r' U2 R U R' U r",
+      "pre": "U'",
+      "refs": "oll-43:거울 + oll-5",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o36-f-0": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U r' U' R U' R' U2 r",
+      "pre": "",
+      "refs": "2look-oll-26:거꾸로 + U + oll-5:거꾸로",
+      "len": 15,
+      "opt": 14
+    },
+    "ll1-o36-f-u": {
+      "kind": "combo",
+      "alg": "R' F' U' F U R L' U' L U L F' L' F",
+      "pre": "U'",
+      "refs": "oll-43:거꾸로 + oll-33:거울",
+      "len": 14,
+      "opt": 14
+    },
+    "ll1-o36-f-ui": {
+      "kind": "combo",
+      "alg": "F R' F' R U R U' R2 U' F R' F' R U R",
+      "pre": "U2",
+      "refs": "oll-33:거꾸로 + oll-46:거꾸로",
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o36-f-u2": {
+      "kind": "combo",
+      "alg": "l U2 L' U' L U' l' F' U' L' U L F",
+      "pre": "U",
+      "refs": "oll-5:거울 + 2look-oll-line:거울 거꾸로",
+      "len": 13,
+      "opt": 11
+    },
+    "ll1-o36-ja-0": {
+      "kind": "combo",
+      "alg": "L' U2 L U L' U L U' R' U' F U R U' R' F' R",
+      "pre": "",
+      "refs": "2look-oll-26:거울 + U' + oll-31",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o36-ja-u": {
+      "kind": "combo",
+      "alg": "R U R' U R U2 R' U L U L F' L' F U' L'",
+      "pre": "U",
+      "refs": "2look-oll-26:거꾸로 + U + oll-46:거울",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-ja-ui": {
+      "kind": "combo",
+      "alg": "l' U' L U' L' U2 l2 U L' U L U' L' U L U2 l'",
+      "pre": "U'",
+      "refs": "oll-6:거울 거꾸로 + oll-53:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-ja-u2": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' R' U' F R' F' R U R",
+      "pre": "U2",
+      "refs": "2look-oll-24:거꾸로 + oll-46:거꾸로",
+      "len": 16,
+      "opt": 12
+    },
+    "ll1-o36-ra-0": {
+      "kind": "combo",
+      "alg": "r' U2 R U R' U r L' U' L U' L' U2 L",
+      "pre": "U'",
+      "refs": "oll-5 + 2look-oll-26:거울 거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-ra-u": {
+      "kind": "new",
+      "alg": "R' F2 r' U' R F2 R' U r2 U' r' R",
+      "pre": "U",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o36-ra-ui": {
+      "kind": "pair",
+      "alg": "F' L' U2 L F U2 F' U' F U2 F' U2 F",
+      "pre": "U",
+      "from": ["ll1-o38-rb-0", "mirror"],
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o36-ra-u2": {
+      "kind": "combo",
+      "alg": "R U2 R' U' R U' R' U R' U' F' U F R",
+      "pre": "U'",
+      "refs": "2look-oll-26 + U + oll-43",
+      "len": 14,
+      "opt": 13
+    },
+    "ll1-o36-rb-0": {
+      "kind": "combo",
+      "alg": "R' U' F R' F' R U R U l' U' L U l F' L' F",
+      "pre": "U2",
+      "refs": "oll-46:거꾸로 + U + 2look-oll-24:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-rb-u": {
+      "kind": "new",
+      "alg": "r F2 R2 F2 L' U' L U F2 R2 F2 r'",
+      "pre": "U2",
+      "source": "all",
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o36-rb-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' l' U2 L F' L F L' U L' U l",
+      "pre": "U2",
+      "refs": "2look-oll-line:거꾸로 + oll-11:거울 거꾸로",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-rb-u2": {
+      "kind": "pair",
+      "alg": "L2 U L' U L' U' F' L' F L2 U' L2",
+      "pre": "U2",
+      "from": ["ll1-o33-nb-0", "inverse-mirror"],
+      "len": 12,
+      "opt": 12
+    },
+    "ll1-o36-y-0": {
+      "kind": "combo",
+      "alg": "L U F' L F L' U' L2 U R U' L U R'",
+      "pre": "U",
+      "refs": "oll-46:거울 거꾸로 + coll-s3:거꾸로",
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-y-u": {
+      "kind": "pair",
+      "alg": "l' F' L U' L' F l U' F' U2 F",
+      "pre": "U",
+      "from": ["ll1-o38-y-0", "mirror"],
+      "len": 11,
+      "opt": 11
+    },
+    "ll1-o36-y-ui": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U R' U' R U R' U' R U' r'",
+      "pre": "U",
+      "refs": "2look-oll-24:거꾸로 + oll-54:거꾸로",
+      "len": 16,
+      "opt": 14
+    },
+    "ll1-o36-y-u2": {
+      "kind": "combo",
+      "alg": "F R U R' U' R U R' U' R' F' r U R U' r'",
+      "pre": "U",
+      "refs": "oll-48 + 2look-oll-24:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-v-0": {
+      "kind": "combo",
+      "alg": "r' U2 R U R' U r L' U R U' L U R'",
+      "pre": "U'",
+      "refs": "oll-5 + coll-s3:거꾸로",
+      "len": 14,
+      "opt": 10
+    },
+    "ll1-o36-v-u": {
+      "kind": "combo",
+      "alg": "F U R U' R2 F' R U R U' R2 F' U' F U R",
+      "pre": "U'",
+      "refs": "oll-9:거꾸로 + oll-43:거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-v-ui": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' L' U R U' L U R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + coll-s3:거꾸로",
+      "len": 13,
+      "opt": 12
+    },
+    "ll1-o36-v-u2": {
+      "kind": "combo",
+      "alg": "L' R U R' U' L U2 R U2 R' L F U F' U' L'",
+      "pre": "U'",
+      "refs": "coll-s4 + oll-43:거울 거꾸로",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-na-0": {
+      "kind": "combo",
+      "alg": "R' U L' U2 R U' R' U2 R L2 F U F' U' L'",
+      "pre": "U2",
+      "refs": "pll-ja + oll-43:거울 거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-nb-0": {
+      "kind": "pair",
+      "alg": "L2 U F' L2 U L U L' U2 L2 U F U2 L2",
+      "pre": "",
+      "from": ["ll1-o38-na-0", "mirror"],
+      "len": 14,
+      "opt": 12
+    },
+    "ll1-o36-ga-0": {
+      "kind": "pair",
+      "alg": "L' U' L2 F' L' F2 U' F' L' U' L U' L' U2 L",
+      "pre": "U'",
+      "from": ["ll1-o38-gc-0", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o36-ga-u": {
+      "kind": "combo",
+      "alg": "F' L' U' L U F U2 L F' L' U' L F L' F' U F",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 + U2 + oll-14:거울",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o36-ga-ui": {
+      "kind": "combo",
+      "alg": "F R' F' r U R U' r' F' U' L' U L F",
+      "pre": "U2",
+      "refs": "2look-oll-24:거꾸로 + 2look-oll-line:거울 거꾸로",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o36-ga-u2": {
+      "kind": "combo",
+      "alg": "F U R U' R' F' U' R U2 R' U' R U' R'",
+      "pre": "U",
+      "refs": "2look-oll-line:거꾸로 + U' + 2look-oll-26",
+      "len": 14,
+      "opt": 11
+    },
+    "ll1-o36-gc-0": {
+      "kind": "combo",
+      "alg": "R U R' U R' F R F' R U2 R' F' L' U' L U F",
+      "pre": "U",
+      "refs": "oll-10 + 2look-oll-line:거울",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-gc-u": {
+      "kind": "pair",
+      "alg": "F U2 L' U L F L F' L' U F' U2 L F' L'",
+      "pre": "",
+      "from": ["ll1-o38-ga-ui", "mirror"],
+      "len": 15,
+      "opt": 13
+    },
+    "ll1-o36-gc-ui": {
+      "kind": "combo",
+      "alg": "r U R' U' r' F R F' l' U2 L U L' U l",
+      "pre": "U",
+      "refs": "2look-oll-24 + oll-6:거울",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o36-gc-u2": {
+      "kind": "combo",
+      "alg": "L U F U' F' U2 L2 U' L2 U' L' U L' U L",
+      "pre": "U2",
+      "refs": "oll-43:거울 + zbll-s1-ub-f:거울",
+      "len": 15,
+      "opt": 11
+    },
+    "ll1-o36-gd-0": {
+      "kind": "combo",
+      "alg": "l F' l2 F' L U2 L' F l2 F l' F U R U' R' F'",
+      "pre": "U'",
+      "refs": "zbll-t4-none:거울 + 2look-oll-line:거꾸로",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o36-gd-u": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L U r' U' R U' R' U2 r",
+      "pre": "",
+      "refs": "coll-s3 + U + oll-5:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-gd-ui": {
+      "kind": "combo",
+      "alg": "L F' L' U' L U F U' L' U R' U' F' U F R",
+      "pre": "U",
+      "refs": "oll-31:거울 거꾸로 + U + oll-43",
+      "len": 16,
+      "opt": 13
+    },
+    "ll1-o36-gd-u2": {
+      "kind": "combo",
+      "alg": "l U L' U L U2 l' R' U2 R F U' R' U' R U F'",
+      "pre": "U'",
+      "refs": "oll-5:거울 거꾸로 + coll-u6",
+      "len": 17,
+      "opt": 14
+    },
+    "ll1-o36-gb-0": {
+      "kind": "combo",
+      "alg": "r U R' U R U2 r' U r' U' R U' R' U2 r",
+      "pre": "",
+      "refs": "oll-6:거꾸로 + U + oll-5:거꾸로",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-gb-u": {
+      "kind": "combo",
+      "alg": "F' U' L' U L F U l' U' L U l F' L' F",
+      "pre": "U2",
+      "refs": "2look-oll-line:거울 거꾸로 + U + 2look-oll-24:거울",
+      "len": 15,
+      "opt": 12
+    },
+    "ll1-o36-gb-ui": {
+      "kind": "combo",
+      "alg": "R U' L' U R' U' L F R U R' U' R U R' U' F'",
+      "pre": "U2",
+      "refs": "coll-s3 + oll-48",
+      "len": 17,
+      "opt": 13
+    },
+    "ll1-o36-gb-u2": {
+      "kind": "pair",
+      "alg": "F' U2 F U R2 U2 R' U' R U' R2 F' U F",
+      "pre": "",
+      "from": ["ll1-o38-gd-u2", "inverse"],
+      "len": 14,
+      "opt": 13
+    }
+  }
+}

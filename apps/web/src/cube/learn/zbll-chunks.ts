@@ -3,7 +3,7 @@
 // 나누는 차례
 // 1. 흐트러뜨리고 되돌리기: 앞 몇 수의 거꾸로가 끝에 있으면 [흐트러뜨리기 · 가운데 · 되돌리기].
 // 2. 되풀이: 같은 덩어리를 두 번 넘게 치는 꼴.
-// 3. 앞에서 배운 공식(ZZ 강 공식, 그 거꾸로·거울) 통째나 그 이어진 일부(세 수 이상), 윗면 돌리기 한 수, 나머지 수로 가장 적은
+// 3. 앞에서 배운 공식(범위 `KnownScope`: ZBLL은 ZZ 강 공식, 1LLL은 CFOP 전체 OLL·PLL까지, 그 거꾸로·거울) 통째나 그 이어진 일부(세 수 이상), 윗면 돌리기 한 수, 나머지 수로 가장 적은
 //    비용이 되게 나눈다(통째 0 · 일부 1 · 윗면 돌리기 1 · 나머지 수마다 2).
 import { copula, wa } from "@/lib/josa";
 import { invertAlg } from "./notation";
@@ -38,14 +38,20 @@ interface Piece {
   /** 통째인가, 일부면 어디 */
   where: "whole" | "front" | "back" | "middle";
 }
-let pieceTable: Map<string, Piece> | null = null;
-/** 앞에서 배운 공식(ZZ 강 공식과 그 거꾸로·거울)의 통째와 이어진 일부(세 수 이상) → 이름 */
-function pieces(): Map<string, Piece> {
-  if (pieceTable) return pieceTable;
+/**
+ * 앞에서 배운 공식의 범위: zz는 ZZ 해법 강 공식(2단계 OLL·PLL, COLL)만, ll1은 CFOP 전체 OLL·PLL과 ZBLL 강 공식까지
+ * (1LLL, HQ 결정 2026-12-03 「1LLL(CFOP 학습자)에서는 전체 OLL·PLL 이어 치기를 그대로 써도 된다」, 1LLL은 ZBLL 강을 함께 쓴다)
+ */
+export type KnownScope = "zz" | "ll1";
+const pieceTables = new Map<KnownScope, Map<string, Piece>>();
+/** 앞에서 배운 공식(범위 안 공식과 그 거꾸로·거울)의 통째와 이어진 일부(세 수 이상) → 이름 */
+function pieces(scope: KnownScope): Map<string, Piece> {
+  const cached = pieceTables.get(scope);
+  if (cached) return cached;
   const m = new Map<string, Piece>();
   // 바꿈 차례를 바깥에 둔다: 같은 수가 여러 공식에 있으면 바꾸지 않은 공식 이름이 먼저 잡는다(안티수네 공식의 거꾸로 = 수네 공식)
   for (const v of VARIANTS)
-    for (const k of KNOWN_ALGS.filter((x) => x.basic)) {
+    for (const k of KNOWN_ALGS.filter((x) => scope === "ll1" || x.basic)) {
       const ref = v ? `${k.id}:${v}` : k.id;
       const t = toks(refAlg(ref));
       const whole = t.join(" ");
@@ -64,7 +70,7 @@ function pieces(): Map<string, Piece> {
           });
         }
     }
-  pieceTable = m;
+  pieceTables.set(scope, m);
   return m;
 }
 
@@ -76,9 +82,9 @@ const WHERE: Record<Piece["where"], string> = {
 };
 
 /** 앞에서 배운 공식 조각·윗면 돌리기·나머지로 가장 적은 비용이 되게 나눈다 */
-function segment(t: string[]): AlgChunk[] {
+function segment(t: string[], scope: KnownScope): AlgChunk[] {
   const n = t.length;
-  const P = pieces();
+  const P = pieces(scope);
   const best: { cost: number; chunks: AlgChunk[] }[] = [
     { cost: 0, chunks: [] },
   ];
@@ -149,7 +155,7 @@ function segment(t: string[]): AlgChunk[] {
 }
 
 /** 공식을 덩어리로 나눈다 */
-export function chunkAlg(alg: string): AlgChunk[] {
+export function chunkAlg(alg: string, scope: KnownScope = "zz"): AlgChunk[] {
   const t = toks(alg);
   const n = t.length;
   // 1. 흐트러뜨리고 되돌리기(가장 긴 앞부분)
@@ -168,7 +174,7 @@ export function chunkAlg(alg: string): AlgChunk[] {
         moves: mid.join(" "),
         kind: "middle",
         say: "흐트러뜨린 채로 이 덩어리를 쳐요.",
-        inner: segment(mid),
+        inner: segment(mid, scope),
       },
       {
         moves: post,
@@ -192,7 +198,7 @@ export function chunkAlg(alg: string): AlgChunk[] {
       }));
   }
   // 3. 앞에서 배운 공식 조각
-  return segment(t);
+  return segment(t, scope);
 }
 
 /** 덩어리에서 「나머지 수」(앞에서 배운 공식 조각이 아닌 수) 수 */

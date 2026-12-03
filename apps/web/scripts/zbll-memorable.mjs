@@ -4,7 +4,7 @@
 //
 // 쓰는 법(apps/web에서):
 //   ZBLL_CACHE=<거리 표 폴더> ZBLL_WORKERS=2 node --experimental-transform-types --import ./scripts/ts-hook.mjs scripts/zbll-memorable.mjs
-//   - 거리 표는 `zbll-search.mjs`와 같은 것을 쓴다(ZBLL_CACHE, 없으면 만든다).
+//   - 거리 표는 `zbll-search.mjs`와 같은 것을 쓴다(ZBLL_CACHE, 없으면 만든다). 탐색기는 공통 모듈 `ll-search-core.mjs`.
 //   - (경우, 앞 수)마다 찾은 것을 같은 폴더 zbll-memorable.json에 쌓아, 끊겨도 다시 돌리면 이어 간다.
 //   - 일꾼 스레드 수는 ZBLL_WORKERS(기본 2). 이 맥은 함께 쓰고 다른 탐색도 돌 수 있다.
 //
@@ -28,7 +28,7 @@ import {
   fromLl,
   makeSearcher,
   PRE,
-} from "./zbll-search.mjs";
+} from "./ll-search-core.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "../src/cube/learn/zbll-wraps.json");
@@ -107,7 +107,7 @@ async function main() {
   process.stderr.write(`대상 ${targets.length}경우\n`);
 
   const t0 = Date.now();
-  const tables = buildTables();
+  const tables = buildTables(CACHE);
   process.stderr.write(
     `거리 표 준비 ${((Date.now() - t0) / 1000).toFixed(1)}초\n`,
   );
