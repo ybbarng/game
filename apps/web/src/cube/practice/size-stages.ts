@@ -323,6 +323,7 @@ const CUBIE_METHODS_3: readonly (PracticeMethod | MoreMethod)[] = [
   "cfop",
   "roux",
   "zz",
+  "zz-coll",
   "petrus",
 ];
 

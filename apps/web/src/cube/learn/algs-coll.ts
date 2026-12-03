@@ -1,6 +1,7 @@
 // COLL 42(ZZ(COLL·EPLL) 해법): 공식 훈련 자료. 고른 공식과 까닭·덩어리·알아보는 법은 `coll-picks.ts`에 있고, 여기는
 // 공식 훈련·다 익혔는지 확인·묶음 섞기가 쓰는 꼴(`AlgCase`)로 옮긴다. 대표 공식은 고른 공식, 그다음 CubeSkills 제안이
-// 다르면 대안으로 둔다(앞의 y·괄호는 뺀다). Cubie 공식 연습 단계에는 넣지 않는다(사이트 강·자유 훈련 전용).
+// 다르면 대안으로 둔다(앞의 y·괄호는 뺀다). 사이트에서는 강·자유 훈련으로 열고, Cubie 공식 연습은 ZZ(COLL·EPLL) 「COLL」
+// 단계(`practice/method-stages.ts`)가 이 묶음을 그대로 쓴다.
 import { COLL_PICKS, COLL_SHAPES } from "./coll-picks";
 import type { AlgCase } from "./types";
 

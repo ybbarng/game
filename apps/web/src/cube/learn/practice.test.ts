@@ -41,7 +41,7 @@ describe("해법 배우기의 연습 칸", () => {
       "/cube/train?set=2look-oll",
       "/cube/train?set=2look-pll",
       "/cube/train/cross",
-      // ZZ(COLL·EPLL)의 COLL 강(docs/47 16-51). Cubie 공식 연습 단계가 아니라 자유 훈련으로 연다
+      // ZZ(COLL·EPLL)의 COLL 강(docs/47 16-60). 사이트 공식 연습 단계가 아니라 자유 훈련으로 연다(Cubie는 COLL 단계)
       "/cube/train?set=coll",
     ]);
     expect(links.slice(0, 3).every((l) => l.kind === "practice")).toBe(true);
