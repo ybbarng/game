@@ -35,6 +35,8 @@ const SUNE: &str = "R U R' U R U2 R'";
 const ANTI_SUNE: &str = "R U2 R' U' R U' R'";
 const T_PERM: &str = "R U R' U' R' F R2 U' R' U' R U R' F'";
 const UA_PERM: &str = "R U' R U R U R U' R' U' R2";
+/// 같은 Ua를 큐브를 돌려 다른 세 엣지에(사이트 `y ${UA_PERM} y'`)
+const UA_PERM_Y: &str = "y R U' R U R U R U' R' U' R2 y'";
 const EDGE_FLIP: &str = "F R U R' U' F'";
 const AA_PERM: &str = "x R' U R' D2 R U' R' D2 R2 x'";
 const AB_PERM: &str = "x R2 D2 R U R' D2 R U' R x'";
@@ -92,6 +94,8 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
         (3, "ll-edges") => &[AA_PERM, AB_PERM, TWIST_PAIR],
         // OLL(윗면 색만 봄): 방향을 그대로 두고 자리만 옮기는 공식
         (3, "oll") => &["U", T_PERM, UA_PERM],
+        // ZZ(COLL·EPLL) COLL(코너만 봄): 위 층 엣지 자리만 섞는 3-사이클 둘(코너는 그대로)
+        (3, "coll") => &[UA_PERM, UA_PERM_Y],
         // 코너 블럭과 센터 블럭만 보는 단계(코너 먼저 「코너 여덟」): 엣지 블럭만 옮기거나 뒤집는 공식(위·옆·아래 층 엣지
         // 셋 돌리기, 위 엣지 둘 뒤집기). 어느 쪽으로 쥐어도 코너·센터는 그대로다
         (3, "corners-centers") => &[

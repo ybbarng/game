@@ -1436,10 +1436,10 @@ test(
     await fromApp(page, { type: "focus", focused: true });
     await fromApp(page, { type: "caps", hintBubble: true });
 
-    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 13개 + 나머지 해법 단계 26개, 코너 먼저 둘 포함)
+    // 메뉴에 보일 단계를 앱에 알린다(사이트 연습 단계 13개 + 나머지 해법 단계 27개, 코너 먼저 둘·ZZ(COLL·EPLL) COLL 포함)
     await expect
       .poll(async () => (await sentLast(page, "state"))?.practiceStages?.length)
-      .toBe(39);
+      .toBe(40);
     expect((await sentLast(page, "state"))?.practice).toBeNull();
 
     // 메뉴 「공식 연습 ▸ CFOP ▸ PLL ▸ T 퍼뮤」(상황 하나)
@@ -1913,6 +1913,16 @@ test(
         .last(),
     ).toHaveAttribute("data-mini-picker-picture", "cube");
     await shot(page, "mini-picker-f2l", info.project.name);
+    // ZZ(COLL·EPLL) COLL: 42경우와 섞어서 카드, 코너 블럭만 보이는 가리기라 윗면 평면도(docs/47 16-60)
+    await picker.locator('[data-mini-picker-stage="zzc-coll"]').click();
+    const coll = picker.locator('[data-mini-picker-grid="zzc-coll"]');
+    await expect(coll.locator("[data-mini-picker-card]")).toHaveCount(43);
+    await expect(
+      coll.locator(
+        '[data-mini-picker-card="coll-s1"] [data-mini-picker-picture]',
+      ),
+    ).toHaveAttribute("data-mini-picker-picture", "top");
+    await shot(page, "mini-picker-coll", info.project.name);
   },
 );
 

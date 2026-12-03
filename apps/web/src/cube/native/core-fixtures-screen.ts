@@ -51,6 +51,7 @@ export const CORE_MASKS: readonly MaskName[] = [
   "eo-edges",
   "ll-cross",
   "ll-edges",
+  "coll",
   "f2l-oll",
   "ll-twist",
   "petrus-f2l",

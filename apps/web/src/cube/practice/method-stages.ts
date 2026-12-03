@@ -3,9 +3,15 @@
 // 표의 경우 id·그림 글, 상황 만들기는 표 그림을 만드는 수(맞춘 큐브에서, 단계의 쥐기를 뺀 나머지), 가리기는 표의 가리기.
 // 공식은 새로 짓지 않는다. 그 시작 모양에서 강의 경우별 정해진 길(learn/*-path.ts)이 내는 수 그대로다(쥐는 y·U까지).
 // 그래서 강이 「이 모양이면 → 이렇게 쥐고 → 이 공식 n번」으로 가르친 것을 그대로 되풀이한다.
-import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
+import {
+  applyMoves,
+  invertMoves,
+  parseMoves,
+  solvedCube,
+} from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
+import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
 import {
   BEGINNER_CASE_SHEETS,
   type BeginnerCaseSheet,
@@ -15,7 +21,7 @@ import {
   runCornersFirstStage,
   stepMovesCf,
 } from "../learn/corners-first-path";
-import { goalMet } from "../learn/judge";
+import { goalForCase, goalMet } from "../learn/judge";
 import {
   CMLL_H,
   LSE_EO4,
@@ -47,7 +53,7 @@ import {
   type TwistFirstStageId,
   twistFirstMoves,
 } from "../learn/twist-first-path";
-import type { GoalName, MaskName } from "../learn/types";
+import type { AlgCase, GoalName, MaskName } from "../learn/types";
 import { nextEo, runZz, stepMovesZz } from "../learn/zz-path";
 import type { AnyStage, DrillCase, MoreMethod } from "./types";
 
@@ -56,6 +62,7 @@ export const MORE_METHOD_TITLE: Record<MoreMethod, string> = {
   "twist-first": "처음 맞추기(코너 방향 먼저)",
   "one-alg": "공식 하나로 맞추기",
   roux: "루",
+  "zz-coll": "ZZ(COLL·EPLL)",
   petrus: "페트루스",
   "corners-first": "코너 먼저",
 };
@@ -641,17 +648,44 @@ const SPECS: SheetSpec[] = [
   },
 ];
 
-/** 3×3 다른 해법 단계(해법 카드 차례) */
-export const MORE_STAGES: AnyStage[] = SPECS.map(sheetStage);
+/**
+ * ZZ(COLL·EPLL)의 COLL 42(docs/47 16-60). 경우 표 대신 강의 공식 묶음(`algs-coll.ts`, 대표 공식 = 강이 고른 공식, 다르면
+ * CubeSkills 제안을 대안)을 CFOP OLL·PLL 단계처럼 그대로 쓴다: 흰 면 아래로 쥐고, 판정은 강·사이트 훈련과 같은
+ * `goalForCase`(코너 블럭 넷이 방향·자리 모두, 윗면 돌리기로 맞출 수 있으면 됨). 엣지 블럭 자리는 다음 EPLL이 맞춘다
+ */
+function collStage(): AnyStage {
+  const set = ALG_SETS.find((s) => s.set === "coll") as AlgSetInfo;
+  return {
+    id: "zzc-coll",
+    title: "COLL",
+    method: "zz-coll",
+    hold: "z2",
+    // 코너 블럭만 보고 알아보게 위 층 엣지 블럭은 노란 스티커만(진행기가 엣지 블럭 자리를 섞는다, drill.ts `fillAlgs`)
+    mask: "coll",
+    auf: true,
+    goal: (c) => goalForCase(set, c.source as AlgCase),
+    cases: set.cases.map(
+      (c): DrillCase => ({
+        id: c.id,
+        name: c.name,
+        ...(c.group ? { group: c.group } : {}),
+        algs: c.algs,
+        source: c,
+      }),
+    ),
+  };
+}
 
-/** 시작 모양(윗면 돌리기 없이)이 이미 통과 모양인가(시험용) */
+/** 3×3 다른 해법 단계(해법 카드 차례) */
+export const MORE_STAGES: AnyStage[] = [...SPECS.map(sheetStage), collStage()];
+
+/** 시작 모양(윗면 돌리기 없이)이 이미 통과 모양인가(시험용). 상황 만들기가 없으면 흔한 공식의 거꾸로(진행기와 같다) */
 export const startsAtGoal = (stage: AnyStage, c: DrillCase): boolean =>
   goalMet(
     3,
-    applyMoves(
-      3,
-      solvedCube(3),
-      parseMoves(3, join([stage.hold, c.setup ?? ""])),
-    ),
+    applyMoves(3, solvedCube(3), [
+      ...parseMoves(3, join([stage.hold, c.setup ?? ""])),
+      ...(c.setup ? [] : invertMoves(parseMoves(3, c.algs[0] as string))),
+    ]),
     stage.goal(c),
   );

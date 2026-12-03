@@ -240,9 +240,9 @@ describe("그래프", () => {
     ]);
   });
 
-  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·코너 먼저 두 걸음은 그 강이 있다)", () => {
+  it("단원이 없는 걸음은 사이트에 없는 마지막 층 갈래다(코너 방향 먼저 두 걸음은 신광사 해법 강, 페트루스 F2L 마무리·코너 먼저 두 걸음·ZZ(COLL·EPLL) COLL은 그 강이 있다)", () => {
     expect(MAP_EDGES.filter((e) => !e.lessons.length).map((e) => e.id)).toEqual(
-      ["coll", "zbll", "1lll"],
+      ["zbll", "1lll"],
     );
   });
 
@@ -256,6 +256,8 @@ describe("그래프", () => {
       "roux",
       "zz",
       "petrus",
+      // 2026-12-02 COLL 강이 생겨 걸음마다 강이 있다(지도에서는 mapExtra로 접어 둔다, docs/47 16-60)
+      "zz-coll",
       "corners-first",
       "222-beginner",
       "222-from333",
@@ -266,9 +268,10 @@ describe("그래프", () => {
     ]);
   });
 
-  it("지도에서만 접는 해법은 공식 하나로 맞추기와 코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59)", () => {
+  it("지도에서만 접는 해법은 공식 하나로 맞추기·ZZ(COLL·EPLL)·코너 먼저다(카드는 보통 카드, docs/56 3-1·docs/47 16-59·16-60)", () => {
     expect(MAP_METHODS.filter((m) => m.mapExtra).map((m) => m.id)).toEqual([
       "one-alg",
+      "zz-coll",
       "corners-first",
     ]);
   });
@@ -326,7 +329,7 @@ describe("공식 수", () => {
       "petrus-223": 0,
       "petrus-eo": 0,
       "petrus-f2l": 0,
-      coll: null,
+      coll: 42,
       zbll: null,
       "1lll": null,
       // 코너 돌리기·「코너 자리」 공식 · 키홀 둘·마지막 키홀·가운데 층 셋·뒤집기(docs/47 16-59)
@@ -368,7 +371,8 @@ describe("공식 수", () => {
       roux: 9,
       zz: 25,
       petrus: 13,
-      "zz-coll": null,
+      // EO라인·블록은 ZZ와 같고, COLL 42와 엣지 자리 공식(docs/47 16-60)
+      "zz-coll": 58,
       "zz-zbll": null,
       "cfop-1lll": null,
       "corners-first": 9,
@@ -959,7 +963,9 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
   it("단계 지도가 있는 과정의 기본 해법은 카드 띠 칸 수가 그 과정의 단계 수와 같다", () => {
     // 2단계 OLL·PLL은 두 번에 나누는 것이 해법의 정체라 카드 띠에 OLL 둘·PLL 둘을 보인다(2026-11-26 사용자). 강 화면
     // 단계 지도도 같은 다섯 칸이다(2026-11-29, docs/47 16-41. 예전에는 아래 두 층·OLL·PLL 세 칸이라 둘 모자랐다)
-    const more: Partial<Record<string, number>> = {};
+    // ZZ(COLL·EPLL)은 이름이 가리키는 COLL·EPLL 나눔이 띠에 보여 ZZ 강의 단계 지도(마지막 층 한 칸)보다 한 칸 많다
+    // (2026-12-02 COLL 강이 생겨 기본 카드가 됨, docs/47 16-60)
+    const more: Partial<Record<string, number>> = { "zz-coll": 1 };
     const got = Object.fromEntries(
       MAP_METHODS.filter(
         (m) => !m.extra && m.course && STAGE_SPECS[m.course],
@@ -983,6 +989,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
         "cfop",
         "roux",
         "zz",
+        "zz-coll",
         "corners-first",
         "222-beginner",
         "222-from333",

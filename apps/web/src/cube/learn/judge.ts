@@ -519,6 +519,17 @@ export function maskFor(
       const g = cubeGroups(n, U);
       return maskFromPieces(n, [...g.f2l, ...g.lastLayerEdges], "gray");
     }
+    case "coll": {
+      // ZZ(COLL·EPLL) COLL은 코너 블럭만 보고 알아본다: 아래 두 층과 윗층 코너 블럭은 색, 윗층 엣지 블럭은 노란 스티커만
+      // 색이고 옆 스티커는 회색(방향은 보이되 자리는 드러나지 않는다. 엣지 블럭 자리는 다음 EPLL)
+      const g = cubeGroups(n, U);
+      const out = maskFromPieces(n, [...g.f2l, ...g.lastLayerCorners], "gray");
+      const topo = cubeTopology(n);
+      for (const p of g.lastLayerEdges)
+        for (const s of topo.pieces[p]?.stickers ?? [])
+          if (stickerFace(n, s) === YELLOW) out[s] = "visible";
+      return out;
+    }
     case "ll-twist":
     case "f2l-oll": {
       // 앞 단계까지 맞춘 조각(아래 두 층, ll-twist는 윗층 엣지까지)은 색으로, 이번 단계에서 볼 노란 칸도 색으로,
@@ -1068,6 +1079,9 @@ export function goalForCase(set: AlgSetInfo, c: AlgCase): GoalName {
       return c.group === "corners" ? "yellow-corners" : "ll";
     case "ortega-oll":
       return "2x2-both-faces";
+    // COLL: 코너 블럭 넷이 방향·자리 모두 맞으면 된다(엣지 블럭 자리는 다음 EPLL)
+    case "coll":
+      return "yellow-corners";
     default:
       return "solved";
   }
@@ -1083,6 +1097,7 @@ function heldSet(set: AlgSetInfo): boolean {
     "2look-pll",
     "ortega-oll",
     "ortega-pbl",
+    "coll",
   ].includes(set.set);
 }
 
@@ -1104,7 +1119,9 @@ function normalBase(set: AlgSetInfo, c: AlgCase, rng: RngState): PuzzleState {
           )
         : fromAlg(n, randomLastLayer(rng, PLL_ALGS, 4), z2Solved());
     case "2look-pll":
-      return c.group === "corners"
+    case "coll":
+      // 코너 블럭만 보는 상황: 위 층 엣지 블럭 자리를 섞어 둔다(방향은 그대로)
+      return set.set === "coll" || c.group === "corners"
         ? fromAlg(n, randomLastLayer(rng, EDGE_CYCLES, 3, true), z2Solved())
         : z2Solved();
     case "ortega-oll":

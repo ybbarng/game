@@ -28,6 +28,7 @@ const TOP_SETS: ReadonlySet<AlgSet> = new Set([
   "2look-pll",
   "ortega-oll",
   "ortega-pbl",
+  "coll",
 ]);
 
 /** 그 묶음 그림이 윗면 평면도인지 */
