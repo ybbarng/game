@@ -2,8 +2,8 @@
 //
 // 경우 목록을 화면에서 다시 세면(`ll1-cases.ts` `ll1Catalog`) 700ms 걸려서, 화면은 생성 스크립트(scripts/ll1-slim.mjs)가 만든 작은
 // 자료만 쓴다.
-// - `ll1-ids.json`(gzip 1KB 안, 처음부터): OLL마다 경우 id 꼬리. 경우 이름·OLL·남는 PLL은 id에서 읽는다(「ll1-o33-ua-ui」 →
-//   「OLL 33 + U' + Ua퍼뮤」). 해법 화면 공식 수, 묶음 키, 훈련 묶음 이름이 쓴다.
+// - `ll1-ids.json`(gzip 3.4KB, 처음부터): OLL마다 경우 id 꼬리와 강에서 가르치는 갈래. 경우 이름·OLL·남는 PLL은 id에서
+//   읽는다(「ll1-o33-ua-ui」 → 「OLL 33 + U' + Ua퍼뮤」). 해법 화면 공식 수, 묶음 키, 훈련 묶음 이름, 강 요약·해 보기 수가 쓴다.
 // - `ll1-algs.json`(gzip 22KB, 1LLL 훈련·표·강을 열 때만): 경우마다 「공식 앞 윗면 돌리기|공식」. 그림은 흰 면 아래로 쥐고
 //   「공식 앞 윗면 돌리기 + 공식」을 거꾸로 친 모양이다(OLL 강 쥔 모양에서 그대로 치면 다 맞는다).
 // 단위 시험은 `ll1-sync.ts` 별칭이 자료를 바로 넣어 준다(사이트에서는 null).
@@ -25,21 +25,63 @@ export interface Ll1OllInfo {
   caseIds: string[];
 }
 
+const RAW = idData as [string, string, string][];
+
 /** OLL 50(묶음 차례 → OLL 강 차례), 경우는 경우 목록 차례 */
-export const LL1_OLLS: Ll1OllInfo[] = (idData as [string, string][]).map(
-  ([num, tails]) => {
-    const oll = `oll-${num}`;
-    const bundle = LL_PICKS.find((p) => p.id === oll)?.lesson as Ll1BundleKey;
-    return {
-      oll,
-      num,
-      bundle,
-      caseIds: tails.split(" ").map((t) => `ll1-o${num}-${t}`),
-    };
-  },
-);
+export const LL1_OLLS: Ll1OllInfo[] = RAW.map(([num, tails]) => {
+  const oll = `oll-${num}`;
+  const bundle = LL_PICKS.find((p) => p.id === oll)?.lesson as Ll1BundleKey;
+  return {
+    oll,
+    num,
+    bundle,
+    caseIds: tails.split(" ").map((t) => `ll1-o${num}-${t}`),
+  };
+});
 
 export const LL1_IDS: string[] = LL1_OLLS.flatMap((o) => o.caseIds);
+
+/** 강에서 가르치는 갈래(ll1-picks.ts `ll1TeachRoles`가 정한 것, 생성 스크립트가 id 자료에 적어 둠) */
+export type Ll1TeachRole =
+  | { role: "combo" }
+  | { role: "new" }
+  | {
+      role: "pair";
+      src: string;
+      rel: "inverse" | "mirror" | "inverse-mirror";
+    };
+
+const REL_LETTER = {
+  i: "inverse",
+  m: "mirror",
+  b: "inverse-mirror",
+} as const;
+
+const ROLES: Map<string, Ll1TeachRole> = new Map(
+  RAW.flatMap(([, , roles], k) => {
+    const ids = (LL1_OLLS[k] as Ll1OllInfo).caseIds;
+    return roles.split(" ").map((t, i): [string, Ll1TeachRole] => {
+      const id = ids[i] as string;
+      if (t === "c") return [id, { role: "combo" }];
+      if (t === "n") return [id, { role: "new" }];
+      return [
+        id,
+        {
+          role: "pair",
+          src: LL1_IDS[Number(t.slice(1))] as string,
+          rel: REL_LETTER[t[0] as keyof typeof REL_LETTER],
+        },
+      ];
+    });
+  }),
+);
+
+/** 경우를 강에서 가르치는 갈래 */
+export function ll1Role(id: string): Ll1TeachRole {
+  const r = ROLES.get(id);
+  if (!r) throw new Error(`1LLL 갈래 없음: ${id}`);
+  return r;
+}
 
 const TURN_OF: Record<string, Ll1Turn> = {
   "0": "",

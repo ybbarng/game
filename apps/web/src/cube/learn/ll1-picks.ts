@@ -100,6 +100,69 @@ export function ll1PickChunks(p: Ll1Pick): AlgChunk[] {
   );
 }
 
+/** 강에서 가르치는 갈래: 이어 치기 / 외우는 공식(무리에서 배우는 차례가 가장 앞선 경우) / 그 짝(앞에서 익힌 공식의 거꾸로·거울) */
+export type Ll1Role =
+  | { role: "combo" }
+  | { role: "new" }
+  | { role: "pair"; src: string; rel: PairRelation };
+
+const BITS: Record<PairRelation, number> = {
+  inverse: 1,
+  mirror: 2,
+  "inverse-mirror": 3,
+};
+const REL_OF: PairRelation[] = [
+  "inverse",
+  "inverse",
+  "mirror",
+  "inverse-mirror",
+];
+
+/**
+ * 고른 공식의 무리(새 공식 하나 + 그 거꾸로·거울 짝)에서 배우는 차례(`order`, 강 차례 = 경우 목록 차례)가 가장 앞선 경우를 외우는
+ * 공식으로, 나머지를 그 공식의 짝으로 다시 정한다. 자료의 새 공식이 배우는 차례에서 뒤에 오면 짝이 먼저 나오기 때문이다
+ * (ZBLL은 이런 짝을 새 공식으로 가르쳤다, docs/47 16-70). 거꾸로·거울은 서로 바꿔도 같고 두 번 하면 처음으로 돌아오니, 짝 사이
+ * 관계는 두 관계를 겹친 것이다
+ */
+export function ll1TeachRoles(
+  order: readonly string[],
+  picks: Record<string, Ll1Pick>,
+): Map<string, Ll1Role> {
+  const at = new Map(order.map((id, i) => [id, i]));
+  const fam = new Map<string, { id: string; bits: number }[]>();
+  for (const id of order) {
+    const p = picks[id];
+    if (!p) throw new Error(`고른 공식 없음: ${id}`);
+    if (p.kind === "combo") continue;
+    const root = p.kind === "pair" ? (p.from as [string, PairRelation])[0] : id;
+    const bits =
+      p.kind === "pair" ? BITS[(p.from as [string, PairRelation])[1]] : 0;
+    const list = fam.get(root) ?? [];
+    list.push({ id, bits });
+    fam.set(root, list);
+  }
+  const out = new Map<string, Ll1Role>();
+  for (const id of order)
+    if (picks[id]?.kind === "combo") out.set(id, { role: "combo" });
+  for (const members of fam.values()) {
+    const first = [...members].sort(
+      (a, b) => (at.get(a.id) as number) - (at.get(b.id) as number),
+    )[0] as { id: string; bits: number };
+    for (const m of members)
+      out.set(
+        m.id,
+        m === first
+          ? { role: "new" }
+          : {
+              role: "pair",
+              src: first.id,
+              rel: REL_OF[first.bits ^ m.bits] as PairRelation,
+            },
+      );
+  }
+  return out;
+}
+
 const amount = (t: string) => (t.endsWith("2") ? 2 : t.endsWith("'") ? 3 : 1);
 /** 이어 붙인 곳에서 같은 면 수를 합친다(R' R → 없음, R R → R2) */
 export function joinMoves(parts: string[]): string {

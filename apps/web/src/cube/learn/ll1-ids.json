@@ -1,202 +1,252 @@
 [
   [
     "2",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c n c i5 c c c n n c n i12 c n i17 n n m20 c n n n n n c c c i24 i23 m25 n n n i34 c c i27 c c n c c c c c c c c c c c n m26 c m27 c m36 b34 m34 m35 c c c m43 c b27 c c"
   ],
   [
     "1",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui ab-0 ab-u ab-u2 t-0 t-ui t-u2 jb-0 jb-ui f-0 f-ui f-u2 ja-ui ja-u2 ra-ui ra-u2 rb-u rb-u2 ga-0 ga-ui ga-u2 gc-ui gd-0 gd-ui gd-u2 gb-ui"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui ab-0 ab-u ab-u2 t-0 t-ui t-u2 jb-0 jb-ui f-0 f-ui f-u2 ja-ui ja-u2 ra-ui ra-u2 rb-u rb-u2 ga-0 ga-ui ga-u2 gc-ui gd-0 gd-ui gd-u2 gb-ui",
+    "c c b26 c b36 i36 i26 c c i19 c c i14 c c c c c n i25 n c i35 c b25 n c c i43 n m101 c c b43 b101 c c c i101 b35"
   ],
   [
     "3",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c n c c c c c c c c c n c c n c c c n c c b125 n n c n b136 n c c n n n c n n c n b144 n c b128 b151 n c c c c c c n c b132 c b139 n c b145 b146 b148 c c b169 n c c b177 c n b137"
   ],
   [
     "4",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c i115 c c c c c c m139 m148 i128 i144 i145 m177 c i177 c c i151 c i148 c i146 m144 c i153 i139 i136 m151 i137 i149 c c c c c c c c m137 m125 c i164 m132 c c i132 c c c c c c i157 m169 m145 i169 c i125 i141 c m136 c c c i182 m146 m128"
   ],
   [
     "17",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c n c c c c n n c n n n n n c m267 c n m266 c n c c c c c c m263 n n m269 m265 m276 c c c c n n m262 c c c c n c c m284 c m293 n n n c m273 m268 c c m307 c i294 c m306 c c m257 c n i300 c m308 c"
   ],
   [
     "18",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c n n n c c n c c n c c c c c c c b257 n n i265 c c c c c i263 c c b262 c i356 i266 n c b267 n c n c c c i375 c c n c b265 m355 m356 i257 b263 c c c c m370 m373 i267 b266 c b356 i262"
   ],
   [
     "19",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c i284 i273 b276 b306 c c c i268 b307 i293 b308 c i338 n n n c i415 i339 i307 c c n i346 c c c i370 c c n i343 c c c c c c c c c c c c b370 c b273 i276 c b268 i306 b284 c i308 b293 c n c c c n b355 c c m457 c c c m461 i355 c"
   ],
   [
     "20",
-    "skip ua-u ub-ui h-0 z-u aa-u ab-u2 e-0 t-0 jb-0 f-0 ja-ui ra-0 rb-ui y-u v-ui na-0 nb-0 ga-0 gc-0 gd-0 gb-0"
+    "skip ua-u ub-ui h-0 z-u aa-u ab-u2 e-0 t-0 jb-0 f-0 ja-ui ra-0 rb-ui y-u v-ui na-0 nb-0 ga-0 gc-0 gd-0 gb-0",
+    "c c c n n n i477 n n c n c c c c n n m488 n m490 n m492"
   ],
   [
     "45",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c n c c n m499 m502 c c c c c c c c n n c c c c n c c c c c c c c c c c c c n c c c n n c c n c c c m514 c c c c m538 c c c m513 c n m519 c m556 m533 c c c c c"
   ],
   [
     "33",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c n c c c n c c n c c c c n n c c n c c c c n c c c n m582 n c n c m581 c c m590 m585 c c c c c i541 c c c c c m573 c m576 c c m569 c c c c c c c c m596 c m594 c c c m598 c"
   ],
   [
     "6",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c n c c c c n c c c c c n c b651 n n c c c c c n n c c c n n b661 n n c c c c c c n c c c c c n c c c n c c c c n c c c n n n c n c n c c c c c c c"
   ],
   [
     "5",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c m645 c c i640 c c c c c c c m654 m655 c i651 c m651 c c c m662 m661 c c c c c i661 m670 m669 c m666 i667 c c c m683 c c c c c m677 c c m687 c c c c c c i692 m698 m700 c c c i696 c m697 c c c c m702 c c c"
   ],
   [
     "34",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c n c n c c c n c c c c c c c c n c n c c m785 c n c c c c c c c c c c m805 c c c c n c m798 c c b538 c c c m789 c m783 c c c c c i538 m800 c n c n c c c c c c c c c c"
   ],
   [
     "46",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c n c c n c c c c m858 c m855 c c c n c c c c c c c n c n n c c b594 c n c c c c c n c c m877 c m891 c c n c c c c n c c c c m904 c n c m879 c c m885 c n c m869 i594 c m899 m911 c"
   ],
   [
     "38",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c n c c n b785 c c c n n c n c c c n n n c c n c c c c c c c c c c c n c n c c b569 c n n c c n n c c c c c c c n c c c n c n c c c c c c n c c c c"
   ],
   [
     "36",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c i785 c m931 c m928 c c c m937 m936 m944 i945 c m943 c c c m939 c c i948 c c c m962 c m960 c c c c c c c c c c m971 m968 c c m967 c i569 c m972 c c c c c c c m980 m986 c c c c m984 c c c c c c c c c i993"
   ],
   [
     "28",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c c c c n c c c n c c n c m1084 c m1088 n n n n c c c c n b1098 n c b1099 i1098 m1106 n c m1097 m1098 c c n n n n c m1119 c c m1091 n i1111 i1099 n c n b1129 c c m1129 m1126 i1104 i1129 m1099 i1096 m1131"
   ],
   [
     "57",
-    "ua-0 ua-u2 ub-0 ub-u ub-ui ub-u2 z-0 z-u aa-u aa-u2 ab-ui ab-u2 e-0 e-u t-0 t-u jb-0 jb-u f-0 f-u ja-0 ja-ui ra-0 ra-u rb-0 rb-ui y-0 y-u y-ui y-u2 v-0 v-u2 ga-0 ga-u gc-0 gc-u gd-0 gd-u gb-0 gb-u"
+    "ua-0 ua-u2 ub-0 ub-u ub-ui ub-u2 z-0 z-u aa-u aa-u2 ab-ui ab-u2 e-0 e-u t-0 t-u jb-0 jb-u f-0 f-u ja-0 ja-ui ra-0 ra-u rb-0 rb-ui y-0 y-u y-ui y-u2 v-0 v-u2 ga-0 ga-u gc-0 gc-u gd-0 gd-u gb-0 gb-u",
+    "c c c c c c c c c c i1084 c c i1091 i1088 c c c c c c n c n b1084 b1165 b1091 n n c m1170 n i1165 c c m1165 b1088 n n c"
   ],
   [
     "44",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c n n c c n c c c c c c c c c c c c i585 c c c c c n n c c c c n b590 c c c n n c b971 c i943 c n c c c c c c c c c c c c c c c c n c c n n c c n c c n"
   ],
   [
     "43",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c i1189 c c i1186 m1185 c c c c c c c c c c c c b585 c c c c m1219 c c c m1214 i590 c c c m1209 c m1208 c c m1226 b943 c c i971 i1220 c c c c c c c c c c c c c m1243 c c c c c m1253 m1250 c c c i1246 m1247"
   ],
   [
     "31",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c i960 c n c c i968 b931 c c c c c c c c c i800 b904 c n n c c c c c c c c c b514 c c c c c n n c c c c n c c c n c c n i937 b944 c n n n c c c c c c c n c n c c c c n"
   ],
   [
     "32",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c b968 i931 c c c m1329 b960 c c c i904 c c b800 c c c c m1346 m1347 c c c c c m1363 c c c c i514 c c c c c c c c m1369 c c i1364 c m1373 c c c i944 c m1376 b937 m1381 m1380 c c c c m1382 c c c c c c m1397 i1390 i1392 c c"
   ],
   [
     "51",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c c c c c n n c n c c c c c c n c c c c c c c c c c c m1485 c c c c c c c c c c c c c c c c c c n c c c c c c m1486 c c c m1495 c c m1488 n"
   ],
   [
     "56",
-    "ua-0 ua-u ua-ui ua-u2 ub-0 ub-u2 z-0 z-u aa-u aa-u2 ab-ui ab-u2 e-u t-0 t-u jb-0 jb-u f-0 f-u ja-0 ja-ui ra-0 ra-u rb-0 rb-ui y-0 y-u y-u2 v-u v-ui v-u2 na-0 ga-0 ga-u gc-0 gc-u gd-0 gd-u gb-0 gb-u"
+    "ua-0 ua-u ua-ui ua-u2 ub-0 ub-u2 z-0 z-u aa-u aa-u2 ab-ui ab-u2 e-u t-0 t-u jb-0 jb-u f-0 f-u ja-0 ja-ui ra-0 ra-u rb-0 rb-ui y-0 y-u y-u2 v-u v-ui v-u2 na-0 ga-0 ga-u gc-0 gc-u gd-0 gd-u gb-0 gb-u",
+    "c c n n c i1544 m1545 c c n c c c c c c m1551 c c c c c c c c n c c c c c c c c c c i1541 c c c"
   ],
   [
     "52",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c c c c c c c c c c n c c c c c c c c c n c c c c c c c c n c c c c c m1621 c c c c c c c c c c c c c c c c c c c c c n c c c m1649"
   ],
   [
     "55",
-    "skip ua-0 ua-ui ua-u2 ub-u ub-ui ub-u2 z-u aa-ui aa-u2 ab-0 ab-ui t-u t-u2 jb-u jb-u2 f-u f-u2 ja-0 ja-u ra-u ra-u2 rb-0 rb-u y-u y-ui v-0 v-u v-ui v-u2 na-0 nb-0 ga-u ga-u2 gc-u gc-u2 gd-u gd-u2 gb-u gb-u2"
+    "skip ua-0 ua-ui ua-u2 ub-u ub-ui ub-u2 z-u aa-ui aa-u2 ab-0 ab-ui t-u t-u2 jb-u jb-u2 f-u f-u2 ja-0 ja-u ra-u ra-u2 rb-0 rb-u y-u y-ui v-0 v-u v-ui v-u2 na-0 nb-0 ga-u ga-u2 gc-u gc-u2 gd-u gd-u2 gb-u gb-u2",
+    "c c c c c c c c n c c c n c c n c m1669 c c i1526 m1662 c c c c n c c c c c m1666 c c c c c c i1612"
   ],
   [
     "9",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c b669 c n c n c c c c n c c c c n c n c c c n c c c c c n c c n n n c n n c c c n c c c c c c c c n c n c c c c c n n c c c n c c n n c c c b683 n c"
   ],
   [
     "10",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c i1729 c c c c c c c c i1728 c m1699 c c c i683 c c i1751 c c c c c c m1711 c m1697 c m1764 c c m1721 c m1709 c m1744 m1726 c c m1755 c c m1750 c c c c m1724 c i1758 c m1733 m1704 m1715 c c c m1742 c m1725 i669 c c m1759 c c c"
   ],
   [
     "35",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c n c c b1373 b1243 n c i1373 m1852 i1243 c c c b1209 i1209 c c b869 b1219 c i576 n m1868 b1376 i1376 i869 c i1219 b576 c c n c c m1878 c c n n n m1884 c c c c c c n c c c c m1894 c c b885 c c c c i885 c c"
   ],
   [
     "37",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c n b1329 c c c c c c c c c c c c i877 c c c c c c c c c c c c c c c c c c c c c c c i986 c c n c i1885 c c m1953 c b1247 c c n b877 c c c c i1247 m1912 c b986 c i1329 c c c c c i1886 m1963"
   ],
   [
     "16",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c b645 c c n c c c c c n c n c c n b1704 b1726 c c c c c n n c n c b677 c n n c c c b1709 c c n b697 c c c c c c c c c c c c c c n c b700 c c b2038 c c c c c b1715 n c c c"
   ],
   [
     "15",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c m1988 c c c c i645 c c c c i1704 i1726 c m1999 m1996 c m1994 c c c c c c m2007 c i1709 c c i677 m2014 c m2015 m2010 c m2008 c c c c c i2022 i697 c c c c c c c c c c c c c c i2038 c m2038 i700 c c m2050 c c c c c c i1715"
   ],
   [
     "13",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c n n c c n c c i2010 c i1725 i666 i1724 c c c c c c c c c n c c c c c c n n c c c c c i1711 i1988 c c c c c c c c i2050 c c c c c c c n c c c c c c c c c c c c n c c c c"
   ],
   [
     "14",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c i2131 c c b2010 m2127 c i2128 c c b666 b1725 c c c c c b1724 c c c c c c c m2148 c c b1988 b1711 c c c m2156 c c i2155 c c c c c c c c c c c b2050 c c c c c c m2180 c c c c c c c c c c c c i2193 c c c"
   ],
   [
     "29",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c i879 c c c c b513 c c c c i1253 c c c c c i928 c c c n c c c n c n c c c b1852 c c c c c i1912 c c n c c c b805 c c c c c i798 c c b581 c n c b936 b1878 c c c n c c n n c i582 c c c"
   ],
   [
     "30",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c b1253 i513 b879 c c c c c c c c c b1912 c c i936 c c c c c c c c c m2332 c c c i1878 c c c c c c b582 c c c m2335 c c c i805 i581 m2291 m2325 c c c b798 c c c b928 c c i1852 m2336 c c m2297 m2310 m2295 c c c c c c"
   ],
   [
     "41",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c i499 c c b855 c b858 i502 c c c c c c c c c c i1208 c c c i980 c c c i1963 c i598 b972 c c c b1894 c n n i1397 b1953 i519 c c c c n i1369 c c b596 i2295 c c c c c c n c c c i1868 c c c c c c i984 c c c c"
   ],
   [
     "42",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c b502 c c i855 c i858 b499 c c c c c i1953 i972 b1369 b984 c c b1868 c c c b1397 c c c c c c b1963 c c c c c m2450 c c c c i1894 c c m2470 c c c c c i596 c c c c b2295 m2458 c b1208 c c b598 c c b980 c b519 c c c c m2449"
   ],
   [
     "48",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c n c n c n c c c c c c i1621 b1551 i1669 c b1662 c c c c c c c c c c c c n i1666 b1485 c c n n c c c c c c c c c c c c c c c c c c c c c n c c n c c c n c c n c c c c"
   ],
   [
     "47",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c m2561 c c m2563 m2559 c c c c c b1666 c c c i1485 c c c b1669 c c i1551 c c c c i1662 c b1621 c c m2622 m2625 c m2593 i2615 c c c m2618 c c c c c c c c c c c c c c c c c c c c c i2592 c c m2587 c c c"
   ],
   [
     "49",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c i2559 c n n c i2714 c c c c c c n n i2725 c n c c c n c c c n c c c c c c c c c c c c c c c c c c c c n c c c c n i1488 c c c c c c c c c c"
   ],
   [
     "50",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c b2559 c c c c c b2714 m2714 m2715 c c m2724 b2725 m2725 c c c i2736 c m2732 c c c c c m2728 c c c c c c c c c c c c c c c c c i2757 c m2762 c b1488 c c c c c c c c c c c c c"
   ],
   [
     "54",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c n n c c c i1545 c c n i2856 c i2715 b2593 c c c c c c c c c c i2724 c c c i2587 i2732 c c c c c i1495 c b2728 c c c c c c b2618 c c c c c c c c c n c b2622 c c i2625 c c b2762 c b1649 c c i1486 c c c"
   ],
   [
     "53",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c b1545 c c i2848 i2849 c c b2856 m2856 c c c c i2593 c c b2715 c c c c c b2724 b1495 c c c b2732 c c c c b2587 c c c i2618 c c c c i2728 c c c c c c c c c i2901 c b2625 c c i2762 c c i2622 c b1486 c c c c c i1649 c"
   ],
   [
     "7",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c i1750 c c c i1755 c i654 n c c c c c i1721 i1744 c c c c c c i662 c c n c c n c c c c c c c n c c c c c c c c i687 c c n i2007 c c c n c b2156 i1994 c c i2008 c c b2180 c"
   ],
   [
     "8",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c b1750 c c c c m3006 c c b654 c b1755 c c b1721 c b1744 c i3026 c c c b662 c c m3023 c c c c i3034 c c c c c c c c c c c c b687 c c c c c c i3051 i2156 m3046 c b2007 c c i2180 c c b1994 c c b2008"
   ],
   [
     "11",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c c c c i698 c i1699 c c n c c n i1764 c i1697 i670 c i1996 c b3046 c c i702 b3006 b2148 b2127 c i655 c c n b3023 c i1999 c c c c c c c c c c c i2014 b3175 c c i1733 c c c i1759 c i2015 c c c i1742 c"
   ],
   [
     "12",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c c c c c c c m3175 b1742 i3175 b670 i3023 c b1759 c c c c b1733 c c c i3046 b698 c c b655 c i3006 b1999 c c c b2015 c b702 c c c c i2148 c c c c c c c c c c c i2127 c b1764 b1996 i3153 b1697 c c i3156 b1699 c c b2014 c c"
   ],
   [
     "39",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c i1347 i1346 i573 c c c c i2336 c c c c c c b2332 c c c i1214 c c b1884 c b2310 c c c b1381 c c c c b962 i783 c c c n c b1380 c c b891 c i2470 c i899 i2458 c c c b556 c b2449 i911 c c c c n c i2297 b2450 c c i2335 b533 c c i789"
   ],
   [
     "40",
-    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2"
+    "skip ua-0 ua-u ua-ui ua-u2 ub-0 ub-u ub-ui ub-u2 h-0 z-0 z-u aa-0 aa-u aa-ui aa-u2 ab-0 ab-u ab-ui ab-u2 e-0 e-u t-0 t-u t-ui t-u2 jb-0 jb-u jb-ui jb-u2 f-0 f-u f-ui f-u2 ja-0 ja-u ja-ui ja-u2 ra-0 ra-u ra-ui ra-u2 rb-0 rb-u rb-ui rb-u2 y-0 y-u y-ui y-u2 v-0 v-u v-ui v-u2 na-0 nb-0 ga-0 ga-u ga-ui ga-u2 gc-0 gc-u gc-ui gc-u2 gd-0 gd-u gd-ui gd-u2 gb-0 gb-u gb-ui gb-u2",
+    "c c c c c c b1346 b1347 b573 b2336 c c c i2332 c c c c c c b1214 c i2310 i1884 c c b783 i962 c c c c c c c c i1381 c c c c i891 i3317 c i1380 c b899 b2458 b2470 c c c i556 c i2449 c b2297 i3339 c c c c c b911 b789 c c i533 b2335 c c i2450"
   ]
 ]
