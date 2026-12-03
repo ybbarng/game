@@ -1,0 +1,138 @@
+import { no3d, presetCurrentSize, shot } from "./cube";
+import { ONLY_DESKTOP } from "./projects";
+import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
+
+/**
+ * 그림 큐브 대결(docs/47 16-66): 방 설정 「종류」 칩, 그림 판의 화살표(내 큐브·상대 작은 큐브·다시 보기), 컴퓨터가 센터까지
+ * 맞춰 끝냄. 3D 그림은 끄고 무늬는 3D를 못 그릴 때의 큐브 그림(`data-picture-mark`)으로 본다. 컴퓨터 시간은 시계를 감아
+ * 기다린다(`fastForwardUntil`). 판은 씨앗을 정하지 않아도 같은 조건으로 끝난다(초고수 컴퓨터가 제한 시간 안에 맞춘다).
+ */
+
+const SCRAMBLE_TIMEOUT = 60_000;
+const ARROW = 'svg[data-picture-mark="arrow"]';
+
+test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
+  test("컴퓨터와 대결: 종류 「그림」을 고르면 모든 큐브에 화살표, 컴퓨터가 센터까지 맞춰 끝나고 다시 보기에도 화살표", async ({
+    page,
+  }, info) => {
+    await no3d(page);
+    await presetCurrentSize(page, 3);
+    await page.clock.install();
+    await page.goto("/cube/vs");
+    await speedUpAnimations(page);
+    const kind = page.locator("[data-cube-kind]");
+    await expect(kind).toHaveAttribute("data-value", "normal");
+    await kind.locator('[data-kind-option="picture"]').click();
+    await expect(kind).toHaveAttribute("data-value", "picture");
+    // 그림 판은 핸디캡 「목표」를 쓰지 않는다
+    await expect(page.locator("[data-cube-vs-goal]")).toHaveCount(0);
+    await page.getByRole("button", { name: "초고수", exact: true }).click();
+    await shot(page, "picture-vs-setup", info.project.name);
+    await page.locator("[data-cube-vs-start]").click();
+
+    await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
+      "data-cube-race-phase",
+      "inspect",
+      { timeout: SCRAMBLE_TIMEOUT },
+    );
+    // 내 큐브와 상대 작은 큐브 모두 센터에 화살표
+    await expect(
+      page.locator(`[data-cube-stage] ${ARROW}`).first(),
+    ).toBeVisible();
+    await expect(
+      page.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
+    ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+    await shot(page, "picture-vs-race", info.project.name);
+
+    // 제한 시간(3×3 5분)까지 감으면 판이 끝난다. 초고수 컴퓨터는 그 안에 센터까지 맞춘다
+    const result = page.locator("[data-cube-result]");
+    await fastForwardUntil(
+      page,
+      async () => (await result.getAttribute("data-cube-result")) === "final",
+      { step: 5_000, timeout: 90_000 },
+    );
+    await expect(page.locator('[data-cube-peer="bot1"]')).toHaveAttribute(
+      "data-cube-peer-status",
+      "done",
+    );
+    await expect(page.locator('[data-cube-rank="bot1"]')).toContainText(
+      "컴퓨터 계획 확인",
+    );
+    await expect(
+      page.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
+    ).toBeVisible();
+    await shot(page, "picture-vs-result", info.project.name);
+    await page.locator("[data-cube-replay]").click();
+    await expect(
+      page.locator(`[data-cube-replay-view] ${ARROW}`).first(),
+    ).toBeVisible();
+    await shot(page, "picture-vs-replay", info.project.name);
+  });
+
+  /**
+   * 여러 탭 온라인 대결(같은 브라우저 탭끼리 `?net=local`). 기존 대결 화면 시험처럼 `CUBE_MULTI=1`일 때만.
+   * 방장이 종류 「그림」을 고르면 손님 대기실에도 그림으로 보이고, 손님·컴퓨터와 한 판을 열면 두 탭 모두 화살표를 그리며,
+   * 컴퓨터가 맞추면 결과 상자에서도 컴퓨터 자리에 화살표가 남는다.
+   */
+  test("온라인 대결: 방장이 그림을 고르고 손님·컴퓨터와 한 판", async ({
+    context,
+  }, info) => {
+    test.skip(!process.env.CUBE_MULTI, "여러 탭 시험은 CUBE_MULTI=1일 때만");
+    await no3d(context);
+    await presetCurrentSize(context, 3);
+    const host = await context.newPage();
+    await host.goto("/cube/online?net=local");
+    await host.locator("[data-cube-enter]").click();
+    const link = await host.locator("input[readonly]").inputValue();
+    const guest = await context.newPage();
+    await guest.goto(link);
+    await guest.locator("[data-cube-enter]").click();
+    await expect(host.locator("[data-cube-players] li")).toHaveCount(2);
+
+    await host.locator('[data-cube-kind] [data-kind-option="picture"]').click();
+    await expect(guest.locator("[data-cube-kind]")).toHaveAttribute(
+      "data-value",
+      "picture",
+    );
+    // 손님은 고를 수 없다
+    await expect(
+      guest.locator('[data-cube-kind] [data-kind-option="normal"]'),
+    ).toBeDisabled();
+    // 초고수(그림 3×3 계획 13~18초, docs/47 16-66)
+    const pro = await host
+      .locator('[data-cube-bot-level] option[value$=":pro"]')
+      .getAttribute("value");
+    await host.locator("[data-cube-bot-level]").selectOption(pro ?? "");
+    await host.getByRole("button", { name: "컴퓨터 더하기" }).click();
+    await expect(guest.locator("[data-cube-players] li")).toHaveCount(3);
+    await shot(host, "picture-online-lobby", info.project.name);
+    await host.locator("[data-cube-start]").click();
+    for (const p of [host, guest]) {
+      await expect(p.locator("[data-cube-race-phase]")).toHaveAttribute(
+        "data-cube-race-phase",
+        "inspect",
+        { timeout: SCRAMBLE_TIMEOUT },
+      );
+      await expect(
+        p.locator(`[data-cube-stage] ${ARROW}`).first(),
+      ).toBeVisible();
+      await expect(
+        p.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
+      ).toBeVisible();
+    }
+    await shot(guest, "picture-online-race", info.project.name);
+    // 초고수 컴퓨터가 맞추면 결과 상자가 뜬다(살펴보기 15초 + 센터까지 약 15~20초)
+    for (const p of [host, guest])
+      await expect(
+        p.locator('[data-cube-peer="bot1"][data-cube-peer-status="done"]'),
+      ).toBeAttached({ timeout: 90_000 });
+    await expect(guest.locator("[data-cube-result]")).toBeVisible();
+    await expect(
+      guest.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
+    ).toBeVisible();
+    await shot(guest, "picture-online-result", info.project.name);
+  });
+});
