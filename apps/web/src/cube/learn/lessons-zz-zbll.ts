@@ -28,6 +28,7 @@ export const ZBLL_DONE_SHAPES: CollKey[] = [
   "coll-l",
   "coll-h",
   "coll-pi",
+  "coll-s",
 ];
 
 /** 지금 만든 묶음 강(배우는 차례) */
