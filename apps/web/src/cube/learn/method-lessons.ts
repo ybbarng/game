@@ -39,6 +39,33 @@ export function courseOwner(courseId: string): MapMethod | undefined {
 export interface StepGroup {
   edges: MapEdge[];
   lessons: string[];
+  /**
+   * 강에 소제목(`Lesson.section`)이 있으면 이어진 강을 소제목마다 나눈 것(소제목 없는 강은 title null). 없으면
+   * `lessons`를 그대로 늘어놓는다
+   */
+  sections?: { title: string | null; lessons: string[] }[];
+}
+
+/** 강 id → 소제목 */
+const lessonSection = new Map(
+  METHOD_COURSES.flatMap((c) =>
+    c.lessons.flatMap((l) => (l.section ? [[l.id, l.section] as const] : [])),
+  ),
+);
+
+/** 강을 소제목마다 나눈다(소제목이 하나도 없으면 undefined) */
+export function sectionsOf(
+  lessons: readonly string[],
+): StepGroup["sections"] | undefined {
+  if (!lessons.some((l) => lessonSection.has(l))) return undefined;
+  const out: NonNullable<StepGroup["sections"]> = [];
+  for (const l of lessons) {
+    const title = lessonSection.get(l) ?? null;
+    const last = out.at(-1);
+    if (last && last.title === title) last.lessons.push(l);
+    else out.push({ title, lessons: [l] });
+  }
+  return out;
 }
 
 export interface MethodLessons {
@@ -85,7 +112,11 @@ export function methodLessons(m: MapMethod): MethodLessons {
     const c = courseById(courseOfLesson(l) ?? "");
     return c ? c.lessons.findIndex((x) => x.id === l) : 0;
   };
-  for (const g of groups) g.lessons.sort((a, b) => order(a) - order(b));
+  for (const g of groups) {
+    g.lessons.sort((a, b) => order(a) - order(b));
+    const sections = sectionsOf(g.lessons);
+    if (sections) g.sections = sections;
+  }
 
   const front: string[] = [];
   const tail: string[] = [];

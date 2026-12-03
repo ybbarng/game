@@ -74,13 +74,19 @@ export function LessonPages({
                 data-step-done={done ? "" : undefined}
                 aria-current={current ? "step" : undefined}
                 aria-label={pageName(i, s.kind, { current, done })}
+                // 바탕은 마침(초록)·안 마침(회색), 지금 쪽은 같은 갈래의 밝은 바탕에 흰 테두리. 넷 모두 글자 대비 4.5:1 이상
+                // (화면 시험 cube-learn-hint 「쪽 칸」). 색 전환 연출은 두지 않는다(바뀌는 동안 흐린 중간색이 보였다)
                 className={cn(
-                  "relative flex h-7 w-full items-center justify-center rounded-sm text-[10px] tabular-nums transition",
-                  current
-                    ? "bg-sky-500 font-bold text-black ring-2 ring-sky-200"
-                    : done
-                      ? "bg-emerald-500/70 text-black hover:bg-emerald-400/80"
-                      : "bg-white/10 text-white/70 hover:bg-white/20",
+                  "relative flex h-7 w-full items-center justify-center rounded-sm text-[10px] tabular-nums",
+                  current && "font-bold ring-2 ring-white",
+                  current && done && "bg-emerald-300 text-black",
+                  current && !done && "bg-sky-300 text-black",
+                  !current &&
+                    done &&
+                    "bg-emerald-800 text-white hover:bg-emerald-700",
+                  !current &&
+                    !done &&
+                    "bg-white/10 text-white/80 hover:bg-white/20",
                 )}
               >
                 {/* 마친 쪽도 번호는 남기고(세어 보지 않게) 구석에 작은 ✓ */}

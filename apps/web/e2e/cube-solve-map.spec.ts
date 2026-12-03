@@ -57,6 +57,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
     "petrus",
     // 2026-12-02 COLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-60)
     "zz-coll",
+    // 2026-12-03 ZBLL 강이 생겨 보통 카드(지도에서는 접어 둔다, docs/47 16-68)
+    "zz-zbll",
     // 강의를 이어 2026-12-03부터 카드 목록에 기본으로(지도에서는 접음, docs/47 16-59)
     "corners-first",
   ]);
@@ -116,17 +118,17 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   const more = page.locator("[data-more-methods]");
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).not.toHaveAttribute("aria-pressed", /.*/);
-  await expect(page.locator('[data-card="zz-zbll"]')).toHaveCount(0);
+  await expect(page.locator('[data-card="cfop-1lll"]')).toHaveCount(0);
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "true");
   const controls = await more.getAttribute("aria-controls");
   await expect(
-    page.locator(`[id="${controls}"] [data-card="zz-zbll"]`),
+    page.locator(`[id="${controls}"] [data-card="cfop-1lll"]`),
   ).toBeVisible();
   await expect(page).toHaveURL(/more=1/);
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator('[data-card="zz-zbll"]')).toHaveCount(0);
+  await expect(page.locator('[data-card="cfop-1lll"]')).toHaveCount(0);
 
   // 전체 보기(지도)의 「다른 해법」도 같은 펴고 접는 단추: 펼치면 칩 줄에 접어 둔 해법 칩
   await page.goto("/cube/methods?view=map");
@@ -216,12 +218,17 @@ test("해법 카드를 누르면 해법 화면에서 세부 걸음과 그 해법
   await expect(
     page.locator('[data-step-group="coll"] [data-lesson]').first(),
   ).toHaveAttribute("href", "/cube/learn?lesson=zz-coll-intro");
+  // ZZ(ZBLL)의 ZBLL도 첫 강 「ZBLL 소개」부터(2026-12-03, docs/47 16-68). 강이 없는 걸음 예는 CFOP(1LLL)의 1LLL
   await page.goto("/cube/methods?method=zz-zbll");
   await expect(
-    page.locator('[data-step-group="zbll"] [data-edge="zbll"]'),
+    page.locator('[data-step-group="zbll"] [data-lesson]').first(),
+  ).toHaveAttribute("href", "/cube/learn?lesson=zz-zbll-intro");
+  await page.goto("/cube/methods?method=cfop-1lll");
+  await expect(
+    page.locator('[data-step-group="1lll"] [data-edge="1lll"]'),
   ).toBeVisible();
   await expect(
-    page.locator('[data-step-group="zbll"] [data-lesson]'),
+    page.locator('[data-step-group="1lll"] [data-lesson]'),
   ).toHaveCount(0);
 });
 
@@ -417,13 +424,68 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
       "zz-coll-recognize",
     ],
   ]);
-  // 강이 없는 걸음(ZZ(ZBLL)의 ZBLL)은 줄만, 덧붙임 글 없이
+  // ZZ(ZBLL)의 ZBLL: 「ZBLL 소개」 다음 묶음 강은 모양마다 접고 펴는 소제목 아래(2026-12-03, docs/47 16-68)
   await page.goto("/cube/methods?method=zz-zbll");
   const zbll = await screenLessons(page);
-  expect(zbll.groups).toContainEqual(["zbll", []]);
+  expect(zbll.groups).toContainEqual([
+    "zbll",
+    [
+      "zz-zbll-intro",
+      "zz-zbll-t2",
+      "zz-zbll-t4",
+      "zz-zbll-t1",
+      "zz-zbll-t3",
+      "zz-zbll-t5",
+      "zz-zbll-t6",
+      "zz-zbll-u4",
+      "zz-zbll-u3",
+      "zz-zbll-u1",
+      "zz-zbll-u2",
+      "zz-zbll-u5",
+      "zz-zbll-u6",
+      "zz-zbll-l5",
+      "zz-zbll-l6",
+      "zz-zbll-l1",
+      "zz-zbll-l2",
+      "zz-zbll-l3",
+      "zz-zbll-l4",
+      "zz-zbll-h1",
+      "zz-zbll-h2",
+      "zz-zbll-h3",
+      "zz-zbll-h4",
+      "zz-zbll-p1",
+      "zz-zbll-p3",
+      "zz-zbll-p2",
+      "zz-zbll-p4",
+      "zz-zbll-p5",
+      "zz-zbll-p6",
+      "zz-zbll-s1",
+      "zz-zbll-s4",
+      "zz-zbll-s2",
+      "zz-zbll-s3",
+      "zz-zbll-s5",
+      "zz-zbll-s6",
+      "zz-zbll-a1",
+      "zz-zbll-a5",
+      "zz-zbll-a2",
+      "zz-zbll-a3",
+      "zz-zbll-a4",
+      "zz-zbll-a6",
+      "zz-zbll-recognize",
+    ],
+  ]);
+  const tSection = page.locator('[data-lessons-section="T 모양"]');
+  await expect(tSection.locator("summary")).toHaveText("T 모양");
+  await expect(tSection.locator('[data-lesson="zz-zbll-t2"]')).toBeHidden();
+  await tSection.locator("summary").click();
+  await expect(tSection.locator('[data-lesson="zz-zbll-t2"]')).toBeVisible();
+  // 강이 없는 걸음(CFOP(1LLL)의 1LLL)은 줄만, 덧붙임 글 없이
+  await page.goto("/cube/methods?method=cfop-1lll");
+  const lll = await screenLessons(page);
+  expect(lll.groups).toContainEqual(["1lll", []]);
   // (걸음 줄 꼬리표의 「강 없음」은 지도 꼬리표와 같은 내용이라 그대로, 그 아래 강 칸은 그리지 않는다)
   await expect(
-    page.locator('[data-step-group="zbll"] [data-lessons-step]'),
+    page.locator('[data-step-group="1lll"] [data-lessons-step]'),
   ).toHaveCount(0);
 
   // 같은 강의를 쓰는 다른 카드(오르테가)는 그 걸음의 강만, 강의 앞뒤 강은 주인 카드(2×2 처음 맞추기)에

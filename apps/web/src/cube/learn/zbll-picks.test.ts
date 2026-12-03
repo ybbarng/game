@@ -46,6 +46,12 @@ describe("ZBLL 고른 공식(zbll-picks.ts)", () => {
     for (const c of cases) {
       const p = pickOf(c.id);
       expect(solvesHeld(c.held, p.pre, p.alg), `${c.id} ${p.alg}`).toBe(true);
+      // 적힌 공식 뒤 윗면 돌리기까지 치면 다 맞는다
+      const end = llMul(
+        llMul(c.held, UP[PRE.indexOf(p.pre)] as Ll),
+        llOfAlg(`${p.alg} ${p.post}`),
+      );
+      expect(llKey(end), c.id).toBe(SOLVED);
     }
   });
 
@@ -135,20 +141,25 @@ describe("ZBLL 고른 공식(zbll-picks.ts)", () => {
     }
   });
 
-  it("숫자: 이어 치기 265, 새 공식 74(짜임이 보이는 꼴 30)와 그 짝 133, 평균 14.02수·최장 19수", () => {
+  it("숫자: 이어 치기 265, 새 공식 74(짜임이 보이는 꼴 73)와 그 짝 133, 평균 14.36수·최장 19수", () => {
     const ps = Object.values(ZBLL_PICKS);
     const n = (k: string) => ps.filter((p) => p.kind === k).length;
     expect([n("combo"), n("new"), n("pair")]).toEqual([265, 74, 133]);
-    expect(
-      ps.filter((p) => p.kind === "new" && hasShape(p.chunks)),
-    ).toHaveLength(30);
+    // 짜임 없는 새 공식은 감싼 꼴 후보(zbll-wraps.json)가 없는 T 모양 3의 하나뿐(docs/47 16-71)
+    const plain = ps.filter((p) => p.kind === "new" && !hasShape(p.chunks));
+    expect(plain).toHaveLength(1);
     const avg = ps.reduce((s, p) => s + p.len, 0) / ps.length;
-    expect(+avg.toFixed(2)).toBe(14.02);
+    expect(+avg.toFixed(2)).toBe(14.36);
     expect(Math.max(...ps.map((p) => p.len))).toBe(19);
-    expect(ZBLL_PICK_STATS.lenAverage).toBe(14.02);
+    expect(ZBLL_PICK_STATS.lenAverage).toBe(14.36);
   });
 
-  it("새 공식 74개의 F·L 반 바퀴(F2·L2·l2 등)는 다 합쳐 9개다", () => {
+  it("새 공식 74개의 F·L 반 바퀴(F2·L2·l2 등)는 다 합쳐 14개이고, 공식 하나에 둘을 넘지 않는다", () => {
+    for (const p of Object.values(ZBLL_PICKS).filter((x) => x.kind === "new"))
+      expect(
+        p.alg.split(" ").filter((m) => /^[FLBDflbdu]2/.test(m)).length,
+        p.alg,
+      ).toBeLessThanOrEqual(2);
     const halves = Object.values(ZBLL_PICKS)
       .filter((p) => p.kind === "new")
       .reduce(
@@ -156,7 +167,7 @@ describe("ZBLL 고른 공식(zbll-picks.ts)", () => {
           s + p.alg.split(" ").filter((m) => /^[FLBDflbdu]2/.test(m)).length,
         0,
       );
-    expect(halves).toBe(9);
+    expect(halves).toBe(14);
   });
 
   it("외우기 어려운 정도: 감싼 꼴(흐트러뜨리고 → 배운 공식 → 되돌리기)은 같은 길이의 짜임 없는 공식보다 낮다", () => {

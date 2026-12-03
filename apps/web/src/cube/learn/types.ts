@@ -331,6 +331,11 @@ export interface LessonStep {
    * 수 앞에 「맞출 조각」(이 조각에 고리) → 「들어갈 자리」(`focus`에 고리) 두 칸을 먼저 보인다. 기준이 자리인 쪽만
    */
   pick?: readonly string[];
+  /** 쪽 글 아래 표(경우마다 같은 꼴의 줄을 표로 늘어놓을 때, ZBLL 알아보는 쪽) */
+  table?: {
+    head: readonly string[];
+    rows: readonly (readonly string[])[];
+  };
 }
 
 /** 공식의 덩어리 하나: 수와 그 수가 하는 일(해요체 한두 문장) */
@@ -355,11 +360,6 @@ export const SHEETS = {
     "2단계 OLL·PLL 네 걸음의 모양 16가지 평면도(two-look-sheets.ts TWO_LOOK_GROUPS)",
   "ll-compare":
     "초보자 해법 마지막 층과 2단계 OLL·PLL 견주기(two-look-sheets.ts LL_COMPARE_TABLE)",
-  // 2단계 OLL·PLL 걸음마다의 강 첫머리: 그 걸음의 모든 모양과 쥐는 법·공식(two-look-sheets.ts TWO_LOOK_STEP_SHEETS)
-  "2look-cross": "노란 십자 걸음: 가로줄·ㄱ자·점·십자",
-  "2look-face": "노란 면 걸음: 일곱 모양과 노란 면",
-  "2look-corners": "코너 자리 걸음: 헤드라이트 한 면·없음·네 면",
-  "2look-edges": "엣지 자리 걸음: Ua·Ub·H·Z퍼뮤와 다 맞음",
   // 3×3 처음 맞추기 단계마다 나올 수 있는 모든 경우(beginner-cases.ts, docs/47 16-32)
   "beginner-cross-look":
     "흰 십자: 흰 엣지 블럭이 있을 수 있는 여섯 모양(첫머리, 올리는 법을 배우기 전이라 할 일 없이)",
@@ -448,6 +448,54 @@ export const SHEETS = {
   "ll-coll-u": "COLL U 모양 여섯",
   "ll-coll-pi": "COLL 파이 모양 여섯",
   "ll-coll-h": "COLL H 모양 넷",
+  // ZZ(ZBLL) ZBLL 472 묶음 열람 표(zbll-picks.ts, docs/47 16-68): 묶음 = COLL 경우 하나, 배우는 차례(ll-cases.ts ZBLL_SHAPES)
+  "ll-zbll-all": "ZBLL 472: 묶음별 평면도",
+  "ll-zbll-t2": "ZBLL T 모양 2 묶음 열둘",
+  "ll-zbll-t4": "ZBLL T 모양 4 묶음 열둘",
+  "ll-zbll-t1": "ZBLL T 모양 1 묶음 열둘",
+  "ll-zbll-t3": "ZBLL T 모양 3 묶음 열둘",
+  "ll-zbll-t5": "ZBLL T 모양 5 묶음 열둘",
+  "ll-zbll-t6": "ZBLL T 모양 6 묶음 열둘",
+  "ll-zbll-u4": "ZBLL U 모양 4 묶음 열둘",
+  "ll-zbll-u3": "ZBLL U 모양 3 묶음 열둘",
+  "ll-zbll-u1": "ZBLL U 모양 1 묶음 열둘",
+  "ll-zbll-u2": "ZBLL U 모양 2 묶음 열둘",
+  "ll-zbll-u5": "ZBLL U 모양 5 묶음 열둘",
+  "ll-zbll-u6": "ZBLL U 모양 6 묶음 열둘",
+  "ll-zbll-l5": "ZBLL 나비넥타이 모양 5 묶음 열둘",
+  "ll-zbll-l6": "ZBLL 나비넥타이 모양 6 묶음 열둘",
+  "ll-zbll-l1": "ZBLL 나비넥타이 모양 1 묶음 열둘",
+  "ll-zbll-l2": "ZBLL 나비넥타이 모양 2 묶음 열둘",
+  "ll-zbll-l3": "ZBLL 나비넥타이 모양 3 묶음 열둘",
+  "ll-zbll-l4": "ZBLL 나비넥타이 모양 4 묶음 열둘",
+  "ll-zbll-h1": "ZBLL H 모양 1 묶음 여덟",
+  "ll-zbll-h2": "ZBLL H 모양 2 묶음 여덟",
+  "ll-zbll-h3": "ZBLL H 모양 3 묶음 열둘",
+  "ll-zbll-h4": "ZBLL H 모양 4 묶음 열둘",
+  "ll-zbll-p1": "ZBLL 파이 모양 1 묶음 열둘",
+  "ll-zbll-p3": "ZBLL 파이 모양 3 묶음 열둘",
+  "ll-zbll-p2": "ZBLL 파이 모양 2 묶음 열둘",
+  "ll-zbll-p4": "ZBLL 파이 모양 4 묶음 열둘",
+  "ll-zbll-p5": "ZBLL 파이 모양 5 묶음 열둘",
+  "ll-zbll-p6": "ZBLL 파이 모양 6 묶음 열둘",
+  "ll-zbll-s1": "ZBLL 수네 모양 1 묶음 열둘",
+  "ll-zbll-s4": "ZBLL 수네 모양 4 묶음 열둘",
+  "ll-zbll-s2": "ZBLL 수네 모양 2 묶음 열둘",
+  "ll-zbll-s3": "ZBLL 수네 모양 3 묶음 열둘",
+  "ll-zbll-s5": "ZBLL 수네 모양 5 묶음 열둘",
+  "ll-zbll-s6": "ZBLL 수네 모양 6 묶음 열둘",
+  "ll-zbll-a1": "ZBLL 안티수네 모양 1 묶음 열둘",
+  "ll-zbll-a5": "ZBLL 안티수네 모양 5 묶음 열둘",
+  "ll-zbll-a2": "ZBLL 안티수네 모양 2 묶음 열둘",
+  "ll-zbll-a3": "ZBLL 안티수네 모양 3 묶음 열둘",
+  "ll-zbll-a4": "ZBLL 안티수네 모양 4 묶음 열둘",
+  "ll-zbll-a6": "ZBLL 안티수네 모양 6 묶음 열둘",
+  // 2단계 OLL·PLL 걸음마다의 강 첫머리 열람 표(ll-groups.ts TWO_LOOK_STEP_CASES, docs/47 16-69). 짜임은 위 표와 같고,
+  // 끝에 그 걸음을 건너뛰는 모양 한 칸을 더 둔다
+  "ll-2look-oll-edges": "노란 십자 걸음: 가로줄·ㄱ자·점과 십자",
+  "ll-2look-oll-corners": "노란 면 걸음: 일곱 모양과 노란 면",
+  "ll-2look-pll-corners": "코너 자리 걸음: T퍼뮤·Y퍼뮤와 네 면 모두 헤드라이트",
+  "ll-2look-pll-edges": "엣지 자리 걸음: Ua·Ub·H·Z퍼뮤와 다 맞음",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -469,6 +517,18 @@ export interface Lesson {
   stageMap?: boolean;
   /** 그림 큐브 강(docs/55): 이 강의 큐브는 모두 센터 블럭에 무늬를 그린다(`picture/current-mark.ts`) */
   picture?: boolean;
+  /**
+   * 해법 화면에서 이 강을 묶는 소제목(ZBLL 묶음 강 40은 모양 이름 「T 모양」 등, docs/47 16-68). 같은 소제목의 이어진 강을
+   * 걸음 아래 접고 펴는 묶음 하나로 보인다
+   */
+  section?: string;
+  /**
+   * 쪽을 나중에 불러오는 강(ZBLL 강, 고른 공식 자료가 커서 강을 열 때만 받는다, docs/47 16-68). 있으면 사이트에서는 `steps`가
+   * 비어 있고 강 화면이 이것으로 쪽을 받는다. 단위 시험은 같은 쪽을 바로 만든다(`zbll-sync.ts`)
+   */
+  load?: () => Promise<LessonStep[]>;
+  /** `load` 강의 해 보기 쪽 수(해법 화면 「해보기 0/n」) */
+  tries?: number;
 }
 
 /** 과정의 큰 단계 하나(단계 지도 띠의 칸, stage-map.ts) */
@@ -519,7 +579,8 @@ export type AlgSet =
   | "parity-4x4"
   | "edges-5x5"
   | "bld-op"
-  | "coll";
+  | "coll"
+  | "zbll";
 
 export interface AlgCase {
   id: string;

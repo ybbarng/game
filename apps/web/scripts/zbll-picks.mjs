@@ -31,6 +31,11 @@ const { obj } = await import("../src/lib/josa.ts");
 const cand = JSON.parse(
   fs.readFileSync(path.join(LEARN, "zbll-candidates.json"), "utf8"),
 );
+// ③ zbll-memorable.mjs가 찾은 감싼 꼴(앞 수 X → 가운데 → X의 거꾸로) 후보. 없으면 비어 있다
+const wrapsFile = path.join(LEARN, "zbll-wraps.json");
+const wraps = fs.existsSync(wrapsFile)
+  ? JSON.parse(fs.readFileSync(wrapsFile, "utf8")).cases
+  : {};
 const SLACK = 4;
 const PRE = ["", "U", "U2", "U'"];
 const t0 = Date.now();
@@ -49,8 +54,9 @@ const preOf = (held, eff) => {
 // ZZ 강 공식(2단계·COLL)과 그 거꾸로·거울
 const known = [];
 const seenAlg = new Set();
-for (const k of K.KNOWN_ALGS.filter((x) => x.basic))
-  for (const v of K.VARIANTS) {
+// 바꿈 차례를 바깥에 둔다: 같은 수인 공식이 여럿이면 바꾸지 않은 공식 이름이 먼저 잡는다(안티수네 공식의 거꾸로 = 수네 공식)
+for (const v of K.VARIANTS)
+  for (const k of K.KNOWN_ALGS.filter((x) => x.basic)) {
     const ref = v ? `${k.id}:${v}` : k.id;
     const alg = K.refAlg(ref);
     if (seenAlg.has(alg) || !L.keepsCenters(alg)) continue;
@@ -200,6 +206,13 @@ for (const fam of families) {
         from: `${set}+`,
       })),
       ...(wrapped.get(c.id) ?? []).map((alg) => ({ alg, from: "wrap" })),
+      // 감싼 꼴 탐색은 무리의 한 경우에서 찾았으니 그 경우 → 이 경우의 거꾸로·거울로 옮긴다(감싼 꼴은 그대로 남는다)
+      ...fam.flatMap((m) =>
+        (wraps[m.id] ?? []).map(([, alg]) => ({
+          alg: humanize(m === c ? alg : relation(m, c).alg(alg)).alg,
+          from: "conj",
+        })),
+      ),
     ];
     for (const p of pool) {
       if (
@@ -209,12 +222,39 @@ for (const fam of families) {
       )
         continue;
       const cost = C.memoCost(p.alg, opt);
+      // 짜임(흐트러뜨리고 되돌리기·되풀이)이 보이고 F·L 반 바퀴가 둘 이하인 후보를 먼저(고정 규칙 1절: 가장 짧은 것보다
+      // 외우기 좋은 것, 길이는 최단 + 4수 안). 같은 갈래 안에서는 외우기 점수
+      const shaped =
+        C.hasShape(C.chunkAlg(p.alg)) &&
+        p.alg.split(" ").filter((m) => /^[FLfl]2/.test(m)).length <= 2;
       if (
         !best ||
-        cost < best.cost ||
-        (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))
+        (shaped && !best.shaped) ||
+        (shaped === best.shaped &&
+          (cost < best.cost ||
+            (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))))
       )
-        best = { ...p, cost, c };
+        best = { ...p, cost, c, shaped };
+    }
+  }
+  // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).
+  // 거울로 옮기면 R이 L이 되어 점수가 나빠지는 무리는 그대로 둔다
+  for (const c of fam) {
+    if (c === best.c) break;
+    const alg = relation(best.c, c).alg(best.alg);
+    if (C.memoCost(alg, optOf(c.id)) <= best.cost) {
+      best = { ...best, alg, c };
+      break;
+    }
+  }
+  // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).
+  // 거울로 옮기면 R이 L이 되어 점수가 나빠지는 무리는 그대로 둔다
+  for (const c of fam) {
+    if (c === best.c) break;
+    const alg = relation(best.c, c).alg(best.alg);
+    if (C.memoCost(alg, optOf(c.id)) <= best.cost) {
+      best = { ...best, alg, c };
+      break;
     }
   }
   const anchor = best.c;
@@ -248,7 +288,14 @@ for (const fam of families) {
 const out = {};
 for (const c of cases) {
   const p = picks[c.id];
-  out[c.id] = { ...p, len: K.htm(p.alg), opt: optOf(c.id) };
+  // 공식 뒤 윗면 돌리기(쥔 모양에서 pre + 공식 다음 다 맞게)
+  const eff = L.llMul(
+    L.llMul(c.held, UP[PRE.indexOf(p.pre)]),
+    L.llOfAlg(p.alg),
+  );
+  const post = [0, 1, 2, 3].find((b) => solved(L.llMul(eff, UP[b])));
+  if (post === undefined) throw new Error(`다 맞지 않음: ${c.id}`);
+  out[c.id] = { ...p, post: PRE[post], len: K.htm(p.alg), opt: optOf(c.id) };
 }
 const vals = Object.values(out);
 const count = (f) => vals.filter(f).length;
@@ -284,6 +331,25 @@ const stats = {
   },
 };
 process.stderr.write(`${JSON.stringify(stats, null, 2)}\n`);
+// 공식 훈련·해법 화면이 처음부터 쓰는 작은 자료(경우마다 [고른 공식, 갈래]). 나머지(덩어리·근거)는 강·열람 표를 열 때만
+// zbll-picks.json을 불러온다(docs/47 16-68)
+// 작은 자료의 갈래는 강에서 보이는 갈래다: 원 공식이 배우는 차례에서 뒤에 나오는 짝(거울로 옮기면 왼손 공식이 되어 남긴
+// 네 무리)은 강에서 새 공식으로 가르치니 「new」로 적는다(강 요약의 갈래 수가 시연과 맞게)
+const learnAt = new Map(cases.map((c, i) => [c.id, i]));
+const shownKind = (id, v) =>
+  v.kind === "pair" && learnAt.get(v.from[0]) > learnAt.get(id)
+    ? "new"
+    : v.kind;
+const slim = path.join(LEARN, "zbll-algs.json");
+fs.writeFileSync(
+  slim,
+  `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([id, v]) => [id, [v.alg, shownKind(id, v)]])))}\n`,
+);
+execFileSync(
+  path.join(HERE, "../../../node_modules/.bin/biome"),
+  ["format", "--write", slim],
+  { stdio: "inherit" },
+);
 const file = path.join(LEARN, "zbll-picks.json");
 fs.writeFileSync(
   file,

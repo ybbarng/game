@@ -22,6 +22,7 @@ import {
 } from "./big-path";
 import { solveReduced } from "./big-solve";
 import { CF_MAP_STEP, solveCornersFirst } from "./corners-first-path";
+import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { solveTwoLook } from "./ll-compare";
 import {
   ONE_ALG_FLIP_BEFORE,
@@ -551,6 +552,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
           "zz-coll-pi",
           "zz-coll-h",
           "zz-coll-recognize",
+          // ZBLL 강(ZZ(ZBLL)의 ZBLL, docs/47 16-68)도 마지막 층 칸
+          ...ZZ_ZBLL_LESSONS.map((l) => l.id),
         ],
         goal: "solved",
       },

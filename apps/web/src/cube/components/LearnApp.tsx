@@ -38,7 +38,7 @@ import {
   resumeStep,
 } from "../learn/progress";
 import { lessonStepStart as stepStart } from "../learn/step-start";
-import type { BesideCube, Course, Lesson } from "../learn/types";
+import type { BesideCube, Course, Lesson, LessonStep } from "../learn/types";
 import {
   BASICS_HREF,
   BASICS_TITLE,
@@ -122,7 +122,7 @@ export function LearnApp() {
           <PictureMarkContext.Provider
             value={found.lesson.picture ? PICTURE_MARK : null}
           >
-            <LessonView
+            <LoadedLesson
               key={found.lesson.id}
               course={found.course}
               lesson={found.lesson}
@@ -133,6 +133,34 @@ export function LearnApp() {
         ) : null}
       </main>
     </div>
+  );
+}
+
+/** 쪽을 나중에 불러오는 강(ZBLL 강, `Lesson.load`, docs/47 16-68)은 쪽을 받은 뒤에 그린다 */
+function LoadedLesson(props: {
+  course: Course;
+  lesson: Lesson;
+  progress: LearnProgress;
+  setProgress: (p: LearnProgress) => void;
+}) {
+  const { lesson } = props;
+  const [steps, setSteps] = useState<LessonStep[] | null>(() =>
+    lesson.load && lesson.steps.length === 0 ? null : lesson.steps,
+  );
+  useEffect(() => {
+    if (steps || !lesson.load) return;
+    let live = true;
+    void lesson.load().then((s) => live && setSteps(s));
+    return () => {
+      live = false;
+    };
+  }, [lesson, steps]);
+  if (!steps) return <p className="text-white/60" data-lesson-loading />;
+  return (
+    <LessonView
+      {...props}
+      lesson={steps === lesson.steps ? lesson : { ...lesson, steps }}
+    />
   );
 }
 
@@ -167,7 +195,8 @@ function LessonView({
     () => baseStep && withFlowPick(baseStep, flowPick),
     [baseStep, flowPick],
   );
-  const lessonIndex = course.lessons.indexOf(lesson);
+  // id로 찾는다(쪽을 나중에 불러온 강은 쪽을 붙인 새 객체로 넘어온다)
+  const lessonIndex = course.lessons.findIndex((l) => l.id === lesson.id);
   // 기초 단원의 마지막은 초보자 과정 첫 단원으로 이어진다(docs/47 16-27)
   const next = nextLesson(course, lesson.id);
   const basics = isBasicsCourse(course);
@@ -337,6 +366,40 @@ function LessonView({
             />
           )}
         </p>
+        {step.table && (
+          <table
+            className="w-full border-collapse break-keep text-sm"
+            data-step-table
+          >
+            <thead>
+              <tr>
+                {step.table.head.map((h) => (
+                  <th
+                    key={h}
+                    className="border-white/20 border-b px-2 py-1 text-left font-semibold text-white/80"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {step.table.rows.map((r) => (
+                <tr key={r.join("|")} data-step-table-row>
+                  {r.map((cell, j) => (
+                    <td
+                      // biome-ignore lint/suspicious/noArrayIndexKey: 칸 차례가 곧 열쇠다
+                      key={j}
+                      className="border-white/10 border-b px-2 py-1"
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         {step.chunks && (step.kind === "demo" || step.kind === "turn") && (
           <AlgChunks
             chunks={step.chunks}

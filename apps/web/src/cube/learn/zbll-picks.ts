@@ -10,7 +10,8 @@
 //   배운 공식을 짧은 수로 감싼 것 가운데 덩어리로 나뉘고 되풀이가 보이는 것을 먼저 골랐다(zbll-chunks.ts `memoCost`).
 // 모든 공식은 모든 면 돌리기 최단 + 4수 안이다(시험 `zbll-picks.test.ts`가 엔진으로 본다).
 import type { AlgChunk } from "./zbll-chunks";
-import data from "./zbll-picks.json";
+// 화면 시험(Playwright)이 강 자료를 노드 ESM으로 불러와 JSON 표시가 있어야 한다
+import data from "./zbll-picks.json" with { type: "json" };
 
 export type ZbllPickKind = "combo" | "pair" | "new";
 export type PairRelation = "inverse" | "mirror" | "inverse-mirror";
@@ -20,6 +21,8 @@ export interface ZbllPick {
   alg: string;
   /** COLL 강 쥔 모양에서 공식 앞에 칠 윗면 돌리기 */
   pre: "" | "U" | "U2" | "U'";
+  /** 공식 뒤 윗면 돌리기(쥔 모양에서 pre + 공식 다음 이것까지 치면 다 맞는다) */
+  post: "" | "U" | "U2" | "U'";
   /** 수(반 바퀴·두 층 돌리기 한 수, M 두 수) */
   len: number;
   /** 모든 면 돌리기 최단 */

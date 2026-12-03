@@ -4,7 +4,17 @@ import { defineProject } from "vitest/config";
 export default defineProject({
   plugins: [react()],
   resolve: {
-    alias: { "@": new URL("./src", import.meta.url).pathname },
+    alias: [
+      // ZBLL 강 쪽·열람 표 경우: 사이트는 열 때 동적으로 불러오고, 단위 시험은 바로 만든다(src/cube/learn/zbll-sync.ts)
+      {
+        find: /^\.\/zbll-sync$/,
+        replacement: new URL(
+          "./src/cube/learn/zbll-sync.vitest.ts",
+          import.meta.url,
+        ).pathname,
+      },
+      { find: "@", replacement: new URL("./src", import.meta.url).pathname },
+    ],
   },
   test: {
     name: "web",

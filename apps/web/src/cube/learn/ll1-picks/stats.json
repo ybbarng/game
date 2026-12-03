@@ -1,27 +1,27 @@
 {
   "cases": 3422,
   "families": 1035,
-  "lenAverage": 14.67,
-  "lenMax": 20,
+  "lenAverage": 14.6,
+  "lenMax": 19,
   "optAverage": 12.65,
   "overOptHistogram": {
-    "0": 760,
-    "1": 568,
-    "2": 630,
-    "3": 782,
-    "4": 682
+    "0": 797,
+    "1": 612,
+    "2": 651,
+    "3": 699,
+    "4": 663
   },
-  "combo": 2555,
-  "newAlgs": 285,
-  "pair": 582,
+  "combo": 2379,
+  "newAlgs": 336,
+  "pair": 707,
   "newFromWrap": 0,
   "newFromCombo": 0,
-  "newShaped": 99,
+  "newShaped": 117,
   "usesBD": 0,
-  "usesWideFU": 67,
+  "usesWideFU": 69,
   "seconds": {
-    "combos": 3.1,
-    "wrapped": 4.8,
-    "total": 9.6
+    "combos": 2.8,
+    "wrapped": 5,
+    "total": 10.2
   }
 }

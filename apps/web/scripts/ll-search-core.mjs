@@ -286,7 +286,8 @@ export function buildTables(cache) {
 }
 
 // ── IDA*(일꾼) ──
-function makeSearcher(tables) {
+/** 일꾼 하나의 탐색기(`search`, 감싼 꼴 탐색 `search.wrapped`). zbll-memorable.mjs처럼 제 일꾼을 띄우는 스크립트도 쓴다 */
+export function makeSearcher(tables) {
   const { cpMove, coMove, posMove, flipMask, T_C, T_A, T_B } = tables;
   let nodes = 0;
   let budget = 0;
@@ -313,6 +314,24 @@ function makeSearcher(tables) {
   };
   const isGoal = (c, a, b) =>
     goals.some((q) => q[0] === c && q[1] === a && q[2] === b);
+  /** 끝에 붙일 고정 수(감싼 꼴 탐색: 흐트러뜨린 수의 거꾸로). 비어 있으면 보통 탐색 */
+  let suf = [];
+  /** 고정 수를 이어 쳐 목표에 닿나 */
+  function suffixGoal(cp, co, pa, oa, pb, ob) {
+    for (const m of suf) {
+      const ncp = cpMove[cp * 18 + m];
+      const nco = coMove[co * 18 + m];
+      const npa = posMove[pa * 18 + m];
+      oa ^= flipMask[pa * 18 + m];
+      const npb = posMove[pb * 18 + m];
+      ob ^= flipMask[pb * 18 + m];
+      cp = ncp;
+      co = nco;
+      pa = npa;
+      pb = npb;
+    }
+    return isGoal(cp * N_CO + co, (pa << 6) | oa, (pb << 6) | ob);
+  }
 
   // 마디 하나: 자식의 거리를 먼저 재서 넘는 자식은 부르지 않는다
   function dfs(g, bound, cp, co, pa, oa, pb, ob, prev) {
@@ -323,6 +342,8 @@ function makeSearcher(tables) {
     }
     const g1 = g + 1;
     const left = bound - g1;
+    // 고정 수가 있으면 그만큼 더 칠 수 있다(거리 표는 목표까지 남은 수의 하한)
+    const room = left + suf.length;
     const list = nextMoves[prev];
     const cp18 = cp * 18;
     const co18 = co * 18;
@@ -330,23 +351,31 @@ function makeSearcher(tables) {
     const pb18 = pb * 18;
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
-      // 끝 수는 U 면이 아니다(끝 윗면 돌리기는 수에 넣지 않는다)
-      if (left === 0 && m < 3) continue;
+      // 끝 수는 U 면이 아니다(끝 윗면 돌리기는 수에 넣지 않는다). 고정 수가 있으면 그 첫 수와 같은 면이 아니다
+      if (
+        left === 0 &&
+        (suf.length === 0 ? m < 3 : ((m / 3) | 0) === ((suf[0] / 3) | 0))
+      )
+        continue;
       const ncp = cpMove[cp18 + m];
       const nco = coMove[co18 + m];
       const c = ncp * N_CO + nco;
-      if (T_C[c] > left) continue;
+      if (T_C[c] > room) continue;
       const npa = posMove[pa18 + m];
       const noa = oa ^ flipMask[pa18 + m];
       const a = (npa << 6) | noa;
-      if (T_A[a] > left) continue;
+      if (T_A[a] > room) continue;
       const npb = posMove[pb18 + m];
       const nob = ob ^ flipMask[pb18 + m];
       const b = (npb << 6) | nob;
-      if (T_B[b] > left) continue;
+      if (T_B[b] > room) continue;
       path_[g] = m;
       if (left === 0) {
-        if (isGoal(c, a, b)) {
+        if (
+          suf.length > 0
+            ? suffixGoal(ncp, nco, npa, noa, npb, nob)
+            : isGoal(c, a, b)
+        ) {
           found.push(Array.from(path_.subarray(0, g1)));
           if (found.length >= cap) {
             aborted = true;
@@ -364,7 +393,61 @@ function makeSearcher(tables) {
    * 상태 x(쥔 모양)의 공식: 앞 윗면 돌리기 넷에서 시작해 길이 from..to 가운데 처음 찾은 길이의 공식들.
    * 예산을 넘으면 len 없이 lb(그보다 짧은 공식이 없음을 다 확인한 길이)를 돌려준다
    */
-  return function search(x, faces, from, to, maxCount, maxNodes, span = 0) {
+  /**
+   * 감싼 꼴(흐트러뜨리기 X → 가운데 → X의 거꾸로) 탐색: 쥔 모양 x에서 앞 윗면 돌리기 넷 각각에 X를 친 상태부터, 가운데 길이
+   * 1..maxMid 가운데 고정 수(X의 거꾸로)를 이어 쳐 다 맞는 것을 길이마다 maxCount개까지. 수는 수 번호(moveName)
+   */
+  function wrapped(x, faces, prefix, maxMid, maxCount, maxNodes) {
+    setAllowed(faces);
+    budget = maxNodes;
+    nodes = 0;
+    // 수 번호 m % 3: 0 한 번, 1 반 바퀴, 2 거꾸로 한 번 → 거꾸로는 2 - m % 3
+    const inv = (m) => ((m / 3) | 0) * 3 + (2 - (m % 3));
+    suf = prefix.map(inv).reverse();
+    const out = [];
+    try {
+      for (let pre = 0; pre < 4; pre++) {
+        let s = mul(x, U_POW[pre]);
+        for (const m of prefix) s = mul(s, MOVES[m]);
+        const [c, a, b] = coords(s);
+        const cp = (c / N_CO) | 0;
+        const last = (prefix[prefix.length - 1] / 3) | 0;
+        for (let bound = 1; bound <= maxMid; bound++) {
+          found = [];
+          cap = maxCount;
+          aborted = false;
+          if (Math.max(T_C[c], T_A[a], T_B[b]) > bound + suf.length) continue;
+          dfs(
+            0,
+            bound,
+            cp,
+            c - cp * N_CO,
+            a >> 6,
+            a & 63,
+            b >> 6,
+            b & 63,
+            last,
+          );
+          for (const p of found)
+            out.push({ pre, moves: [...prefix, ...p, ...suf] });
+          if (nodes > budget) return { algs: out, nodes, aborted: true };
+        }
+      }
+      return { algs: out, nodes, aborted: false };
+    } finally {
+      suf = [];
+    }
+  }
+
+  const search = function search(
+    x,
+    faces,
+    from,
+    to,
+    maxCount,
+    maxNodes,
+    span = 0,
+  ) {
     setAllowed(faces);
     budget = maxNodes;
     nodes = 0;
@@ -399,6 +482,8 @@ function makeSearcher(tables) {
     if (span > 0) return { len: first, algs: all, nodes };
     return { len: null, lb: to + 1, algs: [], nodes };
   };
+  search.wrapped = wrapped;
+  return search;
 }
 
 export const algText = (moves) => moves.map(moveName).join(" ");

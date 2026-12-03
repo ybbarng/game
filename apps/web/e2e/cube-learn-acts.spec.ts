@@ -90,20 +90,36 @@ test("배우기: 2단계 OLL·PLL 걸음마다의 강은 첫머리에 그 걸음
 }, info) => {
   for (const [lesson, sheet, count, title] of [
     // 1강 처음 맞추기 해법에서 무엇이 바뀌나, 2강 전체 흐름 다음
-    ["333-2look-cross", "2look-cross", 4, "3강 노란 십자(OLL 첫 걸음)"],
-    ["333-2look-face", "2look-face", 8, "4강 노란 면(OLL 둘째 걸음)"],
-    ["333-2look-corners", "2look-corners", 3, "5강 코너 자리(PLL 첫 걸음)"],
-    ["333-2look-edges", "2look-edges", 5, "6강 엣지 자리(PLL 둘째 걸음)"],
+    ["333-2look-cross", "ll-2look-oll-edges", 3, "3강 노란 십자(OLL 첫 걸음)"],
+    ["333-2look-face", "ll-2look-oll-corners", 7, "4강 노란 면(OLL 둘째 걸음)"],
+    [
+      "333-2look-corners",
+      "ll-2look-pll-corners",
+      2,
+      "5강 코너 자리(PLL 첫 걸음)",
+    ],
+    [
+      "333-2look-edges",
+      "ll-2look-pll-edges",
+      4,
+      "6강 엣지 자리(PLL 둘째 걸음)",
+    ],
   ] as const) {
     await page.goto(`/cube/learn?lesson=${lesson}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-    // 첫 쪽에 표가 있다(맥락 + 모든 모양, docs/47 16-41)
+    // 첫 쪽에 열람 표가 있다(맥락 + 모든 모양, docs/47 16-41·16-69)
     const box = page.locator(`[data-sheet="${sheet}"]`);
+    // 모양마다 평면도가 있고, 모양마다 공식(수 표기)이 곁에 있다
+    const cases = box.locator("li[data-sheet-case]");
+    await expect(cases.locator("[data-alg-picture]")).toHaveCount(count);
     await expect(
-      box.locator("[data-sheet-case] [data-alg-picture]"),
+      cases.filter({ has: page.locator("[data-sheet-alg]") }),
     ).toHaveCount(count);
-    // 모양마다 공식(수 표기)이 그림 곁에 있다(끝난 모양 칸은 건너뛰기라 공식 없음)
-    await expect(box.locator('[data-sheet-case="done"]')).toHaveCount(1);
+    // 그 걸음을 건너뛰는 모양 칸은 하나(공식 없음)
+    await expect(box.locator("li[data-sheet-done]")).toHaveCount(1);
+    await expect(
+      box.locator("li[data-sheet-done] [data-sheet-alg]"),
+    ).toHaveCount(0);
     await shot(page, `learn-${sheet}`, info.project.name);
   }
   // 노란 면 첫 모양(수네): 시연은 공식 덩어리를 나란히 보인다
