@@ -247,16 +247,6 @@ for (const fam of families) {
       break;
     }
   }
-  // 새 공식은 외우기 점수가 같은 한 배우는 차례가 가장 앞선 경우에 둔다(짝이 「앞에서 익힌」 경우의 공식에서 만들어지게).
-  // 거울로 옮기면 R이 L이 되어 점수가 나빠지는 무리는 그대로 둔다
-  for (const c of fam) {
-    if (c === best.c) break;
-    const alg = relation(best.c, c).alg(best.alg);
-    if (C.memoCost(alg, optOf(c.id)) <= best.cost) {
-      best = { ...best, alg, c };
-      break;
-    }
-  }
   const anchor = best.c;
   const pre = preOf(anchor.held, L.llOfAlg(best.alg));
   if (pre < 0)
