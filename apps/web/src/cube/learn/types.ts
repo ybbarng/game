@@ -99,6 +99,7 @@ export const MASKS = {
   "ll-edges":
     "아래 두 층 + 윗층 엣지 블럭만 보임(윗층 코너 블럭은 회색. 옆면 맞추기에서 엣지 블럭만 보게)",
   pll: "아래 두 층 + 윗층 전부 보임(윗면은 회색으로 둬도 됨)",
+  coll: "아래 두 층 + 윗층 코너 블럭 + 윗층 엣지 블럭의 노란 스티커만 보임(엣지 블럭의 옆 스티커는 회색. ZZ(COLL·EPLL) COLL 연습에서 엣지 블럭 자리가 드러나지 않게, docs/47 16-60)",
   "ll-twist":
     "아래 두 층 + 윗층 엣지 블럭 + 윗층 코너 블럭의 노란 스티커만 보임(코너 블럭의 다른 스티커는 회색. 엣지가 맞은 뒤 코너 방향 단계, 2026-11-27 사용자 「앞 단계까지 맞춘 조각은 색」)",
   "f2l-oll":
@@ -437,6 +438,16 @@ export const SHEETS = {
   "ll-oll-l": "OLL L 여섯",
   "ll-oll-bolt": "OLL 번개 여섯",
   "ll-oll-dot": "OLL 점 여덟",
+  // ZZ(COLL·EPLL) COLL 42 모양 묶음 열람 표(coll-picks.ts, docs/47 16-60). 짜임은 위 전체 OLL·PLL 표와 같다
+  "ll-coll-all": "COLL 42: 모양별 평면도",
+  "ll-coll-o": "COLL 코너 방향이 다 맞은 둘(T퍼뮤·Y퍼뮤)",
+  "ll-coll-s": "COLL 수네 모양 여섯",
+  "ll-coll-as": "COLL 안티수네 모양 여섯",
+  "ll-coll-l": "COLL 나비넥타이 모양 여섯",
+  "ll-coll-t": "COLL T 모양 여섯",
+  "ll-coll-u": "COLL U 모양 여섯",
+  "ll-coll-pi": "COLL 파이 모양 여섯",
+  "ll-coll-h": "COLL H 모양 넷",
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -507,7 +518,8 @@ export type AlgSet =
   | "ortega-pbl"
   | "parity-4x4"
   | "edges-5x5"
-  | "bld-op";
+  | "bld-op"
+  | "coll";
 
 export interface AlgCase {
   id: string;

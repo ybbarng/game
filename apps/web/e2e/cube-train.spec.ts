@@ -323,6 +323,85 @@ test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경�
   );
 });
 
+test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모양 열람 표, 가르기 쪽, 강 끝은 그 모양 연습과 확인", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/learn?lesson=zz-coll-intro");
+  await goStep(page, 1);
+  const all = page.locator('[data-sheet="ll-coll-all"]');
+  await expect(all.locator("[data-sheet-group]")).toHaveCount(8);
+  await expect(all.locator("a[data-sheet-case]")).toHaveCount(42);
+  await expect(all.locator("[data-sheet-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=coll&mode=check",
+  );
+  await shot(page, "coll-sheet-all", info.project.name);
+
+  for (const [g, count] of [
+    ["coll-s", 6],
+    ["coll-as", 6],
+    ["coll-l", 6],
+    ["coll-t", 6],
+    ["coll-u", 6],
+    ["coll-pi", 6],
+    ["coll-h", 4],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=zz-${g}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=zz-${g}$`));
+    const sheet = page.locator(`[data-sheet="ll-${g}"]`);
+    await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
+    await shot(page, `coll-sheet-${g}`, info.project.name);
+  }
+
+  // 가르기 쪽(수네 모양 여섯): 끝에서 둘째 쪽, 경우마다 한 줄
+  await page.goto("/cube/learn?lesson=zz-coll-s");
+  const pages = page.locator("[data-lesson-pages] li");
+  const n = await pages.count();
+  await goStep(page, n - 2);
+  const body = page.locator("[data-step-body]");
+  for (let i = 1; i <= 6; i++)
+    await expect(body).toContainText(new RegExp(`(^|\\n)수네 모양 ${i}: `));
+  await shot(page, "coll-spot-s", info.project.name);
+
+  await goStep(page, n - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=coll&group=coll-s",
+  );
+  await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=coll&group=coll-s&mode=check",
+  );
+  await page.locator("[data-lesson-check]").click();
+  await expect(page).toHaveURL(
+    /\/cube\/train\?set=coll&group=coll-s&mode=check$/,
+  );
+  await expect(page.locator("[data-check-set]")).toHaveAttribute(
+    "data-check-set",
+    "coll",
+  );
+  await expect(page.locator("[data-check-set]")).toHaveAttribute(
+    "data-check-scope",
+    "6",
+  );
+  await shot(page, "coll-check-s", info.project.name);
+
+  // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련
+  await page.goto("/cube/learn?lesson=zz-coll-h");
+  await page
+    .locator('[data-sheet="ll-coll-h"] [data-sheet-train="coll-h2"]')
+    .click();
+  await expect(page).toHaveURL(/\/cube\/train\?set=coll&case=coll-h2$/);
+  await expect(page.locator("[data-train-set]")).toHaveAttribute(
+    "data-train-set",
+    "coll",
+  );
+  await expect(page.locator("[data-train-set]")).toHaveAttribute(
+    "data-train-pick",
+    "picked",
+  );
+});
+
 test("공식 연습 group 인자: 그 묶음 경우만 낸다", {
   tag: "@only-desktop",
 }, async ({ page }) => {

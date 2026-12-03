@@ -5,6 +5,7 @@
 // (3×3 씨앗 21·7)를 푼 수다(2026-11-10, 예전에는 `@game/cube-ai`의 solveZZ 수였다, docs/47 16-17).
 import { solvedCube } from "@game/cube-engine";
 
+import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import { setupFor } from "./notation";
 import {
   blockBasics,
@@ -604,7 +605,8 @@ export const ZZ: Course = {
   size: 3,
   title: "ZZ",
   summary: "EO라인 → 왼쪽·오른쪽 블록(R·U·L만) → 윗면 코너 → PLL.",
-  lessons: [zzIntro, zzEo, zzEoLine, zzF2l, zzLl],
+  // COLL 강(ZZ(COLL·EPLL) 카드의 COLL 단계, docs/47 16-60)은 「마지막 층」 뒤. 해법 화면에서는 그 카드에만 보인다
+  lessons: [zzIntro, zzEo, zzEoLine, zzF2l, zzLl, ...ZZ_COLL_LESSONS],
 };
 
 const petrus: Lesson = {

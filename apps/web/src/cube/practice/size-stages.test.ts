@@ -36,6 +36,7 @@ describe("Cubie 공식 연습: 크기마다 단계", () => {
       ...MORE_STAGES.filter((s) => s.method === "roux").map((s) => s.id),
       "zz-eo",
       "zz-pair",
+      "zzc-coll",
       "pt-222",
       "pt-223",
       "pt-eo",

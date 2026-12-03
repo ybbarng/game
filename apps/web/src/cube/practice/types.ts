@@ -34,6 +34,7 @@ export type MoreMethod =
   | "twist-first"
   | "one-alg"
   | "roux"
+  | "zz-coll"
   | "petrus"
   | "corners-first";
 

@@ -2,6 +2,7 @@ import { applyMoves, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { COLL_CASES } from "./algs-coll";
 import { OLL_CASES } from "./algs-oll";
 import { PLL_CASES } from "./algs-pll";
 import { goalMet } from "./judge";
@@ -16,13 +17,15 @@ import type { Lesson, LessonStep } from "./types";
 const n = 3;
 const TURNS = ["", "U", "U2", "U'"];
 const ALL = [...OLL_CASES, ...PLL_CASES];
+const WITH_COLL = [...ALL, ...COLL_CASES];
 
 /** 이 상태를 그 묶음의 어느 경우 공식(앞 윗면 돌리기 포함)이 끝내나. 끝내는 경우 id들 */
 function solvedBy(
   state: PuzzleState,
   ids: readonly string[],
-  goal: "oll" | "ll",
+  goal: "oll" | "ll" | "yellow-corners",
 ) {
+  const ALL = WITH_COLL;
   return ids.filter((id) => {
     const c = ALL.find((x) => x.id === id);
     return TURNS.some((t) =>
@@ -37,7 +40,9 @@ function solvedBy(
 
 describe("전체 OLL·PLL 묶음", () => {
   it("묶음을 합치면 OLL 57·PLL 21이 빠짐없이 한 번씩", () => {
-    const ids = LL_GROUPS.flatMap((g) => g.caseIds);
+    const ids = LL_GROUPS.filter((g) => g.set !== "coll").flatMap(
+      (g) => g.caseIds,
+    );
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual(ALL.map((c) => c.id).sort());
     expect(llGroupsOf("pll")).toHaveLength(5);
@@ -72,7 +77,8 @@ describe("묶음 섞기(해 보기 쪽의 cases)", () => {
 
   it("모든 묶음: F2L이 맞고, 그 묶음 경우 공식으로 끝나며, 아직 끝난 상태는 아니다", () => {
     for (const g of LL_GROUPS) {
-      const goal = g.set === "pll" ? "ll" : "oll";
+      const goal =
+        g.set === "pll" ? "ll" : g.set === "coll" ? "yellow-corners" : "oll";
       for (let seed = 1; seed <= 12; seed++) {
         const s = stateForCases(g.set, g.caseIds, seed);
         expect(goalMet(n, s, "f2l"), `${g.key} ${seed}`).toBe(true);

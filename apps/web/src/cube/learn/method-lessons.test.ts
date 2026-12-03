@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { courseSizes, METHOD_COURSES } from "./courses";
+import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import {
   courseCardsFor,
   courseOwner,
@@ -126,8 +127,11 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       [["two-look-corners"], ["333-2look-corners"]],
       [["two-look-edges"], ["333-2look-edges"]],
     ]);
-    // 강이 없는 단계(ZZ(COLL·EPLL)의 COLL)는 강 없이 줄만, 페트루스 F2L 마무리는 2026-12-02부터 강이 있다
-    expect(shape("zz-coll")).toContainEqual([["coll"], []]);
+    // 페트루스 F2L 마무리와 ZZ(COLL·EPLL)의 COLL은 2026-12-02부터 강이 있다(COLL은 docs/47 16-60)
+    expect(shape("zz-coll")).toContainEqual([
+      ["coll"],
+      ZZ_COLL_LESSONS.map((l) => l.id),
+    ]);
     expect(shape("petrus")).toContainEqual([
       ["petrus-f2l"],
       ["petrus-f2l-finish"],
@@ -174,7 +178,17 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
       // 기본 카드들, 기본 카드가 없으면 주인인 접힌 카드
       const base = MAP_METHODS.filter((m) => m.course === c.id && !m.extra);
       const cards = base.length > 0 ? base : [owner];
-      const all = cards.flatMap(shown);
+      // 같은 강의의 갈래 카드(ZZ와 ZZ(COLL·EPLL))는 주인과 같은 단계(EO라인·블록)를 지나 그 강을 함께 보인다. 그 강을
+      // 빼면 카드끼리 강이 겹치지 않는다
+      const sharedLessons = (m: (typeof MAP_METHODS)[number]) =>
+        methodLessons(owner)
+          .groups.filter((g) => g.edges.some((e) => m.edges.includes(e.id)))
+          .flatMap((g) => g.lessons);
+      const all = cards.flatMap((m) =>
+        m === owner
+          ? shown(m)
+          : shown(m).filter((l) => !sharedLessons(m).includes(l)),
+      );
       expect([...all].sort(), c.id).toEqual(c.lessons.map((l) => l.id).sort());
     }
   });
