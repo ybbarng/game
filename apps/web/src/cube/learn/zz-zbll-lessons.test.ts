@@ -10,6 +10,7 @@ import {
   zbllLessonId,
 } from "./lessons-zz-zbll";
 import {
+  bhRelation,
   splitNew,
   zbllCase,
   zbllHeldSetup,
@@ -23,7 +24,7 @@ import { llCase, llShownState } from "./ll-sheets";
 import { invertAlg } from "./notation";
 import { edgeById } from "./solve-map";
 import { type LessonStep, SHEETS } from "./types";
-import { tranRule } from "./zbll-recog";
+import { compareRecog, tranRule } from "./zbll-recog";
 
 const n = 3;
 const play = (alg: string, s: PuzzleState = solvedCube(n)) =>
@@ -44,11 +45,12 @@ const SECTION: Record<string, string> = {
 };
 
 describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
-  it("ZZ 강의에 COLL 강 뒤로 「ZBLL 소개」와 묶음 강이 모양 차례(T·U)대로 들고, 지도 ZBLL 길이 그 강을 잇는다", () => {
+  it("ZZ 강의에 COLL 강 뒤로 「ZBLL 소개」, 묶음 강 40(모양 차례), 「ZBLL 472 한 번에 알아보기」가 들고, 지도 ZBLL 길이 그 강을 잇는다", () => {
     const ids = ZZ.lessons.map((l) => l.id);
-    expect(ids.slice(-(ZBLL_LESSON_GROUPS.length + 1))).toEqual([
+    expect(ids.slice(-(ZBLL_LESSON_GROUPS.length + 2))).toEqual([
       "zz-zbll-intro",
       ...ZBLL_LESSON_GROUPS.map(zbllLessonId),
+      "zz-zbll-recognize",
     ]);
     expect(ZBLL_LESSON_GROUPS).toEqual([
       ...["zbll-t2", "zbll-t4", "zbll-t1", "zbll-t3", "zbll-t5", "zbll-t6"],
@@ -205,6 +207,46 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       tranRule(zbllCase(id).held).opp,
     );
     expect(setupAlg(step as LessonStep)).toBe(zbllHeldSetup(id));
+  });
+
+  describe("「ZBLL 472 한 번에 알아보기」", () => {
+    const steps = zbllLessonSteps("zz-zbll-recognize");
+
+    it("두 걸음(코너 블럭으로 묶음 → 기준 스티커로 엣지 꼴)을 40묶음 표와 함께 보이고, 끝 쪽은 472가지 모두를 섞는 해 보기 하나다", () => {
+      expect(steps[0]?.sheet).toBe("ll-zbll-all");
+      expect(steps[0]?.body).toContain("① 윗면과 옆면의 노란 스티커로");
+      expect(steps[0]?.body).toContain("② 기준 스티커로 엣지 꼴을");
+      const tries = steps.filter((s) => s.kind === "try");
+      expect(tries).toHaveLength(1);
+      expect(tries[0]?.cases?.set).toBe("zbll");
+      expect(new Set(tries[0]?.cases?.ids).size).toBe(472);
+      expect(ZZ_ZBLL_LESSONS.at(-1)?.tries).toBe(1);
+    });
+
+    it("BH 꼴 소개의 「세 갈래만으로 갈리는 묶음 수」는 엔진으로 잰 수와 같다", () => {
+      const { closedGroups } = compareRecog().bh;
+      expect(steps[1]?.body).toContain(
+        `40묶음 가운데 ${closedGroups}묶음이고, 나머지 ${40 - closedGroups}묶음은`,
+      );
+    });
+
+    it("BH 꼴 예(T 모양 2 + H퍼뮤)의 문제 답은 오른쪽 면 가운데 스티커와 같은 색인 끝 스티커이고, 두 가운데 스티커의 관계는 그 묶음에서 이 경우뿐이다", () => {
+      const quiz = steps.find((s) => s.kind === "quiz")?.quiz;
+      const id = "zbll-t2-h";
+      const r = bhRelation(zbllCase(id).held, "r");
+      expect(r.same).toEqual(["앞오"]);
+      expect(quiz?.choices[quiz.answer]).toBe("앞면 오른쪽 끝");
+      const key = (x: string) =>
+        JSON.stringify([
+          bhRelation(zbllCase(x).held, "f"),
+          bhRelation(zbllCase(x).held, "r"),
+        ]);
+      const same = (llGroup("zbll-t2")?.caseIds ?? []).filter(
+        (x) => key(x) === key(id),
+      );
+      expect(same).toEqual([id]);
+      expect(quiz?.why).toContain("T 모양 2 묶음 12가지 가운데");
+    });
   });
 
   describe("시연 덩어리와 글(둘째 독자 검토)", () => {

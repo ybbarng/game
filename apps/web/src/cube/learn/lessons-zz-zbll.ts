@@ -93,8 +93,23 @@ export const ZBLL_INTRO: Lesson = lazyLesson({
   tries: 1,
 });
 
-/** ZZ 강의에 ZBLL 강을 놓는 차례(COLL 강 뒤) */
+export const ZBLL_RECOG_ID = "zz-zbll-recognize";
+
+/** 「ZBLL 472 한 번에 알아보기」: 묶음을 모른 채 만나는 마지막 층을 알아보는 두 걸음, 빠르게 하는 법(BH 꼴), 모든 묶음 섞기 */
+export const ZBLL_RECOG: Lesson = lazyLesson({
+  id: ZBLL_RECOG_ID,
+  size: 3,
+  title: "ZBLL 472 한 번에 알아보기",
+  summary:
+    "40묶음을 섞어 만나요. 코너 블럭으로 묶음을, 기준 스티커로 엣지 꼴을 알아보고, 더 빠르게 알아보는 BH 꼴도 봐요.",
+  drill: "zbll",
+  // 모든 묶음 섞기 해 보기 하나
+  tries: 1,
+});
+
+/** ZZ 강의에 ZBLL 강을 놓는 차례(COLL 강 뒤): 소개 → 묶음 강 40 → 한 번에 알아보기 */
 export const ZZ_ZBLL_LESSONS: Lesson[] = [
   ZBLL_INTRO,
   ...ZBLL_LESSON_GROUPS.map(groupLesson),
+  ZBLL_RECOG,
 ];

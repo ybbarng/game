@@ -9,9 +9,9 @@
 // 시험 `zz-zbll-lessons.test.ts`가 엔진으로 본다: 시연·해 보기 상황에서 공식이 다 맞추는지, 알아보는 쪽의 답, 묶음 강이
 // 그 묶음 경우를 한 번씩 가르치는지, 짝이라고 부른 공식이 앞에서 익힌 공식의 거꾸로·거울인지.
 import { copula, ro, topic, wa } from "@/lib/josa";
-import { collShape } from "./coll-picks";
+import { collShape, type End } from "./coll-picks";
 import { SHAPE_FOCUS } from "./lessons-zz-coll";
-import { PLACE_WORD, ZBLL_INTRO_ID } from "./lessons-zz-zbll";
+import { PLACE_WORD, ZBLL_INTRO_ID, ZBLL_RECOG_ID } from "./lessons-zz-zbll";
 import {
   mirrorAlg,
   type ZbllCase,
@@ -24,7 +24,7 @@ import type { AlgChunk, LessonStep, SheetName } from "./types";
 import type { AlgChunk as PickChunk } from "./zbll-chunks";
 import { refName } from "./zbll-known";
 import { ZBLL_PICKS, type ZbllPick } from "./zbll-picks";
-import { tranRule } from "./zbll-recog";
+import { FRONT_ENDS, topRowColors, tranRule } from "./zbll-recog";
 
 const MASK = "pll" as const;
 const GOAL = "ll" as const;
@@ -471,8 +471,102 @@ const INTRO_STEPS: LessonStep[] = [
   },
 ];
 
+// ── 「ZBLL 472 한 번에 알아보기」 ──
+
+const END_WORD: Record<string, string> = {
+  앞왼: "앞면 왼쪽 끝",
+  앞오: "앞면 오른쪽 끝",
+  오앞: "오른쪽 면 앞쪽 끝",
+  오뒤: "오른쪽 면 뒤쪽 끝",
+};
+const OPP_FACE: Record<string, string> = {
+  F: "B",
+  B: "F",
+  R: "L",
+  L: "R",
+};
+
+/** BH 꼴로 본 가운데 스티커 하나: 앞면·오른쪽 면 윗줄의 노랗지 않은 끝 스티커 가운데 같은 색인 것과 맞은편 색인 것 */
+export function bhRelation(
+  held: ZbllCase["held"],
+  side: "f" | "r",
+): { same: string[]; opp: string[] } {
+  const { edge, end } = topRowColors(held);
+  const refs = FRONT_ENDS.filter((e) => end[e] !== "U");
+  const c = edge[side];
+  return {
+    same: refs.filter((e) => end[e] === c),
+    opp: refs.filter((e) => OPP_FACE[end[e]] === c),
+  };
+}
+
+/** BH 꼴로 본 가운데 스티커 하나를 글로 */
+function bhSay(held: ZbllCase["held"], side: "f" | "r"): string {
+  const { same, opp } = bhRelation(held, side);
+  const words = (xs: string[]) => xs.map((e) => END_WORD[e]).join("·");
+  const parts = [
+    same.length > 0 ? `${wa(words(same))} 같은 색` : "",
+    opp.length > 0 ? `${wa(words(opp))} 맞은편 색` : "",
+  ].filter((x) => x !== "");
+  return parts.length > 0
+    ? copula(parts.join("이고 "))
+    : "보이는 끝 스티커와 같은 색도 맞은편 색도 아니에요";
+}
+
+/** BH 꼴 예: 첫 묶음 T 모양 2의 H퍼뮤 */
+const BH_EXAMPLE = "zbll-t2-h";
+
+function recogSteps(): LessonStep[] {
+  const ex = zbllCase(BH_EXAMPLE);
+  const r = bhRelation(ex.held, "r");
+  const choices = [...FRONT_ENDS.slice(1).map((e) => END_WORD[e] as string)];
+  choices.push("같은 색이 없어요");
+  const answer =
+    r.same.length === 1 ? FRONT_ENDS.slice(1).indexOf(r.same[0] as End) : 3;
+  return [
+    {
+      kind: "look",
+      body: "40묶음 472가지를 모두 익혔어요. 실제로 풀 때는 어느 묶음인지 모른 채 마지막 층을 만나요. 알아보기는 두 걸음이에요. ① 윗면과 옆면의 노란 스티커로 COLL 모양과 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려 놓아요. COLL 강에서 코너 블럭을 알아보던 그대로예요. ② 기준 스티커로 엣지 꼴을 알아보고, 정한 윗면 돌리기와 공식을 쳐요. 표는 40묶음을 모두 모은 것이에요. 헷갈리면 표에서 묶음을 찾아보세요.",
+      setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
+      mask: MASK,
+      sheet: "ll-zbll-all",
+    },
+    {
+      kind: "look",
+      body: "기준 스티커로 알아보는 법(Tran 꼴)은 찾는 엣지 블럭이 뒤나 왼쪽에 있으면 큐브를 기울여 봐야 해요. 익숙해지면 BH 꼴로 더 빠르게 알아볼 수 있어요. BH는 이 방법을 만든 두 사람(Baum·Harris) 이름의 첫 글자예요. BH 꼴은 늘 앞면·오른쪽 면 윗줄만 봐요. 앞면 가운데 스티커(위-앞 엣지 블럭의 옆 스티커)와 오른쪽 면 가운데 스티커(위-오른쪽 엣지 블럭의 옆 스티커)가 같은 줄의 노랗지 않은 끝 스티커와 같은 색인지, 맞은편 색인지, 둘 다 아닌지를 봐요. 같은 색·맞은편 색·둘 다 아님만으로 12가지가 모두 갈리는 묶음은 40묶음 가운데 25묶음이고, 나머지 15묶음은 두 스티커가 어느 옆면의 색인지까지 따져야 해요. 이렇게 갈래를 묶음마다 따로 익혀야 해서, 이 강의는 기준 스티커로 가르치고 BH 꼴은 빠르게 하는 법으로만 소개해요.",
+      setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
+      mask: MASK,
+    },
+    {
+      kind: "quiz",
+      body: `이 그림은 ${copula(ex.name)}. BH 꼴로 보면 앞면 가운데 스티커는 ${bhSay(ex.held, "f")}. 오른쪽 면 가운데 스티커도 같은 줄 끝 스티커와 견줘 보세요.`,
+      setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
+      mask: MASK,
+      quiz: {
+        question:
+          "오른쪽 면 가운데 스티커와 같은 색인 끝 스티커는 어느 것인가요?",
+        choices,
+        answer,
+        why: `오른쪽 면 가운데 스티커는 ${bhSay(ex.held, "r")}. 두 가운데 스티커가 이렇게 놓이는 것은 ${g12(ex)} 가운데 ${ex.name}뿐이에요.`,
+      },
+    },
+    {
+      kind: "try",
+      body: "40묶음 472가지 가운데 하나가 나와요. 윗면이 어느 쪽으로든 돌아가 있어요. ① 코너 블럭으로 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려(U·U'·U2 가운데 하나) 놓아요. ② 기준 스티커나 BH 꼴로 엣지 꼴을 알아본 뒤, 정한 윗면 돌리기와 공식을 쳐요. 「다른 상황」 단추를 눌러 여러 번 만나 보세요.",
+      cases: { set: "zbll", ids: cases.map((c) => c.id) },
+      goal: GOAL,
+      mask: MASK,
+    },
+  ];
+}
+
+/** 「T 모양 2 묶음 12가지」 */
+const g12 = (c: ZbllCase): string =>
+  `${groupOf(c.group).coll.name} 묶음 ${groupOf(c.group).caseIds.length}가지`;
+
 /** 강 id(「zz-zbll-intro」·「zz-zbll-t2」)의 쪽. 사이트는 강을 열 때 이 모듈을 불러와 부른다(`lessons-zz-zbll.ts` `load`) */
 export function zbllLessonSteps(lessonId: string): LessonStep[] {
   if (lessonId === ZBLL_INTRO_ID) return INTRO_STEPS;
+  if (lessonId === ZBLL_RECOG_ID) return recogSteps();
   return groupSteps(lessonId.replace(/^zz-/, ""));
 }
