@@ -1,5 +1,7 @@
 // 해법 배우기의 해법 카드·지도(SolveMapApp)가 함께 쓰는 계산. 화면을 모르는 순수 함수다.
 import {
+  CENTER_LOOP,
+  CENTER_RULE_TURNS,
   type CubeSize,
   edgeById,
   lessonFor,
@@ -179,7 +181,11 @@ export function detours(
   size: CubeSize,
   from: 4 | 5 | null,
   selected: readonly MapMethod[],
+  picture = false,
 ): Detour[] {
+  // 그림 큐브(3×3, docs/55): 「다 맞음」 곁에 「센터 방향」 고리 하나(4×4 패리티 고리처럼)
+  if (size === 3 && picture && selected.length > 0)
+    return [{ loop: CENTER_LOOP, at: "solved" }];
   if (size !== 3) {
     const loops = PARITY_LOOPS[size];
     return loops.map((loop) => ({
@@ -201,8 +207,14 @@ export function detours(
   return out;
 }
 
-/** 패리티 고리에 붙일 잰 값: 축소법 판에서 나온 비율과 나왔을 때 친 수(4×4) */
-export const parityMeasure = (kind: "oll" | "pll") => MAP_MEASURE.parity[kind];
+/**
+ * 고리에 붙일 잰 값: 패리티는 축소법 판에서 나온 비율과 나왔을 때 친 수(4×4), 센터 방향은 강 규칙의 평균 수(조각을 맞춘
+ * 뒤 센터가 다 맞아 있을 확률은 2048분의 1이라 비율은 붙이지 않는다)
+ */
+export const parityMeasure = (
+  kind: ParityLoop["kind"],
+): { rate?: number; turns: number } =>
+  kind === "centers" ? { turns: CENTER_RULE_TURNS } : MAP_MEASURE.parity[kind];
 
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
 

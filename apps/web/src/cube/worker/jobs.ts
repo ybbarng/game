@@ -14,6 +14,8 @@ import type { ShortSolution } from "../progress/distance";
  */
 export type CubeJob =
   | { kind: "scramble"; event: ScrambleEvent; seed: number }
+  /** 그림 큐브 3×3 섞기(센터 방향까지 무작위, docs/55 6-3 `scramblePicture333`) */
+  | { kind: "picture-scramble"; seed: number }
   | { kind: "solve"; facelets: string; maxLength?: number }
   | {
       kind: "plan";
@@ -66,7 +68,9 @@ export type CubeJobAnswer =
   | number
   | null;
 
-export type CubeJobResult<J extends CubeJob> = J extends { kind: "scramble" }
+export type CubeJobResult<J extends CubeJob> = J extends {
+  kind: "scramble" | "picture-scramble";
+}
   ? Scramble
   : J extends { kind: "plan" }
     ? BotPlan
@@ -123,6 +127,10 @@ export async function runCubeJob(job: CubeJob): Promise<CubeJobAnswer> {
   if (job.kind === "scramble") {
     const { scramble } = await import("@game/cube-scramble");
     return scramble(job.event, job.seed);
+  }
+  if (job.kind === "picture-scramble") {
+    const { scramblePicture333 } = await import("@game/cube-scramble");
+    return scramblePicture333(job.seed);
   }
   const { solve3x3 } = await import("@game/cube-solver");
   return solve3x3(

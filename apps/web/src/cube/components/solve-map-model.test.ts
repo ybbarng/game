@@ -1,18 +1,50 @@
 // 해법 지도 시안 화면 계산(solve-map-model.ts): 고른 해법 읽기, 길 꼬리표 값, 줌·패닝 범위.
 import { describe, expect, it } from "vitest";
 
-import { edgeById, type MapEdge } from "../learn/solve-map";
+import {
+  CENTER_RULE_TURNS,
+  edgeById,
+  type MapEdge,
+  PICTURE_LESSON,
+} from "../learn/solve-map";
 import {
   clampView,
+  detours,
   edgeFormulaLabel,
   isExtra,
   type MapWheel,
   methodById,
+  parityMeasure,
   parseSelected,
   pinchView,
   visibleMethods,
   wheelView,
 } from "./solve-map-model";
+
+describe("그림 큐브 「센터 방향」 고리(docs/55)", () => {
+  const cfop = [methodById("cfop")];
+
+  it("3×3 지도에서 종류가 그림일 때만 「다 맞음」 곁에 하나 붙는다", () => {
+    expect(detours(3, null, cfop, false)).toEqual([]);
+    const ds = detours(3, null, cfop, true);
+    expect(ds.map((d) => [d.at, d.loop.kind, d.loop.name])).toEqual([
+      ["solved", "centers", "센터 방향"],
+    ]);
+    expect(ds[0]?.loop.lesson).toBe(PICTURE_LESSON);
+  });
+
+  it("4×4 지도는 종류와 상관없이 패리티 고리 둘 그대로다", () => {
+    const yau = [methodById("444-yau")];
+    expect(detours(4, null, yau, true).map((d) => d.loop.kind)).toEqual([
+      "oll",
+      "pll",
+    ]);
+  });
+
+  it("잰 값은 강 규칙의 평균 수뿐이고 판에 나오는 비율은 없다", () => {
+    expect(parityMeasure("centers")).toEqual({ turns: CENTER_RULE_TURNS });
+  });
+});
 
 describe("고른 해법", () => {
   it("주소의 해법 목록에서 모르는 id·겹친 id는 버리고, 비면 초보자", () => {

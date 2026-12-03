@@ -67,6 +67,8 @@ describe("배우기 과정", () => {
       (lesson.size === 2 || lesson.size === 3) &&
       // 다른 해법 목표(루·ZZ 등)는 엔진 판정 시험(judge.test.ts)이 본다
       !isMethodGoal(step.goal ?? "") &&
+      // 그림 큐브 목표는 이 시뮬레이터가 센터 방향을 보지 않아 엔진 판정으로 본다(picture-lessons.test.ts)
+      step.goal !== "picture-solved" &&
       step.setup !== undefined &&
       "alg" in step.setup &&
       step.alg !== undefined,

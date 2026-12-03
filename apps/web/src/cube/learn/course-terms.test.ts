@@ -159,6 +159,17 @@ const BLD_TERMS: OrderedTerm[] = [
   { term: "패리티", use: /패리티/, define: /「패리티」/ },
 ];
 
+/** 그림 큐브 「센터 방향 맞추기」(docs/55) */
+const PICTURE_TERMS: OrderedTerm[] = [
+  { term: "그림 큐브", use: /그림 큐브/, define: /「그림 큐브」/ },
+  { term: "센터 방향", use: /센터 방향/, define: /「센터 방향」/ },
+  {
+    term: "시계 방향(면을 바깥에서 볼 때)",
+    use: /시계/,
+    define: /바깥에서 볼 때/,
+  },
+];
+
 /** 2×2 처음 맞추기: 3×3을 몰라도 읽는 과정이라 층·구석 이름·거꾸로부터 스스로 알린다(2026-11-10) */
 const TERMS_222: OrderedTerm[] = [
   { term: "층", use: /층/, define: /「층」/ },
@@ -312,6 +323,7 @@ const SCOPE: Record<string, OrderedTerm[]> = {
   "555-reduction": [...NOTATION, ...BIG_TERMS],
   "big-666-777": [...NOTATION, ...BIG_TERMS, ...BIG67_TERMS],
   "bld-op": [...NOTATION, ...CFOP_TERMS, ...BLD_TERMS],
+  "333-picture": [...NOTATION, ...PICTURE_TERMS],
 };
 
 // 조각 이름: 홀로 부르거나 색을 모두 대어 부르면 블럭을 붙인다(docs/standing-rules.md 2절). 2×2 둘은 glossary-333 쪽

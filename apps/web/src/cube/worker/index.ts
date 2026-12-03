@@ -50,6 +50,8 @@ export const JOB_LIMIT_MS: Record<CubeJob["kind"], number> = {
   // 섞기 줄은 섞기만 받아, 표를 처음 만드는 첫 섞기도 이 맥에서 0.3초 안쪽이다(2026-11-05). 멈춘 워커에 오래
   // 묶이지 않게 짧게 둔다(느린 휴대폰도 넉넉하다)
   scramble: 10_000,
+  // 그림 큐브 섞기는 3×3 섞기에 센터 공식을 붙일 뿐이라 섞기와 같다
+  "picture-scramble": 10_000,
   solve: 20_000,
   plan: 30_000,
   // 첫 화면 연출 풀이는 5×5 축소법도 1초 안쪽, 7×7은 첫 면 색을 고르느라 이 맥에서 몇 초다(2026-11-10). 연출은
@@ -265,6 +267,11 @@ export function scrambleInWorker(
   seed: number,
 ): Promise<Scramble> {
   return request({ kind: "scramble", event, seed }) as Promise<Scramble>;
+}
+
+/** 그림 큐브 3×3 섞기(센터 방향까지 무작위, docs/55 6-3). 대회 방식이 아니라 `official`은 false */
+export function pictureScrambleInWorker(seed: number): Promise<Scramble> {
+  return request({ kind: "picture-scramble", seed }) as Promise<Scramble>;
 }
 
 /** 3×3 풀이(2단계 해법). `facelets`는 cube-solver의 스티커 글 */

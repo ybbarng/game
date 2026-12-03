@@ -35,6 +35,52 @@ function setup(over: Partial<SolveSessionOptions> = {}) {
   return { clock, cues, records, s, type, solve };
 }
 
+describe("그림 큐브 혼자 맞추기(docs/55)", () => {
+  // 조각은 제자리이고 U 센터만 반 바퀴 돈 상태를 만드는 공식(docs/55 6-2 Jaap)
+  const U_HALF = "R L U2 R' L' U R L U2 R' L' U";
+
+  it("조각이 다 맞아도 센터가 돌아 있으면 끝나지 않고, 센터까지 맞추면 끝나 그림 기록이 남는다", () => {
+    const { records, s, type } = setup({ picture: true });
+    s.start(`${SCRAMBLE} ${U_HALF}`, 7);
+    type("R");
+    type("R'");
+    for (const m of invertMoves(parseMoves(3, SCRAMBLE))) s.input(m, "");
+    expect(s.phase).toBe("solving");
+    type(U_HALF);
+    expect(s.phase).toBe("done");
+    expect(records.map((r) => r.kind)).toEqual(["picture"]);
+  });
+
+  it("진행 막대에 「센터 방향」 걸음이 들어가, 조각이 다 맞아도 센터가 돌아 있으면 가득 차지 않는다", () => {
+    const { s, type } = setup({ picture: true });
+    s.start(U_HALF, 7);
+    type("R");
+    type("R'");
+    // 조각 20점 + 방향이 맞은 센터 다섯
+    expect(s.progress.pieces.max).toBe(26);
+    expect(s.progress.pieces.score).toBe(25);
+    expect(s.progress.value).toBeLessThan(1);
+    type(U_HALF);
+    expect(s.progress.value).toBe(1);
+  });
+
+  it("일반 큐브의 진행 막대는 조각 점수 그대로다", () => {
+    const { s, type } = setup();
+    s.start(U_HALF, 7);
+    type("R");
+    expect(s.progress.pieces.max).toBe(20);
+  });
+
+  it("일반 큐브는 센터가 돌아 있어도 조각이 맞으면 끝나고 기록에 종류를 적지 않는다", () => {
+    const { records, s, type } = setup();
+    s.start(U_HALF, 7);
+    type("R");
+    type("R'");
+    expect(s.phase).toBe("done");
+    expect(records[0]?.kind).toBeUndefined();
+  });
+});
+
 describe("혼자 맞추기", () => {
   it("살펴보기: 8·12초 알림, 큐브 돌리기는 시간을 열지 않고 첫 면 돌리기가 연다", () => {
     const { clock, cues, s, type } = setup();

@@ -42,6 +42,15 @@ enum NativeWindowShot {
       records.watch(first)
       ok = shoot(records.window, name: "native-records-replay", dir: dir) && ok
     }
+    // 그림 큐브 기록(docs/47 16-64): 종류 칩 「그림」을 고른 3×3 기록 창과 다시 보기
+    let picture = NativeRecordsWindow(book: book) { settings }
+    picture.pick(3)
+    picture.pickKind(.picture)
+    ok = shoot(picture.window, name: "native-records-picture", dir: dir) && ok
+    if let first = book.records(3, kind: .picture).first(where: RecordsSheet.canReplay) {
+      picture.watch(first)
+      ok = shoot(picture.window, name: "native-records-picture-replay", dir: dir) && ok
+    }
     // 구간 안 자리 막대(docs/47 14-9): 꼭대기(5×5 챌린저, 오른쪽 끝 0초), 맨 아래(6×6 아이언, 왼쪽 끝 「다 맞춤」),
     // 5판 전(4×4, 막대 없음)
     let bands = NativeRecordsWindow(book: book) { settings }

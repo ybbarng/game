@@ -7,6 +7,7 @@ import { type ReactNode, useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { type StickerMarks, stickersFromState } from "../bridge";
 import { type CubeLook, lookColors, lookPatterns } from "../item-look";
+import { usePictureMark } from "../picture/context";
 import type { CubeSettings } from "../settings";
 import { backSideState } from "../timer/scrambled";
 import { CubePoster } from "./CubePoster";
@@ -62,6 +63,7 @@ export function CubePosterPair({
   captions?: boolean;
   className?: string;
 }) {
+  const picture = usePictureMark();
   const sides = useMemo(() => {
     try {
       const front = stickersFromState(n, state, mask, marks);
@@ -99,6 +101,7 @@ export function CubePosterPair({
           hidden={hidden ?? settings.hidden}
           slotOf={slotOf}
           onSticker={onSticker}
+          picture={picture}
           shadow={settings.quality !== "low"}
           mirror
           className="h-auto w-full"
@@ -127,6 +130,7 @@ export function CubePosterPair({
             hidden={hidden ?? settings.hidden}
             slotOf={slotOf}
             onSticker={onSticker}
+            picture={picture}
             shadow={captions && settings.quality !== "low"}
             className="h-auto w-full"
           />

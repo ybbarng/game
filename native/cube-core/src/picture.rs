@@ -173,6 +173,26 @@ pub fn simplify_face_turns(text: &str) -> String {
     }
 }
 
+/// 스티커 자리의 기준 「위」(엔진 `FACE_UPS`, 사이트 `picture/geometry.ts` `slotUp`): 윗면은 뒤, 아랫면은 앞, 옆 네 면은 위
+fn slot_up(normal: [i32; 3]) -> [i32; 3] {
+    match normal {
+        [0, 1, 0] => [0, 0, -1],
+        [0, -1, 0] => [0, 0, 1],
+        _ => [0, 1, 0],
+    }
+}
+
+/// 그림 큐브 무늬의 위(세계 방향, x 오른쪽·y 위·z 앞, 사이트 `picture/geometry.ts` `pictureUp`): 면 방향 `normal` 자리의
+/// 기준 위를 면 둘레로 `twist`번(엔진 스티커 방향 값, 바깥에서 볼 때 시계 반대 90°) 돌린 것. Cubie 큐브 창이 무늬를 이
+/// 방향으로 그린다(공통 자료 `picture.json` 「up」)
+pub fn picture_up(normal: [i32; 3], twist: u8) -> [i32; 3] {
+    let mut v = slot_up(normal);
+    for _ in 0..twist % 4 {
+        v = cross(normal, v);
+    }
+    v
+}
+
 /// 그림 큐브 3×3 섞기 글(사이트 `scramblePicture333(seed).text`, 대회 종목 아님)
 pub fn scramble_picture_333(seed: u32) -> String {
     let mut rng = Rng::new(seed);
@@ -202,6 +222,40 @@ mod tests {
         let s = apply_alg(3, &solved_cube(3), &alg).expect("표기");
         assert!(is_solved_with(3, &s, false));
         assert!(!is_solved_with(3, &s, true));
+    }
+
+    #[test]
+    fn picture_session_ends_only_when_centers_are_oriented_too() {
+        use crate::session::{SolvePhase, SolveSession};
+        // 섞기 「U」를 U'로 되돌리면 센터도 맞고, U를 세 번 더 쳐서 맞추면 윗면 센터만 반 바퀴 돌아 있다(U 네 번 = 무늬만 돎)
+        let mut normal = SolveSession::new(3);
+        let mut picture = SolveSession::new(3);
+        picture.picture = true;
+        let alg = center_twist_algorithm([2, 0, 0, 0, 0, 0]).expect("짝");
+        for s in [&mut normal, &mut picture] {
+            s.start(&alg, None, 0.0).expect("표기");
+            s.input_notation("R R'", 10.0).expect("표기");
+        }
+        assert_eq!(normal.phase, SolvePhase::Done);
+        assert_eq!(picture.phase, SolvePhase::Solving);
+        picture
+            .input_notation(
+                &center_twist_algorithm([2, 0, 0, 0, 0, 0]).expect("짝"),
+                20.0,
+            )
+            .expect("표기");
+        assert_eq!(picture.phase, SolvePhase::Done);
+    }
+
+    #[test]
+    fn picture_up_turns_counter_clockwise_like_the_site() {
+        // 윗면 기준 위는 뒤(−z). 바깥에서 볼 때 시계 반대 한 번이면 왼쪽(−x), 세 번(U 시계 한 번 뒤)이면 오른쪽(+x)
+        assert_eq!(picture_up([0, 1, 0], 0), [0, 0, -1]);
+        assert_eq!(picture_up([0, 1, 0], 1), [-1, 0, 0]);
+        assert_eq!(picture_up([0, 1, 0], 3), [1, 0, 0]);
+        // 앞면 기준 위는 위(+y), 시계 반대 한 번이면 왼쪽(−x)
+        assert_eq!(picture_up([0, 0, 1], 1), [-1, 0, 0]);
+        assert_eq!(picture_up([0, -1, 0], 2), [0, 0, -1]);
     }
 
     #[test]

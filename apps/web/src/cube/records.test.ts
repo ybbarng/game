@@ -35,6 +35,33 @@ const rec = (ms: number | null, penalty = 0): SolveRecord => ({
   scramble: "R U",
 });
 
+describe("그림 큐브 기록(docs/55)", () => {
+  it("그림 3×3 기록은 일반 3×3과 다른 저장 키에 쌓인다", () => {
+    const store = memoryStorage();
+    addRecord(rec(9000), store);
+    addRecord({ ...rec(20000), kind: "picture" }, store);
+    addRecord({ ...rec(21000), kind: "picture" }, store);
+    expect(loadRecords("solo", 3, store).map((r) => r.ms)).toEqual([9000]);
+    expect(
+      loadRecords("solo", 3, store, "picture").map((r) => [r.ms, r.no]),
+    ).toEqual([
+      [21000, 2],
+      [20000, 1],
+    ]);
+    expect(
+      Object.keys(JSON.parse(store.getItem("cube.records.v1") ?? "")),
+    ).toEqual(["solo-3", "solo-3-picture"]);
+  });
+
+  it("그림 기록은 티어를 정하는 5판에 들지 않는다", () => {
+    const store = memoryStorage();
+    for (let i = 0; i < 5; i++)
+      addRecord({ ...rec(10000 + i), kind: "picture" }, store);
+    expect(loadBestFive(3, store)).toEqual([]);
+    expect(store.getItem(BEST_FIVE_KEY)).toBeNull();
+  });
+});
+
 describe("기록", () => {
   it("크기·모드마다 따로, 새것이 앞, 최대 개수까지", () => {
     const store = memoryStorage();

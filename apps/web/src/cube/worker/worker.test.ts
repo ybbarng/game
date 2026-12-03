@@ -98,6 +98,7 @@ describe("워커 시간 상한", () => {
     const inf = Number.POSITIVE_INFINITY;
     const { clock, workers, inline, runner } = setup({
       scramble: inf,
+      "picture-scramble": inf,
       solve: inf,
       plan: inf,
       hero: inf,

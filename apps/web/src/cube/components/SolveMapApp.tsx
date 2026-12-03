@@ -36,6 +36,7 @@ import {
   methodSolo,
   solveMethodOf,
 } from "../learn/solve-map-me";
+import { setCurrentKind, useKindFor } from "../picture/kind";
 import {
   loadMethod,
   type SolveMethod,
@@ -43,6 +44,7 @@ import {
 } from "../progress/methods";
 import { loadRecords, type SolveRecord } from "../records";
 import { useCubeSettings } from "../settings";
+import { KindPicker } from "./KindPicker";
 import { SizePicker } from "./SizePicker";
 import { CardsView } from "./SolveMapCards";
 import { type MapCtx, MapView, MethodAlias } from "./SolveMapViews";
@@ -121,6 +123,8 @@ function useMapCtx(s: MapState): MapCtx {
     method: SolveMethod;
   }>({ train: {}, records: [], method: "auto" });
   const { n } = s;
+  // 큐브 종류(그림이면 3×3 지도 「다 맞음」 곁에 「센터 방향」 고리, docs/47 16-62)
+  const kind = useKindFor(n);
   useEffect(() => {
     setMine({
       train: loadTrain(),
@@ -155,6 +159,7 @@ function useMapCtx(s: MapState): MapCtx {
     courseOf,
     lessonTitle: (id) => lessonTitle.get(id) ?? id,
     size: n,
+    picture: kind === "picture",
     from: n === 3 ? s.from : null,
     fin: n !== 3 && s.fin ? methodById(s.fin) : null,
     finHref: s.finHref,
@@ -412,6 +417,14 @@ export function MapScreen({
             }}
             className="shrink-0 flex-nowrap"
           />
+          {!from && (
+            <KindPicker
+              n={size}
+              value={ctx.picture ? "picture" : "normal"}
+              onPick={setCurrentKind}
+              className="shrink-0 flex-nowrap"
+            />
+          )}
           {from && (
             <button
               type="button"

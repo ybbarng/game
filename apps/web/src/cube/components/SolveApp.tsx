@@ -59,6 +59,14 @@ import type { Command } from "../input";
 import type { AlgCase } from "../learn/types";
 import { FIT_CHOICE } from "../online/bot-choices";
 import { recentAverage } from "../online/handicap";
+import { PictureMarkContext } from "../picture/context";
+import { pictureMarkFor } from "../picture/current-mark";
+import {
+  type CubeKind,
+  kindFor,
+  setCurrentKind,
+  useCurrentKind,
+} from "../picture/kind";
 import { NEAR_LIMIT, type ShortSolution } from "../progress/distance";
 import { goldSplits, isPersonalBest } from "../progress/gold";
 import {
@@ -106,6 +114,7 @@ import { useRenewable } from "../use-renewable";
 import type { CubeView } from "../view";
 import {
   distanceInWorker,
+  pictureScrambleInWorker,
   planInWorker,
   scrambleInWorker,
   shortSolutionInWorker,
@@ -120,6 +129,7 @@ import {
 } from "./ChallengeParts";
 import { CubePlay, playCubeSound } from "./CubePlay";
 import { averagesFor, DailyPanel, DailyShare } from "./DailyParts";
+import { KindPicker } from "./KindPicker";
 import { MethodSelect, TheoryBestLine, useSolveMethod } from "./MethodSelect";
 import { useMoveKeys } from "./MoveChip";
 import { RivalPanel, RivalSelect } from "./RivalPanel";
@@ -214,6 +224,11 @@ export function SolveApp({
     : challenge
       ? CHALLENGE_SIZES
       : SIZES;
+  // 큐브 종류(docs/47 16-62): 혼자 맞추기만 그림 큐브를 고른다(오늘의 섞기·제한 도전·블라인드는 일반)
+  const savedKind = useCurrentKind();
+  const kindPickable = mode === "solo" && !daily && !challenge;
+  const cubeKind: CubeKind = kindPickable ? kindFor(n, savedKind) : "normal";
+  const picture = cubeKind === "picture";
   // 제한 도전: 고른 체력·어려움(크기는 n), 이 기기 기록, 지금 판
   const [kind, setKind] = useState<ChallengeKind>("time");
   const [level, setLevel] = useState<ChallengeLevel>("normal");
@@ -352,6 +367,7 @@ export function SolveApp({
     const made: SolveSession = new SolveSession({
       n,
       mode,
+      picture,
       inspection: true,
       clock: realClock,
       onChange: bump,
@@ -427,16 +443,16 @@ export function SolveApp({
       },
     });
     return made;
-  }, `${n}-${mode}`);
+  }, `${n}-${mode}-${cubeKind}`);
   session.inspection = daily || challenge || settings.inspection;
 
   useEffect(() => {
-    setRecords(loadRecords(mode, n));
+    setRecords(loadRecords(mode, n, undefined, cubeKind));
     sync();
     return () => {
       scrambleRequest.current++;
     };
-  }, [mode, n, sync]);
+  }, [mode, n, cubeKind, sync]);
 
   // 표가 필요한 섞기(2×2·3×3)는 화면을 열 때 워커에서 미리 만들어 둔다
   useEffect(() => {
@@ -468,10 +484,12 @@ export function SolveApp({
     const date = kstDate(Date.now());
     const seed = daily ? dailySeed(date, n) : randomSeed();
     try {
-      const s = await scrambleInWorker(
-        daily ? dailyEvent(n) : eventFor(n, mode),
-        seed,
-      );
+      const s = picture
+        ? await pictureScrambleInWorker(seed)
+        : await scrambleInWorker(
+            daily ? dailyEvent(n) : eventFor(n, mode),
+            seed,
+          );
       if (stale()) return;
       // 제한 도전: 수 체력은 이 섞기의 짧은 풀이가 있어야 정해진다
       let limit: ReturnType<typeof limitFor> | undefined;
@@ -496,9 +514,11 @@ export function SolveApp({
         setLastEntry(null);
       }
       clearMet();
-      const before = loadRecords(mode, n);
+      const before = loadRecords(mode, n, undefined, cubeKind);
       setPrior(before);
-      setPriorTier(mode === "solo" ? myTier(n, before, loadBestFive(n)) : null);
+      setPriorTier(
+        mode === "solo" && !picture ? myTier(n, before, loadBestFive(n)) : null,
+      );
       if (daily) {
         const now = Date.now();
         const begun = beginDaily({ date, n, seed, scramble: s.text, now });
@@ -515,7 +535,8 @@ export function SolveApp({
       pendingShow.current =
         showKind === "instant" ? null : { kind: showKind, scramble: s.text };
       sync();
-      if (!s.official) setNotice(TEMP_SCRAMBLE);
+      // 그림 큐브 섞기는 대회 방식이 아니라 늘 official이 아니다(임시 섞기 알림을 띄우지 않는다)
+      if (!s.official && !picture) setNotice(TEMP_SCRAMBLE);
       setRivalStart(null);
       if (rivalOn) {
         const bot =
@@ -551,6 +572,8 @@ export function SolveApp({
     preparing,
     n,
     mode,
+    picture,
+    cubeKind,
     daily,
     challenge,
     kind,
@@ -751,7 +774,8 @@ export function SolveApp({
   // 차례로 하므로 빠르게 칠수록 지난 상태들의 답을 다 기다린 뒤에야 지금 상태의 답이 온다(2026-11-05 CI에서
   // 5초 넘게 늦음). 답이 왔을 때 그사이 상태가 바뀌었으면 그 답은 버리고 마지막 상태만 다시 묻는다
   const [near, setNear] = useState<number | null>(null);
-  const tracking = mode === "solo" && n <= 3 && phase === "solving";
+  // 그림 큐브는 해법기 거리(조각만)가 센터 방향을 세지 않아 「완성까지 k수」를 보이지 않는다
+  const tracking = mode === "solo" && n <= 3 && phase === "solving" && !picture;
   const nearAsk = useRef({ busy: false, live: false, n, session });
   nearAsk.current.n = n;
   nearAsk.current.session = session;
@@ -792,9 +816,11 @@ export function SolveApp({
     scramble: string;
     value: ShortSolution;
   } | null>(null);
+  // 그림 큐브는 짧은 풀이(조각만 맞추는 해법기)가 센터 방향을 맞추지 않아 보이지 않는다
   const solvedScramble =
     mode === "solo" &&
     !challenge &&
+    !picture &&
     n <= 3 &&
     phase === "done" &&
     session.result?.ms != null
@@ -823,18 +849,20 @@ export function SolveApp({
       phase === "done");
   const last = records[0];
   // 지금 최고 티어(혼자 맞추기 기록 칸, docs/47 14절). 섞은 때보다 오르면 결과 상자에도
+  // 그림 큐브는 티어를 두지 않는다(기록만, docs/55 4-1)
+  const tiered = mode === "solo" && !picture;
   const tierNow = useMemo(
-    () => (mode === "solo" ? myTier(n, records, loadBestFive(n)) : null),
-    [mode, n, records],
+    () => (tiered ? myTier(n, records, loadBestFive(n)) : null),
+    [tiered, n, records],
   );
   // 티어를 정한 5판(기록 줄에 짚는다)과 다음 판 목표(docs/47 14-8)
   const best5 = useMemo(
-    () => (mode === "solo" ? bestFiveView(records, loadBestFive(n)) : null),
-    [mode, n, records],
+    () => (tiered ? bestFiveView(records, loadBestFive(n)) : null),
+    [tiered, n, records],
   );
   const goal = useMemo(
-    () => (mode === "solo" ? nextSolve(n, records, loadBestFive(n)) : null),
-    [mode, n, records],
+    () => (tiered ? nextSolve(n, records, loadBestFive(n)) : null),
+    [tiered, n, records],
   );
   const tierUp =
     tierNow && (!priorTier || tierNow.place.step > priorTier.place.step)
@@ -938,6 +966,17 @@ export function SolveApp({
                 : "ml-auto"
             }
           />
+          {kindPickable && (
+            <KindPicker
+              n={n}
+              value={cubeKind}
+              disabled={preparing || session.running}
+              onPick={(k) => {
+                leaveSize();
+                setCurrentKind(k);
+              }}
+            />
+          )}
           <button
             type="button"
             data-cube-scramble-button
@@ -1129,42 +1168,46 @@ export function SolveApp({
               </p>
             )}
 
-            <CubePlay
-              n={n}
-              state={session.state}
-              mask={session.mask}
-              syncToken={syncToken}
-              settings={settings}
-              onMove={onMove}
-              onCommand={onCommand}
-              locked={preparing || replaying}
-              onView={(v) => {
-                viewRef.current = v;
-              }}
-              flow={mode === "solo" ? "large" : undefined}
-              stageCorner={
-                alertOn &&
-                spotted &&
-                phase === "solving" && (
-                  <div
-                    data-case-alert={spotted.id}
-                    className="flex max-w-64 flex-col gap-0.5 rounded-lg bg-black/60 px-2 py-1 text-xs"
-                  >
-                    <span className="font-semibold">{shortName(spotted)}</span>
-                    <AlgChips
-                      alg={usedAlg(algBook, spotted)}
-                      keysOf={keysOf}
-                      className="font-mono text-[11px] text-white/80"
-                    />
-                  </div>
-                )
-              }
-              combo={mode === "solo"}
-              comboProgress={
-                mode === "solo" ? () => session.flowScore : undefined
-              }
-              fitViewport
-            />
+            <PictureMarkContext.Provider value={pictureMarkFor(cubeKind)}>
+              <CubePlay
+                n={n}
+                state={session.state}
+                mask={session.mask}
+                syncToken={syncToken}
+                settings={settings}
+                onMove={onMove}
+                onCommand={onCommand}
+                locked={preparing || replaying}
+                onView={(v) => {
+                  viewRef.current = v;
+                }}
+                flow={mode === "solo" ? "large" : undefined}
+                stageCorner={
+                  alertOn &&
+                  spotted &&
+                  phase === "solving" && (
+                    <div
+                      data-case-alert={spotted.id}
+                      className="flex max-w-64 flex-col gap-0.5 rounded-lg bg-black/60 px-2 py-1 text-xs"
+                    >
+                      <span className="font-semibold">
+                        {shortName(spotted)}
+                      </span>
+                      <AlgChips
+                        alg={usedAlg(algBook, spotted)}
+                        keysOf={keysOf}
+                        className="font-mono text-[11px] text-white/80"
+                      />
+                    </div>
+                  )
+                }
+                combo={mode === "solo"}
+                comboProgress={
+                  mode === "solo" ? () => session.flowScore : undefined
+                }
+                fitViewport
+              />
+            </PictureMarkContext.Provider>
           </section>
 
           {challenge ? (
@@ -1180,8 +1223,13 @@ export function SolveApp({
           ) : (
             <aside className="flex flex-col gap-2 text-sm" data-cube-records>
               {/* 블라인드 기록은 혼자 맞추기와 따로 쌓인다(records.ts의 방식·크기마다) */}
-              <h2 className="font-semibold" data-cube-records-title>
-                {n}×{n} {mode === "blind" ? "블라인드 " : ""}기록
+              <h2
+                className="font-semibold"
+                data-cube-records-title
+                data-cube-records-kind={cubeKind}
+              >
+                {n}×{n} {mode === "blind" ? "블라인드 " : ""}
+                {picture ? "그림 큐브 " : ""}기록
               </h2>
               <dl className="grid grid-cols-3 gap-1 text-center">
                 <Stat label="최고" value={formatMs(best ?? undefined)} />

@@ -1,3 +1,4 @@
+import { pictureRight, pictureUp } from "../picture/geometry";
 import type { Vec3 } from "./geometry";
 import type { SwipeHit } from "./swipe";
 import type { MarkTone, Normal, Sticker } from "./types";
@@ -73,6 +74,26 @@ export interface MirrorCell {
   mark: MarkTone | null;
   /** 이 칸이 비추는 큐브의 칸(조각 중심·향하는 쪽). 누르면 큐브의 그 칸을 누른 것과 같다 */
   hit: SwipeHit;
+  /** 비추는 스티커의 정체·돌아간 정도(그림 큐브 무늬, `mirrorPictureAxes`). 받은 스티커에 없으면 없음·0 */
+  id?: number | undefined;
+  twist: number;
+}
+
+/**
+ * 그림 큐브 무늬를 판 칸에 그릴 두 축(판 위 좌표 u·v로): 무늬의 오른쪽·위. 판은 거울상이라 큐브 칸의 세계 방향을
+ * 판의 두 축에 그대로 놓는다(칸 자리와 같은 규칙). 그래서 글자 같은 무늬는 좌우가 뒤집혀 보인다
+ */
+export function mirrorPictureAxes(
+  panel: BackNormal,
+  twist: number,
+): { right: [number, number]; up: [number, number] } {
+  const f = FLAT[panel];
+  const up = pictureUp(panel, twist);
+  const right = pictureRight(panel, up);
+  return {
+    right: [dot(right, f.right) + 0, dot(right, f.up) + 0],
+    up: [dot(up, f.right) + 0, dot(up, f.up) + 0],
+  };
 }
 
 // ---------------------------------------------------------------- 벡터
@@ -355,6 +376,8 @@ export function mirrorCells(stickers: readonly Sticker[]): MirrorCell[] {
       color: s.color,
       mark: s.mark ?? null,
       hit: { center: s.center, normal: s.normal },
+      id: s.id,
+      twist: s.twist ?? 0,
     });
   }
   return out;

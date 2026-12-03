@@ -25,6 +25,7 @@ import {
   EMPTY_COMBO,
   pushCombo,
 } from "./flow/combo";
+import { withCenterStep } from "./picture/centers";
 import {
   formatReplay,
   formatSplits,
@@ -100,6 +101,11 @@ export interface SolveSessionOptions {
   mode: SolveMode;
   /** 혼자 맞추기의 살펴보기(블라인드는 쓰지 않는다) */
   inspection: boolean;
+  /**
+   * 그림 큐브(docs/55): 센터 방향까지 맞아야 다 맞음(`isSolved(…, { orientCenters: true })`), 기록에 `kind: "picture"`.
+   * 3×3 혼자 맞추기만 쓴다
+   */
+  picture?: boolean;
   clock: Clock;
   /** 상태가 바뀔 때마다(화면 다시 그리기) */
   onChange?: () => void;
@@ -181,6 +187,11 @@ export class SolveSession {
     this.clock = opts.clock;
     this.inspection = opts.inspection;
     this.state = solvedCube(opts.n);
+  }
+
+  /** 그림 큐브 판인가(센터 방향까지 맞아야 끝남, docs/55) */
+  get picture(): boolean {
+    return !!this.opts.picture;
   }
 
   /** 지금 가림(블라인드 맞추기 중에는 모두 까맣게, 끝나면 공개) */
@@ -352,7 +363,8 @@ export class SolveSession {
   get progress(): SolveProgress {
     const hit = this.progressCache;
     if (hit && hit.state === this.state) return hit.value;
-    const value = solveProgress(this.n, this.state);
+    const base = solveProgress(this.n, this.state);
+    const value = this.opts.picture ? withCenterStep(base, this.state) : base;
     this.progressCache = { state: this.state, value };
     return value;
   }
@@ -402,7 +414,7 @@ export class SolveSession {
     if (counting || this.phase === "inspect" || this.phase === "ready")
       this.history.push({ notation, move, t: now - this.solveStart });
     if (!rotation) this.moveCount++;
-    const solved = this.phase === "solving" && isSolved(this.n, this.state);
+    const solved = this.phase === "solving" && this.isDone();
     // 큐브 돌리기는 색 기준 판정을 바꾸지 않으니 세지 않는다
     if (this.phase === "solving" && this.mode === "solo" && !rotation)
       this.track(now - this.solveStart, solved);
@@ -421,6 +433,13 @@ export class SolveSession {
     if (this.phase === "solving" && solved) this.finishSolo(now);
     this.changed();
     return "applied";
+  }
+
+  /** 다 맞았나(그림 큐브는 센터 방향까지) */
+  private isDone(): boolean {
+    return isSolved(this.n, this.state, {
+      orientCenters: !!this.opts.picture,
+    });
   }
 
   /** 마지막 수를 거꾸로 돌린다(되돌리기도 한 수로 센다). 돌린 수를 돌려준다 */
@@ -456,7 +475,7 @@ export class SolveSession {
       return "memoEnd";
     }
     if (this.phase === "blindSolve") {
-      const solved = isSolved(this.n, this.state);
+      const solved = this.isDone();
       const total = now - this.solveStart;
       this.result = {
         ms: solved ? total : null,
@@ -654,6 +673,7 @@ export class SolveSession {
       ...(this.splits.length > 0 ? { splits: formatSplits(this.splits) } : {}),
       ...(this.longestCombo >= COMBO_SHOW ? { combo: this.longestCombo } : {}),
       replay: formatReplay(this.history),
+      ...(this.opts.picture ? { kind: "picture" as const } : {}),
     };
     this.opts.onRecord?.(record);
   }

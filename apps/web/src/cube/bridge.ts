@@ -40,6 +40,8 @@ export function stickersFromState(
   const marked = marksAtSlots(state, marks);
   return stickerGeometry(n).map((g) => ({
     ...(marked?.[g.index] ? { mark: marked[g.index] } : {}),
+    // 스티커가 돌아간 정도(그림 큐브 무늬의 방향, docs/55). 0이면 적지 않는다
+    ...(state.twist[g.index] ? { twist: state.twist[g.index] as number } : {}),
     id: state.perm[g.index] as number,
     center: g.center,
     normal: `${g.sign > 0 ? "+" : "-"}${g.axis}` as Normal,
