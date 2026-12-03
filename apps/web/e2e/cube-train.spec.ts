@@ -323,6 +323,82 @@ test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경�
   );
 });
 
+test("2단계 OLL·PLL 걸음 강: 첫 쪽마다 그 걸음 열람 표(건너뛰는 모양 포함), 경우를 누르면 그 경우 연습, 강 끝은 그 걸음 연습과 확인", async ({
+  page,
+}, info) => {
+  for (const [lesson, key, count] of [
+    ["333-2look-cross", "2look-oll-edges", 3],
+    ["333-2look-face", "2look-oll-corners", 7],
+    ["333-2look-corners", "2look-pll-corners", 2],
+    ["333-2look-edges", "2look-pll-edges", 4],
+  ] as const) {
+    await page.goto(`/cube/learn?lesson=${lesson}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=${lesson}$`));
+    const sheet = page.locator(`[data-sheet="ll-${key}"]`);
+    await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
+    await expect(sheet.locator("li[data-sheet-done]")).toHaveCount(1);
+    const set = key.startsWith("2look-oll") ? "2look-oll" : "2look-pll";
+    await expect(sheet.locator("[data-sheet-check]")).toHaveAttribute(
+      "href",
+      `/cube/train?set=${set}&group=${key}&mode=check`,
+    );
+    await shot(page, `ll-sheet-${key}`, info.project.name);
+
+    const pages = page.locator("[data-lesson-pages] li");
+    await goStep(page, (await pages.count()) - 1);
+    await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+      "href",
+      `/cube/train?set=${set}&group=${key}`,
+    );
+    await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
+      "href",
+      `/cube/train?set=${set}&group=${key}&mode=check`,
+    );
+  }
+
+  // 엣지 자리 표: PLL처럼 화살표(H퍼뮤는 맞은편 엣지 블럭끼리 두 줄)
+  // 앞에서 끝 쪽까지 간 강은 그 쪽에서 다시 열리니 첫 쪽으로 돌아간다
+  await page.goto("/cube/learn?lesson=333-2look-edges");
+  await goStep(page, 0);
+  const h = page.locator(
+    '[data-sheet="ll-2look-pll-edges"] li[data-sheet-case="2look-pll-h"]',
+  );
+  await expect(h).toContainText("H퍼뮤");
+  await expect(h.locator("[data-pll-arrow]")).toHaveCount(2);
+
+  // 코너 자리 표의 T퍼뮤 「연습」 → 그 경우만 공식 연습, 확인 링크
+  await page.goto("/cube/learn?lesson=333-2look-corners");
+  await goStep(page, 0);
+  await page
+    .locator(
+      '[data-sheet="ll-2look-pll-corners"] li[data-sheet-case="2look-pll-headlights"] [data-sheet-train]',
+    )
+    .click();
+  await expect(page).toHaveURL(
+    /\/cube\/train\?set=2look-pll&case=2look-pll-headlights$/,
+  );
+  const main = page.locator("main[data-practice-stage]");
+  await expect(main).toHaveAttribute("data-practice-stage", "2look-pll");
+  await expect(main).toHaveAttribute(
+    "data-practice-case",
+    "2look-pll-headlights",
+  );
+  await expect(page.locator("[data-practice-check-link]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=2look-pll&case=2look-pll-headlights&mode=check",
+  );
+  await shot(page, "practice-2look-one-case", info.project.name);
+
+  // 걸음 확인: 그 걸음 경우 둘만
+  await page.goto(
+    "/cube/train?set=2look-pll&group=2look-pll-corners&mode=check",
+  );
+  const check = page.locator("main[data-check-set]");
+  await expect(check).toHaveAttribute("data-check-set", "2look-pll");
+  await expect(check).toHaveAttribute("data-check-scope", "2");
+  await shot(page, "check-2look-corners", info.project.name);
+});
+
 test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모양 열람 표, 가르기 쪽, 강 끝은 그 모양 연습과 확인", async ({
   page,
 }, info) => {
