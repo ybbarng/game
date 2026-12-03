@@ -18,7 +18,12 @@ import {
   type LlSet,
   llGroupsOf,
 } from "./ll-groups";
-import type { SheetName } from "./types";
+import {
+  TWO_LOOK_DONE,
+  TWO_LOOK_SHOWN,
+  twoLookCaseName,
+} from "./two-look-shown";
+import type { MaskName, SheetName } from "./types";
 
 export type LlSheetName = Exclude<
   Extract<SheetName, `ll-${string}`>,
@@ -70,11 +75,31 @@ function collShown(p: CollPick): LlShown {
 
 const COLL_SHOWN = COLL_PICKS.map(collShown);
 
-/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL). 없으면 undefined */
+/** 표에 보이는 경우(전체 OLL·PLL 고른 것, COLL, 2단계 OLL·PLL). 없으면 undefined */
 export function llShownById(id: string): LlShown | undefined {
   return (
-    LL_CASES.find((x) => x.id === id) ?? COLL_SHOWN.find((x) => x.id === id)
+    LL_CASES.find((x) => x.id === id) ??
+    COLL_SHOWN.find((x) => x.id === id) ??
+    TWO_LOOK_SHOWN.find((x) => x.id === id)
   );
+}
+
+/** PLL처럼 조각이 가는 화살표를 그리는 묶음 */
+export const isPllSet = (set: string) => set === "pll" || set === "2look-pll";
+
+/**
+ * 묶음 표의 덧붙임(2단계 걸음 강): 그림 가리기(노란 십자 걸음은 엣지 블럭의 노랑만)와 표 끝 「건너뛰는 모양」 한 칸.
+ * 그 걸음에서 만날 수 있는 모든 모양을 보이려고 둔다(docs/47 16-41)
+ */
+export function llGroupExtra(key: string): {
+  mask?: MaskName;
+  done?: { picture: string; name: string; note: string };
+} {
+  const done = TWO_LOOK_DONE[key];
+  return {
+    ...(key === "2look-oll-edges" ? { mask: "ll-cross" as const } : {}),
+    ...(done ? { done } : {}),
+  };
 }
 
 export function llCase(id: string): LlShown {
@@ -92,6 +117,7 @@ export function llCase(id: string): LlShown {
 export function llCaseName(set: LlSet, id: string): string {
   if (set === "oll") return `OLL ${id.slice(4)}`;
   if (set === "coll") return COLL_PICKS.find((p) => p.id === id)?.name ?? id;
+  if (set === "2look-oll" || set === "2look-pll") return twoLookCaseName(id);
   const name = LL_SET_CASES[set].find((c) => c.id === id)?.name ?? id;
   return name.replace(/\s*\(.*\)$/, "").replace(/ 퍼뮤$/, "퍼뮤");
 }
@@ -108,6 +134,11 @@ export function llShownState(c: Pick<LlShown, "picture" | "auf">): PuzzleState {
   ]);
 }
 
+function doneText(key: string): string[] {
+  const done = llGroupExtra(key).done;
+  return done ? [done.name, done.note] : [];
+}
+
 /** 표의 글(용어 순서 시험용): 묶음 이름, 경우마다 이름·알아보는 법·쥐는 법 */
 export function llSheetText(name: LlSheetName): string {
   const { set, groups } = llSheetGroups(name);
@@ -121,6 +152,7 @@ export function llSheetText(name: LlSheetName): string {
               const c = llCase(id);
               return [llCaseName(set, id), c.look, c.grip];
             }),
+            ...doneText(g.key),
           ],
     )
     .join("\n");

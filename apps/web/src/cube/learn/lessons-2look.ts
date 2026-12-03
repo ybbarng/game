@@ -5,6 +5,8 @@
 // 공식 짜임(덩어리)을 시연으로 보인 뒤 해 보기로 친다. CFOP는 이 강의의 네 강을 그대로 쓰고 아래 두 층만 새로 배운다.
 // 예전 강 둘(cfop-2look-oll·cfop-2look-pll)의 진도는 progress.ts `LESSON_SPLITS`가 새 강으로 옮긴다.
 // 단계 글이 말하는 모양은 flow-advanced.test.ts가 엔진으로 확인한다.
+// 걸음 강 첫머리 표는 CFOP 전체 OLL·PLL 강과 같은 열람 표(`ll-2look-*`, two-look-shown.ts)이고, 경우를 누르면 그 경우 연습,
+// 강 끝은 그 걸음 연습과 다 익혔는지 확인으로 잇는다(`drillGroup`, docs/47 16-68).
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
 import { LL_COMPARE } from "./ll-compare";
 import { setupFor } from "./notation";
@@ -221,6 +223,7 @@ const twoLookCross: Lesson = {
   summary:
     "위 층 엣지의 노랑을 위로 올려 노란 십자를 만들어요. 가로줄·ㄱ자·점 세 모양마다 공식이 정해져 있어요.",
   drill: "2look-oll",
+  drillGroup: "2look-oll-edges",
   steps: [
     // 첫 쪽은 맥락과 모든 모양 표만, 자세한 설명은 다음 쪽(2026-11-29 HQ, standing-rules 1절 첫머리)
     {
@@ -228,7 +231,7 @@ const twoLookCross: Lesson = {
       body: "전체 흐름을 봤어요. 이제 마지막 층의 첫 걸음, 위 층 엣지의 노랑을 위로 올려 노란 십자를 만들어요. 위를 보는 노란 엣지 블럭이 만드는 모양은 표의 넷 가운데 하나이고, 모양마다 쥐는 법과 공식이 정해져 있어요. 공식의 소문자(f·r·l·u·d·b)는 그 면과 붙은 가운데 층까지 두 층을 함께 돌려요.",
       setup: flip(algOf(TWO_LOOK_OLL, "2look-oll-dot")),
       mask: "ll-cross",
-      sheet: "2look-cross",
+      sheet: "ll-2look-oll-edges",
       quiz: {
         question: "이 큐브의 윗면은 넷 가운데 어느 모양일까요?",
         choices: ["가로줄", "ㄱ자", "점", "십자"],
@@ -400,6 +403,7 @@ const twoLookFace: Lesson = {
   summary:
     "노란 십자에서 위 층 코너 블럭을 돌려 윗면을 노랗게 채워요. 일곱 모양마다 공식 하나예요.",
   drill: "2look-oll",
+  drillGroup: "2look-oll-corners",
   steps: [
     {
       kind: "quiz",
@@ -407,7 +411,7 @@ const twoLookFace: Lesson = {
       body: "노란 십자를 만들었어요. 이제 위 층 코너 블럭을 돌려 윗면을 모두 노랗게 채워요. 윗면은 표의 일곱 모양 가운데 하나이고(이미 노랗면 건너뛰어요), 위를 보는 노란 코너 블럭 수(0·1·2개)와 옆면의 노란 스티커 자리로 알아봐요. 「수네」(Sune)는 공식 R U R' U R U2 R'의 외국 이름이고, 모양 이름은 다음 쪽에서 풀어요.",
       setup: flip(algOf(TWO_LOOK_OLL, "2look-oll-27")),
       mask: "f2l-oll",
-      sheet: "2look-face",
+      sheet: "ll-2look-oll-corners",
       quiz: {
         question: "이 큐브에서 위를 보는 노란 코너 블럭은 몇 개일까요?",
         choices: ["0개", "1개", "2개"],
@@ -498,6 +502,7 @@ const twoLookCorners: Lesson = {
   summary:
     "윗면이 노란 큐브에서 위 층 코너 블럭을 제자리에 넣어요. 헤드라이트 한 면은 T퍼뮤, 없으면 Y퍼뮤예요.",
   drill: "2look-pll",
+  drillGroup: "2look-pll-corners",
   steps: [
     // 첫 쪽은 맥락과 모든 모양 표만, 자세한 설명은 다음 쪽(2026-11-29 HQ, standing-rules 1절 첫머리)
     {
@@ -505,7 +510,7 @@ const twoLookCorners: Lesson = {
       body: "윗면을 노랗게 만들었어요. 이제 PLL의 첫 걸음, 위 층 코너 블럭을 제자리로 옮겨요. 옆면 윗줄 양 끝의 두 코너 스티커가 같은 색인 옆면을 「헤드라이트」라고 하고, 헤드라이트가 몇 면인지로 표의 셋 가운데 하나를 골라요. 「퍼뮤」는 조각의 자리를 바꾸는 공식을 부르는 말이에요(영어 permutation).",
       setup: flip(T_PERM),
       mask: "pll",
-      sheet: "2look-corners",
+      sheet: "ll-2look-pll-corners",
       quiz: {
         question: "이 큐브에는 헤드라이트가 몇 면 있나요?",
         choices: ["네 면", "한 면", "하나도 없음"],
@@ -669,13 +674,14 @@ const twoLookEdges: Lesson = {
   summary:
     "위 층 코너 블럭이 맞은 큐브에서 엣지 블럭을 제자리에 넣어 끝내요. 네 모양마다 퍼뮤 하나예요.",
   drill: "2look-pll",
+  drillGroup: "2look-pll-edges",
   steps: [
     {
       kind: "quiz",
       body: "위 층 코너 블럭을 제자리에 넣었어요. 이제 마지막 걸음, 위 층 엣지 블럭을 제자리로 옮겨요. 엣지 블럭이 어떻게 자리를 바꿨는지(셋이 돌았나, 맞은편끼리인가, 이웃끼리 두 쌍인가)로 표의 네 모양 가운데 하나를 고르고, 다 맞았으면 끝이에요. 공식에 나오는 M은 L과 R 사이 가운데 층을 L과 같은 쪽으로 돌려요(M'는 거꾸로, M2는 반 바퀴).",
       setup: flip(algOf(TWO_LOOK_PLL, "2look-pll-h")),
       mask: "pll",
-      sheet: "2look-edges",
+      sheet: "ll-2look-pll-edges",
       quiz: {
         question:
           "앞·뒤 엣지 블럭끼리, 왼쪽·오른쪽 엣지 블럭끼리 바뀌었어요. 어느 공식을 할까요?",

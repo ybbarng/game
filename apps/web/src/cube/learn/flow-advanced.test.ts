@@ -57,8 +57,10 @@ import {
   SPLIT_RIGHT,
   WHITE_UP,
 } from "./lessons-cfop";
+import { llGroup } from "./ll-groups";
+import { llCase, llGroupExtra, llShownState } from "./ll-sheets";
 import { setupFor } from "./notation";
-import { TWO_LOOK_GROUPS, TWO_LOOK_STEP_SHEETS } from "./two-look-sheets";
+import { TWO_LOOK_GROUPS } from "./two-look-sheets";
 import type { GoalName, Lesson, LessonStep, QuizSpec } from "./types";
 
 const play = (n: number, alg: string, s: PuzzleState = solvedCube(n)) =>
@@ -401,46 +403,44 @@ describe("2단계 OLL·PLL 걸음마다의 강: 모양마다 시연(덩어리)�
       ).toBe(true);
   });
 
-  it("걸음마다의 첫머리 표는 그 걸음의 모든 모양(끝난 모양 포함)이고, 칸마다 공식이 그 걸음을 끝낸다", () => {
-    const goals = {
-      "2look-cross": "yellow-cross",
-      "2look-face": "oll",
-      "2look-corners": "yellow-corners",
-      "2look-edges": "solved",
-    } as const;
-    const prev = {
-      "2look-cross": "f2l",
-      "2look-face": "yellow-cross",
-      "2look-corners": "oll",
-      "2look-edges": "yellow-corners",
-    } as const;
-    expect(
-      Object.values(TWO_LOOK_STEP_SHEETS).map((s) => s.cases.length),
-    ).toEqual([4, 8, 3, 5]);
-    for (const [name, sheet] of Object.entries(TWO_LOOK_STEP_SHEETS)) {
-      const goal = goals[name as keyof typeof goals];
-      for (const c of sheet.cases) {
-        const s = held(c.alg);
-        expect(goalMet(3, s, prev[name as keyof typeof prev]), c.id).toBe(true);
-        if (c.id === "done") {
-          expect(goalMet(3, s, goal), `${name} done`).toBe(true);
-          continue;
-        }
-        expect(goalMet(3, s, goal), c.id).toBe(false);
-        expect(goalMet(3, play(3, c.alg, s), goal), c.id).toBe(true);
-        expect(c.action, c.id).toContain(c.alg);
+  it("걸음마다의 첫머리 열람 표는 그 걸음의 모든 모양(끝난 모양 포함)이고, 칸마다 그림 그대로 공식을 치면 그 걸음이 끝난다", () => {
+    // 걸음 강 키(ll-groups.ts)와 그 걸음 앞뒤의 목표
+    const steps = [
+      ["2look-oll-edges", "f2l", "yellow-cross", 3],
+      ["2look-oll-corners", "yellow-cross", "oll", 7],
+      ["2look-pll-corners", "oll", "yellow-corners", 2],
+      ["2look-pll-edges", "yellow-corners", "solved", 4],
+    ] as const;
+    for (const [key, prev, goal, count] of steps) {
+      const group = llGroup(key);
+      expect(group?.caseIds, key).toHaveLength(count);
+      for (const id of group?.caseIds ?? []) {
+        const c = llCase(id);
+        const s = llShownState(c);
+        expect(goalMet(3, s, prev), id).toBe(true);
+        expect(goalMet(3, s, goal), id).toBe(false);
+        expect(goalMet(3, play(3, c.alg, s), goal), id).toBe(true);
+        // 덩어리를 이으면 공식이다
+        expect(c.chunks.map((k) => k.moves).join(" "), id).toBe(c.alg);
       }
+      // 끝에 그 걸음을 건너뛰는 모양 한 칸
+      const done = llGroupExtra(key).done;
+      expect(done, key).toBeDefined();
+      const s = llShownState({ picture: done?.picture ?? "", auf: "" });
+      expect(goalMet(3, s, prev), `${key} done`).toBe(true);
+      expect(goalMet(3, s, goal), `${key} done`).toBe(true);
     }
     // 강 첫 쪽이 그 표를 보이고, 글은 맥락 몇 문장뿐이다(자세한 설명은 다음 쪽, standing-rules 1절 첫머리)
     const firsts = Object.values(TWO_LOOK_STEP_LESSONS).map(
       (id) => lessonOf(id).steps[0] as LessonStep,
     );
-    expect(firsts.map((s) => s.sheet)).toEqual([
-      "2look-cross",
-      "2look-face",
-      "2look-corners",
-      "2look-edges",
-    ]);
+    expect(firsts.map((s) => s.sheet)).toEqual(
+      steps.map(([key]) => `ll-${key}`),
+    );
+    // 강 끝은 그 걸음 연습과 다 익혔는지 확인으로 잇는다
+    expect(
+      Object.values(TWO_LOOK_STEP_LESSONS).map((id) => lessonOf(id).drillGroup),
+    ).toEqual(steps.map(([key]) => key));
     for (const s of firsts)
       expect(s.body.split(/(?<=요\.)\s/).length, s.body).toBeLessThanOrEqual(4);
   });
