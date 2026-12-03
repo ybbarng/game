@@ -254,13 +254,20 @@ function groupSteps(key: string): LessonStep[] {
   const prev = i > 0 ? groupOf(ZBLL_GROUP_ORDER[i - 1] as string) : null;
   const n = g.caseIds.length;
   const first = g.caseIds[0] as string;
-  const lead = prev
-    ? `${prev.coll.name} 묶음을 익혔어요. 이제 ${g.coll.name} 묶음 ${n}가지를 익혀요.`
-    : `「ZBLL 소개」에서 묶음 짜임을 봤어요. 이제 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. 번호는 COLL 강 번호 그대로이고, ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 먼저 익혀요.`;
+  const shape = collShape(g.coll.lesson).name;
+  const lead = !prev
+    ? `「ZBLL 소개」에서 묶음 짜임을 봤어요. 이제 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. 번호는 COLL 강 번호 그대로이고, ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 먼저 익혀요.`
+    : prev.coll.lesson !== g.coll.lesson
+      ? `${collShape(prev.coll.lesson).name} 묶음을 모두 익혔어요. 이제 ${shape}의 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 ${shape} 가운데 먼저 익혀요.`
+      : `${prev.coll.name} 묶음을 익혔어요. 이제 ${g.coll.name} 묶음 ${n}가지를 익혀요.`;
   const none = g.caseIds.find((id) => zbllCase(id).edge.kind === "none");
+  // 답 자리는 묶음마다 돌린다(늘 첫 보기면 읽지 않고도 맞힌다)
+  const others = g.caseIds.filter((id) => id !== none).slice(0, 2);
+  const at = groups.indexOf(g) % 3;
   const quizIds = [
+    ...others.slice(0, at),
     none,
-    ...g.caseIds.filter((id) => id !== none).slice(0, 2),
+    ...others.slice(at),
   ] as string[];
   return [
     {
@@ -272,7 +279,7 @@ function groupSteps(key: string): LessonStep[] {
       quiz: {
         question: `COLL 「${g.coll.name}」 공식만 치면 엣지 블럭까지 다 맞는 경우는 어느 것일까요?`,
         choices: quizIds.map((id) => zbllCase(id).name),
-        answer: 0,
+        answer: at,
         why: `「엣지 맞음」은 COLL 공식을 쳤을 때 엣지 블럭이 다 맞는 경우예요. 그래서 ${copula(zbllCase(none as string).name)}.`,
       },
     },

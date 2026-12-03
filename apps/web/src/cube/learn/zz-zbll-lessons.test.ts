@@ -30,23 +30,45 @@ const same = (a: PuzzleState, b: PuzzleState) =>
   Array.from(a.perm).join() === Array.from(b.perm).join();
 const setupAlg = (s: LessonStep) => (s.setup as { alg: string }).alg;
 const { groups } = zbllCatalog();
+// 묶음 키 글자 → 해법 화면 소제목
+const SECTION: Record<string, string> = {
+  t: "T 모양",
+  u: "U 모양",
+  l: "나비넥타이 모양",
+  h: "H 모양",
+  p: "파이 모양",
+  s: "수네 모양",
+  a: "안티수네 모양",
+};
 
 describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
-  it("ZZ 강의에 COLL 강 뒤로 「ZBLL 소개」와 T 모양 묶음 강 여섯이 들고, 지도 ZBLL 길이 그 강을 잇는다", () => {
+  it("ZZ 강의에 COLL 강 뒤로 「ZBLL 소개」와 묶음 강이 모양 차례(T·U)대로 들고, 지도 ZBLL 길이 그 강을 잇는다", () => {
     const ids = ZZ.lessons.map((l) => l.id);
-    expect(ids.slice(-7)).toEqual([
+    expect(ids.slice(-(ZBLL_LESSON_GROUPS.length + 1))).toEqual([
       "zz-zbll-intro",
       ...ZBLL_LESSON_GROUPS.map(zbllLessonId),
     ]);
     expect(ZBLL_LESSON_GROUPS).toEqual([
-      "zbll-t2",
-      "zbll-t4",
-      "zbll-t1",
-      "zbll-t3",
-      "zbll-t5",
-      "zbll-t6",
+      ...["zbll-t2", "zbll-t4", "zbll-t1", "zbll-t3", "zbll-t5", "zbll-t6"],
+      ...["zbll-u4", "zbll-u3", "zbll-u1", "zbll-u2", "zbll-u5", "zbll-u6"],
     ]);
     expect(edgeById("zbll")?.lessons).toEqual(ZZ_ZBLL_LESSONS.map((l) => l.id));
+  });
+
+  it("묶음 강 첫 문제의 답(엣지 맞음) 자리는 묶음마다 돌아가며 첫째·둘째·셋째에 온다", () => {
+    const at = ZBLL_LESSON_GROUPS.map(
+      (key) => zbllLessonSteps(zbllLessonId(key))[0]?.quiz?.answer,
+    );
+    expect(at.slice(0, 3)).toEqual([0, 1, 2]);
+    expect(new Set(at)).toEqual(new Set([0, 1, 2]));
+  });
+
+  it("새 모양의 첫 묶음 강은 앞 모양을 다 익혔다고 말하고, 그 모양에서 먼저 익히는 까닭을 댄다", () => {
+    const body = zbllLessonSteps("zz-zbll-u4")[0]?.body ?? "";
+    expect(body).toContain("T 모양 묶음을 모두 익혔어요.");
+    expect(body).toContain(
+      "코너 블럭이 이미 서로 제자리인 묶음이라 U 모양 가운데 먼저 익혀요.",
+    );
   });
 
   it("시연은 열람 표와 같은 쥔 모양에서 시작해 공식(앞뒤 윗면 돌리기 포함)으로 마지막 층을 다 맞춘다", () => {
@@ -89,7 +111,7 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
         ).toBe(true);
       expect(l?.drill).toBe("zbll");
       expect(l?.drillGroup).toBe(key);
-      expect(l?.section).toBe("T 모양");
+      expect(l?.section).toBe(SECTION[key.charAt(5)]);
       expect(Object.keys(SHEETS)).toContain(`ll-${key}`);
     }
   });
