@@ -194,9 +194,15 @@ export function CubeVsApp() {
             ← 큐브
           </a>
           <h1 className="font-bold text-lg">컴퓨터와 대결</h1>
-          {multi && room?.state && (
-            <span className="text-sm text-white/60">
-              {room.state.round}번째 판
+          {/* 친구와 대결 머리 줄과 같은 자리·같은 꼴(판 번호 · 그림 큐브) */}
+          {room?.state && (multi || room.kind() === "picture") && (
+            <span className="text-sm text-white/60" data-cube-vs-head>
+              {[
+                multi ? `${room.state.round}번째 판` : "",
+                room.kind() === "picture" ? "그림 큐브" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </header>
