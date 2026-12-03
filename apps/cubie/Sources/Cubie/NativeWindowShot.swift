@@ -56,6 +56,11 @@ enum NativeWindowShot {
     noRecords[MiniBook.key] = nil
     let empty = NativeTiersWindow(store: MemoryStore(noRecords), math: RustTierMath(), n: book.n)
     ok = shoot(empty.window, name: "native-tiers-none", dir: dir, fullHeight: true) && ok
+    // 엠블럼 속 큐브는 그 크기 칸 수(docs/47 16-63): 2×2·7×7 티어표
+    for n in [2, 7] {
+      let sized = NativeTiersWindow(store: store, math: RustTierMath(), n: n)
+      ok = shoot(sized.window, name: "native-tiers-\(n)x\(n)", dir: dir, fullHeight: true) && ok
+    }
     let settingsWindow = NativeSettingsWindow(store: store, onChange: {}, openWeb: {})
     ok = shoot(settingsWindow.window, name: "native-settings", dir: dir, fullHeight: true) && ok
     // 「사용자」 배치 편집(사이트에서 「사용자」를 누르고 R에 J를 지정): 겹친 키 묻기, 바꾼 뒤 알림·키 없음·내보내기 상자
@@ -120,7 +125,7 @@ enum NativeWindowShot {
     let rows = TierInfo.ids.enumerated().reversed().map { i, id in
       ProfileMenuView(
         profile: Profile(
-          name: "익명 큐버 #1234", tierText: "3×3 \(TierSheet.labels[i])", emblem: EmblemArt.stillData(id)),
+          name: "익명 큐버 #1234", tierText: "3×3 \(TierSheet.labels[i])", emblem: EmblemArt.stillData(id, n: 3)),
         sway: nil, onPick: {})
     }
     let w = rows.map(\.frame.width).max() ?? 240
@@ -152,7 +157,7 @@ enum NativeWindowShot {
       for (c, yaw) in yaws.enumerated() {
         let id = TierInfo.ids[t]
         let p = Profile(
-          name: "익명 큐버 #1234", tierText: "3×3 \(TierSheet.labels[t]) · \(yaw)", emblem: EmblemArt.stillData(id),
+          name: "익명 큐버 #1234", tierText: "3×3 \(TierSheet.labels[t]) · \(yaw)", emblem: EmblemArt.stillData(id, n: 3),
           emblemTier: id)
         let v = ProfileMenuView(profile: p, sway: MenuEmblemSway.make(p), onPick: {})
         v.toolTip = String(yaw)

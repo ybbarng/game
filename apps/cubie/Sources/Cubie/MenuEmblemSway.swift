@@ -24,9 +24,12 @@ final class MenuEmblemSway: ProfileEmblemSway {
 
   /// 그 티어의 띠가 앱에 있으면 흔들기, 없으면(티어 없음) nil
   static func make(_ profile: Profile) -> MenuEmblemSway? {
-    guard let id = profile.emblemTier, let strip = EmblemArt.menuStrip(id).flatMap(EmblemArt.decode) else { return nil }
+    let n = profile.emblemCube
+    guard let id = profile.emblemTier, let strip = EmblemArt.menuStrip(id, n: n).flatMap(EmblemArt.decode) else {
+      return nil
+    }
     return MenuEmblemSway(
-      tier: id, emblem: MenuEmblemView(strip: strip, gain: EmblemArt.hdrMenuGain(id).flatMap(EmblemArt.decode)))
+      tier: id, emblem: MenuEmblemView(strip: strip, gain: EmblemArt.hdrMenuGain(id, n: n).flatMap(EmblemArt.decode)))
   }
 
   private init(tier: String, emblem: MenuEmblemView) {

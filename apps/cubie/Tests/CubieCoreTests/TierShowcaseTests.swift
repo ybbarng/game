@@ -158,16 +158,32 @@ struct TierShowcaseTests {
   /// 앱에 묶는 그림이 찍기 스크립트(`render-emblem-posters.mjs` `ONLY=cubie-sway`)와 장 수·크기가 맞는지
   @Test func bundledFramesMatchTheCounts() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../")
-    let sway = root.appendingPathComponent("Resources/Emblems/sway")
-    let sprite = root.appendingPathComponent("../web/public/cube/tiers/emblem3d/sprite")
-    for id in TierInfo.ids {
-      let files = try FileManager.default.contentsOfDirectory(atPath: sway.appendingPathComponent(id).path)
-        .filter { $0.hasSuffix(".webp") }
-      #expect(files.count == TierShowcase.heroFrames, "\(id) 큰 칸 그림 장 수")
-      #expect(size(sway.appendingPathComponent("\(id)/00.webp")) == [560, 560])
-      #expect(size(sway.appendingPathComponent("\(id)-menu.webp")) == [64 * TierShowcase.menuFrames, 64])
-      #expect(size(sprite.appendingPathComponent("\(id).webp")) == [224 * TierShowcase.ladderFrames, 224])
+    for n in TierShowcase.emblemCubes {
+      let dir = TierShowcase.emblemDir(n)
+      let sway = root.appendingPathComponent("Resources/\(dir)/sway")
+      let sub = n == 3 ? "" : "\(n)x\(n)/"
+      let sprite = root.appendingPathComponent("../web/public/cube/tiers/emblem3d/\(sub)sprite")
+      for id in TierInfo.ids {
+        let files = try FileManager.default.contentsOfDirectory(atPath: sway.appendingPathComponent(id).path)
+          .filter { $0.hasSuffix(".webp") }
+        #expect(files.count == TierShowcase.heroFrames, "\(n)×\(n) \(id) 큰 칸 그림 장 수")
+        #expect(size(sway.appendingPathComponent("\(id)/00.webp")) == [560, 560])
+        #expect(size(sway.appendingPathComponent("\(id)-menu.webp")) == [64 * TierShowcase.menuFrames, 64])
+        #expect(size(sprite.appendingPathComponent("\(id).webp")) == [224 * TierShowcase.ladderFrames, 224])
+        let still = root.appendingPathComponent("Resources/\(dir)/\(id).png")
+        #expect(size(still) == [64, 64], "\(n)×\(n) \(id) 정지 그림")
+        #expect(size(root.appendingPathComponent("Resources/\(dir)/big/\(id).png")) == [128, 128])
+      }
     }
+  }
+
+  /// 엠블럼 그림 폴더: 3×3은 예전 자리, 그 밖은 `Emblems/<n>x<n>`, 찍지 않은 크기는 3×3(사이트 `cubeDir`와 같다)
+  @Test func emblemDirFollowsCubeSize() {
+    #expect(TierShowcase.emblemDir(3) == "Emblems")
+    #expect(TierShowcase.emblemDir(2) == "Emblems/2x2")
+    #expect(TierShowcase.emblemDir(7) == "Emblems/7x7")
+    #expect(TierShowcase.emblemDir(8) == "Emblems")
+    #expect(TierShowcase.emblemDir(1) == "Emblems")
   }
 
   private func size(_ url: URL) -> [Int]? {

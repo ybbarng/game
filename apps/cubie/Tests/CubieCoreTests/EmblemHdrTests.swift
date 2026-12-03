@@ -122,17 +122,19 @@ struct EmblemHdrTests {
 
   /// 배율 지도가 찍기 스크립트(`ONLY=cubie-hdr`)와 같은 장 수·크기이고 보석 티어에만 있는지
   @Test func bundledGainMapsMatchTheSwayFrames() throws {
-    let hdr = root.appendingPathComponent("Resources/Emblems/hdr")
-    for id in TierInfo.ids {
-      let dir = hdr.appendingPathComponent(id).path
-      if EmblemHdr.tiers.contains(id) {
-        let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".webp") }
-        #expect(files.count == TierShowcase.heroFrames, "\(id) 큰 칸 배율 지도 장 수")
-        #expect(load("Resources/Emblems/hdr/\(id)/00.webp").map { [$0.width, $0.height] } == [560, 560])
-        #expect(
-          load("Resources/Emblems/hdr/\(id)-menu.webp").map { [$0.width, $0.height] } == [64 * TierShowcase.menuFrames, 64])
-      } else {
-        #expect(!FileManager.default.fileExists(atPath: dir), "\(id)는 HDR 없음")
+    for n in TierShowcase.emblemCubes {
+      let base = "Resources/\(TierShowcase.emblemDir(n))/hdr"
+      let hdr = root.appendingPathComponent(base)
+      for id in TierInfo.ids {
+        let dir = hdr.appendingPathComponent(id).path
+        if EmblemHdr.tiers.contains(id) {
+          let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".webp") }
+          #expect(files.count == TierShowcase.heroFrames, "\(n)×\(n) \(id) 큰 칸 배율 지도 장 수")
+          #expect(load("\(base)/\(id)/00.webp").map { [$0.width, $0.height] } == [560, 560])
+          #expect(load("\(base)/\(id)-menu.webp").map { [$0.width, $0.height] } == [64 * TierShowcase.menuFrames, 64])
+        } else {
+          #expect(!FileManager.default.fileExists(atPath: dir), "\(n)×\(n) \(id)는 HDR 없음")
+        }
       }
     }
   }

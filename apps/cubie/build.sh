@@ -54,8 +54,13 @@ cp -R Resources/MenuTier "$APP/Contents/Resources/"
 # 티어 엠블럼(네이티브 화면). 사이트 3D 엠블럼을 정면에서 찍은 정지 그림, apps/web/scripts/render-emblem-posters.mjs가 만든다
 cp -R Resources/Emblems "$APP/Contents/Resources/"
 # 티어표 진열 사다리 칸 그림은 사이트 진열 칸 그림을 그대로 쓴다(17각 띠, 같은 render-emblem-posters.mjs가 만든다, docs/52 5-11)
+# 큐브 크기마다(3×3은 Emblems/ladder, 그 밖은 Emblems/<n>x<n>/ladder, docs/47 16-63)
 mkdir -p "$APP/Contents/Resources/Emblems/ladder"
 cp ../web/public/cube/tiers/emblem3d/sprite/*.webp "$APP/Contents/Resources/Emblems/ladder/"
+for c in 2 4 5 6 7; do
+  mkdir -p "$APP/Contents/Resources/Emblems/${c}x${c}/ladder"
+  cp ../web/public/cube/tiers/emblem3d/${c}x${c}/sprite/*.webp "$APP/Contents/Resources/Emblems/${c}x${c}/ladder/"
+done
 plutil -insert CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -insert CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 

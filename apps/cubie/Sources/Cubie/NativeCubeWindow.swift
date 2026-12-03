@@ -670,7 +670,7 @@ final class NativeCubeWindow: FloatingWindow {
     let tier = book.tier(n)
     profile = Profile(
       name: name ?? Profile.placeholder.name, tierText: Profile.tierText(n: n, tierName: tier?.name),
-      emblem: tier.flatMap { EmblemArt.stillData($0.id) }, emblemTier: tier?.id)
+      emblem: tier.flatMap { EmblemArt.stillData($0.id, n: n) }, emblemTier: tier?.id, emblemCube: n)
     onProfile?()
   }
 

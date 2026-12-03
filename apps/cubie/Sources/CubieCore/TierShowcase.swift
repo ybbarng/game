@@ -21,6 +21,17 @@ public enum TierShowcase {
   /// 그림이 덮는 좌우 폭(라디안, 사이트 `SPRITE_AMP`·`SWAY_AMP`)
   public static let amp = 0.5
 
+  /// 엠블럼을 찍어 둔 큐브 크기(사이트 `emblem3d/cubes.ts` `EMBLEM_CUBES`). 티어는 크기마다 매기므로 엠블럼 속 큐브도 그 크기
+  /// 칸 수로 찍었다(docs/47 16-63)
+  public static let emblemCubes = [2, 3, 4, 5, 6, 7]
+
+  /// 큐브 크기 `n`의 엠블럼 그림 폴더(`Emblems` 아래, 사이트 `cubeDir`와 같다): 3×3은 `Emblems` 그대로, 그 밖은
+  /// `Emblems/<n>x<n>`. 찍어 두지 않은 크기는 3×3
+  public static func emblemDir(_ n: Int) -> String {
+    let c = emblemCubes.contains(n) ? n : 3
+    return c == 3 ? "Emblems" : "Emblems/\(c)x\(c)"
+  }
+
   // MARK: 흔들기(사이트 `emblem3d/spin.ts` `swayFrom`·`swayStep`·`swayYaw`와 같은 셈)
 
   /// 한 번 왕복(ms), 빠르기를 0에서 올리는 시간(ms), 끌기를 놓고 다시 흔들 때까지(ms)
