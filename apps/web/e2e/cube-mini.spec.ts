@@ -1601,6 +1601,20 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await playFollowUntilPass(page);
   await expect(main).toHaveAttribute("data-mini-practice-passes", "1");
 
+  // 고르기 창을 열어 둔 채 크기를 바꾸면 그 크기의 단계로 새로 그린다(옛 크기 단계가 남지 않는다)
+  await page.keyboard.press("F3");
+  const options = page.locator("[data-mini-picker-select] option");
+  await expect(options.first()).toHaveAttribute("value", "222-top-face");
+  await fromApp(page, { type: "size", n: 4 });
+  await expect(options.first()).toHaveAttribute("value", "444-edge-pairs");
+  await expect(
+    page.locator('[data-mini-picker-grid="444-edge-pairs"]'),
+  ).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-mini-picker]")).toHaveCount(0);
+  await fromApp(page, { type: "size", n: 2 });
+  await expect(main).toHaveAttribute("data-mini-n", "2");
+
   await fromApp(page, { type: "size", n: 4 });
   await expect(main).toHaveAttribute("data-mini-n", "4");
   await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
@@ -1617,7 +1631,7 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
 });
 
 test(
-  "공식 연습(상황 반복): 큰 창은 창 안에, 구석 메뉴 「공식 연습 ▸ 묶음 ▸ 단계 ▸ 모든 상황 섞어서 | 상황」, 섞어서는 다음 상황이 앞과 다르고, 공식 목록·통과·맞춘 모양·연습 끝내기",
+  "공식 연습(상황 반복): 큰 창은 창 안에, 구석 메뉴 「공식 연습 ▸ 연습할 상황 고르기…」로 단계와 상황 카드를 고르고, 섞어서는 다음 상황이 앞과 다르고, 공식 목록·통과·맞춘 모양·연습 끝내기",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await fixSeed(page, 20261110);
@@ -1635,15 +1649,31 @@ test(
     // 연습 밖에서는 공식 목록·연습 끝내기를 누를 수 없다
     await expect(page.locator("[data-mini-practice-algs-item]")).toBeDisabled();
     await expect(page.locator("[data-mini-practice-stop]")).toBeDisabled();
-    // 단계를 펼치면 「모든 상황 섞어서」와 상황들
-    await page.locator('[data-mini-practice-stage="beginner-second"]').click();
-    const cases = page.locator(
-      "[data-mini-practice-menu] [data-mini-practice-case]",
+    // 「공식 연습」 아래는 고르기 창을 여는 항목 하나와 공식 목록·연습 끝내기뿐(단계·상황 하위 메뉴가 없다)
+    await expect(page.locator("[data-mini-practice-menu] button")).toHaveCount(
+      3,
+    );
+    await page.locator("[data-mini-practice-picker-item]").click();
+    // 고르기 창: 왼쪽 단계를 누르면 오른쪽에 「모든 상황 섞어서」와 그 단계 상황 카드
+    const picker = page.locator("[data-mini-picker]");
+    await expect(picker.locator("h1")).toHaveText("연습할 상황 고르기");
+    await picker.locator('[data-mini-picker-stage="beginner-second"]').click();
+    const cases = picker.locator(
+      '[data-mini-picker-grid="beginner-second"] [data-mini-picker-card]',
     );
     await expect(cases.first()).toHaveText("모든 상황 섞어서");
-    await expect(cases).not.toHaveCount(1);
+    const caseCount = await page.evaluate(
+      () =>
+        document.querySelectorAll(
+          '[data-mini-picker-grid="beginner-second"] [data-mini-picker-picture]',
+        ).length,
+    );
+    // 카드마다 그림(섞어서 카드는 앞 상황 넷까지, 2층은 상황이 셋)
+    expect(await cases.count()).toBe(4);
+    expect(caseCount).toBe(3 + 3);
     await shot(page, "mini-drill-menu", info.project.name);
     await cases.first().click();
+    await expect(picker).toHaveCount(0);
     await expect(main).toHaveAttribute("data-mini-practice", "beginner-second");
     await expect(main).toHaveAttribute("data-mini-practice-pick", "mixed");
     await expect(main).toHaveAttribute("data-mini-practice-where", "inline");
@@ -1709,13 +1739,17 @@ test(
     await expect(main).toHaveAttribute("data-mini-practice-phase", "shown");
     await expect(main).toHaveAttribute("data-mini-practice", "beginner-second");
 
-    // 상황 하나 고르기: 메뉴에서 그 상황만, 섞기 키를 눌러도 같은 상황
-    await menu.click();
-    const second = cases.nth(1);
-    const caseId = (await second.getAttribute(
-      "data-mini-practice-case",
-    )) as string;
-    await second.click();
+    // 상황 하나 고르기: F3으로 고르기 창(지금 단계·「섞어서」가 골라져 있다), 화살표로 옮겨 Enter. 섞기 키를 눌러도 같은 상황
+    await page.keyboard.press("F3");
+    await expect(cases.first()).toHaveAttribute("aria-current", "true");
+    await expect(cases.first()).toBeFocused();
+    const caseId = (await cases
+      .nth(1)
+      .getAttribute("data-mini-picker-card")) as string;
+    await page.keyboard.press("ArrowRight");
+    await expect(cases.nth(1)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(picker).toHaveCount(0);
     await expect(main).toHaveAttribute("data-mini-practice-pick", caseId);
     await page.keyboard.press("Enter");
     await expect(main).toHaveAttribute("data-mini-practice-case", caseId);
@@ -1728,6 +1762,157 @@ test(
     expect(
       (await page.evaluate(() => localStorage.getItem("cube.mini.v1"))) ?? "",
     ).not.toContain('"ms"');
+  },
+);
+
+test(
+  "연습할 상황 고르기: 96pt 창에서는 단계 고르기 상자와 한 줄 카드로, 머리·카드가 잘리거나 겹치지 않고 세로로 굴러가며, 카드를 누르면 그 상황 연습, Esc는 닫기",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 96, height: 96 });
+    await installClock(page);
+    await page.goto("/cube/mini");
+    const main = page.locator("main[data-mini]");
+    await expect(main).toHaveAttribute("data-input-ready", "", {
+      timeout: SCRAMBLE_TIMEOUT,
+    });
+    await pauseClock(page);
+    await page.keyboard.press("F3");
+    const picker = page.locator("[data-mini-picker]");
+    await expect(picker).toBeVisible();
+    // 좁은 창: 단계 목록 대신 고르기 상자
+    await expect(picker.locator("[data-mini-picker-stages]")).toBeHidden();
+    const select = picker.locator("[data-mini-picker-select]");
+    await expect(select).toBeVisible();
+    await select.selectOption("oll");
+    const cards = picker.locator('[data-mini-picker-grid="oll"] > li');
+    // 「모든 상황 섞어서」 + OLL 57
+    await expect(cards).toHaveCount(58);
+    await shot(page, "mini-picker-96", info.project.name);
+
+    const box = async (sel: string) =>
+      (await picker.locator(sel).first().boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+    // 머리: 제목은 한 줄, 제목과 닫기 단추가 창 안에서 겹치지 않는다
+    const title = await box("h1");
+    const close = await box("[data-mini-picker-close]");
+    expect(title.x).toBeGreaterThanOrEqual(0);
+    expect(close.x + close.width).toBeLessThanOrEqual(96);
+    expect(title.x + title.width).toBeLessThanOrEqual(close.x);
+    expect(title.height).toBeLessThanOrEqual(16);
+    // 첫 카드 그림은 굴리지 않은 처음 화면 안에 다 보인다
+    const firstPicture = await box(
+      '[data-mini-picker-grid="oll"] [data-index="0"] > span:first-child',
+    );
+    expect(firstPicture.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(firstPicture.y + firstPicture.height).toBeLessThanOrEqual(96);
+    expect(firstPicture.height).toBeGreaterThanOrEqual(36);
+    // 겹창 바탕은 불투명하다(뒤 큐브가 비치지 않는다)
+    expect(
+      await picker.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toMatch(/^(rgb\([^)]*\)|oklch\([^/)]*\)|lab\([^/)]*\))$/);
+    // 카드: 한 열, 위아래로 겹치지 않고 창 폭 안, 그림과 이름이 카드 안에
+    const rects = await cards.evaluateAll((els) =>
+      els.slice(0, 6).map((el) => {
+        const r = (el.firstElementChild as HTMLElement).getBoundingClientRect();
+        const pic = (
+          el.querySelector("button > span:first-child") as HTMLElement
+        ).getBoundingClientRect();
+        const name = (
+          el.querySelector("button > span:last-child") as HTMLElement
+        ).getBoundingClientRect();
+        return { r, pic, name };
+      }),
+    );
+    for (const [i, { r, pic, name }] of rects.entries()) {
+      expect(r.left).toBeGreaterThanOrEqual(0);
+      expect(r.right).toBeLessThanOrEqual(96);
+      expect(pic.top).toBeGreaterThanOrEqual(r.top);
+      expect(name.top).toBeGreaterThanOrEqual(pic.bottom - 0.5);
+      expect(name.bottom).toBeLessThanOrEqual(r.bottom + 0.5);
+      const next = rects[i + 1];
+      if (next) {
+        expect(next.r.left).toBe(r.left);
+        expect(next.r.top).toBeGreaterThanOrEqual(r.bottom);
+      }
+    }
+    // 세로로 굴러간다: 마지막 카드까지 내려 누르면 그 상황 연습을 시작하고 닫는다
+    const last = picker.locator(
+      '[data-mini-picker-grid="oll"] [data-mini-picker-card]',
+    );
+    const lastId = (await last
+      .last()
+      .getAttribute("data-mini-picker-card")) as string;
+    await last.last().scrollIntoViewIfNeeded();
+    await shot(page, "mini-picker-96-scrolled", info.project.name);
+    await last.last().click();
+    await expect(picker).toHaveCount(0);
+    await expect(main).toHaveAttribute("data-mini-practice", "oll");
+    await expect(main).toHaveAttribute("data-mini-practice-pick", lastId);
+    // 다시 열면 지금 단계·상황이 골라져 있고, Esc는 연습을 끝내지 않고 창만 닫는다
+    await page.keyboard.press("F3");
+    await expect(
+      picker.locator(`[data-mini-picker-card="${lastId}"]`),
+    ).toHaveAttribute("aria-current", "true");
+    await expect(select).toHaveValue("oll");
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(main).toHaveAttribute("data-mini-practice", "oll");
+  },
+);
+
+test(
+  "연습할 상황 고르기: 큰 창은 왼쪽 단계 목록 · 오른쪽 카드 여러 열, OLL은 윗면 평면도·F2L은 입체 그림",
+  {
+    tag: "@only-desktop",
+  },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 360, height: 360 });
+    await installClock(page);
+    await page.goto("/cube/mini");
+    const main = page.locator("main[data-mini]");
+    await expect(main).toHaveAttribute("data-input-ready", "", {
+      timeout: SCRAMBLE_TIMEOUT,
+    });
+    await pauseClock(page);
+    await page.keyboard.press("F3");
+    const picker = page.locator("[data-mini-picker]");
+    await expect(picker.locator("[data-mini-picker-stages]")).toBeVisible();
+    await expect(picker.locator("[data-mini-picker-select]")).toBeHidden();
+    // 3×3 해법 단계가 모두 왼쪽에(사이트 메뉴 단계와 같은 수)
+    await expect(picker.locator("[data-mini-picker-stage]")).toHaveCount(
+      await page.evaluate(
+        () =>
+          document.querySelectorAll("[data-mini-picker-select] option").length,
+      ),
+    );
+    await picker.locator('[data-mini-picker-stage="oll"]').click();
+    const oll = picker.locator('[data-mini-picker-grid="oll"]');
+    await expect(oll.locator("[data-mini-picker-card]")).toHaveCount(58);
+    await expect(
+      oll.locator(
+        '[data-mini-picker-card="oll-21"] [data-mini-picker-picture]',
+      ),
+    ).toHaveAttribute("data-mini-picker-picture", "top");
+    // 여러 열: 첫 카드 둘이 같은 줄
+    const [a, b] = await oll
+      .locator("li")
+      .evaluateAll((els) =>
+        els.slice(0, 2).map((el) => el.getBoundingClientRect().top),
+      );
+    expect(a).toBe(b);
+    await shot(page, "mini-picker-oll", info.project.name);
+    await picker.locator('[data-mini-picker-stage="f2l"]').click();
+    await expect(
+      picker
+        .locator('[data-mini-picker-grid="f2l"] [data-mini-picker-picture]')
+        .last(),
+    ).toHaveAttribute("data-mini-picker-picture", "cube");
+    await shot(page, "mini-picker-f2l", info.project.name);
   },
 );
 

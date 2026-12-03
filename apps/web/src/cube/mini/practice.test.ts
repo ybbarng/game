@@ -2,7 +2,6 @@ import { type CubeMove, parseMoves } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
 import { DrillSession } from "../practice/drill";
-import { cubieStageById } from "../practice/size-stages";
 import { PRACTICE_STAGES } from "../practice/stages";
 import { parseFromApp } from "./app-bridge";
 import {
@@ -10,7 +9,6 @@ import {
   drillPassText,
   followStates,
   MENU_STAGES,
-  menuCasesFor,
   menuStagesFor,
   toggleFollow,
 } from "./practice";
@@ -82,18 +80,6 @@ describe("메뉴에 보일 단계", () => {
     expect(groups(5)).toEqual(["축소법: 엣지 짝", "축소법: 마지막 두 엣지"]);
     expect(groups(7)).toEqual(["축소법: 엣지 짝", "축소법: 토끼이빨"]);
     expect(menuStagesFor(3)).toEqual(MENU_STAGES);
-  });
-
-  it("단계 하위 메뉴의 상황은 자료 차례 그대로, 모양 묶음 이름과 함께(앱 코어 case_menu_lines와 같은 줄)", () => {
-    const stage = cubieStageById("oll");
-    const cases = menuCasesFor("oll");
-    expect(cases.map((c) => c.id)).toEqual(stage?.cases.map((c) => c.id));
-    expect(cases[0]).toEqual({
-      id: stage?.cases[0]?.id,
-      name: stage?.cases[0]?.name,
-      group: stage?.cases[0]?.group ?? null,
-    });
-    expect(menuCasesFor("없는-단계")).toEqual([]);
   });
 
   // 크기마다 첫 단계: 그 크기 큐브로 상황을 만들고, 흔한 공식을 고르고 치면 통과한다
