@@ -13,7 +13,6 @@ import {
   solveBeginner3,
   solveCfop,
   solveHuman,
-  solveIntermediate2,
   solveRoux,
   solveZZ,
 } from "@game/cube-ai";
@@ -39,6 +38,7 @@ import {
   stageCost,
 } from "../hero/methods";
 import { presentSolve } from "../hero/present";
+import { solve222Human } from "../learn/beginner-222-hero";
 import { solveYauHuman } from "../learn/yau-hero";
 import { fixtureJson } from "./core-fixtures";
 
@@ -52,7 +52,7 @@ export const HERO_SYNC: Readonly<
   >
 > = {
   "2-beginner": (s) => solveBeginner2(s, TAUGHT),
-  "2-algs": (s, first, until) => solveIntermediate2(s, { first, until }),
+  "2-algs": (s, _first, until) => solve222Human(s, until),
   "3-beginner": (s) => solveBeginner3(s, TAUGHT),
   "3-cfop": (s, first, until) => solveCfop(s, { first, until }),
   "3-roux": (s, first, until) => solveRoux(s, { first, until }),

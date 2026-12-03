@@ -2,7 +2,7 @@
 
 import type { CubeMove } from "@game/cube-engine";
 import { realClock } from "@game/fair-play/clock";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { type AlgBook, loadAlgBook, watchAlgBook } from "../algs/store";
@@ -10,6 +10,11 @@ import type { Command } from "../input";
 import type { Keymap } from "../input/keymaps";
 import { loadKeymap } from "../input/storage";
 import { ALG_SETS } from "../learn/alg-sets";
+import {
+  parseTrainTarget,
+  targetLabel,
+  trainHref,
+} from "../learn/train-target";
 import { METHODS_TITLE } from "../nav/learn-names";
 import { PRACTICE_N } from "../practice/problem";
 import type { PracticeMode, RoundSummary } from "../practice/round";
@@ -51,7 +56,27 @@ export function PracticeApp() {
   const [stageId, setStageId] = useState<string>(
     PRACTICE_STAGES[0]?.id as string,
   );
-  const stage = stageById(stageId) ?? (PRACTICE_STAGES[0] as never);
+  const fullStage = stageById(stageId) ?? (PRACTICE_STAGES[0] as never);
+  // 주소 `case`·`group`으로 고른 경우만(묶음 열람 표의 「연습」, docs/57 3절 5). 다른 단계를 고르면 풀린다
+  const [target, setTarget] = useState<{
+    stage: string;
+    cases: string[];
+    /** 주소의 group 그대로(확인 링크가 잇는다) */
+    group: string | null;
+    label: string | null;
+  } | null>(null);
+  const stage = useMemo(
+    () =>
+      target && target.stage === fullStage.id
+        ? {
+            ...fullStage,
+            cases: fullStage.cases.filter((c) => target.cases.includes(c.id)),
+          }
+        : fullStage,
+    [fullStage, target],
+  );
+  const filterKey =
+    target && target.stage === fullStage.id ? target.cases.join(",") : "";
   const [mode, setMode] = useState<PracticeMode>("follow");
   const [ready, setReady] = useState(false);
   const [keymap, setKeymap] = useState<Keymap | null>(null);
@@ -69,6 +94,16 @@ export function PracticeApp() {
     const q = new URLSearchParams(window.location.search);
     const want = stageById(q.get("set")) ?? stageById(loadPractice().last);
     if (want) setStageId(want.id);
+    if (want && q.get("set") === want.id) {
+      const t = parseTrainTarget(window.location.search, want.cases, want.id);
+      if (t.cases)
+        setTarget({
+          stage: want.id,
+          cases: t.cases,
+          group: t.groups.length > 0 ? t.groups.join(",") : null,
+          label: targetLabel(t, want.cases, want.id),
+        });
+    }
     if (q.get("mode") === "see") setMode("see");
     setKeymap(loadKeymap());
     algBook.current = loadAlgBook();
@@ -101,11 +136,29 @@ export function PracticeApp() {
     setSyncToken((v) => v + 1);
   }, [keymap, stage, mode]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 단계·방식·키 배치가 바뀔 때만 새 판
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 단계·고른 경우·방식·키 배치가 바뀔 때만 새 판
   useEffect(() => {
     if (!ready) return;
     newRound();
-  }, [ready, stage.id, mode, keymap]);
+  }, [ready, stage.id, filterKey, mode, keymap]);
+
+  /** 고른 경우를 풀고 단계 전부로(주소의 case·group도 지운다) */
+  const clearTarget = useCallback(() => {
+    setTarget(null);
+    try {
+      const q = new URLSearchParams(window.location.search);
+      q.delete("case");
+      q.delete("group");
+      const s = q.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${s ? `?${s}` : ""}`,
+      );
+    } catch {
+      // 주소를 못 고쳐도 화면은 풀린다
+    }
+  }, []);
 
   useEffect(() => () => live.current?.dispose(), []);
 
@@ -172,7 +225,10 @@ export function PracticeApp() {
                 aria-pressed={m === method}
                 data-practice-method={m}
                 onClick={(e) => {
-                  if (m !== method) setStageId(stagesOf(m)[0]?.id as string);
+                  if (m !== method) {
+                    setStageId(stagesOf(m)[0]?.id as string);
+                    clearTarget();
+                  }
                   e.currentTarget.blur();
                 }}
                 className={cn(
@@ -216,6 +272,7 @@ export function PracticeApp() {
                 data-practice-stage-button={s.id}
                 onClick={(e) => {
                   setStageId(s.id);
+                  clearTarget();
                   e.currentTarget.blur();
                 }}
                 className={cn(
@@ -231,6 +288,45 @@ export function PracticeApp() {
                 </span>
               </button>
             ))}
+            {filterKey && target && (
+              <span
+                data-practice-target={filterKey}
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 py-0.5 pr-0.5 pl-3 text-emerald-100 text-sm"
+              >
+                <span className="break-keep">
+                  {target.label ?? `경우 ${stage.cases.length}개`}
+                </span>
+                <button
+                  type="button"
+                  data-practice-target-clear
+                  aria-label={`${target.label ?? "고른 경우"} 풀기`}
+                  onClick={(e) => {
+                    clearTarget();
+                    e.currentTarget.blur();
+                  }}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/15"
+                >
+                  ×
+                </button>
+              </span>
+            )}
+            {(stage.id === "oll" || stage.id === "pll") && (
+              <a
+                href={trainHref({
+                  set: stage.id,
+                  ...(filterKey && target?.group
+                    ? { group: target.group }
+                    : filterKey
+                      ? { cases: stage.cases.map((c) => c.id) }
+                      : {}),
+                  check: true,
+                })}
+                data-practice-check-link
+                className="ml-auto rounded-full bg-white/10 px-3 py-1 text-sm hover:bg-white/15"
+              >
+                다 익혔는지 확인
+              </a>
+            )}
           </div>
         </nav>
 

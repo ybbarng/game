@@ -27,7 +27,7 @@ const EP21 = "U2 M U2 M2 U2 M U2";
 const S7 = "U' B2 D' R2 D L2 U L2 F' R2 D' L R B' U' F U2 B2 D2 U'";
 const FB7 = "z2 y B' U' M' D R2 F' M2 F'";
 const SB7 = "U2 R U Rw' U2 Rw2 U R2 U R' U' R U R' U' R";
-const CMLL7 = "U2 R2 D R' U2 R D' R' U2 R' U R' F R' B2 R F' R' B2 R2";
+const CMLL7 = "R2 D' R U2 R' D R U2 R U R' F R' B2 R F' R' B2 R2 U2";
 const EO7 = "M' U M";
 const ULUR7 = "U2 M U2 M U'";
 const EP7 = "U2 M' U2 M'";
@@ -199,7 +199,7 @@ const cmll: Lesson = {
     },
     {
       kind: "try",
-      body: "노란 면을 먼저 맞추면 옆면 한 곳에 헤드라이트가 생겨요(CFOP 2단계 PLL에서 본, 옆면 한 줄 양 끝의 코너 블럭 둘이 서로 바르게 이웃한 면). 모범 답은 두 공식이에요. 앞의 U2 R2 D R' U2 R D' R' U2 R'은 이 모양에서 위 층 코너 블럭 넷의 노랑을 모두 위로 돌리는 코너 단계 공식이에요. 그다음 U로 헤드라이트를 뒤에 두고, 위 층 코너 셋의 자리를 돌리는 공식 R' F R' B2 R F' R' B2 R2(A퍼뮤라고 불러요)로 코너 자리를 맞춰요. 헤드라이트가 없으면 Y퍼뮤, 네 면 모두 헤드라이트면 코너 자리는 끝이에요. 위 층 엣지가 흐트러져도 다음 단계에서 맞추니 괜찮아요.",
+      body: "노란 면을 먼저 맞추면 옆면 한 곳에 헤드라이트가 생겨요(CFOP 2단계 PLL에서 본, 옆면 한 줄 양 끝의 코너 블럭 둘이 서로 바르게 이웃한 면). 모범 답은 두 공식이에요. 앞의 R2 D' R U2 R' D R U2 R은 2단계 OLL 코너 단계의 U 모양 공식으로, 위 층 코너 블럭 넷의 노랑을 모두 위로 돌려요. 그다음 U로 헤드라이트를 뒤에 두고, 위 층 코너 셋의 자리를 돌리는 공식 R' F R' B2 R F' R' B2 R2(A퍼뮤라고 불러요)로 코너 자리를 맞춘 뒤, U2로 위 층 코너를 제자리에 돌려요. 헤드라이트가 없으면 Y퍼뮤, 네 면 모두 헤드라이트면 코너 자리는 끝이에요. 위 층 엣지가 흐트러져도 다음 단계에서 맞추니 괜찮아요.",
       setup: upTo(S7, FB7, SB7),
       alg: CMLL7,
       goal: "cmll",

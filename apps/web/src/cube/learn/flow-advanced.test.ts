@@ -837,11 +837,35 @@ describe("과정 끝과 먼저 배울 과정", () => {
   });
 
   it("CFOP·다리 강의 강은 훈련 묶음으로 이어진다", () => {
+    // 전체 OLL·PLL 첫 강과 PLL 강 여섯(묶음 다섯·한 번에 알아보기)은 PLL로, OLL 강 아홉은 OLL로, 묶음 강은 그 묶음으로
+    // 좁힌다(docs/57)
     expect(CFOP_INTRO.lessons.map((l) => l.drill)).toEqual([
       undefined,
       undefined,
       "f2l",
-      "pll",
+      ...Array(7).fill("pll"),
+      ...Array(9).fill("oll"),
+    ]);
+    expect(CFOP_INTRO.lessons.map((l) => l.drillGroup)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "pll-edges",
+      "pll-corners",
+      "pll-adjacent",
+      "pll-diagonal",
+      "pll-g",
+      "all",
+      "oll-ocll",
+      "oll-tscw",
+      "oll-ccp",
+      "oll-ifish",
+      "oll-knight",
+      "oll-l",
+      "oll-bolt",
+      "oll-dot",
+      "all",
     ]);
     expect(TWO_LOOK_LL.lessons.map((l) => l.drill)).toEqual([
       undefined,

@@ -179,7 +179,13 @@ enum NativeShot {
       {
         let gaps = (1..<show.steps.count).filter { show.steps[$0].at - show.steps[$0 - 1].at >= 400 }
         let want = 10
-        let picks = gaps.isEmpty ? [] : (0..<min(want, gaps.count)).map { gaps[$0 * gaps.count / min(want, gaps.count)] }
+        // `CUBIE_NATIVE_SHOT_HERO_AT=<수 번호>,…`면 그 자리를 찍는다(마지막 층 공식 도중처럼 멈춤이 없는 곳을 견줄 때)
+        let at = (ProcessInfo.processInfo.environment["CUBIE_NATIVE_SHOT_HERO_AT"] ?? "")
+          .split(separator: ",").compactMap { Int($0) }.filter { $0 > 0 && $0 < show.steps.count }
+        let picks =
+          !at.isEmpty
+          ? at
+          : gaps.isEmpty ? [] : (0..<min(want, gaps.count)).map { gaps[$0 * gaps.count / min(want, gaps.count)] }
         var lines = ["\(parts[0]) \(seed)"]
         for (i, k) in picks.enumerated() {
           lines.append("\(k) \(show.steps[k].at)")

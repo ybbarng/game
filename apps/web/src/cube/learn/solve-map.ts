@@ -576,7 +576,19 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "f2l",
     to: "oll",
     title: "OLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 OLL 묶음 강 여덟과 「OLL 57 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-oll-ocll",
+      "cfop-oll-tscw",
+      "cfop-oll-ccp",
+      "cfop-oll-ifish",
+      "cfop-oll-knight",
+      "cfop-oll-l",
+      "cfop-oll-bolt",
+      "cfop-oll-dot",
+      "cfop-oll-recognize",
+    ],
     formulas: ids(OLL_CASES),
   },
   {
@@ -584,7 +596,16 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "oll",
     to: "solved",
     title: "PLL",
-    lessons: ["cfop-full"],
+    // 첫 강은 OLL·PLL 두 줄 모두에, 그 뒤 PLL 묶음 강 다섯과 「PLL 21 한 번에 알아보기」(docs/57 2-1)
+    lessons: [
+      "cfop-full",
+      "cfop-pll-edges",
+      "cfop-pll-corners",
+      "cfop-pll-adjacent",
+      "cfop-pll-diagonal",
+      "cfop-pll-g",
+      "cfop-pll-recognize",
+    ],
     formulas: ids(PLL_CASES),
   },
   // 루
@@ -1314,7 +1335,7 @@ export const MAP_MEASURE: {
     // 공식 하나로 맞추기는 평균 수를 카드·지도에 보이지 않는다(2026-12-01 사용자, docs/56 7절). 기록은 one-alg-path.test.ts
     "two-look": 116,
     cfop: 55,
-    roux: 54,
+    roux: 55,
     zz: 84,
     "222-beginner": 50,
     "222-from333": 57,
@@ -1359,8 +1380,8 @@ export const MAP_MEASURE: {
     roux: {
       "roux-fb": 8,
       "roux-sb": 13,
-      cmll: 18,
-      "lse-eo": 6,
+      cmll: 19,
+      "lse-eo": 7,
       "lse-ulur": 5,
       "lse-ep": 4,
     },

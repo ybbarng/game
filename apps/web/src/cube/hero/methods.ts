@@ -18,11 +18,12 @@ import type { HeroView } from "./present";
  * - `search`(3×3 초보자·프리드리히): 조각 하나·짝 하나를 넣기 전에 보이는 세 면에서 찾아 돌리고, 넣을 곳·찾은
  *   조각·맞춘 조각 강조 사건을 낸다(`present.ts`, `../piece-marks.ts`). 루·ZZ·2×2·큰 큐브는 아직 찾지 않는다.
  * - 초보자 해법은 배우기에서 가르치는 방식(흰 면 위 십자·첫 층, 마지막 층은 노란 십자 → 옆면 맞추기 →
- *   코너 자리 → 코너 방향, `{ taught: true }`)으로 푼다.
+ *   코너 자리 → 코너 방향, `{ taught: true }`)으로 푼다. 2×2 처음 맞추기는 그 강의 경우별 길 그대로
+ *   (`learn/beginner-222-hero.ts`).
  *   컴퓨터 대결은 이 선택지를 쓰지 않는다.
  * - 첫 면 색(`first`, docs/47 0절 2026-11-10 사용자 「초보자용 해법으로 맞출 때는 무조건 흰색을 첫 면, 그 외에는
  *   십자가 맞추기에 가장 효율적인 것」): 초보자 해법은 늘 흰색(`"white"`). 그 밖은 여섯 색으로 모두 풀어 보고
- *   `first`에 적은 단계(십자, 2×2는 첫 층, 루는 첫 블록, ZZ는 EO라인)의 수가 가장 적은 색을 고른다(같으면 흰색
+ *   `first`에 적은 단계(십자, 루는 첫 블록, ZZ는 EO라인)의 수가 가장 적은 색을 고른다(같으면 흰색
  *   먼저, 그다음 색 번호 차례). 4×4 이상 축소법은 축소(흰·노랑 센터부터)가 끝난 뒤 3×3 단계의 첫 면 색이다.
  *   4×4 야우는 첫 두 센터부터 첫 면 색이다(그 색과 맞은편 센터 → 그 색 십자 셋, 고르는 단계는 십자 셋).
  */
@@ -64,6 +65,7 @@ const CROSS_VIEW: HeroView = { up: ["cross"] };
 
 const ai = () => import("@game/cube-ai");
 const yau = () => import("../learn/yau-hero");
+const beginner222 = () => import("../learn/beginner-222-hero");
 
 export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
@@ -78,12 +80,13 @@ export const HERO_METHODS: readonly HeroMethodDef[] = [
   {
     id: "2-algs",
     size: 2,
-    // 첫 층 → 윗면 → 위 층 자리: 2×2 「처음 맞추기」 카드의 단계(윗면·위 층 자리를 공식 하나씩으로)
+    // 첫 층 → 윗면 → 위 층 자리: 2×2 「처음 맞추기」 카드의 단계. 그 강의 경우별 정해진 길 그대로(흰 면 위에서 첫 층,
+    // 윗면 공식 되풀이, 위 층 코너 바꾸기 되풀이, `learn/beginner-222-hero.ts`). 처음 맞추기라 첫 면은 늘 흰색
     label: "처음 맞추기 해법",
-    solve: async (s, first, until) =>
-      (await ai()).solveIntermediate2(s, { first, until }),
-    view: {},
-    first: { cheapest: "first-layer" },
+    solve: async (s, _first, until) =>
+      (await beginner222()).solve222Human(s, until),
+    view: { up: ["first-layer"] },
+    first: WHITE,
   },
   {
     id: "3-beginner",
