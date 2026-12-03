@@ -8,6 +8,7 @@
 //
 // 쓰는 법(apps/web에서): node --experimental-transform-types --import ./scripts/ts-hook.mjs scripts/ll1-slim.mjs
 // 고른 공식을 다시 고르면(ll1-picks.mjs) 이것도 다시 돌린다. 시험 `algs-1lll.test.ts`가 두 자료가 고른 공식·경우 목록과 같은지 본다.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,10 +49,17 @@ for (const o of olls) {
     return `${p.pre}|${p.alg}`;
   });
 }
-fs.writeFileSync(path.join(LEARN, "ll1-ids.json"), `${JSON.stringify(ids)}\n`);
-fs.writeFileSync(
+const files = [
+  path.join(LEARN, "ll1-ids.json"),
   path.join(LEARN, "ll1-algs.json"),
-  `${JSON.stringify(algs)}\n`,
+];
+fs.writeFileSync(files[0], `${JSON.stringify(ids)}\n`);
+fs.writeFileSync(files[1], `${JSON.stringify(algs)}\n`);
+// 저장소의 꼴(biome)로 맞춰 둔다(안 그러면 다시 돌릴 때마다 줄 전체가 바뀐 것처럼 보인다)
+execFileSync(
+  path.join(HERE, "../../../node_modules/.bin/biome"),
+  ["format", "--write", ...files],
+  { stdio: "inherit" },
 );
 console.log(
   `OLL ${olls.length}, 경우 ${olls.reduce((n, o) => n + o.caseIds.length, 0)}`,

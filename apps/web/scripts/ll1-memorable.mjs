@@ -7,7 +7,8 @@
 //   LL1_CACHE=<거리 표 폴더> LL1_WORKERS=2 node --experimental-transform-types --import ./scripts/ts-hook.mjs scripts/ll1-memorable.mjs [경우 id 앞부분…]
 //   - 거리 표는 `ll1-search.mjs`·ZBLL 탐색과 같은 것을 쓴다(LL1_CACHE). 탐색기는 공통 모듈 `ll-search-core.mjs`.
 //   - (경우, 앞 수)마다 찾은 것을 같은 폴더 ll1-memorable.json에 쌓아, 끊겨도 다시 돌리면 이어 간다.
-//   - 일꾼 스레드 수는 LL1_WORKERS(기본 2, 둘을 넘기지 않는다). LL1_BUDGET=<일 하나 마디 예산, 기본 400만>.
+//   - 일꾼 스레드 수는 LL1_WORKERS(기본 2, 둘을 넘기지 않는다). LL1_BUDGET=<일 하나 마디 예산, 기본 400만>(늘리면 전에 예산에서
+//     멈춘 일만 다시 한다), LL1_PREFIXES=wide(앞 수 세 수 전부, 경우 id를 주어 몇 무리에만).
 //
 // 하는 일: 고른 새 공식 가운데 짜임(`zbll-chunks.ts` `hasShape`, 덩어리 범위 ll1)이 없는 무리마다 그 새 공식 경우 하나에서,
 // 앞 수 X(`wrapPrefixes`, 135가지)를 정하고 가운데를 R·U·F·L로 찾아 X의 거꾸로로 닫는 공식 [앞 윗면 돌리기] X 가운데 X′
@@ -33,7 +34,12 @@ const WORKERS = Math.min(2, Number(process.env.LL1_WORKERS ?? 2));
 const SLACK = 4;
 const PER_JOB = 6;
 const BUDGET = Number(process.env.LL1_BUDGET ?? 4e6);
-const PREFIXES = wrapPrefixes("basic").sort((a, b) => a.length - b.length);
+// 두 수 앞 수를 먼저, 그 안에서 F로 시작하는 것을 먼저(R·L로 시작하는 것은 무리 안 거울 경우끼리 서로 옮겨지지만 F는 아니다)
+const FIRST = { F: 0, R: 1, L: 2 };
+const PREFIXES = wrapPrefixes(process.env.LL1_PREFIXES ?? "basic").sort(
+  (a, b) => a.length - b.length || FIRST[a[0][0]] - FIRST[b[0][0]],
+);
+const CHECKPOINT = path.join(CACHE, "ll1-memorable.json");
 
 const C1 = await import("../src/cube/learn/ll1-cases.ts");
 const Ch = await import("../src/cube/learn/zbll-chunks.ts");
@@ -47,10 +53,19 @@ for (const b of C1.LL1_BUNDLES)
   );
 const { cases } = C1.ll1Catalog();
 const only = process.argv.slice(2);
+// 대상: 지금 짜임 없는 새 공식 경우와, 진행 기록에 이미 있는 경우(감싼 꼴 후보로 고른 공식이 바뀐 뒤에도 같은 무리를 이어 찾는다)
+const started = new Set(
+  fs.existsSync(CHECKPOINT)
+    ? Object.keys(JSON.parse(fs.readFileSync(CHECKPOINT, "utf8"))).map(
+        (k) => k.split("|")[0],
+      )
+    : [],
+);
 const targets = cases.filter(
   (c) =>
-    picks[c.id]?.kind === "new" &&
-    !Ch.hasShape(Ch.chunkAlg(picks[c.id].alg, "ll1")) &&
+    (started.has(c.id) ||
+      (picks[c.id]?.kind === "new" &&
+        !Ch.hasShape(Ch.chunkAlg(picks[c.id].alg, "ll1")))) &&
     (only.length === 0 || only.some((p) => c.id.startsWith(p))),
 );
 process.stderr.write(
@@ -84,7 +99,7 @@ const { checkpoint, seconds } = await runWrappedJobs(
   tables,
   WORKERS,
   jobs,
-  path.join(CACHE, "ll1-memorable.json"),
+  CHECKPOINT,
 );
 
 // 경우마다 모아 쓴다(같은 공식은 한 번, 경우 목록 차례)
