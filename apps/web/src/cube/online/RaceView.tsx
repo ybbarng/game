@@ -31,6 +31,8 @@ import type { CubeLook } from "../item-look";
 import { SHAPE_START_LABELS, shapeGoal, shapeProgress } from "../patterns/race";
 import { ShapeFormula } from "../patterns/ShapeFormula";
 import { ShapeGoal } from "../patterns/ShapeGoal";
+import { PictureMarkContext } from "../picture/context";
+import { PICTURE_MARK } from "../picture/current-mark";
 import { methodSplits } from "../progress/methods";
 import { groupSplits, type SplitGroup } from "../progress/splits";
 import { formatMs, type Split } from "../records";
@@ -169,10 +171,15 @@ export function RaceView(props: RaceViewProps) {
   const practice = room.game()
     ? room.game()?.practice
     : room.state?.settings.practice;
-  return practice ? (
-    <PracticeRaceView {...props} />
-  ) : (
-    <CubeRaceView {...props} />
+  if (practice) return <PracticeRaceView {...props} />;
+  // 그림 큐브 판(docs/47 16-66): 내 큐브·상대 작은 큐브·다시 보기가 모두 화살표를 그린다. 판이 열렸으면 그 판의 종류,
+  // 아니면 방 설정의 종류(다시 보기는 판 기록의 종류로 따로 감싼다)
+  const game = room.game();
+  const picture = game ? !!game.picture : room.kind() === "picture";
+  return (
+    <PictureMarkContext.Provider value={picture ? PICTURE_MARK : null}>
+      <CubeRaceView {...props} />
+    </PictureMarkContext.Provider>
   );
 }
 
@@ -626,7 +633,11 @@ function CubeRaceView({
         showCube={showSmall}
         chips={chips}
         progress={p.progress}
-        stageText={st ? stageLabel(n, st, room.game()?.shape) : "-"}
+        stageText={
+          st
+            ? stageLabel(n, st, room.game()?.shape, !!room.game()?.picture)
+            : "-"
+        }
       />
     );
   };
@@ -1031,6 +1042,7 @@ function ResultBox({
         planInWorker,
         stopped,
         round.shape?.id,
+        round.kind === "picture",
       ).then(
         (ok) => {
           if (alive) setBotChecks((c) => ({ ...c, [p.id]: ok }));
@@ -1059,6 +1071,7 @@ function ResultBox({
         round.start,
         round.logs[id] ?? [],
         planInWorker,
+        round.kind === "picture",
       ).then(
         (level) => {
           if (alive && level) setBotLike((c) => ({ ...c, [id]: level }));
@@ -1593,67 +1606,71 @@ function Replay({
       </button>
     );
   return (
-    <section
-      data-cube-replay-view
-      className="flex flex-col gap-2 rounded-xl bg-white/5 p-3"
+    <PictureMarkContext.Provider
+      value={round.kind === "picture" ? PICTURE_MARK : null}
     >
-      <div className="flex items-center gap-3 text-sm">
-        <b>다시 보기</b>
-        <span className="font-mono tabular-nums">
-          {formatMs(Math.min(t, end))}
-        </span>
-        <button
-          type="button"
-          onClick={() => setSpeed((s) => (s === 1 ? 4 : 1))}
-          className="text-xs underline"
-        >
-          {speed}배
-        </button>
-        <button
-          type="button"
-          onClick={() => setT(0)}
-          className="text-xs underline"
-        >
-          처음부터
-        </button>
-        <button
-          type="button"
-          onClick={() => setT(null)}
-          className="ml-auto text-xs underline"
-        >
-          닫기
-        </button>
-      </div>
-      <div className="flex flex-wrap justify-center gap-3">
-        {round.players.map((id) => {
-          const log = round.logs[id] ?? [];
-          const done = log.filter((x) => x.t <= t);
-          // 아이템전의 특별한 수(맞은 섞기·되감기)도 그때 큐브에 들어간 대로
-          let state: PuzzleState = round.start;
-          for (const x of done) {
-            try {
-              state = applyLogText(n, state, x.m);
-            } catch {
-              // 읽지 못하는 수는 건너뛴다(대결 틀이 이미 걸렀다)
+      <section
+        data-cube-replay-view
+        className="flex flex-col gap-2 rounded-xl bg-white/5 p-3"
+      >
+        <div className="flex items-center gap-3 text-sm">
+          <b>다시 보기</b>
+          <span className="font-mono tabular-nums">
+            {formatMs(Math.min(t, end))}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSpeed((s) => (s === 1 ? 4 : 1))}
+            className="text-xs underline"
+          >
+            {speed}배
+          </button>
+          <button
+            type="button"
+            onClick={() => setT(0)}
+            className="text-xs underline"
+          >
+            처음부터
+          </button>
+          <button
+            type="button"
+            onClick={() => setT(null)}
+            className="ml-auto text-xs underline"
+          >
+            닫기
+          </button>
+        </div>
+        <div className="flex flex-wrap justify-center gap-3">
+          {round.players.map((id) => {
+            const log = round.logs[id] ?? [];
+            const done = log.filter((x) => x.t <= t);
+            // 아이템전의 특별한 수(맞은 섞기·되감기)도 그때 큐브에 들어간 대로
+            let state: PuzzleState = round.start;
+            for (const x of done) {
+              try {
+                state = applyLogText(n, state, x.m);
+              } catch {
+                // 읽지 못하는 수는 건너뛴다(대결 틀이 이미 걸렀다)
+              }
             }
-          }
-          return (
-            <figure key={id} className="flex flex-col items-center gap-1">
-              <CubePosterPair
-                n={n}
-                state={state}
-                settings={settings}
-                captions={false}
-                className="w-44"
-              />
-              <figcaption className="text-xs">
-                {room.playerName(id)} · {turnCount(n, done)}수
-              </figcaption>
-            </figure>
-          );
-        })}
-      </div>
-    </section>
+            return (
+              <figure key={id} className="flex flex-col items-center gap-1">
+                <CubePosterPair
+                  n={n}
+                  state={state}
+                  settings={settings}
+                  captions={false}
+                  className="w-44"
+                />
+                <figcaption className="text-xs">
+                  {room.playerName(id)} · {turnCount(n, done)}수
+                </figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      </section>
+    </PictureMarkContext.Provider>
   );
 }
 

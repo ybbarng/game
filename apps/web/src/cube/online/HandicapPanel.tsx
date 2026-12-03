@@ -27,10 +27,12 @@ export function HandicapPanel({ room }: { room: CubeRoom }) {
   const h: Handicap = s.handicap ?? {};
   const humans = state.players.filter((p) => p.bot === undefined);
   // 「평균 대비」는 시간 순위라 5판 평균·체력바와는 함께 쓰지 않는다
-  // 모양 만들기는 시간 순위·완성 하나라 「평균 대비」와 「목표」를 쓰지 않는다
-  const ao5 = s.format === "ao5" || !!s.party || !!s.shape;
+  // 모양 만들기는 시간 순위·완성 하나라 「평균 대비」와 「목표」를 쓰지 않는다. 그림 큐브도 같다(평균은 일반 큐브 기록이고,
+  // 목표 이정표는 센터 방향을 보지 않는다, docs/47 16-66)
+  const picture = room.kind() === "picture";
+  const ao5 = s.format === "ao5" || !!s.party || !!s.shape || picture;
   const avg = h.score === "avg" && !ao5;
-  const noGoal = avg || !!s.shape;
+  const noGoal = avg || !!s.shape || picture;
   const goals = goalChoices(s.n);
   const averages = Object.fromEntries(
     humans.map((p) => [p.id, room.averageOf(p.id)]),

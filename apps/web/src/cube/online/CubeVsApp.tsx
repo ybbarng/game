@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { raceClock } from "@/net/race/race-session";
 import { randomId } from "@/net/transport";
+import { KindPicker } from "../components/KindPicker";
 import { MyMethodPick } from "../components/MethodSelect";
 import { SizePicker } from "../components/SizePicker";
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
@@ -16,9 +17,15 @@ import {
   shapeSupports,
 } from "../patterns/race";
 import { ShapeRulePicker } from "../patterns/ShapeRulePicker";
+import { kindsFor, setCurrentKind, useKindFor } from "../picture/kind";
 import type { VersusRule } from "../practice/versus";
 import { formatMs } from "../records";
-import { planInWorker, scrambleInWorker, warmUpScramble } from "../worker";
+import {
+  pictureScrambleInWorker,
+  planInWorker,
+  scrambleInWorker,
+  warmUpScramble,
+} from "../worker";
 import { BotLevelPicker } from "./BotLevelPicker";
 import {
   DELAY_CHOICES,
@@ -98,6 +105,9 @@ export function CubeVsApp() {
   });
   const party = partyMode !== null && !practiceOn;
   const shapeNow = shapeOn && shapeSupports(n) && !practiceOn;
+  // 종류(docs/47 16-66): 기억한 종류로 열고 여기서 바꾸면 기억도 바꾼다. 그림은 3×3 일반 규칙에서만
+  const kind = useKindFor(n);
+  const picture = kind === "picture" && !party && !shapeNow && !practiceOn;
   // 크기를 바꿔 고른 어려움이 없으면 그 크기의 첫 어려움으로
   useEffect(() => {
     const picks = shapePicks(n);
@@ -124,12 +134,14 @@ export function CubeVsApp() {
       name: "나",
       ...(averages ? { avgs: averages } : {}),
       scrambler: scrambleInWorker,
+      pictureScrambler: pictureScrambleInWorker,
       botPlan: planInWorker,
       // 화면 시험만: 섞기 씨앗을 정해 둔다(`__cubeTestHooks` + `__cubeVsSeed`, vs-seed.ts)
       ...testVsSeed(),
       settings: {
         n: practiceOn ? 3 : n,
         ...(practiceOn ? { practice: practiceRule } : {}),
+        ...(picture ? { kind: "picture" as const } : {}),
         ...(rounds > 1
           ? { format: "points" as const, rounds, scoring }
           : { format: "single" as const }),
@@ -154,8 +166,8 @@ export function CubeVsApp() {
     for (let k = testVsBots() ?? botCount; k > 0; k--) r.addBot(level);
     const handicap: Handicap = {};
     if (delay > 0) handicap.delay = { [r.me]: delay };
-    const average = byAverage && !party && !shapeNow && !practiceOn;
-    if (goal && !average && !shapeNow && !practiceOn)
+    const average = byAverage && !party && !shapeNow && !practiceOn && !picture;
+    if (goal && !average && !shapeNow && !practiceOn && !picture)
       handicap.goal = { [r.me]: goal };
     if (average) handicap.score = "avg";
     if (help && !practiceOn) handicap.help = { [r.me]: help };
@@ -199,6 +211,23 @@ export function CubeVsApp() {
                   sizes={SIZES}
                   value={n}
                   onPick={setCurrentSize}
+                />
+              </div>
+            )}
+            {!practiceOn && kindsFor(n).length > 1 && (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                종류
+                <KindPicker
+                  n={n}
+                  value={picture ? "picture" : "normal"}
+                  onPick={(k) => {
+                    setCurrentKind(k);
+                    // 그림은 일반 규칙에서만: 고르면 파티 모드·모양 만들기를 끈다
+                    if (k === "picture") {
+                      setPartyMode(null);
+                      setShapeOn(false);
+                    }
+                  }}
                 />
               </div>
             )}
@@ -348,7 +377,7 @@ export function CubeVsApp() {
                 </select>
               </label>
               <label
-                className={`flex items-center justify-between ${party || shapeNow || practiceOn ? "hidden" : ""}`}
+                className={`flex items-center justify-between ${party || shapeNow || practiceOn || picture ? "hidden" : ""}`}
               >
                 순위
                 <select
@@ -365,7 +394,8 @@ export function CubeVsApp() {
                   </option>
                 </select>
               </label>
-              {shapeNow || practiceOn ? null : byAverage && !party ? (
+              {shapeNow || practiceOn || picture ? null : byAverage &&
+                !party ? (
                 <p className="text-white/50 text-xs" data-cube-vs-average>
                   내 평균{" "}
                   {myAverage === undefined
