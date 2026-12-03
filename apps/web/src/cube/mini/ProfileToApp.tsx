@@ -40,7 +40,7 @@ export function ProfileToApp({ n, version }: { n: number; version: unknown }) {
       send(null);
       return;
     }
-    void emblemPng(mine.place.tier, PROFILE_EMBLEM_PT).then(send);
+    void emblemPng(mine.place.tier, PROFILE_EMBLEM_PT, n).then(send);
     return () => {
       stale = true;
     };

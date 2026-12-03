@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { emblemCube } from "./emblem3d/cubes";
 import { stillSrc } from "./emblem3d/still";
 import { divisionPips, PALETTE, TierEmblem } from "./TierEmblem";
 import type { Division, TierId } from "./table";
@@ -15,12 +16,15 @@ import type { Division, TierId } from "./table";
  */
 export function EmblemStill({
   tier,
+  n,
   size = 32,
   division = null,
   label,
   className,
 }: {
   tier: TierId;
+  /** 티어를 매긴 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63). 없으면 3×3 */
+  n?: number;
   /** 너비(px). 구간 표시가 있으면 아래로 조금 길다 */
   size?: number;
   /** 있으면 아래에 구간 표시(28px 아래에서는 그리지 않는다, `TierEmblem`과 같다) */
@@ -45,6 +49,7 @@ export function EmblemStill({
     <span
       data-cube-emblem={tier}
       data-cube-emblem-still=""
+      data-cube-emblem-cube={emblemCube(n)}
       {...(pips && division ? { "data-cube-emblem-division": division } : {})}
       {...(label
         ? { role: "img", "aria-label": label }
@@ -54,7 +59,7 @@ export function EmblemStill({
     >
       {/* biome-ignore lint/performance/noImgElement: 정적 내보내기의 작은 그림이라 next/image가 필요 없다 */}
       <img
-        src={stillSrc(tier, size)}
+        src={stillSrc(tier, size, n)}
         alt=""
         width={size}
         height={size}

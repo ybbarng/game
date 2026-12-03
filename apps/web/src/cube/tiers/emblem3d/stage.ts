@@ -18,7 +18,9 @@ import {
   tooSlowToSway,
 } from "./quality";
 import {
+  type BuildOptions,
   buildEmblemScene,
+  type CubeCells,
   type DraftTier,
   type EmblemScene,
   isGem,
@@ -103,6 +105,7 @@ async function webglPainter(
   px: number,
   bloom: boolean,
   pageColor: string,
+  cube: Pick<BuildOptions, "cubeCells"> = {},
 ): Promise<Painter> {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -118,6 +121,7 @@ async function webglPainter(
   const built = buildEmblemScene(THREE, tier, {
     backdrop: true,
     pageColor,
+    ...cube,
   });
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(built.studio, 0.02).texture;
@@ -300,6 +304,7 @@ async function hdrPainter(
   px: number,
   pageColor: string,
   headroom = HDR_HEADROOM,
+  cube: Pick<BuildOptions, "cubeCells"> = {},
 ): Promise<Painter> {
   const W = await import("three/webgpu");
   const ctx = canvas.getContext("webgpu" as "2d") as unknown as GpuCtx | null;
@@ -334,7 +339,11 @@ async function hdrPainter(
   renderer.toneMapping = W.NoToneMapping;
   renderer.setClearColor(new W.Color(pageColor), 1);
   const T = W as unknown as Three;
-  const built = buildEmblemScene(T, tier, { backdrop: true, pageColor });
+  const built = buildEmblemScene(T, tier, {
+    backdrop: true,
+    pageColor,
+    ...cube,
+  });
   // 반사 지도는 SDR 길과 같은 WebGL 굽기를 그대로 받는다(`glEnvironment`). WebGPU에서 데이터 텍스처는 v가 위에서
   // 내려가므로, 아래 줄부터 읽은 WebGL 화소를 뒤집지 않고 올리면 WebGL과 같은 자리를 읽는다
   const px0 = glEnvironment(tier);
@@ -429,6 +438,8 @@ export interface StageOptions {
   force?: DrawPath | null;
   /** 페이지 바탕색(배경판 가장자리가 녹아든다). 기본 `PAGE_COLOR` */
   pageColor?: string | undefined;
+  /** 큐브 한 변의 조각 수(티어를 매긴 큐브 크기, 기본 3, docs/47 16-63) */
+  cubeCells?: CubeCells | undefined;
 }
 
 export class EmblemStage implements ViewTurnTarget {
@@ -531,6 +542,7 @@ export class EmblemStage implements ViewTurnTarget {
     };
     const page = opt.pageColor ?? PAGE_COLOR;
     const gem = isGem(opt.tier);
+    const cube = opt.cubeCells ? { cubeCells: opt.cubeCells } : {};
     let painter: Painter | null = null;
     // 보석은 HDR 화면이면 HDR 길(WebGPU)로: 생김새는 SDR 길과 같고 반짝임만 흰색보다 밝다(docs/47 14-7 「HDR 길」).
     // `?emblem3d=hdr`는 SDR 화면에서도 HDR 길을 켜고(시험·찍기), `?emblem3d=bloom`은 HDR 화면에서도 SDR 길로 둔다
@@ -540,12 +552,19 @@ export class EmblemStage implements ViewTurnTarget {
       (opt.force === "hdr" || (hdrScreen() && (await canHdrCanvas())));
     if (wantHdr) {
       try {
-        painter = await hdrPainter(fresh(), opt.tier, px, page);
+        painter = await hdrPainter(
+          fresh(),
+          opt.tier,
+          px,
+          page,
+          HDR_HEADROOM,
+          cube,
+        );
       } catch {
         painter = null;
       }
     }
-    painter ??= await webglPainter(fresh(), opt.tier, px, gem, page);
+    painter ??= await webglPainter(fresh(), opt.tier, px, gem, page, cube);
     return new EmblemStage(host, painter, opt.size);
   }
 
@@ -866,13 +885,15 @@ export interface FrameJob {
   view?: number;
   /** HDR 길이 반짝임을 키우는 배율(기본 `HDR_HEADROOM`, 1이면 SDR 화면 값만) */
   headroom?: number;
+  /** 큐브 한 변의 조각 수(티어를 매긴 큐브 크기, 기본 3, docs/47 16-63) */
+  cubeCells?: CubeCells;
 }
 
 /** 3D 칸과 같은 그리기(번짐까지)로 그린다. `fn`이 끝나면 버린다 */
 async function withPainter<R>(
   job: Pick<
     FrameJob,
-    "tier" | "size" | "pageColor" | "dpr" | "path" | "headroom"
+    "tier" | "size" | "pageColor" | "dpr" | "path" | "headroom" | "cubeCells"
   >,
   fn: (p: Painter, canvas: HTMLCanvasElement, px: number) => R,
 ): Promise<R> {
@@ -881,10 +902,11 @@ async function withPainter<R>(
   canvas.width = px;
   canvas.height = px;
   const page = job.pageColor ?? PAGE_COLOR;
+  const cube = job.cubeCells ? { cubeCells: job.cubeCells } : {};
   const painter =
     job.path === "hdr" && isGem(job.tier)
-      ? await hdrPainter(canvas, job.tier, px, page, job.headroom)
-      : await webglPainter(canvas, job.tier, px, isGem(job.tier), page);
+      ? await hdrPainter(canvas, job.tier, px, page, job.headroom, cube)
+      : await webglPainter(canvas, job.tier, px, isGem(job.tier), page, cube);
   try {
     return fn(painter, canvas, px);
   } finally {
@@ -966,8 +988,11 @@ export interface ShotJob {
    * (`scripts/render-menubar-icons.mjs`, 큐브 재질 층과 틀 층에서 큐브 자리를 비울 때)
    */
   part?: "core";
-  /** 큐브 한 변의 조각 수(장면 `BuildOptions.cubeCells`). 1이면 칸 없는 한 덩이. Cubie 메뉴 막대 아이콘이 쓴다 */
-  cubeCells?: 1 | 3;
+  /**
+   * 큐브 한 변의 조각 수(장면 `BuildOptions.cubeCells`). 1이면 칸 없는 한 덩이(Cubie 메뉴 막대 아이콘), 2·4~7은 그 크기
+   * 큐브(티어를 매긴 큐브 크기, docs/47 16-63)
+   */
+  cubeCells?: CubeCells;
 }
 
 /** 배율 지도를 찍을 때 톤 매핑 전 밝기를 이만큼 줄여 0~1 안에 담는다(`HDR_KNEE` 끝 8까지) */

@@ -104,9 +104,38 @@ export interface BuildOptions {
   backGlow?: number;
   /**
    * 큐브 한 변의 조각 수. 기본 3. 1이면 조각 하나를 3×3 큐브 크기로 키운 한 덩이
-   * (Cubie 메뉴 막대 아이콘이 쓴다, `scripts/render-menubar-icons.mjs`)
+   * (Cubie 메뉴 막대 아이콘이 쓴다, `scripts/render-menubar-icons.mjs`). 2·4~7은 그 크기 큐브(티어를 매긴 큐브 크기,
+   * docs/47 16-63). 어느 크기든 큐브 바깥 크기는 3×3과 같고, 3×3을 통째로 줄인 꼴이라 틈·베벨도 조각 크기에 비례해
+   * 크기가 클수록 가늘어진다
    */
-  cubeCells?: 1 | 3;
+  cubeCells?: CubeCells;
+}
+
+/** 큐브 한 변의 조각 수(1은 칸 없는 한 덩이) */
+export type CubeCells = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/**
+ * n×n 큐브 조각 놓기(3×3 큐브 바깥 한 변 2 + CUBIE 안에, 3×3을 통째로 줄인 꼴). `pitch`는 조각 간격, `scale`은 CUBIE
+ * 크기 조각에 곱할 배율(틈·베벨도 같은 배율로 가늘어진다). 3이면 간격 1·배율 1
+ */
+export function cellLayout(n: number): { pitch: number; scale: number } {
+  if (n === 3) return { pitch: 1, scale: 1 };
+  const pitch = (2 + CUBIE) / (n - 1 + CUBIE);
+  return { pitch, scale: pitch };
+}
+
+/**
+ * 계단 컷(그랜드마스터) 큐브 조각이 3×3보다 작아질 때 되튄 빛 세기에 곱할 배율(조각 배율의 −`POLY_SMALL_ENV`제곱, 3×3
+ * 이하 크기는 1). 조각을 줄이면 깎은 띠도 같이 가늘어져 흰 쐐기 반사가 덜 잡히고, 6×6·7×7에서 큐브 반짝임이
+ * 마스터 아래로 내려갔다(밝기 사다리 「큐브는 그랜드마스터 ≥ 마스터」, docs/47 16-63)
+ */
+export const POLY_SMALL_ENV = 0.2;
+export function polyCoreEnv(
+  shape: "poly" | undefined,
+  cubeCells: number | undefined,
+): number {
+  if (shape !== "poly" || cubeCells === undefined || cubeCells <= 3) return 1;
+  return cellLayout(cubeCells).scale ** -POLY_SMALL_ENV;
 }
 
 export interface EmblemScene {
@@ -635,6 +664,7 @@ interface GemMat {
   g: GemPhysics;
   shape: GemShape;
   inCube: boolean;
+  see: GemSee;
 }
 
 /** 엠블럼 장면을 짓는다 */
@@ -712,7 +742,12 @@ export function buildEmblemScene(
   };
   const node = hasTsl(T);
   const gems: GemMat[] = [];
-  const gemMat = (g: GemPhysics, shape: GemShape, inCube = false) => {
+  const gemMat = (
+    g: GemPhysics,
+    shape: GemShape,
+    inCube = false,
+    s: GemSee = see,
+  ) => {
     const m = mat(
       node
         ? gemMaterialNode(T, g)
@@ -720,13 +755,13 @@ export function buildEmblemScene(
             T,
             g,
             shape,
-            see,
+            s,
             inCube,
             sl ?? undefined,
             styleId ?? "plain",
           ),
     );
-    gems.push({ mat: m, g, shape, inCube });
+    gems.push({ mat: m, g, shape, inCube, see: s });
     // 깎은 면은 겉 반사도 그 기울기로(WebGL은 셰이더가 법선을 바꾼다)
     const nrm = node
       ? gemNodeNormal(T, g, shape, inCube, sl ?? undefined)
@@ -744,7 +779,10 @@ export function buildEmblemScene(
   );
   /** 큐브 조각(상자 보석, 꿰뚫어 본 빛이 뒤쪽 조각들을 지나며 더 흡수된다) */
   const blockMat = look.gem
-    ? gemMat(look.gem, sl?.shape ?? "box", true)
+    ? gemMat(look.gem, sl?.shape ?? "box", true, {
+        ...see,
+        envGain: see.envGain * polyCoreEnv(sl?.shape, opt.cubeCells),
+      })
     : metalBlock;
   /** 왕관 상자(홀로 놓인 상자 보석) */
   const crownMat = look.gem ? gemMat(look.gem, "box") : metalBlock;
@@ -788,6 +826,28 @@ export function buildEmblemScene(
       : new T.Mesh(keep(stepBox(T, edge, CUBIE_BEVEL * 2)), blockMat);
     if (gem) m.scale.setScalar(edge / CUBIE);
     cube.add(m);
+  } else if (opt.cubeCells !== undefined && opt.cubeCells !== 3) {
+    // 3×3이 아닌 크기: 같은 바깥 크기 안에 n×n×n 조각(3×3을 통째로 줄인 꼴, docs/47 16-63). 보석 빛길은 조각 자기
+    // 좌표에서 셈하므로 CUBIE 크기 조각을 배율로 줄이거나 키운다(한 덩이와 같은 방식, 그랜드마스터 계단 컷 조각도 배율만).
+    // 금속은 속 조각이 틈을 메우는 속 상자 안에 가려 보이지 않으니 겉 조각만 둔다(그리는 횟수를 줄인다). 보석은 비쳐
+    // 보이므로 속 조각까지 둔다
+    const n = opt.cubeCells;
+    const lay = cellLayout(n);
+    const mid = (n - 1) / 2;
+    const shell = (i: number) => i === 0 || i === n - 1;
+    for (let x = 0; x < n; x++)
+      for (let y = 0; y < n; y++)
+        for (let z = 0; z < n; z++) {
+          if (!gem && !shell(x) && !shell(y) && !shell(z)) continue;
+          const m = new T.Mesh(cubieGeo, blockMat);
+          m.position.set(
+            (x - mid) * lay.pitch,
+            (y - mid) * lay.pitch,
+            (z - mid) * lay.pitch,
+          );
+          m.scale.setScalar(lay.scale);
+          cube.add(m);
+        }
   } else
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++)
@@ -1066,7 +1126,7 @@ export function buildEmblemScene(
             env,
             x.g,
             x.shape,
-            see,
+            x.see,
             x.inCube,
             sl ?? undefined,
           );

@@ -126,6 +126,10 @@ export const WATCHED = [
     path: `${WEB}cube/tiers/emblem3d/poster.ts`,
     why: "진열 크기·사다리 칸 그림 장 수(앱 TierShowcase, 흔들기 그림)",
   },
+  {
+    path: `${WEB}cube/tiers/emblem3d/cubes.ts`,
+    why: "엠블럼 큐브 크기·그림 폴더(앱 TierShowcase.emblemDir, docs/47 16-63)",
+  },
   { path: `${WEB}cube/tiers/table.ts`, why: "티어 표 자료(코어 data.rs)" },
   {
     path: `${WEB}cube/tiers/TierEmblem.tsx`,

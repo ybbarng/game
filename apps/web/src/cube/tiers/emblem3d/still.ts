@@ -1,4 +1,5 @@
 import { TIER_IDS, type TierId } from "../table";
+import { cubeDir } from "./cubes";
 
 /**
  * 3D 엠블럼을 정면에서 찍은 정지 그림(docs/47 14-7 「정지 그림」, 고정 규칙 2-1절). 티어표·기록·티어 화면처럼 3D 장면을
@@ -41,7 +42,11 @@ export function stillStep(size: number): StillStep {
   return STILL_STEPS.find((s) => STILL_CSS[s] >= size) ?? "l";
 }
 
-/** 이 티어·칸 크기의 정지 그림 주소 */
-export function stillSrc(tier: TierId, size: number): string {
-  return `${STILL_DIR}/${stillFile({ tier, step: stillStep(size) })}`;
+/** 큐브 크기 `n`의 정지 그림 폴더(3×3은 `STILL_DIR`, 그 밖은 `<n>x<n>/still`, docs/47 16-63) */
+export const stillDir = (n?: number): string =>
+  `/cube/tiers/emblem3d${cubeDir(n)}/still`;
+
+/** 이 티어·칸 크기의 정지 그림 주소(`n`은 티어를 매긴 큐브 크기, 엠블럼 속 큐브 칸 수) */
+export function stillSrc(tier: TierId, size: number, n?: number): string {
+  return `${stillDir(n)}/${stillFile({ tier, step: stillStep(size) })}`;
 }

@@ -210,7 +210,7 @@ final class RecordsRootView: FlippedView {
     let best5 = picture ? nil : book.bestFiveView(n)
     NUI.set(summaryValues[4], RecordsSheet.best5Text(best5), color: .white)
     if !picture, let b = book.band(n) {
-      band.show(b.band, ms: b.ms)
+      band.show(b.band, ms: b.ms, n: n)
       band.isHidden = false
     } else {
       band.isHidden = true
@@ -360,8 +360,8 @@ final class TierBandView: FlippedView {
     let name = NUI.label("")
     var full: CGFloat = 0
     init() { icon.imageScaling = .scaleProportionallyUpOrDown }
-    func show(tier: Int, text: String, strong: Bool) {
-      icon.image = EmblemArt.stillImage(TierInfo.ids[min(max(tier, 0), 9)])
+    func show(tier: Int, n: Int, text: String, strong: Bool) {
+      icon.image = EmblemArt.stillImage(TierInfo.ids[min(max(tier, 0), 9)], n: n)
       if strong {
         NUI.set(name, text, weight: .semibold, color: .white)
       } else {
@@ -428,16 +428,17 @@ final class TierBandView: FlippedView {
     NUI.color(TierLadderView.ring[min(max(tier, 0), 9)], CGFloat(alpha))
   }
 
-  func show(_ band: TierProgress.Band, ms: Double) {
+  /// `n`은 큐브 크기(엠블럼 속 큐브 칸 수, docs/47 16-63)
+  func show(_ band: TierProgress.Band, ms: Double, n: Int) {
     let v = TierProgress.bandView(band, ms: ms)
     self.band = band
     view = v
     NUI.set(value, v.value, weight: .semibold, color: Self.ring(band.tier, 1))
     NUI.set(lowTime, v.lowTime, color: NUI.white(0.6))
     NUI.set(highTime, v.highTime, color: NUI.white(0.6))
-    hereLabel.show(tier: band.tier, text: v.hereName, strong: true)
-    if let d = band.down, let name = v.downName { downLabel.show(tier: d.tier, text: name, strong: false) }
-    if let u = band.up, let name = v.upName { upLabel.show(tier: u.tier, text: name, strong: false) }
+    hereLabel.show(tier: band.tier, n: n, text: v.hereName, strong: true)
+    if let d = band.down, let name = v.downName { downLabel.show(tier: d.tier, n: n, text: name, strong: false) }
+    if let u = band.up, let name = v.upName { upLabel.show(tier: u.tier, n: n, text: name, strong: false) }
     downLabel.hide(band.down == nil)
     upLabel.hide(band.up == nil)
     setAccessibilityLabel(v.label)
@@ -558,7 +559,7 @@ final class TierCell: FlippedView {
     self.on = on
     fill = on ? NUI.white(0.15) : NUI.white(0.05)
     if let tier {
-      emblem.image = EmblemArt.stillImage(tier.id)
+      emblem.image = EmblemArt.stillImage(tier.id, n: size)
       emblem.isHidden = false
       ring = false
       topText = RecordsSheet.tierCellTop(size: size, ms: tier.ao5)

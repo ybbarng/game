@@ -51,11 +51,10 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns Resources/MenuIcon*.png "$APP/Contents/Resources/"
 # 메뉴 막대 티어 아이콘 층(scripts/make-menu-tier-icons.swift, docs/52 5-26)
 cp -R Resources/MenuTier "$APP/Contents/Resources/"
-# 티어 엠블럼(네이티브 화면). 사이트 3D 엠블럼을 정면에서 찍은 정지 그림, apps/web/scripts/render-emblem-posters.mjs가 만든다
+# 티어 엠블럼(네이티브 화면): 정지 그림·흔들기 그림·사다리 칸 띠·HDR 배율 지도, AVIF. 사이트 3D 엠블럼을 찍어
+# apps/web/scripts/render-emblem-posters.mjs(ONLY=cubie)가 만든다. 3×3이 아닌 크기는 큐브 네모만 두고 앱이 3×3 그림 위에 얹는다
+# (Emblems/patches.json, docs/47 16-63 「앱 용량」)
 cp -R Resources/Emblems "$APP/Contents/Resources/"
-# 티어표 진열 사다리 칸 그림은 사이트 진열 칸 그림을 그대로 쓴다(17각 띠, 같은 render-emblem-posters.mjs가 만든다, docs/52 5-11)
-mkdir -p "$APP/Contents/Resources/Emblems/ladder"
-cp ../web/public/cube/tiers/emblem3d/sprite/*.webp "$APP/Contents/Resources/Emblems/ladder/"
 plutil -insert CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -insert CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 

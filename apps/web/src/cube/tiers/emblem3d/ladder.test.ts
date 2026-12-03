@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { EMBLEM_CUBES } from "./cubes";
 import {
   condKey,
   type LadderMeasure,
@@ -14,6 +15,24 @@ import measured from "./ladder-measure.json";
 import { lightness, lookParts, lookStat } from "./lookStats";
 
 const m = measured as unknown as LadderMeasure;
+
+declare global {
+  interface ImportMeta {
+    glob<T>(
+      pattern: string | string[],
+      options: { import: "default"; eager: true },
+    ): Record<string, T>;
+  }
+}
+/** 큐브 크기마다 잰 사다리(3×3은 `ladder-measure.json`, 그 밖은 `ladder-measure-<n>.json`, docs/47 16-63) */
+const BY_CUBE: Record<number, LadderMeasure> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<LadderMeasure>("./ladder-measure*.json", {
+      import: "default",
+      eager: true,
+    }),
+  ).map(([file, v]) => [Number(/-(\d)\.json$/.exec(file)?.[1] ?? 3), v]),
+);
 
 describe("밝기·반짝임 재기(lookStats)", () => {
   it("L*는 검정 0, 흰색 100, 가운데 회색(sRGB 119) 약 50", () => {
@@ -76,6 +95,20 @@ describe("밝기 사다리(docs/47 14-7, 고정 규칙 2-1절): 남긴 측정값
     ).toBeGreaterThan(0);
     expect(ladderViolations(swap("silver", "gold")).length).toBeGreaterThan(0);
     expect(ladderViolations(swap("iron", "bronze")).length).toBeGreaterThan(0);
+  });
+
+  it("큐브 크기 여섯(2×2~7×7) 모두 지금 값 표로 쟀고 사다리를 지킨다", () => {
+    expect(
+      Object.keys(BY_CUBE)
+        .map(Number)
+        .sort((a, b) => a - b),
+    ).toEqual([...EMBLEM_CUBES]);
+    for (const n of EMBLEM_CUBES) {
+      const c = BY_CUBE[n] as LadderMeasure;
+      expect(c.print, `${n}×${n}`).toBe(lookPrint());
+      expect(ladderViolations(c), `${n}×${n}`).toEqual([]);
+      expect(Object.keys(c.tiers)).toEqual([...MEASURE_TIERS]);
+    }
   });
 
   it("규칙이 실제로 잡는다: 그랜드마스터와 마스터를 바꿔 넣으면 어긴다", () => {

@@ -1,4 +1,5 @@
 import { TIER_IDS, type TierId } from "../table";
+import { cubeDir } from "./cubes";
 
 /**
  * 3D 엠블럼의 미리 찍은 그림(docs/47 14-7, 고정 규칙 2-1절). 3D가 뜨기 전·못 뜰 때 보이는 그림을 3D 장면에서 미리 찍어
@@ -37,21 +38,29 @@ export const SPRITE_FRONT = (SPRITE_FRAMES - 1) / 2;
 
 export const POSTER_DIR = "/cube/tiers/emblem3d";
 export const SPRITE_DIR = `${POSTER_DIR}/sprite`;
+/** 큐브 크기 `n`의 대기 그림 폴더(3×3은 `POSTER_DIR`, 그 밖은 `<n>x<n>/`, docs/47 16-63) */
+export const posterDir = (n?: number): string => `${POSTER_DIR}${cubeDir(n)}`;
+/** 큐브 크기 `n`의 진열 칸 그림 폴더 */
+export const spriteDir = (n?: number): string => `${posterDir(n)}/sprite`;
 
 /** 찍어 둘 대기 그림: 열 티어, 어두운 바탕 */
 export const POSTERS: readonly TierId[] = TIER_IDS;
 export const posterFile = (tier: TierId): string => `${tier}-dark.webp`;
 export const spriteFile = (tier: TierId): string => `${tier}.webp`;
 
-/** 내 티어 3D 칸의 대기 그림 주소. 찍지 않은 크기·바탕이면 null(그때는 작은 로딩 표시) */
+/**
+ * 내 티어 3D 칸의 대기 그림 주소(`n`은 티어를 매긴 큐브 크기, 엠블럼 속 큐브 칸 수). 찍지 않은 칸 크기·바탕이면
+ * null(그때는 작은 로딩 표시)
+ */
 export function posterSrc(
   tier: TierId,
   size: number,
   pageColor: string | undefined,
+  n?: number,
 ): string | null {
   if (size !== HERO_SIZE) return null;
   if ((pageColor ?? POSTER_PAGE).toLowerCase() !== POSTER_PAGE) return null;
-  return POSTERS.includes(tier) ? `${POSTER_DIR}/${posterFile(tier)}` : null;
+  return POSTERS.includes(tier) ? `${posterDir(n)}/${posterFile(tier)}` : null;
 }
 
 /**
@@ -73,13 +82,14 @@ export function posterHdrSrc(
   tier: TierId,
   size: number,
   pageColor: string | undefined,
+  n?: number,
 ): string | null {
-  if (!posterSrc(tier, size, pageColor)) return null;
+  if (!posterSrc(tier, size, pageColor, n)) return null;
   return HDR_POSTERS.includes(tier)
-    ? `${POSTER_DIR}/${posterHdrFile(tier)}`
+    ? `${posterDir(n)}/${posterHdrFile(tier)}`
     : null;
 }
 
-/** 진열 칸 그림 주소 */
-export const spriteSrc = (tier: TierId): string =>
-  `${SPRITE_DIR}/${spriteFile(tier)}`;
+/** 진열 칸 그림 주소(`n`은 큐브 크기) */
+export const spriteSrc = (tier: TierId, n?: number): string =>
+  `${spriteDir(n)}/${spriteFile(tier)}`;

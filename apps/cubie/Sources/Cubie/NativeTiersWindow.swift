@@ -155,7 +155,7 @@ final class TiersPageView: NSView {
     state = st
     sizeButtons.select(table.n)
     showHero(st, table: table)
-    ladder.show(st)
+    ladder.show(st, n: table.n)
     NUI.set(sizeTitle, "\(table.n)×\(table.n)", size: 16, weight: .semibold, color: .white)
     note.attributedStringValue = NUI.attributed(
       TierSheet.tableNote(n: table.n, people: table.people), size: 12, color: NUI.white(0.5), lineHeight: 16)
@@ -193,7 +193,7 @@ final class TiersPageView: NSView {
   /// 위쪽 큰 칸(사이트 `TierHero`)
   private func showHero(_ st: TierShowcase.State, table: TierSheet.Table) {
     let label = TierSheet.labels[st.hero]
-    hero.show(tier: st.hero, locked: st.locked, label: "\(label) 엠블럼")
+    hero.show(tier: st.hero, n: table.n, locked: st.locked, label: "\(label) 엠블럼")
     pips.isHidden = st.pips == nil
     pips.tier = st.hero
     pips.count = st.pips ?? 0
@@ -225,7 +225,7 @@ final class TiersPageView: NSView {
     nextBox.isHidden = st.next == nil
     if let next = st.next {
       nextBox.show(
-        emblem: TierInfo.ids[next.tier],
+        emblem: TierInfo.ids[next.tier], n: table.n,
         line1: join([
           text(TierSheet.labels[next.tier], 14, .semibold, tone(next.tier)),
           text(TierShowcase.subjectJosa(TierSheet.labels[next.tier]) + TierShowcase.gapMiddle, 14),
@@ -237,7 +237,7 @@ final class TiersPageView: NSView {
     pickedBox.isHidden = !(st.picked != nil && mine != nil)
     if let mine, st.picked != nil {
       pickedBox.show(
-        emblem: mine.id,
+        emblem: mine.id, n: table.n,
         line1: join([
           text(mine.name, 14, .semibold, tone(mine.tier)), text(" ", 14),
           text(MiniBook.formatMs(mine.ao5), 14, .semibold, .white, mono: true),
@@ -398,8 +398,8 @@ final class InfoBox: FlippedView {
     return (h1, h2, h1 + h2)
   }
 
-  func show(emblem id: String, line1 a: NSAttributedString, line2 b: NSAttributedString?) {
-    emblem.image = EmblemArt.stillImage(id, big: true)
+  func show(emblem id: String, n: Int, line1 a: NSAttributedString, line2 b: NSAttributedString?) {
+    emblem.image = EmblemArt.stillImage(id, n: n, big: true)
     line1.attributedStringValue = Self.wrapping(a)
     line2.attributedStringValue = Self.wrapping(b ?? NSAttributedString())
     line2.isHidden = b == nil
@@ -487,7 +487,7 @@ final class TierGridView: FlippedView {
       add(bg, NSRect(x: 0, y: y, width: w, height: Self.rowH))
       let emb = NSImageView()
       emb.imageScaling = .scaleProportionallyUpOrDown
-      emb.image = EmblemArt.stillImage(TierInfo.ids[row.tier])
+      emb.image = EmblemArt.stillImage(TierInfo.ids[row.tier], n: table.n)
       add(emb, NSRect(x: 8, y: y + (Self.rowH - 28) / 2, width: 28, height: 28))
       let name = NUI.label(TierSheet.labels[row.tier], size: 14, weight: .semibold, color: NUI.color(NUI.tierTone[row.tier]))
       add(name, NSRect(x: 42, y: y + (Self.rowH - 20) / 2, width: tierW - 44, height: 20))

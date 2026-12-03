@@ -12,14 +12,26 @@ public enum TierShowcase {
   /// 위쪽 큰 칸 한 변(pt, 사이트 `HERO_SIZE`)과 사다리 칸(사이트 `LADDER_SIZE`)
   public static let heroSize: Double = 280
   public static let ladderSize: Double = 112
-  /// 큰 칸 흔들기 그림 장 수(`CUBIE_SWAY_FRAMES`, 파일 `Emblems/sway/<티어>/NN.webp`)
+  /// 큰 칸 흔들기 그림 장 수(`CUBIE_SWAY_FRAMES`, 파일 `Emblems/sway/<티어>/NN.avif`)
   public static let heroFrames = 21
-  /// 메뉴 프로필 칸 흔들기 그림 장 수(`CUBIE_MENU_FRAMES`, 가로로 이어 붙인 `Emblems/sway/<티어>-menu.webp`)
+  /// 메뉴 프로필 칸 흔들기 그림 장 수(`CUBIE_MENU_FRAMES`, 가로로 이어 붙인 `Emblems/sway/<티어>-menu.avif`)
   public static let menuFrames = 13
-  /// 사다리 칸 그림(사이트 진열 칸 그림 `sprite/<티어>.webp`를 그대로 묶는다, `SPRITE_FRAMES`)
+  /// 사다리 칸 그림(사이트 진열 칸 그림 `sprite/<티어>.webp`와 같은 장을 AVIF 띠로 묶는다 `Emblems/ladder/<티어>.avif`,
+  /// `SPRITE_FRAMES`)
   public static let ladderFrames = 17
   /// 그림이 덮는 좌우 폭(라디안, 사이트 `SPRITE_AMP`·`SWAY_AMP`)
   public static let amp = 0.5
+
+  /// 엠블럼을 찍어 둔 큐브 크기(사이트 `emblem3d/cubes.ts` `EMBLEM_CUBES`). 티어는 크기마다 매기므로 엠블럼 속 큐브도 그 크기
+  /// 칸 수로 찍었다(docs/47 16-63)
+  public static let emblemCubes = [2, 3, 4, 5, 6, 7]
+
+  /// 큐브 크기 `n`의 엠블럼 그림 폴더(`Emblems` 아래, 사이트 `cubeDir`와 같다): 3×3은 `Emblems` 그대로, 그 밖은
+  /// `Emblems/<n>x<n>`. 찍어 두지 않은 크기는 3×3
+  public static func emblemDir(_ n: Int) -> String {
+    let c = emblemCubes.contains(n) ? n : 3
+    return c == 3 ? "Emblems" : "Emblems/\(c)x\(c)"
+  }
 
   // MARK: 흔들기(사이트 `emblem3d/spin.ts` `swayFrom`·`swayStep`·`swayYaw`와 같은 셈)
 
