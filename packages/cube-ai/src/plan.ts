@@ -165,6 +165,7 @@ const ALG_STAGES: ReadonlySet<StageName> = new Set<StageName>([
   "solve",
   "three",
   "shape",
+  "center-orient",
 ]);
 
 /** 가운데·모서리 짝 단계는 흩어진 조각을 찾느라 단계 앞 멈춤이 더 길다(배수) */
@@ -180,6 +181,8 @@ export const STAGE_PAUSE_FACTOR: Readonly<Partial<Record<StageName, number>>> =
     "yau-last-cross": 1.5,
     // 모양 공식: 목표 그림을 보고 어느 공식인지 떠올린다
     shape: 2,
+    // 그림 큐브 센터 방향: 센터 여섯이 얼마나 돌았는지 둘러보고 공식을 떠올린다
+    "center-orient": 2,
   };
 
 /**
@@ -303,6 +306,40 @@ export interface BotPlanOptions {
    * 공식을 한다. 계획은 목표와 같은 모양(`shapeMatcher`, 통째로 돌린 방향·쥐는 법 무시)이 처음 되는 수에서 끝난다
    */
   shape?: string;
+  /**
+   * 그림 큐브(3×3, docs/55): 조각이 다 맞은 상태에서 센터 방향을 맞추는 공식(이미 맞으면 빈 글). 있으면 해법 끝에 「센터 방향」
+   * 단계를 붙이고(`withCenterFix`), 계획은 센터 방향까지 맞은 수에서 끝난다. 3×3만, 모양 만들기와는 함께 쓰지 않는다
+   */
+  centerFix?: (piecesSolved: PuzzleState) => string;
+}
+
+/**
+ * 해법 끝에 그림 큐브 「센터 방향」 단계(`center-orient`)를 붙인다. 해법의 수를 다 둔 상태에서 `fix`가 낸 공식을 잇는다.
+ * 조각이 다 맞지 않아 `fix`가 던지면 그대로 던진다(`solveOrFallback`이 2단계 해법으로 대신한다)
+ */
+export function withCenterFix(
+  solve: NonNullable<BotPlanOptions["solve"]>,
+  fix: (piecesSolved: PuzzleState) => string,
+): NonNullable<BotPlanOptions["solve"]> {
+  return (method, size, state) => {
+    const base = solve(method, size, state);
+    const after = applyMoves(
+      size,
+      state,
+      parseMoves(size, base.moves.join(" ")),
+    );
+    const alg = fix(after);
+    const extra = alg ? alg.split(" ") : [];
+    const start = base.moves.length;
+    return {
+      moves: [...base.moves, ...extra],
+      stages: [
+        ...base.stages,
+        { name: "center-orient", start, end: start + extra.length },
+      ],
+      looks: base.looks,
+    };
+  };
 }
 
 /** 작은 결정적 난수(mulberry32), 0 이상 1 미만 */
@@ -412,6 +449,12 @@ export function botPlan(
     return legacyPlan(read.level, size, startState, seed, opts);
   }
   const { level, scale, method } = resolveSkill(read, size);
+  const centerFix = opts.centerFix;
+  if (centerFix !== undefined) {
+    if (opts.shape !== undefined)
+      throw new RangeError("모양 만들기는 그림 큐브와 함께 쓰지 않는다");
+    if (size !== 3) throw new RangeError("그림 큐브는 3×3만");
+  }
   if (opts.shape !== undefined)
     return shapePlan(
       level,
@@ -423,17 +466,19 @@ export function botPlan(
       opts.shape,
       opts,
     );
+  const base = opts.solve ?? solveHuman;
   const { solve, fallback } = solveOrFallback(
     method,
     size,
     startState,
-    opts.solve ?? solveHuman,
+    centerFix ? withCenterFix(base, centerFix) : base,
   );
   const speed = botSpeed(level, size, opts.scale ?? scale);
+  const done = centerFix
+    ? (s: PuzzleState) => isSolved(size, s, { orientCenters: true })
+    : (s: PuzzleState) => isSolved(size, s);
   return {
-    ...timeSolve(solve, size, startState, seed, speed, opts.inspectionMs, (s) =>
-      isSolved(size, s),
-    ),
+    ...timeSolve(solve, size, startState, seed, speed, opts.inspectionMs, done),
     ...(fallback ? { fallback: true as const } : {}),
   };
 }
@@ -632,19 +677,28 @@ function legacyPlan(
   seed: number,
   opts: BotPlanOptions,
 ): BotPlan {
-  // 옛 단계 이름은 해법 이름과 같다
+  // 옛 단계 이름은 해법 이름과 같다. 그림 큐브(`centerFix`)는 대결 컴퓨터로는 쓰지 않고(`botVerifiable`), 사람 풀이가
+  // 2단계 해법 + 센터 공식과 같은지 견줄 때만 쓴다(웹 `sameAsBotSolve`)
+  const base = opts.solve ?? solveHuman;
   const { solve, fallback } = solveOrFallback(
     level,
     size,
     startState,
-    opts.solve ?? solveHuman,
+    opts.centerFix ? withCenterFix(base, opts.centerFix) : base,
   );
   const speed = (size >= 4 ? LEGACY_BIG_BOT_SPEEDS : LEGACY_BOT_SPEEDS)[level];
   const next = rng(seed);
   const wobble = (base: number) => base * (1 + speed.jitter * (2 * next() - 1));
   const step = 1000 / speed.tps;
   const looks = new Set(solve.looks);
-  const length = solvedLength(size, startState, solve.moves);
+  const length = solvedLength(
+    size,
+    startState,
+    solve.moves,
+    opts.centerFix
+      ? (s) => isSolved(size, s, { orientCenters: true })
+      : undefined,
+  );
   let t = opts.inspectionMs ?? 0;
   const moves: BotMove[] = [];
   const stages: SolveStage[] = [];

@@ -3,10 +3,19 @@
 // 공정성: 새로 보내는 정보가 없다. 각 기기가 이미 받은 수 기록(`RaceSession.moveLog`: 수 글과 둔 시각)을 시작 상태에
 // 다시 적용하며 혼자 맞추기와 같은 판정(`milestonesOf`)으로 이정표를 처음 지난 시각을 찾는다. 시각은 대결 시계(풀림 기준
 // ms, 그 사람이 수에 단 시각)라 같은 기록을 받은 기기는 모두 같은 칩·시각을 낸다.
-import { isRotation, milestonesOf, parseMoves } from "@game/cube-engine";
+import {
+  isRotation,
+  isSolved,
+  milestonesOf,
+  parseMoves,
+} from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
-import { MILESTONE_RANK, type SplitGroup } from "../progress/splits";
+import {
+  CENTER_SPLIT,
+  MILESTONE_RANK,
+  type SplitGroup,
+} from "../progress/splits";
 import type { Split } from "../records";
 import { applyLogText, isItemText } from "./items";
 
@@ -32,6 +41,8 @@ export class StageTracker {
   constructor(
     readonly n: number,
     private readonly start: PuzzleState,
+    /** 그림 큐브 판: 센터 방향까지 맞은 순간을 「센터 방향」 구간(`CENTER_SPLIT`)으로 더한다(docs/47 16-67) */
+    private readonly picture = false,
   ) {}
 
   /** 그 사람의 수 기록까지 반영한 구간 기록(지난 차례대로) */
@@ -60,6 +71,12 @@ export class StageTracker {
       for (const mid of milestonesOf(this.n, p.state))
         if (!p.splits.some((s) => s.id === mid))
           p.splits.push({ id: mid, ms: entry.t });
+      if (
+        this.picture &&
+        !p.splits.some((s) => s.id === CENTER_SPLIT) &&
+        isSolved(this.n, p.state, { orientCenters: true })
+      )
+        p.splits.push({ id: CENTER_SPLIT, ms: entry.t });
     }
     return p.splits;
   }
@@ -70,8 +87,9 @@ export function splitsFromLog(
   n: number,
   start: PuzzleState,
   log: readonly LoggedMove[],
+  picture = false,
 ): Split[] {
-  return [...new StageTracker(n, start).update("x", log)];
+  return [...new StageTracker(n, start, picture).update("x", log)];
 }
 
 export interface StageEntry {
@@ -139,23 +157,34 @@ export function pickToasts(
 }
 
 /**
- * 결과 상자의 구간 기록 열: 사람들 칩(묶음)의 대표 단계를 모아 진행 차례로. 다 맞춘 순간(윗층)은 시간 칸이 있으니 뺀다
+ * 결과 상자의 구간 기록 열: 사람들 칩(묶음)의 대표 단계를 모아 진행 차례로. 다 맞춘 순간(윗층)은 시간 칸이 있으니 뺀다.
+ * 그림 큐브 판은 윗층이 끝이 아니라 윗층과 마지막 「센터 방향」 칸을 둔다(마지막 단계를 마친 시각이 보이게, docs/47 16-67)
  */
 export function splitColumns(
   groupsOf: readonly (readonly SplitGroup[])[],
+  picture = false,
 ): string[] {
   const ids = new Set<string>();
   for (const groups of groupsOf)
-    for (const g of groups) if (g.main !== "ll") ids.add(g.main);
+    for (const g of groups) if (picture || g.main !== "ll") ids.add(g.main);
   return [...ids].sort(
     (a, b) => (MILESTONE_RANK[a] ?? 0) - (MILESTONE_RANK[b] ?? 0),
   );
 }
 
-/** 칸 하나: 그 단계를 처음 지난 시각. 지나지 않았거나 다 맞춘 순간에 함께 지났으면 null */
-export function splitCell(splits: readonly Split[], id: string): number | null {
+/**
+ * 칸 하나: 그 단계를 처음 지난 시각. 지나지 않았거나 다 맞춘 순간에 함께 지났으면 null.
+ * 그림 큐브 판은 다 맞춘 순간이 「센터 방향」이고, 그 칸 자신은 시각을 보인다
+ */
+export function splitCell(
+  splits: readonly Split[],
+  id: string,
+  picture = false,
+): number | null {
   const at = splits.find((s) => s.id === id)?.ms;
   if (at === undefined) return null;
-  const done = splits.find((s) => s.id === "ll")?.ms;
+  const doneId = picture ? CENTER_SPLIT : "ll";
+  if (picture && id === doneId) return at;
+  const done = splits.find((s) => s.id === doneId)?.ms;
   return done !== undefined && at === done ? null : at;
 }

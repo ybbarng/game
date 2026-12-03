@@ -13,10 +13,12 @@ public struct Profile: Equatable, Sendable {
   public var emblem: Data?
   /// 엠블럼 티어 id(「gold」). 있으면 메뉴가 열린 동안 앱에 묶은 흔들기 그림으로 천천히 흔든다(네이티브 화면, docs/52 5-11)
   public var emblemTier: String?
+  /// 엠블럼 속 큐브 칸 수(티어를 매긴 큐브 크기, docs/47 16-63). 흔들기 그림도 이 크기 것을 쓴다
+  public var emblemCube: Int
 
   public init(
     name: String, photo: Data? = nil, signedIn: Bool = false, tierText: String? = nil, emblem: Data? = nil,
-    emblemTier: String? = nil
+    emblemTier: String? = nil, emblemCube: Int = 3
   ) {
     self.name = name
     self.photo = photo
@@ -24,6 +26,7 @@ public struct Profile: Equatable, Sendable {
     self.tierText = tierText
     self.emblem = emblem
     self.emblemTier = emblemTier
+    self.emblemCube = emblemCube
   }
 
   /// 프로필을 읽기 전(큐브 창이 뜨기 전)

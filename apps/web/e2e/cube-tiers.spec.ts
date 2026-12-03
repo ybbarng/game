@@ -250,6 +250,23 @@ test("큐브 메뉴에서 티어표로 가고, 기록이 없으면 표만 보인
   await expect(page.locator("[data-cube-tier-row='iron']")).toContainText(
     "다 맞춤",
   );
+  // 엠블럼 속 큐브도 7×7(docs/47 16-63): 표 줄·위쪽 큰 칸·사다리 칸 모두 7×7 그림
+  await expect(
+    page.locator("[data-cube-tier-row] [data-cube-emblem-cube='7']"),
+  ).toHaveCount(10);
+  await expect(
+    page.locator("[data-cube-tier-row] img").first(),
+  ).toHaveAttribute("src", /\/emblem3d\/7x7\/still\//);
+  await expect(page.locator("[data-emblem3d]")).toHaveAttribute(
+    "data-emblem3d-cube",
+    "7",
+  );
+  await expect(
+    page.locator('[data-cube-ladder-sprite="iron"]'),
+  ).toHaveAttribute("style", /\/emblem3d\/7x7\/sprite\/iron\.webp/);
+  await stillsLoaded(page.locator("[data-cube-tier-row]"), 10);
+  await spritesLoaded(page);
+  await shot(page, "tiers-empty-7", info.project.name);
   await noSideScroll(page);
 });
 

@@ -294,6 +294,8 @@ export function planInWorker(
   seed: number,
   /** 모양 만들기: 목표 모양 공식 */
   shape?: string,
+  /** 그림 큐브: 센터 방향까지 맞추는 계획 */
+  picture?: boolean,
 ): Promise<BotPlan> {
   return request({
     kind: "plan",
@@ -303,6 +305,7 @@ export function planInWorker(
     twist: Array.from(state.twist),
     seed,
     ...(shape === undefined ? {} : { shape }),
+    ...(picture ? { picture: true as const } : {}),
   }) as Promise<BotPlan>;
 }
 

@@ -1,7 +1,7 @@
 import AppKit
 import CubieCore
 
-/// 메뉴 프로필 칸 엠블럼 흔들기(docs/52 5-11, 티어표 진열과 같은 9초 왕복): 앱에 묶은 13각 띠(`Emblems/sway/<티어>-menu.webp`)
+/// 메뉴 프로필 칸 엠블럼 흔들기(docs/52 5-11, 티어표 진열과 같은 9초 왕복): 앱에 묶은 13각 띠(`Emblems/sway/<티어>-menu.avif`)
 /// 에서 이웃한 두 장을 두 층에 겹쳐 둔다(`MenuEmblemView`, 칸을 다시 그리지 않고 층 그림과 투명도만 바꾼다). 메뉴가 열린
 /// 동안만 흔들고, 닫히면(창에서 떨어지면) 멈춘다. 동작 줄이기면 정면 그림 그대로다. HDR 화면의 보석 티어는 반짝임을 흰색보다
 /// 밝게(docs/52 5-16). `ProfileMenuView`는 이 파일을 모르고 `ProfileEmblemSway` 약속만 본다(README 그림은 흔들기 없이 그
@@ -24,9 +24,9 @@ final class MenuEmblemSway: ProfileEmblemSway {
 
   /// 그 티어의 띠가 앱에 있으면 흔들기, 없으면(티어 없음) nil
   static func make(_ profile: Profile) -> MenuEmblemSway? {
-    guard let id = profile.emblemTier, let strip = EmblemArt.menuStrip(id).flatMap(EmblemArt.decode) else { return nil }
-    return MenuEmblemSway(
-      tier: id, emblem: MenuEmblemView(strip: strip, gain: EmblemArt.hdrMenuGain(id).flatMap(EmblemArt.decode)))
+    let n = profile.emblemCube
+    guard let id = profile.emblemTier, let strip = EmblemArt.menuImage(id, n: n) else { return nil }
+    return MenuEmblemSway(tier: id, emblem: MenuEmblemView(strip: strip, gain: EmblemArt.hdrMenuImage(id, n: n)))
   }
 
   private init(tier: String, emblem: MenuEmblemView) {

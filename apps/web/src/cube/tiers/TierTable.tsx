@@ -146,7 +146,7 @@ export function TierLink({
         className,
       )}
     >
-      <EmblemStill tier={mine.place.tier} size={emblemSize} />
+      <EmblemStill tier={mine.place.tier} n={mine.n} size={emblemSize} />
       {tierName(mine.place)}
     </a>
   );
@@ -204,7 +204,7 @@ export function TierTable({ n, mine }: { n: number; mine?: MyTier | null }) {
                 )}
               >
                 <span className="flex items-center gap-1.5">
-                  <EmblemStill tier={row.tier} size={28} />
+                  <EmblemStill tier={row.tier} n={n} size={28} />
                   <span className="min-w-0">
                     <span
                       className={cn("block break-keep", TIER_TONE[row.tier])}

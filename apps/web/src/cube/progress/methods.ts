@@ -9,6 +9,7 @@ import type { MilestoneId } from "@game/cube-engine";
 
 import type { SolveRecord, Split } from "../records";
 import { bestSegments } from "./gold";
+import { CENTER_SPLIT } from "./splits";
 
 export type SolveMethod =
   | "auto"
@@ -102,7 +103,10 @@ export function methodSplits(
 ): Split[] {
   const path = methodPath(n, method);
   if (!path || n === 2) return [...splits];
-  return splits.filter((s) => path.includes(s.id as MilestoneId));
+  // 그림 큐브 「센터 방향」은 어느 해법이든 마지막에 지난다
+  return splits.filter(
+    (s) => s.id === CENTER_SPLIT || path.includes(s.id as MilestoneId),
+  );
 }
 
 /** 해법의 단계만 남긴 옛 기록들의 구간 최고(구간 골드가 견줄 값) */

@@ -28,6 +28,8 @@ export type CubeJob =
       seed: number;
       /** 모양 만들기: 목표 모양 공식 */
       shape?: string;
+      /** 그림 큐브: 끝에 「센터 방향」 단계를 붙이고 센터까지 맞춘다(docs/47 16-67) */
+      picture?: true;
     }
   | {
       /** 첫 화면 연출의 사람 흉내 해법(`hero/methods.ts` 표의 id) */
@@ -93,12 +95,18 @@ export type CubeJobReply =
 export async function runCubeJob(job: CubeJob): Promise<CubeJobAnswer> {
   if (job.kind === "plan") {
     const { botPlan } = await import("@game/cube-ai");
+    const centerFix = job.picture
+      ? (await import("../picture/computer")).centerFixAlgorithm
+      : undefined;
     return botPlan(
       job.level,
       job.size,
       { perm: Uint16Array.from(job.perm), twist: Uint8Array.from(job.twist) },
       job.seed,
-      job.shape === undefined ? {} : { shape: job.shape },
+      {
+        ...(job.shape === undefined ? {} : { shape: job.shape }),
+        ...(centerFix ? { centerFix } : {}),
+      },
     );
   }
   if (job.kind === "hero") {
