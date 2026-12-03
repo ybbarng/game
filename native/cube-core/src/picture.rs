@@ -239,7 +239,10 @@ mod tests {
         assert_eq!(normal.phase, SolvePhase::Done);
         assert_eq!(picture.phase, SolvePhase::Solving);
         picture
-            .input_notation(&center_twist_algorithm([2, 0, 0, 0, 0, 0]).expect("짝"), 20.0)
+            .input_notation(
+                &center_twist_algorithm([2, 0, 0, 0, 0, 0]).expect("짝"),
+                20.0,
+            )
             .expect("표기");
         assert_eq!(picture.phase, SolvePhase::Done);
     }
