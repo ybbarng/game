@@ -62,6 +62,11 @@ const TURNS: Ll1Turn[] = ["", "U", "U2", "U'"];
 const bundleOf = (id: string) => ll1OllInfo(ll1Parse(id).oll).bundle;
 const pickOf = (id: string) => ll1Pick(bundleOf(id), id);
 const ollNum = (oll: string) => oll.replace("oll-", "");
+/** 글 속 묶음 이름(홀로 선 「L」은 수 표기로 읽혀 키캡으로 그려져 「L 모양」으로) */
+const bundleWord = (bundle: string) => {
+  const t = ll1BundleTitle(bundle);
+  return t === "L" ? "L 모양" : t;
+};
 
 // ── 그림·시연·해 보기 공식 ──
 
@@ -360,11 +365,10 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
   const look = ll1OllLook(o.oll);
   const counts = ll1Counts(o);
   const hold = LL_HOLDS[o.oll]?.grip ?? "";
-  const bundle = ll1BundleTitle(o.bundle);
   const lead = !prev
     ? `「1LLL 소개」에서 이름 읽는 법과 미리 읽기를 봤어요. 이제 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
     : prev.bundle !== o.bundle
-      ? `${ll1BundleTitle(prev.bundle)} 묶음의 OLL을 모두 익혔어요. 이제 ${bundle} 묶음의 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
+      ? `${bundleWord(prev.bundle)} 묶음의 OLL을 모두 익혔어요. 이제 ${bundleWord(o.bundle)} 묶음의 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
       : `${obj(`OLL ${prev.num}`)} 익혔어요. 이제 OLL ${o.num}의 ${n}가지를 익혀요.`;
   const symmetric =
     look.views === 1
@@ -543,7 +547,7 @@ function introSteps(): LessonStep[] {
     },
     {
       kind: "look",
-      body: "3,422가지는 엣지 블럭이 하나라도 뒤집힌 OLL 50가지마다 강 하나로 익혀요. 강은 OLL 강 묶음 차례(점 → T 모양·네모·C 모양·W 모양 → 코너 블럭만 맞음·P → 가로줄·물고기 → 기사·어색한 모양 → L → 번개)로 놓였어요. 한 OLL은 72가지이고, 윗면을 돌려도 같은 모양인 OLL 1·55·56·57은 40가지, OLL 20은 22가지예요. 이 다섯은 섞인 큐브에서 나오는 일도 다른 OLL의 절반(OLL 20은 4분의 1)이라 뒤로 미뤄도 돼요. 한 OLL 안에서는 이어 치기 → 새로 외우는 공식 → 짝 차례로 공식 하나로 바꿔 가고, 아직 못 바꾼 경우는 미리 읽기로 풀어요. 강은 어느 것부터 골라도 돼요. 표는 OLL마다 접고 펴며 3,422가지를 모두 보여요. 그림을 누르면 그 경우를 연습해요.",
+      body: "3,422가지는 엣지 블럭이 하나라도 뒤집힌 OLL 50가지마다 강 하나로 익혀요. 강은 OLL 강 묶음 차례(점 → T 모양·네모·C 모양·W 모양 → 코너 블럭만 맞음·P → 가로줄·물고기 → 기사·어색한 모양 → L 모양 → 번개)로 놓였어요. 한 OLL은 72가지이고, 윗면을 돌려도 같은 모양인 OLL 1·55·56·57은 40가지, OLL 20은 22가지예요. 이 다섯은 섞인 큐브에서 나오는 일도 다른 OLL의 절반(OLL 20은 4분의 1)이라 뒤로 미뤄도 돼요. 한 OLL 안에서는 이어 치기 → 새로 외우는 공식 → 짝 차례로 공식 하나로 바꿔 가고, 아직 못 바꾼 경우는 미리 읽기로 풀어요. 강은 어느 것부터 골라도 돼요. 표는 OLL마다 접고 펴며 3,422가지를 모두 보여요. 그림을 누르면 그 경우를 연습해요.",
       setup: held,
       mask: MASK,
       sheet: "ll-1lll-all",

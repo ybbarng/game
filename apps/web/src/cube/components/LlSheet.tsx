@@ -364,7 +364,7 @@ function Actions({
         data-sheet-train-all
         className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15"
       >
-        {n}개 모두 연습
+        {n.toLocaleString("ko-KR")}개 모두 연습
       </a>
       <a
         href={trainHref({ ...base, check: true })}
