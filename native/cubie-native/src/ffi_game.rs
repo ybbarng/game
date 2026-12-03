@@ -635,7 +635,7 @@ pub unsafe extern "C" fn cubie_practice_cases(stage: *const c_char, out: *mut u8
     unsafe { write_str(&crate::drill::case_menu_lines(stage).join("\n"), out, len) }
 }
 
-/// 「연습할 상황 고르기」 창의 상황 그림 칸 색(docs/47 16-62, 코어 `drill::picture_colors`): 스티커 자리마다 색 번호
+/// 「연습할 상황 고르기」 창의 상황 그림 칸 색(docs/47 16-56, 코어 `drill::picture_colors`): 스티커 자리마다 색 번호
 /// 0~5(U R F D L B), 가린 칸은 [`COLOR_MASKED`]. `out`에 `len`칸까지 쓰고 쓴 칸 수를 돌려준다. 모르는 단계·상황이면 0
 ///
 /// # Safety

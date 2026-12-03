@@ -106,7 +106,7 @@ fn drill_matches_site() {
                     );
                 }
             }
-            // 고르기 창 상황 그림(docs/47 16-62): 평면도인가·상황마다 칸 색(가린 칸 6)
+            // 고르기 창 상황 그림(docs/47 16-56): 평면도인가·상황마다 칸 색(가린 칸 6)
             "picture" => {
                 let st = stage_by_id(stage).expect("단계");
                 total += 1;

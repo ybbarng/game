@@ -1822,6 +1822,7 @@ test(
       .last()
       .getAttribute("data-mini-picker-card")) as string;
     await last.last().scrollIntoViewIfNeeded();
+    await shot(page, "mini-picker-96-scrolled", info.project.name);
     await last.last().click();
     await expect(picker).toHaveCount(0);
     await expect(main).toHaveAttribute("data-mini-practice", "oll");

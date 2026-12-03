@@ -14,7 +14,7 @@ import type { CubeSettings } from "../settings";
 import { MIXED_TITLE, menuStagesFor, PICKER_TITLE } from "./practice";
 
 /**
- * 「연습할 상황 고르기」(docs/47 16-62): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
+ * 「연습할 상황 고르기」(docs/47 16-56): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
  * (상황 그림 + 상황 이름, 맨 앞은 「모든 상황 섞어서」). 카드를 누르거나 화살표로 옮겨 Enter를 치면 그 상황 연습을 시작하고
  * 닫는다. Esc는 닫기. 창이 좁으면(컨테이너 15rem 아래) 단계 목록 대신 고르기 상자를 위에 두고 카드 열 수를 줄인다.
  * 앱(Cubie 맥 앱)의 같은 창은 `apps/cubie/Sources/Cubie/PracticePickerWindow.swift`
@@ -59,7 +59,10 @@ export function PracticePicker({
   useEffect(() => {
     const i = Math.max(0, pickedIndex);
     setFocus(i);
-    cardAt(gridRef.current, i)?.focus({ preventScroll: opened.current });
+    // 맨 앞 카드면 굴리지 않는다(작은 창에서 머리·고르기 상자가 보이게)
+    cardAt(gridRef.current, i)?.focus({
+      preventScroll: opened.current || i === 0,
+    });
     opened.current = true;
   }, [stageId]);
 

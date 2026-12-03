@@ -44,7 +44,7 @@ export const MENU_STAGES: MenuStage[] = menuStagesFor(3);
 
 /** 고르기 창의 맨 앞 카드(앱 `PracticePicker`와 같은 이름) */
 export const MIXED_TITLE = "모든 상황 섞어서";
-/** 「연습할 상황 고르기」 창 이름과 메뉴 항목·키(앱과 같다, docs/47 16-62) */
+/** 「연습할 상황 고르기」 창 이름과 메뉴 항목·키(앱과 같다, docs/47 16-56) */
 export const PICKER_TITLE = "연습할 상황 고르기";
 export const PICKER_ITEM = "연습할 상황 고르기…";
 export const PICKER_KEY = "F3";
