@@ -2,7 +2,7 @@ import AppKit
 import CubieCore
 import CubieNativeC
 
-/// 「연습할 상황 고르기」 창(docs/47 16-56, 판단과 배치는 `CubieCore/PracticePicker`). 메뉴 「공식 연습 ▸ 연습할 상황 고르기…」나
+/// 「연습할 상황 고르기」 창(docs/47 16-61, 판단과 배치는 `CubieCore/PracticePicker`). 메뉴 「공식 연습 ▸ 연습할 상황 고르기…」나
 /// F3으로 연다. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드(그림 + 상황 이름). 카드를 누르거나 화살표로 옮겨 Enter(Space)를
 /// 치면 그 상황 연습을 시작하고 닫는다. Esc는 보통 창처럼 닫는다(`KeyRoute`·`EscClose`). 사이트 미니의 같은 겹창은
 /// `apps/web/src/cube/mini/PracticePicker.tsx`
@@ -36,7 +36,7 @@ final class PickerPageView: NSView {
   private var practice: String?
   private var practiceCase: String
   private var settings: CubeSettings
-  private var n: Int
+  private(set) var n: Int
   private let pick: (String, String) -> Void
   let list = StageListView()
   let grid = CardGridView()
@@ -114,6 +114,7 @@ final class PickerPageView: NSView {
     listScroll.frame = NSRect(x: 0, y: 0, width: w, height: bounds.height)
     divider.frame = NSRect(x: w, y: 0, width: 1, height: bounds.height)
     gridScroll.frame = NSRect(x: w + 1, y: 0, width: bounds.width - w - 1, height: bounds.height)
+    list.frame.size.width = listScroll.contentSize.width
     list.frame.size = NSSize(width: listScroll.contentSize.width, height: max(list.contentHeight, listScroll.contentSize.height))
     grid.layoutFor(width: gridScroll.contentSize.width, minHeight: gridScroll.contentSize.height)
     // 창 크기가 바뀌면(처음 자리 잡기 포함) 고른 단계·카드가 보이게 다시 굴린다
@@ -139,18 +140,46 @@ final class StageListView: NSView {
 
   override var isFlipped: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsDisplay = true
+  }
 
-  /// 줄마다 (y, 높이, 단계 id — 이름 줄이면 nil, 글)
+  /// 글 안쪽 여백(이름 줄·단계 줄)
+  private static func inset(head: Bool) -> CGFloat { head ? 6 : 10 }
+
+  private func text(_ s: String, head: Bool, selected: Bool) -> NSAttributedString {
+    NSAttributedString(
+      string: TextWrap.keepNumberUnits(s),
+      attributes: [
+        .font: NUI.font(head ? 11 : 13, head ? .semibold : .regular),
+        .foregroundColor: head ? NUI.white(0.5) : (selected ? NSColor.white : NUI.white(0.8)),
+        .paragraphStyle: Self.wrapping,
+      ])
+  }
+
+  /// 글이 들어갈 폭(긴 해법 이름·단계 이름은 낱말 단위로 줄을 바꿔 다 보인다)
+  private func textWidth(head: Bool) -> CGFloat {
+    max(40, bounds.width - Self.pad * 2 - Self.inset(head: head) - 4)
+  }
+
+  /// 줄마다 (y, 높이, 단계 id — 이름 줄이면 nil, 글). 줄 높이는 글 줄 수만큼 늘어난다
   private var rows: [(y: CGFloat, h: CGFloat, id: String?, text: String)] {
     var y = Self.pad
     var out: [(y: CGFloat, h: CGFloat, id: String?, text: String)] = []
+    func add(_ s: String, id: String?) {
+      let head = id == nil
+      let th = ceil(
+        text(s, head: head, selected: false).boundingRect(
+          with: NSSize(width: textWidth(head: head), height: 1000), options: [.usesLineFragmentOrigin]
+        ).height)
+      let h = max(head ? Self.headHeight : Self.rowHeight, th + (head ? 10 : 8))
+      out.append((y, h, id, s))
+      y += h
+    }
     for g in groups {
-      out.append((y, Self.headHeight, nil, g.group))
-      y += Self.headHeight
-      for s in g.stages {
-        out.append((y, Self.rowHeight, s.id, s.title))
-        y += Self.rowHeight
-      }
+      add(g.group, id: nil)
+      for s in g.stages { add(s.title, id: s.id) }
     }
     return out
   }
@@ -173,24 +202,20 @@ final class StageListView: NSView {
         NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5).fill()
       }
       let head = r.id == nil
-      let text = NSAttributedString(
-        string: r.text,
-        attributes: [
-          .font: NUI.font(head ? 11 : 13, head ? .semibold : .regular),
-          .foregroundColor: head ? NUI.white(0.5) : (r.id == selected ? NSColor.white : NUI.white(0.8)),
-          .paragraphStyle: Self.truncating,
-        ])
-      let th = text.size().height
-      let inset: CGFloat = head ? 6 : 10
-      text.draw(
-        with: NSRect(x: box.minX + inset, y: box.maxY - th - (head ? 4 : (r.h - th) / 2), width: box.width - inset - 4, height: th),
-        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+      let t = text(r.text, head: head, selected: r.id == selected)
+      let w = textWidth(head: head)
+      let th = ceil(t.boundingRect(with: NSSize(width: w, height: 1000), options: [.usesLineFragmentOrigin]).height)
+      t.draw(
+        with: NSRect(
+          x: box.minX + Self.inset(head: head), y: box.maxY - th - (head ? 4 : (r.h - th) / 2), width: w, height: th),
+        options: [.usesLineFragmentOrigin])
     }
   }
 
-  private static let truncating: NSParagraphStyle = {
+  private static let wrapping: NSParagraphStyle = {
     let p = NSMutableParagraphStyle()
-    p.lineBreakMode = .byTruncatingTail
+    p.lineBreakMode = .byWordWrapping
+    p.lineBreakStrategy = .hangulWordPriority
     return p
   }()
 
@@ -259,8 +284,23 @@ final class CardGridView: NSView {
     return out
   }
 
+  private func nameText(_ s: String) -> NSAttributedString {
+    NSAttributedString(
+      string: TextWrap.keepNumberUnits(s),
+      attributes: [.font: NUI.font(12), .foregroundColor: NSColor.white, .paragraphStyle: Self.nameStyle])
+  }
+
   func layoutFor(width: CGFloat, minHeight: CGFloat) {
-    layoutGrid = PracticePicker.Grid(width: Double(width))
+    // 이름 칸은 이 단계에서 가장 긴 이름이 다 드는 높이(경우 표 제목처럼 긴 이름도 자르지 않는다)
+    let probe = PracticePicker.Grid(width: Double(width))
+    let need = cards.map {
+      Double(
+        ceil(
+          nameText($0.title).boundingRect(
+            with: NSSize(width: probe.nameWidth, height: 1000), options: [.usesLineFragmentOrigin]
+          ).height))
+    }.max() ?? 0
+    layoutGrid = PracticePicker.Grid(width: Double(width), nameRoom: need)
     frame.size = NSSize(width: width, height: max(minHeight, CGFloat(layoutGrid.height(cards.count))))
     needsDisplay = true
   }
@@ -308,13 +348,10 @@ final class CardGridView: NSView {
       } else if i - 1 < pictures.count {
         drawPicture(pictures[i - 1], in: pic)
       }
-      let name = NSAttributedString(
-        string: TextWrap.keepNumberUnits(cards[i].title),
-        attributes: [.font: NUI.font(12), .foregroundColor: NSColor.white, .paragraphStyle: Self.nameStyle])
-      name.draw(
+      nameText(cards[i].title).draw(
         with: NSRect(
-          x: r.minX + 4, y: pic.maxY + 4, width: r.width - 8, height: CGFloat(PracticePicker.Grid.nameHeight)),
-        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+          x: r.minX + 4, y: pic.maxY + 4, width: CGFloat(layoutGrid.nameWidth), height: CGFloat(layoutGrid.nameRoom)),
+        options: [.usesLineFragmentOrigin])
     }
   }
 
@@ -327,7 +364,7 @@ final class CardGridView: NSView {
     return p
   }()
 
-  /// 상황 그림 칠하기: 몸통은 어두운 플라스틱, 가린 칸은 평면도는 회색(사이트 `TopPicture`)·입체는 설정의 가린 칸 색
+  /// 상황 그림 칠하기: 몸통은 어두운 플라스틱, 가린 칸은 평면도·입체 모두 회색(`PracticePicker.hiddenColor`, 설정과 상관없이)
   private func drawPicture(_ quads: [PracticePicker.Quad], in box: NSRect) {
     for q in quads {
       let path = NSBezierPath()
@@ -340,7 +377,7 @@ final class CardGridView: NSView {
         switch q.color {
         case PracticePicker.body: 0x111113
         case 0..<6: settings.colors[Int(q.color)]
-        default: top ? 0x555555 : settings.hiddenColor
+        default: PracticePicker.hiddenColor
         }
       NUI.color(hex).setFill()
       path.fill()

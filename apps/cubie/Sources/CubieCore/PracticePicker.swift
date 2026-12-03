@@ -1,6 +1,6 @@
 import Foundation
 
-/// 「연습할 상황 고르기」 창(docs/47 16-56)의 판단과 배치(화면 없이 시험한다). 창은 앱 `PracticePickerWindow`가 그린다.
+/// 「연습할 상황 고르기」 창(docs/47 16-61)의 판단과 배치(화면 없이 시험한다). 창은 앱 `PracticePickerWindow`가 그린다.
 /// - 왼쪽: 해법(묶음) → 단계 목록. 오른쪽: 그 단계 상황 카드 격자(맨 앞 「모든 상황 섞어서」).
 /// - 카드를 누르거나 화살표로 옮겨 Enter를 치면 그 상황 연습을 시작하고 창을 닫는다. Esc는 닫기(보통 창의 Esc 닫기).
 /// - 상황 그림은 연습을 시작할 때 큐브 모습(코어 `cubie_drill_picture`: 쥐기·가리기, 같은 색). 위 층만 보는 단계는 윗면
@@ -74,21 +74,26 @@ public enum PracticePicker {
     public static let gap = 10.0
     /// 카드 가장 작은 폭(그림 한 변 + 안 여백)
     public static let minCard = 104.0
-    /// 이름 칸 높이(두 줄)
+    /// 이름 칸 가장 작은 높이(두 줄). 이름이 길면 창이 잰 높이로 늘린다(자르지 않는다)
     public static let nameHeight = 32.0
     public static let inset = 8.0
 
     public let columns: Int
     public let card: Double
+    /// 이 격자의 이름 칸 높이(그 단계에서 가장 긴 이름이 드는 높이)
+    public let nameRoom: Double
 
-    public init(width: Double) {
+    public init(width: Double, nameRoom: Double = Grid.nameHeight) {
       let room = max(Self.minCard, width - Self.pad * 2)
       columns = max(1, Int((room + Self.gap) / (Self.minCard + Self.gap)))
       card = (room - Self.gap * Double(columns - 1)) / Double(columns)
+      self.nameRoom = max(Self.nameHeight, nameRoom)
     }
 
     public var picture: Double { card - Self.inset * 2 }
-    public var cardHeight: Double { Self.inset + picture + 4 + Self.nameHeight + Self.inset }
+    /// 이름 글이 들어갈 폭
+    public var nameWidth: Double { card - 8 }
+    public var cardHeight: Double { Self.inset + picture + 4 + nameRoom + Self.inset }
 
     /// 카드 i의 자리(x, y, 폭, 높이)
     public func frame(_ i: Int) -> (x: Double, y: Double, width: Double, height: Double) {
@@ -132,6 +137,8 @@ public enum PracticePicker {
   }
 
   public static let body: UInt8 = 255
+  /// 상황 그림의 가린 칸 색: 설정의 가린 칸 색과 상관없이 회색(몸통 검정과 갈려 큐브 모양이 읽힌다, 사이트 카드와 같은 값)
+  public static let hiddenColor: UInt32 = 0x6b6b6b
 
   /// 윗면 평면도: 윗면 칸(위가 뒤) + 둘레 옆면 윗줄(얇은 띠). 사이트 `TopPicture`와 같은 비율(칸 10, 띠 3, 틈 1.5)
   public static func topQuads(n: Int, slots: [Slot], colors: [UInt8]) -> [Quad] {

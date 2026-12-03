@@ -1601,6 +1601,20 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await playFollowUntilPass(page);
   await expect(main).toHaveAttribute("data-mini-practice-passes", "1");
 
+  // 고르기 창을 열어 둔 채 크기를 바꾸면 그 크기의 단계로 새로 그린다(옛 크기 단계가 남지 않는다)
+  await page.keyboard.press("F3");
+  const options = page.locator("[data-mini-picker-select] option");
+  await expect(options.first()).toHaveAttribute("value", "222-top-face");
+  await fromApp(page, { type: "size", n: 4 });
+  await expect(options.first()).toHaveAttribute("value", "444-edge-pairs");
+  await expect(
+    page.locator('[data-mini-picker-grid="444-edge-pairs"]'),
+  ).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-mini-picker]")).toHaveCount(0);
+  await fromApp(page, { type: "size", n: 2 });
+  await expect(main).toHaveAttribute("data-mini-n", "2");
+
   await fromApp(page, { type: "size", n: 4 });
   await expect(main).toHaveAttribute("data-mini-n", "4");
   await expect(main).not.toHaveAttribute("data-mini-practice", /.+/);
@@ -1783,12 +1797,24 @@ test(
         width: number;
         height: number;
       };
-    // 머리: 제목과 닫기 단추가 창 안에서 겹치지 않는다
+    // 머리: 제목은 한 줄, 제목과 닫기 단추가 창 안에서 겹치지 않는다
     const title = await box("h1");
     const close = await box("[data-mini-picker-close]");
     expect(title.x).toBeGreaterThanOrEqual(0);
     expect(close.x + close.width).toBeLessThanOrEqual(96);
     expect(title.x + title.width).toBeLessThanOrEqual(close.x);
+    expect(title.height).toBeLessThanOrEqual(16);
+    // 첫 카드 그림은 굴리지 않은 처음 화면 안에 다 보인다
+    const firstPicture = await box(
+      '[data-mini-picker-grid="oll"] [data-index="0"] > span:first-child',
+    );
+    expect(firstPicture.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(firstPicture.y + firstPicture.height).toBeLessThanOrEqual(96);
+    expect(firstPicture.height).toBeGreaterThanOrEqual(36);
+    // 겹창 바탕은 불투명하다(뒤 큐브가 비치지 않는다)
+    expect(
+      await picker.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toMatch(/^(rgb\([^)]*\)|oklch\([^/)]*\)|lab\([^/)]*\))$/);
     // 카드: 한 열, 위아래로 겹치지 않고 창 폭 안, 그림과 이름이 카드 안에
     const rects = await cards.evaluateAll((els) =>
       els.slice(0, 6).map((el) => {

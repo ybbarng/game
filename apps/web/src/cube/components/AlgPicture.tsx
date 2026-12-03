@@ -118,12 +118,15 @@ export function TopPicture({
   mask,
   marks = null,
   arrows = null,
+  hiddenFill = "#555",
 }: {
   n: number;
   state: PuzzleState;
   colors: readonly number[];
   className: string;
   mask: StickerMask | null;
+  /** 가린 칸 색 */
+  hiddenFill?: string;
   marks?: StickerMarks | null;
   /** PLL 화살표(윗면 칸 번호, `learn/pll-arrows.ts`) */
   arrows?: readonly PllArrow[] | null;
@@ -136,7 +139,9 @@ export function TopPicture({
   const size = n * cell;
   const fill = (f: number, k: number) => {
     const c = faces[f]?.[k];
-    return c === null || c === undefined ? "#555" : hexColor(colors[c] ?? 0);
+    return c === null || c === undefined
+      ? hiddenFill
+      : hexColor(colors[c] ?? 0);
   };
   const marked = marksAtSlots(state, marks);
   const nn = n * n;

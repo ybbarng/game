@@ -177,7 +177,7 @@ export function drillStart(
 }
 
 /**
- * 「연습할 상황 고르기」의 상황 그림 모양(docs/47 16-56, 코어 `picture_state`): 연습을 시작할 때와 같은 쥐기·상황
+ * 「연습할 상황 고르기」의 상황 그림 모양(docs/47 16-61, 코어 `picture_state`): 연습을 시작할 때와 같은 쥐기·상황
  * 만들기이고, 섞을 때마다 달라지는 채우기와 윗면 돌리기는 두지 않는다
  */
 export const pictureState = (stage: AnyStage, c: DrillCase): PuzzleState =>

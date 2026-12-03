@@ -625,7 +625,7 @@ function MiniCube() {
   const [recordsN, setRecordsN] = useState(n);
   const [records, setRecords] = useState<MiniRecord[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
-  /** 「연습할 상황 고르기」 겹창(F3·메뉴, docs/47 16-56). 떠 있는 동안 큐브 키를 받지 않는다 */
+  /** 「연습할 상황 고르기」 겹창(F3·메뉴, docs/47 16-61). 떠 있는 동안 큐브 키를 받지 않는다 */
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerOpenRef = useRef(pickerOpen);
   pickerOpenRef.current = pickerOpen;
@@ -1946,6 +1946,8 @@ function MiniCube() {
 
       {pickerOpen && (
         <PracticePicker
+          // 크기가 바뀌면 그 크기의 단계로 새로 연다(옛 크기 단계가 남지 않게)
+          key={n}
           n={n}
           practice={
             practice
@@ -2652,7 +2654,7 @@ function HintCard({
 }
 
 /**
- * 구석 메뉴의 「공식 연습」 펼침(Cubie 앱 메뉴 「공식 연습 ▸」와 같은 짜임, docs/47 16-56): 「연습할 상황 고르기…」(F3,
+ * 구석 메뉴의 「공식 연습」 펼침(Cubie 앱 메뉴 「공식 연습 ▸」와 같은 짜임, docs/47 16-61): 「연습할 상황 고르기…」(F3,
  * 고르기 겹창을 연다) / 공식 목록 · 연습 끝내기
  */
 function PracticeMenu({

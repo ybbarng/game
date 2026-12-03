@@ -113,7 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self.cube.send(.keysPanel(self.keys.isShown))
     }
     cube.onState = { [weak self] in
-      guard let self, self.keys.isShown else { return }
+      guard let self else { return }
+      // 고르기 창이 떠 있으면 지금 크기의 단계로 다시 그린다(크기를 바꾸면 옛 크기 단계가 남지 않게)
+      self.sheets.refreshPicker()
+      guard self.keys.isShown else { return }
       self.keys.setSize(self.keysN)
       // 공식 연습을 열거나 끝내면 위 줄(힌트 · 공식 목록)이 바뀐다
       self.keys.reload()

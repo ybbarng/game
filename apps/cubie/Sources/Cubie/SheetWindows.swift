@@ -75,7 +75,7 @@ final class SheetWindows: NSObject, NSWindowDelegate {
     present(s.window)
   }
 
-  /// 연습할 상황 고르기 창(docs/47 16-56). 이미 열려 있으면 지금 크기·지금 연습으로 고쳐 앞으로. `pick`: (단계 id, 상황 id)
+  /// 연습할 상황 고르기 창(docs/47 16-61). 이미 열려 있으면 지금 크기·지금 연습으로 고쳐 앞으로. `pick`: (단계 id, 상황 id)
   func openPicker(pick: @escaping (String, String) -> Void) {
     let s = cube.state
     if let p = sheets[.picker] as? PracticePickerWindow {
@@ -90,6 +90,13 @@ final class SheetWindows: NSObject, NSWindowDelegate {
     sheets[.picker] = p
     place(p.window, name: "CubieWindow.picker")
     present(p.window)
+  }
+
+  /// 고르기 창이 떠 있고 큐브 크기가 창의 크기와 다르면 지금 크기·지금 연습으로 다시 그린다(앞으로 가져오지 않는다)
+  func refreshPicker() {
+    guard let p = sheets[.picker] as? PracticePickerWindow, p.page.n != cube.state.n else { return }
+    let s = cube.state
+    p.update(n: s.n, stages: s.practiceStages, practice: s.practice, practiceCase: s.practiceCase, settings: cube.settings)
   }
 
   func close(_ kind: Kind) {

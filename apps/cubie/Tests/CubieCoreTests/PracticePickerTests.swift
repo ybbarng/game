@@ -2,7 +2,7 @@ import Testing
 
 @testable import CubieCore
 
-/// 「연습할 상황 고르기」 창의 판단과 배치(docs/47 16-56)
+/// 「연습할 상황 고르기」 창의 판단과 배치(docs/47 16-61)
 struct PracticePickerTests {
   private let pll = PracticeStageItem(
     id: "pll", title: "PLL", group: "CFOP",
@@ -64,6 +64,16 @@ struct PracticePickerTests {
     }
     // 아주 좁아도 한 열
     #expect(PracticePicker.Grid(width: 40).columns == 1)
+  }
+
+  @Test func 이름이_길면_이름_칸이_늘어나_카드가_길어진다() {
+    let base = PracticePicker.Grid(width: 500)
+    let long = PracticePicker.Grid(width: 500, nameRoom: 75)
+    #expect(long.nameRoom == 75)
+    #expect(long.cardHeight == base.cardHeight + 75 - PracticePicker.Grid.nameHeight)
+    #expect(long.frame(long.columns).y >= long.frame(0).y + long.cardHeight)
+    // 짧은 이름이어도 두 줄 자리는 둔다
+    #expect(PracticePicker.Grid(width: 500, nameRoom: 10).nameRoom == PracticePicker.Grid.nameHeight)
   }
 
   /// 3×3 스티커 자리(코어 `cube_topology` 차례: 면 U R F D L B, 면마다 줄·칸)

@@ -163,7 +163,7 @@ pub fn drill_start(stage: &PracticeStage, c: &DrillCase, rng: &mut Rng) -> State
 /// 상황 그림에서 가린 칸의 색 번호(앱 `COLOR_MASKED`와 같은 값, 사이트는 null)
 pub const PICTURE_MASKED: u8 = 6;
 
-/// 「연습할 상황 고르기」 창의 상황 그림 모양(docs/47 16-56): 연습을 시작할 때와 같은 쥐기·상황 만들기이고, 보지 않는 곳을
+/// 「연습할 상황 고르기」 창의 상황 그림 모양(docs/47 16-61): 연습을 시작할 때와 같은 쥐기·상황 만들기이고, 보지 않는 곳을
 /// 흐트러뜨리는 채우기와 윗면 돌리기는 두지 않는다(그 둘은 섞을 때마다 달라지는 것이라 그림은 대표 하나로)
 pub fn picture_state(stage: &PracticeStage, c: &DrillCase) -> State {
     drill_start_with(stage, c, &[], "")

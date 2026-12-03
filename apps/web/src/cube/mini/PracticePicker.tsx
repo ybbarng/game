@@ -14,7 +14,7 @@ import type { CubeSettings } from "../settings";
 import { MIXED_TITLE, menuStagesFor, PICKER_TITLE } from "./practice";
 
 /**
- * 「연습할 상황 고르기」(docs/47 16-56): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
+ * 「연습할 상황 고르기」(docs/47 16-61): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
  * (상황 그림 + 상황 이름, 맨 앞은 「모든 상황 섞어서」). 카드를 누르거나 화살표로 옮겨 Enter를 치면 그 상황 연습을 시작하고
  * 닫는다. Esc는 닫기. 창이 좁으면(컨테이너 15rem 아래) 단계 목록 대신 고르기 상자를 위에 두고 카드 열 수를 줄인다.
  * 앱(Cubie 맥 앱)의 같은 창은 `apps/cubie/Sources/Cubie/PracticePickerWindow.swift`
@@ -105,12 +105,15 @@ export function PracticePicker({
         e.stopPropagation();
         onClose();
       }}
-      className="@container absolute inset-0 z-30 bg-neutral-950/95 text-xs"
+      // 크기를 재는 틀(cqh로 첫 화면 높이를 카드 그림에 쓴다). 바탕은 불투명(뒤 큐브가 비치지 않게)
+      style={{ containerType: "size" }}
+      className="@container absolute inset-0 z-30 bg-neutral-950 text-xs"
     >
       {/* 좁은 창은 머리·고르기 상자·카드가 한꺼번에 세로로 굴러가고, 넓은 창은 머리를 두고 두 칸이 따로 굴러간다 */}
       <div className="flex h-full flex-col overflow-y-auto @min-[15rem]:overflow-hidden">
-        <header className="flex shrink-0 items-start gap-1 px-2 pt-1.5 pb-1">
-          <h1 className="min-w-0 flex-1 break-keep font-bold text-xs wrap-anywhere @min-[10rem]:text-sm">
+        {/* 좁은 창: 제목은 작은 글자 한 줄(넘치면 …), 넓은 창: 낱말 단위로 줄 바꿈 */}
+        <header className="flex shrink-0 items-center gap-1 px-1.5 pt-0.5 @min-[15rem]:items-start @min-[15rem]:px-2 @min-[15rem]:pt-1.5 @min-[15rem]:pb-1">
+          <h1 className="min-w-0 flex-1 truncate font-bold text-[10px] leading-4 @min-[15rem]:overflow-visible @min-[15rem]:whitespace-normal @min-[15rem]:break-keep @min-[15rem]:text-sm @min-[15rem]:leading-5 @min-[15rem]:wrap-anywhere">
             {PICKER_TITLE}
           </h1>
           <button
@@ -118,7 +121,7 @@ export function PracticePicker({
             aria-label="닫기"
             data-mini-picker-close
             onClick={onClose}
-            className="h-6 w-6 shrink-0 rounded-md text-white/50 hover:bg-white/10 hover:text-white"
+            className="h-4 w-4 shrink-0 rounded-md text-white/50 leading-4 hover:bg-white/10 hover:text-white @min-[15rem]:h-6 @min-[15rem]:w-6 @min-[15rem]:leading-6"
           >
             ×
           </button>
@@ -130,7 +133,7 @@ export function PracticePicker({
             data-mini-picker-select
             value={stageId}
             onChange={(e) => setStageId(e.target.value)}
-            className="mx-1 mb-1 shrink-0 rounded border border-white/15 bg-neutral-900 px-1 py-0.5 @min-[15rem]:hidden"
+            className="mx-1 mb-0.5 h-4.5 shrink-0 rounded border border-white/15 bg-neutral-900 px-0.5 text-[10px] @min-[15rem]:hidden"
           >
             {groups.map((g) => (
               <optgroup key={g} label={g}>
@@ -252,7 +255,8 @@ function PickCard({
           "hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300",
         )}
       >
-        <span className="flex aspect-square w-full items-center justify-center">
+        {/* 좁은 창은 그림 한 변을 창 높이에서 머리·고르기 상자 몫(3rem)을 뺀 만큼까지: 열자마자 첫 카드 그림이 다 보인다 */}
+        <span className="flex aspect-square w-full max-w-[calc(100cqh-3rem)] items-center justify-center @min-[15rem]:max-w-none">
           {children}
         </span>
         <span className="w-full break-keep text-center leading-tight wrap-anywhere">
@@ -262,6 +266,9 @@ function PickCard({
     </li>
   );
 }
+
+/** 상황 그림의 가린 칸 색: 입체 그림의 회색 가림(`CubePoster` hidden "gray", 앱 `PracticePicker.hiddenColor`)과 같은 회색 */
+const PICTURE_HIDDEN = "#6b6b6b";
 
 /** 상황 그림: 위 층만 보는 단계는 윗면 평면도, 나머지는 비스듬한 입체 그림(전개도는 쓰지 않는다) */
 function CasePicture({
@@ -285,6 +292,7 @@ function CasePicture({
           state={state}
           colors={settings.colors}
           mask={mask}
+          hiddenFill={PICTURE_HIDDEN}
           className="h-full w-full"
         />
       </span>
@@ -295,7 +303,8 @@ function CasePicture({
         n={n}
         stickers={stickersFromState(n, state, mask)}
         colors={settings.colors}
-        hidden={settings.hidden}
+        // 가린 칸은 설정과 상관없이 회색(몸통 검정과 갈려 큐브 모양이 읽힌다, docs/47 16-61)
+        hidden="gray"
         width={200}
         height={200}
         shadow={false}

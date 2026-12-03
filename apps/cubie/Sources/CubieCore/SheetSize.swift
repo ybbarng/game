@@ -19,7 +19,7 @@ public struct SheetSize: Equatable, Sendable {
   public static let tiers = SheetSize(width: 760, height: 820, minWidth: 760, minHeight: 400)
   /// 설정 창: 키보드 그림(열다섯 칸)·배치 단추 줄·색 단추 줄이 한 줄로 드는 처음 너비 760을 가장 좁은 너비로. 높이는 굴려 본다
   public static let settings = SheetSize(width: 760, height: 720, minWidth: 760, minHeight: 400)
-  /// 연습할 상황 고르기(docs/47 16-56): 왼쪽 단계 목록과 카드 네 열이 드는 720. 가장 좁게는 목록과 카드 두 열이
+  /// 연습할 상황 고르기(docs/47 16-61): 왼쪽 단계 목록과 카드 네 열이 드는 720. 가장 좁게는 목록과 카드 두 열이
   /// (세로 막대가 폭을 차지해도) 드는 460
   public static let picker = SheetSize(width: 720, height: 520, minWidth: 460, minHeight: 300)
 }
