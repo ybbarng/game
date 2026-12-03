@@ -46,6 +46,12 @@ describe("ZBLL 고른 공식(zbll-picks.ts)", () => {
     for (const c of cases) {
       const p = pickOf(c.id);
       expect(solvesHeld(c.held, p.pre, p.alg), `${c.id} ${p.alg}`).toBe(true);
+      // 적힌 공식 뒤 윗면 돌리기까지 치면 다 맞는다
+      const end = llMul(
+        llMul(c.held, UP[PRE.indexOf(p.pre)] as Ll),
+        llOfAlg(`${p.alg} ${p.post}`),
+      );
+      expect(llKey(end), c.id).toBe(SOLVED);
     }
   });
 

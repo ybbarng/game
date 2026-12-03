@@ -159,8 +159,9 @@ const joinAlgs = (parts) => {
 // ZZ 강 공식(2단계·COLL)과 그 거꾸로·거울
 const known = [];
 const seenAlg = new Set();
-for (const k of K.KNOWN_ALGS.filter((x) => x.basic))
-  for (const v of K.VARIANTS) {
+// 바꿈 차례를 바깥에 둔다: 같은 수인 공식이 여럿이면 바꾸지 않은 공식 이름이 먼저 잡는다(안티수네 공식의 거꾸로 = 수네 공식)
+for (const v of K.VARIANTS)
+  for (const k of K.KNOWN_ALGS.filter((x) => x.basic)) {
     const ref = v ? `${k.id}:${v}` : k.id;
     const alg = K.refAlg(ref);
     if (seenAlg.has(alg) || !L.keepsCenters(alg)) continue;
@@ -358,7 +359,14 @@ for (const fam of families) {
 const out = {};
 for (const c of cases) {
   const p = picks[c.id];
-  out[c.id] = { ...p, len: K.htm(p.alg), opt: optOf(c.id) };
+  // 공식 뒤 윗면 돌리기(쥔 모양에서 pre + 공식 다음 다 맞게)
+  const eff = L.llMul(
+    L.llMul(c.held, UP[PRE.indexOf(p.pre)]),
+    L.llOfAlg(p.alg),
+  );
+  const post = [0, 1, 2, 3].find((b) => solved(L.llMul(eff, UP[b])));
+  if (post === undefined) throw new Error(`다 맞지 않음: ${c.id}`);
+  out[c.id] = { ...p, post: PRE[post], len: K.htm(p.alg), opt: optOf(c.id) };
 }
 const vals = Object.values(out);
 const count = (f) => vals.filter(f).length;
