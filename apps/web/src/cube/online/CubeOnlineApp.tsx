@@ -22,13 +22,20 @@ import {
 import { raceClock } from "@/net/race/race-session";
 import { inviteUrl, isLocalNet } from "@/net/session";
 import { joinBroadcast, randomId, type Transport } from "@/net/transport";
+import { KindPicker } from "../components/KindPicker";
 import { MyMethodPick } from "../components/MethodSelect";
 import { SizePicker } from "../components/SizePicker";
 import { loadCurrentSize, setCurrentSize } from "../current-size";
 import { shapeSupports } from "../patterns/race";
 import { ShapeRulePicker } from "../patterns/ShapeRulePicker";
+import { kindsFor } from "../picture/kind";
 import { stageById } from "../practice/stages";
-import { planInWorker, scrambleInWorker, warmUpScramble } from "../worker";
+import {
+  pictureScrambleInWorker,
+  planInWorker,
+  scrambleInWorker,
+  warmUpScramble,
+} from "../worker";
 import { botChoices } from "./bot-choices";
 import { botSupports } from "./bot-racer";
 import { HandicapPanel } from "./HandicapPanel";
@@ -237,6 +244,7 @@ export function CubeOnlineApp() {
         ...(isHost ? { settings: initialRoomSettings(loadCurrentSize()) } : {}),
         ...withAverages(),
         scrambler: scrambleInWorker,
+        pictureScrambler: pictureScrambleInWorker,
         botPlan: planInWorker,
         onChat: (m) =>
           useChat.getState().receive({
@@ -299,6 +307,7 @@ export function CubeOnlineApp() {
                 ? ` · ${PARTY_MODE_LABELS[state.settings.party].replace("파티: ", "")}`
                 : ""}
               {state.settings.shape ? " · 모양 만들기" : ""}
+              {room?.kind() === "picture" ? " · 그림 큐브" : ""}
               {state.settings.practice
                 ? ` · 공식 연습 ${stageById(state.settings.practice.stage)?.title ?? ""}`
                 : ""}
@@ -474,8 +483,10 @@ function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
                     value={c.value}
                     className="bg-neutral-800"
                   >
-                    {/* 공식 연습 대결은 맞추기 시간이 아니라 단계 이름만 */}
-                    {s.practice ? c.label : `${c.label} · ${c.time}`}
+                    {/* 공식 연습 대결은 맞추기 시간이 아니라 단계 이름만. 그림 큐브도 이름만(시간은 일반 큐브 평균) */}
+                    {s.practice || room.kind() === "picture"
+                      ? c.label
+                      : `${c.label} · ${c.time}`}
                   </option>
                 ))}
               </select>
@@ -518,6 +529,18 @@ function Lobby({ room, roomCode }: { room: CubeRoom; roomCode: string }) {
             }}
           />
         </div>
+        {/* 종류(일반·그림)는 3×3에서만 보인다. 방 설정이라 방장의 기억한 종류는 바꾸지 않는다 */}
+        {kindsFor(s.n).length > 1 && (
+          <div className="flex items-center justify-between gap-2">
+            종류
+            <KindPicker
+              n={s.n}
+              value={room.kind()}
+              disabled={!host}
+              onPick={(kind) => room.setKind(kind)}
+            />
+          </div>
+        )}
         <Field label="규칙">
           <select
             disabled={!host}

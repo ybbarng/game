@@ -1,4 +1,5 @@
 import { sha256Hex } from "@game/baseball-engine";
+import { STAGE_LABELS } from "@game/cube-ai";
 import {
   applyMove,
   applyMoves,
@@ -23,6 +24,7 @@ import {
   shapeProgress,
   shapeStageText,
 } from "../patterns/race";
+import { centersOriented } from "../picture/centers";
 import type { VersusRule } from "../practice/versus";
 import { goalReached } from "./handicap";
 import {
@@ -100,6 +102,23 @@ export interface CubeRaceGame extends RaceGame<CubeAct, PuzzleState> {
   shape?: RaceShape;
   /** 공식 연습 대결의 규칙(docs/47 16-14). 일반 판은 없다 */
   practice?: VersusRule;
+  /** 그림 큐브 판(docs/47 16-67): 센터 방향까지 맞아야 끝. 일반 판은 없다 */
+  picture?: true;
+}
+
+/** 그림 큐브 판의 시작 상태 지문 꼬리. 일반 판 지문에는 붙지 않는다(옛 판 화면과 같은 지문) */
+export const PICTURE_TAG = "|picture";
+
+/** 그림 큐브 진행: 조각 20에 방향이 맞은 센터 블럭 6을 더한 비율(혼자 맞추기 진행 막대 `withCenterStep`과 같은 생각) */
+const PICTURE_PIECES = 20;
+const PICTURE_CENTERS = 6;
+
+function pictureProgress(state: PuzzleState): number {
+  if (isSolved(3, state, { orientCenters: true })) return 1;
+  const score =
+    solvedPieceRatio(3, state) * PICTURE_PIECES + centersOriented(state);
+  // 다 맞기 전에는 1이 되지 않게(센터가 하나라도 돌아 있으면 막대가 끝까지 차지 않는다)
+  return Math.min(score / (PICTURE_PIECES + PICTURE_CENTERS), 0.99);
 }
 
 /** 모양 만들기 판의 목표와 시작(판을 열 때 고정, 판정 설정 지문에도 넣는다) */
@@ -120,14 +139,21 @@ export function eventForSize(n: number): ScrambleEvent {
   return `${n}${n}${n}` as ScrambleEvent;
 }
 
-/** 진행 단계 이름(docs/47 9-1). 3×3은 십자·F2L·OLL·끝을 알아보고, 다른 크기는 맞은 조각 비율 */
+/**
+ * 진행 단계 이름(docs/47 9-1). 3×3은 십자·F2L·OLL·끝을 알아보고, 다른 크기는 맞은 조각 비율.
+ * 그림 큐브 판은 조각이 다 맞고 센터가 돌아 있으면 「센터 방향」, 센터까지 맞으면 「끝」
+ */
 export function stageLabel(
   n: number,
   state: PuzzleState,
   shape?: RaceShape,
+  picture = false,
 ): string {
   if (shape) return shapeStageText(shapeGoal(shape.id), state, shape.start);
-  if (isSolved(n, state)) return "끝";
+  if (picture && n === 3) {
+    if (isSolved(3, state, { orientCenters: true })) return "끝";
+    if (isSolved(3, state)) return STAGE_LABELS["center-orient"];
+  } else if (isSolved(n, state)) return "끝";
   if (n === 3) {
     const p = cube3Progress(state);
     if (p.stage === "none") return "시작";
@@ -178,7 +204,15 @@ export function createCubeRaceGame(
    * 섞기를 만들지 않는다. 파티 모드·목표 다르게와는 함께 쓰지 않는다(방이 막는다)
    */
   shape?: RaceShape,
+  /**
+   * 그림 큐브(docs/47 16-67, 3×3만): `scrambler`는 그림 섞기(`scramblePicture333`)를 내고, 끝 판정은 센터 방향까지 본다.
+   * 시작 상태 지문에 `|picture`를 붙여 모든 기기가 같은 종류로 섞었는지 맞춰 본다. 파티 모드·목표 다르게·모양 만들기와는
+   * 함께 쓰지 않는다(방이 막는다)
+   */
+  picture = false,
 ): CubeRaceGame {
+  if (picture && (n !== 3 || shape || party || Object.keys(goals).length > 0))
+    throw new RangeError("그림 큐브는 3×3 일반 대결만");
   const mode: PartyMode | undefined =
     party === true ? "hp" : party === false ? undefined : party;
   const items = mode !== undefined && hasItems(mode);
@@ -190,15 +224,18 @@ export function createCubeRaceGame(
   const shapeTag =
     shape && goal
       ? `|shape:${shape.id}:${shape.start}:${stateHash(goal.target)}`
-      : "";
+      : picture
+        ? PICTURE_TAG
+        : "";
   /** 상태 객체마다 진행(상태는 고치지 않고 수마다 새로 만든다) */
   const progressOf = new WeakMap<PuzzleState, number>();
   return {
-    id: `cube-${event}`,
+    id: picture ? `cube-${event}-picture` : `cube-${event}`,
     n,
     event,
     scrambleFor: scrambleOf,
     ...(shape ? { shape } : {}),
+    ...(picture ? { picture: true as const } : {}),
     prepare(seed) {
       if (fromSolved) return;
       const key = scrambleSeed(seed);
@@ -242,9 +279,11 @@ export function createCubeRaceGame(
     isSolved: (state, player) =>
       goal
         ? goal.matcher.matches(state)
-        : player !== undefined && Object.hasOwn(goals, player)
-          ? goalReached(n, state, goals[player])
-          : isSolved(n, state),
+        : picture
+          ? isSolved(n, state, { orientCenters: true })
+          : player !== undefined && Object.hasOwn(goals, player)
+            ? goalReached(n, state, goals[player])
+            : isSolved(n, state),
     progress: (state) => {
       // 판 상태를 찍을 때(snapshot)마다 모든 참가자의 진행을 묻는데, 상태는 수를 둘 때만 새 객체로 바뀐다
       let p = progressOf.get(state);
@@ -252,7 +291,9 @@ export function createCubeRaceGame(
         p =
           goal && shape
             ? shapeProgress(goal, state, shape.start)
-            : solvedPieceRatio(n, state);
+            : picture
+              ? pictureProgress(state)
+              : solvedPieceRatio(n, state);
         progressOf.set(state, p);
       }
       return p;
