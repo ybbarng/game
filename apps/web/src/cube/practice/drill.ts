@@ -13,10 +13,12 @@ import {
   applyMove,
   applyMoves,
   type CubeMove,
+  cubeTopology,
   faceColors,
   invertMove,
   invertMoves,
   isRotation,
+  maskAtSlots,
   parseMoves,
   solvedCube,
 } from "@game/cube-engine";
@@ -24,7 +26,7 @@ import { createRng, nextInt, type RngState } from "@game/mighty-engine";
 import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 
 import { countMoves } from "../keys/formula";
-import { drillGoalMet } from "../learn/judge";
+import { drillGoalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import { choicesOf } from "./pick-alg";
 import { alignPrefix } from "./problem";
@@ -176,6 +178,55 @@ export function drillStart(
       fill.push(algs[nextInt(rng, algs.length)] as string);
   const turn = randomAuf(stage) ? (AUFS[nextInt(rng, 4)] as string) : "";
   return drillStartWith(stage, c, fill, turn);
+}
+
+/**
+ * 「연습할 상황 고르기」의 상황 그림 모양(docs/47 16-61, 코어 `picture_state`): 연습을 시작할 때와 같은 쥐기·상황
+ * 만들기이고, 섞을 때마다 달라지는 채우기와 윗면 돌리기는 두지 않는다
+ */
+export const pictureState = (stage: AnyStage, c: DrillCase): PuzzleState =>
+  drillStartWith(stage, c, [], "");
+
+/** 상황 그림의 칸 색(스티커 자리마다 0~5, 단계의 가리기로 가린 칸은 null, 코어 `picture_colors`) */
+export function pictureColors(
+  stage: AnyStage,
+  c: DrillCase,
+): (number | null)[] {
+  return maskedColors(stage, pictureState(stage, c));
+}
+
+function maskedColors(stage: AnyStage, s: PuzzleState): (number | null)[] {
+  const n = stageSize(stage);
+  const mask = maskFor(n, stage.mask);
+  const shown = mask ? maskAtSlots(s, mask) : null;
+  return Array.from(faceColors(n, s), (c, i) =>
+    shown && shown[i] !== "visible" ? null : c,
+  );
+}
+
+/**
+ * 상황 그림을 윗면 평면도로 그리나(아니면 비스듬한 입체 그림, 코어 `picture_is_top`). 그 단계 모든 상황에서 그림에 보이는
+ * 칸 가운데 쥔 방향의 맞춘 큐브(세로축으로 돌린 넷 가운데 하나)와 다른 칸이 모두 위 층에 있으면 평면도다
+ */
+export function pictureIsTop(stage: AnyStage): boolean {
+  const n = stageSize(stage);
+  const held = applyMoves(n, solvedCube(n), parse(n, stage.hold));
+  const turned = ["", "y", "y2", "y'"].map((y) =>
+    maskedColors(stage, applyMoves(n, held, parse(n, y))),
+  );
+  const topo = cubeTopology(n);
+  const isTop = (i: number) => {
+    const piece = topo.stickers[i]?.piece ?? -1;
+    // 사이트 조각 좌표는 0.5 단위(코어는 두 배 정수)
+    return topo.pieces[piece]?.position[1] === (n - 1) / 2;
+  };
+  return (
+    stage.cases.length > 0 &&
+    stage.cases.every((c) => {
+      const pic = pictureColors(stage, c);
+      return turned.some((h) => pic.every((a, i) => a === h[i] || isTop(i)));
+    })
+  );
 }
 
 /** 낱말 하나 → 면·돌리기 이름과 시계 방향 쿼터 수(「U」 1, 「U2」·「U2'」 2, 「U'」 3) */

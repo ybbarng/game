@@ -17,12 +17,14 @@
 #[cfg(test)]
 use crate::judge::goal_met;
 use crate::judge::{drill_goal_met, Goal};
+use crate::mask::{mask_at_slots, mask_for, Visibility};
 use crate::notation::{invert_moves, parse_moves, CubeMove};
 use crate::practice::{
     alg_tokens, align_prefix, count_moves, stage_by_id, DrillCase, PracticeStage,
 };
 use crate::rng::Rng;
 use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
+use crate::topology::cube_topology;
 
 const AUFS: [&str; 4] = ["", "U", "U2", "U'"];
 /// 채우기 공식을 이만큼 이어 붙인다
@@ -160,6 +162,56 @@ pub fn drill_start(stage: &PracticeStage, c: &DrillCase, rng: &mut Rng) -> State
         ""
     };
     drill_start_with(stage, c, &fill, turn)
+}
+
+/// 상황 그림에서 가린 칸의 색 번호(앱 `COLOR_MASKED`와 같은 값, 사이트는 null)
+pub const PICTURE_MASKED: u8 = 6;
+
+/// 「연습할 상황 고르기」 창의 상황 그림 모양(docs/47 16-61): 연습을 시작할 때와 같은 쥐기·상황 만들기이고, 보지 않는 곳을
+/// 흐트러뜨리는 채우기와 윗면 돌리기는 두지 않는다(그 둘은 섞을 때마다 달라지는 것이라 그림은 대표 하나로)
+pub fn picture_state(stage: &PracticeStage, c: &DrillCase) -> State {
+    drill_start_with(stage, c, &[], "")
+}
+
+/// 상황 그림의 칸 색(스티커 자리마다 0~5, 단계의 가리기로 가린 칸은 [`PICTURE_MASKED`])
+pub fn picture_colors(stage: &PracticeStage, c: &DrillCase) -> Vec<u8> {
+    masked_colors(stage, &picture_state(stage, c))
+}
+
+fn masked_colors(stage: &PracticeStage, st: &State) -> Vec<u8> {
+    let n = stage.n;
+    let mut colors = face_colors(n, st);
+    if let Some(m) = mask_for(n, stage.mask) {
+        for (c, v) in colors.iter_mut().zip(mask_at_slots(st, &m)) {
+            if v != Visibility::Visible {
+                *c = PICTURE_MASKED;
+            }
+        }
+    }
+    colors
+}
+
+/// 상황 그림을 윗면 평면도로 그리나(아니면 비스듬한 입체 그림). 그 단계 모든 상황에서 그림에 보이는 칸 가운데 쥔 방향의
+/// 맞춘 큐브와 다른 칸이 모두 위 층에 있으면 평면도다(OLL·PLL·노란 십자·코너 방향처럼 위 층만 보는 단계). 상황을 만드는
+/// 공식이 큐브를 세로축으로 돌려 끝나면(y가 남는 PLL 공식) 맞춘 큐브도 그만큼 돌려 견준다
+pub fn picture_is_top(stage: &PracticeStage) -> bool {
+    let n = stage.n;
+    let held = apply_moves(n, &solved_cube(n), &parse(n, stage.hold));
+    let turned: Vec<Vec<u8>> = ["", "y", "y2", "y'"]
+        .iter()
+        .map(|y| masked_colors(stage, &apply_moves(n, &held, &parse(n, y))))
+        .collect();
+    let topo = cube_topology(n);
+    let top = n as i32 - 1;
+    !stage.cases.is_empty()
+        && stage.cases.iter().all(|c| {
+            let pic = picture_colors(stage, c);
+            turned.iter().any(|h| {
+                pic.iter().zip(h).enumerate().all(|(i, (a, b))| {
+                    a == b || topo.pieces[topo.stickers[i].piece].position[1] == top
+                })
+            })
+        })
 }
 
 /// 낱말 하나 → (면·돌리기 이름, 시계 방향 쿼터 수 1·2·3). 「U」 1, 「U2」·「U2'」 2, 「U'」 3
@@ -500,7 +552,6 @@ impl DrillSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mask::{mask_at_slots, mask_for, Visibility};
     use crate::practice::{case_start, PRACTICE_N};
     use crate::practice_data::PRACTICE_STAGES;
 
@@ -543,6 +594,70 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    // 상황 그림은 연습을 시작할 때 보이는 모습이다: 섞을 때 만든 시작 모양과 보이는 칸이 같다(윗면을 돌려 내는 단계는
+    // 같은 윗면 돌리기를 맞추면). 윗면을 돌리지 않는 단계는 그대로 같다. 모든 단계·상황, 씨앗 여럿
+    #[test]
+    fn picture_shows_the_drill_start() {
+        for stage in PRACTICE_STAGES {
+            for c in stage.cases {
+                let pic = picture_colors(stage, c);
+                assert_eq!(pic.len(), 6 * stage.n * stage.n);
+                for seed in 0..4u32 {
+                    let mut rng = Rng::new(seed * 31 + 7);
+                    let shown = masked_colors(stage, &drill_start(stage, c, &mut rng));
+                    if !random_auf(stage) {
+                        assert_eq!(pic, shown, "{} {} 씨앗 {seed}", stage.id, c.id);
+                        continue;
+                    }
+                    let n = stage.n;
+                    let same = AUFS.iter().any(|t| {
+                        let turned = apply_moves(n, &picture_state(stage, c), &parse(n, t));
+                        masked_colors(stage, &turned) == shown
+                    });
+                    assert!(
+                        same,
+                        "{} {} 씨앗 {seed}: 그림과 시작 모습이 다름",
+                        stage.id, c.id
+                    );
+                }
+            }
+        }
+    }
+
+    // 위 층만 보는 단계는 윗면 평면도, 그 밖은 입체 그림
+    #[test]
+    fn last_layer_stages_use_the_top_picture() {
+        for id in [
+            "oll",
+            "pll",
+            "2look-oll",
+            "2look-pll",
+            "beginner-yellow-cross",
+            "beginner-edges",
+            "tf-eo",
+            "tf-twist",
+            "ortega-oll",
+            "222-top-face",
+            "222-top-layer",
+        ] {
+            assert!(picture_is_top(stage_by_id(id).unwrap()), "{id}");
+        }
+        for id in [
+            "f2l",
+            "beginner-cross",
+            "beginner-first-corners",
+            "beginner-second",
+            "zz-pair",
+            "pt-222",
+            "roux-fb",
+            "roux-lse-ep",
+            "ortega-pbl",
+            "444-edge-pairs",
+        ] {
+            assert!(!picture_is_top(stage_by_id(id).unwrap()), "{id}");
         }
     }
 

@@ -6,7 +6,12 @@
 import { type CubeMove, faceColors, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
-import { DrillSession, joinAligned } from "../practice/drill";
+import {
+  DrillSession,
+  joinAligned,
+  pictureColors,
+  pictureIsTop,
+} from "../practice/drill";
 import { CUBIE_STAGES } from "../practice/size-stages";
 import { stageSize } from "../practice/types";
 import { fixtureJson } from "./core-fixtures";
@@ -24,6 +29,24 @@ function starts() {
       const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
       return { id: c.id, seed, start: colorsOf(d.n, d.start) };
     }),
+  }));
+}
+
+/**
+ * 「연습할 상황 고르기」 상황 그림(docs/47 16-61): 모든 단계의 그림 방식(윗면 평면도인가)과 상황마다 칸 색(가린 칸은 6,
+ * 앱 `COLOR_MASKED`와 같은 값)
+ */
+function pictures() {
+  return CUBIE_STAGES.map((stage) => ({
+    kind: "picture",
+    stage: stage.id,
+    top: pictureIsTop(stage),
+    cases: stage.cases.map((c) => ({
+      id: c.id,
+      colors: pictureColors(stage, c)
+        .map((x) => x ?? 6)
+        .join(""),
+    })),
   }));
 }
 
@@ -204,10 +227,11 @@ function runScenario(sc: Scenario) {
 export function buildDrill(): string {
   return fixtureJson(
     {
-      what: "상황 반복 연습(practice/drill.ts ↔ 코어 drill.rs): 단계·상황·씨앗 → 시작 모양, 공식마다 처음 통과한 낱말 차례, 진행기 차례(수·되돌리기·다음 상황·맞춘 모양·공식 고르기) → 상황·단계·통과·시간·수·친 수·공식 목록·모양",
+      what: "상황 반복 연습(practice/drill.ts ↔ 코어 drill.rs): 단계·상황·씨앗 → 시작 모양, 상황 그림(평면도인가·칸 색), 공식마다 처음 통과한 낱말 차례, 진행기 차례(수·되돌리기·다음 상황·맞춘 모양·공식 고르기) → 상황·단계·통과·시간·수·친 수·공식 목록·모양",
     },
     [
       ...starts(),
+      ...pictures(),
       ...follows(),
       ...passes(),
       {

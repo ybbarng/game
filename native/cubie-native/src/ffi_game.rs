@@ -12,6 +12,7 @@ use cube_core::hint::{pick_hint, HintAnswer};
 use cube_core::keys::actions::parse_action;
 use cube_core::keys::keymap::KeyBinding;
 use cube_core::keys::{cubie_uses, preset_keymap, Command, KeyInput, Keymap, Preset};
+use cube_core::practice::stage_by_id;
 use cube_core::replay::replay_steps;
 use cube_core::solved_cube;
 use cube_core::state::face_colors;
@@ -634,6 +635,40 @@ pub unsafe extern "C" fn cubie_practice_cases(stage: *const c_char, out: *mut u8
     unsafe { write_str(&crate::drill::case_menu_lines(stage).join("\n"), out, len) }
 }
 
+/// 「연습할 상황 고르기」 창의 상황 그림 칸 색(docs/47 16-61, 코어 `drill::picture_colors`): 스티커 자리마다 색 번호
+/// 0~5(U R F D L B), 가린 칸은 [`COLOR_MASKED`]. `out`에 `len`칸까지 쓰고 쓴 칸 수를 돌려준다. 모르는 단계·상황이면 0
+///
+/// # Safety
+/// 글은 NUL로 끝나는 C 글(NULL이면 빈 글), `out`은 `len`바이트를 쓸 수 있는 자리.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_drill_picture(
+    stage: *const c_char,
+    case_id: *const c_char,
+    out: *mut u8,
+    len: u32,
+) -> u32 {
+    let s = |p| unsafe { c_str(p) }.unwrap_or("");
+    let Some(st) = stage_by_id(s(stage)) else {
+        return 0;
+    };
+    let Some(c) = st.case(s(case_id)) else {
+        return 0;
+    };
+    let colors = cube_core::drill::picture_colors(st, c);
+    let k = colors.len().min(len as usize);
+    unsafe { std::ptr::copy_nonoverlapping(colors.as_ptr(), out, k) };
+    k as u32
+}
+
+/// 단계의 상황 그림이 윗면 평면도인가(아니면 비스듬한 입체 그림, 코어 `drill::picture_is_top`). 모르는 단계면 false
+///
+/// # Safety
+/// `stage`는 NUL로 끝나는 C 글(NULL이면 빈 글).
+#[no_mangle]
+pub unsafe extern "C" fn cubie_drill_picture_top(stage: *const c_char) -> bool {
+    stage_by_id(unsafe { c_str(stage) }.unwrap_or("")).is_some_and(cube_core::drill::picture_is_top)
+}
+
 /// 상황 반복 연습을 연다(그 단계 크기의 한 판만, 시각은 [`cubie_game_set_now`]). `case_id`가 빈 글이면 그 단계 상황
 /// 섞어서. 못 열면 false
 ///
@@ -1094,6 +1129,47 @@ mod tests {
             cubie_game_shown_colors(g, colors.as_mut_ptr(), 54);
             assert!(!colors.contains(&COLOR_MASKED));
             cubie_game_free(g);
+        }
+    }
+
+    /// 고르기 창 상황 그림은 그 상황 연습을 열었을 때 큐브 창이 칠하는 칸 색과 같다(윗면을 돌려 내지 않는 단계는 그대로)
+    #[test]
+    fn drill_picture_is_what_the_cube_window_paints() {
+        assert_eq!(cube_core::drill::PICTURE_MASKED, COLOR_MASKED);
+        unsafe {
+            for (stage, n) in [
+                (c"beginner-cross", 3usize),
+                (c"beginner-first-corners", 3),
+                (c"444-edge-pairs", 4),
+            ] {
+                let stage_id = stage.to_str().unwrap();
+                let st = stage_by_id(stage_id).unwrap();
+                assert!(st.hold.is_empty(), "윗면을 돌려 내지 않는 단계");
+                let case_id = st.cases[st.cases.len() - 1].id;
+                let cid = std::ffi::CString::new(case_id).unwrap();
+                let mut pic = vec![0u8; 6 * n * n];
+                let k = cubie_drill_picture(
+                    stage.as_ptr(),
+                    cid.as_ptr(),
+                    pic.as_mut_ptr(),
+                    pic.len() as u32,
+                );
+                assert_eq!(k as usize, 6 * n * n, "{stage_id}");
+                let g = cubie_game_new(n as u32);
+                assert!(cubie_game_drill_start(g, stage.as_ptr(), cid.as_ptr(), 9));
+                let mut shown = vec![0u8; 6 * n * n];
+                cubie_game_shown_colors(g, shown.as_mut_ptr(), shown.len() as u32);
+                assert_eq!(pic, shown, "{stage_id} {case_id}");
+                cubie_game_free(g);
+            }
+            assert!(cubie_drill_picture_top(c"pll".as_ptr()));
+            assert!(!cubie_drill_picture_top(c"f2l".as_ptr()));
+            assert!(!cubie_drill_picture_top(c"없는-단계".as_ptr()));
+            let mut out = [0u8; 54];
+            assert_eq!(
+                cubie_drill_picture(c"pll".as_ptr(), c"없는-상황".as_ptr(), out.as_mut_ptr(), 54),
+                0
+            );
         }
     }
 

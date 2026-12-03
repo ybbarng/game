@@ -27,6 +27,9 @@ public struct MenuKey: Equatable, Sendable {
   public static let shortcuts = MenuKey(key: f1)
   /// 메뉴 「공식 연습 ▸ 공식 목록」 옆 키: F2(맥북은 fn+F2). 반복 연습 중에만 앱이 키 감시에서 가로챈다(docs/47 16-52)
   public static let algs = MenuKey(key: function(0xF705))
+  /// 메뉴 「공식 연습 ▸ 연습할 상황 고르기…」 옆 키: F3(맥북은 fn+F3). 큐브 창이 키를 받을 때 앱이 가로채 고르기 창을
+  /// 연다(docs/47 16-61)
+  public static let picker = MenuKey(key: function(0xF706))
   /// 메뉴 「힌트」 옆 키: `\`(웹 `HINT_KEYS`의 "Backslash"와 같아야 한다). 웹이 받는다
   public static let hint = MenuKey(key: "\\")
 
