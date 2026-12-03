@@ -21,9 +21,9 @@ const pll = (
 export const PLL_GROUPS = {
   edges: "엣지 블럭만 바꿈",
   corners: "코너 블럭만 바꿈",
-  adjacent: "이웃 코너 둘 + 엣지 블럭 바꿈",
-  diagonal: "대각선 코너 둘 + 엣지 블럭 바꿈",
-  g: "G 묶음(코너 블럭 셋·엣지 블럭 셋 돌림)",
+  adjacent: "이웃한 코너 블럭 둘 + 엣지 블럭 바꿈",
+  diagonal: "대각선 코너 블럭 둘 + 엣지 블럭 바꿈",
+  g: "G퍼뮤 묶음(코너 블럭 셋·엣지 블럭 셋 돌림)",
 } as const;
 
 export const PLL_CASES: AlgCase[] = [
