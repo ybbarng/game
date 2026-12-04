@@ -27,7 +27,7 @@ import {
   ll1Role,
   loadLl1Algs,
 } from "./algs-1lll";
-import { NEW_CHUNK, NEXT_CHUNK, teachChunks } from "./chunk-words";
+import { chunkSays, demoStart, teachChunks, turnedSays } from "./chunk-words";
 import { LL_HOLDS } from "./full-ll-picks";
 import { goalMet } from "./judge";
 import {
@@ -128,7 +128,13 @@ function bodyChunks(id: string): AlgChunk[] {
       moves: c.moves,
       says: c.kind === "auf" ? "윗면을 돌려요." : c.say,
     }));
-  if (r.role === "new") return teachChunks(chunkAlg(ll1Alg(id).alg, "ll1"));
+  if (r.role === "new") {
+    const { pre, alg } = ll1Alg(id);
+    return teachChunks(
+      chunkAlg(alg, "ll1"),
+      demoStart(`${pre} ${alg}`.trim(), pre),
+    );
+  }
   const turn = (m: string) =>
     r.rel === "inverse"
       ? invertAlg(m)
@@ -136,9 +142,11 @@ function bodyChunks(id: string): AlgChunk[] {
         ? mirrorAlg(m)
         : invertAlg(mirrorAlg(m));
   const name = ll1Name(r.src);
-  const made = bodyChunks(r.src).map((c) => ({
+  const srcChunks = bodyChunks(r.src);
+  const says = turnedSays(`「${name}」`, srcChunks, REL[r.rel]);
+  const made = srcChunks.map((c, i) => ({
     moves: turn(c.moves),
-    says: `「${name}」 공식의 「${c.moves}」 덩어리를 ${REL[r.rel]} 친 수예요.`,
+    says: says[i] as string,
   }));
   return r.rel === "mirror" ? made : made.reverse();
 }
@@ -197,8 +205,11 @@ export function ll1Plan(id: string): string {
   if (chunks.some((c) => c.kind === "repeat"))
     return `같은 덩어리 ${topic(chunks[0]?.moves ?? "")} 되풀이하는 공식이에요.${slice}`;
   // 덩어리가 모두 앞에서 배운 공식(의 일부)이면 그렇게 부른다(독자 검토: 「새로 외우는」과 어긋났다)
-  const said = teachChunks(chunks).map((c) => c.says);
-  if (said.every((s) => s !== NEW_CHUNK && s !== NEXT_CHUNK))
+  if (
+    chunks.every(
+      (c) => chunkSays(c) !== null || ["U", "U'", "U2"].includes(c.moves),
+    )
+  )
     return `앞에서 배운 공식(의 일부)을 이어 친 공식이에요. 덩어리마다 어느 공식인지 봐요.${slice}`;
   return `새로 외우는 공식이에요. 덩어리로 나눠 익혀요.${slice}`;
 }
@@ -431,7 +442,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
   return [
     {
       kind: "quiz",
-      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${n}가지 가운데 ${copula(parts.join(", "))}.${before} 이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
+      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${n}가지 가운데 ${copula(parts.join(", "))}.${before}\n이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
       setup: { alg: ll1HeldSetup(skip ?? (o.caseIds[0] as string)) },
       mask: MASK,
       sheet: `ll-1lll-o${o.num}` as SheetName,

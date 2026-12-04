@@ -65,6 +65,7 @@ const LIST = `(${NAME}(?:·${NAME})*)`;
 export type PairClaim =
   | { kind: "exact"; pairs: PairName[] }
   | { kind: "atLeast"; pairs: PairName[] }
+  | { kind: "fixed"; pairs: PairName[] }
   | { kind: "none" };
 
 const split = (s: string) => s.split("·") as PairName[];
@@ -81,6 +82,15 @@ export function pairClaims(says: string): PairClaim[] {
     out.push({ kind: "atLeast", pairs: split(m[1] as string) });
   for (const m of says.matchAll(new RegExp(`${LIST} 짝을 위 층으로 꺼내`, "g")))
     out.push({ kind: "atLeast", pairs: split(m[1] as string) });
+  // 「앞-오른쪽 짝을 위 층으로 꺼내요. 다른 짝은 제자리예요.」는 정확히 그 짝들
+  for (const m of says.matchAll(
+    new RegExp(`${LIST} 짝을 위 층으로 꺼내요\\. 다른 짝은 제자리예요`, "g"),
+  ))
+    out.push({ kind: "exact", pairs: split(m[1] as string) });
+  for (const m of says.matchAll(
+    new RegExp(`${LIST} 짝은 제자리로 돌아(?:와|오)`, "g"),
+  ))
+    out.push({ kind: "fixed", pairs: split(m[1] as string) });
   if (/네 짝 모두 흐트러져/.test(says))
     out.push({ kind: "exact", pairs: [...PAIR_NAMES] });
   if (/짝을 (?:모두 |한꺼번에 )?제자리에 넣어요/.test(says))
@@ -100,6 +110,10 @@ export function pairClaimErrors(says: string, s: PuzzleState): string[] {
       [...c.pairs].sort().join() !== [...now].sort().join()
     )
       errs.push(`${c.pairs.join("·")}만이라 했는데 ${now.join("·") || "없음"}`);
+    if (c.kind === "fixed" && c.pairs.some((p) => now.includes(p)))
+      errs.push(
+        `${c.pairs.join("·")}이 돌아왔다 했는데 흐트러짐: ${now.join("·")}`,
+      );
     if (c.kind === "atLeast" && !c.pairs.every((p) => now.includes(p)))
       errs.push(
         `${c.pairs.join("·")}이 흐트러졌다 했는데 ${now.join("·") || "없음"}`,

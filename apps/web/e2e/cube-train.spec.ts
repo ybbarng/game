@@ -588,6 +588,19 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 �
     "/cube/train?set=1lll&group=1lll-o33&mode=check",
   );
   await expect(page.locator("[data-choice]")).toHaveCount(3);
+  // 강 글 문단(줄바꿈)은 따로 그려 사이를 띄운다: 쥐는 법 · 갈래 셈 · 미리 읽기 세 문단
+  const paras = page.locator("[data-step-body] > [data-step-para]");
+  await expect(paras).toHaveCount(3);
+  await expect(paras.nth(2)).toHaveText(/^\s*이름대로 미리 읽기로/);
+  // 첫 문단 아래와 둘째 문단 위 사이가 8px 넘게 빈다
+  const gap = await page.locator("[data-step-body]").evaluate((el) => {
+    const [p1, p2] = Array.from(el.children);
+    return (
+      (p2?.getBoundingClientRect().top ?? 0) -
+      (p1?.getBoundingClientRect().bottom ?? 0)
+    );
+  });
+  expect(gap).toBeGreaterThanOrEqual(8);
   await shot(page, "1lll-o33-first", info.project.name);
   await forms.nth(1).locator("summary").click();
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);

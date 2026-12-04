@@ -9,7 +9,7 @@
 // 시험 `zz-zbll-lessons.test.ts`가 엔진으로 본다: 시연·해 보기 상황에서 공식이 다 맞추는지, 알아보는 쪽의 답, 묶음 강이
 // 그 묶음 경우를 한 번씩 가르치는지, 짝이라고 부른 공식이 앞에서 익힌 공식의 거꾸로·거울인지.
 import { copula, ro, topic, wa } from "@/lib/josa";
-import { splitNew, teachChunks } from "./chunk-words";
+import { demoStart, teachChunks, turnedSays } from "./chunk-words";
 import { collShape, type End } from "./coll-picks";
 import { SHAPE_FOCUS } from "./lessons-zz-coll";
 import { PLACE_WORD, ZBLL_INTRO_ID, ZBLL_RECOG_ID } from "./lessons-zz-zbll";
@@ -87,9 +87,12 @@ const REL: Record<NonNullable<ZbllPick["from"]>[1], string> = {
 };
 
 /** 고른 공식의 덩어리를 시연 덩어리로(덩어리 말은 1LLL 강과 함께 쓴다, chunk-words.ts) */
-const ownChunks = (id: string): AlgChunk[] => teachChunks(zbllPick(id).chunks);
-
-export { splitNew };
+const ownChunks = (id: string): AlgChunk[] => {
+  const p = zbllPick(id);
+  const moves = p.chunks.flatMap((c) => c.inner ?? [c]).map((c) => c.moves);
+  const demo = [p.pre, ...moves, p.post].filter((m) => m !== "").join(" ");
+  return teachChunks(p.chunks, demoStart(demo, p.pre));
+};
 
 /** 짝이 앞에서 익힌 경우의 공식에서 만들어졌나 */
 const pairFrom = (id: string): [string, keyof typeof REL] | null => {
@@ -111,9 +114,11 @@ function bodyChunks(id: string): AlgChunk[] {
       : rel === "mirror"
         ? mirrorAlg(m)
         : invertAlg(mirrorAlg(m));
-  const made = bodyChunks(src).map((c) => ({
+  const srcChunks = bodyChunks(src);
+  const says = turnedSays(name, srcChunks, REL[rel]);
+  const made = srcChunks.map((c, i) => ({
     moves: turn(c.moves),
-    says: `${name} 공식의 「${c.moves}」 덩어리를 ${REL[rel]} 친 수예요.`,
+    says: says[i] as string,
   }));
   return rel === "mirror" ? made : made.reverse();
 }
