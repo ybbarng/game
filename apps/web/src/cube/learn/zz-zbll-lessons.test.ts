@@ -11,7 +11,6 @@ import {
 } from "./lessons-zz-zbll";
 import {
   bhRelation,
-  splitNew,
   zbllCase,
   zbllHeldSetup,
   zbllLessonSteps,
@@ -312,25 +311,16 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       }
     });
 
-    it("새로 외우는 덩어리는 한 수씩 쪼개지지 않고 다섯 수를 넘지 않으며(이어지면 「이어서 외우는」), 「아래 두 층이 돌아와요」처럼 맞지 않는 말이 없다", () => {
-      expect(splitNew("R' U R U2 R L' U' L U R2 U2 L' U2 R L")).toEqual([
-        "R' U R U2",
-        "R L' U'",
-        "L U R2 U2",
-        "L' U2 R L",
-      ]);
+    // 덩어리 나누기·하는 일 말이 엔진 상태와 맞는지는 chunk-words.test.ts가 본다(docs/47 16-76)
+    it("시연 덩어리는 다른 공식의 「가운데 부분」으로 부르지 않고, 「새로 외우는 덩어리」가 둘 이어지지 않는다", () => {
       for (const id of allIds) {
-        const chunks = demoOf(id).chunks ?? [];
-        for (const c of chunks.filter((x) => x.says.includes("외우는 덩어리")))
-          expect(c.moves.split(" ").length, id).toBeLessThanOrEqual(5);
-        const says = chunks.map((c) => c.says);
+        const says = (demoOf(id).chunks ?? []).map((c) => c.says);
         for (let i = 1; i < says.length; i++)
           expect(
             says[i] === "새로 외우는 덩어리예요." &&
               says[i - 1] === "새로 외우는 덩어리예요.",
             id,
           ).toBe(false);
-        expect(says.join(" "), id).not.toContain("아래 두 층이 돌아와요");
         expect(says.join(" "), id).not.toContain("가운데 부분");
       }
     });
