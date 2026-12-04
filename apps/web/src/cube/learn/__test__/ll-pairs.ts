@@ -88,7 +88,7 @@ export function pairClaims(says: string): PairClaim[] {
   ))
     out.push({ kind: "exact", pairs: split(m[1] as string) });
   for (const m of says.matchAll(
-    new RegExp(`${LIST} 짝은 제자리로 돌아와`, "g"),
+    new RegExp(`${LIST} 짝은 제자리로 돌아(?:와|오)`, "g"),
   ))
     out.push({ kind: "fixed", pairs: split(m[1] as string) });
   if (/네 짝 모두 흐트러져/.test(says))

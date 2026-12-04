@@ -176,7 +176,7 @@ export function upLayerWords(
     parts.push([`코너 블럭 ${NUM[c.moved]}의 자리를 바꾸고`, "바꿔요"]);
   if (c.turned)
     parts.push([
-      `${c.moved ? "" : "코너 블럭 "}${obj(NUM[c.turned] as string)} 제자리에서 돌리고`,
+      `${c.moved ? "다른 " : ""}코너 블럭 ${obj(NUM[c.turned] as string)} 제자리에서 돌리고`,
       "돌려요",
     ]);
   if (e.moved)
@@ -225,8 +225,9 @@ export function slotWords(
   const out = changed.every((p) => up(wAfter, slotIds(before, p)));
   const came = changed.every((p) => up(wBefore, slotIds(after, p)));
   const list = pairList(changed);
-  if (out && came) return `${list} 자리 블럭을 위 층 블럭과 바꿔 넣어요.`;
-  if (out) return `${list} 자리 블럭을 위 층으로 꺼내요.`;
+  if (out && came)
+    return `${list} 자리에 든 블럭을 위 층으로 올리고, 위 층 블럭을 그 자리에 넣어요.`;
+  if (out) return `${list} 자리에 든 블럭을 위 층으로 올려요.`;
   return null;
 }
 
@@ -262,15 +263,17 @@ export function effectWords(before: PuzzleState, moves: string): string | null {
         : `흐트러진 것은 여전히 ${pairList(a)} 짝뿐이에요.`;
     return slotWords(before, after) ?? still;
   }
-  const said: string[] = [];
-  if (back.length) said.push(`${pairList(back)} 짝은 제자리로 돌아와요.`);
-  if (fresh.length)
-    said.push(
-      out(fresh)
-        ? `${pairList(fresh)} 짝을 위 층으로 꺼내요.`
-        : `${pairList(fresh)} 짝도 흐트러져요.`,
-    );
-  return `${said.join(" ")} ${now}`;
+  // 한 짝이 돌아오고 다른 짝이 흐트러지면 「대신」으로 이어 좋아진 것과 나빠진 것을 가른다(독자 검토)
+  const freshWords = out(fresh)
+    ? `${pairList(fresh)} 짝을 위 층으로 꺼내요.`
+    : `${pairList(fresh)} 짝이 흐트러져요.`;
+  const said =
+    back.length && fresh.length
+      ? `${pairList(back)} 짝은 제자리로 돌아오고, 대신 ${freshWords}`
+      : back.length
+        ? `${pairList(back)} 짝은 제자리로 돌아와요.`
+        : freshWords.replace("짝이 흐트러져요", "짝도 흐트러져요");
+  return `${said} ${now}`;
 }
 
 /** 시연 큐브의 공식 앞 상태: 흰 면 아래로 쥔 모양(`z2` 뒤 시연 공식을 거꾸로 친 것)에서 공식 앞 윗면 돌리기까지 친 것 */
@@ -293,6 +296,12 @@ const VARIANT_WORD: Record<string, string> = {
   거울: "거울에 비춰",
   "거울 거꾸로": "거울에 비춰 거꾸로",
 };
+/**
+ * 2단계 OLL에서 배운 덩어리. 그 거꾸로·거울은 「R U R' U' 덩어리를 거꾸로 친 수」로 부른다. R' F R F'는 ZZ로 오는 사람이 배우지
+ * 않았을 수 있어 그대로 나올 때만 수로 부르고, 거꾸로·거울은 하는 일만 말한다(독자 검토)
+ */
+const LEARNED_TRIGGER = "R U R' U'";
+
 /** 알려진 네 수 덩어리(그 거꾸로·거울 포함) → [본디 이름, 바꿈] */
 export const KNOWN_TRIGGERS: Map<string, [string, string]> = (() => {
   const m = new Map<string, [string, string]>();
@@ -475,9 +484,11 @@ function pieceSays(p: Piece, before: PuzzleState, prev?: Piece): string | null {
     if (prev?.trigger && prev.core === p.core && p.lead.length === 0)
       name = "같은 덩어리를 한 번 더 쳐요.";
     else
-      name = v
-        ? `${topic(p.core)} ${triggerName(p.trigger)}를 ${VARIANT_WORD[v]} 친 수예요.`
-        : `${base} 덩어리예요.`;
+      name = !v
+        ? `${base} 덩어리예요.`
+        : base === LEARNED_TRIGGER
+          ? `${topic(p.core)} ${obj(triggerName(p.trigger))} ${VARIANT_WORD[v]} 친 수예요.`
+          : null;
   }
   if (name === null && effect === null) return null;
   return [
@@ -537,7 +548,7 @@ export function teachChunks(
           c.kind === "setup" || c.kind === "undo"
             ? undefined
             : firstRep
-              ? `이 덩어리를 ${TIMES[reps] ?? reps} 번 이어 쳐요.`
+              ? `같은 덩어리를 ${TIMES[reps] ?? reps} 번 이어 쳐요. 먼저 한 번 쳐요.`
               : says,
         role:
           c.kind === "setup" ? "setup" : c.kind === "undo" ? "undo" : undefined,
@@ -557,9 +568,13 @@ export function teachChunks(
   joined.forEach((p, i) => {
     const moves = movesOf(p);
     let says: string;
-    if (p.role === "setup" && p.lead.length === 0 && p.tail.length === 0)
-      says = chunkSays({ moves, kind: "setup", say: "" }) as string;
-    else if (p.role === "undo" && p.lead.length === 0 && p.tail.length === 0)
+    if (p.role === "setup" && p.lead.length === 0 && p.tail.length === 0) {
+      // 옮겨 둔 뒤 어느 짝이 흐트러졌는지 말해 두면 다음 덩어리 말(「이제 …만」)과 견줄 수 있다(독자 검토)
+      const moved = effectWords(state, moves);
+      says = moved
+        ? `먼저 이 수로 블럭을 옮겨 둬요. ${moved} 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.`
+        : (chunkSays({ moves, kind: "setup", say: "" }) as string);
+    } else if (p.role === "undo" && p.lead.length === 0 && p.tail.length === 0)
       says = chunkSays({ moves, kind: "undo", say: "" }) as string;
     else if (p.role) {
       // 처음 흐트러뜨리기·되돌리기에 한 수를 붙였으면 그 수 말을 앞뒤에 둔다
@@ -595,7 +610,7 @@ export function turnedSays(
     const nth = src.slice(0, i + 1).filter((x) => x.moves === c.moves).length;
     const which =
       same > 1
-        ? `「${c.moves}」 덩어리 가운데 ${ORDINAL[nth]}를`
+        ? `「${c.moves}」 덩어리 가운데 ${obj(ORDINAL[nth] as string)}`
         : `「${c.moves}」 덩어리를`;
     return `${name} 공식의 ${which} ${how} 친 수예요.`;
   });

@@ -94,10 +94,12 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
   if (/아래 두 층이 돌아와요/.test(says) && !goalMet(n, after, "f2l"))
     errs.push("아래 두 층이 돌아온다 했는데 아님");
   const slot = says.match(
-    new RegExp(`${LIST} 자리 블럭을 위 층(?: 블럭과 바꿔 넣어요|으로 꺼내요)`),
+    new RegExp(
+      `${LIST} 자리에 든 블럭을 위 층으로 올(?:리고, 위 층 블럭을 그 자리에 넣어요|려요)`,
+    ),
   );
   if (slot) {
-    const swap = slot[0].includes("바꿔 넣어요");
+    const swap = slot[0].includes("그 자리에 넣어요");
     for (const p of (slot[1] as string).split("·") as PairName[])
       for (const xs of slotSpots(p)) {
         const was = before.perm[xs[0] as number] as number;
@@ -140,9 +142,7 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
   if (/짝은 모두 제자리에 둔 채 위 층에서/.test(says)) {
     const m = upMoves(before, after);
     const c = says.match(/코너 블럭 (하나|둘|셋|넷)의 자리를 바(?:꾸|꿔)/);
-    const ct = says.match(
-      /(?:코너 블럭 |바꾸고 )(하나|둘|셋|넷)[을를] 제자리에서 돌/,
-    );
+    const ct = says.match(/코너 블럭 (하나|둘|셋|넷)[을를] 제자리에서 돌/);
     const e = says.match(/엣지 블럭 (하나|둘|셋|넷)의 자리를 바(?:꾸|꿔)/);
     const et = says.match(
       /(?:엣지 블럭 |바꾸고 )(하나|둘|셋|넷)[을를] 제자리에서 뒤집/,
@@ -239,11 +239,11 @@ describe("덩어리 나누기", () => {
     const trig = teachChunks(chunkAlg("R2 D R U R' U' D' R2", "ll1"));
     expect(trig.map((c) => c.moves)).toEqual(["R2 D", "R U R' U'", "D' R2"]);
     expect(trig[1]?.says).toBe(
-      "R U R' U' 덩어리예요. 앞-오른쪽 자리 블럭을 위 층 블럭과 바꿔 넣어요.",
+      "R U R' U' 덩어리예요. 앞-오른쪽 자리에 든 블럭을 위 층으로 올리고, 위 층 블럭을 그 자리에 넣어요.",
     );
   });
 
-  it("알려진 네 수 덩어리(그 거꾸로·거울)는 모두 그 이름으로 잡히고, 거꾸로·거울이라 한 말이 수와 맞는다", () => {
+  it("R U R' U'(그 거꾸로·거울)와 R' F R F' 그대로는 모두 그 이름으로 잡히고, 거꾸로·거울이라 한 말이 수와 맞는다", () => {
     let named = 0;
     for (const { id, chunks } of allDemos())
       for (const c of chunks) {
@@ -255,7 +255,9 @@ describe("덩어리 나누기", () => {
         const hit = KNOWN_TRIGGERS.get(core);
         // 앞에서 배운 공식(의 앞부분·뒷부분)·짝 시연·흐트러뜨리기와 되돌리기로 이름이 붙은 것은 그 이름이 먼저다
         const otherName = /앞에서 배운|공식의|되돌려요|옮겨 둬요/.test(c.says);
-        if (hit && !otherName) {
+        // R' F R F'의 거꾸로·거울은 배우지 않았을 수 있어 이름 대신 하는 일만 말한다
+        const learned = hit && (hit[0] === "R U R' U'" || hit[1] === "");
+        if (learned && !otherName) {
           expect(c.says, `${id} ${c.moves}`).toMatch(
             new RegExp(`${hit[0]} 덩어리|같은 덩어리를 한 번 더`),
           );
@@ -280,7 +282,7 @@ describe("덩어리 나누기", () => {
           expect(mv.trim(), `${id} ${c.moves}`).toBe(turned);
         }
       }
-    expect(named).toBeGreaterThan(10);
+    expect(named).toBeGreaterThanOrEqual(5);
   });
 });
 
