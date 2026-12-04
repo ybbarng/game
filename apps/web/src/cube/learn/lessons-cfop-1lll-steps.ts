@@ -442,7 +442,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
   return [
     {
       kind: "quiz",
-      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${n}가지 가운데 ${copula(parts.join(", "))}.${before} 이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
+      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${n}가지 가운데 ${copula(parts.join(", "))}.${before}\n이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
       setup: { alg: ll1HeldSetup(skip ?? (o.caseIds[0] as string)) },
       mask: MASK,
       sheet: `ll-1lll-o${o.num}` as SheetName,

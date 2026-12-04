@@ -336,36 +336,46 @@ function LessonView({
         data-step={at}
         data-step-kind={step.kind}
       >
-        {/* 줄바꿈(\n)은 줄로 보인다: 경우를 하나씩 줄로 늘어놓는 쪽(PLL 가르기, lessons-cfop-pll.ts) */}
-        <p
-          className="whitespace-pre-line break-keep text-base leading-relaxed"
+        {/* 줄바꿈(\n)은 문단 나눔: 문단마다 따로 두고 사이를 띄운다(경우를 하나씩 줄로 늘어놓는 쪽도, PLL 가르기 lessons-cfop-pll.ts) */}
+        <div
+          className="flex flex-col gap-3 break-keep text-base leading-relaxed"
           data-step-body
         >
-          {step.kind === "demo" ? (
-            // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
-            demoBodyParts(step.body).map((part, i) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: 문장 차례가 곧 열쇠다
-                key={i}
-                data-body-doing={part.doing ? "" : undefined}
-                className={cn(part.doing && !demoTurn && "text-white/40")}
-              >
+          {step.body.split("\n").map((para, pi) => (
+            <p
+              // biome-ignore lint/suspicious/noArrayIndexKey: 문단 차례가 곧 열쇠다
+              key={pi}
+              data-step-para
+            >
+              {/* 글로 읽을 때(화면 시험의 글 비교) 문단 사이가 붙지 않게 줄바꿈을 남긴다(화면에는 보이지 않는다) */}
+              {pi > 0 && "\n"}
+              {step.kind === "demo" ? (
+                // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
+                demoBodyParts(para).map((part, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: 문장 차례가 곧 열쇠다
+                    key={i}
+                    data-body-doing={part.doing ? "" : undefined}
+                    className={cn(part.doing && !demoTurn && "text-white/40")}
+                  >
+                    <MoveText
+                      text={touchText(part.text, noKeyboard)}
+                      n={lesson.size}
+                      letters={lesson.id.startsWith("bld")}
+                      keys={demoTurn}
+                    />
+                  </span>
+                ))
+              ) : (
                 <MoveText
-                  text={touchText(part.text, noKeyboard)}
+                  text={touchText(backViewText(para, backView), noKeyboard)}
                   n={lesson.size}
                   letters={lesson.id.startsWith("bld")}
-                  keys={demoTurn}
                 />
-              </span>
-            ))
-          ) : (
-            <MoveText
-              text={touchText(backViewText(step.body, backView), noKeyboard)}
-              n={lesson.size}
-              letters={lesson.id.startsWith("bld")}
-            />
-          )}
-        </p>
+              )}
+            </p>
+          ))}
+        </div>
         {step.table && (
           <table
             className="w-full border-collapse break-keep text-sm"
