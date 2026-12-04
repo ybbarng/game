@@ -19,8 +19,13 @@ import {
   loadLl1Picks,
 } from "./ll1-picks";
 import { invertAlg } from "./notation";
-import type { AlgChunk } from "./zbll-chunks";
+import { type AlgChunk, chunkAlg, hasShape } from "./zbll-chunks";
 import { htm, refAlg, usesBD } from "./zbll-known";
+
+/** 짜임이 보이지 않는 새 공식 수(docs/47 16-75, 감싼 꼴 탐색 뒤). 고르기를 다시 돌려 바뀌면 문서와 함께 고친다 */
+const SHAPELESS_NEW = 2;
+const halfFL = (alg: string) =>
+  alg.split(" ").filter((m) => /^[FLfl]2/.test(m)).length;
 
 const { cases } = ll1Catalog();
 const PICKS: Record<string, Ll1Pick> = Object.assign(
@@ -149,5 +154,36 @@ describe("1LLL 고른 공식(ll1-picks)", () => {
       vals.filter((v) => v.kind === "new").length,
     );
     expect(LL1_PICK_STATS.lenMax).toBe(Math.max(...vals.map((v) => v.len)));
+    const newOnes = vals.filter((v) => v.kind === "new");
+    expect(LL1_PICK_STATS.newShaped).toBe(
+      newOnes.filter((v) => hasShape(chunkAlg(v.alg, "ll1"))).length,
+    );
+    expect(LL1_PICK_STATS.newHalfTurnsFL).toBe(
+      newOnes.reduce((s, v) => s + halfFL(v.alg), 0),
+    );
+  });
+
+  it("새 공식은 짜임(흐트러뜨리고 되돌리기·되풀이)이 보이는 꼴을 먼저 골라, 짜임 없는 것이 정한 수만큼 남고 짜임 있는 것은 F·L 반 바퀴가 둘 이하다", () => {
+    const newOnes = Object.entries(PICKS).filter(([, v]) => v.kind === "new");
+    const shapeless = newOnes.filter(
+      ([, v]) => !hasShape(chunkAlg(v.alg, "ll1")),
+    );
+    expect(shapeless.length).toBe(SHAPELESS_NEW);
+    for (const [id, v] of newOnes)
+      if (hasShape(chunkAlg(v.alg, "ll1")))
+        expect(halfFL(v.alg), `${id} ${v.alg}`).toBeLessThanOrEqual(2);
+  });
+
+  it("감싼 꼴 탐색에서 온 새 공식(source conj)은 앞 두 수의 거꾸로로 끝나 정말 감싸여 있다", () => {
+    const conj = Object.entries(PICKS).filter(
+      ([, v]) => v.kind === "new" && v.source === "conj",
+    );
+    expect(conj.length).toBeGreaterThan(0);
+    for (const [id, v] of conj) {
+      const t = v.alg.split(" ");
+      expect(invertAlg(t.slice(0, 2).join(" ")), `${id} ${v.alg}`).toBe(
+        t.slice(-2).join(" "),
+      );
+    }
   });
 });

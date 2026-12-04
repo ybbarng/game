@@ -16,6 +16,8 @@ import knight from "./ll1-candidates/knight.json";
 import l from "./ll1-candidates/l.json";
 import tscw from "./ll1-candidates/tscw.json";
 import { LL1_BUNDLES, ll1Catalog } from "./ll1-cases";
+import wraps from "./ll1-wraps.json";
+import { invertAlg } from "./notation";
 
 interface FamilyData {
   members: string[];
@@ -121,5 +123,44 @@ describe("1LLL 공식 후보(ll1-candidates)", () => {
           id,
         ).toBe(true);
     }
+  });
+});
+
+describe("감싼 꼴 후보(ll1-wraps.json, scripts/ll1-memorable.mjs가 만듦)", () => {
+  const WRAPS = wraps.cases as unknown as Record<string, [string, string][]>;
+  const familyOf = new Map<string, FamilyData>();
+  for (const { id, f } of all)
+    for (const m of [id, ...f.members]) familyOf.set(m, f);
+
+  it("모든 후보는 앞 두세 수와 그 거꾸로로 감싸였고, 뒷면·아랫면이 없고, 최단 + 4수 안이며, 그 경우를 푼다", () => {
+    expect(Object.keys(WRAPS).length).toBeGreaterThan(0);
+    let n = 0;
+    for (const [id, list] of Object.entries(WRAPS)) {
+      const c = byId.get(id);
+      const f = familyOf.get(id);
+      if (!c || !f) throw new Error(id);
+      const held: Cubie = {
+        cp: [...c.held.cp, 4, 5, 6, 7],
+        co: [...c.held.co, 0, 0, 0, 0],
+        ep: [...c.held.ep, 4, 5, 6, 7, 8, 9, 10, 11],
+        eo: [...c.held.eo, 0, 0, 0, 0, 0, 0, 0, 0],
+      };
+      for (const [pre, alg] of list) {
+        // 「a b」와 「a b a′」 둘 다 앞 두 수의 거꾸로가 끝 두 수다
+        const t = alg.split(" ");
+        expect(invertAlg(t.slice(0, 2).join(" ")), `${id} ${alg}`).toBe(
+          t.slice(-2).join(" "),
+        );
+        expect(/[BD]/.test(alg), `${id} ${alg}`).toBe(false);
+        expect(htm(alg), `${id} ${alg}`).toBeLessThanOrEqual(
+          (f.opt ?? (f.lb as number)) + 4,
+        );
+        expect(DONE.has(key(run(held, `${pre} ${alg}`))), `${id} ${alg}`).toBe(
+          true,
+        );
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(0);
   });
 });

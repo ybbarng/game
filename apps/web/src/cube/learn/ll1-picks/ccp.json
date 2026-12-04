@@ -1,26 +1,30 @@
 {
-  "about": "scripts/ll1-picks.mjs가 고른 1LLL 공식(이 묶음 경우만). kind: combo(앞에서 배운 공식 이어 치기, refs가 근거, 이름 풀이는 zbll-known.ts) · pair(from 경우의 공식을 거꾸로·거울로) · new(새로 외울 공식, source: 탐색한 수 묶음(「+」는 후보 늘리기), wrap(앞에서 배운 공식을 감싼 꼴), combo(무리 일부에만 있던 이어 치기)). pre: OLL 강 쥔 모양에서 공식 앞 윗면 돌리기. len: 수(반 바퀴·두 층 돌리기 한 수, M 두 수). opt: 모든 면 돌리기 최단(탐색 예산을 넘은 무리는 null, lb가 하한)",
+  "about": "scripts/ll1-picks.mjs가 고른 1LLL 공식(이 묶음 경우만). kind: combo(앞에서 배운 공식 이어 치기, refs가 근거, 이름 풀이는 zbll-known.ts) · pair(from 경우의 공식을 거꾸로·거울로) · new(새로 외울 공식, source: 탐색한 수 묶음(「+」는 후보 늘리기), wrap(앞에서 배운 공식을 감싼 꼴), conj(ll1-memorable.mjs가 찾은 감싼 꼴, 앞 수 → 가운데 → 앞 수의 거꾸로), combo(무리 일부에만 있던 이어 치기)). pre: OLL 강 쥔 모양에서 공식 앞 윗면 돌리기. len: 수(반 바퀴·두 층 돌리기 한 수, M 두 수). opt: 모든 면 돌리기 최단(탐색 예산을 넘은 무리는 null, lb가 하한)",
   "stats": {
     "cases": 400,
     "families": 135,
-    "lenAverage": 14.18,
+    "lenAverage": 14.67,
     "lenMax": 18,
     "optAverage": 12.22,
     "overOptHistogram": {
-      "0": 81,
-      "1": 80,
-      "2": 86,
-      "3": 82,
-      "4": 71
+      "0": 44,
+      "1": 50,
+      "2": 93,
+      "3": 109,
+      "4": 104
     },
     "combo": 266,
     "newAlgs": 52,
     "pair": 82,
     "newFromWrap": 0,
     "newFromCombo": 0,
-    "newShaped": 14,
+    "newFromConj": 19,
+    "newShaped": 51,
+    "newLenAverage": 14.56,
+    "newLenMax": 18,
+    "newHalfTurnsFL": 8,
     "usesBD": 0,
-    "usesWideFU": 3
+    "usesWideFU": 5
   },
   "cases": {
     "ll1-o28-skip": {
@@ -137,10 +141,10 @@
     },
     "ll1-o28-aa-ui": {
       "kind": "new",
-      "alg": "R' U R U2 R2 U' F' U F R U R",
-      "pre": "U2",
-      "source": "all",
-      "len": 12,
+      "alg": "L' U L U2 L' U2 R' U' F' U F R U' L",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 14,
       "opt": 12
     },
     "ll1-o28-aa-u2": {
@@ -169,10 +173,10 @@
     },
     "ll1-o28-ab-ui": {
       "kind": "new",
-      "alg": "L' U2 L U F L' U R U' L U2 R' F'",
-      "pre": "U'",
-      "source": "RUFL",
-      "len": 13,
+      "alg": "R U2 R' F' U' F' L F L' F U R U2 R'",
+      "pre": "U2",
+      "source": "conj",
+      "len": 14,
       "opt": 12
     },
     "ll1-o28-ab-u2": {
@@ -193,10 +197,10 @@
     },
     "ll1-o28-e-u": {
       "kind": "new",
-      "alg": "R2 U R2 F' U F R U' R' F R F' R'",
-      "pre": "U'",
-      "source": "RUF",
-      "len": 13,
+      "alg": "F R U2 R' U' F' U2 F L' U R U' L U R' F'",
+      "pre": "U",
+      "source": "conj",
+      "len": 16,
       "opt": 12
     },
     "ll1-o28-t-0": {
@@ -209,10 +213,10 @@
     },
     "ll1-o28-t-u": {
       "kind": "pair",
-      "alg": "L U' L' U2 L2 U F U' F' L' U' L'",
-      "pre": "U'",
+      "alg": "R U' R' U2 R U2 L U F U' F' L' U R'",
+      "pre": "U",
       "from": ["ll1-o28-aa-ui", "mirror"],
-      "len": 12,
+      "len": 14,
       "opt": 12
     },
     "ll1-o28-t-ui": {
@@ -225,18 +229,18 @@
     },
     "ll1-o28-t-u2": {
       "kind": "pair",
-      "alg": "R U2 R' U' F' R U' L' U R' U2 L F",
-      "pre": "U2",
+      "alg": "L' U2 L F U F R' F' R F' U' L' U2 L",
+      "pre": "U'",
       "from": ["ll1-o28-ab-ui", "mirror"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o28-jb-0": {
       "kind": "new",
-      "alg": "F R' F' R' U2 R' U R' U2 R U2 R U R2",
-      "pre": "",
-      "source": "RUF",
-      "len": 14,
+      "alg": "R' F U2 L F L' F' U' L' U' L U F U2 F' R",
+      "pre": "U",
+      "source": "conj",
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-jb-u": {
@@ -249,18 +253,18 @@
     },
     "ll1-o28-jb-ui": {
       "kind": "new",
-      "alg": "L F' U L F L' U2 R U R' L'",
-      "pre": "",
-      "source": "RUFL+",
-      "len": 11,
+      "alg": "R2 L F R' U2 R F' R' U2 R L' R2",
+      "pre": "U2",
+      "source": "conj",
+      "len": 12,
       "opt": 9
     },
     "ll1-o28-jb-u2": {
       "kind": "new",
-      "alg": "R' U' F2 U F' L' U' L U' F' U2 F' R",
-      "pre": "",
-      "source": "all",
-      "len": 13,
+      "alg": "F R' U R U2 R' U F' U' L' U2 L U' F R F'",
+      "pre": "U'",
+      "source": "conj",
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-f-0": {
@@ -297,26 +301,26 @@
     },
     "ll1-o28-ja-0": {
       "kind": "new",
-      "alg": "F' R' F R2 U R2 F R F U F2",
-      "pre": "U'",
-      "source": "RUF",
-      "len": 11,
+      "alg": "L U' F' R2 F L F' R2 F L' F U F' U L'",
+      "pre": "U",
+      "source": "conj",
+      "len": 15,
       "opt": 11
     },
     "ll1-o28-ja-u": {
       "kind": "pair",
-      "alg": "R' L' U L U2 R' F R U F' R",
+      "alg": "L2 R' L U2 L' F' L U2 L' F R L2",
       "pre": "",
       "from": ["ll1-o28-jb-ui", "inverse-mirror"],
-      "len": 11,
+      "len": 12,
       "opt": 9
     },
     "ll1-o28-ja-ui": {
       "kind": "new",
-      "alg": "R F' U' F' U R2 U' F U R2 F R2 F R",
+      "alg": "R' F U' L U' F' U2 R F U F' R' L' F' R",
       "pre": "",
-      "source": "RUF+",
-      "len": 14,
+      "source": "conj",
+      "len": 15,
       "opt": 11
     },
     "ll1-o28-ja-u2": {
@@ -329,34 +333,34 @@
     },
     "ll1-o28-ra-0": {
       "kind": "pair",
-      "alg": "L F' U2 F' U' R U' R' F' U F2 U' L'",
-      "pre": "",
+      "alg": "F' L F U' R U2 R' U' F' U L' U2 L U L' F",
+      "pre": "U2",
       "from": ["ll1-o28-jb-u2", "inverse-mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-ra-u": {
       "kind": "pair",
-      "alg": "L R U' R' U2 L F' L' U' F L'",
+      "alg": "R2 L R' U2 R F R' U2 R F' L' R2",
       "pre": "U",
       "from": ["ll1-o28-jb-ui", "inverse"],
-      "len": 11,
+      "len": 12,
       "opt": 9
     },
     "ll1-o28-ra-ui": {
       "kind": "pair",
-      "alg": "L' F U F U' L2 U F' U' L2 F' L2 F' L'",
+      "alg": "L F' U R' U F U2 L' F' U' F L R F L'",
       "pre": "U",
       "from": ["ll1-o28-ja-ui", "mirror"],
-      "len": 14,
+      "len": 15,
       "opt": 11
     },
     "ll1-o28-ra-u2": {
       "kind": "new",
-      "alg": "R U R' U R U2 R2 F R F' U2 F' U2 F",
-      "pre": "U",
-      "source": "RUF",
-      "len": 14,
+      "alg": "F U R' U' R F' U2 F R U R F R2 F' U' F'",
+      "pre": "",
+      "source": "RUF+",
+      "len": 16,
       "opt": 14
     },
     "ll1-o28-rb-0": {
@@ -377,10 +381,10 @@
     },
     "ll1-o28-rb-ui": {
       "kind": "pair",
-      "alg": "R' F U' R' F' R U2 L' U' L R",
-      "pre": "U",
+      "alg": "L2 R' F' L U2 L' F L U2 L' R L2",
+      "pre": "U'",
       "from": ["ll1-o28-jb-ui", "mirror"],
-      "len": 11,
+      "len": 12,
       "opt": 9
     },
     "ll1-o28-rb-u2": {
@@ -409,9 +413,9 @@
     },
     "ll1-o28-y-ui": {
       "kind": "new",
-      "alg": "R U2 R' F R2 F' U2 R2 F R' F' R2 U2 F R2 F'",
+      "alg": "R L F' U' L' U R2 U' L U' F' U2 R2 F L' R'",
       "pre": "",
-      "source": "RUF",
+      "source": "conj",
       "len": 16,
       "opt": 13
     },
@@ -465,34 +469,34 @@
     },
     "ll1-o28-nb-0": {
       "kind": "pair",
-      "alg": "L2 U' L2 F U' F' L' U L F' L' F L",
-      "pre": "U2",
+      "alg": "F' L' U2 L U F U2 F' R U' L' U R' U' L F",
+      "pre": "",
       "from": ["ll1-o28-e-u", "mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o28-ga-0": {
       "kind": "new",
-      "alg": "F' L F' L' F' R' F' U L U' R2 U L' U R'",
-      "pre": "",
-      "source": "RUFL+",
-      "len": 15,
+      "alg": "R F' U2 R2 U' F R F R' F' U F' R2 U2 F R'",
+      "pre": "U",
+      "source": "RUF",
+      "len": 16,
       "opt": 12
     },
     "ll1-o28-ga-u": {
       "kind": "pair",
-      "alg": "F' U2 F U2 F R' F' R2 U2 R' U' R U' R'",
-      "pre": "U'",
+      "alg": "F U F R2 F' R' U' R' F' U2 F R' U R U' F'",
+      "pre": "",
       "from": ["ll1-o28-ra-u2", "inverse"],
-      "len": 14,
+      "len": 16,
       "opt": 14
     },
     "ll1-o28-ga-ui": {
       "kind": "pair",
-      "alg": "R' F U2 F U L' U L F U' F2 U R",
-      "pre": "U",
+      "alg": "F R' F' U L' U2 L U F U' R U2 R' U' R F'",
+      "pre": "U'",
       "from": ["ll1-o28-jb-u2", "inverse"],
-      "len": 13,
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-ga-u2": {
@@ -513,10 +517,10 @@
     },
     "ll1-o28-gc-u": {
       "kind": "new",
-      "alg": "F R' U' R2 U' R2 U2 R F R' F' R U' F'",
+      "alg": "R F R' F R2 F' U2 R2 F' U2 F U2 R' F' R'",
       "pre": "",
-      "source": "RUF",
-      "len": 14,
+      "source": "RUF+",
+      "len": 15,
       "opt": 12
     },
     "ll1-o28-gc-ui": {
@@ -553,18 +557,18 @@
     },
     "ll1-o28-gd-ui": {
       "kind": "pair",
-      "alg": "F R' F R F L F U' R' U L2 U' R U' L",
-      "pre": "U",
+      "alg": "L' F U2 L2 U F' L' F' L F U' F L2 U2 F' L",
+      "pre": "",
       "from": ["ll1-o28-ga-0", "mirror"],
-      "len": 15,
+      "len": 16,
       "opt": 12
     },
     "ll1-o28-gd-u2": {
       "kind": "pair",
-      "alg": "F2 U' F' R' F' R2 U' R2 F' R F",
-      "pre": "U",
+      "alg": "L U' F U' F' L F' R2 F L' F' R2 F U L'",
+      "pre": "U2",
       "from": ["ll1-o28-ja-0", "inverse"],
-      "len": 11,
+      "len": 15,
       "opt": 11
     },
     "ll1-o28-gb-0": {
@@ -577,26 +581,26 @@
     },
     "ll1-o28-gb-u": {
       "kind": "pair",
-      "alg": "L U F2 U' F R U R' U F U2 F L'",
-      "pre": "U",
+      "alg": "F' L U' L' U2 L U' F U R U2 R' U F' L' F",
+      "pre": "U2",
       "from": ["ll1-o28-jb-u2", "mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-gb-ui": {
       "kind": "pair",
-      "alg": "R2 U' R' U2 R' U2 R U' R U2 R F R F'",
-      "pre": "U2",
+      "alg": "R' F U2 F' U' L' U L U F L F' L' U2 F' R",
+      "pre": "U'",
       "from": ["ll1-o28-jb-0", "inverse"],
-      "len": 14,
+      "len": 16,
       "opt": 13
     },
     "ll1-o28-gb-u2": {
       "kind": "pair",
-      "alg": "F' L U L2 U L2 U2 L' F' L F L' U F",
+      "alg": "L' F' L F' L2 F U2 L2 F U2 F' U2 L F L",
       "pre": "U",
       "from": ["ll1-o28-gc-u", "mirror"],
-      "len": 14,
+      "len": 15,
       "opt": 12
     },
     "ll1-o57-ua-0": {
@@ -681,10 +685,10 @@
     },
     "ll1-o57-ab-ui": {
       "kind": "pair",
-      "alg": "R' U' R' F' U' F U R2 U2 R' U' R",
-      "pre": "",
+      "alg": "L' U R' F' U' F U R U2 L U2 L' U' L",
+      "pre": "U2",
       "from": ["ll1-o28-aa-ui", "inverse"],
-      "len": 12,
+      "len": 14,
       "opt": 12
     },
     "ll1-o57-ab-u2": {
@@ -705,18 +709,18 @@
     },
     "ll1-o57-e-u": {
       "kind": "pair",
-      "alg": "R F R' F' R U R' F' U' F R2 U' R2",
-      "pre": "",
+      "alg": "F R U' L' U R' U' L F' U2 F U R U2 R' F'",
+      "pre": "U",
       "from": ["ll1-o28-e-u", "inverse"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o57-t-0": {
       "kind": "pair",
-      "alg": "F R U2 L' U R' U' L F' U' L' U2 L",
-      "pre": "U2",
+      "alg": "R U2 R' U' F' L F' L' F U F R U2 R'",
+      "pre": "",
       "from": ["ll1-o28-ab-ui", "inverse"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o57-t-u": {
@@ -769,10 +773,10 @@
     },
     "ll1-o57-ja-ui": {
       "kind": "new",
-      "alg": "R U' F R' F' U' L F R F' L' U2 R'",
+      "alg": "R U2 L' U F R' F' U' L F R F' U2 R'",
       "pre": "",
-      "source": "all",
-      "len": 13,
+      "source": "RUFL+",
+      "len": 14,
       "opt": 13
     },
     "ll1-o57-ra-0": {
@@ -784,51 +788,51 @@
       "opt": 12
     },
     "ll1-o57-ra-u": {
-      "kind": "new",
-      "alg": "R U' R U2 R U F' U F R U' R2 U2 R'",
-      "pre": "U'",
-      "source": "RUF",
-      "len": 14,
+      "kind": "pair",
+      "alg": "L U2 R' L F' L2 F R F' U' L U F U2 L'",
+      "pre": "",
+      "from": ["ll1-o57-rb-ui", "inverse-mirror"],
+      "len": 15,
       "opt": 12
     },
     "ll1-o57-rb-0": {
       "kind": "pair",
-      "alg": "L U L F U F' U' L2 U2 L U L'",
-      "pre": "",
+      "alg": "R U' L F U F' U' L' U2 R' U2 R U R'",
+      "pre": "U2",
       "from": ["ll1-o28-aa-ui", "inverse-mirror"],
-      "len": 12,
+      "len": 14,
       "opt": 12
     },
     "ll1-o57-rb-ui": {
-      "kind": "pair",
-      "alg": "L' U2 L2 U' L F U F' U L U2 L U' L",
+      "kind": "new",
+      "alg": "R' U2 F U R U' F' L F R2 F' R L' U2 R",
       "pre": "",
-      "from": ["ll1-o57-ra-u", "inverse-mirror"],
-      "len": 14,
+      "source": "conj",
+      "len": 15,
       "opt": 12
     },
     "ll1-o57-y-0": {
       "kind": "pair",
-      "alg": "L' F' L F L' U' L F U F' L2 U L2",
-      "pre": "U2",
+      "alg": "F' L' U R U' L U R' F U2 F' U' L' U2 L F",
+      "pre": "U",
       "from": ["ll1-o28-e-u", "inverse-mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o57-y-u": {
       "kind": "new",
-      "alg": "R' F R U F U' F' U2 F' U' F U L F L'",
+      "alg": "R F' U2 F R F R2 F' U' R2 U R U F' U F R'",
       "pre": "",
-      "source": "RUFL+",
-      "len": 15,
+      "source": "RUF+",
+      "len": 17,
       "opt": 13
     },
     "ll1-o57-y-ui": {
       "kind": "pair",
-      "alg": "L U2 F' L F L2 U L U' F U2 F' L'",
+      "alg": "L U2 F' L F L2 U L U' F R U R' F' U2 L'",
       "pre": "",
       "from": ["ll1-o57-v-0", "mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o57-y-u2": {
@@ -841,10 +845,10 @@
     },
     "ll1-o57-v-0": {
       "kind": "new",
-      "alg": "R' U2 F R' F' R2 U' R' U F' U2 F R",
+      "alg": "R' U2 F R' F' R2 U' R' U F' L' U' L F U2 R",
       "pre": "",
-      "source": "RUFL+",
-      "len": 13,
+      "source": "conj",
+      "len": 16,
       "opt": 12
     },
     "ll1-o57-v-u2": {
@@ -857,10 +861,10 @@
     },
     "ll1-o57-ga-0": {
       "kind": "pair",
-      "alg": "R U2 R2 U R' F' U' F U' R' U2 R' U R'",
+      "alg": "L U2 F' U' L' U F R' F' L2 F L' R U2 L'",
       "pre": "U2",
-      "from": ["ll1-o57-ra-u", "inverse"],
-      "len": 14,
+      "from": ["ll1-o57-rb-ui", "mirror"],
+      "len": 15,
       "opt": 12
     },
     "ll1-o57-ga-u": {
@@ -881,26 +885,26 @@
     },
     "ll1-o57-gc-u": {
       "kind": "pair",
-      "alg": "L' U L' U2 L' U' F U' F' L' U L2 U2 L",
-      "pre": "U",
-      "from": ["ll1-o57-ra-u", "mirror"],
-      "len": 14,
+      "alg": "R' U2 L R' F R2 F' L' F U R' U' F' U2 R",
+      "pre": "",
+      "from": ["ll1-o57-rb-ui", "inverse"],
+      "len": 15,
       "opt": 12
     },
     "ll1-o57-gd-0": {
       "kind": "pair",
-      "alg": "F' L' U2 R U' L U R' F U R U2 R'",
-      "pre": "",
+      "alg": "L' U2 L U F R' F R F' U' F' L' U2 L",
+      "pre": "U2",
       "from": ["ll1-o28-ab-ui", "inverse-mirror"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o57-gd-u": {
       "kind": "new",
-      "alg": "F R' U' R2 U' R2 U2 R U' R U' R' F' L' U L",
+      "alg": "L U2 R2 F R F U F' U2 F U F' U R' F' R2 U2 L'",
       "pre": "",
-      "source": "RUFL",
-      "len": 16,
+      "source": "conj",
+      "len": 18,
       "opt": 15
     },
     "ll1-o57-gb-0": {
@@ -945,18 +949,18 @@
     },
     "ll1-o44-ua-ui": {
       "kind": "new",
-      "alg": "F R U' R' F' L' U L",
+      "alg": "F R U' R' U2 R U R' F'",
       "pre": "U",
-      "source": "all",
-      "len": 8,
+      "source": "RUF",
+      "len": 9,
       "opt": 8
     },
     "ll1-o44-ua-u2": {
       "kind": "new",
-      "alg": "R U2 R2 F R F L F L' F",
-      "pre": "U'",
-      "source": "RUFL",
-      "len": 10,
+      "alg": "F U2 R' U' R2 U' R' U R' U R U2 F'",
+      "pre": "",
+      "source": "RUF",
+      "len": 13,
       "opt": 10
     },
     "ll1-o44-ub-0": {
@@ -977,10 +981,10 @@
     },
     "ll1-o44-ub-ui": {
       "kind": "new",
-      "alg": "L F L F' R' F' R F L' F' U2 L'",
+      "alg": "R' L F' R F L' F' U2 F L F' R' L' R",
       "pre": "",
-      "source": "RUFL",
-      "len": 12,
+      "source": "conj",
+      "len": 14,
       "opt": 11
     },
     "ll1-o44-ub-u2": {
@@ -1129,18 +1133,18 @@
     },
     "ll1-o44-jb-0": {
       "kind": "new",
-      "alg": "L U L' F U2 R U' L U2 L' U R' U2 F'",
-      "pre": "U'",
-      "source": "RUFL",
-      "len": 14,
+      "alg": "L F U R U2 L F U F' U2 R' U L' U2 F' L'",
+      "pre": "",
+      "source": "conj",
+      "len": 16,
       "opt": 12
     },
     "ll1-o44-jb-u": {
       "kind": "new",
-      "alg": "L F' L' U2 R' F R U2 F2 U2 F'",
-      "pre": "U2",
-      "source": "all",
-      "len": 11,
+      "alg": "R F U R2 U2 R' U F R F' R U R2 F' R'",
+      "pre": "",
+      "source": "RUF+",
+      "len": 15,
       "opt": 11
     },
     "ll1-o44-jb-ui": {
@@ -1176,19 +1180,19 @@
       "opt": 13
     },
     "ll1-o44-f-ui": {
-      "kind": "pair",
-      "alg": "L U F U' F' L2 U2 L U2 L F' L' F",
+      "kind": "new",
+      "alg": "L F R U' R U' L' U R2 U' L U2 F' L'",
       "pre": "",
-      "from": ["ll1-o43-f-0", "mirror"],
-      "len": 13,
+      "source": "RUFL+",
+      "len": 14,
       "opt": 12
     },
     "ll1-o44-f-u2": {
       "kind": "pair",
-      "alg": "R U R' U' R' F R2 U' R' F' L' U L",
-      "pre": "U",
-      "from": ["ll1-o33-ja-u2", "inverse"],
-      "len": 13,
+      "alg": "L2 U' L2 U L' F L U L' F' L U2 L2 U L2",
+      "pre": "U'",
+      "from": ["ll1-o33-t-ui", "inverse-mirror"],
+      "len": 15,
       "opt": 11
     },
     "ll1-o44-ja-0": {
@@ -1217,10 +1221,10 @@
     },
     "ll1-o44-ja-u2": {
       "kind": "pair",
-      "alg": "L U' L' U2 L U L' U2 L F' L F L2",
+      "alg": "L' U' L F U2 R' F' L F R F' L2 U L",
       "pre": "U'",
       "from": ["ll1-o43-jb-0", "mirror"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o44-ra-0": {
@@ -1241,10 +1245,10 @@
     },
     "ll1-o44-ra-ui": {
       "kind": "pair",
-      "alg": "R' r U r2 U' R F2 R' U r F2 R",
-      "pre": "",
-      "from": ["ll1-o36-ra-u", "inverse"],
-      "len": 12,
+      "alg": "L F U' F' U2 R' U F U' F' U' R F U' F' L'",
+      "pre": "U",
+      "from": ["ll1-o38-rb-u2", "inverse-mirror"],
+      "len": 16,
       "opt": 12
     },
     "ll1-o44-ra-u2": {
@@ -1272,11 +1276,11 @@
       "opt": 12
     },
     "ll1-o44-rb-ui": {
-      "kind": "pair",
-      "alg": "L2 F' L' F L' U2 L F U2 F' L'",
+      "kind": "new",
+      "alg": "L F R U2 R' F R' F' R U2 F' L'",
       "pre": "",
-      "from": ["ll1-o43-ra-ui", "mirror"],
-      "len": 11,
+      "source": "RUFL+",
+      "len": 12,
       "opt": 10
     },
     "ll1-o44-rb-u2": {
@@ -1409,10 +1413,10 @@
     },
     "ll1-o44-gc-u": {
       "kind": "new",
-      "alg": "R U2 R2 F R F R2 L F L' F' R2 F2",
-      "pre": "U'",
-      "source": "RUFL",
-      "len": 13,
+      "alg": "R' U2 R U R2 U R U F' U2 F U2 R' U2 R U2 R",
+      "pre": "",
+      "source": "RUF+",
+      "len": 17,
       "opt": 13
     },
     "ll1-o44-gc-ui": {
@@ -1433,10 +1437,10 @@
     },
     "ll1-o44-gd-0": {
       "kind": "new",
-      "alg": "R U' L' U R' U2 L F R U R' F'",
-      "pre": "",
-      "source": "all",
-      "len": 12,
+      "alg": "F R F' R' U2 F U' F' U' R F U2 R' F'",
+      "pre": "U",
+      "source": "RUF+",
+      "len": 14,
       "opt": 12
     },
     "ll1-o44-gd-u": {
@@ -1464,11 +1468,11 @@
       "opt": 10
     },
     "ll1-o44-gb-0": {
-      "kind": "new",
-      "alg": "F2 R' F R F' L F L' F U2 R U2 R' F",
-      "pre": "",
-      "source": "RUFL",
-      "len": 14,
+      "kind": "pair",
+      "alg": "L U' F U' F' L' U' L2 F' L' F L' U L U L'",
+      "pre": "U",
+      "from": ["ll1-o43-gd-ui", "mirror"],
+      "len": 16,
       "opt": 13
     },
     "ll1-o44-gb-u": {
@@ -1489,10 +1493,10 @@
     },
     "ll1-o44-gb-u2": {
       "kind": "new",
-      "alg": "F' R U2 R' L' F' U2 F L U2 R' F R",
-      "pre": "",
-      "source": "RUFL+",
-      "len": 13,
+      "alg": "R' U2 F R' F' R2 F' L' F R2 F' L F R U2 R",
+      "pre": "U2",
+      "source": "conj",
+      "len": 16,
       "opt": 12
     },
     "ll1-o43-skip": {
@@ -1529,10 +1533,10 @@
     },
     "ll1-o43-ua-u2": {
       "kind": "pair",
-      "alg": "L U2 F L F' R' F R F L' F' L'",
+      "alg": "R' L R F L' F' U2 F L F' R' F L' R",
       "pre": "U2",
       "from": ["ll1-o44-ub-ui", "inverse"],
-      "len": 12,
+      "len": 14,
       "opt": 11
     },
     "ll1-o43-ub-0": {
@@ -1553,18 +1557,18 @@
     },
     "ll1-o43-ub-ui": {
       "kind": "pair",
-      "alg": "F' L F' L' F' R' F' R2 U2 R'",
-      "pre": "",
+      "alg": "F U2 R' U' R U' R U R2 U R U2 F'",
+      "pre": "U",
       "from": ["ll1-o44-ua-u2", "inverse"],
-      "len": 10,
+      "len": 13,
       "opt": 10
     },
     "ll1-o43-ub-u2": {
       "kind": "pair",
-      "alg": "F' L' U L F R U' R'",
+      "alg": "F' L' U L U2 L' U' L F",
       "pre": "",
       "from": ["ll1-o44-ua-ui", "mirror"],
-      "len": 8,
+      "len": 9,
       "opt": 8
     },
     "ll1-o43-h-0": {
@@ -1705,10 +1709,10 @@
     },
     "ll1-o43-jb-0": {
       "kind": "new",
-      "alg": "R' U R U2 R' U' R U2 R' F R' F' R2",
+      "alg": "R U R' F' U2 L F R' F' L' F R2 U' R'",
       "pre": "U2",
-      "source": "RUFL+",
-      "len": 13,
+      "source": "conj",
+      "len": 14,
       "opt": 12
     },
     "ll1-o43-jb-u": {
@@ -1736,19 +1740,19 @@
       "opt": 12
     },
     "ll1-o43-f-0": {
-      "kind": "new",
-      "alg": "R' U' F' U F R2 U2 R' U2 R' F R F'",
+      "kind": "pair",
+      "alg": "R' F' L' U L' U R U' L2 U R' U2 F R",
       "pre": "U",
-      "source": "RUFL",
-      "len": 13,
+      "from": ["ll1-o44-f-ui", "mirror"],
+      "len": 14,
       "opt": 12
     },
     "ll1-o43-f-u": {
       "kind": "pair",
-      "alg": "L' U' L U L F' L2 U L F R U' R'",
-      "pre": "",
-      "from": ["ll1-o33-ja-u2", "inverse-mirror"],
-      "len": 13,
+      "alg": "R2 U R2 U' R F' R' U' R F R' U2 R2 U' R2",
+      "pre": "U2",
+      "from": ["ll1-o33-t-ui", "inverse"],
+      "len": 15,
       "opt": 11
     },
     "ll1-o43-f-ui": {
@@ -1777,10 +1781,10 @@
     },
     "ll1-o43-ja-u": {
       "kind": "pair",
-      "alg": "R' F R U2 L F' L' U2 F2 U2 F",
-      "pre": "U'",
+      "alg": "L' F' U' L2 U2 L U' F' L' F L' U' L2 F L",
+      "pre": "U",
       "from": ["ll1-o44-jb-u", "mirror"],
-      "len": 11,
+      "len": 15,
       "opt": 11
     },
     "ll1-o43-ja-ui": {
@@ -1793,10 +1797,10 @@
     },
     "ll1-o43-ja-u2": {
       "kind": "pair",
-      "alg": "R' U' R F' U2 L' U R' U2 R U' L U2 F",
-      "pre": "U2",
+      "alg": "R' F' U' L' U2 R' F' U' F U2 L U' R U2 F R",
+      "pre": "U",
       "from": ["ll1-o44-jb-0", "mirror"],
-      "len": 14,
+      "len": 16,
       "opt": 12
     },
     "ll1-o43-ra-0": {
@@ -1816,11 +1820,11 @@
       "opt": 12
     },
     "ll1-o43-ra-ui": {
-      "kind": "new",
-      "alg": "R2 F R F' R U2 R' F' U2 F R",
+      "kind": "pair",
+      "alg": "R' F' L' U2 L F' L F L' U2 F R",
       "pre": "U",
-      "source": "RUFL+",
-      "len": 11,
+      "from": ["ll1-o44-rb-ui", "mirror"],
+      "len": 12,
       "opt": 10
     },
     "ll1-o43-ra-u2": {
@@ -1849,10 +1853,10 @@
     },
     "ll1-o43-rb-ui": {
       "kind": "pair",
-      "alg": "L l' U' l2 U L' F2 L U' l' F2 L'",
-      "pre": "U",
-      "from": ["ll1-o36-ra-u", "inverse-mirror"],
-      "len": 12,
+      "alg": "R' F' U F U2 L U' F' U F U L' F' U F R",
+      "pre": "",
+      "from": ["ll1-o38-rb-u2", "inverse"],
+      "len": 16,
       "opt": 12
     },
     "ll1-o43-rb-u2": {
@@ -1969,10 +1973,10 @@
     },
     "ll1-o43-ga-u2": {
       "kind": "pair",
-      "alg": "L' U2 L2 F' L' F' L2 R' F' R F L2 F2",
-      "pre": "U2",
+      "alg": "L U2 L' U' L2 U' L' U' F U2 F' U2 L U2 L' U2 L'",
+      "pre": "U",
       "from": ["ll1-o44-gc-u", "mirror"],
-      "len": 13,
+      "len": 17,
       "opt": 13
     },
     "ll1-o43-gc-0": {
@@ -2017,18 +2021,18 @@
     },
     "ll1-o43-gd-u": {
       "kind": "pair",
-      "alg": "F L' U2 L R F U2 F' R' U2 L F' L'",
-      "pre": "U",
+      "alg": "L U2 F' L F L2 F R F' L2 F R' F' L' U2 L'",
+      "pre": "U'",
       "from": ["ll1-o44-gb-u2", "mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o43-gd-ui": {
-      "kind": "pair",
-      "alg": "F2 L F' L' F R' F' R F' U2 L' U2 L F'",
-      "pre": "U",
-      "from": ["ll1-o44-gb-0", "mirror"],
-      "len": 14,
+      "kind": "new",
+      "alg": "R' U F' U F R U R2 F R F' R U' R' U' R",
+      "pre": "",
+      "source": "conj",
+      "len": 16,
       "opt": 13
     },
     "ll1-o43-gd-u2": {
@@ -2057,10 +2061,10 @@
     },
     "ll1-o43-gb-ui": {
       "kind": "pair",
-      "alg": "F R U' R' F' L' U2 R U' L U R'",
+      "alg": "F R U2 F' R' U F U F' U2 R F R' F'",
       "pre": "U",
       "from": ["ll1-o44-gd-0", "inverse"],
-      "len": 12,
+      "len": 14,
       "opt": 12
     },
     "ll1-o43-gb-u2": {
@@ -2097,10 +2101,10 @@
     },
     "ll1-o31-ua-ui": {
       "kind": "new",
-      "alg": "R' F R F' U' F' L' U L F",
+      "alg": "R' F R U' R' U' F R' F' R U F' R",
       "pre": "",
-      "source": "all",
-      "len": 10,
+      "source": "RUF+",
+      "len": 13,
       "opt": 10
     },
     "ll1-o31-ua-u2": {
@@ -2121,18 +2125,18 @@
     },
     "ll1-o31-ub-u": {
       "kind": "pair",
-      "alg": "F U2 F' U2 F U' F' U2 F R U2 R' F'",
-      "pre": "U2",
+      "alg": "R2 F' U2 F U2 F' L R' F' L' F R F R2",
+      "pre": "U",
       "from": ["ll1-o38-rb-0", "inverse"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o31-ub-ui": {
       "kind": "pair",
-      "alg": "F' L' F U' L' U2 F' L F U L U L",
+      "alg": "L2 F L U' R L' U' L U2 L' U2 R' U F' L2",
       "pre": "U'",
       "from": ["ll1-o38-ub-0", "inverse-mirror"],
-      "len": 13,
+      "len": 15,
       "opt": 13
     },
     "ll1-o31-ub-u2": {
@@ -2217,10 +2221,10 @@
     },
     "ll1-o31-ab-ui": {
       "kind": "pair",
-      "alg": "R U2 R' U2 F2 L F L' F U' R U R'",
-      "pre": "",
+      "alg": "L U2 F U' F' U L' U L U' L F' L' F U2 L'",
+      "pre": "U2",
       "from": ["ll1-o46-v-0", "inverse-mirror"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o31-ab-u2": {
@@ -2233,18 +2237,18 @@
     },
     "ll1-o31-e-0": {
       "kind": "new",
-      "alg": "l' F' L U' L' F l F' U F",
-      "pre": "U'",
-      "source": "all",
-      "len": 10,
+      "alg": "R' F' L' U F L F' U' F L' F' L F R",
+      "pre": "",
+      "source": "RUFL+",
+      "len": 14,
       "opt": 10
     },
     "ll1-o31-e-u": {
       "kind": "new",
-      "alg": "L F U2 F' U2 F2 U R U' R' F2 L'",
-      "pre": "U",
-      "source": "RUFL",
-      "len": 12,
+      "alg": "R L F R2 U' R U F R F' R F' L' R'",
+      "pre": "U'",
+      "source": "conj",
+      "len": 14,
       "opt": 11
     },
     "ll1-o31-t-0": {
@@ -2449,10 +2453,10 @@
     },
     "ll1-o31-y-u": {
       "kind": "pair",
-      "alg": "F' U' L U L F L U L2 U2 L2 U2 L",
+      "alg": "R' F' L2 U' L U L U' F' L' F U L F R",
       "pre": "",
       "from": ["ll1-o32-y-0", "mirror"],
-      "len": 13,
+      "len": 15,
       "opt": 13
     },
     "ll1-o31-y-ui": {
@@ -2481,10 +2485,10 @@
     },
     "ll1-o31-v-u": {
       "kind": "pair",
-      "alg": "L' U2 L2 U F U' F' L2 U L",
+      "alg": "R' L' R U2 L2 U F U' F' L2 U R' L R",
       "pre": "U",
       "from": ["ll1-o36-z-0", "inverse-mirror"],
-      "len": 10,
+      "len": 14,
       "opt": 10
     },
     "ll1-o31-v-ui": {
@@ -2513,18 +2517,18 @@
     },
     "ll1-o31-nb-0": {
       "kind": "new",
-      "alg": "F' U' L' U F R' F' L F R",
-      "pre": "",
-      "source": "all",
-      "len": 10,
+      "alg": "R' U' F' U R U R' U' R' F R U R",
+      "pre": "U'",
+      "source": "RUF",
+      "len": 13,
       "opt": 10
     },
     "ll1-o31-ga-0": {
-      "kind": "pair",
-      "alg": "F U2 F' L F2 L2 F' U2 F L F2 R U2 R'",
-      "pre": "U2",
-      "from": ["ll1-o32-gc-0", "mirror"],
-      "len": 14,
+      "kind": "new",
+      "alg": "L' R' U2 L F' L' U2 L F' L F L' U2 F L' U2 R L",
+      "pre": "U",
+      "source": "conj",
+      "len": 18,
       "opt": 14
     },
     "ll1-o31-ga-u": {
@@ -2585,10 +2589,10 @@
     },
     "ll1-o31-gd-0": {
       "kind": "new",
-      "alg": "R U' R' U' R' U' F' U F U2 R2 U R2 U R",
-      "pre": "U",
-      "source": "RUF",
-      "len": 15,
+      "alg": "R2 U' R2 F R F' U2 R U2 R' U2 R' U2 R2 U R2",
+      "pre": "",
+      "source": "RUF+",
+      "len": 16,
       "opt": 13
     },
     "ll1-o31-gd-u": {
@@ -2601,10 +2605,10 @@
     },
     "ll1-o31-gd-ui": {
       "kind": "new",
-      "alg": "F U2 R F' L' F R' F' L U2 F' L F L'",
-      "pre": "U",
-      "source": "RUFL+",
-      "len": 14,
+      "alg": "l U2 f L' U L U F U' F' f' U2 l'",
+      "pre": "",
+      "source": "all",
+      "len": 13,
       "opt": 13
     },
     "ll1-o31-gd-u2": {
@@ -2665,18 +2669,18 @@
     },
     "ll1-o32-ua-u": {
       "kind": "pair",
-      "alg": "F' U2 F U2 F' U F U2 F' L' U2 L F",
-      "pre": "",
+      "alg": "L2 F U2 F' U2 F R' L F R F' L' F' L2",
+      "pre": "U",
       "from": ["ll1-o38-rb-0", "inverse-mirror"],
-      "len": 13,
+      "len": 14,
       "opt": 12
     },
     "ll1-o32-ua-ui": {
       "kind": "pair",
-      "alg": "F R F' U R U2 F R' F' U' R' U' R'",
+      "alg": "R2 F' R' U L' R U R' U2 R U2 L U' F R2",
       "pre": "U'",
       "from": ["ll1-o38-ub-0", "inverse"],
-      "len": 13,
+      "len": 15,
       "opt": 13
     },
     "ll1-o32-ua-u2": {
@@ -2705,10 +2709,10 @@
     },
     "ll1-o32-ub-ui": {
       "kind": "pair",
-      "alg": "L F' L' F U F R U' R' F'",
+      "alg": "L F' L' U L U F' L F L' U' F L'",
       "pre": "U2",
       "from": ["ll1-o31-ua-ui", "mirror"],
-      "len": 10,
+      "len": 13,
       "opt": 10
     },
     "ll1-o32-ub-u2": {
@@ -2745,10 +2749,10 @@
     },
     "ll1-o32-aa-0": {
       "kind": "pair",
-      "alg": "L' U2 L U2 F2 R' F' R F' U L' U' L",
-      "pre": "U2",
+      "alg": "R' U2 F' U F U' R U' R' U R' F R F' U2 R",
+      "pre": "",
       "from": ["ll1-o46-v-0", "inverse"],
-      "len": 13,
+      "len": 16,
       "opt": 12
     },
     "ll1-o32-aa-u": {
@@ -2809,18 +2813,18 @@
     },
     "ll1-o32-e-0": {
       "kind": "pair",
-      "alg": "r F R' U R F' r' F U' F'",
-      "pre": "U'",
+      "alg": "L F R U' F' R' F U F' R F R' F' L'",
+      "pre": "U2",
       "from": ["ll1-o31-e-0", "mirror"],
-      "len": 10,
+      "len": 14,
       "opt": 10
     },
     "ll1-o32-e-u": {
       "kind": "pair",
-      "alg": "R' F' U2 F U2 F2 U' L' U L F2 R",
-      "pre": "U",
+      "alg": "L' R' F' L2 U L' U' F' L' F L' F R L",
+      "pre": "U'",
       "from": ["ll1-o31-e-u", "mirror"],
-      "len": 12,
+      "len": 14,
       "opt": 11
     },
     "ll1-o32-t-0": {
@@ -3017,10 +3021,10 @@
     },
     "ll1-o32-y-0": {
       "kind": "new",
-      "alg": "F U R' U' R' F' R' U' R2 U2 R2 U2 R'",
+      "alg": "L F R2 U R' U' R' U F R F' U' R' F' L'",
       "pre": "U2",
-      "source": "all",
-      "len": 13,
+      "source": "conj",
+      "len": 15,
       "opt": 13
     },
     "ll1-o32-y-u": {
@@ -3073,18 +3077,18 @@
     },
     "ll1-o32-v-u2": {
       "kind": "pair",
-      "alg": "R U2 R2 U' F' U F R2 U' R'",
+      "alg": "L R L' U2 R2 U' F' U F R2 U' L R' L'",
       "pre": "U",
       "from": ["ll1-o36-z-0", "inverse"],
-      "len": 10,
+      "len": 14,
       "opt": 10
     },
     "ll1-o32-na-0": {
       "kind": "pair",
-      "alg": "F U R U' F' L F R' F' L'",
-      "pre": "U2",
+      "alg": "L U F U' L' U' L U L F' L' U' L'",
+      "pre": "U'",
       "from": ["ll1-o31-nb-0", "mirror"],
-      "len": 10,
+      "len": 13,
       "opt": 10
     },
     "ll1-o32-nb-0": {
@@ -3128,11 +3132,11 @@
       "opt": 14
     },
     "ll1-o32-gc-0": {
-      "kind": "new",
-      "alg": "F' U2 F R' F2 R2 F U2 F' R' F2 L' U2 L",
-      "pre": "",
-      "source": "RUFL",
-      "len": 14,
+      "kind": "pair",
+      "alg": "R L U2 R' F R U2 R' F R' F' R U2 F' R U2 L' R'",
+      "pre": "U",
+      "from": ["ll1-o31-ga-0", "mirror"],
+      "len": 18,
       "opt": 14
     },
     "ll1-o32-gc-u": {
@@ -3193,18 +3197,18 @@
     },
     "ll1-o32-gb-0": {
       "kind": "pair",
-      "alg": "R' U' R2 U' R2 U2 F' U' F U R U R U R'",
-      "pre": "U2",
+      "alg": "R2 U' R2 U2 R U2 R U2 R' U2 F R' F' R2 U R2",
+      "pre": "U'",
       "from": ["ll1-o31-gd-0", "inverse"],
-      "len": 15,
+      "len": 16,
       "opt": 13
     },
     "ll1-o32-gb-u": {
       "kind": "pair",
-      "alg": "L F' L' F U2 L' F R F' L F R' U2 F'",
-      "pre": "U'",
+      "alg": "l U2 f F U F' U' L' U' L f' U2 l'",
+      "pre": "U",
       "from": ["ll1-o31-gd-ui", "inverse"],
-      "len": 14,
+      "len": 13,
       "opt": 13
     },
     "ll1-o32-gb-ui": {

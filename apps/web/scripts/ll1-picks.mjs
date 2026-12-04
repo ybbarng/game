@@ -10,8 +10,10 @@
 //    4수 안, B·D 면 없음). 1LLL은 CFOP 학습자라 2단계 OLL·PLL, COLL에 더해 CFOP 전체 OLL·PLL도 앞에서 배운 공식이고(HQ 결정
 //    2026-12-03), 1LLL 강이 ZBLL 강을 함께 쓰니 ZBLL 고른 공식 472도 앞에서 배운 공식이다. 하나짜리·짧은 것 차례로 낫다.
 // 2. 이어 치기가 없는 무리는 새 공식(kind new) 하나를 고르고 나머지는 그 거꾸로·거울(kind pair)로 친다. 새 공식 후보는
-//    ① 탐색 후보를 사람이 치는 꼴로 옮겨 적은 것 ② 앞에서 배운 공식을 짧은 수로 감싼 것이다. 덩어리로 나뉘고 되풀이가
-//    보이는 것, F2·L2 같은 반 바퀴가 적은 것을 먼저(zbll-chunks.ts `memoCost`, 앞에서 배운 공식 범위는 ll1). 최단(하한) + 4수 안.
+//    ① 탐색 후보를 사람이 치는 꼴로 옮겨 적은 것 ② 앞에서 배운 공식을 짧은 수로 감싼 것 ③ ll1-memorable.mjs가 찾은 감싼 꼴
+//    (앞 수 X → 가운데 → X의 거꾸로, learn/ll1-wraps.json, 무리의 다른 경우로 거꾸로·거울로 옮겨 넣음)이다. 짜임(흐트러뜨리고
+//    되돌리기·되풀이, `hasShape`)이 보이고 F·L 반 바퀴가 둘 이하인 후보를 먼저, 같은 갈래 안에서는 외우기 점수(zbll-chunks.ts
+//    `memoCost`, 앞에서 배운 공식 범위는 ll1)로 고른다(고정 규칙 1절 「가장 짧은 것보다 외우기 좋은 것」, docs/47 16-75). 최단(하한) + 4수 안.
 // 덩어리는 자료에 두지 않는다(ll1-picks.ts가 근거·공식에서 다시 나눈다, 자료 크기).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -29,6 +31,15 @@ const { invertAlg } = await import("../src/cube/learn/notation.ts");
 const SLACK = 4;
 const PRE = ["", "U", "U2", "U'"];
 const t0 = Date.now();
+// ③ ll1-memorable.mjs가 찾은 감싼 꼴 후보. 없으면 비어 있다
+const wrapsFile = path.join(LEARN, "ll1-wraps.json");
+const wraps = fs.existsSync(wrapsFile)
+  ? JSON.parse(fs.readFileSync(wrapsFile, "utf8")).cases
+  : {};
+/** 짜임이 보이고 F·L 반 바퀴가 둘 이하인가(고르기에서 먼저 볼 갈래) */
+const halfFL = (alg) => alg.split(" ").filter((m) => /^[FLfl]2/.test(m)).length;
+const isShaped = (alg) =>
+  Ch.hasShape(Ch.chunkAlg(alg, "ll1")) && halfFL(alg) <= 2;
 
 // ── 후보 읽기(무리 대표만 있다) ──
 const repData = new Map();
@@ -205,6 +216,13 @@ for (const fam of families) {
         from: `${set}+`,
       })),
       ...(wrapped.get(c.id) ?? []).map((alg) => ({ alg, from: "wrap" })),
+      // 감싼 꼴 탐색은 무리의 한 경우에서 찾았으니 그 경우 → 이 경우의 거꾸로·거울로 옮긴다(감싼 꼴은 그대로 남는다)
+      ...fam.flatMap((m) =>
+        (wraps[m.id] ?? []).map(([, alg]) => ({
+          alg: humanize(relation(m, c).alg(alg)).alg,
+          from: "conj",
+        })),
+      ),
       // 이어 치기가 무리 일부에만 있으면 그것도 새 공식 후보다(짝으로 옮기면 덩어리 이름은 잃는다)
       ...(combos.has(c.id)
         ? [{ alg: combos.get(c.id).alg, from: "combo" }]
@@ -218,12 +236,15 @@ for (const fam of families) {
       )
         continue;
       const cost = Ch.memoCost(p.alg, opt, Ch.chunkAlg(p.alg, "ll1"));
+      const shaped = isShaped(p.alg);
       if (
         !best ||
-        cost < best.cost ||
-        (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))
+        (shaped && !best.shaped) ||
+        (shaped === best.shaped &&
+          (cost < best.cost ||
+            (cost === best.cost && K.htm(p.alg) < K.htm(best.alg))))
       )
-        best = { ...p, cost, c };
+        best = { ...p, cost, c, shaped };
     }
   }
   if (!best) throw new Error(`후보 없음: ${rep.id}`);
@@ -280,8 +301,14 @@ const statsOf = (vals, fams) => {
     pair: count((v) => v.kind === "pair"),
     newFromWrap: newOnes.filter((v) => v.source === "wrap").length,
     newFromCombo: newOnes.filter((v) => v.source === "combo").length,
+    newFromConj: newOnes.filter((v) => v.source === "conj").length,
     newShaped: newOnes.filter((v) => Ch.hasShape(Ch.chunkAlg(v.alg, "ll1")))
       .length,
+    newLenAverage: newOnes.length
+      ? +(newOnes.reduce((s, v) => s + v.len, 0) / newOnes.length).toFixed(2)
+      : 0,
+    newLenMax: Math.max(0, ...newOnes.map((v) => v.len)),
+    newHalfTurnsFL: newOnes.reduce((s, v) => s + halfFL(v.alg), 0),
     usesBD: count((v) => K.usesBD(v.alg)),
     usesWideFU: count((v) => /(^|\s)[fu]/.test(v.alg)),
   };
@@ -311,7 +338,7 @@ if (!CHECKPOINT || process.env.LL1_WRITE === "1") {
       `${JSON.stringify(
         {
           about:
-            "scripts/ll1-picks.mjs가 고른 1LLL 공식(이 묶음 경우만). kind: combo(앞에서 배운 공식 이어 치기, refs가 근거, 이름 풀이는 zbll-known.ts) · pair(from 경우의 공식을 거꾸로·거울로) · new(새로 외울 공식, source: 탐색한 수 묶음(「+」는 후보 늘리기), wrap(앞에서 배운 공식을 감싼 꼴), combo(무리 일부에만 있던 이어 치기)). pre: OLL 강 쥔 모양에서 공식 앞 윗면 돌리기. len: 수(반 바퀴·두 층 돌리기 한 수, M 두 수). opt: 모든 면 돌리기 최단(탐색 예산을 넘은 무리는 null, lb가 하한)",
+            "scripts/ll1-picks.mjs가 고른 1LLL 공식(이 묶음 경우만). kind: combo(앞에서 배운 공식 이어 치기, refs가 근거, 이름 풀이는 zbll-known.ts) · pair(from 경우의 공식을 거꾸로·거울로) · new(새로 외울 공식, source: 탐색한 수 묶음(「+」는 후보 늘리기), wrap(앞에서 배운 공식을 감싼 꼴), conj(ll1-memorable.mjs가 찾은 감싼 꼴, 앞 수 → 가운데 → 앞 수의 거꾸로), combo(무리 일부에만 있던 이어 치기)). pre: OLL 강 쥔 모양에서 공식 앞 윗면 돌리기. len: 수(반 바퀴·두 층 돌리기 한 수, M 두 수). opt: 모든 면 돌리기 최단(탐색 예산을 넘은 무리는 null, lb가 하한)",
           stats: statsOf(
             Object.values(mine),
             families.filter((f) => f[0].bundle === b.key).length,
