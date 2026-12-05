@@ -485,8 +485,10 @@ export function appRoutes(appDir) {
 }
 
 /**
- * 주소 문자열(예: "/profile?game=yut", "/cube/icon/192.png") → 가장 길게 맞는 주소 key. 모르면 null.
- * 첫 화면("")은 "/" 그대로(또는 "/?…", "/#…")일 때만 맞춘다(모든 주소가 "/"로 시작하므로)
+ * 주소 문자열(예: "/profile?game=yut", "/cube/icon/192.png") → 가장 길게(마디 수) 맞는 주소 key. 모르면 null.
+ * 첫 화면("")은 "/" 그대로(또는 "/?…", "/#…")일 때만 맞춘다(모든 주소가 "/"로 시작하므로).
+ * 대괄호 마디(`cube/learn/[lesson]`, 강마다 정적 페이지 docs/47 16-77)는 그 자리의 아무 마디에 맞고, 마디 수가 같으면
+ * 글자 그대로 맞는 마디가 많은 쪽을 고른다
  */
 export function routeOfPath(keys, p) {
   if (!p.startsWith("/")) return null;
@@ -497,13 +499,26 @@ export function routeOfPath(keys, p) {
     clean = clean.slice(0, dyn);
     if (clean === "/") return null;
   }
-  clean = clean.replace(/\/+$/, "");
-  if (clean === "") return keys.includes("") ? "" : null;
+  // 끼운 값이 든 마디(`/cube/learn/${id}`, `/cube/learn/cfop-${g}`)는 모르는 마디: 대괄호 마디에만 맞는다
+  const segs = clean.split("/").slice(1);
+  if (dyn >= 0) segs[segs.length - 1] = null;
+  while (segs.length > 0 && segs.at(-1) === "") segs.pop();
+  if (segs.length === 0) return keys.includes("") ? "" : null;
   let best = null;
+  let bestScore = [-1, -1];
   for (const k of keys) {
     if (!k) continue;
-    if (clean === `/${k}` || clean.startsWith(`/${k}/`)) {
-      if (best == null || k.length > best.length) best = k;
+    const ks = k.split("/");
+    if (ks.length > segs.length) continue;
+    const dynamic = (s) => s.startsWith("[") && s.endsWith("]");
+    if (!ks.every((s, i) => dynamic(s) || s === segs[i])) continue;
+    const score = [ks.length, ks.filter((s) => !dynamic(s)).length];
+    if (
+      score[0] > bestScore[0] ||
+      (score[0] === bestScore[0] && score[1] > bestScore[1])
+    ) {
+      best = k;
+      bestScore = score;
     }
   }
   return best;

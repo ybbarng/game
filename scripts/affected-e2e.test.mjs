@@ -340,6 +340,25 @@ describe("주소 → spec", () => {
     expect(routeOfPath(routeKeys, "#learn")).toBe(null);
   });
 
+  it("대괄호 마디 주소(강마다 정적 페이지)는 그 자리의 아무 마디에 맞는다", () => {
+    expect(routeKeys).toContain("cube/learn/[lesson]");
+    expect(routeOfPath(routeKeys, "/cube/learn/333-start")).toBe(
+      "cube/learn/[lesson]",
+    );
+    expect(routeOfPath(routeKeys, "/cube/methods/cfop?x=roux")).toBe(
+      "cube/methods/[method]",
+    );
+    // 마디 하나를 통째로 끼운 템플릿도 그 마디로 센다
+    expect(routeOfPath(routeKeys, t("/cube/learn/%{id}"))).toBe(
+      "cube/learn/[lesson]",
+    );
+    // 옛 쿼리 주소는 옛 주소 페이지
+    expect(routeOfPath(routeKeys, "/cube/learn?lesson=333-start")).toBe(
+      "cube/learn",
+    );
+    expect(routeOfPath(routeKeys, "/cube/methods")).toBe("cube/methods");
+  });
+
   it("spec 글에서 주소를 읽는다: 따옴표 문자열과 \\/로 시작하는 정규식", () => {
     const text = [
       'await page.goto("/review");',
