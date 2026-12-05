@@ -407,7 +407,8 @@ test("배우기: 조각의 움직임은 센터 → 엣지 → 코너, 자리와 
   await expect(quiz).not.toHaveAttribute("data-act-passed", "");
   await page.locator("[data-learn-quiz] [data-choice='1']").click();
   await expect(quiz).toHaveAttribute("data-act-passed", "");
-  await expect(quiz).toContainText("제자리에 바르게");
+  // 「바르게」(방향)는 다음 쪽에서 배운다: 흰색이 위를 보게(2026-12-05 처음 보는 독자 검토)
+  await expect(quiz).toContainText("제자리에 흰색이 위를 보게");
 
   // 자리 × 방향 정리
   await goStep(page, 12);
