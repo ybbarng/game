@@ -315,7 +315,7 @@ const COLL_DEF =
 
 /** 표의 경우 이름 「엣지 꼴」(`coll`은 「COLL 「T 모양 2」」·「그 묶음의 COLL」) */
 const edgeFormWords = (coll: string) =>
-  `표의 경우 이름은 「엣지 꼴」로 붙여요. 엣지 꼴은 ${coll} 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 블럭 자리의 꼴이에요. 이름 뒤 괄호는 쪽을 알려 줘요. Ua퍼뮤·Ub퍼뮤는 제자리에 남는 엣지 블럭이, Z퍼뮤는 앞 엣지 블럭과 맞바뀌는 엣지 블럭이 있는 쪽이에요.`;
+  `표의 경우 이름은 「엣지 꼴」로 붙여요. 엣지 꼴은 ${coll} 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 블럭 자리의 꼴이에요. 이름 뒤 괄호는 어느 옆(앞·오른쪽·뒤·왼쪽)인지 알려 줘요. Ua퍼뮤·Ub퍼뮤는 제자리에 남는 엣지 블럭이 있는 옆이고, Z퍼뮤는 앞과, 앞 엣지 블럭과 맞바뀌는 엣지 블럭이 있는 옆이에요.`;
 
 /** 묶음 강의 차례(배우는 차례) */
 const ZBLL_GROUP_ORDER = groups.map((g) => g.key);
@@ -337,7 +337,7 @@ function groupSteps(key: string): LessonStep[] {
   const eight =
     n === 8
       ? // 「엣지 꼴」·「기준 스티커」는 뒤 문단·다음 쪽에서 풀어 이 문장에서는 쓰지 않는다(독자 검토)
-        ` ${topic(g.coll.name)} 큐브를 반 바퀴 돌려 쥐어도 같은 모양이라, 12가지 가운데 넷이 다른 넷과 같아져 8가지예요. 앞뒤 어느 쪽으로 쥐어도 돼요.`
+        ` ${topic(g.coll.name)} 큐브를 반 바퀴 돌려 쥐어도 같은 모양이라, 12가지 가운데 넷이 다른 넷과 같아져 8가지예요.`
       : "";
   const none = g.caseIds.find((id) => zbllCase(id).edge.kind === "none");
   // 답 자리는 묶음마다 돌린다(늘 첫 보기면 읽지 않고도 맞힌다)
@@ -353,7 +353,7 @@ function groupSteps(key: string): LessonStep[] {
       kind: "quiz",
       // 문단마다 한 가지(무엇을 익히나 / ZBLL·COLL / 쥐는 법 / 표 이름 엣지 꼴). 「ZBLL 소개」를 건너뛰고 바로 온 사람도
       // 읽게 그 강에서 푸는 낱말을 짧게 다시 푼다(docs/47 16-82)
-      body: `${lead}${eight}\n${zbllWords(g.coll.name)}\n쥐는 법은 COLL 강 ${wa(`「${g.coll.name}」`)} 같아요. ${collShape(g.coll.lesson).hold}\n${edgeFormWords(`COLL 「${g.coll.name}」`)}`,
+      body: `${lead}${eight}\n${zbllWords(g.coll.name)}\n${collShape(g.coll.lesson).hold}\n${edgeFormWords(`COLL 「${g.coll.name}」`)}`,
       setup: { alg: zbllHeldSetup(first) },
       mask: MASK,
       sheet: `ll-${key}` as SheetName,
@@ -497,7 +497,7 @@ function recogSteps(): LessonStep[] {
     {
       kind: "look",
       // 앞 강을 마쳤다고 하지 않는다(docs/47 16-82)
-      body: `${ZBLL_DEF} 실제로 풀 때는 40묶음 472가지 가운데 어느 묶음인지 모른 채 마지막 층을 만나요.\n${edgeFormWords("그 묶음의 COLL")}\n알아보기는 두 걸음이에요. ① 윗면과 옆면의 노란 스티커로 COLL 모양과 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려 놓아요. COLL 강에서 코너 블럭을 알아보던 그대로예요. ② 기준 스티커로 엣지 꼴을 알아보고, 정한 윗면 돌리기와 공식을 쳐요. 기준 스티커는 엣지 블럭에서 옆면을 보는 스티커와 색을 견주는 코너 블럭 스티커로, 묶음마다 정해져 있어요.\n표는 40묶음을 모두 모은 것이에요. 헷갈리면 표에서 묶음을 찾아보세요.`,
+      body: `${ZBLL_DEF} 실제로 풀 때는 40묶음 472가지 가운데 어느 묶음인지 모른 채 마지막 층을 만나요.\n${edgeFormWords("그 묶음의 COLL")} 엣지 꼴은 「기준 스티커」로 알아봐요. 기준 스티커는 엣지 블럭에서 옆면을 보는 스티커와 색을 견주는 코너 블럭 스티커로, 묶음마다 정해져 있어요.\n어느 경우인지는 두 걸음으로 알아봐요. ① 윗면과 옆면의 노란 스티커로 COLL 모양과 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려 놓아요. ② 기준 스티커로 엣지 꼴을 알아보고, 표에 적힌 윗면 돌리기와 공식을 쳐요.\n표는 40묶음을 모두 모은 것이에요. 헷갈리면 표에서 묶음을 찾아보세요.`,
       setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
       mask: MASK,
       sheet: "ll-zbll-all",
