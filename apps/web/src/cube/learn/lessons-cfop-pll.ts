@@ -64,7 +64,7 @@ const LEFT_BLOCK = ["UFL", "UL", "UBL"];
 
 export const PLL_TEXT: Record<string, CaseText> = {
   "pll-ua": {
-    plan: "2단계 엣지 자리 걸음에서 배운 Ua퍼뮤 공식 그대로예요. M2로 열고 M2로 닫아요.",
+    plan: "2단계 엣지 자리 걸음에서 배운 Ua퍼뮤 공식 그대로예요. M은 L과 R 사이 가운데 층을 L과 같은 쪽으로 돌려요. M2로 열고 M2로 닫아요.",
     says: [],
     chunks: twoLookChunks(EDGE_CASES, "2look-pll-ua"),
     focus: ["UBL", "UB", "UBR"],
