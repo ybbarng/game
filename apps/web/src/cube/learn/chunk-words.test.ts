@@ -146,9 +146,9 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
           errs.push(`${p} 짝 조각이 위 층에 없음`);
       }
   }
-  // 「흐트러진 짝은 이번에도(계속) 그대로」면 흐트러진 짝이 덩어리 앞뒤로 같다
+  // 「흐트러진 짝은 (여전히) 앞 덩어리와 같아요」면 흐트러진 짝이 덩어리 앞뒤로 같다
   if (
-    /흐트러진 짝은 (이번에도|계속) 그대로/.test(says) &&
+    /흐트러진 짝은 (여전히 )?앞 덩어리와 같아요/.test(says) &&
     brokenPairs(before).join() !== brokenPairs(after).join()
   )
     errs.push(
@@ -380,7 +380,7 @@ describe("덩어리 말", () => {
     for (const { id, chunks } of allDemos())
       chunks.forEach((c, i) => {
         if (
-          /이번에도 그대로|계속 그대로|같은 일을 (한 번 더|또 한 번)/.test(
+          /흐트러진 짝은 (여전히 )?앞 덩어리와 같아요|같은 일을 (한 번 더|또 한 번)/.test(
             c.says,
           )
         )
@@ -390,7 +390,7 @@ describe("덩어리 말", () => {
             core(c.moves),
           );
         // 짧게 줄인 말 앞에는 줄이기 전 말이 있다(첫 덩어리가 줄인 말로 시작하지 않는다)
-        if (/이번에도 그대로|앞 덩어리와 같은 일/.test(c.says))
+        if (/앞 덩어리와 같/.test(c.says))
           expect(i, `${id} ${c.moves}`).toBeGreaterThan(0);
       });
     expect(short).toBeGreaterThan(30);
@@ -431,7 +431,7 @@ describe("덩어리 말", () => {
     const last = chunks[chunks.length - 1] as AlgChunk;
     expect(last.moves).toMatch(/^U[2']?$/);
     expect(last.says).toBe(
-      `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 어긋나 있어요. 끝으로 ${last.moves}로 윗면을 돌려 제자리에 맞춰요.`,
+      `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 ${last.moves === "U2" ? "반 바퀴" : "4분의 1바퀴"} 어긋나 있어요. 끝으로 ${last.moves}로 윗면을 돌려 제자리에 맞춰요.`,
     );
   });
 

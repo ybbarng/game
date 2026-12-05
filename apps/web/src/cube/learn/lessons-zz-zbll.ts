@@ -63,7 +63,7 @@ function groupLesson(key: string): Lesson {
   const restParts = [
     count("new") > 0 ? `새로 외우는 공식 ${count("new")}가지` : "",
     count("pair") > 0
-      ? `앞서 익힌 공식의 거꾸로·거울인 짝 ${count("pair")}가지`
+      ? `앞서 익힌 공식을 거꾸로·거울로 친 공식 ${count("pair")}가지`
       : "",
   ].filter((x) => x !== "");
   const rest =

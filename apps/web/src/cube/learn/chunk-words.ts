@@ -49,6 +49,10 @@ export function chunkSays(c: PickChunk): string | null {
   }
 }
 
+/** 되돌리기 덩어리의 말: 처음에 친 수(이 덩어리의 거꾸로)를 적는다 */
+export const undoWords = (moves: string): string =>
+  `처음에 친 ${obj(invertAlg(moves))} 거꾸로 쳐 옮겨 둔 블럭을 되돌려요.`;
+
 /** 하는 일을 말할 수 없는 덩어리의 말(예전 말) */
 export const NEW_CHUNK = "새로 외우는 덩어리예요.";
 export const NEXT_CHUNK = "이어서 외우는 덩어리예요.";
@@ -312,7 +316,7 @@ export function endTurnSays(before: PuzzleState, move: string): string {
     !goalMet(N, before, "solved") &&
     goalMet(N, after, "solved")
   )
-    return `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 어긋나 있어요. 끝으로 ${ro(move)} 윗면을 돌려 제자리에 맞춰요.`;
+    return `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 ${move === "U2" ? "반 바퀴" : "4분의 1바퀴"} 어긋나 있어요. 끝으로 ${ro(move)} 윗면을 돌려 제자리에 맞춰요.`;
   return END_TURN;
 }
 
@@ -520,8 +524,8 @@ const STILL =
 export function againWords(effect: string, times: number): string {
   if (STILL.test(effect))
     return times <= 2
-      ? "흐트러진 짝은 이번에도 그대로예요."
-      : "흐트러진 짝은 계속 그대로예요.";
+      ? "흐트러진 짝은 앞 덩어리와 같아요."
+      : "흐트러진 짝은 여전히 앞 덩어리와 같아요.";
   return times <= 2
     ? "앞 덩어리와 같은 일을 한 번 더 해요."
     : "같은 일을 또 한 번 해요.";
@@ -656,13 +660,14 @@ export function teachChunks(
         ? `먼저 이 수로 블럭을 옮겨 둬요. ${moved} 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.`
         : (chunkSays({ moves, kind: "setup", say: "" }) as string);
     } else if (p.role === "undo" && p.lead.length === 0 && p.tail.length === 0)
-      says = chunkSays({ moves, kind: "undo", say: "" }) as string;
+      // 처음에 친 수를 적어 무엇을 되돌리는지 보인다(독자 검토: 「옮겨 둔 수」가 무엇인지 흐렸다)
+      says = undoWords(p.core);
     else if (p.role) {
       // 처음 흐트러뜨리기·되돌리기에 한 수를 붙였으면 그 수 말을 앞뒤에 둔다
       const base =
         p.role === "setup"
           ? `먼저 ${ro(p.core)} 블럭을 옮겨 둬요. 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.`
-          : `${ro(p.core)} 처음에 옮겨 둔 수를 거꾸로 쳐 되돌려요.`;
+          : `${ro(p.core)} ${undoWords(p.core)}`;
       says = [
         ...p.lead.map((x) => x.says),
         base,

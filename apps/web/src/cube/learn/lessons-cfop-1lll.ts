@@ -57,7 +57,7 @@ function ollLesson(o: Ll1OllInfo): Lesson {
   const c = ll1Counts(o);
   const rest = [
     c.fresh > 0 ? `새로 외우는 공식 ${c.fresh}가지` : "",
-    c.pair > 0 ? `1LLL 새 공식의 거꾸로·거울인 짝 ${c.pair}가지` : "",
+    c.pair > 0 ? `1LLL 새 공식을 거꾸로·거울로 친 공식 ${c.pair}가지` : "",
   ].filter((x) => x !== "");
   return lazyLesson({
     id: ll1LessonId(o.oll),

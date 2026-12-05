@@ -296,7 +296,8 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
       }
     });
 
-    it("강 요약의 갈래 수(이어 치기·새 공식·짝)는 시연이 말하는 공식 근거 수와 같다", () => {
+    // 공식 쌍은 「짝」(F2L 짝과 겹친다) 대신 「거꾸로·거울로 친 공식」으로 부른다(docs/47 16-81)
+    it("강 요약의 갈래 수(이어 치기·새 공식·거꾸로·거울 공식)는 시연이 말하는 공식 근거 수와 같다", () => {
       for (const key of ZBLL_LESSON_GROUPS) {
         const l = ZZ_ZBLL_LESSONS.find((x) => x.id === zbllLessonId(key));
         const ids = llGroup(key)?.caseIds ?? [];
@@ -306,8 +307,12 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
         ).length;
         const news = ids.length - pairs - combos;
         expect(l?.summary, key).toContain(`${combos}가지는 앞에서 배운 공식`);
-        if (pairs > 0) expect(l?.summary, key).toContain(`짝 ${pairs}가지`);
-        else expect(l?.summary, key).not.toContain("짝");
+        if (pairs > 0)
+          expect(l?.summary, key).toContain(
+            `거꾸로·거울로 친 공식 ${pairs}가지`,
+          );
+        else expect(l?.summary, key).not.toContain("거꾸로·거울로 친");
+        expect(l?.summary, key).not.toContain("짝");
         if (news > 0)
           expect(l?.summary, key).toContain(`새로 외우는 공식 ${news}가지`);
         else expect(l?.summary, key).not.toContain("새로 외우는 공식");
