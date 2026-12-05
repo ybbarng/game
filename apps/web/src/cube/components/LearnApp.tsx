@@ -323,7 +323,7 @@ function LessonView({
                     e.currentTarget.blur();
                   }}
                   className={cn(
-                    "rounded-md px-3 py-1",
+                    "rounded-md px-3 py-1 max-sm:min-h-11",
                     masked === v && "bg-white/20 font-semibold",
                   )}
                 >
@@ -548,6 +548,8 @@ function LessonView({
               settings={settings}
               onPassed={markActed}
               backView={backView}
+              // 이미 마친 찾기 쪽은 다 찾은 모습으로 연다(처음 열 때만 읽는다)
+              done={acted.includes(at)}
             />
           )}
           {step.kind === "quiz" && (
@@ -619,12 +621,21 @@ function LessonView({
         </section>
       </FaceNamesContext.Provider>
 
-      <nav className="flex flex-wrap items-center gap-2 border-white/10 border-t pt-3">
+      {/* 휴대폰에서는 쪽을 넘기는 줄을 화면 아래에 붙인다(마지막 쪽 빼고): 큐브 아래 단추까지 내려야 「다음」이 보였고,
+          큐브 위에서는 밀어도 화면이 넘어가지 않는다(2026-12-05 처음 온 사람 점검). 누르는 자리는 44px 이상 */}
+      <nav
+        data-lesson-nav
+        className={cn(
+          "flex flex-wrap items-center gap-2 border-white/10 border-t pt-3",
+          !isLast &&
+            "max-sm:-mx-4 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:bg-neutral-900/95 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur",
+        )}
+      >
         <button
           type="button"
           disabled={at === 0}
           onClick={() => setAt((i) => i - 1)}
-          className="rounded-lg bg-white/10 px-4 py-2 text-sm disabled:opacity-40"
+          className="min-h-11 rounded-lg bg-white/10 px-4 py-2 text-sm disabled:opacity-40"
         >
           ← 이전
         </button>
@@ -694,7 +705,7 @@ function LessonView({
             data-step-next
             onClick={() => setAt((i) => i + 1)}
             className={cn(
-              "ml-auto rounded-lg px-4 py-2 text-sm",
+              "ml-auto min-h-11 rounded-lg px-4 py-2 text-sm",
               done
                 ? "bg-sky-500 font-semibold text-black"
                 : "bg-white/10 text-white/70",
@@ -728,7 +739,9 @@ function Crumb({ children }: { children: ReactNode }) {
  */
 function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
   const method = basics ? undefined : courseMethod(course);
-  const link = "underline-offset-2 hover:text-white hover:underline";
+  // 누르는 자리는 위아래로 44px(보이는 줄 높이는 그대로, 2026-12-05 처음 온 사람 점검: 16px였다)
+  const link =
+    "-my-3.5 py-3.5 underline-offset-2 hover:text-white hover:underline";
   return (
     <nav
       aria-label="이동 경로"
@@ -854,7 +867,7 @@ function DemoPhases({
 }) {
   const tab = (on: boolean) =>
     cn(
-      "flex-1 rounded-md px-3 py-1.5 text-sm",
+      "flex-1 rounded-md px-3 py-1.5 text-sm max-sm:min-h-11",
       on ? "bg-sky-500 font-semibold text-black" : "bg-white/5 text-white/70",
     );
   return (

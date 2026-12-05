@@ -124,6 +124,23 @@ export function findHit(
 }
 
 /**
+ * 찾는 조각 모두(조각 자리 번호, 칸 차례로 처음 만난 것부터). 이미 마친 찾기 쪽을 다시 열면 찾은 모습 그대로 보이는 데
+ * 쓴다(2026-12-05 처음 온 사람 점검: 마친 쪽이 「0 / 6」부터 다시 시작했다)
+ */
+export function allHits(
+  n: number,
+  state: PuzzleState,
+  target: FindTarget,
+): number[] {
+  const out: number[] = [];
+  for (let s = 0; s < state.perm.length; s++) {
+    const hit = findHit(n, state, s, target);
+    if (hit !== null && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
+
+/**
  * 가린 큐브에서 찾은 조각을 드러낸다: 찾은 자리(조각 자리 번호)에 지금 있는 조각의 스티커를 「보임」으로 바꾼 마스크.
  * 「센터만 보임」에서 코너를 찾으면 큐브 그림뿐 아니라 3D에서도 그 조각의 색이 보인다.
  * 가리지 않았거나(null) 찾은 것이 없으면 받은 마스크를 그대로 돌려준다.

@@ -265,6 +265,11 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   await expect(find).toHaveAttribute("data-act-passed", "");
   await expect(top).toHaveAttribute("data-sticker-mark", "right");
   await shot(page, "learn-pieces-count", info.project.name);
+  // 마친 쪽을 다시 열면 다 찾은 모습 그대로(2026-12-05 처음 온 사람 점검: 「0 / 6」부터 다시 시작했다)
+  await goStep(page, 3);
+  await goStep(page, 2);
+  await expect(count).toHaveAttribute("data-find-count", "6/6");
+  await expect(find).toHaveAttribute("data-act-passed", "");
 
   // 표준 색 배치: 까만 큐브에서 흰색 맞은편 노란색 센터 찾기(위 센터는 틀림, 아래 센터 31이 맞음)
   await goStep(page, 3);
@@ -694,4 +699,41 @@ test("강 안 작은 그림(경우 표·단계 띠)은 큐브 하나 + 거울 �
   await page.goto("/cube/learn?lesson=333-beginner-map");
   await goToStep(page, "quiz");
   await expect(strip.locator("[data-cube-poster]")).toHaveCount(14);
+});
+
+test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 칸·단계 칩·이동 경로·단추는 누르는 자리 44px 이상, 큐브 양옆에 화면을 넘길 여백", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 2026-12-05 처음 온 사람 점검: 「다음」이 첫 화면 아래(y≈1150)였고, 쪽 칸 26×28·칩 24×23·경로 링크 16px였다
+  await page.goto("/cube/learn?lesson=333-white-cross");
+  const viewport = page.viewportSize() as { width: number; height: number };
+  const next = page.locator("[data-step-next]");
+  const nb = (await next.boundingBox()) as { y: number; height: number };
+  expect(nb.y + nb.height).toBeLessThanOrEqual(viewport.height);
+  expect(nb.height).toBeGreaterThanOrEqual(44);
+  const tall = async (sel: string) =>
+    page
+      .locator(sel)
+      .evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().height)),
+      );
+  for (const h of await tall("[data-lesson-pages] li button"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  for (const h of await tall("[data-stage] > a > span"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  // 이동 경로 링크는 보이는 줄 높이는 그대로, 위아래 안쪽 여백으로 누르는 자리만 넓힌다
+  for (const h of await tall("[data-lesson-crumbs] a"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  // 큐브 그림 양옆 16px는 화면을 넘길 수 있는 자리(큐브가 받는 밀기 밖)
+  const stage = page.locator("[data-stage-box]").first();
+  const pad = await stage.evaluate((el) =>
+    Number.parseFloat(getComputedStyle(el).paddingLeft),
+  );
+  expect(pad).toBe(16);
+  // 마지막 쪽은 끝내기·다음 강 단추가 여럿이라 붙이지 않는다
+  await goStep(page, 23);
+  await expect(page.locator("[data-lesson-nav]")).not.toHaveCSS(
+    "position",
+    "sticky",
+  );
 });

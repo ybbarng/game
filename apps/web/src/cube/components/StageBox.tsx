@@ -51,7 +51,7 @@ export function StageBox({
 }) {
   return (
     <div ref={boxRef} className="flex w-full flex-col items-center">
-      <div className="w-full min-w-0" style={{ maxWidth }}>
+      <div className="w-full min-w-0" data-stage-box style={{ maxWidth }}>
         {stage}
       </div>
     </div>

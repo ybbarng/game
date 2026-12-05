@@ -20,6 +20,7 @@ import { type StickerMarks, stickersFromState } from "../bridge";
 import type { Command } from "../input";
 import { focusMarks } from "../learn/focus";
 import {
+  allHits,
   focusMask,
   focusPieces,
   lookMet,
@@ -100,6 +101,7 @@ export function FindPanel({
   onPassed,
   explore = false,
   backView,
+  done = false,
 }: {
   lesson: Lesson;
   step: LessonStep;
@@ -111,19 +113,25 @@ export function FindPanel({
   backView?: BackView;
   /** 둘러보며 눌러 보기(처음 안내): 아무 조각이나 누르면 통과하고, 그 뒤로도 누를 때마다 무슨 조각인지 알린다 */
   explore?: boolean;
+  /** 이미 마친 쪽: 찾은 모습(다 찾음) 그대로 연다 */
+  done?: boolean;
 }) {
   const n = lesson.size;
   const target = step.find ?? {};
   const need = step.count ?? 1;
   const counting = need > 1;
-  const [found, setFound] = useState<number[]>([]);
+  const [found, setFound] = useState<number[]>(() =>
+    done && !explore ? allHits(n, start, target).slice(0, need) : [],
+  );
   const [flash, setFlash] = useState<{
     piece: number;
     tone: MarkTone;
     at: number;
   } | null>(null);
   const [miss, setMiss] = useState<string | null>(null);
-  const [passed, setPassed] = useState(false);
+  const [passed, setPassed] = useState(
+    () => done && !explore && found.length >= need,
+  );
 
   // 틀림 표시는 잠깐만 보인다
   useEffect(() => {
@@ -361,7 +369,7 @@ export function QuizPanel({
               } else playCubeCue(settings, "invalid");
             }}
             className={cn(
-              "break-keep rounded-lg px-3 py-2 text-left text-sm",
+              "break-keep rounded-lg px-3 py-2 text-left text-sm max-sm:min-h-11",
               choice === i
                 ? i === quiz.answer
                   ? "bg-emerald-500/30"
@@ -617,7 +625,7 @@ export function TurnPanel({
           setPassed(false);
           e.currentTarget.blur();
         }}
-        className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/15"
+        className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/15 max-sm:min-h-11"
       >
         처음 상황으로
       </button>
@@ -758,7 +766,7 @@ export function PlayPanel({
                   choose(focusPieces(n, c.focus));
                   e.currentTarget.blur();
                 }}
-                className="rounded-lg bg-white/10 px-3 py-1 hover:bg-white/15"
+                className="rounded-lg bg-white/10 px-3 py-1 hover:bg-white/15 max-sm:min-h-11"
               >
                 {c.label}
               </button>
@@ -782,7 +790,7 @@ export function PlayPanel({
             play.restart();
             e.currentTarget.blur();
           }}
-          className="rounded-lg bg-white/10 px-3 py-1 hover:bg-white/15"
+          className="rounded-lg bg-white/10 px-3 py-1 hover:bg-white/15 max-sm:min-h-11"
         >
           처음으로
         </button>

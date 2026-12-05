@@ -288,3 +288,18 @@
     animation: none;
   }
 }
+
+/*
+ * 큐브 배우기 강 화면(휴대폰 폭): 큐브 둘레 양옆에 손가락으로 화면을 넘길 여백을 둔다. 큐브 그림은 손가락 밀기로 층을
+ * 돌리거나 보는 각을 바꾸므로(`touch-none`) 큐브가 화면 폭을 다 차지하면 큐브 위에서는 화면을 넘길 수 없었다
+ * (2026-12-05 처음 온 사람 점검). 거울 판을 보일지는 바깥 상자 폭으로 재므로 그대로다
+ */
+@media (max-width: 639px) {
+  [data-cube-learn]:not([data-cube-learn="list"]) [data-stage-box] {
+    padding-inline: 16px;
+  }
+  /* 두 줄로 늘어놓은 고르기 그림은 칸 사이가 이미 비어 있다 */
+  [data-cube-learn] [data-quiz-picture] [data-stage-box] {
+    padding-inline: 0;
+  }
+}
