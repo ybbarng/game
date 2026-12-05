@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
 
 import { BaseballApp } from "@/baseball/components/BaseballApp";
+import { pageMeta } from "@/lib/page-meta";
 
 export const metadata: Metadata = {
-  title: { absolute: "숫자야구 · Number Baseball" },
+  ...pageMeta({
+    title: "숫자야구 · Number Baseball",
+    description:
+      "숨긴 세 자리 수를 스트라이크·볼로 맞히는 웹 숫자야구. 컴퓨터(입문·중수·고수)와, 친구와는 서버 없이. 비밀 수는 각자 기기에만.",
+    path: "/baseball",
+  }),
   applicationName: "숫자야구",
   appleWebApp: {
     capable: true,
     title: "숫자야구",
     statusBarStyle: "black-translucent",
   },
-  description:
-    "숨긴 세 자리 수를 스트라이크·볼로 맞히는 웹 숫자야구. 컴퓨터(입문·중수·고수)와, 친구와는 서버 없이. 비밀 수는 각자 기기에만.",
   keywords: ["숫자야구", "Number Baseball", "Bulls and Cows", "추리 게임"],
 };
 

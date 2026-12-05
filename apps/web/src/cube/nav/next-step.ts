@@ -4,6 +4,7 @@
 import { courseMethod } from "../learn/course-method";
 import type { LearnProgress } from "../learn/progress";
 import type { Course, Lesson } from "../learn/types";
+import { lessonPath } from "./learn-paths";
 
 export type NextKind =
   | "intro"
@@ -47,7 +48,7 @@ export const BEGINNER_PRACTICE = "/cube/train?set=beginner-cross";
 /** 기록 재기를 권하는 동안(5번 평균이 나올 때까지) */
 export const SOLO_GOAL = 5;
 
-const lessonHref = (id: string) => `/cube/learn?lesson=${id}`;
+const lessonHref = lessonPath;
 
 function firstUndone(
   lessons: readonly Lesson[],

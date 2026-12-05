@@ -18,6 +18,60 @@ import { expect, test } from "./test";
 
 test.beforeEach(({ page }) => no3d(page));
 
+// 강·해법 화면 주소(docs/47 16-77): 강마다 `/cube/learn/<id>`, 해법 화면은 `/cube/methods/<id>`. 이미 퍼진 옛 쿼리 주소는
+// 새 주소로 넘어가고(뒤로 가기에 옛 주소가 남지 않게 바꿔치기), 진도는 강 id로 그대로 이어진다
+test("옛 강·해법 주소는 새 주소로 넘어가고, 강은 이 기기 진도의 쪽부터 연다", async ({
+  page,
+}, info) => {
+  // 3강 「표기 읽기」 둘째 쪽(번호 1)을 마지막으로 본 기기
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "cube.learn.v1",
+      JSON.stringify({
+        lessons: { "333-notation": { passed: [], done: false, step: 1 } },
+        last: "333-notation",
+      }),
+    ),
+  );
+  await page.goto("/cube/learn?lesson=333-notation");
+  await expect(page).toHaveURL(/\/cube\/learn\/333-notation$/);
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-cube-learn",
+    "333-notation",
+  );
+  await expect(page.locator("[data-lesson-title]")).toHaveText("3강 표기 읽기");
+  // 마지막으로 본 둘째 쪽부터
+  await expect(page.locator("section[data-step]")).toHaveAttribute(
+    "data-step",
+    "1",
+  );
+  await shot(page, "learn-old-url", info.project.name);
+
+  // 옛 이름의 강도 지금 강으로
+  await page.goto("/cube/learn?lesson=333-yellow-cross");
+  await expect(page).toHaveURL(/\/cube\/learn\/333-ll-cross$/);
+
+  // 옛 해법 화면 주소
+  await page.goto("/cube/methods?method=cfop");
+  await expect(page).toHaveURL(/\/cube\/methods\/cfop$/);
+  await expect(page.locator("[data-method-back]")).toBeVisible();
+  // 「← 해법 목록」은 해법 배우기 첫 화면의 그 해법 크기 탭으로
+  await page.locator("[data-method-back]").click();
+  await expect(page).toHaveURL(/\/cube\/methods\?n=3$/);
+});
+
+test("강 주소의 HTML에는 스크립트 전에도 강 제목·한 줄 소개·첫 쪽 글이 들어 있다", async ({
+  request,
+}) => {
+  const html = await (await request.get("/cube/learn/333-ll-cross")).text();
+  expect(html).toContain(
+    "<title>노란 십자 · 3×3 처음 맞추기 해법 · 큐브 맞추기</title>",
+  );
+  expect(html).toContain('<link rel="canonical"');
+  expect(html).toContain("6강 노란 십자");
+  expect(html).toContain("아래 두 층이 다 맞았어요.");
+});
+
 test(
   "배우기: 첫 해보기 단원에서 힌트를 따라 치면 통과한다",
   { tag: "@only-desktop" },
@@ -29,7 +83,7 @@ test(
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "해법 배우기",
     );
-    await expect(page).toHaveTitle("해법 배우기");
+    await expect(page).toHaveTitle("해법 배우기 · 큐브 맞추기");
     // 기초 단원은 해법 목록에 없다(큐브의 기초 페이지에 있다)
     await expect(page.locator('[data-lesson="333-notation"]')).toHaveCount(0);
     await expect(page.locator("[data-card]").first()).toBeVisible();
@@ -110,7 +164,7 @@ test("배우기: 「두 손」 배치면 시연·힌트·따라 하기에 그 �
   page,
 }, info) => {
   // 키 배치를 저장하지 않으면 「두 손」
-  await page.goto("/cube/learn?lesson=333-notation");
+  await page.goto("/cube/learn/333-notation");
   const desktop = info.project.name === "desktop";
   await goToStep(page, "demo");
   const demo = page.locator("[data-cube-demo]");
@@ -207,7 +261,7 @@ test(
   "배우기: 야우 흰 십자 셋을 나눈 단계(쥐기 문제 → 줄 문제 → 2U' 한 수)",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await page.goto("/cube/learn?lesson=yau-cross3");
+    await page.goto("/cube/learn/yau-cross3");
     const quiz = page.locator('[data-act="quiz"]');
     await goStep(page, 3);
     await expect(page.locator("[data-step-body]")).toContainText(
@@ -234,7 +288,7 @@ test(
 );
 
 test("배우기: 야우 엣지 묶기 시연", async ({ page }, info) => {
-  await page.goto("/cube/learn?lesson=yau-edges");
+  await page.goto("/cube/learn/yau-edges");
   await goToStep(page, "demo");
   await expect(page.locator("[data-cube-demo]")).toBeVisible();
   await shot(page, "learn-yau-demo", info.project.name);
@@ -244,7 +298,7 @@ test(
   "배우기: 야우 3×3처럼 끝내기의 PLL 패리티 문제 → 시연",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await page.goto("/cube/learn?lesson=yau-finish");
+    await page.goto("/cube/learn/yau-finish");
     await goStep(page, 2);
     await expect(page.locator("[data-step-body]")).toContainText("PLL 패리티");
     await page.locator("[data-learn-quiz] [data-choice='0']").click();
@@ -263,7 +317,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await useNotationKeys(page);
-    await page.goto("/cube/learn?lesson=roux-intro");
+    await page.goto("/cube/learn/roux-intro");
     await expect(page.locator("main")).toHaveAttribute(
       "data-cube-learn",
       "roux-intro",
@@ -292,7 +346,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await useNotationKeys(page);
-    await page.goto("/cube/learn?lesson=333-white-cross");
+    await page.goto("/cube/learn/333-white-cross");
     // 8번: 빨강 센터 밑에서 흰색이 옆을 보는 엣지를 빨강 센터를 앞으로 돌려 쥐고(y) 옆으로 옮겨(D) 세우고(R)
     // 올리고(F') 되돌린다(R')
     await goStep(page, 8);
@@ -321,7 +375,7 @@ test("배우기: 안전한 회전(반대 면은 십자 그대로, 맞춘 면은 
   page,
 }, info) => {
   await useNotationKeys(page);
-  await page.goto("/cube/learn?lesson=333-safe-turns");
+  await page.goto("/cube/learn/333-safe-turns");
   const section = page.locator("[data-step-kind]");
   const turn = page.locator('[data-act="turn"]');
   const desktop = info.project.name === "desktop";

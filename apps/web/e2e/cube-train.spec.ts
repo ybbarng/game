@@ -142,8 +142,8 @@ test(
 test("전체 PLL 열람 표(이웃한 코너 블럭 둘 강 첫 쪽): 평면도에 화살표, 경우를 누르면 그 경우만 연습한다", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-pll-adjacent");
-  await expect(page).toHaveURL(/\/cube\/learn\?lesson=cfop-pll-adjacent$/);
+  await page.goto("/cube/learn/cfop-pll-adjacent");
+  await expect(page).toHaveURL(/\/cube\/learn\/cfop-pll-adjacent$/);
   const sheet = page.locator('[data-sheet="ll-pll-adjacent"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(6);
   // T퍼뮤: 코너 둘·엣지 둘을 맞바꾸는 양쪽 머리 줄 둘
@@ -179,7 +179,7 @@ test("전체 PLL 열람 표(이웃한 코너 블럭 둘 강 첫 쪽): 평면도�
 test("전체 PLL 훑기 표(첫 강 둘째 쪽): 21개 모두 화살표가 있다, 묶음 강 첫 쪽마다 그 묶음 표", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-full");
+  await page.goto("/cube/learn/cfop-full");
   await goStep(page, 1);
   const sheet = page.locator('[data-sheet="ll-pll-all"]');
   await expect(sheet.locator("a[data-sheet-case]")).toHaveCount(21);
@@ -191,7 +191,7 @@ test("전체 PLL 훑기 표(첫 강 둘째 쪽): 21개 모두 화살표가 있�
     ["pll-diagonal", 4],
     ["pll-g", 4],
   ] as const) {
-    await page.goto(`/cube/learn?lesson=cfop-${g}`);
+    await page.goto(`/cube/learn/cfop-${g}`);
     await expect(
       page.locator(`[data-sheet="ll-${g}"] li[data-sheet-case]`),
     ).toHaveCount(count);
@@ -208,7 +208,7 @@ test("전체 PLL 훑기 표(첫 강 둘째 쪽): 21개 모두 화살표가 있�
 test("PLL 묶음 강 끝: 그 묶음 연습과 다 익혔는지 확인으로 잇는다", async ({
   page,
 }) => {
-  await page.goto("/cube/learn?lesson=cfop-pll-g");
+  await page.goto("/cube/learn/cfop-pll-g");
   const pages = page.locator("[data-lesson-pages] li");
   await goStep(page, (await pages.count()) - 1);
   await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
@@ -219,7 +219,7 @@ test("PLL 묶음 강 끝: 그 묶음 연습과 다 익혔는지 확인으로 잇
     "href",
     "/cube/train?set=pll&group=pll-g&mode=check",
   );
-  await page.goto("/cube/learn?lesson=cfop-pll-recognize");
+  await page.goto("/cube/learn/cfop-pll-recognize");
   await goStep(page, (await pages.count()) - 1);
   await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
     "href",
@@ -254,7 +254,7 @@ test("다 익혔는지 확인(손가락): 공식 보기로 넘기면 모두 실�
 test("전체 OLL 훑기 표(첫 강 셋째 쪽): 묶음 여덟에 57개, 그림을 누르면 그 경우 연습", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-full");
+  await page.goto("/cube/learn/cfop-full");
   await goStep(page, 2);
   const sheet = page.locator('[data-sheet="ll-oll-all"]');
   await expect(sheet.locator("[data-sheet-group]")).toHaveCount(8);
@@ -285,8 +285,8 @@ test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경�
     ["oll-bolt", 6],
     ["oll-dot", 8],
   ] as const) {
-    await page.goto(`/cube/learn?lesson=cfop-${g}`);
-    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=cfop-${g}$`));
+    await page.goto(`/cube/learn/cfop-${g}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn/cfop-${g}$`));
     const sheet = page.locator(`[data-sheet="ll-${g}"]`);
     await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
     await shot(page, `ll-sheet-${g}`, info.project.name);
@@ -297,7 +297,7 @@ test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경�
   ).toContainText("OLL 2");
 
   // 가르기 쪽(L 모양 여섯): 끝에서 둘째 쪽, 경우마다 한 줄
-  await page.goto("/cube/learn?lesson=cfop-oll-l");
+  await page.goto("/cube/learn/cfop-oll-l");
   const pages = page.locator("[data-lesson-pages] li");
   const n = await pages.count();
   await goStep(page, n - 2);
@@ -315,7 +315,7 @@ test("OLL 묶음 강: 첫 쪽마다 그 묶음 열람 표, 가르기 쪽은 경�
     "href",
     "/cube/train?set=oll&group=oll-l&mode=check",
   );
-  await page.goto("/cube/learn?lesson=cfop-oll-recognize");
+  await page.goto("/cube/learn/cfop-oll-recognize");
   await goStep(page, (await pages.count()) - 1);
   await expect(page.locator("[data-lesson-check]")).toHaveAttribute(
     "href",
@@ -332,8 +332,8 @@ test("2단계 OLL·PLL 걸음 강: 첫 쪽마다 그 걸음 열람 표(건너뛰
     ["333-2look-corners", "2look-pll-corners", 2],
     ["333-2look-edges", "2look-pll-edges", 4],
   ] as const) {
-    await page.goto(`/cube/learn?lesson=${lesson}`);
-    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=${lesson}$`));
+    await page.goto(`/cube/learn/${lesson}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn/${lesson}$`));
     const sheet = page.locator(`[data-sheet="ll-${key}"]`);
     await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
     await expect(sheet.locator("li[data-sheet-done]")).toHaveCount(1);
@@ -358,7 +358,7 @@ test("2단계 OLL·PLL 걸음 강: 첫 쪽마다 그 걸음 열람 표(건너뛰
 
   // 엣지 자리 표: PLL처럼 화살표(H퍼뮤는 맞은편 엣지 블럭끼리 두 줄)
   // 앞에서 끝 쪽까지 간 강은 그 쪽에서 다시 열리니 첫 쪽으로 돌아간다
-  await page.goto("/cube/learn?lesson=333-2look-edges");
+  await page.goto("/cube/learn/333-2look-edges");
   await goStep(page, 0);
   const h = page.locator(
     '[data-sheet="ll-2look-pll-edges"] li[data-sheet-case="2look-pll-h"]',
@@ -367,7 +367,7 @@ test("2단계 OLL·PLL 걸음 강: 첫 쪽마다 그 걸음 열람 표(건너뛰
   await expect(h.locator("[data-pll-arrow]")).toHaveCount(2);
 
   // 코너 자리 표의 T퍼뮤 「연습」 → 그 경우만 공식 연습, 확인 링크
-  await page.goto("/cube/learn?lesson=333-2look-corners");
+  await page.goto("/cube/learn/333-2look-corners");
   await goStep(page, 0);
   await page
     .locator(
@@ -402,7 +402,7 @@ test("2단계 OLL·PLL 걸음 강: 첫 쪽마다 그 걸음 열람 표(건너뛰
 test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모양 열람 표, 가르기 쪽, 강 끝은 그 모양 연습과 확인", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=zz-coll-intro");
+  await page.goto("/cube/learn/zz-coll-intro");
   await goStep(page, 1);
   const all = page.locator('[data-sheet="ll-coll-all"]');
   await expect(all.locator("[data-sheet-group]")).toHaveCount(8);
@@ -422,15 +422,15 @@ test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모�
     ["coll-pi", 6],
     ["coll-h", 4],
   ] as const) {
-    await page.goto(`/cube/learn?lesson=zz-${g}`);
-    await expect(page).toHaveURL(new RegExp(`/cube/learn\\?lesson=zz-${g}$`));
+    await page.goto(`/cube/learn/zz-${g}`);
+    await expect(page).toHaveURL(new RegExp(`/cube/learn/zz-${g}$`));
     const sheet = page.locator(`[data-sheet="ll-${g}"]`);
     await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(count);
     await shot(page, `coll-sheet-${g}`, info.project.name);
   }
 
   // 가르기 쪽(수네 모양 여섯): 끝에서 둘째 쪽, 경우마다 한 줄
-  await page.goto("/cube/learn?lesson=zz-coll-s");
+  await page.goto("/cube/learn/zz-coll-s");
   const pages = page.locator("[data-lesson-pages] li");
   const n = await pages.count();
   await goStep(page, n - 2);
@@ -463,7 +463,7 @@ test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모�
   await shot(page, "coll-check-s", info.project.name);
 
   // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련
-  await page.goto("/cube/learn?lesson=zz-coll-h");
+  await page.goto("/cube/learn/zz-coll-h");
   await page
     .locator('[data-sheet="ll-coll-h"] [data-sheet-train="coll-h2"]')
     .click();
@@ -481,7 +481,7 @@ test("COLL 강(ZZ(COLL·EPLL)): 첫 강 훑기 표 42, 모양 강마다 그 모�
 test("ZBLL 소개 강(ZZ(ZBLL)): 훑기 표 40묶음 472와 전체 확인 링크", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=zz-zbll-intro");
+  await page.goto("/cube/learn/zz-zbll-intro");
   await goStep(page, 1);
   const all = page.locator('[data-sheet="ll-zbll-all"]');
   await expect(all.locator("[data-sheet-group]")).toHaveCount(40);
@@ -496,7 +496,7 @@ test("ZBLL 소개 강(ZZ(ZBLL)): 훑기 표 40묶음 472와 전체 확인 링크
 test("ZBLL 묶음 강(H 모양 1): 8가지 묶음 열람 표, 알아보는 쪽 표 8줄·보기 넷", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=zz-zbll-h1");
+  await page.goto("/cube/learn/zz-zbll-h1");
   await expect(page.locator("[data-lesson-title]")).toContainText(
     "ZBLL: H 모양 1",
   );
@@ -514,7 +514,7 @@ test("ZBLL 묶음 강(H 모양 1): 8가지 묶음 열람 표, 알아보는 쪽 �
 test("ZBLL 472 한 번에 알아보기: 40묶음 표, BH 꼴 문제, 끝 쪽은 472가지 섞기 해 보기와 ZBLL 전체 연습", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=zz-zbll-recognize");
+  await page.goto("/cube/learn/zz-zbll-recognize");
   await expect(page.locator("[data-lesson-title]")).toContainText(
     "ZBLL 472 한 번에 알아보기",
   );
@@ -536,8 +536,8 @@ test("ZBLL 472 한 번에 알아보기: 40묶음 표, BH 꼴 문제, 끝 쪽은 
 test("1LLL 소개 강(CFOP(1LLL)): 첫 쪽, 훑기 표는 OLL 강 묶음 일곱 아래 OLL 50을 접어 두고 편 OLL만 그린다", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-1lll-intro");
-  await expect(page).toHaveURL(/\/cube\/learn\?lesson=cfop-1lll-intro$/);
+  await page.goto("/cube/learn/cfop-1lll-intro");
+  await expect(page).toHaveURL(/\/cube\/learn\/cfop-1lll-intro$/);
   await expect(page.locator("[data-lesson-title]")).toContainText("1LLL 소개");
   await expect(page.locator("[data-step-kind]")).toHaveAttribute(
     "data-step",
@@ -567,7 +567,7 @@ test("1LLL 소개 강(CFOP(1LLL)): 첫 쪽, 훑기 표는 OLL 강 묶음 일곱 
 test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 두고 편 칸만 12줄, 코너 꼴 표 6줄, 코너 꼴마다 12줄 표와 보기 넷, 시연, 강 끝은 그 OLL 연습과 확인", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-1lll-o33");
+  await page.goto("/cube/learn/cfop-1lll-o33");
   await expect(page.locator("[data-lesson-title]")).toContainText(
     "1LLL: OLL 33",
   );
@@ -648,7 +648,7 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 �
   );
 
   // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련
-  await page.goto("/cube/learn?lesson=cfop-1lll-o33");
+  await page.goto("/cube/learn/cfop-1lll-o33");
   await goStep(page, 0);
   // 「PLL 없음」은 공식 앞에 윗면을 돌리는 경우라 그림 방향에서는 앞 코너 블럭 둘이 바뀐 꼴이다
   await page
@@ -673,7 +673,7 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 �
 test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 윗면을 돌려 둔 모습과 공식 앞 윗면 돌리기", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-1lll-o57");
+  await page.goto("/cube/learn/cfop-1lll-o57");
   // 코너 꼴 칸을 모두 펴면 40줄(대칭이라 그림 방향 줄이 없는 꼴 둘은 칸이 없다)
   const sheet = page.locator('[data-sheet="ll-1lll-o57"]');
   const summaries = sheet.locator("details[data-sheet-form] > summary");
@@ -700,7 +700,7 @@ test("1LLL OLL 강(OLL 57, 대칭): 40가지, 알아보는 표에 윗면을 돌�
 test("1LLL 한 번에 알아보기: 3,422 표, 문제 셋, 끝 쪽은 3,422가지 섞기 해 보기와 1LLL 전체 연습", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=cfop-1lll-recognize");
+  await page.goto("/cube/learn/cfop-1lll-recognize");
   await expect(page.locator("[data-lesson-title]")).toContainText(
     "1LLL 한 번에 알아보기",
   );
@@ -722,8 +722,8 @@ test("1LLL 한 번에 알아보기: 3,422 표, 문제 셋, 끝 쪽은 3,422가�
 test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 끝은 그 묶음 연습과 확인, 표의 경우 하나 연습", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=zz-zbll-t2");
-  await expect(page).toHaveURL(/\/cube\/learn\?lesson=zz-zbll-t2$/);
+  await page.goto("/cube/learn/zz-zbll-t2");
+  await expect(page).toHaveURL(/\/cube\/learn\/zz-zbll-t2$/);
   // 쪽을 나중에 불러오는 강도 강 번호가 맞다(쪽을 붙인 새 객체로 넘어와 0강으로 보인 적이 있다)
   await expect(page.locator("[data-lesson-title]")).toHaveText(
     // 강 번호는 ZZ 해법 화면 차례 뒤로 잇는다(처음부터 끝까지가 7강, learn/method-lessons.ts lessonNo)
@@ -766,7 +766,7 @@ test("ZBLL 묶음 강(T 모양 2): 묶음 열람 표 12, 알아보는 쪽, 강 �
   await shot(page, "zbll-check-t2", info.project.name);
 
   // 열람 표의 경우 하나를 누르면 그 경우로 자유 훈련(강을 다시 열면 마지막에 본 쪽이라 첫 쪽으로 간다)
-  await page.goto("/cube/learn?lesson=zz-zbll-t2");
+  await page.goto("/cube/learn/zz-zbll-t2");
   await goStep(page, 0);
   await page
     .locator('[data-sheet="ll-zbll-t2"] [data-sheet-train="zbll-t2-h"]')

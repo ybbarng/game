@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { setCurrentSize, sizeFor, useCurrentSize } from "../current-size";
 import { courseLabel, courseMethod } from "../learn/course-method";
@@ -24,7 +24,13 @@ import {
   methodSize,
 } from "../learn/solve-map";
 import type { Course } from "../learn/types";
-import { BASICS_ICON, BASICS_TITLE, METHODS_TITLE } from "../nav/learn-names";
+import {
+  BASICS_ICON,
+  BASICS_TITLE,
+  METHODS_HREF,
+  METHODS_TITLE,
+} from "../nav/learn-names";
+import { methodPath, oldMethodTarget } from "../nav/learn-paths";
 import { setCurrentKind, useKindFor } from "../picture/kind";
 import { KindPicker } from "./KindPicker";
 import { findLesson } from "./LearnApp";
@@ -49,33 +55,51 @@ import "@/cube/components/cube-fx.css";
 /**
  * 해법 배우기(`/cube/methods`, docs/47 16-2·16-26·16-27·16-30·16-42): 첫 모습은 그 크기의 해법 카드(초보자 → 고급, 지도
  * 자료가 없는 강의는 띠 없는 카드). 강의 목록은 따로 두지 않는다. 「전체 보기」(`?view=map`)는 해법 지도, 카드를 누르면
- * 해법 화면(`?method=<해법>`, 걸음 줄마다 그 아래 그 걸음을 배우는 강). `?m=<과정 id>`(예전 주소)는 그 강의의 해법 화면,
- * 카드가 없는 강의는 강의 화면.
+ * 해법 화면(`/cube/methods/<해법>`, 걸음 줄마다 그 아래 그 걸음을 배우는 강, docs/47 16-77). 카드가 없는 강의는 강의
+ * 화면(`?m=<과정 id>`). 옛 주소 `?method=<해법>`과 주인 해법이 있는 `?m=<과정 id>`는 해법 화면 주소로 넘긴다.
+ * `method`가 있으면 그 해법 화면 페이지이고, `children`(미리 그린 머리·단계 글)은 진도를 읽기 전까지 보인다.
  */
-export function MethodsApp() {
+export function MethodsApp({
+  method: fixed,
+  children,
+}: {
+  method?: MapMethodId;
+  children?: ReactNode;
+} = {}) {
   const [progress, setProgress] = useState<LearnProgress | null>(null);
   const [query, setQuery] = useState<{
     picked: string | null;
     view: "map" | null;
-    method: MapMethodId | null;
+    /** 해법 화면에서 돌아올 때 보일 크기(`?n=`, 지금 크기는 바꾸지 않는다) */
+    n: number | null;
   } | null>(null);
   useEffect(() => {
     const read = () => {
       const q = new URLSearchParams(window.location.search);
+      const n = Number(q.get("n"));
       setQuery({
         picked: q.get("m"),
         view: q.get("view") === "map" ? "map" : null,
-        method:
-          (MAP_METHODS.find((m) => m.id === q.get("method"))?.id as
-            | MapMethodId
-            | undefined) ?? null,
+        n: COURSE_SIZES.includes(n) ? n : null,
       });
     };
+    if (!fixed) {
+      const to = oldMethodTarget(
+        window.location.search,
+        (id) => MAP_METHODS.some((m) => m.id === id),
+        (course) => courseOwner(course)?.id,
+        window.location.hash,
+      );
+      if (to) {
+        window.location.replace(to);
+        return;
+      }
+    }
     read();
     setProgress(loadLearn());
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, []);
+  }, [fixed]);
   const ready = progress && query;
   return (
     <div data-game="cube" className="min-h-dvh bg-neutral-900 text-white">
@@ -84,13 +108,28 @@ export function MethodsApp() {
         data-cube-learn="list"
         data-cube-methods={ready ? "" : undefined}
       >
+        {!ready && children}
         {ready && (
           <MethodsHome
             progress={progress}
-            picked={query.picked}
-            view={query.view}
-            method={query.method}
+            picked={fixed ? null : query.picked}
+            view={fixed ? null : query.view}
+            shownSize={fixed ? null : query.n}
+            method={fixed ?? null}
             go={(patch) => {
+              // 해법 화면은 주소가 따로라 페이지를 옮긴다(해법 고르기 → 그 해법 화면, 해법 화면 「← 해법 목록」 → 해법
+              // 배우기의 그 해법 크기 탭, `?n=`)
+              if ("method" in patch) {
+                const back = MAP_METHODS.find((m) => m.id === fixed);
+                window.location.assign(
+                  patch.method
+                    ? methodPath(patch.method)
+                    : back
+                      ? `${METHODS_HREF}?n=${methodSize(back)}`
+                      : METHODS_HREF,
+                );
+                return;
+              }
               patchQuery(patch, "push");
               setQuery(
                 (q) =>
@@ -100,9 +139,6 @@ export function MethodsApp() {
                       ? { view: patch.view === "map" ? "map" : null }
                       : {}),
                     ...("m" in patch ? { picked: patch.m ?? null } : {}),
-                    ...("method" in patch
-                      ? { method: (patch.method as MapMethodId | null) ?? null }
-                      : {}),
                   },
               );
               window.scrollTo({ top: 0 });
@@ -128,12 +164,14 @@ function MethodsHome({
   progress,
   picked,
   view,
+  shownSize,
   method,
   go,
 }: {
   progress: LearnProgress;
   picked: string | null;
   view: "map" | null;
+  shownSize: number | null;
   method: MapMethodId | null;
   go: (patch: Record<string, string | null>) => void;
 }) {
@@ -141,26 +179,26 @@ function MethodsHome({
   const found = progress.last ? findLesson(progress.last) : null;
   const last = found && !isBasicsCourse(found.course) ? found : null;
   const pickedCourse = picked ? courseById(picked) : undefined;
-  // `?m=<강의>`(예전 강의 목록 주소): 주인 해법 카드가 있으면 그 해법 화면, 없으면 강의 화면(docs/47 16-42)
+  // `?m=<강의>`(예전 강의 목록 주소): 주인 해법 카드가 있으면 그 해법 화면(주소는 `MethodsApp`이 넘긴다), 없으면 강의
+  // 화면(docs/47 16-42·16-77)
   const pickedOwner = pickedCourse ? courseOwner(pickedCourse.id) : undefined;
-  useEffect(() => {
-    if (pickedOwner && !method && !view)
-      patchQuery({ m: null, method: pickedOwner.id });
-  }, [pickedOwner, method, view]);
-  // 보이는 크기: 지금 크기(이 화면에 없으면 3×3, docs/47 16-28). `?m=`로 연 해법은 그 해법 크기를 보이되 지금 크기는
-  // 그대로 둔다(보기). 크기 단추를 누르면 지금 크기도 바뀐다
+  // 보이는 크기: 지금 크기(이 화면에 없으면 3×3, docs/47 16-28). `?m=`로 연 강의와 해법 화면에서 돌아온 `?n=`은 그
+  // 크기를 보이되 지금 크기는 그대로 둔다(보기). 크기 단추를 누르면 지금 크기도 바뀐다
   const current = useCurrentSize();
   // 두 크기에 보이는 과정(6×6·7×7 축소법)은 지금 크기가 그 가운데 하나면 지금 크기 그대로
   const [viewing, setViewing] = useState<number | null>(() =>
     pickedCourse && !courseSizes(pickedCourse).includes(current)
       ? pickedCourse.size
-      : null,
+      : shownSize !== null && shownSize !== current
+        ? shownSize
+        : null,
   );
   const size = viewing ?? sizeFor(COURSE_SIZES, current);
   const kind = useKindFor(size);
   const pickSize = (s: number) => {
     setViewing(null);
     setCurrentSize(s);
+    patchQuery({ n: null });
   };
   const mapN = mapSizeFor(size);
 
@@ -268,7 +306,7 @@ function MethodsHome({
         <p className="break-keep text-sm text-white/80" data-learn-start>
           큐브를 처음 맞춰 본다면{" "}
           <a
-            href="?method=beginner"
+            href={methodPath("beginner")}
             onClick={(ev) => {
               ev.preventDefault();
               go({ method: "beginner" });

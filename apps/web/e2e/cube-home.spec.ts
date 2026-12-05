@@ -367,7 +367,7 @@ test(
     await page.goto("/cube");
     await expect(next).toHaveAttribute("data-cube-next", "first-solve");
     await expect(next).toHaveText(/처음 맞추기$/);
-    await expect(next).toHaveAttribute("href", "/cube/learn?lesson=333-start");
+    await expect(next).toHaveAttribute("href", "/cube/learn/333-start");
     await shot(page, "home-next-first-solve", info.project.name);
 
     // 혼자 맞추기 완성 기록이 있으면(맞출 줄 아는 사람) 기록 재기

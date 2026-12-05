@@ -93,7 +93,7 @@ test(
     await page.addInitScript(() =>
       sessionStorage.setItem("mighty-splash-seen", "1"),
     );
-    await page.goto("/cube/learn?lesson=333-start");
+    await page.goto("/cube/learn/333-start");
     await goToStep(page, "quiz");
     await expect(page.locator("[data-learn-quiz]")).toContainText(
       "뒤 센터 블럭은",
@@ -117,7 +117,7 @@ test(
       sessionStorage.setItem("mighty-splash-seen", "1");
       (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
     });
-    await page.goto("/cube/learn?lesson=333-start");
+    await page.goto("/cube/learn/333-start");
     await goToStep(page, "build");
     const build = page.locator('[data-act="build"]');
     // 첫 장을 GPU가 다 그린 뒤에 누른다(그 전에 진행하면 밀린 GPU 일로 뒤의 짧은 기다림 도중 화면이 멈출 수 있다)

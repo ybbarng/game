@@ -21,7 +21,7 @@ test("배우기: 첫 층 코너·코너 자리·코너 방향은 모양마다 �
 }, info) => {
   const body = page.locator("[data-step-body]");
 
-  await page.goto("/cube/learn?lesson=333-first-corners-up");
+  await page.goto("/cube/learn/333-first-corners-up");
   // 8번(0부터 7): 코너 돌리기 한 번마다 다음 모양으로 바뀌는 차례와 경우 그림(모양마다 횟수)
   await goStep(page, 7);
   await expect(body).toContainText("다 맞음까지 남은 횟수만큼");
@@ -35,14 +35,14 @@ test("배우기: 첫 층 코너·코너 자리·코너 방향은 모양마다 �
   );
   await shot(page, "learn-beginner-first-corners", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-ll-corner-place");
+  await page.goto("/cube/learn/333-ll-corner-place");
   await goStep(page, 3);
   await expect(body).toContainText(
     "대각선 건너편인 뒤-오른쪽 위면 공식을 한 번",
   );
   await shot(page, "learn-beginner-corner-place", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-ll-corner-twist");
+  await page.goto("/cube/learn/333-ll-corner-twist");
   await goStep(page, 0);
   await expect(body).toContainText("앞을 보면 거꾸로");
   await expect(body).toContainText("두 번");
@@ -58,7 +58,7 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   const chunks = page.locator("[data-alg-chunks] [data-alg-chunk]");
   const body = page.locator("[data-step-body]");
 
-  await page.goto("/cube/learn?lesson=333-tf-cross");
+  await page.goto("/cube/learn/333-tf-cross");
   // 경우 그림 앞에 어디를 돌려도 되는지 보이는 돌리기 쪽 넷(윗면·되돌리기·옆면·아랫면)
   await goStep(page, 1);
   await expect(page.locator("[data-step-kind]")).toHaveAttribute(
@@ -93,7 +93,7 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   await expect(body).toContainText("D R F' R'");
   await shot(page, "learn-tf-cross-chunks", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-corners");
+  await page.goto("/cube/learn/333-tf-corners");
   await goStep(page, 1);
   await expect(cases("beginner-tf-corners")).toHaveCount(4);
   // 넣을 자리(앞-오른쪽 위 코너 자리의 세 칸)에 고리
@@ -118,14 +118,14 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   );
   await shot(page, "learn-tf-corners-chunks", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-second");
+  await page.goto("/cube/learn/333-tf-second");
   await goStep(page, 1);
   await expect(cases("beginner-tf-second")).toHaveCount(3);
   await goStep(page, 2);
   await expect(chunks).toHaveCount(2);
   await shot(page, "learn-tf-second-chunks", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-eo");
+  await page.goto("/cube/learn/333-tf-eo");
   await goStep(page, 1);
   await expect(cases("beginner-tf-eo")).toHaveCount(4);
   await goStep(page, 2);
@@ -133,7 +133,7 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   await expect(body).toContainText("R' U' F' U F R");
   await shot(page, "learn-tf-eo-chunks", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-ep");
+  await page.goto("/cube/learn/333-tf-ep");
   await goStep(page, 1);
   await expect(chunks).toHaveCount(3);
   await expect(body).toContainText("R' U' R U' R' U2 R");
@@ -142,7 +142,7 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   await expect(cases("beginner-tf-ep")).toHaveCount(3);
   await shot(page, "learn-tf-ep-cases", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-twist");
+  await page.goto("/cube/learn/333-tf-twist");
   await goStep(page, 1);
   await expect(cases("beginner-tf-twist")).toHaveCount(8);
   await shot(page, "learn-tf-twist-cases", info.project.name);
@@ -206,7 +206,7 @@ test("배우기: 코너 방향 먼저(신광사 해법) 일곱 강은 모든 경
   await expect(flow.locator('[data-flow-pick="done"]')).toHaveCount(0);
   await shot(page, "learn-tf-twist-flow-pick", info.project.name);
 
-  await page.goto("/cube/learn?lesson=333-tf-place");
+  await page.goto("/cube/learn/333-tf-place");
   // 헤드라이트를 먼저 풀고, 잡는 법 그림은 앞 표시와 헤드라이트 강조(왼쪽 → 공식 A, 오른쪽 → 공식 B)
   await goStep(page, 1);
   await expect(body).toContainText("「헤드라이트」라고 불러요");
@@ -254,7 +254,7 @@ test("배우기: 신광사 쥐어 보기는 큐브 전체를 돌려 맞는 쥐�
   page,
 }, info) => {
   await useNotationKeys(page);
-  await page.goto("/cube/learn?lesson=333-tf-place");
+  await page.goto("/cube/learn/333-tf-place");
   // 쥐기 문제(4) 바로 뒤 쪽(5): 쥐기 문제의 틀린 쥐기 「헤드라이트가 뒤」에서 시작한다
   await goStep(page, 5);
   const look = page.locator('[data-act="look"]');
@@ -281,7 +281,7 @@ test("배우기: 신광사 쥐어 보기는 큐브 전체를 돌려 맞는 쥐�
   }
 
   // 흰 십자 쥐어 보기(9쪽): 들어갈 자리가 위-오른쪽인 쥐기에서 시작해, y 한 번으로 그 자리가 위-앞에 오면 통과
-  await page.goto("/cube/learn?lesson=333-tf-cross");
+  await page.goto("/cube/learn/333-tf-cross");
   await goStep(page, 8);
   await expect(page.locator("[data-step-body]")).toContainText(
     "들어갈 자리는 흰 센터와 초록 센터 사이",
@@ -297,7 +297,7 @@ test("배우기: 흰 십자는 첫머리에 여섯 모양을 훑고, 옆으로 �
   page,
 }, info) => {
   const body = page.locator("[data-step-body]");
-  await page.goto("/cube/learn?lesson=333-white-cross");
+  await page.goto("/cube/learn/333-white-cross");
 
   // 3번(0부터 2): 할 일 없이 모양만
   await goStep(page, 2);
@@ -347,7 +347,7 @@ test("배우기·공식 연습: 노란 십자는 윗층 엣지의 노란 칸만 
   // 큐브 그림 윗면(흰 면 아래로 쥔 상태): 칸 0은 코너, 칸 4는 노란 센터
   const corner = page.locator('[data-sticker="0"]').first();
   const center = page.locator('[data-sticker="4"]').first();
-  await page.goto("/cube/learn?lesson=333-ll-cross");
+  await page.goto("/cube/learn/333-ll-cross");
   for (const [step, name] of [
     [0, "line"],
     [4, "ell"],

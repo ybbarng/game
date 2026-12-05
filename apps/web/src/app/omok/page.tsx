@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
 
+import { pageMeta } from "@/lib/page-meta";
 import { OmokApp } from "@/omok/components/OmokApp";
 
 export const metadata: Metadata = {
-  title: { absolute: "오목 · Gomoku" },
+  ...pageMeta({
+    title: "오목 · Gomoku",
+    description:
+      "컴퓨터(입문·중수·고수)와 두는 웹 오목. 일반·자유·렌주 규칙, PC와 휴대폰 모두.",
+    path: "/omok",
+  }),
   applicationName: "오목",
   appleWebApp: {
     capable: true,
     title: "오목",
     statusBarStyle: "black-translucent",
   },
-  description:
-    "컴퓨터(입문·중수·고수)와 두는 웹 오목. 일반·자유·렌주 규칙, PC와 휴대폰 모두.",
   keywords: ["오목", "Gomoku", "렌주", "3·3 금지", "보드게임"],
 };
 

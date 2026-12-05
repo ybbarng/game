@@ -17,7 +17,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   const body = page.locator("[data-step-body]");
 
   // 첫 강: 공식을 먼저 보이고 이름을 붙인다. 세 번 시연은 고리 넷(코너 블럭 두 쌍)
-  await page.goto("/cube/learn?lesson=333-one-alg-intro");
+  await page.goto("/cube/learn/333-one-alg-intro");
   // 공식 칩(PC는 키캡이 함께 보인다)이 이름보다 앞에 있다
   await expect(body.locator('[data-move-chip="R"]').first()).toBeVisible();
   await expect(body).toContainText("「트위스트」");
@@ -27,7 +27,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-intro-six", info.project.name);
 
   // 첫 층 코너: 여섯 경우(첫머리는 횟수 없이), 다섯 번 시연은 트위스트 덩어리 다섯, 고리는 넣을 자리
-  await page.goto("/cube/learn?lesson=333-one-alg-corners");
+  await page.goto("/cube/learn/333-one-alg-corners");
   await goStep(page, 1);
   await expect(cases("beginner-oa-corners-look")).toHaveCount(6);
   await shot(page, "learn-oa-corners-look", info.project.name);
@@ -47,7 +47,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-corners-cases", info.project.name);
 
   // 둘째 층: 세 경우, 공식은 역트위스트 + 앞면으로 친 왼손 역트위스트
-  await page.goto("/cube/learn?lesson=333-one-alg-second");
+  await page.goto("/cube/learn/333-one-alg-second");
   await goStep(page, 1);
   await expect(cases("beginner-oa-second")).toHaveCount(3);
   await shot(page, "learn-oa-second-cases", info.project.name);
@@ -57,7 +57,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-second-chunks", info.project.name);
 
   // 노란 십자: 모양 넷, F · 트위스트 · F'
-  await page.goto("/cube/learn?lesson=333-one-alg-eo");
+  await page.goto("/cube/learn/333-one-alg-eo");
   await goStep(page, 1);
   await expect(cases("beginner-oa-eo")).toHaveCount(4);
   await shot(page, "learn-oa-eo-cases", info.project.name);
@@ -67,7 +67,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-eo-chunks", info.project.name);
 
   // 위 엣지 위치: 경우 넷, 트위스트 넷을 이은 공식
-  await page.goto("/cube/learn?lesson=333-one-alg-ep");
+  await page.goto("/cube/learn/333-one-alg-ep");
   await goStep(page, 1);
   await expect(cases("beginner-oa-ep")).toHaveCount(4);
   await shot(page, "learn-oa-ep-cases", info.project.name);
@@ -76,7 +76,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-ep-chunks", info.project.name);
 
   // 위 코너 방향: 노란 면 아래, 경우 넷, 두 번 시연
-  await page.goto("/cube/learn?lesson=333-one-alg-twist");
+  await page.goto("/cube/learn/333-one-alg-twist");
   await goStep(page, 1);
   await expect(cases("beginner-oa-twist")).toHaveCount(4);
   await shot(page, "learn-oa-twist-cases", info.project.name);
@@ -85,7 +85,7 @@ test("배우기: 공식 하나로 맞추기 강은 트위스트를 먼저 세우
   await shot(page, "learn-oa-twist-chunks", info.project.name);
 
   // 위 코너 위치: 경우 다섯, 덩어리 넷(A, B, A 되돌리기, B 되돌리기)
-  await page.goto("/cube/learn?lesson=333-one-alg-place");
+  await page.goto("/cube/learn/333-one-alg-place");
   await goStep(page, 1);
   await expect(cases("beginner-oa-place")).toHaveCount(5);
   await shot(page, "learn-oa-place-cases", info.project.name);
@@ -99,7 +99,7 @@ test("해법 카드 「공식 하나로 맞추기」를 누르면 해법 화면�
 }) => {
   await page.goto("/cube/methods");
   await page.locator('[data-card="one-alg"]').click();
-  await expect(page).toHaveURL(/\/cube\/methods\?method=one-alg$/);
+  await expect(page).toHaveURL(/\/cube\/methods\/one-alg$/);
   const screen = page.locator('[data-method-screen="one-alg"]');
   await expect(screen.locator("h2")).toContainText("공식 하나로 맞추기");
   await expect(screen.locator("h2 [data-method-alias]")).toHaveCount(0);

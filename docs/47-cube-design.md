@@ -3764,3 +3764,33 @@ HQ가 스크린샷으로 찾은 둘을 OLL 강 50에 같은 틀로 고쳤다. �
 **독자 검토.** 맥락 없는 독자 한 번. 고친 것: 처음 옮겨 두는 덩어리 뒤 어느 짝이 흐트러졌는지 말이 없음, 「자리 블럭을 위 층 블럭과 바꿔」가 무엇인지 흐림, 「돌아와요. …도 흐트러져요」가 좋아진 것인지 나빠진 것인지 헷갈림, 「두 번 이어 쳐요」와 「한 번 더」가 몇 번인지 헷갈림, 「셋의 자리를 바꾸고 하나를」의 하나가 셋 가운데인지 헷갈림, 배우지 않은 R' F R F'를 거꾸로의 기준으로 씀. 남긴 것: 같은 일을 하는 덩어리가 잇따르면 말풍선이 같다(예: 뒤-오른쪽 자리 블럭을 두 번 바꿔 넣는 공식), 끝 윗면 돌리기의 까닭은 말하지 않는다.
 
 **시험.** `chunk-words.test.ts`(여덟): 덩어리를 이으면 원 공식, 몸통에 한 수짜리 없음, 한 수 붙이기와 R U R' U' 이름 예, 알려진 덩어리가 그 이름으로 잡히고 거꾸로·거울 말이 수와 맞음, 말이 가리키는 짝(시험 도우미 `__test__/ll-pairs.ts`에 「짝은 제자리로 돌아오」·「다른 짝은 제자리예요」 더함)·자리·위 층 블럭 개수·아래 두 층이 시연 큐브 앞뒤 상태와 맞음(엔진 위상에서 조각 자리를 읽어 제품 코드와 따로 잰다), 예전 말 다섯 아래, 짝 시연 말 겹침 없음. 판정 둘(자리 바꿔 넣기 조건, 위 층 개수 낱말)을 일부러 틀리게 고치면 실패함을 봤다. `zz-zbll-lessons.test.ts`의 `splitNew` 시험은 지우고 「가운데 부분」·예전 말 잇따름만 남겼다. 화면 시험 `cube-train.spec.ts` 1LLL OLL 33 첫 쪽: 문단 셋, 첫 문단과 둘째 문단 사이 8px 넘게. 스크린샷 git 밖 `private/chunk-words/`(휴대폰 세로: ZBLL T 모양 1 시연, OLL 38 + U + Ua퍼뮤 시연, OLL 33 첫 쪽 문단).
+
+### 16-77. 강·해법 화면 주소를 경로로, 검색용 정적 HTML·사이트맵(2026-12-05, 브랜치 seo-pages)
+
+「큐브 공식」·「큐브 맞추기」나 강 이름으로 찾는 사람에게 강·해법 화면이 제 제목·설명으로 검색 결과에 나가게 한다. 전에는 모든 강이 `/cube/learn?lesson=…` 한 주소라 `<title>`이 다 「큐브 강」이고 JS 없이 받은 HTML 본문이 비어 있었고, 해법 화면도 `/cube/methods?method=…`로 모두 「해법 배우기」였다. `robots.txt`·`sitemap.xml`·대표 주소(canonical)도 없었다.
+
+**주소 규칙**(`cube/nav/learn-paths.ts`):
+- 강: `/cube/learn/<강 id>`(`lessonPath`). 강마다 정적 페이지 하나(`app/cube/learn/[lesson]`, `generateStaticParams`는 `COURSES`의 모든 강, `dynamicParams = false`).
+- 해법 화면: `/cube/methods/<해법 id>`(`methodPath`, `MAP_METHODS`의 모든 해법). 지도(`?view=map`)와 카드가 없는 강의 화면(`?m=bld-op` 등)은 지금처럼 `/cube/methods` 쿼리로 둔다. 카드를 누르거나 「← 해법 목록」을 누르면 페이지를 옮긴다. 돌아올 때는 `/cube/methods?n=<그 해법 크기>`로 그 크기 탭을 보이고 지금 크기는 바꾸지 않는다(같은 페이지 안에서 바꾸던 때와 같은 동작, 크기 단추를 누르면 `n`은 지운다).
+- 강·해법 id는 소문자·숫자·붙임표만(`isPathId`, 시험이 본다).
+- 주소 끝 빗금은 쓰지 않는다. 대표 주소도 빗금 없이.
+
+**옛 주소**: 이미 퍼진 링크와 배포된 앱이 열 수 있어 계속 받는다. 정적 내보내기라 클라이언트가 `location.replace`로 새 주소로 넘긴다(뒤로 가기에 옛 주소가 남지 않음, 나머지 쿼리·`#`는 그대로).
+- `/cube/learn?lesson=<id>` → `/cube/learn/<id>`. 옛 강 id(`LESSON_RENAMES`)는 지금 강으로, 없는 강이나 `lesson`이 없으면 `/cube/methods`(16-6). 이 페이지는 `noindex`.
+- `/cube/methods?method=<해법>`과 주인 해법 카드가 있는 `/cube/methods?m=<강의>` → `/cube/methods/<해법>`.
+- 진도·이어 하기는 강 id로 저장해 주소가 바뀌어도 그대로 이어진다(마지막으로 본 쪽부터 연다).
+- Cubie 앱은 메뉴 「배우기」가 `/cube/methods`만 연다(강 주소를 열지 않음). 네이티브는 바꿀 것이 없다(코어 `hint.rs` 주석만).
+
+**정적 HTML에 싣는 것**(`cube/learn/page-text.ts`, `PageIntro`): 제목(`<강 이름> · <해법 이름> 해법 · 큐브 맞추기`, 해법은 `<해법> 해법 배우기 · <둘째 이름> · 큐브 맞추기`), 설명(강 번호·이름과 한 줄 소개, 150자 안), 이동 경로, 강 머리(「n강 이름」), 한 줄 소개, 첫 쪽 글 문단 셋까지. 해법 화면은 단계와 강 목록. 이 기기 진도를 읽은 뒤 강 화면으로 바뀐다. 쪽을 나중에 불러오는 강(ZBLL)은 한 줄 소개까지만.
+
+**크기**: 강 228개·해법 18개. 출력의 대부분은 강마다 붙는 공통 HTML 머리와 Next의 RSC 묶음(`.txt`·마디별 파일)이고, 싣는 글은 강 하나에 2~3KB라 본문을 더 줄여도 크기가 거의 줄지 않는다. 그래서 첫 쪽 글은 문단 셋까지 그대로 싣는다. 숫자(이 맥, `pnpm build`): 전 17.3초·114,164KB·HTML 74개·파일 1,305개 → 뒤 18.8~23.4초·133,852KB(`cube/learn` 16.8MB, `cube/methods` 1.4MB)·HTML 319개·파일 2,531개.
+
+**metadata 도우미**(`lib/page-meta.ts` `pageMeta`): 제목·설명·주소 하나로 `<title>`·description·canonical·openGraph·twitter를 함께 만든다. 하위 페이지가 openGraph를 따로 두면 Next가 위 폴더의 공유 그림을 물려주지 않아, 주소 첫 마디 게임의 `opengraph-image`(없으면 사이트 그림)를 직접 붙인다. 게임 화면 열다섯·첫 화면·보안 설명·보안 배우기·큐브 배우기 쪽 화면(해법 배우기·기초·공식·연습·쓰는 법·수학)에 썼다.
+
+**사이트맵·robots**(`app/sitemap.ts`·`app/robots.ts`, 빌드에서 `out/sitemap.xml`·`out/robots.txt`): 첫 화면, 게임 등록부의 게임, 읽을거리 페이지, 강이 있는 해법 화면, 모든 강. 숨긴·비공개 화면(lab, Cubie 창, 별 따기 데모, 효과음 견본)과 이 기기 기록 화면, 옛 주소 페이지는 넣지 않는다. 재현 빌드(docs/36 11-8)라 날짜는 넣지 않는다.
+
+**화면 시험 고르기**: `scripts/affected-e2e.mjs` `routeOfPath`가 대괄호 마디(`cube/learn/[lesson]`)를 그 자리의 아무 마디로 맞춘다(전에는 `/cube/learn/333-start`를 옛 주소 페이지로만 잡아 새 페이지 파일이 바뀌어도 화면 시험을 고르지 못했다).
+
+**nginx**(`deploy/nginx.conf`, 이 브랜치에서는 고치지 않음): `/cube/learn/333-start` → `cube/learn/333-start.html`, `/cube/learn` → `cube/learn.html`. 끝 빗금(`/cube/learn/333-start/`)과 `.html` 주소는 #545가 빗금 없는 주소로 301을 보내고, CI `deploy/nginx-check/check.sh`가 강 주소까지 실제 요청으로 본다. 해법 화면 주소(`/cube/methods/cfop`)도 같은 꼴이라 따로 고칠 것이 없다.
+
+**시험**: 단위 `nav/learn-paths.test.ts`(옛 주소 넘기기), `learn/page-text.test.ts`(모든 강 id, 제목·설명·첫 쪽 글), `lib/sitemap-entries.test.ts`(게임·강 주소가 들고 숨긴 화면은 없음, 모두 페이지 파일이 있는 주소), `lib/page-meta.test.ts`(공유 그림 폴더 목록 = 실제 파일), `scripts/affected-e2e.test.mjs` 대괄호 마디. 화면 시험 `cube-learn.spec.ts` 「옛 강·해법 주소는 새 주소로…」·「강 주소의 HTML에는…」, 옛 주소를 쓰던 spec 열아홉은 새 주소로.

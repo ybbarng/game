@@ -9,6 +9,7 @@ import { lessonBackView } from "../back-view";
 import type { LearnProgress } from "../learn/progress";
 import { lessonPlace, stagesFor } from "../learn/stage-map";
 import type { Course, CourseStage } from "../learn/types";
+import { lessonPath } from "../nav/learn-paths";
 import type { CubeSettings } from "../settings";
 import { CubePosterPair } from "./CubePosterPair";
 import { DemoCube } from "./DemoCube";
@@ -112,7 +113,7 @@ export function StageHeader({
               aria-current={i === current ? "step" : undefined}
             >
               {first ? (
-                <a href={`/cube/learn?lesson=${first}`} title={st.title}>
+                <a href={lessonPath(first)} title={st.title}>
                   {cell}
                 </a>
               ) : (
@@ -165,7 +166,7 @@ export function StageProgress({
               aria-current={current ? "step" : undefined}
             >
               <a
-                href={main ? `/cube/learn?lesson=${main}` : undefined}
+                href={main ? lessonPath(main) : undefined}
                 aria-label={`${i + 1}단계 ${st.title}${done ? "(맞음)" : ""} 강 다시 보기`}
                 title="이 단계 강 다시 보기"
                 className={cn(
@@ -208,7 +209,7 @@ export function StageProgress({
             {review && (
               <a
                 data-finale-review={review}
-                href={`/cube/learn?lesson=${review}`}
+                href={lessonPath(review)}
                 className="text-sky-300 underline hover:text-sky-200"
               >
                 이 단계 강 다시 보기 →

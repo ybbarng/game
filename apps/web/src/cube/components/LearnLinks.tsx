@@ -9,6 +9,7 @@ import { groupLabelOf } from "../learn/ll-groups";
 import { isLlSheet } from "../learn/ll-sheets";
 import { trainHref as trainTargetHref } from "../learn/train-target";
 import type { AlgSet, Course, SheetName } from "../learn/types";
+import { lessonPath } from "../nav/learn-paths";
 import { BeginnerCasesSheet, TwistFlowSheet } from "./BeginnerCasesSheet";
 import { LlSheet } from "./LlSheet";
 import { MoveText } from "./MoveChip";
@@ -17,7 +18,7 @@ import { LlCompareSheet, TwoLookCasesSheet } from "./TwoLookSheets";
 /** 배우기 화면의 연결 조각: 공식 훈련 단추, 과정 끝 「다음에 할 것」, 블라인드 글자 표(docs/47 8-1) */
 
 export const trainHref = (set: AlgSet) => `/cube/train?set=${set}`;
-export const lessonHref = (id: string) => `/cube/learn?lesson=${id}`;
+export const lessonHref = lessonPath;
 
 export function drillTitle(set: AlgSet): string {
   return ALG_SETS.find((s) => s.set === set)?.title ?? set;

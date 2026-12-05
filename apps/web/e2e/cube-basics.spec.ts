@@ -26,7 +26,7 @@ test("큐브의 기초: 제목, 분해 그림, 기초 단원 셋, 연습 둘, �
     ),
   );
   await page.goto("/cube/basics");
-  await expect(page).toHaveTitle("큐브의 기초");
+  await expect(page).toHaveTitle("큐브의 기초 · 큐브 맞추기");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "큐브의 기초",
   );
@@ -45,9 +45,9 @@ test("큐브의 기초: 제목, 분해 그림, 기초 단원 셋, 연습 둘, �
       ]),
     ),
   ).toEqual([
-    ["333-start", "/cube/learn?lesson=333-start", "✓큐브와 만나기"],
-    ["333-piece-moves", "/cube/learn?lesson=333-piece-moves", "2조각의 움직임"],
-    ["333-notation", "/cube/learn?lesson=333-notation", "3표기 읽기"],
+    ["333-start", "/cube/learn/333-start", "✓큐브와 만나기"],
+    ["333-piece-moves", "/cube/learn/333-piece-moves", "2조각의 움직임"],
+    ["333-notation", "/cube/learn/333-notation", "3표기 읽기"],
   ]);
   await expect(lessons.first()).toHaveAttribute("data-lesson-done", "");
 
@@ -78,7 +78,7 @@ test("큐브와 만나기 첫머리: 환영 → 스티커 54개 → 「조각으
   page,
 }, info) => {
   await no3d(page);
-  await page.goto("/cube/learn?lesson=333-start");
+  await page.goto("/cube/learn/333-start");
   const section = page.locator("[data-step-kind]");
   const body = page.locator("[data-step-body]");
   // 환영: 처음 온 사람을 반긴다
@@ -210,14 +210,14 @@ test("크기마다의 기초 강: 돌아가기는 그 크기 탭, 다음 강은 
     ["444-pieces", "4", "444-reduction-map"],
     ["555-pieces", "5", "555-reduction-map"],
   ] as const) {
-    await page.goto(`/cube/learn?lesson=${lesson}`);
+    await page.goto(`/cube/learn/${lesson}`);
     await expect(back).toHaveText("큐브의 기초");
     await expect(back).toHaveAttribute("href", `/cube/basics?n=${n}`);
     await expect(page.locator("[data-lesson-method]")).toHaveCount(0);
     await page.locator("[data-step-to]").last().click();
     await expect(page.locator("[data-lesson-next]")).toHaveAttribute(
       "href",
-      `/cube/learn?lesson=${next}`,
+      `/cube/learn/${next}`,
     );
   }
 });
@@ -226,7 +226,7 @@ test("기초 단원: 돌아가기는 큐브의 기초, 마지막 단원 다음�
   page,
 }) => {
   await no3d(page);
-  await page.goto("/cube/learn?lesson=333-notation");
+  await page.goto("/cube/learn/333-notation");
   const back = page.locator("[data-lesson-back]");
   await expect(back).toHaveText("큐브의 기초");
   await expect(back).toHaveAttribute("href", "/cube/basics");
@@ -237,13 +237,13 @@ test("기초 단원: 돌아가기는 큐브의 기초, 마지막 단원 다음�
   await page.locator("[data-step-to]").last().click();
   await expect(page.locator("[data-lesson-next]")).toHaveAttribute(
     "href",
-    "/cube/learn?lesson=333-beginner-map",
+    "/cube/learn/333-beginner-map",
   );
 
   // 해법 강의 돌아가기는 해법 칸(해법 이름, 해법 화면으로, docs/47 16-38)
-  await page.goto("/cube/learn?lesson=333-safe-turns");
+  await page.goto("/cube/learn/333-safe-turns");
   await expect(back).toHaveText("3×3 처음 맞추기 해법");
-  await expect(back).toHaveAttribute("href", "/cube/methods?method=beginner");
+  await expect(back).toHaveAttribute("href", "/cube/methods/beginner");
 });
 
 test(
