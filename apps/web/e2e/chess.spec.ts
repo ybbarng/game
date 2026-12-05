@@ -245,16 +245,7 @@ test(
   async ({ page }, info) => {
     // 배우기 진행은 크기와 상관없다(공통 배우기 화면의 배치는 tutorial.spec이 세 크기로 본다)
     const touch = info.project.name.startsWith("phone");
-    // 앞 두 단원을 마친 상태로 시작한다(단원은 차례대로 열린다).
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "chess-tutorial",
-        JSON.stringify({
-          state: { completed: ["goal", "pieces"] },
-          version: 0,
-        }),
-      );
-    });
+    // 셋째 단원을 바로 연다(단원은 잠그지 않는다).
     await page.goto("/chess");
     await page.getByRole("button", { name: /체스 배우기/ }).click();
     await page.getByRole("button", { name: /폰과 승급/ }).click();
@@ -714,16 +705,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 판 위 표시는 크기와 상관없다
-    // 앞 단원을 끝낸 것으로 두어 「체크」 단원을 바로 연다.
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "chess-tutorial",
-        JSON.stringify({
-          state: { completed: ["goal", "pieces", "pawn"] },
-          version: 0,
-        }),
-      );
-    });
+    // 「체크」 단원을 바로 연다(단원은 잠그지 않는다).
     await page.goto("/chess");
     await page.getByRole("button", { name: /체스 배우기/ }).click();
     // 「체크」 단원 미션: 흑 룩 e5가 지키는 이 없는 백 룩 a5를 노린다

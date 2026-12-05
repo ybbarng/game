@@ -8,8 +8,12 @@ import { lessonStates } from "@/tutorial/progress";
 import { SAFE_P4 } from "../safe-area";
 import { GlossarySheet } from "./GlossarySheet";
 import type { TutorialKit } from "./kit";
+import { RichText } from "./RichText";
 
-/** 튜토리얼 단원 목록. 언어 학습 앱처럼 한 단원씩 쌓아 간다 */
+/**
+ * 튜토리얼 단원 목록. 언어 학습 앱처럼 한 단원씩 쌓아 가되, 단원은 잠그지 않아 아무 단원이나 연다(고정 규칙 1절).
+ * 다음에 할 단원(안 마친 맨 앞 단원)만 눈에 띄게 둔다
+ */
 export function TutorialHome<View, Event, Scenario, Action>({
   tutorial,
   onOpen,
@@ -99,15 +103,15 @@ export function TutorialHome<View, Event, Scenario, Action>({
               <li key={lesson.id}>
                 <button
                   type="button"
-                  disabled={state === "locked"}
                   onClick={() => onOpen(lesson.id)}
+                  data-lesson-state={state}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
                     state === "next" &&
                       "border-amber-300 bg-amber-400/15 shadow-[0_0_20px_rgba(251,191,36,0.25)]",
                     state === "done" && "border-white/10 bg-white/10",
-                    state === "locked" &&
-                      "border-white/5 bg-black/20 opacity-50",
+                    state === "open" &&
+                      "border-white/10 bg-black/20 hover:bg-white/10",
                   )}
                 >
                   <span
@@ -123,8 +127,12 @@ export function TutorialHome<View, Event, Scenario, Action>({
                     {state === "done" ? "✓" : i + 1}
                   </span>
                   <span className="flex flex-col">
-                    <span className="font-bold">{lesson.title}</span>
-                    <span className="text-xs opacity-70">{lesson.summary}</span>
+                    <span className="font-bold">
+                      <RichText text={lesson.title} />
+                    </span>
+                    <span className="text-xs opacity-70">
+                      <RichText text={lesson.summary} />
+                    </span>
                   </span>
                   {state === "next" && (
                     <span className="ml-auto text-amber-300 text-sm">

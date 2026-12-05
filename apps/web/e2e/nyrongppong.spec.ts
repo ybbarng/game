@@ -212,14 +212,7 @@ test(
     // 시계는 화면 크기와 상관없다
     await page.clock.install();
     await page.goto("/nyrongppong");
-    // 앞 단원을 마친 것으로 두고 뽕 단원으로 간다.
-    await page.evaluate(() =>
-      localStorage.setItem(
-        "nyrongppong-tutorial",
-        JSON.stringify({ state: { completed: ["goal", "yak"] }, version: 0 }),
-      ),
-    );
-    await page.reload();
+    // 뽕 단원을 바로 연다(단원은 잠그지 않는다).
     await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
     await page.getByRole("button", { name: /뽕 부르기/ }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();

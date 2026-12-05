@@ -16,6 +16,7 @@ import { SuitStylePicker } from "@/components/SuitStylePicker";
 import { SuitText } from "@/components/SuitText";
 import { SAFE_P4 } from "@/components/safe-area";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
+import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
@@ -350,12 +351,13 @@ function HeartsRulesScreen({ onBack }: { onBack: () => void }) {
             처음으로
           </button>
         </div>
-        <dl className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/40 p-5 text-sm shadow-2xl">
+        {/* 낱말 중간에서 줄이 바뀌지 않게(다른 게임 규칙 화면은 SubScreen이 둔다) */}
+        <dl className="flex flex-col gap-3 break-keep rounded-3xl border border-white/10 bg-black/40 p-5 text-sm shadow-2xl wrap-anywhere">
           {items.map(([term, meaning]) => (
             <div key={term}>
               <dt className="font-bold text-rose-200">{term}</dt>
               <dd className="leading-relaxed opacity-85">
-                <SuitText text={meaning} />
+                <RichText text={meaning} />
               </dd>
             </div>
           ))}

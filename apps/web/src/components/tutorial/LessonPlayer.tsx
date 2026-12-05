@@ -9,7 +9,6 @@ import type { MissionStatus } from "@/tutorial/types";
 
 import { CardArt } from "../card-art/CardArt";
 import { ActionButton } from "../panels/common";
-import { SuitText } from "../SuitText";
 import { SAFE_P4 } from "../safe-area";
 import { TermAside } from "../TermHint";
 import type { TutorialKit } from "./kit";
@@ -133,19 +132,25 @@ export function LessonPlayer<View, Event, Scenario, Action>({
         </div>
 
         <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-black/40 p-5 shadow-2xl backdrop-blur">
-          <p className="text-xs opacity-60">{lesson.title}</p>
+          <p className="text-xs opacity-60">
+            <RichText text={lesson.title} />
+          </p>
 
           {finished ? (
             <>
               <h2 className="font-black text-2xl">단원 완료! 🎉</h2>
-              <p className="text-sm opacity-80">{lesson.summary}</p>
+              <p className="text-sm opacity-80">
+                <RichText text={lesson.summary} />
+              </p>
               <ActionButton className="py-3 text-base" onClick={onExit}>
                 단원 목록으로
               </ActionButton>
             </>
           ) : step.kind === "explain" ? (
             <>
-              <h2 className="font-bold text-xl">{step.title}</h2>
+              <h2 className="font-bold text-xl">
+                <RichText text={step.title} />
+              </h2>
               {step.body.map((line) => (
                 <p key={line} className="text-[15px] leading-relaxed">
                   <RichText text={line} />
@@ -162,11 +167,11 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                     return term ? (
                       <div key={id}>
                         <dt className="inline font-bold text-amber-200">
-                          {term.term}
+                          <RichText text={term.term} />
                         </dt>
                         <dd className="inline opacity-80">
                           {" "}
-                          — <SuitText text={term.meaning} />
+                          — <RichText text={term.meaning} />
                           <TermAside term={term} />
                         </dd>
                       </div>
@@ -211,7 +216,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                           "border-white/5 opacity-50",
                       )}
                     >
-                      <SuitText text={option} />
+                      <RichText text={option} />
                       {chosen !== null && correct && " ✓"}
                     </button>
                   );
@@ -249,7 +254,9 @@ export function LessonPlayer<View, Event, Scenario, Action>({
             </>
           ) : (
             <>
-              <h2 className="font-bold text-xl">미션: {step.title}</h2>
+              <h2 className="font-bold text-xl">
+                미션: <RichText text={step.title} />
+              </h2>
               <p className="text-[15px] leading-relaxed">
                 <RichText text={step.objective} />
               </p>

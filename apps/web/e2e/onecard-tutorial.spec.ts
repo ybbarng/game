@@ -5,7 +5,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
 
 /*
  * 원카드 배우기 화면 시험(docs/42 15절). 단원 열기 → 첫 단원 미션(카드 내기)으로 단원 끝 →
- * 외치기 단원의 잡기 미션(컴퓨터가 한 장이 되면 더미 치기)과 외치기 미션(내고 나서 치기, o2 반응 속도 겨루기).
+ * 앞 단원을 건너뛰고(단원은 잠그지 않는다) 외치기 단원의 잡기 미션(컴퓨터가 한 장이 되면 더미 치기)과 외치기 미션(내고 나서 치기, o2 반응 속도 겨루기).
  * 미션 판정은 단위 시험(onecard/tutorial)이 본다. 여기서는 화면으로 끝까지 갈 수 있는지를 본다.
  * 컴퓨터 대기·누름 모으는 시간은 `page.clock`으로 감고(실제 시간으로 기다리지 않는다), 더미를 누르고 있는 시간도
  * 시계로 만든다
@@ -109,7 +109,15 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
     await breaksAtSpaces(line, "설명");
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-learn-scene.png") });
-  await next(page, 2);
+  // 셋째 쪽 「손에 든 카드(**손패**)가」: 닫는 괄호 뒤 조사에서 줄이 바뀌지 않는다(break-keep도 괄호 뒤는 끊는다)
+  await next(page);
+  await expect(
+    page.locator("[data-keep-josa]", { hasText: ")가" }),
+  ).toHaveCount(1);
+  for (const line of await page.locator("main p").all())
+    await breaksAtSpaces(line, "설명");
+  await page.screenshot({ path: info.outputPath("onecard-learn-paren.png") });
+  await next(page);
   await page.getByRole("button", { name: "♠5" }).click();
   await next(page);
   await page.getByRole("button", { name: "한 장 먹고 차례를 넘긴다" }).click();
@@ -129,20 +137,19 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await page.getByRole("button", { name: "단원 목록으로" }).click();
   await expect(page.getByText("1/5")).toBeVisible();
 
-  // 앞 단원을 마친 것으로 두고 외치기 단원으로 간다.
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "onecard-tutorial",
-      JSON.stringify({
-        state: { completed: ["basic", "special", "attack"] },
-        version: 0,
-      }),
+  // 단원은 잠그지 않는다: 2·3단원을 건너뛰고 이 사이트만의 규칙(「원카드!」 겨루기) 단원으로 바로 간다.
+  // 다음에 할 단원은 안 마친 맨 앞 단원(특수 카드) 하나만 눈에 띈다.
+  const lessons = page.getByRole("listitem").getByRole("button");
+  await expect(lessons).toHaveCount(5);
+  for (const lesson of await lessons.all()) await expect(lesson).toBeEnabled();
+  expect(
+    await lessons.evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-lesson-state")),
     ),
-  );
-  // 새로고침하면 화면 기록이 단원 목록을 되살린다. 첫 화면부터 다시 연다
-  await page.goto("/onecard");
-  await page.getByRole("button", { name: /원카드 배우기/ }).click();
-  await expect(page.getByText("3/5")).toBeVisible();
+  ).toEqual(["done", "next", "open", "open", "open"]);
+  await page.screenshot({
+    path: info.outputPath("onecard-learn-unlocked.png"),
+  });
   await page.getByRole("button", { name: /외치기와 잡기/ }).click();
   await next(page, 4);
   await page.getByRole("button", { name: "내가 한 장 먹는다" }).click();

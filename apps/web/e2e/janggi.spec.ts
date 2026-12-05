@@ -171,27 +171,6 @@ test(
   },
 );
 
-/** 배우기 진행 기록에 앞 단원들을 끝낸 것으로 넣는다(단원은 차례로 열린다) */
-async function completeLessons(page: Page, ids: string[]) {
-  await page.addInitScript((completed) => {
-    localStorage.setItem(
-      "janggi-tutorial",
-      JSON.stringify({ state: { completed }, version: 0 }),
-    );
-  }, ids);
-}
-
-const BEFORE_SETUPS = [
-  "goal",
-  "coords",
-  "cannon",
-  "horse",
-  "check",
-  "mate",
-  "score",
-  "opening",
-];
-
 const next = (page: Page) =>
   page.getByRole("button", { name: "다음", exact: true }).click();
 
@@ -268,7 +247,6 @@ test(
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     // 휴대폰 세로·PC만 본다
-    await completeLessons(page, ["goal"]);
     await openLesson(page, /자리 부르기/);
     await expect(page.locator("[data-axis-row]")).toHaveCount(10);
     await expect(page.locator("[data-axis-col]")).toHaveCount(9);
@@ -293,7 +271,6 @@ test(
   async ({ page }, info) => {
     // 휴대폰 세로·PC만 본다
     const touch = info.project.name.startsWith("phone");
-    await completeLessons(page, BEFORE_SETUPS);
     await openLesson(page, /포진 고르기/);
     // 판 위 단추로 내 차림을 바꾸면 그림과 이름이 바뀐다.
     await page.getByRole("button", { name: "상마마상" }).click();
@@ -394,7 +371,6 @@ test(
   async ({ page }, info) => {
     // 휴대폰 세로·PC만 본다
     const touch = info.project.name.startsWith("phone");
-    await completeLessons(page, [...BEFORE_SETUPS, "setups"]);
     await openLesson(page, /첫 수와 초반 원칙/);
     // 막는 졸·상의 고리, 79를 비키면 오른쪽 차가 49까지 닿는다.
     for (const name of ["79", "08"])
@@ -534,7 +510,6 @@ test(
   async ({ page }, info) => {
     // 휴대폰 세로·PC만 본다
     const touch = info.project.name.startsWith("phone");
-    await completeLessons(page, [...BEFORE_SETUPS, "setups", "first-moves"]);
     await openLesson(page, /상대 차림 보고 고르기/);
     // 차례 그림: 한 차림 → 초 차림 → 초 첫 수가 차례로 놓이고, 글은 그 뒤에.
     // 그림이 넘어가는 속도는 기기마다 달라 중간 모습은 보지 않고, 다 놓인 상태를 조건으로 기다린다
@@ -658,12 +633,6 @@ test(
   async ({ page }, info) => {
     // 휴대폰 세로·PC만 본다
     const touch = info.project.name.startsWith("phone");
-    await completeLessons(page, [
-      ...BEFORE_SETUPS,
-      "setups",
-      "first-moves",
-      "matchups",
-    ]);
     await openLesson(page, /초반 21수/);
     await playExample(page, touch, OPENING_LINE_MOVES.length, {
       at: "51",

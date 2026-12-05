@@ -48,9 +48,13 @@ export const useTutorialProgress = createTutorialProgress("mighty-tutorial");
 export const useHeartsTutorialProgress =
   createTutorialProgress("hearts-tutorial");
 
-export type LessonState = "done" | "next" | "locked";
+/** 마친 단원, 다음에 할 단원(눈에 띄게), 그 밖의 안 마친 단원 */
+export type LessonState = "done" | "next" | "open";
 
-/** 단원은 순서대로 열린다. 끝낸 단원은 다시 할 수 있다 */
+/**
+ * 단원은 잠그지 않는다. 규칙을 대충 아는 사람이 이 사이트만의 규칙 단원으로 바로 갈 수 있게 아무 단원이나 연다
+ * (고정 규칙 1절, 2026-12-06). 안 마친 단원 가운데 맨 앞 하나만 다음에 할 단원으로 눈에 띄게 둔다.
+ */
 export function lessonStates(
   lessons: readonly { id: string }[],
   completed: readonly string[],
@@ -62,7 +66,7 @@ export function lessonStates(
       nextGiven = true;
       return "next";
     }
-    return "locked";
+    return "open";
   });
 }
 
