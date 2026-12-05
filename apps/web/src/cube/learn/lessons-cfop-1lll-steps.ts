@@ -60,6 +60,7 @@ import { invertAlg } from "./notation";
 import type { AlgChunk, LessonStep, SheetName } from "./types";
 import { chunkAlg } from "./zbll-chunks";
 import { htm, refAlg, refName } from "./zbll-known";
+import { END_STICKER_WORDS } from "./zz-words";
 
 const MASK = "pll" as const;
 const GOAL = "ll" as const;
@@ -617,7 +618,7 @@ function introSteps(): LessonStep[] {
     },
     {
       kind: "quiz",
-      body: `알아보기는 OLL 강처럼 쥔 뒤 기준 스티커를 정하고 두 걸음으로 해요. ${refStickerWords(look.ref, "이 그림에서는")}\n① ${CORNER_FORM_WORDS} ② 기준과 같은 색인 엣지 블럭과 맞은편 색인 엣지 블럭이 어느 옆에 있는지로 열둘 가운데 하나를 가려요. 노랗지 않은 스티커가 윗면을 보면 「윗면 앞-오른쪽 스티커」처럼 윗면 자리로 불러요.`,
+      body: `알아보기는 OLL 강처럼 쥔 뒤 기준 스티커를 정하고 두 걸음으로 해요. ${END_STICKER_WORDS} ${refStickerWords(look.ref, "이 그림에서는")}\n① ${CORNER_FORM_WORDS} ② 기준과 같은 색인 엣지 블럭과 맞은편 색인 엣지 블럭이 어느 옆에 있는지로 열둘 가운데 하나를 가려요. 노랗지 않은 스티커가 윗면을 보면 「윗면 앞-오른쪽 스티커」처럼 윗면 자리로 불러요.`,
       setup: held,
       mask: MASK,
       quiz: {
