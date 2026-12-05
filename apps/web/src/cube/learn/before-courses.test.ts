@@ -59,6 +59,28 @@ describe("강 하나가 먼저 볼 강(1LLL·ZBLL 묶음 강, docs/47 16-81)", (
     expect(lessonIds("zz-zbll-recognize")).toEqual(["zz-zbll-intro"]);
   });
 
+  test("COLL 모양 강과 「COLL 42 한 번에 알아보기」는 끝 스티커 이름을 푸는 「COLL로 넓히기」를 가리킨다(docs/47 16-83)", () => {
+    expect(lessonIds("zz-coll-s")).toEqual(["zz-coll-intro"]);
+    expect(lessonIds("zz-coll-h")).toEqual(["zz-coll-intro"]);
+    expect(lessonIds("zz-coll-recognize")).toEqual(["zz-coll-intro"]);
+  });
+
+  test("공식 하나로 맞추기의 단계 강은 트위스트 이름 넷을 익히는 첫 강을 가리킨다", () => {
+    expect(lessonIds("333-one-alg-corners")).toEqual(["333-one-alg-intro"]);
+    expect(lessonIds("333-one-alg-place")).toEqual(["333-one-alg-intro"]);
+  });
+
+  test("2×2 처음 맞추기의 강·단계 지도·마무리는 낱말을 푸는 「2×2 한눈에」를, 오르테가는 「윗면」 강도 가리킨다", () => {
+    expect(lessonIds("222-first-layer-up")).toEqual(["222-intro"]);
+    expect(lessonIds("222-beginner-map")).toEqual(["222-intro"]);
+    expect(lessonIds("222-beginner-finale")).toEqual(["222-intro"]);
+    expect(lessonIds("222-ortega")).toEqual([
+      "222-intro",
+      "222-top-face",
+      "222-top-layer",
+    ]);
+  });
+
   test("먼저 볼 강으로 적은 id는 모두 있는 강이다", () => {
     const missing = COURSES.flatMap((c) =>
       c.lessons.flatMap((l) =>

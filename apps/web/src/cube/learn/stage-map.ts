@@ -12,6 +12,7 @@ import {
   play as play222,
   solve222,
 } from "./beginner-path-222";
+import { BEGINNER_STAGE_WORDS } from "./beginner-words";
 import { type Edge5Step, runEdges555, stepMoves5 } from "./big-edges-555";
 import {
   type BigPathStep,
@@ -46,7 +47,7 @@ import type {
 } from "./types";
 import { solveYau, type YauStageId } from "./yau-solve";
 import { solveZzByRules } from "./zz-path";
-import { ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
+import { ROUX_LL_WORDS, ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
 
 /** ZZ 지도 시연: 단원 규칙으로 푼 수를 EO라인 / 블록 / 마지막 층으로 나눈다(docs/47 16-17) */
 function zzDemoMoves(scramble: string): string[] {
@@ -72,6 +73,8 @@ export interface StageSpec {
   lead?: string;
   /** 단계 이름에 든 낱말 풀이(지도 단원 첫 쪽의 차례 문장 바로 뒤, 바로 온 사람용, docs/47 16-82) */
   terms?: string;
+  /** 지도 강을 열기 전에 보면 좋은 강(`Lesson.before`, 낱말을 모두 푸는 소개 강이 있을 때, docs/47 16-83) */
+  before?: string[];
   /** 지도 단원에 더할 고르기 문제(자동 「다음 단계」 문제 뒤) */
   quizzes?: QuizSpec[];
 }
@@ -257,6 +260,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       moves: BEGINNER_333_MOVES,
       source: "단원 공식",
     },
+    // 바로 온 사람이 단계 이름(첫 층·둘째 층·노란 십자)을 처음 보게 되어서(docs/47 16-83)
+    terms: BEGINNER_STAGE_WORDS,
     quizzes: [
       {
         question:
@@ -274,6 +279,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     ],
   },
   "222-beginner": {
+    // 층·D·거꾸로·코너 돌리기·첫 층은 「2×2 한눈에」 강이 푼다(docs/47 16-83)
+    before: ["222-intro"],
     stages: [
       {
         title: "첫 층",
@@ -416,7 +423,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "위 코너 방향", lessons: ["333-one-alg-twist"], goal: "oll" },
       { title: "위 코너 위치", lessons: ["333-one-alg-place"], goal: "solved" },
     ],
-    lead: "흰 십자는 3×3 처음 맞추기와 같고, 그 뒤 여섯 단계는 트위스트 덩어리를 쥐는 방향과 치는 횟수를 바꿔 맞춰요. 노란 십자 하나만 트위스트를 F·F'로 감싸요.",
+    // 바로 온 사람이 「트위스트」를 처음 보게 되어서 이름을 먼저 푼다(docs/47 16-83)
+    lead: "이 해법의 공식은 R U R' U'예요. 이 네 수를 「트위스트」라고 불러요. 흰 십자는 3×3 처음 맞추기와 같고, 그 뒤 여섯 단계는 트위스트 덩어리를 쥐는 방향과 치는 횟수를 바꿔 맞춰요. 노란 십자 하나만 트위스트를 F·F'로 감싸요.",
     demo: {
       scramble: ONE_ALG_SCRAMBLE,
       moves: oneAlgDemoMoves(ONE_ALG_SCRAMBLE),
@@ -442,7 +450,10 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       },
       { title: "엣지 자리", lessons: ["333-2look-edges"], goal: "solved" },
     ],
-    lead: "처음 맞추기 해법의 마지막 층이 어떻게 바뀌는지 봤어요. 이번에는 섞인 큐브 하나를 처음부터 끝까지 맞추는 것을 봐요. 아래 두 층은 처음 맞추기 해법 그대로예요.",
+    // 앞 강을 보았다고 하지 않는다(강은 아무 데서나 시작하고 검색으로 바로 오기도 한다, docs/47 16-83)
+    lead: "아래 두 층은 3×3 처음 맞추기 해법 그대로 맞추고, 마지막 층을 공식 네 걸음으로 끝내요.",
+    terms:
+      "위 층 엣지 블럭의 노란 스티커가 모두 위를 보는 모양을 「노란 십자」, 윗면이 모두 노란 것을 「노란 면」이라고 해요.",
     demo: {
       scramble: BEGINNER_333_SCRAMBLE,
       moves: twoLookDemoMoves(BEGINNER_333_SCRAMBLE),
@@ -452,7 +463,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 이 해법은 마지막 층을 둘로 나눠, OLL은 윗면을 노랗게 맞추고 PLL은 마지막 층 조각의 자리를 맞춰요. 위 층 코너의 방향은 언제 맞출까요?",
+          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞춰요. 이 해법은 마지막 층을 둘로 나눠, OLL은 윗면을 노랗게 맞추고 PLL은 마지막 층 조각의 자리를 맞춰요. 위 층 코너의 방향은 언제 맞출까요?",
         choices: ["OLL에서, 자리보다 먼저", "PLL 뒤 맨 끝에"],
         answer: 0,
         why: "OLL로 위 층 조각의 방향을 먼저 다 맞추고(노란 십자 → 노란 면), PLL로 자리를 맞춰요(코너 → 엣지).",
@@ -520,7 +531,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "2단계 OLL·PLL 해법에서는 OLL을 두 번에 나눠 맞췄어요. 먼저 맞추는 것은?",
+          "2단계 OLL·PLL 해법에서는 OLL을 두 번에 나눠 맞춰요. 먼저 맞추는 것은?",
         choices: ["엣지 방향(노란 십자)", "코너 방향"],
         answer: 0,
         why: "OLL을 두 번에 나눌 때는 노란 십자를 먼저 만들고, 그다음 위 층 코너의 노란색을 위로 돌려요. PLL도 코너 자리 → 엣지 자리 두 번으로 나눠요.",
@@ -544,6 +555,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       ],
       source: "solveRoux(fb · sb · cmll · lse-eo·lse-ulur·lse-ep)",
     },
+    // 바로 온 사람이 단계 이름 「블록」·「CMLL」·「LSE」를 처음 보게 되어서(docs/47 16-83)
+    terms: `${ZZ_BLOCK_WORDS} ${ROUX_LL_WORDS}`,
     quizzes: [
       {
         question: "마지막 LSE에서 돌리는 것은?",
@@ -734,6 +747,7 @@ export function mapLesson(course: Course, spec: StageSpec): Lesson {
     title: "전체 흐름",
     summary: `${spec.stages.length}단계로 맞춰요: ${order}.`,
     stageMap: true,
+    ...(spec.before ? { before: spec.before } : {}),
     steps,
   };
 }

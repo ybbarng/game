@@ -15,15 +15,17 @@ import { PATTERN_LINKS, PATTERNS } from "../patterns/data";
 import { CUBIE_STAGES } from "../practice/size-stages";
 import { stageSize } from "../practice/types";
 import { ALG_SETS } from "./alg-sets";
+import { findLesson } from "./courses";
 import {
   D_TURN_TERM,
+  GLOSSARY_333,
   loosePieceWords,
   movedPieceWords,
   SIDE_LAYER_TERM,
 } from "./glossary-333";
 import { COURSES, courseById } from "./index";
 import { coursePlaces, courseSummaries } from "./term-places";
-import { type Course, GOALS } from "./types";
+import { type Course, GOALS, type Lesson } from "./types";
 
 /**
  * 먼저 배우는 과정부터 차례로(겹치면 한 번만). 바로 앞에 이어 읽는 과정(`continues`, 큐브의 기초 → 3×3 초보자)도
@@ -99,6 +101,26 @@ const CFOP_TERMS: OrderedTerm[] = [
   },
   { term: "수네·안티수네", use: /수네/, define: /「수네」/ },
 ];
+
+/**
+ * 「2단계 노란 면 걸음」·「2단계 수네 공식」처럼 「2단계 OLL·PLL」 강의를 줄여 부르는 꼴(docs/47 16-83). 이 사이트의
+ * 「단계」는 맞추는 차례라 「둘째 단계」로도 읽힌다. CFOP는 강 머리가 그 강의를 바로 가리켜 줄여 써도 되고, 머리가 다른
+ * 강의를 가리키는 강의(ZZ·루·페트루스·야우·블라인드)는 강(과 머리가 가리키는 강) 안에서 강의 이름을 먼저 대고 줄인다.
+ * 강의 사슬을 읽으면 CFOP 강이 이미 이 이름을 대 사슬로는 못 잡아, 「깊은 주소로 바로 온 강」이 강 안만 따로 본다.
+ * 단계 번호(「2단계(첫 층 코너)」)는 뺀다
+ */
+const TWO_LOOK_SHORT: OrderedTerm = {
+  term: "2단계(2단계 OLL·PLL 강의를 줄인 말)",
+  use: /2단계(?! ?(OLL|PLL))(?!\()/,
+  define: /2단계 OLL·PLL (강의|해법)/,
+};
+
+/** COLL·ZBLL·1LLL이 옆면 윗줄 양 끝 스티커를 부르는 이름(「앞면 왼쪽 끝」, docs/47 16-83) */
+const END_STICKER_TERM: OrderedTerm = {
+  term: "끝 스티커 이름(앞면 왼쪽 끝)",
+  use: /(앞면|뒷면|오른쪽 면|왼쪽 면) (왼쪽|오른쪽|앞쪽|뒤쪽) 끝/,
+  define: /「앞면 왼쪽 끝」처럼 면 이름과|여덟을 이렇게 불러요/,
+};
 
 /** 루·ZZ·페트루스의 덩어리 「블록」(조각 하나 「블럭」과 다른 말)과 단계 이름 */
 const BLOCK_TERMS: OrderedTerm[] = [
@@ -371,9 +393,16 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     ...CFOP_TERMS,
     ...LL1_TERMS,
     ...ZBLL_TERMS.filter((t) => t.term !== "엣지 꼴"),
+    END_STICKER_TERM,
   ],
   roux: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
-  zz: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS, ...ZBLL_TERMS],
+  zz: [
+    ...NOTATION,
+    ...CFOP_TERMS,
+    ...BLOCK_TERMS,
+    ...ZBLL_TERMS,
+    END_STICKER_TERM,
+  ],
   petrus: [...NOTATION, ...CFOP_TERMS, ...BLOCK_TERMS],
   "444-reduction": [...NOTATION, ...BIG_TERMS],
   "444-yau": [
@@ -589,40 +618,82 @@ describe("CFOP 모양 이름과 공식 이름", () => {
 });
 
 /**
- * 검색으로 강 주소에 바로 온 사람(2026-12-06 큰 큐브·CFOP 처음 온 사람 점검, docs/47 16-80): 강 머리 「먼저 배우면
- * 좋아요」가 가리키는 강의(먼저 배우는 과정)만 마쳤다고 보고, 같은 강의의 앞 강을 건너뛰어 이 강 하나만 읽어도 용어 뜻을
- * 안다. 4×4 엣지 짝이 큰 큐브 표기 Dw를, 2단계 OLL·PLL 강이 OLL·PLL·퍼뮤를, CFOP 강이 F2L을 앞 강에서만 풀었다.
- * CFOP 1LLL 강(`cfop-1lll-*`)도 같다: 「1LLL 소개」를 건너뛴 사람에게 1LLL·미리 읽기·코너 꼴·기준 스티커·맞은편 색·ZBLL을
- * 강마다 처음 쓰는 쪽에서 푼다(docs/47 16-81). ZZ 강의(지도·EO라인·블록·COLL·ZBLL 묶음 강 등)도 같다: 블록·EO라인·
- * 좋은 엣지·엣지 꼴·옆 스티커를 강마다 처음 쓰는 쪽에서 푼다(docs/47 16-82)
+ * 검색으로 강 주소에 바로 온 사람(2026-12-06 처음 온 사람 점검, docs/47 16-80~16-83): 강 머리 「먼저 배우면 좋아요」가
+ * 가리키는 것만 마쳤다고 보고, 같은 강의의 앞 강을 건너뛰어 이 강 하나만 읽어도 용어 뜻을 안다. 머리가 가리키는 것은
+ * 강의(`requires`, 큐브의 기초 `continues`)이고, 강이 먼저 볼 강(`Lesson.before`)을 정했으면 그 강이다(그 강도 제
+ * 머리를 따라 읽는다). 강의마다 몇 개씩 고칠 때마다 다른 강의에서 같은 빈틈이 나와(#556~#558) 모든 강의를 본다.
+ * 새 강의를 만들면 SCOPE(또는 DEEP_TERMS)에 용어를 두어 이 시험의 대상에 저절로 든다.
  */
-const DEEP_COURSES = [
-  "444-reduction",
-  "444-yau",
-  "555-reduction",
-  "big-666-777",
-  "333-2look",
-  "cfop",
-  "zz",
-];
+const DEEP_TERMS: Record<string, OrderedTerm[]> = {
+  ...SCOPE,
+  // 3×3 처음 맞추기와 그 앞 큐브의 기초(3×3)는 glossary-333 용어를 쓴다
+  "cube-basics": GLOSSARY_333,
+  "333-beginner": GLOSSARY_333,
+};
 
-describe("깊은 주소로 바로 온 강: 먼저 배울 강의만 마치고 이 강만 읽어도 용어 뜻을 안다", () => {
-  for (const id of DEEP_COURSES) {
-    const course = courseById(id) as Course;
-    const terms = SCOPE[id] ?? [];
+/**
+ * 빼는 강의(까닭): 큐브의 기초 강의들은 해법 배우기의 맨 앞이라 「먼저 배우면 좋아요」가 없고, 강마다 앞 강에서 알린
+ * 낱말(조각·면 이름·층)을 이어 쓰는 입문 차례다. 이 강의의 강에 바로 온 사람은 1강부터 읽는 것이 길이다.
+ * 4×4·5×5 기초는 용어 목록이 따로 없다(낱말은 축소법 강의 쪽 BIG_TERMS로 본다)
+ */
+/** 강의 사슬 없이 강(과 머리가 가리키는 강) 안에서만 보는 용어 */
+const DEEP_LOCAL_TERMS: Record<string, OrderedTerm[]> = {
+  zz: [TWO_LOOK_SHORT],
+  roux: [TWO_LOOK_SHORT],
+  petrus: [TWO_LOOK_SHORT],
+  "444-yau": [TWO_LOOK_SHORT],
+  "bld-op": [TWO_LOOK_SHORT],
+};
+
+const DEEP_SKIP = new Set([
+  "cube-basics",
+  "cube-basics-222",
+  "cube-basics-222-from333",
+  "cube-basics-444",
+  "cube-basics-555",
+]);
+
+/** 이 강 머리가 가리키는 강(먼저 볼 강, 그 강의 먼저 볼 강까지 앞에서부터) */
+function pointedLessons(
+  lesson: Lesson,
+  seen = new Set<string>([lesson.id]),
+): { course: Course; lesson: Lesson }[] {
+  return (lesson.before ?? []).flatMap((id) => {
+    const found = findLesson(id);
+    if (!found || seen.has(id)) return [];
+    seen.add(id);
+    return [...pointedLessons(found.lesson, seen), found];
+  });
+}
+
+describe("깊은 주소로 바로 온 강: 먼저 배울 것만 마치고 이 강만 읽어도 용어 뜻을 안다", () => {
+  it("빼는 강의를 뺀 모든 강의가 용어 목록을 갖는다", () => {
+    const missing = COURSES.filter(
+      (c) => !DEEP_SKIP.has(c.id) && !DEEP_TERMS[c.id],
+    ).map((c) => c.id);
+    expect(missing).toEqual([]);
+  });
+  for (const course of COURSES) {
+    if (DEEP_SKIP.has(course.id)) continue;
+    const terms = DEEP_TERMS[course.id] ?? [];
+    const local = DEEP_LOCAL_TERMS[course.id] ?? [];
     const before = chain(course)
-      .filter((c) => c.id !== id)
+      .filter((c) => c.id !== course.id)
       .flatMap((c) => coursePlaces(c, -1));
     it(course.title, () => {
       const bad = course.lessons.flatMap((l) => {
-        const places = [
-          ...before,
-          ...coursePlaces({ ...course, lessons: [l] }),
-        ];
-        const used = terms.filter((t) =>
-          places.some((p) => p.group >= 0 && t.use.test(p.text)),
+        const pointed = pointedLessons(l).flatMap(({ course: c, lesson }) =>
+          coursePlaces({ ...c, lessons: [lesson] }, -1),
         );
-        return earlyUses(places, used).map((e) => `${l.id}: ${e}`);
+        const own = [...pointed, ...coursePlaces({ ...course, lessons: [l] })];
+        const late = (places: TextPlace[], list: OrderedTerm[]) =>
+          earlyUses(
+            places,
+            list.filter((t) =>
+              places.some((p) => p.group >= 0 && t.use.test(p.text)),
+            ),
+          ).map((e) => `${l.id}: ${e}`);
+        return [...late([...before, ...own], terms), ...late(own, local)];
       });
       expect(bad).toEqual([]);
     });

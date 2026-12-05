@@ -155,7 +155,7 @@ export const COLL_PICKS: CollPick[] = [
     ],
     pre: "",
     spot: [same("왼뒤", "왼앞")],
-    plan: "2단계 코너 자리 걸음에서 배운 T퍼뮤 그대로예요.",
+    plan: "2단계 OLL·PLL 강의의 코너 자리 걸음에서 배운 T퍼뮤 그대로예요.",
     says: ["헤드라이트를 왼쪽에 두고 T퍼뮤를 쳐요."],
   },
   {
@@ -179,7 +179,7 @@ export const COLL_PICKS: CollPick[] = [
       differ("뒤오", "뒤왼"),
       differ("왼뒤", "왼앞"),
     ],
-    plan: "2단계 코너 자리 걸음에서 배운 Y퍼뮤 그대로예요.",
+    plan: "2단계 OLL·PLL 강의의 코너 자리 걸음에서 배운 Y퍼뮤 그대로예요.",
     says: ["어느 쪽으로 쥐어도 돼요. Y퍼뮤를 쳐요."],
   },
   // ── 수네 모양 ──
