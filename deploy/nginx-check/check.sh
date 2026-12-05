@@ -7,8 +7,9 @@ set -euo pipefail
 
 BASE="${1:-http://127.0.0.1:8080}"
 
-# nginx 가 뜰 때까지 헬스체크를 다시 시도한다(고정 시간 대기 없음)
-curl -sf -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "$BASE/healthz"
+# nginx 가 뜰 때까지 헬스체크를 다시 시도한다(고정 시간 대기 없음).
+# 연결 거부만이 아니라 뜨는 중에 끊긴 연결(curl 56)도 다시 시도한다(--retry-all-errors, 2026-12-05 #546 CI에서 56으로 실패).
+curl -sf -o /dev/null --retry 30 --retry-all-errors --retry-delay 1 "$BASE/healthz"
 
 # 주소                              상태  Location(없으면 -)
 TABLE='
