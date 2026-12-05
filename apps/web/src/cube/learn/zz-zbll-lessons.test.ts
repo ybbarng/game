@@ -79,12 +79,34 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
     expect(new Set(at)).toEqual(new Set([0, 1, 2]));
   });
 
-  it("새 모양의 첫 묶음 강은 앞 모양을 다 익혔다고 말하고, 그 모양에서 먼저 익히는 까닭을 댄다", () => {
+  it("새 모양의 첫 묶음 강은 그 모양에서 먼저 익히는 까닭을 대고, 앞 강을 마쳤다고 하지 않는다(바로 온 사람, docs/47 16-82)", () => {
     const body = zbllLessonSteps("zz-zbll-u4")[0]?.body ?? "";
-    expect(body).toContain("T 모양 묶음을 모두 익혔어요.");
+    expect(
+      body.startsWith("U 모양의 첫 묶음인 U 모양 4의 12가지를 익혀요."),
+    ).toBe(true);
     expect(body).toContain(
       "코너 블럭이 이미 서로 제자리인 묶음이라 U 모양 가운데 먼저 익혀요.",
     );
+    for (const key of ZBLL_LESSON_GROUPS) {
+      const first = zbllLessonSteps(zbllLessonId(key))[0]?.body ?? "";
+      expect(first, key).not.toMatch(/익혔어요|봤어요/);
+    }
+  });
+
+  it("묶음 강 첫 쪽은 ZBLL·그 묶음의 COLL·엣지 꼴을 문단마다 한 가지씩 짧게 푼다(바로 온 사람, docs/47 16-82)", () => {
+    for (const key of ZBLL_LESSON_GROUPS) {
+      const paras = (zbllLessonSteps(zbllLessonId(key))[0]?.body ?? "").split(
+        "\n",
+      );
+      const coll = key.replace(/^zbll-/, "");
+      expect(paras, key).toHaveLength(4);
+      expect(paras[1], key).toMatch(/^ZBLL은 엣지 블럭이 다 위를 볼 때/);
+      expect(paras[1], key).toContain("COLL 「");
+      expect(paras[3], key).toMatch(/^표의 경우 이름은 「엣지 꼴」로 붙여요\./);
+      // 휴대폰에서 읽기 힘들지 않게 문단 하나 200자 안(#542)
+      for (const p of paras)
+        expect(p.length, `${key} ${coll} ${p}`).toBeLessThanOrEqual(200);
+    }
   });
 
   it("시연은 열람 표와 같은 쥔 모양에서 시작해 공식(앞뒤 윗면 돌리기 포함)으로 마지막 층을 다 맞춘다", () => {

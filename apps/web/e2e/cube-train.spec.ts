@@ -502,6 +502,19 @@ test("ZBLL 묶음 강(H 모양 1): 8가지 묶음 열람 표, 알아보는 쪽 �
   );
   const sheet = page.locator('[data-sheet="ll-zbll-h1"]');
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(8);
+  // 기준 스티커 이름은 줄마다 되풀이하지 않고 표 머리에 한 번(docs/47 16-82)
+  await expect(sheet.locator("[data-sheet-head]")).toHaveCount(1);
+  await expect(sheet.locator("[data-sheet-head]")).toContainText(
+    "기준 스티커는",
+  );
+  await expect(sheet.locator("li[data-sheet-case]").first()).toContainText(
+    "기준과 같은 색인 엣지 블럭이",
+  );
+  // 묶음 강 첫 쪽: 무엇을 익히나 · ZBLL과 COLL · 쥐는 법 · 엣지 꼴 네 문단(바로 온 사람도 낱말을 알게)
+  const paras = page.locator("[data-step-body] > [data-step-para]");
+  await expect(paras).toHaveCount(4);
+  await expect(paras.nth(1)).toHaveText(/^\s*ZBLL은 /);
+  await expect(paras.nth(3)).toContainText("「엣지 꼴」");
   await shot(page, "zbll-sheet-h1", info.project.name);
   await goStep(page, 1);
   await expect(
@@ -621,6 +634,21 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 �
   await forms.nth(1).locator("summary").click();
   await expect(sheet.locator("li[data-sheet-case]")).toHaveCount(12);
   await shot(page, "1lll-o33-first-open", info.project.name);
+  // 줄마다 되풀이되던 쥐는 법은 표 머리, 기준 스티커·코너 꼴 글은 편 칸 머리에 한 번(docs/47 16-82). 칸 머리는 표를
+  // 내려도 화면 위에 붙어 있어 일곱째 줄을 화면 가운데로 내려도 보인다
+  const openHead = forms.nth(1).locator("summary");
+  await expect(openHead.locator("[data-sheet-head]")).toContainText(
+    "기준 스티커는 앞면 오른쪽 끝이에요.",
+  );
+  await expect(sheet.locator("[data-sheet-head]").first()).toHaveText(
+    "위를 보는 노란 코너 블럭 둘을 오른쪽에 두고 쥐어요.",
+  );
+  const seventh = sheet.locator("li[data-sheet-case]").nth(6);
+  await expect(seventh).not.toContainText("두고 쥐어요");
+  await expect(seventh).not.toContainText("코너 꼴은");
+  await seventh.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(openHead).toBeInViewport();
+  await shot(page, "1lll-o33-first-open-middle", info.project.name);
 
   // 알아보기 ①: 코너 꼴 여섯
   await goStep(page, 1);

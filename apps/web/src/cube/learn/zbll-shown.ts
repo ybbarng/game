@@ -16,6 +16,7 @@ export function zbllShown(id: string): LlShown | undefined {
   let out: LlShown | undefined;
   if (p && c) {
     const solve = [p.pre, p.alg, p.post].filter((m) => m !== "").join(" ");
+    const rule = tranRule(c.held);
     const grip = p.pre
       ? `알아본 뒤 ${ro(p.pre)} 윗면을 돌리고 공식을 쳐요.`
       : "알아본 그대로 공식을 쳐요.";
@@ -29,7 +30,9 @@ export function zbllShown(id: string): LlShown | undefined {
         ...p.chunks.map((k) => ({ moves: k.moves })),
         ...(p.post ? [{ moves: p.post }] : []),
       ],
-      look: tranRule(c.held).say,
+      look: rule.say,
+      head: rule.refSay,
+      rowLook: rule.row,
       grip: p.post ? `${grip} 끝나면 ${ro(p.post)} 윗면을 맞춰요.` : grip,
     };
   }

@@ -8,6 +8,7 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
+import { copula } from "@/lib/josa";
 import {
   ll1Alg,
   ll1AlgsReady,
@@ -67,11 +68,15 @@ export function llSheetGroups(name: LlSheetName): {
   return { set: g.set, groups: [g] };
 }
 
-/** 표에 보이는 경우 하나: 그림을 만드는 공식, 공식(덩어리), 알아보는 법·쥐는 법 */
+/**
+ * 표에 보이는 경우 하나: 그림을 만드는 공식, 공식(덩어리), 알아보는 법·쥐는 법. `head`·`rowLook`은 열람 표에서만 쓴다:
+ * 줄마다 되풀이되던 앞말(「옆 스티커가 앞면 오른쪽 끝과 같은 색인…」)을 묶음 머리 한 문장(`head`)으로 올리고 줄에는
+ * 다른 점만(`rowLook`) 둔다(docs/47 16-82). 경우 하나만 보이는 곳(다 익혔는지 확인 등)은 `look` 그대로다
+ */
 export type LlShown = Pick<
   LlCase,
   "id" | "picture" | "auf" | "alg" | "chunks" | "look" | "grip"
->;
+> & { head?: string; rowLook?: string };
 
 /**
  * COLL 경우를 표의 꼴로: 그림은 알아보는 쥔 모양(공식 앞 윗면 돌리기 `pre`까지 거꾸로 친 것)이고, 공식은 `pre`를 첫
@@ -236,24 +241,113 @@ function doneText(key: string): string[] {
   return done ? [done.name, done.note] : [];
 }
 
-/** 표의 글(용어 순서 시험용): 묶음 이름, 경우마다 이름·알아보는 법·쥐는 법 */
+/** 표 한 줄에 보이는 글 */
+export interface LlRow {
+  id: string;
+  look: string;
+  grip: string;
+}
+
+/** 머리 글과 줄들: 모든 줄에 같은 문장은 머리에 한 번만 두고 줄에서 뺀다 */
+export interface LlRowBlock {
+  head: string;
+  rows: LlRow[];
+}
+
+/** 문장으로 나누기(문장은 마침표로 끝난다, 고정 규칙 3절) */
+const sentencesOf = (t: string): string[] =>
+  t
+    .split(/(?<=\.)\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+
+/**
+ * 표 줄 묶음의 머리와 줄(docs/47 16-82). 쥐는 법(COLL 모양·1LLL OLL·G퍼뮤 넷)과 코너 꼴 글(1LLL)처럼 묶음의 모든 줄에
+ * 같은 문장은 머리에 한 번 두고 줄에는 다른 점만 남긴다. 경우 자료가 준 머리 문장(`head`, 기준 스티커 이름)도 머리로
+ * 올린다. `known`은 바깥 머리에 이미 있는 문장이라 이 머리와 줄 모두에서 뺀다. 줄이 하나뿐이면 그대로다
+ */
+export function llRowBlock(ids: string[], known: string[] = []): LlRowBlock {
+  const cases = ids.map(llCase);
+  const split = cases.map((c) => ({
+    look: sentencesOf(c.rowLook ?? c.look),
+    grip: sentencesOf(c.grip),
+  }));
+  const heads = [...new Set(cases.map((c) => c.head ?? ""))];
+  const own = heads.length === 1 && heads[0] !== "" ? [heads[0] as string] : [];
+  const common =
+    ids.length < 2
+      ? []
+      : [
+          ...new Set(
+            (split[0] ? [...split[0].look, ...split[0].grip] : []).filter((s) =>
+              split.every((r) => [...r.look, ...r.grip].includes(s)),
+            ),
+          ),
+        ];
+  // 머리로 올린 문장이 없으면 경우 자료의 앞말을 줄에서 빼지 않는다(줄 하나만 봐도 뜻을 알게)
+  const shortRows = own.length > 0;
+  const drop = new Set([...common, ...known]);
+  const keep = (ss: string[]) => ss.filter((s) => !drop.has(s)).join(" ");
+  return {
+    head: [...own, ...common].filter((s) => !known.includes(s)).join(" "),
+    rows: cases.map((c, i) => ({
+      id: c.id,
+      look: shortRows ? keep(split[i]?.look ?? []) : keep(sentencesOf(c.look)),
+      grip: keep(split[i]?.grip ?? []),
+    })),
+  };
+}
+
+/** 1LLL OLL 표의 코너 꼴 칸 하나: 꼴 이름·꼴 머리(그 꼴의 코너 블럭 스티커 글)·줄 */
+export interface Ll1FormBlock extends LlRowBlock {
+  name: string;
+}
+
+/**
+ * 묶음 표 하나의 배치: 묶음 머리(쥐는 법·기준 스티커 등 모든 줄에 같은 것)와 줄. 1LLL은 코너 꼴 칸마다 꼴 머리를 한 번
+ * 더 둔다(꼴 이름은 칸 제목에 있어 「코너 꼴은 「…」이에요.」는 뺀다)
+ */
+export function llSheetBlock(g: LlGroup): {
+  head: string;
+  rows: LlRow[];
+  forms?: Ll1FormBlock[];
+} {
+  const top = llRowBlock(g.caseIds);
+  if (g.set !== "1lll") return top;
+  // 기준 스티커 문장(경우 자료의 `head`)은 묶음 머리가 아니라 꼴 칸 머리에 둔다: 칸 머리는 표를 내려도 위에 붙어 있어
+  // 줄의 「기준과 같은 색…」을 한 줄만 보는 사람도 읽는다(코너 꼴 글도 기준으로 말한다)
+  const ref = llCase(g.caseIds[0] as string).head ?? "";
+  const known = sentencesOf(top.head).filter((s) => s !== ref);
+  return {
+    head: known.join(" "),
+    rows: [],
+    forms: ll1SheetFormsOf(g).map((f) => {
+      const b = llRowBlock(f.ids, [
+        ...known,
+        `코너 꼴은 ${copula(`「${f.name}」`)}.`,
+      ]);
+      return { name: f.name, ...b };
+    }),
+  };
+}
+
+/** 표의 글(용어 순서 시험용): 화면에 보이는 차례대로 묶음 이름·머리, 경우마다 이름·알아보는 법·쥐는 법 */
 export function llSheetText(name: LlSheetName): string {
   const { set, groups } = llSheetGroups(name);
-  const rows = (ids: string[]) =>
-    ids.flatMap((id) => {
-      const c = llCase(id);
-      return [llCaseName(set, id), c.look, c.grip];
-    });
+  const rows = (rs: LlRow[]) =>
+    rs.flatMap((r) => [llCaseName(set, r.id), r.look, r.grip]);
   return groups
-    .flatMap((g) =>
-      isLlOverview(name)
-        ? [g.label]
-        : set === "1lll"
-          ? [
-              g.label,
-              ...ll1SheetFormsOf(g).flatMap((f) => [f.name, ...rows(f.ids)]),
-            ]
-          : [g.label, ...rows(g.caseIds), ...doneText(g.key)],
-    )
+    .flatMap((g) => {
+      if (isLlOverview(name)) return [g.label];
+      const b = llSheetBlock(g);
+      return [
+        g.label,
+        b.head,
+        ...(b.forms ?? []).flatMap((f) => [f.name, f.head, ...rows(f.rows)]),
+        ...rows(b.rows),
+        ...(set === "1lll" ? [] : doneText(g.key)),
+      ];
+    })
+    .filter((t) => t !== "")
     .join("\n");
 }
