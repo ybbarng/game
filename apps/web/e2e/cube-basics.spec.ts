@@ -222,6 +222,38 @@ test("크기마다의 기초 강: 돌아가기는 그 크기 탭, 다음 강은 
   }
 });
 
+test("「반대 방향」 스위치는 단추를 눌러도 꺼지지 않고 다시 끌 때까지 켜져 있다(돌리는 법 글도 그렇게 말한다)", async ({
+  page,
+}) => {
+  // 2026-12-05 2×2 처음 온 사람 점검: 켠 스위치가 한 번 친 뒤 저절로 꺼지는지 강 글에 없었다. 「2×2의 조각」 4쪽은
+  // 2×2 길에서 처음 돌려 보는 쪽(`how: "turn"`)이라 면 이름 단추와 「반대 방향」이 보인다
+  await no3d(page);
+  await page.goto("/cube/learn/222-pieces");
+  await goStep(page, 3);
+  await expect(page.locator("[data-step-how]")).toContainText("다시 끌 때까지");
+  await expect(
+    page.locator("[data-cube-stage][data-input-ready]"),
+  ).toBeVisible();
+  const colors = () =>
+    page
+      .locator("[data-cube-stage] [data-cube-posters] [data-sticker]")
+      .evaluateAll((rs) => rs.map((r) => r.getAttribute("fill")).join(","));
+  const start = await colors();
+  const buttons = page.locator("[data-cube-buttons]");
+  const flip = buttons.getByRole("switch", { name: "반대 방향" });
+  const up = buttons.locator('[data-cube-button="U"]');
+  await flip.click();
+  await expect(flip).toHaveAttribute("aria-checked", "true");
+  await up.click();
+  await expect.poll(colors).not.toBe(start);
+  await expect(flip).toHaveAttribute("aria-checked", "true");
+  // 끄고 같은 단추를 누르면 앞에서 거꾸로 돌린 것이 되돌아간다(켠 동안 친 수가 거꾸로였다)
+  await flip.click();
+  await expect(flip).toHaveAttribute("aria-checked", "false");
+  await up.click();
+  await expect.poll(colors).toBe(start);
+});
+
 test("크기 탭에서 연 기초 강: 강 번호는 목록 번호, 표기 읽기는 연 탭으로 돌아가고 그 크기 해법 강의로 이어진다", async ({
   page,
 }) => {
