@@ -135,7 +135,7 @@ test(
       await expect(note).toBeVisible();
       await expect(note.getByRole("link")).toHaveAttribute(
         "href",
-        "/cube/learn?lesson=333-start",
+        "/cube/learn/333-start",
       );
     } else await expect(note).toHaveCount(0);
     // 휴대폰은 누르기 쉬운 작은 키 그림, 데스크톱은 큰 키보드 그림(둘 다 누를 수 있다)

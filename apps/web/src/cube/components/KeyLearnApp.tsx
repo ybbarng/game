@@ -25,6 +25,7 @@ import {
   targetLabel,
   tutorialSteps,
 } from "../keys";
+import { lessonPath } from "../nav/learn-paths";
 import { hexColor, useCubeSettings } from "../settings";
 import { KeyboardMap } from "./KeyboardMap";
 import { KeyGuide } from "./KeyGuide";
@@ -186,7 +187,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
         >
           키보드가 없으면 아래 키 그림을 눌러 쳐요. 데스크톱 키보드와 같은
           자리라 그대로 손에 익어요. 휴대폰으로만 할 거라면 키 대신{" "}
-          <a href="/cube/learn?lesson=333-start" className="underline">
+          <a href={lessonPath("333-start")} className="underline">
             처음 맞추기
           </a>
           로 바로 가도 돼요.
@@ -381,7 +382,7 @@ export function KeyLearnApp({ onFinish }: { onFinish: () => void }) {
               )}
               {finished && index === steps.length - 1 && (
                 <a
-                  href="/cube/learn?lesson=333-start"
+                  href={lessonPath("333-start")}
                   data-learn-to-lessons
                   className="rounded-lg bg-white/10 px-4 py-1.5 text-sm hover:bg-white/15"
                 >

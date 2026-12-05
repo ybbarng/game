@@ -47,7 +47,7 @@ import {
   METHODS_HREF,
   METHODS_TITLE,
 } from "../nav/learn-names";
-import { redirectTarget } from "../nav/redirect";
+import { methodPath, oldLessonTarget } from "../nav/learn-paths";
 import { PictureMarkContext } from "../picture/context";
 import { PICTURE_MARK } from "../picture/current-mark";
 import { type BackView, type CubeSettings, useCubeSettings } from "../settings";
@@ -80,47 +80,46 @@ import { TryPanel } from "./TryPanel";
 import "@/cube/components/cube-fx.css";
 
 /**
- * 배우기 단원(`/cube/learn?lesson=<id>`, docs/47 8-1): 설명 → 시연 → 직접 해보기. 과정 목록은 해법 배우기(`MethodsApp.tsx`, `/cube/methods`)로,
- * 기초 단원 목록은 큐브의 기초(`BasicsApp`, `/cube/basics`)로 옮겼다.
- * 단원은 `?lesson=<id>`로 연다. 진도는 이 기기에 남고, 다음 단원을 잠그지는 않지만 차례를 보여 준다.
+ * 배우기 강(`/cube/learn/<id>`, docs/47 8-1·16-77): 설명 → 시연 → 직접 해보기. 과정 목록은 해법 배우기(`MethodsApp.tsx`, `/cube/methods`)로,
+ * 기초 강 목록은 큐브의 기초(`BasicsApp`, `/cube/basics`)로 옮겼다.
+ * 강마다 정적 페이지가 하나씩이고(`app/cube/learn/[lesson]`), 옛 주소 `?lesson=<id>`는 `OldLessonRedirect`가 넘긴다.
+ * 진도는 이 기기에 남고, 다음 강을 잠그지는 않지만 차례를 보여 준다.
  */
 
 export function findLesson(
   id: string,
 ): { course: Course; lesson: Lesson } | null {
-  // 새로 짠 단원의 옛 주소(`?lesson=<옛 id>`)도 새 단원으로 연다
+  // 새로 짠 강의 옛 id(옛 주소 `?lesson=<옛 id>`, 진도의 마지막 강)도 새 강으로 연다
   return findCourseLesson(LESSON_RENAMES[id] ?? id);
 }
 
-export function LearnApp() {
-  // undefined: 주소를 아직 안 읽음(미리 그린 HTML과 첫 그리기를 맞춘다)
-  const [lessonId, setLessonId] = useState<string | null | undefined>();
-  const [progress, setProgress] = useState<LearnProgress>({ lessons: {} });
+/**
+ * 강 화면. `children`은 미리 그린 HTML에 실리는 강 머리·첫 쪽 글(검색·스크립트 전 화면, `LessonIntro`)이고, 이 기기 진도를
+ * 읽은 뒤(마지막으로 본 쪽부터 연다) 강 화면으로 바뀐다
+ */
+export function LearnApp({
+  lessonId,
+  children,
+}: {
+  lessonId: string;
+  children?: ReactNode;
+}) {
+  // null: 진도를 아직 안 읽음(미리 그린 HTML과 첫 그리기를 맞춘다)
+  const [progress, setProgress] = useState<LearnProgress | null>(null);
 
   useEffect(() => {
-    const read = () =>
-      setLessonId(new URLSearchParams(window.location.search).get("lesson"));
-    read();
     setProgress(loadLearn());
-    window.addEventListener("popstate", read);
-    return () => window.removeEventListener("popstate", read);
   }, []);
 
-  const found = lessonId ? findLesson(lessonId) : null;
-  // 과정 목록은 해법 배우기(`/cube/methods`)로 옮겼다(docs/47 16-6): 단원이 없는 주소는 그리로 넘긴다
-  useEffect(() => {
-    if (lessonId !== undefined && !found)
-      window.location.replace(
-        redirectTarget("/cube/methods", window.location.search),
-      );
-  }, [lessonId, found]);
+  const found = findLesson(lessonId);
+  const ready = found && progress;
   return (
     <div data-game="cube" className="min-h-dvh bg-neutral-900 text-white">
       <main
         className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-4"
-        data-cube-learn={found ? found.lesson.id : "list"}
+        data-cube-learn={ready ? found.lesson.id : "loading"}
       >
-        {found ? (
+        {ready ? (
           // 그림 큐브 강(docs/55)은 강 안의 큐브를 모두 센터 블럭에 무늬를 그린 그림 큐브로
           <PictureMarkContext.Provider
             value={found.lesson.picture ? PICTURE_MARK : null}
@@ -133,9 +132,34 @@ export function LearnApp() {
               setProgress={setProgress}
             />
           </PictureMarkContext.Provider>
-        ) : null}
+        ) : (
+          children
+        )}
       </main>
     </div>
+  );
+}
+
+/**
+ * 옛 강 주소(`/cube/learn?lesson=<id>`)가 그리는 것(docs/47 16-77): 새 강 주소로 바꾼다(뒤로 가기에 옛 주소가 남지
+ * 않게 `location.replace`). 강이 없거나 `lesson`이 없으면 해법 배우기로(docs/47 16-6)
+ */
+export function OldLessonRedirect() {
+  useEffect(() => {
+    window.location.replace(
+      oldLessonTarget(
+        window.location.search,
+        (id) => findLesson(id)?.lesson.id ?? null,
+        window.location.hash,
+      ),
+    );
+  }, []);
+  return (
+    <main
+      data-game="cube"
+      data-cube-redirect="lesson"
+      className="min-h-dvh bg-neutral-900"
+    />
   );
 }
 
@@ -750,7 +774,7 @@ function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
               <a
                 href={
                   method.id
-                    ? `${METHODS_HREF}?method=${method.id}`
+                    ? methodPath(method.id)
                     : `${METHODS_HREF}?m=${course.id}`
                 }
                 data-lesson-method={method.id ?? ""}

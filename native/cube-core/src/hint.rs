@@ -21,7 +21,7 @@ pub struct FormulaHint {
     pub before: String,
     /// 공식(WCA 표기)
     pub alg: String,
-    /// 더 배우는 단원 id(`/cube/learn?lesson=`)
+    /// 더 배우는 단원 id(`/cube/learn/<id>`)
     pub lesson: Option<&'static str>,
 }
 

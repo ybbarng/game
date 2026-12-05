@@ -128,7 +128,7 @@ test(
       sessionStorage.setItem("mighty-splash-seen", "1"),
     );
     await installClock(page);
-    await page.goto("/cube/learn?lesson=333-start");
+    await page.goto("/cube/learn/333-start");
     await goToStep(page, "quiz");
     const still = page.locator("[data-cube-still]").first();
     const canvas = still.locator("[data-cube-canvas][data-cube-ready]");

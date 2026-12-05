@@ -41,7 +41,7 @@ export interface FormulaHint {
   before: string;
   /** 공식(WCA 표기) */
   alg: string;
-  /** 더 배우는 단원 id(`/cube/learn?lesson=`) */
+  /** 더 배우는 단원 id(`/cube/learn/<id>`) */
   lesson?: string;
 }
 

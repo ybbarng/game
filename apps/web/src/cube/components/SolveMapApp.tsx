@@ -36,6 +36,8 @@ import {
   methodSolo,
   solveMethodOf,
 } from "../learn/solve-map-me";
+import { METHODS_HREF } from "../nav/learn-names";
+import { methodPath } from "../nav/learn-paths";
 import { setCurrentKind, useKindFor } from "../picture/kind";
 import {
   loadMethod,
@@ -280,7 +282,8 @@ export function useMethodCtx(m: MapMethod, progress: LearnProgress): MapCtx {
     const x = new URLSearchParams(window.location.search).get("x");
     setFin(FINISH_METHODS.find((f) => f === x) ?? null);
   }, []);
-  const hopHref = `?view=map&sel=${fin ?? FINISH_METHODS[0]}&from=${methodSize(m)}`;
+  // 해법 화면은 주소가 따로라(`/cube/methods/<해법>`, docs/47 16-77) 지도는 해법 배우기 주소로
+  const hopHref = `${METHODS_HREF}?view=map&sel=${fin ?? FINISH_METHODS[0]}&from=${methodSize(m)}`;
   return useMapCtx({
     n: methodSize(m),
     selected: [m.id],
@@ -297,7 +300,7 @@ export function useMethodCtx(m: MapMethod, progress: LearnProgress): MapCtx {
       patchQuery({ x: id });
     },
     hopHref,
-    finHref: (id) => `?method=${m.id}${id ? `&x=${id}` : ""}`,
+    finHref: (id) => `${methodPath(m.id)}${id ? `?x=${id}` : ""}`,
   });
 }
 

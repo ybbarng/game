@@ -41,7 +41,7 @@ describe("다음에 할 것", () => {
     expect(nextStep(input({ keysDone: 3 }), COURSES)).toMatchObject({
       kind: "first-solve",
       title: "처음 맞추기",
-      href: "/cube/learn?lesson=333-start",
+      href: "/cube/learn/333-start",
     });
   });
 
@@ -58,7 +58,7 @@ describe("다음에 할 것", () => {
     ).toMatchObject({
       kind: "first-solve",
       title: `처음 맞추기 이어서: ${beginner.lessons[0]?.title}`,
-      href: `/cube/learn?lesson=${beginner.lessons[0]?.id}`,
+      href: `/cube/learn/${beginner.lessons[0]?.id}`,
     });
   });
 
@@ -77,7 +77,7 @@ describe("다음에 할 것", () => {
     expect(step).toMatchObject({
       kind: "first-solve",
       title: `처음 맞추기 이어서: ${l.title}`,
-      href: `/cube/learn?lesson=${l.id}`,
+      href: `/cube/learn/${l.id}`,
     });
   });
 
@@ -114,7 +114,7 @@ describe("다음에 할 것", () => {
       kind: "method",
       // 해법 카드 이름(강의 이름과 같다)
       title: "다음 해법: 2단계 OLL·PLL",
-      href: `/cube/learn?lesson=${bridge.lessons[0]?.id}`,
+      href: `/cube/learn/${bridge.lessons[0]?.id}`,
     });
   });
 
@@ -133,7 +133,7 @@ describe("다음에 할 것", () => {
     ).toMatchObject({
       kind: "method",
       title: "다음 해법: CFOP",
-      href: `/cube/learn?lesson=${cfop.lessons[0]?.id}`,
+      href: `/cube/learn/${cfop.lessons[0]?.id}`,
     });
   });
 

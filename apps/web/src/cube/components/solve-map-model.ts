@@ -1,4 +1,5 @@
 // 해법 배우기의 해법 카드·지도(SolveMapApp)가 함께 쓰는 계산. 화면을 모르는 순수 함수다.
+
 import {
   CENTER_LOOP,
   CENTER_RULE_TURNS,
@@ -20,6 +21,7 @@ import {
   PARITY_LOOPS,
   type ParityLoop,
 } from "../learn/solve-map";
+import { lessonPath } from "../nav/learn-paths";
 
 /** 해법마다 선 색(어두운 바탕에서 서로 갈리게) */
 export const METHOD_COLOR: Readonly<Record<MapMethodId, string>> = {
@@ -139,7 +141,7 @@ export function edgeTurns(
   return undefined;
 }
 
-export const lessonHref = (id: string) => `/cube/learn?lesson=${id}`;
+export const lessonHref = lessonPath;
 
 /** 길을 누르면 갈 단원 주소(없으면 null) */
 export function edgeHref(

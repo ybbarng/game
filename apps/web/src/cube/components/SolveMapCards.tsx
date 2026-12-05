@@ -1,7 +1,7 @@
 "use client";
 
 // 해법 카드(해법 배우기 첫 모습, docs/47 16-30): 해법마다 카드 하나에 「다 섞임 → 큰 단계 … → 다 맞음」 그림 띠, 총 공식 수·잰
-// 평균 수, 내 진행(진도 밝기·잘하는·약한 걸음 색). 카드를 누르면 그 해법 화면(`?method=`)에서 세부 걸음을 모두 본다.
+// 평균 수, 내 진행(진도 밝기·잘하는·약한 걸음 색). 카드를 누르면 그 해법 화면(`/cube/methods/<해법>`)에서 세부 걸음을 모두 본다.
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -20,6 +20,7 @@ import {
   type StepProgress,
   stageProgress,
 } from "../learn/solve-map-me";
+import { methodPath } from "../nav/learn-paths";
 import type { LessonRowLook } from "./MethodLessons";
 import { MethodSteps } from "./MethodSteps";
 import {
@@ -231,7 +232,7 @@ export function CardsView({
         // 띠(목록)를 품으려고 단추 대신 링크로 둔다(주소는 해법 화면, 누르면 이 페이지 안에서 바꾼다)
         <a
           key={m.id}
-          href={`?method=${m.id}`}
+          href={methodPath(m.id)}
           onClick={(ev) => {
             ev.preventDefault();
             onOpen(m);
