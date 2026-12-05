@@ -76,6 +76,7 @@ import { BeforeCourses } from "./MethodLessons";
 import { MoveText } from "./MoveChip";
 import { BuildPanel, PartsPanel } from "./PieceStage";
 import { useNoKeyboard } from "./PracticeCube";
+import { RealCubeSetup } from "./RealCubeSetup";
 import { StageHeader, StageMapDemo, StageStrip } from "./StageStrip";
 import { StillCube } from "./StillCube";
 import { TryPanel } from "./TryPanel";
@@ -642,6 +643,12 @@ function LessonView({
               onPassed={() => setProgress(markTryPassed(lesson.id, at))}
             />
           )}
+          {/* 실물 큐브로 따라 하는 사람의 길(접어 둔다, RealCubeSetup.tsx) */}
+          <RealCubeSetup
+            key={`${lesson.id}-${at}-real`}
+            lesson={lesson}
+            step={step}
+          />
         </section>
       </FaceNamesContext.Provider>
 
