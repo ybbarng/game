@@ -45,9 +45,11 @@ describe("2×2 처음 온 사람 막힘", () => {
 
   it("「2×2의 조각」에서 한 조각만 색을 남긴 쪽은 그 까닭을 말한다", () => {
     const play = BASICS_222.lessons[0]?.steps.find((s) => s.kind === "play");
-    expect(play?.body).toContain(
-      "조각 하나가 어떻게 움직이는지 따라가 보려고, 흰-초록-빨강 코너 블럭 하나만 색을 남겼어요.",
-    );
+    expect(
+      play?.body.startsWith(
+        "흰-초록-빨강 코너 블럭 하나만 색을 남겼어요. 이 블럭 하나가 어떻게 움직이는지 따라가 봐요.",
+      ),
+    ).toBe(true);
   });
 
   it("「첫 층」은 한눈에 끝 쪽에서 한 번만 알리고, 첫 층 강 첫 쪽은 같은 풀이를 되풀이하지 않는다", () => {
@@ -64,6 +66,35 @@ describe("2×2 처음 온 사람 막힘", () => {
     expect(first?.startsWith("첫 층부터 맞춰요. 흰 코너 넷을")).toBe(true);
     expect(first).not.toContain("흰 면 쪽 한 층");
   });
+
+  const allTexts = [BASICS_222, BEGINNER_222, FROM_333_222].flatMap((c) =>
+    c.lessons.flatMap((l) =>
+      l.steps.flatMap((s) => [
+        s.body,
+        s.quiz?.question ?? "",
+        s.quiz?.why ?? "",
+        ...(s.quiz?.choices ?? []),
+      ]),
+    ),
+  );
+
+  it("색끼리 맞추는 말투(「옆면 색이 달라도·어긋나요」)와 블럭을 붙이지 않은 「흰 코너 하나」가 없다", () => {
+    expect(allTexts.filter((t) => /옆면 색이 (달라|어긋)/.test(t))).toEqual([]);
+    expect(allTexts.filter((t) => /흰 코너 하나/.test(t))).toEqual([]);
+  });
+
+  for (const lesson of firstLayers)
+    it(`${lesson?.id}: 엉뚱한 자리 쪽은 제자리에서 돌아간 것을 앞 쪽(두 번)대로 고치라 하고, 빼는 한 번은 엉뚱한 자리에만 쓴다`, () => {
+      const stuck = lesson?.steps.find((s) => s.body.includes("①"))?.body;
+      expect(stuck).toContain(
+        "제자리에서 돌아간 것은 앞 쪽대로 두 번 쳐서 고쳐요.",
+      );
+      expect(stuck).toContain(
+        "엉뚱한 자리에 든 것은 그 자리를 앞-오른쪽 위로 쥐고 R' D' R D를 한 번 쳐서",
+      );
+      expect(stuck).toContain("②와 ③ 모두");
+      expect(stuck).not.toContain("처음 쥔 방향");
+    });
 
   for (const lesson of firstLayers)
     it(`${lesson?.id}: 자리를 앞-오른쪽 위로 쥐라고 처음 시키는 쪽이 쥐는 차례(조각 → 자리 → 쥐기 → 옮겨 넣기)를 먼저 알린다`, () => {
