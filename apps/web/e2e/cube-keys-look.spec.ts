@@ -171,7 +171,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // PC만
-    await page.goto("/cube/learn?lesson=333-white-cross");
+    await page.goto("/cube/learn/333-white-cross");
     const count = await page.locator(`${PAGES} li`).count();
     expect(count).toBeGreaterThan(1);
     await goStep(page, count - 1);

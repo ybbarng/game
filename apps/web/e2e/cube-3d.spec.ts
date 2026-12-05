@@ -58,7 +58,7 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
 }) => {
   await skipSplash(page);
   // 시연(DemoCube): 강 밖 시연(핑거 트릭 등)은 거울이 없고, 강 안은 기본 설정이라 판 셋이 뜬다
-  await page.goto("/cube/learn?lesson=333-white-cross");
+  await page.goto("/cube/learn/333-white-cross");
   await goToStep(page, "demo");
   await expect(
     page.locator(
@@ -66,7 +66,7 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
     ),
   ).toHaveAttribute("data-cube-mirror", "on", SCENE);
   // 곁 그림(220px 칸이던 작은 3×3)과 단계 큐브 모두
-  await page.goto("/cube/learn?lesson=222-from333-corners");
+  await page.goto("/cube/learn/222-from333-corners");
   const still = page.locator("[data-cube-still] [data-cube-canvas]");
   await expect(still).toHaveCount(2);
   for (const c of await still.all()) {
@@ -74,7 +74,7 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
     await expect(c).toHaveAttribute("data-cube-drawn", "", SCENE);
   }
   // 잡는 법 문제 그림(MiniCube) 넷도. 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
-  await page.goto("/cube/learn?lesson=333-tf-place");
+  await page.goto("/cube/learn/333-tf-place");
   await goStep(page, 4);
   const grips = page.locator("[data-quiz-picture] [data-cube-canvas]");
   await expect(grips).toHaveCount(4);
@@ -86,7 +86,7 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
 
 test("3D: 정지 큐브(StillCube)", async ({ page }) => {
   await skipSplash(page);
-  await page.goto("/cube/learn?lesson=333-white-cross");
+  await page.goto("/cube/learn/333-white-cross");
   await expect(
     page.locator("[data-cube-still] [data-cube-ready][data-cube-drawn]"),
   ).toHaveCount(1, SCENE);
@@ -206,7 +206,7 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
     (window as { __cubeTestHooks?: boolean }).__cubeTestHooks = true;
   });
   // 조각과 만나기의 「센터 블럭 세기」: 기본 설정(뒷면 보기 = 거울)이라 판 셋이 뜬다
-  await page.goto("/cube/learn?lesson=333-start");
+  await page.goto("/cube/learn/333-start");
   await goToStep(page, "find");
   // 첫 장을 GPU가 다 그린 뒤에 누른다(`data-cube-drawn`, cube-mini.spec `sceneDrawn`과 같은 까닭)
   const canvas = page.locator(

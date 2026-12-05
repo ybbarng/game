@@ -1,16 +1,20 @@
 import type { Metadata, Viewport } from "next";
 
 import { HeartsApp } from "@/hearts/components/HeartsApp";
+import { pageMeta } from "@/lib/page-meta";
 
 export const metadata: Metadata = {
-  title: { absolute: "하트 · Hearts" },
+  ...pageMeta({
+    title: "하트 · Hearts",
+    description: "윈도우 하트 규칙으로 컴퓨터나 친구와 하는 하트.",
+    path: "/hearts",
+  }),
   applicationName: "하트",
   appleWebApp: {
     capable: true,
     title: "하트",
     statusBarStyle: "black-translucent",
   },
-  description: "윈도우 하트 규칙으로 컴퓨터나 친구와 하는 하트.",
 };
 
 /** 안드로이드 위아래 막대 색. 하트 화면 가장자리 색(#3b0a0a)과 맞춘다 */

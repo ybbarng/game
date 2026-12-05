@@ -47,7 +47,7 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
 }) => {
   await no3d(page);
   // 5×5 축소법의 마지막 강(2026-12-02부터 「3×3 맞추기」)
-  await page.goto("/cube/learn?lesson=555-as-333");
+  await page.goto("/cube/learn/555-as-333");
   await goStep(page, (await page.locator(`${PAGES} li`).count()) - 1);
   const next = page.locator(
     '[data-course-next="555-reduction"] [data-next-course="big-666-777"]',
@@ -61,7 +61,7 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
   await goToStep(page, "try");
   await expect(page.locator('[data-cube-poster="7"]').first()).toBeVisible();
 
-  await page.goto("/cube/learn?lesson=big67-parity-666");
+  await page.goto("/cube/learn/big67-parity-666");
   await goToStep(page, "try");
   await expect(page.locator('[data-cube-poster="6"]').first()).toBeVisible();
 });
@@ -70,19 +70,19 @@ test(
   "6×6·7×7로 넓히기: 3D로 7×7 막대 넣기 시연과 6×6 해 보기가 그려진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await page.goto("/cube/learn?lesson=big67-centers");
+    await page.goto("/cube/learn/big67-centers");
     await goToStep(page, "demo");
     await expect(
       page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
     ).toBeVisible({ timeout: 30_000 });
     await shot(page, "big67-centers-demo", info.project.name);
-    await page.goto("/cube/learn?lesson=big67-edges");
+    await page.goto("/cube/learn/big67-edges");
     await goToStep(page, "try");
     await expect(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
     ).toBeVisible({ timeout: 30_000 });
     await shot(page, "big67-edges-try", info.project.name);
-    await page.goto("/cube/learn?lesson=big67-parity-666");
+    await page.goto("/cube/learn/big67-parity-666");
     await goToStep(page, "try");
     await expect(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
