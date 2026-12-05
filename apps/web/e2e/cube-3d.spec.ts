@@ -216,10 +216,16 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
   await expect(
     page.locator("[data-cube-still] [data-cube-posters]"),
   ).toHaveCount(0);
-  await expect(page.locator("[data-step-body]")).toContainText("거울에서");
+  await expect(page.locator("[data-step-body]")).toContainText("거울 판에서");
   // 뒤·왼쪽·아래 판의 가운데 칸 = 안 보이는 세 면의 센터 블럭
   const count = page.locator("[data-find-count]");
+  const viewport = page.viewportSize() as { width: number; height: number };
   for (const [i, panel] of ["-z", "-x", "-y"].entries()) {
+    // 판 칸의 화면 자리는 스크롤에 따라 바뀐다: 큐브를 화면 가운데로 옮긴 뒤에 잰다. 쪽 글이 길면(CI 리눅스 글꼴은 더
+    // 넓다) 아래 판이 첫 화면 밖으로 밀려 누르기가 빗나갔다(2026-12-05)
+    await canvas.evaluate((el) =>
+      el.scrollIntoView({ block: "center", inline: "center" }),
+    );
     const at = await canvas.evaluate(
       (el, p) =>
         (
@@ -236,6 +242,9 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
       panel,
     );
     expect(at).not.toBeNull();
+    // 누를 칸이 화면 안에 있다
+    expect(at?.y ?? -1).toBeGreaterThan(0);
+    expect(at?.y ?? viewport.height).toBeLessThan(viewport.height);
     await page.mouse.click(at?.x ?? 0, at?.y ?? 0);
     await expect(count).toHaveAttribute("data-find-count", `${i + 1}/6`);
   }
