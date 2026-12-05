@@ -207,7 +207,7 @@ export function tranRule(held: Ll): TranRule {
     opp,
     say: `옆 스티커가 ${wa(ENDS[ref])} 같은 색인 엣지 블럭이 ${SIDE_WORD[same]}에, 맞은편 색인 엣지 블럭이 ${SIDE_WORD[opp]}에 있어요.`,
     row: `기준과 같은 색인 엣지 블럭이 ${SIDE_WORD[same]}에, 맞은편 색인 엣지 블럭이 ${SIDE_WORD[opp]}에 있어요.`,
-    refSay: `기준 스티커는 ${copula(ENDS[ref])}.`,
+    refSay: `엣지 블럭 색을 견주는 기준 스티커는 ${copula(ENDS[ref])}.`,
   };
 }
 

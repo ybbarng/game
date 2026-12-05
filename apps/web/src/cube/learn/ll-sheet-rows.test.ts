@@ -65,7 +65,7 @@ describe("열람 표 줄 글", () => {
     // 기준 스티커 문장은 꼴 칸 머리(표를 내려도 위에 붙어 있는 칸)에: 줄의 「기준」을 한 줄만 봐도 읽게
     const front = b.forms?.find((f) => f.name === "앞 코너 블럭 둘이 바뀜");
     expect(front?.head).toBe(
-      "기준 스티커는 앞면 오른쪽 끝이에요. 윗면 뒤-왼쪽 스티커가 기준과 같은 색이고, 오른쪽 면 뒤쪽 끝이 맞은편 색이에요.",
+      "엣지 블럭 색을 견주는 기준 스티커는 앞면 오른쪽 끝이에요. 윗면 뒤-왼쪽 스티커가 기준과 같은 색이고, 오른쪽 면 뒤쪽 끝이 맞은편 색이에요.",
     );
     const skip = front?.rows.find((r) => r.id === "ll1-o33-skip");
     expect(skip?.look).toMatch(
@@ -78,7 +78,9 @@ describe("열람 표 줄 글", () => {
 
   it("ZBLL 묶음 표: 기준 스티커 이름은 머리에 한 번, 줄은 「기준과 같은 색인 엣지 블럭이 …」", () => {
     const [block] = blocksOf("zbll-t2");
-    expect(block?.heads).toEqual(["기준 스티커는 앞면 오른쪽 끝이에요."]);
+    expect(block?.heads).toEqual([
+      "엣지 블럭 색을 견주는 기준 스티커는 앞면 오른쪽 끝이에요.",
+    ]);
     for (const r of block?.rows ?? [])
       expect(r.look, r.id).toMatch(/^기준과 같은 색인 엣지 블럭이 /);
   });

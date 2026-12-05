@@ -55,7 +55,7 @@ export function ll1Shown(id: string): LlShown {
     look: unitText(look, mainUnit(look, id)),
     grip: `${hold} ${turn}`.trim(),
     // 열람 표 묶음 머리(docs/47 16-82): 줄 글의 「기준」이 어느 스티커인지
-    head: `기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}.`,
+    head: `엣지 블럭 색을 견주는 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}.`,
   };
   cache.set(id, out);
   return out;

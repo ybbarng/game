@@ -70,6 +70,8 @@ export interface StageSpec {
   demo?: StageDemo;
   /** 지도 단원 첫 단계 첫머리에 붙일 맥락(지금까지 한 것 → 이번에 할 것) */
   lead?: string;
+  /** 단계 이름에 든 낱말 풀이(지도 단원 첫 쪽의 차례 문장 바로 뒤, 바로 온 사람용, docs/47 16-82) */
+  terms?: string;
   /** 지도 단원에 더할 고르기 문제(자동 「다음 단계」 문제 뒤) */
   quizzes?: QuizSpec[];
 }
@@ -581,7 +583,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       source: "단원 규칙(zz-path.ts: nextEo·nextLine · nextBlock · nextZzLl)",
     },
     // 바로 온 사람이 단계 이름 「EO라인」·「블록」을 처음 보게 되어서(docs/47 16-82)
-    lead: `${ZZ_EOLINE_WORDS} ${ZZ_BLOCK_WORDS}`,
+    terms: `${ZZ_EOLINE_WORDS} ${ZZ_BLOCK_WORDS}`,
     quizzes: [
       {
         question: "EO라인을 만든 뒤 블록에서 돌리는 면은?",
@@ -705,7 +707,7 @@ export function mapLesson(course: Course, spec: StageSpec): Lesson {
     steps.push({
       kind: "demo",
       stageMap: true,
-      body: `${lead}섞인 큐브를 ${spec.stages.length}단계로 맞추는 모습을 볼게요. ${order} 차례예요. 한 단계가 끝날 때마다 멈춰요. 위쪽 단계 이름을 누르거나 「다음 단계」를 눌러 이어 보세요.`,
+      body: `${lead}섞인 큐브를 ${spec.stages.length}단계로 맞추는 모습을 볼게요. ${order} 차례예요. ${spec.terms ? `${spec.terms} ` : ""}한 단계가 끝날 때마다 멈춰요. 위쪽 단계 이름을 누르거나 「다음 단계」를 눌러 이어 보세요.`,
       setup: { alg: spec.demo.scramble },
       alg: spec.demo.moves.join(" "),
     });
