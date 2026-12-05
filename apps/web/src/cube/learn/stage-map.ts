@@ -451,7 +451,9 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "엣지 자리", lessons: ["333-2look-edges"], goal: "solved" },
     ],
     // 앞 강을 보았다고 하지 않는다(강은 아무 데서나 시작하고 검색으로 바로 오기도 한다, docs/47 16-83)
-    lead: "아래 두 층은 처음 맞추기 해법 그대로예요.",
+    lead: "아래 두 층은 3×3 처음 맞추기 해법 그대로 맞추고, 마지막 층을 공식 네 걸음으로 끝내요.",
+    terms:
+      "위 층 엣지 블럭의 노란 스티커가 모두 위를 보는 모양을 「노란 십자」, 윗면이 모두 노란 것을 「노란 면」이라고 해요.",
     demo: {
       scramble: BEGINNER_333_SCRAMBLE,
       moves: twoLookDemoMoves(BEGINNER_333_SCRAMBLE),
@@ -461,7 +463,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 이 해법은 마지막 층을 둘로 나눠, OLL은 윗면을 노랗게 맞추고 PLL은 마지막 층 조각의 자리를 맞춰요. 위 층 코너의 방향은 언제 맞출까요?",
+          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞춰요. 이 해법은 마지막 층을 둘로 나눠, OLL은 윗면을 노랗게 맞추고 PLL은 마지막 층 조각의 자리를 맞춰요. 위 층 코너의 방향은 언제 맞출까요?",
         choices: ["OLL에서, 자리보다 먼저", "PLL 뒤 맨 끝에"],
         answer: 0,
         why: "OLL로 위 층 조각의 방향을 먼저 다 맞추고(노란 십자 → 노란 면), PLL로 자리를 맞춰요(코너 → 엣지).",
@@ -529,7 +531,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "2단계 OLL·PLL 해법에서는 OLL을 두 번에 나눠 맞췄어요. 먼저 맞추는 것은?",
+          "2단계 OLL·PLL 해법에서는 OLL을 두 번에 나눠 맞춰요. 먼저 맞추는 것은?",
         choices: ["엣지 방향(노란 십자)", "코너 방향"],
         answer: 0,
         why: "OLL을 두 번에 나눌 때는 노란 십자를 먼저 만들고, 그다음 위 층 코너의 노란색을 위로 돌려요. PLL도 코너 자리 → 엣지 자리 두 번으로 나눠요.",

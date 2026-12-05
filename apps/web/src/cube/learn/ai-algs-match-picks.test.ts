@@ -184,7 +184,10 @@ describe("루 해법 CMLL = 루 CMLL 강의 공식", () => {
     .join(" ");
 
   it("코너 방향은 강이 말하는 2단계 코너 단계 공식 일곱", () => {
-    expect(cmllText).toContain("CFOP 2단계 OLL의 코너 단계(수네 등 7개)");
+    // 강의 이름을 대고 쓴다(「2단계」만 쓰면 「둘째 단계」로 읽힌다, docs/47 16-83)
+    expect(cmllText).toContain(
+      "2단계 OLL·PLL 강의의 노란 면 걸음(수네 등 7개)",
+    );
     expect(new Set(OCLL)).toEqual(
       new Set(
         TWO_LOOK_OLL.filter((c) => c.group === "corners").map((c) => c.algs[0]),

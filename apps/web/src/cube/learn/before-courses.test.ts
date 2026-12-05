@@ -74,7 +74,11 @@ describe("강 하나가 먼저 볼 강(1LLL·ZBLL 묶음 강, docs/47 16-81)", (
     expect(lessonIds("222-first-layer-up")).toEqual(["222-intro"]);
     expect(lessonIds("222-beginner-map")).toEqual(["222-intro"]);
     expect(lessonIds("222-beginner-finale")).toEqual(["222-intro"]);
-    expect(lessonIds("222-ortega")).toEqual(["222-intro", "222-top-face"]);
+    expect(lessonIds("222-ortega")).toEqual([
+      "222-intro",
+      "222-top-face",
+      "222-top-layer",
+    ]);
   });
 
   test("먼저 볼 강으로 적은 id는 모두 있는 강이다", () => {
