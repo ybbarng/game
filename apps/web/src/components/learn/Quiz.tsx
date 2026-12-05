@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 
 export interface QuizItem {
@@ -42,7 +43,7 @@ export function Quiz({
     if (next.every((p, k) => p === items[k]?.answer)) onPass();
   };
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-amber-300/20 bg-amber-950/20 p-4">
+    <div className="flex flex-col gap-3 break-keep rounded-2xl border border-amber-300/20 bg-amber-950/20 p-4">
       <div className="font-semibold text-amber-200 text-xs tracking-wide">
         ✎ 확인해 보기
       </div>
@@ -51,7 +52,7 @@ export function Quiz({
         return (
           <div key={item.q} className="flex flex-col gap-1.5">
             <p className="font-semibold text-sm">
-              {i + 1}. {item.q}
+              {i + 1}. <KeepJosa text={item.q} />
             </p>
             <div className="flex flex-col gap-1">
               {item.options.map((o, k) => (
@@ -68,7 +69,7 @@ export function Quiz({
                       : "border-white/15 bg-white/5 hover:bg-white/10",
                   )}
                 >
-                  {o}
+                  <KeepJosa text={o} />
                 </button>
               ))}
             </div>
@@ -80,7 +81,7 @@ export function Quiz({
                 )}
               >
                 {chosen === item.answer ? feedback.right : feedback.wrong}{" "}
-                {chosen === item.answer ? item.why : ""}
+                {chosen === item.answer ? <KeepJosa text={item.why} /> : ""}
               </p>
             )}
           </div>

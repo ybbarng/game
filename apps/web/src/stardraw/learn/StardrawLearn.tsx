@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { REPO_URL } from "@/components/brand/MadeWith";
+import { KeepJosa } from "@/components/KeepJosa";
 import {
   Quiz,
   type QuizFeedback,
@@ -795,7 +796,9 @@ export function StardrawLearn() {
                 </span>
                 <span>
                   <span className="font-semibold">{l.title}</span>
-                  <span className="block text-white/55 text-xs">{l.hook}</span>
+                  <span className="block text-white/55 text-xs">
+                    <KeepJosa text={l.hook} />
+                  </span>
                 </span>
               </a>
             ))}
@@ -855,7 +858,7 @@ export function StardrawLearn() {
                     <span aria-hidden className="text-amber-200">
                       ●
                     </span>
-                    {p}
+                    <KeepJosa text={p} />
                   </li>
                 ))}
               </ul>
@@ -878,7 +881,9 @@ export function StardrawLearn() {
             {LIMITS.map((x) => (
               <li key={x.title} className="flex flex-col gap-0.5">
                 <span className="font-semibold text-sm">{x.title}</span>
-                <span className="text-sm text-white/75">{x.body}</span>
+                <span className="text-sm text-white/75">
+                  <KeepJosa text={x.body} />
+                </span>
               </li>
             ))}
           </ul>

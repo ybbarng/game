@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { MadeWith } from "@/components/brand/MadeWith";
-import { SuitText } from "@/components/SuitText";
+import { KeepJosa, keepJosaTree } from "@/components/KeepJosa";
 import {
   ChatRoutingDemo,
   CommitRevealDemo,
@@ -13,6 +13,7 @@ import {
   ShuffleProofDemo,
   ViewFilterDemo,
 } from "@/components/security/demos";
+import { RichText } from "@/components/tutorial/RichText";
 import { cn } from "@/lib/cn";
 
 import { Quiz, type QuizFeedback, type QuizItem } from "./Quiz";
@@ -40,7 +41,11 @@ export interface Lesson {
 }
 
 function P({ children }: { children: ReactNode }) {
-  return <p className="text-sm leading-relaxed text-white/85">{children}</p>;
+  return (
+    <p className="text-sm leading-relaxed text-white/85">
+      {keepJosaTree(children)}
+    </p>
+  );
 }
 
 export const LESSONS: Lesson[] = [
@@ -913,7 +918,8 @@ export function LearnPage() {
     });
   return (
     <main className="min-h-dvh bg-slate-950 px-4 py-8 text-slate-100">
-      <article className="mx-auto flex max-w-3xl flex-col gap-10">
+      {/* 낱말 중간에서 줄이 바뀌지 않게(고정 규칙 3절, 별 따기 배우기와 같다) */}
+      <article className="mx-auto flex max-w-3xl flex-col gap-10 break-keep wrap-anywhere">
         <header className="flex flex-col gap-3">
           <div className="flex items-center justify-between text-sm">
             <a href="/" className="underline opacity-70">
@@ -979,7 +985,7 @@ export function LearnPage() {
                 <span>
                   <span className="font-semibold">{l.title}</span>
                   <span className="block text-white/55 text-xs">
-                    <SuitText text={l.hook} />
+                    <RichText text={l.hook} />
                   </span>
                 </span>
               </a>
@@ -1010,7 +1016,7 @@ export function LearnPage() {
                   <span aria-hidden className="text-amber-300">
                     ●
                   </span>
-                  {p}
+                  <KeepJosa text={p} />
                 </li>
               ))}
             </ul>
@@ -1052,7 +1058,7 @@ export function LearnPage() {
               )}
             </div>
             <p className="text-sm text-white/55">
-              <SuitText text={l.hook} />
+              <RichText text={l.hook} />
             </p>
             {l.body}
             {l.demo}
@@ -1062,7 +1068,7 @@ export function LearnPage() {
                   <span aria-hidden className="text-sky-300">
                     ●
                   </span>
-                  {p}
+                  <KeepJosa text={p} />
                 </li>
               ))}
             </ul>
