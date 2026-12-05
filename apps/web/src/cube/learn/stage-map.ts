@@ -46,6 +46,7 @@ import type {
 } from "./types";
 import { solveYau, type YauStageId } from "./yau-solve";
 import { solveZzByRules } from "./zz-path";
+import { ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
 
 /** ZZ 지도 시연: 단원 규칙으로 푼 수를 EO라인 / 블록 / 마지막 층으로 나눈다(docs/47 16-17) */
 function zzDemoMoves(scramble: string): string[] {
@@ -579,6 +580,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       moves: zzDemoMoves(CFOP_SCRAMBLE),
       source: "단원 규칙(zz-path.ts: nextEo·nextLine · nextBlock · nextZzLl)",
     },
+    // 바로 온 사람이 단계 이름 「EO라인」·「블록」을 처음 보게 되어서(docs/47 16-82)
+    lead: `${ZZ_EOLINE_WORDS} ${ZZ_BLOCK_WORDS}`,
     quizzes: [
       {
         question: "EO라인을 만든 뒤 블록에서 돌리는 면은?",

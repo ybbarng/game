@@ -26,6 +26,7 @@ import type { AlgChunk, LessonStep, SheetName } from "./types";
 import { refName } from "./zbll-known";
 import { ZBLL_PICKS, type ZbllPick } from "./zbll-picks";
 import { FRONT_ENDS, topRowColors, tranRule } from "./zbll-recog";
+import { SIDE_STICKER_WORDS } from "./zz-words";
 
 const MASK = "pll" as const;
 const GOAL = "ll" as const;
@@ -278,7 +279,9 @@ function spotStep(g: ZbllGroup, quizId: string): LessonStep {
   const quiz = zbllCase(quizId);
   return {
     kind: "quiz",
-    body: `COLL 강 「${g.coll.name}」처럼 쥐면 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커인 ${topic(end)} 기준 스티커예요. 위 층 엣지 블럭 넷 가운데 옆 스티커가 기준과 같은 색인 것, 맞은편 색인 것이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 ${n}가지가 갈려요. 아래 큐브를 보고 골라 보세요.`,
+    // 「옆 스티커」·「맞은편 색」은 「ZBLL 소개」에서 풀어, 바로 온 사람을 위해 여기서 다시 푼다(시연 글이 쓴다, docs/47 16-82).
+    // 「아래 큐브를 보고 골라 보세요」는 문제 물음과 겹쳐 뺐다(16-74와 같은 까닭)
+    body: `COLL 강 「${g.coll.name}」처럼 쥐면 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커인 ${topic(end)} 기준 스티커예요. ${SIDE_STICKER_WORDS} 위 층 엣지 블럭 넷 가운데 옆 스티커가 기준과 같은 색인 것, 맞은편 색인 것이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지로 ${n}가지가 갈려요. 맞은편 색은 맞춘 큐브에서 그 면과 마주 보는 면의 색이에요.`,
     table: {
       head: ["경우", "같은 색 엣지 블럭", "맞은편 색 엣지 블럭"],
       rows: g.caseIds.map((id) => {
@@ -298,6 +301,18 @@ function spotStep(g: ZbllGroup, quizId: string): LessonStep {
   };
 }
 
+/** ZBLL(1LLL 강 `ZBLL_WORDS`와 같은 문장) */
+const ZBLL_DEF =
+  "ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로 끝내는 모음이에요.";
+
+/** ZBLL과 이 묶음의 COLL */
+const zbllWords = (coll: string) =>
+  `${ZBLL_DEF} 이 묶음은 COLL 「${coll}」 공식으로 코너 블럭 넷의 방향과 자리를 맞춘 뒤 엣지 자리 공식을 한 번 더 쳐야 하는 경우예요. 두 번 칠 것을 표의 공식 하나로 끝내요.`;
+
+/** 표의 경우 이름 「엣지 꼴」(`coll`은 「COLL 「T 모양 2」」·「그 묶음의 COLL」) */
+const edgeFormWords = (coll: string) =>
+  `표의 경우 이름은 「엣지 꼴」로 붙여요. 엣지 꼴은 ${coll} 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 블럭 자리의 꼴이에요. 엣지 맞음·H퍼뮤·Z퍼뮤·Ua퍼뮤·Ub퍼뮤가 있고, 괄호 안은 Ua퍼뮤·Ub퍼뮤면 제자리에 남는 엣지 블럭이 있는 쪽, Z퍼뮤면 앞 엣지 블럭과 맞바뀌는 엣지 블럭이 있는 쪽이에요.`;
+
 /** 묶음 강의 차례(배우는 차례) */
 const ZBLL_GROUP_ORDER = groups.map((g) => g.key);
 
@@ -309,11 +324,11 @@ function groupSteps(key: string): LessonStep[] {
   const n = g.caseIds.length;
   const first = g.caseIds[0] as string;
   const shape = collShape(g.coll.lesson).name;
-  const lead = !prev
-    ? `「ZBLL 소개」에서 묶음 짜임을 봤어요. 이제 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. 번호는 COLL 강 번호 그대로이고, ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 먼저 익혀요.`
-    : prev.coll.lesson !== g.coll.lesson
-      ? `${collShape(prev.coll.lesson).name} 묶음을 모두 익혔어요. 이제 ${shape}의 첫 묶음 ${g.coll.name}의 ${n}가지를 익혀요. ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 ${shape} 가운데 먼저 익혀요.`
-      : `${prev.coll.name} 묶음을 익혔어요. 이제 ${g.coll.name} 묶음 ${n}가지를 익혀요.`;
+  // 앞 강을 마쳤다고 하지 않는다(강은 아무 데서나 시작하고 검색으로 바로 오기도 한다, docs/47 16-82)
+  const lead =
+    !prev || prev.coll.lesson !== g.coll.lesson
+      ? `${shape}의 첫 묶음인 ${g.coll.name}의 ${n}가지를 익혀요. ${topic(g.coll.name)} ${PLACE_WORD[g.place]} 묶음이라 ${shape} 가운데 먼저 익혀요.`
+      : `${g.coll.name} 묶음의 ${n}가지를 익혀요.`;
   // H 모양 1·2: 반 바퀴 돌려 쥐어도 같은 모양이라 12가지 가운데 넷이 다른 엣지 꼴과 같은 경우다(zbll-recog.test 다른 방향 쥐기)
   const eight =
     n === 8
@@ -331,7 +346,9 @@ function groupSteps(key: string): LessonStep[] {
   return [
     {
       kind: "quiz",
-      body: `${lead}${eight} 모두 COLL 강 「${g.coll.name}」처럼 쥐어요. ${collShape(g.coll.lesson).hold} 이름은 COLL 「${g.coll.name}」 공식을 쳐서 코너 블럭을 다 맞춘 뒤 남았을 엣지 꼴이에요. COLL 공식과 엣지 자리 공식 두 번 칠 것을 표의 공식 하나로 끝내요.`,
+      // 문단마다 한 가지(무엇을 익히나 / ZBLL·COLL / 쥐는 법 / 표 이름 엣지 꼴). 「ZBLL 소개」를 건너뛰고 바로 온 사람도
+      // 읽게 그 강에서 푸는 낱말을 짧게 다시 푼다(docs/47 16-82)
+      body: `${lead}${eight}\n${zbllWords(g.coll.name)}\n모두 COLL 강 「${g.coll.name}」처럼 쥐어요. ${collShape(g.coll.lesson).hold}\n${edgeFormWords(`COLL 「${g.coll.name}」`)}`,
       setup: { alg: zbllHeldSetup(first) },
       mask: MASK,
       sheet: `ll-${key}` as SheetName,
@@ -360,7 +377,7 @@ const T2_COMBO = "zbll-t2-ua-f";
 const INTRO_STEPS: LessonStep[] = [
   {
     kind: "look",
-    body: "두 블록으로 아래 두 층을 채웠어요. EO라인에서 엣지 방향을 다 맞춰 두었으니 위 층은 노란 십자가 늘 있어요. COLL 강에서는 여기서 COLL 공식으로 코너 블럭을 맞추고 엣지 자리 공식(EPLL) 하나를 더 쳤어요. ZBLL은 이 두 공식을 공식 하나로 줄여 마지막 층을 한 번에 끝내요(ZB는 이 방법을 만든 두 사람 이름의 첫 글자, LL은 마지막 층이라는 영어 Last Layer예요). 대신 경우가 472가지로 많아요. 그래서 경우를 묶음으로 나눠 하나씩 익혀요.",
+    body: "아래 두 층을 다 채웠어요. ZZ에서는 처음에 엣지 방향을 다 맞춰 두었으니 위 층은 노란 십자가 늘 있어요. COLL 강에서는 여기서 COLL 공식으로 코너 블럭 넷의 방향과 자리를 한 번에 맞추고 엣지 자리 공식(EPLL) 하나를 더 쳤어요. ZBLL은 이 두 공식을 공식 하나로 줄여 마지막 층을 한 번에 끝내요(ZB는 이 방법을 만든 두 사람 이름의 첫 글자, LL은 마지막 층이라는 영어 Last Layer예요). 대신 경우가 472가지로 많아요. 그래서 경우를 묶음으로 나눠 하나씩 익혀요.",
     setup: { alg: zbllHeldSetup(T2_COMBO) },
     mask: MASK,
   },
@@ -474,14 +491,15 @@ function recogSteps(): LessonStep[] {
   return [
     {
       kind: "look",
-      body: "40묶음 472가지를 모두 익혔어요. 실제로 풀 때는 어느 묶음인지 모른 채 마지막 층을 만나요. 알아보기는 두 걸음이에요. ① 윗면과 옆면의 노란 스티커로 COLL 모양과 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려 놓아요. COLL 강에서 코너 블럭을 알아보던 그대로예요. ② 기준 스티커로 엣지 꼴을 알아보고, 정한 윗면 돌리기와 공식을 쳐요. 표는 40묶음을 모두 모은 것이에요. 헷갈리면 표에서 묶음을 찾아보세요.",
+      // 앞 강을 마쳤다고 하지 않는다(docs/47 16-82)
+      body: `${ZBLL_DEF} 실제로 풀 때는 40묶음 472가지 가운데 어느 묶음인지 모른 채 마지막 층을 만나요.\n${edgeFormWords("그 묶음의 COLL")}\n알아보기는 두 걸음이에요. ① 윗면과 옆면의 노란 스티커로 COLL 모양과 묶음을 알아보고, 코너 블럭이 그 묶음의 표 그림과 같은 모양이 될 때까지 윗면을 돌려 놓아요. COLL 강에서 코너 블럭을 알아보던 그대로예요. ② 기준 스티커로 엣지 꼴을 알아보고, 정한 윗면 돌리기와 공식을 쳐요.\n표는 40묶음을 모두 모은 것이에요. 헷갈리면 표에서 묶음을 찾아보세요.`,
       setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
       mask: MASK,
       sheet: "ll-zbll-all",
     },
     {
       kind: "look",
-      body: "기준 스티커로 알아보는 법(Tran 꼴)은 찾는 엣지 블럭이 뒤나 왼쪽에 있으면 큐브를 기울여 봐야 해요. 익숙해지면 BH 꼴로 더 빠르게 알아볼 수 있어요. BH는 이 방법을 만든 두 사람(Baum·Harris) 이름의 첫 글자예요. BH 꼴은 늘 앞면·오른쪽 면 윗줄만 봐요. 앞면 가운데 스티커(위-앞 엣지 블럭의 옆 스티커)와 오른쪽 면 가운데 스티커(위-오른쪽 엣지 블럭의 옆 스티커)가 같은 줄의 노랗지 않은 끝 스티커와 같은 색인지, 맞은편 색인지, 둘 다 아닌지를 봐요. 같은 색·맞은편 색·둘 다 아님만으로 12가지가 모두 갈리는 묶음은 40묶음 가운데 25묶음이고, 나머지 15묶음은 두 스티커가 어느 옆면의 색인지까지 따져야 해요. 이렇게 갈래를 묶음마다 따로 익혀야 해서, 이 강의는 기준 스티커로 가르치고 BH 꼴은 빠르게 하는 법으로만 소개해요.",
+      body: "기준 스티커로 알아보는 법(Tran 꼴)은 찾는 엣지 블럭이 뒤나 왼쪽에 있으면 큐브를 기울여 봐야 해요. 익숙해지면 BH 꼴로 더 빠르게 알아볼 수 있어요. BH는 이 방법을 만든 두 사람(Baum·Harris) 이름의 첫 글자예요. BH 꼴은 늘 앞면·오른쪽 면 윗줄만 봐요. 앞면 가운데 스티커(위-앞 엣지 블럭의 스티커)와 오른쪽 면 가운데 스티커(위-오른쪽 엣지 블럭의 스티커)가 같은 줄의 노랗지 않은 끝 스티커와 같은 색인지, 맞은편 색인지, 둘 다 아닌지를 봐요. 같은 색·맞은편 색·둘 다 아님만으로 12가지가 모두 갈리는 묶음은 40묶음 가운데 25묶음이고, 나머지 15묶음은 두 스티커가 어느 옆면의 색인지까지 따져야 해요. 이렇게 갈래를 묶음마다 따로 익혀야 해서, 이 강의는 기준 스티커로 가르치고 BH 꼴은 빠르게 하는 법으로만 소개해요.",
       setup: { alg: zbllHeldSetup(BH_EXAMPLE) },
       mask: MASK,
     },

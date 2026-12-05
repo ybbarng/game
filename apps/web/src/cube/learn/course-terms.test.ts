@@ -122,7 +122,7 @@ const BLOCK_TERMS: OrderedTerm[] = [
   {
     term: "EO라인",
     use: /EO라인/,
-    define: /EO라인\(엣지 방향 맞추기/,
+    define: /EO라인\(엣지 방향 맞추기|EO라인은 엣지|단계를 EO라인이라고/,
   },
 ];
 
@@ -136,6 +136,7 @@ const ZBLL_TERMS: OrderedTerm[] = [
       /ZBLL\(마지막 층을 공식 하나로\)|ZBLL은 이 두 공식을 공식 하나로|ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로/,
   },
   { term: "엣지 꼴", use: /엣지 꼴/, define: /「엣지 꼴」로 붙여요/ },
+  { term: "옆 스티커", use: /옆 스티커/, define: /「옆 스티커」라고/ },
   {
     // ZZ 엣지 방향 강에서 먼저 「견주는 기준이 되는 스티커」로 알리고, ZBLL 소개에서 그 강의 기준을 다시 정한다.
     // CFOP 「1LLL 소개」도 먼저 정한다
@@ -601,6 +602,7 @@ const DEEP_COURSES = [
   "big-666-777",
   "333-2look",
   "cfop",
+  "zz",
 ];
 
 describe("깊은 주소로 바로 온 강: 먼저 배울 강의만 마치고 이 강만 읽어도 용어 뜻을 안다", () => {

@@ -24,6 +24,7 @@ import { YAU_444 } from "./lessons-yau";
 import { PETRUS, ZZ } from "./lessons-zz";
 import { STAGE_SPECS, withStages } from "./stage-map";
 import type { Course, Lesson } from "./types";
+import { ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
 
 /**
  * 먼저 배우면 좋은 과정(목록에 보이기만 하고 잠그지 않는다). 과정 끝 「다음에 할 것」은 이 표의 거꾸로다.
@@ -269,6 +270,7 @@ export const METHOD_COURSES: Course[] = [
     rule: "zz-random",
     stages: ["EO라인", "블록", "노란 면", "코너 자리", "엣지 자리"],
     hold: "큐브는 흰 면이 아래, 초록 면이 앞이게 쥐어 두었으니, 돌려 쥐지 않고 그대로 EO라인부터 만들어요.",
+    terms: `${ZZ_EOLINE_WORDS} ${ZZ_BLOCK_WORDS}`,
   }),
   // 해법 지도 페트루스 걸음 차례 그대로(docs/47 16-47). 마지막 층 세 걸음은 2단계 OLL·PLL 강의의 강이 가르친다
   withFinale(PETRUS, {
