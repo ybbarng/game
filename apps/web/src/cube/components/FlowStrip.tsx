@@ -207,8 +207,8 @@ function Chip({
       </span>
     );
   const rgb = colors[item.color] ?? 0;
-  // 엔진의 turns는 + 쪽(R·U·F)에서 본 방향이라 L·D·B는 거꾸로다. 표기 글의 ′로 본다
-  const prime = item.text.endsWith("′");
+  // 엔진의 turns는 + 쪽(R·U·F)에서 본 방향이라 L·D·B는 거꾸로다. 표기 글의 '로 본다
+  const prime = item.text.endsWith("'");
   const tone = keyTone(rgb, prime);
   const bar = hexColor(rgb);
   const style: CSSProperties = {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COURSES } from "./learn";
-import { HOW_TO, howText, touchText } from "./touch-text";
+import { HOW_TO, howText, PRIME_SWITCH, touchText } from "./touch-text";
 
 describe("touchText", () => {
   it("키보드가 있으면 그대로 둔다", () => {
@@ -55,6 +55,19 @@ describe("기기마다 다른 돌리는 법(쪽 자료 how, 2026-12-05)", () => 
     const sayings = [HOW_TO.turn.touch, HOW_TO.turn.pointer, HOW_TO.keys.touch];
     for (const t of sayings) expect(t).toMatch(/반대/);
     expect(sayings.filter((t) => !t.includes("다시 끌 때까지"))).toEqual([]);
+  });
+
+  it("반대 스위치 이름과 돌리는 법 글은 강 글과 같은 작은따옴표 '를 쓴다(′와 섞지 않는다)", () => {
+    // 2026-12-05 2×2 처음 보는 독자 검토: 「′ 반대」의 ′와 강 글의 '가 다른 기호로 보였다
+    expect(PRIME_SWITCH).toBe("' 반대");
+    expect(HOW_TO.keys.touch).toContain("「' 반대」를 켜고");
+    const texts = [
+      ...Object.values(HOW_TO).flatMap((h) => Object.values(h)),
+      ...COURSES.flatMap((c) => c.lessons).flatMap((l) =>
+        l.steps.flatMap((s) => [s.body, s.alg ?? ""]),
+      ),
+    ];
+    expect(texts.filter((t) => t.includes("′"))).toEqual([]);
   });
 
   it("표기를 배우기 전 쪽(turn)의 문장에는 면 글자 표기가 없다", () => {

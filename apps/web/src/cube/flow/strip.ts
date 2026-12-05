@@ -1,5 +1,5 @@
 // 수 흐름 띠(docs/51 1-1). 내가 둔 수를 리듬게임 콤보처럼 하나씩 띄워 흘려보낸다. 화면을 모르는 순수 함수다.
-// - 같은 층을 이어 돌리면 합친다(U U → U2, U U U → U′, U U′ → 지움). 되돌리기도 반대 수라 앞 수를 지운다.
+// - 같은 층을 이어 돌리면 합친다(U U → U2, U U U → U', U U' → 지움). 되돌리기도 반대 수라 앞 수를 지운다.
 // - 큐브 전체 돌리기(x·y·z)는 회색으로 작게 두고 수로 세지 않는다(빠르기에도 넣지 않는다).
 // - 지나간 수는 `FLOW_KEEP`개만 남긴다.
 // - 흐름 콤보(docs/51 2-1)는 `combo.ts`의 규칙을 그대로 쓴다(이어 치기·되돌리는 수·진행 없음).
@@ -17,7 +17,7 @@ export interface FlowItem {
   /** 합칠 때마다 1씩 오른다(떴다 작아지는 움직임을 다시 일으킨다) */
   readonly rev: number;
   readonly move: CubeMove;
-  /** 보일 글(WCA 표기, 프라임은 ′) */
+  /** 보일 글(WCA 표기, 반대 방향은 작은따옴표 ') */
   readonly text: string;
   /** 칠할 색: 수를 둔 때 그 면에 있던 색(면 번호, 키 그림과 같은 기준). 큐브 전체 돌리기는 null */
   readonly color: number | null;
@@ -52,9 +52,12 @@ export const EMPTY_FLOW: FlowStrip = {
 const sameLayers = (a: CubeMove, b: CubeMove) =>
   a.axis === b.axis && a.from === b.from && a.to === b.to;
 
-/** 보일 글: 프라임은 ′ */
+/**
+ * 보일 글: 강 글·공식 줄·단추와 같은 작은따옴표 '(WCA 표기). 띠만 ′로 적어 강 글의 '와 다른 기호로 보였다
+ * (2026-12-05 2×2 처음 보는 독자 검토)
+ */
 export function flowText(n: number, m: CubeMove): string {
-  return formatMove(n, m).replace(/'/g, "′");
+  return formatMove(n, m);
 }
 
 /**
