@@ -732,3 +732,28 @@ test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 �
   const stage = page.locator("[data-act='play'] [data-stage-box]");
   await expect(stage).toHaveCSS("padding-left", "16px");
 });
+
+test("실물 큐브로 따라 하기: 해 보기 쪽에 접어 둔 「내 큐브로 같은 상황 만들기」, 표기를 배우기 전 강은 말로", async ({
+  page,
+}) => {
+  // 2026-12-05 처음 온 사람 점검: 시연·해 보기의 상황을 실물 큐브로 만들 길이 없었다
+  await page.goto("/cube/learn/333-piece-moves");
+  await goToStep(page, "try");
+  const real = page.locator("[data-real-setup]");
+  await expect(real).toHaveAttribute("data-real-setup", "words");
+  // 처음에는 접혀 있다
+  await expect(real.locator("[data-real-setup-moves]")).toBeHidden();
+  await real.locator("summary").click();
+  await expect(real.locator("[data-real-setup-moves]")).toHaveText(
+    "앞면 윗줄이 왼쪽으로 가게 윗면을 한 번 돌려요.",
+  );
+  // 표기를 배운 뒤(3강)는 공식으로
+  await page.goto("/cube/learn/333-notation");
+  await goToStep(page, "try");
+  await expect(real).toHaveAttribute("data-real-setup", "moves");
+  await real.locator("summary").click();
+  await expect(real.locator("[data-real-setup-moves]")).toHaveText("R");
+  // 보기만 하는 쪽(문제)에는 없다
+  await goToStep(page, "quiz");
+  await expect(real).toHaveCount(0);
+});
