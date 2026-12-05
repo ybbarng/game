@@ -724,16 +724,14 @@ test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 �
   // 이동 경로 링크는 보이는 줄 높이는 그대로, 위아래 안쪽 여백으로 누르는 자리만 넓힌다
   for (const h of await tall("[data-lesson-crumbs] a"))
     expect(h).toBeGreaterThanOrEqual(44);
-  // 큐브 그림 양옆 16px는 화면을 넘길 수 있는 자리(큐브가 받는 밀기 밖)
-  const stage = page.locator("[data-stage-box]").first();
-  const pad = await stage.evaluate((el) =>
-    Number.parseFloat(getComputedStyle(el).paddingLeft),
-  );
-  expect(pad).toBe(16);
   // 마지막 쪽은 끝내기·다음 강 단추가 여럿이라 붙이지 않는다
   await goStep(page, 23);
   await expect(page.locator("[data-lesson-nav]")).not.toHaveCSS(
     "position",
     "sticky",
   );
+  // 큐브 양옆 16px는 화면을 넘길 수 있는 자리(큐브가 받는 밀기 밖). 돌리는 큐브(놀이판)로 본다
+  await page.goto("/cube/learn?lesson=333-piece-moves");
+  const stage = page.locator("[data-act='play'] [data-stage-box]");
+  await expect(stage).toHaveCSS("padding-left", "16px");
 });
