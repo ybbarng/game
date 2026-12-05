@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
 
+import { pageMeta } from "@/lib/page-meta";
 import { MinhwatuApp } from "@/minhwatu/components/MinhwatuApp";
 
 export const metadata: Metadata = {
-  title: { absolute: "민화투 · Minhwatu" },
+  ...pageMeta({
+    title: "민화투 · Minhwatu",
+    description:
+      "컴퓨터(입문·중수·고수)와 치는 웹 민화투. 같은 달 짝 맞추기, 초약·풍약·비약·홍단·청단, 친구와 온라인 대전, PC와 휴대폰 모두.",
+    path: "/minhwatu",
+  }),
   applicationName: "민화투",
   appleWebApp: {
     capable: true,
     title: "민화투",
     statusBarStyle: "black-translucent",
   },
-  description:
-    "컴퓨터(입문·중수·고수)와 치는 웹 민화투. 같은 달 짝 맞추기, 초약·풍약·비약·홍단·청단, 친구와 온라인 대전, PC와 휴대폰 모두.",
   keywords: ["민화투", "Minhwatu", "화투", "풍약", "홍단", "카드게임"],
 };
 

@@ -2,10 +2,14 @@ import type { Metadata, Viewport } from "next";
 
 import { BRAND } from "@/components/brand/brand";
 import { MightyApp } from "@/components/MightyApp";
+import { pageMeta } from "@/lib/page-meta";
 
 export const metadata: Metadata = {
-  title: { absolute: `${BRAND.name} · ${BRAND.englishName}` },
-  description: BRAND.description,
+  ...pageMeta({
+    title: `${BRAND.name} · ${BRAND.englishName}`,
+    description: BRAND.description,
+    path: "/mighty",
+  }),
   applicationName: BRAND.name,
   keywords: [
     "마이티",
@@ -19,10 +23,6 @@ export const metadata: Metadata = {
     capable: true,
     title: BRAND.name,
     statusBarStyle: "black-translucent",
-  },
-  openGraph: {
-    title: `${BRAND.name} · ${BRAND.englishName}`,
-    description: BRAND.description,
   },
 };
 
