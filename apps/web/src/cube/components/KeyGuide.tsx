@@ -198,8 +198,9 @@ export function KeyGuide({
         {label && (
           <span
             data-key-label
-            // 수는 크게, 낱말(깊이 2·왼손 층 +)은 칸에 들어가게 작게
-            className={`text-center font-semibold ${/[가-힣\s]/.test(label) ? "px-0.5 text-[10px] leading-tight" : "text-sm"} ${labelTone(paint)}`}
+            // 수는 크게, 낱말(깊이 2·왼손 층 +)은 칸에 들어가게 작게. 휴대폰 폭의 좁은 칸(Esc 「처음으로」)에서 낱말이 칸보다
+            // 길면 잘리지 않고 줄을 바꾼다(2026-12-05 처음 온 사람 점검, 3절 낱말 단위 줄바꿈)
+            className={`max-w-full text-center font-semibold ${/[가-힣\s]/.test(label) ? "break-keep px-0.5 text-[10px] leading-tight wrap-anywhere" : "text-sm"} ${labelTone(paint)}`}
           >
             {label}
           </span>

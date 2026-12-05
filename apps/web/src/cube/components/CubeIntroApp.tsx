@@ -777,6 +777,7 @@ const BACK_FACES = [5, 4, 3] as const;
 
 function ViewStep({ onDone }: { onDone: () => void }) {
   const settings = useCubeSettings();
+  const noKeyboard = useNoKeyboard();
   const start = useMemo(() => solvedCube(3), []);
   const back = settings.backView;
   // 뒷면 보기를 끈 사람은 뒤 면 찾기를 건너뛴다
@@ -786,8 +787,18 @@ function ViewStep({ onDone }: { onDone: () => void }) {
   const ask = BACK_FACES.find((f) => !seen.includes(f));
   return (
     <>
+      {/* 휴대폰과 컴퓨터를 나눠 쓴다: 직접 돌리는 큐브는 휴대폰에서 밀면 층이 돌고, 마우스로 끌면 보는 각도만 바뀐다
+          (view/cube-view.ts onPointerDown). 예전엔 「끌면 보는 각만」과 「휴대폰은 밀면 층이」가 한 목록에 섞여
+          어긋나 보였다(2026-12-05 처음 온 사람 점검) */}
       <ul className="flex list-disc flex-col gap-1 break-keep pl-5 text-sm text-white/80">
-        <li>큐브를 끌면 보는 각만 바뀌어요(큐브는 돌지 않아요).</li>
+        <li>
+          그림으로만 보는 큐브는 끌면 보는 각도만 바뀌고 큐브는 돌지 않아요.
+        </li>
+        <li data-intro-view-device={noKeyboard ? "touch" : "pointer"}>
+          {noKeyboard
+            ? "직접 돌리는 큐브는 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요."
+            : "직접 돌리는 큐브도 마우스로 끌면 보는 각도만 바뀌어요. 돌리기는 키나 큐브 아래 단추로 해요."}
+        </li>
         {back === "mirror" ? (
           <li data-intro-mirror>
             큐브 둘레의 작은 판 셋은 거울이에요. 안 보이는 뒤(오른쪽
@@ -795,9 +806,6 @@ function ViewStep({ onDone }: { onDone: () => void }) {
             판의 스티커가 바로 이어져요. 큐브를 둘러보는 동안에는 판이 흐려져요.
           </li>
         ) : null}
-        <li>
-          휴대폰은 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요.
-        </li>
         <li>
           뒷면 보기(거울·끔)는{" "}
           <a href="/cube/settings" className="underline">

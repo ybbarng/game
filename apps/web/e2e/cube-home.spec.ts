@@ -65,10 +65,19 @@ test(
         els.map((e) => e.getAttribute("data-cube-group")),
       ),
     ).toEqual(["배우기", "맞추기·겨루기", "더 보기"]);
-    // 처음 온 사람: 다음에 할 것은 사이트 쓰는 법(배우기 묶음의 같은 칸은 감춘다, 아래 시험)
+    // 처음 온 사람: 다음에 할 것은 사이트 쓰는 법(배우기 묶음의 같은 칸은 감춘다, 아래 시험). 키보드가 없는 휴대폰은
+    // 사이트 쓰는 법이 키부터라 처음 맞추기 1강(2026-12-05 처음 온 사람 점검), 사이트 쓰는 법은 배우기 묶음에
+    const phone = info.project.name !== "desktop";
     const nextCard = page.locator("[data-cube-next]");
-    await expect(nextCard).toHaveAttribute("data-cube-next", "intro");
-    await expect(nextCard).toHaveAttribute("href", "/cube/intro");
+    await expect(nextCard).toHaveAttribute(
+      "data-cube-next",
+      phone ? "first-solve" : "intro",
+    );
+    await expect(nextCard).toHaveAttribute(
+      "href",
+      phone ? "/cube/learn?lesson=333-start" : "/cube/intro",
+    );
+    const introLink = phone ? page.locator("[data-cube-intro-link]") : nextCard;
     // 배우는 곳은 「큐브의 기초」와 「해법 배우기」 두 칸이고, 해법·단원은 첫 화면에 펼치지 않는다(docs/47 16-26·16-27)
     await expect(page.locator("[data-cube-basics-link]")).toHaveAttribute(
       "href",
@@ -139,7 +148,7 @@ test(
     await page.evaluate(() => {
       (window as { __cubeNo3d?: boolean }).__cubeNo3d = true;
     });
-    await nextCard.click();
+    await introLink.click();
     const intro = page.locator("[data-cube-intro]");
     await expect(intro).toHaveAttribute("data-cube-intro", "words");
     // 세 가지 말: 공식을 고르면 통과
@@ -180,6 +189,20 @@ test(
       await page.evaluate(() => localStorage.getItem("cube.keymap.v1")),
     ).toContain('"notation"');
     await shot(page, "intro-layout", info.project.name);
+    // 보는 법: 휴대폰과 컴퓨터를 나눠 맞는 말만(2026-12-05 처음 온 사람 점검: 「끌면 보는 각만」과 「밀면 층이」가 섞였다)
+    await page
+      .getByRole("navigation", { name: "안내 차례" })
+      .getByText("보는 법")
+      .click();
+    await expect(intro).toHaveAttribute("data-cube-intro", "view");
+    const device = page.locator("[data-intro-view-device]");
+    await expect(device).toHaveAttribute(
+      "data-intro-view-device",
+      phone ? "touch" : "pointer",
+    );
+    await expect(device).toContainText(
+      phone ? "스티커 위를 밀면 그 층이" : "마우스로 끌면 보는 각도만",
+    );
     if (info.project.name === "desktop" && SAVE_SCREENSHOTS) {
       // 아이콘과 공유 그림(사람이 보는 용도). 그림 주소는 화면이 아니라(준비 표시가 없다) 파일로 받아 둔다
       for (const [url, file] of [
@@ -217,15 +240,27 @@ test(
     await no3dUnlessShots(page);
     await page.goto("/cube");
     const next = page.locator("[data-cube-next]");
-    await expect(next).toHaveAttribute("data-cube-next", "intro");
-    await expect(next).toHaveText(/사이트 쓰는 법$/);
     // 다음 걸음이 정해진 뒤의 자리(읽기 전 자리는 사라졌다)
-    await expect(page.locator("[data-cube-group-pending]")).toHaveCount(0);
-    expect(await learnCells(page)).toEqual([
-      ["큐브의 기초", "/cube/basics", false],
-      ["해법 배우기", "/cube/methods", false],
-    ]);
-    await expect(page.locator("[data-cube-intro-link]")).toHaveCount(0);
+    if (info.project.name === "desktop") {
+      await expect(next).toHaveAttribute("data-cube-next", "intro");
+      await expect(next).toHaveText(/사이트 쓰는 법$/);
+      await expect(page.locator("[data-cube-group-pending]")).toHaveCount(0);
+      expect(await learnCells(page)).toEqual([
+        ["큐브의 기초", "/cube/basics", false],
+        ["해법 배우기", "/cube/methods", false],
+      ]);
+      await expect(page.locator("[data-cube-intro-link]")).toHaveCount(0);
+    } else {
+      // 키보드가 없는 휴대폰: 처음 맞추기 1강을 권하고 사이트 쓰는 법은 배우기 묶음에(2026-12-05 처음 온 사람 점검)
+      await expect(next).toHaveAttribute("data-cube-next", "first-solve");
+      await expect(next).toHaveText(/처음 맞추기$/);
+      await expect(page.locator("[data-cube-group-pending]")).toHaveCount(0);
+      expect(await learnCells(page)).toEqual([
+        ["사이트 쓰는 법", "/cube/intro", false],
+        ["큐브의 기초", "/cube/basics", false],
+        ["해법 배우기", "/cube/methods", true],
+      ]);
+    }
     if (SAVE_SCREENSHOTS) {
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await heroShown(page);
@@ -262,51 +297,57 @@ test("기록이 있으면 다음에 할 것은 다른 걸음이고, 배우기 �
   );
 });
 
-test("다음 걸음을 읽기 전 배우기 묶음은 칸 없이 같은 높이의 자리만 둔다(칸이 떴다 사라지지 않는다)", {
-  tag: "@no-phone-landscape",
-}, async ({
-  browser,
-  page,
-  baseURL,
-  viewport,
-  isMobile,
-  deviceScaleFactor,
-}) => {
-  // 배치가 세로 휴대폰과 같다
-  const box = (p: Page, sel: string) =>
-    p.locator(sel).evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { top: Math.round(r.top), height: Math.round(r.height) };
+test(
+  "다음 걸음을 읽기 전 배우기 묶음은 칸 없이 같은 높이의 자리만 둔다(칸이 떴다 사라지지 않는다)",
+  {
+    tag: "@no-phone-landscape",
+  },
+  async (
+    { browser, page, baseURL, viewport, isMobile, hasTouch, deviceScaleFactor },
+    info,
+  ) => {
+    // 배치가 세로 휴대폰과 같다
+    const box = (p: Page, sel: string) =>
+      p.locator(sel).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: Math.round(r.top), height: Math.round(r.height) };
+      });
+    // 스크립트를 끈 페이지 = 정적 HTML 그대로(다음 걸음을 읽기 전 첫 그리기)
+    const ctx = await browser.newContext({
+      ...(baseURL ? { baseURL } : {}),
+      ...(deviceScaleFactor ? { deviceScaleFactor } : {}),
+      viewport,
+      isMobile,
+      hasTouch,
+      reducedMotion: "reduce",
+      javaScriptEnabled: false,
     });
-  // 스크립트를 끈 페이지 = 정적 HTML 그대로(다음 걸음을 읽기 전 첫 그리기)
-  const ctx = await browser.newContext({
-    ...(baseURL ? { baseURL } : {}),
-    ...(deviceScaleFactor ? { deviceScaleFactor } : {}),
-    viewport,
-    isMobile,
-    reducedMotion: "reduce",
-    javaScriptEnabled: false,
-  });
-  const before = await ctx.newPage();
-  await before.goto("/cube");
-  await expect(before.locator("[data-cube-group='배우기'] a")).toHaveCount(0);
-  const pending = await box(before, "[data-cube-group-pending]");
-  const groupBefore = await box(before, "[data-cube-group='맞추기·겨루기']");
-  await ctx.close();
+    // 키보드가 없는 휴대폰은 처음 온 사람의 배우기 묶음이 두 줄(사이트 쓰는 법이 묶음에 남는다)이라 자리도 두 줄
+    const phone = info.project.name !== "desktop";
+    const before = await ctx.newPage();
+    await before.goto("/cube");
+    await expect(before.locator("[data-cube-group='배우기'] a")).toHaveCount(0);
+    const pending = await box(
+      before,
+      `[data-cube-group-pending="${phone ? 2 : 1}"]`,
+    );
+    const groupBefore = await box(before, "[data-cube-group='맞추기·겨루기']");
+    await ctx.close();
 
-  await no3d(page);
-  await page.goto("/cube");
-  await expect(page.locator("[data-cube-next]")).toHaveAttribute(
-    "data-cube-next",
-    "intro",
-  );
-  const cell = await box(page, "[data-cube-learn-link]");
-  // 자리와 칸이 같은 높이·같은 줄이라 아래 묶음이 밀리지 않는다
-  expect(cell).toEqual(pending);
-  expect(await box(page, "[data-cube-group='맞추기·겨루기']")).toEqual(
-    groupBefore,
-  );
-});
+    await no3d(page);
+    await page.goto("/cube");
+    await expect(page.locator("[data-cube-next]")).toHaveAttribute(
+      "data-cube-next",
+      phone ? "first-solve" : "intro",
+    );
+    const cell = await box(page, "[data-cube-learn-link]");
+    // 자리와 칸이 같은 높이·같은 줄이라 아래 묶음이 밀리지 않는다
+    expect(cell).toEqual(pending);
+    expect(await box(page, "[data-cube-group='맞추기·겨루기']")).toEqual(
+      groupBefore,
+    );
+  },
+);
 
 test(
   "다음에 할 것: 이 기기의 진도와 기록으로 권하는 칸이 바뀐다",

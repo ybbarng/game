@@ -37,6 +37,14 @@ describe("다음에 할 것", () => {
     });
   });
 
+  it("키보드가 없는 기기(휴대폰)에서 처음 온 사람은 사이트 쓰는 법 대신 처음 맞추기 1강(2026-12-05 점검)", () => {
+    expect(nextStep(input({ touch: true }), COURSES)).toMatchObject({
+      kind: "first-solve",
+      title: "처음 맞추기",
+      href: "/cube/learn?lesson=333-start",
+    });
+  });
+
   it("키 익히기를 했으면 처음 맞추기 첫 단원(큐브의 기초 「큐브와 만나기」)", () => {
     expect(nextStep(input({ keysDone: 3 }), COURSES)).toMatchObject({
       kind: "first-solve",
