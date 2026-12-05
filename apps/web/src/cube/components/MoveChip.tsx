@@ -2,6 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 
+import { type GlueItem, glueGroups } from "@/components/KeepJosa";
+import { bracketJosaRanges, glueAt, glueParts } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { type KeyChord, type Keymap, loadKeymap } from "../input";
 import { useHandLayers } from "../keys/hand-layers";
@@ -128,22 +130,37 @@ export function MoveText({
 }) {
   const { keysOf: mine } = useMoveKeys(n);
   const keysOf = keys ? mine : null;
-  return (
-    <>
-      {splitMoveText(text, { letters }).map((p, i) =>
-        p.kind === "text" ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 글 조각의 차례가 곧 열쇠다
-          <Fragment key={i}>{p.text}</Fragment>
-        ) : (
+  return <>{glueGroups(moveTextItems(text, letters, keysOf))}</>;
+}
+
+/**
+ * 본문을 글 조각·수 칩으로 나누고, 닫는 괄호·낫표와 뒤 조사(「(오른쪽 면)을」·「「위험한 회전」이」)는 같은 묶음 번호를 단다
+ * (고정 규칙 3절, `lib/bracket-josa.ts`). 묶음은 글 전체로 찾아 칩이 끼어도(「(R)을」) 한 묶음이다. 글자는 그대로다.
+ */
+export function moveTextItems(
+  text: string,
+  letters: boolean,
+  keysOf: MoveKeysOf | null,
+): GlueItem[] {
+  const ranges = bracketJosaRanges(text);
+  const items: GlueItem[] = [];
+  let at = 0;
+  for (const p of splitMoveText(text, { letters })) {
+    if (p.kind === "text")
+      for (const g of glueParts(text, ranges, at, at + p.text.length))
+        items.push({ glue: g.glue, node: g.text });
+    else
+      items.push({
+        glue: glueAt(ranges, at),
+        node: (
           <MoveChip
-            // biome-ignore lint/suspicious/noArrayIndexKey: 같은 수가 되풀이된다
-            key={i}
             notation={p.text}
             keysOf={keysOf}
             className="mx-0.5 rounded bg-white/10 px-1 align-baseline font-semibold"
           />
         ),
-      )}
-    </>
-  );
+      });
+    at += p.text.length;
+  }
+  return items;
 }

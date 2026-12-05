@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+
+import { KeepJosa } from "@/components/KeepJosa";
 import { ll1OllInfo, ll1Parse } from "../learn/algs-1lll";
 import { LL_LESSONS } from "../learn/full-ll-picks";
 import type { LlGroup, LlSet } from "../learn/ll-groups";
@@ -172,7 +174,7 @@ function DoneCase({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="break-keep font-semibold">{done.name}</span>
         <p className="break-keep text-white/75 text-xs wrap-anywhere">
-          {done.note}
+          <KeepJosa text={done.note} />
         </p>
       </div>
     </li>
@@ -208,7 +210,9 @@ function Ll1Overview({
           data-sheet-bundle={b.key}
           className="flex flex-col gap-1.5"
         >
-          <h3 className="break-keep font-semibold">{b.title}</h3>
+          <h3 className="break-keep font-semibold">
+            <KeepJosa text={b.title} />
+          </h3>
           {b.groups.map((g) => (
             <Ll1OverviewGroup key={g.key} group={g} colors={colors} />
           ))}
@@ -233,7 +237,7 @@ function Ll1OverviewGroup({
       className="rounded-lg bg-white/5 px-2 py-1"
     >
       <summary className="cursor-pointer break-keep py-1">
-        {group.label} · {group.caseIds.length}가지
+        <KeepJosa text={group.label} /> · {group.caseIds.length}가지
       </summary>
       {open && <OverviewGroup group={group} colors={colors} bare />}
     </details>
@@ -255,7 +259,11 @@ function OverviewGroup({
       {...(bare ? {} : { "data-sheet-group": group.key })}
       className="flex flex-col gap-1.5"
     >
-      {!bare && <h3 className="break-keep font-semibold">{group.label}</h3>}
+      {!bare && (
+        <h3 className="break-keep font-semibold">
+          <KeepJosa text={group.label} />
+        </h3>
+      )}
       <ul className="flex flex-wrap gap-2">
         {group.caseIds.map((id) => (
           <li key={id}>
@@ -293,7 +301,9 @@ function Ll1FormList({
   const forms = useMemo(() => ll1SheetFormsOf(group), [group]);
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
-      <h3 className="break-keep font-semibold">{group.label}</h3>
+      <h3 className="break-keep font-semibold">
+        <KeepJosa text={group.label} />
+      </h3>
       {forms.map((f) => (
         <Ll1Form
           key={f.name}
@@ -346,7 +356,9 @@ function CaseList({
 }) {
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-2">
-      <h3 className="break-keep font-semibold">{group.label}</h3>
+      <h3 className="break-keep font-semibold">
+        <KeepJosa text={group.label} />
+      </h3>
       <CaseRows group={group} ids={group.caseIds} colors={colors} />
     </div>
   );
@@ -399,10 +411,10 @@ function CaseRows({
                 ))}
               </span>
               <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                {c.look}
+                <KeepJosa text={c.look} />
               </p>
               <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                {c.grip}
+                <KeepJosa text={c.grip} />
               </p>
               <a
                 href={trainHref({ set: group.set, cases: [id] })}

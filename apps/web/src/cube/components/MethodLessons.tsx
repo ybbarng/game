@@ -4,6 +4,7 @@
 // 있던 것을 해법 화면으로 옮겼다(2026-11-29 사용자, docs/47 16-42)
 import type { ReactNode } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { courseLabel } from "../learn/course-method";
 import { beforeCourses, findLesson } from "../learn/courses";
@@ -69,10 +70,10 @@ export function LessonRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm" data-lesson-title>
-            {l.title}
+            <KeepJosa text={l.title} />
           </span>
           <span className="break-keep text-[11px] text-white/50">
-            {l.summary}
+            <KeepJosa text={l.summary} />
           </span>
           {below}
         </span>
@@ -163,7 +164,9 @@ export function CourseExtras({ course }: { course: Course }) {
   const practice = practiceLinks(course, drillTitle);
   return (
     <div className="flex flex-col gap-2">
-      <p className="break-keep text-white/60 text-xs">{course.summary}</p>
+      <p className="break-keep text-white/60 text-xs">
+        <KeepJosa text={course.summary} />
+      </p>
       <BeforeCourses courses={beforeCourses(course)} />
       {practice.length > 0 && (
         <div

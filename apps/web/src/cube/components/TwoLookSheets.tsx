@@ -2,6 +2,7 @@
 
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { setupFor } from "../learn/notation";
 import { LL_COMPARE_TABLE, TWO_LOOK_GROUPS } from "../learn/two-look-sheets";
 import { AlgPicture } from "./AlgPicture";
@@ -24,8 +25,12 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
           data-sheet-group={g.title}
           className="flex flex-col gap-1.5"
         >
-          <h3 className="font-semibold">{g.title}</h3>
-          <p className="break-keep text-white/70 text-xs">{g.look}</p>
+          <h3 className="font-semibold">
+            <KeepJosa text={g.title} />
+          </h3>
+          <p className="break-keep text-white/70 text-xs">
+            <KeepJosa text={g.look} />
+          </p>
           <ul className="flex flex-wrap gap-2">
             {g.cases.map((c) => (
               <li
@@ -46,7 +51,7 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
                   className="h-16 w-16"
                 />
                 <span className="break-keep text-center text-[11px] text-white/70">
-                  {c.caption}
+                  <KeepJosa text={c.caption} />
                 </span>
               </li>
             ))}
@@ -71,7 +76,7 @@ export function LlCompareSheet() {
             <th className="w-10 py-1" />
             {t.heads.map((h) => (
               <th key={h} className="py-1 font-semibold">
-                {h}
+                <KeepJosa text={h} />
               </th>
             ))}
           </tr>
@@ -83,7 +88,7 @@ export function LlCompareSheet() {
               {r.map((cell, k) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 칸 차례가 곧 열
                 <td key={k} className="break-keep py-1">
-                  {cell}
+                  <KeepJosa text={cell} />
                 </td>
               ))}
             </tr>
@@ -95,7 +100,7 @@ export function LlCompareSheet() {
               className="border-white/10 border-t"
             >
               <td className="break-keep py-1 text-white/50 text-xs">
-                {n.label}
+                <KeepJosa text={n.label} />
               </td>
               {n.values.map((v, k) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 칸 차례가 곧 열

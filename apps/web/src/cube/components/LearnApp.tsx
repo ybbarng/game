@@ -4,6 +4,7 @@ import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import {
   backViewText,
@@ -342,7 +343,7 @@ function LessonView({
         />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
-            {lessonIndex + 1}강 {lesson.title}
+            {lessonIndex + 1}강 <KeepJosa text={lesson.title} />
           </h1>
           {hasMask && (
             <fieldset
@@ -437,7 +438,7 @@ function LessonView({
             {step.how && (
               <p data-step-para data-step-how>
                 {"\n"}
-                {howText(step.how, noKeyboard)}
+                <KeepJosa text={howText(step.how, noKeyboard)} />
               </p>
             )}
           </div>
@@ -453,7 +454,7 @@ function LessonView({
                       key={h}
                       className="border-white/20 border-b px-2 py-1 text-left font-semibold text-white/80"
                     >
-                      {h}
+                      <KeepJosa text={h} />
                     </th>
                   ))}
                 </tr>
@@ -467,7 +468,7 @@ function LessonView({
                         key={j}
                         className="border-white/10 border-b px-2 py-1"
                       >
-                        {cell}
+                        <KeepJosa text={cell} />
                       </td>
                     ))}
                   </tr>
@@ -742,7 +743,7 @@ function LessonView({
                     : "bg-sky-500 font-semibold text-black",
                 )}
               >
-                다음 강: {next.title} →
+                다음 강: <KeepJosa text={next.title} /> →
               </a>
             )}
           </>
@@ -845,7 +846,7 @@ function LessonCrumbs({
                 data-lesson-back
                 className={link}
               >
-                {course.title} 강의
+                <KeepJosa text={course.title} /> 강의
               </a>
             </Crumb>
           )}
@@ -897,7 +898,7 @@ function Beside({
         mirrorMinWidth={MIRROR_VIEW_MIN_WIDTH}
       />
       <figcaption className="break-keep text-center text-white/60 text-xs">
-        {beside.caption}
+        <KeepJosa text={beside.caption} />
       </figcaption>
     </figure>
   );

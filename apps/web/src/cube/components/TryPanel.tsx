@@ -4,6 +4,7 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { fitsStart } from "../algs/check";
 import { caseOfAlg, loadAlgBook, usedAlg } from "../algs/store";
@@ -234,8 +235,11 @@ export function TryPanel({
       data-cube-try
       data-cube-passed={passed ? "" : undefined}
     >
-      <p className="text-sm text-white/70">
-        목표: <b className="text-white">{GOALS[goal]}</b>
+      <p className="break-keep text-center text-sm text-white/70">
+        목표:{" "}
+        <b className="text-white">
+          <KeepJosa text={GOALS[goal]} />
+        </b>
       </p>
       <div className="flex min-h-9 flex-wrap items-center justify-center gap-2">
         {passed ? (
@@ -402,7 +406,7 @@ export function TryPanel({
                 className="break-keep font-semibold text-amber-100 text-sm"
                 data-cube-taught-case={taughtHint.label}
               >
-                {taughtHint.label}
+                <KeepJosa text={taughtHint.label} />
               </p>
               {level >= 2 ? (
                 <p className="flex items-center gap-1.5 text-sm">
