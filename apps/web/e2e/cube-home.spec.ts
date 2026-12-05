@@ -75,7 +75,7 @@ test(
     );
     await expect(nextCard).toHaveAttribute(
       "href",
-      phone ? "/cube/learn?lesson=333-start" : "/cube/intro",
+      phone ? "/cube/learn/333-start" : "/cube/intro",
     );
     const introLink = phone ? page.locator("[data-cube-intro-link]") : nextCard;
     // 배우는 곳은 「큐브의 기초」와 「해법 배우기」 두 칸이고, 해법·단원은 첫 화면에 펼치지 않는다(docs/47 16-26·16-27)

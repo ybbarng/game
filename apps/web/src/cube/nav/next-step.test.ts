@@ -41,7 +41,7 @@ describe("다음에 할 것", () => {
     expect(nextStep(input({ touch: true }), COURSES)).toMatchObject({
       kind: "first-solve",
       title: "처음 맞추기",
-      href: "/cube/learn?lesson=333-start",
+      href: "/cube/learn/333-start",
     });
   });
 
