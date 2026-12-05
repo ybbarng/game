@@ -91,6 +91,17 @@ test("배우기: 2단계 OLL·PLL 지도는 해법 카드 띠와 같은 다섯 �
   await expect(page.locator("[data-stage-label]")).toHaveText("4단계 중 4단계");
 });
 
+test("배우기: 단계 띠 밖에 덧붙은 강(오르테가 소개)은 머리에 띠가 없고, 마무리 강만 「마무리」", async ({
+  page,
+}) => {
+  // 2026-12-05 2×2 처음 온 사람 점검: 오르테가 카드에서 연 「오르테가 소개」 머리에 「마무리」와 2×2 처음 맞추기 띠가 보였다
+  await page.goto("/cube/learn/222-ortega");
+  await expect(page.locator("[data-lesson-title]")).toBeVisible();
+  await expect(page.locator("[data-stage-header]")).toHaveCount(0);
+  await page.goto("/cube/learn/222-beginner-finale");
+  await expect(page.locator("[data-stage-label]")).toHaveText("마무리");
+});
+
 test("배우기: 4×4 야우 지도도 다섯 단계를 단계별로 시연한다(야우 풀이 함수의 수)", async ({
   page,
 }, info) => {
