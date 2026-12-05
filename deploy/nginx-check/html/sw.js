@@ -1,0 +1,1 @@
+// service worker stand-in

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# deploy/nginx.conf 의 주소 규칙을 실제 nginx로 확인한다(CI 「nginx 리디렉션 확인」).
+# 시험 자료 html/ 과 nginx.conf 를 운영과 같은 nginx 이미지에 넣어 띄운 뒤 이 스크립트를 돌린다.
+#   bash deploy/nginx-check/check.sh http://127.0.0.1:8080
+# 아래 표의 주소마다 상태와 Location 이 기대값과 같은지 보고, 하나라도 다르면 실패한다.
+set -euo pipefail
+
+BASE="${1:-http://127.0.0.1:8080}"
+
+# nginx 가 뜰 때까지 헬스체크를 다시 시도한다(고정 시간 대기 없음)
+curl -sf -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "$BASE/healthz"
+
+# 주소                              상태  Location(없으면 -)
+TABLE='
+/healthz                            200   -
+/                                   200   -
+/?a=1                               200   -
+/index.html                         301   /
+/index.html?a=b                     301   /?a=b
+/cube                               200   -
+/cube/                              301   /cube
+/cube/?seed=3&x=1                   301   /cube?seed=3&x=1
+/cube//                             301   /cube
+/cube.html                          301   /cube
+/cube.html?x=1                      301   /cube?x=1
+/cube?next=/a/                      200   -
+/cube/learn                         200   -
+/cube/learn/                        301   /cube/learn
+/cube/learn/333-start               200   -
+/cube/learn/333-start/              301   /cube/learn/333-start
+/cube/learn/333-start.html          301   /cube/learn/333-start
+/cube/tiers/emblems                 301   /cube/tiers
+/cube.txt                           200   -
+/cube/opengraph-image/share.png     200   -
+/stardraw                           200   -
+/stardraw/                          301   /stardraw
+/stardraw.html                      301   /stardraw
+/stardraw/verify                    200   -
+/stardraw/verify.html               301   /stardraw/verify
+/stardraw/demo                      404   -
+/404.html                           200   -
+/_not-found.html                    200   -
+/sw.js                              200   -
+/_next/static/x.js                  200   -
+/lab                                404   -
+/lab/                               301   /lab
+/lab/reaction                       200   -
+/nope                               404   -
+//evil.com/                         404   -
+'
+
+fail=0
+while read -r path want_code want_loc; do
+  [ -z "$path" ] && continue
+  got=$(curl -s -o /dev/null --path-as-is -w '%{http_code} %header{location}' "$BASE$path")
+  got_code=${got%% *}
+  got_loc=${got#* }
+  [ -z "$got_loc" ] && got_loc=-
+  if [ "$got_code" = "$want_code" ] && [ "$got_loc" = "$want_loc" ]; then
+    printf 'ok    %-36s %s %s\n' "$path" "$got_code" "$got_loc"
+  else
+    printf 'FAIL  %-36s 기대 %s %s, 받음 %s %s\n' "$path" "$want_code" "$want_loc" "$got_code" "$got_loc"
+    fail=1
+  fi
+done <<<"$TABLE"
+
+exit "$fail"
