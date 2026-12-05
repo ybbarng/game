@@ -6,12 +6,15 @@
  * 글자를 더 넣지 않으므로(폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
 
-/** 닫는 괄호·낫표 */
-const CLOSE = /[)」』]/;
+/** 닫는 괄호·낫표와 짝이 되는 여는 것 */
+const OPEN_OF: Record<string, string> = { ")": "(", "」": "「", "』": "『" };
 const HANGUL = /[가-힣]/;
+const SPACE = /\s/;
 
 /**
- * 묶을 자리 [시작, 끝)들. 시작은 닫는 괄호, 끝은 그 뒤 붙어 이어지는 글(빈칸 앞)까지다.
+ * 묶을 자리 [시작, 끝)들. 끝은 닫는 괄호 뒤에 붙어 이어지는 글(빈칸 앞)까지다. 괄호 안에 빈칸이 없는 짧은 풀이면
+ * 시작을 여는 괄호 앞 낱말까지 넓혀(「카드(손패)가」 통째로) 풀이가 뜻하는 말과 떨어지지 않게 한다. 괄호 안에 빈칸이
+ * 있으면 그 안에서는 줄을 바꿀 수 있게 닫는 괄호부터 묶는다.
  * `skip`인 글자(굵은 글씨 표시 `**`처럼 그리지 않는 글자)는 괄호와 조사 사이에 있어도 건너뛴다.
  */
 export function bracketJosaRanges(
@@ -19,14 +22,24 @@ export function bracketJosaRanges(
   skip: (i: number) => boolean = () => false,
 ): [number, number][] {
   const out: [number, number][] = [];
+  let done = 0;
   for (let i = 0; i < text.length; i++) {
-    if (!CLOSE.test(text[i] ?? "") || skip(i)) continue;
+    const open = OPEN_OF[text[i] ?? ""];
+    if (!open || skip(i)) continue;
     let j = i + 1;
     while (j < text.length && skip(j)) j++;
     if (!HANGUL.test(text[j] ?? "")) continue;
     let end = j;
-    while (end < text.length && !/\s/.test(text[end] ?? "")) end++;
-    out.push([i, end]);
+    while (end < text.length && !SPACE.test(text[end] ?? "")) end++;
+    let start = i;
+    for (let k = i - 1; k >= done && !SPACE.test(text[k] ?? ""); k--)
+      if (text[k] === open) {
+        start = k;
+        while (start > done && !SPACE.test(text[start - 1] ?? "")) start--;
+        break;
+      }
+    out.push([start, end]);
+    done = end;
     i = end - 1;
   }
   return out;

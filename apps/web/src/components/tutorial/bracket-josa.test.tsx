@@ -12,15 +12,21 @@ const glued = (text: string) =>
   bracketJosaRanges(text).map(([s, e]) => text.slice(s, e));
 
 describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 한 묶음으로 찾는다", () => {
-  it("괄호 풀이 뒤 조사는 닫는 괄호부터 빈칸 앞까지 묶는다", () => {
-    expect(glued("손에 든 카드(손패)가 늘어나요")).toEqual([")가"]);
-    expect(glued("버린 사람(방장)에게는 보여요")).toEqual([")에게는"]);
+  it("짧은 괄호 풀이는 앞 낱말부터 뒤 조사까지 한 묶음이다(「카드 / (손패)가」로도 갈리지 않게)", () => {
+    expect(glued("손에 든 카드(손패)가 늘어나요")).toEqual(["카드(손패)가"]);
+    expect(glued("버린 사람(방장)에게는 보여요")).toEqual(["사람(방장)에게는"]);
+  });
+
+  it("괄호 안에 빈칸이 있으면 그 안은 줄을 바꿀 수 있게 닫는 괄호부터 묶는다", () => {
+    expect(glued("뽕 바가지(옵션에서 고른 20점이나 30점)를 더 받아요")).toEqual(
+      [")를"],
+    );
   });
 
   it("낫표 뒤 조사도 묶는다", () => {
-    expect(glued("「원카드!」를 외쳐요. 「먹는다」고 해요.")).toEqual([
-      "」를",
-      "」고",
+    expect(glued("「원카드!」를 외쳐요. 이것을 「먹는다」고 해요.")).toEqual([
+      "「원카드!」를",
+      "「먹는다」고",
     ]);
   });
 
@@ -40,19 +46,18 @@ describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 �
 describe("RichText: 묶은 자리는 줄이 바뀌지 않는 묶음으로 그리고, 글자는 그대로다", () => {
   it("굵은 글씨 경계를 넘는 묶음도 같은 번호로 나눈다", () => {
     expect(richRuns("**「원카드!」**를 외쳐요")).toEqual([
-      { text: "「원카드!", bold: true, glue: -1 },
-      { text: "」", bold: true, glue: 0 },
+      { text: "「원카드!」", bold: true, glue: 0 },
       { text: "를", bold: false, glue: 0 },
       { text: " 외쳐요", bold: false, glue: -1 },
     ]);
   });
 
-  it("괄호 뒤 조사를 whitespace-nowrap 묶음 하나에 넣는다", () => {
+  it("괄호 풀이와 뒤 조사를 whitespace-nowrap 묶음 하나에 넣는다", () => {
     const html = renderToStaticMarkup(
       <RichText text="손에 든 카드(**손패**)가 늘어나요" />,
     );
     expect(html).toBe(
-      '손에 든 카드(<b class="text-amber-200">손패</b><span class="whitespace-nowrap" data-keep-josa="true">)가</span> 늘어나요',
+      '손에 든 <span class="whitespace-nowrap" data-keep-josa="true">카드(<b class="text-amber-200">손패</b>)가</span> 늘어나요',
     );
   });
 
