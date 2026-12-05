@@ -18,6 +18,8 @@ export interface FinaleSpec {
    * 보게 되어서(2026-12-06 처음 온 사람 점검, docs/47 16-80)
    */
   terms?: string;
+  /** 마무리 강을 열기 전에 보면 좋은 강(`Lesson.before`, 낱말을 모두 푸는 소개 강이 있을 때, docs/47 16-83) */
+  before?: string[];
 }
 
 /** 차례 고르기 문제의 틀린 보기: 센터 둘을 바꾼 것, 뒤 둘을 바꾼 것 */
@@ -43,6 +45,7 @@ export function finaleLesson(course: Course, spec: FinaleSpec): Lesson {
     title: "처음부터 끝까지",
     summary: "섞인 큐브 하나를 배운 차례대로 끝까지 맞춰요.",
     ...(spec.drill ? { drill: spec.drill } : {}),
+    ...(spec.before ? { before: spec.before } : {}),
     steps: [
       {
         kind: "quiz",
