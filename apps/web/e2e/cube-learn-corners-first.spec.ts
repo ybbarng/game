@@ -17,7 +17,7 @@ test("배우기: 코너 먼저 강은 M·E를 먼저 세우고, 코너 여덟·�
   const body = page.locator("[data-step-body]");
 
   // 첫 강: 코너 블럭 먼저, M·E 표기, 바깥 층을 돌렸다 되돌리는 공식
-  await page.goto("/cube/learn?lesson=333-cf-intro");
+  await page.goto("/cube/learn/333-cf-intro");
   await expect(body).toContainText("코너 블럭 여덟을 모두 맞추고");
   await shot(page, "learn-cf-intro", info.project.name);
   await goStep(page, 1);
@@ -32,7 +32,7 @@ test("배우기: 코너 먼저 강은 M·E를 먼저 세우고, 코너 여덟·�
   await shot(page, "learn-cf-intro-keyhole", info.project.name);
 
   // 코너 여덟: 첫 층 코너 여섯 경우(첫머리는 할 일 없이), 코너 돌리기 덩어리 넷, 고리는 넣을 자리
-  await page.goto("/cube/learn?lesson=333-cf-corners");
+  await page.goto("/cube/learn/333-cf-corners");
   await expect(cases("beginner-cf-corners-look")).toHaveCount(6);
   await shot(page, "learn-cf-corners-look", info.project.name);
   await goStep(page, 1);
@@ -60,7 +60,7 @@ test("배우기: 코너 먼저 강은 M·E를 먼저 세우고, 코너 여덟·�
   await shot(page, "learn-cf-twist-cases", info.project.name);
 
   // 엣지 열둘: 흰 엣지(경우 넷과 끝맺기), 키홀 공식 덩어리 셋, 고리는 넣을 엣지 블럭
-  await page.goto("/cube/learn?lesson=333-cf-edges");
+  await page.goto("/cube/learn/333-cf-edges");
   await shot(page, "learn-cf-edges-first", info.project.name);
   await goStep(page, 1);
   await expect(chunks).toHaveCount(3);
@@ -102,7 +102,7 @@ test("해법 카드 「코너 먼저」는 해법 카드 목록에 기본으로 
   await expect(page.locator('[data-card="corners-first"]')).toBeVisible();
   await shot(page, "learn-cf-cards", info.project.name);
   await page.locator('[data-card="corners-first"]').click();
-  await expect(page).toHaveURL(/method=corners-first/);
+  await expect(page).toHaveURL(/\/cube\/methods\/corners-first$/);
   const screen = page.locator('[data-method-screen="corners-first"]');
   await expect(screen.locator("h2")).toContainText("코너 먼저");
   const ids = [

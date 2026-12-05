@@ -123,7 +123,7 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     await presetCurrentSize(page, 3);
     await page.goto("/cube/methods");
     await page.locator(`${KIND} [data-kind-option="normal"]`).click();
-    await page.goto("/cube/methods?method=beginner");
+    await page.goto("/cube/methods/beginner");
     await expect(page.locator("[data-method-screen]")).toBeVisible();
     await expect(page.locator('[data-parity-loop="centers"]')).toHaveCount(0);
     await page.goto("/cube/methods");
@@ -144,7 +144,7 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
         );
       }),
     ).toBe(true);
-    await page.goto("/cube/methods?method=beginner");
+    await page.goto("/cube/methods/beginner");
     const loop = page.locator('[data-parity-loop="centers"]').first();
     // 해법 화면: 마지막 걸음(코너 방향)의 강 목록 다음
     expect(
@@ -163,7 +163,7 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
     ).toBe(true);
     await expect(loop).toContainText("센터 방향");
     await loop.click();
-    await expect(page).toHaveURL(/\/cube\/learn\?lesson=333-picture-centers/);
+    await expect(page).toHaveURL(/\/cube\/learn\/333-picture-centers/);
     // 이동 경로: 그림 큐브 강의 › 1강 센터 방향 맞추기(docs/47 16-62)
     await expect(
       page.locator("[data-lesson-crumbs] [data-lesson-back]"),
@@ -206,13 +206,13 @@ test.describe("그림 큐브", { tag: NO_PHONE_LANDSCAPE }, () => {
       { timeout: 30_000 },
     );
     await shot(page, "picture-solo-scrambled", p);
-    await page.goto("/cube/learn?lesson=333-picture-centers");
+    await page.goto("/cube/learn/333-picture-centers");
     for (const step of [0, 2, 4, 6, 8, 10]) {
       await goStep(page, step);
       await drawn("main");
       await shot(page, `picture-lesson-${step + 1}`, p);
     }
-    await page.goto("/cube/methods?method=beginner");
+    await page.goto("/cube/methods/beginner");
     await expect(
       page.locator('[data-parity-loop="centers"]').first(),
     ).toBeVisible();

@@ -9,6 +9,7 @@ import {
   METHODS_HREF,
   METHODS_TITLE,
 } from "../nav/learn-names";
+import { lessonPath } from "../nav/learn-paths";
 import {
   CubeIntroSteps,
   FIRST_LESSON,
@@ -134,7 +135,7 @@ function NextPart() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
       <a
-        href={`/cube/learn?lesson=${FIRST_LESSON?.id ?? ""}`}
+        href={FIRST_LESSON ? lessonPath(FIRST_LESSON.id) : "/cube/methods"}
         data-intro-learn
         className="rounded-2xl border border-amber-300/60 bg-amber-400/15 px-4 py-4 font-bold text-lg hover:bg-amber-400/25"
       >

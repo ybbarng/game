@@ -45,7 +45,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await useNotationKeys(page);
-    await page.goto("/cube/learn?lesson=333-white-cross");
+    await page.goto("/cube/learn/333-white-cross");
     await goLast(page);
     await inputReady(page);
     await expect(page.getByText("정해진 모범 답 없음")).toHaveCount(0);
@@ -75,7 +75,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await useNotationKeys(page);
-    await page.goto("/cube/learn?lesson=333-beginner-finale");
+    await page.goto("/cube/learn/333-beginner-finale");
     await goToStep(page, "try");
     await inputReady(page);
     const progress = page.locator("[data-finale-progress]");
@@ -87,7 +87,7 @@ test(
     );
     await expect(progress.locator("[data-finale-cell='4'] a")).toHaveAttribute(
       "href",
-      "/cube/learn?lesson=333-ll-edges",
+      "/cube/learn/333-ll-edges",
     );
     await page.locator("[data-cube-hint-case]").click();
     await shot(page, "learn-finale-strip", info.project.name);
@@ -109,7 +109,7 @@ test(
 test("진도: 마지막으로 본 단계로 다시 열고, 해 보기가 남으면 꼬리표, 첫 화면은 「이어서 배우기」", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=333-ll-edges");
+  await page.goto("/cube/learn/333-ll-edges");
   await goStep(page, 3);
   await page.reload();
   await expect(page.locator("[data-step-kind]")).toHaveAttribute(
@@ -117,7 +117,7 @@ test("진도: 마지막으로 본 단계로 다시 열고, 해 보기가 남으�
     "3",
   );
   // 마지막 단계가 해 보기가 아닌 단원(첫 층 코너: 끝에 뒤집기 둘러보기·고르기)의 끝에서 꼬리표
-  await page.goto("/cube/learn?lesson=333-first-corners-up");
+  await page.goto("/cube/learn/333-first-corners-up");
   await goLast(page);
   const left = page.locator("[data-lesson-try-left]");
   await expect(left).toBeVisible();
@@ -134,13 +134,13 @@ test("진도: 마지막으로 본 단계로 다시 열고, 해 보기가 남으�
     "data-step",
     at,
   );
-  await page.goto("/cube/learn?lesson=333-ll-edges");
+  await page.goto("/cube/learn/333-ll-edges");
   await page.goto("/cube");
   // 첫 화면 「다음에 할 것」이 보던 단원으로 잇는다(docs/47 16-5)
   const cont = page.locator("[data-cube-next]");
   await expect(cont).toHaveAttribute("data-cube-next", "first-solve");
   await expect(cont).toContainText("처음 맞추기 이어서: 옆면 맞추기");
-  await expect(cont).toHaveAttribute("href", "/cube/learn?lesson=333-ll-edges");
+  await expect(cont).toHaveAttribute("href", "/cube/learn/333-ll-edges");
   await shot(page, "home-next-continue", info.project.name);
 });
 
@@ -204,7 +204,7 @@ async function pageCells(page: Page) {
 test("쪽 칸: 지금 쪽·마친 쪽·둘 다인 쪽·둘 다 아닌 쪽이 바탕·테두리로 갈리고, 글자 대비는 모두 4.5:1 이상", async ({
   page,
 }, info) => {
-  await page.goto("/cube/learn?lesson=333-ll-cross");
+  await page.goto("/cube/learn/333-ll-cross");
   // 5번(0부터 4) 고르기를 풀면 그 칸은 지금 쪽이면서 마친 쪽
   await goStep(page, 4);
   await page.locator('[data-choice="0"]').click();
@@ -238,7 +238,7 @@ test("쪽 칸: 지금 쪽·마친 쪽·둘 다인 쪽·둘 다 아닌 쪽이 바
 test("진도: 해 보기 밖의 마친 단계(고르기)도 다시 열면 초록으로 남는다", async ({
   page,
 }) => {
-  await page.goto("/cube/learn?lesson=333-ll-cross");
+  await page.goto("/cube/learn/333-ll-cross");
   // 5번(0부터 4): ㄱ자를 어떻게 쥘지 고르기(답 0)
   await goStep(page, 4);
   const third = page.locator(`${PAGES} li`).nth(4).locator("button");
