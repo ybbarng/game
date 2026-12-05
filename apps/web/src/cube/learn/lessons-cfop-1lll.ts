@@ -69,6 +69,8 @@ function ollLesson(o: Ll1OllInfo): Lesson {
     section: ll1BundleTitle(o.bundle),
     // 이어 치기 해 보기 + 외우는 공식·짝마다 해 보기 + OLL 섞기 해 보기
     tries: 2 + c.fresh + c.pair,
+    // 깊은 주소로 바로 온 사람: 이름 읽는 법·미리 읽기를 푸는 소개와 이 OLL을 쥐는 법을 배우는 CFOP OLL 강(docs/47 16-81)
+    before: [LL1_INTRO_ID, `cfop-${o.bundle}`],
   });
 }
 
@@ -82,6 +84,8 @@ export const LL1_INTRO: Lesson = lazyLesson({
   drill: "1lll",
   drillGroup: ll1GroupKey("oll-45"),
   tries: 1,
+  // 「전체 OLL·PLL로는 …」로 여는 강이라 그 강을 먼저(docs/47 16-81)
+  before: ["cfop-full"],
 });
 
 /** 「1LLL 한 번에 알아보기」 */
@@ -93,6 +97,7 @@ export const LL1_RECOG: Lesson = lazyLesson({
     "3,422가지를 섞어 만나요. 노란 엣지 블럭으로 ZBLL인지 보고, OLL 모양 → 코너 꼴 → 엣지 블럭 둘의 자리 차례로 알아봐요.",
   drill: "1lll",
   tries: 1,
+  before: [LL1_INTRO_ID, "cfop-oll-recognize"],
 });
 
 /** OLL 강(묶음 차례 → OLL 강 차례) */

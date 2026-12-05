@@ -218,6 +218,31 @@ export function ll1Plan(id: string): string {
 
 const lookOf = (id: string): Ll1OllLook => ll1OllLook(ll1Parse(id).oll);
 
+// 강마다 처음 쓰는 쪽에서 푸는 낱말(검색으로 강 주소에 바로 온 사람은 「1LLL 소개」를 보지 않았다, docs/47 16-81).
+// 소개·OLL 강·알아보기 강이 같은 문장을 쓴다
+
+/** 경우 이름 「OLL 33 + U2 + Jb퍼뮤」를 미리 읽기 차례로 읽은 문장 */
+export function nameAsSteps(id: string): string {
+  const [oll, turn, pll] = ll1Name(id).split(" + ") as [string, string, string];
+  return `${topic(`「${ll1Name(id)}」`)} ${oll} 공식을 치고, 윗면을 ${ro(turn)} 돌린 뒤, ${pll} 공식을 치면 끝나는 경우예요.`;
+}
+
+/** 1LLL과 미리 읽기(`example`은 이름 가운데 윗면 돌리기가 있는 경우) */
+const ll1Words = (example: string) =>
+  `1LLL은 마지막 층을 공식 한 번으로 끝내요. 경우 이름은 미리 읽기 차례예요. 미리 읽기는 OLL 공식을 치기 전에 그 뒤에 남을 PLL을 알아보는 것이에요. ${nameAsSteps(example)}`;
+
+/** 기준 스티커와 맞은편 색. `where`는 기준 스티커 자리를 말하는 앞말(「이 그림에서는」·「OLL 33처럼 쥐면」) */
+const refStickerWords = (ref: number, where: string) =>
+  `「기준 스티커」는 위 층 코너 블럭의 노랗지 않은 스티커 가운데 OLL 모양마다 정해 둔 자리이고, ${where} ${copula(STICKER_NAME[ref] as string)}. 색은 블럭을 알아보는 표시예요. 기준과 같은 색이면 기준 스티커와 같은 옆면이 제자리인 블럭이고, 맞은편 색은 맞춘 큐브에서 그 면과 마주 보는 면의 색이에요.`;
+
+/** 코너 꼴 */
+const CORNER_FORM_WORDS =
+  "코너 꼴은 위 층 코너 블럭 넷이 서로 어떻게 놓였는지로 가른 여섯 꼴이에요. 코너 블럭이 서로 제자리, 대각선 코너 블럭 둘이 바뀜, 앞·오른쪽·뒤·왼쪽 코너 블럭 둘이 바뀜이고, 코너 블럭 스티커 둘로 가려요.";
+
+/** ZBLL(이어 치기에 ZBLL 공식이 들 때) */
+const ZBLL_WORDS =
+  "COLL·ZBLL은 해법 카드 ZZ(ZBLL)에서 배우는 마지막 층 공식이에요. COLL은 엣지 블럭이 다 위를 볼 때 코너 블럭 넷의 방향과 자리를 한 번에 맞추고, ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로 끝내는 모음이에요.";
+
 /**
  * 표 줄의 경우 이름. 대칭인 OLL의 다른 줄은 표 그림에서 윗면을 얼마나 돌려 둔 모습인지 붙인다(「쥔」이라 하면 큐브를 통째로
  * 돌리는 것으로 읽혔다, 둘째 독자 검토)
@@ -357,7 +382,7 @@ function cornerStep(
   const quiz = (inForm.find((u) => u.view === "") ?? inForm[0]) as Ll1Unit;
   return {
     kind: "quiz",
-    body: `① 코너 꼴부터 가려요. OLL ${num} 모양대로 쥐면 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}. 아래 표의 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색인지로 여섯 꼴이 갈려요. 「—」는 그 색인 스티커를 보지 않는다는 뜻이고, 한 자리에 둘이 적혀 있으면 둘 다 그 색이에요.${symmetric ? `\n${symmetric.trim()}` : ""}`,
+    body: `경우는 두 걸음으로 알아봐요. OLL ${num} 모양대로 쥐면 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}.\n① 코너 꼴부터 가려요. 아래 표의 코너 블럭 스티커 둘이 기준과 같은 색인지, 맞은편 색인지로 여섯 꼴이 갈려요. 「—」는 그 색인 스티커를 보지 않는다는 뜻이고, 한 자리에 둘이 적혀 있으면 둘 다 그 색이에요.${symmetric ? `\n${symmetric.trim()}` : ""}`,
     table: {
       head: ["코너 꼴", "기준과 같은 색", "기준과 맞은편 색"],
       rows: look.forms.map((f) => [f.name, stickers(f.same), stickers(f.opp)]),
@@ -384,7 +409,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
   const counts = ll1Counts(o);
   const hold = LL_HOLDS[o.oll]?.grip ?? "";
   const lead = !prev
-    ? `「1LLL 소개」에서 이름 읽는 법과 미리 읽기를 봤어요. 이제 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
+    ? `OLL 강 묶음 차례로 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
     : prev.bundle !== o.bundle
       ? `${bundleWord(prev.bundle)} 묶음의 OLL을 모두 익혔어요. 이제 ${bundleWord(o.bundle)} 묶음의 첫 OLL인 OLL ${o.num}의 ${n}가지를 익혀요.`
       : `${obj(`OLL ${prev.num}`)} 익혔어요. 이제 OLL ${o.num}의 ${n}가지를 익혀요.`;
@@ -393,7 +418,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
       ? ""
       : ` ${topic(`OLL ${o.num}`)} 윗면을 ${look.views === 2 ? "U2만큼" : "U만큼"} 돌려도 같은 모양이라, 노란 스티커가 표 그림과 같아지는 윗면 모습이 ${look.views === 2 ? "둘이에요" : "넷이에요"}. 어느 모습이든 다음 쪽 표에서 맞는 줄은 하나이고, 그 줄이 칠 공식 앞 윗면 돌리기를 알려 줘요.`;
   const parts = [
-    `${counts.combo}가지는 앞에서 배운 공식으로 이루어진 공식`,
+    `${counts.combo}가지는 앞에서 배운 공식을 이어 치는 공식`,
     counts.fresh > 0 ? `${counts.fresh}가지는 새로 외우는 공식` : "",
     counts.pair > 0
       ? `${counts.pair}가지는 1LLL 새 공식을 거꾸로·거울로 친 짝`
@@ -439,10 +464,14 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
     combos.find((id) => (pickOf(id).refs as string).includes(" + ")) ??
     (combos[0] as string);
   const taught = o.caseIds.filter((id) => ll1Role(id).role !== "combo");
+  // 이름 읽는 법을 보일 경우: 이름 가운데 윗면 돌리기가 있는 첫 경우
+  const example = o.caseIds.find(
+    (id) => ll1Name(id).split(" + ").length === 3,
+  ) as string;
   return [
     {
       kind: "quiz",
-      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${n}가지 가운데 ${copula(parts.join(", "))}.${before}\n이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요. 이어 치기부터 공식 하나로 바꿔 가요.`,
+      body: `${lead} 모두 OLL 강 「OLL ${o.num}」처럼 쥐어요. ${hold}\n${ll1Words(example)} 이름대로 미리 읽기로 치면 공식 하나를 몰라도 모두 풀려요.\n${n}가지 가운데 ${copula(parts.join(", "))}.${before} 이어 치기부터 공식 하나로 바꿔 가요.\n표는 ${n}가지를 코너 꼴로 접어 모았어요. ${CORNER_FORM_WORDS} 줄마다 적힌 알아보는 글은 기준 스티커와 같은 색·맞은편 색으로 읽어요. ${refStickerWords(look.ref, `OLL ${o.num} 모양대로 쥐면`)} 알아보는 법은 다음 쪽부터 익혀요.`,
       setup: { alg: ll1HeldSetup(skip ?? (o.caseIds[0] as string)) },
       mask: MASK,
       sheet: `ll-1lll-o${o.num}` as SheetName,
@@ -452,7 +481,7 @@ function ollSteps(o: Ll1OllInfo): LessonStep[] {
     ...look.forms.map((_, k) => edgeStep(look, k, i)),
     {
       kind: "look",
-      body: `${counts.combo}가지는 앞에서 배운 공식 하나나 둘을 이어 친 공식이에요. 전체 OLL·PLL, 2단계 공식, COLL·ZBLL 공식이나 그 거꾸로·거울이고, 둘 사이에 윗면 돌리기 하나가 들어갈 때도 있어요. 새로 외울 것은 어느 공식을 잇는지뿐이니 이것부터 바꿔 가요.\n표는 경우마다 공식 앞 윗면 돌리기와 이을 공식이에요. 아직 안 봤을 수 있는 COLL·ZBLL 공식은 돌리는 차례를 함께 적었어요.`,
+      body: `${counts.combo}가지는 앞에서 배운 공식 하나나 둘을 이어 친 공식이에요. 전체 OLL·PLL, 2단계 공식, COLL·ZBLL 공식이나 그 거꾸로·거울이고, 둘 사이에 윗면 돌리기 하나가 들어갈 때도 있어요. 새로 외울 것은 어느 공식을 잇는지뿐이니 이것부터 바꿔 가요.\n${ZBLL_WORDS}\n표는 경우마다 공식 앞 윗면 돌리기와 이을 공식이에요. 아직 안 봤을 수 있는 COLL·ZBLL 공식은 돌리는 차례를 함께 적었어요.`,
       table: {
         head: ["경우", "공식 앞", "이어 칠 공식"],
         rows: combos.map((id) => [
@@ -562,7 +591,7 @@ function introSteps(): LessonStep[] {
     },
     {
       kind: "quiz",
-      body: `알아보기는 OLL 강처럼 쥔 뒤 두 걸음이에요. 먼저 「기준 스티커」를 정해요. 위 층 코너 블럭의 노랗지 않은 스티커 가운데 OLL 모양마다 정해 둔 자리이고, 이 그림에서는 ${copula(STICKER_NAME[look.ref] as string)}. 색은 블럭을 알아보는 표시예요. 기준과 같은 색이면 기준 스티커와 같은 옆면이 제자리인 블럭이고, 맞은편 색은 맞춘 큐브에서 그 면과 마주 보는 면의 색이에요.\n① 코너 꼴: 코너 블럭 스티커 둘로 여섯 꼴 가운데 하나를 가려요. 코너 블럭이 서로 제자리, 대각선 코너 블럭 둘이 바뀜, 앞·오른쪽·뒤·왼쪽 코너 블럭 둘이 바뀜이에요. ② 기준과 같은 색인 엣지 블럭과 맞은편 색인 엣지 블럭이 어느 옆에 있는지로 열둘 가운데 하나를 가려요. 노랗지 않은 스티커가 윗면을 보면 「윗면 앞-오른쪽 스티커」처럼 윗면 자리로 불러요.`,
+      body: `알아보기는 OLL 강처럼 쥔 뒤 기준 스티커를 정하고 두 걸음으로 해요. ${refStickerWords(look.ref, "이 그림에서는")}\n① ${CORNER_FORM_WORDS} ② 기준과 같은 색인 엣지 블럭과 맞은편 색인 엣지 블럭이 어느 옆에 있는지로 열둘 가운데 하나를 가려요. 노랗지 않은 스티커가 윗면을 보면 「윗면 앞-오른쪽 스티커」처럼 윗면 자리로 불러요.`,
       setup: held,
       mask: MASK,
       quiz: {
@@ -605,7 +634,7 @@ function recogSteps(): LessonStep[] {
   return [
     {
       kind: "look",
-      body: "실제로 풀 때는 어느 경우인지 모른 채 마지막 층을 만나요. 알아보기는 네 걸음이에요. ① 위를 보는 노란 엣지 블럭이 넷이면 윗면이 다 노란지 봐요. 다 노라면 PLL 공식, 아니면 ZBLL 강의 「ZBLL 472 한 번에 알아보기」로 가요. ZBLL 강을 아직 안 봤으면 그 경우는 OLL·PLL 두 번으로 풀어요.\n② 엣지 블럭이 하나라도 뒤집혀 있으면 CFOP OLL 강의 마지막 강 「OLL 57 한 번에 알아보기」처럼 OLL 모양을 알아보고 그 OLL 강처럼 쥐어요. ③ 기준 스티커로 코너 꼴을, ④ 엣지 블럭 둘의 자리로 경우를 알아봐요. 그 경우의 공식을 아직 모르면 이름대로 미리 읽기로 풀어요. 표는 3,422가지를 OLL마다 접고 펴며 모은 것이에요.",
+      body: `실제로 풀 때는 어느 경우인지 모른 채 마지막 층을 만나요. ${ll1Words(id)} 그 경우의 공식을 아직 모르면 이름대로 미리 읽기로 풀어요.\n1LLL로 풀 때 알아보기는 네 걸음이에요. ① 위를 보는 노란 엣지 블럭이 넷이면 윗면이 다 노란지 봐요. 다 노라면 PLL 공식, 아니면 ZBLL 강의 「ZBLL 472 한 번에 알아보기」로 가요. ZBLL은 엣지 블럭이 다 위를 볼 때 마지막 층을 공식 하나로 끝내는 모음이고, 해법 카드 ZZ(ZBLL)에서 배워요. ZBLL 강을 아직 안 봤으면 그 경우는 OLL·PLL 두 번으로 풀어요.\n② 엣지 블럭이 하나라도 뒤집혀 있으면 CFOP OLL 강의 마지막 강 「OLL 57 한 번에 알아보기」처럼 OLL 모양을 알아보고 그 OLL 강처럼 쥐어요. ③ 위 층 코너 블럭 넷이 어떻게 놓였는지, ④ 엣지 블럭 둘의 자리로 경우를 알아봐요. 표는 3,422가지를 OLL마다 접고 펴며 모은 것이에요.`,
       setup: held,
       mask: MASK,
       sheet: "ll-1lll-all",
@@ -624,7 +653,7 @@ function recogSteps(): LessonStep[] {
     },
     {
       kind: "quiz",
-      body: `③ OLL 33처럼 쥐면 기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}. 코너 블럭 스티커 둘로 코너 꼴을 알아봐요.`,
+      body: `③ ${refStickerWords(look.ref, "OLL 33처럼 쥐면")}\n${CORNER_FORM_WORDS} 아래 표로 코너 꼴을 알아봐요.`,
       setup: held,
       mask: MASK,
       table: {

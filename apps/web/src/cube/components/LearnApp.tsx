@@ -19,6 +19,7 @@ import {
   basicsNext,
   basicsTabOf,
   beforeCourses,
+  beforeLessons,
   findLesson as findCourseLesson,
   isBasicsCourse,
   nextLesson,
@@ -76,7 +77,7 @@ import {
   WelcomePanel,
 } from "./LessonActs";
 import { LessonPages } from "./LessonPages";
-import { BeforeCourses } from "./MethodLessons";
+import { BeforeCourses, BeforeLessons } from "./MethodLessons";
 import { MoveText } from "./MoveChip";
 import { BuildPanel, PartsPanel } from "./PieceStage";
 import { useNoKeyboard } from "./PracticeCube";
@@ -335,12 +336,21 @@ function LessonView({
     <>
       <header className="flex flex-col gap-1">
         <LessonCrumbs course={course} basics={basics} tab={tab} />
-        {/* 깊은 주소로 바로 온 사람에게 먼저 볼 강의로 가는 길(아직 한 강도 열지 않은 강의만, 2026-12-05 점검) */}
-        <BeforeCourses
-          courses={beforeCourses(course).filter(
-            (c) => !c.lessons.some((l) => progress.lessons[l.id]),
-          )}
-        />
+        {/* 깊은 주소로 바로 온 사람에게 먼저 볼 강의로 가는 길(아직 한 강도 열지 않은 강의만, 2026-12-05 점검).
+            강 하나가 먼저 볼 강을 정했으면 강의 대신 그 강(아직 열지 않은 것만, docs/47 16-81) */}
+        {lesson.before ? (
+          <BeforeLessons
+            lessons={beforeLessons(lesson).filter(
+              (l) => !progress.lessons[l.id],
+            )}
+          />
+        ) : (
+          <BeforeCourses
+            courses={beforeCourses(course).filter(
+              (c) => !c.lessons.some((l) => progress.lessons[l.id]),
+            )}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
             {lessonIndex + 1}강 <KeepJosa text={lesson.title} />

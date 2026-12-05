@@ -350,6 +350,11 @@ export function beforeCourses(course: Course): Course[] {
   ];
 }
 
+/** 이 강 하나를 열기 전에 보면 좋은 강(`Lesson.before`, 없는 id는 건너뛴다) */
+export function beforeLessons(lesson: Lesson): Lesson[] {
+  return (lesson.before ?? []).flatMap((id) => findLesson(id)?.lesson ?? []);
+}
+
 /** 해법 배우기 크기 탭에서 이 과정을 보일 크기들(`sizes`, 없으면 `size` 하나) */
 export function courseSizes(course: Course): number[] {
   return course.sizes ?? [course.size];
