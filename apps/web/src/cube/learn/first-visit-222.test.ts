@@ -2,7 +2,7 @@
 // 기초 2×2」가 본다.
 import { describe, expect, it } from "vitest";
 
-import { BEGINNER_222 } from "./lessons-222";
+import { BASICS_222, BEGINNER_222 } from "./lessons-222";
 import { FROM_333_222 } from "./lessons-222-from333";
 
 /** 첫 층 강: 처음 맞추기는 「첫 층」, 3×3을 아는 사람의 2×2도 같은 쪽들을 쓴다 */
@@ -24,6 +24,45 @@ describe("2×2 처음 온 사람 막힘", () => {
         .flatMap((l) => l.steps.slice(1))
         .filter((s) => s.body.includes("몰라도")),
     ).toEqual([]);
+  });
+
+  it("기준 코너는 2×2 강 어디서나 흰-초록-주황이다(쪽마다 바뀌지 않는다)", () => {
+    const texts = [BASICS_222, BEGINNER_222, FROM_333_222].flatMap((c) =>
+      c.lessons.flatMap((l) =>
+        l.steps.flatMap((s) => [s.body, s.quiz?.why ?? ""]),
+      ),
+    );
+    const named = texts.flatMap((t) =>
+      [
+        ...t.matchAll(
+          /(흰-[가-힣]+-[가-힣]+) 코너 블럭을 기준으로|기준인 (흰-[가-힣]+-[가-힣]+)/g,
+        ),
+      ].map((m) => m[1] ?? m[2]),
+    );
+    expect(named.length).toBeGreaterThan(3);
+    expect([...new Set(named)]).toEqual(["흰-초록-주황"]);
+  });
+
+  it("「2×2의 조각」에서 한 조각만 색을 남긴 쪽은 그 까닭을 말한다", () => {
+    const play = BASICS_222.lessons[0]?.steps.find((s) => s.kind === "play");
+    expect(play?.body).toContain(
+      "조각 하나가 어떻게 움직이는지 따라가 보려고, 흰-초록-빨강 코너 블럭 하나만 색을 남겼어요.",
+    );
+  });
+
+  it("「첫 층」은 한눈에 끝 쪽에서 한 번만 알리고, 첫 층 강 첫 쪽은 같은 풀이를 되풀이하지 않는다", () => {
+    // 「전체 흐름」 강(한눈에와 첫 층 사이)이 단계 이름으로 첫 층을 쓰니 뜻은 한눈에 끝에 둔다
+    const places = BEGINNER_222.lessons.flatMap((l) =>
+      l.steps.flatMap((s, si) =>
+        s.body.includes("「첫 층」") ? [`${l.id} ${si + 1}쪽`] : [],
+      ),
+    );
+    expect(places).toEqual(["222-intro 6쪽"]);
+    const first = BEGINNER_222.lessons.find(
+      (l) => l.id === "222-first-layer-up",
+    )?.steps[0]?.body;
+    expect(first?.startsWith("첫 층부터 맞춰요. 흰 코너 넷을")).toBe(true);
+    expect(first).not.toContain("흰 면 쪽 한 층");
   });
 
   for (const lesson of firstLayers)

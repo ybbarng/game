@@ -7,7 +7,29 @@ import type { OrderedTerm } from "@/tutorial/term-order";
 /** 용어 하나: 글에서 쓴 꼴(use)과 뜻을 알리는 문장의 꼴(define). 모든 학습 자료가 같은 틀(`@/tutorial/term-order`)을 쓴다 */
 export type GlossaryTerm = OrderedTerm;
 
+/**
+ * 옆으로 나눈 층(「오른쪽 층」): 위·아래 층만 알리고 오른쪽 층을 썼다(2026-12-05 2×2 처음 보는 독자 검토). 3×3·2×2 처음
+ * 맞추기가 함께 쓴다
+ */
+export const SIDE_LAYER_TERM: GlossaryTerm = {
+  term: "옆으로 나눈 층(오른쪽 층·왼쪽 층)",
+  use: /오른쪽 층|왼쪽 층/,
+  define: /옆으로 나눠도/,
+};
+
+/**
+ * D가 도는 쪽: R·U만 예로 들고 D·D'로 블럭을 옮기게 했다(2026-12-05 2×2 처음 보는 독자 검토). 면 글자를 알리는 「D 아랫면」은
+ * 수가 아니라 보지 않는다
+ */
+export const D_TURN_TERM: GlossaryTerm = {
+  term: "D가 도는 쪽",
+  use: /(^|[^A-Za-z0-9])D(['2]|[를로])/m,
+  define: /앞면 아랫줄이 오른쪽으로/,
+};
+
 export const GLOSSARY_333: GlossaryTerm[] = [
+  SIDE_LAYER_TERM,
+  D_TURN_TERM,
   { term: "스티커", use: /스티커/, define: /「스티커」/ },
   // 「조각으로 보기」는 큐브와 만나기 둘째 단계의 단추 이름이다. 눌러서 조각을 보인 뒤 다음 단계가 뜻을 알린다(2026-11-26 사용자 흐름)
   { term: "조각", use: /조각(?!으로 보기)/, define: /「조각」/ },
