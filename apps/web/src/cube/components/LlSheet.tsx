@@ -9,12 +9,14 @@ import type { LlGroup, LlSet } from "../learn/ll-groups";
 import {
   isLlOverview,
   isPllSet,
+  type Ll1FormBlock,
+  type LlRow,
   type LlSheetName,
-  ll1SheetFormsOf,
   ll1ShownReady,
   llCase,
   llCaseName,
   llGroupExtra,
+  llSheetBlock,
   llSheetGroups,
   llShownState,
   loadLl1Shown,
@@ -291,6 +293,27 @@ function OverviewGroup({
  * 1LLL OLL 표: 72줄을 한 번에 펼치면 휴대폰에서 아주 길어, 코너 꼴(여섯)마다 접고 펴며 편 꼴의 줄만 그린다(docs/47 16-74).
  * 그 OLL 연습·다 익혔는지 확인은 표 끝 그대로다
  */
+/**
+ * 묶음 머리 글(쥐는 법·기준 스티커처럼 모든 줄에 같은 것, docs/47 16-82). 줄 글에서 뺐으니 표를 내려 한 줄만 보는 사람도
+ * 함께 보도록 머리 칸을 화면 위에 붙여 둔다(sticky)
+ */
+function HeadNote({ text }: { text: string }) {
+  if (text === "") return null;
+  // 접는 칸 제목(summary) 안에도 들어가 문단 대신 block span
+  return (
+    <span
+      data-sheet-head
+      className="block break-keep text-white/80 text-xs wrap-anywhere"
+    >
+      <KeepJosa text={text} />
+    </span>
+  );
+}
+
+/** 표를 내려도 화면 위에 붙어 있는 머리 칸(배경은 강 화면 아래 쪽 넘기는 줄과 같다) */
+const STICKY_HEAD =
+  "sticky top-0 z-10 -mx-2 bg-neutral-900/95 px-2 py-1 backdrop-blur";
+
 function Ll1FormList({
   group,
   colors,
@@ -298,49 +321,46 @@ function Ll1FormList({
   group: LlGroup;
   colors: readonly number[];
 }) {
-  const forms = useMemo(() => ll1SheetFormsOf(group), [group]);
+  const block = useMemo(() => llSheetBlock(group), [group]);
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-1.5">
       <h3 className="break-keep font-semibold">
         <KeepJosa text={group.label} />
       </h3>
-      {forms.map((f) => (
-        <Ll1Form
-          key={f.name}
-          name={f.name}
-          group={group}
-          ids={f.ids}
-          colors={colors}
-        />
+      <HeadNote text={block.head} />
+      {(block.forms ?? []).map((f) => (
+        <Ll1Form key={f.name} form={f} group={group} colors={colors} />
       ))}
     </div>
   );
 }
 
 function Ll1Form({
-  name,
+  form,
   group,
-  ids,
   colors,
 }: {
-  name: string;
+  form: Ll1FormBlock;
   group: LlGroup;
-  ids: string[];
   colors: readonly number[];
 }) {
   const [open, setOpen] = useState(false);
   return (
     <details
-      data-sheet-form={name}
+      data-sheet-form={form.name}
       onToggle={(e) => setOpen(e.currentTarget.open)}
       className="rounded-lg bg-white/5 px-2 py-1"
     >
-      <summary className="cursor-pointer break-keep py-1">
-        {name} · {ids.length}가지
+      {/* 편 칸은 꼴 이름과 꼴 머리(코너 블럭 스티커 글)를 위에 붙여 둔다 */}
+      <summary
+        className={`cursor-pointer break-keep py-1 ${open ? `${STICKY_HEAD} rounded-t-lg` : ""}`}
+      >
+        {form.name} · {form.rows.length}가지
+        {open && <HeadNote text={form.head} />}
       </summary>
       {open && (
         <div className="pb-1">
-          <CaseRows group={group} ids={ids} colors={colors} />
+          <CaseRows group={group} rows={form.rows} colors={colors} />
         </div>
       )}
     </details>
@@ -354,29 +374,35 @@ function CaseList({
   group: LlGroup;
   colors: readonly number[];
 }) {
+  const block = useMemo(() => llSheetBlock(group), [group]);
   return (
     <div data-sheet-group={group.key} className="flex flex-col gap-2">
-      <h3 className="break-keep font-semibold">
-        <KeepJosa text={group.label} />
-      </h3>
-      <CaseRows group={group} ids={group.caseIds} colors={colors} />
+      <div
+        className={`flex flex-col gap-1 ${block.head === "" ? "" : STICKY_HEAD}`}
+      >
+        <h3 className="break-keep font-semibold">
+          <KeepJosa text={group.label} />
+        </h3>
+        <HeadNote text={block.head} />
+      </div>
+      <CaseRows group={group} rows={block.rows} colors={colors} />
     </div>
   );
 }
 
 function CaseRows({
   group,
-  ids,
+  rows,
   colors,
 }: {
   group: LlGroup;
-  ids: string[];
+  rows: LlRow[];
   colors: readonly number[];
 }) {
   const { mask, done } = llGroupExtra(group.key);
   return (
     <ol className="grid gap-2 lg:grid-cols-2">
-      {ids.map((id) => {
+      {rows.map(({ id, look, grip }) => {
         const c = llCase(id);
         return (
           <li
@@ -410,12 +436,16 @@ function CaseRows({
                   </span>
                 ))}
               </span>
-              <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                <KeepJosa text={c.look} />
-              </p>
-              <p className="break-keep text-white/75 text-xs wrap-anywhere">
-                <KeepJosa text={c.grip} />
-              </p>
+              {look !== "" && (
+                <p className="break-keep text-white/75 text-xs wrap-anywhere">
+                  <KeepJosa text={look} />
+                </p>
+              )}
+              {grip !== "" && (
+                <p className="break-keep text-white/75 text-xs wrap-anywhere">
+                  <KeepJosa text={grip} />
+                </p>
+              )}
               <a
                 href={trainHref({ set: group.set, cases: [id] })}
                 data-sheet-train={id}

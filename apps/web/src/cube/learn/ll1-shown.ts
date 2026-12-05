@@ -2,12 +2,12 @@
 // 1LLL OLL 표를 열 때만 불러온다(`ll-sheets.ts` `loadLl1Shown`). 그림은 OLL 강 쥔 모양(흰 면 아래로 쥐고 「공식 앞 윗면 돌리기 +
 // 공식」을 거꾸로 친 것)이고, 공식은 공식 앞 윗면 돌리기 + 고른 공식(덩어리)이다. 그림 그대로 쥐고 차례대로 치면 다 맞는다
 // (끝에 윗면 돌리기가 남을 수 있다).
-import { ro } from "@/lib/josa";
+import { copula, ro } from "@/lib/josa";
 import { ll1Alg, ll1OllInfo, ll1Parse } from "./algs-1lll";
 import { LL_HOLDS } from "./full-ll-picks";
 import type { LlShown } from "./ll-sheets";
 import { ll1Pick, ll1PickChunks } from "./ll1-picks";
-import { ll1OllLook, mainUnit, unitText } from "./ll1-recog";
+import { ll1OllLook, mainUnit, STICKER_NAME, unitText } from "./ll1-recog";
 
 const cache = new Map<string, LlShown>();
 
@@ -54,6 +54,8 @@ export function ll1Shown(id: string): LlShown {
     ],
     look: unitText(look, mainUnit(look, id)),
     grip: `${hold} ${turn}`.trim(),
+    // 열람 표 묶음 머리(docs/47 16-82): 줄 글의 「기준」이 어느 스티커인지
+    head: `기준 스티커는 ${copula(STICKER_NAME[look.ref] as string)}.`,
   };
   cache.set(id, out);
   return out;

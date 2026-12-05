@@ -7,7 +7,7 @@
 // - Tran 꼴([R1]): 기준 스티커(여기서는 앞면·오른쪽 면 윗줄 끝 가운데 노랗지 않은 첫 스티커)와 같은 색인 엣지 블럭과 맞은편
 //   색인 엣지 블럭이 어느 옆(앞·오른쪽·뒤·왼쪽)에 있는지 본다. 찾는 엣지 블럭이 뒤·왼쪽에 있으면 거울 판이나 기울여 봐야 한다.
 import { cubieToFacelets, faceletsToCubie } from "@game/cube-solver";
-import { wa } from "@/lib/josa";
+import { copula, wa } from "@/lib/josa";
 import { ENDS, type End, type SpotRule } from "./coll-picks";
 import { type Ll, llInverse, llMul, llOfAlg, zbllCatalog } from "./ll-cases";
 
@@ -191,6 +191,10 @@ export interface TranRule {
   opp: EdgeSide;
   /** 알아보는 글(COLL 강 쥔 모양에서) */
   say: string;
+  /** 열람 표 줄 글: 기준 스티커 이름은 묶음 머리 한 번(`refSay`)으로 올리고 다른 점만(docs/47 16-82) */
+  row: string;
+  /** 열람 표 묶음 머리: 기준 스티커가 어디인지 */
+  refSay: string;
 }
 
 /** 경우의 Tran 꼴 조건과 글 */
@@ -202,6 +206,8 @@ export function tranRule(held: Ll): TranRule {
     same,
     opp,
     say: `옆 스티커가 ${wa(ENDS[ref])} 같은 색인 엣지 블럭이 ${SIDE_WORD[same]}에, 맞은편 색인 엣지 블럭이 ${SIDE_WORD[opp]}에 있어요.`,
+    row: `기준과 같은 색인 엣지 블럭이 ${SIDE_WORD[same]}에, 맞은편 색인 엣지 블럭이 ${SIDE_WORD[opp]}에 있어요.`,
+    refSay: `기준 스티커는 ${copula(ENDS[ref])}.`,
   };
 }
 
