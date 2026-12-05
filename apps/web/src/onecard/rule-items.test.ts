@@ -39,6 +39,11 @@ describe("원카드 규칙 한눈에", () => {
     expect(all).not.toMatch(/엎어 (쌓아 )?둔 더미에서|엎어 둔 더미/);
   });
 
+  it("무늬 기호와 이름 사이는 줄이 바뀌지 않는 띄어쓰기로 묶는다", () => {
+    for (const name of ["♠ 스페이드", "◆ 다이아몬드", "♥ 하트", "♣ 클로버"])
+      expect(text("카드 내기")).toContain(name);
+  });
+
   it("「장 수」를 띄어 쓰고, 따옴표는 낫표로 쓴다", () => {
     expect(all).not.toMatch(/장수/);
     expect(all).not.toMatch(/['"]/);
