@@ -54,6 +54,7 @@ import {
   updateSettings,
   useCubeSettings,
 } from "../settings";
+import { PRIME_SWITCH } from "../touch-text";
 import { type CubeView, loadCubeView } from "../view";
 import { CubePosterPair } from "./CubePosterPair";
 import { type FlowSize, FlowStripView, useFlowStrip } from "./FlowStrip";
@@ -665,7 +666,7 @@ export function CubePlay({
           onChange={setPrime}
           className="h-11 text-sm sm:h-9"
         >
-          {faceNames ? "반대 방향" : "′ 반대"}
+          {faceNames ? "반대 방향" : PRIME_SWITCH}
         </ToggleSwitch>
         {!faceNames &&
           moreButtonMoves(n).some((b) => !extraButtons?.includes(b)) && (

@@ -15,7 +15,12 @@ import { PATTERN_LINKS, PATTERNS } from "../patterns/data";
 import { CUBIE_STAGES } from "../practice/size-stages";
 import { stageSize } from "../practice/types";
 import { ALG_SETS } from "./alg-sets";
-import { loosePieceWords, movedPieceWords } from "./glossary-333";
+import {
+  D_TURN_TERM,
+  loosePieceWords,
+  movedPieceWords,
+  SIDE_LAYER_TERM,
+} from "./glossary-333";
 import { COURSES, courseById } from "./index";
 import { coursePlaces, courseSummaries } from "./term-places";
 import { type Course, GOALS } from "./types";
@@ -213,6 +218,8 @@ const PICTURE_TERMS: OrderedTerm[] = [
 /** 2×2 처음 맞추기: 3×3을 몰라도 읽는 과정이라 층·구석 이름·거꾸로부터 스스로 알린다(2026-11-10) */
 const TERMS_222: OrderedTerm[] = [
   { term: "층", use: /층/, define: /「층」/ },
+  SIDE_LAYER_TERM,
+  D_TURN_TERM,
   {
     term: "위 층·아래 층",
     use: /위 층|아래 층/,

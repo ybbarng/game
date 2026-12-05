@@ -31,11 +31,11 @@ describe("수 흐름 띠 합치기", () => {
     expect(texts(play(3, "U U"))).toEqual(["U2"]);
   });
 
-  it("U U U → U′", () => {
-    expect(texts(play(3, "U U U"))).toEqual(["U′"]);
+  it("U U U → U'(강 글·단추와 같은 작은따옴표)", () => {
+    expect(texts(play(3, "U U U"))).toEqual(["U'"]);
   });
 
-  it("U U′ → 지움(되돌리기도 반대 수라 앞 수를 지운다)", () => {
+  it("U U' → 지움(되돌리기도 반대 수라 앞 수를 지운다)", () => {
     expect(texts(play(3, "R U U'"))).toEqual(["R"]);
     expect(texts(play(3, "U2 U2"))).toEqual([]);
   });
@@ -57,7 +57,7 @@ describe("수 흐름 띠 합치기", () => {
     expect(s.items.map((i) => [i.text, i.rotation, i.color])).toEqual([
       ["x", true, null],
       ["R", false, 0],
-      ["y′", true, null],
+      ["y'", true, null],
     ]);
     expect(s.times).toHaveLength(1);
   });
