@@ -314,9 +314,12 @@ export function llSheetBlock(g: LlGroup): {
 } {
   const top = llRowBlock(g.caseIds);
   if (g.set !== "1lll") return top;
-  const known = sentencesOf(top.head);
+  // 기준 스티커 문장(경우 자료의 `head`)은 묶음 머리가 아니라 꼴 칸 머리에 둔다: 칸 머리는 표를 내려도 위에 붙어 있어
+  // 줄의 「기준과 같은 색…」을 한 줄만 보는 사람도 읽는다(코너 꼴 글도 기준으로 말한다)
+  const ref = llCase(g.caseIds[0] as string).head ?? "";
+  const known = sentencesOf(top.head).filter((s) => s !== ref);
   return {
-    head: top.head,
+    head: known.join(" "),
     rows: [],
     forms: ll1SheetFormsOf(g).map((f) => {
       const b = llRowBlock(f.ids, [

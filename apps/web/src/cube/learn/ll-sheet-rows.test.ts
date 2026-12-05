@@ -61,12 +61,11 @@ describe("열람 표 줄 글", () => {
   it("1LLL OLL 33: 쥐는 법은 묶음 머리, 코너 꼴 글은 꼴 칸 머리에 한 번, 줄에는 엣지 블럭 자리와 공식 앞 윗면 돌리기만", () => {
     const g = LL_GROUPS.find((x) => x.key === "1lll-o33");
     const b = llSheetBlock(g as (typeof LL_GROUPS)[number]);
-    expect(b.head).toBe(
-      "기준 스티커는 앞면 오른쪽 끝이에요. 위를 보는 노란 코너 블럭 둘을 오른쪽에 두고 쥐어요.",
-    );
+    expect(b.head).toBe("위를 보는 노란 코너 블럭 둘을 오른쪽에 두고 쥐어요.");
+    // 기준 스티커 문장은 꼴 칸 머리(표를 내려도 위에 붙어 있는 칸)에: 줄의 「기준」을 한 줄만 봐도 읽게
     const front = b.forms?.find((f) => f.name === "앞 코너 블럭 둘이 바뀜");
     expect(front?.head).toBe(
-      "윗면 뒤-왼쪽 스티커가 기준과 같은 색이고, 오른쪽 면 뒤쪽 끝이 맞은편 색이에요.",
+      "기준 스티커는 앞면 오른쪽 끝이에요. 윗면 뒤-왼쪽 스티커가 기준과 같은 색이고, 오른쪽 면 뒤쪽 끝이 맞은편 색이에요.",
     );
     const skip = front?.rows.find((r) => r.id === "ll1-o33-skip");
     expect(skip?.look).toMatch(
