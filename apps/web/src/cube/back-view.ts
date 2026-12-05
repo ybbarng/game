@@ -54,7 +54,14 @@ export function lessonBackView(
 export function backViewText(text: string, mode: BackView): string {
   if (mode === "mirror") return text;
   return text
-    .replace(/끌어서 둘러보거나 거울에서 눌러요/g, "끌어서 둘러보고 눌러요")
+    .replace(
+      /끌어서 둘러보거나 거울(에서| 판에서) 눌러요/g,
+      "끌어서 둘러보고 눌러요",
+    )
+    .replace(
+      /큐브를 끌어 둘러보거나, 큐브 둘레의 거울 판에서 눌러요\. 거울 판은 [^.]*\./g,
+      "큐브를 끌어 둘러보고 눌러요.",
+    )
     .replace(/\(거울에서도 돼요\)/g, "(끌어서 둘러봐도 돼요)")
     .replace(/\(뒤쪽은 거울에서\)/g, "(뒤쪽은 끌어서 둘러보고)");
 }

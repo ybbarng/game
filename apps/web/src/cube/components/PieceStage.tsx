@@ -26,7 +26,7 @@ import {
   PART_NAME,
   topic,
 } from "../learn/build";
-import { marksForSlots, pieceName, stickerAtHit } from "../learn/interact";
+import { marksForSlots, stickerAtHit } from "../learn/interact";
 import { type CubeSettings, hexColor } from "../settings";
 import type { CubeView } from "../view";
 import { loadCubeView } from "../view";
@@ -166,11 +166,13 @@ function Swatches({
   );
 }
 
+/**
+ * 들어 올린 조각 이름: 이 쪽(1강 2쪽)은 블럭 종류 이름을 알리기 전이라 종류 대신 스티커 수와 색으로 부른다(「스티커
+ * 3장이 붙은 흰-빨강-초록 조각」, 2026-12-05 처음 온 사람 점검)
+ */
 const pieceLabel = (p: number) => {
   const faces = pieceFaces(N, p);
-  const type =
-    faces.length === 1 ? "center" : faces.length === 2 ? "edge" : "corner";
-  return `${faces.map((f) => COLOR_NAME[f]).join("-")} ${pieceName(type)}`;
+  return `스티커 ${faces.length}장이 붙은 ${faces.map((f) => COLOR_NAME[f]).join("-")} 조각`;
 };
 
 /** 분해·조립의 조각 이름(2026-11-05 용어: 센터·엣지·코너 블럭, 예: 흰-초록 엣지 블럭) */

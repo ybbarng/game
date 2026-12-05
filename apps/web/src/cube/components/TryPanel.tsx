@@ -11,7 +11,9 @@ import type { Command } from "../input";
 import { courseById } from "../learn/courses";
 import { focusMarks, focusMoves } from "../learn/focus";
 import { countsAsMove, goalMet, maskFor } from "../learn/judge";
+import { moveSentence } from "../learn/move-words";
 import { algTokens } from "../learn/notation";
+import { knowsNotation } from "../learn/notation-taught";
 import {
   lessonStepIsRandom as stepIsRandom,
   lessonStepStart as stepStart,
@@ -88,6 +90,8 @@ export function TryPanel({
       : null;
   const goal = step.goal ?? "solved";
   const answer = useMemo(() => algTokens(step.alg ?? ""), [step.alg]);
+  // 표기를 배우기 전 강은 힌트를 표기 대신 말로(learn/move-words.ts)
+  const words = !knowsNotation(lesson.id);
   // 모범 답이 없는 3×3 초보자 해 보기·마무리: 두 단계 힌트(1 = 지금 경우, 2 = 다음 수). 계산은 필요할 때 불러온다
   const taught = useMemo(() => taughtHintKind(lesson, step), [lesson, step]);
   const [hintMod, setHintMod] = useState<HintModule | null>(null);
@@ -308,7 +312,7 @@ export function TryPanel({
             }}
             className="rounded-lg bg-amber-400/90 px-3 py-1.5 font-semibold text-black disabled:opacity-40"
           >
-            힌트(다음 수)
+            {words ? "힌트" : "힌트(다음 수)"}
           </button>
         )}
         <button
@@ -335,7 +339,27 @@ export function TryPanel({
           </button>
         )}
       </div>
-      {hints > 0 && (
+      {hints > 0 && words && (
+        <ol
+          className="flex flex-col items-center gap-1 text-sm"
+          data-cube-hint-words
+        >
+          {answer.slice(0, hints).map((t, i) => (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: 같은 수가 되풀이된다
+              key={`${i}-${t}`}
+              data-cube-hint={i === hints - 1 ? t : undefined}
+              className={cn(
+                "break-keep rounded px-2 py-0.5",
+                i === hints - 1 ? "bg-amber-400 text-black" : "bg-white/10",
+              )}
+            >
+              {moveSentence(t)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {hints > 0 && !words && (
         <p className="flex flex-wrap justify-center gap-1 font-mono text-sm">
           <span className="font-sans text-white/60 text-xs">모범 답:</span>
           {answer.slice(0, hints).map((t, i) => (

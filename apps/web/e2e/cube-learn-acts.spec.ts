@@ -233,7 +233,10 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   await expect(count).toHaveAttribute("data-find-count", "0/6");
   // 엣지 칸(위 앞 가운데)은 틀림: 세지 않고 빨강으로 알린다
   await page.locator('[data-sticker-cell="7"]').click();
-  await expect(find.getByRole("status")).toContainText("엣지 블럭");
+  // 엣지·코너 블럭의 뜻은 6쪽에서 알린다: 종류 이름 대신 스티커 수로(2026-12-05 처음 온 사람 점검)
+  await expect(find.getByRole("status")).toHaveText(
+    "그건 센터 블럭이 아니에요. 스티커가 2장인 조각이에요. 다시 찾아보세요.",
+  );
   await expect(count).toHaveAttribute("data-find-count", "0/6");
   // 센터 블럭 하나를 고르면 색이 드러나고 표시가 붙는다. 다시 누르면 풀린다
   const top = page.locator('[data-sticker-cell="4"]');
@@ -262,9 +265,9 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   await page.locator('[data-sticker-cell="31"]').click();
   await expect(find).toHaveAttribute("data-act-passed", "");
   await shot(page, "learn-color-scheme-find", info.project.name);
-  // 흰색 위·초록색 앞이면 오른쪽은? 주황색은 틀림, 빨간색이 맞음
+  // 흰색 위·초록색 앞이면 뒤는? 앞 쪽의 맞은편 짝으로 푼다. 주황색은 틀림(무엇을 떠올릴지 알린다), 파란색이 맞음
   await goStep(page, 4);
-  // 위(흰색, 칸 4)·앞(초록색, 칸 22) 센터 블럭만 보이고, 답인 오른쪽(칸 13)은 가려 있다
+  // 위(흰색, 칸 4)·앞(초록색, 칸 22) 센터 블럭만 보이고, 오른쪽(칸 13)은 가려 있다
   await expect(
     page.locator("[data-sticker]:not([data-sticker-hidden])"),
   ).toHaveCount(2);
@@ -280,9 +283,10 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   const pick = page.locator('[data-act="quiz"]');
   await page.locator("[data-learn-quiz] [data-choice='1']").click();
   await expect(pick).not.toHaveAttribute("data-act-passed", "");
-  await page.locator("[data-learn-quiz] [data-choice='0']").click();
+  await expect(pick).toContainText("초록색의 맞은편");
+  await page.locator("[data-learn-quiz] [data-choice='2']").click();
   await expect(pick).toHaveAttribute("data-act-passed", "");
-  await expect(pick).toContainText("맞출 수 없어요");
+  await expect(pick).toContainText("빨간색이 오른쪽");
   await shot(page, "learn-color-scheme-quiz", info.project.name);
 
   // 분해·조립: 분해 → 축 → 센터(흰·초록은 먼저) → 엣지 둘 → 나머지 → 코너 하나 → 나머지
@@ -357,6 +361,11 @@ test("배우기: 조각의 움직임은 센터 → 엣지 → 코너, 자리와 
   );
   await inputReady(page);
   await shot(page, "learn-pieces-u-once", info.project.name);
+  // 표기는 3강에서 배운다: 힌트는 표기(U′) 대신 말로(2026-12-05 처음 온 사람 점검)
+  await page.locator("[data-cube-hint-button]").click();
+  await expect(page.locator("[data-cube-hint-words]")).toHaveText(
+    "앞면 윗줄이 오른쪽으로 가게 윗면을 한 번 돌려요.",
+  );
   const buttons = page.locator("[data-cube-buttons] button");
   for (let i = 0; i < 3; i++) await buttons.filter({ hasText: /^U$/ }).click();
   await expect(page.locator("[data-cube-try]")).toHaveAttribute(

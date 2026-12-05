@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
-import { copula } from "@/lib/josa";
+import { copula, subj } from "@/lib/josa";
 import { MIRROR_VIEW_MIN_WIDTH } from "../back-view";
 import { type StickerMarks, stickersFromState } from "../bridge";
 import type { Command } from "../input";
@@ -38,7 +38,7 @@ import {
   turnProgress,
 } from "../learn/interact";
 import { algTokens as algTokensOf } from "../learn/notation";
-import type { Lesson, LessonStep } from "../learn/types";
+import type { Lesson, LessonStep, PieceType } from "../learn/types";
 import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
 import { type CubeView, loadCubeView, type MarkTone } from "../view";
@@ -179,14 +179,19 @@ export function FindPanel({
       // 제자리가 아닌 블럭 세기: 같은 종류인데 틀렸으면 그 블럭은 제자리다
       const home =
         target.misplaced && p && (!target.piece || p.type === target.piece);
+      // 다른 종류를 눌렀으면 종류 이름 대신 스티커 수로 알린다: 1강 3쪽은 엣지·코너 블럭의 뜻을 알리기 전이다
+      // (2026-12-05 처음 온 사람 점검)
+      const otherKind = target.piece && p && p.type !== target.piece;
       setMiss(
         home
           ? "그 블럭은 제자리예요. 색이 닿은 센터 블럭 색과 같아요."
-          : slot.length > 1
-            ? `그 자리는 ${slot.map((c) => COLOR_NAME[c]).join("·")} 센터 사이예요. 다시 찾아보세요.`
-            : p
-              ? `그건 ${hidden ? "" : `${colorNames(p.colors)} `}${copula(pieceName(p.type))}. 다시 찾아보세요.`
-              : "다시 찾아보세요.",
+          : otherKind
+            ? `그건 ${subj(pieceName(target.piece as PieceType))} 아니에요. 스티커가 ${p.colors.length}장인 조각이에요. 다시 찾아보세요.`
+            : slot.length > 1
+              ? `그 자리는 ${slot.map((c) => COLOR_NAME[c]).join("·")} 센터 사이예요. 다시 찾아보세요.`
+              : p
+                ? `그건 ${hidden ? "" : `${colorNames(p.colors)} `}${copula(pieceName(p.type))}. 다시 찾아보세요.`
+                : "다시 찾아보세요.",
       );
       if (r.piece !== null)
         setFlash({ piece: r.piece, tone: "wrong", at: Date.now() });
@@ -375,7 +380,7 @@ export function QuizPanel({
           >
             {right
               ? `맞아요! ${quiz.why}`
-              : "아쉬워요. 그림을 다시 보고 골라 보세요."}
+              : (quiz.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")}
           </p>
         )}
       </div>
