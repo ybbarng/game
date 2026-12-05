@@ -216,7 +216,7 @@ test("3D: 뒷면 거울 판이 생기고, 판 칸을 눌러 뒤쪽 조각을 찾
   await expect(
     page.locator("[data-cube-still] [data-cube-posters]"),
   ).toHaveCount(0);
-  await expect(page.locator("[data-step-body]")).toContainText("거울에서");
+  await expect(page.locator("[data-step-body]")).toContainText("거울 판에서");
   // 뒤·왼쪽·아래 판의 가운데 칸 = 안 보이는 세 면의 센터 블럭
   const count = page.locator("[data-find-count]");
   for (const [i, panel] of ["-z", "-x", "-y"].entries()) {
