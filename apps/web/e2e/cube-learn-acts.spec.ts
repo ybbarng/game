@@ -732,4 +732,11 @@ test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 �
   await page.goto("/cube/learn?lesson=333-piece-moves");
   const stage = page.locator("[data-act='play'] [data-stage-box]");
   await expect(stage).toHaveCSS("padding-left", "16px");
+  // 큐브를 화면에 들이면 아래에 붙은 쪽 넘김 줄 위에 놓인다(줄 밑에 가려지면 손가락 끌기가 줄에 떨어졌다, #549)
+  await stage.scrollIntoViewIfNeeded();
+  const sb = (await stage.boundingBox()) as { y: number; height: number };
+  const navBox = (await page.locator("[data-lesson-nav]").boundingBox()) as {
+    y: number;
+  };
+  expect(sb.y + sb.height).toBeLessThanOrEqual(navBox.y);
 });
