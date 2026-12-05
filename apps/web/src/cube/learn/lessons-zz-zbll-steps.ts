@@ -307,7 +307,7 @@ const ZBLL_DEF =
 
 /** ZBLL과 이 묶음의 COLL */
 const zbllWords = (coll: string) =>
-  `${ZBLL_DEF} 이 묶음은 COLL 「${coll}」 공식으로 코너 블럭 넷의 방향과 자리를 맞춘 뒤 엣지 자리 공식을 한 번 더 쳐야 하는 경우예요. 두 번 칠 것을 표의 공식 하나로 끝내요.`;
+  `${ZBLL_DEF} 이 묶음은 COLL 「${coll}」 공식으로 코너 블럭 넷의 방향과 자리를 맞춘 뒤 엣지 자리 공식이 하나 더 드는 경우예요. 이 두 공식을 표의 공식 하나로 줄여요.`;
 
 /** 표의 경우 이름 「엣지 꼴」(`coll`은 「COLL 「T 모양 2」」·「그 묶음의 COLL」) */
 const edgeFormWords = (coll: string) =>
@@ -348,7 +348,7 @@ function groupSteps(key: string): LessonStep[] {
       kind: "quiz",
       // 문단마다 한 가지(무엇을 익히나 / ZBLL·COLL / 쥐는 법 / 표 이름 엣지 꼴). 「ZBLL 소개」를 건너뛰고 바로 온 사람도
       // 읽게 그 강에서 푸는 낱말을 짧게 다시 푼다(docs/47 16-82)
-      body: `${lead}${eight}\n${zbllWords(g.coll.name)}\n모두 COLL 강 「${g.coll.name}」처럼 쥐어요. ${collShape(g.coll.lesson).hold}\n${edgeFormWords(`COLL 「${g.coll.name}」`)}`,
+      body: `${lead}${eight}\n${zbllWords(g.coll.name)}\n쥐는 법은 COLL 강 ${wa(`「${g.coll.name}」`)} 같아요. ${collShape(g.coll.lesson).hold}\n${edgeFormWords(`COLL 「${g.coll.name}」`)}`,
       setup: { alg: zbllHeldSetup(first) },
       mask: MASK,
       sheet: `ll-${key}` as SheetName,
