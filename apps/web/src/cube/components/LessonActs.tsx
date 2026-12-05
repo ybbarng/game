@@ -805,6 +805,7 @@ export function PlayPanel({
         settings={settings}
         onMove={onMove}
         onCommand={onCommand}
+        {...(spec.buttons ? { extraButtons: spec.buttons } : {})}
         onSticker={
           spec.choose
             ? (sticker) => {

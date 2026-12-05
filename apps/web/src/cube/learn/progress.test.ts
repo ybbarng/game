@@ -312,6 +312,14 @@ describe("배우기 진도", () => {
       setup: { alg: "F2 D R2" },
       alg: "y F2 y' D' F2",
     });
+    // 2×2 한눈에 1판 3번 시연(코너 돌리기와 그 거꾸로) → 2판 5번
+    const intro222 = COURSES.flatMap((c) => c.lessons).find(
+      (l) => l.id === "222-intro",
+    );
+    expect(intro222?.steps[5]).toMatchObject({
+      kind: "demo",
+      alg: "R' D' R D D' R' D R",
+    });
   });
 
   it("깨진 값이나 막힌 저장소에서도 빈 진도로 돈다", () => {

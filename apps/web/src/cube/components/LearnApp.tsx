@@ -13,7 +13,10 @@ import {
 import { withFlowPick } from "../learn/beginner-cases";
 import { courseMethod } from "../learn/course-method";
 import {
-  basicsSizeOf,
+  BASICS_SIZES,
+  basicsLessonNo,
+  basicsNext,
+  basicsTabOf,
   beforeCourses,
   findLesson as findCourseLesson,
   isBasicsCourse,
@@ -227,14 +230,27 @@ function LessonView({
   );
   // id로 찾는다(쪽을 나중에 불러온 강은 쪽을 붙인 새 객체로 넘어온다)
   // 강 번호는 해법 화면 강 줄과 같은 번호(learn/method-lessons.ts lessonNo), 해법이 아닌 강의(기초)는 강의 안 차례
-  const no = lessonNo(lesson.id);
+  const basics = isBasicsCourse(course);
+  // 기초 강을 연 크기 탭(주소 `?n=`, 표기 읽기처럼 여러 탭에 보이는 강): 강 번호·돌아가기·다음 강이 따른다
+  const [tabFromUrl, setTabFromUrl] = useState<number | null>(null);
+  useEffect(() => {
+    try {
+      const n = Number(new URLSearchParams(window.location.search).get("n"));
+      setTabFromUrl((BASICS_SIZES as readonly number[]).includes(n) ? n : null);
+    } catch {
+      setTabFromUrl(null);
+    }
+  }, []);
+  const tab = basics ? basicsTabOf(course, lesson.id, tabFromUrl) : 0;
+  const no = basics ? basicsLessonNo(lesson.id, tab) : lessonNo(lesson.id);
   const lessonIndex =
-    no !== undefined
+    no !== undefined && no > 0
       ? no - 1
       : course.lessons.findIndex((l) => l.id === lesson.id);
   // 기초 단원의 마지막은 초보자 과정 첫 단원으로 이어진다(docs/47 16-27)
-  const next = nextLesson(course, lesson.id);
-  const basics = isBasicsCourse(course);
+  const next = basics
+    ? basicsNext(course, lesson.id, tab)
+    : nextLesson(course, lesson.id);
   const passed = progress.lessons[lesson.id]?.passed ?? [];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 단원을 열 때 한 번
@@ -317,7 +333,7 @@ function LessonView({
   return (
     <>
       <header className="flex flex-col gap-1">
-        <LessonCrumbs course={course} basics={basics} />
+        <LessonCrumbs course={course} basics={basics} tab={tab} />
         {/* 깊은 주소로 바로 온 사람에게 먼저 볼 강의로 가는 길(아직 한 강도 열지 않은 강의만, 2026-12-05 점검) */}
         <BeforeCourses
           courses={beforeCourses(course).filter(
@@ -768,7 +784,16 @@ function Crumb({ children }: { children: ReactNode }) {
  * 강의가 하나라 강의 칸은 두지 않는다(같은 것을 두 번 말했다, 2026-11-28 사용자). 강 제목은 경로 아래에 크게 보인다.
  * 기초 강은 큐브의 기초 하나(기초는 해법이 아니다)
  */
-function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
+function LessonCrumbs({
+  course,
+  basics,
+  tab,
+}: {
+  course: Course;
+  basics: boolean;
+  /** 기초 강을 연 크기 탭(`basicsTabOf`) */
+  tab: number;
+}) {
   const method = basics ? undefined : courseMethod(course);
   // 누르는 자리는 위아래로 44px(보이는 줄 높이는 그대로, 2026-12-05 처음 온 사람 점검: 16px였다)
   const link =
@@ -785,10 +810,8 @@ function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
       {basics ? (
         <a
           href={
-            // 3×3이 아닌 기초 강은 그 크기 탭으로 돌아간다(docs/47 16-35)
-            basicsSizeOf(course) === 3
-              ? BASICS_HREF
-              : `${BASICS_HREF}?n=${basicsSizeOf(course)}`
+            // 3×3이 아닌 탭에서 연 기초 강은 그 크기 탭으로 돌아간다(docs/47 16-35·16-79)
+            tab === 3 ? BASICS_HREF : `${BASICS_HREF}?n=${tab}`
           }
           data-lesson-back
           className={link}

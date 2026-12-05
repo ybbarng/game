@@ -60,6 +60,7 @@ export function StageHeader({
   const stages = stagesFor(course, lessonId);
   if (!stages || stages.length === 0) return null;
   const place = lessonPlace(course, lessonId);
+  if (place.kind === "extra") return null;
   const label =
     place.kind === "stage"
       ? `${stages.length}단계 중 ${place.index + 1}단계`

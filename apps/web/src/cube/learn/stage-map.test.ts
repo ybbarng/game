@@ -2,6 +2,7 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import { describe, expect, it } from "vitest";
 
+import { METHOD_COURSES } from "./courses";
 import { COURSES } from "./index";
 import { goalMet } from "./judge";
 import { lessonPlace, mapLessonId, STAGE_SPECS, stagesFor } from "./stage-map";
@@ -53,6 +54,22 @@ describe("단계 지도", () => {
       expect(lesson?.steps.some((s) => s.kind === "quiz")).toBe(true);
     },
   );
+
+  it("단계 띠 밖에 덧붙은 강은 「마무리」가 아니다: 마무리는 강의 끝 「처음부터 끝까지」 하나뿐", () => {
+    // 2026-12-05 2×2 처음 온 사람 점검: 오르테가 카드에서 연 「오르테가 소개」 머리에 「마무리」와 2×2 처음 맞추기 띠가 보였다
+    // 띠가 없는 강의(페트루스·6×6·7×7)는 강 머리에 띠가 없어 보지 않는다
+    const staged = METHOD_COURSES.filter((x) => x.stages?.length);
+    const places = staged.flatMap((c) =>
+      c.lessons.map((l) => [c.id, l.id, lessonPlace(c, l.id).kind] as const),
+    );
+    expect(
+      places.filter(([, , k]) => k === "extra").map(([, id]) => id),
+    ).toEqual(["222-ortega"]);
+    // 「마무리」로 보이는 강은 강의마다 끝의 「처음부터 끝까지」뿐(없는 강의도 있다)
+    expect(
+      places.filter(([cid, id, k]) => k === "after" && id !== `${cid}-finale`),
+    ).toEqual([]);
+  });
 
   it("3×3 초보자: 지도 → 일곱 단계 → 마무리(준비인 조각·표기는 큐브의 기초로 옮겼다)", () => {
     const c = courseOf("333-beginner");

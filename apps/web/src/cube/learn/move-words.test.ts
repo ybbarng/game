@@ -1,7 +1,7 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import { describe, expect, test } from "vitest";
 
-import { BASICS, METHOD_COURSES } from "./courses";
+import { BASICS, BASICS_COURSES, METHOD_COURSES } from "./courses";
 import { moveClause, moveSentence, movesClause } from "./move-words";
 import { knowsNotation } from "./notation-taught";
 
@@ -72,6 +72,31 @@ describe("돌리기 말(표기를 배우기 전 강)", () => {
       for (const l of c.lessons) expect(knowsNotation(l.id), l.id).toBe(true);
   });
 
+  test("다른 강의를 마친 사람을 위한 기초 강(「3×3에서 2×2로」, 4×4·5×5 조각)은 표기를 안다, 2×2부터 하는 사람의 조각 강은 모른다", () => {
+    const basics = BASICS_COURSES.filter((c) => c.id !== BASICS.id).flatMap(
+      (c) => c.lessons.map((l) => [l.id, knowsNotation(l.id)]),
+    );
+    expect(basics).toEqual([
+      ["222-pieces", false],
+      ["222-from333-corners", true],
+      ["444-pieces", true],
+      ["555-pieces", true],
+    ]);
+  });
+
+  test("표기를 배우기 전 강의 돌려 보는 쪽은 면 이름 단추 여섯으로 할 수 있는 것만 시킨다(안쪽 층·가운데 층 없음)", () => {
+    // 2026-12-05 2×2 점검: 4×4·5×5 조각 강을 배우기 전으로 보면 놀이판 「안쪽 층을 돌려 보세요」를 단추로 할 수 없었다
+    const asks = BASICS_COURSES.flatMap((c) => c.lessons)
+      .filter((l) => !knowsNotation(l.id))
+      .flatMap((l) =>
+        l.steps
+          .filter((s) => ["play", "turn", "try", "look"].includes(s.kind))
+          .filter((s) => /(안쪽|가운데) 층을 돌[리려]/.test(s.body))
+          .map((s) => `${l.id}: ${s.body}`),
+      );
+    expect(asks).toEqual([]);
+  });
+
   test("표기를 배우기 전 강의 해 보기 힌트는 수마다 말로 쓸 수 있다(면 돌리기만)", () => {
     const hints = BASICS.lessons
       .filter((l) => !knowsNotation(l.id))
@@ -90,8 +115,8 @@ describe("돌리기 말(표기를 배우기 전 강)", () => {
     ]);
   });
 
-  test("표기를 배우기 전 강의 쪽 글에는 면 글자 표기가 없다", () => {
-    for (const c of [BASICS])
+  test("표기를 배우기 전 강의 쪽 글에는 면 글자 표기가 없다(크기 탭마다의 기초 강 모두)", () => {
+    for (const c of BASICS_COURSES)
       for (const l of c.lessons.filter((x) => !knowsNotation(x.id)))
         for (const [i, s] of l.steps.entries())
           expect(s.body, `${l.id} ${i + 1}쪽`).not.toMatch(

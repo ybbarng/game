@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { useCurrentSize } from "../current-size";
-import { BASICS_SIZES, basicsLessons, basicsSizeFor } from "../learn/courses";
+import {
+  BASICS_SIZES,
+  basicsLessonHref,
+  basicsLessons,
+  basicsSizeFor,
+} from "../learn/courses";
 import { type LearnProgress, loadLearn } from "../learn/progress";
 import {
   BASICS_TITLE,
@@ -15,7 +20,6 @@ import {
 import { useCubeSettings } from "../settings";
 import type { ModelSize } from "../view/core-layout";
 import { CoreCube } from "./CoreCube";
-import { lessonHref } from "./LearnLinks";
 import { SizePicker } from "./SizePicker";
 import "@/cube/components/cube-fx.css";
 
@@ -119,7 +123,8 @@ export function BasicsApp() {
               return (
                 <li key={l.id}>
                   <a
-                    href={lessonHref(l.id)}
+                    // 크기와 상관없는 강(표기 읽기)은 연 탭을 넘긴다: 강 번호·돌아가기·다음 강이 이 탭을 따른다
+                    href={basicsLessonHref(l.id, n)}
                     data-lesson={l.id}
                     data-lesson-done={done ? "" : undefined}
                     className={cardClass}

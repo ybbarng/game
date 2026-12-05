@@ -758,7 +758,13 @@ export type LessonPlace =
   | { kind: "prep" }
   | { kind: "map" }
   | { kind: "stage"; index: number }
-  | { kind: "after" };
+  /** 마무리(섞인 큐브를 처음부터 끝까지) */
+  | { kind: "after" }
+  /**
+   * 단계 띠 밖에 덧붙은 강(2×2 처음 맞추기의 「오르테가 소개」): 마무리도 단계도 아니라 띠를 보이지 않는다. 「마무리」로
+   * 보였다(2026-12-05 2×2 처음 온 사람 점검)
+   */
+  | { kind: "extra" };
 
 /** 단원 머리에 보일 띠: 과정 띠에 없고 다른 해법 카드의 단계로만 배우는 강이면 그 띠(`altStages`), 아니면 과정 띠 */
 export function stagesFor(
@@ -782,5 +788,8 @@ export function lessonPlace(course: Course, lessonId: string): LessonPlace {
   if (lessonId === mapLessonId(course.id)) return { kind: "map" };
   const map = course.lessons.findIndex((l) => l.id === mapLessonId(course.id));
   const me = course.lessons.findIndex((l) => l.id === lessonId);
-  return map >= 0 && me < map ? { kind: "prep" } : { kind: "after" };
+  if (map >= 0 && me < map) return { kind: "prep" };
+  return lessonId === `${course.id}-finale`
+    ? { kind: "after" }
+    : { kind: "extra" };
 }

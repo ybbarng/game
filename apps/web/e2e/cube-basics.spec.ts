@@ -222,6 +222,32 @@ test("크기마다의 기초 강: 돌아가기는 그 크기 탭, 다음 강은 
   }
 });
 
+test("크기 탭에서 연 기초 강: 강 번호는 목록 번호, 표기 읽기는 연 탭으로 돌아가고 그 크기 해법 강의로 이어진다", async ({
+  page,
+}) => {
+  // 2026-12-05 2×2 처음 온 사람 점검: 2×2 탭 목록의 2·3이 강 머리에서 「1강 3×3에서 2×2로」·3×3 차례로 보였고, 2×2 탭에서
+  // 연 표기 읽기는 3×3 탭으로 돌아가 3×3 처음 맞추기로 이어졌다
+  await no3d(page);
+  await page.goto("/cube/basics?n=2");
+  await page.locator('[data-lesson="222-from333-corners"]').click();
+  await expect(page.locator("[data-lesson-title]")).toHaveText(
+    "2강 3×3에서 2×2로",
+  );
+  await page.goto("/cube/basics?n=2");
+  await page.locator('[data-lesson="333-notation"]').click();
+  await expect(page).toHaveURL("/cube/learn/333-notation?n=2");
+  await expect(page.locator("[data-lesson-title]")).toHaveText("3강 표기 읽기");
+  await expect(page.locator("[data-lesson-back]")).toHaveAttribute(
+    "href",
+    "/cube/basics?n=2",
+  );
+  await page.locator("[data-step-to]").last().click();
+  await expect(page.locator("[data-lesson-next]")).toHaveAttribute(
+    "href",
+    "/cube/learn/222-intro",
+  );
+});
+
 test("기초 단원: 돌아가기는 큐브의 기초, 마지막 단원 다음은 초보자 과정 첫 단원", async ({
   page,
 }) => {

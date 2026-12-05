@@ -1,5 +1,6 @@
 // 배우기 과정 목록(docs/47 8절). 단원 글(lessons-*.ts)을 모으는 곳은 여기 하나다.
 // 단원 글을 고치면 이 파일을 부르는 화면만 다시 시험한다: 과정이 필요 없는 화면은 notation·types·alg-sets를 바로 부른다.
+import { lessonPath } from "../nav/learn-paths";
 import { withFinale } from "./finale";
 import { TWO_LOOK_LL } from "./lessons-2look";
 import { BASICS_222, BEGINNER_222 } from "./lessons-222";
@@ -86,6 +87,50 @@ const BASICS_EVERY_SIZE = BASICS_333.lessons.filter(
 export function basicsLessons(n: number): Lesson[] {
   const own = (BASICS_BY_SIZE[n] ?? []).flatMap((c) => c.lessons);
   return [...own, ...BASICS_EVERY_SIZE.filter((l) => !own.includes(l))];
+}
+
+/**
+ * 기초 강을 연 크기 탭(2026-12-05 2×2 처음 온 사람 점검): 크기와 상관없는 강(표기 읽기)은 여러 탭에 보여, 탭에서 열 때
+ * 주소 `?n=`로 넘긴다(`basicsLessonHref`). 주소 크기 탭에 그 강이 있으면 그 탭, 아니면 그 강의 기초 과정의 탭.
+ * 강 번호·돌아가기·다음 강이 이 탭을 따른다. 표기 읽기를 2×2 탭에서 열면 「3강」, 돌아가기는 2×2 탭, 다음 강은 2×2
+ * 처음 맞추기 첫 강이다(전에는 3×3 탭 차례 「3강」·3×3 탭·3×3 처음 맞추기로 이어졌다)
+ */
+export function basicsTabOf(
+  course: Course,
+  lessonId: string,
+  fromUrl?: number | null,
+): number {
+  if (fromUrl != null && basicsLessons(fromUrl).some((l) => l.id === lessonId))
+    return fromUrl;
+  return basicsSizeOf(course);
+}
+
+/** 기초 강 화면 머리의 강 번호: 그 크기 탭 강 목록의 차례(목록 화면의 번호와 같다) */
+export function basicsLessonNo(lessonId: string, tab: number): number {
+  return basicsLessons(tab).findIndex((l) => l.id === lessonId) + 1;
+}
+
+/** 크기 탭에서 강을 여는 주소: 그 강의 기초 과정 탭이 아니면 탭 크기를 붙인다 */
+export function basicsLessonHref(lessonId: string, tab: number): string {
+  const found = findLesson(lessonId);
+  const path = lessonPath(lessonId);
+  return found && basicsSizeOf(found.course) !== tab
+    ? `${path}?n=${tab}`
+    : path;
+}
+
+/**
+ * 기초 강의 「다음 강」: 그 강을 연 크기 탭의 강의 탭이면 강의 차례대로(`nextLesson`), 다른 탭에서 연 크기와 상관없는 강
+ * (표기 읽기)이면 그 탭의 첫 기초 과정이 이어지는 해법 강의의 첫 강
+ */
+export function basicsNext(
+  course: Course,
+  lessonId: string,
+  tab: number,
+): Lesson | null {
+  if (basicsSizeOf(course) === tab) return nextLesson(course, lessonId);
+  const then = BASICS_BY_SIZE[tab]?.[0]?.continues;
+  return (then && courseById(then)?.lessons[0]) || null;
 }
 
 /** 큐브의 기초 과정 모두(3×3 먼저) */
