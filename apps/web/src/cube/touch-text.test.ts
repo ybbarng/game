@@ -50,6 +50,13 @@ describe("기기마다 다른 돌리는 법(쪽 자료 how, 2026-12-05)", () => 
     expect(howText("keys", false)).toContain("키보드 키를 눌러");
   });
 
+  it("반대 스위치를 알리는 문장은 모두 끌 때까지 켜져 있다고 말한다(단추를 눌러도 꺼지지 않는 `CubePlay` 동작)", () => {
+    // 2026-12-05 2×2 처음 온 사람 점검: 한 번 친 뒤 저절로 꺼지는지 글에 없었다. 동작은 화면 시험 cube-basics가 본다
+    const sayings = [HOW_TO.turn.touch, HOW_TO.turn.pointer, HOW_TO.keys.touch];
+    for (const t of sayings) expect(t).toMatch(/반대/);
+    expect(sayings.filter((t) => !t.includes("다시 끌 때까지"))).toEqual([]);
+  });
+
   it("표기를 배우기 전 쪽(turn)의 문장에는 면 글자 표기가 없다", () => {
     for (const t of Object.values(HOW_TO.turn))
       expect(t).not.toMatch(/(?<![A-Za-z])[UDRLFBMxyz](?![A-Za-z])/);

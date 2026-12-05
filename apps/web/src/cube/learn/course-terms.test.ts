@@ -243,7 +243,25 @@ const TERMS_222: OrderedTerm[] = [
   { term: "퍼뮤(쓰지 않음)", use: /퍼뮤|수네|헤드라이트/, define: /$^/ },
 ];
 
+/**
+ * 큐브의 기초 2×2(「2×2의 조각」, 2×2부터 하는 사람의 첫 강): 2×2에 있는 코너 블럭부터 알리고, 없는 엣지·센터 블럭은
+ * 이름을 먼저 소개하지 않는다. 가리기·거울 판은 풀고 쓴다(2026-12-05 2×2 처음 온 사람 점검)
+ */
+const TERMS_BASICS_222: OrderedTerm[] = [
+  { term: "조각", use: /조각/, define: /「조각」은/ },
+  { term: "코너 블럭", use: /코너 블럭/, define: /「코너 블럭」/ },
+  { term: "엣지 블럭(2×2에 없음)", use: /엣지 블럭/, define: /$^/ },
+  {
+    term: "센터 블럭",
+    use: /센터 블럭/,
+    define: /면 한가운데에 움직이지 않는 센터 블럭/,
+  },
+  { term: "가리기(까만 큐브)", use: /가리기|까만|까맣/, define: /「가리기」/ },
+  { term: "거울 판", use: /거울/, define: /거울 판은 큐브의/ },
+];
+
 const SCOPE: Record<string, OrderedTerm[]> = {
+  "cube-basics-222": TERMS_BASICS_222,
   "222-beginner": [...NOTATION, ...TERMS_222],
   "222-from333": [
     ...NOTATION,
