@@ -489,18 +489,7 @@ test(
   "윷놀이 배우기: 공정한 던지기 단원에서 직접 던지고, 쓸어 던지면 낙이라 다시 한다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    // 앞 단원 다섯을 마친 사람(공정한 던지기는 여섯째 단원이라 그 전에는 잠겨 있다)
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "yut-tutorial",
-        JSON.stringify({
-          state: {
-            completed: ["goal", "shortcut", "capture", "bonus", "home"],
-          },
-          version: 0,
-        }),
-      );
-    });
+    // 처음 온 사람도 여섯째 단원(공정한 던지기)을 바로 연다(단원은 잠그지 않는다)
     await page.goto("/yut");
     await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
     await page.getByRole("button", { name: /공정한 던지기/ }).click();

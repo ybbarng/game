@@ -553,7 +553,7 @@ export const LESSONS: readonly Lesson[] = [
         kind: "explain",
         title: "이제 한 판!",
         body: [
-          "배운 것을 모두 써서 컴퓨터 4명과 한 판을 끝까지 해 봐요.",
+          "컴퓨터 4명과 한 판을 끝까지 해 봐요.",
           "이번 판에는 **추천 카드**에 빛이 나요. 따라 해도 되고, 내 생각대로 해도 돼요.",
           '모르는 말이 나오면 게임 화면의 "설정"에 있는 용어 사전에서 다시 볼 수 있어요. 마이티 은어도 거기 모아 두었어요.',
         ],
@@ -566,7 +566,7 @@ export const LESSONS: readonly Lesson[] = [
         scenario: null,
         check: ({ events }) =>
           events.some((e) => e.type === "roundScored") ? "success" : null,
-        success: "튜토리얼을 모두 마쳤어요! 이제 마이티를 할 줄 알아요.",
+        success: "한 판을 끝냈어요! 이제 마이티를 할 줄 알아요.",
         fail: "",
       },
     ],
