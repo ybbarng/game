@@ -306,7 +306,7 @@ function MethodsHome({
         <p className="break-keep text-sm text-white/80" data-learn-start>
           큐브를 처음 맞춰 본다면{" "}
           <a
-            href="?method=beginner"
+            href={methodPath("beginner")}
             onClick={(ev) => {
               ev.preventDefault();
               go({ method: "beginner" });
