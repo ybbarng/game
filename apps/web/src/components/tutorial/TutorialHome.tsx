@@ -36,7 +36,8 @@ export function TutorialHome<View, Event, Scenario, Action>({
   return (
     <main
       className={cn(
-        "flex min-h-dvh justify-center p-4",
+        // 낱말 중간에서 줄이 바뀌지 않게(단원 요약이 「이긴 / 다」로 끊겼다)
+        "flex min-h-dvh justify-center break-keep p-4 wrap-anywhere",
         SAFE_P4,
         tutorial.background,
       )}

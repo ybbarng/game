@@ -25,6 +25,7 @@ export function Section({
 /**
  * 옵션·규칙 화면의 틀: 제목과 「처음으로」, 그 아래 반투명 판.
  * 게임마다 다른 것은 바탕(`bg`)과 판 색(`panelClassName`)뿐이다.
+ * 한국어 글이 낱말 중간에서 줄이 바뀌지 않게 낱말 단위로 줄을 바꾼다(`break-keep`, 상자보다 긴 낱말만 `wrap-anywhere`).
  */
 export function SubScreen({
   title,
@@ -47,7 +48,7 @@ export function SubScreen({
     <main
       data-game={game}
       className={cn(
-        "flex min-h-dvh justify-center p-4 text-white",
+        "flex min-h-dvh justify-center break-keep p-4 text-white wrap-anywhere",
         SAFE_P4,
         bg,
       )}

@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import {
   expect,
   fastForwardUntil,
@@ -6,6 +8,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 /*
  * 원카드 화면 시험(docs/42 14절). 혼자 하기는 `?seed=`로 패를 정한다(씨앗 10: 둘이서 5장, 첫 차례에 7을 낼 수 있다).
@@ -118,7 +121,12 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
     .first()
     .getAttribute("data-card");
   expect(seven).not.toBeNull();
+  // 엎어 둔 카드는 배우기·규칙과 같은 이름(「버린 더미를 치세요」에서 이쪽을 치지 않게)
+  await expect(page.locator("[data-deck]")).toContainText(/가져올 더미 \d+장/);
   await playCard(page, seven as string, touch);
+  // 무늬를 고르는 동안은 「낼 카드를 누르세요」가 함께 뜨지 않는다(두 안내가 어긋난다)
+  await expect(page.getByText("7을 내요. 바꿀 무늬를 고르세요.")).toBeVisible();
+  await expect(page.getByText(/낼 카드를 누르세요/)).toHaveCount(0);
   await page.getByRole("button", { name: "하트", exact: true }).click();
   await expect(hand(page).locator(`[data-card="${seven}"]`)).toHaveCount(0);
 
@@ -154,6 +162,44 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-end.png") });
   expect(errors).toEqual([]);
+});
+
+/** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */
+async function breaksAtSpaces(locator: Locator, what: string) {
+  const { lines, words, lineWords } = await linesBreakAtSpaces(locator);
+  expect(
+    lineWords,
+    `${what} 줄 ${JSON.stringify(lines)}이 낱말 중간에서 끊겼다`,
+  ).toEqual(words);
+}
+
+test("원카드 규칙·옵션: 설명 글이 낱말 중간에서 줄이 바뀌지 않고, 규칙은 더미를 잠깐 누르고 있어야 한다고 알린다", async ({
+  page,
+}) => {
+  await page.goto("/onecard");
+  await ready(page);
+  await page.getByRole("button", { name: "원카드는?" }).click();
+  const rules = page.locator("dd");
+  await expect(rules).toHaveCount(11);
+  await expect(
+    page.getByText(/더미는 손을 떼기 전에 잠깐 누르고 있어야 쳐져요/),
+  ).toBeVisible();
+  for (const [i, dd] of (await rules.all()).entries())
+    await breaksAtSpaces(dd, `규칙 ${i + 1}번`);
+  await noOverflow(page);
+  await page.getByRole("button", { name: "처음으로" }).click();
+
+  // 옵션의 컴퓨터 단계 설명(공통 옵션 틀)
+  await page.getByRole("button", { name: "옵션" }).click();
+  await page.getByRole("button", { name: "입문", exact: true }).click();
+  await breaksAtSpaces(page.getByText(/헛외침도 해요/), "단계 설명");
+  await page.getByRole("button", { name: "처음으로" }).click();
+
+  // 친구와 하기 첫 화면(공통 방 화면)의 방 종류 설명. 방은 만들지 않는다
+  await page.getByRole("button", { name: /다함께 원카드/ }).click();
+  const kind = page.getByText(/방장 기기도 남의 패를 볼 수 없고/);
+  await expect(kind).toBeVisible();
+  await breaksAtSpaces(kind, "방 종류 설명");
 });
 
 const flights = async (page: Page) =>

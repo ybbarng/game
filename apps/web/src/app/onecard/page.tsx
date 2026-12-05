@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   ...pageMeta({
     title: "원카드 · One Card",
     description:
-      "트럼프로 하는 원카드. 무늬나 숫자를 맞춰 먼저 다 내고, 한 장 남으면 가운데 더미를 탁 쳐서 원카드! 컴퓨터와 혼자 하기, PC와 휴대폰 모두.",
+      "트럼프로 하는 원카드. 무늬나 숫자를 맞춰 먼저 다 내고, 한 장 남으면 버린 더미를 탁 쳐서 원카드! 혼자라면 컴퓨터와, 친구와는 링크 하나로. 규칙은 배우기에서 차근차근. PC와 휴대폰 모두.",
     path: "/onecard",
   }),
   applicationName: "원카드",

@@ -20,7 +20,7 @@ const TERMS: OrderedTerm[] = [
   { term: "손패", use: /손패/, define: /\(\*\*손패\*\*\)/ },
   { term: "공격·받아치기", use: /받아치|받아쳐/, define: /\*\*받아쳐서\*\*/ },
   { term: "헛외침", use: /헛외침/, define: /미리 치면 헛외침/ },
-  { term: "잡힘", use: /잡혀|잡기|잡으|잡았/, define: /\(잡힘\)/ },
+  { term: "잡힘", use: /잡혀|잡기|잡으|잡았/, define: /\*\*잡혔다\*\*고 하고/ },
   { term: "파산", use: /파산/, define: /\*\*파산\*\*해서/ },
 ];
 
