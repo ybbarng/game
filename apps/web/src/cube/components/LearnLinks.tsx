@@ -42,8 +42,9 @@ export function drillLabel(set: AlgSet, group?: string): string {
   return groupLabelOf(set, group) ?? drillTitle(set);
 }
 
+// 휴대폰에서 누르는 자리는 44px(2026-12-06 처음 온 사람 점검)
 const linkClass =
-  "rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/15";
+  "inline-flex items-center rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/15 max-sm:min-h-11";
 
 /** 과정 마지막 단원의 마지막 단계에 보이는 「다음에 할 것」 */
 export function CourseNext({ course }: { course: Course }) {
@@ -78,7 +79,7 @@ export function CourseNext({ course }: { course: Course }) {
                   href={lessonHref(c.lessons[0]?.id ?? "")}
                   className={
                     pick
-                      ? "flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black text-sm transition active:scale-[0.97]"
+                      ? "flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black text-sm transition active:scale-[0.97] max-sm:min-h-11"
                       : linkClass
                   }
                 >

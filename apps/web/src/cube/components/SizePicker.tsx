@@ -62,7 +62,8 @@ export function SizePicker({
           }}
           className={cn(
             // 색은 바로 바꾼다(고른 칸이 둘로 보이는 때가 없게), 누를 때 크기만 움직인다
-            "min-w-11 rounded-lg px-2 py-1 text-sm tabular-nums transition-transform active:scale-[0.97] disabled:opacity-50",
+            // 휴대폰에서 누르는 자리는 44px(2026-12-06 처음 온 사람 점검: 28px였다)
+            "min-w-11 rounded-lg px-2 py-1 text-sm tabular-nums transition-transform active:scale-[0.97] disabled:opacity-50 max-sm:min-h-11",
             s === value
               ? "bg-sky-500 font-semibold text-black"
               : "text-white/70 hover:bg-white/10 hover:text-white",

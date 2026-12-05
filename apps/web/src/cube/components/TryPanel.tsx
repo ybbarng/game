@@ -12,6 +12,7 @@ import type { Command } from "../input";
 import { courseById } from "../learn/courses";
 import { focusMarks, focusMoves } from "../learn/focus";
 import { countsAsMove, goalMet, maskFor } from "../learn/judge";
+import { lessonButtons } from "../learn/lesson-buttons";
 import { moveSentence } from "../learn/move-words";
 import { algTokens } from "../learn/notation";
 import { knowsNotation } from "../learn/notation-taught";
@@ -91,6 +92,7 @@ export function TryPanel({
       : null;
   const goal = step.goal ?? "solved";
   const answer = useMemo(() => algTokens(step.alg ?? ""), [step.alg]);
+  const extraButtons = useMemo(() => lessonButtons(lesson), [lesson]);
   // 표기를 배우기 전 강은 힌트를 표기 대신 말로(learn/move-words.ts)
   const words = !knowsNotation(lesson.id);
   // 모범 답이 없는 3×3 초보자 해 보기·마무리: 두 단계 힌트(1 = 지금 경우, 2 = 다음 수). 계산은 필요할 때 불러온다
@@ -444,6 +446,8 @@ export function TryPanel({
         onMove={onMove}
         onCommand={onCommand}
         want={want}
+        // 강이 쓰는 수 가운데 기본 단추 줄에 없는 것(큰 큐브 2R·Uw, OLL r·f, learn/lesson-buttons.ts)
+        extraButtons={extraButtons}
       />
     </div>
   );

@@ -349,7 +349,7 @@ export function StageMapDemo({
           type="button"
           disabled={at === 0}
           onClick={() => pick(at - 1)}
-          className="rounded-lg bg-white/10 px-3 py-1.5 text-sm disabled:opacity-40"
+          className="rounded-lg bg-white/10 px-3 py-1.5 text-sm disabled:opacity-40 max-sm:min-h-11"
         >
           ◀ 이전 단계
         </button>
@@ -358,7 +358,7 @@ export function StageMapDemo({
           data-stage-next
           disabled={at === stages.length - 1}
           onClick={() => pick(at + 1)}
-          className="rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black text-sm disabled:opacity-40"
+          className="rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-black text-sm disabled:opacity-40 max-sm:min-h-11"
         >
           다음 단계 ▶
         </button>

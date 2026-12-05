@@ -693,7 +693,7 @@ function LessonView({
               type="button"
               data-lesson-done
               onClick={() => setProgress(markLessonDone(lesson.id))}
-              className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-black text-sm"
+              className="min-h-11 rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-black text-sm"
             >
               {progress.lessons[lesson.id]?.done ? "끝낸 강 ✓" : "강 끝내기"}
             </button>
@@ -702,7 +702,7 @@ function LessonView({
                 data-lesson-drill={lesson.drill}
                 href={drillHref(lesson.drill, lesson.drillGroup)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
-                className="rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
+                className="inline-flex min-h-11 items-center rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
               >
                 이 공식 연습하기: {drillLabel(lesson.drill, lesson.drillGroup)}
               </a>
@@ -712,7 +712,7 @@ function LessonView({
                 data-lesson-check={lesson.drillGroup}
                 href={drillHref(lesson.drill, lesson.drillGroup, true)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
-                className="rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
+                className="inline-flex min-h-11 items-center rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
               >
                 다 익혔는지 확인
               </a>
@@ -725,7 +725,7 @@ function LessonView({
                   setAt(lastTry);
                   e.currentTarget.blur();
                 }}
-                className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97]"
+                className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97] max-sm:min-h-11"
               >
                 {/* 무엇이 남았는지 쪽 번호로(2026-12-05 처음 온 사람 점검: 「혼자 해 보기 남음」만으로는 알 수 없었다) */}
                 {lastTry + 1}쪽 해 보기 남음
@@ -737,7 +737,7 @@ function LessonView({
                 data-lesson-next={tryLeft ? "plain" : "strong"}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
                 className={cn(
-                  "ml-auto rounded-lg px-4 py-2 text-sm",
+                  "ml-auto inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm",
                   tryLeft
                     ? "bg-white/10 text-white/80 hover:bg-white/15"
                     : "bg-sky-500 font-semibold text-black",

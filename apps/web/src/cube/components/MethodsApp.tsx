@@ -398,7 +398,7 @@ function CourseScreen({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-md border border-white/20 px-2.5 py-1 text-sm"
+          className="rounded-md border border-white/20 px-2.5 py-1 text-sm max-sm:min-h-11"
           data-method-back
         >
           ← 해법 목록

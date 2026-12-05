@@ -149,7 +149,7 @@ export function BeforeCourses({ courses }: { courses: readonly Course[] }) {
           {i > 0 && ", "}
           <a
             href={lessonHref((c.lessons[0] as Course["lessons"][number]).id)}
-            className="inline-flex min-h-8 items-center underline hover:text-amber-100"
+            className="inline-flex min-h-8 items-center underline hover:text-amber-100 max-sm:min-h-11"
           >
             {courseLabel(c)}
           </a>

@@ -419,7 +419,7 @@ function CaseRows({
               <a
                 href={trainHref({ set: group.set, cases: [id] })}
                 data-sheet-train={id}
-                className="mt-auto self-start rounded-lg bg-sky-500 px-3 py-1 font-semibold text-black text-xs hover:bg-sky-400"
+                className="mt-auto inline-flex items-center self-start rounded-lg bg-sky-500 px-3 py-1 font-semibold text-black text-xs hover:bg-sky-400 max-sm:min-h-11"
               >
                 연습
               </a>
@@ -449,14 +449,14 @@ function Actions({
       <a
         href={trainHref(base)}
         data-sheet-train-all
-        className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15"
+        className="inline-flex items-center rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15 max-sm:min-h-11"
       >
         {n.toLocaleString("ko-KR")}개 모두 연습
       </a>
       <a
         href={trainHref({ ...base, check: true })}
         data-sheet-check
-        className="rounded-lg bg-emerald-400 px-3 py-1.5 font-semibold text-black hover:bg-emerald-300"
+        className="inline-flex items-center rounded-lg bg-emerald-400 px-3 py-1.5 font-semibold text-black hover:bg-emerald-300 max-sm:min-h-11"
       >
         다 익혔는지 확인
       </a>
