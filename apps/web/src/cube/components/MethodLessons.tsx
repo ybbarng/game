@@ -184,7 +184,7 @@ function BeforeLinks({
             href={lessonHref(l.lesson)}
             className="inline-flex min-h-8 items-center underline hover:text-amber-100 max-sm:min-h-11"
           >
-            {l.label}
+            <KeepJosa text={l.label} />
           </a>
         </span>
       ))}
