@@ -63,7 +63,7 @@ const NOTATION: OrderedTerm[] = [
   {
     term: "넓게 돌리기(Rw·Uw)",
     use: /[RLUDFB]w/,
-    define: /Rw라고도 적어요|w를 붙인 Rw/,
+    define: /Rw라고도 적어요|w를 붙인 [RLUDFB]w/,
   },
   {
     term: "안쪽 층(2R)",
@@ -76,7 +76,8 @@ const CFOP_TERMS: OrderedTerm[] = [
   {
     term: "2단계 OLL·PLL",
     use: /2단계 (OLL|PLL)/,
-    define: /\*\*2단계 OLL\*\*/,
+    define:
+      /\*\*2단계 OLL\*\*|2단계 OLL\(위 층 조각의 방향|2단계 PLL은 두 걸음으로/,
   },
   {
     term: "헤드라이트",
@@ -582,6 +583,46 @@ describe("CFOP 모양 이름과 공식 이름", () => {
           : [];
       });
       expect(found).toEqual([]);
+    });
+  }
+});
+
+/**
+ * 검색으로 강 주소에 바로 온 사람(2026-12-06 큰 큐브·CFOP 처음 온 사람 점검, docs/47 16-80): 강 머리 「먼저 배우면
+ * 좋아요」가 가리키는 강의(먼저 배우는 과정)만 마쳤다고 보고, 같은 강의의 앞 강을 건너뛰어 이 강 하나만 읽어도 용어 뜻을
+ * 안다. 4×4 엣지 짝이 큰 큐브 표기 Dw를, 2단계 OLL·PLL 강이 OLL·PLL·퍼뮤를, CFOP 강이 F2L을 앞 강에서만 풀었다.
+ * CFOP 1LLL 강(`cfop-1lll-*`)은 「1LLL 소개」의 낱말(코너 꼴·미리 읽기)로 읽는 묶음이라 이 시험에서 뺀다
+ */
+const DEEP_COURSES = [
+  "444-reduction",
+  "444-yau",
+  "555-reduction",
+  "big-666-777",
+  "333-2look",
+  "cfop",
+];
+
+describe("깊은 주소로 바로 온 강: 먼저 배울 강의만 마치고 이 강만 읽어도 용어 뜻을 안다", () => {
+  for (const id of DEEP_COURSES) {
+    const course = courseById(id) as Course;
+    const terms = SCOPE[id] ?? [];
+    const before = chain(course)
+      .filter((c) => c.id !== id)
+      .flatMap((c) => coursePlaces(c, -1));
+    it(course.title, () => {
+      const bad = course.lessons
+        .filter((l) => !/^cfop-1lll-/.test(l.id))
+        .flatMap((l) => {
+          const places = [
+            ...before,
+            ...coursePlaces({ ...course, lessons: [l] }),
+          ];
+          const used = terms.filter((t) =>
+            places.some((p) => p.group >= 0 && t.use.test(p.text)),
+          );
+          return earlyUses(places, used).map((e) => `${l.id}: ${e}`);
+        });
+      expect(bad).toEqual([]);
     });
   }
 });

@@ -245,6 +245,8 @@ export const METHOD_COURSES: Course[] = [
     rule: "random-cross",
     stages: ["십자", "F2L", "OLL", "PLL"],
     hold: "흰 면이 위, 초록 면이 앞인 그대로 z2로 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
+    terms:
+      "F2L(First Two Layers, 아래 두 층)은 남은 아래 두 층을 짝 넷으로 채우는 단계, OLL은 윗면을 노랗게, PLL은 위 층 조각의 자리를 맞추는 단계예요.",
     drill: "f2l",
   }),
   withFinale(staged(ROUX), {

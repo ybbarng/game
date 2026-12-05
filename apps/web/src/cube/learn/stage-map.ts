@@ -449,7 +449,7 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     quizzes: [
       {
         question:
-          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 두 번에 나눈 OLL·PLL에서는 언제 맞출까요?",
+          "처음 맞추기 해법은 위 층 코너의 방향을 맨 끝에 맞췄어요. 이 해법은 마지막 층을 둘로 나눠, OLL은 윗면을 노랗게 맞추고 PLL은 마지막 층 조각의 자리를 맞춰요. 위 층 코너의 방향은 언제 맞출까요?",
         choices: ["OLL에서, 자리보다 먼저", "PLL 뒤 맨 끝에"],
         answer: 0,
         why: "OLL로 위 층 조각의 방향을 먼저 다 맞추고(노란 십자 → 노란 면), PLL로 자리를 맞춰요(코너 → 엣지).",
@@ -459,6 +459,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
   cfop: {
     // 마지막 층의 2단계 OLL·PLL 강은 앞 강의 「2단계 OLL·PLL」에 있다(docs/47 16-25). 전체 OLL·PLL은 첫 강 「전체
     // OLL·PLL로 넓히기」를 OLL 칸에, PLL 강 여섯을 PLL 칸에 둔다(docs/57, 강 머리가 「마무리」로 보이지 않게)
+    // 이 강으로 바로 온 사람에게 F2L 뜻을 먼저 알린다(2026-12-06 처음 온 사람 점검, docs/47 16-80)
+    lead: "흰 십자를 아래에 만든 뒤 F2L(First Two Layers, 아래 두 층)에서 남은 아래 두 층을 짝 넷으로 채우고, 마지막 층은 OLL·PLL 공식으로 끝내요.",
     stages: [
       { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
       { title: "F2L(짝 넷)", lessons: ["cfop-f2l-pair"], goal: "f2l" },
