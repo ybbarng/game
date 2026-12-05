@@ -154,24 +154,39 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
     errs.push(
       `흐트러진 짝이 그대로라 했는데 ${brokenPairs(before)} → ${brokenPairs(after)}`,
     );
-  // 아래 층 엣지 블럭이 아직 제자리가 아니라 했으면 그 자리 스티커가 센터 색과 다르고, 말하지 않은 자리는 맞다
-  const down = says.match(
-    /아래 층 ((?:앞|오른쪽|뒤|왼쪽)(?:·(?:앞|오른쪽|뒤|왼쪽))*) 엣지 블럭은 아직 제자리가 아니에요/,
+  // 아래 층 엣지 블럭: 「아직 제자리가 아니에요」면 덩어리 뒤 그 자리 스티커가 센터 색과 다르고 말하지 않은 자리는
+  // 맞다. 「도 비켜나요」면 덩어리 앞에는 맞던 자리가 뒤에 다르고, 말하지 않은 자리는 새로 비켜나지 않았다
+  const SIDES = "((?:앞|오른쪽|뒤|왼쪽)(?:·(?:앞|오른쪽|뒤|왼쪽))*)";
+  const downOff = (s: PuzzleState, side: string) => {
+    const face = FACE_OF[side] as number;
+    const spot = [...spotsOfPiece.values()].find(
+      (xs) =>
+        xs.length === 2 &&
+        [...xs.map(FACE)].sort().join() === [D_FACE, face].sort().join(),
+    ) as number[];
+    return spot.some(
+      (i) => color(s, i) !== color(s, Math.floor(i / 9) * 9 + 4),
+    );
+  };
+  const still = says.match(
+    new RegExp(`아래 층 ${SIDES} 엣지 블럭은 아직 제자리가 아니에요`),
   );
-  if (down) {
-    const said = (down[1] as string).split("·");
-    for (const [side, face] of Object.entries(FACE_OF)) {
-      const spot = [...spotsOfPiece.values()].find(
-        (xs) =>
-          xs.length === 2 &&
-          [...xs.map(FACE)].sort().join() === [D_FACE, face].sort().join(),
-      ) as number[];
-      const off = spot.some(
-        (i) => color(after, i) !== color(after, Math.floor(i / 9) * 9 + 4),
-      );
-      if (off !== said.includes(side))
+  if (still) {
+    const said = (still[1] as string).split("·");
+    for (const side of Object.keys(FACE_OF))
+      if (downOff(after, side) !== said.includes(side))
         errs.push(
-          `아래 층 ${side} 엣지 블럭: 말 ${said.includes(side)} 엔진 ${off}`,
+          `아래 층 ${side} 엣지 블럭: 말 ${said.includes(side)} 엔진 ${downOff(after, side)}`,
+        );
+  }
+  const moved = says.match(new RegExp(`아래 층 ${SIDES} 엣지 블럭도 비켜나요`));
+  if (moved) {
+    const said = (moved[1] as string).split("·");
+    for (const side of Object.keys(FACE_OF)) {
+      const fresh = downOff(after, side) && !downOff(before, side);
+      if (fresh !== said.includes(side))
+        errs.push(
+          `아래 층 ${side} 엣지 블럭이 새로 비켜남: 말 ${said.includes(side)} 엔진 ${fresh}`,
         );
     }
   }
@@ -348,6 +363,10 @@ describe("덩어리 말", () => {
   });
 
   it("ZBLL 수네 모양 3 「U2 R' U2 R」은 돌아온 짝과 아직 비켜난 아래 층 엣지 블럭을 말한다", () => {
+    // 처음 옮겨 두는 덩어리가 그 엣지 블럭을 옮긴다고 먼저 말한다
+    expect(
+      zbllChunks("zbll-s3-h").find((x) => x.moves === "F R' F'")?.says,
+    ).toContain("아래 층 오른쪽 엣지 블럭도 비켜나요.");
     const c = zbllChunks("zbll-s3-h").find((x) => x.moves === "U2 R' U2 R");
     expect(c?.says).toBe(
       "먼저 U2로 윗면을 돌려요. 뒤-오른쪽 짝을 제자리에 넣어요. 아래 층 오른쪽 엣지 블럭은 아직 제자리가 아니에요.",

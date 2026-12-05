@@ -588,14 +588,15 @@ test("1LLL OLL 강(OLL 33): OLL 열람 표는 코너 꼴 여섯 칸을 접어 �
     "/cube/train?set=1lll&group=1lll-o33&mode=check",
   );
   await expect(page.locator("[data-choice]")).toHaveCount(3);
-  // 강 글 문단(줄바꿈)은 따로 그려 사이를 띄운다: 쥐는 법 · 1LLL과 미리 읽기 · 갈래 셈 · 표 읽는 법 네 문단.
-  // 「1LLL 소개」를 건너뛰고 바로 온 사람도 낱말을 알게 둘째·넷째 문단이 푼다(docs/47 16-81)
+  // 강 글 문단(줄바꿈)은 따로 그려 사이를 띄운다: 쥐는 법 · 1LLL과 미리 읽기 · 갈래 셈 · 표 짜임 · 기준 스티커
+  // 다섯 문단. 「1LLL 소개」를 건너뛰고 바로 온 사람도 낱말을 알게 둘째·넷째·다섯째 문단이 푼다(docs/47 16-81)
   const paras = page.locator("[data-step-body] > [data-step-para]");
-  await expect(paras).toHaveCount(4);
+  await expect(paras).toHaveCount(5);
   await expect(paras.nth(1)).toHaveText(
     /^\s*1LLL은 마지막 층을 공식 한 번으로/,
   );
-  await expect(paras.nth(3)).toContainText("「기준 스티커」는");
+  await expect(paras.nth(3)).toContainText("코너 꼴은 위 층 코너 블럭 넷이");
+  await expect(paras.nth(4)).toContainText("「기준 스티커」는");
   // 강 머리 「먼저 배우면 좋아요」는 강의(2단계 OLL·PLL) 대신 이 강이 먼저 볼 강 둘
   const before = page.locator("header [data-lesson-before]");
   await expect(before).toHaveAttribute(

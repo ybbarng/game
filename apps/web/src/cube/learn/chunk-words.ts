@@ -656,8 +656,15 @@ export function teachChunks(
     if (p.role === "setup" && p.lead.length === 0 && p.tail.length === 0) {
       // 옮겨 둔 뒤 어느 짝이 흐트러졌는지 말해 두면 다음 덩어리 말(「이제 …만」)과 견줄 수 있다(독자 검토)
       const moved = effectWords(state, moves);
+      // 아래 층 엣지 블럭까지 옮겨 두면 그것도 말한다(뒤 덩어리의 「아직 제자리가 아니에요」가 갑작스럽지 않게)
+      const offNow = downEdgesOff(play(state, moves)).filter(
+        (x) => !downEdgesOff(state).includes(x),
+      );
+      const down = offNow.length
+        ? ` 아래 층 ${offNow.join("·")} 엣지 블럭도 비켜나요.`
+        : "";
       says = moved
-        ? `먼저 이 수로 블럭을 옮겨 둬요. ${moved} 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.`
+        ? `먼저 이 수로 블럭을 옮겨 둬요. ${moved}${down} 공식 끝에서 이 수를 거꾸로 쳐 되돌려요.`
         : (chunkSays({ moves, kind: "setup", say: "" }) as string);
     } else if (p.role === "undo" && p.lead.length === 0 && p.tail.length === 0)
       // 처음에 친 수를 적어 무엇을 되돌리는지 보인다(독자 검토: 「옮겨 둔 수」가 무엇인지 흐렸다)
