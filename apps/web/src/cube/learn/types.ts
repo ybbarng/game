@@ -261,6 +261,11 @@ export interface PlaySpec {
   moved?: number;
   /** 「다른 조각 보기」: 센터·엣지·코너 단추나 큐브의 칸을 눌러 색 넣을 조각을 바꾼다 */
   choose?: boolean;
+  /**
+   * 글이 돌려 보라는 수 가운데 기본 단추 줄에 없는 것(큰 큐브 안쪽 층 2R 등). 단추로도 돌릴 수 있게 단추 줄에 더한다
+   * (2026-12-05 2×2 처음 온 사람 점검: 4×4·5×5 조각 강의 「안쪽 층을 돌려 보세요」에 단추가 없었다)
+   */
+  buttons?: string[];
 }
 
 export interface QuizSpec {

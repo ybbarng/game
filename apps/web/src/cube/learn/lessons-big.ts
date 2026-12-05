@@ -98,6 +98,7 @@ const pieces4: Lesson = {
         focus: { piece: "center", colors: ["F"] },
         turns: 4,
         choose: true,
+        buttons: ["2R", "2U"],
       },
     },
     {
@@ -169,6 +170,7 @@ const pieces5: Lesson = {
         focus: { piece: "center", colors: ["U"] },
         turns: 4,
         choose: true,
+        buttons: ["2R", "2U", "3R"],
       },
     },
     {
