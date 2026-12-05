@@ -13,6 +13,11 @@ export interface FinaleSpec {
   drill?: AlgSet;
   /** 이 과정에 단원이 없는 단계를 어디서 다시 볼지(고르기 풀이 끝에 붙인다) */
   elsewhere?: string;
+  /**
+   * 단계 이름에 든 전문 이름의 뜻(첫 쪽 글 끝에 붙인다). 이 강으로 바로 온 사람이 차례 고르기 보기의 「F2L」을 처음
+   * 보게 되어서(2026-12-06 처음 온 사람 점검, docs/47 16-80)
+   */
+  terms?: string;
 }
 
 /** 차례 고르기 문제의 틀린 보기: 센터 둘을 바꾼 것, 뒤 둘을 바꾼 것 */
@@ -41,7 +46,13 @@ export function finaleLesson(course: Course, spec: FinaleSpec): Lesson {
     steps: [
       {
         kind: "quiz",
-        body: "강마다 해 본 해 보기는 앞 단계까지 맞춘 큐브에서 시작했어요. 이제 섞인 큐브 하나를 처음부터 끝까지 혼자 맞춰요. 먼저 차례를 떠올려 보세요.",
+        body: [
+          "강마다 해 본 해 보기는 앞 단계까지 맞춘 큐브에서 시작했어요. 이제 섞인 큐브 하나를 처음부터 끝까지 혼자 맞춰요.",
+          spec.terms,
+          "먼저 차례를 떠올려 보세요.",
+        ]
+          .filter(Boolean)
+          .join(" "),
         setup: { rule: spec.rule },
         quiz: {
           question: "맞추는 차례로 알맞은 것은?",

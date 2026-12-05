@@ -4,6 +4,7 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { fitsStart } from "../algs/check";
 import { caseOfAlg, loadAlgBook, usedAlg } from "../algs/store";
@@ -11,6 +12,7 @@ import type { Command } from "../input";
 import { courseById } from "../learn/courses";
 import { focusMarks, focusMoves } from "../learn/focus";
 import { countsAsMove, goalMet, maskFor } from "../learn/judge";
+import { lessonButtons } from "../learn/lesson-buttons";
 import { moveSentence } from "../learn/move-words";
 import { algTokens } from "../learn/notation";
 import { knowsNotation } from "../learn/notation-taught";
@@ -90,6 +92,7 @@ export function TryPanel({
       : null;
   const goal = step.goal ?? "solved";
   const answer = useMemo(() => algTokens(step.alg ?? ""), [step.alg]);
+  const extraButtons = useMemo(() => lessonButtons(lesson), [lesson]);
   // 표기를 배우기 전 강은 힌트를 표기 대신 말로(learn/move-words.ts)
   const words = !knowsNotation(lesson.id);
   // 모범 답이 없는 3×3 초보자 해 보기·마무리: 두 단계 힌트(1 = 지금 경우, 2 = 다음 수). 계산은 필요할 때 불러온다
@@ -234,8 +237,11 @@ export function TryPanel({
       data-cube-try
       data-cube-passed={passed ? "" : undefined}
     >
-      <p className="text-sm text-white/70">
-        목표: <b className="text-white">{GOALS[goal]}</b>
+      <p className="break-keep text-center text-sm text-white/70">
+        목표:{" "}
+        <b className="text-white">
+          <KeepJosa text={GOALS[goal]} />
+        </b>
       </p>
       <div className="flex min-h-9 flex-wrap items-center justify-center gap-2">
         {passed ? (
@@ -402,7 +408,7 @@ export function TryPanel({
                 className="break-keep font-semibold text-amber-100 text-sm"
                 data-cube-taught-case={taughtHint.label}
               >
-                {taughtHint.label}
+                <KeepJosa text={taughtHint.label} />
               </p>
               {level >= 2 ? (
                 <p className="flex items-center gap-1.5 text-sm">
@@ -440,6 +446,8 @@ export function TryPanel({
         onMove={onMove}
         onCommand={onCommand}
         want={want}
+        // 강이 쓰는 수 가운데 기본 단추 줄에 없는 것(큰 큐브 2R·Uw, OLL r·f, learn/lesson-buttons.ts)
+        extraButtons={extraButtons}
       />
     </div>
   );

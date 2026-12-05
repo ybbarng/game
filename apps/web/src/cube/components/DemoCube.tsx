@@ -402,7 +402,8 @@ function DemoButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "rounded-lg px-3 py-1.5 disabled:opacity-40",
+        // 휴대폰에서 누르는 자리는 44px(2026-12-06 큰 큐브 처음 온 사람 점검: 32px였다)
+        "rounded-lg px-3 py-1.5 disabled:opacity-40 max-sm:min-h-11",
         primary
           ? "bg-sky-500 font-semibold text-black"
           : "bg-white/10 hover:bg-white/15",

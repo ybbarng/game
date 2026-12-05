@@ -3,6 +3,7 @@
 // 실물 큐브를 들고 따라 하는 사람의 「내 큐브로 같은 상황 만들기」(2026-12-05 처음 온 사람 점검, docs/47 16-78): 시연·해 보기·
 // 따라 하기는 정해 둔 상황에서 시작하는데 실물 큐브로 따라 하는 사람은 그 상황을 만들 길이 없었다. 쪽 아래에 접어 두고(펼칠
 // 때만 보인다), 맞춘 큐브에서 칠 수를 보인다(learn/real-setup.ts). 표기를 배우기 전 강은 수마다 말로.
+import { KeepJosa } from "@/components/KeepJosa";
 import { realSetup } from "../learn/real-setup";
 import type { Lesson, LessonStep } from "../learn/types";
 
@@ -24,12 +25,16 @@ export function RealCubeSetup({
         내 큐브로 같은 상황 만들기
       </summary>
       <div className="flex flex-col gap-2 break-keep pb-3 text-white/80">
-        <p>{setup.lead}</p>
+        <p>
+          <KeepJosa text={setup.lead} />
+        </p>
         {setup.kind === "words" && (
           <ol className="list-decimal pl-5" data-real-setup-moves>
             {setup.lines.map((l, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 같은 수가 되풀이된다
-              <li key={i}>{l}</li>
+              <li key={i}>
+                <KeepJosa text={l} />
+              </li>
             ))}
           </ol>
         )}

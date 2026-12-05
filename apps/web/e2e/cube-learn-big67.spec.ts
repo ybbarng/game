@@ -96,3 +96,93 @@ test(
     await shot(page, "big67-parity-both", info.project.name);
   },
 );
+
+test("큰 큐브 해 보기: 강이 쓰는 안쪽 층·여러 층 수를 큐브 아래 단추로 칠 수 있다", async ({
+  page,
+}) => {
+  // 2026-12-06 큰 큐브 처음 온 사람 점검: 해 보기의 「2R U 2R'을 쳐 보세요」에 2R 단추가 없어, 휴대폰에서는 칠 길이
+  // 없었다(3D를 밀면 한 층씩만 돌고, 3D가 없는 기기는 안쪽 층도 못 돌린다). learn/lesson-buttons.ts
+  await no3d(page);
+  await page.goto("/cube/learn/444-centers");
+  await goToStep(page, "try");
+  const buttons = page.locator("[data-cube-buttons]");
+  await expect(buttons.locator('[data-cube-button="2R"]')).toBeVisible();
+  await expect(buttons.locator('[data-cube-button="Uw"]')).toBeVisible();
+  await expect(
+    page.locator("[data-cube-stage][data-input-ready]"),
+  ).toBeVisible();
+  await buttons.locator('[data-cube-button="2R"]').click();
+  await buttons.locator('[data-cube-button="U"]').click();
+  await buttons.getByRole("switch", { name: "' 반대" }).click();
+  await buttons.locator('[data-cube-button="2R"]').click();
+  await expect(page.locator("[data-cube-try]")).toHaveAttribute(
+    "data-cube-passed",
+    "",
+  );
+
+  // 키 해석기가 읽지 못하는 안쪽 두 층(2-3Rw)도 단추로 돈다
+  await page.goto("/cube/learn/big67-parity-666");
+  await goToStep(page, "try");
+  await expect(
+    page.locator("[data-cube-stage][data-input-ready]"),
+  ).toBeVisible();
+  const colors = () =>
+    page
+      .locator("[data-cube-stage] [data-cube-posters] [data-sticker]")
+      .evaluateAll((rs) => rs.map((r) => r.getAttribute("fill")).join(","));
+  const start = await colors();
+  await page.locator('[data-cube-buttons] [data-cube-button="2-3Rw"]').click();
+  await expect.poll(colors).not.toBe(start);
+  // 긴 이름(2-3Rw)도 단추 안에서 꺾이거나 넘치지 않는다(폭 44px 고정일 때 「2- / 3Rw」로 꺾였다)
+  const overflow = await page
+    .locator("[data-cube-buttons] [data-cube-button]")
+    .evaluateAll((els) =>
+      els
+        .filter(
+          (el) =>
+            el.scrollWidth > el.clientWidth ||
+            getComputedStyle(el).whiteSpace !== "nowrap",
+        )
+        .map((el) => el.getAttribute("data-cube-button")),
+    );
+  expect(overflow).toEqual([]);
+});
+
+test("휴대폰 강·해법 화면: 시연 조작·먼저 배울 강의·해 보기 곁 단추·마지막 쪽·크기 탭도 누르는 자리 44px 이상", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 2026-12-06 큰 큐브 처음 온 사람 점검: 시연 조작 32px, 「먼저 배우면 좋아요」 링크 32px, 「거울」·「키·색 설정」 32px,
+  // 마지막 쪽 「강 끝내기」·「다음 강」 36px, 「N쪽 해 보기 남음」 26px, 해법 목록 크기 탭 28px였다
+  await no3d(page);
+  const heights = (sel: string) =>
+    page
+      .locator(sel)
+      .evaluateAll((els) =>
+        els
+          .filter((el) => el.getBoundingClientRect().height > 0)
+          .map(
+            (el) =>
+              `${(el.textContent ?? "").trim().slice(0, 12)}:${Math.round(el.getBoundingClientRect().height)}`,
+          ),
+      );
+  const short = async (sel: string) =>
+    (await heights(sel)).filter((s) => Number(s.split(":").pop()) < 44);
+
+  await page.goto("/cube/learn/444-centers");
+  await expect(page.locator("[data-course-requires] a")).not.toHaveCount(0);
+  expect(await short("[data-course-requires] a")).toEqual([]);
+  for (const name of ["⏮ 처음으로", "◀ 한 수 뒤", "▶ 재생", "한 수 앞 ▶"]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    expect(Math.round(box?.height ?? 0), name).toBeGreaterThanOrEqual(44);
+  }
+  await goToStep(page, "try");
+  expect(await short('a[href="/cube/settings"]')).toEqual([]);
+  // 마지막 쪽(끝내기·연습·다음 강·해 보기 남음)
+  await goStep(page, (await page.locator(`${PAGES} li`).count()) - 1);
+  expect(await short("[data-lesson-nav] a, [data-lesson-nav] button")).toEqual(
+    [],
+  );
+
+  await page.goto("/cube/methods");
+  expect(await short("[data-size-tab]")).toEqual([]);
+});

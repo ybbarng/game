@@ -1,5 +1,6 @@
 "use client";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import type { AlgChunk } from "../learn/types";
 import { MoveText } from "./MoveChip";
 
@@ -34,7 +35,7 @@ export function AlgChunks({
             <MoveText text={c.moves} n={n} keys={keys} />
           </span>
           <span className="break-keep text-white/80 wrap-anywhere">
-            {c.says}
+            <KeepJosa text={c.says} />
           </span>
         </li>
       ))}

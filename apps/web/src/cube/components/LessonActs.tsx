@@ -12,6 +12,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { copula, subj } from "@/lib/josa";
@@ -78,7 +79,7 @@ function Status({
           : "text-white/70",
       )}
     >
-      {children}
+      {typeof children === "string" ? <KeepJosa text={children} /> : children}
     </p>
   );
 }
@@ -336,7 +337,9 @@ export function QuizPanel({
                 settings={settings}
                 backView={backView ?? settings.backView}
               />
-              <span className="font-bold text-sm">{quiz.choices[i]}</span>
+              <span className="font-bold text-sm">
+                <KeepJosa text={quiz.choices[i] ?? ""} />
+              </span>
             </div>
           ))}
         </div>
@@ -354,7 +357,9 @@ export function QuizPanel({
         className="flex w-full max-w-md flex-col gap-2 rounded-xl bg-black/25 p-3"
         data-learn-quiz
       >
-        <p className="break-keep font-semibold text-sm">{quiz.question}</p>
+        <p className="break-keep font-semibold text-sm">
+          <KeepJosa text={quiz.question} />
+        </p>
         {quiz.choices.map((c, i) => (
           <button
             key={c}
@@ -377,7 +382,7 @@ export function QuizPanel({
                 : "bg-white/5 hover:bg-white/10",
             )}
           >
-            {c}
+            <KeepJosa text={c} />
           </button>
         ))}
         {choice !== null && (
@@ -386,9 +391,13 @@ export function QuizPanel({
             data-act-pass={right ? "" : undefined}
             className="break-keep text-white/80 text-xs"
           >
-            {right
-              ? `맞아요! ${quiz.why}`
-              : (quiz.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")}
+            <KeepJosa
+              text={
+                right
+                  ? `맞아요! ${quiz.why}`
+                  : (quiz.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")
+              }
+            />
           </p>
         )}
       </div>
@@ -768,7 +777,7 @@ export function PlayPanel({
                 }}
                 className="rounded-lg bg-white/10 px-3 py-1 hover:bg-white/15 max-sm:min-h-11"
               >
-                {c.label}
+                <KeepJosa text={c.label} />
               </button>
             ))}
           </>

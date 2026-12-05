@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { keepJosaTree } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 
@@ -149,5 +150,9 @@ export function Row({
 }
 
 export function P({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-white/85 leading-relaxed">{children}</p>;
+  return (
+    <p className="text-sm text-white/85 leading-relaxed">
+      {keepJosaTree(children)}
+    </p>
+  );
 }

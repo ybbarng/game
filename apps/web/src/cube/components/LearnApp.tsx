@@ -4,6 +4,7 @@ import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import {
   backViewText,
@@ -342,7 +343,7 @@ function LessonView({
         />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
-            {lessonIndex + 1}강 {lesson.title}
+            {lessonIndex + 1}강 <KeepJosa text={lesson.title} />
           </h1>
           {hasMask && (
             <fieldset
@@ -437,7 +438,7 @@ function LessonView({
             {step.how && (
               <p data-step-para data-step-how>
                 {"\n"}
-                {howText(step.how, noKeyboard)}
+                <KeepJosa text={howText(step.how, noKeyboard)} />
               </p>
             )}
           </div>
@@ -453,7 +454,7 @@ function LessonView({
                       key={h}
                       className="border-white/20 border-b px-2 py-1 text-left font-semibold text-white/80"
                     >
-                      {h}
+                      <KeepJosa text={h} />
                     </th>
                   ))}
                 </tr>
@@ -467,7 +468,7 @@ function LessonView({
                         key={j}
                         className="border-white/10 border-b px-2 py-1"
                       >
-                        {cell}
+                        <KeepJosa text={cell} />
                       </td>
                     ))}
                   </tr>
@@ -692,7 +693,7 @@ function LessonView({
               type="button"
               data-lesson-done
               onClick={() => setProgress(markLessonDone(lesson.id))}
-              className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-black text-sm"
+              className="min-h-11 rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-black text-sm"
             >
               {progress.lessons[lesson.id]?.done ? "끝낸 강 ✓" : "강 끝내기"}
             </button>
@@ -701,7 +702,7 @@ function LessonView({
                 data-lesson-drill={lesson.drill}
                 href={drillHref(lesson.drill, lesson.drillGroup)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
-                className="rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
+                className="inline-flex min-h-11 items-center rounded-lg border border-sky-300/60 bg-sky-500/20 px-4 py-2 text-sm hover:bg-sky-500/30"
               >
                 이 공식 연습하기: {drillLabel(lesson.drill, lesson.drillGroup)}
               </a>
@@ -711,7 +712,7 @@ function LessonView({
                 data-lesson-check={lesson.drillGroup}
                 href={drillHref(lesson.drill, lesson.drillGroup, true)}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
-                className="rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
+                className="inline-flex min-h-11 items-center rounded-lg border border-sky-300/60 px-4 py-2 text-sm hover:bg-sky-500/20"
               >
                 다 익혔는지 확인
               </a>
@@ -724,7 +725,7 @@ function LessonView({
                   setAt(lastTry);
                   e.currentTarget.blur();
                 }}
-                className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97]"
+                className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97] max-sm:min-h-11"
               >
                 {/* 무엇이 남았는지 쪽 번호로(2026-12-05 처음 온 사람 점검: 「혼자 해 보기 남음」만으로는 알 수 없었다) */}
                 {lastTry + 1}쪽 해 보기 남음
@@ -736,13 +737,13 @@ function LessonView({
                 data-lesson-next={tryLeft ? "plain" : "strong"}
                 onClick={() => setProgress(markLessonDone(lesson.id))}
                 className={cn(
-                  "ml-auto rounded-lg px-4 py-2 text-sm",
+                  "ml-auto inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm",
                   tryLeft
                     ? "bg-white/10 text-white/80 hover:bg-white/15"
                     : "bg-sky-500 font-semibold text-black",
                 )}
               >
-                다음 강: {next.title} →
+                다음 강: <KeepJosa text={next.title} /> →
               </a>
             )}
           </>
@@ -845,7 +846,7 @@ function LessonCrumbs({
                 data-lesson-back
                 className={link}
               >
-                {course.title} 강의
+                <KeepJosa text={course.title} /> 강의
               </a>
             </Crumb>
           )}
@@ -897,7 +898,7 @@ function Beside({
         mirrorMinWidth={MIRROR_VIEW_MIN_WIDTH}
       />
       <figcaption className="break-keep text-center text-white/60 text-xs">
-        {beside.caption}
+        <KeepJosa text={beside.caption} />
       </figcaption>
     </figure>
   );

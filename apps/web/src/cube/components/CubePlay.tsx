@@ -47,6 +47,7 @@ import {
   orientFromCenters,
 } from "../keys/key-colors";
 import { stickerAtHit } from "../learn/interact";
+import { buttonMove } from "../learn/lesson-buttons";
 import { usePictureOnView } from "../picture/context";
 import type { SolveInput } from "../records";
 import {
@@ -538,7 +539,8 @@ export function CubePlay({
 
   const tap = (base: string) => {
     if (locked || !interpreter) return;
-    const r = interpreter.run(prime ? `${base}'` : base);
+    const text = prime ? `${base}'` : base;
+    const r = interpreter.run(text) ?? buttonMove(n, text);
     if (r) handleRef.current(r, "buttons");
   };
 
@@ -654,7 +656,10 @@ export function CubePlay({
             onClick={() => tap(m)}
             className={cn(
               "h-11 rounded-lg bg-white/10 font-semibold text-sm hover:bg-white/20 active:bg-white/30 sm:h-9",
-              faceNames ? "min-w-11 px-2.5" : "w-11 sm:w-9",
+              // 강이 더하는 긴 수(2-3Rw')도 한 줄에 들게 폭은 최소만 정한다
+              faceNames
+                ? "min-w-11 px-2.5"
+                : "min-w-11 whitespace-nowrap px-1 sm:min-w-9",
             )}
           >
             {faceNames ? FACE_BUTTON_NAMES[m] : m}
@@ -721,7 +726,7 @@ export function CubePlay({
           on={keysMode}
           onChange={(v) => updateSettings({ ...saved, touchKeyboard: v })}
           data-cube-input-toggle={keysMode ? "keys" : "buttons"}
-          className={cn(hideKeys ? "hidden" : "sm:hidden", "min-h-8")}
+          className={cn(hideKeys ? "hidden" : "sm:hidden", "min-h-11")}
         >
           키보드로 치기
         </ToggleSwitch>
@@ -730,7 +735,7 @@ export function CubePlay({
             on={showMirror}
             onChange={(v) => updateSettings({ ...saved, backViewShown: v })}
             data-back-toggle={back.mode}
-            className="min-h-8"
+            className="min-h-8 max-sm:min-h-11"
           >
             거울
           </ToggleSwitch>
@@ -743,7 +748,7 @@ export function CubePlay({
         </a>
         <a
           href="/cube/settings"
-          className="inline-flex min-h-8 items-center px-1 underline-offset-2 hover:underline"
+          className="inline-flex min-h-8 items-center px-1 underline-offset-2 hover:underline max-sm:min-h-11"
         >
           키·색 설정
         </a>

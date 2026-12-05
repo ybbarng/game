@@ -45,6 +45,42 @@ export function bracketJosaRanges(
   return out;
 }
 
+/** 글 조각과 그 조각이 든 묶음 번호(`bracketJosaRanges`의 차례, 묶음 밖은 -1) */
+export type GluePart = { text: string; glue: number };
+
+/** `at` 자리가 든 묶음 번호(밖은 -1) */
+export function glueAt(
+  ranges: readonly [number, number][],
+  at: number,
+): number {
+  return ranges.findIndex(([s, e]) => s <= at && at < e);
+}
+
+/**
+ * 글의 [from, to) 부분을 묶음 경계에서 자른다. 묶음 자리(`ranges`)는 글 전체로 찾은 것을 넘길 수 있다(공식 칩처럼 글을
+ * 여러 조각으로 나눠 그릴 때 조각마다 같은 묶음 번호를 받게).
+ */
+export function glueParts(
+  text: string,
+  ranges: readonly [number, number][] = bracketJosaRanges(text),
+  from = 0,
+  to = text.length,
+): GluePart[] {
+  const cuts = new Set([from, to]);
+  for (const [s, e] of ranges) {
+    if (s > from && s < to) cuts.add(s);
+    if (e > from && e < to) cuts.add(e);
+  }
+  const at = [...cuts].sort((a, b) => a - b);
+  const out: GluePart[] = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const a = at[i] as number;
+    const b = at[i + 1] as number;
+    if (b > a) out.push({ text: text.slice(a, b), glue: glueAt(ranges, a) });
+  }
+  return out;
+}
+
 /** 묶을 자리가 있는가(시험에서 쓴다) */
 export function hasBracketJosa(text: string): boolean {
   return bracketJosaRanges(text.replace(/\*\*/g, "")).length > 0;
