@@ -2,7 +2,14 @@
 
 import { type CubeMove, formatMove, type StickerMask } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useSettings } from "@/game/settings";
@@ -50,6 +57,7 @@ import {
 import { type CubeView, loadCubeView } from "../view";
 import { CubePosterPair } from "./CubePosterPair";
 import { type FlowSize, FlowStripView, useFlowStrip } from "./FlowStrip";
+import { FACE_BUTTON_NAMES, FaceNamesContext } from "./face-names";
 import { KeyGuide } from "./KeyGuide";
 import { CubeLookContext } from "./PatternGlyph";
 import { StageBox, useBackView } from "./StageBox";
@@ -216,6 +224,8 @@ export function CubePlay({
   const [layers, setLayers] = useState({ left: 1, right: 1 });
   const [prime, setPrime] = useState(false);
   const [moreButtons, setMoreButtons] = useState(false);
+  // 표기를 배우기 전 강: 단추 줄을 면 이름 여섯으로(face-names.ts)
+  const faceNames = useContext(FaceNamesContext);
   // 휴대폰에서 단추 줄 대신 키보드 그림으로 치기(설정 그대로, 화면에서도 바꾼다). 부모가 바꿔 넘긴 설정이 아니라 저장된 설정을 본다
   const saved = useCubeSettings();
   // 키를 숨기는 화면은 휴대폰에서도 단추 줄로 친다(키보드 그림을 펴 두지 않는다)
@@ -624,21 +634,30 @@ export function CubePlay({
         className={`${keysMode ? "hidden sm:flex" : "flex"} flex-wrap justify-center gap-1`}
         data-cube-buttons
       >
-        {[
-          ...buttonMoves(n),
-          ...(extraButtons ?? []).filter((b) => !buttonMoves(n).includes(b)),
-          ...(moreButtons
-            ? moreButtonMoves(n).filter((b) => !extraButtons?.includes(b))
-            : []),
-        ].map((m) => (
+        {(faceNames
+          ? Object.keys(FACE_BUTTON_NAMES)
+          : [
+              ...buttonMoves(n),
+              ...(extraButtons ?? []).filter(
+                (b) => !buttonMoves(n).includes(b),
+              ),
+              ...(moreButtons
+                ? moreButtonMoves(n).filter((b) => !extraButtons?.includes(b))
+                : []),
+            ]
+        ).map((m) => (
           <button
             key={m}
             type="button"
+            data-cube-button={m}
             onClick={() => tap(m)}
-            className="h-11 w-11 rounded-lg bg-white/10 font-semibold text-sm hover:bg-white/20 active:bg-white/30 sm:h-9 sm:w-9"
+            className={cn(
+              "h-11 rounded-lg bg-white/10 font-semibold text-sm hover:bg-white/20 active:bg-white/30 sm:h-9",
+              faceNames ? "min-w-11 px-2.5" : "w-11 sm:w-9",
+            )}
           >
-            {m}
-            {prime ? "'" : ""}
+            {faceNames ? FACE_BUTTON_NAMES[m] : m}
+            {prime && !faceNames ? "'" : ""}
           </button>
         ))}
         <ToggleSwitch
@@ -646,19 +665,20 @@ export function CubePlay({
           onChange={setPrime}
           className="h-11 text-sm sm:h-9"
         >
-          ′ 반대
+          {faceNames ? "반대 방향" : "′ 반대"}
         </ToggleSwitch>
-        {moreButtonMoves(n).some((b) => !extraButtons?.includes(b)) && (
-          <button
-            type="button"
-            data-cube-more-buttons
-            aria-expanded={moreButtons}
-            onClick={() => setMoreButtons((v) => !v)}
-            className="h-11 rounded-lg bg-white/10 px-2 text-sm sm:h-9"
-          >
-            {moreButtons ? "접기" : `${moreButtonMoves(n).join("·")} 더 보기`}
-          </button>
-        )}
+        {!faceNames &&
+          moreButtonMoves(n).some((b) => !extraButtons?.includes(b)) && (
+            <button
+              type="button"
+              data-cube-more-buttons
+              aria-expanded={moreButtons}
+              onClick={() => setMoreButtons((v) => !v)}
+              className="h-11 rounded-lg bg-white/10 px-2 text-sm sm:h-9"
+            >
+              {moreButtons ? "접기" : `${moreButtonMoves(n).join("·")} 더 보기`}
+            </button>
+          )}
         <button
           type="button"
           onClick={() => {

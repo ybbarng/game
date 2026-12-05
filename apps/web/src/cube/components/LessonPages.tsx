@@ -56,8 +56,9 @@ export function LessonPages({
           </span>
         </p>
       )}
-      {/* 칸 폭을 고르게(줄이 바뀌어도 칸이 위아래로 맞게) */}
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(1.5rem,1fr))] gap-0.5">
+      {/* 칸 폭을 고르게(줄이 바뀌어도 칸이 위아래로 맞게). 휴대폰은 칸마다 누르는 자리 44px(2026-12-05 처음 온 사람 점검:
+          26×28이었다) */}
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(1.5rem,1fr))] gap-0.5 max-sm:grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))]">
         {steps.map((s, i) => {
           const current = i === at;
           const done = isDone(i);
@@ -77,7 +78,7 @@ export function LessonPages({
                 // 바탕은 마침(초록)·안 마침(회색), 지금 쪽은 같은 갈래의 밝은 바탕에 흰 테두리. 넷 모두 글자 대비 4.5:1 이상
                 // (화면 시험 cube-learn-hint 「쪽 칸」). 색 전환 연출은 두지 않는다(바뀌는 동안 흐린 중간색이 보였다)
                 className={cn(
-                  "relative flex h-7 w-full items-center justify-center rounded-sm text-[10px] tabular-nums",
+                  "relative flex h-7 w-full items-center justify-center rounded-sm text-[10px] tabular-nums max-sm:h-11 max-sm:text-xs",
                   current && "font-bold ring-2 ring-white",
                   current && done && "bg-emerald-300 text-black",
                   current && !done && "bg-sky-300 text-black",

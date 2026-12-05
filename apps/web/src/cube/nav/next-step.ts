@@ -29,6 +29,8 @@ export interface NextInput {
   solo3: number;
   /** 혼자 맞추기 기록이 크기 상관없이 하나라도 있나 */
   anySolo: boolean;
+  /** 키보드가 없는 기기(터치만, `useNoKeyboard`와 같은 판정) */
+  touch?: boolean;
 }
 
 /** 처음 맞추기 과정 */
@@ -69,7 +71,9 @@ export function firstSolveLessons(courses: readonly Course[]): Lesson[] {
 export function nextStep(input: NextInput, courses: Course[]): NextStep {
   const { learn } = input;
   const touched = Object.keys(learn.lessons).length > 0;
-  if (input.keysDone === 0 && !touched && !input.anySolo)
+  // 키보드가 없는 기기(휴대폰)는 사이트 쓰는 법이 단축키·키 배치·키보드 그림부터라, 처음 온 사람에게 처음 맞추기(1강)를
+  // 먼저 권한다(2026-12-05 처음 온 사람 점검). 사이트 쓰는 법은 배우기 묶음에 그대로 있다
+  if (!input.touch && input.keysDone === 0 && !touched && !input.anySolo)
     return {
       kind: "intro",
       icon: "👋",

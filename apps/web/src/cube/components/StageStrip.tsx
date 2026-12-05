@@ -90,7 +90,8 @@ export function StageHeader({
             <span
               className={cn(
                 // 단계 칸은 둥근 테두리 알약(아래 쪽 칸은 네모 막대라 둘이 섞여 보이지 않게, docs/47 16-31)
-                "flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5",
+                // 휴대폰은 누르는 자리 44px(2026-12-05 처음 온 사람 점검: 칩이 약 24px였다)
+                "flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center",
                 i === current
                   ? "border-sky-300 bg-sky-500/25 font-bold text-sky-100"
                   : done

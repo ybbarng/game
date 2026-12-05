@@ -124,6 +124,18 @@ function visibleItems(items: Item[], next: NextKind | null): Item[] | null {
 /** 혼자 맞추기 기록을 보는 크기(2×2~7×7) */
 const SIZES = [2, 3, 4, 5, 6, 7];
 
+/** 키보드가 없을 기기(터치만, `useNoKeyboard`와 같은 판정) */
+function noKeyboardDevice(): boolean {
+  try {
+    return (
+      window.matchMedia("(pointer: coarse)").matches &&
+      !window.matchMedia("(any-pointer: fine)").matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 「다음에 할 것」(docs/47 16-5): 이 기기의 키 익히기·배우기 진도와 혼자 맞추기 기록으로 고른다.
  * 과정 자료는 첫 화면 꾸러미에 싣지 않게 불러온다
@@ -138,6 +150,7 @@ function useNextStep(): NextStep | null {
       learn: loadLearn(),
       solo3,
       anySolo: SIZES.some((n) => loadRecords("solo", n).length > 0),
+      touch: noKeyboardDevice(),
     };
     Promise.all([import("../learn/courses"), import("../nav/next-step")]).then(
       ([{ COURSES }, { nextStep }]) => {
@@ -218,8 +231,19 @@ export function CubeHome() {
                 {items === null && (
                   <div
                     aria-hidden
-                    data-cube-group-pending
+                    data-cube-group-pending="1"
                     className="col-span-2 flex items-center rounded-2xl border border-transparent bg-white/5 px-3 py-3"
+                  >
+                    <span className="invisible text-xl">·</span>
+                  </div>
+                )}
+                {/* 키보드가 없는 기기는 처음 온 사람의 다음 걸음이 처음 맞추기라 사이트 쓰는 법 칸도 보여 두 줄이 된다:
+                    자리도 두 줄(정적 HTML이라 같은 판정을 CSS로, nextStep `touch`) */}
+                {items === null && (
+                  <div
+                    aria-hidden
+                    data-cube-group-pending="2"
+                    className="col-span-2 hidden items-center rounded-2xl border border-transparent bg-white/5 px-3 py-3 [@media(pointer:coarse)_and_(not_(any-pointer:fine))]:flex"
                   >
                     <span className="invisible text-xl">·</span>
                   </div>

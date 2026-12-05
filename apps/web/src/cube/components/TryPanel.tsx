@@ -271,7 +271,7 @@ export function TryPanel({
                 e.currentTarget.blur();
               }}
               className={cn(
-                "rounded-lg px-3 py-1.5 font-semibold transition active:scale-[0.97] disabled:opacity-40",
+                "rounded-lg px-3 py-1.5 font-semibold transition active:scale-[0.97] disabled:opacity-40 max-sm:min-h-11",
                 level >= 1
                   ? "bg-amber-400/25 text-amber-100"
                   : "bg-amber-400/90 text-black",
@@ -289,7 +289,7 @@ export function TryPanel({
                 e.currentTarget.blur();
               }}
               className={cn(
-                "rounded-lg px-3 py-1.5 font-semibold transition active:scale-[0.97] disabled:opacity-40",
+                "rounded-lg px-3 py-1.5 font-semibold transition active:scale-[0.97] disabled:opacity-40 max-sm:min-h-11",
                 level >= 2
                   ? "bg-amber-400/25 text-amber-100"
                   : level === 1
@@ -310,7 +310,7 @@ export function TryPanel({
               setHints((h) => Math.min(answer.length, h + 1));
               e.currentTarget.blur();
             }}
-            className="rounded-lg bg-amber-400/90 px-3 py-1.5 font-semibold text-black disabled:opacity-40"
+            className="rounded-lg bg-amber-400/90 px-3 py-1.5 font-semibold text-black disabled:opacity-40 max-sm:min-h-11"
           >
             {words ? "힌트" : "힌트(다음 수)"}
           </button>
@@ -321,7 +321,7 @@ export function TryPanel({
             restart();
             e.currentTarget.blur();
           }}
-          className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15"
+          className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15 max-sm:min-h-11"
         >
           처음 상황으로(Esc)
         </button>
@@ -333,7 +333,7 @@ export function TryPanel({
               restart(randomSeed());
               e.currentTarget.blur();
             }}
-            className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15"
+            className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15 max-sm:min-h-11"
           >
             다른 상황(Enter)
           </button>

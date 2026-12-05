@@ -28,6 +28,7 @@ import {
 } from "../learn/interact";
 import { maskFor } from "../learn/judge";
 import { lessonNo } from "../learn/method-lessons";
+import { knowsNotation } from "../learn/notation-taught";
 import {
   LESSON_RENAMES,
   type LearnProgress,
@@ -51,9 +52,10 @@ import { methodPath, oldLessonTarget } from "../nav/learn-paths";
 import { PictureMarkContext } from "../picture/context";
 import { PICTURE_MARK } from "../picture/current-mark";
 import { type BackView, type CubeSettings, useCubeSettings } from "../settings";
-import { touchText } from "../touch-text";
+import { howText, touchText } from "../touch-text";
 import { AlgChunks } from "./AlgChunks";
 import { DemoCube } from "./DemoCube";
+import { FaceNamesContext } from "./face-names";
 import {
   CourseNext,
   drillHref,
@@ -345,7 +347,7 @@ function LessonView({
                     e.currentTarget.blur();
                   }}
                   className={cn(
-                    "rounded-md px-3 py-1",
+                    "rounded-md px-3 py-1 max-sm:min-h-11",
                     masked === v && "bg-white/20 font-semibold",
                   )}
                 >
@@ -369,275 +371,295 @@ function LessonView({
         onPick={setAt}
       />
 
-      <section
-        className="flex flex-col gap-3"
-        data-step={at}
-        data-step-kind={step.kind}
-      >
-        {/* 줄바꿈(\n)은 문단 나눔: 문단마다 따로 두고 사이를 띄운다(경우를 하나씩 줄로 늘어놓는 쪽도, PLL 가르기 lessons-cfop-pll.ts) */}
-        <div
-          className="flex flex-col gap-3 break-keep text-base leading-relaxed"
-          data-step-body
+      {/* 표기를 배우기 전 강은 큐브 아래 단추를 면 이름으로(face-names.ts) */}
+      <FaceNamesContext.Provider value={!knowsNotation(lesson.id)}>
+        <section
+          className="flex flex-col gap-3"
+          data-step={at}
+          data-step-kind={step.kind}
         >
-          {step.body.split("\n").map((para, pi) => (
-            <p
-              // biome-ignore lint/suspicious/noArrayIndexKey: 문단 차례가 곧 열쇠다
-              key={pi}
-              data-step-para
-            >
-              {/* 글로 읽을 때(화면 시험의 글 비교) 문단 사이가 붙지 않게 줄바꿈을 남긴다(화면에는 보이지 않는다) */}
-              {pi > 0 && "\n"}
-              {step.kind === "demo" ? (
-                // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
-                demoBodyParts(para).map((part, i) => (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: 문장 차례가 곧 열쇠다
-                    key={i}
-                    data-body-doing={part.doing ? "" : undefined}
-                    className={cn(part.doing && !demoTurn && "text-white/40")}
-                  >
-                    <MoveText
-                      text={touchText(part.text, noKeyboard)}
-                      n={lesson.size}
-                      letters={lesson.id.startsWith("bld")}
-                      keys={demoTurn}
-                    />
-                  </span>
-                ))
-              ) : (
-                <MoveText
-                  text={touchText(backViewText(para, backView), noKeyboard)}
-                  n={lesson.size}
-                  letters={lesson.id.startsWith("bld")}
-                />
-              )}
-            </p>
-          ))}
-        </div>
-        {step.table && (
-          <table
-            className="w-full border-collapse break-keep text-sm"
-            data-step-table
+          {/* 줄바꿈(\n)은 문단 나눔: 문단마다 따로 두고 사이를 띄운다(경우를 하나씩 줄로 늘어놓는 쪽도, PLL 가르기 lessons-cfop-pll.ts) */}
+          <div
+            className="flex flex-col gap-3 break-keep text-base leading-relaxed"
+            data-step-body
           >
-            <thead>
-              <tr>
-                {step.table.head.map((h) => (
-                  <th
-                    key={h}
-                    className="border-white/20 border-b px-2 py-1 text-left font-semibold text-white/80"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {step.table.rows.map((r) => (
-                <tr key={r.join("|")} data-step-table-row>
-                  {r.map((cell, j) => (
-                    <td
-                      // biome-ignore lint/suspicious/noArrayIndexKey: 칸 차례가 곧 열쇠다
-                      key={j}
-                      className="border-white/10 border-b px-2 py-1"
+            {step.body.split("\n").map((para, pi) => (
+              <p
+                // biome-ignore lint/suspicious/noArrayIndexKey: 문단 차례가 곧 열쇠다
+                key={pi}
+                data-step-para
+              >
+                {/* 글로 읽을 때(화면 시험의 글 비교) 문단 사이가 붙지 않게 줄바꿈을 남긴다(화면에는 보이지 않는다) */}
+                {pi > 0 && "\n"}
+                {step.kind === "demo" ? (
+                  // 시연: 「보기」에서는 치라는 말을 흐리게, 키캡은 「해 보기」에서만
+                  demoBodyParts(para).map((part, i) => (
+                    <span
+                      // biome-ignore lint/suspicious/noArrayIndexKey: 문장 차례가 곧 열쇠다
+                      key={i}
+                      data-body-doing={part.doing ? "" : undefined}
+                      className={cn(part.doing && !demoTurn && "text-white/40")}
                     >
-                      {cell}
-                    </td>
+                      <MoveText
+                        text={touchText(part.text, noKeyboard)}
+                        n={lesson.size}
+                        letters={lesson.id.startsWith("bld")}
+                        keys={demoTurn}
+                      />
+                    </span>
+                  ))
+                ) : (
+                  <MoveText
+                    text={touchText(backViewText(para, backView), noKeyboard)}
+                    n={lesson.size}
+                    letters={lesson.id.startsWith("bld")}
+                  />
+                )}
+              </p>
+            ))}
+            {step.how && (
+              <p data-step-para data-step-how>
+                {"\n"}
+                {howText(step.how, noKeyboard)}
+              </p>
+            )}
+          </div>
+          {step.table && (
+            <table
+              className="w-full border-collapse break-keep text-sm"
+              data-step-table
+            >
+              <thead>
+                <tr>
+                  {step.table.head.map((h) => (
+                    <th
+                      key={h}
+                      className="border-white/20 border-b px-2 py-1 text-left font-semibold text-white/80"
+                    >
+                      {h}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {step.chunks && (step.kind === "demo" || step.kind === "turn") && (
-          <AlgChunks
-            chunks={step.chunks}
-            n={lesson.size}
-            keys={step.kind === "turn" || demoTurn}
-          />
-        )}
-        {step.sheet && (
-          <LessonSheet
-            name={step.sheet}
-            colors={settings.colors}
-            flowPick={flowPick}
-            {...(step.kind === "demo" ? { onFlowPick: setFlowPick } : {})}
-            mirror={backView === "mirror"}
-          />
-        )}
-        {step.beside && (
-          <Beside
-            key={`${lesson.id}-${at}-beside`}
-            beside={step.beside}
-            masked={masked}
-            settings={settings}
-            backView={backView}
-          />
-        )}
-        {step.kind === "text" && (
-          <StillCube
-            n={lesson.size}
-            state={start}
-            mask={mask}
-            settings={settings}
-            backView={backView}
-          />
-        )}
-        {lesson.stageMap && !step.stageMap && (
-          <StageStrip course={course} settings={settings} />
-        )}
-        {step.kind === "demo" && step.stageMap && (
-          <StageMapDemo
-            key={`${lesson.id}-${at}-map`}
-            course={course}
-            settings={settings}
-            onWatched={markActed}
-          />
-        )}
-        {step.kind === "demo" && step.alg && !step.stageMap && (
-          <DemoPhases
-            offersTurn={demoOffersTurn(lesson, at)}
-            turning={demoTurn}
-            seen={demoSeen}
-            onTurning={setDemoTurn}
-          />
-        )}
-        {step.kind === "demo" &&
-          step.alg &&
-          !step.stageMap &&
-          (demoTurn ? (
+              </thead>
+              <tbody>
+                {step.table.rows.map((r) => (
+                  <tr key={r.join("|")} data-step-table-row>
+                    {r.map((cell, j) => (
+                      <td
+                        // biome-ignore lint/suspicious/noArrayIndexKey: 칸 차례가 곧 열쇠다
+                        key={j}
+                        className="border-white/10 border-b px-2 py-1"
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {step.chunks && (step.kind === "demo" || step.kind === "turn") && (
+            <AlgChunks
+              chunks={step.chunks}
+              n={lesson.size}
+              keys={step.kind === "turn" || demoTurn}
+            />
+          )}
+          {step.sheet && (
+            <LessonSheet
+              name={step.sheet}
+              colors={settings.colors}
+              flowPick={flowPick}
+              {...(step.kind === "demo" ? { onFlowPick: setFlowPick } : {})}
+              mirror={backView === "mirror"}
+            />
+          )}
+          {step.beside && (
+            <Beside
+              key={`${lesson.id}-${at}-beside`}
+              beside={step.beside}
+              masked={masked}
+              settings={settings}
+              backView={backView}
+            />
+          )}
+          {step.kind === "text" && (
+            <StillCube
+              n={lesson.size}
+              state={start}
+              mask={mask}
+              settings={settings}
+              backView={backView}
+            />
+          )}
+          {lesson.stageMap && !step.stageMap && (
+            <StageStrip course={course} settings={settings} />
+          )}
+          {step.kind === "demo" && step.stageMap && (
+            <StageMapDemo
+              key={`${lesson.id}-${at}-map`}
+              course={course}
+              settings={settings}
+              onWatched={markActed}
+            />
+          )}
+          {step.kind === "demo" && step.alg && !step.stageMap && (
+            <DemoPhases
+              offersTurn={demoOffersTurn(lesson, at)}
+              turning={demoTurn}
+              seen={demoSeen}
+              onTurning={setDemoTurn}
+            />
+          )}
+          {step.kind === "demo" &&
+            step.alg &&
+            !step.stageMap &&
+            (demoTurn ? (
+              <TurnPanel
+                key={`${lesson.id}-${at}-turn`}
+                n={lesson.size}
+                start={start}
+                marks={focus}
+                marksAt={focusAt}
+                alg={step.alg}
+                mask={mask}
+                settings={settings}
+                passedText={step.passedText}
+                onPassed={markActed}
+              />
+            ) : (
+              <DemoCube
+                key={`${lesson.id}-${at}-demo-${flowPick ?? ""}`}
+                n={lesson.size}
+                start={start}
+                marks={focus}
+                marksAt={focusAt}
+                pick={pick}
+                alg={step.alg}
+                mask={mask}
+                settings={settings}
+                arrowKeys
+                showKeys={false}
+                backView={backView}
+                onEnd={() => {
+                  setDemoSeen(true);
+                  // 끝까지 본 시연도 단계 표시를 초록으로
+                  markActed();
+                }}
+              />
+            ))}
+          {step.kind === "turn" && step.alg && (
             <TurnPanel
-              key={`${lesson.id}-${at}-turn`}
+              key={`${lesson.id}-${at}`}
               n={lesson.size}
               start={start}
-              marks={focus}
-              marksAt={focusAt}
               alg={step.alg}
               mask={mask}
+              marks={focus}
+              marksAt={focusAt}
               settings={settings}
               passedText={step.passedText}
               onPassed={markActed}
             />
-          ) : (
-            <DemoCube
-              key={`${lesson.id}-${at}-demo-${flowPick ?? ""}`}
-              n={lesson.size}
+          )}
+          {step.kind === "find" && (
+            <FindPanel
+              key={`${lesson.id}-${at}`}
+              lesson={lesson}
+              step={step}
               start={start}
-              marks={focus}
-              marksAt={focusAt}
-              pick={pick}
-              alg={step.alg}
               mask={mask}
               settings={settings}
-              arrowKeys
-              showKeys={false}
+              onPassed={markActed}
               backView={backView}
-              onEnd={() => {
-                setDemoSeen(true);
-                // 끝까지 본 시연도 단계 표시를 초록으로
+              // 이미 마친 찾기 쪽은 다 찾은 모습으로 연다(처음 열 때만 읽는다)
+              done={acted.includes(at)}
+            />
+          )}
+          {step.kind === "quiz" && (
+            <QuizPanel
+              key={`${lesson.id}-${at}`}
+              lesson={lesson}
+              step={step}
+              start={start}
+              mask={mask}
+              settings={settings}
+              onPassed={markActed}
+              backView={backView}
+            />
+          )}
+          {step.kind === "welcome" && (
+            <WelcomePanel
+              onStart={() => {
                 markActed();
+                setAt((i) => Math.min(i + 1, lesson.steps.length - 1));
               }}
             />
-          ))}
-        {step.kind === "turn" && step.alg && (
-          <TurnPanel
-            key={`${lesson.id}-${at}`}
-            n={lesson.size}
-            start={start}
-            alg={step.alg}
-            mask={mask}
-            marks={focus}
-            marksAt={focusAt}
-            settings={settings}
-            passedText={step.passedText}
-            onPassed={markActed}
-          />
-        )}
-        {step.kind === "find" && (
-          <FindPanel
-            key={`${lesson.id}-${at}`}
-            lesson={lesson}
-            step={step}
-            start={start}
-            mask={mask}
-            settings={settings}
-            onPassed={markActed}
-            backView={backView}
-          />
-        )}
-        {step.kind === "quiz" && (
-          <QuizPanel
-            key={`${lesson.id}-${at}`}
-            lesson={lesson}
-            step={step}
-            start={start}
-            mask={mask}
-            settings={settings}
-            onPassed={markActed}
-            backView={backView}
-          />
-        )}
-        {step.kind === "welcome" && (
-          <WelcomePanel
-            onStart={() => {
-              markActed();
-              setAt((i) => Math.min(i + 1, lesson.steps.length - 1));
-            }}
-          />
-        )}
-        {step.kind === "parts" && (
-          <PartsPanel
-            key={`${lesson.id}-${at}`}
-            settings={settings}
-            onPassed={markActed}
-          />
-        )}
-        {step.kind === "build" && (
-          <BuildPanel
-            key={`${lesson.id}-${at}`}
-            settings={settings}
-            onPassed={markActed}
-          />
-        )}
-        {step.kind === "play" && (
-          <PlayPanel
-            key={`${lesson.id}-${at}`}
-            lesson={lesson}
-            step={step}
-            start={start}
-            settings={settings}
-            onPassed={markActed}
-          />
-        )}
-        {step.kind === "look" && (
-          <LookPanel
-            key={`${lesson.id}-${at}`}
-            lesson={lesson}
-            step={step}
-            start={start}
-            mask={mask}
-            marks={focus}
-            settings={settings}
-            onPassed={markActed}
-          />
-        )}
-        {step.kind === "try" && (
-          <TryPanel
-            key={`${lesson.id}-${at}`}
-            lesson={lesson}
-            step={step}
-            masked={masked}
-            settings={settings}
-            onPassed={() => setProgress(markTryPassed(lesson.id, at))}
-          />
-        )}
-      </section>
+          )}
+          {step.kind === "parts" && (
+            <PartsPanel
+              key={`${lesson.id}-${at}`}
+              settings={settings}
+              onPassed={markActed}
+            />
+          )}
+          {step.kind === "build" && (
+            <BuildPanel
+              key={`${lesson.id}-${at}`}
+              settings={settings}
+              onPassed={markActed}
+            />
+          )}
+          {step.kind === "play" && (
+            <PlayPanel
+              key={`${lesson.id}-${at}`}
+              lesson={lesson}
+              step={step}
+              start={start}
+              settings={settings}
+              onPassed={markActed}
+            />
+          )}
+          {step.kind === "look" && (
+            <LookPanel
+              key={`${lesson.id}-${at}`}
+              lesson={lesson}
+              step={step}
+              start={start}
+              mask={mask}
+              marks={focus}
+              settings={settings}
+              onPassed={markActed}
+            />
+          )}
+          {step.kind === "try" && (
+            <TryPanel
+              key={`${lesson.id}-${at}`}
+              lesson={lesson}
+              step={step}
+              masked={masked}
+              settings={settings}
+              onPassed={() => setProgress(markTryPassed(lesson.id, at))}
+            />
+          )}
+        </section>
+      </FaceNamesContext.Provider>
 
-      <nav className="flex flex-wrap items-center gap-2 border-white/10 border-t pt-3">
+      {/* 휴대폰에서는 쪽을 넘기는 줄을 화면 아래에 붙인다(마지막 쪽 빼고): 큐브 아래 단추까지 내려야 「다음」이 보였고,
+          큐브 위에서는 밀어도 화면이 넘어가지 않는다(2026-12-05 처음 온 사람 점검). 누르는 자리는 44px 이상 */}
+      <nav
+        data-lesson-nav
+        className={cn(
+          "flex flex-wrap items-center gap-2 border-white/10 border-t pt-3",
+          !isLast &&
+            "max-sm:-mx-4 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:bg-neutral-900/95 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur",
+        )}
+      >
         <button
           type="button"
           disabled={at === 0}
           onClick={() => setAt((i) => i - 1)}
-          className="rounded-lg bg-white/10 px-4 py-2 text-sm disabled:opacity-40"
+          className="min-h-11 rounded-lg bg-white/10 px-4 py-2 text-sm disabled:opacity-40"
         >
           ← 이전
         </button>
@@ -707,7 +729,7 @@ function LessonView({
             data-step-next
             onClick={() => setAt((i) => i + 1)}
             className={cn(
-              "ml-auto rounded-lg px-4 py-2 text-sm",
+              "ml-auto min-h-11 rounded-lg px-4 py-2 text-sm",
               done
                 ? "bg-sky-500 font-semibold text-black"
                 : "bg-white/10 text-white/70",
@@ -741,7 +763,9 @@ function Crumb({ children }: { children: ReactNode }) {
  */
 function LessonCrumbs({ course, basics }: { course: Course; basics: boolean }) {
   const method = basics ? undefined : courseMethod(course);
-  const link = "underline-offset-2 hover:text-white hover:underline";
+  // 누르는 자리는 위아래로 44px(보이는 줄 높이는 그대로, 2026-12-05 처음 온 사람 점검: 16px였다)
+  const link =
+    "-my-3.5 py-3.5 underline-offset-2 hover:text-white hover:underline";
   return (
     <nav
       aria-label="이동 경로"
@@ -867,7 +891,7 @@ function DemoPhases({
 }) {
   const tab = (on: boolean) =>
     cn(
-      "flex-1 rounded-md px-3 py-1.5 text-sm",
+      "flex-1 rounded-md px-3 py-1.5 text-sm max-sm:min-h-11",
       on ? "bg-sky-500 font-semibold text-black" : "bg-white/5 text-white/70",
     );
   return (

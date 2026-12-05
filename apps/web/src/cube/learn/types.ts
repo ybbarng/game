@@ -280,6 +280,8 @@ export interface LessonStep {
   kind: LessonStepKind;
   /** 짧은 한국어 문단(해요체) */
   body: string;
+  /** 쪽 글 뒤에 붙일 기기마다 다른 돌리는 법(`touch-text.ts` HOW_TO: 휴대폰·컴퓨터 문장이 따로) */
+  how?: "turn" | "keys";
   /** demo: 천천히 돌려 보일 공식. try: 모범 답(힌트로 보여 줌, 채점은 goal로 한다). turn: 직접 칠 수 */
   alg?: string;
   /** turn: 다 쳤을 때 보일 말(없으면 「잘했어요! 같은 모양이 됐어요.」). 일부러 흐트러뜨리는 수처럼 칭찬이 맞지 않을 때 */

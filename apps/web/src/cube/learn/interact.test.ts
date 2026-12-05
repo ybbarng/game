@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { COURSES } from "./index";
 import {
+  allHits,
   demoBodyParts,
   demoOffersTurn,
   findHit,
@@ -90,6 +91,15 @@ describe("고르기와 세기", () => {
     expect(wrong.kind).toBe("wrong");
     expect(wrong.found).toEqual(b.found);
     expect(wrong.piece).not.toBeNull();
+  });
+
+  it("찾는 조각 모두(마친 쪽을 다시 열 때): 센터 블럭 여섯, 하나 찾기는 그 조각 하나, 누르기로 고른 것과 같은 번호", () => {
+    const all = allHits(3, s, center);
+    expect(all).toHaveLength(6);
+    expect(all).toContain(pickPiece(3, s, 22, center, [], 6).piece);
+    expect(allHits(3, s, { piece: "edge", colors: ["U", "F"] })).toEqual([
+      pickPiece(3, s, 7, { piece: "edge" }, [], 1).piece,
+    ]);
   });
 
   it("하나 찾기는 다시 눌러도 풀리지 않고, 다 찾은 뒤에는 받지 않는다", () => {

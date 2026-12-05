@@ -265,6 +265,11 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   await expect(find).toHaveAttribute("data-act-passed", "");
   await expect(top).toHaveAttribute("data-sticker-mark", "right");
   await shot(page, "learn-pieces-count", info.project.name);
+  // 마친 쪽을 다시 열면 다 찾은 모습 그대로(2026-12-05 처음 온 사람 점검: 「0 / 6」부터 다시 시작했다)
+  await goStep(page, 3);
+  await goStep(page, 2);
+  await expect(count).toHaveAttribute("data-find-count", "6/6");
+  await expect(find).toHaveAttribute("data-act-passed", "");
 
   // 표준 색 배치: 까만 큐브에서 흰색 맞은편 노란색 센터 찾기(위 센터는 틀림, 아래 센터 31이 맞음)
   await goStep(page, 3);
@@ -380,7 +385,8 @@ test("배우기: 조각의 움직임은 센터 → 엣지 → 코너, 자리와 
     "앞면 윗줄이 오른쪽으로 가게 윗면을 한 번 돌려요.",
   );
   const buttons = page.locator("[data-cube-buttons] button");
-  for (let i = 0; i < 3; i++) await buttons.filter({ hasText: /^U$/ }).click();
+  for (let i = 0; i < 3; i++)
+    await buttons.filter({ hasText: /^윗면$/ }).click();
   await expect(page.locator("[data-cube-try]")).toHaveAttribute(
     "data-cube-passed",
     "",
@@ -447,9 +453,10 @@ test("배우기: 놀이판에서 모든 키로 돌려 보고, 다른 조각을 �
     // 되돌리기(Backspace)도 한 수
     await page.keyboard.press("Backspace");
   } else {
-    // 휴대폰: 표기 단추 줄
+    // 휴대폰: 표기를 배우기 전 강이라 단추 줄은 면 이름 여섯(가운데 층·큐브 돌리기 단추 없음, 2026-12-05 점검)
     const buttons = page.locator("[data-cube-buttons] button");
-    for (const b of ["R", "U", "F", "L", "D"])
+    await expect(buttons.filter({ hasText: /^M$|^x$/ })).toHaveCount(0);
+    for (const b of ["오른쪽 면", "윗면", "앞면", "왼쪽 면", "아랫면"])
       await buttons.filter({ hasText: new RegExp(`^${b}$`) }).click();
   }
   await expect(play).toHaveAttribute("data-play-turns", "5");
@@ -690,4 +697,46 @@ test("강 안 작은 그림(경우 표·단계 띠)은 큐브 하나 + 거울 �
   await page.goto("/cube/learn/333-beginner-map");
   await goToStep(page, "quiz");
   await expect(strip.locator("[data-cube-poster]")).toHaveCount(14);
+});
+
+test("휴대폰 강 화면: 쪽 넘기는 줄은 화면 아래에 붙고, 쪽 칸·단계 칩·이동 경로·단추는 누르는 자리 44px 이상, 큐브 양옆에 화면을 넘길 여백", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 2026-12-05 처음 온 사람 점검: 「다음」이 첫 화면 아래(y≈1150)였고, 쪽 칸 26×28·칩 24×23·경로 링크 16px였다
+  await page.goto("/cube/learn?lesson=333-white-cross");
+  const viewport = page.viewportSize() as { width: number; height: number };
+  const next = page.locator("[data-step-next]");
+  const nb = (await next.boundingBox()) as { y: number; height: number };
+  expect(nb.y + nb.height).toBeLessThanOrEqual(viewport.height);
+  expect(nb.height).toBeGreaterThanOrEqual(44);
+  const tall = async (sel: string) =>
+    page
+      .locator(sel)
+      .evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().height)),
+      );
+  for (const h of await tall("[data-lesson-pages] li button"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  for (const h of await tall("[data-stage] > a > span"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  // 이동 경로 링크는 보이는 줄 높이는 그대로, 위아래 안쪽 여백으로 누르는 자리만 넓힌다
+  for (const h of await tall("[data-lesson-crumbs] a"))
+    expect(h).toBeGreaterThanOrEqual(44);
+  // 마지막 쪽은 끝내기·다음 강 단추가 여럿이라 붙이지 않는다
+  await goStep(page, 23);
+  await expect(page.locator("[data-lesson-nav]")).not.toHaveCSS(
+    "position",
+    "sticky",
+  );
+  // 큐브 양옆 16px는 화면을 넘길 수 있는 자리(큐브가 받는 밀기 밖). 돌리는 큐브(놀이판)로 본다
+  await page.goto("/cube/learn?lesson=333-piece-moves");
+  const stage = page.locator("[data-act='play'] [data-stage-box]");
+  await expect(stage).toHaveCSS("padding-left", "16px");
+  // 큐브를 화면에 들이면 아래에 붙은 쪽 넘김 줄 위에 놓인다(줄 밑에 가려지면 손가락 끌기가 줄에 떨어졌다, #549)
+  await stage.scrollIntoViewIfNeeded();
+  const sb = (await stage.boundingBox()) as { y: number; height: number };
+  const navBox = (await page.locator("[data-lesson-nav]").boundingBox()) as {
+    y: number;
+  };
+  expect(sb.y + sb.height).toBeLessThanOrEqual(navBox.y);
 });
