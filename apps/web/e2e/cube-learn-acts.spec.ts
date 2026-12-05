@@ -226,7 +226,10 @@ test("배우기: 큐브와 만나기는 환영 → 스티커와 조각 → 센�
   // 스티커로 보기 → 스티커를 누르면 그 조각이 들린다 → 조각으로 보기
   const parts = page.locator('[data-act="parts"]');
   await page.locator('[data-sticker-cell="7"]').click();
-  await expect(parts.getByRole("status")).toContainText("흰-초록 엣지 블럭");
+  // 블럭 종류 이름은 다음 쪽에서 알린다: 스티커 수와 색으로(2026-12-05 처음 온 사람 점검)
+  await expect(parts.getByRole("status")).toContainText(
+    "스티커 2장이 붙은 흰-초록 조각",
+  );
   // 흰-초록 엣지의 다른 칸(앞면 윗줄 가운데, 19)도 함께 표시된다
   await expect(page.locator('[data-sticker-cell="19"]')).toHaveAttribute(
     "data-sticker-mark",
