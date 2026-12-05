@@ -50,7 +50,8 @@ export const GLOSSARY_333: GlossaryTerm[] = [
   {
     term: "치다(수를 친다)",
     use: /쳐|치면|칠까요|치고|치며|치는|친 /,
-    define: /키를 눌러 수를 쳐요/,
+    // 기기마다 치는 법은 쪽 자료 how(touch-text.ts)가 따로 붙인다(2026-12-05: 「화면에서는 키를 눌러」는 휴대폰에 맞지 않았다)
+    define: /「수를 친다」/,
   },
   {
     term: "큐브 돌려 쥐기(x·y·z)",
