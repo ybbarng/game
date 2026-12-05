@@ -5,6 +5,7 @@ import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import {
   courseCardsFor,
   courseOwner,
+  lessonNo,
   lessonNumber,
   methodLessons,
 } from "./method-lessons";
@@ -51,6 +52,21 @@ describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
       ["333-2look-edges", 6],
       ["333-2look-finale", 7],
     ]);
+  });
+
+  test("강의의 주인 해법 화면은 강 번호가 1부터 빠짐없이 차례로 이어진다(CFOP 마지막 강이 21 대신 73으로 뛰던 것, 2026-12-05 점검)", () => {
+    const broken = MAP_METHODS.flatMap((m) => {
+      if (!m.course || courseOwner(m.course) !== m) return [];
+      const ns = numbers(m).flatMap(([, n]) => (n === undefined ? [] : [n]));
+      return ns.every((n, i) => n === i + 1)
+        ? []
+        : [`${m.id}: ${ns.join(",")}`];
+    });
+    expect(broken).toEqual([]);
+    // 다른 카드에만 보이는 강은 주인 화면 번호 뒤로 잇는다
+    expect(lessonNo("cfop-finale")).toBe(21);
+    expect(lessonNo("222-beginner-finale")).toBe(6);
+    expect(lessonNo("333-start")).toBeUndefined();
   });
 });
 
