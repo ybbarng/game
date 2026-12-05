@@ -9,6 +9,7 @@ import {
 import type { PuzzleState } from "@game/puzzle-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  brokenPairs,
   PAIR_NAMES,
   type PairName,
   pairClaimErrors,
@@ -22,7 +23,12 @@ import {
   teachChunks,
 } from "./chunk-words";
 import { goalMet } from "./judge";
-import { ll1Chunks, ll1HeldSetup } from "./lessons-cfop-1lll-steps";
+import {
+  INTRO_CASE,
+  ll1Chunks,
+  ll1HeldSetup,
+  previewOf,
+} from "./lessons-cfop-1lll-steps";
 import { zbllChunks, zbllHeldSetup } from "./lessons-zz-zbll-steps";
 import { mirrorAlg } from "./ll-cases";
 import { invertAlg } from "./notation";
@@ -64,6 +70,9 @@ function slotSpots(p: PairName): number[][] {
   });
 }
 const where = (s: PuzzleState, id: number) => s.perm.indexOf(id);
+/** 스티커 자리 i에 지금 든 스티커의 색(맞춘 큐브에서 그 스티커가 있던 면) */
+const color = (s: PuzzleState, i: number) =>
+  Math.floor((s.perm[i] as number) / 9);
 
 // ── 말 → 엔진 확인 ──
 const NAME = "(?:앞|뒤)-(?:오른쪽|왼쪽)";
@@ -118,8 +127,6 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
   // 짝을 위 층으로 꺼냈으면 그 짝의 코너 블럭·엣지 블럭(지금 센터 색과 같은 색의 조각)이 위 층에 있다
   const out = says.match(new RegExp(`${LIST} 짝을 위 층으로 꺼내`));
   if (out) {
-    const color = (s: PuzzleState, i: number) =>
-      Math.floor((s.perm[i] as number) / 9);
     for (const p of (out[1] as string).split("·") as PairName[])
       for (const xs of slotSpots(p)) {
         // 그 자리의 집 색(센터 색) 조합을 가진 조각을 찾는다
@@ -138,6 +145,50 @@ function claimErrors(says: string, before: PuzzleState, after: PuzzleState) {
         if (!holder?.some((i) => upLayer.has(i)))
           errs.push(`${p} 짝 조각이 위 층에 없음`);
       }
+  }
+  // 「흐트러진 짝은 (여전히) 앞 덩어리와 같아요」면 흐트러진 짝이 덩어리 앞뒤로 같다
+  if (
+    /흐트러진 짝은 (여전히 )?앞 덩어리와 같아요/.test(says) &&
+    brokenPairs(before).join() !== brokenPairs(after).join()
+  )
+    errs.push(
+      `흐트러진 짝이 그대로라 했는데 ${brokenPairs(before)} → ${brokenPairs(after)}`,
+    );
+  // 아래 층 엣지 블럭: 「아직 제자리가 아니에요」면 덩어리 뒤 그 자리 스티커가 센터 색과 다르고 말하지 않은 자리는
+  // 맞다. 「도 비켜나요」면 덩어리 앞에는 맞던 자리가 뒤에 다르고, 말하지 않은 자리는 새로 비켜나지 않았다
+  const SIDES = "((?:앞|오른쪽|뒤|왼쪽)(?:·(?:앞|오른쪽|뒤|왼쪽))*)";
+  const downOff = (s: PuzzleState, side: string) => {
+    const face = FACE_OF[side] as number;
+    const spot = [...spotsOfPiece.values()].find(
+      (xs) =>
+        xs.length === 2 &&
+        [...xs.map(FACE)].sort().join() === [D_FACE, face].sort().join(),
+    ) as number[];
+    return spot.some(
+      (i) => color(s, i) !== color(s, Math.floor(i / 9) * 9 + 4),
+    );
+  };
+  const still = says.match(
+    new RegExp(`아래 층 ${SIDES} 엣지 블럭은 아직 제자리가 아니에요`),
+  );
+  if (still) {
+    const said = (still[1] as string).split("·");
+    for (const side of Object.keys(FACE_OF))
+      if (downOff(after, side) !== said.includes(side))
+        errs.push(
+          `아래 층 ${side} 엣지 블럭: 말 ${said.includes(side)} 엔진 ${downOff(after, side)}`,
+        );
+  }
+  const moved = says.match(new RegExp(`아래 층 ${SIDES} 엣지 블럭도 비켜나요`));
+  if (moved) {
+    const said = (moved[1] as string).split("·");
+    for (const side of Object.keys(FACE_OF)) {
+      const fresh = downOff(after, side) && !downOff(before, side);
+      if (fresh !== said.includes(side))
+        errs.push(
+          `아래 층 ${side} 엣지 블럭이 새로 비켜남: 말 ${said.includes(side)} 엔진 ${fresh}`,
+        );
+    }
   }
   if (/짝은 모두 제자리에 둔 채 위 층에서/.test(says)) {
     const m = upMoves(before, after);
@@ -302,13 +353,105 @@ describe("덩어리 말", () => {
     expect(claims).toBeGreaterThan(800);
   });
 
-  it("하는 일을 말하지 못한 덩어리(「새로 외우는 덩어리」)는 ZBLL·1LLL 모두 합쳐 다섯 개 아래다", () => {
+  it("하는 일을 말하지 못한 덩어리(「새로 외우는 덩어리」)가 ZBLL·1LLL 어디에도 없다", () => {
     const left = allDemos().flatMap(({ id, chunks }) =>
       chunks
         .filter((c) => c.says === NEW_CHUNK || c.says === NEXT_CHUNK)
         .map((c) => `${id} ${c.moves}`),
     );
-    expect(left.length).toBeLessThan(5);
+    expect(left).toEqual([]);
+  });
+
+  it("ZBLL 수네 모양 3 「U2 R' U2 R」은 돌아온 짝과 아직 비켜난 아래 층 엣지 블럭을 말한다", () => {
+    // 처음 옮겨 두는 덩어리가 그 엣지 블럭을 옮긴다고 먼저 말한다
+    expect(
+      zbllChunks("zbll-s3-h").find((x) => x.moves === "F R' F'")?.says,
+    ).toContain("아래 층 오른쪽 엣지 블럭도 비켜나요.");
+    const c = zbllChunks("zbll-s3-h").find((x) => x.moves === "U2 R' U2 R");
+    expect(c?.says).toBe(
+      "먼저 U2로 윗면을 돌려요. 뒤-오른쪽 짝을 제자리에 넣어요. 아래 층 오른쪽 엣지 블럭은 아직 제자리가 아니에요.",
+    );
+  });
+
+  it("잇따른 두 덩어리의 말풍선이 같지 않다(ZBLL 472, 1LLL 3,422 모두)", () => {
+    const same: string[] = [];
+    const demos = [
+      ...ZBLL_IDS.map((id) => ({ id, chunks: zbllChunks(id) })),
+      ...LL1_IDS.map((id) => ({ id, chunks: ll1Chunks(id) })),
+    ];
+    for (const { id, chunks } of demos)
+      chunks.forEach((c, i) => {
+        if (i > 0 && chunks[i - 1]?.says === c.says)
+          same.push(`${id} [${c.moves}] ${c.says}`);
+      });
+    expect(same.slice(0, 5)).toEqual([]);
+  });
+
+  it("앞 덩어리와 같은 일은 짧게 말하고, 「같은 공식을 한 번 더」는 바로 앞 덩어리와 공식 몸통이 같다", () => {
+    let short = 0;
+    // 앞뒤에 붙은 윗면 돌리기를 뺀 몸통
+    const core = (m: string) =>
+      toks(m)
+        .filter(
+          (x, i, a) => !(/^U[2']?$/.test(x) && (i === 0 || i === a.length - 1)),
+        )
+        .join(" ");
+    for (const { id, chunks } of allDemos())
+      chunks.forEach((c, i) => {
+        if (
+          /흐트러진 짝은 (여전히 )?앞 덩어리와 같아요|같은 일을 (한 번 더|또 한 번)/.test(
+            c.says,
+          )
+        )
+          short++;
+        if (c.says.includes("같은 공식을 한 번 더 쳐요."))
+          expect(core(chunks[i - 1]?.moves ?? ""), `${id} ${c.moves}`).toBe(
+            core(c.moves),
+          );
+        // 짧게 줄인 말 앞에는 줄이기 전 말이 있다(첫 덩어리가 줄인 말로 시작하지 않는다)
+        if (/앞 덩어리와 같/.test(c.says))
+          expect(i, `${id} ${c.moves}`).toBeGreaterThan(0);
+      });
+    expect(short).toBeGreaterThan(30);
+  });
+
+  it("공식 끝 윗면 돌리기는 위 층이 옆 센터와 어긋나 있다는 까닭을 엔진 상태로 확인해 말한다", () => {
+    const plain: string[] = [];
+    let said = 0;
+    for (const id of ZBLL_IDS) {
+      const chunks = zbllChunks(id);
+      const last = chunks[chunks.length - 1] as AlgChunk;
+      if (!(ZBLL_PICKS[id] as ZbllPick).post) continue;
+      const before = play(
+        chunks
+          .slice(0, -1)
+          .map((c) => c.moves)
+          .join(" "),
+        play(zbllHeldSetup(id)),
+      );
+      // 그 앞에서 위 층 블럭끼리는 맞았지만 다 맞지는 않았고, 이 수로 다 맞는다
+      expect(goalMet(n, before, "ll"), id).toBe(true);
+      expect(goalMet(n, before, "solved"), id).toBe(false);
+      expect(goalMet(n, play(last.moves, before), "solved"), id).toBe(true);
+      if (
+        !/어긋나 있어요\. 끝으로 U[2']?로 윗면을 돌려 제자리에 맞춰요\.$/.test(
+          last.says,
+        )
+      )
+        plain.push(`${id} ${last.says}`);
+      else said++;
+    }
+    expect(plain).toEqual([]);
+    expect(said).toBe(338);
+  });
+
+  it("「1LLL 소개」 미리 읽기 시연의 끝 윗면 돌리기도 까닭을 말한다", () => {
+    const { chunks } = previewOf(INTRO_CASE);
+    const last = chunks[chunks.length - 1] as AlgChunk;
+    expect(last.moves).toMatch(/^U[2']?$/);
+    expect(last.says).toBe(
+      `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 ${last.moves === "U2" ? "반 바퀴" : "4분의 1바퀴"} 어긋나 있어요. 끝으로 ${last.moves}로 윗면을 돌려 제자리에 맞춰요.`,
+    );
   });
 
   it("같은 수 덩어리가 둘 넘는 짝 시연은 몇째 덩어리인지 붙여 가른다", () => {

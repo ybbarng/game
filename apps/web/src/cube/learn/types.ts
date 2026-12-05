@@ -594,6 +594,11 @@ export interface Lesson {
   load?: () => Promise<LessonStep[]>;
   /** `load` 강의 해 보기 쪽 수(해법 화면 「해보기 0/n」) */
   tries?: number;
+  /**
+   * 이 강 하나를 열기 전에 보면 좋은 강 id. 깊은 주소로 바로 온 사람의 강 머리 「먼저 배우면 좋아요」가 강의(`requires`) 대신
+   * 이것을 보인다(1LLL OLL 강 → 「1LLL 소개」, ZBLL 묶음 강 → 「ZBLL 소개」, docs/47 16-81)
+   */
+  before?: string[];
 }
 
 /** 과정의 큰 단계 하나(단계 지도 띠의 칸, stage-map.ts) */

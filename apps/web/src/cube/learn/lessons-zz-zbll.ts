@@ -63,7 +63,7 @@ function groupLesson(key: string): Lesson {
   const restParts = [
     count("new") > 0 ? `새로 외우는 공식 ${count("new")}가지` : "",
     count("pair") > 0
-      ? `앞서 익힌 공식의 거꾸로·거울인 짝 ${count("pair")}가지`
+      ? `앞서 익힌 공식을 거꾸로·거울로 친 공식 ${count("pair")}가지`
       : "",
   ].filter((x) => x !== "");
   const rest =
@@ -78,6 +78,8 @@ function groupLesson(key: string): Lesson {
     section: shape,
     // 경우마다 해 보기 하나 + 묶음 섞기 해 보기
     tries: n + 1,
+    // 깊은 주소로 바로 온 사람: 엣지 꼴·기준 스티커를 푸는 소개와 이 묶음의 COLL 강(docs/47 16-81)
+    before: [ZBLL_INTRO_ID, `zz-${g.coll.lesson}`],
   });
 }
 
@@ -105,6 +107,7 @@ export const ZBLL_RECOG: Lesson = lazyLesson({
   drill: "zbll",
   // 모든 묶음 섞기 해 보기 하나
   tries: 1,
+  before: [ZBLL_INTRO_ID],
 });
 
 /** ZZ 강의에 ZBLL 강을 놓는 차례(COLL 강 뒤): 소개 → 묶음 강 40 → 한 번에 알아보기 */

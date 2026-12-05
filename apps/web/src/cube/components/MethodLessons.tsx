@@ -10,7 +10,7 @@ import { courseLabel } from "../learn/course-method";
 import { beforeCourses, findLesson } from "../learn/courses";
 import { practiceLinks } from "../learn/practice";
 import type { LearnProgress } from "../learn/progress";
-import type { Course } from "../learn/types";
+import type { Course, Lesson } from "../learn/types";
 import { drillTitle, lessonHref } from "./LearnLinks";
 
 /** 강 하나: 강의 안 차례(마쳤으면 ✓), 이름과 한 줄 요약, 해 보기 통과 수 */
@@ -137,21 +137,54 @@ export function LessonCount({
  */
 export function BeforeCourses({ courses }: { courses: readonly Course[] }) {
   const shown = courses.filter((c) => c.lessons[0]);
-  if (!shown.length) return null;
   return (
-    <p
-      data-course-requires={shown.map((c) => c.id).join(" ")}
-      className="break-keep text-[11px] text-amber-200/80"
-    >
+    <BeforeLinks
+      attr={{ "data-course-requires": shown.map((c) => c.id).join(" ") }}
+      links={shown.map((c) => ({
+        key: c.id,
+        lesson: (c.lessons[0] as Lesson).id,
+        label: courseLabel(c),
+      }))}
+    />
+  );
+}
+
+/**
+ * 「먼저 배우면 좋아요: 「1LLL 소개」」 한 줄(강 하나가 먼저 볼 강, `Lesson.before`). 깊은 주소로 바로 온 사람의 강 화면 머리가
+ * 강의 대신 이것을 보인다(docs/47 16-81). 빈 목록이면 그리지 않는다
+ */
+export function BeforeLessons({ lessons }: { lessons: readonly Lesson[] }) {
+  return (
+    <BeforeLinks
+      attr={{ "data-lesson-before": lessons.map((l) => l.id).join(" ") }}
+      links={lessons.map((l) => ({
+        key: l.id,
+        lesson: l.id,
+        label: `「${l.title}」`,
+      }))}
+    />
+  );
+}
+
+function BeforeLinks({
+  attr,
+  links,
+}: {
+  attr: Record<string, string>;
+  links: { key: string; lesson: string; label: string }[];
+}) {
+  if (!links.length) return null;
+  return (
+    <p {...attr} className="break-keep text-[11px] text-amber-200/80">
       먼저 배우면 좋아요:{" "}
-      {shown.map((c, i) => (
-        <span key={c.id}>
+      {links.map((l, i) => (
+        <span key={l.key}>
           {i > 0 && ", "}
           <a
-            href={lessonHref((c.lessons[0] as Course["lessons"][number]).id)}
+            href={lessonHref(l.lesson)}
             className="inline-flex min-h-8 items-center underline hover:text-amber-100 max-sm:min-h-11"
           >
-            {courseLabel(c)}
+            <KeepJosa text={l.label} />
           </a>
         </span>
       ))}

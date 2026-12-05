@@ -142,7 +142,7 @@ const ZBLL_TERMS: OrderedTerm[] = [
     term: "기준 스티커",
     use: /기준 스티커/,
     define:
-      /기준 스티커로 봐요|기준 스티커는 앞면·오른쪽 면 윗줄 끝|먼저 「기준 스티커」를 정해요/,
+      /기준 스티커로 봐요|기준 스티커는 앞면·오른쪽 면 윗줄 끝|먼저 「기준 스티커」를 정해요|「기준 스티커」는 위 층 코너 블럭의/,
   },
 ];
 
@@ -158,7 +158,7 @@ const LL1_TERMS: OrderedTerm[] = [
     use: /미리 읽/,
     define: /미리 읽기는 OLL 공식을 치기 전에/,
   },
-  { term: "코너 꼴", use: /코너 꼴/, define: /① 코너 꼴:/ },
+  { term: "코너 꼴", use: /코너 꼴/, define: /코너 꼴은 위 층 코너 블럭 넷이/ },
   {
     term: "맞은편 색",
     use: /맞은편 색/,
@@ -591,7 +591,8 @@ describe("CFOP 모양 이름과 공식 이름", () => {
  * 검색으로 강 주소에 바로 온 사람(2026-12-06 큰 큐브·CFOP 처음 온 사람 점검, docs/47 16-80): 강 머리 「먼저 배우면
  * 좋아요」가 가리키는 강의(먼저 배우는 과정)만 마쳤다고 보고, 같은 강의의 앞 강을 건너뛰어 이 강 하나만 읽어도 용어 뜻을
  * 안다. 4×4 엣지 짝이 큰 큐브 표기 Dw를, 2단계 OLL·PLL 강이 OLL·PLL·퍼뮤를, CFOP 강이 F2L을 앞 강에서만 풀었다.
- * CFOP 1LLL 강(`cfop-1lll-*`)은 「1LLL 소개」의 낱말(코너 꼴·미리 읽기)로 읽는 묶음이라 이 시험에서 뺀다
+ * CFOP 1LLL 강(`cfop-1lll-*`)도 같다: 「1LLL 소개」를 건너뛴 사람에게 1LLL·미리 읽기·코너 꼴·기준 스티커·맞은편 색·ZBLL을
+ * 강마다 처음 쓰는 쪽에서 푼다(docs/47 16-81)
  */
 const DEEP_COURSES = [
   "444-reduction",
@@ -610,18 +611,16 @@ describe("깊은 주소로 바로 온 강: 먼저 배울 강의만 마치고 이
       .filter((c) => c.id !== id)
       .flatMap((c) => coursePlaces(c, -1));
     it(course.title, () => {
-      const bad = course.lessons
-        .filter((l) => !/^cfop-1lll-/.test(l.id))
-        .flatMap((l) => {
-          const places = [
-            ...before,
-            ...coursePlaces({ ...course, lessons: [l] }),
-          ];
-          const used = terms.filter((t) =>
-            places.some((p) => p.group >= 0 && t.use.test(p.text)),
-          );
-          return earlyUses(places, used).map((e) => `${l.id}: ${e}`);
-        });
+      const bad = course.lessons.flatMap((l) => {
+        const places = [
+          ...before,
+          ...coursePlaces({ ...course, lessons: [l] }),
+        ];
+        const used = terms.filter((t) =>
+          places.some((p) => p.group >= 0 && t.use.test(p.text)),
+        );
+        return earlyUses(places, used).map((e) => `${l.id}: ${e}`);
+      });
       expect(bad).toEqual([]);
     });
   }

@@ -8,8 +8,9 @@
 //
 // 시험 `zz-zbll-lessons.test.ts`가 엔진으로 본다: 시연·해 보기 상황에서 공식이 다 맞추는지, 알아보는 쪽의 답, 묶음 강이
 // 그 묶음 경우를 한 번씩 가르치는지, 짝이라고 부른 공식이 앞에서 익힌 공식의 거꾸로·거울인지.
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import { copula, ro, topic, wa } from "@/lib/josa";
-import { demoStart, teachChunks, turnedSays } from "./chunk-words";
+import { demoStart, endTurnSays, teachChunks, turnedSays } from "./chunk-words";
 import { collShape, type End } from "./coll-picks";
 import { SHAPE_FOCUS } from "./lessons-zz-coll";
 import { PLACE_WORD, ZBLL_INTRO_ID, ZBLL_RECOG_ID } from "./lessons-zz-zbll";
@@ -126,10 +127,25 @@ function bodyChunks(id: string): AlgChunk[] {
 /** 시연 덩어리: 공식 앞 윗면 돌리기 → 몸통 덩어리 → 공식 뒤 윗면 돌리기 */
 export function zbllChunks(id: string): AlgChunk[] {
   const p = zbllPick(id);
+  const body = bodyChunks(id);
+  // 끝 윗면 돌리기 앞 상태(쥔 모양에서 공식 앞 윗면 돌리기와 몸통까지)로 그 까닭을 확인해 말한다(docs/47 16-81)
+  const beforeEnd = () =>
+    applyMoves(
+      3,
+      solvedCube(3),
+      parseMoves(
+        3,
+        [zbllHeldSetup(id), p.pre, ...body.map((c) => c.moves)]
+          .filter((m) => m !== "")
+          .join(" "),
+      ),
+    );
   return [
     ...(p.pre ? [{ moves: p.pre, says: "공식 앞에 윗면을 돌려요." }] : []),
-    ...bodyChunks(id),
-    ...(p.post ? [{ moves: p.post, says: "끝으로 윗면을 돌려 맞춰요." }] : []),
+    ...body,
+    ...(p.post
+      ? [{ moves: p.post, says: endTurnSays(beforeEnd(), p.post) }]
+      : []),
   ];
 }
 
@@ -389,7 +405,7 @@ const INTRO_STEPS: LessonStep[] = [
   },
   {
     kind: "look",
-    body: "공식은 세 가지 가운데 하나예요. ① 앞에서 배운 공식으로 이루어진 공식: 앞에서 배운 공식(2단계 노란 면·엣지 자리 공식, COLL 공식)이나 그 거꾸로·거울 하나, 또는 둘을 이어 친 것이에요(필요하면 사이에 윗면 돌리기 하나). 「거꾸로」는 공식을 끝 수부터 거슬러 올라가며 수마다 도는 방향을 반대로 친 것이고(R U R'의 거꾸로는 R U' R'), 「거울에 비춘」 것은 왼쪽과 오른쪽을 맞바꾼 것이에요(R은 L', U는 U'). ② 짝: 앞에서 익힌 경우의 공식을 거꾸로 치거나 거울에 비춰 친 것이에요. ③ 새 공식: 덩어리로 나눠 익혀요. 많은 공식이 처음 몇 수로 블럭을 옮겨 두고, 가운데 덩어리를 친 뒤, 처음 수의 거꾸로로 되돌리는 꼴이에요. 경우마다 시연이 덩어리를 하나씩 보여 줘요. 공식에 나오는 소문자 r·l은 그 쪽 두 층을 함께 돌리는 수예요(l은 r의 거울).",
+    body: "공식은 세 가지 가운데 하나예요. ① 앞에서 배운 공식으로 이루어진 공식: 앞에서 배운 공식(2단계 노란 면·엣지 자리 공식, COLL 공식)이나 그 거꾸로·거울 하나, 또는 둘을 이어 친 것이에요(필요하면 사이에 윗면 돌리기 하나). 「거꾸로」는 공식을 끝 수부터 거슬러 올라가며 수마다 도는 방향을 반대로 친 것이고(R U R'의 거꾸로는 R U' R'), 「거울에 비춘」 것은 왼쪽과 오른쪽을 맞바꾼 것이에요(R은 L', U는 U'). ② 거꾸로·거울 공식: 앞에서 익힌 경우의 공식을 거꾸로 치거나 거울에 비춰 친 것이에요. ③ 새 공식: 덩어리로 나눠 익혀요. 많은 공식이 처음 몇 수로 블럭을 옮겨 두고, 가운데 덩어리를 친 뒤, 처음 수의 거꾸로로 되돌리는 꼴이에요. 경우마다 시연이 덩어리를 하나씩 보여 줘요. 공식에 나오는 소문자 r·l은 그 쪽 두 층을 함께 돌리는 수예요(l은 r의 거울).",
     setup: { alg: zbllHeldSetup(T2_COMBO) },
     mask: MASK,
   },
