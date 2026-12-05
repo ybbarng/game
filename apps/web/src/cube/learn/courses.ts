@@ -1,9 +1,10 @@
 // 배우기 과정 목록(docs/47 8절). 단원 글(lessons-*.ts)을 모으는 곳은 여기 하나다.
 // 단원 글을 고치면 이 파일을 부르는 화면만 다시 시험한다: 과정이 필요 없는 화면은 notation·types·alg-sets를 바로 부른다.
 import { lessonPath } from "../nav/learn-paths";
+import { BEGINNER_STAGE_WORDS } from "./beginner-words";
 import { withFinale } from "./finale";
 import { TWO_LOOK_LL } from "./lessons-2look";
-import { BASICS_222, BEGINNER_222 } from "./lessons-222";
+import { BASICS_222, BEGINNER_222, INTRO_222_ID } from "./lessons-222";
 import { BASICS_222_FROM333, FROM_333_222 } from "./lessons-222-from333";
 import { BASICS_333, BEGINNER_333 } from "./lessons-333";
 import {
@@ -24,7 +25,7 @@ import { YAU_444 } from "./lessons-yau";
 import { PETRUS, ZZ } from "./lessons-zz";
 import { STAGE_SPECS, withStages } from "./stage-map";
 import type { Course, Lesson } from "./types";
-import { ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
+import { ROUX_LL_WORDS, ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
 
 /**
  * 먼저 배우면 좋은 과정(목록에 보이기만 하고 잠그지 않는다). 과정 끝 「다음에 할 것」은 이 표의 거꾸로다.
@@ -187,6 +188,7 @@ export const METHOD_COURSES: Course[] = [
       "코너 방향",
     ],
     hold: "흰 면이 위, 초록 면이 앞인 그대로 흰 십자부터 맞추고, 첫 층 코너까지 맞추면 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
+    terms: BEGINNER_STAGE_WORDS,
     // 공식 훈련 묶음은 잇지 않는다: 2단계 OLL(10)은 이 과정에서 안 배운 공식이 대부분이다(다음 강의 「2단계 OLL·PLL」에서)
   }),
   withFinale(staged(TWIST_FIRST_333), {
@@ -221,6 +223,7 @@ export const METHOD_COURSES: Course[] = [
     stages: ["첫 층", "윗면", "위 층 자리"],
     hold: "흰 코너 하나를 기준 코너로 삼아 흰 면을 위에 두고 첫 층을 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     drill: "ortega-oll",
+    before: [INTRO_222_ID],
   }),
   withFinale(staged(FROM_333_222), {
     rule: "2x2-random",
@@ -262,6 +265,7 @@ export const METHOD_COURSES: Course[] = [
       "LSE 가운데 줄",
     ],
     hold: "큐브는 흰 면이 아래로 가게 쥐어 두었으니, 지금 왼쪽에 있는 센터 블럭의 색으로 왼쪽에 첫 블록부터 만들어요.",
+    terms: `${ZZ_BLOCK_WORDS} ${ROUX_LL_WORDS}`,
   }),
   // ZZ(COLL·EPLL)·ZZ(ZBLL) 카드도 이 강의를 쓰지만 「처음부터 끝까지」는 주인 카드 ZZ 화면에만 붙는다. COLL 강(docs/47
   // 16-60)은 「마지막 층」 뒤에 들고 ZZ(COLL·EPLL) 화면의 COLL 걸음에만 보인다. ZBLL 강은 없다
