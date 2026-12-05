@@ -72,6 +72,7 @@ CODE=$(docker compose exec -T mighty wget -qO /dev/null -S http://127.0.0.1/heal
 ## 확인
 
 - `https://game.byb.kr` 첫 화면, `/cards` 카드 모음, `/healthz` 가 열린다.
+- 한 화면은 주소 하나로만 열린다(2026-12-05, `deploy/nginx.conf` 맨 위 map): `/cube/` → `/cube`, `/cube.html` → `/cube`, `/index.html` → `/` 가 301(쿼리 문자열 유지). noindex인 `/404.html`·`/_not-found.html`은 그대로 200.
 - 홈 화면에 추가했을 때 아이콘과 이름이 나온다(`manifest.webmanifest`).
 - 휴대폰 두 대(다른 네트워크)로 방을 만들고 들어가 한 판을 끝까지 둔다. 끝에 "공정성 확인" 문구가 나온다.
 - 방에 들어가면 브라우저 개발자 도구의 네트워크 탭에서 `/signal/sub` 구독 두 개(방 공용·내 주제)가 열려 있다.
