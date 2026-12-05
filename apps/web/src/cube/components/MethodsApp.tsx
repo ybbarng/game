@@ -300,6 +300,24 @@ function MethodsHome({
       </div>
       {/* 강의 목록은 따로 두지 않는다: 강의마다 해법 카드가 하나씩이고(지도 자료가 없는 강의는 띠 없는 카드), 강은
           해법 화면에서 단계 줄 아래(2026-11-29 사용자, docs/47 16-42) */}
+      {/* 어느 해법부터 할지(2026-12-05 처음 온 사람 점검: 처음 맞추기·신광사·공식 하나가 나란히 있어 고를 수 없었다).
+          아직 한 강도 열지 않은 사람에게 3×3에서만 */}
+      {size === 3 && Object.keys(progress.lessons).length === 0 && (
+        <p className="break-keep text-sm text-white/80" data-learn-start>
+          큐브를 처음 맞춰 본다면{" "}
+          <a
+            href={methodPath("beginner")}
+            onClick={(ev) => {
+              ev.preventDefault();
+              go({ method: "beginner" });
+            }}
+            className="font-semibold text-sky-300 underline underline-offset-2"
+          >
+            처음 맞추기
+          </a>
+          부터 해요.
+        </p>
+      )}
       <div data-course-size={size} className="cube-rise flex flex-col gap-3">
         {mapN ? (
           <MethodCards

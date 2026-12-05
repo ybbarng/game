@@ -291,6 +291,18 @@ export function nextCourses(course: Course): Course[] {
   return COURSES.filter((c) => c.requires?.includes(course.id));
 }
 
+/**
+ * 「먼저 배우면 좋아요」에 보일 강의: 이 강의로 이어지는 큐브의 기초(`continues`)와 먼저 배우면 좋은 강의(`requires`).
+ * 해법 화면과, 깊은 주소로 바로 온 사람의 강 화면 머리가 함께 쓴다(2026-12-05 처음 온 사람 점검: 처음 맞추기 해법 화면과
+ * 흰 십자 강에서 큐브의 기초로 가는 길이 보이지 않았다)
+ */
+export function beforeCourses(course: Course): Course[] {
+  return [
+    ...BASICS_COURSES.filter((b) => b.continues === course.id),
+    ...(course.requires ?? []).flatMap((id) => courseById(id) ?? []),
+  ];
+}
+
 /** 해법 배우기 크기 탭에서 이 과정을 보일 크기들(`sizes`, 없으면 `size` 하나) */
 export function courseSizes(course: Course): number[] {
   return course.sizes ?? [course.size];

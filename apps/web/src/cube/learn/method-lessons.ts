@@ -153,9 +153,30 @@ export function methodLessons(m: MapMethod): MethodLessons {
  */
 export function lessonNumber(m: MapMethod, id: string): number | undefined {
   if (!m.course || courseOfLesson(id) !== m.course) return undefined;
-  const c = courseById(m.course);
-  const i = c ? c.lessons.findIndex((l) => l.id === id) : -1;
-  return i < 0 ? undefined : i + 1;
+  return lessonNo(id);
+}
+
+const lessonNos = new Map<string, number>();
+/**
+ * 강 번호(해법 화면 강 줄과 강 화면 머리 「n강」이 함께 쓴다): 주인 해법 화면에 보이는 강을 화면 차례로 1부터, 다른
+ * 카드 화면에만 보이는 강(CFOP의 1LLL 강, ZZ의 COLL·ZBLL 강, 2×2의 오르테가 소개)은 그 뒤로 강의 차례대로 잇는다.
+ * 강의 안 차례를 그대로 쓰면 CFOP 화면이 20강 다음 73강으로 뛰었다(2026-12-05 처음 온 사람 점검). 해법 강의가 아닌
+ * 강(큐브의 기초)은 없음
+ */
+export function lessonNo(id: string): number | undefined {
+  if (lessonNos.size === 0)
+    for (const c of METHOD_COURSES) {
+      const owner = courseOwner(c.id);
+      const r = owner ? methodLessons(owner) : null;
+      const own = r
+        ? [...r.front, ...r.groups.flatMap((g) => g.lessons), ...r.tail].filter(
+            (l) => courseOfLesson(l) === c.id,
+          )
+        : [];
+      const rest = c.lessons.map((l) => l.id).filter((l) => !own.includes(l));
+      for (const [i, l] of [...own, ...rest].entries()) lessonNos.set(l, i + 1);
+    }
+  return lessonNos.get(id);
 }
 
 /** 해법 배우기 첫 화면의 카드 하나: 지도 자료가 있는 해법이거나, 카드가 없는 강의(띠 없이 이름·진도) */

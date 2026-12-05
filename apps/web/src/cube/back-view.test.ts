@@ -51,6 +51,16 @@ describe("배우기 글의 낱말", () => {
     const pick = "뒤쪽은 끌어서 둘러보거나 거울에서 눌러요.";
     expect(backViewText(pick, "mirror")).toBe(pick);
     expect(backViewText(pick, "off")).toBe("뒤쪽은 끌어서 둘러보고 눌러요.");
+    // 거울 판을 처음 알리는 1강 3쪽(2026-12-05)
+    expect(
+      backViewText(
+        "뒤쪽은 큐브를 끌어 둘러보거나, 큐브 둘레의 거울 판에서 눌러요. 거울 판은 큐브의 뒤쪽·아래쪽·왼쪽을 비춰 보여 줘요. 다음.",
+        "off",
+      ),
+    ).toBe("뒤쪽은 큐브를 끌어 둘러보고 눌러요. 다음.");
+    expect(
+      backViewText("아래쪽은 끌어서 둘러보거나 거울 판에서 눌러요.", "off"),
+    ).toBe("아래쪽은 끌어서 둘러보고 눌러요.");
     expect(backViewText("모두 찾아 눌러 보세요(뒤쪽은 거울에서).", "off")).toBe(
       "모두 찾아 눌러 보세요(뒤쪽은 끌어서 둘러보고).",
     );

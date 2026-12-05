@@ -14,6 +14,7 @@ import { withFlowPick } from "../learn/beginner-cases";
 import { courseMethod } from "../learn/course-method";
 import {
   basicsSizeOf,
+  beforeCourses,
   findLesson as findCourseLesson,
   isBasicsCourse,
   nextLesson,
@@ -26,6 +27,7 @@ import {
   stepPicture,
 } from "../learn/interact";
 import { maskFor } from "../learn/judge";
+import { lessonNo } from "../learn/method-lessons";
 import {
   LESSON_RENAMES,
   type LearnProgress,
@@ -68,6 +70,7 @@ import {
   WelcomePanel,
 } from "./LessonActs";
 import { LessonPages } from "./LessonPages";
+import { BeforeCourses } from "./MethodLessons";
 import { MoveText } from "./MoveChip";
 import { BuildPanel, PartsPanel } from "./PieceStage";
 import { useNoKeyboard } from "./PracticeCube";
@@ -220,7 +223,12 @@ function LessonView({
     [baseStep, flowPick],
   );
   // id로 찾는다(쪽을 나중에 불러온 강은 쪽을 붙인 새 객체로 넘어온다)
-  const lessonIndex = course.lessons.findIndex((l) => l.id === lesson.id);
+  // 강 번호는 해법 화면 강 줄과 같은 번호(learn/method-lessons.ts lessonNo), 해법이 아닌 강의(기초)는 강의 안 차례
+  const no = lessonNo(lesson.id);
+  const lessonIndex =
+    no !== undefined
+      ? no - 1
+      : course.lessons.findIndex((l) => l.id === lesson.id);
   // 기초 단원의 마지막은 초보자 과정 첫 단원으로 이어진다(docs/47 16-27)
   const next = nextLesson(course, lesson.id);
   const basics = isBasicsCourse(course);
@@ -307,6 +315,12 @@ function LessonView({
     <>
       <header className="flex flex-col gap-1">
         <LessonCrumbs course={course} basics={basics} />
+        {/* 깊은 주소로 바로 온 사람에게 먼저 볼 강의로 가는 길(아직 한 강도 열지 않은 강의만, 2026-12-05 점검) */}
+        <BeforeCourses
+          courses={beforeCourses(course).filter(
+            (c) => !c.lessons.some((l) => progress.lessons[l.id]),
+          )}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
             {lessonIndex + 1}강 {lesson.title}
@@ -667,7 +681,8 @@ function LessonView({
                 }}
                 className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97]"
               >
-                혼자 해 보기 남음
+                {/* 무엇이 남았는지 쪽 번호로(2026-12-05 처음 온 사람 점검: 「혼자 해 보기 남음」만으로는 알 수 없었다) */}
+                {lastTry + 1}쪽 해 보기 남음
               </button>
             )}
             {next && (

@@ -96,7 +96,7 @@ test(
     await page.goto("/cube/learn/333-start");
     await goToStep(page, "quiz");
     await expect(page.locator("[data-learn-quiz]")).toContainText(
-      "오른쪽 센터 블럭은",
+      "뒤 센터 블럭은",
     );
     // 장면이 실제로 그려질 때까지(GPU가 첫 장을 끝내 캔버스가 보인다, `data-cube-drawn`) 기다린 뒤 찍는다
     await expect(

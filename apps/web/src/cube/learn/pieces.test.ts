@@ -218,7 +218,7 @@ describe("고르기 문제의 답", () => {
     expect(last?.quiz?.choices).toContain("스티커 54장");
   });
 
-  it("표준 색 배치: 분해·조립 앞에서 흰색 맞은편 노란색을 찾고, 흰 위·초록 앞의 오른쪽(빨간색)을 고른다", () => {
+  it("표준 색 배치: 분해·조립 앞에서 흰색 맞은편 노란색을 찾고, 흰 위·초록 앞의 뒤(파란색)를 고른다", () => {
     const first = lessonOf("333-start");
     const build = first.steps.findIndex((x) => x.kind === "build");
     const [find, pick] = first.steps.slice(build - 2, build);
@@ -246,7 +246,9 @@ describe("고르기 문제의 답", () => {
       (FACE_INDEX.U as number) * 9 + 4,
       (FACE_INDEX.F as number) * 9 + 4,
     ]);
-    expect(pick?.quiz?.choices[pick.quiz.answer]).toBe("빨간색");
+    // 앞 쪽에서 배운 맞은편 짝(초록 ↔ 파랑)만으로 풀린다: 뒤를 묻고 답은 파란색(2026-12-05, 예전엔 알리지 않은 오른쪽을 물었다)
+    expect(pick?.quiz?.question).toContain("뒤 센터 블럭");
+    expect(pick?.quiz?.choices[pick.quiz.answer]).toBe("파란색");
   });
 
   it("한 면을 맞춘 상태: (가)는 흰 면만 흰색(자리 틀림), (나)는 흰 조각이 제자리", () => {
