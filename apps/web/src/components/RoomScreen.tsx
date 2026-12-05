@@ -580,7 +580,8 @@ export function RoomScreen<
     <main
       {...(game.theme.dataGame ? { "data-game": game.theme.dataGame } : {})}
       className={cn(
-        "flex min-h-dvh items-center justify-center p-4 text-white",
+        // 낱말 중간에서 줄이 바뀌지 않게(방 종류 설명이 「해 / 요」로 끊겼다)
+        "flex min-h-dvh items-center justify-center break-keep p-4 text-white wrap-anywhere",
         SAFE_P4,
         game.theme.background,
       )}

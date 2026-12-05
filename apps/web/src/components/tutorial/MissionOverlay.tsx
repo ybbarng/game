@@ -39,7 +39,8 @@ export function MissionOverlay({
     <>
       <div
         className={cn(
-          "absolute z-[260] flex items-start gap-2 rounded-2xl border border-amber-300/40 bg-black/75 px-3 py-2 text-sm shadow-xl backdrop-blur",
+          // 낱말 중간에서 줄이 바뀌지 않게(미션 띠가 「내 / 가」로 끊겼다)
+          "absolute z-[260] flex items-start gap-2 break-keep rounded-2xl border border-amber-300/40 bg-black/75 px-3 py-2 text-sm shadow-xl backdrop-blur wrap-anywhere",
           !span && "inset-x-0 mx-auto w-[min(92%,30rem)]",
         )}
         style={{ top, ...span }}
@@ -76,7 +77,7 @@ export function MissionOverlay({
             role="dialog"
             aria-label={status === "success" ? "미션 성공" : "미션 실패"}
             className={cn(
-              "pop-in flex w-full max-w-sm flex-col gap-3 rounded-3xl border p-5 shadow-2xl",
+              "pop-in flex w-full max-w-sm flex-col gap-3 break-keep rounded-3xl border p-5 shadow-2xl wrap-anywhere",
               status === "success"
                 ? "border-emerald-300/60 bg-emerald-950/95"
                 : "border-rose-300/60 bg-rose-950/95",
