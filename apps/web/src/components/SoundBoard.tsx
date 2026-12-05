@@ -130,7 +130,7 @@ const GROUPS: { title: string; cues: { cue: Cue; when: string }[] }[] = [
       { cue: "onecardReverse", when: "Q: 방향을 바꿈" },
       { cue: "onecardAgain", when: "K: 한 번 더" },
       { cue: "onecardDraw", when: "더미에서 먹음" },
-      { cue: "onecardShout", when: "누가 가운데 더미를 침(원카드!)" },
+      { cue: "onecardShout", when: "누가 버린 더미를 침(원카드!)" },
       { cue: "onecardCaught", when: "외치지 않아 잡힘" },
       { cue: "onecardFalse", when: "헛외침" },
       { cue: "onecardReshuffle", when: "더미가 바닥나 버린 더미를 다시 섞음" },

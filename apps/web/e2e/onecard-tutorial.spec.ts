@@ -1,4 +1,7 @@
+import type { Locator } from "@playwright/test";
+
 import { expect, fastForwardUntil, type Page, test } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 /*
  * 원카드 배우기 화면 시험(docs/42 15절). 단원 열기 → 첫 단원 미션(카드 내기)으로 단원 끝 →
@@ -14,6 +17,15 @@ const pile = (page: Page) => page.locator("[data-pile]");
 async function next(page: Page, times = 1) {
   for (let i = 0; i < times; i++)
     await page.getByRole("button", { name: "다음", exact: true }).click();
+}
+
+/** 글이 낱말(띄어쓰기) 경계에서만 줄이 바뀌었는지 본다 */
+async function breaksAtSpaces(locator: Locator, what: string) {
+  const { lines, words, lineWords } = await linesBreakAtSpaces(locator);
+  expect(
+    lineWords,
+    `${what} 줄 ${JSON.stringify(lines)}이 낱말 중간에서 끊겼다`,
+  ).toEqual(words);
 }
 
 async function noOverflow(page: Page) {
@@ -81,12 +93,17 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await page.getByRole("button", { name: /원카드 배우기/ }).click();
   await expect(page.getByText("0/5")).toBeVisible();
   await noOverflow(page);
+  // 단원 목록·설명·미션 띠는 낱말 경계에서만 줄이 바뀐다(공통 배우기 틀, 「이긴 / 다」가 아니게)
+  for (const item of await page.getByRole("listitem").all())
+    await breaksAtSpaces(item, "단원 목록");
   await page.screenshot({ path: info.outputPath("onecard-learn-home.png") });
 
   // 1단원: 설명 셋(둘째 쪽에 판 그림), 퀴즈 둘, 미션
   await page.getByRole("button", { name: /원카드는 어떤 게임/ }).click();
   await next(page);
   await expect(page.locator("[data-scene]")).toBeVisible();
+  for (const line of await page.locator("main p").all())
+    await breaksAtSpaces(line, "설명");
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-learn-scene.png") });
   await next(page, 2);
@@ -97,6 +114,10 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await page.getByRole("button", { name: "미션 시작" }).click();
   await expect(hand(page).locator('[data-card="S5"]')).toBeVisible();
   await noOverflow(page);
+  await breaksAtSpaces(
+    page.locator("p", { hasText: "낼 수 있는 카드를 내세요." }),
+    "미션 띠",
+  );
   await page.screenshot({ path: info.outputPath("onecard-learn-mission.png") });
   await playCard(page, "S5", touch);
   await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible();

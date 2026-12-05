@@ -336,7 +336,7 @@ function Pile({
   return (
     <button
       type="button"
-      aria-label="가운데 더미(치면 원카드!)"
+      aria-label="버린 더미(치면 원카드!)"
       data-pile
       data-turn-no={view.turnNo}
       data-shown-turn={shownTurn ?? undefined}
@@ -914,10 +914,11 @@ export function OnecardGame({
                   width={Math.round(
                     (middle?.pileW ?? 0) * (middle?.side ? 0.55 : 0.7),
                   )}
-                  label={`더미 ${view.deckCount}장`}
+                  label={`가져올 더미 ${view.deckCount}장`}
                 />
-                <span className="text-white/70 text-xs tabular-nums">
-                  더미 {view.deckCount}장
+                {/* 배우기·규칙과 같은 이름. 「더미」만 쓰면 「버린 더미를 치세요」에서 이쪽을 치기 쉽다 */}
+                <span className="whitespace-nowrap text-white/70 text-xs tabular-nums">
+                  가져올 더미 {view.deckCount}장
                 </span>
                 {myTurn && canDraw && (
                   <button
@@ -1068,8 +1069,9 @@ export function OnecardGame({
                   이 카드 내기
                 </button>
               )}
-              {/* 나눠 주는 동안은 차례 안내를 띄우지 않는다(아직 아무도 둘 수 없다) */}
-              {(!dealing || notice) && (
+              {/* 나눠 주는 동안은 차례 안내를 띄우지 않는다(아직 아무도 둘 수 없다).
+                  7의 무늬를 고르는 동안도 「낼 카드를 누르세요」가 무늬 고르기와 어긋나 숨긴다(알림은 보인다) */}
+              {(!dealing || notice) && (notice || !(seven && myTurn)) && (
                 <RoundOutcome
                   outcome={null}
                   status={notice ?? status}

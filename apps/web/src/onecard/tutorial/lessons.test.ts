@@ -133,6 +133,23 @@ describe("단원 장면이 엔진 규칙과 맞다", () => {
     expect(played).toEqual([0, 2]);
   });
 
+  it("둘만 남으면: 셋이 시작했어도 1번이 다 낸 뒤 J를 내면 다시 내 차례다(「판에 남은 사람이 둘이면」과 같다)", () => {
+    const step = ONECARD_LESSONS.flatMap((l) => l.steps).find(
+      (s) => s.kind === "explain" && s.title === "둘만 남으면",
+    );
+    expect(step?.kind === "explain" && step.body.join(" ")).toContain(
+      "판에 남은 사람이 둘이면",
+    );
+    // 내 ◆4 → 1번 ◆5로 다 냄 → 2번 ◆10 → 내 ◆J
+    const { state } = runScene(JACK_SCENE, [
+      { type: "play", card: "D4" },
+      { type: "play", card: "DJ" },
+    ]);
+    expect(state.finished).toEqual([1]);
+    expect(state.pile.at(-1)).toBe("DJ");
+    expect(state.turn).toBe(0);
+  });
+
   it("J: ◆4를 내면 한 장 남은 1번이 ◆5로 끝낸다(실패 문구가 장면과 맞다)", () => {
     const { events } = runScene(JACK_SCENE, [{ type: "play", card: "D4" }]);
     expect(events).toContainEqual(
