@@ -8,6 +8,7 @@ import { Chip } from "@/components/options/Chip";
 import { Section, SubScreen } from "@/components/options/SubScreen";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
+import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
@@ -182,7 +183,9 @@ function MinhwatuRulesScreen({ onBack }: { onBack: () => void }) {
         {items.map(([term, meaning]) => (
           <div key={term}>
             <dt className="font-bold text-amber-200">{term}</dt>
-            <dd className="leading-relaxed opacity-85">{meaning}</dd>
+            <dd className="leading-relaxed opacity-85">
+              <RichText text={meaning} />
+            </dd>
           </div>
         ))}
       </dl>

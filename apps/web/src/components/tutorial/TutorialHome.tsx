@@ -8,6 +8,7 @@ import { lessonStates } from "@/tutorial/progress";
 import { SAFE_P4 } from "../safe-area";
 import { GlossarySheet } from "./GlossarySheet";
 import type { TutorialKit } from "./kit";
+import { RichText } from "./RichText";
 
 /**
  * 튜토리얼 단원 목록. 언어 학습 앱처럼 한 단원씩 쌓아 가되, 단원은 잠그지 않아 아무 단원이나 연다(고정 규칙 1절).
@@ -126,8 +127,12 @@ export function TutorialHome<View, Event, Scenario, Action>({
                     {state === "done" ? "✓" : i + 1}
                   </span>
                   <span className="flex flex-col">
-                    <span className="font-bold">{lesson.title}</span>
-                    <span className="text-xs opacity-70">{lesson.summary}</span>
+                    <span className="font-bold">
+                      <RichText text={lesson.title} />
+                    </span>
+                    <span className="text-xs opacity-70">
+                      <RichText text={lesson.summary} />
+                    </span>
                   </span>
                   {state === "next" && (
                     <span className="ml-auto text-amber-300 text-sm">

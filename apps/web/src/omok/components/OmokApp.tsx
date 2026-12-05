@@ -11,6 +11,7 @@ import {
   TimePresetPicker,
   timePresetLabel,
 } from "@/components/TimePresetPicker";
+import { RichText } from "@/components/tutorial/RichText";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
@@ -176,7 +177,9 @@ function OmokRulesScreen({ onBack }: { onBack: () => void }) {
         {items.map(([term, meaning]) => (
           <div key={term}>
             <dt className="font-bold text-amber-200">{term}</dt>
-            <dd className="leading-relaxed opacity-85">{meaning}</dd>
+            <dd className="leading-relaxed opacity-85">
+              <RichText text={meaning} />
+            </dd>
           </div>
         ))}
       </dl>

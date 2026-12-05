@@ -109,7 +109,15 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
     await breaksAtSpaces(line, "설명");
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-learn-scene.png") });
-  await next(page, 2);
+  // 셋째 쪽 「손에 든 카드(**손패**)가」: 닫는 괄호 뒤 조사에서 줄이 바뀌지 않는다(break-keep도 괄호 뒤는 끊는다)
+  await next(page);
+  await expect(
+    page.locator("[data-keep-josa]", { hasText: ")가" }),
+  ).toHaveCount(1);
+  for (const line of await page.locator("main p").all())
+    await breaksAtSpaces(line, "설명");
+  await page.screenshot({ path: info.outputPath("onecard-learn-paren.png") });
+  await next(page);
   await page.getByRole("button", { name: "♠5" }).click();
   await next(page);
   await page.getByRole("button", { name: "한 장 먹고 차례를 넘긴다" }).click();
