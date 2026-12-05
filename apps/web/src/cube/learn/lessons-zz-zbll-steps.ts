@@ -8,8 +8,9 @@
 //
 // 시험 `zz-zbll-lessons.test.ts`가 엔진으로 본다: 시연·해 보기 상황에서 공식이 다 맞추는지, 알아보는 쪽의 답, 묶음 강이
 // 그 묶음 경우를 한 번씩 가르치는지, 짝이라고 부른 공식이 앞에서 익힌 공식의 거꾸로·거울인지.
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import { copula, ro, topic, wa } from "@/lib/josa";
-import { demoStart, teachChunks, turnedSays } from "./chunk-words";
+import { demoStart, endTurnSays, teachChunks, turnedSays } from "./chunk-words";
 import { collShape, type End } from "./coll-picks";
 import { SHAPE_FOCUS } from "./lessons-zz-coll";
 import { PLACE_WORD, ZBLL_INTRO_ID, ZBLL_RECOG_ID } from "./lessons-zz-zbll";
@@ -126,10 +127,25 @@ function bodyChunks(id: string): AlgChunk[] {
 /** 시연 덩어리: 공식 앞 윗면 돌리기 → 몸통 덩어리 → 공식 뒤 윗면 돌리기 */
 export function zbllChunks(id: string): AlgChunk[] {
   const p = zbllPick(id);
+  const body = bodyChunks(id);
+  // 끝 윗면 돌리기 앞 상태(쥔 모양에서 공식 앞 윗면 돌리기와 몸통까지)로 그 까닭을 확인해 말한다(docs/47 16-81)
+  const beforeEnd = () =>
+    applyMoves(
+      3,
+      solvedCube(3),
+      parseMoves(
+        3,
+        [zbllHeldSetup(id), p.pre, ...body.map((c) => c.moves)]
+          .filter((m) => m !== "")
+          .join(" "),
+      ),
+    );
   return [
     ...(p.pre ? [{ moves: p.pre, says: "공식 앞에 윗면을 돌려요." }] : []),
-    ...bodyChunks(id),
-    ...(p.post ? [{ moves: p.post, says: "끝으로 윗면을 돌려 맞춰요." }] : []),
+    ...body,
+    ...(p.post
+      ? [{ moves: p.post, says: endTurnSays(beforeEnd(), p.post) }]
+      : []),
   ];
 }
 

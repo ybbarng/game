@@ -270,7 +270,10 @@ describe("ZBLL 강(lessons-zz-zbll.ts)", () => {
         const body = (s: LessonStep) =>
           (s.chunks ?? []).filter(
             (c) =>
-              !c.says.startsWith("공식 앞에") && !c.says.startsWith("끝으로"),
+              !c.says.startsWith("공식 앞에") &&
+              !c.says.startsWith("끝으로") &&
+              // 끝 윗면 돌리기(까닭을 붙인 말, chunk-words.ts endTurnSays)
+              !c.says.endsWith("윗면을 돌려 제자리에 맞춰요."),
           );
         const mine = body(demoOf(id));
         const theirs = body(demoOf(src));

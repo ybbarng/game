@@ -27,7 +27,13 @@ import {
   ll1Role,
   loadLl1Algs,
 } from "./algs-1lll";
-import { chunkSays, demoStart, teachChunks, turnedSays } from "./chunk-words";
+import {
+  chunkSays,
+  demoStart,
+  endTurnSays,
+  teachChunks,
+  turnedSays,
+} from "./chunk-words";
 import { LL_HOLDS } from "./full-ll-picks";
 import { goalMet } from "./judge";
 import {
@@ -124,9 +130,15 @@ const refWords = (refs: string, moves = false): string[] =>
 function bodyChunks(id: string): AlgChunk[] {
   const r = ll1Role(id);
   if (r.role === "combo")
-    return ll1PickChunks(pickOf(id)).map((c) => ({
+    return ll1PickChunks(pickOf(id)).map((c, i, all) => ({
       moves: c.moves,
-      says: c.kind === "auf" ? "윗면을 돌려요." : c.say,
+      // 같은 공식을 두 번 이어 치면 둘째는 「한 번 더」로(같은 말풍선이 잇따르지 않게, docs/47 16-81)
+      says:
+        c.kind === "auf"
+          ? "윗면을 돌려요."
+          : all[i - 1]?.moves === c.moves && all[i - 1]?.say === c.say
+            ? "같은 공식을 한 번 더 쳐요."
+            : c.say,
     }));
   if (r.role === "new") {
     const { pre, alg } = ll1Alg(id);
@@ -527,9 +539,14 @@ export function previewOf(id: string): {
   const setup = ll1HeldSetup(id);
   const body = p.steps.map((s) => s.moves).join(" ");
   const after = endTurn(setup, body);
+  const beforeEnd = applyMoves(
+    3,
+    solvedCube(3),
+    parseMoves(3, `${setup} ${body}`),
+  );
   const chunks = [
     ...p.steps.map((s) => ({ moves: s.moves, says: s.say })),
-    ...(after ? [{ moves: after, says: "끝으로 윗면을 돌려 맞춰요." }] : []),
+    ...(after ? [{ moves: after, says: endTurnSays(beforeEnd, after) }] : []),
   ];
   return { chunks, alg: chunks.map((c) => c.moves).join(" ") };
 }

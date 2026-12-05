@@ -17,6 +17,7 @@ import {
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { copula, obj, ro, topic, wa } from "@/lib/josa";
+import { goalMet } from "./judge";
 import { mirrorAlg } from "./ll-cases";
 import { invertAlg } from "./notation";
 import type { AlgChunk } from "./types";
@@ -104,8 +105,22 @@ export function brokenPairsOf(s: PuzzleState): Pair[] {
   );
 }
 
-/** 아래 층 엣지 블럭 넷(아래-앞·아래-오른쪽·아래-뒤·아래-왼쪽) */
-const DOWN_EDGES = [28, 25, 32, 16, 34, 52, 30, 43];
+/** 아래 층 엣지 블럭 넷의 자리(스티커 둘)와 글에서 부르는 옆 */
+export const DOWN_EDGE_SPOTS: [string, number[]][] = [
+  ["앞", [28, 25]],
+  ["오른쪽", [32, 16]],
+  ["뒤", [34, 52]],
+  ["왼쪽", [30, 43]],
+];
+const DOWN_EDGES = DOWN_EDGE_SPOTS.flatMap(([, xs]) => xs);
+
+/** 제자리가 아닌 아래 층 엣지 블럭(센터 색 기준)의 옆 이름 */
+export function downEdgesOff(s: PuzzleState): string[] {
+  const c = faceColors(N, s);
+  return DOWN_EDGE_SPOTS.filter(([, xs]) =>
+    xs.some((i) => c[i] !== c[Math.floor(i / 9) * 9 + 4]),
+  ).map(([side]) => side);
+}
 
 /** 아래 두 층(짝 넷과 아래 층 엣지 블럭 넷)이 모두 제자리인가(센터 색 기준) */
 export function bottomTwoDone(s: PuzzleState): boolean {
@@ -239,7 +254,13 @@ export function effectWords(before: PuzzleState, moves: string): string | null {
   const a = brokenPairsOf(after);
   const f2l = bottomTwoDone(after);
   if (a.length === 0) {
-    if (!f2l) return null;
+    if (!f2l) {
+      // 짝은 모두 돌아왔는데 아래 층 엣지 블럭이 아직 비켜나 있다(처음 옮겨 둔 수가 아래 층 엣지 블럭까지 옮긴 공식,
+      // ZBLL 수네 모양 3의 U2 R' U2 R. 되돌리는 수가 그 블럭을 돌려놓는다)
+      const off = downEdgesOff(after);
+      if (b.length === 0 || off.length === 0) return null;
+      return `${pairList(b)} 짝을 제자리에 넣어요. 아래 층 ${off.join("·")} 엣지 블럭은 아직 제자리가 아니에요.`;
+    }
     if (b.length === 0) return upLayerWords(before, after, moves);
     return `${pairList(b)} 짝을 제자리에 넣어요. 아래 두 층이 돌아와요.`;
   }
@@ -274,6 +295,25 @@ export function effectWords(before: PuzzleState, moves: string): string | null {
         ? `${pairList(back)} 짝은 제자리로 돌아와요.`
         : freshWords.replace("짝이 흐트러져요", "짝도 흐트러져요");
   return `${said} ${now}`;
+}
+
+/** 끝 맞추기 덩어리의 예전 말(엔진으로 까닭을 확인하지 못했을 때) */
+export const END_TURN = "끝으로 윗면을 돌려 맞춰요.";
+
+/**
+ * 공식 끝 윗면 돌리기의 말(docs/47 16-81). 그 앞에서 위 층 블럭끼리는 다 맞았는데 위 층이 옆 센터와 어긋나 있고, 이 수로 다 맞으면
+ * 까닭을 함께 말한다. `before`는 끝 윗면 돌리기 바로 앞 상태
+ */
+export function endTurnSays(before: PuzzleState, move: string): string {
+  const after = play(before, move);
+  if (
+    isTurnU(move) &&
+    goalMet(N, before, "ll") &&
+    !goalMet(N, before, "solved") &&
+    goalMet(N, after, "solved")
+  )
+    return `공식을 치면 위 층 블럭끼리는 서로 맞지만 위 층이 옆 센터와 어긋나 있어요. 끝으로 ${ro(move)} 윗면을 돌려 제자리에 맞춰요.`;
+  return END_TURN;
 }
 
 /** 시연 큐브의 공식 앞 상태: 흰 면 아래로 쥔 모양(`z2` 뒤 시연 공식을 거꾸로 친 것)에서 공식 앞 윗면 돌리기까지 친 것 */
@@ -469,16 +509,49 @@ function attachSingles(ps: Piece[]): Piece[] {
 
 const triggerName = ([base]: [string, string]) => `${base} 덩어리`;
 
-/** 덩어리 하나의 말: 붙인 수 말 → 이름 → 하는 일 */
-function pieceSays(p: Piece, before: PuzzleState, prev?: Piece): string | null {
+/** 흐트러진 짝이 그대로라는 말(잇따르면 짧게 줄인다) */
+const STILL =
+  /^(흐트러진 것은 여전히 .+ 짝뿐이에요|네 짝 모두 흐트러진 채예요)\.$/;
+
+/**
+ * 앞 덩어리와 하는 일이 같을 때의 짧은 말(docs/47 16-81: 같은 말풍선이 잇따랐다). `times`는 같은 일이 몇 번째 잇따르는지
+ * (둘째부터 2). 흐트러진 짝이 그대로인 덩어리는 「이번에도」, 셋째부터 「계속」으로 갈라 말풍선끼리도 같지 않게 한다
+ */
+export function againWords(effect: string, times: number): string {
+  if (STILL.test(effect))
+    return times <= 2
+      ? "흐트러진 짝은 이번에도 그대로예요."
+      : "흐트러진 짝은 계속 그대로예요.";
+  return times <= 2
+    ? "앞 덩어리와 같은 일을 한 번 더 해요."
+    : "같은 일을 또 한 번 해요.";
+}
+
+/** 덩어리 하나의 말: 붙인 수 말 → 이름 → 하는 일. `effect`는 하는 일 문장(줄이기 전), 잇따름을 견주려고 돌려준다 */
+function pieceSays(
+  p: Piece,
+  before: PuzzleState,
+  prev: Piece | undefined,
+  again: { effect: string | null; times: number },
+): { says: string | null; effect: string | null } {
   const raw = effectWords(before, movesOf(p));
   // 앞에서 배운 공식이 짝을 모두 제자리에 둔 채 위 층만 옮기면 이름으로 충분하다
-  const effect =
+  const full =
     p.known && raw?.startsWith("짝은 모두 제자리에 둔 채") ? null : raw;
+  // 앞 덩어리와 하는 일이 같으면 짧게(같은 말풍선이 잇따르지 않게)
+  const effect =
+    full !== null && full === again.effect
+      ? againWords(full, again.times + 1)
+      : full;
   const lead = p.lead.map((x) => x.says);
   const tail = p.tail.map((x) => x.says);
   let name: string | null = null;
-  if (p.named) name = p.named;
+  if (p.named)
+    // 앞에서 배운 공식을 두 번 이어 치면 둘째는 「한 번 더」로(이름 말이 잇따르지 않게)
+    name =
+      prev?.named === p.named && prev.core === p.core && p.known
+        ? "같은 공식을 한 번 더 쳐요."
+        : p.named;
   else if (p.trigger) {
     const [base, v] = p.trigger;
     if (prev?.trigger && prev.core === p.core && p.lead.length === 0)
@@ -490,13 +563,16 @@ function pieceSays(p: Piece, before: PuzzleState, prev?: Piece): string | null {
           ? `${topic(p.core)} ${obj(triggerName(p.trigger))} ${VARIANT_WORD[v]} 친 수예요.`
           : null;
   }
-  if (name === null && effect === null) return null;
-  return [
-    ...lead,
-    ...(name ? [name] : []),
-    ...(effect ? [effect] : []),
-    ...tail,
-  ].join(" ");
+  if (name === null && effect === null) return { says: null, effect: full };
+  return {
+    says: [
+      ...lead,
+      ...(name ? [name] : []),
+      ...(effect ? [effect] : []),
+      ...tail,
+    ].join(" "),
+    effect: full,
+  };
 }
 
 /**
@@ -565,6 +641,11 @@ export function teachChunks(
   const out: AlgChunk[] = [];
   let state = start;
   let lastPlain = false;
+  // 앞 덩어리의 하는 일과 그것이 몇 번 잇따랐는지(같은 말풍선 줄이기)
+  let again: { effect: string | null; times: number } = {
+    effect: null,
+    times: 0,
+  };
   joined.forEach((p, i) => {
     const moves = movesOf(p);
     let says: string;
@@ -588,10 +669,15 @@ export function teachChunks(
         ...p.tail.map((x) => x.says),
       ].join(" ");
     } else {
-      const said = pieceSays(p, state, joined[i - 1]);
-      says = said ?? (lastPlain ? NEXT_CHUNK : NEW_CHUNK);
-      lastPlain = said === null;
+      const said = pieceSays(p, state, joined[i - 1], again);
+      says = said.says ?? (lastPlain ? NEXT_CHUNK : NEW_CHUNK);
+      lastPlain = said.says === null;
+      again =
+        said.effect !== null && said.effect === again.effect
+          ? { effect: said.effect, times: again.times + 1 }
+          : { effect: said.effect, times: 1 };
     }
+    if (p.role) again = { effect: null, times: 0 };
     if (p.role || p.named || p.trigger) lastPlain = false;
     out.push({ moves, says });
     state = play(state, moves);
