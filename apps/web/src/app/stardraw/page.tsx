@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { pageMeta } from "@/lib/page-meta";
 import { StardrawApp } from "@/stardraw/components/StardrawApp";
+import { STARDRAW_PREVIEW } from "@/stardraw/link-preview";
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -9,6 +10,8 @@ export const metadata: Metadata = {
     description:
       "카노푸스 우주국이 다음에 빛날 별을 가장 잘 예측하는 우주인을 찾고 있습니다. 서울 하늘의 밝은 별 45개 가운데 다음에 빛날 별 6개를 맞혀 보세요. 어느 별이 빛날지는 우주국도 미리 알 수 없습니다.",
     path: "/stardraw",
+    // 링크 미리보기는 별 따기 layout과 같은 값(docs/41 4절)
+    share: STARDRAW_PREVIEW,
   }),
   applicationName: "하늘의 별 따기",
   appleWebApp: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { STARDRAW_PREVIEW } from "@/stardraw/link-preview";
 import { pageMeta, SHARE_IMAGE_FOLDERS, shareImagePath } from "./page-meta";
 
 /** 공유 그림 파일이 있는 게임 폴더(`app/<폴더>/opengraph-image.tsx`) */
@@ -42,5 +43,23 @@ describe("페이지 metadata 도우미", () => {
       card: "summary_large_image",
       title: "십자를 아래에서 · CFOP 해법 · 큐브 맞추기",
     });
+  });
+
+  it("링크 미리보기를 따로 정해 둔 곳(별 따기)은 og·twitter에 그 값을 쓰고 검색 제목·설명은 그대로", () => {
+    const m = pageMeta({
+      title: "하늘의 별 따기 · Stardraw",
+      description: "검색 결과 설명.",
+      path: "/stardraw",
+      share: STARDRAW_PREVIEW,
+    });
+    expect(m.title).toEqual({ absolute: "하늘의 별 따기 · Stardraw" });
+    expect(m.description).toBe("검색 결과 설명.");
+    expect(m.openGraph).toMatchObject({
+      title: "하늘의 별 따기",
+      siteName: "하늘의 별 따기",
+      description: STARDRAW_PREVIEW.description,
+      images: [{ url: "/stardraw/opengraph-image/share.png" }],
+    });
+    expect(m.twitter).toMatchObject({ title: "하늘의 별 따기" });
   });
 });

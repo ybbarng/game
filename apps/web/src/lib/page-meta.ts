@@ -41,17 +41,25 @@ export function shareImagePath(path: string): string {
  * 미리보기(openGraph·twitter)를 함께 만든다. 이것을 쓰지 않은 하위 페이지는 루트 layout의 og 제목·설명(「게임 · Games」)을
  * 물려받아, 공유 미리보기가 페이지와 달랐다. 공유 그림은 게임마다 둔 그림(`shareImagePath`)을 그대로 쓴다.
  * `path`는 사이트 안 주소(`/cube/learn/333-start`), 루트 layout의 `metadataBase`가 앞에 사이트 주소를 붙인다.
+ * `share`: 링크 미리보기를 검색 결과와 따로 정해 둔 곳(별 따기 `STARDRAW_PREVIEW`, docs/41)은 그 제목·설명·사이트 이름을
+ * og·twitter에 그대로 쓴다.
  */
 export function pageMeta({
   title,
   description,
   path,
+  share,
 }: {
   title: string;
   description: string;
   path: string;
+  share?: { title: string; description: string; siteName: string };
 }): Metadata {
-  const image = { url: shareImagePath(path), ...SHARE_SIZE, alt: title };
+  const og = {
+    title: share?.title ?? title,
+    description: share?.description ?? description,
+  };
+  const image = { url: shareImagePath(path), ...SHARE_SIZE, alt: og.title };
   return {
     title: { absolute: title },
     description,
@@ -59,17 +67,11 @@ export function pageMeta({
     openGraph: {
       type: "website",
       locale: "ko_KR",
-      siteName: SITE.name,
-      title,
-      description,
+      siteName: share?.siteName ?? SITE.name,
+      ...og,
       url: path,
       images: [image],
     },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [image],
-    },
+    twitter: { card: "summary_large_image", ...og, images: [image] },
   };
 }
