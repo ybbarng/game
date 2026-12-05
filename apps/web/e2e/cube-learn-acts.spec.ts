@@ -379,7 +379,8 @@ test("배우기: 조각의 움직임은 센터 → 엣지 → 코너, 자리와 
     "앞면 윗줄이 오른쪽으로 가게 윗면을 한 번 돌려요.",
   );
   const buttons = page.locator("[data-cube-buttons] button");
-  for (let i = 0; i < 3; i++) await buttons.filter({ hasText: /^U$/ }).click();
+  for (let i = 0; i < 3; i++)
+    await buttons.filter({ hasText: /^윗면$/ }).click();
   await expect(page.locator("[data-cube-try]")).toHaveAttribute(
     "data-cube-passed",
     "",
@@ -445,9 +446,10 @@ test("배우기: 놀이판에서 모든 키로 돌려 보고, 다른 조각을 �
     // 되돌리기(Backspace)도 한 수
     await page.keyboard.press("Backspace");
   } else {
-    // 휴대폰: 표기 단추 줄
+    // 휴대폰: 표기를 배우기 전 강이라 단추 줄은 면 이름 여섯(가운데 층·큐브 돌리기 단추 없음, 2026-12-05 점검)
     const buttons = page.locator("[data-cube-buttons] button");
-    for (const b of ["R", "U", "F", "L", "D"])
+    await expect(buttons.filter({ hasText: /^M$|^x$/ })).toHaveCount(0);
+    for (const b of ["오른쪽 면", "윗면", "앞면", "왼쪽 면", "아랫면"])
       await buttons.filter({ hasText: new RegExp(`^${b}$`) }).click();
   }
   await expect(play).toHaveAttribute("data-play-turns", "5");

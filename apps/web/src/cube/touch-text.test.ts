@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COURSES } from "./learn";
-import { touchText } from "./touch-text";
+import { HOW_TO, howText, touchText } from "./touch-text";
 
 describe("touchText", () => {
   it("키보드가 있으면 그대로 둔다", () => {
@@ -23,5 +23,32 @@ describe("touchText", () => {
       .map((s) => touchText(s.body, true))
       .filter((b) => /(^|[^고받걸거합])쳐/.test(b));
     expect(left).toEqual([]);
+  });
+});
+
+describe("기기마다 다른 돌리는 법(쪽 자료 how, 2026-12-05)", () => {
+  const steps = COURSES.flatMap((c) =>
+    c.lessons.flatMap((l) =>
+      l.steps.flatMap((s, i) => (s.how ? [[l.id, i + 1, s.how]] : [])),
+    ),
+  );
+
+  it("처음 돌려 보는 2강 1쪽과 「수」를 알리는 3강 6쪽에 붙는다", () => {
+    expect(steps).toEqual([
+      ["333-piece-moves", 1, "turn"],
+      ["333-notation", 6, "keys"],
+    ]);
+  });
+
+  it("휴대폰은 밀기, 컴퓨터는 단추·끌면 보는 각도만으로 기기마다 다른 문장을 고른다", () => {
+    expect(howText("turn", true)).toContain("스티커 위를 손가락으로 밀면");
+    expect(howText("turn", false)).toContain("끌면 보는 각도만 바뀌어요");
+    expect(howText("keys", true)).not.toContain("키보드");
+    expect(howText("keys", false)).toContain("키보드 키를 눌러");
+  });
+
+  it("표기를 배우기 전 쪽(turn)의 문장에는 면 글자 표기가 없다", () => {
+    for (const t of Object.values(HOW_TO.turn))
+      expect(t).not.toMatch(/(?<![A-Za-z])[UDRLFBMxyz](?![A-Za-z])/);
   });
 });
