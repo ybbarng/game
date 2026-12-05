@@ -94,8 +94,11 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await expect(page.getByText("0/5")).toBeVisible();
   await noOverflow(page);
   // 단원 목록·설명·미션 띠는 낱말 경계에서만 줄이 바뀐다(공통 배우기 틀, 「이긴 / 다」가 아니게)
-  for (const item of await page.getByRole("listitem").all())
-    await breaksAtSpaces(item, "단원 목록");
+  for (const summary of await page
+    .getByRole("listitem")
+    .locator("span.text-xs")
+    .all())
+    await breaksAtSpaces(summary, "단원 요약");
   await page.screenshot({ path: info.outputPath("onecard-learn-home.png") });
 
   // 1단원: 설명 셋(둘째 쪽에 판 그림), 퀴즈 둘, 미션

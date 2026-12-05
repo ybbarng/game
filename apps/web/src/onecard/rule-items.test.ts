@@ -1,4 +1,3 @@
-import { hasBatchim } from "@game/core/josa";
 import { describe, expect, it } from "vitest";
 
 import { ONECARD_RULE_ITEMS } from "./rule-items";
@@ -45,15 +44,9 @@ describe("원카드 규칙 한눈에", () => {
     expect(all).not.toMatch(/['"]/);
   });
 
-  it("괄호 풀이 뒤 「이에요/예요」는 괄호 앞 낱말의 받침을 따른다", () => {
-    const found = [...all.matchAll(/(\S+)\([^)]*\)(이에요|예요)/g)];
-    expect(found.length).toBeGreaterThan(0);
-    for (const [whole, word, copula] of found)
-      expect(copula, whole).toBe(
-        hasBatchim(word as string) ? "이에요" : "예요",
-      );
+  it("괄호 바로 뒤에 조사를 붙이지 않는다(좁은 화면에서 「조커)/이에요」처럼 괄호 뒤에서 줄이 바뀐다)", () => {
+    expect(all.match(/\)[가-힣]+/g) ?? []).toEqual([]);
   });
-
   it("판에 둘만 남으면 J·Q도 다시 내 차례라고 알린다", () => {
     expect(text("J·Q·K")).toContain(
       "판에 남은 사람이 둘이면 J나 Q를 내도 다시 내 차례예요.",
