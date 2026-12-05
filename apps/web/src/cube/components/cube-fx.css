@@ -298,6 +298,14 @@
   [data-cube-learn]:not([data-cube-learn="list"]) [data-stage-box] {
     padding-inline: 16px;
   }
+  /*
+   * 쪽 넘기는 줄이 화면 아래에 붙어(LearnApp `data-lesson-nav`, sticky) 그만큼 아래가 가려진다: 무엇을 화면에 들일 때
+   * (scrollIntoView·포커스) 그 줄 위에 놓이게 아래 여백을 둔다. 없으면 큐브 아래쪽이 줄 밑에 숨어 손가락 끌기가 줄에
+   * 떨어졌다(2026-12-05 #549 cube-build-touch)
+   */
+  html:has([data-lesson-nav]) {
+    scroll-padding-bottom: 6rem;
+  }
   /* 두 줄로 늘어놓은 고르기 그림은 칸 사이가 이미 비어 있다 */
   [data-cube-learn] [data-quiz-picture] [data-stage-box] {
     padding-inline: 0;
