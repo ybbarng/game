@@ -55,7 +55,8 @@ function Totals({ m }: { m: MapMethod }) {
   const parts = [
     // 「공식 87」은 87번 공식처럼 읽혀 개수임을 드러낸다(2026-11-26 사용자)
     t.formulas !== null ? `공식 ${t.formulas.toLocaleString("ko-KR")}개` : null,
-    t.turns !== undefined ? `${t.turns}수` : null,
+    // 「125수」만으로는 처음 온 사람이 무슨 숫자인지 몰랐다(2026-12-05 점검): 잰 평균, 돌린 횟수임을 드러낸다
+    t.turns !== undefined ? `평균 ${t.turns}번 돌림` : null,
   ].filter(Boolean);
   return parts.length ? (
     <span className="whitespace-nowrap text-sm text-white/80" data-card-total>

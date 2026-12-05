@@ -165,6 +165,15 @@ test("배우기: F2L 짝 문제, 과정 끝 「다음에 할 것」, 블라인�
   await expect(
     page.locator('[data-method-screen="two-look"] [data-course-requires]'),
   ).toHaveAttribute("data-course-requires", "333-beginner");
+  // 처음 맞추기 해법 화면과 흰 십자 강으로 바로 온 사람에게 큐브의 기초로 가는 길(2026-12-05 처음 온 사람 점검)
+  await page.goto("/cube/methods?method=beginner");
+  await expect(
+    page.locator('[data-method-screen="beginner"] [data-course-requires]'),
+  ).toHaveAttribute("data-course-requires", "cube-basics");
+  await page.goto("/cube/learn?lesson=333-white-cross");
+  const before = page.locator("header [data-course-requires]");
+  await expect(before).toHaveAttribute("data-course-requires", "cube-basics");
+  await expect(before.getByRole("link", { name: "큐브의 기초" })).toBeVisible();
 
   // F2L 진짜 짝 문제
   await page.goto("/cube/learn?lesson=cfop-f2l-pair");

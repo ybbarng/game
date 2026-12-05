@@ -16,6 +16,7 @@ import { useCubeSettings } from "../settings";
 import { useReducedMotion } from "../use-reduced-motion";
 import { solvedStickers } from "../view/geometry";
 import { CubePoster } from "./CubePoster";
+import { heroCaption } from "./hero-caption";
 
 /**
  * 큐브 첫 화면 위 그림: 3D 큐브가 섞이고 해법대로 맞춰지기를 되풀이한다(장식, 입력을 받지 않는다).
@@ -264,7 +265,7 @@ export function CubeHero() {
         data-hero-label={label}
         className="h-5 text-center text-white/60 text-xs tabular-nums"
       >
-        {live ? label : ""}
+        {live ? heroCaption(label) : ""}
       </p>
     </div>
   );

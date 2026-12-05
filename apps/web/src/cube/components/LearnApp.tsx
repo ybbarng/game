@@ -14,6 +14,7 @@ import { withFlowPick } from "../learn/beginner-cases";
 import { courseMethod } from "../learn/course-method";
 import {
   basicsSizeOf,
+  beforeCourses,
   findLesson as findCourseLesson,
   isBasicsCourse,
   nextLesson,
@@ -69,6 +70,7 @@ import {
   WelcomePanel,
 } from "./LessonActs";
 import { LessonPages } from "./LessonPages";
+import { BeforeCourses } from "./MethodLessons";
 import { MoveText } from "./MoveChip";
 import { BuildPanel, PartsPanel } from "./PieceStage";
 import { useNoKeyboard } from "./PracticeCube";
@@ -289,6 +291,12 @@ function LessonView({
     <>
       <header className="flex flex-col gap-1">
         <LessonCrumbs course={course} basics={basics} />
+        {/* 깊은 주소로 바로 온 사람에게 먼저 볼 강의로 가는 길(아직 한 강도 열지 않은 강의만, 2026-12-05 점검) */}
+        <BeforeCourses
+          courses={beforeCourses(course).filter(
+            (c) => !c.lessons.some((l) => progress.lessons[l.id]),
+          )}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-keep font-bold text-lg" data-lesson-title>
             {lessonIndex + 1}강 {lesson.title}
@@ -649,7 +657,8 @@ function LessonView({
                 }}
                 className="cube-rise ml-auto rounded-full border border-amber-300/50 bg-amber-400/10 px-2.5 py-1 text-amber-200 text-xs transition hover:bg-amber-400/20 active:scale-[0.97]"
               >
-                혼자 해 보기 남음
+                {/* 무엇이 남았는지 쪽 번호로(2026-12-05 처음 온 사람 점검: 「혼자 해 보기 남음」만으로는 알 수 없었다) */}
+                {lastTry + 1}쪽 해 보기 남음
               </button>
             )}
             {next && (

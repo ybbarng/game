@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { courseLabel } from "../learn/course-method";
-import { courseById, findLesson } from "../learn/courses";
+import { beforeCourses, findLesson } from "../learn/courses";
 import { practiceLinks } from "../learn/practice";
 import type { LearnProgress } from "../learn/progress";
 import type { Course } from "../learn/types";
@@ -124,8 +124,37 @@ export function LessonCount({
       className="whitespace-nowrap text-white/50 text-xs"
       data-card-progress
     >
-      {done}/{ids.length}
+      {/* 「0/10」만으로는 무엇을 세는지 몰랐다(2026-12-05 점검): 마친 강 / 강 수 */}
+      {done}/{ids.length}강
     </span>
+  );
+}
+
+/**
+ * 「먼저 배우면 좋아요: ○○」 한 줄(강의마다 첫 강으로 가는 링크). 해법 화면 머리와, 깊은 주소로 바로 온 사람의 강 화면
+ * 머리가 함께 쓴다. 빈 목록이면 그리지 않는다
+ */
+export function BeforeCourses({ courses }: { courses: readonly Course[] }) {
+  const shown = courses.filter((c) => c.lessons[0]);
+  if (!shown.length) return null;
+  return (
+    <p
+      data-course-requires={shown.map((c) => c.id).join(" ")}
+      className="break-keep text-[11px] text-amber-200/80"
+    >
+      먼저 배우면 좋아요:{" "}
+      {shown.map((c, i) => (
+        <span key={c.id}>
+          {i > 0 && ", "}
+          <a
+            href={lessonHref((c.lessons[0] as Course["lessons"][number]).id)}
+            className="inline-flex min-h-8 items-center underline hover:text-amber-100"
+          >
+            {courseLabel(c)}
+          </a>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -135,33 +164,7 @@ export function CourseExtras({ course }: { course: Course }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="break-keep text-white/60 text-xs">{course.summary}</p>
-      {course.requires && course.requires.length > 0 && (
-        <p
-          data-course-requires={course.requires.join(" ")}
-          className="break-keep text-[11px] text-amber-200/80"
-        >
-          먼저 배우면 좋아요:{" "}
-          {course.requires.map((id, i) => {
-            const c = courseById(id);
-            const first = c?.lessons[0];
-            return (
-              <span key={id}>
-                {i > 0 && ", "}
-                {first ? (
-                  <a
-                    href={lessonHref(first.id)}
-                    className="underline hover:text-amber-100"
-                  >
-                    {c ? courseLabel(c) : id}
-                  </a>
-                ) : (
-                  id
-                )}
-              </span>
-            );
-          })}
-        </p>
-      )}
+      <BeforeCourses courses={beforeCourses(course)} />
       {practice.length > 0 && (
         <div
           className="flex flex-wrap items-center gap-1.5"

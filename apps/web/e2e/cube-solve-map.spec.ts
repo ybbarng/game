@@ -83,7 +83,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(cfop.locator("[data-strip-node]")).toHaveCount(5);
   await expect(cfop.locator('[data-strip-node="pair-1"]')).toHaveCount(0);
   await expect(cfop.locator("[data-card-total]")).toHaveText(
-    "공식 87개 · 55수",
+    "공식 87개 · 평균 55번 돌림",
   );
   expect(
     await cfop
@@ -111,10 +111,14 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/21");
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/21강");
+  // 아직 한 강도 열지 않았으면 어느 해법부터 할지 한 줄(2026-12-05 처음 온 사람 점검)
+  await expect(page.locator("[data-learn-start]")).toHaveText(
+    "큐브를 처음 맞춰 본다면 처음 맞추기부터 해요.",
+  );
   const bld = page.locator('[data-card-course="bld-op"]');
   await expect(bld).toContainText("블라인드(올드 포흐만)");
-  await expect(bld.locator("[data-card-progress]")).toHaveText("0/6");
+  await expect(bld.locator("[data-card-progress]")).toHaveText("0/6강");
   await expect(bld.locator("[data-card-strip]")).toHaveCount(0);
   // 3×3 카드에는 접은 해법이 없다(2026-12-03 마지막 접은 해법 CFOP(1LLL)에 강이 생겨 보통 카드, docs/47 16-73).
   // 그래서 카드 목록의 「다른 해법」 단추도 없다
@@ -359,7 +363,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("1/21");
+  ).toHaveText("1/21강");
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods?method=beginner");
@@ -495,7 +499,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   await expect(page.locator('[data-lesson="222-ortega"]')).toHaveCount(0);
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("0/6");
+  ).toHaveText("0/6강");
 });
 
 test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈 수 있다(크기 탭 → 카드 → 해법·강의 화면)", async ({
