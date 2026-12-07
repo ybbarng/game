@@ -53,7 +53,8 @@ test("3D: 시연 큐브(DemoCube)", async ({ page }) => {
   ).toBeVisible(SCENE);
 });
 
-test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 거울 판을 단다(docs/47 16-37)", async ({
+// 강 안 거울 판 셋은 장면을 하나씩 띄워 따로 본다(셋을 한 시험에 이으면 GPU 없는 CI에서 40초 넘게 걸렸다)
+test("3D: 강 안의 시연 큐브도 해 보기 큐브와 같은 거울 판을 단다(docs/47 16-37)", async ({
   page,
 }) => {
   await skipSplash(page);
@@ -65,6 +66,12 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
       "[data-cube-demo] [data-cube-canvas][data-cube-ready][data-cube-drawn]",
     ),
   ).toHaveAttribute("data-cube-mirror", "on", SCENE);
+});
+
+test("3D: 강 안의 곁 그림(작은 3×3)과 단계 큐브도 같은 거울 판을 단다(docs/47 16-37)", async ({
+  page,
+}) => {
+  await skipSplash(page);
   // 곁 그림(220px 칸이던 작은 3×3)과 단계 큐브 모두
   await page.goto("/cube/learn/222-from333-corners");
   const still = page.locator("[data-cube-still] [data-cube-canvas]");
@@ -73,7 +80,13 @@ test("3D: 강 안의 시연 큐브와 곁 그림도 해 보기 큐브와 같은 
     await expect(c).toHaveAttribute("data-cube-mirror", "on", SCENE);
     await expect(c).toHaveAttribute("data-cube-drawn", "", SCENE);
   }
-  // 잡는 법 문제 그림(MiniCube) 넷도. 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
+});
+
+test("3D: 강 안의 잡는 법 문제 그림(MiniCube) 넷도 같은 거울 판을 단다(docs/47 16-37)", async ({
+  page,
+}) => {
+  await skipSplash(page);
+  // 휴대폰 폭에서도 한 칸이 거울 최소 폭을 넘는다
   await page.goto("/cube/learn/333-tf-place");
   await goStep(page, 4);
   const grips = page.locator("[data-quiz-picture] [data-cube-canvas]");
