@@ -103,7 +103,7 @@ README의 내려받기 주소 `https://game.byb.kr/cubie/download`는 사이트�
 
 서명 열쇠를 읽을 때마다 로그인 암호 창이 뜬다. zip과 차이 파일 여럿을 서명하므로 `security find-generic-password`로 열쇠를 한 번만 읽어 셸 변수에 두고, 파일마다 `sign_update --ed-key-file -`에 표준 입력으로 넘긴다(화면·파일·명령 줄에 남기지 않는다). 그 길이 안 되면 파일마다 `sign_update --account`로 돌아간다(그때는 파일 수만큼 창이 뜬다). 확인은 `scripts/verify-ed.swift`가 `Info.plist`의 공개 열쇠로만 한다. `--dry-run`은 열쇠를 읽지 않는다(서명 자리에 가짜 값, 차이 파일은 만들고 적용 확인까지 한다).
 
-서명 열쇠 원본은 이 맥 로그인 키체인에 있고(계정 `kr.byb.cubie`, Sparkle `generate_keys`로 만듦), 사본은 1Password 업무 계정의 금고 「직원」에 있다. 이 열쇠를 잃으면 이미 깔린 앱이 새 판을 받지 못한다. 다른 맥에서 내려면 `apps/cubie/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account kr.byb.cubie -x <파일>`로 꺼내 그 맥에서 `-f <파일>`로 넣고, 파일은 지운다. 이 맥을 잃었으면 사본을 파일로 받아 같은 `-f <파일>`로 넣는다.
+서명 열쇠 원본은 이 맥 로그인 키체인에 있고(계정 `kr.byb.cubie`, Sparkle `generate_keys`로 만듦), 사본은 비밀번호 관리자에 따로 있다. 이 열쇠를 잃으면 이미 깔린 앱이 새 판을 받지 못한다. 다른 맥에서 내려면 `apps/cubie/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account kr.byb.cubie -x <파일>`로 꺼내 그 맥에서 `generate_keys --account kr.byb.cubie -f <파일>`로 넣고, 파일은 지운다. 이 맥을 잃었으면 사본을 파일로 받아 같은 명령으로 넣는다.
 
 ## README 그림
 
