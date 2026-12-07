@@ -63,7 +63,8 @@ function closes(
   memo: Map<string, number>,
 ): string | null {
   const key = board.join(",");
-  if ((memo.get(key) ?? -1) >= left) return null;
+  const proven = memo.get(key);
+  if (proven !== undefined && proven <= left) return null;
   if (left === 0) return `수를 다 씀: ${show(board)}`;
   const { moves } = ladderMoves(board);
   if (moves.length === 0) return `방법이 수를 못 고름: ${show(board)}`;
