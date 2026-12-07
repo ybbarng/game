@@ -331,16 +331,6 @@ function scrambleText(event: "222" | "333" | "444" | "555", seed: number) {
   return t;
 }
 
-/** 섞기를 미리 만들어 둔다(해법마다 재는 시험이 섞기 만드는 시간을 나눠 안지 않게) */
-export function prepareScrambles(seeds: number) {
-  for (const id of MEASURED_IDS)
-    for (let i = 1; i <= seeds; i++)
-      scrambleText(
-        (RUNS_BY[id] as { event: "222" | "333" | "444" | "555" }).event,
-        i,
-      );
-}
-
 /** 해법 하나를 씨앗 1~seeds로 잰다: 평균 수·길별 평균과, 4×4 패리티를 세는 데 쓰는 판마다의 기록 */
 export function measureMethod(id: MapMethodId, seeds: number) {
   const r = RUNS_BY[id] as NonNullable<(typeof RUNS_BY)[MapMethodId]>;

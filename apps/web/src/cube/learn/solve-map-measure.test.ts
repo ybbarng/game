@@ -2,7 +2,7 @@
 import { solveCfop, solveRoux } from "@game/cube-ai";
 import { solvedCube } from "@game/cube-engine";
 import { scramble } from "@game/cube-scramble";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { play } from "./beginner-path";
 import { turnCount } from "./ll-compare";
@@ -13,13 +13,10 @@ import {
   methodRun,
   PARITY_METHOD,
   parityOf,
-  prepareScrambles,
 } from "./solve-map-measure";
 import { solveZzByRules } from "./zz-path";
 
 describe("평균 수", () => {
-  beforeAll(() => prepareScrambles(MAP_MEASURE.seeds));
-
   // 해법마다 나눠 잰다(한 시험에 모두 두면 혼자 3초 넘게 걸린다). measureMap은 measureMethod·parityOf를 모은 것이다
   it("MAP_MEASURE에 든 해법은 잴 수 있는 해법 전부이고, 패리티를 세는 해법도 그 안에 있다", () => {
     expect(MEASURED_IDS).toContain(PARITY_METHOD);
