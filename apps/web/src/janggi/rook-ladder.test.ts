@@ -55,7 +55,7 @@ function replies(board: Board): Board[] {
 
 /**
  * 초가 둘 차례인 이 판에서, 방법이 고르는 어느 수를 두고 한이 어떻게 받아도 `left`수 안에 외통이 되나.
- * 실패하면 까닭을 돌려준다. 같은 판은 한 번만 센다
+ * 실패하면 까닭을 돌려준다. 남은 수 이하로 이미 증명한 판은 다시 세지 않는다
  */
 function closes(
   board: Board,
