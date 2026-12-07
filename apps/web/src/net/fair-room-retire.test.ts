@@ -88,9 +88,10 @@ describe("멘탈 포커 온라인 대전: 도중에 그만하기", () => {
   });
 
   it("첫 판을 끝내고 둘째 판 도중에 그만두면 참가자 게임 끝 검증은 통과한다(끝 화면 돈 = 첫 판까지 돈)", async () => {
+    // 판이 넘어가는 자리만 보면 되니 판이 가장 짧은 2마로 둔다(5마는 첫 판 끝까지 2.9초)
     const { host, guests, incidents } = await setup(
-      presetRules("standard5"),
-      2,
+      presetRules("standard2"),
+      1,
     );
     const audits: AuditResult[] = [];
     for (const g of guests) g.on("audit", (r) => audits.push(r));
@@ -110,7 +111,7 @@ describe("멘탈 포커 온라인 대전: 도중에 그만하기", () => {
     );
     host.abandon();
     await until(() => audits.length === guests.length);
-    expect(audits).toEqual([{ ok: true }, { ok: true }]);
+    expect(audits).toEqual([{ ok: true }]);
     expect(incidents).toEqual([]);
   });
 

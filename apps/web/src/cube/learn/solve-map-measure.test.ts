@@ -7,13 +7,39 @@ import { describe, expect, it } from "vitest";
 import { play } from "./beginner-path";
 import { turnCount } from "./ll-compare";
 import { MAP_MEASURE } from "./solve-map";
-import { measureMap, methodRun } from "./solve-map-measure";
+import {
+  MEASURED_IDS,
+  measureMethod,
+  methodRun,
+  PARITY_METHOD,
+  parityOf,
+} from "./solve-map-measure";
 import { solveZzByRules } from "./zz-path";
 
 describe("평균 수", () => {
-  it("MAP_MEASURE는 지금 단원 규칙·컴퓨터 해법으로 길마다 잰 값이다", () => {
-    expect(measureMap(MAP_MEASURE.seeds)).toEqual(MAP_MEASURE);
+  // 해법마다 나눠 잰다(한 시험에 모두 두면 혼자 3초 넘게 걸린다). measureMap은 measureMethod·parityOf를 모은 것이다
+  it("MAP_MEASURE에 든 해법은 잴 수 있는 해법 전부이고, 패리티를 세는 해법도 그 안에 있다", () => {
+    expect(MEASURED_IDS).toContain(PARITY_METHOD);
+    expect(Object.keys(MAP_MEASURE.turns).sort()).toEqual(
+      [...MEASURED_IDS].sort(),
+    );
+    expect(Object.keys(MAP_MEASURE.steps).sort()).toEqual(
+      [...MEASURED_IDS].sort(),
+    );
   });
+
+  it.each(MEASURED_IDS)(
+    "MAP_MEASURE는 지금 단원 규칙·컴퓨터 해법으로 길마다 잰 값이다: %s",
+    (id) => {
+      const m = measureMethod(id, MAP_MEASURE.seeds);
+      expect({ turns: m.turns, steps: m.steps }).toEqual({
+        turns: MAP_MEASURE.turns[id],
+        steps: MAP_MEASURE.steps[id],
+      });
+      if (id === PARITY_METHOD)
+        expect(parityOf(m.runs)).toEqual(MAP_MEASURE.parity);
+    },
+  );
 
   it("합친 걸음은 예전 걸음들의 합이다: CFOP F2L = 컴퓨터 해법 짝 넷, ZZ 블록 = 왼쪽 + 오른쪽 블록(판마다)", () => {
     for (const seed of [1, 2, 3]) {

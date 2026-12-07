@@ -66,8 +66,9 @@ test("6×6·7×7로 넓히기: 5×5 축소법 끝 「다음에 할 것」이 권
   await expect(page.locator('[data-cube-poster="6"]').first()).toBeVisible();
 });
 
+// 3D 장면을 강마다 따로 띄워 시험을 셋으로 나눈다(한 시험에 이으면 GPU 없는 CI에서 1분 가까이 걸렸다)
 test(
-  "6×6·7×7로 넓히기: 3D로 7×7 막대 넣기 시연과 6×6 해 보기가 그려진다",
+  "6×6·7×7로 넓히기: 3D로 7×7 막대 넣기 시연이 그려진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await page.goto("/cube/learn/big67-centers");
@@ -76,12 +77,26 @@ test(
       page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
     ).toBeVisible({ timeout: 30_000 });
     await shot(page, "big67-centers-demo", info.project.name);
+  },
+);
+
+test(
+  "6×6·7×7로 넓히기: 3D로 7×7 엣지 해 보기가 그려진다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
     await page.goto("/cube/learn/big67-edges");
     await goToStep(page, "try");
     await expect(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
     ).toBeVisible({ timeout: 30_000 });
     await shot(page, "big67-edges-try", info.project.name);
+  },
+);
+
+test(
+  "6×6·7×7로 넓히기: 3D로 6×6 패리티 해 보기가 그려지고 안쪽 두 층 칩이 보인다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
     await page.goto("/cube/learn/big67-parity-666");
     await goToStep(page, "try");
     await expect(

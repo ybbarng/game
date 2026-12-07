@@ -28,7 +28,9 @@ const HAN_PALACE = [3, 4, 5].flatMap((x) =>
 );
 
 /** 범위 안 시작 판 전부: 차 둘(궁성 밖 서로 다른 세로줄, 어느 가로줄이든), 한 궁은 궁성 어디든, 한이 장군을 받지 않은 판 */
+let rangeCache: Board[] | undefined;
 function rangeBoards(): Board[] {
+  if (rangeCache) return rangeCache;
   const out: Board[] = [];
   for (let a = 0; a < ROOK_COLUMNS.length; a++)
     for (let b = a + 1; b < ROOK_COLUMNS.length; b++)
@@ -43,6 +45,7 @@ function rangeBoards(): Board[] {
             board[indexOf(ROOK_COLUMNS[b] as number, yb)] = "cR";
             if (!inCheck(board, "h")) out.push(board);
           }
+  rangeCache = out;
   return out;
 }
 
@@ -94,16 +97,25 @@ const show = (board: Board) =>
     .join(" ");
 
 describe("차 둘로 외통: 방법", () => {
-  it("범위 안 모든 판에서, 방법이 고르는 어느 수든 한이 어떻게 받아도 3수 안에 외통이 된다", () => {
-    const boards = rangeBoards();
+  // 범위 안 판 전부를 한 시험에 두면 혼자 2.5초가 넘어, 판을 다섯 덩이로 나눠 모두 본다. 성공한 판 기록(sharedMemo)은 덩이끼리 함께 써서, 한 덩이만 돌리면 더 오래 걸린다(결과는 같다)
+  const SHARDS = 5;
+  const sharedMemo = new Map<string, number>();
+
+  it("범위 안 판은 10,935판이다", () => {
     // 세로줄 짝 15 × 가로줄 100 × 궁 자리 9 = 13,500판에서 한이 장군을 받는 2,565판을 뺀다.
-    expect(boards.length).toBe(10_935);
-    const memo = new Map<string, number>();
-    const failures = boards
-      .map((b) => closes(b, LIMIT, memo))
-      .filter((why) => why !== null);
-    expect(failures).toEqual([]);
+    expect(rangeBoards().length).toBe(10_935);
   });
+
+  it.each(Array.from({ length: SHARDS }, (_, k) => k))(
+    "범위 안 모든 판에서, 방법이 고르는 어느 수든 한이 어떻게 받아도 3수 안에 외통이 된다(덩이 %i)",
+    (k) => {
+      const failures = rangeBoards()
+        .filter((_, i) => i % SHARDS === k)
+        .map((b) => closes(b, LIMIT, sharedMemo))
+        .filter((why) => why !== null);
+      expect(failures).toEqual([]);
+    },
+  );
 
   it("2수로는 닫히지 않는 판이 있다(상한 3이 꼭 맞다)", () => {
     const memo = new Map<string, number>();

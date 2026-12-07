@@ -43,7 +43,8 @@ describe("역할 확인: 자료 공식", () => {
 
   it("상황의 시작 큐브는 아직 목표가 아니다(빈 공식은 통과하지 못한다)", () => {
     for (const c of ALL) {
-      expect(checkAlg(c, "x y'").ok, c.name).toBe(false);
+      // ok만 본다: 다른 상황을 찾는 일(findOther)은 상황마다 묶음 전체를 돌아 무겁고 판정에 관여하지 않는다
+      expect(checkAlg(c, "x y'", { findOther: false }).ok, c.name).toBe(false);
     }
   });
 });
