@@ -310,57 +310,75 @@ export interface MapMeasure {
   };
 }
 
-/** 씨앗 1~seeds로 잰다 */
-export function measureMap(seeds: number): MapMeasure {
-  const texts = new Map<string, string[]>();
-  const textsOf = (event: "222" | "333" | "444" | "555") => {
-    let hit = texts.get(event);
-    if (!hit) {
-      hit = Array.from(
-        { length: seeds },
-        (_, i) => scramble(event, i + 1).text,
-      );
-      texts.set(event, hit);
-    }
-    return hit;
-  };
-  const mean = (xs: number[]) =>
-    xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
-  const turns: MapMeasure["turns"] = {};
-  const steps: MapMeasure["steps"] = {};
-  const byId = new Map<MapMethodId, Run[]>();
-  for (const [id, r] of Object.entries(RUNS_BY) as [
-    MapMethodId,
-    NonNullable<(typeof RUNS_BY)[MapMethodId]>,
-  ][]) {
-    const runs = textsOf(r.event).map(r.f);
-    byId.set(id, runs);
-    turns[id] = mean(runs.map((x) => turnCountN(r.n, Object.values(x))));
-    // 패리티 고리는 길이 아니라 따로 센다(아래 parity)
-    steps[id] = Object.fromEntries(
-      Object.keys(runs[0] as Run)
-        .filter((k) => !k.startsWith("parity:"))
-        .map((edge) => [
-          edge,
-          mean(runs.map((x) => turnCountN(r.n, [x[edge] ?? ""]))),
-        ]),
-    );
+const mean = (xs: number[]) =>
+  xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+
+/** 잴 수 있는 해법 id(시험이 해법마다 나눠 잰다) */
+export const MEASURED_IDS = Object.keys(RUNS_BY) as MapMethodId[];
+
+/** 대회 섞기는 만드는 데 무거워(333 서른 판에 2초) 종목·씨앗마다 한 번만 만든다 */
+const scrambleTexts = new Map<string, string>();
+function scrambleText(event: "222" | "333" | "444" | "555", seed: number) {
+  const key = `${event}:${seed}`;
+  let t = scrambleTexts.get(key);
+  if (t === undefined) {
+    t = scramble(event, seed).text;
+    scrambleTexts.set(key, t);
   }
-  const red = byId.get("444-reduction") ?? [];
-  const parityOf = (edge: string) => {
-    const hit = red.filter((x) => x[edge]);
+  return t;
+}
+
+/** 섞기를 미리 만들어 둔다(해법마다 재는 시험이 섞기 만드는 시간을 나눠 안지 않게) */
+export function prepareScrambles(seeds: number) {
+  for (const id of MEASURED_IDS)
+    for (let i = 1; i <= seeds; i++)
+      scrambleText(
+        (RUNS_BY[id] as { event: "222" | "333" | "444" | "555" }).event,
+        i,
+      );
+}
+
+/** 해법 하나를 씨앗 1~seeds로 잰다: 평균 수·길별 평균과, 4×4 패리티를 세는 데 쓰는 판마다의 기록 */
+export function measureMethod(id: MapMethodId, seeds: number) {
+  const r = RUNS_BY[id] as NonNullable<(typeof RUNS_BY)[MapMethodId]>;
+  const runs = Array.from({ length: seeds }, (_, i) =>
+    r.f(scrambleText(r.event, i + 1)),
+  );
+  const turns = mean(runs.map((x) => turnCountN(r.n, Object.values(x))));
+  // 패리티 고리는 길이 아니라 따로 센다(parityOf)
+  const steps: Record<string, number> = Object.fromEntries(
+    Object.keys(runs[0] as Run)
+      .filter((k) => !k.startsWith("parity:"))
+      .map((edge) => [
+        edge,
+        mean(runs.map((x) => turnCountN(r.n, [x[edge] ?? ""]))),
+      ]),
+  );
+  return { turns, steps, runs };
+}
+
+/** 4×4 축소법 판들에서 패리티가 나온 비율(%)과 나왔을 때 친 수의 평균 */
+export function parityOf(runs: Run[]): MapMeasure["parity"] {
+  const of = (edge: string) => {
+    const hit = runs.filter((x) => x[edge]);
     return {
-      rate: Math.round((hit.length / Math.max(1, red.length)) * 100),
+      rate: Math.round((hit.length / Math.max(1, runs.length)) * 100),
       turns: mean(hit.map((x) => turnCountN(4, [x[edge] ?? ""]))),
     };
   };
-  return {
-    seeds,
-    turns,
-    steps,
-    parity: {
-      oll: parityOf(PARITY_KEY.oll),
-      pll: parityOf(PARITY_KEY.pll),
-    },
-  };
+  return { oll: of(PARITY_KEY.oll), pll: of(PARITY_KEY.pll) };
+}
+
+/** 씨앗 1~seeds로 잰다 */
+export function measureMap(seeds: number): MapMeasure {
+  const turns: MapMeasure["turns"] = {};
+  const steps: MapMeasure["steps"] = {};
+  let red: Run[] = [];
+  for (const id of MEASURED_IDS) {
+    const m = measureMethod(id, seeds);
+    turns[id] = m.turns;
+    steps[id] = m.steps;
+    if (id === "444-reduction") red = m.runs;
+  }
+  return { seeds, turns, steps, parity: parityOf(red) };
 }
