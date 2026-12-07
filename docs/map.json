@@ -1101,7 +1101,7 @@
         {
           "id": "cubie-update-key",
           "type": "risk",
-          "title": "Cubie 자동 업데이트 서명 비밀 열쇠는 사용자 맥 로그인 키체인에만 있다(Sparkle 계정 kr.byb.cubie). 잃으면 깔린 앱이 새 판을 받지 못한다. 키체인 백업이 곧 열쇠 백업(docs/47 15-12, README 「새 판 내기」)"
+          "title": "Cubie 자동 업데이트 서명 비밀 열쇠 원본은 사용자 맥 로그인 키체인, 사본은 1Password 업무 계정 금고 「직원」에 있다(Sparkle 계정 kr.byb.cubie). 둘 다 업무 쪽이라 개인 보관처로 옮길 예정(security 세션). 잃으면 깔린 앱이 새 판을 받지 못한다(docs/47 15-12, apps/cubie/DEVELOPMENT.md)"
         },
         {
           "id": "cube-forks",
