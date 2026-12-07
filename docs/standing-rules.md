@@ -86,7 +86,7 @@
 - **화면 글이 한 줄에 들어가는지 판정·시험은 이 맥 글꼴로 잰 값만 믿지 않고 폭의 15% 넘게 남는지로 본다(2026-11-28 #476).** CI 리눅스 글꼴이 더 넓어, 이 맥에서 한 줄이던 이동 경로가 CI 320px에서 두 줄이었다. 점검: `e2e/word-wrap.ts` `lineSlack`(`cube-learn-acts` 이동 경로, `cube-solve-map` 해법 화면 머리).
 - **화면 시험은 `Math.random`을 덮어 판을 고정하지 않는다(2026-11-18).** 효과음이 소리 상자를 처음 만들 때 오디오 표본율만큼 난수를 불러 기기마다 씨앗이 달라진다(맥 48kHz, CI 44.1kHz). 씨앗(주소 `?seed=`·시험용 씨앗 갈고리)이나 이어하기 저장본으로 연다. 점검: `apps/web/src/e2e-math-random.test.ts`.
 - main 보호: PR 필수·CI 통과(`ci-ok`)·최신 main 반영 필수. main에서는 화면 시험을 다시 돌리지 않는다(main push는 빠른 검사만, 매일 한 번은 전부). docs/38 17절.
-- **느린 시험을 줄일 때 느린 시험 감시(`scripts/slow-tests.mjs`)가 재는 범위 밖으로 일을 옮겨 숫자만 줄이지 않는다(2026-12-07).** 감시는 시험 시간과 파일 시간만 보고, 둘 다 `beforeAll`과 모듈 맨 위에서 한 일을 빼고 잰다. 일 자체를 줄인다.
+- **느린 시험을 줄일 때 느린 시험 감시(`scripts/slow-tests.mjs`)가 재는 범위 밖으로 일을 옮겨 숫자만 줄이지 않는다(2026-12-07).** 일 자체를 줄인다. 점검: 느린 시험 이슈 본문 안내(`slow-tests.mjs` `renderBody`).
 - **파일을 직접 읽는 시험은 그 파일이 바뀌면 돈다(2026-11-17).** import 대신 파일로 읽는 입력은 되도록 `import.meta.glob`(?raw, eager)으로 읽고, 그림처럼 못 읽는 좁은 입력은 `forceRerunTriggers`에 그 폴더만, 저장소 전체를 읽는 시험은 늘 도는 묶음 `test:always`에 둔다. docs/38 16절. 점검: `scripts/repo-reading-tests.test.mjs`.
 - **화면이 글로 분기하면 그 글을 상수 하나로 두고 내는 쪽·비교하는 쪽이 함께 쓴다(2026-11-17).** 한쪽 글만 바꾸면 분기가 조용히 끊긴다. 예: 다른 게임 방 오류 `net/guest-room.ts` `OTHER_GAME_ROOM`.
 - **3D 재질에 반사 세기(`envMapIntensity`)를 따로 두지 않는다(2026-11-16).** 이 사이트의 3D 장면은 모두 장면 반사 지도(`scene.environment`)를 쓰고, 그러면 three(r169)는 재질 값 대신 장면의 `environmentIntensity`를 쓴다. 세기는 장면 값으로 바꾸고, 재질 하나만 다르게 하려면 그 재질에 `envMap`도 건다. docs/47 14-7 「반사 세기 정리」. 점검: `apps/web/src/lib/three-env-intensity.test.ts`.
