@@ -316,6 +316,9 @@ const mean = (xs: number[]) =>
 /** 잴 수 있는 해법 id(시험이 해법마다 나눠 잰다) */
 export const MEASURED_IDS = Object.keys(RUNS_BY) as MapMethodId[];
 
+/** 4×4 패리티를 세는 해법 */
+export const PARITY_METHOD: MapMethodId = "444-reduction";
+
 /** 대회 섞기는 만드는 데 무거워(333 서른 판에 2초) 종목·씨앗마다 한 번만 만든다 */
 const scrambleTexts = new Map<string, string>();
 function scrambleText(event: "222" | "333" | "444" | "555", seed: number) {
@@ -378,7 +381,7 @@ export function measureMap(seeds: number): MapMeasure {
     const m = measureMethod(id, seeds);
     turns[id] = m.turns;
     steps[id] = m.steps;
-    if (id === "444-reduction") red = m.runs;
+    if (id === PARITY_METHOD) red = m.runs;
   }
   return { seeds, turns, steps, parity: parityOf(red) };
 }

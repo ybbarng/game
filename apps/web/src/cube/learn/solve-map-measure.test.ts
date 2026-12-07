@@ -11,6 +11,7 @@ import {
   MEASURED_IDS,
   measureMethod,
   methodRun,
+  PARITY_METHOD,
   parityOf,
   prepareScrambles,
 } from "./solve-map-measure";
@@ -19,8 +20,9 @@ import { solveZzByRules } from "./zz-path";
 describe("평균 수", () => {
   beforeAll(() => prepareScrambles(MAP_MEASURE.seeds));
 
-  // 해법마다 나눠 잰다(한 시험에 모두 두면 혼자 3초 넘게 걸린다). 합치면 measureMap과 같다
-  it("MAP_MEASURE에 든 해법은 잴 수 있는 해법 전부다", () => {
+  // 해법마다 나눠 잰다(한 시험에 모두 두면 혼자 3초 넘게 걸린다). measureMap은 measureMethod·parityOf를 모은 것이다
+  it("MAP_MEASURE에 든 해법은 잴 수 있는 해법 전부이고, 패리티를 세는 해법도 그 안에 있다", () => {
+    expect(MEASURED_IDS).toContain(PARITY_METHOD);
     expect(Object.keys(MAP_MEASURE.turns).sort()).toEqual(
       [...MEASURED_IDS].sort(),
     );
@@ -37,7 +39,7 @@ describe("평균 수", () => {
         turns: MAP_MEASURE.turns[id],
         steps: MAP_MEASURE.steps[id],
       });
-      if (id === "444-reduction")
+      if (id === PARITY_METHOD)
         expect(parityOf(m.runs)).toEqual(MAP_MEASURE.parity);
     },
   );

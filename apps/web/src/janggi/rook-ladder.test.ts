@@ -96,7 +96,7 @@ const show = (board: Board) =>
     .join(" ");
 
 describe("차 둘로 외통: 방법", () => {
-  // 범위 안 판 전부를 한 시험에 두면 혼자 2.5초가 넘어, 판을 다섯 덩이로 나눠 모두 본다(성공한 판의 기록 memo는 함께 쓴다)
+  // 범위 안 판 전부를 한 시험에 두면 혼자 2.5초가 넘어, 판을 다섯 덩이로 나눠 모두 본다. 성공한 판 기록(sharedMemo)은 덩이끼리 함께 써서, 한 덩이만 돌리면 더 오래 걸린다(결과는 같다)
   const SHARDS = 5;
   const sharedMemo = new Map<string, number>();
 
