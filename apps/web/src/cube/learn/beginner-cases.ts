@@ -19,6 +19,14 @@ import {
   MID_SWAP,
 } from "./corners-first-path";
 import {
+  LAST_DOWN,
+  LAST_DOWN_SIDE,
+  LAST_MIDDLE,
+  LAST_MIDDLE_FLIPPED,
+  LAST_TOP,
+  LAST_TOP_SIDE,
+} from "./cross-down";
+import {
   CORNER_CYCLE,
   CORNER_CYCLE_BACK,
   CORNERS_NONE,
@@ -126,7 +134,8 @@ export type CaseSheetStage =
   | { path: "one-alg"; id: OneAlgStageId }
   | { path: "petrus"; id: PetrusF2lSheetId }
   | { path: "petrus-block"; id: PetrusBlockSheetId }
-  | { path: "corners-first"; id: CornersFirstStageId };
+  | { path: "corners-first"; id: CornersFirstStageId }
+  | { path: "cross-down"; id: "cross" };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -183,6 +192,61 @@ const CORNERS: BeginnerCaseSheet = {
       alg: STUCK_CORNER_SETUP,
       caption: "다른 자리에 들어감",
       action: "한 번 쳐서 아래 층으로 빼요.",
+    },
+  ],
+};
+
+// 아래 십자의 마지막 흰 엣지 블럭(「3×3 십자와 F2L」 강의, cross-down.ts). 다른 흰 엣지 블럭 셋이 제자리라 아랫면은
+// 잠깐 돌렸다 되돌리기만 한다. 풀이는 모두 십자 최적 풀이기의 가장 짧은 수다(cross-down.test.ts)
+const CROSS_DOWN: BeginnerCaseSheet = {
+  stage: { path: "cross-down", id: "cross" },
+  set: "f2l",
+  mask: "cross",
+  title: "흰-초록 엣지 블럭의 여섯 모양(흰 면 아래, 초록 면 앞)",
+  cases: [
+    {
+      id: "done",
+      alg: "z2",
+      caption: "제자리, 흰색이 아래",
+      action: "그대로 둬요.",
+    },
+    {
+      id: "top",
+      alg: flip(LAST_TOP),
+      caption: "위 층, 흰색이 위",
+      action: "U로 앞면 위에 옮기고 F2로 내려요.",
+    },
+    {
+      id: "top-side",
+      alg: flip(LAST_TOP_SIDE),
+      caption: "위 층, 흰색이 옆",
+      action:
+        "위-오른쪽에 두고 R'로 가운데 층에 내린 뒤 F, 그다음 R로 되돌려요.",
+    },
+    {
+      id: "middle",
+      alg: flip(LAST_MIDDLE),
+      caption: "가운데 층, 초록이 앞면",
+      action: "흰색이 아래로 가는 쪽으로 앞면을 한 번 돌려 내려요.",
+    },
+    {
+      id: "middle",
+      alg: flip(LAST_MIDDLE_FLIPPED),
+      caption: "가운데 층, 초록이 다른 옆면",
+      action:
+        "D로 빈 제자리를 그 블럭 밑에 두고, 초록이 붙은 옆면을 돌려 내린 뒤 D를 되돌려요.",
+    },
+    {
+      id: "down-side",
+      alg: flip(LAST_DOWN_SIDE),
+      caption: "아래 층, 흰색이 옆",
+      action: "그 면을 한 번 돌려 가운데 층에 올린 뒤 가운데 층처럼 해요.",
+    },
+    {
+      id: "down",
+      alg: flip(LAST_DOWN),
+      caption: "아래 층 다른 자리, 흰색이 아래",
+      action: "그 면을 두 번 돌려 위 층에 올린 뒤 위 층처럼 해요.",
     },
   ],
 };
@@ -921,6 +985,7 @@ export const BEGINNER_CASE_SHEETS: Record<
     cases: CROSS.cases.map((c) => ({ ...c, action: "" })),
   },
   "beginner-cross": CROSS,
+  "beginner-cross-down": CROSS_DOWN,
   "beginner-second": {
     stage: { path: "beginner", id: "second" },
     set: "f2l",

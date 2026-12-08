@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseLabel, courseMethod } from "./course-method";
+import { courseLabel, courseMethod, STEP_COURSES } from "./course-method";
 import { BASICS, courseById, EXTRA_COURSES, METHOD_COURSES } from "./courses";
 import { MAP_METHODS } from "./solve-map";
 
@@ -16,6 +16,8 @@ const FIXED_COURSE_TITLES = [
   "333-one-alg | 공식 하나로 맞추기",
   "222-beginner | 2×2 처음 맞추기",
   "222-from333 | 2×2(3×3을 아는 사람)",
+  // 2026-12-08 HQ 추천 이름(docs/60 3절 1번). 사용자 확인을 PR에서 받는다
+  "333-cross-f2l | 3×3 십자와 F2L",
   // 2026-11-29 사용자 확정(「마지막 층을 공식으로」를 되돌림, docs/47 16-39)
   "333-2look | 2단계 OLL·PLL",
   "cfop | CFOP",
@@ -75,11 +77,16 @@ describe("해법·강의 이름은 사용자가 정한 값 그대로(docs/standi
 });
 
 describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
-  it("해법 배우기의 모든 강의가 해법 이름을 갖는다", () => {
+  it("해법 배우기의 모든 강의가 해법 이름을 갖는다(해법의 단계를 가르치는 강의는 빼고)", () => {
     const missing = METHOD_COURSES.filter((c) => !courseMethod(c)).map(
       (c) => c.id,
     );
-    expect(missing).toEqual([]);
+    expect(missing).toEqual([...STEP_COURSES]);
+  });
+
+  it("해법의 단계를 가르치는 강의는 해법 이름 없이 강의 이름으로 부른다", () => {
+    expect(courseMethod(course("333-cross-f2l"))).toBeUndefined();
+    expect(courseLabel(course("333-cross-f2l"))).toBe("3×3 십자와 F2L");
   });
 
   it("카드가 있는 해법은 해법 카드 이름을 그대로 쓰고 그 카드로 잇는다", () => {
@@ -149,11 +156,9 @@ describe("강 화면 이동 경로의 해법 이름(docs/47 16-31)", () => {
     // 해법마다 강의가 하나라 강의 이름(이어서 하기·강의 목록·다음에 할 것·첫 화면 「다음 해법」)이 해법 이름과 다르면
     // 같은 것을 두 이름으로 부른다(2026-11-28 사용자 「문제를 찾았으면 고쳐야지」, docs/47 16-38). 강의 이름이 더
     // 쉬웠던 다섯은 해법 이름을 강의 이름 쪽으로 맞췄다(2026-11-29 HQ, docs/47 16-39)
-    const got = METHOD_COURSES.map((c) => [
-      c.id,
-      c.title,
-      courseMethod(c)?.name,
-    ]);
+    const got = METHOD_COURSES.filter((c) => !STEP_COURSES.has(c.id)).map(
+      (c) => [c.id, c.title, courseMethod(c)?.name],
+    );
     expect(got.filter(([, title, want]) => title !== want)).toEqual([]);
   });
 

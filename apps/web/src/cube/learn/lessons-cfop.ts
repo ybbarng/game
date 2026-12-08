@@ -1,5 +1,7 @@
-// 프리드리히(CFOP) 소개(docs/47 8-2 고급). 십자를 아래에서 → F2L 짝 → 전체 OLL 57·PLL 21.
-// 마지막 층의 2단계 OLL·PLL은 앞 강의 「2단계 OLL·PLL」(lessons-2look.ts)에서 배운다(docs/47 16-25).
+// 프리드리히(CFOP) 소개(docs/47 8-2 고급). 전체 OLL 57·PLL 21.
+// 아래 두 층(십자를 아래에서 → F2L 짝)은 「3×3 십자와 F2L」 강의(lessons-cross-f2l.ts), 마지막 층의 2단계 OLL·PLL은
+// 「2단계 OLL·PLL」 강의(lessons-2look.ts)에서 배운다(docs/47 16-25, docs/60 3절). 두 강(`cfop-cross`·`cfop-f2l-pair`)은
+// 여기 두고 「3×3 십자와 F2L」 강의가 가져다 쓴다: 강 id는 진도·복습 기록과 Cubie 힌트(`mini/hint-pick.ts`)가 쓰니 그대로다.
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
 import { flip } from "./lessons-2look";
@@ -59,7 +61,7 @@ const overview: Lesson = {
   steps: [
     {
       kind: "quiz",
-      body: "2단계 OLL·PLL 해법에서는 아래 두 층을 처음 맞추기 해법으로 맞추고, 마지막 층을 네 걸음의 공식으로 끝냈어요. 이제 아래 두 층도 빠르게 맞추는, 대회 선수 대부분이 쓰는 방법을 배워요. CFOP는 네 단계 이름의 첫 글자예요. Cross(십자), F2L(First Two Layers, 아래 두 층을 한꺼번에), OLL(Orientation of the Last Layer, 마지막 층 조각의 방향을 맞춰 노란 스티커가 모두 위를 보게), PLL(Permutation of the Last Layer, 마지막 층 조각의 자리 맞추기). 제시카 프리드리히가 1997년 인터넷에 정리해 올리면서 널리 퍼져, 그 이름을 따 프리드리히 해법이라고도 해요.",
+      body: "2단계 OLL·PLL 해법에서는 흰 십자를 아래에 만들고 아래 두 층을 짝 넷으로 채운 뒤, 마지막 층을 네 걸음의 공식으로 끝냈어요. 대회 선수 대부분이 쓰는 CFOP도 아래 두 층은 같고, 마지막 층을 공식 두 번으로 끝내요. CFOP는 네 단계 이름의 첫 글자예요. Cross(십자), F2L(First Two Layers, 아래 두 층을 한꺼번에), OLL(Orientation of the Last Layer, 마지막 층 조각의 방향을 맞춰 노란 스티커가 모두 위를 보게), PLL(Permutation of the Last Layer, 마지막 층 조각의 자리 맞추기). 제시카 프리드리히가 1997년 인터넷에 정리해 올리면서 널리 퍼져, 그 이름을 따 프리드리히 해법이라고도 해요.",
       setup: { alg: "z2" },
       mask: "f2l",
       quiz: {
@@ -78,7 +80,7 @@ const overview: Lesson = {
     },
     {
       kind: "quiz",
-      body: "처음 맞추기 해법의 아래 두 층과 다른 점은 둘이에요. 십자를 처음부터 아래에 만들어요. 첫 층 코너와 둘째 층 엣지를 짝으로 묶어 한 번에 넣어요. 마지막 층은 2단계 OLL·PLL 해법과 같아요.",
+      body: "아래 두 층은 2단계 OLL·PLL 해법과 같아요. 처음 맞추기 해법과 달리 십자를 처음부터 아래에 만들고, 첫 층 코너와 둘째 층 엣지를 짝으로 묶어 한 번에 넣어요. 달라지는 것은 마지막 층이에요.",
       setup: { alg: "z2" },
       mask: "cross",
       quiz: {
@@ -90,7 +92,7 @@ const overview: Lesson = {
     },
     {
       kind: "quiz",
-      body: "마지막 층 공식은 한 번에 다 외우지 않아도 돼요. 2단계 OLL·PLL 해법에서 익힌 **2단계 OLL**(10개)·**2단계 PLL**(6개)로 시작하고, 손에 익으면 PLL 21부터 묶음별로 전체 OLL 57·PLL 21로 넓혀요(「전체 OLL·PLL로 넓히기」 강부터). 그래서 새로 익힐 것은 아래 십자와 F2L 짝이에요.",
+      body: "마지막 층 공식은 한 번에 다 외우지 않아도 돼요. 2단계 OLL·PLL 해법에서 익힌 **2단계 OLL**(10개)·**2단계 PLL**(6개)로 시작하고, 손에 익으면 PLL 21부터 묶음별로 전체 OLL 57·PLL 21로 넓혀요(「전체 OLL·PLL로 넓히기」 강부터).",
       setup: { alg: "z2" },
       mask: "f2l-oll",
       quiz: {
@@ -106,7 +108,8 @@ const overview: Lesson = {
   ],
 };
 
-const cross: Lesson = {
+/** 「3×3 십자와 F2L」 강의의 첫 강(id는 예전 CFOP 강 그대로) */
+export const cross: Lesson = {
   id: "cfop-cross",
   size: 3,
   title: "십자를 아래에서",
@@ -115,7 +118,7 @@ const cross: Lesson = {
   steps: [
     {
       kind: "look",
-      body: "CFOP는 십자 → F2L(First Two Layers, 아래 두 층을 한꺼번에 채우기) → OLL → PLL 네 단계로 맞춰요. 이제 첫 단계, 흰 십자를 처음부터 아래에 만들어요. 위에 만든 뒤 뒤집는 것보다 수가 적고, 다음 단계 F2L의 조각이 바로 보여요. 어떤 십자도 8수 안에 만들 수 있어요. 큐브 전체를 돌려 흰 면을 아래로 보내 보세요.",
+      body: "흰 십자를 처음부터 아래에 만들어 봐요. 처음 맞추기 해법처럼 위에 만든 뒤 뒤집는 것보다 수가 적고, 다음에 채울 아래 두 층의 조각이 바로 보여요. 어떤 십자도 8수 안에 만들 수 있어요. 큐브 전체를 돌려 흰 면을 아래로 보내 보세요.",
       mask: "cross",
       look: { color: "U", on: "D" },
     },
@@ -198,7 +201,8 @@ const PAIR_CHOICES = [
   "떨어져 있어요",
 ];
 
-const f2lPair: Lesson = {
+/** 「3×3 십자와 F2L」 강의의 마지막 강(id는 예전 CFOP 강 그대로) */
+export const f2lPair: Lesson = {
   id: "cfop-f2l-pair",
   size: 3,
   title: "F2L 짝",
@@ -420,12 +424,10 @@ export const CFOP_INTRO: Course = {
   size: 3,
   title: "CFOP",
   summary:
-    "아래 십자 → F2L 짝 → 전체 OLL·PLL. 마지막 층은 2단계 OLL·PLL로 시작해요.",
+    "아래 두 층은 2단계 OLL·PLL과 같고, 마지막 층을 2단계 OLL·PLL에서 전체 OLL·PLL로 넓혀요.",
   // 1LLL 강(CFOP(1LLL) 카드의 1LLL 단계, docs/47 16-73)은 OLL 강 뒤
   lessons: [
     overview,
-    cross,
-    f2lPair,
     fullSets,
     ...PLL_LESSONS,
     ...OLL_LESSONS,

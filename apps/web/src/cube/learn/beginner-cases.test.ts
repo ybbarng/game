@@ -17,8 +17,10 @@ import {
 } from "./beginner-cases";
 import { pathStage, runStage } from "./beginner-path";
 import { cornersFirstStage, nextCornersFirstStep } from "./corners-first-path";
+import { CROSS_DOWN_CASES, crossDownCase } from "./cross-down";
 import { BEGINNER_333 } from "./lessons-333";
 import { CORNERS_FIRST_333 } from "./lessons-corners-first";
+import { CROSS_F2L } from "./lessons-cross-f2l";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import { TWIST_FIRST_333 } from "./lessons-twist-first";
 import { oneAlgStage, runOneAlgStage } from "./one-alg-path";
@@ -35,6 +37,7 @@ const stateOf = (alg: string) =>
 
 /** 그 단계 규칙이 이 상황에서 고르는 첫 경우(끝났으면 "done") */
 function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
+  if (stage.path === "cross-down") return crossDownCase(s);
   if (stage.path === "petrus") return nextPetrusF2l(s)?.caseId ?? "done";
   if (stage.path === "corners-first")
     return nextCornersFirstStep(stage.id, s)?.caseId ?? "done";
@@ -50,17 +53,19 @@ function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
 }
 
 const casesOf = (stage: CaseSheetStage) =>
-  stage.path === "beginner"
-    ? pathStage(stage.id).cases
-    : stage.path === "one-alg"
-      ? oneAlgStage(stage.id).cases
-      : stage.path === "petrus"
-        ? petrusF2lStage(stage.id).cases
-        : stage.path === "petrus-block"
-          ? petrusBlockStage(stage.id).cases
-          : stage.path === "corners-first"
-            ? cornersFirstStage(stage.id).cases
-            : twistFirstStage(stage.id).cases;
+  stage.path === "cross-down"
+    ? CROSS_DOWN_CASES
+    : stage.path === "beginner"
+      ? pathStage(stage.id).cases
+      : stage.path === "one-alg"
+        ? oneAlgStage(stage.id).cases
+        : stage.path === "petrus"
+          ? petrusF2lStage(stage.id).cases
+          : stage.path === "petrus-block"
+            ? petrusBlockStage(stage.id).cases
+            : stage.path === "corners-first"
+              ? cornersFirstStage(stage.id).cases
+              : twistFirstStage(stage.id).cases;
 
 describe("단계마다 모든 경우 그림", () => {
   for (const [name, sheet] of Object.entries(BEGINNER_CASE_SHEETS)) {
@@ -125,8 +130,10 @@ describe("단계마다 모든 경우 그림", () => {
       "333-one-alg-place": "beginner-oa-place",
       "333-cf-corners": "beginner-cf-corners-look",
       "333-cf-edges": "beginner-cf-white",
+      "333-cross-last": "beginner-cross-down",
     };
     const lessons = [
+      ...CROSS_F2L.lessons,
       ...BEGINNER_333.lessons,
       ...TWIST_FIRST_333.lessons,
       ...ONE_ALG_333.lessons,
