@@ -34,43 +34,35 @@ final class PracticePickerWindow: NativeSheetWindow {
 /// 고르기 창 아래 띠: 「시작 위치를 무작위로」 스위치(사이트 미니 고르기 겹창의 아래 띠와 같다)
 @MainActor
 final class RandomPlaceBar: NSView {
-  let toggle = NSSwitch()
-  private let title = NSTextField(labelWithString: PracticePicker.randomTitle)
+  /// 사이트 아래 띠처럼 이름 왼쪽, 스위치 오른쪽(`SwitchRow`)
+  private let row = SwitchRow(PracticePicker.randomTitle, size: 12, weight: .medium)
   private let line = NSBox()
-  var onChange: ((Bool) -> Void)?
+  var onChange: ((Bool) -> Void)? {
+    get { row.onChange }
+    set { row.onChange = newValue }
+  }
   var on: Bool {
-    get { toggle.state == .on }
-    set { toggle.state = newValue ? .on : .off }
+    get { row.on }
+    set { row.on = newValue }
   }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    toggle.controlSize = .small
-    toggle.target = self
-    toggle.action = #selector(changed)
-    toggle.setAccessibilityLabel(PracticePicker.randomTitle)
-    title.font = NUI.font(12, .medium)
-    title.textColor = .white
     line.boxType = .custom
     line.borderWidth = 0
     line.fillColor = NUI.white(0.1)
-    for v in [line, toggle, title] as [NSView] { addSubview(v) }
+    for v in [line, row] as [NSView] { addSubview(v) }
   }
 
   required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
 
   override var isFlipped: Bool { true }
 
-  @objc private func changed() { onChange?(on) }
-
   override func layout() {
     super.layout()
     let pad: CGFloat = 10
     line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
-    toggle.sizeToFit()
-    toggle.frame.origin = NSPoint(x: pad, y: ((bounds.height - toggle.frame.height) / 2).rounded())
-    let x = toggle.frame.maxX + 8
-    title.frame = NSRect(x: x, y: ((bounds.height - 17) / 2).rounded(), width: bounds.width - x - pad, height: 17)
+    row.frame = NSRect(x: pad, y: 1, width: min(row.fitWidth, bounds.width - pad * 2), height: bounds.height - 1)
   }
 }
 

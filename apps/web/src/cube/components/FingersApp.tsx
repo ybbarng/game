@@ -232,15 +232,9 @@ export function FingersApp() {
                 />
                 <span className="w-16 font-mono">초당 {tps}수</span>
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 accent-sky-400"
-                  checked={metronome}
-                  onChange={(e) => setMetronome(e.target.checked)}
-                />
+              <ToggleSwitch on={metronome} onChange={setMetronome}>
                 박자 소리
-              </label>
+              </ToggleSwitch>
               <label className="flex items-center gap-2">
                 반복
                 <input

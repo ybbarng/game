@@ -56,7 +56,7 @@ async function startItems(page: Page) {
   await pickSize(page, "[data-cube-vs-size]", 2);
   await page.getByRole("button", { name: "입문", exact: true }).click();
   await page.locator('[data-cube-vs-party="items"]').click();
-  await page.getByLabel("15초 살펴보기").uncheck();
+  await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
   await page.locator("[data-cube-vs-start]").click();
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",

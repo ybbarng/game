@@ -1,6 +1,14 @@
 import { no3d } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /**
  * 큐브 키 익히기(/cube/keys, /cube/keys/learn, /cube/keys/drill, docs/47 4절). 기본 배치 「두 손」으로 친다.
  * 키 입력은 3D 그림과 따로 준비되므로(`[data-keys-ready]`) 그림이 아니라 입력 준비를 기다린다(WebGL 없는 환경).
@@ -245,4 +253,13 @@ test("조작 훈련: 판 도중에 떠나도 맞힌 문제의 기록이 남는�
   await expect(
     page.locator(`[data-drill-stats] [data-stat="${t}"]`),
   ).toHaveCount(1);
+});
+
+test("키 익히기 연습: 「큐브 보기」는 켜고 끄는 스위치", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/keys/drill");
+  await ready(page);
+  await expectSwitchFlips(page, "큐브 보기");
+  await shot(page, "toggle-switch-drill", info.project.name);
 });
