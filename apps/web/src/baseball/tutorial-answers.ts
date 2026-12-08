@@ -1,0 +1,306 @@
+/*
+ * 숫자야구 배우기의 「답 아홉 가지」·「답 두 개 겹쳐 읽기」(docs/60-curriculum-baseball.md 초급, 3절 차례 1).
+ * 정답(나올 수 있는 답, 그 답과 맞는 수, 남은 후보 수·목록)은 손으로 쓰지 않고
+ * 엔진 `isPossibleScore`·`score`·`candidatesFor`로 정한다. 손으로 쓴 것은 보기 고르기와 셈하는 길(`why`)뿐이고,
+ * 시험(`tutorial-answers.test.ts`)이 엔진과 따로 다시 세어 맞춘다.
+ */
+import {
+  allNumbers,
+  candidatesFor,
+  isPossibleScore,
+  PUZZLE_RULES,
+  type Score,
+  score,
+} from "@game/baseball-engine";
+
+import { copula, obj, subj, topic } from "@/lib/josa";
+import type { BaseballLesson } from "./tutorial";
+
+const RULES = PUZZLE_RULES;
+const DIGITS = RULES.digits;
+
+type Step = BaseballLesson["steps"][number];
+type Quiz = Extract<Step, { kind: "quiz" }>;
+
+/** 답 이름: 「아웃」, 「1S」, 「1S 2B」, 「3S」 */
+export function answerLabel({ strikes, balls }: Score): string {
+  if (strikes === 0 && balls === 0) return "아웃";
+  return [strikes > 0 ? `${strikes}S` : "", balls > 0 ? `${balls}B` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** 세 자리에서 나올 수 있는 모든 답(엔진 `isPossibleScore`). 볼 수 → 스트라이크 수 차례 */
+export const POSSIBLE_ANSWERS: readonly Score[] = (() => {
+  const out: Score[] = [];
+  for (let strikes = 0; strikes <= DIGITS; strikes++)
+    for (let balls = 0; strikes + balls <= DIGITS; balls++)
+      if (isPossibleScore({ strikes, balls }, DIGITS))
+        out.push({ strikes, balls });
+  return out;
+})();
+
+/** 세 자리에서 나올 수 없는 답(2S 1B) */
+export const IMPOSSIBLE_ANSWERS: readonly Score[] = (() => {
+  const out: Score[] = [];
+  for (let strikes = 0; strikes <= DIGITS; strikes++)
+    for (let balls = 0; strikes + balls <= DIGITS; balls++)
+      if (!isPossibleScore({ strikes, balls }, DIGITS))
+        out.push({ strikes, balls });
+  return out;
+})();
+
+/** 「**2S 1B**는」 */
+const IMPOSSIBLE_TOPIC = topic(
+  `**${IMPOSSIBLE_ANSWERS.map(answerLabel).join("·")}**`,
+);
+
+const same = (a: Score, b: Score) =>
+  a.strikes === b.strikes && a.balls === b.balls;
+
+/** 보기 가운데 맞는 것이 하나뿐이면 그 번호. 아니면 자료를 만들 때 실패한다 */
+function onlyIndex(flags: readonly boolean[], what: string): number {
+  const hits = flags.flatMap((f, i) => (f ? [i] : []));
+  if (hits.length !== 1)
+    throw new Error(`${what}: 맞는 보기가 ${hits.length}개`);
+  return hits[0] as number;
+}
+
+const joinDigits = (guess: string) => guess.split("").join("·");
+
+// ───────────────────────── 답 아홉 가지 ─────────────────────────
+
+/** 「답 아홉 가지」 퀴즈에서 묻는 수 */
+export const NINE_GUESS = "123";
+
+/** 답마다 그 답이 비밀 수에 대해 알려 주는 것(묻는 수의 숫자를 넣어 쓴다) */
+function meaning({ strikes, balls }: Score, guess: string): string {
+  const d = joinDigits(guess);
+  const found = strikes + balls;
+  if (found === 0) return `${subj(d)} 모두 비밀 수에 없어요.`;
+  if (strikes === DIGITS) return "세 숫자가 모두 제자리예요. 맞힌 거예요.";
+  const which =
+    found === DIGITS
+      ? `${subj(d)} 모두 있고`
+      : `${d} 가운데 ${found === 1 ? "하나만" : "둘이"} 있고`;
+  if (strikes === 0)
+    return `${which}, ${found === 1 ? "그 숫자는" : found === 2 ? "둘 다" : "셋 다"} 물은 자리와 다른 자리에 있어요.`;
+  if (balls === 0) {
+    const missing =
+      found === DIGITS - 1
+        ? ` 나머지 하나는 비밀 수에 없어요. 있었다면 남은 자리가 하나뿐이라 그 숫자도 제자리여서 3S였을 거예요. 그래서 ${IMPOSSIBLE_TOPIC} 나오지 않아요.`
+        : "";
+    return `${which}, ${found === 1 ? "그 숫자는" : "둘 다"} 제자리예요.${missing}`;
+  }
+  return `${which}, 그 가운데 하나만 제자리예요.`;
+}
+
+/** 답마다 보기 넷(비밀 수가 될 수 있는 수 하나와 그렇지 않은 수 셋). 답 번호는 엔진으로 정한다 */
+const NINE_OPTIONS: readonly (readonly string[])[] = [
+  ["415", "768", "352", "931"],
+  ["476", "591", "182", "724"],
+  ["231", "362", "143", "789"],
+  ["312", "132", "213", "124"],
+  ["156", "516", "235", "891"],
+  ["135", "153", "315", "789"],
+  ["132", "231", "124", "312"],
+  ["124", "132", "142", "456"],
+  ["132", "123", "312", "456"],
+];
+
+export interface NineQuiz {
+  /** 이 퀴즈가 다루는 답 */
+  target: Score;
+  quiz: Quiz;
+  /** 이 답과 맞는 수(엔진 `candidatesFor`) */
+  matching: string[];
+}
+
+function nineQuiz(target: Score, options: readonly string[]): NineQuiz {
+  const label = answerLabel(target);
+  const answers = options.map((o) => score(o, NINE_GUESS));
+  const answer = onlyIndex(
+    answers.map((a) => same(a, target)),
+    `${NINE_GUESS} ${label}`,
+  );
+  const correct = options[answer] as string;
+  const matching = candidatesFor(RULES, [{ guess: NINE_GUESS, ...target }]);
+  const others = options
+    .map((o, i) => [o, answers[i] as Score] as const)
+    .filter(([o]) => o !== correct)
+    .map(([o, a]) => `${topic(o)} ${answerLabel(a)}`)
+    .join(", ");
+  const total = allNumbers(RULES).length;
+  return {
+    target,
+    matching,
+    quiz: {
+      kind: "quiz",
+      question: `${obj(`**${NINE_GUESS}**`)} 물어 ${subj(`**${label}**`)} 나왔어요. 비밀 수가 될 수 있는 수는?`,
+      ...(target.strikes === DIGITS
+        ? {}
+        : { scene: { secret: correct, guesses: [NINE_GUESS] } }),
+      options: [...options],
+      answer,
+      explain: [
+        meaning(target, NINE_GUESS),
+        `${topic(`**${correct}**`)} ${copula(label)}.`,
+        `다른 보기라면 답이 ${copula(others)}.`,
+        `${obj(NINE_GUESS)} 물어 ${subj(label)} 나오는 수는 ${total}개 가운데 **${matching.length}개**예요.`,
+      ].join(" "),
+    },
+  };
+}
+
+if (NINE_OPTIONS.length !== POSSIBLE_ANSWERS.length)
+  throw new Error("답 아홉 가지: 보기 묶음 수가 답 수와 다르다");
+
+/** 답마다 퀴즈 하나(아웃 → 3S 차례는 POSSIBLE_ANSWERS를 볼 수 차례로 다시 늘어놓은 것) */
+export const NINE_QUIZZES: readonly NineQuiz[] = (() => {
+  const order = [...POSSIBLE_ANSWERS].sort(
+    (a, b) =>
+      (a.strikes === DIGITS ? 1 : 0) - (b.strikes === DIGITS ? 1 : 0) ||
+      a.strikes - b.strikes ||
+      a.balls - b.balls,
+  );
+  return order.map((target, i) =>
+    nineQuiz(target, NINE_OPTIONS[i] as readonly string[]),
+  );
+})();
+
+export const NINE_EXPLAIN: Step = {
+  kind: "explain",
+  title: "답은 아홉 가지",
+  body: [
+    "스트라이크인 숫자는 **제자리**에 있다고 해요. 숫자와 자리가 모두 맞았다는 뜻이에요.",
+    `한 번 물으면 나올 수 있는 답은 **${POSSIBLE_ANSWERS.length}가지**예요: ${NINE_QUIZZES.map((q) => answerLabel(q.target)).join("·")}.`,
+    `${IMPOSSIBLE_TOPIC} 나오지 않아요. 두 숫자가 제자리이고 셋째 숫자도 비밀 수에 있다면, 남은 자리가 하나뿐이라 셋째 숫자도 제자리예요.`,
+    `답마다 비밀 수에 대해 알려 주는 것이 달라요. ${obj(NINE_GUESS)} 물었을 때 답마다 비밀 수가 될 수 있는 수를 골라 봐요.`,
+  ],
+};
+
+// ───────────────────────── 답 두 개 겹쳐 읽기 ─────────────────────────
+
+export interface TwoClueProblem {
+  guesses: readonly [string, string];
+  answers: readonly [Score, Score];
+  /** 셈하는 길(손으로 씀). 세 자리 수는 묻는 수와 남는 후보만 쓴다(시험이 본다) */
+  why: string;
+}
+
+const S = (strikes: number, balls: number): Score => ({ strikes, balls });
+
+/** 두 질문이 숫자를 나눌 때 여섯, 함께 쓸 때 여섯. 답은 볼만(스트라이크 없음)·스트라이크만·섞임 둘씩 */
+export const TWO_CLUE_PROBLEMS: readonly TwoClueProblem[] = [
+  {
+    guesses: ["123", "456"],
+    answers: [S(0, 3), S(0, 0)],
+    why: "123에 3B라 1·2·3이 모두 있고 셋 다 물은 자리와 다른 자리예요. 456은 아웃이라 남은 숫자는 없어요. 1은 첫째, 2는 둘째, 3은 셋째 자리가 아니라서, 셋을 모두 다른 자리로 놓는 방법은 둘이에요.",
+  },
+  {
+    guesses: ["123", "456"],
+    answers: [S(0, 0), S(0, 0)],
+    why: "두 번 다 아웃이라 1~6이 모두 빠지고 7·8·9만 남아요. 세 숫자를 줄 세우는 방법은 3 × 2 × 1이에요.",
+  },
+  {
+    guesses: ["123", "456"],
+    answers: [S(2, 0), S(1, 0)],
+    why: "123에 2S라 1·2·3 가운데 둘이 제자리이고 하나는 없어요. 456에 1S라 4·5·6 가운데 하나가 제자리인데, 1·2·3이 두 자리를 차지했으니 남은 한 자리예요. 그 자리에는 456에서 같은 자리에 있던 숫자(첫째 4, 둘째 5, 셋째 6)가 들어가요.",
+  },
+  {
+    guesses: ["123", "456"],
+    answers: [S(2, 0), S(0, 0)],
+    why: "123에 2S라 1·2·3 가운데 둘이 제자리이고 하나는 없어요. 456은 아웃이라 남은 한 자리에는 7·8·9 가운데 하나가 들어가요. 제자리 둘을 고르는 세 가지 × 7·8·9 세 가지예요.",
+  },
+  {
+    guesses: ["123", "456"],
+    answers: [S(1, 2), S(0, 0)],
+    why: "123에 1S 2B라 1·2·3이 모두 있고 하나만 제자리예요. 제자리 숫자를 고르면 나머지 둘은 서로 자리를 맞바꿔요. 456은 아웃이라 다른 숫자는 없어요.",
+  },
+  {
+    guesses: ["123", "456"],
+    answers: [S(1, 1), S(1, 0)],
+    why: "456에 1S라 4·5·6 가운데 하나가 제자리예요. 어느 숫자인지 세 가지예요. 남은 두 자리에는 1·2·3 가운데 둘이 들어가는데, 123의 1S 1B대로 한 자리는 제 숫자(제자리), 다른 자리는 1·2·3 가운데 그 자리 것이 아닌 숫자예요. 어느 자리를 제자리로 둘지 두 가지라서 3 × 2예요.",
+  },
+  {
+    guesses: ["123", "145"],
+    answers: [S(0, 1), S(0, 3)],
+    why: "145에 3B라 1·4·5가 모두 있고 셋 다 물은 자리와 다른 자리예요. 그러면 2·3은 없으니 123의 1B는 1이에요. 1은 첫째, 4는 둘째, 5는 셋째 자리가 아니라서, 셋을 모두 다른 자리로 놓는 방법은 둘이에요.",
+  },
+  {
+    guesses: ["123", "415"],
+    answers: [S(0, 3), S(0, 1)],
+    why: "123에 3B라 1·2·3이 모두 있고 셋 다 물은 자리와 다른 자리예요. 이렇게 놓는 방법은 231과 312 둘이에요. 415에 1B라 1은 둘째 자리가 아니니 312는 빠져요.",
+  },
+  {
+    guesses: ["123", "145"],
+    answers: [S(2, 0), S(2, 0)],
+    why: "1이 첫째 자리에 없다면 둘째·셋째 자리에 123의 2·3과 145의 4·5가 함께 제자리여야 해서 안 돼요. 그래서 1은 첫째 자리예요. 둘째 자리가 2면 셋째는 5, 셋째 자리가 3이면 둘째는 4예요.",
+  },
+  {
+    guesses: ["123", "314"],
+    answers: [S(1, 0), S(1, 0)],
+    why: "1과 3은 두 질문에서 자리가 달라요. 비밀 수에 있었다면 어느 한쪽에서는 볼이 나왔을 텐데 볼이 없으니 1·3은 없어요. 그러면 123의 1S는 둘째 자리 2, 314의 1S는 셋째 자리 4예요. 첫째 자리는 5~9 가운데 하나예요.",
+  },
+  {
+    guesses: ["123", "145"],
+    answers: [S(2, 0), S(1, 1)],
+    why: "1이 없다면 2·3이 둘째·셋째 자리에 있고, 첫째 자리에 4나 5가 와도 145와 자리가 달라 스트라이크가 나오지 않아요. 그래서 1은 첫째 자리예요. 2나 3 가운데 하나가 제자리이고, 빈 자리에는 4나 5가 145와 다른 자리로 들어가요.",
+  },
+  {
+    guesses: ["123", "145"],
+    answers: [S(1, 2), S(1, 0)],
+    why: "123에 1S 2B라 1·2·3이 모두 있으니 4·5는 없어요. 145의 1S는 1이 첫째 자리라는 뜻이에요. 그러면 2와 3은 자리를 맞바꿔요.",
+  },
+];
+
+/** 이 문제의 남은 후보(엔진 `candidatesFor`) */
+export function twoClueCandidates(p: TwoClueProblem): string[] {
+  return candidatesFor(RULES, [
+    { guess: p.guesses[0], ...p.answers[0] },
+    { guess: p.guesses[1], ...p.answers[1] },
+  ]);
+}
+
+/** 개수 보기 넷: 정답과 가까운 수 셋. 정답 자리가 문제마다 달라지게 고른다 */
+export function countOptions(n: number, index: number): number[] {
+  const pool = [n - 2, n - 1, n + 1, n + 2, n * 2, n + 3, n + 4].filter(
+    (v, i, all) => v >= 1 && v !== n && all.indexOf(v) === i,
+  );
+  // 빼는 수 하나를 문제마다 돌려 가며 고른다(보기 넷 가운데 정답 자리가 달라진다)
+  const head = pool.slice(0, 4);
+  const picked = head.filter((_, i) => i !== index % head.length);
+  return [n, ...picked.slice(0, 3)].sort((a, b) => a - b);
+}
+
+function twoClueQuiz(p: TwoClueProblem, index: number): Quiz {
+  const left = twoClueCandidates(p);
+  if (left.length === 0) throw new Error(`${p.guesses}: 남는 후보가 없다`);
+  const counts = countOptions(left.length, index);
+  const [a, b] = p.answers.map(answerLabel) as [string, string];
+  const [g1, g2] = p.guesses;
+  return {
+    kind: "quiz",
+    question: `**${g1}**에 ${a}, **${g2}**에 ${subj(b)} 나왔어요. 남은 후보는 몇 개일까요?`,
+    scene: { secret: left[0] as string, guesses: [...p.guesses] },
+    options: counts.map((c) => `${c}개`),
+    answer: onlyIndex(
+      counts.map((c) => c === left.length),
+      `${g1}·${g2}`,
+    ),
+    explain: `${p.why} 남은 후보는 ${left.join("·")}, **${left.length}개**예요.`,
+  };
+}
+
+export const TWO_CLUE_QUIZZES: readonly Quiz[] =
+  TWO_CLUE_PROBLEMS.map(twoClueQuiz);
+
+export const TWO_CLUE_EXPLAIN: Step = {
+  kind: "explain",
+  title: "답 두 개 겹쳐 읽기",
+  body: [
+    "답 하나만으로는 후보가 많이 남아요. **두 답을 함께** 보면 두 답과 모두 맞는 수만 남아요.",
+    "123과 456처럼 두 질문에 **같은 숫자가 없으면**, 답마다 따로 읽고 남은 자리를 채워요. 두 질문 모두에 없던 7·8·9도 남은 자리에 들어갈 수 있어요.",
+    "123과 145처럼 두 질문에 **같은 숫자가 있으면**, 그 숫자가 있는지와 자리부터 정해요. 같은 숫자는 두 답 모두에 들어가서 한쪽 답이 다른 쪽을 좁혀 줘요.",
+  ],
+};

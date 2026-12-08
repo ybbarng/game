@@ -7,6 +7,12 @@ import {
 } from "@game/baseball-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
+import {
+  NINE_EXPLAIN,
+  NINE_QUIZZES,
+  TWO_CLUE_EXPLAIN,
+  TWO_CLUE_QUIZZES,
+} from "./tutorial-answers";
 
 /** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
 export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
@@ -117,7 +123,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "out",
     title: "아웃으로 숫자 지우기",
-    summary: "아웃이면 물어본 숫자가 하나도 없다. 남은 숫자만 생각한다",
+    summary:
+      "아웃이면 물어본 숫자가 하나도 없다. 답 아홉 가지가 알려 주는 것을 읽는다",
     steps: [
       {
         kind: "explain",
@@ -151,12 +158,14 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         solution: [guess("915")],
         mistake: [guess("195")],
       },
+      NINE_EXPLAIN,
+      ...NINE_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "narrow",
     title: "후보 좁히기",
-    summary: "남은 후보를 세고, 후보 가운데 하나를 물어 좁힌다",
+    summary: "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다",
     steps: [
       {
         kind: "explain",
@@ -188,6 +197,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         solution: [guess("386")],
         mistake: [guess("863"), guess("125")],
       },
+      TWO_CLUE_EXPLAIN,
+      ...TWO_CLUE_QUIZZES,
     ],
   },
   {
