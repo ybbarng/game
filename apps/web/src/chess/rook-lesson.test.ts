@@ -110,6 +110,8 @@ describe("필리도르 단원 그림", () => {
         Math.abs((squareAt(n) >> 3) - (s.bk >> 3)),
       );
     expect(dist("b3")).toBeGreaterThan(dist("c3"));
+    // 「킹 올리기」를 건너뛰는 까닭: 킹이 올라갈 e2를 흑 룩(h2)이 노린다
+    expect(byRook(squareAt("e2"))).toBe(true);
   });
 
   it("「먼 끝으로」: 흑 폰이 셋째 줄에 있고, 룩(b3)이 한 번에 갈 수 있는 8번째 가로줄 칸은 b8 하나다", () => {
@@ -120,13 +122,30 @@ describe("필리도르 단원 그림", () => {
         .filter((m) => m.from === s.wr && rankFor("w", m.to) === 8)
         .map((m) => squareName(m.to)),
     ).toEqual(["b8"]);
+    // 룩이 e3 폰을 잡을 수는 있지만 흑 킹(f4)이 되잡는다
+    expect(
+      rookMoves(s).some((m) => m.from === s.wr && m.to === squareAt("e3")),
+    ).toBe(true);
+    expect(attackedBy({ ...s, p: -1, br: -1 }, squareAt("e3"), "b")).toBe(true);
   });
 
-  it("「뒤에서 체크」: f8로 옮기면 f줄을 따라 흑 킹(f3)을 체크한다", () => {
+  it("「뒤에서 체크」: f8로 옮기면 f 세로줄을 따라 흑 킹(f3)을 체크하고, 흑 킹이 e4·g4로 비키면 방법이 그 세로줄로 옮겨 다시 체크한다", () => {
     const { s } = pageOf("그림으로 보기: 뒤에서 체크");
     expect(squareName(s.bk)).toBe("f3");
     const a = playRook(s, { from: squareAt("b8"), to: squareAt("f8") });
     expect(inCheckSide(a, "b")).toBe(true);
+    // 흑 킹이 갈 수 있는 칸(글이 말한 e4·g4와 옆·아래 g3·g2)
+    expect(
+      rookMoves(a)
+        .filter((m) => m.from === a.bk)
+        .map((m) => squareName(m.to))
+        .sort(),
+    ).toEqual(["e4", "g2", "g3", "g4"]);
+    for (const to of ["e4", "g4"]) {
+      const g = philidorMove(playRook(a, { from: a.bk, to: squareAt(to) }));
+      expect(g?.rule).toBe("check");
+      expect(squareName(g?.to ?? 0)[0]).toBe(to[0]);
+    }
   });
 
   it("「룩 바꾸기」: d3은 흑 폰이 지키고, 흑이 어떻게 되잡아도 흑이 이길 수 없는 판이다", () => {
