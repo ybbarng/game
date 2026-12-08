@@ -202,7 +202,7 @@ const CROSS_DOWN: BeginnerCaseSheet = {
   stage: { path: "cross-down", id: "cross" },
   set: "f2l",
   mask: "cross",
-  title: "흰-초록 엣지 블럭의 여섯 모양(흰 면 아래, 초록 면 앞)",
+  title: "흰-초록 엣지 블럭이 있을 수 있는 모양(흰 면 아래, 초록 면 앞)",
   cases: [
     {
       id: "done",
@@ -214,7 +214,7 @@ const CROSS_DOWN: BeginnerCaseSheet = {
       id: "top",
       alg: flip(LAST_TOP),
       caption: "위 층, 흰색이 위",
-      action: "U로 앞면 위에 옮기고 F2로 내려요.",
+      action: "윗면을 돌려(U·U'·U2) 앞면 위에 옮기고 F2로 내려요.",
     },
     {
       id: "top-side",
@@ -234,13 +234,14 @@ const CROSS_DOWN: BeginnerCaseSheet = {
       alg: flip(LAST_MIDDLE_FLIPPED),
       caption: "가운데 층, 초록이 다른 옆면",
       action:
-        "D로 빈 제자리를 그 블럭 밑에 두고, 초록이 붙은 옆면을 돌려 내린 뒤 D를 되돌려요.",
+        "아랫면을 돌려(D·D'·D2) 빈 제자리를 초록이 붙은 옆면 아래에 두고, 그 옆면을 돌려 내린 뒤 아랫면을 되돌려요.",
     },
     {
       id: "down-side",
       alg: flip(LAST_DOWN_SIDE),
       caption: "아래 층, 흰색이 옆",
-      action: "그 면을 한 번 돌려 가운데 층에 올린 뒤 가운데 층처럼 해요.",
+      action:
+        "흰색이 붙은 옆면을 한 번 돌려 가운데 층에 올린 뒤, 「가운데 층, 초록이 다른 옆면」처럼 해요.",
     },
     {
       id: "down",
