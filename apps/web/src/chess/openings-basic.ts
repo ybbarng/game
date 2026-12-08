@@ -205,7 +205,7 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
     id: "line-pirc",
     name: "피르츠 디펜스",
     summary:
-      "가운데를 백에게 내주고 비숍을 g7에 세운 뒤 나중에 반격해요. g7 비숍은 a1–h8이나 h1–a8처럼 판 구석에서 구석까지 가로지르는 긴 대각선에 서요.",
+      "가운데를 백에게 내주고 비숍을 g7에 세운 뒤 나중에 반격해요. a1–h8과 h1–a8처럼 판 구석에서 구석까지 가로지르는 두 대각선을 긴 대각선이라고 해요. g7 비숍은 a1–h8 긴 대각선에 서요.",
     learner: 1,
     source: wiki("Pirc_Defence"),
     moves: withBranches(
