@@ -12,7 +12,12 @@ import {
 } from "@game/yut-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
-
+import {
+  DISTANCE_EXPLAIN,
+  DISTANCE_QUIZZES,
+  ODDS_EXPLAIN,
+  ODDS_QUIZZES,
+} from "./tutorial-odds";
 import {
   BONUS_ORDER_QUIZZES,
   HOME_ORDER_QUIZZES,
@@ -423,7 +428,8 @@ export const YUT_LESSONS: readonly YutLesson[] = [
   {
     id: "fair",
     title: "공정한 던지기",
-    summary: "윷을 직접 던져 보고, 아무도 결과를 고를 수 없는 까닭을 안다",
+    summary:
+      "윷을 직접 던져 보고, 아무도 결과를 고를 수 없는 까닭과 결과마다 얼마나 자주 나오는지 안다",
     steps: [
       {
         kind: "explain",
@@ -511,13 +517,17 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         explain:
           "20초가 지나면 그 던지기는 **낙처럼 없던 일**이 돼요. 결과를 더 좋게 바꿀 수는 없어요.",
       },
+      ODDS_EXPLAIN.step,
+      ...ODDS_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "real",
     title: "실전",
-    summary: "컴퓨터와 처음부터 한 판",
+    summary: "남은 평균 던지기로 말을 재 보고, 컴퓨터와 처음부터 한 판",
     steps: [
+      DISTANCE_EXPLAIN.step,
+      ...DISTANCE_QUIZZES.map((q) => q.quiz),
       {
         kind: "explain",
         title: "이기는 요령",
