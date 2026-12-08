@@ -85,6 +85,13 @@ test(
       "벌집 성단 소속으로 예측",
       { timeout: 60_000 },
     );
+    // 켜고 끄는 공용 스위치(docs/standing-rules.md 3절)
+    await expect(
+      page.getByRole("switch", {
+        name: "벌집 성단 소속으로 예측",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: "자동", exact: true }).click();
     await page
       .getByRole("button", { name: "예측서 내기", exact: true })

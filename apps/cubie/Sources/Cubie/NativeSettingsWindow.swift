@@ -62,14 +62,14 @@ final class SettingsPageView: FlippedView {
   private var showChips: [Chip] = []
   private let hiddenLabel = NUI.label(SettingsSheet.hidden, size: 14, mono: false)
   private var hiddenChips: [Chip] = []
-  private let stickerless = NSButton(checkboxWithTitle: SettingsSheet.stickerless, target: nil, action: nil)
-  private let sound = NSButton(checkboxWithTitle: SettingsSheet.sound, target: nil, action: nil)
-  private let keyColors = NSButton(checkboxWithTitle: SettingsSheet.keyColors, target: nil, action: nil)
-  /// 체크 칸(사이트 차례)
-  private var checks: [NSButton] { [stickerless, sound, keyColors] }
+  private let stickerless = SwitchRow(SettingsSheet.stickerless)
+  private let sound = SwitchRow(SettingsSheet.sound)
+  private let keyColors = SwitchRow(SettingsSheet.keyColors)
+  /// 켜고 끄는 설정(사이트 차례, 사이트처럼 스위치)
+  private var checks: [SwitchRow] { [stickerless, sound, keyColors] }
   /// 「로그인할 때 열기」: 켜졌는지는 저장소가 아니라 시스템 로그인 항목 상태(`LoginItem`)
   private let loginItem: LoginItemService?
-  private let loginCheck = NSButton(checkboxWithTitle: LoginItem.label, target: nil, action: nil)
+  private let loginCheck = SwitchRow(LoginItem.label)
   private let all = Chip(SettingsSheet.allSettings, look: Chip.Look(fill: NUI.white(0.1), size: 14, padX: 12, padY: 4))
 
   private var settingsText: String? { store.string(CubeSettings.key) }
@@ -128,14 +128,12 @@ final class SettingsPageView: FlippedView {
       }
       hiddenChips.append(c)
     }
-    for b in checks {
-      b.target = self
-      b.action = #selector(toggled(_:))
-      b.font = NUI.font(14, mono: false)
+    for (b, key) in [(stickerless, "stickerless"), (sound, "sound"), (keyColors, "keyColors")] {
+      b.onChange = { [weak self] on in
+        self?.write(settings: SettingsSheet.updated(self?.settingsText) { $0[key] = on })
+      }
     }
-    loginCheck.target = self
-    loginCheck.action = #selector(loginToggled)
-    loginCheck.font = NUI.font(14, mono: false)
+    loginCheck.onChange = { [weak self] _ in self?.loginToggled() }
     loginCheck.isHidden = loginItem == nil
     all.action = { [weak self] in self?.openWeb?() }
     var views: [NSView] = [
@@ -191,10 +189,10 @@ final class SettingsPageView: FlippedView {
       showChips[i].look = Self.chipLook(s.scrambleShow.rawValue == id)
       showChips[i].pressed = s.scrambleShow.rawValue == id
     }
-    stickerless.state = s.stickerless ? .on : .off
-    sound.state = s.sound ? .on : .off
-    keyColors.state = s.keyColors ? .on : .off
-    if let loginItem { loginCheck.state = LoginItem.isOn(loginItem.status) ? .on : .off }
+    stickerless.on = s.stickerless
+    sound.on = s.sound
+    keyColors.on = s.keyColors
+    if let loginItem { loginCheck.on = LoginItem.isOn(loginItem.status) }
     for (i, (id, _)) in SettingsSheet.hiddenChoices.enumerated() {
       let on = (id == "gray") == s.hiddenGray
       hiddenChips[i].look = Self.chipLook(on)
@@ -253,16 +251,10 @@ final class SettingsPageView: FlippedView {
     write(settings: SettingsSheet.updated(settingsText) { $0["moveMs"] = Int(v) })
   }
 
-  @objc private func toggled(_ b: NSButton) {
-    let key = b === stickerless ? "stickerless" : b === sound ? "sound" : "keyColors"
-    write(settings: SettingsSheet.updated(settingsText) { $0[key] = b.state == .on })
-  }
-
   /// 등록·해제한 뒤 시스템 상태를 다시 읽어 보인다(실패하면 원래대로)
-  @objc private func loginToggled() {
+  private func loginToggled() {
     guard let loginItem else { return }
-    let on = LoginItem.set(loginCheck.state == .on, service: loginItem)
-    loginCheck.state = on ? .on : .off
+    loginCheck.on = LoginItem.set(loginCheck.on, service: loginItem)
   }
 
   /// 칩 한 줄을 왼쪽부터 놓는다(gap 8). 끝 x를 돌려준다
@@ -342,13 +334,10 @@ final class SettingsPageView: FlippedView {
     hiddenLabel.frame = NSRect(x: x0, y: y + 4, width: NUI.width(hiddenLabel), height: 20)
     row(hiddenChips, x: hiddenLabel.frame.maxX + 8, y: y)
     y += 28 + 12
-    for b in checks {
-      b.frame = NSRect(x: x0, y: y, width: w, height: 20)
-      y += 20 + 12
-    }
-    if !loginCheck.isHidden {
-      loginCheck.frame = NSRect(x: x0, y: y, width: w, height: 20)
-      y += 20 + 12
+    // 사이트처럼 줄은 이름과 스위치 폭만큼(스위치가 이름 바로 오른쪽)
+    for b in checks + [loginCheck] where !b.isHidden {
+      b.frame = NSRect(x: x0, y: y, width: min(b.fitWidth, w), height: 22)
+      y += 22 + 10
     }
     y += 12
     let af = all.fit

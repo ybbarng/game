@@ -59,7 +59,7 @@ async function startParty(
   await page.locator('[data-cube-vs-party="hp"]').click();
   // 체력바는 시간 순위 「평균 대비」와 함께 쓰지 않는다
   await expect(page.locator("[data-cube-vs-score]")).toBeHidden();
-  await page.getByLabel("15초 살펴보기").uncheck();
+  await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
   await page.locator("[data-cube-vs-start]").click();
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",
