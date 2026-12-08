@@ -33,6 +33,8 @@ import {
 } from "@game/cube-engine";
 import { nextInt, type RngState } from "@game/mighty-engine";
 import type { PuzzleState } from "@game/puzzle-core";
+import { caseSetupMoves } from "../practice/turn-back";
+import { setHold } from "./alg-hold";
 import type { AlgSetInfo } from "./alg-sets";
 import { EDGES_5X5 } from "./algs-big";
 // 단원 글(lessons-333)의 CORNER_TWIST와 같은 값. 채점기가 단원 글에 기대지 않게 원본에서 바로 가져온다
@@ -1100,8 +1102,11 @@ export function goalForCase(set: AlgSetInfo, c: AlgCase): GoalName {
   }
 }
 
-/** 흰 면을 아래로 쥐고 무작위 윗면 돌리기를 붙이는 묶음(3×3 마지막 층·F2L, 2×2 오르테가) */
-function heldSet(set: AlgSetInfo): boolean {
+/** 흰 면을 아래로(z2) 쥐는 묶음(공식 모음 그림과 같은 `setHold`) */
+const heldSet = (set: AlgSetInfo): boolean => setHold(set.set) === "z2";
+
+/** 상황 앞뒤에 무작위 윗면 돌리기를 붙이는 묶음(3×3 마지막 층·F2L, 2×2 오르테가 OLL) */
+function aufSet(set: AlgSetInfo): boolean {
   return [
     "oll",
     "pll",
@@ -1109,7 +1114,6 @@ function heldSet(set: AlgSetInfo): boolean {
     "2look-oll",
     "2look-pll",
     "ortega-oll",
-    "ortega-pbl",
     "coll",
     "zbll",
     "1lll",
@@ -1182,15 +1186,13 @@ export function makeTrainCase(
         ? held(n, solvedCube(n), "z2")
         : solvedCube(n);
   const alg = c.algs[0] as string;
-  const auf = heldSet(set) && set.set !== "ortega-pbl";
+  const auf = aufSet(set);
   const after = auf ? nextInt(rng, 4) : 0;
   const before = auf ? nextInt(rng, 4) : 0;
-  const caseMoves = c.setup
-    ? parseMoves(n, c.setup)
-    : invertMoves(parseMoves(n, alg));
+  // 상황 만들기 수와 큐브 돌리기 상쇄는 공식 모음 그림·공식 연습과 같다(docs/47 16-85)
   const setup = [
     ...parseMoves(n, uTurn(before)),
-    ...caseMoves,
+    ...caseSetupMoves(n, c),
     ...parseMoves(n, uTurn(after)),
   ];
   const state = applyMoves(n, base, setup);

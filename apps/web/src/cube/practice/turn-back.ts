@@ -5,6 +5,7 @@ import {
   type CubeMove,
   cubeTopology,
   faceColors,
+  invertMoves,
   isRotation,
   parseMoves,
   solvedCube,
@@ -61,4 +62,23 @@ export function turnedBackSetup(
 ): CubeMove[] {
   const back = setupTurnBack(n, setup);
   return [...(back ? parseMoves(n, back) : []), ...setup];
+}
+
+/** 이 공식으로 풀리는 상황을 만드는 수(공식의 거꾸로) + 상쇄. 표 그림처럼 상황 자료 없이 공식만 있을 때 */
+export function solvedBySetup(n: number, alg: string): CubeMove[] {
+  return turnedBackSetup(n, alg.trim() ? invertMoves(parseMoves(n, alg)) : []);
+}
+
+/**
+ * 상황 자료의 상황 만들기 수 + 상쇄. 자료의 setup이 있으면 그것, 없으면 대표 공식(첫 공식)의 거꾸로다. 상황 시작 모양을
+ * 만드는 곳(공식 모음 그림 `algs/check.ts` `caseStart`, 훈련 `learn/judge.ts` `makeTrainCase`, 공식 연습
+ * `practice/problem.ts` `caseStart`·`drill.ts` `caseSetup`)이 모두 이것을 쓴다
+ */
+export function caseSetupMoves(
+  n: number,
+  c: { readonly setup?: string | undefined; readonly algs: readonly string[] },
+): CubeMove[] {
+  return c.setup
+    ? turnedBackSetup(n, c.setup.trim() ? parseMoves(n, c.setup) : [])
+    : solvedBySetup(n, c.algs[0] as string);
 }

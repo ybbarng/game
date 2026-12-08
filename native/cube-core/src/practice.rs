@@ -498,7 +498,7 @@ fn centers_kept(n: usize, s: &State) -> bool {
 /// 드러난 큐브 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 상황(루·코너
 /// 먼저)은 블럭 기준으로 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를
 /// 떠난다). 상황 만들기 수 전체가 가운데 칸을 옮기지 않으면 상쇄하지 않는다: 넓게 돌리기와 큐브 돌리기가 서로 갚는
-/// 공식(4×4 OLL 패리티 「Rw U2 x Rw …」)은 드러난 x만 거꾸로 하면 오히려 가운데 칸이 돌아간다
+/// 공식(1LLL 「… r' U L U' x …」, 4×4 OLL 패리티 「Rw U2 x Rw …」)은 드러난 x만 거꾸로 하면 오히려 가운데 칸이 돌아간다
 pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
     let rots: Vec<CubeMove> = setup.iter().copied().filter(|m| m.is_rotation(n)).collect();
     if rots.is_empty() {
@@ -518,17 +518,24 @@ pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
         .expect("큐브 돌리기를 상쇄할 방향")
 }
 
-/// 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기. 상황 만들기 안의 큐브 돌리기는 상쇄해 쥔
-/// 방향 그대로 놓는다([`setup_turn_back`], docs/47 16-85)
-pub fn case_start(stage: &PracticeStage, c: &DrillCase, turn: &str) -> State {
-    let n = stage.n;
-    let mut moves = parse_n(n, stage.hold);
+/// 상황 자료의 상황 만들기 수 + 상쇄(사이트 `caseSetupMoves`). 자료의 setup이 있으면 그것, 없으면 대표 공식(첫 공식)의
+/// 거꾸로다(대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다, docs/47 16-84). 공식 연습 `case_start`와 상황 반복 연습
+/// `drill_start_with`가 함께 쓴다
+pub fn case_setup_moves(n: usize, c: &DrillCase) -> Vec<CubeMove> {
     let setup = match c.setup {
         Some(s) => parse_n(n, s),
         None => invert_moves(&parse_n(n, c.algs[0])),
     };
-    moves.extend(parse_n(n, &setup_turn_back(n, &setup)));
+    let mut moves = parse_n(n, &setup_turn_back(n, &setup));
     moves.extend(setup);
+    moves
+}
+
+/// 쥐기 + 상황 만들기([`case_setup_moves`]) + 윗면 돌리기
+pub fn case_start(stage: &PracticeStage, c: &DrillCase, turn: &str) -> State {
+    let n = stage.n;
+    let mut moves = parse_n(n, stage.hold);
+    moves.extend(case_setup_moves(n, c));
     moves.extend(parse_n(n, turn));
     apply_moves(n, &solved_cube(n), &moves)
 }
@@ -554,8 +561,10 @@ pub fn align_prefix(n: usize, c: &DrillCase, start: &State, alg: &str) -> Option
     })
 }
 
+/// 맞춤과 공식을 잇는다(사이트 `joinAlg`). 이음매의 같은 면 수는 합친다(맞춤 U′ + 공식 첫 수 U → 없앰,
+/// [`crate::drill::join_aligned`])
 fn join_alg(pre: &str, alg: &str) -> String {
-    format!("{pre} {alg}").trim().to_string()
+    crate::drill::join_aligned(pre, alg).join(" ")
 }
 
 pub fn problem_for(

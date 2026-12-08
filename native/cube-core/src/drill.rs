@@ -19,9 +19,9 @@
 use crate::judge::goal_met;
 use crate::judge::{drill_goal_met, Goal};
 use crate::mask::{mask_at_slots, mask_for, Visibility};
-use crate::notation::{invert_moves, parse_moves, CubeMove};
+use crate::notation::{parse_moves, CubeMove};
 use crate::practice::{
-    alg_tokens, count_moves, setup_turn_back, stage_by_id, DrillCase, PracticeStage,
+    alg_tokens, case_setup_moves, count_moves, stage_by_id, DrillCase, PracticeStage,
 };
 use crate::rng::Rng;
 use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
@@ -124,30 +124,15 @@ fn parse(n: usize, alg: &str) -> Vec<CubeMove> {
     parse_moves(n, alg).expect("연습 공식")
 }
 
-/// 상황 만들기 수(사이트 `caseSetup`): 자료의 setup이 있으면 그것(경우 표 그림을 만드는 수), 없으면 대표 공식의 거꾸로(공식
-/// 모음 그림과 같은 모양)다. 대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다(docs/47 16-84)
-pub fn case_setup(stage: &PracticeStage, c: &DrillCase) -> Vec<CubeMove> {
-    let n = stage.n;
-    match c.setup {
-        Some(s) => parse(n, s),
-        None => invert_moves(&parse(n, c.algs[0])),
-    }
-}
-
-// 상황 만들기 수 안의 큐브 돌리기 상쇄는 [`crate::practice::setup_turn_back`](공식 연습 `case_start`와 함께 쓴다, docs/47
-// 16-84·16-85). 드러난 큐브 돌리기만 상쇄하므로, 가운데 줄·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 11상황
-// (루 5, 코너 먼저 「엣지」 6)은 가운데 칸이 쥔 방향과 다르다(시험이 목록으로 고정한다)
-
-/// 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서). 시험·확인용으로 드러낸다
+/// 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서). 상황 만들기 수와 큐브 돌리기 상쇄는
+/// [`case_setup_moves`](docs/47 16-84·16-85). 시험·확인용으로 드러낸다
 pub fn drill_start_with(stage: &PracticeStage, c: &DrillCase, fill: &[&str], turn: &str) -> State {
     let n = stage.n;
-    let setup = case_setup(stage, c);
     let mut moves = parse(n, stage.hold);
     for f in fill {
         moves.extend(parse(n, f));
     }
-    moves.extend(parse(n, &setup_turn_back(n, &setup)));
-    moves.extend(setup);
+    moves.extend(case_setup_moves(n, c));
     moves.extend(parse(n, turn));
     apply_moves(n, &solved_cube(n), &moves)
 }

@@ -8,7 +8,6 @@ import {
   applyMoves as engineApply,
   FACE_NAMES,
   faceColors,
-  invertMoves,
   isSolved,
   moveTable,
   NotationError,
@@ -24,31 +23,14 @@ import {
   type PuzzleState,
 } from "@game/puzzle-core";
 
+import { setHold } from "../learn/alg-hold";
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
 import { centersSolved, goalMet, unpairedEdgeLines } from "../learn/judge";
-import type { AlgCase, AlgSet, GoalName } from "../learn/types";
-import { turnedBackSetup } from "../practice/turn-back";
+import type { AlgCase, GoalName } from "../learn/types";
+import { caseSetupMoves } from "../practice/turn-back";
 import { moveCounts, tidyAlg } from "./transform";
 
 const WHITE = U;
-
-/**
- * 흰 면을 아래로 쥐고 연습하는 묶음(훈련과 같다). 4×4 패리티는 그 상황을 가르치는 강(「3×3처럼 풀기와 패리티」·야우
- * 「3×3처럼 끝내기」)이 흰 면을 아래로 쥐고(z2) 마지막 층에서 보이므로 같이 쥔다(docs/47 16-85)
- */
-const HELD: ReadonlySet<AlgSet> = new Set([
-  "parity-4x4",
-  "oll",
-  "pll",
-  "f2l",
-  "2look-oll",
-  "2look-pll",
-  "ortega-oll",
-  "ortega-pbl",
-  "coll",
-  "zbll",
-  "1lll",
-]);
 
 const AUF = ["", "U", "U2", "U'"] as const;
 
@@ -63,14 +45,14 @@ const apply = (n: number, s: PuzzleState, text: string) =>
 
 const startCache = new Map<string, PuzzleState>();
 
-/** 상황을 쥐는 돌리기("z2": 흰 면 아래로, "": 흰 면 위로) */
+/** 상황을 쥐는 돌리기("z2": 흰 면 아래로, "": 흰 면 위로, `setHold`) */
 export function caseHold(c: AlgCase): "z2" | "" {
-  return HELD.has(c.set) ? "z2" : "";
+  return setHold(c.set);
 }
 
 /**
- * 상황의 시작 큐브(훈련 「가리기」와 같은 쥔 방향). 상황 만들기 안의 큐브 돌리기는 상쇄해 쥔 방향 그대로 놓는다
- * (`turn-back.ts`, docs/47 16-85)
+ * 상황의 시작 큐브(훈련 `makeTrainCase` 「가리기」와 같은 쥔 방향·같은 상황 만들기, 윗면 돌리기만 없다). 상황 만들기 안의
+ * 큐브 돌리기는 상쇄해 쥔 방향 그대로 놓는다(`caseSetupMoves`, docs/47 16-85)
  */
 export function caseStart(c: AlgCase): PuzzleState {
   const hit = startCache.get(c.id);
@@ -78,10 +60,7 @@ export function caseStart(c: AlgCase): PuzzleState {
   const n = setOf(c).size;
   const hold = caseHold(c);
   const base = hold ? apply(n, solvedCube(n), hold) : solvedCube(n);
-  const setup = c.setup
-    ? parseMoves(n, c.setup)
-    : invertMoves(parseMoves(n, c.algs[0] as string));
-  const s = engineApply(n, base, turnedBackSetup(n, setup));
+  const s = engineApply(n, base, caseSetupMoves(n, c));
   startCache.set(c.id, s);
   return s;
 }
