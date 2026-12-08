@@ -258,6 +258,30 @@ describe("끝내기 읽기", () => {
     expect(solveEndgame(atari.board, [p("E8")], 1).best).toContain(p("F9"));
   });
 
+  it("읽기 도구의 후보 수는 정한 자리 차례, 그다음 단수 무리를 잇거나 따내는 자리, 끝에 쉬기다", () => {
+    // 빈 점 E5와 선수 곳 E8이 남은 판에서 흑이 E8에 두어 백 E9가 단수다. E5가 비어 있어
+    // 오른쪽 빈 자리가 흑 D5와도 닿으니, 활로 F9는 누구 집도 아니다. E8은 이미 돌이 있어 빠진다
+    const two = board(
+      rows.map((r) => `D${r}`),
+      [...rows.filter((r) => r !== 8 && r !== 5).map((r) => `E${r}`), "F8"],
+    );
+    const area = [p("E5"), p("E8")];
+    const atari = tryPlace(two, p("E8"), 1);
+    if (!atari.ok) throw new Error("둘 수 없다");
+    const reader = endgameReader(atari.board, area);
+    // 흑은 F9에 두어 따낼 수 있어 정한 자리 뒤에 붙는다
+    expect(reader.choose(atari.board, 1).choices.map((c) => c.at)).toEqual([
+      p("E5"),
+      p("F9"),
+      null,
+    ]);
+    // 백이 F9에 잇는 수는 자기 집이 아니라 붙지 않는다
+    expect(reader.choose(atari.board, 2).choices.map((c) => c.at)).toEqual([
+      p("E5"),
+      null,
+    ]);
+  });
+
   it("읽기 도구: 첫 수마다의 결과와 가장 좋은 수가 solveEndgame과 같고, 수순은 차례마다 solveEndgame의 첫 가장 좋은 수를 둔다", () => {
     // 빈 점 하나(E5, 2점)와 선수 곳(E8: 흑이 두면 백 E9가 단수, 백은 F9에 이어 받는다)이 함께 남은 판
     const two = board(

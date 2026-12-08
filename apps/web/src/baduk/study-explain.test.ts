@@ -1,16 +1,28 @@
 // 바둑 문제 해설(study-explain.ts): 묶음 첫 문제는 개념을 풀어 쓰고, 뒤 문제는 같은 문장을 되풀이하지 않고 그 판의 사실을 짚는다.
 // 처음 보는 독자 검토의 「해설이 문제마다 거의 같은 세 문장」 지적(2026-11-17)을 다시 받지 않게 본다.
 import { describe, expect, it } from "vitest";
-import { BADUK_PUZZLE_SETS } from "./puzzles";
+import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { isFirstInSet } from "./study-explain";
 import { solvedLines } from "./study-solved";
 
 /** 판 위 자리 이름(「F6」) */
 const POINT = /[A-HJ][1-9]/;
 
+// 해설은 처음 묻는 시험 안에서 만들어 기억한다(모듈 맨 위에서 만들면 시험 시간에 잡히지 않는다, 고정 규칙 4절)
+const made = new Map<string, string[]>();
+const linesFor = (p: BadukPuzzle) => {
+  const known = made.get(p.id);
+  if (known) return known;
+  const lines = solvedLines(p);
+  made.set(p.id, lines);
+  return lines;
+};
 const explained = BADUK_PUZZLE_SETS.map(
   (set) =>
-    [set.id, set.puzzles.map((p) => ({ p, lines: solvedLines(p) }))] as const,
+    [
+      set.id,
+      () => set.puzzles.map((p) => ({ p, lines: linesFor(p) })),
+    ] as const,
 );
 
 describe("바둑 해설 되풀이 줄이기", () => {
@@ -26,7 +38,7 @@ describe("바둑 해설 되풀이 줄이기", () => {
     (_id, items) => {
       const owner = new Map<string, string>();
       const repeated: string[] = [];
-      for (const { p, lines } of items)
+      for (const { p, lines } of items())
         for (const line of new Set(lines)) {
           const first = owner.get(line);
           if (first && first !== p.id)
@@ -40,7 +52,7 @@ describe("바둑 해설 되풀이 줄이기", () => {
   it.each(explained)(
     "%s: 뒤 문제의 해설 문장은 모두 그 판의 자리를 짚는다(개념만 말하는 문장이 없다)",
     (_id, items) => {
-      const general = items
+      const general = items()
         .slice(1)
         .flatMap(({ p, lines }) =>
           lines.filter((l) => !POINT.test(l)).map((l) => `${p.id}: ${l}`),
@@ -51,9 +63,12 @@ describe("바둑 해설 되풀이 줄이기", () => {
 });
 
 describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => {
-  const linesOf = (id: string) =>
-    explained.flatMap(([, items]) => items).find((x) => x.p.id === id)?.lines ??
-    [];
+  const linesOf = (id: string) => {
+    const p = BADUK_PUZZLE_SETS.flatMap((set) => set.puzzles).find(
+      (x) => x.id === id,
+    );
+    return p ? linesFor(p) : [];
+  };
 
   it("축이 막히면 장문: 축머리마다 깨는 쪽, 장문 자리가 백 돌·뻗을 두 자리와 어떻게 닿는지, 백이 뻗으면 흑이 막는 자리", () => {
     expect(linesOf("blocked-net-2")).toEqual([
