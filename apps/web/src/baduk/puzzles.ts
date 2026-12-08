@@ -1651,10 +1651,11 @@ const LIVE: readonly RawLife[] = [
     solution: "E9",
   },
   {
-    black: ["D9", "C8", "D8", "B7", "C7", "A6", "B6"],
-    white: ["A9", "B9", "E9", "E8", "D7", "C6", "A5", "B5"],
-    target: "C8",
-    area: ["A9", "B9", "A8", "A7", "B8", "C9"],
+    // 2026-12-08 바꿈: 예전 판은 오답 B8이 패로 끝나 「다른 수는 잡힌다」가 패를 흑이 이기면 맞지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    black: ["B9", "C9", "C8", "D8", "B7", "C7"],
+    white: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    target: "B9",
+    area: ["A9", "A8", "B8"],
     solution: "A8",
   },
   {
@@ -1696,11 +1697,12 @@ const KILL: readonly RawLife[] = [
     solution: "A9",
   },
   {
-    black: ["B9", "E9", "E8", "E7", "A6", "B6", "C6", "D6"],
-    white: ["D9", "B8", "D8", "A7", "B7", "C7", "D7"],
-    target: "B8",
-    area: ["A9", "B9", "C9", "C8", "A8"],
-    solution: "C9",
+    // 2026-12-08 바꿈: 예전 판은 정답 C9 뒤 읽기에 패가 끼어, 패를 백이 이기면 잡히지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    black: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    white: ["B9", "C9", "C8", "D8", "B7", "C7"],
+    target: "B9",
+    area: ["A9", "A8", "B8"],
+    solution: "A8",
   },
   {
     black: ["C9", "E9", "E8", "A7", "D7", "C6", "A5", "B5"],
