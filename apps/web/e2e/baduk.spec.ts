@@ -16,6 +16,7 @@ import {
   spotMoveOf,
   spotsOf,
   targetOf,
+  targetsOf,
 } from "../src/baduk/study";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
@@ -467,7 +468,7 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
   await expect(
     page.getByRole("heading", { level: 1, name: "중반: 싸움" }),
   ).toBeVisible();
-  const race = page.getByRole("region", { name: "수상전" });
+  const race = page.getByRole("region", { name: "수상전", exact: true });
   await race.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText("수상전이에요. △ 백 무리를 먼저 따내세요.");
@@ -487,6 +488,58 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
     "data-unit-state",
     "open",
   );
+});
+
+/** 양단수 문제에서 백이 화면과 같이 한쪽을 살린 뒤 흑이 따낼 자리(남은 쪽의 하나뿐인 활로) */
+function doubleAtariFinish(id: string): string {
+  const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (q) => q.id === id,
+  ) as BadukPuzzle;
+  const mine = playStep(puzzleState(p), 0, {
+    type: "place",
+    at: pointAt(p.solution, SIZE),
+  });
+  if (!mine.ok) throw new Error(mine.error);
+  const theirs = playStep(mine.state, 1, defenseFor(p, mine.state, 0));
+  if (!theirs.ok) throw new Error(theirs.error);
+  const after = theirs.state.board;
+  for (const t of targetsOf(p)) {
+    const libs = after[t] === 2 ? groupOf(after, t).liberties : [];
+    if (libs.length === 1) return pointName(libs[0] as number, SIZE);
+  }
+  throw new Error("단수인 무리가 없다");
+}
+
+test("바둑 수 배우기 양단수(수읽기와 맥): 한쪽만 단수를 치면 틀리고, 두 백 무리 사이에 두면 백이 한쪽을 살린 뒤 남은 쪽을 따낸다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "tactics");
+  const set = page.getByRole("region", { name: "양단수" });
+  await expect(set.getByText(/양단수라고 해요/)).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("양단수로 △ 백 돌 가운데 하나를 따내세요.");
+  // △ 표시가 두 무리 모두에
+  await expect(board(page).locator("text", { hasText: "△" })).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("baduk-double-atari.png") });
+  // E4 한쪽만 단수(F4)
+  await placeAt(page, "F4", touch);
+  await expect(status).toHaveText("그 수로는 못 따내요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await placeAt(page, "E3", touch);
+  await expect(status).toHaveText("백이 한쪽을 살렸어요. 남은 쪽을 따내세요.");
+  await placeAt(page, doubleAtariFinish("double-atari-1"), touch);
+  await expect(status).toHaveText("따냈어요!");
+  await expect(page.getByText(/둘 다 단수가 돼요/)).toBeVisible();
+  await expect(page.getByText(/남은 쪽 .* 따냈어요/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-double-atari-solved.png"),
+    fullPage: true,
+  });
 });
 
 /** 수 배우기 단원 목록에서 단원 하나를 연다(docs/25 7절 단원 짜임) */
