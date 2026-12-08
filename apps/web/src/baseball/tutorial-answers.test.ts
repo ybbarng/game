@@ -38,7 +38,7 @@ const matching = (clues: [string, string][]) =>
 
 const plain = (text: string) => text.replaceAll("**", "");
 
-/** 1절 첫 질문 표(문서와 묶는다) */
+/** 1절 첫 질문 표(문서 값을 옮겨 둔 것) */
 const FIRST_GUESS_TABLE: Record<string, number> = {
   아웃: 120,
   "1B": 180,
@@ -195,9 +195,12 @@ describe("답 두 개 겹쳐 읽기", () => {
     expect(shapes).toEqual(new Set(["같은 자리", "다른 자리"]));
   });
 
-  it("정답 보기 자리가 한곳에 몰리지 않는다", () => {
-    const at = new Set(cases.map((c) => c.quiz.answer));
-    expect(at.size).toBeGreaterThanOrEqual(3);
+  it("정답 보기는 네 자리(가장 작은 수 ~ 가장 큰 수)에 각각 한 번 넘게 온다", () => {
+    const at = new Map<number, number>();
+    for (const c of cases)
+      at.set(c.quiz.answer, (at.get(c.quiz.answer) ?? 0) + 1);
+    for (const place of [0, 1, 2, 3])
+      expect(at.get(place) ?? 0, `${place}번째 자리`).toBeGreaterThanOrEqual(1);
   });
 
   it("설명은 두 질문이 숫자를 나눌 때와 함께 쓸 때를 모두 다룬다", () => {

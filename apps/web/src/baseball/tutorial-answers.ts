@@ -30,7 +30,7 @@ export function answerLabel({ strikes, balls }: Score): string {
     .join(" ");
 }
 
-/** 세 자리에서 나올 수 있는 모든 답(엔진 `isPossibleScore`). 볼 수 → 스트라이크 수 차례 */
+/** 세 자리에서 나올 수 있는 모든 답(엔진 `isPossibleScore`). 스트라이크 수 → 볼 수 차례 */
 export const POSSIBLE_ANSWERS: readonly Score[] = (() => {
   const out: Score[] = [];
   for (let strikes = 0; strikes <= DIGITS; strikes++)
@@ -162,18 +162,10 @@ function nineQuiz(target: Score, options: readonly string[]): NineQuiz {
 if (NINE_OPTIONS.length !== POSSIBLE_ANSWERS.length)
   throw new Error("답 아홉 가지: 보기 묶음 수가 답 수와 다르다");
 
-/** 답마다 퀴즈 하나(아웃 → 3S 차례는 POSSIBLE_ANSWERS를 볼 수 차례로 다시 늘어놓은 것) */
-export const NINE_QUIZZES: readonly NineQuiz[] = (() => {
-  const order = [...POSSIBLE_ANSWERS].sort(
-    (a, b) =>
-      (a.strikes === DIGITS ? 1 : 0) - (b.strikes === DIGITS ? 1 : 0) ||
-      a.strikes - b.strikes ||
-      a.balls - b.balls,
-  );
-  return order.map((target, i) =>
-    nineQuiz(target, NINE_OPTIONS[i] as readonly string[]),
-  );
-})();
+/** 답마다 퀴즈 하나(POSSIBLE_ANSWERS 차례: 아웃·1B·2B·3B·1S·1S 1B·1S 2B·2S·3S) */
+export const NINE_QUIZZES: readonly NineQuiz[] = POSSIBLE_ANSWERS.map(
+  (target, i) => nineQuiz(target, NINE_OPTIONS[i] as readonly string[]),
+);
 
 export const NINE_EXPLAIN: Step = {
   kind: "explain",
@@ -192,7 +184,7 @@ export const NINE_EXPLAIN: Step = {
 export interface TwoClueProblem {
   guesses: readonly [string, string];
   answers: readonly [Score, Score];
-  /** 셈하는 길(손으로 씀). 세 자리 수는 묻는 수와 남는 후보만 쓴다(시험이 본다) */
+  /** 셈하는 길(손으로 씀). 세 자리 수는 묻는 수, 남는 후보, 첫째 답과 맞는 중간 후보만 쓴다(시험이 본다) */
   why: string;
 }
 
@@ -270,15 +262,13 @@ export function twoClueCandidates(p: TwoClueProblem): string[] {
   ]);
 }
 
-/** 개수 보기 넷: 정답과 가까운 수 셋. 정답 자리가 문제마다 달라지게 고른다 */
+/**
+ * 개수 보기 넷: 정답 n과 이어진 수 넷(작은 차례). 정답 자리는 문제마다 0·1·2·3번째를 돌아가며 두되,
+ * n보다 작은 보기는 1 이상만 둘 수 있어 n − 1번째보다 뒤로는 못 간다
+ */
 export function countOptions(n: number, index: number): number[] {
-  const pool = [n - 2, n - 1, n + 1, n + 2, n * 2, n + 3, n + 4].filter(
-    (v, i, all) => v >= 1 && v !== n && all.indexOf(v) === i,
-  );
-  // 빼는 수 하나를 문제마다 돌려 가며 고른다(보기 넷 가운데 정답 자리가 달라진다)
-  const head = pool.slice(0, 4);
-  const picked = head.filter((_, i) => i !== index % head.length);
-  return [n, ...picked.slice(0, 3)].sort((a, b) => a - b);
+  const place = Math.min(index % 4, n - 1);
+  return [0, 1, 2, 3].map((i) => n - place + i);
 }
 
 function twoClueQuiz(p: TwoClueProblem, index: number): Quiz {
@@ -309,6 +299,6 @@ export const TWO_CLUE_EXPLAIN: Step = {
   body: [
     "답 하나만으로는 후보가 많이 남아요. **두 답을 함께** 보면 두 답에 모두 맞는 수만 남아요.",
     "123과 456처럼 두 질문에 **같은 숫자가 없으면**, 답마다 따로 읽고 남은 자리를 채워요. 두 질문 모두에 없던 7·8·9도 남은 자리에 들어갈 수 있어요.",
-    "123과 145처럼 두 질문에 **같은 숫자가 있으면**, 그 숫자가 있는지와 자리부터 정해요. 같은 숫자는 두 답 모두에 들어가요. 그래서 한쪽 답으로 그 숫자를 정하면 다른 쪽 답에서 남은 숫자가 무엇인지도 알 수 있어요.",
+    "123과 145처럼 두 질문에 **같은 숫자가 있으면**, 그 숫자가 있는지와 자리부터 정해요. 같은 숫자는 두 답 모두에서 스트라이크나 볼로 세어져요. 그래서 한쪽 답으로 그 숫자를 정하면 다른 쪽 답에서 남은 숫자가 무엇인지도 알 수 있어요.",
   ],
 };
