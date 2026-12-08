@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 
 import { stickersFromState } from "../bridge";
@@ -11,7 +12,12 @@ import { pictureIsTop, pictureState } from "../practice/drill";
 import { cubieStageById } from "../practice/size-stages";
 import { type AnyStage, type DrillCase, stageSize } from "../practice/types";
 import type { CubeSettings } from "../settings";
-import { MIXED_TITLE, menuStagesFor, PICKER_TITLE } from "./practice";
+import {
+  MIXED_TITLE,
+  menuStagesFor,
+  PICKER_TITLE,
+  RANDOM_PLACE_TITLE,
+} from "./practice";
 
 /**
  * 「연습할 상황 고르기」(docs/47 16-61): Cubie 미니 창 안을 덮는 겹창. 왼쪽에 해법 → 단계, 오른쪽에 그 단계 상황 카드
@@ -23,6 +29,8 @@ export function PracticePicker({
   n,
   practice,
   settings,
+  randomPlace,
+  onRandomPlace,
   onPick,
   onClose,
 }: {
@@ -30,6 +38,9 @@ export function PracticePicker({
   /** 지금 하는 연습(단계 id, 상황 id — 섞어서면 빈 글). 안 하면 null */
   practice: { stage: string; case: string } | null;
   settings: CubeSettings;
+  /** 「시작 위치를 무작위로」(기본 꺼짐) */
+  randomPlace: boolean;
+  onRandomPlace: (on: boolean) => void;
   onPick: (stageId: string, caseId: string) => void;
   onClose: () => void;
 }) {
@@ -215,6 +226,26 @@ export function PracticePicker({
             </ul>
           )}
         </div>
+        {/* 시작 위치 무작위(docs/47 16-84): 좁은 창은 카드 뒤에(첫 카드 그림이 처음 화면에 다 보이게), 넓은 창은 아래 띠 */}
+        <footer className="flex shrink-0 border-white/10 border-t px-1 py-1 @min-[15rem]:px-2">
+          <ToggleSwitch
+            on={randomPlace}
+            onChange={(on, byPointer) => {
+              onRandomPlace(on);
+              // 마우스로 누르면 스위치가 초점을 놓아 Esc·화살표·Enter가 이 창에 닿지 않는다. 그때만 카드에 키 입력을
+              // 돌려준다(스위치가 초점을 놓는 일은 스위치에 초점이 있을 때만 일해, 먼저 카드로 옮겨 두면 그대로 남는다).
+              // 키보드(Tab → Space)로 누르면 초점은 스위치에 남아 다시 누를 수 있다
+              if (byPointer)
+                cardAt(gridRef.current, focus)?.focus({ preventScroll: true });
+            }}
+            data-mini-picker-random
+            className="self-start px-1 py-0.5 text-[10px] @min-[15rem]:text-xs"
+          >
+            <span className="break-keep wrap-anywhere">
+              {RANDOM_PLACE_TITLE}
+            </span>
+          </ToggleSwitch>
+        </footer>
       </div>
     </section>
   );

@@ -198,8 +198,9 @@ enum NativeWindowShot {
       n: 3, stages: stages3, practice: "oll", practiceCase: "oll-21", settings: settings, pick: { _, _ in })
     oll.window.makeFirstResponder(oll.page.grid)
     ok = shoot(oll.window, name: "native-picker-oll", dir: dir) && ok
+    // 아래 띠 「시작 위치를 무작위로」를 켠 모습(docs/47 16-84)
     let f2l = PracticePickerWindow(
-      n: 3, stages: stages3, practice: nil, practiceCase: "", settings: settings, pick: { _, _ in })
+      n: 3, stages: stages3, practice: nil, practiceCase: "", settings: settings, random: true, pick: { _, _ in })
     f2l.page.showStage("f2l", card: nil)
     f2l.window.makeFirstResponder(f2l.page.grid)
     ok = shoot(f2l.window, name: "native-picker-f2l", dir: dir) && ok

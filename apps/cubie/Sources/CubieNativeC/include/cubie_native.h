@@ -154,6 +154,8 @@ uint32_t cubie_drill_picture(const char *stage, const char *case_id, uint8_t *ou
 bool cubie_drill_picture_top(const char *stage);
 /// 상황 반복 연습을 연다(그 단계 크기의 한 판만). case_id가 빈 글이면 그 단계 상황 섞어서. 못 열면 false
 bool cubie_game_drill_start(CubieGame *game, const char *stage, const char *case_id, uint32_t seed);
+/// 반복 연습의 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐, docs/47 16-84). 연습 중이면 다음 상황부터 따른다
+void cubie_game_drill_set_random_place(CubieGame *game, bool on);
 void cubie_game_drill_stop(CubieGame *game);
 /// 다음 상황(섞기 키와 같다)
 void cubie_game_drill_next(CubieGame *game);
