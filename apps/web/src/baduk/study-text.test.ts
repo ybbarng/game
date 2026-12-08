@@ -7,18 +7,17 @@ import { BADUK_JOSEKI, BADUK_JOSEKI_SET } from "./joseki";
 import { BADUK_PUZZLE_SETS } from "./puzzles";
 import { puzzleState, solutionOf } from "./study";
 import { explainSolved } from "./study-explain";
-import {
-  BADUK_STUDY_LESSON_SUMMARY,
-  BADUK_STUDY_LESSONS,
-} from "./study-lessons";
+import { BADUK_STUDY_LESSONS } from "./study-lessons";
+import { BADUK_STUDY_UNITS } from "./study-units";
 import { BADUK_LESSONS } from "./tutorial";
 
 describe("바둑 수 배우기 글 말투", () => {
-  it("문제 묶음·단원 읽기·따라 두기 소개는 해요체 문장이다", () => {
+  it("단원·문제 묶음·읽는 단원·따라 두기 소개는 해요체 문장이다", () => {
     expect(
       toneProblems([
+        ...BADUK_STUDY_UNITS.map((u) => u.summary),
         ...BADUK_PUZZLE_SETS.map((s) => s.summary),
-        BADUK_STUDY_LESSON_SUMMARY,
+        ...BADUK_STUDY_LESSONS.map((l) => l.summary),
         BADUK_JOSEKI_SET.summary,
         BADUK_FUSEKI_SET.summary,
       ]),
