@@ -11,6 +11,7 @@
 import {
   type Board,
   bishopColorPawns,
+  centralPawns,
   fileOf,
   isBackwardPawn,
   isBadBishop,
@@ -22,6 +23,7 @@ import {
   isOpenFile,
   isOutpost,
   isPassedPawn,
+  neighborFiles,
   other,
   parseFen,
   pawnIslands,
@@ -141,11 +143,7 @@ const filesWord = (files: readonly number[]) =>
   `${files.map((f) => FILE[f]).join("·")}줄`;
 
 /** 옆 세로줄 이름들(「c줄과 e줄」, 가장자리면 하나) */
-const neighborsWord = (f: number) =>
-  [f - 1, f + 1]
-    .filter((x) => x >= 0 && x < 8)
-    .map(fileWord)
-    .join("과 ");
+const neighborsWord = (f: number) => neighborFiles(f).map(fileWord).join("과 ");
 
 /** 칸 색 이름 */
 const colorWord = (at: number) =>
@@ -158,20 +156,17 @@ const colorWord = (at: number) =>
 function besideWhy(board: Board, at: number, who: Side): string {
   const f = fileOf(at);
   const r = rankFor(at, who);
-  const lines = [f - 1, f + 1]
-    .filter((x) => x >= 0 && x < 8)
-    .map((x) => {
-      const ps = pawnsOf(board, who).filter((p) => fileOf(p) === x);
-      if (ps.length === 0)
-        return `${fileWord(x)}에는 ${side(who)} 폰이 없어요.`;
-      return ps
-        .map((p) =>
-          rankFor(p, who) === r
-            ? `${side(who)} ${squareName(p)} 폰은 이 칸과 같은 가로줄이에요.`
-            : `${side(who)} ${squareName(p)} 폰은 이미 이 칸을 지나 앞으로 나가 있어요.`,
-        )
-        .join(" ");
-    });
+  const lines = neighborFiles(f).map((x) => {
+    const ps = pawnsOf(board, who).filter((p) => fileOf(p) === x);
+    if (ps.length === 0) return `${fileWord(x)}에는 ${side(who)} 폰이 없어요.`;
+    return ps
+      .map((p) =>
+        rankFor(p, who) === r
+          ? `${side(who)} ${squareName(p)} 폰은 이 칸과 같은 가로줄이에요.`
+          : `${side(who)} ${squareName(p)} 폰은 이미 이 칸을 지나 앞으로 나가 있어요.`,
+      )
+      .join(" ");
+  });
   return `${lines.join(" ")} 폰은 뒤로 갈 수 없으니, 앞으로도 이 칸을 노릴 ${side(who)} 폰이 없어요.`;
 }
 
@@ -227,12 +222,7 @@ export function explainReading(quiz: ReadingQuiz): string[] {
     }
     case "passed":
       return [
-        `${first} 폰 앞쪽으로 ${[f - 1, f, f + 1]
-          .filter((x) => x >= 0 && x < 8)
-          .map((x) => FILE[x])
-          .join(
-            "·",
-          )}줄에 ${side(enemy)} 폰이 없어요. 끝줄까지 막거나 잡을 폰이 없는 패스 폰이에요.`,
+        `${first} 폰 앞쪽으로 ${filesWord([f, ...neighborFiles(f)].sort())}에 ${side(enemy)} 폰이 없어요. 끝줄까지 막거나 잡을 폰이 없는 패스 폰이에요.`,
       ];
     case "hole":
       return [
@@ -267,16 +257,14 @@ export function explainReading(quiz: ReadingQuiz): string[] {
     case "bad-bishop": {
       const same = bishopColorPawns(board, at).map(squareName).sort();
       return [
-        `${side(s)} ${first} 비숍은 ${colorWord(at)} 비숍이에요. 같은 색 칸에 가운데 ${side(s)} 폰 ${same.length}개(${same.join("·")})가 서 있어 길이 막혀요. 그래서 나쁜 비숍이에요.`,
+        `${side(s)} ${first} 비숍은 ${colorWord(at)} 비숍이에요. 비숍과 같은 색 칸에 가운데 ${side(s)} 폰이 ${same.length}개(${same.join("·")}) 서 있어요. 둘 이상이라 나쁜 비숍으로 쳐요.`,
       ];
     }
     case "good-bishop": {
       const same = bishopColorPawns(board, at).length;
-      const central = pawnsOf(board, s).filter(
-        (p) => fileOf(p) >= 2 && fileOf(p) <= 5,
-      ).length;
+      const central = centralPawns(board, s).length;
       return [
-        `${side(s)} ${first} 비숍은 ${colorWord(at)} 비숍이에요. 가운데 ${side(s)} 폰이 ${same === 0 ? "같은 색 칸에는 없고" : `같은 색 칸에 ${same}개,`} 다른 색 칸에 ${central - same}개라 길이 트여 있어요. 그래서 좋은 비숍이에요.`,
+        `${side(s)} ${first} 비숍은 ${colorWord(at)} 비숍이에요. 가운데 ${side(s)} 폰이 ${same === 0 ? "같은 색 칸에는 없고" : `같은 색 칸에 ${same}개,`} 다른 색 칸에 ${central - same}개 서 있어요. 다른 색 칸에 둘 이상, 같은 색 칸에 하나 이하라 좋은 비숍으로 쳐요.`,
       ];
     }
   }
@@ -368,7 +356,7 @@ const PAWN_SET: ReadingSet = {
       title: "구멍",
       body: [
         "폰은 앞으로만 가고 대각선 앞 칸만 노리고 지켜요. 그래서 칸 하나를 골랐을 때 그 칸 옆 세로줄의 내 폰이 모두 그 칸과 같은 가로줄이거나 더 앞에 있으면, 그 칸은 앞으로 영영 폰으로 지킬 수 없어요.",
-        "판의 내 쪽 절반과 그 바로 앞(내 쪽에서 센 3~5번째 가로줄)에서 이렇게 폰으로 지킬 수 없는 칸을 **구멍**이라고 해요. 1·2번째 가로줄은 처음에 내 기물이 서 있는 줄이라 세지 않아요.",
+        "판의 내 쪽 절반과 그 바로 앞(내 쪽에서 센 3~5번째 가로줄)에서 이렇게 폰으로 지킬 수 없는 칸을 **구멍**이라고 해요. 1·2번째 가로줄 칸은 그보다 뒤에 폰이 설 수 없어서 어느 판에서나 폰으로 지킬 수 없어요. 그래서 넣으면 그 줄 칸이 늘 모두 구멍이 되니 세지 않아요.",
         "그림에서 백은 c4·e4 폰을 나란히 세웠지만, 그 사이 d4는 백의 구멍이에요. 상대 기물이 구멍에 자리 잡으면 폰으로 쫓아낼 수 없어요.",
       ],
       fen: "4k3/pp3ppp/3p4/8/2P1P3/8/PP3PPP/4K3 w - - 0 1",

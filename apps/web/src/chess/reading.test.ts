@@ -1,4 +1,4 @@
-// 판 읽기 묶음 넷(reading.ts): 모든 판이 실제 대국에서 나올 수 있는 판이고, 모든 퀴즈의 답이 엔진 판정 함수로 하나로 정해지는지 본다
+// 판 읽기 묶음 넷(reading.ts): 모든 판이 기본 규칙 점검(setupProblems)을 통과하고, 모든 퀴즈의 답이 엔진 판정 함수로 하나로 정해지는지 본다
 // (docs/26 6절 「판 읽기」)
 import {
   isOutpost,
@@ -39,7 +39,7 @@ describe("판 읽기 묶음", () => {
   it.each([
     ...pages.map((p) => [p.id, p.fen] as const),
     ...quizzes.map((q) => [q.id, q.fen] as const),
-  ])("%s: 실제 대국에서 나올 수 있는 판이다", (_, fen) => {
+  ])("%s: 기본 규칙 점검을 통과하는 판이다", (_, fen) => {
     expect(setupProblems(parseFen(fen))).toEqual([]);
   });
 
@@ -108,6 +108,14 @@ describe("판 읽기 묶음", () => {
     if (!quiz) throw new Error("퀴즈 없음");
     expect(explainReading(quiz)).toEqual([
       "백 e4 폰 옆 세로줄(d줄과 f줄)에 백 폰이 없어요. 그래서 외톨이 폰이에요.",
+    ]);
+  });
+
+  it("나쁜 비숍 해설은 폰 수만 센다: 폰 사슬 밖에 꺼낸 슬라브의 f5 비숍도 길이 막혔다고 하지 않는다", () => {
+    const quiz = quizzes.find((q) => q.id === "read-bishops-5");
+    if (!quiz) throw new Error("퀴즈 없음");
+    expect(explainReading(quiz)).toEqual([
+      "흑 f5 비숍은 밝은 칸 비숍이에요. 비숍과 같은 색 칸에 가운데 흑 폰이 4개(c6·d5·e6·f7) 서 있어요. 둘 이상이라 나쁜 비숍으로 쳐요.",
     ]);
   });
 
