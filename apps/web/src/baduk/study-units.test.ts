@@ -50,6 +50,8 @@ describe("바둑 수 배우기 단원 짜임", () => {
     expect(order("middle", "lesson-middle")).toBeLessThan(
       order("middle", "race"),
     );
+    // 수상전 응용(끝까지 두어 따내기)은 첫 수 하나로 푸는 수상전 다음
+    expect(order("middle", "race")).toBeLessThan(order("middle", "race-apply"));
     expect(order("middle", "lesson-ko-fight")).toBeLessThan(
       order("middle", "ko-threat"),
     );

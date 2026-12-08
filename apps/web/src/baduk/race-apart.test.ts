@@ -1,7 +1,7 @@
 // @vitest-environment node
 /*
  * 수상전 묶음의 두 무리가 끝까지 맞붙은 채로 남는지(race-apart.ts)와, 두 무리를 함께 읽는 수상전 읽기(엔진 `raceKeyMoves`)로도
- * 정답이 하나뿐인지 본다. 검사는 수상전 묶음의 모든 판에 건다(2026-12-08 #586 검토: 벽과 이어져 사는 판은 공배 세기로 푸는 판이 아니다)
+ * 정답이 하나뿐인지 본다. 검사는 수상전·수상전 응용 묶음의 모든 판에 건다(2026-12-08 #586 검토: 벽과 이어져 사는 판은 공배 세기로 푸는 판이 아니다)
  */
 import { pointName, raceKeyMoves } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
@@ -50,6 +50,21 @@ describe("수상전: 두 무리는 끝까지 맞붙은 채로 남는다", () => 
       solution: "D3",
     };
     expect(raceStaysApart(puzzleState(old).board, raceProblem(old))).toBe(
+      false,
+    );
+  });
+
+  it("흑 무리가 정한 빈 자리를 지나 넓은 곳(정한 자리 밖 빈 점)으로 나갈 수 있는 판은 걸린다(수상전 응용 1번에서 A1 백 벽을 뺀 판: 흑이 B1에 두면 A1이 공배가 된다)", () => {
+    const first = races.find((p) => p.id === "race-apply-1");
+    if (!first) throw new Error("수상전 응용 1번이 없다");
+    const open: Race = {
+      ...first,
+      white: first.white.filter((s) => s !== "A1"),
+    };
+    expect(raceStaysApart(puzzleState(first).board, raceProblem(first))).toBe(
+      true,
+    );
+    expect(raceStaysApart(puzzleState(open).board, raceProblem(open))).toBe(
       false,
     );
   });

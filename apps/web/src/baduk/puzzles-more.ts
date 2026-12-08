@@ -19,6 +19,8 @@
  *   골랐다(2026-12-08 검토로 곳끼리 맞닿아 패가 생기던 판을 바꿈, endgame-four.test.ts)
  */
 
+import type { RaceLead } from "./puzzles";
+
 type Stones = { black: string[]; white: string[] };
 
 export const WIDEN: readonly (Stones & {
@@ -259,7 +261,188 @@ export const RACES: readonly (Stones & {
 ];
 
 /*
- * 2026-12-08 둘째 묶음(양단수·촉촉수·옥집·좁혀서 잡기, docs/25 7-1. 수상전 응용은 다음 일). 고른 조건은 tesuji-more.test.ts·life-more.test.ts가 판마다 다시 본다.
+ * 2026-12-09 수상전 응용: 끝까지 두어 따내기(docs/25 7-1 「수상전 응용」). 고른 조건은 race-apply.test.ts(처음 판·해설),
+ * race-apply-play-a·b.test.ts(끝까지 두기), race-apply.strength.ts(정한 자리를 넓혀 읽기, 기록 race-apply-widened.json)가 다시 본다.
+ * 판 끝 두 줄에 흑·백 무리가 맞붙고, 셋째 줄은 벽이다. 공동 공배가 하나이고, block·cut 판은 흑·백 바깥 공배가 같은 수,
+ * extend 판은 흑 바깥 공배가 하나 적다. 여기에 첫 수를 하나로 정하는 갈래 하나를 더했다.
+ * - block: 백의 바깥 공배 하나가 넓은 곳(정한 자리 밖 빈 점)으로 이어진다. 흑이 먼저 막지 않으면 백이 나가 잡을 수 없다
+ * - cut: 백의 바깥 공배 하나가 약한 백 돌과 닿는다. 약한 백 돌의 활로는 넷이고, 끊는 자리를 빼면 셋이라 백이 이으면 공배가 둘 는다
+ * - extend: 흑 바깥 공배가 백보다 하나 적고, 흑 공배 하나가 약한 흑 돌과 닿는다. 흑이 이으면 공배가 둘 늘어 이긴다(수 늘리기)
+ * 그 뒤로는 백이 흑 공배를 메우며 가장 오래 버티고(엔진 `raceDefense`), 흑은 백의 바깥 공배부터 메우고 공동 공배는 마지막에 메워 따낸다.
+ * 6·8번은 바깥 공배 둘 가운데 한쪽을 먼저 메우면 흑 돌이 스스로 단수가 되어, 판정이 틀린 수로 보고 해설이 차례를 짚는다.
+ * 판은 손으로 짜고(바깥 공배 수를 세어 한 수 차로) 엔진으로 모든 수순을 확인했다. 갈래마다 판 대칭으로 여러 귀·변에 놓았다
+ * (대칭에 따라 백 응수의 차례가 달라져 흑에게 남는 수가 생기는 놓임은 뺐다). 1번은 정한 자리를 넓혀 읽으니 막은 돌이 약해
+ * 가르치는 수가 지는 판이라, 길목 오른쪽(J2)을 열고 J열 흑 돌을 뺐다
+ */
+export const RACE_APPLIES: readonly (Stones & {
+  lead: RaceLead;
+  target: string;
+  mine: string;
+  area: string[];
+  solution: string;
+})[] = [
+  {
+    lead: "block",
+    black: ["E3", "F3", "G3", "B2", "C2", "D2", "D1", "H1"],
+    white: ["A3", "B3", "C3", "D3", "A2", "E2", "F2", "G2", "A1", "F1"],
+    target: "E2",
+    mine: "B2",
+    area: ["H2", "B1", "C1", "E1", "G1"],
+    solution: "H2",
+  },
+  {
+    lead: "cut",
+    black: [
+      "B8",
+      "B7",
+      "A6",
+      "B6",
+      "D6",
+      "C5",
+      "E5",
+      "F4",
+      "C3",
+      "E3",
+      "A2",
+      "B2",
+      "C2",
+      "D2",
+      "A1",
+      "B1",
+    ],
+    white: ["A9", "B9", "C9", "C8", "C7", "C6", "B5", "A4", "B4", "D4", "B3"],
+    target: "B5",
+    mine: "B8",
+    area: ["A8", "A7", "A5", "D5", "C4", "E4", "A3", "D3"],
+    solution: "C4",
+  },
+  {
+    lead: "block",
+    black: ["D9", "H9", "B8", "C8", "D8", "H8", "E7", "G7"],
+    white: ["A9", "F9", "A8", "E8", "F8", "G8", "A7", "B7", "C7", "D7"],
+    target: "E8",
+    mine: "B8",
+    area: ["B9", "C9", "E9", "G9", "F7"],
+    solution: "F7",
+  },
+  {
+    lead: "cut",
+    black: [
+      "E9",
+      "G9",
+      "H9",
+      "J9",
+      "D8",
+      "J8",
+      "E7",
+      "G7",
+      "F6",
+      "G6",
+      "H5",
+      "H4",
+      "H3",
+      "H2",
+    ],
+    white: [
+      "F8",
+      "H8",
+      "H7",
+      "H6",
+      "J6",
+      "G5",
+      "G4",
+      "G3",
+      "G2",
+      "J2",
+      "G1",
+      "H1",
+      "J1",
+    ],
+    target: "H6",
+    mine: "H2",
+    area: ["F9", "E8", "G8", "F7", "J7", "J5", "J4", "J3"],
+    solution: "G8",
+  },
+  {
+    lead: "extend",
+    black: [
+      "H8",
+      "J8",
+      "H6",
+      "J6",
+      "G5",
+      "G4",
+      "G3",
+      "G2",
+      "J2",
+      "G1",
+      "H1",
+      "J1",
+    ],
+    white: [
+      "F9",
+      "G9",
+      "F8",
+      "F7",
+      "G7",
+      "H7",
+      "F6",
+      "G6",
+      "H5",
+      "H4",
+      "J4",
+      "H3",
+    ],
+    target: "H5",
+    mine: "H6",
+    area: ["H9", "J9", "G8", "J7", "J5", "J3", "H2"],
+    solution: "J7",
+  },
+  {
+    lead: "block",
+    black: ["A9", "A8", "E8", "F8", "G8", "H8", "A7", "C7", "D7"],
+    white: ["D9", "J9", "B8", "C8", "D8", "J8", "E7", "F7", "G7", "H7", "J7"],
+    target: "D8",
+    mine: "H8",
+    area: ["B9", "C9", "E9", "F9", "G9", "H9", "B7"],
+    solution: "B7",
+  },
+  {
+    lead: "extend",
+    black: [
+      "A3",
+      "B3",
+      "C3",
+      "D3",
+      "E3",
+      "H3",
+      "A2",
+      "F2",
+      "H2",
+      "A1",
+      "B1",
+      "F1",
+      "H1",
+    ],
+    white: ["F4", "G4", "H4", "J4", "F3", "G3", "C2", "D2", "E2", "G2", "D1"],
+    target: "E2",
+    mine: "F2",
+    area: ["J3", "B2", "J2", "C1", "E1", "G1", "J1"],
+    solution: "G1",
+  },
+  {
+    lead: "block",
+    black: ["H8", "H7", "H6", "H5", "G4", "G2", "G1", "H1", "J1"],
+    white: ["G9", "H9", "J9", "G8", "G7", "G6", "G5", "H4", "J4", "H3", "H2"],
+    target: "H4",
+    mine: "H8",
+    area: ["J8", "J7", "J6", "J5", "G3", "J3", "J2"],
+    solution: "G3",
+  },
+];
+
+/*
+ * 2026-12-08 둘째 묶음(양단수·촉촉수·옥집·좁혀서 잡기, docs/25 7-1). 고른 조건은 tesuji-more.test.ts·life-more.test.ts가 판마다 다시 본다.
  * - 양단수: 첫 수 한 점으로 활로 둘이던 서로 다른 백 무리 둘이 함께 단수가 되고, 두 무리 가운데 하나를 두 수 안에 따내는 첫 수가
  *   그 하나뿐이다(엔진 `captureMoves`에 두 무리를 함께 넘김). 어느 한 무리만 노리면 두 수 안에 못 따낸다
  * - 촉촉수: 첫 수는 한 점을 내주지 않는 단수이고, 백이 단수된 곳에 이으면 다른 백 돌과 이어진 무리도 활로가 하나뿐이다.
