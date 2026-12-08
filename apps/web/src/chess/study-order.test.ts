@@ -262,6 +262,7 @@ describe("체스 수 배우기 단원과 차례", () => {
       "end-pawn",
       "king-pawn",
       "outside-pawn",
+      "end-philidor",
     ]);
   });
 

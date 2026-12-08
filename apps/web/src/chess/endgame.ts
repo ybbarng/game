@@ -9,6 +9,9 @@
  * 시험: `endgame-guide.test.ts`(방법이 정해진 수 안에 메이트, 그림의 수가 그 단계의 수), `endgame-terms.test.ts`(용어 순서)
  * 킹과 폰(P)은 메이트 대신 폰을 무사히 퀸으로 바꾸면 성공이다. 방법은 `pawn-guide.ts`, 글은 `pawn-lesson.ts`,
  * 흑 킹은 킹+폰 대 킹 승급 거리 표로 가장 오래 버틴다(`@game/chess-ai` `kpk.ts`의 `kpkDefense`).
+ * 룩 끝내기 필리도르 자리(PH)는 지키는 쪽이 되어 흑(킹+룩+폰)을 막는다. 정해진 수를 버티거나 흑 폰을 잡거나 룩을 바꿔
+ * 비기는 판이 되면 성공. 방법은 `@game/chess-ai` `rook-ending.ts`의 `philidorMove`, 글은 `rook-lesson.ts`,
+ * 흑은 `philidorAttack`으로 둔다(docs/26 6절 「룩 끝내기 기초」).
  */
 
 import {
@@ -30,6 +33,15 @@ import {
   kxkStalemate,
   kxkWhiteDistance,
   kxkWhiteMoves,
+  type PhilidorRule,
+  philidorAttack,
+  philidorMove,
+  playRook,
+  type RookEnding,
+  rookCells,
+  rookMoves,
+  rookOutcome,
+  toRookEnding,
 } from "@game/chess-ai";
 import { type Cell, parseFen } from "@game/chess-engine";
 
@@ -54,24 +66,38 @@ import {
   safeQueen,
 } from "./pawn-guide";
 import { pawnPages, pawnSteps } from "./pawn-lesson";
+import { philidorPages, philidorSteps } from "./rook-lesson";
 
-/** 연습 기물: 퀸 하나(Q), 룩 하나(R), 룩 둘(RR), 폰 하나(P, 퀸으로 만들기) */
-export type EndgamePiece = KxkPiece | "RR" | "P";
+/** 연습 기물: 퀸 하나(Q), 룩 하나(R), 룩 둘(RR), 폰 하나(P, 퀸으로 만들기), 룩 끝내기 필리도르 자리(PH, 지키기) */
+export type EndgamePiece = KxkPiece | "RR" | "P" | "PH";
 
-/** 방법의 단계 이름(퀸·룩 하나, 룩 둘, 폰) */
-export type MethodRule = GuideRule | LadderRule | PawnRule;
+/** 방법의 단계 이름(퀸·룩 하나, 룩 둘, 폰, 필리도르) */
+export type MethodRule = GuideRule | LadderRule | PawnRule | PhilidorRule;
+
+/** 연습의 목표: 메이트(mate), 폰을 퀸으로(queen), 버티기(hold) */
+export const DRILL_GOAL: Record<EndgamePiece, "mate" | "queen" | "hold"> = {
+  Q: "mate",
+  R: "mate",
+  RR: "mate",
+  P: "queen",
+  PH: "hold",
+};
 
 /**
  * 기물마다 연습에서 메이트해야 하는 수(백의 수). 방법대로 두면 모든 판에서 퀸 22수·룩 27수 안에 끝난다.
  * 룩 둘은 흑이 어떻게 받아도 표본 8만여 판에서 18수 안에 끝났다(ladder-guide.test.ts).
  * 폰은 퀸이 될 때까지의 수다. 방법이 쓰는 범위의 판 모두에서 흑이 어떻게 받아도 8수 안에 퀸이 됐다(pawn-guide.test.ts).
- * 단계를 하나씩 빼 보면 「쉬기」 60판·「옆에서 밀기」 196판·「스테일메이트 피하기」 10판이 실패한다
+ * 단계를 하나씩 빼 보면 「쉬기」 60판·「옆에서 밀기」 196판·「스테일메이트 피하기」 10판이 실패한다.
+ * 필리도르는 버텨야 하는 수다(그 사이 흑이 바로 이기는 수가 생기지 않으면 성공, 끝까지 비기는지는 판정하지 않는다).
+ * 방법대로 두면 표본 판(흑 폰 4번째 가로줄의 필리도르 자리, a~h폰) 모두에서 흑이 어떻게 두어도 끝까지 이기지 못함을
+ * bench(`chess-ai` `rook-ending.strength.ts`)가 확인했다
  */
 export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {
   Q: 25,
   R: 35,
   RR: 20,
   P: 10,
+  PH: 12,
 };
 
 /** 기물 이름. 뒤 조사는 조사 도우미로 고른다(룩 둘의 「잡을 수 있는 룩」도 「룩」) */
@@ -80,12 +106,17 @@ export const PIECE_WORD: Record<EndgamePiece, string> = {
   R: "룩",
   RR: "룩",
   P: "폰",
+  PH: "룩",
 };
 
-/** 연습 판: 백 킹·흑 킹·퀸이나 룩 자리. 룩 둘이면 둘째 룩(`q`)과, 방법이 지금 미는 쪽(`frame`)도 둔다 */
+/**
+ * 연습 판: 백 킹·흑 킹·퀸이나 룩 자리. 룩 둘이면 둘째 룩(`q`)과, 방법이 지금 미는 쪽(`frame`)도 둔다.
+ * 룩 끝내기(PH)는 다섯 기물 판 전체를 `rook`에 둔다(`wk`·`bk`도 같은 자리, `p`는 쓰지 않는다)
+ */
 export interface DrillBoard extends KxkBoard {
   q?: number;
   frame?: Frame | null;
+  rook?: RookEnding;
 }
 
 /** 단원 한 쪽 */
@@ -110,6 +141,7 @@ export interface MethodStep {
 export function methodSteps(piece: EndgamePiece): MethodStep[] {
   if (piece === "RR") return ladderSteps(ENDGAME_LIMIT.RR);
   if (piece === "P") return pawnSteps();
+  if (piece === "PH") return philidorSteps();
   const P = PIECE_WORD[piece];
   const far = `막는 줄을 따라 흑 킹에서 가장 먼 칸`;
   const steps: MethodStep[] = [
@@ -157,6 +189,7 @@ export function methodSteps(piece: EndgamePiece): MethodStep[] {
 export function endgamePages(piece: EndgamePiece): EndgamePage[] {
   if (piece === "RR") return ladderPages(ENDGAME_LIMIT.RR);
   if (piece === "P") return pawnPages(ENDGAME_LIMIT.P);
+  if (piece === "PH") return philidorPages(ENDGAME_LIMIT.PH);
   const P = PIECE_WORD[piece];
   const K = piece;
   const limit = ENDGAME_LIMIT[piece];
@@ -314,6 +347,19 @@ export const ENDGAME_SETS: readonly EndgameSet[] = [
       "6k1/8/6K1/6P1/8/8/8/8 w - - 0 1",
     ]),
   },
+  {
+    id: "end-philidor",
+    piece: "PH",
+    title: "필리도르 자리에서 비기기",
+    summary: `킹과 룩으로 흑의 킹·룩·폰을 막아 비겨요. 룩을 셋째 줄에 두고 기다리다가, 흑 폰이 다가오면 먼 끝에서 뒤로 체크해요. ${ENDGAME_LIMIT.PH}수를 버티면 성공이에요.`,
+    // 위키백과 「Philidor position」 첫 그림(e폰) → 가운데에 가까운 c폰 → 나이트 폰(g폰). 셋 모두 bench 표본 판이다
+    // (표본은 흑 폰 4번째 가로줄, a~h폰 모두. rook-lesson.test.ts가 표본에 드는지 센다)
+    drills: drills("PH", [
+      "8/8/8/8/4pk2/R7/7r/4K3 w - - 0 1",
+      "8/8/8/8/2pk4/7R/r7/2K5 w - - 0 1",
+      "8/8/8/8/5kp1/R7/1r6/6K1 w - - 0 1",
+    ]),
+  },
 ];
 
 /** 연습 id로 묶음과 차례를 찾는다 */
@@ -336,9 +382,15 @@ const rr = (b: DrillBoard): KrrkBoard => ({
 
 /** FEN을 판(백 킹·흑 킹·퀸이나 룩 자리)으로 */
 export function drillBoard(piece: EndgamePiece, fen: string): DrillBoard {
-  const board = parseFen(fen).board;
+  const pos = parseFen(fen);
+  const board = pos.board;
   const wk = board.indexOf("wK");
   const bk = board.indexOf("bK");
+  if (piece === "PH") {
+    const rook = toRookEnding(board, pos.turn);
+    if (!rook) throw new Error(`룩 끝내기 판이 아니다: ${fen}`);
+    return { wk, bk, p: -1, rook };
+  }
   if (piece === "RR") {
     const rooks = board.flatMap((c, i) => (c === "wR" ? [i] : []));
     return { wk, bk, p: rooks[0] ?? -1, q: rooks[1] ?? -1, frame: null };
@@ -348,6 +400,7 @@ export function drillBoard(piece: EndgamePiece, fen: string): DrillBoard {
 
 /** 판을 엔진 판 그림(칸 64개)으로 */
 export function drillCells(piece: EndgamePiece, b: DrillBoard): Cell[] {
+  if (b.rook) return rookCells(b.rook) as Cell[];
   const cells: Cell[] = Array<Cell>(64).fill("");
   cells[b.wk] = "wK";
   cells[b.bk] = "bK";
@@ -356,8 +409,15 @@ export function drillCells(piece: EndgamePiece, b: DrillBoard): Cell[] {
   } else if (piece === "P")
     // 끝줄에 닿은 폰은 퀸으로 그린다
     cells[b.p] = b.p < 8 ? "wQ" : "wP";
-  else cells[b.p] = `w${piece}`;
+  else cells[b.p] = `w${kxkPiece(piece)}`;
   return cells;
+}
+
+/** 퀸·룩 하나 연습의 기물(다른 연습은 앞에서 따로 다룬다) */
+function kxkPiece(piece: EndgamePiece): KxkPiece {
+  if (piece !== "Q" && piece !== "R")
+    throw new Error(`퀸·룩 하나 연습이 아니다: ${piece}`);
+  return piece;
 }
 
 /** 백 차례에 둘 수 있는 수 */
@@ -365,9 +425,10 @@ export function drillMoves(
   piece: EndgamePiece,
   b: DrillBoard,
 ): { from: number; to: number }[] {
+  if (b.rook) return rookMoves(b.rook);
   if (piece === "RR") return krrkWhiteMoves(rr(b));
   if (piece === "P") return pawnWhiteMoves(b);
-  return kxkWhiteMoves(piece, b.wk, b.bk, b.p).map((m) => ({
+  return kxkWhiteMoves(kxkPiece(piece), b.wk, b.bk, b.p).map((m) => ({
     from: m.from,
     to: m.to,
   }));
@@ -379,9 +440,10 @@ export function drillGuide(
   b: DrillBoard,
   tie: Tie = "first",
 ): { from: number; to: number; rule: MethodRule } | null {
+  if (b.rook) return philidorMove(b.rook, tie);
   if (piece === "RR") return ladderMove(rr(b), tie, b.frame ?? null);
   if (piece === "P") return pawnGuide(b, tie);
-  return guideMove(piece, b, tie);
+  return guideMove(kxkPiece(piece), b, tie);
 }
 
 /**
@@ -392,6 +454,7 @@ export function drillPlayed(
   b: DrillBoard,
   move: { from: number; to: number },
 ): DrillBoard {
+  if (b.rook) return withRook(playRook(b.rook, move));
   if (piece === "P") return pawnPlayed(b, move);
   if (piece !== "RR") return whitePlayed(b, move);
   const frame = ladderMove(rr(b), "first", b.frame ?? null)?.frame;
@@ -405,13 +468,40 @@ export function drillPlayed(
  * 이 시작 판을 가장 빨리 끝내는 수(메이트 거리 표가 있는 퀸·룩 하나는 메이트까지, 폰은 무사히 퀸이 될 때까지). 모르면 null
  */
 export function drillBest(piece: EndgamePiece, b: DrillBoard): number | null {
-  if (piece === "RR") return null;
+  if (piece === "RR" || piece === "PH") return null;
   if (piece === "P") return kpkWhiteDistance(b.wk, b.bk, b.p);
   return kxkWhiteDistance(piece, b.wk, b.bk, b.p);
 }
 
-/** 실패한 까닭(draw: 폰 연습에서 이길 수 없는 판이 됨) */
-export type DrillMiss = "stalemate" | "lost" | "limit" | "draw";
+/** 실패한 까닭(draw: 폰 연습에서 이길 수 없는 판이 됨, beaten: 필리도르 연습에서 흑이 이기는 수가 생김) */
+export type DrillMiss = "stalemate" | "lost" | "limit" | "draw" | "beaten";
+
+/** 다섯 기물 판을 연습 판으로(킹 자리도 함께 둔다) */
+const withRook = (rook: RookEnding): DrillBoard => ({
+  wk: rook.wk,
+  bk: rook.bk,
+  p: -1,
+  rook,
+});
+
+/**
+ * 필리도르 연습 판정(내 수를 둔 뒤): 흑 폰을 잡거나 룩을 바꿔 비기는 판이 되면 성공, 흑이 바로 이기는 수(퀸 되기,
+ * 지키지 않은 내 룩 잡기, 메이트 등)가 생기면 실패, 정해진 수를 버티면 성공
+ */
+function judgePhilidor(
+  before: DrillBoard,
+  move: { from: number; to: number },
+  step: number,
+): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
+  const a = playRook(before.rook as RookEnding, move);
+  const out = rookOutcome(a);
+  if (out === "hold") return { verdict: "solved" };
+  if (out === "win") return { verdict: "wrong", miss: "beaten" };
+  if (rookMoves(a).some((m) => rookOutcome(playRook(a, m)) === "win"))
+    return { verdict: "wrong", miss: "beaten" };
+  if (step + 1 >= ENDGAME_LIMIT.PH) return { verdict: "solved" };
+  return { verdict: "next" };
+}
 
 /** 폰 연습 판정: 무사히 퀸이 되면 성공, 폰(퀸)을 잡힐 자리·스테일메이트·비기는 판은 실패 */
 function judgePawn(
@@ -448,6 +538,7 @@ export function judgeDrill(
   move: { from: number; to: number },
   step: number,
 ): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
+  if (piece === "PH") return judgePhilidor(before, move, step);
   if (piece === "P") {
     const verdict = judgePawn(before, move);
     if (verdict.verdict !== "next") return verdict;
@@ -479,6 +570,15 @@ export function blackReply(
   piece: EndgamePiece,
   b: DrillBoard,
 ): { board: DrillBoard; from: number; to: number } | null {
+  if (b.rook) {
+    const reply = philidorAttack(b.rook);
+    if (!reply) return null;
+    return {
+      board: withRook(playRook(b.rook, reply)),
+      from: reply.from,
+      to: reply.to,
+    };
+  }
   if (piece === "P") {
     const reply = kpkDefense(b.wk, b.bk, b.p);
     if (!reply) return null;
@@ -494,7 +594,7 @@ export function blackReply(
       to: reply.to,
     };
   }
-  const reply = kxkDefense(piece, b.wk, b.bk, b.p);
+  const reply = kxkDefense(kxkPiece(piece), b.wk, b.bk, b.p);
   if (!reply) return null;
   return { board: { ...b, bk: reply.to }, from: b.bk, to: reply.to };
 }

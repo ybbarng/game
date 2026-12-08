@@ -160,6 +160,54 @@ describe("킹과 폰 단원 용어 순서(문장마다)", () => {
   });
 });
 
+/**
+ * 필리도르 자리 단원(룩 끝내기)이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다.
+ * 「셋째 줄」은 「셋째 줄 칸」처럼도 쓴다. 규칙 배우기 낱말(킹·룩·폰·승급·가로줄 등)은 그 뒤에 쓰는지 따로 본다
+ */
+const PHILIDOR_TERMS: OrderedTerm[] = [
+  { term: "지키는 쪽", use: /지키는 쪽/, define: /\*\*지키는 쪽\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "패스 폰", use: /패스 폰/, define: /\*\*패스 폰\*\*/ },
+  { term: "타라시 규칙", use: /타라시 규칙/, define: /\*\*타라시 규칙\*\*/ },
+  {
+    term: "필리도르 자리",
+    use: /필리도르 자리/,
+    define: /\*\*필리도르 자리\*\*/,
+  },
+  { term: "셋째 줄", use: /셋째 줄/, define: /\*\*셋째 줄\*\*/ },
+  { term: "뒤에서 체크", use: /뒤에서 체크/, define: /\*\*뒤에서 체크\*\*/ },
+  {
+    term: "룩을 바꾼다",
+    use: /룩을 바꾸|룩을 바꿔|룩을 바꾼/,
+    define: /\*\*룩을 바꾼다\*\*/,
+  },
+];
+
+describe("필리도르 자리 단원 용어 순서(문장마다)", () => {
+  // 쪽 머리글(「필리도르 자리」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+  const philidor: TextPlace[] = endgamePages("PH").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `필리도르 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...philidor], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(philidor, PHILIDOR_TERMS)).toEqual([]);
+  });
+});
+
 describe("룩 둘 사다리 메이트 단원 용어 순서(문장마다)", () => {
   const ladder: TextPlace[] = endgamePages("RR").flatMap((page, i) =>
     splitSentences([page.title, ...page.body].join("\n")).map(
