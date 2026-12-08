@@ -2,22 +2,32 @@ import {
   type Action,
   judgeShout,
   legalActions,
+  type OnecardCard,
   shoutWindows,
+  suitOf,
 } from "@game/onecard-engine";
 import { describe, expect, it } from "vitest";
 
+import { COUNTER_TABLE, rowOf, shortCardName } from "../counter-table";
 import {
+  AFTER_JOKER_QUIZ,
+  AFTER_JOKER_SCENE,
   BANKRUPT_SCENE,
   CALL_SCENE,
   CATCH_SCENE,
+  COUNTER_QUIZZES,
   COUNTER_SCENE,
   FINISH_SCENE,
   FOLLOW_SCENE,
   JACK_SCENE,
+  LAST_CARD_QUIZZES,
+  LAST_COUNTER_SCENE,
   NO_MOVE_SCENE,
   ONECARD_LESSONS,
   type OnecardLesson,
   SEVEN_SCENE,
+  STACK_QUIZ,
+  STACK_SCENE,
 } from "./lessons";
 import {
   createScriptBot,
@@ -169,6 +179,16 @@ describe("단원 장면이 엔진 규칙과 맞다", () => {
     ).toMatchObject({ count: 4, reason: "attack" });
     const drew = runScene(COUNTER_SCENE, [{ type: "draw" }]);
     expect(drew.state.hands[0]).toHaveLength(7);
+    // 먹으면 공격도 끝난다(설명 「공격도 거기서 끝나」)
+    expect(drew.state.attack).toBe(0);
+  });
+
+  it("마지막 카드: 공격 카드 한 장만 남으면 가져올 더미에서 한 장을 먹는다", () => {
+    const { state } = runScene(FINISH_SCENE, [
+      { type: "play", card: "H5" },
+      { type: "draw" },
+    ]);
+    expect(state.hands[0]).toHaveLength(2);
   });
 
   it("마지막 카드: ♥5를 먼저 내면 ♥A로 끝낼 수 없다", () => {
@@ -254,6 +274,104 @@ describe("단원 장면이 엔진 규칙과 맞다", () => {
     const dodged = runScene(BANKRUPT_SCENE, [{ type: "play", card: "CA" }]);
     expect(dodged.state.hands[0]).toHaveLength(16);
     expect(dodged.state.hands[1]).toHaveLength(11);
+  });
+});
+
+describe("받아치기·마지막 카드 퀴즈(답은 엔진 판정)", () => {
+  const answerOf = (q: (typeof COUNTER_QUIZZES)[number]) => q.options[q.answer];
+
+  it("받아치기 퀴즈 다섯의 답이 기본 규칙과 같다", () => {
+    expect(COUNTER_QUIZZES.map(answerOf)).toEqual([
+      "♣2",
+      "♠A",
+      "♣A",
+      "♣2",
+      "컬러 조커",
+    ]);
+  });
+
+  it("받아치기 퀴즈 보기가 받아치기 표의 모든 칸을 덮는다(2 위의 A는 같은 무늬·다른 무늬 둘 다)", () => {
+    const seen = new Set<string>();
+    for (const quiz of COUNTER_QUIZZES) {
+      const scene = quiz.scene as OnecardScene;
+      const top = scene.pile.at(-1) as OnecardCard;
+      const row = rowOf(top);
+      for (const card of scene.hands[0] ?? []) {
+        const cell = row?.cells.find((c) => c.column.has(card));
+        const side =
+          cell?.verdict === "sameSuit"
+            ? suitOf(card) === suitOf(top)
+              ? ":같은"
+              : ":다른"
+            : "";
+        seen.add(`${row?.row.id}/${cell?.column.id}${side}`);
+      }
+    }
+    const all = COUNTER_TABLE.flatMap(({ row, cells }) =>
+      cells.flatMap(({ column, verdict }) =>
+        verdict === "sameSuit"
+          ? [`${row.id}/${column.id}:같은`, `${row.id}/${column.id}:다른`]
+          : [`${row.id}/${column.id}`],
+      ),
+    );
+    expect(all).toHaveLength(13);
+    expect([...seen].sort()).toEqual([...all].sort());
+  });
+
+  it("받아치기 퀴즈 장면의 손패가 곧 보기이고, 공격 장 수는 엔진 값이다", () => {
+    for (const quiz of COUNTER_QUIZZES) {
+      const scene = quiz.scene as OnecardScene;
+      expect(quiz.options).toEqual(
+        (scene.hands[0] ?? []).map((c) => shortCardName(c)),
+      );
+    }
+    expect(
+      COUNTER_QUIZZES.map((q) => (q.scene as OnecardScene).attack),
+    ).toEqual([2, 2, 3, 3, 5]);
+  });
+
+  it("마지막 카드 퀴즈: 2·A·조커 둘은 끝낼 수 없고 7·J·Q·K는 끝낼 수 있다", () => {
+    expect(LAST_CARD_QUIZZES.map((q) => q.options[q.answer])).toEqual([
+      "♥Q",
+      "컬러 조커",
+      "받아치지 못하고 2장을 먹는다",
+    ]);
+    const options = LAST_CARD_QUIZZES.slice(0, 2).flatMap((q) => q.options);
+    expect(options.sort()).toEqual(
+      ["♥2", "흑백 조커", "♥A", "♥Q", "♥7", "♥J", "컬러 조커", "♥K"].sort(),
+    );
+  });
+
+  it("공격받는 중 마지막 한 장이 받아칠 수 있는 ♠2여도 먹기뿐이고, 먹으면 3장이 된다", () => {
+    expect(sceneMoves(LAST_COUNTER_SCENE)).toEqual([{ type: "draw" }]);
+    const drew = runScene(LAST_COUNTER_SCENE, [{ type: "draw" }]);
+    expect(drew.state.hands[0]).toHaveLength(3);
+  });
+
+  it("셋이 쌓이면 2+2+5 = 9장을 먹는다(엔진으로 센 답)", () => {
+    expect(STACK_QUIZ.options[STACK_QUIZ.answer]).toBe("9장");
+    expect(STACK_QUIZ.explain).toContain("모두 9장이 쌓였어요.");
+    const { state } = runScene(STACK_SCENE, [
+      { type: "play", card: "S2" },
+      { type: "draw" },
+    ]);
+    expect(state.hands[0]).toHaveLength(2 + 9);
+  });
+
+  it("조커 공격을 먹은 뒤에는 공격이 끝나고 맨 위가 조커라 아무 카드나 낸다", () => {
+    expect(AFTER_JOKER_QUIZ.options[AFTER_JOKER_QUIZ.answer]).toBe(
+      "◆8·♥5·♣10 모두",
+    );
+    const { state } = runScene(AFTER_JOKER_SCENE, []);
+    expect(state.turn).toBe(0);
+    expect(state.attack).toBe(0);
+    expect(state.pile.at(-1)).toBe("JK");
+    expect(state.hands[1]).toHaveLength(4 + 5);
+  });
+
+  it("공격 단원은 퀴즈 열둘(쌓인 장 수 둘, 받아치기 다섯, 조커 공격 뒤 하나, 마지막 카드 넷)이다", () => {
+    const attack = ONECARD_LESSONS.find((l) => l.id === "attack");
+    expect(attack?.steps.filter((s) => s.kind === "quiz")).toHaveLength(12);
   });
 });
 
