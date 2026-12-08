@@ -258,7 +258,9 @@ function EndgamePractice({
         goal === "queen"
           ? `${played.current}수 만에 퀸을 만들었어요.`
           : goal === "hold"
-            ? `${played.current}수를 버텨 흑이 폰을 퀸으로 만들지 못했어요.`
+            ? played.current < limit
+              ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`
+              : `${played.current}수를 버티는 동안 흑이 이기는 수를 만들지 못했어요.`
             : `${played.current}수 만에 메이트했어요.`,
         ...(best ? [`이 시작 판은 가장 빠르면 ${best}수예요.`] : []),
       ];
@@ -325,7 +327,7 @@ function EndgamePractice({
         goal === "queen"
           ? "퀸이 됐어요!"
           : goal === "hold"
-            ? "비겼어요!"
+            ? "버텼어요!"
             : "체크메이트!"
       }
       wrongText={failed.status}

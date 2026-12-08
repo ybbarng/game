@@ -88,7 +88,9 @@ export const DRILL_GOAL: Record<EndgamePiece, "mate" | "queen" | "hold"> = {
  * 룩 둘은 흑이 어떻게 받아도 표본 8만여 판에서 18수 안에 끝났다(ladder-guide.test.ts).
  * 폰은 퀸이 될 때까지의 수다. 방법이 쓰는 범위의 판 모두에서 흑이 어떻게 받아도 8수 안에 퀸이 됐다(pawn-guide.test.ts).
  * 단계를 하나씩 빼 보면 「쉬기」 60판·「옆에서 밀기」 196판·「스테일메이트 피하기」 10판이 실패한다.
- * 필리도르는 버텨야 하는 수다. 방법대로 두면 표본 판 모두에서 흑이 어떻게 두어도 이기지 못한다(bench, 끝이 없다)
+ * 필리도르는 버텨야 하는 수다(그 사이 흑이 바로 이기는 수가 생기지 않으면 성공, 끝까지 비기는지는 판정하지 않는다).
+ * 방법대로 두면 표본 판(흑 폰 4번째 가로줄의 필리도르 자리, a~h폰) 모두에서 흑이 어떻게 두어도 끝까지 이기지 못함을
+ * bench(`chess-ai` `rook-ending.strength.ts`)가 확인했다
  */
 export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {
   Q: 25,
@@ -350,7 +352,8 @@ export const ENDGAME_SETS: readonly EndgameSet[] = [
     piece: "PH",
     title: "필리도르 자리에서 비기기",
     summary: `킹과 룩으로 흑의 킹·룩·폰을 막아 비겨요. 룩을 셋째 줄에 두고 기다리다가, 흑 폰이 다가오면 먼 끝에서 뒤로 체크해요. ${ENDGAME_LIMIT.PH}수를 버티면 성공이에요.`,
-    // 위키백과 「Philidor position」 첫 그림(e폰) → 가운데에 가까운 c폰 → 나이트 폰(g폰). 모두 bench 표본 판이다
+    // 위키백과 「Philidor position」 첫 그림(e폰) → 가운데에 가까운 c폰 → 나이트 폰(g폰). 셋 모두 bench 표본 판이다
+    // (표본은 흑 폰 4번째 가로줄, a~h폰 모두. rook-lesson.test.ts가 표본에 드는지 센다)
     drills: drills("PH", [
       "8/8/8/8/4pk2/R7/7r/4K3 w - - 0 1",
       "8/8/8/8/2pk4/7R/r7/2K5 w - - 0 1",

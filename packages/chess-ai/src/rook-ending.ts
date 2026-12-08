@@ -774,21 +774,26 @@ export function lucenaCanonical(): RookEnding[] {
 }
 
 /**
- * 필리도르 꼴의 시작 판(백 차례, 위키백과 「Philidor position」의 조건을 백이 지키는 쪽으로): 백 킹이 흑 폰의 승급 칸이나
- * 그 옆 칸, 흑 폰이 아직 백의 셋째 가로줄에 오지 않음(4~6번째 가로줄), 흑 킹이 셋째 가로줄 너머(4번째 이상),
- * 백 룩이 셋째 가로줄, 흑 룩은 아무 칸. 좌우 거울 판은 같은 판이라 폰 a~d만. 두 편 모두 체크가 아닌 판만.
+ * 필리도르 꼴의 시작 판(백 차례, 강의 「필리도르 자리」 네 가지): 백 킹이 흑 폰의 승급 칸, 흑 폰이 4번째 가로줄(셋째 줄 바로 위),
+ * 흑 킹이 4번째 가로줄 이상(폰보다 백 쪽으로 앞서지 않음), 백 룩이 셋째 가로줄, 흑 룩은 아무 칸. 폰 a~h 모두.
+ * 흑 킹이 체크인 판(놓일 수 없음)은 뺀다. 백 킹이 체크인 판은 넣는다. 흑 룩이 셋째 가로줄에 서거나 흑이 백 룩을 노리는 판은 「백 룩이 셋째 줄에서
+ * 흑 킹을 막는다」가 깨져 뺀다(`keep`으로 넣어 재 볼 수 있다, docs/26 6절). 위키백과는 킹이 승급 칸 옆이거나 폰이 더 먼
+ * 판도 필리도르 자리라 부르지만 이 방법으로는 지는 판이 남아 넣지 않는다(`kings`·`ranks`로 재 볼 수 있다).
  * `every`판마다 하나를 고른다(앞에서부터 `offset`번째부터)
  */
 export function philidorStarts(
   every = 1,
   offset = 0,
-  files: readonly number[] = [0, 1, 2, 3],
+  files: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7],
   kings: readonly (readonly [number, number])[] = [[0, 7]],
+  /** 범위를 재는 도구용: 빼는 조건을 끈다(rank3 흑 룩 셋째 줄, attack 흑이 백 룩을 노림) */
+  keep: { rank3?: boolean; attack?: boolean } = {},
+  ranks: readonly number[] = [4],
 ): RookEnding[] {
   const out: RookEnding[] = [];
   let n = 0;
   for (const pf of files)
-    for (let pr = 4; pr <= 4; pr++)
+    for (const pr of ranks)
       for (const [kx, ky] of kings) {
         const wkf = pf + kx;
         if (wkf < 0 || wkf > 7) continue;
@@ -806,10 +811,10 @@ export function philidorStarts(
                 turn: "w",
                 queen: -1,
               };
-              if (!sane(s) || inCheckSide(s, "w")) continue;
+              if (!sane(s)) continue;
               // 흑 룩이 백 룩과 같은 셋째 가로줄에 서거나, 흑이 백 룩을 노리면 백 룩이 그 줄을 지킨다는 조건이 깨진다
-              if (rankFor("w", br) === 3) continue;
-              if (attackedBy(s, s.wr, "b")) continue;
+              if (!keep.rank3 && rankFor("w", br) === 3) continue;
+              if (!keep.attack && attackedBy(s, s.wr, "b")) continue;
               // 흑 킹은 폰 옆이나 뒤(위키백과 그림은 폰 옆): 폰보다 백 쪽으로 앞선 판은 뺀다
               if (rankFor("w", bk) < pr) continue;
               if (n++ % every === offset) out.push(s);

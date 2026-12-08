@@ -441,9 +441,22 @@ describe("룩 끝내기 방법 확인", () => {
           [1, 6],
         ]
       : [[0, 7]];
-    const starts = philidorStarts(every, 0, files, kings);
+    const loose = (process.env.LOOSE ?? "").split(",");
+    const ranks = (process.env.RANKS ?? "4").split(",").map(Number);
+    const starts = philidorStarts(
+      every,
+      0,
+      files,
+      kings,
+      {
+        rank3: loose.includes("rank3"),
+        attack: loose.includes("attack"),
+      },
+      ranks,
+    );
     for (const tie of ["first", "last"] as const) {
-      const p = provePhilidor(starts, tie, 8);
+      // 실패한 판(닿은 판 가운데 방법이 지는 판)을 넉넉히 센다
+      const p = provePhilidor(starts, tie, 1_000_000);
       console.log(
         `필리도르 ${tie}: 시작 ${starts.length}, 판 ${p.nodes}, 실패 ${p.failures.length}, ${((performance.now() - t) / 1000).toFixed(1)}초`,
       );

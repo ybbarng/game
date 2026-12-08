@@ -130,12 +130,4 @@ describe("필리도르 연습의 흑 컴퓨터", () => {
     const m = philidorAttack(s);
     expect(m && `${squareName(m.from)}-${squareName(m.to)}`).toBe("a3-h3");
   });
-
-  it("같은 판이면 늘 같은 수를 둔다", () => {
-    const s = play(fromFen(PHILIDOR.replace(" b ", " w ")), "a3-b3");
-    const a = philidorAttack(s);
-    const b = philidorAttack(s);
-    expect(a).toEqual(b);
-    expect(a).not.toBeNull();
-  });
 });

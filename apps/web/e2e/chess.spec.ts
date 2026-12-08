@@ -1354,14 +1354,14 @@ test(
       const hint = page.locator("[data-hint]");
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑이 두는 중…|비겼어요!/);
-      if ((await status.textContent()) === "비겼어요!") break;
+      await expect(status).toHaveText(/흑이 두는 중…|버텼어요!/);
+      if ((await status.textContent()) === "버텼어요!") break;
       await page.clock.fastForward(700);
       await expect(status).toHaveText(
         `흑이 폰을 퀸으로 만들지 못하게 12수를 버티세요. 지금 ${move + 1}수째예요.`,
       );
     }
-    await expect(status).toHaveText("비겼어요!");
+    await expect(status).toHaveText("버텼어요!");
     await page.screenshot({ path: info.outputPath("chess-philidor-held.png") });
   },
 );
