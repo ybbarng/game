@@ -7,8 +7,9 @@
  *   정답은 판 맨 끝 줄이며 지금 흑이 둘러싼 눈 자리 밖이다. 두면 눈 자리가 늘고, 백이 먼저 두면 흑이 살 수 없다
  *   (life.test.ts·widen-race.test.ts)
  * - 먹여치기: 첫 수는 노리는 무리의 활로에 두는 한 점 단수(아무것도 따내지 않고 환격도 아니다)이고,
- *   `within`수 안에 따내는 첫 수가 그 하나뿐이다. 반대쪽에서 바로 단수를 치면 백이 정답 자리에 이어 활로가 는다
- *   (study.test.ts·widen-race.test.ts)
+ *   `within`수 안에 따내는 첫 수가 그 하나뿐이다. 반대쪽에서 바로 단수를 치면 백이 정답 자리에 이어 활로가 는다.
+ *   판 전체 첫 수부터 잡기 읽기가 훑는 모든 수순(오답 쪽 포함)에서 같은 판 금지에 막히는 수가 0번이다
+ *   (2026-12-08 HQ 결정으로 오답 쪽에 막힘이 있던 1·5·6·8번을 바꿈, study.test.ts·widen-race.test.ts)
  * - 수상전: 판 끝 띠 안에서 흑·백 무리가 맞붙고 셋째 줄은 벽이다. 빈 자리는 모두 두 무리의 활로이고,
  *   정답은 공배가 아닌 백의 바깥 활로다. 정답이면 백 무리를, 다른 수면 흑 무리를 실제로 따낸다(빅으로 끝나는 판 없음)
  *   (widen-race.test.ts)
@@ -113,11 +114,11 @@ export const THROW_INS: readonly (Stones & {
   within: number;
 })[] = [
   {
-    black: ["C4", "C3", "D3", "B2", "C2"],
-    white: ["A4", "A2", "D2", "A1"],
-    target: "A2",
-    solution: "A3",
-    within: 4,
+    black: ["F4", "F3", "G3", "G2", "F1"],
+    white: ["H4", "J3", "G1", "H1", "J1"],
+    target: "J1",
+    solution: "J2",
+    within: 3,
   },
   {
     black: ["E4", "D3", "F3", "D2", "D1"],
@@ -141,18 +142,18 @@ export const THROW_INS: readonly (Stones & {
     within: 4,
   },
   {
-    black: ["H8", "F7", "G7", "J5"],
-    white: ["F9", "H9", "J9", "G6", "G5", "H5"],
-    target: "H9",
-    solution: "G9",
+    black: ["B7", "C7", "D6", "A5", "B5", "C5"],
+    white: ["A9", "B9", "C9", "A7", "A6"],
+    target: "A6",
+    solution: "A8",
     within: 4,
   },
   {
-    black: ["B8", "C8", "C7", "D7", "C6"],
-    white: ["A9", "C9", "A8", "D8", "A6"],
-    target: "A9",
-    solution: "A7",
-    within: 4,
+    black: ["E8", "E7", "G7", "H7", "J7", "G6", "J6"],
+    white: ["E9", "G9", "J9", "J8"],
+    target: "J8",
+    solution: "H9",
+    within: 3,
   },
   {
     black: ["G4", "H4", "J4", "F3", "G3"],
@@ -162,10 +163,10 @@ export const THROW_INS: readonly (Stones & {
     within: 3,
   },
   {
-    black: ["A5", "C5", "D4", "B3", "C3"],
-    white: ["A4", "B4", "C4", "A3", "B2", "D2"],
-    target: "C4",
-    solution: "A2",
+    black: ["G8", "F7", "G7", "J7", "H6", "J6"],
+    white: ["F9", "G9", "H8", "H7", "F6"],
+    target: "H8",
+    solution: "H9",
     within: 4,
   },
 ];

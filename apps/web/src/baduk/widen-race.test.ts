@@ -109,12 +109,10 @@ describe("넓혀서 살기", () => {
 
 describe("먹여치기: 되풀이 없음", () => {
   it.each(rows(throwIns))(
-    "%s: 정답 첫 수 뒤 잡기 읽기가 훑는 모든 수순에서 길에 나온 판이 다시 나오는 수가 0번이다(정답 읽기에 패·되풀이가 끼지 않는다)",
+    "%s: 판 전체 첫 수부터 잡기 읽기가 훑는 모든 수순(오답 쪽 포함)에서 길에 나온 판이 다시 나오는 수가 0번이다(정답 하나뿐·오답 판정에 패가 끼지 않는다)",
     (_id, p) => {
       const { board } = puzzleState(p);
-      expect(
-        captureRepeats(board, 1, targetOf(p), p.within, solutionOf(p)),
-      ).toBe(0);
+      expect(captureRepeats(board, 1, targetOf(p), p.within)).toBe(0);
     },
   );
 });
