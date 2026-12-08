@@ -22,13 +22,13 @@ import {
 } from "@game/baduk-engine";
 
 import { copula, hasBatchim, obj, ro, subj, topic, wa } from "@/lib/josa";
-
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
   LIFE_SHAPE_NAMES,
   type LifeShape,
 } from "./puzzles";
+import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
 import {
   koLossOf,
   PUZZLE_SIZE,
@@ -140,6 +140,7 @@ export function explainSolved(
   movesPlayed: number,
 ): string[] {
   const first = isFirstInSet(puzzle);
+  if (isRaceApply(puzzle)) return explainRaceApply(puzzle, first);
   if (puzzle.kind === "race") return explainRace(puzzle, first);
   if (puzzle.kind === "life")
     return puzzle.shape
@@ -995,6 +996,42 @@ function explainRace(puzzle: Race, first: boolean): string[] {
       others.length <= 2
         ? `${orText(others)}에 두면 백이 먼저 흑 무리를 따내요.`
         : `${others.join("·")} 가운데 어디에 두어도 백이 먼저 흑 무리를 따내요.`,
+    );
+  return out;
+}
+
+/**
+ * 수상전 응용(끝까지 두어 따내기): 처음 공배와 공동 공배, 첫 수 갈래(길목 막기·끊기·수 늘리기)의 까닭,
+ * 그다음 바깥 공배부터 메워 백이 먼저 단수가 되고 공동 공배를 마지막에 메워 따낸다는 것.
+ * 사실은 처음 판에서 센 값이고(`raceApplyFacts`), race-apply.test.ts가 모든 맞는 수순에서 다시 확인한다
+ */
+function explainRaceApply(puzzle: RaceApply, first: boolean): string[] {
+  const f = raceApplyFacts(puzzle);
+  const move = named(f.first);
+  const shared = listNames(f.shared);
+  const out: string[] = [
+    `흑 공배는 ${listNames(f.black)} ${libsText(f.black.length)}, △ 백 공배는 ${listNames(f.white)} ${copula(libsText(f.white.length))}. 그 가운데 ${subj(shared)} 두 무리가 함께 쓰는 공동 공배예요.`,
+  ];
+  if (puzzle.playOut === "block")
+    out.push(
+      `${topic(move)} 백이 넓은 곳으로 나갈 길목이에요. 백이 먼저 ${ro(move)} 나가면 흑이 잡을 수 없어, ${obj(move)} 먼저 막았어요.`,
+    );
+  else if (puzzle.playOut === "cut")
+    out.push(
+      `${topic(move)} △ 백 무리가 약한 백 돌 ${wa(listNames(f.weak))} 이어지는 곳이에요. 백이 먼저 이으면 백 공배가 ${places(f.white.length)}에서 ${ro(places(f.libsAfter))} 늘어 흑이 잡을 수 없어, ${obj(move)} 먼저 끊었어요.`,
+    );
+  else {
+    out.push(
+      `${move}에 두어 흑 무리를 약한 흑 돌 ${wa(listNames(f.weak))} 이었어요. 흑 공배가 ${places(f.black.length)}에서 ${ro(places(f.libsAfter))} 늘어요. 백이 먼저 ${move}에 두면 흑이 잡혀요.`,
+    );
+    if (first) out.push("이렇게 공배를 늘리는 수를 수 늘리기라고 해요.");
+  }
+  out.push(
+    `그다음 백의 바깥 공배 ${obj(listNames(f.outside))} 메우자 백 무리가 먼저 단수가 됐어요. 공동 공배 ${topic(shared)} 마지막에 메워 백 ${obj(points(f.stones))} 따냈어요.`,
+  );
+  if (first)
+    out.push(
+      "바깥 공배가 남았을 때 공동 공배부터 메우면 흑 공배도 함께 줄어, 백이 먼저 흑 무리를 따내요.",
     );
   return out;
 }

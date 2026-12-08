@@ -15,6 +15,8 @@ import {
   step as playStep,
   pointAt,
   type RaceProblem,
+  raceAfter,
+  raceDefense,
   type Stone,
   solveEndgame,
   tryPlace,
@@ -234,6 +236,8 @@ export const raceProblem = (puzzle: Race): RaceProblem => ({
 /**
  * 내 수를 판정한다.
  * - 사활·수상전: 첫 수가 정답이면 푼 것이다
+ * - 수상전 응용(끝까지 두어 따내기): 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞고,
+ *   백 무리를 따내면 푼 것이다(race-apply.test.ts가 모든 수순에서 판정과 엔진 결과가 같은지 본다)
  * - 잡기: 노리는 돌을 따내면 푼 것이다. 첫 수는 정답 자리만, 그다음은 남은 수 안에 따내는 수면 맞다.
  *   긴 축·축머리는 그다음 수도 축(단수만 쳐서 잡는 길)으로 남은 수 안에 따내야 맞다
  * - 팻감 쓰기: 첫 수는 팻감, 백이 받은 뒤 둘째 수로 되따내면 푼 것이다
@@ -245,6 +249,23 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
+  if (puzzle.kind === "race" && puzzle.playOut) {
+    // 끝까지 두어 따내기: 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞다
+    if (step === 0 && move !== solutionOf(puzzle)) return "wrong";
+    // 수상전 읽기는 정한 자리 안만 본다. 그 밖의 수는 읽기가 맞다고 할 수 없어 틀린 수로 본다(쉬기와 같다)
+    if (!puzzle.area.map(at).includes(move)) return "wrong";
+    const placed = tryPlace(state.board, move, 1);
+    if (!placed.ok) return "wrong";
+    if (placed.board[targetOf(puzzle)] !== 2) return "solved";
+    return raceAfter(
+      state.board,
+      raceProblem(puzzle),
+      move,
+      raceDepth(puzzle),
+    ) === 1
+      ? "next"
+      : "wrong";
+  }
   if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
   if (puzzle.kind === "endgame") {
@@ -308,6 +329,16 @@ export function defenseFor(
     return puzzle.reply
       ? { type: "place", at: at(puzzle.reply) }
       : { type: "pass" };
+  if (puzzle.kind === "race" && puzzle.playOut) {
+    // 끝까지 두어 따내기: 흑이 따내기까지 가장 오래 걸리게 버틴다(엔진 `raceDefense`)
+    const d = raceDefense(
+      state.board,
+      raceProblem(puzzle),
+      raceDepth(puzzle),
+      state.positions,
+    );
+    return d === null ? { type: "pass" } : { type: "place", at: d };
+  }
   if (puzzle.kind !== "capture") return { type: "pass" };
   if (LADDER_THEMES.includes(puzzle.theme)) {
     const d = ladderDefense(state.board, 1, targetOf(puzzle), state.positions);

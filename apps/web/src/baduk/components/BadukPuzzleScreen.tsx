@@ -164,6 +164,15 @@ const RACE_TEXT = {
   hint: "두 무리가 함께 쓰는 공동 공배를 메우면 흑 공배도 줄어요. 백 무리에만 붙은 바깥 공배를 찾아요.",
 } as const;
 
+/** 수상전 응용(끝까지 두어 따내기): 백이 받은 뒤에도 흑이 따낼 때까지 둔다 */
+const RACE_APPLY_TEXT = {
+  prompt: "수상전을 끝까지 두어 △ 백 무리를 따내세요.",
+  follow: "백이 흑 공배를 메웠어요. 계속 두어 △ 백 무리를 따내세요.",
+  solved: "수상전을 끝까지 두어 이겼어요!",
+  wrong: "그 수로는 백이 먼저 흑 무리를 따내요.",
+  hint: "백이 넓은 곳으로 나갈 길목, 백이 약한 백 돌과 이을 곳, 흑이 약한 흑 돌과 이을 곳 가운데 하나를 먼저 둬요. 그다음은 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
+} as const;
+
 /** 바둑 문제 하나. 흑이 둔다 */
 export function BadukPuzzleScreen({
   puzzleId,
@@ -257,7 +266,12 @@ function BadukPuzzleRun({
   const widen = puzzle.kind === "life" && puzzle.widen === true;
   const narrow = puzzle.kind === "life" && puzzle.narrow === true;
   const falseEye = puzzle.kind === "life" && puzzle.falseEye === true;
-  const race = puzzle.kind === "race" ? RACE_TEXT : null;
+  const race =
+    puzzle.kind !== "race"
+      ? null
+      : puzzle.playOut
+        ? RACE_APPLY_TEXT
+        : RACE_TEXT;
   const turnText = ko ?? endgame;
   const goal = turnText
     ? run.step === 0
@@ -268,7 +282,9 @@ function BadukPuzzleRun({
         ? capture.prompt
         : (capture.follow ?? "계속 몰아 따내세요.")
       : race
-        ? race.prompt
+        ? run.step > 0 && "follow" in race
+          ? race.follow
+          : race.prompt
         : live
           ? "△ 흑 무리를 살리세요."
           : "△ 백 무리를 잡으세요.";

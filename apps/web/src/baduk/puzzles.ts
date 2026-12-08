@@ -15,7 +15,7 @@
  * - 축이 막히면 장문: 두 단수 모두 축머리에 막히고 장문 하나로만 잡히는 판. 엔진으로 찾았다(net-blocked.test.ts)
  * - 끝내기(큰 곳부터·선수부터): 다 막힌 판에 끝내기 두 곳만 남긴 판. 엔진으로 찾았고, 두 곳 안에서만 끝까지 읽는
  *   `solveEndgame`으로 정답이 하나뿐인지, 끝내기 크기(`endgameSize`)와 선수인지 본다(endgame.test.ts)
- * - 넓혀서 살기·먹여치기·수상전·네 곳 끝내기(2026-12-08 단원 나누기): 자료와 고른 조건은 puzzles-more.ts
+ * - 넓혀서 살기·먹여치기·수상전·네 곳 끝내기(2026-12-08 단원 나누기), 수상전 응용(2026-12-09): 자료와 고른 조건은 puzzles-more.ts
  * 해설은 장면에서 엔진으로 만든다(study-explain.ts). 묶음 첫 문제는 개념을, 뒤 문제는 그 판의 사실을 짚는다.
  */
 import {
@@ -24,6 +24,7 @@ import {
   ENDGAME_FOUR,
   FALSE_EYES,
   NARROWS,
+  RACE_APPLIES,
   RACES,
   THROW_INS,
   WIDEN,
@@ -65,6 +66,14 @@ export type EndgameMode =
   | "double"
   | "compare"
   | "four";
+
+/**
+ * 수상전 응용(끝까지 두어 따내기)의 첫 수 갈래.
+ * block: 백 무리가 넓은 곳으로 나갈 길목(백의 바깥 공배)을 먼저 막는다.
+ * cut: 백 무리가 약한 백 돌과 이어 공배를 늘릴 곳(백의 바깥 공배)을 먼저 끊는다.
+ * extend: 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘린다(수 늘리기)
+ */
+export type RaceLead = "block" | "cut" | "extend";
 
 /** 이름 있는 눈 모양: 직삼, 곡삼, T자 네 집, 오궁도화, 뭉친 다섯 집, 매화육궁 */
 export type LifeShape =
@@ -163,6 +172,11 @@ export type BadukPuzzle = {
       kind: "race";
       area: readonly string[];
       mine: string;
+      /**
+       * 끝까지 두어 따내기(수상전 응용): 첫 수 뒤에도 백이 가장 오래 버티게 받고, 흑이 백 무리를 따낼 때까지 둔다.
+       * 값은 첫 수의 갈래다(`RaceLead`)
+       */
+      playOut?: RaceLead;
     }
 );
 
@@ -2235,6 +2249,23 @@ const raceSet = (
   })),
 });
 
+/** 수상전 응용(끝까지 두어 따내기) */
+const raceApplySet = (
+  title: string,
+  summary: string,
+  raws: typeof RACE_APPLIES,
+): BadukPuzzleSet => ({
+  id: "race-apply",
+  title,
+  summary,
+  puzzles: raws.map(({ lead, ...p }, i) => ({
+    id: `race-apply-${i + 1}`,
+    kind: "race",
+    playOut: lead,
+    ...p,
+  })),
+});
+
 export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   captureSet(
     "atari",
@@ -2388,6 +2419,11 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "수상전",
     "흑 무리와 백 무리가 맞붙어, 서로 상대 활로를 먼저 메워 따내려는 싸움을 수상전이라고 해요. 수상전에서는 두 무리의 활로를 공배라고 불러요. 백 무리에만 붙은 바깥 공배부터 메우고, 두 무리가 함께 쓰는 공동 공배는 마지막에 메워요.",
     RACES,
+  ),
+  raceApplySet(
+    "수상전 응용",
+    "수상전을 끝까지 둬 봐요. 두 무리의 활로를 공배라고 하고, 한 무리에만 붙은 공배를 바깥 공배, 두 무리가 함께 쓰는 공배를 공동 공배라고 해요. 흑이 두면 백도 흑 공배를 메우며 버텨요. 첫 수는 세 갈래 가운데 하나예요. 백이 넓은 곳으로 나갈 길목을 막거나, 백이 약한 백 돌과 이을 곳을 끊거나, 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘려요. 공배를 늘리는 수를 수 늘리기라고 해요. 그다음에는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워 따내요.",
+    RACE_APPLIES,
   ),
   endgameSet(
     "four",
