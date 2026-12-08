@@ -19,7 +19,6 @@
  */
 
 import {
-  attackedBy,
   inCheckSide,
   type KrrkBoard,
   type KxkPiece,
@@ -42,6 +41,7 @@ import {
   type LucenaRule,
   lucenaDefense,
   lucenaMove,
+  lucenaVerdict,
   type PhilidorRule,
   philidorAttack,
   philidorMove,
@@ -519,7 +519,12 @@ export function drillBest(piece: EndgamePiece, b: DrillBoard): number | null {
   return kxkWhiteDistance(piece, b.wk, b.bk, b.p);
 }
 
-/** 실패한 까닭(draw: 폰 연습에서 이길 수 없는 판이 됨, beaten: 필리도르 연습에서 흑이 이기는 수가 생김) */
+/**
+ * 실패한 까닭. stalemate: 스테일메이트(루세나도), lost: 흑 킹이 퀸·룩(폰)을 잡을 수 있음, limit: 정해진 수를 넘김,
+ * draw: 폰 연습에서 이길 수 없는 판이 됨, 루세나에서 비기는 판이 됐거나 흑이 다음 수에 비기는 판을 만들 수 있음,
+ * beaten: 필리도르 연습에서 흑이 이기는 수가 생김, rook: 루세나에서 흑이 다음 수에 아무도 지키지 않는 내 룩을 잡아
+ * 이기는 판이 아니게 할 수 있음(루세나의 셋은 `@game/chess-ai` `lucenaVerdict`가 정한다)
+ */
 export type DrillMiss =
   | "stalemate"
   | "lost"
@@ -565,21 +570,11 @@ function judgeLucena(
   move: { from: number; to: number },
   step: number,
 ): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
-  const a = playRook(before.rook as RookEnding, move);
-  const out = rookOutcome(a);
-  if (out === "win") return { verdict: "solved" };
-  if (out === "hold") return { verdict: "wrong", miss: "draw" };
-  const replies = rookMoves(a);
-  // 흑이 아무도 지키지 않는 내 룩을 바로 잡을 수 있으면 실패(방법대로 두면 생기지 않는다, bench 점검 도구).
-  // 비기는 응수가 함께 있어도 이 까닭을 먼저 알린다
-  if (
-    a.wr >= 0 &&
-    !attackedBy(a, a.wr, "w") &&
-    replies.some((m) => m.to === a.wr)
-  )
-    return { verdict: "wrong", miss: "rook" };
-  if (replies.some((m) => rookOutcome(playRook(a, m)) === "hold"))
-    return { verdict: "wrong", miss: "draw" };
+  // 실패 조건은 증명(`proveLucena`)과 같은 함수 하나로 센다: 강의 범위 판 모두 실패 0이면 방법대로 두는 한
+  // 연습에서 어떤 실패도 나오지 않는다. 정해진 수(가장 긴 10수보다 길다)만 판정이 따로 본다
+  const v = lucenaVerdict(before.rook as RookEnding, move);
+  if (v === "win") return { verdict: "solved" };
+  if (v !== "next") return { verdict: "wrong", miss: v };
   if (step + 1 >= ENDGAME_LIMIT.LU) return { verdict: "wrong", miss: "limit" };
   return { verdict: "next" };
 }

@@ -1313,7 +1313,7 @@ test(
     await expect(rook.getByText("0/3")).toBeVisible();
     await rook.getByRole("button", { name: "풀기 시작" }).click();
 
-    // 처음 여는 연습은 단원부터: 맥락 → 루세나 자리 → 다리 놓기 → 자르는 세로줄 → … → 킹 나가기(그림의 초록 고리) → … → 연습
+    // 처음 여는 연습은 단원부터: 맥락 → 루세나 자리 → 자르는 세로줄 → 다리 놓기 → 늘 지킬 것 → 방법 → 그림 다섯(둘째 킹 나가기, 초록 고리) → 연습
     const lesson = page.getByRole("region", { name: "방법" });
     await expect(lesson.getByRole("heading")).toHaveText(
       "룩 끝내기: 이기는 쪽",
@@ -1362,7 +1362,9 @@ test(
     await expect(status).toHaveText("이기는 판이 됐어요!");
     // 방법대로 두면 b폰이 퀸이 되어 끝난다(흑 룩을 잡아 끝나지 않는다)
     await expect(
-      page.getByText(/\d+수 만에 폰을 무사히 퀸으로 만들었어요\./),
+      page.getByText(
+        /\d+수 만에 폰을 퀸으로 만들었고, 흑이 그 퀸을 되잡히지 않고 잡을 수 없어요\./,
+      ),
     ).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-lucena-won.png") });
   },

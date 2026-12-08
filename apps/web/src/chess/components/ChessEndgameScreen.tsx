@@ -188,7 +188,7 @@ function missText(
   if (miss === "rook")
     return {
       status: "흑이 내 룩을 잡을 수 있어요.",
-      hint: "아무도 지키지 않는 룩을 흑 킹이나 흑 룩이 노리는 칸에 두지 않아요. 방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요.",
+      hint: "내 수를 둔 뒤 흑 킹이나 흑 룩이 노리는 내 룩을 아무도 지키지 않으면 흑이 잡아요. 룩을 그런 칸으로 옮겼을 때, 킹이 떠나 룩을 지키지 않게 됐을 때, 노림받던 룩을 그대로 두었을 때 모두 그래요. 방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요.",
     };
   if (miss === "draw")
     return {
@@ -271,7 +271,7 @@ function EndgamePractice({
           ? `${played.current}수 만에 퀸을 만들었어요.`
           : goal === "win"
             ? {
-                queen: `${played.current}수 만에 폰을 무사히 퀸으로 만들었어요.`,
+                queen: `${played.current}수 만에 폰을 퀸으로 만들었고, 흑이 그 퀸을 되잡히지 않고 잡을 수 없어요.`,
                 rook: `${played.current}수 만에 흑 룩을 잡아 이기는 판이 됐어요.`,
                 mate: `${played.current}수 만에 체크메이트했어요.`,
                 other: `${played.current}수 만에 이기는 판이 됐어요.`,

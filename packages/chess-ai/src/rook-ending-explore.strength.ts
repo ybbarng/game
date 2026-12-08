@@ -25,6 +25,7 @@ import {
   lucenaDefinition,
   lucenaMove,
   lucenaStarts,
+  lucenaVerdict,
   philidorMove,
   philidorStarts,
   proveLucena,
@@ -768,40 +769,98 @@ describe("루세나 규칙 배우기(도구)", () => {
   );
 });
 
+describe("루세나 실패 까닭(도구)", () => {
+  it.runIf(process.env.WHY)(
+    "증명이 실패로 센 판에서, 공용 판정이 실패로 보는 첫 자리까지 흑의 갈래를 따라간다",
+    () => {
+      for (const f of (process.env.WHY as string).split(";")) {
+        let s = fromFen(`${f.trim()} w`);
+        const line: string[] = [];
+        for (let i = 0; i < 30; i++) {
+          const g = lucenaMove(s);
+          if (!g) {
+            line.push("수 없음");
+            break;
+          }
+          const v = lucenaVerdict(s, g);
+          line.push(`${fen(s)}  ${sq(g.from)}-${sq(g.to)} ${g.rule} → ${v}`);
+          if (v !== "next") break;
+          const a = playRook(s, g);
+          const bad = rookMoves(a)
+            .map((r) => playRook(a, r))
+            .find(
+              (b) =>
+                rookOutcome(b) === null && proveLucena([b]).failures.length > 0,
+            );
+          if (!bad) {
+            line.push("(실패 갈래 없음: 맴돌기나 깊이 상한)");
+            break;
+          }
+          s = bad;
+        }
+        console.log(line.join("\n"));
+      }
+    },
+  );
+});
+
 describe("루세나 흑 응수 시간(도구)", () => {
   it.runIf(process.env.DEFENSE_TIME)(
-    "강의 범위 판에서 백이 방법이 아닌 수를 두었을 때 lucenaDefense 한 번의 시간을 잰다",
+    "강의 범위 판에서 무작위 수 3~5개를 둔 흑 차례 판마다 lucenaDefense 한 번의 시간과 상한에 닿은 비율을 잰다",
     () => {
       const times: number[] = [];
       let worst = "";
       let worstMs = 0;
+      let hits = 0;
       const budget = Number(process.env.BUDGET ?? 4000);
-      // EVERY=n: 시작 판 n개마다 하나만(빨리 어림할 때)
-      const every = Number(process.env.EVERY ?? 1);
-      lucenaDefinition().forEach((s, i) => {
-        if (i % every) return;
-        const g = lucenaMove(s);
-        for (const m of rookMoves(s)) {
-          if (g && m.from === g.from && m.to === g.to) continue;
-          const a = playRook(s, m);
-          if (rookOutcome(a) !== null) continue;
-          const t0 = performance.now();
-          lucenaDefense(a, budget);
-          const dt = performance.now() - t0;
-          if (dt > worstMs) {
-            worstMs = dt;
-            worst = fen(a);
+      const samples = Number(process.env.SAMPLES ?? 500);
+      // 씨앗을 고정한 난수(mulberry32): 언제 돌려도 같은 판들
+      let seed = Number(process.env.SEED ?? 20261209) >>> 0;
+      const rand = () => {
+        seed = (seed + 0x6d2b79f5) >>> 0;
+        let t = seed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const starts = lucenaDefinition();
+      // 시작 판에서 백·흑 번갈아 무작위 수 3~5개(반수)를 두고, 흑 차례 판이면 lucenaDefense를 한 번 부른다
+      while (times.length < samples) {
+        let s = starts[Math.floor(rand() * starts.length)] as RookEnding;
+        const plies = 3 + Math.floor(rand() * 3);
+        let ok = true;
+        for (let k = 0; k < plies; k++) {
+          const moves = rookMoves(s);
+          if (!moves.length) {
+            ok = false;
+            break;
           }
-          times.push(dt);
+          s = playRook(s, moves[Math.floor(rand() * moves.length)] as never);
+          if (rookOutcome(s) !== null || s.p < 0 || s.wr < 0 || s.br < 0) {
+            ok = false;
+            break;
+          }
         }
-      });
+        // 흑 차례 판만(백이 마지막 수를 둔 판)
+        if (!ok || s.turn !== "b") continue;
+        const info = { hitBudget: false };
+        const t0 = performance.now();
+        lucenaDefense(s, budget, info);
+        const dt = performance.now() - t0;
+        if (info.hitBudget) hits++;
+        if (dt > worstMs) {
+          worstMs = dt;
+          worst = fen(s);
+        }
+        times.push(dt);
+      }
       times.sort((x, y) => x - y);
       const at = (q: number) =>
         (times[Math.floor((times.length - 1) * q)] as number).toFixed(1);
       console.log(
-        `lucenaDefense ${times.length}번: 가운데 ${at(0.5)}ms, 95% ${at(0.95)}ms, 99% ${at(0.99)}ms, 가장 김 ${at(1)}ms`,
+        `lucenaDefense ${times.length}번(무작위 수 3~5개): 가운데 ${at(0.5)}ms, 99% ${at(0.99)}ms, 가장 김 ${at(1)}ms, 상한 ${budget}판에 닿음 ${hits}번(${((hits / times.length) * 100).toFixed(1)}%)`,
       );
-      console.log(`  느린 판 예: ${worst}`);
+      console.log(`  가장 느린 판: ${worst}`);
     },
   );
 });

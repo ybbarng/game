@@ -7,6 +7,7 @@ import {
   lucenaDefense,
   lucenaDefinition,
   lucenaMove,
+  lucenaVerdict,
   playRook,
   proveLucena,
   type RookEnding,
@@ -53,19 +54,6 @@ if (!set) throw new Error("루세나 묶음이 없다");
 const play = (s: RookEnding, move: string) => {
   const [from, to] = move.split("-") as [string, string];
   return playRook(s, { from: squareAt(from), to: squareAt(to) });
-};
-
-/** 좌우 거울 판(a↔h) */
-const mirror = (s: RookEnding): RookEnding => {
-  const m = (i: number) => (i < 0 ? i : (i & ~7) | (7 - (i & 7)));
-  return {
-    ...s,
-    wk: m(s.wk),
-    wr: m(s.wr),
-    bk: m(s.bk),
-    br: m(s.br),
-    p: m(s.p),
-  };
 };
 
 /** 루세나 자리의 다섯 가지(강의 「루세나 자리」 쪽)를 판에서 센다. 흑 킹 쪽은 a쪽이어도 된다 */
@@ -285,17 +273,62 @@ describe("루세나 단원 그림", () => {
   });
 });
 
+describe("루세나 판정과 증명", () => {
+  it("강의 그림 판과 연습 판에서 백의 모든 수를 두어 보면, 연습 판정이 실패로 보는 수는 그 수를 첫 수로 둔 증명도 실패로 센다(실패 종류마다)", () => {
+    const boards = [
+      ...pages.filter((p) => p.fen).map((p) => p.fen as string),
+      ...set.drills.map((d) => d.fen),
+    ];
+    const kinds = new Map<string, number>();
+    for (const f of new Set(boards)) {
+      const b = drillBoard("LU", f);
+      const s = b.rook as RookEnding;
+      for (const m of rookMoves(s)) {
+        const v = judgeDrill("LU", b, m, 0);
+        if (v.verdict !== "wrong") continue;
+        kinds.set(v.miss, (kinds.get(v.miss) ?? 0) + 1);
+        const forced = proveLucena([s], "first", 60, (x) =>
+          rookKey(x) === rookKey(s) ? m : lucenaMove(x),
+        );
+        expect(forced.failures.map((x) => rookKey(x))).toEqual([rookKey(s)]);
+      }
+    }
+    // 판정의 실패 종류 셋이 모두 나왔다(정해진 수 넘김은 증명의 깊이로 따로 본다)
+    expect([...kinds.keys()].sort()).toEqual(["draw", "rook"]);
+    expect(
+      [...kinds.values()].reduce((x, y) => x + y, 0),
+    ).toBeGreaterThanOrEqual(10);
+  });
+
+  it("백의 수로 바로 스테일메이트가 되면 판정은 「스테일메이트」로 실패하고, 그 수를 첫 수로 둔 증명도 실패로 센다", () => {
+    // 백 Kb6·c7·Rh3, 흑 Ka8·Rh1: Rxh1로 흑 룩을 잡으면 흑 킹은 a7·b7(내 킹)·b8(폰)로 갈 수 없고 체크도 아니다
+    const b = drillBoard("LU", "k7/2P5/1K6/8/8/7R/8/7r w - - 0 1");
+    const s = b.rook as RookEnding;
+    const take = { from: squareAt("h3"), to: squareAt("h1") };
+    expect(lucenaVerdict(s, take)).toBe("stalemate");
+    expect(judgeDrill("LU", b, take, 0)).toEqual({
+      verdict: "wrong",
+      miss: "stalemate",
+    });
+    const forced = proveLucena([s], "first", 60, (x) =>
+      rookKey(x) === rookKey(s) ? take : lucenaMove(x),
+    );
+    expect(forced.failures.length).toBe(1);
+    // 방법은 이 수를 두지 않는다(룩 잡기가 스테일메이트를 피한다)
+    const g = lucenaMove(s);
+    expect(g && `${squareName(g.from)}-${squareName(g.to)}`).not.toBe("h3-h1");
+  });
+});
+
 describe("루세나 연습 판", () => {
   const taught = new Set(lucenaDefinition().map(rookKey));
 
   it.each(set.drills.map((d) => [d.id, d.fen] as const))(
-    "%s: 강의가 말하는 루세나 자리이고 강의 범위 판(거울 포함)이며, 방법이 흑의 모든 응수에 이긴다",
+    "%s: 강의가 말하는 루세나 자리이고 강의 범위 판이며, 방법대로 두면 흑의 모든 응수에 연습 판정의 실패 없이 이긴다(증명이 판정과 같은 lucenaVerdict를 쓴다)",
     (_id, fen) => {
       const s = fromFen(fen);
       expect(lucenaShape(s)).toEqual(SHAPE);
-      expect(taught.has(rookKey(s)) || taught.has(rookKey(mirror(s)))).toBe(
-        true,
-      );
+      expect(taught.has(rookKey(s))).toBe(true);
       for (const tie of ["first", "last"] as const) {
         const p = proveLucena([s], tie);
         expect(p.failures).toEqual([]);
@@ -313,7 +346,7 @@ describe("루세나 연습 판", () => {
   });
 
   it.each(set.drills.map((d) => [d.id, d.fen] as const))(
-    "%s: 「수 보기」대로 두면 흑 컴퓨터가 어떻게 두든 정해진 수 안에 이기는 판이 된다",
+    "%s: 「수 보기」대로 두고 흑 컴퓨터(lucenaDefense)가 받으면, 화면과 같은 판정·응수 함수로 정해진 수 안에 이기는 판이 된다",
     (_id, fen) => {
       let b = drillBoard("LU", fen);
       let solved = false;
