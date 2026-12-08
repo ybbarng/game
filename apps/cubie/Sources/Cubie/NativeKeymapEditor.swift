@@ -227,13 +227,14 @@ final class KeymapEditorView: FlippedView {
     var y: CGFloat = pad
 
     // 마우스 돌리기
-    let mouse = NSButton(checkboxWithTitle: SettingsSheet.mouseRotate, target: self, action: #selector(mouseToggled(_:)))
-    mouse.font = NUI.font(14, mono: false)
-    mouse.state = model.mouseRotate ? .on : .off
-    mouse.identifier = NSUserInterfaceItemIdentifier("mouse")
-    mouse.frame = NSRect(x: pad, y: y, width: inner, height: 20)
+    // 사이트처럼 스위치(이름 왼쪽, 스위치 오른쪽). 포커스 되돌리기는 스위치의 이름(`identifier`)으로 찾는다
+    let mouse = SwitchRow(SettingsSheet.mouseRotate)
+    mouse.on = model.mouseRotate
+    mouse.onChange = { [weak self] on in self?.mouseToggled(on) }
+    mouse.toggle.identifier = NSUserInterfaceItemIdentifier("mouse")
+    mouse.frame = NSRect(x: pad, y: y, width: min(mouse.fitWidth, inner), height: 22)
     addSubview(mouse)
-    y += 20 + 12
+    y += 22 + 10
 
     // 동작 목록 크기 · 기본으로 되돌리기
     let sizeLabel = NUI.label(SettingsSheet.listSize, size: 14, mono: false)
@@ -453,8 +454,8 @@ final class KeymapEditorView: FlippedView {
     return row
   }
 
-  @objc private func mouseToggled(_ b: NSButton) {
-    _ = edit("mouse", b.state == .on ? "1" : "0")
+  private func mouseToggled(_ on: Bool) {
+    _ = edit("mouse", on ? "1" : "0")
     reload()
   }
 

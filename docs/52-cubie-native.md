@@ -745,6 +745,8 @@ node apps/cubie/scripts/mirror-compare.mjs sheet <결과.png> <전 폴더> <후 
 
 **생김새**: `docs/cubie-native/compare-windows-records.webp`(기록 창, 다시 보기 상자), `compare-windows-tiers.webp`, `compare-windows-settings.webp`. 왼쪽 네이티브(화면 밖 스크린샷), 오른쪽 사이트(WebKit, 배율 2, 같은 창 크기·같은 저장소). 다시 만들기: `apps/cubie/build.sh` 뒤 `node apps/cubie/scripts/window-compare.mjs <폴더>`.
 
+**켜고 끄는 설정(2026-12-08)**: 설정 창의 스티커 없는 모양·큐브 소리·키 그림에 면 색·로그인할 때 열기, 「사용자」 편집기의 마우스로 끌어 돌리기, 공식 연습 고르기 창의 시작 위치 무작위는 사이트 공용 `ToggleSwitch`와 같은 꼴이다(standing-rules 3절). 공용 줄 `SwitchRow`가 이름 글을 왼쪽, 스위치를 오른쪽에 두고(`SwitchRowLayout`), 이름 글을 눌러도 켜고 끈다. 스위치 `SiteSwitch`는 사이트 밀대와 같은 크기·색(켜면 노란 바탕)으로 직접 그린다. `NSSwitch`는 시스템 강조색 층으로 그려 색을 바꿀 수 없고, 창이 앞에 없으면 켜짐도 회색이라 꺼짐과 갈리지 않았다. Space 키와 화면 읽기(스위치 역할, 이름은 설정 글 그대로)는 `SiteSwitch`가 단다. 꺼진 이름 글은 반투명 흰색이 거의 흰색으로 그려져 창 바탕에 섞은 불투명 색으로 둔다. 이때 `compare-windows-settings.webp`는 이 맥에 Playwright WebKit이 없어 사이트 쪽을 Chrome으로 찍었다(`WINDOW_COMPARE_BROWSER=chrome`).
+
 **남은 것**
 
 1. ~~설정 창의 사용자 배치 편집~~(2026-11-16 옮김, 5-9). 옮기기 전 적어 둔 범위: 동작 목록 묶음별 접기, 키 지정·조합 키 기다리기·Esc 그만두기, 겹친 키 바꿀지 묻기, 키 없는 동작·겹친 키 알림, 키 빼기·비우기, 기본으로 되돌리기, 마우스 끌어 돌리기, 내보내기·가져오기). 사이트 `keymap-editor.ts`의 판단(`assignKey`·`checkAssign`·`findConflicts`·`keylessActions`·`actionsFor`·`importKeymap`)을 코어로 옮기고 공통 자료로 견줘야 해서 이번에는 「사용자 배치 편집…」이 예전 사이트 창을 연다(그 창을 닫으면 앱 저장소로 읽어 오고 네이티브 설정 창도 다시 읽는다).

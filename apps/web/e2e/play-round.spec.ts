@@ -2,6 +2,14 @@ import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { expect, type Page, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /** 낼 수 있는 첫 카드나 지금 필요한 단추를 누른다. 판이 끝나면 true */
 async function stepOnce(page: Page): Promise<boolean> {
   if (await page.getByRole("button", { name: "다음 판" }).isVisible())
@@ -242,3 +250,23 @@ test(
     await expect(page.locator("[data-dealing]")).toHaveCount(0);
   },
 );
+
+test("규칙 고치기: 켜고 끄는 규칙은 스위치, 이름은 규칙 이름과 풀이", async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem("mighty-splash-seen", "1"),
+  );
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await page.getByRole("button", { name: "규칙 자세히 보기·고치기" }).click();
+  // 이름은 규칙 이름과 그 아래 풀이를 함께 담는다
+  await expectSwitchFlips(
+    page,
+    /^프렌드 제도\s*끄면 주공 혼자 나머지 모두와 겨뤄요\.$/,
+  );
+  await expectSwitchFlips(page, /^조커 프렌드 허용\s*주공이 조커를/);
+  await page.screenshot({
+    path: `test-results/screens/toggle-switch-mighty-rules-${testInfo.project.name}.png`,
+  });
+});

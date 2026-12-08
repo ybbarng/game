@@ -3,6 +3,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { no3d, pickSize } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 // 큐브 첫 화면 그림 요청을 page.route로 실패시킨다. 서비스 워커(sw.js)가 도중에 페이지를 맡으면(clients.claim)
 // 그 뒤의 요청은 page.route가 받지 못할 수 있어(stardraw-admin.spec.ts에서 요청이 멈춘 일) 막는다
 test.use({ serviceWorkers: "block" });
@@ -667,3 +675,30 @@ test(
     await shot(page, "solo-swiped", info.project.name);
   },
 );
+
+test("설정: 켜고 끄는 설정과 「마우스로 끌어 돌리기」가 스위치", async ({
+  page,
+}, info) => {
+  await no3d(page);
+  await page.goto("/cube/settings");
+  for (const name of [
+    "스티커 없는 모양",
+    "큐브 소리",
+    "혼자 맞추기 15초 살펴보기",
+    "혼자 맞추기 상황 알림(내 목록)",
+    "키 그림에 면 색",
+    "키 그림의 손가락 자리를 모든 화면에서도 보이기(키 익히기·단축키 표는 늘 보임)",
+    "휴대폰에서 단추 대신 키보드 그림을 눌러 치기",
+  ])
+    await expectSwitchFlips(page, name);
+  await shot(page, "toggle-switch-settings", info.project.name);
+  await page
+    .locator("[data-settings-keymap] button", { hasText: "사용자" })
+    .click();
+  await expect(page.locator("[data-keymap-editor]")).toBeVisible();
+  await expectSwitchFlips(page, "마우스로 끌어 큐브 전체 돌리기(x·y·z)");
+  if (SAVE_SCREENSHOTS)
+    await page.locator("[data-keymap-editor]").screenshot({
+      path: `test-results/screens/cube-toggle-switch-keymap-${info.project.name}.png`,
+    });
+});

@@ -4,6 +4,7 @@ import { levelText } from "@game/cube-ai";
 import type { MilestoneId } from "@game/cube-engine";
 import { useEffect, useRef, useState } from "react";
 
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { raceClock } from "@/net/race/race-session";
 import { randomId } from "@/net/transport";
 import { KindPicker } from "../components/KindPicker";
@@ -458,17 +459,13 @@ export function CubeVsApp() {
                 </select>
               </label>
             </fieldset>
-            <label
-              className={`flex items-center gap-2 text-sm ${practiceOn ? "hidden" : ""}`}
+            <ToggleSwitch
+              on={inspection}
+              onChange={setInspection}
+              className={`-mx-2 self-start text-sm ${practiceOn ? "hidden" : ""}`}
             >
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-sky-400"
-                checked={inspection}
-                onChange={(e) => setInspection(e.target.checked)}
-              />
               15초 살펴보기
-            </label>
+            </ToggleSwitch>
             <button
               type="button"
               data-cube-vs-start

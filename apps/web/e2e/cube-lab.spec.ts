@@ -106,7 +106,7 @@ test(
         path: `test-results/screens/cube-lab-3-${info.project.name}.png`,
         fullPage: true,
       });
-      await page.getByLabel("스티커 없는 모양").check();
+      await page.getByRole("switch", { name: "스티커 없는 모양" }).check();
       await page.screenshot({
         path: `test-results/screens/cube-lab-3-stickerless-${info.project.name}.png`,
         fullPage: true,

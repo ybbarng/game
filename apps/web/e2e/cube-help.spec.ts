@@ -82,7 +82,8 @@ async function setup(
   await pickSize(page, "[data-cube-vs-size]", o.size);
   await page.getByRole("button", { name: "초고수", exact: true }).click();
   await page.locator("[data-cube-vs-help]").selectOption(o.help);
-  if (!o.inspection) await page.getByLabel("15초 살펴보기").uncheck();
+  if (!o.inspection)
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
 }
 
 async function phase(page: Page, name: string) {
