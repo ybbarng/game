@@ -870,7 +870,7 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
   await page.screenshot({ path: info.outputPath("janggi-fork.png") });
   await page.getByRole("button", { name: "← 목록" }).click();
 
-  // 막으며 장군 되받기: 궁을 비키는 풀기는 틀리고, 포 56 → 86으로 마의 멱을 막으며 한의 궁에 장군을 부른다.
+  // 막으며 장군 되받기: 궁을 비키는 풀기는 틀리고, 마 66 → 54로 포가 넘을 기물을 둘로 만들며 한의 궁에 장군을 부른다.
   const counter = page.getByRole("region", { name: "막으며 장군 되받기" });
   await expect(counter.getByText("0/10")).toBeVisible();
   await counter.getByRole("button", { name: "풀기 시작" }).click();
@@ -878,7 +878,7 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
     "장군을 막으면서 한의 궁에 장군을 부르세요.",
   );
   await page.screenshot({ path: info.outputPath("janggi-counter.png") });
-  await tapPoint(page, "95", touch);
+  await tapPoint(page, "04", touch);
   const away = await page
     .locator("[data-target]")
     .first()
@@ -888,11 +888,11 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
     "그 수로는 장군을 되받지 못해요.",
   );
   await page.getByRole("button", { name: "다시 하기" }).click();
-  await tapPoint(page, "56", touch);
-  await tapPoint(page, "86", touch);
+  await tapPoint(page, "66", touch);
+  await tapPoint(page, "54", touch);
   await expect(page.getByRole("status")).toHaveText("막으며 장군!");
   await expect(
-    page.getByText(/막은 포가 바로 한의 궁\(36\)에 장군을 불러요/),
+    page.getByText(/막은 마가 바로 한의 궁\(35\)에 장군을 불러요/),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("janggi-counter-solved.png") });
   await page.getByRole("button", { name: "← 목록" }).click();

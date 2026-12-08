@@ -746,7 +746,7 @@ export function explainDiscovered(board: Board, move: Move): string[] {
 }
 
 /**
- * 막으며 장군 되받기: 초가 장군을 받은 판에서, 이 수가 기물을 사이(마·상이면 멱)에 놓아 장군을 막고
+ * 막으며 장군 되받기: 초가 장군을 받은 판에서, 이 수가 기물을 사이(마·상이면 멱)로 옮겨 장군을 막고
  * 그 수로 한의 궁에 장군을 부르나. 장군을 부르는 초 기물이 하나뿐일 때만 센다.
  * - `checker`: 처음 판에서 초 궁에 장군을 부른 한 기물 자리(하나뿐일 때만)
  * - `giver`: 이 수 뒤 한 궁에 장군을 부르는 초 기물 자리
@@ -770,7 +770,7 @@ export function counterCheck(
   if (move.from === king || (board[move.to] ?? "") !== "") return null;
   const after = applyMove(board, move);
   if (inCheck(after, "c")) return null;
-  // 놓은 기물을 다시 들어내면 장군이 살아난다: 그 기물이 길(멱)을 막은 것이다.
+  // 옮긴 기물을 다시 들어내면 장군이 살아난다: 그 기물이 길(멱)을 막은 것이다.
   const lifted = [...after];
   lifted[move.to] = "";
   if (!pseudoTargets(lifted, checker).includes(king)) return null;
@@ -781,7 +781,7 @@ export function counterCheck(
   const giver = givers[0];
   if (giver === undefined || givers.length !== 1) return null;
   if (giver === move.to) return { checker, giver, how: "self" };
-  // 옮긴 기물이 아예 없어도 장군이면 떠난 자리로 길이 열린 것, 아니면 놓은 기물이 다리다.
+  // 옮긴 기물이 아예 없어도 장군이면 떠난 자리로 길이 열린 것, 아니면 옮긴 기물이 다리다.
   if (pseudoTargets(lifted, giver).includes(hanKing))
     return { checker, giver, how: "open" };
   if (after[giver] !== "cC") return null;
@@ -789,15 +789,39 @@ export function counterCheck(
 }
 
 /**
- * 막으며 장군 되받기 뒤 초가 얻는 한 기물: 한이 어떻게 받아도(쉬기·빅장 포함) 그 자리에 남고 초가 잡아도
- * 다시 잡히지 않는 한의 차·포·마 가운데 가장 값진 것
+ * 막으며 장군 되받기 뒤 초가 얻는 한 기물. 해설은 「한은 장군을 푸느라 지킬 수 없어요. 다음 차례에 잡아요(n점)」만
+ * 말하므로, 한의 받는 수 모두가 그대로여야 한다(양수겸장 `forkHolds`와 같이 받는 수 하나하나로 본다):
+ * - 한이 빅장으로 받는 수가 하나도 없다(빅장이면 그 자리에서 점수로 끝나 잡을 차례가 오지 않는다)
+ * - 한이 어떻게 받아도 막은 기물이 그 자리에 남는다(막은 기물을 잡으며 장군을 풀면 그만큼 잃는다)
+ * - 한이 어떻게 받아도 초가 그 칸으로 가 잡을 수 있고, 잡은 뒤 다시 잡히거나 빅장으로 빠져나가지 못하며,
+ *   처음 판보다 얻는 기물 점수가 그 기물 값과 같다(한의 받는 수가 초 기물을 잡으면 같지 않다)
+ * 그런 한의 차·포·마 가운데 가장 값진 것의 자리
  */
-export function counterTarget(after: Board): number | null {
+export function counterTarget(board: Board, move: Move): number | null {
+  const after = applyMove(board, move);
+  const replies = legalMoves(after, "h").map((m) => applyMove(after, m));
+  if (replies.length === 0 || replies.some((b) => kingsFacing(b))) return null;
+  const blocker = after[move.to];
+  if (replies.some((b) => b[move.to] !== blocker)) return null;
   let best: number | null = null;
   after.forEach((cell, at) => {
     if (!cell.startsWith("h") || cell === "hK" || !isBig(cell)) return;
-    if (!safeAfterEveryReply(after, at)) return;
     const value = PIECE_VALUE[cell[1] as Kind];
+    const taken = replies.every(
+      (b) =>
+        b[at] === cell &&
+        legalMoves(b, "c").some((m) => {
+          if (m.to !== at) return false;
+          const next = applyMove(b, m);
+          return (
+            !kingsFacing(next) &&
+            !hanWinsByBikjang(next) &&
+            !legalMoves(next, "h").some((r) => r.to === at) &&
+            balance(next) - balance(board) === value
+          );
+        }),
+    );
+    if (!taken) return;
     if (
       best === null ||
       value > PIECE_VALUE[(after[best] as string)[1] as Kind]
@@ -816,9 +840,8 @@ export function explainCounter(board: Board, move: Move): string[] {
   const checkerKind = (board[found.checker] as string)[1] as Kind;
   const at = pointName(move.to);
   const hanKing = `한의 궁(${pointName(after.indexOf("hK"))})에`;
-  // 초와 한에 같은 이름의 기물이 있어 초 기물은 「내」, 한 기물은 「한의」를 붙인다
-  // (「한 포」는 숫자 「하나」로 읽힌다, docs/23 처음 보는 독자 검토).
-  // 장기는 판의 기물을 옮겨 두니 「놓다」(새 기물을 올림) 대신 「옮기다」로 쓴다(처음 보는 독자 검토).
+  // 초와 한에 같은 이름의 기물이 있어 초 기물은 「내」, 한 기물은 「한의」를 붙인다(「한 포」는 숫자 「하나」로 읽힌다).
+  // 장기는 판의 기물을 옮겨 두니 「놓다」(새 기물을 올림) 대신 「옮기다」로 쓴다.
   const block =
     checkerKind === "C"
       ? `내 ${obj(mover)} ${ro(at)} 옮기면 한의 포가 넘을 기물이 둘이 되어 장군이 풀려요.`
@@ -837,7 +860,7 @@ export function explainCounter(board: Board, move: Move): string[] {
     block,
     check,
   ];
-  const target = counterTarget(after);
+  const target = counterTarget(board, move);
   if (target !== null) {
     const kind = (after[target] as string)[1] as Kind;
     const name = KIND_NAMES[kind];

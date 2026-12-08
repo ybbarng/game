@@ -1,7 +1,7 @@
 // 장기 수 배우기 「막으며 장군 되받기」 묶음이 이름대로 풀리는 판인지 본다(docs/60-curriculum-janggi.md 2-2).
-// 정답이 막기이면서 장군인지, 장군을 거는 기물이 해설이 말하는 기물인지, 얻는 기물이 장군 덕분에 얻는 것인지,
-// 처음 판이 합법이고 이미 외통·공짜 기물이 없는지를 판에서 다시 센다. 판정 함수(counterCheck)를 그 자신으로
-// 확인하지 않게, 줄·멱·다리는 이 파일에서 따로 센다.
+// 정답이 막기이면서 장군인지, 장군을 거는 기물이 해설이 말하는 기물인지, 한의 모든 받는 수 뒤에 해설이 말하는
+// 기물을 해설 점수만큼 얻는지, 처음 판이 합법이고 이미 외통·공짜 기물이 없는지를 판에서 다시 센다.
+// 제품의 판정 함수(counterCheck·counterTarget) 결과만 믿지 않도록, 줄·멱·다리와 받는 수마다의 이득은 이 파일이 따로 센다.
 import { negamax } from "@game/janggi-ai";
 import {
   applyMove,
@@ -13,6 +13,7 @@ import {
   kingsFacing,
   legalMoves,
   type Move,
+  materialScore,
   pointAt,
   pointName,
   pseudoTargets,
@@ -33,8 +34,8 @@ import {
 /**
  * 판마다 해설이 말하는 사실. 자리는 처음 판(장군 부른 기물·막은 자리)과 정답 뒤 판(장군 거는 기물·얻는 기물) 기준
  * - checker: 초 궁에 장군을 부른 한 기물, block: 막은 자리, giver: 정답 뒤 한 궁에 장군을 부르는 초 기물
- * - how: 막은 기물 자신(self) · 막은 기물을 다리로 쓰는 포(bridge) · 막은 기물이 떠나 길이 열림(open)
- * - target: 한이 장군을 푸는 사이 초가 공짜로 잡는 한 기물
+ * - how: 옮긴 기물 자신(self) · 옮긴 기물을 다리로 쓰는 포(bridge) · 옮긴 기물이 비켜 길이 열림(open)
+ * - target: 한이 장군을 푸느라 지키지 못해 초가 다음 차례에 잡는 한 기물
  */
 const FACTS: Record<
   string,
@@ -47,11 +48,11 @@ const FACTS: Record<
   }
 > = {
   "counter-1": {
-    checker: ["76", "hN"],
-    block: "86",
-    giver: ["86", "cC"],
+    checker: ["24", "hC"],
+    block: "54",
+    giver: ["54", "cN"],
     how: "self",
-    target: ["84", "hC"],
+    target: ["72", "hR"],
   },
   "counter-2": {
     checker: ["15", "hC"],
@@ -68,25 +69,25 @@ const FACTS: Record<
     target: ["05", "hN"],
   },
   "counter-4": {
-    checker: ["16", "hC"],
-    block: "46",
-    giver: ["46", "cN"],
+    checker: ["74", "hE"],
+    block: "84",
+    giver: ["84", "cC"],
     how: "self",
-    target: ["77", "hR"],
+    target: ["77", "hC"],
   },
   "counter-5": {
-    checker: ["73", "hE"],
-    block: "85",
-    giver: ["95", "cC"],
+    checker: ["89", "hR"],
+    block: "86",
+    giver: ["96", "cC"],
     how: "bridge",
-    target: ["97", "hN"],
+    target: ["02", "hR"],
   },
   "counter-6": {
-    checker: ["82", "hR"],
-    block: "84",
-    giver: ["04", "cC"],
+    checker: ["76", "hE"],
+    block: "95",
+    giver: ["05", "cC"],
     how: "bridge",
-    target: ["82", "hR"],
+    target: ["03", "hN"],
   },
   "counter-7": {
     checker: ["77", "hE"],
@@ -279,7 +280,7 @@ describe("막으며 장군 되받기 묶음", () => {
   );
 
   it.each(rows)(
-    "%s: 정답은 장군 길(마·상이면 멱)에 기물을 놓는 막기이고, 놓은 기물을 들어내면 장군이 살아난다",
+    "%s: 정답은 장군 길(마·상이면 멱)로 기물을 옮기는 막기이고, 옮긴 기물을 들어내면 장군이 살아난다",
     (_id, p) => {
       const { board, move, after } = setup(p);
       const f = facts(p);
@@ -300,7 +301,7 @@ describe("막으며 장군 되받기 묶음", () => {
   );
 
   it.each(rows)(
-    "%s: 정답 뒤 한 궁에 장군을 부르는 초 기물은 해설이 말하는 하나뿐이고, 막은 기물 자신·다리·열린 길 가운데 해설이 말하는 까닭으로 장군이다",
+    "%s: 정답 뒤 한 궁에 장군을 부르는 초 기물은 해설이 말하는 하나뿐이고, 옮긴 기물 자신·다리·열린 길 가운데 해설이 말하는 까닭으로 장군이다",
     (_id, p) => {
       const { board, move, after } = setup(p);
       const f = facts(p);
@@ -312,7 +313,7 @@ describe("막으며 장군 되받기 묶음", () => {
       lifted[move.to] = "";
       if (f.how === "self") expect(giver).toBe(move.to);
       if (f.how === "bridge") {
-        // 놓은 기물이 포와 한 궁 사이의 하나뿐인 다리: 들어내면 포가 한 궁을 노리지 못한다.
+        // 옮긴 기물이 포와 한 궁 사이의 하나뿐인 다리: 들어내면 포가 한 궁을 노리지 못한다.
         expect(f.giver[1]).toBe("cC");
         expect(onLineBetween(giver, hanKing, move.to)).toBe(true);
         expect(pseudoTargets(lifted, giver)).not.toContain(hanKing);
@@ -348,13 +349,59 @@ describe("막으며 장군 되받기 묶음", () => {
   );
 
   it.each(rows)(
-    "%s: 한이 어떻게 받아도 초는 해설이 말하는 한 기물을 공짜로 잡고, 장군이 아니었다면 한이 그 기물을 살릴 수 있었다",
+    "%s: 한의 받는 수에 빅장이 하나도 없고, 어떻게 받아도 옮긴 기물은 그 자리에 남는다",
     (_id, p) => {
-      const { board, after } = setup(p);
+      const { move, after } = setup(p);
+      const replies = legalMoves(after, "h");
+      expect(replies.length).toBeGreaterThan(0);
+      expect(
+        replies.filter((r) => kingsFacing(applyMove(after, r))).map(name),
+      ).toEqual([]);
+      expect(replies.filter((r) => r.to === move.to).map(name)).toEqual([]);
+    },
+  );
+
+  it.each(rows)(
+    "%s: 한이 어떻게 받아도 초는 다음 차례에 해설이 말하는 기물을 잡고, 그 잡기의 이득이 해설 점수와 같다",
+    (_id, p) => {
+      const { board, move, after } = setup(p);
+      const f = facts(p);
+      const target = pointAt(f.target[0]);
+      const points = Number(
+        /\((\d+)점\)\.$/.exec(explainCounter(board, move)[3] ?? "")?.[1],
+      );
+      const balance = (b: Board) =>
+        materialScore(b, "c") - materialScore(b, "h");
+      // 받는 수마다 초가 그 칸으로 가는 잡기 가운데 가장 나은 이득(다시 잡히면 잡은 기물 값을 뺀다, 빅장이면 뺀다)
+      const gains = legalMoves(after, "h").map((r) => {
+        const b = applyMove(after, r);
+        const best = Math.max(
+          ...legalMoves(b, "c")
+            .filter((m) => m.to === target && b[target] === f.target[1])
+            .map((m) => applyMove(b, m))
+            .filter((next) => !kingsFacing(next))
+            .map((next) =>
+              legalMoves(next, "h").some((back) => back.to === target)
+                ? -Infinity
+                : balance(next) - balance(board),
+            ),
+        );
+        return [name(r), best];
+      });
+      expect(gains).toEqual(
+        legalMoves(after, "h").map((r) => [name(r), points]),
+      );
+    },
+  );
+
+  it.each(rows)(
+    "%s: 판정 함수가 같은 기물을 얻는 기물로 고르고, 장군이 아니었다면 한이 그 기물을 살릴 수 있었다",
+    (_id, p) => {
+      const { board, move, after } = setup(p);
       const f = facts(p);
       const target = pointAt(f.target[0]);
       expect(after[target]).toBe(f.target[1]);
-      expect(counterTarget(after)).toBe(target);
+      expect(counterTarget(board, move)).toBe(target);
       expect(worstGain(board, after)).toBeGreaterThan(0);
       // 장군을 무시하고 둘 수 있다면(궁이 잡히는 수도 둔다면) 그 기물을 살리는 수가 있다: 얻는 것은 장군 덕분이다.
       const saves = after.flatMap((cell, from) =>
