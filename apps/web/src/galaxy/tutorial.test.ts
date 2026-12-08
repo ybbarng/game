@@ -1,6 +1,7 @@
 import { galaxyBeginnerBot } from "@game/galaxy-ai";
 import {
   type Action,
+  cardById,
   createGalaxyScenario,
   type GameEvent,
   type ScenarioStar,
@@ -198,7 +199,9 @@ describe("퀴즈 글의 숫자가 엔진 계산과 같다", () => {
   it("공문 퀴즈: 그 공문을 실제로 펴서 받은 값이 정답이다", () => {
     for (const quiz of quizzes) {
       const scene = quiz.scene;
+      // 별빛을 받는 공문만(다른 칸으로 보내는 「계절 바꾸기」 퀴즈는 tutorial-rent.test.ts가 굴려 본다)
       if (scene?.kind !== "board" || scene.card === undefined) continue;
+      if (cardById(scene.card).kind !== "gain") continue;
       // 컴퓨터가 공문 칸(4)에 와서 펴는 대신, 내가 가진 별로 계산하도록 내 차례로 둔다
       const state = createGalaxyScenario({
         board: TUTORIAL_BOARD,
