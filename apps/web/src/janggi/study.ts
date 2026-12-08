@@ -246,7 +246,7 @@ export function explainEscape(board: Board, move: Move): string[] {
     );
     how = bridge
       ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 포의 다리를 치워요`
-      : `${obj(mover)} ${pointName(move.to)}에 놓아 길을 막아요`;
+      : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 길을 막아요`;
   }
   return [
     `${subj(by)} 장군을 불렀어요.`,
@@ -357,7 +357,7 @@ export function explainDefend(board: Board, move: Move): string[] {
         ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 지켜요. 잡으면 다시 잡아 한이 손해예요.`
         : bridge
           ? `${obj(mover)} ${ro(pointName(move.to))} 옮겨 포의 다리를 치워요.`
-          : `${obj(mover)} ${pointName(move.to)}에 놓아 노리는 길을 막아요.`,
+          : `${obj(mover)} ${ro(pointName(move.to))} 옮겨 노리는 길을 막아요.`,
     );
   }
   lines.push(
