@@ -92,7 +92,8 @@ export function groupOf(
   const color = board[at];
   if (!color) return { stones: [], liberties: [] };
   const size = sizeOf(board);
-  // 끝내기·사활 읽기가 마디마다 부르니 Set 대신 자리 표시 배열 하나로 센다(1 돌, 2 활로). 차례는 Set으로 셀 때와 같다
+  // 읽기가 판마다 부르니 자리 표시 배열 하나로 센다(1 돌, 2 활로). 돌과 활로는 찾은 차례대로 돌려준다
+  // (`at`부터 쌓아 둔 돌을 나중 것부터 꺼내고, 돌마다 위·아래·왼쪽·오른쪽 이웃을 본다. board.test.ts가 차례를 본다)
   const mark = new Uint8Array(board.length);
   mark[at] = 1;
   const liberties: number[] = [];
