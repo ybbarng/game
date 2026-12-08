@@ -775,6 +775,10 @@
         {
           "label": "바둑",
           "path": "docs/25-baduk.md"
+        },
+        {
+          "label": "바둑 커리큘럼(단원·등급·만드는 차례)",
+          "path": "docs/60-curriculum-baduk.md"
         }
       ],
       "signs": [
@@ -806,6 +810,10 @@
         {
           "label": "체스",
           "path": "docs/26-chess.md"
+        },
+        {
+          "label": "체스 커리큘럼(단원·등급·만드는 차례)",
+          "path": "docs/60-curriculum-chess.md"
         }
       ]
     },
