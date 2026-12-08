@@ -20,6 +20,7 @@ import {
 import { ENDGAME_SETS, endgamePages } from "./endgame";
 import { CHESS_OPENING_SETS } from "./openings";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { explainReading, READING_SETS, readingHint } from "./reading";
 import {
   explainEndgame,
   explainOutside,
@@ -62,6 +63,50 @@ const TERMS: OrderedTerm[] = [
     term: "시실리안",
     use: /시실리안/,
     define: /c5로 맞서는 시실리안 디펜스|\(시실리안\)/,
+  },
+  // 중반 판 읽기 묶음 넷(reading.ts)의 낱말
+  { term: "폰 구조", use: /폰 구조/, define: /\*\*폰 구조\*\*라고 해요/ },
+  { term: "c줄처럼 부르기", use: /[a-h]줄/, define: /c줄·e줄처럼 불러요/ },
+  { term: "외톨이 폰", use: /외톨이/, define: /\*\*외톨이 폰\*\*이라고 해요/ },
+  {
+    term: "겹친 폰",
+    use: /겹친 폰|겹쳤/,
+    define: /\*\*겹친 폰\*\*이라고 해요/,
+  },
+  { term: "뒤처진 폰", use: /뒤처진/, define: /\*\*뒤처진 폰\*\*이라고 해요/ },
+  {
+    term: "패스 폰",
+    use: /(?<!바깥 )패스 폰/,
+    define: /패스 폰(\*\*)?이라고 해요/,
+  },
+  { term: "폰 섬", use: /폰 섬|섬이/, define: /\*\*폰 섬\*\*이라고 해요/ },
+  { term: "구멍", use: /구멍/, define: /\*\*구멍\*\*이라고 해요/ },
+  {
+    term: "열린 줄",
+    use: /(?<!반)열린 줄/,
+    define: /\*\*열린 줄\*\*이라고 해요/,
+  },
+  {
+    term: "반열린 줄",
+    use: /반열린/,
+    define: /\*\*반열린 줄\*\*이라고 해요/,
+  },
+  { term: "전초기지", use: /전초기지/, define: /\*\*전초기지\*\*라고 해요/ },
+  {
+    term: "나쁜 비숍",
+    use: /나쁜 비숍/,
+    define: /\*\*나쁜 비숍\*\*이라고 해요/,
+  },
+  {
+    term: "좋은 비숍",
+    use: /좋은 비숍/,
+    define: /\*\*좋은 비숍\*\*이라고 해요/,
+  },
+  { term: "비숍 쌍", use: /비숍 쌍/, define: /\*\*비숍 쌍\*\*이라고 해요/ },
+  {
+    term: "열린 판·닫힌 판",
+    use: /열린 판|닫힌 판/,
+    define: /\*\*열린 판\*\*.*\*\*닫힌 판\*\*이라고 해요/,
   },
 ];
 
@@ -111,6 +156,23 @@ function placesOf(
       opening.title,
       group,
     );
+  const reading = READING_SETS.find((s) => s.id === id);
+  if (reading)
+    return [
+      ...textPlaces([reading.summary], `${reading.title} 소개`, group),
+      ...reading.pages.map((page, i) => ({
+        where: `${reading.title} ${i + 1}쪽(${page.title})`,
+        group,
+        text: [page.title, ...page.body].join("\n"),
+      })),
+      ...reading.quizzes.flatMap((q) =>
+        textPlaces(
+          [q.question, ...explainReading(q), readingHint(q.ask)],
+          q.id,
+          group,
+        ),
+      ),
+    ];
   const end = ENDGAME_SETS.find((s) => s.id === id);
   if (end)
     return endgamePages(end.piece).map((page, i) => ({
@@ -172,7 +234,7 @@ describe("체스 수 배우기 단원과 차례", () => {
     ]);
   });
 
-  it("중반 단원은 메이트·전술 문제, 종반 단원은 끝내기 단원과 폰 끝내기 문제다", () => {
+  it("중반 단원은 메이트·전술 문제 뒤에 판 읽기 넷, 맨 뒤에 세 수 메이트, 종반 단원은 끝내기 단원과 폰 끝내기 문제다", () => {
     expect(CHESS_STUDY_UNITS[1]?.setIds).toEqual([
       "mate1",
       "mate2",
@@ -182,6 +244,10 @@ describe("체스 수 배우기 단원과 차례", () => {
       "discovered",
       "back-rank",
       "deflection",
+      "read-pawns",
+      "read-files",
+      "read-outposts",
+      "read-bishops",
       "mate3",
     ]);
     expect(CHESS_STUDY_UNITS[2]?.setIds).toEqual([
@@ -201,10 +267,11 @@ describe("체스 수 배우기 단원과 차례", () => {
     ).toEqual(PAWN_PUZZLE_SET_IDS.map(() => true));
   });
 
-  it("목록에는 문제 묶음·끝내기 단원·오프닝 등급이 하나씩 빠짐없이 있다", () => {
+  it("목록에는 문제 묶음·판 읽기 묶음·끝내기 단원·오프닝 등급이 하나씩 빠짐없이 있다", () => {
     const all = [
       ...CHESS_OPENING_SETS.map((s) => s.id),
       ...CHESS_PUZZLE_SETS.map((s) => s.id),
+      ...READING_SETS.map((s) => s.id),
       ...ENDGAME_SETS.map((s) => s.id),
     ];
     expect([...CHESS_STUDY_ORDER].sort()).toEqual([...all].sort());

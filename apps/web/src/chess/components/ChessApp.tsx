@@ -303,7 +303,8 @@ export type Screen =
   | { kind: "study"; reviewDone?: boolean | undefined }
   | { kind: "puzzle"; puzzleId: string; review?: Review }
   | { kind: "line"; lineId: string; review?: Review }
-  | { kind: "endgame"; drillId: string; review?: Review };
+  | { kind: "endgame"; drillId: string; review?: Review }
+  | { kind: "reading"; quizId: string; review?: Review };
 
 /** 「오늘 복습」으로 연 문제의 복습 줄(없으면 보통으로 연 문제) */
 type Review = readonly string[] | undefined;
@@ -316,6 +317,7 @@ const LEARN_KINDS = [
   "puzzle",
   "line",
   "endgame",
+  "reading",
 ] as const;
 export type LearnScreen = Extract<
   Screen,

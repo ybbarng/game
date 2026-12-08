@@ -6,6 +6,7 @@ import { lessonTexts, lineTexts, toneProblems } from "@/study/tone";
 import { ENDGAME_SETS, endgamePages, methodSteps } from "./endgame";
 import { CHESS_OPENING_SETS, CHESS_OPENINGS } from "./openings";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { explainReading, READING_SETS, readingHint } from "./reading";
 import {
   explainEndgame,
   explainMate,
@@ -44,6 +45,22 @@ describe("체스 수 배우기 글 말투", () => {
 
   it("오프닝 수순 소개와 수마다 설명이 해요체 + 마침표다", () => {
     expect(toneProblems(lineTexts(CHESS_OPENINGS))).toEqual([]);
+  });
+
+  it("판 읽기 묶음 소개·설명 쪽·퀴즈 물음·해설·틀렸을 때 도움말이 해요체 + 마침표다", () => {
+    expect(
+      toneProblems(
+        READING_SETS.flatMap((s) => [
+          s.summary,
+          ...s.pages.flatMap((p) => p.body),
+          ...s.quizzes.flatMap((q) => [
+            q.question,
+            ...explainReading(q),
+            readingHint(q.ask),
+          ]),
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it("배우기 단원 글이 해요체 + 마침표다", () => {

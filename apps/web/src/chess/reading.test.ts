@@ -1,0 +1,113 @@
+// 판 읽기 묶음 넷(reading.ts): 모든 판이 실제 대국에서 나올 수 있는 판이고, 모든 퀴즈의 답이 엔진 판정 함수로 하나로 정해지는지 본다
+// (docs/26 6절 「판 읽기」)
+import {
+  isOutpost,
+  legalMoves,
+  parseFen,
+  setupProblems,
+  squareAt,
+} from "@game/chess-engine";
+import { describe, expect, it } from "vitest";
+
+import { explainReading, READING_SETS, readingAnswers } from "./reading";
+
+const quizzes = READING_SETS.flatMap((s) => s.quizzes);
+const pages = READING_SETS.flatMap((s) =>
+  s.pages.map((p) => ({ ...p, id: `${s.id} ${p.title}` })),
+);
+
+describe("판 읽기 묶음", () => {
+  it("묶음마다 설명 4~6쪽, 퀴즈 8~10개다", () => {
+    expect(
+      READING_SETS.map((s) => [s.id, s.pages.length, s.quizzes.length]),
+    ).toEqual([
+      ["read-pawns", 6, 10],
+      ["read-files", 4, 8],
+      ["read-outposts", 4, 8],
+      ["read-bishops", 5, 8],
+    ]);
+  });
+
+  it("퀴즈 id는 겹치지 않고 묶음 id로 시작한다", () => {
+    expect(new Set(quizzes.map((q) => q.id)).size).toBe(quizzes.length);
+    for (const set of READING_SETS)
+      expect(set.quizzes.filter((q) => !q.id.startsWith(`${set.id}-`))).toEqual(
+        [],
+      );
+  });
+
+  it.each([
+    ...pages.map((p) => [p.id, p.fen] as const),
+    ...quizzes.map((q) => [q.id, q.fen] as const),
+  ])("%s: 실제 대국에서 나올 수 있는 판이다", (_, fen) => {
+    expect(setupProblems(parseFen(fen))).toEqual([]);
+  });
+
+  it.each(quizzes.map((q) => [q.id, q] as const))(
+    "%s: 답은 판정 함수가 고른 칸(보기)과 같다",
+    (_, quiz) => {
+      expect([...readingAnswers(quiz)].sort()).toEqual([...quiz.answer].sort());
+      expect(quiz.answer.length).toBeGreaterThan(0);
+    },
+  );
+
+  it("겹친 폰 말고는 답이 하나뿐이다", () => {
+    expect(
+      quizzes
+        .filter((q) => q.ask.kind !== "doubled" && q.answer.length !== 1)
+        .map((q) => q.id),
+    ).toEqual([]);
+  });
+
+  it("보기 고르기는 답 보기가 보기 가운데 하나다", () => {
+    for (const q of quizzes.filter((q) => q.options))
+      expect(q.options?.filter((o) => q.answer.includes(o))).toHaveLength(1);
+  });
+
+  it("기물을 옮길 칸을 고르는 퀴즈는 고를 칸이 모두 그 기물이 둘 수 있는 칸이다", () => {
+    for (const q of quizzes.filter((q) => q.piece)) {
+      const pos = parseFen(q.fen);
+      const from = squareAt(q.piece ?? "");
+      const reach = new Set(
+        legalMoves(pos)
+          .filter((m) => m.from === from)
+          .map((m) => m.to),
+      );
+      expect(
+        (q.choices ?? []).filter((c) => !reach.has(squareAt(c))),
+        q.id,
+      ).toEqual([]);
+    }
+  });
+
+  it("전초기지 퀴즈는 위키백과 정의(4~7번째 줄)로 세어도 답이 같다", () => {
+    for (const q of quizzes) {
+      const ask = q.ask;
+      if (ask.kind !== "outpost") continue;
+      const board = parseFen(q.fen).board;
+      expect(
+        (q.choices ?? []).filter((c) =>
+          isOutpost(board, squareAt(c), ask.side, 7),
+        ),
+        q.id,
+      ).toEqual(q.answer);
+    }
+  });
+
+  it.each(quizzes.map((q) => [q.id, q] as const))(
+    "%s: 해설은 판에서 만든 문장이다",
+    (_, quiz) => {
+      const lines = explainReading(quiz);
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.every((l) => !l.includes("undefined"))).toBe(true);
+    },
+  );
+
+  it("해설은 답 칸을 짚는다: 외톨이 폰 1번은 e4와 옆 세로줄을 말한다", () => {
+    const quiz = quizzes.find((q) => q.id === "read-pawns-1");
+    if (!quiz) throw new Error("퀴즈 없음");
+    expect(explainReading(quiz)).toEqual([
+      "백 e4 폰 옆 세로줄(d줄과 f줄)에 백 폰이 없어요. 그래서 외톨이 폰이에요.",
+    ]);
+  });
+});

@@ -19,7 +19,8 @@
  *   초고수 평가(`@game/chess-ai` master.ts)는 4~6번째 줄을 쓴다. 기본은 초고수 평가와 같은 4~6, 퀴즈는 두 정의에서 답이 같은 판만 낸다
  * - 나쁜 비숍(Good and bad bishops, Glossary 「Good bishop」·「Bad bishop」): 내 폰에 갇힌 비숍. 좋은 비숍은 내 폰이 비숍과 다른 색 칸에 있어
  *   잘 움직이는 비숍. 자료는 몇 개부터 나쁜지 말하지 않아, 가운데 세로줄(c~f)의 내 폰이 비숍과 같은 색 칸에 둘 이상이면 나쁜 비숍으로 센다
- *   (docs/60-curriculum-chess.md 2-2절의 작업 기준)
+ *   (docs/60-curriculum-chess.md 2-2절의 작업 기준). 좋은 비숍은 그 반대로, 가운데 내 폰이 다른 색 칸에 둘 이상이고 같은 색 칸에 하나 이하다.
+ *   둘 다 아닌 비숍도 있다
  */
 
 import {
@@ -29,7 +30,9 @@ import {
   legalMoves,
   other,
   type Position,
+  SIDE_NAMES,
   type Side,
+  squareName,
   xyOf,
 } from "./board";
 import { SIZE } from "./rules";
@@ -206,6 +209,18 @@ export function isBadBishop(board: Board, at: number): boolean {
   return bishopColorPawns(board, at).length >= 2;
 }
 
+/** 좋은 비숍: 같은 편 가운데 폰이 비숍과 다른 색 칸에 둘 이상이고, 같은 색 칸에는 하나 이하 */
+export function isGoodBishop(board: Board, at: number): boolean {
+  const cell = board[at];
+  if (cell !== "wB" && cell !== "bB") return false;
+  const side = cell[0] as Side;
+  const central = pawnsOf(board, side).filter((p) =>
+    CENTER_FILES.includes(fileOf(p)),
+  );
+  const same = central.filter((p) => squareColor(p) === squareColor(at));
+  return same.length <= 1 && central.length - same.length >= 2;
+}
+
 /**
  * 손으로 놓은 판이 실제 대국에서 나올 수 있는 모양인지 보는 점검(배우기 그림·퀴즈 판). 어긋난 까닭들, 맞으면 빈 목록.
  * 편마다 킹 하나, 폰 8개 이하, 첫·끝 가로줄에 폰 없음, 기물 16개 이하이고 처음보다 많은 기물(승급)은 사라진 폰 수 이하,
@@ -217,23 +232,25 @@ export function setupProblems(pos: Position): string[] {
   for (const side of ["w", "b"] as const) {
     const count = (k: Kind) =>
       pos.board.filter((c) => c === `${side}${k}`).length;
-    if (count("K") !== 1) out.push(`${side} 킹이 하나가 아니다`);
+    const name = SIDE_NAMES[side];
+    if (count("K") !== 1) out.push(`${name} 킹이 하나가 아니에요.`);
     const pawns = count("P");
-    if (pawns > 8) out.push(`${side} 폰이 8개보다 많다`);
+    if (pawns > 8) out.push(`${name} 폰이 8개보다 많아요.`);
     const extra = (["Q", "R", "B", "N"] as const).reduce(
       (n, k) => n + Math.max(0, count(k) - START[k]),
       0,
     );
-    if (extra > 8 - pawns) out.push(`${side} 승급한 기물이 사라진 폰보다 많다`);
+    if (extra > 8 - pawns)
+      out.push(`${name} 승급한 기물이 사라진 폰보다 많아요.`);
   }
   pos.board.forEach((cell, at) => {
     const y = xyOf(at)[1];
     if ((cell === "wP" || cell === "bP") && (y === 0 || y === SIZE - 1))
-      out.push(`첫·끝 가로줄에 폰이 있다(${at})`);
+      out.push(`첫·끝 가로줄에 폰이 있어요(${squareName(at)}).`);
   });
   if (out.length > 0) return out;
   if (inCheck(pos.board, other(pos.turn)))
-    out.push("둘 차례가 아닌 편이 체크를 받고 있다");
-  if (legalMoves(pos).length === 0) out.push("둘 차례인 편이 둘 수가 없다");
+    out.push("둘 차례가 아닌 편이 체크를 받고 있어요.");
+  if (legalMoves(pos).length === 0) out.push("둘 차례인 편이 둘 수가 없어요.");
   return out;
 }

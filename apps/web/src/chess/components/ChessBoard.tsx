@@ -28,6 +28,9 @@ const LIGHT = "#f0d9b5";
 /** 힌트(고수가 고른 수) 표시 */
 const HINT_COLOR = "#059669";
 
+/** 짚어 보이는 칸 표시(하늘색: 힌트의 초록·잡힐 기물의 주황과 가린다) */
+const MARK_COLOR = "#0284c7";
+
 /** 잡힐 기물 표시(주황: 체크의 빨강과 가린다) */
 const DANGER_COLOR = "#f97316";
 
@@ -124,6 +127,8 @@ export function ChessBoard({
   coordinates,
   hint = null,
   danger = null,
+  marks = null,
+  onPick,
 }: {
   board: readonly Cell[];
   /** 흑이면 판을 돌려 내 편을 아래에 둔다 */
@@ -142,6 +147,10 @@ export function ChessBoard({
   hint?: Move | null;
   /** 잡힐 수 있는 내 기물 칸(주황 점선 네모) */
   danger?: readonly number[] | null;
+  /** 짚어 보일 칸(하늘색 고리). 판 읽기 설명·퀴즈 */
+  marks?: readonly number[] | null;
+  /** 칸 고르기(판 읽기 퀴즈): 주면 누른 칸을 기물 옮기기 대신 이 함수로 넘긴다 */
+  onPick?: (at: number) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -185,6 +194,10 @@ export function ChessBoard({
 
   /** 한 칸을 눌렀다: 갈 곳이면 옮기고, 내 기물이면 고르고, 아니면 고르기를 푼다 */
   const press = (i: number) => {
+    if (onPick) {
+      onPick(i);
+      return;
+    }
     const move = targets.get(i);
     if (move) {
       onSelect(null);
@@ -476,6 +489,20 @@ export function ChessBoard({
           strokeWidth={0.075}
           strokeDasharray="0.14 0.08"
           data-danger={squareName(i)}
+          pointerEvents="none"
+        />
+      ))}
+
+      {marks?.map((i) => (
+        <circle
+          key={`m${i}`}
+          cx={at(i)[0] + 0.5}
+          cy={at(i)[1] + 0.5}
+          r={0.44}
+          fill="none"
+          stroke={MARK_COLOR}
+          strokeWidth={0.08}
+          data-mark={squareName(i)}
           pointerEvents="none"
         />
       ))}

@@ -6,6 +6,7 @@ import {
   isBackwardPawn,
   isBadBishop,
   isDoubledPawn,
+  isGoodBishop,
   isHalfOpenFile,
   isHole,
   isIsolatedPawn,
@@ -141,19 +142,35 @@ describe("판 읽기 판정", () => {
     expect(isBadBishop(one, squareAt("c1"))).toBe(false);
   });
 
+  it("좋은 비숍은 가운데 폰이 다른 색 칸에 둘 이상, 같은 색 칸에 하나 이하다", () => {
+    const b = board("4k3/8/8/4P3/3P4/8/8/2B1KB2 w - - 0 1");
+    expect(isGoodBishop(b, squareAt("f1"))).toBe(true);
+    expect(isGoodBishop(b, squareAt("c1"))).toBe(false);
+    // 다른 색 칸 폰이 하나뿐이면 좋은 비숍도 나쁜 비숍도 아니다
+    const one = board("4k3/8/8/4P3/8/8/8/4KB2 w - - 0 1");
+    expect(isGoodBishop(one, squareAt("f1"))).toBe(false);
+    // 같은 색 칸에 둘이면(밝은 칸 c4·e4 더함) 좋은 비숍이 아니다
+    const two = board("4k3/8/8/4P3/2PPP3/8/8/4KB2 w - - 0 1");
+    expect(isGoodBishop(two, squareAt("f1"))).toBe(false);
+  });
+
   it("판 점검: 규칙에 맞는 판은 빈 목록, 어긋나면 까닭을 낸다", () => {
     expect(setupProblems(parseFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1"))).toEqual(
       [],
     );
     // 흑 킹이 체크를 받는데 백 차례
     expect(setupProblems(parseFen("R3k3/8/8/8/8/8/8/4K3 w - - 0 1"))).toEqual([
-      "둘 차례가 아닌 편이 체크를 받고 있다",
+      "둘 차례가 아닌 편이 체크를 받고 있어요.",
     ]);
     expect(setupProblems(parseFen("4k2P/8/8/8/8/8/8/4K3 w - - 0 1"))).toEqual([
-      "첫·끝 가로줄에 폰이 있다(7)",
+      "첫·끝 가로줄에 폰이 있어요(h8).",
     ]);
     expect(setupProblems(parseFen("8/8/8/8/8/8/8/4K3 w - - 0 1"))).toEqual([
-      "b 킹이 하나가 아니다",
+      "흑 킹이 하나가 아니에요.",
+    ]);
+    // 스테일메이트 판(흑 차례, 흑 킹 a8이 갈 칸이 없음)
+    expect(setupProblems(parseFen("k7/2Q5/8/8/8/8/8/4K3 b - - 0 1"))).toEqual([
+      "둘 차례인 편이 둘 수가 없어요.",
     ]);
   });
 });
