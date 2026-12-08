@@ -18,6 +18,7 @@ import {
   rookMoves,
   toRookEnding,
 } from "./krpkr";
+import { buildLucenaTable, lucenaValue } from "./lucena-table";
 import {
   lucenaCanonical,
   lucenaMove,
@@ -39,6 +40,8 @@ const UPDATE = process.env.UPDATE === "1";
 const TOOL = Boolean(
   process.env.FEN ||
     process.env.ONE ||
+    process.env.TABLE ||
+    process.env.AUDIT ||
     process.env.TRACE ||
     process.env.SCOPE ||
     process.env.PSCOPE,
@@ -127,6 +130,149 @@ function winsWithin(
   memo.set(key, ok);
   return ok;
 }
+
+/** FEN을 룩 끝내기 판으로 */
+function fromFen(fenText: string): RookEnding {
+  const [rows, turn] = fenText.split(" ") as [string, string];
+  const cells = Array<string>(64).fill("");
+  let i = 0;
+  for (const ch of rows) {
+    if (ch === "/") continue;
+    if (/\d/.test(ch)) i += Number(ch);
+    else cells[i++] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toUpperCase();
+  }
+  return toRookEnding(cells, turn as "w" | "b") as RookEnding;
+}
+
+describe.runIf(!UPDATE && !TOOL)("루세나 승패표", () => {
+  it("위키백과 그림과 맞고, 루세나 정의를 맞춘 백 차례 시작 판 13,720개가 모두 이기는 판이다", () => {
+    const t0 = performance.now();
+    // 위키백과 「Lucena position」 첫 그림(백 차례, White wins)과 다섯째 줄 다리 그림(이김)
+    const first = fromFen("1K1k4/1P6/8/8/8/8/r7/2R5 w");
+    const fifth = fromFen("3K4/3P2k1/8/8/8/8/2r5/5R2 w");
+    // 같은 문서의 옆 체크 그림(de la Villa, Black to move draws)
+    const villa = fromFen("4K3/4P1k1/8/8/8/8/r7/5R2 b");
+    expect(lucenaValue(tableFor(first.p), first)).toBeGreaterThan(0);
+    expect(lucenaValue(tableFor(fifth.p), fifth)).toBeGreaterThan(0);
+    expect(lucenaValue(tableFor(villa.p), villa)).toBe(0);
+    const starts = lucenaStarts(2, 1, 8, 8, 8, 7);
+    expect(starts.length).toBe(13720);
+    expect(
+      starts.filter((s) => !lucenaValue(tableFor(s.p), s)).map(fen),
+    ).toEqual([]);
+    console.log(
+      `루세나 승패표: 시작 ${starts.length} 모두 이김, ${((performance.now() - t0) / 1000).toFixed(1)}초`,
+    );
+  });
+});
+
+describe("루세나 승패표(도구)", () => {
+  it.runIf(process.env.TABLE)(
+    "표를 만들고 루세나 꼴 시작 판이 이기는지 센다",
+    () => {
+      const file = "abcdefgh".indexOf(process.env.TABLE as string);
+      const pawn = 8 + file;
+      const t0 = performance.now();
+      const t = buildLucenaTable(pawn, (w) =>
+        console.log(`  ${w} ${((performance.now() - t0) / 1000).toFixed(1)}초`),
+      );
+      const starts = lucenaStarts(2, 1, 8, 8, 8, 7).filter((s) => s.p === pawn);
+      const lost = starts.filter((s) => !lucenaValue(t, s));
+      console.log(
+        `${process.env.TABLE}폰: 시작 ${starts.length}, 이기지 못하는 판 ${lost.length}, ${((performance.now() - t0) / 1000).toFixed(1)}초`,
+      );
+      for (const s of lost.slice(0, 10)) console.log(`  ${fen(s)}`);
+    },
+  );
+});
+
+/** 폰 세로줄마다 표를 한 번만 만든다(도구) */
+const tables = new Map<number, ReturnType<typeof buildLucenaTable>>();
+function tableFor(pawn: number) {
+  let t = tables.get(pawn);
+  if (!t) {
+    t = buildLucenaTable(pawn);
+    tables.set(pawn, t);
+  }
+  return t;
+}
+
+describe("루세나 방법 점검(도구)", () => {
+  it.runIf(process.env.AUDIT)(
+    "방법이 이기는 판을 버리는 수를 단계별로 센다",
+    () => {
+      const files = (process.env.AUDIT as string)
+        .split("")
+        .map((c) => "abcdefgh".indexOf(c));
+      const starts = lucenaStarts(2, 1, 8, 8, 8, 7).filter((s) =>
+        files.includes(s.p & 7),
+      );
+      const seen = new Set<number>();
+      const queue: RookEnding[] = [];
+      for (const s of starts) {
+        const k = rookKey(s);
+        if (!seen.has(k)) {
+          seen.add(k);
+          queue.push(s);
+        }
+      }
+      const bad = new Map<string, RookEnding[]>();
+      for (let i = 0; i < queue.length; i++) {
+        const s = queue[i] as RookEnding;
+        const g = lucenaMove(s);
+        const t = tableFor(s.p);
+        if (!g) {
+          const list = bad.get("수 없음") ?? [];
+          list.push(s);
+          bad.set("수 없음", list);
+          continue;
+        }
+        const a = playRook(s, g);
+        const o = rookOutcome(a);
+        if (o === "win") continue;
+        const v = o === "hold" ? 0 : (lucenaValue(t, a) ?? 1);
+        if (!v) {
+          const list = bad.get(g.rule) ?? [];
+          list.push(s);
+          bad.set(g.rule, list);
+          continue;
+        }
+        if (o !== null || a.p < 0 || a.wr < 0 || a.br < 0) continue;
+        for (const r of rookMoves(a)) {
+          const b = playRook(a, r);
+          if (rookOutcome(b) !== null || b.p !== s.p || b.wr < 0 || b.br < 0)
+            continue;
+          const k = rookKey(b);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          queue.push(b);
+        }
+      }
+      console.log(`닿은 판 ${queue.length}`);
+      for (const [rule, list] of bad) {
+        console.log(`${rule}: 이기는 판을 버린 수 ${list.length}`);
+        for (const s of list.slice(0, Number(process.env.N ?? 3))) {
+          const t = tableFor(s.p);
+          const g = lucenaMove(s) as { from: number; to: number };
+          const wins = rookMoves(s)
+            .map((m) => {
+              const a = playRook(s, m);
+              const o = rookOutcome(a);
+              const v =
+                o === "win" ? 1 : o === "hold" ? 0 : (lucenaValue(t, a) ?? 0);
+              return { m, v };
+            })
+            .filter((x) => x.v > 0)
+            .sort((x, y) => x.v - y.v)
+            .map((x) => `${sq(x.m.from)}-${sq(x.m.to)}(${x.v})`);
+          console.log(
+            `  ${fen(s)}  방법 ${sq(g.from)}-${sq(g.to)}  이기는 수 ${wins.join(" ")}`,
+          );
+        }
+      }
+    },
+  );
+});
 
 describe("룩 끝내기 방법 확인", () => {
   it.runIf(process.env.FEN)("이기는 수 찾기", () => {

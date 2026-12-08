@@ -89,10 +89,12 @@ export function rookOutcome(s: RookEnding): RookOutcome {
   }
   if (aRook < 0 && dRook < 0) return pawnSideWinsKpk(s) ? "win" : "hold";
   if (dRook < 0) {
-    // 지키는 쪽 룩이 없다: 폰 편의 룩·폰을 지키는 쪽이 바로 잡을 수 없으면 이김으로 본다
+    // 지키는 쪽 룩이 없다: 폰 편의 룩을 지키는 쪽이 그냥(되잡히지 않게) 잡을 수 없으면 이김으로 본다.
+    // 폰은 잃어도 룩 대 킹이 남는다
     if (
       s.turn === defender &&
-      (attackedBy(s, aRook, defender) || attackedBy(s, s.p, defender))
+      attackedBy(s, aRook, defender) &&
+      !attackedBy(s, aRook, attacker)
     )
       return null;
     return "win";
@@ -223,8 +225,9 @@ export function lucenaMove(
   // 2. 룩 잡기: 흑 룩을 잡고 그 기물을 흑이 되잡을 수 없거나, 되잡아도 킹과 폰만 남아 이기면
   const takes = legal.filter((m) => {
     if (m.to !== s.br) return false;
-    if (!hangsAfter(s, m)) return true;
     const a = playRook(s, m);
+    // 잡은 뒤 스테일메이트면 안 된다(흑 킹만 남아 둘 곳이 없을 수 있다)
+    if (!hangsAfter(s, m)) return rookOutcome(a) === "win";
     return rookMoves(a)
       .filter((r) => r.to === m.to)
       .every((r) => rookOutcome(playRook(a, r)) === "win");
@@ -757,8 +760,6 @@ export function lucenaStarts(
                 turn: "w",
                 queen: -1,
               };
-              // 흑 킹이 폰에서 두 세로줄(룩 하나 사이)이면 8번째 가로줄만(위키백과 그림 Kd8): 그 아래면 체크로 밀어도 폰 쪽으로 넘어온다
-              if (bkf === pf + 2 && by !== 0) continue;
               if (sane(s) && !inCheckSide(s, "w")) out.push(s);
             }
   return out;
