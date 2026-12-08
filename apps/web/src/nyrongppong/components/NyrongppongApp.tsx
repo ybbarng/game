@@ -27,6 +27,13 @@ import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { nyrongppongRoom } from "../online";
 import { useNyrongppongTutorialProgress } from "../progress";
+import {
+  NYRONGPPONG_DECK_END_NOTE,
+  NYRONGPPONG_RULE_ITEMS,
+  NYRONGPPONG_STOP_OPTION_NOTE,
+  NYRONGPPONG_YAK_NOTE,
+  stopLimitLabel,
+} from "../rules-screen";
 import { endNyrongppongSession } from "../session";
 import {
   NYRONGPPONG_LEVELS,
@@ -94,14 +101,11 @@ function NyrongppongOptions({ onBack }: { onBack: () => void }) {
               active={s.stopLimit === v}
               onClick={() => s.set({ stopLimit: v })}
             >
-              {v === 0 ? "스톱 없음" : `합 ${v} 이하`}
+              {stopLimitLabel(v)}
             </Chip>
           ))}
         </div>
-        <p className="text-xs opacity-60">
-          뽕을 한 번 이상 한 뒤 손에 남은 숫자 합이 이 값 이하이면, 더미에서
-          가져오기 전에 스톱할 수 있어요.
-        </p>
+        <p className="text-xs opacity-60">{NYRONGPPONG_STOP_OPTION_NOTE}</p>
       </Section>
       <Section title="뽕 바가지">
         <div className="flex flex-wrap gap-1.5">
@@ -153,40 +157,6 @@ function NyrongppongOptions({ onBack }: { onBack: () => void }) {
 
 /** 나이롱뽕 규칙 한눈에 */
 function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
-  const items: [string, string][] = [
-    [
-      "화투",
-      "화투는 1월부터 12월까지 달마다 넉 장씩, 모두 48장이에요. 카드 왼쪽 위 숫자가 그 카드의 달이에요.",
-    ],
-    [
-      "목표",
-      "판이 끝날 때 손에 남은 카드의 달 숫자를 더한 것이 그 판의 벌점이에요. 정한 판 수를 마치고 벌점 합계가 가장 낮은 사람이 이겨요.",
-    ],
-    [
-      "나누기",
-      "선 말고는 모두 다섯 장씩 받고, 남은 카드는 엎어 쌓아 더미로 둬요. 판마다 가장 먼저 하는 사람을 선이라 해요. 선은 여섯 장을 받아, 첫 차례에는 더미에서 가져오지 않고 한 장만 버려요. 첫 판 선은 무작위로 정하고, 그 뒤로는 판마다 다음 자리로 넘어가요.",
-    ],
-    [
-      "차례",
-      "자기 차례에는 더미에서 한 장 가져와 손에 든 카드 가운데 한 장을 버려요. 차례는 자리 순서로 돌아요.",
-    ],
-    [
-      "뽕",
-      "남이 버린 카드와 같은 달 카드 두 장을 들고 있으면 「뽕!」을 외칠 수 있어요. 버린 카드와 내 두 장, 석 장을 앞에 내려놓고 한 장을 더 버려요. 내려놓은 카드는 벌점에 세지 않아요. 버린 사람과 뽕한 사람 사이에 앉은 사람들은 차례를 건너뛰고, 뽕한 사람 다음 자리부터 이어져요.",
-    ],
-    [
-      "자연뽕",
-      "손에 같은 달 석 장을 들고 있으면 자연뽕이라 하고, 그 석 장은 벌점에 세지 않아요. 자연뽕은 내려놓지 않고, 스톱에 필요한 뽕으로도 세지 않아요.",
-    ],
-    [
-      "박",
-      "뽕을 한 뒤 손에 같은 달 두 장만 남았을 때, 누가 그 달 카드를 버려 다시 뽕하면 손에 든 카드를 모두 털어 벌점 0점이 돼요. 이것을 박이라 해요. 그 카드를 버린 사람은 자기 벌점에 뽕 바가지(옵션에서 고른 20점이나 30점)를 더 받아요.",
-    ],
-    [
-      "스톱",
-      "뽕을 한 번 이상 했고 손에 남은 숫자 합이 옵션에서 정한 값 이하이면, 더미에서 가져오기 전에 스톱을 외쳐 판을 끝낼 수 있어요. 내 합이 다른 모든 사람보다 낮으면 나는 0점이고, 아니면 내 합에 스톱 벌점 30점을 더 받아요. 다른 사람은 손에 남은 합을 받아요.",
-    ],
-  ];
   return (
     <SubScreen
       title="나이롱뽕은?"
@@ -195,7 +165,7 @@ function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
       game="nyrongppong"
     >
       <dl className="flex flex-col gap-3 text-sm">
-        {items.map(([term, meaning]) => (
+        {NYRONGPPONG_RULE_ITEMS.map(([term, meaning]) => (
           <div key={term}>
             <dt className="font-bold text-amber-200">{term}</dt>
             <dd className="leading-relaxed opacity-85">
@@ -206,9 +176,7 @@ function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
         <div>
           <dt className="font-bold text-amber-200">약</dt>
           <dd className="leading-relaxed opacity-85">
-            더미에서 가져온 뒤 손의 여섯 장이 아래 모양 가운데 하나이면 약을
-            내고 판을 끝내요. 약을 낸 사람은 아래 약 점수가 그 판 벌점이
-            되고(0점이나 마이너스), 나머지는 손에 남은 합을 받아요.
+            <RichText text={NYRONGPPONG_YAK_NOTE} />
             <ul className="list-inside list-disc">
               {YAK_INFO.map((y) => (
                 <li key={y.kind}>
@@ -221,7 +189,7 @@ function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
         <div>
           <dt className="font-bold text-amber-200">더미 끝</dt>
           <dd className="leading-relaxed opacity-85">
-            더미가 다 떨어지면 판이 끝나고, 모두 손에 남은 합을 벌점으로 받아요.
+            <RichText text={NYRONGPPONG_DECK_END_NOTE} />
           </dd>
         </div>
       </dl>

@@ -12,6 +12,7 @@ import { TABLE_ROOM } from "@/components/card-room";
 import type { RoomGame } from "@/components/RoomScreen";
 
 import { nyrongppongKit } from "./kit";
+import { nyrongppongRulesSummary } from "./rules-screen";
 import { nyrongppongSession } from "./session";
 import { ONLINE_CALL_SECONDS, onlineRules } from "./settings";
 import { BOT_PACE_MS, useNyrongppong } from "./store";
@@ -36,8 +37,7 @@ export const nyrongppongRoom: RoomGame<
   botFor: nyrongppongBotFor,
   pace: (next) => setTimeout(next, BOT_PACE_MS),
   hostRules: onlineRules,
-  rulesSummary: (rules) =>
-    `${rules.players}명 · ${rules.rounds}판 · 스톱 ${rules.stopLimit === 0 ? "없음" : `합 ${rules.stopLimit} 이하`} · 바가지 +${rules.bagaji}`,
+  rulesSummary: nyrongppongRulesSummary,
   rulesNote: () => `버릴 때마다 모두 ${ONLINE_CALL_SECONDS}초씩 뽕을 기다려요.`,
   botSeatLabel: "친구를 기다리는 중",
   footnote:

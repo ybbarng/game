@@ -73,7 +73,7 @@ export const NYRONGPPONG_LEVELS: readonly {
     value: 1,
     label: "중수",
     description:
-      "같은 달 짝은 남기고 큰 숫자부터 버려요. 뽕은 늘 외치고, 손에 남은 합이 작으면 스톱해요.",
+      "같은 달 짝은 남기고 큰 숫자부터 버려요. 뽕은 늘 외치고, 손에 남은 벌점이 작으면 스톱해요.",
   },
   {
     value: 2,

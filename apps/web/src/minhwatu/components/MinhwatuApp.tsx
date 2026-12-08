@@ -1,6 +1,5 @@
 "use client";
 
-import { YAK_DESCRIPTIONS, YAK_NAMES } from "@game/minhwatu-engine";
 import { useEffect, useState } from "react";
 import { GameHome } from "@/components/GameHome";
 import { RoomScreen } from "@/components/LazyRoomScreen";
@@ -13,11 +12,11 @@ import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
-import { ro, topic } from "@/lib/josa";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { minhwatuRoom } from "../online";
 import { useMinhwatuTutorialProgress } from "../progress";
+import { MINHWATU_RULE_ITEMS } from "../rules-screen";
 import { describeRules } from "../rules-text";
 import { endMinhwatuSession } from "../session";
 import {
@@ -129,49 +128,6 @@ function MinhwatuOptions({ onBack }: { onBack: () => void }) {
 
 /** 민화투 규칙 한눈에 */
 function MinhwatuRulesScreen({ onBack }: { onBack: () => void }) {
-  const items: [string, string][] = [
-    [
-      "화투",
-      "화투는 1월부터 12월까지 달마다 넉 장씩, 모두 48장이에요. 카드 왼쪽 위 숫자가 그 카드의 달이고, 같은 달 카드끼리 짝이에요.",
-    ],
-    [
-      "목표",
-      "바닥에 펼친 카드와 같은 달 카드를 맞춰 두 장을 함께 가져와요. 이것을 「먹는다」고 해요. 판이 끝나면 먹은 카드의 점수와, 정해진 카드 묶음을 모아 얻는 약 점수로 겨루고, 남보다 많은 점수를 내면 이겨요.",
-    ],
-    [
-      "나누기",
-      "2명이면 손에 10장씩 들고 바닥에 8장, 3명이면 7장씩과 바닥 6장, 4명이면 5장씩과 바닥 8장을 펼쳐요. 남은 카드는 엎어 쌓아 더미로 둬요. 바닥에 같은 달 넉 장이 깔리면 다시 섞어요.",
-    ],
-    [
-      "한 차례",
-      "손에 든 카드 가운데 한 장을 내요. 바닥에 같은 달 카드가 있으면 둘을 먹고, 없으면 낸 카드는 바닥에 놓여요. 그다음 더미에서 맨 위 카드를 뒤집어 똑같이 맞춰요.",
-    ],
-    [
-      "같은 달이 여럿",
-      "바닥에 같은 달이 두 장이면 하나를 골라 먹고, 석 장이면 낸 카드까지 넉 장을 다 먹어요. 더미에서 뒤집은 카드도 똑같아요.",
-    ],
-    [
-      "카드 점수",
-      "48장은 광·열끗·띠·피 네 종류예요. 광은 붉은 원 안에 「光」이 찍힌 카드로 20점, 열끗은 새·짐승·물건이 그려진 카드로 10점, 띠는 긴 띠가 그려진 카드로 5점, 피는 나머지 카드로 0점이에요. 48장을 모두 더하면 240점이에요.",
-    ],
-    [
-      "약",
-      [
-        "정해진 카드 묶음을 모두 먹으면 약을 이뤄요. 약을 이루면 나머지 사람 한 사람에게서 그 약의 점수씩 받아요.",
-        `${topic(YAK_NAMES.choyak)} ${YAK_DESCRIPTIONS.choyak}, ${topic(YAK_NAMES.pungyak)} ${YAK_DESCRIPTIONS.pungyak}, ${topic(YAK_NAMES.biyak)} ${YAK_DESCRIPTIONS.biyak}이고, 옵션에서 고른 대로 20점이나 10점이에요.`,
-        `${topic(YAK_NAMES.hongdan)} ${YAK_DESCRIPTIONS.hongdan}, ${topic(YAK_NAMES.cheongdan)} ${ro(YAK_DESCRIPTIONS.cheongdan)} 30점이에요.`,
-        `옵션에서 켜면 ${YAK_NAMES.chodan}(${YAK_DESCRIPTIONS.chodan}) 30점과 ${YAK_NAMES.saodong}(${YAK_DESCRIPTIONS.saodong}) 40점도 약으로 세요.`,
-      ].join(". "),
-    ],
-    [
-      "판 점수",
-      "판 점수는 먹은 카드 점수에 약으로 받은 점수를 더하고, 약으로 준 점수와 본을 뺀 거예요. 본은 240점을 인원수로 나눈 몫으로, 3명이면 80점이에요. 그래서 모두의 판 점수를 더하면 0이 돼요.",
-    ],
-    [
-      "먼저 내는 사람과 판 수",
-      "판마다 가장 먼저 카드를 내는 사람을 선이라 해요. 첫 판 선은 무작위로 정하고, 그 뒤로는 앞 판 1등이 선이에요. 정한 판 수만큼 치고 판 점수 합계가 가장 높은 사람이 이겨요.",
-    ],
-  ];
   return (
     <SubScreen
       title="민화투는?"
@@ -180,7 +136,7 @@ function MinhwatuRulesScreen({ onBack }: { onBack: () => void }) {
       game="minhwatu"
     >
       <dl className="flex flex-col gap-3 text-sm">
-        {items.map(([term, meaning]) => (
+        {MINHWATU_RULE_ITEMS.map(([term, meaning]) => (
           <div key={term}>
             <dt className="font-bold text-amber-200">{term}</dt>
             <dd className="leading-relaxed opacity-85">
