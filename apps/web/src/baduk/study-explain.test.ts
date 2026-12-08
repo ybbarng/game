@@ -1,53 +1,12 @@
 // 바둑 문제 해설(study-explain.ts): 묶음 첫 문제는 개념을 풀어 쓰고, 뒤 문제는 같은 문장을 되풀이하지 않고 그 판의 사실을 짚는다.
 // 처음 보는 독자 검토의 「해설이 문제마다 거의 같은 세 문장」 지적(2026-11-17)을 다시 받지 않게 본다.
-import { type BadukState, solveEndgame, step } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
-import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
-import {
-  defenseFor,
-  endgameArea,
-  judgeMove,
-  koPointOf,
-  puzzleState,
-  solutionOf,
-} from "./study";
-import { explainSolved, isFirstInSet } from "./study-explain";
+import { BADUK_PUZZLE_SETS } from "./puzzles";
+import { isFirstInSet } from "./study-explain";
+import { solvedLines } from "./study-solved";
 
 /** 판 위 자리 이름(「F6」) */
 const POINT = /[A-HJ][1-9]/;
-
-/** 화면에서 푼 순간과 같은 판으로 해설을 만든다: 정답 첫 수를 두고, 문제가 이어지면 백이 받은 뒤 다음 정답까지 */
-function solvedLines(p: BadukPuzzle): string[] {
-  let state: BadukState = puzzleState(p);
-  let move = solutionOf(p);
-  for (let i = 0; i < 20; i++) {
-    const verdict = judgeMove(p, state, move, i);
-    if (verdict === "wrong") throw new Error(`${p.id}: ${i + 1}수가 틀렸다`);
-    const before = state.board;
-    const mine = step(state, 0, { type: "place", at: move });
-    if (!mine.ok) throw new Error(`${p.id}: ${mine.error}`);
-    state = mine.state;
-    if (verdict === "solved") return explainSolved(p, before, move, i + 1);
-    const theirs = step(state, 1, defenseFor(p, state, i));
-    if (!theirs.ok) throw new Error(`${p.id}: ${theirs.error}`);
-    state = theirs.state;
-    // 다음 정답: 패로 버티기는 되따낼 자리, 끝내기는 판정이 받아 주는 가장 좋은 수 가운데 첫 것
-    // (빈 점마다 판정하면 세 곳 끝내기는 빈 점마다 끝까지 읽어 느리다), 그 밖은 판정이 받아 주는 첫 수
-    const next =
-      p.kind === "kofight"
-        ? koPointOf(p)
-        : p.kind === "endgame"
-          ? (solveEndgame(state.board, endgameArea(p), 1).best.find(
-              (m) => m !== null,
-            ) ?? -1)
-          : state.board.findIndex(
-              (c, at) => c === 0 && judgeMove(p, state, at, i + 1) !== "wrong",
-            );
-    if (next < 0) throw new Error(`${p.id}: 다음 수가 없다`);
-    move = next;
-  }
-  throw new Error(`${p.id}: 끝나지 않는다`);
-}
 
 const explained = BADUK_PUZZLE_SETS.map(
   (set) =>
