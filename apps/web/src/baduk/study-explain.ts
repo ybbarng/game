@@ -578,7 +578,7 @@ function snapbackFacts(puzzle: Capture, size: number): string[] {
   return out;
 }
 
-/** 패 따내기 뒤 문제: 어느 돌을 따내며 몇 점을 단수로 모는지, 백이 어디로 뻗어도 안 되는지 */
+/** 패 따내기 뒤 문제: 어느 돌을 따내며 몇 점을 단수로 만드는지, 백이 어디로 뻗어도 안 되는지 */
 function koCaptureFacts(puzzle: Capture): string[] {
   const { board } = puzzleState(puzzle);
   const target = targetOf(puzzle);
