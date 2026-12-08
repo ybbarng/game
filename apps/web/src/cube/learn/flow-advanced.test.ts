@@ -158,11 +158,14 @@ describe("CFOP 십자", () => {
     expect(col(s, "LU")).toBe("F");
   });
 
-  it("가운데 줄·흰색이 옆인 엣지 해 보기는 그 모양에서 시작한다", () => {
+  it("가운데 줄(짝 색이 앞면·흰색이 앞면)·흰색이 옆인 엣지 해 보기는 그 모양에서 시작한다", () => {
     const tries = lesson.steps.filter((s) => s.kind === "try");
     const middle = stateOf(tries[1] as LessonStep);
     expect([col(middle, "FR"), col(middle, "RF")]).toEqual(["F", "U"]);
-    const side = stateOf(tries[2] as LessonStep);
+    // 흰색이 제자리 면(앞면) 쪽을 보는 가운데 줄(docs/47 16-86)
+    const flipped = stateOf(tries[2] as LessonStep);
+    expect([col(flipped, "FR"), col(flipped, "RF")]).toEqual(["U", "F"]);
+    const side = stateOf(tries[3] as LessonStep);
     expect([col(side, "UF"), col(side, "FU")]).toEqual(["F", "U"]);
   });
 });

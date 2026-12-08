@@ -114,12 +114,13 @@ const CFOP_F2L =
 
 // 2단계 OLL·PLL: 아래 두 층은 CFOP와 같은 십자·F2L(「3×3 십자와 F2L」 강의, docs/60 3절 2번), 마지막 층은 2단계 OLL·PLL로
 // (docs/47 16-25). 대회 섞기 3×3 씨앗 5를 solveCfop가 푼 십자·F2L을 옮겨 적었다. CFOP 시연 섞기(씨앗 21)는 F2L 뒤에
-// 노란 십자가 이미 있어 걸음 하나가 비어, 네 걸음 모두 할 일이 있는 섞기를 쓴다(시험이 단계마다 시작 전에는 목표가 아닌지 본다)
-const TWO_LOOK_SCRAMBLE =
+// 노란 십자가 이미 있어 걸음 하나가 비어, 네 걸음 모두 할 일이 있는 섞기를 쓴다(시험이 단계마다 시작 전에는 목표가 아닌지 본다).
+// 풀이 함수가 짝 사이에 낸 「L' L'」는 같은 일을 하는 L2 한 수로 줄였다(시험이 같은 상태가 되는지 본다)
+export const TWO_LOOK_SCRAMBLE =
   "L2 D' L2 F2 U2 L2 U R2 U L2 B' U2 L' B' D R' F' D F2 R' U'";
-const TWO_LOOK_CROSS = "z2 F2 L D' L' F' D'";
-const TWO_LOOK_F2L =
-  "R' F U2 R F' L2 F2 L' F2 L' L' F' L2 F U' L U L U L' U2 B' U2 B";
+export const TWO_LOOK_CROSS = "z2 F2 L D' L' F' D'";
+export const TWO_LOOK_F2L =
+  "R' F U2 R F' L2 F2 L' F2 L2 F' L2 F U' L U L U L' U2 B' U2 B";
 function twoLookDemoMoves(scramble: string): string[] {
   const s = play(
     solvedCube(3),

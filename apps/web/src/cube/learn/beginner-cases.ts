@@ -19,7 +19,6 @@ import {
   MID_SWAP,
 } from "./corners-first-path";
 import {
-  LAST_DOWN,
   LAST_DOWN_SIDE,
   LAST_MIDDLE,
   LAST_MIDDLE_FLIPPED,
@@ -197,12 +196,13 @@ const CORNERS: BeginnerCaseSheet = {
 };
 
 // 아래 십자의 마지막 흰 엣지 블럭(「3×3 십자와 F2L」 강의, cross-down.ts). 다른 흰 엣지 블럭 셋이 제자리라 아랫면은
-// 잠깐 돌렸다 되돌리기만 한다. 풀이는 모두 십자 최적 풀이기의 가장 짧은 수다(cross-down.test.ts)
+// 잠깐 돌렸다 되돌리기만 하고, 아래 층에 다른 자리가 남지 않아 흰-초록은 제자리 아니면 위·가운데 층에 있다. 칸마다 셋이
+// 제자리인지와, 풀이가 십자 최적 풀이기의 가장 짧은 수인지는 cross-down.test.ts가 본다
 const CROSS_DOWN: BeginnerCaseSheet = {
   stage: { path: "cross-down", id: "cross" },
   set: "f2l",
   mask: "cross",
-  title: "흰-초록 엣지 블럭이 있을 수 있는 모양(흰 면 아래, 초록 면 앞)",
+  title: "흰-초록 엣지 블럭의 여섯 모양(흰 면 아래, 초록 면 앞)",
   cases: [
     {
       id: "done",
@@ -239,15 +239,9 @@ const CROSS_DOWN: BeginnerCaseSheet = {
     {
       id: "down-side",
       alg: flip(LAST_DOWN_SIDE),
-      caption: "아래 층, 흰색이 옆",
+      caption: "제자리, 흰색이 앞(뒤집힘)",
       action:
-        "흰색이 붙은 옆면을 한 번 돌려 가운데 층에 올린 뒤, 「가운데 층, 초록이 다른 옆면」처럼 해요.",
-    },
-    {
-      id: "down",
-      alg: flip(LAST_DOWN),
-      caption: "아래 층 다른 자리, 흰색이 아래",
-      action: "그 면을 두 번 돌려 위 층에 올린 뒤 위 층처럼 해요.",
+        "앞면을 한 번 돌려 가운데 층에 올린 뒤, 「가운데 층, 초록이 다른 옆면」처럼 해요.",
     },
   ],
 };

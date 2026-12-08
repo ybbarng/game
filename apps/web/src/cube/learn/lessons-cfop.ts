@@ -4,6 +4,7 @@
 // 여기 두고 「3×3 십자와 F2L」 강의가 가져다 쓴다: 강 id는 진도·복습 기록과 Cubie 힌트(`mini/hint-pick.ts`)가 쓰니 그대로다.
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
+import { LAST_MIDDLE_FLIPPED } from "./cross-down";
 import { flip } from "./lessons-2look";
 import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { OLL_LESSONS } from "./lessons-cfop-oll";
@@ -52,6 +53,10 @@ export const CROSS_TOP_UP_TRY = "U2 R2";
 export const CROSS_MIDDLE = "F";
 /** 위층에서 흰색이 옆(앞): U'로 비켜 R'로 내리고 F로 넣은 뒤 R로 되돌린다 */
 export const CROSS_TOP_SIDE = "U' R' F R";
+/** 흩어진 흰 엣지 넷: 십자 최적 풀이기의 가장 짧은 5수(cross-down.test.ts). 예전 시연 수는 5수인데 가장 짧은 답은 2수였다 */
+export const CROSS_SPREAD = "U' L2 D' R' L2";
+/** 해 보기: 가장 짧은 4수(예전 4수 해 보기는 가장 짧은 답이 3수였다) */
+export const CROSS_TRY = "U F' R' L2";
 
 const overview: Lesson = {
   id: "cfop-overview",
@@ -114,7 +119,7 @@ export const cross: Lesson = {
   size: 3,
   title: "십자를 아래에서",
   summary:
-    "흰 십자를 아래에 바로 만들어요. 흰 엣지를 하나씩 넣는 요령 셋, 그다음 살펴보기 15초 안에 계획.",
+    "흰 십자를 아래에 바로 만들어요. 흰 엣지를 하나씩 넣는 요령 넷, 그다음 살펴보기 15초 안에 계획해요.",
   steps: [
     {
       kind: "look",
@@ -156,6 +161,14 @@ export const cross: Lesson = {
     },
     {
       kind: "try",
+      body: "가운데 층에서 흰색이 제자리 면, 곧 초록 센터 블럭이 있는 앞면을 보는 흰 엣지: 앞면으로 내리면 흰색이 앞을 봐요. 그래서 짝 색이 붙은 오른쪽 면으로 내리는데, 그 밑 아래-오른쪽에는 넣어 둔 흰 엣지 블럭이 있어요. D로 아랫면을 돌려 흰-초록 엣지 블럭이 들어갈 빈 자리를 오른쪽 면 아래에 두고, R'로 내린 뒤, D'로 되돌려요.",
+      setup: flip(LAST_MIDDLE_FLIPPED),
+      alg: LAST_MIDDLE_FLIPPED,
+      goal: "cross",
+      mask: "cross",
+    },
+    {
+      kind: "try",
       body: "위 층에서 흰색이 옆(앞)을 보는 흰 엣지: U'로 오른쪽 위에 비켜 놓고, R'로 가운데 층에 내린 뒤 F로 넣어요. 마지막 R은 R'로 잠깐 올라간 오른쪽 십자 엣지 블럭을 되돌려요.",
       setup: flip(CROSS_TOP_SIDE),
       alg: CROSS_TOP_SIDE,
@@ -165,30 +178,23 @@ export const cross: Lesson = {
     {
       kind: "find",
       body: "살펴보기(대회에서는 15초) 동안 흰 엣지 넷의 자리를 찾고 순서를 계획해요. 처음엔 둘씩 계획해요. 흰 엣지 넷을 모두 찾아 눌러 보세요(뒤쪽은 거울에서).",
-      setup: flip("F2 D' R2 U L2"),
+      setup: flip(CROSS_SPREAD),
       mask: "cross",
       find: { piece: "edge", has: ["U"] },
       count: 4,
     },
     {
       kind: "demo",
-      body: "흰 엣지가 흩어져 있어요. 뒤집지 않고 아래에서 바로 맞춰요.",
-      setup: flip("F2 D' R2 U L2"),
-      alg: "F2 D' R2 U L2",
+      body: "흰 엣지가 흩어져 있어요. 뒤집지 않고 아래에서 바로, 가장 짧은 5수로 맞춰요.",
+      setup: flip(CROSS_SPREAD),
+      alg: CROSS_SPREAD,
       mask: "cross",
     },
     {
       kind: "try",
-      body: "흰 면을 아래로 둔 채 십자를 만들어요.",
-      setup: flip("R' F D2 B2"),
-      alg: "R' F D2 B2",
-      goal: "cross",
-      mask: "cross",
-    },
-    {
-      kind: "try",
-      body: "섞인 큐브에서 아래 십자를 만들어요. 흰 엣지마다 위 셋 가운데 어느 경우인지 먼저 보세요. 흰 엣지가 아래 층의 다른 자리에 있거나 제자리에서 뒤집혀 있으면, 그 면을 두 번 돌려 위 층으로 올린 뒤 위 경우대로 해요. 넣어 둔 흰 엣지를 지키며 넣는 법은 다음 강 「마지막 흰 엣지 블럭」에서 모양마다 익혀요.",
-      setup: { rule: "random-cross" },
+      body: "흰 면을 아래로 둔 채 십자를 만들어요. 가장 짧은 답은 4수예요.",
+      setup: flip(CROSS_TRY),
+      alg: CROSS_TRY,
       goal: "cross",
       mask: "cross",
     },

@@ -1,17 +1,19 @@
 // 3×3 십자와 F2L(docs/60 3절 1·2번, docs/standing-rules.md 1절 「3×3 배우기의 큰 길」). 처음 맞추기 해법 다음, 2단계 OLL·PLL
 // 앞에서 아래 두 층을 빠르게 맞추는 법을 따로 배운다: 흰 십자를 처음부터 아래에(「십자를 아래에서」) → 넣은 블럭을 지키며
-// 마지막 흰 엣지 블럭 넣기(여섯 모양) → 아랫면을 돌려 차례 맞추기 → 8수 안에 → F2L 짝. 첫 강과 마지막 강은 예전 CFOP 강의의
+// 마지막 흰 엣지 블럭 넣기(셋이 제자리일 때 여섯 모양) → 아랫면을 돌려 차례 맞추기(차례가 어긋난 아래 층 블럭 포함) →
+// 8수 안에 → F2L 짝. 첫 강과 마지막 강은 예전 CFOP 강의의
 // 강을 id 그대로 옮겼다(lessons-cfop.ts). 십자 상황과 답은 모두 십자 최적 풀이기의 가장 짧은 수다(cross-down.ts,
 // cross-down.test.ts가 본다).
 import {
+  EIGHT_DEMO,
   EIGHT_TRIES,
-  LAST_DOWN,
   LAST_DOWN_SIDE,
   LAST_MIDDLE,
   LAST_MIDDLE_FLIPPED,
   LAST_TOP,
   LAST_TOP_SIDE,
   REL_ALL,
+  REL_DOWN,
   REL_TRY,
   REL_TWO,
 } from "./cross-down";
@@ -33,11 +35,11 @@ const last: Lesson = {
   size: 3,
   title: "마지막 흰 엣지 블럭",
   summary:
-    "흰 엣지 블럭 셋을 넣은 뒤 남은 하나가 있을 수 있는 모든 모양과, 넣은 블럭을 지키며 넣는 법이에요.",
+    "흰 엣지 블럭 셋을 넣은 뒤 남은 하나가 있을 수 있는 여섯 모양과, 넣은 블럭을 지키며 넣는 법이에요.",
   steps: [
     {
       kind: "quiz",
-      body: "흰 엣지 블럭 셋을 아래에 넣었어요. 남은 흰-초록 엣지 블럭을 넣을 때는 이미 넣은 셋을 흐트러뜨리면 안 돼요. 그 블럭이 있을 수 있는 모양은 표에 모두 있고, 모양마다 넣는 법이 정해져 있어요. 흰-초록 엣지 블럭이 들어갈 아래 층 자리는 아직 흰 엣지 블럭이 없어 「빈 제자리」라고 부를게요. 아랫면을 돌려야 하는 모양은 잠깐 돌렸다가 바로 되돌려요.",
+      body: "흰 엣지 블럭 셋을 아래에 넣었어요. 남은 흰-초록 엣지 블럭을 넣을 때는 이미 넣은 셋을 흐트러뜨리면 안 돼요. 셋이 아래 층의 다른 자리를 모두 차지해서, 그 블럭이 있을 수 있는 모양은 표의 여섯뿐이고 모양마다 넣는 법이 정해져 있어요. 흰-초록 엣지 블럭이 들어갈 아래 층 자리는 아직 흰 엣지 블럭이 없어 「빈 제자리」라고 부를게요. 아랫면을 돌려야 하는 모양은 잠깐 돌렸다가 바로 되돌려요.",
       setup: flip(LAST_TOP_SIDE),
       mask: "cross",
       sheet: "beginner-cross-down",
@@ -140,27 +142,6 @@ const last: Lesson = {
       ],
     },
     {
-      kind: "demo",
-      body: "흰 엣지 블럭을 넣다 보면 흰-초록 엣지 블럭이 다른 흰 엣지 블럭의 제자리에 흰색이 아래로 들어가 있기도 해요. 그러면 그 면을 두 번 돌려 위 층에 올린 뒤 위 층 모양대로 넣어요. 이 큐브는 흰-초록 엣지 블럭이 흰-주황 엣지 블럭의 제자리인 아래-오른쪽에 있고, 흰-주황 엣지 블럭은 위-앞에 나와 있어요. 이럴 때는 올리기 전에 흰-주황 엣지 블럭을 오른쪽 면 위로 옮겨 두면, 올리는 수가 그 블럭을 제자리에 함께 넣어 줘요.",
-      setup: flip(LAST_DOWN),
-      alg: LAST_DOWN,
-      mask: "cross",
-      chunks: [
-        {
-          moves: "U'",
-          says: "윗면을 돌려 흰-주황 엣지 블럭을 오른쪽 면 위로 옮겨요.",
-        },
-        {
-          moves: "R2",
-          says: "오른쪽 면을 두 번 돌려요. 흰-초록 엣지 블럭이 위로 올라가고, 흰-주황 엣지 블럭이 제자리에 들어가요.",
-        },
-        {
-          moves: "U F2",
-          says: "흰-초록 엣지 블럭을 앞면 위로 옮겨 F2로 내려요.",
-        },
-      ],
-    },
-    {
       kind: "try",
       body: "흰-초록 엣지 블럭이 뒤-오른쪽에 있고 초록이 오른쪽 면에 붙어 있어요. 표에서 어느 모양인지 찾아 넣어 보세요.",
       setup: flip(LAST_MIDDLE_BACK_RIGHT),
@@ -234,7 +215,7 @@ const order: Lesson = {
     {
       kind: "quiz",
       body: "아랫면을 돌리면 아래 층 블럭이 모두 함께 돌아, 서로의 차례는 바뀌지 않아요. 아래 층에서 흰색이 아래인데 차례가 어긋난 흰 엣지 블럭은 그 면을 두 번 돌려 위 층에 올렸다가, 맞는 자리 위에서 다시 내려요.",
-      setup: flip(LAST_DOWN),
+      setup: flip(REL_DOWN),
       mask: "cross",
       quiz: {
         question: "아래 층 흰 엣지 블럭 둘의 차례가 서로 어긋나 있으면?",
@@ -247,8 +228,29 @@ const order: Lesson = {
       },
     },
     {
+      kind: "demo",
+      body: "흰-초록 엣지 블럭이 흰-주황 엣지 블럭의 제자리인 아래-오른쪽에 흰색이 아래로 들어가 있어요. 오른쪽 면을 두 번 돌려 위 층에 올린 뒤, 위 층에서 흰색이 위인 모양대로 앞면 위에 옮겨 F2로 내려요. 흰-주황 엣지 블럭이 위-앞에 나와 있으니, 올리기 전에 오른쪽 면 위로 옮겨 두면 올리는 그 수가 흰-주황 엣지 블럭을 제자리에 함께 넣어 줘요.",
+      setup: flip(REL_DOWN),
+      alg: REL_DOWN,
+      mask: "cross",
+      chunks: [
+        {
+          moves: "U'",
+          says: "윗면을 돌려 흰-주황 엣지 블럭을 오른쪽 면 위로 옮겨요.",
+        },
+        {
+          moves: "R2",
+          says: "오른쪽 면을 두 번 돌려요. 흰-초록 엣지 블럭이 위 층으로 올라가고, 흰-주황 엣지 블럭이 제자리에 들어가요.",
+        },
+        {
+          moves: "U F2",
+          says: "흰-초록 엣지 블럭을 앞면 위로 옮겨 F2로 내려요.",
+        },
+      ],
+    },
+    {
       kind: "try",
-      body: "섞인 큐브에서 아래 십자를 만들어요. 처음 블럭은 서로의 차례에 맞춰 넣고, 아랫면을 돌려 넷을 옆 센터와 맞춰요.",
+      body: "섞인 큐브에서 아래 십자를 만들어요. 처음 블럭은 서로의 차례에 맞춰 넣고, 아랫면을 돌려 넷을 옆 센터와 맞춰요. 아래 층에서 차례가 어긋났거나 흰색이 옆을 보는 흰 엣지 블럭은 그 면을 두 번 돌려 위 층에 올린 뒤 넣어요.",
       setup: { rule: "random-cross" },
       goal: "cross",
       mask: "cross",
@@ -278,7 +280,7 @@ const eight: Lesson = {
     {
       kind: "find",
       body: "흰 엣지 블럭 넷을 모두 찾아 눌러 보세요(뒤쪽은 거울에서).",
-      setup: flip(EIGHT_TRIES[2]),
+      setup: flip(EIGHT_DEMO),
       mask: "cross",
       find: { piece: "edge", has: ["U"] },
       count: 4,
@@ -286,8 +288,8 @@ const eight: Lesson = {
     {
       kind: "demo",
       body: "가장 짧은 답이 7수인 십자예요. 수마다 어느 흰 엣지 블럭이 움직이는지 보세요.",
-      setup: flip(EIGHT_TRIES[2]),
-      alg: EIGHT_TRIES[2],
+      setup: flip(EIGHT_DEMO),
+      alg: EIGHT_DEMO,
       mask: "cross",
     },
     {
@@ -353,7 +355,6 @@ export const CROSS_LESSONS = [cross, last, order, eight].map((l) => l.id);
 export const CROSS_F2L: Course = {
   id: "333-cross-f2l",
   size: 3,
-  // 이름은 HQ 추천(2026-12-08 지시). 해법·강의 이름은 사용자가 정한다(docs/standing-rules.md 2절): PR에서 확인받는다
   title: "3×3 십자와 F2L",
   summary:
     "흰 십자를 처음부터 아래에 만들고, 아래 두 층을 코너 블럭과 엣지 블럭 짝 넷으로 채워요.",

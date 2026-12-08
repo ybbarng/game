@@ -10,7 +10,13 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { crossDepth, crossDone, depthCounts } from "../cross/solver";
-import { CROSS_DOWN_CASES, crossDownCase, EIGHT_TRIES } from "./cross-down";
+import { BEGINNER_CASE_SHEETS } from "./beginner-cases";
+import {
+  CROSS_DOWN_CASES,
+  crossDownCase,
+  EIGHT_TRIES,
+  otherWhiteEdgesPlaced,
+} from "./cross-down";
 import { CROSS_F2L } from "./lessons-cross-f2l";
 import { setupFor } from "./notation";
 import type { LessonStep } from "./types";
@@ -23,7 +29,12 @@ const turns = (alg: string) =>
   parseMoves(3, alg).filter((m) => !isRotation(3, m)).length;
 
 const CROSS_LESSONS = CROSS_F2L.lessons.filter((l) =>
-  ["333-cross-last", "333-cross-order", "333-cross-eight"].includes(l.id),
+  [
+    "cfop-cross",
+    "333-cross-last",
+    "333-cross-order",
+    "333-cross-eight",
+  ].includes(l.id),
 );
 
 /** 답이 있는 십자 쪽(시연·해 보기, 정한 상황) */
@@ -42,13 +53,24 @@ const answered = CROSS_LESSONS.flatMap((l) =>
 );
 
 describe("십자 강의 상황과 답", () => {
-  it("세 강에 답이 있는 쪽이 열일곱이다(빠진 강이 없는지)", () => {
+  it("십자 강 넷에 답이 있는 쪽이 스물셋이다(빠진 강이 없는지)", () => {
     expect(CROSS_LESSONS.map((l) => l.id)).toEqual([
+      "cfop-cross",
       "333-cross-last",
       "333-cross-order",
       "333-cross-eight",
     ]);
-    expect(answered.length).toBe(17);
+    expect(answered.length).toBe(23);
+  });
+
+  it("「8수 안에 십자」의 해 보기는 찾기·시연과 다른 상황이다", () => {
+    const eight = CROSS_LESSONS.find((l) => l.id === "333-cross-eight");
+    const setups = (kind: string) =>
+      (eight?.steps ?? []).flatMap((s) =>
+        s.kind === kind && s.setup && "alg" in s.setup ? [s.setup.alg] : [],
+      );
+    const shown = new Set([...setups("find"), ...setups("demo")]);
+    expect(setups("try").filter((a) => shown.has(a))).toEqual([]);
   });
 
   for (const { where, step, setup } of answered) {
@@ -78,6 +100,50 @@ describe("십자 강의 상황과 답", () => {
   });
 });
 
+/** 글이 말하는 흰-초록 엣지 블럭 모양(앞에 있는 것부터 맞춰 본다) */
+const SAID: [RegExp, string][] = [
+  [/제자리에서 흰색이 앞을 보며 뒤집혀|제자리, 흰색이 옆/, "down-side"],
+  [/다른 흰 엣지 블럭의 제자리에|아래 층 다른 자리,/, "down"],
+  [/가운데 층에서|앞-왼쪽에 있고|뒤-오른쪽에 있고/, "middle"],
+  [/위 층에서 흰색이 옆|위-앞에서 흰색이 앞|위 층, 흰색이 옆/, "top-side"],
+  [/위 층에서 흰색이 위|위 층, 흰색이 위/, "top"],
+];
+
+describe("「마지막 흰 엣지 블럭」 강의 전제(docs/47 16-86)", () => {
+  const last = CROSS_F2L.lessons.find((l) => l.id === "333-cross-last");
+  const steps = (last?.steps ?? []).flatMap((s, i) =>
+    s.setup && "alg" in s.setup ? [{ s, i, setup: s.setup.alg }] : [],
+  );
+
+  it("강이 있고 큐브를 보이는 쪽이 있다", () => {
+    expect(steps.length).toBeGreaterThan(5);
+  });
+
+  it("첫 쪽 표의 칸마다 다른 흰 엣지 블럭 셋이 제자리다", () => {
+    const sheet = BEGINNER_CASE_SHEETS["beginner-cross-down"];
+    expect(
+      sheet.cases.map((c) => [
+        c.caption,
+        otherWhiteEdgesPlaced(stateOf(c.alg)),
+      ]),
+    ).toEqual(sheet.cases.map((c) => [c.caption, 3]));
+  });
+
+  for (const { s, i, setup } of steps) {
+    it(`${i + 1}쪽: 다른 흰 엣지 블럭 셋이 제자리이고, 글이 말한 모양이 큐브의 모양이다`, () => {
+      const state = stateOf(setup);
+      expect(otherWhiteEdgesPlaced(state)).toBe(3);
+      const text = [s.body, s.quiz ? s.quiz.choices[s.quiz.answer] : ""].join(
+        " ",
+      );
+      const said = SAID.find(([re]) => re.test(text))?.[1];
+      // 시연·해 보기는 모양을 글로 말한다. 문제 쪽은 답이 모양이면 그 모양
+      if (s.kind !== "quiz") expect(said, s.body).toBeDefined();
+      if (said) expect(crossDownCase(state)).toBe(said);
+    });
+  }
+});
+
 describe("「8수 안에 십자」 글의 숫자", () => {
   it("흰 엣지 블럭 넷의 모든 배치(190,080가지)가 8수 안이다", () => {
     const counts = depthCounts(D);
@@ -92,10 +158,9 @@ describe("「8수 안에 십자」 글의 숫자", () => {
 });
 
 describe("마지막 흰 엣지 블럭의 모양 가르기", () => {
-  it("모양 여섯을 모두 가른다", () => {
+  it("셋이 제자리일 때 나올 수 있는 모양 다섯을 가르고, 아래 층 다른 자리(down)는 그 목록에 없다", () => {
     expect(CROSS_DOWN_CASES.map((c) => c.id)).toEqual([
       "done",
-      "down",
       "down-side",
       "middle",
       "top",

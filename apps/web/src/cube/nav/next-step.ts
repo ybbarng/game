@@ -39,7 +39,7 @@ export const BEGINNER = "333-beginner";
  * 처음 맞추기 뒤에 권하는 강의(차례대로, 다 끝낸 것은 건너뛴다). 3×3 큰 길 차례: 십자와 F2L → 2단계 OLL·PLL(CFOP로 가는
  * 다리, docs/47 16-25) → CFOP(docs/standing-rules.md 1절, docs/60 3절)
  */
-export const NEXT_METHODS = [
+export const NEXT_COURSES = [
   "333-cross-f2l",
   "333-2look",
   "cfop",
@@ -118,7 +118,7 @@ export function nextStep(input: NextInput, courses: Course[]): NextStep {
     href: "/cube/solo",
   };
   if (input.solo3 < SOLO_GOAL) return solo;
-  for (const id of NEXT_METHODS) {
+  for (const id of NEXT_COURSES) {
     const course = courses.find((c) => c.id === id);
     const undone = course && firstUndone(course.lessons, learn);
     if (course && undone) {
