@@ -760,15 +760,40 @@ export function raceLength(
   limit: number,
   path: Set<string> = new Set([boardHash(board)]),
 ): number | null {
-  for (let q = 1; q <= limit; q++)
-    if (raceWinner(board, problem, toPlay, q, false, new Set(path)) === 1)
-      return q;
-  return null;
+  return shortestWin(board, problem, toPlay, 1, limit, path, new Map());
+}
+
+/**
+ * `winner`가 이기는 가장 짧은 수(두 편 합). q수 안에 이기면 더 긴 수 안에도 이기므로(같은 길로 이긴다) 반씩 좁혀 찾는다.
+ * `limit`수 안에 못 이기면 null. `memo`는 수상전 읽기의 기억이다(열쇠에 남은 수가 들어 있어 깊이가 달라도 함께 쓴다)
+ */
+function shortestWin(
+  board: Board,
+  problem: RaceProblem,
+  toPlay: Stone,
+  winner: Stone,
+  limit: number,
+  path: ReadonlySet<string>,
+  memo: Map<string, RaceWinner>,
+): number | null {
+  const wins = (q: number) =>
+    raceWinner(board, problem, toPlay, q, false, new Set(path), memo) ===
+    winner;
+  if (limit < 1 || !wins(limit)) return null;
+  let lo = 1;
+  let hi = limit;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (wins(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 /**
  * 끝까지 두어 따내기(수상전 응용)에서 백이 받는 수: 흑이 따내기까지 가장 오래 걸리게 버틴다.
- * 흑이 따낼 수 없게 되는 수(흑 무리를 따내는 수 포함)가 있으면 그 수를 둔다.
+ * 흑 무리를 따내는 수가 있으면 그 수를 둔다. 흑이 따낼 수 없게 되는 수가 있으면 그 가운데 백이 가장 빨리 흑 무리를 따내게 되는 수를
+ * 둔다(흑이 틀린 수를 둔 뒤, 판을 끝까지 두면 백이 실제로 따낸다).
  * 버티는 길이가 같으면 흑 무리 공배를 더 줄이는 수(수상전에서 백도 흑 공배를 메운다), 그다음 백 무리 자신의 공배가 아닌 자리
  * (공동 공배보다 흑의 바깥 공배를 먼저 메운다), 그것도 같으면 정한 자리 차례로 첫 수다.
  * 쉬기는 모든 수보다 오래 버틸 때만 고른다(null). 같은 판은 늘 같은 수.
@@ -785,6 +810,11 @@ export function raceDefense(
   let bestLength = -1;
   let bestLibs = Number.POSITIVE_INFINITY;
   let bestOwn = -1;
+  // 흑이 따낼 수 없게 되는 수 가운데 백이 가장 빨리 이기는 수(undefined는 아직 없음)
+  let winning: number | null | undefined;
+  let bestWin = Number.POSITIVE_INFINITY;
+  // 후보마다 같은 판을 다시 읽지 않게 기억을 함께 쓴다(정한 자리 안에 패가 없는 판을 읽는다)
+  const memo = new Map<string, RaceWinner>();
   const whiteLibs = groupOf(board, problem.white).liberties;
   for (const at of [...problem.area, null]) {
     let next = board;
@@ -797,8 +827,18 @@ export function raceDefense(
     }
     if (next[problem.black] !== 1) return at;
     const path = new Set([...seen, boardHash(next)]);
-    const length = raceLength(next, problem, 1, limit, path);
-    if (length === null) return at;
+    const length = shortestWin(next, problem, 1, 1, limit, path, memo);
+    if (length === null) {
+      // 흑이 따낼 수 없게 되는 수: 백이 가장 빨리 흑 무리를 따내게 되는 것을 고른다
+      const win =
+        shortestWin(next, problem, 1, 2, limit, path, memo) ??
+        Number.POSITIVE_INFINITY;
+      if (winning === undefined || win < bestWin) {
+        bestWin = win;
+        winning = at;
+      }
+      continue;
+    }
     const libs = groupOf(next, problem.black).liberties.length;
     // 공동 공배(백 무리 자신의 공배)에 두지 않는 수가 앞선다
     const own = at !== null && whiteLibs.includes(at) ? 0 : 1;
@@ -813,7 +853,7 @@ export function raceDefense(
       best = at;
     }
   }
-  return best;
+  return winning !== undefined ? winning : best;
 }
 
 /** 끝내기 읽기 결과: 두 편이 가장 좋게 둘 때 끝난 판의 점수 차(흑 − 백, 덤 빼고)와, 그 점수 차를 내는 첫 수들(null은 쉬기) */
