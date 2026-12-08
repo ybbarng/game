@@ -35,6 +35,7 @@ import {
   useOnecard,
 } from "../store";
 import { ONECARD_LESSONS } from "../tutorial/lessons";
+import { CounterTable } from "./CounterTable";
 import { OnecardCardView } from "./OnecardCard";
 import { ONECARD_BG, OnecardGame } from "./OnecardGame";
 import { onecardTutorial } from "./onecard-tutorial";
@@ -127,6 +128,11 @@ function OnecardRulesScreen({ onBack }: { onBack: () => void }) {
             <dd className="leading-relaxed opacity-85">
               <RichText text={meaning} />
             </dd>
+            {term === "공격" && (
+              <dd data-rule-table>
+                <CounterTable />
+              </dd>
+            )}
           </div>
         ))}
       </dl>
