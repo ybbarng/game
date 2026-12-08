@@ -10,6 +10,14 @@ import type { Card } from "@game/mighty-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import {
+  DUCK_QUIZZES,
+  HEART_LEAD_QUIZ,
+  PLAY_QUIZZES,
+  POINTS_QUIZZES,
+  WINNER_QUIZZES,
+} from "./tutorial-tricks";
+
 export type HeartsScenario = Omit<HeartsScenarioOptions, "rules">;
 export type HeartsLesson = Lesson<
   PlayerView,
@@ -75,6 +83,25 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
       },
       {
         kind: "explain",
+        title: "이 턴은 누가 먹나",
+        body: [
+          "카드 무늬는 기호로도 적어요. ♣ 클로버, ◆ 다이아몬드, ♠ 스페이드, ♥ 하트예요.",
+          "턴을 누가 먹는지는 두 가지만 보면 돼요. 먼저 선이 낸 무늬를 보고, 그 무늬 카드 가운데 가장 높은 카드를 찾아요. 그 카드를 낸 사람이 먹어요.",
+          "선의 카드가 가장 높으면 선이 그대로 먹어요. 버린 카드는 A여도 이기지 못해요.",
+          "먹은 사람은 그 턴의 점수 카드를 모두 가져가요. 하트가 몇 장인지, 스페이드 Q가 있는지 세면 점수가 나와요.",
+        ],
+      },
+      ...WINNER_QUIZZES.map((q) => q.quiz),
+      {
+        kind: "quiz",
+        question: "한 판에 하트 3장과 스페이드 Q를 먹었어요. 몇 점일까요?",
+        options: ["3점", "13점", "16점"],
+        answer: 2,
+        explain: "하트 3장은 3점, 스페이드 Q는 13점이라 모두 16점이에요.",
+      },
+      ...POINTS_QUIZZES.map((q) => q.quiz),
+      {
+        kind: "explain",
         title: "첫 턴",
         body: [
           "카드를 넘긴 뒤(2단원) 첫 턴은 **클로버 2**를 가진 사람이 클로버 2를 내며 시작해요.",
@@ -84,17 +111,31 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
       },
       {
         kind: "quiz",
-        question: "한 판에 하트 3장과 스페이드 Q를 먹었어요. 몇 점일까요?",
-        options: ["3점", "13점", "16점"],
-        answer: 2,
-        explain: "하트 3장은 3점, 스페이드 Q는 13점이라 모두 16점이에요.",
-      },
-      {
-        kind: "quiz",
         question: "한 판의 첫 카드는 무엇일까요?",
         options: ["클로버 2", "클로버 A", "하트 2"],
         answer: 0,
         explain: "클로버 2를 가진 사람이 클로버 2를 내며 첫 턴을 열어요.",
+      },
+      {
+        kind: "explain",
+        title: "내가 낼 수 있는 카드",
+        body: [
+          "내 차례에 낼 수 있는 카드는 네 경우로 나뉘어요.",
+          "선 무늬가 손에 있으면 그 무늬만 낼 수 있어요.",
+          "선 무늬가 손에 없으면 아무 카드나 버릴 수 있어요.",
+          "첫 턴에 선 무늬가 없으면 하트와 스페이드 Q는 빼고 버려요. 손에 하트와 스페이드 Q밖에 없을 때만 무엇이든 낼 수 있어요.",
+        ],
+      },
+      ...PLAY_QUIZZES.map((q) => q.quiz),
+      {
+        kind: "explain",
+        title: "무엇부터 버릴까",
+        body: [
+          "버릴 기회가 오면 위험한 카드부터 버려요. 많이 해 본 사람들이 권하는 차례는 이래요.",
+          "첫째는 스페이드 Q예요. 둘째는 스페이드 A와 K예요. 스페이드 Q가 아직 나오지 않았다면, 스페이드 턴에 이 카드를 냈다가 남이 버린 스페이드 Q까지 먹을 수 있어요.",
+          "셋째는 높은 하트, 넷째는 장수가 적은 무늬의 높은 카드예요. 장수가 적은 무늬를 빨리 다 내 두면 그 무늬가 나올 때마다 또 버릴 수 있어요.",
+          "판마다 사정이 달라서 이 차례가 늘 가장 좋은 것은 아니에요. 그리고 첫 턴에는 하트와 스페이드 Q를 버릴 수 없어요.",
+        ],
       },
       {
         kind: "mission",
@@ -229,6 +270,18 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         explain:
           "하트가 깨지기 전에는 선일 때 하트를 낼 수 없어요. 다이아몬드를 내야 해요.",
       },
+      HEART_LEAD_QUIZ.quiz,
+      {
+        kind: "explain",
+        title: "아래로 피하기",
+        body: [
+          "따라 낼 때 지금 이기고 있는 카드보다 낮은 카드를 내서 턴을 먹지 않는 것을 **아래로 피하기**라고 해요.",
+          "낮은 카드가 여럿이면 그 가운데 가장 높은 카드를 내요. 높은 카드를 미리 내서 손에서 없애는 것을 **털어 낸다**고 해요. 높은 카드를 털어 내면 나중에 먹을 걱정이 줄어요.",
+          "경우는 넷이에요. 내가 마지막으로 낼 때 낮은 카드가 있으면 그 카드로 피해요. 낮은 카드가 없으면 어차피 먹으니 가장 높은 카드로 먹어서 털어 내요. 점수 카드가 없는 턴이면 높은 카드로 먹어도 0점이에요.",
+          "뒤에 낼 사람이 남았으면, 이기고 있는 카드보다 낮은 카드를 낼 때만 확실히 피해요. 더 높은 카드를 내면 뒤에서 무엇이 나오느냐에 따라 먹을 수도, 피할 수도 있어요.",
+        ],
+      },
+      ...DUCK_QUIZZES.map((q) => q.quiz),
       {
         kind: "mission",
         title: "스페이드 Q 피하기",
