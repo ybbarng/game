@@ -66,7 +66,6 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
       "lesson-middle",
       "lesson-ko-fight",
       "race",
-      "race-apply",
       "ko-threat",
       "ko-answer",
       "ko-connect",

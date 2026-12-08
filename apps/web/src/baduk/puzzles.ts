@@ -25,7 +25,6 @@ import {
   FALSE_EYES,
   NARROWS,
   RACES,
-  RACES_APPLIED,
   THROW_INS,
   WIDEN,
 } from "./puzzles-more";
@@ -164,11 +163,6 @@ export type BadukPuzzle = {
       kind: "race";
       area: readonly string[];
       mine: string;
-      /**
-       * 수상전 응용: `extend`는 흑 무리에만 붙은 공배에 두어 흑 공배를 늘리는 수(수 늘리기),
-       * `block`은 다른 바깥 공배부터 메우면 백이 뻗어 공배를 늘릴 바깥 공배를 먼저 막는 수. 없으면 수상전 기초(바깥 공배부터)
-       */
-      lesson?: "extend" | "block";
     }
 );
 
@@ -211,7 +205,7 @@ type RawLife = {
   area: string[];
   solution: string;
 };
-type RawRace = RawLife & { mine: string; lesson?: "extend" | "block" };
+type RawRace = RawLife & { mine: string };
 
 const ATARI: readonly RawCapture[] = [
   {
@@ -2227,16 +2221,15 @@ const killSet = (
 });
 
 const raceSet = (
-  id: "race" | "race-apply",
   title: string,
   summary: string,
   raws: readonly RawRace[],
 ): BadukPuzzleSet => ({
-  id,
+  id: "race",
   title,
   summary,
   puzzles: raws.map((p, i) => ({
-    id: `${id}-${i + 1}`,
+    id: `race-${i + 1}`,
     kind: "race",
     ...p,
   })),
@@ -2392,16 +2385,9 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     CONNECT_DIES,
   ),
   raceSet(
-    "race",
     "수상전",
     "흑 무리와 백 무리가 맞붙어, 서로 상대 활로를 먼저 메워 따내려는 싸움을 수상전이라고 해요. 수상전에서는 두 무리의 활로를 공배라고 불러요. 백 무리에만 붙은 바깥 공배부터 메우고, 두 무리가 함께 쓰는 공동 공배는 마지막에 메워요.",
     RACES,
-  ),
-  raceSet(
-    "race-apply",
-    "수상전 응용",
-    "백의 바깥 공배부터 메워서는 한 수 늦는 판이 있어요. 그럴 때는 흑 무리에만 붙은 빈 자리에 둬요. 그 자리 너머 빈 자리까지 흑 무리가 넓어져 흑 공배가 늘어요. 이렇게 내 공배를 늘리는 수를 수 늘리기라고 해요. 또 백의 바깥 공배가 여럿이면 하나씩 백이 먼저 둔다고 생각해 봐요. 백 공배가 늘거나 흑 공배가 공동 공배로 바뀌는 자리가 있으면 흑이 그곳부터 막아요. 공동 공배는 메우면 흑 공배도 함께 줄어 마지막에 메워요.",
-    RACES_APPLIED,
   ),
   endgameSet(
     "four",

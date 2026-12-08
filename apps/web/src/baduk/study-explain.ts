@@ -964,7 +964,6 @@ type Race = Extract<BadukPuzzle, { kind: "race" }>;
  * (widen-race.test.ts가 판마다 엔진으로 확인한다)
  */
 function explainRace(puzzle: Race, first: boolean): string[] {
-  if (puzzle.lesson) return explainRaceApplied(puzzle, puzzle.lesson);
   const { board } = puzzleState(puzzle);
   const white = groupOf(board, targetOf(puzzle)).liberties.sort(
     (a, b) => a - b,
@@ -996,99 +995,6 @@ function explainRace(puzzle: Race, first: boolean): string[] {
       others.length <= 2
         ? `${orText(others)}에 두면 백이 먼저 흑 무리를 따내요.`
         : `${others.join("·")} 가운데 어디에 두어도 백이 먼저 흑 무리를 따내요.`,
-    );
-  return out;
-}
-
-/**
- * 막기 해설의 사실: 정답 자리를 백이 차지하면 어떻게 되나.
- * - `grow`: 백의 다른 바깥 공배(`fill`)부터 메우면 백이 정답 자리에 뻗어 공배가 `libs`로 는다
- * - `share`: 백이 정답 자리에 두면 흑 무리에만 붙어 있던 공배(`turned`)가 백 무리에도 붙어 공동 공배가 된다
- * 둘 다 아니면 null. race-apply.test.ts가 판마다 이 사실을 본다
- */
-export type BlockStory =
-  | { kind: "grow"; fill: number; left: number; libs: number[] }
-  | { kind: "share"; turned: number[] };
-
-export function blockStory(puzzle: Race): BlockStory | null {
-  const { board } = puzzleState(puzzle);
-  const target = targetOf(puzzle);
-  const right = solutionOf(puzzle);
-  const black = groupOf(board, at(puzzle.mine)).liberties;
-  const white = groupOf(board, target).liberties;
-  const outside = white
-    .filter((l) => l !== right && !black.includes(l))
-    .sort((a, b) => a - b);
-  for (const fill of outside) {
-    const filled = tryPlace(board, fill, 1);
-    if (!filled.ok) continue;
-    const before = groupOf(filled.board, target).liberties.length;
-    const ext = tryPlace(filled.board, right, 2);
-    if (!ext.ok) continue;
-    const libs = groupOf(ext.board, target).liberties.sort((a, b) => a - b);
-    if (libs.length > before) return { kind: "grow", fill, left: before, libs };
-  }
-  const theirs = tryPlace(board, right, 2);
-  if (!theirs.ok) return null;
-  const now = groupOf(theirs.board, target).liberties;
-  const turned = black
-    .filter((l) => !white.includes(l) && now.includes(l))
-    .sort((a, b) => a - b);
-  return turned.length > 0 ? { kind: "share", turned } : null;
-}
-
-/**
- * 수상전 응용: 두 무리의 공배, 정답이 흑 공배를 늘리는지(수 늘리기) 백이 뻗을 길을 막는지(막기), 다른 수는 백이 먼저 따낸다는 것
- * (race-apply.test.ts가 판마다 엔진으로 확인한다)
- */
-function explainRaceApplied(
-  puzzle: Race,
-  lesson: "extend" | "block",
-): string[] {
-  const { board } = puzzleState(puzzle);
-  const target = targetOf(puzzle);
-  const mine = at(puzzle.mine);
-  const white = groupOf(board, target).liberties.sort((a, b) => a - b);
-  const black = groupOf(board, mine).liberties.sort((a, b) => a - b);
-  const shared = black.filter((l) => white.includes(l));
-  const right = solutionOf(puzzle);
-  const move = named(right);
-  const out = [
-    `흑 무리의 공배는 ${listNames(black)} ${libsText(black.length)}, △ 백 무리의 공배는 ${listNames(white)} ${copula(libsText(white.length))}.`,
-  ];
-  if (lesson === "extend") {
-    const placed = tryPlace(board, right, 1);
-    const grown = placed.ok
-      ? groupOf(placed.board, mine).liberties.sort((a, b) => a - b)
-      : [];
-    out.push(
-      `${topic(move)} 흑 무리에만 붙은 공배예요. 두면 흑 무리가 넓어져 공배가 ${listNames(grown)} ${ro(libsText(grown.length))} 늘어요(수 늘리기).`,
-    );
-  } else {
-    const story = blockStory(puzzle);
-    const head = `${topic(move)} 백 무리의 바깥 공배예요.`;
-    out.push(
-      story?.kind === "grow"
-        ? `${head} 흑이 ${named(story.fill)}부터 메우면 백 공배는 ${ro(libsText(story.left))} 줄지만, 백이 ${move}에 뻗어 ${listNames(story.libs)} ${ro(libsText(story.libs.length))} 다시 늘어요.`
-        : story?.kind === "share"
-          ? `${head} 백이 먼저 ${move}에 두면 흑 무리에만 붙어 있던 ${subj(listNames(story.turned))} 백 무리에도 붙어 공동 공배가 돼요.`
-          : head,
-    );
-  }
-  if (shared.length > 0)
-    out.push(
-      `공동 공배 ${topic(listNames(shared))} 메우면 흑 공배도 함께 줄어, 마지막까지 남겨 둬요.`,
-    );
-  const others = puzzle.area
-    .map(at)
-    .filter((p) => p !== right && board[p] === 0 && tryPlace(board, p, 1).ok)
-    .sort((a, b) => a - b)
-    .map(named);
-  if (others.length > 0)
-    out.push(
-      others.length <= 2
-        ? `${move} 말고 ${orText(others)}에 두면 백이 먼저 흑 무리를 따내요.`
-        : `${move} 말고 ${others.join("·")} 가운데 어디에 두어도 백이 먼저 흑 무리를 따내요.`,
     );
   return out;
 }

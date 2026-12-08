@@ -164,12 +164,6 @@ const RACE_TEXT = {
   hint: "두 무리가 함께 쓰는 공동 공배를 메우면 흑 공배도 줄어요. 백 무리에만 붙은 바깥 공배를 찾아요.",
 } as const;
 
-/** 수상전 응용 글: 힌트만 다르다 */
-const RACE_APPLIED_TEXT = {
-  ...RACE_TEXT,
-  hint: "두 무리의 공배를 세어 봐요. 백의 바깥 공배를 메워서는 한 수 늦으면, 흑 무리에만 붙은 공배에 두어 흑 공배를 늘려요. 백의 바깥 공배가 여럿이면 하나씩 백이 둔다고 생각해 봐요. 백 공배가 늘거나 흑 공배가 공동 공배로 바뀌는 자리를 흑이 먼저 막아요.",
-} as const;
-
 /** 바둑 문제 하나. 흑이 둔다 */
 export function BadukPuzzleScreen({
   puzzleId,
@@ -263,12 +257,7 @@ function BadukPuzzleRun({
   const widen = puzzle.kind === "life" && puzzle.widen === true;
   const narrow = puzzle.kind === "life" && puzzle.narrow === true;
   const falseEye = puzzle.kind === "life" && puzzle.falseEye === true;
-  const race =
-    puzzle.kind === "race"
-      ? puzzle.lesson
-        ? RACE_APPLIED_TEXT
-        : RACE_TEXT
-      : null;
+  const race = puzzle.kind === "race" ? RACE_TEXT : null;
   const turnText = ko ?? endgame;
   const goal = turnText
     ? run.step === 0

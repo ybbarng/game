@@ -468,7 +468,7 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
   await expect(
     page.getByRole("heading", { level: 1, name: "중반: 싸움" }),
   ).toBeVisible();
-  const race = page.getByRole("region", { name: "수상전", exact: true });
+  const race = page.getByRole("region", { name: "수상전" });
   await race.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText("수상전이에요. △ 백 무리를 먼저 따내세요.");
