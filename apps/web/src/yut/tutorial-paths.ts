@@ -320,7 +320,9 @@ function backExplain(from: Position, outcome: Outcome): string {
   if (to === MO || to === BACK_MO || to === CENTER)
     lines.push("여기에 멈췄으니 다음에는 지름길로 가요.");
   if (from.point === CENTER || from.point === JJI_MO || from.point === START)
-    lines.push("같은 칸이라도 온 길이 다르면 빽도로 서는 곳이 달라요.");
+    lines.push(
+      "지금 선 칸이 같아도 온 길이 다르면 빽도로 돌아가는 칸이 달라요.",
+    );
   return lines.join(" ");
 }
 
@@ -378,7 +380,8 @@ export function pathQuiz(spec: PathSpec, seed = 0): PathQuiz {
       ? back
         ? `판에 내 말이 하나도 없는데 ${boldWith(name, subj)} 나왔어요. 어떻게 될까요?`
         : `판에 없는 말을 ${boldWith(name, ro)} 새로 내면 어디에 설까요?`
-      : `${startPhrase(from)}에 ${boldWith(name, obj)} 쓰면 어디에 설까요?`;
+      : // 온 길은 빽도에서만 서는 곳을 바꾸니, 앞으로 가는 문제는 선 칸만 말한다
+        `${back ? startPhrase(from) : `${pointLabel(from.point)}에 선 말`}에 ${boldWith(name, obj)} 쓰면 어디에 설까요?`;
   const scene: YutScene = {
     pieces:
       from.point === HOME
@@ -545,6 +548,8 @@ export interface Played {
     to: number;
     turned: boolean;
     stacked: boolean;
+    /** 업은 장면의 말 */
+    stackedOn: PieceRef[];
     carried: boolean;
   }[];
   turnOver: boolean;
@@ -598,15 +603,25 @@ export function playUses(scene: YutScene, uses: readonly Use[]): Played {
       break;
     }
     const moved = result.events.find((e) => e.type === "moved");
+    const before = state;
     state = result.state;
+    const to = state.pieces[at]?.point as number;
+    // 이 걸음으로 업은 말: 도착 점에 먼저 서 있던 장면의 말
+    const stackedOn = [...index]
+      .filter(
+        ([ref, j]) =>
+          ref !== use.piece && to >= 0 && before.pieces[j]?.point === to,
+      )
+      .map(([ref]) => ref);
     played.discarded ||= result.events.some((e) => e.type === "discarded");
     played.turnOver ||= result.events.some((e) => e.type === "turnStarted");
     played.moves.push({
       use,
-      to: state.pieces[at]?.point as number,
+      to,
       turned:
         use.value > 0 && (from === MO || from === BACK_MO || from === CENTER),
       stacked: moved?.type === "moved" && moved.stacked > 0,
+      stackedOn,
       carried: moved?.type === "moved" && moved.count > 1,
     });
   }
@@ -645,17 +660,26 @@ const pieceName = (scene: YutScene, ref: PieceRef) =>
  * 말이 여럿이면 말 이름을 앞에 두되 앞 걸음과 같은 말이면 뺀다. `named`면 쓴 결과 이름을 붙인다
  */
 function moveWords(
+  scene: YutScene,
   move: Played["moves"][number],
   who: string,
   named: boolean,
 ): { mid: string; end: string } {
-  const head = `${who ? `${topic(who)} ` : ""}${named ? `${ro(throwName(move.use.value))} ` : ""}${move.carried ? "업힌 말과 함께 " : ""}${move.turned ? "지름길에 들어가 " : ""}`;
+  // 업힌 묶음이 함께 가면 말 이름 대신 「업힌 두 말은」
+  const subject = move.carried ? "업힌 두 말" : who;
+  // 결과 이름 없이 같은 말의 다음 걸음을 이을 때는 「이어서」로 이어 쓴 걸음임을 밝힌다
+  const again = !named && !subject ? "이어서 " : "";
+  const head = `${subject ? `${topic(subject)} ` : ""}${again}${named ? `${ro(throwName(move.use.value))} ` : ""}${move.turned ? "지름길에 들어가 " : ""}`;
   if (move.to === DONE)
     return { mid: `${head}판에서 나고`, end: `${head}판에서 나요` };
   const at = `${head}${pointLabel(move.to)}에 서`;
-  return move.stacked
-    ? { mid: `${at}서 말을 업고`, end: `${at}서 말을 업어요` }
-    : { mid: `${at}고`, end: `${at}요` };
+  if (!move.stacked) return { mid: `${at}고`, end: `${at}요` };
+  const other = move.stackedOn[0];
+  const whom = other === undefined ? "내 말" : pieceName(scene, other);
+  return {
+    mid: `${at}서 ${obj(whom)} 업고`,
+    end: `${at}서 ${obj(whom)} 업어요`,
+  };
 }
 
 /** 써 본 결과를 한 문장으로 */
@@ -669,10 +693,17 @@ function playedWords(
     const prev = played.moves[i - 1]?.use.piece;
     const who =
       many && prev !== m.use.piece ? pieceName(scene, m.use.piece) : "";
-    const words = moveWords(m, who, named);
+    const words = moveWords(scene, m, who, named);
     return i === played.moves.length - 1 ? words.end : words.mid;
   });
-  const done = parts.length > 0 ? `${parts.join(", ")}.` : "";
+  // 찌모 칸에 멈춘 뒤 다음 결과를 썼으면, 왜 꺾지 않았는지 밝힌다
+  const jjiStop = played.moves.some(
+    (m, i) => m.to === JJI_MO && i < played.moves.length - 1,
+  );
+  const done =
+    parts.length > 0
+      ? `${parts.join(", ")}.${jjiStop ? " 찌모 칸에는 지름길이 없어서 멈춰도 꺾지 않아요." : ""}`
+      : "";
   if (played.failed) {
     const { use, from } = played.failed;
     const name = throwName(use.value);
@@ -685,7 +716,7 @@ function playedWords(
     return `${done ? `${done} ` : ""}${why}`;
   }
   if (!played.turnOver && (scene.pending?.length ?? 0) > played.moves.length)
-    return `${done ? `${done} ` : ""}남은 결과를 쓸 수 있는 말이 있으면 버리지 않고 써야 해요.`;
+    return `${done ? `${done} ` : ""}쓸 수 있는 말이 있으면 모은 결과는 버리지 않고 모두 써야 해요.`;
   return done;
 }
 
@@ -866,7 +897,7 @@ export const BONUS_ORDERS: readonly OrderSpec[] = [
       marks: [mark([1], "가"), mark([4, 3], "나")],
     },
     question:
-      "말 둘을 모두 모서리 칸(모 칸이나 뒷모 칸)에 세우려면 **윷**과 **걸**을 어떻게 쓸까요?",
+      "판에 가·나로 표시한 말 둘을 모두 모 칸이나 뒷모 칸에 세우려면 **윷**과 **걸**을 어떻게 쓸까요?",
     choose: {
       options: [
         {
@@ -886,16 +917,16 @@ export const BONUS_ORDERS: readonly OrderSpec[] = [
           ],
         },
         {
-          label: "가 말에 둘 다",
-          lead: "가 말에 둘 다 쓰면",
+          label: "가 말에 윷, 걸 차례로",
+          lead: "가 말에 윷, 걸 차례로 쓰면",
           uses: [
             { value: 4, piece: 0 },
             { value: 3, piece: 0 },
           ],
         },
         {
-          label: "나 말에 둘 다",
-          lead: "나 말에 둘 다 쓰면",
+          label: "나 말에 걸, 윷 차례로",
+          lead: "나 말에 걸, 윷 차례로 쓰면",
           uses: [
             { value: 3, piece: 1 },
             { value: 4, piece: 1 },
@@ -916,7 +947,7 @@ export const BONUS_ORDERS: readonly OrderSpec[] = [
       marks: [mark([1], "가"), mark([3], "나")],
     },
     question:
-      "말 둘이 모 칸에서 만나 업히게 하려면 **윷**과 **개**를 어떻게 쓸까요?",
+      "판에 가·나로 표시한 말 둘이 모 칸에서 만나 업히게 하려면 **윷**과 **개**를 어떻게 쓸까요?",
     choose: {
       options: [
         {
@@ -936,16 +967,16 @@ export const BONUS_ORDERS: readonly OrderSpec[] = [
           ],
         },
         {
-          label: "나 말에 윷, 가 말에 개",
-          lead: "나 말에 윷, 가 말에 개를 쓰면",
+          label: "나 말에 윷, 개 차례로",
+          lead: "나 말에 윷, 개 차례로 쓰면",
           uses: [
             { value: 4, piece: 1 },
-            { value: 2, piece: 0 },
+            { value: 2, piece: 1 },
           ],
         },
         {
-          label: "가 말에 둘 다",
-          lead: "가 말에 둘 다 쓰면",
+          label: "가 말에 윷, 개 차례로",
+          lead: "가 말에 윷, 개 차례로 쓰면",
           uses: [
             { value: 4, piece: 0 },
             { value: 2, piece: 0 },
@@ -965,7 +996,8 @@ export const HOME_ORDERS: readonly OrderSpec[] = [
       pending: [4, 3],
       marks: [mark([4, 4, 4, 4, 1], "가"), mark(AT_27, "나")],
     },
-    question: "말 둘을 모두 나게 하려면 **윷**과 **걸**을 어떻게 쓸까요?",
+    question:
+      "판에 가·나로 표시한 말 둘을 모두 나게 하려면 **윷**과 **걸**을 어떻게 쓸까요?",
     choose: {
       options: [
         {
@@ -985,16 +1017,16 @@ export const HOME_ORDERS: readonly OrderSpec[] = [
           ],
         },
         {
-          label: "가 말에 둘 다",
-          lead: "가 말에 둘 다 쓰면",
+          label: "가 말에 윷, 걸 차례로",
+          lead: "가 말에 윷, 걸 차례로 쓰면",
           uses: [
             { value: 4, piece: 0 },
             { value: 3, piece: 0 },
           ],
         },
         {
-          label: "나 말에 둘 다",
-          lead: "나 말에 둘 다 쓰면",
+          label: "나 말에 걸, 윷 차례로",
+          lead: "나 말에 걸, 윷 차례로 쓰면",
           uses: [
             { value: 3, piece: 1 },
             { value: 4, piece: 1 },
