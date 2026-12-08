@@ -137,6 +137,8 @@ pub struct Game {
     pub(crate) drill: Option<cube_core::drill::DrillSession>,
     /// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과), 앱이 꺼내 간다
     pub(crate) drill_events: u32,
+    /// 반복 연습의 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐, docs/47 16-84)
+    pub(crate) drill_random_place: bool,
     /// 그림 큐브(docs/55, 3×3만): 섞기는 그림 섞기, 맞춤은 센터 방향까지(사이트 미니 `kind`, 웹 `picture/`)
     picture: bool,
 }
@@ -167,6 +169,7 @@ impl Game {
             placed: None,
             drill: None,
             drill_events: 0,
+            drill_random_place: false,
             picture: false,
         }
     }
