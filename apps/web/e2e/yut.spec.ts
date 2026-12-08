@@ -472,6 +472,100 @@ test(
   },
 );
 
+test("윷놀이 배우기: 지름길 단원 말 길 문제는 판의 가·나·다·라 표시로 서는 곳을 고른다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  const pick = async (point: number) => {
+    const stack = page.locator(`[data-stack="${point}"]`);
+    if (touch) {
+      await stack.tap();
+      await stack.tap();
+    } else await stack.click();
+  };
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /지름길/ }).click();
+  // 설명 → 퀴즈 → 방에 서기 미션(개 → 걸)
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "바깥 길로 계속" }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await page.locator('[data-pending="2"]').click();
+  await pick(3);
+  await pick(5);
+  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+
+  // 찌모와 표시를 푸는 설명 → 첫 말 길 문제: 판에 없는 말을 걸로 내면 3번 칸
+  await expect(page.getByText("어디에 서는지 모두 풀어 봐요")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(
+    page.getByText("판에 없는 말을 걸로 새로 내면 어디에 설까요?"),
+  ).toBeVisible();
+  const marks = page.locator("[data-mark]");
+  await expect(marks).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath("yut-path-quiz.png") });
+  const answer = (await page.locator('[data-mark="3"]').textContent()) ?? "";
+  const wrong = (await marks.first().textContent()) ?? "";
+  // 틀리면 다시 풀기, 정답이면 해설과 다음
+  if (wrong !== answer) {
+    await page.getByRole("button", { name: wrong, exact: true }).click();
+    await expect(page.getByText("아쉬워요")).toBeVisible();
+    await page.getByRole("button", { name: "다시 풀기" }).click();
+  }
+  await page.getByRole("button", { name: answer, exact: true }).click();
+  await expect(page.getByText("정답이에요!")).toBeVisible();
+  await expect(page.getByText("3칸 가서 3번 칸에 서요.")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-path-explain.png"),
+    fullPage: true,
+  });
+});
+
+test("윷놀이 배우기: 한 번 더 단원에서 모은 결과 쓰는 차례를 풀고, 말 둘은 가·나 표시로 가리킨다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /한 번 더/ }).click();
+  const next = () =>
+    page.getByRole("button", { name: "다음", exact: true }).click();
+  const choose = async (name: string) => {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await next();
+  };
+  /** 판의 이 점에 붙은 표시 글자를 고른다 */
+  const chooseMark = async (point: number) =>
+    choose((await page.locator(`[data-mark="${point}"]`).textContent()) ?? "");
+  // 설명 → 퀴즈 둘 → 쓰는 차례 설명
+  await next();
+  await choose("한 번 더 던진다");
+  await choose("한 번 더 던진다");
+  await expect(
+    page.getByText("쓰는 차례에 따라 서는 곳이 달라요"),
+  ).toBeVisible();
+  await next();
+  // 6번 칸: 윷 → 걸이면 뒷모 칸에 멈춰 꺾어 방(22), 걸 → 윷이면 13번 칸
+  await chooseMark(22);
+  await chooseMark(13);
+  await choose("개를 먼저 써요");
+  await choose("어느 차례든 꺾지 못해요");
+  // 말 둘: 가·나 표시가 말 옆에 붙는다
+  await expect(page.locator('[data-mark="1"]')).toHaveText("가");
+  await expect(page.locator('[data-mark="7"]')).toHaveText("나");
+  await page.screenshot({ path: info.outputPath("yut-order-quiz.png") });
+  await page.getByRole("button", { name: "가 말에 걸, 나 말에 윷" }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-order-explain.png"),
+    fullPage: true,
+  });
+});
+
 /** 아래로 당겼다가 옆으로 쓸어 놓는다(튕긴 쪽이 60도를 넘어 반드시 낙, docs/37 13-3) */
 async function sweepSticks(page: Page): Promise<void> {
   const box = await throwButton(page).boundingBox();

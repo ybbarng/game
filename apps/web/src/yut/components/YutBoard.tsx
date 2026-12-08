@@ -386,7 +386,7 @@ export function YutBoard({
             key={m.point}
             data-mark={m.point}
             className={cn(
-              "pointer-events-none absolute z-30 grid size-7 place-items-center rounded-full border-2 border-white bg-sky-500 font-black text-sm text-white shadow-md",
+              "pointer-events-none absolute z-30 grid size-6 place-items-center rounded-full border-2 border-white bg-sky-500 font-black text-white text-xs shadow-md",
               onPiece
                 ? "translate-x-1/4 -translate-y-[125%]"
                 : "-translate-x-1/2 -translate-y-1/2",
