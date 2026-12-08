@@ -40,7 +40,8 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
   {
     id: "line-french",
     name: "프렌치 디펜스",
-    summary: "e6으로 받친 뒤 d5로 맞서요. 단단하지만 c8 비숍이 답답해요.",
+    summary:
+      "e6으로 받친 뒤 d5로 맞서요. 단단하지만 c8 비숍이 답답해요. 백이 e5까지 밀면 생기는 폰 사슬(대각선으로 서로 받치는 d4·e5 폰)의 밑동을 c5로 쳐요.",
     learner: 1,
     source: wiki("French_Defence"),
     moves: withBranches(
@@ -62,16 +63,13 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
         "Nf3",
         [
           "c5",
-          "c 폰으로 백 폰 사슬(대각선으로 서로 받치는 d4·e5 폰)의 밑동 d4를 쳐요. 프렌치에서 가장 흔한 반격이에요.",
+          "c 폰으로 백 폰 사슬의 밑동 d4를 쳐요. 프렌치에서 가장 흔한 반격이에요.",
         ],
       ]),
       4,
       [
         ["e5", "백이 바로 밀면 어드밴스 변화예요."],
-        [
-          "c5",
-          "곧바로 백 폰 사슬(대각선으로 서로 받치는 d4·e5 폰)의 밑동 d4를 쳐요.",
-        ],
+        ["c5", "곧바로 백 폰 사슬의 밑동 d4를 쳐요."],
         "c3",
         ["Nc6", "d4를 한 번 더 노려요."],
         "Nf3",
@@ -206,7 +204,8 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
   {
     id: "line-pirc",
     name: "피르츠 디펜스",
-    summary: "가운데를 백에게 내주고 비숍을 g7에 세운 뒤 나중에 반격해요.",
+    summary:
+      "가운데를 백에게 내주고 비숍을 g7에 세운 뒤 나중에 반격해요. g7 비숍은 a1–h8이나 h1–a8처럼 판 구석에서 구석까지 가로지르는 긴 대각선에 서요.",
     learner: 1,
     source: wiki("Pirc_Defence"),
     moves: withBranches(
@@ -221,10 +220,7 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
           "비숍을 g7에 세울 자리를 만들어요. 가운데는 백에게 잠시 내줘요.",
         ],
         ["f4", "백은 f 폰까지 밀어 가운데를 크게 차지해요(오스트리안 어택)."],
-        [
-          "Bg7",
-          "a1–h8이나 h1–a8처럼 판 구석에서 구석까지 가로지르는 긴 대각선에 비숍을 세워요. 멀리서 가운데를 노려요.",
-        ],
+        ["Bg7", "긴 대각선에 비숍을 세워요. 멀리서 가운데를 노려요."],
         "Nf3",
         ["O-O", "먼저 킹을 숨겨요."],
         "Bd3",
@@ -233,10 +229,7 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
       6,
       [
         ["Nf3", "백이 조용히 나이트를 꺼내면 클래식 변화예요."],
-        [
-          "Bg7",
-          "a1–h8이나 h1–a8처럼 판 구석에서 구석까지 가로지르는 긴 대각선에 비숍을 세워요. 멀리서 가운데를 노려요.",
-        ],
+        ["Bg7", "긴 대각선에 비숍을 세워요. 멀리서 가운데를 노려요."],
         "Be2",
         ["O-O", "먼저 킹을 숨겨요."],
         "O-O",
@@ -276,7 +269,7 @@ export const BASIC_OPENINGS: readonly StudyLine[] = [
       ],
     ),
   },
-  // 아래는 같은 흑 디펜스를 백으로 받는 수순(1.e4에 흑이 e6·c6·d5·d6으로 답할 때)
+  // 아래는 같은 흑 디펜스를 백으로 받는 수순(1.e4에 흑이 e6·c6·d5·d6·g6으로 답할 때)
   {
     id: "line-french-advance",
     name: "프렌치 디펜스: 어드밴스 변화",

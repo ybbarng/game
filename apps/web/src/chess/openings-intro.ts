@@ -10,7 +10,8 @@ export const INTRO_OPENINGS: readonly StudyLine[] = [
   {
     id: "line-italian",
     name: "이탈리안 게임",
-    summary: "비숍을 c4로 꺼내 흑의 약한 f7을 노려요.",
+    summary:
+      "비숍을 c4로 꺼내 흑의 약한 f7을 노려요. 상대가 어떻게 받느냐에 따라 수순이 나뉘는데, 이렇게 나뉘어 이름이 붙은 길을 변화라고 해요.",
     learner: 0,
     source: `${wiki("Italian_Game")} · ${wiki("L%C3%A9gal_Trap")}`,
     moves: withBranches(
@@ -25,7 +26,7 @@ export const INTRO_OPENINGS: readonly StudyLine[] = [
         ],
         [
           "Bc5",
-          "흑도 비숍을 c5로 꺼내 f2를 노려요. 오프닝 안에서 수가 나뉘어 이름이 붙은 길을 변화라고 해요. 두 편이 비숍을 마주 꺼낸 이 변화를 지오코 피아노라고 불러요.",
+          "흑도 비숍을 c5로 꺼내 f2를 노려요. 두 편이 비숍을 마주 꺼낸 이 변화를 지오코 피아노라고 불러요.",
         ],
         ["c3", "d4를 받칠 폰이에요. 다음에 가운데를 폰 둘로 차지하려 해요."],
         ["Nf6", "흑은 나이트를 꺼내 e4를 노려요."],

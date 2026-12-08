@@ -63,9 +63,16 @@ const TERMS: OrderedTerm[] = [
   },
 ];
 
-/** 수순의 본줄기 설명(갈래는 읽지 않는다) */
-const mainNotes = (line: StudyLine): string[] =>
-  line.moves.flatMap((n) => (n.note ? [n.note] : []));
+/**
+ * 수순을 두면 반드시 읽는 설명: 본줄기에서 갈래가 달린 첫 마디 앞까지.
+ * 갈래가 달린 마디부터는 상대가 본줄기·갈래 가운데 무작위로 골라(study/line.ts opponentPick) 못 볼 수 있다
+ */
+const sureNotes = (line: StudyLine): string[] => {
+  const fork = line.moves.findIndex((n) => (n.branches?.length ?? 0) > 0);
+  return line.moves
+    .slice(0, fork < 0 ? line.moves.length : fork)
+    .flatMap((n) => (n.note ? [n.note] : []));
+};
 
 /** 글 여러 개를 문장 자리로 */
 const textPlaces = (
@@ -83,12 +90,12 @@ const textPlaces = (
 
 /**
  * 묶음 하나의 글: 소개 문장들과 문제 해설(문제 묶음), 단원 쪽(끝내기 단원), 수순 소개와 설명(오프닝 등급).
- * 오프닝 갈래는 상대가 무작위로 골라 못 볼 수도 있어 `read: "main"`이면 본줄기만 읽는다
+ * 오프닝 수순은 `read: "sure"`이면 반드시 읽는 글(소개와 첫 갈래 마디 앞까지의 설명)만 읽는다
  */
 function placesOf(
   id: string,
   group: number,
-  read: "all" | "main" = "all",
+  read: "all" | "sure" = "all",
 ): TextPlace[] {
   const opening = CHESS_OPENING_SETS.find((s) => s.id === id);
   if (opening)
@@ -97,7 +104,7 @@ function placesOf(
         ? [opening.summary, ...lineTexts(opening.lines)]
         : [
             opening.summary,
-            ...opening.lines.flatMap((l) => [l.summary, ...mainNotes(l)]),
+            ...opening.lines.flatMap((l) => [l.summary, ...sureNotes(l)]),
           ],
       opening.title,
       group,
@@ -201,7 +208,7 @@ describe("체스 수 배우기 단원과 차례", () => {
     expect([...CHESS_STUDY_ORDER].sort()).toEqual([...all].sort());
   });
 
-  it.each(["all", "main"] as const)(
+  it.each(["all", "sure"] as const)(
     "배우는 차례로 이어 읽으면 용어를 뜻을 알린 뒤에 쓴다(오프닝 갈래: %s)",
     (read) => {
       const group = CHESS_LESSONS.length;
@@ -216,7 +223,7 @@ describe("체스 수 배우기 단원과 차례", () => {
     },
   );
 
-  it("오프닝 수순은 상대가 어느 갈래를 골라도, 앞 수순을 본줄기만 읽은 사람이 용어를 뜻을 안 뒤에 만난다", () => {
+  it("오프닝 수순은 상대가 어느 갈래를 골라도, 앞 수순에서 반드시 읽는 글만 읽은 사람이 용어를 뜻을 안 뒤에 만난다", () => {
     // 상대 수는 본줄기·갈래 가운데 무작위로 골라(study/line.ts opponentPick) 갈래 안의 풀이는 못 볼 수 있다.
     const group = CHESS_LESSONS.length;
     const opening = CHESS_STUDY_UNITS[0];
@@ -242,7 +249,7 @@ describe("체스 수 배우기 단원과 차례", () => {
           problems.push(...earlyUses(places, used));
         }
         before.push(
-          ...textPlaces([line.summary, ...mainNotes(line)], line.name, group),
+          ...textPlaces([line.summary, ...sureNotes(line)], line.name, group),
         );
       }
     }
