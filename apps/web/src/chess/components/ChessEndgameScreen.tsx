@@ -34,7 +34,8 @@ import { ChessBoard } from "./ChessBoard";
 
 /*
  * 기본 엔드게임(docs/23): 단원(방법 읽기)과 연습(흑 킹이 가장 오래 버티는 판에서 정해진 수 안에 메이트).
- * 처음 여는 연습은 단원부터 보이고, 한 번이라도 손댄 연습은 바로 연습판을 연다(「방법 보기」로 다시 읽는다).
+ * 단원은 묶음에 한 번: 묶음의 연습을 하나도 손대지 않았으면 단원부터 보이고, 하나라도 손댔으면 바로 연습판을 연다
+ * (「방법 보기」로 다시 읽는다). 연습마다 따지면 처음 하는 묶음에서 다음 연습으로 갈 때마다 단원이 다시 뜬다.
  */
 
 /** 기본 엔드게임 연습 하나 */
@@ -51,7 +52,10 @@ export function ChessEndgameScreen({
   review?: ReviewRun | undefined;
 }) {
   const found = findDrill(drillId);
-  const tried = useChessStudyProgress((s) => Boolean(s.records[drillId]));
+  const ids = found?.set.drills.map((d) => d.id) ?? [];
+  const tried = useChessStudyProgress((s) =>
+    ids.some((id) => Boolean(s.records[id])),
+  );
   const [reading, setReading] = useState(!tried);
   if (!found) return null;
   if (reading)

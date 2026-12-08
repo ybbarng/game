@@ -683,6 +683,41 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
     ),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("chess-reading-solved.png") });
+
+  // 설명은 묶음에 한 번: 퀴즈 1을 푼 뒤 다음 퀴즈는 설명 없이 바로 연다
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(status).toHaveText("흑 폰 가운데 외톨이 폰을 누르세요.");
+  await expect(page.getByRole("region", { name: "설명" })).toHaveCount(0);
+  await expect(page.getByText("폰 구조 낱말 2/10")).toBeVisible();
+});
+
+test("체스 끝내기 연습: 묶음에서 연습 하나라도 해 봤으면 다음 연습은 방법 읽기 없이 바로 연다", async ({
+  page,
+}) => {
+  await page.goto("/chess");
+  await page.evaluate(
+    (value) => {
+      localStorage.setItem("chess-study", value);
+    },
+    JSON.stringify({
+      state: { records: { "end-q-1": { solvedAt: Date.now(), misses: 0 } } },
+      version: 0,
+    }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "종반");
+  // 「이어 풀기」는 안 푼 첫 연습(2번)을 연다
+  await page
+    .getByRole("region", { name: "퀸으로 메이트" })
+    .getByRole("button", { name: "이어 풀기" })
+    .click();
+  await expect(page.getByRole("status")).toHaveText(
+    "흑 킹을 25수 안에 메이트하세요. 지금 1수째예요.",
+  );
+  await expect(page.getByText("퀸으로 메이트 2/3")).toBeVisible();
+  await expect(page.getByRole("region", { name: "방법" })).toHaveCount(0);
 });
 
 test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하며, 런던 시스템을 끝까지 따라 두면 목록에 남는다", async ({

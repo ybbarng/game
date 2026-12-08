@@ -25,7 +25,8 @@ import { ChessBoard } from "./ChessBoard";
 
 /*
  * 중반 단원 「판 읽기」 묶음(docs/26 6절): 설명 쪽(글과 판 그림)과 퀴즈(판에서 칸을 누르거나 보기를 고름).
- * 처음 여는 퀴즈는 설명부터 보이고, 한 번이라도 손댄 퀴즈는 바로 퀴즈를 연다(「설명 보기」로 다시 읽는다).
+ * 설명은 묶음에 한 번: 묶음의 퀴즈를 하나도 손대지 않았으면 설명부터 보이고, 하나라도 손댔으면 바로 퀴즈를 연다
+ * (「설명 보기」로 다시 읽는다). 퀴즈마다 따지면 처음 푸는 묶음에서 퀴즈를 넘길 때마다 설명이 다시 뜬다.
  * 퀴즈 답은 엔진 판정 함수로 정한다(`readingAnswers`).
  */
 
@@ -58,7 +59,10 @@ export function ChessReadingScreen({
   review?: ReviewRun | undefined;
 }) {
   const found = findReading(quizId);
-  const tried = useChessStudyProgress((s) => Boolean(s.records[quizId]));
+  const ids = found?.set.quizzes.map((q) => q.id) ?? [];
+  const tried = useChessStudyProgress((s) =>
+    ids.some((id) => Boolean(s.records[id])),
+  );
   const [reading, setReading] = useState(!tried);
   if (!found) return null;
   if (reading)
@@ -179,7 +183,9 @@ function ReadingQuizView({
   const solve = useChessStudyProgress((s) => s.solve);
   const miss = useChessStudyProgress((s) => s.miss);
   const answers = readingAnswers(quiz);
-  // 「정답 보기」를 누른 뒤 맞힌 것은 푼 것으로 치지 않는다
+  // 「정답 보기」를 누른 뒤 맞힌 것은 푼 것으로 치지 않는다. usePuzzleRun의 `shown`은 「다시 하기」(restart)에서 지워지므로,
+  // 정답을 본 뒤 다시 하기를 눌러 맞혀도 푼 것으로 세지 않게 이 화면에서 따로 남긴다
+
   const helped = useRef(false);
   const pos = parseFen(quiz.fen);
   const run = usePuzzleRun<string | null, string>({
