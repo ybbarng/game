@@ -288,7 +288,12 @@ export type Screen =
   | { kind: "rules" }
   | { kind: "tutorial" }
   | { kind: "lesson"; lessonId: string }
-  | { kind: "study"; reviewDone?: boolean | undefined }
+  | {
+      kind: "study";
+      /** 연 단원(없으면 단원 목록) */
+      unit?: string | undefined;
+      reviewDone?: boolean | undefined;
+    }
   | { kind: "puzzle"; puzzleId: string; review?: Review }
   | { kind: "line"; lineId: string; review?: Review }
   | { kind: "studyLesson"; lessonId: string };

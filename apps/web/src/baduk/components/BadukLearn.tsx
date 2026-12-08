@@ -8,13 +8,12 @@ import { BADUK_FUSEKI_SET } from "../fuseki";
 import { BADUK_JOSEKI_SET } from "../joseki";
 import { useBadukStudyProgress, useBadukTutorialProgress } from "../progress";
 import { BADUK_PUZZLE_SETS } from "../puzzles";
-import {
-  BADUK_STUDY_LESSON_SUMMARY,
-  BADUK_STUDY_LESSONS,
-} from "../study-lessons";
+import { BADUK_STUDY_LESSONS } from "../study-lessons";
+import { BADUK_STUDY_UNITS, unitOf, unitSets } from "../study-units";
 import type { LearnScreen, Screen } from "./BadukApp";
 import { BadukLineScreen } from "./BadukLineScreen";
 import { BadukPuzzleScreen } from "./BadukPuzzleScreen";
+import { BadukStudyUnits } from "./BadukStudyUnits";
 import { badukStudyLessons, badukTutorial } from "./baduk-tutorial";
 
 /**
@@ -28,59 +27,14 @@ type Review = readonly string[] | undefined;
 /** 바둑 화면들의 배경(BadukApp과 같다) */
 const BG = "bg-[radial-gradient(ellipse_at_center,#57534e_0%,#1c1917_80%)]";
 
-/** 수 배우기 목록에 보일 문제 묶음 */
-const STUDY_SETS = BADUK_PUZZLE_SETS.map((s) => ({
-  id: s.id,
-  title: s.title,
-  summary: s.summary,
-  puzzleIds: s.puzzles.map((p) => p.id),
-}));
+/** 배우기 목록의 「수 배우기」 칸 설명: 단원 수와 그 안의 문제·읽는 단원·따라 두기 수 */
+const STUDY_DETAIL = `기초부터 끝내기까지 단원 ${BADUK_STUDY_UNITS.length}개에 돌 잡기·살리기 문제 ${BADUK_PUZZLE_SETS.reduce((n, s) => n + s.puzzles.length, 0)}개, 읽는 단원 ${BADUK_STUDY_LESSONS.length}개, 구석에서 흔히 두는 정해진 수 ${BADUK_JOSEKI_SET.lines.length}개, 빈 판 첫 몇 수 ${BADUK_FUSEKI_SET.lines.length}개가 있어요.`;
 
-/** 수 배우기 단원(읽고 퀴즈 풀기). 끝내면 수 배우기 진행에도 끝냄으로 남긴다 */
-const LESSON_SET = {
-  id: "lessons",
-  title: "단원 읽기",
-  summary: BADUK_STUDY_LESSON_SUMMARY,
-  puzzleIds: BADUK_STUDY_LESSONS.map((l) => l.id),
-  labels: BADUK_STUDY_LESSONS.map((l) => l.title),
-};
-
-/** 수 배우기 목록 차례: 처음 배우던 문제, 단원, 단원을 익히는 문제, 따라 두기 */
-const FIRST_SETS = [
-  "atari",
-  "ladder",
-  "net",
-  "snapback",
-  "ko",
-  "live",
-  "kill",
-  "shapes",
-];
-const studySets = () => [
-  ...STUDY_SETS.filter((s) => FIRST_SETS.includes(s.id)),
-  LESSON_SET,
-  ...STUDY_SETS.filter((s) => !FIRST_SETS.includes(s.id)),
-  JOSEKI_SET,
-  FUSEKI_SET,
-];
-
-/** 수 배우기 목록에 보일 정석 수순 묶음(이름 목록) */
-const JOSEKI_SET = {
-  id: BADUK_JOSEKI_SET.id,
-  title: BADUK_JOSEKI_SET.title,
-  summary: BADUK_JOSEKI_SET.summary,
-  puzzleIds: BADUK_JOSEKI_SET.lines.map((l) => l.id),
-  labels: BADUK_JOSEKI_SET.lines.map((l) => l.name),
-};
-
-/** 수 배우기 목록에 보일 포석 수순 묶음(이름 목록) */
-const FUSEKI_SET = {
-  id: BADUK_FUSEKI_SET.id,
-  title: BADUK_FUSEKI_SET.title,
-  summary: BADUK_FUSEKI_SET.summary,
-  puzzleIds: BADUK_FUSEKI_SET.lines.map((l) => l.id),
-  labels: BADUK_FUSEKI_SET.lines.map((l) => l.name),
-};
+/** 문제·수순·읽는 단원에서 나가면 그것이 든 단원의 묶음 목록으로 */
+const backTo = (id: string): Screen => ({
+  kind: "study",
+  unit: unitOf(id)?.id,
+});
 
 /** 목록에서 고른 것이 수순이면 수순 화면, 단원이면 단원 화면, 아니면 문제 화면 */
 const studyScreen = (id: string, review?: Review): Screen =>
@@ -120,23 +74,36 @@ export function BadukLearn({
           onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
           extra={{
             title: "수 배우기",
-            detail: `돌 잡기·살리기 문제 ${STUDY_SETS.reduce((n, s) => n + s.puzzleIds.length, 0)}개, 읽는 단원 ${LESSON_SET.puzzleIds.length}개, 구석에서 흔히 두는 정해진 수 ${JOSEKI_SET.puzzleIds.length}개, 빈 판 첫 몇 수 ${FUSEKI_SET.puzzleIds.length}개가 있어요.`,
+            detail: STUDY_DETAIL,
             onClick: () => setScreen({ kind: "study" }),
           }}
         />
       );
-    case "study":
+    case "study": {
+      const unit = BADUK_STUDY_UNITS.find((u) => u.id === screen.unit);
+      if (!unit)
+        return (
+          <BadukStudyUnits
+            background={BG}
+            onOpenUnit={(id) => setScreen({ kind: "study", unit: id })}
+            onOpen={(id, review) => setScreen(studyScreen(id, review))}
+            onBack={() => setScreen({ kind: "tutorial" })}
+            reviewDone={screen.reviewDone ?? false}
+          />
+        );
       return (
         <StudyHome
-          title="바둑 수 배우기"
+          key={unit.id}
+          title={unit.title}
           background={BG}
-          sets={studySets()}
+          sets={unitSets(unit)}
           progress={useBadukStudyProgress}
           onOpen={(id, review) => setScreen(studyScreen(id, review))}
-          onBack={() => setScreen({ kind: "tutorial" })}
+          onBack={() => setScreen({ kind: "study" })}
           reviewDone={screen.reviewDone ?? false}
         />
       );
+    }
     case "studyLesson":
       return (
         <LessonPlayer
@@ -148,7 +115,7 @@ export function BadukLearn({
             const id = screen.lessonId;
             if (useBadukTutorialProgress.getState().completed.includes(id))
               useBadukStudyProgress.getState().solve(id);
-            setScreen({ kind: "study" });
+            setScreen(backTo(id));
           }}
         />
       );
@@ -157,7 +124,7 @@ export function BadukLearn({
         <BadukLineScreen
           key={screen.lineId}
           lineId={screen.lineId}
-          onExit={() => setScreen({ kind: "study" })}
+          onExit={() => setScreen(backTo(screen.lineId))}
           onOpen={(id) => setScreen(studyScreen(id))}
           review={reviewOf(screen.review, screen.lineId)}
         />
@@ -167,7 +134,7 @@ export function BadukLearn({
         <BadukPuzzleScreen
           key={screen.puzzleId}
           puzzleId={screen.puzzleId}
-          onExit={() => setScreen({ kind: "study" })}
+          onExit={() => setScreen(backTo(screen.puzzleId))}
           onOpen={(puzzleId) => setScreen({ kind: "puzzle", puzzleId })}
           review={reviewOf(screen.review, screen.puzzleId)}
         />
