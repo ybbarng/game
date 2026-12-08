@@ -965,3 +965,25 @@ test("핑거 트릭: 「박자 소리」는 켜고 끄는 스위치", async ({ p
   await page.goto("/cube/fingers");
   await expectSwitchFlips(page, "박자 소리");
 });
+
+test("핑거 트릭: 키보드로 초점을 옮긴 단추는 Space로 누르고, 그 밖에서는 Space가 반복을 표시한다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  // 키보드가 있는 데스크톱만 본다
+  await page.goto("/cube/fingers");
+  const main = page.locator("main[data-fingers]");
+  await expect(main).toHaveAttribute("data-fingers-phase", "idle");
+  const second = page.locator("[data-drill]").nth(1);
+  await expect(second).not.toHaveAttribute("aria-current", "true");
+  // Tab으로 초점을 옮긴다(키보드로 옮긴 초점)
+  await second.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await expect(main).toHaveAttribute("data-fingers-phase", "idle");
+  // 고른 단추는 초점을 놓는다. 이제 Space는 반복 표시(시작)
+  await page.keyboard.press("Space");
+  await expect(main).toHaveAttribute("data-fingers-phase", "running");
+});

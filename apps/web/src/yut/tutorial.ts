@@ -5,7 +5,6 @@ import {
   HOME,
   MO,
   type ScenarioPiece,
-  STANDARD_RULES,
   type Sticks,
   sideOf,
   type ThrowValue,
@@ -13,6 +12,13 @@ import {
 } from "@game/yut-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
+
+import {
+  BONUS_ORDER_QUIZZES,
+  HOME_ORDER_QUIZZES,
+  HOME_PATH_QUIZZES,
+  SHORTCUT_PATH_QUIZZES,
+} from "./tutorial-paths";
 
 /** 튜토리얼 장면: 말 자리와 모아 둔 결과. 설명 그림에는 윷가락 모양도 보일 수 있다 */
 export interface YutScene {
@@ -23,13 +29,14 @@ export interface YutScene {
   sticks?: Sticks;
   /** 윷가락 아래 결과 이름을 숨긴다(결과를 묻는 퀴즈) */
   hideResult?: boolean;
+  /** 판 점에 붙이는 표시 글자(퀴즈 보기 가·나·다가 가리키는 칸이나 말) */
+  marks?: { point: number; label: string }[];
 }
 
 export type YutLesson = Lesson<YutView, GameEvent, YutScene, Action>;
 type Context = MissionContext<YutView, GameEvent>;
 
-/** 튜토리얼은 1:1 기본 규칙으로 한다 */
-export const YUT_TUTORIAL_RULES = STANDARD_RULES;
+export { YUT_TUTORIAL_RULES } from "./tutorial-rules";
 
 const move = (value: ThrowValue, from: number): Action => ({
   type: "move",
@@ -201,7 +208,7 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         body: [
           "오른쪽 위 모서리 칸 **모**(던진 결과 모와 이름이 같아요), 왼쪽 위 모서리 칸 **뒷모**에 **멈춘** 말은 다음에 대각선 **지름길**로 가요.",
           "가운데 **방**에 멈춘 말은 **참먹이 쪽**으로 곧장 가요. 가장 빠른 길이에요.",
-          "모서리를 멈추지 않고 **지나가기만** 하면 원래 바깥 길로 가요. 방을 지나가기만 하는 말은 타고 온 대각선을 그대로 따라가요.",
+          "모서리를 멈추지 않고 **지나가기만** 하면 판 테두리를 도는 원래 **바깥 길**로 가요. 방을 지나가기만 하는 말은 타고 온 대각선을 그대로 따라가요.",
         ],
         scene: {
           pieces: [
@@ -231,6 +238,18 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(2, 3), move(3, MO)],
         mistake: [move(3, 3), move(2, 6)],
       },
+      {
+        kind: "explain",
+        title: "어디에 서는지 모두 풀어 봐요",
+        body: [
+          "이제 말이 판의 어느 칸에 있든, 어떤 결과가 나오든 어디에 서는지 하나씩 풀어 봐요. 판에 **가·나·다·라**를 붙인 칸 가운데 말이 설 곳을 골라요.",
+          "왼쪽 아래 모서리 칸은 **찌모**예요. 찌모에서 방으로 가는 대각선은 거꾸로 가는 길이라, 찌모 칸에 멈춰도 바깥 길로 계속 가요.",
+          "모서리 칸도 번호로 세면 모는 5번째, 뒷모는 10번째, 찌모는 15번째 칸이에요. 19번 칸 다음이 참먹이예요.",
+          "대각선에는 방 앞뒤로 두 칸씩 있어요. 「모에서 방 쪽 첫 칸」, 「방에서 찌모 쪽 둘째 칸」처럼 어디에서 어느 쪽으로 몇째 칸인지로 불러요. 방을 지나가기만 하는 말은 모 쪽에서 왔으면 찌모 쪽으로, 뒷모 쪽에서 왔으면 참먹이 쪽으로 곧게 가요.",
+        ],
+        scene: { pieces: [{ side: 0, point: MO }], pending: [3] },
+      },
+      ...SHORTCUT_PATH_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -324,6 +343,16 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         answer: 3,
         explain: "잡아도 **한 번 더** 던져요.",
       },
+      {
+        kind: "explain",
+        title: "쓰는 차례에 따라 서는 곳이 달라요",
+        body: [
+          "모은 결과를 어떤 차례로, 어느 말에 쓰면 말이 어디에 서는지 풀어 봐요. 같은 결과라도 쓰는 차례에 따라 모서리 칸에 멈췄다가 지름길로 꺾을 수도 있고, 모서리 칸을 지나쳐 버릴 수도 있어요.",
+          "보기는 적힌 차례대로 써요. 쓸 수 있는 말이 있으면 모은 결과는 버리지 않고 모두 써야 해요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 3 }], pending: [4, 2] },
+      },
+      ...BONUS_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -377,6 +406,18 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(3, 18)],
         mistake: [move(3, 10)],
       },
+      {
+        kind: "explain",
+        title: "참먹이와 빽도도 모두 풀어 봐요",
+        body: [
+          "참먹이 가까이에서 말이 서는지 나는지, 그리고 빽도로 어디에 서는지 하나씩 풀어 봐요.",
+          "빽도는 **지나온 길**로 한 칸 되돌아가요. 그래서 지금 선 칸이 같아도 어느 길로 왔는지에 따라 빽도로 돌아가는 칸이 달라요. 모 칸·뒷모 칸·방으로 되돌아가 멈추면, 다음에는 거기서 지름길로 가요.",
+          "판에 말이 하나도 없을 때 빽도를 버리는 것은 빽도를 쓸 말이 없어서예요. 같은 차례에 다른 결과로 새 말을 내면 그 말에 빽도를 쓸 수 있어요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 18 }], pending: [2] },
+      },
+      ...HOME_PATH_QUIZZES.map((q) => q.quiz),
+      ...HOME_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {

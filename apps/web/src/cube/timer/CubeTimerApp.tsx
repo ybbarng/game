@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 
 import { cn } from "@/lib/cn";
+import { spaceForFocused } from "@/lib/space-for-focused";
 import { SizePicker } from "../components/SizePicker";
 import { setCurrentSize, useCurrentSize } from "../current-size";
 import {
@@ -280,17 +281,24 @@ export function CubeTimerApp() {
   // 키보드: 스페이스바로 살펴보기·준비·시작, 도는 중에는 아무 키나 멈춤, Esc는 살펴보기 그만두기
   useEffect(() => {
     if (!loaded) return;
+    // 이 화면이 받은 Space 누름(떼기도 이 화면이 받는다). 키보드 초점이 스위치·단추에 있을 때 그 컨트롤이 Space를 받으면
+    // 누름은 창에 오지 않아(스위치는 Space를 창으로 넘기지 않는다) 떼기도 양보한다
+    let spaceHeld = false;
     const down = (e: KeyboardEvent) => {
       if (machine.view().phase === "running") {
         if (e.repeat) return;
         e.preventDefault();
+        if (e.key === " ") spaceHeld = true;
         machine.press(inputTime(e.timeStamp));
         return;
       }
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " ") {
-        // 포커스가 남은 단추·체크박스가 눌리지 않게 막는다
+        // 키보드로 초점을 옮긴 스위치·단추는 Space로 누른다
+        if (spaceForFocused(e.target)) return;
+        // 마우스로 누른 뒤 초점이 남은 단추·체크박스가 다시 눌리지 않게 막는다
         e.preventDefault();
+        spaceHeld = true;
         if (e.repeat || !canBegin()) return;
         machine.press(inputTime(e.timeStamp));
       } else if (e.key === "Escape") {
@@ -299,6 +307,8 @@ export function CubeTimerApp() {
     };
     const up = (e: KeyboardEvent) => {
       if (e.key !== " ") return;
+      if (!spaceHeld && spaceForFocused(e.target)) return;
+      spaceHeld = false;
       if (typing(e.target) && machine.view().phase === "idle") return;
       e.preventDefault();
       machine.release(inputTime(e.timeStamp));
