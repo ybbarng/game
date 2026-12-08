@@ -510,7 +510,7 @@ export function philidorMove(
     }
   }
   if (!pawnLow && s.wr >= 0) {
-    // 5. 셋째 줄로: 룩이 셋째 줄에 없으면
+    // 6. 셋째 줄로: 룩이 셋째 줄에 없으면
     if (rankFor("w", s.wr) !== 3) {
       const to3 = rookMovesW.filter(
         (m) => rankFor("w", m.to) === 3 && !hangsAfter(s, m),
@@ -518,7 +518,7 @@ export function philidorMove(
       const list = best(to3, (m) => kingDistance(m.to, s.bk));
       if (list.length) return pick(list, "third", tie);
     } else {
-      // 6. 셋째 줄에서 기다리기: 셋째 줄을 따라 흑 킹에서 가장 먼 칸
+      // 7. 셋째 줄에서 기다리기: 셋째 줄을 따라 흑 킹에서 가장 먼 칸
       const hold = rookMovesW.filter(
         (m) => rankFor("w", m.to) === 3 && !hangsAfter(s, m),
       );
@@ -528,7 +528,7 @@ export function philidorMove(
     // 셋째 줄에 안전한 칸이 없으면 아래 단계(먼 끝으로)를 쓴다
   }
   if (s.wr >= 0) {
-    // 7. 먼 끝으로: 폰이 셋째 줄까지 왔거나 셋째 줄을 지킬 수 없으면 룩을 먼 끝(8번째 가로줄)으로
+    // 8. 먼 끝으로: 폰이 셋째 줄까지 왔거나 셋째 줄을 지킬 수 없으면 룩을 먼 끝(8번째 가로줄)으로
     if (rankFor("w", s.wr) < 7) {
       // 8번째 가로줄이 막혔거나 흑이 노리면 7번째 가로줄로
       for (const rank of [8, 7]) {
@@ -539,13 +539,13 @@ export function philidorMove(
         if (list.length) return pick(list, "behind", tie);
       }
     }
-    // 8. 뒤에서 체크: 흑 킹을 체크할 수 있는 먼 끝의 칸이 있으면
+    // 9. 뒤에서 체크: 흑 킹을 체크할 수 있는 먼 끝의 칸이 있으면
     const checks = rookMovesW.filter((m) => {
       if (rankFor("w", m.to) < 7 || hangsAfter(s, m)) return false;
       return inCheckSide(playRook(s, m), "b");
     });
     if (checks.length) return pick(checks, "check", tie);
-    // 9. 먼 칸에서 기다리기: 먼 끝 줄을 따라 흑 킹에서 가장 먼 칸
+    // 10. 먼 칸에서 기다리기: 지금 가로줄을 따라 흑 킹과 세로줄이 가장 많이 떨어진 칸
     const far = rookMovesW.filter(
       (m) => rankFor("w", m.to) === rankFor("w", s.wr) && !hangsAfter(s, m),
     );
@@ -553,7 +553,7 @@ export function philidorMove(
     if (list.length) return pick(list, "far", tie);
   }
 
-  // 8. 그 밖에: 킹을 폰 세로줄 앞쪽 칸으로
+  // 11. 그 밖에: 킹을 폰 세로줄 쪽, 낮은 가로줄 칸으로
   const list = best(kingMoves.length ? kingMoves : legal, (m) => {
     const fd = Math.abs(fileOf(m.to) - pf);
     return -fd * 10 - rankFor("w", m.to);

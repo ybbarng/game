@@ -24,7 +24,7 @@ const inCheck = (piece: EndgamePiece, b: DrillBoard) =>
     ? krrkCheck({ wk: b.wk, bk: b.bk, p: b.p, q: b.q ?? -1 })
     : piece === "P"
       ? b.bk >> 3 === (b.p >> 3) - 1 && Math.abs((b.bk & 7) - (b.p & 7)) === 1
-      : kxkAttacks(piece, b.p, b.wk, b.bk);
+      : kxkAttacks(piece as "Q" | "R", b.p, b.wk, b.bk);
 
 describe.each(PIECES)("%s 단원 그림", (piece) => {
   const pages = endgamePages(piece);

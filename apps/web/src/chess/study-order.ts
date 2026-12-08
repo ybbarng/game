@@ -14,6 +14,17 @@ export const PAWN_PUZZLE_SET_IDS: readonly string[] = [
 ];
 
 /**
+ * 룩 끝내기 기초(docs/60 3절 3번, 커리큘럼 중급): 폰 끝내기 문제 뒤에 둔다. 폰을 퀸으로 만들기·승급을 알고 나서
+ * 킹+룩+폰 대 킹+룩을 다룬다. 지금은 지키는 쪽 「필리도르 자리에서 비기기」 하나(루세나는 docs/26 6절 「아직 닫지 못한 범위」)
+ */
+export const ROOK_ENDING_SET_IDS: readonly string[] = ["end-philidor"];
+
+/** 기본 끝내기 단원(퀸·룩·룩 둘·폰을 퀸으로)의 묶음 id */
+const BASIC_ENDGAME_SET_IDS = ENDGAME_SETS.map((s) => s.id).filter(
+  (id) => !ROOK_ENDING_SET_IDS.includes(id),
+);
+
+/**
  * 중반 단원의 판 읽기 묶음(reading.ts): 폰 구조 낱말 → 열린 줄과 룩 → 전초기지와 나이트 → 좋은 비숍과 나쁜 비숍.
  * 앞 묶음의 낱말(외톨이 폰·구멍·c줄처럼 부르기)을 뒤 묶음이 쓴다.
  */
@@ -79,8 +90,12 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
     id: "endgame",
     title: "종반",
     summary:
-      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요.",
-    setIds: [...ENDGAME_SETS.map((s) => s.id), ...PAWN_PUZZLE_SET_IDS],
+      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 비기는 법을 익혀요.",
+    setIds: [
+      ...BASIC_ENDGAME_SET_IDS,
+      ...PAWN_PUZZLE_SET_IDS,
+      ...ROOK_ENDING_SET_IDS,
+    ],
   },
 ];
 

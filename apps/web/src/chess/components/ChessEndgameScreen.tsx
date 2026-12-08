@@ -11,6 +11,7 @@ import { obj } from "@/lib/josa";
 
 import {
   blackReply,
+  DRILL_GOAL,
   type DrillBoard,
   type DrillMiss,
   drillBest,
@@ -167,6 +168,11 @@ function missText(
   word: string,
   limit: number,
 ): { status: string; hint: string } {
+  if (miss === "beaten")
+    return {
+      status: "흑이 이기는 수가 생겼어요.",
+      hint: "방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요. 흑이 노리는 칸에는 룩을 두지 않아요.",
+    };
   if (miss === "stalemate")
     return {
       status: "스테일메이트예요. 비겼어요.",
@@ -210,8 +216,8 @@ function EndgamePractice({
   review?: ReviewRun | undefined;
 }) {
   const piece = drill.piece;
-  /** 킹과 폰: 메이트 대신 폰을 무사히 퀸으로 바꾸면 성공 */
-  const pawn = piece === "P";
+  /** 목표: 메이트, 폰을 무사히 퀸으로(킹과 폰), 버티기(룩 끝내기 필리도르 자리) */
+  const goal = DRILL_GOAL[piece];
   const word = PIECE_WORD[piece];
   const limit = ENDGAME_LIMIT[piece];
   const coordinates = useChessSettings((s) => s.coordinates);
@@ -249,9 +255,11 @@ function EndgamePractice({
     explain: (): string[] => {
       const best = drillBest(piece, start);
       return [
-        pawn
+        goal === "queen"
           ? `${played.current}수 만에 퀸을 만들었어요.`
-          : `${played.current}수 만에 메이트했어요.`,
+          : goal === "hold"
+            ? `${played.current}수를 버텨 흑이 폰을 퀸으로 만들지 못했어요.`
+            : `${played.current}수 만에 메이트했어요.`,
         ...(best ? [`이 시작 판은 가장 빠르면 ${best}수예요.`] : []),
       ];
     },
@@ -296,7 +304,7 @@ function EndgamePractice({
           onMove={play}
           lastMove={run.lastMove}
           checkedKing={
-            status === "solved" && !pawn
+            status === "solved" && goal === "mate"
               ? kingOf(drillCells(piece, state), "b")
               : null
           }
@@ -306,12 +314,20 @@ function EndgamePractice({
       }
       status={status}
       prompt={
-        pawn
+        goal === "queen"
           ? `폰을 ${limit}수 안에 퀸으로 만드세요. 지금 ${run.step + 1}수째예요.`
-          : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
+          : goal === "hold"
+            ? `흑이 폰을 퀸으로 만들지 못하게 ${limit}수를 버티세요. 지금 ${run.step + 1}수째예요.`
+            : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
       }
-      waitingText="흑 킹이 받는 중…"
-      solvedText={pawn ? "퀸이 됐어요!" : "체크메이트!"}
+      waitingText={goal === "hold" ? "흑이 두는 중…" : "흑 킹이 받는 중…"}
+      solvedText={
+        goal === "queen"
+          ? "퀸이 됐어요!"
+          : goal === "hold"
+            ? "비겼어요!"
+            : "체크메이트!"
+      }
       wrongText={failed.status}
       wrongHint={failed.hint}
       shown={helped.current}
