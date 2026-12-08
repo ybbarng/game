@@ -2,7 +2,7 @@ import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 
-/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름(체크 상자 시절 글 그대로)의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
   const sw = page.getByRole("switch", { name, exact: true });
   const was = await sw.isChecked();

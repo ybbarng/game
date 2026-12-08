@@ -201,7 +201,7 @@ export function RuleEditor({
             />
           ))}
           {group.title === "점수 배수" && rules.doubleForReverseRun && (
-            <div className="mt-1 pl-7">
+            <div className="mt-1">
               <p className="mb-1 text-xs opacity-60">백런 조건</p>
               <Choice
                 value={rules.reverseRunCondition}

@@ -2,7 +2,7 @@ import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { expect, type Page, test } from "./test";
 
-/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름(체크 상자 시절 글 그대로)의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
   const sw = page.getByRole("switch", { name, exact: true });
   const was = await sw.isChecked();
@@ -260,7 +260,7 @@ test("규칙 고치기: 켜고 끄는 규칙은 스위치, 이름은 규칙 이�
   await page.goto("/mighty");
   await page.getByRole("button", { name: "옵션" }).click();
   await page.getByRole("button", { name: "규칙 자세히 보기·고치기" }).click();
-  // 체크 상자 시절처럼 이름이 규칙 이름과 그 아래 풀이를 함께 담는다
+  // 이름은 규칙 이름과 그 아래 풀이를 함께 담는다
   await expectSwitchFlips(
     page,
     /^프렌드 제도\s*끄면 주공 혼자 나머지 모두와 겨뤄요\.$/,
