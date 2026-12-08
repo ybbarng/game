@@ -31,7 +31,7 @@ describe("고스톱 배우기 글의 카드 표시", () => {
       (c) => c.kind === "pi" && c.piValue === 2,
     ).map((c) => c.month);
     expect(months).toEqual([11, 12]);
-    expect(body).toContain("11월과 12월에는");
+    expect(body).toContain(`${months.map((m) => `${m}월`).join("과 ")}에는`);
     const glyph = body.match(/「(.)」 도장/)?.[1];
     expect(glyph).toBe("쌍");
     expect(markText(<SsangpiMark lite={false} />)).toEqual([glyph]);
