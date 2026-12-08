@@ -62,8 +62,8 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
       "맞붙은 무리끼리 활로를 메우는 수상전과, 돌을 늘려 가는 모양, 패를 두고 버티는 법을 배워요.",
     items: [
       "lesson-middle",
-      "race",
       "lesson-ko-fight",
+      "race",
       "ko-threat",
       "ko-answer",
       "ko-connect",
@@ -95,17 +95,24 @@ export interface UnitSet {
   labels?: readonly string[];
 }
 
-/** 항목 id 하나를 화면 묶음으로. 읽는 단원은 그 단원 하나짜리 이름 목록, 따라 두기는 수순 이름 목록 */
-export function unitSetOf(item: string): UnitSet {
-  const lesson = BADUK_STUDY_LESSONS.find((l) => l.id === item);
-  if (lesson)
-    return {
-      id: `${lesson.id}-read`,
-      title: lesson.title,
-      summary: lesson.summary,
-      puzzleIds: [lesson.id],
-      labels: [`${lesson.title} 읽기`],
-    };
+/** 이어진 읽는 단원들을 「단원 읽기」 묶음 하나로(단원 이름 목록). 소개는 단원마다의 한 줄 소개를 잇는다 */
+function lessonSet(ids: readonly string[]): UnitSet {
+  const lessons = ids.map((id) => {
+    const lesson = BADUK_STUDY_LESSONS.find((l) => l.id === id);
+    if (!lesson) throw new Error(`읽는 단원이 없다: ${id}`);
+    return lesson;
+  });
+  return {
+    id: `read-${ids.join("+")}`,
+    title: "단원 읽기",
+    summary: lessons.map((l) => l.summary).join(" "),
+    puzzleIds: lessons.map((l) => l.id),
+    labels: lessons.map((l) => l.title),
+  };
+}
+
+/** 문제 묶음·따라 두기 묶음 id 하나를 화면 묶음으로. 따라 두기는 수순 이름 목록 */
+function unitSetOf(item: string): UnitSet {
   for (const lines of [BADUK_JOSEKI_SET, BADUK_FUSEKI_SET])
     if (lines.id === item)
       return {
@@ -125,9 +132,24 @@ export function unitSetOf(item: string): UnitSet {
   };
 }
 
-/** 단원의 묶음들 */
-export const unitSets = (unit: BadukStudyUnit): UnitSet[] =>
-  unit.items.map(unitSetOf);
+/** 단원의 묶음들. 이어진 읽는 단원은 「단원 읽기」 하나로 묶는다 */
+export function unitSets(unit: BadukStudyUnit): UnitSet[] {
+  const out: UnitSet[] = [];
+  let lessons: string[] = [];
+  const flush = () => {
+    if (lessons.length > 0) out.push(lessonSet(lessons));
+    lessons = [];
+  };
+  for (const item of unit.items) {
+    if (item.startsWith("lesson-")) lessons.push(item);
+    else {
+      flush();
+      out.push(unitSetOf(item));
+    }
+  }
+  flush();
+  return out;
+}
 
 /** 단원에 든 모든 문제·수순·읽는 단원 id */
 export const unitItemIds = (unit: BadukStudyUnit): string[] =>

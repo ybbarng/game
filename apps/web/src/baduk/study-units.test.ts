@@ -4,7 +4,12 @@ import { BADUK_FUSEKI_SET } from "./fuseki";
 import { BADUK_JOSEKI_SET } from "./joseki";
 import { BADUK_PUZZLE_SETS } from "./puzzles";
 import { BADUK_STUDY_LESSONS } from "./study-lessons";
-import { BADUK_STUDY_UNITS, unitItemIds, unitOf } from "./study-units";
+import {
+  BADUK_STUDY_UNITS,
+  unitItemIds,
+  unitOf,
+  unitSets,
+} from "./study-units";
 
 describe("바둑 수 배우기 단원 짜임", () => {
   it("배우는 차례는 기초 → 수읽기와 맥 → 포석 → 정석 → 중반 → 끝내기다", () => {
@@ -49,6 +54,17 @@ describe("바둑 수 배우기 단원 짜임", () => {
       order("middle", "ko-threat"),
     );
     expect(order("endgame", "lesson-endgame")).toBe(0);
+  });
+
+  it("단원 화면의 묶음 이름은 단원 안에서 겹치지 않는다(이어진 읽는 단원은 「단원 읽기」 하나로 묶인다)", () => {
+    for (const unit of BADUK_STUDY_UNITS) {
+      const titles = unitSets(unit).map((s) => s.title);
+      expect(new Set(titles).size).toBe(titles.length);
+    }
+    expect(
+      unitSets(BADUK_STUDY_UNITS[4] as (typeof BADUK_STUDY_UNITS)[number])[0]
+        ?.labels,
+    ).toEqual(["중반: 수상전과 행마", "패로 버티기"]);
   });
 
   it("문제·수순·읽는 단원 id로 그것이 든 단원을 찾는다", () => {

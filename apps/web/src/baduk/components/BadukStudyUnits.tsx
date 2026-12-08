@@ -109,6 +109,7 @@ export function BadukStudyUnits({
                 <button
                   type="button"
                   onClick={() => onOpenUnit(unit.id)}
+                  data-unit={unit.id}
                   data-unit-state={state}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
