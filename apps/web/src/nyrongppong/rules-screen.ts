@@ -1,3 +1,23 @@
+import type { NyrongppongRules } from "@game/nyrongppong-engine";
+
+/** 스톱 한도 칩 이름(옵션 화면과 방 규칙 요약이 함께 쓴다). 엔진은 자연뽕을 뺀 벌점(`handValue`)으로 견준다 */
+export function stopLimitLabel(limit: number): string {
+  return limit === 0 ? "스톱 없음" : `벌점 ${limit} 이하`;
+}
+
+/** 방 규칙 요약 꼬리표(온라인 방 `rulesSummary`) */
+export function nyrongppongRulesSummary(rules: NyrongppongRules): string {
+  const stop =
+    rules.stopLimit === 0
+      ? stopLimitLabel(0)
+      : `스톱 ${stopLimitLabel(rules.stopLimit)}`;
+  return `${rules.players}명 · ${rules.rounds}판 · ${stop} · 바가지 +${rules.bagaji}`;
+}
+
+/** 옵션 화면 「스톱」 칸 설명 */
+export const NYRONGPPONG_STOP_OPTION_NOTE =
+  "뽕을 한 번 이상 한 뒤 손에 남은 벌점이 이 값 이하이면, 더미에서 가져오기 전에 스톱할 수 있어요.";
+
 /** 나이롱뽕 규칙 한눈에 화면의 항목: [이름, 설명]. 엔진 규칙과 맞는지 시험이 본다(`rules-screen.test.ts`) */
 export const NYRONGPPONG_RULE_ITEMS: readonly (readonly [string, string])[] = [
   [

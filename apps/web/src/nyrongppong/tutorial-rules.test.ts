@@ -101,7 +101,7 @@ describe("나이롱뽕 스톱 퀴즈 해설", () => {
 
   it("상대 다섯 장이 내 합 이하일 때는 천 번에 한 번도 안 된다(모든 경우를 센다)", () => {
     expect(quiz.explain).toContain(
-      "상대 다섯 장이 이렇게 될 일은 천 번에 한 번도 안 돼요",
+      "상대 다섯 장이 나와 같거나 낮아질 일은 천 번에 한 번도 안 돼요",
     );
     const { low, total } = countLowHands(
       unseenCards(scene),

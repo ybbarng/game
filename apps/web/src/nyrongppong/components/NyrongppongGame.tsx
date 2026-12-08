@@ -44,6 +44,7 @@ import { endBoxRect, handStepFor, hwatuLayout } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
+import { hasBatchim } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import {
   NYRONGPPONG_DEAL_PATTERN,
@@ -409,7 +410,7 @@ export function NyrongppongGame({
     // 암호화방은 뽕한 적이 있으면 늘 묻는다(방장이 손패 합을 모른다). 스톱할 수 없으면 가져오기만.
     status = d.canStop
       ? `스톱할 수 있어요(합 ${handValue(view.hand)}). 스톱하거나 한 장 가져오세요.`
-      : `합 ${handValue(view.hand)}라 스톱할 수 없어요. 한 장 가져오세요.`;
+      : `합 ${handValue(view.hand)}${hasBatchim(String(handValue(view.hand))) ? "이라" : "라"} 스톱할 수 없어요. 한 장 가져오세요.`;
   else if (myDiscard)
     status = d.yak
       ? `약이 됐어요: ${YAK_NAMES[d.yak.kind]}! 내거나 한 장 버리세요.`

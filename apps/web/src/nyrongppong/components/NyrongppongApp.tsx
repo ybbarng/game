@@ -27,7 +27,11 @@ import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { nyrongppongRoom } from "../online";
 import { useNyrongppongTutorialProgress } from "../progress";
-import { NYRONGPPONG_RULE_ITEMS } from "../rules-screen";
+import {
+  NYRONGPPONG_RULE_ITEMS,
+  NYRONGPPONG_STOP_OPTION_NOTE,
+  stopLimitLabel,
+} from "../rules-screen";
 import { endNyrongppongSession } from "../session";
 import {
   NYRONGPPONG_LEVELS,
@@ -95,14 +99,11 @@ function NyrongppongOptions({ onBack }: { onBack: () => void }) {
               active={s.stopLimit === v}
               onClick={() => s.set({ stopLimit: v })}
             >
-              {v === 0 ? "스톱 없음" : `합 ${v} 이하`}
+              {stopLimitLabel(v)}
             </Chip>
           ))}
         </div>
-        <p className="text-xs opacity-60">
-          뽕을 한 번 이상 한 뒤 손에 남은 숫자 합이 이 값 이하이면, 더미에서
-          가져오기 전에 스톱할 수 있어요.
-        </p>
+        <p className="text-xs opacity-60">{NYRONGPPONG_STOP_OPTION_NOTE}</p>
       </Section>
       <Section title="뽕 바가지">
         <div className="flex flex-wrap gap-1.5">

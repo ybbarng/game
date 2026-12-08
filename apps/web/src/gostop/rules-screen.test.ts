@@ -121,9 +121,10 @@ describe("폭탄: 더미만 뒤집는 차례를 두 번 쓸 수 있고, 언제 �
   it.each([
     ["배우기 「흔들기·폭탄·총통」", () => lessonBody("흔들기·폭탄·총통")],
     ["규칙 화면 「흔들기·폭탄·총통」", () => ruleItem("흔들기·폭탄·총통")],
-  ])("%s 글도 두 번 쓸 수 있고 언제 쓸지 고른다고 말한다", (_where, text) => {
-    expect(text()).toContain("더미만 뒤집는 차례를 두 번 쓸 수 있어요");
-    expect(text()).toContain("언제 쓸지는 내가 골라요");
+  ])("%s 글도 두 번 생기고 언제 쓸지만 고른다고 말한다", (_where, text) => {
+    expect(text()).toContain("더미만 뒤집는 차례가 두 번 생겨요");
+    expect(text()).toMatch(/그 두 번을 언제 쓸지는 (내가|그 사람이) 골라요\./);
     expect(text()).not.toContain("다음 두 차례");
+    expect(text()).not.toContain("쓸 수 있어요");
   });
 });
