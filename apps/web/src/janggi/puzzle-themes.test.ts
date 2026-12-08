@@ -22,6 +22,7 @@ import {
   explainDiscovered,
   explainPin,
   forkHolds,
+  hanReplies,
   parseMove,
   pinnedTarget,
   puzzleState,
@@ -153,18 +154,40 @@ describe("비켜 부르는 장군 문제", () => {
 const boardOf = (pieces: JanggiPuzzle["pieces"]) =>
   puzzleState({ id: "x", kind: "fork", pieces, solution: "" }).board;
 
+/** 한이 빅장으로 받을 수 없는 판인지(다른 받는 수 하나가 양수겸장을 무너뜨리는 시험의 앞 조건) */
+const noBikjangReply = (board: Board, move: string) =>
+  hanReplies(applyMove(board, parseMove(move))).every((r) => !r.bikjang);
+
 describe("양수겸장이 모든 받는 수에 성립하는지 가리는 조건", () => {
   it("한이 마의 멱을 막으며 노림을 받던 차를 비키면 성립하지 않는다", () => {
     // 2026-11-25까지의 양수겸장 1번: 마 77-56이 궁과 차를 노리지만, 한은 차 48-46으로 멱을 막는다.
+    // 옛 판은 궁 35-34 빅장으로도 빠져나가서, 초 사 84로 빅장을 막아 멱 막기 하나만 남긴다.
     const board = boardOf({
       "22": "hE",
       "35": "hK",
       "48": "hR",
       "77": "cN",
+      "84": "cA",
       "94": "cK",
       "96": "cR",
     });
+    expect(noBikjangReply(board, "77-56")).toBe(true);
     expect(forkHolds(board, parseMove("77-56"))).toBe(false);
+  });
+
+  it("한이 사 하나로 마의 멱을 막아 노림받던 궁과 포를 함께 지키면 성립하지 않는다", () => {
+    // 옛 양수겸장 4번: 마 55-34가 궁(15)과 포(13)를 노리지만, 둘 다 24를 지나 가는 길이라 사 14-24 하나로 막힌다.
+    const board = boardOf({
+      "13": "hC",
+      "14": "hA",
+      "15": "hK",
+      "55": "cN",
+      "77": "cE",
+      "94": "cK",
+      "97": "cR",
+    });
+    expect(noBikjangReply(board, "55-34")).toBe(true);
+    expect(forkHolds(board, parseMove("55-34"))).toBe(false);
   });
 
   it("한이 받는 수로 빅장을 만들 수 있으면 성립하지 않는다", () => {
@@ -199,6 +222,27 @@ describe("양수겸장이 모든 받는 수에 성립하는지 가리는 조건"
   it("초 사가 하나 더 있어 잡은 뒤 초가 앞서면 성립한다", () => {
     const board = boardOf({ ...OLD_FORK_3, "04": "cA" });
     expect(forkHolds(board, parseMove("38-26"))).toBe(true);
+  });
+});
+
+describe("양수겸장 묶음", () => {
+  /** 기물 자리와 정답을 한 줄로. `mirror`면 좌우를 뒤집는다(장기판은 좌우 대칭) */
+  const shape = (p: JanggiPuzzle, mirror: boolean) => {
+    const at = (pt: string) => (mirror ? `${pt[0]}${10 - Number(pt[1])}` : pt);
+    const pieces = Object.entries(p.pieces)
+      .map(([pt, c]) => `${at(pt)}${c}`)
+      .sort()
+      .join(" ");
+    const [from = "", to = ""] = p.solution.split("-");
+    return `${pieces} | ${at(from)}-${at(to)}`;
+  };
+
+  it("좌우를 뒤집어 같은 판을 하나로 세도 문제 수가 줄지 않는다", () => {
+    const forks = rows("fork").map(([, p]) => p);
+    const shapes = new Set(
+      forks.map((p) => [shape(p, false), shape(p, true)].sort()[0]),
+    );
+    expect(shapes.size).toBe(forks.length);
   });
 });
 
