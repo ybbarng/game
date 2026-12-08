@@ -1845,7 +1845,17 @@ test(
     await expect(picker).toHaveCount(0);
     await page.keyboard.press("F3");
     await expect(random).toHaveAttribute("aria-checked", "true");
+    // 키보드: Tab으로 스위치에 가서 Space로 누르면 초점이 스위치에 남아 다시 누를 수 있다(마우스로 누를 때만 카드로)
+    await page.keyboard.press("Tab");
+    await expect(random).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(random).toHaveAttribute("aria-checked", "false");
+    await expect(random).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(random).toHaveAttribute("aria-checked", "true");
+    await expect(random).toBeFocused();
     await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
 
     // 메뉴 「연습 끝내기」: 맞추던 판으로, 기록은 없다
     await menu.click();

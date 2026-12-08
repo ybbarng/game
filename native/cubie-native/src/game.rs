@@ -11,9 +11,9 @@ use std::collections::VecDeque;
 
 use cube_core::keys::{two_hand_keymap, Command, KeyInput, KeyInterpreter, KeyResult, Keymap};
 use cube_core::notation::format_move;
-use cube_core::picture::scramble_picture_333;
 use cube_core::scramble::{scramble, ScrambleEvent};
 use cube_core::session::{SessionCue, SolvePhase, SolveRecord, SolveSession};
+use cube_core::picture::scramble_picture_333;
 use cube_core::state::{apply_move, is_solved_with, State};
 use cube_core::{parse_moves, solved_cube, CubeMove};
 
@@ -636,8 +636,7 @@ mod tests {
         assert!(!g.is_solved());
         // 그림 섞기 전체를 거꾸로 두면 센터까지 맞아 마지막 수에서 끝난다
         g.scramble(42);
-        let inverse =
-            cube_core::notation::invert_moves(&parse_moves(3, &scramble_picture_333(42)).unwrap());
+        let inverse = cube_core::notation::invert_moves(&parse_moves(3, &scramble_picture_333(42)).unwrap());
         let last = inverse.len() - 1;
         for (i, m) in inverse.into_iter().enumerate() {
             assert_eq!(g.play(m), i == last);

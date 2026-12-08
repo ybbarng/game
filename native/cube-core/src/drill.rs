@@ -145,7 +145,9 @@ fn orientations() -> Vec<String> {
 }
 
 /// 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84, 사이트 `setupTurnBack`). 시작 모양 = 쥐기 →
-/// 채우기 → 이 돌리기 → 상황 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다
+/// 채우기 → 이 돌리기 → 상황 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다. 드러난
+/// 큐브 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 상황(루·코너 먼저 11)은 블럭
+/// 기준으로 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를 떠난다)
 pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
     let rots: Vec<CubeMove> = setup.iter().copied().filter(|m| m.is_rotation(n)).collect();
     if rots.is_empty() {
@@ -825,11 +827,13 @@ mod tests {
         );
     }
 
-    // 시작 모양은 쥔 방향 그대로 놓인다: 상황 만들기 수에 큐브 돌리기가 있어도(마주 봄 「… U' y' …」) 가운데 칸이 쥐기
-    // 방향이다. 가운데 줄·넓게 돌리기가 든 상황(루 LSE 등)은 그 수가 가운데 칸을 옮기니 뺀다. 모든 단계·상황 × 씨앗 넷
+    // 시작 모양은 쥔 방향 그대로 놓인다: 상황 만들기 수에 큐브 돌리기(x·y·z)가 있어도(마주 봄 「… U' y' …」) 가운데 칸이
+    // 쥐기 방향이다. 다른 것은 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 정한 11상황뿐이다(루 블록·코너
+    // 먼저 코너 블럭 기준으로 둔다, docs/47 16-84, 사이트 `drill.test.ts`). 모든 단계·상황 × 씨앗 넷
     #[test]
     fn drill_start_keeps_the_held_centers() {
         let mut checked = 0;
+        let mut off = std::collections::BTreeSet::new();
         for stage in PRACTICE_STAGES.iter().filter(|s| s.n % 2 == 1) {
             let n = stage.n;
             let held = face_colors(n, &apply_moves(n, &solved_cube(n), &parse(n, stage.hold)));
@@ -840,26 +844,34 @@ mod tests {
                 .flat_map(|p| p.stickers.iter().copied())
                 .collect();
             for c in stage.cases {
-                let mid = n.div_ceil(2);
-                let moves_centers =
-                    |m: &CubeMove| !m.is_rotation(n) && m.from <= mid && m.to >= mid;
-                if case_setup(stage, c).iter().any(moves_centers) {
-                    continue;
-                }
                 for seed in 0..4u32 {
                     let st = drill_start(stage, c, &mut Rng::new(seed), seed % 2 == 0);
                     let have = face_colors(n, &st);
-                    assert!(
-                        centers.iter().all(|&s| have[s] == held[s]),
-                        "{} {} 씨앗 {seed}",
-                        stage.id,
-                        c.id
-                    );
+                    if !centers.iter().all(|&s| have[s] == held[s]) {
+                        off.insert(format!("{}/{}", stage.id, c.id));
+                    }
                     checked += 1;
                 }
             }
         }
         assert!(checked > 1000, "{checked}");
+        let want: std::collections::BTreeSet<String> = [
+            "roux-sb/roux-sb-demo",
+            "roux-sb/roux-sb-try",
+            "roux-cmll/roux-cmll-demo",
+            "roux-lse-eo/roux-lse-eo-demo",
+            "roux-lse-ep/roux-lse-ep-try",
+            "cf-edges/cf-edges-front",
+            "cf-edges/cf-edges-back",
+            "cf-edges/cf-edges-top",
+            "cf-edges/cf-edges-front-left",
+            "cf-edges/cf-edges-top-2",
+            "cf-edges/cf-edges-centers",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
+        assert_eq!(off, want);
     }
 
     // 채우기 공식은 쥔 방향 맞춘 큐브에서 단계가 보는 곳과 통과 모양을 그대로 둔다

@@ -80,6 +80,10 @@ interface Run {
   stage: AnyStage;
   pick: string;
   seed: number;
+  /** 공식 목록에서 몇째 공식인가 */
+  alg: number;
+  /** 마지막 층 자리 목표(남은 윗면 돌리기를 봐주지 않음)인가 */
+  strict: boolean;
   tokens: string[];
   /** 처음 통과한 낱말 차례 */
   passed: number;
@@ -134,6 +138,8 @@ function runs(): Run[] {
             stage,
             pick: c.id,
             seed,
+            alg: i,
+            strict,
             tokens,
             passed: passIndex(d, tokens),
             ok: [...ok].sort((a, b) => a - b),
@@ -163,24 +169,15 @@ describe("상황 반복 연습 통과 판정", () => {
   });
 
   it("마지막 층 자리 목표: 끝 윗면 돌리기 하나를 빼고 치면 통과하지 않는다(강 판정은 그 모양을 맞음으로 본다)", () => {
-    const cut = ALL.filter(
-      (r) =>
-        r.endsWithFreeTurn &&
-        PLACE_GOALS.includes(
-          r.stage.goal(
-            r.stage.cases.find((c) => c.id === r.pick) as AnyStage["cases"][0],
-          ),
-        ),
-    );
+    const cut = ALL.filter((r) => r.endsWithFreeTurn && r.strict);
     const bad = cut.flatMap((r) => {
-      const i = Number(r.where.split("/").at(-1));
       const d = DrillSession.open(
         r.stage.id,
         r.pick,
         r.seed,
         true,
       ) as DrillSession;
-      d.setFollow(i);
+      d.setFollow(r.alg);
       const at = passIndex(d, r.tokens.slice(0, -1));
       return at === -1 ? [] : [`${r.where}: ${r.tokens.join(" ")} → ${at}`];
     });

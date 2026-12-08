@@ -3,7 +3,6 @@ import {
   type CubeMove,
   cubeTopology,
   faceColors,
-  isRotation,
   maskAtSlots,
   parseMoves,
   type StickerMask,
@@ -16,7 +15,6 @@ import { describe, expect, it } from "vitest";
 import { caseStart as algCaseStart } from "../algs/check";
 import { goalMet, maskFor } from "../learn/judge";
 import {
-  caseSetup,
   DrillSession,
   drillStart,
   drillStartWith,
@@ -116,8 +114,8 @@ const turn = (n: number, s: PuzzleState, alg: string) =>
   alg ? applyMoves(n, s, parseMoves(n, alg)) : s;
 
 describe("상황 시작 모양(docs/47 16-84)", () => {
-  it("가운데 칸이 쥐기 방향이다: 상황 만들기 수에 큐브 돌리기가 있어도 쥔 방향 그대로 놓는다(가운데 칸을 옮기는 가운데 줄·넓게 돌리기가 든 상황은 뺀다)", () => {
-    const bad: string[] = [];
+  it("가운데 칸이 쥐기 방향이다: 상황 만들기 수에 큐브 돌리기(x·y·z)가 있어도 쥔 방향 그대로 놓는다. 다른 것은 가운데 줄·넓게 돌리기가 가운데 칸을 옮기는 정한 11상황뿐이다", () => {
+    const bad = new Set<string>();
     let checked = 0;
     for (const stage of CUBIE_STAGES.filter((s) => stageSize(s) % 2 === 1)) {
       const n = stageSize(stage);
@@ -125,14 +123,7 @@ describe("상황 시작 모양(docs/47 16-84)", () => {
       const centers = cubeTopology(n)
         .pieces.filter((p) => p.stickers.length === 1)
         .flatMap((p) => p.stickers);
-      const mid = (n + 1) / 2;
       for (const c of stage.cases) {
-        if (
-          caseSetup(stage, c).some(
-            (m) => !isRotation(n, m) && m.from <= mid && m.to >= mid,
-          )
-        )
-          continue;
         for (const [seed, random] of [
           [1, false],
           [2, true],
@@ -142,12 +133,27 @@ describe("상황 시작 모양(docs/47 16-84)", () => {
           const have = faceColors(n, s);
           checked += 1;
           if (!centers.every((i) => have[i] === held[i]))
-            bad.push(`${stage.id}/${c.id}/${seed}`);
+            bad.add(`${stage.id}/${c.id}`);
         }
       }
     }
     expect(checked).toBeGreaterThan(900);
-    expect(bad).toEqual([]);
+    // 상쇄는 큐브 돌리기만 한다. 아래는 상황 만들기에 든 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭·코너 블럭과
+    // 따로 옮기는 상황이다. 가운데 칸에 맞춰 큐브를 돌리면 루 블록이 아래 왼쪽·오른쪽을, 코너 먼저의 맞춘 코너 블럭이
+    // 제자리를 떠나므로 블럭 기준(쥔 방향)으로 둔다(docs/47 16-84)
+    expect([...bad]).toEqual([
+      "roux-sb/roux-sb-demo",
+      "roux-sb/roux-sb-try",
+      "roux-cmll/roux-cmll-demo",
+      "roux-lse-eo/roux-lse-eo-demo",
+      "roux-lse-ep/roux-lse-ep-try",
+      "cf-edges/cf-edges-front",
+      "cf-edges/cf-edges-back",
+      "cf-edges/cf-edges-top",
+      "cf-edges/cf-edges-front-left",
+      "cf-edges/cf-edges-top-2",
+      "cf-edges/cf-edges-centers",
+    ]);
   });
 
   it("처음 맞추기 「맞은 둘이 마주 봄」: 시작 모양에서 맞은 엣지 블럭 둘이 옆 센터 블럭과 맞아 있다(공식 안 y′만큼 돌아가 있지 않다)", () => {

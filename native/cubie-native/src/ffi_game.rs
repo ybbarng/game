@@ -1168,10 +1168,7 @@ mod tests {
             cubie_game_set_picture(g, true);
             assert!(cubie_game_picture(g));
             let mut ups = [0i8; 54 * 3];
-            assert_eq!(
-                cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3),
-                162
-            );
+            assert_eq!(cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3), 162);
             assert_eq!(&ups[12..15], &[0, 0, -1]);
             let u = cube_core::parse_moves(3, "U").unwrap()[0];
             (*g).game.key_move_for_test(u);

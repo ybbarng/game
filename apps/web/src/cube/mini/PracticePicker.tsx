@@ -230,11 +230,13 @@ export function PracticePicker({
         <footer className="flex shrink-0 border-white/10 border-t px-1 py-1 @min-[15rem]:px-2">
           <ToggleSwitch
             on={randomPlace}
-            onChange={(on) => {
+            onChange={(on, byPointer) => {
               onRandomPlace(on);
-              // 스위치는 마우스로 누르면 초점을 놓는다. 카드에 키 입력을 돌려줘 Esc·화살표·Enter가 이 창에 닿게(스위치가
-              // 초점을 놓는 일은 스위치에 초점이 있을 때만 일해, 먼저 카드로 옮겨 두면 그대로 남는다)
-              cardAt(gridRef.current, focus)?.focus({ preventScroll: true });
+              // 마우스로 누르면 스위치가 초점을 놓아 Esc·화살표·Enter가 이 창에 닿지 않는다. 그때만 카드에 키 입력을
+              // 돌려준다(스위치가 초점을 놓는 일은 스위치에 초점이 있을 때만 일해, 먼저 카드로 옮겨 두면 그대로 남는다).
+              // 키보드(Tab → Space)로 누르면 초점은 스위치에 남아 다시 누를 수 있다
+              if (byPointer)
+                cardAt(gridRef.current, focus)?.focus({ preventScroll: true });
             }}
             data-mini-picker-random
             className="self-start px-1 py-0.5 text-[10px] @min-[15rem]:text-xs"

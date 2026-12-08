@@ -107,20 +107,21 @@ final class SheetWindows: NSObject, NSWindowDelegate {
 
   /// 창을 닫고 `then`(큐브에 키 입력 주기 등)을 한다. 마지막 보통 창을 닫으면 메뉴 막대 아이콘만(`.accessory`)으로 바꾸는
   /// 일이 다음 차례로 미뤄지는데, 그 전환이 앱 활성을 잃게 해 먼저 준 키 입력이 사라졌다(고르기 창에서 상황을 고른 뒤
-  /// 큐브를 다시 눌러야 했다, docs/47 16-84). 그래서 전환이 끝난 뒤에 한다(전환이 없으면 닫기 바로 다음 차례)
+  /// 큐브를 다시 눌러야 했다, docs/47 16-84). 그래서 한 경로만 탄다: 닫기가 전환을 예약했으면(`switchPending`) 전환
+  /// 블록이 끝에 `then`을 하고, 예약하지 않았으면(다른 보통 창이 남음) 닫기 바로 다음 차례에 한다. main 큐에 들어간
+  /// 차례에 기대지 않는다
   func close(_ kind: Kind, then: @escaping () -> Void) {
-    afterClose.append(then)
     close(kind)
-    DispatchQueue.main.async { [weak self] in self?.runAfterClose() }
+    if switchPending {
+      afterClose.append(then)
+    } else {
+      DispatchQueue.main.async { then() }
+    }
   }
 
   private var afterClose: [() -> Void] = []
-
-  private func runAfterClose() {
-    let todo = afterClose
-    afterClose = []
-    for f in todo { f() }
-  }
+  /// 메뉴 막대 아이콘만으로 바꾸는 블록을 예약했고 아직 돌지 않았다
+  private var switchPending = false
 
   /// 설정 창의 「모든 설정…」: 사이트 설정 화면을 보통 창으로 연다. 앱 저장소의 큐브 글을 문서 시작 때 넣는다
   func openSiteSettings() {
@@ -232,15 +233,21 @@ final class SheetWindows: NSObject, NSWindowDelegate {
       if Config.debug { print("[cubie] presence regular"); fflush(stdout) }
     case .menuBarOnly:
       // 창을 닫는 중(`windowWillClose`)에 부르므로 닫기가 끝난 뒤 바꾼다. 그 사이 다시 열었으면 그대로 둔다
+      switchPending = true
       DispatchQueue.main.async { [weak self] in
-        guard let self, self.openCount == 0, self.presence != .menuBarOnly else { return }
-        self.presence = .menuBarOnly
-        // 앱 메뉴를 걸어 둔 채면 큐브 창에서 ⌘Q가 앱을 끈다(예전처럼 큐브에 간다)
-        NSApp.mainMenu = nil
-        NSApp.setActivationPolicy(.accessory)
-        if Config.debug { print("[cubie] presence accessory"); fflush(stdout) }
-        // 닫은 뒤 할 일(큐브에 키 입력 주기)은 전환 뒤에
-        self.runAfterClose()
+        guard let self else { return }
+        self.switchPending = false
+        if self.openCount == 0, self.presence != .menuBarOnly {
+          self.presence = .menuBarOnly
+          // 앱 메뉴를 걸어 둔 채면 큐브 창에서 ⌘Q가 앱을 끈다(예전처럼 큐브에 간다)
+          NSApp.mainMenu = nil
+          NSApp.setActivationPolicy(.accessory)
+          if Config.debug { print("[cubie] presence accessory"); fflush(stdout) }
+        }
+        // 닫은 뒤 할 일(큐브에 키 입력 주기)은 전환 뒤에(다시 열어 전환하지 않았어도 한다)
+        let todo = self.afterClose
+        self.afterClose = []
+        for f in todo { f() }
       }
     }
   }
