@@ -183,9 +183,26 @@ export function lifeProblem(
   return { target: targetOf(puzzle), area: puzzle.area.map(at) };
 }
 
+type Race = Extract<BadukPuzzle, { kind: "race" }>;
+
+/** 수상전의 읽는 범위: 백 무리(잡을 쪽)와 흑 무리(잡힐 수 있는 쪽) */
+export function raceProblems(puzzle: Race): {
+  white: LifeProblem;
+  black: LifeProblem;
+} {
+  const area = puzzle.area.map(at);
+  return {
+    white: { target: targetOf(puzzle), area },
+    black: { target: at(puzzle.mine), area },
+  };
+}
+
+/** 수상전을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금(사활과 같다) */
+export const raceDepth = (puzzle: Race) => 2 * puzzle.area.length + 2;
+
 /**
  * 내 수를 판정한다.
- * - 사활: 첫 수가 정답이면 푼 것이다
+ * - 사활·수상전: 첫 수가 정답이면 푼 것이다
  * - 잡기: 노리는 돌을 따내면 푼 것이다. 첫 수는 정답 자리만, 그다음은 남은 수 안에 따내는 수면 맞다.
  *   긴 축·축머리는 그다음 수도 축(단수만 쳐서 잡는 길)으로 남은 수 안에 따내야 맞다
  * - 팻감 쓰기: 첫 수는 팻감, 백이 받은 뒤 둘째 수로 되따내면 푼 것이다
@@ -197,7 +214,7 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
-  if (puzzle.kind === "life")
+  if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
   if (puzzle.kind === "endgame") {
     if (step === 0) {

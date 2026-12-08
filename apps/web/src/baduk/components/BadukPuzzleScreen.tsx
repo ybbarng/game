@@ -75,6 +75,10 @@ const CAPTURE_TEXT: Record<
     prompt: "□ 축머리를 피해 축으로 △ 백 돌을 잡으세요.",
     hint: "단수와 뻗기를 번갈아 둔다고 생각하며 두 쪽 길을 따라가 봐요. 길 위나 바로 옆에 □ 돌이 나오는 쪽은 안 돼요.",
   },
+  "throw-in": {
+    prompt: "한 점을 내주고 △ 백 돌을 잡으세요.",
+    hint: "바로 단수를 치면 백이 이어 나가요. 백이 이어 나갈 자리에 먼저 한 점을 넣어 봐요.",
+  },
 };
 
 /** 패로 버티기 글. `follow`는 백이 받은 뒤 */
@@ -134,6 +138,20 @@ const ENDGAME_TEXT = {
     hint: "역끝내기 크기에 남은 작은 후수 크기를 더해, 큰 후수 크기와 견줘 봐요. 큰 쪽부터 둬요.",
     wrong: "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
   },
+  four: {
+    prompt: "끝내기가 네 곳(A·B·C·D) 남았어요. 먼저 둘 곳에 두세요.",
+    follow: "백이 뒀어요. 이어서 가장 좋은 곳에 두세요.",
+    hint: "곳마다 크기와, 두면 상대 돌이 단수가 되는지 봐요. 양선수, 흑의 선수, 큰 후수 차례로 둬요.",
+    wrong: "그곳부터 두면 다른 순서보다 점수 차가 작아요.",
+  },
+} as const;
+
+/** 수상전 글 */
+const RACE_TEXT = {
+  prompt: "수상전이에요. △ 백 무리를 먼저 따내세요.",
+  solved: "수상전에서 이겼어요!",
+  wrong: "그 수로는 백이 먼저 흑 무리를 따내요.",
+  hint: "두 무리가 함께 쓰는 공배를 메우면 흑 활로도 줄어요. 백 무리에만 붙은 활로를 찾아요.",
 } as const;
 
 /** 바둑 문제 하나. 흑이 둔다 */
@@ -226,6 +244,8 @@ function BadukPuzzleRun({
   const endgame = puzzle.kind === "endgame" ? ENDGAME_TEXT[puzzle.mode] : null;
   const live = puzzle.kind === "life" && puzzle.goal === "live";
   const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
+  const widen = puzzle.kind === "life" && puzzle.widen === true;
+  const race = puzzle.kind === "race" ? RACE_TEXT : null;
   const turnText = ko ?? endgame;
   const goal = turnText
     ? run.step === 0
@@ -235,9 +255,11 @@ function BadukPuzzleRun({
       ? run.step === 0
         ? capture.prompt
         : (capture.follow ?? "계속 몰아 따내세요.")
-      : live
-        ? "△ 흑 무리를 살리세요."
-        : "△ 백 무리를 잡으세요.";
+      : race
+        ? race.prompt
+        : live
+          ? "△ 흑 무리를 살리세요."
+          : "△ 백 무리를 잡으세요.";
   const marks: Record<number, string> = {};
   if (puzzle.kind === "endgame") {
     // 끝내기 두 곳에서 흑이 둘 자리를 A·B로(처음 판에서 엔진이 고른다). 두어진 곳은 지운다
@@ -309,9 +331,11 @@ function BadukPuzzleRun({
             ? ko.solved
             : capture
               ? "따냈어요!"
-              : live
-                ? "살았어요!"
-                : "잡았어요!"
+              : race
+                ? race.solved
+                : live
+                  ? "살았어요!"
+                  : "잡았어요!"
       }
       wrongText={
         endgame
@@ -320,9 +344,11 @@ function BadukPuzzleRun({
             ? ko.wrong
             : capture
               ? "그 수로는 못 따내요."
-              : live
-                ? "그 수로는 살 수 없어요."
-                : "그 수로는 백이 살아요."
+              : race
+                ? race.wrong
+                : live
+                  ? "그 수로는 살 수 없어요."
+                  : "그 수로는 백이 살아요."
       }
       wrongHint={
         endgame
@@ -331,11 +357,15 @@ function BadukPuzzleRun({
             ? ko.hint
             : capture
               ? capture.hint
-              : shape
-                ? `${LIFE_SHAPE_NAMES[shape]}의 급소를 먼저 차지해요.`
-                : live
-                  ? "눈 자리를 둘로 나누는 곳을 찾아요."
-                  : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
+              : race
+                ? race.hint
+                : shape
+                  ? `${LIFE_SHAPE_NAMES[shape]}의 급소를 먼저 차지해요.`
+                  : widen
+                    ? "눈 자리가 좁아요. 판 맨 끝 줄에서 백이 들어올 길목을 먼저 막아요."
+                    : live
+                      ? "눈 자리를 둘로 나누는 곳을 찾아요."
+                      : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
       }
       shown={shown !== null}
       explain={run.explain}
