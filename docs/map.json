@@ -472,6 +472,10 @@
         {
           "label": "인계",
           "path": "docs/00-handoff.md"
+        },
+        {
+          "label": "마이티 커리큘럼",
+          "path": "docs/60-curriculum-mighty.md"
         }
       ]
     },
@@ -483,7 +487,13 @@
       "size": 3,
       "summary": "윈도우 하트 규칙, 멘탈 포커 온라인, 배우기",
       "since": "2026-10-28",
-      "found": "2026-10-22"
+      "found": "2026-10-22",
+      "links": [
+        {
+          "label": "하트 커리큘럼",
+          "path": "docs/60-curriculum-hearts.md"
+        }
+      ]
     },
     {
       "id": "hwatu-games",
@@ -625,6 +635,10 @@
         {
           "label": "게임 센터 기획",
           "path": "docs/18-game-center-plan.md"
+        },
+        {
+          "label": "원카드 커리큘럼",
+          "path": "docs/60-curriculum-onecard.md"
         }
       ],
       "signs": [
