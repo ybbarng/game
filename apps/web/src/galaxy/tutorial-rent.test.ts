@@ -329,6 +329,19 @@ describe("이용료 퀴즈", () => {
     }
   });
 
+  it("「계절 바꾸기」 문제는 지금 계절의 다음 계절이 가는 별 변의 계절이고, 질문도 그 계절로 부른다", () => {
+    // 공문 글은 「다음 계절의 첫 별」이고 엔진은 판에서 다음 변의 첫 별로 보낸다. 둘이 같은 장면만 쓴다
+    const names = ["가을", "겨울", "봄", "여름"];
+    const cards = RENT_PROBLEMS.filter((p) => p.card);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const p of cards) {
+      const side = sideOfSquare(p.square);
+      const next = (handSeason(p.scene.round ?? 1) + 1) % 4;
+      expect([p.id, next]).toEqual([p.id, side]);
+      expect(p.quiz.question).toContain(`${names[side]}의 첫 별`);
+    }
+  });
+
   it("달이 있다고 적은 문제는 장면의 달이 그 별자리에 있다", () => {
     for (const p of RENT_PROBLEMS) {
       const said = /달이 (\S+자리) 별 위에/.exec(p.quiz.question)?.[1];

@@ -523,13 +523,14 @@ const RENT_SPECS: RentSpec[] = [
     lesson: "real",
     scene: {
       sky: true,
-      round: 20,
+      // 가을: 공문의 「다음 계절」(겨울)과 판의 다음 변 첫 별(베텔게우스)이 같다. 달은 칸 24 혜성
+      round: 5,
       positions: [4, 0],
       stars: [level("Betelgeuse", 3), level("Rigel", 3), level("Bellatrix", 2)],
     },
     star: "Betelgeuse",
     card: true,
-    question: `지금은 ${copula(seasonWord(20))}. 공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
+    question: `지금은 ${copula(seasonWord(5))}. 공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
     wrong: (w) => [
       w.afterMoon,
       Math.floor(w.afterMoon / 20) * 10,
