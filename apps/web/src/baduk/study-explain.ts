@@ -225,7 +225,16 @@ function captureConcept(
   };
   if (puzzle.theme === "double-atari")
     return [...lines[puzzle.theme], doubleAtariTaken(before, move)];
+  if (puzzle.theme === "connect-die")
+    return [...lines[puzzle.theme], connectDieTaken(before, move)];
   return [...lines[puzzle.theme], capturedLine(size, movesPlayed)];
+}
+
+/** 촉촉수 마지막 수(`move`)로 따낸 돌 */
+function connectDieTaken(before: Board, move: number): string {
+  const taken = tryPlace(before, move, 1);
+  const stones = taken.ok ? taken.captured : [];
+  return `${named(move)}에 두어 ${obj(whiteStones(stones))} 따냈어요.`;
 }
 
 /** 「E4 백 돌」·「F7·F6 백 두 점」(자리 차례) */
@@ -257,7 +266,7 @@ function doubleAtariLines(puzzle: Capture, first: boolean): string[] {
       whiteStones(groupOf(board, t).stones),
     );
     out.push(
-      `${orText([a ?? "", b ?? ""])} 한쪽만 노리면 두 수 안에 따낼 수 없어요.`,
+      `${orText([a ?? "", b ?? ""])} 한쪽만 노리면 흑이 두 수를 두어도 따낼 수 없어요.`,
     );
   }
   return out;
@@ -267,7 +276,7 @@ function doubleAtariLines(puzzle: Capture, first: boolean): string[] {
 function doubleAtariTaken(before: Board, move: number): string {
   const taken = tryPlace(before, move, 1);
   const stones = taken.ok ? taken.captured : [];
-  return `백은 한 번에 한쪽만 살릴 수 있어, ${named(move)}에 두어 ${obj(whiteStones(stones))} 따냈어요.`;
+  return `백은 한쪽만 살릴 수 있어요. 흑이 ${named(move)}에 두어 남은 쪽 ${obj(whiteStones(stones))} 따냈어요.`;
 }
 
 /**
@@ -469,14 +478,8 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
         ...doubleAtariLines(puzzle, false),
         doubleAtariTaken(before, move),
       ];
-    case "connect-die": {
-      const taken = tryPlace(before, move, 1);
-      const stones = taken.ok ? taken.captured : finalGroup.stones;
-      return [
-        ...connectDieLines(puzzle, false),
-        `${named(move)}에 두어 ${obj(whiteStones(stones))} 따냈어요.`,
-      ];
-    }
+    case "connect-die":
+      return [...connectDieLines(puzzle, false), connectDieTaken(before, move)];
   }
 }
 
@@ -887,7 +890,7 @@ function explainFalseEye(puzzle: Life, first: boolean): string[] {
     out.push(
       "눈 모양 빈 자리는 둘레 백 돌이 한 무리로 이어져 있어야 진짜 눈이에요.",
     );
-  const fakeLine = `${move}에 두면 ${topic(listNames(fake))} 사방이 백 돌로 막혔지만 둘레 백 돌이 끊겨 있어 옥집이에요.`;
+  const fakeLine = `흑이 ${move}에 두면 ${topic(listNames(fake))} 사방이 백 돌로 막혔지만 둘레 백 돌이 끊긴 채 남아 옥집이 돼요.`;
   out.push(
     real.length === 1
       ? `${fakeLine} 진짜 눈은 ${listNames(real)} 하나뿐이라, 백은 두 눈을 만들 수 없어 잡혀요.`
@@ -1004,7 +1007,7 @@ function explainRace(puzzle: Race, first: boolean): string[] {
  * 둘 다 아니면 null. race-apply.test.ts가 판마다 이 사실을 본다
  */
 export type BlockStory =
-  | { kind: "grow"; fill: number; libs: number[] }
+  | { kind: "grow"; fill: number; left: number; libs: number[] }
   | { kind: "share"; turned: number[] };
 
 export function blockStory(puzzle: Race): BlockStory | null {
@@ -1023,7 +1026,7 @@ export function blockStory(puzzle: Race): BlockStory | null {
     const ext = tryPlace(filled.board, right, 2);
     if (!ext.ok) continue;
     const libs = groupOf(ext.board, target).liberties.sort((a, b) => a - b);
-    if (libs.length > before) return { kind: "grow", fill, libs };
+    if (libs.length > before) return { kind: "grow", fill, left: before, libs };
   }
   const theirs = tryPlace(board, right, 2);
   if (!theirs.ok) return null;
@@ -1066,7 +1069,7 @@ function explainRaceApplied(
     const head = `${topic(move)} 백 무리의 바깥 공배예요.`;
     out.push(
       story?.kind === "grow"
-        ? `${head} ${named(story.fill)}부터 메우면 백이 ${move}에 뻗어 공배가 ${listNames(story.libs)} ${ro(libsText(story.libs.length))} 늘어요.`
+        ? `${head} 흑이 ${named(story.fill)}부터 메우면 백 공배는 ${ro(libsText(story.left))} 줄지만, 백이 ${move}에 뻗어 ${listNames(story.libs)} ${ro(libsText(story.libs.length))} 다시 늘어요.`
         : story?.kind === "share"
           ? `${head} 백이 먼저 ${move}에 두면 흑 무리에만 붙어 있던 ${subj(listNames(story.turned))} 백 무리에도 붙어 공동 공배가 돼요.`
           : head,
