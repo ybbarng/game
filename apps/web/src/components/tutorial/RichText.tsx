@@ -7,8 +7,9 @@ import { SuitText } from "../SuitText";
 type Run = { text: string; bold: boolean; glue: number };
 
 /**
- * 글을 굵은 글씨 조각으로 나누고, 닫는 괄호·낫표와 뒤에 붙은 조사(「(손패)가」·「「원카드!」를」)는 같은 묶음 번호를 단다.
- * 묶음이 굵은 글씨 경계를 넘어도(`**「원카드!」**를`) 같은 번호다. 묶음 밖은 -1
+ * 글을 굵은 글씨 조각으로 나누고, 닫는 괄호·낫표와 뒤에 붙은 조사(「(손패)가」·「「원카드!」를」), 숫자·단위와 뒤 조사
+ * (「2.6%예요.」)는 같은 묶음 번호를 단다(`glueRanges`). 묶음이 굵은 글씨 경계를 넘어도(`**「원카드!」**를`,
+ * `**2.6%**예요`) 같은 번호다. 묶음 밖은 -1
  */
 export function richRuns(text: string): Run[] {
   const pieces = text

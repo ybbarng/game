@@ -3,7 +3,13 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { type GlueItem, glueGroups } from "@/components/KeepJosa";
-import { glueAt, glueParts, glueRanges } from "@/lib/bracket-josa";
+import {
+  GLUE_MAX_CHARS,
+  glueAt,
+  glueParts,
+  glueRanges,
+  mergeRanges,
+} from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { type KeyChord, type Keymap, loadKeymap } from "../input";
 import { useHandLayers } from "../keys/hand-layers";
@@ -134,18 +140,47 @@ export function MoveText({
 }
 
 /**
- * 본문을 글 조각·수 칩으로 나누고, 닫는 괄호·낫표와 뒤 조사(「(오른쪽 면)을」·「「위험한 회전」이」)는 같은 묶음 번호를 단다
- * (고정 규칙 3절, `lib/bracket-josa.ts`). 묶음은 글 전체로 찾아 칩이 끼어도(「(R)을」) 한 묶음이다. 글자는 그대로다.
+ * 칩 바로 뒤에 붙은 조사를 칩과 묶을 자리(「R을」·「U′를」). 칩(`inline-flex`)은 한 덩이라 `break-keep`도 칩과 뒤 한글
+ * 사이를 끊는다(Chrome으로 잼, 「[R] / 을」). 묶음은 낱말 첫머리부터 빈칸 앞까지, 보이는 글자 `GLUE_MAX_CHARS`까지
+ */
+export function chipJosaRanges(
+  text: string,
+  parts: readonly { kind: string; text: string }[],
+): [number, number][] {
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const p of parts) {
+    const after = at + p.text.length;
+    if (p.kind !== "text" && /[가-힣]/.test(text[after] ?? "")) {
+      let start = at;
+      while (start > 0 && !/\s/.test(text[start - 1] ?? "")) start--;
+      let end = after;
+      while (end < text.length && !/\s/.test(text[end] ?? "")) end++;
+      if (end - start <= GLUE_MAX_CHARS) out.push([start, end]);
+    }
+    at = after;
+  }
+  return out;
+}
+
+/**
+ * 본문을 글 조각·수 칩으로 나누고, 함께 줄을 바꿔야 할 자리는 같은 묶음 번호를 단다(고정 규칙 3절, `lib/bracket-josa.ts`):
+ * 닫는 괄호·낫표와 뒤 조사(「(오른쪽 면)을」·「「위험한 회전」이」), 숫자·단위와 뒤 조사(「2번은」), 칩과 뒤 조사(「R을」·「R2를」).
+ * 묶음은 글 전체로 찾아 칩이 끼어도(「(R)을」) 한 묶음이다. 글자는 그대로다.
  */
 export function moveTextItems(
   text: string,
   letters: boolean,
   keysOf: MoveKeysOf | null,
 ): GlueItem[] {
-  const ranges = glueRanges(text);
+  const parts = splitMoveText(text, { letters });
+  const ranges = mergeRanges([
+    ...glueRanges(text),
+    ...chipJosaRanges(text, parts),
+  ]);
   const items: GlueItem[] = [];
   let at = 0;
-  for (const p of splitMoveText(text, { letters })) {
+  for (const p of parts) {
     if (p.kind === "text")
       for (const g of glueParts(text, ranges, at, at + p.text.length))
         items.push({ glue: g.glue, node: g.text });

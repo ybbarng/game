@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bracketJosaRanges,
+  GLUE_MAX_CHARS,
   glueRanges,
   hasBracketJosa,
   hasGlue,
@@ -49,7 +50,7 @@ describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 �
   });
 });
 
-// `break-keep`도 「2.6% / 예요」처럼 %·° 같은 단위 기호 뒤에서는 줄을 바꾼다(Chrome으로 잼, 2026-12-09 윷 배우기)
+// `break-keep`도 「2.6% / 예요」처럼 %·° 같은 단위 기호 뒤에서는 줄을 바꾼다
 const unitGlued = (text: string) =>
   unitJosaRanges(text).map(([s, e]) => text.slice(s, e));
 const allGlued = (text: string) =>
@@ -78,6 +79,14 @@ describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음�
     expect(unitGlued("20:00.00 기록")).toEqual([]);
   });
 
+  it(`보이는 글자가 ${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다(묶으면 좁은 상자 밖으로 넘친다)`, () => {
+    expect(unitGlued("평균 2,000,000번이면 돼요")).toEqual(["2,000,000번이면"]);
+    expect(unitGlued("평균 20,000,000번이면 돼요")).toEqual([]);
+    expect(unitGlued("배치는 43,252,003,274,489,856,000가지, 많아요")).toEqual(
+      [],
+    );
+  });
+
   it("굵은 글씨 표시를 숫자와 조사 사이에 두어도 건너뛰어 본다", () => {
     expect(hasGlue("모 **2.6%**예요.")).toBe(true);
     expect(hasBracketJosa("모 **2.6%**예요.")).toBe(false);
@@ -93,8 +102,11 @@ describe("glueRanges: 괄호·낫표 묶음과 숫자·단위 묶음을 함께 �
     ]);
   });
 
-  it("같은 낱말에 둘 다 있으면 넓은 쪽 하나로 합친다", () => {
-    expect(allGlued("한 번 더(윷이나 모 2번)는 없어요")).toEqual(["2번)는"]);
+  it("같은 낱말에 둘 다 있으면 넓은 쪽 하나로 합친다(「)를」과 「1칸)를」 → 「1칸)를」)", () => {
+    expect(allGlued("모는 2.6%라 빽도(뒤로 1칸)를 더 자주 봐요")).toEqual([
+      "2.6%라",
+      "1칸)를",
+    ]);
   });
 });
 

@@ -662,8 +662,10 @@ test(
     await expect(page.getByText("개와 걸이 가장 많이 나와요")).toBeVisible();
     await page.screenshot({ path: info.outputPath("yut-odds-explain.png") });
     // 「모 2.6% / 예요.」처럼 단위 기호 뒤에서 조사만 다음 줄로 넘어가지 않는다(배우기 글은 낱말 경계에서만 바뀐다).
-    // 숫자·단위가 든 문단 셋(60%·50%, 1가지·4가지, 34.6%…2.6%)을 모두 본다
-    const oddsLines = page.locator("p").filter({ hasText: /\d/ });
+    // 확률 설명 제목 뒤 본문 문단 셋(60%·50%, 1가지·4가지, 34.6%…2.6%)을 모두 본다
+    const oddsLines = page
+      .getByRole("heading", { name: "개와 걸이 가장 많이 나와요" })
+      .locator("xpath=following-sibling::p");
     await expect(oddsLines).toHaveCount(3);
     for (const line of await oddsLines.all()) {
       const wrap = await linesBreakAtSpaces(line);

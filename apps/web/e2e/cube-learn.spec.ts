@@ -4,6 +4,7 @@ import {
   inputReady,
   keysFor,
   no3d,
+  PAGES,
   shot,
   useNotationKeys,
 } from "./cube";
@@ -229,6 +230,51 @@ test("배우기: 「두 손」 배치면 시연·힌트·따라 하기에 그 �
     "data-act-passed",
     "",
   );
+});
+
+test("배우기 본문: 수 칩 바로 뒤 조사는 칩과 같은 줄에 남는다(「U / 를」로 끊기지 않게)", async ({
+  page,
+}, info) => {
+  // 표기 읽기 강은 시연·따라 하기 본문에 「U를 돌리면」·「L을 쳐 보세요」처럼 칩 뒤 조사가 여럿 있다
+  await page.goto("/cube/learn/333-notation");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  let pairs = 0;
+  const split: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    // 본문 폭을 바꿔 가며 칩과 뒤 조사 첫 글자가 같은 줄인지 잰다(칩은 한 덩이라 그 사이가 줄바꿈 자리가 되기 쉽다)
+    const seen = await body.evaluate((el, step) => {
+      const out: string[] = [];
+      let n = 0;
+      const box = el as HTMLElement;
+      for (let w = 200; w <= 420; w += 4) {
+        box.style.maxWidth = `${w}px`;
+        for (const chip of box.querySelectorAll("[data-move-chip]")) {
+          const next = chip.nextSibling;
+          if (!next || next.nodeType !== Node.TEXT_NODE) continue;
+          if (!/^[가-힣]/.test(next.textContent ?? "")) continue;
+          n++;
+          const r = document.createRange();
+          r.setStart(next, 0);
+          r.setEnd(next, 1);
+          const ch = r.getBoundingClientRect();
+          const c = chip.getBoundingClientRect();
+          if (ch.top >= c.bottom || ch.bottom <= c.top)
+            out.push(
+              `${step + 1}쪽 ${w}px: ${chip.getAttribute("data-move-chip")} / ${next.textContent?.[0]}`,
+            );
+        }
+      }
+      box.style.maxWidth = "";
+      return { out, n };
+    }, at);
+    pairs += seen.n;
+    split.push(...seen.out);
+  }
+  expect(pairs, "칩 뒤 조사 자리를 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(split).toEqual([]);
+  await shot(page, "learn-chip-josa", info.project.name);
 });
 
 test("배우기: 크기별 해법 목록과 ZZ 엣지 방향 해 보기", async ({

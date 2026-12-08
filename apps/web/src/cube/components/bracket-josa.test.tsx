@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { glueGroups, KeepJosa } from "@/components/KeepJosa";
-import { glueParts, hasBracketJosa } from "@/lib/bracket-josa";
+import { glueParts, hasGlue } from "@/lib/bracket-josa";
 import { COURSES } from "../learn/courses";
 import { moveTextItems } from "./MoveChip";
 
@@ -89,17 +89,48 @@ describe("강 본문(MoveText): 공식 칩이 섞여도 괄호·낫표 뒤 조�
 
   it("낫표 뒤 조사도 묶는다", () => {
     const html = render("「바보토끼이빨」을 2R로 고쳐요.");
-    expect(kept(html)).toEqual(["「바보토끼이빨」을"]);
+    expect(kept(html)).toEqual(["「바보토끼이빨」을", "2R로"]);
+  });
+
+  // 칩(inline-flex)은 한 덩이라 `break-keep`도 칩과 뒤 한글 사이를 끊는다(Chrome으로 잼, 「[R] / 을」)
+  it("칩 바로 뒤 조사는 칩과 한 묶음이다(「R을」·「U′를」), 글자는 그대로다", () => {
+    const text = "R을 치고 U'를 쳐요.";
+    const html = render(text);
+    expect(plain(html)).toBe(text);
+    expect(kept(html)).toEqual(["R을", "U'를"]);
+    expect(html).toContain('data-move-chip="R"');
+  });
+
+  it("숫자가 든 칩 뒤 조사도 한 묶음이다(「R2를」)", () => {
+    const html = render("R2를 두 번 쳐요.");
+    expect(kept(html)).toEqual(["R2를"]);
+    expect(html).toContain('data-move-chip="R2"');
+  });
+
+  it("칩 뒤가 빈칸이면 묶지 않는다", () => {
+    expect(kept(render("R U R' U' 순서로 쳐요."))).toEqual([]);
+  });
+
+  it("숫자·단위 뒤 조사도 칩과 함께 묶는다", () => {
+    const html = render("R을 2번은 쳐요.");
+    expect(kept(html)).toEqual(["R을", "2번은"]);
+  });
+});
+
+describe("KeepJosa: 숫자·단위 뒤 조사도 묶는다", () => {
+  it("「34.6%예요.」·「6가지,」를 줄바꿈 없는 묶음으로 그린다", () => {
+    const text = "모양은 6가지, 확률은 34.6%예요.";
+    const html = renderToStaticMarkup(<KeepJosa text={text} />);
+    expect(plain(html)).toBe(text);
+    expect(kept(html)).toEqual(["6가지,", "34.6%예요."]);
   });
 });
 
 // 강 자료의 글 칸에 실제로 묶을 자리가 많다(없으면 이 시험이 아무것도 지키지 않는다)
 describe("큐브 강 자료", () => {
   const steps = COURSES.flatMap((c) => c.lessons.flatMap((l) => l.steps));
-  it("쪽 글 수백 곳에 괄호·낫표 뒤 조사가 있다", () => {
-    const n = steps
-      .flatMap((s) => s.body.split("\n"))
-      .filter(hasBracketJosa).length;
+  it("쪽 글 수백 곳에 괄호·낫표나 숫자·단위 뒤 조사가 있다", () => {
+    const n = steps.flatMap((s) => s.body.split("\n")).filter(hasGlue).length;
     expect(n).toBeGreaterThan(300);
   });
 });

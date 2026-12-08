@@ -54,6 +54,13 @@ export function bracketJosaRanges(
  */
 const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
 
+/**
+ * 묶는 낱말의 보이는 글자 수 상한. 묶음은 줄을 바꾸지 못해, 상자보다 길면 밖으로 넘친다. 360px 휴대폰의 글 상자(여백 빼고
+ * 약 300px)에 제목 글씨(20px)로도 들어가게 한글 12자(240px)까지만 묶고, 더 긴 낱말(「43,252,003,274,489,856,000가지,」)은
+ * 묶지 않아 `wrap-anywhere`가 끊게 둔다. 실행 중에 숫자를 이어 붙이는 글도 이 상한에 걸린다
+ */
+export const GLUE_MAX_CHARS = 12;
+
 /** 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. `skip`인 글자(굵은 글씨 표시 등)는 건너뛰고 본다 */
 export function unitJosaRanges(
   text: string,
@@ -65,23 +72,31 @@ export function unitJosaRanges(
     const end = start + m[0].length;
     let shown = "";
     for (let i = start; i < end; i++) if (!skip(i)) shown += text[i];
-    if (NUMBER_UNIT.test(shown)) out.push([start, end]);
+    if (shown.length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(shown))
+      out.push([start, end]);
   }
   return out;
 }
 
 /**
  * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`)와 숫자·단위 뒤 조사(`unitJosaRanges`).
- * 같은 낱말에 둘 다 있으면(「(약 60%)를」) 하나로 합친다
+ * 같은 낱말에 둘 다 있으면(「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다
  */
 export function glueRanges(
   text: string,
   skip: (i: number) => boolean = () => false,
 ): [number, number][] {
-  const all = [
+  return mergeRanges([
     ...bracketJosaRanges(text, skip),
     ...unitJosaRanges(text, skip),
-  ].sort((a, b) => a[0] - b[0]);
+  ]);
+}
+
+/** 겹치는 묶음 자리를 합쳐 글 차례로 돌려준다 */
+export function mergeRanges(
+  ranges: readonly (readonly [number, number])[],
+): [number, number][] {
+  const all = [...ranges].sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
   for (const [s, e] of all) {
     const last = out[out.length - 1];
