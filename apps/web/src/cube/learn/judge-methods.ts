@@ -160,14 +160,15 @@ function stickerOn(
   return null;
 }
 
-/** 루: 두 블록 + 위 코너(윗면 돌리기 하나는 봐준다) + 단계마다 더 볼 것 */
+/** 루: 두 블록 + 위 코너(윗면 돌리기 하나는 봐준다, `exact`면 봐주지 않는다) + 단계마다 더 볼 것 */
 function rouxLast(
   n: number,
   state: PuzzleState,
   extra: (colors: Uint8Array, frame: Uint8Array) => boolean,
+  exact: boolean,
 ): boolean {
   const pieces = [...block(n, L), ...block(n, R), ...topCorners(n)];
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < (exact ? 1 : 4); k++) {
     const colors = faceColors(n, turnU(n, state, k));
     for (const fr of frames(n))
       if (ok(n, colors, fr, pieces) && extra(colors, fr)) return true;
@@ -306,11 +307,12 @@ function cornersFirstCorners(
   });
 }
 
-/** 새 해법 목표가 됐나 */
+/** 새 해법 목표가 됐나. `exact`면 루 마지막 단계도 남은 윗면 돌리기를 봐주지 않는다(연습 통과, docs/47 16-84) */
 export function methodGoalMet(
   n: number,
   state: PuzzleState,
   goal: MethodGoal,
+  exact = false,
 ): boolean {
   const colors = faceColors(n, state);
   const any = (pieces: readonly number[]) =>
@@ -321,14 +323,15 @@ export function methodGoalMet(
     case "roux-sb":
       return any([...block(n, L), ...block(n, R)]);
     case "cmll":
-      return rouxLast(n, state, () => true);
+      return rouxLast(n, state, () => true, exact);
     case "lse-eo":
-      return rouxLast(n, state, (c, fr) => lseOriented(n, c, fr));
+      return rouxLast(n, state, (c, fr) => lseOriented(n, c, fr), exact);
     case "lse-ulur":
       return rouxLast(
         n,
         state,
         (c, fr) => lseOriented(n, c, fr) && ok(n, c, fr, ulur(n)),
+        exact,
       );
     case "eo":
       return edgesOriented(n, colors, centerFrame(n, colors));

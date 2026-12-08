@@ -209,7 +209,15 @@ const PIECE_PREFIX = "piece:";
 
 // ── 목표 판정 ──────────────────────────────────────────────
 
-function frameGoal(goal: GoalName, v: View, state: PuzzleState): boolean {
+/** 윗면 돌리기 몇 번까지 봐주나: 강 판정은 넷 다, 연습 통과(`exact`)는 돌리지 않은 것만(docs/47 16-84) */
+const topTurns = (exact: boolean) => (exact ? [0] : [0, 1, 2, 3]);
+
+function frameGoal(
+  goal: GoalName,
+  v: View,
+  state: PuzzleState,
+  exact = false,
+): boolean {
   const { n } = v;
   const g = cubeGroups(n, v.white);
   switch (goal) {
@@ -249,17 +257,17 @@ function frameGoal(goal: GoalName, v: View, state: PuzzleState): boolean {
       );
     case "yellow-corners": {
       if (!frameGoal("oll", v, state)) return false;
-      for (let k = 0; k < 4; k++) {
+      for (const k of topTurns(exact)) {
         const s = turnFace(n, state, v.top, k);
         const tv = { ...v, colors: faceColors(n, s) };
         if (allOk(tv, g.lastLayerCorners)) return true;
       }
       return false;
     }
-    // 초보자 마지막 층(2026-11-04): 옆면 맞추기 → 코너 자리 → 코너 방향. 윗면 돌리기 하나는 봐준다
+    // 초보자 마지막 층(2026-11-04): 옆면 맞추기 → 코너 자리 → 코너 방향. 강 판정은 윗면 돌리기 하나를 봐준다
     case "yellow-edges":
       if (!allOk(v, g.f2l)) return false;
-      return [0, 1, 2, 3].some((k) =>
+      return topTurns(exact).some((k) =>
         allOk(
           { ...v, colors: faceColors(n, turnFace(n, state, v.top, k)) },
           g.lastLayerEdges,
@@ -267,7 +275,7 @@ function frameGoal(goal: GoalName, v: View, state: PuzzleState): boolean {
       );
     case "ll-corners-placed":
       if (!allOk(v, g.f2l)) return false;
-      return [0, 1, 2, 3].some((k) => {
+      return topTurns(exact).some((k) => {
         const tv = {
           ...v,
           colors: faceColors(n, turnFace(n, state, v.top, k)),
@@ -278,7 +286,7 @@ function frameGoal(goal: GoalName, v: View, state: PuzzleState): boolean {
       });
     case "2x2-corners-placed":
       if (!allOk(v, g.firstLayerCorners)) return false;
-      return [0, 1, 2, 3].some((k) =>
+      return topTurns(exact).some((k) =>
         cornersPlaced(
           { ...v, colors: faceColors(n, turnFace(n, state, v.top, k)) },
           g.lastLayerCorners,
@@ -295,7 +303,16 @@ export function goalMet(
   state: PuzzleState,
   goal: GoalName,
 ): boolean {
-  if (isMethodGoal(goal)) return methodGoalMet(n, state, goal);
+  return judgeGoal(n, state, goal, false);
+}
+
+function judgeGoal(
+  n: number,
+  state: PuzzleState,
+  goal: GoalName,
+  exact: boolean,
+): boolean {
+  if (isMethodGoal(goal)) return methodGoalMet(n, state, goal, exact);
   const colors = faceColors(n, state);
   if (goal.startsWith(PIECE_PREFIX)) {
     // 조각 하나가 제자리·바른 방향(센터 색 기준). 다른 조각은 보지 않는다
@@ -325,6 +342,7 @@ export function goalMet(
     case "picture-solved":
       return isSolved(n, state, { orientCenters: true });
     case "ll": {
+      if (exact) return isSolved(n, state);
       // 윗면 돌리기 하나 남아도 된다: 어느 면이든 한 번 돌려 맞으면 된다
       for (let f = 0; f < 6; f++)
         for (let k = 0; k < 4; k++)
@@ -362,32 +380,23 @@ export function goalMet(
       white,
       top: OPPOSITE_FACE[white as 0] as number,
     };
-    if (frameGoal(goal, v, state)) return true;
+    if (frameGoal(goal, v, state, exact)) return true;
   }
   return false;
 }
 
 /**
- * 상황 반복 연습의 통과(docs/47 16-55, 코어 `drill_goal_met`). `goalMet`과 같되 「ll」만 좁힌다: 다 맞았거나, 남은 차이가
- * 쥐기 기준 윗면(색 `topColor`의 층) 돌리기 하나일 때만. `goalMet`의 「ll」은 강 해 보기에서 일부러 넓게 둔 것(어느 면이든
- * 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다. 다른 목표는 처음부터
- * 정해진 면만 봐주거나 정확한 모양이라 그대로 `goalMet`이다
+ * 상황 반복 연습의 통과(docs/47 16-84, 코어 `drill_goal_met`). `goalMet`과 같되 남은 윗면 돌리기를 봐주지 않는다: 강
+ * 판정이 윗면 돌리기 하나를 봐주는 마지막 층 자리 목표(「ll」·옆면 맞추기·코너 자리·코너 방향·2×2 코너 자리·루 CMLL·LSE)도
+ * 돌리지 않은 모양에서 맞아야 통과다. 판정은 센터 색(짝수 크기는 큐브 전체 방향) 기준이라 큐브를 통째로 돌려도 맞으면
+ * 통과다. 방향만 보는 목표(노란 십자·OLL 등)는 윗면 돌리기가 결과를 바꾸지 않아 `goalMet`과 같다
  */
 export function drillGoalMet(
   n: number,
   state: PuzzleState,
   goal: GoalName,
-  topColor: number,
 ): boolean {
-  if (goal !== "ll") return goalMet(n, state, goal);
-  if (isSolved(n, state)) return true;
-  for (let f = 0; f < 6; f++)
-    for (let k = 1; k < 4; k++) {
-      const s = turnFace(n, state, f, k);
-      if (isSolved(n, s) && faceIs(n, faceColors(n, s), f, topColor))
-        return true;
-    }
-  return false;
+  return judgeGoal(n, state, goal, true);
 }
 
 /**

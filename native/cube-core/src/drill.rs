@@ -1,12 +1,13 @@
 //! Cubie 상황 반복 연습(docs/47 16-52). 공식 연습 단계([`crate::practice_data`])의 상황 하나(또는 그 단계 상황을 섞어서)를
 //! 섞기 키마다 새로 만들고, 사용자는 공식 강요 없이 자유롭게 돌린다. 상황의 통과 모양([`drill_goal_met`]: 강 판정과 같되
-//! 마지막 층 `Ll`은 남은 차이가 쥐기 기준 윗면 돌리기 하나이거나 없을 때만, docs/47 16-55)에 닿으면 통과로 알리고
-//! 걸린 시간·수를 낸다. 큐브 맞춘 기록(앱 `SolveRecord`·티어)에는 넣지 않는다. 앱은 연습하는 동안 키를 이 진행기로만 보낸다.
+//! 남은 윗면 돌리기를 봐주지 않는다, docs/47 16-84)에 닿으면 통과로 알리고 걸린 시간·수를 낸다. 큐브 맞춘
+//! 기록(앱 `SolveRecord`·티어)에는 넣지 않는다. 앱은 연습하는 동안 키를 이 진행기로만 보낸다.
 //!
-//! 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(아래 「채우기」) → 상황 만들기(setup, 없으면 흔한 공식의 거꾸로)
-//! → 윗면 돌리기(쥐기가 z2인 단계, 무작위). 채우기 수는 맞춘 큐브(쥔 방향)에서 그 단계가 보는 것(가리기로 보이는 스티커와
-//! 통과 모양이 보는 조각)을 그대로 두는 공식만 쓴다. 상황 만들기는 자리를 옮기는 순열이라, 보는 조각은 채우기 뒤에도 같은
-//! 자리로 가고 보지 않는 조각만 달라진다. 가리지 않는 단계(가리기 「all」·「pll」)는 윗면 돌리기만 바뀐다.
+//! 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(아래 「채우기」) → 상황 만들기 수의 큐브 돌리기를 상쇄하는
+//! 돌리기 → 상황 만들기(setup, 없으면 흔한 공식의 거꾸로) → 위치만 바꾸는 층 돌리기(고르기 창 「시작 위치를 무작위로」를
+//! 켰을 때만, 무작위). 채우기 수는 맞춘 큐브(쥔 방향)에서 그 단계가 보는 것(가리기로 보이는 스티커와 통과 모양이 보는
+//! 조각)을 그대로 두는 공식만 쓴다. 상황 만들기는 자리를 옮기는 순열이라, 보는 조각은 채우기 뒤에도 같은 자리로 가고 보지
+//! 않는 조각만 달라진다. 가리지 않는 단계(가리기 「all」·「pll」)는 위치 돌리기만 바뀐다.
 //!
 //! 시계를 갖지 않는다. 시각(ms)은 부르는 쪽이 넣는다(공식 연습 진행기와 같다).
 //!
@@ -19,14 +20,11 @@ use crate::judge::goal_met;
 use crate::judge::{drill_goal_met, Goal};
 use crate::mask::{mask_at_slots, mask_for, Visibility};
 use crate::notation::{invert_moves, parse_moves, CubeMove};
-use crate::practice::{
-    alg_tokens, align_prefix, count_moves, stage_by_id, DrillCase, PracticeStage,
-};
+use crate::practice::{alg_tokens, count_moves, stage_by_id, DrillCase, PracticeStage};
 use crate::rng::Rng;
 use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
 use crate::topology::cube_topology;
 
-const AUFS: [&str; 4] = ["", "U", "U2", "U'"];
 /// 채우기 공식을 이만큼 이어 붙인다
 const FILL_STEPS: usize = 24;
 
@@ -117,38 +115,76 @@ pub fn fill_algs(stage: &PracticeStage) -> &'static [&'static str] {
     }
 }
 
-/// 상황을 만들 때 윗면을 무작위로 돌려 두나(쥐기가 z2라 위가 마지막 층인 단계)
-pub fn random_auf(stage: &PracticeStage) -> bool {
-    stage.hold == "z2"
-}
-
-/// 쥔 방향의 윗면 색(맞춘 큐브에 쥐기를 둔 모양의 윗면 칸, 사이트 `holdTopColor`). 통과 판정이 남은 윗면 돌리기를 이 색으로 가린다
-pub fn hold_top_color(stage: &PracticeStage) -> u8 {
-    let n = stage.n;
-    face_colors(n, &apply_moves(n, &solved_cube(n), &parse(n, stage.hold)))[0]
-}
+/// 위치만 바꾸는 층 X를 돌리는 넷(X 자리에 U·D)
+const TURN_SUFFIXES: [&str; 4] = ["", "X", "X2", "X'"];
 
 fn parse(n: usize, alg: &str) -> Vec<CubeMove> {
     parse_moves(n, alg).expect("연습 공식")
 }
 
+/// 상황 만들기 수(사이트 `caseSetup`): 자료의 setup이 있으면 그것(경우 표 그림을 만드는 수), 없으면 대표 공식의 거꾸로(공식
+/// 모음 그림과 같은 모양)다. 대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다(docs/47 16-84)
+pub fn case_setup(stage: &PracticeStage, c: &DrillCase) -> Vec<CubeMove> {
+    let n = stage.n;
+    match c.setup {
+        Some(s) => parse(n, s),
+        None => invert_moves(&parse(n, c.algs[0])),
+    }
+}
+
+/// 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로(사이트 `ORIENTATIONS`)
+fn orientations() -> Vec<String> {
+    ["", "x", "x2", "x'", "z", "z'"]
+        .iter()
+        .flat_map(|a| {
+            ["", "y", "y2", "y'"]
+                .iter()
+                .map(move |b| format!("{a} {b}").trim().to_string())
+        })
+        .collect()
+}
+
+/// 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84, 사이트 `setupTurnBack`). 시작 모양 = 쥐기 →
+/// 채우기 → 이 돌리기 → 상황 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다
+pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
+    let rots: Vec<CubeMove> = setup.iter().copied().filter(|m| m.is_rotation(n)).collect();
+    if rots.is_empty() {
+        return String::new();
+    }
+    let solved = solved_cube(n);
+    orientations()
+        .into_iter()
+        .find(|g| {
+            let mut moves = parse(n, g);
+            moves.extend(&rots);
+            apply_moves(n, &solved, &moves) == solved
+        })
+        .expect("큐브 돌리기를 상쇄할 방향")
+}
+
 /// 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서). 시험·확인용으로 드러낸다
 pub fn drill_start_with(stage: &PracticeStage, c: &DrillCase, fill: &[&str], turn: &str) -> State {
     let n = stage.n;
+    let setup = case_setup(stage, c);
     let mut moves = parse(n, stage.hold);
     for f in fill {
         moves.extend(parse(n, f));
     }
-    match c.setup {
-        Some(s) => moves.extend(parse(n, s)),
-        None => moves.extend(invert_moves(&parse(n, c.algs[0]))),
-    }
+    moves.extend(parse(n, &setup_turn_back(n, &setup)));
+    moves.extend(setup);
     moves.extend(parse(n, turn));
     apply_moves(n, &solved_cube(n), &moves)
 }
 
-/// 씨앗으로 상황 하나의 시작 모양을 만든다(같은 씨앗이면 같은 모양)
-pub fn drill_start(stage: &PracticeStage, c: &DrillCase, rng: &mut Rng) -> State {
+/// 씨앗으로 상황 하나의 시작 모양을 만든다(같은 씨앗이면 같은 모양). `random_place`(고르기 창의 「시작 위치를
+/// 무작위로」)면 위치만 바꾸는 층(단계 자료 `free_face`, 사이트 `freeFace`)을 0~3번 무작위로 돌린다. 꺼져 있거나 그런 층이
+/// 없으면 난수를 뽑지 않는다
+pub fn drill_start(
+    stage: &PracticeStage,
+    c: &DrillCase,
+    rng: &mut Rng,
+    random_place: bool,
+) -> State {
     let algs = fill_algs(stage);
     let mut fill: Vec<&str> = Vec::new();
     if !algs.is_empty() {
@@ -156,12 +192,12 @@ pub fn drill_start(stage: &PracticeStage, c: &DrillCase, rng: &mut Rng) -> State
             fill.push(algs[rng.next_int(algs.len() as u32) as usize]);
         }
     }
-    let turn = if random_auf(stage) {
-        AUFS[rng.next_int(4) as usize]
+    let turn = if random_place && !stage.free_face.is_empty() {
+        TURN_SUFFIXES[rng.next_int(4) as usize].replace('X', stage.free_face)
     } else {
-        ""
+        String::new()
     };
-    drill_start_with(stage, c, &fill, turn)
+    drill_start_with(stage, c, &fill, &turn)
 }
 
 /// 상황 그림에서 가린 칸의 색 번호(앱 `COLOR_MASKED`와 같은 값, 사이트는 null)
@@ -268,6 +304,73 @@ pub fn join_aligned(pre: &str, alg: &str) -> Vec<String> {
     out
 }
 
+/// 맞춤에 쓰는 층(위치만 바꾸는 층, 없으면 윗면) 돌리기 넷. 붙일 것 없는 것이 먼저(사이트 `layerTurns`)
+fn layer_turns(stage: &PracticeStage) -> [String; 4] {
+    let f = if stage.free_face.is_empty() {
+        "U"
+    } else {
+        stage.free_face
+    };
+    [
+        String::new(),
+        f.to_string(),
+        format!("{f}'"),
+        format!("{f}2"),
+    ]
+}
+
+/// 이 시작 모양을 이 공식으로 정확히 통과 모양까지 풀려면 앞(큐브 세로축 돌리기 y와 층 돌리기)과 뒤(층 돌리기)에 무엇을
+/// 붙여야 하나(사이트 `drillAlign`). 층은 위치만 바꾸는 층(없으면 윗면)이다. 연습 통과는 남은 층 돌리기를 봐주지 않아
+/// (docs/47 16-84), 끝 돌리기가 다른 공식은 뒤에 층 돌리기를 붙인다. 뒤에 붙일 것 없는 맞춤이 먼저다
+pub fn drill_align(
+    stage: &PracticeStage,
+    c: &DrillCase,
+    start: &State,
+    alg: &str,
+) -> Option<(String, String)> {
+    let n = stage.n;
+    let body = parse_moves(n, alg).ok()?;
+    if body.is_empty() {
+        return None;
+    }
+    let goal = Goal::from_id(c.goal).expect("연습 상황의 통과 모양");
+    let turns = layer_turns(stage);
+    let pres: Vec<String> = ["", "y", "y'", "y2"]
+        .iter()
+        .flat_map(|r| {
+            turns
+                .iter()
+                .map(move |u| format!("{r} {u}").trim().to_string())
+        })
+        .collect();
+    for post in &turns {
+        for pre in &pres {
+            let mut moves = parse(n, pre);
+            moves.extend(&body);
+            moves.extend(parse(n, post));
+            if drill_goal_met(n, &apply_moves(n, start, &moves), goal) {
+                return Some((pre.clone(), post.clone()));
+            }
+        }
+    }
+    None
+}
+
+/// 공식 낱말 뒤에 층 돌리기 `post`를 잇는다(끝 낱말과 같은 면이면 합친다, 사이트 `joinPost`)
+pub fn join_post(mut tokens: Vec<String>, post: &str) -> Vec<String> {
+    if post.is_empty() {
+        return tokens;
+    }
+    match tokens.last().and_then(|t| merge_turns(t, post)) {
+        None => tokens.push(post.to_string()),
+        Some(None) => {
+            tokens.pop();
+        }
+        Some(Some(m)) => *tokens.last_mut().expect("끝 낱말") = m,
+    }
+    tokens
+}
+
 /// 상황의 공식 목록(자료의 공식 다음에 고를 공식, 같은 것은 한 번)
 pub fn case_algs(c: &DrillCase) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
@@ -334,6 +437,8 @@ pub struct DrillSession {
     pub result: Option<DrillResult>,
     /// 통과한 횟수(이번 연습)
     pub passes: u32,
+    /// 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐). 바꾸면 다음 상황부터 따른다
+    pub random_place: bool,
     rng: Rng,
     started_at: Option<f64>,
     moves: u32,
@@ -343,8 +448,9 @@ pub struct DrillSession {
 }
 
 impl DrillSession {
-    /// 단계와 상황(빈 글이면 섞어서)으로 연다. 모르는 단계·상황이면 `None`
-    pub fn new(stage_id: &str, case_id: &str, seed: u32) -> Option<Self> {
+    /// 단계와 상황(빈 글이면 섞어서)으로 연다. 모르는 단계·상황이면 `None`. `random_place`는 고르기 창의 「시작 위치를
+    /// 무작위로」
+    pub fn new(stage_id: &str, case_id: &str, seed: u32, random_place: bool) -> Option<Self> {
         let stage = stage_by_id(stage_id)?;
         let pick = if case_id.is_empty() {
             DrillPick::Mixed
@@ -363,6 +469,7 @@ impl DrillSession {
             phase: DrillPhase::Play,
             result: None,
             passes: 0,
+            random_place,
             rng: Rng::new(seed),
             started_at: None,
             moves: 0,
@@ -394,7 +501,7 @@ impl DrillSession {
                 pool[self.rng.next_int(pool.len() as u32) as usize]
             }
         };
-        self.start = drill_start(self.stage, self.case, &mut self.rng);
+        self.start = drill_start(self.stage, self.case, &mut self.rng, self.random_place);
         self.state = self.start.clone();
         self.phase = DrillPhase::Play;
         self.result = None;
@@ -432,9 +539,7 @@ impl DrillSession {
     }
 
     fn check(&mut self, now: f64) {
-        let top = hold_top_color(self.stage);
-        if self.phase != DrillPhase::Play
-            || !drill_goal_met(self.stage.n, &self.state, self.goal(), top)
+        if self.phase != DrillPhase::Play || !drill_goal_met(self.stage.n, &self.state, self.goal())
         {
             return;
         }
@@ -464,11 +569,12 @@ impl DrillSession {
     pub fn show_solved(&mut self) -> bool {
         let n = self.stage.n;
         for alg in case_algs(self.case) {
-            let Some(pre) = align_prefix(n, self.case, &self.start, alg) else {
+            let Some((pre, post)) = drill_align(self.stage, self.case, &self.start, alg) else {
                 continue;
             };
-            let mut moves = parse(n, pre);
+            let mut moves = parse(n, &pre);
             moves.extend(parse(n, &alg_tokens(alg).join(" ")));
+            moves.extend(parse(n, &post));
             self.state = apply_moves(n, &self.start, &moves);
             self.history.clear();
             if self.phase == DrillPhase::Play {
@@ -499,10 +605,10 @@ impl DrillSession {
             return false;
         };
         let n = self.stage.n;
-        let Some(pre) = align_prefix(n, self.case, &self.start, alg) else {
+        let Some((pre, post)) = drill_align(self.stage, self.case, &self.start, alg) else {
             return false;
         };
-        let tokens = join_aligned(pre, alg);
+        let tokens = join_post(join_aligned(&pre, alg), &post);
         let mut prefix = vec![self.start.clone()];
         for t in &tokens {
             let last = prefix.last().expect("앞 모양").clone();
@@ -559,8 +665,19 @@ mod tests {
         st.perm[slot] / (n * n) as u16
     }
 
-    // 섞을 때마다 그 상황이다: 가리기로 보이는 스티커는 같은 윗면 돌리기의 처음 모양과 같은 색이고, 흔한 공식(앞 돌리기를
-    // 맞춰)으로 통과 모양이 된다. 모든 단계·상황, 씨앗 여럿
+    /// 위치만 바꾸는 층 돌리기 넷(없으면 돌리지 않은 것 하나)
+    fn place_turns(stage: &PracticeStage) -> Vec<String> {
+        if stage.free_face.is_empty() {
+            return vec![String::new()];
+        }
+        TURN_SUFFIXES
+            .iter()
+            .map(|t| t.replace('X', stage.free_face))
+            .collect()
+    }
+
+    // 섞을 때마다 그 상황이다: 가리기로 보이는 스티커는 같은 위치 돌리기의 처음 모양과 같은 색이고, 흔한 공식(앞 돌리기를
+    // 맞춰)으로 정확히 통과 모양이 된다. 모든 단계·상황, 씨앗 여럿, 시작 위치 무작위 꺼짐·켜짐
     #[test]
     fn every_drill_start_is_that_case() {
         for stage in PRACTICE_STAGES {
@@ -569,18 +686,18 @@ mod tests {
             for c in stage.cases {
                 for seed in 0..6u32 {
                     let mut rng = Rng::new(seed * 7919 + 1);
-                    let st = drill_start(stage, c, &mut rng);
+                    let st = drill_start(stage, c, &mut rng, seed % 2 == 1);
                     let alg = c.algs[0];
                     assert!(
-                        align_prefix(n, c, &st, alg).is_some(),
+                        drill_align(stage, c, &st, alg).is_some(),
                         "{} {} 씨앗 {seed}: 흔한 공식으로 풀리지 않음",
                         stage.id,
                         c.id
                     );
                     if let Some(m) = &mask {
                         let shown = mask_at_slots(&st, m);
-                        // 같은 윗면 돌리기의 처음 모양 넷 가운데 보이는 스티커가 모두 같은 것이 있어야 한다
-                        let same = AUFS.iter().any(|t| {
+                        // 같은 위치 돌리기의 처음 모양 가운데 보이는 스티커가 모두 같은 것이 있어야 한다
+                        let same = place_turns(stage).iter().any(|t| {
                             let canon = drill_start_with(stage, c, &[], t);
                             let cshown = mask_at_slots(&canon, m);
                             (0..st.perm.len()).all(|i| {
@@ -597,8 +714,8 @@ mod tests {
         }
     }
 
-    // 상황 그림은 연습을 시작할 때 보이는 모습이다: 섞을 때 만든 시작 모양과 보이는 칸이 같다(윗면을 돌려 내는 단계는
-    // 같은 윗면 돌리기를 맞추면). 윗면을 돌리지 않는 단계는 그대로 같다. 모든 단계·상황, 씨앗 여럿
+    // 상황 그림은 연습을 시작할 때 보이는 모습이다: 시작 위치 무작위가 꺼져 있으면(기본) 섞을 때 만든 시작 모양과 보이는
+    // 칸이 그대로 같다. 켜 두면 같은 위치 돌리기를 맞추면 같다. 모든 단계·상황, 씨앗 여럿
     #[test]
     fn picture_shows_the_drill_start() {
         for stage in PRACTICE_STAGES {
@@ -607,13 +724,12 @@ mod tests {
                 assert_eq!(pic.len(), 6 * stage.n * stage.n);
                 for seed in 0..4u32 {
                     let mut rng = Rng::new(seed * 31 + 7);
-                    let shown = masked_colors(stage, &drill_start(stage, c, &mut rng));
-                    if !random_auf(stage) {
-                        assert_eq!(pic, shown, "{} {} 씨앗 {seed}", stage.id, c.id);
-                        continue;
-                    }
+                    let shown = masked_colors(stage, &drill_start(stage, c, &mut rng, false));
+                    assert_eq!(pic, shown, "{} {} 씨앗 {seed}", stage.id, c.id);
+                    let mut rng = Rng::new(seed * 31 + 7);
+                    let shown = masked_colors(stage, &drill_start(stage, c, &mut rng, true));
                     let n = stage.n;
-                    let same = AUFS.iter().any(|t| {
+                    let same = place_turns(stage).iter().any(|t| {
                         let turned = apply_moves(n, &picture_state(stage, c), &parse(n, t));
                         masked_colors(stage, &turned) == shown
                     });
@@ -667,8 +783,9 @@ mod tests {
         for stage in PRACTICE_STAGES.iter().filter(|s| !fill_algs(s).is_empty()) {
             let c = &stage.cases[0];
             let mut rng = Rng::new(3);
-            let starts: std::collections::HashSet<State> =
-                (0..8).map(|_| drill_start(stage, c, &mut rng)).collect();
+            let starts: std::collections::HashSet<State> = (0..8)
+                .map(|_| drill_start(stage, c, &mut rng, false))
+                .collect();
             assert!(
                 starts.len() >= 5,
                 "{}: 모습이 {}가지뿐",
@@ -676,12 +793,73 @@ mod tests {
                 starts.len()
             );
         }
-        // 흐트러뜨리지 않는 단계는 윗면 돌리기만 다르다
+        // 흐트러뜨리지 않는 단계는 시작 위치 무작위를 켰을 때만 위치가 바뀐다
         let pll = stage_by_id("pll").unwrap();
         assert!(fill_algs(pll).is_empty());
-        assert!(random_auf(pll));
-        let cross = stage_by_id("beginner-cross").unwrap();
-        assert!(!random_auf(cross));
+        let c = &pll.cases[0];
+        let mut rng = Rng::new(3);
+        let off: std::collections::HashSet<State> = (0..8)
+            .map(|_| drill_start(pll, c, &mut rng, false))
+            .collect();
+        let on: std::collections::HashSet<State> = (0..8)
+            .map(|_| drill_start(pll, c, &mut rng, true))
+            .collect();
+        assert_eq!((off.len(), on.len() > 1), (1, true));
+    }
+
+    // 위치만 바꾸는 층: 쥐기 z2 단계는 윗면, 흰 면 위로 쥔 십자·첫 층 코너는 아랫면, 코너 먼저 두 단계는 없음
+    #[test]
+    fn free_face_of_stages() {
+        let face = |id: &str| stage_by_id(id).unwrap().free_face;
+        assert_eq!(
+            [
+                face("f2l"),
+                face("pll"),
+                face("beginner-edges"),
+                face("beginner-cross"),
+                face("beginner-first-corners"),
+                face("cf-corners"),
+                face("cf-edges"),
+            ],
+            ["U", "U", "U", "D", "D", "", ""]
+        );
+    }
+
+    // 시작 모양은 쥔 방향 그대로 놓인다: 상황 만들기 수에 큐브 돌리기가 있어도(마주 봄 「… U' y' …」) 가운데 칸이 쥐기
+    // 방향이다. 가운데 줄·넓게 돌리기가 든 상황(루 LSE 등)은 그 수가 가운데 칸을 옮기니 뺀다. 모든 단계·상황 × 씨앗 넷
+    #[test]
+    fn drill_start_keeps_the_held_centers() {
+        let mut checked = 0;
+        for stage in PRACTICE_STAGES.iter().filter(|s| s.n % 2 == 1) {
+            let n = stage.n;
+            let held = face_colors(n, &apply_moves(n, &solved_cube(n), &parse(n, stage.hold)));
+            let centers: Vec<usize> = cube_topology(n)
+                .pieces
+                .iter()
+                .filter(|p| p.stickers.len() == 1)
+                .flat_map(|p| p.stickers.iter().copied())
+                .collect();
+            for c in stage.cases {
+                let mid = n.div_ceil(2);
+                let moves_centers =
+                    |m: &CubeMove| !m.is_rotation(n) && m.from <= mid && m.to >= mid;
+                if case_setup(stage, c).iter().any(moves_centers) {
+                    continue;
+                }
+                for seed in 0..4u32 {
+                    let st = drill_start(stage, c, &mut Rng::new(seed), seed % 2 == 0);
+                    let have = face_colors(n, &st);
+                    assert!(
+                        centers.iter().all(|&s| have[s] == held[s]),
+                        "{} {} 씨앗 {seed}",
+                        stage.id,
+                        c.id
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 1000, "{checked}");
     }
 
     // 채우기 공식은 쥔 방향 맞춘 큐브에서 단계가 보는 곳과 통과 모양을 그대로 둔다
@@ -708,13 +886,12 @@ mod tests {
 
     #[test]
     fn solving_the_case_passes_once_with_time_and_moves() {
-        let mut d = DrillSession::new("pll", "pll-t", 5).unwrap();
+        let mut d = DrillSession::new("pll", "pll-t", 5, false).unwrap();
         assert_eq!(d.phase, DrillPhase::Play);
         assert_eq!(d.take_events(), [DrillEvent::Repaint]);
         assert!(d.set_follow(Some(0)));
         let tokens = d.follow_tokens().to_vec();
         assert_eq!(d.follow_progress(), Some((0, true)));
-        // PLL 통과 모양(ll)은 마지막 윗면 돌리기 하나를 봐주므로 공식 끝 전에 통과할 수 있다
         let mut t = 1000.0;
         let mut typed = 0u32;
         for (i, tok) in tokens.iter().enumerate() {
@@ -748,7 +925,7 @@ mod tests {
 
     #[test]
     fn wrong_moves_are_not_blocked_and_undo_gets_back_on_track() {
-        let mut d = DrillSession::new("oll", "oll-21", 9).unwrap();
+        let mut d = DrillSession::new("oll", "oll-21", 9, false).unwrap();
         assert!(d.set_follow(Some(0)));
         let first = d.follow_tokens()[0].clone();
         let other = if first.starts_with('D') { "B" } else { "D" };
@@ -765,10 +942,10 @@ mod tests {
     #[test]
     fn show_solved_reaches_the_goal_without_passing() {
         for stage in PRACTICE_STAGES {
-            let mut d = DrillSession::new(stage.id, stage.cases[0].id, 2).unwrap();
+            let mut d = DrillSession::new(stage.id, stage.cases[0].id, 2, true).unwrap();
             d.take_events();
             assert!(d.show_solved(), "{}", stage.id);
-            assert!(goal_met(stage.n, &d.state, d.goal()), "{}", stage.id);
+            assert!(drill_goal_met(stage.n, &d.state, d.goal()), "{}", stage.id);
             assert_eq!(d.phase, DrillPhase::Shown);
             assert_eq!(d.passes, 0);
             assert_eq!(d.take_events(), [DrillEvent::Repaint]);
@@ -777,7 +954,7 @@ mod tests {
 
     #[test]
     fn mixed_drill_moves_between_cases_of_the_stage() {
-        let mut d = DrillSession::new("f2l", "", 4).unwrap();
+        let mut d = DrillSession::new("f2l", "", 4, false).unwrap();
         assert_eq!(d.pick, DrillPick::Mixed);
         let mut seen = std::collections::HashSet::new();
         for _ in 0..12 {
@@ -789,13 +966,13 @@ mod tests {
             seen.insert(d.case.id);
         }
         assert!(seen.len() >= 6, "{seen:?}");
-        assert!(DrillSession::new("f2l", "없는-상황", 1).is_none());
-        assert!(DrillSession::new("없는-단계", "", 1).is_none());
+        assert!(DrillSession::new("f2l", "없는-상황", 1, false).is_none());
+        assert!(DrillSession::new("없는-단계", "", 1, false).is_none());
     }
 
     #[test]
     fn alg_list_has_counts_and_no_duplicates() {
-        let d = DrillSession::new("pll", "pll-t", 1).unwrap();
+        let d = DrillSession::new("pll", "pll-t", 1, false).unwrap();
         let algs = d.algs();
         assert!(!algs.is_empty());
         assert_eq!(algs[0].0, d.case.algs[0]);
@@ -844,8 +1021,8 @@ mod tests {
 
     #[test]
     fn t_perm_does_not_pass_before_its_last_move_f_prime() {
-        // 강 판정 Ll은 끝 수 F′ 전 모양도 맞음으로 보지만(어느 면이든 한 번), 연습은 남은 윗면 돌리기만 봐준다(docs/47 16-55)
-        let mut d = DrillSession::new("pll", "pll-t", 7).unwrap();
+        // 강 판정 Ll은 끝 수 F′ 전 모양도 맞음으로 보지만(어느 면이든 한 번), 연습은 정확히 맞춘 모양만 통과다(docs/47 16-84)
+        let mut d = DrillSession::new("pll", "pll-t", 7, true).unwrap();
         assert!(d.set_follow(Some(0)));
         let t = d.follow_tokens().to_vec();
         assert_eq!(t.last().map(String::as_str), Some("F'"));
@@ -862,23 +1039,55 @@ mod tests {
             }
         }
         assert_eq!(passed_at, Some(t.len() - 1));
-        assert_eq!(hold_top_color(d.stage), 3, "z2로 쥐면 윗면은 노랑");
+    }
+
+    // 마지막 층 자리 목표는 남은 윗면 돌리기를 봐주지 않는다: 강 판정은 맞음으로 보는 「윗면 돌리기 하나 남음」이 연습에서는
+    // 통과가 아니다(옆면 맞추기·코너 자리·PLL·2×2 코너 자리·루 CMLL). 방향만 보는 목표(노란 십자·OLL)는 그대로 통과다
+    #[test]
+    fn last_layer_place_goals_do_not_forgive_a_top_turn() {
+        // 쥐기 z2로 맞춘 큐브에서 윗면만 한 번 돌린 모양
+        let left_u = |n: usize| apply_moves(n, &solved_cube(n), &parse(n, "z2 U"));
+        let place = [
+            (3, Goal::YellowEdges),
+            (3, Goal::LlCornersPlaced),
+            (3, Goal::YellowCorners),
+            (3, Goal::Ll),
+            (2, Goal::CornersPlaced2),
+            (3, Goal::Cmll),
+            (3, Goal::LseEo),
+            (3, Goal::LseUlur),
+        ];
+        for (n, g) in place {
+            let st = left_u(n);
+            assert_eq!(
+                (goal_met(n, &st, g), drill_goal_met(n, &st, g)),
+                (true, false),
+                "{g:?}"
+            );
+        }
+        for g in [Goal::YellowCross, Goal::Oll] {
+            assert!(drill_goal_met(3, &left_u(3), g), "{g:?}");
+        }
     }
 
     #[test]
     fn merged_follow_tokens_still_reach_the_goal() {
-        // 모든 단계·상황·공식: 합친 낱말을 시작 모양에 차례로 두면 통과 모양이다(합쳐도 같은 수)
+        // 모든 단계·상황·공식: 합친 낱말을 시작 모양에 차례로 두면 정확히 통과 모양이다(합쳐도 같은 수). 시작 위치 무작위를
+        // 켜 앞 돌리기가 붙는 공식이 생기게 한다
         let mut merged = 0;
         for stage in crate::practice_data::PRACTICE_STAGES {
             for c in stage.cases {
-                let mut d = DrillSession::new(stage.id, c.id, 11).unwrap();
+                let mut d = DrillSession::new(stage.id, c.id, 11, true).unwrap();
                 for i in 0..d.algs().len() {
                     if !d.set_follow(Some(i)) {
                         continue;
                     }
                     let t = d.follow_tokens().to_vec();
-                    let pre = align_prefix(stage.n, c, &d.start, case_algs(c)[i]).unwrap();
-                    if t.len() < alg_tokens(pre).len() + alg_tokens(case_algs(c)[i]).len() {
+                    let alg = case_algs(c)[i];
+                    let (pre, post) = drill_align(stage, c, &d.start, alg).unwrap();
+                    let parts =
+                        alg_tokens(&pre).len() + alg_tokens(alg).len() + alg_tokens(&post).len();
+                    if t.len() < parts {
                         merged += 1;
                     }
                     let mut s = d.start.clone();
@@ -886,7 +1095,7 @@ mod tests {
                         s = apply_moves(stage.n, &s, &parse(stage.n, tok));
                     }
                     assert!(
-                        goal_met(stage.n, &s, d.goal()),
+                        drill_goal_met(stage.n, &s, d.goal()),
                         "{} {} {t:?}",
                         stage.id,
                         c.id

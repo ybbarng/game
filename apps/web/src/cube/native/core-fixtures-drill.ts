@@ -19,18 +19,31 @@ import { fixtureJson } from "./core-fixtures";
 const colorsOf = (n: number, s: PuzzleState) =>
   Array.from(faceColors(n, s)).join("");
 
-/** 모든 단계·상황: 씨앗 하나로 만든 시작 모양(채우기·윗면 돌리기까지) */
+/**
+ * 모든 단계·상황: 씨앗 하나로 만든 시작 모양(채우기·위치 돌리기까지). 고르기 창 「시작 위치를 무작위로」 꺼짐(기본)과
+ * 켜짐 둘 다(`random`, docs/47 16-84)
+ */
 function starts() {
   return CUBIE_STAGES.map((stage, si) => ({
     kind: "start",
     stage: stage.id,
-    cases: stage.cases.map((c, ci) => {
+    cases: stage.cases.flatMap((c, ci) => {
       const seed = 1652 + si * 101 + ci * 7;
-      const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
-      return { id: c.id, seed, start: colorsOf(d.n, d.start) };
+      return [false, true].map((random) => {
+        const d = DrillSession.open(
+          stage.id,
+          c.id,
+          seed,
+          random,
+        ) as DrillSession;
+        return { id: c.id, seed, random, start: colorsOf(d.n, d.start) };
+      });
     }),
   }));
 }
+
+/** 공식 고르기·통과 판정 자료는 시작 위치 무작위를 켠 것(앞 돌리기가 붙는 공식이 생긴다) */
+const RANDOM = true;
 
 /**
  * 「연습할 상황 고르기」 상황 그림(docs/47 16-61): 모든 단계의 그림 방식(윗면 평면도인가)과 상황마다 칸 색(가린 칸은 6,
@@ -60,10 +73,11 @@ function follows() {
     stage: stage.id,
     cases: stage.cases.map((c, ci) => {
       const seed = 1652 + si * 101 + ci * 7;
-      const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
+      const d = DrillSession.open(stage.id, c.id, seed, RANDOM) as DrillSession;
       return {
         id: c.id,
         seed,
+        random: RANDOM,
         tokens: d
           .algs()
           .map((_, i) => (d.setFollow(i) ? d.followTokens.join(" ") : null)),
@@ -73,7 +87,7 @@ function follows() {
 }
 
 /**
- * 통과 판정(docs/47 16-55): 모든 단계·상황 × 씨앗 하나에서 공식 목록의 공식마다 고른 낱말을 한 낱말씩 쳐서 처음 통과한
+ * 통과 판정(docs/47 16-84): 모든 단계·상황 × 씨앗 하나에서 공식 목록의 공식마다 고른 낱말을 한 낱말씩 쳐서 처음 통과한
  * 낱말 차례(맞출 수 없으면 null, 끝까지 쳐도 통과하지 않으면 -1)
  */
 function passes() {
@@ -82,21 +96,28 @@ function passes() {
     stage: stage.id,
     cases: stage.cases.map((c, ci) => {
       const seed = 1652 + si * 101 + ci * 7;
-      const probe = DrillSession.open(stage.id, c.id, seed) as DrillSession;
+      const open = () =>
+        DrillSession.open(stage.id, c.id, seed, RANDOM) as DrillSession;
       return {
         id: c.id,
         seed,
-        at: probe.algs().map((_, i) => {
-          const d = DrillSession.open(stage.id, c.id, seed) as DrillSession;
-          if (!d.setFollow(i)) return null;
-          const tokens = [...d.followTokens];
-          for (let k = 0; k < tokens.length; k++) {
-            for (const m of parseMoves(d.n, tokens[k] as string) as CubeMove[])
-              d.input(m, k);
-            if (d.phase === "passed") return k;
-          }
-          return -1;
-        }),
+        random: RANDOM,
+        at: open()
+          .algs()
+          .map((_, i) => {
+            const d = open();
+            if (!d.setFollow(i)) return null;
+            const tokens = [...d.followTokens];
+            for (let k = 0; k < tokens.length; k++) {
+              for (const m of parseMoves(
+                d.n,
+                tokens[k] as string,
+              ) as CubeMove[])
+                d.input(m, k);
+              if (d.phase === "passed") return k;
+            }
+            return -1;
+          }),
       };
     }),
   }));
@@ -131,23 +152,32 @@ interface Scenario {
   /** 상황 id(빈 글이면 섞어서) */
   pick: string;
   seed: number;
+  /** 고르기 창 「시작 위치를 무작위로」 */
+  random: boolean;
 }
 
-/** 크기·해법·가리기가 다른 단계를 고루(섞어서와 상황 하나 둘 다) */
+/** 크기·해법·가리기가 다른 단계를 고루(섞어서와 상황 하나, 시작 위치 무작위 꺼짐·켜짐 모두) */
 const SCENARIOS: Scenario[] = [
-  { stage: "beginner-cross", pick: "", seed: 1 },
-  { stage: "beginner-second", pick: "beginner-second-front", seed: 2 },
-  { stage: "f2l", pick: "", seed: 3 },
-  { stage: "oll", pick: "", seed: 4 },
-  { stage: "pll", pick: "pll-t", seed: 5 },
-  { stage: "zz-pair", pick: "", seed: 6 },
-  { stage: "tf-twist", pick: "", seed: 7 },
-  { stage: "roux-lse-eo", pick: "", seed: 8 },
-  { stage: "pt-f2l", pick: "", seed: 9 },
-  { stage: "222-top-face", pick: "", seed: 10 },
-  { stage: "ortega-oll", pick: "", seed: 11 },
-  { stage: "parity-4x4", pick: "", seed: 12 },
-  { stage: "yau-side", pick: "", seed: 13 },
+  { stage: "beginner-cross", pick: "", seed: 1, random: true },
+  {
+    stage: "beginner-second",
+    pick: "beginner-second-front",
+    seed: 2,
+    random: false,
+  },
+  { stage: "f2l", pick: "", seed: 3, random: true },
+  { stage: "f2l", pick: "f2l-23", seed: 3, random: false },
+  { stage: "oll", pick: "", seed: 4, random: false },
+  { stage: "pll", pick: "pll-t", seed: 5, random: true },
+  { stage: "beginner-edges", pick: "", seed: 5, random: false },
+  { stage: "zz-pair", pick: "", seed: 6, random: true },
+  { stage: "tf-twist", pick: "", seed: 7, random: false },
+  { stage: "roux-lse-eo", pick: "", seed: 8, random: true },
+  { stage: "pt-f2l", pick: "", seed: 9, random: false },
+  { stage: "222-top-face", pick: "", seed: 10, random: true },
+  { stage: "ortega-oll", pick: "", seed: 11, random: false },
+  { stage: "parity-4x4", pick: "", seed: 12, random: true },
+  { stage: "yau-side", pick: "", seed: 13, random: false },
 ];
 
 function snapshot(d: DrillSession) {
@@ -167,7 +197,12 @@ function snapshot(d: DrillSession) {
 
 /** 지금 모양에서 고른 공식대로 한 수씩(틀린 수 하나와 되돌리기를 끼워) 통과까지, 그 뒤 다음 상황들 */
 function runScenario(sc: Scenario) {
-  const d = DrillSession.open(sc.stage, sc.pick, sc.seed) as DrillSession;
+  const d = DrillSession.open(
+    sc.stage,
+    sc.pick,
+    sc.seed,
+    sc.random,
+  ) as DrillSession;
   const n = d.n;
   const ops: DrillOp[] = [];
   const out: unknown[] = [];

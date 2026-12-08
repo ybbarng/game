@@ -259,8 +259,13 @@ fn edge_slab(n: usize, pred: impl Fn(&[usize]) -> bool) -> Vec<usize> {
         .collect()
 }
 
-/// 루 마지막 단계들(사이트 `rouxLast`): 두 블록 + 위 코너가 윗면 돌리기 하나 안에서 맞고, 단계마다 더 볼 것
-fn roux_last(n: usize, state: &State, goal: Goal) -> bool {
+/// 윗면 돌리기 몇 번까지 봐주나: 강 판정은 넷 다, 연습 통과(`exact`)는 돌리지 않은 것만(docs/47 16-84)
+fn top_turns(exact: bool) -> std::ops::Range<usize> {
+    0..if exact { 1 } else { 4 }
+}
+
+/// 루 마지막 단계들(사이트 `rouxLast`): 두 블록 + 위 코너가 윗면 돌리기 하나 안에서(`exact`면 돌리지 않고) 맞고, 단계마다 더 볼 것
+fn roux_last(n: usize, state: &State, goal: Goal, exact: bool) -> bool {
     let topo = cube_topology(n);
     let top_corners: Vec<usize> = slab(n, |f| f.contains(&U))
         .into_iter()
@@ -272,7 +277,7 @@ fn roux_last(n: usize, state: &State, goal: Goal) -> bool {
     let ulur = edge_slab(n, |f| f.contains(&U) && has(f, &[L, R]));
     let nn = n * n;
     let mid = (nn - 1) / 2;
-    (0..4).any(|k| {
+    top_turns(exact).any(|k| {
         let s = turn_face(n, state, U, k);
         let colors = face_colors(n, &s);
         all_frames(n).into_iter().any(|fr| {
@@ -515,7 +520,7 @@ fn turn_face(n: usize, state: &State, f: usize, k: usize) -> State {
     s
 }
 
-fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
+fn frame_goal(goal: Goal, v: &View, state: &State, exact: bool) -> bool {
     let n = v.n;
     let white = v.frame.iter().position(|&c| c == WHITE).unwrap_or(0);
     let g = cube_groups(n, white);
@@ -548,7 +553,7 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         Goal::FirstLayer => all_ok(v, &g.cross) && all_ok(v, &g.first_layer_corners),
         Goal::CornersPlaced2 => {
             all_ok(v, &g.first_layer_corners)
-                && (0..4).any(|k| {
+                && top_turns(exact).any(|k| {
                     let s = turn_face(n, state, v.top, k);
                     let colors = face_colors(n, &s);
                     let tv = View {
@@ -562,10 +567,10 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
         Goal::YellowCross => all_ok(v, &g.f2l) && top_edges_oriented(v, &g.last_layer_edges),
         Goal::Oll => all_ok(v, &g.f2l) && face_is(n, v.colors, v.top, v.frame[v.top]),
         Goal::YellowCorners => {
-            if !frame_goal(Goal::Oll, v, state) {
+            if !frame_goal(Goal::Oll, v, state, false) {
                 return false;
             }
-            (0..4).any(|k| {
+            top_turns(exact).any(|k| {
                 let s = turn_face(n, state, v.top, k);
                 let colors = face_colors(n, &s);
                 let tv = View {
@@ -579,7 +584,7 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
             if !all_ok(v, &g.f2l) {
                 return false;
             }
-            (0..4).any(|k| {
+            top_turns(exact).any(|k| {
                 let s = turn_face(n, state, v.top, k);
                 let colors = face_colors(n, &s);
                 let tv = View {
@@ -596,7 +601,19 @@ fn frame_goal(goal: Goal, v: &View, state: &State) -> bool {
 
 /// 목표가 됐나(사이트 `goalMet`)
 pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
-    if goal == Goal::Solved {
+    judge_goal(n, state, goal, false)
+}
+
+/// 상황 반복 연습의 통과(docs/47 16-84, 사이트 `drillGoalMet`). [`goal_met`]과 같되 남은 윗면 돌리기를 봐주지 않는다: 강
+/// 판정이 윗면 돌리기 하나를 봐주는 마지막 층 자리 목표(`Ll`·옆면 맞추기·코너 자리·코너 방향·2×2 코너 자리·루 CMLL·LSE)도
+/// 돌리지 않은 모양에서 맞아야 통과다. 판정은 센터 색(짝수 크기는 큐브 전체 방향) 기준이라 큐브를 통째로 돌려도 맞으면
+/// 통과다. 방향만 보는 목표(노란 십자·OLL 등)는 윗면 돌리기가 결과를 바꾸지 않아 [`goal_met`]과 같다
+pub fn drill_goal_met(n: usize, state: &State, goal: Goal) -> bool {
+    judge_goal(n, state, goal, true)
+}
+
+fn judge_goal(n: usize, state: &State, goal: Goal, exact: bool) -> bool {
+    if goal == Goal::Solved || (exact && goal == Goal::Ll) {
         return is_solved(n, state);
     }
     if goal == Goal::Ll {
@@ -620,7 +637,7 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
         Goal::RouxSb => {
             return any_frame(n, &colors, &[roux_block(n, L), roux_block(n, R)].concat())
         }
-        Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal),
+        Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal, exact),
         Goal::YauCross3 | Goal::YauCenters | Goal::YauCross => return yau_goal(n, &colors, goal),
         Goal::CfWhiteCorners | Goal::CfCornersPlaced | Goal::CfCorners => {
             return corners_first_corners(n, &colors, goal)
@@ -636,25 +653,7 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
             frame,
             top: OPPOSITE_FACE[white],
         };
-        frame_goal(goal, &v, state)
-    })
-}
-
-/// 상황 반복 연습의 통과(docs/47 16-55, 사이트 `drillGoalMet`). [`goal_met`]과 같되 [`Goal::Ll`]만 좁힌다: 다 맞았거나,
-/// 남은 차이가 쥐기 기준 윗면(색 `top_color`의 층) 돌리기 하나일 때만. [`goal_met`]의 `Ll`은 강 해 보기에서 일부러 넓게 둔
-/// 것(어느 면이든 한 번 돌려 맞으면)이라 연습에서는 공식 끝 수가 F′ 같은 다른 면이면 그 수를 치기 전에 통과했다
-pub fn drill_goal_met(n: usize, state: &State, goal: Goal, top_color: u8) -> bool {
-    if goal != Goal::Ll {
-        return goal_met(n, state, goal);
-    }
-    if is_solved(n, state) {
-        return true;
-    }
-    (0..6).any(|f| {
-        (1..4).any(|k| {
-            let s = turn_face(n, state, f, k);
-            is_solved(n, &s) && face_is(n, &face_colors(n, &s), f, top_color)
-        })
+        frame_goal(goal, &v, state, exact)
     })
 }
 

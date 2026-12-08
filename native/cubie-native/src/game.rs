@@ -11,9 +11,9 @@ use std::collections::VecDeque;
 
 use cube_core::keys::{two_hand_keymap, Command, KeyInput, KeyInterpreter, KeyResult, Keymap};
 use cube_core::notation::format_move;
+use cube_core::picture::scramble_picture_333;
 use cube_core::scramble::{scramble, ScrambleEvent};
 use cube_core::session::{SessionCue, SolvePhase, SolveRecord, SolveSession};
-use cube_core::picture::scramble_picture_333;
 use cube_core::state::{apply_move, is_solved_with, State};
 use cube_core::{parse_moves, solved_cube, CubeMove};
 
@@ -137,6 +137,8 @@ pub struct Game {
     pub(crate) drill: Option<cube_core::drill::DrillSession>,
     /// 진행기가 알린 일(비트: 1 다시 칠함 · 2 통과), 앱이 꺼내 간다
     pub(crate) drill_events: u32,
+    /// 반복 연습의 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐, docs/47 16-84)
+    pub(crate) drill_random_place: bool,
     /// 그림 큐브(docs/55, 3×3만): 섞기는 그림 섞기, 맞춤은 센터 방향까지(사이트 미니 `kind`, 웹 `picture/`)
     picture: bool,
 }
@@ -167,6 +169,7 @@ impl Game {
             placed: None,
             drill: None,
             drill_events: 0,
+            drill_random_place: false,
             picture: false,
         }
     }
@@ -633,7 +636,8 @@ mod tests {
         assert!(!g.is_solved());
         // 그림 섞기 전체를 거꾸로 두면 센터까지 맞아 마지막 수에서 끝난다
         g.scramble(42);
-        let inverse = cube_core::notation::invert_moves(&parse_moves(3, &scramble_picture_333(42)).unwrap());
+        let inverse =
+            cube_core::notation::invert_moves(&parse_moves(3, &scramble_picture_333(42)).unwrap());
         let last = inverse.len() - 1;
         for (i, m) in inverse.into_iter().enumerate() {
             assert_eq!(g.play(m), i == last);

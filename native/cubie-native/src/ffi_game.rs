@@ -687,6 +687,15 @@ pub unsafe extern "C" fn cubie_game_drill_start(
     g.game.drill_start(stage, case_id, seed)
 }
 
+/// 반복 연습의 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐). 연습 중이면 다음 상황부터 따른다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_set_random_place(g: *mut CubieGame, on: bool) {
+    unsafe { &mut *g }.game.set_drill_random_place(on);
+}
+
 /// 반복 연습 끝내기
 ///
 /// # Safety
@@ -1159,7 +1168,10 @@ mod tests {
             cubie_game_set_picture(g, true);
             assert!(cubie_game_picture(g));
             let mut ups = [0i8; 54 * 3];
-            assert_eq!(cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3), 162);
+            assert_eq!(
+                cubie_game_shown_picture_ups(g, ups.as_mut_ptr(), 54 * 3),
+                162
+            );
             assert_eq!(&ups[12..15], &[0, 0, -1]);
             let u = cube_core::parse_moves(3, "U").unwrap()[0];
             (*g).game.key_move_for_test(u);

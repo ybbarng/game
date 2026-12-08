@@ -1,18 +1,32 @@
 import {
+  applyMoves,
   type CubeMove,
+  cubeTopology,
   faceColors,
+  isRotation,
   maskAtSlots,
   parseMoves,
   type StickerMask,
+  solvedCube,
 } from "@game/cube-engine";
 import { createRng } from "@game/mighty-engine";
-import type { PuzzleState } from "@game/puzzle-core";
+import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { caseStart as algCaseStart } from "../algs/check";
 import { goalMet, maskFor } from "../learn/judge";
-import { DrillSession, drillStart, drillStartWith, fillAlgs } from "./drill";
-import { cubieStageById } from "./size-stages";
-import type { AnyStage, DrillCase } from "./types";
+import {
+  caseSetup,
+  DrillSession,
+  drillStart,
+  drillStartWith,
+  fillAlgs,
+  freeFace,
+  pictureColors,
+  pictureState,
+} from "./drill";
+import { CUBIE_STAGES, cubieStageById } from "./size-stages";
+import { type AnyStage, type DrillCase, stageSize } from "./types";
 
 const open = (stage: string, pick: string, seed = 7) =>
   DrillSession.open(stage, pick, seed) as DrillSession;
@@ -91,6 +105,130 @@ describe("상황 반복 연습 진행기", () => {
     one.setFollow(1);
     one.next();
     expect([one.case.id, one.followIndex]).toEqual(["pll-t", 1]);
+  });
+});
+
+/** 큐브 전체 방향 24가지 */
+const ORIENT = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) =>
+  ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()),
+);
+const turn = (n: number, s: PuzzleState, alg: string) =>
+  alg ? applyMoves(n, s, parseMoves(n, alg)) : s;
+
+describe("상황 시작 모양(docs/47 16-84)", () => {
+  it("가운데 칸이 쥐기 방향이다: 상황 만들기 수에 큐브 돌리기가 있어도 쥔 방향 그대로 놓는다(가운데 칸을 옮기는 가운데 줄·넓게 돌리기가 든 상황은 뺀다)", () => {
+    const bad: string[] = [];
+    let checked = 0;
+    for (const stage of CUBIE_STAGES.filter((s) => stageSize(s) % 2 === 1)) {
+      const n = stageSize(stage);
+      const held = faceColors(n, turn(n, solvedCube(n), stage.hold));
+      const centers = cubeTopology(n)
+        .pieces.filter((p) => p.stickers.length === 1)
+        .flatMap((p) => p.stickers);
+      const mid = (n + 1) / 2;
+      for (const c of stage.cases) {
+        if (
+          caseSetup(stage, c).some(
+            (m) => !isRotation(n, m) && m.from <= mid && m.to >= mid,
+          )
+        )
+          continue;
+        for (const [seed, random] of [
+          [1, false],
+          [2, true],
+          [3, true],
+        ] as const) {
+          const s = drillStart(stage, c, createRng(seed), random);
+          const have = faceColors(n, s);
+          checked += 1;
+          if (!centers.every((i) => have[i] === held[i]))
+            bad.push(`${stage.id}/${c.id}/${seed}`);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(900);
+    expect(bad).toEqual([]);
+  });
+
+  it("처음 맞추기 「맞은 둘이 마주 봄」: 시작 모양에서 맞은 엣지 블럭 둘이 옆 센터 블럭과 맞아 있다(공식 안 y′만큼 돌아가 있지 않다)", () => {
+    const stage = cubieStageById("beginner-edges") as AnyStage;
+    const c = stage.cases.find((x) => x.name.includes("마주")) as DrillCase;
+    const s = pictureState(stage, c);
+    const colors = faceColors(3, s);
+    // 쥐기 z2: 윗면 둘레 옆면 윗줄 가운데 칸(엣지 블럭 옆 스티커)과 그 면 센터 칸
+    const sides = [1, 2, 4, 5].filter(
+      (f) => colors[f * 9 + 1] === colors[f * 9 + 4],
+    );
+    expect(sides.length).toBe(2);
+  });
+
+  it("시작 위치 무작위가 꺼져 있으면(기본) 시작 모양의 보이는 칸은 상황 그림 그대로이고, 켜면 위치만 바꾸는 층을 돌린 모양 가운데 하나다", () => {
+    const bad: string[] = [];
+    for (const stage of CUBIE_STAGES)
+      for (const c of stage.cases)
+        for (const seed of [4, 5]) {
+          const pic = pictureColors(stage, c).join();
+          const mask = maskFor(stageSize(stage), stage.mask);
+          const shown = (s: PuzzleState) => {
+            const v = mask ? maskAtSlots(s, mask) : null;
+            return Array.from(faceColors(stageSize(stage), s), (x, i) =>
+              v && v[i] !== "visible" ? null : x,
+            ).join();
+          };
+          const off = drillStart(stage, c, createRng(seed));
+          if (shown(off) !== pic) bad.push(`꺼짐 ${stage.id}/${c.id}/${seed}`);
+          const face = freeFace(stage);
+          const on = shown(drillStart(stage, c, createRng(seed), true));
+          const turns = face ? ["", face, `${face}2`, `${face}'`] : [""];
+          if (
+            !turns.some(
+              (t) =>
+                shown(drillStartWith(stage, c, [], t)) === on ||
+                // 채우기가 보이는 칸을 바꾸지 않으니 그림을 돌린 것과도 같다
+                shown(turn(stageSize(stage), pictureState(stage, c), t)) === on,
+            )
+          )
+            bad.push(`켜짐 ${stage.id}/${c.id}/${seed}`);
+        }
+    expect(bad).toEqual([]);
+  });
+
+  it("공식 모음에서 온 상황의 그림은 공식 모음 그림과 같은 모양이다(큐브 전체 방향만 다를 수 있다). 다른 것은 정한 셋뿐이다", () => {
+    const differs: string[] = [];
+    let checked = 0;
+    for (const stage of CUBIE_STAGES)
+      for (const c of stage.cases) {
+        if (!c.source || c.setup) continue;
+        const n = stageSize(stage);
+        const site = algCaseStart(c.source);
+        const pic = pictureState(stage, c);
+        checked += 1;
+        if (!ORIENT.some((g) => statesEqual(turn(n, site, g), pic)))
+          differs.push(`${stage.id}/${c.id}`);
+      }
+    expect(checked).toBeGreaterThan(150);
+    // PLL V: 대표 공식 안 큐브 돌리기(y)를 상쇄해 쥔 방향으로 놓았다(공식 모음 그림은 그만큼 돌아간 채다). 4×4 패리티
+    // 둘: 공식 모음은 흰 면 위로, 연습은 흰 면 아래로(z2) 쥔다(전부터 그랬다, OLL 패리티는 큐브 돌리기 상쇄도 더해진다)
+    expect(differs).toEqual([
+      "pll/pll-v",
+      "parity-4x4/parity-4x4-oll",
+      "parity-4x4/parity-4x4-pll",
+    ]);
+  });
+
+  it("위치만 바꾸는 층: 쥐기 z2 단계는 윗면, 흰 면 위로 쥔 십자·첫 층 코너는 아랫면, 코너 먼저 두 단계는 없다", () => {
+    const face = (id: string) => freeFace(cubieStageById(id) as AnyStage);
+    expect(
+      [
+        "f2l",
+        "pll",
+        "beginner-edges",
+        "beginner-cross",
+        "beginner-first-corners",
+        "cf-corners",
+        "cf-edges",
+      ].map(face),
+    ).toEqual(["U", "U", "U", "D", "D", "", ""]);
   });
 });
 
