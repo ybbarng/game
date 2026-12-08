@@ -239,7 +239,7 @@ function duckQuiz(
     choices: options.map((o) => o.cards),
     quiz: {
       kind: "quiz",
-      question: `내가 마지막으로 내요. 지금까지 나온 카드에 ${points}점이 들어 있어요. 내면 이 턴을 먹지 않는 카드를 모두 고르면?`,
+      question: `${scene.heartsBroken ? "하트가 깨진 뒤예요. " : ""}내가 마지막으로 내요. 지금까지 나온 카드에 ${points}점이 들어 있어요. 내면 이 턴을 먹지 않는 카드를 모두 고르면?`,
       scene: toScenario(scene),
       options: options.map((o) => o.label),
       answer: onlyIndex(options.map((o) => sameSet(o.cards, safe))),
@@ -249,9 +249,9 @@ function duckQuiz(
           ? `${topic(names(safe))} 그보다 낮아서 내도 먹지 않아요.`
           : `내 ${suit} 카드는 모두 그보다 높아서 무엇을 내도 먹어요.`,
         safe.length > 1
-          ? `${safe.length === 2 ? "둘 다" : "모두"} 피할 수 있지만, 그 가운데 가장 높은 ${obj(cardLabel(highest(safe)))} 내서 털어 내는 게 아래로 피하기예요.`
+          ? `${safe.length === 2 ? "둘 다" : "모두"} 아래로 피하기예요. 그 가운데 가장 높은 ${ro(cardLabel(highest(safe)))} 피하면 높은 카드를 먼저 털어 낼 수 있어서, 많이 해 본 사람들이 권하는 요령이에요.`
           : safe.length === 0
-            ? `어차피 먹는다면 가장 높은 ${ro(cardLabel(highest(playable)))} 먹어서 높은 카드를 털어 내면 좋아요.`
+            ? `어차피 먹는다면 가장 높은 ${ro(cardLabel(highest(playable)))} 먹어서 높은 카드를 털어 내라고 많이 해 본 사람들이 권해요.`
             : "",
       ]
         .filter(Boolean)
@@ -260,7 +260,6 @@ function duckQuiz(
   };
 }
 
-/** 점수 없는 턴을 마지막 자리에서 높은 카드로 먹으면 몇 점인가 */
 /**
  * 점수 없는 턴을 마지막 자리에서 높은 카드로 먹으면 몇 점인가.
  * 내 선 무늬 카드가 모두 이기는(어차피 먹는) 장면만 쓴다. 아니면 만들 때 실패한다
@@ -340,7 +339,7 @@ const set = (...cards: Card[]) => ({ label: names(cards), cards });
 /** 누가 먹나 넷: 따라 낸 사람이 먹음·선이 그대로 먹음·버린 높은 카드는 못 이김·내가 먹음 */
 export const WINNER_QUIZZES: readonly SceneQuiz[] = [
   winnerQuiz({ leader: 1, plays: ["D5", "DK", "D3", "D9"] }),
-  winnerQuiz({ leader: 3, plays: ["C10", "C4", "C7", "C2"] }),
+  winnerQuiz({ leader: 3, plays: ["C10", "C4", "C7", "C5"] }),
   winnerQuiz({ leader: 0, plays: ["C6", "SA", "C9", "C3"] }),
   winnerQuiz({ leader: 2, plays: ["S5", "HA", "SJ", "S8"] }),
 ];
@@ -490,13 +489,24 @@ export const HEART_LEAD_QUIZ: SceneQuiz = pointsQuiz(
   [1, 4, 13],
 );
 
-/** 아래로 피하기 넷: 마지막 자리(낮은 카드 있음·없음·점수 없는 턴), 뒤에 낼 사람이 남은 자리 */
+/**
+ * 아래로 피하기 다섯: 마지막 자리(낮은 카드 여럿·한 장·없음, 점수 없는 턴), 뒤에 낼 사람이 남은 자리
+ */
 export const DUCK_QUIZZES: readonly SceneQuiz[] = [
   duckQuiz(
     { leader: 1, plays: ["D9", "HQ", "D5"], hand: ["D2", "D6", "D10", "DK"] },
     [set("D2"), set("D2", "D6"), set("D2", "D6", "D10")],
   ),
-  duckQuiz({ leader: 1, plays: ["C4", "C2", "H8"], hand: ["C9", "CJ", "CA"] }, [
+  duckQuiz(
+    {
+      leader: 1,
+      plays: ["H6", "HJ", "H4"],
+      hand: ["H9", "HQ", "HA"],
+      heartsBroken: true,
+    },
+    [set("H9"), set("H9", "HQ"), { label: "없어요", cards: [] }],
+  ),
+  duckQuiz({ leader: 1, plays: ["C4", "C3", "H8"], hand: ["C9", "CJ", "CA"] }, [
     set("C9"),
     set("C9", "CJ"),
     { label: "없어요", cards: [] },

@@ -402,7 +402,7 @@ test(
     await next();
     // 마지막 자리 퀴즈: 내 손패도 그림에 보인다
     await expect(page.getByText("내 손패 4장")).toBeVisible();
-    await answer(["◆2·◆6", "없어요", "0점", "◆4·◆7"]);
+    await answer(["◆2·◆6", "♥9", "없어요", "0점", "◆4·◆7"]);
     await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
     expect(errors).toEqual([]);
   },

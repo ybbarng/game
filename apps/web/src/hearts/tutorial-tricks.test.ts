@@ -108,8 +108,8 @@ const TRICK_QUIZZES = [...WINNER_QUIZZES, ...POINTS_QUIZZES, HEART_LEAD_QUIZ];
 const ALL = [...TRICK_QUIZZES, ...PLAY_QUIZZES, ...DUCK_QUIZZES];
 
 describe("퀴즈 모양", () => {
-  it("퀴즈는 모두 16개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
-    expect(ALL).toHaveLength(16);
+  it("퀴즈는 모두 17개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
+    expect(ALL).toHaveLength(17);
     for (const { quiz } of ALL) {
       expect(quiz.answer, quiz.question).toBeGreaterThanOrEqual(0);
       expect(quiz.answer).toBeLessThan(quiz.options.length);
@@ -253,6 +253,62 @@ describe("답과 해설의 사실을 엔진으로 다시 센다", () => {
   });
 });
 
+/** 장면이 실제 판에서 나올 수 없는 까닭(없으면 빈 목록) */
+function impossibilities(scene: TrickScene): string[] {
+  const problems: string[] = [];
+  const hand = scene.hand ?? [];
+  const cards = [...scene.plays, ...hand];
+  if (new Set(cards).size !== cards.length) problems.push("카드가 겹친다");
+  const lead = scene.plays[0] as Card;
+  if (scene.first) {
+    if (lead !== "C2") problems.push("첫 턴의 첫 카드가 ♣2가 아니다");
+    if (scene.plays.some(isPenaltyCard))
+      problems.push("첫 턴에 점수 카드가 나왔다");
+  } else if (cards.includes("C2"))
+    problems.push("첫 턴이 아닌데 ♣2가 남아 있다");
+  if (isHeart(lead) && !scene.heartsBroken)
+    problems.push("하트가 깨지기 전에 하트로 선을 잡았다");
+  if (scene.heartsBroken && scene.first)
+    problems.push("첫 턴인데 하트가 깨졌다");
+  // 내 손패 장 수와 턴 차례: 한 판 13턴, 첫 턴이면 13장(이번 턴에 낸 카드 포함)
+  if (scene.hand) {
+    const mine = scene.plays.findIndex((_, i) => seatAt(scene, i) === 0);
+    const atStart = hand.length + (mine >= 0 ? 1 : 0);
+    if (scene.first ? atStart !== 13 : atStart < 1 || atStart > 12)
+      problems.push(`손패 ${atStart}장이 턴 차례와 맞지 않는다`);
+    // 내가 이미 냈다면 그 카드를 낼 수 있었어야 한다
+    if (mine >= 0 && suitOf(scene.plays[mine] as Card) !== suitOf(lead)) {
+      if (hand.some((c) => suitOf(c) === suitOf(lead)))
+        problems.push("선 무늬가 있는데 내가 버렸다");
+    }
+  }
+  return problems;
+}
+
+describe("장면이 실제 판에서 나올 수 있다", () => {
+  it.each(ALL.map((q) => [q.quiz.question, q] as const))(
+    "%s",
+    (_q, { scene }) => {
+      expect(impossibilities(scene)).toEqual([]);
+    },
+  );
+
+  it("판별이 나올 수 없는 장면을 잡는다", () => {
+    expect(impossibilities({ leader: 1, plays: ["C10", "C2"] })).toEqual([
+      "첫 턴이 아닌데 ♣2가 남아 있다",
+    ]);
+    expect(
+      impossibilities({ leader: 1, plays: ["C2", "H3"], first: true }),
+    ).toEqual(["첫 턴에 점수 카드가 나왔다"]);
+    expect(impossibilities({ leader: 1, plays: ["H2"] })).toEqual([
+      "하트가 깨지기 전에 하트로 선을 잡았다",
+    ]);
+    expect(
+      impossibilities({ leader: 1, plays: ["D2"], hand: ["D2", "D3"] }),
+    ).toEqual(["카드가 겹친다"]);
+  });
+});
+
 describe("모든 경우를 덮는다", () => {
   it("다 낸 턴: 따라 낸 사람·선·나가 먹는 경우, 버린 높은 카드, 점수 다섯 갈래(없음·하트만·스페이드 Q만·둘 다·하트 턴)", () => {
     const cases = new Set<string>();
@@ -316,7 +372,7 @@ describe("모든 경우를 덮는다", () => {
     );
   });
 
-  it("아래로 피하기: 마지막 자리(피할 카드 여럿·없음·점수 없는 턴), 뒤에 낼 사람이 남은 자리", () => {
+  it("아래로 피하기: 마지막 자리(피할 카드 여럿·한 장·없음, 점수 없는 턴), 뒤에 낼 사람이 남은 자리", () => {
     const cases = DUCK_QUIZZES.map(({ scene }) => {
       if (scene.plays.length < 3) return "뒤에 낼 사람이 남음";
       const safe = enginePlayable(scene).filter(
@@ -325,14 +381,17 @@ describe("모든 경우를 덮는다", () => {
       if (scene.plays.every((c) => !isPenaltyCard(c))) return "점수 없는 턴";
       return safe.length === 0
         ? "피할 카드 없음"
-        : `피할 카드 ${Math.min(safe.length, 2)}장 이상`;
+        : safe.length === 1
+          ? "피할 카드 한 장"
+          : "피할 카드 여럿";
     });
     expect(cases.sort()).toEqual(
       [
         "뒤에 낼 사람이 남음",
         "점수 없는 턴",
         "피할 카드 없음",
-        "피할 카드 2장 이상",
+        "피할 카드 한 장",
+        "피할 카드 여럿",
       ].sort(),
     );
   });
