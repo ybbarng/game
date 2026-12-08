@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { judgeMove, puzzleState, solutionMove } from "./study";
-import { gainProblems, hangingAtStart } from "./tactic-gain";
+import { explainFacts, gainProblems, hangingAtStart } from "./tactic-gain";
 import {
   explainTactic,
   openedLines,
@@ -77,6 +77,15 @@ export function tacticSuite(kinds: readonly Tactic[], only = false) {
         );
       },
     );
+
+    if (only)
+      it.each(rows)(
+        "%s: 해설에 쓴 사실(누가 무엇을 지키는지, 지키는 기물 없이 노려지는지, 남아서 잡을 수 있는지)이 판과 맞다",
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          expect(explainFacts(position, solutionMove(p), p.tactic)).toEqual([]);
+        },
+      );
 
     if (only)
       it.each(rows.filter(([, p]) => CAPTURING.includes(p.tactic)))(

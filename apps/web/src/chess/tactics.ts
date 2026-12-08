@@ -147,6 +147,15 @@ export interface TacticShape {
 const blackPiece = (cell: string | undefined) =>
   isBlack(cell) && cell?.[1] !== "K";
 
+/** 그 칸을 지키는 흑 기물 칸들(그 칸에 선 기물 자신은 빼고, 지금 판의 줄 막힘대로) */
+function blackGuards(board: Board, at: number): number[] {
+  return board.flatMap((cell, from) =>
+    from !== at && isBlack(cell) && attacksFrom(board, from).includes(at)
+      ? [from]
+      : [],
+  );
+}
+
 /** 판에서 그 칸 기물을 뺀 판 */
 const without = (board: Board, at: number): Board =>
   board.map((c, i) => (i === at ? "" : c));
@@ -197,6 +206,8 @@ function underminingShapes(pos: Position, move: Move, after: Board) {
  * 과부하(Overloading): 백이 흑 기물 하나를 잡는다(잡기만으로는 이득이 아니다, `evenCapture`). 잡은 칸을 되잡을 수
  * 있는 흑 기물은 하나뿐이고(지키는 기물), 그 기물은 다른 흑 기물(폰 말고)도 혼자 지킨다. 되잡으러 가면 그 다른
  * 기물을 지키는 흑 기물이 없고 백이 노린다.
+ * 「혼자 지킨다」는 처음 판에서도 센다: 잡히는 기물과 다른 기물 모두 처음 판에서 지키는 흑 기물이 그 기물 하나뿐이다.
+ * 처음 판의 줄 막힘대로 세므로, 백 기물이 비켜야 생기는 지킴(엑스레이)은 처음 판 지킴으로 치지 않는다.
  */
 function overloadShapes(pos: Position, move: Move, after: Board) {
   const to = move.to;
@@ -207,6 +218,11 @@ function overloadShapes(pos: Position, move: Move, after: Board) {
   const defenders = [...new Set(recaptures.map((r) => r.from))];
   if (defenders.length !== 1) return [];
   const guard = defenders[0] as number;
+  const onlyGuard = (at: number) => {
+    const guards = blackGuards(pos.board, at);
+    return guards.length === 1 && guards[0] === guard;
+  };
+  if (!onlyGuard(to)) return [];
   // 지키는 기물이 되잡은 판
   const recaptured = applyMove(afterPos, recaptures[0] as Move).board;
   const targets = attacksFrom(after, guard).filter((t) => {
@@ -215,6 +231,7 @@ function overloadShapes(pos: Position, move: Move, after: Board) {
       t !== to &&
       blackPiece(cell) &&
       cell[1] !== "P" &&
+      onlyGuard(t) &&
       attacked(after, t, "w") &&
       !attacked(without(after, guard), t, "b") &&
       attacked(recaptured, t, "w") &&
