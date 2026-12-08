@@ -301,7 +301,7 @@ function connectDieLines(puzzle: Capture, first: boolean): string[] {
     const j = groupOf(joined.board, exit);
     const others = j.stones.filter((s) => s !== exit && !g.stones.includes(s));
     out.push(
-      `백이 ${named(exit)}에 이으면 ${wa(whiteStones(others))} 이어져 백 ${points(j.stones.length)}이 되지만, 활로가 ${named(j.liberties[0] as number)} 하나뿐이라 다시 단수예요.`,
+      `백이 ${named(exit)}에 이으면 ${wa(whiteStones(others))} 이어져 ${subj(`백 ${points(j.stones.length)}`)} 되지만, 활로가 ${named(j.liberties[0] as number)} 하나뿐이라 다시 단수예요.`,
     );
   }
   for (const w of wrongSides(puzzle)) {
@@ -862,7 +862,7 @@ function explainNarrow(puzzle: Life, first: boolean): string[] {
   out.push(
     before.length === 0
       ? `백이 먼저 ${move}에 두면 백이 둘러싼 눈 자리 ${subj(listNames(grown))} 생겨 살아요.`
-      : `백이 먼저 ${move}에 두면 백이 둘러싼 눈 자리가 ${listNames(before)} ${places(before.length)}에서 ${listNames(grown)} ${places(grown.length)}으로 늘어 살아요.`,
+      : `백이 먼저 ${move}에 두면 백이 둘러싼 눈 자리가 ${listNames(before)} ${places(before.length)}에서 ${ro(`${listNames(grown)} ${places(grown.length)}`)} 늘어 살아요.`,
     rest.length === 0
       ? `흑이 ${move}에 두어 막으면 백이 둘러싼 눈 자리가 남지 않아 두 눈을 만들 수 없어요.`
       : `흑이 ${move}에 두어 막으면 백이 둘러싼 눈 자리는 ${listNames(rest)}만 남아 두 눈을 만들 수 없어요.`,
