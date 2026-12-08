@@ -284,16 +284,13 @@
 | `real` | 실전 | 1 | 0 | 1 |
 | 합계 | | 12 | 5 | 6 |
 
-- 규칙 한눈에 화면 `GostopRulesScreen`(`gostop/components/GostopApp.tsx`). 화면 항목 글은 `gostop/rules-screen.ts`의 `GOSTOP_RULE_ITEMS`이고, 배우기 글·엔진과 맞는지 `rules-screen.test.ts`가 본다(PR #571 뒤).
+- 규칙 한눈에 화면 `GostopRulesScreen`(`gostop/components/GostopApp.tsx`). 화면 항목 글은 `gostop/rules-screen.ts`의 `GOSTOP_RULE_ITEMS`이고, 배우기 글·엔진과 맞는지 `rules-screen.test.ts`가 본다.
 - 다시 보기 해설 `explainGostop`(`gostop/kit.ts`): 고수가 고르는 수와 견준다.
 - 화투 카드 모음 `/hwatu-cards`(`hwatu/components/HwatuGallery.tsx`): 게임 목록에 없는 확인용 화면.
 - 문제 묶음·수 배우기: 없음(docs/21 표도 「해당 없음」).
-- 이 문서의 「지금 있는 것」은 PR #571(브랜치 `nyrongppong-stop-quiz`) 머지 뒤 상태로 썼다. 이 문서를 쓸 때 #571은 머지 전이었다. 고스톱에서 #571이 바꾸는 곳은 넷이다. 쪽 수는 그대로다.
-  - `points` 단원 쌍피 설명: 「×2가 적힌」 → 「11월과 12월에는 오른쪽 위에 「쌍」 도장이 찍힌 피가 한 장씩」.
-  - `points` 단원 싹쓸이: 「다만 판의 마지막 차례에 쓸면 받지 않아요」를 더함.
-  - `gostop` 단원 폭탄: 「다음 두 차례는 뒤집기만」 → 「더미만 뒤집는 차례를 두 번 쓸 수 있어요. 언제 쓸지는 내가 골라요」(docs/28 1절도 같게 고침).
-  - 규칙 화면 항목을 `GostopApp.tsx` 안에서 `gostop/rules-screen.ts`로 옮기고, 싹쓸이 예외·폭탄 뒤 뒤집기 글을 더하고, `rules-screen.test.ts`로 지킨다.
-- 3인 독박도 PR #575(브랜치 `gostop-dokbak-last-go`) 머지 뒤 상태로 썼다. 이 문서를 쓸 때 #575는 머지 전이었다. #575는 진 두 사람이 모두 고를 불렀을 때 「둘 가운데 나중에 고를 부른 사람」이 내게 엔진(`goOrder`, `lastGoLoser`)과 docs/28 1절을 고치고, 배우기·규칙 화면 글 한 곳씩을 맞춘다. 예전에는 마지막 고가 이긴 사람이면 자리 번호가 앞선 진 사람이 냈다. 머지 차례는 #571 → #575 → 이 문서(#567)다.
+- 이 문서를 쓰는 동안 머지된 두 PR이 고스톱 글을 바꿨다. 위 표와 2절 「지금 있는 것」은 두 PR 뒤 상태다.
+  - #571(`fix(hwatu)`): `points` 단원 쌍피 설명을 그림대로 「쌍」 도장으로, 싹쓸이에 「판의 마지막 차례에 쓸면 받지 않아요」를, `gostop` 단원 폭탄을 「더미만 뒤집는 차례가 두 번 생겨요. 그 두 번을 언제 쓸지는 내가 골라요」로 고쳤다(docs/28 1절도 같게). 규칙 화면 항목을 `gostop/rules-screen.ts`로 옮기고 `rules-screen.test.ts`로 지킨다.
+  - #575(`fix(gostop)`): 3인에서 진 두 사람이 모두 고를 불렀으면 둘 가운데 나중에 고를 부른 사람이 독박을 내게 엔진(`goOrder`, `lastGoLoser`)과 docs/28 1절을 고치고, `bak` 단원 「고박」 줄과 규칙 화면 「박」 항목에 같은 문장을 더했다. 예전에는 마지막 고가 이긴 사람이면 자리 번호가 앞선 진 사람이 냈다.
 
 ## 4. 만드는 차례 제안
 
@@ -322,13 +319,13 @@
 5. **컴퓨터 비교로 정답을 정하는 문제를 둘까, 기준은 세 배로 할까?** 운이 커서 정답이 흔들릴 수 있고, 정답은 「상대가 중수처럼 둔다고 볼 때」의 정답이다(1절 「컴퓨터 비교」의 한계). 추천: 1절 정의대로 차이가 큰 장면만 문제로 두고 해설에 그 전제를 밝힌다. 세 배라는 값은 이 문서가 고른 것이라 HQ가 정한다.
 6. **H4 같은 달 찾기에 시간 기록을 둘까?** 추천: 두지 않는다(배우기는 겨루기가 아니다). 원하면 나중에 더한다.
 7. **카드 게임에도 「수 배우기」 칸을 둘까?** 추천: 둔다. 배우기 첫 화면에 「규칙 배우기 / 문제」 두 칸(docs/23 2절과 같은 자리). 이름은 HQ·사용자가 정한다.
-8. **(정함, PR #575에서 고침) 3인에서 진 두 사람이 모두 고를 불렀고 마지막 고가 이긴 사람일 때, 독박은 누가 내나?** 예전 엔진은 이때 자리 번호가 앞선 진 사람에게 물렸다. HQ가 「진 사람 가운데 나중에 고를 부른 사람」으로 정했고, #575가 엔진과 docs/28 1절을 그렇게 고쳤다. G5와 정산 문제 묶음은 고친 규칙으로 쓴다.
+8. **(정함, #575로 고침) 3인에서 진 두 사람이 모두 고를 불렀고 마지막 고가 이긴 사람일 때, 독박은 누가 내나?** HQ가 「진 사람 가운데 나중에 고를 부른 사람」으로 정했고, #575가 엔진·docs/28 1절·배우기 글·규칙 화면을 그렇게 고쳐 머지됐다. G5와 정산 문제 묶음은 이 규칙으로 쓴다.
 
 ## 6. 근거 자료
 
 열어 읽은 것
 - 저장소: `docs/27-hwatu.md`, `docs/28-gostop.md`, `docs/21-new-game-checklist.md` 8절·게임별 상태 표, `docs/23-strategy-learning.md` 1·2절, `docs/standing-rules.md` 1절, `docs/map.json` `hwatu-gostop`.
-- 코드: `packages/hwatu/src/cards.ts`, `packages/gostop-engine/src/rules.ts`·`score.ts`·`scenario.ts`, `packages/gostop-engine/src/match.ts` 정산 부분(`settlementFor`·`settleChongtong`), `packages/gostop-ai/src/knowledge.ts`(함수 이름과 주석), `packages/gostop-ai/src/search.ts`(굴려 보기), `packages/gostop-ai/src/bots.ts`의 중수·고수가 `greedyDecide`를 부르는 곳, `packages/minhwatu-ai/src/bots.ts`의 굴려 보기가 `greedyScorer`로 고르는 곳, `apps/web/src/hwatu/components/HwatuArt.tsx` `SsangpiMark`, `apps/web/src/gostop/tutorial.ts`(main과 PR #571 브랜치), `apps/web/src/gostop/rules-screen.ts`(PR #571 브랜치), `apps/web/src/gostop/kit.ts`, `apps/web/src/gostop/components/GostopApp.tsx`, `apps/web/src/hwatu/components/HwatuGallery.tsx`, `apps/web/src/app/hwatu-cards/page.tsx`.
+- 코드: `packages/hwatu/src/cards.ts`, `packages/gostop-engine/src/rules.ts`·`score.ts`·`scenario.ts`, `packages/gostop-engine/src/match.ts` 정산 부분(`settlementFor`·`settleChongtong`), `packages/gostop-ai/src/knowledge.ts`(함수 이름과 주석), `packages/gostop-ai/src/search.ts`(굴려 보기), `packages/gostop-ai/src/bots.ts`의 중수·고수가 `greedyDecide`를 부르는 곳, `packages/minhwatu-ai/src/bots.ts`의 굴려 보기가 `greedyScorer`로 고르는 곳, `apps/web/src/hwatu/components/HwatuArt.tsx` `SsangpiMark`, `apps/web/src/gostop/tutorial.ts`, `apps/web/src/gostop/rules-screen.ts`, `packages/gostop-engine/src/match.ts`의 `lastGoLoser`(#575), `apps/web/src/gostop/kit.ts`, `apps/web/src/gostop/components/GostopApp.tsx`, `apps/web/src/hwatu/components/HwatuGallery.tsx`, `apps/web/src/app/hwatu-cards/page.tsx`.
 - 바깥: 위키백과 「고스톱」(https://ko.wikipedia.org/wiki/고스톱, 점수·고·박·흔들기·폭탄·뻑·쪽·따닥, 전략 절 없음), 위키백과 「화투」(https://ko.wikipedia.org/wiki/화투, 달 그림 이름·종류·쌍피·국진).
 
 확인 안 함

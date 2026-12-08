@@ -182,8 +182,8 @@
 | `real` | 실전 | 1 | 0 | 1 |
 | 합계 | | 9 | 3 | 6 |
 
-- 규칙 한눈에 화면 `MinhwatuRulesScreen`(`minhwatu/components/MinhwatuApp.tsx`). 화면 항목 글은 `minhwatu/rules-screen.ts`의 `MINHWATU_RULE_ITEMS`이고 `rules-screen.test.ts`가 엔진 규칙과 맞는지 본다(PR #571 뒤). 시작 화면·방 만들기의 규칙 한 줄 요약은 `minhwatu/rules-text.ts`.
-- 이 문서의 「지금 있는 것」은 PR #571(브랜치 `nyrongppong-stop-quiz`) 머지 뒤 상태로 썼다. 이 문서를 쓸 때 #571은 머지 전이었다. 민화투에서 #571은 배우기 글을 바꾸지 않는다. 규칙 화면 항목을 `MinhwatuApp.tsx` 안에서 `minhwatu/rules-screen.ts`로 옮기고, 초단 설명을 「옵션에서 켜면 … 약으로 세요」에서 「처음에 켜져 있고 옵션에서 끌 수 있어요」로 기본값에 맞춘다.
+- 규칙 한눈에 화면 `MinhwatuRulesScreen`(`minhwatu/components/MinhwatuApp.tsx`). 화면 항목 글은 `minhwatu/rules-screen.ts`의 `MINHWATU_RULE_ITEMS`이고 `rules-screen.test.ts`가 엔진 규칙과 맞는지 본다. 시작 화면·방 만들기의 규칙 한 줄 요약은 `minhwatu/rules-text.ts`.
+- 이 문서를 쓰는 동안 머지된 #571(`fix(hwatu)`)은 민화투 배우기 글을 바꾸지 않았다. 규칙 화면 항목을 `minhwatu/rules-screen.ts`로 옮기고, 초단 설명을 「옵션에서 켜면 … 약으로 세요」에서 「처음에 켜져 있고 옵션에서 끌 수 있어요」로 기본값에 맞췄다.
 - 다시 보기 해설 `explainMinhwatu`(`minhwatu/kit.ts`).
 - 문제 묶음: 없음.
 
@@ -212,7 +212,7 @@
 
 열어 읽은 것
 - 저장소: `docs/29-minhwatu.md`, `docs/27-hwatu.md`, `docs/21-new-game-checklist.md` 8절, `docs/23-strategy-learning.md` 1·2절, `docs/standing-rules.md` 1절, `docs/map.json` `hwatu-minhwatu`, [고스톱 커리큘럼](./60-curriculum-gostop.md).
-- 코드: `packages/minhwatu-engine/src/score.ts`·`rules.ts`·`scenario.ts`, `match.ts`의 `matchOnFloor`·`flip`, `packages/minhwatu-ai/src/bots.ts`의 굴려 보기(`rollout`이 `greedyScorer`로 고르는 곳), `apps/web/src/minhwatu/rules-screen.ts`·`rules-text.ts`(rules-screen은 PR #571 브랜치), `apps/web/src/minhwatu/tutorial.ts`·`kit.ts`, `apps/web/src/minhwatu/components/MinhwatuApp.tsx`(규칙 화면 위치).
+- 코드: `packages/minhwatu-engine/src/score.ts`·`rules.ts`·`scenario.ts`, `match.ts`의 `matchOnFloor`·`flip`, `packages/minhwatu-ai/src/bots.ts`의 굴려 보기(`rollout`이 `greedyScorer`로 고르는 곳), `apps/web/src/minhwatu/rules-screen.ts`·`rules-text.ts`, `apps/web/src/minhwatu/tutorial.ts`·`kit.ts`, `apps/web/src/minhwatu/components/MinhwatuApp.tsx`(규칙 화면 위치).
 - 바깥: 위키백과 「민화투」(https://ko.wikipedia.org/wiki/민화투, 짧은 글: 2~4명, 비약·풍약·초약 뜻. 점수·정산·전략은 없음), 위키백과 「화투」(종류별 끗수).
 
 확인 안 함

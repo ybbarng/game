@@ -108,7 +108,7 @@ H1(열두 달)은 [고스톱 커리큘럼](./60-curriculum-gostop.md) 2절 「0�
 - 연습 형태: 설명 쪽 → 퀴즈 → 미션(스톱하기, 박 하기).
 - 정답 확인: 엔진 계산.
 - 출처: docs/30 1-2절, `match.ts` 스톱 부분(`handValue`로 판정), BGA 도움말(스톱 한도 5·10, 실패한 스톱과 뽕 바가지 30·50, 이 사이트는 30·20).
-- 지금 있는 것: `stop`(설명 「스톱」이 스톱 조건·바가지와 자연뽕 한 문장(「스톱할 때도, 판 끝 벌점을 셀 때도 같아요」)을, 「박(털기)」이 박과 뽕 바가지를 다룸, 퀴즈 1 「1월·2월이 남았어요」, 미션 「스톱하기」). 퀴즈 해설은 「상대가 자연뽕을 들면 나와 같거나 낮을 수도 있어요 … 그래도 상대 다섯 장이 이렇게 될 일은 천 번에 한 번도 안 돼요」이고, 이 숫자는 `nyrongppong/tutorial-rules.test.ts`가 상대 다섯 장의 모든 경우를 세어 962,598가지 가운데 521가지로 지킨다.
+- 지금 있는 것: `stop`(설명 「스톱」이 스톱 조건·바가지와 자연뽕 한 문장(「스톱할 때도, 판 끝 벌점을 셀 때도 같아요」)을, 「박(털기)」이 박과 뽕 바가지를 다룸, 퀴즈 1 「1월·2월이 남았어요」, 미션 「스톱하기」). 퀴즈 해설은 「상대가 자연뽕을 들면 나와 같거나 낮을 수도 있어요 … 그래도 상대 다섯 장이 나와 같거나 낮아질 일은 천 번에 한 번도 안 돼요」이고, 이 숫자는 `nyrongppong/tutorial-rules.test.ts`가 상대 다섯 장의 모든 경우를 세어 962,598가지 가운데 521가지로 지킨다.
 - 없는 것: 박 미션, 스톱 실패 장면.
 
 **N5 판 끝 점수**
@@ -213,11 +213,11 @@ H1(열두 달)은 [고스톱 커리큘럼](./60-curriculum-gostop.md) 2절 「0�
 | `play` | 실전 | 1 | 0 | 1 |
 | 합계 | | 7 | 4 | 5 |
 
-- 이 문서의 「지금 있는 것」은 PR #571(브랜치 `nyrongppong-stop-quiz`) 머지 뒤 상태로 썼다. 이 문서를 쓸 때 #571은 머지 전이었다. 나이롱뽕에서 #571이 바꾸는 곳은 셋이다. 쪽 수는 그대로다.
-  - `stop` 단원 「스톱」 쪽에 자연뽕 한 문장을 더한다.
-  - 퀴즈 해설의 틀린 셈(「다섯 장 합은 가장 작아도 6이라 상대가 나보다 낮을 수 없어요」, 엔진은 자연뽕을 뺀 합으로 견주므로 상대가 2월 석 장과 1월 두 장이면 2로 더 낮다)을 「그래도 상대 다섯 장이 이렇게 될 일은 천 번에 한 번도 안 돼요」로 바로잡고, 시험 `tutorial-rules.test.ts`로 지킨다.
-  - 규칙 화면 항목을 `NyrongppongApp.tsx` 안에서 `nyrongppong/rules-screen.ts`로 옮기고, 자연뽕 항목을 「석 장」에서 「석 장 이상」으로, 「그 석 장은」에서 「그 달 카드는 벌점에 세지 않아요」로 고쳐 `rules-screen.test.ts`로 지킨다.
-- 규칙 한눈에 화면 `NyrongppongRulesScreen`(`nyrongppong/components/NyrongppongApp.tsx`). 화면 항목 글은 `nyrongppong/rules-screen.ts`의 `NYRONGPPONG_RULE_ITEMS`(PR #571 뒤).
+- 이 문서를 쓰는 동안 머지된 #571(`fix(hwatu)`)이 나이롱뽕 글을 바꿨다. 위 표와 2절 「지금 있는 것」은 그 뒤 상태다. 쪽 수는 그대로다.
+  - `stop` 단원 「스톱」 쪽에 자연뽕 한 문장을 더했다.
+  - 퀴즈 해설의 틀린 셈(「다섯 장 합은 가장 작아도 6이라 상대가 나보다 낮을 수 없어요」, 엔진은 자연뽕을 뺀 합으로 견주므로 상대가 2월 석 장과 1월 두 장이면 2로 더 낮다)을 「그래도 상대 다섯 장이 나와 같거나 낮아질 일은 천 번에 한 번도 안 돼요」로 바로잡고, 시험 `tutorial-rules.test.ts`로 지킨다.
+  - 규칙 화면 항목을 `nyrongppong/rules-screen.ts`로 옮기고, 자연뽕 항목을 「석 장」에서 「석 장 이상」으로, 「그 석 장은」에서 「그 달 카드는 벌점에 세지 않아요」로 고쳐 `rules-screen.test.ts`로 지킨다.
+- 규칙 한눈에 화면 `NyrongppongRulesScreen`(`nyrongppong/components/NyrongppongApp.tsx`). 화면 항목 글은 `nyrongppong/rules-screen.ts`의 `NYRONGPPONG_RULE_ITEMS`.
 - 다시 보기 해설 `explainNyrongppong`(`nyrongppong/kit.ts`): 스톱은 짐작한 확률, 버리기는 고수와 견줌.
 - 문제 묶음: 없음.
 
@@ -248,7 +248,7 @@ H1(열두 달)은 [고스톱 커리큘럼](./60-curriculum-gostop.md) 2절 「0�
 
 열어 읽은 것
 - 저장소: `docs/30-nyrongppong.md`, `docs/27-hwatu.md`, `docs/21-new-game-checklist.md` 8절, `docs/23-strategy-learning.md` 1·2절, `docs/standing-rules.md` 1절, `docs/map.json` `hwatu-nyrongppong`, [고스톱 커리큘럼](./60-curriculum-gostop.md).
-- 코드: `packages/nyrongppong-engine/src/hand.ts`(약·자연뽕·벌점), `match.ts`의 뽕 자격·스톱 판정·약 내기·판 시작 부분, `rules.ts`(`STANDARD_RULES`), `scenario.ts`(내보내는 함수), `apps/web/src/nyrongppong/tutorial.ts`(main과 PR #571 브랜치 `nyrongppong-stop-quiz`)·`kit.ts`, `apps/web/src/nyrongppong/rules-screen.ts`(#571 브랜치), `apps/web/src/nyrongppong/tutorial-rules.test.ts`(#571 브랜치, 시험 이름과 기대값 521·962,598), `apps/web/src/nyrongppong/components/NyrongppongApp.tsx`(규칙 화면 위치).
+- 코드: `packages/nyrongppong-engine/src/hand.ts`(약·자연뽕·벌점), `match.ts`의 뽕 자격·스톱 판정·약 내기·판 시작 부분, `rules.ts`(`STANDARD_RULES`), `scenario.ts`(내보내는 함수), `apps/web/src/nyrongppong/tutorial.ts`·`kit.ts`, `apps/web/src/nyrongppong/rules-screen.ts`, `apps/web/src/nyrongppong/tutorial-rules.test.ts`(시험 이름과 기대값 521·962,598), `apps/web/src/nyrongppong/components/NyrongppongApp.tsx`(규칙 화면 위치).
 - 바깥: Board Game Arena 「Nylon-ppong」 도움말(https://en.doc.boardgamearena.com/Gamehelpnylonppong, 가져오고 버리기·뽕·스톱 한도·여섯 장 약 표·바가지. 전략 내용 없음).
 
 확인 안 함
