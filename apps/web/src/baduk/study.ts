@@ -176,6 +176,23 @@ export const targetOf = (puzzle: BadukPuzzle) => at(puzzle.target);
 /** 첫 정답 자리 */
 export const solutionOf = (puzzle: BadukPuzzle) => at(puzzle.solution);
 
+/**
+ * 사활을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금.
+ * 이름 있는 모양은 더 깊게 읽는다. 다섯·여섯 집을 잡으려면 백이 안에 든 흑 돌을 따낸 뒤 다시 급소에 두고 채워야 해서
+ * 따내기까지 수가 길다(뭉친 다섯 집·오궁도화는 22수, 매화육궁은 32수가 있어야 따낸다). life.test.ts·life-ko.test.ts가 함께 쓴다
+ */
+export const SHAPE_DEPTH: Readonly<Record<number, number>> = {
+  3: 8,
+  4: 16,
+  5: 28,
+  6: 34,
+};
+export const lifeDepth = (
+  puzzle: Extract<BadukPuzzle, { kind: "life" }>,
+): number =>
+  (puzzle.shape && SHAPE_DEPTH[puzzle.area.length]) ||
+  Math.min(16, 2 * puzzle.area.length + 2);
+
 /** 사활 문제의 읽는 범위 */
 export function lifeProblem(
   puzzle: Extract<BadukPuzzle, { kind: "life" }>,

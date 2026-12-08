@@ -18,6 +18,7 @@ import {
 } from "./puzzles";
 import {
   judgeMove,
+  lifeDepth,
   lifeProblem,
   PUZZLE_SIZE,
   puzzleState,
@@ -35,16 +36,6 @@ const shapes = lives.filter((p) => p.shape !== undefined);
 const rows = <T extends { id: string }>(ps: T[]) =>
   ps.map((p) => [p.id, p] as const);
 const name = (p: number) => pointName(p, PUZZLE_SIZE);
-
-/**
- * 사활을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금.
- * 이름 있는 모양은 더 깊게 읽는다. 다섯·여섯 집을 잡으려면 백이 안에 든 흑 돌을 따낸 뒤 다시 급소에 두고 채워야 해서
- * 따내기까지 수가 길다(뭉친 다섯 집·오궁도화는 22수, 매화육궁은 32수가 있어야 따낸다)
- */
-const SHAPE_DEPTH: Record<number, number> = { 3: 8, 4: 16, 5: 28, 6: 34 };
-const lifeDepth = (p: Life) =>
-  (p.shape && SHAPE_DEPTH[p.area.length]) ||
-  Math.min(16, 2 * p.area.length + 2);
 
 describe("사활 문제(두 눈 만들기·눈 빼앗기)", () => {
   it.each(rows(lives))(

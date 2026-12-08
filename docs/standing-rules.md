@@ -102,7 +102,7 @@
 
 ## 6. 파일 형식
 
-- `docs/map.json`은 starship-map/1 형식을 따른다. 형식 원본은 `~/personal/projects/starship/src/protocol/map.ts`. 갈림길(`fork`) status는 `open`·`decided`만(끝났으면 `decided`와 `decided`에 정한 내용).
+- `docs/map.json`은 starship-map/1 형식을 따른다. 형식 원본은 `~/personal/projects/starship/src/protocol/map.ts`. 갈림길(`fork`) status는 `open`·`decided`만(끝났으면 `decided`와 `decided`에 정한 내용). **갈림길 `recommend`는 `options` 가운데 하나와 글자까지 같게 쓴다(2026-12-08).** 지도 화면은 똑같은 선택지에만 추천 ★을 단다. 근거는 `docs/map-recommend-notes.md`나 관련 문서에 둔다(갈림길 형식에 메모 칸이 없다). 점검: `scripts/map-fork-recommend.test.mjs`.
 - 책상(`~/.local/state/secretary/desk/*.json`) 형식 원본은 `~/personal/projects/starship/docs/desk.md`.
 - **사용자에게 고르기·확인을 물을 때는 그림으로 견준다(2026-11-27).** 같은 상황에서 안마다 실제 화면을 한 수씩(또는 한 단계씩) 찍어 나란히 둔 페이지를 로컬 HTML 파일(git 밖 `private/` 아래)로 만들어 카드에 경로를 단다. 글로만 쓴 긴 표·설명은 피한다. Artifact는 바깥 서비스에 올리는 일이라 사용자가 원하거나 정말 필요할 때만 쓴다.
 - **화면을 바꾼 결과는 HQ가 그림을 직접 열어 본 뒤에 보이거나 머지한다(2026-11-29).** 시험 숫자·서브에이전트 보고로 끝내지 않는다. 같은 자리의 일관성(오른쪽·왼쪽 자리, 숫자·표시 꼴), 같은 말 되풀이, 위계(누르는 것이 눈에 띄는가)를 한 번 훑고, 걸리면 고친 뒤에 보인다. 이상한 곳을 사용자가 찾게 넘기지 않는다.
@@ -174,3 +174,4 @@
 | 2026-11-29 | HQ가 사용자 물음을 승인으로 받아 #482에서 해법 이름 다섯을 확인 없이 바꿨다. 그 가운데 「2단계 OLL·PLL」 → 「마지막 층을 공식으로」는 다른 해법도 공식을 써서 이 해법만 공식을 쓰는 것처럼 읽혔다. 사용자가 「2단계 OLL·PLL」로 되돌리고 둘째 이름을 없앴다(사용자 확정) | 2절 해법·강의 이름은 사용자가 정한다, 바꿀 때는 확인 뒤에, 같은 자리의 다른 이름과 견줘 구별되는지 본다 | `course-method.test.ts` 「해법·강의 이름은 사용자가 정한 값 그대로」(고정 값), `screen-words.test.ts` 「되돌린 옛 이름 …」 |
 | 2026-12-08 | Cubie 공식 연습 「맞은 둘이 마주 봄」이 공식 안 y′만큼 돌아간 채 시작해 앞면 색이 맞지 않았고, 윗면 돌리기가 남아도 통과였으며, 상황을 고른 뒤 큐브를 다시 눌러야 키가 먹었다. 상황 만들기를 공식의 거꾸로로만 정하고 쥔 방향을 보지 않았고, 16-55가 남은 윗면 돌리기를 일부러 봐줬다 | 2-1절 공식 연습 시작 모양·통과 | `drill.test.ts` 「상황 시작 모양」, `drill-pass.test.ts`, 코어 `drill.rs`, 공통 자료 `drill.json`, 앱 `SheetWindows.close(_:then:)`(docs/47 16-84) |
 | 2026-12-07 | HQ가 #560 검토에서 찾음. 느린 시험 줄이기 자동 작업이 평균 수 시험의 섞기(약 2초)를 `beforeAll`로 옮겨 「시험 하나 0.33초」로 보고했다. vitest 5 JSON 보고로 재 보니 시험 시간은 `beforeAll`·모듈 맨 위를 빼고(`beforeEach`는 넣음), 파일 시간은 첫 시험 앞에서 한 일을 뺀다. 줄지 않고 감시에서만 숨었다 | 4절 감시가 재는 범위 밖으로 옮겨 숫자만 줄이지 않는다 | #560에서 `beforeAll`을 빼 첫 해법 시험이 섞기 시간을 안게 되돌림. 기계 점검은 없음(자동 작업은 이 파일을 읽는다) |
+| 2026-12-08 | HQ가 #570 검토에서 찾음. 지도 갈림길 57개 가운데 39개가 추천 글에 근거를 덧붙이거나 줄여 써서 선택지와 글자가 달라, starship 지도 화면에 추천 ★이 어느 선택지에도 붙지 않았다 | 6절 갈림길 `recommend`는 선택지와 글자까지 같게, 근거는 문서로 | `scripts/map-fork-recommend.test.mjs`(추천 ∈ 선택지), 옮긴 근거 `docs/map-recommend-notes.md` |
