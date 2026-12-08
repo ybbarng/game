@@ -1,7 +1,9 @@
 // @vitest-environment node
 // 고스톱 배우기 글과 규칙 화면 글이 엔진 동작(싹쓸이 예외, 폭탄 뒤 뒤집기)과 같은 말을 하는지 본다.
 import {
+  type Action,
   createGostopScenario,
+  decisionFor,
   type GameEvent,
   type GostopScenarioOptions,
   type GostopState,
@@ -78,9 +80,16 @@ describe("싹쓸이: 판의 마지막 차례에 쓸면 피를 받지 않는다",
   });
 });
 
-describe("폭탄: 다음 두 차례는 더미만 뒤집는다", () => {
-  it("엔진: 폭탄 뒤 그 자리가 내지 않고 뒤집을 차례가 둘 남는다", () => {
-    const r = step(
+describe("폭탄: 더미만 뒤집는 차례를 두 번 쓸 수 있고, 언제 쓸지는 고른다", () => {
+  function act(state: GostopState, seat: number, action: Action) {
+    const r = step(state, seat, action);
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  }
+
+  /** 0번이 2월로 폭탄을 하고, 1번이 한 장 낸 뒤 다시 0번 차례 */
+  function afterBomb(): GostopState {
+    const bombed = act(
       scene({
         hands: [
           ["02p", "02q", "02r", "05p"],
@@ -92,14 +101,29 @@ describe("폭탄: 다음 두 차례는 더미만 뒤집는다", () => {
       0,
       { type: "bomb", month: 2 },
     );
-    if (!r.ok) throw new Error(r.error);
-    expect(r.state.flipOwed[0]).toBe(2);
+    return act(bombed, 1, { type: "play", card: "10p" });
+  }
+
+  it("엔진: 폭탄 다음 차례에 카드를 내도 되고, 더미만 뒤집어도 된다", () => {
+    const s = afterBomb();
+    expect(s.turn).toBe(0);
+    expect(decisionFor(s, 0)).toMatchObject({ kind: "play", flip: true });
+
+    const played = act(s, 0, { type: "play", card: "05p" });
+    expect(played.hands[0]).toEqual([]);
+    expect(played.flipOwed[0]).toBe(2);
+
+    const flipped = act(s, 0, { type: "flip" });
+    expect(flipped.hands[0]).toEqual(["05p"]);
+    expect(flipped.flipOwed[0]).toBe(1);
   });
 
   it.each([
     ["배우기 「흔들기·폭탄·총통」", () => lessonBody("흔들기·폭탄·총통")],
     ["규칙 화면 「흔들기·폭탄·총통」", () => ruleItem("흔들기·폭탄·총통")],
-  ])("%s 글도 다음 두 차례를 말한다", (_where, text) => {
-    expect(text()).toContain("다음 두 차례");
+  ])("%s 글도 두 번 쓸 수 있고 언제 쓸지 고른다고 말한다", (_where, text) => {
+    expect(text()).toContain("더미만 뒤집는 차례를 두 번 쓸 수 있어요");
+    expect(text()).toContain("언제 쓸지는 내가 골라요");
+    expect(text()).not.toContain("다음 두 차례");
   });
 });
