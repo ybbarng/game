@@ -23,7 +23,7 @@ import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import { chessAdvisor } from "./advisor";
 import type { ChessPuzzle } from "./puzzles";
-import { attacksFrom } from "./tactics";
+import { attacksFrom, checkersAfter } from "./tactics";
 
 /** 문제 장면에서 시작하는 판. 늘 백(나, 0번 자리)이 둘 차례다 */
 export function puzzleState(puzzle: ChessPuzzle): ChessState {
@@ -252,6 +252,37 @@ export function explainMatePuzzle(
       lines.push(
         "흑 킹이 자기 기물에 막혀 8번째 가로줄을 벗어나지 못하는 뒷줄 메이트예요.",
       );
+  }
+  if (puzzle.kind === "mate" && puzzle.theme === "double-check") {
+    const start = puzzleState(puzzle).position;
+    const first = solutionMove(puzzle);
+    const board = applyMove(start, first).board;
+    const checkers = checkersAfter(start, first);
+    if (checkers.length >= 2) {
+      const who = checkers
+        .map(
+          (at) =>
+            `${KIND_NAMES[(board[at] as string)[1] as Kind]}(${squareName(at)})`,
+        )
+        .join("·");
+      lines.push(
+        puzzle.mateIn === 1
+          ? `${subj(who)} 한꺼번에 체크하는 이중 체크예요. 한 수로 두 체크를 함께 막거나 잡을 수 없어 킹이 피해야 하는데, 갈 칸이 없어요.`
+          : `첫 수 ${puzzle.solution}에 ${subj(who)} 한꺼번에 체크했어요(이중 체크). 한 수로 두 체크를 함께 막거나 잡을 수 없어 흑은 킹을 옮길 수밖에 없었어요.`,
+      );
+    }
+  }
+  if (puzzle.kind === "mate" && puzzle.theme === "undermining") {
+    const first = solutionMove(puzzle);
+    const afterFirst = applyMove(puzzleState(puzzle).position, first);
+    const moved = blackMoved(afterFirst, before);
+    if (moved && moved.to === first.to && move.to === first.to) {
+      const piece = `${KIND_NAMES[(afterFirst.board[moved.from] as string)[1] as Kind]}(${squareName(moved.from)})`;
+      const square = squareName(first.to);
+      lines.push(
+        `흑 ${topic(piece)} ${obj(square)} 지키던 기물이에요. ${ro(square)} 와서 잡은 그 기물을 다시 잡아 없애요(지키는 기물 없애기).`,
+      );
+    }
   }
   if (puzzle.kind === "mate" && puzzle.theme === "deflection") {
     const afterFirst = applyMove(

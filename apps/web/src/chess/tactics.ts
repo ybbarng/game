@@ -3,9 +3,11 @@ import {
   attacked,
   type Board,
   inBounds,
+  inCheck,
   indexOf,
   KIND_NAMES,
   type Kind,
+  legalMoves,
   type Move,
   moveToSan,
   PIECE_POINTS,
@@ -14,21 +16,34 @@ import {
   xyOf,
 } from "@game/chess-engine";
 
-import { ro } from "@/lib/josa";
+import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
 /*
- * 체스 전술 문제(포크·핀·스큐어·발견 공격)의 모양을 판에서 알아보고 말로 풀어 준다(docs/23).
+ * 체스 전술 문제(포크·핀·스큐어·발견 공격, 2026-12-08 더한 지키는 기물 없애기·과부하·사이에 끼우기·중간 수)의
+ * 모양을 판에서 알아보고 말로 풀어 준다(docs/23, docs/26 6절).
  * 문제 데이터가 말하는 전술이 정말 그 모양인지 단위 시험이 이것으로 확인하고, 해설도 장면에서 만든다.
  * 백이 둔 수만 본다(문제는 늘 백 차례).
  */
 
-export type Tactic = "fork" | "pin" | "skewer" | "discovered";
+export type Tactic =
+  | "fork"
+  | "pin"
+  | "skewer"
+  | "discovered"
+  | "undermining"
+  | "overload"
+  | "interference"
+  | "intermezzo";
 
 export const TACTIC_NAMES: Record<Tactic, string> = {
   fork: "포크",
   pin: "핀",
   skewer: "스큐어",
   discovered: "발견 공격",
+  undermining: "지키는 기물 없애기",
+  overload: "과부하",
+  interference: "사이에 끼우기",
+  intermezzo: "중간 수",
 };
 
 const KNIGHT: readonly [number, number][] = [
@@ -123,6 +138,168 @@ export interface TacticShape {
   targets: number[];
   /** 핀·스큐어: 줄 뒤쪽 기물 */
   back?: number;
+  /** 지키는 기물 없애기·과부하·사이에 끼우기: 지키던 흑 기물이 수 앞 판에서 서 있던 칸 */
+  guard?: number;
+}
+
+/** 흑 기물(킹 말고)인가 */
+const blackPiece = (cell: string | undefined) =>
+  isBlack(cell) && cell?.[1] !== "K";
+
+/** 판에서 그 칸 기물을 뺀 판 */
+const without = (board: Board, at: number): Board =>
+  board.map((c, i) => (i === at ? "" : c));
+
+/**
+ * 잡는 수가 잡기만으로는 이득이 아닌가: 흑이 되잡을 수 있고, 잡힌 흑 기물이 잡은 백 기물보다 비싸지 않다.
+ * 지키는 기물 없애기·과부하의 이득은 잡은 기물이 아니라 그 뒤에 지킴이 무너진 기물에서 나와야 한다
+ */
+function evenCapture(pos: Position, move: Move, after: Board) {
+  const taken = pos.board[move.to] ?? "";
+  const mover = pos.board[move.from] ?? "";
+  return (
+    blackPiece(taken) &&
+    attacked(after, move.to, "b") &&
+    worth(taken) <= worth(mover)
+  );
+}
+
+/**
+ * 지키는 기물 없애기(Undermining): 백이 흑 기물 하나를 잡는데, 그 기물이 지키던 다른 흑 기물(폰 말고)이
+ * 잡은 뒤에는 지키는 흑 기물 없이 백에게 노려진다. 잡기만으로는 이득이 아니다(`evenCapture`).
+ */
+function underminingShapes(pos: Position, move: Move, after: Board) {
+  const guard = move.to;
+  if (!evenCapture(pos, move, after)) return [];
+  const targets = attacksFrom(pos.board, guard).filter((t) => {
+    const cell = pos.board[t] ?? "";
+    return (
+      t !== guard &&
+      blackPiece(cell) &&
+      cell[1] !== "P" &&
+      after[t] === cell &&
+      attacked(after, t, "w") &&
+      !attacked(after, t, "b")
+    );
+  });
+  return targets.length > 0
+    ? [{ tactic: "undermining" as const, by: move.to, targets, guard }]
+    : [];
+}
+
+/**
+ * 과부하(Overloading): 백이 흑 기물 하나를 잡는다(잡기만으로는 이득이 아니다, `evenCapture`). 잡은 칸을 되잡을 수
+ * 있는 흑 기물은 하나뿐이고(지키는 기물), 그 기물은 다른 흑 기물(폰 말고)도 혼자 지킨다. 되잡으러 가면 그 다른
+ * 기물을 지키는 흑 기물이 없고 백이 노린다.
+ */
+function overloadShapes(pos: Position, move: Move, after: Board) {
+  const to = move.to;
+  if (!evenCapture(pos, move, after)) return [];
+  const defenders = after.flatMap((cell, at) =>
+    blackPiece(cell) && attacksFrom(after, at).includes(to) ? [at] : [],
+  );
+  if (defenders.length !== 1) return [];
+  const guard = defenders[0] as number;
+  // 지키는 기물이 되잡은 판
+  const recaptured: Board = after.map((c, i) =>
+    i === to ? (after[guard] ?? "") : i === guard ? "" : c,
+  );
+  const targets = attacksFrom(after, guard).filter((t) => {
+    const cell = after[t] ?? "";
+    return (
+      t !== to &&
+      blackPiece(cell) &&
+      cell[1] !== "P" &&
+      attacked(after, t, "w") &&
+      !attacked(without(after, guard), t, "b") &&
+      attacked(recaptured, t, "w") &&
+      !attacked(recaptured, t, "b")
+    );
+  });
+  return targets.length > 0
+    ? [
+        {
+          tactic: "overload" as const,
+          by: to,
+          targets: [to, ...targets],
+          guard,
+        },
+      ]
+    : [];
+}
+
+/**
+ * 사이에 끼우기(Interference): 흑의 미끄러지는 기물(룩·비숍·퀸)이 한 줄로 지키던 흑 기물(킹 말고) 사이 칸에
+ * 백 기물을 옮겨 그 줄을 끊는다. 끊긴 뒤 그 기물은 지키는 흑 기물 없이 백에게 노려진다.
+ */
+function interferenceShapes(pos: Position, move: Move, after: Board) {
+  const to = move.to;
+  if (pos.board[to] !== "") return [];
+  const shapes: TacticShape[] = [];
+  pos.board.forEach((cell, guard) => {
+    if (!isBlack(cell) || rays(cell[1] as Kind).length === 0) return;
+    for (const t of attacksFrom(pos.board, guard)) {
+      const target = pos.board[t] ?? "";
+      if (!blackPiece(target) || after[t] !== target) continue;
+      if (!between(guard, t).includes(to)) continue;
+      if (attacked(after, t, "w") && !attacked(after, t, "b"))
+        shapes.push({ tactic: "interference", by: to, targets: [t], guard });
+    }
+  });
+  return shapes;
+}
+
+/** 두 칸이 한 줄(가로·세로·대각선)이면 그 사이 칸들. 아니면 빈 목록 */
+function between(a: number, b: number): number[] {
+  const [ax, ay] = xyOf(a);
+  const [bx, by] = xyOf(b);
+  const dx = Math.sign(bx - ax);
+  const dy = Math.sign(by - ay);
+  if ((bx - ax) * dy !== (by - ay) * dx || (dx === 0 && dy === 0)) return [];
+  if (dx !== 0 && dy !== 0 && Math.abs(bx - ax) !== Math.abs(by - ay))
+    return [];
+  const out: number[] = [];
+  for (let x = ax + dx, y = ay + dy; x !== bx || y !== by; x += dx, y += dy)
+    out.push(indexOf(x, y));
+  return out;
+}
+
+/**
+ * 중간 수(Zwischenzug): 백이 지금 잡을 수 있는 흑 기물(폰·킹 말고)을 바로 잡지 않고, 아무것도 잡지 않는 체크부터
+ * 한다. 흑이 체크를 어떻게 받아도 그 기물은 제자리에 남아 백이 여전히 잡을 수 있다.
+ */
+function intermezzoShapes(pos: Position, move: Move) {
+  if (pos.board[move.to] !== "") return [];
+  const next = applyMove(pos, move);
+  if (!inCheck(next.board, "b")) return [];
+  const captures = legalMoves(pos).filter(
+    (m) =>
+      m.to !== move.to &&
+      blackPiece(pos.board[m.to]) &&
+      pos.board[m.to]?.[1] !== "P",
+  );
+  const squares = [...new Set(captures.map((m) => m.to))];
+  const replies = legalMoves(next);
+  const targets = squares.filter((s) => {
+    const cell = pos.board[s];
+    if (next.board[s] !== cell) return false;
+    return replies.every((r) => {
+      const board = applyMove(next, r).board;
+      return board[s] === cell && attacked(board, s, "w");
+    });
+  });
+  return targets.length > 0
+    ? [{ tactic: "intermezzo" as const, by: move.to, targets }]
+    : [];
+}
+
+/** 이 수로 흑 킹을 체크하는 백 기물 칸들(둘이면 이중 체크) */
+export function checkersAfter(pos: Position, move: Move): number[] {
+  const board = applyMove(pos, move).board;
+  const king = board.indexOf("bK");
+  return board.flatMap((cell, at) =>
+    cell[0] === "w" && attacksFrom(board, at).includes(king) ? [at] : [],
+  );
 }
 
 /** 백이 이 수를 두면 생기는 전술들 */
@@ -130,7 +307,12 @@ export function tacticsOf(pos: Position, move: Move): TacticShape[] {
   const after = applyMove(pos, move).board;
   const to = move.to;
   const mover = after[to] ?? "";
-  const shapes: TacticShape[] = [];
+  const shapes: TacticShape[] = [
+    ...underminingShapes(pos, move, after),
+    ...overloadShapes(pos, move, after),
+    ...interferenceShapes(pos, move, after),
+    ...intermezzoShapes(pos, move),
+  ];
 
   // 포크: 옮긴 기물 하나가 킹, 더 비싼 기물, 지키는 이 없는 기물 가운데 둘 이상을 함께 노린다.
   const forked = attacksFrom(after, to).filter((t) => {
@@ -237,5 +419,36 @@ export function explainTactic(
         `${head}: 길이 열려 ${subjOf(after, shape.by)} ${targets}${hasBatchim(KIND_NAMES[(after[shape.targets.at(-1) as number] as string)[1] as Kind]) ? "을" : "를"} 노려요(발견 공격).`,
         "옮긴 기물도 다른 곳을 노려, 흑은 두 노림을 한 번에 막지 못해요.",
       ];
+    case "undermining": {
+      const guarded = named(pos.board, shape.targets[0] as number);
+      return [
+        `${head}: ${obj(guarded)} 지키던 흑 ${obj(named(pos.board, shape.guard as number))} 잡아요(지키는 기물 없애기).`,
+        `이제 ${topic(guarded)} 지키는 흑 기물이 없는데, 백이 노리고 있어요.`,
+      ];
+    }
+    case "overload": {
+      const guard = named(pos.board, shape.guard as number);
+      const taken = named(pos.board, move.to);
+      const other = named(pos.board, shape.targets[1] as number);
+      return [
+        `${head}: 흑 ${topic(guard)} ${wa(taken)} ${obj(other)} 혼자 함께 지키고 있었어요(과부하).`,
+        `${subj(guard)} ${ro(squareName(move.to))} 되잡으러 가면 ${topic(other)} 지키는 흑 기물이 없어요.`,
+      ];
+    }
+    case "interference": {
+      const guarded = named(pos.board, shape.targets[0] as number);
+      return [
+        `${head}: 흑 ${wa(named(pos.board, shape.guard as number))} ${guarded} 사이에 끼어들어, 지키던 줄을 끊어요(사이에 끼우기).`,
+        `이제 ${topic(guarded)} 지키는 흑 기물이 없는데, 백이 노리고 있어요.`,
+      ];
+    }
+    case "intermezzo": {
+      const left = named(pos.board, shape.targets[0] as number);
+      return [
+        `${head}: 잡을 수 있는 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
+        `흑이 체크를 어떻게 받아도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
+        "바로 잡는 수보다 폰 둘 값 이상 더 앞서요.",
+      ];
+    }
   }
 }
