@@ -2,8 +2,8 @@
  * 룩 끝내기 방법 확인(docs/26 6절 「룩 끝내기 기초」). 수십만 판을 따라가 `pnpm --filter @game/chess-ai bench`로 돈다.
  * - 필리도르: 표본 판(`philidorStarts`) 모두에서, 방법(`philidorMove`)이 고른 백의 수와 흑이 둘 수 있는 모든 수로 닿는
  *   판을 끝까지 찾아 흑이 이기는 판이 하나도 없는지 본다. 고를 칸이 여럿이면 앞·뒤 고르기 둘 다
- * - 루세나: 위키백과 첫 그림과 같은 꼴(`lucenaCanonical`)에서 방법(`lucenaMove`)이 흑의 모든 응수에 이기는지 보고,
- *   이기지 못한 판을 기록과 맞춘다(아직 닫지 못한 범위, docs/26)
+ * - 루세나: 강의의 루세나 자리(`lucenaDefinition`, 210판) 모두에서 방법(`lucenaMove`)이 흑의 모든 응수에 맴돌지 않고
+ *   이기는지 본다. 고를 칸이 여럿이면 앞·뒤 고르기 둘 다. 승패표로 정의 판이 모두 이기는 판인지도 본다
  * 기록 새로 만들기: 방법이나 표본을 바꾸면 `UPDATE=1`로 돌려 찍힌 JSON으로 `rook-ending-proofs.json`을 바꾼다.
  * 아래 「도구」 시험들은 환경 변수를 줄 때만 돈다(방법을 고칠 때 실패 갈래·이기는 수를 찍는다).
  */
@@ -22,7 +22,7 @@ import {
 } from "./krpkr";
 import { buildLucenaTable, lucenaValue } from "./lucena-table";
 import {
-  lucenaCanonical,
+  lucenaDefinition,
   lucenaMove,
   lucenaStarts,
   philidorMove,
@@ -165,6 +165,10 @@ describe.runIf(!UPDATE && !TOOL)("루세나 승패표", () => {
     expect(
       starts.filter((s) => !lucenaValue(tableFor(s.p), s)).map(fen),
     ).toEqual([]);
+    // 강의의 루세나 자리(210판)는 이 판들 안에 든다
+    const taught = lucenaDefinition();
+    const keys = new Set(starts.map(rookKey));
+    expect(taught.filter((s) => !keys.has(rookKey(s))).map(fen)).toEqual([]);
     console.log(
       `루세나 승패표: 시작 ${starts.length} 모두 이김, ${((performance.now() - t0) / 1000).toFixed(1)}초`,
     );
@@ -237,7 +241,7 @@ describe("루세나 방법 점검(도구)", () => {
         1,
         Number(process.env.BKROWS ?? 8),
         Number(process.env.BRROWS ?? 8),
-        8,
+        Number(process.env.WRROWS ?? 8),
         7,
       ).filter((s) => files.includes(s.p & 7));
       const seen = new Set<number>();
@@ -249,7 +253,12 @@ describe("루세나 방법 점검(도구)", () => {
           queue.push(s);
         }
       }
+      console.log(
+        `시작 판 ${starts.length}, 승패표로 이기지 못하는 시작 판 ${starts.filter((s) => !lucenaValue(tableFor(s.p), s)).length}`,
+      );
       const bad = new Map<string, RookEnding[]>();
+      const succ = new Map<number, number[]>();
+      const used = new Map<string, number>();
       for (let i = 0; i < queue.length; i++) {
         const s = queue[i] as RookEnding;
         const g = lucenaMove(s);
@@ -260,6 +269,7 @@ describe("루세나 방법 점검(도구)", () => {
           bad.set("수 없음", list);
           continue;
         }
+        used.set(g.rule, (used.get(g.rule) ?? 0) + 1);
         const a = playRook(s, g);
         const o = rookOutcome(a);
         if (o === "win") continue;
@@ -271,17 +281,64 @@ describe("루세나 방법 점검(도구)", () => {
           continue;
         }
         if (o !== null || a.p < 0 || a.wr < 0 || a.br < 0) continue;
+        const next: number[] = [];
         for (const r of rookMoves(a)) {
           const b = playRook(a, r);
           if (rookOutcome(b) !== null || b.p !== s.p || b.wr < 0 || b.br < 0)
             continue;
           const k = rookKey(b);
+          next.push(k);
           if (seen.has(k)) continue;
           seen.add(k);
           queue.push(b);
         }
+        succ.set(rookKey(s), next);
       }
       console.log(`닿은 판 ${queue.length}`);
+      console.log(
+        `  쓰인 단계: ${[...used].map(([r, n]) => `${r} ${n}`).join(", ")}`,
+      );
+      // 맴돌기 검사: 다음 판이 모두 끝나는 판을 거꾸로 지워 가며, 끝까지 지워지지 않는 판(고리에 걸리거나 고리로 가는 판)을 센다
+      const pred = new Map<number, number[]>();
+      const outLeft = new Map<number, number>();
+      for (const [k, next] of succ) {
+        const uniq = [...new Set(next)];
+        outLeft.set(k, uniq.length);
+        for (const n of uniq) {
+          const list = pred.get(n) ?? [];
+          list.push(k);
+          pred.set(n, list);
+        }
+      }
+      const done: number[] = [];
+      for (const [k, n] of outLeft) if (n === 0) done.push(k);
+      // 버린 수·수 없음 판은 succ에 없어 끝난 판으로 본다(따로 센다)
+      for (const s of queue) if (!succ.has(rookKey(s))) done.push(rookKey(s));
+      const cleared = new Set<number>();
+      while (done.length) {
+        const k = done.pop() as number;
+        if (cleared.has(k)) continue;
+        cleared.add(k);
+        for (const p of pred.get(k) ?? []) {
+          const n = (outLeft.get(p) as number) - 1;
+          outLeft.set(p, n);
+          if (n === 0) done.push(p);
+        }
+      }
+      const looping = queue.filter((s) => !cleared.has(rookKey(s)));
+      console.log(`맴돌기(끝나지 않는) 판 ${looping.length}`);
+      const loopRules = new Map<string, number>();
+      for (const s of looping) {
+        const r = (lucenaMove(s) as { rule: string }).rule;
+        loopRules.set(r, (loopRules.get(r) ?? 0) + 1);
+      }
+      console.log(
+        `  단계별: ${[...loopRules].map(([r, n]) => `${r} ${n}`).join(", ")}`,
+      );
+      for (const s of looping.slice(0, Number(process.env.N ?? 3)))
+        console.log(
+          `  ${fen(s)}  방법 ${(lucenaMove(s) as { rule: string }).rule}`,
+        );
       for (const [rule, list] of bad) {
         console.log(`${rule}: 이기는 판을 버린 수 ${list.length}`);
         for (const s of list.slice(0, Number(process.env.N ?? 3))) {
@@ -961,15 +1018,17 @@ describe("룩 끝내기 방법 확인", () => {
     }
     const s = toRookEnding(cells, "w") as RookEnding;
     const lucena = s.pawn === "w";
-    const p = lucena ? proveLucena([s]) : provePhilidor([s]);
+    // TIE=last: 고르는 칸이 여럿일 때 뒤 칸을 고른다
+    const tie = process.env.TIE === "last" ? "last" : "first";
+    const p = lucena ? proveLucena([s], tie) : provePhilidor([s], tie);
     console.log(
       `판 하나: 판 ${p.nodes}, 실패 ${p.failures.length}, 가장 긴 ${p.longest}`,
     );
     if (p.failures.length && lucena)
       trace(
         s,
-        (x) => lucenaMove(x),
-        (x) => proveLucena([x]).failures.length === 0,
+        (x) => lucenaMove(x, tie),
+        (x) => proveLucena([x], tie).failures.length === 0,
       );
   });
   it.runIf(process.env.TRACE === "L")("루세나 실패 갈래", () => {
@@ -1073,23 +1132,24 @@ describe("룩 끝내기 방법 확인", () => {
     },
   );
   it.runIf(!UPDATE && !TOOL)(
-    "루세나: 위키백과 첫 그림 꼴 판에서 증명된 판과 실패한 판이 기록과 같다",
+    "루세나: 강의의 루세나 자리 모두에서 흑이 어떻게 두어도 방법이 이긴다(기록과 같다)",
     () => {
-      const starts = lucenaCanonical();
+      const starts = lucenaDefinition();
       expect(starts.length).toBe(RECORD.lucena.starts);
       for (const tie of ["first", "last"] as const) {
         const p = proveLucena(starts, tie);
         console.log(
           `루세나 ${tie}: 시작 ${starts.length}, 따라간 판 ${p.nodes}, 실패 ${p.failures.length}, 가장 긴 ${p.longest}`,
         );
-        expect(p.failures.map(fen)).toEqual(RECORD.lucena.failures[tie]);
+        expect(p.failures.map(fen)).toEqual([]);
+        expect(p.nodes).toBe(RECORD.lucena.nodes[tie]);
         expect(p.longest).toBe(RECORD.lucena.longest[tie]);
       }
     },
   );
   it.runIf(UPDATE)("기록 새로 만들기", () => {
     const ph = philidorStarts();
-    const lu = lucenaCanonical();
+    const lu = lucenaDefinition();
     const pf = provePhilidor(ph, "first");
     const pl = provePhilidor(ph, "last");
     const lf = proveLucena(lu, "first");
@@ -1104,11 +1164,9 @@ describe("룩 끝내기 방법 확인", () => {
           },
           lucena: {
             starts: lu.length,
+            nodes: { first: lf.nodes, last: ll.nodes },
             longest: { first: lf.longest, last: ll.longest },
-            failures: {
-              first: lf.failures.map(fen),
-              last: ll.failures.map(fen),
-            },
+            failures: lf.failures.length + ll.failures.length,
           },
         },
         null,

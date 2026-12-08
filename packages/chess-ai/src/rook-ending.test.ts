@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { playRook, type RookEnding, rankFor, toRookEnding } from "./krpkr";
 import {
   lucenaCanonical,
+  lucenaDefinition,
   lucenaMove,
   philidorAttack,
   philidorMove,
@@ -77,6 +78,24 @@ describe("루세나 방법", () => {
       expect(s.bk & 7).toBe((s.p & 7) + 2);
       expect(rankFor("w", s.bk)).toBe(8);
       expect(s.br & 7).toBe((s.p & 7) - 1);
+    }
+  });
+
+  it("강의의 루세나 자리는 210판이고, 모두 흑 킹이 8번째 가로줄에서 폰과 세 세로줄 이상 떨어지고 백 룩이 그 사이 1번째 가로줄에 있다", () => {
+    const list = lucenaDefinition();
+    expect(list.length).toBe(210);
+    for (const s of list) {
+      const pf = s.p & 7;
+      expect(s.wk).toBe(s.p - 8);
+      expect(rankFor("w", s.p)).toBe(7);
+      expect(pf).toBeGreaterThanOrEqual(1);
+      expect(pf).toBeLessThanOrEqual(5);
+      expect(rankFor("w", s.bk)).toBe(8);
+      expect((s.bk & 7) - pf).toBeGreaterThanOrEqual(3);
+      expect(rankFor("w", s.wr)).toBe(1);
+      expect(s.wr & 7).toBeGreaterThan(pf);
+      expect(s.wr & 7).toBeLessThan(s.bk & 7);
+      expect(s.br & 7).toBe(pf - 1);
     }
   });
 });

@@ -280,12 +280,15 @@ export function lucenaMove(
     );
   });
   if (checked && s.br >= 0 && rowOf(s.br) === rowOf(s.wk)) {
-    // 옆(가로줄)에서 오는 체크: 폰 곁(폰 바로 옆 칸)에 남으며, 흑 룩에서 먼 쪽(폰이 가려 주는 쪽) → 승급 쪽 위 칸
+    // 옆(가로줄)에서 오는 체크: 폰 곁(폰 바로 옆 칸)에 남으며, 폰 세로줄 너머(흑 룩 반대쪽, 폰이 가려 주는 쪽) → 승급 쪽 위 칸
     const pool = safeKing.length ? safeKing : kingMoves;
     const side = pool.filter((m) => kingDistance(m.to, s.p) <= 1);
     const list = best(
       side.length ? side : pool,
-      (m) => rankFor("w", m.to) * 10 - Math.abs(fileOf(m.to) - fileOf(s.br)),
+      (m) =>
+        ((fileOf(m.to) - pf) * (pf - fileOf(s.br)) > 0 ? 100 : 0) +
+        rankFor("w", m.to) * 10 -
+        Math.abs(fileOf(m.to) - fileOf(s.br)),
     );
     return pick(list, "dodge", tie);
   }
@@ -365,6 +368,12 @@ export function lucenaMove(
       safeKing.filter((m) => kingDistance(m.to, s.p) <= 1),
       (m) =>
         (hitsRook(m) ? 50 : 0) +
+        // 폰 옆 7번째 가로줄에 서 있으면 바로 위 8번째 가로줄로(폰이 밀 길을 비키며 다음 수에 퀸)
+        (rankFor("w", s.wk) === 7 &&
+        rankFor("w", m.to) === 8 &&
+        fileOf(m.to) === fileOf(s.wk)
+          ? 70
+          : 0) +
         (rankFor("w", m.to) === 7 && rankFor("w", s.wk) !== 7 ? 20 : 0) +
         (m.to === s.p + 8 ? 10 : 0) +
         (fileOf(m.to) === pf + d ? 1 : 0),
@@ -772,6 +781,16 @@ export function lucenaStarts(
  */
 export function lucenaCanonical(): RookEnding[] {
   return lucenaStarts(2, 1, 1, 8, 1, 2);
+}
+
+/**
+ * 강의가 가르치는 루세나 자리(백 차례, 2026-12-09 HQ 결정): 백 킹이 승급 칸, 폰 7번째 가로줄(룩 폰 아님),
+ * 백 룩이 폰과 흑 킹 사이 세로줄의 1번째 가로줄, 흑 킹이 8번째 가로줄에서 폰과 세 세로줄 이상 떨어짐,
+ * 흑 룩이 폰 너머 반대쪽 옆 세로줄(가로줄은 모두). 폰 b~f(흑 킹이 h쪽, 거울 판은 같다). 210판.
+ * 위키백과 조건을 다 맞춘 더 넓은 판(13,720판)은 방법이 아직 다 이기지 못해 강의 범위 밖이다(docs/26 6절)
+ */
+export function lucenaDefinition(): RookEnding[] {
+  return lucenaStarts(3, 1, 1, 8, 1, 7);
 }
 
 /**
