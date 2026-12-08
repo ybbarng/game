@@ -28,6 +28,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -660,6 +661,17 @@ test(
     // 결과마다 얼마나 자주 나오나: 설명 → 퀴즈 다섯
     await expect(page.getByText("개와 걸이 가장 많이 나와요")).toBeVisible();
     await page.screenshot({ path: info.outputPath("yut-odds-explain.png") });
+    // 「모 2.6% / 예요.」처럼 단위 기호 뒤에서 조사만 다음 줄로 넘어가지 않는다(배우기 글은 낱말 경계에서만 바뀐다).
+    // 숫자·단위가 든 문단 셋(60%·50%, 1가지·4가지, 34.6%…2.6%)을 모두 본다
+    const oddsLines = page.locator("p").filter({ hasText: /\d/ });
+    await expect(oddsLines).toHaveCount(3);
+    for (const line of await oddsLines.all()) {
+      const wrap = await linesBreakAtSpaces(line);
+      expect(
+        wrap.lineWords,
+        `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
+      ).toEqual(wrap.words);
+    }
     await page.getByRole("button", { name: "다음", exact: true }).click();
     for (const answer of ["4가지", "개와 걸", "모", "6번에 한 번쯤", "개"]) {
       await page.getByRole("button", { name: answer, exact: true }).click();
