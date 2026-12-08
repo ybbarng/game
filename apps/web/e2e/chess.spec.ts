@@ -625,7 +625,7 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
   await page.getByRole("button", { name: /수 배우기/ }).click();
   await studyUnit(page, "중반");
   const panel = page.getByRole("tabpanel");
-  // 판 읽기 넷은 전술 문제 뒤, 세 수 메이트 앞이다
+  // 판 읽기 넷은 전술 문제(전술 더하기 다섯까지) 뒤, 세 수 메이트 앞이다
   await expect(panel.getByRole("heading", { level: 2 })).toHaveText([
     "한 수 메이트",
     "두 수 메이트",
@@ -635,6 +635,11 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
     "발견 공격",
     "뒷줄 메이트",
     "빗나가게 하기",
+    "이중 체크",
+    "지키는 기물 없애기",
+    "과부하",
+    "사이에 끼우기",
+    "중간 수",
     "폰 구조 낱말",
     "열린 줄과 룩",
     "전초기지와 나이트",
@@ -1319,3 +1324,38 @@ test(
     await page.screenshot({ path: info.outputPath("chess-deflection.png") });
   },
 );
+
+test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 기물을 짚고, 해설이 무너진 지킴을 말한다", async ({
+  page,
+}, info) => {
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "중반");
+  const set = page.getByRole("region", { name: "과부하" });
+  await expect(set.getByText("0/8")).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "혼자서 두 기물을 지키는 흑 기물에게 일을 더 맡겨 기물을 얻으세요(과부하).",
+  );
+  await page.screenshot({ path: info.outputPath("chess-overload-start.png") });
+  // 정답: 룩 b5 → b2(흑 룩을 잡는다. 되잡을 수 있는 나이트 c4는 나이트 b6도 혼자 지킨다)
+  await tapSquare(page, "b5", false);
+  await tapSquare(page, "b2", false);
+  await expect(status).toHaveText("과부하!");
+  await expect(
+    page.getByText(
+      "룩을 b2로(Rxb2): 잡은 흑 룩(b2)과 나이트(b6), 두 기물을 흑 나이트(c4)가 혼자서 지키고 있었어요(과부하).",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "나이트(c4)가 b2로 되잡으러 가면 나이트(b6)는 지키는 흑 기물 없이 백에게 노려져요.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-overload.png"),
+    fullPage: true,
+  });
+});

@@ -1,0 +1,136 @@
+// 전술 문제 증명 시험 틀(tactics.test.ts·tactics-more-*.test.ts가 함께 쓴다). 파일마다 2초 안쪽이 되게 전술을 나눠 부른다.
+import { evaluate, MATE, negamax, newContext, see } from "@game/chess-ai";
+import {
+  applyMove,
+  legalMoves,
+  type Move,
+  moveToSan,
+  type Position,
+  squareName,
+} from "@game/chess-engine";
+import { describe, expect, it } from "vitest";
+
+import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
+import { judgeMove, puzzleState, solutionMove } from "./study";
+import { explainFacts, gainProblems, hangingAtStart } from "./tactic-gain";
+import {
+  explainTactic,
+  openedLines,
+  TACTIC_NAMES,
+  type Tactic,
+  tacticsOf,
+} from "./tactics";
+
+type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
+
+/** 잡는 수가 정답인 전술. 잡기 손익(SEE)이 0 이하여야 한다(공짜·이득 잡기가 아니다) */
+const CAPTURING: readonly Tactic[] = ["undermining", "overload"];
+
+/** 백이 이 수를 둔 뒤 세 수(흑·백·흑) 앞과 잡기 끝까지 읽은 백 쪽 값(폰 100) */
+const scoreAfter = (pos: Position, move: Move) =>
+  -negamax(applyMove(pos, move), 3, -Infinity, Infinity, newContext());
+
+/**
+ * 이 수의 값이 limit 이하인지만 판정한다(같은 깊이, 좁은 창). negamax는 fail-soft 알파베타라
+ * 상대 쪽 값이 -limit 이상으로 나오면 참값도 그 이상, 곧 이 수는 limit 이하다.
+ * 정확한 값을 다 읽지 않아 빠르다.
+ */
+const atMost = (pos: Position, move: Move, limit: number) =>
+  negamax(applyMove(pos, move), 3, -limit - 1, -limit, newContext()) >= -limit;
+
+/**
+ * 이 전술들의 문제가 모양대로이고, 엔진으로 읽으면 정답만 기물을 얻는지 본다.
+ * only: 정답이 그 전술 판정에만 걸리고 열린 길(`openedLines`)도 없는지까지 본다(전술 더하기 묶음, docs/26 6절)
+ */
+export function tacticSuite(kinds: readonly Tactic[], only = false) {
+  const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
+    (p): p is TacticPuzzle => p.kind === "tactic" && kinds.includes(p.tactic),
+  );
+  const rows = puzzles.map((p) => [p.id, p] as const);
+
+  describe(`체스 전술 문제: ${kinds.map((k) => TACTIC_NAMES[k]).join("·")}`, () => {
+    it("전술마다 문제가 있다", () => {
+      expect([...new Set(puzzles.map((p) => p.tactic))].sort()).toEqual(
+        [...kinds].sort(),
+      );
+    });
+
+    it.each(rows)(
+      "%s: 정답 수가 문제가 말하는 전술 모양이고, 공짜 기물을 잡는 수가 아니다",
+      (_id, p) => {
+        const { position } = puzzleState(p);
+        const move = solutionMove(p);
+        if (CAPTURING.includes(p.tactic))
+          // 그 칸에서 서로 잡고 되잡기를 끝까지 이어 가면 백은 잡기만으로 얻는 것이 없다
+          expect(see(position.board, move)).toBeLessThanOrEqual(0);
+        else expect(position.board[move.to]).toBe("");
+        const found = [
+          ...new Set(tacticsOf(position, move).map((s) => s.tactic)),
+        ];
+        if (only) {
+          // 다른 전술 판정에는 걸리지 않고, 옮긴 기물이 비켜 열린 길로 새로 노리는 흑 기물도 없다
+          expect(found).toEqual([p.tactic]);
+          expect(openedLines(position, move).map(squareName)).toEqual([]);
+        } else expect(found).toContain(p.tactic);
+        expect(explainTactic(position, move, p.tactic)[0]).toContain(
+          `(${TACTIC_NAMES[p.tactic]})`,
+        );
+      },
+    );
+
+    if (only)
+      it.each(rows)(
+        "%s: 해설에 쓴 사실(누가 무엇을 지키는지, 지키는 기물 없이 노려지는지, 남아서 잡을 수 있는지)이 판과 맞다",
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          expect(explainFacts(position, solutionMove(p), p.tactic)).toEqual([]);
+        },
+      );
+
+    if (only)
+      it.each(rows.filter(([, p]) => CAPTURING.includes(p.tactic)))(
+        "%s: 처음부터 공짜로 노려진 흑 기물이 없고, 흑이 어떻게 되잡아도 이득은 판정이 짚은 대상에서 나온다",
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          expect(hangingAtStart(position)).toEqual([]);
+          expect(gainProblems(position, solutionMove(p), p.tactic)).toEqual([]);
+        },
+      );
+
+    it.each(rows)(
+      "%s: 엔진으로 읽으면 정답이 기물을 확실히 얻고(폰 둘 이상), 다른 수는 폰 둘 이상 못하다",
+      (_id, p) => {
+        const { position } = puzzleState(p);
+        const solution = solutionMove(p);
+        // 정답 수만 정확한 값을 읽는다
+        const best = scoreAfter(position, solution);
+        // 메이트 문제가 아니다(메이트가 되면 전술이 아니라 메이트 문제다).
+        expect(Math.abs(best)).toBeLessThan(MATE / 2);
+        expect(best - evaluate(position.board, "w")).toBeGreaterThanOrEqual(
+          200,
+        );
+        // 다른 모든 수는 정답보다 폰 둘 이상 못하다(곧 정답이 가장 좋은 수이고 2등과 200 이상 차이)
+        const others = legalMoves(position).filter(
+          (m) => moveToSan(position, m) !== p.solution,
+        );
+        expect(others.length).toBeGreaterThan(0);
+        const close = others
+          .filter((m) => !atMost(position, m, best - 200))
+          .map((m) => moveToSan(position, m));
+        expect(close).toEqual([]);
+      },
+    );
+
+    it("정답이 아닌 수는 틀린 것이고, 정답이면 바로 푼 것이다", () => {
+      for (const p of puzzles) {
+        const state = puzzleState(p);
+        const answer = solutionMove(p);
+        const wrong = legalMoves(state.position).find(
+          (m) => moveToSan(state.position, m) !== p.solution,
+        );
+        expect(judgeMove(p, state, answer, 0)).toBe("solved");
+        expect(judgeMove(p, state, wrong as Move, 0)).toBe("wrong");
+      }
+    });
+  });
+}
