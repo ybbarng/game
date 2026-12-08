@@ -21,6 +21,12 @@ const TERMS: OrderedTerm[] = [
   },
   { term: "하트 깨기", use: /깨지|깨기|깨졌/, define: /\*\*하트가 깨졌다\*\*/ },
   { term: "문 슛", use: /문 슛|문을/, define: /\*\*문 슛\*\*이라고/ },
+  {
+    term: "아래로 피하기",
+    use: /아래로 피하기/,
+    define: /\*\*아래로 피하기\*\*라고/,
+  },
+  { term: "털어 내다", use: /털어/, define: /\*\*털어 낸다\*\*고/ },
 ];
 
 termOrderSuite("하트", HEARTS_LESSONS, TERMS);

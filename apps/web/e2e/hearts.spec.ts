@@ -314,14 +314,40 @@ test(
     await expect(page.getByText("0/4")).toBeVisible();
     await page.screenshot({ path: info.outputPath("hearts-learn-1-home.png") });
 
-    // 1단원: 설명 네 쪽, 퀴즈 두 개, 하트 떠넘기기 미션
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    /** 퀴즈마다 정답 보기를 누르고 다음으로(답은 tutorial-tricks.test.ts가 엔진으로 확인한다) */
+    const answer = async (options: string[]) => {
+      for (const option of options) {
+        // 무늬 기호는 그림으로 그려져 읽는 이름에서 「·」 뒤에 빈칸이 붙는다
+        const name = new RegExp(
+          `^${option.replace(/[()]/g, "\\$&").replaceAll("·", "· ?")}$`,
+        );
+        await page.getByRole("button", { name }).click();
+        await expect(page.getByText("정답이에요!")).toBeVisible();
+        await next();
+      }
+    };
+
+    // 1단원: 설명(누가 먹나까지 네 쪽), 누가 먹나·점수 퀴즈, 첫 턴, 낼 수 있는 카드, 버리기 설명, 하트 떠넘기기 미션
     await page.getByRole("button", { name: /하트는 어떤 게임/ }).click();
-    for (let i = 0; i < 4; i++)
-      await page.getByRole("button", { name: "다음", exact: true }).click();
-    await page.getByRole("button", { name: "16점" }).click();
-    await page.getByRole("button", { name: "다음", exact: true }).click();
-    await page.getByRole("button", { name: "클로버 2" }).click();
-    await page.getByRole("button", { name: "다음", exact: true }).click();
+    for (let i = 0; i < 4; i++) await next();
+    // 누가 먹나 첫 퀴즈: 선부터 낸 카드 네 장과 낸 사람이 그림으로 보인다
+    const scene = page.locator("[data-scene]");
+    await expect(scene.locator("[data-scene-play]")).toHaveCount(4);
+    await expect(scene.getByText("민준 (선)")).toBeVisible();
+    await page.getByRole("button", { name: "서연", exact: true }).click();
+    await expect(page.getByText(/◆K를 낸 서연이 먹어요/)).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("hearts-learn-1b-quiz.png"),
+    });
+    await next();
+    await answer(["지호", "서연", "나", "16점", "2점", "13점", "14점"]);
+    await next();
+    await answer(["클로버 2"]);
+    await next();
+    await answer(["◆4·◆10", "셋 모두", "◆3·◆8·♠4", "13장 모두"]);
+    await next();
     await page.getByRole("button", { name: "미션 시작" }).click();
     await expect(page.getByText(/하트를 남에게 떠넘기세요/)).toBeVisible();
     await expect(page.getByText(/낼 카드를 고르세요/)).toBeVisible({
@@ -366,6 +392,18 @@ test(
     await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
       timeout: 20_000,
     });
+    await next();
+    await page.getByRole("button", { name: "단원 목록으로" }).click();
+
+    // 3단원: 하트 깨기 퀴즈, 하트 턴 점수, 아래로 피하기 설명과 퀴즈 넷(미션 앞까지)
+    await page.getByRole("button", { name: /스페이드 Q와 하트 깨기/ }).click();
+    for (let i = 0; i < 2; i++) await next();
+    await answer(["다이아몬드만", "4점"]);
+    await next();
+    // 마지막 자리 퀴즈: 내 손패도 그림에 보인다
+    await expect(page.getByText("내 손패 4장")).toBeVisible();
+    await answer(["◆2·◆6", "♥9", "없어요", "0점", "◆4·◆7"]);
+    await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
     expect(errors).toEqual([]);
   },
 );
