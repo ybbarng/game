@@ -569,7 +569,9 @@ test("바둑 수 배우기 수상전 응용(중반): 길목 H2를 막은 뒤 공
   await expect(status).toHaveText(follow);
   await placeAt(page, "E1", touch);
   await expect(status).toHaveText("수상전을 끝까지 두어 이겼어요!");
-  await expect(page.getByText(/H2는 백이 넓은 곳으로 나갈 길목/)).toBeVisible();
+  await expect(
+    page.getByText(/H2는 백이 넓은 빈 곳으로 나갈 길목/),
+  ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("baduk-race-apply-solved.png"),
     fullPage: true,

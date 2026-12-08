@@ -283,8 +283,8 @@ describe("수상전 응용: 해설", () => {
     expect(
       explainSolved(p, puzzleState(p).board, last, f.outside.length + 2),
     ).toEqual([
-      "흑 공배는 B1·C1·E1 셋, △ 백 공배는 H2·E1·G1 셋이에요. 그 가운데 E1이 두 무리가 함께 쓰는 공동 공배예요.",
-      "H2는 백이 넓은 곳으로 나갈 길목이에요. 백이 먼저 H2로 나가면 흑이 잡을 수 없어, H2를 먼저 막았어요.",
+      "B2 흑 무리의 공배는 B1·C1·E1 셋, △ 백 무리의 공배는 H2·E1·G1 셋이에요. 그 가운데 E1이 두 무리가 함께 쓰는 공동 공배예요.",
+      "H2는 백이 넓은 빈 곳으로 나갈 길목이에요. 백이 먼저 H2로 나가면 흑이 잡을 수 없어, H2를 먼저 막았어요.",
       "그다음 백의 바깥 공배 G1을 메우자 백 무리가 먼저 단수가 됐어요. 공동 공배 E1은 마지막에 메워 백 네 점을 따냈어요.",
       "바깥 공배가 남았을 때 공동 공배부터 메우면 흑 공배도 함께 줄어, 백이 먼저 흑 무리를 따내요.",
     ]);
@@ -299,10 +299,10 @@ describe("수상전 응용: 해설", () => {
       const lines = explainSolved(p, board, f.shared[0] as number, 3);
       const text = lines.join(" ");
       expect(text).toContain(
-        `흑 공배는 ${names(groupOf(board, prob.black).liberties).join("·")} `,
+        `${p.mine} 흑 무리의 공배는 ${names(groupOf(board, prob.black).liberties).join("·")} `,
       );
       expect(text).toContain(
-        `백 공배는 ${names(groupOf(board, prob.white).liberties).join("·")} `,
+        `백 무리의 공배는 ${names(groupOf(board, prob.white).liberties).join("·")} `,
       );
       expect(text).toContain(`바깥 공배 ${names(f.outside).join("·")}`);
       if (p.playOut !== "block")

@@ -1010,21 +1010,20 @@ function explainRaceApply(puzzle: RaceApply, first: boolean): string[] {
   const move = named(f.first);
   const shared = listNames(f.shared);
   const out: string[] = [
-    `흑 공배는 ${listNames(f.black)} ${libsText(f.black.length)}, △ 백 공배는 ${listNames(f.white)} ${copula(libsText(f.white.length))}. 그 가운데 ${subj(shared)} 두 무리가 함께 쓰는 공동 공배예요.`,
+    `${puzzle.mine} 흑 무리의 공배는 ${listNames(f.black)} ${libsText(f.black.length)}, △ 백 무리의 공배는 ${listNames(f.white)} ${copula(libsText(f.white.length))}. 그 가운데 ${subj(shared)} 두 무리가 함께 쓰는 공동 공배예요.`,
   ];
   if (puzzle.playOut === "block")
     out.push(
-      `${topic(move)} 백이 넓은 곳으로 나갈 길목이에요. 백이 먼저 ${ro(move)} 나가면 흑이 잡을 수 없어, ${obj(move)} 먼저 막았어요.`,
+      `${topic(move)} 백이 넓은 빈 곳으로 나갈 길목이에요. 백이 먼저 ${ro(move)} 나가면 흑이 잡을 수 없어, ${obj(move)} 먼저 막았어요.`,
     );
   else if (puzzle.playOut === "cut")
     out.push(
-      `${topic(move)} △ 백 무리가 약한 백 돌 ${wa(listNames(f.weak))} 이어지는 곳이에요. 백이 먼저 이으면 백 공배가 ${places(f.white.length)}에서 ${ro(places(f.libsAfter))} 늘어 흑이 잡을 수 없어, ${obj(move)} 먼저 끊었어요.`,
+      `${topic(move)} △ 백 무리가 약한 백 돌 ${wa(listNames(f.weak))} 이어지는 곳이에요. 백이 먼저 이으면 백 공배가 ${places(f.white.length)}에서 ${ro(places(f.libsAfter))} 늘어 흑이 잡을 수 없어, ${move}에 먼저 두어 끊었어요.`,
     );
   else {
     out.push(
-      `${move}에 두어 흑 무리를 약한 흑 돌 ${wa(listNames(f.weak))} 이었어요. 흑 공배가 ${places(f.black.length)}에서 ${ro(places(f.libsAfter))} 늘어요. 백이 먼저 ${move}에 두면 흑이 잡혀요.`,
+      `${topic(move)} 흑 무리를 약한 흑 돌 ${wa(listNames(f.weak))} 잇는 수 늘리기 자리예요. 이으면 흑 공배가 ${places(f.black.length)}에서 ${ro(places(f.libsAfter))} 늘어요. 백이 먼저 ${move}에 두면 흑이 잡혀요.`,
     );
-    if (first) out.push("이렇게 공배를 늘리는 수를 수 늘리기라고 해요.");
   }
   out.push(
     `그다음 백의 바깥 공배 ${obj(listNames(f.outside))} 메우자 백 무리가 먼저 단수가 됐어요. 공동 공배 ${topic(shared)} 마지막에 메워 백 ${obj(points(f.stones))} 따냈어요.`,
