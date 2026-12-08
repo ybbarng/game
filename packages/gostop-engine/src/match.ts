@@ -65,6 +65,7 @@ export function cloneState(s: GostopState): GostopState {
     pending: s.pending ? clonePending(s.pending) : null,
     goCount: [...s.goCount],
     lastGoScore: [...s.lastGoScore],
+    ...(s.goOrder ? { goOrder: [...s.goOrder] } : {}),
     shakes: [...s.shakes],
     revealed: s.revealed.map((r) => [...r]),
     flipOwed: [...s.flipOwed],
@@ -134,6 +135,7 @@ function dealRound(s: GostopState, events: GameEvent[]): void {
   s.goCount = zeros(n);
   s.lastGoScore = zeros(n);
   s.lastGoSeat = null;
+  s.goOrder = zeros(n);
   s.shakes = zeros(n);
   s.revealed = Array.from({ length: n }, () => []);
   s.flipOwed = zeros(n);
@@ -189,6 +191,7 @@ export function createMatch(
     goCount: [],
     lastGoScore: [],
     lastGoSeat: null,
+    goOrder: [],
     shakes: [],
     revealed: [],
     flipOwed: [],
@@ -521,10 +524,7 @@ export function settlementFor(s: GostopState, winner: number): Settlement {
     (seat) => seat !== winner && (s.goCount[seat] ?? 0) > 0,
   );
   if (n === 3 && goLosers.length > 0) {
-    const payer =
-      s.lastGoSeat !== null && goLosers.includes(s.lastGoSeat)
-        ? s.lastGoSeat
-        : (goLosers[0] as number);
+    const payer = lastGoLoser(s, goLosers);
     out.payer = payer;
     const total = amounts.reduce((a, b) => a + b, 0);
     out.deltas[payer] = -total;
@@ -539,6 +539,19 @@ export function settlementFor(s: GostopState, winner: number): Settlement {
     out.deltas[winner] = total;
   }
   return out;
+}
+
+/**
+ * 고를 부르고 진 사람 가운데 나중에 고를 부른 사람. 자리 번호가 아니라 판의 흐름으로 가린다.
+ * 고 순서(`goOrder`)가 없는 옛 상태는 예전처럼 마지막 고를 부른 사람이 진 사람이면 그 사람,
+ * 아니면 자리 번호가 앞선 사람으로 정한다
+ */
+function lastGoLoser(s: GostopState, goLosers: number[]): number {
+  const orderOf = (seat: number) => s.goOrder?.[seat] ?? 0;
+  const latest = Math.max(...goLosers.map(orderOf));
+  const tied = goLosers.filter((seat) => orderOf(seat) === latest);
+  if (s.lastGoSeat !== null && tied.includes(s.lastGoSeat)) return s.lastGoSeat;
+  return tied[0] as number;
 }
 
 function settleStop(s: GostopState, seat: number, events: GameEvent[]): void {
@@ -668,6 +681,9 @@ export function step(
         s.goCount[seat] = count;
         s.lastGoScore[seat] = score;
         s.lastGoSeat = seat;
+        const order = s.goOrder ?? zeros(s.rules.players);
+        order[seat] = Math.max(0, ...order) + 1;
+        s.goOrder = order;
         events.push({ type: "go", seat, count, score });
         nextTurn(s, events);
       } else if (action.type === "stop") {
@@ -738,6 +754,7 @@ export function viewOf(s: GostopState, seat: number): GostopView {
     lastTurn: s.lastTurn ? clonePending(s.lastTurn) : null,
     goCount: [...s.goCount],
     lastGoScore: [...s.lastGoScore],
+    ...(s.goOrder ? { goOrder: [...s.goOrder] } : {}),
     shakes: [...s.shakes],
     revealed: s.revealed.map((r) => [...r]),
     flipOwed: [...s.flipOwed],
