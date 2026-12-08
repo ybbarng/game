@@ -14,8 +14,21 @@ export const PAWN_PUZZLE_SET_IDS: readonly string[] = [
 ];
 
 /**
- * 중반 단원의 문제 묶음(쉬운 것부터): 한·두 수 메이트 → 기물을 얻는 전술 넷 → 메이트 주제 둘 → 세 수 메이트.
- * 세 수 메이트는 받는 수를 둘 읽어야 해 가장 어렵다.
+ * 중반 단원의 판 읽기 묶음(reading.ts): 폰 구조 낱말 → 열린 줄과 룩 → 전초기지와 나이트 → 좋은 비숍과 나쁜 비숍.
+ * 앞 묶음의 낱말(외톨이 폰·구멍·c줄처럼 부르기)을 뒤 묶음이 쓴다.
+ */
+export const READING_SET_IDS: readonly string[] = [
+  "read-pawns",
+  "read-files",
+  "read-outposts",
+  "read-bishops",
+];
+
+/**
+ * 중반 단원의 묶음(쉬운 것부터): 한·두 수 메이트 → 기물을 얻는 전술 넷 → 메이트 주제 둘 → 판 읽기 넷 → 세 수 메이트.
+ * 계산(메이트·전술)을 판 읽기보다 앞에 둔다. 기물을 공짜로 잃지 않고 메이트를 놓치지 않는 것이 먼저이고(커리큘럼 입문·초급),
+ * 판 읽기는 그다음에 「무엇을 노리고 둘까」를 정하는 낱말이다(커리큘럼에서 폰 구조·열린 줄은 초급 뒤쪽, 전초기지·비숍은 중급).
+ * 세 수 메이트는 받는 수를 둘 읽어야 해 가장 어려워 맨 뒤에 둔다(docs/26 6절 「세 단원」).
  */
 export const MIDDLEGAME_SET_IDS: readonly string[] = [
   "mate1",
@@ -26,6 +39,7 @@ export const MIDDLEGAME_SET_IDS: readonly string[] = [
   "discovered",
   "back-rank",
   "deflection",
+  ...READING_SET_IDS,
   "mate3",
 ];
 
@@ -41,7 +55,8 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
   {
     id: "middlegame",
     title: "중반",
-    summary: "메이트 수를 찾고, 한 수로 상대 기물을 얻는 전술을 문제로 익혀요.",
+    summary:
+      "메이트 수를 찾고 한 수로 상대 기물을 얻는 전술을 문제로 익혀요. 이어서 폰 배치와 기물을 둘 자리를 판에서 알아보는 낱말을 퀴즈로 익혀요.",
     setIds: MIDDLEGAME_SET_IDS,
   },
   {
