@@ -4,6 +4,11 @@
 import { describe, expect, it } from "vitest";
 
 import { PRESET_LABEL } from "../input/keymaps";
+import {
+  MIXED_TITLE,
+  PICKER_TITLE,
+  RANDOM_PLACE_TITLE,
+} from "../mini/practice";
 import { SCRAMBLE_SHOW_LABEL } from "../scramble-show";
 import { COLOR_SCHEME_LABEL } from "../settings";
 import { gapText } from "../tiers/progress-view";
@@ -35,6 +40,8 @@ const FILES = import.meta.glob<string>(
     "../tiers/TierShowcase.tsx",
     "../tiers/TierTable.tsx",
     "../components/CubeSettingsApp.tsx",
+    "../mini/practice.ts",
+    "../../../../cubie/Sources/CubieCore/PracticePicker.swift",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -71,6 +78,13 @@ function sameText(
 }
 
 describe("Cubie 네이티브 창 글 = 사이트 화면 글", () => {
+  it("연습할 상황 고르기 창(미니 practice.ts, 앱 PracticePicker.swift): 창 이름·섞어서 카드·시작 위치 무작위 스위치", () =>
+    sameText("mini/practice.ts", "PracticePicker.swift", [
+      `"${PICKER_TITLE}"`,
+      `"${MIXED_TITLE}"`,
+      `"${RANDOM_PLACE_TITLE}"`,
+    ]));
+
   it("기록 창(MiniCubeApp RecordsPage)", () =>
     sameText("MiniCubeApp.tsx", "RecordsSheet.swift", [
       "최고 5판 평균(Ao5)",

@@ -231,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// 확인용(CUBIE_DEBUG): 다른 프로세스가 보낸 알림으로 메뉴와 같은 일을 한다(메뉴를 마우스로 누르지 않고 확인).
   /// 알림 이름 `kr.byb.cubie.debug`, object는 "scramble"·"reset"(맞춘 상태로)·"hint"·"place:<묶음 id>,<상황 id>"·"mirror"·"size:4"·"records"·"tiers"·"settings"·"site-settings"(「모든 설정…」)·
-  /// "visible"(숨기기·보이기)·"reload"·"practice:<단계 id>[,<상황 id>]"(상황이 없으면 섞어서, 비우면 끝내기)·"algs"(공식 목록)·"picker"(연습할 상황 고르기)·
+  /// "visible"(숨기기·보이기)·"reload"·"practice:<단계 id>[,<상황 id>]"(상황이 없으면 섞어서, 비우면 끝내기)·"algs"(공식 목록)·"picker"(연습할 상황 고르기)·"pick:<단계 id>,<상황 id>"(고르기 창에서 카드 고르기)·
   /// "follow:<차례>"(따라 칠 공식)·"keys"·"update-check"(메뉴 「업데이트 확인…」)·"frame:x,y,w,h"·"dump"
   private func listenDebug() {
     DistributedNotificationCenter.default().addObserver(
@@ -263,6 +263,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           self.cube.send(.practice(stage: f.first, caseID: f.count > 1 ? f[1] : ""))
         case "algs": self.toggleAlgs()
         case "picker": self.openPicker()
+        case "pick":
+          // "pick:<단계 id>,<상황 id>": 고르기 창에서 그 카드를 고른 것과 같다(창이 없으면 열고)
+          let f = parts.count > 1 ? parts[1].split(separator: ",", omittingEmptySubsequences: false).map(String.init) : []
+          if let stage = f.first {
+            if self.sheets.sheets[.picker] == nil { self.openPicker() }
+            self.pickPractice(stage, f.count > 1 ? f[1] : "")
+          }
         case "follow": self.cube.send(.followAlg(Int(parts.last ?? "") ?? -1))
         case "keys": self.menuKeys()
         case "update-check": self.menuCheckForUpdates()
@@ -273,7 +280,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let h = max(Config.minSize.height, v[3])
             self.cube.panel.setFrame(NSRect(x: v[0], y: v[1], width: w, height: h), display: true)
           }
-        default: self.cube.dump("dump frame=\(self.cube.panel.frame) bubble=\(self.bubble.isShown)")
+        default:
+          self.cube.dump(
+            "dump frame=\(self.cube.panel.frame) bubble=\(self.bubble.isShown) active=\(NSApp.isActive) "
+              + "cubeKey=\(self.cube.panel.isKeyWindow) focused=\(self.cube.focused)")
         }
       }
     }
