@@ -1,6 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
+import {
+  MISSION_PAD_TOP,
+  MISSION_PAD_VALUE,
+} from "@/components/tutorial/MissionOverlay";
 import { cn } from "@/lib/cn";
 
 /**
@@ -53,7 +57,7 @@ export function BoardTable({
   const style = {
     "--bt-aspect": aspect,
     "--bt-reserve": reserve,
-    "--bt-top": mission ? "4rem" : "0rem",
+    "--bt-top": mission ? MISSION_PAD_VALUE : "0rem",
   } as CSSProperties;
   // 세로·가로 모두에서 판(그리고 세로에서는 자리판) 너비
   const width = cn(
@@ -74,7 +78,7 @@ export function BoardTable({
         "relative flex min-h-dvh flex-col items-center gap-2 bg-[#1c1917] px-4 py-3 text-white",
         SAFE_PY3_PX4,
         "landscape:flex-row landscape:items-center landscape:justify-center landscape:gap-6",
-        mission && "pt-16",
+        mission && MISSION_PAD_TOP,
       )}
     >
       {overlay}

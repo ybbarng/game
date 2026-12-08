@@ -14,6 +14,7 @@ import { HIT_AREA } from "@/components/hit-area";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { SAFE_STAGE } from "@/components/safe-area";
 import {
+  MISSION_PAD_VALUE,
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
@@ -25,9 +26,6 @@ import { useChat } from "@/net/chat";
  * 화투 둘러앉은 판(고스톱·민화투·나이롱뽕)이 함께 쓰는 틀(docs/05 4.11): 무대, 위 막대(채팅 단추·채팅 창),
  * 가운데 판, 판 끝 결과 상자, 판 끝 검증 줄. 자리는 `hwatuLayout`이 정하고, 판 안 내용은 게임마다 넣는다
  */
-
-/** 튜토리얼 미션 띠 자리(판 위에 따로 둔다) */
-const MISSION_INSET = 64;
 
 /** 사각형 자리를 절대 좌표 스타일로 */
 export const at = (r: Rect): CSSProperties => ({
@@ -58,7 +56,7 @@ export function HwatuStage({
   fx: CardFlights;
   children: ReactNode;
 }) {
-  const inset = mission ? MISSION_INSET : 0;
+  const inset = mission ? MISSION_PAD_VALUE : null;
   return (
     <main
       data-game={game}
@@ -72,8 +70,8 @@ export function HwatuStage({
         ref={stageRef}
         className={cn("relative h-dvh w-full", SAFE_STAGE)}
         style={
-          inset > 0
-            ? { marginTop: inset, height: `calc(100dvh - ${inset}px)` }
+          inset
+            ? { marginTop: inset, height: `calc(100dvh - ${inset})` }
             : undefined
         }
         {...handlers}
