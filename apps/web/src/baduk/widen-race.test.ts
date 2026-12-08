@@ -168,6 +168,15 @@ describe("수상전", () => {
     },
   );
 
+  it("정답 둘레를 넓게(가로·세로 세 칸 안) 본 모양도 판 대칭으로 모두 달라, 거의 같은 판이 없다", () => {
+    const keys = races.map((p) =>
+      shapeKey(puzzleState(p).board, PUZZLE_SIZE, solutionOf(p), 3),
+    );
+    expect(new Set(keys).size).toBe(races.length);
+    // 정답 자리도 한 판에만(같은 자리를 정답으로 둔 판은 판 대칭으로 다른 곳에 놓는다)
+    expect(new Set(races.map((p) => p.solution)).size).toBe(races.length);
+  });
+
   it.each(rows(races))(
     "%s: 백의 바깥 공배 가운데 흑이 둘 수 있는 자리는 정답 하나뿐이다(「바깥 공배부터」 규칙만으로 풀린다. 둘 수 없는 자리는 따로 센다)",
     (_id, p) => {

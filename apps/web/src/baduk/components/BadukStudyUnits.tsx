@@ -109,7 +109,6 @@ export function BadukStudyUnits({
                 <button
                   type="button"
                   onClick={() => onOpenUnit(unit.id)}
-                  aria-label={`${unit.title}${state === "done" ? " (끝냄)" : ""}`}
                   data-unit={unit.id}
                   data-unit-state={state}
                   className={cn(
@@ -135,7 +134,12 @@ export function BadukStudyUnits({
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="font-bold">{unit.title}</span>
+                      <span className="font-bold">
+                        {unit.title}
+                        {state === "done" && (
+                          <span className="sr-only"> (끝냄)</span>
+                        )}
+                      </span>
                       <span className="shrink-0 text-xs tabular-nums opacity-80">
                         {done}/{total}
                       </span>
