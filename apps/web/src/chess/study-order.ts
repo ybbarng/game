@@ -56,7 +56,7 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
     id: "middlegame",
     title: "중반",
     summary:
-      "메이트 수를 찾고 한 수로 상대 기물을 얻는 전술을 문제로 익힌 뒤, 폰이 선 모양과 기물을 둘 자리를 읽는 낱말을 퀴즈로 익혀요.",
+      "메이트 수를 찾고 한 수로 상대 기물을 얻는 전술을 문제로 익혀요. 이어서 폰 배치와 기물을 둘 자리를 판에서 알아보는 낱말을 퀴즈로 익혀요.",
     setIds: MIDDLEGAME_SET_IDS,
   },
   {
