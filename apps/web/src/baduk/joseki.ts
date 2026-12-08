@@ -227,6 +227,34 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
     ],
   },
   {
+    id: "line-44-slide-33-knight",
+    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 뒤 백 날일자(흑)",
+    summary:
+      "변 쪽 날일자와 삼삼 막기까지는 같아요. 백이 위쪽 변으로 두 칸 벌리는 대신, 걸친 돌에서 날일자로 넷째 줄에 둬요.",
+    learner: 1,
+    start: "19 B:D16 turn:W",
+    source: `${SL}44PointLowApproachLowExtensionSlide33`,
+    moves: [
+      { move: "F17", note: "백이 날일자로 걸쳐 와요." },
+      {
+        move: "C14",
+        note: "왼쪽 변 쪽에 날일자로 받아요. 귀 위쪽은 조금 비워 둬요.",
+      },
+      {
+        move: "D18",
+        note: "백이 걸친 돌에서 날일자로 귀 안쪽 2선에 들어와요.",
+      },
+      {
+        move: "C17",
+        note: "삼삼에서 막아 백이 귀 안으로 더 들어오지 못하게 해요.",
+      },
+      {
+        move: "H16",
+        note: "백은 F17에서 날일자 자리인 H16에 둬요. 셋째 줄 J17보다 한 줄 높은 넷째 줄이라 가운데 쪽을 더 바라봐요.",
+      },
+    ],
+  },
+  {
     id: "line-44-attach-block",
     name: "화점 날일자 걸침 — 붙이고 막기, 가운데 쪽으로 잇기(흑)",
     summary:
