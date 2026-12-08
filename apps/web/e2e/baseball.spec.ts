@@ -623,10 +623,58 @@ test(
     await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
       timeout: 10_000,
     });
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    /** 퀴즈마다 정답 보기를 누르고 다음으로(답은 tutorial-answers.test.ts가 엔진과 따로 센다) */
+    const answer = async (options: string[], shot?: string) => {
+      for (const [i, option] of options.entries()) {
+        await page.getByRole("button", { name: option, exact: true }).click();
+        await expect(page.getByText("정답이에요!")).toBeVisible();
+        if (shot && i === 0)
+          await page.screenshot({ path: info.outputPath(shot) });
+        await next();
+      }
+    };
+    // 답 아홉 가지: 설명 한 쪽, 답마다 퀴즈(123을 물었을 때 그 답이 나오는 수)
+    await next();
+    await expect(page.getByText("답은 아홉 가지")).toBeVisible();
+    await next();
+    await answer(
+      ["768", "591", "362", "312", "156", "135", "132", "124", "123"],
+      "baseball-learn-nine.png",
+    );
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+    await page.getByRole("button", { name: "단원 목록으로" }).click();
+    await expect(page.getByText("2/5")).toBeVisible();
+
+    // 3단원: 후보 세기 → 둘 중 하나 미션 → 답 두 개 겹쳐 읽기 열두 문제
+    await page.getByRole("button", { name: /후보 좁히기/ }).click();
+    await next();
+    await answer(["2개"]);
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    await enter(page, "386", "물어보기", touch);
+    await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+      timeout: 10_000,
+    });
+    await next();
+    await expect(page.getByText("답 두 개 겹쳐 읽기")).toBeVisible();
+    await next();
+    await answer(
+      ["2개", "6개", "3개", "9개", "3개", "6개"].concat([
+        "2개",
+        "1개",
+        "2개",
+        "5개",
+        "2개",
+        "1개",
+      ]),
+      "baseball-learn-two.png",
+    );
+    await expect(page.getByText("단원 완료!")).toBeVisible();
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/baseball");
-    await expect(page.getByText("1/5 단원 마침")).toBeVisible();
+    await expect(page.getByText("3/5 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
