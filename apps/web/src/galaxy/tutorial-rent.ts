@@ -2,13 +2,13 @@
  * 은하 한 바퀴 배우기의 이용료·자산 퀴즈(docs/60-curriculum-galaxy.md 초급 「이용료 셈 모두」·「자산 셈」, 3절 차례 1).
  * 새 단원을 만들지 않고 그 셈을 처음 가르치는 단원(목표·별 사기·별자리 잇기·봉투 입찰·실전) 안에 넣는다.
  * 정답은 손으로 쓰지 않고 장면을 엔진 `rentOf`·`assetsOf`·`standingsOf`에 넣어 정한다.
- * 해설의 셈 식은 같은 규칙 표(NUMBERS)로 한 걸음씩 펼친 것이고, 엔진 값과 다르면 모듈을 읽을 때 실패한다.
+ * 해설의 셈 식은 같은 규칙 표(NUMBERS)로 한 걸음씩 펼친 것이고, 엔진 값과 같은지는 시험(`tutorial-rent.test.ts`)이 본다.
  * 장면은 배우기 장면(`BoardScene`)을 그대로 쓰고, 공문 퀴즈는 굴림 눈 고정(`practice.ts`)과 같은 길로 시험이 실제로 굴려 본다.
+ * 셈에는 가벼운 판 사실(`sceneFacts`)을 써서 은하 화면을 열 때 늦어지지 않게 한다.
  */
 import {
   assetsOf,
   completeBonusOf,
-  type GalaxyState,
   isComplete,
   levelCostAt,
   mortgagedAssetOf,
@@ -16,6 +16,7 @@ import {
   ownedInGroup,
   rentOf,
   round10,
+  seasonFor,
   sellValue,
   standingsOf,
   starAssetOf,
@@ -32,7 +33,9 @@ import {
   boardGroup,
   boardStar,
   mine,
-  sceneState,
+  type SceneFacts,
+  sceneFacts,
+  sceneRules,
   squareOfStar,
   starsOf,
   TUTORIAL_BOARD,
@@ -107,7 +110,7 @@ export interface RentWork {
 }
 
 function rateOf(
-  state: GalaxyState,
+  state: SceneFacts,
   square: number,
 ): { rate: RentRate; permille: number } {
   const star = starAt(state.board, square);
@@ -127,7 +130,7 @@ function rateOf(
 
 /** 이 칸에 멈추면 내는 이용료를 규칙 표대로 한 걸음씩. `card`면 공문 「계절 바꾸기」로 간 칸 */
 export function rentWork(
-  state: GalaxyState,
+  state: SceneFacts,
   square: number,
   card = false,
 ): RentWork {
@@ -186,7 +189,7 @@ export function rentWork(
 
 /** 해설: 배수 → 반올림 → 제철·유성우 → 달 → 공문 → 낼 값 */
 export function rentExplain(
-  state: GalaxyState,
+  state: SceneFacts,
   square: number,
   card = false,
   /** 둘·완성 비율을 배우기 전(3단원)이면 1단을 그냥 「1단」으로 */
@@ -247,7 +250,7 @@ export function rentExplain(
   // 마지막에 나온 낼 값을 굵게(「내는 이용료는 …」을 되풀이하지 않는다)
   const text = lines.join(" ");
   const last = text.lastIndexOf(money(w.total));
-  if (last < 0) throw new Error(`해설에 낼 값이 없다: ${text}`);
+  if (last < 0) return text; // 시험이 굵은 낼 값이 있는지 본다
   const end = last + money(w.total).length;
   return `${text.slice(0, last)}**${money(w.total)}**${text.slice(end)}`;
 }
@@ -289,6 +292,8 @@ interface RentSpec {
   scene: Omit<BoardScene, "kind">;
   star: string;
   card?: boolean;
+  /** 둘·완성 비율을 배우기 전이라 1단을 그냥 「1단」으로 쓴다 */
+  plainSingle?: boolean;
   question: string;
   /** 흔히 틀리는 값(장면의 셈 걸음에서) */
   wrong: (w: RentWork) => number[];
@@ -302,15 +307,12 @@ function rentProblem(spec: RentSpec): RentProblem {
     marked: [square],
     ...(spec.card ? { card: 14 } : {}),
   };
-  const state = sceneState(scene);
+  const state = sceneFacts(scene);
   const work = rentWork(state, square, spec.card ?? false);
+  // 정답은 엔진 값. 해설 셈 걸음(work)이 같은지는 시험이 본다
   const engine = spec.card
     ? Math.max(10, round10(rentOf(state, square), 500))
     : rentOf(state, square);
-  if (work.total !== engine)
-    throw new Error(
-      `${spec.id}: 해설 셈과 엔진이 다르다(해설 ${work.total}, 엔진 ${engine})`,
-    );
   return {
     id: spec.id,
     lesson: spec.lesson,
@@ -326,7 +328,7 @@ function rentProblem(spec: RentSpec): RentProblem {
         state,
         square,
         spec.card ?? false,
-        spec.lesson === "buy",
+        spec.plainSingle ?? false,
       ),
     },
   };
@@ -343,26 +345,32 @@ const level = (id: string, n: number) => ({
   level: n,
 });
 const label = (id: string) => `${ko(id)}(${money(boardStar(id).value)})`;
+/** 제철 판 장면 그 차례의 계절 이름(시험이 질문과 장면의 계절이 같은지 본다) */
 const seasonWord = (round: number): string => {
-  const s = sceneState({ kind: "board", round }).season;
-  const name = s === null ? undefined : SEASON_NAMES[s];
-  if (!name) throw new Error(`제철이 없는 차례: ${round}`);
-  return name;
+  const s = seasonFor(sceneRules({ kind: "board", sky: true }), round);
+  return (s === null ? undefined : SEASON_NAMES[s]) ?? "";
+};
+
+/** 봉투 입찰 단원 두 문제가 함께 쓰는 장면(컴퓨터가 사자자리 별 둘, 하나는 맡김) */
+const MORTGAGED_SCENE: RentSpec["scene"] = {
+  round: 10,
+  stars: [{ ...level("Algieba", 1), mortgaged: true }, ...bot("Denebola")],
 };
 
 const RENT_SPECS: RentSpec[] = [
   {
     id: "round-up",
     lesson: "buy",
-    scene: { stars: bot("Sheliak") },
+    scene: { round: 4, stars: bot("Sheliak") },
     star: "Sheliak",
+    plainSingle: true,
     question: `컴퓨터의 ${label("Sheliak")} 1단 정거장에 멈췄어요. 내는 이용료는?`,
     wrong: (w) => [unrounded(w), w.plain - 10, at(w, NUMBERS.rent.pair)],
   },
   {
     id: "pair",
     lesson: "link",
-    scene: { stars: bot("Izar", "Muphrid") },
+    scene: { round: 6, stars: bot("Izar", "Muphrid") },
     star: "Muphrid",
     question: `컴퓨터가 ${groupKo("Boo")} 별 ${ko("Izar")}·${obj(ko("Muphrid"))} 가졌어요. ${label("Muphrid")}에 멈추면 내는 이용료는?`,
     wrong: (w) => [
@@ -374,7 +382,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "complete",
     lesson: "link",
-    scene: { stars: bot("Alshain", "Tarazed", "Altair") },
+    scene: { round: 8, stars: bot("Alshain", "Tarazed", "Altair") },
     star: "Altair",
     question: `컴퓨터가 ${obj(groupKo("Aql"))} 완성했어요. 1단인 ${label("Altair")}에 멈추면 내는 이용료는?`,
     wrong: (w) => [
@@ -387,6 +395,7 @@ const RENT_SPECS: RentSpec[] = [
     id: "level3",
     lesson: "link",
     scene: {
+      round: 14,
       stars: [level("Betelgeuse", 3), level("Rigel", 3), level("Bellatrix", 2)],
     },
     star: "Betelgeuse",
@@ -401,6 +410,7 @@ const RENT_SPECS: RentSpec[] = [
     id: "grand",
     lesson: "link",
     scene: {
+      round: 16,
       stars: [level("Sirius", 4), level("Adhara", 4), level("Wezen", 3)],
     },
     star: "Sirius",
@@ -414,9 +424,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "mortgaged",
     lesson: "auction",
-    scene: {
-      stars: [{ ...level("Algieba", 1), mortgaged: true }, ...bot("Denebola")],
-    },
+    scene: MORTGAGED_SCENE,
     star: "Algieba",
     question: `컴퓨터가 ${groupKo("Leo")} 별 ${ko("Algieba")}·${obj(ko("Denebola"))} 가졌고, ${obj(ko("Algieba"))} 우주국에 맡겼어요. ${label("Algieba")}에 멈추면 내는 이용료는?`,
     wrong: (w) => [
@@ -428,9 +436,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "mortgaged-pair",
     lesson: "auction",
-    scene: {
-      stars: [{ ...level("Algieba", 1), mortgaged: true }, ...bot("Denebola")],
-    },
+    scene: MORTGAGED_SCENE,
     star: "Denebola",
     question: `같은 장면에서 맡기지 않은 ${label("Denebola")}에 멈추면 내는 이용료는?`,
     wrong: (w) => [0, at(w, NUMBERS.rent.single), at(w, NUMBERS.rent.complete)],
@@ -438,7 +444,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "season",
     lesson: "real",
-    scene: { round: 10, stars: bot("Betelgeuse") },
+    scene: { sky: true, round: 10, stars: bot("Betelgeuse") },
     star: "Betelgeuse",
     question: `지금은 ${copula(seasonWord(10))}. 컴퓨터의 ${label("Betelgeuse")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [
@@ -450,9 +456,9 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "season-min",
     lesson: "real",
-    scene: { round: 1, stars: bot("Alpheratz") },
+    scene: { sky: true, round: 3, stars: bot("Alpheratz") },
     star: "Alpheratz",
-    question: `지금은 ${copula(seasonWord(1))}. 컴퓨터의 ${label("Alpheratz")} 1단 정거장에 멈추면 내는 이용료는?`,
+    question: `지금은 ${copula(seasonWord(3))}. 컴퓨터의 ${label("Alpheratz")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [
       w.plain,
       Math.round(w.season?.exact ?? 0),
@@ -463,6 +469,7 @@ const RENT_SPECS: RentSpec[] = [
     id: "moon",
     lesson: "real",
     scene: {
+      sky: true,
       round: 6,
       stars: [level("Sheliak", 1), level("Sulafat", 1), level("Vega", 2)],
     },
@@ -477,7 +484,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "moon-low",
     lesson: "real",
-    scene: { round: 10, stars: bot("Markab") },
+    scene: { sky: true, round: 10, stars: bot("Markab") },
     star: "Markab",
     question: `지금은 ${seasonWord(10)}이고, 달이 ${groupKo("Peg")} 별 위에 있어요. 컴퓨터의 ${label("Markab")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [0, w.afterSeason / 2, w.afterSeason + 10],
@@ -485,7 +492,11 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "season-moon",
     lesson: "real",
-    scene: { round: 14, stars: bot("Betelgeuse", "Rigel", "Bellatrix") },
+    scene: {
+      sky: true,
+      round: 14,
+      stars: bot("Betelgeuse", "Rigel", "Bellatrix"),
+    },
     star: "Bellatrix",
     question: `지금은 ${seasonWord(14)}이고, 달이 ${groupKo("Ori")} 별 위에 있어요. 컴퓨터가 ${obj(groupKo("Ori"))} 완성했어요. 1단인 ${label("Bellatrix")}에 멈추면 내는 이용료는?`,
     // 제철을 빼먹음, 달을 빼먹음, 절반을 내려 버림
@@ -498,7 +509,7 @@ const RENT_SPECS: RentSpec[] = [
   {
     id: "meteor",
     lesson: "real",
-    scene: { round: 35, meteor: true, stars: bot("Altair") },
+    scene: { sky: true, round: 35, meteor: true, stars: bot("Altair") },
     star: "Altair",
     question: `유성우의 밤을 켠 판의 마지막 두 차례 가운데 하나예요. 지금은 ${copula(seasonWord(35))}. 컴퓨터의 ${label("Altair")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [
@@ -511,13 +522,14 @@ const RENT_SPECS: RentSpec[] = [
     id: "card",
     lesson: "real",
     scene: {
-      round: 1,
+      sky: true,
+      round: 20,
       positions: [4, 0],
       stars: [level("Betelgeuse", 3), level("Rigel", 3), level("Bellatrix", 2)],
     },
     star: "Betelgeuse",
     card: true,
-    question: `지금은 ${copula(seasonWord(1))}. 공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
+    question: `지금은 ${copula(seasonWord(20))}. 공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
     wrong: (w) => [
       w.afterMoon,
       Math.floor(w.afterMoon / 20) * 10,
@@ -539,7 +551,7 @@ export interface AssetPart {
 }
 
 /** 자산(2-10)을 몫마다 펼친 것. 합은 엔진 `assetsOf`와 같아야 한다 */
-export function assetParts(state: GalaxyState, seat: number): AssetPart[] {
+export function assetParts(state: SceneFacts, seat: number): AssetPart[] {
   const parts: AssetPart[] = [
     {
       kind: "cash",
@@ -590,16 +602,12 @@ export function assetParts(state: GalaxyState, seat: number): AssetPart[] {
       amount: completeBonusOf(state.board, g),
     });
   });
-  const total = parts.reduce((t, p) => t + p.amount, 0);
-  if (total !== assetsOf(state, seat))
-    throw new Error(
-      `자산 몫의 합과 엔진이 다르다(몫의 합 ${total}, 엔진 ${assetsOf(state, seat)})`,
-    );
+  // 몫의 합이 엔진 assetsOf와 같은지는 시험이 본다
   return parts;
 }
 
 /** 「별빛 ✦700 + 리겔 ✦200의 80% ✦160 = ✦860」. 별빛뿐이면 「별빛만 ✦1,000」 */
-function assetSum(state: GalaxyState, seat: number, bold = true): string {
+function assetSum(state: SceneFacts, seat: number, bold = true): string {
   const parts = assetParts(state, seat);
   const total = assetsOf(state, seat);
   const sum = bold ? `**${money(total)}**` : money(total);
@@ -625,12 +633,14 @@ const scene = (s: Omit<BoardScene, "kind">): BoardScene => ({
 
 /** 1단원: 자산이 같으면 별빛이 많은 쪽이 1등 */
 const TIE_SCENE = scene({
+  // 둘이서 기본 판의 마지막 차례
+  round: 36,
   cash: [840, 1000],
   stars: mine("Rigel"),
 });
 const TIE_OPTIONS = ["나", "컴퓨터", "둘 다 1등"];
 function tieQuiz(): AssetProblem {
-  const state = sceneState(TIE_SCENE);
+  const state = sceneFacts(TIE_SCENE);
   const first = standingsOf(state).filter((r) => r.rank === 1);
   const answer = first.length > 1 ? 2 : first[0]?.seat === 0 ? 0 : 1;
   const winner = answer === 0 ? "나" : "컴퓨터";
@@ -654,10 +664,10 @@ function plainAssetQuiz(
   lesson: string,
   s: BoardScene,
   question: string,
-  wrong: (state: GalaxyState) => number[],
+  wrong: (state: SceneFacts) => number[],
   tail = "",
 ): AssetProblem {
-  const state = sceneState(s);
+  const state = sceneFacts(s);
   return {
     id,
     lesson,
@@ -702,8 +712,8 @@ const BUY_SCENE = scene({
 });
 function buyAssetQuiz(): AssetProblem {
   const action = { type: "buy" as const, square: squareOfStar("Regulus") };
-  const before = sceneState(BUY_SCENE);
-  const after = sceneState(afterAction(BUY_SCENE, action));
+  const before = sceneFacts(BUY_SCENE);
+  const after = sceneFacts(afterAction(BUY_SCENE, action));
   const total = assetsOf(after, 0);
   const drop = assetsOf(before, 0) - total;
   const value = boardStar("Regulus").value;
@@ -727,14 +737,15 @@ function buyAssetQuiz(): AssetProblem {
 }
 
 const BUILD_SCENE = scene({
+  round: 10,
   cash: [600, 1000],
   stars: mine("Betelgeuse", "Rigel", "Bellatrix"),
   marked: [squareOfStar("Rigel")],
 });
 function buildAssetQuiz(): AssetProblem {
   const action = { type: "build" as const, square: squareOfStar("Rigel") };
-  const before = sceneState(BUILD_SCENE);
-  const after = sceneState(afterAction(BUILD_SCENE, action));
+  const before = sceneFacts(BUILD_SCENE);
+  const after = sceneFacts(afterAction(BUILD_SCENE, action));
   const drop = assetsOf(before, 0) - assetsOf(after, 0);
   const cost = levelCostAt(TUTORIAL_BOARD, action.square);
   const kept = sellValue(TUTORIAL_BOARD, action.square);
@@ -761,6 +772,7 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
     "stars",
     "buy",
     scene({
+      round: 6,
       cash: [700, 1000],
       stars: mine("Rigel", "Sirius"),
       marked: [squareOfStar("Rigel"), squareOfStar("Sirius")],
@@ -777,6 +789,7 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
     "complete",
     "link",
     scene({
+      round: 12,
       cash: [500, 1000],
       stars: [
         { square: squareOfStar("Algieba"), owner: 0, level: 2 },
@@ -802,6 +815,7 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
     "mortgaged",
     "auction",
     scene({
+      round: 10,
       cash: [600, 1000],
       stars: [
         { square: squareOfStar("Adhara"), owner: 0 },
@@ -852,8 +866,9 @@ export const REAL_RENT_EXPLAIN: Extract<Step, { kind: "explain" }> = {
     `이용료는 이 순서로 셈해요. 먼저 정거장으로 별 값의 몇 %를 낼지 정해요. 1단은 주인이 그 별자리 별을 하나 가지면 ${pct(NUMBERS.rent.single)}, 둘이면 ${pct(NUMBERS.rent.pair)}, 완성하면 ${copula(pct(NUMBERS.rent.complete))}. 2단은 ${pct(NUMBERS.rent.level2)}, 3단은 ${pct(NUMBERS.rent.level3)}, 큰 정거장은 ${copula(pct(NUMBERS.rent.grand))}. 별 값에 곱해 10 단위로 반올림해요.`,
     `제철인 별자리면 별 값에 그 %와 ${NUMBERS.seasonal / 1000}배를 함께 곱해 한 번만 반올림해요. 이렇게 셈한 값이 제철이 아닐 때 값보다 ${money(NUMBERS.seasonalMin)} 넘게 많지 않으면, 제철이 아닐 때 값에 ${obj(money(NUMBERS.seasonalMin))} 더해 내요.`,
     `**유성우의 밤**은 판을 만들 때 켤 수 있는 규칙이에요. 켜면 모두가 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례를 하는 동안 제철을 셈하지 않고, 제철이 아닐 때 값의 ${NUMBERS.meteor / 1000}배를 내요.`,
-    "달이 있는 별의 별자리면 여기까지 셈한 값의 절반을 10 단위로 반올림해요. 반올림해도 ✦10보다 적게 내지는 않아요.",
+    "달이 있는 별의 별자리면 여기까지 셈한 값의 절반을 10 단위로 반올림해요.",
     "공문 「계절 바꾸기」는 다음 계절 변의 첫 별로 보내요. 그렇게 간 별에 주인이 있으면 여기까지 셈한 값의 절반을 10 단위로 반올림해 내요.",
     "우주국에 맡긴 별은 이용료를 받지 못해요.",
+    `아래 문제는 제철 하늘과 달의 길을 켠 **기본 판**이에요. 둘이면 한 사람이 ${NUMBERS.turns.standard[2]}차례씩 하고, ${NUMBERS.turns.standard[2] / 4}차례마다 가을 → 겨울 → 봄 → 여름으로 계절이 바뀌어요.`,
   ],
 };

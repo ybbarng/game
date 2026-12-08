@@ -6,6 +6,8 @@ import {
   BOARD_SIZE,
   type GalaxyState,
   type GameEvent,
+  rentOf,
+  round10,
   type ScenarioStar,
   step,
   stepWithDice,
@@ -18,10 +20,17 @@ import {
   ASSET_PROBLEMS,
   type AssetProblem,
   afterAction,
+  assetParts,
   RENT_PROBLEMS,
   type RentProblem,
+  rentWork,
 } from "./tutorial-rent";
-import { type BoardScene, sceneState, TUTORIAL_BOARD } from "./tutorial-scene";
+import {
+  type BoardScene,
+  sceneFacts,
+  sceneState,
+  TUTORIAL_BOARD,
+} from "./tutorial-scene";
 
 /* ───────────── 손으로 세는 규칙(엔진 코드를 쓰지 않는다, docs/48 2-2·2-10) ───────────── */
 
@@ -106,7 +115,8 @@ function handRent(p: RentProblem): HandRent {
   const plainExact = value * HAND_RATE[rate];
   if (plainExact % 10 >= 5) cases.add("roundUp");
   else if (plainExact % 10 > 0) cases.add("roundDown");
-  const round = scene.round;
+  // 제철 판 장면만 계절·달·유성우가 있다
+  const round = scene.sky ? (scene.round ?? 1) : undefined;
   const inSeason = round !== undefined && homeOf(group) === handSeason(round);
   const meteor = round !== undefined && scene.meteor === true && round > 34;
   if (meteor) {
@@ -131,7 +141,8 @@ function handRent(p: RentProblem): HandRent {
     exact.push(rent / 2);
     rent = Math.max(10, roundTen(rent / 2));
     amounts.push(rent);
-    cases.add(exact.at(-1) === 5 ? "moonLow" : "moon");
+    // 절반이 10 단위가 아니면 반올림한다(✦10의 절반 ✦5 → ✦10, ✦110의 절반 ✦55 → ✦60)
+    cases.add((exact.at(-1) ?? 0) % 10 === 0 ? "moon" : "moonRounds");
     if (inSeason) cases.add("seasonThenMoon");
   }
   if (p.card) {
@@ -282,9 +293,9 @@ describe("이용료 퀴즈", () => {
         "seasonMin",
         // 유성우의 밤 2배(제철인 별자리도 제철 대신)
         "meteorOverSeason",
-        // 달 아래 절반, 절반이 ✦10 아래로 내려가지 않음
+        // 달 아래 절반(10 단위 그대로, 반올림해 올라감 ✦5 → ✦10)
         "moon",
-        "moonLow",
+        "moonRounds",
         // 제철로 올린 값을 달이 다시 절반
         "seasonThenMoon",
         // 공문 「계절 바꾸기」 반값
@@ -306,23 +317,38 @@ describe("이용료 퀴즈", () => {
     expect(repeats).toEqual([]);
   });
 
-  it("실전 판 문제는 질문에 계절을 적고, 그 계절이 장면의 계절이다", () => {
+  it("제철 판 문제는 질문에 계절을 적고, 그 계절이 장면의 계절이다", () => {
     const names = ["가을", "겨울", "봄", "여름"];
     for (const p of RENT_PROBLEMS) {
-      if (p.scene.round === undefined) continue;
+      if (!p.scene.sky) continue;
       const m = /지금은 (가을|겨울|봄|여름)/.exec(p.quiz.question);
-      expect([p.id, m?.[1]]).toEqual([p.id, names[handSeason(p.scene.round)]]);
+      expect([p.id, m?.[1]]).toEqual([
+        p.id,
+        names[handSeason(p.scene.round ?? 1)],
+      ]);
     }
   });
 
   it("달이 있다고 적은 문제는 장면의 달이 그 별자리에 있다", () => {
     for (const p of RENT_PROBLEMS) {
       const said = /달이 (\S+자리) 별 위에/.exec(p.quiz.question)?.[1];
-      if (!said || p.scene.round === undefined) continue;
-      const moonStar = TUTORIAL_BOARD.squares[handMoon(p.scene.round)]?.star;
+      if (!said) continue;
+      expect(p.scene.sky).toBe(true);
+      const moonStar =
+        TUTORIAL_BOARD.squares[handMoon(p.scene.round ?? 1)]?.star;
       expect(TUTORIAL_BOARD.groups[moonStar?.group ?? -1]?.ko).toBe(said);
     }
   });
+
+  it.each(RENT_PROBLEMS.map((p) => [p.id, p] as const))(
+    "%s: 해설 셈 걸음(rentWork)의 낼 값이 엔진 rentOf와 같다",
+    (_id, p) => {
+      const state = sceneState(p.scene);
+      const engine = rentOf(state, p.square);
+      const expected = p.card ? Math.max(10, round10(engine, 500)) : engine;
+      expect(rentWork(state, p.square, p.card).total).toBe(expected);
+    },
+  );
 });
 
 describe("자산 퀴즈", () => {
@@ -331,6 +357,21 @@ describe("자산 퀴즈", () => {
     for (const p of ASSET_PROBLEMS)
       expect(lessonOf(p.lesson)?.steps).toContain(p.quiz);
   });
+
+  it.each(ASSET_PROBLEMS.map((p) => [p.id, p] as const))(
+    "%s: 해설 자산 몫(assetParts)의 합이 엔진 assetsOf와 같다",
+    (_id, p) => {
+      for (const scene of p.action
+        ? [p.scene, afterAction(p.scene, p.action)]
+        : [p.scene]) {
+        const state = sceneState(scene);
+        for (const seat of [0, 1]) {
+          const sum = assetParts(state, seat).reduce((t, x) => t + x.amount, 0);
+          expect(sum).toBe(assetsOf(state, seat));
+        }
+      }
+    },
+  );
 
   it("행동 없는 문제: 손으로 센 자산이 정답이고 몫마다 해설에 나온다", () => {
     for (const p of ASSET_PROBLEMS) {
@@ -408,6 +449,16 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
       (p) => [`자산 ${p.id}`, p.scene] as [string, BoardScene],
     ),
   ];
+  /** 이 퀴즈들 밖의 단원 판 장면(설명·퀴즈 그림, 미션 시작). 같은 판별을 받는다 */
+  const lessonScenes: [string, BoardScene][] = GALAXY_LESSONS.flatMap((l) =>
+    l.steps.flatMap((s, i): [string, BoardScene][] => {
+      const scene =
+        s.kind === "mission" ? s.scenario : "scene" in s ? s.scene : undefined;
+      if (scene?.kind !== "board") return [];
+      if (scenes.some(([, x]) => x === scene)) return [];
+      return [[`${l.id} ${i + 1}번`, scene]];
+    }),
+  );
 
   /** 장면이 규칙으로 만들 수 없는 꼴이면 그 까닭 */
   function sceneProblems(scene: BoardScene): string[] {
@@ -433,26 +484,73 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
     }
     for (const c of scene.cash ?? [])
       if (c < 0) problems.push("별빛이 0보다 적다");
-    if (scene.round !== undefined) {
-      if (scene.round < 1 || scene.round > 36) problems.push("기본 판 차례 밖");
-      if (scene.meteor && scene.round <= 34)
-        problems.push("유성우의 밤은 마지막 두 차례에만");
-    }
+    // 내가 먼저 하는 판의 내 차례라 나와 컴퓨터 모두 (차례 − 1)번 차례를 마쳤다. 기본 판은 처음에 별을 나눠 주지 않으니
+    // 별은 누군가 차례를 마친 뒤에만 주인이 있고(사기·입찰·사들이기 모두 멈춘 차례에), 정거장은 주인이 제 차례에만 올린다
+    // (엔진은 한 차례에 여러 단을 올릴 수 있어 단 수만큼 차례를 요구하지는 않는다)
+    const turnsDone = (scene.round ?? 1) - 1;
+    if (turnsDone < 1 && stars.length > 0)
+      problems.push("아무도 차례를 마치지 않았는데 주인 있는 별");
+    if (turnsDone < 1 && stars.some((s) => (s.level ?? 1) > 1))
+      problems.push("주인이 차례를 갖기 전에 올린 정거장");
+    const round = scene.round ?? 1;
+    if (round < 1 || round > 36) problems.push("기본 판 차례 밖");
+    if (scene.meteor && (!scene.sky || round <= 34))
+      problems.push("유성우의 밤은 제철 판 마지막 두 차례에만");
     return problems;
   }
 
   it.each(scenes)("%s", (_name, scene) => {
     expect(sceneProblems(scene)).toEqual([]);
     const state = sceneState(scene);
-    if (scene.round !== undefined) {
-      expect(state.season).toBe(handSeason(scene.round));
-      expect(state.moon).toBe(handMoon(scene.round));
+    if (scene.sky) {
+      expect(state.season).toBe(handSeason(scene.round ?? 1));
+      expect(state.moon).toBe(handMoon(scene.round ?? 1));
     }
+  });
+
+  it.each(lessonScenes)("단원 장면 %s", (_name, scene) => {
+    expect(sceneProblems(scene)).toEqual([]);
+  });
+
+  it.each([...scenes, ...lessonScenes])(
+    "%s: 가벼운 판 사실(sceneFacts)이 엔진 장면 상태와 같다",
+    (_name, scene) => {
+      const state = sceneState(scene);
+      const facts = sceneFacts(scene);
+      expect(facts).toEqual({
+        board: state.board,
+        owners: state.owners,
+        levels: state.levels,
+        mortgaged: state.mortgaged,
+        cash: state.cash,
+        out: state.out,
+        season: state.season,
+        meteor: state.meteor,
+        moon: state.moon,
+      });
+    },
+  );
+
+  it("판별이 잘못된 장면을 잡는다(첫 차례의 주인 있는 별·올린 정거장)", () => {
+    const first: BoardScene = {
+      kind: "board",
+      stars: [
+        { square: 9, owner: 1, level: 2 },
+        { square: 10, owner: 1, level: 2 },
+        { square: 27, owner: 1, level: 2 },
+      ],
+    };
+    expect(sceneProblems(first)).toEqual([
+      "아무도 차례를 마치지 않았는데 주인 있는 별",
+      "주인이 차례를 갖기 전에 올린 정거장",
+    ]);
+    expect(sceneProblems({ ...first, round: 2 })).toEqual([]);
   });
 
   it("판별이 잘못된 장면을 잡는다(완성 안 한 별자리의 2단, 단 차이 2, 마지막 두 차례 전 유성우)", () => {
     const bad: BoardScene = {
       kind: "board",
+      sky: true,
       round: 30,
       meteor: true,
       stars: [
@@ -467,7 +565,7 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
       "9: 한 별자리 안 단 차이가 1보다 크다",
       "10: 한 별자리 안 단 차이가 1보다 크다",
       "27: 한 별자리 안 단 차이가 1보다 크다",
-      "유성우의 밤은 마지막 두 차례에만",
+      "유성우의 밤은 제철 판 마지막 두 차례에만",
     ]);
   });
 });
