@@ -48,11 +48,13 @@
 ## 3. 만드는 차례 제안
 
 1. **「십자 다듬기」 강의**. 고정 규칙이 정한 3×3 큰 길(4절 첫째)의 둘째 칸인데 그 이름의 강의가 없다. 가장 가까운 것은 CFOP 강의의 첫 강 `cfop-cross`(「십자를 아래에서」, 「어떤 십자도 8수 안에 만들 수 있어요」)다. 십자를 두 강의가 따로 가르치지 않게, `cfop-cross`를 새 강의의 첫 강으로 옮기고 경우 묶음 강을 더하는 것을 추천한다(5절 둘째). 십자 훈련 화면과 잇는다. 크기 어림: 옮겨 오는 강 하나 + 새 강 3~5개(십자 경우 묶음, 8수 안 목표, 직접 맞춰 보는 해 보기 넉넉히). 새 강 수는 다른 직관 강의(루 7강, 4×4 축소법 5강)를 보고 어림했다.
-2. **3×3 큰 길 차례 고치기**(4절 둘째). 「먼저 배우면 좋아요」가 큰 길과 어긋나 있다. 「2단계 OLL·PLL」 강의에는 아래 두 층을 가르치는 강이 따로 없다(강은 소개·노란 십자·노란 면·코너 자리·엣지 자리 다섯, `lessons-2look.ts`). 해법 지도의 걸음과 마무리 강의 차례가 바뀌는 짜임 변경이라 5절 첫째를 사용자에게 먼저 묻는다. 고칠 곳은 2026-12-08 `git grep`(「333-2look」·「BEGINNER_LOWER」·「처음 맞추기」·「cfop-cross」·「cfop-f2l-pair」를 `apps/web/src/cube`에서, 시험 파일 빼고)으로 찾은 아래와 같다.
+2. **3×3 큰 길 차례 고치기**(4절 둘째). 「먼저 배우면 좋아요」가 큰 길과 어긋나 있다. 「2단계 OLL·PLL」 강의에는 아래 두 층을 가르치는 강이 따로 없다(강은 소개·노란 십자·노란 면·코너 자리·엣지 자리 다섯, `lessons-2look.ts`). 해법 지도의 걸음과 마무리 강의 차례가 바뀌는 짜임 변경이라 5절 첫째를 사용자에게 먼저 묻는다. 고칠 곳은 2026-12-08 `git grep`으로 찾은 아래와 같다. 쓴 낱말은 「333-2look」·「two-look」·「BEGINNER_LOWER」·「beginnerLower」·「처음 맞추기」·「cfop-cross」·「cfop-f2l-pair」이고, `apps/web/src/cube`에서 시험 파일을 빼고 찾았다.
 
    **2단계의 아래 두 층을 처음 맞추기로 잇는 곳**
    - `courses.ts` `REQUIRES`의 `"333-2look": ["333-beginner"]`, 2단계 `withFinale`의 `stages`(십자·첫 층 코너·둘째 층 엣지 …)·`hold`(「3×3 처음 맞추기처럼 첫 층 코너까지 맞춘 뒤」)·`elsewhere`(「십자·첫 층 코너·둘째 층 엣지는 3×3 처음 맞추기 강의에 있어요」).
-   - `solve-map.ts` `BEGINNER_LOWER`(십자·첫 층 코너·둘째 층 엣지)와 `two-look` 해법의 `edges`, `MAP_MEASURE`의 `two-look` 걸음별 수.
+   - `solve-map.ts` `BEGINNER_LOWER`(십자·첫 층 코너·둘째 층 엣지)와 `two-look` 해법의 `edges`, `MAP_MEASURE`의 `two-look` 평균 수(116)·걸음별 수.
+   - `solve-map-measure.ts` `RUNS["two-look"]`: `beginnerLower`로 아래 두 층을 처음 맞추기 규칙대로 풀어 잰다. 위 `MAP_MEASURE` 값의 출처라, 앞 걸음을 F2L로 바꾸면 이 측정을 바꾸고 값을 다시 잰다.
+   - `solve-map-me.ts` `SOLVE_METHOD["two-look"]: "layer"`: 혼자 맞추기 구간을 처음 맞추기(층별) 단계로 읽는다. F2L로 바꾸면 CFOP처럼 읽게 할지 정한다.
    - `stage-map.ts` `STAGE_SPECS["333-2look"]`의 첫 칸(「아래 두 층」, 강 없음, 목표 `second-layer`)·`lead`(「아래 두 층은 3×3 처음 맞추기 해법 그대로」)·`demo`(아래 두 층을 처음 맞추기 규칙 `beginner-path.ts` `runStage`로 푸는 시연)·퀴즈(「처음 맞추기 해법은 …」).
    - `lessons-2look.ts` 머리 주석, 소개 강(`333-2look-intro`)의 제목 「처음 맞추기 해법에서 무엇이 바뀌나」·요약·첫 쪽 글과 퀴즈(「아래 두 층까지는 처음 맞추기 해법 그대로」), 강의 요약(「처음 맞추기 해법으로 아래 두 층을 맞춘 뒤」).
    - `nav/next-step.ts` `NEXT_METHODS`(처음 맞추기 다음 권하는 해법 차례: 2단계 → CFOP → 루 → ZZ → 페트루스).
@@ -64,6 +66,8 @@
    - `stage-map.ts` `STAGE_SPECS.cfop`과 그 `altStages`(CFOP(1LLL) 카드)의 「십자」·「F2L」 칸.
    - `solve-map.ts` `cross` 걸음의 `lessons`(`333-safe-turns`·`333-white-cross`·`cfop-cross`)와 `f2l` 걸음의 `lessons`(`cfop-f2l-pair`).
    - `solve-map-demo.ts`(지도 시연의 `cfop-cross` 진도), `mini/hint-pick.ts` `LESSON`(Cubie 힌트가 여는 강 `cfop-cross`·`cfop-f2l-pair`, 앱에도 닿는 곳이라 고정 규칙 5절대로 네이티브 영향을 본다).
+
+   **같은 grep에 걸렸지만 바꿀 필요 없는 곳**: `solve-map.ts` `MAP_LANES["two-look"]`(지도의 줄 자리), `PARITY_AT["two-look"]`(패리티가 보이는 지점 `f2l`·`oll`, 앞 걸음을 F2L로 바꿔도 같은 지점), `two-look-cross`~`two-look-edges` 마지막 층 걸음과 그 `lessons`, `solve-map-me.ts`의 `two-look-face` 구간 이름, `components/solve-map-model.ts`의 `two-look` 색, `two-look-sheets.ts`·`two-look-shown.ts`·`TwoLookSheets.tsx`(마지막 층 열람 표).
 
 ## 4. 빈 곳
 
