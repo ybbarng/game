@@ -18,6 +18,7 @@ import {
   xyOf,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+import { captureRepeats } from "./capture-repeats";
 import { koFree } from "./ko-free";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
@@ -102,6 +103,18 @@ describe("넓혀서 살기", () => {
       const theirs = tryPlace(board, right, 2);
       if (!theirs.ok) throw new Error(theirs.error);
       expect(canLive(theirs.board, problem, 1, depth - 1)).toBe(false);
+    },
+  );
+});
+
+describe("먹여치기: 되풀이 없음", () => {
+  it.each(rows(throwIns))(
+    "%s: 정답 첫 수 뒤 잡기 읽기가 훑는 모든 수순에서 길에 나온 판이 다시 나오는 수가 0번이다(정답 읽기에 패·되풀이가 끼지 않는다)",
+    (_id, p) => {
+      const { board } = puzzleState(p);
+      expect(
+        captureRepeats(board, 1, targetOf(p), p.within, solutionOf(p)),
+      ).toBe(0);
     },
   );
 });
