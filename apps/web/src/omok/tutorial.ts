@@ -88,6 +88,8 @@ const DOUBLE_THREE_SCENE: OmokScene = {
  * (Nosovsky·Sokolsky 「Renju for Beginners」 RIF, Wikipedia 「Renju opening pattern」, 나무위키 「26주형」)가 같은 것만 썼다.
  * 9D 구월만 다르다: Nosovsky 직접 주형 그림에 9D 글자가 없어 자리는 Wikipedia·나무위키 둘로 정했고,
  * 평가는 출처가 갈려(나무위키 흑승, Wikipedia 흑 조금 나음, Nosovsky 별 둘) 두지 않는다(docs/20 10절 「출처마다 다른 것」).
+ * Nosovsky 별은 흑에게 유리한 정도 세 단계(*** 가장 유리 ~ * 가장 덜)이고, 9D 별 둘은 4장 끝 주형 이름 목록의
+ * 「S 11i "Slanting Hill" (**) 9d "Low hill" (**)」 줄에서 읽었다(그림에는 9D 자리 글자가 없다).
  * - `white`: 백 둘째 수. H9(가로·세로로 붙임)면 직접, I9(대각선으로 붙임)면 간접
  * - `third`: 흑 셋째 수(좌우 대칭인 다른 자리도 같은 주형)
  * - `verdict`: 렌주 연구의 평가. black 흑이 이긴다고 밝혀짐, even 비슷하거나 백이 조금 낫다, white 백이 이긴다고 밝혀짐.
