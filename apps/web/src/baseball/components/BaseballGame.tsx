@@ -21,6 +21,7 @@ import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { RoundOutcome } from "@/components/RoundOutcome";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
 import {
+  MISSION_PAD_TOP,
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
@@ -431,7 +432,7 @@ export function BaseballGame({
       className={cn(
         "ballpark relative isolate flex min-h-dvh flex-col items-center gap-2 overflow-x-clip px-4 py-3 sm:gap-3 short-landscape:gap-y-1.5 short-landscape:py-2 text-white split:grid split:grid-cols-[minmax(0,40rem)_minmax(0,21rem)] split:content-start split:items-start split:justify-center split:gap-x-5 lg:gap-x-8 lg:py-5",
         SAFE_PY3_PX4,
-        mission && "pt-16",
+        mission && MISSION_PAD_TOP,
       )}
     >
       <Infield className="absolute bottom-0 left-1/2 -z-10 w-[min(46rem,150vw)] max-w-none -translate-x-1/2 opacity-30 split:w-[min(60rem,100vw)] split:opacity-25" />

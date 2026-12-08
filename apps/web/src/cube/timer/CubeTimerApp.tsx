@@ -937,15 +937,13 @@ function SettingsPanel({
     label: string,
     key: "inspection" | "hideRunning" | "sound",
   ) => (
-    <label className="flex items-center gap-2">
-      <input
-        type="checkbox"
-        className="size-4 shrink-0 accent-sky-400"
-        checked={s[key]}
-        onChange={(e) => onChange({ [key]: e.target.checked })}
-      />
+    <ToggleSwitch
+      on={s[key]}
+      onChange={(v) => onChange({ [key]: v })}
+      className="-mx-2 self-start"
+    >
       {label}
-    </label>
+    </ToggleSwitch>
   );
   return (
     <>

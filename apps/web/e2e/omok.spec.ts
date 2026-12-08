@@ -2,6 +2,14 @@ import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /** 판 한 변 줄 수와 가장자리 여백(OmokBoard의 PAD) */
 const SIZE = 15;
 const PAD = 0.7;
@@ -914,3 +922,15 @@ test(
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
+
+test("오목 옵션: 「금지 자리 ×」는 켜고 끄는 스위치", async ({
+  page,
+}, info) => {
+  await page.goto("/omok");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await expectSwitchFlips(page, "내 차례에 금지 자리를 ×로 보이기");
+  await page.screenshot({
+    path: `test-results/screens/toggle-switch-omok-${info.project.name}.png`,
+    fullPage: true,
+  });
+});

@@ -4,22 +4,16 @@ import {
   BOARD_SIZE,
   bidCommitment,
   bidSalt,
-  boardOfSky,
   CARD_AMOUNTS,
   cardById,
-  createGalaxyScenario,
-  DEFAULT_SKY,
   FACT_LIMITS,
   type GalaxyBoard,
-  type GalaxyState,
   type GalaxyView,
   type GameEvent,
   matchesFact,
   NUMBERS,
   rentOf,
-  type ScenarioStar,
   SHORT_RULES,
-  STANDARD_RULES,
   type StarFact,
 } from "@game/galaxy-engine";
 
@@ -27,26 +21,39 @@ import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
+import {
+  ASSET_TIE_QUIZ,
+  AUCTION_RENT_QUIZZES,
+  BUY_RENT_QUIZZES,
+  LINK_RENT_QUIZZES,
+  REAL_RENT_EXPLAIN,
+  REAL_RENT_QUIZZES,
+} from "./tutorial-rent";
+import {
+  type BoardScene,
+  boardGroup,
+  boardStar,
+  mine,
+  sceneFacts,
+  sceneState,
+  squareOfStar,
+  TUTORIAL_BOARD,
+} from "./tutorial-scene";
+
+export {
+  type BoardScene,
+  boardGroup,
+  boardStar,
+  GALAXY_TUTORIAL_RULES,
+  sceneState,
+  squareOfStar,
+  TUTORIAL_BOARD,
+} from "./tutorial-scene";
 
 /*
  * 은하 한 바퀴 배우기(docs/48 10절, 9단원). 숫자는 모두 엔진 표(NUMBERS·CARD_AMOUNTS·FACT_LIMITS)와
  * 사계절 하늘 자료에서 읽어 글과 규칙이 어긋나지 않게 한다. 미션은 굴림 눈을 정해 둔 장면에서 한다(`practice.ts`).
  */
-
-/** 판 그림 장면(미션도 이것). 적지 않은 것은 새 판과 같다 */
-export interface BoardScene {
-  kind: "board";
-  positions?: number[];
-  cash?: number[];
-  stars?: ScenarioStar[];
-  jailed?: number[];
-  /** 미션: 굴림 눈을 차례로(누가 굴리든) */
-  dice?: [number, number][];
-  /** 그림 아래 보일 공문 번호 */
-  card?: number;
-  /** 판에서 테두리로 짚어 줄 칸 */
-  marked?: number[];
-}
 
 /** 별자리 하나의 선 그림. `star`가 있으면 그 별을 반짝인다. 이름은 퀴즈라 보이지 않는다 */
 export interface SkyScene {
@@ -69,43 +76,11 @@ export type GalaxyLesson = Lesson<GalaxyView, GameEvent, GalaxyScene, Action>;
 type Mission = Extract<GalaxyLesson["steps"][number], { kind: "mission" }>;
 type Context = MissionContext<GalaxyView, GameEvent>;
 
-/** 배우기 판: 둘이서(나와 입문 컴퓨터), 기본 판, 제철 하늘은 끈다(이용료 계산을 단순하게) */
-export const GALAXY_TUTORIAL_RULES = {
-  ...STANDARD_RULES,
-  players: 2 as const,
-  seasonal: false,
-  moon: false,
-};
-
 /** 실전 단원: 짧은 판 둘이서 */
 export const GALAXY_REAL_RULES = { ...SHORT_RULES, players: 2 as const };
 
 /** 미션 컴퓨터 단계(입문) */
 export const GALAXY_TUTORIAL_LEVEL = 0;
-
-/** 배우기 판(사계절 하늘) */
-export const TUTORIAL_BOARD: GalaxyBoard = boardOfSky(DEFAULT_SKY);
-
-/** 별 id → 칸 */
-export function squareOfStar(id: string): number {
-  const sq = TUTORIAL_BOARD.squares.find((s) => s.star?.star.id === id);
-  if (!sq) throw new Error(`판에 없는 별 ${id}`);
-  return sq.index;
-}
-
-/** 별 id → 칸의 별(값·별자리 번호 포함) */
-export function boardStar(id: string) {
-  const sq = TUTORIAL_BOARD.squares[squareOfStar(id)];
-  if (!sq?.star) throw new Error(`판에 없는 별 ${id}`);
-  return sq.star;
-}
-
-/** 별자리 IAU 약어 → 판 위 별자리 */
-export function boardGroup(id: string) {
-  const g = TUTORIAL_BOARD.groups.find((x) => x.id === id);
-  if (!g) throw new Error(`판에 없는 별자리 ${id}`);
-  return g;
-}
 
 const ko = (id: string) => boardStar(id).star.ko;
 const groupKo = (id: string) => boardGroup(id).ko;
@@ -123,26 +98,10 @@ const isEnding = (word: string) => (subject(word) === "이" ? "이에요" : "예
 const lyOf = (id: string) => lyText(boardStar(id).star.ly) ?? "";
 const kOf = (id: string) => `${boardStar(id).star.k.toLocaleString("ko-KR")} K`;
 
-/** 장면으로 만든 상태(나는 0번 자리, 차례는 나) */
-export function sceneState(scene: BoardScene): GalaxyState {
-  return createGalaxyScenario({
-    board: TUTORIAL_BOARD,
-    rules: GALAXY_TUTORIAL_RULES,
-    ...(scene.positions ? { positions: scene.positions } : {}),
-    ...(scene.cash ? { cash: scene.cash } : {}),
-    ...(scene.stars ? { stars: scene.stars } : {}),
-    ...(scene.jailed ? { jailed: scene.jailed } : {}),
-  });
-}
-
-/** 장면에서 이 별의 이용료 */
+/** 장면에서 이 별의 이용료(가벼운 판 사실로, 화면을 열 때 늦어지지 않게) */
 function rentIn(scene: BoardScene, id: string): number {
-  return rentOf(sceneState(scene), squareOfStar(id));
+  return rentOf(sceneFacts(scene), squareOfStar(id));
 }
-
-/** 내 별 목록 → 장면의 별 */
-const mine = (...ids: string[]): ScenarioStar[] =>
-  ids.map((id) => ({ square: squareOfStar(id), owner: 0 }));
 
 /* ───────────── 미션 판단 ───────────── */
 
@@ -177,6 +136,8 @@ function stepsBefore(id: string, steps: number): number {
 /** 2단원 미션: 1·1로 내 별 벨라트릭스(한 번 더) → 2·3으로 우주국에 멈춘다 */
 const SALARY: BoardScene = {
   kind: "board",
+  // 별을 가졌으니 차례가 몇 번 지난 판(첫 차례에는 아무도 별이 없다)
+  round: 3,
   positions: [stepsBefore("Bellatrix", 2), 0],
   stars: mine("Bellatrix"),
   // 별빛이 넉넉하면 지원금이 줄어(16절) 미션은 지원금을 다 받는 별빛으로 시작한다
@@ -198,6 +159,7 @@ const BUY: BoardScene = {
 /** 4단원 미션: 베텔게우스·리겔을 가졌고, 2·4로 벨라트릭스에 멈춘다 */
 const COMPLETE: BoardScene = {
   kind: "board",
+  round: 6,
   positions: [stepsBefore("Bellatrix", 6), 0],
   stars: mine("Betelgeuse", "Rigel"),
   dice: [[2, 4]],
@@ -228,10 +190,15 @@ function myBid(value: number): Action[] {
 
 /* ───────────── 숫자(엔진 표에서) ───────────── */
 
-const SIRIUS_ALONE: BoardScene = { kind: "board", stars: mine("Sirius") };
+const SIRIUS_ALONE: BoardScene = {
+  kind: "board",
+  round: 3,
+  stars: mine("Sirius"),
+};
 const SIRIUS_RENT = rentIn(SIRIUS_ALONE, "Sirius");
 const ORION_DONE: BoardScene = {
   kind: "board",
+  round: 8,
   stars: [
     ...mine("Betelgeuse", "Bellatrix"),
     { square: squareOfStar("Rigel"), owner: 0, level: 2 },
@@ -555,7 +522,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         body: [
           `돈 대신 **별빛**(✦)을 써요. 처음에 ${obj(money(startFunds))} 받고, 차례가 뒤인 사람일수록 ${money(NUMBERS.lateSeatBonus)}씩 더 받아요(먼저 사는 쪽이 앞서지 않게).`,
           "별빛은 이 판 안에서만 쓰는 점수예요. 판이 끝나면 사라지고, 실제 돈이나 물건과 바꿀 수 없어요.",
-          `판이 끝나면 **자산**(별빛 + 가진 별 값의 ${pct(NUMBERS.starAsset)} + 정거장 + 완성한 별자리마다 그 별자리 별 하나 값)이 가장 많은 사람이 1등이에요. 정거장 값과 별자리 완성은 3·4단원에서 배워요.`,
+          `판이 끝나면 **자산**(별빛 + 가진 별 값의 ${pct(NUMBERS.starAsset)} + 올린 정거장 + 완성한 별자리마다 그 별자리 별 하나 값)이 가장 많은 사람이 1등이에요. 올린 정거장과 별자리 완성은 4단원에서 배워요. 자산이 같으면 별빛이 많은 사람이 앞서고, 자산과 별빛이 모두 같으면 같은 순위예요.`,
           `보통 판(**기본 판**)은 둘이면 한 사람이 ${turns2}차례씩 해요. 더 짧은 판은 9단원에서 봐요.`,
         ],
       },
@@ -584,6 +551,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         explain:
           "**자산**으로 정해요. 별빛을 아껴도, 별을 사 두어도 자산이 돼요.",
       },
+      ASSET_TIE_QUIZ,
     ],
   },
   {
@@ -655,6 +623,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         ...amountOptions(SIRIUS_RENT, 20, 1),
         explain: `별 값의 ${obj(pct(NUMBERS.rent.single))} 10 단위로 반올림해 ${copula(`**${money(SIRIUS_RENT)}**`)}.`,
       },
+      ...BUY_RENT_QUIZZES,
       buyMission,
     ],
   },
@@ -668,10 +637,10 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         title: "별자리 선이 이어져요",
         body: [
           `같은 별자리 별을 **둘** 가지면 둘 사이에 별자리 선이 이어지고, 1단 이용료가 별 값의 ${pct(NUMBERS.rent.single)} → ${ro(pct(NUMBERS.rent.pair))} 올라요.`,
-          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 판이 끝날 때 자산에 그 별자리 별 하나 값(밝은 별자리일수록 커요)을 더해요.`,
+          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 판이 끝날 때 자산에 그 별자리 보통 별 하나 값(밝은 별자리일수록 커요)을 더해요. ${groupKo("Ori")}라면 가장 밝은 ${ko("Rigel")}의 덤 ${obj(money(NUMBERS.brightestBonus))} 뺀 ${copula(money(boardGroup("Ori").base))}.`,
           "별자리의 가장 어두운 별은 맞은편 변에 있어서, 완성하려면 판을 반 바퀴 돌아 그 별까지 사야 해요.",
         ],
-        scene: { kind: "board", stars: mine("Betelgeuse", "Rigel") },
+        scene: { kind: "board", round: 6, stars: mine("Betelgeuse", "Rigel") },
       },
       {
         kind: "explain",
@@ -691,6 +660,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         ...amountOptions(RIGEL_LEVEL2_RENT, 40, 2),
         explain: `2단은 별 값의 ${pct(NUMBERS.rent.level2)}라 ${copula(`**${money(RIGEL_LEVEL2_RENT)}**`)}.`,
       },
+      ...LINK_RENT_QUIZZES,
       completeMission,
     ],
   },
@@ -711,7 +681,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
       {
         kind: "quiz",
         question: `${obj(FAR_STARS.map((id) => `${ko(id)}(${lyOf(id)})`).join("·"))} 가졌어요. 「${cardById(4).title}」 공문은 「${cardById(4).text}」예요. 얼마를 받을까요?`,
-        scene: { kind: "board", stars: mine(...FAR_STARS), card: 4 },
+        scene: { kind: "board", round: 10, stars: mine(...FAR_STARS), card: 4 },
         ...amountOptions(FAR_PAY, CARD_AMOUNTS.far, 0),
         explain: `${FACT_LIMITS.far}광년보다 먼 별은 ${copula(
           FAR_STARS.filter((id) => matchesFact(boardStar(id).star, "far"))
@@ -722,7 +692,12 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
       {
         kind: "quiz",
         question: `${obj(BRIGHT_STARS.map((id) => `${ko(id)}(${magText(boardStar(id).star.mag)})`).join("·"))} 가졌어요. 「${cardById(2).title}」 공문은 「${cardById(2).text}」예요. 얼마를 받을까요?`,
-        scene: { kind: "board", stars: mine(...BRIGHT_STARS), card: 2 },
+        scene: {
+          kind: "board",
+          round: 10,
+          stars: mine(...BRIGHT_STARS),
+          card: 2,
+        },
         ...amountOptions(BRIGHT_PAY, CARD_AMOUNTS.firstMagnitude, 2),
         explain: `${FACT_LIMITS.firstMagnitude}등급까지라 ${ko("Adhara")}(${magText(boardStar("Adhara").star.mag)})도 들어가고 ${topic(`${ko("Wezen")}(${magText(boardStar("Wezen").star.mag)})`)} 빠져요. ${copula(`**${money(BRIGHT_PAY)}**`)}.`,
       },
@@ -779,10 +754,13 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         body: [
           `남의 별에 멈춰 이용료를 낸 뒤, 그 별을 값의 ${NUMBERS.takeover / 1000}배에 주인에게서 **사들일** 수 있어요. 주인은 거절할 수 없어요.`,
           `별빛이 모자라면 내 별을 **우주국에 맡기고** 별 값의 ${obj(part(NUMBERS.mortgage))} 받을 수 있어요. 맡긴 별은 이용료를 받지 못하고, **되찾을** 때 별 값의 ${obj(pct(NUMBERS.unmortgage))} 내요.`,
+          "맡긴 별도 같은 별자리 별 수에는 들어가요. 그래서 같은 별자리의 맡기지 않은 별은 이용료가 맡기기 전과 같아요.",
+          `판이 끝날 때 맡긴 별은 자산에 별 값의 ${pct(NUMBERS.starAsset)}에서 되찾을 때 낼 값을 뺀 만큼, 곧 별 값의 ${pct(NUMBERS.starAsset - NUMBERS.unmortgage)}만 잡혀요.`,
           "주인이 완성한 별자리의 별과 맡긴 별은 사들일 수 없어요.",
           "별자리를 완성하려면 사들이기가 지름길이에요.",
         ],
       },
+      ...AUCTION_RENT_QUIZZES,
       auctionMission,
     ],
   },
@@ -848,12 +826,14 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
           "같은 별자리 별을 모아요. 둘이면 이용료가 오르고, 셋이면 정거장을 올릴 수 있어요.",
           "올리기 전에 별빛을 조금 남겨 두세요. 남의 큰 정거장에 멈추면 이용료가 커요.",
           `짧은 판은 처음에 별 ${NUMBERS.dealStars.short}개를 받고 시작해요. 받은 별의 별자리부터 노려 보세요.`,
-          `실전 판에는 **제철 하늘**이 켜져 있어요. 판 길이를 네 토막으로 나눠 계절이 바뀌고, 지금 계절 별자리의 별은 이용료가 ${NUMBERS.seasonal / 1000}배예요.`,
+          `실전 판에는 **제철 하늘**이 켜져 있어요. 판 길이를 네 토막으로 나눠 계절이 바뀌고, 지금 계절의 별자리가 **제철**이에요. 제철인 별자리의 별은 이용료가 ${NUMBERS.seasonal / 1000}배예요.`,
           `**달의 길**도 켜져 있어요. 달이 차례마다 판을 한 칸씩 돌고, 달이 있는 별의 별자리는 이용료를 ${part(NUMBERS.moonRent)}만 내요.`,
           `판 처음에 우주국 **관측 의뢰서**를 한 장 몰래 받아요. 판이 끝날 때 의뢰를 이루었으면 우주국이 ${obj(money(NUMBERS.requestBonus))} 줘요.`,
-          "낼 별빛이 모자라 정거장을 낮추고 별을 맡겨도 못 내면 **운항 중단**, 곧 파산이에요. 짧은 판은 누가 처음 운항 중단하면 그 차례가 끝날 때 판이 끝나고 자산으로 순위를 매겨요.",
+          "낼 별빛이 모자라 정거장을 낮추고 별을 맡겨도 못 내면 **운항 중단**, 곧 파산이에요. 짧은 판은 누가 처음 운항 중단하면 그 차례가 끝날 때 판이 끝나고 자산으로 순위를 매겨요. 운항 중단하거나 기권한 사람은 자산과 상관없이 남은 사람보다 뒤예요.",
         ],
       },
+      REAL_RENT_EXPLAIN,
+      ...REAL_RENT_QUIZZES,
       realMission,
     ],
   },

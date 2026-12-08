@@ -87,3 +87,14 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test("보안 설명: 사이트 통계 보내기는 켜고 끄는 스위치", async ({ page }) => {
+  await page.goto("/security");
+  const send = page.getByRole("switch", {
+    name: "이 기기에서 사이트 통계 보내기",
+    exact: true,
+  });
+  await expect(send).toBeChecked();
+  await send.click();
+  await expect(send).toBeChecked({ checked: false });
+});

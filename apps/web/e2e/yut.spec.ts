@@ -451,6 +451,7 @@ test(
     await page.getByRole("button", { name: "바깥 길로 계속" }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "미션 시작" }).click();
+    await expectMissionStripClear(page);
     await page.locator('[data-pending="3"]').click();
     await pick(3);
     await pick(6);
@@ -471,6 +472,40 @@ test(
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
+
+/**
+ * 미션 띠가 그 아래 화면(머리줄·판)을 덮지 않는지 잰다. 띠는 화면 위에 떠 있어서, 목표 글이 길어 띠가 높아지면
+ * 아래 말·단추를 덮어 누를 수 없게 된다(2026-12-08 #595 CI: 리눅스 글꼴에서 띠가 판 위 말을 덮음).
+ * 띠 아래 끝이 띠 다음에 보이는 첫 요소 위 끝보다 위에 있어야 한다. 글꼴 폭과 상관없이 겹침을 잡는다
+ */
+async function expectMissionStripClear(page: Page): Promise<void> {
+  const strip = page.locator("[data-mission-strip]");
+  await expect(strip).toBeVisible();
+  const gap = await strip.evaluate((el) => {
+    let next = el.nextElementSibling;
+    while (next && next.getBoundingClientRect().height === 0)
+      next = next.nextElementSibling;
+    if (!next) return null;
+    return next.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+  });
+  expect(gap).not.toBeNull();
+  expect(gap as number).toBeGreaterThanOrEqual(0);
+}
+
+test("윷놀이 배우기: 목표 글이 긴 미션도 미션 띠가 머리줄·판을 덮지 않는다", async ({
+  page,
+}) => {
+  // 「방에 서기」는 목표 글이 가장 길다(개·걸이 함께 남은 까닭까지). 휴대폰 세로·가로·PC 모두 본다
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /지름길/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "바깥 길로 계속" }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await expect(page.locator('[data-stack="3"]')).toBeVisible();
+  await expectMissionStripClear(page);
+});
 
 test("윷놀이 배우기: 지름길 단원 말 길 문제는 판의 가·나·다·라 표시로 서는 곳을 고른다", async ({
   page,
