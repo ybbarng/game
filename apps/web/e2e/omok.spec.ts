@@ -664,6 +664,64 @@ test(
   },
 );
 
+test(
+  "오목 수 배우기: 백으로 흑이 막을 자리를 3·3 금지로 만들어 이기고, 흑으로 백의 금지 노림보다 먼저 이긴다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 휴대폰 세로와 PC로 본다(내가 백인 문제 화면)
+    const touch = info.project.name.startsWith("phone");
+    const play = (name: string) => placeAt(page, ...xyOfName(name), touch);
+    const last = () => page.locator("[data-last]").getAttribute("data-last");
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+
+    // 금지로 이기기: 백 K11로 넷을 만들면 흑이 막을 K12가 흑에게 3·3이라 막지 못한다.
+    const win = page.getByRole("region", { name: "금지로 이기기(백)" });
+    await expect(win.getByText(/^0\/\d+$/)).toBeVisible();
+    await win.getByRole("button", { name: "풀기 시작" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 두 수 안에 이기세요.",
+    );
+    await play("K11");
+    await expect.poll(last, { timeout: 10_000 }).toBe("J13");
+    await play("K12");
+    await expect(page.getByRole("status")).toHaveText("다섯!");
+    await expect(
+      page.getByText(
+        /흑이 막아야 할 K12는 흑이 두면 열린 셋이 둘 생겨 3·3 금지라 막을 수 없어요/,
+      ),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-win.png"),
+    });
+    await page.getByRole("button", { name: "← 목록" }).click();
+    await expect(win.getByText(/^1\/\d+$/)).toBeVisible();
+
+    // 금지에서 빠져나오기: 백이 K9(흑에게 3·3)를 노린다. 흑은 막지 말고 J7로 열린 넷을 만든다.
+    const out = page.getByRole("region", {
+      name: "금지에서 빠져나오기(흑)",
+    });
+    await out.getByRole("button", { name: "풀기 시작" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "흑 차례예요. 백이 흑의 금지 자리를 노려요. 먼저 몰아붙여 두 수 안에 이기세요.",
+    );
+    // J7은 다섯 자리 둘(G7·L7). 백이 한쪽을 막으면 남은 쪽에 둔다.
+    await play("J7");
+    await expect.poll(last, { timeout: 10_000 }).toMatch(/^(G7|L7)$/);
+    await play((await last()) === "G7" ? "L7" : "G7");
+    await expect(page.getByRole("status")).toHaveText("다섯!");
+    await expect(
+      page.getByText(
+        /흑이 막아야 할 K9는 흑이 두면 열린 셋이 둘 생겨 3·3 금지라/,
+      ),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-escape.png"),
+    });
+  },
+);
+
 test("오목 초고수: 옵션에서 고르면 상대 이름에 보이고 한 수를 받는다", async ({
   page,
 }, info) => {
