@@ -739,7 +739,7 @@ test(
     await expect(stones(page)).toHaveCount(20);
     await expect(crosses()).toHaveCount(0);
     await next();
-    await answer("둘 수 있다(다섯이 되어 이긴다)");
+    await answer("둘 수 있다");
 
     // 거짓 금지: H8에는 ×가 없고, 가로 셋의 열린 넷 자리 J8만 장목 ×
     await expect(
@@ -754,9 +754,9 @@ test(
     await expect(stones(page)).toHaveCount(14);
     await expect(crosses()).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("omok-forbidden-quiz.png") });
-    await answer("둘 수 있다(거짓 금지)");
+    await answer("둘 수 있다");
 
-    await expect(page.getByText("규칙 셋")).toBeVisible();
+    await expect(page.getByText("세 규칙")).toBeVisible();
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
   },
