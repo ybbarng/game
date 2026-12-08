@@ -20,8 +20,8 @@ import { MAP_MEASURE, type MapEdge, type MapMethod } from "./solve-map";
 export type StepProgress = "done" | "learning" | "none";
 
 /**
- * 이 해법에서 걸음을 가르치는 강: 해법 과정에 든 강. 과정에 없으면(앞 과정에서 배우는 걸음, 예: 2단계의 아래 두
- * 층은 초보자 과정) 걸음의 첫 강이 든 과정의 강. 걸음에 강이 없으면 빈 목록
+ * 이 해법에서 걸음을 가르치는 강: 해법 과정에 든 강. 과정에 없으면(앞 과정에서 배우는 걸음, 예: 2단계·CFOP의 십자·F2L은
+ * 「3×3 십자와 F2L」 강의) 걸음의 첫 강이 든 과정의 강. 걸음에 강이 없으면 빈 목록
  */
 export function teachingLessons(
   edge: MapEdge,
@@ -152,7 +152,8 @@ export function edgeTrain(edge: MapEdge, book: TrainBook): EdgeTrain | null {
 /** 지도 해법 → 혼자 맞추기 내 해법(구간을 그 해법 단계로 읽는다) */
 const SOLVE_METHOD: Partial<Record<MapMethod["id"], SolveMethod>> = {
   beginner: "layer",
-  "two-look": "layer",
+  // 아래 두 층이 CFOP와 같은 십자 → F2L이라 CFOP처럼 읽는다(docs/60 3절 2번)
+  "two-look": "cfop",
   cfop: "cfop",
   roux: "roux",
   zz: "zz",
