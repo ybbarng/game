@@ -3,12 +3,7 @@
 // 표의 경우 id·그림 글, 상황 만들기는 표 그림을 만드는 수(맞춘 큐브에서, 단계의 쥐기를 뺀 나머지), 가리기는 표의 가리기.
 // 공식은 새로 짓지 않는다. 그 시작 모양에서 강의 경우별 정해진 길(learn/*-path.ts)이 내는 수 그대로다(쥐는 y·U까지).
 // 그래서 강이 「이 모양이면 → 이렇게 쥐고 → 이 공식 n번」으로 가르친 것을 그대로 되풀이한다.
-import {
-  applyMoves,
-  invertMoves,
-  parseMoves,
-  solvedCube,
-} from "@game/cube-engine";
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
@@ -55,6 +50,7 @@ import {
 } from "../learn/twist-first-path";
 import type { AlgCase, GoalName, MaskName } from "../learn/types";
 import { nextEo, runZz, stepMovesZz } from "../learn/zz-path";
+import { caseSetupMoves } from "./turn-back";
 import type { AnyStage, DrillCase, MoreMethod } from "./types";
 
 /** 해법 묶음 이름(사이트 해법 카드 이름, learn/solve-map.ts) */
@@ -684,8 +680,8 @@ export const startsAtGoal = (stage: AnyStage, c: DrillCase): boolean =>
   goalMet(
     3,
     applyMoves(3, solvedCube(3), [
-      ...parseMoves(3, join([stage.hold, c.setup ?? ""])),
-      ...(c.setup ? [] : invertMoves(parseMoves(3, c.algs[0] as string))),
+      ...parseMoves(3, stage.hold),
+      ...caseSetupMoves(3, c),
     ]),
     stage.goal(c),
   );

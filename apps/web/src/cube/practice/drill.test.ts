@@ -106,15 +106,11 @@ describe("상황 반복 연습 진행기", () => {
   });
 });
 
-/** 큐브 전체 방향 24가지 */
-const ORIENT = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) =>
-  ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()),
-);
 const turn = (n: number, s: PuzzleState, alg: string) =>
   alg ? applyMoves(n, s, parseMoves(n, alg)) : s;
 
 describe("상황 시작 모양(docs/47 16-84)", () => {
-  it("가운데 칸이 쥐기 방향이다: 상황 만들기 수에 큐브 돌리기(x·y·z)가 있어도 쥔 방향 그대로 놓는다. 다른 것은 가운데 줄·넓게 돌리기가 가운데 칸을 옮기는 정한 11상황뿐이다", () => {
+  it("가운데 칸이 쥐기 방향이다: 상황 만들기 수에 큐브 돌리기(x·y·z)가 있어도 쥔 방향 그대로 놓는다. 다른 것은 가운데 줄·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 정한 11상황뿐이다", () => {
     const bad = new Set<string>();
     let checked = 0;
     for (const stage of CUBIE_STAGES.filter((s) => stageSize(s) % 2 === 1)) {
@@ -137,9 +133,10 @@ describe("상황 시작 모양(docs/47 16-84)", () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(900);
-    // 상쇄는 큐브 돌리기만 한다. 아래는 상황 만들기에 든 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭·코너 블럭과
-    // 따로 옮기는 상황이다. 가운데 칸에 맞춰 큐브를 돌리면 루 블록이 아래 왼쪽·오른쪽을, 코너 먼저의 맞춘 코너 블럭이
+    // 홀수 크기 391상황 × 셋(2026-12-08). 상황이 빠지면 실패한다
+    expect(checked).toBeGreaterThanOrEqual(1173);
+    // 상쇄는 큐브 돌리기만 한다. 아래는 상황 만들기에 든 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채
+    // 끝나는 상황이다. 가운데 칸에 맞춰 큐브를 돌리면 루 블록이 아래 왼쪽·오른쪽을, 코너 먼저의 맞춘 코너 블럭이
     // 제자리를 떠나므로 블럭 기준(쥔 방향)으로 둔다(docs/47 16-84)
     expect([...bad]).toEqual([
       "roux-sb/roux-sb-demo",
@@ -199,27 +196,19 @@ describe("상황 시작 모양(docs/47 16-84)", () => {
     expect(bad).toEqual([]);
   });
 
-  it("공식 모음에서 온 상황의 그림은 공식 모음 그림과 같은 모양이다(큐브 전체 방향만 다를 수 있다). 다른 것은 정한 셋뿐이다", () => {
+  it("공식 모음에서 온 상황의 그림은 공식 모음 그림과 큐브 방향까지 같은 모양이다(둘 다 같은 상쇄, 같은 쥐기)", () => {
     const differs: string[] = [];
     let checked = 0;
     for (const stage of CUBIE_STAGES)
       for (const c of stage.cases) {
         if (!c.source || c.setup) continue;
-        const n = stageSize(stage);
-        const site = algCaseStart(c.source);
-        const pic = pictureState(stage, c);
         checked += 1;
-        if (!ORIENT.some((g) => statesEqual(turn(n, site, g), pic)))
+        if (!statesEqual(algCaseStart(c.source), pictureState(stage, c)))
           differs.push(`${stage.id}/${c.id}`);
       }
-    expect(checked).toBeGreaterThan(150);
-    // PLL V: 대표 공식 안 큐브 돌리기(y)를 상쇄해 쥔 방향으로 놓았다(공식 모음 그림은 그만큼 돌아간 채다). 4×4 패리티
-    // 둘: 공식 모음은 흰 면 위로, 연습은 흰 면 아래로(z2) 쥔다(전부터 그랬다, OLL 패리티는 큐브 돌리기 상쇄도 더해진다)
-    expect(differs).toEqual([
-      "pll/pll-v",
-      "parity-4x4/parity-4x4-oll",
-      "parity-4x4/parity-4x4-pll",
-    ]);
+    // 171상황(2026-12-08)
+    expect(checked).toBeGreaterThanOrEqual(171);
+    expect(differs).toEqual([]);
   });
 
   it("위치만 바꾸는 층: 쥐기 z2 단계는 윗면, 흰 면 위로 쥔 십자·첫 층 코너는 아랫면, 코너 먼저 두 단계는 없다", () => {
