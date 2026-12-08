@@ -23,6 +23,7 @@ import {
   FORBIDDEN_SCENES,
   type ForbiddenCase,
   type ForbiddenExample,
+  forbiddenScene,
   OMOK_LESSONS,
   OMOK_TUTORIAL_RULES,
 } from "./tutorial";
@@ -332,6 +333,38 @@ describe("금지 수 장면: 해설이 말하는 줄을 판에서 다시 센다"
       expect(reasonAt(cleared, ex.at)).toBe("3·3");
     },
   );
+});
+
+describe("첫 쪽이 말하는 다섯 예외", () => {
+  it("다섯이 되는 수는 다른 줄에 장목이 함께 생겨도 둘 수 있다", () => {
+    // I8: 가로 E8~K8 일곱(장목), 세로 I8~I12 다섯(I13 백). 장목 줄을 다섯 줄보다 먼저 읽는 꼴이다
+    const ex: ForbiddenExample = {
+      case: "다섯 예외",
+      scene: forbiddenScene(
+        ["E8", "F8", "G8", "H8", "J8", "K8", "I9", "I10", "I11", "I12"],
+        ["I13"],
+      ),
+      at: "I8",
+    };
+    const board = boardOf(ex);
+    expect(shapeAt(board, "I8")).toMatchObject({ longest: 7, five: ["세로"] });
+    expect(reasonAt(board, "I8")).toBeNull();
+    // 다섯 줄의 다른 돌을 치우면 장목 금지다
+    const noFive = ["I9", "I10", "I11", "I12"].reduce<Cell[]>(
+      (b, name) => withStone(b, name, 0),
+      [...board],
+    );
+    expect(reasonAt(noFive, "I8")).toBe("장목");
+  });
+});
+
+describe("금지 수 장면 만들기", () => {
+  it("모자란 백은 채움 백으로 맞추고, 꼭 있어야 할 백이 흑보다 많으면 오류다", () => {
+    expect(forbiddenScene(["H8", "H9"], ["D8"]).white).toEqual(["D8", "B2"]);
+    expect(() => forbiddenScene(["H8"], ["D8", "E8"])).toThrow(
+      "백 2개가 흑 1개보다 많다",
+    );
+  });
 });
 
 describe("금지 수 퀴즈", () => {

@@ -98,12 +98,32 @@ export interface ForbiddenExample {
   at: string;
 }
 
-/** 판 구석에 둔 백. 흑과 수를 맞추려고 둘 뿐 어느 줄에도 닿지 않는다 */
-const CORNERS = ["B2", "N2", "B14", "N14", "B11", "N5", "C2"] as const;
-const scene = (black: string[], white: string[]): OmokScene => ({
-  black,
-  white: [...white, ...CORNERS].slice(0, black.length),
-});
+/**
+ * 채움 백. 장면은 흑과 백 수가 같아야 내가 흑으로 두므로(createOmokScenario), 모자란 백을 판 가장자리 쪽
+ * 이 자리들에서 차례로 채운다. 어느 장면에서도 흑의 줄에 닿지 않는다(시험이 장면마다 줄을 다시 센다)
+ */
+const FILLER_WHITE = [
+  "B2",
+  "N2",
+  "B14",
+  "N14",
+  "B11",
+  "N5",
+  "C2",
+  "C14",
+  "M2",
+] as const;
+
+/** 금지 수 장면. 장면에 꼭 있어야 할 백이 흑보다 많으면 오류(채움 백으로 맞출 수 없다) */
+export function forbiddenScene(black: string[], white: string[]): OmokScene {
+  if (white.length > black.length)
+    throw new Error(`백 ${white.length}개가 흑 ${black.length}개보다 많다`);
+  const fill = FILLER_WHITE.slice(0, black.length - white.length);
+  if (white.length + fill.length < black.length)
+    throw new Error(`채움 백이 모자란다: 흑 ${black.length}개`);
+  return { black, white: [...white, ...fill] };
+}
+const scene = forbiddenScene;
 
 /**
  * 설명 장면. 판에 흑의 금지 자리를 ×로 보이고(그 밖에 × 자리는 없다), 금지가 아닌 자리는 고리로 짚는다.
@@ -439,7 +459,7 @@ export const OMOK_LESSONS: readonly OmokLesson[] = [
         body: [
           "이 게임의 기본 규칙인 **렌주**(오목 대회에서 쓰는 규칙)는 먼저 두는 흑이 너무 유리하지 않게, 흑에게만 둘 수 없는 수를 정해 둬요. 이런 수를 **금지 수**라고 해요.",
           "금지 수는 세 가지예요. 한 수로 열린 셋이 둘 생기는 **3·3**, 한 수로 **사**(한 수 더 두면 다섯이 되는 넷)가 둘 생기는 **4·4**, 여섯 이상 잇는 **장목**이에요.",
-          "다섯이 되는 수는 3·3이나 4·4가 함께 생겨도 둘 수 있어요. 3·3처럼 보여도 금지가 아닌 자리도 있어요.",
+          "다섯이 되는 수는 3·3이나 4·4, 다른 줄의 장목이 함께 생겨도 둘 수 있어요. 3·3처럼 보여도 금지가 아닌 자리도 있어요.",
         ],
       },
       {
@@ -448,7 +468,7 @@ export const OMOK_LESSONS: readonly OmokLesson[] = [
         body: [
           "그림의 × 자리 H8에 흑을 두면 가로 F8·G8·H8과 세로 H8·H9·H10, 열린 셋이 둘 생겨요.",
           "열린 셋 두 개는 한 번에 다 막을 수 없어서 흑에게는 금지예요. 백은 3·3에 둬도 돼요.",
-          "셋은 사이에 빈칸이 하나 있어도, 그 빈칸을 채우면 열린 넷이 되니 열린 셋이에요.",
+          "셋은 사이에 빈칸이 하나 있어도, 그 빈칸을 채워 열린 넷이 되면 열린 셋이에요.",
           "게임에서도 내 차례에 흑의 금지 자리를 ×로 보여 주고, 그 자리는 눌러도 돌이 놓이지 않아요. ×는 옵션에서 끌 수 있어요.",
         ],
         scene: FORBIDDEN_SCENES["3·3"].scene,
