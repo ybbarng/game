@@ -7,6 +7,12 @@ import {
 } from "@game/baseball-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
+import {
+  NINE_EXPLAIN,
+  NINE_QUIZZES,
+  TWO_CLUE_EXPLAIN,
+  TWO_CLUE_QUIZZES,
+} from "./tutorial-answers";
 
 /** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
 export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
@@ -117,14 +123,15 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "out",
     title: "아웃으로 숫자 지우기",
-    summary: "아웃이면 물어본 숫자가 하나도 없다. 남은 숫자만 생각한다",
+    summary:
+      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽는다",
     steps: [
       {
         kind: "explain",
         title: "아웃은 좋은 단서",
         body: [
           "**아웃**은 물어본 세 숫자가 **하나도 없다**는 뜻이에요. 그 숫자들은 지워도 돼요.",
-          "두 번 아웃이 나오면 1~9 가운데 여섯 개가 빠지고 **세 개만** 남아요. 이제 자리만 찾으면 돼요.",
+          "숫자가 겹치지 않는 두 수에 모두 아웃이 나오면 1~9 가운데 여섯 개가 빠지고 **세 개만** 남아요. 이제 자리만 찾으면 돼요.",
         ],
         scene: { secret: "915", guesses: ["234", "678"] },
       },
@@ -151,12 +158,14 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         solution: [guess("915")],
         mistake: [guess("195")],
       },
+      NINE_EXPLAIN,
+      ...NINE_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "narrow",
     title: "후보 좁히기",
-    summary: "남은 후보를 세고, 후보 가운데 하나를 물어 좁힌다",
+    summary: "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다",
     steps: [
       {
         kind: "explain",
@@ -174,7 +183,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         options: ["1개", "3개", "6개", "2개"],
         answer: 3,
         explain:
-          "3·6·8만 남았는데 638은 세 숫자 모두 자리가 틀렸어요. 그러면 **386**과 **863** 둘만 남아요.",
+          "124와 579가 아웃이라 3·6·8만 남아요. 638은 3B라 세 숫자 모두 자리가 틀렸어요. 그러면 **386**과 **863** 둘만 남아요.",
       },
       {
         kind: "mission",
@@ -188,6 +197,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         solution: [guess("386")],
         mistake: [guess("863"), guess("125")],
       },
+      TWO_CLUE_EXPLAIN,
+      ...TWO_CLUE_QUIZZES,
     ],
   },
   {
@@ -207,7 +218,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         kind: "explain",
         title: "방장도 내 수를 몰라요",
         body: [
-          "친구와 할 때 게임은 방을 만든 사람(**방장**)의 기기가 돌리지만, 내 비밀 수는 **내 기기에만** 있어요. 방장에게는 **약속**만 가요. 약속은 내 수를 나중에 바꿀 수 없게 미리 보내는 값이고, 약속만 봐서는 수를 알 수 없어요.",
+          "친구와 할 때 게임은 방을 만든 사람(**방장**)의 기기가 돌리지만, 내 비밀 수는 **내 기기에만** 있어요. 방장에게는 수 대신 **약속**이 가요. 약속은 내 수를 나중에 바꿀 수 없게 미리 보내는 값이고, 약속만 봐서는 수를 알 수 없어요.",
           "상대가 물으면 **내 기기가** 스트라이크·볼을 세어 답해요. 직접 셀 필요는 없어요.",
           "판이 끝나면 둘 다 비밀 수를 **공개**해요. 공개한 수가 약속과 맞는지, 그동안의 **모든 답**이 그 수로 계산한 답과 같은지 다시 계산해서, 거짓 답이 있으면 그 자리를 짚고 거짓말한 쪽이 져요.",
         ],
@@ -247,7 +258,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         body: [
           "처음에는 겹치지 않게 **123, 456**처럼 물어 어떤 숫자가 있는지 알아봐요.",
           "**아웃**이 나온 숫자는 지우고, **볼**은 자리를 바꿔 보고, **스트라이크**는 자리를 지켜요.",
-          "후보가 줄면 후보 가운데 하나를 물어요. 보통 **5~6번**이면 맞혀요.",
+          "후보가 줄면 후보 가운데 하나를 물어요.",
+          "123과 456을 먼저 묻고, 그다음부터 남은 후보 가운데 가장 작은 수를 차례로 물으면 비밀 수가 무엇이든 **7번** 안에 맞혀요. 평균은 4.8번이에요.",
         ],
       },
       {
