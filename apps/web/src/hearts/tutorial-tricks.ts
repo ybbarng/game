@@ -134,7 +134,7 @@ function pointsQuiz(scene: TrickScene, options: readonly number[]): SceneQuiz {
     scene,
     quiz: {
       kind: "quiz",
-      question: `${subj(SEAT_NAMES[scene.leader] as string)} 선인 턴이에요. 이 턴을 먹는 사람은 몇 점을 받을까요?`,
+      question: `${scene.heartsBroken ? "하트가 깨진 뒤예요. " : ""}${subj(SEAT_NAMES[scene.leader] as string)} 선인 턴이에요. 이 턴을 먹는 사람은 몇 점을 받을까요?`,
       scene: toScenario(scene),
       options: labels,
       answer: labels.indexOf(`${trickResult(scene).points}점`),
@@ -249,7 +249,7 @@ function duckQuiz(
           ? `${topic(names(safe))} 그보다 낮아서 내도 먹지 않아요.`
           : `내 ${suit} 카드는 모두 그보다 높아서 무엇을 내도 먹어요.`,
         safe.length > 1
-          ? `모두 피할 수 있지만, 그 가운데 가장 높은 ${obj(cardLabel(highest(safe)))} 내서 털어 내는 게 아래로 피하기예요.`
+          ? `${safe.length === 2 ? "둘 다" : "모두"} 피할 수 있지만, 그 가운데 가장 높은 ${obj(cardLabel(highest(safe)))} 내서 털어 내는 게 아래로 피하기예요.`
           : safe.length === 0
             ? `어차피 먹는다면 가장 높은 ${ro(cardLabel(highest(playable)))} 먹어서 높은 카드를 털어 내면 좋아요.`
             : "",
@@ -261,8 +261,17 @@ function duckQuiz(
 }
 
 /** 점수 없는 턴을 마지막 자리에서 높은 카드로 먹으면 몇 점인가 */
+/**
+ * 점수 없는 턴을 마지막 자리에서 높은 카드로 먹으면 몇 점인가.
+ * 내 선 무늬 카드가 모두 이기는(어차피 먹는) 장면만 쓴다. 아니면 만들 때 실패한다
+ */
 function cleanTakeQuiz(scene: TrickScene, card: Card): SceneQuiz {
   const points = pointsOf([...scene.plays, card], RULES);
+  const playable = playableIn(scene);
+  if (!playable.every((c) => winsWith(scene, c)))
+    throw new Error("점수 없는 턴 퀴즈: 피할 카드가 있는 장면");
+  const top = leadingCard(scene);
+  const suit = suitWord(suitOf(top) as Suit);
   const options = ["0점", "1점", "13점"];
   return {
     scene,
@@ -271,8 +280,8 @@ function cleanTakeQuiz(scene: TrickScene, card: Card): SceneQuiz {
       question: `내가 마지막으로 내요. ${ro(cardLabel(card))} 이 턴을 먹으면 몇 점을 받을까요?`,
       scene: toScenario(scene),
       options,
-      answer: winsWith(scene, card) ? options.indexOf(`${points}점`) : -1,
-      explain: `점수 카드가 없는 턴이라서 ${ro(cardLabel(card))} 먹어도 ${points}점이에요. 내가 마지막이라 뒤에 더 높은 카드가 나올 일도 없어요. 높은 카드를 털어 낼 기회지만, 먹은 사람이 다음 턴의 선이 된다는 것도 함께 생각해요.`,
+      answer: options.indexOf(`${points}점`),
+      explain: `내 ${suit} 카드는 모두 ${cardLabel(top)}보다 높아서 어차피 먹어요. 점수 카드가 없는 턴이라 ${ro(cardLabel(card))} 먹어도 ${points}점이에요. 내가 마지막이라 뒤에 더 높은 카드가 나올 일도 없으니, 가장 높은 카드를 털어 낼 좋은 기회예요. 먹은 사람은 다음 턴의 선이 되어 남보다 먼저 카드를 내야 해요.`,
     },
   };
 }
@@ -358,7 +367,7 @@ export const PLAY_QUIZZES: readonly SceneQuiz[] = [
   ),
   playQuiz(
     { leader: 2, plays: ["D6", "D8"], hand: ["SQ", "H5", "C8"] },
-    "다이아몬드 턴인데 나는 다이아몬드가 없어요. 낼 수 있는 카드는?",
+    "첫 턴이 아닌 다이아몬드 턴인데 나는 다이아몬드가 없어요. 낼 수 있는 카드는?",
     [
       set("C8"),
       set("SQ", "C8"),
@@ -490,10 +499,10 @@ export const DUCK_QUIZZES: readonly SceneQuiz[] = [
   duckQuiz({ leader: 1, plays: ["C4", "C2", "H8"], hand: ["C9", "CJ", "CA"] }, [
     set("C9"),
     set("C9", "CJ"),
-    { label: "없어요(무엇을 내도 먹어요)", cards: [] },
+    { label: "없어요", cards: [] },
   ]),
   cleanTakeQuiz(
-    { leader: 1, plays: ["C5", "C8", "C3"], hand: ["CA", "C2", "D7"] },
+    { leader: 1, plays: ["C5", "C8", "C3"], hand: ["CA", "CK", "D7"] },
     "CA",
   ),
   secondSeatQuiz({ leader: 3, plays: ["D9"], hand: ["D4", "D7", "DJ"] }, [
