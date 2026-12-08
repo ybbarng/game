@@ -1,6 +1,5 @@
 import {
   DONE,
-  defaultPrevPoint,
   HOME,
   type Piece,
   POINT_COUNT,
@@ -20,45 +19,64 @@ import {
 
 type RuleKey = Pick<YutRules, "landOnHome" | "flatPercent" | "backDo">;
 
-interface Table {
-  /** 판 점마다 나기까지 남은 평균 던지기 수 */
-  points: number[];
-  home: number;
-}
+/** 말 자리: 점과 지나온 길(빽도는 지나온 길로 되돌아가므로 같은 점이라도 값이 다르다). 지나온 길이 없으면 빈 길 */
+type Spot = Pick<Piece, "point"> & { trail?: readonly number[] };
+
+/** 자리(점 + 지나온 길)마다 나기까지 남은 평균 던지기 수 */
+type Table = Map<string, number>;
+
+const spotKey = (point: number, trail: readonly number[]) =>
+  `${point}|${trail.join(",")}`;
 
 const tables = new Map<string, Table>();
 
 /**
- * 말 하나만 혼자 움직인다고 보고, 나기까지 남은 평균 던지기 수를 점마다 구한다(가치 반복, 정해진 횟수).
- * 모서리·방에 정확히 멈춰야 지름길을 타는 것까지 확률로 들어간다. 빽도는 앞 점으로 되돌아간다고 본다
+ * 말 하나만 혼자 움직인다고 보고, 나기까지 남은 평균 던지기 수를 자리마다 구한다(가치 반복, 정해진 횟수).
+ * 자리는 점과 지나온 길이다. 판에 없는 말과 지나온 길이 없는 점마다의 말에서 결과를 되풀이해 닿는 자리를 모두 센다.
+ * 모서리·방에 정확히 멈춰야 지름길을 타는 것, 빽도가 지나온 길로 되돌아가는 것까지 확률로 들어간다
  */
 function expectedThrows(rules: RuleKey): Table {
   const odds = throwOdds(rules);
-  const points = new Array<number>(POINT_COUNT).fill(0);
-  let home = 0;
-  const valueAt = (point: number): number =>
-    point === DONE ? 0 : point === HOME ? home : (points[point] ?? 0);
-  const expectFrom = (from: Position): number => {
-    let e = 1;
-    for (const { value, p } of odds) {
-      const moved = travel(from, value, rules.landOnHome);
-      // 쓸 수 없는 결과(처음에서 빽도)는 제자리
-      e +=
-        p *
-        (moved
-          ? valueAt(moved.finished ? DONE : moved.to.point)
-          : valueAt(from.point));
-    }
-    return e;
-  };
-  for (let round = 0; round < 120; round++) {
-    const next = points.map((_, point) =>
-      expectFrom({ point, trail: [defaultPrevPoint(point)] }),
+  const spots: Position[] = [{ point: HOME, trail: [] }];
+  for (let point = 0; point < POINT_COUNT; point++)
+    spots.push({ point, trail: [] });
+  const index = new Map(spots.map((s, i) => [spotKey(s.point, s.trail), i]));
+  // 결과마다 다음 자리 번호. -1 남, 제자리면 자기 번호
+  const next: number[][] = [];
+  for (let i = 0; i < spots.length; i++) {
+    const from = spots[i] as Position;
+    next.push(
+      odds.map(({ value }) => {
+        const moved = travel(from, value, rules.landOnHome);
+        // 쓸 수 없는 결과(처음에서 빽도)는 제자리
+        if (!moved) return i;
+        if (moved.finished) return -1;
+        const k = spotKey(moved.to.point, moved.to.trail);
+        let at = index.get(k);
+        if (at === undefined) {
+          at = spots.length;
+          spots.push(moved.to);
+          index.set(k, at);
+        }
+        return at;
+      }),
     );
-    home = expectFrom({ point: HOME, trail: [] });
-    for (let i = 0; i < next.length; i++) points[i] = next[i] as number;
   }
-  return { points, home };
+  let values = new Array<number>(spots.length).fill(0);
+  for (let round = 0; round < 120; round++) {
+    const fresh = next.map((outs) => {
+      let e = 1;
+      for (let j = 0; j < outs.length; j++) {
+        const to = outs[j] as number;
+        e += (odds[j]?.p ?? 0) * (to < 0 ? 0 : (values[to] as number));
+      }
+      return e;
+    });
+    values = fresh;
+  }
+  const table: Table = new Map();
+  for (const [k, i] of index) table.set(k, values[i] as number);
+  return table;
 }
 
 function tableFor(rules: RuleKey): Table {
@@ -71,23 +89,20 @@ function tableFor(rules: RuleKey): Table {
   return table;
 }
 
-/** 말 하나가 나기까지 남은 평균 던지기 수 */
-export function pieceDistance(
-  piece: Pick<Piece, "point">,
-  rules: RuleKey,
-): number {
-  const table = tableFor(rules);
+/** 말 하나가 나기까지 남은 평균 던지기 수. 지나온 길이 표에 없으면 같은 점의 지나온 길 없는 자리로 본다 */
+export function pieceDistance(piece: Spot, rules: RuleKey): number {
   if (piece.point === DONE) return 0;
-  if (piece.point === HOME) return table.home;
-  return table.points[piece.point] ?? table.home;
+  const table = tableFor(rules);
+  return (
+    table.get(spotKey(piece.point, piece.trail ?? [])) ??
+    table.get(spotKey(piece.point, [])) ??
+    (table.get(spotKey(HOME, [])) as number)
+  );
 }
 
 /** 말 하나가 처음보다 얼마나 나아갔나(처음 0, 났으면 처음 값). 단위는 던지기 수 */
-export function pieceProgress(
-  piece: Pick<Piece, "point">,
-  rules: RuleKey,
-): number {
-  return tableFor(rules).home - pieceDistance(piece, rules);
+export function pieceProgress(piece: Spot, rules: RuleKey): number {
+  return pieceDistance({ point: HOME }, rules) - pieceDistance(piece, rules);
 }
 
 /** 이 편 말들의 나아간 정도 합 */
@@ -137,12 +152,18 @@ function reaches(
   return false;
 }
 
-/** 판 위 이 편 말 묶음(점 → 말 수) */
-function groupsOf(pieces: readonly Piece[], side: number): Map<number, number> {
-  const groups = new Map<number, number>();
-  for (const p of pieces)
-    if (p.side === side && p.point >= 0)
-      groups.set(p.point, (groups.get(p.point) ?? 0) + 1);
+/** 판 위 이 편 말 묶음(점 → 말 수와 묶음의 자리). 업힌 말은 지나온 길도 같다 */
+function groupsOf(
+  pieces: readonly Piece[],
+  side: number,
+): Map<number, { count: number; spot: Piece }> {
+  const groups = new Map<number, { count: number; spot: Piece }>();
+  for (const p of pieces) {
+    if (p.side !== side || p.point < 0) continue;
+    const group = groups.get(p.point);
+    if (group) group.count += 1;
+    else groups.set(p.point, { count: 1, spot: p });
+  }
   return groups;
 }
 
@@ -177,16 +198,15 @@ export function evaluate(
   let value = sideProgress(pieces, side, rules) - best;
   for (let s = 0; s < sides; s++) {
     if (s === side) continue;
-    for (const [point, count] of groupsOf(pieces, side)) {
+    for (const [point, { count, spot }] of groupsOf(pieces, side)) {
       const risk = hitChance(pieces, s, point, rules);
       if (risk > 0)
-        value -= weightFor(s) * risk * count * pieceProgress({ point }, rules);
+        value -= weightFor(s) * risk * count * pieceProgress(spot, rules);
     }
-    for (const [point, count] of groupsOf(pieces, s)) {
+    for (const [point, { count, spot }] of groupsOf(pieces, s)) {
       const chance = hitChance(pieces, side, point, rules);
       if (chance > 0)
-        value +=
-          weightFor(side) * chance * count * pieceProgress({ point }, rules);
+        value += weightFor(side) * chance * count * pieceProgress(spot, rules);
     }
   }
   return value;

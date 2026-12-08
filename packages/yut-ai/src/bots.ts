@@ -10,6 +10,7 @@ import {
   legalMoves,
   MO,
   type MoveOption,
+  type Piece,
   sideOf,
   step,
   throwOdds,
@@ -135,11 +136,16 @@ export function intermediateScore(view: YutView, option: MoveOption): number {
       if (s !== side) risk += hitChance(after.pieces, s, option.to, view.rules);
     score -= 40 * risk;
   }
+  // 같은 점이라도 지나온 길에 따라 남은 던지기가 다르니 움직이기 전·뒤 말의 자리(지나온 길까지)로 잰다
+  const mineAt = (pieces: readonly Piece[], point: number) =>
+    pieces.find((p) => p.side === side && p.point === point) ?? { point };
   const fromProgress =
-    option.from < 0 ? 0 : pieceProgress({ point: option.from }, view.rules);
+    option.from < 0
+      ? 0
+      : pieceProgress(mineAt(state.pieces, option.from), view.rules);
   const toProgress = option.finished
     ? pieceProgress({ point: -2 }, view.rules)
-    : pieceProgress({ point: option.to }, view.rules);
+    : pieceProgress(mineAt(after.pieces, option.to), view.rules);
   score += toProgress - fromProgress;
   return score;
 }
