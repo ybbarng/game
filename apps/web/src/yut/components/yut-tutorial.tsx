@@ -53,6 +53,7 @@ function YutSceneView({ scenario }: { scenario: YutScene }) {
           events={[]}
           movable={new Map()}
           preview={null}
+          {...(scenario.marks ? { marks: scenario.marks } : {})}
           className="max-w-72"
         />
       )}

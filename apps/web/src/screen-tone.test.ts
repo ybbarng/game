@@ -34,6 +34,7 @@ const files: Record<string, string> = import.meta.glob(
     "!./components/tutorial/**",
     "!./components/study/**",
     "!./*/tutorial.ts", // 튜토리얼(해요체로 써 있고, 용어 순서 시험이 본다)
+    "!./*/tutorial-*.ts", // 튜토리얼 퀴즈를 엔진으로 만드는 파일(보기는 단추 글, 해설은 문장 조각을 이어 만든다)
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts

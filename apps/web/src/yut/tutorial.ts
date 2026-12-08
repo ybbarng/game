@@ -14,6 +14,13 @@ import {
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import {
+  BONUS_ORDER_QUIZZES,
+  HOME_ORDER_QUIZZES,
+  HOME_PATH_QUIZZES,
+  SHORTCUT_PATH_QUIZZES,
+} from "./tutorial-paths";
+
 /** 튜토리얼 장면: 말 자리와 모아 둔 결과. 설명 그림에는 윷가락 모양도 보일 수 있다 */
 export interface YutScene {
   pieces: ScenarioPiece[];
@@ -23,6 +30,8 @@ export interface YutScene {
   sticks?: Sticks;
   /** 윷가락 아래 결과 이름을 숨긴다(결과를 묻는 퀴즈) */
   hideResult?: boolean;
+  /** 판 점에 붙이는 표시 글자(퀴즈 보기 가·나·다가 가리키는 칸이나 말) */
+  marks?: { point: number; label: string }[];
 }
 
 export type YutLesson = Lesson<YutView, GameEvent, YutScene, Action>;
@@ -231,6 +240,17 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(2, 3), move(3, MO)],
         mistake: [move(3, 3), move(2, 6)],
       },
+      {
+        kind: "explain",
+        title: "어디에 서는지 모두 풀어 봐요",
+        body: [
+          "왼쪽 아래 모서리 칸은 **찌모**예요. 찌모에는 지름길이 없어서, 찌모 칸에 멈춰도 바깥 길로 계속 가요.",
+          "대각선 위 칸은 「모에서 방 쪽 첫 칸」처럼 어느 모서리(또는 방)에서 어느 쪽으로 몇째 칸인지로 불러요.",
+          "이제 말이 판의 어느 칸에 있든, 어떤 결과가 나오든 어디에 서는지 하나씩 풀어 봐요. 판에 **가·나·다·라**를 붙인 칸 가운데 말이 설 곳을 골라요.",
+        ],
+        scene: { pieces: [{ side: 0, point: MO }], pending: [3] },
+      },
+      ...SHORTCUT_PATH_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -324,6 +344,16 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         answer: 3,
         explain: "잡아도 **한 번 더** 던져요.",
       },
+      {
+        kind: "explain",
+        title: "쓰는 차례에 따라 서는 곳이 달라요",
+        body: [
+          "모은 결과는 어떤 차례로, 어느 말에 쓰느냐에 따라 말이 서는 곳이 달라져요. 모서리 칸에 멈췄다가 다음 결과로 지름길에 꺾을 수도 있고, 모서리 칸을 지나쳐 버릴 수도 있어요.",
+          "판에 말이 둘이면 **가·나** 표시로 말을 가리켜요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 3 }], pending: [4, 2] },
+      },
+      ...BONUS_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -376,6 +406,17 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(3, 18)],
         mistake: [move(3, 10)],
       },
+      {
+        kind: "explain",
+        title: "참먹이와 빽도도 모두 풀어 봐요",
+        body: [
+          "참먹이 가까이에서 말이 서는지 나는지, 그리고 빽도로 어디에 서는지 하나씩 풀어 봐요.",
+          "빽도는 **지나온 길**로 한 칸 되돌아가요. 그래서 같은 칸이라도 어느 길로 왔는지에 따라 빽도로 서는 곳이 달라요. 모서리 칸이나 방으로 되돌아가 멈추면, 다음에는 거기서 지름길로 가요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 18 }], pending: [2] },
+      },
+      ...HOME_PATH_QUIZZES.map((q) => q.quiz),
+      ...HOME_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
