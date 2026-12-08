@@ -17,12 +17,14 @@ type Explain = Extract<Step, { kind: "explain" }>;
  * - flat: 가락 하나가 배로 떨어질 확률(규칙 값)
  * - odds: 그 판에서 결과(여럿이면 더한 것)가 나올 확률
  * - ways: 가락 넷의 앞뒤 모양 가운데 배가 `flats`개인 가짓수
+ * - pattern: 가락 넷의 앞뒤 모양 가운데 결과가 `value`인 가짓수(도와 빽도를 가른다)
  * - throws: 판에 없는 말에서 `via`를 차례로 써서 닿은 말(지나온 길까지)의 남은 평균 던지기
  */
 export type Fact =
   | { kind: "flat"; flat: 50 | 60; shown: string }
   | { kind: "odds"; flat: 50 | 60; values: ThrowValue[]; shown: string }
   | { kind: "ways"; flats: number; shown: string }
+  | { kind: "pattern"; value: ThrowValue; shown: string }
   | { kind: "throws"; via: ThrowValue[]; shown: string };
 
 /** 정답을 정하는 셈. 시험이 이것으로 정답 번호를 다시 구해 퀴즈의 `answer`와 맞춘다 */
@@ -67,14 +69,16 @@ const throws = (via: ThrowValue[], shown: string): Fact => ({
 
 /* ---------- 개와 걸이 가장 많이 나와요(공정한 던지기 단원) ---------- */
 
+const FLAT_60: Fact = { kind: "flat", flat: 60, shown: "60%" };
+
 export const ODDS_EXPLAIN: OddsExplain = {
   step: {
     kind: "explain",
     title: "개와 걸이 가장 많이 나와요",
     body: [
-      "결과는 아무도 고를 수 없지만, 결과마다 나오는 횟수는 달라요. 이 사이트는 윷가락 하나가 배로 떨어질 확률을 **60%**로 정해 두었어요. 배 쪽이 무겁다고 보고 정한 값이라 실제 나무 윷가락과는 다를 수 있고, 옵션에서 50%로 바꿀 수 있어요.",
-      "가락 넷은 따로따로 떨어져요. 배가 하나도 없는 모는 1가지 모양뿐이고, 배 하나인 도는 어느 가락이 배인지에 따라 4가지, 배 둘인 개는 6가지, 배 셋인 걸은 4가지, 넷 모두 배인 윷은 1가지예요. 배 하나인 4가지 가운데 표시한 가락만 배인 모양이 빽도예요.",
-      "모양이 많은 개와 걸이 가장 자주 나와요. 기본 판에서 개와 걸은 똑같이 34.6%, 윷 13.0%, 도 11.5%, 빽도 3.8%, 모 2.6%예요. 낙이 난 던지기는 없던 일이라 이 확률에 넣지 않아요.",
+      "결과는 아무도 고를 수 없지만, 더 자주 나오는 결과는 있어요. 이 사이트는 윷가락 하나가 배가 위로 오게 떨어질 확률을 **60%**로 정해 두었어요. 실제 나무 윷가락과는 다를 수 있고, 옵션에서 50%로 바꿀 수 있어요.",
+      "가락 넷은 따로따로 떨어져요. 배가 하나도 없는 모는 1가지 모양뿐이고, 배가 하나인 모양은 어느 가락이 배인지에 따라 4가지예요. 그 가운데 표시한 가락만 배인 1가지가 빽도, 나머지 3가지가 도예요. 배 둘인 개는 6가지, 배 셋인 걸은 4가지, 넷 모두 배인 윷은 1가지예요.",
+      "배가 위로 오는 쪽이 더 잘 나오니, 배가 많은 모양일수록 하나하나가 더 자주 나와요. 그래서 모양이 4가지인 걸도 6가지인 개만큼 나와요. 60%인 판에서 개와 걸은 똑같이 34.6%, 윷 13.0%, 도 11.5%, 빽도 3.8%, 모 2.6%예요. 낙이 난 던지기는 없던 일이라 이 확률에 넣지 않아요.",
     ],
     scene: { pieces: [], sticks: [true, false, true, false] },
   },
@@ -83,6 +87,8 @@ export const ODDS_EXPLAIN: OddsExplain = {
     { kind: "flat", flat: 50, shown: "50%" },
     { kind: "ways", flats: 0, shown: "1가지" },
     { kind: "ways", flats: 1, shown: "4가지" },
+    { kind: "pattern", value: -1, shown: "1가지" },
+    { kind: "pattern", value: 1, shown: "3가지" },
     { kind: "ways", flats: 2, shown: "6가지" },
     { kind: "ways", flats: 3, shown: "4가지" },
     { kind: "ways", flats: 4, shown: "1가지" },
@@ -119,32 +125,32 @@ export const ODDS_QUIZZES: readonly OddsQuiz[] = [
   {
     quiz: {
       kind: "quiz",
-      question: "기본 판에서 가장 자주 나오는 결과는?",
-      options: ["도", "윷", "개와 걸(둘이 같아요)", "모"],
+      question: "60%인 판에서 가장 자주 나오는 결과는?",
+      options: ["도", "윷", "개와 걸", "모"],
       answer: 2,
       explain:
-        "개와 걸이 똑같이 34.6%예요. 둘 가운데 하나가 나올 확률은 69.1%라, 던지면 대개 개나 걸이에요.",
+        "개와 걸이 똑같이 34.6%예요. 둘을 합치면 열 번에 일곱 번쯤이라, 던지면 대개 개나 걸이에요.",
     },
-    facts: [odds([2], "34.6%"), odds([3], "34.6%"), odds([2, 3], "69.1%")],
+    facts: [FLAT_60, odds([2], "34.6%"), odds([3], "34.6%")],
     judge: { kind: "most", flat: 60, options: [[1], [4], [2, 3], [5]] },
   },
   {
     quiz: {
       kind: "quiz",
-      question: "기본 판에서 가장 드물게 나오는 결과는?",
+      question: "60%인 판에서 가장 드물게 나오는 결과는?",
       options: ["빽도", "모", "도", "윷"],
       answer: 1,
       explain:
         "모는 네 가락이 모두 등이어야 해서 2.6%예요. 빽도(3.8%)보다도 드물어요.",
     },
-    facts: [odds([5], "2.6%"), odds([-1], "3.8%")],
+    facts: [FLAT_60, odds([5], "2.6%"), odds([-1], "3.8%")],
     judge: { kind: "least", flat: 60, options: [[-1], [5], [1], [4]] },
   },
   {
     quiz: {
       kind: "quiz",
       question:
-        "기본 판에서 **윷이나 모**가 나와 한 번 더 던지는 일은 대략 몇 번 던지면 한 번 생길까요?",
+        "60%인 판에서 **윷이나 모**가 나와 한 번 더 던지는 일은 대략 몇 번 던지면 한 번 생길까요?",
       options: [
         "3번에 한 번쯤",
         "20번에 한 번쯤",
@@ -153,9 +159,9 @@ export const ODDS_QUIZZES: readonly OddsQuiz[] = [
       ],
       answer: 3,
       explain:
-        "윷 12.96%와 모 2.56%를 더하면 15.52%예요. 6번 던지면 한 번쯤 나오는 꼴이에요.",
+        "윷이나 모가 나올 확률은 15.5%쯤이에요. 100번 던지면 15번쯤이라 6번에 한 번쯤이에요.",
     },
-    facts: [odds([4], "12.96%"), odds([5], "2.56%"), odds([4, 5], "15.52%")],
+    facts: [FLAT_60, odds([4, 5], "15.5%")],
     judge: {
       kind: "once-in",
       flat: 60,
@@ -167,7 +173,7 @@ export const ODDS_QUIZZES: readonly OddsQuiz[] = [
     quiz: {
       kind: "quiz",
       question:
-        "옵션에서 가락이 배로 떨어질 확률을 **50%**로 바꾼 판에서 가장 자주 나오는 결과는?",
+        "옵션에서 가락이 배가 위로 오게 떨어질 확률을 **50%**로 바꾼 판에서 가장 자주 나오는 결과는?",
       options: ["개", "걸", "도", "윷"],
       answer: 0,
       explain:
@@ -220,13 +226,12 @@ const AT_START: ThrowValue[] = [1, -1];
 export const DISTANCE_EXPLAIN: OddsExplain = {
   step: {
     kind: "explain",
-    title: "남은 던지기로 말 재기",
+    title: "남은 평균 던지기로 두 말 견주기",
     body: [
       "어느 말이 나기에 더 가까운지는 칸 수만으로 알 수 없어요. 말이 나기까지 평균 몇 번 던져야 하는지를 **남은 평균 던지기**라고 해요. 그 자리에서 수없이 많이 해 본다고 치고 나기까지 던진 횟수를 평균 낸 값이에요.",
       "그 말 하나만 움직인다고 보고, 윷·모로 한 번 더 던진 것도 한 번씩 세요. 지름길로 꺾는 것과 빽도로 물러나는 것도 모두 들어 있어요. 판에 없는 말은 7.5번, 참먹이에 선 말은 1.0번이에요.",
       "판에 **가·나**를 붙인 두 말 가운데 남은 평균 던지기가 더 적은 말을 골라요.",
     ],
-    scene: { pieces: [piece(AT_MO)] },
   },
   facts: [throws([], "7.5번"), throws(AT_START, "1.0번")],
 };
@@ -266,7 +271,7 @@ export const DISTANCE_QUIZZES: readonly OddsQuiz[] = [
       options: ["가", "나"],
       answer: 1,
       explain:
-        "9번 칸 **가**가 네 칸 앞서 있지만 5.1번이고, 모 칸에 멈춘 **나**는 4.4번이에요. 모 칸 말은 지름길로 꺾어 판을 덜 돌아요.",
+        "9번 칸 **가**가 번호로는 네 칸 앞이지만 5.1번이고, 모 칸에 멈춘 **나**는 4.4번이에요. 모 칸 말은 지름길로 꺾어 판을 덜 돌아요.",
     },
     facts: [throws(AT_9, "5.1번"), throws(AT_MO, "4.4번")],
     judge: { kind: "closer", options: [AT_9, AT_MO] },

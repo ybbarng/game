@@ -661,13 +661,7 @@ test(
     await expect(page.getByText("개와 걸이 가장 많이 나와요")).toBeVisible();
     await page.screenshot({ path: info.outputPath("yut-odds-explain.png") });
     await page.getByRole("button", { name: "다음", exact: true }).click();
-    for (const answer of [
-      "4가지",
-      "개와 걸(둘이 같아요)",
-      "모",
-      "6번에 한 번쯤",
-      "개",
-    ]) {
+    for (const answer of ["4가지", "개와 걸", "모", "6번에 한 번쯤", "개"]) {
       await page.getByRole("button", { name: answer, exact: true }).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       if (answer === "모")
@@ -687,7 +681,7 @@ test("윷놀이 배우기: 실전 단원에서 가·나 두 말 가운데 남은
   await page.goto("/yut");
   await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
   await page.getByRole("button", { name: /실전/ }).click();
-  await expect(page.getByText("남은 던지기로 말 재기")).toBeVisible();
+  await expect(page.getByText("남은 평균 던지기로 두 말 견주기")).toBeVisible();
   await page.getByRole("button", { name: "다음", exact: true }).click();
   // 모 칸에 멈춘 말(가)과 한 칸 지나친 6번 칸 말(나)에 표시가 붙는다
   await expect(page.locator('[data-mark="5"]')).toHaveText("가");

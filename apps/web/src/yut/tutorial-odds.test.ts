@@ -131,6 +131,8 @@ function computed(fact: Fact): string {
       return `${(chanceOf(fact.flat, fact.values) * 100).toFixed(decimals)}%`;
     case "ways":
       return `${waysOf(fact.flats)}가지`;
+    case "pattern":
+      return `${PATTERNS.filter((s) => valueOfSticks(s, RULES) === fact.value).length}가지`;
     case "throws":
       return `${throwsOf(fact.via).toFixed(decimals)}번`;
   }
