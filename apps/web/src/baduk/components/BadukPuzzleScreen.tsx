@@ -25,9 +25,11 @@ import {
 import {
   defenseFor,
   judgeMove,
+  judgeRaceApply,
   koPointOf,
   PUZZLE_SIZE,
   puzzleState,
+  type RaceWrong,
   solutionOf,
   spotMoveOf,
   spotsOf,
@@ -169,9 +171,19 @@ const RACE_APPLY_TEXT = {
   prompt: "수상전을 끝까지 두어 △ 백 무리를 따내세요.",
   follow: "백이 흑 공배를 메웠어요. 계속 두어 △ 백 무리를 따내세요.",
   solved: "수상전을 끝까지 두어 이겼어요!",
-  wrong: "그 수로는 백이 먼저 흑 무리를 따내요.",
-  hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
+  hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 메운 돌이 단수가 되지 않는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
 } as const;
+
+/**
+ * 수상전 응용의 틀린 수 글: 판정이 돌려준 까닭(`judgeRaceApply`)마다 다르다.
+ * 까닭과 읽기 결과가 맞는지는 race-apply-play-suite.ts가 모든 수순에서 본다
+ */
+const RACE_APPLY_WRONG: Record<RaceWrong, string> = {
+  lose: "그 수로는 백이 먼저 흑 무리를 따내요.",
+  noCapture: "그 수로는 어느 쪽도 상대 무리를 따낼 수 없어요.",
+  selfAtari:
+    "그 자리를 지금 메우면 메운 흑 돌이 단수가 되어 백이 따낼 수 있어요.",
+};
 
 /** 바둑 문제 하나. 흑이 둔다 */
 export function BadukPuzzleScreen({
@@ -220,10 +232,18 @@ function BadukPuzzleRun({
   const miss = useBadukStudyProgress((s) => s.miss);
   const [aim, setAim] = useState<number | null>(null);
   const [placed, setPlaced] = useState(0);
+  // 수상전 응용: 마지막 틀린 수의 까닭(화면 글을 고른다)
+  const [raceWrong, setRaceWrong] = useState<RaceWrong>("lose");
   const run = usePuzzleRun<BadukState, number>({
     initial: () => puzzleState(puzzle),
     sounds: { move: "stone", capture: "badukCapture" },
-    judge: (state, move, at) => judgeMove(puzzle, state, move, at),
+    judge: (state, move, at) => {
+      if (puzzle.kind !== "race" || !puzzle.playOut)
+        return judgeMove(puzzle, state, move, at);
+      const judged = judgeRaceApply(puzzle, state, move, at);
+      if (judged.reason) setRaceWrong(judged.reason);
+      return judged.verdict;
+    },
     apply: (state, move) => {
       const result = step(state, 0, { type: "place", at: move });
       if (!result.ok) return null;
@@ -377,7 +397,9 @@ function BadukPuzzleRun({
             : capture
               ? "그 수로는 못 따내요."
               : race
-                ? race.wrong
+                ? "wrong" in race
+                  ? race.wrong
+                  : RACE_APPLY_WRONG[raceWrong]
                 : live
                   ? "그 수로는 살 수 없어요."
                   : "그 수로는 백이 살아요."

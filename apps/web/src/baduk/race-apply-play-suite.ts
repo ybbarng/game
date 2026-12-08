@@ -2,7 +2,6 @@
 // 무거워서 문제를 나눠 두 파일(race-apply-play-a·b.test.ts)이 부른다(파일 하나 2초 안쪽).
 import {
   type BadukState,
-  type Board,
   boardHash,
   groupOf,
   pointName,
@@ -16,11 +15,13 @@ import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
 import {
   defenseFor,
   judgeMove,
+  judgeRaceApply,
   PUZZLE_SIZE,
   puzzleState,
+  type RaceWrong,
   raceDepth,
   raceProblem,
-  solutionOf,
+  selfAtariCapture,
 } from "./study";
 
 const name = (p: number) => pointName(p, PUZZLE_SIZE);
@@ -47,16 +48,6 @@ function replyFor(p: RaceApply, state: BadukState, at: number) {
   const reply = defenseFor(p, state, at);
   replies.set(key, reply);
   return reply;
-}
-
-/** 이 판에서 가르치는 자리: 첫 수는 정답, 그다음은 백의 바깥 공배, 바깥 공배를 다 메웠으면 공동 공배 */
-function lessonMoves(p: RaceApply, board: Board, at: number): number[] {
-  if (at === 0) return [solutionOf(p)];
-  const prob = raceProblem(p);
-  const wl = groupOf(board, prob.white).liberties;
-  const bl = groupOf(board, prob.black).liberties;
-  const outside = wl.filter((l) => !bl.includes(l));
-  return outside.length > 0 ? outside : wl.filter((l) => bl.includes(l));
 }
 
 /**
@@ -104,50 +95,66 @@ function finishAfter(p: RaceApply, start: BadukState, from: number): 0 | 1 | 2 {
 
 /**
  * 정답 길 나무: 처음 판부터 판정이 맞다고 하는 흑 수를 모두 따라가고, 백은 문제 화면과 같은 응수로 받는다.
- * 흑 차례 판마다 흑의 모든 수(정한 자리의 빈 점과 쉬기)를 두어 본다. 틀린 수는 가르치는 자리인데 메운 돌이 스스로 단수가 되는 수이거나,
- * 끝까지 두면(`finishAfter`) 백이 먼저 흑 무리를 따내는 수다
+ * 흑 차례 판마다 흑의 모든 수(정한 자리의 빈 점, 정한 자리 밖 빈 점 하나, 쉬기)를 두어 보고, 틀린 수는 판정이 돌려준 까닭
+ * (`judgeRaceApply`)이 판정과 같은 기준(`raceAfter`)으로 맞는지 본다.
+ * - lose: `raceAfter`가 2(백이 먼저 흑 무리를 따냄). 화면 수순 확인으로, 화면의 백 응수로 끝까지 두어도(`finishAfter`) 백이 따낸다
+ * - noCapture: `raceAfter`가 0
+ * - selfAtari: `raceAfter`는 1(흑이 이김)이지만 메운 흑 돌의 활로가 하나뿐이고, 백이 그 활로에 두면 실제로 그 돌을 따낸다
  */
-function playOut(p: RaceApply): { nodes: Node[]; lines: number[][] } {
+function playOut(p: RaceApply): {
+  nodes: Node[];
+  lines: number[][];
+  reasons: Set<RaceWrong>;
+} {
   const prob = raceProblem(p);
+  const depth = raceDepth(p);
   const nodes: Node[] = [];
   const lines: number[][] = [];
+  const reasons = new Set<RaceWrong>();
   const walk = (state: BadukState, line: number[]) => {
     if (nodes.length > 50) throw new Error(`${p.id}: 나무가 너무 크다`);
     const right: number[] = [];
     const selfAtari: number[] = [];
-    const lesson = lessonMoves(p, state.board, line.length);
-    for (const at of prob.area) {
+    const away = state.board.findIndex(
+      (c, at) => c === 0 && !prob.area.includes(at),
+    );
+    for (const at of [...prob.area, away]) {
       const placed = tryPlace(state.board, at, 1);
       if (state.board[at] !== 0 || !placed.ok) continue;
-      const verdict = judgeMove(p, state, at, line.length);
-      const captured = placed.board[prob.white] !== 2;
+      const { verdict, reason } = judgeRaceApply(p, state, at, line.length);
       if (verdict === "solved") {
-        expect(captured).toBe(true);
+        expect(placed.board[prob.white]).not.toBe(2);
         lines.push([...line, at]);
       }
       if (verdict !== "wrong") {
+        expect(prob.area).toContain(at);
         right.push(at);
         continue;
       }
-      if (
-        lesson.includes(at) &&
-        !captured &&
-        groupOf(placed.board, at).liberties.length === 1
-      ) {
+      if (reason === undefined) throw new Error(`${p.id}: 까닭 없는 틀린 수`);
+      reasons.add(reason);
+      const result = raceAfter(state.board, prob, at, depth);
+      const want = { lose: 2, noCapture: 0, selfAtari: 1 }[reason];
+      expect([name(at), reason, result]).toEqual([name(at), reason, want]);
+      if (reason === "selfAtari") {
+        // 메운 돌의 활로 하나에 백이 두면 그 돌이 실제로 따인다
+        const lib = selfAtariCapture(state.board, at);
+        expect(lib).not.toBeNull();
+        const taken = tryPlace(placed.board, lib as number, 2);
+        expect(taken.ok && taken.board[at]).toBe(0);
         selfAtari.push(at);
-        continue;
       }
-      const mine = step(state, 0, { type: "place", at });
-      if (!mine.ok) throw new Error(mine.error);
-      expect([name(at), finishAfter(p, mine.state, line.length)]).toEqual([
-        name(at),
-        2,
-      ]);
+      if (reason === "lose") {
+        const mine = step(state, 0, { type: "place", at });
+        if (!mine.ok) throw new Error(mine.error);
+        expect([name(at), finishAfter(p, mine.state, line.length)]).toEqual([
+          name(at),
+          2,
+        ]);
+      }
     }
-    // 쉬기(정한 자리 밖에 두는 것과 같다)도 끝까지 두면 백이 먼저 따낸다
-    const passed = step(state, 0, { type: "pass" });
-    if (!passed.ok) throw new Error(passed.error);
-    expect(finishAfter(p, passed.state, line.length)).toBe(2);
+    // 쉬기도 백이 먼저 따낸다
+    expect(raceAfter(state.board, prob, null, depth)).toBe(2);
     // 맞는 수가 하나는 있다(정답 길이 막히지 않는다)
     expect(right.length).toBeGreaterThan(0);
     nodes.push({ line, state, right, selfAtari });
@@ -168,7 +175,7 @@ function playOut(p: RaceApply): { nodes: Node[]; lines: number[][] } {
     }
   };
   walk(puzzleState(p), []);
-  return { nodes, lines };
+  return { nodes, lines, reasons };
 }
 
 const trees = new Map<string, ReturnType<typeof playOut>>();
@@ -194,6 +201,17 @@ export function racePlaySuite(ids: readonly string[]) {
     it("고른 문제가 모두 있다", () => {
       expect(applies.map((p) => p.id)).toEqual([...ids]);
     });
+
+    it.each(rows)(
+      "%s: 틀린 수의 까닭은 「백이 먼저 따낸다」와 「메운 돌이 스스로 단수」뿐이다(아무도 못 따내는 수는 없다)",
+      (_id, p) => {
+        expect([...treeOf(p).reasons].sort()).toEqual(
+          treeOf(p).nodes.some((n) => n.selfAtari.length > 0)
+            ? ["lose", "selfAtari"]
+            : ["lose"],
+        );
+      },
+    );
 
     it.each(rows)(
       "%s: 첫 수는 정답 하나뿐이고, 둘째 수부터 맞는 수는 백의 바깥 공배가 남아 있으면 그것뿐, 다 메운 뒤에는 공동 공배뿐이다(메운 돌이 스스로 단수가 되는 자리는 빼고, 해설이 그 차례를 짚는다)",

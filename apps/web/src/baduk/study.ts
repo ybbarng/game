@@ -234,6 +234,56 @@ export const raceProblem = (puzzle: Race): RaceProblem => ({
 });
 
 /**
+ * 수상전 응용에서 틀린 수의 까닭. 화면은 까닭마다 다른 글을 보인다(BadukPuzzleScreen `RACE_APPLY_WRONG`).
+ * - lose: 두 편이 가장 좋게 두면 백이 먼저 흑 무리를 따낸다(`raceAfter`가 2)
+ * - noCapture: 어느 쪽도 상대를 따내지 못한다(`raceAfter`가 0)
+ * - selfAtari: 그 수로도 흑이 이기지만, 메운 흑 돌이 스스로 단수가 되어 백이 바로 그 돌을 따낼 수 있다
+ */
+export type RaceWrong = "lose" | "noCapture" | "selfAtari";
+
+/** 흑이 `move`에 두었을 때 따낼 수 있는 백 수(메운 흑 돌의 하나뿐인 활로). 없으면 null */
+export function selfAtariCapture(board: Board, move: number): number | null {
+  const placed = tryPlace(board, move, 1);
+  if (!placed.ok) return null;
+  const libs = groupOf(placed.board, move).liberties;
+  const lib = libs[0];
+  if (libs.length !== 1 || lib === undefined) return null;
+  const taken = tryPlace(placed.board, lib, 2);
+  return taken.ok && taken.board[move] !== 1 ? lib : null;
+}
+
+/**
+ * 수상전 응용(끝까지 두어 따내기)의 판정과 틀린 까닭. 첫 수는 정답 자리만, 그다음은 흑이 끝내 백 무리를 따내는 수면 맞고,
+ * 백 무리를 따내면 푼 것이다. 이기는 수라도 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있으면 틀린 수다.
+ * 정한 자리 밖의 수도 같은 읽기로 판정한다(읽기는 정한 자리 안만 두니 그 수는 쉬기와 같다. 정한 자리를 넓혀 읽어도
+ * 밖의 수로 이기는 판이 없다는 것은 bench race-apply.strength.ts가 확인한다)
+ */
+export function judgeRaceApply(
+  puzzle: Race,
+  state: BadukState,
+  move: number,
+  step: number,
+): { verdict: "solved" | "next" | "wrong"; reason?: RaceWrong } {
+  const placed = tryPlace(state.board, move, 1);
+  if (!placed.ok) return { verdict: "wrong", reason: "lose" };
+  if (placed.board[targetOf(puzzle)] !== 2 && step > 0)
+    return { verdict: "solved" };
+  const result = raceAfter(
+    state.board,
+    raceProblem(puzzle),
+    move,
+    raceDepth(puzzle),
+  );
+  const firstOk = step > 0 || move === solutionOf(puzzle);
+  if (result === 1 && firstOk && puzzle.area.map(at).includes(move)) {
+    if (selfAtariCapture(state.board, move) !== null)
+      return { verdict: "wrong", reason: "selfAtari" };
+    return { verdict: "next" };
+  }
+  return { verdict: "wrong", reason: result === 0 ? "noCapture" : "lose" };
+}
+
+/**
  * 내 수를 판정한다.
  * - 사활·수상전: 첫 수가 정답이면 푼 것이다
  * - 수상전 응용(끝까지 두어 따내기): 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞고,
@@ -249,26 +299,8 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
-  if (puzzle.kind === "race" && puzzle.playOut) {
-    // 끝까지 두어 따내기: 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞다
-    if (step === 0 && move !== solutionOf(puzzle)) return "wrong";
-    // 정한 자리 밖의 수는 틀린 수다(쉬기와 같다). 정한 자리를 두 칸 넓혀 읽어도 밖의 수로 이기는 판이 없다는 것을
-    // race-apply.strength.ts가 확인해 기록(race-apply-widened.json)으로 남긴다
-    if (!puzzle.area.map(at).includes(move)) return "wrong";
-    const placed = tryPlace(state.board, move, 1);
-    if (!placed.ok) return "wrong";
-    if (placed.board[targetOf(puzzle)] !== 2) return "solved";
-    // 메운 흑 돌이 스스로 단수가 되는 수는 이기더라도 틀린 수로 본다(백이 바로 따낼 수 있는 자리부터 메우지 않는다)
-    if (groupOf(placed.board, move).liberties.length === 1) return "wrong";
-    return raceAfter(
-      state.board,
-      raceProblem(puzzle),
-      move,
-      raceDepth(puzzle),
-    ) === 1
-      ? "next"
-      : "wrong";
-  }
+  if (puzzle.kind === "race" && puzzle.playOut)
+    return judgeRaceApply(puzzle, state, move, step).verdict;
   if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
   if (puzzle.kind === "endgame") {
