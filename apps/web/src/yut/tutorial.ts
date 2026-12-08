@@ -5,7 +5,6 @@ import {
   HOME,
   MO,
   type ScenarioPiece,
-  STANDARD_RULES,
   type Sticks,
   sideOf,
   type ThrowValue,
@@ -37,8 +36,7 @@ export interface YutScene {
 export type YutLesson = Lesson<YutView, GameEvent, YutScene, Action>;
 type Context = MissionContext<YutView, GameEvent>;
 
-/** 튜토리얼은 1:1 기본 규칙으로 한다 */
-export const YUT_TUTORIAL_RULES = STANDARD_RULES;
+export { YUT_TUTORIAL_RULES } from "./tutorial-rules";
 
 const move = (value: ThrowValue, from: number): Action => ({
   type: "move",
@@ -245,8 +243,8 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         title: "어디에 서는지 모두 풀어 봐요",
         body: [
           "이제 말이 판의 어느 칸에 있든, 어떤 결과가 나오든 어디에 서는지 하나씩 풀어 봐요. 판에 **가·나·다·라**를 붙인 칸 가운데 말이 설 곳을 골라요.",
-          "바깥 길 칸은 모서리 칸까지 번호로 세요. 모는 5번, 뒷모는 10번째 칸이고, 19번 칸 다음이 참먹이예요.",
-          "왼쪽 아래 모서리 칸은 **찌모**예요(15번째 칸). 찌모에서 방으로 가는 대각선은 거꾸로 가는 길이라, 찌모 칸에 멈춰도 바깥 길로 계속 가요.",
+          "왼쪽 아래 모서리 칸은 **찌모**예요. 찌모에서 방으로 가는 대각선은 거꾸로 가는 길이라, 찌모 칸에 멈춰도 바깥 길로 계속 가요.",
+          "모서리 칸도 번호로 세면 모는 5번째, 뒷모는 10번째, 찌모는 15번째 칸이에요. 19번 칸 다음이 참먹이예요.",
           "대각선에는 방 앞뒤로 두 칸씩 있어요. 「모에서 방 쪽 첫 칸」, 「방에서 찌모 쪽 둘째 칸」처럼 어디에서 어느 쪽으로 몇째 칸인지로 불러요. 방을 지나가기만 하는 말은 모 쪽에서 왔으면 찌모 쪽으로, 뒷모 쪽에서 왔으면 참먹이 쪽으로 곧게 가요.",
         ],
         scene: { pieces: [{ side: 0, point: MO }], pending: [3] },

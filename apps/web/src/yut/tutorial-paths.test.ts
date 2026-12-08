@@ -30,6 +30,7 @@ import {
   type Outcome,
   outcomeOfOption,
   type PathQuiz,
+  playUses,
   pointLabel,
   SHORTCUT_PATH_QUIZZES,
 } from "./tutorial-paths";
@@ -356,11 +357,49 @@ describe("모은 결과 쓰는 차례", () => {
     expect(pointOf(9)).toBe(23);
   });
 
-  it("고르는 문제는 정답 보기 하나만 조건을 채운다", () => {
-    for (const { quiz } of ORDER_QUIZZES) {
-      expect(quiz.answer).toBeGreaterThanOrEqual(0);
+  it("고르는 문제는 정답 보기 하나만 조건을 채운다(보기마다 엔진으로 다시 써 본다)", () => {
+    const choose = ORDER_QUIZZES.filter((q) => q.spec.choose);
+    expect(choose).toHaveLength(7);
+    for (const { spec, quiz } of choose) {
+      const { options, goal } = spec.choose as NonNullable<typeof spec.choose>;
       expect(new Set(quiz.options).size).toBe(quiz.options.length);
+      // 차례가 적힌 보기마다 써 보고 조건을 채우는지
+      const met = options.map((o) => {
+        if (!("uses" in o)) return null;
+        const p = playUses(spec.scene, o.uses);
+        return p.error === null && goal(p);
+      });
+      const tried = met.filter((m) => m !== null);
+      const metCount = tried.filter(Boolean).length;
+      const answer = options[quiz.answer];
+      if (answer && "all" in answer) expect(metCount).toBe(tried.length);
+      else if (answer && "none" in answer) expect(metCount).toBe(0);
+      else {
+        expect(metCount).toBe(1);
+        expect(met[quiz.answer]).toBe(true);
+      }
     }
+  });
+
+  it("해설은 써 본 길이 지나가기만 한 모 칸·뒷모 칸을 꺾지 않는다고 밝힌다", () => {
+    let checked = 0;
+    for (const { spec, quiz } of ORDER_QUIZZES) {
+      const plays = spec.where
+        ? [playUses(spec.scene, spec.where.uses)]
+        : (spec.choose?.options ?? []).flatMap((o) =>
+            "uses" in o ? [playUses(spec.scene, o.uses)] : [],
+          );
+      for (const p of plays)
+        for (const m of p.moves)
+          for (const point of m.path.slice(0, -1))
+            if (point === MO || point === BACK_MO) {
+              checked += 1;
+              expect(quiz.explain).toContain(
+                `${pointLabel(point)}은 지나가기만 해서 꺾지 않아요.`,
+              );
+            }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
 

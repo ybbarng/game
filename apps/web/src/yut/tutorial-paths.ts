@@ -1,7 +1,7 @@
 /*
  * 윷놀이 배우기의 「말 길 모두 보기」·「모은 결과 쓰는 차례」 퀴즈(docs/60-curriculum-yut.md 초급, 3절 1번).
  * 말이 서는 곳·나는지·쓸 수 있는지는 손으로 쓰지 않고 엔진 `legalMoves`·`travel`·`step`으로 정한다.
- * 「어느 차례가 더 좋은가」 같은 정석은 채점하지 않는다(사용자 결정 대기). 규칙으로 정해지는 것만 묻는다.
+ * 「어느 차례가 더 좋은가」 같은 정석은 채점하지 않는다. 규칙으로 정해지는 것만 묻는다.
  */
 import {
   type Action,
@@ -15,7 +15,6 @@ import {
   MO,
   nextPoint,
   type Position,
-  STANDARD_RULES,
   START,
   step,
   type ThrowValue,
@@ -26,9 +25,7 @@ import {
 
 import { josaOf, obj, ro, subj, topic } from "@/lib/josa";
 import type { YutLesson, YutScene } from "./tutorial";
-
-/** 튜토리얼 규칙과 같다(tutorial.ts `YUT_TUTORIAL_RULES`, 순환 import를 피해 직접 쓴다) */
-const RULES = STANDARD_RULES;
+import { YUT_TUTORIAL_RULES as RULES } from "./tutorial-rules";
 
 type Quiz = Extract<YutLesson["steps"][number], { kind: "quiz" }>;
 
@@ -551,6 +548,8 @@ export interface Played {
     /** 업은 장면의 말 */
     stackedOn: PieceRef[];
     carried: boolean;
+    /** 지나간 점(마지막이 도착 점, 엔진 `moved.path`) */
+    path: number[];
   }[];
   turnOver: boolean;
   discarded: boolean;
@@ -623,6 +622,7 @@ export function playUses(scene: YutScene, uses: readonly Use[]): Played {
       stacked: moved?.type === "moved" && moved.stacked > 0,
       stackedOn,
       carried: moved?.type === "moved" && moved.count > 1,
+      path: moved?.type === "moved" ? [...moved.path] : [],
     });
   }
   for (const [ref, at] of index)
@@ -664,11 +664,12 @@ function moveWords(
   move: Played["moves"][number],
   who: string,
   named: boolean,
+  next: boolean,
 ): { mid: string; end: string } {
   // 업힌 묶음이 함께 가면 말 이름 대신 「업힌 두 말은」
   const subject = move.carried ? "업힌 두 말" : who;
   // 결과 이름 없이 같은 말의 다음 걸음을 이을 때는 「이어서」로 이어 쓴 걸음임을 밝힌다
-  const again = !named && !subject ? "이어서 " : "";
+  const again = !named && !subject && next ? "이어서 " : "";
   const head = `${subject ? `${topic(subject)} ` : ""}${again}${named ? `${ro(throwName(move.use.value))} ` : ""}${move.turned ? "지름길에 들어가 " : ""}`;
   if (move.to === DONE)
     return { mid: `${head}판에서 나고`, end: `${head}판에서 나요` };
@@ -693,17 +694,26 @@ function playedWords(
     const prev = played.moves[i - 1]?.use.piece;
     const who =
       many && prev !== m.use.piece ? pieceName(scene, m.use.piece) : "";
-    const words = moveWords(scene, m, who, named);
+    const words = moveWords(scene, m, who, named, i > 0);
     return i === played.moves.length - 1 ? words.end : words.mid;
   });
-  // 찌모 칸에 멈춘 뒤 다음 결과를 썼으면, 왜 꺾지 않았는지 밝힌다
-  const jjiStop = played.moves.some(
-    (m, i) => m.to === JJI_MO && i < played.moves.length - 1,
+  const notes: string[] = [];
+  // 지나가기만 한 모·뒷모 칸: 멈추지 않았으니 꺾지 않는다(말 길 해설 forwardExplain과 같은 말)
+  const passed = new Set(
+    played.moves.flatMap((m) =>
+      m.path.slice(0, -1).filter((p) => p === MO || p === BACK_MO),
+    ),
   );
+  for (const p of [MO, BACK_MO])
+    if (passed.has(p))
+      notes.push(`${topic(pointLabel(p))} 지나가기만 해서 꺾지 않아요.`);
+  // 찌모 칸에 멈춘 뒤 다음 결과를 썼으면, 왜 꺾지 않았는지 밝힌다
+  if (
+    played.moves.some((m, i) => m.to === JJI_MO && i < played.moves.length - 1)
+  )
+    notes.push("찌모 칸에는 지름길이 없어서 멈춰도 꺾지 않아요.");
   const done =
-    parts.length > 0
-      ? `${parts.join(", ")}.${jjiStop ? " 찌모 칸에는 지름길이 없어서 멈춰도 꺾지 않아요." : ""}`
-      : "";
+    parts.length > 0 ? [`${parts.join(", ")}.`, ...notes].join(" ") : "";
   if (played.failed) {
     const { use, from } = played.failed;
     const name = throwName(use.value);
@@ -777,9 +787,9 @@ export function orderQuiz(spec: OrderSpec, seed = 0): OrderQuiz {
   );
   const explain = tried
     .flatMap((t) =>
-      // 말이 여럿이면 보기 글이 이미 어느 결과를 어느 말에 쓰는지 말하니 결과 이름은 뺀다
+      // 보기 글(「개를 먼저 쓰면」·「가 말에 윷, 나 말에 걸을 쓰면」)이 어느 결과를 어떤 차례로 쓰는지 이미 말하니 결과 이름은 뺀다
       t
-        ? [`${t.option.lead} ${playedWords(scene, t.played, many, !many)}`]
+        ? [`${t.option.lead} ${playedWords(scene, t.played, many, false)}`]
         : [],
     )
     .join(" ");
