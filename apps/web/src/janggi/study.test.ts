@@ -110,10 +110,12 @@ describe("장기 문제 데이터", () => {
   });
 
   it.each(rows(all))(
-    "%s: 초가 둘 차례이고, 빅장도 한 장군도 아닌 판에서 시작한다(초 장군은 장군 풀기만)",
+    "%s: 초가 둘 차례이고, 빅장도 한 장군도 아닌 판에서 시작한다(초 장군은 장군 풀기·막으며 장군 되받기만)",
     (_id, p) => {
       const state = puzzleState(p);
-      expect(inCheck(state.board, "c")).toBe(p.kind === "escape");
+      expect(inCheck(state.board, "c")).toBe(
+        p.kind === "escape" || p.kind === "counter",
+      );
       expect(inCheck(state.board, "h")).toBe(false);
       expect(kingsFacing(state.board)).toBe(false);
     },
