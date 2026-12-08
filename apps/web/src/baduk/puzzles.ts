@@ -15,10 +15,12 @@
  * - 축이 막히면 장문: 두 단수 모두 축머리에 막히고 장문 하나로만 잡히는 판. 엔진으로 찾았다(net-blocked.test.ts)
  * - 끝내기(큰 곳부터·선수부터): 다 막힌 판에 끝내기 두 곳만 남긴 판. 엔진으로 찾았고, 두 곳 안에서만 끝까지 읽는
  *   `solveEndgame`으로 정답이 하나뿐인지, 끝내기 크기(`endgameSize`)와 선수인지 본다(endgame.test.ts)
+ * - 넓혀서 살기·먹여치기·수상전·네 곳 끝내기(2026-12-08 단원 나누기): 자료와 고른 조건은 puzzles-more.ts
  * 해설은 장면에서 엔진으로 만든다(study-explain.ts). 묶음 첫 문제는 개념을, 뒤 문제는 그 판의 사실을 짚는다.
  */
+import { ENDGAME_FOUR, RACES, THROW_INS, WIDEN } from "./puzzles-more";
 
-/** 잡기 문제의 모양: 단수 방향, 축, 장문, 환격, 패, 긴 축, 축머리 */
+/** 잡기 문제의 모양: 단수 방향, 축, 장문, 환격, 패, 긴 축, 축머리, 먹여치기 */
 export type CaptureTheme =
   | "atari"
   | "ladder"
@@ -27,7 +29,8 @@ export type CaptureTheme =
   | "ko"
   | "long-ladder"
   | "breaker"
-  | "blocked-net";
+  | "blocked-net"
+  | "throw-in";
 
 /** 축 읽기(`ladderMoves`)로 판정하는 모양. 나머지는 `captureMoves`로 읽는다 */
 export const LADDER_THEMES: readonly CaptureTheme[] = [
@@ -41,9 +44,16 @@ export type KoFightMode = "threat" | "answer" | "connect";
 /**
  * 끝내기: 큰 곳부터(후수 둘), 선수부터(선수 하나와 후수 하나),
  * 역끝내기(백의 선수 자리 하나와 후수 둘, 백의 선수를 흑이 먼저 막는다), 양선수(누가 두어도 선수인 자리 하나와 후수 둘),
- * 역끝내기냐 큰 후수냐(백의 선수 자리 하나와 크기가 다른 후수 둘, 역끝내기는 큰 후수보다 작다)
+ * 역끝내기냐 큰 후수냐(백의 선수 자리 하나와 크기가 다른 후수 둘, 역끝내기는 큰 후수보다 작다),
+ * 네 곳 끝내기(곳이 넷, 양선수 → 흑의 선수 → 큰 후수 차례와 엔진 정답이 같은 판)
  */
-export type EndgameMode = "bigger" | "sente" | "reverse" | "double" | "compare";
+export type EndgameMode =
+  | "bigger"
+  | "sente"
+  | "reverse"
+  | "double"
+  | "compare"
+  | "four";
 
 /** 이름 있는 눈 모양: 직삼, 곡삼, T자 네 집, 오궁도화, 뭉친 다섯 집, 매화육궁 */
 export type LifeShape =
@@ -124,6 +134,18 @@ export type BadukPuzzle = {
       area: readonly string[];
       /** 이름 있는 눈 모양 문제면 그 모양 */
       shape?: LifeShape;
+      /** 넓혀서 살기: 정답이 지금 흑이 둘러싼 눈 자리 밖(1선)이라 눈 자리를 넓힌다 */
+      widen?: boolean;
+    }
+  | {
+      /**
+       * 수상전: 흑 무리(`mine`)와 백 무리(`target`)가 맞붙어 서로 활로를 메운다. 둘 다 눈이 둘이 아니고,
+       * 둘레 돌은 `area` 밖에 활로가 있어 잡히지 않는다. 흑이 먼저 두어 백을 따내는 첫 수(`solution`)가 하나뿐이고,
+       * 다른 수(쉬기 포함)를 두면 백이 먼저 흑 무리를 따낸다. 첫 수 하나로 푼다
+       */
+      kind: "race";
+      area: readonly string[];
+      mine: string;
     }
 );
 
@@ -165,6 +187,7 @@ type RawLife = {
   area: string[];
   solution: string;
 };
+type RawRace = RawLife & { mine: string };
 
 const ATARI: readonly RawCapture[] = [
   {
@@ -1651,10 +1674,11 @@ const LIVE: readonly RawLife[] = [
     solution: "E9",
   },
   {
-    black: ["D9", "C8", "D8", "B7", "C7", "A6", "B6"],
-    white: ["A9", "B9", "E9", "E8", "D7", "C6", "A5", "B5"],
-    target: "C8",
-    area: ["A9", "B9", "A8", "A7", "B8", "C9"],
+    // 2026-12-08 바꿈: 예전 판은 오답 B8이 패로 끝나 「다른 수는 잡힌다」가 패를 흑이 이기면 맞지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    black: ["B9", "C9", "C8", "D8", "B7", "C7"],
+    white: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    target: "B9",
+    area: ["A9", "A8", "B8"],
     solution: "A8",
   },
   {
@@ -1696,11 +1720,12 @@ const KILL: readonly RawLife[] = [
     solution: "A9",
   },
   {
-    black: ["B9", "E9", "E8", "E7", "A6", "B6", "C6", "D6"],
-    white: ["D9", "B8", "D8", "A7", "B7", "C7", "D7"],
-    target: "B8",
-    area: ["A9", "B9", "C9", "C8", "A8"],
-    solution: "C9",
+    // 2026-12-08 바꿈: 예전 판은 정답 C9 뒤 읽기에 패가 끼어, 패를 백이 이기면 잡히지 않았다(docs/25 7절 「패가 끼는 사활 문제」)
+    black: ["D9", "E9", "E8", "A7", "D7", "A6", "B6", "C6", "D6"],
+    white: ["B9", "C9", "C8", "D8", "B7", "C7"],
+    target: "B9",
+    area: ["A9", "A8", "B8"],
+    solution: "A8",
   },
   {
     black: ["C9", "E9", "E8", "A7", "D7", "C6", "A5", "B5"],
@@ -2141,6 +2166,38 @@ const shapeSet = (
   })),
 });
 
+const widenSet = (
+  title: string,
+  summary: string,
+  raws: readonly RawLife[],
+): BadukPuzzleSet => ({
+  id: "widen",
+  title,
+  summary,
+  puzzles: raws.map((p, i) => ({
+    id: `widen-${i + 1}`,
+    kind: "life",
+    goal: "live",
+    widen: true,
+    ...p,
+  })),
+});
+
+const raceSet = (
+  title: string,
+  summary: string,
+  raws: readonly RawRace[],
+): BadukPuzzleSet => ({
+  id: "race",
+  title,
+  summary,
+  puzzles: raws.map((p, i) => ({
+    id: `race-${i + 1}`,
+    kind: "race",
+    ...p,
+  })),
+});
+
 export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   captureSet(
     "atari",
@@ -2254,5 +2311,27 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "역끝내기냐 큰 후수냐",
     "역끝내기를 미루면 상대가 그곳에 선수로 두고, 다시 상대 차례라 남은 후수 하나까지 가져가요. 그래서 역끝내기 크기에 남은 작은 후수 크기를 더해 큰 후수와 견줘요. 더한 쪽이 크면 역끝내기부터, 큰 후수가 크면 큰 후수부터 둬요.",
     ENDGAME_COMPARE,
+  ),
+  widenSet(
+    "넓혀서 살기",
+    "눈 자리가 좁아 이대로는 두 눈을 만들 수 없어요. 판 맨 끝 줄에서 백이 눈 자리로 들어올 길목을 먼저 막아 눈 자리를 넓혀요.",
+    WIDEN,
+  ),
+  captureSet(
+    "throw-in",
+    "먹여치기",
+    "백 무리의 활로 둘 가운데 한쪽에서 바로 단수를 치면, 백이 다른 쪽 활로에 이어 활로를 늘려요. 그래서 백이 이을 그 활로에 흑 한 점을 먼저 넣어요. 따일 줄 알면서 일부러 내주는 이 수를 먹여치기라고 해요. 백이 그 돌을 따내도 백 무리는 끝내 잡혀요.",
+    THROW_INS,
+  ),
+  raceSet(
+    "수상전",
+    "흑 무리와 백 무리가 맞붙어, 서로 상대 활로를 먼저 메워 따내려는 싸움을 수상전이라고 해요. 수상전에서는 두 무리의 활로를 공배라고 불러요. 백 무리에만 붙은 바깥 공배부터 메우고, 두 무리가 함께 쓰는 공동 공배는 마지막에 메워요.",
+    RACES,
+  ),
+  endgameSet(
+    "four",
+    "네 곳 끝내기",
+    "끝내기가 네 곳 남았어요. 곳마다 몇 점짜리인지, 두면 상대가 꼭 받아야 하는지 세어 봐요. 양선수가 있으면 양선수부터, 그다음 내 선수, 그다음 큰 후수 차례로 둬요.",
+    ENDGAME_FOUR,
   ),
 ];

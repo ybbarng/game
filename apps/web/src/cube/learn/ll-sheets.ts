@@ -1,14 +1,10 @@
 // 전체 OLL 57·PLL 21 묶음 열람 표(docs/57 3절 2, 고정 규칙 1절 「공식이 많은 단계는 윗면 평면도와 공식을 나란히 열람,
 // 누르면 훈련, 다 익혔는지 확인」). 화면은 components/LlSheet.tsx가 그린다. 강(docs/57 6절 3·4번)은 쪽의 `sheet`에
 // 이 이름을 적어 쓴다. 글은 `sheetText`가 읽어 용어 순서 시험이 강 글과 함께 본다.
-import {
-  applyMoves,
-  invertMoves,
-  parseMoves,
-  solvedCube,
-} from "@game/cube-engine";
+import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { copula } from "@/lib/josa";
+import { solvedBySetup } from "../practice/turn-back";
 import {
   ll1Alg,
   ll1AlgsReady,
@@ -226,12 +222,13 @@ export function llCaseName(set: LlSet, id: string): string {
 
 /**
  * 표에 그리는 모양: 맞춘 큐브를 흰 면 아래로(z2) 쥐고 그림 공식의 거꾸로, 그다음 쥐는 법대로 윗면 돌리기. 그래서 그림
- * 그대로 쥐고 고른 공식을 치면 된다(PLL은 공식 뒤 윗면 돌리기가 남을 수 있다)
+ * 그대로 쥐고 고른 공식을 치면 된다(PLL은 공식 뒤 윗면 돌리기가 남을 수 있다). 그림 공식 안 큐브 돌리기(PLL V의 y)는
+ * 공식 모음 그림과 같이 상쇄한다(`solvedBySetup`, docs/47 16-85)
  */
 export function llShownState(c: Pick<LlShown, "picture" | "auf">): PuzzleState {
   return applyMoves(3, solvedCube(3), [
     ...parseMoves(3, "z2"),
-    ...invertMoves(parseMoves(3, c.picture)),
+    ...solvedBySetup(3, c.picture),
     ...parseMoves(3, c.auf),
   ]);
 }

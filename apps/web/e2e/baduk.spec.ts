@@ -385,6 +385,7 @@ test(
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "basics");
     const atari = page.getByRole("region", { name: "단수 방향" });
     await expect(atari.getByText("0/8")).toBeVisible();
     await atari.getByRole("button", { name: "풀기 시작" }).click();
@@ -410,6 +411,7 @@ test(
     await expect(atari.getByText("1/8")).toBeVisible();
 
     // 축: 계속 단수로 몰아 따낸다(백은 늘 같은 수로 버틴다).
+    await switchStudyUnit(page, "tactics");
     await page
       .getByRole("region", { name: "축", exact: true })
       .getByRole("button", { name: "풀기 시작" })
@@ -426,6 +428,7 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
 
     // 눈 빼앗기: 귀의 곧은 세 집은 가운데가 급소다.
+    await switchStudyUnit(page, "basics");
     await page
       .getByRole("region", { name: "눈 빼앗기" })
       .getByRole("button", { name: "풀기 시작" })
@@ -437,6 +440,65 @@ test(
     await page.screenshot({ path: info.outputPath("baduk-kill.png") });
   },
 );
+
+test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 있고 잠그지 않으며, 중반 단원의 수상전은 공동 공배가 아닌 바깥 공배로 푼다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  const units = page.locator("[data-unit]");
+  await expect(units).toHaveCount(6);
+  expect(
+    await units.evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).dataset.unit),
+    ),
+  ).toEqual(["basics", "tactics", "fuseki", "joseki", "middle", "endgame"]);
+  // 안 마친 맨 앞 단원만 눈에 띄게, 나머지도 열린다
+  await expect(page.locator('[data-unit-state="next"]')).toHaveCount(1);
+  await expect(page.locator('[data-unit="basics"]')).toHaveAttribute(
+    "data-unit-state",
+    "next",
+  );
+  await page.screenshot({ path: info.outputPath("baduk-units.png") });
+
+  await openStudyUnit(page, "middle");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "중반: 싸움" }),
+  ).toBeVisible();
+  const race = page.getByRole("region", { name: "수상전" });
+  await race.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("수상전이에요. △ 백 무리를 먼저 따내세요.");
+  // 공동 공배 C1을 먼저 메우면 흑 공배도 줄어 진다
+  await placeAt(page, "C1", touch);
+  await expect(status).toHaveText("그 수로는 백이 먼저 흑 무리를 따내요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  // 백 무리에만 붙은 바깥 공배 E2
+  await placeAt(page, "E2", touch);
+  await expect(status).toHaveText("수상전에서 이겼어요!");
+  await expect(page.getByText(/공동 공배라, 메우면 흑 공배도/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("baduk-race.png") });
+  await page.getByRole("button", { name: "← 목록" }).click();
+  await expect(race.getByText("1/8")).toBeVisible();
+  await page.getByRole("button", { name: "처음으로" }).click();
+  await expect(page.locator('[data-unit="middle"]')).toHaveAttribute(
+    "data-unit-state",
+    "open",
+  );
+});
+
+/** 수 배우기 단원 목록에서 단원 하나를 연다(docs/25 7절 단원 짜임) */
+async function openStudyUnit(page: Page, unit: string) {
+  await page.locator(`[data-unit="${unit}"]`).click();
+}
+
+/** 단원 화면에서 「처음으로」로 단원 목록에 돌아가 다른 단원을 연다 */
+async function switchStudyUnit(page: Page, unit: string) {
+  await page.getByRole("button", { name: "처음으로" }).click();
+  await openStudyUnit(page, unit);
+}
 
 /** 19줄 판의 자리("E17")를 누른다. 손가락은 한 번 겨누고 다시 눌러 둔다 */
 async function placeAt19(page: Page, name: string, touch: boolean) {
@@ -504,6 +566,7 @@ test(
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "middle");
 
     // 단원: 설명 넷(둘째에서 팻감 그림, 넷째에서 패 잇기 그림) → 퀴즈 셋 → 끝
     const lessons = page.getByRole("region", { name: "단원 읽기" });
@@ -574,6 +637,7 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
 
     // 긴 축: 판 끝까지 몬다
+    await switchStudyUnit(page, "tactics");
     await page
       .getByRole("region", { name: "긴 축" })
       .getByRole("button", { name: "풀기 시작" })
@@ -603,9 +667,10 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
 
     // 포석 따라 두기: 삼연성
+    await switchStudyUnit(page, "fuseki");
     await page
       .getByRole("region", { name: "포석 따라 두기" })
-      .getByRole("button", { name: "삼연성(흑)" })
+      .getByRole("button", { name: "삼연성 · 흑" })
       .click();
     await placeAt19(page, "Q16", touch);
     await expect(
@@ -670,6 +735,7 @@ test(
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "endgame");
     const status = page.getByRole("status");
 
     // 끝내기 단원: 설명 아홉 → 퀴즈 다섯 → 끝
@@ -719,6 +785,7 @@ test(
     ).toBeVisible();
 
     // 패 잇기: 받지 않고 패를 잇는다
+    await switchStudyUnit(page, "middle");
     await page
       .getByRole("region", { name: "패 잇기" })
       .getByRole("button", { name: "풀기 시작" })
@@ -736,6 +803,7 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
 
     // 축이 막히면 장문
+    await switchStudyUnit(page, "tactics");
     await page
       .getByRole("region", { name: "축이 막히면 장문" })
       .getByRole("button", { name: "풀기 시작" })
@@ -756,6 +824,7 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
 
     // 큰 끝내기부터: 작은 곳은 틀리고, 큰 곳은 푼다
+    await switchStudyUnit(page, "endgame");
     await page
       .getByRole("region", { name: "큰 끝내기부터" })
       .getByRole("button", { name: "풀기 시작" })
@@ -797,6 +866,7 @@ test("바둑 수 배우기: 맞힌 뒤 큰 결과 제목과 해설은 낱말 중
   await page.goto("/baduk");
   await page.getByRole("button", { name: /바둑 배우기/ }).click();
   await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "endgame");
   await page
     .getByRole("region", { name: "큰 끝내기부터" })
     .getByRole("button", { name: "풀기 시작" })
@@ -863,6 +933,7 @@ test(
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "endgame");
     const status = page.getByRole("status");
 
     // 역끝내기: 다른 곳 → 틀림, 다시 하기 → 백의 선수 자리 → 백이 둔다 → 남은 곳
@@ -947,9 +1018,10 @@ test("바둑 정석 따라 두기: 수순에 없는 수는 두지 않고, 마늘
   await page.goto("/baduk");
   await page.getByRole("button", { name: /바둑 배우기/ }).click();
   await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "joseki");
   const set = page.getByRole("region", { name: "정석 따라 두기" });
   await set
-    .getByRole("button", { name: "화점 날일자 걸침 — 마늘모 붙임(흑)" })
+    .getByRole("button", { name: "화점 날일자 걸침 — 마늘모 붙임 · 흑" })
     .click();
   // 백이 먼저 걸쳐 온다.
   await expect(
@@ -981,6 +1053,7 @@ test(
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "joseki");
 
     // 단원: 설명 일곱 → 퀴즈 둘 → 끝
     const lessons = page.getByRole("region", { name: "단원 읽기" });
@@ -1018,7 +1091,7 @@ test(
     await page
       .getByRole("region", { name: "정석 따라 두기" })
       .getByRole("button", {
-        name: "소목 한 칸 높은 걸침 — 붙이고 물러서기(흑)",
+        name: "소목 한 칸 높은 걸침 — 붙이고 물러서기 · 흑",
       })
       .click();
     const status = page.getByRole("status");

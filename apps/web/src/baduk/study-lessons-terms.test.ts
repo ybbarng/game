@@ -58,6 +58,22 @@ const TERMS: OrderedTerm[] = [
   { term: "후수", use: /후수/, define: /\*\*후수\*\*라고/ },
   { term: "역끝내기", use: /역끝내기/, define: /\*\*역끝내기\*\*라고/ },
   { term: "양선수", use: /양선수/, define: /\*\*양선수\*\*라고/ },
+  { term: "중반", use: /중반/, define: /\*\*중반\*\*이라고/ },
+  { term: "수상전", use: /수상전/, define: /\*\*수상전\*\*이라고/ },
+  { term: "공배", use: /공배/, define: /\*\*공배\*\*라고/ },
+  {
+    term: "바깥 공배",
+    use: /바깥 공배/,
+    define: /\*\*바깥 공배\*\*라고/,
+  },
+  {
+    term: "공동 공배",
+    use: /공동 공배/,
+    define: /\*\*공동 공배\*\*라고/,
+  },
+  { term: "행마", use: /행마/, define: /\*\*행마\*\*라고/ },
+  { term: "눈목자", use: /눈목자/, define: /\*\*눈목자\*\*라고/ },
+  { term: "호구", use: /호구/, define: /\*\*호구\*\*라고/ },
 ];
 
 termOrderSuite(

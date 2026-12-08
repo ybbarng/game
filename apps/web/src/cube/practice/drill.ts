@@ -18,7 +18,6 @@ import {
   cubeTopology,
   faceColors,
   invertMove,
-  invertMoves,
   isRotation,
   maskAtSlots,
   parseMoves,
@@ -30,8 +29,10 @@ import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 import { countMoves } from "../keys/formula";
 import { drillGoalMet, goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
+import { joinAligned, turnOf } from "./join-turns";
 import { choicesOf } from "./pick-alg";
 import { cubieStageById } from "./size-stages";
+import { caseSetupMoves } from "./turn-back";
 import { type AnyStage, type DrillCase, stageSize } from "./types";
 
 /** 위치만 바꾸는 층 X를 돌리는 넷(X 자리에 U·D) */
@@ -142,45 +143,9 @@ const parse = (n: number, alg: string): CubeMove[] =>
   alg.trim() ? parseMoves(n, alg) : [];
 
 /**
- * 상황 만들기 수: 자료의 setup이 있으면 그것(경우 표 그림을 만드는 수), 없으면 대표 공식의 거꾸로(공식 모음 그림과 같은
- * 모양)다. 대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다. 빼면 같은 상황의 다른 공식들이 앞에 윗면 돌리기를 더 쳐야
- * 하고, 처음 맞추기 둘째 층 「U R U' R' U' F' U F」처럼 맨 앞 U가 공식의 일부인 상황은 조각이 이름과 다른 자리에 놓인다
- * (docs/47 16-84)
+ * 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서). 상황 만들기 수와 큐브 돌리기 상쇄는 `caseSetupMoves`
+ * (`turn-back.ts`, docs/47 16-84·16-85). 대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다(16-84)
  */
-export function caseSetup(stage: AnyStage, c: DrillCase): CubeMove[] {
-  const n = stageSize(stage);
-  if (c.setup) return parse(n, c.setup);
-  return invertMoves(parse(n, c.algs[0] as string));
-}
-
-/** 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로 */
-const ORIENTATIONS: readonly string[] = [
-  "",
-  "x",
-  "x2",
-  "x'",
-  "z",
-  "z'",
-].flatMap((a) => ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()));
-
-/**
- * 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84). 시작 모양 = 쥐기 → 채우기 → 이 돌리기 → 상황
- * 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다. 공식에 큐브 돌리기가 있으면(마주 봄
- * 「… U' y' …」) 공식을 다 친 뒤의 큐브는 그만큼 돌아간 채 맞는다(통과 판정은 센터 색 기준이라 상관없다). 드러난 큐브
- * 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 상황(루·코너 먼저 11)은 블럭 기준으로
- * 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를 떠난다)
- */
-export function setupTurnBack(n: number, setup: readonly CubeMove[]): string {
-  const rots = setup.filter((m) => isRotation(n, m));
-  if (rots.length === 0) return "";
-  const solved = solvedCube(n);
-  for (const g of ORIENTATIONS)
-    if (statesEqual(applyMoves(n, solved, [...parse(n, g), ...rots]), solved))
-      return g;
-  throw new Error("큐브 돌리기를 상쇄할 방향이 없다");
-}
-
-/** 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서) */
 export function drillStartWith(
   stage: AnyStage,
   c: DrillCase,
@@ -188,10 +153,9 @@ export function drillStartWith(
   turn: string,
 ): PuzzleState {
   const n = stageSize(stage);
-  const setup = caseSetup(stage, c);
   const moves = parse(n, stage.hold);
   for (const f of fill) moves.push(...parse(n, f));
-  moves.push(...parse(n, setupTurnBack(n, setup)), ...setup);
+  moves.push(...caseSetupMoves(n, c));
   moves.push(...parse(n, turn));
   return applyMoves(n, solvedCube(n), moves);
 }
@@ -300,38 +264,8 @@ export function pictureIsTop(stage: AnyStage): boolean {
   );
 }
 
-/** 낱말 하나 → 면·돌리기 이름과 시계 방향 쿼터 수(「U」 1, 「U2」·「U2'」 2, 「U'」 3) */
-function turnOf(token: string): [string, number] {
-  if (token.endsWith("2'")) return [token.slice(0, -2), 2];
-  if (token.endsWith("2")) return [token.slice(0, -1), 2];
-  if (token.endsWith("'")) return [token.slice(0, -1), 3];
-  return [token, 1];
-}
-
-/**
- * 앞 돌리기(`pre`, U·y)와 공식(`alg`)을 잇는다(코어 `join_aligned`). 이음매에서 같은 면 수가 이어지면 하나로 합친다
- * (U2 + U → U', U + U' → 없앰, y + y' → 없앰). 서로 지워지면 그 앞 낱말과 공식의 다음 낱말을 다시 견준다. 합쳐지는 것은
- * 앞 돌리기 낱말과 공식 낱말 사이뿐이다(공식 안의 낱말끼리는 합치지 않는다)
- */
-export function joinAligned(pre: string, alg: string): string[] {
-  const out = algTokens(pre);
-  const rest = algTokens(alg);
-  let i = 0;
-  while (i < rest.length && out.length > 0) {
-    const [fa, ka] = turnOf(out.at(-1) as string);
-    const [fb, kb] = turnOf(rest[i] as string);
-    if (fa !== fb) break;
-    const k = (ka + kb) % 4;
-    i += 1;
-    if (k === 0) {
-      out.pop();
-      continue;
-    }
-    out[out.length - 1] = k === 1 ? fa : k === 2 ? `${fa}2` : `${fa}'`;
-    break;
-  }
-  return [...out, ...rest.slice(i)];
-}
+/** 앞 돌리기와 공식 잇기(`join-turns.ts`, 사이트 공식 연습과 함께 쓴다) */
+export { joinAligned };
 
 /** 맞춤에 쓰는 층(위치만 바꾸는 층, 없으면 윗면) 돌리기 넷. 붙일 것 없는 것이 먼저 */
 const layerTurns = (stage: AnyStage) => {

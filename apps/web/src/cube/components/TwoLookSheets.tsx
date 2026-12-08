@@ -3,8 +3,8 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 
 import { KeepJosa } from "@/components/KeepJosa";
-import { setupFor } from "../learn/notation";
 import { LL_COMPARE_TABLE, TWO_LOOK_GROUPS } from "../learn/two-look-sheets";
+import { solvedBySetup } from "../practice/turn-back";
 import { AlgPicture } from "./AlgPicture";
 
 /**
@@ -41,11 +41,10 @@ export function TwoLookCasesSheet({ colors }: { colors: readonly number[] }) {
                 <AlgPicture
                   set={g.set}
                   n={3}
-                  state={applyMoves(
-                    3,
-                    solvedCube(3),
-                    parseMoves(3, setupFor(c.alg, "z2")),
-                  )}
+                  state={applyMoves(3, solvedCube(3), [
+                    ...parseMoves(3, "z2"),
+                    ...solvedBySetup(3, c.alg),
+                  ])}
                   colors={colors}
                   {...(g.mask ? { mask: g.mask } : {})}
                   className="h-16 w-16"

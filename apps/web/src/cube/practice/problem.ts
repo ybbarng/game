@@ -5,7 +5,6 @@
 import {
   applyMoves,
   type CubeMove,
-  invertMoves,
   parseMoves,
   type StickerMask,
   solvedCube,
@@ -15,6 +14,8 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import type { GoalName } from "../learn/types";
+import { joinAligned } from "./join-turns";
+import { caseSetupMoves, solvedBySetup } from "./turn-back";
 import { type AnyStage, type DrillCase, stageSize } from "./types";
 
 /** 사이트 공식 연습·같이 하기의 큐브 크기(3×3 단계). Cubie는 단계마다 `stageSize` */
@@ -47,7 +48,10 @@ export interface ProblemBoard {
   goal: GoalName;
 }
 
-/** 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기 */
+/**
+ * 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기. 상황 만들기 안의 큐브 돌리기는 상쇄해
+ * 쥔 방향 그대로 놓는다(`turn-back.ts`, docs/47 16-85)
+ */
 export function caseStart(
   stage: PracticeStage,
   c: DrillCase,
@@ -55,25 +59,27 @@ export function caseStart(
 ): PuzzleState {
   const n = stageSize(stage);
   const hold = stage.hold ? parseMoves(n, stage.hold) : [];
-  const make: CubeMove[] = c.setup
-    ? parseMoves(n, c.setup)
-    : invertMoves(parseMoves(n, c.algs[0] as string));
   const top = turn ? parseMoves(n, turn) : [];
-  return applyMoves(n, solvedCube(n), [...hold, ...make, ...top]);
-}
-
-/** 쥐기 + 공식의 거꾸로(그 공식만으로 만든 모양. 시험이 단원 자료를 맞춰 볼 때 쓴다) */
-export function problemStart(stage: PracticeStage, alg: string): PuzzleState {
-  const n = stageSize(stage);
-  const hold = stage.hold ? parseMoves(n, stage.hold) : [];
   return applyMoves(n, solvedCube(n), [
     ...hold,
-    ...invertMoves(parseMoves(n, alg)),
+    ...caseSetupMoves(n, c),
+    ...top,
   ]);
 }
 
+/** 쥐기 + 공식의 거꾸로 + 상쇄(그 공식만으로 만든 모양. 시험이 단원 자료를 맞춰 볼 때 쓴다) */
+export function problemStart(stage: PracticeStage, alg: string): PuzzleState {
+  const n = stageSize(stage);
+  const hold = stage.hold ? parseMoves(n, stage.hold) : [];
+  return applyMoves(n, solvedCube(n), [...hold, ...solvedBySetup(n, alg)]);
+}
+
+/**
+ * 맞춤과 공식을 잇는다. 이음매의 같은 면 수는 합친다(맞춤 U′ + 공식 첫 수 U → 없앰, U2 + U → U′, `joinAligned`). 그래서
+ * 「U' U R …」처럼 지워지는 수를 따라 치지 않는다
+ */
 export function joinAlg(preAuf: string, alg: string): string {
-  return `${preAuf} ${alg}`.trim();
+  return joinAligned(preAuf, alg).join(" ");
 }
 
 /**
