@@ -28,6 +28,19 @@ const TERMS: OrderedTerm[] = [
     use: /빗나가게 하기/,
     define: /빗나가게 하기라고 해요/,
   },
+  { term: "이중 체크", use: /이중 체크/, define: /이중 체크라고 해요/ },
+  {
+    term: "지키는 기물 없애기",
+    use: /지키는 기물 없애기/,
+    define: /지키는 기물 없애기라고 해요/,
+  },
+  { term: "과부하", use: /과부하/, define: /과부하라고 해요/ },
+  {
+    term: "사이에 끼우기",
+    use: /사이에 끼우기/,
+    define: /사이에 끼우기라고 해요/,
+  },
+  { term: "중간 수", use: /중간 수/, define: /중간 수라고 해요/ },
 ];
 
 describe("전술 문제 묶음 용어 순서", () => {
@@ -68,6 +81,11 @@ describe("전술 문제 묶음 용어 순서", () => {
       "발견 공격",
       "뒷줄 메이트",
       "빗나가게 하기",
+      "이중 체크",
+      "지키는 기물 없애기",
+      "과부하",
+      "사이에 끼우기",
+      "중간 수",
     ]) {
       const set = CHESS_PUZZLE_SETS.find((s) => s.title === title);
       expect(set?.summary).toMatch(new RegExp(`${title}(이)?라고 해요`));

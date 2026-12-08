@@ -8,16 +8,17 @@
 import { TACTIC_NAMES, type Tactic } from "./tactics";
 
 /**
- * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」).
+ * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
  * - back-rank: 흑 킹이 자기 폰에 막혀 8번째 가로줄을 벗어나지 못할 때 그 가로줄로 체크해 메이트
  * - deflection: 메이트할 칸을 지키는 흑 기물을 첫 수로 다른 칸에 끌어내고, 다음 수에 그 칸에서 메이트
+ * - double-check: 첫 수가 백 기물 둘이 한꺼번에 체크하는 이중 체크
  */
-export type MateTheme = "back-rank" | "deflection";
+export type MateTheme = "back-rank" | "deflection" | "double-check";
 
 /**
  * 문제 하나. 늘 백이 둘 차례다.
  * - mate: `mateIn`수 만에 메이트. 마지막 수는 메이트면 어느 수든 정답이다. 주제(`theme`)가 있으면 해설에 한 줄 더한다
- * - tactic: 포크·핀·스큐어·발견 공격으로 기물을 얻는 수. 정답 수 하나뿐
+ * - tactic: 포크·핀·스큐어·발견 공격·지키는 기물 없애기·과부하·사이에 끼우기·중간 수로 기물을 얻는 수. 정답 수 하나뿐
  * - endgame: 킹과 폰 끝내기에서 이기는 수. 정답 수 하나뿐(킹+폰 대 킹 승패표 `@game/chess-ai`의 `kpk.ts`로 확인)
  * - outside: 바깥 패스 폰 끝내기에서 이기는 수. 정답 수 하나뿐(킹과 폰 판 끝까지 읽기 `@game/chess-ai`의 `pawn-ending.ts`로 확인)
  */
@@ -236,6 +237,34 @@ const DEFLECTION: readonly Raw[] = [
 ];
 
 /*
+ * 전술 더하기(2026-12-08, docs/26 6절 「전술 더하기」): 모두 직접 만든 판이다. 기물을 무작위로 놓은 판에서 엔진으로
+ * 골랐고(남의 문제집에서 옮긴 것은 없다), 기물 수는 처음 판에서 나올 수 있는 만큼(퀸 하나, 룩·비숍·나이트 둘,
+ * 비숍 둘은 서로 다른 색 칸)만 썼다. 규칙에 맞는 판인지는 시험이 엔진 `setupProblems`로 본다.
+ */
+
+/** 이중 체크: 한 수 셋으로 모양을 익히고, 이중 체크로 킹을 몰아 다음 수에 메이트하는 두 수 다섯 */
+const DOUBLE_CHECK: readonly ThemedRaw[] = [
+  // 한 수: 비킨 기물도 체크하고, 길이 열린 뒤 기물도 체크한다
+  { fen: "2k1N2R/2p1K3/8/8/8/8/8/8 w - - 0 30", solution: "Nd6#", mateIn: 1 },
+  { fen: "k1K5/8/8/8/4R3/8/8/5b1B w - - 0 30", solution: "Ra4#", mateIn: 1 },
+  { fen: "6bk/2K5/8/3pR3/8/8/1B6/8 w - - 0 30", solution: "Rh5#", mateIn: 1 },
+  // 두 수: 이중 체크로 킹을 움직이게 한 뒤 메이트
+  { fen: "3K2k1/7p/4R3/8/8/8/B4N2/8 w - - 0 30", solution: "Rg6+", mateIn: 2 },
+  { fen: "8/3k1N1Q/2R2p2/8/4K3/8/8/8 w - - 0 30", solution: "Ne5+", mateIn: 2 },
+  {
+    fen: "5k2/3r4/6K1/8/5B2/5R2/4r3/8 w - - 0 30",
+    solution: "Bd6+",
+    mateIn: 2,
+  },
+  { fen: "1k6/3p4/8/4RK2/8/6B1/2Q5/8 w - - 0 30", solution: "Rb5+", mateIn: 2 },
+  {
+    fen: "4RN1k/8/2p2K2/5b2/8/8/3n4/8 w - - 0 30",
+    solution: "Ng6+",
+    mateIn: 2,
+  },
+];
+
+/*
  * 전술 문제: 엔진으로 찾은 장면이다. tactics.test.ts가 모든 문제를 다시 확인한다.
  * - 정답 수가 그 전술 모양이다(`tacticsOf`)
  * - 세 수(흑·백·흑) 앞과 잡기 끝까지 읽으면 정답이 기물을 폰 둘 이상 얻고, 다른 수는 정답보다 폰 둘 이상 못하다
@@ -302,6 +331,81 @@ const TACTIC_SETS: readonly {
       { fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30", solution: "Bc4+" },
       { fen: "b7/7k/8/7P/2q2p2/1P1R4/2Q3bK/r7 w - - 0 30", solution: "Rd7+" },
       { fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30", solution: "Rb5+" },
+    ],
+  },
+];
+
+/*
+ * 전술 더하기의 기물을 얻는 문제(2026-12-08). 위 「전술 더하기」 머리말처럼 직접 만든 판이고,
+ * tactics-more-*.test.ts가 모양(`tacticsOf`)과 엔진 값 차를 다시 확인한다.
+ */
+const MORE_TACTIC_SETS: readonly {
+  tactic: Tactic;
+  summary: string;
+  puzzles: readonly Raw[];
+}[] = [
+  {
+    tactic: "undermining",
+    summary:
+      "흑 기물 하나가 다른 흑 기물을 지키고 있으면, 지켜지는 기물을 잡아도 지키던 기물이 그 칸에서 내 기물을 다시 잡아요. 이렇게 잡힌 칸에서 다시 잡는 것을 되잡는다고 해요. 그럴 때는 지키는 기물을 먼저 잡아요. 흑이 어떤 기물로 되잡아도 지켜지던 기물은 지키는 흑 기물 없이 남아요. 이렇게 지키는 기물을 잡아 없애는 수를 지키는 기물 없애기라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물을 잃은 다른 기물에서 나와요.",
+    puzzles: [
+      // 룩으로 지키는 기물을 잡는다
+      { fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30", solution: "Rxe2" },
+      { fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30", solution: "Rxf6+" },
+      { fen: "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30", solution: "Rxe4" },
+      // 나이트로
+      { fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30", solution: "Nxd3" },
+      // 비숍으로
+      { fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30", solution: "Bxf3+" },
+      { fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30", solution: "Bxd4+" },
+      { fen: "R3r3/2k1nn2/2b5/8/4BK2/5R2/8/8 w - - 0 30", solution: "Bxc6" },
+      // 퀸으로
+      { fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30", solution: "Qxb3" },
+    ],
+  },
+  {
+    tactic: "overload",
+    summary:
+      "흑 기물 하나가 혼자서 두 기물을 지키는 일이 있어요. 그중 하나를 잡으면 그 칸을 되잡을 수 있는 흑 기물은 지키던 그 기물 하나뿐이에요. 되잡으러 가면 다른 하나는 지키는 기물 없이 남아요. 되잡지 않으면 잡힌 기물만큼 흑이 손해를 봐요. 이렇게 한 기물에 지킬 일을 너무 많이 맡겨 무너뜨리는 수를 과부하라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물이 떠난 다른 기물에서 나와요.",
+    puzzles: [
+      { fen: "8/5N2/1n3R2/1R6/k1n5/6K1/1r6/8 w - - 0 30", solution: "Rxb2" },
+      { fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30", solution: "Rxa5" },
+      { fen: "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30", solution: "Rxd6" },
+      { fen: "7k/8/R3KN2/7b/8/8/r6r/7B w - - 0 30", solution: "Rxa2" },
+      { fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30", solution: "Rxd5" },
+      { fen: "4Q3/N3qrN1/8/5r2/8/7K/8/6k1 w - - 0 30", solution: "Qxe7" },
+      { fen: "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30", solution: "Qxa8" },
+      { fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30", solution: "Bxe1" },
+    ],
+  },
+  {
+    tactic: "interference",
+    summary:
+      "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
+    puzzles: [
+      { fen: "7K/8/7P/6Q1/1k2p3/4B3/2r3b1/8 w - - 0 30", solution: "Bd2+" },
+      { fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30", solution: "Bc4+" },
+      { fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30", solution: "Ne2+" },
+      { fen: "8/6N1/7k/q2pn1r1/8/8/2Q2K2/4R3 w - - 0 30", solution: "Nf5+" },
+      { fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30", solution: "Nc4+" },
+      { fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30", solution: "Ne4+" },
+      { fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30", solution: "Rf3+" },
+      { fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30", solution: "Nc3+" },
+    ],
+  },
+  {
+    tactic: "intermezzo",
+    summary:
+      "잡을 수 있는 흑 기물이 있으면 바로 잡고 싶어져요. 하지만 그 전에 체크를 하면 흑은 체크부터 풀어야 해요. 그사이 잡을 기물은 그대로 남아 있어서, 체크한 뒤에 잡아도 늦지 않아요. 이 묶음에서는 체크부터 두는 쪽이 바로 잡는 쪽보다 더 많이 얻어요. 이렇게 뻔한 수 앞에 상대가 꼭 받아야 하는 수를 끼워 넣는 것을 중간 수라고 해요.",
+    puzzles: [
+      { fen: "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30", solution: "Be3+" },
+      { fen: "3n4/2BK4/8/8/1k2B3/8/8/6q1 w - - 0 30", solution: "Bd6+" },
+      { fen: "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30", solution: "Bb4+" },
+      { fen: "3q1k2/8/8/8/8/3N2RK/8/2n5 w - - 0 30", solution: "Rf3+" },
+      { fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30", solution: "Rf6+" },
+      { fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30", solution: "Ng1+" },
+      { fen: "8/8/1N6/k5p1/6R1/3n4/4K3/8 w - - 0 30", solution: "Nc4+" },
+      { fen: "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30", solution: "Qa7+" },
     ],
   },
 ];
@@ -400,4 +504,28 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
       ...p,
     })),
   },
+  {
+    id: "double-check",
+    title: "이중 체크",
+    summary:
+      "체크하는 기물이 하나면 흑은 킹을 피하거나, 사이를 막거나, 체크한 기물을 잡아서 체크를 풀어요. 발견 공격에서처럼 내 룩·비숍·퀸의 길을 막던 내 기물이 비키면, 길이 열린 기물이 체크해요. 이때 비킨 기물도 체크하면 두 기물이 한꺼번에 체크해요. 이런 체크를 이중 체크라고 해요. 한 수로 두 체크를 함께 막거나 잡을 수는 없어서 흑은 킹을 옮길 수밖에 없어요. 처음 세 문제는 한 수로 메이트해요. 나머지 다섯은 이중 체크로 킹을 움직이게 한 뒤 다음 수에 메이트하는 두 수 메이트예요.",
+    puzzles: DOUBLE_CHECK.map(({ mateIn, ...p }, i) => ({
+      id: `double-check-${i + 1}`,
+      kind: "mate" as const,
+      mateIn,
+      theme: "double-check" as const,
+      ...p,
+    })),
+  },
+  ...MORE_TACTIC_SETS.map((s) => ({
+    id: s.tactic,
+    title: TACTIC_NAMES[s.tactic],
+    summary: s.summary,
+    puzzles: s.puzzles.map((p, i) => ({
+      id: `${s.tactic}-${i + 1}`,
+      kind: "tactic" as const,
+      tactic: s.tactic,
+      ...p,
+    })),
+  })),
 ];
