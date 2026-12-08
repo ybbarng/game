@@ -694,6 +694,75 @@ async function afterRuleLessons(page: Page) {
 }
 
 test(
+  "오목 배우기: 금지 수 단원에서 × 자리와 고리 친 자리를 보고 경우 여섯의 퀴즈를 맞힌다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 휴대폰 세로와 PC로 본다(가로 배치는 공통 배우기 화면이 tutorial.spec에서 본다)
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    /** 판에 ×로 보인 금지 자리(×마다 「H8 3·3 금지」 같은 제목이 붙는다) */
+    const crosses = () => board(page).locator("title");
+    const answer = async (option: string) => {
+      await page.getByRole("button", { name: option, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await next();
+    };
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /금지 수/ }).click();
+
+    await expect(page.getByText("흑만 둘 수 없는 자리가 있어요")).toBeVisible();
+    await next();
+    await expect(page.getByText("3·3: 열린 셋 둘")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 3·3 금지"]);
+    await page.screenshot({ path: info.outputPath("omok-forbidden-33.png") });
+    await next();
+    await answer("둘 수 없다(3·3 금지)");
+
+    await expect(page.getByText("4·4: 두 줄에 사 하나씩")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 4·4 금지"]);
+    await next();
+    await answer("둘 수 없다(4·4 금지)");
+
+    await expect(page.getByText("4·4: 한 줄 안에 사 둘")).toBeVisible();
+    await expect(crosses()).toHaveText(["I8 4·4 금지"]);
+    await next();
+    await answer("둘 수 없다(4·4 금지)");
+
+    await expect(page.getByText("장목: 여섯 이상")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 장목 금지"]);
+    await next();
+    await answer("둘 수 없다(장목 금지)");
+
+    // 다섯이 되는 I8에는 ×가 없다
+    await expect(page.getByText("다섯이 되면 둘 수 있어요")).toBeVisible();
+    await expect(stones(page)).toHaveCount(20);
+    await expect(crosses()).toHaveCount(0);
+    await next();
+    await answer("둘 수 있다");
+
+    // 거짓 금지: H8에는 ×가 없고, 가로 셋의 열린 넷 자리 J8만 장목 ×
+    await expect(
+      page.getByText("3·3처럼 보여도 둘 수 있는 자리"),
+    ).toBeVisible();
+    await expect(crosses()).toHaveText(["J8 장목 금지"]);
+    await page.screenshot({
+      path: info.outputPath("omok-forbidden-false.png"),
+    });
+    await next();
+    // 퀴즈 판에는 ×가 없다(답을 미리 보이지 않는다)
+    await expect(stones(page)).toHaveCount(14);
+    await expect(crosses()).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("omok-forbidden-quiz.png") });
+    await answer("둘 수 있다");
+
+    await expect(page.getByText("세 규칙")).toBeVisible();
+    await next();
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+  },
+);
+
+test(
   "오목 배우기: 첫 세 수(주형)·흑과 백 단원을 끝까지 따라 하고, 중반 원칙의 4·3을 둔다",
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
