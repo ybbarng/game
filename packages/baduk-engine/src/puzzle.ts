@@ -233,6 +233,8 @@ export function bestDefense(
   const seen = new Set(history);
   let best: number | null = null;
   let bestCost = -1;
+  let bestSafe = -1;
+  const many = typeof target !== "number" && target.length > 1;
   for (const d of defenseCandidates(board, target)) {
     const tried = tryPlace(board, d, defender);
     if (!tried.ok || anyCaptured(tried.board, attacker, target)) continue;
@@ -240,12 +242,25 @@ export function bestDefense(
     if (seen.has(key)) continue;
     const cost =
       movesToCapture(tried.board, attacker, target, n, [...seen, key]) ?? n + 1;
-    if (cost > bestCost) {
+    // 노리는 무리가 여럿(양단수)이고 버티는 수가 같으면, 단수에서 벗어난 돌이 많은 쪽을 살린다
+    const safe = many ? safeStones(tried.board, target) : 0;
+    if (cost > bestCost || (cost === bestCost && safe > bestSafe)) {
       bestCost = cost;
+      bestSafe = safe;
       best = d;
     }
   }
   return best;
+}
+
+/** 노리는 무리 가운데 활로가 둘 넘는 무리의 돌 수 */
+function safeStones(board: Board, target: CaptureTarget): number {
+  let n = 0;
+  for (const t of targetList(target)) {
+    const g = groupOf(board, t);
+    if (g.liberties.length > 1) n += g.stones.length;
+  }
+  return n;
 }
 
 /**
