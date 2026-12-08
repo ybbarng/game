@@ -1,3 +1,4 @@
+import { see } from "@game/chess-ai";
 import {
   applyMove,
   attacked,
@@ -151,26 +152,22 @@ const without = (board: Board, at: number): Board =>
   board.map((c, i) => (i === at ? "" : c));
 
 /**
- * 잡는 수가 잡기만으로는 이득이 아닌가: 흑이 되잡을 수 있고, 잡힌 흑 기물이 잡은 백 기물보다 비싸지 않다.
+ * 잡는 수가 잡기만으로는 이득이 아닌가: 흑 기물을 잡고, 그 칸에서 서로 잡고 되잡기를 끝까지 이어 간 값
+ * (`@game/chess-ai` `see`, 킹은 노려지는 칸으로 되잡지 못한다)이 백에게 0 이하다.
  * 지키는 기물 없애기·과부하의 이득은 잡은 기물이 아니라 그 뒤에 지킴이 무너진 기물에서 나와야 한다
  */
-function evenCapture(pos: Position, move: Move, after: Board) {
-  const taken = pos.board[move.to] ?? "";
-  const mover = pos.board[move.from] ?? "";
-  return (
-    blackPiece(taken) &&
-    attacked(after, move.to, "b") &&
-    worth(taken) <= worth(mover)
-  );
+export function evenCapture(pos: Position, move: Move): boolean {
+  return blackPiece(pos.board[move.to]) && see(pos.board, move) <= 0;
 }
 
 /**
  * 지키는 기물 없애기(Undermining): 백이 흑 기물 하나를 잡는데, 그 기물이 지키던 다른 흑 기물(폰 말고)이
  * 잡은 뒤에는 지키는 흑 기물 없이 백에게 노려진다. 잡기만으로는 이득이 아니다(`evenCapture`).
+ * 잡은 칸을 되잡을 수 있는 기물은 지켜지던 기물로 치지 않는다(되잡으러 가면 그 기물의 일이 바뀌어 과부하에 가깝다).
  */
 function underminingShapes(pos: Position, move: Move, after: Board) {
   const guard = move.to;
-  if (!evenCapture(pos, move, after)) return [];
+  if (!evenCapture(pos, move)) return [];
   const targets = attacksFrom(pos.board, guard).filter((t) => {
     const cell = pos.board[t] ?? "";
     return (
@@ -178,6 +175,7 @@ function underminingShapes(pos: Position, move: Move, after: Board) {
       blackPiece(cell) &&
       cell[1] !== "P" &&
       after[t] === cell &&
+      !attacksFrom(after, t).includes(guard) &&
       attacked(after, t, "w") &&
       !attacked(after, t, "b")
     );
@@ -194,7 +192,7 @@ function underminingShapes(pos: Position, move: Move, after: Board) {
  */
 function overloadShapes(pos: Position, move: Move, after: Board) {
   const to = move.to;
-  if (!evenCapture(pos, move, after)) return [];
+  if (!evenCapture(pos, move)) return [];
   const defenders = after.flatMap((cell, at) =>
     blackPiece(cell) && attacksFrom(after, at).includes(to) ? [at] : [],
   );
@@ -265,8 +263,9 @@ function between(a: number, b: number): number[] {
 }
 
 /**
- * 중간 수(Zwischenzug): 백이 지금 잡을 수 있는 흑 기물(폰·킹 말고)을 바로 잡지 않고, 아무것도 잡지 않는 체크부터
- * 한다. 흑이 체크를 어떻게 받아도 그 기물은 제자리에 남아 백이 여전히 잡을 수 있다.
+ * 중간 수(Zwischenzug): 백이 지금 잡아서 이득인(잡기 손익 `see`가 0보다 큰) 흑 기물(폰·킹 말고)을 바로 잡지 않고,
+ * 아무것도 잡지 않는 체크부터 한다. 흑이 체크를 어떻게 풀어도 그 기물은 제자리에 남아 백이 여전히 잡을 수 있다.
+ * 지금 잡아서 이득이어야 「뻔한 수」다. 지켜지던 기물이 체크로 지킴을 잃는 판은 사이에 끼우기 같은 다른 전술이다.
  */
 function intermezzoShapes(pos: Position, move: Move) {
   if (pos.board[move.to] !== "") return [];
@@ -276,7 +275,8 @@ function intermezzoShapes(pos: Position, move: Move) {
     (m) =>
       m.to !== move.to &&
       blackPiece(pos.board[m.to]) &&
-      pos.board[m.to]?.[1] !== "P",
+      pos.board[m.to]?.[1] !== "P" &&
+      see(pos.board, m) > 0,
   );
   const squares = [...new Set(captures.map((m) => m.to))];
   const replies = legalMoves(next);
@@ -291,6 +291,29 @@ function intermezzoShapes(pos: Position, move: Move) {
   return targets.length > 0
     ? [{ tactic: "intermezzo" as const, by: move.to, targets }]
     : [];
+}
+
+/**
+ * 옮긴 기물이 비킨 칸으로 길이 열려 다른 백 룩·비숍·퀸이 새로 노리게 된 흑 기물(킹·폰 포함) 칸들.
+ * 발견 공격 판정(`tacticsOf`의 discovered)은 옮긴 기물도 무언가를 노려야 하지만, 이것은 열린 길만 본다.
+ * 전술 더하기 문제는 이득이 열린 길에서 나오지 않게 이것이 비어야 한다
+ */
+export function openedLines(pos: Position, move: Move): number[] {
+  const after = applyMove(pos, move).board;
+  const out = new Set<number>();
+  after.forEach((cell, at) => {
+    if (at === move.to || cell[0] !== "w" || rays(cell[1] as Kind).length === 0)
+      return;
+    const before = attacksFrom(pos.board, at);
+    for (const t of attacksFrom(after, at))
+      if (
+        isBlack(after[t]) &&
+        !before.includes(t) &&
+        between(at, t).includes(move.from)
+      )
+        out.add(t);
+  });
+  return [...out];
 }
 
 /** 이 수로 흑 킹을 체크하는 백 기물 칸들(둘이면 이중 체크) */
@@ -445,9 +468,8 @@ export function explainTactic(
     case "intermezzo": {
       const left = named(pos.board, shape.targets[0] as number);
       return [
-        `${head}: 잡을 수 있는 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
+        `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
         `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
-        "바로 잡는 수보다 폰 두 개 값 이상 더 얻어요.",
       ];
     }
   }

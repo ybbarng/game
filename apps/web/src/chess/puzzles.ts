@@ -8,17 +8,12 @@
 import { TACTIC_NAMES, type Tactic } from "./tactics";
 
 /**
- * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」, 「지키는 기물 없애기」의 메이트 문제).
+ * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
  * - back-rank: 흑 킹이 자기 폰에 막혀 8번째 가로줄을 벗어나지 못할 때 그 가로줄로 체크해 메이트
  * - deflection: 메이트할 칸을 지키는 흑 기물을 첫 수로 다른 칸에 끌어내고, 다음 수에 그 칸에서 메이트
  * - double-check: 첫 수가 백 기물 둘이 한꺼번에 체크하는 이중 체크
- * - undermining: 첫 수로 내준 칸에서 지키던 흑 기물이 잡으면, 그 기물을 다시 잡으며 메이트(같은 칸 되잡기)
  */
-export type MateTheme =
-  | "back-rank"
-  | "deflection"
-  | "double-check"
-  | "undermining";
+export type MateTheme = "back-rank" | "deflection" | "double-check";
 
 /**
  * 문제 하나. 늘 백이 둘 차례다.
@@ -269,16 +264,6 @@ const DOUBLE_CHECK: readonly ThemedRaw[] = [
   },
 ];
 
-/**
- * 지키는 기물 없애기의 두 수 메이트(같은 칸 되잡기, 빗나가게 하기에서 뺀 꼴): 메이트할 칸에 내 기물을 내주면
- * 그 칸을 지키던 흑 기물이 잡고, 그 기물을 다시 잡으며 메이트한다. 지키는 기물이 룩·나이트·비숍인 판 하나씩
- */
-const UNDERMINING_MATES: readonly Raw[] = [
-  { fen: "2r4k/6pp/5Q2/8/8/8/1K6/5R2 w - - 0 30", solution: "Qf8+" },
-  { fen: "k7/ppn5/8/K7/8/4Q3/8/4R3 w - - 0 30", solution: "Qe8+" },
-  { fen: "k7/pp6/3K3R/8/3b3R/8/8/8 w - - 0 30", solution: "Rh8+" },
-];
-
 /*
  * 전술 문제: 엔진으로 찾은 장면이다. tactics.test.ts가 모든 문제를 다시 확인한다.
  * - 정답 수가 그 전술 모양이다(`tacticsOf`)
@@ -354,52 +339,57 @@ const TACTIC_SETS: readonly {
  * 전술 더하기의 기물을 얻는 문제(2026-12-08). 위 「전술 더하기」 머리말처럼 직접 만든 판이고,
  * tactics-more-*.test.ts가 모양(`tacticsOf`)과 엔진 값 차를 다시 확인한다.
  */
-const UNDERMINING_GAINS: readonly Raw[] = [
-  // 비숍이 지키는 기물을 잡는다
-  { fen: "8/BNn5/8/1kb5/3n4/3K4/8/8 w - - 0 30", solution: "Bxc5" },
-  { fen: "3K4/3b4/k1qn4/8/8/7B/8/6B1 w - - 0 30", solution: "Bxd7" },
-  // 나이트·룩·퀸으로
-  { fen: "4K3/5n2/3p4/8/k7/1b6/6p1/N1R5 w - - 0 30", solution: "Nxb3" },
-  { fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30", solution: "Rxe2" },
-  { fen: "8/8/8/4N1b1/7q/2K5/3n3Q/5k1N w - - 0 30", solution: "Qxh4" },
-];
-
 const MORE_TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
   puzzles: readonly Raw[];
 }[] = [
   {
+    tactic: "undermining",
+    summary:
+      "흑 기물 하나가 다른 흑 기물을 지키고 있으면, 지켜지는 기물을 잡아도 지키던 기물이 그 칸에서 내 기물을 다시 잡아요. 이렇게 잡힌 칸에서 다시 잡는 것을 되잡는다고 해요. 그럴 때는 지키는 기물을 먼저 잡아요. 흑이 되잡아도 지켜지던 기물은 지키는 흑 기물 없이 남아요. 이렇게 지키는 기물을 잡아 없애는 수를 지키는 기물 없애기라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물을 잃은 다른 기물에서 나와요.",
+    puzzles: [
+      // 룩으로 지키는 기물을 잡는다
+      { fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30", solution: "Rxe2" },
+      { fen: "8/8/4K3/4n3/R6r/3P2k1/8/7b w - - 0 30", solution: "Rxh4" },
+      { fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30", solution: "Rxf6+" },
+      // 나이트로
+      { fen: "3N3r/4Nn2/7n/1Kb5/8/8/6k1/8 w - - 0 30", solution: "Nxf7" },
+      { fen: "3nk3/1r6/4N3/8/2r5/R5n1/K7/8 w - - 0 30", solution: "Nxd8" },
+      // 비숍으로
+      { fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30", solution: "Bxf3+" },
+      { fen: "1k6/8/1Bn5/1qb5/4Q1K1/r3R3/8/8 w - - 0 30", solution: "Bxc5" },
+      { fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30", solution: "Bxd4+" },
+    ],
+  },
+  {
     tactic: "overload",
     summary:
-      "흑 기물 하나가 혼자서 두 기물을 지키는 일이 있어요. 그중 하나를 잡으면 지키던 기물이 되잡으러 가야 하고, 그러면 다른 하나는 지키는 기물 없이 남아요. 되잡지 않으면 잡힌 기물만큼 흑이 손해를 봐요. 이렇게 한 기물에 지킬 일을 너무 많이 맡겨 무너뜨리는 수를 과부하라고 해요. 처음 잡는 흑 기물은 잡으러 간 내 기물보다 값이 높지 않아서, 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물이 떠난 다른 기물에서 나와요.",
+      "흑 기물 하나가 혼자서 두 기물을 지키는 일이 있어요. 그중 하나를 잡으면 지키던 기물이 되잡으러 가야 하고, 그러면 다른 하나는 지키는 기물 없이 남아요. 되잡지 않으면 잡힌 기물만큼 흑이 손해를 봐요. 이렇게 한 기물에 지킬 일을 너무 많이 맡겨 무너뜨리는 수를 과부하라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물이 떠난 다른 기물에서 나와요.",
     puzzles: [
       { fen: "8/5N2/1n3R2/1R6/k1n5/6K1/1r6/8 w - - 0 30", solution: "Rxb2" },
       { fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30", solution: "Rxa5" },
-      { fen: "8/2R1N3/5r1q/8/3B4/8/1K6/2n2k2 w - - 0 30", solution: "Rxc1+" },
       { fen: "8/8/3K4/rb6/R7/2P3k1/8/r4B2 w - - 0 30", solution: "Rxa1" },
-      {
-        fen: "4k3/7K/1B5b/2r3r1/8/1R1N4/1p5q/3B4 w - - 0 30",
-        solution: "Rxb2",
-      },
-      { fen: "5r2/8/7Q/2q3Bp/1r6/4b3/4N1K1/3k4 w - - 0 30", solution: "Bxe3" },
-      { fen: "k7/n7/8/q2b4/B2R4/3Q2K1/3r4/8 w - - 0 30", solution: "Qxd2" },
-      { fen: "B3q3/1Q6/2r5/k7/8/8/3Pn3/5K2 w - - 0 30", solution: "Qxc6" },
+      { fen: "R4r2/Rb3r2/7n/2kP3K/8/8/3n4/8 w - - 0 30", solution: "Rxf8" },
+      { fen: "2k5/1R6/1K1n4/1n6/4q3/5Q2/7R/8 w - - 0 30", solution: "Qxe4" },
+      { fen: "8/8/8/1qk5/Q7/n3N1PN/2n5/2K5 w - - 0 30", solution: "Qxb5+" },
+      { fen: "8/8/k5P1/8/n7/2r5/NqN3K1/Q7 w - - 0 30", solution: "Qxb2" },
+      { fen: "1q6/3Rn3/R1n5/8/3P4/KQP2b2/8/7k w - - 0 30", solution: "Qxb8" },
     ],
   },
   {
     tactic: "interference",
     summary:
-      "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 마지막 문제만 빼고 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
+      "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
     puzzles: [
       { fen: "7K/8/7P/6Q1/1k2p3/4B3/2r3b1/8 w - - 0 30", solution: "Bd2+" },
       { fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30", solution: "Bc4+" },
       { fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30", solution: "Ne2+" },
       { fen: "8/6N1/7k/q2pn1r1/8/8/2Q2K2/4R3 w - - 0 30", solution: "Nf5+" },
-      { fen: "8/3R1p2/3N1KpQ/2rk4/8/8/5R2/2q5 w - - 0 30", solution: "Nc4+" },
       { fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30", solution: "Nc4+" },
-      { fen: "8/rk6/q4b2/5N2/1pN2R2/8/3K1R2/8 w - - 0 30", solution: "Nfd6+" },
-      { fen: "8/pB3R1R/1pN2K2/3q1n2/8/8/1n6/k6N w - - 0 30", solution: "Ne5" },
+      { fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30", solution: "Ne4+" },
+      { fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30", solution: "Rf3+" },
+      { fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30", solution: "Nc3+" },
     ],
   },
   {
@@ -525,27 +515,6 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
       theme: "double-check" as const,
       ...p,
     })),
-  },
-  {
-    id: "undermining",
-    title: "지키는 기물 없애기",
-    summary:
-      "흑 기물 하나가 다른 흑 기물을 지키고 있으면, 지켜지는 기물을 잡아도 지키던 기물이 그 칸에서 내 기물을 다시 잡아요. 이렇게 잡힌 칸에서 다시 잡는 것을 되잡는다고 해요. 그럴 때는 지키는 기물을 먼저 잡아요. 흑이 되잡아도 지켜지던 기물은 지키는 흑 기물 없이 남아요. 이렇게 지키는 기물을 잡아 없애는 수를 지키는 기물 없애기라고 해요. 처음 다섯 문제는 이렇게 기물을 얻어요. 나머지 셋은 두 수 메이트예요. 메이트할 칸을 흑 기물이 지키고 있어서, 그 칸에 내 기물을 먼저 내주면 지키던 흑 기물이 잡으러 와요. 그 기물을 다시 잡아 없애면 그 칸을 지키는 흑 기물이 없어 메이트가 돼요.",
-    puzzles: [
-      ...UNDERMINING_GAINS.map((p, i) => ({
-        id: `undermining-${i + 1}`,
-        kind: "tactic" as const,
-        tactic: "undermining" as const,
-        ...p,
-      })),
-      ...UNDERMINING_MATES.map((p, i) => ({
-        id: `undermining-${UNDERMINING_GAINS.length + i + 1}`,
-        kind: "mate" as const,
-        mateIn: 2 as const,
-        theme: "undermining" as const,
-        ...p,
-      })),
-    ],
   },
   ...MORE_TACTIC_SETS.map((s) => ({
     id: s.tactic,

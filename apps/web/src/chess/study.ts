@@ -239,6 +239,8 @@ function blackMoved(
 /**
  * 메이트 문제 해설: 주제가 있으면 그 줄을 먼저(장면에서 만든다), 그다음 메이트 판 풀이(`explainMate`).
  * - 뒷줄 메이트: 마지막 수가 정말 뒷줄 메이트일 때만
+ * - 이중 체크: 정답 첫 수 뒤 흑 킹을 체크하는 백 기물이 둘일 때만(`checkersAfter`). 한 수 문제는 그 수가 메이트,
+ *   두 수 문제는 첫 수가 이중 체크였다고 말한다
  * - 빗나가게 하기: 흑이 받으며 옮긴 기물이 첫 수 뒤 판에서 메이트 칸을 지켰고, 옮긴 칸에서는 지키지 못할 때만
  */
 export function explainMatePuzzle(
@@ -269,18 +271,6 @@ export function explainMatePuzzle(
         puzzle.mateIn === 1
           ? `${subj(who)} 한꺼번에 체크하는 이중 체크예요. 한 수로 두 체크를 함께 막거나 잡을 수 없어 킹이 피해야 하는데, 갈 칸이 없어요.`
           : `첫 수 ${puzzle.solution}에 ${subj(who)} 한꺼번에 체크했어요(이중 체크). 한 수로 두 체크를 함께 막거나 잡을 수 없어 흑은 킹을 옮길 수밖에 없었어요.`,
-      );
-    }
-  }
-  if (puzzle.kind === "mate" && puzzle.theme === "undermining") {
-    const first = solutionMove(puzzle);
-    const afterFirst = applyMove(puzzleState(puzzle).position, first);
-    const moved = blackMoved(afterFirst, before);
-    if (moved && moved.to === first.to && move.to === first.to) {
-      const piece = `${KIND_NAMES[(afterFirst.board[moved.from] as string)[1] as Kind]}(${squareName(moved.from)})`;
-      const square = squareName(first.to);
-      lines.push(
-        `첫 수 ${ro(puzzle.solution)} 내준 기물을 ${obj(square)} 지키던 흑 ${subj(piece)} 잡았어요. 그 기물을 ${square}에서 다시 잡아 없애요(지키는 기물 없애기).`,
       );
     }
   }

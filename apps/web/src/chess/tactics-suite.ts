@@ -1,22 +1,28 @@
 // 전술 문제 증명 시험 틀(tactics.test.ts·tactics-more-*.test.ts가 함께 쓴다). 파일마다 2초 안쪽이 되게 전술을 나눠 부른다.
-import { evaluate, MATE, negamax, newContext } from "@game/chess-ai";
+import { evaluate, MATE, negamax, newContext, see } from "@game/chess-ai";
 import {
   applyMove,
-  attacked,
   legalMoves,
   type Move,
   moveToSan,
   type Position,
+  squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { judgeMove, puzzleState, solutionMove } from "./study";
-import { explainTactic, TACTIC_NAMES, type Tactic, tacticsOf } from "./tactics";
+import {
+  explainTactic,
+  openedLines,
+  TACTIC_NAMES,
+  type Tactic,
+  tacticsOf,
+} from "./tactics";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
-/** 잡는 수가 정답인 전술. 잡는 기물은 흑이 되잡을 수 있어야 한다(공짜 기물을 잡는 수가 아니다) */
+/** 잡는 수가 정답인 전술. 잡기 손익(SEE)이 0 이하여야 한다(공짜·이득 잡기가 아니다) */
 const CAPTURING: readonly Tactic[] = ["undermining", "overload"];
 
 /** 백이 이 수를 둔 뒤 세 수(흑·백·흑) 앞과 잡기 끝까지 읽은 백 쪽 값(폰 100) */
@@ -31,8 +37,11 @@ const scoreAfter = (pos: Position, move: Move) =>
 const atMost = (pos: Position, move: Move, limit: number) =>
   negamax(applyMove(pos, move), 3, -limit - 1, -limit, newContext()) >= -limit;
 
-/** 이 전술들의 문제가 모양대로이고, 엔진으로 읽으면 정답만 기물을 얻는지 본다 */
-export function tacticSuite(kinds: readonly Tactic[]) {
+/**
+ * 이 전술들의 문제가 모양대로이고, 엔진으로 읽으면 정답만 기물을 얻는지 본다.
+ * only: 정답이 그 전술 판정에만 걸리고 열린 길(`openedLines`)도 없는지까지 본다(전술 더하기 묶음, docs/26 6절)
+ */
+export function tacticSuite(kinds: readonly Tactic[], only = false) {
   const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
     (p): p is TacticPuzzle => p.kind === "tactic" && kinds.includes(p.tactic),
   );
@@ -51,13 +60,17 @@ export function tacticSuite(kinds: readonly Tactic[]) {
         const { position } = puzzleState(p);
         const move = solutionMove(p);
         if (CAPTURING.includes(p.tactic))
-          expect(attacked(applyMove(position, move).board, move.to, "b")).toBe(
-            true,
-          );
+          // 그 칸에서 서로 잡고 되잡기를 끝까지 이어 가면 백은 잡기만으로 얻는 것이 없다
+          expect(see(position.board, move)).toBeLessThanOrEqual(0);
         else expect(position.board[move.to]).toBe("");
-        expect(tacticsOf(position, move).map((s) => s.tactic)).toContain(
-          p.tactic,
-        );
+        const found = [
+          ...new Set(tacticsOf(position, move).map((s) => s.tactic)),
+        ];
+        if (only) {
+          // 다른 전술 판정에는 걸리지 않고, 옮긴 기물이 비켜 열린 길로 새로 노리는 흑 기물도 없다
+          expect(found).toEqual([p.tactic]);
+          expect(openedLines(position, move).map(squareName)).toEqual([]);
+        } else expect(found).toContain(p.tactic);
         expect(explainTactic(position, move, p.tactic)[0]).toContain(
           `(${TACTIC_NAMES[p.tactic]})`,
         );

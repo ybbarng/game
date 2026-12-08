@@ -8,7 +8,7 @@ import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { MORE_TACTIC_SET_IDS } from "./study-order";
 import { tacticSuite } from "./tactics-suite";
 
-tacticSuite(["undermining", "overload"]);
+tacticSuite(["undermining", "overload"], true);
 
 /** 처음 판에서 나올 수 있는 기물 수(승급 없이) */
 const START = { Q: 1, R: 2, B: 2, N: 2, P: 8 } as const;

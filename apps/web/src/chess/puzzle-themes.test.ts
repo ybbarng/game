@@ -1,11 +1,10 @@
-// 메이트 문제 주제 묶음(뒷줄 메이트·빗나가게 하기·이중 체크, 지키는 기물 없애기의 메이트 문제)이 정말 그 모양인지, 해설이 장면과 맞는지 본다.
+// 메이트 문제 주제 묶음(뒷줄 메이트·빗나가게 하기·이중 체크)이 정말 그 모양인지, 해설이 장면과 맞는지 본다.
 // 정답이 하나뿐인지(한 수·두 수 메이트 유일성)는 study.test.ts가 모든 메이트 문제에 대해 본다.
 import {
   applyMove,
   legalMoves,
   type Move,
   mateInOneMoves,
-  squareName,
   step,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
@@ -128,45 +127,8 @@ describe("이중 체크 묶음", () => {
   );
 });
 
-describe("지키는 기물 없애기 묶음의 메이트 문제", () => {
-  const set = setOf("undermining");
-  const mates = set.puzzles.filter((p) => p.kind === "mate");
-
-  it("메이트 문제는 두 수 메이트이고 주제가 지키는 기물 없애기다", () => {
-    expect(mates.length).toBeGreaterThan(0);
-    expect(
-      mates.every(
-        (p) => p.kind === "mate" && p.mateIn === 2 && p.theme === "undermining",
-      ),
-    ).toBe(true);
-  });
-
-  it.each(rows(mates))(
-    "%s: 고수는 첫 수 칸에서 백 기물을 잡고, 어느 메이트 수든 그 칸에서 잡은 흑 기물을 다시 잡는다",
-    (_id, p) => {
-      const line = finalLine(p);
-      const answer = solutionMove(p);
-      expect(line.reply).toMatchObject({ type: "move", to: answer.to });
-      expect(line.mates.length).toBeGreaterThan(0);
-      for (const m of line.mates as Move[]) {
-        expect(m.to).toBe(answer.to);
-        expect(explainMatePuzzle(p, line.before, m)[0]).toMatch(
-          new RegExp(
-            `^첫 수 ${p.solution.replace("+", "\\+")}(으)?로 내준 기물을 ${squareName(answer.to)}(을|를) 지키던 흑 .+ 잡았어요\\. 그 기물을 ${squareName(answer.to)}에서 다시 잡아 없애요\\(지키는 기물 없애기\\)\\.$`,
-          ),
-        );
-      }
-    },
-  );
-});
-
 describe("주제 묶음 글", () => {
-  const sets = [
-    setOf("back-rank"),
-    setOf("deflection"),
-    setOf("double-check"),
-    setOf("undermining"),
-  ];
+  const sets = [setOf("back-rank"), setOf("deflection"), setOf("double-check")];
 
   it("해설은 해요체 + 마침표이고, 주제 한 줄이 맨 앞에 온다", () => {
     const lines: string[] = [];
@@ -188,7 +150,6 @@ describe("주제 묶음 글", () => {
   it.each([
     ["back-rank", "뒷줄 메이트"],
     ["double-check", "이중 체크"],
-    ["undermining", "지키는 기물 없애기"],
   ])(
     "%s: 「%s」는 묶음 소개에서 뜻을 알린 뒤에 메이트 해설에서 쓴다",
     (id, term) => {
