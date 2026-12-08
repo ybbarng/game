@@ -381,7 +381,6 @@ describe("고·스톱과 정산", () => {
   });
 
   describe("3명 고박 독박: 진 사람 가운데 나중에 고를 부른 사람이 혼자 낸다", () => {
-    /** 자리 0이 광 셋으로 이기는 장면에서, `order` 차례대로 고를 부른 뒤 자리 0이 스톱한 정산 */
     /** `order` 차례대로 고를 부른 상태(자리 0이 광 셋을 먹었다) */
     function afterGos(order: number[], rounds = 1) {
       let s = createGostopScenario({
