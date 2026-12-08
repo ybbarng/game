@@ -46,6 +46,7 @@ const TOOL = Boolean(
     process.env.AUDIT ||
     process.env.CLASSIFY ||
     process.env.LEARN ||
+    process.env.WINS ||
     process.env.TRACE ||
     process.env.SCOPE ||
     process.env.PSCOPE,
@@ -231,9 +232,14 @@ describe("루세나 방법 점검(도구)", () => {
       const files = (process.env.AUDIT as string)
         .split("")
         .map((c) => "abcdefgh".indexOf(c));
-      const starts = lucenaStarts(2, 1, 8, 8, 8, 7).filter((s) =>
-        files.includes(s.p & 7),
-      );
+      const starts = lucenaStarts(
+        Number(process.env.GAP ?? 2),
+        1,
+        Number(process.env.BKROWS ?? 8),
+        Number(process.env.BRROWS ?? 8),
+        8,
+        7,
+      ).filter((s) => files.includes(s.p & 7));
       const seen = new Set<number>();
       const queue: RookEnding[] = [];
       for (const s of starts) {
@@ -516,6 +522,9 @@ function learnRules(
     let top: { rule: LearnedRule; cover: number; mask: Uint32Array } | null =
       null;
     for (const [label, g0] of good) {
+      // LABELS=꼴1|꼴2: 그 꼴만 본다
+      if (process.env.LABELS && !process.env.LABELS.split("|").includes(label))
+        continue;
       const b0 = bad.get(label);
       const G = new Uint32Array(W);
       const B = new Uint32Array(W);
@@ -652,7 +661,15 @@ describe("루세나 규칙 배우기(도구)", () => {
         // 지금 방법(lucenaMove)이 닿는 판만 놓고 규칙 몇 개로 덮이는지 잰다
         const seen = new Set<number>();
         const queue: RookEnding[] = [];
-        for (const s of starts)
+        const scoped = lucenaStarts(
+          Number(process.env.GAP ?? 2),
+          1,
+          Number(process.env.BKROWS ?? 8),
+          8,
+          8,
+          7,
+        );
+        for (const s of scoped)
           if (!seen.has(rookKey(s))) {
             seen.add(rookKey(s));
             queue.push(s);
@@ -676,7 +693,11 @@ describe("루세나 규칙 배우기(도구)", () => {
         console.log(`지금 방법이 닿는 이기는 판 ${queue.length}`);
         // 지금 방법의 「퀸 되기」·「룩 잡기」(안전할 때만)가 이기는 판은 먼저 덮는다
         const rest = queue.filter((s) => {
+          // PROMO=1: 킹이 승급 칸에 있는 판만
+          if (process.env.PROMO && s.wk !== s.p - 8) return false;
           const g = lucenaMove(s);
+          // RULE=단계: 방법이 그 단계를 고른 판만
+          if (process.env.RULE) return g?.rule === process.env.RULE;
           return !(
             g &&
             (g.rule === "queen" || g.rule === "capture") &&
@@ -717,6 +738,28 @@ describe("루세나 규칙 배우기(도구)", () => {
             console.log(`  남음 ${fen(s)}`);
         }
         if (added === 0 && bad.length === 0) break;
+      }
+    },
+  );
+});
+
+describe("루세나 판 하나의 수 값(도구)", () => {
+  it.runIf(process.env.WINS)(
+    "판마다 백 수의 값을 찍는다(작을수록 빨리 이김)",
+    () => {
+      for (const f of (process.env.WINS as string).split(";")) {
+        const s = fromFen(`${f.trim()} w`);
+        const list = rookMoves(s)
+          .map((m) => ({ m, v: moveValue(s, m) }))
+          .filter((x) => x.v > 0)
+          .sort((x, y) => x.v - y.v)
+          .map((x) => `${sq(x.m.from)}-${sq(x.m.to)}(${x.v})`);
+        console.log(
+          `${f.trim()}  방법 ${(() => {
+            const g = lucenaMove(s);
+            return g ? `${sq(g.from)}-${sq(g.to)} ${g.rule}` : "없음";
+          })()}  이기는 수 ${list.join(" ")}`,
+        );
       }
     },
   );
