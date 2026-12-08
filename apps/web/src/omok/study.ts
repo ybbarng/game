@@ -23,6 +23,8 @@ import {
   xyOf,
 } from "@game/omok-engine";
 
+import { subj, topic } from "@/lib/josa";
+
 import type { OmokPuzzle } from "./puzzles";
 
 /** 문제의 규칙. 모두 게임 기본값인 렌주(흑만 3·3·4·4·장목 금지, 2026-10-29 사용자)다 */
@@ -723,7 +725,7 @@ function describeForbiddenMove(
     const tail = replyFour
       ? ` 막은 ${foeName} 돌로 ${foeName}의 넷이 생겨요.`
       : "";
-    return `${name}: ${lead}넷을 만들어요. ${foeName}은 ${withJosa(pointName(five), "을", "를")} 막을 수밖에 없어요.${tail}`;
+    return `${name}: ${lead}넷을 만들어요. ${topic(foeName)} ${withJosa(pointName(five), "을", "를")} 막을 수밖에 없어요.${tail}`;
   }
   const wins = winPointsOf(after, me, variant);
   const killNote = killSentences(after, kills, variant);
@@ -731,16 +733,16 @@ function describeForbiddenMove(
     reply === undefined
       ? ""
       : threatReplies(after, me, variant).length === 0
-        ? ` ${foeName}은 한 번에 다 막을 수 없어요.`
+        ? ` ${topic(foeName)} 한 번에 다 막을 수 없어요.`
         : replyFour
-          ? ` ${foeName}은 ${withJosa(pointName(reply), "으로", "로")} 넷을 만들어 버텨요.`
-          : ` 그래서 ${foeName}은 ${pointName(reply)}에 두어 막아요.`;
+          ? ` ${topic(foeName)} ${withJosa(pointName(reply), "으로", "로")} 넷을 만들어 버텨요.`
+          : ` 그래서 ${topic(foeName)} ${pointName(reply)}에 두어 막아요.`;
   // 이기는 자리(`winPointsOf`)는 두면 다섯 자리가 둘 이상 생기거나, 하나뿐인 다섯 자리가 상대에게 금지인 곳이다.
   const where =
     wins.length === 1
       ? `${pointName(wins[0] as number)}에`
       : `${wins.map(pointName).join("·")} 가운데 한 곳에`;
-  return `${name}: ${lead}${foeName}이 막지 않으면 ${STONE_NAME[me]}은 다음 수에 ${where} 두어 막을 수 없는 넷을 만들어요.${killNote}${answer}`;
+  return `${name}: ${lead}${subj(foeName)} 막지 않으면 ${topic(STONE_NAME[me])} 다음 수에 ${where} 두어 막을 수 없는 넷을 만들어요.${killNote}${answer}`;
 }
 
 /** 「금지로 이기기」·「금지에서 빠져나오기」 해설 */

@@ -9,6 +9,7 @@ import {
   usePuzzleRun,
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
+import { subj } from "@/lib/josa";
 
 import { useOmokStudyProgress } from "../progress";
 import {
@@ -190,7 +191,7 @@ function OmokPuzzleRun({
       }
       status={status}
       prompt={prompt}
-      waitingText={`${foeName}이 막는 중…`}
+      waitingText={`${subj(foeName)} 막는 중…`}
       solvedText={
         puzzle.kind === "attack"
           ? "다섯!"
