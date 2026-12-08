@@ -118,6 +118,25 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
       },
     ],
   },
+  {
+    id: "line-fuseki-approach",
+    name: "상대 귀에 다가가기 · 흑",
+    summary:
+      "흑과 백이 네 귀를 나눠 가진 뒤에는 굳힘·벌림 말고도, 상대 귀에 다가가 상대가 귀를 혼자 차지하지 못하게 할 수 있어요.",
+    learner: 0,
+    start: EMPTY,
+    source: SOURCE,
+    moves: [
+      { move: "Q16", note: "오른쪽 위 귀의 화점부터 둬요." },
+      { move: "D4", note: "백은 왼쪽 아래 귀를 차지해요." },
+      { move: "Q4", note: "오른쪽 아래 귀의 화점에 둬요." },
+      { move: "D16", note: "백이 마지막 빈 귀를 차지해요." },
+      {
+        move: "F17",
+        note: "백 D16 귀에 다가가요. D16에서 가로로 두 칸, 세로로 한 칸 떨어진 셋째 줄이에요. 상대 귀에 이렇게 다가가는 수를 걸침이라고 해요. 백이 굳히기 전에 먼저 다가가 위쪽 변을 백 혼자 넓히지 못하게 해요.",
+      },
+    ],
+  },
 ];
 
 export const BADUK_FUSEKI_SET = {
