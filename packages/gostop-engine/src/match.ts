@@ -681,6 +681,8 @@ export function step(
         s.goCount[seat] = count;
         s.lastGoScore[seat] = score;
         s.lastGoSeat = seat;
+        // 고 순서가 없는 상태(화면으로 다시 만든 컴퓨터 고수의 상태. 화면에는 고 순서를 싣지 않는다)는 0에서 새로 센다.
+        // 그 앞에 부른 고는 모두 0이라, 정산은 이 뒤에 부른 사람만 나중으로 보고 나머지는 예전 방식으로 가린다
         const order = s.goOrder ?? zeros(s.rules.players);
         order[seat] = Math.max(0, ...order) + 1;
         s.goOrder = order;
@@ -744,7 +746,16 @@ export function pendingSeats(s: GostopState): number[] {
 
 /** 한 자리에서 보이는 것. 남의 손패·더미 순서·시드는 장수만 남긴다 */
 export function viewOf(s: GostopState, seat: number): GostopView {
-  const { hands, deck, seed: _seed, preset: _preset, ...open } = s;
+  // 고 순서(`goOrder`)는 화면에 싣지 않는다. 화면 모양이 바뀌면 배포 사이 옛·새 탭이 한 방에서 만날 때
+  // 판 끝 검증(받은 화면과 다시 계산한 화면의 JSON 비교)이 모든 고스톱 게임에서 정직한 방장을 짚는다
+  const {
+    hands,
+    deck,
+    seed: _seed,
+    preset: _preset,
+    goOrder: _goOrder,
+    ...open
+  } = s;
   return {
     ...open,
     floor: [...s.floor],
@@ -754,7 +765,6 @@ export function viewOf(s: GostopState, seat: number): GostopView {
     lastTurn: s.lastTurn ? clonePending(s.lastTurn) : null,
     goCount: [...s.goCount],
     lastGoScore: [...s.lastGoScore],
-    ...(s.goOrder ? { goOrder: [...s.goOrder] } : {}),
     shakes: [...s.shakes],
     revealed: s.revealed.map((r) => [...r]),
     flipOwed: [...s.flipOwed],
