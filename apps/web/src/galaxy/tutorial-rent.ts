@@ -74,9 +74,9 @@ export type RentRate =
   | "grand";
 
 const RATE_WHY: Record<RentRate, string> = {
-  single: "그 별자리 별을 하나만 가진 1단",
-  pair: "같은 별자리 별을 둘 가진 1단",
-  complete: "별자리를 완성한 1단",
+  single: "주인이 그 별자리 별을 하나만 가진 1단",
+  pair: "주인이 같은 별자리 별을 둘 가진 1단",
+  complete: "주인이 별자리를 완성한 1단",
   level2: "2단",
   level3: "3단",
   grand: "큰 정거장",
@@ -185,16 +185,33 @@ export function rentWork(
 }
 
 /** 해설: 배수 → 반올림 → 제철·유성우 → 달 → 공문 → 낼 값 */
-export function rentExplain(state: GalaxyState, square: number, card = false) {
+export function rentExplain(
+  state: GalaxyState,
+  square: number,
+  card = false,
+  /** 둘·완성 비율을 배우기 전(3단원)이면 1단을 그냥 「1단」으로 */
+  plainSingle = false,
+) {
   const w = rentWork(state, square, card);
   const star = starAt(state.board, square);
   const name = star?.star.ko ?? "";
   const group = star ? state.board.groups[star.group] : undefined;
   if (w.mortgaged)
     return `${topic(name)} 우주국에 맡긴 별이라 이용료를 받지 못해요. 내는 이용료는 ${copula("**✦0**")}.`;
+  const why = plainSingle && w.rate === "single" ? "1단" : RATE_WHY[w.rate];
   const lines = [
-    `${topic(name)} ${RATE_WHY[w.rate]}이라 별 값의 ${copula(pct(w.permille))}.`,
+    `${topic(name)} ${why}이라 별 값의 ${copula(pct(w.permille))}.`,
   ];
+  const seasonName =
+    state.season === null ? undefined : SEASON_NAMES[state.season];
+  const inSeason =
+    seasonName !== undefined &&
+    group !== undefined &&
+    group.home === state.season;
+  if (inSeason)
+    lines.push(
+      `지금은 ${seasonName}이라 ${seasonName} 별자리인 ${topic(group.ko)} 제철${w.meteor ? "이지만" : "이에요."}`,
+    );
   const plainText =
     w.plainExact === w.plain
       ? `${money(w.value)}의 ${topic(pct(w.permille))} ${money(w.plain)}`
@@ -204,11 +221,13 @@ export function rentExplain(state: GalaxyState, square: number, card = false) {
     half === after
       ? `절반인 ${money(after)}`
       : `절반인 ${obj(num(half))} 10 단위로 반올림해 ${money(after)}`;
-  if (w.meteor)
+  if (w.meteor) {
+    // 제철 문장이 「…제철이지만」으로 끝났으면 이 문장이 이어 받는다
+    if (inSeason) lines.push("유성우의 밤이라 제철을 셈하지 않아요.");
     lines.push(
-      `${copula(plainText)}. 유성우의 밤이라 제철을 셈하지 않고 ${NUMBERS.meteor / 1000}배인 ${copula(money(w.afterSeason))}.`,
+      `${copula(plainText)}. 유성우의 밤에는 이 값의 ${NUMBERS.meteor / 1000}배인 ${copula(money(w.afterSeason))}.`,
     );
-  else if (w.season) {
+  } else if (w.season) {
     lines.push(`제철이 아니면 ${copula(plainText)}.`);
     const seasonText = `제철에는 별 값에 ${wa(pct(w.permille))} ${NUMBERS.seasonal / 1000}배를 함께 곱해 ${num(w.season.exact)}, 반올림해 ${money(w.season.rounded)}`;
     lines.push(
@@ -225,8 +244,12 @@ export function rentExplain(state: GalaxyState, square: number, card = false) {
     lines.push(
       `「계절 바꾸기」 공문으로 왔으니 그 ${copula(halfText(w.cardHalf, w.total))}.`,
     );
-  lines.push(`내는 이용료는 ${copula(`**${money(w.total)}**`)}.`);
-  return lines.join(" ");
+  // 마지막에 나온 낼 값을 굵게(「내는 이용료는 …」을 되풀이하지 않는다)
+  const text = lines.join(" ");
+  const last = text.lastIndexOf(money(w.total));
+  if (last < 0) throw new Error(`해설에 낼 값이 없다: ${text}`);
+  const end = last + money(w.total).length;
+  return `${text.slice(0, last)}**${money(w.total)}**${text.slice(end)}`;
 }
 
 /** 금액 보기 넷: 정답과 흔히 틀리는 값(작은 차례로). 모자라면 정답 둘레 10 단위로 채운다 */
@@ -299,7 +322,12 @@ function rentProblem(spec: RentSpec): RentProblem {
       question: spec.question,
       scene,
       ...moneyOptions(engine, spec.wrong(work)),
-      explain: rentExplain(state, square, spec.card ?? false),
+      explain: rentExplain(
+        state,
+        square,
+        spec.card ?? false,
+        spec.lesson === "buy",
+      ),
     },
   };
 }
@@ -439,7 +467,7 @@ const RENT_SPECS: RentSpec[] = [
       stars: [level("Sheliak", 1), level("Sulafat", 1), level("Vega", 2)],
     },
     star: "Vega",
-    question: `컴퓨터가 ${obj(groupKo("Lyr"))} 완성하고 ${obj(ko("Vega"))} 2단으로 올렸어요. 달이 ${groupKo("Lyr")} 별 위에 있을 때 ${label("Vega")}에 멈추면 내는 이용료는?`,
+    question: `지금은 ${seasonWord(6)}이고, 달이 ${groupKo("Lyr")} 별 위에 있어요. 컴퓨터가 ${obj(groupKo("Lyr"))} 완성하고 ${obj(ko("Vega"))} 2단으로 올렸어요. ${label("Vega")}에 멈추면 내는 이용료는?`,
     wrong: (w) => [
       w.afterSeason,
       Math.round(w.plainExact / 2),
@@ -451,7 +479,7 @@ const RENT_SPECS: RentSpec[] = [
     lesson: "real",
     scene: { round: 10, stars: bot("Markab") },
     star: "Markab",
-    question: `달이 ${groupKo("Peg")} 별 위에 있어요. 컴퓨터의 ${label("Markab")} 1단 정거장에 멈추면 내는 이용료는?`,
+    question: `지금은 ${seasonWord(10)}이고, 달이 ${groupKo("Peg")} 별 위에 있어요. 컴퓨터의 ${label("Markab")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [0, w.afterSeason / 2, w.afterSeason + 10],
   },
   {
@@ -472,7 +500,7 @@ const RENT_SPECS: RentSpec[] = [
     lesson: "real",
     scene: { round: 35, meteor: true, stars: bot("Altair") },
     star: "Altair",
-    question: `유성우의 밤이에요. 지금은 ${copula(seasonWord(35))}. 컴퓨터의 ${label("Altair")} 1단 정거장에 멈추면 내는 이용료는?`,
+    question: `유성우의 밤을 켠 판의 마지막 두 차례 가운데 하나예요. 지금은 ${copula(seasonWord(35))}. 컴퓨터의 ${label("Altair")} 1단 정거장에 멈추면 내는 이용료는?`,
     wrong: (w) => [
       w.plain,
       Math.max(w.plain + 10, round10(w.value, w.permille, NUMBERS.seasonal)),
@@ -489,7 +517,7 @@ const RENT_SPECS: RentSpec[] = [
     },
     star: "Betelgeuse",
     card: true,
-    question: `공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
+    question: `지금은 ${copula(seasonWord(1))}. 공문 칸에 멈춰 「계절 바꾸기」 공문을 폈어요. 공문대로 겨울의 첫 별 ${label("Betelgeuse")}에 가요. 컴퓨터는 ${obj(groupKo("Ori"))} 완성해 ${obj(ko("Betelgeuse"))} 3단으로 올렸어요. 내는 이용료는?`,
     wrong: (w) => [
       w.afterMoon,
       Math.floor(w.afterMoon / 20) * 10,
@@ -767,7 +795,7 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
         total + 3 * (levelCost - sellValue(st.board, squareOfStar("Regulus"))),
       ];
     },
-    `정거장은 한 번 올릴 때마다 한 단 값 ${money(boardGroup("Leo").levelCost)}의 절반인 ${money(sellValue(TUTORIAL_BOARD, squareOfStar("Regulus")))}씩 잡혀요. 완성한 별자리는 가장 밝은 별에 더한 ${obj(money(NUMBERS.brightestBonus))} 빼고 ${groupKo("Leo")} 별 값 ${obj(money(boardGroup("Leo").base))} 더해요.`,
+    `정거장은 한 번 올릴 때마다 한 단 값 ${money(boardGroup("Leo").levelCost)}의 절반인 ${money(sellValue(TUTORIAL_BOARD, squareOfStar("Regulus")))}씩 잡혀요. ${groupKo("Leo")} 완성 몫은 가장 밝은 ${ko("Regulus")}의 덤을 뺀 보통 별 값 ${copula(money(boardGroup("Leo").base))}.`,
   ),
   buildAssetQuiz(),
   plainAssetQuiz(
@@ -792,7 +820,7 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
         total - counted + starAssetOf(st.board, sq),
       ];
     },
-    `맡긴 ${topic(ko("Wezen"))} ${money(boardStar("Wezen").value)}의 ${pct(NUMBERS.starAsset)}인 ${money(starAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}에서 되찾을 때 낼 ${money(unmortgageCost(TUTORIAL_BOARD, squareOfStar("Wezen")))}, 곧 별 값의 ${obj(pct(NUMBERS.unmortgage))} 뺀 ${money(mortgagedAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}만 잡혀요.`,
+    `맡긴 ${topic(ko("Wezen"))} ${money(boardStar("Wezen").value)}의 ${pct(NUMBERS.starAsset)}인 ${money(starAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}에서 되찾을 때 낼 값, 곧 별 값의 ${pct(NUMBERS.unmortgage)}인 ${obj(money(unmortgageCost(TUTORIAL_BOARD, squareOfStar("Wezen"))))} 뺀 ${money(mortgagedAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}만 잡혀요.`,
   ),
 ];
 
@@ -821,11 +849,11 @@ export const REAL_RENT_EXPLAIN: Extract<Step, { kind: "explain" }> = {
   kind: "explain",
   title: "이용료 셈 모두",
   body: [
-    `이용료는 이 차례로 셈해요. 먼저 정거장으로 배수를 정해요. 1단은 그 별자리 별을 하나 가지면 ${pct(NUMBERS.rent.single)}, 둘이면 ${pct(NUMBERS.rent.pair)}, 완성하면 ${copula(pct(NUMBERS.rent.complete))}. 2단은 ${pct(NUMBERS.rent.level2)}, 3단은 ${pct(NUMBERS.rent.level3)}, 큰 정거장은 ${copula(pct(NUMBERS.rent.grand))}. 별 값에 배수를 곱해 10 단위로 반올림해요.`,
-    `제철인 별자리면 별 값에 배수와 ${NUMBERS.seasonal / 1000}배를 함께 곱해 한 번만 반올림해요. 그래도 제철이 아닐 때보다 적어도 ${money(NUMBERS.seasonalMin)} 더 내요.`,
-    `**유성우의 밤**은 판을 만들 때 켜는 옵션이에요. 켜면 판의 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례 동안 제철을 셈하지 않고, 제철이 아닐 때 값의 ${NUMBERS.meteor / 1000}배를 내요.`,
+    `이용료는 이 순서로 셈해요. 먼저 정거장으로 별 값의 몇 %를 낼지 정해요. 1단은 주인이 그 별자리 별을 하나 가지면 ${pct(NUMBERS.rent.single)}, 둘이면 ${pct(NUMBERS.rent.pair)}, 완성하면 ${copula(pct(NUMBERS.rent.complete))}. 2단은 ${pct(NUMBERS.rent.level2)}, 3단은 ${pct(NUMBERS.rent.level3)}, 큰 정거장은 ${copula(pct(NUMBERS.rent.grand))}. 별 값에 곱해 10 단위로 반올림해요.`,
+    `제철인 별자리면 별 값에 그 %와 ${NUMBERS.seasonal / 1000}배를 함께 곱해 한 번만 반올림해요. 이렇게 셈한 값이 제철이 아닐 때 값보다 ${money(NUMBERS.seasonalMin)} 넘게 많지 않으면, 제철이 아닐 때 값에 ${obj(money(NUMBERS.seasonalMin))} 더해 내요.`,
+    `**유성우의 밤**은 판을 만들 때 켤 수 있는 규칙이에요. 켜면 모두가 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례를 하는 동안 제철을 셈하지 않고, 제철이 아닐 때 값의 ${NUMBERS.meteor / 1000}배를 내요.`,
     "달이 있는 별의 별자리면 여기까지 셈한 값의 절반을 10 단위로 반올림해요. 반올림해도 ✦10보다 적게 내지는 않아요.",
-    "「계절 바꾸기」 공문으로 간 별이면 그 값의 절반을 또 10 단위로 반올림해 내요.",
+    "공문 「계절 바꾸기」는 다음 계절 변의 첫 별로 보내요. 그렇게 간 별에 주인이 있으면 여기까지 셈한 값의 절반을 10 단위로 반올림해 내요.",
     "우주국에 맡긴 별은 이용료를 받지 못해요.",
   ],
 };

@@ -306,13 +306,12 @@ describe("이용료 퀴즈", () => {
     expect(repeats).toEqual([]);
   });
 
-  it("제철·유성우 문제의 질문에 적은 계절이 장면의 계절이다", () => {
+  it("실전 판 문제는 질문에 계절을 적고, 그 계절이 장면의 계절이다", () => {
     const names = ["가을", "겨울", "봄", "여름"];
     for (const p of RENT_PROBLEMS) {
       if (p.scene.round === undefined) continue;
       const m = /지금은 (가을|겨울|봄|여름)/.exec(p.quiz.question);
-      if (!m) continue;
-      expect(m[1]).toBe(names[handSeason(p.scene.round)]);
+      expect([p.id, m?.[1]]).toEqual([p.id, names[handSeason(p.scene.round)]]);
     }
   });
 

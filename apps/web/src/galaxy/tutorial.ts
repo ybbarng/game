@@ -513,7 +513,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         body: [
           `돈 대신 **별빛**(✦)을 써요. 처음에 ${obj(money(startFunds))} 받고, 차례가 뒤인 사람일수록 ${money(NUMBERS.lateSeatBonus)}씩 더 받아요(먼저 사는 쪽이 앞서지 않게).`,
           "별빛은 이 판 안에서만 쓰는 점수예요. 판이 끝나면 사라지고, 실제 돈이나 물건과 바꿀 수 없어요.",
-          `판이 끝나면 **자산**(별빛 + 가진 별 값의 ${pct(NUMBERS.starAsset)} + 정거장 + 완성한 별자리마다 그 별자리 별 하나 값)이 가장 많은 사람이 1등이에요. 정거장 값과 별자리 완성은 3·4단원에서 배워요. 자산이 같으면 별빛이 많은 사람이 앞서요.`,
+          `판이 끝나면 **자산**(별빛 + 가진 별 값의 ${pct(NUMBERS.starAsset)} + 올린 정거장 + 완성한 별자리마다 그 별자리 별 하나 값)이 가장 많은 사람이 1등이에요. 올린 정거장과 별자리 완성은 4단원에서 배워요. 자산이 같으면 별빛이 많은 사람이 앞서요.`,
           `보통 판(**기본 판**)은 둘이면 한 사람이 ${turns2}차례씩 해요. 더 짧은 판은 9단원에서 봐요.`,
         ],
       },
@@ -628,7 +628,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         title: "별자리 선이 이어져요",
         body: [
           `같은 별자리 별을 **둘** 가지면 둘 사이에 별자리 선이 이어지고, 1단 이용료가 별 값의 ${pct(NUMBERS.rent.single)} → ${ro(pct(NUMBERS.rent.pair))} 올라요.`,
-          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 판이 끝날 때 자산에 그 별자리 별 하나 값(밝은 별자리일수록 커요)을 더해요. 가장 밝은 별에 더한 ${obj(money(NUMBERS.brightestBonus))} 빼고 셈해요.`,
+          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 판이 끝날 때 자산에 그 별자리 별 하나 값(밝은 별자리일수록 커요)을 더해요. 가장 밝은 별의 덤 ${topic(money(NUMBERS.brightestBonus))} 빼고 보통 별 값을 더해요. ${groupKo("Ori")}라면 ${copula(money(boardGroup("Ori").base))}.`,
           "별자리의 가장 어두운 별은 맞은편 변에 있어서, 완성하려면 판을 반 바퀴 돌아 그 별까지 사야 해요.",
         ],
         scene: { kind: "board", stars: mine("Betelgeuse", "Rigel") },
@@ -740,8 +740,8 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         body: [
           `남의 별에 멈춰 이용료를 낸 뒤, 그 별을 값의 ${NUMBERS.takeover / 1000}배에 주인에게서 **사들일** 수 있어요. 주인은 거절할 수 없어요.`,
           `별빛이 모자라면 내 별을 **우주국에 맡기고** 별 값의 ${obj(part(NUMBERS.mortgage))} 받을 수 있어요. 맡긴 별은 이용료를 받지 못하고, **되찾을** 때 별 값의 ${obj(pct(NUMBERS.unmortgage))} 내요.`,
-          "맡긴 별도 같은 별자리 별 수에는 들어가요. 그래서 같은 별자리의 맡기지 않은 별은 이용료가 그대로예요.",
-          `판이 끝날 때 맡긴 별은 자산에 별 값의 ${pct(NUMBERS.starAsset)}에서 되찾을 때 낼 값을 뺀 만큼만 잡혀요.`,
+          "맡긴 별도 같은 별자리 별 수에는 들어가요. 그래서 같은 별자리의 맡기지 않은 별은 이용료가 맡기기 전과 같아요.",
+          `판이 끝날 때 맡긴 별은 자산에 별 값의 ${pct(NUMBERS.starAsset)}에서 되찾을 때 낼 값을 뺀 만큼, 곧 별 값의 ${pct(NUMBERS.starAsset - NUMBERS.unmortgage)}만 잡혀요.`,
           "주인이 완성한 별자리의 별과 맡긴 별은 사들일 수 없어요.",
           "별자리를 완성하려면 사들이기가 지름길이에요.",
         ],

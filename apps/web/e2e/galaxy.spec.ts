@@ -526,7 +526,7 @@ test(
     await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
     await expect(page.getByText("0/9")).toBeVisible();
 
-    // 1단원: 설명 둘 → 퀴즈 둘(틀리면 다시 풀기)
+    // 1단원: 설명 둘 → 퀴즈 셋(틀리면 다시 풀기, 마지막은 자산이 같을 때 순위)
     await page.getByRole("button", { name: /어떤 게임/ }).click();
     await next();
     await next();
@@ -537,6 +537,9 @@ test(
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await next();
     await page.getByRole("button", { name: /^자산/ }).click();
+    await next();
+    await page.getByRole("button", { name: "컴퓨터", exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
@@ -558,12 +561,15 @@ test(
     await next();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
 
-    // 3단원 미션: 넘기면 실패 → 다시 하기 → 사면 성공
+    // 3단원: 이용료·자산 퀴즈 넷 → 미션(넘기면 실패 → 다시 하기 → 사면 성공)
     await page.getByRole("button", { name: /별 사기와 이용료/ }).click();
     await next();
     await next();
-    await page.getByRole("button", { name: "✦40" }).click();
-    await next();
+    for (const answer of ["✦40", "✦30", "✦1,036", "✦976"]) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await next();
+    }
     await page.getByRole("button", { name: "미션 시작" }).click();
     await rollButton(page).click();
     await passButton(page).click();
@@ -627,6 +633,36 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await expect(page.locator("[data-galaxy-board]")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-learn-card.png") });
+  await page.getByRole("button", { name: "단원 나가기" }).click();
+
+  // 9단원 실전: 이용료 퀴즈 장면이 계절·달·유성우·공문을 판 그림에 보인다
+  await page.getByRole("button", { name: /입문 컴퓨터와 짧은 판/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page.getByText("이용료 셈 모두")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  const board = page.locator("[data-galaxy-board]");
+  const rentQuizzes: [string, (b: typeof board) => Promise<void>][] = [
+    ["✦50", (b) => expect(b.getByText("겨울 하늘")).toBeVisible()],
+    ["✦30", (b) => expect(b.getByText("가을 하늘")).toBeVisible()],
+    ["✦70", (b) => expect(b.locator("[data-moon]")).toBeVisible()],
+    ["✦10", (b) => expect(b.locator("[data-moon]")).toBeVisible()],
+    ["✦60", (b) => expect(b.locator("[data-moon]")).toBeVisible()],
+    ["✦60", (b) => expect(b.getByText("유성우의 밤")).toBeVisible()],
+    ["✦150", () => expect(page.locator("[data-scene-card]")).toBeVisible()],
+  ];
+  for (const [i, [answer, sceneShows]] of rentQuizzes.entries()) {
+    await sceneShows(board);
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    expect(await noOverflow(page)).toBe(false);
+    if (SAVE_SCREENSHOTS)
+      await page.screenshot({
+        path: info.outputPath(`galaxy-learn-rent-${i + 3}.png`),
+        fullPage: true,
+      });
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
   await page.getByRole("button", { name: "단원 나가기" }).click();
 
   // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다
