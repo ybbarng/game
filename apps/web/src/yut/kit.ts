@@ -287,6 +287,12 @@ export const yutKit: YutKit = {
     explain: explainYut,
   },
   botFor: (level) => yutBotFor(level),
+  /**
+   * 컴퓨터 계획 판 번호(docs/07 「컴퓨터 계획 판 번호」). 같은 화면·같은 난수에서 고르는 수가 바뀌면 올리고
+   * `bot-plan-fixture.ts` `PRINTS`에 새 지문을 더한다.
+   * 1: 처음 · 2: 남은 평균 던지기를 지나온 길까지 셈(중수 점수·평가가 바뀜, PR #604)
+   */
+  botPlan: 2,
   // 몸짓 열기 창(규칙 판 2, docs/37 13절): 모든 고리가 공개된 뒤 던진 사람이 정해진 시간 안에 열지 않으면
   // 방장 시계가 그 던지기를 무효로 한다. 참가자 기기는 판 끝에 창이 열린 뒤 그만큼 지났는지 자기 시계로 본다.
   timers: (state) =>
