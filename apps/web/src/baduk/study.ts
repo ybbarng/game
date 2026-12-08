@@ -176,6 +176,23 @@ export const targetOf = (puzzle: BadukPuzzle) => at(puzzle.target);
 /** 첫 정답 자리 */
 export const solutionOf = (puzzle: BadukPuzzle) => at(puzzle.solution);
 
+/**
+ * 사활을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금.
+ * 이름 있는 모양은 더 깊게 읽는다. 다섯·여섯 집을 잡으려면 백이 안에 든 흑 돌을 따낸 뒤 다시 급소에 두고 채워야 해서
+ * 따내기까지 수가 길다(뭉친 다섯 집·오궁도화는 22수, 매화육궁은 32수가 있어야 따낸다). life.test.ts·life-ko.test.ts가 함께 쓴다
+ */
+export const SHAPE_DEPTH: Readonly<Record<number, number>> = {
+  3: 8,
+  4: 16,
+  5: 28,
+  6: 34,
+};
+export const lifeDepth = (
+  puzzle: Extract<BadukPuzzle, { kind: "life" }>,
+): number =>
+  (puzzle.shape && SHAPE_DEPTH[puzzle.area.length]) ||
+  Math.min(16, 2 * puzzle.area.length + 2);
+
 /** 사활 문제의 읽는 범위 */
 export function lifeProblem(
   puzzle: Extract<BadukPuzzle, { kind: "life" }>,
@@ -183,9 +200,26 @@ export function lifeProblem(
   return { target: targetOf(puzzle), area: puzzle.area.map(at) };
 }
 
+type Race = Extract<BadukPuzzle, { kind: "race" }>;
+
+/** 수상전의 읽는 범위: 백 무리(잡을 쪽)와 흑 무리(잡힐 수 있는 쪽) */
+export function raceProblems(puzzle: Race): {
+  white: LifeProblem;
+  black: LifeProblem;
+} {
+  const area = puzzle.area.map(at);
+  return {
+    white: { target: targetOf(puzzle), area },
+    black: { target: at(puzzle.mine), area },
+  };
+}
+
+/** 수상전을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금(사활과 같다) */
+export const raceDepth = (puzzle: Race) => 2 * puzzle.area.length + 2;
+
 /**
  * 내 수를 판정한다.
- * - 사활: 첫 수가 정답이면 푼 것이다
+ * - 사활·수상전: 첫 수가 정답이면 푼 것이다
  * - 잡기: 노리는 돌을 따내면 푼 것이다. 첫 수는 정답 자리만, 그다음은 남은 수 안에 따내는 수면 맞다.
  *   긴 축·축머리는 그다음 수도 축(단수만 쳐서 잡는 길)으로 남은 수 안에 따내야 맞다
  * - 팻감 쓰기: 첫 수는 팻감, 백이 받은 뒤 둘째 수로 되따내면 푼 것이다
@@ -197,13 +231,16 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
-  if (puzzle.kind === "life")
+  if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
   if (puzzle.kind === "endgame") {
     if (step === 0) {
       if (move !== solutionOf(puzzle)) return "wrong";
-      // 큰 곳부터는 한 수로 끝나고, 선수·역끝내기·양선수는 백이 둔 뒤 남은 곳까지 둔다
-      return puzzle.mode === "bigger" ? "solved" : "next";
+      // 큰 곳부터·네 곳은 한 수로 끝나고, 선수·역끝내기·양선수는 백이 둔 뒤 남은 곳까지 둔다.
+      // 네 곳은 백이 받은 뒤 엔진의 가장 좋은 수가 단원에서 가르친 차례(역끝내기 먼저 등)와 다른 판이 있어 첫 수만 본다
+      return puzzle.mode === "bigger" || puzzle.mode === "four"
+        ? "solved"
+        : "next";
     }
     const best = solveEndgame(state.board, endgameArea(puzzle, state), 1).best;
     return best.includes(move) ? "solved" : "wrong";

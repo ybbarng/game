@@ -51,6 +51,7 @@ export function createGostopScenario(o: GostopScenarioOptions): GostopState {
     goCount: o.goCount ? [...o.goCount] : zeros(),
     lastGoScore: zeros(),
     lastGoSeat: null,
+    goOrder: zeros(),
     shakes: zeros(),
     revealed: Array.from({ length: n }, () => []),
     flipOwed: zeros(),

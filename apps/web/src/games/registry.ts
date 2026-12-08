@@ -101,7 +101,7 @@ export const GAMES: readonly GameEntry[] = [
     name: "나이롱뽕",
     englishName: "Nairong-ppong",
     tagline:
-      "남이 버린 카드와 같은 달 두 장이 있으면 뽕! 손에 남은 카드 숫자 합을 가장 작게 줄이는 화투예요.",
+      "남이 버린 카드와 같은 달 두 장이 있으면 뽕! 손에 남은 카드의 벌점을 가장 작게 줄이는 화투예요.",
     players: "2~5명",
     path: "/nyrongppong",
   },

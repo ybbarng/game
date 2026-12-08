@@ -15,8 +15,9 @@ use crate::keys::{keys_for_move, notation_to_move, Keymap};
 use crate::notation::{invert_moves, parse_moves, CubeMove};
 use crate::practice_data::PRACTICE_STAGES;
 use crate::rng::Rng;
-use crate::state::{apply_move, apply_moves, solved_cube, State};
+use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
 use crate::tier::js_round;
+use crate::topology::cube_topology;
 
 /// 사이트 공식 연습·상황 놓기의 큐브 크기(3×3 단계). 단계마다 크기는 [`PracticeStage::n`]
 pub const PRACTICE_N: usize = 3;
@@ -63,6 +64,9 @@ pub struct PracticeStage {
     pub mask: &'static str,
     /// 익숙해진 상황은 윗면을 돌려 둔 채 낸다
     pub auf: bool,
+    /// 상황 반복 연습에서 상황은 그대로 두고 위치만 바꾸는 층(쥔 방향 「U」·「D」, 없으면 ""). 고르기 창 「시작 위치를
+    /// 무작위로」를 켜면 이 층을 무작위로 돌린다(사이트 `freeFace`가 계산, docs/47 16-84)
+    pub free_face: &'static str,
     pub cases: &'static [DrillCase],
 }
 
@@ -466,14 +470,72 @@ fn parse_n(n: usize, alg: &str) -> Vec<CubeMove> {
     parse_moves(n, alg).expect("연습 공식")
 }
 
-/// 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기
+/// 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로(사이트 `turn-back.ts` `ORIENTATIONS`)
+fn orientations() -> Vec<String> {
+    ["", "x", "x2", "x'", "z", "z'"]
+        .iter()
+        .flat_map(|a| {
+            ["", "y", "y2", "y'"]
+                .iter()
+                .map(move |b| format!("{a} {b}").trim().to_string())
+        })
+        .collect()
+}
+
+/// 가운데 칸(센터 블럭 자리, 큰 큐브는 안쪽 센터 모두)이 맞춘 큐브와 같은 색인가
+fn centers_kept(n: usize, s: &State) -> bool {
+    let have = face_colors(n, s);
+    let want = face_colors(n, &solved_cube(n));
+    cube_topology(n)
+        .pieces
+        .iter()
+        .filter(|p| p.stickers.len() == 1)
+        .all(|p| have[p.stickers[0]] == want[p.stickers[0]])
+}
+
+/// 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84·16-85, 사이트 `setupTurnBack`). 시작 모양 =
+/// 쥐기 → (채우기) → 이 돌리기 → 상황 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다.
+/// 드러난 큐브 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 상황(루·코너
+/// 먼저)은 블럭 기준으로 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를
+/// 떠난다). 상황 만들기 수 전체가 가운데 칸을 옮기지 않으면 상쇄하지 않는다: 넓게 돌리기와 큐브 돌리기가 서로 갚는
+/// 공식(1LLL 「… r' U L U' x …」, 4×4 OLL 패리티 「Rw U2 x Rw …」)은 드러난 x만 거꾸로 하면 오히려 가운데 칸이 돌아간다
+pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
+    let rots: Vec<CubeMove> = setup.iter().copied().filter(|m| m.is_rotation(n)).collect();
+    if rots.is_empty() {
+        return String::new();
+    }
+    let solved = solved_cube(n);
+    if n >= 3 && centers_kept(n, &apply_moves(n, &solved, setup)) {
+        return String::new();
+    }
+    orientations()
+        .into_iter()
+        .find(|g| {
+            let mut moves = parse_n(n, g);
+            moves.extend(&rots);
+            apply_moves(n, &solved, &moves) == solved
+        })
+        .expect("큐브 돌리기를 상쇄할 방향")
+}
+
+/// 상황 자료의 상황 만들기 수 + 상쇄(사이트 `caseSetupMoves`). 자료의 setup이 있으면 그것, 없으면 대표 공식(첫 공식)의
+/// 거꾸로다(대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다, docs/47 16-84). 공식 연습 `case_start`와 상황 반복 연습
+/// `drill_start_with`가 함께 쓴다
+pub fn case_setup_moves(n: usize, c: &DrillCase) -> Vec<CubeMove> {
+    let setup = match c.setup {
+        Some(s) => parse_n(n, s),
+        None => invert_moves(&parse_n(n, c.algs[0])),
+    };
+    let mut moves = parse_n(n, &setup_turn_back(n, &setup));
+    moves.extend(setup);
+    moves
+}
+
+/// 쥐기 + 상황 만들기([`case_setup_moves`]) + 윗면 돌리기
 pub fn case_start(stage: &PracticeStage, c: &DrillCase, turn: &str) -> State {
     let n = stage.n;
     let mut moves = parse_n(n, stage.hold);
-    match c.setup {
-        Some(s) => moves.extend(parse_n(n, s)),
-        None => moves.extend(invert_moves(&parse_n(n, c.algs[0]))),
-    }
+    moves.extend(case_setup_moves(n, c));
     moves.extend(parse_n(n, turn));
     apply_moves(n, &solved_cube(n), &moves)
 }
@@ -499,8 +561,10 @@ pub fn align_prefix(n: usize, c: &DrillCase, start: &State, alg: &str) -> Option
     })
 }
 
+/// 맞춤과 공식을 잇는다(사이트 `joinAlg`). 이음매의 같은 면 수는 합친다(맞춤 U′ + 공식 첫 수 U → 없앰,
+/// [`crate::drill::join_aligned`])
 fn join_alg(pre: &str, alg: &str) -> String {
-    format!("{pre} {alg}").trim().to_string()
+    crate::drill::join_aligned(pre, alg).join(" ")
 }
 
 pub fn problem_for(

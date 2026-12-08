@@ -16,11 +16,13 @@ import { miniMirrorShown } from "./mirror";
 import {
   addMiniRecord,
   keyOriginOf,
+  loadDrillRandom,
   loadMiniBestFive,
   loadMiniPrefs,
   loadMiniRecords,
   MINI_KEY,
   miniTier,
+  saveDrillRandom,
   saveMiniPrefs,
   summarize,
 } from "./store";
@@ -450,6 +452,19 @@ describe("미니 모드 저장", () => {
     expect(JSON.parse(st.getItem(MINI_KEY) ?? "{}").kind).toBe("picture");
     st.setItem(MINI_KEY, JSON.stringify({ n: 3, mirror: true, kind: "photo" }));
     expect(loadMiniPrefs(st)).toEqual({ n: 3, mirror: true });
+  });
+
+  it("공식 연습 「시작 위치를 무작위로」는 없으면 꺼짐이고, 크기를 저장해도 남는다(Cubie 고르기 창과 같은 칸 drillRandom)", () => {
+    const st = memoryStorage();
+    expect(loadDrillRandom(st)).toBe(false);
+    saveDrillRandom(true, st);
+    saveMiniPrefs({ n: 4, mirror: true }, st);
+    expect([
+      loadDrillRandom(st),
+      JSON.parse(st.getItem(MINI_KEY) ?? "{}").drillRandom,
+    ]).toEqual([true, true]);
+    st.setItem(MINI_KEY, JSON.stringify({ n: 3, drillRandom: "yes" }));
+    expect(loadDrillRandom(st)).toBe(false);
   });
 
   it("그림 큐브 판은 「3-picture」 목록에 쌓이고 최고 5판(티어)에 들지 않는다", () => {

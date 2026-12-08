@@ -20,6 +20,7 @@ import { algTokens } from "../learn/notation";
 import type { CaseStats, TrainBook } from "../learn/progress";
 import { menuStagesFor, methodTitle } from "../mini/practice";
 import { drawRound } from "../practice/deck";
+import { freeFace } from "../practice/drill";
 import { keyCost } from "../practice/key-cost";
 import { choicesOf, pickAlg } from "../practice/pick-alg";
 import { PLACE_STAGES, placeCase } from "../practice/place";
@@ -84,6 +85,7 @@ export function buildRustPracticeData(): string {
       `        hold: ${lit(s.hold)},`,
       `        mask: ${lit(s.mask)},`,
       `        auf: ${s.auf},`,
+      `        free_face: ${lit(freeFace(s))},`,
       "        cases: &[",
       ...s.cases.map((c) => rustCase(s, c)),
       "        ],",

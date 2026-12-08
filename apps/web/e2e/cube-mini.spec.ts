@@ -1825,6 +1825,41 @@ test(
     await expect(main).toHaveAttribute("data-mini-practice-pick", caseId);
     await page.keyboard.press("Enter");
     await expect(main).toHaveAttribute("data-mini-practice-case", caseId);
+    await expect(main).toHaveAttribute("data-mini-practice-phase", "play");
+
+    // 고르기 창 아래 띠 「시작 위치를 무작위로」(docs/47 16-84): 처음엔 꺼짐, 누르면 켜지고 기억한다(Cubie와 같은 칸)
+    await page.keyboard.press("F3");
+    const random = picker.locator("[data-mini-picker-random]");
+    await expect(random).toHaveAttribute("role", "switch");
+    await expect(random).toHaveAttribute("aria-checked", "false");
+    await random.click();
+    await expect(random).toHaveAttribute("aria-checked", "true");
+    // 마우스로 누르면 초점은 고른 상황 카드로 돌아간다(Esc·화살표·Enter가 고르기 창에 닿게)
+    await expect(
+      picker.locator('[data-mini-picker-card][aria-current="true"]'),
+    ).toBeFocused();
+    expect(
+      await page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("cube.mini.v1") ?? "{}").drillRandom,
+      ),
+    ).toBe(true);
+    await shot(page, "mini-picker-random", info.project.name);
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await page.keyboard.press("F3");
+    await expect(random).toHaveAttribute("aria-checked", "true");
+    // 키보드: Tab으로 스위치에 가서 Space로 누르면 초점이 스위치에 남아 다시 누를 수 있다(마우스로 누를 때만 카드로)
+    await page.keyboard.press("Tab");
+    await expect(random).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(random).toHaveAttribute("aria-checked", "false");
+    await expect(random).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(random).toHaveAttribute("aria-checked", "true");
+    await expect(random).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
 
     // 메뉴 「연습 끝내기」: 맞추던 판으로, 기록은 없다
     await menu.click();

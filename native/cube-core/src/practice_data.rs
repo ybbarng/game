@@ -16,6 +16,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "cross",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "beginner-cross-down",
@@ -128,6 +129,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "first-layer",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "beginner-first-corners-bottom-front",
@@ -200,6 +202,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "beginner-second-front",
@@ -242,6 +245,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-cross",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "beginner-yc-line",
@@ -284,6 +288,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-edges",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "beginner-edges-next",
@@ -316,6 +321,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "beginner-corners-once",
@@ -358,6 +364,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "beginner-twist-two",
@@ -410,6 +417,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "cross",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "tf-cross-down",
@@ -462,6 +470,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "first-layer",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "tf-corners-right",
@@ -514,6 +523,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "tf-second-right",
@@ -556,6 +566,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-cross",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "tf-eo-base",
@@ -598,6 +609,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-edges",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "tf-ep-adjacent",
@@ -630,6 +642,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "oll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "tf-twist-base",
@@ -712,6 +725,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "tf-place-a",
@@ -754,6 +768,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "first-layer",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oa-corners-up-right",
@@ -826,6 +841,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oa-second-front",
@@ -868,6 +884,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-cross",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oa-eo-line",
@@ -910,6 +927,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "ll-edges",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oa-ep-one-back",
@@ -952,6 +970,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "ll-twist",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "oa-twist-right",
@@ -994,6 +1013,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oa-place-align",
@@ -1046,6 +1066,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "f2l-1",
@@ -1468,6 +1489,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "oll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "2look-oll-line",
@@ -1580,6 +1602,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "pll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "2look-pll-headlights",
@@ -1652,6 +1675,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "oll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "oll-1",
@@ -2234,6 +2258,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "pll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "pll-ua",
@@ -2456,6 +2481,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-fb-pair-left",
@@ -2498,6 +2524,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-sb-demo",
@@ -2530,6 +2557,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-cmll-none-up",
@@ -2572,6 +2600,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "eo-edges",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-lse-eo-bad-four",
@@ -2614,6 +2643,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-lse-ulur-demo",
@@ -2646,6 +2676,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "roux-lse-ep-demo",
@@ -2678,6 +2709,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "eo-edges",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "zz-eo-front-three",
@@ -2710,6 +2742,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "zz-pair-fb-side",
@@ -2842,6 +2875,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "coll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "coll-o-adj",
@@ -3274,6 +3308,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "petrus-222",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "pt-222-pair-fb-near-fb",
@@ -3556,6 +3591,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "petrus-223",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "pt-223-pair-fb-near-fb",
@@ -3828,6 +3864,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "eo-edges",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "pt-eo-two-ub",
@@ -3870,6 +3907,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "petrus-f2l",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "pt-f2l-base-top",
@@ -4042,6 +4080,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "corners-centers",
         auf: false,
+        free_face: "",
         cases: &[
         DrillCase {
             id: "cf-corners-bottom-front",
@@ -4164,6 +4203,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "",
         cases: &[
         DrillCase {
             id: "cf-edges-front",
@@ -4326,6 +4366,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "f2l-oll",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "222-top-one-front",
@@ -4388,6 +4429,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "pll",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "222-swap-one",
@@ -4420,6 +4462,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "222-from333-place-once",
@@ -4472,6 +4515,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "222-from333-twist-two",
@@ -4494,6 +4538,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "oll",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "ortega-oll-sune",
@@ -4576,6 +4621,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: true,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "ortega-pbl-adj-top",
@@ -4638,6 +4684,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "4-edge-pair-down",
@@ -4670,6 +4717,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "parity-4x4-oll",
@@ -4702,6 +4750,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "yau-cross3-down-front",
@@ -4774,6 +4823,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "yau-side-top-front",
@@ -4826,6 +4876,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "z2",
         mask: "all",
         auf: false,
+        free_face: "U",
         cases: &[
         DrillCase {
             id: "yau-last-up-left",
@@ -4928,6 +4979,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "5-edge-pair-down",
@@ -4960,6 +5012,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "edges-5x5-flip",
@@ -4992,6 +5045,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "6-pair-outer",
@@ -5024,6 +5078,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "6-rabbit-outer",
@@ -5046,6 +5101,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "7-pair-outer",
@@ -5078,6 +5134,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         hold: "",
         mask: "all",
         auf: false,
+        free_face: "D",
         cases: &[
         DrillCase {
             id: "7-rabbit-outer",

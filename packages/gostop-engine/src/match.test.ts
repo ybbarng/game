@@ -380,6 +380,131 @@ describe("고·스톱과 정산", () => {
     expect(result.deltas).toEqual([18, 0, -18]);
   });
 
+  describe("3명 고박 독박: 진 사람 가운데 나중에 고를 부른 사람이 혼자 낸다", () => {
+    /** `order` 차례대로 고를 부른 상태(자리 0이 광 셋을 먹었다) */
+    function afterGos(order: number[], rounds = 1) {
+      let s = createGostopScenario({
+        rules: { ...GOSTOP3_RULES, rounds },
+        hands: [["05p"], ["06p"], ["07p"]],
+        floor: [],
+        deck: [],
+        captured: [["01g", "03g", "08g"], ["01r"], []],
+      });
+      for (const seat of order) {
+        s = act({ ...s, turn: seat, stage: "goStop" }, seat, {
+          type: "go",
+        }).state;
+      }
+      return s;
+    }
+    const settleAfterGos = (order: number[]) =>
+      settlementFor(afterGos(order), 0);
+
+    it("진 두 사람이 고를 부르고 이긴 사람이 마지막 고를 불렀으면, 진 사람 가운데 나중에 부른 쪽이 낸다", () => {
+      expect(settleAfterGos([1, 2, 0]).payer).toBe(2);
+      // 이긴 사람이 처음과 마지막에 불러도 진 두 사람 사이의 차례로 가린다
+      expect(settleAfterGos([0, 1, 2, 0]).payer).toBe(2);
+    });
+
+    it("마지막 고를 진 사람이 불렀으면 그 사람이 낸다", () => {
+      expect(settleAfterGos([1, 2]).payer).toBe(2);
+      expect(settleAfterGos([2, 1]).payer).toBe(1);
+      expect(settleAfterGos([0, 2, 1]).payer).toBe(1);
+    });
+
+    it("같은 사람이 여러 번 불렀으면 그 사람의 마지막 고로 견준다", () => {
+      // 2가 먼저 불렀어도 1 뒤에 다시 불렀으니 2가 나중이다
+      expect(settleAfterGos([2, 1, 2, 0]).payer).toBe(2);
+    });
+
+    it("판이 넘어가면 고 순서는 모두 0으로 돌아간다", () => {
+      const went = afterGos([1, 2, 0], 2);
+      expect(went.goOrder).toEqual([3, 1, 2]);
+      let s = act({ ...went, turn: 0, stage: "goStop" }, 0, {
+        type: "stop",
+      }).state;
+      expect(s.phase).toBe("roundEnd");
+      for (const seat of [0, 1, 2])
+        s = act(s, seat, { type: "continue" }).state;
+      expect(s.roundNumber).toBe(2);
+      expect(s.goOrder).toEqual([0, 0, 0]);
+    });
+
+    it("진 사람 하나만 고를 불렀으면 그 사람이 낸다", () => {
+      expect(settleAfterGos([2, 0]).payer).toBe(2);
+      expect(settleAfterGos([0, 1]).payer).toBe(1);
+    });
+
+    it("나중에 부른 진 사람이 두 사람 몫을 모두 낸다", () => {
+      // 광 3점 + 이긴 사람 1고 덤 1 = 4점. 자리 1·2 모두 광박·고박 ×4 = 16씩
+      expect(settleAfterGos([1, 2, 0]).deltas).toEqual([32, 0, -32]);
+    });
+
+    it("고 순서 칸이 없는 옛 상태는 예전처럼: 마지막 고가 진 사람이면 그 사람, 아니면 자리 번호가 앞선 사람", () => {
+      const { goOrder: _dropped, ...old } = createGostopScenario({
+        rules: { ...GOSTOP3_RULES, rounds: 1 },
+        hands: [["05p"], ["06p"], ["07p"]],
+        floor: [],
+        deck: [],
+        captured: [["01g", "03g", "08g"], ["01r"], []],
+        goCount: [1, 1, 1],
+      });
+      expect(settlementFor({ ...old, lastGoSeat: 2 }, 0).payer).toBe(2);
+      expect(settlementFor({ ...old, lastGoSeat: 0 }, 0).payer).toBe(1);
+      // 옛 상태에서 고를 불러도 깨지지 않고, 그 뒤 부른 사람이 나중으로 잡힌다
+      const went = act({ ...old, turn: 2, stage: "goStop" }, 2, {
+        type: "go",
+      }).state;
+      expect(went.goOrder).toEqual([0, 0, 1]);
+      expect(settlementFor(went, 0).payer).toBe(2);
+    });
+
+    it("고 순서는 화면에 싣지 않는다(화면 모양이 바뀌면 배포 사이 옛·새 탭의 판 끝 검증이 어긋난다)", () => {
+      const went = afterGos([1, 2]);
+      expect(went.goOrder).toEqual([0, 1, 2]);
+      for (const seat of [0, 1, 2])
+        expect(Object.keys(viewOf(went, seat))).not.toContain("goOrder");
+    });
+  });
+
+  it("화면 정보의 칸 목록은 고 순서를 들이기 전과 같다", () => {
+    const { state } = createMatch(GOSTOP3_RULES, 7);
+    expect(Object.keys(viewOf(state, 0)).sort()).toEqual(
+      [
+        "continued",
+        "dealer",
+        "decision",
+        "deckCount",
+        "flipOwed",
+        "floor",
+        "goCount",
+        "hand",
+        "handCounts",
+        "history",
+        "lastGoScore",
+        "lastGoSeat",
+        "lastTurn",
+        "liveScores",
+        "mySeat",
+        "nagari",
+        "pending",
+        "phase",
+        "ppeok",
+        "redeals",
+        "result",
+        "revealed",
+        "roundNumber",
+        "rules",
+        "scores",
+        "shakes",
+        "stacks",
+        "stage",
+        "turn",
+        "captured",
+      ].sort(),
+    );
+  });
+
   it("아무도 못 나면 나가리, 다음 판은 두 배", () => {
     const s = createGostopScenario({
       rules: { ...MATGO_RULES, rounds: 2 },

@@ -14,7 +14,7 @@ const SOURCE = "직접 만듦: 귀 → 변 → 가운데 원리(docs/23 바둑 �
 export const BADUK_FUSEKI: readonly StudyLine[] = [
   {
     id: "line-fuseki-nirensei",
-    name: "이연성(흑)",
+    name: "이연성 · 흑",
     summary: "같은 쪽 두 귀의 화점에 둬요. 두 돌이 그 사이 변을 함께 바라봐요.",
     learner: 0,
     start: EMPTY,
@@ -33,7 +33,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-sanrensei",
-    name: "삼연성(흑)",
+    name: "삼연성 · 흑",
     summary: "이연성에 더해 그 사이 변의 화점까지 세 곳에 둬요.",
     learner: 0,
     start: EMPTY,
@@ -54,7 +54,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-diagonal",
-    name: "마주 보는 화점(흑)",
+    name: "마주 보는 화점 · 흑",
     summary: "백이 한 귀를 차지하면, 흑은 그 대각선 쪽 귀에 둬요.",
     learner: 0,
     start: EMPTY,
@@ -74,7 +74,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-komoku-shimari",
-    name: "소목 굳힘(흑)",
+    name: "소목 굳힘 · 흑",
     summary: "소목에 두고, 빈 귀를 나눠 가진 뒤 귀를 한 수 더 굳혀요.",
     learner: 0,
     start: EMPTY,
@@ -95,7 +95,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-empty-corners",
-    name: "빈 귀 먼저(백)",
+    name: "빈 귀 먼저 · 백",
     summary: "백으로 둬요. 흑이 귀를 둘 차지해도 백은 남은 빈 귀부터 차지해요.",
     learner: 1,
     start: EMPTY,
@@ -115,6 +115,25 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
       {
         move: "D10",
         note: "백도 변으로 가요. 백 두 귀 사이 왼쪽 변의 화점에 둬 흑과 같은 크기로 맞서요.",
+      },
+    ],
+  },
+  {
+    id: "line-fuseki-approach",
+    name: "상대 귀에 다가가기 · 흑",
+    summary:
+      "흑과 백이 네 귀를 나눠 가진 뒤에는 굳힘·벌림 말고도, 상대 귀에 다가가 상대가 귀를 혼자 차지하지 못하게 할 수 있어요.",
+    learner: 0,
+    start: EMPTY,
+    source: SOURCE,
+    moves: [
+      { move: "Q16", note: "오른쪽 위 귀의 화점부터 둬요." },
+      { move: "D4", note: "백은 왼쪽 아래 귀를 차지해요." },
+      { move: "Q4", note: "오른쪽 아래 귀의 화점에 둬요." },
+      { move: "D16", note: "백이 마지막 빈 귀를 차지해요." },
+      {
+        move: "F17",
+        note: "백 D16 귀에 다가가요. D16에서 가로로 두 칸, 세로로 한 칸 떨어진 셋째 줄이에요. 상대 귀에 이렇게 다가가는 수를 걸침이라고 해요. 백이 굳히기 전에 먼저 다가가 위쪽 변을 백 혼자 넓히지 못하게 해요.",
       },
     ],
   },

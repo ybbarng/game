@@ -1,301 +1,71 @@
 /*
- * 체스 대표 오프닝 수순(docs/23 2절 "수순 따라 두기", docs/26 6절).
- * 수순은 기보(SAN)로 쓰고 영어 위키백과 각 오프닝 문서에서 확인했다(2026-11-03, `source`).
- * 설명 글은 직접 썼다. openings.test.ts가 모든 수순(갈래 포함)을 엔진으로 처음부터 다시 둔다.
+ * 체스 오프닝 수순(docs/23 2절 "수순 따라 두기", docs/26 6절).
+ * 입문 → 초급 → 중급 → 고급 네 등급으로 나눠 수 배우기 「오프닝」 단원에 차례로 보인다. 등급을 고른 기준과 근거는 docs/26 6절 「오프닝 등급」.
+ * 수순은 기보(SAN)로 쓰고 영어 위키백과 각 오프닝 문서에서 확인했다(`source`). 설명 글은 직접 썼다.
+ * openings.test.ts가 모든 수순(갈래 포함)을 엔진으로 처음부터 다시 둔다.
  */
 
-import type { LineNode, StudyLine } from "@/study/line";
+import type { StudyLine } from "@/study/line";
+import { BASIC_OPENINGS } from "./openings-basic";
+import { HIGH_OPENINGS } from "./openings-high";
+import { INTRO_OPENINGS } from "./openings-intro";
+import { MID_OPENINGS } from "./openings-mid";
 
-/** "e4", ["e5", "설명"] 꼴을 마디로 */
-type Raw = string | readonly [string, string];
-const nodes = (moves: readonly Raw[]): LineNode[] =>
-  moves.map((m) =>
-    typeof m === "string" ? { move: m } : { move: m[0], note: m[1] },
-  );
-
-/** 본줄기 `main`의 `at`번째 마디(0부터)에 갈래를 붙인다 */
-function withBranches(
-  main: LineNode[],
-  at: number,
-  ...branches: (readonly Raw[])[]
-): LineNode[] {
-  const node = main[at];
-  if (!node) throw new Error(`갈래 자리 없음: ${at}`);
-  main[at] = { ...node, branches: branches.map(nodes) };
-  return main;
+/** 등급 하나(목록에 보일 묶음 하나) */
+export interface ChessOpeningSet {
+  id: string;
+  title: string;
+  summary: string;
+  lines: readonly StudyLine[];
 }
 
-const wiki = (page: string) => `https://en.wikipedia.org/wiki/${page}`;
-
-export const CHESS_OPENINGS: readonly StudyLine[] = [
+/** 등급 차례대로 둔 오프닝 묶음 넷 */
+export const CHESS_OPENING_SETS: readonly ChessOpeningSet[] = [
   {
-    id: "line-italian",
-    name: "이탈리안 게임",
-    summary: "비숍을 c4로 꺼내 흑의 약한 f7을 노려요.",
-    learner: 0,
-    source: wiki("Italian_Game"),
-    moves: withBranches(
-      nodes([
-        ["e4", "가운데 폰을 두 칸 밀어요. 퀸과 비숍이 나올 길이 열려요."],
-        ["e5", "흑도 가운데에서 맞서요."],
-        ["Nf3", "나이트를 꺼내며 e5 폰을 노려요."],
-        ["Nc6", "흑은 나이트로 e5를 지켜요."],
-        [
-          "Bc4",
-          "비숍을 c4로 꺼내요. 킹 혼자 지키는 f7을 노려요. 이 수까지가 이탈리안 게임이에요.",
-        ],
-        ["Bc5", "흑도 비숍을 c5로 꺼내 f2를 노려요(지우오코 피아노)."],
-        ["c3", "d4를 받칠 폰이에요. 다음에 가운데를 폰 둘로 차지하려 해요."],
-        ["Nf6", "흑은 나이트를 꺼내 e4를 노려요."],
-        ["d4", "가운데로 밀고 나가요."],
-        ["exd4", "흑은 잡아서 가운데를 풀어내요."],
-        ["cxd4", "c 폰으로 되잡아 가운데 폰 둘이 섰어요."],
-        ["Bb4+", "흑 비숍이 체크하며 비켜요."],
-        ["Nc3", "나이트로 막으며 기물을 하나 더 꺼내요."],
-      ]),
-      5,
-      [
-        ["Nf6", "흑이 나이트를 먼저 꺼내면 투 나이츠 디펜스예요."],
-        ["d3", "e4를 조용히 지켜요. 서두르지 않고 기물을 꺼내요."],
-        ["Bc5", "흑도 비숍을 꺼내요."],
-        [
-          "c3",
-          "나중에 d4를 밀 준비예요. 느리지만 단단한 지우오코 피아니시모예요.",
-        ],
-      ],
-    ),
-  },
-  {
-    id: "line-ruy-lopez",
-    name: "루이 로페스",
+    id: "openings-intro",
+    title: "입문 오프닝",
     summary:
-      "비숍으로 e5를 지키는 나이트를 압박해요. 오래도록 가장 많이 둔 오프닝이에요.",
-    learner: 0,
-    source: wiki("Ruy_Lopez"),
-    moves: nodes([
-      "e4",
-      "e5",
-      ["Nf3", "나이트를 꺼내며 e5 폰을 노려요."],
-      "Nc6",
-      ["Bb5", "e5를 지키는 c6 나이트를 비숍으로 압박해요."],
-      ["a6", "흑은 비숍에게 어떻게 할지 물어요(모피 디펜스)."],
-      ["Ba4", "비숍은 물러나되 압박은 그대로 둬요."],
-      ["Nf6", "흑이 나이트를 꺼내 e4를 노려요."],
-      ["O-O", "e4를 지키기보다 캐슬링으로 킹을 숨기고 룩을 가운데로 보내요."],
-      ["Be7", "흑도 캐슬링을 준비해요(닫힌 루이 로페스)."],
-      ["Re1", "룩이 e4를 지켜요."],
-      ["b5", "흑이 비숍을 몰아내요."],
-      ["Bb3", "비숍은 b3에서도 f7을 노려요."],
-      ["d6", "흑은 e5를 단단히 받쳐요."],
-      ["c3", "d4를 밀 준비를 하고, 비숍이 숨을 c2 자리도 만들어요."],
-      ["O-O", "흑도 캐슬링해요."],
-      ["h3", "흑 비숍이 g4로 와 나이트를 묶지 못하게 미리 막아요."],
-    ]),
+      "기물을 빨리 꺼내고 가운데를 차지하는 원칙대로 두는 백 오프닝이에요. 상대 수는 저절로 두고, 수마다 까닭을 알려 줘요. 기보에는 잡기를 x, 체크를 +, 체크메이트를 #, 킹 쪽 캐슬링을 O-O, 퀸 쪽 캐슬링을 O-O-O로 적어요.",
+    lines: INTRO_OPENINGS,
   },
   {
-    id: "line-scotch",
-    name: "스카치 게임",
-    summary: "곧바로 d4를 밀어 가운데를 열어요.",
-    learner: 0,
-    source: wiki("Scotch_Game"),
-    moves: withBranches(
-      nodes([
-        "e4",
-        "e5",
-        ["Nf3", "나이트를 꺼내며 e5 폰을 노려요."],
-        "Nc6",
-        ["d4", "곧바로 가운데를 열어요."],
-        ["exd4", "흑은 잡아요."],
-        ["Nxd4", "나이트로 되잡아 가운데에 서요."],
-        ["Nf6", "흑은 나이트를 꺼내 e4를 노려요."],
-        ["Nxc6", "먼저 나이트를 바꿔요."],
-        ["bxc6", "흑은 b 폰으로 되잡아 가운데 쪽으로 모여요."],
-        ["e5", "폰으로 흑 나이트를 쫓아요."],
-        ["Qe7", "흑 퀸이 e5 폰을 노려요."],
-        ["Qe2", "퀸으로 맞서 e5를 지켜요."],
-        ["Nd5", "흑 나이트는 가운데로 비켜요."],
-        ["c4", "그 나이트를 다시 쫓아요."],
-      ]),
-      7,
-      [
-        ["Bc5", "흑이 비숍을 꺼내 d4 나이트를 노릴 수도 있어요(클래식 변화)."],
-        ["Be3", "비숍으로 나이트를 지켜요."],
-        ["Qf6", "흑 퀸도 d4를 노려요."],
-        ["c3", "폰으로 한 번 더 지켜요."],
-        ["Nge7", "흑은 나머지 나이트를 꺼내요."],
-      ],
-    ),
-  },
-  {
-    id: "line-queens-gambit",
-    name: "퀸스 갬빗 거절",
+    id: "openings-basic",
+    title: "초급 오프닝",
     summary:
-      "c4로 흑의 가운데 폰을 흔들어요. 흑은 받지 않고 e6으로 단단히 서요.",
-    learner: 0,
-    source: wiki("Queen%27s_Gambit_Declined"),
-    moves: nodes([
-      ["d4", "퀸 쪽 가운데 폰을 밀어요."],
-      ["d5", "흑도 맞서요."],
-      ["c4", "폰 하나를 내주는 척하며 d5를 흔들어요(퀸스 갬빗)."],
-      ["e6", "흑은 받지 않고 d5를 받쳐요(거절)."],
-      ["Nc3", "나이트로 d5를 한 번 더 노려요."],
-      ["Nf6", "흑도 나이트로 d5를 지켜요."],
-      ["Bg5", "f6 나이트를 묶어 d5 지킴을 약하게 해요."],
-      ["Be7", "흑은 비숍으로 묶임을 풀어요."],
-      ["e3", "f1 비숍이 나올 길을 열어요."],
-      ["O-O", "흑은 캐슬링해요."],
-      ["Nf3", "남은 나이트를 꺼내요."],
-      ["Nbd7", "흑도 기물을 꺼내요."],
-      ["Rc1", "룩을 c줄로 옮겨요. c 폰 뒤에서 힘을 보태요."],
-      ["c6", "흑은 d5를 한 번 더 받쳐요."],
-    ]),
+      "계획이 뚜렷한 단단한 오프닝이에요. 흑으로 e4·d4를 받는 법과, 같은 디펜스를 백으로 받는 법을 함께 익혀요.",
+    lines: BASIC_OPENINGS,
   },
   {
-    id: "line-london",
-    name: "런던 시스템",
-    summary: "d4·Bf4·e3·c3으로 늘 같은 모양을 세워요. 외울 것이 적어요.",
-    learner: 0,
-    source: wiki("London_System"),
-    moves: nodes([
-      "d4",
-      "Nf6",
-      [
-        "Bf4",
-        "e3을 두기 전에 비숍을 먼저 꺼내요. 런던 시스템을 알아보는 수예요.",
-      ],
-      "d5",
-      ["e3", "가운데를 받치고 f1 비숍 길을 열어요."],
-      "e6",
-      ["Nd2", "나이트는 d2로 꺼내요. c3에는 폰이 와요."],
-      ["c5", "흑은 c 폰으로 d4를 흔들어요."],
-      ["c3", "폰으로 d4를 받쳐 삼각형(c3·d4·e3)을 세워요."],
-      "Nc6",
-    ]),
-  },
-  {
-    id: "line-sicilian-najdorf",
-    name: "시실리안 디펜스: 나이도르프",
+    id: "openings-mid",
+    title: "중급 오프닝",
     summary:
-      "흑이 c5로 맞서요. 가운데를 바로 내주지 않고 판을 비대칭으로 만들어요.",
-    learner: 1,
-    source: wiki("Sicilian_Defence,_Najdorf_Variation"),
-    moves: nodes([
-      "e4",
-      ["c5", "e 폰 대신 c 폰으로 d4를 노려요(시실리안)."],
-      "Nf3",
-      ["d6", "e5 자리를 지키고 c8 비숍 길을 열어요."],
-      "d4",
-      ["cxd4", "c 폰을 가운데 폰과 바꿔요. 흑에게 가운데 폰이 하나 더 남아요."],
-      "Nxd4",
-      ["Nf6", "e4 폰을 노리며 나이트를 꺼내요."],
-      "Nc3",
-      [
-        "a6",
-        "b5 자리를 막아 백 나이트·비숍이 오지 못하게 해요. 이 수가 나이도르프예요.",
-      ],
-    ]),
+      "폰을 내주고 공격하는 갬빗과, 한 수만 틀려도 불리해지는 날카로운 오프닝이에요.",
+    lines: MID_OPENINGS,
   },
   {
-    id: "line-french",
-    name: "프렌치 디펜스",
-    summary: "e6으로 받친 뒤 d5로 맞서요. 단단하지만 c8 비숍이 답답해요.",
-    learner: 1,
-    source: wiki("French_Defence"),
-    moves: withBranches(
-      nodes([
-        "e4",
-        ["e6", "d5를 받칠 폰을 먼저 둬요."],
-        "d4",
-        ["d5", "가운데에서 맞서요."],
-        ["Nc3", "백이 나이트로 e4를 지켜요."],
-        ["Nf6", "e4를 한 번 더 노려요(클래식 변화)."],
-        ["Bg5", "백이 f6 나이트를 묶어요."],
-        ["Be7", "비숍으로 묶임을 풀어요."],
-        "e5",
-        ["Nfd7", "나이트는 d7로 물러나요."],
-        "Bxe7",
-        ["Qxe7", "퀸으로 되잡아요."],
-        "f4",
-        ["O-O", "캐슬링으로 킹을 숨겨요."],
-        "Nf3",
-        [
-          "c5",
-          "c 폰으로 백의 폰 사슬 밑동(d4)을 쳐요. 프렌치에서 가장 흔한 반격이에요.",
-        ],
-      ]),
-      4,
-      [
-        ["e5", "백이 바로 밀면 어드밴스 변화예요."],
-        ["c5", "곧바로 사슬 밑동(d4)을 쳐요."],
-        "c3",
-        ["Nc6", "d4를 한 번 더 노려요."],
-        "Nf3",
-        ["Qb6", "퀸도 d4와 b2를 노려요."],
-        "a3",
-      ],
-    ),
-  },
-  {
-    id: "line-caro-kann",
-    name: "카로칸 디펜스",
+    id: "openings-high",
+    title: "고급 오프닝",
     summary:
-      "c6으로 받친 뒤 d5로 맞서요. 프렌치와 달리 c8 비숍이 먼저 밖으로 나와요.",
-    learner: 1,
-    source: wiki("Caro%E2%80%93Kann_Defence"),
-    moves: nodes([
-      "e4",
-      ["c6", "d5를 받칠 폰이에요. c8 비숍 길은 막지 않아요."],
-      "d4",
-      ["d5", "가운데에서 맞서요."],
-      "Nc3",
-      ["dxe4", "가운데 폰을 바꿔요."],
-      "Nxe4",
-      ["Bf5", "비숍을 먼저 밖으로 꺼내며 나이트를 노려요(클래식 변화)."],
-      "Ng3",
-      ["Bg6", "비숍은 g6으로 비켜요."],
-      "h4",
-      ["h6", "h5에 밀려 비숍이 갇히지 않게 자리를 만들어요."],
-      "Nf3",
-      ["Nd7", "e5 자리를 지키며 나이트를 꺼내요."],
-      "h5",
-      ["Bh7", "비숍은 h7로 비켜요."],
-      "Bd3",
-      ["Bxd3", "비숍을 바꿔요."],
-      "Qxd3",
-    ]),
-  },
-  {
-    id: "line-kings-indian",
-    name: "킹스 인디언 디펜스",
-    summary: "가운데를 잠시 내주고 비숍을 g7에 세운 뒤 e5로 반격해요.",
-    learner: 1,
-    source: wiki("King%27s_Indian_Defence"),
-    moves: nodes([
-      "d4",
-      ["Nf6", "나이트로 e4를 막아요."],
-      "c4",
-      ["g6", "비숍을 g7에 세울 자리를 만들어요."],
-      "Nc3",
-      ["Bg7", "긴 대각선에 비숍을 세워요. 가운데를 멀리서 노려요."],
-      "e4",
-      ["d6", "백에게 가운데를 내주고 e5를 준비해요."],
-      "Nf3",
-      ["O-O", "먼저 킹을 숨겨요."],
-      "Be2",
-      ["e5", "이제 가운데로 반격해요(클래식 변화)."],
-      "O-O",
-      ["Nc6", "e5를 지키며 d4를 노려요."],
-      "d5",
-      ["Ne7", "나이트는 e7로 비켜요. 다음에 f5로 킹 쪽 반격을 노려요."],
-    ]),
+      "판이 처음부터 한쪽으로 크게 기울어, 수순과 함께 그 뒤 계획까지 알아야 둘 수 있는 오프닝이에요.",
+    lines: HIGH_OPENINGS,
   },
 ];
 
-/** 수순 묶음(목록에 보일 묶음 하나) */
-export const CHESS_OPENING_SET = {
-  id: "openings",
-  title: "오프닝 수순",
-  summary:
-    "대표 오프닝 9개를 처음부터 한 수씩 따라 둬요. 상대 수는 저절로 두고, 수마다 까닭을 알려 줘요.",
-  lines: CHESS_OPENINGS,
-} as const;
+/** 모든 오프닝 수순(등급 차례) */
+export const CHESS_OPENINGS: readonly StudyLine[] = CHESS_OPENING_SETS.flatMap(
+  (s) => s.lines,
+);
+
+/**
+ * 목록에 보일 수순 이름: 배우는 편을 붙인다(「런던 시스템 · 백」). 같은 디펜스를 백·흑 두 편으로 배우는 수순이 있어
+ * 이름만으로는 어느 편을 두는지 알 수 없다. 끝낸 수순은 화면 읽기 이름에 「(끝냄)」이 붙어 괄호를 겹치지 않게 「·」로 잇는다.
+ * 오프닝 수순은 모두 처음 판에서 시작하므로 learner 0이 백이다
+ */
+export function openingLabel(line: StudyLine): string {
+  return `${line.name} · ${line.learner === 0 ? "백" : "흑"}`;
+}
+
+/** 수순 id가 든 등급 묶음 */
+export function openingSetOf(lineId: string): ChessOpeningSet | undefined {
+  return CHESS_OPENING_SETS.find((s) => s.lines.some((l) => l.id === lineId));
+}

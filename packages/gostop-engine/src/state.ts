@@ -99,6 +99,13 @@ export interface GostopState {
   lastGoScore: number[];
   /** 가장 나중에 고를 부른 자리 */
   lastGoSeat: number | null;
+  /**
+   * 자리마다 마지막으로 고를 부른 차례(이번 판 안에서 고를 부른 순서, 1부터. 안 불렀으면 0).
+   * 3명 고박 독박에서 진 사람 가운데 누가 나중에 불렀는지 가린다.
+   * 화면(`GostopView`)에는 싣지 않는다(화면 모양을 바꾸지 않으려고). 그래서 화면으로 다시 만든 상태
+   * (컴퓨터 고수의 `determinize`)에는 없고, 그때는 예전 방식으로 독박을 정한다
+   */
+  goOrder?: number[];
   /** 흔들기·폭탄 횟수(한 번마다 두 배) */
   shakes: number[];
   /** 흔들 때 보여 준 카드(아직 손에 있는 것) */
@@ -194,7 +201,7 @@ export type Decision =
 
 /** 한 자리에서 본 화면. 남의 손패와 더미 순서, 시드는 없다(장수만) */
 export interface GostopView
-  extends Omit<GostopState, "hands" | "deck" | "seed" | "preset"> {
+  extends Omit<GostopState, "hands" | "deck" | "seed" | "preset" | "goOrder"> {
   mySeat: number;
   hand: string[];
   handCounts: number[];
