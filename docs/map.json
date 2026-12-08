@@ -530,6 +530,10 @@
         {
           "label": "고스톱",
           "path": "docs/28-gostop.md"
+        },
+        {
+          "label": "고스톱 커리큘럼(화투패 익히기 포함)",
+          "path": "docs/60-curriculum-gostop.md"
         }
       ],
       "signs": [
@@ -560,6 +564,10 @@
         {
           "label": "민화투",
           "path": "docs/29-minhwatu.md"
+        },
+        {
+          "label": "민화투 커리큘럼",
+          "path": "docs/60-curriculum-minhwatu.md"
         }
       ],
       "signs": [
@@ -590,6 +598,10 @@
         {
           "label": "나이롱뽕",
           "path": "docs/30-nyrongppong.md"
+        },
+        {
+          "label": "나이롱뽕 커리큘럼",
+          "path": "docs/60-curriculum-nyrongppong.md"
         }
       ],
       "signs": [
