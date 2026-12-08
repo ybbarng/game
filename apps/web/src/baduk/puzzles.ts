@@ -18,9 +18,19 @@
  * - 넓혀서 살기·먹여치기·수상전·네 곳 끝내기(2026-12-08 단원 나누기): 자료와 고른 조건은 puzzles-more.ts
  * 해설은 장면에서 엔진으로 만든다(study-explain.ts). 묶음 첫 문제는 개념을, 뒤 문제는 그 판의 사실을 짚는다.
  */
-import { ENDGAME_FOUR, RACES, THROW_INS, WIDEN } from "./puzzles-more";
+import {
+  CONNECT_DIES,
+  DOUBLE_ATARIS,
+  ENDGAME_FOUR,
+  FALSE_EYES,
+  NARROWS,
+  RACES,
+  RACES_APPLIED,
+  THROW_INS,
+  WIDEN,
+} from "./puzzles-more";
 
-/** 잡기 문제의 모양: 단수 방향, 축, 장문, 환격, 패, 긴 축, 축머리, 먹여치기 */
+/** 잡기 문제의 모양: 단수 방향, 축, 장문, 환격, 패, 긴 축, 축머리, 먹여치기, 양단수, 촉촉수 */
 export type CaptureTheme =
   | "atari"
   | "ladder"
@@ -30,7 +40,9 @@ export type CaptureTheme =
   | "long-ladder"
   | "breaker"
   | "blocked-net"
-  | "throw-in";
+  | "throw-in"
+  | "double-atari"
+  | "connect-die";
 
 /** 축 읽기(`ladderMoves`)로 판정하는 모양. 나머지는 `captureMoves`로 읽는다 */
 export const LADDER_THEMES: readonly CaptureTheme[] = [
@@ -96,6 +108,8 @@ export type BadukPuzzle = {
       breaker?: string;
       /** 축이 막히면 장문: 두 쪽 축을 하나씩 깨는 백 돌 자리 */
       breakers?: readonly string[];
+      /** 양단수: 함께 노리는 둘째 백 무리의 돌 하나. 두 무리 가운데 하나를 따내면 푼 것이다 */
+      also?: string;
     }
   | {
       /**
@@ -136,6 +150,10 @@ export type BadukPuzzle = {
       shape?: LifeShape;
       /** 넓혀서 살기: 정답이 지금 흑이 둘러싼 눈 자리 밖(1선)이라 눈 자리를 넓힌다 */
       widen?: boolean;
+      /** 좁혀서 잡기: 정답이 백이 둘러싼 눈 자리 밖(1선)이라, 백이 넓힐 길목을 먼저 막아 눈 자리를 좁힌다 */
+      narrow?: boolean;
+      /** 옥집: 정답을 두면 백의 눈 모양 빈 자리 하나가 둘레 백 돌이 끊긴 옥집이 된다 */
+      falseEye?: boolean;
     }
   | {
       /**
@@ -146,6 +164,11 @@ export type BadukPuzzle = {
       kind: "race";
       area: readonly string[];
       mine: string;
+      /**
+       * 수상전 응용: `extend`는 흑 무리에만 붙은 공배에 두어 흑 공배를 늘리는 수(수 늘리기),
+       * `block`은 다른 바깥 공배부터 메우면 백이 뻗어 공배를 늘릴 바깥 공배를 먼저 막는 수. 없으면 수상전 기초(바깥 공배부터)
+       */
+      lesson?: "extend" | "block";
     }
 );
 
@@ -164,6 +187,7 @@ type RawCapture = {
   within: number;
   breaker?: string;
   breakers?: string[];
+  also?: string;
 };
 type RawEndgame = {
   black: string[];
@@ -187,7 +211,7 @@ type RawLife = {
   area: string[];
   solution: string;
 };
-type RawRace = RawLife & { mine: string };
+type RawRace = RawLife & { mine: string; lesson?: "extend" | "block" };
 
 const ATARI: readonly RawCapture[] = [
   {
@@ -2183,16 +2207,36 @@ const widenSet = (
   })),
 });
 
+/** 좁혀서 잡기(`narrow`)·옥집(`falseEye`): 흑이 백 무리를 잡는 사활 문제 */
+const killSet = (
+  id: "narrow" | "false-eye",
+  title: string,
+  summary: string,
+  raws: readonly RawLife[],
+): BadukPuzzleSet => ({
+  id,
+  title,
+  summary,
+  puzzles: raws.map((p, i) => ({
+    id: `${id}-${i + 1}`,
+    kind: "life",
+    goal: "kill",
+    ...(id === "narrow" ? { narrow: true } : { falseEye: true }),
+    ...p,
+  })),
+});
+
 const raceSet = (
+  id: "race" | "race-apply",
   title: string,
   summary: string,
   raws: readonly RawRace[],
 ): BadukPuzzleSet => ({
-  id: "race",
+  id,
   title,
   summary,
   puzzles: raws.map((p, i) => ({
-    id: `race-${i + 1}`,
+    id: `${id}-${i + 1}`,
     kind: "race",
     ...p,
   })),
@@ -2317,16 +2361,47 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "눈 자리가 좁아 이대로는 두 눈을 만들 수 없어요. 판 맨 끝 줄에서 백이 눈 자리로 들어올 길목을 먼저 막아 눈 자리를 넓혀요.",
     WIDEN,
   ),
+  killSet(
+    "narrow",
+    "좁혀서 잡기",
+    "백 무리의 눈 자리가 좁아 지금은 두 눈을 만들 수 없어요. 그런데 백이 판 맨 끝 줄의 길목에 먼저 두면 눈 자리가 넓어져 살아요. 그 길목을 흑이 먼저 막아 눈 자리를 좁혀 잡아요.",
+    NARROWS,
+  ),
+  killSet(
+    "false-eye",
+    "옥집",
+    "사방이 백 돌로 막힌 빈 자리라도, 둘레 백 돌이 서로 끊겨 있으면 눈이 되지 못해요. 흑이 끊긴 백 돌을 단수로 몰면 백은 그 빈 자리를 메워 이어야 하거든요. 이렇게 눈처럼 보이는 가짜 눈을 옥집이라고 해요. 백의 눈 하나를 옥집으로 만드는 자리를 찾아요.",
+    FALSE_EYES,
+  ),
   captureSet(
     "throw-in",
     "먹여치기",
     "백 무리의 활로 둘 가운데 한쪽에서 바로 단수를 치면, 백이 다른 쪽 활로에 이어 활로를 늘려요. 그래서 백이 이을 그 활로에 흑 한 점을 먼저 넣어요. 따일 줄 알면서 일부러 내주는 이 수를 먹여치기라고 해요. 백이 그 돌을 따내도 백 무리는 끝내 잡혀요.",
     THROW_INS,
   ),
+  captureSet(
+    "double-atari",
+    "양단수",
+    "한 수로 백 무리 둘을 함께 단수로 만드는 수를 양단수라고 해요. 백은 한 번에 한쪽만 살릴 수 있어, 흑이 남은 쪽을 따내요. 두 백 무리의 활로가 함께 닿은 자리를 찾아요.",
+    DOUBLE_ATARIS,
+  ),
+  captureSet(
+    "connect-die",
+    "촉촉수",
+    "단수를 쳤는데 백이 단수된 곳에 이어도, 이어진 무리가 다시 단수인 모양을 촉촉수라고 해요. 백이 이으면 더 많은 돌이 잡히니, 이어도 소용없어요. 어느 쪽에서 단수를 쳐야 백이 이은 뒤에도 활로가 하나뿐인지 찾아요.",
+    CONNECT_DIES,
+  ),
   raceSet(
+    "race",
     "수상전",
     "흑 무리와 백 무리가 맞붙어, 서로 상대 활로를 먼저 메워 따내려는 싸움을 수상전이라고 해요. 수상전에서는 두 무리의 활로를 공배라고 불러요. 백 무리에만 붙은 바깥 공배부터 메우고, 두 무리가 함께 쓰는 공동 공배는 마지막에 메워요.",
     RACES,
+  ),
+  raceSet(
+    "race-apply",
+    "수상전 응용",
+    "바깥 공배부터 메워서는 한 수 늦는 판이 있어요. 그럴 때는 흑 무리에만 붙은 공배에 두어 흑 무리를 넓혀 공배를 늘려요. 이렇게 내 공배를 늘리는 수를 수 늘리기라고 해요. 또 백 무리의 바깥 공배가 여럿이면, 백이 먼저 두었을 때 백 공배가 늘거나 흑 공배가 공동 공배로 바뀌는 쪽부터 막아요. 공동 공배는 여전히 마지막에 메워요.",
+    RACES_APPLIED,
   ),
   endgameSet(
     "four",

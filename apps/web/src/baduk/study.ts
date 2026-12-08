@@ -14,6 +14,7 @@ import {
   legalPoints,
   step as playStep,
   pointAt,
+  type RaceProblem,
   type Stone,
   solveEndgame,
   tryPlace,
@@ -173,6 +174,12 @@ export function spotSizesOf(puzzle: Endgame): [number, number, ...number[]] {
 /** 노리는(살릴) 무리의 돌 자리 */
 export const targetOf = (puzzle: BadukPuzzle) => at(puzzle.target);
 
+/** 잡기 문제가 노리는 무리들의 돌 자리: 보통 하나, 양단수는 둘(그 가운데 하나를 따내면 푼 것이다) */
+export const targetsOf = (puzzle: BadukPuzzle): number[] =>
+  puzzle.kind === "capture" && puzzle.also
+    ? [at(puzzle.target), at(puzzle.also)]
+    : [at(puzzle.target)];
+
 /** 첫 정답 자리 */
 export const solutionOf = (puzzle: BadukPuzzle) => at(puzzle.solution);
 
@@ -217,6 +224,13 @@ export function raceProblems(puzzle: Race): {
 /** 수상전을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금(사활과 같다) */
 export const raceDepth = (puzzle: Race) => 2 * puzzle.area.length + 2;
 
+/** 두 무리를 함께 읽는 수상전 읽기(`raceWinner`)의 범위 */
+export const raceProblem = (puzzle: Race): RaceProblem => ({
+  black: at(puzzle.mine),
+  white: targetOf(puzzle),
+  area: puzzle.area.map(at),
+});
+
 /**
  * 내 수를 판정한다.
  * - 사활·수상전: 첫 수가 정답이면 푼 것이다
@@ -252,9 +266,10 @@ export function judgeMove(
     return move === koPointOf(puzzle) ? "solved" : "wrong";
   }
   const target = targetOf(puzzle);
+  const targets = targetsOf(puzzle);
   const placed = tryPlace(state.board, move, 1);
   if (!placed.ok) return "wrong";
-  if (placed.board[target] !== 2) return "solved";
+  if (targets.some((t) => placed.board[t] !== 2)) return "solved";
   if (step === 0) return move === solutionOf(puzzle) ? "next" : "wrong";
   if (LADDER_THEMES.includes(puzzle.theme)) {
     const n = ladderMoves(
@@ -266,7 +281,7 @@ export function judgeMove(
     );
     return n !== null && n <= puzzle.within - step ? "next" : "wrong";
   }
-  return capturesWithin(state.board, 1, target, move, puzzle.within - step)
+  return capturesWithin(state.board, 1, targets, move, puzzle.within - step)
     ? "next"
     : "wrong";
 }
@@ -303,7 +318,7 @@ export function defenseFor(
   const d = bestDefense(
     state.board,
     1,
-    targetOf(puzzle),
+    targetsOf(puzzle),
     left,
     state.positions,
   );
