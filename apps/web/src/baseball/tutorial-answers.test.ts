@@ -91,7 +91,7 @@ describe("답 아홉 가지", () => {
       for (const [i, o] of quiz.options.entries())
         if (i !== quiz.answer)
           expect(explain).toMatch(
-            new RegExp(`${o}[은는] ${answerOf(o, NINE_GUESS)}[,이예]`),
+            new RegExp(`${o}[이가] ${answerOf(o, NINE_GUESS)}[,이예]`),
           );
       const count = matching([[NINE_GUESS, label as string]]).length;
       expect(count).toBe(FIRST_GUESS_TABLE[label as string]);
