@@ -1,4 +1,4 @@
-/** 고스톱 규칙 한눈에 화면의 항목: [이름, 설명]. 배우기 글·엔진과 맞는지 시험이 본다(`rules-text.test.ts`) */
+/** 고스톱 규칙 한눈에 화면의 항목: [이름, 설명]. 배우기 글·엔진과 맞는지 시험이 본다(`rules-screen.test.ts`) */
 export const GOSTOP_RULE_ITEMS: readonly (readonly [string, string])[] = [
   [
     "화투",

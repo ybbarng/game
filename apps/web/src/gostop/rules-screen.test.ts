@@ -10,7 +10,7 @@ import {
 } from "@game/gostop-engine";
 import { describe, expect, it } from "vitest";
 
-import { GOSTOP_RULE_ITEMS } from "./rules-text";
+import { GOSTOP_RULE_ITEMS } from "./rules-screen";
 import { GOSTOP_LESSONS } from "./tutorial";
 
 function lessonBody(title: string): string {

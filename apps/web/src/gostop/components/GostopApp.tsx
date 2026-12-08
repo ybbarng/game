@@ -16,7 +16,7 @@ import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { gostopRoom } from "../online";
 import { useGostopTutorialProgress } from "../progress";
-import { GOSTOP_RULE_ITEMS } from "../rules-text";
+import { GOSTOP_RULE_ITEMS } from "../rules-screen";
 import { endGostopSession } from "../session";
 import {
   GOSTOP_LEVELS,
