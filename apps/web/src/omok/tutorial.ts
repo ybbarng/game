@@ -99,7 +99,7 @@ export interface ForbiddenExample {
 }
 
 /** 판 구석에 둔 백. 흑과 수를 맞추려고 둘 뿐 어느 줄에도 닿지 않는다 */
-const CORNERS = ["B2", "N2", "B14", "N14", "A10", "O10", "C2"] as const;
+const CORNERS = ["B2", "N2", "B14", "N14", "B11", "N5", "C2"] as const;
 const scene = (black: string[], white: string[]): OmokScene => ({
   black,
   white: [...white, ...CORNERS].slice(0, black.length),
