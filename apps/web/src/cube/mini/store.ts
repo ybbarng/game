@@ -91,6 +91,11 @@ interface MiniBook extends MiniPrefs {
    * 크기마다 최고 Ao5를 낸 5판(혼자 맞추기의 `cube.best5.v1`과 같은 뜻). 목록 상한(100판)에 밀려도 티어가 떨어지지 않게
    */
   best5: Record<string, MiniRecord[]>;
+  /**
+   * 공식 연습 「연습할 상황 고르기」 창의 「시작 위치를 무작위로」(docs/47 16-84). 칸이 없으면 꺼짐. Cubie 앱 고르기 창
+   * (`MiniBook.drillRandom`)과 같은 칸이다
+   */
+  drillRandom?: boolean;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -146,6 +151,9 @@ function read(storage: StorageLike | null): MiniBook {
       ...(isCubeKind(data.kind) ? { kind: data.kind } : {}),
       records: lists(data.records),
       best5: lists(data.best5),
+      ...(typeof data.drillRandom === "boolean"
+        ? { drillRandom: data.drillRandom }
+        : {}),
     };
   } catch {
     return empty;
@@ -181,6 +189,20 @@ export function saveMiniPrefs(
     mirror: prefs.mirror,
     ...(kind ? { kind } : {}),
   });
+}
+
+/** 공식 연습 「시작 위치를 무작위로」(없으면 꺼짐) */
+export function loadDrillRandom(
+  storage: StorageLike | null = defaultStorage(),
+): boolean {
+  return read(storage).drillRandom === true;
+}
+
+export function saveDrillRandom(
+  on: boolean,
+  storage: StorageLike | null = defaultStorage(),
+): void {
+  write(storage, { ...read(storage), drillRandom: on });
 }
 
 /** 그 크기(·종류)의 최근 기록(새것이 앞) */

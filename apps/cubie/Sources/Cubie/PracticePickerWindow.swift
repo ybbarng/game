@@ -11,13 +11,15 @@ final class PracticePickerWindow: NativeSheetWindow {
   static let size = SheetSize.picker
   let page: PickerPageView
 
-  /// `pick`: (단계 id, 상황 id — 섞어서면 빈 글)
+  /// `pick`: (단계 id, 상황 id — 섞어서면 빈 글). `random`·`onRandom`: 아래 띠의 「시작 위치를 무작위로」(docs/47 16-84)
   init(
     n: Int, stages: [PracticeStageItem], practice: String?, practiceCase: String, settings: CubeSettings,
-    pick: @escaping (String, String) -> Void
+    random: Bool = false, onRandom: @escaping (Bool) -> Void = { _ in }, pick: @escaping (String, String) -> Void
   ) {
     page = PickerPageView(
       n: n, stages: stages, practice: practice, practiceCase: practiceCase, settings: settings, pick: pick)
+    page.randomBar.on = random
+    page.randomBar.onChange = onRandom
     super.init(title: PracticePicker.title, size: Self.size, content: page)
     window.initialFirstResponder = page.grid
   }
@@ -26,6 +28,53 @@ final class PracticePickerWindow: NativeSheetWindow {
   func update(n: Int, stages: [PracticeStageItem], practice: String?, practiceCase: String, settings: CubeSettings) {
     page.update(n: n, stages: stages, practice: practice, practiceCase: practiceCase, settings: settings)
     window.makeFirstResponder(page.grid)
+  }
+}
+
+/// 고르기 창 아래 띠: 「시작 위치를 무작위로」 스위치와 한 줄 설명(사이트 미니 고르기 겹창의 아래 띠와 같다)
+@MainActor
+final class RandomPlaceBar: NSView {
+  let toggle = NSSwitch()
+  private let title = NSTextField(labelWithString: PracticePicker.randomTitle)
+  private let note = NSTextField(labelWithString: PracticePicker.randomNote)
+  private let line = NSBox()
+  var onChange: ((Bool) -> Void)?
+  var on: Bool {
+    get { toggle.state == .on }
+    set { toggle.state = newValue ? .on : .off }
+  }
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    toggle.controlSize = .small
+    toggle.target = self
+    toggle.action = #selector(changed)
+    toggle.setAccessibilityLabel(PracticePicker.randomTitle)
+    title.font = NUI.font(12, .medium)
+    title.textColor = .white
+    note.font = NUI.font(11)
+    note.textColor = NUI.white(0.5)
+    line.boxType = .custom
+    line.borderWidth = 0
+    line.fillColor = NUI.white(0.1)
+    for v in [line, toggle, title, note] as [NSView] { addSubview(v) }
+  }
+
+  required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+  override var isFlipped: Bool { true }
+
+  @objc private func changed() { onChange?(on) }
+
+  override func layout() {
+    super.layout()
+    let pad: CGFloat = 10
+    line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
+    toggle.sizeToFit()
+    toggle.frame.origin = NSPoint(x: pad, y: 7)
+    let x = toggle.frame.maxX + 8
+    title.frame = NSRect(x: x, y: 6, width: bounds.width - x - pad, height: 17)
+    note.frame = NSRect(x: x, y: 24, width: bounds.width - x - pad, height: 16)
   }
 }
 
@@ -40,6 +89,7 @@ final class PickerPageView: NSView {
   private let pick: (String, String) -> Void
   let list = StageListView()
   let grid = CardGridView()
+  let randomBar = RandomPlaceBar()
   private let listScroll = NSScrollView()
   private let gridScroll = NSScrollView()
   private let divider = NSBox()
@@ -68,6 +118,7 @@ final class PickerPageView: NSView {
     divider.borderWidth = 0
     divider.fillColor = NUI.white(0.1)
     addSubview(divider)
+    addSubview(randomBar)
     list.onPick = { [weak self] id in self?.showStage(id, card: nil) }
     grid.onPick = { [weak self] i in self?.pickCard(i) }
     update(n: n, stages: stages, practice: practice, practiceCase: practiceCase, settings: settings)
@@ -111,9 +162,12 @@ final class PickerPageView: NSView {
   override func layout() {
     super.layout()
     let w = PracticePicker.listWidth
-    listScroll.frame = NSRect(x: 0, y: 0, width: w, height: bounds.height)
-    divider.frame = NSRect(x: w, y: 0, width: 1, height: bounds.height)
-    gridScroll.frame = NSRect(x: w + 1, y: 0, width: bounds.width - w - 1, height: bounds.height)
+    let barH = PracticePicker.randomBarHeight
+    let h = bounds.height - barH
+    listScroll.frame = NSRect(x: 0, y: 0, width: w, height: h)
+    divider.frame = NSRect(x: w, y: 0, width: 1, height: h)
+    gridScroll.frame = NSRect(x: w + 1, y: 0, width: bounds.width - w - 1, height: h)
+    randomBar.frame = NSRect(x: 0, y: h, width: bounds.width, height: barH)
     list.frame.size.width = listScroll.contentSize.width
     list.frame.size = NSSize(width: listScroll.contentSize.width, height: max(list.contentHeight, listScroll.contentSize.height))
     grid.layoutFor(width: gridScroll.contentSize.width, minHeight: gridScroll.contentSize.height)

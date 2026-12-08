@@ -155,6 +155,7 @@ import {
   addMiniRecord,
   type KeyOrigin,
   keyOriginOf,
+  loadDrillRandom,
   loadMiniBestFive,
   loadMiniPrefs,
   loadMiniRecords,
@@ -162,6 +163,7 @@ import {
   type MiniPrefs,
   type MiniRecord,
   miniTier,
+  saveDrillRandom,
   saveMiniPrefs,
   summarize,
 } from "./store";
@@ -669,6 +671,11 @@ function MiniCube() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerOpenRef = useRef(pickerOpen);
   pickerOpenRef.current = pickerOpen;
+  /** 고르기 창 「시작 위치를 무작위로」(docs/47 16-84, 기억한 값은 고르기 창을 열 때 읽는다) */
+  const [drillRandom, setDrillRandom] = useState(false);
+  useEffect(() => {
+    if (pickerOpen) setDrillRandom(loadDrillRandom());
+  }, [pickerOpen]);
   /** 다 맞춘 순간의 짧은 축하(`SolveCheer`, `CHEER_MS` 뒤 지운다) */
   const [cheer, setCheer] = useState<{
     id: number;
@@ -1279,7 +1286,12 @@ function MiniCube() {
    * 새 모양으로 처음부터
    */
   const startPractice = useCallback((stageId: string, caseId: string) => {
-    const p = DrillSession.open(stageId, caseId, randomSeed());
+    const p = DrillSession.open(
+      stageId,
+      caseId,
+      randomSeed(),
+      loadDrillRandom(),
+    );
     if (!p) return;
     idleRef.current.reset();
     hintGateRef.current.hide();
@@ -2029,6 +2041,13 @@ function MiniCube() {
               : null
           }
           settings={settings}
+          randomPlace={drillRandom}
+          onRandomPlace={(on) => {
+            saveDrillRandom(on);
+            setDrillRandom(on);
+            // 연습 중이면 다음 상황부터 따른다
+            if (practiceRef.current) practiceRef.current.randomPlace = on;
+          }}
           onPick={(id, caseId) => {
             setPickerOpen(false);
             startPractice(id, caseId);
