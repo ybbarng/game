@@ -888,7 +888,7 @@ function explainFalseEye(puzzle: Life, first: boolean): string[] {
   const real = eyes.filter((p) => chainsAround(mine.board, p) === 1);
   if (first)
     out.push(
-      "눈 모양 빈 자리는 둘레 백 돌이 한 무리로 이어져 있어야 진짜 눈이에요.",
+      "눈 모양 빈 자리라도 둘레 백 돌이 끊겨 있으면, 끊긴 한쪽이 단수가 될 때 백이 그 자리에 두어 이어야 해서 눈이 사라져요.",
     );
   const fakeLine = `흑이 ${move}에 두면 ${topic(listNames(fake))} 사방이 백 돌로 막혔지만 둘레 백 돌이 끊긴 채 남아 옥집이 돼요.`;
   out.push(

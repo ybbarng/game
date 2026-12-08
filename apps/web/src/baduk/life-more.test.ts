@@ -124,7 +124,7 @@ describe("옥집", () => {
     const p = falseEyes[0] as Life;
     const { board } = puzzleState(p);
     expect(explainSolved(p, board, solutionOf(p), 1)).toEqual([
-      "눈 모양 빈 자리는 둘레 백 돌이 한 무리로 이어져 있어야 진짜 눈이에요.",
+      "눈 모양 빈 자리라도 둘레 백 돌이 끊겨 있으면, 끊긴 한쪽이 단수가 될 때 백이 그 자리에 두어 이어야 해서 눈이 사라져요.",
       "흑이 H7에 두면 J6은 사방이 백 돌로 막혔지만 둘레 백 돌이 끊긴 채 남아 옥집이 돼요. 진짜 눈은 J9 하나뿐이라, 백은 두 눈을 만들 수 없어 잡혀요.",
       "백이 먼저 H7에 두면 끊긴 곳이 이어져 J9·J6 두 눈으로 살아요.",
     ]);
