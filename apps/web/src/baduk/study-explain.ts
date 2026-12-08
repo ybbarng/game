@@ -1378,7 +1378,6 @@ function compareConcept(puzzle: Endgame): string[] {
   const reply = rev.theirs.replies.map(named).join("·");
   const sum = rev.size + small.size;
   // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
-  // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
   const twice =
     small.size === rev.size
       ? ` ${subj(small.label)} 역끝내기와 같은 ${rev.size}점짜리라, 역끝내기를 미루면 그 두 배인 ${sum}점을 내주는 셈이에요.`
