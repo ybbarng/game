@@ -704,7 +704,7 @@ test(
     });
     await out.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
-      "흑 차례예요. 백이 흑의 금지 자리를 노려요. 먼저 몰아붙여 두 수 안에 이기세요.",
+      "흑 차례예요. 백이 흑의 금지를 노려요. 넷이나 열린 셋을 이어 만들어 두 수 안에 먼저 이기세요.",
     );
     // J7은 다섯 자리 둘(G7·L7). 백이 한쪽을 막으면 남은 쪽에 둔다.
     await play("J7");

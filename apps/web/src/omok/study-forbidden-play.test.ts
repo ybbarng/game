@@ -124,11 +124,13 @@ describe("해설이 말하는 금지 자리", () => {
         expect(forbiddenReason(board, k.at, 1, "renju")).toBe(k.reason);
         const shape = shapeAt(board, pointName(k.at));
         // 해설 문장: 「(자리)…흑이 두면 (판에서 센 모양) 금지」
+        const count = (n: number) =>
+          n === 2 ? "둘" : `둘 넘게\\(${WORDS[n]}\\)`;
         const said =
           k.reason === "3·3"
-            ? `열린 셋이 ${WORDS[shape.openThrees.length]} 생겨 3·3`
+            ? `열린 셋이 ${count(shape.openThrees.length)} 생겨 3·3`
             : k.reason === "4·4"
-              ? `사가 ${WORDS[fourCount(shape)]} 생겨 4·4`
+              ? `사가 ${count(fourCount(shape))} 생겨 4·4`
               : `흑 돌이 ${WORDS[shape.longest]} 이어져 장목`;
         if (k.reason === "3·3")
           expect(shape.openThrees.length).toBeGreaterThanOrEqual(2);
@@ -136,11 +138,21 @@ describe("해설이 말하는 금지 자리", () => {
           expect(fourCount(shape)).toBeGreaterThanOrEqual(2);
         if (k.reason === "장목")
           expect(shape.longest).toBeGreaterThanOrEqual(6);
+        const name = pointName(k.at);
+        // 다음 넷을 노리는 줄(next)은 금지 이름만, 까닭은 그 넷을 실제로 둔 줄(five)이 말한다.
         expect(text).toMatch(
-          new RegExp(
-            `${pointName(k.at)}[^.]* 흑이 두면 ${said} 금지|${pointName(k.at)}에 두면 ${said} 금지`,
-          ),
+          k.kind === "next"
+            ? new RegExp(
+                `그 넷을 막을 ${name}[은는] 흑에게 ${k.reason} 금지 자리`,
+              )
+            : new RegExp(
+                `${name}[은는] 흑이 두면 ${said} 금지|${name}에 두면 ${said} 금지`,
+              ),
         );
+        if (k.kind === "next")
+          expect(kills.some((f) => f.kind === "five" && f.at === k.at)).toBe(
+            true,
+          );
       }
     },
   );

@@ -520,10 +520,13 @@ export function forbiddenShape(
   const reason = forbiddenReason(board, at, 1, variant);
   if (reason === null) return null;
   const { fours, threes, longest } = lineCounts(board, at, variant);
+  // 셋 이상이면 「둘 넘게(셋)」: 「사가 셋 생겨 4·4」는 4·4가 아닌 것처럼 읽힌다(2026-12-09 처음 보는 독자 점검).
+  const count = (n: number) =>
+    n === 2 ? "둘" : `둘 넘게(${COUNT_WORDS[n] ?? n})`;
   if (reason === "3·3")
-    return { reason, text: `열린 셋이 ${COUNT_WORDS[threes]} 생겨 3·3` };
+    return { reason, text: `열린 셋이 ${count(threes)} 생겨 3·3` };
   if (reason === "4·4")
-    return { reason, text: `사가 ${COUNT_WORDS[fours]} 생겨 4·4` };
+    return { reason, text: `사가 ${count(fours)} 생겨 4·4` };
   return { reason, text: `흑 돌이 ${COUNT_WORDS[longest]} 이어져 장목` };
 }
 
@@ -676,8 +679,9 @@ function killSentences(
         return ` 흑이 막아야 할 ${withJosa(name, "은", "는")} 흑이 두면 ${shape} 금지라 막을 수 없어요.`;
       if (first.kind === "block")
         return ` 흑은 ${name}에 두면 막을 수 있지만, ${name}에 두면 ${shape} 금지라 둘 수 없어요.`;
+      // 금지의 까닭은 그 넷을 실제로 둔 다음 줄(five)에서 말한다.
       const vias = mine.map((k) => pointName(k.via as number)).join("·");
-      return ` 백이 ${vias}에 두면 넷이 되는데, 그 넷을 막을 ${withJosa(name, "은", "는")} 흑이 두면 ${shape} 금지예요.`;
+      return ` 백이 ${vias}에 두면 넷이 되는데, 그 넷을 막을 ${withJosa(name, "은", "는")} 흑에게 ${first.reason} 금지 자리예요.`;
     })
     .join("");
 }
@@ -705,7 +709,7 @@ function describeForbiddenMove(
   const lead = blocked
     ? `${foeName}의 넷을 막으며 `
     : taken
-      ? "백이 노리던 자리를 먼저 차지하며 "
+      ? `백이 노리던 ${withJosa(name, "을", "를")} 아직 금지가 아닐 때 먼저 차지하며 `
       : "";
   const replyFour =
     reply !== undefined &&
@@ -731,7 +735,12 @@ function describeForbiddenMove(
         : replyFour
           ? ` ${foeName}은 ${withJosa(pointName(reply), "으로", "로")} 넷을 만들어 버텨요.`
           : ` 그래서 ${foeName}은 ${pointName(reply)}에 두어 막아요.`;
-  return `${name}: ${lead}그냥 두면 다음 수에 ${wins.map(pointName).join("·")}에 두어 이겨요.${killNote}${answer}`;
+  // 이기는 자리(`winPointsOf`)는 두면 다섯 자리가 둘 이상 생기거나, 하나뿐인 다섯 자리가 상대에게 금지인 곳이다.
+  const where =
+    wins.length === 1
+      ? `${pointName(wins[0] as number)}에`
+      : `${wins.map(pointName).join("·")} 가운데 한 곳에`;
+  return `${name}: ${lead}${foeName}이 막지 않으면 ${STONE_NAME[me]}은 다음 수에 ${where} 두어 막을 수 없는 넷을 만들어요.${killNote}${answer}`;
 }
 
 /** 「금지로 이기기」·「금지에서 빠져나오기」 해설 */
@@ -755,7 +764,7 @@ function explainForbiddenPlay(puzzle: Attack): string[] {
       if (i % 2 === 0 && mine.length > 0)
         why += killSentences(board, mine, variant);
     });
-    lines.push(`그냥 두면 ${steps}: 백이 이겨요.${why}`);
+    lines.push(`흑이 한 수를 쉬어 백이 먼저 두면 ${steps}: 백이 이겨요.${why}`);
   }
   const line = mainLine(puzzle);
   const aimed = new Set(
