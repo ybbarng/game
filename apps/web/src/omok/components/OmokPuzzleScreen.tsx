@@ -20,8 +20,10 @@ import {
   explainMarks,
   explainSolved,
   judgeMove,
+  meOf,
   puzzleState,
   replyFor,
+  STONE_NAME,
   solutionOf,
 } from "../study";
 import { OmokBoard } from "./OmokBoard";
@@ -111,13 +113,20 @@ function OmokPuzzleRun({
   const nextId = set.puzzles[index + 1]?.id ?? null;
   const answer = solutionOf(puzzle);
   const result = state.result;
+  const me = meOf(puzzle);
+  const foeName = STONE_NAME[me === 1 ? 2 : 1];
 
+  /** 금지로 이기기·금지에서 빠져나오기(목표는 문제마다 `goal`) */
+  const forbiddenPlay =
+    puzzle.kind === "attack" && Boolean(puzzle.asWhite || puzzle.escape);
   /** 몰아붙이는 수단: 넷만, 또는 넷과 열린 셋 */
   const means =
     puzzle.kind === "attack" && puzzle.threes ? "넷과 열린 셋으로" : "넷으로";
   const goal =
     puzzle.kind === "attack" && run.step > 0
-      ? `계속 ${means} 몰아 다섯을 만드세요.`
+      ? forbiddenPlay
+        ? "계속 몰아붙여 다섯을 만드세요."
+        : `계속 ${means} 몰아 다섯을 만드세요.`
       : puzzle.goal
         ? puzzle.goal
         : puzzle.kind === "attack" && puzzle.moves >= 3
@@ -126,6 +135,7 @@ function OmokPuzzleRun({
   // 손가락은 한 번 겨누고 다시 눌러 둔다(대국 화면과 같다).
   /** 금지 자리면 까닭을 알리고 true(틀린 것으로 치지 않는다) */
   const warnForbidden = (at: number): boolean => {
+    if (me !== 1) return false;
     const banned = view.forbidden.find((f) => f.at === at);
     if (!banned) return false;
     setNotice(`${pointName(at)}: 흑은 ${banned.reason} 금지예요.`);
@@ -149,7 +159,7 @@ function OmokPuzzleRun({
       board={
         <OmokBoard
           board={state.board}
-          myStone={1}
+          myStone={me}
           canPlay={status === "play"}
           lastMove={run.lastMove}
           winLine={result?.kind === "five" ? result.line : null}
@@ -180,7 +190,7 @@ function OmokPuzzleRun({
       }
       status={status}
       prompt={prompt}
-      waitingText="백이 막는 중…"
+      waitingText={`${foeName}이 막는 중…`}
       solvedText={
         puzzle.kind === "attack"
           ? "다섯!"
@@ -192,7 +202,9 @@ function OmokPuzzleRun({
         puzzle.kind === "attack"
           ? puzzle.race
             ? "그 수로는 흑이 먼저 이기지 못해요."
-            : "그 수로는 몰아붙일 수 없어요."
+            : forbiddenPlay
+              ? "그 수로는 정해진 수 안에 이기지 못해요."
+              : "그 수로는 몰아붙일 수 없어요."
           : puzzle.kind === "pick"
             ? puzzle.reason === "opening"
               ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."

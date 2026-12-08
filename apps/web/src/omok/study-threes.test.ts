@@ -23,8 +23,13 @@ import {
 
 type Attack = Extract<OmokPuzzle, { kind: "attack" }>;
 
+// 금지로 이기기·빠져나오기(asWhite·escape)도 셋 위협을 쓰지만 study-forbidden-play.test.ts가 따로 본다.
 const threeAttacks = OMOK_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
-  (p): p is Attack => p.kind === "attack" && p.threes === true,
+  (p): p is Attack =>
+    p.kind === "attack" &&
+    p.threes === true &&
+    p.asWhite === undefined &&
+    p.escape === undefined,
 );
 const rows = (ps: Attack[]) => ps.map((p) => [p.id, p] as const);
 const names = (ps: number[]) => ps.map(pointName);
