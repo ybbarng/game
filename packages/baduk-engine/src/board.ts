@@ -92,23 +92,28 @@ export function groupOf(
   const color = board[at];
   if (!color) return { stones: [], liberties: [] };
   const size = sizeOf(board);
-  const seen = new Set<number>([at]);
-  const libs = new Set<number>();
+  // 끝내기·사활 읽기가 마디마다 부르니 Set 대신 자리 표시 배열 하나로 센다(1 돌, 2 활로). 차례는 Set으로 셀 때와 같다
+  const mark = new Uint8Array(board.length);
+  mark[at] = 1;
+  const liberties: number[] = [];
   const stack = [at];
   const stones: number[] = [];
   while (stack.length > 0) {
     const p = stack.pop() as number;
     stones.push(p);
     for (const n of neighbors(p, size)) {
+      if (mark[n]) continue;
       const c = board[n];
-      if (c === 0) libs.add(n);
-      else if (c === color && !seen.has(n)) {
-        seen.add(n);
+      if (c === 0) {
+        mark[n] = 2;
+        liberties.push(n);
+      } else if (c === color) {
+        mark[n] = 1;
         stack.push(n);
       }
     }
   }
-  return { stones, liberties: [...libs] };
+  return { stones, liberties };
 }
 
 /** 단수(활로가 하나 남은 무리)인 돌 자리 전부. 흑백 모두. 화면의 단수 표시가 쓴다 */

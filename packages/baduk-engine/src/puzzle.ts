@@ -679,7 +679,8 @@ export type RaceWinner = 0 | Stone;
 /**
  * 수상전 읽기: 두 무리를 함께 읽는다. `toPlay` 차례에 시작해 두 편이 정한 자리 안(쉬기 포함)에서 번갈아 두어,
  * 누가 먼저 상대 무리를 따내나. 둘 다 가장 좋게 둔다: 이길 수 있으면 이기고, 못 이기면 지지 않는(0) 쪽을 고른다.
- * 두 편이 잇달아 쉬거나 `depth`수(두 편 합)를 다 두면 0이다. 읽는 길 위에서 같은 판이 다시 나오는 수는 두지 않는다
+ * 두 편이 잇달아 쉬거나 `depth`수(두 편 합)를 다 두면 0이다. 읽는 길 위에서 같은 판이 다시 나오는 수는 두지 않는다.
+ * `hash`는 `board`의 판 지문(둔 수에서 이미 셌으면 넘겨 다시 세지 않는다)
  */
 export function raceWinner(
   board: Board,
@@ -689,18 +690,20 @@ export function raceWinner(
   passed = false,
   path: Set<string> = new Set([boardHash(board)]),
   memo: Map<string, RaceWinner> = new Map(),
+  hash?: string,
 ): RaceWinner {
   if (board[problem.white] !== 2) return 1;
   if (board[problem.black] !== 1) return 2;
   if (depth <= 0) return 0;
-  const key = `${boardHash(board)}:${toPlay}:${depth}:${passed}`;
+  const h = hash ?? boardHash(board);
+  const key = `${h}:${toPlay}:${depth}:${passed}`;
   const known = memo.get(key);
   if (known !== undefined) return known;
   const rank = (w: RaceWinner) => (w === toPlay ? 2 : w === 0 ? 1 : 0);
   // 쉬기: 두 편이 잇달아 쉬면 끝(따낸 편 없음)
   let best: RaceWinner = passed
     ? 0
-    : raceWinner(board, problem, other(toPlay), depth - 1, true, path, memo);
+    : raceWinner(board, problem, other(toPlay), depth - 1, true, path, memo, h);
   for (const at of problem.area) {
     if (rank(best) === 2) break;
     const next = place(board, at, toPlay, path);
@@ -714,6 +717,7 @@ export function raceWinner(
       false,
       path,
       memo,
+      next.key,
     );
     path.delete(next.key);
     if (rank(w) > rank(best)) best = w;
@@ -734,7 +738,16 @@ export function raceAfter(
   const next = place(board, at, 1, path);
   if (!next) return null;
   path.add(next.key);
-  return raceWinner(next.board, problem, 2, depth - 1, false, path);
+  return raceWinner(
+    next.board,
+    problem,
+    2,
+    depth - 1,
+    false,
+    path,
+    new Map(),
+    next.key,
+  );
 }
 
 /** 수상전 첫 수 가운데 흑이 먼저 백 무리를 따내게 되는 수들(정한 자리 차례) */
@@ -901,36 +914,53 @@ export function endgameReader(start: Board, area: readonly number[]) {
   const board = start;
   /** 이 편이 둘 수 있는 자리: 정한 자리, 단수인 자기 무리의 활로 가운데 자기 집, 단수인 상대 무리를 따내는 자리 */
   const size = sizeOf(board);
-  const touching = new Set(area.flatMap((a) => [...neighbors(a, size)]));
+  const inArea = new Set(area);
+  // 볼 자리(정한 자리와 그 이웃)를 자리 차례로 한 번만 모아 둔다. 마디마다 판 전체를 훑지 않는다
+  const watched = [
+    ...new Set([...area, ...area.flatMap((a) => [...neighbors(a, size)])]),
+  ].sort((a, c) => a - c);
   const movesFor = (b: Board, turn: Stone): number[] => {
-    const owners = areaOwners(b);
+    // 자리 주인은 단수인 자기 무리가 있을 때만 센다
+    let owners: Cell[] | null = null;
     const extra = new Set<number>();
-    for (let p = 0; p < b.length; p++) {
-      if (!b[p] || !(touching.has(p) || area.includes(p))) continue;
-      const libs = groupOf(b, p).liberties;
+    // 한 무리는 볼 자리 가운데 가장 앞 돌에서 한 번만 읽는다(같은 무리의 다른 돌은 활로가 같다)
+    const grouped = new Set<number>();
+    for (const p of watched) {
+      if (!b[p] || grouped.has(p)) continue;
+      const { stones, liberties: libs } = groupOf(b, p);
+      for (const s of stones) grouped.add(s);
       if (libs.length !== 1) continue;
       const lib = libs[0] as number;
       if (b[p] !== turn) extra.add(lib);
-      else if (owners[lib] === turn) extra.add(lib);
+      else {
+        owners ??= areaOwners(b);
+        if (owners[lib] === turn) extra.add(lib);
+      }
     }
-    return [...area, ...[...extra].filter((p) => !area.includes(p))];
+    return [...area, ...[...extra].filter((p) => !inArea.has(p))];
   };
   const scoreOf = (b: Board) => {
     const s = areaScore(b);
     return s.black - s.white;
   };
-  const value = (b: Board, turn: Stone, afterPass: boolean): number => {
-    const key = `${boardHash(b)}:${turn}:${afterPass ? 1 : 0}`;
+  /** `hash`는 `b`의 판 지문(둔 수에서 이미 셌으면 넘겨 다시 세지 않는다) */
+  const value = (
+    b: Board,
+    turn: Stone,
+    afterPass: boolean,
+    hash = boardHash(b),
+  ): number => {
+    const key = `${hash}:${turn}:${afterPass ? 1 : 0}`;
     const known = memo.get(key);
     if (known !== undefined) return known;
     const better = (a: number, c: number) =>
       turn === 1 ? Math.max(a, c) : Math.min(a, c);
-    let result = afterPass ? scoreOf(b) : value(b, other(turn), true);
+    let result = afterPass ? scoreOf(b) : value(b, other(turn), true, hash);
     for (const at of movesFor(b, turn)) {
       const next = place(b, at, turn, path);
       if (!next) continue;
       path.add(next.key);
-      result = better(result, value(next.board, other(turn), false));
+      result = better(result, value(next.board, other(turn), false, next.key));
       path.delete(next.key);
     }
     memo.set(key, result);
@@ -950,7 +980,10 @@ export function endgameReader(start: Board, area: readonly number[]) {
       const next = place(b, at, toPlay, path);
       if (!next) continue;
       path.add(next.key);
-      choices.push({ at, score: value(next.board, other(toPlay), false) });
+      choices.push({
+        at,
+        score: value(next.board, other(toPlay), false, next.key),
+      });
       path.delete(next.key);
     }
     let score: number | null = null;
