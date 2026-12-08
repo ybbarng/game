@@ -42,7 +42,7 @@ impl Game {
             Some(s) if s.n == self.n => {}
             _ => return false,
         }
-        let Some(d) = DrillSession::new(stage, case, seed) else {
+        let Some(d) = DrillSession::new(stage, case, seed, self.drill_random_place) else {
             return false;
         };
         self.practice = None;
@@ -51,6 +51,14 @@ impl Game {
         self.drill_events = 0;
         self.drain_drill();
         true
+    }
+
+    /// 고르기 창 「시작 위치를 무작위로」. 연습 중이면 다음 상황부터 따른다
+    pub fn set_drill_random_place(&mut self, on: bool) {
+        self.drill_random_place = on;
+        if let Some(d) = self.drill.as_mut() {
+            d.random_place = on;
+        }
     }
 
     pub fn drill_stop(&mut self) {
@@ -267,6 +275,30 @@ mod tests {
             code,
             ..Default::default()
         }
+    }
+
+    // 고르기 창 「시작 위치를 무작위로」: 꺼져 있으면(기본) 같은 상황은 늘 같은 모양에서 시작하고, 켜면 다음 상황부터
+    // 위치가 바뀐다(PLL은 채우기가 없어 위치 돌리기만 다르다)
+    #[test]
+    fn random_place_switch_applies_from_the_next_case() {
+        let mut g = Game::new(3);
+        assert!(g.drill_start("pll", "pll-t", 3));
+        let mut starts = std::collections::HashSet::new();
+        for _ in 0..6 {
+            g.drill_next();
+            starts.insert(g.drill().unwrap().start.clone());
+        }
+        assert_eq!(starts.len(), 1);
+        g.set_drill_random_place(true);
+        for _ in 0..8 {
+            g.drill_next();
+            starts.insert(g.drill().unwrap().start.clone());
+        }
+        assert!(starts.len() > 1);
+        // 끈 값은 다음에 여는 연습에도 남는다
+        g.set_drill_random_place(false);
+        assert!(g.drill_start("pll", "pll-t", 3));
+        assert!(!g.drill().unwrap().random_place);
     }
 
     #[test]

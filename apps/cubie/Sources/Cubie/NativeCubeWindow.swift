@@ -231,6 +231,9 @@ final class NativeCubeWindow: FloatingWindow {
       setKind(k)
     case .practice(let stage, let caseID):
       if let stage { startDrill(stage, caseID: caseID) } else { stopPractice() }
+    case .drillRandom(let on):
+      book.saveDrillRandom(on)
+      cubie_game_drill_set_random_place(cube.game, on)
     case .followAlg(let i):
       guard state.practice != nil else { return }
       _ = cubie_game_drill_follow(cube.game, Int32(i))
@@ -574,6 +577,7 @@ final class NativeCubeWindow: FloatingWindow {
     cube = view
     install(view)
     cubie_game_set_now(view.game, practiceClock.now())
+    cubie_game_drill_set_random_place(view.game, book.drillRandom)
     guard cubie_game_drill_start(view.game, id, caseID, UInt32.random(in: 0...UInt32.max)) else {
       stopPractice()
       return

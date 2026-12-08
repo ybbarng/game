@@ -137,6 +137,18 @@ struct MiniBookTests {
     #expect(b2.records(2).count == 1)
     #expect(b2.best(2) == nil)
   }
+
+  /// 고르기 창 「시작 위치를 무작위로」: 없으면 꺼짐, 사이트 미니가 쓴 칸(`drillRandom`)을 읽고, 크기를 저장해도 남는다
+  @Test func drillRandomIsOffUntilTurnedOnAndSurvivesPrefs() {
+    let store = MemoryStore([:])
+    let book = MiniBook(store: store, math: FakeMath())
+    #expect(!book.drillRandom)
+    book.saveDrillRandom(true)
+    book.savePrefs(n: 4, mirror: true)
+    #expect(book.drillRandom && book.n == 4)
+    let site = MemoryStore([MiniBook.key: #"{"version":1,"n":3,"mirror":true,"records":{},"best5":{},"drillRandom":true}"#])
+    #expect(MiniBook(store: site, math: FakeMath()).drillRandom)
+  }
 }
 
 struct SettingsTests {

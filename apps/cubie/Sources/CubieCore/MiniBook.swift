@@ -168,6 +168,18 @@ public final class MiniBook {
     write(b)
   }
 
+  /// 공식 연습 고르기 창의 「시작 위치를 무작위로」(칸 `drillRandom`, 사이트 미니 `loadDrillRandom`과 같은 칸, docs/47
+  /// 16-84). 없으면 꺼짐
+  public var drillRandom: Bool {
+    (read().raw["drillRandom"] as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? $0.boolValue : nil } ?? false
+  }
+
+  public func saveDrillRandom(_ on: Bool) {
+    var b = read()
+    b.raw["drillRandom"] = on
+    write(b)
+  }
+
   // MARK: 기록
 
   public func records(_ n: Int) -> [[String: Any]] { read().records[String(n)] ?? [] }

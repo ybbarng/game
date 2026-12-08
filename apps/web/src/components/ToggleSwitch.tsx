@@ -22,7 +22,8 @@ export function ToggleSwitch({
   ...rest
 }: {
   on: boolean;
-  onChange: (next: boolean) => void;
+  /** `byPointer`: 마우스·손가락으로 눌렀으면 참, 키보드(Space·Enter)면 거짓 */
+  onChange: (next: boolean, byPointer: boolean) => void;
   children: ReactNode;
   disabled?: boolean | undefined;
   /** 단추 겉에 더할 모양(글 크기·높이 등) */
@@ -40,9 +41,10 @@ export function ToggleSwitch({
       disabled={disabled}
       data-toggle-switch={on ? "on" : "off"}
       onClick={(e) => {
-        onChange(!on);
         // detail 0 = 키보드로 누름
-        if (e.detail > 0) e.currentTarget.blur();
+        const byPointer = e.detail > 0;
+        onChange(!on, byPointer);
+        if (byPointer) e.currentTarget.blur();
       }}
       onKeyDown={(e) => {
         if (e.key === " " || e.key === "Enter") e.stopPropagation();
