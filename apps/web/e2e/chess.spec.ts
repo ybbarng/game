@@ -616,6 +616,75 @@ test("체스 수 배우기: 오프닝·중반·종반 단원을 탭으로 고르
   );
 });
 
+test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 고를 칸만 판정하며 맞히면 판에서 만든 해설을 보인다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "중반");
+  const panel = page.getByRole("tabpanel");
+  // 판 읽기 넷은 전술 문제 뒤, 세 수 메이트 앞이다
+  await expect(panel.getByRole("heading", { level: 2 })).toHaveText([
+    "한 수 메이트",
+    "두 수 메이트",
+    "포크",
+    "핀",
+    "스큐어",
+    "발견 공격",
+    "뒷줄 메이트",
+    "빗나가게 하기",
+    "폰 구조 낱말",
+    "열린 줄과 룩",
+    "전초기지와 나이트",
+    "좋은 비숍과 나쁜 비숍",
+    "세 수 메이트",
+  ]);
+  await panel
+    .getByRole("region", { name: "폰 구조 낱말" })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: info.outputPath("chess-reading-list.png"),
+    fullPage: true,
+  });
+  await panel
+    .getByRole("region", { name: "폰 구조 낱말" })
+    .getByRole("button", { name: "풀기 시작" })
+    .click();
+
+  // 설명 여섯 쪽: 쪽마다 판 그림과 짚을 칸의 고리
+  const pages = page.getByRole("region", { name: "설명" });
+  await expect(pages.getByRole("heading")).toHaveText("외톨이 폰");
+  await expect(page.getByText("폰 구조 낱말 설명 1/6")).toBeVisible();
+  await expect(page.locator("[data-mark]")).toHaveAttribute("data-mark", "d4");
+  await page.screenshot({ path: info.outputPath("chess-reading-page.png") });
+  for (let i = 1; i < 6; i++)
+    await page.getByRole("button", { name: "다음" }).click();
+  await expect(pages.getByRole("heading")).toHaveText("구멍");
+  await page.getByRole("button", { name: "퀴즈 시작" }).click();
+
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("백 폰 가운데 외톨이 폰을 누르세요.");
+  // 고를 칸이 아닌 빈 칸(d5)은 판정하지 않는다
+  await tapSquare(page, "d5", touch);
+  await expect(status).toHaveText("백 폰 가운데 외톨이 폰을 누르세요.");
+  await page.screenshot({ path: info.outputPath("chess-reading-quiz.png") });
+  // 틀린 폰(c4)을 누르면 정의를 다시 보인다
+  await tapSquare(page, "c4", touch);
+  await expect(status).toContainText("아니에요.");
+  await expect(page.getByText("바로 옆 세로줄에 같은 편 폰이")).toBeVisible();
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "e4", touch);
+  await expect(status).toContainText("외톨이 폰이에요!");
+  await expect(
+    page.getByText(
+      "백 e4 폰 옆 세로줄(d줄과 f줄)에 백 폰이 없어요. 그래서 외톨이 폰이에요.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("chess-reading-solved.png") });
+});
+
 test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하며, 런던 시스템을 끝까지 따라 두면 목록에 남는다", async ({
   page,
 }, info) => {
