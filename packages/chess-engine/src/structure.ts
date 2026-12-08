@@ -1,0 +1,239 @@
+/*
+ * 판 읽기 판정(docs/26 6절 「판 읽기」, docs/60-curriculum-chess.md 2-2절): 폰 구조 낱말·열린 줄·전초기지·나쁜 비숍.
+ * 모두 판의 기물 자리만으로 정해지는 정의다(둘 차례·수 읽기는 보지 않는다). 수 배우기 퀴즈의 답은 이 함수들로만 정한다.
+ *
+ * 정의와 출처(영어 위키백과, 2026-12-08 읽음):
+ * - 외톨이 폰(Isolated pawn): 옆 세로줄에 같은 편 폰이 없는 폰
+ * - 겹친 폰(Doubled pawns): 같은 세로줄에 같은 편 폰이 둘 이상
+ * - 패스 폰(Passed pawn): 앞쪽(같은 세로줄과 옆 세로줄)에 상대 폰이 없어 상대 폰이 막거나 잡을 수 없는 폰
+ * - 뒤처진 폰(Backward pawn): 반열린 줄에 있고, 다른 폰이 지켜 줄 수 없고, 안전하게 나아갈 수 없는 폰.
+ *   「지켜 줄 수 없다」는 옆 세로줄의 내 폰이 모두 같은 가로줄이거나 더 앞에 있다는 뜻으로,
+ *   「안전하게 나아갈 수 없다」는 바로 앞 칸을 상대 폰이 노린다는 뜻으로 센다.
+ *   옆 세로줄에 내 폰이 하나도 없으면 외톨이 폰이라 부르므로 뒤처진 폰에서 뺀다(이 사이트가 정한 것)
+ * - 폰 섬(chessprogramming 「Pawn Islands」): 내 폰이 없는 세로줄로 갈린 내 폰 무리
+ * - 구멍(Glossary of chess 「Hole」): 그 편 진영 안이나 가까이에서 그 편 폰이 앞으로도 노릴 수 없는 칸.
+ *   「진영 안이나 가까이」는 그 편에서 센 3~5번째 가로줄로 센다(이 사이트가 정한 것. 1·2번째 줄은 기물이 처음 놓이는 줄이다)
+ * - 열린 줄(Open file): 폰이 하나도 없는 세로줄. 반열린 줄(Glossary 「Half-open file」): 한 편의 폰만 있는 세로줄.
+ *   「내게 반열린 줄」은 내 폰은 없고 상대 폰만 있는 줄이다
+ * - 전초기지(Outpost): 내 폰이 지키고, 상대 폰이 앞으로도 노릴 수 없는 칸. 위키백과는 내 쪽에서 센 4~7번째 가로줄이라 하고,
+ *   초고수 평가(`@game/chess-ai` master.ts)는 4~6번째 줄을 쓴다. 기본은 초고수 평가와 같은 4~6, 퀴즈는 두 정의에서 답이 같은 판만 낸다
+ * - 나쁜 비숍(Good and bad bishops, Glossary 「Good bishop」·「Bad bishop」): 내 폰에 갇힌 비숍. 좋은 비숍은 내 폰이 비숍과 다른 색 칸에 있어
+ *   잘 움직이는 비숍. 자료는 몇 개부터 나쁜지 말하지 않아, 가운데 세로줄(c~f)의 내 폰이 비숍과 같은 색 칸에 둘 이상이면 나쁜 비숍으로 센다
+ *   (docs/60-curriculum-chess.md 2-2절의 작업 기준)
+ */
+
+import {
+  type Board,
+  inCheck,
+  type Kind,
+  legalMoves,
+  other,
+  type Position,
+  type Side,
+  xyOf,
+} from "./board";
+import { SIZE } from "./rules";
+
+/** 그 편에서 센 가로줄(1~8). 백은 아래가 1, 흑은 위가 1 */
+export function rankFor(at: number, side: Side): number {
+  const y = xyOf(at)[1];
+  return side === "w" ? SIZE - y : y + 1;
+}
+
+/** 세로줄 번호(a=0 … h=7) */
+export const fileOf = (at: number): number => xyOf(at)[0];
+
+/** 그 편 폰 자리들 */
+export function pawnsOf(board: Board, side: Side): number[] {
+  const out: number[] = [];
+  for (let at = 0; at < board.length; at++)
+    if (board[at] === `${side}P`) out.push(at);
+  return out;
+}
+
+/** 칸의 폰 편(폰이 아니면 null) */
+function pawnSide(board: Board, at: number): Side | null {
+  const cell = board[at];
+  return cell === "wP" ? "w" : cell === "bP" ? "b" : null;
+}
+
+/** 그 세로줄들에 있는 그 편 폰의 가로줄(그 편에서 센 것) */
+function pawnRanks(
+  board: Board,
+  side: Side,
+  files: readonly number[],
+  from: Side = side,
+): number[] {
+  return pawnsOf(board, side)
+    .filter((at) => files.includes(fileOf(at)))
+    .map((at) => rankFor(at, from));
+}
+
+const neighbors = (file: number) =>
+  [file - 1, file + 1].filter((f) => f >= 0 && f < SIZE);
+
+/** 외톨이 폰: 옆 세로줄에 같은 편 폰이 없다 */
+export function isIsolatedPawn(board: Board, at: number): boolean {
+  const side = pawnSide(board, at);
+  if (!side) return false;
+  return pawnRanks(board, side, neighbors(fileOf(at))).length === 0;
+}
+
+/** 겹친 폰: 같은 세로줄에 같은 편 폰이 하나 더 있다 */
+export function isDoubledPawn(board: Board, at: number): boolean {
+  const side = pawnSide(board, at);
+  if (!side) return false;
+  return pawnRanks(board, side, [fileOf(at)]).length >= 2;
+}
+
+/** 패스 폰: 같은 세로줄과 옆 세로줄에서 앞쪽에 상대 폰이 없다 */
+export function isPassedPawn(board: Board, at: number): boolean {
+  const side = pawnSide(board, at);
+  if (!side) return false;
+  const file = fileOf(at);
+  const rank = rankFor(at, side);
+  return pawnRanks(board, other(side), [file, ...neighbors(file)], side).every(
+    (r) => r <= rank,
+  );
+}
+
+/** 뒤처진 폰: 반열린 줄에 있고, 옆 내 폰이 모두 같은 줄이거나 앞에 있어 지켜 줄 수 없고, 바로 앞 칸을 상대 폰이 노린다 */
+export function isBackwardPawn(board: Board, at: number): boolean {
+  const side = pawnSide(board, at);
+  if (!side) return false;
+  const file = fileOf(at);
+  const rank = rankFor(at, side);
+  const enemy = other(side);
+  const beside = pawnRanks(board, side, neighbors(file));
+  if (beside.length === 0) return false; // 외톨이 폰
+  if (beside.some((r) => r < rank)) return false; // 뒤의 내 폰이 올라와 지킬 수 있다
+  if (pawnRanks(board, enemy, [file]).length > 0) return false; // 반열린 줄이 아니다
+  // 바로 앞 칸을 노리는 상대 폰: 옆 세로줄, 내 쪽에서 센 두 줄 앞
+  return pawnRanks(board, enemy, neighbors(file), side).includes(rank + 2);
+}
+
+/** 폰 섬: 내 폰이 없는 세로줄로 갈린 무리. 무리마다 세로줄 번호들 */
+export function pawnIslands(board: Board, side: Side): number[][] {
+  const files = new Set(pawnsOf(board, side).map(fileOf));
+  const islands: number[][] = [];
+  let current: number[] = [];
+  for (let f = 0; f < SIZE; f++) {
+    if (files.has(f)) current.push(f);
+    else if (current.length > 0) {
+      islands.push(current);
+      current = [];
+    }
+  }
+  if (current.length > 0) islands.push(current);
+  return islands;
+}
+
+/** 그 편 폰이 앞으로도 이 칸을 노릴 수 없나(옆 세로줄에 이 칸보다 뒤에 있는 그 편 폰이 없다) */
+function pawnCanNeverHit(board: Board, at: number, side: Side): boolean {
+  const rank = rankFor(at, side);
+  return pawnRanks(board, side, neighbors(fileOf(at))).every((r) => r >= rank);
+}
+
+/** 그 편의 구멍: 그 편에서 센 3~5번째 가로줄의 칸으로, 그 편 폰이 앞으로도 노릴 수 없다 */
+export function isHole(board: Board, at: number, side: Side): boolean {
+  const rank = rankFor(at, side);
+  return rank >= 3 && rank <= 5 && pawnCanNeverHit(board, at, side);
+}
+
+/** 열린 줄: 폰이 하나도 없는 세로줄 */
+export function isOpenFile(board: Board, file: number): boolean {
+  for (let y = 0; y < SIZE; y++) {
+    const cell = board[y * SIZE + file];
+    if (cell === "wP" || cell === "bP") return false;
+  }
+  return true;
+}
+
+/** 그 편에게 반열린 줄: 그 편 폰은 없고 상대 폰만 있다 */
+export function isHalfOpenFile(
+  board: Board,
+  file: number,
+  side: Side,
+): boolean {
+  return (
+    pawnRanks(board, side, [file]).length === 0 &&
+    pawnRanks(board, other(side), [file]).length > 0
+  );
+}
+
+/**
+ * 그 편의 전초기지: 그 편에서 센 4번째 ~ `lastRank`번째 가로줄, 그 편 폰이 지금 지키고, 상대 폰이 앞으로도 노릴 수 없는 칸.
+ * `lastRank` 기본 6은 초고수 평가와 같고, 위키백과 정의는 7이다
+ */
+export function isOutpost(
+  board: Board,
+  at: number,
+  side: Side,
+  lastRank = 6,
+): boolean {
+  const rank = rankFor(at, side);
+  if (rank < 4 || rank > lastRank) return false;
+  const guarded = pawnRanks(board, side, neighbors(fileOf(at))).includes(
+    rank - 1,
+  );
+  return guarded && pawnCanNeverHit(board, at, other(side));
+}
+
+/** 가운데 세로줄(c~f) */
+const CENTER_FILES = [2, 3, 4, 5];
+
+/** 칸 색(0·1). 같은 값이면 같은 색 칸이다 */
+export const squareColor = (at: number): number => {
+  const [x, y] = xyOf(at);
+  return (x + y) % 2;
+};
+
+/** 이 비숍과 같은 색 칸에 선 같은 편 가운데 폰(c~f 세로줄) 자리 */
+export function bishopColorPawns(board: Board, at: number): number[] {
+  const cell = board[at];
+  if (cell !== "wB" && cell !== "bB") return [];
+  const side = cell[0] as Side;
+  return pawnsOf(board, side).filter(
+    (p) =>
+      CENTER_FILES.includes(fileOf(p)) && squareColor(p) === squareColor(at),
+  );
+}
+
+/** 나쁜 비숍: 같은 편 가운데 폰이 비숍과 같은 색 칸에 둘 이상 */
+export function isBadBishop(board: Board, at: number): boolean {
+  const cell = board[at];
+  if (cell !== "wB" && cell !== "bB") return false;
+  return bishopColorPawns(board, at).length >= 2;
+}
+
+/**
+ * 손으로 놓은 판이 실제 대국에서 나올 수 있는 모양인지 보는 점검(배우기 그림·퀴즈 판). 어긋난 까닭들, 맞으면 빈 목록.
+ * 편마다 킹 하나, 폰 8개 이하, 첫·끝 가로줄에 폰 없음, 기물 16개 이하이고 처음보다 많은 기물(승급)은 사라진 폰 수 이하,
+ * 둘 차례가 아닌 편이 체크를 받지 않음, 둘 차례인 편이 둘 수 있는 수가 있음(메이트·스테일메이트가 아님)
+ */
+export function setupProblems(pos: Position): string[] {
+  const out: string[] = [];
+  const START: Record<Kind, number> = { K: 1, Q: 1, R: 2, B: 2, N: 2, P: 8 };
+  for (const side of ["w", "b"] as const) {
+    const count = (k: Kind) =>
+      pos.board.filter((c) => c === `${side}${k}`).length;
+    if (count("K") !== 1) out.push(`${side} 킹이 하나가 아니다`);
+    const pawns = count("P");
+    if (pawns > 8) out.push(`${side} 폰이 8개보다 많다`);
+    const extra = (["Q", "R", "B", "N"] as const).reduce(
+      (n, k) => n + Math.max(0, count(k) - START[k]),
+      0,
+    );
+    if (extra > 8 - pawns) out.push(`${side} 승급한 기물이 사라진 폰보다 많다`);
+  }
+  pos.board.forEach((cell, at) => {
+    const y = xyOf(at)[1];
+    if ((cell === "wP" || cell === "bP") && (y === 0 || y === SIZE - 1))
+      out.push(`첫·끝 가로줄에 폰이 있다(${at})`);
+  });
+  if (out.length > 0) return out;
+  if (inCheck(pos.board, other(pos.turn)))
+    out.push("둘 차례가 아닌 편이 체크를 받고 있다");
+  if (legalMoves(pos).length === 0) out.push("둘 차례인 편이 둘 수가 없다");
+  return out;
+}
