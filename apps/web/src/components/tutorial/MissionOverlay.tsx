@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import type { MissionStatus } from "@/tutorial/types";
@@ -19,6 +19,17 @@ export interface MissionProps {
   onRetry: () => void;
 }
 
+/** 띠 자리로 비울 높이를 알리는 CSS 변수(띠를 둔 부모에 붙는다) */
+const MISSION_PAD = "--mission-pad";
+const MISSION_PAD_MIN = 64;
+/**
+ * 띠 자리를 비우는 위 여백 클래스. 띠가 높아지면 그만큼 늘어난다(없을 때 64px).
+ * 화면마다 넓은 화면용 여백(`lg:py-5` 등)이 있어도 덮이지 않게 important로 둔다(윷·숫자야구 PC에서 띠가 머리줄을 덮었다)
+ */
+export const MISSION_PAD_TOP = "pt-[var(--mission-pad,4rem)]!";
+/** 같은 높이를 CSS 값으로(계산식에 넣을 때) */
+export const MISSION_PAD_VALUE = "var(--mission-pad, 4rem)";
+
 /** 게임 화면 위의 미션 목표 띠와 성공·실패 안내 */
 export function MissionOverlay({
   mission,
@@ -34,10 +45,32 @@ export function MissionOverlay({
   // 성공 안내를 잠시 접고 뒤에 깔린 판 결과를 볼 수 있다.
   const [peek, setPeek] = useState(false);
   const { status } = mission;
+  const strip = useRef<HTMLDivElement>(null);
+  // 띠를 화면 위에 띄우는 게임은 띠 자리를 비워 둔다. 목표 글이 길어 띠가 높아지면 그만큼 더 비우게
+  // 부모에 `--mission-pad`(띠 아래 끝 + 8px, 적어도 64px)를 알린다. 고정 64px만 비우면 긴 글의 띠가 판을 덮었다.
+  useLayoutEffect(() => {
+    const el = strip.current;
+    const host = el?.parentElement;
+    if (!el || !host || span) return;
+    const set = () =>
+      host.style.setProperty(
+        MISSION_PAD,
+        `${Math.max(MISSION_PAD_MIN, top + el.offsetHeight + 8)}px`,
+      );
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty(MISSION_PAD);
+    };
+  }, [top, span]);
 
   return (
     <>
       <div
+        ref={strip}
+        data-mission-strip
         className={cn(
           // 낱말 중간에서 줄이 바뀌지 않게(미션 띠가 「내 / 가」로 끊겼다)
           "absolute z-[260] flex items-start gap-2 break-keep rounded-2xl border border-amber-300/40 bg-black/75 px-3 py-2 text-sm shadow-xl backdrop-blur wrap-anywhere",
