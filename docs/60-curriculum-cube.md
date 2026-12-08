@@ -58,7 +58,7 @@
    - `solve-map-me.ts` `SOLVE_METHOD["two-look"]: "layer"`: 혼자 맞추기 구간을 처음 맞추기(층별) 단계로 읽는다. F2L로 바꾸면 CFOP처럼 읽게 할지 정한다.
    - `stage-map.ts` `STAGE_SPECS["333-2look"]`의 첫 칸(「아래 두 층」, 강 없음, 목표 `second-layer`)·`lead`(「아래 두 층은 3×3 처음 맞추기 해법 그대로」)·`demo`(아래 두 층을 처음 맞추기 규칙 `beginner-path.ts` `runStage`로 푸는 시연)·퀴즈(「처음 맞추기 해법은 …」).
    - `lessons-2look.ts` 머리 주석, 소개 강(`333-2look-intro`)의 제목 「처음 맞추기 해법에서 무엇이 바뀌나」·요약·첫 쪽 글과 퀴즈(「아래 두 층까지는 처음 맞추기 해법 그대로」), 강의 요약(「처음 맞추기 해법으로 아래 두 층을 맞춘 뒤」).
-   - `nav/next-step.ts` `NEXT_METHODS`(처음 맞추기 다음 권하는 해법 차례: 2단계 → CFOP → 루 → ZZ → 페트루스).
+   - `nav/next-step.ts` `NEXT_METHODS`(처음 맞추기 다음 권하는 해법 차례: 2단계 → CFOP → 루 → ZZ → 페트루스. 2026-12-08 「3×3 십자와 F2L」 강의를 맨 앞에 넣고 이름을 `NEXT_COURSES`로 바꿈).
 
    **5절 ④(CFOP에서 십자·F2L 강을 떼어 따로 강의로)를 하면 함께 바뀌는 곳**
    - `courses.ts` `REQUIRES`: `cfop: ["333-2look"]`과, CFOP를 가리키는 `roux`·`zz`·`444-yau`·`bld-op`(머리 주석 「루·ZZ·블라인드는 CFOP의 F2L 짝·PLL 공식을 쓴다」). F2L만 쓰는 쪽은 새 강의를 가리키게 할지 정한다.
