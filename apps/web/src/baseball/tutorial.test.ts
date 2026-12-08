@@ -2,10 +2,12 @@
 import { baseballBeginnerBot } from "@game/baseball-ai";
 import {
   type Action,
+  allNumbers,
   candidatesFor,
   cluesOf,
   createBaseballScenario,
   type GameEvent,
+  score,
   viewOf,
 } from "@game/baseball-engine";
 import { describe, expect, it } from "vitest";
@@ -119,5 +121,37 @@ describe("숫자야구 튜토리얼 장면", () => {
         expect(step.answer).toBeGreaterThanOrEqual(0);
         expect(step.answer).toBeLessThan(step.options.length);
       }
+  });
+});
+
+describe("실전 「맞히는 순서」의 횟수", () => {
+  /** 123·456을 먼저 묻고 그다음 남은 후보 가운데 가장 작은 수를 물어 맞히기까지의 횟수 */
+  function solveInOrder(secret: string): number {
+    const clues: { guess: string; strikes: number; balls: number }[] = [];
+    for (;;) {
+      const fixed = ["123", "456"][clues.length];
+      const guess =
+        fixed ?? (candidatesFor(BASEBALL_TUTORIAL_RULES, clues)[0] as string);
+      const answer = score(secret, guess);
+      clues.push({ guess, ...answer });
+      if (answer.strikes === 3) return clues.length;
+    }
+  }
+
+  it("설명에 적은 「가장 많이 n번」·「평균」은 그 차례로 504개 비밀 수를 모두 풀어 잰 값이다", () => {
+    const secrets = allNumbers(BASEBALL_TUTORIAL_RULES);
+    const counts = secrets.map(solveInOrder);
+    const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
+    // 문서 1절에 옮겨 둔 값: 평균 4.81번, 가장 많이 7번
+    expect(mean.toFixed(2)).toBe("4.81");
+    expect(Math.max(...counts)).toBe(7);
+
+    const real = BASEBALL_LESSONS.find((l) => l.id === "real");
+    const body = real?.steps.flatMap((s) =>
+      s.kind === "explain" ? s.body : [],
+    );
+    const line = body?.find((b) => b.includes("123과 456을 먼저 묻고"));
+    expect(line).toContain(`**${Math.max(...counts)}번** 안에 맞혀요`);
+    expect(line).toContain(`평균은 ${mean.toFixed(1)}번이에요.`);
   });
 });
