@@ -11,8 +11,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  NYRONGPPONG_DECK_END_NOTE,
   NYRONGPPONG_RULE_ITEMS,
   NYRONGPPONG_STOP_OPTION_NOTE,
+  NYRONGPPONG_YAK_NOTE,
   nyrongppongRulesSummary,
   stopLimitLabel,
 } from "./rules-screen";
@@ -47,6 +49,13 @@ describe("나이롱뽕 규칙 화면", () => {
     expect(ruleItem("자연뽕")).toContain("같은 달 석 장 이상");
   });
 
+  it("약·더미 끝: 나머지 사람은 손에 남은 「벌점」을 받는다고 한다", () => {
+    expect(NYRONGPPONG_YAK_NOTE).toContain("나머지는 손에 남은 벌점을 받아요.");
+    expect(NYRONGPPONG_DECK_END_NOTE).toBe(
+      "더미가 다 떨어지면 판이 끝나고, 모두 손에 남은 벌점을 받아요.",
+    );
+  });
+
   it("스톱: 「숫자 합」이 아니라 「벌점」이 한도 이하라고 한다", () => {
     const text = ruleItem("스톱");
     expect(text).toContain("남은 벌점이 옵션에서 정한 값 이하");
@@ -61,9 +70,11 @@ describe("나이롱뽕 옵션 화면·방 규칙 요약", () => {
   });
 
   it("스톱 칩 이름은 한도마다 「벌점 n 이하」, 0이면 「스톱 없음」이다", () => {
-    expect(STOP_OPTIONS.map(stopLimitLabel)).toEqual(
-      STOP_OPTIONS.map((v) => (v === 0 ? "스톱 없음" : `벌점 ${v} 이하`)),
-    );
+    expect(STOP_OPTIONS.map(stopLimitLabel)).toEqual([
+      "벌점 10 이하",
+      "벌점 5 이하",
+      "스톱 없음",
+    ]);
   });
 
   it("방 규칙 요약도 같은 이름을 쓴다", () => {

@@ -28,8 +28,10 @@ import { type HostRestore, hostedRoom } from "@/net/host-store";
 import { nyrongppongRoom } from "../online";
 import { useNyrongppongTutorialProgress } from "../progress";
 import {
+  NYRONGPPONG_DECK_END_NOTE,
   NYRONGPPONG_RULE_ITEMS,
   NYRONGPPONG_STOP_OPTION_NOTE,
+  NYRONGPPONG_YAK_NOTE,
   stopLimitLabel,
 } from "../rules-screen";
 import { endNyrongppongSession } from "../session";
@@ -174,9 +176,7 @@ function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
         <div>
           <dt className="font-bold text-amber-200">약</dt>
           <dd className="leading-relaxed opacity-85">
-            더미에서 가져온 뒤 손의 여섯 장이 아래 모양 가운데 하나이면 약을
-            내고 판을 끝내요. 약을 낸 사람은 아래 약 점수가 그 판 벌점이
-            되고(0점이나 마이너스), 나머지는 손에 남은 합을 받아요.
+            <RichText text={NYRONGPPONG_YAK_NOTE} />
             <ul className="list-inside list-disc">
               {YAK_INFO.map((y) => (
                 <li key={y.kind}>
@@ -189,7 +189,7 @@ function NyrongppongRulesScreen({ onBack }: { onBack: () => void }) {
         <div>
           <dt className="font-bold text-amber-200">더미 끝</dt>
           <dd className="leading-relaxed opacity-85">
-            더미가 다 떨어지면 판이 끝나고, 모두 손에 남은 합을 벌점으로 받아요.
+            <RichText text={NYRONGPPONG_DECK_END_NOTE} />
           </dd>
         </div>
       </dl>

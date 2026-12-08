@@ -18,6 +18,14 @@ export function nyrongppongRulesSummary(rules: NyrongppongRules): string {
 export const NYRONGPPONG_STOP_OPTION_NOTE =
   "뽕을 한 번 이상 한 뒤 손에 남은 벌점이 이 값 이하이면, 더미에서 가져오기 전에 스톱할 수 있어요.";
 
+/** 규칙 화면 「약」 항목 첫머리(뒤에 약 목록 `YAK_INFO`가 붙는다) */
+export const NYRONGPPONG_YAK_NOTE =
+  "더미에서 가져온 뒤 손의 여섯 장이 아래 모양 가운데 하나이면 약을 내고 판을 끝내요. 약을 낸 사람은 아래 약 점수가 그 판 벌점이 되고(0점이나 마이너스), 나머지는 손에 남은 벌점을 받아요.";
+
+/** 규칙 화면 「더미 끝」 항목 */
+export const NYRONGPPONG_DECK_END_NOTE =
+  "더미가 다 떨어지면 판이 끝나고, 모두 손에 남은 벌점을 받아요.";
+
 /** 나이롱뽕 규칙 한눈에 화면의 항목: [이름, 설명]. 엔진 규칙과 맞는지 시험이 본다(`rules-screen.test.ts`) */
 export const NYRONGPPONG_RULE_ITEMS: readonly (readonly [string, string])[] = [
   [

@@ -11,6 +11,7 @@ import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
 import { describeAction, explainNyrongppong, nyrongppongKit } from "../kit";
+import { penaltyLabel } from "../penalty-text";
 import { endText } from "./NyrongppongGame";
 
 /** 자동 재생에서 한 걸음 사이 시간 */
@@ -118,7 +119,7 @@ export function NyrongppongReplay({
               </span>
             ))}
             <span className="ml-auto text-white/70 text-xs tabular-nums">
-              손 {handValue(hand)} · 합계 {state.totals[seat] ?? 0}
+              {penaltyLabel(handValue(hand))} · 합계 {state.totals[seat] ?? 0}
             </span>
           </li>
         ))}

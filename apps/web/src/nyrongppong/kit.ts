@@ -32,6 +32,8 @@ import { obj } from "@/lib/josa";
 import { anyRound } from "@/stats/achievements";
 import type { GameRecord, RoundRecord } from "@/stats/records";
 
+import { penaltyLabel } from "./penalty-text";
+
 export type NyrongppongKit = GameKit<
   NyrongppongRules,
   NyrongppongState,
@@ -174,7 +176,7 @@ export function explainNyrongppong(
   const action = next.action as Action;
   const view = viewOf(state, next.seat);
   const situation = [
-    `${state.roundNumber}판, ${name(next.seat)} 손패 ${view.hand.length}장(합 ${handValue(view.hand)}), 더미 ${view.deckCount}장`,
+    `${state.roundNumber}판, ${name(next.seat)} 손패 ${view.hand.length}장(${penaltyLabel(handValue(view.hand))}), 더미 ${view.deckCount}장`,
   ];
   if (!view.decision) return { situation, verdict: null, reasons: [] };
   if (action.type === "stop" || action.type === "draw") {
