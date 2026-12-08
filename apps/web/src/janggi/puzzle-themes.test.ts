@@ -237,12 +237,12 @@ describe("양수겸장 묶음", () => {
     return `${pieces} | ${at(from)}-${at(to)}`;
   };
 
-  it("좌우를 뒤집어 같은 판을 하나로 세도 열두 문제다", () => {
+  it("좌우를 뒤집어 같은 판을 하나로 세도 문제 수가 줄지 않는다", () => {
     const forks = rows("fork").map(([, p]) => p);
     const shapes = new Set(
       forks.map((p) => [shape(p, false), shape(p, true)].sort()[0]),
     );
-    expect(shapes.size).toBe(12);
+    expect(shapes.size).toBe(forks.length);
   });
 });
 
