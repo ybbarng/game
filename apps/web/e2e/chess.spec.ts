@@ -598,6 +598,7 @@ test("체스 수 배우기: 오프닝·중반·종반 단원을 탭으로 고르
     "폰을 퀸으로 만들기",
     "킹과 폰",
     "바깥 패스 폰",
+    "루세나 자리에서 이기기",
     "필리도르 자리에서 비기기",
   ]);
   await page.screenshot({
@@ -1294,6 +1295,78 @@ test(
     await expect(status).toHaveText("퀸이 됐어요!");
     await expect(page.getByText(/수 만에 퀸을 만들었어요\./)).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-pawn-queen.png") });
+  },
+);
+
+test(
+  "체스 수 배우기: 루세나 자리는 방법을 먼저 읽고, 「수 보기」대로 두면 흑이 어떻게 두어도 정해진 수 안에 이기는 판이 된다",
+  // 휴대폰 세로에서도 눌러 두는지 보고 두 크기의 스크린샷을 남긴다
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 흑이 받기 전 잠깐 기다리는 시간(600ms)을 시계로 건너뛴다
+    await page.clock.install();
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "종반");
+    const rook = page.getByRole("region", { name: "루세나 자리에서 이기기" });
+    await expect(rook.getByText("0/3")).toBeVisible();
+    await rook.getByRole("button", { name: "풀기 시작" }).click();
+
+    // 처음 여는 연습은 단원부터: 맥락 → 루세나 자리 → 자르는 세로줄 → 다리 놓기 → 늘 지킬 것 → 방법 → 그림 다섯(둘째 킹 나가기, 초록 고리) → 연습
+    const lesson = page.getByRole("region", { name: "방법" });
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "룩 끝내기: 이기는 쪽",
+    );
+    await expect(
+      page.getByText("루세나 자리에서 이기기 방법 1/11"),
+    ).toBeVisible();
+    for (let i = 1; i < 8; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "그림으로 보기: 킹 나가기",
+    );
+    // 그림에서 방법이 고르는 수(b8 → c7)를 초록 고리로 보인다
+    await expect(page.locator('[data-hint="b8"]')).toHaveCount(1);
+    await expect(page.locator('[data-hint="c7"]')).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("chess-lucena-out.png") });
+    for (let i = 8; i < 11; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "그림으로 보기: 다리 놓기",
+    );
+    await page.getByRole("button", { name: "연습 시작" }).click();
+
+    const status = page.getByRole("status");
+    const prompt = (n: number) =>
+      `12수 안에 폰을 퀸으로 만들거나 흑 룩을 잡아 이기는 판을 만드세요. 지금 ${n}수째예요.`;
+    await expect(status).toHaveText(prompt(1));
+    let shot = false;
+    for (let move = 1; move <= 12; move++) {
+      await page.getByRole("button", { name: "수 보기" }).click();
+      await expect(page.getByTestId("endgame-step")).toBeVisible();
+      if (!shot && move === 3) {
+        await page.screenshot({
+          path: info.outputPath("chess-lucena-show.png"),
+        });
+        shot = true;
+      }
+      const hint = page.locator("[data-hint]");
+      const to = (await hint.nth(1).getAttribute("data-hint")) as string;
+      await tapSquare(page, to, false);
+      await expect(status).toHaveText(/흑이 두는 중…|이기는 판이 됐어요!/);
+      if ((await status.textContent()) === "이기는 판이 됐어요!") break;
+      await page.clock.fastForward(700);
+      await expect(status).toHaveText(prompt(move + 1));
+    }
+    await expect(status).toHaveText("이기는 판이 됐어요!");
+    // 방법대로 두면 b폰이 퀸이 되어 끝난다(흑 룩을 잡아 끝나지 않는다)
+    await expect(
+      page.getByText(
+        /\d+수 만에 폰을 퀸으로 만들었고, 흑이 그 퀸을 되잡히지 않고 잡을 수 없어요\./,
+      ),
+    ).toBeVisible();
+    await page.screenshot({ path: info.outputPath("chess-lucena-won.png") });
   },
 );
 

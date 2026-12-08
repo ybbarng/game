@@ -3,10 +3,18 @@
 import { parseFen, squareAt, squareName } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { playRook, type RookEnding, rankFor, toRookEnding } from "./krpkr";
+import {
+  playRook,
+  type RookEnding,
+  rankFor,
+  rookKey,
+  toRookEnding,
+} from "./krpkr";
 import {
   lucenaCanonical,
+  lucenaDefinition,
   lucenaMove,
+  mirrorRook,
   philidorAttack,
   philidorMove,
   philidorStarts,
@@ -78,6 +86,36 @@ describe("루세나 방법", () => {
       expect(rankFor("w", s.bk)).toBe(8);
       expect(s.br & 7).toBe((s.p & 7) - 1);
     }
+  });
+
+  it("강의의 루세나 자리는 흑 킹이 h쪽인 245판과 그 거울 245판이고, 모두 흑 킹이 8번째 가로줄에서 폰과 두 세로줄 이상 떨어지고 백 룩이 그 사이 1번째 가로줄, 흑 룩이 폰 너머 옆 세로줄의 1~7번째 가로줄에 있다", () => {
+    const list = lucenaDefinition();
+    expect(list.length).toBe(490);
+    // 거울 판은 서로 다른 판이다(같은 판이 두 번 들지 않는다)
+    const keys = new Set(list.map(rookKey));
+    expect(keys.size).toBe(490);
+    // 위키백과 첫 그림 꼴(흑 킹이 두 세로줄)과 그 거울을 품는다
+    expect(
+      lucenaCanonical().every(
+        (s) => keys.has(rookKey(s)) && keys.has(rookKey(mirrorRook(s))),
+      ),
+    ).toBe(true);
+    for (const s of list) {
+      const pf = s.p & 7;
+      const side = Math.sign((s.bk & 7) - pf);
+      expect(s.wk).toBe(s.p - 8);
+      expect(rankFor("w", s.p)).toBe(7);
+      expect(pf).toBeGreaterThanOrEqual(1);
+      expect(pf).toBeLessThanOrEqual(6);
+      expect(rankFor("w", s.bk)).toBe(8);
+      expect(Math.abs((s.bk & 7) - pf)).toBeGreaterThanOrEqual(2);
+      expect(rankFor("w", s.wr)).toBe(1);
+      expect(((s.wr & 7) - pf) * side).toBeGreaterThan(0);
+      expect(((s.bk & 7) - (s.wr & 7)) * side).toBeGreaterThan(0);
+      expect(s.br & 7).toBe(pf - side);
+      expect(rankFor("w", s.br)).toBeLessThanOrEqual(7);
+    }
+    expect(list.filter((s) => (s.bk & 7) > (s.p & 7)).length).toBe(245);
   });
 });
 
