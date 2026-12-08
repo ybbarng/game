@@ -21,6 +21,9 @@ import {
   ladderMoves,
   lifeKeyMoves,
   passAliveStones,
+  raceAfter,
+  raceKeyMoves,
+  raceWinner,
   snapbackGain,
   solveEndgame,
 } from "./puzzle";
@@ -56,6 +59,45 @@ describe("잡기 읽기", () => {
   it("쉬어도 활로가 남으면 정한 수 안에 따낼 수 없다", () => {
     const b = board([], ["E5"]);
     expect(canCapture(b, 1, p("E5"), 3)).toBe(false);
+  });
+
+  it("노리는 무리가 둘이면 하나만 따내도 된다: 두 백 돌 사이에 두는 양단수만 두 수 안에 따내고, 한 무리만 노리면 못 따낸다", () => {
+    // E4·E2 백 돌, 둘 다 활로 둘. E3에 두면 둘 다 단수
+    const b = board(["E5", "D4", "D2", "E1"], ["E4", "E2"]);
+    expect(captureMoves(b, 1, [p("E4"), p("E2")], 2)).toEqual([p("E3")]);
+    expect(captureMoves(b, 1, p("E4"), 2)).toEqual([]);
+    // 백은 한쪽을 살린다. 남은 쪽은 다음 수에 따낸다
+    const da = tryPlace(b, p("E3"), 1);
+    if (!da.ok) throw new Error(da.error);
+    const saved = bestDefense(da.board, 1, [p("E4"), p("E2")], 1);
+    expect([p("F4"), p("F2")]).toContain(saved);
+  });
+});
+
+describe("수상전 읽기(두 무리를 함께)", () => {
+  // 아래 변: 흑 C1·D1·D2(공배 C2·D3 둘), 백 E2~G1 여섯 점(공배 E3·F3·G3 셋). 둘레 벽은 판 밖 쪽에 활로가 있다
+  const b = board(
+    ["E4", "F4", "G4", "H4", "H3", "D2", "H2", "C1", "D1", "H1"],
+    ["B4", "C4", "D4", "B3", "B2", "E2", "F2", "G2", "B1", "E1", "F1", "G1"],
+  );
+  const race = {
+    black: p("C1"),
+    white: p("E2"),
+    area: ["C3", "C2", "D3", "E3", "F3", "G3"].map(p),
+  };
+
+  it("흑 공배가 모자라 백 공배를 메워서는 지고, 흑 공배를 늘리는 D3만 이긴다(수 늘리기)", () => {
+    expect(raceKeyMoves(b, race, 14)).toEqual([p("D3")]);
+    expect(raceAfter(b, race, p("E3"), 14)).toBe(2);
+  });
+
+  it("쉬면 백이 이기고, 수가 모자라면 아무도 못 따낸 것(0)이다", () => {
+    expect(raceAfter(b, race, null, 14)).toBe(2);
+    expect(raceWinner(b, race, 1, 2)).toBe(0);
+  });
+
+  it("둘 수 없는 자리(이미 돌이 있음)는 null이다", () => {
+    expect(raceAfter(b, race, p("E2"), 14)).toBeNull();
   });
 });
 

@@ -56,41 +56,61 @@ function adjacentEnemies(board: Board, at: number) {
   return out;
 }
 
+/**
+ * 노리는 무리: 돌 자리 하나, 또는 여럿(양단수처럼 그 가운데 하나만 따내면 되는 문제).
+ * 여럿이면 후보는 무리마다의 후보를 합치고, 하나라도 따내면 따낸 것이다
+ */
+export type CaptureTarget = number | readonly number[];
+
+const targetList = (target: CaptureTarget): readonly number[] =>
+  typeof target === "number" ? [target] : target;
+
+/** 노리는 무리 가운데 하나라도 따냈나(그 자리에 받는 쪽 돌이 없다) */
+function anyCaptured(board: Board, attacker: Stone, target: CaptureTarget) {
+  return targetList(target).some((t) => board[t] !== other(attacker));
+}
+
 /** 받는 쪽 후보: 활로로 뻗기, 붙은 상대 무리 따내기·단수 치기 */
-function defenseCandidates(board: Board, target: number): number[] {
-  const set = new Set(groupOf(board, target).liberties);
-  for (const e of adjacentEnemies(board, target))
-    if (e.liberties.length <= 2) for (const l of e.liberties) set.add(l);
+function defenseCandidates(board: Board, target: CaptureTarget): number[] {
+  const set = new Set<number>();
+  for (const t of targetList(target)) {
+    for (const l of groupOf(board, t).liberties) set.add(l);
+    for (const e of adjacentEnemies(board, t))
+      if (e.liberties.length <= 2) for (const l of e.liberties) set.add(l);
+  }
   return [...set];
 }
 
 /** 공격하는 쪽 후보: 무리 활로와 활로 둘레 빈 자리 */
-function attackCandidates(board: Board, target: number): number[] {
+function attackCandidates(board: Board, target: CaptureTarget): number[] {
   const size = sizeOf(board);
-  const libs = groupOf(board, target).liberties;
-  const set = new Set(libs);
-  if (libs.length >= 2)
-    for (const l of libs)
-      for (const n of neighbors(l, size)) if (board[n] === 0) set.add(n);
+  const set = new Set<number>();
+  for (const t of targetList(target)) {
+    const libs = groupOf(board, t).liberties;
+    for (const l of libs) set.add(l);
+    if (libs.length >= 2)
+      for (const l of libs)
+        for (const n of neighbors(l, size)) if (board[n] === 0) set.add(n);
+  }
   return [...set];
 }
 
 /**
- * `attacker`가 둘 차례에, 노리는 무리(`target` 자리의 돌)를 `n`수 안에 따낼 수 있나.
+ * `attacker`가 둘 차례에, 노리는 무리(`target` 자리의 돌, 여럿이면 그 가운데 하나)를 `n`수 안에 따낼 수 있나.
  * 받는 쪽은 무엇을 두든(후보 안에서, 쉬기 포함) 막지 못해야 한다
  */
 export function canCapture(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   n: number,
   path: Set<string> = new Set([boardHash(board)]),
   memo: Map<string, boolean> = new Map(),
 ): boolean {
-  if (board[target] !== other(attacker)) return true;
+  if (anyCaptured(board, attacker, target)) return true;
   if (n <= 0) return false;
   // 한 수에 활로는 하나만 줄일 수 있다. 받는 쪽이 쉬기만 해도 활로가 남는다.
-  if (libertyCount(board, target) > n) return false;
+  if (targetList(target).every((t) => libertyCount(board, t) > n)) return false;
   const key = `${boardHash(board)}:${n}`;
   const known = memo.get(key);
   if (known !== undefined) return known;
@@ -109,7 +129,7 @@ export function canCapture(
 function capturesAfter(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   at: number,
   n: number,
   path: Set<string>,
@@ -117,7 +137,7 @@ function capturesAfter(
 ): boolean {
   const next = place(board, at, attacker, path);
   if (!next) return false;
-  if (next.board[target] !== other(attacker)) return true;
+  if (anyCaptured(next.board, attacker, target)) return true;
   if (n <= 1) return false;
   const defender = other(attacker);
   path.add(next.key);
@@ -143,7 +163,7 @@ function capturesAfter(
 export function capturesWithin(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   at: number,
   n: number,
 ): boolean {
@@ -162,7 +182,7 @@ export function capturesWithin(
 export function captureMoves(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   n: number,
 ): number[] {
   const path = new Set([boardHash(board)]);
@@ -179,7 +199,7 @@ export function captureMoves(
 export function movesToCapture(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   n: number,
   history: Iterable<string> = [],
 ): number | null {
@@ -205,7 +225,7 @@ export function movesToCapture(
 export function bestDefense(
   board: Board,
   attacker: Stone,
-  target: number,
+  target: CaptureTarget,
   n: number,
   history: readonly string[] = [],
 ): number | null {
@@ -215,7 +235,7 @@ export function bestDefense(
   let bestCost = -1;
   for (const d of defenseCandidates(board, target)) {
     const tried = tryPlace(board, d, defender);
-    if (!tried.ok || tried.board[target] !== defender) continue;
+    if (!tried.ok || anyCaptured(tried.board, attacker, target)) continue;
     const key = boardHash(tried.board);
     if (seen.has(key)) continue;
     const cost =
@@ -629,6 +649,88 @@ export function lifeWrongMovesFail(
     if (!fails) return false;
   }
   return true;
+}
+
+/** 수상전을 읽는 판 둘레: 맞붙은 흑 무리·백 무리의 돌 하나씩과, 두 편이 두어 볼 빈 자리 */
+export interface RaceProblem {
+  black: number;
+  white: number;
+  area: readonly number[];
+}
+
+/** 수상전 결과: 먼저 상대 무리를 따낸 편(1 흑, 2 백). 0은 정한 수 안에 어느 쪽도 따내지 못함(빅이거나 수가 모자람) */
+export type RaceWinner = 0 | Stone;
+
+/**
+ * 수상전 읽기: 두 무리를 함께 읽는다. `toPlay` 차례에 시작해 두 편이 정한 자리 안(쉬기 포함)에서 번갈아 두어,
+ * 누가 먼저 상대 무리를 따내나. 둘 다 가장 좋게 둔다: 이길 수 있으면 이기고, 못 이기면 지지 않는(0) 쪽을 고른다.
+ * 두 편이 잇달아 쉬거나 `depth`수(두 편 합)를 다 두면 0이다. 읽는 길 위에서 같은 판이 다시 나오는 수는 두지 않는다
+ */
+export function raceWinner(
+  board: Board,
+  problem: RaceProblem,
+  toPlay: Stone,
+  depth: number,
+  passed = false,
+  path: Set<string> = new Set([boardHash(board)]),
+  memo: Map<string, RaceWinner> = new Map(),
+): RaceWinner {
+  if (board[problem.white] !== 2) return 1;
+  if (board[problem.black] !== 1) return 2;
+  if (depth <= 0) return 0;
+  const key = `${boardHash(board)}:${toPlay}:${depth}:${passed}`;
+  const known = memo.get(key);
+  if (known !== undefined) return known;
+  const rank = (w: RaceWinner) => (w === toPlay ? 2 : w === 0 ? 1 : 0);
+  // 쉬기: 두 편이 잇달아 쉬면 끝(따낸 편 없음)
+  let best: RaceWinner = passed
+    ? 0
+    : raceWinner(board, problem, other(toPlay), depth - 1, true, path, memo);
+  for (const at of problem.area) {
+    if (rank(best) === 2) break;
+    const next = place(board, at, toPlay, path);
+    if (!next) continue;
+    path.add(next.key);
+    const w = raceWinner(
+      next.board,
+      problem,
+      other(toPlay),
+      depth - 1,
+      false,
+      path,
+      memo,
+    );
+    path.delete(next.key);
+    if (rank(w) > rank(best)) best = w;
+  }
+  memo.set(key, best);
+  return best;
+}
+
+/** 흑이 `at`에 두면(null은 쉬기) 수상전이 어떻게 끝나나(그 뒤 백 차례, 두 편 모두 가장 좋게) */
+export function raceAfter(
+  board: Board,
+  problem: RaceProblem,
+  at: number | null,
+  depth: number,
+): RaceWinner | null {
+  if (at === null) return raceWinner(board, problem, 2, depth - 1, true);
+  const path = new Set([boardHash(board)]);
+  const next = place(board, at, 1, path);
+  if (!next) return null;
+  path.add(next.key);
+  return raceWinner(next.board, problem, 2, depth - 1, false, path);
+}
+
+/** 수상전 첫 수 가운데 흑이 먼저 백 무리를 따내게 되는 수들(정한 자리 차례) */
+export function raceKeyMoves(
+  board: Board,
+  problem: RaceProblem,
+  depth: number,
+): number[] {
+  return problem.area.filter(
+    (at) => raceAfter(board, problem, at, depth) === 1,
+  );
 }
 
 /** 끝내기 읽기 결과: 두 편이 가장 좋게 둘 때 끝난 판의 점수 차(흑 − 백, 덤 빼고)와, 그 점수 차를 내는 첫 수들(null은 쉬기) */
