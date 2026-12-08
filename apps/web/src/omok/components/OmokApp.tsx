@@ -129,7 +129,7 @@ function OmokOptions({ onBack }: { onBack: () => void }) {
       <ToggleSwitch
         on={s.showForbidden}
         onChange={(showForbidden) => s.set({ showForbidden })}
-        className="self-start text-sm"
+        className="-mx-2 self-start text-sm"
       >
         내 차례에 금지 자리를 ×로 보이기
       </ToggleSwitch>

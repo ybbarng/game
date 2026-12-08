@@ -137,7 +137,7 @@ function BaseballOptions({ onBack }: { onBack: () => void }) {
       <ToggleSwitch
         on={s.showHints}
         onChange={(showHints) => s.set({ showHints })}
-        className="self-start text-sm"
+        className="-mx-2 self-start text-sm"
       >
         지금까지 답과 맞는 후보 수 보이기
       </ToggleSwitch>
