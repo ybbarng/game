@@ -15,6 +15,10 @@ export function CounterTable() {
       data-counter-table
       className="mt-2 w-full table-fixed border-collapse text-center text-xs"
     >
+      <colgroup>
+        <col />
+      </colgroup>
+      <colgroup span={COUNTER_COLUMNS.length} />
       <thead>
         <tr>
           <td />

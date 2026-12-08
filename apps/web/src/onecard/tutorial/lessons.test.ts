@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 import { COUNTER_TABLE, rowOf, shortCardName } from "../counter-table";
 import {
+  AFTER_JOKER_QUIZ,
+  AFTER_JOKER_SCENE,
   BANKRUPT_SCENE,
   CALL_SCENE,
   CATCH_SCENE,
@@ -24,6 +26,8 @@ import {
   ONECARD_LESSONS,
   type OnecardLesson,
   SEVEN_SCENE,
+  STACK_QUIZ,
+  STACK_SCENE,
 } from "./lessons";
 import {
   createScriptBot,
@@ -344,9 +348,30 @@ describe("받아치기·마지막 카드 퀴즈(답은 엔진 판정)", () => {
     expect(drew.state.hands[0]).toHaveLength(3);
   });
 
-  it("공격 단원은 퀴즈 열(쌓인 장 수 하나, 받아치기 다섯, 마지막 카드 넷)이다", () => {
+  it("셋이 쌓이면 2+2+5 = 9장을 먹는다(엔진으로 센 답)", () => {
+    expect(STACK_QUIZ.options[STACK_QUIZ.answer]).toBe("9장");
+    expect(STACK_QUIZ.explain).toContain("모두 9장이 쌓였어요.");
+    const { state } = runScene(STACK_SCENE, [
+      { type: "play", card: "S2" },
+      { type: "draw" },
+    ]);
+    expect(state.hands[0]).toHaveLength(2 + 9);
+  });
+
+  it("조커 공격을 먹은 뒤에는 공격이 끝나고 맨 위가 조커라 아무 카드나 낸다", () => {
+    expect(AFTER_JOKER_QUIZ.options[AFTER_JOKER_QUIZ.answer]).toBe(
+      "◆8·♥5·♣10 모두",
+    );
+    const { state } = runScene(AFTER_JOKER_SCENE, []);
+    expect(state.turn).toBe(0);
+    expect(state.attack).toBe(0);
+    expect(state.pile.at(-1)).toBe("JK");
+    expect(state.hands[1]).toHaveLength(4 + 5);
+  });
+
+  it("공격 단원은 퀴즈 열둘(쌓인 장 수 둘, 받아치기 다섯, 조커 공격 뒤 하나, 마지막 카드 넷)이다", () => {
     const attack = ONECARD_LESSONS.find((l) => l.id === "attack");
-    expect(attack?.steps.filter((s) => s.kind === "quiz")).toHaveLength(10);
+    expect(attack?.steps.filter((s) => s.kind === "quiz")).toHaveLength(12);
   });
 });
 

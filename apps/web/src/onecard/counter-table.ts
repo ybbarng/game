@@ -27,7 +27,6 @@ export type CounterVerdict = "yes" | "sameSuit" | "no";
 
 export interface CounterKind {
   id: "2" | "A" | "joker" | "other";
-  /** 표 머리글 */
   label: string;
   has: (card: OnecardCard) => boolean;
 }
@@ -98,7 +97,6 @@ export const COUNTER_TABLE: readonly CounterRow[] = COUNTER_ROWS.map((row) => ({
   })),
 }));
 
-/** 표 칸 글 */
 export const VERDICT_TEXT: Record<CounterVerdict, string> = {
   yes: "○",
   sameSuit: "같은 무늬만",

@@ -8,13 +8,14 @@ import {
   type OnecardView,
 } from "@game/onecard-engine";
 
-import { ro } from "@/lib/josa";
+import { copula, ro, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { namesTopic, rowOf, rowRule, shortCardName } from "../counter-table";
 import {
   ONECARD_TUTORIAL_RULES,
   type OnecardScene,
+  runScene,
   sceneState,
 } from "./script";
 
@@ -360,6 +361,82 @@ export const COUNTER_QUIZZES: readonly Quiz[] = [
   counterQuiz("JK", ["S2", "SA", "JC", "SK"], "can"),
 ];
 
+/** ♥2 공격에 내가 ♠2로 받아치면 컴퓨터가 ♠A로 다시 받아친다(셋이 쌓인다) */
+export const STACK_SCENE: OnecardScene = {
+  hands: [
+    ["S2", "C5", "D9"],
+    ["SA", "D4", "C3", "S8"],
+  ],
+  pile: ["H8", "H2"],
+  attack: 2,
+  script: { 1: [{ type: "play", card: "SA" }] },
+};
+
+/** 셋 이상 쌓인 장 수: 내가 받아치고 컴퓨터가 다시 받아친 뒤 내가 먹는 장 수를 엔진으로 센다 */
+function stackQuiz(): Quiz {
+  const { events } = runScene(STACK_SCENE, [
+    { type: "play", card: "S2" },
+    { type: "draw" },
+  ]);
+  const drew = events.find(
+    (e) => e.type === "drew" && e.seat === 0 && e.reason === "attack",
+  );
+  const count = drew?.type === "drew" ? drew.count : 0;
+  const parts = (["H2", "S2", "SA"] as const).map(
+    (c) =>
+      `${topic(shortCardName(c))} ${attackValue(c, ONECARD_TUTORIAL_RULES)}장`,
+  );
+  const options = ["7장", "9장", "11장"];
+  return {
+    kind: "quiz",
+    question:
+      "♥2(2장)에 내가 ♠2로 받아쳤더니 컴퓨터가 ♠A로 다시 받아쳤어요. 내가 받아치지 못하면 몇 장을 먹을까요?",
+    scene: STACK_SCENE,
+    options,
+    answer: options.indexOf(`${count}장`),
+    explain: `${copula(parts.join(", "))}. 모두 ${count}장이 쌓였어요.`,
+  };
+}
+
+/** 컴퓨터가 흑백 조커 공격을 먹은 뒤 내 차례. 맨 위는 그대로 흑백 조커다 */
+export const AFTER_JOKER_SCENE: OnecardScene = {
+  hands: [
+    ["H5", "D8", "C10"],
+    ["D4", "C3", "S8", "D7"],
+  ],
+  pile: ["S9", "JK"],
+  attack: 5,
+  turn: 1,
+  script: { 1: [{ type: "draw" }] },
+};
+
+/** 조커 공격을 먹은 뒤: 공격은 끝나고 맨 위가 조커라 아무 카드나 낸다(엔진으로 답) */
+function afterJokerQuiz(): Quiz {
+  const { state } = runScene(AFTER_JOKER_SCENE, []);
+  const hand = state.hands[0] ?? [];
+  const playable = new Set(
+    legalActions(state, 0).flatMap((a) => (a.type === "play" ? [a.card] : [])),
+  );
+  const all = hand.length > 0 && hand.every((c) => playable.has(c));
+  return {
+    kind: "quiz",
+    question:
+      "컴퓨터가 흑백 조커 공격(5장)을 받아치지 못하고 먹었어요. 맨 위는 그대로 흑백 조커예요. 이제 내 차례에 낼 수 있는 카드는?",
+    scene: AFTER_JOKER_SCENE,
+    options: [
+      `${hand.map(shortCardName).join("·")} 모두`,
+      "조커만",
+      "하나도 없어 먹는다",
+    ],
+    answer: onlyIndex([all, false, playable.size === 0]),
+    explain:
+      "먹으면 공격은 끝나요. 맨 위가 조커면 아무 카드나 낼 수 있어서 손패 석 장을 모두 낼 수 있어요.",
+  };
+}
+
+export const STACK_QUIZ: Quiz = stackQuiz();
+export const AFTER_JOKER_QUIZ: Quiz = afterJokerQuiz();
+
 /** 끝낼 수 없는 카드 퀴즈 셋: 2·A·조커 둘·7·J·Q·K가 모두 보기로 나오고, 공격받는 중 마지막 한 장도 */
 export const LAST_CARD_QUIZZES: readonly Quiz[] = [
   lastCardQuiz(["H2", "JK", "HA", "HQ"], "can"),
@@ -390,7 +467,7 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         body: [
           "낸 카드는 가운데에 쌓여요. 이것을 **버린 더미**라고 해요. 버린 더미 맨 위 카드와 **무늬가 같거나 숫자가 같은** 카드를 한 장 내요.",
           "맨 위가 ♥5면 ♥ 카드나 5를 낼 수 있어요.",
-          "**조커**는 맨 위 카드와 상관없이 아무 때나 낼 수 있고, 조커 다음에는 아무 카드나 낼 수 있어요. 다만 조커는 공격 카드라서, 다음 사람은 먼저 그 공격부터 처리해야 해요. 공격은 3단원에서 배워요.",
+          "**조커**는 맨 위 카드와 상관없이 아무 때나 낼 수 있고, 조커 다음에는 아무 카드나 낼 수 있어요. 다만 조커는 공격에도 쓰는 카드예요. 공격은 3단원에서 배워요.",
         ],
         scene: FOLLOW_SCENE,
       },
@@ -520,7 +597,7 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
           "공격을 받으면 공격 카드로 **받아쳐서** 다음 사람에게 넘길 수 있어요. 그러면 먹을 장 수가 더해져요. 이것을 장 수가 **쌓인다**고 해요. 받아치는 것을 「막는다」고도 해요.",
           "판 그림의 「공격 +2」는 지금 먹어야 할 장 수예요.",
           "**2** 위에는 아무 2, 같은 무늬 A(♥2 위에는 ♥A), 조커. **A** 위에는 아무 A, 조커. ♠A도 A예요. **조커** 위에는 다른 조커만(흑백 조커 위에는 컬러 조커, 컬러 조커 위에는 흑백 조커). 그 밖의 카드로는 받아칠 수 없어요.",
-          "받아칠 카드가 없으면 쌓인 장 수를 **모두 먹고** 차례가 끝나요. 공격도 거기서 끝나, 다음 사람은 평소처럼 맨 위 카드와 무늬나 숫자를 맞춰 내요.",
+          "받아칠 카드가 없으면 쌓인 장 수를 **모두 먹고** 차례가 끝나요. 공격도 거기서 끝나, 다음 사람은 평소처럼 맨 위 카드와 무늬나 숫자를 맞춰 내요. 맨 위가 조커면 아무 카드나 낼 수 있어요.",
         ],
         scene: COUNTER_SCENE,
       },
@@ -532,7 +609,9 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         answer: 1,
         explain: "2장에 2장이 쌓여 4장이에요.",
       },
+      STACK_QUIZ,
       ...COUNTER_QUIZZES,
+      AFTER_JOKER_QUIZ,
       {
         kind: "explain",
         title: "마지막 카드",
