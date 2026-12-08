@@ -99,7 +99,7 @@
 2. **중급 「좋은 질문은 고르게 나눈다」·「후보 밖의 수 묻기」**: 이 게임만의 실력이 여기서 나온다. 문제 약 25개. 필요한 도구 둘: 질문 하나의 답 묶음 크기를 내는 함수(예: `numbers.ts`에 `partitionOf(물을 수, 남은 후보)`, 지금은 `bestGuess` 안에만 있다)와, 문제 장면을 고르는 스크립트(2절 중급 머리말의 기준). 1절 표의 세 자리 두 규칙 값 가운데 ③·④의 평균과 괄호 값을 시험으로 옮겨(둘 합쳐 1초 안쪽) 숫자를 이 문서와 묶는다. ④는 `bestGuess`의 보정 없이 1절 셈 방법대로 셈한다.
 3. **고급 「맞힐 확률 키우기」**: 서로 맞히기 판의 승부처다. 문제 약 8개, 위 함수로 셈한다.
 
-그다음 「0을 쓰는 판과 네 자리」, 「평균과 최악」, 「첫 질문은 무엇이든 같다」, 「남은 후보 화면 쓰기」, 「고수와 겨루기」 차례로 한다. 문제 화면은 바둑·장기의 문제 화면(`components/study`의 `PuzzleScreen`)이 아니라 배우기의 퀴즈 모양(질문 + 보기)으로 충분하다. 단원 글은 지금 배우기 단원 자료(`apps/web/src/baseball/tutorial.ts`의 `BASEBALL_LESSONS`)와 같은 모양으로 쓰고, 말투는 해요체 마침표 문장이다(`docs/standing-rules.md` 3절).
+그다음 「0을 쓰는 판과 네 자리」, 「평균과 최악」, 「첫 질문은 무엇이든 같다」, 「남은 후보 화면 쓰기」, 「고수와 겨루기」 차례로 한다. 문제 화면은 바둑·장기의 문제 화면(`components/study`의 `PuzzleScreen`)이 아니라 배우기의 퀴즈 모양(질문 + 보기)으로 충분하다. 단원 글은 지금 배우기 단원 자료(`apps/web/src/baseball/tutorial.ts`의 `BASEBALL_LESSONS`)와 같은 모양으로 쓰고, 말투는 해요체 마침표 문장이다(`docs/standing-rules.md` 3절). 새 단원마다 그 단원이 처음 쓰는 낱말(예: 「답 묶음」·「평균 남는 후보」)을 용어 목록에 더해, 지금 용어 순서 시험(`apps/web/src/baseball/tutorial-terms.test.ts`, 공통 `tutorial/term-order-suite.ts`)이 뜻을 알리기 전에 쓰지 않는지 문장마다 보게 한다(고정 규칙 1절).
 
 ## 4. 정할 것
 
@@ -109,6 +109,6 @@
 
 ## 근거 자료
 
-- 이 저장소: `docs/34-number-baseball.md`(규칙·컴퓨터 단계·bench), `packages/baseball-engine/src/numbers.ts`(판정·후보), `packages/baseball-ai/src/bots.ts`(고수), `apps/web/src/baseball/tutorial.ts`(지금 단원).
+- 이 저장소: `docs/34-number-baseball.md`(규칙·컴퓨터 단계, 컴퓨터끼리 수백 판을 둬 잰 단계별 세기), `packages/baseball-engine/src/numbers.ts`(판정·후보), `packages/baseball-ai/src/bots.ts`(고수), `apps/web/src/baseball/tutorial.ts`(지금 단원).
 - 셈한 값: 2026-12-08 엔진과 같은 판정으로 모든 비밀 수를 따라가 센 값(1절, 셈 방법은 표 아래).
 - 영문 위키백과 「Bulls and cows」(2026-12-08 읽음): 네 자리 평균 최소 26274/5040 ≈ 5.21번, 7번 안에 모두 맞힐 수 있음. 그 글이 든 Knuth 「The Computer as a Master Mind」(1976~77)와 Slovesnov의 글은 열어 읽지 않았다(확인 안 함).
