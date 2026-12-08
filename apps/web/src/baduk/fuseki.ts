@@ -120,9 +120,9 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-approach",
-    name: "빈 귀가 없으면 다가가기(흑)",
+    name: "상대 귀에 다가가기(흑)",
     summary:
-      "네 귀가 다 찼어요. 굳힘·벌림 말고도, 상대 귀에 다가가 상대가 귀를 혼자 차지하지 못하게 할 수 있어요.",
+      "흑과 백이 네 귀를 나눠 가진 뒤에는 굳힘·벌림 말고도, 상대 귀에 다가가 상대가 귀를 혼자 차지하지 못하게 할 수 있어요.",
     learner: 0,
     start: EMPTY,
     source: SOURCE,

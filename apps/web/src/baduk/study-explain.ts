@@ -248,7 +248,7 @@ function throwInLines(puzzle: Capture, first: boolean): string[] {
     const libs = libertiesAfterExtend(hit.board, right);
     if (libs === null || libs < 2) continue;
     out.push(
-      `반대쪽 ${named(w)}에서 바로 단수를 치면 백이 ${named(right)}에 이어 활로가 ${ro(libsText(libs))} 늘어요.`,
+      `백 무리의 다른 활로 ${named(w)}에서 바로 단수를 치면 백이 ${named(right)}에 이어 활로가 ${ro(libsText(libs))} 늘어요.`,
     );
     break;
   }
@@ -372,7 +372,7 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
     case "throw-in":
       return [
         ...throwInLines(puzzle, false),
-        `${named(move)}에 두어 ${movesText(puzzle.within)} 안에 백 돌 ${size}개를 따냈어요.`,
+        `마지막에 ${named(move)}에 두어 백 돌 ${size}개를 따냈어요.`,
       ];
   }
 }
@@ -716,7 +716,7 @@ function explainWiden(puzzle: Life, first: boolean): string[] {
   out.push(
     before.length === 0
       ? `${move}에 두어 길목을 막으면 흑이 둘러싼 눈 자리 ${subj(listNames(after))} 생겨요.`
-      : `${move}에 두어 길목을 막으면 흑이 둘러싼 눈 자리가 ${listNames(before)}에서 ${listNames(after)}까지 늘어요.`,
+      : `${move}에 두어 길목을 막으면 흑이 둘러싼 눈 자리가 ${listNames(before)} ${places(before.length)}에서 ${ro(`${listNames(after)} ${places(after.length)}`)} 늘어요.`,
   );
   const theirs = tryPlace(board, right, 2);
   const rest = theirs.ok ? enclosedEyeSpace(theirs.board, area) : [];
@@ -930,7 +930,7 @@ function spotKind(s: { blackSente: boolean; whiteSente: boolean }): string {
 }
 
 /**
- * 네 곳 끝내기: 곳마다 크기와 종류, 양선수 → 흑의 선수 → 큰 후수 차례로 고른 첫 수, 흑이 둔 뒤 백·흑이 두는 곳.
+ * 네 곳 끝내기: 곳마다 크기와 종류, 양선수 → 흑의 선수 → 큰 후수 차례로 고른 첫 수와 백이 받는 자리.
  * 고른 판은 엔진 정답이 이 차례와 같다(endgame-four.test.ts). 뒤 문제도 문장마다 그 판의 자리를 짚는다
  */
 function fourLines(puzzle: Endgame, first: boolean): string[] {
@@ -941,25 +941,20 @@ function fourLines(puzzle: Endgame, first: boolean): string[] {
   const out: string[] = [];
   if (first)
     out.push(
-      "끝내기가 여러 곳이면 곳마다 크기와, 두면 상대가 받아야 하는지를 먼저 세요. 양선수, 흑의 선수, 큰 후수 차례로 둬요.",
+      "곳마다 두 가지를 세요. 몇 점짜리인지, 그리고 두면 상대 돌이 단수가 되어 상대가 꼭 받아야 하는지(선수)예요.",
     );
   out.push(
     `${copula(spots.map((s) => `${spotName(s)} ${s.size}점 ${spotKind(s)}`).join(", "))}.`,
   );
+  // 선수(양선수)면 백의 가장 좋은 수는 단수가 된 돌을 잇는 자리다(endgame-four.test.ts)
+  const reply = mine.mine.replies.map(named).join("·");
   const kind = spotKind(mine);
   out.push(
     kind === "양선수"
-      ? `양선수인 ${spotName(mine)} ${mine.size}점짜리부터 둬요. 누가 두어도 상대가 받아야 하는 곳이라, 미루면 백이 먼저 둬요.`
+      ? `양선수인 ${spotName(mine)}부터 둬요. 흑이 두면 백이 ${reply}에 이어 받아야 해서 다시 흑 차례예요. 미루면 거꾸로 백이 먼저 둬 흑이 받아야 해요.`
       : kind === "흑의 선수"
-        ? `${topic(`${spotName(mine)} ${mine.size}점짜리`)} 흑의 선수라 먼저 둬요. 백이 받은 뒤 다시 흑 차례예요.`
-        : `선수가 없어 가장 큰 ${spotName(mine)} ${mine.size}점짜리부터 둬요.`,
-  );
-  const line = playLine(puzzle, mine.move);
-  // 선수(양선수)면 백은 단수가 된 돌을 이어 받는다(endgame-four.test.ts)
-  out.push(
-    mine.blackSente
-      ? `흑이 ${mine.label}에 두자 백은 ${placeName(puzzle, line.white)}에 이어 받았고, 다시 흑 차례라 ${placeName(puzzle, line.black)}까지 뒀어요.`
-      : `흑이 ${mine.label}에 두자 백은 ${placeName(puzzle, line.white)}에 두고, 흑이 ${placeName(puzzle, line.black)}까지 뒀어요.`,
+        ? `${topic(spotName(mine))} 흑의 선수예요. 흑이 두면 백이 ${reply}에 이어 받아야 해서, 받은 뒤 다시 흑 차례라 먼저 둬요.`
+        : `선수가 없어 가장 큰 ${spotName(mine)}부터 둬요.`,
   );
   return out;
 }

@@ -5,7 +5,6 @@ import {
   groupOf,
   pointName,
   solveEndgame,
-  step,
   tryPlace,
 } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
@@ -13,7 +12,6 @@ import { koFree } from "./ko-free";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import {
-  defenseFor,
   endgameArea,
   judgeMove,
   PUZZLE_SIZE,
@@ -122,25 +120,16 @@ describe("네 곳 끝내기: 판 모양", () => {
 
 describe("네 곳 끝내기: 화면 판정", () => {
   it.each(rows)(
-    "%s: 정답을 두고 백이 받은 뒤 흑의 가장 좋은 수를 두면 풀리고 해설이 나온다. 다른 첫 수는 틀린 것이다",
+    "%s: 먼저 둘 곳(정답)에 두면 그 한 수로 풀리고 해설이 나온다. 다른 첫 수는 모두 틀린 것이다",
     (_id, p) => {
-      let state = puzzleState(p);
-      const wrong = spotsOf(p)
-        .flat()
-        .find((at) => at !== solutionOf(p)) as number;
-      expect(judgeMove(p, state, wrong, 0)).toBe("wrong");
-      expect(judgeMove(p, state, solutionOf(p), 0)).toBe("next");
-      const mine = step(state, 0, { type: "place", at: solutionOf(p) });
-      if (!mine.ok) throw new Error(mine.error);
-      const theirs = step(mine.state, 1, defenseFor(p, mine.state, 0));
-      if (!theirs.ok) throw new Error(theirs.error);
-      state = theirs.state;
-      const next = solveEndgame(state.board, endgameArea(p), 1).best.find(
-        (m) => m !== null,
-      );
-      if (next === undefined || next === null) throw new Error("둘 곳이 없다");
-      expect(judgeMove(p, state, next, 1)).toBe("solved");
-      expect(explainSolved(p, state.board, next, 2).length).toBeGreaterThan(2);
+      const state = puzzleState(p);
+      for (const at of spotsOf(p).flat())
+        if (at !== solutionOf(p))
+          expect(judgeMove(p, state, at, 0)).toBe("wrong");
+      expect(judgeMove(p, state, solutionOf(p), 0)).toBe("solved");
+      expect(
+        explainSolved(p, state.board, solutionOf(p), 1).length,
+      ).toBeGreaterThanOrEqual(2);
     },
   );
 });
