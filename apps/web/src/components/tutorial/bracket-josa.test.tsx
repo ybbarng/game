@@ -3,7 +3,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { bracketJosaRanges, hasBracketJosa } from "@/lib/bracket-josa";
+import {
+  bracketJosaRanges,
+  GLUE_MAX_CHARS,
+  glueRanges,
+  hasBracketJosa,
+  hasGlue,
+  unitJosaRanges,
+} from "@/lib/bracket-josa";
 
 import { RichText, richRuns } from "./RichText";
 
@@ -43,7 +50,74 @@ describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 �
   });
 });
 
+// `break-keep`도 「2.6% / 예요」처럼 %·° 같은 단위 기호 뒤에서는 줄을 바꾼다
+const unitGlued = (text: string) =>
+  unitJosaRanges(text).map(([s, e]) => text.slice(s, e));
+const allGlued = (text: string) =>
+  glueRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음으로 찾는다", () => {
+  it("% 뒤 조사는 숫자부터 낱말 끝까지 묶는다(윷 배우기 「모 2.6%예요.」)", () => {
+    expect(unitGlued("윷 13.0%, 도 11.5%, 모 2.6%예요.")).toEqual([
+      "2.6%예요.",
+    ]);
+    expect(unitGlued("기본값은 50%로 둬요")).toEqual(["50%로"]);
+    expect(unitGlued("30°는 기울기예요")).toEqual(["30°는"]);
+  });
+
+  it("숫자와 한글 단위(번·칸·점·가지)와 뒤 조사도 한 묶음이다", () => {
+    expect(unitGlued("모 1가지, 2번은 3칸을 가고 10점이에요.")).toEqual([
+      "1가지,",
+      "2번은",
+      "3칸을",
+      "10점이에요.",
+    ]);
+  });
+
+  it("뒤에 한글이 붙지 않은 숫자·단위 기호는 묶지 않는다", () => {
+    expect(unitGlued("개 34.6%, 걸 34.6% 예요")).toEqual([]);
+    expect(unitGlued("20:00.00 기록")).toEqual([]);
+  });
+
+  it(`보이는 글자가 ${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다(묶으면 좁은 상자 밖으로 넘친다)`, () => {
+    expect(unitGlued("평균 2,000,000번이면 돼요")).toEqual(["2,000,000번이면"]);
+    expect(unitGlued("평균 20,000,000번이면 돼요")).toEqual([]);
+    expect(unitGlued("배치는 43,252,003,274,489,856,000가지, 많아요")).toEqual(
+      [],
+    );
+  });
+
+  it("굵은 글씨 표시를 숫자와 조사 사이에 두어도 건너뛰어 본다", () => {
+    expect(hasGlue("모 **2.6%**예요.")).toBe(true);
+    expect(hasBracketJosa("모 **2.6%**예요.")).toBe(false);
+  });
+});
+
+describe("glueRanges: 괄호·낫표 묶음과 숫자·단위 묶음을 함께 찾는다", () => {
+  it("둘을 글 차례대로 모두 돌려준다", () => {
+    expect(allGlued("「고르게」는 50%, 「실제」에서 모는 2.6%예요")).toEqual([
+      "「고르게」는",
+      "「실제」에서",
+      "2.6%예요",
+    ]);
+  });
+
+  it("같은 낱말에 둘 다 있으면 넓은 쪽 하나로 합친다(「)를」과 「1칸)를」 → 「1칸)를」)", () => {
+    expect(allGlued("모는 2.6%라 빽도(뒤로 1칸)를 더 자주 봐요")).toEqual([
+      "2.6%라",
+      "1칸)를",
+    ]);
+  });
+});
+
 describe("RichText: 묶은 자리는 줄이 바뀌지 않는 묶음으로 그리고, 글자는 그대로다", () => {
+  it("% 뒤 조사도 whitespace-nowrap 묶음 하나에 넣는다", () => {
+    const html = renderToStaticMarkup(<RichText text="모 2.6%예요." />);
+    expect(html).toBe(
+      '모 <span class="whitespace-nowrap" data-keep-josa="true">2.6%예요.</span>',
+    );
+  });
+
   it("굵은 글씨 경계를 넘는 묶음도 같은 번호로 나눈다", () => {
     expect(richRuns("**「원카드!」**를 외쳐요")).toEqual([
       { text: "「원카드!」", bold: true, glue: 0 },
@@ -117,7 +191,7 @@ describe("게임 규칙 화면: 설명 칸은 괄호·낫표 뒤 조사를 묶�
       for (const m of body.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)) {
         const inner = (m[1] ?? "").trim();
         if (inner.startsWith("<RichText")) continue;
-        if (/\{\s*meaning\s*\}/.test(inner) || hasBracketJosa(inner))
+        if (/\{\s*meaning\s*\}/.test(inner) || hasGlue(inner))
           bad.push(`${name}: ${inner.slice(0, 40)}`);
       }
     expect(bad).toEqual([]);

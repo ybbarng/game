@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 
-import { bracketJosaRanges } from "@/lib/bracket-josa";
+import { glueRanges } from "@/lib/bracket-josa";
 
 import { SuitText } from "../SuitText";
 
 type Run = { text: string; bold: boolean; glue: number };
 
 /**
- * 글을 굵은 글씨 조각으로 나누고, 닫는 괄호·낫표와 뒤에 붙은 조사(「(손패)가」·「「원카드!」를」)는 같은 묶음 번호를 단다.
- * 묶음이 굵은 글씨 경계를 넘어도(`**「원카드!」**를`) 같은 번호다. 묶음 밖은 -1
+ * 글을 굵은 글씨 조각으로 나누고, 닫는 괄호·낫표와 뒤에 붙은 조사(「(손패)가」·「「원카드!」를」), 숫자·단위와 뒤 조사
+ * (「2.6%예요.」)는 같은 묶음 번호를 단다(`glueRanges`). 묶음이 굵은 글씨 경계를 넘어도(`**「원카드!」**를`,
+ * `**2.6%**예요`) 같은 번호다. 묶음 밖은 -1
  */
 export function richRuns(text: string): Run[] {
   const pieces = text
@@ -19,7 +20,7 @@ export function richRuns(text: string): Run[] {
         ? { text: part.slice(2, -2), bold: true }
         : { text: part, bold: false },
     );
-  const ranges = bracketJosaRanges(pieces.map((p) => p.text).join(""));
+  const ranges = glueRanges(pieces.map((p) => p.text).join(""));
   const glueAt = (i: number) => ranges.findIndex(([s, e]) => s <= i && i < e);
   const runs: Run[] = [];
   let at = 0;
@@ -47,7 +48,7 @@ function RunText({ run }: { run: Run }) {
 
 /**
  * `**굵게**`만 지원하는 아주 작은 글 표시. 무늬 기호는 설정한 표기 방식으로 그린다.
- * 닫는 괄호·낫표 뒤 조사에서 줄이 바뀌지 않게 그 자리를 줄바꿈 없는 묶음으로 감싼다(`lib/bracket-josa.ts`)
+ * 닫는 괄호·낫표 뒤 조사와 숫자·단위 뒤 조사(「2.6%예요」)에서 줄이 바뀌지 않게 그 자리를 줄바꿈 없는 묶음으로 감싼다(`lib/bracket-josa.ts`)
  */
 export function RichText({ text }: { text: string }) {
   const runs = richRuns(text);
