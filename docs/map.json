@@ -942,6 +942,10 @@
         {
           "label": "숫자야구",
           "path": "docs/34-number-baseball.md"
+        },
+        {
+          "label": "숫자야구 커리큘럼",
+          "path": "docs/60-curriculum-baseball.md"
         }
       ],
       "signs": [
@@ -981,6 +985,10 @@
         {
           "label": "윷놀이 설계",
           "path": "docs/37-yut.md"
+        },
+        {
+          "label": "윷놀이 커리큘럼",
+          "path": "docs/60-curriculum-yut.md"
         }
       ],
       "signs": [
@@ -1028,6 +1036,10 @@
         {
           "label": "새 3×3 해법 「공식 하나로 맞추기」 계획(미뤄 둔 일)",
           "path": "docs/56-one-alg-plan.md"
+        },
+        {
+          "label": "큐브 커리큘럼(해법 지도·강의 요약과 빈 곳)",
+          "path": "docs/60-curriculum-cube.md"
         }
       ],
       "signs": [
@@ -1374,6 +1386,10 @@
         {
           "label": "새 게임 체크리스트",
           "path": "docs/21-new-game-checklist.md"
+        },
+        {
+          "label": "은하 한 바퀴 커리큘럼",
+          "path": "docs/60-curriculum-galaxy.md"
         }
       ],
       "signs": [
