@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { KeyGuide } from "@/cube/components/KeyGuide";
 import { ViewHome } from "@/cube/components/ViewHome";
 import {
@@ -245,14 +246,9 @@ export function CubeLab() {
               </button>
             ))}
           </fieldset>
-          <label className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={stickerless}
-              onChange={(e) => setStickerless(e.target.checked)}
-            />
+          <ToggleSwitch on={stickerless} onChange={setStickerless}>
             스티커 없는 모양
-          </label>
+          </ToggleSwitch>
           <label className="flex items-center gap-1">
             회전 {moveMs}ms
             <input

@@ -50,7 +50,7 @@ import {
   treeNodes,
   tryExportPrivateKey,
 } from "./lab";
-import { Btn, Mono, Row, Toy, Verdict } from "./ui";
+import { Btn, Mono, Row, Toggle, Toy, Verdict } from "./ui";
 
 const START_NUMBERS = [3, 11, 19, 27, 38, 44];
 
@@ -364,14 +364,9 @@ export function PasskeyToy() {
             </Btn>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-white/70 text-xs">
-          <input
-            type="checkbox"
-            checked={noUv}
-            onChange={(e) => setNoUv(e.target.checked)}
-          />
+        <Toggle on={noUv} onChange={setNoUv}>
           지문·얼굴·PIN 없이 서명(본인 확인 표시 UV 끔)
-        </label>
+        </Toggle>
       </div>
       <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 font-mono text-[11px] text-white/70">
         🔒 {origin}/stardraw

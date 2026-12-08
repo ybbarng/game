@@ -11,6 +11,7 @@ import {
   TimePresetPicker,
   timePresetLabel,
 } from "@/components/TimePresetPicker";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { RichText } from "@/components/tutorial/RichText";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
@@ -125,15 +126,13 @@ function OmokOptions({ onBack }: { onBack: () => void }) {
           ))}
         </div>
       </Section>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={s.showForbidden}
-          onChange={(e) => s.set({ showForbidden: e.target.checked })}
-          className="size-4 accent-amber-300"
-        />
+      <ToggleSwitch
+        on={s.showForbidden}
+        onChange={(showForbidden) => s.set({ showForbidden })}
+        className="self-start text-sm"
+      >
         내 차례에 금지 자리를 ×로 보이기
-      </label>
+      </ToggleSwitch>
     </SubScreen>
   );
 }

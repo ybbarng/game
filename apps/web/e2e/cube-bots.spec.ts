@@ -8,6 +8,14 @@ import {
 } from "./cube";
 import { expect, type Page, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름(체크 상자 시절 글 그대로)의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /**
  * 컴퓨터 단계(docs/47 10-1·10-2): 단계 고르기의 예상 시간, 컴퓨터 여럿, 오늘의 섞기·제한 도전의 「컴퓨터와 겨루기」.
  * 시계는 가짜 시계라 컴퓨터 계획 시각을 감아서 본다. 3D 그림은 보지 않으므로 끈다.
@@ -122,7 +130,7 @@ test("컴퓨터와 대결: 단계마다 예상 시간이 보이고, 컴퓨터를
   );
   await page.locator("[data-cube-vs-bots]").selectOption("3");
   await shot(page, "bots-setup", info.project.name);
-  await page.getByLabel("15초 살펴보기").uncheck();
+  await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
   await page.locator("[data-cube-vs-start]").click();
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",
@@ -154,7 +162,7 @@ for (const [value, label, time, step] of [
       page.locator(`[data-cube-bot-level="${value}"]`),
     ).toContainText(time);
     await page.getByRole("button", { name: label, exact: true }).click();
-    await page.getByLabel("15초 살펴보기").uncheck();
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
     await page.locator("[data-cube-vs-start]").click();
     await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
       "data-cube-race-phase",
@@ -258,4 +266,12 @@ test("제한 도전: 컴퓨터도 같은 체력 규칙으로 겨루고, 점수�
   // 도전 기록은 내 판 하나
   await expect(page.locator("[data-cube-challenge-entry]")).toHaveCount(1);
   await shot(page, "bots-challenge-done", info.project.name);
+});
+
+test("대결 준비: 「15초 살펴보기」는 켜고 끄는 스위치", async ({
+  page,
+}, info) => {
+  await page.goto("/cube/vs");
+  await expectSwitchFlips(page, "15초 살펴보기");
+  await shot(page, "toggle-switch-vs", info.project.name);
 });

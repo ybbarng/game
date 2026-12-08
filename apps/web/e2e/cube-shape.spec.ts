@@ -90,7 +90,7 @@ test.describe("화면 시험(스크린샷을 찍지 않으면 3D 없음)", () =>
       "aria-pressed",
       "true",
     );
-    await page.getByLabel("15초 살펴보기").uncheck();
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
     // 「공식 보기」는 기본 허용
     await expect(
       page.locator('[data-cube-shape-formula-rule="on"]'),
@@ -287,7 +287,7 @@ test.describe("목표 그림: 거울 판을 단 3D 큐브", {
     await pickSize(page, "[data-cube-vs-size]", 3);
     await page.getByRole("button", { name: "입문", exact: true }).click();
     await page.locator('[data-cube-vs-party="shape"]').click();
-    await page.getByLabel("15초 살펴보기").uncheck();
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
     await page.locator("[data-cube-vs-start]").click();
     await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
       "data-cube-race-phase",

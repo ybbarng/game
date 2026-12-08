@@ -1,6 +1,14 @@
 import { installClock, no3d, pauseClock } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름(체크 상자 시절 글 그대로)의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /**
  * 큐브 타이머(/cube/timer, docs/47 6절). 아직 게임 목록에 없는 주소다.
  * 시계를 Playwright 가짜 시계로 바꿔, 살펴보기·준비 시간을 `fastForward`로 정확히 넘긴다.
@@ -125,4 +133,19 @@ test.describe("3D 없이", () => {
       await expect(page.locator("[data-cube-solve]")).toHaveCount(1);
     },
   );
+});
+
+test("타이머 설정: 켜고 끄는 세 설정이 스위치(이름은 체크 상자 시절 글 그대로)", async ({
+  page,
+}, info) => {
+  await no3d(page);
+  await page.goto("/cube/timer");
+  await page.getByText("설정·내보내기").click();
+  for (const name of ["15초 살펴보기", "도는 동안 숫자 숨기기", "소리"])
+    await expectSwitchFlips(page, name);
+  if (SAVE_SCREENSHOTS)
+    await page.screenshot({
+      path: `test-results/screens/toggle-switch-cube-timer-${info.project.name}.png`,
+      fullPage: true,
+    });
 });

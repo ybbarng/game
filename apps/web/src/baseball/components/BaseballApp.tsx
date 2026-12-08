@@ -9,6 +9,7 @@ import {
   TimePresetPicker,
   timePresetLabel,
 } from "@/components/TimePresetPicker";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
@@ -133,15 +134,13 @@ function BaseballOptions({ onBack }: { onBack: () => void }) {
         </div>
         <p className="text-xs opacity-60">{level?.description}</p>
       </Section>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={s.showHints}
-          onChange={(e) => s.set({ showHints: e.target.checked })}
-          className="size-4 accent-amber-300"
-        />
+      <ToggleSwitch
+        on={s.showHints}
+        onChange={(showHints) => s.set({ showHints })}
+        className="self-start text-sm"
+      >
         지금까지 답과 맞는 후보 수 보이기
-      </label>
+      </ToggleSwitch>
     </SubScreen>
   );
 }

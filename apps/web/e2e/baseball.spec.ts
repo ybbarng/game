@@ -2,6 +2,14 @@ import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름(체크 상자 시절 글 그대로)의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /** 세 자리·1~9 수를 작은 것부터(테스트가 차례로 물을 때) */
 const NUMBERS: string[] = [];
 for (const a of "123456789")
@@ -640,3 +648,15 @@ test(
     await page.screenshot({ path: info.outputPath("baseball-quit.png") });
   },
 );
+
+test("숫자야구 옵션: 「후보 수 보이기」는 켜고 끄는 스위치", async ({
+  page,
+}, info) => {
+  await page.goto("/baseball");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await expectSwitchFlips(page, "지금까지 답과 맞는 후보 수 보이기");
+  await page.screenshot({
+    path: `test-results/screens/toggle-switch-baseball-${info.project.name}.png`,
+    fullPage: true,
+  });
+});
