@@ -32,6 +32,7 @@ import { drillGoalMet, goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import { choicesOf } from "./pick-alg";
 import { cubieStageById } from "./size-stages";
+import { turnedBackSetup } from "./turn-back";
 import { type AnyStage, type DrillCase, stageSize } from "./types";
 
 /** 위치만 바꾸는 층 X를 돌리는 넷(X 자리에 U·D) */
@@ -153,32 +154,9 @@ export function caseSetup(stage: AnyStage, c: DrillCase): CubeMove[] {
   return invertMoves(parse(n, c.algs[0] as string));
 }
 
-/** 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로 */
-const ORIENTATIONS: readonly string[] = [
-  "",
-  "x",
-  "x2",
-  "x'",
-  "z",
-  "z'",
-].flatMap((a) => ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()));
-
-/**
- * 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84). 시작 모양 = 쥐기 → 채우기 → 이 돌리기 → 상황
- * 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다. 공식에 큐브 돌리기가 있으면(마주 봄
- * 「… U' y' …」) 공식을 다 친 뒤의 큐브는 그만큼 돌아간 채 맞는다(통과 판정은 센터 색 기준이라 상관없다). 드러난 큐브
- * 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 상황(루·코너 먼저 11)은 블럭 기준으로
- * 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를 떠난다)
- */
-export function setupTurnBack(n: number, setup: readonly CubeMove[]): string {
-  const rots = setup.filter((m) => isRotation(n, m));
-  if (rots.length === 0) return "";
-  const solved = solvedCube(n);
-  for (const g of ORIENTATIONS)
-    if (statesEqual(applyMoves(n, solved, [...parse(n, g), ...rots]), solved))
-      return g;
-  throw new Error("큐브 돌리기를 상쇄할 방향이 없다");
-}
+// 상황 만들기 수 안의 큐브 돌리기 상쇄는 `turn-back.ts`(공식 모음 그림·사이트 공식 연습과 함께 쓴다, docs/47 16-84).
+// 드러난 큐브 돌리기만 상쇄하므로, 가운데 줄·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 11상황(루 5, 코너 먼저
+// 「엣지」 6)은 가운데 칸이 쥔 방향과 다르다(시험이 목록으로 고정한다)
 
 /** 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서) */
 export function drillStartWith(
@@ -191,7 +169,7 @@ export function drillStartWith(
   const setup = caseSetup(stage, c);
   const moves = parse(n, stage.hold);
   for (const f of fill) moves.push(...parse(n, f));
-  moves.push(...parse(n, setupTurnBack(n, setup)), ...setup);
+  moves.push(...turnedBackSetup(n, setup));
   moves.push(...parse(n, turn));
   return applyMoves(n, solvedCube(n), moves);
 }

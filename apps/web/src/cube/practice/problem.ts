@@ -15,6 +15,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import type { GoalName } from "../learn/types";
+import { turnedBackSetup } from "./turn-back";
 import { type AnyStage, type DrillCase, stageSize } from "./types";
 
 /** 사이트 공식 연습·같이 하기의 큐브 크기(3×3 단계). Cubie는 단계마다 `stageSize` */
@@ -47,7 +48,10 @@ export interface ProblemBoard {
   goal: GoalName;
 }
 
-/** 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기 */
+/**
+ * 쥐기 + 상황 만들기(단원의 setup, 없으면 흔한 공식의 거꾸로) + 윗면 돌리기. 상황 만들기 안의 큐브 돌리기는 상쇄해
+ * 쥔 방향 그대로 놓는다(`turn-back.ts`, docs/47 16-85)
+ */
 export function caseStart(
   stage: PracticeStage,
   c: DrillCase,
@@ -59,7 +63,11 @@ export function caseStart(
     ? parseMoves(n, c.setup)
     : invertMoves(parseMoves(n, c.algs[0] as string));
   const top = turn ? parseMoves(n, turn) : [];
-  return applyMoves(n, solvedCube(n), [...hold, ...make, ...top]);
+  return applyMoves(n, solvedCube(n), [
+    ...hold,
+    ...turnedBackSetup(n, make),
+    ...top,
+  ]);
 }
 
 /** 쥐기 + 공식의 거꾸로(그 공식만으로 만든 모양. 시험이 단원 자료를 맞춰 볼 때 쓴다) */

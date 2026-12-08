@@ -20,7 +20,9 @@ use crate::judge::goal_met;
 use crate::judge::{drill_goal_met, Goal};
 use crate::mask::{mask_at_slots, mask_for, Visibility};
 use crate::notation::{invert_moves, parse_moves, CubeMove};
-use crate::practice::{alg_tokens, count_moves, stage_by_id, DrillCase, PracticeStage};
+use crate::practice::{
+    alg_tokens, count_moves, setup_turn_back, stage_by_id, DrillCase, PracticeStage,
+};
 use crate::rng::Rng;
 use crate::state::{apply_move, apply_moves, face_colors, solved_cube, State};
 use crate::topology::cube_topology;
@@ -132,37 +134,9 @@ pub fn case_setup(stage: &PracticeStage, c: &DrillCase) -> Vec<CubeMove> {
     }
 }
 
-/// 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로(사이트 `ORIENTATIONS`)
-fn orientations() -> Vec<String> {
-    ["", "x", "x2", "x'", "z", "z'"]
-        .iter()
-        .flat_map(|a| {
-            ["", "y", "y2", "y'"]
-                .iter()
-                .map(move |b| format!("{a} {b}").trim().to_string())
-        })
-        .collect()
-}
-
-/// 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84, 사이트 `setupTurnBack`). 시작 모양 = 쥐기 →
-/// 채우기 → 이 돌리기 → 상황 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다. 드러난
-/// 큐브 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 상황(루·코너 먼저 11)은 블럭
-/// 기준으로 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를 떠난다)
-pub fn setup_turn_back(n: usize, setup: &[CubeMove]) -> String {
-    let rots: Vec<CubeMove> = setup.iter().copied().filter(|m| m.is_rotation(n)).collect();
-    if rots.is_empty() {
-        return String::new();
-    }
-    let solved = solved_cube(n);
-    orientations()
-        .into_iter()
-        .find(|g| {
-            let mut moves = parse(n, g);
-            moves.extend(&rots);
-            apply_moves(n, &solved, &moves) == solved
-        })
-        .expect("큐브 돌리기를 상쇄할 방향")
-}
+// 상황 만들기 수 안의 큐브 돌리기 상쇄는 [`crate::practice::setup_turn_back`](공식 연습 `case_start`와 함께 쓴다, docs/47
+// 16-84·16-85). 드러난 큐브 돌리기만 상쇄하므로, 가운데 줄·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 11상황
+// (루 5, 코너 먼저 「엣지」 6)은 가운데 칸이 쥔 방향과 다르다(시험이 목록으로 고정한다)
 
 /// 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서). 시험·확인용으로 드러낸다
 pub fn drill_start_with(stage: &PracticeStage, c: &DrillCase, fill: &[&str], turn: &str) -> State {
@@ -828,7 +802,7 @@ mod tests {
     }
 
     // 시작 모양은 쥔 방향 그대로 놓인다: 상황 만들기 수에 큐브 돌리기(x·y·z)가 있어도(마주 봄 「… U' y' …」) 가운데 칸이
-    // 쥐기 방향이다. 다른 것은 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 정한 11상황뿐이다(루 블록·코너
+    // 쥐기 방향이다. 다른 것은 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 쥔 방향에서 옮긴 채 끝나는 정한 11상황뿐이다(루 블록·코너
     // 먼저 코너 블럭 기준으로 둔다, docs/47 16-84, 사이트 `drill.test.ts`). 모든 단계·상황 × 씨앗 넷
     #[test]
     fn drill_start_keeps_the_held_centers() {
@@ -854,7 +828,8 @@ mod tests {
                 }
             }
         }
-        assert!(checked > 1000, "{checked}");
+        // 홀수 크기 391상황 × 씨앗 넷(2026-12-08). 상황이 빠지면 실패한다
+        assert!(checked >= 1564, "{checked}");
         let want: std::collections::BTreeSet<String> = [
             "roux-sb/roux-sb-demo",
             "roux-sb/roux-sb-try",

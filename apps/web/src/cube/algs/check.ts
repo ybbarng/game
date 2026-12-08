@@ -27,12 +27,17 @@ import {
 import { ALG_SETS, type AlgSetInfo } from "../learn/alg-sets";
 import { centersSolved, goalMet, unpairedEdgeLines } from "../learn/judge";
 import type { AlgCase, AlgSet, GoalName } from "../learn/types";
+import { turnedBackSetup } from "../practice/turn-back";
 import { moveCounts, tidyAlg } from "./transform";
 
 const WHITE = U;
 
-/** 흰 면을 아래로 쥐고 연습하는 묶음(훈련과 같다) */
+/**
+ * 흰 면을 아래로 쥐고 연습하는 묶음(훈련과 같다). 4×4 패리티는 그 상황을 가르치는 강(「3×3처럼 풀기와 패리티」·야우
+ * 「3×3처럼 끝내기」)이 흰 면을 아래로 쥐고(z2) 마지막 층에서 보이므로 같이 쥔다(docs/47 16-85)
+ */
 const HELD: ReadonlySet<AlgSet> = new Set([
+  "parity-4x4",
   "oll",
   "pll",
   "f2l",
@@ -58,16 +63,25 @@ const apply = (n: number, s: PuzzleState, text: string) =>
 
 const startCache = new Map<string, PuzzleState>();
 
-/** 상황의 시작 큐브(훈련 「가리기」와 같은 쥔 방향) */
+/** 상황을 쥐는 돌리기("z2": 흰 면 아래로, "": 흰 면 위로) */
+export function caseHold(c: AlgCase): "z2" | "" {
+  return HELD.has(c.set) ? "z2" : "";
+}
+
+/**
+ * 상황의 시작 큐브(훈련 「가리기」와 같은 쥔 방향). 상황 만들기 안의 큐브 돌리기는 상쇄해 쥔 방향 그대로 놓는다
+ * (`turn-back.ts`, docs/47 16-85)
+ */
 export function caseStart(c: AlgCase): PuzzleState {
   const hit = startCache.get(c.id);
   if (hit) return hit;
   const n = setOf(c).size;
-  const base = HELD.has(c.set) ? apply(n, solvedCube(n), "z2") : solvedCube(n);
+  const hold = caseHold(c);
+  const base = hold ? apply(n, solvedCube(n), hold) : solvedCube(n);
   const setup = c.setup
     ? parseMoves(n, c.setup)
     : invertMoves(parseMoves(n, c.algs[0] as string));
-  const s = engineApply(n, base, setup);
+  const s = engineApply(n, base, turnedBackSetup(n, setup));
   startCache.set(c.id, s);
   return s;
 }
@@ -147,12 +161,33 @@ const ORIENTS = ["", "x", "x2", "x'", "z", "z'"].flatMap((a) =>
   ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()),
 );
 
+/**
+ * 칸 색을 센터 색이 가리키는 면 번호로 바꾼 것(패리티 판정은 센터가 모인 뒤라 센터 색으로 면을 안다). 그래서 흰 면
+ * 위로 쥐든 아래로 쥐든(z2) 같은 판정이 된다. 면마다 센터 색이 하나로 정해지지 않으면 null
+ */
+function paintedColors(n: number, t: PuzzleState): number[] | null {
+  const topo = cubeTopology(n);
+  const colors = faceColors(n, t);
+  const toFace = [-1, -1, -1, -1, -1, -1];
+  for (const p of topo.pieces) {
+    if (p.stickers.length !== 1) continue;
+    const s = p.stickers[0] as number;
+    const c = colors[s] as number;
+    const f = topo.stickers[s]?.face as number;
+    if (toFace[c] !== -1 && toFace[c] !== f) return null;
+    toFace[c] = f;
+  }
+  if (toFace.some((f) => f < 0)) return null;
+  return Array.from(colors, (c) => toFace[c] as number);
+}
+
 /** 윗층(U에 닿은 조각)을 뺀 나머지가 맞도록 큐브 방향을 맞춘 상태. 없으면 null */
 function alignBelowTop(n: number, s: PuzzleState): PuzzleState | null {
   const topo = cubeTopology(n);
   for (const r of ORIENTS) {
     const t = r ? apply(n, s, r) : s;
-    const colors = faceColors(n, t);
+    const colors = paintedColors(n, t);
+    if (!colors) continue;
     const ok = topo.pieces.every((p) => {
       const faces = p.stickers.map((i) => topo.stickers[i]?.face);
       if (faces.includes(U)) return true;
@@ -177,7 +212,7 @@ function permParity(p: number[]): number {
 /** 윗층 엣지 줄·코너 보기(아래가 맞게 방향을 맞춘 뒤). 줄은 묶여 있다고 본다 */
 function topPieces(n: number, t: PuzzleState) {
   const topo = cubeTopology(n);
-  const colors = faceColors(n, t);
+  const colors = paintedColors(n, t) as number[];
   const sides = [1, 2, 4, 5];
   const edgeLines = new Map<number, number[]>();
   const corners: { slot: string; piece: string }[] = [];
