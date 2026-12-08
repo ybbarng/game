@@ -1834,6 +1834,10 @@ test(
     await expect(random).toHaveAttribute("aria-checked", "false");
     await random.click();
     await expect(random).toHaveAttribute("aria-checked", "true");
+    // 마우스로 누르면 초점은 고른 상황 카드로 돌아간다(Esc·화살표·Enter가 고르기 창에 닿게)
+    await expect(
+      picker.locator('[data-mini-picker-card][aria-current="true"]'),
+    ).toBeFocused();
     expect(
       await page.evaluate(
         () =>
