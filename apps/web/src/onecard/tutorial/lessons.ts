@@ -1,14 +1,23 @@
 import type { Card } from "@game/mighty-engine";
-import type {
-  Action,
-  GameEvent,
-  OnecardCard,
-  OnecardView,
+import {
+  type Action,
+  attackValue,
+  type GameEvent,
+  legalActions,
+  type OnecardCard,
+  type OnecardView,
 } from "@game/onecard-engine";
 
+import { copula, ro, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-import type { OnecardScene } from "./script";
+import { namesTopic, rowOf, rowRule, shortCardName } from "../counter-table";
+import {
+  ONECARD_TUTORIAL_RULES,
+  type OnecardScene,
+  runScene,
+  sceneState,
+} from "./script";
 
 export { ONECARD_TUTORIAL_RULES, type OnecardScene } from "./script";
 
@@ -204,6 +213,237 @@ export const BANKRUPT_SCENE: OnecardScene = {
   attack: 3,
 };
 
+// ── 받아치기·마지막 카드 퀴즈(답은 엔진 판정으로) ──────────────────────
+
+type Quiz = Extract<OnecardLesson["steps"][number], { kind: "quiz" }>;
+
+/** 장면에서 내가 지금 낼 수 있는 카드(엔진 `legalActions`) */
+export function playableCards(scene: OnecardScene): Set<OnecardCard> {
+  return new Set(
+    legalActions(sceneState(scene), 0).flatMap((a) =>
+      a.type === "play" ? [a.card] : [],
+    ),
+  );
+}
+
+/** 상대 손패(장면 그림용). 장면에 쓴 카드와 겹치지 않게 고른다 */
+const FILLER: readonly OnecardCard[] = [
+  "C3",
+  "D4",
+  "S8",
+  "D7",
+  "C6",
+  "H4",
+  "S5",
+  "D9",
+];
+const opponent = (used: readonly OnecardCard[]) =>
+  FILLER.filter((c) => !used.includes(c)).slice(0, 4);
+
+/** 맨 위 `top`으로 공격받았고(장 수는 엔진 값) 손에 `hand`가 있는 장면 */
+export function counterScene(
+  top: OnecardCard,
+  hand: readonly OnecardCard[],
+): OnecardScene {
+  const under: OnecardCard = hand.includes("S9") ? "H8" : "S9";
+  return {
+    hands: [[...hand], opponent([...hand, under, top])],
+    pile: [under, top],
+    attack: attackValue(top, ONECARD_TUTORIAL_RULES),
+  };
+}
+
+/** 마지막 한 장 `card`만 남았고 맨 위가 ♥9인 장면 */
+export function lastCardScene(card: OnecardCard): OnecardScene {
+  return { hands: [[card], opponent([card, "H9"])], pile: ["H9"] };
+}
+
+/** 보기 가운데 맞는 것이 하나뿐이면 그 번호. 아니면 -1(퀴즈 시험이 잡는다) */
+function onlyIndex(flags: readonly boolean[]): number {
+  const hits = flags.flatMap((f, i) => (f ? [i] : []));
+  return hits.length === 1 ? (hits[0] as number) : -1;
+}
+
+/** 「X는 …할 수 있고, Y·Z는 …할 수 없어요.」 */
+function canCannot(
+  yes: readonly OnecardCard[],
+  no: readonly OnecardCard[],
+  verb: string,
+): string {
+  if (yes.length === 0) return `${namesTopic(no)} ${verb} 없어요.`;
+  if (no.length === 0) return `${namesTopic(yes)} ${verb} 있어요.`;
+  return `${namesTopic(yes)} ${verb} 있고, ${namesTopic(no)} ${verb} 없어요.`;
+}
+
+/**
+ * 받아치기 퀴즈: 맨 위 `top`으로 공격받았을 때 보기 카드 가운데 받아칠 수 있는(없는) 하나를 고른다.
+ * 보기는 손패 그대로라 장면을 엔진에 넣어 낼 수 있는 카드로 답을 정한다. 해설 첫 문장은 받아치기 표의 그 줄
+ */
+function counterQuiz(
+  top: OnecardCard,
+  options: readonly OnecardCard[],
+  ask: "can" | "cannot",
+): Quiz {
+  const scene = counterScene(top, options);
+  const playable = playableCards(scene);
+  const row = rowOf(top);
+  return {
+    kind: "quiz",
+    question: `${ro(shortCardName(top))} 공격받았어요(${scene.attack}장). 받아칠 수 ${ask === "can" ? "있는" : "없는"} 카드는?`,
+    scene,
+    options: options.map(shortCardName),
+    answer: onlyIndex(options.map((c) => playable.has(c) === (ask === "can"))),
+    explain: [
+      row ? rowRule(row) : "",
+      canCannot(
+        options.filter((c) => playable.has(c)),
+        options.filter((c) => !playable.has(c)),
+        "받아칠 수",
+      ),
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
+
+/** 마지막 카드 퀴즈: 맨 위 ♥9에 보기 카드 한 장만 남았을 때 끝낼 수 있는(없는) 하나를 고른다 */
+function lastCardQuiz(
+  options: readonly OnecardCard[],
+  ask: "can" | "cannot",
+): Quiz {
+  const ok = options.map((c) => playableCards(lastCardScene(c)).has(c));
+  return {
+    kind: "quiz",
+    question: `맨 위는 ♥9예요. 손에 한 장만 남았을 때, 마지막 한 장으로 낼 수 ${ask === "can" ? "있는" : "없는"} 카드는?`,
+    cards: pictureCards([...options]),
+    options: options.map(shortCardName),
+    answer: onlyIndex(ok.map((v) => v === (ask === "can"))),
+    explain: [
+      "공격 카드(2·A·조커)는 마지막 한 장으로 낼 수 없어요.",
+      canCannot(
+        options.filter((_, i) => ok[i]),
+        options.filter((_, i) => !ok[i]),
+        "낼 수",
+      ),
+    ].join(" "),
+  };
+}
+
+/** ♥2로 공격받았는데 마지막 한 장이 받아칠 수 있는 ♠2다 */
+export const LAST_COUNTER_SCENE: OnecardScene = counterScene("H2", ["S2"]);
+
+/** 공격받는 중 마지막 한 장: 받아칠 수 있는 공격 카드여도 내지 못하고 먹는다 */
+function lastCounterQuiz(): Quiz {
+  const scene = LAST_COUNTER_SCENE;
+  const canPlay = playableCards(scene).has("S2");
+  return {
+    kind: "quiz",
+    question: `♥2로 공격받았어요(${scene.attack}장). 손에는 ♠2 한 장만 남았어요. 어떻게 될까요?`,
+    scene,
+    options: [
+      "♠2로 받아치고 다 낸다",
+      `받아치지 못하고 ${scene.attack}장을 먹는다`,
+    ],
+    answer: canPlay ? 0 : 1,
+    explain: `♠2는 2 위에 받아칠 수 있는 카드지만, 공격 카드라 마지막 한 장으로 낼 수 없어요. 그래서 쌓인 ${scene.attack}장을 먹어요.`,
+  };
+}
+
+/**
+ * 받아치기 퀴즈 다섯: 받아치기 표의 모든 칸이 어느 퀴즈의 보기로 한 번 이상 나온다
+ * (2 위의 A는 같은 무늬·다른 무늬 둘 다). 시험이 칸마다 확인한다
+ */
+export const COUNTER_QUIZZES: readonly Quiz[] = [
+  counterQuiz("H2", ["DA", "C2", "HK"], "can"),
+  counterQuiz("H2", ["HA", "JK", "SA"], "cannot"),
+  counterQuiz("DA", ["D2", "CA", "DK"], "can"),
+  counterQuiz("DA", ["JC", "SA", "C2"], "cannot"),
+  counterQuiz("JK", ["S2", "SA", "JC", "SK"], "can"),
+];
+
+/** ♥2 공격에 내가 ♠2로 받아치면 컴퓨터가 ♠A로 다시 받아친다(셋이 쌓인다) */
+export const STACK_SCENE: OnecardScene = {
+  hands: [
+    ["S2", "C5", "D9"],
+    ["SA", "D4", "C3", "S8"],
+  ],
+  pile: ["H8", "H2"],
+  attack: 2,
+  script: { 1: [{ type: "play", card: "SA" }] },
+};
+
+/** 셋 이상 쌓인 장 수: 내가 받아치고 컴퓨터가 다시 받아친 뒤 내가 먹는 장 수를 엔진으로 센다 */
+function stackQuiz(): Quiz {
+  const { events } = runScene(STACK_SCENE, [
+    { type: "play", card: "S2" },
+    { type: "draw" },
+  ]);
+  const drew = events.find(
+    (e) => e.type === "drew" && e.seat === 0 && e.reason === "attack",
+  );
+  const count = drew?.type === "drew" ? drew.count : 0;
+  const parts = (["H2", "S2", "SA"] as const).map(
+    (c) =>
+      `${topic(shortCardName(c))} ${attackValue(c, ONECARD_TUTORIAL_RULES)}장`,
+  );
+  const options = ["7장", "9장", "11장"];
+  return {
+    kind: "quiz",
+    question:
+      "♥2(2장)에 내가 ♠2로 받아쳤더니 컴퓨터가 ♠A로 다시 받아쳤어요. 내가 받아치지 못하면 몇 장을 먹을까요?",
+    scene: STACK_SCENE,
+    options,
+    answer: options.indexOf(`${count}장`),
+    explain: `${copula(parts.join(", "))}. 모두 ${count}장이 쌓였어요.`,
+  };
+}
+
+/** 컴퓨터가 흑백 조커 공격을 먹은 뒤 내 차례. 맨 위는 그대로 흑백 조커다 */
+export const AFTER_JOKER_SCENE: OnecardScene = {
+  hands: [
+    ["H5", "D8", "C10"],
+    ["D4", "C3", "S8", "D7"],
+  ],
+  pile: ["S9", "JK"],
+  attack: 5,
+  turn: 1,
+  script: { 1: [{ type: "draw" }] },
+};
+
+/** 조커 공격을 먹은 뒤: 공격은 끝나고 맨 위가 조커라 아무 카드나 낸다(엔진으로 답) */
+function afterJokerQuiz(): Quiz {
+  const { state } = runScene(AFTER_JOKER_SCENE, []);
+  const hand = state.hands[0] ?? [];
+  const playable = new Set(
+    legalActions(state, 0).flatMap((a) => (a.type === "play" ? [a.card] : [])),
+  );
+  const all = hand.length > 0 && hand.every((c) => playable.has(c));
+  return {
+    kind: "quiz",
+    question:
+      "컴퓨터가 흑백 조커 공격(5장)을 받아치지 못하고 먹었어요. 맨 위는 그대로 흑백 조커예요. 이제 내 차례에 낼 수 있는 카드는?",
+    scene: AFTER_JOKER_SCENE,
+    options: [
+      `${hand.map(shortCardName).join("·")} 모두`,
+      "조커만",
+      "하나도 없어 먹는다",
+    ],
+    answer: onlyIndex([all, false, playable.size === 0]),
+    explain:
+      "먹으면 공격은 끝나요. 맨 위가 조커면 아무 카드나 낼 수 있어서 손패 석 장을 모두 낼 수 있어요.",
+  };
+}
+
+export const STACK_QUIZ: Quiz = stackQuiz();
+export const AFTER_JOKER_QUIZ: Quiz = afterJokerQuiz();
+
+/** 끝낼 수 없는 카드 퀴즈 셋: 2·A·조커 둘·7·J·Q·K가 모두 보기로 나오고, 공격받는 중 마지막 한 장도 */
+export const LAST_CARD_QUIZZES: readonly Quiz[] = [
+  lastCardQuiz(["H2", "JK", "HA", "HQ"], "can"),
+  lastCardQuiz(["H7", "HJ", "JC", "HK"], "cannot"),
+  lastCounterQuiz(),
+];
+
 // ── 단원 ──────────────────────────────────────────────
 
 export const ONECARD_LESSONS: readonly OnecardLesson[] = [
@@ -227,7 +467,7 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         body: [
           "낸 카드는 가운데에 쌓여요. 이것을 **버린 더미**라고 해요. 버린 더미 맨 위 카드와 **무늬가 같거나 숫자가 같은** 카드를 한 장 내요.",
           "맨 위가 ♥5면 ♥ 카드나 5를 낼 수 있어요.",
-          "**조커**는 맨 위 카드와 상관없이 아무 때나 낼 수 있고, 조커 다음에는 아무 카드나 낼 수 있어요. 다만 조커는 공격 카드라서, 다음 사람은 먼저 그 공격부터 처리해야 해요. 공격은 3단원에서 배워요.",
+          "**조커**는 맨 위 카드와 상관없이 아무 때나 낼 수 있고, 조커 다음에는 아무 카드나 낼 수 있어요. 다만 조커는 공격에도 쓰는 카드예요. 공격은 3단원에서 배워요.",
         ],
         scene: FOLLOW_SCENE,
       },
@@ -345,8 +585,8 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         kind: "explain",
         title: "공격 카드",
         body: [
-          "공격 카드를 내면 다음 사람이 카드를 먹어야 해요.",
-          "**2**는 2장, **A**는 3장, **♠A**는 5장, **흑백 조커**는 5장, **컬러 조커**는 7장이에요.",
+          "2·A·조커는 **공격 카드**예요. 공격 카드를 내면 다음 사람이 카드를 먹어야 해요.",
+          "**2**는 2장, **A**는 3장(**♠A**만 5장), **흑백 조커**는 5장, **컬러 조커**는 7장이에요.",
         ],
         cards: pictureCards(["H2", "DA", "SA", "JK", "JC"]),
       },
@@ -354,38 +594,39 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         kind: "explain",
         title: "받아치면 쌓여요",
         body: [
-          "공격을 받으면 공격 카드로 **받아쳐서** 다음 사람에게 넘길 수 있어요. 장 수는 **쌓여요**. 받아치는 것을 「막는다」고도 해요.",
-          "**2** 위에는 아무 2, 같은 무늬 A, 조커. **A** 위에는 아무 A, 조커. **조커** 위에는 조커만.",
-          "받아칠 카드가 없으면 쌓인 장 수를 **모두 먹고** 차례가 끝나요.",
+          "공격을 받으면 공격 카드로 **받아쳐서** 다음 사람에게 넘길 수 있어요. 그러면 먹을 장 수가 더해져요. 이것을 장 수가 **쌓인다**고 해요. 받아치는 것을 「막는다」고도 해요.",
+          "판 그림의 「공격 +2」는 지금 먹어야 할 장 수예요.",
+          "**2** 위에는 아무 2, 같은 무늬 A(♥2 위에는 ♥A), 조커. **A** 위에는 아무 A, 조커. ♠A도 A예요. **조커** 위에는 다른 조커만(흑백 조커 위에는 컬러 조커, 컬러 조커 위에는 흑백 조커). 그 밖의 카드로는 받아칠 수 없어요.",
+          "받아칠 카드가 없으면 쌓인 장 수를 **모두 먹고** 차례가 끝나요. 공격도 거기서 끝나, 다음 사람은 평소처럼 맨 위 카드와 무늬나 숫자를 맞춰 내요. 맨 위가 조커면 아무 카드나 낼 수 있어요.",
         ],
         scene: COUNTER_SCENE,
       },
       {
-        kind: "explain",
-        title: "마지막 카드",
-        body: [
-          "마지막 한 장은 **공격 카드(2·A·조커)로 끝낼 수 없어요.** 공격 카드는 미리 써 두세요.",
-        ],
-        scene: FINISH_SCENE,
-      },
-      {
         kind: "quiz",
         question:
-          "♥2(2장) 위에 ♠2로 받아쳤어요. 다음 사람이 막지 못하면 몇 장?",
+          "♥2(2장) 위에 ♠2로 받아쳤어요. 다음 사람이 받아치지 못하면 몇 장을 먹을까요?",
         options: ["2장", "4장", "5장"],
         answer: 1,
         explain: "2장에 2장이 쌓여 4장이에요.",
       },
+      STACK_QUIZ,
+      ...COUNTER_QUIZZES,
+      AFTER_JOKER_QUIZ,
       {
-        kind: "quiz",
-        question: "◆A로 공격받았어요. 받아칠 수 있는 카드는?",
-        options: ["◆2", "♣A", "◆K"],
-        answer: 1,
-        explain: "A 위에는 아무 A나 조커만 낼 수 있어요. 2로는 막을 수 없어요.",
+        kind: "explain",
+        title: "마지막 카드",
+        body: [
+          "마지막 한 장은 **공격 카드(2·A·조커)로 끝낼 수 없어요.** 그 한 장만 남으면 내지 못하고, 가져올 더미에서 한 장을 먹고 차례가 끝나요. 공격 카드는 미리 써 두세요.",
+          "2·A·조커 말고는 모두 마지막 한 장으로 낼 수 있어요. 7·J·Q·K도 돼요.",
+          "공격을 받는 중에 마지막 한 장이 받아칠 수 있는 공격 카드여도 낼 수 없어요. 쌓인 장 수를 먹어요.",
+        ],
+        scene: FINISH_SCENE,
       },
+      ...LAST_CARD_QUIZZES,
       {
         kind: "quiz",
-        question: "♥A와 ♥5가 남았어요. 맨 위는 ♥9. 무엇을 먼저 낼까요?",
+        question:
+          "공격받지 않은 내 차례예요. ♥A와 ♥5가 남았고 맨 위는 ♥9예요. 무엇을 먼저 낼까요?",
         scene: FINISH_SCENE,
         options: ["♥A", "♥5"],
         answer: 0,
