@@ -18,8 +18,21 @@ import {
 
 const other = (s: Stone): Stone => (s === 1 ? 2 : 1);
 
-/** `freeSide`가 모든 패를 이긴다고 보는 사활 읽기(그 편 수에는 같은 판 모양 금지를 걸지 않는다) */
-export function koReader(freeSide: Stone) {
+/**
+ * `freeSide`가 모든 패를 이긴다고 보는 사활 읽기(그 편 수에는 같은 판 모양 금지를 걸지 않는다).
+ * `pathInMemo`면 기억 열쇠에 읽는 길(지나온 판 모양들)을 넣는다. 엔진처럼 길을 빼면 길마다 막히는 수가 다른 판의 결과가
+ * 기억에서 섞일 수 있어, 그 영향이 없는지 견줄 때 쓴다(느리다)
+ */
+export function koReader(freeSide: Stone, pathInMemo = false) {
+  const memoKey = (
+    board: Board,
+    toPlay: Stone,
+    depth: number,
+    path: Set<string>,
+  ) =>
+    pathInMemo
+      ? `${boardHash(board)}:${toPlay}:${depth}:${[...path].sort().join(",")}`
+      : `${boardHash(board)}:${toPlay}:${depth}`;
   const place = (board: Board, at: number, stone: Stone, path: Set<string>) => {
     const tried = tryPlace(board, at, stone);
     if (!tried.ok) return null;
@@ -40,7 +53,7 @@ export function koReader(freeSide: Stone) {
     if (!owner) return false;
     if (passAliveStones(board, owner).has(problem.target)) return true;
     if (depth <= 0) return false;
-    const key = `${boardHash(board)}:${toPlay}:${depth}`;
+    const key = memoKey(board, toPlay, depth, path);
     const known = memo.get(key);
     if (known !== undefined) return known;
     let result: boolean;
@@ -97,7 +110,7 @@ export function koReader(freeSide: Stone) {
     if (!owner) return true;
     if (depth <= 0) return false;
     if (passAliveStones(board, owner).has(problem.target)) return false;
-    const key = `${boardHash(board)}:${toPlay}:${depth}`;
+    const key = memoKey(board, toPlay, depth, path);
     const known = memo.get(key);
     if (known !== undefined) return known;
     const killer = other(owner);
@@ -153,34 +166,30 @@ export function koSureAfter(
   problem: LifeProblem,
   at: number,
   depth: number,
+  pathInMemo = false,
 ): { goal: boolean; opposite: boolean } | null {
   const placed = tryPlace(board, at, 1);
   if (!placed.ok) return null;
   const after = placed.board;
   const path = () => new Set([boardHash(board), boardHash(after)]);
   const owner = board[problem.target];
+  const whiteWins = koReader(2, pathInMemo);
+  const blackWins = koReader(1, pathInMemo);
   if (owner === 1) {
     // 사는 문제: 백이 모든 패를 이겨도 산다 / 흑이 모든 패를 이겨도 잡힌다
     return {
-      goal: koReader(2).canLive(
-        after,
-        problem,
-        2,
-        depth - 1,
-        path(),
-        new Map(),
-      ),
+      goal: whiteWins.canLive(after, problem, 2, depth - 1, path(), new Map()),
       opposite:
         after[problem.target] !== 1 ||
-        koReader(1).canKill(after, problem, 2, depth - 1, path(), new Map()),
+        blackWins.canKill(after, problem, 2, depth - 1, path(), new Map()),
     };
   }
   // 잡는 문제: 백이 모든 패를 이겨도 잡힌다 / 흑이 모든 패를 이겨도 백이 산다
   return {
     goal:
       after[problem.target] !== 2 ||
-      koReader(2).canKill(after, problem, 2, depth - 1, path(), new Map()),
-    opposite: koReader(1).canLive(
+      whiteWins.canKill(after, problem, 2, depth - 1, path(), new Map()),
+    opposite: blackWins.canLive(
       after,
       problem,
       2,
