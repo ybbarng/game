@@ -3,20 +3,26 @@
 // 다섯 자리가 어디인지)은 여기서 판을 직접 세어 본다. 그래서 「한 줄 안의 4·4」가 실은 두 줄 4·4이거나,
 // 「거짓 금지」가 다른 까닭으로 둘 수 있는 장면이면 실패한다.
 import {
-  type Board,
   type Cell,
   createOmokScenario,
   type Forbidden,
-  forbiddenReason,
-  indexOf,
   pointAt,
   pointName,
-  SIZE,
   viewOf,
-  xyOf,
 } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
 
+import {
+  BLACK,
+  type Dir,
+  openFourSpots,
+  reasonAt,
+  runAround,
+  type Shape,
+  shapeAt,
+  step,
+  withStone,
+} from "./forbidden-shape-suite";
 import {
   FORBIDDEN_CASES,
   FORBIDDEN_QUIZ_SCENES,
@@ -28,117 +34,8 @@ import {
   OMOK_TUTORIAL_RULES,
 } from "./tutorial";
 
-const BLACK = 1;
-const DIRS = {
-  가로: [1, 0],
-  세로: [0, 1],
-  "대각선 ↗": [1, -1],
-  "대각선 ↘": [1, 1],
-} as const;
-type Dir = keyof typeof DIRS;
-
 const boardOf = (ex: ForbiddenExample) =>
   createOmokScenario({ rules: OMOK_TUTORIAL_RULES, ...ex.scene }).board;
-const withStone = (board: Board, name: string, cell: Cell): Cell[] => {
-  const next = [...board];
-  next[pointAt(name)] = cell;
-  return next;
-};
-const reasonAt = (board: Board, name: string) =>
-  forbiddenReason(board, pointAt(name), BLACK, "renju");
-
-/** `at`에서 `dir`로 k칸 간 자리(판 밖이면 null) */
-function step(at: number, dir: Dir, k: number): number | null {
-  const [x, y] = xyOf(at);
-  const [dx, dy] = DIRS[dir];
-  const nx = x + dx * k;
-  const ny = y + dy * k;
-  return nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE ? indexOf(nx, ny) : null;
-}
-
-/** `at`을 지나는 흑 연속 줄의 양 끝(k) */
-function runAround(board: Board, at: number, dir: Dir): [number, number] {
-  const black = (k: number) => {
-    const p = step(at, dir, k);
-    return p !== null && board[p] === BLACK;
-  };
-  let from = 0;
-  while (black(from - 1)) from--;
-  let to = 0;
-  while (black(to + 1)) to++;
-  return [from, to];
-}
-
-/** 흑이 놓인 `at`에서, 한 수 더 두면 `at`과 `must`를 품은 정확히 다섯이 되는 자리(k) */
-function fiveSpots(board: Board, at: number, dir: Dir, must = 0): number[] {
-  const spots: number[] = [];
-  for (let k = -4; k <= 4; k++) {
-    const q = step(at, dir, k);
-    if (k === 0 || q === null || board[q] !== 0) continue;
-    const next = [...board];
-    next[q] = BLACK;
-    const [from, to] = runAround(next, at, dir);
-    if (to - from === 4 && k >= from && k <= to && must >= from && must <= to)
-      spots.push(k);
-  }
-  return spots;
-}
-
-/** 다섯 자리 둘이 다섯 칸 떨어진 넷(양 끝이 빈 열린 넷) */
-const isOpenFour = (spots: number[]) =>
-  spots.length === 2 && Math.abs((spots[0] ?? 0) - (spots[1] ?? 0)) === 5;
-
-/** 흑이 놓인 `at`의 한 줄에서, 한 수 더 두면 `at`을 품은 열린 넷이 되는 자리 */
-function openFourSpots(board: Board, at: number, dir: Dir): string[] {
-  const found: string[] = [];
-  for (let k = -4; k <= 4; k++) {
-    const e = step(at, dir, k);
-    if (k === 0 || e === null || board[e] !== 0) continue;
-    const next = [...board];
-    next[e] = BLACK;
-    if (isOpenFour(fiveSpots(next, at, dir, k))) found.push(pointName(e));
-  }
-  return found;
-}
-
-interface Shape {
-  /** 가장 긴 흑 줄 길이 */
-  longest: number;
-  /** 정확히 다섯이 된 줄 */
-  five: Dir[];
-  /** 사가 생긴 줄과 그 다섯 자리 */
-  fours: Partial<Record<Dir, string[]>>;
-  /** 열린 넷이 될 자리가 있는 셋(그 자리가 금지인지는 묻지 않음) */
-  looksThree: Dir[];
-  /** 열린 넷이 될 자리 가운데 흑이 둘 수 있는 자리가 있는 셋 */
-  openThrees: Dir[];
-}
-
-/** 빈칸 `name`에 흑을 둔 뒤 그 자리를 지나는 네 줄을 판에서 직접 센다 */
-function shapeAt(board: Board, name: string): Shape {
-  const placed = withStone(board, name, BLACK);
-  const at = pointAt(name);
-  const shape: Shape = {
-    longest: 0,
-    five: [],
-    fours: {},
-    looksThree: [],
-    openThrees: [],
-  };
-  for (const dir of Object.keys(DIRS) as Dir[]) {
-    const [from, to] = runAround(placed, at, dir);
-    shape.longest = Math.max(shape.longest, to - from + 1);
-    if (to - from === 4) shape.five.push(dir);
-    const spots = fiveSpots(placed, at, dir);
-    if (spots.length > 0)
-      shape.fours[dir] = spots.map((k) => pointName(step(at, dir, k) ?? -1));
-    const ends = openFourSpots(placed, at, dir);
-    if (ends.length > 0) shape.looksThree.push(dir);
-    if (ends.some((e) => reasonAt(placed, e) === null))
-      shape.openThrees.push(dir);
-  }
-  return shape;
-}
 
 /** 경우마다 엔진이 내야 할 판정 */
 const REASON: Record<ForbiddenCase, Forbidden | null> = {
