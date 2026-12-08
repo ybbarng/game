@@ -258,6 +258,339 @@ export const RACES: readonly (Stones & {
   },
 ];
 
+/*
+ * 2026-12-08 둘째 묶음(양단수·촉촉수·옥집·좁혀서 잡기, docs/25 7-1. 수상전 응용은 다음 일). 고른 조건은 tesuji-more.test.ts·life-more.test.ts가 판마다 다시 본다.
+ * - 양단수: 첫 수 한 점으로 활로 둘이던 서로 다른 백 무리 둘이 함께 단수가 되고, 두 무리 가운데 하나를 두 수 안에 따내는 첫 수가
+ *   그 하나뿐이다(엔진 `captureMoves`에 두 무리를 함께 넘김). 어느 한 무리만 노리면 두 수 안에 못 따낸다
+ * - 촉촉수: 첫 수는 한 점을 내주지 않는 단수이고, 백이 단수된 곳에 이으면 다른 백 돌과 이어진 무리도 활로가 하나뿐이다.
+ *   `within`수 안에 따내는 첫 수가 그 하나뿐이고, 판 전체 첫 수부터 잡기 읽기가 훑는 모든 수순에서 같은 판 금지에 막히는 수가 0번이다
+ */
+export const DOUBLE_ATARIS: readonly (Stones & {
+  target: string;
+  also: string;
+  solution: string;
+  within: number;
+})[] = [
+  {
+    black: ["E5", "D4", "D2", "E1"],
+    white: ["E4", "E2"],
+    target: "E4",
+    also: "E2",
+    solution: "E3",
+    within: 2,
+  },
+  {
+    black: ["C7", "D6", "E5"],
+    white: ["C6", "D5"],
+    target: "C6",
+    also: "D5",
+    solution: "C5",
+    within: 2,
+  },
+  {
+    black: ["A7", "C7", "C6", "D5", "B4", "C4"],
+    white: ["B7", "B5", "C5"],
+    target: "B7",
+    also: "B5",
+    solution: "B6",
+    within: 2,
+  },
+  {
+    black: ["E7", "G7", "E6", "G6", "G4"],
+    white: ["F7", "F6", "G5"],
+    target: "F7",
+    also: "G5",
+    solution: "F5",
+    within: 2,
+  },
+  {
+    black: ["F5", "H5", "J5", "E4", "J3"],
+    white: ["F4", "H4", "J4"],
+    target: "F4",
+    also: "H4",
+    solution: "G4",
+    within: 2,
+  },
+  {
+    black: ["F9", "D8", "G8", "E7", "G6"],
+    white: ["C9", "D9", "E8", "F8", "G7"],
+    target: "E8",
+    also: "G7",
+    solution: "F7",
+    within: 2,
+  },
+  {
+    black: ["J5", "G4", "H4", "F3"],
+    white: ["J4", "G3", "J3"],
+    target: "J4",
+    also: "G3",
+    solution: "H3",
+    within: 2,
+  },
+  {
+    black: ["J7", "G6", "F5", "J5"],
+    white: ["H6", "J6", "G5"],
+    target: "H6",
+    also: "G5",
+    solution: "H5",
+    within: 2,
+  },
+];
+
+export const CONNECT_DIES: readonly (Stones & {
+  target: string;
+  solution: string;
+  within: number;
+})[] = [
+  {
+    black: ["A3", "C3", "D3", "E2"],
+    white: ["A2", "C2", "D2", "A1", "C1"],
+    target: "A2",
+    solution: "B2",
+    within: 2,
+  },
+  {
+    black: ["B8", "C8", "D8"],
+    white: ["A9", "C9", "D9"],
+    target: "C9",
+    solution: "E9",
+    within: 2,
+  },
+  {
+    black: ["E2", "F2", "G2"],
+    white: ["E1", "G1"],
+    target: "E1",
+    solution: "D1",
+    within: 2,
+  },
+  {
+    black: ["B7", "D7", "B6", "D6", "D5", "B4", "C4"],
+    white: ["C7", "C6", "B5"],
+    target: "C7",
+    solution: "C8",
+    within: 2,
+  },
+  {
+    black: ["B8", "C8", "D7", "B6", "A5"],
+    white: ["A7", "C7", "A6"],
+    target: "C7",
+    solution: "C6",
+    within: 2,
+  },
+  {
+    black: ["H7", "F6", "E5", "H5", "J5", "F4", "G4"],
+    white: ["J7", "G6", "J6", "F5", "G5"],
+    target: "J7",
+    solution: "J8",
+    within: 2,
+  },
+  {
+    black: ["G6", "H6", "J5", "H3", "J3"],
+    white: ["G5", "H4", "J4"],
+    target: "H4",
+    solution: "G4",
+    within: 2,
+  },
+  {
+    black: ["G4", "H4", "E3", "J3", "F2", "G2"],
+    white: ["F3", "H3"],
+    target: "H3",
+    solution: "H2",
+    within: 2,
+  },
+];
+
+/*
+ * - 좁혀서 잡기: 판 끝 띠의 백 무리를 흑 벽이 누른다. 넓혀서 살기의 잡는 쪽이다. 정답은 판 맨 끝 줄, 지금 백이 둘러싼 눈 자리 밖이고,
+ *   백이 먼저 그 자리에 두면 백이 둘러싼 눈 자리가 늘고 백이 산다. 흑이 먼저 두면 잡는 첫 수가 그 하나뿐이고 다른 수는 백이 산다
+ * - 옥집: 귀·변의 백 무리. 정답을 두면 백의 눈 모양 빈 자리(사방이 백 돌·판 끝) 둘 가운데 하나는 둘레 백 돌이 한 무리라 진짜 눈이고,
+ *   하나는 둘레 백 돌이 끊긴 옥집이라 백이 잡힌다. 백이 먼저 그 자리에 두면 두 눈으로 산다(벤슨 방법)
+ * 두 묶음 모두 정한 자리 안에서 어떤 차례로 두어도 같은 판이 다시 나오지 않는다(life-ko.test.ts)
+ */
+export const NARROWS: readonly (Stones & {
+  target: string;
+  area: string[];
+  solution: string;
+})[] = [
+  {
+    black: ["E9", "E8", "A7", "B7", "C7", "D7", "E7"],
+    white: ["B9", "D9", "B8", "C8", "D8"],
+    target: "B8",
+    area: ["A8", "A9", "C9"],
+    solution: "A8",
+  },
+  {
+    black: [
+      "B9",
+      "C9",
+      "B8",
+      "C8",
+      "B7",
+      "C7",
+      "D7",
+      "E7",
+      "F7",
+      "G7",
+      "H7",
+      "J7",
+    ],
+    white: ["F9", "G9", "H9", "D8", "E8", "F8", "G8", "H8", "J8"],
+    target: "J8",
+    area: ["J9", "E9", "D9"],
+    solution: "D9",
+  },
+  {
+    black: [
+      "G9",
+      "H9",
+      "J9",
+      "G8",
+      "J8",
+      "G7",
+      "G6",
+      "G5",
+      "G4",
+      "G3",
+      "G2",
+      "G1",
+      "H1",
+      "J1",
+    ],
+    white: ["H7", "H6", "H5", "J5", "H4", "H3", "J3", "J2"],
+    target: "H7",
+    area: ["H8", "J7", "J6", "J4", "H2"],
+    solution: "J7",
+  },
+  {
+    black: ["A6", "B6", "C6", "C5", "C4", "C3", "C2", "C1"],
+    white: ["B5", "B4", "A3", "B3", "A2", "B2", "B1"],
+    target: "B1",
+    area: ["A1", "A4", "A5"],
+    solution: "A5",
+  },
+  {
+    black: ["B9", "B8", "G8", "B7", "C7", "D7", "E7", "F7", "G7", "H7", "J7"],
+    white: ["D9", "F9", "G9", "H9", "C8", "D8", "E8", "F8", "H8"],
+    target: "H8",
+    area: ["J8", "J9", "E9", "C9"],
+    solution: "J8",
+  },
+  {
+    black: ["A3", "B3", "C3", "D3", "E3", "F3", "G3", "H3", "H2", "G1", "H1"],
+    white: ["A2", "B2", "C2", "D2", "E2", "F2", "G2", "A1", "C1", "D1"],
+    target: "A2",
+    area: ["B1", "E1", "F1"],
+    solution: "F1",
+  },
+  {
+    black: ["A3", "B3", "C3", "D3", "E3", "F3", "G3", "A2", "G2", "A1", "G1"],
+    white: ["B2", "C2", "D2", "E2", "F2", "D1", "F1"],
+    target: "B2",
+    area: ["B1", "C1", "E1"],
+    solution: "B1",
+  },
+  {
+    black: ["C9", "C8", "C7", "C6", "C5", "C4", "C3", "A2", "B2", "C2"],
+    white: ["A8", "B8", "A7", "A6", "A5", "B5", "B4", "A3", "B3"],
+    target: "B8",
+    area: ["B9", "A9", "B7", "B6", "A4"],
+    solution: "B9",
+  },
+];
+
+export const FALSE_EYES: readonly (Stones & {
+  target: string;
+  area: string[];
+  solution: string;
+})[] = [
+  {
+    black: ["G9", "G8", "G7", "G6", "G5", "G4", "H4", "J4"],
+    white: ["H9", "H8", "J8", "J7", "H6", "H5", "J5"],
+    target: "H9",
+    area: ["J9", "H7", "J6"],
+    solution: "H7",
+  },
+  {
+    black: ["D3", "E3", "F3", "G3", "H3", "J3", "D2", "D1"],
+    white: ["E2", "G2", "H2", "J2", "E1", "F1", "H1"],
+    target: "J2",
+    area: ["J1", "G1", "F2"],
+    solution: "F2",
+  },
+  {
+    black: ["D9", "E9", "E8", "E7", "A6", "B6", "C6", "D6", "E6"],
+    white: ["B9", "C9", "A8", "B8", "D8", "C7", "D7"],
+    target: "A8",
+    area: ["A7", "A9", "B7", "C8"],
+    solution: "B7",
+  },
+  {
+    black: [
+      "A9",
+      "G9",
+      "A8",
+      "B8",
+      "G8",
+      "A7",
+      "G7",
+      "A6",
+      "B6",
+      "C6",
+      "D6",
+      "E6",
+      "F6",
+      "G6",
+    ],
+    white: ["B9", "C9", "E9", "F9", "D8", "F8", "B7", "C7", "D7", "E7", "F7"],
+    target: "B7",
+    area: ["C8", "D9", "E8"],
+    solution: "C8",
+  },
+  {
+    black: ["D4", "E4", "F4", "G4", "H4", "J4", "D3", "G3", "H3", "D2", "D1"],
+    white: ["E3", "F3", "E2", "G2", "H2", "J2", "F1", "G1", "H1"],
+    target: "J2",
+    area: ["J3", "J1", "F2", "E1"],
+    solution: "E1",
+  },
+  {
+    black: ["D4", "E4", "F4", "G4", "H4", "J4", "D3", "D2", "D1", "E1", "F1"],
+    white: ["F3", "G3", "J3", "E2", "F2", "H2", "J2", "G1", "H1"],
+    target: "J3",
+    area: ["J1", "H3", "G2", "E3"],
+    solution: "H3",
+  },
+  {
+    black: ["A4", "B4", "C4", "D4", "E4", "F4", "F3", "F2", "D1", "E1", "F1"],
+    white: ["A3", "B3", "C3", "A2", "B2", "D2", "E2", "B1", "C1"],
+    target: "A3",
+    area: ["A1", "C2", "D3", "E3"],
+    solution: "D3",
+  },
+  {
+    black: [
+      "A7",
+      "B7",
+      "C7",
+      "D7",
+      "A6",
+      "D6",
+      "D5",
+      "D4",
+      "D3",
+      "D2",
+      "A1",
+      "B1",
+      "C1",
+      "D1",
+    ],
+    white: ["B6", "C6", "A5", "C5", "A4", "B4", "B3", "C3", "A2", "B2"],
+    target: "A5",
+    area: ["B5", "C4", "A3", "C2"],
+    solution: "C4",
+  },
+];
+
 export const ENDGAME_FOUR: readonly (Stones & {
   spots: string[][];
   solution: string;

@@ -21,6 +21,9 @@ import {
   ladderMoves,
   lifeKeyMoves,
   passAliveStones,
+  raceAfter,
+  raceKeyMoves,
+  raceWinner,
   snapbackGain,
   solveEndgame,
 } from "./puzzle";
@@ -56,6 +59,45 @@ describe("잡기 읽기", () => {
   it("쉬어도 활로가 남으면 정한 수 안에 따낼 수 없다", () => {
     const b = board([], ["E5"]);
     expect(canCapture(b, 1, p("E5"), 3)).toBe(false);
+  });
+
+  it("노리는 무리가 둘이면 하나만 따내도 된다: 두 백 돌 사이에 두는 양단수만 두 수 안에 따내고, 한 무리만 노리면 못 따낸다", () => {
+    // E4·E2 백 돌, 둘 다 활로 둘. E3에 두면 둘 다 단수
+    const b = board(["E5", "D4", "D2", "E1"], ["E4", "E2"]);
+    expect(captureMoves(b, 1, [p("E4"), p("E2")], 2)).toEqual([p("E3")]);
+    expect(captureMoves(b, 1, p("E4"), 2)).toEqual([]);
+    // 백은 한쪽을 살린다. 남은 쪽은 다음 수에 따낸다
+    const da = tryPlace(b, p("E3"), 1);
+    if (!da.ok) throw new Error(da.error);
+    const saved = bestDefense(da.board, 1, [p("E4"), p("E2")], 1);
+    expect([p("F4"), p("F2")]).toContain(saved);
+  });
+});
+
+describe("수상전 읽기(두 무리를 함께)", () => {
+  // 아래 변: 흑 A1·B1·B2(공배 A2·C1), 백 C2·D2·D1·E1(공배 C1·E2, C1은 두 무리가 함께 쓰는 공배). 둘레 벽은 판 밖 쪽에 활로가 있다
+  const b = board(
+    ["C3", "D3", "E3", "F3", "B2", "F2", "A1", "B1", "F1"],
+    ["A3", "B3", "C2", "D2", "D1", "E1"],
+  );
+  const race = {
+    black: p("B2"),
+    white: p("C2"),
+    area: ["A2", "E2", "C1"].map(p),
+  };
+
+  it("백에만 붙은 공배 E2를 먼저 메우는 수만 이기고, 함께 쓰는 공배 C1을 먼저 메우면 진다", () => {
+    expect(raceKeyMoves(b, race, 8)).toEqual([p("E2")]);
+    expect(raceAfter(b, race, p("C1"), 8)).toBe(2);
+  });
+
+  it("쉬면 백이 이기고, 수가 모자라면 아무도 못 따낸 것(0)이다", () => {
+    expect(raceAfter(b, race, null, 8)).toBe(2);
+    expect(raceWinner(b, race, 1, 1)).toBe(0);
+  });
+
+  it("둘 수 없는 자리(이미 돌이 있음)는 null이다", () => {
+    expect(raceAfter(b, race, p("C2"), 8)).toBeNull();
   });
 });
 

@@ -79,6 +79,16 @@ const CAPTURE_TEXT: Record<
     prompt: "한 점을 내주고 △ 백 돌을 잡으세요.",
     hint: "바로 단수를 치면 백이 이어 나가요. 백이 이어 나갈 자리에 먼저 한 점을 넣어 봐요.",
   },
+  "double-atari": {
+    prompt: "양단수로 △ 백 돌 가운데 하나를 따내세요.",
+    hint: "△ 두 무리의 활로를 하나씩 세어 봐요. 두 무리 모두에 붙은 빈 자리에 두면 둘 다 단수가 돼요.",
+    follow: "백이 한쪽을 살렸어요. 남은 쪽을 따내세요.",
+  },
+  "connect-die": {
+    prompt: "촉촉수로 △ 백 돌을 잡으세요.",
+    hint: "△ 백 돌의 활로 둘 가운데 한쪽에서 단수를 쳐요. 백이 남은 활로에 두어 이어도, 이어진 무리의 활로가 하나뿐인 쪽을 골라요.",
+    follow: "백이 받았어요. 이제 따내세요.",
+  },
 };
 
 /** 패로 버티기 글. `follow`는 백이 받은 뒤 */
@@ -245,6 +255,8 @@ function BadukPuzzleRun({
   const live = puzzle.kind === "life" && puzzle.goal === "live";
   const shape = puzzle.kind === "life" ? puzzle.shape : undefined;
   const widen = puzzle.kind === "life" && puzzle.widen === true;
+  const narrow = puzzle.kind === "life" && puzzle.narrow === true;
+  const falseEye = puzzle.kind === "life" && puzzle.falseEye === true;
   const race = puzzle.kind === "race" ? RACE_TEXT : null;
   const turnText = ko ?? endgame;
   const goal = turnText
@@ -275,6 +287,10 @@ function BadukPuzzleRun({
     if (puzzle.mode !== "threat" && state.board[target]) marks[target] = "△";
   } else {
     if (state.board[target]) marks[target] = "△";
+    if (puzzle.kind === "capture" && puzzle.also) {
+      const also = pointAt(puzzle.also, PUZZLE_SIZE);
+      if (state.board[also]) marks[also] = "△";
+    }
     if (puzzle.kind === "capture")
       for (const name of [
         ...(puzzle.breaker ? [puzzle.breaker] : []),
@@ -363,9 +379,13 @@ function BadukPuzzleRun({
                   ? `${LIFE_SHAPE_NAMES[shape]}의 급소를 먼저 차지해요.`
                   : widen
                     ? "눈 자리가 좁아요. 판 맨 끝 줄에서 백이 들어올 길목을 먼저 막아요."
-                    : live
-                      ? "눈 자리를 둘로 나누는 곳을 찾아요."
-                      : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
+                    : narrow
+                      ? "백이 판 맨 끝 줄에 두면 눈 자리가 넓어져요. 그 길목을 먼저 막아요."
+                      : falseEye
+                        ? "사방이 백 돌로 막힌 빈 자리 둘레를 봐요. 둘레 백 돌이 이어질 자리에 흑이 먼저 둬요."
+                        : live
+                          ? "눈 자리를 둘로 나누는 곳을 찾아요."
+                          : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
       }
       shown={shown !== null}
       explain={run.explain}

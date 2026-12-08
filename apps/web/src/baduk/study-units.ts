@@ -23,19 +23,21 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
     id: "basics",
     title: "기초: 돌 잡기와 살리기",
     summary:
-      "단수로 돌을 잡고, 두 눈을 만들어 무리를 살리고, 눈을 빼앗아 잡아요.",
-    items: ["atari", "live", "kill", "widen", "shapes"],
+      "단수로 돌을 잡고, 두 눈을 만들어 무리를 살리고, 눈을 빼앗아 잡아요. 눈처럼 보이는 가짜 눈(옥집)을 알아보고, 눈 자리를 넓혀 살고 좁혀 잡아요.",
+    items: ["atari", "live", "kill", "false-eye", "widen", "narrow", "shapes"],
   },
   {
     id: "tactics",
     title: "수읽기와 맥",
     summary:
-      "몇 수 앞을 미리 읽어(수읽기) 돌을 잡는 요긴한 수(맥)를 익혀요. 단수를 이어 쳐 모는 축, 한 칸 떨어져 길을 막는 장문, 일부러 한 점을 내주는 환격·먹여치기, 패를 따내며 모는 패 따내기를 이 단원에서 하나씩 배워요.",
+      "몇 수 앞을 미리 읽어(수읽기) 돌을 잡는 요긴한 수(맥)를 익혀요. 단수를 이어 쳐 모는 축, 한 칸 떨어져 길을 막는 장문, 두 무리를 함께 단수 치는 양단수, 일부러 한 점을 내주는 환격·먹여치기, 이어도 다시 단수인 촉촉수, 패를 따내며 모는 패 따내기를 이 단원에서 하나씩 배워요.",
     items: [
       "ladder",
       "net",
+      "double-atari",
       "snapback",
       "throw-in",
+      "connect-die",
       "ko",
       "lesson-ladder",
       "long-ladder",
