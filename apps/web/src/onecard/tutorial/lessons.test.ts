@@ -175,6 +175,16 @@ describe("단원 장면이 엔진 규칙과 맞다", () => {
     ).toMatchObject({ count: 4, reason: "attack" });
     const drew = runScene(COUNTER_SCENE, [{ type: "draw" }]);
     expect(drew.state.hands[0]).toHaveLength(7);
+    // 먹으면 공격도 끝난다(설명 「공격도 거기서 끝나」)
+    expect(drew.state.attack).toBe(0);
+  });
+
+  it("마지막 카드: 공격 카드 한 장만 남으면 가져올 더미에서 한 장을 먹는다", () => {
+    const { state } = runScene(FINISH_SCENE, [
+      { type: "play", card: "H5" },
+      { type: "draw" },
+    ]);
+    expect(state.hands[0]).toHaveLength(2);
   });
 
   it("마지막 카드: ♥5를 먼저 내면 ♥A로 끝낼 수 없다", () => {

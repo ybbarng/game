@@ -28,7 +28,7 @@ export function CounterTable() {
         </tr>
         <tr>
           <th scope="col" className="p-1 text-left font-normal opacity-70">
-            맨 위
+            받은 공격
           </th>
           {COUNTER_COLUMNS.map((c) => (
             <th key={c.id} scope="col" className="p-1 font-bold">
