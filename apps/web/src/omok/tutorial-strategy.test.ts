@@ -49,7 +49,7 @@ describe("주형(처음 세 수)", () => {
       kansei: [0, 2], // 1D
       sosei: [2, 2], // 3D
       kagetsu: [1, 1], // 4D
-      kyugetsu: [1, -1], // 9D
+      kyugetsu: [1, -1], // 9D(이 그림에는 글자가 없어 Wikipedia·나무위키의 자리)
       yusei: [2, -2], // 13D
       chosei: [2, 2], // 1I
       ryusei: [2, -2], // 5I
