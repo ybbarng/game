@@ -816,33 +816,36 @@ export function explainCounter(board: Board, move: Move): string[] {
   const checkerKind = (board[found.checker] as string)[1] as Kind;
   const at = pointName(move.to);
   const hanKing = `한의 궁(${pointName(after.indexOf("hK"))})에`;
-  // 초와 한에 같은 이름의 기물이 있어 초 기물은 「내」, 한 기물은 「한」을 붙인다.
+  // 초와 한에 같은 이름의 기물이 있어 초 기물은 「내」, 한 기물은 「한의」를 붙인다
+  // (「한 포」는 숫자 「하나」로 읽힌다, docs/23 처음 보는 독자 검토).
+  // 장기는 판의 기물을 옮겨 두니 「놓다」(새 기물을 올림) 대신 「옮기다」로 쓴다(처음 보는 독자 검토).
   const block =
     checkerKind === "C"
-      ? `내 ${obj(mover)} ${at}에 놓으면 한 포가 넘을 기물이 둘이 되어 장군이 풀려요.`
+      ? `내 ${obj(mover)} ${ro(at)} 옮기면 한의 포가 넘을 기물이 둘이 되어 장군이 풀려요.`
       : checkerKind === "N" || checkerKind === "E"
-        ? `내 ${obj(mover)} ${at}에 놓아 한 ${KIND_NAMES[checkerKind]}의 멱을 막아요.`
-        : `내 ${obj(mover)} ${at}에 놓아 한 ${subj(KIND_NAMES[checkerKind])} 오는 길을 막아요.`;
+        ? `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${KIND_NAMES[checkerKind]}의 멱을 막아요.`
+        : `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${subj(KIND_NAMES[checkerKind])} 오는 길을 막아요.`;
   const giver = pieceAt(after, found.giver, "이");
   const check =
     found.how === "self"
       ? `막은 ${subj(mover)} 바로 ${hanKing} 장군을 불러요.`
       : found.how === "bridge"
         ? `막은 ${subj(mover)} 다리가 되어 내 ${giver} ${hanKing} 장군을 불러요.`
-        : `${subj(mover)} ${pointName(move.from)}에서 떠나 길이 열린 내 ${giver} ${hanKing} 장군을 불러요.`;
+        : `${subj(mover)} ${pointName(move.from)}에서 비키자, 그 자리를 지나는 내 ${giver} ${hanKing} 장군을 불러요.`;
   const lines = [
-    `한 ${pieceAt(board, found.checker, "이")} 장군을 불렀어요.`,
+    `한의 ${pieceAt(board, found.checker, "이")} 장군을 불렀어요.`,
     block,
     check,
   ];
   const target = counterTarget(after);
   if (target !== null) {
     const kind = (after[target] as string)[1] as Kind;
+    const name = KIND_NAMES[kind];
     lines.push(
-      `한은 장군부터 풀어야 해서, 그사이 한의 ${pieceAt(after, target, "을")} 공짜로 잡아요(${PIECE_VALUE[kind]}점).`,
+      `한은 장군을 푸느라 ${pointName(target)}의 ${obj(name)} 지킬 수 없어요. 다음 차례에 그 ${obj(name)} 잡아요(${PIECE_VALUE[kind]}점).`,
     );
   }
-  lines.push("다른 풀기는 장군이 되지 않아요.");
+  lines.push("장군을 푸는 다른 수로는 한의 궁에 장군을 부를 수 없어요.");
   return lines;
 }
 

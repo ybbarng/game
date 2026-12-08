@@ -400,20 +400,25 @@ describe("막으며 장군 되받기 묶음", () => {
       const lines = explainCounter(board, move);
       expect(lines).toHaveLength(5);
       expect(lines[0]).toMatch(
-        new RegExp(`^한 .\\(${f.checker[0]}\\)[이가] 장군을 불렀어요\\.$`),
+        new RegExp(`^한의 .\\(${f.checker[0]}\\)[이가] 장군을 불렀어요\\.$`),
       );
-      expect(lines[1]).toContain(`${f.block}에 놓`);
+      expect(lines[1]).toMatch(
+        new RegExp(`^내 .[을를] ${f.block}(으로|로) 옮`),
+      );
       if (f.how === "self")
         expect(lines[2]).toMatch(/^막은 .[이가] 바로 한의 궁/);
       if (f.how === "bridge")
         expect(lines[2]).toContain(`다리가 되어 내 포(${f.giver[0]})가`);
       if (f.how === "open")
         expect(lines[2]).toContain(
-          `${pointName(move.from)}에서 떠나 길이 열린 내 `,
+          `${pointName(move.from)}에서 비키자, 그 자리를 지나는 내 `,
         );
       if (f.how !== "self") expect(lines[2]).toContain(`(${f.giver[0]})`);
-      expect(lines[3]).toContain(`그사이 한의 `);
-      expect(lines[3]).toContain(`(${f.target[0]})`);
+      expect(lines[3]).toMatch(
+        new RegExp(
+          `^한은 장군을 푸느라 ${f.target[0]}의 .[을를] 지킬 수 없어요\\.`,
+        ),
+      );
     },
   );
 });
