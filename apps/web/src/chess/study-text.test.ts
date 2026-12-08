@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { lessonTexts, lineTexts, toneProblems } from "@/study/tone";
 
 import { ENDGAME_SETS, endgamePages, methodSteps } from "./endgame";
-import { CHESS_OPENING_SET, CHESS_OPENINGS } from "./openings";
+import { CHESS_OPENING_SETS, CHESS_OPENINGS } from "./openings";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import {
   explainEndgame,
@@ -13,15 +13,17 @@ import {
   puzzleState,
   solutionMove,
 } from "./study";
+import { CHESS_STUDY_UNITS } from "./study-order";
 import { explainTactic } from "./tactics";
 import { CHESS_LESSONS } from "./tutorial";
 
 describe("체스 수 배우기 글 말투", () => {
-  it("문제 묶음·오프닝 소개는 해요체 문장이다", () => {
+  it("문제 묶음·오프닝 등급·단원 소개는 해요체 문장이다", () => {
     expect(
       toneProblems([
         ...CHESS_PUZZLE_SETS.map((s) => s.summary),
-        CHESS_OPENING_SET.summary,
+        ...CHESS_OPENING_SETS.map((s) => s.summary),
+        ...CHESS_STUDY_UNITS.map((u) => u.summary),
       ]),
     ).toEqual([]);
   });
