@@ -167,6 +167,7 @@ function missText(
   miss: DrillMiss | null,
   word: string,
   limit: number,
+  goal: (typeof DRILL_GOAL)[keyof typeof DRILL_GOAL],
 ): { status: string; hint: string } {
   if (miss === "beaten")
     return {
@@ -190,9 +191,11 @@ function missText(
     };
   return {
     status:
-      word === "폰"
+      goal === "queen"
         ? `${limit}수 안에 퀸을 만들지 못했어요.`
-        : `${limit}수 안에 메이트하지 못했어요.`,
+        : goal === "win"
+          ? `${limit}수 안에 이기는 판을 만들지 못했어요.`
+          : `${limit}수 안에 메이트하지 못했어요.`,
     hint: "방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요.",
   };
 }
@@ -257,11 +260,13 @@ function EndgamePractice({
       return [
         goal === "queen"
           ? `${played.current}수 만에 퀸을 만들었어요.`
-          : goal === "hold"
-            ? played.current < limit
-              ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`
-              : `${played.current}수를 버티는 동안 흑이 이기는 수를 만들지 못했어요.`
-            : `${played.current}수 만에 메이트했어요.`,
+          : goal === "win"
+            ? `${played.current}수 만에 폰을 무사히 퀸으로 만들거나 흑 룩을 잡아 이기는 판이 됐어요.`
+            : goal === "hold"
+              ? played.current < limit
+                ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`
+                : `${played.current}수를 버티는 동안 흑이 이기는 수를 만들지 못했어요.`
+              : `${played.current}수 만에 메이트했어요.`,
         ...(best ? [`이 시작 판은 가장 빠르면 ${best}수예요.`] : []),
       ];
     },
@@ -276,7 +281,7 @@ function EndgamePractice({
   const step = shown
     ? methodSteps(piece).findIndex((s) => s.rule === shown.rule)
     : -1;
-  const failed = missText(lastMiss.current, word, limit);
+  const failed = missText(lastMiss.current, word, limit, goal);
   const nextId = set.drills[index + 1]?.id ?? null;
 
   const play = (move: Move) => {
@@ -318,17 +323,23 @@ function EndgamePractice({
       prompt={
         goal === "queen"
           ? `폰을 ${limit}수 안에 퀸으로 만드세요. 지금 ${run.step + 1}수째예요.`
-          : goal === "hold"
-            ? `흑이 폰을 퀸으로 만들지 못하게 ${limit}수를 버티세요. 지금 ${run.step + 1}수째예요.`
-            : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
+          : goal === "win"
+            ? `${limit}수 안에 폰을 퀸으로 만들거나 흑 룩을 잡아 이기는 판을 만드세요. 지금 ${run.step + 1}수째예요.`
+            : goal === "hold"
+              ? `흑이 폰을 퀸으로 만들지 못하게 ${limit}수를 버티세요. 지금 ${run.step + 1}수째예요.`
+              : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
       }
-      waitingText={goal === "hold" ? "흑이 두는 중…" : "흑 킹이 받는 중…"}
+      waitingText={
+        goal === "hold" || goal === "win" ? "흑이 두는 중…" : "흑 킹이 받는 중…"
+      }
       solvedText={
         goal === "queen"
           ? "퀸이 됐어요!"
-          : goal === "hold"
-            ? "버텼어요!"
-            : "체크메이트!"
+          : goal === "win"
+            ? "이기는 판이 됐어요!"
+            : goal === "hold"
+              ? "버텼어요!"
+              : "체크메이트!"
       }
       wrongText={failed.status}
       wrongHint={failed.hint}

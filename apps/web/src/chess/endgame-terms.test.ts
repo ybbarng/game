@@ -208,6 +208,48 @@ describe("필리도르 자리 단원 용어 순서(문장마다)", () => {
   });
 });
 
+/**
+ * 루세나 자리 단원(룩 끝내기, 이기는 쪽)이 새로 알리는 용어. 필리도르 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const LUCENA_TERMS: OrderedTerm[] = [
+  { term: "이기는 쪽", use: /이기는 쪽/, define: /\*\*이기는 쪽\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "루세나 자리", use: /루세나 자리/, define: /\*\*루세나 자리\*\*/ },
+  { term: "흑 킹 쪽", use: /흑 킹 쪽/, define: /\*\*흑 킹 쪽\*\*/ },
+  { term: "다리 놓기", use: /다리 놓|다리를 놓/, define: /\*\*다리 놓기\*\*/ },
+  { term: "옆 체크", use: /옆 체크/, define: /\*\*옆 체크\*\*/ },
+  {
+    term: "자르는 세로줄",
+    use: /자르는 세로줄/,
+    define: /\*\*자르는 세로줄\*\*/,
+  },
+];
+
+describe("루세나 자리 단원 용어 순서(문장마다)", () => {
+  // 쪽 머리글(「루세나 자리」·「다리 놓기」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+  const lucena: TextPlace[] = endgamePages("LU").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `루세나 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...lucena], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(lucena, LUCENA_TERMS)).toEqual([]);
+  });
+});
+
 describe("룩 둘 사다리 메이트 단원 용어 순서(문장마다)", () => {
   const ladder: TextPlace[] = endgamePages("RR").flatMap((page, i) =>
     splitSentences([page.title, ...page.body].join("\n")).map(

@@ -22,6 +22,7 @@ import {
 } from "./krpkr";
 import { buildLucenaTable, lucenaValue } from "./lucena-table";
 import {
+  lucenaDefense,
   lucenaDefinition,
   lucenaMove,
   lucenaStarts,
@@ -47,6 +48,7 @@ const TOOL = Boolean(
     process.env.CLASSIFY ||
     process.env.LEARN ||
     process.env.WINS ||
+    process.env.PLAY ||
     process.env.TRACE ||
     process.env.SCOPE ||
     process.env.PSCOPE,
@@ -259,9 +261,12 @@ describe("루세나 방법 점검(도구)", () => {
       const bad = new Map<string, RookEnding[]>();
       const succ = new Map<number, number[]>();
       const used = new Map<string, number>();
+      // TIE=last: 고를 칸이 여럿이면 뒤 칸
+      const tie = process.env.TIE === "last" ? "last" : "first";
+      const move = (s: RookEnding) => lucenaMove(s, tie);
       for (let i = 0; i < queue.length; i++) {
         const s = queue[i] as RookEnding;
-        const g = lucenaMove(s);
+        const g = move(s);
         const t = tableFor(s.p);
         if (!g) {
           const list = bad.get("수 없음") ?? [];
@@ -329,21 +334,19 @@ describe("루세나 방법 점검(도구)", () => {
       console.log(`맴돌기(끝나지 않는) 판 ${looping.length}`);
       const loopRules = new Map<string, number>();
       for (const s of looping) {
-        const r = (lucenaMove(s) as { rule: string }).rule;
+        const r = (move(s) as { rule: string }).rule;
         loopRules.set(r, (loopRules.get(r) ?? 0) + 1);
       }
       console.log(
         `  단계별: ${[...loopRules].map(([r, n]) => `${r} ${n}`).join(", ")}`,
       );
       for (const s of looping.slice(0, Number(process.env.N ?? 3)))
-        console.log(
-          `  ${fen(s)}  방법 ${(lucenaMove(s) as { rule: string }).rule}`,
-        );
+        console.log(`  ${fen(s)}  방법 ${(move(s) as { rule: string }).rule}`);
       for (const [rule, list] of bad) {
         console.log(`${rule}: 이기는 판을 버린 수 ${list.length}`);
         for (const s of list.slice(0, Number(process.env.N ?? 3))) {
           const t = tableFor(s.p);
-          const g = lucenaMove(s) as { from: number; to: number };
+          const g = move(s) as { from: number; to: number };
           const wins = rookMoves(s)
             .map((m) => {
               const a = playRook(s, m);
@@ -795,6 +798,30 @@ describe("루세나 규칙 배우기(도구)", () => {
             console.log(`  남음 ${fen(s)}`);
         }
         if (added === 0 && bad.length === 0) break;
+      }
+    },
+  );
+});
+
+describe("루세나 한 판 두기(도구)", () => {
+  it.runIf(process.env.PLAY)(
+    "방법과 가장 오래 버티는 흑으로 끝까지 둔다",
+    () => {
+      let s = fromFen(`${(process.env.PLAY as string).trim()} w`);
+      for (let i = 0; i < 30; i++) {
+        const g = lucenaMove(s);
+        if (!g) break;
+        const a = playRook(s, g);
+        const o = rookOutcome(a);
+        console.log(
+          `${fen(s)}  ${sq(g.from)}-${sq(g.to)} ${g.rule}${o ? ` → ${o}` : ""}`,
+        );
+        if (o !== null) break;
+        const r = lucenaDefense(a);
+        if (!r) break;
+        s = playRook(a, r);
+        console.log(`    흑 ${sq(r.from)}-${sq(r.to)}`);
+        if (rookOutcome(s) !== null) break;
       }
     },
   );

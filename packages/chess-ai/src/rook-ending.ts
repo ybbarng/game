@@ -197,7 +197,7 @@ function best(moves: RookMove[], score: (m: RookMove) => number): RookMove[] {
 
 /**
  * 루세나 방법(백 차례, 백 폰). 위에서부터 처음 맞는 단계의 수.
- * `d`는 흑 킹 쪽 세로줄 방향(폰 세로줄에서 백 룩이 있는 쪽)
+ * `d`는 흑 킹 쪽 세로줄 방향(폰 세로줄에서 흑 킹이 있는 쪽, 같은 세로줄이면 h쪽)
  */
 export function lucenaMove(
   s: RookEnding,
@@ -211,7 +211,7 @@ export function lucenaMove(
     return pick(back, "capture", tie);
   }
   const pf = fileOf(s.p);
-  const d = Math.sign(fileOf(s.wr >= 0 ? s.wr : s.bk) - pf) || 1;
+  const d = Math.sign(fileOf(s.bk) - pf) || 1;
   const cutFile = pf + 2 * d;
   const kingMoves = legal.filter((m) => m.from === s.wk);
   const rookMovesW = legal.filter((m) => m.from === s.wr);
@@ -599,6 +599,33 @@ export function philidorAttack(s: RookEnding): RookMove | null {
       if (m.from === s.br && rankFor("w", m.to) === 3) score += 50;
       if (m.from === s.bk && a.p >= 0)
         score += 10 * (7 - kingDistance(a.bk, a.p));
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = m;
+    }
+  }
+  return bestMove;
+}
+
+/**
+ * 루세나 연습의 흑(흑 차례 판): 바로 비기는 수(폰·룩 잡기 등)가 있으면 그 수, 없으면 루세나 방법이 이기기까지
+ * 가장 오래 걸리는 수(방법이 이기지 못하는 갈래가 있으면 그 수). 같으면 앞의 수
+ */
+export function lucenaDefense(s: RookEnding): RookMove | null {
+  const moves = rookMoves(s);
+  if (moves.length === 0) return null;
+  let bestMove: RookMove | null = null;
+  let bestScore = -Infinity;
+  for (const m of moves) {
+    const a = playRook(s, m);
+    const out = rookOutcome(a);
+    if (out === "hold") return m;
+    let score = -1;
+    if (out === null) {
+      const p = proveLucena([a]);
+      if (p.failures.length) return m;
+      score = p.longest;
     }
     if (score > bestScore) {
       bestScore = score;
