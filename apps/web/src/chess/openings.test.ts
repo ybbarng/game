@@ -57,18 +57,19 @@ describe("체스 오프닝 등급", () => {
   it("백으로 배우는 수순과 흑으로 배우는 수순이 모두 있다", () => {
     const sides = (learner: 0 | 1) =>
       CHESS_OPENINGS.filter((l) => l.learner === learner).length;
-    expect([sides(0), sides(1)]).toEqual([18, 21]);
+    expect([sides(0), sides(1)]).toEqual([19, 21]);
   });
 
   it("첫 수와 흑의 대표 답마다 백으로 배우는 수순과 흑으로 배우는 수순이 함께 있다", () => {
-    // 본줄기 첫 두 수로 센다. 1.e4의 답 여섯(…d6·…g6은 한 칸), 1.d4의 답 셋, 1.c4의 답 하나.
+    // 본줄기 첫 두 수로 센다. 1.e4의 답 일곱, 1.d4의 답 셋, 1.c4의 답 하나.
     const cells: [string, readonly string[]][] = [
       ["e4", ["e5"]],
       ["e4", ["c5"]],
       ["e4", ["e6"]],
       ["e4", ["c6"]],
       ["e4", ["d5"]],
-      ["e4", ["d6", "g6"]],
+      ["e4", ["d6"]],
+      ["e4", ["g6"]],
       ["d4", ["d5"]],
       ["d4", ["Nf6"]],
       ["d4", ["f5"]],
@@ -98,8 +99,8 @@ describe("체스 오프닝 등급", () => {
     const london = CHESS_OPENINGS.find((l) => l.id === "line-london");
     const caro = CHESS_OPENINGS.find((l) => l.id === "line-caro-kann");
     expect([london, caro].map((l) => (l ? openingLabel(l) : ""))).toEqual([
-      "런던 시스템 (백)",
-      "카로칸 디펜스 (흑)",
+      "런던 시스템 · 백",
+      "카로칸 디펜스 · 흑",
     ]);
   });
 });

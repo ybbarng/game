@@ -5,6 +5,7 @@
 // 메이트 문제 해설은 고수 계산이라 무겁고 이 용어를 쓰지 않아 읽지 않는다(puzzle-themes.test.ts가 따로 본다).
 import { describe, expect, it } from "vitest";
 
+import { allPaths, type StudyLine } from "@/study/line";
 import { lineTexts } from "@/study/tone";
 import {
   earlyUses,
@@ -44,20 +45,62 @@ const TERMS: OrderedTerm[] = [
   { term: "묶임", use: /묶(어|여|였|임|고|는|을)/, define: /묶였다고 해요/ },
   { term: "폰 사슬", use: /사슬/, define: /폰 사슬\(대각선으로 서로 받치는/ },
   { term: "변화", use: /변화/, define: /변화라고 해요/ },
-  { term: "긴 대각선", use: /긴 대각선/, define: /판을 가로지르는 긴 대각선/ },
-  { term: "기보 기호", use: /를 x|를 \+/, define: /잡기를 x, 체크를 \+/ },
+  {
+    term: "긴 대각선",
+    use: /긴 대각선/,
+    define: /판 구석에서 구석까지 가로지르는 긴 대각선/,
+  },
+  // 글 속에 기보로 적은 수(Nxe4, Bxf3, Qf3+, Nd5#, O-O)
+  {
+    term: "기보 기호",
+    use: /[KQRBNa-h][1-8a-h]?x[a-h][1-8]|[a-h][1-8][+#]|O-O/,
+    define: /잡기를 x, 체크를 \+, 체크메이트를 #/,
+  },
+  {
+    term: "시실리안",
+    use: /시실리안/,
+    define: /c5로 맞서는 시실리안 디펜스|\(시실리안\)/,
+  },
 ];
 
-/** 묶음 하나의 글: 소개 문장들과 문제 해설(문제 묶음), 단원 쪽(끝내기 단원), 수순 소개와 설명(오프닝 등급) */
-function placesOf(id: string, group: number): TextPlace[] {
+/** 수순의 본줄기 설명(갈래는 읽지 않는다) */
+const mainNotes = (line: StudyLine): string[] =>
+  line.moves.flatMap((n) => (n.note ? [n.note] : []));
+
+/** 글 여러 개를 문장 자리로 */
+const textPlaces = (
+  texts: readonly string[],
+  label: string,
+  group: number,
+): TextPlace[] =>
+  texts.flatMap((text, i) =>
+    splitSentences(text).map((sentence, j) => ({
+      where: `${label} 글 ${i + 1}의 ${j + 1}째 문장`,
+      group,
+      text: sentence,
+    })),
+  );
+
+/**
+ * 묶음 하나의 글: 소개 문장들과 문제 해설(문제 묶음), 단원 쪽(끝내기 단원), 수순 소개와 설명(오프닝 등급).
+ * 오프닝 갈래는 상대가 무작위로 골라 못 볼 수도 있어 `read: "main"`이면 본줄기만 읽는다
+ */
+function placesOf(
+  id: string,
+  group: number,
+  read: "all" | "main" = "all",
+): TextPlace[] {
   const opening = CHESS_OPENING_SETS.find((s) => s.id === id);
   if (opening)
-    return [opening.summary, ...lineTexts(opening.lines)].flatMap((text, i) =>
-      splitSentences(text).map((sentence, j) => ({
-        where: `${opening.title} 글 ${i + 1}의 ${j + 1}째 문장`,
-        group,
-        text: sentence,
-      })),
+    return textPlaces(
+      read === "all"
+        ? [opening.summary, ...lineTexts(opening.lines)]
+        : [
+            opening.summary,
+            ...opening.lines.flatMap((l) => [l.summary, ...mainNotes(l)]),
+          ],
+      opening.title,
+      group,
     );
   const end = ENDGAME_SETS.find((s) => s.id === id);
   if (end)
@@ -158,15 +201,51 @@ describe("체스 수 배우기 단원과 차례", () => {
     expect([...CHESS_STUDY_ORDER].sort()).toEqual([...all].sort());
   });
 
-  it("배우는 차례로 이어 읽으면 용어를 뜻을 알린 뒤에 쓴다", () => {
+  it.each(["all", "main"] as const)(
+    "배우는 차례로 이어 읽으면 용어를 뜻을 알린 뒤에 쓴다(오프닝 갈래: %s)",
+    (read) => {
+      const group = CHESS_LESSONS.length;
+      const places = [
+        ...lessonPlaces(CHESS_LESSONS),
+        ...CHESS_STUDY_UNITS.flatMap((unit) => [
+          ...unitPlaces(unit, group),
+          ...unit.setIds.flatMap((id) => placesOf(id, group, read)),
+        ]),
+      ];
+      expect(earlyUses(places, TERMS)).toEqual([]);
+    },
+  );
+
+  it("오프닝 수순은 상대가 어느 갈래를 골라도, 앞 수순을 본줄기만 읽은 사람이 용어를 뜻을 안 뒤에 만난다", () => {
+    // 상대 수는 본줄기·갈래 가운데 무작위로 골라(study/line.ts opponentPick) 갈래 안의 풀이는 못 볼 수 있다.
     const group = CHESS_LESSONS.length;
-    const places = [
+    const opening = CHESS_STUDY_UNITS[0];
+    if (!opening) throw new Error("오프닝 단원 없음");
+    const before: TextPlace[] = [
       ...lessonPlaces(CHESS_LESSONS),
-      ...CHESS_STUDY_UNITS.flatMap((unit) => [
-        ...unitPlaces(unit, group),
-        ...unit.setIds.flatMap((id) => placesOf(id, group)),
-      ]),
+      ...unitPlaces(opening, group),
     ];
-    expect(earlyUses(places, TERMS)).toEqual([]);
+    const problems: string[] = [];
+    for (const set of CHESS_OPENING_SETS) {
+      before.push(...textPlaces([set.summary], set.title, group));
+      for (const line of set.lines) {
+        for (const path of allPaths(line)) {
+          const read = [
+            line.summary,
+            ...path.flatMap((n) => (n.note ? [n.note] : [])),
+          ];
+          const places = [...before, ...textPlaces(read, line.name, group)];
+          // 이 길에서 쓰는 용어만 본다(쓰지 않는 용어는 뜻을 알리지 않아도 된다)
+          const used = TERMS.filter((t) =>
+            places.some((p) => t.use.test(p.text)),
+          );
+          problems.push(...earlyUses(places, used));
+        }
+        before.push(
+          ...textPlaces([line.summary, ...mainNotes(line)], line.name, group),
+        );
+      }
+    }
+    expect([...new Set(problems)]).toEqual([]);
   });
 });

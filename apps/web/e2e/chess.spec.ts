@@ -626,7 +626,7 @@ test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하�
   const set = page.getByRole("region", { name: "입문 오프닝" });
   await expect(set.getByText("0/6")).toBeVisible();
   await set
-    .getByRole("button", { name: "런던 시스템 (백)", exact: true })
+    .getByRole("button", { name: "런던 시스템 · 백", exact: true })
     .click();
   await expect(page.getByRole("status")).toHaveText("수순의 다음 수를 두세요.");
 
@@ -661,15 +661,15 @@ test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하�
   await page.getByRole("button", { name: "← 목록" }).click();
   await expect(set.getByText("1/6")).toBeVisible();
   await expect(
-    set.getByRole("button", { name: "런던 시스템 (백) (끝냄)", exact: true }),
+    set.getByRole("button", { name: "런던 시스템 · 백 (끝냄)", exact: true }),
   ).toBeVisible();
 
   // 흑 수순은 판이 돌아가 있고, 백 첫 수를 저절로 둔다.
   await page
     .getByRole("region", { name: "초급 오프닝" })
-    .getByRole("button", { name: "카로칸 디펜스 (흑)", exact: true })
+    .getByRole("button", { name: "카로칸 디펜스 · 흑", exact: true })
     .click();
-  await expect(page.getByText("초급 오프닝 3/11")).toBeVisible();
+  await expect(page.getByText("초급 오프닝 3/12")).toBeVisible();
   await expect(board(page)).toHaveAttribute("data-flipped", /.*/);
   await expect(page.locator('[data-square="e4"][data-piece="wP"]')).toHaveCount(
     1,

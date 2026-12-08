@@ -26,7 +26,7 @@ export const MID_OPENINGS: readonly StudyLine[] = [
     id: "line-two-knights",
     name: "투 나이츠 디펜스",
     summary:
-      "흑이 나이트 둘로 맞서면 Ng5로 f7을 노려요. 흑이 잘못 받으면 프라이드 리버 어택이 돼요.",
+      "흑이 나이트 둘로 맞서면 Ng5로 f7을 노려요. 흑이 잘못 받으면 나이트를 내주고 흑 킹을 가운데로 끌어내는 공격이 있어요.",
     learner: 0,
     source: wiki("Two_Knights_Defense"),
     moves: withBranches(
@@ -266,10 +266,7 @@ export const MID_OPENINGS: readonly StudyLine[] = [
     source: wiki("English_Opening"),
     moves: nodes([
       ["c4", "백이 c 폰부터 밀어 d5 칸을 옆에서 노려요(잉글리시 오프닝)."],
-      [
-        "e5",
-        "백이 비워 둔 가운데를 e 폰으로 차지해요. 시실리안을 색만 바꾼 모양이에요.",
-      ],
+      ["e5", "백이 비워 둔 가운데를 e 폰으로 차지해요."],
       ["Nc3", "백 나이트가 d5를 노려요."],
       ["Nc6", "나이트를 꺼내 e5를 지켜요."],
       ["Nf3", "백 나이트가 e5 폰을 노려요."],
@@ -396,7 +393,7 @@ export const MID_OPENINGS: readonly StudyLine[] = [
     id: "line-sicilian-alapin",
     name: "시실리안 디펜스: 알라핀 변화",
     summary:
-      "c3으로 d4를 받칠 준비를 해요. 시실리안의 복잡한 본줄기를 피하는 백의 길이에요.",
+      "흑이 c5로 맞서는 시실리안 디펜스에 c3으로 답해요. d4를 받칠 준비를 해 복잡한 본줄기를 피하는 백의 길이에요.",
     learner: 0,
     source: wiki("Sicilian_Defence,_Alapin_Variation"),
     moves: withBranches(

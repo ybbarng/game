@@ -57,11 +57,12 @@ export const CHESS_OPENINGS: readonly StudyLine[] = CHESS_OPENING_SETS.flatMap(
 );
 
 /**
- * 목록에 보일 수순 이름: 배우는 편을 붙인다(「런던 시스템 (백)」). 같은 디펜스를 백·흑 두 편으로 배우는 수순이 있어
- * 이름만으로는 어느 편을 두는지 알 수 없다. 오프닝 수순은 모두 처음 판에서 시작하므로 learner 0이 백이다
+ * 목록에 보일 수순 이름: 배우는 편을 붙인다(「런던 시스템 · 백」). 같은 디펜스를 백·흑 두 편으로 배우는 수순이 있어
+ * 이름만으로는 어느 편을 두는지 알 수 없다. 끝낸 수순은 화면 읽기 이름에 「(끝냄)」이 붙어 괄호를 겹치지 않게 「·」로 잇는다.
+ * 오프닝 수순은 모두 처음 판에서 시작하므로 learner 0이 백이다
  */
 export function openingLabel(line: StudyLine): string {
-  return `${line.name} (${line.learner === 0 ? "백" : "흑"})`;
+  return `${line.name} · ${line.learner === 0 ? "백" : "흑"}`;
 }
 
 /** 수순 id가 든 등급 묶음 */
