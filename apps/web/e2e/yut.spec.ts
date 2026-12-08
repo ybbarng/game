@@ -657,9 +657,43 @@ test(
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await page.getByRole("button", { name: "다음", exact: true }).click();
     }
+    // 결과마다 얼마나 자주 나오나: 설명 → 퀴즈 다섯
+    await expect(page.getByText("개와 걸이 가장 많이 나와요")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("yut-odds-explain.png") });
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    for (const answer of ["4가지", "개와 걸", "모", "6번에 한 번쯤", "개"]) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      if (answer === "모")
+        await page.screenshot({
+          path: info.outputPath("yut-odds-quiz.png"),
+          fullPage: true,
+        });
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+    }
     await expect(page.getByText("단원 완료!")).toBeVisible();
   },
 );
+
+test("윷놀이 배우기: 실전 단원에서 가·나 두 말 가운데 남은 평균 던지기가 적은 말을 고른다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /실전/ }).click();
+  await expect(page.getByText("남은 평균 던지기로 두 말 견주기")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 모 칸에 멈춘 말(가)과 한 칸 지나친 6번 칸 말(나)에 표시가 붙는다
+  await expect(page.locator('[data-mark="5"]')).toHaveText("가");
+  await expect(page.locator('[data-mark="6"]')).toHaveText("나");
+  await page.screenshot({ path: info.outputPath("yut-distance-quiz.png") });
+  await page.getByRole("button", { name: "나", exact: true }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-distance-explain.png"),
+    fullPage: true,
+  });
+});
 
 const stage = (page: Page) => page.locator(".yut-stage");
 const mat = (page: Page) => page.locator("[data-toss]");
