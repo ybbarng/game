@@ -125,4 +125,32 @@ test.describe("3D 없이", () => {
       await expect(page.locator("[data-cube-solve]")).toHaveCount(1);
     },
   );
+
+  test("키보드로 초점을 옮긴 스위치는 Space로 켜고 끄고, 그 밖에서는 Space가 타이머를 돌린다", {
+    tag: "@only-desktop",
+  }, async ({ page }) => {
+    // 키보드가 있는 데스크톱만 본다
+    await page.goto("/cube/timer");
+    await expect(page.locator("[data-cube-timer][data-loaded]")).toBeAttached();
+    await expect(scramblePicture(page)).toBeVisible();
+    const sw = page.getByRole("switch", { name: "블라인드", exact: true });
+    // Tab으로 초점을 옮긴다(키보드로 옮긴 초점)
+    await sw.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(sw).toBeFocused();
+    await expect(sw).toBeChecked({ checked: false });
+    await page.keyboard.press("Space");
+    await expect(sw).toBeChecked();
+    await phase(page, "idle");
+    // 되돌려 둔다(3×3 일반으로)
+    await page.keyboard.press("Space");
+    await expect(sw).toBeChecked({ checked: false });
+    // 마우스로 누른 단추에 초점이 남아 있어도 Space는 타이머 것이다(단추가 다시 눌리지 않는다)
+    await page.getByRole("button", { name: "다음 섞기" }).click();
+    await expect(scramblePicture(page)).toBeVisible();
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await phase(page, "inspecting");
+  });
 });

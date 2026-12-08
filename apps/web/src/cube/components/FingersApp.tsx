@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
 import { cn } from "@/lib/cn";
+import { spaceForFocused } from "@/lib/space-for-focused";
 import { presetKeymap } from "../input";
 import { keysForMove } from "../keys/move-keys";
 import { TWO_HAND_RULES } from "../keys/two-hand";
@@ -92,6 +93,8 @@ export function FingersApp() {
       if (e.code !== "Space" || e.repeat) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+      // 키보드로 초점을 옮긴 단추·스위치는 Space로 누른다
+      if (spaceForFocused(t)) return;
       e.preventDefault();
       mark();
     };
