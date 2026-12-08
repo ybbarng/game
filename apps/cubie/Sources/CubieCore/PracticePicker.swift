@@ -10,12 +10,11 @@ public enum PracticePicker {
   public static let title = "연습할 상황 고르기"
   public static let menuTitle = "연습할 상황 고르기…"
   public static let mixedTitle = "모든 상황 섞어서"
-  /// 아래 띠의 「시작 위치를 무작위로」 스위치 이름과 한 줄 설명(사이트 미니 `RANDOM_PLACE_TITLE`·`RANDOM_PLACE_NOTE`와
-  /// 같다, docs/47 16-84). 값은 기록 책 `cube.mini.v1`의 `drillRandom`
+  /// 아래 띠의 「시작 위치를 무작위로」 스위치 이름(사이트 미니 `RANDOM_PLACE_TITLE`과 같다, docs/47 16-84). 덧붙임
+  /// 설명은 두지 않는다(고정 규칙 3절). 값은 기록 책 `cube.mini.v1`의 `drillRandom`
   public static let randomTitle = "익힌 뒤: 시작 위치를 무작위로"
-  public static let randomNote = "섞을 때마다 상황이 놓인 자리가 바뀌어요."
   /// 아래 띠 높이
-  public static let randomBarHeight: CGFloat = 46
+  public static let randomBarHeight: CGFloat = 32
 
   /// 카드 하나. `caseID`가 빈 글이면 「모든 상황 섞어서」
   public struct Card: Equatable, Sendable {

@@ -605,7 +605,7 @@ pub fn goal_met(n: usize, state: &State, goal: Goal) -> bool {
 }
 
 /// 상황 반복 연습의 통과(docs/47 16-84, 사이트 `drillGoalMet`). [`goal_met`]과 같되 남은 윗면 돌리기를 봐주지 않는다: 강
-/// 판정이 윗면 돌리기 하나를 봐주는 마지막 층 자리 목표(`Ll`·옆면 맞추기·코너 자리·코너 방향·2×2 코너 자리·루 CMLL·LSE)도
+/// 판정이 윗면 돌리기 하나를 봐주는 마지막 층 자리 목표(`Ll`·옆면 맞추기·코너 자리·코너 방향·2×2 코너 자리·루 LSE 왼오른 엣지)도
 /// 돌리지 않은 모양에서 맞아야 통과다. 판정은 센터 색(짝수 크기는 큐브 전체 방향) 기준이라 큐브를 통째로 돌려도 맞으면
 /// 통과다. 방향만 보는 목표(노란 십자·OLL 등)는 윗면 돌리기가 결과를 바꾸지 않아 [`goal_met`]과 같다
 pub fn drill_goal_met(n: usize, state: &State, goal: Goal) -> bool {
@@ -637,7 +637,12 @@ fn judge_goal(n: usize, state: &State, goal: Goal, exact: bool) -> bool {
         Goal::RouxSb => {
             return any_frame(n, &colors, &[roux_block(n, L), roux_block(n, R)].concat())
         }
-        Goal::Cmll | Goal::LseEo | Goal::LseUlur => return roux_last(n, state, goal, exact),
+        // CMLL·LSE 방향은 연습에서도 남은 윗면 돌리기를 봐준다: 루는 LSE 동안 윗면을 자유롭게 돌려 이 두 단계 끝의
+        // 윗면 위치가 다음 단계에 영향이 없다. LSE 왼오른 엣지는 다음 단계(마지막 네 엣지)가 왼·오른 엣지가 제자리라고
+        // 보고 시작하므로 정확히 맞춰야 한다(docs/47 16-84, 사이트 `methodGoalMet`)
+        Goal::Cmll | Goal::LseEo | Goal::LseUlur => {
+            return roux_last(n, state, goal, exact && goal == Goal::LseUlur)
+        }
         Goal::YauCross3 | Goal::YauCenters | Goal::YauCross => return yau_goal(n, &colors, goal),
         Goal::CfWhiteCorners | Goal::CfCornersPlaced | Goal::CfCorners => {
             return corners_first_corners(n, &colors, goal)

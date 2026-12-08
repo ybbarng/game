@@ -7,7 +7,6 @@ import { PRESET_LABEL } from "../input/keymaps";
 import {
   MIXED_TITLE,
   PICKER_TITLE,
-  RANDOM_PLACE_NOTE,
   RANDOM_PLACE_TITLE,
 } from "../mini/practice";
 import { SCRAMBLE_SHOW_LABEL } from "../scramble-show";
@@ -84,7 +83,6 @@ describe("Cubie 네이티브 창 글 = 사이트 화면 글", () => {
       `"${PICKER_TITLE}"`,
       `"${MIXED_TITLE}"`,
       `"${RANDOM_PLACE_TITLE}"`,
-      `"${RANDOM_PLACE_NOTE}"`,
     ]));
 
   it("기록 창(MiniCubeApp RecordsPage)", () =>

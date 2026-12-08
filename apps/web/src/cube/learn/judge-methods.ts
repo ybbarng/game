@@ -307,7 +307,7 @@ function cornersFirstCorners(
   });
 }
 
-/** 새 해법 목표가 됐나. `exact`면 루 마지막 단계도 남은 윗면 돌리기를 봐주지 않는다(연습 통과, docs/47 16-84) */
+/** 새 해법 목표가 됐나. `exact`면 루 LSE 왼오른 엣지도 남은 윗면 돌리기를 봐주지 않는다(연습 통과, docs/47 16-84) */
 export function methodGoalMet(
   n: number,
   state: PuzzleState,
@@ -322,10 +322,13 @@ export function methodGoalMet(
       return any(block(n, L));
     case "roux-sb":
       return any([...block(n, L), ...block(n, R)]);
+    // CMLL·LSE 방향은 연습에서도 남은 윗면 돌리기를 봐준다: 루는 LSE 동안 윗면을 자유롭게 돌려 이 두 단계 끝의 윗면
+    // 위치가 다음 단계에 영향이 없다. LSE 왼오른 엣지는 다음 단계(마지막 네 엣지)가 왼·오른 엣지가 제자리라고 보고
+    // 시작하므로 정확히 맞춰야 한다(docs/47 16-84)
     case "cmll":
-      return rouxLast(n, state, () => true, exact);
+      return rouxLast(n, state, () => true, false);
     case "lse-eo":
-      return rouxLast(n, state, (c, fr) => lseOriented(n, c, fr), exact);
+      return rouxLast(n, state, (c, fr) => lseOriented(n, c, fr), false);
     case "lse-ulur":
       return rouxLast(
         n,

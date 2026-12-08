@@ -16,7 +16,6 @@ import {
   MIXED_TITLE,
   menuStagesFor,
   PICKER_TITLE,
-  RANDOM_PLACE_NOTE,
   RANDOM_PLACE_TITLE,
 } from "./practice";
 
@@ -228,7 +227,7 @@ export function PracticePicker({
           )}
         </div>
         {/* 시작 위치 무작위(docs/47 16-84): 좁은 창은 카드 뒤에(첫 카드 그림이 처음 화면에 다 보이게), 넓은 창은 아래 띠 */}
-        <footer className="flex shrink-0 flex-col gap-0.5 border-white/10 border-t px-1 py-1 @min-[15rem]:px-2">
+        <footer className="flex shrink-0 border-white/10 border-t px-1 py-1 @min-[15rem]:px-2">
           <ToggleSwitch
             on={randomPlace}
             onChange={(on) => {
@@ -244,9 +243,6 @@ export function PracticePicker({
               {RANDOM_PLACE_TITLE}
             </span>
           </ToggleSwitch>
-          <p className="break-keep px-1 text-[10px] text-white/50 wrap-anywhere">
-            {RANDOM_PLACE_NOTE}
-          </p>
         </footer>
       </div>
     </section>

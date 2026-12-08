@@ -25,15 +25,16 @@ const SEEDS = [11, 29, 47];
  */
 const KNOWN_EXACT_SHAPE = ["roux-fb/roux-fb-pair-left"];
 
-/** 강 판정이 남은 윗면 돌리기를 봐주던 마지막 층 자리 목표(연습은 봐주지 않는다)와 다 맞추기 */
+/**
+ * 강 판정이 남은 윗면 돌리기를 봐주던 마지막 층 자리 목표(연습은 봐주지 않는다)와 다 맞추기. 루 CMLL·LSE 방향은 연습도
+ * 봐준다(LSE 동안 윗면을 자유롭게 돌려 다음 단계에 영향이 없다, docs/47 16-84)
+ */
 const PLACE_GOALS: readonly GoalName[] = [
   "ll",
   "yellow-edges",
   "ll-corners-placed",
   "yellow-corners",
   "2x2-corners-placed",
-  "cmll",
-  "lse-eo",
   "lse-ulur",
   "solved",
 ];
@@ -183,7 +184,7 @@ describe("상황 반복 연습 통과 판정", () => {
       const at = passIndex(d, r.tokens.slice(0, -1));
       return at === -1 ? [] : [`${r.where}: ${r.tokens.join(" ")} → ${at}`];
     });
-    expect(cut.length).toBeGreaterThan(50);
+    expect(cut.length).toBeGreaterThan(40);
     expect(bad).toEqual([]);
   });
 

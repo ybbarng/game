@@ -49,11 +49,10 @@ export const PICKER_TITLE = "연습할 상황 고르기";
 export const PICKER_ITEM = "연습할 상황 고르기…";
 export const PICKER_KEY = "F3";
 /**
- * 고르기 창의 「시작 위치를 무작위로」 스위치 이름과 한 줄 설명(앱과 같다, docs/47 16-84). 공식을 익힌 뒤 상황이 놓인
- * 자리를 스스로 찾아 진행하는 연습으로 넘어가는 선택이다
+ * 고르기 창의 「시작 위치를 무작위로」 스위치 이름(앱과 같다, docs/47 16-84). 공식을 익힌 뒤 상황이 놓인 자리를 스스로
+ * 찾아 진행하는 연습으로 넘어가는 선택이다. 덧붙임 설명은 두지 않는다(고정 규칙 3절)
  */
 export const RANDOM_PLACE_TITLE = "익힌 뒤: 시작 위치를 무작위로";
-export const RANDOM_PLACE_NOTE = "섞을 때마다 상황이 놓인 자리가 바뀌어요.";
 /** 공식 목록 창·메뉴 항목 이름(앱과 같다, F2) */
 export const ALGS_TITLE = "공식 목록";
 export const ALGS_KEY = "F2";

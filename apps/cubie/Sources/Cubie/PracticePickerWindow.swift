@@ -31,12 +31,11 @@ final class PracticePickerWindow: NativeSheetWindow {
   }
 }
 
-/// 고르기 창 아래 띠: 「시작 위치를 무작위로」 스위치와 한 줄 설명(사이트 미니 고르기 겹창의 아래 띠와 같다)
+/// 고르기 창 아래 띠: 「시작 위치를 무작위로」 스위치(사이트 미니 고르기 겹창의 아래 띠와 같다)
 @MainActor
 final class RandomPlaceBar: NSView {
   let toggle = NSSwitch()
   private let title = NSTextField(labelWithString: PracticePicker.randomTitle)
-  private let note = NSTextField(labelWithString: PracticePicker.randomNote)
   private let line = NSBox()
   var onChange: ((Bool) -> Void)?
   var on: Bool {
@@ -52,12 +51,10 @@ final class RandomPlaceBar: NSView {
     toggle.setAccessibilityLabel(PracticePicker.randomTitle)
     title.font = NUI.font(12, .medium)
     title.textColor = .white
-    note.font = NUI.font(11)
-    note.textColor = NUI.white(0.5)
     line.boxType = .custom
     line.borderWidth = 0
     line.fillColor = NUI.white(0.1)
-    for v in [line, toggle, title, note] as [NSView] { addSubview(v) }
+    for v in [line, toggle, title] as [NSView] { addSubview(v) }
   }
 
   required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
@@ -71,10 +68,9 @@ final class RandomPlaceBar: NSView {
     let pad: CGFloat = 10
     line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
     toggle.sizeToFit()
-    toggle.frame.origin = NSPoint(x: pad, y: 7)
+    toggle.frame.origin = NSPoint(x: pad, y: ((bounds.height - toggle.frame.height) / 2).rounded())
     let x = toggle.frame.maxX + 8
-    title.frame = NSRect(x: x, y: 6, width: bounds.width - x - pad, height: 17)
-    note.frame = NSRect(x: x, y: 24, width: bounds.width - x - pad, height: 16)
+    title.frame = NSRect(x: x, y: ((bounds.height - 17) / 2).rounded(), width: bounds.width - x - pad, height: 17)
   }
 }
 

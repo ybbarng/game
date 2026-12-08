@@ -1042,7 +1042,8 @@ mod tests {
     }
 
     // 마지막 층 자리 목표는 남은 윗면 돌리기를 봐주지 않는다: 강 판정은 맞음으로 보는 「윗면 돌리기 하나 남음」이 연습에서는
-    // 통과가 아니다(옆면 맞추기·코너 자리·PLL·2×2 코너 자리·루 CMLL). 방향만 보는 목표(노란 십자·OLL)는 그대로 통과다
+    // 통과가 아니다(옆면 맞추기·코너 자리·PLL·2×2 코너 자리·루 LSE 왼오른 엣지). 방향만 보는 목표(노란 십자·OLL)와 루
+    // CMLL·LSE 방향(LSE 동안 윗면을 자유롭게 돌려 다음 단계에 영향이 없다)은 그대로 통과다
     #[test]
     fn last_layer_place_goals_do_not_forgive_a_top_turn() {
         // 쥐기 z2로 맞춘 큐브에서 윗면만 한 번 돌린 모양
@@ -1053,8 +1054,6 @@ mod tests {
             (3, Goal::YellowCorners),
             (3, Goal::Ll),
             (2, Goal::CornersPlaced2),
-            (3, Goal::Cmll),
-            (3, Goal::LseEo),
             (3, Goal::LseUlur),
         ];
         for (n, g) in place {
@@ -1065,7 +1064,7 @@ mod tests {
                 "{g:?}"
             );
         }
-        for g in [Goal::YellowCross, Goal::Oll] {
+        for g in [Goal::YellowCross, Goal::Oll, Goal::Cmll, Goal::LseEo] {
             assert!(drill_goal_met(3, &left_u(3), g), "{g:?}");
         }
     }
