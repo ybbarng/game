@@ -4,6 +4,7 @@
  * 「카드(손패) / 가」, 「「원카드!」 / 를」처럼 조사만 다음 줄로 넘어간다(Chrome으로 잼). 큰따옴표(`"원카드!"를`)는 끊지 않는다.
  * 낫표 뒤 조사는 글을 고쳐 피할 수 없어 글은 그대로 두고, 그리는 쪽이 이 자리를 줄이 안 바뀌는 묶음으로 감싼다.
  * 글자를 더 넣지 않으므로(폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
+ * 숫자 뒤 %·° 같은 단위 기호 뒤 조사(「2.6% / 예요」)도 같은 까닭으로 묶는다(`unitJosaRanges`, 둘을 합친 것은 `glueRanges`).
  */
 
 /** 닫는 괄호·낫표와 짝이 되는 여는 것 */
@@ -45,7 +46,52 @@ export function bracketJosaRanges(
   return out;
 }
 
-/** 글 조각과 그 조각이 든 묶음 번호(`bracketJosaRanges`의 차례, 묶음 밖은 -1) */
+/**
+ * 숫자 뒤 단위 기호와 조사가 붙은 낱말(「2.6%예요.」·「30°는」)을 찾는다(2026-12-09 윷 배우기 「모 2.6% / 예요」).
+ * `break-keep`은 숫자·한글 사이는 끊지 않지만 %·°·℃ 같은 뒤붙이 기호 뒤는 끊을 수 있는 자리로 본다(Chrome으로 잼).
+ * 숫자와 한글 단위(「1가지」·「5판은」)는 지금 Chrome이 끊지 않아도 같은 낱말로 보고 묶는다(숫자와 단위는 갈라
+ * 줄을 바꾸지 않는다, 고정 규칙 3절). 묶음은 낱말 첫머리부터 빈칸 앞까지다.
+ */
+const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
+
+/** 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. `skip`인 글자(굵은 글씨 표시 등)는 건너뛰고 본다 */
+export function unitJosaRanges(
+  text: string,
+  skip: (i: number) => boolean = () => false,
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of text.matchAll(/\S+/g)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    let shown = "";
+    for (let i = start; i < end; i++) if (!skip(i)) shown += text[i];
+    if (NUMBER_UNIT.test(shown)) out.push([start, end]);
+  }
+  return out;
+}
+
+/**
+ * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`)와 숫자·단위 뒤 조사(`unitJosaRanges`).
+ * 같은 낱말에 둘 다 있으면(「(약 60%)를」) 하나로 합친다
+ */
+export function glueRanges(
+  text: string,
+  skip: (i: number) => boolean = () => false,
+): [number, number][] {
+  const all = [
+    ...bracketJosaRanges(text, skip),
+    ...unitJosaRanges(text, skip),
+  ].sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  for (const [s, e] of all) {
+    const last = out[out.length - 1];
+    if (last && s < last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+
+/** 글 조각과 그 조각이 든 묶음 번호(`glueRanges`의 차례, 묶음 밖은 -1) */
 export type GluePart = { text: string; glue: number };
 
 /** `at` 자리가 든 묶음 번호(밖은 -1) */
@@ -62,7 +108,7 @@ export function glueAt(
  */
 export function glueParts(
   text: string,
-  ranges: readonly [number, number][] = bracketJosaRanges(text),
+  ranges: readonly [number, number][] = glueRanges(text),
   from = 0,
   to = text.length,
 ): GluePart[] {
@@ -81,7 +127,12 @@ export function glueParts(
   return out;
 }
 
-/** 묶을 자리가 있는가(시험에서 쓴다) */
+/** 괄호·낫표 뒤 조사를 묶을 자리가 있는가(시험에서 쓴다) */
 export function hasBracketJosa(text: string): boolean {
   return bracketJosaRanges(text.replace(/\*\*/g, "")).length > 0;
+}
+
+/** 괄호·낫표나 숫자·단위 뒤 조사를 묶을 자리가 있는가(시험에서 쓴다) */
+export function hasGlue(text: string): boolean {
+  return glueRanges(text.replace(/\*\*/g, "")).length > 0;
 }

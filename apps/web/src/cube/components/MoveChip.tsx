@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { type GlueItem, glueGroups } from "@/components/KeepJosa";
-import { bracketJosaRanges, glueAt, glueParts } from "@/lib/bracket-josa";
+import { glueAt, glueParts, glueRanges } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { type KeyChord, type Keymap, loadKeymap } from "../input";
 import { useHandLayers } from "../keys/hand-layers";
@@ -142,7 +142,7 @@ export function moveTextItems(
   letters: boolean,
   keysOf: MoveKeysOf | null,
 ): GlueItem[] {
-  const ranges = bracketJosaRanges(text);
+  const ranges = glueRanges(text);
   const items: GlueItem[] = [];
   let at = 0;
   for (const p of splitMoveText(text, { letters })) {
