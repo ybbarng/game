@@ -3,7 +3,13 @@
 import { parseFen, squareAt, squareName } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { playRook, type RookEnding, rankFor, toRookEnding } from "./krpkr";
+import {
+  playRook,
+  type RookEnding,
+  rankFor,
+  rookKey,
+  toRookEnding,
+} from "./krpkr";
 import {
   lucenaCanonical,
   lucenaDefinition,
@@ -81,9 +87,12 @@ describe("루세나 방법", () => {
     }
   });
 
-  it("강의의 루세나 자리는 210판이고, 모두 흑 킹이 8번째 가로줄에서 폰과 세 세로줄 이상 떨어지고 백 룩이 그 사이 1번째 가로줄에 있다", () => {
+  it("강의의 루세나 자리는 245판이고, 모두 흑 킹이 8번째 가로줄에서 폰과 두 세로줄 이상 떨어지고 백 룩이 그 사이 1번째 가로줄에 있다", () => {
     const list = lucenaDefinition();
-    expect(list.length).toBe(210);
+    expect(list.length).toBe(245);
+    // 위키백과 첫 그림 꼴(흑 킹이 두 세로줄)을 품는다
+    const keys = new Set(list.map(rookKey));
+    expect(lucenaCanonical().every((s) => keys.has(rookKey(s)))).toBe(true);
     for (const s of list) {
       const pf = s.p & 7;
       expect(s.wk).toBe(s.p - 8);
@@ -91,7 +100,7 @@ describe("루세나 방법", () => {
       expect(pf).toBeGreaterThanOrEqual(1);
       expect(pf).toBeLessThanOrEqual(5);
       expect(rankFor("w", s.bk)).toBe(8);
-      expect((s.bk & 7) - pf).toBeGreaterThanOrEqual(3);
+      expect((s.bk & 7) - pf).toBeGreaterThanOrEqual(2);
       expect(rankFor("w", s.wr)).toBe(1);
       expect(s.wr & 7).toBeGreaterThan(pf);
       expect(s.wr & 7).toBeLessThan(s.bk & 7);

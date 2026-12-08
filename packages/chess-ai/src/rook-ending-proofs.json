@@ -8,10 +8,10 @@
     "failures": 0
   },
   "lucena": {
-    "starts": 210,
+    "starts": 245,
     "nodes": {
-      "first": 16999,
-      "last": 16999
+      "first": 17059,
+      "last": 17059
     },
     "longest": {
       "first": 10,

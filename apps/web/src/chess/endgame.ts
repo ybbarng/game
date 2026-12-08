@@ -114,7 +114,7 @@ export const DRILL_GOAL: Record<
  * 필리도르는 버텨야 하는 수다(그 사이 흑이 바로 이기는 수가 생기지 않으면 성공, 끝까지 비기는지는 판정하지 않는다).
  * 방법대로 두면 표본 판(흑 폰 4번째 가로줄의 필리도르 자리, a~h폰) 모두에서 흑이 어떻게 두어도 끝까지 이기지 못함을
  * bench(`chess-ai` `rook-ending.strength.ts`)가 확인했다.
- * 루세나는 이기는 판을 만들 때까지의 수다. 방법대로 두면 강의 범위 210판 모두에서 흑이 어떻게 두어도 10수 안에
+ * 루세나는 이기는 판을 만들 때까지의 수다. 방법대로 두면 강의 범위 245판 모두에서 흑이 어떻게 두어도 10수 안에
  * 이긴다(bench)
  */
 export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {

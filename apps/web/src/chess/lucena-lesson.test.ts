@@ -1,5 +1,5 @@
 // 룩 끝내기 「루세나 자리에서 이기기」 단원(rook-lesson.ts)과 연습. 글이 말하는 자리·사실을 판에서 다시 세고,
-// 연습 판이 강의가 말하는 루세나 자리인지 본다. 강의 범위 210판 모두에서 방법이 이기는지는 bench(`chess-ai` `rook-ending.strength.ts`).
+// 연습 판이 강의가 말하는 루세나 자리인지 본다. 강의 범위 245판 모두에서 방법이 이기는지는 bench(`chess-ai` `rook-ending.strength.ts`).
 import {
   attackedBy,
   inCheckSide,
@@ -76,8 +76,8 @@ function lucenaShape(s: RookEnding) {
   return {
     pawnOnSeventh: rankFor("w", s.p) === 7 && pf > 0 && pf < 7,
     kingOnQueeningSquare: s.wk === s.p - 8,
-    blackKingOnEighthThreeFilesAway:
-      rankFor("w", s.bk) === 8 && Math.abs((s.bk & 7) - pf) >= 3,
+    blackKingOnEighthTwoFilesAway:
+      rankFor("w", s.bk) === 8 && Math.abs((s.bk & 7) - pf) >= 2,
     rookOnFirstBetween: rankFor("w", s.wr) === 1 && between(s.wr & 7),
     blackRookBesidePawnFarSide: (s.br & 7) === pf - side,
     whiteToMove: s.turn,
@@ -87,7 +87,7 @@ function lucenaShape(s: RookEnding) {
 const SHAPE = {
   pawnOnSeventh: true,
   kingOnQueeningSquare: true,
-  blackKingOnEighthThreeFilesAway: true,
+  blackKingOnEighthTwoFilesAway: true,
   rookOnFirstBetween: true,
   blackRookBesidePawnFarSide: true,
   whiteToMove: "w",

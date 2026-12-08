@@ -2,7 +2,7 @@
  * 룩 끝내기 방법 확인(docs/26 6절 「룩 끝내기 기초」). 수십만 판을 따라가 `pnpm --filter @game/chess-ai bench`로 돈다.
  * - 필리도르: 표본 판(`philidorStarts`) 모두에서, 방법(`philidorMove`)이 고른 백의 수와 흑이 둘 수 있는 모든 수로 닿는
  *   판을 끝까지 찾아 흑이 이기는 판이 하나도 없는지 본다. 고를 칸이 여럿이면 앞·뒤 고르기 둘 다
- * - 루세나: 강의의 루세나 자리(`lucenaDefinition`, 210판) 모두에서 방법(`lucenaMove`)이 흑의 모든 응수에 맴돌지 않고
+ * - 루세나: 강의의 루세나 자리(`lucenaDefinition`, 245판) 모두에서 방법(`lucenaMove`)이 흑의 모든 응수에 맴돌지 않고
  *   이기는지 본다. 고를 칸이 여럿이면 앞·뒤 고르기 둘 다. 승패표로 정의 판이 모두 이기는 판인지도 본다
  * 기록 새로 만들기: 방법이나 표본을 바꾸면 `UPDATE=1`로 돌려 찍힌 JSON으로 `rook-ending-proofs.json`을 바꾼다.
  * 아래 「도구」 시험들은 환경 변수를 줄 때만 돈다(방법을 고칠 때 실패 갈래·이기는 수를 찍는다).
@@ -167,7 +167,7 @@ describe.runIf(!UPDATE && !TOOL)("루세나 승패표", () => {
     expect(
       starts.filter((s) => !lucenaValue(tableFor(s.p), s)).map(fen),
     ).toEqual([]);
-    // 강의의 루세나 자리(210판)는 이 판들 안에 든다
+    // 강의의 루세나 자리(245판)는 이 판들 안에 든다
     const taught = lucenaDefinition();
     const keys = new Set(starts.map(rookKey));
     expect(taught.filter((s) => !keys.has(rookKey(s))).map(fen)).toEqual([]);
