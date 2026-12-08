@@ -5,6 +5,7 @@ import {
   legalMoves,
   type Move,
   mateInOneMoves,
+  squareName,
   step,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
@@ -150,7 +151,9 @@ describe("지키는 기물 없애기 묶음의 메이트 문제", () => {
       for (const m of line.mates as Move[]) {
         expect(m.to).toBe(answer.to);
         expect(explainMatePuzzle(p, line.before, m)[0]).toMatch(
-          /지키던 기물이에요\. .+ 와서 잡은 그 기물을 다시 잡아 없애요\(지키는 기물 없애기\)\.$/,
+          new RegExp(
+            `^첫 수 ${p.solution.replace("+", "\\+")}(으)?로 내준 기물을 ${squareName(answer.to)}(을|를) 지키던 흑 .+ 잡았어요\\. 그 기물을 ${squareName(answer.to)}에서 다시 잡아 없애요\\(지키는 기물 없애기\\)\\.$`,
+          ),
         );
       }
     },

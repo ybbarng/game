@@ -431,8 +431,8 @@ export function explainTactic(
       const taken = named(pos.board, move.to);
       const other = named(pos.board, shape.targets[1] as number);
       return [
-        `${head}: 흑 ${topic(guard)} ${wa(taken)} ${obj(other)} 혼자 함께 지키고 있었어요(과부하).`,
-        `${subj(guard)} ${ro(squareName(move.to))} 되잡으러 가면 ${topic(other)} 지키는 흑 기물이 없어요.`,
+        `${head}: 잡은 흑 ${wa(taken)} ${other}, 두 기물을 흑 ${subj(guard)} 혼자서 지키고 있었어요(과부하).`,
+        `${subj(guard)} ${ro(squareName(move.to))} 되잡으러 가면 ${topic(other)} 지키는 흑 기물 없이 백에게 노려져요.`,
       ];
     }
     case "interference": {
@@ -446,8 +446,8 @@ export function explainTactic(
       const left = named(pos.board, shape.targets[0] as number);
       return [
         `${head}: 잡을 수 있는 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
-        `흑이 체크를 어떻게 받아도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
-        "바로 잡는 수보다 폰 둘 값 이상 더 앞서요.",
+        `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
+        "바로 잡는 수보다 폰 두 개 값 이상 더 얻어요.",
       ];
     }
   }

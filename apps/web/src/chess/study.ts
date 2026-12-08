@@ -280,7 +280,7 @@ export function explainMatePuzzle(
       const piece = `${KIND_NAMES[(afterFirst.board[moved.from] as string)[1] as Kind]}(${squareName(moved.from)})`;
       const square = squareName(first.to);
       lines.push(
-        `흑 ${topic(piece)} ${obj(square)} 지키던 기물이에요. ${ro(square)} 와서 잡은 그 기물을 다시 잡아 없애요(지키는 기물 없애기).`,
+        `첫 수 ${ro(puzzle.solution)} 내준 기물을 ${obj(square)} 지키던 흑 ${subj(piece)} 잡았어요. 그 기물을 ${square}에서 다시 잡아 없애요(지키는 기물 없애기).`,
       );
     }
   }
