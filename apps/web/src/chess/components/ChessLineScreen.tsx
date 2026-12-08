@@ -18,7 +18,7 @@ import { LineScreen, useLineRun } from "@/components/study/LineScreen";
 import type { ReviewRun } from "@/components/study/review-run";
 import type { StudyLine } from "@/study/line";
 
-import { CHESS_OPENING_SET } from "../openings";
+import { CHESS_OPENINGS, openingSetOf } from "../openings";
 import { useChessStudyProgress } from "../progress";
 import { useChessSettings } from "../settings";
 import { ChessBoard } from "./ChessBoard";
@@ -54,16 +54,19 @@ export function ChessLineScreen({
   /** 「오늘 복습」으로 열었으면 복습 줄 */
   review?: ReviewRun | undefined;
 }) {
-  const lines = CHESS_OPENING_SET.lines;
-  const index = lines.findIndex((l) => l.id === lineId);
-  const line = lines[index];
-  if (!line) return null;
+  // 번호는 등급 묶음 안에서 세고, 「다음」은 등급을 넘어 다음 오프닝으로 간다.
+  const set = openingSetOf(lineId);
+  const index = set?.lines.findIndex((l) => l.id === lineId) ?? -1;
+  const line = set?.lines[index];
+  if (!set || !line) return null;
+  const all = CHESS_OPENINGS.findIndex((l) => l.id === lineId);
   return (
     <ChessLineRun
       line={line}
+      setTitle={set.title}
       index={index}
-      total={lines.length}
-      nextId={lines[index + 1]?.id ?? null}
+      total={set.lines.length}
+      nextId={CHESS_OPENINGS[all + 1]?.id ?? null}
       onExit={onExit}
       onOpen={onOpen}
       review={review}
@@ -73,6 +76,7 @@ export function ChessLineScreen({
 
 function ChessLineRun({
   line,
+  setTitle,
   index,
   total,
   nextId,
@@ -81,6 +85,8 @@ function ChessLineRun({
   review,
 }: {
   line: StudyLine;
+  /** 등급 묶음 이름(「입문 오프닝」) */
+  setTitle: string;
   index: number;
   total: number;
   nextId: string | null;
@@ -130,7 +136,7 @@ function ChessLineRun({
   return (
     <LineScreen
       game="chess"
-      setTitle={CHESS_OPENING_SET.title}
+      setTitle={setTitle}
       line={line}
       index={index}
       total={total}
