@@ -424,9 +424,33 @@ export const JOSEKI_WALL_GAP = {
   gap: "D15",
 } as const;
 
-/** 수 배우기 목록의 「단원 읽기」 소개 */
-export const BADUK_STUDY_LESSON_SUMMARY =
-  "패로 버티기, 긴 축과 축머리, 포석, 끝내기 기초, 정석의 돌 모양 이름을 그림으로 읽고 퀴즈를 풀어요. 읽은 뒤 아래 문제와 따라 두기로 익혀요.";
+/** 수상전 그림(수상전 첫 문제): 백의 바깥 공배(정답), 공동 공배, 흑의 바깥 공배 */
+export const RACE_LESSON_PUZZLE = puzzle("race-1", "race");
+export const RACE_POINTS = (() => {
+  const p = RACE_LESSON_PUZZLE;
+  const { board } = puzzleState(p);
+  const name = (at: number) => pointName(at, PUZZLE_SIZE);
+  const white = groupOf(board, pointAt(p.target, PUZZLE_SIZE)).liberties;
+  const black = groupOf(board, pointAt(p.mine, PUZZLE_SIZE)).liberties;
+  const shared = black.filter((l) => white.includes(l));
+  const blackOut = black.filter((l) => !white.includes(l));
+  if (shared.length !== 1 || blackOut.length !== 1)
+    throw new Error("수상전 그림: 공동 공배 하나와 흑 바깥 공배 하나여야 한다");
+  return {
+    whiteOut: p.solution,
+    shared: name(shared[0] as number),
+    blackOut: name(blackOut[0] as number),
+  };
+})();
+
+/** 행마 그림(9줄 판): 한 칸 뛰기, 날일자, 눈목자, 호구와 그 입 자리 */
+export const SHAPE_POINTS = {
+  jump: ["C7", "C5"],
+  knight: ["G7", "H5"],
+  largeKnight: ["B3", "E2"],
+  tiger: ["F2", "G3", "H2"],
+  mouth: "G2",
+} as const;
 
 export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
   {
@@ -684,7 +708,7 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         title: "따라 둘 포석",
         body: [
           "「포석 따라 두기」에서 대표 포석을 처음부터 둬 봐요. 내가 두는 편이 아닌 수는 저절로 둬요.",
-          "흑으로 두는 넷: 같은 쪽 두 귀의 화점에 두는 **이연성**, 그 사이 변의 화점까지 세 곳에 두는 **삼연성**, 대각선으로 마주 보는 두 귀의 화점에 두는 포석, 소목에 두고 굳히는 포석이에요.",
+          "흑으로 두는 다섯: 같은 쪽 두 귀의 화점에 두는 **이연성**, 그 사이 변의 화점까지 세 곳에 두는 **삼연성**, 대각선으로 마주 보는 두 귀의 화점에 두는 포석, 소목에 두고 굳히는 포석, 네 귀가 다 찬 뒤 상대 귀에 다가가는 포석이에요.",
           "백으로 두는 하나: 흑이 귀를 차지해도 백이 남은 빈 귀부터 차지하는 포석이에요.",
         ],
       },
@@ -986,6 +1010,103 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         answer: 0,
         explain:
           "끊으면 상대 돌 둘이 따로 떨어져요. 그래서 끊는 자리가 있으면 이어 둘지 먼저 살펴요.",
+      },
+    ],
+  },
+  {
+    id: "lesson-middle",
+    title: "중반: 수상전과 행마",
+    summary:
+      "맞붙은 무리끼리 활로를 메우는 싸움과, 돌을 늘려 가는 모양을 배워요.",
+    steps: [
+      {
+        kind: "explain",
+        title: "중반이란",
+        body: [
+          "포석과 정석으로 귀와 변에 자리를 잡고 나면, 서로 돌을 판 가운데로 늘려 가며 상대 돌을 공격하고 내 돌을 지켜요. 판의 이 무렵을 **중반**이라고 해요.",
+          "이 단원에서는 두 가지를 익혀요. 맞붙은 무리끼리 누가 먼저 잡히는지 세는 법과, 돌을 끊기지 않게 늘려 가는 모양이에요. 패를 두고 버티는 싸움은 「패로 버티기」에서 따로 배워요.",
+        ],
+      },
+      {
+        kind: "explain",
+        title: "수상전",
+        body: [
+          "흑 무리와 백 무리가 맞붙었는데 둘 다 두 눈이 없으면, 서로 상대 활로를 먼저 메워 따내려고 해요. 이 싸움을 **수상전**이라고 해요.",
+          "수상전에서는 두 무리의 활로를 **공배**라고 불러요. 공배는 두 가지예요.",
+          `한 무리에만 붙은 공배를 **바깥 공배**라고 해요. A(${RACE_POINTS.whiteOut})는 △ 백 무리의 바깥 공배, C(${RACE_POINTS.blackOut})는 흑 무리의 바깥 공배예요.`,
+          `두 무리가 함께 쓰는 공배를 **공동 공배**라고 해요. 그림의 B(${RACE_POINTS.shared})가 공동 공배예요.`,
+          "흑 무리도 △ 백 무리도 공배가 둘씩이에요. 지금은 흑 차례예요.",
+        ],
+        scene: sceneOf(RACE_LESSON_PUZZLE, {
+          [RACE_LESSON_PUZZLE.target]: "△",
+          [RACE_POINTS.whiteOut]: "A",
+          [RACE_POINTS.shared]: "B",
+          [RACE_POINTS.blackOut]: "C",
+        }),
+      },
+      {
+        kind: "explain",
+        title: "바깥 공배부터 메운다",
+        body: [
+          `흑이 A에 두면 백 공배만 하나 줄어 △ 백 무리가 단수가 돼요. 백이 C를 메워 흑을 단수로 만들어도, 다음 수에 흑이 B에 두어 먼저 따내요.`,
+          "공동 공배 B를 먼저 메우면 흑 공배도 함께 하나 줄어요. 그러면 백이 먼저 흑 무리를 따내요.",
+          "그래서 수상전에서는 상대 무리의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
+        ],
+        scene: sceneOf(RACE_LESSON_PUZZLE, {
+          [RACE_LESSON_PUZZLE.target]: "△",
+          [RACE_POINTS.whiteOut]: "A",
+          [RACE_POINTS.shared]: "B",
+          [RACE_POINTS.blackOut]: "C",
+        }),
+      },
+      {
+        kind: "explain",
+        title: "돌을 늘려 가는 모양",
+        body: [
+          "중반에 돌을 판 가운데로 늘려 가며 두는 것을 **행마**라고 해요. 자주 쓰는 행마 모양에는 이름이 있어요. 이 그림은 앞 그림과 다른 판이에요.",
+          `${SHAPE_POINTS.jump.join("·")}: 같은 줄에서 한 칸을 비우고 둔 한 칸 뛴 모양이에요. 사이가 좁아 상대가 끊고 들어오기 어려워요.`,
+          `${SHAPE_POINTS.knight.join("·")}: 세로로 두 칸, 가로로 한 칸 떨어진 날일자 모양이에요. 한 칸 뛰기보다 빨리 나아가지만, 사이가 벌어져 상대가 밀고 들어올 틈이 있어요.`,
+          `${SHAPE_POINTS.largeKnight.join("·")}: 가로로 세 칸, 세로로 한 칸 떨어진 모양을 **눈목자**라고 해요. 날일자보다 더 멀리 가지만 사이가 더 넓어 끊기기 쉬워요.`,
+          `${SHAPE_POINTS.tiger.join("·")}: 돌 셋이 입을 벌린 모양을 **호구**라고 해요. 입 안 A(${SHAPE_POINTS.mouth})에 백이 들어오면 바로 단수가 되어 흑이 따내요. 그래서 A에 따로 잇지 않아도 이어진 것과 같아요.`,
+        ],
+        scene: {
+          black: [
+            ...SHAPE_POINTS.jump,
+            ...SHAPE_POINTS.knight,
+            ...SHAPE_POINTS.largeKnight,
+            ...SHAPE_POINTS.tiger,
+          ],
+          white: [],
+          marks: { [SHAPE_POINTS.mouth]: "A" },
+        },
+      },
+      {
+        kind: "explain",
+        title: "익히는 문제",
+        body: [
+          "「수상전」 문제에서 백의 바깥 공배를 찾아 먼저 메워 봐요.",
+          "패를 두고 서로 버티는 싸움은 「패로 버티기」 단원과 그 문제에서 익혀요.",
+        ],
+      },
+      {
+        kind: "quiz",
+        question:
+          "흑 무리와 백 무리가 공배가 둘씩인 수상전이에요. 흑이 먼저 메울 곳은?",
+        options: [
+          "백 무리에만 붙은 바깥 공배",
+          "두 무리가 함께 쓰는 공동 공배",
+        ],
+        answer: 0,
+        explain:
+          "공동 공배를 메우면 흑 공배도 함께 줄어요. 바깥 공배를 메워야 백 공배만 줄어 흑이 먼저 따내요.",
+      },
+      {
+        kind: "quiz",
+        question: "흑 호구의 입 안에 백이 들어오면 어떻게 될까요?",
+        options: ["백 돌이 바로 단수가 된다", "흑 돌이 끊긴다"],
+        answer: 0,
+        explain:
+          "입 안은 세 쪽이 흑 돌이라 들어온 백 돌은 활로가 하나뿐이에요. 흑이 그 활로에 두면 따내요.",
       },
     ],
   },

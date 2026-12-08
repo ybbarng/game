@@ -58,7 +58,15 @@
 | 소목 날일자 걸침 한 칸 낮은 협공 | `?34PointLowApproachOneSpaceLowPincer` | Intermediate | — | — | 넣지 않음: 중급 |
 | 소목 날일자 걸침 — 날일자 받기 | `?34PointLowApproachKeima` | — | — | 1차의 `34PointLowApproachKnightsMoveExtension`과 같은 정석 | 이미 있음(`line-34-knight-extension`) |
 
-- 다음 후보(아직 안 봄): 소목 한 칸 높은 걸침의 다른 받기(`34PointHighApproachInsideContactHane` 아래 갈래, `34PointHighApproachOutsideContact`), 화점 날일자 걸침의 「Small Knight Extension」(`44PointLowApproachLowExtensionSlide33`의 b). 같은 방법으로 확인한 뒤 넣는다.
+- 다음 후보(아직 안 봄): 소목 한 칸 높은 걸침의 다른 받기(`34PointHighApproachInsideContactHane` 아래 갈래, `34PointHighApproachOutsideContact`). 같은 방법으로 확인한 뒤 넣는다.
+
+## 3차(2026-12-08 단원 나누기)
+
+| 이름(우리말) | 출처 문서·그림 | 난이도 | 놓인 돌 | 수순 | 판단 |
+|---|---|---|---|---|---|
+| 화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 뒤 백 날일자 | `?44PointLowApproachLowExtensionSlide33` 그림 「3-3 Corner Defense」의 b(SGF `LB[hd:b]`), 본문 목록 「b, … Small Knight Extension - (joseki) (common) (beginner) (situational)」 | Beginner | 흑 D16 | 백 F17, 흑 C14, 백 D18, 흑 C17, 백 H16 | 넣음 `line-44-slide-33-knight`(백 수의 갈래라 따로 수순으로 둠) |
+
+- 받는 법은 위와 같다(Claude in Chrome으로 문서를 열고 페이지 안 `fetch`로 SGF를 받음). 이번에 연 문서는 이것 하나다. 소목 한 칸 높은 걸침의 다른 받기 둘은 열지 않았다(확인 안 함, 넣지 않음).
 
 ## 글과 낱말(2026-11-17)
 

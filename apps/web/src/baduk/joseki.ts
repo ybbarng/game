@@ -227,6 +227,37 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
     ],
   },
   {
+    id: "line-44-slide-33-knight",
+    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 뒤 백 날일자 · 백",
+    summary:
+      "흑 화점에 걸치고, 흑이 귀를 막은 뒤 위쪽 변에 자리를 잡아요. 셋째 줄로 두 칸 벌리는 대신 넷째 줄 날일자로 가운데를 바라봐요.",
+    learner: 0,
+    start: "19 B:D16 turn:W",
+    source: `${SL}44PointLowApproachLowExtensionSlide33`,
+    moves: [
+      {
+        move: "F17",
+        note: "흑 화점 D16에서 가로로 두 칸, 세로로 한 칸 떨어진 날일자 자리에 걸쳐요.",
+      },
+      {
+        move: "C14",
+        note: "흑이 왼쪽 변 쪽에 날일자로 받아요. 귀 위쪽이 조금 비어요.",
+      },
+      {
+        move: "D18",
+        note: "걸친 돌 F17에서 날일자로 귀 안쪽 2선에 들어가요. 흑 귀 집을 줄이고 살 자리를 넓혀요.",
+      },
+      {
+        move: "C17",
+        note: "흑이 삼삼에서 막아 귀 안으로는 더 들어갈 수 없어요.",
+      },
+      {
+        move: "H16",
+        note: "F17에서 날일자 자리인 H16에 둬요. 셋째 줄 J17로 벌리는 것보다 한 줄 높은 넷째 줄이라 가운데 쪽을 더 바라봐요.",
+      },
+    ],
+  },
+  {
     id: "line-44-attach-block",
     name: "화점 날일자 걸침 — 붙이고 막기, 가운데 쪽으로 잇기 · 흑",
     summary:
