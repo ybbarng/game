@@ -1,13 +1,15 @@
 // @vitest-environment node
-// 고스톱 배우기 글과 규칙 화면 글이 엔진 동작(싹쓸이 예외, 폭탄 뒤 뒤집기)과 같은 말을 하는지 본다.
+// 고스톱 배우기 글과 규칙 화면 글이 엔진 동작(싹쓸이 예외, 폭탄 뒤 뒤집기, 3명 독박)과 같은 말을 하는지 본다.
 import {
   type Action,
   createGostopScenario,
   decisionFor,
   type GameEvent,
+  GOSTOP3_RULES,
   type GostopScenarioOptions,
   type GostopState,
   MATGO_RULES,
+  settlementFor,
   step,
 } from "@game/gostop-engine";
 import { describe, expect, it } from "vitest";
@@ -126,5 +128,40 @@ describe("폭탄: 더미만 뒤집는 차례를 두 번 쓸 수 있고, 언제 �
     expect(text()).toMatch(/그 두 번을 언제 쓸지는 (내가|그 사람이) 골라요\./);
     expect(text()).not.toContain("다음 두 차례");
     expect(text()).not.toContain("쓸 수 있어요");
+  });
+});
+
+describe("3명 독박: 진 두 사람이 모두 고를 불렀으면 나중에 부른 사람이 낸다", () => {
+  /** 0번이 광 셋으로 이기는 3명 판에서 `order` 차례대로 고를 부른 뒤 0번이 스톱한 정산의 내는 사람 */
+  function payerAfterGos(order: number[]): number | null {
+    let s = createGostopScenario({
+      rules: { ...GOSTOP3_RULES, rounds: 1 },
+      hands: [["05p"], ["06p"], ["07p"]],
+      floor: [],
+      deck: [],
+      captured: [["01g", "03g", "08g"], ["01r"], []],
+    });
+    for (const seat of order) {
+      const r = step({ ...s, turn: seat, stage: "goStop" }, seat, {
+        type: "go",
+      });
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+    }
+    return settlementFor(s, 0).payer;
+  }
+
+  it("엔진: 이긴 사람이 마지막 고를 불러도 진 두 사람 가운데 나중에 부른 쪽이 낸다(자리 번호와 상관없다)", () => {
+    expect(payerAfterGos([1, 2, 0])).toBe(2);
+    expect(payerAfterGos([2, 1, 0])).toBe(1);
+  });
+
+  it.each([
+    ["배우기 「피박·광박·멍박·고박」", () => lessonBody("피박·광박·멍박·고박")],
+    ["규칙 화면 「박」", () => ruleItem("박")],
+  ])("%s 글도 나중에 고를 부른 사람이 낸다고 말한다", (_where, text) => {
+    expect(text()).toMatch(
+      /진 두 사람이 모두 고를 불렀으면 [^.]*나중에 (고를 )?부른 사람이 내요\./,
+    );
   });
 });

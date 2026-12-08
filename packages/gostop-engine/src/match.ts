@@ -65,6 +65,7 @@ export function cloneState(s: GostopState): GostopState {
     pending: s.pending ? clonePending(s.pending) : null,
     goCount: [...s.goCount],
     lastGoScore: [...s.lastGoScore],
+    ...(s.goOrder ? { goOrder: [...s.goOrder] } : {}),
     shakes: [...s.shakes],
     revealed: s.revealed.map((r) => [...r]),
     flipOwed: [...s.flipOwed],
@@ -134,6 +135,7 @@ function dealRound(s: GostopState, events: GameEvent[]): void {
   s.goCount = zeros(n);
   s.lastGoScore = zeros(n);
   s.lastGoSeat = null;
+  s.goOrder = zeros(n);
   s.shakes = zeros(n);
   s.revealed = Array.from({ length: n }, () => []);
   s.flipOwed = zeros(n);
@@ -189,6 +191,7 @@ export function createMatch(
     goCount: [],
     lastGoScore: [],
     lastGoSeat: null,
+    goOrder: [],
     shakes: [],
     revealed: [],
     flipOwed: [],
@@ -521,10 +524,7 @@ export function settlementFor(s: GostopState, winner: number): Settlement {
     (seat) => seat !== winner && (s.goCount[seat] ?? 0) > 0,
   );
   if (n === 3 && goLosers.length > 0) {
-    const payer =
-      s.lastGoSeat !== null && goLosers.includes(s.lastGoSeat)
-        ? s.lastGoSeat
-        : (goLosers[0] as number);
+    const payer = lastGoLoser(s, goLosers);
     out.payer = payer;
     const total = amounts.reduce((a, b) => a + b, 0);
     out.deltas[payer] = -total;
@@ -539,6 +539,19 @@ export function settlementFor(s: GostopState, winner: number): Settlement {
     out.deltas[winner] = total;
   }
   return out;
+}
+
+/**
+ * 고를 부르고 진 사람 가운데 나중에 고를 부른 사람. 자리 번호가 아니라 판의 흐름으로 가린다.
+ * 고 순서(`goOrder`)가 없는 옛 상태는 예전처럼 마지막 고를 부른 사람이 진 사람이면 그 사람,
+ * 아니면 자리 번호가 앞선 사람으로 정한다
+ */
+function lastGoLoser(s: GostopState, goLosers: number[]): number {
+  const orderOf = (seat: number) => s.goOrder?.[seat] ?? 0;
+  const latest = Math.max(...goLosers.map(orderOf));
+  const tied = goLosers.filter((seat) => orderOf(seat) === latest);
+  if (s.lastGoSeat !== null && tied.includes(s.lastGoSeat)) return s.lastGoSeat;
+  return tied[0] as number;
 }
 
 function settleStop(s: GostopState, seat: number, events: GameEvent[]): void {
@@ -668,6 +681,11 @@ export function step(
         s.goCount[seat] = count;
         s.lastGoScore[seat] = score;
         s.lastGoSeat = seat;
+        // 고 순서가 없는 상태(화면으로 다시 만든 컴퓨터 고수의 상태. 화면에는 고 순서를 싣지 않는다)는 0에서 새로 센다.
+        // 그 앞에 부른 고는 모두 0이라, 정산은 이 뒤에 부른 사람만 나중으로 보고 나머지는 예전 방식으로 가린다
+        const order = s.goOrder ?? zeros(s.rules.players);
+        order[seat] = Math.max(0, ...order) + 1;
+        s.goOrder = order;
         events.push({ type: "go", seat, count, score });
         nextTurn(s, events);
       } else if (action.type === "stop") {
@@ -728,7 +746,16 @@ export function pendingSeats(s: GostopState): number[] {
 
 /** 한 자리에서 보이는 것. 남의 손패·더미 순서·시드는 장수만 남긴다 */
 export function viewOf(s: GostopState, seat: number): GostopView {
-  const { hands, deck, seed: _seed, preset: _preset, ...open } = s;
+  // 고 순서(`goOrder`)는 화면에 싣지 않는다. 화면 모양이 바뀌면 배포 사이 옛·새 탭이 한 방에서 만날 때
+  // 판 끝 검증(받은 화면과 다시 계산한 화면의 JSON 비교)이 모든 고스톱 게임에서 정직한 방장을 짚는다
+  const {
+    hands,
+    deck,
+    seed: _seed,
+    preset: _preset,
+    goOrder: _goOrder,
+    ...open
+  } = s;
   return {
     ...open,
     floor: [...s.floor],
