@@ -168,6 +168,11 @@ export function evenCapture(pos: Position, move: Move): boolean {
 function underminingShapes(pos: Position, move: Move, after: Board) {
   const guard = move.to;
   if (!evenCapture(pos, move)) return [];
+  // 흑이 그 칸을 되잡은 판들(킹 포함 합법 수). 되잡은 자리에서 대상을 다시 지키면 지킴이 무너진 것이 아니다
+  const afterPos = applyMove(pos, move);
+  const recaptured = legalMoves(afterPos)
+    .filter((r) => r.to === guard)
+    .map((r) => applyMove(afterPos, r).board);
   const targets = attacksFrom(pos.board, guard).filter((t) => {
     const cell = pos.board[t] ?? "";
     return (
@@ -177,7 +182,10 @@ function underminingShapes(pos: Position, move: Move, after: Board) {
       after[t] === cell &&
       !attacksFrom(after, t).includes(guard) &&
       attacked(after, t, "w") &&
-      !attacked(after, t, "b")
+      !attacked(after, t, "b") &&
+      recaptured.every(
+        (b) => b[t] === cell && attacked(b, t, "w") && !attacked(b, t, "b"),
+      )
     );
   });
   return targets.length > 0
@@ -193,15 +201,14 @@ function underminingShapes(pos: Position, move: Move, after: Board) {
 function overloadShapes(pos: Position, move: Move, after: Board) {
   const to = move.to;
   if (!evenCapture(pos, move)) return [];
-  const defenders = after.flatMap((cell, at) =>
-    blackPiece(cell) && attacksFrom(after, at).includes(to) ? [at] : [],
-  );
+  // 그 칸을 되잡을 수 있는 흑 기물(킹 포함, 합법 수로 센다. `see`와 같이 킹은 노려지는 칸으로 되잡지 못한다)
+  const afterPos = applyMove(pos, move);
+  const recaptures = legalMoves(afterPos).filter((r) => r.to === to);
+  const defenders = [...new Set(recaptures.map((r) => r.from))];
   if (defenders.length !== 1) return [];
   const guard = defenders[0] as number;
   // 지키는 기물이 되잡은 판
-  const recaptured: Board = after.map((c, i) =>
-    i === to ? (after[guard] ?? "") : i === guard ? "" : c,
-  );
+  const recaptured = applyMove(afterPos, recaptures[0] as Move).board;
   const targets = attacksFrom(after, guard).filter((t) => {
     const cell = after[t] ?? "";
     return (

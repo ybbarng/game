@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { judgeMove, puzzleState, solutionMove } from "./study";
+import { gainProblems, hangingAtStart } from "./tactic-gain";
 import {
   explainTactic,
   openedLines,
@@ -76,6 +77,16 @@ export function tacticSuite(kinds: readonly Tactic[], only = false) {
         );
       },
     );
+
+    if (only)
+      it.each(rows.filter(([, p]) => CAPTURING.includes(p.tactic)))(
+        "%s: 처음부터 공짜로 노려진 흑 기물이 없고, 흑이 어떻게 되잡아도 이득은 판정이 짚은 대상에서 나온다",
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          expect(hangingAtStart(position)).toEqual([]);
+          expect(gainProblems(position, solutionMove(p), p.tactic)).toEqual([]);
+        },
+      );
 
     it.each(rows)(
       "%s: 엔진으로 읽으면 정답이 기물을 확실히 얻고(폰 둘 이상), 다른 수는 폰 둘 이상 못하다",
