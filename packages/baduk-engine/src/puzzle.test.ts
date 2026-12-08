@@ -75,29 +75,29 @@ describe("잡기 읽기", () => {
 });
 
 describe("수상전 읽기(두 무리를 함께)", () => {
-  // 아래 변: 흑 C1·D1·D2(공배 C2·D3 둘), 백 E2~G1 여섯 점(공배 E3·F3·G3 셋). 둘레 벽은 판 밖 쪽에 활로가 있다
+  // 아래 변: 흑 A1·B1·B2(공배 A2·C1), 백 C2·D2·D1·E1(공배 C1·E2, C1은 두 무리가 함께 쓰는 공배). 둘레 벽은 판 밖 쪽에 활로가 있다
   const b = board(
-    ["E4", "F4", "G4", "H4", "H3", "D2", "H2", "C1", "D1", "H1"],
-    ["B4", "C4", "D4", "B3", "B2", "E2", "F2", "G2", "B1", "E1", "F1", "G1"],
+    ["C3", "D3", "E3", "F3", "B2", "F2", "A1", "B1", "F1"],
+    ["A3", "B3", "C2", "D2", "D1", "E1"],
   );
   const race = {
-    black: p("C1"),
-    white: p("E2"),
-    area: ["C3", "C2", "D3", "E3", "F3", "G3"].map(p),
+    black: p("B2"),
+    white: p("C2"),
+    area: ["A2", "E2", "C1"].map(p),
   };
 
-  it("흑 공배가 모자라 백 공배를 메워서는 지고, 흑 공배를 늘리는 D3만 이긴다(수 늘리기)", () => {
-    expect(raceKeyMoves(b, race, 14)).toEqual([p("D3")]);
-    expect(raceAfter(b, race, p("E3"), 14)).toBe(2);
+  it("백에만 붙은 공배 E2를 먼저 메우는 수만 이기고, 함께 쓰는 공배 C1을 먼저 메우면 진다", () => {
+    expect(raceKeyMoves(b, race, 8)).toEqual([p("E2")]);
+    expect(raceAfter(b, race, p("C1"), 8)).toBe(2);
   });
 
   it("쉬면 백이 이기고, 수가 모자라면 아무도 못 따낸 것(0)이다", () => {
-    expect(raceAfter(b, race, null, 14)).toBe(2);
-    expect(raceWinner(b, race, 1, 2)).toBe(0);
+    expect(raceAfter(b, race, null, 8)).toBe(2);
+    expect(raceWinner(b, race, 1, 1)).toBe(0);
   });
 
   it("둘 수 없는 자리(이미 돌이 있음)는 null이다", () => {
-    expect(raceAfter(b, race, p("E2"), 14)).toBeNull();
+    expect(raceAfter(b, race, p("C2"), 8)).toBeNull();
   });
 });
 

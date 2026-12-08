@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { koFree } from "./ko-free";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
+import { raceStaysApart } from "./race-apart";
 import {
   judgeMove,
   PUZZLE_SIZE,
@@ -150,6 +151,27 @@ describe("수상전 응용", () => {
     expect(lineOf(applied[5] as Race)).toBe(
       "F7은 백 무리의 바깥 공배예요. 흑이 E8부터 메우면 백 공배는 둘로 줄지만, 백이 F7에 뻗어 G9·E7·G7 셋으로 다시 늘어요.",
     );
+  });
+});
+
+// 수상전 응용 8판은 이 검사에 모두 걸린다(흑 무리가 바깥 흑 벽과 이어져 살 수 있다, #586 검토 2026-12-08).
+// 판을 다시 고를 때까지 수상전 기초에만 건다. 다시 고른 판은 이 목록에 더한다
+describe.each([["수상전", setOf("race")]] as const)(
+  "%s: 두 무리는 끝까지 맞붙은 채로 남는다",
+  (_title, set) => {
+    it.each(rows([...set]))(
+      "%s: 정한 자리 안에서 두 편이 어떤 차례로 두어도 두 무리가 바깥의 같은 색 돌(벽)과 이어지지 않는다(이어 살기로 이기는 판이 아니다)",
+      (_id, p) => {
+        expect(raceStaysApart(puzzleState(p).board, raceProblem(p))).toBe(true);
+      },
+    );
+  },
+);
+
+describe("수상전 응용 예전 판은 벽과 이어지는 검사에 걸린다", () => {
+  it("race-apply-1: D3 뒤 흑이 E3에 두면 흑 무리가 바깥 흑 벽 E4와 이어진다", () => {
+    const p = applied[0] as Race;
+    expect(raceStaysApart(puzzleState(p).board, raceProblem(p))).toBe(false);
   });
 });
 
