@@ -20,7 +20,11 @@ import { koFree } from "./ko-free";
 import { shapeKey } from "./puzzle-shape";
 import { BADUK_PUZZLE_SETS } from "./puzzles";
 import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
-import { raceApplyKey } from "./race-apply-widen-suite";
+import {
+  widenSourceCount,
+  widenSourceHash,
+} from "./race-apply-widen-hash-suite";
+import { checkWidened, raceApplyKey } from "./race-apply-widen-suite";
 import WIDENED from "./race-apply-widened.json";
 import {
   defenseFor,
@@ -91,9 +95,23 @@ describe("수상전 응용: 묶음", () => {
     },
   );
 
-  it("정한 자리를 넓혀 읽은 기록(race-apply.strength.ts)이 지금 판 모두에 있고, 모두 「같다」다", () => {
-    expect(WIDENED.map((r) => r.key)).toEqual(applies.map(raceApplyKey));
-    expect(WIDENED.filter((r) => r.problems.length > 0)).toEqual([]);
+  it("정한 자리를 넓혀 읽은 기록(race-apply.strength.ts)이 지금 소스·지금 판 모두로 만든 것이고, 모두 걸림이 없다", () => {
+    expect(widenSourceCount()).toBe(4);
+    expect(
+      WIDENED.source,
+      "엔진 판·수상전 읽기, 판정, 넓혀 읽기 소스가 바뀌었어요. `UPDATE=1 pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false`로 기록을 다시 만들어요",
+    ).toBe(widenSourceHash());
+    expect(WIDENED.puzzles.map((r) => r.key)).toEqual(
+      applies.map(raceApplyKey),
+    );
+    expect(WIDENED.puzzles.filter((r) => r.problems.length > 0)).toEqual([]);
+  });
+
+  it("가장 가벼운 5번은 넓혀 읽기를 직접 다시 돌려도 기록과 같다", () => {
+    const p = applies.find((q) => q.id === "race-apply-5") as RaceApply;
+    expect(checkWidened(p)).toEqual(
+      WIDENED.puzzles.find((r) => r.key === raceApplyKey(p)),
+    );
   });
 });
 
