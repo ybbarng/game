@@ -176,4 +176,4 @@
 - Wikipedia 「Renju」: https://en.wikipedia.org/wiki/Renju — 금지 수 정의, 렌주는 2001년(Wágner·Virág) 흑 필승으로 풀림, 초반 규칙(스왑 등). 금지 없는 오목의 흑 필승은 L. V. Allis(1993~94, 「Searching for Solutions in Games and Artificial Intelligence」)
 - 나무위키 「26주형」: https://namu.wiki/w/26%EC%A3%BC%ED%98%95 — 한국 이름(화월·포월·유성·혜성 등), 흑 3수 자리 설명, 소성·혜성·유성·류성·장성 다섯 말고는 흑승, 화월·포월이 가장 쉽게 흑승
 - 나무위키 「렌주」: https://namu.wiki/w/%EB%A0%8C%EC%A3%BC — 금지가 있어도 흑이 여전히 유리, 백의 금수 유도
-- 출처마다 다른 것: Nosovsky는 송월(8D)을 흑에게 덜 유리(*)로, 나무위키는 흑 필승으로 적는다. 이런 주형은 넣지 않았다. 9D(구월)는 Nosovsky 그림에 글자가 없어 위키·나무위키의 자리 설명이 같은 것으로 이름만 썼다(퀴즈 오답 설명).
+- 출처마다 다른 것: Nosovsky는 송월(8D)을 흑에게 덜 유리(*)로, 나무위키는 흑 필승으로 적는다. 이런 주형은 넣지 않았다. 9D(구월)는 Nosovsky 그림에 글자가 없어 위키·나무위키의 자리 설명이 같은 것으로 이름과 자리만 데이터(`OMOK_OPENINGS`)에 두었다. 단원 글·퀴즈에는 쓰지 않는다(2026-12-08 확인, 1D 한성도 같다). 9D 평가는 출처가 갈려(나무위키 흑승, Wikipedia 「slightly better for Black」, Nosovsky 별 둘) 데이터에서 뺐다(2026-12-08, 처음에는 흑 필승으로 두었다).

@@ -86,9 +86,12 @@ const DOUBLE_THREE_SCENE: OmokScene = {
 /**
  * 렌주 주형(처음 세 수). 흑 첫 돌 H8 기준. 이름·자리·평가는 docs/20 10절의 출처
  * (Nosovsky·Sokolsky 「Renju for Beginners」 RIF, Wikipedia 「Renju opening pattern」, 나무위키 「26주형」)가 같은 것만 썼다.
+ * 9D 구월만 다르다: Nosovsky 직접 주형 그림에 9D 글자가 없어 자리는 Wikipedia·나무위키 둘로 정했고,
+ * 평가는 출처가 갈려(나무위키 흑승, Wikipedia 흑 조금 나음, Nosovsky 별 둘) 두지 않는다(docs/20 10절 「출처마다 다른 것」).
  * - `white`: 백 둘째 수. H9(가로·세로로 붙임)면 직접, I9(대각선으로 붙임)면 간접
  * - `third`: 흑 셋째 수(좌우 대칭인 다른 자리도 같은 주형)
- * - `verdict`: 렌주 연구의 평가. black 흑이 이긴다고 밝혀짐, even 비슷하거나 백이 조금 낫다, white 백이 이긴다고 밝혀짐
+ * - `verdict`: 렌주 연구의 평가. black 흑이 이긴다고 밝혀짐, even 비슷하거나 백이 조금 낫다, white 백이 이긴다고 밝혀짐.
+ *   출처가 갈리면 두지 않는다
  */
 export const OMOK_OPENINGS = {
   kagetsu: { name: "화월", white: "H9", third: "I9", verdict: "black" },
@@ -99,7 +102,7 @@ export const OMOK_OPENINGS = {
   yusei: { name: "유성", white: "H9", third: "J6", verdict: "white" },
   suisei: { name: "혜성", white: "I9", third: "F6", verdict: "white" },
   kansei: { name: "한성", white: "H9", third: "H10", verdict: "black" },
-  kyugetsu: { name: "구월", white: "H9", third: "I7", verdict: "black" },
+  kyugetsu: { name: "구월", white: "H9", third: "I7" },
 } as const;
 
 /** 주형 장면: 흑 H8, 백, 흑 셋째 수. 셋째 수를 점으로 짚는다 */
