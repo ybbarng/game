@@ -699,7 +699,7 @@ function playedWords(
   });
   const notes: string[] = [];
   // 지나가기만 한 모·뒷모 칸: 멈추지 않았으니 꺾지 않는다(말 길 해설 forwardExplain과 같은 말)
-  const passed = new Set(
+  const passed = new Set<number>(
     played.moves.flatMap((m) =>
       m.path.slice(0, -1).filter((p) => p === MO || p === BACK_MO),
     ),
