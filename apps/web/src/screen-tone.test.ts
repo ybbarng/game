@@ -38,6 +38,8 @@ const files: Record<string, string> = import.meta.glob(
     // 윷 말 길·쓰는 차례 퀴즈를 엔진으로 만드는 파일: 보기가 단추 글(「판에서 나요」)이고 해설은 문장 조각을 이어 만든다.
     // 만든 질문·해설은 tutorial-paths.test.ts가 study/tone 판정으로 본다. 파일 하나만 빼고 꼴(tutorial-*.ts)로 넓히지 않는다
     "!./yut/tutorial-paths.ts",
+    // 윷 확률·말 재기 퀴즈: 보기가 단추 글(「줄어요」)이다. 설명·질문·해설은 tutorial-odds.test.ts가 study/tone 판정으로 본다
+    "!./yut/tutorial-odds.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
@@ -161,10 +163,11 @@ describe("게임 화면 글 말투", () => {
     ).toEqual([]);
   });
 
-  it("튜토리얼 퀴즈를 만드는 파일은 따로 뺀 윷 파일 하나 말고 모두 검사한다", () => {
+  it("튜토리얼 퀴즈를 만드는 파일은 따로 뺀 윷 파일 둘 말고 모두 검사한다", () => {
     // 하트 퀴즈 해설(tutorial-tricks.ts)은 다른 말투 시험이 없다. 꼴로 넓힌 제외가 이 파일을 조용히 뺀 적이 있다(#593 검토)
     expect(Object.keys(files)).toContain("./hearts/tutorial-tricks.ts");
     expect(Object.keys(files)).not.toContain("./yut/tutorial-paths.ts");
+    expect(Object.keys(files)).not.toContain("./yut/tutorial-odds.ts");
   });
 
   it("모든 게임 화면 파일", () => {
