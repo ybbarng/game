@@ -26,6 +26,7 @@ import {
   endgamePages,
   findDrill,
   judgeDrill,
+  lucenaEnding,
   methodSteps,
   PIECE_WORD,
 } from "../endgame";
@@ -184,6 +185,11 @@ function missText(
       status: `흑 킹이 ${obj(word)} 잡을 수 있어요.`,
       hint: `흑 킹 바로 옆에는 내 킹이 지킬 때만 ${obj(word)} 둬요. 킹 둘만 남으면 비겨요.`,
     };
+  if (miss === "rook")
+    return {
+      status: "흑이 내 룩을 잡을 수 있어요.",
+      hint: "아무도 지키지 않는 룩을 흑 킹이나 흑 룩이 노리는 칸에 두지 않아요. 방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요.",
+    };
   if (miss === "draw")
     return {
       status: "흑이 바르게 받으면 비기는 판이 됐어요.",
@@ -233,16 +239,15 @@ function EndgamePractice({
   const lastMiss = useRef<DrillMiss | null>(null);
   // 지금까지 둔 내 수(판정할 때 센다, 해설에 쓴다)
   const played = useRef(0);
-  // 루세나 연습을 끝낸 수가 폰을 퀸으로 만든 수인지(아니면 흑 룩을 잡은 수)
-  const queened = useRef(false);
+  // 루세나 연습을 끝낸 수가 무엇을 했나(해설은 실제로 일어난 일만 말한다)
+  const ending = useRef<ReturnType<typeof lucenaEnding>>("other");
   const start = drillBoard(piece, drill.fen);
   const run = usePuzzleRun<DrillBoard, Move>({
     initial: () => start,
     judge: (state, move, step) => {
       const verdict = judgeDrill(piece, state, move, step);
       played.current = step + 1;
-      queened.current =
-        (drillPlayed(piece, state, move).rook?.queen ?? -1) >= 0;
+      ending.current = lucenaEnding(state, move);
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
       return verdict.verdict;
     },
@@ -265,9 +270,12 @@ function EndgamePractice({
         goal === "queen"
           ? `${played.current}수 만에 퀸을 만들었어요.`
           : goal === "win"
-            ? queened.current
-              ? `${played.current}수 만에 폰을 무사히 퀸으로 만들었어요.`
-              : `${played.current}수 만에 흑 룩을 잡아 이기는 판이 됐어요.`
+            ? {
+                queen: `${played.current}수 만에 폰을 무사히 퀸으로 만들었어요.`,
+                rook: `${played.current}수 만에 흑 룩을 잡아 이기는 판이 됐어요.`,
+                mate: `${played.current}수 만에 체크메이트했어요.`,
+                other: `${played.current}수 만에 이기는 판이 됐어요.`,
+              }[ending.current]
             : goal === "hold"
               ? played.current < limit
                 ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`

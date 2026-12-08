@@ -1,5 +1,5 @@
 // 룩 끝내기 「루세나 자리에서 이기기」 단원(rook-lesson.ts)과 연습. 글이 말하는 자리·사실을 판에서 다시 세고,
-// 연습 판이 강의가 말하는 루세나 자리인지 본다. 강의 범위 245판 모두에서 방법이 이기는지는 bench(`chess-ai` `rook-ending.strength.ts`).
+// 연습 판이 강의가 말하는 루세나 자리인지 본다. 강의 범위 490판(거울 포함) 모두에서 방법이 이기는지는 bench(`chess-ai` `rook-ending.strength.ts`).
 import {
   attackedBy,
   inCheckSide,
@@ -28,6 +28,7 @@ import {
   ENDGAME_SETS,
   endgamePages,
   judgeDrill,
+  lucenaEnding,
   methodSteps,
 } from "./endgame";
 
@@ -110,8 +111,9 @@ describe("루세나 단원 그림", () => {
     },
   );
 
-  it("「방법」 쪽의 단계는 방법이 강의 범위에서 쓰는 단계 열하나다(룩 살리기·그 밖에는 쓰이지 않아 뺐다)", () => {
-    expect(methodSteps("LU").map((s) => s.rule)).toEqual([
+  it("「방법」 쪽의 단계는 lucenaMove의 단계 열셋이 코드와 같은 차례다(룩 살리기·그 밖에는 방법을 벗어난 뒤에만 쓰인다고 밝힌다)", () => {
+    const steps = methodSteps("LU");
+    expect(steps.map((s) => s.rule)).toEqual([
       "queen",
       "capture",
       "bridge",
@@ -119,11 +121,45 @@ describe("루세나 단원 그림", () => {
       "down",
       "under",
       "shield",
+      "rescue",
       "up",
       "cut",
       "fourth",
       "out",
+      "wait",
     ]);
+    for (const rule of ["rescue", "wait"])
+      expect(steps.find((s) => s.rule === rule)?.text).toContain(
+        "루세나 자리에서 방법대로 두면 이 단계는 쓰이지 않고",
+      );
+  });
+
+  it("「루세나 자리」 ⑤: 강의 범위에 흑 룩이 8번째 가로줄인 판은 없고, 그 자리(a8)면 내 킹(b8)이 체크를 받는다", () => {
+    expect(lucenaDefinition().filter((s) => rankFor("w", s.br) === 8)).toEqual(
+      [],
+    );
+    const { s } = pageOf("루세나 자리");
+    expect(inCheckSide({ ...s, br: squareAt("a8") }, "w")).toBe(true);
+  });
+
+  it("「다리 놓기」 그림 뒤 킹이 b6으로 내려간 판에서, 흑이 무엇을 두든 다음 수는 룩 잡기나 퀸 되기이고 이기는 판이 된다(c8에 온 룩은 폰이 잡으며 퀸이 된다)", () => {
+    const { s } = pageOf("그림으로 보기: 다리 놓기");
+    let r = play(play(s, "d5-c5"), "c2-b2");
+    r = play(play(r, "c5-b5"), "b2-c2");
+    const afterDown = play(r, "c6-b6");
+    const replies = rookMoves(afterDown);
+    expect(replies.length).toBeGreaterThan(0);
+    const rules = new Set<string>();
+    for (const m of replies) {
+      const b = playRook(afterDown, m);
+      const g = lucenaMove(b);
+      if (!g) throw new Error("방법이 둘 수를 찾지 못했다");
+      rules.add(g.rule);
+      expect(rookOutcome(playRook(b, g))).toBe("win");
+    }
+    expect([...rules].sort()).toEqual(["capture", "queen"]);
+    const c8 = lucenaMove(play(afterDown, "c2-c8"));
+    expect(c8 && `${squareName(c8.from)}-${squareName(c8.to)}`).toBe("b7-c8");
   });
 
   it("그림 다섯 장은 「루세나 자리」 그림에서 방법과 가장 오래 버티는 흑으로 둔 한 판이고, 글이 말한 사이 수와 같다", () => {
@@ -309,6 +345,34 @@ describe("루세나 연습 판", () => {
     expect(
       judgeDrill("LU", b, { from: squareAt("c6"), to: squareAt("d6") }, 0),
     ).toEqual({ verdict: "wrong", miss: "draw" });
+  });
+
+  it("흑이 아무도 지키지 않는 내 룩을 잡을 수 있게 두면 「흑이 내 룩을 잡을 수 있어요」로 실패하고, 흑 컴퓨터는 그 룩을 바로 잡는다", () => {
+    // 룩(d4)을 d7로 옮기면 흑 킹(e8)이 잡을 수 있고 아무도 d7을 지키지 않는다
+    const b = drillBoard("LU", "1K2k3/1P6/8/8/3R4/8/r7/8 w - - 0 1");
+    const move = { from: squareAt("d4"), to: squareAt("d7") };
+    expect(judgeDrill("LU", b, move, 0)).toEqual({
+      verdict: "wrong",
+      miss: "rook",
+    });
+    const reply = blackReply("LU", drillPlayed("LU", b, move));
+    expect(reply && squareName(reply.to)).toBe("d7");
+  });
+
+  it("성공 해설의 종류는 그 수가 실제로 한 일이다: 폰이 퀸이 됨(룩을 잡으며 퀸이 되어도), 흑 룩을 잡음", () => {
+    const queen = drillBoard("LU", "5k2/1P6/1K6/1R6/8/8/8/2r5 w - - 0 1");
+    expect(
+      lucenaEnding(queen, { from: squareAt("b7"), to: squareAt("b8") }),
+    ).toBe("queen");
+    const promoteTake = drillBoard("LU", "2r2k2/1P6/1K6/1R6/8/8/8/8 w - - 0 1");
+    expect(
+      lucenaEnding(promoteTake, { from: squareAt("b7"), to: squareAt("c8") }),
+    ).toBe("queen");
+    // 흑 룩(a1)을 내 룩(a5)이 잡는다
+    const rook = drillBoard("LU", "5k2/1P6/1K6/R7/8/8/8/r7 w - - 0 1");
+    expect(
+      lucenaEnding(rook, { from: squareAt("a5"), to: squareAt("a1") }),
+    ).toBe("rook");
   });
 
   it("방법의 수로 폰이 퀸이 되면 「이기는 판」으로 성공한다", () => {

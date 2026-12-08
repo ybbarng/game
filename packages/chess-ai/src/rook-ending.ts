@@ -9,7 +9,9 @@
  * - 폰이 퀸이 되고 그 편 상대가 바로 퀸을 잡을 수 없다: 폰 편의 이김. 퀸이 생긴 뒤(퀸 대 룩)는 끝까지 읽지 않고
  *   공개 자료대로 이김으로 본다(루세나는 백 룩도 남아 있다)
  * - 폰이 사라졌다: 룩 대 룩은 비김으로 본다(바로 잡히는 룩이 없을 때만)
- * - 룩 하나가 사라졌다: 남은 룩 편이 상대 룩·폰을 바로 잃지 않으면 그 편이 지지 않는다고 본다
+ * - 지키는 쪽 룩이 사라졌다: 지키는 쪽이 폰 편 룩을 되잡히지 않게 바로 잡을 수 없으면 폰 편 이김(폰은 잃어도
+ *   룩 대 킹이 남는다, 2026-12-09 바꿈: 전에는 폰을 바로 잡을 수 있어도 「아직 모름」으로 봤다. 필리도르 bench 수치는 같다)
+ * - 폰 편 룩이 사라졌다: 지키는 쪽 킹이 폰 앞을 막고 룩을 바로 잃지 않으면 비김
  * - 룩이 둘 다 사라졌다: 킹+폰 대 킹 승패표(`kpk.ts`)로 정한다
  * - 메이트·스테일메이트
  */
@@ -609,12 +611,24 @@ export function philidorAttack(s: RookEnding): RookMove | null {
 }
 
 /**
- * 루세나 연습의 흑(흑 차례 판): 바로 비기는 수(폰·룩 잡기 등)가 있으면 그 수, 없으면 루세나 방법이 이기기까지
+ * 루세나 연습의 흑(흑 차례 판): 아무도 지키지 않는 백 룩을 잡을 수 있으면 잡고, 바로 비기는 수(폰 잡기 등)가 있으면
+ * 그 수, 없으면 루세나 방법이 이기기까지
  * 가장 오래 걸리는 수(방법이 이기지 못하는 갈래가 있으면 그 수). 같으면 앞의 수
  */
-export function lucenaDefense(s: RookEnding): RookMove | null {
+export function lucenaDefense(
+  s: RookEnding,
+  budget = LUCENA_DEFENSE_BUDGET,
+): RookMove | null {
   const moves = rookMoves(s);
   if (moves.length === 0) return null;
+  // 아무도 지키지 않는 백 룩을 잡을 수 있으면 잡는다
+  if (s.wr >= 0 && !attackedBy(s, s.wr, "w")) {
+    const take = moves.find((m) => m.to === s.wr);
+    if (take) return take;
+  }
+  // 응수마다 방법을 끝까지 따라가되, 같은 판은 응수끼리 함께 기억하고 따라갈 판 수에 상한을 둔다
+  // (화면이 기다리며 부른다). 상한을 넘은 갈래는 방법이 이긴다고 확인하지 못한 갈래로 보고 그 수를 둔다
+  const solve = lucenaSolver("first", 60, budget);
   let bestMove: RookMove | null = null;
   let bestScore = -Infinity;
   for (const m of moves) {
@@ -623,9 +637,9 @@ export function lucenaDefense(s: RookEnding): RookMove | null {
     if (out === "hold") return m;
     let score = -1;
     if (out === null) {
-      const p = proveLucena([a]);
-      if (p.failures.length) return m;
-      score = p.longest;
+      const n = solve(a);
+      if (n < 0) return m;
+      score = n;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -654,15 +668,36 @@ export function proveLucena(
   tie: RookTie = "first",
   cap = 60,
 ): RookProof {
-  const memo = new Map<number, number>(); // 백 차례 판 → 이김까지 백의 수(-1 실패)
-  const onStack = new Set<number>();
   const failures: RookEnding[] = [];
   let longest = 0;
+  const solve = lucenaSolver(tie, cap);
+  for (const s of starts) {
+    const n = solve(s);
+    if (n < 0) failures.push(s);
+    else longest = Math.max(longest, n);
+  }
+  return { nodes: solve.nodes(), failures, longest };
+}
+
+/** `lucenaDefense`가 한 번에 따라가는 판 수 상한(화면이 기다리며 부른다, 시간은 docs/26 6절 「루세나」) */
+export const LUCENA_DEFENSE_BUDGET = 4000;
+
+/**
+ * 백 차례 판에서 루세나 방법이 흑의 모든 응수에 이기기까지 백의 수(-1은 이기지 못함·맴돌기·깊이나 판 수 상한 넘음).
+ * 같은 판은 한 번만 따라간다(돌려준 함수끼리 기억을 함께 쓴다)
+ */
+function lucenaSolver(
+  tie: RookTie,
+  cap: number,
+  budget = Number.POSITIVE_INFINITY,
+): ((s: RookEnding) => number) & { nodes: () => number } {
+  const memo = new Map<number, number>(); // 백 차례 판 → 이김까지 백의 수(-1 실패)
+  const onStack = new Set<number>();
   const solve = (s: RookEnding, depth: number): number => {
     const key = rookKey(s);
     const got = memo.get(key);
     if (got !== undefined) return got;
-    if (onStack.has(key) || depth > cap) return -1;
+    if (onStack.has(key) || depth > cap || memo.size >= budget) return -1;
     onStack.add(key);
     let result = -1;
     const g = lucenaMove(s, tie);
@@ -694,12 +729,9 @@ export function proveLucena(
     memo.set(key, result);
     return result;
   };
-  for (const s of starts) {
-    const n = solve(s, 0);
-    if (n < 0) failures.push(s);
-    else longest = Math.max(longest, n);
-  }
-  return { nodes: memo.size, failures, longest };
+  return Object.assign((s: RookEnding) => solve(s, 0), {
+    nodes: () => memo.size,
+  });
 }
 
 /**
@@ -813,12 +845,28 @@ export function lucenaCanonical(): RookEnding[] {
 /**
  * 강의가 가르치는 루세나 자리(백 차례, 2026-12-09 HQ 결정을 넓힘): 백 킹이 승급 칸, 폰 7번째 가로줄(룩 폰 아님),
  * 백 룩이 폰과 흑 킹 사이 세로줄의 1번째 가로줄, 흑 킹이 8번째 가로줄에서 폰과 두 세로줄 이상 떨어짐(룩이 한 세로줄
- * 이상 자름, 위키백과 첫 그림 포함), 흑 룩이 폰 너머 반대쪽 옆 세로줄(가로줄은 모두). 폰 b~f(흑 킹이 h쪽, 거울 판은
- * 같다). 245판. HQ가 정한 「세 세로줄 이상」(210판)을 모두 품는다. 위키백과 조건을 다 맞춘 더 넓은 판(13,720판)은
- * 방법이 아직 다 이기지 못해 강의 범위 밖이다(docs/26 6절)
+ * 이상 자름, 위키백과 첫 그림 포함), 흑 룩이 폰 너머 반대쪽 옆 세로줄의 1~7번째 가로줄(8번째면 백 킹이 체크라 빠진다).
+ * 흑 킹이 h쪽인 245판(폰 b~f)과 그 좌우 거울 245판(흑 킹이 a쪽, 폰 c~g)을 모두 넣는다: 같은 점수의 칸은 수 만들기
+ * 차례로 고르고 같은 세로줄이면 h쪽으로 재므로 거울 판을 따로 증명한다. 490판. HQ가 정한 「세 세로줄 이상」을 모두 품는다.
+ * 위키백과 조건을 다 맞춘 더 넓은 판(13,720판)은 방법이 아직 다 이기지 못해 강의 범위 밖이다(docs/26 6절)
  */
 export function lucenaDefinition(): RookEnding[] {
-  return lucenaStarts(2, 1, 1, 8, 1, 7);
+  const h = lucenaStarts(2, 1, 1, 8, 1, 7);
+  return [...h, ...h.map(mirrorRook)];
+}
+
+/** 판의 좌우 거울(a↔h 세로줄) */
+export function mirrorRook(s: RookEnding): RookEnding {
+  const m = (i: number) => (i < 0 ? i : (i & ~7) | (7 - (i & 7)));
+  return {
+    ...s,
+    wk: m(s.wk),
+    wr: m(s.wr),
+    bk: m(s.bk),
+    br: m(s.br),
+    p: m(s.p),
+    queen: m(s.queen),
+  };
 }
 
 /**

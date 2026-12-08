@@ -13,11 +13,14 @@
  * 비기는 판이 되면 성공. 방법은 `@game/chess-ai` `rook-ending.ts`의 `philidorMove`, 글은 `rook-lesson.ts`,
  * 흑은 `philidorAttack`으로 둔다(docs/26 6절 「룩 끝내기 기초」).
  * 룩 끝내기 루세나 자리(LU)는 이기는 쪽이 되어 폰을 퀸으로 만들거나 흑 룩을 잡아 이기는 판을 만들면 성공, 흑이 다음 수에
- * 비기는 판을 만들 수 있게 되거나 정해진 수를 넘기면 실패. 방법은 `lucenaMove`, 글은 `rook-lesson.ts`, 흑은 `lucenaDefense`
- * (방법이 이기기까지 가장 오래 걸리는 수).
+ * 비기는 판을 만들 수 있게 되거나 아무도 지키지 않는 내 룩을 잡을 수 있게 되거나 정해진 수를 넘기면 실패. 방법은
+ * `lucenaMove`, 글은 `rook-lesson.ts`, 흑은 `lucenaDefense`(지키지 않은 룩 잡기 → 바로 비기는 수 → 방법이 이기기까지
+ * 가장 오래 걸리는 수). 시험은 `lucena-lesson.test.ts`.
  */
 
 import {
+  attackedBy,
+  inCheckSide,
   type KrrkBoard,
   type KxkPiece,
   kpkBlackMoves,
@@ -114,7 +117,7 @@ export const DRILL_GOAL: Record<
  * 필리도르는 버텨야 하는 수다(그 사이 흑이 바로 이기는 수가 생기지 않으면 성공, 끝까지 비기는지는 판정하지 않는다).
  * 방법대로 두면 표본 판(흑 폰 4번째 가로줄의 필리도르 자리, a~h폰) 모두에서 흑이 어떻게 두어도 끝까지 이기지 못함을
  * bench(`chess-ai` `rook-ending.strength.ts`)가 확인했다.
- * 루세나는 이기는 판을 만들 때까지의 수다. 방법대로 두면 강의 범위 245판 모두에서 흑이 어떻게 두어도 10수 안에
+ * 루세나는 이기는 판을 만들 때까지의 수다. 방법대로 두면 강의 범위 490판(거울 포함) 모두에서 흑이 어떻게 두어도 10수 안에
  * 이긴다(bench)
  */
 export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {
@@ -382,7 +385,7 @@ export const ENDGAME_SETS: readonly EndgameSet[] = [
     title: "루세나 자리에서 이기기",
     summary: `킹과 룩과 폰으로 흑의 킹·룩을 이겨요. 룩으로 흑 킹을 막고, 킹을 내보낸 뒤 흑 룩의 체크를 룩으로 막아 폰을 퀸으로 만들어요. ${ENDGAME_LIMIT.LU}수 안에 이기는 판을 만들면 성공이에요.`,
     // b폰(룩이 폰 바로 옆이라 먼저 자르는 세로줄로) → d폰(흑 룩이 5번째 가로줄) → f폰(흑 킹이 a쪽인 거울 판).
-    // 셋 모두 강의 범위(lucenaDefinition, 거울 포함)이고 흑의 모든 응수에 방법이 이긴다(rook-lesson.test.ts)
+    // 셋 모두 강의 범위(lucenaDefinition, 거울 포함)이고 흑의 모든 응수에 방법이 이긴다(lucena-lesson.test.ts)
     drills: drills("LU", [
       "1K3k2/1P6/r7/8/8/8/8/2R5 w - - 0 1",
       "3K3k/3P4/8/2r5/8/8/8/4R3 w - - 0 1",
@@ -517,7 +520,13 @@ export function drillBest(piece: EndgamePiece, b: DrillBoard): number | null {
 }
 
 /** 실패한 까닭(draw: 폰 연습에서 이길 수 없는 판이 됨, beaten: 필리도르 연습에서 흑이 이기는 수가 생김) */
-export type DrillMiss = "stalemate" | "lost" | "limit" | "draw" | "beaten";
+export type DrillMiss =
+  | "stalemate"
+  | "lost"
+  | "limit"
+  | "draw"
+  | "beaten"
+  | "rook";
 
 /** 다섯 기물 판을 연습 판으로(킹 자리도 함께 둔다) */
 const withRook = (rook: RookEnding): DrillBoard => ({
@@ -548,7 +557,8 @@ function judgePhilidor(
 
 /**
  * 루세나 연습 판정(내 수를 둔 뒤): 폰이 무사히 퀸이 되거나 흑 룩을 잡아 이기는 판이 되면 성공, 비기는 판이 되거나
- * 흑이 다음 수에 비기는 판(폰·룩 잡기, 스테일메이트 등)을 만들 수 있으면 실패, 정해진 수를 넘기면 실패
+ * 흑이 다음 수에 비기는 판(폰 잡기, 스테일메이트 등)을 만들 수 있거나 아무도 지키지 않는 내 룩을 잡을 수 있으면 실패,
+ * 정해진 수를 넘기면 실패
  */
 function judgeLucena(
   before: DrillBoard,
@@ -559,10 +569,35 @@ function judgeLucena(
   const out = rookOutcome(a);
   if (out === "win") return { verdict: "solved" };
   if (out === "hold") return { verdict: "wrong", miss: "draw" };
-  if (rookMoves(a).some((m) => rookOutcome(playRook(a, m)) === "hold"))
+  const replies = rookMoves(a);
+  // 흑이 아무도 지키지 않는 내 룩을 바로 잡을 수 있으면 실패(방법대로 두면 생기지 않는다, bench 점검 도구).
+  // 비기는 응수가 함께 있어도 이 까닭을 먼저 알린다
+  if (
+    a.wr >= 0 &&
+    !attackedBy(a, a.wr, "w") &&
+    replies.some((m) => m.to === a.wr)
+  )
+    return { verdict: "wrong", miss: "rook" };
+  if (replies.some((m) => rookOutcome(playRook(a, m)) === "hold"))
     return { verdict: "wrong", miss: "draw" };
   if (step + 1 >= ENDGAME_LIMIT.LU) return { verdict: "wrong", miss: "limit" };
   return { verdict: "next" };
+}
+
+/**
+ * 루세나 연습을 끝낸 내 수가 무엇을 했나(성공 해설이 실제로 일어난 일만 말하게): 폰이 퀸이 됨, 흑 룩을 잡음,
+ * 흑 킹을 메이트함, 그 밖(이기는 판이 됐다고만 말한다)
+ */
+export function lucenaEnding(
+  before: DrillBoard,
+  move: { from: number; to: number },
+): "queen" | "rook" | "mate" | "other" {
+  if (!before.rook) return "other";
+  const a = playRook(before.rook, move);
+  if (a.queen >= 0) return "queen";
+  if (a.br < 0) return "rook";
+  if (rookMoves(a).length === 0 && inCheckSide(a, "b")) return "mate";
+  return "other";
 }
 
 /** 폰 연습 판정: 무사히 퀸이 되면 성공, 폰(퀸)을 잡힐 자리·스테일메이트·비기는 판은 실패 */
