@@ -588,7 +588,7 @@ function koCaptureFacts(puzzle: Capture): string[] {
   const taken = placed.captured.map(named).join("·");
   const g = groupOf(placed.board, target);
   const out = [
-    `${named(right)}에 두어 ${taken} 백 돌을 따내며 △ 백 ${obj(points(g.stones.length))} 단수로 몰아요. 백이 ${taken}에 바로 되따내면 같은 판 모양이 되어 둘 수 없어요.`,
+    `${named(right)}에 두어 ${taken} 백 돌을 따내며 △ 백 ${obj(points(g.stones.length))} 단수로 만들어요. 백이 ${taken}에 바로 되따내면 같은 판 모양이 되어 둘 수 없어요.`,
   ];
   const exit = g.liberties[0];
   if (exit !== undefined) {
@@ -1025,6 +1025,10 @@ function explainRaceApply(puzzle: RaceApply, first: boolean): string[] {
       `${topic(move)} 흑 무리를 약한 흑 돌 ${wa(listNames(f.weak))} 잇는 수 늘리기 자리예요. 이으면 흑 공배가 ${places(f.black.length)}에서 ${ro(places(f.libsAfter))} 늘어요. 백이 먼저 ${move}에 두면 흑이 잡혀요.`,
     );
   }
+  for (const { late, early } of f.selfAtari)
+    out.push(
+      `${named(late)}에 먼저 두면 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있어요. 그래서 ${named(early)}부터 메워요.`,
+    );
   out.push(
     `그다음 백의 바깥 공배 ${obj(listNames(f.outside))} 메우자 백 무리가 먼저 단수가 됐어요. 공동 공배 ${topic(shared)} 마지막에 메워 백 ${obj(points(f.stones))} 따냈어요.`,
   );
@@ -1247,7 +1251,7 @@ function endgameConcept(puzzle: Endgame): string[] {
       const others = rest.map((s) => s.label).join("·");
       return [
         `${sol}에 백이 두면 흑 ${subj(points(mine.theirs.stones))} 단수가 되어, 흑은 ${reply(mine.theirs.replies)}에 이어 받아야 해요. 백의 선수 자리예요.`,
-        `흑이 먼저 ${mine.label}에 막는 수는 백 돌을 단수로 몰지 않아 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
+        `흑이 먼저 ${mine.label}에 막는 수는 백 돌을 단수로 만들지 않아 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
         `${others}부터 두면 백이 ${mine.label}에 선수로 두고, 흑이 ${reply(mine.theirs.replies)}에 받으면 다시 백 차례라 백이 남은 한 곳도 가져가요. ${mine.label}부터 막으면 백이 ${placeName(puzzle, line.white)}에 둔 뒤 흑이 ${placeName(puzzle, line.black)}까지 둬, 세 곳 가운데 두 곳을 흑이 가져요.`,
       ];
     }

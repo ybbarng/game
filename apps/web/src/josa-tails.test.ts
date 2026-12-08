@@ -22,6 +22,7 @@ const files: Record<string, string> = import.meta.glob(
     "../../../packages/stardraw-{core,cli}/src/**/*.ts",
     "../../stardraw-server/src/**/*.ts",
     "!./**/*.test.{ts,tsx}",
+    "!./**/*.strength.ts", // 웹 bench
     "!./**/*-fixture.ts", // 시험 자료
     "!./**/*-suite.ts", // 시험 틀
     "!./**/__test__/**", // 시험 도우미

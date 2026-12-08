@@ -34,6 +34,11 @@ export interface RaceApplyFacts {
   libsAfter: number;
   /** 백 무리 돌 수(따내는 돌) */
   stones: number;
+  /**
+   * 첫 수 뒤 먼저 두면 메운 흑 돌이 스스로 단수가 되는 백의 바깥 공배와, 그 돌의 하나뿐인 활로(먼저 메울 바깥 공배).
+   * `outside`는 이 차례(활로 쪽이 먼저)로 늘어놓는다
+   */
+  selfAtari: { late: number; early: number }[];
 }
 
 /** 처음 판에 없던 같은 색 돌(이어진 약한 돌) */
@@ -54,7 +59,24 @@ export function raceApplyFacts(p: RaceApply): RaceApplyFacts {
   const white = sorted(groupOf(board, prob.white).liberties);
   const shared = black.filter((l) => white.includes(l));
   const first = solutionOf(p);
-  const outside = white.filter((l) => !shared.includes(l) && l !== first);
+  let outside = white.filter((l) => !shared.includes(l) && l !== first);
+  const afterFirst = tryPlace(board, first, 1);
+  if (!afterFirst.ok) throw new Error(`${p.id}: 첫 수 자리에 둘 수 없다`);
+  const selfAtari: { late: number; early: number }[] = [];
+  for (const late of outside) {
+    const placed = tryPlace(afterFirst.board, late, 1);
+    if (!placed.ok || placed.board[prob.white] !== 2) continue;
+    const libs = groupOf(placed.board, late).liberties;
+    const early = libs[0];
+    if (libs.length === 1 && early !== undefined && outside.includes(early))
+      selfAtari.push({ late, early });
+  }
+  // 스스로 단수가 되는 자리는 그 활로 뒤로 옮긴다
+  for (const { late, early } of selfAtari) {
+    const rest = outside.filter((l) => l !== late);
+    rest.splice(rest.indexOf(early) + 1, 0, late);
+    outside = rest;
+  }
   let weak: number[] = [];
   let libsAfter = 0;
   if (p.playOut !== "block") {
@@ -74,5 +96,6 @@ export function raceApplyFacts(p: RaceApply): RaceApplyFacts {
     weak,
     libsAfter,
     stones: groupOf(board, prob.white).stones.length,
+    selfAtari,
   };
 }

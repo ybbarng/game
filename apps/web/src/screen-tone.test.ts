@@ -21,6 +21,7 @@ const files: Record<string, string> = import.meta.glob(
     // 엔진이 돌려주는 거절 사유(잘못 누르면 화면 알림으로 그대로 보인다)와 멘탈 포커 검증 실패 사유
     "../../../packages/{*-engine,engine,core,fair-play}/src/**/*.ts",
     "!./**/*.test.{ts,tsx}",
+    "!./**/*.strength.ts", // 웹 bench(시험 이름은 화면 글이 아님)
     "!../../../packages/**/*.{test,strength,bench}.ts",
     "!../../../packages/**/*-fixture.ts",
     "!../../../packages/core/src/josa.ts", // 조사 도우미(「이에요」·「예요」는 글이 아니라 고를 조사 조각)
