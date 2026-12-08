@@ -80,11 +80,13 @@ final class SheetWindows: NSObject, NSWindowDelegate {
     let s = cube.state
     if let p = sheets[.picker] as? PracticePickerWindow {
       p.update(n: s.n, stages: s.practiceStages, practice: s.practice, practiceCase: s.practiceCase, settings: cube.settings)
+      p.page.randomBar.on = cube.book.drillRandom
       present(p.window)
       return
     }
     let p = PracticePickerWindow(
       n: s.n, stages: s.practiceStages, practice: s.practice, practiceCase: s.practiceCase, settings: cube.settings,
+      random: cube.book.drillRandom, onRandom: { [weak self] on in self?.cube.send(.drillRandom(on)) },
       pick: pick)
     p.onClose = { [weak self] in self?.sheets[.picker] = nil }
     sheets[.picker] = p
@@ -101,6 +103,23 @@ final class SheetWindows: NSObject, NSWindowDelegate {
 
   func close(_ kind: Kind) {
     sheets[kind]?.window.close()
+  }
+
+  /// 창을 닫고 `then`(큐브에 키 입력 주기 등)을 한다. 마지막 보통 창을 닫으면 메뉴 막대 아이콘만(`.accessory`)으로 바꾸는
+  /// 일이 다음 차례로 미뤄지는데, 그 전환이 앱 활성을 잃게 해 먼저 준 키 입력이 사라졌다(고르기 창에서 상황을 고른 뒤
+  /// 큐브를 다시 눌러야 했다, docs/47 16-84). 그래서 전환이 끝난 뒤에 한다(전환이 없으면 닫기 바로 다음 차례)
+  func close(_ kind: Kind, then: @escaping () -> Void) {
+    afterClose.append(then)
+    close(kind)
+    DispatchQueue.main.async { [weak self] in self?.runAfterClose() }
+  }
+
+  private var afterClose: [() -> Void] = []
+
+  private func runAfterClose() {
+    let todo = afterClose
+    afterClose = []
+    for f in todo { f() }
   }
 
   /// 설정 창의 「모든 설정…」: 사이트 설정 화면을 보통 창으로 연다. 앱 저장소의 큐브 글을 문서 시작 때 넣는다
@@ -220,6 +239,8 @@ final class SheetWindows: NSObject, NSWindowDelegate {
         NSApp.mainMenu = nil
         NSApp.setActivationPolicy(.accessory)
         if Config.debug { print("[cubie] presence accessory"); fflush(stdout) }
+        // 닫은 뒤 할 일(큐브에 키 입력 주기)은 전환 뒤에
+        self.runAfterClose()
       }
     }
   }
