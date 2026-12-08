@@ -25,7 +25,7 @@ describe("중반 단원: 수상전 그림", () => {
   const white = at(p.target);
   const black = at(p.mine);
 
-  it("흑 무리도 △ 백 무리도 활로가 둘씩이고, B는 공배, A·C는 각 무리의 바깥 활로다", () => {
+  it("흑 무리도 △ 백 무리도 공배가 둘씩이고, B는 공동 공배, A·C는 각 무리의 바깥 공배다", () => {
     const wl = groupOf(start, white).liberties.sort((a, b) => a - b);
     const bl = groupOf(start, black).liberties.sort((a, b) => a - b);
     expect(wl).toEqual(

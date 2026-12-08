@@ -109,6 +109,7 @@ export function BadukStudyUnits({
                 <button
                   type="button"
                   onClick={() => onOpenUnit(unit.id)}
+                  aria-label={`${unit.title}${state === "done" ? " (끝냄)" : ""}`}
                   data-unit={unit.id}
                   data-unit-state={state}
                   className={cn(

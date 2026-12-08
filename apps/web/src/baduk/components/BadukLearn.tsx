@@ -10,7 +10,7 @@ import { useBadukStudyProgress, useBadukTutorialProgress } from "../progress";
 import { BADUK_PUZZLE_SETS } from "../puzzles";
 import { BADUK_STUDY_LESSONS } from "../study-lessons";
 import { BADUK_STUDY_UNITS, unitOf, unitSets } from "../study-units";
-import type { LearnScreen, Screen } from "./BadukApp";
+import type { LearnScreen, Origin, Screen } from "./BadukApp";
 import { BadukLineScreen } from "./BadukLineScreen";
 import { BadukPuzzleScreen } from "./BadukPuzzleScreen";
 import { BadukStudyUnits } from "./BadukStudyUnits";
@@ -36,13 +36,17 @@ const backTo = (id: string): Screen => ({
   unit: unitOf(id)?.id,
 });
 
-/** 목록에서 고른 것이 수순이면 수순 화면, 단원이면 단원 화면, 아니면 문제 화면 */
-const studyScreen = (id: string, review?: Review): Screen =>
+/** 목록에서 고른 것이 수순이면 수순 화면, 단원이면 단원 화면, 아니면 문제 화면. `origin`은 연 곳 */
+const studyScreen = (id: string, review?: Review, origin?: Origin): Screen =>
   id.startsWith("line-")
-    ? { kind: "line", lineId: id, review }
+    ? { kind: "line", lineId: id, review, origin }
     : id.startsWith("lesson-")
       ? { kind: "studyLesson", lessonId: id }
-      : { kind: "puzzle", puzzleId: id, review };
+      : { kind: "puzzle", puzzleId: id, review, origin };
+
+/** 「← 목록」으로 돌아갈 곳: 연 곳(단원 화면·단원 목록), 모르면 그 문제가 든 단원 */
+const exitTo = (id: string, origin: Origin | undefined): Screen =>
+  origin ? { kind: "study", unit: origin.unit } : backTo(id);
 
 /** 배우기 화면 하나(튜토리얼 목록·단원, 수 배우기 목록·문제·수순·단원) */
 export function BadukLearn({
@@ -55,14 +59,15 @@ export function BadukLearn({
   /** 배우기 목록에서 뒤로(첫 화면) */
   onBack: () => void;
 }) {
-  // 「오늘 복습」으로 연 문제: 다 풀면 복습 줄의 다음 문제로, 줄 끝이면 목록으로
-  const reviewOf = (queue: Review, current: string) =>
+  // 「오늘 복습」으로 연 문제: 다 풀면 복습 줄의 다음 문제로, 줄 끝이면 복습을 시작한 곳(단원 화면·단원 목록)으로
+  const reviewOf = (queue: Review, current: string, origin?: Origin) =>
     reviewRunFor({
       queue,
       current,
       progress: useBadukStudyProgress,
-      open: (id, q) => setScreen(studyScreen(id, q)),
-      done: () => setScreen({ kind: "study", reviewDone: true }),
+      open: (id, q) => setScreen(studyScreen(id, q, origin)),
+      done: () =>
+        setScreen({ kind: "study", unit: origin?.unit, reviewDone: true }),
     });
 
   switch (screen.kind) {
@@ -86,7 +91,7 @@ export function BadukLearn({
           <BadukStudyUnits
             background={BG}
             onOpenUnit={(id) => setScreen({ kind: "study", unit: id })}
-            onOpen={(id, review) => setScreen(studyScreen(id, review))}
+            onOpen={(id, review) => setScreen(studyScreen(id, review, {}))}
             onBack={() => setScreen({ kind: "tutorial" })}
             reviewDone={screen.reviewDone ?? false}
           />
@@ -98,7 +103,9 @@ export function BadukLearn({
           background={BG}
           sets={unitSets(unit)}
           progress={useBadukStudyProgress}
-          onOpen={(id, review) => setScreen(studyScreen(id, review))}
+          onOpen={(id, review) =>
+            setScreen(studyScreen(id, review, { unit: unit.id }))
+          }
           onBack={() => setScreen({ kind: "study" })}
           reviewDone={screen.reviewDone ?? false}
         />
@@ -124,9 +131,9 @@ export function BadukLearn({
         <BadukLineScreen
           key={screen.lineId}
           lineId={screen.lineId}
-          onExit={() => setScreen(backTo(screen.lineId))}
-          onOpen={(id) => setScreen(studyScreen(id))}
-          review={reviewOf(screen.review, screen.lineId)}
+          onExit={() => setScreen(exitTo(screen.lineId, screen.origin))}
+          onOpen={(id) => setScreen(studyScreen(id, undefined, screen.origin))}
+          review={reviewOf(screen.review, screen.lineId, screen.origin)}
         />
       );
     case "puzzle":
@@ -134,9 +141,11 @@ export function BadukLearn({
         <BadukPuzzleScreen
           key={screen.puzzleId}
           puzzleId={screen.puzzleId}
-          onExit={() => setScreen(backTo(screen.puzzleId))}
-          onOpen={(puzzleId) => setScreen({ kind: "puzzle", puzzleId })}
-          review={reviewOf(screen.review, screen.puzzleId)}
+          onExit={() => setScreen(exitTo(screen.puzzleId, screen.origin))}
+          onOpen={(puzzleId) =>
+            setScreen({ kind: "puzzle", puzzleId, origin: screen.origin })
+          }
+          review={reviewOf(screen.review, screen.puzzleId, screen.origin)}
         />
       );
     case "lesson":

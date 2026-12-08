@@ -110,10 +110,10 @@ describe("네 곳 끝내기: 판 모양", () => {
   );
 
   it.each(rows)(
-    "%s: 곳마다 그 안에서 어떤 차례로 두어도 패 모양이 생기지 않는다",
+    "%s: 네 곳을 합친 자리 안에서 어떤 차례로 두어도 같은 판이 다시 나오지 않는다(곳끼리 맞닿아 생기는 패도 없다)",
     (_id, p) => {
       const { board } = puzzleState(p);
-      for (const spot of spotsOf(p)) expect(koFree(board, spot)).toBe(true);
+      expect(koFree(board, spotsOf(p).flat())).toBe(true);
     },
   );
 });

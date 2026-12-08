@@ -424,7 +424,7 @@ export const JOSEKI_WALL_GAP = {
   gap: "D15",
 } as const;
 
-/** 수상전 그림(수상전 첫 문제): 백의 바깥 활로(정답), 공배, 흑의 바깥 활로 */
+/** 수상전 그림(수상전 첫 문제): 백의 바깥 공배(정답), 공동 공배, 흑의 바깥 공배 */
 export const RACE_LESSON_PUZZLE = puzzle("race-1", "race");
 export const RACE_POINTS = (() => {
   const p = RACE_LESSON_PUZZLE;
@@ -435,7 +435,7 @@ export const RACE_POINTS = (() => {
   const shared = black.filter((l) => white.includes(l));
   const blackOut = black.filter((l) => !white.includes(l));
   if (shared.length !== 1 || blackOut.length !== 1)
-    throw new Error("수상전 그림: 공배 하나와 흑 바깥 활로 하나여야 한다");
+    throw new Error("수상전 그림: 공동 공배 하나와 흑 바깥 공배 하나여야 한다");
   return {
     whiteOut: p.solution,
     shared: name(shared[0] as number),
@@ -1032,9 +1032,10 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         title: "수상전",
         body: [
           "흑 무리와 백 무리가 맞붙었는데 둘 다 두 눈이 없으면, 서로 상대 활로를 먼저 메워 따내려고 해요. 이 싸움을 **수상전**이라고 해요.",
-          `두 무리가 함께 쓰는 활로를 **공배**라고 해요. 그림의 B(${RACE_POINTS.shared})가 공배예요.`,
-          `한 무리에만 붙은 활로는 **바깥 활로**라고 할게요. A(${RACE_POINTS.whiteOut})는 △ 백 무리의 바깥 활로, C(${RACE_POINTS.blackOut})는 흑 무리의 바깥 활로예요.`,
-          "흑 무리도 △ 백 무리도 활로가 둘씩이에요. 지금은 흑 차례예요.",
+          "수상전에서는 두 무리의 활로를 **공배**라고 불러요. 공배는 두 가지예요.",
+          `한 무리에만 붙은 공배를 **바깥 공배**라고 해요. A(${RACE_POINTS.whiteOut})는 △ 백 무리의 바깥 공배, C(${RACE_POINTS.blackOut})는 흑 무리의 바깥 공배예요.`,
+          `두 무리가 함께 쓰는 공배를 **공동 공배**라고 해요. 그림의 B(${RACE_POINTS.shared})가 공동 공배예요.`,
+          "흑 무리도 △ 백 무리도 공배가 둘씩이에요. 지금은 흑 차례예요.",
         ],
         scene: sceneOf(RACE_LESSON_PUZZLE, {
           [RACE_LESSON_PUZZLE.target]: "△",
@@ -1045,11 +1046,11 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "explain",
-        title: "바깥 활로부터 메운다",
+        title: "바깥 공배부터 메운다",
         body: [
-          `흑이 A에 두면 백 활로만 하나 줄어 △ 백 무리가 단수가 돼요. 백이 C를 메워 흑을 단수로 만들어도, 다음 수에 흑이 B에 두어 먼저 따내요.`,
-          "공배 B를 먼저 메우면 흑 활로도 함께 하나 줄어요. 그러면 백이 먼저 흑 무리를 따내요.",
-          "그래서 수상전에서는 상대 무리에만 붙은 바깥 활로부터 메우고, 공배는 마지막에 메워요.",
+          `흑이 A에 두면 백 공배만 하나 줄어 △ 백 무리가 단수가 돼요. 백이 C를 메워 흑을 단수로 만들어도, 다음 수에 흑이 B에 두어 먼저 따내요.`,
+          "공동 공배 B를 먼저 메우면 흑 공배도 함께 하나 줄어요. 그러면 백이 먼저 흑 무리를 따내요.",
+          "그래서 수상전에서는 상대 무리의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
         ],
         scene: sceneOf(RACE_LESSON_PUZZLE, {
           [RACE_LESSON_PUZZLE.target]: "△",
@@ -1083,18 +1084,21 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         kind: "explain",
         title: "익히는 문제",
         body: [
-          "「수상전」 문제에서 바깥 활로를 찾아 먼저 메워 봐요.",
+          "「수상전」 문제에서 백의 바깥 공배를 찾아 먼저 메워 봐요.",
           "패를 두고 서로 버티는 싸움은 「패로 버티기」 단원과 그 문제에서 익혀요.",
         ],
       },
       {
         kind: "quiz",
         question:
-          "흑 무리와 백 무리가 활로가 둘씩인 수상전이에요. 흑이 먼저 메울 곳은?",
-        options: ["백 무리에만 붙은 바깥 활로", "두 무리가 함께 쓰는 공배"],
+          "흑 무리와 백 무리가 공배가 둘씩인 수상전이에요. 흑이 먼저 메울 곳은?",
+        options: [
+          "백 무리에만 붙은 바깥 공배",
+          "두 무리가 함께 쓰는 공동 공배",
+        ],
         answer: 0,
         explain:
-          "공배를 메우면 흑 활로도 함께 줄어요. 바깥 활로를 메워야 백 활로만 줄어 흑이 먼저 따내요.",
+          "공동 공배를 메우면 흑 공배도 함께 줄어요. 바깥 공배를 메워야 백 공배만 줄어 흑이 먼저 따내요.",
       },
       {
         kind: "quiz",

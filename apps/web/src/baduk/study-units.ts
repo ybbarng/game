@@ -30,7 +30,7 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
     id: "tactics",
     title: "수읽기와 맥",
     summary:
-      "몇 수 앞을 미리 읽어(수읽기) 돌을 잡는 요긴한 수(맥)를 익혀요. 축·장문·환격·먹여치기·패 따내기예요.",
+      "몇 수 앞을 미리 읽어(수읽기) 돌을 잡는 요긴한 수(맥)를 익혀요. 단수를 이어 쳐 모는 축, 한 칸 떨어져 길을 막는 장문, 일부러 한 점을 내주는 환격·먹여치기를 이 단원에서 하나씩 배워요.",
     items: [
       "ladder",
       "net",

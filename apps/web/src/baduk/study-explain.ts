@@ -743,7 +743,7 @@ function explainWiden(puzzle: Life, first: boolean): string[] {
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
 
 /**
- * 수상전: 두 무리의 활로와 공배, 정답이 백 무리에만 붙은 바깥 활로라는 것, 다른 자리에 두면 백이 먼저 흑 무리를 따낸다는 것
+ * 수상전: 두 무리의 공배와 공동 공배, 정답이 백 무리에만 붙은 바깥 공배라는 것, 다른 자리에 두면 백이 먼저 흑 무리를 따낸다는 것
  * (widen-race.test.ts가 판마다 엔진으로 확인한다)
  */
 function explainRace(puzzle: Race, first: boolean): string[] {
@@ -757,16 +757,16 @@ function explainRace(puzzle: Race, first: boolean): string[] {
   const move = named(right);
   const out: string[] = [];
   out.push(
-    `흑 무리의 활로는 ${listNames(black)} ${libsText(black.length)}, △ 백 무리의 활로는 ${listNames(white)} ${copula(libsText(white.length))}.`,
+    `흑 무리의 공배는 ${listNames(black)} ${libsText(black.length)}, △ 백 무리의 공배는 ${listNames(white)} ${copula(libsText(white.length))}.`,
   );
   if (shared.length > 0)
     out.push(
-      `${topic(listNames(shared))} 두 무리가 함께 쓰는 공배라, 메우면 흑 활로도 함께 줄어요.`,
+      `${topic(listNames(shared))} 두 무리가 함께 쓰는 공동 공배라, 메우면 흑 공배도 함께 줄어요.`,
     );
   out.push(
     first
-      ? `${topic(move)} 백 무리에만 붙은 바깥 활로예요. 바깥 활로를 메우면 백 활로만 줄어 흑이 한 수 앞서요.`
-      : `${topic(move)} 백 무리에만 붙은 바깥 활로라 여기부터 메워 백보다 먼저 따내요.`,
+      ? `${topic(move)} 백 무리에만 붙은 바깥 공배예요. 바깥 공배를 메우면 백 공배만 줄어 흑이 한 수 앞서요.`
+      : `${topic(move)} 백 무리에만 붙은 바깥 공배라, 메우면 백 공배는 ${listNames(white.filter((l) => l !== right))}만 남아 흑이 먼저 따내요.`,
   );
   const others = puzzle.area
     .map(at)

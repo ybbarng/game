@@ -294,12 +294,28 @@ export type Screen =
       unit?: string | undefined;
       reviewDone?: boolean | undefined;
     }
-  | { kind: "puzzle"; puzzleId: string; review?: Review }
-  | { kind: "line"; lineId: string; review?: Review }
+  | {
+      kind: "puzzle";
+      puzzleId: string;
+      review?: Review;
+      origin?: Origin | undefined;
+    }
+  | {
+      kind: "line";
+      lineId: string;
+      review?: Review;
+      origin?: Origin | undefined;
+    }
   | { kind: "studyLesson"; lessonId: string };
 
 /** 「오늘 복습」으로 연 문제의 복습 줄(없으면 보통으로 연 문제) */
 type Review = readonly string[] | undefined;
+
+/**
+ * 문제·수순을 연 곳: 단원 화면이면 그 단원 id, 단원 목록이면 `unit` 없음.
+ * 「← 목록」과 복습을 마쳤을 때 이곳으로 돌아간다(없으면 그 문제가 든 단원으로)
+ */
+export type Origin = { unit?: string | undefined };
 
 /** 배우기 묶음(BadukLearn)이 그리는 화면 */
 const LEARN_KINDS = [

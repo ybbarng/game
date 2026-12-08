@@ -441,7 +441,7 @@ test(
   },
 );
 
-test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 있고 잠그지 않으며, 중반 단원의 수상전은 공배가 아닌 바깥 활로로 푼다", async ({
+test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 있고 잠그지 않으며, 중반 단원의 수상전은 공동 공배가 아닌 바깥 공배로 푼다", async ({
   page,
 }, info) => {
   const touch = info.project.name.startsWith("phone");
@@ -471,14 +471,14 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
   await race.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText("수상전이에요. △ 백 무리를 먼저 따내세요.");
-  // 공배 C1을 먼저 메우면 흑 활로도 줄어 진다
+  // 공동 공배 C1을 먼저 메우면 흑 공배도 줄어 진다
   await placeAt(page, "C1", touch);
   await expect(status).toHaveText("그 수로는 백이 먼저 흑 무리를 따내요.");
   await page.getByRole("button", { name: "다시 하기" }).click();
-  // 백 무리에만 붙은 바깥 활로 E2
+  // 백 무리에만 붙은 바깥 공배 E2
   await placeAt(page, "E2", touch);
   await expect(status).toHaveText("수상전에서 이겼어요!");
-  await expect(page.getByText(/공배라, 메우면 흑 활로도/)).toBeVisible();
+  await expect(page.getByText(/공동 공배라, 메우면 흑 공배도/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("baduk-race.png") });
   await page.getByRole("button", { name: "← 목록" }).click();
   await expect(race.getByText("1/8")).toBeVisible();

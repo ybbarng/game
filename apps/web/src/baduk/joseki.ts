@@ -228,10 +228,10 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-44-slide-33-knight",
-    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 뒤 백 날일자(흑)",
+    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 뒤 백 날일자(백)",
     summary:
-      "「변 쪽 날일자, 삼삼 막기」 수순과 넷째 수까지 같아요. 마지막에 백이 위쪽 변 셋째 줄 J17로 벌리는 대신, 걸친 돌 F17에서 날일자 자리인 넷째 줄 H16에 둬요.",
-    learner: 1,
+      "백으로 둬요. 「변 쪽 날일자, 삼삼 막기」 수순과 넷째 수까지 같아요. 마지막에 백이 위쪽 변 셋째 줄 J17로 벌리는 대신, 걸친 돌 F17에서 날일자 자리인 넷째 줄 H16에 둬요.",
+    learner: 0,
     start: "19 B:D16 turn:W",
     source: `${SL}44PointLowApproachLowExtensionSlide33`,
     moves: [

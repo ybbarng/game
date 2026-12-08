@@ -2,7 +2,7 @@
 /*
  * 단원 나누기 때 더한 묶음(docs/25 7절): 넓혀서 살기·먹여치기·수상전.
  * 정답이 하나뿐인지와 해설·소개 글이 말하는 사실(길목을 막으면 눈 자리가 늘어난다, 바로 단수 치면 백이 이어 나간다,
- * 정답은 공배가 아닌 바깥 활로다, 다른 수는 백이 먼저 따낸다)이 판마다 맞는지 엔진으로 본다.
+ * 정답은 공동 공배가 아닌 바깥 공배다, 다른 수는 백이 먼저 따낸다)이 판마다 맞는지 엔진으로 본다.
  * 넓혀서 살기의 정답 하나뿐·다른 수는 잡힘은 사활 문제와 함께 life.test.ts가, 먹여치기의 정답 하나뿐은 study.test.ts가 본다
  */
 import {
@@ -150,7 +150,7 @@ describe("먹여치기", () => {
 
 describe("수상전", () => {
   it.each(rows(races))(
-    "%s: 두 무리 모두 눈이 둘이 아니고 빈 자리는 모두 두 무리의 활로이며, 정답은 공배가 아닌 백의 바깥 활로다",
+    "%s: 두 무리 모두 눈이 둘이 아니고 빈 자리는 모두 두 무리의 공배이며, 정답은 공동 공배가 아닌 백의 바깥 공배다",
     (_id, p) => {
       const { board } = puzzleState(p);
       const { white, black } = raceProblems(p);
@@ -165,6 +165,20 @@ describe("수상전", () => {
       const right = solutionOf(p);
       expect(wl).toContain(right);
       expect(bl).not.toContain(right);
+    },
+  );
+
+  it.each(rows(races))(
+    "%s: 백의 바깥 공배 가운데 흑이 둘 수 있는 자리는 정답 하나뿐이다(「바깥 공배부터」 규칙만으로 풀린다. 둘 수 없는 자리는 따로 센다)",
+    (_id, p) => {
+      const { board } = puzzleState(p);
+      const { white, black } = raceProblems(p);
+      const bl = groupOf(board, black.target).liberties;
+      const outside = groupOf(board, white.target).liberties.filter(
+        (l) => !bl.includes(l),
+      );
+      const playable = outside.filter((l) => tryPlace(board, l, 1).ok);
+      expect(playable.map(name)).toEqual([p.solution]);
     },
   );
 
