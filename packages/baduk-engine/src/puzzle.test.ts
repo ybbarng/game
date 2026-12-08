@@ -22,7 +22,9 @@ import {
   lifeKeyMoves,
   passAliveStones,
   raceAfter,
+  raceDefense,
   raceKeyMoves,
+  raceLength,
   raceWinner,
   snapbackGain,
   solveEndgame,
@@ -98,6 +100,35 @@ describe("수상전 읽기(두 무리를 함께)", () => {
 
   it("둘 수 없는 자리(이미 돌이 있음)는 null이다", () => {
     expect(raceAfter(b, race, p("C2"), 8)).toBeNull();
+  });
+});
+
+describe("수상전 끝까지 두기: 따내기까지 걸리는 수와 백이 버티는 수", () => {
+  // 아래 변: 흑 B2~D2·D1(공배 B1·C1, 함께 쓰는 공배 E1), 백 E2~G2·F1(공배 E1·G1·H2). H2 위 H3은 넓은 곳(정한 자리 밖)
+  const b = board(
+    ["E3", "F3", "G3", "B2", "C2", "D2", "J2", "D1", "H1", "J1"],
+    ["A3", "B3", "C3", "D3", "A2", "E2", "F2", "G2", "A1", "F1"],
+  );
+  const race = {
+    black: p("B2"),
+    white: p("E2"),
+    area: ["H2", "B1", "C1", "E1", "G1"].map(p),
+  };
+
+  it("흑이 먼저 두면 다섯 수(흑 H2·백·흑 G1·백·흑 E1) 만에 따내고, 네 수로는 못 따낸다", () => {
+    expect(raceLength(b, race, 1, 12)).toBe(5);
+  });
+
+  it("흑이 H2를 막으면 백은 쉬지 않고 흑의 바깥 공배 B1부터 메워 버틴다", () => {
+    const blocked = tryPlace(b, p("H2"), 1);
+    if (!blocked.ok) throw new Error(blocked.error);
+    expect(raceDefense(blocked.board, race, 12)).toBe(p("B1"));
+  });
+
+  it("흑이 H2를 막지 않으면 백은 H2로 나가 흑이 따낼 수 없게 된다(그 수를 둔다)", () => {
+    const elsewhere = tryPlace(b, p("G1"), 1);
+    if (!elsewhere.ok) throw new Error(elsewhere.error);
+    expect(raceDefense(elsewhere.board, race, 12)).toBe(p("H2"));
   });
 });
 
