@@ -113,7 +113,7 @@ describe("필리도르 방법", () => {
 
   it("표본 판은 백 킹이 승급 칸, 폰 4번째 가로줄, 백 룩 셋째 가로줄, 흑 킹은 폰 옆이나 뒤", () => {
     const list = philidorStarts();
-    expect(list.length).toBe(33147);
+    expect(list.length).toBe(77872);
     for (const s of list.filter((_, i) => i % 97 === 0)) {
       expect(s.wk).toBe(s.p + 3 * 8);
       expect(rankFor("w", s.p)).toBe(4);

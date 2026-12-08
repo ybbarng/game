@@ -51,6 +51,7 @@ function philidorShape(s: RookEnding) {
     pawnRank: rankFor("w", s.p),
     blackKingAboveThird: rankFor("w", s.bk) >= 4,
     rookOnThird: rankFor("w", s.wr) === 3,
+    rookNotAttacked: !attackedBy(s, s.wr, "b"),
     whiteToMove: s.turn,
   };
 }
@@ -60,6 +61,7 @@ const SHAPE = {
   pawnRank: 4,
   blackKingAboveThird: true,
   rookOnThird: true,
+  rookNotAttacked: true,
   whiteToMove: "w",
 };
 
@@ -192,17 +194,8 @@ describe("필리도르 연습 판", () => {
     (_id, fen) => {
       const s = fromFen(fen);
       expect(philidorShape(s)).toEqual(SHAPE);
-      // 표본 판은 폰 a~d(거울로 e~h). e~h폰 판은 좌우를 뒤집어 찾는다
-      const mirror = (at: number) => (at < 0 ? at : (at & ~7) | (7 - (at & 7)));
-      const m: RookEnding = {
-        ...s,
-        wk: mirror(s.wk),
-        wr: mirror(s.wr),
-        bk: mirror(s.bk),
-        br: mirror(s.br),
-        p: mirror(s.p),
-      };
-      expect(samples.has(rookKey(s)) || samples.has(rookKey(m))).toBe(true);
+      // 표본 판은 폰 a~h 모두(거울에 기대지 않는다)
+      expect(samples.has(rookKey(s))).toBe(true);
     },
   );
 
