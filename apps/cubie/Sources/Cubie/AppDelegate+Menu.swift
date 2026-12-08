@@ -206,12 +206,14 @@ extension AppDelegate {
   @objc func menuPracticePicker() { openPicker() }
 
   func openPicker() {
-    sheets.openPicker { [weak self] stage, caseID in
-      guard let self else { return }
-      self.sheets.close(.picker)
-      self.cube.send(.practice(stage: stage, caseID: caseID))
-      self.focusCube()
-    }
+    sheets.openPicker { [weak self] stage, caseID in self?.pickPractice(stage, caseID) }
+  }
+
+  /// 고르기 창에서 카드를 골랐다: 그 상황 연습을 열고 창을 닫은 뒤 큐브에 키 입력을 준다
+  func pickPractice(_ stage: String, _ caseID: String) {
+    cube.send(.practice(stage: stage, caseID: caseID))
+    // 고르기 창이 마지막 보통 창이면 닫으며 앱 정책이 바뀌어 활성을 잃는다. 그 뒤에 큐브에 키 입력을 준다
+    sheets.close(.picker) { [weak self] in self?.focusCube() }
   }
   @objc func menuPracticeStop() { cube.send(.practice(stage: nil, caseID: "")) }
   /// 공식 목록 창 켜고 끄기(F2와 같은 일)

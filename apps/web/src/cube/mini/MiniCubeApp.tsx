@@ -155,6 +155,7 @@ import {
   addMiniRecord,
   type KeyOrigin,
   keyOriginOf,
+  loadDrillRandom,
   loadMiniBestFive,
   loadMiniPrefs,
   loadMiniRecords,
@@ -162,6 +163,7 @@ import {
   type MiniPrefs,
   type MiniRecord,
   miniTier,
+  saveDrillRandom,
   saveMiniPrefs,
   summarize,
 } from "./store";
@@ -666,9 +668,16 @@ function MiniCube() {
   const [records, setRecords] = useState<MiniRecord[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   /** 「연습할 상황 고르기」 겹창(F3·메뉴, docs/47 16-61). 떠 있는 동안 큐브 키를 받지 않는다 */
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerOpen, setPickerOpenState] = useState(false);
   const pickerOpenRef = useRef(pickerOpen);
   pickerOpenRef.current = pickerOpen;
+  /** 고르기 창 「시작 위치를 무작위로」(docs/47 16-84) */
+  const [drillRandom, setDrillRandom] = useState(false);
+  /** 고르기 창을 열고 닫는다. 열 때 기억한 「시작 위치를 무작위로」를 같은 그리기에서 읽는다(밀대가 꺼짐에서 미끄러지지 않게) */
+  const setPickerOpen = useCallback((open: boolean) => {
+    if (open) setDrillRandom(loadDrillRandom());
+    setPickerOpenState(open);
+  }, []);
   /** 다 맞춘 순간의 짧은 축하(`SolveCheer`, `CHEER_MS` 뒤 지운다) */
   const [cheer, setCheer] = useState<{
     id: number;
@@ -1279,7 +1288,12 @@ function MiniCube() {
    * 새 모양으로 처음부터
    */
   const startPractice = useCallback((stageId: string, caseId: string) => {
-    const p = DrillSession.open(stageId, caseId, randomSeed());
+    const p = DrillSession.open(
+      stageId,
+      caseId,
+      randomSeed(),
+      loadDrillRandom(),
+    );
     if (!p) return;
     idleRef.current.reset();
     hintGateRef.current.hide();
@@ -1585,7 +1599,7 @@ function MiniCube() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setPickerOpen]);
 
   // 포커스: 앱이면 앱이 알린다. 브라우저면 창의 포커스·보임
   useEffect(() => {
@@ -2029,6 +2043,13 @@ function MiniCube() {
               : null
           }
           settings={settings}
+          randomPlace={drillRandom}
+          onRandomPlace={(on) => {
+            saveDrillRandom(on);
+            setDrillRandom(on);
+            // 연습 중이면 다음 상황부터 따른다
+            if (practiceRef.current) practiceRef.current.randomPlace = on;
+          }}
           onPick={(id, caseId) => {
             setPickerOpen(false);
             startPractice(id, caseId);

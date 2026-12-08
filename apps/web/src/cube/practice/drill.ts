@@ -2,11 +2,13 @@
 // 같은 시작 모양을 낸다(공통 시험 자료 `fixtures/drill.json`이 견준다). 사이트 Cubie 미니 화면이 쓴다.
 //
 // 공식 연습 단계의 상황 하나(또는 그 단계 상황을 섞어서)를 섞기 키마다 새로 만들고, 사용자는 공식 강요 없이 자유롭게
-// 돌린다. 상황의 통과 모양(`drillGoalMet`: `goalMet`과 같되 마지막 층 「ll」은 남은 차이가 쥐기 기준 윗면 돌리기 하나이거나
-// 없을 때만, docs/47 16-55)에 닿으면 통과로 알리고 걸린 시간·수를 낸다. 맞추기 기록·티어에는 넣지 않는다.
+// 돌린다. 상황의 통과 모양(`drillGoalMet`: `goalMet`과 같되 남은 윗면 돌리기를 봐주지 않는다, docs/47 16-84)에 닿으면
+// 통과로 알리고 걸린 시간·수를 낸다. 맞추기 기록·티어에는 넣지 않는다.
 //
-// 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(채우기) → 상황 만들기(setup, 없으면 흔한 공식의 거꾸로)
-// → 윗면 돌리기(쥐기가 z2인 단계, 무작위). 채우기 수는 맞춘 큐브(쥔 방향)에서 그 단계가 보는 것을 그대로 두는 공식만 쓴다.
+// 상황 만들기: 쥐기 → 단계가 보지 않는 곳을 흐트러뜨리는 수(채우기) → 상황 만들기 수의 큐브 돌리기를 상쇄하는 돌리기 →
+// 상황 만들기(setup, 없으면 흔한 공식의 거꾸로) → 위치만 바꾸는 층 돌리기(고르기 창 「시작 위치를 무작위로」를 켰을 때만,
+// 무작위). 그래서 기준 모양은 쥔 방향 그대로 놓인 상황 그림 모양이다.
+// 채우기 수는 맞춘 큐브(쥔 방향)에서 그 단계가 보는 것을 그대로 두는 공식만 쓴다.
 //
 // 시계를 갖지 않는다. 시각(ms)은 부르는 쪽이 넣는다.
 import {
@@ -26,14 +28,14 @@ import { createRng, nextInt, type RngState } from "@game/mighty-engine";
 import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 
 import { countMoves } from "../keys/formula";
-import { drillGoalMet, maskFor } from "../learn/judge";
+import { drillGoalMet, goalMet, maskFor } from "../learn/judge";
 import { algTokens } from "../learn/notation";
 import { choicesOf } from "./pick-alg";
-import { alignPrefix } from "./problem";
 import { cubieStageById } from "./size-stages";
 import { type AnyStage, type DrillCase, stageSize } from "./types";
 
-const AUFS = ["", "U", "U2", "U'"] as const;
+/** 위치만 바꾸는 층 X를 돌리는 넷(X 자리에 U·D) */
+const TURN_SUFFIXES = ["", "X", "X2", "X'"] as const;
 /** 채우기 공식을 이만큼 이어 붙인다 */
 const FILL_STEPS = 24;
 
@@ -136,18 +138,47 @@ export function fillAlgs(stage: AnyStage): readonly string[] {
   }
 }
 
-/** 상황을 만들 때 윗면을 무작위로 돌려 두나(쥐기가 z2라 위가 마지막 층인 단계) */
-export const randomAuf = (stage: AnyStage): boolean => stage.hold === "z2";
-
-/** 쥔 방향의 윗면 색(맞춘 큐브에 쥐기를 둔 모양의 윗면 칸, 코어 `hold_top_color`). 통과 판정이 남은 윗면 돌리기를 이 색으로 가린다 */
-export function holdTopColor(stage: AnyStage): number {
-  const n = stageSize(stage);
-  const s = applyMoves(n, solvedCube(n), parse(n, stage.hold));
-  return faceColors(n, s)[0] as number;
-}
-
 const parse = (n: number, alg: string): CubeMove[] =>
   alg.trim() ? parseMoves(n, alg) : [];
+
+/**
+ * 상황 만들기 수: 자료의 setup이 있으면 그것(경우 표 그림을 만드는 수), 없으면 대표 공식의 거꾸로(공식 모음 그림과 같은
+ * 모양)다. 대표 공식 맨 앞의 윗면 돌리기도 그대로 거꾸로 한다. 빼면 같은 상황의 다른 공식들이 앞에 윗면 돌리기를 더 쳐야
+ * 하고, 처음 맞추기 둘째 층 「U R U' R' U' F' U F」처럼 맨 앞 U가 공식의 일부인 상황은 조각이 이름과 다른 자리에 놓인다
+ * (docs/47 16-84)
+ */
+export function caseSetup(stage: AnyStage, c: DrillCase): CubeMove[] {
+  const n = stageSize(stage);
+  if (c.setup) return parse(n, c.setup);
+  return invertMoves(parse(n, c.algs[0] as string));
+}
+
+/** 큐브 전체 방향 24가지(윗면에 올 면 여섯 × 세로축 넷)를 큐브 돌리기 글로 */
+const ORIENTATIONS: readonly string[] = [
+  "",
+  "x",
+  "x2",
+  "x'",
+  "z",
+  "z'",
+].flatMap((a) => ["", "y", "y2", "y'"].map((b) => `${a} ${b}`.trim()));
+
+/**
+ * 상황 만들기 수 안의 큐브 돌리기(x·y·z)를 상쇄하는 돌리기(docs/47 16-84). 시작 모양 = 쥐기 → 채우기 → 이 돌리기 → 상황
+ * 만들기라, 상황 만들기가 큐브를 통째로 돌려도 시작 모양은 쥔 방향 그대로 놓인다. 공식에 큐브 돌리기가 있으면(마주 봄
+ * 「… U' y' …」) 공식을 다 친 뒤의 큐브는 그만큼 돌아간 채 맞는다(통과 판정은 센터 색 기준이라 상관없다). 드러난 큐브
+ * 돌리기만 상쇄한다: 가운데 줄(M·E)·넓게 돌리기가 가운데 칸을 블럭과 따로 옮기는 상황(루·코너 먼저 11)은 블럭 기준으로
+ * 두어 가운데 칸이 쥔 방향과 다르다(가운데 칸에 맞춰 돌리면 루 블록·맞춘 코너 블럭이 제자리를 떠난다)
+ */
+export function setupTurnBack(n: number, setup: readonly CubeMove[]): string {
+  const rots = setup.filter((m) => isRotation(n, m));
+  if (rots.length === 0) return "";
+  const solved = solvedCube(n);
+  for (const g of ORIENTATIONS)
+    if (statesEqual(applyMoves(n, solved, [...parse(n, g), ...rots]), solved))
+      return g;
+  throw new Error("큐브 돌리기를 상쇄할 방향이 없다");
+}
 
 /** 상황의 시작 모양(채우기 공식 차례·윗면 돌리기를 정해서) */
 export function drillStartWith(
@@ -157,26 +188,33 @@ export function drillStartWith(
   turn: string,
 ): PuzzleState {
   const n = stageSize(stage);
+  const setup = caseSetup(stage, c);
   const moves = parse(n, stage.hold);
   for (const f of fill) moves.push(...parse(n, f));
-  if (c.setup) moves.push(...parse(n, c.setup));
-  else moves.push(...invertMoves(parse(n, c.algs[0] as string)));
+  moves.push(...parse(n, setupTurnBack(n, setup)), ...setup);
   moves.push(...parse(n, turn));
   return applyMoves(n, solvedCube(n), moves);
 }
 
-/** 씨앗으로 상황 하나의 시작 모양을 만든다(같은 씨앗이면 같은 모양) */
+/**
+ * 씨앗으로 상황 하나의 시작 모양을 만든다(같은 씨앗이면 같은 모양). `randomPlace`(고르기 창의 「시작 위치를 무작위로」)면
+ * 위치만 바꾸는 층(`freeFace`)을 0~3번 무작위로 돌린다. 꺼져 있거나 그런 층이 없으면 난수를 뽑지 않는다
+ */
 export function drillStart(
   stage: AnyStage,
   c: DrillCase,
   rng: RngState,
+  randomPlace = false,
 ): PuzzleState {
   const algs = fillAlgs(stage);
   const fill: string[] = [];
   if (algs.length > 0)
     for (let i = 0; i < FILL_STEPS; i++)
       fill.push(algs[nextInt(rng, algs.length)] as string);
-  const turn = randomAuf(stage) ? (AUFS[nextInt(rng, 4)] as string) : "";
+  const face = randomPlace ? freeFace(stage) : "";
+  const turn = face
+    ? (TURN_SUFFIXES[nextInt(rng, 4)] as string).replace("X", face)
+    : "";
   return drillStartWith(stage, c, fill, turn);
 }
 
@@ -186,6 +224,39 @@ export function drillStart(
  */
 export const pictureState = (stage: AnyStage, c: DrillCase): PuzzleState =>
   drillStartWith(stage, c, [], "");
+
+const freeFaces = new Map<string, FreeFace>();
+
+/** 상황을 바꾸지 않고 위치만 바꾸는 층(쥔 방향의 윗면 U·아랫면 D), 없으면 "" */
+export type FreeFace = "U" | "D" | "";
+
+/**
+ * 시작 위치를 무작위로 바꿀 때 돌리는 층(docs/47 16-84, 코어 자료 `free_face`). 쥔 방향 맞춘 큐브에서 그 층을 한 번
+ * 돌려도 그 단계 모든 상황의 통과 목표(강 판정 `goalMet`)가 그대로인 층이다. 그 단계가 맞추는 조각도, 이미 맞춘 조각도
+ * 그 층 돌리기로 흐트러지지 않는다는 뜻이라 상황은 그대로 두고 놓인 위치만 바뀐다(F2L·OLL·PLL은 윗면, 흰 면 위로 쥔
+ * 십자·첫 층 코너는 아랫면). 쥐기 z2면 윗면을 먼저, 흰 면 위로 쥐면 아랫면을 먼저 본다. 둘 다 아니면 ""(위치를 바꾸지
+ * 않는다)
+ */
+export function freeFace(stage: AnyStage): FreeFace {
+  const hit = freeFaces.get(stage.id);
+  if (hit !== undefined) return hit;
+  const n = stageSize(stage);
+  const held = applyMoves(n, solvedCube(n), parse(n, stage.hold));
+  const order: FreeFace[] = stage.hold === "z2" ? ["U", "D"] : ["D", "U"];
+  const face =
+    stage.cases.length === 0
+      ? ""
+      : (order.find((f) => {
+          const turned = applyMoves(n, held, parse(n, f));
+          // 큐브를 다 맞추는 단계(마지막 층 끝 걸음)는 「윗면 돌리기 하나 남음」까지 본다
+          return stage.cases.every((c) => {
+            const g = stage.goal(c);
+            return goalMet(n, turned, g === "solved" ? "ll" : g);
+          });
+        }) ?? "");
+  freeFaces.set(stage.id, face);
+  return face;
+}
 
 /** 상황 그림의 칸 색(스티커 자리마다 0~5, 단계의 가리기로 가린 칸은 null, 코어 `picture_colors`) */
 export function pictureColors(
@@ -262,6 +333,60 @@ export function joinAligned(pre: string, alg: string): string[] {
   return [...out, ...rest.slice(i)];
 }
 
+/** 맞춤에 쓰는 층(위치만 바꾸는 층, 없으면 윗면) 돌리기 넷. 붙일 것 없는 것이 먼저 */
+const layerTurns = (stage: AnyStage) => {
+  const f = freeFace(stage) || "U";
+  return ["", f, `${f}'`, `${f}2`];
+};
+
+/**
+ * 이 시작 모양을 이 공식으로 정확히 통과 모양까지 풀려면 앞(큐브 세로축 돌리기 y와 층 돌리기)과 뒤(층 돌리기)에 무엇을
+ * 붙여야 하나(코어 `drill_align`). 층은 위치만 바꾸는 층(`freeFace`, 없으면 윗면)이다. 연습 통과는 남은 층 돌리기를 봐주지
+ * 않아(docs/47 16-84), 끝 돌리기가 자료 공식과 다른 고를 공식은 뒤에 층 돌리기를 붙인다. 뒤에 붙일 것 없는 맞춤이
+ * 먼저다. 어느 것을 붙여도 안 풀리면 null
+ */
+export function drillAlign(
+  stage: AnyStage,
+  c: DrillCase,
+  start: PuzzleState,
+  alg: string,
+): { pre: string; post: string } | null {
+  const n = stageSize(stage);
+  let body: CubeMove[];
+  try {
+    body = parseMoves(n, alg);
+  } catch {
+    return null;
+  }
+  if (body.length === 0) return null;
+  const goal = stage.goal(c);
+  const turns = layerTurns(stage);
+  const pres = ["", "y", "y'", "y2"].flatMap((r) =>
+    turns.map((u) => `${r} ${u}`.trim()),
+  );
+  for (const post of turns)
+    for (const pre of pres) {
+      const moves = [...parse(n, pre), ...body, ...parse(n, post)];
+      if (drillGoalMet(n, applyMoves(n, start, moves), goal))
+        return { pre, post };
+    }
+  return null;
+}
+
+/** 공식 낱말 뒤에 윗면 돌리기 `post`를 잇는다(끝 낱말과 같은 면이면 합친다, 코어 `join_post`) */
+export function joinPost(tokens: readonly string[], post: string): string[] {
+  if (!post) return [...tokens];
+  const last = tokens.at(-1);
+  if (last === undefined) return [post];
+  const [fa, ka] = turnOf(last);
+  const [fb, kb] = turnOf(post);
+  if (fa !== fb) return [...tokens, post];
+  const k = (ka + kb) % 4;
+  const head = tokens.slice(0, -1);
+  if (k === 0) return head;
+  return [...head, k === 1 ? fa : k === 2 ? `${fa}2` : `${fa}'`];
+}
+
 /** 상황의 공식 목록(자료의 공식 다음에 고를 공식, 같은 것은 한 번) */
 export function caseAlgs(c: DrillCase): string[] {
   const out: string[] = [];
@@ -303,8 +428,8 @@ export class DrillSession {
   result: DrillResult | null = null;
   /** 통과한 횟수(이번 연습) */
   passes = 0;
-  /** 쥔 방향의 윗면 색(통과 판정의 남은 윗면 돌리기) */
-  private readonly topColor: number;
+  /** 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐). 바꾸면 다음 상황부터 따른다 */
+  randomPlace: boolean;
   private readonly rng: RngState;
   private startedAt: number | null = null;
   private moves = 0;
@@ -317,17 +442,23 @@ export class DrillSession {
     stageId: string,
     caseId: string,
     seed: number,
+    randomPlace = false,
   ): DrillSession | null {
     const stage = cubieStageById(stageId);
     if (!stage || stage.cases.length === 0) return null;
     if (caseId && !stage.cases.some((c) => c.id === caseId)) return null;
-    return new DrillSession(stage, caseId || null, seed);
+    return new DrillSession(stage, caseId || null, seed, randomPlace);
   }
 
-  private constructor(stage: AnyStage, pick: string | null, seed: number) {
+  private constructor(
+    stage: AnyStage,
+    pick: string | null,
+    seed: number,
+    randomPlace: boolean,
+  ) {
     this.stage = stage;
     this.n = stageSize(stage);
-    this.topColor = holdTopColor(stage);
+    this.randomPlace = randomPlace;
     this.pick = pick;
     this.case = stage.cases[0] as DrillCase;
     this.start = solvedCube(this.n);
@@ -355,7 +486,7 @@ export class DrillSession {
           : cases;
       this.case = pool[nextInt(this.rng, pool.length)] as DrillCase;
     }
-    this.start = drillStart(this.stage, this.case, this.rng);
+    this.start = drillStart(this.stage, this.case, this.rng, this.randomPlace);
     this.state = this.start;
     this.phase = "play";
     this.result = null;
@@ -383,12 +514,7 @@ export class DrillSession {
   private check(now: number): void {
     if (
       this.phase !== "play" ||
-      !drillGoalMet(
-        this.n,
-        this.state,
-        this.stage.goal(this.case),
-        this.topColor,
-      )
+      !drillGoalMet(this.n, this.state, this.stage.goal(this.case))
     )
       return;
     this.phase = "passed";
@@ -414,11 +540,12 @@ export class DrillSession {
   /** 맞추기 키: 그 상황을 맞춘 모양으로 바로 둔다(흔한 공식, 안 되면 다른 공식으로). 통과로 치지 않는다 */
   showSolved(): boolean {
     for (const alg of caseAlgs(this.case)) {
-      const pre = alignPrefix(this.stage, this.case, this.start, alg);
-      if (pre === null) continue;
+      const fit = drillAlign(this.stage, this.case, this.start, alg);
+      if (fit === null) continue;
       const moves = [
-        ...parse(this.n, pre),
+        ...parse(this.n, fit.pre),
         ...parse(this.n, algTokens(alg).join(" ")),
+        ...parse(this.n, fit.post),
       ];
       this.state = applyMoves(this.n, this.start, moves);
       this.history = [];
@@ -445,9 +572,9 @@ export class DrillSession {
     }
     const alg = caseAlgs(this.case)[index];
     if (alg === undefined) return false;
-    const pre = alignPrefix(this.stage, this.case, this.start, alg);
-    if (pre === null) return false;
-    const tokens = joinAligned(pre, alg);
+    const fit = drillAlign(this.stage, this.case, this.start, alg);
+    if (fit === null) return false;
+    const tokens = joinPost(joinAligned(fit.pre, alg), fit.post);
     const prefix = [this.start];
     for (const t of tokens)
       prefix.push(

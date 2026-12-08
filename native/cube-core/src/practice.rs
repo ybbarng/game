@@ -63,6 +63,9 @@ pub struct PracticeStage {
     pub mask: &'static str,
     /// 익숙해진 상황은 윗면을 돌려 둔 채 낸다
     pub auf: bool,
+    /// 상황 반복 연습에서 상황은 그대로 두고 위치만 바꾸는 층(쥔 방향 「U」·「D」, 없으면 ""). 고르기 창 「시작 위치를
+    /// 무작위로」를 켜면 이 층을 무작위로 돌린다(사이트 `freeFace`가 계산, docs/47 16-84)
+    pub free_face: &'static str,
     pub cases: &'static [DrillCase],
 }
 

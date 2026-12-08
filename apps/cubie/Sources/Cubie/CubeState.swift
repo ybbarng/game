@@ -36,6 +36,8 @@ enum CubeCommand {
   case kind(CubeKind)
   /// 반복 연습 열기(단계·상황, 상황이 빈 글이면 섞어서). 단계가 nil이면 끝내기
   case practice(stage: String?, caseID: String)
+  /// 고르기 창 「시작 위치를 무작위로」(docs/47 16-84): 기억하고, 연습 중이면 다음 상황부터 따른다
+  case drillRandom(Bool)
   /// 공식 목록 창에서 따라 칠 공식을 골랐다(고른 줄을 다시 고르면 끈다)
   case followAlg(Int)
   /// 단축키 표가 떴는지(떠 있는 동안만 누른 키를 알린다)

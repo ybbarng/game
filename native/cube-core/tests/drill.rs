@@ -98,9 +98,10 @@ fn drill_matches_site() {
                     total += 1;
                     let id = x.get("id").str();
                     let seed = x.get("seed").num() as u32;
-                    let d = DrillSession::new(stage, id, seed).expect("상황");
+                    let random = x.get("random").bool();
+                    let d = DrillSession::new(stage, id, seed, random).expect("상황");
                     bad.check(
-                        &format!("{stage} {id} 씨앗 {seed} 시작 모양"),
+                        &format!("{stage} {id} 씨앗 {seed} 무작위 {random} 시작 모양"),
                         colors(d.stage.n, &d.start).as_str(),
                         x.get("start").str(),
                     );
@@ -135,7 +136,8 @@ fn drill_matches_site() {
                     total += 1;
                     let id = x.get("id").str();
                     let seed = x.get("seed").num() as u32;
-                    let mut d = DrillSession::new(stage, id, seed).expect("상황");
+                    let random = x.get("random").bool();
+                    let mut d = DrillSession::new(stage, id, seed, random).expect("상황");
                     let have: Vec<Option<String>> = (0..d.algs().len())
                         .map(|i| d.set_follow(Some(i)).then(|| d.follow_tokens().join(" ")))
                         .collect();
@@ -154,13 +156,14 @@ fn drill_matches_site() {
                     total += 1;
                     let id = x.get("id").str();
                     let seed = x.get("seed").num() as u32;
-                    let count = DrillSession::new(stage, id, seed)
+                    let random = x.get("random").bool();
+                    let count = DrillSession::new(stage, id, seed, random)
                         .expect("상황")
                         .algs()
                         .len();
                     let have: Vec<Option<i64>> = (0..count)
                         .map(|i| {
-                            let mut d = DrillSession::new(stage, id, seed).expect("상황");
+                            let mut d = DrillSession::new(stage, id, seed, random).expect("상황");
                             if !d.set_follow(Some(i)) {
                                 return None;
                             }
@@ -204,11 +207,12 @@ fn drill_matches_site() {
             "session" => {
                 let pick = c.get("pick").str();
                 let seed = c.get("seed").num() as u32;
-                let mut d = DrillSession::new(stage, pick, seed).expect("단계");
+                let random = c.get("random").bool();
+                let mut d = DrillSession::new(stage, pick, seed, random).expect("단계");
                 d.take_events();
                 let n = d.stage.n;
                 let out = c.get("out").arr();
-                let name = format!("{stage} 「{pick}」 씨앗 {seed}");
+                let name = format!("{stage} 「{pick}」 씨앗 {seed} 무작위 {random}");
                 bad.check(
                     &format!("{name} 처음"),
                     snapshot(&d),

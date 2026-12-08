@@ -687,6 +687,15 @@ pub unsafe extern "C" fn cubie_game_drill_start(
     g.game.drill_start(stage, case_id, seed)
 }
 
+/// 반복 연습의 시작 위치를 무작위로(고르기 창 스위치, 기본 꺼짐). 연습 중이면 다음 상황부터 따른다
+///
+/// # Safety
+/// [`cubie_game_size`]와 같다.
+#[no_mangle]
+pub unsafe extern "C" fn cubie_game_drill_set_random_place(g: *mut CubieGame, on: bool) {
+    unsafe { &mut *g }.game.set_drill_random_place(on);
+}
+
 /// 반복 연습 끝내기
 ///
 /// # Safety
