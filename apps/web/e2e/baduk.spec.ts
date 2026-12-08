@@ -670,7 +670,7 @@ test(
     await switchStudyUnit(page, "fuseki");
     await page
       .getByRole("region", { name: "포석 따라 두기" })
-      .getByRole("button", { name: "삼연성(흑)" })
+      .getByRole("button", { name: "삼연성 · 흑" })
       .click();
     await placeAt19(page, "Q16", touch);
     await expect(
@@ -1021,7 +1021,7 @@ test("바둑 정석 따라 두기: 수순에 없는 수는 두지 않고, 마늘
   await openStudyUnit(page, "joseki");
   const set = page.getByRole("region", { name: "정석 따라 두기" });
   await set
-    .getByRole("button", { name: "화점 날일자 걸침 — 마늘모 붙임(흑)" })
+    .getByRole("button", { name: "화점 날일자 걸침 — 마늘모 붙임 · 흑" })
     .click();
   // 백이 먼저 걸쳐 온다.
   await expect(
@@ -1091,7 +1091,7 @@ test(
     await page
       .getByRole("region", { name: "정석 따라 두기" })
       .getByRole("button", {
-        name: "소목 한 칸 높은 걸침 — 붙이고 물러서기(흑)",
+        name: "소목 한 칸 높은 걸침 — 붙이고 물러서기 · 흑",
       })
       .click();
     const status = page.getByRole("status");

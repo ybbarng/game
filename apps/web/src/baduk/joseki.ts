@@ -13,7 +13,7 @@ const SL = "https://senseis.xmp.net/?";
 export const BADUK_JOSEKI: readonly StudyLine[] = [
   {
     id: "line-33-invasion-black",
-    name: "화점 삼삼 침입 받기(흑)",
+    name: "화점 삼삼 침입 받기 · 흑",
     summary:
       "화점에 백이 삼삼으로 들어오면 한쪽씩 막아 바깥 벽을 쌓아요. 귀는 내주고 두터움을 얻어요.",
     learner: 1,
@@ -59,7 +59,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-33-invasion-white",
-    name: "화점 삼삼 침입(백)",
+    name: "화점 삼삼 침입 · 백",
     summary:
       "상대 화점의 귀가 비었으면 삼삼에 들어가 살아요. 2선을 기어 귀 집을 지켜요.",
     learner: 0,
@@ -84,7 +84,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-33-invasion-old-end",
-    name: "화점 삼삼 침입 — 예전 마무리(흑)",
+    name: "화점 삼삼 침입 — 예전 마무리 · 흑",
     summary:
       "삼삼 침입 정석이 끝난 판에서 시작해요. 백이 2선을 젖혀 귀를 넓히면 막고, 흑이 끊기는 자리를 지켜 벽을 두텁게 해요. 예전에는 백이 이 2선 젖힘까지 둬야 정석이 끝난다고 봤어요. 요즘은 젖히지 않고 다른 곳에 먼저 두기도 해요.",
     learner: 1,
@@ -111,7 +111,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-33-invasion-double-hane",
-    name: "화점 삼삼 침입 — 양 젖힘(흑)",
+    name: "화점 삼삼 침입 — 양 젖힘 · 흑",
     summary:
       "삼삼 침입 정석 가운데에서 흑이 2선을 한 번 더 젖혀 귀를 되찾는 갈래예요. 백은 흑 한 점을 따내 왼쪽 변에 자리를 얻고, 흑은 귀의 백 두 점을 가둬 귀를 얻어요.",
     learner: 0,
@@ -147,7 +147,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-44-diagonal-attach",
-    name: "화점 날일자 걸침 — 마늘모 붙임(흑)",
+    name: "화점 날일자 걸침 — 마늘모 붙임 · 흑",
     summary:
       "백이 날일자로 걸쳐 오면 마늘모로 붙이고, 백이 서면 귀를 지켜요. 귀를 굳히는 단순한 정석이에요.",
     learner: 1,
@@ -176,7 +176,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-44-knight-block",
-    name: "화점 날일자 걸침 — 날일자 받기(흑)",
+    name: "화점 날일자 걸침 — 날일자 받기 · 흑",
     summary:
       "백이 걸쳐 오면 귀 쪽 날일자로 받아 귀를 지켜요. 백은 변에 자리를 잡아요.",
     learner: 1,
@@ -200,7 +200,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-44-slide-33",
-    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기(흑)",
+    name: "화점 날일자 걸침 — 변 쪽 날일자, 삼삼 막기 · 흑",
     summary:
       "백이 걸쳐 오면 왼쪽 변 쪽에 날일자로 받아요. 백이 귀 안쪽 2선으로 들어오면 삼삼에서 막아 귀를 지키고, 백은 위쪽 변에 자리를 잡아요.",
     learner: 1,
@@ -256,7 +256,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-44-attach-block",
-    name: "화점 날일자 걸침 — 붙이고 막기, 가운데 쪽으로 잇기(흑)",
+    name: "화점 날일자 걸침 — 붙이고 막기, 가운데 쪽으로 잇기 · 흑",
     summary:
       "붙이고 막는 정석의 뒷부분이에요. 백이 가운데 쪽으로 이어 바깥을 두텁게 하고, 흑은 백 한 점을 따내 귀를 차지해요. G17 둘레에 패가 남아요.",
     learner: 1,
@@ -288,7 +288,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-34-knight-extension",
-    name: "소목 날일자 걸침 — 날일자 받기(흑)",
+    name: "소목 날일자 걸침 — 날일자 받기 · 흑",
     summary:
       "소목에 백이 걸쳐 오면 날일자로 받아요. 백이 귀에 붙으면 받아 주고 변으로 벌려요.",
     learner: 1,
@@ -336,7 +336,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-34-diagonal",
-    name: "소목 날일자 걸침 — 마늘모로 막기(흑)",
+    name: "소목 날일자 걸침 — 마늘모로 막기 · 흑",
     summary:
       "백 걸침에 마늘모로 둬 귀를 지키고, 백이 벌리면 위로 다가가 압박해요.",
     learner: 0,
@@ -366,7 +366,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-34-high-attach",
-    name: "소목 한 칸 높은 걸침 — 붙이고 물러서기(흑)",
+    name: "소목 한 칸 높은 걸침 — 붙이고 물러서기 · 흑",
     summary:
       "소목에 백이 한 칸 높게 걸쳐 오면 판 끝 쪽에서 붙이고, 백이 젖히면 한 칸 물러서 이어요. 흑은 귀 집을 단단히 하고, 백은 끊기는 자리를 지켜 위쪽 변에 벌려요. 처음 배우는 소목 정석으로 자주 꼽혀요.",
     learner: 0,

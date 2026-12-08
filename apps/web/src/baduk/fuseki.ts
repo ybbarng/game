@@ -14,7 +14,7 @@ const SOURCE = "직접 만듦: 귀 → 변 → 가운데 원리(docs/23 바둑 �
 export const BADUK_FUSEKI: readonly StudyLine[] = [
   {
     id: "line-fuseki-nirensei",
-    name: "이연성(흑)",
+    name: "이연성 · 흑",
     summary: "같은 쪽 두 귀의 화점에 둬요. 두 돌이 그 사이 변을 함께 바라봐요.",
     learner: 0,
     start: EMPTY,
@@ -33,7 +33,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-sanrensei",
-    name: "삼연성(흑)",
+    name: "삼연성 · 흑",
     summary: "이연성에 더해 그 사이 변의 화점까지 세 곳에 둬요.",
     learner: 0,
     start: EMPTY,
@@ -54,7 +54,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-diagonal",
-    name: "마주 보는 화점(흑)",
+    name: "마주 보는 화점 · 흑",
     summary: "백이 한 귀를 차지하면, 흑은 그 대각선 쪽 귀에 둬요.",
     learner: 0,
     start: EMPTY,
@@ -74,7 +74,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-komoku-shimari",
-    name: "소목 굳힘(흑)",
+    name: "소목 굳힘 · 흑",
     summary: "소목에 두고, 빈 귀를 나눠 가진 뒤 귀를 한 수 더 굳혀요.",
     learner: 0,
     start: EMPTY,
@@ -95,7 +95,7 @@ export const BADUK_FUSEKI: readonly StudyLine[] = [
   },
   {
     id: "line-fuseki-empty-corners",
-    name: "빈 귀 먼저(백)",
+    name: "빈 귀 먼저 · 백",
     summary: "백으로 둬요. 흑이 귀를 둘 차지해도 백은 남은 빈 귀부터 차지해요.",
     learner: 1,
     start: EMPTY,
