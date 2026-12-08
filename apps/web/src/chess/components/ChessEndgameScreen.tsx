@@ -233,12 +233,16 @@ function EndgamePractice({
   const lastMiss = useRef<DrillMiss | null>(null);
   // 지금까지 둔 내 수(판정할 때 센다, 해설에 쓴다)
   const played = useRef(0);
+  // 루세나 연습을 끝낸 수가 폰을 퀸으로 만든 수인지(아니면 흑 룩을 잡은 수)
+  const queened = useRef(false);
   const start = drillBoard(piece, drill.fen);
   const run = usePuzzleRun<DrillBoard, Move>({
     initial: () => start,
     judge: (state, move, step) => {
       const verdict = judgeDrill(piece, state, move, step);
       played.current = step + 1;
+      queened.current =
+        (drillPlayed(piece, state, move).rook?.queen ?? -1) >= 0;
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
       return verdict.verdict;
     },
@@ -261,7 +265,9 @@ function EndgamePractice({
         goal === "queen"
           ? `${played.current}수 만에 퀸을 만들었어요.`
           : goal === "win"
-            ? `${played.current}수 만에 폰을 무사히 퀸으로 만들거나 흑 룩을 잡아 이기는 판이 됐어요.`
+            ? queened.current
+              ? `${played.current}수 만에 폰을 무사히 퀸으로 만들었어요.`
+              : `${played.current}수 만에 흑 룩을 잡아 이기는 판이 됐어요.`
             : goal === "hold"
               ? played.current < limit
                 ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`

@@ -4,6 +4,7 @@ import {
   attackedBy,
   inCheckSide,
   kingDistance,
+  lucenaDefense,
   lucenaDefinition,
   lucenaMove,
   playRook,
@@ -123,6 +124,41 @@ describe("루세나 단원 그림", () => {
       "fourth",
       "out",
     ]);
+  });
+
+  it("그림 다섯 장은 「루세나 자리」 그림에서 방법과 가장 오래 버티는 흑으로 둔 한 판이고, 글이 말한 사이 수와 같다", () => {
+    const pics = [
+      "그림으로 보기: 4번째 가로줄로",
+      "그림으로 보기: 킹 나가기",
+      "그림으로 보기: 킹 내려가기",
+      "그림으로 보기: 킹 아래 줄로",
+      "그림으로 보기: 다리 놓기",
+    ].map((t) => rookKey(pageOf(t).s));
+    let s = pageOf("루세나 자리").s;
+    const seen: number[] = [];
+    const moves: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const g = lucenaMove(s);
+      if (!g) throw new Error("방법이 둘 수를 찾지 못했다");
+      const a = playRook(s, g);
+      const r = lucenaDefense(a);
+      if (!r) throw new Error("흑이 둘 수가 없다");
+      moves.push(
+        `${squareName(g.from)}-${squareName(g.to)} ${squareName(r.from)}-${squareName(r.to)}`,
+      );
+      s = playRook(a, r);
+      seen.push(rookKey(s));
+    }
+    // 글: d1 → 흑 킹 f8 / d4 → e8 / c7 → 흑 룩 c2 체크 / b6 → b2 체크 / c6 → 흑 킹 f8 / d5 → 흑 룩 c2 체크
+    expect(moves).toEqual([
+      "c1-d1 e8-f8",
+      "d1-d4 f8-e8",
+      "b8-c7 a2-c2",
+      "c7-b6 c2-b2",
+      "b6-c6 e8-f8",
+      "d4-d5 b2-c2",
+    ]);
+    expect([seen[0], seen[1], seen[2], seen[4], seen[5]]).toEqual(pics);
   });
 
   it("「루세나 자리」 그림은 다섯 가지가 모두 맞고, 글이 말한 칸에 그 기물이 있다", () => {
