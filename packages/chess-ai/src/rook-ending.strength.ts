@@ -11,6 +11,8 @@ import { toFen } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import {
+  attackedBy,
+  inCheckSide,
   playRook,
   type RookEnding,
   rookCells,
@@ -42,6 +44,8 @@ const TOOL = Boolean(
     process.env.ONE ||
     process.env.TABLE ||
     process.env.AUDIT ||
+    process.env.CLASSIFY ||
+    process.env.LEARN ||
     process.env.TRACE ||
     process.env.SCOPE ||
     process.env.PSCOPE,
@@ -188,10 +192,33 @@ describe("루세나 승패표(도구)", () => {
 
 /** 폰 세로줄마다 표를 한 번만 만든다(도구) */
 const tables = new Map<number, ReturnType<typeof buildLucenaTable>>();
+/** (도구) `TABLE_CACHE=<폴더>`면 표를 그 폴더에 저장해 다음 실행에서 다시 쓴다(기록 확인은 늘 새로 만든다) */
+interface CacheFs {
+  existsSync(p: string): boolean;
+  readFileSync(p: string): Uint8Array;
+  writeFileSync(p: string, d: Uint8Array): void;
+}
+const CACHE = process.env.TABLE_CACHE;
+const cacheFs: CacheFs | null = CACHE
+  ? ((await import(/* @vite-ignore */ `node:${"fs"}`)) as CacheFs)
+  : null;
 function tableFor(pawn: number) {
   let t = tables.get(pawn);
   if (!t) {
-    t = buildLucenaTable(pawn);
+    const path = `${CACHE}/lucena-${pawn}.bin`;
+    if (cacheFs?.existsSync(path)) {
+      const all = cacheFs.readFileSync(path);
+      const n = all.length / 2;
+      t = { pawn, white: all.subarray(0, n), black: all.subarray(n) };
+    } else {
+      t = buildLucenaTable(pawn);
+      if (cacheFs) {
+        const all = new Uint8Array(t.white.length * 2);
+        all.set(t.white);
+        all.set(t.black, t.white.length);
+        cacheFs.writeFileSync(path, all);
+      }
+    }
     tables.set(pawn, t);
   }
   return t;
@@ -272,6 +299,514 @@ describe("루세나 방법 점검(도구)", () => {
       }
     },
   );
+});
+
+/** (도구) 백 수 하나를 둔 뒤 값: 0 못 이김, n 이김까지 반수 + 1(끝 판 이김은 1) */
+function moveValue(s: RookEnding, m: { from: number; to: number }): number {
+  const a = playRook(s, m as never);
+  const o = rookOutcome(a);
+  if (o === "win") return 1;
+  if (o === "hold") return 0;
+  return lucenaValue(tableFor(s.p), a) ?? 0;
+}
+
+/**
+ * (도구) 백 수의 꼴. 세로줄은 폰 세로줄에서 흑 킹 쪽으로 센 거리(음수는 흑 룩 쪽), 가로줄은 백 기준 번호.
+ * 킹: K(가로 걸음, 세로 걸음) 세로 +는 위(승급 쪽). 룩: 세로(같은 세로줄) → 가로줄, 가로(같은 가로줄) → 세로줄 거리
+ */
+function shapeOf(s: RookEnding, m: { from: number; to: number }): string {
+  const pf = s.p & 7;
+  const d = Math.sign((s.bk & 7) - pf) || 1;
+  if (m.from === s.p) return "폰";
+  if (m.to === s.br) return "룩 잡기";
+  const rel = (i: number) => ((i & 7) - pf) * d;
+  const rank = (i: number) => 8 - (i >> 3);
+  if (m.from === s.wk) {
+    const dx = ((m.to & 7) - (m.from & 7)) * d;
+    const dy = rank(m.to) - rank(m.from);
+    return `K(${dx},${dy})`;
+  }
+  const a = playRook(s, m as never);
+  const check = inCheck(a);
+  const block =
+    inCheck({ ...s, turn: "w" }) && !inCheck({ ...a, turn: "w" })
+      ? "막기 "
+      : "";
+  const tag = check ? "+" : "";
+  if ((m.to & 7) === (m.from & 7)) return `${block}R세로→${rank(m.to)}${tag}`;
+  return `${block}R가로→${rel(m.to)}${tag}`;
+}
+
+/** (도구) 둘 차례 편이 체크인가 */
+const inCheck = (s: RookEnding) => inCheckSide(s, s.turn);
+
+/** (도구) 판의 셀 수 있는 조건(흑 킹 쪽을 +로 센 세로줄 거리와 가로줄) */
+function featuresOf(s: RookEnding) {
+  const pf = s.p & 7;
+  const d = Math.sign((s.bk & 7) - pf) || 1;
+  const rel = (i: number) => ((i & 7) - pf) * d;
+  const rank = (i: number) => 8 - (i >> 3);
+  return {
+    wk: `${rel(s.wk)},${rank(s.wk)}`,
+    bk: `${rel(s.bk)},${rank(s.bk)}`,
+    wr: `${rel(s.wr)},${rank(s.wr)}`,
+    br: `${rel(s.br)},${rank(s.br)}`,
+    pf: String(pf),
+    bkf: String(rel(s.bk)),
+    bkr: String(rank(s.bk)),
+    wrf: String(rel(s.wr)),
+    wrr: String(rank(s.wr)),
+    brf: String(rel(s.br)),
+    brr: String(rank(s.br)),
+    /** 흑 킹과 백 룩 사이 세로줄 거리 */
+    kr: String(rel(s.bk) - rel(s.wr)),
+  };
+}
+
+/** (도구) 사람이 판에서 셀 수 있는 조건(숫자). 세로줄은 폰 세로줄에서 흑 킹 쪽으로 센 거리, 가로줄은 백 기준 번호 */
+function numsOf(s: RookEnding): Record<string, number> {
+  const pf = s.p & 7;
+  const d = Math.sign((s.bk & 7) - pf) || 1;
+  const rel = (i: number) => ((i & 7) - pf) * d;
+  const rank = (i: number) => 8 - (i >> 3);
+  const w = { ...s, turn: "w" as const };
+  const checked = inCheckSide(w, "w");
+  return {
+    체크: checked ? ((s.br & 7) === (s.wk & 7) ? 1 : 2) : 0,
+    킹승급칸: s.wk === s.p - 8 ? 1 : 0,
+    백킹줄: rel(s.wk),
+    백킹가로: rank(s.wk),
+    흑킹줄: rel(s.bk),
+    흑킹가로: rank(s.bk),
+    백룩줄: rel(s.wr),
+    백룩가로: rank(s.wr),
+    흑룩줄: rel(s.br),
+    흑룩가로: rank(s.br),
+    흑킹룩줄차: rel(s.bk) - rel(s.wr),
+    흑킹백킹가로차: rank(s.bk) - rank(s.wk),
+    흑룩백킹가로차: rank(s.br) - rank(s.wk),
+    흑룩백킹줄차: rel(s.br) - rel(s.wk),
+    흑킹백룩거리: Math.max(
+      Math.abs((s.bk & 7) - (s.wr & 7)),
+      Math.abs((s.bk >> 3) - (s.wr >> 3)),
+    ),
+    백룩노림: attackedBy(w, s.wr, "b") ? 1 : 0,
+    백룩지킴: attackedBy(w, s.wr, "w") ? 1 : 0,
+  };
+}
+
+/** (도구) 수 하나에 붙는 꼴 이름들(한 수에 여럿) */
+function labelsOf(s: RookEnding, m: { from: number; to: number }): string[] {
+  const out = [shapeOf(s, m)];
+  const rank = (i: number) => 8 - (i >> 3);
+  if (m.from === s.wr) {
+    const a = playRook(s, m as never);
+    if ((m.to & 7) === (m.from & 7)) {
+      out.push(`R세로→킹${rank(m.to) - rank(s.wk)}`);
+      out.push(`R세로→흑룩${rank(m.to) - rank(s.br)}`);
+    }
+    if (inCheck(a))
+      out.push(
+        (m.to & 7) === (s.bk & 7)
+          ? "R세로체크"
+          : m.to >> 3 === s.bk >> 3
+            ? "R가로체크"
+            : "R체크",
+      );
+  }
+  return out;
+}
+
+/** (도구) 조건 하나: 셀 수 있는 값과 비교 */
+interface Atom {
+  k: string;
+  op: "=" | "≤" | "≥";
+  v: number;
+}
+/** (도구) 규칙: 조건이 모두 맞고 그 꼴의 수가 있으면 그 수 */
+interface LearnedRule {
+  conds: Atom[];
+  label: string;
+}
+const atomName = (a: Atom) => `${a.k}${a.op}${a.v}`;
+const ruleName = (r: LearnedRule) =>
+  `${r.conds.map(atomName).join(" 이고 ") || "늘"} → ${r.label}`;
+const holds = (a: Atom, x: Record<string, number>) => {
+  const v = x[a.k] as number;
+  return a.op === "=" ? v === a.v : a.op === "≤" ? v <= a.v : v >= a.v;
+};
+
+/** (도구) 배운 규칙 목록으로 고른 수(맞는 규칙이 없으면 null) */
+function policyMove(rules: LearnedRule[], s: RookEnding) {
+  const x = numsOf(s);
+  const moves = rookMoves(s);
+  for (let r = 0; r < rules.length; r++) {
+    const rule = rules[r] as LearnedRule;
+    if (!rule.conds.every((a) => holds(a, x))) continue;
+    const m = moves.find((mv) => labelsOf(s, mv).includes(rule.label));
+    if (m) return { from: m.from, to: m.to, rule: r };
+  }
+  return null;
+}
+
+const pop32 = (x: number) => {
+  let c = x - ((x >>> 1) & 0x55555555);
+  c = (c & 0x33333333) + ((c >>> 2) & 0x33333333);
+  return (((c + (c >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+};
+
+/**
+ * (도구) 결정 목록 배우기: 남은 판 가운데, 조건(비교 한두 개)이 맞고 그 꼴의 수가 있는 판에서 그 꼴의 수가
+ * 모두 이기는 규칙 가운데 가장 많이 덮는 것을 차례로 고른다(틀리는 판이 하나라도 있으면 고르지 않는다).
+ * 남은 판 수를 돌려준다
+ */
+function learnRules(
+  states: RookEnding[],
+  maxRules: number,
+  log = true,
+): { rules: LearnedRule[]; left: RookEnding[] } {
+  const n = states.length;
+  const W = Math.ceil(n / 32);
+  const nums = states.map(numsOf);
+  const keys = Object.keys(nums[0] as object);
+  const good = new Map<string, Uint32Array>();
+  const bad = new Map<string, Uint32Array>();
+  const set = (m: Map<string, Uint32Array>, k: string, i: number) => {
+    let b = m.get(k);
+    if (!b) {
+      b = new Uint32Array(W);
+      m.set(k, b);
+    }
+    b[i >> 5] = (b[i >> 5] as number) | (1 << (i & 31));
+  };
+  states.forEach((s, i) => {
+    const by = new Map<string, boolean>();
+    for (const m of rookMoves(s)) {
+      const win = moveValue(s, m) > 0;
+      for (const l of labelsOf(s, m)) by.set(l, (by.get(l) ?? true) && win);
+    }
+    for (const [l, ok] of by) set(ok ? good : bad, l, i);
+  });
+  const atoms: { a: Atom; bits: Uint32Array }[] = [];
+  for (const k of keys) {
+    const vals = [...new Set(nums.map((x) => x[k] as number))].sort(
+      (a, b) => a - b,
+    );
+    if (vals.length < 2) continue;
+    for (const v of vals)
+      for (const op of ["=", "≤", "≥"] as const) {
+        if (op !== "=" && (v === vals[0] || v === vals[vals.length - 1]))
+          continue;
+        if (op === "=" && vals.length === 2 && v === vals[1]) continue;
+        const a: Atom = { k, op, v };
+        const bits = new Uint32Array(W);
+        nums.forEach((x, i) => {
+          if (holds(a, x))
+            bits[i >> 5] = (bits[i >> 5] as number) | (1 << (i & 31));
+        });
+        atoms.push({ a, bits });
+      }
+  }
+  const left = new Uint32Array(W);
+  for (let i = 0; i < n; i++)
+    left[i >> 5] = (left[i >> 5] as number) | (1 << (i & 31));
+  let leftCount = n;
+  const rules: LearnedRule[] = [];
+  for (let r = 0; r < maxRules && leftCount > 0; r++) {
+    let top: { rule: LearnedRule; cover: number; mask: Uint32Array } | null =
+      null;
+    for (const [label, g0] of good) {
+      const b0 = bad.get(label);
+      const G = new Uint32Array(W);
+      const B = new Uint32Array(W);
+      let gc = 0;
+      for (let w = 0; w < W; w++) {
+        G[w] = (g0[w] as number) & (left[w] as number);
+        B[w] = b0 ? (b0[w] as number) & (left[w] as number) : 0;
+        gc += pop32(G[w] as number);
+      }
+      if (gc <= (top?.cover ?? 0)) continue;
+      let bAny = false;
+      for (let w = 0; w < W && !bAny; w++) if (B[w]) bAny = true;
+      if (!bAny) {
+        top = { rule: { conds: [], label }, cover: gc, mask: G.slice() };
+        continue;
+      }
+      // 조건 하나마다 그 조건 안의 good·bad 낱말(0 아닌 것만)
+      const per = atoms
+        .map(({ a, bits }) => {
+          const idx: number[] = [];
+          const gw: number[] = [];
+          const bw: number[] = [];
+          let cover = 0;
+          let viol = false;
+          for (let w = 0; w < W; w++) {
+            const g = (G[w] as number) & (bits[w] as number);
+            const b = (B[w] as number) & (bits[w] as number);
+            if (g || b) {
+              idx.push(w);
+              gw.push(g);
+              bw.push(b);
+              cover += pop32(g);
+              if (b) viol = true;
+            }
+          }
+          return { a, bits, idx, gw, bw, cover, viol };
+        })
+        .filter((x) => x.cover > 0)
+        .sort((x, y) => y.cover - x.cover);
+      for (const p of per)
+        if (!p.viol && p.cover > (top?.cover ?? 0)) {
+          const mask = new Uint32Array(W);
+          p.idx.forEach((w, i) => {
+            mask[w] = p.gw[i] as number;
+          });
+          top = { rule: { conds: [p.a], label }, cover: p.cover, mask };
+        }
+      if (process.env.PAIRS === "0") continue;
+      for (let i = 0; i < per.length; i++) {
+        const p = per[i] as (typeof per)[number];
+        if (!p.viol || p.cover <= (top?.cover ?? 0)) continue;
+        for (let j = 0; j < per.length; j++) {
+          if (j === i) continue;
+          const q = per[j] as (typeof per)[number];
+          if (q.a.k === p.a.k && q.a.op === "=") continue;
+          let cover = 0;
+          let ok = true;
+          for (let t = 0; t < p.idx.length; t++) {
+            const qb = q.bits[p.idx[t] as number] as number;
+            if ((p.bw[t] as number) & qb) {
+              ok = false;
+              break;
+            }
+            cover += pop32((p.gw[t] as number) & qb);
+          }
+          if (ok && cover > (top?.cover ?? 0)) {
+            const mask = new Uint32Array(W);
+            p.idx.forEach((w, t) => {
+              mask[w] = (p.gw[t] as number) & (q.bits[w] as number);
+            });
+            top = { rule: { conds: [p.a, q.a], label }, cover, mask };
+          }
+        }
+      }
+    }
+    if (!top) break;
+    for (let w = 0; w < W; w++)
+      left[w] = (left[w] as number) & ~(top.mask[w] as number);
+    leftCount = 0;
+    for (let w = 0; w < W; w++) leftCount += pop32(left[w] as number);
+    rules.push(top.rule);
+    if (log)
+      console.log(
+        `${r + 1}. ${ruleName(top.rule)} (${top.cover}판, 남음 ${leftCount})`,
+      );
+  }
+  const rest = states.filter(
+    (_, i) => ((left[i >> 5] as number) >>> (i & 31)) & 1,
+  );
+  return { rules, left: rest };
+}
+
+/** (도구) 규칙 목록으로 시작 판에서 닿는 백 차례 판 모두와, 규칙이 없거나 지는 수를 고른 판 */
+function reachUnder(rules: LearnedRule[], starts: RookEnding[]) {
+  const seen = new Set<number>();
+  const queue: RookEnding[] = [];
+  const bad: RookEnding[] = [];
+  for (const s of starts) {
+    const k = rookKey(s);
+    if (!seen.has(k)) {
+      seen.add(k);
+      queue.push(s);
+    }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const s = queue[i] as RookEnding;
+    const g = policyMove(rules, s);
+    if (!g || moveValue(s, g) === 0) {
+      bad.push(s);
+      continue;
+    }
+    const a = playRook(s, g as never);
+    if (rookOutcome(a) !== null) continue;
+    for (const r of rookMoves(a)) {
+      const b = playRook(a, r);
+      if (rookOutcome(b) !== null || b.p !== s.p || b.wr < 0 || b.br < 0)
+        continue;
+      const k = rookKey(b);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      queue.push(b);
+    }
+  }
+  return { states: queue, bad };
+}
+
+describe("루세나 규칙 배우기(도구)", () => {
+  it.runIf(process.env.LEARN)(
+    "판 조건 + 수의 꼴 규칙을 앞에서부터 골라, 규칙으로 닿는 판까지 덮을 때까지 되풀이한다",
+    () => {
+      const starts = lucenaStarts(2, 1, 8, 8, 8, 7);
+      const maxRules = Number(process.env.MAXRULES ?? 30);
+      if (process.env.LEARN === "method") {
+        // 지금 방법(lucenaMove)이 닿는 판만 놓고 규칙 몇 개로 덮이는지 잰다
+        const seen = new Set<number>();
+        const queue: RookEnding[] = [];
+        for (const s of starts)
+          if (!seen.has(rookKey(s))) {
+            seen.add(rookKey(s));
+            queue.push(s);
+          }
+        for (let i = 0; i < queue.length; i++) {
+          const s = queue[i] as RookEnding;
+          const g = lucenaMove(s);
+          if (!g) continue;
+          const a = playRook(s, g);
+          if (rookOutcome(a) !== null) continue;
+          for (const r of rookMoves(a)) {
+            const b = playRook(a, r);
+            if (rookOutcome(b) !== null || b.p !== s.p || b.wr < 0 || b.br < 0)
+              continue;
+            if (!lucenaValue(tableFor(b.p), b)) continue;
+            if (seen.has(rookKey(b))) continue;
+            seen.add(rookKey(b));
+            queue.push(b);
+          }
+        }
+        console.log(`지금 방법이 닿는 이기는 판 ${queue.length}`);
+        // 지금 방법의 「퀸 되기」·「룩 잡기」(안전할 때만)가 이기는 판은 먼저 덮는다
+        const rest = queue.filter((s) => {
+          const g = lucenaMove(s);
+          return !(
+            g &&
+            (g.rule === "queen" || g.rule === "capture") &&
+            moveValue(s, g) > 0
+          );
+        });
+        console.log(`퀸 되기·룩 잡기 뒤 남은 판 ${rest.length}`);
+        learnRules(rest, maxRules);
+        return;
+      }
+      const train = new Map<number, RookEnding>();
+      for (const s of starts) train.set(rookKey(s), s);
+      for (let it = 1; it <= Number(process.env.ITERS ?? 1); it++) {
+        const t0 = performance.now();
+        const { rules, left } = learnRules(
+          [...train.values()],
+          maxRules,
+          false,
+        );
+        const { states, bad } = reachUnder(rules, starts);
+        let added = 0;
+        for (const s of states)
+          if (!train.has(rookKey(s))) {
+            train.set(rookKey(s), s);
+            added++;
+          }
+        console.log(
+          `되풀이 ${it}: 배운 판 ${train.size - added}, 규칙 ${rules.length}, 못 덮은 판 ${left.length}, 닿은 판 ${states.length}, 지는 수·규칙 없음 ${bad.length}, 새 판 ${added}, ${((performance.now() - t0) / 1000).toFixed(0)}초`,
+        );
+        if (added === 0 || it === Number(process.env.ITERS ?? 1)) {
+          rules.forEach((r, i) => {
+            console.log(`  ${i + 1}. ${ruleName(r)}`);
+          });
+          for (const s of [...left, ...bad].slice(
+            0,
+            Number(process.env.N ?? 5),
+          ))
+            console.log(`  남음 ${fen(s)}`);
+        }
+        if (added === 0 && bad.length === 0) break;
+      }
+    },
+  );
+});
+
+describe("루세나 이기는 수 꼴(도구)", () => {
+  it.runIf(process.env.CLASSIFY)("판 묶음마다 이기는 수의 꼴을 센다", () => {
+    const starts = lucenaStarts(2, 1, 8, 8, 8, 7);
+    // 묶는 열쇠: CLASSIFY=wk,bk 처럼 featuresOf 항목 이름을 쉼표로(없으면 하나로)
+    const keys = (process.env.CLASSIFY as string)
+      .split(",")
+      .filter((k) => k !== "all") as (keyof ReturnType<typeof featuresOf>)[];
+    const groups = new Map<
+      string,
+      { n: number; some: Map<string, number>; every: Map<string, number> }
+    >();
+    for (const s of starts) {
+      const f = featuresOf(s);
+      const key = keys.map((k) => `${k}=${f[k]}`).join(" ") || "전체";
+      let g = groups.get(key);
+      if (!g) {
+        g = { n: 0, some: new Map(), every: new Map() };
+        groups.set(key, g);
+      }
+      g.n++;
+      const by = new Map<string, boolean[]>();
+      for (const m of rookMoves(s)) {
+        const sh = shapeOf(s, m);
+        const list = by.get(sh) ?? [];
+        list.push(moveValue(s, m) > 0);
+        by.set(sh, list);
+      }
+      for (const [sh, list] of by) {
+        if (list.some(Boolean)) g.some.set(sh, (g.some.get(sh) ?? 0) + 1);
+        if (list.every(Boolean)) g.every.set(sh, (g.every.get(sh) ?? 0) + 1);
+      }
+    }
+    // SHAPE=꼴: 그 꼴로 이기는 수가 없는 판이 조건 값마다 몇인지(지는 판이 몰리는 조건 찾기)
+    const want = process.env.SHAPE;
+    if (want) {
+      const fails = starts.filter((s) => {
+        if (process.env.ONLY_KEY) {
+          const f = featuresOf(s) as Record<string, string>;
+          const [k, v] = process.env.ONLY_KEY.split("=") as [string, string];
+          if (!v.split("|").includes(f[k] as string)) return false;
+        }
+        return !rookMoves(s).some(
+          (m) => shapeOf(s, m) === want && moveValue(s, m) > 0,
+        );
+      });
+      console.log(`${want}: 이기지 못하는 판 ${fails.length}`);
+      const all = Object.keys(featuresOf(starts[0] as RookEnding));
+      for (const k of all) {
+        const tot = new Map<string, number>();
+        const bad = new Map<string, number>();
+        for (const s of starts)
+          tot.set(
+            (featuresOf(s) as Record<string, string>)[k] as string,
+            (tot.get((featuresOf(s) as Record<string, string>)[k] as string) ??
+              0) + 1,
+          );
+        for (const s of fails) {
+          const v = (featuresOf(s) as Record<string, string>)[k] as string;
+          bad.set(v, (bad.get(v) ?? 0) + 1);
+        }
+        if (bad.size > 12) continue;
+        console.log(
+          `  ${k}: ${[...bad]
+            .sort()
+            .map(([v, n]) => `${v}=${n}/${tot.get(v)}`)
+            .join(" ")}`,
+        );
+      }
+      for (const s of fails.slice(0, Number(process.env.N ?? 5)))
+        console.log(`  ${fen(s)}`);
+      return;
+    }
+    for (const [key, g] of [...groups].sort()) {
+      const always = [...g.every]
+        .filter(([, n]) => n === g.n)
+        .map(([sh]) => sh);
+      const top = [...g.some]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, Number(process.env.N ?? 6))
+        .map(([sh, n]) => `${sh} ${n}`);
+      console.log(
+        `${key} (${g.n}판) 늘: ${always.join(" ") || "-"} | 많이: ${top.join(", ")}`,
+      );
+    }
+  });
 });
 
 describe("룩 끝내기 방법 확인", () => {
