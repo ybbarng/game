@@ -102,6 +102,16 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·질문·해설은 minhwatu/learn/settle-lessons.test.ts가 study/tone 판정으로 본다
     "!./minhwatu/learn/settle-lessons.ts",
     "!./minhwatu/learn/settle-quiz.ts",
+    // 민화투 약 막기와 죽은 약 단원도 같다: 요약은 꼬리표, 보기는 가·나·다와 단추 글(「지우만 이룰 수 있어요」), 근거 항목 글은
+    // 값만, 그림 줄 이름은 이름표. 설명·물음·풀이 글은 minhwatu/learn/yak-lessons.test.ts가 study/tone 판정으로 본다.
+    // 장면 고르기 도구·굴려 보기(-suite)는 시험·bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/yak-lessons.ts",
+    "!./minhwatu/learn/yak-quiz.ts",
+    "!./minhwatu/learn/yak-facts.ts",
+    "!./minhwatu/learn/yak-*-suite.ts",
+    // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
+    "!./hwatu/learn/strategy-pick.ts",
+    "!./hwatu/learn/strategy-*-suite.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts

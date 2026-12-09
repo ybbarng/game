@@ -3,15 +3,10 @@
 //
 // 후보 수마다 못 본 카드를 같은 씨앗으로 여러 번 채우고(채움 하나를 「세계」라 한다), 그 수를 둔 뒤 판 끝까지 모든 자리를
 // 고스톱 중수가 수를 고르는 방법(`greedyDecide`)으로 둬 본다. 채움은 내 자리에서 보이는 정보만 쓴다: 못 본 카드(남은 패
-// 세기의 셈, `visibleOf`로 보이는 카드를 뺀 나머지)를 고르게 섞어 상대 손패의 모르는 자리와 더미에 나눈다. 모든 후보가
-// 같은 세계·같은 굴림 씨앗을 쓰므로 차이의 표준오차는 세계마다 낸 두 후보의 점수 차이로 잰다.
+// 세기의 셈, `visibleOf`로 보이는 카드를 뺀 나머지)를 고르게 섞어 상대 손패의 모르는 자리와 더미에 나눈다. 견주는 셈
+// (같은 세계·같은 굴림 씨앗, 세계마다 낸 차이의 표준오차)은 화투 공용 `hwatu/learn/strategy-select-suite.ts`가 한다.
 
-import {
-  createRng,
-  nextInt,
-  type RngState,
-  shuffleInPlace,
-} from "@game/core/rng";
+import { type RngState, shuffleInPlace } from "@game/core/rng";
 import { greedyDecide } from "@game/gostop-ai";
 import {
   createGostopScenario,
@@ -22,6 +17,14 @@ import {
   viewOf,
 } from "@game/gostop-engine";
 import { HWATU_DECK } from "@game/hwatu";
+
+import {
+  compareWith,
+  type Gap,
+  type Outcome,
+  type Comparison as SharedComparison,
+  type MoveStat as SharedMoveStat,
+} from "@/hwatu/learn/strategy-select-suite";
 
 import { DEFAULT_GUKJIN } from "../settings";
 
@@ -80,16 +83,7 @@ export function applyMove(s: GostopState, move: Move): GostopState {
   return c.state;
 }
 
-/** 판 한 번의 결과(내 자리) */
-export interface Outcome {
-  /** 판 정산에서 내 점수 변화 */
-  delta: number;
-  win: boolean;
-  /** 내가 지며 피박이나 광박을 썼다 */
-  bak: boolean;
-}
-
-/** 판이 끝날 때까지 모든 자리를 중수 방법으로 둔다 */
+/** 판이 끝날 때까지 모든 자리를 중수 방법으로 둔다. 박은 피박이나 광박을 쓴 판 */
 export function rollout(state: GostopState, rng: RngState): Outcome {
   let s = state;
   for (let guard = 0; guard < 400 && s.phase === "play"; guard++) {
@@ -108,82 +102,21 @@ export function rollout(state: GostopState, rng: RngState): Outcome {
   };
 }
 
-/** 후보 하나의 굴려 보기 결과 */
-export interface MoveStat {
-  move: Move;
-  /** 굴려 보기 평균(내 점수) */
-  mean: number;
-  /** 평균의 표준오차 */
-  se: number;
-  /** 이긴 판의 몫 */
-  win: number;
-  /** 피박·광박을 쓴 판의 몫 */
-  bak: number;
-}
+export type MoveStat = SharedMoveStat<Move>;
+export type Comparison = SharedComparison<Move>;
+export type { Gap, Outcome };
 
-/** 두 후보의 차이(세계마다 낸 점수 차이) */
-export interface Gap {
-  /** 평균 차이(1등 − 이 후보) */
-  diff: number;
-  /** 차이의 표준오차 */
-  se: number;
-}
-
-export interface Comparison {
-  /** 굴린 세계 수와 씨앗 */
-  worlds: number;
-  seed: number;
-  stats: MoveStat[];
-  /** 평균이 가장 큰 후보 */
-  best: number;
-  /** 후보마다 1등과의 차이(1등 자신은 0) */
-  gaps: Gap[];
-}
-
-const meanSe = (xs: readonly number[]) => {
-  const n = xs.length;
-  const mean = xs.reduce((a, b) => a + b, 0) / n;
-  const varr = xs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1);
-  return { mean, se: Math.sqrt(varr / n) };
-};
-
-/** 후보 수들을 같은 세계로 굴려 견준다. 결정적이다(세계 w의 난수는 `seed`와 w로 정한다) */
+/** 후보 수들을 같은 세계로 굴려 견준다(화투 공용 `compareWith`). 결정적이다 */
 export function compareMoves(
   scene: CountScene,
   moves: readonly Move[],
   worlds: number,
   seed: number,
 ): Comparison {
-  const deltas: number[][] = moves.map(() => []);
-  const wins = moves.map(() => 0);
-  const baks = moves.map(() => 0);
-  for (let w = 0; w < worlds; w++) {
-    const rng = createRng((seed * 7919 + w * 104729) >>> 0);
-    const world = worldOf(scene, rng);
-    const rollSeed = nextInt(rng, 2 ** 31);
-    for (const [i, move] of moves.entries()) {
-      const o = rollout(applyMove(world, move), createRng(rollSeed));
-      deltas[i]?.push(o.delta);
-      if (o.win) wins[i] = (wins[i] ?? 0) + 1;
-      if (o.bak) baks[i] = (baks[i] ?? 0) + 1;
-    }
-  }
-  const stats = moves.map((move, i) => ({
-    move,
-    ...meanSe(deltas[i] ?? []),
-    win: (wins[i] ?? 0) / worlds,
-    bak: (baks[i] ?? 0) / worlds,
-  }));
-  let best = 0;
-  for (const [i, s] of stats.entries())
-    if (s.mean > (stats[best] as MoveStat).mean) best = i;
-  const top = deltas[best] ?? [];
-  const gaps = deltas.map((d) => meanSe(top.map((x, w) => x - (d[w] ?? 0))));
-  return {
+  return compareWith(
+    { world: (rng) => worldOf(scene, rng), apply: applyMove, rollout },
+    moves,
     worlds,
     seed,
-    stats,
-    best,
-    gaps: gaps.map((g) => ({ diff: g.mean, se: g.se })),
-  };
+  );
 }
