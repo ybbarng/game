@@ -155,7 +155,8 @@ const STANDALONE: Record<string, OrderedTerm[]> = {
       define: /\*\*우주국에 맡기고\*\*/,
     },
     { term: "운항 중단", use: /운항 중단/, define: /\*\*운항 중단\*\*이에요/ },
-    { term: "자산", use: /자산/, define: /\*\*자산\*\*\(별빛에/ },
+    { term: "자산", use: /자산/, define: /\*\*자산\*\*\(판 끝 순위를/ },
+    { term: "큰 정거장", use: /큰 정거장/, define: /\*\*큰 정거장\*\*까지/ },
   ],
   // 고급 「판 끝 셈」(tutorial-endgame.ts)
   endgame: [
@@ -165,7 +166,8 @@ const STANDALONE: Record<string, OrderedTerm[]> = {
     { term: "별자리 완성", use: /완성/, define: /\*\*별자리 완성\*\*이고/ },
     { term: "한 단 값", use: /한 단 값/, define: /\*\*한 단 값\*\*이라고/ },
     { term: "자산", use: /자산/, define: /\*\*자산\*\*은 별빛에/ },
-    { term: "완성 덤", use: /완성 덤|덤/, define: /\*\*완성 덤\*\*\(/ },
+    { term: "완성 덤", use: /완성 덤|덤/, define: /\*\*완성 덤\*\*을 더한/ },
+    { term: "별 몫", use: /별 몫/, define: /\(\*\*별 몫\*\*\)/ },
     { term: "우주국", use: /우주국/, define: /\*\*우주국\*\*\(게임 속/ },
     { term: "맡기기", use: /맡기|맡긴|맡겨/, define: /\*\*맡기면\*\*/ },
   ],

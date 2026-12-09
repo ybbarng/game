@@ -422,7 +422,7 @@ function workOf(f: Facts, scene: BoardScene, act: Act): string {
       return `올리면 한 단 값만큼 별빛이 줄고, 올린 단은 자산에 ${levelShare()}만 잡혀요.`;
     }
     case "sell":
-      return `내리면 ${obj(levelShare())} 별빛으로 돌려받고, 그 단은 자산에서 빠져요. 올린 단은 자산에 바로 그 값으로 잡혀 있었어요.`;
+      return `내리면 ${obj(levelShare())} 별빛으로 돌려받고, 그 단은 자산에서 빠져요. 올린 단은 자산에도 ${ro(levelShare())} 잡혀 있었으니 돌려받는 값과 같아요.`;
     case "mortgage":
       return [
         `맡기면 ${obj(f.add("share", "mortgage", value, NUMBERS.mortgage, mortgageValue(facts.board, square)))} 별빛으로 받아요.`,
@@ -431,7 +431,7 @@ function workOf(f: Facts, scene: BoardScene, act: Act): string {
     case "unmortgage":
       return [
         `맡긴 동안 ${topic(ko(act.star))} 자산에 별 몫에서 되찾을 값을 뺀 ${f.add("remain", "", starAssetOf(facts.board, square), unmortgageCost(facts.board, square), mortgagedAssetOf(facts.board, square))}만 잡혀 있었어요.`,
-        `되찾으면 ${obj(f.add("share", "unmortgage", value, NUMBERS.unmortgage, unmortgageCost(facts.board, square)))} 내고, 자산에는 별 몫 ${subj(starShare())} 그대로 잡혀요. 늘어난 몫이 낸 값과 같아요.`,
+        `되찾으면 ${obj(f.add("share", "unmortgage", value, NUMBERS.unmortgage, unmortgageCost(facts.board, square)))} 내고, 자산에는 별 몫 ${subj(starShare())} 다시 다 잡혀요. 늘어난 몫이 낸 값과 같아요.`,
       ].join(" ");
   }
 }
@@ -461,7 +461,7 @@ const lent = (owner: number, ...ids: string[]): ScenarioStar[] =>
 
 /** 질문 첫머리: 마지막 차례, 내가 마지막 자리 */
 const lead = (f: Facts) =>
-  `둘이서 하는 기본 판의 마지막 차례(${f.add("round", "", LAST_ROUND)})이고, 내가 이 차례의 마지막 자리라 내 차례를 마치면 판이 끝나요.`;
+  `둘이서 하는 기본 판의 마지막 차례(${f.add("round", "", LAST_ROUND)})이고, 이 차례는 내가 가장 늦게 해서 내 차례를 마치면 판이 끝나요.`;
 const of = (facts: SceneFacts, seat: number) => assetsOf(facts, seat);
 /** 「자산은 나 …, 컴퓨터 …예요.」 */
 const assetsLine = (f: Facts, facts: SceneFacts) =>
@@ -491,7 +491,7 @@ const SPECS: Spec[] = [
     cash: [600, 810],
     stars: mine(1, "Algieba", "Denebola"),
     question: (f, facts) =>
-      `${lead(f)} 내가 사자자리의 ${ko("Algieba")}·${obj(ko("Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${assetsLine(f, facts)} 사면 판이 끝날 때 나는 몇 등일까요?`,
+      `${lead(f)} 내가 사자자리의 ${price(f, "Algieba")}·${obj(price(f, "Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${assetsLine(f, facts)} 사면 판이 끝날 때 나는 몇 등일까요?`,
   },
   {
     id: "raise",
@@ -622,7 +622,7 @@ function explains(): EndExplain[] {
     title: "판 끝 순위는 자산으로",
     body: [
       "**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 내요. 같은 별자리 별을 모두 가지면 **별자리 완성**이고, 그때부터 정거장을 한 단씩 올릴 수 있어요. 한 단 올리는 값을 **한 단 값**이라고 해요.",
-      `**자산**은 별빛에 가진 별 값의 ${a.add("pct", "starAsset", RULES.starAsset)}, 올린 정거장 한 단마다 한 단 값의 ${a.add("pct", "sellBack", RULES.sellBack)}, 완성한 별자리마다 **완성 덤**(가장 밝은 별의 덤을 뺀 그 별자리 별 값)을 더한 값이에요.`,
+      `**자산**은 별빛에 가진 별 값의 ${a.add("pct", "starAsset", RULES.starAsset)}(**별 몫**), 올린 정거장 한 단마다 한 단 값의 ${a.add("pct", "sellBack", RULES.sellBack)}, 완성한 별자리마다 **완성 덤**을 더한 값이에요. 완성 덤은 그 별자리에서 가장 밝은 별이 아닌 보통 별 하나의 값이에요.`,
       `판의 출발 칸은 **우주국**(게임 속 관리 기관)이에요. 별빛이 모자랄 때 별을 우주국에 **맡기면** 별 값의 ${obj(a.add("pct", "mortgage", RULES.mortgage))} 받고, 되찾을 때 별 값의 ${obj(a.add("pct", "unmortgage", RULES.unmortgage))} 내요. 맡긴 별은 자산에 별 몫에서 되찾을 값을 뺀 만큼만 잡혀요.`,
       "판이 끝나면 자산이 많은 사람이 앞서요. 자산이 같으면 별빛이 많은 사람이 앞서고, 둘 다 같으면 같은 순위예요.",
     ],
@@ -632,7 +632,7 @@ function explains(): EndExplain[] {
     kind: "explain" as const,
     title: "마지막 차례에 하면 손해인 일",
     body: [
-      "이 단원의 문제는 둘이서 하는 기본 판의 마지막 차례이고, 내가 그 차례의 마지막 자리예요. 내 차례를 마치면 판이 끝나 아무도 내 별에 멈추지 않아요. 그래서 별을 사거나 정거장을 올려도 이용료로 되찾을 수 없고, 자산 셈만으로 득실이 정해져요.",
+      "이 단원의 문제는 둘이서 하는 기본 판의 마지막 차례이고, 그 차례는 내가 가장 늦게 해요. 내 차례를 마치면 판이 끝나 아무도 내 별에 멈추지 않아요. 그래서 별을 사거나 정거장을 올려도 이용료로 되찾을 수 없고, 자산 셈만으로 득실이 정해져요.",
       `별을 사면 별 값을 다 내는데 자산에는 ${b.add("pct", "starAsset", RULES.starAsset)}만 잡혀 손해예요. 다만 셋째 별로 별자리를 완성하면 완성 덤이 더해져 늘 수도 있어요.`,
       `정거장을 올리면 한 단 값을 다 내는데 자산에는 ${b.add("pct", "sellBack", RULES.sellBack)}만 잡혀 손해예요. 내가 완성한 별자리의 별에 다시 멈춘 차례에는 그 별자리 정거장 한 단을 한 단 값의 ${ro(b.add("pct", "revisitBuild", RULES.revisitBuild))} 올려요.`,
       "별을 맡기면 받는 별빛보다 자산에서 빠지는 별 몫이 커서 손해예요. 정거장을 내리거나 맡긴 별을 되찾는 것은 주고받는 값을 셈해 봐요.",

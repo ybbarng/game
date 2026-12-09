@@ -495,7 +495,9 @@ describe("배우는 사람이 글에 보인 값으로 셈해도 같은 답이 �
       const share = p.facts
         .filter((f) => f.kind === "share")
         .map((f) => f.values);
-      const price = p.facts.find((f) => f.kind === "price")?.values[0] ?? 0;
+      const price =
+        p.facts.find((f) => f.kind === "price" && f.target === p.ask.act.star)
+          ?.values[0] ?? 0;
       const bonus = p.facts.find((f) => f.kind === "bonus")?.values[0] ?? 0;
       const cost = p.facts.find((f) => f.kind === "levelCost")?.values[0] ?? 0;
       const remain = p.facts.find((f) => f.kind === "remain")?.values ?? [

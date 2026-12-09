@@ -35,7 +35,7 @@ import {
   starAt,
 } from "@game/galaxy-engine";
 
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, topic } from "@/lib/josa";
 
 import { money } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -143,7 +143,7 @@ export function reserveFactText(
     case "ahead":
       return `${starKo(target)}(${a}칸 앞, 이용료 ${money(b)})`;
     case "comet":
-      return `혜성 칸(${a}칸 앞)`;
+      return `${a}칸 앞`;
     case "fromComet":
       return `${starKo(target)}(혜성 칸에서 ${a}칸 앞, 이용료 ${money(b)})`;
     case "leg": {
@@ -164,7 +164,7 @@ export function reserveFactText(
     case "cash":
       return `별빛 ${money(a)}`;
     case "price":
-      return `${starKo(target)}(${money(a)})`;
+      return `${starKo(target)}(별 값 ${money(a)})`;
     case "levelCost":
       return `${groupKo(target)} 정거장 한 단 값 ${money(a)}`;
     case "spent":
@@ -756,9 +756,17 @@ function turnExplain(f: Facts, scene: BoardScene, double: boolean): string {
     return leg.rent > 0 ? `${lead}${obj(text)} 내요.` : `${lead}${text}요.`;
   });
   const paid = worst.legs.filter((l) => l.rent > 0).map((l) => l.rent);
+  const total = f.add("total", "", ...paid, worst.total);
   return [
+    ...(double
+      ? [
+          "더블은 같은 눈 둘의 합이라, 첫 굴림이 더블이면 짝수 칸 앞에만 멈춰요.",
+        ]
+      : []),
     `가장 많이 내는 경우를 따라가 봐요. ${legs.join(" ")}`,
-    `모두 ${copula(f.add("total", "", ...paid, worst.total))}.`,
+    paid.length > 1
+      ? `모두 더하면 ${copula(total)}.`
+      : `이 차례에 내는 이용료는 ${copula(total)}.`,
   ].join(" ");
 }
 
@@ -810,7 +818,7 @@ function payExplain(
   );
   lines.push(
     r.outcome === 1
-      ? "이용료보다 적지 않아 정리해서 낼 수 있어요."
+      ? "이용료보다 적지 않아 정거장을 내리고 별을 맡겨 낼 수 있어요."
       : "그래도 이용료보다 적어 운항 중단될 수 있어요.",
   );
   return lines.join(" ");
@@ -853,19 +861,22 @@ function myLine(f: Facts, facts: SceneFacts): string {
   const groups = [
     ...new Set(stars.map((sq) => starAt(facts.board, sq)?.group ?? -1)),
   ];
-  const names = stars
-    .map((sq) => f.add("price", idOf(sq), starAt(facts.board, sq)?.value ?? 0))
-    .join(", ");
-  const raised = groups.flatMap((g) => {
+  const lines = groups.map((g) => {
     const squares = stars.filter((sq) => starAt(facts.board, sq)?.group === g);
     const level = facts.levels[squares[0] ?? 0] ?? 1;
-    if (level <= 1) return [];
     const group = TUTORIAL_BOARD.groups[g]?.id ?? "";
-    return [
-      `${groupKo(group)} 별은 모두 ${f.add("level", group, level)}이고, ${copula(f.add("levelCost", group, levelCostAt(facts.board, squares[0] ?? 0)))}.`,
-    ];
+    const names = squares
+      .map((sq) =>
+        f.add("price", idOf(sq), starAt(facts.board, sq)?.value ?? 0),
+      )
+      .join("·");
+    const all = squares.length > 1 ? "모두 " : "";
+    const head = `내 ${groupKo(group)} 별 ${topic(names)} ${all}${f.add("level", group, level)}`;
+    return level <= 1
+      ? `${copula(head)}.`
+      : `${head}이고, ${copula(f.add("levelCost", group, levelCostAt(facts.board, squares[0] ?? 0)))}.`;
   });
-  return [`내 별은 ${copula(names)}.`, ...raised].join(" ");
+  return lines.join(" ");
 }
 
 /** 내 별 가운데 붉은 별(공문 「붉은 별 장비 교체」) */
@@ -879,6 +890,19 @@ function redLine(facts: SceneFacts): string {
   return red.length === 0
     ? "내 별 가운데 붉은 별은 없어요."
     : `내 별 가운데 붉은 별은 ${copula(red.map(placeName).join("·"))}.`;
+}
+
+/** 「혜성 칸은 n칸 앞에 있어요.」 */
+const cometLine = (f: Facts, from: number) =>
+  `${topic("혜성 칸")} ${f.add("comet", "", aheadOf(from, COMET))}에 있어요.`;
+
+/** 「계절 바꾸기」로 가는 별과 그 주인 */
+function seasonLine(facts: SceneFacts, at: number): string {
+  const to = firstStarOfSide((sideOf(at) ?? 0) + 1);
+  const owner = facts.owners[to] ?? -1;
+  const whose =
+    owner < 0 ? "주인 없는 별" : owner === 0 ? "내 별" : "컴퓨터 별";
+  return `「계절 바꾸기」로 가는 다음 계절 변의 첫 별은 ${placeName(to)}이고, ${copula(whose)}.`;
 }
 
 /** 「자산은 나 …, 컴퓨터 …예요.」 */
@@ -926,7 +950,7 @@ const SPECS: Spec[] = [
       ...bot(1, "Alshain", "Altair"),
     ],
     question: (f, facts) =>
-      `${shipAt(1)} ${botLine(f, facts, 1)} 첫 굴림이 더블이면, 둘째 굴림까지 별에 멈춰 내는 이용료를 모두 더해 가장 많이 얼마까지 낼 수 있을까요? 공문 칸에서는 아무 일이 없다고 봐요.`,
+      `${shipAt(1)} ${cometLine(f, 1)} ${botLine(f, facts, 1)} 첫 굴림이 더블이면, 둘째 굴림까지 별에 멈춰 내는 이용료를 모두 더해 가장 많이 얼마까지 낼 수 있을까요? 공문 칸에서는 아무 일이 없다고 봐요.`,
   },
   {
     id: "even",
@@ -939,7 +963,7 @@ const SPECS: Spec[] = [
       ...bot(1, "Arcturus", "Vega"),
     ],
     question: (f, facts) =>
-      `${shipAt(10)} ${botLine(f, facts, 10)} 첫 굴림이 더블이면, 둘째 굴림까지 별에 멈춰 내는 이용료를 모두 더해 가장 많이 얼마까지 낼 수 있을까요? 공문 칸에서는 아무 일이 없다고 봐요.`,
+      `${shipAt(10)} ${cometLine(f, 10)} ${botLine(f, facts, 10)} 첫 굴림이 더블이면, 둘째 굴림까지 별에 멈춰 내는 이용료를 모두 더해 가장 많이 얼마까지 낼 수 있을까요? 공문 칸에서는 아무 일이 없다고 봐요.`,
   },
   {
     id: "comet",
@@ -952,7 +976,7 @@ const SPECS: Spec[] = [
       ...bot(1, "Arcturus", "Vega"),
     ],
     question: (f, facts) =>
-      `${shipAt(17)} ${subj(f.add("comet", "", aheadOf(17, COMET)))} 있고, ${botLine(f, facts, 17)} 더블로 한 번 더 굴리는 것은 빼고, 이번 차례에 별에 멈춰 낼 수 있는 이용료 가운데 가장 큰 값은 얼마일까요?`,
+      `${shipAt(17)} ${cometLine(f, 17)} ${botLine(f, facts, 17)} 더블로 한 번 더 굴리는 것은 빼고, 이번 차례에 별에 멈춰 낼 수 있는 이용료 가운데 가장 큰 값은 얼마일까요?`,
   },
   {
     id: "card-move",
@@ -965,7 +989,7 @@ const SPECS: Spec[] = [
       ...mine(1, "Markab", "Scheat"),
     ],
     question: (f, facts) =>
-      `공문 칸에 멈췄어요. ${cometBots(f, facts)} 다음 계절 변의 첫 별 ${topic(placeName(firstStarOfSide((sideOf(12) ?? 0) + 1)))} 주인이 없어요. ${myLine(f, facts)} ${redLine(facts)} ${assetsLine(f, facts)} 펴는 공문 한 장 때문에 이번에 낼 수 있는 가장 큰 값은 얼마일까요?`,
+      `공문 칸에 멈췄어요. ${cometBots(f, facts)} ${seasonLine(facts, 12)} ${myLine(f, facts)} ${redLine(facts)} ${assetsLine(f, facts)} 펴는 공문 한 장 때문에 이번에 낼 수 있는 가장 큰 값은 얼마일까요?`,
   },
   {
     id: "card-levels",
@@ -978,7 +1002,7 @@ const SPECS: Spec[] = [
       ...mine(4, "Adhara", "Sirius", "Wezen"),
     ],
     question: (f, facts) =>
-      `공문 칸에 멈췄어요. 컴퓨터는 별이 없어요. ${myLine(f, facts)} ${redLine(facts)} ${assetsLine(f, facts)} 펴는 공문 한 장 때문에 이번에 낼 수 있는 가장 큰 값은 얼마일까요?`,
+      `공문 칸에 멈췄어요. 컴퓨터는 별이 없어요. ${seasonLine(facts, 4)} ${myLine(f, facts)} ${redLine(facts)} ${assetsLine(f, facts)} 펴는 공문 한 장 때문에 이번에 낼 수 있는 가장 큰 값은 얼마일까요?`,
   },
   {
     id: "spend",
@@ -1085,12 +1109,12 @@ function explains(): ReserveExplain[] {
     kind: "explain" as const,
     title: "다음 굴림에 낼 수 있는 이용료",
     body: [
-      "**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 별빛으로 내요. 별 주인이 같은 별자리 별을 많이 가질수록, 정거장을 높이 올릴수록 이용료가 커요.",
-      `주사위 두 개를 굴려 나온 눈의 합만큼 앞으로 가요. 그래서 굴림 한 번으로 멈출 수 있는 칸은 ${copula(a.add("range", "", ROLL_MIN, ROLL_MAX))}. 바로 앞 칸에는 멈추지 못하고, 그보다 먼 칸도 이번 굴림으로는 닿지 않아요.`,
+      "**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 별빛으로 내요. 같은 별자리 별을 모두 가지면 정거장을 한 단씩 올려 넷째 단인 **큰 정거장**까지 올릴 수 있어요. 별 주인이 같은 별자리 별을 많이 가질수록, 정거장을 높이 올릴수록 이용료가 커요.",
+      `주사위 두 개를 굴려 나온 눈의 합만큼 앞으로 가요. 그래서 굴림 한 번으로 멈출 수 있는 칸은 ${copula(a.add("range", "", ROLL_MIN, ROLL_MAX))}. 바로 앞 칸에는 멈추지 못하고, 이 범위보다 먼 칸에도 이번 굴림으로는 닿지 않아요.`,
       "이 칸들에 있는 남의 별 이용료 가운데 가장 큰 값만큼 별빛을 남겨 두면, 이번 굴림에 어디에 멈춰도 별빛으로 바로 낼 수 있어요.",
       "**더블**(주사위 두 개가 같은 눈)이 나오면 한 번 더 굴려요. 그래서 한 차례에 이용료를 두 번 낼 수도 있어요. 같은 눈 둘의 합이라 더블은 늘 짝수예요. 둘째 굴림도 더블이면 셋째 굴림까지 하고, 셋째 굴림이 더블이면 그 칸에 가지 않고 판 모퉁이의 **소행성대**로 가서 걸려요.",
       "판 네 모퉁이 가운데 **혜성** 칸에 멈추면 주사위를 한 번 더 굴려 그만큼 더 가요. 혜성 칸 너머의 별에도 이번 차례에 멈출 수 있어요. 혜성 칸에서 굴린 더블로는 또 굴리지 않아요.",
-      "판의 출발 칸은 **우주국**(게임 속 관리 기관)이에요. **공문** 칸에 멈추면 우주국 공문 한 장을 펴서 따르는데, 공문으로 내는 별빛은 따로 셈해요. 그래서 더블·혜성 셈에서는 공문 칸에 멈춰도 아무 일이 없다고 봐요. 이용료를 낸 뒤 그 별을 사 오는 일과 우주국을 지나며 받는 지원금도 이 셈에 넣지 않아요.",
+      "판의 출발 칸은 **우주국**(게임 속 관리 기관)이에요. **공문** 칸에 멈추면 우주국 공문 한 장을 펴서 따라요. 공문으로 내는 별빛은 셋째 설명에서 따로 셈하고, 더블·혜성 셈에서는 공문 칸에 멈춰도 아무 일이 없다고 봐요. 이용료를 낸 뒤 그 별을 주인에게서 사 올 수도 있지만 이 셈에는 넣지 않고, 우주국을 지나며 받는 지원금도 넣지 않아요.",
     ],
     scene: { kind: "board" as const, marked: [COMET] },
   };
@@ -1099,7 +1123,7 @@ function explains(): ReserveExplain[] {
     kind: "explain" as const,
     title: "별빛이 모자라면",
     body: [
-      `이용료를 낼 별빛이 모자라면 먼저 정거장을 내려요. 한 단 내릴 때마다 그 단을 올릴 때 낸 **한 단 값**의 ${obj(b.add("pct", "sellBack", NUMBERS.sellBack))} 돌려받아요.`,
+      `이용료를 낼 별빛이 모자라면 먼저 정거장을 내려요. 첫 단은 별과 함께 있어 내리지 못하고, 올린 단만 하나씩 내려요. 한 단 내릴 때마다 그 단을 올릴 때 낸 **한 단 값**의 ${obj(b.add("pct", "sellBack", NUMBERS.sellBack))} 돌려받아요.`,
       `그래도 모자라면 별을 **우주국에 맡기고** 별 값의 ${obj(b.add("pct", "mortgage", NUMBERS.mortgage))} 받아요. 맡긴 별은 이용료를 받지 못해요.`,
       "정거장을 모두 내리고 별을 모두 맡겨도 모자라면 **운항 중단**이에요. 판에서 빠지고 순위는 맨 뒤예요.",
       "그래서 낼 수 있는지는 별빛 + 정거장을 모두 내려 받는 값 + 별을 모두 맡겨 받는 값으로 셈해요. 별빛을 넉넉히 남겨 두면 정거장을 내리거나 별을 맡기지 않고 이용료를 바로 내요.",
@@ -1110,10 +1134,10 @@ function explains(): ReserveExplain[] {
     kind: "explain" as const,
     title: "공문으로 내는 별빛",
     body: [
-      "공문은 어느 것이 나올지 몰라요. 공문 칸에 멈출 수 있으면, 별빛을 내게 하는 공문 여섯 가운데 가장 큰 값도 남겨 둘 별빛에 넣어 셈해요.",
-      `별빛을 내는 공문은 넷이에요. ${topic(cardTitle(6))} 맡기지 않은 내 별의 정거장 한 단마다 ${c.add("cardRule", "inspectLevel", CARD_AMOUNTS.inspectLevel)}, 큰 정거장마다 ${obj(c.add("cardRule", "inspectGrand", CARD_AMOUNTS.inspectGrand))} 내요. ${topic(cardTitle(7))} ${obj(c.add("cardRule", "dust", CARD_AMOUNTS.dust))} 내요. ${topic(cardTitle(8))} 표면 온도가 ${c.add("kelvin", "", FACT_LIMITS.red)}보다 낮은 붉은 별을 가진 만큼 별마다 ${obj(c.add("cardRule", "red", CARD_AMOUNTS.red))} 내요. ${topic(cardTitle(9))} **자산**(별빛에 가진 별과 정거장 값을 더한 값)이 가장 많은 사람이 가장 적은 사람에게 ${obj(c.add("cardRule", "support", CARD_AMOUNTS.support))} 보내요.`,
-      `우주선을 옮기는 공문 둘도 이용료를 내게 해요. 판의 네 변은 네 계절인데, ${topic(cardTitle(14))} 다음 계절 변의 첫 별로 가서 그 별에 주인이 있으면 이용료의 ${obj(c.add("pct", "cardRent", CARD_RENT_SHARE))} 내요. ${topic(cardTitle(15))} 혜성 칸으로 가서 한 번 더 굴려, 멈춘 별의 이용료를 내요.`,
-      `${topic(cardTitle(11))} 소행성대로, ${topic(cardTitle(13))} 관측지로 곧장 가서 이번에는 별빛을 내지 않아요. 나머지 공문은 별빛을 받는 공문이에요.`,
+      "공문은 어느 것이 나올지 몰라요. 별빛을 내게 하는 공문은 여섯이고, 공문 칸에 멈출 수 있으면 그 여섯 가운데 가장 큰 값도 남겨 둘 별빛에 넣어 셈해요.",
+      `여섯 가운데 넷은 별빛을 바로 내게 해요. ${topic(cardTitle(6))} 맡기지 않은 내 별의 정거장 한 단마다 ${c.add("cardRule", "inspectLevel", CARD_AMOUNTS.inspectLevel)}, 큰 정거장마다 ${obj(c.add("cardRule", "inspectGrand", CARD_AMOUNTS.inspectGrand))} 내요. ${topic(cardTitle(7))} ${obj(c.add("cardRule", "dust", CARD_AMOUNTS.dust))} 내요. ${topic(cardTitle(8))} 표면 온도가 ${c.add("kelvin", "", FACT_LIMITS.red)}보다 낮은 붉은 별을 가진 만큼 별마다 ${obj(c.add("cardRule", "red", CARD_AMOUNTS.red))} 내요. ${topic(cardTitle(9))} **자산**(판 끝 순위를 정하는 값으로, 별빛에 가진 별과 정거장의 몫을 더한 값)이 가장 많은 사람이 가장 적은 사람에게 ${obj(c.add("cardRule", "support", CARD_AMOUNTS.support))} 보내요.`,
+      `나머지 둘은 우주선을 옮겨 이용료를 내게 해요. 판의 네 변은 네 계절인데, ${topic(cardTitle(14))} 다음 계절 변의 첫 별로 가서 그 별에 주인이 있으면 이용료의 ${obj(c.add("pct", "cardRent", CARD_RENT_SHARE))} 내요. ${topic(cardTitle(15))} 혜성 칸으로 가서 한 번 더 굴려, 멈춘 별의 이용료를 내요.`,
+      `${topic(cardTitle(11))} 소행성대로, ${topic(cardTitle(13))} 판 모퉁이의 관측지로 곧장 가서 이번에는 별빛을 내지 않아요. 나머지 공문은 별빛을 받는 공문이에요.`,
     ],
     scene: { kind: "board" as const, marked: [4, 12, 20, 28] },
   };

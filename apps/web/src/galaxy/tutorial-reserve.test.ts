@@ -748,7 +748,7 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
   again: /더블\*\*\(주사위 두 개가 같은 눈\)이 나오면 한 번 더 굴려요/,
   evenDouble: /더블은 늘 짝수예요/,
   comet: /혜성\*\* 칸에 멈추면 주사위를 한 번 더 굴려 그만큼 더 가요/,
-  cardMove: /우주선을 옮기는 공문 둘도 이용료를 내게 해요/,
+  cardMove: /나머지 둘은 우주선을 옮겨 이용료를 내게 해요/,
   cardLevels:
     /「정거장 안전 점검」은 맡기지 않은 내 별의 정거장 한 단마다 ✦10, 큰 정거장마다 ✦30을 내요/,
   spend:
