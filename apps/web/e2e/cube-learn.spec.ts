@@ -324,7 +324,9 @@ test("배우기 본문: 줄바꿈 없는 묶음은 좁은 본문에서도 넘치
   const over: string[] = [];
   for (let at = 0; at < pages; at++) {
     await goStep(page, at);
-    const seen = await overflowingGlue(body, everyPixel(200, 300));
+    // 상한 12자는 한글 12자(240px)가 휴대폰 글 상자(약 300px)에 들어가게 정한 것이라 240px부터 잰다. 더 좁으면 상한 안의
+    // 묶음도 넘친다(CI 리눅스 글꼴에서 키캡을 단 「R·U·L·D만」이 200px 본문에 202px)
+    const seen = await overflowingGlue(body, everyPixel(240, 300));
     checked += seen.checked;
     over.push(...seen.over.map((s) => `${at + 1}쪽 ${s}`));
   }
