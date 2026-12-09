@@ -56,6 +56,8 @@ const HAND = {
 const HAND_PERMILLE: Record<string, number> = {
   takeover: 1500,
   starAsset: 800,
+  single: 200,
+  pair: 300,
   completeShare: 400,
 };
 /** 10 단위 반올림(5는 올림) */
@@ -326,6 +328,8 @@ function recount(fact: CompleteFact, p: CompleteProblem | null): number[] {
     case "times":
     case "rule":
       return [HAND_PERMILLE[fact.target] ?? 0];
+    case "rounding":
+      return [10];
     case "games":
       return [RECORD.games];
     case "benchDone":
@@ -492,13 +496,13 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
   oneStar: /사들이면 그 별 하나만 내 것이 돼요/,
   mortgagedCounts: /맡긴 별도 같은 별자리 별 수에는 들어요/,
   ownerComplete: /주인이 완성한 별자리의 별은 사들일 수 없어요/,
-  mortgagedTarget: /맡긴 별은 이용료가 없어 .+ 사들일 수도 없어요/,
+  mortgagedTarget: /맡긴 별은 이용료를 받지 않고, 사들일 수도 없어요/,
   price: /별 값의 1\.5배에 주인에게서 사는/,
   rentFirst:
     /이용료를 내고 남는 별빛이 사들이는 값보다 적으면 사들일 수 없어요/,
   starAsset: /별 하나는 자산에 별 값의 80%로 잡혀요/,
   bonus:
-    /\*\*완성 덤\*\*\(가장 밝은 별의 덤을 뺀 그 별자리 별 값\)도 자산에 더해져요/,
+    /\*\*완성 덤\*\*도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요/,
 };
 
 describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 시작한다)", () => {
@@ -515,7 +519,7 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
         .filter((f) => f.kind === "times" || f.kind === "rule")
         .map((f) => f.target)
         .sort(),
-    ).toEqual(["completeShare", "starAsset", "takeover"]);
+    ).toEqual(["completeShare", "pair", "single", "starAsset", "takeover"]);
   });
 
   it.each(each(COMPLETE_PROBLEMS))(

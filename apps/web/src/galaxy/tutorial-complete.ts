@@ -78,6 +78,8 @@ export type CompleteFactKind =
   | "times"
   /** 규칙 표의 천분율(target은 `RULE_NAMES`, values: 천분율) */
   | "rule"
+  /** 이용료 반올림 단위(values: 단위) */
+  | "rounding"
   /** bench 판 수(values: 판) */
   | "games"
   /** bench: 완성한 사람이 1등한 몫(values: 퍼센트) */
@@ -113,6 +115,7 @@ export function completeFactText(
     case "rent":
     case "bonus":
     case "rule":
+    case "rounding":
       return strategyFactText(kind, target, values);
     case "seat":
       return seatLabel(a, 0, null, STRATEGY_PLAYERS);
@@ -503,11 +506,11 @@ function amountExplain(
     return [
       `주인은 ${obj(takePriceOf(f, star))} 받아 별빛이 그만큼 늘고, ${subj(starAssetText(f, star))} 자산에서 빠져요.`,
       `그래서 ${f.add("ownerGain", star, amountOf(scene, star, "ownerGain"))}.`,
-      "별을 잃어도 자산은 늘어서, 사들이기는 주인에게도 손해가 아니에요.",
+      "별을 잃어도 지금 자산은 오히려 늘어요.",
     ].join(" ");
   const gid = groupIdOf(star);
   return [
-    `나는 ${obj(takePriceOf(f, star))} 내 별빛이 그만큼 줄고, ${subj(starAssetText(f, star))} 자산에 더해져요.`,
+    `나는 ${obj(takePriceOf(f, star))} 내서 별빛이 그만큼 줄고, ${subj(starAssetText(f, star))} 자산에 더해져요.`,
     `${groupKo(gid)} 별 셋이 모두 내 것이 되어 ${subj(f.add("bonus", gid, completeBonusOf(TUTORIAL_BOARD, boardStar(star).group)))} 더해져요.`,
     `그래서 ${f.add("myChange", star, amountOf(scene, star, "myChange"))}.`,
   ].join(" ");
@@ -581,8 +584,8 @@ const bot1 = (f: Facts) => f.add("seat", "", 1);
 /** 이용료와 내 별빛 두 문장 */
 const money2 = (f: Facts, scene: BoardScene, star: string) =>
   `${copula(rentText(f, scene, star))}. ${copula(f.add("cash", "", sceneFacts(scene).cash[0] ?? 0))}.`;
-const takeQuestion = (star: string) =>
-  `이용료를 낸 뒤 ${obj(ko(star))} 사들이면 ${obj(groupKo(groupIdOf(star)))} 완성할까요?`;
+const takeQuestion = (star: string, rent = true) =>
+  `${rent ? "이용료를 낸 뒤 " : ""}${obj(ko(star))} 사들이면 ${obj(groupKo(groupIdOf(star)))} 완성할까요?`;
 const take = (star: string): Ask => ({ kind: "take", star });
 
 const SPECS: Spec[] = [
@@ -599,7 +602,7 @@ const SPECS: Spec[] = [
       wrong: ["priceAsValue", "extraOnly", "double"],
     },
     question: (f) =>
-      `${lead(f, 6)} ${subj(bot1(f))} 가진 ${groupKo("Boo")}의 ${price(f, "Arcturus")}에 멈췄어요. 이용료를 낸 뒤 ${obj(ko("Arcturus"))} 사들이는 값은 얼마일까요?`,
+      `${lead(f, 6)} 내가 ${subj(bot1(f))} 가진 ${groupKo("Boo")}의 ${price(f, "Arcturus")}에 멈췄어요. 이용료를 낸 뒤 ${obj(ko("Arcturus"))} 사들이는 값은 얼마일까요?`,
   },
   {
     id: "take-third",
@@ -649,7 +652,7 @@ const SPECS: Spec[] = [
     stars: [...mineOf("Alshain", "Tarazed"), mortgagedOf(1, "Altair")],
     ask: take("Altair"),
     question: (f, scene) =>
-      `${lead(f, 12)} 내가 ${groupKo("Aql")}의 ${wa(ko("Alshain"))} ${obj(ko("Tarazed"))} 가졌고, ${subj(bot1(f))} 가진 셋째 별 ${price(f, "Altair")}에 멈췄어요. ${topic(bot1(f))} ${obj(ko("Altair"))} 우주국에 맡겼어요. ${copula(f.add("cash", "", sceneFacts(scene).cash[0] ?? 0))}. ${takeQuestion("Altair")}`,
+      `${lead(f, 12)} 내가 ${groupKo("Aql")}의 ${wa(ko("Alshain"))} ${obj(ko("Tarazed"))} 가졌고, ${subj(bot1(f))} 가진 셋째 별 ${price(f, "Altair")}에 멈췄어요. ${topic(bot1(f))} ${obj(ko("Altair"))} 우주국에 맡겼어요. ${copula(f.add("cash", "", sceneFacts(scene).cash[0] ?? 0))}. ${takeQuestion("Altair", false)}`,
   },
   {
     id: "cash-short",
@@ -684,7 +687,7 @@ const SPECS: Spec[] = [
       wrong: ["ownerKeeps", "fullAsset", "priceAsValue"],
     },
     question: (f) =>
-      `${lead(f, 6)} ${subj(bot1(f))} 가진 ${groupKo("Boo")}의 ${price(f, "Arcturus")}에 멈췄어요. 이용료를 낸 뒤 내가 ${obj(ko("Arcturus"))} 사들여요. 이용료는 빼고, 사들이기로 ${bot1(f)}의 자산은 얼마나 늘까요?`,
+      `${lead(f, 6)} 내가 ${subj(bot1(f))} 가진 ${groupKo("Boo")}의 ${price(f, "Arcturus")}에 멈췄어요. 이용료를 낸 뒤 내가 ${obj(ko("Arcturus"))} 사들여요. 이용료는 빼고, 사들이기로 ${bot1(f)}의 자산은 얼마나 늘까요?`,
   },
   {
     id: "my-change",
@@ -734,10 +737,11 @@ function explains(): CompleteExplain[] {
     kind: "explain" as const,
     title: "이긴 사람은 대개 완성했어요",
     body: [
-      `같은 별자리 별 셋을 모두 가지면 **별자리 완성**이에요. 완성하면 그 별자리 1단 이용료가 ${ro(a.add("rule", "completeShare", NUMBERS.rent.complete))} 오르고, 정거장을 2단 이상으로 올릴 수 있어요. **완성 덤**(가장 밝은 별의 덤을 뺀 그 별자리 별 값)도 자산에 더해져요.`,
+      `**별빛**(✦)은 이 게임의 돈이에요. 별을 사면 그 별에 **정거장** 1단이 서고, 남이 내 별에 멈추면 이용료를 받아요. 1단 이용료는 ${copula(a.add("rule", "single", NUMBERS.rent.single))}. 같은 별자리 별을 둘 가진 주인의 별은 ${copula(a.add("rule", "pair", NUMBERS.rent.pair))}. 이용료는 ${copula(a.add("rounding", "", 10))}.`,
+      `같은 별자리 별 셋을 모두 가지면 **별자리 완성**이에요. 완성하면 그 별자리 1단 이용료가 ${ro(a.add("rule", "completeShare", NUMBERS.rent.complete))} 오르고, 정거장을 2단 이상으로 올릴 수 있어요. 판이 끝날 때 **완성 덤**도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요.`,
       `컴퓨터 중수 넷이 둔 기본 판 ${a.add("games", "", BENCH.games)}에서, 판이 끝날 때 ${a.add("benchDone", "", bench.done)}이었고 ${a.add("benchNone", "", bench.none)}이었어요. ${copula(a.add("benchShare", "", bench.share))}.`,
       "컴퓨터끼리 둔 판이라 사람끼리 하는 판과는 다를 수 있어요. 완성해서 이긴 것인지, 앞서 있어서 완성할 여유가 생긴 것인지도 이 숫자로는 가를 수 없어요. 그래도 이긴 사람은 대개 별자리를 완성했어요.",
-      "셋째 별을 얻는 길은 셋이에요. 주인 없는 별에 멈추면 사고, 누가 사지 않고 넘긴 별은 봉투 입찰로 사고, 남이 가진 별은 사들여요.",
+      "셋째 별을 얻는 길은 셋이에요. 주인 없는 별에 멈추면 사고, 누가 사지 않고 넘긴 별은 **봉투 입찰**(모두가 값을 몰래 한 번 적어 내고 가장 높은 값을 낸 사람이 사는 것)로 사고, 남이 가진 별은 사들여요.",
     ],
   };
   const b = new Facts();
@@ -746,7 +750,7 @@ function explains(): CompleteExplain[] {
     title: "사들이기",
     body: [
       `**사들이기**는 남의 별에 멈춰 이용료를 낸 뒤, 그 별을 ${b.add("times", "takeover", NUMBERS.takeover)}에 주인에게서 사는 거예요. 주인은 거절할 수 없어요.`,
-      "이용료를 내고 남는 별빛이 사들이는 값보다 적으면 사들일 수 없어요. 이용료를 낼 별빛이 모자라 정거장을 내리거나 별을 맡긴 차례에도 사들일 수 없어요.",
+      "이용료를 내고 남는 별빛이 사들이는 값보다 적으면 사들일 수 없어요. 이용료를 낼 별빛이 모자랐던 차례에도 사들일 수 없어요.",
       "사들이면 그 별 하나만 내 것이 돼요. 주인이 같은 별자리에 가진 다른 별은 그대로 주인 것이에요.",
       `**자산**은 별빛에 가진 별, 올린 정거장, 완성 덤을 더한 값이고, 별 하나는 자산에 ${ro(b.add("rule", "starAsset", NUMBERS.starAsset))} 잡혀요. 사들이는 사람은 낸 값만큼 별빛이 줄고 그 별이 자산에 더해져요. 주인은 받은 값만큼 별빛이 늘고 그 별이 자산에서 빠져요.`,
     ],
@@ -756,8 +760,8 @@ function explains(): CompleteExplain[] {
     kind: "explain" as const,
     title: "사들일 수 없는 별",
     body: [
-      "주인이 완성한 별자리의 별은 사들일 수 없어요. 정거장은 완성한 별자리에만 2단 이상으로 올라가니, 2단 이상인 별도 여기에 들어요.",
-      "**맡긴 별**은 별빛이 모자랄 때 우주국에 맡긴 별이에요. 맡긴 별은 이용료가 없어 「이용료를 낸 뒤」가 없으니, 사들일 수도 없어요.",
+      "주인이 완성한 별자리의 별은 사들일 수 없어요. 정거장은 완성한 별자리에만 2단 이상으로 올라가니, 정거장이 2단 이상인 별도 사들일 수 없어요.",
+      "**맡긴 별**은 별빛이 모자랄 때 **우주국**(게임 속 관리 기관)에 맡기고 별빛을 받은 별이에요. 맡긴 별은 이용료를 받지 않고, 사들일 수도 없어요.",
       "맡긴 별도 같은 별자리 별 수에는 들어요. 내 별 하나를 맡겼어도 그 별자리 별 셋을 모두 가지면 완성이에요.",
     ],
   };
