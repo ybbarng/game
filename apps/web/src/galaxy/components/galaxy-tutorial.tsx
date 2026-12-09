@@ -197,7 +197,11 @@ export const galaxyTutorial: TutorialKit<
       .getState()
       .startPractice(
         state,
-        galaxyPractice(state, GALAXY_TUTORIAL_LEVEL, scenario?.dice),
+        galaxyPractice(
+          state,
+          scenario?.bot ?? GALAXY_TUTORIAL_LEVEL,
+          scenario?.dice,
+        ),
       );
   },
   subscribe: (listener) =>
