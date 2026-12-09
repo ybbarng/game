@@ -50,8 +50,24 @@ function addInto(target: Spread, source: Spread, weight: number): void {
       (target.end[i] as number) + weight * (source.end[i] as number);
 }
 
+/**
+ * 한 차례 셈을 바꾸는 선택. 적지 않으면 엔진 규칙 그대로다. 배우기는 규칙 하나를 뺀 셈(「그 규칙만 모르는 풀이」)과
+ * 한 칸에 한 번이라도 멈출 확률을 셀 때 쓴다(docs/60-curriculum-galaxy.md 2절 「주사위 합」·「어디에 많이 멈추나」)
+ */
+export interface TurnOptions {
+  /** 이 칸에 처음 멈추면 거기서 셈을 끝낸다. 그 칸의 멈춘 값이 「이번 차례에 한 번이라도 멈출 확률」이 된다 */
+  stopAt?: number;
+  /** 우주선을 옮기지 않는 것으로 칠 공문 번호(그 공문을 모르는 풀이) */
+  ignoreCards?: readonly number[];
+  /** false면 더블이 세 번 연달아 나와도 소행성대에 걸리지 않고 그 칸에 멈추고 차례를 마친다 */
+  tripleJail?: boolean;
+  /** false면 더블이어도 한 번 더 굴리지 않는다 */
+  again?: boolean;
+}
+
 /** 한 차례가 펼쳐지는 계산(판마다 공문 목록이 달라 판마다 따로) */
-function turnModel(board: GalaxyBoard) {
+function turnModel(board: GalaxyBoard, options: TurnOptions = {}) {
+  const { stopAt, ignoreCards = [], tripleJail = true, again = true } = options;
   const cards = activeCards(board);
   const memo = new Map<string, Spread>();
   const cached = (key: string, make: () => Spread): Spread => {
@@ -83,6 +99,10 @@ function turnModel(board: GalaxyBoard) {
     cached(`l${sq}|${again}|${doubles}|${hop}`, () => {
       const out = empty();
       out.land[sq] = 1;
+      if (sq === stopAt) {
+        out.end[sq] = 1;
+        return out;
+      }
       // 혜성 → 공문 15 → 혜성처럼 돌아오는 길이 있다. 이어진 이동이 HOPS번을 넘는 몫(1e-15 아래)은 그 칸에서 멈춘 것으로 친다
       if (hop >= HOPS) {
         addInto(out, settle(sq, again, doubles), 1);
@@ -101,7 +121,7 @@ function turnModel(board: GalaxyBoard) {
         const w = 1 / cards.length;
         for (const card of cards) {
           let next: Spread;
-          switch (card) {
+          switch (ignoreCards.includes(card) ? 0 : card) {
             case 11:
               next = jail();
               break;
@@ -135,13 +155,20 @@ function turnModel(board: GalaxyBoard) {
     cached(`r${sq}|${doubles}`, () => {
       const out = empty();
       for (const d of DICE) {
-        if (d.doubles && doubles >= 2) addInto(out, jail(), 1 / 36);
+        if (d.doubles && doubles >= 2)
+          addInto(
+            out,
+            tripleJail
+              ? jail()
+              : land((sq + d.sum) % BOARD_SIZE, false, doubles + 1),
+            1 / 36,
+          );
         else
           addInto(
             out,
             land(
               (sq + d.sum) % BOARD_SIZE,
-              d.doubles,
+              d.doubles && again,
               doubles + (d.doubles ? 1 : 0),
             ),
             1 / 36,
@@ -171,10 +198,13 @@ const rateCache = new WeakMap<GalaxyBoard, readonly number[]>();
  * 한 사람의 한 차례에 각 칸에 멈추는 기대 횟수(칸 32개). 합은 한 차례에 멈추는 칸 수(같은 눈·혜성·공문 이동 때문에 1보다 크다).
  * 고수가 기대 이용료를 셀 때 쓴다
  */
-export function landingRate(board: GalaxyBoard): readonly number[] {
-  const hit = rateCache.get(board);
+export function landingRate(
+  board: GalaxyBoard,
+  options?: Omit<TurnOptions, "stopAt">,
+): readonly number[] {
+  const hit = options ? undefined : rateCache.get(board);
   if (hit) return hit;
-  const turnFrom = turnModel(board);
+  const turnFrom = turnModel(board, options);
   const spreads = Array.from({ length: BOARD_SIZE + 1 }, (_, s) => turnFrom(s));
   let dist = new Float64Array(BOARD_SIZE + 1);
   dist[BASE] = 1;
@@ -197,8 +227,22 @@ export function landingRate(board: GalaxyBoard): readonly number[] {
     for (let i = 0; i < BOARD_SIZE; i++)
       rate[i] = (rate[i] as number) + p * (land[i] as number);
   }
-  rateCache.set(board, rate);
+  if (!options) rateCache.set(board, rate);
   return rate;
+}
+
+/**
+ * 풀려 있는 우주선이 `start`에서 이번 차례를 시작할 때, 이번 차례 안에 `target` 칸에 한 번이라도 멈출 확률.
+ * 더블·세 번째 더블·혜성·공문 이동을 엔진 규칙대로 따라간다(공문은 더미에서 고르게 나온다고 본다)
+ */
+export function hitChance(
+  board: GalaxyBoard,
+  start: number,
+  target: number,
+  options: Omit<TurnOptions, "stopAt"> = {},
+): number {
+  const turnFrom = turnModel(board, { ...options, stopAt: target });
+  return turnFrom(start).land[target] as number;
 }
 
 /** 칸 밟힘 비율(합 1): 멈춘 칸 가운데 그 칸의 몫. bench의 「칸마다 밟힌 비율」과 견준다 */
