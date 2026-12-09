@@ -11,7 +11,7 @@
 import { pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
-import { slotFaults } from "@/tutorial/answer-slots";
+import { groupFaultsOf } from "@/tutorial/answer-slots";
 
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { FULL_RULES, judgeByCount, rawLiberties } from "./race-eyes";
@@ -21,6 +21,7 @@ import { eyesSourceCount, eyesSourceHash } from "./race-eyes-hash-suite";
 import PLAY from "./race-eyes-play.json";
 import {
   countOptions,
+  countRanks,
   eyesQuestions,
   rulesWithout,
   WINNER_OPTIONS,
@@ -186,33 +187,57 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
     },
   );
 
-  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)의 화면 정답 자리는 고르고 차례 지름길에 걸리지 않는다(공용 slotFaults)", () => {
+  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)의 화면 정답 자리는 고르고 차례 지름길·화면 보기 지름길에 걸리지 않는다(공용 groupFaultsOf)", () => {
     const asked = eyes
       .filter((p) => list.includes(p))
       .flatMap((p) => eyesQuestions(p, list));
     expect(asked.length).toBe(eyes.length * 3);
     expect(
-      slotFaults(
-        "유가무가·큰 눈 물음",
-        asked.map((q) => q.answer),
-        asked.map((q) => q.options.length),
-      ),
+      groupFaultsOf({
+        name: "유가무가·큰 눈 물음",
+        slots: asked.map((q) => q.answer),
+        counts: asked.map((q) => q.options.length),
+        shown: asked.map((q) => q.options),
+      }),
     ).toEqual([]);
   });
 
-  it("수 보기는 셋 이상이고, 모자라면 정답 둘레를 위·아래 번갈아 더한다", () => {
-    expect(countOptions(3, [3, 3], true)).toEqual({
+  it("수 보기는 셋이고 작은 것부터이며, 모자라면 정한 순위에 정답이 오도록 정답 바로 아래·위를 채운다", () => {
+    expect(countOptions(3, [3, 3], 0)).toEqual({
       values: [3, 4, 5],
       answer: 0,
     });
-    expect(countOptions(3, [4, 4], false)).toEqual({
+    expect(countOptions(3, [3, 3], 2)).toEqual({
+      values: [1, 2, 3],
+      answer: 2,
+    });
+    expect(countOptions(3, [4, 4], 1)).toEqual({
       values: [2, 3, 4],
       answer: 1,
     });
-    expect(countOptions(0, [0], false)).toEqual({
+    expect(countOptions(0, [0], 0)).toEqual({
       values: [0, 1, 2],
       answer: 0,
     });
+    // 꼭 넣을 값이 정답 위에 있으면 정답은 맨 위에 올 수 없고, 0은 맨 아래에만 온다
+    expect(countRanks(3, [4, 6])).toEqual([0]);
+    expect(countRanks(3, [4])).toEqual([0, 1]);
+    expect(countRanks(0, [2])).toEqual([0]);
+    expect(() => countOptions(3, [4], 2)).toThrow();
+  });
+
+  it("물음 전체에서 수 물음은 작은 것부터, 누가 따내나는 흑·백 두 보기를 모두 보인다", () => {
+    for (const p of eyes.filter((x) => list.includes(x))) {
+      const [black, white, winner] = eyesQuestions(p, list);
+      for (const q of [black, white]) {
+        const ns = (q?.options ?? []).map((o) => Number(o.replace("수", "")));
+        expect(ns).toEqual([...ns].sort((a, b) => a - b));
+        expect(q?.ordered).toBe(true);
+      }
+      expect([...(winner?.options ?? [])].sort()).toEqual(
+        [...WINNER_OPTIONS].sort(),
+      );
+    }
   });
 });
 
