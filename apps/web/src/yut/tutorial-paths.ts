@@ -24,6 +24,8 @@ import {
 } from "@game/yut-engine";
 
 import { josaOf, obj, ro, subj, topic } from "@/lib/josa";
+import { answerSlotsWhere, slotOrder } from "@/tutorial/answer-slots";
+
 import type { YutLesson, YutScene } from "./tutorial";
 import { YUT_TUTORIAL_RULES as RULES } from "./tutorial-rules";
 
@@ -164,16 +166,15 @@ function pickChoices(
 
 /**
  * 보기 → 판 표시와 보기 글. 점은 가·나·다…, 나기·버림은 글로 맨 뒤.
- * 정답 글자가 늘 같은 자리에 오지 않게 문제 번호(`seed`)로 정답 글자 자리를 돌린다
+ * 정답이 점이면 그 점에 `slot`번째 글자(정답 화면 자리)를 붙인다. 자리는 묶음마다 공용 셈이 정한다(`placeGroup`)
  */
-function layout(choices: readonly Outcome[], answer: Outcome, seed: number) {
+function layout(choices: readonly Outcome[], answer: Outcome, slot: number) {
   const sorted = choices
     .flatMap((c) => (c.kind === "point" ? [c.point] : []))
     .sort((a, b) => a - b);
   const n = sorted.length;
   const at = answer.kind === "point" ? sorted.indexOf(answer.point) : 0;
-  // 5는 보기 수 2·3·4 모두와 서로소라 문제마다 정답 자리가 돈다
-  const want = n > 0 ? (seed * 5 + 1) % n : 0;
+  const want = n > 0 ? Math.min(slot, n - 1) : 0;
   const shift = n > 0 ? (((at - want) % n) + n) % n : 0;
   const points = sorted.map((_, i) => sorted[(i + shift) % n] as number);
   const marks = points.map((point, i) => ({
@@ -323,7 +324,8 @@ function backExplain(from: Position, outcome: Outcome): string {
   return lines.join(" ");
 }
 
-export function pathQuiz(spec: PathSpec, seed = 0): PathQuiz {
+/** `slot`: 정답 화면 자리(정답이 판의 점일 때 그 점의 글자 차례). 묶음으로 만들 때는 `placeGroup`이 정한다 */
+export function pathQuiz(spec: PathSpec, slot = 0): PathQuiz {
   const from = arrive(spec.via);
   const { value } = spec;
   const { outcome, path } = pathOutcome(from, value);
@@ -370,7 +372,7 @@ export function pathQuiz(spec: PathSpec, seed = 0): PathQuiz {
     candidates.unshift({ kind: "done" });
   const occupied = from.point >= 0 ? [from.point] : [];
   const choices = pickChoices(outcome, candidates, occupied);
-  const { marks, options, answer } = layout(choices, outcome, seed);
+  const { marks, options, answer } = layout(choices, outcome, slot);
   const name = throwName(value);
   const question =
     from.point === HOME
@@ -515,11 +517,15 @@ export const HOME_PATHS: readonly PathSpec[] = [
   { via: AT_START_B, value: -1 },
 ];
 
-export const SHORTCUT_PATH_QUIZZES: readonly PathQuiz[] = SHORTCUT_PATHS.map(
-  (spec, i) => pathQuiz(spec, i),
+export const SHORTCUT_PATH_QUIZZES: readonly PathQuiz[] = placeGroup(
+  "yut/shortcut-paths",
+  SHORTCUT_PATHS,
+  pathQuiz,
 );
-export const HOME_PATH_QUIZZES: readonly PathQuiz[] = HOME_PATHS.map(
-  (spec, i) => pathQuiz(spec, i),
+export const HOME_PATH_QUIZZES: readonly PathQuiz[] = placeGroup(
+  "yut/home-paths",
+  HOME_PATHS,
+  pathQuiz,
 );
 
 /* ───────── 모은 결과 쓰는 차례 ───────── */
@@ -730,7 +736,8 @@ function playedWords(
   return done;
 }
 
-export function orderQuiz(spec: OrderSpec, seed = 0): OrderQuiz {
+/** `slot`: 정답 화면 자리(표시 글자 문제는 정답 점의 글자 차례, 글 보기 문제는 정답 보기 자리). 묶음은 `placeGroup`이 정한다 */
+export function orderQuiz(spec: OrderSpec, slot = 0): OrderQuiz {
   const { scene } = spec;
   const many = scene.pieces.length > 1;
   if (spec.where) {
@@ -755,7 +762,7 @@ export function orderQuiz(spec: OrderSpec, seed = 0): OrderQuiz {
       [asOutcome(reversed), asOutcome(firstOnly), asOutcome(secondOnly)],
       occupied,
     );
-    const { marks, options, answer: index } = layout(choices, answer, seed);
+    const { marks, options, answer: index } = layout(choices, answer, slot);
     const withMarks: YutScene = { ...scene, marks };
     return {
       spec,
@@ -793,17 +800,59 @@ export function orderQuiz(spec: OrderSpec, seed = 0): OrderQuiz {
         : [],
     )
     .join(" ");
+  // 글 보기: 정답을 `slot` 자리에 두고 나머지는 적은 차례대로
+  const labels = choose.options.map((o) => o.label);
+  const at = Math.min(slot, labels.length - 1);
   return {
     spec,
     quiz: {
       kind: "quiz",
       question: spec.question,
       scene,
-      options: choose.options.map((o) => o.label),
-      answer,
+      options: slotOrder(labels.length, answer, at).map(
+        (i) => labels[i] as string,
+      ),
+      answer: at,
       explain,
     },
   };
+}
+
+/** 표시 글자(가·나·다…) 보기 수 */
+function letterCount(q: Quiz): number {
+  return q.options.filter((o) =>
+    (MARK_LETTERS as readonly string[]).includes(o),
+  ).length;
+}
+
+/**
+ * 문제 묶음 만들기: 먼저 만들어 보기 수와 정답 종류를 보고, 공용 셈(`answerSlotsWhere`, 씨앗 `seed`)으로 정답 화면
+ * 자리를 정한 뒤 그 자리로 다시 만든다. 표시 글자 문제는 정답이 판의 점이면 글자 수 안의 자리, 「판에서 나요」·「버려요」
+ * 같은 글이 정답이면 그 글 자리 그대로다. 화면에서 다시 섞지 않게 `placed`를 단다
+ */
+function placeGroup<S, Q extends { quiz: Quiz }>(
+  seed: string,
+  specs: readonly S[],
+  make: (spec: S, slot: number) => Q,
+): Q[] {
+  const first = specs.map((s) => make(s, 0).quiz);
+  const fits = (q: Quiz, slot: number) => {
+    const letters = letterCount(q);
+    if (letters === 0) return true;
+    return q.answer >= letters ? slot === q.answer : slot < letters;
+  };
+  const slots =
+    answerSlotsWhere(
+      seed,
+      first.map((q) => q.options.length),
+      () => true,
+      undefined,
+      (i, slot) => fits(first[i] as Quiz, slot),
+    ) ?? first.map((q) => q.answer);
+  return specs.map((s, i) => {
+    const made = make(s, slots[i] as number);
+    return { ...made, quiz: { ...made.quiz, placed: seed } };
+  });
 }
 
 const piece = (via: ThrowValue[]) => {
@@ -1124,7 +1173,13 @@ export const HOME_ORDERS: readonly OrderSpec[] = [
   },
 ];
 
-export const BONUS_ORDER_QUIZZES: readonly OrderQuiz[] =
-  BONUS_ORDERS.map(orderQuiz);
-export const HOME_ORDER_QUIZZES: readonly OrderQuiz[] =
-  HOME_ORDERS.map(orderQuiz);
+export const BONUS_ORDER_QUIZZES: readonly OrderQuiz[] = placeGroup(
+  "yut/bonus-orders",
+  BONUS_ORDERS,
+  orderQuiz,
+);
+export const HOME_ORDER_QUIZZES: readonly OrderQuiz[] = placeGroup(
+  "yut/home-orders",
+  HOME_ORDERS,
+  orderQuiz,
+);

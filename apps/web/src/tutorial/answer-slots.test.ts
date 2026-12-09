@@ -80,6 +80,30 @@ describe("정답 화면 자리(answerSlots)", () => {
     expect(tally.get(3)).toEqual(per);
   });
 
+  it("allowed를 넘기면 문제마다 둘 수 있는 자리 안에서 고르게 채운다(글 보기 정답은 맨 뒤, 글자 정답은 글자 수 안)", () => {
+    // 보기 넷: 0~3번 문제는 글자 셋 + 「판에서 나요」가 정답(3번 자리만), 나머지는 글자 넷 가운데 아무 자리
+    const counts = Array.from({ length: 12 }, () => 4);
+    const fixed = (i: number) => i < 3;
+    const slots = answerSlotsWhere(
+      "yut/home",
+      counts,
+      () => true,
+      undefined,
+      (i, s) => (fixed(i) ? s === 3 : true),
+    );
+    expect(slots?.slice(0, 3)).toEqual([3, 3, 3]);
+    expect(slotFaults("조건", slots ?? [], counts)).toEqual([]);
+    expect(
+      answerSlotsWhere(
+        "yut/home",
+        [2, 2],
+        () => true,
+        undefined,
+        () => false,
+      ),
+    ).toBeNull();
+  });
+
   it("answerSlotsWhere는 같은 섞기 가운데 조건을 넘는 첫 것을 낸다(없으면 null)", () => {
     const counts = threes(6);
     const first = answerSlotsWhere("w", counts, () => true);

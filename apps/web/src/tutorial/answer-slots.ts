@@ -82,12 +82,19 @@ export type SlotTally = Map<number, number[]>;
 const tallyOf = (tally: SlotTally | undefined, count: number) =>
   tally?.get(count) ?? Array.from({ length: count }, () => 0);
 
-/** 섞기 하나: 보기 수가 같은 문제끼리 자리를 고르게 채우고 섞는다. 남는 몫은 `tally`에서 덜 쓴 자리부터 */
+/** i번 문제의 정답을 그 자리에 둘 수 있는가(보기 글이 자리에 묶인 문제 등) */
+export type SlotAllowed = (problem: number, slot: number) => boolean;
+
+/**
+ * 섞기 하나: 보기 수가 같은 문제끼리 자리를 고르게 채우고 섞는다. 남는 몫은 `tally`에서 덜 쓴 자리부터.
+ * `allowed`가 있으면 둘 수 있는 자리가 적은 문제부터, 고르게 채운 자리 가운데 둘 수 있는 것을 하나씩 뽑는다(못 하면 null)
+ */
 function arrangement(
   rng: RngState,
   counts: readonly number[],
   tally: SlotTally | undefined,
-): number[] {
+  allowed?: SlotAllowed,
+): number[] | null {
   const slots: number[] = Array.from({ length: counts.length }, () => 0);
   for (const count of [...new Set(counts)].sort((a, b) => a - b)) {
     const members = counts.flatMap((c, i) => (c === count ? [i] : []));
@@ -107,26 +114,44 @@ function arrangement(
       const j = nextInt(rng, i + 1);
       [pool[i], pool[j]] = [pool[j] as number, pool[i] as number];
     }
-    members.forEach((m, k) => {
+    if (!allowed) {
+      members.forEach((m, k) => {
+        slots[m] = pool[k] as number;
+      });
+      continue;
+    }
+    const room = (m: number) =>
+      Array.from({ length: count }, (_, s) => s).filter((s) => allowed(m, s))
+        .length;
+    const byRoom = [...members].sort((a, b) => room(a) - room(b));
+    for (const m of byRoom) {
+      const fit = pool.flatMap((s, k) => (allowed(m, s) ? [k] : []));
+      if (fit.length === 0) return null;
+      const k = fit[nextInt(rng, fit.length)] as number;
       slots[m] = pool[k] as number;
-    });
+      pool.splice(k, 1);
+    }
   }
   return slots;
 }
 
-/** 씨앗에서 나오는 섞기들(차례대로 늘 같다) */
+/** 씨앗에서 나오는 섞기들(차례대로 늘 같다, `allowed`를 못 채운 섞기는 건너뛴다) */
 function* arrangements(
   seed: string,
   counts: readonly number[],
   tally: SlotTally | undefined,
+  allowed?: SlotAllowed,
 ): Generator<number[]> {
   const base = seedOf(seed);
-  for (let t = 0; t < TRIES; t++)
-    yield arrangement(
+  for (let t = 0; t < TRIES; t++) {
+    const slots = arrangement(
       createRng((base + Math.imul(t, 0x9e3779b9)) >>> 0),
       counts,
       tally,
+      allowed,
     );
+    if (slots) yield slots;
+  }
 }
 
 function record(
@@ -196,16 +221,18 @@ export function answerSlots(
 
 /**
  * `answerSlots`와 같은 섞기 가운데 차례 지름길 기준과 `accept`를 함께 넘는 첫 것(없으면 null).
- * 장면을 고르며 화면 차례에 기대는 지름길 셈(화투 `groupFaults` 등)을 함께 따질 때 쓴다
+ * 장면을 고르며 화면 차례에 기대는 지름길 셈(화투 `groupFaults` 등)을 함께 따질 때 쓴다.
+ * `allowed`를 넘기면 문제마다 둘 수 있는 자리 안에서만 고르게 채운다(윷 판 표시 글자처럼 보기 글이 자리에 묶인 문제)
  */
 export function answerSlotsWhere(
   seed: string,
   counts: readonly number[],
   accept: (slots: readonly number[]) => boolean,
   tries = TRIES,
+  allowed?: SlotAllowed,
 ): number[] | null {
   let t = 0;
-  for (const slots of arrangements(seed, counts, undefined)) {
+  for (const slots of arrangements(seed, counts, undefined, allowed)) {
     if (t++ >= tries) break;
     if (sequenceOk(slots, counts) && accept(slots)) return slots;
   }
