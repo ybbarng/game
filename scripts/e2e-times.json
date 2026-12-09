@@ -3,7 +3,7 @@
     "화면 시험 spec마다 지난 시험 시간(초, 모든 화면 크기의 합, 건너뛴 시험 빼고). scripts/affected-e2e.mjs가 CI 조각을 고르게 나눌 때 읽는다.",
     "새로 쓰기: 매일 전부 실행(schedule)의 test-times-e2e-* artifact를 받아 node scripts/affected-e2e.mjs --write-times scripts/e2e-times.json <e2e.json…>. 없는 spec은 평균으로 친다."
   ],
-  "measuredAt": "2026-12-09",
+  "measuredAt": "2026-12-08",
   "seconds": {
     "back-navigation": 4.2,
     "baduk": 90.2,
