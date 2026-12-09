@@ -71,6 +71,12 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
             </span>
           )}
           <div className="flex flex-wrap gap-1.5">
+            {/* 카드가 없는 줄(정산 그림의 진 사람 광 등)은 빈 줄이 아니라 없다고 적는다 */}
+            {row.cards.length === 0 && (
+              <span data-picture-empty className="text-xs opacity-60">
+                없음
+              </span>
+            )}
             {row.cards.map((card) => (
               <span
                 key={card.id}

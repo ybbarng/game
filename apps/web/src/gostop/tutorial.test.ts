@@ -51,7 +51,7 @@ const missions = GOSTOP_LESSONS.flatMap((l) =>
 );
 
 describe("고스톱 튜토리얼", () => {
-  it("짝 맞추기 → 점수 → 약 → 점수 세기 셋 → 고·스톱 → 박 → 실전 순서", () => {
+  it("짝 맞추기 → 점수 → 약 → 점수 세기 셋 → 고·스톱 → 박 → 정산 셋 → 실전 순서", () => {
     expect(GOSTOP_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "points",
@@ -61,6 +61,9 @@ describe("고스톱 튜토리얼", () => {
       "score-yak",
       "gostop",
       "bak",
+      "settle-double",
+      "settle-bak",
+      "settle-three",
       "real",
     ]);
     expect(missions).toHaveLength(5);

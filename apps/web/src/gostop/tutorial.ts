@@ -12,6 +12,7 @@ import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { scoreLessons } from "./learn/score-lessons";
+import { settleLessons } from "./learn/settle-lessons";
 
 export type GostopScenario = Omit<GostopScenarioOptions, "rules">;
 /** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(점수 세기 단원의 먹은 패). 미션은 늘 판 장면이다 */
@@ -407,6 +408,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 정산 문제 묶음 세 단원(고·흔들기·나가리 · 박 · 셋이서, learn/settle-lessons.ts)
+  ...settleLessons(),
   {
     id: "real",
     title: "실전",
