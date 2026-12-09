@@ -709,6 +709,59 @@ test("윷놀이 배우기: 실전 단원에서 가·나 두 말 가운데 남은
   });
 });
 
+test("윷놀이 배우기: 실전 단원에서 말 재기 뒤에 잡힐 확률이 낮은 쪽에 결과를 쓰는 퀴즈를 푼다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /실전/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 말 재기 퀴즈 여섯을 맞히고 지나간다
+  for (const answer of ["가", "나", "나", "가", "가", "줄어요"]) {
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  await expect(page.getByText("잡힐 자리 피하기")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-risk-explain.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 12번 칸 상대 말 3칸 앞 15번 칸 말(가)과 9번 칸 말(나)
+  await expect(page.locator('[data-mark="15"]')).toHaveText("가");
+  await expect(page.locator('[data-mark="9"]')).toHaveText("나");
+  // 판 아래에 편마다 판에 없는 말(기다리는 말)이 실제 게임 화면처럼 보인다: 상대는 판 위 하나, 판에 없는 말 셋
+  await expect(
+    page.locator('[data-side="1"] [title="기다리는 말"] > *'),
+  ).toHaveCount(3);
+  await expect(
+    page.locator('[data-side="0"] [title="기다리는 말"] > *'),
+  ).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("yut-risk-quiz.png") });
+  await page.getByRole("button", { name: "나", exact: true }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  await expect(page.getByText(/가에 쓸 때 13\.4%/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-risk-answer.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "다시 풀기" }).click();
+  // 1~5번을 맞히고 6번(판 위에 상대 말이 없고 판에 없는 상대 말 넷)까지 간다
+  for (const answer of ["가", "나", "나", "가", "가"]) {
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  await expect(
+    page.locator('[data-side="1"] [title="기다리는 말"] > *'),
+  ).toHaveCount(4);
+  await page.screenshot({
+    path: info.outputPath("yut-risk-home.png"),
+    fullPage: true,
+  });
+});
+
 const stage = (page: Page) => page.locator(".yut-stage");
 const mat = (page: Page) => page.locator("[data-toss]");
 

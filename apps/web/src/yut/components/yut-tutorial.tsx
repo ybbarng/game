@@ -15,7 +15,7 @@ import type { TutorialKit } from "@/components/tutorial/kit";
 import { useYutTutorialProgress } from "../progress";
 import { useYut } from "../store";
 import { YUT_LESSONS, YUT_TUTORIAL_RULES, type YutScene } from "../tutorial";
-import { PendingChips, YutSticks } from "./parts";
+import { PendingChips, SideTray, YutSticks } from "./parts";
 import { YutBoard } from "./YutBoard";
 import { YUT_BG, YutGame } from "./YutGame";
 
@@ -58,6 +58,14 @@ function YutSceneView({ scenario }: { scenario: YutScene }) {
         />
       )}
       <PendingChips values={view.pending} selected={null} usable={new Set()} />
+      {scenario.waiting && (
+        <SideTray
+          view={view}
+          // 「나」는 퀴즈 보기 글자(가·나)와 헷갈려 「내 말」로 쓴다
+          name={(seat) => (seat === view.mySeat ? "내 말" : "상대 말")}
+          turnSide={-1}
+        />
+      )}
     </div>
   );
 }
