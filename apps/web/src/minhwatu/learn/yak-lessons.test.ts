@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { boardProblems } from "@/hwatu/learn/realism";
 import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
+import { groupFaults } from "@/hwatu/learn/strategy-select-suite";
 import { toneProblems } from "@/study/tone";
 
 import { minhwatuLessons } from "../tutorial";
@@ -47,6 +48,7 @@ import {
   FULL,
   knowingWithout,
   LESSON_ID,
+  lessonOf,
   ME,
   MIN_GAP,
   type Move,
@@ -67,6 +69,7 @@ import {
 import { unseenIds, worldOf } from "./yak-rollout-suite";
 import {
   MIN_OPTIONS,
+  naiveAllRight,
   OPTION_COUNT,
   optionsOk,
   sceneProblems,
@@ -96,7 +99,7 @@ const stepOf = (p: (typeof PROBLEMS)[number]): QuizStep => {
   return q.step;
 };
 
-/** 약 카드를 먹은 사람 수로 약의 형편을 따로 센다(규칙 글 그대로: 둘 넘게 나눠 먹으면 죽은 약, 하나면 그 사람만, 없으면 누구나) */
+/** 약 카드를 먹은 사람 수로 약의 형편을 따로 센다(규칙 글 그대로: 두 사람 이상이 나눠 먹으면 죽은 약, 하나면 그 사람만, 없으면 누구나) */
 function holdersRule(captured: readonly (readonly string[])[], yak: YakId) {
   const holders = captured.flatMap((pile, seat) =>
     YAK_CARDS[yak].some((id) => pile.includes(id)) ? [seat] : [],
@@ -237,12 +240,39 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       expect(stepOf(p).explain.includes(REASON[c]), c).toBe(c === p.concept);
   });
 
-  it("단원의 두 개념을 모두 모르는 판정은 문제의 반 넘게 틀린다", () => {
-    const naive = knowingWithout(...YAK_CONCEPTS);
-    const wrong = PROBLEMS.filter(
-      (p) => pickWith(p.scene, p.options, naive) !== 0,
-    );
-    expect(wrong.length).toBeGreaterThan(PROBLEMS.length / 2);
+  it.each([
+    ["단원 전체", PROBLEMS] as const,
+    ...YAK_CONCEPTS.map(
+      (c) => [`${c} 묶음`, PROBLEMS.filter((p) => p.concept === c)] as const,
+    ),
+  ])(
+    "%s: 두 개념을 모두 모르는 판정(카드 점수와 내 약 진행만 본다)은 문제의 반 넘게 틀린다",
+    (_n, group) => {
+      const naive = knowingWithout(...YAK_CONCEPTS);
+      const wrong = group.filter(
+        (p) => pickWith(p.scene, p.options, naive) !== 0,
+      );
+      expect(wrong.length).toBeGreaterThan(group.length / 2);
+    },
+  );
+
+  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다", () => {
+    const problems = PROBLEM_STEPS.map((q) => ({
+      options: q.data.problem.options,
+      at: q.step.answer,
+      scene: q.data.problem.scene,
+      concept: q.data.problem.concept,
+    }));
+    expect(
+      groupFaults(problems, {
+        lessonOf,
+        lessonTarget: () => PROBLEMS.length,
+        perConcept: (c) => PROBLEMS.filter((p) => p.concept === c).length,
+        shortcutHits,
+        naiveAllRight,
+        conceptGroups: true,
+      }),
+    ).toEqual([]);
   });
 
   /**
@@ -250,25 +280,35 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
    * 보기에 나온 카드마다 피한다, 먹는 바닥 카드의 종류마다 고른다·피한다, 먹는 카드 점수가 가장 큰 보기를 고른다.
    * 고를 것이 여럿이거나 없으면 화면 차례로 맨 앞 보기를 고른다. 어느 지름길도 문제의 3분의 1 넘게 틀려야 한다
    */
-  it("어느 지름길 풀이도 문제의 3분의 1 넘게 틀린다(정답·오답 양쪽의 종류와 카드, 화면 보기 차례)", () => {
-    for (const q of PROBLEM_STEPS)
-      expect(q.data.order).toEqual(
-        screenOrder(q.data.problem.options.length, q.step.answer),
+  it.each([
+    ["단원 전체", PROBLEM_STEPS] as const,
+    ...YAK_CONCEPTS.map(
+      (c) =>
+        [
+          `${c} 묶음`,
+          PROBLEM_STEPS.filter((q) => q.data.problem.concept === c),
+        ] as const,
+    ),
+  ])(
+    "%s: 어느 지름길 풀이도 문제의 3분의 1 넘게 틀린다(정답·오답 양쪽의 종류와 카드, 화면 보기 차례)",
+    (_n, group) => {
+      for (const q of group)
+        expect(q.data.order).toEqual(
+          screenOrder(q.data.problem.options.length, q.step.answer),
+        );
+      const hits = shortcutHits(
+        group.map((q) => ({
+          options: q.data.problem.options,
+          at: q.step.answer,
+          scene: q.data.problem.scene,
+        })),
       );
-    const hits = shortcutHits(
-      PROBLEM_STEPS.map((q) => ({
-        options: q.data.problem.options,
-        at: q.step.answer,
-        scene: q.data.problem.scene,
-      })),
-    );
-    expect(hits.get("먹는 카드 점수가 가장 큰 보기")).toBeDefined();
-    expect(hits.get("고른다 ribbon")).toBeDefined();
-    const tooEasy = [...hits].filter(
-      ([, h]) => !shortcutOk(h, PROBLEM_STEPS.length),
-    );
-    expect(tooEasy).toEqual([]);
-  });
+      expect(hits.get("먹는 카드 점수가 가장 큰 보기")).toBeDefined();
+      expect(hits.get("고른다 ribbon")).toBeDefined();
+      const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, group.length));
+      expect(tooEasy).toEqual([]);
+    },
+  );
 
   it("지름길 풀이는 화면 차례로 고른다: 「먹는 카드 광을 고른다」는 광을 먹는 보기를, 없으면 맨 앞을 낸다", () => {
     const scene = { hand: [], floor: ["01g", "02p"], captured: [[], [], []] };
@@ -388,6 +428,19 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
       expect(explain.includes(`${YAK_NAMES[yak]} 카드라, 내서`)).toBe(
         yakIsPlayed(answer, yak),
       );
+      // 「지금 먹지 않으면 남이 먼저 가져갈 수도」: 다른 보기로 먹을 바닥 카드마다 그 달 카드가 남의 손패나 더미에 남았다
+      // (컴퓨터의 못 본 카드 셈으로 따로 센다). 그 달 나머지가 모두 보이면 다음 차례에도 나만 먹을 수 있다
+      expect(explain).toContain("지금 먹지 않으면 남이 먼저 가져갈 수도");
+      const unseen = unseenCards(viewOf(worldOf(p.scene, createRng(9)), ME));
+      for (const o of p.options.slice(1)) {
+        const floorTaken = capturesOf(p.scene, o).filter((id) => id !== o.card);
+        expect(
+          floorTaken.some((id) =>
+            unseen.some((u) => monthOf(u) === monthOf(id)),
+          ),
+          `${o.card}로 먹을 ${floorTaken.join(",")}`,
+        ).toBe(true);
+      }
     } else {
       const yak = deadTargetOf(p.scene, naive);
       // 그 약 카드를 두 사람 이상이 나눠 먹었고, 모르는 판정의 수가 그 약 카드를 가져온다

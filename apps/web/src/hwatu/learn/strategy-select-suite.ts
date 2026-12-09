@@ -196,6 +196,69 @@ export interface Selector<S, M extends CardMove, C extends string> {
   passes: (c: Comparison<M>, options: readonly M[], concept: C) => boolean;
   /** 고수 컴퓨터가 정답과 같은 수를 고르는가 */
   expertAgrees: (scene: S, answer: M) => boolean;
+  /** 단원 개념을 모두 모르는 판정이 그 문제의 정답(보기 0번)을 고르는가. 주면 묶음마다 이 판정이 반 넘게 틀리게 고른다 */
+  naiveAllRight?: (scene: S, options: readonly M[]) => boolean;
+  /** 단원 묶음에 더해 개념마다의 문제 묶음에도 지름길·모두 모르는 판정 검사를 한다 */
+  conceptGroups?: boolean;
+}
+
+/* ───────────────────────── 문제 묶음 검사 ───────────────────────── */
+
+/** 묶음 검사에 넣는 문제 하나(기록 보기, 정답 화면 자리, 장면, 개념) */
+export interface GroupProblem<M extends CardMove, S, C>
+  extends ShortcutProblem<M, S> {
+  concept: C;
+}
+
+/** 묶음 검사에 쓰는 셋(장면 고르기 도구와 단원 시험이 함께 쓴다) */
+export type GroupRules<S, M extends CardMove, C extends string> = Pick<
+  Selector<S, M, C>,
+  | "lessonOf"
+  | "lessonTarget"
+  | "perConcept"
+  | "shortcutHits"
+  | "naiveAllRight"
+  | "conceptGroups"
+>;
+
+/**
+ * 문제 묶음(단원, `conceptGroups`면 개념마다의 묶음도)에서 걸리는 곳. 없으면 빈 배열.
+ * - 어느 지름길 풀이도 묶음 문제 수의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3)
+ * - 단원 개념을 모두 모르는 판정은 묶음 문제의 반 넘게 틀린다(맞힌 수 < 문제 수 / 2)
+ * 분모는 묶음이 다 찼을 때의 문제 수다. 맞힌 수는 문제를 더할수록 줄지 않으니, 고르는 중에 걸리면 다 차서도 걸린다
+ */
+export function groupFaults<S, M extends CardMove, C extends string>(
+  problems: readonly GroupProblem<M, S, C>[],
+  rules: GroupRules<S, M, C>,
+): string[] {
+  const groups = new Map<
+    string,
+    { target: number; members: GroupProblem<M, S, C>[] }
+  >();
+  const add = (name: string, target: number, p: GroupProblem<M, S, C>) => {
+    const g = groups.get(name) ?? { target, members: [] };
+    g.members.push(p);
+    groups.set(name, g);
+  };
+  for (const p of problems) {
+    const lesson = rules.lessonOf(p.concept);
+    add(`단원 ${lesson}`, rules.lessonTarget(lesson), p);
+    if (rules.conceptGroups)
+      add(`개념 ${p.concept}`, rules.perConcept(p.concept), p);
+  }
+  const out: string[] = [];
+  for (const [name, { target, members }] of groups) {
+    for (const [s, h] of rules.shortcutHits(members))
+      if (!shortcutOk(h, target)) out.push(`${name}: ${s} ${h}/${target}`);
+    if (rules.naiveAllRight) {
+      const right = members.filter((p) =>
+        rules.naiveAllRight?.(p.scene as S, p.options),
+      ).length;
+      if (right >= target / 2)
+        out.push(`${name}: 개념을 모두 모르는 판정 ${right}/${target}`);
+    }
+  }
+  return out;
 }
 
 export interface SelectParams {
@@ -213,8 +276,8 @@ export function selectWith<S, M extends CardMove, C extends string>(
   const out: Picked<S, M, C>[] = [];
   const usedGames = new Set<number>();
   const tally = new Map<C, number>();
-  /** 단원마다 지금까지 고른 문제(보기와 정답 화면 자리) */
-  const lessons = new Map<string, ShortcutProblem<M, S>[]>();
+  /** 지금까지 고른 문제(보기와 정답 화면 자리, 개념) */
+  const chosen: GroupProblem<M, S, C>[] = [];
   for (const p of played) {
     if (usedGames.has(p.game)) continue;
     if (sel.sceneProblems(p.scene).length > 0) continue;
@@ -227,17 +290,19 @@ export function selectWith<S, M extends CardMove, C extends string>(
     // 문제는 이름 붙인 개념 하나로만 갈린다: 다른 개념(같은 단원이든 아니든)만 모르는 판정은 정답을 고른다
     const splitting = sel.splitting(p.scene, options);
     if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
-    // 지름길로 풀리지 않게: 이 문제를 더해도 단원의 어느 지름길도 다 골랐을 때 3분의 1 넘게 틀릴 수 있는 만큼만 맞힌다
+    // 지름길로 풀리지 않게: 이 문제를 더해도 묶음(단원, 개념마다)의 어느 지름길도 다 골랐을 때 3분의 1 넘게,
+    // 개념을 모두 모르는 판정은 반 넘게 틀릴 수 있는 만큼만 맞힌다
     const lesson = sel.lessonOf(split.concept);
-    const mine = lessons.get(lesson) ?? [];
+    const inLesson = chosen.filter(
+      (c) => sel.lessonOf(c.concept) === lesson,
+    ).length;
     const candidate = {
       options,
-      at: answerAt(mine.length, options.length),
+      at: answerAt(inLesson, options.length),
       scene: p.scene,
+      concept: split.concept,
     };
-    const target = sel.lessonTarget(lesson);
-    const hits = sel.shortcutHits([...mine, candidate]);
-    if ([...hits.values()].some((h) => !shortcutOk(h, target))) continue;
+    if (groupFaults([...chosen, candidate], sel).length > 0) continue;
     const comparison = sel.compare(p.scene, sel.moves(p.scene), p.game);
     const ok = sel.passes(comparison, options, split.concept);
     const agree = ok && sel.expertAgrees(p.scene, options[0] as M);
@@ -247,7 +312,7 @@ export function selectWith<S, M extends CardMove, C extends string>(
     if (!ok || !agree) continue;
     usedGames.add(p.game);
     tally.set(split.concept, (tally.get(split.concept) ?? 0) + 1);
-    lessons.set(lesson, [...mine, candidate]);
+    chosen.push(candidate);
     out.push({
       game: p.game,
       turn: p.turn,

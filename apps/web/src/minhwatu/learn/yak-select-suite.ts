@@ -38,8 +38,10 @@ import {
   knowingWithout,
   LESSON_CONCEPTS,
   lessonOf,
+  MIN_GAP,
   type Move,
   movesOf,
+  othersCanTake,
   PICK_MARGIN,
   PLAYERS,
   pickMargin,
@@ -178,6 +180,27 @@ export function optionsOf(
   return [split.answer, split.naive, ...rest].slice(0, OPTION_COUNT);
 }
 
+/**
+ * 막기 문제의 보기: 다른 보기로 먹을 바닥 카드는 지금 먹지 않으면 남이 가져갈 수 있어야 한다(풀이가 「막느라 그 카드를
+ * 먹지 못한다」고 읽히니, 다음 차례에도 나만 먹을 수 있는 카드면 쓰지 않는다). 아니면 빈 보기(쓰지 않음)
+ */
+export function blockOptionsOf(
+  scene: YakScene,
+  split: Split<Move, YakConcept>,
+): Move[] {
+  const options = optionsOf(scene, split);
+  if (
+    split.concept === "block" &&
+    !options.slice(1).every((o) => othersCanTake(scene, o))
+  )
+    return [];
+  return options;
+}
+
+/** 두 개념을 모두 모르는 판정(카드 점수와 내 약 진행만 본다)이 정답을 고르는가 */
+export const naiveAllRight = (scene: YakScene, options: readonly Move[]) =>
+  pickWith(scene, options, knowingWithout(...YAK_CONCEPTS)) === 0;
+
 /** 고른 장면 */
 export type Picked = SharedPicked<YakScene, Move, YakConcept>;
 
@@ -234,15 +257,25 @@ export function selectProblems(
         ),
       sceneProblems,
       splits: splitsOf,
-      options: optionsOf,
+      options: blockOptionsOf,
       optionsOk: (options, s) => optionsOk(s, options),
       splitting: splittingConcepts,
       shortcutHits,
       moves: movesOf,
       compare: (s, moves, game) =>
         compareMoves(s, moves, p.worlds, p.seedStart + game),
-      passes: (c, options) => passesWith(c, options, sameMove, clearGap),
+      // 풀이는 차이를 소수 첫째 자리로 보이니, 보인 값으로도 기준 점수를 넘어야 한다(「5.0점」이 「5점 넘게」와 어긋나지 않게)
+      passes: (c, options) =>
+        passesWith(
+          c,
+          options,
+          sameMove,
+          (g) => clearGap(g) && Math.round(g.diff * 10) / 10 > MIN_GAP,
+        ),
       expertAgrees,
+      // 단원과 개념마다의 묶음 모두: 두 개념을 다 모르는 판정은 반 넘게, 어느 지름길도 3분의 1 넘게 틀린다
+      naiveAllRight,
+      conceptGroups: true,
     },
     playedScenes(p.games, p.seedStart),
     log,
@@ -281,7 +314,7 @@ export function selectStatusQuizzes(
       const known = statusOf(p.scene.captured, id, true);
       const naive = statusOf(p.scene.captured, id, false);
       if (known.kind !== want || naive.kind === known.kind) continue;
-      // 한 사람만이면 그 사람이 약 카드를 둘 넘게 모은 장면(모으는 중인 약), 죽은 약이면 두 사람 넘게 그 약 카드를 먹은 장면
+      // 한 사람만이면 그 사람이 약 카드를 두 장 이상 모은 장면(모으는 중인 약), 죽은 약이면 두 사람 이상이 그 약 카드를 먹은 장면
       const holders = p.scene.captured.filter((c) => yakHave(c, id) > 0);
       if (want === "only" && holders.some((c) => yakHave(c, id) < 2)) continue;
       if (want === "none" && holders.length < 2) continue;

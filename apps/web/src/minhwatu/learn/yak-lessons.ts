@@ -22,7 +22,7 @@ import type {
   Quiz,
 } from "@/hwatu/learn/card-lessons";
 import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
-import { copula, obj, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import BENCH from "./yak-bench.json";
 import { quizFact, ruleFact, toldYak, type YakFact } from "./yak-facts";
@@ -376,6 +376,13 @@ function whereYak(scene: YakScene, move: Move, yak: YakId, name: string) {
   return `${obj(name)} 내면 바닥의 ${label} 카드를 가져와`;
 }
 
+/** 그 수로 먹을 바닥 카드 이름(「**3월 광**」) */
+const takenText = (scene: YakScene, move: Move, say: Say) =>
+  capturesOf(scene, move)
+    .filter((id) => id !== move.card)
+    .map((id) => say(quizFact.card(id)))
+    .join("·");
+
 /** 개념을 짚는 문장(판정이 그 수를 고른 까닭) */
 function reasonLine(p: YakProblem, tags: string[], say: Say): string {
   const { scene } = p;
@@ -388,7 +395,7 @@ function reasonLine(p: YakProblem, tags: string[], say: Say): string {
       const { yak, seat } = blockedBy(scene, answer);
       const name = YAK_NAMES[yak];
       const who = SEAT_NAMES[seat] as string;
-      return `${who} 먹은 패에는 ${name} 카드가 ${say(quizFact.have(scene.captured, seat, yak))} 있고, 다른 사람은 ${name} 카드를 먹지 않았어요. ${whereYak(scene, answer, yak, a)} ${subj(who)} ${obj(name)} 이루지 못하게 막아요. ${subj(who)} ${obj(name)} 이루면 나는 ${obj(say(ruleFact.yakValue(yak)))} 내요.`;
+      return `${who} 먹은 패에는 ${name} 카드가 ${say(quizFact.have(scene.captured, seat, yak))} 있고, 다른 사람은 ${name} 카드를 먹지 않았어요. ${whereYak(scene, answer, yak, a)} ${subj(who)} ${obj(name)} 이루지 못하게 막아요. ${subj(who)} ${obj(name)} 이루면 나는 ${obj(say(ruleFact.yakValue(yak)))} 내요. ${ro(n)} 먹을 수 있는${obj(takenText(scene, naive, say))} 지금 먹지 않으면 남이 먼저 가져갈 수도 있지만, 막는 쪽이 나아요.`;
     }
     case "dead": {
       const yak = deadTargetOf(scene, naive);

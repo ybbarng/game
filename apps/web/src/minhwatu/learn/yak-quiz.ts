@@ -10,6 +10,7 @@
  *   사람이 쓰는 어림 셈이다. 모든 개념을 알면 컴퓨터 비교의 정답과 같은 수를 고르고, 그 개념 하나를 모르면 다른 보기를
  *   고르는 장면만 문제로 쓴다. 카드 점수는 엔진 `cardPoints`로 센다.
  */
+import { cardOf, HWATU_DECK } from "@game/hwatu";
 import {
   cardPoints,
   floorMatches,
@@ -84,6 +85,27 @@ export function capturesOf(scene: YakScene, move: Move): string[] {
   const r = matchOnFloor(scene.floor, move.card, move.target);
   if (!r.ok) throw new Error(r.error);
   return r.took;
+}
+
+/** 내 자리에서 못 본 카드(남의 손패와 더미) */
+export function unseenOf(scene: YakScene): string[] {
+  const seen = new Set([
+    ...scene.hand,
+    ...scene.floor,
+    ...scene.captured.flat(),
+  ]);
+  return HWATU_DECK.map((c) => c.id).filter((id) => !seen.has(id));
+}
+
+/**
+ * 그 수로 먹을 바닥 카드를, 지금 먹지 않으면 남이 가져갈 수 있는가: 먹을 바닥 카드 가운데 같은 달 카드가 못 본 카드
+ * (남의 손패나 더미)에 남은 것이 있다. 그 달 나머지가 모두 보이면(내 손패에 있거나 이미 먹혔으면) 다음 차례에도 나만 먹을 수 있다
+ */
+export function othersCanTake(scene: YakScene, move: Move): boolean {
+  const unseen = unseenOf(scene);
+  return capturesOf(scene, move)
+    .filter((id) => id !== move.card)
+    .some((id) => unseen.some((u) => cardOf(u).month === cardOf(id).month));
 }
 
 /* ───────────────────────── 약이 살았나 ───────────────────────── */
@@ -161,7 +183,10 @@ export const FULL: Knows = new Set(YAK_CONCEPTS);
 export const knowingWithout = (...missing: YakConcept[]): Knows =>
   new Set(YAK_CONCEPTS.filter((c) => !missing.includes(c)));
 
-/** 내 약 진행의 값: 이루면 약 점수 × 받는 사람 수, 덜 이뤘으면 진행만큼 조금(컴퓨터 중수 어림과 같은 꼴) */
+/**
+ * 내 약 진행의 값: 이루면 약 점수 × 받는 사람 수, 덜 이뤘으면 그 값의 `OWN_SHARE` × (모은 몫)². 사람이 쓰는 어림이고,
+ * 컴퓨터 중수(`greedyScorer`)는 약 점수 × 인원을 쓰는 등 값이 달라 같은 셈이 아니다
+ */
 const OWN_SHARE = 0.35;
 function ownValue(have: number, yak: YakId): number {
   const worth = yakValue(yak) * (PLAYERS - 1);
