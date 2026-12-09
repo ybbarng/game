@@ -25,6 +25,8 @@ import {
 } from "@game/baseball-engine";
 import { createRng } from "@game/mighty-engine";
 
+import { answerSlotsWhere, placeAnswer } from "@/tutorial/answer-slots";
+
 import { canHit, largestGroup, spreadScore, sumSquares } from "./answer-groups";
 import {
   type QuestionConcept,
@@ -342,7 +344,57 @@ function chooseFor(
   return chosen;
 }
 
-/** 문제 고르기: 개념마다 정해 둔 수만큼(한 판에서 하나만), 판 번호 차례로 */
+/** 정답 화면 자리를 정하는 씨앗(개념 묶음마다) */
+export const slotSeed = (concept: QuestionConcept) => `baseball/${concept}`;
+
+/** 정답을 `at` 자리로 옮긴 문제(오답 둘은 고른 차례 그대로) */
+export function placedProblem(p: QuestionProblem, at: number): QuestionProblem {
+  return { ...p, ...placeAnswer({ options: p.options, answer: p.answer }, at) };
+}
+
+/**
+ * 한 개념 묶음(판 번호 차례)의 정답 화면 자리: 공용 셈(`answerSlotsWhere`, 씨앗 `slotSeed`)의 섞기 가운데
+ * 그 자리로 정답을 옮겨도 어느 지름길도 묶음 문제의 3분의 2 넘게 맞히지 않는 첫 것(없으면 null).
+ * 장면 고르기와 단원 시험이 같은 셈으로 기록의 자리를 정하고 확인한다
+ */
+export function questionSlots(
+  concept: QuestionConcept,
+  problems: readonly QuestionProblem[],
+): number[] | null {
+  const candidates = problems.map((p) => candidatesFor(RULES, p.clues));
+  const tally = new Float64Array(SHORTCUT_NAMES.length);
+  return answerSlotsWhere(
+    slotSeed(concept),
+    problems.map((p) => p.options.length),
+    (slots) => {
+      tally.fill(0);
+      problems.forEach((p, i) => {
+        const moved = placedProblem(p, slots[i] as number);
+        const c = shortcutChances(
+          {
+            options: moved.options,
+            clues: p.clues,
+            candidates: candidates[i] as string[],
+            digits: DIGITS,
+          },
+          moved.answer,
+        );
+        for (let k = 0; k < tally.length; k++)
+          tally[k] = (tally[k] as number) + (c[k] as number);
+      });
+      return tally.every((h) => shortcutOk(h, problems.length));
+    },
+    SLOT_TRIES,
+  );
+}
+
+/** 정답 자리를 찾아볼 섞기 수 */
+const SLOT_TRIES = 2000;
+
+/**
+ * 문제 고르기: 개념마다 정해 둔 수만큼(한 판에서 하나만), 판 번호 차례로. 정답 화면 자리는 고른 뒤 개념 묶음마다
+ * 공용 셈으로 정한다(`questionSlots`, 고르게·차례 규칙 없이). 그 자리로는 지름길 기준을 넘지 못하면 멈춘다
+ */
 export function selectProblems(
   log?: (line: string) => void,
 ): QuestionProblem[] {
@@ -355,6 +407,15 @@ export function selectProblems(
   for (const concept of ["even", "outside"] as const) {
     const count = QUESTION_SELECT.perConcept[concept];
     const chosen = chooseFor(pool[concept], count, used, log);
+    const ordered = chosen
+      .map((c) => c.problem)
+      .sort((a, b) => a.game - b.game);
+    const slots = questionSlots(concept, ordered);
+    log?.(`${concept} 정답 자리: ${slots ? slots.join("") : "찾지 못함"}`);
+    if (!slots)
+      throw new Error(
+        `${concept}: 공용 셈의 정답 자리로는 지름길 기준을 넘지 못한다`,
+      );
     const tally = new Float64Array(SHORTCUT_NAMES.length);
     for (const c of chosen) {
       used.add(c.problem.game);
@@ -368,7 +429,7 @@ export function selectProblems(
       throw new Error(
         `${concept}: 지름길 ${over.length}개가 기준을 넘는다. 예: ${over[0]}`,
       );
-    out.push(...chosen.map((c) => c.problem));
+    out.push(...ordered.map((p, i) => placedProblem(p, slots[i] as number)));
   }
   return out.sort((a, b) => a.game - b.game);
 }

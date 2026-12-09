@@ -101,6 +101,8 @@ function questionQuiz(problem: QuestionProblem): QuestionQuiz {
       options: [...problem.options],
       answer: problem.answer,
       explain: [...lines, close].join(" "),
+      // 보기 차례는 장면 고르기가 지름길과 함께 따져 공용 셈으로 정했다(화면에서 다시 섞지 않는다)
+      placed: problem.concept,
     },
   };
 }

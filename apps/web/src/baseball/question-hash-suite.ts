@@ -3,7 +3,8 @@
 // (고스톱 strategy-hash-suite.ts와 같은 방식).
 
 /**
- * 결과를 정하는 소스: 숫자야구 엔진(시험 빼고), 장면을 둔 컴퓨터, 난수, 질문 값 셈, 판정·지름길, 장면 고르기
+ * 결과를 정하는 소스: 숫자야구 엔진(시험 빼고), 장면을 둔 컴퓨터, 난수, 질문 값 셈, 판정·지름길, 장면 고르기,
+ * 정답 화면 자리 공용 셈
  */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
@@ -11,6 +12,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "!../../../../packages/baseball-engine/src/*.test.ts",
     "../../../../packages/baseball-ai/src/bots.ts",
     "../../../../packages/core/src/rng.ts",
+    "../tutorial/answer-slots.ts",
     "./answer-groups.ts",
     "./question-quality.ts",
     "./question-select-suite.ts",
