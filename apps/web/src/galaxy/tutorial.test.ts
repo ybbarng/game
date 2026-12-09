@@ -67,7 +67,7 @@ const missions = steps
 const quizzes = steps.filter((s): s is Quiz => s.kind === "quiz");
 
 describe("은하 한 바퀴 배우기 단원", () => {
-  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」가 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
+  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
     expect(GALAXY_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "dice",
@@ -84,6 +84,8 @@ describe("은하 한 바퀴 배우기 단원", () => {
       "what",
       "complete",
       "when",
+      "reserve",
+      "endgame",
     ]);
     const count = (id: string) =>
       GALAXY_LESSONS.find((l) => l.id === id)?.steps.filter(

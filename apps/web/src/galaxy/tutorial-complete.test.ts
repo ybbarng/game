@@ -158,7 +158,8 @@ const each = (list: readonly CompleteProblem[]) =>
 describe("판정과 셈", () => {
   it("열 문제가 「별자리 완성이 승부」 퀴즈로, 「무엇을 살까」와 「언제 올릴까」 사이에 있다", () => {
     const ids = GALAXY_LESSONS.map((l) => l.id);
-    expect(ids.slice(-3)).toEqual(["what", "complete", "when"]);
+    const at = ids.indexOf("complete");
+    expect(ids.slice(at - 1, at + 2)).toEqual(["what", "complete", "when"]);
     expect(COMPLETE_PROBLEMS).toHaveLength(10);
     expect(COMPLETE_LESSON.steps.filter((s) => s.kind === "quiz")).toEqual(
       COMPLETE_PROBLEMS.map((p) => p.quiz),
