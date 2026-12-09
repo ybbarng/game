@@ -22,7 +22,6 @@ import {
   type CaptureTheme,
   LIFE_SHAPE_NAMES,
 } from "../puzzles";
-import { raceLiberties } from "../race-eyes";
 import { eyesJudgment, eyesQuestions } from "../race-eyes-quiz";
 import {
   defenseFor,
@@ -34,7 +33,6 @@ import {
   PUZZLE_SIZE,
   puzzleState,
   type RaceWrong,
-  raceProblem,
   solutionOf,
   spotMoveOf,
   spotsOf,
@@ -193,10 +191,6 @@ const RACE_EYES_TEXT = {
 /** 유가무가·큰 눈 판단 고르기의 맞음·틀림 말 */
 const JUDGE_FEEDBACK = { right: "맞았어요.", wrong: "다시 세어 봐요." };
 
-/** 유가무가·큰 눈에서 흑이 제 눈을 메워 빅이 되는 수의 글 */
-const OWN_EYE_SEKI =
-  "제 눈을 메우면 두 무리 모두 눈이 없어져 서로 못 잡는 빅이 돼요. 눈은 메우지 않아요.";
-
 /**
  * 수상전 응용의 틀린 수 글: 판정이 돌려준 까닭(`judgeRaceApply`)마다 다르다.
  * 까닭과 읽기 결과가 맞는지는 race-apply-play-suite.ts가 모든 수순에서 본다
@@ -225,7 +219,6 @@ export function BadukPuzzleScreen({
   if (!found) return null;
   return (
     <BadukPuzzleRun
-      key={found.puzzle.id}
       set={found.set as BadukPuzzleSet}
       index={found.index}
       puzzle={found.puzzle}
@@ -258,8 +251,6 @@ function BadukPuzzleRun({
   const [placed, setPlaced] = useState(0);
   // 수상전 응용: 마지막 틀린 수의 까닭(화면 글을 고른다)
   const [raceWrong, setRaceWrong] = useState<RaceWrong>("lose");
-  // 유가무가·큰 눈: 마지막 틀린 수가 흑이 제 눈을 메운 수였나
-  const [ownEye, setOwnEye] = useState(false);
   // 유가무가·큰 눈: 판단 고르기를 맞혔나
   const [judgedOk, setJudgedOk] = useState(false);
   const eyes =
@@ -277,11 +268,6 @@ function BadukPuzzleRun({
         ? judgeEyesMove(puzzle, state, move, at)
         : judgeRaceApply(puzzle, state, move, at);
       if (judged.reason) setRaceWrong(judged.reason);
-      setOwnEye(
-        raceLiberties(state.board, raceProblem(puzzle))?.black.eye.includes(
-          move,
-        ) ?? false,
-      );
       return judged.verdict;
     },
     apply: (state, move) => {
@@ -436,6 +422,9 @@ function BadukPuzzleRun({
               why: q.why,
             }))}
             feedback={JUDGE_FEEDBACK}
+            // 흑 수·백 수를 맞혀야 누가 따내나가 열린다. 처음 틀린 고르기는 판에서 틀린 수와 같이 틀림으로 남긴다
+            inOrder
+            onWrong={run.noteMiss}
             onPass={() => {
               setJudgedOk(true);
               if (judgment?.winner === 2) solve(puzzle.id);
@@ -468,9 +457,7 @@ function BadukPuzzleRun({
               : race
                 ? "wrong" in race
                   ? race.wrong
-                  : eyes && raceWrong === "noCapture" && ownEye
-                    ? OWN_EYE_SEKI
-                    : RACE_APPLY_WRONG[raceWrong]
+                  : RACE_APPLY_WRONG[raceWrong]
                 : live
                   ? "그 수로는 살 수 없어요."
                   : "그 수로는 백이 살아요."

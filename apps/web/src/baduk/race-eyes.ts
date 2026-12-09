@@ -78,7 +78,7 @@ function regionOf(
 
 /**
  * 무리의 눈들: 둘레가 모두 그 무리 돌인 덩이. 덩이에는 빈 점과, 상대가 그 안에 들여놓은 돌(상대 수상전 무리와 이어지지 않은 돌)이 든다.
- * 눈 칸 수는 덩이 크기, 안에 든 상대 돌은 상대가 이미 메운 수다(`eyeLiberties`)
+ * 눈 칸 수는 덩이 크기, `filled`는 안에 든 상대 돌 수다(상대 돌이 든 눈은 `eyeLiberties`가 셀 수 없다고 본다)
  */
 function eyesOf(
   board: Board,
@@ -149,16 +149,15 @@ export function raceLiberties(
   };
 }
 
-/** 눈의 수: 큰 눈을 알면 표대로, 모르면 칸 수. 상대가 안에 들여놓은 돌은 이미 메운 수라 뺀다. 표에 없는 크기는 null */
+/** 눈의 수: 큰 눈을 알면 표대로, 모르면 칸 수. 표에 없는 크기와, 상대가 안에 돌을 들여놓은 눈은 다루지 않는다(null) */
 export function eyeLiberties(
   side: SideLiberties,
   rules: CountRules,
 ): number | null {
   const cells = side.eye.length;
   if (cells === 0) return 0;
-  if (BIG_EYE_LIBERTIES[cells] === undefined) return null;
-  const whole = rules.bigEye ? BIG_EYE_LIBERTIES[cells] : cells;
-  return (whole as number) - side.filled;
+  if (BIG_EYE_LIBERTIES[cells] === undefined || side.filled > 0) return null;
+  return (rules.bigEye ? BIG_EYE_LIBERTIES[cells] : cells) as number;
 }
 
 /** 두 무리의 수. 두 무리 모두 눈이 있거나 셀 수 없는 눈이면 null */
@@ -178,24 +177,6 @@ export function raceCounts(
     black: libs.black.outside.length + bShared + bEye,
     white: libs.white.outside.length + wShared + wEye,
   };
-}
-
-/** 세어서 정한 수상전 결과: `toPlay` 차례에 먼저 상대 무리를 따낼 편. 셀 수 없는 판이면 null */
-export function countWinner(
-  board: Board,
-  problem: RaceProblem,
-  toPlay: Stone,
-  rules: CountRules,
-): Stone | null {
-  if (board[problem.white] !== 2) return 1;
-  if (board[problem.black] !== 1) return 2;
-  const libs = raceLiberties(board, problem);
-  if (!libs) return null;
-  const counts = raceCounts(libs, rules);
-  if (!counts) return null;
-  const mine = toPlay === 1 ? counts.black : counts.white;
-  const theirs = toPlay === 1 ? counts.white : counts.black;
-  return mine >= theirs ? toPlay : toPlay === 1 ? 2 : 1;
 }
 
 /** 한 판의 공배 나눔과 두 무리의 수 */

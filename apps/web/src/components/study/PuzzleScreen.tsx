@@ -123,6 +123,13 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     setShown(null);
   };
 
+  /** 틀림 기록: 한 번 풀 때 처음 틀린 것만 남긴다(판에 두기 전 고르기 단계의 틀림도 이것으로) */
+  const noteMiss = () => {
+    if (missed) return;
+    rules.miss();
+    setMissed(true);
+  };
+
   const play = (move: M) => {
     const verdict = rules.judge(state, move, step);
     const done = rules.apply(state, move);
@@ -143,10 +150,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     } else {
       setStatus("wrong");
       playUiCue("invalid");
-      if (!missed) {
-        rules.miss();
-        setMissed(true);
-      }
+      noteMiss();
     }
   };
 
@@ -166,6 +170,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     play,
     restart,
     reveal,
+    noteMiss,
   };
 }
 

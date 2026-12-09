@@ -8,6 +8,7 @@
  * - 엔진: 판단이 엔진 수상전 읽기와 같고, 패·벽·끝까지 두기·넓혀 읽기에 걸림이 없다는 것은 bench race-eyes.strength.ts가 기록
  *   (race-eyes-checked.json·race-eyes-play.json)으로 남긴다. 이 시험은 기록이 지금 판·지금 소스와 맞는지 보고, 가벼운 판은 직접 다시 확인한다
  */
+import { pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { FULL_RULES, judgeByCount, rawLiberties } from "./race-eyes";
@@ -24,6 +25,7 @@ import {
 import {
   judgeEyesMove,
   judgeRaceApply,
+  PUZZLE_SIZE,
   puzzleState,
   raceProblem,
 } from "./study";
@@ -215,6 +217,19 @@ describe("유가무가·큰 눈: 엔진 확인 기록(race-eyes.strength.ts)", (
       const winner = judge(p).winner;
       expect(recorded(p)?.winner).toBe(winner);
       expect(Object.keys(PLAY.puzzles).includes(p.id)).toBe(winner === 1);
+    },
+  );
+
+  it.each(rows.filter(([, , p]) => judge(p).winner === 1))(
+    "%s(%s): 흑이 따내는 판의 정답 첫 수(힌트·정답 보기가 두는 수)는 길 표에서 이기는 수다",
+    (_id, _c, p) => {
+      const first = judgeEyesMove(
+        p,
+        puzzleState(p),
+        pointAt(p.solution, PUZZLE_SIZE),
+        0,
+      );
+      expect(first.verdict).not.toBe("wrong");
     },
   );
 

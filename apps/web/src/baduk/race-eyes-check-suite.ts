@@ -18,7 +18,7 @@ import {
 import { koFree } from "./ko-free";
 import type { BadukPuzzle } from "./puzzles";
 import { raceStaysApart } from "./race-apart";
-import { judgeByCount, raceLiberties } from "./race-eyes";
+import { judgeByCount } from "./race-eyes";
 import { raceKoWinner } from "./race-ko";
 import {
   judgeRaceApply,
@@ -32,7 +32,7 @@ import {
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
 const name = (p: number) => pointName(p, PUZZLE_SIZE);
 
-/** 기록과 지금 판이 같은지 보는 열쇠: 문제 id, 돌, 정한 자리, 노리는 두 무리, 개념 */
+/** 기록과 지금 판이 같은지 보는 열쇠: 문제 id, 돌, 정한 자리, 노리는 두 무리, 개념, 정답 첫 수 */
 export const raceEyesKey = (p: Race) =>
   [
     p.id,
@@ -42,6 +42,7 @@ export const raceEyesKey = (p: Race) =>
     p.target,
     p.mine,
     p.eyes?.concept ?? "",
+    p.solution,
   ].join("|");
 
 export interface EyesCheck {
@@ -83,7 +84,7 @@ export function widenArea(board: Board, area: readonly number[]): number[] {
 /**
  * 끝까지 두기 길을 만든다(흑이 따내는 판만). 흑 차례 판마다 정한 자리의 모든 빈 점을 판정하고(`judgeRaceApply`),
  * 맞는 수는 백 응수(엔진 `raceDefense`)까지 두어 다음 흑 차례 판으로 이어 간다.
- * 걸림: 맞는 수가 없는 판, 「어느 쪽도 못 따냄」이 흑이 제 눈을 메우는 수가 아닌 곳에서 나온 판, 백이 흑 무리를 따낸 판
+ * 걸림: 맞는 수가 없는 판, 정한 자리 안의 수에서 「어느 쪽도 못 따냄」이 나온 판, 백이 흑 무리를 따낸 판
  */
 export function buildPlay(p: Race): {
   play: EyesPlay;
@@ -102,14 +103,14 @@ export function buildPlay(p: Race): {
     // lose(백이 먼저 따냄)가 아닌 판정만 적는다. 적히지 않은 자리는 lose다(study.ts `judgeEyesMove`)
     const verdicts: Record<string, string> = {};
     play.judge[key] = verdicts;
-    const ownEye = raceLiberties(state.board, prob)?.black.eye ?? [];
     const right: number[] = [];
     for (const m of prob.area) {
       if (state.board[m] !== 0) continue;
       const judged = judgeRaceApply(p, state, m, stepNo);
       const v = judged.reason ?? judged.verdict;
       if (v !== "lose") verdicts[name(m)] = v;
-      if (judged.reason === "noCapture" && !ownEye.includes(m))
+      // 정한 자리 안의 수는 이기거나 지거나 둘 중 하나다(제 눈을 메우는 수도 진다). 못 따냄은 자리 밖의 수(쉬기)에서만 나온다
+      if (judged.reason === "noCapture")
         problems.push(`${line} ${name(m)}: 어느 쪽도 따내지 못한다`);
       if (judged.verdict !== "wrong") right.push(m);
     }
@@ -187,6 +188,10 @@ export function checkRaceEyes(p: Race): {
     play = built.play;
     positions = built.positions;
     problems.push(...built.problems);
+    // 힌트·정답 보기가 두는 첫 수는 엔진이 맞다고 읽은 수여야 한다
+    const first = built.play.judge[playKey(board)]?.[p.solution];
+    if (first !== "next" && first !== "solved")
+      problems.push(`정답 첫 수 ${p.solution}: 흑이 이기는 수가 아니다`);
   }
   const wide: RaceProblem = { ...prob, area: widenArea(board, prob.area) };
   const wideWinner = raceWinner(board, wide, 1, depth);
