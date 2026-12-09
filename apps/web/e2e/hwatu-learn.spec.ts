@@ -33,6 +33,30 @@ async function breaksAtSpaces(locator: Locator, what: string) {
   ).toEqual(pieces(words));
 }
 
+/**
+ * 단원 위쪽 막대가 「지금 몇 번째 쪽인지」만큼(전체 N쪽 가운데 pageNo/N) 찼는지 잰다. 폭 전환 연출이 있어
+ * 기대 폭이 될 때까지 기다린다. tutorial.spec.ts에도 같은 도우미가 있다(e2e/ 공용 파일로 두면 화면 시험 전부가 돈다)
+ */
+async function expectLessonPage(page: Page, pageNo: number) {
+  const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+  await expect(bar).toHaveAttribute("aria-valuenow", String(pageNo));
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  const fill = bar.locator("[data-lesson-progress-fill]");
+  await expect
+    .poll(
+      async () => {
+        const [f, t] = await Promise.all([
+          fill.boundingBox(),
+          bar.boundingBox(),
+        ]);
+        return f && t ? f.width / t.width : -1;
+      },
+      { message: `${total}쪽 가운데 ${pageNo}번째 쪽 막대 폭` },
+    )
+    .toBeCloseTo(pageNo / total, 2);
+  return total;
+}
+
 /** 열두 달 단원 퀴즈 정답(차례대로) */
 const MONTH_ANSWERS = [
   "가 1월 · 나 3월",
@@ -110,6 +134,23 @@ test(
     });
   },
 );
+
+test("화투 열두 달: 위쪽 막대는 지금 몇 번째 쪽인지만큼 찬다(첫 쪽도 비어 있지 않다)", async ({
+  page,
+}, info) => {
+  await page.goto("/gostop");
+  await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+  await lessonButton(page, "화투 열두 달").click();
+  expect(await expectLessonPage(page, 1)).toBe(11);
+  await next(page);
+  await expect(
+    page.getByRole("heading", { name: "1월부터 6월까지" }),
+  ).toBeVisible();
+  await expectLessonPage(page, 2);
+  await page.screenshot({ path: info.outputPath("months-progress-2.png") });
+  await next(page);
+  await expectLessonPage(page, 3);
+});
 
 test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱말 경계에서 줄이 바뀐다", async ({
   page,

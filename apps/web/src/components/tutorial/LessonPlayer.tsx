@@ -12,6 +12,7 @@ import { ActionButton } from "../panels/common";
 import { SAFE_P4 } from "../safe-area";
 import { TermAside } from "../TermHint";
 import type { TutorialKit } from "./kit";
+import { lessonProgress } from "./lesson-progress";
 import { RichText } from "./RichText";
 
 /** 한 단원: 설명 → 퀴즈 → 미션을 차례로 진행한다 */
@@ -121,11 +122,19 @@ export function LessonPlayer<View, Event, Scenario, Action>({
           >
             ✕
           </button>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+          <div
+            role="progressbar"
+            aria-label="단원 쪽"
+            aria-valuemin={1}
+            aria-valuemax={lesson.steps.length}
+            aria-valuenow={finished ? lesson.steps.length : index + 1}
+            className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"
+          >
             <div
+              data-lesson-progress-fill
               className="h-full rounded-full bg-amber-400 transition-[width] duration-500"
               style={{
-                width: `${((finished ? lesson.steps.length : index) / lesson.steps.length) * 100}%`,
+                width: `${lessonProgress(index, lesson.steps.length, finished) * 100}%`,
               }}
             />
           </div>
