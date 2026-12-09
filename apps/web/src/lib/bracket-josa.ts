@@ -78,6 +78,42 @@ export function unitJosaRanges(
   return out;
 }
 
+/** 여는 괄호·낫표 */
+const OPENERS = new Set(Object.values(OPEN_OF));
+
+/**
+ * 낱말 바로 뒤에 붙은 여는 괄호·낫표를 앞 낱말과 묶을 자리 [시작, 끝)들(2026-12-09 「활로 / (숨 쉴 곳)라고」).
+ * `break-keep`도 한글·칩 뒤의 여는 괄호 앞은 줄바꿈 자리로 본다(Chrome으로 잼, 「카드 / (손패)가」·「[R] / (오른쪽 면)을」·
+ * 「이것을 / 「원카드」」. 영문·숫자 뒤 「OLL(」·「3(」는 끊지 않는다). 풀이가 무엇을 푸는지 끊겨 읽히지 않게 앞 낱말
+ * 첫머리부터 괄호 안 첫 조각(빈칸 앞)까지 묶는다(「활로(숨」). 괄호 앞에 빈칸이 있으면 묶지 않고, 보이는 글자가
+ * `GLUE_MAX_CHARS`를 넘으면 묶지 않는다. 묶음은 한 낱말 안이라 같은 낱말의 다른 묶음과 합쳐도 길어지지 않는다
+ */
+export function openBracketRanges(
+  text: string,
+  skip: (i: number) => boolean = () => false,
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of text.matchAll(/\S+/g)) {
+    const start = m.index;
+    const wordEnd = start + m[0].length;
+    let shown = 0;
+    let seenBefore = false;
+    for (let i = start; i < wordEnd; i++) {
+      if (skip(i)) continue;
+      if (OPENERS.has(text[i] ?? "") && seenBefore) {
+        // 이 낱말 안에서 여는 괄호 앞 글자는 이미 보였다: 낱말 첫머리부터 낱말 끝(빈칸 앞)까지
+        let visible = shown;
+        for (let j = i; j < wordEnd; j++) if (!skip(j)) visible++;
+        if (visible <= GLUE_MAX_CHARS) out.push([start, wordEnd]);
+        break;
+      }
+      seenBefore = true;
+      shown++;
+    }
+  }
+  return out;
+}
+
 /**
  * 가운뎃점 「·」를 앞 조각과 묶을 자리 [시작, 끝)들(2026-12-09 「제철 하늘 / ·달의 길」).
  * `break-keep`도 한글·닫는 괄호·칩 같은 한 덩이 요소와 「·」 사이는 앞뒤 모두 끊을 수 있는 자리로 본다(Chrome으로 잼,
@@ -112,8 +148,9 @@ export function middotRanges(
 
 /**
  * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
- * 가운뎃점과 앞 조각(`middotRanges`). 같은 낱말에 둘 다 있으면(「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로
- * 합친다. 가운뎃점 묶음은 낱말 안에 있어 다른 묶음과 겹치면 그 안에 들어가므로 합쳐도 묶음이 길어지지 않는다
+ * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`). 같은 낱말에 둘 다 있으면
+ * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 묶음은 모두 한 낱말(빈칸 사이) 안이라 합쳐도 그 낱말보다
+ * 길어지지 않는다
  */
 export function glueRanges(
   text: string,
@@ -123,6 +160,7 @@ export function glueRanges(
     ...bracketJosaRanges(text, skip),
     ...unitJosaRanges(text, skip),
     ...middotRanges(text, skip),
+    ...openBracketRanges(text, skip),
   ]);
 }
 

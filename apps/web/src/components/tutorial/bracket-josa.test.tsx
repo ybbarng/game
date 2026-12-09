@@ -10,6 +10,7 @@ import {
   hasBracketJosa,
   hasGlue,
   middotRanges,
+  openBracketRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
 
@@ -106,7 +107,53 @@ describe("glueRanges: 괄호·낫표 묶음과 숫자·단위 묶음을 함께 �
   it("같은 낱말에 둘 다 있으면 넓은 쪽 하나로 합친다(「)를」과 「1칸)를」 → 「1칸)를」)", () => {
     expect(allGlued("모는 2.6%라 빽도(뒤로 1칸)를 더 자주 봐요")).toEqual([
       "2.6%라",
+      "빽도(뒤로",
       "1칸)를",
+    ]);
+  });
+});
+
+// `break-keep`도 한글·칩 뒤 여는 괄호 앞은 끊는다(「활로 / (숨 쉴 곳)라고」, Chrome으로 잼, 2026-12-09)
+const openGlued = (text: string) =>
+  openBracketRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("openBracketRanges: 낱말 바로 뒤 여는 괄호는 앞 낱말과 괄호 안 첫 조각까지 묶는다", () => {
+  it("괄호 안에 빈칸이 있으면 앞 낱말부터 첫 조각까지(「활로(숨」)", () => {
+    expect(openGlued("빈 점을 활로(숨 쉴 곳)라고 해요")).toEqual(["활로(숨"]);
+  });
+
+  it("괄호 안에 빈칸이 없으면 낱말 통째로(「카드(손패)가」), 여는 낫표도 같다", () => {
+    expect(openGlued("손에 든 카드(손패)가 늘어나요")).toEqual([
+      "카드(손패)가",
+    ]);
+    expect(openGlued("이것을「원카드」라 해요")).toEqual([
+      "이것을「원카드」라",
+    ]);
+  });
+
+  it("괄호 앞에 빈칸이 있거나 낱말 첫머리가 괄호면 묶지 않는다", () => {
+    expect(openGlued("빈 점을 활로 (숨 쉴 곳)라고 해요")).toEqual([]);
+    expect(openGlued("「원카드」를 외쳐요")).toEqual([]);
+  });
+
+  it(`보이는 글자가 ${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다`, () => {
+    const fits = `${"가".repeat(GLUE_MAX_CHARS - 2)}(나`;
+    expect(openGlued(`${fits} 다`)).toEqual([fits]);
+    expect(openGlued(`가${fits} 다`)).toEqual([]);
+  });
+
+  it("굵은 글씨 표시는 글자 수에 넣지 않는다", () => {
+    const text = `**${"가".repeat(GLUE_MAX_CHARS - 2)}**(나 다`;
+    const marks = (i: number) =>
+      text[i] === "*" && (text[i + 1] === "*" || text[i - 1] === "*");
+    expect(openBracketRanges(text, marks)).toEqual([[0, text.indexOf(" ")]]);
+  });
+
+  it("glueRanges에서 「·」·괄호 뒤 조사 묶음과 겹쳐도 한 낱말을 넘지 않는다", () => {
+    expect(allGlued("위·아래(가)를 봐요")).toEqual(["위·아래(가)를"]);
+    expect(allGlued("점을 활로(숨 쉴 곳)라고 해요")).toEqual([
+      "활로(숨",
+      ")라고",
     ]);
   });
 });

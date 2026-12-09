@@ -80,11 +80,18 @@ describe("강 본문(MoveText): 공식 칩이 섞여도 괄호·낫표 뒤 조�
     expect(html).toContain('data-move-chip="R"');
   });
 
-  it("괄호 안에 빈칸이 있는 공식이면 닫는 괄호부터 묶고, 앞의 칩은 묶음 밖이다", () => {
+  it("괄호 안에 빈칸이 있는 공식이면 앞 낱말과 첫 칩(「공식(R」), 닫는 괄호와 조사(「)을」)를 따로 묶는다", () => {
     const text = "공식(R U R' U')을 네 번 쳐요.";
     const html = render(text);
     expect(plain(html)).toBe(text);
-    expect(kept(html)).toEqual([")을"]);
+    expect(kept(html)).toEqual(["공식(R", ")을"]);
+  });
+
+  // 칩 뒤 여는 괄호 앞도 끊긴다(「[R] / (오른쪽 면)을」, Chrome으로 잼, 2026-12-09)
+  it("칩 바로 뒤 여는 괄호는 칩과 괄호 안 첫 조각까지 한 묶음이다(「R(오른쪽」)", () => {
+    const html = render("R(오른쪽 면)을 돌려요.");
+    expect(kept(html)).toEqual(["R(오른쪽", ")을"]);
+    expect(html).toContain('data-move-chip="R"');
   });
 
   it("낫표 뒤 조사도 묶는다", () => {
