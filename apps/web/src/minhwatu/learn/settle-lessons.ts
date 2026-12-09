@@ -98,22 +98,20 @@ export function settlePicture(scene: SettleScene): HwatuPicture {
 /* ───────────────────────── 규칙 글 ───────────────────────── */
 
 /** 카드 점수와 본(세 단원 모두 첫 쪽에 둔다) */
-function cardsAndBase(say: Say, yakLine: string): string[] {
+function cardsAndBase(say: Say, yak: boolean): string[] {
+  const zero = say(ruleFact.zero());
   return [
-    "판이 끝나면 바닥이 비고, 화투 카드는 모두 누군가가 가져간 카드가 돼요. 가져간 카드를 **먹은 패**라고 해요.",
+    "판이 끝나면 화투 카드는 모두 누군가가 가져간 카드가 돼요. 가져간 카드를 **먹은 패**라고 해요.",
     `카드는 그림에 따라 **광**·**열끗**·**띠**·**피** 네 종류예요. 카드 점수는 ${say(ruleFact.kind("gwang"))}, ${say(ruleFact.kind("animal"))}, ${say(ruleFact.kind("ribbon"))}, ${copula(say(ruleFact.kind("pi")))}.`,
-    `「쌍」 도장이 찍힌 **쌍피**도 피라서 ${copula(say(ruleFact.ssang()))}. 국화 달 술잔이 그려진 열끗(**국진**)도 열끗이라 ${copula(say(ruleFact.gukjin()))}.`,
+    `「쌍」 도장이 찍힌 **쌍피**도 피라서 ${copula(say(ruleFact.ssang()))}. 국화 카드 가운데 술잔이 그려진 열끗(**국진**)도 열끗이라 ${copula(say(ruleFact.gukjin()))}.`,
     `화투 ${copula(say(ruleFact.deck()))}. 이것을 사람 수로 똑같이 나눈 몫을 **본**이라고 해요. 본은 ${say(ruleFact.base(2))}, ${say(ruleFact.base(3))}, ${copula(say(ruleFact.base(4)))}.`,
-    yakLine,
-    `그래서 한 판에서 모두의 판 점수를 더하면 늘 ${copula(say(ruleFact.zero()))}.`,
-    "그림은 사람마다 먹은 패를 광·열끗·띠·피 줄로 나눠 보여 줘요. 그림 위에는 몇 사람이 했는지 적혀 있어요.",
+    "정해진 카드 묶음을 한 사람이 모두 먹으면 따로 점수를 주고받는데, 이것을 **약**이라고 해요.",
+    yak
+      ? `**판 점수**는 카드 점수에 약으로 받은 점수를 더하고, 약으로 낸 점수와 본을 빼서 셈해요. 본을 모두 더하면 카드 점수 합과 같고, 약 점수는 받은 만큼 누군가 내요. 그래서 한 판에서 모두의 판 점수를 더하면 늘 ${copula(zero)}.`
+      : `이 단원 문제에는 약을 이룬 사람이 없어요. 이때 **판 점수**는 카드 점수에서 본을 뺀 점수예요. 본을 모두 더하면 카드 점수 합과 같아서, 한 판에서 모두의 판 점수를 더하면 늘 ${copula(zero)}.`,
+    "그림은 사람마다 먹은 패를 광·열끗·띠·피 줄로 나눠 보여 줘요. 같은 달 카드라도 종류가 다르면 다른 줄에 있어요. 카드 왼쪽 위 숫자가 그 카드의 달이에요.",
   ];
 }
-
-const NO_YAK_LINE =
-  "정해진 카드 묶음을 한 사람이 모두 먹으면 따로 점수를 주고받는데, 이것을 **약**이라고 해요. 이 단원 문제에는 약을 이룬 사람이 없어요. 그래서 **판 점수**는 카드 점수에서 본을 뺀 점수예요.";
-const YAK_LINE =
-  "정해진 카드 묶음을 한 사람이 모두 먹으면 따로 점수를 주고받는데, 이것을 **약**이라고 해요. **판 점수**는 카드 점수에 약으로 받은 점수를 더하고, 약으로 낸 점수와 본을 빼서 셈해요.";
 
 /** 약 주고받기(약 단원 둘째 쪽) */
 function yakRules(say: Say): string[] {
@@ -121,7 +119,7 @@ function yakRules(say: Say): string[] {
   return [
     "약을 이루면 나머지 사람 **한 사람마다** 약 점수만큼 받아요. 그래서 남이 약을 이루면 나는 그 약 점수 하나만큼 내요.",
     "약을 이룬 카드도 카드 점수는 그대로 세요. 한 사람이 약을 여럿 이루면 모두 받아요.",
-    `옵션에서 약을 바꿀 수 있어요. 처음 값은 **${BASIC_RULES}**이고, 이 단원 문제는 모두 기본 규칙으로 세요.`,
+    `민화투 옵션 화면에서 약 규칙을 바꿀 수 있어요. 따로 바꾸지 않은 규칙을 **${BASIC_RULES}**이라고 하고, 이 단원 문제는 모두 기본 규칙으로 세요. 기본 규칙에서 약은 아래 것뿐이에요. 다른 달 카드를 모두 먹어도 약이 아니에요.`,
     `기본 규칙에서 ${name("choyak")}·${name("pungyak")}·${topic(name("biyak"))} ${copula(say(ruleFact.yakValue("choyak", "pungyak", "biyak")))}.`,
     `${name("hongdan")}·${topic(name("cheongdan"))} ${copula(say(ruleFact.yakValue("hongdan", "cheongdan")))}.`,
     `기본 규칙에서 ${topic(name("chodan"))} 약이고 ${copula(say(ruleFact.yakValue("chodan")))}. ${topic(name("saodong"))} 기본 규칙에서 약이 아니에요.`,
@@ -160,13 +158,13 @@ function hintOf(q: SettleQuiz, say: Say): string[] {
       return ["약 점수는 나머지 사람 한 사람마다 받아요."];
     case "yak-players":
       return [
-        `${PLAYERS_LABEL[scene.players]} 하면 나를 뺀 모두가 나머지 사람이에요. 약 점수는 그 한 사람마다 받아요.`,
+        `${PLAYERS_LABEL[scene.players]} 하면 약을 이룬 사람을 뺀 모두가 나머지 사람이에요. 약 점수는 그 한 사람마다 받아요.`,
       ];
     case "yak-pay":
       return ["남이 약을 이루면 나는 그 약 점수만큼 내요."];
     case "yak-pay-each":
       return [
-        "남의 약 하나에 내가 내는 것은 그 약 점수 하나예요. 나머지 사람이 저마다 같은 만큼 내요.",
+        "남의 약 하나에 내가 내는 것은 그 약 점수 하나예요. 약을 이룬 사람을 뺀 모두가 저마다 같은 만큼 내요.",
       ];
     case "yak-cards":
       return ["약을 이룬 카드도 카드 점수는 그대로 세요."];
@@ -204,7 +202,8 @@ function calcOf(ask: SettleAsk, say: Say): string[] {
   });
   if (paid.length > 0) {
     const last = paid.pop() as string;
-    out.push(`${[...paid, obj(last)].join(", ")} 내요.`);
+    const payer = seat === ME ? "나는" : topic(seatName(scene, seat));
+    out.push(`${payer} ${[...paid, obj(last)].join(", ")} 내요.`);
   }
   out.push(`${obj(say(quizFact.baseOf(scene)))} 빼요.`);
   out.push(`판 점수는 ${copula(say(quizFact.total(scene, seat)))}.`);
@@ -252,7 +251,7 @@ function baseLesson(): SettleLesson {
       collect<Explain>((say) => ({
         kind: "explain",
         title: "판 점수와 본",
-        body: cardsAndBase(say, NO_YAK_LINE),
+        body: cardsAndBase(say, false),
       })),
       quiz(
         "base",
@@ -306,7 +305,7 @@ function yakFirstPage(): Explain {
   return collect<Explain>((say) => ({
     kind: "explain",
     title: "판 점수와 본",
-    body: cardsAndBase(say, YAK_LINE),
+    body: cardsAndBase(say, true),
   }));
 }
 function yakRulesPage(title: string): Explain {

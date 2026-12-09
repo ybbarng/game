@@ -415,7 +415,8 @@ export function toldSettle(fact: SettleFact): string {
     case "get":
       return `${YAK_NAMES[fact.yak]} **${fact.value}**씩 **${fact.from}**에게서 받아 **${fact.shown}**`;
     case "pay":
-      return `${seatOwner(fact.scene, fact.owner) === "내" ? "내" : `${seatName(fact.scene, fact.owner)}의`} ${YAK_NAMES[fact.yak]} **${fact.shown}**`;
+      // 「내가 이룬 초약 **20점**」, 「지우가 이룬 풍약 **20점**」
+      return `${seatSubj(fact.scene, fact.owner)} 이룬 ${YAK_NAMES[fact.yak]} **${fact.shown}**`;
     case "baseOf":
       return `본 **${fact.shown}**`;
     case "total": {

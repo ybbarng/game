@@ -26,7 +26,7 @@ const TERMS: OrderedTerm[] = [
   {
     term: "기본 규칙",
     use: /기본 규칙/,
-    define: /처음 값은 \*\*기본 규칙\*\*/,
+    define: /\*\*기본 규칙\*\*이라고/,
   },
   yak("초약"),
   yak("풍약"),
