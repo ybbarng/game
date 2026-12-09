@@ -315,7 +315,7 @@ export function moneyOptions(
     }
   } else {
     if (!moneyRanks(answer, wrong, choices).includes(rank))
-      throw new Error(`${money(answer)}을 ${rank}번째에 둘 수 없다`);
+      throw new Error(`${obj(money(answer))} ${rank}번째에 둘 수 없다`);
     const below = () => picked.filter((v) => v < answer).length;
     for (let k = 1; below() < rank; k++) add(answer - 10 * k);
     for (let k = 1; picked.length < choices - 1; k++) add(answer + 10 * k);

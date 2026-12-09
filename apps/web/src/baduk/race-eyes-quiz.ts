@@ -1,4 +1,4 @@
-import { copula, subj } from "@/lib/josa";
+import { copula, obj, subj } from "@/lib/josa";
 import { answerSlots, placeAnswer } from "@/tutorial/answer-slots";
 
 import type { BadukPuzzle } from "./puzzles";
@@ -75,7 +75,7 @@ export function countOptions(
   rank: number,
 ): CountOptions {
   if (!countRanks(right, extra).includes(rank))
-    throw new Error(`정답 ${right}을 ${rank}번째에 둘 수 없다`);
+    throw new Error(`정답 ${obj(String(right))} ${rank}번째에 둘 수 없다`);
   const values = new Set([right, ...extra.filter((v) => v >= 0)]);
   const below = () => [...values].filter((v) => v < right).length;
   for (let v = right - 1; below() < rank && v >= 0; v--) values.add(v);
