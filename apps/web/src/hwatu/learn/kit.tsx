@@ -33,7 +33,8 @@ export function pictureCardWidth(picture: HwatuPicture): number {
   const labeled = picture.rows.some((x) => x.label);
   if (most <= 2) return 64;
   if (labeled) return most <= 4 ? 48 : most <= 6 ? 40 : 30;
-  return most <= 5 ? 52 : most <= 6 ? 44 : 30;
+  // 375px 휴대폰에서 한 줄에 들게(다섯 장 48px, 여섯 장 40px)
+  return most <= 4 ? 56 : most <= 5 ? 48 : most <= 6 ? 40 : 30;
 }
 
 /** 카드 그림: 줄마다 이름과 카드. 퀴즈 그림(`secret`)은 화면 읽기 이름에 카드 이름(답)을 넣지 않는다 */

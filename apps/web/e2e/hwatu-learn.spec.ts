@@ -172,8 +172,8 @@ test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱�
   await page.goto("/nyrongppong");
   await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
   await lessonButton(page, "손패에서 짝 찾기").click();
-  await next(page);
-  await next(page);
+  // 카드 값·손패 안의 짝·남이 버린 카드 세 쪽
+  for (let i = 0; i < 3; i++) await next(page);
   for (const answer of ["나", "짝 없음", "4월"]) {
     await page.getByRole("button", { name: answer, exact: true }).click();
     await next(page);
@@ -185,3 +185,48 @@ test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱�
     fullPage: true,
   });
 });
+
+test(
+  "화투패 익히기: 375px 폭 청단 고르기 퀴즈의 카드는 글씨·띠를 알아볼 만큼 크다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/gostop");
+    await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+    await lessonButton(page, "이름 있는 카드").click();
+    for (let i = 0; i < 6; i++) await next(page);
+    // 비광 → 고도리 → 국진 → 초단 퀴즈를 지나 청단 고르기
+    for (const answer of ["나", "나·다·라", "나", "가·다·라"]) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await next(page);
+    }
+    await expect(
+      page.getByRole("heading", { name: /청단을 모두 고른/ }),
+    ).toBeVisible();
+    const cards = page.locator("[data-picture-card] svg");
+    await expect(cards).toHaveCount(5);
+    const boxes = await cards.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect()),
+    );
+    for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(48);
+    // 다섯 장이 한 줄에 든다
+    expect(new Set(boxes.map((b) => Math.round(b.top))).size).toBe(1);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath("named-cheongdan-375.png") });
+
+    // 쌍피 고르기: 12월 쌍피의 번개와 「쌍」 도장
+    await page.getByRole("button", { name: "단원 나가기" }).click();
+    // 고스톱 「점수: 광·열끗·띠·피」와 갈리게 요약 글로 집는다
+    await lessonButton(page, "광·열끗·띠·피와 쌍피를 가린다").click();
+    for (let i = 0; i < 5; i++) await next(page);
+    for (const answer of ["광", "열끗", "띠", "피"]) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await next(page);
+    }
+    await expect(
+      page.getByRole("heading", { name: /쌍피를 모두 고른/ }),
+    ).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath("kinds-ssangpi-375.png") });
+  },
+);
