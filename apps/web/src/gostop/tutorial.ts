@@ -408,7 +408,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
-  // 정산 문제 묶음 세 단원(고·흔들기·나가리 · 박 · 셋이서·점당 값, learn/settle-lessons.ts)
+  // 정산 문제 묶음 세 단원(고·흔들기·나가리 · 박 · 셋이서, learn/settle-lessons.ts)
   ...settleLessons(),
   {
     id: "real",

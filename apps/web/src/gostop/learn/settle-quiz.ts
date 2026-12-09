@@ -51,11 +51,10 @@ export interface SettleScene {
   chongtong?: Month;
 }
 
-/** 장면에서 `seat`이 낼 점수를 묻는다. `perPoint`가 있으면 그 점당 값으로 낼 돈을 묻는다 */
+/** 장면에서 `seat`이 낼 점수를 묻는다 */
 export interface SettleAsk {
   scene: SettleScene;
   seat: number;
-  perPoint?: number;
 }
 
 export const WINNER = 0;
@@ -185,9 +184,9 @@ export function engineSettlement(scene: SettleScene): Settlement {
 export const enginePays = (scene: SettleScene, seat: number): number =>
   0 - (engineSettlement(scene).deltas[seat] ?? 0);
 
-/** 엔진으로 센 정답: 낼 점수, 점당 값이 있으면 낼 돈 */
+/** 엔진으로 센 정답: 낼 점수 */
 export const engineAnswer = (ask: SettleAsk): number =>
-  enginePays(ask.scene, ask.seat) * (ask.perPoint ?? 1);
+  enginePays(ask.scene, ask.seat);
 
 /* ───────────────────────── 개념과 아는 셈 ───────────────────────── */
 
@@ -211,10 +210,9 @@ export const engineAnswer = (ask: SettleAsk): number =>
  * - meongbak: 이긴 사람 열끗이 많으면 두 배(모르면: 곱하지 않는다)
  * - gobak: 고를 부르고 진 사람은 두 배(모르면: 곱하지 않는다)
  * - bak-stack: 박이 겹치면 박마다 두 배(모르면: 박이 몇 개든 두 배)
- * 셋이서·점당 값
+ * 셋이서
  * - dokbak: 셋이 할 때 고를 부르고 진 사람이 진 사람 몫을 모두 낸다(모르면: 저마다 제 몫을 낸다)
  * - dokbak-last: 진 두 사람이 모두 고를 불렀으면 나중에 부른 사람이 낸다(모르면: 먼저 부른 사람이 낸다)
- * - per-point: 돈은 진 사람이 낼 점수(박까지 곱한 점수)에 점당 값을 곱한다(모르면: 박을 곱하기 전 점수에 곱한다)
  */
 export type SettleConcept =
   | "go-bonus"
@@ -234,8 +232,7 @@ export type SettleConcept =
   | "gobak"
   | "bak-stack"
   | "dokbak"
-  | "dokbak-last"
-  | "per-point";
+  | "dokbak-last";
 
 export const SETTLE_CONCEPTS: readonly SettleConcept[] = [
   "go-bonus",
@@ -256,7 +253,6 @@ export const SETTLE_CONCEPTS: readonly SettleConcept[] = [
   "bak-stack",
   "dokbak",
   "dokbak-last",
-  "per-point",
 ];
 
 export type Knows = ReadonlySet<SettleConcept>;
@@ -375,21 +371,16 @@ export function paysWith(
   return losersOf(scene).reduce((n, s) => n + ownShareWith(scene, s, knows), 0);
 }
 
-/** 아는 셈으로 센 답: 낼 점수, 점당 값이 있으면 낼 돈 */
-export function settleWith(ask: SettleAsk, knows: Knows): number {
-  const pays = paysWith(ask.scene, ask.seat, knows);
-  if (ask.perPoint === undefined) return pays;
-  // 모르면: 박을 곱하기 전 판 점수에 점당 값을 곱한다
-  const base = knows.has("per-point") ? pays : pointsWith(ask.scene, knows);
-  return base * ask.perPoint;
-}
+/** 아는 셈으로 센 답: 낼 점수 */
+export const settleWith = (ask: SettleAsk, knows: Knows): number =>
+  paysWith(ask.scene, ask.seat, knows);
 
 /* ───────────────────────── 문제 ───────────────────────── */
 
 export interface SettleQuiz {
   concept: SettleConcept;
   ask: SettleAsk;
-  /** 보기(점수, 점당 값이 있으면 원) */
+  /** 보기(점수) */
   options: readonly number[];
 }
 
@@ -418,10 +409,6 @@ export function settleAnswer(quiz: SettleQuiz): number {
 
 /* ───────────────────────── 글 속 숫자 ───────────────────────── */
 
-/** 「1,400원」처럼 세 자리마다 쉼표 */
-export function won(n: number): string {
-  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}원`;
-}
 export const points = (n: number) => `${n}점`;
 export const times = (n: number) => `${n}배`;
 
@@ -452,9 +439,8 @@ export type RuleFact =
  * 문제 글의 숫자. 값은 장면을 엔진으로 센다
  * - base: 이긴 사람 먹은 패 점수(종류·약마다와 모두)
  * - goCount: 이긴 사람 고 횟수 · did: `seat`의 흔들기·폭탄 횟수 · nagariRun: 이어진 나가리 판 수
- * - perPoint: 점당 값 · count: `seat` 먹은 패의 피(진 사람 셈)·열끗·광 장수
+ * - count: `seat` 먹은 패의 피(진 사람 셈)·열끗·광 장수
  * - share: 진 사람 `seat`의 제 몫 셈(판 점수 × 배수 × 박) · sum: 독박 셈 · none: 독박을 남이 써 내지 않음
- * - money: 낼 점수 × 점당 값
  */
 export interface CalcFactor {
   name: string;
@@ -476,7 +462,6 @@ export type QuizFact =
       shown: string;
     }
   | { kind: "nagariRun"; scene: SettleScene; shown: string }
-  | { kind: "perPoint"; ask: SettleAsk; shown: string }
   | {
       kind: "count";
       scene: SettleScene;
@@ -502,14 +487,7 @@ export type QuizFact =
       parts: CalcFactor[];
       shown: string;
     }
-  | { kind: "none"; scene: SettleScene; seat: number; shown: string }
-  | {
-      kind: "money";
-      ask: SettleAsk;
-      pays: string;
-      perPoint: string;
-      shown: string;
-    };
+  | { kind: "none"; scene: SettleScene; seat: number; shown: string };
 
 export type SettleFact = RuleFact | QuizFact;
 
@@ -586,8 +564,6 @@ export function toldSettle(fact: SettleFact): string {
       return `${fact.what === "shake" ? "흔들기를" : "폭탄을"} **${fact.shown}**`;
     case "nagariRun":
       return `나가리가 **${fact.shown}**`;
-    case "perPoint":
-      return `점당 **${fact.shown}**`;
     case "count": {
       const owner = seatOwner(fact.scene, fact.seat);
       return `${owner} ${topic(COUNT_NAME[fact.part])} **${fact.shown}**`;
@@ -598,8 +574,6 @@ export function toldSettle(fact: SettleFact): string {
       return `${fact.parts.map(factorText).join(" + ")} = **${fact.shown}**`;
     case "none":
       return `${topic(seatName(fact.scene, fact.seat))} **${fact.shown}**`;
-    case "money":
-      return `낼 점수 **${fact.pays}** × 점당 **${fact.perPoint}** = **${fact.shown}**`;
   }
 }
 
@@ -784,11 +758,6 @@ export const quizFact = {
     scene,
     shown: `${Math.log2(engineSettlement(scene).nagariDouble)}번`,
   }),
-  perPoint: (ask: SettleAsk): QuizFact => ({
-    kind: "perPoint",
-    ask,
-    shown: won(ask.perPoint ?? 0),
-  }),
   count: (
     scene: SettleScene,
     seat: number,
@@ -839,13 +808,6 @@ export const quizFact = {
     scene,
     seat,
     shown: points(enginePays(scene, seat)),
-  }),
-  money: (ask: SettleAsk): QuizFact => ({
-    kind: "money",
-    ask,
-    pays: points(enginePays(ask.scene, ask.seat)),
-    perPoint: won(ask.perPoint ?? 0),
-    shown: won(engineAnswer(ask)),
   }),
 };
 

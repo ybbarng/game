@@ -109,13 +109,12 @@ test("고스톱 정산 박: 사람마다 먹은 패 줄, 진 사람 빈 줄은 �
   });
 });
 
-test("고스톱 정산 셋이서: 세 사람 줄이 넘치지 않고, 점당 값 문제는 돈 보기를 고른다", async ({
+test("고스톱 정산 셋이서: 세 사람 줄이 넘치지 않고, 독박 풀이는 몫마다 셈한다", async ({
   page,
 }, info) => {
-  await OPEN(page, "독박과 점당 값으로 낼 것을 센다");
+  await OPEN(page, "독박이면 누가 얼마를 내는지 센다");
   await allBreakAtSpaces(page, "셋이서 설명");
   await noOverflow(page);
-  await next(page);
   await next(page);
 
   expect(await rowLabels(page)).toEqual([
@@ -143,13 +142,13 @@ test("고스톱 정산 셋이서: 세 사람 줄이 넘치지 않고, 점당 값
   await answer(page, "0점");
   await next(page);
 
-  // 점당 값(맞고)
-  await expect(caption(page)).toHaveText("맞고");
-  await answer(page, "1,400원");
-  await allBreakAtSpaces(page, "점당 값 문제");
+  // 둘 다 고를 불렀을 때: 나중에 부른 하준이 독박
+  await expect(caption(page)).toHaveText("셋이서");
+  await answer(page, "32점");
+  await allBreakAtSpaces(page, "나중에 부른 사람 문제");
   await noOverflow(page);
   await page.screenshot({
-    path: info.outputPath("three-per-point-answer.png"),
+    path: info.outputPath("three-dokbak-last-answer.png"),
     fullPage: true,
   });
 });

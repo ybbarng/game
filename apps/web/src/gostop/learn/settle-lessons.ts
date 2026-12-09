@@ -1,6 +1,6 @@
 /*
- * 고스톱 배우기 「정산」 세 단원(docs/60-curriculum-gostop.md 4절 ③, G5): 고·흔들기·나가리 · 박 · 셋이서·점당 값.
- * 판 끝 장면(사람마다 먹은 패 그림과 고·흔들기·나가리 글)을 보고 진 사람이 낼 점수(점당 값이면 돈)를 고르는 문제 묶음이다.
+ * 고스톱 배우기 「정산」 세 단원(docs/60-curriculum-gostop.md 4절 ③, G5): 고·흔들기·나가리 · 박 · 셋이서.
+ * 판 끝 장면(사람마다 먹은 패 그림과 고·흔들기·나가리 글)을 보고 진 사람이 낼 점수를 고르는 문제 묶음이다.
  * - 정답은 settle-quiz.ts의 판정(`settleAnswer`)이 정한다. 모든 개념을 아는 셈은 엔진 정산과 같다.
  * - 이긴 사람의 먹은 패 점수는 점수 세기 단원의 일이라 물음에 알려 준다(근거 항목이 엔진으로 채운다).
  * - 글 속 숫자는 근거 항목(`SettleFact`)이 채운다. 시험(settle-lessons.test.ts)이 엔진으로 다시 센다.
@@ -39,7 +39,6 @@ import {
   shakesOf,
   toldSettle,
   WINNER,
-  won,
 } from "./settle-quiz";
 
 /* ───────────────────────── 단원 꼴 ───────────────────────── */
@@ -121,7 +120,7 @@ const FORMULA =
 
 /* ───────────────────────── 문제 ───────────────────────── */
 
-/** 물음 첫머리: 누가 어떻게 이겼나, 내 먹은 패 점수, 고·흔들기·나가리·점당 값 */
+/** 물음 첫머리: 누가 어떻게 이겼나, 내 먹은 패 점수, 고·흔들기·나가리 */
 function questionOf(ask: SettleAsk, say: Say): string {
   const { scene } = ask;
   const where = scene.players === 2 ? "맞고" : "셋이서 하는 고스톱";
@@ -169,16 +168,9 @@ function questionOf(ask: SettleAsk, say: Say): string {
     lines.push(
       `이 판 바로 앞에서 ${say(quizFact.nagariRun(scene))} ${(scene.nagari ?? 0) > 1 ? "잇달아 " : ""}났어요.`,
     );
-  if (ask.perPoint !== undefined)
-    lines.push(`이 판은 ${ro(say(quizFact.perPoint(ask)))} 쳤어요.`);
   if (hasGukjin(scene))
     lines.push(`국진은 기본 설정 「${DEFAULT_GUKJIN_LABEL}」에 따라 세요.`);
-  const who = subj(seatName(scene, ask.seat));
-  lines.push(
-    ask.perPoint !== undefined
-      ? `${who} 낼 돈은 얼마일까요?`
-      : `${who} 낼 점수는 몇 점일까요?`,
-  );
+  lines.push(`${subj(seatName(scene, ask.seat))} 낼 점수는 몇 점일까요?`);
   return lines.join(" ");
 }
 
@@ -261,12 +253,10 @@ function hintOf(q: SettleQuiz, say: Say): string[] {
         `진 두 사람이 모두 고를 불렀어요. 나중에 부른 ${subj(seatName(scene, payer))} 독박을 써요.`,
       ];
     }
-    case "per-point":
-      return ["점당 값은 박까지 곱한, 진 사람이 낼 점수에 곱해요."];
   }
 }
 
-/** 셈: 독박이면 몫마다 셈한 뒤 합, 아니면 그 사람 몫. 점당 값이면 돈까지 */
+/** 셈: 독박이면 몫마다 셈한 뒤 합, 아니면 그 사람 몫 */
 function calcOf(ask: SettleAsk, say: Say): string[] {
   const { scene, seat } = ask;
   const s = engineSettlement(scene);
@@ -282,19 +272,16 @@ function calcOf(ask: SettleAsk, say: Say): string[] {
   } else {
     out.push(`${copula(say(quizFact.share(scene, seat)))}.`);
   }
-  if (ask.perPoint !== undefined)
-    out.push(`${copula(say(quizFact.money(ask)))}.`);
   return out;
 }
 
 function settleQuiz(q: SettleQuiz): Quiz {
   const answer = settleAnswer(q);
-  const money = q.ask.perPoint !== undefined;
   const step = collect<Quiz>((say) => ({
     kind: "quiz",
     question: questionOf(q.ask, say),
     scene: settlePicture(q.ask.scene),
-    options: q.options.map((n) => (money ? won(n) : `${n}점`)),
+    options: q.options.map((n) => `${n}점`),
     answer,
     explain: [...hintOf(q, say), ...calcOf(q.ask, say)].join(" "),
   }));
@@ -310,11 +297,7 @@ const quiz = (
 ): Quiz =>
   settleQuiz({
     concept,
-    ask: {
-      scene,
-      seat: ask.seat ?? 1,
-      ...(ask.perPoint ? { perPoint: ask.perPoint } : {}),
-    },
+    ask: { scene, seat: ask.seat ?? 1 },
     options,
   });
 
@@ -556,7 +539,7 @@ function bakLesson(): SettleLesson {
   };
 }
 
-/* ───────────────────────── 셋이서·점당 값 ───────────────────────── */
+/* ───────────────────────── 셋이서 ───────────────────────── */
 
 /** 셋이서: 나는 고도리(5점) + 청단(3점)으로 8점, 지우는 홍단(3점)·광 하나·피 여섯 장, 하준은 광 석 장(3점)·피 여섯 장 */
 const T_ME = ["02a", "04a", "08a", "06r", "09r", "10r"];
@@ -582,8 +565,8 @@ const three = (captured: string[][], goSeq: number[]): SettleScene => ({
 function threeLesson(): SettleLesson {
   return {
     id: "settle-three",
-    title: "정산: 셋이서·점당 값",
-    summary: "독박과 점당 값으로 낼 것을 센다",
+    title: "정산: 셋이서",
+    summary: "독박이면 누가 얼마를 내는지 센다",
     steps: [
       collect<Explain>(() => ({
         kind: "explain",
@@ -591,7 +574,7 @@ function threeLesson(): SettleLesson {
         body: [
           SETTLE_NAME,
           `${GO_STOP_NAME} ${EATEN_NAME}`,
-          `${MATGO_NAME} 이 단원 문제에서 이긴 나는 고를 부르지 않았어요.`,
+          "이 단원 문제는 모두 셋이서 해요. 이긴 나는 고를 부르지 않았어요.",
           "진 사람이 내는 점수가 두 배가 되는 경우를 **박**이라고 해요. 이 단원 문제에 나오는 박은 고박뿐이에요.",
           "**고박**: 고를 부르고 진 사람은 제 몫이 두 배가 돼요.",
           "셋이 하면 진 두 사람이 저마다 제 몫을 내요. 제 몫은 이긴 사람의 먹은 패 점수에 그 사람의 박 배수를 곱한 점수예요.",
@@ -599,26 +582,10 @@ function threeLesson(): SettleLesson {
           "진 두 사람이 모두 고를 불렀으면 나중에 부른 사람이 독박을 써요.",
         ],
       })),
-      collect<Explain>(() => ({
-        kind: "explain",
-        title: "점당 값",
-        body: [
-          "이 사이트는 점수만 쌓아요. 모임에서는 한 점에 얼마를 낼지 정해 치기도 해요. 이 값을 **점당 값**이라고 해요.",
-          "낼 돈은 진 사람이 낼 점수에 점당 값을 곱해요. 박이 있으면 박까지 곱한 점수에 곱해요.",
-        ],
-      })),
       quiz("dokbak", three([T_ME, T_JIWOO, T_HAJUN], [1]), [16, 24, 8, 32]),
       quiz("dokbak", three([T_ME, T_JIWOO, T_HAJUN], [1]), [0, 8, 16, 24], {
         seat: 2,
       }),
-      quiz(
-        "per-point",
-        matgo(W7, ["12g", "04r", "05r", "07r", "06r", "09r", "10r", ...PI6], {
-          goSeq: [1],
-        }),
-        [700, 1400, 2800, 1000],
-        { perPoint: 100 },
-      ),
       quiz(
         "dokbak-last",
         three([T_ME, T_JIWOO, T_HAJUN], [1, 2]),
@@ -647,14 +614,6 @@ function threeLesson(): SettleLesson {
         {
           seat: 2,
         },
-      ),
-      quiz(
-        "per-point",
-        matgo(W9, ["12g", "02a", "04a", "08a", "05a", "06a", "07a", ...PI6], {
-          goSeq: [1],
-        }),
-        [450, 900, 1800, 500],
-        { perPoint: 50 },
       ),
     ],
   };

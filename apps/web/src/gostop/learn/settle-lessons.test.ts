@@ -260,13 +260,21 @@ describe("판정은 엔진과 같다", () => {
     }
   });
 
-  it("점당 값 문제의 답은 엔진이 정한 낼 점수 × 점당 값이다", () => {
-    for (const { data } of QUIZZES) {
-      if (data.ask.perPoint === undefined) continue;
-      const s = engineSettlement(data.ask.scene);
-      expect(settleWith(data.ask, FULL)).toBe(
-        -(s.deltas[data.ask.seat] ?? 0) * data.ask.perPoint,
-      );
+  it("고스톱 배우기 글에 돈 셈(「원」·「점당」)이 없다: 이 사이트는 점수만 쌓는다", () => {
+    for (const lesson of GOSTOP_LESSONS) {
+      const text = [
+        lesson.title,
+        lesson.summary,
+        ...lesson.steps.flatMap((s) =>
+          s.kind === "explain"
+            ? [s.title, ...s.body]
+            : s.kind === "quiz"
+              ? [s.question, ...s.options, s.explain]
+              : [s.title, s.objective, s.hint ?? "", s.success, s.fail],
+        ),
+      ].join("\n");
+      expect(text, lesson.id).not.toMatch(/점당/);
+      expect(text, lesson.id).not.toMatch(/\d원|(^|[^가-힣])원([^가-힣]|$)/);
     }
   });
 
@@ -361,7 +369,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       "gobak",
       "bak-stack",
     ],
-    "settle-three": ["dokbak", "dokbak-last", "per-point"],
+    "settle-three": ["dokbak", "dokbak-last"],
   };
   it.each(LESSONS.map((l) => [l.id, l] as const))(
     "%s: 단원의 중심 개념을 모르는 셈은 그 단원 문제의 반 넘게 틀린다",
@@ -406,7 +414,7 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
     },
   );
 
-  it("문제 글의 값: 먹은 패 점수·고 횟수·흔들기·폭탄·나가리·점당 값·장수는 장면과 엔진에서 따로 센 값이다", () => {
+  it("문제 글의 값: 먹은 패 점수·고 횟수·흔들기·폭탄·나가리·장수는 장면과 엔진에서 따로 센 값이다", () => {
     let seen = 0;
     for (const { facts } of stepFacts)
       for (const f of facts) {
@@ -432,10 +440,6 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
             break;
           case "nagariRun":
             expect(f.shown).toBe(`${f.scene.nagari}번`);
-            seen++;
-            break;
-          case "perPoint":
-            expect(num(f.shown)).toBe(f.ask.perPoint);
             seen++;
             break;
           case "count":
@@ -469,7 +473,7 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
     }
   });
 
-  it("풀이에 보인 숫자로 다시 셈해도 맞는다: (먹은 패 + 고 덤) × 배수 = 몫, 몫을 더하면 독박, 점수 × 점당 값 = 돈, 마지막 값은 정답 보기", () => {
+  it("풀이에 보인 숫자로 다시 셈해도 맞는다: (먹은 패 + 고 덤) × 배수 = 몫, 몫을 더하면 독박, 마지막 값은 정답 보기", () => {
     for (const { step, data } of QUIZZES) {
       const facts = SETTLE_STEP_FACTS.get(step) ?? [];
       const s: Settlement = engineSettlement(data.ask.scene);
@@ -500,18 +504,11 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
           shares.map((f) => num(f.shown)),
         );
       }
-      const money = facts.find((f) => f.kind === "money");
-      if (money?.kind === "money")
-        expect(num(money.pays) * num(money.perPoint)).toBe(num(money.shown));
       // 풀이 마지막 값이 정답 보기
       const last = [...facts]
         .reverse()
         .find(
-          (f) =>
-            f.kind === "share" ||
-            f.kind === "sum" ||
-            f.kind === "none" ||
-            f.kind === "money",
+          (f) => f.kind === "share" || f.kind === "sum" || f.kind === "none",
         );
       expect(last?.shown).toBe(step.options[step.answer]);
     }
@@ -596,15 +593,16 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
-  it("정답에 닿는 판 사정(고·흔들기·폭탄·나가리·점당 값·총통)은 물음에 있고, 없는 사정은 말하지 않는다", () => {
+  it("정답에 닿는 판 사정(고·흔들기·폭탄·나가리·총통)은 물음에 있고, 없는 사정은 말하지 않는다", () => {
     for (const { step, data } of QUIZZES) {
-      const { scene, perPoint } = data.ask;
+      const { scene } = data.ask;
       const q = step.question;
       const has = (cond: boolean, word: string) =>
         expect(q.includes(word), `${word}: ${q}`).toBe(cond);
       has((scene.goSeq ?? []).includes(WINNER), "고**까지 ");
-      // 셋이서·점당 값 단원 설명은 「이긴 나는 고를 부르지 않았어요」라고 밝힌다
-      if (data.concept.startsWith("dokbak") || data.concept === "per-point")
+      // 셋이서 단원 설명은 「모두 셋이서」, 「이긴 나는 고를 부르지 않았어요」라고 밝힌다
+      if (data.concept.startsWith("dokbak")) expect(scene.players).toBe(3);
+      if (data.concept.startsWith("dokbak"))
         expect(scene.goSeq ?? []).not.toContain(WINNER);
       const goLosers = (scene.goSeq ?? []).filter((x) => x !== WINNER);
       has(goLosers.length === 1, "고를 불렀다가 졌어요");
@@ -620,7 +618,6 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
         "폭탄을",
       );
       has((scene.nagari ?? 0) > 0, "나가리가");
-      has(perPoint !== undefined, "점당");
       has(scene.chongtong !== undefined, "총통");
     }
   });
@@ -691,7 +688,6 @@ const TAUGHT_BY: Record<SettleConcept, RegExp> = {
     /\*\*독박\*\*: 셋이 할 때 고를 부르고 진 사람은 다른 진 사람 몫까지 혼자 내요/,
   "dokbak-last":
     /진 두 사람이 모두 고를 불렀으면 나중에 부른 사람이 독박을 써요/,
-  "per-point": /박이 있으면 박까지 곱한 점수에 곱해요/,
 };
 
 describe("단원은 아무 차례로 시작할 수 있다", () => {
@@ -723,7 +719,7 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수: 고·흔들기·나가리 · 박 · 셋이서·점당 값, 배우기 목록에서 박 단원 뒤", () => {
+  it("단원 id와 문제 수: 고·흔들기·나가리 · 박 · 셋이서, 배우기 목록에서 박 단원 뒤", () => {
     expect(LESSONS.map((l) => l.id)).toEqual([
       "settle-double",
       "settle-bak",
