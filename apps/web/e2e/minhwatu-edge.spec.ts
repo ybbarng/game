@@ -61,34 +61,34 @@ const TAGS3 = ["가", "나", "다"];
 
 /** 문제 차례대로: 정답 보기, 그림 줄 이름(그림이 없으면 null), 그림 위 글 */
 const TURN: readonly [string, string[] | null, string | null][] = [
-  ["다", TAGS3, "셋이서"],
-  ["20장", null, null],
-  ["4장", FLIP, "넷이서"],
+  ["0장", FLIP, "넷이서"],
+  ["6장", FLIP, "둘이서"],
   ["하준", null, null],
-  ["4장", FLIP, "둘이서"],
   ["2장", FLIP, "넷이서"],
-  ["서연", null, null],
-  ["2장", FLIP, "셋이서"],
-  ["가", TAGS3, "넷이서"],
   ["8장", null, null],
-  ["4장", FLIP, "넷이서"],
-  ["2장", FLIP, "넷이서"],
-  ["4장", FLIP, "넷이서"],
-  ["5장", null, null],
-  ["6장", FLIP, "넷이서"],
-  ["나", TAGS2, "셋이서"],
-  ["지우", null, null],
+  ["나", TAGS3, "넷이서"],
+  ["2장", FLIP, "셋이서"],
+  ["나", TAGS3, "넷이서"],
+  ["20장", null, null],
+  ["2장", FLIP, "셋이서"],
+  ["하준", null, null],
+  ["4장", FLIP, "셋이서"],
+  ["가", TAGS3, "셋이서"],
+  ["서연", null, null],
   ["2장", FLIP, "둘이서"],
+  ["6장", FLIP, "둘이서"],
+  ["8장", null, null],
+  ["6장", FLIP, "셋이서"],
   ["가", TAGS3, "둘이서"],
-  ["10장", null, null],
-  ["4장", FLIP, "넷이서"],
+  ["서연", null, null],
+  ["4장", FLIP, "둘이서"],
+  ["4장", FLIP, "둘이서"],
+  ["5장", null, null],
   ["2장", FLIP, "둘이서"],
-  ["2장", FLIP, "넷이서"],
   ["하준", null, null],
-  ["나", null, null],
   ["하준", null, null],
-  ["나", null, null],
-  ["하준", null, null],
+  ["지우", null, null],
+  ["지우", null, null],
 ];
 
 test("민화투 나누기와 뒤집기: 설명 둘, 뒤집기 그림은 세 줄, 다시 섞기는 가·나·다 바닥, 스물여덟 문제를 풀어 단원을 마친다", async ({
@@ -113,8 +113,8 @@ test("민화투 나누기와 뒤집기: 설명 둘, 뒤집기 그림은 세 줄,
       expect(await rowLabels(page), `${k + 1}번 문제 그림`).toEqual(rows);
       await expect(caption(page)).toHaveText(top as string);
     } else await expect(picture(page)).toHaveCount(0);
-    // 다시 섞기(첫 문제)·뒤집기·선 동점(넷이서) 문제를 한 장씩 찍는다
-    if (k === 0 || k === 2 || k === 3) {
+    // 뒤집기(첫 문제)·선·다시 섞기 문제를 한 장씩 찍는다
+    if (k === 0 || k === 2 || k === 5) {
       await noOverflow(page);
       await page.screenshot({
         path: info.outputPath(`turn-question-${k + 1}.png`),
@@ -132,26 +132,26 @@ const BASIC = "셋이서 · 기본 규칙";
 
 /** 문제 차례대로: 정답 보기, 그림 줄 이름(「종류」면 광·열끗·띠·피 가운데 있는 것, 그림이 없으면 null) */
 const YAK: readonly [string, string[] | "종류" | null][] = [
-  ["약 없음", "종류"],
-  ["40점", null],
-  ["가", TAGS2],
-  ["30점", "종류"],
-  ["20점", "종류"],
-  ["홍단", "종류"],
-  [NONE, TAGS3],
-  ["40점", null],
+  ["90점", null],
+  ["나", TAGS3],
   ["다", TAGS3],
-  ["비약", "종류"],
+  ["약 없음", "종류"],
   ["30점", "종류"],
-  ["40점", null],
-  ["나", TAGS2],
   ["60점", null],
-  ["0점", "종류"],
   ["가", TAGS3],
+  ["가", TAGS3],
+  ["20점", "종류"],
+  [NONE, TAGS2],
+  ["60점", null],
+  ["30점", "종류"],
+  ["홍단", "종류"],
+  ["40점", null],
   ["초단", "종류"],
+  ["초약", "종류"],
+  ["30점", "종류"],
   ["나", TAGS3],
   ["가", TAGS3],
-  [NONE, TAGS2],
+  ["초단", "종류"],
 ];
 
 test("민화투 약 알아보기: 내 먹은 패는 종류마다 한 줄, 여러 먹은 패는 가·나·다 줄, 그림 위에 인원과 「기본 규칙」, 스무 문제를 풀어 단원을 마친다", async ({
@@ -180,7 +180,8 @@ test("민화투 약 알아보기: 내 먹은 패는 종류마다 한 줄, 여러
       else expect(labels, `${k + 1}번 문제 그림`).toEqual(rows);
       await expect(caption(page)).toHaveText(BASIC);
     }
-    if (k === 0 || k === 2) {
+    // 여러 먹은 패 고르기·약 이름 문제를 한 장씩 찍는다
+    if (k === 1 || k === 3) {
       await noOverflow(page);
       await page.screenshot({
         path: info.outputPath(`yakname-question-${k + 1}.png`),
