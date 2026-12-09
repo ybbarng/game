@@ -25,7 +25,7 @@ import {
 } from "@game/baseball-engine";
 import { createRng } from "@game/mighty-engine";
 
-import { answerSlotsWhere, placeAnswer } from "@/tutorial/answer-slots";
+import { answerSlotsBest, placeAnswer } from "@/tutorial/answer-slots";
 
 import { canHit, largestGroup, spreadScore, sumSquares } from "./answer-groups";
 import {
@@ -347,42 +347,54 @@ function chooseFor(
 /** 정답 화면 자리를 정하는 씨앗(개념 묶음마다) */
 export const slotSeed = (concept: QuestionConcept) => `baseball/${concept}`;
 
-/** 정답을 `at` 자리로 옮긴 문제(오답 둘은 고른 차례 그대로) */
+/**
+ * 정답을 `at` 자리에 둔 문제. 보기(물을 수)는 크기 차례가 아니라 차례 없는 보기로 보고(`ordered: false`), 정답을 뺀 보기를
+ * 글자 차례로 맞춘 뒤 판 번호를 씨앗으로 전체를 섞는다(공용 `placeAnswer`). 들어온 보기 차례와 상관없이 같은 결과가 나온다
+ */
 export function placedProblem(p: QuestionProblem, at: number): QuestionProblem {
-  return { ...p, ...placeAnswer({ options: p.options, answer: p.answer }, at) };
+  const correct = p.options[p.answer] as string;
+  const wrongs = p.options.filter((_, i) => i !== p.answer).sort();
+  const placed = placeAnswer(
+    { options: [correct, ...wrongs], answer: 0, ordered: false },
+    at,
+    `baseball/${p.game}`,
+  );
+  return { ...p, options: [...placed.options], answer: placed.answer };
 }
 
 /**
- * 한 개념 묶음(판 번호 차례)의 정답 화면 자리: 공용 셈(`answerSlotsWhere`, 씨앗 `slotSeed`)의 섞기 가운데
- * 그 자리로 정답을 옮겨도 어느 지름길도 묶음 문제의 3분의 2 넘게 맞히지 않는 첫 것(없으면 null).
- * 장면 고르기와 단원 시험이 같은 셈으로 기록의 자리를 정하고 확인한다
+ * 한 개념 묶음(판 번호 차례)의 정답 화면 자리: 공용 셈(`answerSlotsBest`, 씨앗 `slotSeed`)의 섞기 앞 `SLOT_TRIES`개
+ * 가운데 그 자리로 정답을 옮겨도 어느 지름길도 묶음 문제의 3분의 2 넘게 맞히지 않는 것 중 가장 센 지름길이 가장 덜
+ * 맞히는 것(없으면 null). 장면 고르기와 단원 시험이 같은 셈으로 기록의 자리를 정하고 확인한다
  */
 export function questionSlots(
   concept: QuestionConcept,
   problems: readonly QuestionProblem[],
 ): number[] | null {
-  const candidates = problems.map((p) => candidatesFor(RULES, p.clues));
+  // 문제마다 자리별 지름길 확률(자리 하나의 화면 차례는 그 자리만으로 정해진다)
+  const chances = problems.map((p) => {
+    const candidates = candidatesFor(RULES, p.clues);
+    return p.options.map((_, at) => {
+      const moved = placedProblem(p, at);
+      return shortcutChances(
+        { options: moved.options, clues: p.clues, candidates, digits: DIGITS },
+        moved.answer,
+      );
+    });
+  });
   const tally = new Float64Array(SHORTCUT_NAMES.length);
-  return answerSlotsWhere(
+  return answerSlotsBest(
     slotSeed(concept),
     problems.map((p) => p.options.length),
     (slots) => {
       tally.fill(0);
-      problems.forEach((p, i) => {
-        const moved = placedProblem(p, slots[i] as number);
-        const c = shortcutChances(
-          {
-            options: moved.options,
-            clues: p.clues,
-            candidates: candidates[i] as string[],
-            digits: DIGITS,
-          },
-          moved.answer,
-        );
+      slots.forEach((s, i) => {
+        const c = chances[i]?.[s] as Float64Array;
         for (let k = 0; k < tally.length; k++)
           tally[k] = (tally[k] as number) + (c[k] as number);
       });
-      return tally.every((h) => shortcutOk(h, problems.length));
+      if (!tally.every((h) => shortcutOk(h, problems.length))) return null;
+      return Math.max(...tally);
     },
     SLOT_TRIES,
   );

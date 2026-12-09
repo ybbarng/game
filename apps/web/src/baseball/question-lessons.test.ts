@@ -14,7 +14,7 @@ import {
 } from "@game/baseball-engine";
 import { describe, expect, it } from "vitest";
 
-import { slotFaults } from "@/tutorial/answer-slots";
+import { groupFaultsOf } from "@/tutorial/answer-slots";
 
 import { averageLeftOf, canHit, sumSquares } from "./answer-groups";
 import { explainBaseball } from "./kit";
@@ -100,11 +100,25 @@ describe("문제 기록", () => {
     (concept, quizzes) => {
       const slots = quizzes.map((q) => q.problem.answer);
       const counts = quizzes.map((q) => q.problem.options.length);
-      expect(slotFaults(concept, slots, counts)).toEqual([]);
-      // 오답 둘의 차례는 고른 그대로 두고 정답만 옮겨 다시 정해도 같은 자리가 나온다
-      const back = quizzes.map((q) => placedProblem(q.problem, 0));
-      expect(questionSlots(concept, back)).toEqual(slots);
-      for (const q of quizzes) expect(q.quiz.placed).toBe(concept);
+      expect(
+        groupFaultsOf({
+          name: concept,
+          slots,
+          counts,
+          shown: quizzes.map((q) => [...q.problem.options]),
+        }),
+      ).toEqual([]);
+      // 같은 셈으로 다시 정해도 같은 자리·같은 화면 차례가 나온다(들어온 보기 차례와 상관없다)
+      expect(
+        questionSlots(
+          concept,
+          quizzes.map((q) => q.problem),
+        ),
+      ).toEqual(slots);
+      for (const q of quizzes) {
+        expect(placedProblem(q.problem, q.problem.answer)).toEqual(q.problem);
+        expect(q.quiz.placed).toBe(concept);
+      }
     },
   );
 
