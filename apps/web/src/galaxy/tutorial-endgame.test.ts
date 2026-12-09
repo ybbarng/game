@@ -291,18 +291,10 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
     expect(misses * 2).toBeGreaterThan(END_PROBLEMS.length);
   });
 
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    for (const i of [0, 1, 2]) {
-      const c = END_PROBLEMS.filter((p) => p.quiz.answer === i).length;
-      expect(c * 2).toBeLessThanOrEqual(END_PROBLEMS.length);
-    }
-  });
-
+  // 보기 자리·순위(가장 많이·적게 주는 보기 등)로 찍는 지름길은 화면 차례로 공용 묶음 시험(tutorial-answer-slots.test.ts)이 본다
   const SHORTCUTS: Record<string, (p: EndProblem) => number> = {
     "늘 「그대로예요」·혼자 1등": (p) =>
       p.ask.kind === "rank" ? 0 : p.quiz.options.indexOf("그대로예요"),
-    "늘 가장 많이 주는 보기": () => 0,
-    "늘 가장 적게 주는 보기": (p) => p.quiz.options.length - 1,
   };
   it.each(Object.keys(SHORTCUTS))(
     "어림짐작 「%s」은 문제를 3분의 1 넘게 틀린다",

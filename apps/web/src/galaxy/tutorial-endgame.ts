@@ -535,7 +535,9 @@ const SPECS: Spec[] = [
     ask: {
       kind: "change",
       act: { type: "mortgage", star: "Sirius" },
-      wrong: ["keepFull", "noRemain"],
+      // 개념 짝 오답(keepFull)만 둔다. noRemain까지 두면 정답이 두 오답 사이(가운데)라, 이 단원 차례 있는 보기의 「가운데
+      // 값」 지름길이 3분의 2를 넘는다
+      wrong: ["keepFull"],
     },
     cash: [800, 800],
     stars: mine(1, "Sirius"),
