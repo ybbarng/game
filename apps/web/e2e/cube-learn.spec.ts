@@ -9,7 +9,12 @@ import {
   useNotationKeys,
 } from "./cube";
 import { expect, test } from "./test";
-import { everyPixel, middotSplits, openBracketSplits } from "./word-wrap";
+import {
+  everyPixel,
+  middotSplits,
+  openBracketSplits,
+  overflowingGlue,
+} from "./word-wrap";
 
 /**
  * 큐브 배우기의 해 보기·시연(/cube/learn, docs/47 8절). 고르기·조각 찾기 단계는 cube-learn-acts, 훈련·핑거
@@ -306,6 +311,25 @@ test("배우기 본문: 가운뎃점과 여는 괄호는 앞 글자·칩과 같�
     (el as HTMLElement).style.maxWidth = "220px";
   });
   await shot(page, "learn-middot", info.project.name);
+});
+
+test("배우기 본문: 줄바꿈 없는 묶음은 좁은 본문에서도 넘치지 않는다(긴 괄호 낱말은 닫는 괄호와 조사만 묶는다)", async ({
+  page,
+}) => {
+  // ZZ 엣지 방향 강 5쪽 「자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에」(24자)를 통째로 묶어 본문 200px에서 261px로 넘쳤다
+  await page.goto("/cube/learn/zz-eo");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  let checked = 0;
+  const over: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    const seen = await overflowingGlue(body, everyPixel(200, 300));
+    checked += seen.checked;
+    over.push(...seen.over.map((s) => `${at + 1}쪽 ${s}`));
+  }
+  expect(checked, "묶음을 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(over).toEqual([]);
 });
 
 test("배우기: 크기별 해법 목록과 ZZ 엣지 방향 해 보기", async ({

@@ -134,6 +134,33 @@ function splitsBefore(
   );
 }
 
+/**
+ * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
+ * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 묶음마다 폭을 잰다. `checked`는 잰 묶음 수
+ */
+export function overflowingGlue(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; over: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const over: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      const room = box.clientWidth;
+      for (const glue of box.querySelectorAll("[data-keep-josa]")) {
+        checked++;
+        const width = glue.getBoundingClientRect().width;
+        if (width > room)
+          over.push(`${w}px: ${glue.textContent} ${Math.round(width)}px`);
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, over };
+  }, widths);
+}
+
 /** [from, to] 폭을 1px 간격으로 */
 export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
