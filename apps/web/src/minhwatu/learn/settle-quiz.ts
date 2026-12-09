@@ -337,7 +337,6 @@ export type RuleFact =
  * - get: `seat`이 이룬 약 하나로 받는 점수(약 점수 × 받는 사람 수)
  * - pay: 남(`owner`)이 이룬 약 하나로 `seat`이 내는 점수
  * - base: 본 · total: 판 점수 셈(카드 + 받은 약 − 낸 약 − 본)
- * - rule: 문제에 밝히는 기본 규칙의 같은 달 넉 장 약 점수
  */
 export interface CalcPart {
   name: string;
@@ -376,8 +375,7 @@ export type QuizFact =
       plus: string[];
       minus: string[];
       shown: string;
-    }
-  | { kind: "rule"; shown: string };
+    };
 
 export type SettleFact = RuleFact | QuizFact;
 
@@ -424,8 +422,6 @@ export function toldSettle(fact: SettleFact): string {
       const tail = fact.minus.map((x) => ` − **${x}**`).join("");
       return `${head}${tail} = **${fact.shown}**`;
     }
-    case "rule":
-      return `**${fact.shown}**`;
   }
 }
 
@@ -555,8 +551,4 @@ export const quizFact = {
     minus.push(points(s.base));
     return { kind: "total", scene, seat, plus, minus, shown: signed(s.total) };
   },
-  rule: (): QuizFact => ({
-    kind: "rule",
-    shown: points(STANDARD_RULES.yakScore),
-  }),
 };
