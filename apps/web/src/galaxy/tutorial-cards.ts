@@ -42,6 +42,7 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+import { seasonPairWords } from "./tutorial-seasons";
 
 type Step = GalaxyLesson["steps"][number];
 type Quiz = Extract<Step, { kind: "quiz" }>;
@@ -684,20 +685,14 @@ function explains(): CardExplain[] {
     body: [
       "**별빛**(✦)은 이 게임의 돈이에요. 판의 출발 칸은 **우주국**(게임 속 관리 기관)이고, **공문** 칸에 멈추면 우주국 공문 한 장을 펴서 따라요. 공문 몇 장은 내가 가진 별의 사실로 받거나 낼 값이 정해져요.",
       "별 사실은 셋이에요. 밝기는 **등급**(숫자가 작을수록 밝고, 아주 밝은 별은 앞에 −가 붙어요), 거리는 광년(빛이 한 해 동안 가는 거리), 표면 온도는 K(켈빈, 높을수록 푸르고 낮을수록 붉어요)로 적어요.",
-      `${title(2)} 가진 별 가운데 ${a.add("limit", "firstMagnitude", LIMITS.firstMagnitude)}까지 밝은 별마다 ${obj(a.add("amount", "firstMagnitude", CARD_AMOUNTS.firstMagnitude))}, ${title(4)} ${a.add("limit", "far", LIMITS.far)}보다 먼 별마다 ${obj(a.add("amount", "far", CARD_AMOUNTS.far))}, ${title(10)} ${a.add("limit", "near", LIMITS.near)}보다 가까운 별마다 ${obj(a.add("amount", "near", CARD_AMOUNTS.near))}, ${title(12)} 표면 온도 ${a.add("limit", "yellowMin", LIMITS.yellowMin)}~${a.add("limit", "yellowMax", LIMITS.yellowMax)}인 노란·주황 별마다 ${obj(a.add("amount", "yellow", CARD_AMOUNTS.yellow))} 줘요. ${title(8)} ${a.add("limit", "red", LIMITS.red)}보다 낮은 붉은 별마다 ${obj(a.add("amount", "red", CARD_AMOUNTS.red))} 내게 해요.`,
+      `${title(2)} 가진 별 가운데 ${a.add("limit", "firstMagnitude", LIMITS.firstMagnitude)}까지 밝은 별마다 ${obj(a.add("amount", "firstMagnitude", CARD_AMOUNTS.firstMagnitude))}, ${title(4)} ${a.add("limit", "far", LIMITS.far)}보다 먼 별마다 ${obj(a.add("amount", "far", CARD_AMOUNTS.far))}, ${title(10)} ${a.add("limit", "near", LIMITS.near)}보다 가까운 별마다 ${obj(a.add("amount", "near", CARD_AMOUNTS.near))}, ${title(12)} 표면 온도 ${a.add("limit", "yellowMin", LIMITS.yellowMin)}에서 ${a.add("limit", "yellowMax", LIMITS.yellowMax)}까지인 노란 별과 주황 별마다 ${obj(a.add("amount", "yellow", CARD_AMOUNTS.yellow))} 줘요. ${title(8)} ${a.add("limit", "red", LIMITS.red)}보다 낮은 붉은 별마다 ${obj(a.add("amount", "red", CARD_AMOUNTS.red))} 내게 해요.`,
       `${title(3)} 별마다가 아니에요. 표면 온도 ${subj(a.add("limit", "blue", LIMITS.blue))} 넘는 푸른 별을 하나라도 가진 사람은 공문을 편 사람이 아니어도 누구나 ${obj(a.add("amount", "blue", CARD_AMOUNTS.blue))} 받아요.`,
       "별빛이 모자라면 내 별을 우주국에 맡기고 별빛을 받을 수 있어요. **맡긴 별**도 내 별이라 공문에서 함께 세요.",
     ],
   };
   const b = new Facts();
   const seasonGroups = [0, 1, 2, 3]
-    .map(
-      (s) =>
-        `${topic(SEASON_NAMES[s] ?? "")} ${TUTORIAL_BOARD.groups
-          .filter((g) => g.home === s)
-          .map((g) => g.ko)
-          .join("·")}`,
-    )
+    .map((s) => `${topic(SEASON_NAMES[s] ?? "")} ${seasonPairWords(s)}`)
     .join(", ");
   const factNeed = REQUEST_CARDS.find((c) => c.goal.kind === "fact")?.goal;
   const spread = REQUEST_CARDS.find((c) => c.goal.kind === "spread")?.goal;
@@ -707,7 +702,7 @@ function explains(): CardExplain[] {
     body: [
       `같은 별자리 별을 모두 가지면 **별자리 완성**이에요. ${title(16)} 같은 별자리 별을 둘 이상 가진 별자리마다 ${obj(b.add("amount", "lineSurvey", CARD_AMOUNTS.lineSurvey))} 주고, 완성한 별자리에는 ${obj(b.add("amount", "lineSurveyComplete", CARD_AMOUNTS.lineSurveyComplete))} 줘요.`,
       `**관측 의뢰**를 켠 판은 판 처음에 모두 우주국 의뢰서 한 장을 몰래 받아요. 판이 끝나면 모두 펼쳐, 이루었으면 우주국이 ${obj(b.add("bonus", "", NUMBERS.requestBonus))} 줘요. 의뢰에서도 맡긴 별을 내 별로 세요.`,
-      `의뢰는 세 가지예요. 별 사실 의뢰는 밝은 별·푸른 별·붉은 별·먼 별·가까운 별·노란·주황 별 가운데 하나를 ${factNeed?.kind === "fact" ? countWord(factNeed.need) : ""} 가지면 이뤄요. 계절 하늘 지도는 그 계절 별자리 하나를 완성해야 해요. ${copula(seasonGroups)}. 넓은 하늘 순찰은 서로 다른 별자리 ${spread?.kind === "spread" ? countWord(spread.need) : ""}에 별을 하나씩 가지면 이뤄요. 한 별자리에 별을 여럿 가져도 하나로 세요.`,
+      `의뢰는 세 가지예요. 별 사실 의뢰는 밝은 별, 푸른 별, 붉은 별, 먼 별, 가까운 별, 노란 별이나 주황 별 가운데 한 가지를 ${factNeed?.kind === "fact" ? countWord(factNeed.need) : ""} 가지면 이뤄요. 계절 하늘 지도는 그 계절 별자리 하나를 완성해야 해요. ${copula(seasonGroups)}. 넓은 하늘 순찰은 서로 다른 별자리 ${spread?.kind === "spread" ? countWord(spread.need) : ""}에 별을 하나씩 가지면 이뤄요. 한 별자리에 별을 여럿 가져도 하나로 세요.`,
       `판 끝 순위는 **자산**으로 정해요. 별을 사면 별 값만큼 별빛이 줄고, 별은 자산에 별 값의 ${b.add("pct", "", NUMBERS.starAsset)}만 잡혀요. 의뢰 덤은 별빛으로 받아 자산에 그대로 더해져요.`,
       "의뢰 문제는 둘이서 하는 기본 판의 마지막 차례이고, 그 차례는 내가 가장 늦게 해서 내 차례를 마치면 판이 끝나요.",
     ],

@@ -287,6 +287,16 @@ export function seasonPairLabel(season: number): string {
     .join("·");
 }
 export const SEASON_OPTIONS = [0, 1, 2, 3].map(seasonPairLabel);
+/**
+ * 계절 번호 → 「페가수스자리와 안드로메다자리」(설명 문장). 문단 안 긴 가운뎃점 나열은 「·」 뒤에서 줄이 바뀌어,
+ * 문장에서는 「와·과」로 잇는다
+ */
+export function seasonPairWords(season: number): string {
+  const [a = "", b = ""] = TUTORIAL_BOARD.groups
+    .filter((g) => g.home === season)
+    .map((g) => g.ko);
+  return `${wa(a)} ${b}`;
+}
 export const SAME_LABEL = "똑같이 늘어요";
 
 /** 보기 값과 정답 차례. 퀴즈와 시험이 같이 쓴다 */
@@ -649,7 +659,7 @@ function explains(): SkyExplain[] {
   const t2 = NUMBERS.turns.standard[2];
   const t4 = NUMBERS.turns.standard[4];
   const pairs = [0, 1, 2, 3]
-    .map((s) => `${topic(SEASON_NAMES[s] ?? "")} ${seasonPairLabel(s)}`)
+    .map((s) => `${topic(SEASON_NAMES[s] ?? "")} ${seasonPairWords(s)}`)
     .join(", ");
   const season = {
     kind: "explain" as const,
@@ -671,7 +681,7 @@ function explains(): SkyExplain[] {
     body: [
       `**달의 길**을 켠 판은 달이 판 위를 돌아요. 달은 누구든 차례를 마칠 때마다 한 칸씩 가요. 그래서 둘이면 한 돌림에 ${COUNT_WORD[2]} 칸, 넷이면 ${COUNT_WORD[4]} 칸 가요. 달이 있는 별의 별자리는 이용료가 절반이에요. 제철까지 셈한 값의 절반을 ${ro(b.add("unit", "", ROUND_UNIT))} 반올림해요.`,
       `**유성우의 밤**은 판을 만들 때 켤 수 있는 규칙이에요. 켜면 모두가 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례를 하는 동안 제철을 셈하지 않고, 정거장만 본 이용료의 ${obj(b.add("times", "meteor", RULES.meteor))} 내요. 둘이서 하는 기본 판이면 ${b.add("round", "meteor", limit - NUMBERS.meteorRounds + 1)}부터예요.`,
-      "그래서 정거장을 올리거나 별을 고를 때는 지금 판이 아니라 남이 그 별에 멈출 차례의 계절·달·유성우로 셈해요. 내가 그 돌림에 가장 늦게 하면 내 차례를 마친 뒤 다음 돌림이 시작돼, 남이 멈출 때는 계절이 바뀌어 있을 수 있어요.",
+      "그래서 정거장을 올리거나 별을 고를 때는 지금 판이 아니라 남이 그 별에 멈출 차례의 계절과 달, 유성우로 셈해요. 내가 그 돌림에 가장 늦게 하면 내 차례를 마친 뒤 다음 돌림이 시작돼, 남이 멈출 때는 계절이 바뀌어 있을 수 있어요.",
       "아래 문제는 모두 제철 하늘과 달의 길을 켠 기본 판이에요.",
     ],
   };
