@@ -1523,23 +1523,44 @@ export function SsangpiMark({ lite }: { lite: boolean }) {
   );
 }
 
-/** 왼쪽 위 달 숫자. 작은 카드에서는 크게 쓴다 */
+/**
+ * 왼쪽 위 달 숫자의 글자 자리와 그 뒤에 까는 밝은 바탕(2026-12-09: 4월 흑싸리 잎·12월 버들이 숫자와 겹쳐 잘 안 보였다).
+ * 열두 달 모두 같은 꼴이고, 바탕 폭만 숫자 자릿수를 따른다. 작은 카드에서는 숫자를 크게 쓴다
+ */
+export function monthIndexLayout(month: number, lite: boolean) {
+  const twoDigits = month >= 10;
+  const fontSize = lite ? (twoDigits ? 21 : 26) : 12;
+  const text = { x: lite ? 3.5 : 4.5, y: lite ? 24 : 14, fontSize };
+  // 바탕: 글자 폭(세리프 숫자 약 0.55em, 두 자리는 글자 사이 -1)과 높이(숫자 윗선 약 0.72em)에 여백을 둔다
+  const glyphs = (twoDigits ? 2 : 1) * 0.55 * fontSize - (twoDigits ? 1 : 0);
+  const pad = lite ? 1.5 : 1.2;
+  const backing = {
+    x: text.x - pad,
+    y: lite ? 3.5 : 3.8,
+    width: glyphs + pad * 2,
+    height: lite ? 22 : 11.8,
+    rx: lite ? 3 : 2,
+  };
+  return { text, glyphs, backing };
+}
+
+/** 왼쪽 위 달 숫자: 밝은 바탕 위 붉은 숫자 */
 export function MonthIndex({ month, lite }: { month: number; lite: boolean }) {
+  const { text, backing } = monthIndexLayout(month, lite);
   return (
-    <text
-      x={lite ? 3.5 : 4.5}
-      y={lite ? 24 : 14}
-      fontFamily={SERIF}
-      fontSize={lite ? (month >= 10 ? 21 : 26) : 12}
-      fontWeight={800}
-      fill={RED}
-      stroke={PAPER}
-      strokeWidth={lite ? 4 : 2.6}
-      strokeLinejoin="round"
-      paintOrder="stroke"
-      letterSpacing={month >= 10 ? -1 : 0}
-    >
-      {month}
-    </text>
+    <g>
+      <rect {...backing} fill={PAPER} />
+      <text
+        x={text.x}
+        y={text.y}
+        fontFamily={SERIF}
+        fontSize={text.fontSize}
+        fontWeight={800}
+        fill={RED}
+        letterSpacing={month >= 10 ? -1 : 0}
+      >
+        {month}
+      </text>
+    </g>
   );
 }
