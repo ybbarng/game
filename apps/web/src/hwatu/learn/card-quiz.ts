@@ -292,6 +292,8 @@ export interface CardQuiz<A = Ask> {
   concept: CardConcept;
   ask: A;
   options: readonly Answer[];
+  /** 보기가 차례 있는 값(달 차례 등)이라 화면에서 차례를 깨지 않는다(공용 `tutorial/answer-slots.ts`) */
+  ordered?: boolean;
 }
 
 /** 판정: 보기가 앎과 어긋나지 않는가 */

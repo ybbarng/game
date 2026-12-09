@@ -402,6 +402,7 @@ export const LESSONS: readonly Lesson[] = [
         question:
           "♠15로 당선됐어요. 기루다를 ♥로 바꾸려면 최소 몇을 불러야 할까요?",
         options: ["15", "16", "17"],
+        ordered: true,
         answer: 2,
         explain: "기루다를 바꾸면 2 이상 올려야 해요. 15 + 2 = 17이에요.",
       },
@@ -531,6 +532,7 @@ export const LESSONS: readonly Lesson[] = [
         kind: "quiz",
         question: "♥15 공약에 여당이 17장을 가져왔어요. 기본 점수는?",
         options: ["2", "4", "6", "8"],
+        ordered: true,
         answer: 2,
         explain: "(15 − 13) × 2 + (17 − 15) = 4 + 2 = 6이에요.",
       },
@@ -538,9 +540,12 @@ export const LESSONS: readonly Lesson[] = [
         kind: "quiz",
         question:
           "♥15 공약에 여당이 12장만 가져왔어요. 야당 한 사람이 받는 기본 점수는?",
-        options: ["1", "3", "5"],
+        // 오답: 이긴 쪽 공식을 그대로 씀((15 − 13) × 2 + (12 − 15) = 1), 진 쪽 점수를 두 배로 셈(6)
+        options: ["1", "3", "6"],
+        ordered: true,
         answer: 1,
-        explain: "지면 공약 − 득점 = 15 − 12 = 3이에요.",
+        explain:
+          "지면 공약 − 득점 = 15 − 12 = 3이에요. 이긴 쪽 공식을 쓰거나 두 배로 하지 않아요.",
       },
     ],
   },

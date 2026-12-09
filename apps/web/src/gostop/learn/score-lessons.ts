@@ -242,6 +242,8 @@ function scoreQuiz(q: ScoreQuiz): Quiz {
   const answer = scoreAnswer(q);
   const step = collect<Quiz>((say) => ({
     kind: "quiz",
+    // 점수 보기는 자료가 일부러 섞어 둔 차례라 화면에서도 섞는다(공용 `tutorial/answer-slots.ts`)
+    ordered: false,
     question: [
       "먹은 패예요.",
       ...(q.ask.cards.includes(GUKJIN)

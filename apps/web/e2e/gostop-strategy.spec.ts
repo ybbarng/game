@@ -1,3 +1,7 @@
+import RECORD from "../src/gostop/learn/strategy-bench.json" with {
+  type: "json",
+};
+import { LESSON_CONCEPTS } from "../src/gostop/learn/strategy-quiz";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -5,8 +9,18 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * 고스톱 배우기 「기본 전략」 세 단원(gostop/learn/strategy-lessons.ts). 정답·숫자·개념·장면 고르기 기준은 단위 시험
  * (strategy-lessons.test.ts)이 본다. 여기서는 그림이 내 자리에서 보이는 곳마다 한 줄로 나뉘고 보기 카드 셋에만 가·나·다가
  * 붙는지, 물음·풀이 글이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌는지, 세 단원을 끝까지 풀 수 있는지 세 화면 크기로 본다.
- * 단원은 정답 자리를 가·나·다 차례로 돌려 둔다(k번째 문제의 정답은 가·나·다 가운데 k를 셋으로 나눈 나머지 자리).
+ * 정답 화면 자리는 장면 고르기가 공용 셈으로 정해 기록(strategy-bench.json)에 남긴 `at`이다.
  */
+
+/** 단원 문제의 정답 글자(기록 차례) */
+const answersOf = (lesson: string) =>
+  RECORD.problems
+    .filter((p) =>
+      (LESSON_CONCEPTS[lesson] ?? []).includes(
+        p.concept as (typeof LESSON_CONCEPTS)[string][number],
+      ),
+    )
+    .map((p) => TAGS[p.at] as string);
 
 const next = (page: Page) =>
   page.getByRole("button", { name: "다음", exact: true }).click();
@@ -57,8 +71,9 @@ async function explains(page: Page, titles: string[]) {
   }
 }
 
-/** 문제를 끝까지 푼다. 첫 문제는 그림 줄·가·나·다·글 줄바꿈을 보고 스크린샷을 남긴다 */
+/** 문제를 끝까지 푼다(`shot`은 단원 id). 첫 문제는 그림 줄·가·나·다·글 줄바꿈을 보고 스크린샷을 남긴다 */
 async function solveAll(page: Page, shot: string, path: (n: string) => string) {
+  const answers = answersOf(shot);
   for (let k = 0; ; k++) {
     if (await page.getByText("단원 완료!").isVisible()) return k;
     expect(await rowLabels(page)).toEqual(ROWS);
@@ -74,7 +89,8 @@ async function solveAll(page: Page, shot: string, path: (n: string) => string) {
         page.getByRole("button", { name: t, exact: true }),
       ).toBeVisible();
     if (k === 0) await noOverflow(page);
-    const answer = shown[k % shown.length] as string;
+    const answer = answers[k] as string;
+    expect(shown).toContain(answer);
     await page.getByRole("button", { name: answer, exact: true }).click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await noOverflow(page);
@@ -103,7 +119,7 @@ test("고스톱 무엇을 먹을까: 설명 셋, 그림 네 줄과 가·나·다
   const solved = await solveAll(page, "strategy-eat", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(10);
+  expect(solved).toBe(answersOf("strategy-eat").length);
 });
 
 test("고스톱 바닥에 둘 때: 설명 셋, 문제를 끝까지 푼다", async ({
@@ -114,7 +130,7 @@ test("고스톱 바닥에 둘 때: 설명 셋, 문제를 끝까지 푼다", asyn
   const solved = await solveAll(page, "strategy-floor", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(5);
+  expect(solved).toBe(answersOf("strategy-floor").length);
 });
 
 test("고스톱 박 피하기: 설명 셋, 박 비율까지 적은 풀이도 넘치지 않고 문제를 끝까지 푼다", async ({
@@ -125,5 +141,7 @@ test("고스톱 박 피하기: 설명 셋, 박 비율까지 적은 풀이도 넘
   const solved = await solveAll(page, "strategy-bak", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(10);
+  // 박 단원은 피박 문제만(광박은 설명 글에만, 2026-12-10)
+  expect(solved).toBe(answersOf("strategy-bak").length);
+  expect(solved).toBe(6);
 });

@@ -20,8 +20,9 @@ import { describe, expect, it } from "vitest";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { boardProblems } from "@/hwatu/learn/realism";
 import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
-import { groupFaults } from "@/hwatu/learn/strategy-select-suite";
+import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
 import { toneProblems } from "@/study/tone";
+import { slotFaults } from "@/tutorial/answer-slots";
 
 import { minhwatuLessons } from "../tutorial";
 import RECORD from "./yak-bench.json";
@@ -36,6 +37,7 @@ import {
   ROW_NAMES,
   type StatusAnswer,
   statusAnswerWith,
+  statusSlots,
   YAK_RECORD,
   YAK_STEP_FACTS,
   YAK_STEP_PROBLEM,
@@ -56,11 +58,13 @@ import {
   PICK_MARGIN,
   pickMargin,
   pickWith,
+  problemKey,
   SEAT_NAMES,
   sameMove,
   screenOrder,
   shortcutHits,
   shortcutOk,
+  slotSeed,
   splittingConcepts,
   takenShortcuts,
   YAK_CONCEPTS,
@@ -112,9 +116,9 @@ function holdersRule(captured: readonly (readonly string[])[], yak: YakId) {
 
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 yak.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    // 엔진 6 + 화투 3 + 컴퓨터 판단 1 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘 3 + 판정·굴려 보기·고르기 3
-    // (경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(yakSourceCount()).toBe(17);
+    // 엔진 6 + 화투 3 + 컴퓨터 판단 1 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘 3 + 정답 자리 공용 셈·공용 지름길 정의 2
+    // + 판정·굴려 보기·고르기 3(경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(yakSourceCount()).toBe(19);
     expect(RECORD.source).toBe(yakSourceHash());
   });
 
@@ -256,22 +260,48 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다", () => {
+  const groupRules = {
+    lessonOf,
+    lessonTarget: () => PROBLEMS.length,
+    perConcept: (c: YakConcept) =>
+      PROBLEMS.filter((p) => p.concept === c).length,
+    shortcutHits,
+    naiveAllRight,
+    conceptGroups: true,
+    slotSeed,
+  };
+
+  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(정답 화면 자리와 차례 지름길 포함)", () => {
     const problems = PROBLEM_STEPS.map((q) => ({
       options: q.data.problem.options,
       at: q.step.answer,
       scene: q.data.problem.scene,
       concept: q.data.problem.concept,
     }));
+    expect(groupFaults(problems, groupRules)).toEqual([]);
+  });
+
+  it("문제의 정답 화면 자리는 기록에 남긴 자리이고, 장면 고르기와 같은 공용 셈(lessonSlots)으로 다시 정해도 같다", () => {
+    expect(PROBLEM_STEPS.map((q) => q.step.answer)).toEqual(
+      PROBLEMS.map((p) => p.at),
+    );
+    expect(lessonSlots(LESSON_ID, PROBLEMS, groupRules)).toEqual(
+      PROBLEMS.map((p) => p.at),
+    );
+  });
+
+  it("약 판정 퀴즈의 정답 화면 자리는 공용 셈(answerSlots)이 정한 자리이고 고르다", () => {
+    const steps = yakBlockSteps().filter(
+      (s): s is QuizStep => s.kind === "quiz" && s.placed === "약 판정 퀴즈",
+    );
+    const slots = steps.map((s) => s.answer);
+    expect(slots).toEqual(statusSlots());
     expect(
-      groupFaults(problems, {
-        lessonOf,
-        lessonTarget: () => PROBLEMS.length,
-        perConcept: (c) => PROBLEMS.filter((p) => p.concept === c).length,
-        shortcutHits,
-        naiveAllRight,
-        conceptGroups: true,
-      }),
+      slotFaults(
+        "약 판정 퀴즈",
+        slots,
+        steps.map((s) => s.options.length),
+      ),
     ).toEqual([]);
   });
 
@@ -294,7 +324,11 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     (_n, group) => {
       for (const q of group)
         expect(q.data.order).toEqual(
-          screenOrder(q.data.problem.options.length, q.step.answer),
+          screenOrder(
+            q.data.problem.options.length,
+            q.step.answer,
+            problemKey(q.data.problem),
+          ),
         );
       const hits = shortcutHits(
         group.map((q) => ({
@@ -310,7 +344,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("지름길 풀이는 화면 차례로 고른다: 「먹는 카드 광을 고른다」는 광을 먹는 보기를, 없으면 맨 앞을 낸다", () => {
+  it("지름길 풀이는 조건에 맞는 보기 모두를 고른다: 「먹는 카드 광을 고른다」는 광을 먹는 보기를, 없으면 모든 보기를 낸다", () => {
     const scene = { hand: [], floor: ["01g", "02p"], captured: [[], [], []] };
     const pick = (name: string, shown: Move[]) =>
       takenShortcuts()
@@ -319,15 +353,15 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     // 화면 [2월 피로 2월 피를 먹음, 1월 피로 1월 광을 먹음]: 광을 먹는 보기는 화면 1번
     expect(
       pick("먹는 카드 고른다 gwang", [{ card: "02q" }, { card: "01p" }]),
-    ).toBe(1);
-    // 광을 먹는 보기가 없으면 맨 앞
+    ).toEqual([1]);
+    // 광을 먹는 보기가 없으면 모든 보기 가운데 아무거나
     expect(
       pick("먹는 카드 고른다 gwang", [{ card: "02q" }, { card: "03p" }]),
-    ).toBe(0);
+    ).toEqual([0, 1]);
     // 먹는 카드 점수가 가장 큰 보기: 광(20점)을 먹는 1번
     expect(
       pick("먹는 카드 점수가 가장 큰 보기", [{ card: "02q" }, { card: "01p" }]),
-    ).toBe(1);
+    ).toEqual([1]);
   });
 
   it("정답 자리가 한쪽으로 몰리지 않는다(문제·퀴즈 모두 어느 자리도 반을 넘지 않는다)", () => {

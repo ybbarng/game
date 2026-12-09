@@ -275,7 +275,9 @@ const BEFORE_SETTLE: readonly MinhwatuLesson[] = [
       {
         kind: "quiz",
         question: "세 사람이 할 때 내가 홍단을 하면 받는 점수는?",
+        // 오답: 한 사람 몫만 셈(30점), 세 사람 몫으로 셈(90점, 나까지 셈)
         options: ["30점", "60점", "90점"],
+        ordered: true,
         answer: 1,
         explain: "나머지 두 사람에게서 30점씩, **60점**을 받아요.",
       },

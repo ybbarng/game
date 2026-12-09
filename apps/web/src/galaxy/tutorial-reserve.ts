@@ -1132,6 +1132,8 @@ function problem(spec: Spec): ReserveProblem {
         spec.ask.kind === "pay"
           ? [...PAY_OPTIONS]
           : values.map((v) => money(v)),
+      // 금액 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: spec.ask.kind !== "pay",
       answer,
       explain,
     },

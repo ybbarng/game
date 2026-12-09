@@ -199,13 +199,6 @@ describe("「주사위 합」 문제가 가르치는 개념 때문에 풀린다"
     },
   );
 
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    for (const i of [0, 1, 2])
-      expect(
-        SUMS_PROBLEMS.filter((p) => p.quiz.answer === i).length * 2,
-      ).toBeLessThanOrEqual(SUMS_PROBLEMS.length);
-  });
-
   it.each(eachSums.filter(([, p]) => p.ask.kind !== "compare"))(
     "%s: 셈 문제 보기는 서로 20% 넘게 다르다",
     (_id, p) => {
@@ -330,13 +323,6 @@ describe("「어디에 많이 멈추나」 문제가 가르치는 개념 때문�
       expect(misses * 3).toBeGreaterThan(WHERE_PROBLEMS.length);
     },
   );
-
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    for (const i of [0, 1, 2])
-      expect(
-        WHERE_PROBLEMS.filter((p) => p.quiz.answer === i).length * 2,
-      ).toBeLessThanOrEqual(WHERE_PROBLEMS.length);
-  });
 
   it.each(eachWhere)(
     "%s: 견주는 두 값은 「거의 같아요」 가름(20%)에서 넉넉히 떨어져 있다(반올림 하나로 답이 바뀌지 않는다)",

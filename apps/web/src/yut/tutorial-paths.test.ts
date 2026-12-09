@@ -371,12 +371,17 @@ describe("모은 결과 쓰는 차례", () => {
       });
       const tried = met.filter((m) => m !== null);
       const metCount = tried.filter(Boolean).length;
-      const answer = options[quiz.answer];
+      // 화면 보기 차례는 공용 셈이 정한다: 정답 보기 글로 자료의 보기를 찾는다
+      const at = options.findIndex(
+        (o) => o.label === quiz.options[quiz.answer],
+      );
+      const answer = options[at];
+      expect(answer).toBeDefined();
       if (answer && "all" in answer) expect(metCount).toBe(tried.length);
       else if (answer && "none" in answer) expect(metCount).toBe(0);
       else {
         expect(metCount).toBe(1);
-        expect(met[quiz.answer]).toBe(true);
+        expect(met[at]).toBe(true);
       }
     }
   });

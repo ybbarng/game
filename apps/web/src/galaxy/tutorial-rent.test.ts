@@ -15,12 +15,15 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { money } from "./format";
-import { GALAXY_LESSONS } from "./tutorial";
+import { AMOUNT_NAMES, GALAXY_LESSONS } from "./tutorial";
 import {
   ASSET_PROBLEMS,
+  ASSET_TIE_PROBLEM,
   type AssetProblem,
   afterAction,
   assetParts,
+  moneyNamesOf,
+  moneyOptions,
   RENT_PROBLEMS,
   type RentProblem,
   rentWork,
@@ -589,5 +592,50 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
     expect(
       sceneProblems({ kind: "board", players: 4, round: 20, sky: true }),
     ).toEqual([]);
+  });
+});
+
+describe("금액 보기의 오답은 이름 붙은 틀린 셈에서만 나온다", () => {
+  it("보기는 정답과 이름 붙은 틀린 셈 값을 작은 차례로 두고, 0 밑·정답과 같은 값·겹친 값은 뺀다(채우는 값 없음)", () => {
+    const made = moneyOptions(50, [
+      ["반올림 안 함", 48],
+      ["둘 가진 비율", 60],
+      ["정답과 같음", 50],
+      ["겹침", 60],
+      ["0 밑", -10],
+    ]);
+    expect(made.options).toEqual([money(48), money(50), money(60)]);
+    expect(made.answer).toBe(1);
+    expect(made.names).toEqual(["반올림 안 함", null, "둘 가진 비율"]);
+    expect(made.ordered).toBe(true);
+  });
+
+  it("정답과 다른 틀린 셈이 없으면 보기를 만들지 않는다", () => {
+    expect(() => moneyOptions(50, [["정답과 같음", 50]])).toThrow();
+  });
+
+  const quizzes = [
+    ...RENT_PROBLEMS.map((p) => ({ id: `이용료 ${p.id}`, quiz: p.quiz })),
+    ...ASSET_PROBLEMS.filter((p) => p !== ASSET_TIE_PROBLEM).map((p) => ({
+      id: `자산 ${p.id}`,
+      quiz: p.quiz,
+    })),
+  ];
+  it.each(quizzes.map((q) => [q.id, q] as const))(
+    "%s: 정답 말고 모든 보기에 틀린 셈 이름이 붙어 있다",
+    (_id, { quiz }) => {
+      const names = moneyNamesOf(quiz);
+      expect(names?.length).toBe(quiz.options.length);
+      for (const [i, name] of (names ?? []).entries())
+        expect(name === null, quiz.options[i]).toBe(i === quiz.answer);
+    },
+  );
+
+  it("직접 쓴 금액 퀴즈(시리우스·리겔 이용료, 먼 별·1등성 공문)도 모든 오답에 틀린 셈 이름이 붙어 있다", () => {
+    expect(AMOUNT_NAMES).toHaveLength(4);
+    for (const { options, names } of AMOUNT_NAMES) {
+      expect(names).toHaveLength(options.length);
+      expect(names.filter((n) => n === null)).toHaveLength(1);
+    }
   });
 });

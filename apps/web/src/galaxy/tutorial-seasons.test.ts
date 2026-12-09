@@ -406,16 +406,8 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
     expect(misses * 2).toBeGreaterThan(SKY_PROBLEMS.length);
   });
 
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    for (const i of [0, 1, 2, 3]) {
-      const c = SKY_PROBLEMS.filter((p) => p.quiz.answer === i).length;
-      expect(c * 2).toBeLessThanOrEqual(SKY_PROBLEMS.length);
-    }
-  });
-
+  // 보기 자리·순위로 찍는 지름길은 화면 차례로 공용 묶음 시험(tutorial-answer-slots.test.ts)이 본다
   const SHORTCUTS: Record<string, (p: SkyProblem) => number> = {
-    "늘 첫 보기": () => 0,
-    "늘 마지막 보기": (p) => p.quiz.options.length - 1,
     "늘 그림의 지금 계절": (p) =>
       p.ask.kind === "season" ? (sceneFacts(p.scene).season ?? 0) : 0,
   };

@@ -273,6 +273,11 @@ export interface QuizSpec {
   choices: string[];
   /** 맞는 답의 차례(0부터) */
   answer: number;
+  /**
+   * 고를 것이 차례 있는 값(수·크기 말)이라 화면에서 차례를 깨지 않는다(원래 차례나 거꾸로). 수만 든 고를 것이 작은 수부터나
+   * 큰 수부터면 반드시 적는다(시험 `orderFlagFaults`, 공용 `tutorial/answer-slots.ts`)
+   */
+  ordered?: boolean;
   /** 고른 뒤 보여 줄 까닭 한두 문장 */
   why: string;
   /** 틀렸을 때 말(없으면 「아쉬워요. 그림을 다시 보고 골라 보세요.」). 그림에 답이 없는 문제는 무엇을 떠올릴지 적는다 */

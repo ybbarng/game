@@ -10,6 +10,9 @@
  */
 import { pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+
+import { groupFaultsOf } from "@/tutorial/answer-slots";
+
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { FULL_RULES, judgeByCount, rawLiberties } from "./race-eyes";
 import { buildPlay, checkRaceEyes, raceEyesKey } from "./race-eyes-check-suite";
@@ -163,7 +166,9 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
         const [black, white, winner] = eyesQuestions(p, list);
         if (s.winner && winner) {
           total++;
-          if (s.winner(p) === winner.answer) hits++;
+          // 지름길이 고른 쪽(0 흑, 1 백)을 보기 글로 견준다(화면 보기 차례는 공용 셈이 섞는다)
+          if (WINNER_OPTIONS[s.winner(p)] === winner.options[winner.answer])
+            hits++;
         }
         if (s.count)
           for (const [side, q] of [
@@ -181,19 +186,55 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
     },
   );
 
-  it("수 보기는 셋 이상이고, 모자라면 정답 둘레를 위·아래 번갈아 더한다", () => {
-    expect(countOptions(3, [3, 3], true)).toEqual({
-      values: [3, 4, 5],
-      answer: 0,
-    });
-    expect(countOptions(3, [4, 4], false)).toEqual({
-      values: [2, 3, 4],
-      answer: 1,
-    });
-    expect(countOptions(0, [0], false)).toEqual({
-      values: [0, 1, 2],
-      answer: 0,
-    });
+  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)에서 누가 따내나의 정답 자리는 고르고, 차례 지름길·화면 보기 지름길·수 물음의 순위 지름길에 걸리지 않는다(공용 groupFaultsOf)", () => {
+    const asked = eyes
+      .filter((p) => list.includes(p))
+      .flatMap((p) => eyesQuestions(p, list));
+    expect(asked.length).toBe(eyes.length * 3);
+    expect(
+      groupFaultsOf({
+        name: "유가무가·큰 눈 물음",
+        slots: asked.map((q) => q.answer),
+        counts: asked.map((q) => q.options.length),
+        shown: asked.map((q) => q.options),
+        ranks: asked.map((q) => (q.ordered ? q.answer : null)),
+      }),
+    ).toEqual([]);
+  });
+
+  it("수 보기는 정답과 이름 붙은 틀린 셈 값(그 개념만 모르는 셈·공배 칸 그대로)만 작은 것부터 둔다(둘레 값을 지어 채우지 않는다)", () => {
+    expect(countOptions(3, [4, 6])).toEqual({ values: [3, 4, 6], answer: 0 });
+    // 두 틀린 셈이 같으면 보기가 둘로 줄어든다
+    expect(countOptions(3, [4, 4])).toEqual({ values: [3, 4], answer: 0 });
+    expect(countOptions(3, [1, -1])).toEqual({ values: [1, 3], answer: 1 });
+    // 틀린 셈이 모두 정답과 같을 때만 흔한 실수 하나(공배 하나를 빼먹음 −1, 두 번 셈 +1)를 쓴다
+    expect(countOptions(3, [3, 3], -1)).toEqual({ values: [2, 3], answer: 1 });
+    expect(countOptions(3, [3, 3], 1)).toEqual({ values: [3, 4], answer: 0 });
+    expect(countOptions(0, [0, 0], -1)).toEqual({ values: [0, 1], answer: 0 });
+    // 정답이 두 틀린 셈 사이에 끼면 그 개념만 모르는 셈(앞 것)만 둔다
+    expect(countOptions(3, [2, 5])).toEqual({ values: [2, 3], answer: 1 });
+  });
+
+  it("묶음의 수 물음은 틀린 셈이 정답과 달라 보기가 둘 이상이다", () => {
+    for (const p of eyes.filter((x) => list.includes(x))) {
+      const [black, white] = eyesQuestions(p, list);
+      for (const q of [black, white])
+        expect(q?.options.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("물음 전체에서 수 물음은 작은 것부터, 누가 따내나는 흑·백 두 보기를 모두 보인다", () => {
+    for (const p of eyes.filter((x) => list.includes(x))) {
+      const [black, white, winner] = eyesQuestions(p, list);
+      for (const q of [black, white]) {
+        const ns = (q?.options ?? []).map((o) => Number(o.replace("수", "")));
+        expect(ns).toEqual([...ns].sort((a, b) => a - b));
+        expect(q?.ordered).toBe(true);
+      }
+      expect([...(winner?.options ?? [])].sort()).toEqual(
+        [...WINNER_OPTIONS].sort(),
+      );
+    }
   });
 });
 

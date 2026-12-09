@@ -576,10 +576,8 @@ describe("이름 붙인 개념을 알아야 풀린다", () => {
     );
   });
 
+  // 보기 자리·순위로 찍는 지름길은 화면 차례로 공용 묶음 시험(tutorial-answer-slots.test.ts)이 본다
   const SHORTCUTS: Record<string, (p: AuctionProblem) => number> = {
-    "늘 첫 보기": () => 0,
-    "늘 둘째 보기": () => 1,
-    "늘 마지막 보기": (p) => p.quiz.options.length - 1,
     "값 문제는 별 값에 가장 가까운 보기": (p) => {
       const { values } = judge(p.scene, p.ask);
       const price = boardStar(starOf(p.ask)).value;
@@ -598,18 +596,6 @@ describe("이름 붙인 개념을 알아야 풀린다", () => {
         const misses = problems.filter((p) => pick(p) !== p.quiz.answer).length;
         expect(misses * 3, name).toBeGreaterThan(problems.length);
       }
-    },
-  );
-
-  it.each(["bid", "block"] as const)(
-    "%s: 정답 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)",
-    (lesson) => {
-      const problems = AUCTION_PROBLEMS.filter((p) => p.lesson === lesson);
-      const counts = new Map<number, number>();
-      for (const p of problems)
-        counts.set(p.quiz.answer, (counts.get(p.quiz.answer) ?? 0) + 1);
-      for (const [at, n] of counts)
-        expect(n * 2, `${at}번 보기`).toBeLessThanOrEqual(problems.length);
     },
   );
 

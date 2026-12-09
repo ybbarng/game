@@ -1009,6 +1009,8 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `${SIZE_STORY.B.up}점짜리`,
           "0점짜리",
         ],
+        // 큰 점수부터 차례로 둔 보기라 화면에서 차례를 깨지 않는다
+        ordered: true,
         answer: 0,
         explain: `흑이 먼저 둘 때 느는 ${SIZE_STORY.B.up}점과 백이 먼저 둘 때 줄어드는 ${SIZE_STORY.B.down}점을 더해 ${SIZE_STORY.B.size}점짜리예요.`,
       },

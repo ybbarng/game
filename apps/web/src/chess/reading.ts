@@ -72,6 +72,11 @@ export interface ReadingQuiz {
   choices?: string[];
   /** 보기 단추(폰 섬 수) */
   options?: string[];
+  /**
+   * 보기가 차례 있는 값이라 화면에서 차례를 깨지 않는다(공용 `tutorial/answer-slots.ts`의 `ChoiceQuiz.ordered`와 같은 뜻).
+   * 수만 든 보기가 작은 수부터면 반드시 적는다(시험이 `orderFlagFaults`로 본다)
+   */
+  ordered?: boolean;
   /** 고를 칸에 고리를 둘까(빈 칸을 고를 때) */
   marked?: boolean;
   /** 이 기물을 옮길 칸을 고르는 퀴즈면 그 기물 자리(시험이 고를 칸마다 둘 수 있는 수인지 본다) */
@@ -436,6 +441,7 @@ const PAWN_SET: ReadingSet = {
       question: "백의 폰 섬은 몇 개인가요?",
       ask: { kind: "islands", side: "w" },
       options: ["1개", "2개", "3개", "4개"],
+      ordered: true,
       answer: ["4개"],
     },
     {

@@ -385,6 +385,8 @@ function problem(spec: Spec): SalaryProblem {
       options: values.map((v) =>
         spec.ask.kind === "stash" ? changeLabel(v) : money(v),
       ),
+      // 금액 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: true,
       answer,
       explain,
     },

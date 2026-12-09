@@ -14,6 +14,7 @@ import {
 } from "@game/baseball-engine";
 
 import { copula, obj, subj, topic } from "@/lib/josa";
+import { answerSlots } from "@/tutorial/answer-slots";
 import type { BaseballLesson } from "./tutorial";
 
 const RULES = PUZZLE_RULES;
@@ -148,6 +149,8 @@ function nineQuiz(target: Score, options: readonly string[]): NineQuiz {
         ? {}
         : { scene: { secret: correct, guesses: [NINE_GUESS] } }),
       options: [...options],
+      // 보기는 물을 수라 크기 차례가 아니다(화면에서 섞는다)
+      ordered: false,
       answer,
       explain: [
         meaning(target, NINE_GUESS),
@@ -262,19 +265,38 @@ export function twoClueCandidates(p: TwoClueProblem): string[] {
   ]);
 }
 
+/** 개수 보기 수 */
+const COUNT_CHOICES = 4;
+
 /**
- * 개수 보기 넷: 정답 n과 이어진 수 넷(작은 차례). 정답 자리는 문제마다 0·1·2·3번째를 돌아가며 두되,
- * n보다 작은 보기는 1 이상만 둘 수 있어 n − 1번째보다 뒤로는 못 간다
+ * 개수 보기 넷: 정답 n과 이어진 수 넷(작은 차례). 정답은 `place`번째(0부터)에 둔다. n보다 작은 보기는 1 이상만 둘 수 있어
+ * n − 1번째보다 뒤로는 못 간다(`countPlaces`)
  */
-export function countOptions(n: number, index: number): number[] {
-  const place = Math.min(index % 4, n - 1);
-  return [0, 1, 2, 3].map((i) => n - place + i);
+export function countOptions(n: number, place: number): number[] {
+  if (place > n - 1) throw new Error(`${n}개를 ${place}번째에 둘 수 없다`);
+  return Array.from({ length: COUNT_CHOICES }, (_, i) => n - place + i);
 }
+
+/** 정답 n이 갈 수 있는 순위들 */
+export const countPlaces = (n: number) =>
+  Array.from({ length: COUNT_CHOICES }, (_, i) => i).filter((i) => i <= n - 1);
+
+/**
+ * 문제마다 정답 순위: 묶음 전체를 공용 셈(`tutorial/answer-slots.ts`, 씨앗 `baseball/two-clue`)으로 고르게, 차례 규칙 없이
+ */
+export const TWO_CLUE_PLACES: readonly number[] = (() => {
+  const sizes = TWO_CLUE_PROBLEMS.map((p) => twoClueCandidates(p).length);
+  return answerSlots(
+    "baseball/two-clue",
+    sizes.map(() => COUNT_CHOICES),
+    { allowed: (i, s) => countPlaces(sizes[i] as number).includes(s) },
+  );
+})();
 
 function twoClueQuiz(p: TwoClueProblem, index: number): Quiz {
   const left = twoClueCandidates(p);
   if (left.length === 0) throw new Error(`${p.guesses}: 남는 후보가 없다`);
-  const counts = countOptions(left.length, index);
+  const counts = countOptions(left.length, TWO_CLUE_PLACES[index] as number);
   const [a, b] = p.answers.map(answerLabel) as [string, string];
   const [g1, g2] = p.guesses;
   return {
@@ -282,6 +304,8 @@ function twoClueQuiz(p: TwoClueProblem, index: number): Quiz {
     question: `**${g1}**에 ${a}, **${g2}**에 ${subj(b)} 나왔어요. 남은 후보는 몇 개일까요?`,
     scene: { secret: left[0] as string, guesses: [...p.guesses] },
     options: counts.map((c) => `${c}개`),
+    // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다)
+    ordered: true,
     answer: onlyIndex(
       counts.map((c) => c === left.length),
       `${g1}·${g2}`,

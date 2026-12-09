@@ -9,6 +9,8 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
+import { orderFlagFaults } from "@/tutorial/answer-slots";
+
 import { explainReading, READING_SETS, readingAnswers } from "./reading";
 
 const quizzes = READING_SETS.flatMap((s) => s.quizzes);
@@ -62,6 +64,25 @@ describe("판 읽기 묶음", () => {
   it("보기 고르기는 답 보기가 보기 가운데 하나다", () => {
     for (const q of quizzes.filter((q) => q.options))
       expect(q.options?.filter((o) => q.answer.includes(o))).toHaveLength(1);
+  });
+
+  it("차례대로 놓인 수 보기는 ordered를 적었다(공용 정답 자리 점검 orderFlagFaults)", () => {
+    expect(
+      orderFlagFaults(
+        "체스 판 읽기",
+        quizzes.flatMap((q) =>
+          q.options
+            ? [
+                {
+                  options: q.options,
+                  answer: q.options.findIndex((o) => q.answer.includes(o)),
+                  ...(q.ordered === undefined ? {} : { ordered: q.ordered }),
+                },
+              ]
+            : [],
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it("기물을 옮길 칸을 고르는 퀴즈는 고를 칸이 모두 그 기물이 둘 수 있는 칸이다", () => {

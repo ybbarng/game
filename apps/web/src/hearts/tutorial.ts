@@ -96,6 +96,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         kind: "quiz",
         question: "한 판에 하트 3장과 스페이드 Q를 먹었어요. 몇 점일까요?",
         options: ["3점", "13점", "16점"],
+        ordered: true,
         answer: 2,
         explain: "하트 3장은 3점, 스페이드 Q는 13점이라 모두 16점이에요.",
       },

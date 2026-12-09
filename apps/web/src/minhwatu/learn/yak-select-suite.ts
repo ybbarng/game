@@ -48,6 +48,7 @@ import {
   pickWith,
   sameMove,
   shortcutHits,
+  slotSeed,
   splittingConcepts,
   statusOf,
   valueWith,
@@ -263,6 +264,7 @@ export function selectProblems(
       optionsOk: (options, s) => optionsOk(s, options),
       splitting: splittingConcepts,
       shortcutHits,
+      slotSeed,
       moves: movesOf,
       compare: (s, moves, game) =>
         compareMoves(s, moves, p.worlds, p.seedStart + game),

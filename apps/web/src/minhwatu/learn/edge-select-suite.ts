@@ -5,9 +5,11 @@
  *   차례 임자 손에 있는 순간을 모은다(바닥에 그 달이 0·1·2장). 자리는 차례 임자가 0번이 되게 돌린다.
  * - 판 끝 장면(선·받는 점수)은 달마다 넉 장을 한 사람에게, 또는 둘씩 두 사람에게 주는 글(`endSceneOf`)을 고정 씨앗으로 뽑는다.
  * - 처음 깐 바닥과 먹은 패도 고정 씨앗으로 뽑는다.
- * - 개념마다 문제 넷을 고르고 보기 차례를 섞어, 개념 짝(그 개념만 모르면 틀린 보기 하나, 같은 단원 다른 개념만 모르면 정답)과
- *   지름길 기준(개념 묶음과 단원 묶음 모두 3분의 2에 못 미침, `tutorial/option-shortcuts.ts`), 정답 자리 쏠림 없음을 지나는
- *   조합을 찾는다. 장면이 판에서 나올 수 있는지는 단위 시험이 화투 공용 판정으로 다시 본다.
+ * - 개념마다 문제 넷을 고르고, 공용 셈(`tutorial/answer-slots.ts`)이 개념 묶음마다 고르게·차례 규칙 없이 정한 정답 화면
+ *   자리로 보기를 놓아(차례 없는 보기는 나머지를 통째로 섞고, 가·나·다 보기는 글자 차례를 지킨다), 개념 짝(그 개념만 모르면
+ *   틀린 보기 하나, 같은 단원 다른 개념만 모르면 정답)과 지름길 기준(개념 묶음과 단원 묶음 모두 3분의 2에 못 미침,
+ *   `tutorial/option-shortcuts.ts`), 정답 자리 쏠림·단원 정답 자리 고르기·차례 지름길을 지나는 조합을 찾는다. 화면은 기록의
+ *   보기 차례를 그대로 보인다. 장면이 판에서 나올 수 있는지는 단위 시험이 화투 공용 판정으로 다시 본다.
  */
 import { createRng } from "@game/core";
 import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
@@ -28,6 +30,12 @@ import {
 } from "@game/minhwatu-engine";
 
 import { monthCountProblems } from "@/hwatu/learn/realism";
+import {
+  answerSlots,
+  groupFaultsOf,
+  seedOf,
+  shuffledOrder,
+} from "@/tutorial/answer-slots";
 import {
   answerSpreadFaults,
   optionShortcutFaults,
@@ -245,27 +253,113 @@ function pairOk<
   );
 }
 
-/** 개념마다 후보 무리(`parts`)에서 정한 수만큼 골라 묶음 기준을 지나는 조합(보기 차례를 바꿔 가며) */
+/**
+ * 보기 화면 차례 놓기. 정답 화면 자리는 공용 셈(`tutorial/answer-slots.ts`)이 묶음마다 고르게, 차례 규칙 없이 정하고
+ * (`answerSlots`), 보기는 그 자리에 정답이 오게 놓는다. 화면은 이 차례를 그대로 보인다(단원 글의 `placed`)
+ */
+interface Placer<Q> {
+  /** 정답을 둘 수 있는 화면 자리 */
+  slots(q: Q, answer: string): number[];
+  /** 정답을 `at` 자리에 둔 화면 차례(`key`는 문제마다 같은 섞기를 내는 씨앗) */
+  place(q: Q, answer: string, at: number, key: string): Q;
+}
+
+/** 차례 없는 글·수 보기: 정답을 정한 자리에 두고 나머지 전체를 씨앗으로 섞는다 */
+const plainPlacer = <
+  Q extends { options: readonly string[] },
+>(): Placer<Q> => ({
+  slots: (q) => q.options.map((_, i) => i),
+  place: (q, answer, at, key) => {
+    const order = shuffledOrder(
+      key,
+      q.options.length,
+      q.options.indexOf(answer),
+      at,
+    );
+    return { ...q, options: order.map((k) => q.options[k] as string) };
+  },
+});
+
+/**
+ * 가·나·다 보기는 글자 차례를 지키고, 마지막 보기(「모두 그대로」·「없어요」)만 아무 자리에 넣는다. 그래서 정답이 글자면
+ * 그 글자 차례 자리나 한 칸 뒤에만 올 수 있다(마지막 보기를 앞에 넣으면 한 칸 뒤)
+ */
+const taggedPlacer = <
+  Q extends { options: readonly string[] },
+>(): Placer<Q> => ({
+  slots: (q, answer) => {
+    const a = q.options.indexOf(answer);
+    return a === q.options.length - 1 ? q.options.map((_, i) => i) : [a, a + 1];
+  },
+  place: (q, answer, at, key) => {
+    const tags = q.options.slice(0, -1);
+    const none = q.options.at(-1) as string;
+    const a = q.options.indexOf(answer);
+    // 마지막 보기를 넣을 자리: 정답이 마지막 보기면 `at`, 글자면 정답이 `at`에 오게 앞이나 뒤에서 씨앗으로
+    const room =
+      a === q.options.length - 1
+        ? [at]
+        : at === a
+          ? Array.from({ length: tags.length - a }, (_, k) => a + 1 + k)
+          : Array.from({ length: a + 1 }, (_, k) => k);
+    const p = room[seedOf(key) % room.length] as number;
+    return { ...q, options: [...tags.slice(0, p), none, ...tags.slice(p)] };
+  },
+});
+
+/** 화면 보기 차례를 정한 문제들의 묶음 검사 꼴 */
+const shownOf = <Q extends { options: readonly string[] }>(
+  qs: readonly Q[],
+  answerOf: (q: Q) => string,
+) =>
+  qs.map((q) => ({
+    options: q.options,
+    answer: q.options.indexOf(answerOf(q)),
+  }));
+
+/**
+ * 개념마다 후보 무리(`parts`)에서 정한 수만큼 골라, 공용 셈이 정한 정답 자리로 보기를 놓아 묶음 기준을 지나는 조합.
+ * 고를 때마다 문제와 씨앗(`<seed>#<시도>`)을 바꾼다
+ */
 function chooseGroup<Q extends { options: readonly string[] }>(
   r: Rand,
+  seed: string,
   parts: readonly { pool: readonly Q[]; n: number }[],
   answerOf: (q: Q) => string,
-  reorder: (r: Rand, q: Q) => Q,
+  placerOf: (q: Q) => Placer<Q>,
+  /** 보기 값을 새로 뽑는 문제(받는 점수)는 고를 때마다 새로 뽑는다 */
+  regen: (r: Rand, q: Q) => Q,
   /** 같은 장면 열쇠(한 묶음에 같은 장면을 두 번 쓰지 않는다) */
   sceneKey: (q: Q) => string = (q) => JSON.stringify(q),
 ): Q[] | null {
   const n = parts.reduce((s, p) => s + p.n, 0);
   for (let t = 0; t < 8000; t++) {
-    const chosen = shuffle(
+    const picked = shuffle(
       r,
       parts.flatMap((p) => shuffle(r, p.pool).slice(0, p.n)),
-    ).map((q) => reorder(r, q));
-    if (chosen.length < n) return null;
-    if (new Set(chosen.map(sceneKey)).size < n) continue;
-    const problems = chosen.map((q) => ({
-      options: q.options,
-      answer: q.options.indexOf(answerOf(q)),
-    }));
+    ).map((q) => regen(r, q));
+    if (picked.length < n) return null;
+    if (new Set(picked.map(sceneKey)).size < n) continue;
+    const key = `${seed}#${t}`;
+    const slots = answerSlots(
+      key,
+      picked.map((q) => q.options.length),
+      {
+        allowed: (i, s) => {
+          const q = picked[i] as Q;
+          return placerOf(q).slots(q, answerOf(q)).includes(s);
+        },
+      },
+    );
+    const chosen = picked.map((q, i) =>
+      placerOf(q).place(
+        q,
+        answerOf(q),
+        slots[i] as number,
+        `${key}/${sceneKey(q)}`,
+      ),
+    );
+    const problems = shownOf(chosen, answerOf);
     if (
       answerSpreadFaults(problems).length === 0 &&
       optionShortcutFaults(problems).length === 0
@@ -274,25 +368,6 @@ function chooseGroup<Q extends { options: readonly string[] }>(
   }
   return null;
 }
-
-const reorderPlain = <Q extends { options: readonly string[] }>(
-  r: Rand,
-  q: Q,
-): Q => ({
-  ...q,
-  options: shuffle(r, q.options),
-});
-
-/** 가·나·다 보기는 글자 차례를 지키고, 마지막 보기(「모두 그대로」·「없어요」)만 아무 자리에 넣는다 */
-const reorderTagged = <Q extends { options: readonly string[] }>(
-  r: Rand,
-  q: Q,
-): Q => {
-  const tags = q.options.slice(0, -1);
-  const none = q.options.at(-1) as string;
-  const at = Math.floor(r() * (tags.length + 1));
-  return { ...q, options: [...tags.slice(0, at), none, ...tags.slice(at)] };
-};
 
 /** 단원 차례: 개념을 돌아가며 하나씩(개념 차례는 바퀴마다 섞는다) */
 function interleave<T extends { concept: string }>(
@@ -309,18 +384,29 @@ function interleave<T extends { concept: string }>(
   return out;
 }
 
+/**
+ * 단원 기준: 정답 글 쏠림, 글 보기 지름길, 그리고 화면 정답 자리(보기 수가 같은 문제끼리 고르게, 차례 지름길·화면 보기
+ * 지름길에 걸리지 않게). 자리 검사는 단원 시험과 같은 공용 `groupFaultsOf`로 본다
+ */
 function lessonOk(problems: readonly Problem<string>[]): boolean {
   const ps = problems.map((p) => ({
     options: p.options,
     answer: p.options.indexOf(p.answer),
   }));
-  for (let i = 0; i < 4; i++)
-    if (ps.filter((p) => p.answer === i).length > ps.length / 2) return false;
   const values = problems.map((p) => p.answer);
   for (const v of new Set(values))
     if (values.filter((x) => x === v).length >= problems.length / 2)
       return false;
-  return optionShortcutFaults(ps).length === 0;
+  return (
+    answerSpreadFaults(ps).length === 0 &&
+    optionShortcutFaults(ps).length === 0 &&
+    groupFaultsOf({
+      name: "단원",
+      slots: ps.map((p) => p.answer),
+      counts: ps.map((p) => p.options.length),
+      shown: ps.map((p) => [...p.options]),
+    }).length === 0
+  );
 }
 
 /* ───────────────────────── 나누기와 뒤집기 ───────────────────────── */
@@ -499,9 +585,11 @@ export function selectTurn(seed = 1): TurnRecord[] {
       const sizes = partSizes(pools.length);
       const g = chooseGroup(
         r,
+        `minhwatu/turn-cases/${c}`,
         pools.map((pool, i) => ({ pool, n: sizes[i] as number })),
         answerOf,
-        c === "redeal" ? reorderTagged : reorderPlain,
+        () => (c === "redeal" ? taggedPlacer() : plainPlacer()),
+        (_, q) => q,
         turnSceneKey,
       );
       if (!g)
@@ -779,14 +867,14 @@ export function selectYak(seed = 1): YakRecord[] {
             : formParts(pool, 1);
       const g = chooseGroup(
         r,
+        `minhwatu/yak-names/${c}`,
         parts,
         answerOf,
+        (q) => (q.kind === "pick" ? taggedPlacer() : plainPlacer()),
         (rr, q) =>
-          q.kind === "pick"
-            ? reorderTagged(rr, q)
-            : q.kind === "receive"
-              ? { ...q, options: receiveOptions(rr, yakQuizOf(q)) }
-              : reorderPlain(rr, q),
+          q.kind === "receive"
+            ? { ...q, options: receiveOptions(rr, yakQuizOf(q)) }
+            : q,
         yakSceneKey,
       );
       if (!g)

@@ -7,6 +7,7 @@
 import { type ThrowValue, throwName } from "@game/yut-engine";
 
 import { copula, obj, ro, subj } from "@/lib/josa";
+import { answerSlots } from "@/tutorial/answer-slots";
 import type { YutLesson, YutScene } from "./tutorial";
 import { arrive, pointLabel } from "./tutorial-paths";
 
@@ -152,11 +153,23 @@ interface Says {
  */
 function riskQuiz(
   concept: RiskConcept,
-  scene: RiskScene,
-  answer: 0 | 1,
-  risks: [string, string],
+  written: RiskScene,
+  writtenAnswer: 0 | 1,
+  writtenRisks: [string, string],
   reason: (s: Says) => string,
+  slot: number,
 ): RiskQuiz {
+  // 정답 화면 자리(`slot`, 묶음마다 공용 셈)가 적은 정답과 다르면 두 말을 바꿔 그린다: 가·나 표시, 근거 항목의 말 번호,
+  // 해설의 **가**·**나**, 두 보기의 확률을 함께 바꾼다(가·나 모두 받침이 없어 조사는 그대로다)
+  const flip = slot !== writtenAnswer;
+  const sw = <T extends 0 | 1>(i: T): T => (flip ? ((1 - i) as T) : i);
+  const scene: RiskScene = flip
+    ? {
+        ...written,
+        mine: [written.mine[1], written.mine[0]] as RiskScene["mine"],
+      }
+    : written;
+  const risks = flip ? [writtenRisks[1], writtenRisks[0]] : writtenRisks;
   const { made, facts } = collect((say) => {
     const part =
       (kind: "gap" | "alone") =>
@@ -164,18 +177,23 @@ function riskQuiz(
         say({
           kind,
           scene,
-          piece,
+          piece: sw(piece),
           from,
           shown,
-          ...(use === undefined ? {} : { use }),
+          ...(use === undefined ? {} : { use: sw(use) }),
         });
-    const why = reason({
+    const told = reason({
       gap: part("gap"),
       alone: part("alone"),
       line: (gap, shown) => say(line(gap, shown)),
     });
-    const first = say({ kind: "risk", scene, use: 0, shown: risks[0] });
-    const second = say({ kind: "risk", scene, use: 1, shown: risks[1] });
+    const why = flip
+      ? told.replace(/\*\*(가|나)\*\*/g, (_m, t: string) =>
+          t === "가" ? "**나**" : "**가**",
+        )
+      : told;
+    const first = say({ kind: "risk", scene, use: 0, shown: risks[0] ?? "" });
+    const second = say({ kind: "risk", scene, use: 1, shown: risks[1] ?? "" });
     return `${why} 잡힐 확률은 ${first}, ${copula(second)}.`;
   });
   return {
@@ -184,13 +202,35 @@ function riskQuiz(
       question: `모은 결과 ${obj(`**${throwName(scene.value)}**`)} 어느 말에 써야 잡힐 확률이 낮을까요?`,
       scene: riskYutScene(scene),
       options: [...LABELS],
-      answer,
+      answer: slot,
       explain: made,
+      placed: RISK_SLOT_SEED,
     },
     concept,
     scene,
     facts,
   };
+}
+
+/** 정답 화면 자리를 정하는 씨앗(문제 열을 한 묶음으로) */
+const RISK_SLOT_SEED = "yut/risk";
+
+/** 문제 자료(적은 대로): 개념, 장면, 정답(0 가, 1 나), 가·나에 쓸 때 확률, 까닭 */
+type RiskSpec = [
+  RiskConcept,
+  RiskScene,
+  0 | 1,
+  [string, string],
+  (s: Says) => string,
+];
+
+/** 문제 묶음: 정답 화면 자리는 공용 셈(`answerSlots`)이 정한다 */
+function riskQuizzes(specs: readonly RiskSpec[]): RiskQuiz[] {
+  const slots = answerSlots(
+    RISK_SLOT_SEED,
+    specs.map(() => LABELS.length),
+  );
+  return specs.map((s, i) => riskQuiz(...s, slots[i] as number));
 }
 
 /** 바깥 길 n번 칸(1~19)으로 가는 길: 4칸씩 가다 나머지(모·뒷모 칸에 멈추지 않는다) */
@@ -234,95 +274,95 @@ export const RISK_EXPLAIN: RiskExplain = (() => {
   return { step: { kind: "explain", ...made }, facts };
 })();
 
-export const RISK_QUIZZES: readonly RiskQuiz[] = [
+export const RISK_QUIZZES: readonly RiskQuiz[] = riskQuizzes([
   // 3칸 앞 말을 4칸 앞으로. 뒷모 칸에 멈추는 쪽이 더 나아가지만 가가 위험한 거리에 남는다
-  riskQuiz(
+  [
     "progress",
     { mine: [outer(15), outer(9)], opp: [outer(12)], value: 1 },
     0,
     ["13.4%", "42.6%"],
     (s) =>
       `**가**는 ${s.gap(0, 0, "3칸 앞")}에 있어요. 도를 쓰면 ${ro(s.gap(0, 0, "4칸 앞", 0))} 가고, 9번 칸에 남는 **나**는 상대 말 뒤라 거의 잡히지 않아요. **나**에 쓰면 뒷모 칸에 서고, **가**는 그 자리에 남아요.`,
-  ),
+  ],
   // 1칸 앞 말을 2칸 앞으로 옮기면 더 위험하다
-  riskQuiz(
+  [
     "distance",
     { mine: [outer(13), outer(18)], opp: [outer(12)], value: 1 },
     1,
     ["41.3%", "20.4%"],
     (s) =>
       `**가**는 ${s.gap(0, 0, "1칸 앞")}에 있어요. 도를 쓰면 ${ro(s.gap(0, 0, "2칸 앞", 0))} 가서 더 위험해져요. **나**에 쓰면 **가**가 그 자리에 남아요.`,
-  ),
+  ],
   // 더 멀리 가도 윷·모 뒤에 개·걸이 붙어 닿는 거리면 더 잘 잡힌다
-  riskQuiz(
+  [
     "bonus",
     { mine: [outer(17), outer(7)], opp: [outer(12)], value: 2 },
     1,
     ["6.7%", "4.7%"],
     (s) =>
       `**가**에 개를 쓰면 **가**는 ${s.gap(0, 0, "7칸 앞", 0)}에 서요. 이 거리는 윷 뒤 걸, 모 뒤 개처럼 흔한 결과를 이어 써서 닿아요. 7번 칸 **나**도 ${s.gap(1, "home", "7칸 앞")}에 있어, 잡히는 결과가 **가**와 많이 겹쳐요. **나**에 쓰면 **나**는 9번 칸으로 가고 **가**는 ${s.gap(0, 0, "5칸 앞")}에 남아요. 이 거리는 주로 모 한 번이나 윷 뒤 도로 닿아서, 더 가까워도 덜 잡혀요.`,
-  ),
+  ],
   // 상대 말 바로 뒤는 빽도로 잡힌다. 빽도로 한 칸 더 물러나면 닿지 않는다
-  riskQuiz(
+  [
     "back",
     { mine: [outer(11), outer(18)], opp: [outer(12)], value: -1 },
     0,
     ["5.9%", "9.7%"],
     (s) =>
       `**가**는 ${s.gap(0, 0, "1칸 뒤")}에 있어 상대가 빽도로 물러나면 잡혀요. 빽도를 **가**에 쓰면 뒷모 칸으로 물러나요. 상대 말은 빽도로 한 칸만 물러나니 닿지 못해서, **가**가 ${copula(s.alone(0, 0, "0.0%", 0))}. **나**에 쓰면 ${ro(s.gap(1, 0, "5칸 앞", 1))} 물러나고 **가**는 그 자리에 남아요.`,
-  ),
+  ],
   // 빽도로 물러나 가장 위험한 거리를 벗어난다
-  riskQuiz(
+  [
     "distance",
     { mine: [outer(14), outer(16)], opp: [outer(12)], value: -1 },
     0,
     ["25.3%", "82.5%"],
     (s) =>
       `**가**는 ${s.gap(0, 0, "2칸 앞")}, **나**는 ${s.gap(1, 0, "4칸 앞")}에 있어요. 빽도를 **가**에 쓰면 ${ro(s.gap(0, 0, "1칸 앞", 0))} 물러나요. **나**에 쓰면 ${ro(s.gap(1, 0, "3칸 앞", 1))} 물러나 **가**와 함께 가장 위험한 거리에 서요.`,
-  ),
+  ],
   // 판 위에 상대 말이 없어도 판에 없는 상대 말이 들어오며 잡는다
-  riskQuiz(
+  [
     "home",
     { mine: [outer(1), outer(8)], opp: [], value: 2 },
     1,
     ["42.5%", "14.4%"],
     (s) =>
       `판 위에 상대 말이 없어도 판에 없는 상대 말이 들어오며 잡을 수 있어요. **가**에 개를 쓰면 **가**는 ${s.gap(0, "home", "3칸 앞", 0)}에 서요. **나**에 쓰면 **나**는 뒷모 칸에 서서 거의 잡히지 않고, **가**는 ${s.gap(0, "home", "1칸 앞")}에 남아요.`,
-  ),
+  ],
   // 두 말이 같은 거리면 잡히는 결과가 겹쳐 덜 위험하다
-  riskQuiz(
+  [
     "share",
     { mine: [outer(2), outer(15)], opp: [outer(12)], value: 1 },
     0,
     ["41.8%", "48.9%"],
     (s) =>
       `**가**에 도를 쓰면 **가**는 ${s.gap(0, "home", "3칸 앞", 0)}, **나**는 ${s.gap(1, 0, "3칸 앞")}에 있어요. **나**에 쓰면 **가**는 ${s.gap(0, "home", "2칸 앞")}, **나**는 ${s.gap(1, 0, "4칸 앞", 1)}에 있어요. 두 말이 같은 거리에 있으면 잡히는 결과가 겹쳐서, 거리가 다를 때보다 덜 위험해요.`,
-  ),
+  ],
   // 뒷모 칸에 멈춘 상대 말은 지름길로 꺾어 바로 앞 바깥 길 칸으로 오지 않는다
-  riskQuiz(
+  [
     "shortcut",
     { mine: [outer(9), outer(13)], opp: [AT_BACK_MO, outer(15)], value: 3 },
     0,
     ["1.2%", "18.8%"],
     (s) =>
       `뒷모 칸에 멈춘 상대 말은 다음에 지름길로 꺾어서 바깥 길 앞쪽 칸으로 오지 않아요. **가**에 걸을 쓰면 **가**는 12번 칸에 서요. 번호로는 그 말 바로 앞쪽이지만 **가**가 ${copula(s.alone(0, 0, "0.0%", 0))}. **나**에 쓰면 **나**는 ${s.gap(1, 1, "1칸 앞", 1)}에 서고, **가**는 ${s.gap(0, 0, "1칸 뒤")}에 남아요.`,
-  ),
+  ],
   // 뒷모 칸에 멈춘 상대 말은 지름길로 꺾어 방을 노린다
-  riskQuiz(
+  [
     "shortcut",
     { mine: [MO_SECOND, outer(12)], opp: [AT_BACK_MO], value: 1 },
     1,
     ["41.7%", "1.9%"],
     (s) =>
       `뒷모 칸에 멈춘 상대 말은 다음에 지름길로 꺾어요. **가**에 도를 쓰면 방에 서서 ${subj(s.gap(0, 0, "3칸 앞", 0))} 돼요. **나**는 번호로는 그 말 앞이지만, 도를 써서 13번 칸에 서도 **나**가 ${copula(s.alone(1, 0, "0.6%", 1))}. 빽도로 물러났다가 윷을 써야만 닿아요.`,
-  ),
+  ],
   // 상대 말 셋(판에 없는 말 포함)이 같은 결과로만 잡게 모으면, 더한 값보다 훨씬 덜 위험하다
-  riskQuiz(
+  [
     "share",
     { mine: [outer(3), MO_SECOND], opp: [AT_MO, AT_BACK_MO], value: 1 },
     1,
     ["52.7%", "41.5%"],
     (s) =>
       `**나**에 도를 쓰면 **나**는 방에 서요. 방은 ${s.gap(1, 0, "3칸 앞", 1)}, ${s.gap(1, 1, "3칸 앞", 1)}에 있고, **가**도 ${s.gap(0, "home", "3칸 앞")}에 남아요. 세 곳 모두 같은 거리라 잡히는 결과가 같아요. **가**에 쓰면 **가**는 ${s.gap(0, "home", "4칸 앞", 0)}, **나**는 ${s.gap(1, 0, "2칸 앞")}에 있어 잡히는 결과가 갈려요. 상대 말마다 확률을 따로 더하면 **나**에 쓸 때가 더 위험해 보이지만, 같은 결과로 여러 말에 닿아도 한 번만 세요.`,
-  ),
-];
+  ],
+]);

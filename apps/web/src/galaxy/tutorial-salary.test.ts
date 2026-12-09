@@ -177,18 +177,8 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
     expect(misses * 2).toBeGreaterThan(SALARY_PROBLEMS.length);
   });
 
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    const counts = [0, 1, 2].map(
-      (i) => SALARY_PROBLEMS.filter((p) => p.quiz.answer === i).length,
-    );
-    for (const c of counts)
-      expect(c * 2).toBeLessThanOrEqual(SALARY_PROBLEMS.length);
-  });
-
-  /** 어림짐작: 값을 셈하지 않고 고르는 법 */
+  /** 어림짐작: 값을 셈하지 않고 고르는 법(자리·순위로 찍는 것은 화면 차례로 공용 묶음 시험이 본다) */
   const SHORTCUTS: Record<string, (p: SalaryProblem) => number> = {
-    "늘 가장 큰 보기": (p) => p.quiz.options.length - 1,
-    "늘 가장 작은 보기": () => 0,
     "늘 기본 지원금 ✦120": (p) =>
       judge(p.ask, p.wrong).values.indexOf(p.ask.kind === "stash" ? 0 : 120),
   };

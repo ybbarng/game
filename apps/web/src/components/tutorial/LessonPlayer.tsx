@@ -4,6 +4,7 @@ import type { Card } from "@game/mighty-engine";
 import { useEffect, useRef, useState } from "react";
 import { useCardTheme } from "@/game/settings";
 import { cn } from "@/lib/cn";
+import { lessonQuizOrders } from "@/tutorial/answer-slots";
 import { termOf } from "@/tutorial/glossary";
 import type { MissionStatus } from "@/tutorial/types";
 
@@ -59,6 +60,11 @@ export function LessonPlayer<View, Event, Scenario, Action>({
   }, [playing, step, attempt, tutorial]);
 
   if (!lesson || !step) return null;
+
+  /** 퀴즈 보기를 보일 차례(원래 보기 번호들). 정답 자리를 단원 목록 전체에 고르게 섞는다 */
+  const shownOrder = (count: number) =>
+    lessonQuizOrders(tutorial.lessons).get(lesson.id)?.[index] ??
+    Array.from({ length: count }, (_, i) => i);
 
   const next = () => {
     // 미션을 마치고 넘어가면 미션 대국을 닫는다(✕에서만 닫으면 컴퓨터가 뒤에서 계속 둔다).
@@ -202,7 +208,8 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 <Scene scenario={step.scene} />
               )}
               <div className="flex flex-col gap-2">
-                {step.options.map((option, i) => {
+                {shownOrder(step.options.length).map((i) => {
+                  const option = step.options[i] as string;
                   const picked = chosen === i;
                   const correct = i === step.answer;
                   return (

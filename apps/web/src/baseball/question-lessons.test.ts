@@ -14,6 +14,8 @@ import {
 } from "@game/baseball-engine";
 import { describe, expect, it } from "vitest";
 
+import { groupFaultsOf } from "@/tutorial/answer-slots";
+
 import { averageLeftOf, canHit, sumSquares } from "./answer-groups";
 import { explainBaseball } from "./kit";
 import RECORD from "./question-bench.json";
@@ -30,7 +32,11 @@ import {
   shortcutOk,
   WITHOUT,
 } from "./question-quality";
-import { QUESTION_SELECT } from "./question-select-suite";
+import {
+  placedProblem,
+  QUESTION_SELECT,
+  questionSlots,
+} from "./question-select-suite";
 import { BASEBALL_LESSONS } from "./tutorial";
 import {
   averageText,
@@ -81,10 +87,40 @@ const inputOf = (q: QuestionQuiz): ShortcutInput => ({
 });
 
 describe("문제 기록", () => {
-  it("기록은 지금 소스(엔진·컴퓨터·난수·셈·고르기 열두 파일)로 고른 것이다. 다르면 bench를 UPDATE=1로 다시 돌린다", () => {
-    expect(questionSourceCount()).toBe(12);
+  it("기록은 지금 소스(엔진·컴퓨터·난수·셈·고르기·정답 자리 공용 셈·공용 지름길 정의 열네 파일)로 고른 것이다. 다르면 bench를 UPDATE=1로 다시 돌린다", () => {
+    expect(questionSourceCount()).toBe(14);
     expect(RECORD.source).toBe(questionSourceHash());
   });
+
+  it.each([
+    ["even", EVEN_QUIZZES],
+    ["outside", OUTSIDE_QUIZZES],
+  ] as const)(
+    "%s: 정답 화면 자리는 공용 셈(questionSlots)이 정한 자리이고, 고르고 차례 지름길에도 걸리지 않는다",
+    (concept, quizzes) => {
+      const slots = quizzes.map((q) => q.problem.answer);
+      const counts = quizzes.map((q) => q.problem.options.length);
+      expect(
+        groupFaultsOf({
+          name: concept,
+          slots,
+          counts,
+          shown: quizzes.map((q) => [...q.problem.options]),
+        }),
+      ).toEqual([]);
+      // 같은 셈으로 다시 정해도 같은 자리·같은 화면 차례가 나온다(들어온 보기 차례와 상관없다)
+      expect(
+        questionSlots(
+          concept,
+          quizzes.map((q) => q.problem),
+        ),
+      ).toEqual(slots);
+      for (const q of quizzes) {
+        expect(placedProblem(q.problem, q.problem.answer)).toEqual(q.problem);
+        expect(q.quiz.placed).toBe(concept);
+      }
+    },
+  );
 
   it("문제는 고르게 나눈다 15개, 후보 밖 10개이고, 장면은 판마다 하나, 앞선 질문 한~세 개, 남은 후보 5~10개다", () => {
     expect([EVEN_QUIZZES.length, OUTSIDE_QUIZZES.length]).toEqual([15, 10]);
@@ -285,11 +321,13 @@ describe("지름길: 어느 겉모습 풀이도 개념 묶음 문제의 3분의 
     expect(new Set(SHORTCUT_NAMES).size).toBe(2755);
   });
 
+  // 정답 화면 자리를 공용 셈으로 정한 뒤(차례 규칙 없이 고르게) 화면 자리를 보는 지름길이 조금 세졌다(고르게 나눈다 7 → 8.5).
+  // 섞기 2,000개 가운데 가장 센 지름길이 가장 덜 맞히는 자리를 고르자 7.5로 줄었다
   it.each([
-    ["고르게 나눈다", evens, 7],
+    ["고르게 나눈다", evens, 7.5],
     ["후보 밖", outsides, 6],
   ] as const)(
-    "%s: 모든 지름길이 기준 안이고, 가장 많이 맞힌 것은 %i개다",
+    "%s: 모든 지름길이 기준 안이고, 가장 많이 맞힌 것은 %s개다",
     (_name, list, top) => {
       const hits = hitsOf(list);
       const over = [...hits].filter(([, h]) => !shortcutOk(h, list.length));
@@ -316,7 +354,7 @@ describe("지름길: 어느 겉모습 풀이도 개념 묶음 문제의 3분의 
       "후보가 아닌 수 빼기 → 가장 작은 수": 7,
       "후보가 아닌 수 빼기 → 둘째로 작은 수": 6,
       "후보가 아닌 수 빼기 → 가장 큰 수": 7,
-      "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기": 7,
+      "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기": 6,
       "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 아무거나": 6.5,
       "후보가 아닌 수 빼기 → 아무거나": 6.666666666666666,
     });

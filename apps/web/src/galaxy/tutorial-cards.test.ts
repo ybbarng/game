@@ -340,28 +340,7 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
     expect(misses * 2).toBeGreaterThan(CARD_PROBLEMS.length);
   });
 
-  it("정답 보기 자리가 한쪽으로 쏠리지 않는다(어느 자리도 절반을 넘지 않는다)", () => {
-    for (const i of [0, 1, 2]) {
-      const c = CARD_PROBLEMS.filter((p) => p.quiz.answer === i).length;
-      expect(c * 2).toBeLessThanOrEqual(CARD_PROBLEMS.length);
-    }
-  });
-
-  const SHORTCUTS: Record<string, (p: CardProblem) => number> = {
-    "늘 첫 보기": () => 0,
-    "늘 마지막 보기": (p) => p.quiz.options.length - 1,
-    "늘 가운데 보기": (p) => Math.floor(p.quiz.options.length / 2),
-  };
-  it.each(Object.keys(SHORTCUTS))(
-    "어림짐작 「%s」은 문제를 3분의 1 넘게 틀린다",
-    (name) => {
-      const pick = SHORTCUTS[name] as (p: CardProblem) => number;
-      const misses = CARD_PROBLEMS.filter(
-        (p) => pick(p) !== p.quiz.answer,
-      ).length;
-      expect(misses * 3).toBeGreaterThan(CARD_PROBLEMS.length);
-    },
-  );
+  // 보기 자리·순위(첫·마지막·가운데)로 찍는 지름길은 화면 차례로 공용 묶음 시험(tutorial-answer-slots.test.ts)이 본다
 });
 
 describe("맡긴 별을 세는 공문과 빼는 공문(설명 글이 엔진과 같다)", () => {

@@ -8,6 +8,7 @@
 import { type ThrowValue, throwName } from "@game/yut-engine";
 
 import { copula, ro, subj, topic } from "@/lib/josa";
+import { answerSlots } from "@/tutorial/answer-slots";
 import type { YutLesson, YutScene } from "./tutorial";
 import { arrive, pointLabel } from "./tutorial-paths";
 
@@ -270,7 +271,49 @@ export const DISTANCE_EXPLAIN: OddsExplain = explainOf((say) => ({
   ],
 }));
 
-export const DISTANCE_QUIZZES: readonly OddsQuiz[] = [
+/** 정답 화면 자리를 정하는 씨앗(말 견주기 묶음) */
+const CLOSER_SLOT_SEED = "yut/closer";
+
+/**
+ * 말 견주기 문제 묶음: 정답 화면 자리는 공용 셈(`answerSlots`)이 정한다. 적은 정답과 다르면 두 말을 바꿔 그린다:
+ * 판정의 말 차례, 그림의 가·나 표시, 근거 항목의 표시, 해설의 **가**·**나**(가·나 모두 받침이 없어 조사는 그대로다).
+ * 견주기가 아닌 문제는 그대로 둔다
+ */
+function placeClosers(quizzes: readonly OddsQuiz[]): OddsQuiz[] {
+  const closers = quizzes.filter((q) => q.judge.kind === "closer");
+  const slots = answerSlots(
+    CLOSER_SLOT_SEED,
+    closers.map((q) => q.quiz.options.length),
+  );
+  const swapTag = (t: string) => (t === "가" ? "나" : "가");
+  return quizzes.map((q) => {
+    const k = closers.indexOf(q);
+    if (k < 0 || q.judge.kind !== "closer") return q;
+    const slot = slots[k] as number;
+    const placed = { ...q.quiz, placed: CLOSER_SLOT_SEED };
+    if (slot === q.quiz.answer) return { ...q, quiz: placed };
+    const [a, b] = q.judge.options as [ThrowValue[], ThrowValue[]];
+    return {
+      judge: { ...q.judge, options: [b, a] },
+      quiz: {
+        ...placed,
+        scene: pair(b, a),
+        answer: slot,
+        explain: q.quiz.explain.replace(
+          /\*\*(가|나)\*\*/g,
+          (_m, t: string) => `**${swapTag(t)}**`,
+        ),
+      },
+      facts: q.facts.map((f) =>
+        f.kind === "throws" && f.mark
+          ? { ...f, mark: swapTag(f.mark) as "가" | "나" }
+          : f,
+      ),
+    };
+  });
+}
+
+export const DISTANCE_QUIZZES: readonly OddsQuiz[] = placeClosers([
   quizOf({ kind: "closer", options: [AT_MO, AT_6] }, (say) => ({
     question: CLOSER,
     scene: pair(AT_MO, AT_6),
@@ -313,8 +356,10 @@ export const DISTANCE_QUIZZES: readonly OddsQuiz[] = [
         "도 자리 말에 **빽도**를 쓰면 이 말의 남은 평균 던지기는 어떻게 될까요?",
       scene: { pieces: [piece(AT_DO)], pending: [-1] },
       options: ["늘어나요", "그대로예요", "줄어요"],
+      // 크기 말이라 차례를 깨지 않는다(늘어나요·그대로예요·줄어요 또는 거꾸로)
+      ordered: true,
       answer: 2,
       explain: `한 칸 뒤 참먹이에 서요. 참먹이에 선 말은 빽도만 아니면 무엇이 나와도 나요. ${say(throws(AT_DO, "7.0번"))}, ${copula(say(throws(AT_START, "1.2번")))}.`,
     }),
   ),
-];
+]);

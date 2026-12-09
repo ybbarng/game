@@ -28,7 +28,6 @@ import {
   toldStrategy,
 } from "./strategy-facts";
 import {
-  answerAt,
   capturesOf,
   GUKJIN,
   gwangOf,
@@ -38,6 +37,7 @@ import {
   type Move,
   piForBak,
   piScored,
+  problemKey,
   SE_TIMES,
   SET_NAMES,
   SETS,
@@ -59,6 +59,8 @@ export interface StrategyProblem {
   concept: StrategyConcept;
   scene: CountScene;
   options: Move[];
+  /** 정답(0번 보기)을 둘 화면 자리(장면 고르기가 공용 `answerSlotsWhere`로 단원마다 정했다) */
+  at: number;
   comparison: Comparison;
 }
 
@@ -351,7 +353,17 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
       const where = gwangScored(scene)
         ? `상대 먹은 패에는 광이 ${opp} 있어 이미 광 점수가 났고`
         : `상대 먹은 패에는 광이 ${opp} 있어 광 점수까지 ${say(quizFact.gwangLeft(scene))} 남았고`;
-      return `${where}, 내 먹은 패에는 광이 없어요. 그래서 ${obj(a)} 내서 광을 먹으면 광박을 피해요.`;
+      // 가져오는 광을 밝힌다(낸 카드가 광이면 그 광, 아니면 바닥에서 가져오는 광)
+      const taken = capturesOf(scene, answer).find(
+        (id) => cardOf(id).kind === "gwang",
+      );
+      const how =
+        taken === undefined
+          ? `${obj(a)} 내서 광을 먹으면`
+          : taken === answer.card
+            ? `${topic(a)} ${say(quizFact.month(cardOf(taken).month))} 광이라, 내서 가져오면`
+            : `${obj(a)} 내면 바닥의 ${say(quizFact.month(cardOf(taken).month))} 광을 가져와`;
+      return `${where}, 내 먹은 패에는 광이 없어요. 그래서 ${how} 광박을 피해요.`;
     }
   }
 }
@@ -404,7 +416,7 @@ function strategyQuiz(index: number, at: number): Quiz {
   const p = STRATEGY_RECORD.problems[index];
   if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
   // 화면 보기 차례: 정답을 `at` 자리에, 나머지는 기록 차례대로(장면 고르기의 지름길 셈과 같은 함수)
-  const order = screenOrder(p.options.length, at);
+  const order = screenOrder(p.options.length, at, problemKey(p));
   const shown = order.map((i) => p.options[i] as Move);
   // 기록 보기 i번의 화면 글자
   const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
@@ -421,6 +433,7 @@ function strategyQuiz(index: number, at: number): Quiz {
       reasonLine(p, tags, say),
       rolloutLine(p, index, tags, say),
     ].join(" "),
+    placed: "문제",
   }));
   STRATEGY_STEP_QUIZ.set(made, { index, problem: p, order });
   return made;
@@ -430,13 +443,13 @@ function strategyQuiz(index: number, at: number): Quiz {
 
 export { LESSON_CONCEPTS };
 
-/** 단원의 문제: 기록 차례대로, 정답 자리를 가·나·다 차례로 돌려 가며(장면 고르기와 같은 `answerAt`) */
+/** 단원의 문제: 기록 차례대로, 정답은 장면 고르기가 공용 셈으로 정해 기록에 남긴 화면 자리에 */
 function quizzesOf(id: string): Quiz[] {
   const concepts = LESSON_CONCEPTS[id] ?? [];
   return STRATEGY_RECORD.problems
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => concepts.includes(p.concept))
-    .map(({ p, i }, k) => strategyQuiz(i, answerAt(k, p.options.length)));
+    .map(({ p, i }) => strategyQuiz(i, p.at));
 }
 
 const basicsPage = () =>

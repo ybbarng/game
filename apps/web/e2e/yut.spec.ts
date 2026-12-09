@@ -16,6 +16,8 @@ import legacy from "../../../packages/yut-engine/src/legacy-y1.fixture.json" wit
   type: "json",
 };
 import { FLAT_ROLL_MS } from "../src/yut/components/toss-timing";
+import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
+import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import {
@@ -697,11 +699,15 @@ test("윷놀이 배우기: 실전 단원에서 가·나 두 말 가운데 남은
   await page.getByRole("button", { name: /실전/ }).click();
   await expect(page.getByText("남은 평균 던지기로 두 말 견주기")).toBeVisible();
   await page.getByRole("button", { name: "다음", exact: true }).click();
-  // 모 칸에 멈춘 말(가)과 한 칸 지나친 6번 칸 말(나)에 표시가 붙는다
-  await expect(page.locator('[data-mark="5"]')).toHaveText("가");
-  await expect(page.locator('[data-mark="6"]')).toHaveText("나");
+  // 모 칸(5번)에 멈춘 말과 한 칸 지나친 6번 칸 말에 가·나 표시가 붙는다(어느 말이 가인지는 공용 셈이 정한 정답 자리로 정해진다)
+  const first = DISTANCE_QUIZZES[0]?.quiz;
+  const marks = first?.scene?.marks ?? [];
+  expect(marks.map((m) => m.point).sort((a, b) => a - b)).toEqual([5, 6]);
+  for (const m of marks)
+    await expect(page.locator(`[data-mark="${m.point}"]`)).toHaveText(m.label);
   await page.screenshot({ path: info.outputPath("yut-distance-quiz.png") });
-  await page.getByRole("button", { name: "나", exact: true }).click();
+  const wrong = first?.options.find((_, i) => i !== first.answer) as string;
+  await page.getByRole("button", { name: wrong, exact: true }).click();
   await expect(page.getByText("아쉬워요")).toBeVisible();
   await page.screenshot({
     path: info.outputPath("yut-distance-explain.png"),
@@ -716,8 +722,10 @@ test("윷놀이 배우기: 실전 단원에서 말 재기 뒤에 잡힐 확률�
   await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
   await page.getByRole("button", { name: /실전/ }).click();
   await page.getByRole("button", { name: "다음", exact: true }).click();
-  // 말 재기 퀴즈 여섯을 맞히고 지나간다
-  for (const answer of ["가", "나", "나", "가", "가", "줄어요"]) {
+  // 말 재기 퀴즈 여섯을 맞히고 지나간다(정답 글자는 공용 셈이 정한 자리)
+  for (const answer of DISTANCE_QUIZZES.map(
+    ({ quiz }) => quiz.options[quiz.answer] as string,
+  )) {
     await page.getByRole("button", { name: answer, exact: true }).click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await page.getByRole("button", { name: "다음", exact: true }).click();
@@ -728,9 +736,12 @@ test("윷놀이 배우기: 실전 단원에서 말 재기 뒤에 잡힐 확률�
     fullPage: true,
   });
   await page.getByRole("button", { name: "다음", exact: true }).click();
-  // 12번 칸 상대 말 3칸 앞 15번 칸 말(가)과 9번 칸 말(나)
-  await expect(page.locator('[data-mark="15"]')).toHaveText("가");
-  await expect(page.locator('[data-mark="9"]')).toHaveText("나");
+  // 12번 칸 상대 말 3칸 앞 15번 칸 말과 9번 칸 말에 가·나 표시(어느 말이 가인지는 공용 셈이 정한 정답 자리로 정해진다)
+  const risk = RISK_QUIZZES[0]?.quiz;
+  const riskMarks = risk?.scene?.marks ?? [];
+  expect(riskMarks.map((m) => m.point).sort((a, b) => a - b)).toEqual([9, 15]);
+  for (const m of riskMarks)
+    await expect(page.locator(`[data-mark="${m.point}"]`)).toHaveText(m.label);
   // 판 아래에 편마다 판에 없는 말(기다리는 말)이 실제 게임 화면처럼 보인다: 상대는 판 위 하나, 판에 없는 말 셋
   await expect(
     page.locator('[data-side="1"] [title="기다리는 말"] > *'),
@@ -739,16 +750,21 @@ test("윷놀이 배우기: 실전 단원에서 말 재기 뒤에 잡힐 확률�
     page.locator('[data-side="0"] [title="기다리는 말"] > *'),
   ).toHaveCount(2);
   await page.screenshot({ path: info.outputPath("yut-risk-quiz.png") });
-  await page.getByRole("button", { name: "나", exact: true }).click();
+  const riskWrong = risk?.options.find((_, i) => i !== risk.answer) as string;
+  await page.getByRole("button", { name: riskWrong, exact: true }).click();
   await expect(page.getByText("아쉬워요")).toBeVisible();
-  await expect(page.getByText(/가에 쓸 때 13\.4%/)).toBeVisible();
+  // 정답 말(15번 칸 말을 4칸 앞으로)에 쓸 때 13.4%
+  const right = risk?.options[risk.answer] as string;
+  await expect(page.getByText(`${right}에 쓸 때 13.4%`)).toBeVisible();
   await page.screenshot({
     path: info.outputPath("yut-risk-answer.png"),
     fullPage: true,
   });
   await page.getByRole("button", { name: "다시 풀기" }).click();
   // 1~5번을 맞히고 6번(판 위에 상대 말이 없고 판에 없는 상대 말 넷)까지 간다
-  for (const answer of ["가", "나", "나", "가", "가"]) {
+  for (const answer of RISK_QUIZZES.slice(0, 5).map(
+    ({ quiz }) => quiz.options[quiz.answer] as string,
+  )) {
     await page.getByRole("button", { name: answer, exact: true }).click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await page.getByRole("button", { name: "다음", exact: true }).click();

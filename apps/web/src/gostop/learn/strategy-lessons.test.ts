@@ -18,7 +18,7 @@ import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { groupFaults } from "@/hwatu/learn/strategy-select-suite";
+import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
 import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
@@ -57,6 +57,7 @@ import {
   pickMargin,
   pickWith,
   piToScore,
+  problemKey,
   SE_TIMES,
   SETS,
   type StrategyConcept,
@@ -67,17 +68,21 @@ import {
   shortcutHits,
   shortcutOk,
   shortcutsFor,
+  slotSeed,
   splittingConcepts,
 } from "./strategy-quiz";
 import { unseenIds, worldOf } from "./strategy-rollout-suite";
 import {
   BAK_CONCEPTS,
+  countFor,
   expertMove,
+  kindShared,
   lessBak,
   MIN_OPTIONS,
   OPTION_COUNT,
   PICK_MARGIN,
   passes,
+  STRATEGY_SELECT,
   sceneProblems,
 } from "./strategy-select-suite";
 
@@ -107,8 +112,8 @@ const CASES = PROBLEMS.map((p, i) => [`${i}번 ${p.concept}`, p] as const);
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 strategy.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
     // 엔진 7 + 화투 3 + 컴퓨터 판단 2 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘·설정·장면 꼴 둘·판정·굴려 보기·고르기 9
-    // (경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(strategySourceCount()).toBe(22);
+    // + 정답 자리 공용 셈·공용 지름길 정의 2(경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(strategySourceCount()).toBe(24);
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
@@ -195,6 +200,19 @@ describe("장면 고르기 기준", () => {
 
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it.each(CASES)(
+    "%s: 피박·내 약 끝내기 문제는 오답 하나 이상이 정답 카드와 같은 종류다(「그 종류를 고른다」가 1/2 이하)",
+    (_n, p) => {
+      expect(kindShared(p.options, p.concept)).toBe(true);
+    },
+  );
+
+  it("종류를 나누지 않은 피박 보기(피 하나에 띠 둘)는 조건을 넘지 못한다", () => {
+    const only = [{ card: "05p" }, { card: "01r" }, { card: "02r" }] as Move[];
+    expect(kindShared(only, "pibak")).toBe(false);
+    expect(kindShared(only, "block")).toBe(true);
+  });
+
+  it.each(CASES)(
     "%s: 모든 개념을 아는 판정은 정답을, 그 개념만 모르는 판정은 다른 보기를 고르고, 두 판정 모두 모든 수 가운데 가름 폭이 넉넉하다",
     (_n, p) => {
       const moves = movesOf(p.scene);
@@ -235,10 +253,12 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("단원마다 가르치는 개념은 모두 문제가 있다", () => {
-    const taught = new Set(PROBLEMS.map((p) => p.concept));
+  it("단원마다 가르치는 개념은 정한 수만큼 문제가 있다(광박은 설명에만, 문제 0)", () => {
     for (const c of Object.values(LESSON_CONCEPTS).flat())
-      expect(taught.has(c), c).toBe(true);
+      expect(PROBLEMS.filter((p) => p.concept === c).length, c).toBe(
+        countFor(STRATEGY_SELECT, c as StrategyConcept),
+      );
+    expect(countFor(STRATEGY_SELECT, "gwangbak")).toBe(0);
   });
 
   it.each(LESSONS.map((l) => [l.id, l] as const))(
@@ -263,15 +283,20 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     "%s: 어느 지름길 풀이도 단원 문제의 3분의 1 넘게 틀린다(정답·오답 양쪽의 종류와 카드)",
     (_id, lesson) => {
       const mine = QUIZZES.filter((q) => q.lesson === lesson);
-      // 단원이 쓴 화면 차례가 지름길 셈의 화면 차례와 같다
+      // 단원이 쓴 화면 차례는 공용 섞기(문제 열쇠)로 정답을 기록의 자리에 둔 것이다
       for (const q of mine)
         expect(q.data.order).toEqual(
-          screenOrder(q.data.problem.options.length, q.step.answer),
+          screenOrder(
+            q.data.problem.options.length,
+            q.step.answer,
+            problemKey(q.data.problem),
+          ),
         );
       const hits = shortcutHits(
         mine.map((q) => ({
           options: q.data.problem.options,
           at: q.step.answer,
+          scene: q.data.problem.scene,
         })),
       );
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, mine.length));
@@ -279,34 +304,70 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(지름길은 3분의 1 넘게, 단원 개념을 모두 모르는 판정은 반 넘게 틀린다)", () => {
+  const count = (pick: (c: StrategyConcept) => boolean) =>
+    PROBLEMS.filter((p) => pick(p.concept as StrategyConcept)).length;
+  const groupRules = {
+    lessonOf,
+    lessonTarget: (lesson: string) =>
+      count((c) => (LESSON_CONCEPTS[lesson] ?? []).includes(c)),
+    perConcept: (c: StrategyConcept) => count((x) => x === c),
+    shortcutHits,
+    naiveAllRight,
+    conceptGroups: true,
+    slotSeed,
+  };
+
+  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(지름길은 3분의 1 넘게, 단원 개념을 모두 모르는 판정은 반 넘게 틀린다, 정답 화면 자리는 고르고 차례 지름길에도 걸리지 않는다)", () => {
     const problems = QUIZZES.map((q) => ({
       options: q.data.problem.options,
       at: q.step.answer,
       scene: q.data.problem.scene,
       concept: q.data.problem.concept as StrategyConcept,
     }));
-    const count = (pick: (c: StrategyConcept) => boolean) =>
-      problems.filter((p) => pick(p.concept)).length;
-    expect(
-      groupFaults(problems, {
-        lessonOf,
-        lessonTarget: (lesson) =>
-          count((c) => (LESSON_CONCEPTS[lesson] ?? []).includes(c)),
-        perConcept: (c) => count((x) => x === c),
-        shortcutHits,
-        naiveAllRight,
-        conceptGroups: true,
-      }),
-    ).toEqual([]);
+    expect(groupFaults(problems, groupRules)).toEqual([]);
   });
 
-  it("지름길 풀이는 화면 차례로 고른다: 「광을 고른다」는 광 보기의 화면 자리를, 고를 것이 없으면 맨 앞을 낸다", () => {
-    const gwangFirst = shortcutsFor([]).find((s) => s.name === "고른다 gwang");
-    expect(gwangFirst?.pick([{ card: "02a" }, { card: "01g" }])).toBe(1);
-    expect(gwangFirst?.pick([{ card: "02a" }, { card: "05r" }])).toBe(0);
+  it.each(LESSONS.map((l) => [l.id, l] as const))(
+    "%s: 정답 화면 자리는 기록에 남긴 자리이고, 장면 고르기와 같은 공용 셈(lessonSlots)으로 다시 정해도 같다",
+    (id, lesson) => {
+      const mine = QUIZZES.filter((q) => q.lesson === lesson);
+      const recorded = mine.map((q) => q.data.problem.at);
+      expect(mine.map((q) => q.step.answer)).toEqual(recorded);
+      expect(
+        lessonSlots(
+          id,
+          mine.map((q) => ({
+            options: q.data.problem.options,
+            scene: q.data.problem.scene,
+            concept: q.data.problem.concept as StrategyConcept,
+          })),
+          groupRules,
+        ),
+      ).toEqual(recorded);
+    },
+  );
+
+  it("지름길 풀이는 조건에 맞는 보기 모두를 고르고(없으면 모든 보기), 그 가운데 정답이 있으면 1 ÷ 수로 센다", () => {
+    const gwang = shortcutsFor([]).find((s) => s.name === "고른다 gwang");
+    expect(gwang?.pick([{ card: "02a" }, { card: "01g" }])).toEqual([1]);
+    expect(gwang?.pick([{ card: "02a" }, { card: "05r" }])).toEqual([0, 1]);
+    expect(
+      gwang?.pick([{ card: "01g" }, { card: "05r" }, { card: "03g" }]),
+    ).toEqual([0, 2]);
     const avoid08a = shortcutsFor(["08a"]).find((s) => s.name === "피한다 08a");
-    expect(avoid08a?.pick([{ card: "08a" }, { card: "05r" }])).toBe(1);
+    expect(avoid08a?.pick([{ card: "08a" }, { card: "05r" }])).toEqual([1]);
+    // 정답(기록 0번)이 광 둘 가운데 하나면 반만 맞힌다. 화면 차례와 상관없다
+    const hits = shortcutHits([
+      {
+        options: [
+          { card: "01g" },
+          { card: "05r" },
+          { card: "03g" },
+        ] as unknown as Move[],
+        at: 2,
+      },
+    ]);
+    expect(hits.get("고른다 gwang")).toBe(0.5);
   });
 
   it("정답 자리가 한쪽으로 몰리지 않는다(단원마다 어느 자리도 반을 넘지 않는다)", () => {

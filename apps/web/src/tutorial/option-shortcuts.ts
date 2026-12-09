@@ -11,7 +11,270 @@
  * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
  * 아무거나 고르니 맞힐 확률은 1 ÷ 남은 수다(숫자야구 `question-quality.ts`와 같은 셈).
  * 묶음 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3).
+ *
+ * 모든 게임 배우기의 지름길 정의를 이 파일 한 곳에 둔다. 정답 화면 자리 공용 셈(`answer-slots.ts`)도 여기서 가져다 쓴다.
+ * - 차례 지름길: 앞 문제 정답 자리만 보고 「그 다음 자리」·「같은 자리」로 찍는다(`SEQUENCE_SHORTCUTS`)
+ * - 화면 보기 지름길: 수 보기에서 혼자 차례가 어긋난 보기·그 옆 보기, 가장 좁게 붙은 무리(정답 둘레를 채운 값),
+ *   같은 간격 사슬의 가운데, k번째로 작은·큰 수(`SCREEN_SHORTCUTS`). 정답만 옮기거나 정답 둘레를 지어 채운 보기를 잡는다
+ * - 순위 지름길: 차례 있는 보기(`ordered`)만 모아 가장 작은·큰 값, 가운데, k번째(`RANK_SHORTCUTS`). 오답은 이름 붙은
+ *   틀린 셈에서만 나오므로(고정 규칙 1절) 차례 있는 보기는 자리 고르기에서 빼고 이 지름길로만 본다
+ *
+ * 시험 자리: 공용 튜토리얼 단원은 게임마다 `tutorial-answer-slots.test.ts`(`lesson-answer-slots-suite.ts`, `groupFaultsOf`:
+ * 자리 고르기·차례·화면 보기·순위 지름길, `orderFlagFaults`), 큐브 `quiz-order.test.ts` 둘, 보안·별 따기 배우기
+ * `quiz-slots.test.tsx`. 문제를 고르는 도구가 있는 단원은 고르기와 시험이 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`·
+ * 민화투 `yak-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기 `turn-lessons.test.ts`·
+ * `yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts`
+ * `shortcutChances` 2,755가지), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
+
+/* ───────────────────────── 찍기 기준 ───────────────────────── */
+
+/** 찍기 기준: 3분의 1 넘게 틀린다(맞힌 수 < 전체 × 2/3). 화투 지름길 기준(`shortcutOk`)과 같은 셈 */
+export const guessMissesEnough = (hits: number, total: number) =>
+  total - hits > total / 3 + 1e-9;
+
+/* ───────────────────────── 차례 지름길 ───────────────────────── */
+
+/** 차례 지름길을 따지는 가장 작은 묶음(문제 수) */
+export const SEQUENCE_MIN_GROUP = 5;
+
+/** 앞 문제의 정답 자리만 보고 이번 자리를 찍는 풀이(이번 문제의 보기 수 안으로) */
+export interface SequenceShortcut {
+  name: string;
+  pick: (prev: number, count: number) => number;
+}
+
+export const SEQUENCE_SHORTCUTS: readonly SequenceShortcut[] = [
+  {
+    name: "앞 문제 정답 자리 다음",
+    pick: (prev, count) => (prev + 1) % count,
+  },
+  {
+    name: "앞 문제 정답 자리와 같음",
+    pick: (prev, count) => Math.min(prev, count - 1),
+  },
+];
+
+/** 차례 지름길마다 맞힌 수(둘째 문제부터 센다, `total` = 문제 수 − 1) */
+export function sequenceHits(
+  slots: readonly number[],
+  counts: readonly number[],
+): { name: string; hits: number; total: number }[] {
+  return SEQUENCE_SHORTCUTS.map((s) => {
+    let hits = 0;
+    for (let i = 1; i < slots.length; i++)
+      if (s.pick(slots[i - 1] as number, counts[i] as number) === slots[i])
+        hits++;
+    return { name: s.name, hits, total: Math.max(0, slots.length - 1) };
+  });
+}
+
+/** 차례 지름길이 모두 기준을 넘는가(작은 묶음은 따지지 않는다) */
+export function sequenceOk(
+  slots: readonly number[],
+  counts: readonly number[],
+): boolean {
+  if (slots.length < SEQUENCE_MIN_GROUP) return true;
+  return sequenceHits(slots, counts).every((h) =>
+    guessMissesEnough(h.hits, h.total),
+  );
+}
+
+/* ───────────────────────── 화면 보기 지름길 ───────────────────────── */
+
+/**
+ * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」). 아니면 null.
+ * 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
+ */
+export function numberLike(options: readonly string[]): number[] | null {
+  if (options.length < 2) return null;
+  const parts = options.map((o) => {
+    const m = o.replaceAll(",", "").match(/-?\d+(\.\d+)?/g);
+    return m && m.length === 1
+      ? { n: Number(m[0]), rest: o.replaceAll(",", "").replace(m[0], "#") }
+      : null;
+  });
+  if (parts.some((p) => p === null)) return null;
+  const rest = parts[0]?.rest;
+  if (!parts.every((p) => p?.rest === rest)) return null;
+  return parts.map((p) => p?.n as number);
+}
+
+/** 작은 수부터나 큰 수부터인가 */
+export const monotone = (ns: readonly number[]) =>
+  ns.every((n, i) => i === 0 || n > (ns[i - 1] as number)) ||
+  ns.every((n, i) => i === 0 || n < (ns[i - 1] as number));
+
+/** 수 보기에서 빼면 나머지가 차례가 되는 보기(혼자 차례가 어긋난 보기) */
+export function oddOnes(shown: readonly string[]): number[] {
+  const ns = numberLike(shown);
+  if (!ns || monotone(ns)) return [];
+  return ns.flatMap((_, i) =>
+    monotone(ns.filter((_, k) => k !== i)) ? [i] : [],
+  );
+}
+
+/** 혼자 차례가 어긋난 보기의 옆 보기 */
+export function oddNeighbors(shown: readonly string[]): number[] {
+  const odd = oddOnes(shown);
+  return [...new Set(odd.flatMap((i) => [i - 1, i + 1]))].filter(
+    (i) => i >= 0 && i < shown.length && !odd.includes(i),
+  );
+}
+
+/**
+ * 수 보기에서 다른 보기와 가장 좁은 간격으로 붙은 무리(정답 둘레 값 고르기). 정답 둘레를 일정한 값으로 채운 보기는 정답과
+ * 채운 값이 한 무리로 붙는다. 가장 좁은 간격이 여러 곳이면 그 무리 모두
+ */
+export function tightCluster(shown: readonly string[]): number[] {
+  const ns = numberLike(shown);
+  if (!ns || ns.length < 3) return [];
+  const sorted = ns.map((n, i) => ({ n, i })).sort((a, b) => a.n - b.n);
+  const gaps = sorted
+    .slice(1)
+    .map((x, k) => x.n - (sorted[k] as { n: number }).n);
+  const least = Math.min(...gaps);
+  // 가장 좁은 간격이 모든 간격이면(고르게 벌어진 보기) 무리가 없다
+  if (gaps.every((g) => g === least)) return [];
+  const out = new Set<number>();
+  gaps.forEach((g, k) => {
+    if (g !== least) return;
+    out.add((sorted[k] as { i: number }).i);
+    out.add((sorted[k + 1] as { i: number }).i);
+  });
+  return [...out];
+}
+
+/**
+ * 수 보기에서 같은 간격으로 이어진 가장 긴 사슬(셋 이상)의 가운데(넷이면 가운데 둘). 정답 위·아래를 같은 간격으로 채운 보기는
+ * 정답이 사슬 가운데에 온다
+ */
+export function chainMiddle(shown: readonly string[]): number[] {
+  const ns = numberLike(shown);
+  if (!ns || ns.length < 3) return [];
+  const sorted = ns.map((n, i) => ({ n, i })).sort((a, b) => a.n - b.n);
+  let best: number[] = [];
+  for (let s = 0; s < sorted.length - 2; s++) {
+    const d =
+      (sorted[s + 1] as { n: number }).n - (sorted[s] as { n: number }).n;
+    if (d === 0) continue;
+    const run = [s, s + 1];
+    for (
+      let k = s + 2;
+      k < sorted.length &&
+      (sorted[k] as { n: number }).n - (sorted[k - 1] as { n: number }).n === d;
+      k++
+    )
+      run.push(k);
+    if (run.length >= 3 && run.length > best.length) best = run;
+  }
+  if (best.length === 0) return [];
+  const mid = (best.length - 1) / 2;
+  return best
+    .filter((_, k) => k === Math.floor(mid) || k === Math.ceil(mid))
+    .map((k) => (sorted[k] as { i: number }).i);
+}
+
+/** 수 보기에서 값이 k번째(0부터)로 작은 것(`big`이면 큰 것) */
+function rankPick(shown: readonly string[], k: number, big: boolean): number[] {
+  const ns = numberLike(shown);
+  if (!ns || k >= ns.length) return [];
+  const sorted = [...ns].sort((a, b) => (big ? b - a : a - b));
+  return [ns.indexOf(sorted[k] as number)];
+}
+
+/** 화면에 보인 문제 하나(보기 글은 화면 차례, `at`은 정답 화면 자리) */
+export interface ShownQuiz {
+  shown: readonly string[];
+  at: number;
+}
+
+/** 화면 보기만 보고 고르는 풀이: 고를 수 있는 화면 자리들(여럿이면 1 ÷ 수의 기대값으로 센다) */
+export interface ScreenShortcut {
+  name: string;
+  picks: (shown: readonly string[]) => number[];
+}
+
+export const SCREEN_SHORTCUTS: readonly ScreenShortcut[] = [
+  { name: "화면에서 차례가 어긋난 보기", picks: oddOnes },
+  { name: "차례가 어긋난 보기의 옆 보기", picks: oddNeighbors },
+  { name: "정답 둘레 값 고르기(가장 좁게 붙은 무리)", picks: tightCluster },
+  { name: "같은 간격 사슬의 가운데", picks: chainMiddle },
+  ...[0, 1, 2, 3].flatMap((k) => [
+    {
+      name: `수 보기에서 ${k + 1}번째로 작은 수`,
+      picks: (shown: readonly string[]) => rankPick(shown, k, false),
+    },
+    {
+      name: `수 보기에서 ${k + 1}번째로 큰 수`,
+      picks: (shown: readonly string[]) => rankPick(shown, k, true),
+    },
+  ]),
+];
+
+/** 화면 보기 지름길마다 맞힌 수(기대값) */
+export function screenShortcutHits(
+  quizzes: readonly ShownQuiz[],
+): { name: string; hits: number; total: number }[] {
+  return SCREEN_SHORTCUTS.map((s) => {
+    let hits = 0;
+    for (const q of quizzes) {
+      const p = s.picks(q.shown);
+      if (p.includes(q.at)) hits += 1 / p.length;
+    }
+    return { name: s.name, hits, total: quizzes.length };
+  });
+}
+
+/* ───────────────────────── 차례 있는 보기의 순위 지름길 ───────────────────────── */
+
+/** 차례 있는 보기 문제 하나: 정답 순위(원래 차례에서 0부터)와 보기 수 */
+export interface RankedQuiz {
+  rank: number;
+  count: number;
+}
+
+/** 순위만 보고 고르는 풀이: 고를 수 있는 순위들(여럿이면 1 ÷ 수의 기대값) */
+export interface RankShortcut {
+  name: string;
+  picks: (count: number) => number[];
+}
+
+/**
+ * 차례 있는 보기는 화면에서 원래 차례나 거꾸로만 보여, 정답 순위가 한쪽으로 몰리면 「가장 큰 것」·「가운데」로 찍어 맞힌다.
+ * 오답은 이름 붙은 틀린 셈에서만 나오므로(고정 규칙 1절) 순위를 고르게 맞출 수 없는 묶음도 있다. 그래도 이 지름길들이 묶음
+ * 문제의 3분의 2 넘게 맞히지 못해야 한다
+ */
+export const RANK_SHORTCUTS: readonly RankShortcut[] = [
+  { name: "가장 작은 값", picks: () => [0] },
+  { name: "가장 큰 값", picks: (n) => [n - 1] },
+  {
+    name: "가운데 값",
+    picks: (n) => [
+      ...new Set([Math.floor((n - 1) / 2), Math.ceil((n - 1) / 2)]),
+    ],
+  },
+  { name: "둘째로 작은 값", picks: (n) => (n >= 3 ? [1] : []) },
+  { name: "둘째로 큰 값", picks: (n) => (n >= 3 ? [n - 2] : []) },
+  { name: "셋째로 작은 값", picks: (n) => (n >= 4 ? [2] : []) },
+  { name: "셋째로 큰 값", picks: (n) => (n >= 4 ? [n - 3] : []) },
+];
+
+/** 순위 지름길마다 맞힌 수(기대값) */
+export function rankShortcutHits(
+  quizzes: readonly RankedQuiz[],
+): { name: string; hits: number; total: number }[] {
+  return RANK_SHORTCUTS.map((s) => {
+    let hits = 0;
+    for (const q of quizzes) {
+      const p = s.picks(q.count);
+      if (p.includes(q.rank)) hits += 1 / p.length;
+    }
+    return { name: s.name, hits, total: quizzes.length };
+  });
+}
+
+/* ───────────────────────── 글 보기 지름길 ───────────────────────── */
 
 /** 문제 하나: 화면 차례의 보기와 정답 화면 자리 */
 export interface OptionProblem {
@@ -137,6 +400,21 @@ function shortcutsFor(problems: readonly OptionProblem[]) {
       ]),
     ),
     ...texts.map((t) => ({ name: `「${t}」 고르기`, pick: textIs(t) })),
+    // 화면 보기 지름길(`SCREEN_SHORTCUTS`와 같은 정의): 화면 보기 전체로 셈해, 남은 보기 가운데 그것을 고른다
+    ...[
+      { name: "화면에서 차례가 어긋난 보기", of: oddOnes },
+      { name: "차례가 어긋난 보기의 옆 보기", of: oddNeighbors },
+      { name: "정답 둘레 값 고르기(가장 좁게 붙은 무리)", of: tightCluster },
+      { name: "같은 간격 사슬의 가운데", of: chainMiddle },
+    ].map(({ name, of }) => ({
+      name,
+      pick: ((left, facts) => {
+        const hit = of(facts.map((f) => f.text)).filter((i) =>
+          left.includes(i),
+        );
+        return hit.length > 0 ? hit : [...left];
+      }) as Chooser,
+    })),
   ];
   const chains: Drop[][] = [
     [],
@@ -178,11 +456,11 @@ export function optionShortcutHits(
 }
 
 /** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */
-export const optionShortcutOk = (hits: number, total: number) =>
-  total - hits > total / 3 + 1e-9;
+export const optionShortcutOk = guessMissesEnough;
 
 /**
  * 정답 쏠림: 묶음에서 한 화면 자리나 한 정답 글이 문제의 반을 넘으면 걸린다(없으면 빈 배열).
+ * 문제가 다섯 이상이면 차례 지름길(앞 문제 정답 자리 다음·같음)도 본다.
  * 개념 묶음마다 본다. 지름길 검사와 함께 쓰면 「늘 같은 답」을 문제 고르기 단계에서 미리 막는다
  */
 export function answerSpreadFaults(
@@ -201,6 +479,13 @@ export function answerSpreadFaults(
     problems.map((p) => p.options[p.answer] as string),
   ))
     if (n > half) out.push(`정답 「${text}」 ${n}/${problems.length}`);
+  if (problems.length >= SEQUENCE_MIN_GROUP)
+    for (const h of sequenceHits(
+      problems.map((p) => p.answer),
+      problems.map((p) => p.options.length),
+    ))
+      if (!guessMissesEnough(h.hits, h.total))
+        out.push(`${h.name} ${h.hits}/${h.total}`);
   return out;
 }
 

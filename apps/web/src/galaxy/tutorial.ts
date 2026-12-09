@@ -13,6 +13,7 @@ import {
   matchesFact,
   NUMBERS,
   rentOf,
+  round10,
   SHORT_RULES,
   type StarFact,
 } from "@game/galaxy-engine";
@@ -31,6 +32,8 @@ import {
   AUCTION_RENT_QUIZZES,
   BUY_RENT_QUIZZES,
   LINK_RENT_QUIZZES,
+  type MoneyWrong,
+  moneyOptions,
   REAL_RENT_EXPLAIN,
   REAL_RENT_QUIZZES,
 } from "./tutorial-rent";
@@ -234,20 +237,23 @@ const BRIGHT_PAY = factPay(
   CARD_AMOUNTS.firstMagnitude,
 );
 
-/** 금액 보기 넷: 정답 근처의 배수(정답 자리는 `at`) */
-function amountOptions(
-  answer: number,
-  each: number,
-  at: number,
-): { options: string[]; answer: number } {
-  const values = [0, 1, 2, 3].map((i) => answer + (i - at) * each);
-  const shift = Math.max(0, -Math.min(...values) / each);
-  const shown = values.map((v) => v + shift * each);
-  return {
-    options: shown.map((v) => money(v)),
-    answer: shown.indexOf(answer),
-  };
+/** 금액 보기: 정답과 이름 붙은 틀린 셈 값(공용 `moneyOptions`, 보기마다 틀린 셈 이름은 시험이 본다) */
+function amountOptions(answer: number, wrongs: readonly MoneyWrong[]) {
+  const { names, ...choice } = moneyOptions(answer, wrongs);
+  AMOUNT_NAMES.push({ options: choice.options, names });
+  return choice;
 }
+
+/** 직접 쓴 금액 퀴즈의 보기마다 틀린 셈 이름(시험이 본다) */
+export const AMOUNT_NAMES: { options: string[]; names: (string | null)[] }[] =
+  [];
+
+/** 별 하나의 이용료 셈을 다른 비율로(틀린 셈 값) */
+const rentAt = (id: string, permille: number) =>
+  Math.max(10, round10(boardStar(id).value, permille));
+/** 별 하나의 이용료를 10 단위로 반올림하지 않은 값(틀린 셈 값) */
+const rentUnrounded = (id: string, permille: number) =>
+  Math.round((boardStar(id).value * permille) / 1000);
 
 /** 퀴즈 보기에서 정답을 `at` 자리에 둔다 */
 function placed(correct: string, others: string[], at: number) {
@@ -681,7 +687,14 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         kind: "quiz",
         question: `${ko("Sirius")}(${money(boardStar("Sirius").value)}) 1단 정거장에 멈췄어요. 이용료는?`,
         scene: { ...SIRIUS_ALONE, marked: [squareOfStar("Sirius")] },
-        ...amountOptions(SIRIUS_RENT, 20, 1),
+        ...amountOptions(SIRIUS_RENT, [
+          [
+            "10 단위로 반올림하지 않음",
+            rentUnrounded("Sirius", NUMBERS.rent.single),
+          ],
+          ["둘 가진 비율로 셈", rentAt("Sirius", NUMBERS.rent.pair)],
+          ["별 값을 그대로 냄", boardStar("Sirius").value],
+        ]),
         explain: `별 값의 ${obj(pct(NUMBERS.rent.single))} 10 단위로 반올림해 ${copula(`**${money(SIRIUS_RENT)}**`)}.`,
       },
       ...BUY_RENT_QUIZZES,
@@ -718,7 +731,14 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         kind: "quiz",
         question: `${obj(groupKo("Ori"))} 완성하고 ${ko("Rigel")}(${money(boardStar("Rigel").value)})에 **2단**을 올렸어요. ${ko("Rigel")} 이용료는?`,
         scene: { ...ORION_DONE, marked: [squareOfStar("Rigel")] },
-        ...amountOptions(RIGEL_LEVEL2_RENT, 40, 2),
+        ...amountOptions(RIGEL_LEVEL2_RENT, [
+          ["1단 완성 비율로 셈", rentAt("Rigel", NUMBERS.rent.complete)],
+          ["한 단 위(3단) 비율로 셈", rentAt("Rigel", NUMBERS.rent.level3)],
+          [
+            "10 단위로 반올림하지 않음",
+            rentUnrounded("Rigel", NUMBERS.rent.level2),
+          ],
+        ]),
         explain: `2단은 별 값의 ${pct(NUMBERS.rent.level2)}라 ${copula(`**${money(RIGEL_LEVEL2_RENT)}**`)}.`,
       },
       ...LINK_RENT_QUIZZES,
@@ -743,7 +763,13 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         kind: "quiz",
         question: `${obj(FAR_STARS.map((id) => `${ko(id)}(${lyOf(id)})`).join("·"))} 가졌어요. 「${cardById(4).title}」 공문은 「${cardById(4).text}」예요. 얼마를 받을까요?`,
         scene: { kind: "board", round: 10, stars: mine(...FAR_STARS), card: 4 },
-        ...amountOptions(FAR_PAY, CARD_AMOUNTS.far, 0),
+        ...amountOptions(FAR_PAY, [
+          ["벨라트릭스도 먼 별로 셈", FAR_PAY + CARD_AMOUNTS.far],
+          [
+            "조건을 거꾸로 가까운 별만 셈",
+            FAR_STARS.length * CARD_AMOUNTS.far - FAR_PAY,
+          ],
+        ]),
         explain: `${FACT_LIMITS.far}광년보다 먼 별은 ${copula(
           FAR_STARS.filter((id) => matchesFact(boardStar(id).star, "far"))
             .map((id) => `${ko(id)}(${lyOf(id)})`)
@@ -759,7 +785,10 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
           stars: mine(...BRIGHT_STARS),
           card: 2,
         },
-        ...amountOptions(BRIGHT_PAY, CARD_AMOUNTS.firstMagnitude, 2),
+        ...amountOptions(BRIGHT_PAY, [
+          ["경계의 아다라를 뺌", BRIGHT_PAY - CARD_AMOUNTS.firstMagnitude],
+          ["베젠도 1등급으로 셈", BRIGHT_PAY + CARD_AMOUNTS.firstMagnitude],
+        ]),
         explain: `${FACT_LIMITS.firstMagnitude}등급까지라 ${ko("Adhara")}(${magText(boardStar("Adhara").star.mag)})도 들어가고 ${topic(`${ko("Wezen")}(${magText(boardStar("Wezen").star.mag)})`)} 빠져요. ${copula(`**${money(BRIGHT_PAY)}**`)}.`,
       },
       {
