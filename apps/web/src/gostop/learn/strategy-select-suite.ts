@@ -26,12 +26,19 @@ import {
 import { type Month, monthOf } from "@game/hwatu";
 
 import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
+import {
+  passesWith,
+  type Picked as SharedPicked,
+  type PlayedScene as SharedPlayedScene,
+  type SelectParams as SharedSelectParams,
+  type Split as SharedSplit,
+  selectWith,
+} from "@/hwatu/learn/strategy-select-suite";
 
 import { DEFAULT_GUKJIN } from "../settings";
 
 import { type CountScene, countDeal, ME, OPP } from "./count-quiz";
 import {
-  answerAt,
   clearGap,
   FULL,
   knowingWithout,
@@ -45,7 +52,6 @@ import {
   type StrategyConcept,
   sameMove,
   shortcutHits,
-  shortcutOk,
   splittingConcepts,
   valueWith,
 } from "./strategy-quiz";
@@ -59,12 +65,7 @@ const RULES = { ...MATGO_RULES, gukjin: DEFAULT_GUKJIN };
 const MONTHS: readonly Month[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /** 둬 본 판의 장면 하나 */
-export interface PlayedScene {
-  game: number;
-  /** 내 몇째 차례인지(0부터) */
-  turn: number;
-  scene: CountScene;
-}
+export type PlayedScene = SharedPlayedScene<CountScene>;
 
 /** 장면 꼴에 판 흐름이 다 담기는 차례인가(내 차례, 첫 판, 고·흔들기·폭탄·뻑 없음) */
 function plainTurn(s: GostopState): boolean {
@@ -155,14 +156,8 @@ export function sceneProblems(scene: CountScene): string[] {
   return out;
 }
 
-/** 판정이 그 개념으로 가르는 장면: 보기(정답 + 그 개념만 모르는 판정이 고른 수 + 나머지) */
-export interface Split {
-  concept: StrategyConcept;
-  /** 아는 판정이 고른 수 */
-  answer: Move;
-  /** 그 개념만 모르는 판정이 고른 수 */
-  naive: Move;
-}
+/** 판정이 그 개념으로 가르는 장면: 아는 판정이 고른 수와 그 개념만 모르는 판정이 고른 수 */
+export type Split = SharedSplit<Move, StrategyConcept>;
 
 /** 판정 가름 폭이 이보다 작으면 쓰지 않는다(값이 거의 같은 두 수) */
 export const PICK_MARGIN = 0.15;
@@ -195,16 +190,7 @@ export function expertMove(world: GostopState): Move {
 }
 
 /** 고른 장면 */
-export interface Picked {
-  game: number;
-  turn: number;
-  concept: StrategyConcept;
-  scene: CountScene;
-  /** 보기(정답, 그 개념만 모르는 판정이 고른 수, 나머지는 판정 값 차례) */
-  options: Move[];
-  /** 그 장면의 모든 수와 굴려 보기 결과(1등이 정답) */
-  comparison: Comparison;
-}
+export type Picked = SharedPicked<CountScene, Move, StrategyConcept>;
 
 /** 보기 수: 손패가 셋 이상이면 셋, 둘이면 둘(판 끝 무렵 장면) */
 export const OPTION_COUNT = 3;
@@ -224,16 +210,9 @@ function optionsOf(scene: CountScene, split: Split): Move[] {
   return [split.answer, split.naive, ...ranked].slice(0, OPTION_COUNT);
 }
 
-/** 굴려 보기 기준: 정답이 모든 수 가운데 1등이고, 보기의 다른 수보다 기준 넘게 낫다 */
-export function passes(c: Comparison, options: readonly Move[]): boolean {
-  const best = c.stats[c.best]?.move;
-  if (!best || !options[0] || !sameMove(best, options[0])) return false;
-  return options.slice(1).every((o) => {
-    const i = c.stats.findIndex((s) => sameMove(s.move, o));
-    const g = c.gaps[i];
-    return g !== undefined && clearGap(g);
-  });
-}
+/** 굴려 보기 기준: 정답이 모든 수 가운데 1등이고, 보기의 다른 수보다 기준 넘게 낫다(화투 공용 `passesWith`) */
+export const passes = (c: Comparison, options: readonly Move[]): boolean =>
+  passesWith(c, options, sameMove, clearGap);
 
 /** 박 개념: 정답 수가 그 개념만 모르는 수보다 피박·광박을 쓰는 판이 적어야 한다 */
 export const BAK_CONCEPTS: ReadonlySet<StrategyConcept> = new Set([
@@ -246,10 +225,7 @@ export function lessBak(c: Comparison, answer: Move, naive: Move): boolean {
   return of(answer) < of(naive);
 }
 
-export interface SelectParams {
-  games: number;
-  seedStart: number;
-  worlds: number;
+export interface SelectParams extends SharedSelectParams {
   /** 개념마다 고를 장면 수 */
   perConcept: number;
 }
@@ -265,68 +241,39 @@ export const STRATEGY_SELECT: SelectParams = {
   perConcept: 6,
 };
 
-/** 장면 고르기: 개념마다 기준을 넘는 장면을 앞에서부터 `perConcept`개(한 판에서 하나만) */
+/** 장면 고르기: 개념마다 기준을 넘는 장면을 앞에서부터 `perConcept`개(한 판에서 하나만, 화투 공용 `selectWith`) */
 export function selectProblems(
   p: SelectParams,
   log?: (line: string) => void,
 ): Picked[] {
-  const out: Picked[] = [];
-  const usedGames = new Set<number>();
-  const tally = new Map<StrategyConcept, number>();
-  /** 단원마다 지금까지 고른 문제(보기와 정답 화면 자리) */
-  const lessons = new Map<string, { options: Move[]; at: number }[]>();
-  for (const played of playedScenes(p.games, p.seedStart)) {
-    if (usedGames.has(played.game)) continue;
-    if (sceneProblems(played.scene).length > 0) continue;
-    const splits = splitsOf(played.scene).filter(
-      (s) => (tally.get(s.concept) ?? 0) < p.perConcept,
-    );
-    const split = splits[0];
-    if (!split) continue;
-    const options = optionsOf(played.scene, split);
-    // 보기는 「어느 카드를 낼까」만 묻는다: 먹을 바닥 카드까지 골라야 하는 수가 보기에 있으면 쓰지 않는다
-    if (options.length < MIN_OPTIONS || options.some((o) => o.take)) continue;
-    // 문제는 이름 붙인 개념 하나로만 갈린다: 다른 개념(같은 단원이든 아니든)만 모르는 판정은 정답을 고른다
-    const splitting = splittingConcepts(played.scene, options);
-    if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
-    // 지름길로 풀리지 않게: 이 문제를 더해도 단원의 어느 지름길(종류를 고른다·피한다, 카드를 피한다)도
-    // 다 골랐을 때 3분의 1 넘게 틀릴 수 있는 만큼만 맞힌다
-    const lesson = lessonOf(split.concept);
-    const mine = lessons.get(lesson) ?? [];
-    const candidate = { options, at: answerAt(mine.length, options.length) };
-    const target = p.perConcept * (LESSON_CONCEPTS[lesson]?.length ?? 0);
-    const hits = shortcutHits([...mine, candidate]);
-    if ([...hits.values()].some((h) => !shortcutOk(h, target))) continue;
-    const moves = movesOf(played.scene);
-    const comparison = compareMoves(
-      played.scene,
-      moves,
-      p.worlds,
-      p.seedStart + played.game,
-    );
-    const ok =
-      passes(comparison, options) &&
-      (!BAK_CONCEPTS.has(split.concept) ||
-        lessBak(comparison, options[0] as Move, options[1] as Move));
-    const expert = ok ? expertMove(worldOf(played.scene, createRng(1))) : null;
-    const agree = expert !== null && sameMove(expert, options[0] as Move);
-    log?.(
-      `${split.concept} game ${played.game} turn ${played.turn}: ${ok ? "통과" : "기준 못 넘음"}${ok ? (agree ? ", 고수 같음" : ", 고수 다름") : ""}`,
-    );
-    if (!ok || !agree) continue;
-    usedGames.add(played.game);
-    tally.set(split.concept, (tally.get(split.concept) ?? 0) + 1);
-    lessons.set(lesson, [...mine, candidate]);
-    out.push({
-      game: played.game,
-      turn: played.turn,
-      concept: split.concept,
-      scene: played.scene,
-      options,
-      comparison,
-    });
-    if (STRATEGY_CONCEPTS.every((c) => (tally.get(c) ?? 0) >= p.perConcept))
-      break;
-  }
-  return out;
+  return selectWith<CountScene, Move, StrategyConcept>(
+    {
+      concepts: STRATEGY_CONCEPTS,
+      perConcept: () => p.perConcept,
+      lessonOf,
+      lessonTarget: (lesson) =>
+        p.perConcept * (LESSON_CONCEPTS[lesson]?.length ?? 0),
+      sceneProblems,
+      splits: splitsOf,
+      options: optionsOf,
+      // 보기는 「어느 카드를 낼까」만 묻는다: 먹을 바닥 카드까지 골라야 하는 수가 보기에 있으면 쓰지 않는다
+      optionsOk: (options) =>
+        options.length >= MIN_OPTIONS && !options.some((o) => o.take),
+      splitting: splittingConcepts,
+      // 지름길(낼 카드의 종류를 고른다·피한다, 카드를 피한다)
+      shortcutHits,
+      moves: movesOf,
+      compare: (scene, moves, game) =>
+        compareMoves(scene, moves, p.worlds, p.seedStart + game),
+      // 박 개념은 그 개념만 모르는 수보다 피박·광박을 쓰는 판도 적어야 한다
+      passes: (comparison, options, concept) =>
+        passes(comparison, options) &&
+        (!BAK_CONCEPTS.has(concept) ||
+          lessBak(comparison, options[0] as Move, options[1] as Move)),
+      expertAgrees: (scene, answer) =>
+        sameMove(expertMove(worldOf(scene, createRng(1))), answer),
+    },
+    playedScenes(p.games, p.seedStart),
+    log,
+  );
 }

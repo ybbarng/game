@@ -16,6 +16,8 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "../../../../../packages/gostop-ai/src/knowledge.ts",
     "../../../../../packages/core/src/rng.ts",
     "../../hwatu/learn/realism.ts",
+    "../../hwatu/learn/strategy-pick.ts",
+    "../../hwatu/learn/strategy-select-suite.ts",
     "../settings.ts",
     "./count-quiz.ts",
     "./turn-quiz.ts",

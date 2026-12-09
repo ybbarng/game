@@ -103,8 +103,9 @@ const CASES = PROBLEMS.map((p, i) => [`${i}번 ${p.concept}`, p] as const);
 
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 strategy.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    // 엔진 7 + 화투 3 + 컴퓨터 판단 2 + 난수 1 + 공용 판정·설정·장면 꼴 둘·판정·굴려 보기·고르기 7(경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(strategySourceCount()).toBe(20);
+    // 엔진 7 + 화투 3 + 컴퓨터 판단 2 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘·설정·장면 꼴 둘·판정·굴려 보기·고르기 9
+    // (경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(strategySourceCount()).toBe(22);
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
