@@ -15,7 +15,6 @@ import {
   type FeatureDef,
   type FeatureFacts,
   guessMissesEnough,
-  hitChance,
   type KthDef,
   shortcutTable,
   tableHits,
@@ -207,9 +206,6 @@ export const WITHOUT: Record<QuestionConcept, PartialSolver> = {
   even: pickWithoutEven,
   outside: pickWithoutOutside,
 };
-
-/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률(공용 `option-shortcuts.ts`) */
-export { hitChance };
 
 /* ───────────────────────── 지름길 풀이 ───────────────────────── */
 

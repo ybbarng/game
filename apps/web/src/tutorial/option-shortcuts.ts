@@ -26,7 +26,7 @@
  * `quiz-slots.test.tsx`. 문제를 고르는 도구가 있는 단원은 고르기와 시험이 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`·
  * 민화투 `yak-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기 `turn-lessons.test.ts`·
  * `yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts`
- * `shortcutChances` 2,755가지), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
+ * `shortcutChances` 2,755가지)와 「답 두 개 겹쳐 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
 /* ───────────────────────── 찍기 기준 ───────────────────────── */
@@ -311,11 +311,7 @@ export interface KthDef<K extends string> {
   want: "small" | "large";
 }
 
-/**
- * 값이 있는 보기만 본다(값이 null인 보기는 그 셈에서 빠진다).
- * 그 셈으로 고를 수 없으면(값이 있는 보기가 없거나 k번째가 없으면) 풀이는 그래도 답을 내야 하니 남은 보기 아무거나를 고른다
- * (0으로 세면 고를 수 없는 문제를 늘 틀린다고 봐 맞힌 수를 낮게 센다)
- */
+/** 남은 보기 가운데 그 값이 있는(null이 아닌) 것들 */
 const valued = <K extends string>(
   key: K,
   left: readonly number[],
@@ -323,6 +319,12 @@ const valued = <K extends string>(
 ) => left.filter((i) => (facts[i] as FeatureFacts<K>)[key] !== null);
 const featureOf = <K extends string>(key: K, f: FeatureFacts<K>) =>
   f[key] as number;
+
+/*
+ * 가장 작은·큰 것과 k번째 고르기는 값이 있는 보기만 본다(값이 null인 보기는 그 셈에서 빠진다).
+ * 그 셈으로 고를 수 없으면(값이 있는 보기가 없거나 k번째가 없으면) 풀이는 그래도 답을 내야 하니 남은 보기 아무거나를 고른다
+ * (0으로 세면 고를 수 없는 문제를 늘 틀린다고 봐 맞힌 수를 낮게 센다)
+ */
 
 /** 남은 보기 가운데 값이 가장 작은(큰) 것들 */
 export const extreme =
@@ -398,12 +400,12 @@ export function shortcutTable<
   const picks: { name: string; pick: Chooser<F> }[] = [
     { name: "아무거나", pick: (left) => [...left] },
     ...spec.features.flatMap((f) => [
-      { name: f.min, pick: extreme(f.key, "min") as Chooser<F> },
-      { name: f.max, pick: extreme(f.key, "max") as Chooser<F> },
+      { name: f.min, pick: extreme(f.key, "min") },
+      { name: f.max, pick: extreme(f.key, "max") },
     ]),
     ...spec.kths.map((d) => ({
       name: d.name,
-      pick: kth(d.key, d.k, d.want) as Chooser<F>,
+      pick: kth(d.key, d.k, d.want),
     })),
     ...(spec.picks ?? []),
   ];

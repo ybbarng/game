@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { groupFaultsOf } from "@/tutorial/answer-slots";
+import { hitChance } from "@/tutorial/option-shortcuts";
 
 import { averageLeftOf, canHit, sumSquares } from "./answer-groups";
 import { explainBaseball } from "./kit";
@@ -24,7 +25,6 @@ import { QUESTION_PROBLEMS } from "./question-problems";
 import {
   bestQuestions,
   CRITERIA,
-  hitChance,
   type QuestionConcept,
   SHORTCUT_NAMES,
   type ShortcutInput,
