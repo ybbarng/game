@@ -2,12 +2,18 @@
 // 내용 지문. 소스가 바뀌면 기록이 낡았으니, 단위 시험 tutorial-complete.test.ts가 지문을 견주어 bench를 다시
 // 돌리라고 실패한다(오목 forbidden-play-hash-suite.ts와 같은 방식).
 
-/** 결과를 정하는 소스: 엔진(시험 도우미 빼고), 컴퓨터 판단·두기, 난수, bench 셈 */
+/**
+ * 결과를 정하는 소스: 엔진(시험 도우미 빼고)과 판 자료(사계절 하늘의 별 값·별자리·별 사실), 주사위 해시
+ * (윷 엔진 sha256Hex·chainHash), 컴퓨터 판단·두기, 난수, bench 셈
+ */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
     "../../../../packages/galaxy-engine/src/*.ts",
     "!../../../../packages/galaxy-engine/src/*.test.ts",
     "!../../../../packages/galaxy-engine/src/test-*.ts",
+    "../../../../packages/galaxy-engine/src/sky/seasons.json",
+    "../../../../packages/yut-engine/src/sha256.ts",
+    "../../../../packages/yut-engine/src/chain.ts",
     "../../../../packages/galaxy-ai/src/bots.ts",
     "../../../../packages/galaxy-ai/src/evaluate.ts",
     "../../../../packages/galaxy-ai/src/odds.ts",

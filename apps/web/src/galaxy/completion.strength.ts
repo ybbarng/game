@@ -1,5 +1,5 @@
 /*
- * 중급 「별자리 완성이 승부」 설명 글의 bench 숫자(completion-bench-suite.ts). 1,000판에 약 20초가 걸려
+ * 중급 「별자리 완성이 승부」 설명 글의 bench 숫자(completion-bench-suite.ts). 1,000판에 약 18초(2026-12-09 이 맥에서 잼)가 걸려
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/galaxy/completion.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 tutorial-complete.test.ts는 기록(completion-bench.json)이 지금 소스 지문에 맞는지,
  * 설명 글 숫자가 기록에서 나온 것인지 본다.
