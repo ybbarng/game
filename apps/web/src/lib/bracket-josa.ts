@@ -1,10 +1,13 @@
 /*
- * 닫는 괄호·낫표 바로 뒤에 붙은 조사가 줄 첫머리로 떨어지지 않게 묶을 자리를 찾는다(2026-12-06 처음 온 사람 점검).
- * 낱말 단위 줄바꿈(`break-keep`)도 닫는 괄호 뒤는 끊을 수 있는 자리로 본다. 그래서 좁은 휴대폰 화면에서
- * 「카드(손패) / 가」, 「「원카드!」 / 를」처럼 조사만 다음 줄로 넘어간다(Chrome으로 잼). 큰따옴표(`"원카드!"를`)는 끊지 않는다.
- * 낫표 뒤 조사는 글을 고쳐 피할 수 없어 글은 그대로 두고, 그리는 쪽이 이 자리를 줄이 안 바뀌는 묶음으로 감싼다.
- * 글자를 더 넣지 않으므로(폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
- * 숫자 뒤 %·° 같은 단위 기호 뒤 조사(「2.6% / 예요」)도 같은 까닭으로 묶는다(`unitJosaRanges`, 둘을 합친 것은 `glueRanges`).
+ * 낱말 단위 줄바꿈(`break-keep`)이 낱말 안에서 줄을 바꾸는 자리를 줄바꿈 없는 묶음으로 막을 자리를 찾는다(Chrome으로 잼).
+ * - 닫는 괄호·낫표 뒤 조사(「카드(손패) / 가」, 「「원카드!」 / 를」, 2026-12-06 처음 온 사람 점검): `bracketJosaRanges`.
+ *   큰따옴표(`"원카드!"를`)는 끊지 않는다.
+ * - 숫자 뒤 %·° 같은 단위 기호 뒤 조사(「2.6% / 예요」, 2026-12-09): `unitJosaRanges`.
+ * - 가운뎃점 앞(「하늘 / ·달」, 2026-12-09): `middotRanges`.
+ * - 낱말 바로 뒤 여는 괄호 앞(「활로 / (숨 쉴 곳)」, 2026-12-09): `openBracketRanges`.
+ * 넷을 합친 것이 `glueRanges`이고, 묶음은 모두 한 낱말(빈칸 사이) 안에서 보이는 글자 `GLUE_MAX_CHARS`까지다.
+ * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
+ * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
 
 /** 닫는 괄호·낫표와 짝이 되는 여는 것 */
@@ -16,21 +19,17 @@ const SPACE = /\s/;
  * 묶을 자리 [시작, 끝)들. 끝은 닫는 괄호 뒤에 붙어 이어지는 글(빈칸 앞)까지다. 괄호 안에 빈칸이 없는 짧은 풀이면
  * 시작을 여는 괄호 앞 낱말까지 넓혀(「카드(손패)가」 통째로) 풀이가 뜻하는 말과 떨어지지 않게 한다. 괄호 안에 빈칸이
  * 있으면 그 안에서는 줄을 바꿀 수 있게 닫는 괄호부터 묶는다.
- * `skip`인 글자(굵은 글씨 표시 `**`처럼 그리지 않는 글자)는 괄호와 조사 사이에 있어도 건너뛴다.
+ * 통째로 묶은 낱말이 `GLUE_MAX_CHARS`를 넘으면(「자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에」 24자는 본문 200px에서 261px로
+ * 넘쳤다, 2026-12-09) 닫는 괄호와 뒤 글만 묶고(「)에」), 그것도 넘으면 묶지 않는다.
+ * 글은 굵은 글씨 표시(`**`)를 걷어 낸 보이는 글이다(`RichText`가 걷어 내고 넘긴다).
  */
-export function bracketJosaRanges(
-  text: string,
-  skip: (i: number) => boolean = () => false,
-): [number, number][] {
+export function bracketJosaRanges(text: string): [number, number][] {
   const out: [number, number][] = [];
   let done = 0;
   for (let i = 0; i < text.length; i++) {
     const open = OPEN_OF[text[i] ?? ""];
-    if (!open || skip(i)) continue;
-    let j = i + 1;
-    while (j < text.length && skip(j)) j++;
-    if (!HANGUL.test(text[j] ?? "")) continue;
-    let end = j;
+    if (!open || !HANGUL.test(text[i + 1] ?? "")) continue;
+    let end = i + 1;
     while (end < text.length && !SPACE.test(text[end] ?? "")) end++;
     let start = i;
     for (let k = i - 1; k >= done && !SPACE.test(text[k] ?? ""); k--)
@@ -39,7 +38,8 @@ export function bracketJosaRanges(
         while (start > done && !SPACE.test(text[start - 1] ?? "")) start--;
         break;
       }
-    out.push([start, end]);
+    if (end - start > GLUE_MAX_CHARS) start = i;
+    if (end - start <= GLUE_MAX_CHARS) out.push([start, end]);
     done = end;
     i = end - 1;
   }
@@ -61,34 +61,74 @@ const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
  */
 export const GLUE_MAX_CHARS = 12;
 
-/** 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. `skip`인 글자(굵은 글씨 표시 등)는 건너뛰고 본다 */
-export function unitJosaRanges(
-  text: string,
-  skip: (i: number) => boolean = () => false,
-): [number, number][] {
+/** 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지, `GLUE_MAX_CHARS`자 넘는 낱말은 묶지 않는다 */
+export function unitJosaRanges(text: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of text.matchAll(/\S+/g))
+    if (m[0].length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(m[0]))
+      out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+
+/** 여는 괄호·낫표 */
+const OPENERS = new Set(Object.values(OPEN_OF));
+
+/**
+ * 낱말 바로 뒤에 붙은 여는 괄호·낫표를 앞 낱말과 묶을 자리 [시작, 끝)들(2026-12-09 「활로 / (숨 쉴 곳)라고」).
+ * `break-keep`도 한글·칩 뒤의 여는 괄호 앞은 줄바꿈 자리로 본다(Chrome으로 잼, 「카드 / (손패)가」·「[R] / (오른쪽 면)을」·
+ * 「이것을 / 「원카드」」. 영문·숫자 뒤 「OLL(」·「3(」는 끊지 않는다). 풀이가 무엇을 푸는지 끊겨 읽히지 않게 앞 낱말
+ * 첫머리부터 괄호 안 첫 조각(빈칸 앞)까지, 곧 그 낱말 전체를 묶는다(「활로(숨」). 낱말의 첫 여는 괄호 앞에 다른 글자가
+ * 있을 때만 묶는다(괄호 앞에 빈칸이 있으면 괄호가 낱말 첫머리라 묶지 않는다). 낱말이 `GLUE_MAX_CHARS`를 넘으면 묶지 않는다.
+ * 묶음은 한 낱말 안이라 같은 낱말의 다른 묶음과 합쳐도 길어지지 않는다
+ */
+export function openBracketRanges(text: string): [number, number][] {
   const out: [number, number][] = [];
   for (const m of text.matchAll(/\S+/g)) {
-    const start = m.index;
-    const end = start + m[0].length;
-    let shown = "";
-    for (let i = start; i < end; i++) if (!skip(i)) shown += text[i];
-    if (shown.length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(shown))
-      out.push([start, end]);
+    const first = [...m[0]].findIndex((c) => OPENERS.has(c));
+    if (first > 0 && m[0].length <= GLUE_MAX_CHARS)
+      out.push([m.index, m.index + m[0].length]);
   }
   return out;
 }
 
 /**
- * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`)와 숫자·단위 뒤 조사(`unitJosaRanges`).
- * 같은 낱말에 둘 다 있으면(「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다
+ * 가운뎃점 「·」를 앞 조각과 묶을 자리 [시작, 끝)들(2026-12-09 「제철 하늘 / ·달의 길」).
+ * `break-keep`도 한글·닫는 괄호·칩 같은 한 덩이 요소와 「·」 사이는 앞뒤 모두 끊을 수 있는 자리로 본다(Chrome으로 잼,
+ * 「더블 / ·소행성대」, 「더블· / 소행성대」. 숫자·영문끼리 「1·2」, 「ABC·DEF」는 끊지 않는다). 줄 첫머리에 「·」가
+ * 오지 않게 「·」와 바로 앞 조각(빈칸이나 앞 「·」 뒤부터)만 묶고, 「·」 뒤는 줄바꿈 자리로 남긴다. 그래서 「·」로 이은
+ * 긴 나열(「하나·둘·셋·넷」)도 「·」 뒤에서 줄을 바꿔 상자를 넘치지 않는다. 묶음(앞 조각과 「·」)이 「·」까지
+ * `GLUE_MAX_CHARS`자를 넘으면 묶지 않는다
  */
-export function glueRanges(
-  text: string,
-  skip: (i: number) => boolean = () => false,
-): [number, number][] {
+export function middotRanges(text: string): [number, number][] {
+  const out: [number, number][] = [];
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? "";
+    if (SPACE.test(c)) {
+      start = -1;
+      continue;
+    }
+    if (start < 0) start = i;
+    if (c !== "·") continue;
+    const len = i + 1 - start;
+    if (len > 1 && len <= GLUE_MAX_CHARS) out.push([start, i + 1]);
+    start = -1;
+  }
+  return out;
+}
+
+/**
+ * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
+ * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`). 같은 낱말에 둘 다 있으면
+ * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 묶음은 모두 한 낱말(빈칸 사이) 안이라 합쳐도 그 낱말보다
+ * 길어지지 않는다
+ */
+export function glueRanges(text: string): [number, number][] {
   return mergeRanges([
-    ...bracketJosaRanges(text, skip),
-    ...unitJosaRanges(text, skip),
+    ...bracketJosaRanges(text),
+    ...unitJosaRanges(text),
+    ...middotRanges(text),
+    ...openBracketRanges(text),
   ]);
 }
 
@@ -147,7 +187,7 @@ export function hasBracketJosa(text: string): boolean {
   return bracketJosaRanges(text.replace(/\*\*/g, "")).length > 0;
 }
 
-/** 괄호·낫표나 숫자·단위 뒤 조사를 묶을 자리가 있는가(시험에서 쓴다) */
+/** 묶을 자리(괄호·낫표 뒤 조사, 숫자·단위 뒤 조사, 가운뎃점, 여는 괄호)가 하나라도 있는가. 굵은 글씨 표시는 걷어 내고 본다(시험에서 쓴다) */
 export function hasGlue(text: string): boolean {
   return glueRanges(text.replace(/\*\*/g, "")).length > 0;
 }

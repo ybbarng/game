@@ -9,6 +9,8 @@ import {
   glueRanges,
   hasBracketJosa,
   hasGlue,
+  middotRanges,
+  openBracketRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
 
@@ -41,6 +43,17 @@ describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 �
     expect(glued("카드(손패) 가운데")).toEqual([]);
     expect(glued("점수(10·J·Q·K·A).")).toEqual([]);
     expect(glued('"원카드!"를 외쳐요')).toEqual([]);
+  });
+
+  it(`낱말 통째 묶음이 ${GLUE_MAX_CHARS}자를 넘으면 닫는 괄호와 뒤 글만 묶고, 그것도 넘으면 묶지 않는다`, () => {
+    // 큐브 ZZ 엣지 방향 강: 24자 통째 묶음이 본문 200px에서 261px로 넘쳤다(2026-12-09)
+    expect(
+      glued("넷을 앞면 네 자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에 모아요"),
+    ).toEqual([")에"]);
+    expect(glued(`가(나)${"다".repeat(GLUE_MAX_CHARS - 1)} 라`)).toEqual([
+      `)${"다".repeat(GLUE_MAX_CHARS - 1)}`,
+    ]);
+    expect(glued(`가(나)${"다".repeat(GLUE_MAX_CHARS)} 라`)).toEqual([]);
   });
 
   it("굵은 글씨 표시는 괄호와 조사 사이에 있어도 건너뛰어 본다", () => {
@@ -105,12 +118,118 @@ describe("glueRanges: 괄호·낫표 묶음과 숫자·단위 묶음을 함께 �
   it("같은 낱말에 둘 다 있으면 넓은 쪽 하나로 합친다(「)를」과 「1칸)를」 → 「1칸)를」)", () => {
     expect(allGlued("모는 2.6%라 빽도(뒤로 1칸)를 더 자주 봐요")).toEqual([
       "2.6%라",
+      "빽도(뒤로",
       "1칸)를",
     ]);
   });
 });
 
+// `break-keep`도 한글·칩 뒤 여는 괄호 앞은 끊는다(「활로 / (숨 쉴 곳)라고」, Chrome으로 잼, 2026-12-09)
+const openGlued = (text: string) =>
+  openBracketRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("openBracketRanges: 낱말 바로 뒤 여는 괄호는 앞 낱말과 괄호 안 첫 조각까지 묶는다", () => {
+  it("괄호 안에 빈칸이 있으면 앞 낱말부터 첫 조각까지(「활로(숨」)", () => {
+    expect(openGlued("빈 점을 활로(숨 쉴 곳)라고 해요")).toEqual(["활로(숨"]);
+  });
+
+  it("괄호 안에 빈칸이 없으면 낱말 통째로(「카드(손패)가」), 여는 낫표도 같다", () => {
+    expect(openGlued("손에 든 카드(손패)가 늘어나요")).toEqual([
+      "카드(손패)가",
+    ]);
+    expect(openGlued("이것을「원카드」라 해요")).toEqual([
+      "이것을「원카드」라",
+    ]);
+  });
+
+  it("낱말의 첫 여는 괄호 앞에 다른 글자가 있을 때만 묶는다(괄호 앞 빈칸, 괄호로 시작하는 낱말은 묶지 않는다)", () => {
+    expect(openGlued("빈 점을 활로 (숨 쉴 곳)라고 해요")).toEqual([]);
+    expect(openGlued("「원카드」를 외쳐요")).toEqual([]);
+    expect(openGlued("(가)나(다 라")).toEqual([]);
+  });
+
+  it(`${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다`, () => {
+    const fits = `${"가".repeat(GLUE_MAX_CHARS - 2)}(나`;
+    expect(openGlued(`${fits} 다`)).toEqual([fits]);
+    expect(openGlued(`가${fits} 다`)).toEqual([]);
+  });
+
+  it("RichText는 굵은 글씨 표시를 글자 수에 넣지 않고, 굵은 앞 낱말과 괄호 안 첫 조각을 한 묶음으로 그린다", () => {
+    const front = "가".repeat(GLUE_MAX_CHARS - 2);
+    expect(richRuns(`**${front}**(나 다)`)).toEqual([
+      { text: front, bold: true, glue: 0 },
+      { text: "(나", bold: false, glue: 0 },
+      { text: " 다)", bold: false, glue: -1 },
+    ]);
+  });
+
+  it(`glueRanges에서 긴 괄호 낱말은 「·」 조각과 「)에」로 나뉘어 묶음마다 ${GLUE_MAX_CHARS}자 안이다`, () => {
+    const parts = allGlued("자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에 모아요");
+    expect(parts).toEqual(["자리(앞-오른쪽·", "앞-왼쪽·", "위-앞·", ")에"]);
+  });
+
+  it("glueRanges에서 「·」·괄호 뒤 조사 묶음과 겹쳐도 한 낱말을 넘지 않는다", () => {
+    expect(allGlued("위·아래(가)를 봐요")).toEqual(["위·아래(가)를"]);
+    expect(allGlued("점을 활로(숨 쉴 곳)라고 해요")).toEqual([
+      "활로(숨",
+      ")라고",
+    ]);
+  });
+});
+
+// `break-keep`도 한글과 「·」 사이는 앞뒤 모두 끊는다(「제철 하늘 / ·달의 길」, Chrome으로 잼, 2026-12-09)
+const dotGlued = (text: string) =>
+  middotRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("middotRanges: 가운뎃점은 앞 조각과 묶고, 뒤는 줄바꿈 자리로 남긴다", () => {
+  it("「·」와 바로 앞 조각을 묶는다(「더블· / 소행성대」는 되고 「더블 / ·소행성대」는 안 된다)", () => {
+    expect(dotGlued("제철 하늘·달의 길")).toEqual(["하늘·"]);
+    expect(dotGlued("더블·소행성대를 봐요")).toEqual(["더블·"]);
+  });
+
+  it("긴 나열은 조각마다 따로 묶어 「·」 뒤에서 줄을 바꿀 수 있다(상자를 넘치지 않게)", () => {
+    expect(dotGlued("하나·둘·셋·넷·다섯")).toEqual([
+      "하나·",
+      "둘·",
+      "셋·",
+      "넷·",
+    ]);
+  });
+
+  it("앞이 빈칸이거나 글 첫머리면 묶지 않는다(꼬리표 「12수째 · 따낸 돌」)", () => {
+    expect(dotGlued("1판 12수째 · 따낸 돌")).toEqual([]);
+    expect(dotGlued("·하나")).toEqual([]);
+  });
+
+  it(`앞 조각과 「·」가 「·」까지 ${GLUE_MAX_CHARS}자를 넘으면 묶지 않는다`, () => {
+    expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS - 1)}·나`)).toHaveLength(1);
+    expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS)}·나`)).toEqual([]);
+  });
+
+  it("RichText는 굵은 글씨 표시를 글자 수에 넣지 않고, 굵은 앞 조각과 「·」를 한 묶음으로 그린다", () => {
+    const front = "가".repeat(GLUE_MAX_CHARS - 1);
+    expect(richRuns(`**${front}**·나`)).toEqual([
+      { text: front, bold: true, glue: 0 },
+      { text: "·", bold: false, glue: 0 },
+      { text: "나", bold: false, glue: -1 },
+    ]);
+  });
+
+  it("glueRanges에서 괄호·숫자 묶음 안에 든 「·」는 그 묶음에 합쳐져 길어지지 않는다", () => {
+    expect(allGlued("길(하늘·달)을 봐요")).toEqual(["길(하늘·달)을"]);
+    expect(allGlued("1번·2번은 같아요")).toEqual(["1번·2번은"]);
+    expect(allGlued("더블·소행성대를 봐요")).toEqual(["더블·"]);
+  });
+});
+
 describe("RichText: 묶은 자리는 줄이 바뀌지 않는 묶음으로 그리고, 글자는 그대로다", () => {
+  it("가운뎃점은 앞 조각과 묶음 하나에 넣고, 뒤 조각은 묶음 밖에 둔다", () => {
+    const html = renderToStaticMarkup(<RichText text="제철 하늘·달의 길" />);
+    expect(html).toBe(
+      '제철 <span class="whitespace-nowrap" data-keep-josa="true">하늘·</span>달의 길',
+    );
+  });
+
   it("% 뒤 조사도 whitespace-nowrap 묶음 하나에 넣는다", () => {
     const html = renderToStaticMarkup(<RichText text="모 2.6%예요." />);
     expect(html).toBe(

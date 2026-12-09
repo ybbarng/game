@@ -57,6 +57,116 @@ export async function lineSlack(text: Locator, box: Locator): Promise<number> {
 }
 
 /**
+ * 가운뎃점 「·」가 줄 첫머리로 떨어진 자리를 찾는다(「제철 하늘 / ·달의 길」, 2026-12-09). `break-keep`도 한글·칩과
+ * 「·」 사이는 앞뒤 모두 끊어, 그리는 쪽이 「·」를 앞 조각과 묶는다(`lib/bracket-josa.ts` `middotRanges`).
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 「·」마다 바로 앞에 보이는 글자(칩 안 글자 포함)와 같은 줄인지 잰다.
+ * 「·」 앞에서 줄이 바뀌는 것은 「·」만 한 줄 끝에 들어가지 않는 몇 px 폭에서뿐이라 `widths`는 1px 간격으로 넘긴다.
+ * `checked`는 잰 「·」 수(0이면 아무것도 지키지 않은 것), `split`은 앞 글자와 다른 줄에 간 자리,
+ * `after`는 「·」 바로 뒤에서 줄이 바뀐 수(「·」로 이은 나열이 넘치지 않게 그 자리는 줄바꿈 자리로 남는다)
+ */
+export function middotSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[]; after: number }> {
+  return splitsBefore(locator, widths, "·");
+}
+
+/**
+ * 낱말 바로 뒤 여는 괄호·낫표가 앞 낱말과 다른 줄로 떨어진 자리를 찾는다(「활로 / (숨 쉴 곳)라고」, 2026-12-09).
+ * `break-keep`도 한글·칩 뒤 여는 괄호 앞은 끊어, 그리는 쪽이 앞 낱말과 괄호 안 첫 조각을 묶는다
+ * (`lib/bracket-josa.ts` `openBracketRanges`). 재는 법과 돌려주는 값은 `middotSplits`와 같다
+ */
+export function openBracketSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[]; after: number }> {
+  return splitsBefore(locator, widths, "(「『");
+}
+
+/** `marks`의 글자마다 바로 앞에 보이는 글자(빈칸이 아닌 것)와 같은 줄인지 폭마다 잰다 */
+function splitsBefore(
+  locator: Locator,
+  widths: readonly number[],
+  marks: string,
+): Promise<{ checked: number; split: string[]; after: number }> {
+  return locator.evaluate(
+    (el, [ws, marks]) => {
+      const box = el as HTMLElement;
+      const split: string[] = [];
+      let checked = 0;
+      let after = 0;
+      for (const w of ws) {
+        box.style.maxWidth = `${w}px`;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let prev: { ch: string; top: number; bottom: number } | null = null;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = n.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + 1);
+            const rect = r.getClientRects()[0];
+            const ch = text[i] ?? "";
+            // 줄 끝 빈칸은 폭 없는 상자가 된다. 건너뛰지 않고 앞 글자로 남겨 「을 / 「」처럼 빈칸에서 바뀐 줄을 잡지 않게 한다
+            if (/\s/.test(ch)) {
+              const last = prev as { top: number; bottom: number } | null;
+              if (last) prev = { ch, top: last.top, bottom: last.bottom };
+              continue;
+            }
+            if (!rect || rect.width === 0) continue;
+            const newLine =
+              prev !== null &&
+              (rect.top >= prev.bottom || rect.bottom <= prev.top);
+            if (prev && marks.includes(prev.ch) && newLine) after++;
+            // 빈칸 뒤(꼬리표 「12수째 · 따낸 돌」, 「활로 (숨」)는 빈칸에서 줄을 바꿀 수 있어 보지 않는다
+            if (marks.includes(ch) && prev && !/\s/.test(prev.ch)) {
+              checked++;
+              if (newLine) split.push(`${w}px: ${prev.ch} / ${ch}`);
+            }
+            prev = { ch, top: rect.top, bottom: rect.bottom };
+          }
+        }
+      }
+      box.style.maxWidth = "";
+      return { checked, split, after };
+    },
+    [widths, marks] as const,
+  );
+}
+
+/**
+ * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
+ * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 묶음마다 폭을 잰다. `checked`는 잰 묶음 수
+ */
+export function overflowingGlue(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; over: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const over: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      const room = box.clientWidth;
+      for (const glue of box.querySelectorAll("[data-keep-josa]")) {
+        checked++;
+        const width = glue.getBoundingClientRect().width;
+        if (width > room)
+          over.push(`${w}px: ${glue.textContent} ${Math.round(width)}px`);
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, over };
+  }, widths);
+}
+
+/** [from, to] 폭을 1px 간격으로 */
+export function everyPixel(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+/**
  * 줄이 낱말(띄어쓰기) 경계에서만 바뀌었는지 본다: 줄마다 이어 붙이면 띄어쓰기로 나눈 낱말 목록과 같아야 한다.
  * 실패하면 화면 줄과 낱말을 함께 보여 어디서 끊겼는지 알 수 있다.
  */

@@ -35,7 +35,7 @@ describe("keepJosaTree: JSX 글 마디마다 묶음을 넣는다", () => {
     );
   });
 
-  it("괄호와 조사가 태그로 갈리면 같은 글 마디의 「)를」만 묶는다", () => {
+  it("괄호와 조사가 태그로 갈리면 글 마디마다 「지문(」과 「)를」을 따로 묶는다", () => {
     const html = renderToStaticMarkup(
       <p>
         {keepJosaTree(
@@ -45,7 +45,7 @@ describe("keepJosaTree: JSX 글 마디마다 묶음을 넣는다", () => {
         )}
       </p>,
     );
-    expect(kept(html)).toEqual([")를"]);
+    expect(kept(html)).toEqual(["지문(", ")를"]);
   });
 
   it("컴포넌트 안으로는 내려가지 않는다(그 컴포넌트가 따로 그린다)", () => {
