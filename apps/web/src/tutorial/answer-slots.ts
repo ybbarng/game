@@ -13,8 +13,30 @@
  */
 import { createRng, nextInt, type RngState } from "@game/core/rng";
 
-/** 차례 지름길을 따지는 가장 작은 묶음(문제 수) */
-export const SEQUENCE_MIN_GROUP = 5;
+import {
+  guessMissesEnough,
+  monotone,
+  numberLike,
+  SEQUENCE_MIN_GROUP,
+  type ShownQuiz,
+  screenShortcutHits,
+  sequenceHits,
+  sequenceOk,
+} from "./option-shortcuts";
+
+// 지름길 정의는 `option-shortcuts.ts` 한 곳에 둔다(글 보기 퀴즈의 지름길 셈과 같은 정의를 쓴다)
+export {
+  guessMissesEnough,
+  numberLike,
+  SCREEN_SHORTCUTS,
+  SEQUENCE_MIN_GROUP,
+  SEQUENCE_SHORTCUTS,
+  type SequenceShortcut,
+  type ShownQuiz,
+  screenShortcutHits,
+  sequenceHits,
+  sequenceOk,
+} from "./option-shortcuts";
 
 /** 씨앗 하나로 찾아볼 섞기 수(조건을 넘기면 그 가운데 처음 것을 쓴다) */
 const TRIES = 4000;
@@ -29,54 +51,6 @@ export function seedOf(text: string): number {
     h = Math.imul(h, 0x01000193);
   }
   return h >>> 0;
-}
-
-/* ───────────────────────── 차례 지름길 ───────────────────────── */
-
-/** 앞 문제의 정답 자리만 보고 이번 자리를 찍는 풀이(이번 문제의 보기 수 안으로) */
-export interface SequenceShortcut {
-  name: string;
-  pick: (prev: number, count: number) => number;
-}
-
-export const SEQUENCE_SHORTCUTS: readonly SequenceShortcut[] = [
-  {
-    name: "앞 문제 정답 자리 다음",
-    pick: (prev, count) => (prev + 1) % count,
-  },
-  {
-    name: "앞 문제 정답 자리와 같음",
-    pick: (prev, count) => Math.min(prev, count - 1),
-  },
-];
-
-/** 차례 지름길마다 맞힌 수(둘째 문제부터 센다, `total` = 문제 수 − 1) */
-export function sequenceHits(
-  slots: readonly number[],
-  counts: readonly number[],
-): { name: string; hits: number; total: number }[] {
-  return SEQUENCE_SHORTCUTS.map((s) => {
-    let hits = 0;
-    for (let i = 1; i < slots.length; i++)
-      if (s.pick(slots[i - 1] as number, counts[i] as number) === slots[i])
-        hits++;
-    return { name: s.name, hits, total: Math.max(0, slots.length - 1) };
-  });
-}
-
-/** 찍기 기준: 3분의 1 넘게 틀린다(맞힌 수 < 전체 × 2/3). 화투 지름길 기준(`shortcutOk`)과 같은 셈 */
-export const guessMissesEnough = (hits: number, total: number) =>
-  total - hits > total / 3 + 1e-9;
-
-/** 차례 지름길이 모두 기준을 넘는가(작은 묶음은 따지지 않는다) */
-export function sequenceOk(
-  slots: readonly number[],
-  counts: readonly number[],
-): boolean {
-  if (slots.length < SEQUENCE_MIN_GROUP) return true;
-  return sequenceHits(slots, counts).every((h) =>
-    guessMissesEnough(h.hits, h.total),
-  );
 }
 
 /* ───────────────────────── 자리 정하기 ───────────────────────── */
@@ -465,28 +439,6 @@ export interface ChoiceQuiz {
   ordered?: boolean;
 }
 
-/**
- * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」). 아니면 null.
- * 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
- */
-export function numberLike(options: readonly string[]): number[] | null {
-  if (options.length < 2) return null;
-  const parts = options.map((o) => {
-    const m = o.replaceAll(",", "").match(/-?\d+(\.\d+)?/g);
-    return m && m.length === 1
-      ? { n: Number(m[0]), rest: o.replaceAll(",", "").replace(m[0], "#") }
-      : null;
-  });
-  if (parts.some((p) => p === null)) return null;
-  const rest = parts[0]?.rest;
-  if (!parts.every((p) => p?.rest === rest)) return null;
-  return parts.map((p) => p?.n as number);
-}
-
-const monotone = (ns: readonly number[]) =>
-  ns.every((n, i) => i === 0 || n > (ns[i - 1] as number)) ||
-  ns.every((n, i) => i === 0 || n < (ns[i - 1] as number));
-
 /** 수만 든 보기가 작은 수부터나 큰 수부터인가(차례 있는 보기로 보이는가) */
 export const looksOrdered = (options: readonly string[]) => {
   const ns = numberLike(options);
@@ -696,72 +648,6 @@ export function slotFaults(
       if (!guessMissesEnough(h.hits, h.total))
         out.push(`${name}: ${h.name} ${h.hits}/${h.total}`);
   return out;
-}
-
-/** 화면에 보인 문제 하나(보기 글은 화면 차례, `at`은 정답 화면 자리) */
-export interface ShownQuiz {
-  shown: readonly string[];
-  at: number;
-}
-
-/** 화면 보기만 보고 고르는 풀이: 고를 수 있는 화면 자리들(여럿이면 1 ÷ 수의 기대값으로 센다) */
-interface ScreenShortcut {
-  name: string;
-  picks: (shown: readonly string[]) => number[];
-}
-
-/** 수 보기에서 빼면 나머지가 차례가 되는 보기(혼자 차례가 어긋난 보기) */
-function oddOnes(shown: readonly string[]): number[] {
-  const ns = numberLike(shown);
-  if (!ns || monotone(ns)) return [];
-  return ns.flatMap((_, i) =>
-    monotone(ns.filter((_, k) => k !== i)) ? [i] : [],
-  );
-}
-
-/** 수 보기에서 값이 k번째로 작은 것(거꾸로면 큰 것) */
-function rankPick(shown: readonly string[], k: number, big: boolean): number[] {
-  const ns = numberLike(shown);
-  if (!ns || k >= ns.length) return [];
-  const sorted = [...ns].sort((a, b) => (big ? b - a : a - b));
-  return [ns.indexOf(sorted[k] as number)];
-}
-
-export const SCREEN_SHORTCUTS: readonly ScreenShortcut[] = [
-  { name: "화면에서 차례가 어긋난 보기", picks: oddOnes },
-  {
-    name: "차례가 어긋난 보기의 옆 보기",
-    picks: (shown) => {
-      const odd = oddOnes(shown);
-      return [...new Set(odd.flatMap((i) => [i - 1, i + 1]))].filter(
-        (i) => i >= 0 && i < shown.length && !odd.includes(i),
-      );
-    },
-  },
-  ...[0, 1, 2, 3].flatMap((k) => [
-    {
-      name: `수 보기에서 ${k + 1}번째로 작은 수`,
-      picks: (shown: readonly string[]) => rankPick(shown, k, false),
-    },
-    {
-      name: `수 보기에서 ${k + 1}번째로 큰 수`,
-      picks: (shown: readonly string[]) => rankPick(shown, k, true),
-    },
-  ]),
-];
-
-/** 화면 보기 지름길마다 맞힌 수(기대값) */
-export function screenShortcutHits(
-  quizzes: readonly ShownQuiz[],
-): { name: string; hits: number; total: number }[] {
-  return SCREEN_SHORTCUTS.map((s) => {
-    let hits = 0;
-    for (const q of quizzes) {
-      const p = s.picks(q.shown);
-      if (p.includes(q.at)) hits += 1 / p.length;
-    }
-    return { name: s.name, hits, total: quizzes.length };
-  });
 }
 
 /**

@@ -11,6 +11,8 @@ import {
   partitionOf,
 } from "@game/baseball-engine";
 
+import { guessMissesEnough } from "@/tutorial/option-shortcuts";
+
 import { canHit, largestGroup, spreadScore, sumSquares } from "./answer-groups";
 
 type Rules = Pick<BaseballRules, "digits" | "zero">;
@@ -365,9 +367,8 @@ export function shortcutChances(
   return out;
 }
 
-/** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */
-export const shortcutOk = (hits: number, total: number) =>
-  total - hits > total / 3 + 1e-9;
+/** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3, 공용 `option-shortcuts.ts`) */
+export const shortcutOk = guessMissesEnough;
 
 /** 문제 묶음에서 지름길마다 맞힌 수의 기대값 */
 export function shortcutHits(
