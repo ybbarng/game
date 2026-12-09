@@ -81,6 +81,18 @@ test("고스톱 정산 박: 사람마다 먹은 패 줄, 진 사람 빈 줄은 �
   });
   await next(page);
 
+  // 진 사람 쌍피: 피 줄에 「쌍」 도장 카드가 보이고, 피박이 아니다
+  await expect(
+    picture(page).locator('[data-picture-card="12d"]'),
+  ).toBeVisible();
+  await answer(page, "10점");
+  await allBreakAtSpaces(page, "진 사람 쌍피 문제");
+  await page.screenshot({
+    path: info.outputPath("bak-ssang-answer.png"),
+    fullPage: true,
+  });
+  await next(page);
+
   // 광박: 상대 광 줄은 카드 없이 「없음」
   const gwangRow = picture(page)
     .locator("div", { has: page.getByText("상대 광", { exact: true }) })

@@ -362,6 +362,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     "settle-bak": [
       "pibak",
       "pibak-score",
+      "ssang-loser",
       "gukjin-loser",
       "gwangbak",
       "gwangbak-score",
@@ -523,6 +524,89 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
+  /**
+   * 장면 기록(흔들기·폭탄·총통)이 먹은 패와 어긋나는 곳.
+   * - 폭탄: 엔진은 폭탄 친 사람이 그 달 넉 장을 다 먹게 한다. 폭탄 수만큼 넉 장이 다 모인 달이 그 사람 먹은 패에 있어야 한다
+   * - 흔들기: 그 달 석 장을 들고 있었다. 이 단원 장면은 흔든 사람이 그 달 석 장 이상을 먹은 것으로 둔다(폭탄과 다른 달)
+   * - 총통: 판을 시작하자마자 끝나 아무도 먹은 패가 없다
+   */
+  function recordProblems(scene: SettleScene): string[] {
+    if (scene.chongtong !== undefined)
+      return scene.captured.some((c) => c.length > 0)
+        ? ["총통인데 먹은 패가 있다"]
+        : [];
+    const out: string[] = [];
+    for (let seat = 0; seat < scene.players; seat++) {
+      const byMonth = new Map<number, number>();
+      for (const id of scene.captured[seat] ?? [])
+        byMonth.set(cardOf(id).month, (byMonth.get(cardOf(id).month) ?? 0) + 1);
+      const four = [...byMonth.values()].filter((n) => n === 4).length;
+      const three = [...byMonth.values()].filter((n) => n >= 3).length;
+      const bombs = scene.bombs?.[seat] ?? 0;
+      const shakes = scene.shakes?.[seat] ?? 0;
+      if (bombs > four)
+        out.push(`${seat}번 자리 폭탄 ${bombs}번인데 넉 장 모인 달 ${four}`);
+      if (bombs + shakes > three)
+        out.push(
+          `${seat}번 자리 흔들기·폭탄 ${bombs + shakes}번인데 석 장 넘게 모인 달 ${three}`,
+        );
+    }
+    return out;
+  }
+
+  it("장면 기록(흔들기·폭탄·총통)은 먹은 패와 어긋나지 않는다", () => {
+    for (const { name, data } of QUIZZES)
+      expect(recordProblems(data.ask.scene), name).toEqual([]);
+  });
+
+  it("어긋남 판정은 옛 폭탄 장면(넉 장 모인 달이 없음)과 흔든 달이 모자란 장면을 잡는다", () => {
+    const W8 = ["01g", "03g", "08g", "11g", "01r", "02r", "03r", "09r", "10r"];
+    const loser = [
+      "12g",
+      "04p",
+      "04q",
+      "05p",
+      "05q",
+      "06p",
+      "06q",
+      "07p",
+      "05a",
+    ];
+    expect(
+      recordProblems({ players: 2, captured: [W8, loser], bombs: [1, 0] }),
+    ).toContain("0번 자리 폭탄 1번인데 넉 장 모인 달 0");
+    expect(
+      recordProblems({ players: 2, captured: [W8, loser], shakes: [1, 0] }),
+    ).toEqual(["0번 자리 흔들기·폭탄 1번인데 석 장 넘게 모인 달 0"]);
+    // 고친 장면(1월 넉 장)은 통과한다
+    expect(
+      recordProblems({
+        players: 2,
+        captured: [[...W8, "01p", "01q"], loser],
+        bombs: [1, 0],
+      }),
+    ).toEqual([]);
+    expect(
+      recordProblems({
+        players: 2,
+        captured: [["01g"], []],
+        chongtong: 5,
+      }),
+    ).toEqual(["총통인데 먹은 패가 있다"]);
+  });
+
+  it("총통 장면을 엔진에 물으면 총통으로 끝나고 나가리가 한 번 났으면 20점이다", () => {
+    const s = engineSettlement({
+      players: 2,
+      captured: [[], []],
+      chongtong: 5,
+      nagari: 1,
+    });
+    expect(s.kind).toBe("chongtong");
+    expect(s.points).toBe(20);
+    expect(s.deltas).toEqual([20, -20]);
+  });
+
   it("그림: 이긴 나는 먹은 패가 있는 종류, 진 사람은 네 종류 모두 줄로 나누고 줄 이름은 「자리 종류」다. 총통은 내 손패에 그 달 넉 장", () => {
     const KIND = {
       gwang: "광",
@@ -676,6 +760,8 @@ const TAUGHT_BY: Record<SettleConcept, RegExp> = {
     /\*\*피박\*\*: 이긴 사람에게 피 점수가 있는데 진 사람 피가 \*\*5장\*\*이 안 되면 두 배/,
   "pibak-score":
     /피는 \*\*10장\*\*부터 점수가 생겨요\. 이긴 사람에게 피 점수가 없으면 진 사람 피가 적어도 피박이 아니에요/,
+  "ssang-loser":
+    /쌍피 한 장은 피 \*\*2장\*\*으로 세요\. 진 사람 피를 셀 때도 같아요/,
   "gukjin-loser": /진 사람의 국진은 피 \*\*2장\*\*으로 세어 피에 더해요/,
   gwangbak:
     /\*\*광박\*\*: 이긴 사람에게 광 점수가 있는데 진 사람이 광이 하나도 없으면 두 배/,

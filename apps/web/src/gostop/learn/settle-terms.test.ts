@@ -34,6 +34,7 @@ const TERMS: OrderedTerm[] = [
   { term: "고박", use: /고박/, define: /\*\*고박\*\*:/ },
   { term: "독박", use: /독박/, define: /\*\*독박\*\*:/ },
   { term: "국진", use: /국진/, define: /\*\*국진\*\*이라고/ },
+  { term: "쌍피", use: /쌍피/, define: /\*\*쌍피\*\*라고/ },
 ];
 
 for (const lesson of settleLessons()) {

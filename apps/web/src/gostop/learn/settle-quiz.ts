@@ -204,6 +204,7 @@ export const engineAnswer = (ask: SettleAsk): number =>
  * 박
  * - pibak: 이긴 사람에게 피 점수가 있고 진 사람 피가 모자라면 두 배(모르면: 곱하지 않는다)
  * - pibak-score: 이긴 사람에게 피 점수가 없으면 피박이 아니다(모르면: 진 사람 피만 본다)
+ * - ssang-loser: 진 사람 피를 셀 때도 쌍피 한 장은 피 두 장(모르면: 한 장으로 센다)
  * - gukjin-loser: 기본 설정에서 진 사람의 국진은 피박을 피하는 쪽(쌍피)으로 센다(모르면: 열끗으로 센다)
  * - gwangbak: 이긴 사람에게 광 점수가 있고 진 사람이 광이 없으면 두 배(모르면: 곱하지 않는다)
  * - gwangbak-score: 이긴 사람에게 광 점수가 없으면 광박이 아니다(모르면: 진 사람 광만 본다)
@@ -225,6 +226,7 @@ export type SettleConcept =
   | "chongtong-nagari"
   | "pibak"
   | "pibak-score"
+  | "ssang-loser"
   | "gukjin-loser"
   | "gwangbak"
   | "gwangbak-score"
@@ -245,6 +247,7 @@ export const SETTLE_CONCEPTS: readonly SettleConcept[] = [
   "chongtong-nagari",
   "pibak",
   "pibak-score",
+  "ssang-loser",
   "gukjin-loser",
   "gwangbak",
   "gwangbak-score",
@@ -268,12 +271,19 @@ export const BAK_NAME: Record<BakName, string> = {
   go: "고박",
 };
 
-/** 진 사람 피 장수(쌍피 두 장). 국진을 피박 피하는 쪽으로 세면 국진도 피 두 장 */
-export function loserPiCount(cards: readonly string[], gukjinAsPi: boolean) {
+/**
+ * 진 사람 피 장수. 쌍피는 두 장(`ssangAsTwo`가 거짓이면 한 장으로 잘못 센다).
+ * 국진을 피박 피하는 쪽으로 세면 국진도 피 두 장
+ */
+export function loserPiCount(
+  cards: readonly string[],
+  gukjinAsPi: boolean,
+  ssangAsTwo = true,
+) {
   let n = 0;
   for (const id of cards) {
     const c = cardOf(id);
-    if (c.kind === "pi") n += c.piValue ?? 1;
+    if (c.kind === "pi") n += ssangAsTwo ? (c.piValue ?? 1) : 1;
     else if (id === GUKJIN && gukjinAsPi) n += 2;
   }
   return n;
@@ -325,7 +335,8 @@ export function baksWith(
   if (
     knows.has("pibak") &&
     (w.pi > 0 || !knows.has("pibak-score")) &&
-    loserPiCount(theirs, knows.has("gukjin-loser")) < PIBAK_UNDER
+    loserPiCount(theirs, knows.has("gukjin-loser"), knows.has("ssang-loser")) <
+      PIBAK_UNDER
   )
     out.push("pi");
   if (
@@ -631,11 +642,11 @@ export const ruleFact = {
       engineSettlement({ ...PROBE, captured: [[], []], chongtong: 1 }).points,
     ),
   }),
-  /** 박 `count`개(고박 → 고박·광박 → …)일 때 진 사람 몫 ÷ 판 점수 */
-  bak: (count: number): RuleFact => {
-    // 진 사람: 고를 불렀다(고박), 광이 없다(광박)
+  /** 박 `count`개(1: 고박, 2: 고박·광박)일 때 진 사람 몫 ÷ 판 점수 */
+  bak: (count: 1 | 2): RuleFact => {
+    // 진 사람: 고를 불렀다(고박), 둘이면 광도 없다(광박)
     const loser =
-      count >= 2
+      count === 2
         ? [
             "04p",
             "04q",

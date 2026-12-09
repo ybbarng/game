@@ -216,6 +216,12 @@ function hintOf(q: SettleQuiz, say: Say): string[] {
         `${copula(say(quizFact.count(scene, WINNER, "pi")))}. ${say(ruleFact.piStart())}.`,
         "이긴 내게 피 점수가 없으니 상대 피가 적어도 피박이 아니에요.",
       ];
+    case "ssang-loser":
+      return [
+        `진 사람 피를 셀 때도 ${ro(say(ruleFact.ssang()))} 세요.`,
+        `그래서 ${copula(say(quizFact.count(scene, loser, "pi")))}.`,
+        `${say(ruleFact.pibakUnder())}보다 적지 않아 피박이 아니에요.`,
+      ];
     case "gukjin-loser":
       return [
         `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 진 사람의 국진을 피박을 피하는 쪽으로 세요. ${ro(say(ruleFact.gukjinPi()))} 세어 피에 더해요.`,
@@ -237,8 +243,10 @@ function hintOf(q: SettleQuiz, say: Say): string[] {
       return [`${topic(seatName(scene, loser))} 고를 부르고 져서 고박이에요.`];
     case "bak-stack": {
       const baks = (s.baks[seat] ?? []).map((b) => BAK_NAME[b]);
+      if (baks.length !== 2)
+        throw new Error(`박 겹침 문제는 박이 둘이어야 한다: ${baks}`);
       return [
-        `${subj(baks.join("·"))} 겹쳤어요. ${copula(say(ruleFact.bak(baks.length)))}.`,
+        `${subj(baks.join("·"))} 겹쳤어요. ${copula(say(ruleFact.bak(2)))}.`,
       ];
     }
     case "dokbak": {
@@ -360,7 +368,12 @@ function doubleLesson(): SettleLesson {
         ],
       })),
       quiz("go-bonus", matgo(W8, L_SAFE, { goSeq: [0] }), [16, 8, 9, 10]),
-      quiz("shake", matgo(W7, L_SAFE, { shakes: [1, 0] }), [7, 14, 21, 28]),
+      // 흔든 달(1월) 석 장, 폭탄 친 달 넉 장은 그 사람이 먹었다(장면 기록과 먹은 패가 어긋나지 않게)
+      quiz(
+        "shake",
+        matgo([...W7, "01p"], L_SAFE, { shakes: [1, 0] }),
+        [7, 14, 21, 28],
+      ),
       quiz(
         "go-double",
         matgo(W11, L_SAFE, { goSeq: [0, 0, 0] }),
@@ -372,7 +385,11 @@ function doubleLesson(): SettleLesson {
         [18, 9, 36, 10],
       ),
       quiz("nagari", matgo(W7, L_SAFE, { nagari: 1 }), [7, 8, 21, 14]),
-      quiz("bomb", matgo(W8, L_SAFE, { bombs: [1, 0] }), [8, 16, 9, 32]),
+      quiz(
+        "bomb",
+        matgo([...W8, "01p", "01q"], L_SAFE, { bombs: [1, 0] }),
+        [8, 16, 9, 32],
+      ),
       quiz("go-bonus", matgo(W10, L_SAFE, { goSeq: [0, 0] }), [10, 11, 12, 24]),
       quiz("nagari-chain", matgo(W9, L_SAFE, { nagari: 2 }), [36, 18, 27, 9]),
       quiz(
@@ -387,12 +404,16 @@ function doubleLesson(): SettleLesson {
       ),
       quiz(
         "shake",
-        matgo(W9, L_SAFE, { goSeq: [0, 0], shakes: [1, 0] }),
+        matgo([...W9, "01p"], L_SAFE, { goSeq: [0, 0], shakes: [1, 0] }),
         [22, 11, 18, 44],
       ),
       quiz(
         "bomb",
-        matgo(W7, L_SAFE, { shakes: [1, 0], bombs: [1, 0] }),
+        // 폭탄은 1월 넉 장, 흔들기는 3월 석 장
+        matgo([...W7, "01p", "01q", "03p"], L_SAFE, {
+          shakes: [1, 0],
+          bombs: [1, 0],
+        }),
         [14, 21, 28, 56],
       ),
       quiz(
@@ -450,6 +471,7 @@ function bakLesson(): SettleLesson {
         body: [
           `**피박**: 이긴 사람에게 피 점수가 있는데 ${subj(say(ruleFact.pibakUnder()))} 안 되면 두 배예요.`,
           `${say(ruleFact.piStart())}. 이긴 사람에게 피 점수가 없으면 진 사람 피가 적어도 피박이 아니에요.`,
+          `피 가운데 「쌍」 도장이 찍힌 카드를 **쌍피**라고 해요. ${ro(say(ruleFact.ssang()))} 세요. 진 사람 피를 셀 때도 같아요.`,
           `술잔이 그려진 열끗을 **국진**이라고 해요. 기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서 「유리하게」는 국진을 가진 사람에게 유리한 쪽으로 센다는 뜻이에요. 그래서 이 설정에서는 진 사람의 국진을 피박을 피하는 쪽으로 세요. ${ro(say(ruleFact.gukjinPi()))} 세어 피에 더해요.`,
         ],
       })),
@@ -466,6 +488,11 @@ function bakLesson(): SettleLesson {
         "pibak",
         matgo(W_PI, ["12g", "04p", "04q", "05a", "06a", "05r"]),
         [10, 20, 40, 12],
+      ),
+      quiz(
+        "ssang-loser",
+        matgo(W_PI, ["12g", "11d", "12d", "04p", "04q", "05a"]),
+        [20, 10, 40, 30],
       ),
       quiz(
         "gwangbak",
