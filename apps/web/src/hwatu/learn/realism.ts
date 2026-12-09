@@ -204,6 +204,45 @@ export function pairGostopPlainPi(
   return out;
 }
 
+/**
+ * 한 자리가 가진 달 수: 한 번 먹으면 한 달만 가져오고, 먹을 기회는 제 차례마다 낸 카드·뒤집은 카드 두 번이다.
+ * 그래서 옮겨 갈 수 없는 카드(`movable` 밖)의 달 수는 그 자리가 먹을 기회 수(`chances[seat]`)를 넘지 못한다.
+ * 피 받기처럼 옮겨 온 카드의 달은 세지 않는다
+ */
+export function monthCountProblems(
+  captured: readonly (readonly string[])[],
+  chances: readonly number[],
+  movable: (id: string) => boolean = () => false,
+): string[] {
+  return captured.flatMap((pile, seat) => {
+    const months = new Set(
+      pile.filter((id) => !movable(id)).map((id) => cardOf(id).month),
+    ).size;
+    const limit = chances[seat] ?? 0;
+    return months > limit
+      ? [`${seat}번 자리가 먹을 기회 ${limit}번에 ${months}달`]
+      : [];
+  });
+}
+
+/**
+ * 판 흐름(카드가 판 밖에서 더해지지 않는 게임): 처음 깐 바닥 장수에, 지난 차례마다 낸 카드·뒤집은 카드(`played`장)가
+ * 바닥에 놓이거나 먹은 패로 간다. 그래서 바닥 장수 + 먹은 패 장수 = 처음 바닥 장수 + `played`
+ */
+export function flowProblems(scene: {
+  floor: number;
+  captured: number;
+  firstFloor: number;
+  played: number;
+}): string[] {
+  const want = scene.firstFloor + scene.played;
+  return scene.floor + scene.captured === want
+    ? []
+    : [
+        `바닥 ${scene.floor}장 + 먹은 패 ${scene.captured}장 ≠ 처음 바닥 ${scene.firstFloor}장 + 낸·뒤집은 카드 ${scene.played}장`,
+      ];
+}
+
 /** 판의 마지막 차례 장면: 남은 카드(바닥·낼 카드·뒤집을 카드)가 달마다 짝수인가 */
 export function lastTurnProblems(left: readonly string[]): string[] {
   return MONTHS.flatMap((m) => {

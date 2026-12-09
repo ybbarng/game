@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   boardProblems,
+  flowProblems,
   gostopMovable,
   lastTurnProblems,
+  monthCountProblems,
   pairGostopPlainPi,
 } from "./realism";
 
@@ -172,5 +174,28 @@ describe("판 전체", () => {
     expect(lastTurnProblems(["01p", "06q", "10r", "01g", "06p"])).toEqual([
       "마지막 차례에 남은 10월 1장",
     ]);
+  });
+});
+
+describe("판 흐름", () => {
+  it("한 자리의 달 수는 먹을 기회 수까지: 넘으면 잡고, 옮겨 온 피의 달은 세지 않는다", () => {
+    const pile = ["01g", "01p", "02a", "02p", "03g", "03p"];
+    expect(monthCountProblems([pile], [3])).toEqual([]);
+    expect(monthCountProblems([pile], [2])).toEqual([
+      "0번 자리가 먹을 기회 2번에 3달",
+    ]);
+    // 고스톱: 받아 온 4월 피는 달 수에 넣지 않는다
+    expect(monthCountProblems([[...pile, "04p"]], [3], gostopMovable)).toEqual(
+      [],
+    );
+  });
+
+  it("바닥 + 먹은 패 = 처음 바닥 + 낸·뒤집은 카드: 맞으면 통과하고 어긋나면 잡는다", () => {
+    expect(
+      flowProblems({ floor: 6, captured: 12, firstFloor: 6, played: 12 }),
+    ).toEqual([]);
+    expect(
+      flowProblems({ floor: 6, captured: 6, firstFloor: 6, played: 12 }),
+    ).toEqual(["바닥 6장 + 먹은 패 6장 ≠ 처음 바닥 6장 + 낸·뒤집은 카드 12장"]);
   });
 });

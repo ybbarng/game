@@ -20,7 +20,7 @@ import {
   type YakId,
 } from "@game/minhwatu-engine";
 
-import { boardProblems } from "@/hwatu/learn/realism";
+import { boardProblems, monthCountProblems } from "@/hwatu/learn/realism";
 import {
   type PlayedScene,
   passesWith,
@@ -127,11 +127,13 @@ export function sceneProblems(scene: YakScene): string[] {
     deck;
   if (total !== 48) out.push(`판 전체 ${total}장`);
   out.push(...boardProblems({ captured: scene.captured }));
-  for (const [seat, pile] of scene.captured.entries()) {
-    const months = new Set(pile.map((id) => cardOf(id).month)).size;
-    if (months > played * 2)
-      out.push(`${seat}번 자리가 ${played}차례에 ${months}달을 먹었다`);
-  }
+  // 화투 공용 달 수 판정: 모두 같은 차례 수만큼 뒀으니 먹을 기회는 둔 차례 × 2
+  out.push(
+    ...monthCountProblems(
+      scene.captured,
+      scene.captured.map(() => played * 2),
+    ),
+  );
   for (const m of MONTHS) {
     const n = scene.floor.filter((id) => cardOf(id).month === m).length;
     if (n >= 4) out.push(`바닥에 ${m}월 ${n}장`);
