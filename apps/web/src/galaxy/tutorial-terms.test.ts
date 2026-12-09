@@ -62,7 +62,7 @@ const TERMS: OrderedTerm[] = [
   {
     term: "멈추는 평균",
     use: /멈추는 평균/,
-    define: /\*\*멈추는 평균\*\*은 상대 한 사람이/,
+    define: /\*\*멈추는 평균\*\*은 (상대 )?한 사람이/,
   },
   {
     term: "남은 상대 차례",
@@ -91,6 +91,32 @@ termOrderSuite("은하 한 바퀴", GALAXY_LESSONS, TERMS);
  * (위 시험은 단원 목록 차례로 처음 알린 곳만 본다)
  */
 const STANDALONE: Record<string, OrderedTerm[]> = {
+  // 초급 「지원금과 별빛 쌓임」(tutorial-salary.ts)
+  salary: [
+    { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
+    { term: "우주국", use: /우주국/, define: /\*\*카노푸스 우주국\*\*/ },
+    { term: "공문", use: /공문/, define: /\*\*공문\*\* 칸에 멈추면/ },
+  ],
+  // 초급 「주사위 합」(tutorial-odds.ts)
+  sums: [
+    { term: "더블", use: /더블/, define: /\*\*더블\*\*\(주사위 두 개가/ },
+    { term: "공문", use: /공문/, define: /지시\(\*\*공문\*\*\)/ },
+    { term: "우주국", use: /우주국/, define: /출발 칸은 \*\*우주국\*\*/ },
+  ],
+  // 중급 「어디에 많이 멈추나」(tutorial-odds.ts)
+  where: [
+    {
+      term: "멈추는 평균",
+      use: /멈추는 평균/,
+      define: /\*\*멈추는 평균\*\*은 한 사람이/,
+    },
+    { term: "공문", use: /공문/, define: /지시\(\*\*공문\*\*\)/ },
+    { term: "더블", use: /더블/, define: /더블\(주사위 두 개가/ },
+    { term: "우주국", use: /우주국/, define: /출발 칸 \*\*우주국\*\*/ },
+    { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
+    { term: "정거장", use: /정거장/, define: /그 별에 \*\*정거장\*\* 1단/ },
+    { term: "이용료", use: /이용료/, define: /정거장 \*\*이용료\*\*/ },
+  ],
   // 중급 「별자리 완성이 승부」(tutorial-complete.ts)
   complete: [
     { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
