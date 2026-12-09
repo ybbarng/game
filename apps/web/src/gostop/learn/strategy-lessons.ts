@@ -17,7 +17,7 @@ import type {
   Quiz,
 } from "@/hwatu/learn/card-lessons";
 import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
-import { copula, obj, ro, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { CountScene } from "./count-quiz";
 import BENCH from "./strategy-bench.json";
@@ -175,7 +175,7 @@ const BLOCK =
 const feedText = (say: Say) =>
   `**내주지 않기**: 먹을 카드가 없어 바닥에 둘 카드를 고를 때는, 상대가 모으는 약에 드는 카드를 두지 않아요. 상대가 약 카드를 하나만 빼고 다 모았으면 남은 그 카드를 바닥에 두는 순간 상대가 약을 이룰 수 있어 가장 위험해요. 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생기니 상대가 광을 모으고 있으면 광도 아끼지만, 약 카드를 내주는 것보다는 광을 바닥에 두는 편이 덜 위험해요. 내주면 안 될 카드를 빼고 나면 덜 귀한 카드부터 둬요.`;
 const bakText = (say: Say) =>
-  `피는 ${say(ruleFact.piScoreAt())}부터, 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생겨요. 쌍피는 피 ${say(ruleFact.ssangpi())}으로 세요. 판이 끝나면 이긴 사람의 점수만큼 진 사람이 내요. **박**은 진 사람이 그 점수를 곱절로 내는 경우예요. 이긴 사람이 피 점수를 냈는데 진 사람 피가 ${say(ruleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수를 냈는데 진 사람 광이 없으면 **광박**이에요. 박 하나마다 낼 점수가 ${say(ruleFact.bakDouble(2))}가 돼요. 피박을 가르는 이 장수를 **피박 문턱**이라고 해요. 박을 당하는 것을 흔히 박을 쓴다고 말해요.`;
+  `피는 ${say(ruleFact.piScoreAt())}부터, 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생겨요. 쌍피는 피 ${ro(say(ruleFact.ssangpi()))} 세요. 판이 끝나면 이긴 사람의 점수만큼 진 사람이 내요. **박**은 진 사람이 그 점수를 곱절로 내는 경우예요. 이긴 사람이 피 점수를 냈는데 진 사람 피가 ${say(ruleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수를 냈는데 진 사람 광이 없으면 **광박**이에요. 박 하나마다 낼 점수가 ${subj(say(ruleFact.bakDouble(2)))} 돼요. 피박을 가르는 이 장수를 **피박 문턱**이라고 해요. 박을 당하는 것을 흔히 박을 쓴다고 말해요.`;
 const pibakText = (say: Say) =>
   `**피박 피하기**: 상대가 피 점수를 내기까지 ${say(ruleFact.piNear())} 이하만 남았거나 이미 피 점수를 냈는데 내 피가 피박 문턱보다 적으면, 상대가 이길 때 나는 피박을 쓸 수 있어요. 그럴 때는 피를 먼저 먹어 피박 문턱에 다가가요.`;
 const gwangbakText = (say: Say) =>
@@ -252,11 +252,11 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
   switch (p.concept) {
     case "finish": {
       const set = finishedSet(scene, answer);
-      return `내 먹은 패에는 ${SET_LABEL[set]} 카드가 ${say(quizFact.have(scene, 0, set))} 있어요. ${whereLeft(set, answer, a)} ${obj(SET_LABEL[set])} 이루고, ${say(ruleFact.setPoints(set))}이 생겨요.`;
+      return `내 먹은 패에는 ${SET_LABEL[set]} 카드가 ${say(quizFact.have(scene, 0, set))} 있어요. ${whereLeft(set, answer, a)} ${obj(SET_LABEL[set])} 이루고, ${subj(say(ruleFact.setPoints(set)))} 생겨요.`;
     }
     case "block": {
       const set = blockedSet(scene, answer);
-      return `상대 먹은 패에는 ${SET_LABEL[set]} 카드가 ${say(quizFact.have(scene, 1, set))} 있고 내 먹은 패에는 없어요. ${whereLeft(set, answer, a)} 상대가 ${obj(SET_LABEL[set])} 이루지 못하게 막아요. 상대가 이루면 ${say(ruleFact.setPoints(set))}이 생겨요.`;
+      return `상대 먹은 패에는 ${SET_LABEL[set]} 카드가 ${say(quizFact.have(scene, 1, set))} 있고 내 먹은 패에는 없어요. ${whereLeft(set, answer, a)} 상대가 ${obj(SET_LABEL[set])} 이루지 못하게 막아요. 상대가 이루면 ${subj(say(ruleFact.setPoints(set)))} 생겨요.`;
     }
     case "feed": {
       const fed = setOf(naive.card);
