@@ -14,6 +14,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
+import { pairGostopPlainPi } from "@/hwatu/learn/realism";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import { KIND_NAME, KINDS } from "./score-quiz";
@@ -297,6 +298,11 @@ function settleQuiz(q: SettleQuiz): Quiz {
   return step;
 }
 
+/**
+ * 문제 하나. 아래 장면 재료는 사람마다 종류별 장수로 짠 것이라, 보통 피가 어느 달인지는 판의 흐름과 어긋날 수 있다.
+ * 그래서 문제를 만들 때 보통 피를 달마다 짝이 맞게 다시 나눈다(화투 공용 `pairGostopPlainPi`).
+ * 자리마다 보통 피 장수와 피가 아닌 카드·쌍피는 그대로라 점수·박·정답은 바뀌지 않는다(시험이 본다)
+ */
 const quiz = (
   concept: SettleConcept,
   scene: SettleScene,
@@ -305,9 +311,29 @@ const quiz = (
 ): Quiz =>
   settleQuiz({
     concept,
-    ask: { scene, seat: ask.seat ?? 1 },
+    ask: {
+      scene: { ...scene, captured: pairGostopPlainPi(scene.captured) },
+      seat: ask.seat ?? 1,
+    },
     options,
   });
+
+/**
+ * 진 사람 먹은 패에 카드를 더해 달마다 먹은 패가 짝이 맞게 한 장면(화투 공용 판정).
+ * 더하는 카드는 광·국진이 아닌 열끗·띠·피(보통 피·쌍피)다. 진 사람의 광은 광박에, 피(국진 포함)는 피박에 쓰인다.
+ * 그래서 광은 더하지 않고, 피를 더한 장면은 모두 이긴 사람에게 피 점수가 없어 피박이 붙지 않는다.
+ * 정답·모르는 셈이 그대로인지, 진 사람 피가 4·5장(피박 문턱 근처)이 아닌지, 고를 부르지 않은 진 사람이 기준 아래인지는 시험이 본다
+ */
+const plus = (
+  scene: SettleScene,
+  adds: Partial<Record<number, string[]>>,
+): SettleScene => ({
+  ...scene,
+  captured: scene.captured.map((pile, seat) => [
+    ...pile,
+    ...(adds[seat] ?? []),
+  ]),
+});
 
 /* ───────────────────────── 장면 재료 ───────────────────────── */
 
@@ -369,31 +395,53 @@ function doubleLesson(): SettleLesson {
           `**총통**: 처음 받은 손패에 같은 달 카드가 넷이면 바로 이겨요. 총통 문제 그림은 처음 받은 내 손패를 보여 줘요. ${copula(say(ruleFact.chongtong()))}. 총통으로 이겨도 나가리 배수는 붙어요.`,
         ],
       })),
-      quiz("go-bonus", matgo(W8, L_SAFE, { goSeq: [0] }), [16, 8, 9, 10]),
+      quiz(
+        "go-bonus",
+        plus(matgo(W8, L_SAFE, { goSeq: [0] }), { 1: ["07r", "12d"] }),
+        [16, 8, 9, 10],
+      ),
       // 흔든 달(1월) 석 장, 폭탄 친 달 넉 장은 그 사람이 먹었다(장면 기록과 먹은 패가 어긋나지 않게)
       quiz(
         "shake",
-        matgo([...W7, "01p"], L_SAFE, { shakes: [1, 0] }),
+        plus(matgo([...W7, "01p", "01q"], L_SAFE, { shakes: [1, 0] }), {
+          1: ["12r", "07a"],
+        }),
         [7, 14, 21, 28],
       ),
       quiz(
         "go-double",
-        matgo(W11, L_SAFE, { goSeq: [0, 0, 0] }),
+        plus(matgo(W11, L_SAFE, { goSeq: [0, 0, 0] }), {
+          1: ["12a", "12d", "02p"],
+        }),
         [14, 22, 28, 56],
       ),
       quiz(
         "shake-winner",
-        matgo(W9, L_SAFE, { shakes: [0, 1] }),
+        plus(matgo(W9, L_SAFE, { shakes: [0, 1] }), { 1: ["12r"] }),
         [18, 9, 36, 10],
       ),
-      quiz("nagari", matgo(W7, L_SAFE, { nagari: 1 }), [7, 8, 21, 14]),
+      quiz(
+        "nagari",
+        plus(matgo(W7, L_SAFE, { nagari: 1 }), { 1: ["07a", "12d"] }),
+        [7, 8, 21, 14],
+      ),
       quiz(
         "bomb",
-        matgo([...W8, "01p", "01q"], L_SAFE, { bombs: [1, 0] }),
+        plus(matgo([...W8, "01p", "01q"], L_SAFE, { bombs: [1, 0] }), {
+          1: ["07r", "12d"],
+        }),
         [8, 16, 9, 32],
       ),
-      quiz("go-bonus", matgo(W10, L_SAFE, { goSeq: [0, 0] }), [10, 11, 12, 24]),
-      quiz("nagari-chain", matgo(W9, L_SAFE, { nagari: 2 }), [36, 18, 27, 9]),
+      quiz(
+        "go-bonus",
+        plus(matgo(W10, L_SAFE, { goSeq: [0, 0] }), { 1: ["11q", "12a"] }),
+        [10, 11, 12, 24],
+      ),
+      quiz(
+        "nagari-chain",
+        plus(matgo(W9, L_SAFE, { nagari: 2 }), { 1: ["12r"] }),
+        [36, 18, 27, 9],
+      ),
       quiz(
         "chongtong-nagari",
         { players: 2, captured: [[], []], chongtong: 5, nagari: 1 },
@@ -401,26 +449,39 @@ function doubleLesson(): SettleLesson {
       ),
       quiz(
         "go-double",
-        matgo(W11, L_SAFE, { goSeq: [0, 0, 0, 0] }),
+        plus(matgo(W11, L_SAFE, { goSeq: [0, 0, 0, 0] }), {
+          1: ["12a", "12d", "02p"],
+        }),
         [15, 30, 44, 60],
       ),
       quiz(
         "shake",
-        matgo([...W9, "01p"], L_SAFE, { goSeq: [0, 0], shakes: [1, 0] }),
+        plus(
+          matgo([...W9, "01p", "01q"], L_SAFE, {
+            goSeq: [0, 0],
+            shakes: [1, 0],
+          }),
+          { 1: ["12r"] },
+        ),
         [22, 11, 18, 44],
       ),
       quiz(
         "bomb",
-        // 폭탄은 1월 넉 장, 흔들기는 3월 석 장
-        matgo([...W7, "01p", "01q", "03p"], L_SAFE, {
-          shakes: [1, 0],
-          bombs: [1, 0],
-        }),
+        // 폭탄은 1월 넉 장, 흔들기는 3월(넉 장 모두 먹었다)
+        plus(
+          matgo([...W7, "01p", "01q", "03p", "03q"], L_SAFE, {
+            shakes: [1, 0],
+            bombs: [1, 0],
+          }),
+          { 1: ["12r", "07a"] },
+        ),
         [14, 21, 28, 56],
       ),
       quiz(
         "nagari",
-        matgo(W8, L_SAFE, { goSeq: [0], nagari: 1 }),
+        plus(matgo(W8, L_SAFE, { goSeq: [0], nagari: 1 }), {
+          1: ["07r", "12d"],
+        }),
         [9, 16, 18, 36],
       ),
     ],
@@ -488,47 +549,69 @@ function bakLesson(): SettleLesson {
       })),
       quiz(
         "pibak",
-        matgo(W_PI, ["12g", "04p", "04q", "05a", "06a", "05r"]),
+        plus(matgo(W_PI, ["12g", "04p", "04q", "05a", "06a", "05r"]), {
+          1: ["12r"],
+        }),
         [10, 20, 40, 12],
       ),
       quiz(
         "ssang-loser",
-        matgo(W_PI, ["12g", "11d", "12d", "04p", "04q", "05a"]),
+        plus(matgo(W_PI, ["12g", "11d", "12d", "04p", "04q", "05a"]), {
+          1: ["07r"],
+        }),
         [20, 10, 40, 30],
       ),
       quiz(
         "gwangbak",
-        matgo(W7, ["04p", "04q", "05p", "05q", "06p", "06q", "07p", "05a"]),
+        plus(
+          matgo(W7, ["04p", "04q", "05p", "05q", "06p", "06q", "07p", "05a"]),
+          { 1: ["07r"] },
+        ),
         [14, 7, 28, 21],
       ),
       quiz(
         "pibak-score",
-        matgo(
-          [...W7, "01p", "01q", "02p", "02q", "03p", "03q"],
-          ["12g", "04p", "04q", "05a"],
+        plus(
+          matgo(
+            [...W7, "01p", "01q", "02p", "02q", "03p", "03q"],
+            ["12g", "04p", "04q", "05a"],
+          ),
+          { 1: ["12a"] },
         ),
         [14, 28, 7, 8],
       ),
-      quiz("meongbak", matgo(W_MEONG, ["12g", ...PI6, "07p"]), [13, 9, 36, 18]),
+      quiz(
+        "meongbak",
+        plus(matgo(W_MEONG, ["12g", ...PI6, "07p"]), { 1: ["12d", "12r"] }),
+        [13, 9, 36, 18],
+      ),
       quiz(
         "gukjin-loser",
-        matgo(W_PI, ["12g", "04p", "04q", "05p", "05q", "09a"]),
+        plus(matgo(W_PI, ["12g", "04p", "04q", "05p", "05q", "09a"]), {
+          1: ["12a"],
+        }),
         [20, 40, 10, 11],
       ),
       quiz(
         "gobak",
-        matgo(
-          ["02a", "04a", "08a", "06r", "09r", "10r"],
-          ["01g", "03g", "08g", "01r", "02r", "03r", "04r", "05r", ...PI6],
-          { goSeq: [1] },
+        plus(
+          matgo(
+            ["02a", "04a", "08a", "06r", "09r", "10r"],
+            ["01g", "03g", "08g", "01r", "02r", "03r", "04r", "05r", ...PI6],
+            { goSeq: [1] },
+          ),
+          { 1: ["10p", "05a", "08q", "10q"] },
         ),
         [8, 24, 16, 32],
       ),
       quiz(
         "gwangbak-score",
-        matgo(
-          ["01g", "02a", "04a", "08a", "01r", "02r", "03r"],
-          ["04p", "04q", "05p", "05q", "06p", "06q", "07p", "05a"],
+        plus(
+          matgo(
+            ["01g", "02a", "04a", "08a", "01r", "02r", "03r"],
+            ["04p", "04q", "05p", "05q", "06p", "06q", "07p", "05a"],
+          ),
+          { 1: ["05r"] },
         ),
         [16, 8, 32, 9],
       ),
@@ -542,25 +625,33 @@ function bakLesson(): SettleLesson {
       ),
       quiz(
         "bak-stack",
-        matgo(
-          W_MEONG,
-          [
-            "12g",
-            "01r",
-            "02r",
-            "03r",
-            "06r",
-            "09r",
-            "10r",
-            "05r",
-            "01p",
-            "01q",
-            "02p",
-            "02q",
-            "03p",
-            "03q",
-          ],
-          { goSeq: [1] },
+        plus(
+          matgo(
+            W_MEONG,
+            [
+              "12g",
+              "01r",
+              "02r",
+              "03r",
+              "06r",
+              "09r",
+              "10r",
+              "05r",
+              "01p",
+              "01q",
+              "02p",
+              "02q",
+              "03p",
+              "03q",
+            ],
+            { goSeq: [1] },
+          ),
+          {
+            1: [
+              ...["05p", "06p", "07p", "07q"],
+              ...["08p", "08q", "09p", "09q", "12r", "12d"],
+            ],
+          },
         ),
         [36, 27, 18, 72],
       ),
@@ -585,10 +676,21 @@ const T_JIWOO = [
   "03q",
 ];
 const T_HAJUN = ["03g", "08g", "11g", ...PI6, "05a"];
+/**
+ * 고를 부르지 않은 하준: 광 둘(점수 없음). 셋이서는 3점부터 고·스톱을 물어, 3광(3점)을 가진 채 고를 부르지 않았을 수는 없다.
+ * 이긴 나에게 광 점수가 없어 하준의 광은 정산에 쓰이지 않는다
+ */
+const T_HAJUN_QUIET = ["03g", "08g", ...PI6, "05a"];
 const three = (captured: string[][], goSeq: number[]): SettleScene => ({
   players: 3,
   captured,
   goSeq,
+});
+
+/** 지우만 고를 부르고 진 판(진 두 사람 먹은 패에 짝 맞춤 카드를 더했다) */
+const QUIET_SCENE = plus(three([T_ME, T_JIWOO, T_HAJUN_QUIET], [1]), {
+  1: ["04r", "12d"],
+  2: ["05r", "06a", "08p", "08q", "09p"],
 });
 
 function threeLesson(): SettleLesson {
@@ -611,38 +713,35 @@ function threeLesson(): SettleLesson {
           "진 두 사람이 모두 고를 불렀으면 나중에 부른 사람이 독박을 써요.",
         ],
       })),
-      quiz("dokbak", three([T_ME, T_JIWOO, T_HAJUN], [1]), [16, 24, 8, 32]),
-      quiz("dokbak", three([T_ME, T_JIWOO, T_HAJUN], [1]), [0, 8, 16, 24], {
-        seat: 2,
-      }),
+      quiz("dokbak", QUIET_SCENE, [16, 24, 8, 32]),
+      quiz("dokbak", QUIET_SCENE, [0, 8, 16, 24], { seat: 2 }),
       quiz(
         "dokbak-last",
-        three([T_ME, T_JIWOO, T_HAJUN], [1, 2]),
+        plus(three([T_ME, T_JIWOO, T_HAJUN], [1, 2]), { 2: ["08q", "12d"] }),
         [16, 0, 32, 24],
-        {
-          seat: 2,
-        },
+        { seat: 2 },
       ),
       quiz(
         "dokbak",
-        three(
-          [
-            ["06r", "09r", "10r", "04r", "05r"],
-            ["01g", "01p", "01q", "02p", "02q", "03p", "03q"],
-            ["03g", "08g", "11g", ...PI6],
-          ],
-          [2],
+        plus(
+          three(
+            [
+              ["06r", "09r", "10r", "04r", "05r"],
+              ["01g", "01p", "01q", "02p", "02q", "03p", "03q"],
+              ["03g", "08g", "11g", ...PI6],
+            ],
+            [2],
+          ),
+          { 2: ["08p"] },
         ),
         [8, 4, 12, 16],
         { seat: 2 },
       ),
       quiz(
         "dokbak-last",
-        three([T_ME, T_JIWOO, T_HAJUN], [2, 1]),
+        plus(three([T_ME, T_JIWOO, T_HAJUN], [2, 1]), { 2: ["08q", "12d"] }),
         [32, 16, 48, 0],
-        {
-          seat: 2,
-        },
+        { seat: 2 },
       ),
     ],
   };

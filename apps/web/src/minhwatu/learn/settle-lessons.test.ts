@@ -13,6 +13,7 @@ import {
 } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
+import { boardProblems } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
 import { minhwatuLessons } from "../tutorial";
@@ -97,16 +98,10 @@ function monthLimit(players: 2 | 3 | 4): number {
   return hand + Math.ceil(deck / players);
 }
 function realismProblems(scene: SettleScene): string[] {
-  const out: string[] = [];
-  const all = scene.captured.flat();
-  if (all.length !== HWATU_DECK.length) out.push(`먹은 패 ${all.length}장`);
-  if (new Set(all).size !== all.length) out.push("겹친 카드");
+  // 화투 공용 판정: 판이 끝나 바닥이 비었으니 48장이 모두 먹은 패, 민화투는 카드가 옮겨 가지 않아 사람마다 한 달에 0·2·4장
+  const out = boardProblems({ captured: scene.captured, others: [] });
   if (scene.captured.length !== scene.players) out.push("자리 수");
   scene.captured.forEach((pile, seat) => {
-    for (let month = 1; month <= 12; month++) {
-      const n = pile.filter((id) => cardOf(id).month === month).length;
-      if (![0, 2, 4].includes(n)) out.push(`${seat}번 자리 ${month}월 ${n}장`);
-    }
     const months = new Set(pile.map((id) => cardOf(id).month)).size;
     if (months > monthLimit(scene.players))
       out.push(`${seat}번 자리 ${months}달`);
@@ -466,12 +461,12 @@ describe("실제 판에서 나올 수 있는 장면", () => {
     // 1월 석 장(나 셋, 지우 하나)
     expect(
       realismProblems(sceneOf(3, ["0001", ...Array(11).fill("0011")])),
-    ).toEqual(["0번 자리 1월 3장", "1번 자리 1월 1장"]);
+    ).toEqual(["1월 4장을 먹었는데 옮겨 갈 수 없는 카드가 2자리에 3·1장"]);
     const missing: SettleScene = {
       players: 3,
       captured: [good.captured[0]?.slice(1) ?? [], ...good.captured.slice(1)],
     };
-    expect(realismProblems(missing)).toContain("먹은 패 47장");
+    expect(realismProblems(missing)).toContain("판 전체 47장");
     const twice: SettleScene = {
       players: 3,
       captured: [

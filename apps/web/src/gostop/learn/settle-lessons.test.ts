@@ -15,6 +15,7 @@ import {
 import { cardOf, HWATU_DECK, type Month } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
+import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
@@ -524,6 +525,23 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
+  it("먹은 패는 화투 공용 판정을 지난다: 달마다 모든 자리 합이 0·2·4장, 피가 아닌 카드는 먹은 자리에(피 받기로 옮긴 피는 받은 쪽에서 센다)", () => {
+    // 판이 끝나도 바닥·손패에 남은 카드가 있을 수 있어 48장을 모두 쓰는지는 보지 않는다(총통은 먹은 패가 없다)
+    const problems = Object.fromEntries(
+      QUIZZES.map(
+        (q) =>
+          [
+            q.name,
+            boardProblems({
+              captured: q.data.ask.scene.captured,
+              movable: gostopMovable,
+            }),
+          ] as const,
+      ).filter(([, p]) => p.length > 0),
+    );
+    expect(problems).toEqual({});
+  });
+
   /**
    * 장면 기록(흔들기·폭탄·총통)이 먹은 패와 어긋나는 곳.
    * - 폭탄: 엔진은 폭탄 친 사람이 그 달 넉 장을 다 먹게 한다. 폭탄 수만큼 넉 장이 다 모인 달이 그 사람 먹은 패에 있어야 한다
@@ -706,7 +724,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
-  it("판의 흐름에 맞는 장면: 이긴 사람 점수는 기준 + 고 횟수 이상, 고를 부르고 진 사람도 기준 이상, 이긴 사람에게 국진이 없다", () => {
+  it("판의 흐름에 맞는 장면: 이긴 사람 점수는 기준 + 고 횟수 이상, 고를 부르고 진 사람도 기준 이상, 고를 부르지 않은 진 사람은 기준 아래, 이긴 사람에게 국진이 없다", () => {
     for (const { data } of QUIZZES) {
       const scene = data.ask.scene;
       if (scene.chongtong !== undefined) continue;
@@ -721,11 +739,13 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
       for (let seat = 1; seat < scene.players; seat++)
         if (goes(seat) > 0)
           expect(score(seat)).toBeGreaterThanOrEqual(goThreshold(rules));
+        // 고를 부르지 않은 진 사람은 기준 아래다(기준에 닿았으면 고·스톱을 물었다)
+        else expect(score(seat)).toBeLessThan(goThreshold(rules));
       expect(scene.captured[WINNER]).not.toContain(GUKJIN);
     }
   });
 
-  it("가름 폭: 박을 가르는 장수는 문턱 바로 옆에 두지 않는다(진 사람 피 4·5장, 이긴 사람 피 9·10장·열끗 6·7장·광 2·3장 없음)", () => {
+  it("박을 가르는 장수 바로 근처는 피한다(진 사람 피 4·5장, 이긴 사람 피 9·10장·열끗 6·7장·광 2·3장 없음)", () => {
     for (const { name, data } of QUIZZES) {
       const scene = data.ask.scene;
       if (scene.chongtong !== undefined) continue;

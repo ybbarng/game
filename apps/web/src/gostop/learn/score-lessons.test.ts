@@ -16,6 +16,7 @@ import {
 } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
+import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN, GUKJIN_INFO, useGostopSettings } from "../settings";
@@ -437,6 +438,24 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
 });
 
 describe("질문이 말하는 장면은 그림과 맞는다", () => {
+  it("먹은 패는 화투 공용 판정을 지난다: 한 사람 먹은 패만 보이므로 다른 자리가 남은 카드를 먹어 달마다 짝을 맞출 수 있다", () => {
+    // 고스톱은 피 받기로 피가 옮겨 가, 한 사람 먹은 패에서는 피가 아닌 카드가 어긋날 때만 걸린다
+    const problems = Object.fromEntries(
+      QUIZZES.map(
+        (q) =>
+          [
+            q.name,
+            boardProblems({
+              captured: [q.data.ask.cards],
+              movable: gostopMovable,
+              partial: true,
+            }),
+          ] as const,
+      ).filter(([, p]) => p.length > 0),
+    );
+    expect(problems).toEqual({});
+  });
+
   it("그림의 카드는 문제의 먹은 패와 같고, 줄 이름은 그 카드의 갈래다(국진은 열끗 줄)", () => {
     const NAME: Record<Kind, string> = {
       gwang: "광",
