@@ -67,6 +67,11 @@ const DEALER_HAND = (() => {
   const { state } = createMatch(STANDARD_RULES, 1);
   return state.hands[state.dealer]?.length ?? 0;
 })();
+/** 실제 판에서 선이 아닌 사람이 처음 받는 장수 */
+const START_HAND = (() => {
+  const { state } = createMatch(STANDARD_RULES, 1);
+  return state.hands[(state.dealer + 1) % state.hands.length]?.length ?? 0;
+})();
 
 /** 약 표를 카드 id로 따로 세어 맞는 약을 모두 적는다(엔진 findYak과 같은 차례: 모양 약 먼저) */
 function plainMatches(ids: readonly string[]): [string, number][] {
@@ -97,6 +102,8 @@ function computed(fact: YakFact): string {
   switch (fact.kind) {
     case "size":
       return `${WORDS[DEALER_HAND]} 장`;
+    case "start":
+      return `${WORDS[START_HAND]} 장`;
     case "count": {
       // 네 장 또이 = 넉 장 + 두 장, 또이또이 = 석 장씩 두 묶음 또는 두 장씩 세 묶음(엔진 약 설명 글에서 읽는다)
       const text = YAK_INFO.map((y) => y.text).join(" ");
@@ -550,11 +557,13 @@ const TAUGHT_BY: Record<YakConcept, RegExp> = {
   "straight-no-wrap": /\*\*12월과 1월\*\*은 이어지지 않아요/,
   "straight-run": /달이 모두 다르기만 해서는 줄이 아니에요/,
   under10: /\*\*10 부족\*\*은 여섯 장 합이 10 이하/,
-  "under10-line": /10 부족은 합이 \*\*10\*\* 이하라서 \*\*10\*\*도 들어요/,
+  "under10-line":
+    /10 부족은 합이 \*\*10\*\* 이하일 때라서, 합이 꼭 \*\*10\*\*인 손패도 10 부족이에요/,
   over60: /\*\*60 이상\*\*은 여섯 장 합이 60 이상/,
-  "over60-line": /60 이상은 합이 \*\*60\*\* 이상이라서 \*\*60\*\*도 들어요/,
+  "over60-line":
+    /60 이상은 합이 \*\*60\*\* 이상일 때라서, 합이 꼭 \*\*60\*\*인 손패도 60 이상이에요/,
   "sum-all": /약을 볼 때 \*\*여섯 장\*\* 합은 자연뽕인 달까지 모두 더해요/,
-  "best-of": /약 여럿에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요/,
+  "best-of": /여러 약에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요/,
   "dealer-first": /선은 처음 받은 손패로도 약을 낼 수 있어요/,
   "no-yak-after-ppong": /뽕한 뒤에는 약을 낼 수 없어요/,
 };

@@ -14,6 +14,7 @@
  */
 import { HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import {
+  createMatch,
   createNyrongppongScenario,
   findYak,
   handSum,
@@ -499,7 +500,7 @@ export const cards = (n: number) => `${COUNT_WORDS[n]} 장`;
 /**
  * 글에 들어가는 숫자 하나와 그 근거. `shown`이 보일 값이다(시험이 따로 센다).
  * 규칙(설명 쪽)
- * - size: 약이 되는 손패 장수 · count: 약 모양의 같은 달 장수(`of`: four·triple·pair)
+ * - size: 약이 되는 손패 장수 · start: 선이 아닌 사람이 처음 받는 장수 · count: 약 모양의 같은 달 장수(`of`: four·triple·pair)
  * - line: 10 부족(under)·60 이상(over)의 기준 값 · wrap: 이어지지 않는 마지막 달과 첫 달
  * - rule: 엔진 약 설명(`YAK_INFO`) 글 그대로 · runs: 엔진이 줄로 보는 여섯 달과 점수 모두
  * 풀이(문제 장면)
@@ -508,6 +509,7 @@ export const cards = (n: number) => `${COUNT_WORDS[n]} 장`;
  */
 export type YakFact =
   | { kind: "size"; shown: string }
+  | { kind: "start"; shown: string }
   | { kind: "count"; of: "four" | "triple" | "pair"; shown: string }
   | { kind: "line"; of: "under" | "over"; shown: string }
   | { kind: "wrap"; shown: string }
@@ -523,6 +525,7 @@ export type YakFact =
 export function toldYak(fact: YakFact): string {
   switch (fact.kind) {
     case "size":
+    case "start":
     case "count":
     case "line":
     case "wrap":
@@ -554,8 +557,17 @@ export const monthList = (ids: readonly string[]) =>
   `${[...new Set(ids.map(monthOf))].sort((a, b) => a - b).join("·")}월`;
 
 /** 근거 항목 만들기(값은 엔진으로 센다) */
+/** 실제 첫 판에서 선이 아닌 사람이 받는 손패 장수 */
+export function startHandSize(): number {
+  const { state } = createMatch(YAK_RULES, 1);
+  const other = state.hands.find((_, s) => s !== state.dealer);
+  if (!other) throw new Error("선이 아닌 자리가 없다");
+  return other.length;
+}
+
 export const yakFact = {
   size: (): YakFact => ({ kind: "size", shown: cards(yakSize()) }),
+  start: (): YakFact => ({ kind: "start", shown: cards(startHandSize()) }),
   count: (of: "four" | "triple" | "pair"): YakFact => ({
     kind: "count",
     of,

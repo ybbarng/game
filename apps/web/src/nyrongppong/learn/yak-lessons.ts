@@ -79,7 +79,7 @@ export function yakPicture(scene: YakScene): HwatuPicture {
 /** 물음: 손패가 된 때를 밝히고 지금 낼 수 있는 약을 묻는다 */
 function questionOf(scene: YakScene, say: Say): string {
   const size = say(yakFact.size());
-  const ask = "지금 낼 수 있는 약과 점수는 무엇일까요?";
+  const ask = "지금 약을 내면 어떤 약으로 몇 점을 받을까요?";
   switch (scene.timing) {
     case "drawn":
       return `더미에서 카드를 가져와 내 손패가 ${subj(size)} 됐어요. ${ask}`;
@@ -107,25 +107,25 @@ function hintOf(concept: YakConcept, say: Say): string {
     case "straight-score":
       return `줄은 ${say(yakFact.size())} 합만큼 빼는 점수예요. 합이 클수록 점수가 낮아져 좋아요.`;
     case "straight-no-wrap":
-      return `${topic(say(yakFact.wrap()))} 이어지지 않아요.`;
+      return `${topic(say(yakFact.wrap()))} 이어지지 않아요. 그 사이가 끊긴 손패는 줄이 아니에요.`;
     case "straight-run":
       return "줄은 달이 하나도 건너뛰지 않고 이어져야 해요. 달이 모두 다르기만 해서는 줄이 아니에요.";
     case "under10":
       return `${copula(say(yakFact.rule("under10")))}.`;
     case "under10-line":
-      return `10 부족은 합이 ${say(yakFact.line("under"))} 이하라서 ${say(yakFact.line("under"))}도 들어요.`;
+      return `10 부족은 합이 ${say(yakFact.line("under"))} 이하일 때라서, 합이 꼭 ${say(yakFact.line("under"))}인 손패도 10 부족이에요.`;
     case "over60":
       return `${copula(say(yakFact.rule("over60")))}.`;
     case "over60-line":
-      return `60 이상은 합이 ${say(yakFact.line("over"))} 이상이라서 ${say(yakFact.line("over"))}도 들어요.`;
+      return `60 이상은 합이 ${say(yakFact.line("over"))} 이상일 때라서, 합이 꼭 ${say(yakFact.line("over"))}인 손패도 60 이상이에요.`;
     case "sum-all":
       return `약을 볼 때 ${say(yakFact.size())} 합은 자연뽕인 달까지 모두 더해요.`;
     case "best-of":
-      return "약 여럿에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요.";
+      return "여러 약에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요.";
     case "dealer-first":
       return "선은 처음 받은 손패로도 약을 낼 수 있어요.";
     case "no-yak-after-ppong":
-      return "뽕을 하면 손패가 줄어 약이 되는 장수가 될 수 없어요. 내려놓은 뽕 카드는 손패가 아니라 약에 넣지 않아요.";
+      return `뽕을 하면 손패가 줄어 다시 ${subj(say(yakFact.size()))} 될 수 없어요. 내려놓은 뽕 카드는 손패가 아니어서 약에 넣지 않아요.`;
   }
 }
 
@@ -140,12 +140,17 @@ function explainOf(q: YakQuiz, answer: Verdict, say: Say): string {
     const distinct = new Set(hand.map((id) => id.slice(0, 2))).size;
     lines.push(
       distinct === hand.length
-        ? `손패는 달이 모두 달라요. ${copula(say(yakFact.months(hand)))}.`
+        ? `손패는 ${copula(say(yakFact.months(hand)))}.`
         : `손패는 ${copula(say(yakFact.groups(hand)))}.`,
     );
     if (LINE_CONCEPTS.has(concept) || answer?.kind === "straight")
       lines.push(
         `${say(yakFact.size())} 합은 ${copula(say(yakFact.sum(hand)))}.`,
+      );
+    // 합 기준 문제인데 약이 아니면 왜 아닌지(10 부족 기준 바로 바깥)
+    if (LINE_CONCEPTS.has(concept) && !answer)
+      lines.push(
+        `합이 ${say(yakFact.line("under"))}보다 커서 10 부족이 아니에요.`,
       );
     if (concept === "best-of")
       lines.push(`이 손패는 ${say(yakFact.matches(hand))}에 모두 맞아요.`);
@@ -381,6 +386,7 @@ function buildLesson(): YakLesson {
         body: [
           "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요. 카드에 그려진 다른 글자나 무늬는 약과 상관없어요.",
           `손패가 ${say(yakFact.size())}일 때 아래처럼 정해진 모양이면 **약**이에요. 약을 내면 판이 끝나고 약 점수를 받아요. 점수는 낮을수록 좋아요.`,
+          `아래 「${say(yakFact.size())} 합」은 손패 카드의 달 숫자를 모두 더한 값이에요.`,
           ...[
             "ttoi" as const,
             "fourPair" as const,
@@ -389,7 +395,7 @@ function buildLesson(): YakLesson {
             "over60" as const,
           ].map((y) => `${copula(say(yakFact.rule(y)))}.`),
           `줄이 되는 달과 점수는 ${copula(say(yakFact.runs()))}. ${topic(say(yakFact.wrap()))} 이어지지 않아요.`,
-          "그림의 손패는 달이 하나도 건너뛰지 않고 이어져 줄이에요.",
+          `그림의 손패는 달이 하나도 건너뛰지 않고 이어져 줄이에요. ${copula(say(yakFact.verdict(STRAIGHT_PICTURE)))}.`,
         ],
       })),
       collect<Explain>((say) => ({
@@ -399,20 +405,20 @@ function buildLesson(): YakLesson {
           `같은 달 카드 ${obj(say(yakFact.count("pair")))} **짝**이라고 해요.`,
           `네 장 또이는 같은 달 ${wa(say(yakFact.count("four")))} 다른 달 짝이어야 해요. 나머지 ${say(yakFact.count("pair"))}도 같은 달이어야 한다는 뜻이에요. 같은 달 ${obj(say(yakFact.count("four")))} 짝으로 나눠 또이또이로 세지 않아요. 같은 달 ${wa(say(yakFact.count("triple")))} 짝으로는 네 장 또이가 아니에요.`,
           `줄은 달이 하나도 건너뛰지 않고 이어져야 해요. 달이 모두 다르기만 해서는 줄이 아니에요. 줄은 ${say(yakFact.size())} 합만큼 빼는 점수예요.`,
-          `10 부족은 합이 ${say(yakFact.line("under"))} 이하라서 ${say(yakFact.line("under"))}도 들어요. 60 이상은 합이 ${say(yakFact.line("over"))} 이상이라서 ${say(yakFact.line("over"))}도 들어요.`,
+          `10 부족은 합이 ${say(yakFact.line("under"))} 이하일 때라서, 합이 꼭 ${say(yakFact.line("under"))}인 손패도 10 부족이에요. 60 이상은 합이 ${say(yakFact.line("over"))} 이상일 때라서, 합이 꼭 ${say(yakFact.line("over"))}인 손패도 60 이상이에요.`,
           `손에 같은 달 카드가 ${say(yakFact.count("triple"))} 이상 모이면 **자연뽕**이라고 해요. 판이 끝나 점수를 셀 때는 자연뽕인 달을 빼지만, 약을 볼 때 ${say(yakFact.size())} 합은 자연뽕인 달까지 모두 더해요.`,
-          "약 여럿에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요.",
+          "여러 약에 맞으면 그 가운데 점수가 가장 낮은 약 하나를 받아요.",
         ],
       })),
       explainWith(PPONG_PICTURE, (say) => ({
         kind: "explain",
         title: "약을 낼 수 있는 때",
         body: [
-          "가운데 엎어 쌓아 둔 카드 묶음을 **더미**라고 해요. 내 차례가 오면 더미에서 카드를 가져오고 손패에서 카드를 버려요.",
+          `가운데 엎어 쌓아 둔 카드 묶음을 **더미**라고 해요. 처음에는 손패 ${obj(say(yakFact.start()))} 받고, 내 차례가 오면 더미에서 카드를 가져온 뒤 손패에서 카드를 버려요.`,
           `더미에서 가져와 손패가 ${subj(say(yakFact.size()))} 됐을 때 약이면, 버리는 대신 약을 낼 수 있어요.`,
           `그 판을 먼저 시작하는 사람을 **선**이라고 해요. 선은 처음부터 손패 ${obj(say(yakFact.size()))} 받아 더미에서 가져오지 않고 먼저 버려요. 그래서 선은 처음 받은 손패로도 약을 낼 수 있어요.`,
-          `남이 버린 카드와 같은 달 짝을 들고 있으면 **뽕**을 불러 그 카드와 짝을 함께 내려놓고, 손패에서 카드를 더 버려요. 내려놓은 뽕 카드는 손패가 아니에요. 뽕을 하면 손패가 줄어 약이 되는 장수가 될 수 없어요. 그래서 뽕한 뒤에는 약을 낼 수 없어요.`,
-          `약은 꼭 내지 않아도 돼요. 내지 않고 카드를 버려 판을 이어 가도 돼요. 낼 수 있는 약이 없을 때 보기는 ${copula(`「${NO_YAK}」`)}.`,
+          `남이 버린 카드와 같은 달 짝을 들고 있으면 **뽕**을 불러 그 카드와 짝을 함께 내려놓고, 손패에서 카드를 더 버려요. 내려놓은 뽕 카드는 손패가 아니에요. 뽕을 하면 손패가 줄어 다시 ${subj(say(yakFact.size()))} 될 수 없어요. 그래서 뽕한 뒤에는 약을 낼 수 없어요.`,
+          `약은 꼭 내지 않아도 돼요. 내지 않고 카드를 버려 판을 이어 가도 돼요. 문제에서 낼 수 있는 약이 없으면 ${obj(`「${NO_YAK}」`)} 골라요.`,
           `그림은 뽕을 부른 뒤예요. 내 손패는 ${copula(say(yakFact.groups(PPONG_PICTURE.hand)))}. 뽕한 뒤라 약을 낼 수 없어요.`,
         ],
       })),
