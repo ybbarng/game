@@ -37,6 +37,8 @@ export interface YutScene {
   hideResult?: boolean;
   /** 판 점에 붙이는 표시 글자(퀴즈 보기 가·나·다가 가리키는 칸이나 말) */
   marks?: { point: number; label: string }[];
+  /** 판 아래에 편마다 판에 없는 말(기다리는 말)과 난 말을 실제 게임 화면처럼 보인다 */
+  waiting?: boolean;
 }
 
 export type YutLesson = Lesson<YutView, GameEvent, YutScene, Action>;
@@ -536,7 +538,7 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         title: "이기는 요령",
         body: [
           "**모·뒷모·방**에 멈추면 지름길로 빨리 나요.",
-          "상대 말이 갈 방향으로 **두세 칸 앞**이 가장 잘 잡혀요. 빽도가 있으니 바로 뒤도 잡힐 수 있어요. 잡을 수 있으면 다른 말을 옮기기보다 먼저 잡고, 한 번 더 던져요.",
+          "상대 말이 갈 방향으로 **두세 칸 앞**에 선 말이 가장 잘 잡혀요. 빽도가 있으니 바로 뒤도 잡힐 수 있어요. 상대 말을 잡으면 한 번 더 던져요.",
           "업으면 빨라지지만 잡히면 업은 말이 모두 처음으로 돌아가요. 잡힐 확률이 높은 자리에서는 업지 않는 게 안전해요.",
         ],
       },

@@ -73,8 +73,29 @@ export function toldRisk(fact: RiskFact): string {
   }
 }
 
+/**
+ * 문제가 가르치는 개념. 시험(tutorial-risk.test.ts)은 개념마다 「그 개념만 모르는 풀이」를 짝지어 두고,
+ * 그 풀이로는 이 문제의 정답이 나오지 않는지 본다.
+ * - progress: 더 나아가는 것보다 잡힐 확률을 먼저 본다(모르면: 더 나아가는 쪽을 고른다)
+ * - distance: 가까울수록 위험한 것이 아니라 두세 칸 앞이 가장 위험하다(모르면: 가장 가까운 거리가 먼 쪽을 고른다)
+ * - bonus: 윷·모로 더 던진 결과를 이어 쓴다(모르면: 한 번 던진 결과만 센다)
+ * - back: 빽도로 물러나 잡는다(모르면: 빽도를 쓰지 못한다고 센다)
+ * - home: 판에 없는 상대 말도 들어오며 잡는다(모르면: 판 위 상대 말만 센다)
+ * - shortcut: 모서리·방에 멈춘 상대 말은 지름길로 꺾는다(모르면: 상대 말이 꺾지 않고 가던 길로 간다고 센다)
+ * - share: 상대는 한 차례에 모은 결과를 여러 말이 나눠 쓴다(모르면: 상대 말마다 따로 센 확률을 더한다)
+ */
+export type RiskConcept =
+  | "progress"
+  | "distance"
+  | "bonus"
+  | "back"
+  | "home"
+  | "shortcut"
+  | "share";
+
 export interface RiskQuiz {
   quiz: Quiz;
+  concept: RiskConcept;
   scene: RiskScene;
   facts: RiskFact[];
 }
@@ -107,6 +128,7 @@ export function riskYutScene(scene: RiskScene): YutScene {
       }),
     ],
     pending: [scene.value],
+    waiting: true,
     marks: mine.map((at, i) => ({
       point: at.point,
       label: LABELS[i] as string,
@@ -129,6 +151,7 @@ interface Says {
  * `risks`는 가·나에 썼을 때 잡힐 확률(보일 값)
  */
 function riskQuiz(
+  concept: RiskConcept,
   scene: RiskScene,
   answer: 0 | 1,
   risks: [string, string],
@@ -164,6 +187,7 @@ function riskQuiz(
       answer,
       explain: made,
     },
+    concept,
     scene,
     facts,
   };
@@ -198,10 +222,11 @@ export const RISK_EXPLAIN: RiskExplain = (() => {
   const { made, facts } = collect((say) => ({
     title: "잡힐 자리 피하기",
     body: [
-      "말을 옮길 때는 옮긴 뒤 상대가 다음 차례에 내 말을 잡을 수 있는지도 봐요. 상대가 다음 차례에 내 말을 하나라도 잡을 확률을 **잡힐 확률**이라고 해요.",
-      "상대도 던질 것을 다 던진 뒤 모은 결과를 원하는 차례로 원하는 말에 써요. 윷·모로 더 던진 결과를 이어 쓰고 빽도로 물러나기도 하니, 한 번 던져 닿는 거리만 보면 안 돼요. 판에 없는 상대 말도 들어오면서 잡을 수 있어요. 낙은 없다고 봐요.",
+      "말을 옮길 때는 옮긴 뒤 상대가 다음 차례에 내 말을 잡을 수 있는지도 봐요. 상대가 내 말을 잡는 쪽으로 결과를 쓴다고 볼 때, 다음 차례에 내 말을 하나라도 잡을 수 있을 확률을 **잡힐 확률**이라고 해요.",
+      "상대도 던질 것을 다 던진 뒤 모은 결과를 원하는 차례로 원하는 말에 써요. 윷·모로 더 던진 결과를 이어 쓰고 빽도로 물러나기도 하니, 한 번 던져 닿는 거리만 보면 안 돼요. 낙은 없다고 봐요.",
+      "판에 없는 상대 말은 아직 판에 나가지 않은 말이에요. 판 아래 줄에 편마다 몇 개 남았는지 보여요. 이 말도 참먹이에서 들어오면서 내 말을 잡을 수 있어요.",
       `판에 없는 말은 빼고, 판 위에 상대 말 하나와 내 말 하나만 바깥 길에 있다고 해 봐요. 내 말이 상대 말이 갈 방향으로 몇 칸 앞에 있느냐에 따라 잡힐 확률은 ${say(line(1, "13.6%"))}, ${say(line(2, "40.9%"))}, ${say(line(3, "41.5%"))}, ${say(line(4, "13.4%"))}, ${say(line(5, "4.7%"))}, ${say(line(6, "5.8%"))}, ${copula(say(line(7, "6.7%")))}. 개·걸이 가장 잘 나와서 두세 칸 앞이 가장 위험해요. 상대 말 바로 뒤도 빽도로 물러나 잡을 수 있어서 ${copula(say(line(-1, "4.5%")))}.`,
-      "판에 없는 상대 말은 참먹이에서 들어오니, 바깥 길에서는 칸 번호가 곧 그 말에게서 몇 칸 앞인지예요.",
+      "판에 없는 상대 말에게는 바깥 길의 칸 번호가 곧 몇 칸 앞인지예요.",
       "상대는 같은 차례에 어느 말로든 내 말 하나만 잡으면 돼요. 그래서 상대 말이나 내 말이 여럿이어도 말마다 확률을 더하지 않고 한꺼번에 세요. 한 번 모은 결과로 두 곳에 모두 닿을 수 있으면 한 번만 세요. 모·뒷모·방에 멈춘 상대 말은 다음에 지름길로 꺾는다는 것도 잊지 마세요.",
       "판에 **가·나**를 붙인 내 말 둘 가운데 어느 말에 모은 결과를 써야 잡힐 확률이 낮은지 골라요.",
     ],
@@ -212,6 +237,7 @@ export const RISK_EXPLAIN: RiskExplain = (() => {
 export const RISK_QUIZZES: readonly RiskQuiz[] = [
   // 3칸 앞 말을 4칸 앞으로. 뒷모 칸에 멈추는 쪽이 더 나아가지만 가가 위험한 거리에 남는다
   riskQuiz(
+    "progress",
     { mine: [outer(15), outer(9)], opp: [outer(12)], value: 1 },
     0,
     ["13.4%", "42.6%"],
@@ -220,6 +246,7 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 1칸 앞 말을 2칸 앞으로 옮기면 더 위험하다
   riskQuiz(
+    "distance",
     { mine: [outer(13), outer(18)], opp: [outer(12)], value: 1 },
     1,
     ["41.3%", "20.4%"],
@@ -228,6 +255,7 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 더 멀리 가도 윷·모 뒤에 개·걸이 붙어 닿는 거리면 더 잘 잡힌다
   riskQuiz(
+    "bonus",
     { mine: [outer(17), outer(7)], opp: [outer(12)], value: 2 },
     1,
     ["6.7%", "4.7%"],
@@ -236,6 +264,7 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 상대 말 바로 뒤는 빽도로 잡힌다. 빽도로 한 칸 더 물러나면 닿지 않는다
   riskQuiz(
+    "back",
     { mine: [outer(11), outer(18)], opp: [outer(12)], value: -1 },
     0,
     ["5.9%", "9.7%"],
@@ -244,6 +273,7 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 빽도로 물러나 가장 위험한 거리를 벗어난다
   riskQuiz(
+    "distance",
     { mine: [outer(14), outer(16)], opp: [outer(12)], value: -1 },
     0,
     ["25.3%", "82.5%"],
@@ -252,6 +282,7 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 판 위에 상대 말이 없어도 판에 없는 상대 말이 들어오며 잡는다
   riskQuiz(
+    "home",
     { mine: [outer(1), outer(8)], opp: [], value: 2 },
     1,
     ["42.5%", "14.4%"],
@@ -260,34 +291,38 @@ export const RISK_QUIZZES: readonly RiskQuiz[] = [
   ),
   // 두 말이 같은 거리면 잡히는 결과가 겹쳐 덜 위험하다
   riskQuiz(
+    "share",
     { mine: [outer(2), outer(15)], opp: [outer(12)], value: 1 },
     0,
     ["41.8%", "48.9%"],
     (s) =>
       `**가**에 도를 쓰면 **가**는 ${s.gap(0, "home", "3칸 앞", 0)}, **나**는 ${s.gap(1, 0, "3칸 앞")}에 있어요. **나**에 쓰면 **가**는 ${s.gap(0, "home", "2칸 앞")}, **나**는 ${s.gap(1, 0, "4칸 앞", 1)}에 있어요. 두 말이 같은 거리에 있으면 잡히는 결과가 겹쳐서, 거리가 다를 때보다 덜 위험해요.`,
   ),
-  // 모 칸에 멈춘 상대 말은 지름길로 꺾어 바로 앞 바깥 길 칸으로 오지 않는다
+  // 뒷모 칸에 멈춘 상대 말은 지름길로 꺾어 바로 앞 바깥 길 칸으로 오지 않는다
   riskQuiz(
-    { mine: [outer(3), outer(16)], opp: [AT_MO], value: 3 },
+    "shortcut",
+    { mine: [outer(9), outer(13)], opp: [AT_BACK_MO, outer(15)], value: 3 },
     0,
-    ["12.3%", "42.4%"],
+    ["1.2%", "18.8%"],
     (s) =>
-      `**가**는 지금 ${s.gap(0, "home", "3칸 앞")}에 있어요. 걸을 쓰면 모 칸 상대 말 바로 앞 6번 칸에 서지만, 모 칸에 멈춘 말은 다음에 지름길로 꺾어서 **가**가 잡힐 확률은 ${copula(s.alone(0, 0, "0.0%", 0))}. **나**에 쓰면 **가**가 그 자리에 남아요.`,
+      `뒷모 칸에 멈춘 상대 말은 다음에 지름길로 꺾어서 바깥 길 앞쪽 칸으로 오지 않아요. **가**에 걸을 쓰면 **가**는 12번 칸에 서요. 번호로는 그 말 바로 앞쪽이지만 **가**가 잡힐 확률은 ${copula(s.alone(0, 0, "0.0%", 0))}. **나**에 쓰면 **나**는 ${s.gap(1, 1, "1칸 앞", 1)}에 서고, **가**는 ${s.gap(0, 0, "1칸 뒤")}에 남아요.`,
   ),
   // 뒷모 칸에 멈춘 상대 말은 지름길로 꺾어 방을 노린다
   riskQuiz(
+    "shortcut",
     { mine: [MO_SECOND, outer(12)], opp: [AT_BACK_MO], value: 1 },
     1,
     ["41.7%", "1.9%"],
     (s) =>
       `뒷모 칸에 멈춘 상대 말은 다음에 지름길로 꺾어요. **가**에 도를 쓰면 방에 서서 ${subj(s.gap(0, 0, "3칸 앞", 0))} 돼요. **나**는 번호로는 그 말 앞이지만, 도를 써서 13번 칸에 서도 **나**가 잡힐 확률은 ${copula(s.alone(1, 0, "0.6%", 1))}. 빽도로 물러났다가 윷을 써야만 닿아요.`,
   ),
-  // 상대 말이 둘이면 판 전체로 센다
+  // 상대 말 셋(판에 없는 말 포함)이 같은 결과로만 잡게 모으면, 더한 값보다 훨씬 덜 위험하다
   riskQuiz(
-    { mine: [outer(16), outer(7)], opp: [outer(11), outer(14)], value: 1 },
+    "share",
+    { mine: [outer(3), MO_SECOND], opp: [AT_MO, AT_BACK_MO], value: 1 },
     1,
-    ["48.3%", "45.1%"],
+    ["52.7%", "41.5%"],
     (s) =>
-      `**가**는 ${s.gap(0, 1, "2칸 앞")}에 있고, ${s.gap(0, 0, "5칸 앞")}에도 있어요. 도를 쓰면 ${s.gap(0, 1, "3칸 앞", 0)}, ${ro(s.gap(0, 0, "6칸 앞", 0))} 가요. **나**에 쓰면 **나**는 8번 칸으로 가고 **가**는 그 자리에 남아요. 처음 설명대로 ${ro(s.line(3, "41.5%"))} ${s.line(2, "40.9%")}보다, ${ro(s.line(6, "5.8%"))} ${s.line(5, "4.7%")}보다 조금 높아서, **가**를 옮기면 두 상대 말 모두에게 조금씩 더 잘 잡혀요. 두 상대 말이 노리는 결과는 한꺼번에 세요.`,
+      `**나**에 도를 쓰면 **나**는 방에 서요. 방은 ${s.gap(1, 0, "3칸 앞", 1)}, ${s.gap(1, 1, "3칸 앞", 1)}에 있고, **가**도 ${s.gap(0, "home", "3칸 앞")}에 남아요. 세 곳 모두 같은 거리라 잡히는 결과가 같아요. **가**에 쓰면 **가**는 ${s.gap(0, "home", "4칸 앞", 0)}, **나**는 ${s.gap(1, 0, "2칸 앞")}에 있어 잡히는 결과가 갈려요. 상대 말마다 확률을 따로 더하면 **나**에 쓸 때가 더 위험해 보이지만, 같은 결과로 여러 말에 닿아도 한 번만 세요.`,
   ),
 ];

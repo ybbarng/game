@@ -3,26 +3,30 @@
 // 다시 확인하고, 이 개념 없이 쉽게 떠올릴 풀이로는 정답이 나오지 않는지 본다.
 import {
   captureRisk,
-  hitChance,
   landChance,
   pieceDistance,
+  type TurnBag,
+  turnBags,
 } from "@game/yut-ai";
 import {
   createYutScenario,
   DONE,
   HOME,
+  nextPoint,
   type Piece,
   type Position,
-  STANDARD_RULES,
+  START,
   step,
+  type ThrowValue,
+  type Travel,
+  throwOdds,
   travel,
-  type YutRules,
 } from "@game/yut-engine";
 import { describe, expect, it } from "vitest";
 
 import { toneProblems } from "@/study/tone";
 
-import { YUT_LESSONS } from "./tutorial";
+import { YUT_LESSONS, YUT_TUTORIAL_RULES } from "./tutorial";
 import { DISTANCE_QUIZZES } from "./tutorial-odds";
 import { arrive } from "./tutorial-paths";
 import {
@@ -30,6 +34,7 @@ import {
   LABELS,
   RISK_EXPLAIN,
   RISK_QUIZZES,
+  type RiskConcept,
   type RiskFact,
   type RiskQuiz,
   type RiskScene,
@@ -37,13 +42,14 @@ import {
   toldRisk,
 } from "./tutorial-risk";
 
-const RULES = STANDARD_RULES;
+const RULES = YUT_TUTORIAL_RULES;
 const ME = 0;
 const THEM = 1;
 
 /** 장면에서 결과를 `use`(0 가, 1 나)에 쓴 뒤의 판. 엔진 step으로 둔다(쓰지 않으면 장면 그대로) */
 function board(scene: RiskScene, use?: 0 | 1): Piece[] {
   const state = createYutScenario({
+    rules: RULES,
     pieces: riskYutScene(scene).pieces,
     pending: [scene.value],
   });
@@ -77,8 +83,8 @@ function gapBetween(from: Position, to: number): number | null {
   return null;
 }
 
-const risk = (pieces: readonly Piece[], rules: YutRules = RULES) =>
-  captureRisk({ pieces, rules }, ME);
+const risk = (pieces: readonly Piece[]) =>
+  captureRisk({ pieces, rules: RULES }, ME);
 
 /** 바깥 길 n번 칸으로 가는 길 */
 const outer = (n: number) => {
@@ -141,62 +147,166 @@ function leftover(texts: readonly string[], facts: readonly RiskFact[]) {
 /** 두 값 가운데 작은 쪽의 번호. 같으면 -1(정하지 못함) */
 const lower = (a: number, b: number) => (a < b ? 0 : b < a ? 1 : -1);
 
-/* ---------- 이 개념 없이 떠올릴 만한 풀이 ---------- */
+/* ---------- 개념마다 「그 개념만 모르는 풀이」 ---------- */
 
-const homeless = (pieces: Piece[]) =>
-  pieces.map((p) =>
-    p.side === THEM && p.point === HOME ? { ...p, point: DONE } : p,
-  );
-const mineOn = (pieces: Piece[]) => [
-  ...new Set(
+/** 말 하나가 결과 하나를 써서 가는 길(엔진 travel과 같은 꼴) */
+type Walk = (from: Position, steps: ThrowValue) => Travel | null;
+const realWalk: Walk = (from, steps) => travel(from, steps, RULES.landOnHome);
+
+/** 지름길을 모르는 길: 모서리·방에 멈춰 있어도 꺾지 않고 가던 길로 간다(빽도는 그대로) */
+const noTurnWalk: Walk = (from, steps) => {
+  if (steps < 0 || from.point === HOME || from.point === START)
+    return realWalk(from, steps);
+  const trail = [...from.trail];
+  const path: number[] = [];
+  let point = from.point;
+  let prev = trail.at(-1);
+  for (let i = 0; i < steps; i++) {
+    const next = nextPoint(point, prev, false);
+    trail.push(point);
+    prev = point;
+    point = next;
+    path.push(point);
+    if (point === START && i < steps - 1)
+      return { to: { point: DONE, trail: [] }, path, finished: true };
+  }
+  return { to: { point, trail }, path, finished: false };
+};
+
+const mineOn = (pieces: readonly Piece[]) =>
+  new Set(
     pieces.filter((p) => p.side === ME && p.point >= 0).map((p) => p.point),
-  ),
-];
+  );
 
-/** 풀이마다 고르는 보기(0 가, 1 나, -1 정하지 못함) */
-const NAIVE: Record<string, (scene: RiskScene) => number> = {
-  // 더 나아가는 쪽: 내 말들의 남은 평균 던지기 합이 적은 쪽
-  "더 나아가는 쪽": (scene) => {
+/**
+ * 상대가 다음 차례에 내 말을 하나라도 잡을 확률을 말 묶음마다 따로 본다(yut-ai landChanceByGroups와 같은 셈).
+ * 길(`walk`), 한 차례에 모이는 결과(`bags`), 셈에 넣을 상대 말(`attackers`)을 바꿔 「개념 하나만 모르는 풀이」를 만든다.
+ * 셋 다 그대로면 captureRisk와 같다(아래 시험)
+ */
+function groupRisk(
+  pieces: readonly Piece[],
+  way: {
+    walk?: Walk;
+    bags?: readonly TurnBag[];
+    attackers?: (p: Piece) => boolean;
+  } = {},
+): number {
+  const walk = way.walk ?? realWalk;
+  const bags = way.bags ?? turnBags(RULES);
+  const aims = mineOn(pieces);
+  const groups = new Map<string, Position>();
+  for (const p of pieces) {
+    if (p.side !== THEM || p.point === DONE) continue;
+    if (way.attackers && !way.attackers(p)) continue;
+    const k = p.point === HOME ? "home" : `${p.point}|${p.trail.join(",")}`;
+    if (!groups.has(k)) groups.set(k, { point: p.point, trail: p.trail });
+  }
+  const lands = (at: Position, left: readonly ThrowValue[]): boolean =>
+    left.some((v, i) => {
+      const moved = walk(at, v);
+      if (!moved || moved.finished) return false;
+      if (aims.has(moved.to.point)) return true;
+      return lands(moved.to, [...left.slice(0, i), ...left.slice(i + 1)]);
+    });
+  let chance = 0;
+  for (const bag of bags)
+    if ([...groups.values()].some((at) => lands(at, bag.values)))
+      chance += bag.chance;
+  return chance;
+}
+
+/** 한 번 던진 결과만 있는 묶음(윷·모로 더 던지는 것을 모름) */
+const ONCE: TurnBag[] = throwOdds(RULES).map(({ value, p }) => ({
+  chance: p,
+  values: [value],
+}));
+/** 빽도를 쓰지 못한다고 본 묶음 */
+const NO_BACK: TurnBag[] = turnBags(RULES).map((b) => ({
+  chance: b.chance,
+  values: b.values.filter((v) => v !== -1),
+}));
+
+/** 내 말마다 상대 말(판에 없는 말 포함)에게서 가장 가까운 앞 거리. 작은 것부터 */
+function nearest(pieces: readonly Piece[]): number[] {
+  const attackers = pieces.filter((p) => p.side === THEM && p.point !== DONE);
+  return [...mineOn(pieces)]
+    .map((target) => {
+      let best = Number.POSITIVE_INFINITY;
+      for (const a of attackers)
+        for (let k = 1; k <= 12; k++) {
+          const moved = realWalk(a, k as ThrowValue);
+          if (moved && !moved.finished && moved.to.point === target) {
+            best = Math.min(best, k);
+            break;
+          }
+        }
+      return best;
+    })
+    .sort((a, b) => a - b);
+}
+
+/** 가장 가까운 거리부터 견줘 더 멀리 떨어진 쪽의 번호(0 가, 1 나). 모두 같으면 -1 */
+function farther(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? Number.POSITIVE_INFINITY;
+    const y = b[i] ?? Number.POSITIVE_INFINITY;
+    if (x !== y) return x > y ? 0 : 1;
+  }
+  return -1;
+}
+
+/** 개념마다 그 개념만 모르는 풀이가 고르는 보기(0 가, 1 나, -1 정하지 못함) */
+const WITHOUT: Record<RiskConcept, (scene: RiskScene) => number> = {
+  // 잡힐 확률을 보지 않고 더 나아가는 쪽(내 말들의 남은 평균 던지기 합이 적은 쪽)
+  progress: (scene) => {
     const total = (use: 0 | 1) =>
       board(scene, use)
         .filter((p) => p.side === ME)
         .reduce((s, p) => s + pieceDistance(p, RULES), 0);
     return lower(total(0), total(1));
   },
-  // 지금 더 위험한 말을 옮긴다(그 말만 판에 있다고 본 잡힐 확률로)
-  "위험한 말을 옮김": (scene) => {
-    const start = board(scene);
-    const own = (piece: 0 | 1) => {
-      const point = arrive(scene.mine[piece]).point;
-      return risk(
-        start.map((p) =>
-          p.side === ME && p.point !== point ? { ...p, point: DONE } : p,
-        ),
-      );
-    };
-    const pick = lower(own(1), own(0));
-    return pick;
-  },
-  // 한 번 던져 닿는 결과만 본다(윷·모로 더 던지는 것을 모름)
-  "한 번 던지기만": (scene) => {
-    const once = (use: 0 | 1) => {
-      const pieces = board(scene, use);
-      return mineOn(pieces).reduce(
-        (s, t) => s + hitChance(pieces, THEM, t, RULES),
-        0,
-      );
-    };
-    return lower(once(0), once(1));
-  },
-  // 빽도를 모른다
-  "빽도 없이": (scene) =>
+  // 가까울수록 위험하다고 보고, 가장 가까운 거리가 더 먼 쪽
+  distance: (scene) =>
+    farther(nearest(board(scene, 0)), nearest(board(scene, 1))),
+  bonus: (scene) =>
     lower(
-      risk(board(scene, 0), { ...RULES, backDo: false }),
-      risk(board(scene, 1), { ...RULES, backDo: false }),
+      groupRisk(board(scene, 0), { bags: ONCE }),
+      groupRisk(board(scene, 1), { bags: ONCE }),
     ),
-  // 판에 없는 상대 말은 잡지 못한다고 본다
-  "판에 없는 말 빼고": (scene) =>
-    lower(risk(homeless(board(scene, 0))), risk(homeless(board(scene, 1)))),
+  back: (scene) =>
+    lower(
+      groupRisk(board(scene, 0), { bags: NO_BACK }),
+      groupRisk(board(scene, 1), { bags: NO_BACK }),
+    ),
+  home: (scene) => {
+    const onBoard = (p: Piece) => p.point !== HOME;
+    return lower(
+      groupRisk(board(scene, 0), { attackers: onBoard }),
+      groupRisk(board(scene, 1), { attackers: onBoard }),
+    );
+  },
+  shortcut: (scene) =>
+    lower(
+      groupRisk(board(scene, 0), { walk: noTurnWalk }),
+      groupRisk(board(scene, 1), { walk: noTurnWalk }),
+    ),
+  // 상대 말(판에 없는 말은 한 묶음)마다 따로 센 확률을 더한다
+  share: (scene) => {
+    const summed = (pieces: Piece[]) => {
+      const keys = new Set(
+        pieces
+          .filter((p) => p.side === THEM && p.point !== DONE)
+          .map((p) => `${p.point}|${p.trail.join(",")}`),
+      );
+      let sum = 0;
+      for (const k of keys)
+        sum += groupRisk(pieces, {
+          attackers: (p) => `${p.point}|${p.trail.join(",")}` === k,
+        });
+      return sum;
+    };
+    return lower(summed(board(scene, 0)), summed(board(scene, 1)));
+  },
 };
 
 const textsOf = (q: RiskQuiz) => [q.quiz.question, q.quiz.explain];
@@ -244,6 +354,7 @@ describe("정답은 실제 차례 규칙으로 센 잡힐 확률로 하나로 �
     for (const { scene, quiz } of RISK_QUIZZES)
       for (const use of [0, 1] as const) {
         const state = createYutScenario({
+          rules: RULES,
           pieces: riskYutScene(scene).pieces,
           pending: [scene.value],
         });
@@ -283,33 +394,27 @@ describe("정답은 실제 차례 규칙으로 센 잡힐 확률로 하나로 �
   });
 });
 
-describe("이 개념 없이는 정답이 나오지 않는다", () => {
-  const picks = Object.fromEntries(
-    Object.entries(NAIVE).map(([name, rule]) => [
-      name,
-      RISK_QUIZZES.map((q) => rule(q.scene)),
-    ]),
-  );
-
-  it("문제마다 쉽게 떠올릴 풀이 가운데 적어도 하나는 틀린다", () => {
-    RISK_QUIZZES.forEach((q, i) => {
-      const wrong = Object.keys(NAIVE).filter(
-        (name) => picks[name]?.[i] !== q.quiz.answer,
-      );
-      expect(wrong.length, `${i + 1}번 문제`).toBeGreaterThan(0);
-    });
+describe("문제는 가르치는 개념 때문에 풀린다", () => {
+  it("말 묶음마다 따로 보는 셈은 길·결과·상대 말을 그대로 두면 captureRisk와 같다", () => {
+    for (const { scene } of RISK_QUIZZES)
+      for (const use of [0, 1] as const)
+        expect(groupRisk(board(scene, use))).toBeCloseTo(
+          risk(board(scene, use)),
+          12,
+        );
   });
 
-  it("풀이마다 적어도 한 문제는 틀리고, 「더 나아가는 쪽」은 넷 넘게 틀린다", () => {
-    const misses = Object.fromEntries(
-      Object.entries(picks).map(([name, p]) => [
-        name,
-        p.filter((pick, i) => pick !== RISK_QUIZZES[i]?.quiz.answer).length,
-      ]),
+  it.each(RISK_QUIZZES.map((q, i) => [i + 1, q.concept, q] as const))(
+    "%i번 문제(%s): 그 개념만 모르는 풀이로는 정답이 나오지 않는다",
+    (_i, concept, { quiz, scene }) => {
+      expect(WITHOUT[concept](scene)).not.toBe(quiz.answer);
+    },
+  );
+
+  it("개념 일곱을 모두 가르친다", () => {
+    expect(new Set(RISK_QUIZZES.map((q) => q.concept))).toEqual(
+      new Set(Object.keys(WITHOUT)),
     );
-    for (const [name, n] of Object.entries(misses))
-      expect(n, name).toBeGreaterThan(0);
-    expect(misses["더 나아가는 쪽"]).toBeGreaterThan(4);
   });
 
   it("정답은 가와 나가 다섯씩이다(늘 한쪽을 골라서는 맞히지 못한다)", () => {
