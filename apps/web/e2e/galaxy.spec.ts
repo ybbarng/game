@@ -9,6 +9,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -524,7 +525,7 @@ test(
     await page.goto("/galaxy");
     await ready(page);
     await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-    await expect(page.getByText("0/9")).toBeVisible();
+    await expect(page.getByText("0/11")).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 셋(틀리면 다시 풀기, 마지막은 자산이 같을 때 순위)
     await page.getByRole("button", { name: /어떤 게임/ }).click();
@@ -543,7 +544,7 @@ test(
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/9")).toBeVisible();
+    await expect(page.getByText("1/11")).toBeVisible();
 
     // 2단원 미션: 정해 둔 눈(1·1 → 2·3)으로 굴려 우주국에 멈춘다
     await page.getByRole("button", { name: /주사위와 한 바퀴/ }).click();
@@ -590,12 +591,12 @@ test(
     // 미션 대국은 이어하기에 남지 않는다
     await page.goto("/galaxy");
     await ready(page);
-    await expect(page.getByText("3/9 단원 마침")).toBeVisible();
+    await expect(page.getByText("3/11 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
 
-test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈, 공문 퀴즈, 실전 이용료 퀴즈 장면, 별자리 퀴즈", async ({
+test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈, 공문 퀴즈, 실전 이용료 퀴즈 장면, 중급 넷이서 하는 판 장면, 별자리 퀴즈", async ({
   page,
 }, info) => {
   await page.addInitScript(() => {
@@ -612,7 +613,7 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.goto("/galaxy");
   await ready(page);
   await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-  await expect(page.getByText("6/9")).toBeVisible();
+  await expect(page.getByText("6/11")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-learn-home.png") });
 
@@ -664,6 +665,56 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   }
   await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
   await page.getByRole("button", { name: "단원 나가기" }).click();
+
+  // 중급 두 단원: 넷이서 하는 판 장면(컴퓨터 셋), 기대 자산 셈 퀴즈. 해설 글이 낱말 중간에서 끊기지 않는다
+  const strategy: [RegExp, string[], string, string][] = [
+    [
+      /사서 이득인 별과/,
+      ["기대 자산", "외톨이 별·잇는 별·완성하는 별"],
+      "✦34",
+      "galaxy-learn-what",
+    ],
+    [
+      /정거장 올리기의 득실/,
+      ["올리면 자산이 줄어요", "본전 차례"],
+      "약 13번",
+      "galaxy-learn-when",
+    ],
+  ];
+  for (const [lesson, titles, answer, shot] of strategy) {
+    await page.getByRole("button", { name: lesson }).click();
+    // 설명 둘: 문단마다 낱말 경계에서만 줄이 바뀐다
+    for (const [i, title] of titles.entries()) {
+      const lines = page
+        .getByRole("heading", { name: title, exact: true })
+        .locator("xpath=following-sibling::p");
+      await expect(lines.first()).toBeVisible();
+      for (const line of await lines.all()) {
+        const wrap = await linesBreakAtSpaces(line);
+        expect(
+          wrap.lineWords,
+          `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
+        ).toEqual(wrap.words);
+      }
+      if (SAVE_SCREENSHOTS)
+        await page.screenshot({
+          path: info.outputPath(`${shot}-explain-${i + 1}.png`),
+          fullPage: true,
+        });
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+    }
+    await expect(board).toBeVisible();
+    await expect(board.locator("[data-ship]")).toHaveCount(4);
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    expect(await noOverflow(page)).toBe(false);
+    if (SAVE_SCREENSHOTS)
+      await page.screenshot({
+        path: info.outputPath(`${shot}-quiz.png`),
+        fullPage: true,
+      });
+    await page.getByRole("button", { name: "단원 나가기" }).click();
+  }
 
   // 별자리 퀴즈: 하나 풀면 이 기기 기록이 쌓인다
   await page.locator("[data-tutorial-extra]").click();

@@ -47,6 +47,30 @@ const TERMS: OrderedTerm[] = [
     define: /\*\*달의 길\*\*/,
   },
   { term: "유성우의 밤", use: /유성우/, define: /\*\*유성우의 밤\*\*은/ },
+  // 중급 「무엇을 살까」·「언제 올릴까」(tutorial-strategy.ts)
+  {
+    term: "기대 자산",
+    use: /기대 자산/,
+    define: /\*\*기대 자산\*\*이라고/,
+  },
+  {
+    term: "멈추는 평균",
+    use: /멈추는 평균/,
+    define: /\*\*멈추는 평균\*\*은 상대 한 사람이/,
+  },
+  {
+    term: "남은 상대 차례",
+    use: /남은 상대 차례/,
+    define: /\*\*남은 상대 차례\*\*는 상대 수/,
+  },
+  { term: "외톨이 별", use: /외톨이 별/, define: /\*\*외톨이 별\*\*은/ },
+  { term: "잇는 별", use: /잇는 별/, define: /\*\*잇는 별\*\*은/ },
+  {
+    term: "완성하는 별",
+    use: /완성하는 별/,
+    define: /\*\*완성하는 별\*\*은/,
+  },
+  { term: "본전 차례", use: /본전 차례/, define: /\*\*본전 차례\*\*는/ },
 ];
 
 termOrderSuite("은하 한 바퀴", GALAXY_LESSONS, TERMS);
