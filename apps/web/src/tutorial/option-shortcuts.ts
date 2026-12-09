@@ -46,7 +46,11 @@ const FEATURES: readonly { key: Key; min: string; max: string }[] = [
 
 type Chooser = (left: readonly number[], facts: readonly Facts[]) => number[];
 
-/** 값이 있는 보기만 본다(수가 없는 보기는 수 셈에서 빠진다). 값이 있는 보기가 없으면 고르지 못한다 */
+/**
+ * 값이 있는 보기만 본다(수가 없는 보기는 수 셈에서 빠진다).
+ * 그 셈으로 고를 수 없으면(값이 있는 보기가 없거나 k번째가 없으면) 풀이는 그래도 답을 내야 하니 남은 보기 아무거나를 고른다
+ * (숫자야구 `question-quality.ts`의 k번째와 같다. 0으로 세면 고를 수 없는 문제를 늘 틀린다고 봐 맞힌 수를 낮게 센다)
+ */
 const valued = (key: Key, left: readonly number[], facts: readonly Facts[]) =>
   left.filter((i) => (facts[i] as Facts)[key] !== null);
 const featureOf = (key: Key, f: Facts) => f[key] as number;
@@ -55,7 +59,7 @@ const extreme =
   (key: Key, want: "min" | "max"): Chooser =>
   (left, facts) => {
     const has = valued(key, left, facts);
-    if (has.length === 0) return [];
+    if (has.length === 0) return [...left];
     const values = has.map((i) => featureOf(key, facts[i] as Facts));
     const target = want === "min" ? Math.min(...values) : Math.max(...values);
     return has.filter((i) => featureOf(key, facts[i] as Facts) === target);
@@ -65,7 +69,7 @@ const kth =
   (key: Key, k: number, want: "small" | "large"): Chooser =>
   (left, facts) => {
     const has = valued(key, left, facts);
-    if (has.length < k) return [];
+    if (has.length < k) return [...left];
     const sorted = [...has].sort(
       (a, b) =>
         (featureOf(key, facts[a] as Facts) -
@@ -91,10 +95,13 @@ const dropOf = (name: string, choose: Chooser): Drop => ({
   },
 });
 
+/** 그 글인 보기(남은 보기에 없으면 남은 보기 아무거나, 위와 같다) */
 const textIs =
   (text: string): Chooser =>
-  (left, facts) =>
-    left.filter((i) => (facts[i] as Facts).text === text);
+  (left, facts) => {
+    const hit = left.filter((i) => (facts[i] as Facts).text === text);
+    return hit.length > 0 ? hit : [...left];
+  };
 
 /** 묶음 문제들에 나온 보기 글 모두로 지름길 목록을 만든다 */
 function shortcutsFor(problems: readonly OptionProblem[]) {
