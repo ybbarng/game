@@ -9,11 +9,11 @@ import {
 } from "@game/baduk-engine";
 
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "../src/baduk/puzzles";
-import { lessonMove } from "../src/baduk/race-eyes";
+import { eyesQuestions } from "../src/baduk/race-eyes-quiz";
 import {
   defenseFor,
   endgameArea,
-  judgeRaceApply,
+  judgeEyesMove,
   puzzleState,
   raceProblem,
   spotMoveOf,
@@ -664,22 +664,32 @@ test("바둑 수 배우기 수상전 응용 8번: 메운 돌이 스스로 단수
   });
 });
 
-/** 유가무가·큰 눈 문제를 단원의 고르는 법(둘 때마다 세어 고른 첫 수)으로 끝까지 둔 흑 수 */
+/** 유가무가·큰 눈 문제의 판단 물음 셋(묶음 차례로 보기를 만든다) */
+function raceEyesQuestions(id: string) {
+  const set = BADUK_PUZZLE_SETS.find((s) => s.id === "race-eyes");
+  const p = set?.puzzles.find((q) => q.id === id);
+  if (p?.kind !== "race" || !p.eyes)
+    throw new Error(`${id}: 판단 문제가 아니다`);
+  return eyesQuestions({ ...p, eyes: p.eyes }, set?.puzzles ?? []);
+}
+
+/** 유가무가·큰 눈 끝까지 두기: 판정이 맞다고 하는 수 가운데 정한 자리 차례로 첫 것을 두어 따낸 흑 수 */
 function raceEyesLine(id: string): string[] {
   const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
     (q) => q.id === id,
   );
   if (p?.kind !== "race") throw new Error(`${id}: 수상전이 아니다`);
-  const prob = raceProblem(p);
   let state = puzzleState(p);
   const line: string[] = [];
   for (let i = 0; i < 30; i++) {
-    const move = lessonMove(state.board, prob);
-    if (move === null) throw new Error(`${id}: ${i + 1}수째 고를 수가 없다`);
+    const move = raceProblem(p).area.find(
+      (m) =>
+        state.board[m] === 0 &&
+        judgeEyesMove(p, state, m, i).verdict !== "wrong",
+    );
+    if (move === undefined) throw new Error(`${id}: ${i + 1}수째 둘 수가 없다`);
     line.push(pointName(move, SIZE));
-    const judged = judgeRaceApply(p, state, move, i);
-    if (judged.verdict === "solved") return line;
-    if (judged.verdict === "wrong") throw new Error(`${id}: ${i + 1}수째 틀림`);
+    if (judgeEyesMove(p, state, move, i).verdict === "solved") return line;
     const mine = playStep(state, 0, { type: "place", at: move });
     if (!mine.ok) throw new Error(mine.error);
     const theirs = playStep(mine.state, 1, defenseFor(p, mine.state, i));
@@ -689,7 +699,14 @@ function raceEyesLine(id: string): string[] {
   throw new Error(`${id}: 30수 안에 따내지 못했다`);
 }
 
-test("바둑 수 배우기 유가무가·큰 눈(중반): 앞쪽 공동 공배 A9를 먼저 메우면 틀리고, 눈 다툼 자리 C7부터 끝까지 두어 따낸다", async ({
+/** 판단 물음 하나의 보기 단추(같은 보기 글이 다른 물음에도 있어 물음 줄로 좁힌다) */
+const quizOption = (page: Page, question: string, option: string) =>
+  page
+    .locator("p", { hasText: question })
+    .locator("xpath=..")
+    .getByRole("button", { name: option, exact: true });
+
+test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단을 맞힌 뒤 흑이 따내는 판은 끝까지 두고, 백이 따내는 판은 판단으로 푼다", async ({
   page,
 }, info) => {
   const touch = info.project.name.startsWith("phone");
@@ -701,13 +718,22 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 앞쪽 공동 공배 A
   await expect(set.getByText(/유가무가라고 해요/)).toBeVisible();
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
-  await expect(status).toHaveText("수상전을 끝까지 두어 △ 백 무리를 따내세요.");
+  await expect(status).toHaveText(
+    "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
+  );
   await page.screenshot({ path: info.outputPath("baduk-race-eyes.png") });
-  await placeAt(page, "A9", touch);
-  await expect(status).toHaveText("그 수로는 백이 먼저 흑 무리를 따내요.");
-  await page.getByRole("button", { name: "다시 하기" }).click();
+  // 1번: 백 수를 유가무가를 모르고 센 값(공동 공배를 더한 4수)으로 고르면 틀린다
+  const first = raceEyesQuestions("race-eyes-1");
+  const [, whiteQ] = first;
+  if (!whiteQ) throw new Error("백 수 물음이 없다");
+  await quizOption(page, whiteQ.q, "4수").click();
+  await expect(page.getByText("다시 세어 봐요.")).toBeVisible();
+  for (const q of first)
+    await quizOption(page, q.q, q.options[q.answer] as string).click();
+  await expect(status).toHaveText(
+    "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
+  );
   const line = raceEyesLine("race-eyes-1");
-  expect(line[0]).toBe("C7");
   for (const [i, move] of line.entries()) {
     await placeAt(page, move, touch);
     await expect(status).toHaveText(
@@ -716,11 +742,20 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 앞쪽 공동 공배 A
         : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
     );
   }
-  await expect(
-    page.getByText(/C7에 흑이 두면 B7이 흑 눈이 되고/),
-  ).toBeVisible();
+  await expect(page.getByText(/유가무가를 모르고 공동 공배/)).toBeVisible();
   await page.screenshot({
     path: info.outputPath("baduk-race-eyes-solved.png"),
+    fullPage: true,
+  });
+  // 2번: 백이 따내는 판은 판단을 맞히면 푼 것이다
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(page.getByText("유가무가·큰 눈 2/8")).toBeVisible();
+  for (const q of raceEyesQuestions("race-eyes-2"))
+    await quizOption(page, q.q, q.options[q.answer] as string).click();
+  await expect(status).toHaveText("수를 바르게 세어 판단했어요!");
+  await expect(page.getByText(/흑이 먼저 두어도 흑 수가/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-race-eyes-judged.png"),
     fullPage: true,
   });
 });

@@ -7,7 +7,7 @@ import {
   step,
 } from "@game/baduk-engine";
 import { useState } from "react";
-
+import { Quiz } from "@/components/learn/Quiz";
 import {
   findInSets,
   PuzzleScreen,
@@ -22,15 +22,19 @@ import {
   type CaptureTheme,
   LIFE_SHAPE_NAMES,
 } from "../puzzles";
+import { raceLiberties } from "../race-eyes";
+import { eyesJudgment, eyesQuestions } from "../race-eyes-quiz";
 import {
   defenseFor,
   isPlayOutRace,
+  judgeEyesMove,
   judgeMove,
   judgeRaceApply,
   koPointOf,
   PUZZLE_SIZE,
   puzzleState,
   type RaceWrong,
+  raceProblem,
   solutionOf,
   spotMoveOf,
   spotsOf,
@@ -175,13 +179,23 @@ const RACE_APPLY_TEXT = {
   hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 메운 돌이 단수가 되지 않는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
 } as const;
 
-/** 유가무가·큰 눈: 첫 수는 눈을 두고 다투는 자리, 그다음은 따낼 때까지 둔다. 목표 글은 다툴 자리를 미리 알려 주지 않는다 */
+/** 유가무가·큰 눈: 먼저 수를 세어 판단하고, 흑이 따내는 판이면 이어서 끝까지 둔다 */
 const RACE_EYES_TEXT = {
-  prompt: "수상전을 끝까지 두어 △ 백 무리를 따내세요.",
+  judge:
+    "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
+  prompt: "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
   follow: "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
   solved: "수상전을 끝까지 두어 이겼어요!",
-  hint: "두 무리의 바깥 공배, 공동 공배, 눈을 세어 봐요. 한쪽에만 눈이 있으면 공동 공배는 눈 있는 쪽 수로만 세고, 네 칸 눈은 5수로 세요. 내가 둔 뒤 백이 어디에 두든 다시 세어 흑이 이기는 수를 골라요.",
+  judged: "수를 바르게 세어 판단했어요!",
+  hint: "둘 때마다 두 무리의 수를 다시 세어, 흑 수가 백 수보다 적어지지 않는 수를 골라요. 내 눈은 메우지 않아요.",
 } as const;
+
+/** 유가무가·큰 눈 판단 고르기의 맞음·틀림 말 */
+const JUDGE_FEEDBACK = { right: "맞았어요.", wrong: "다시 세어 봐요." };
+
+/** 유가무가·큰 눈에서 흑이 제 눈을 메워 빅이 되는 수의 글 */
+const OWN_EYE_SEKI =
+  "제 눈을 메우면 두 무리 모두 눈이 없어져 서로 못 잡는 빅이 돼요. 눈은 메우지 않아요.";
 
 /**
  * 수상전 응용의 틀린 수 글: 판정이 돌려준 까닭(`judgeRaceApply`)마다 다르다.
@@ -211,6 +225,7 @@ export function BadukPuzzleScreen({
   if (!found) return null;
   return (
     <BadukPuzzleRun
+      key={found.puzzle.id}
       set={found.set as BadukPuzzleSet}
       index={found.index}
       puzzle={found.puzzle}
@@ -243,14 +258,30 @@ function BadukPuzzleRun({
   const [placed, setPlaced] = useState(0);
   // 수상전 응용: 마지막 틀린 수의 까닭(화면 글을 고른다)
   const [raceWrong, setRaceWrong] = useState<RaceWrong>("lose");
+  // 유가무가·큰 눈: 마지막 틀린 수가 흑이 제 눈을 메운 수였나
+  const [ownEye, setOwnEye] = useState(false);
+  // 유가무가·큰 눈: 판단 고르기를 맞혔나
+  const [judgedOk, setJudgedOk] = useState(false);
+  const eyes =
+    puzzle.kind === "race" && puzzle.eyes
+      ? { ...puzzle, eyes: puzzle.eyes }
+      : null;
+  const judgment = eyes ? eyesJudgment(eyes) : null;
   const run = usePuzzleRun<BadukState, number>({
     initial: () => puzzleState(puzzle),
     sounds: { move: "stone", capture: "badukCapture" },
     judge: (state, move, at) => {
       if (puzzle.kind !== "race" || !isPlayOutRace(puzzle))
         return judgeMove(puzzle, state, move, at);
-      const judged = judgeRaceApply(puzzle, state, move, at);
+      const judged = puzzle.eyes
+        ? judgeEyesMove(puzzle, state, move, at)
+        : judgeRaceApply(puzzle, state, move, at);
       if (judged.reason) setRaceWrong(judged.reason);
+      setOwnEye(
+        raceLiberties(state.board, raceProblem(puzzle))?.black.eye.includes(
+          move,
+        ) ?? false,
+      );
       return judged.verdict;
     },
     apply: (state, move) => {
@@ -347,8 +378,16 @@ function BadukPuzzleRun({
         if (state.board[breaker]) marks[breaker] = "□";
       }
   }
+  // 유가무가·큰 눈: 판단을 맞히기 전에는 판에 두지 않는다. 백이 따내는 판은 판단을 맞히면 푼 것이다
+  const judging = eyes !== null && !judgedOk;
+  const judgeSolved = eyes !== null && judgedOk && judgment?.winner === 2;
+  if (eyes) {
+    const mine = pointAt(eyes.mine, PUZZLE_SIZE);
+    if (state.board[mine]) marks[mine] = "□";
+  }
   // 손가락은 한 번 겨누고 다시 눌러 둔다(대국 화면과 같다).
-  const prompt = goal;
+  const prompt = judging ? RACE_EYES_TEXT.judge : goal;
+  const shownStatus = judgeSolved ? "solved" : status;
 
   return (
     <PuzzleScreen
@@ -362,7 +401,7 @@ function BadukPuzzleRun({
           board={state.board}
           size={PUZZLE_SIZE}
           myStone={1}
-          canPlay={status === "play"}
+          canPlay={status === "play" && !judging && !judgeSolved}
           legal={shown && status === "play" ? [shown] : legal}
           lastMove={run.lastMove}
           aim={aim}
@@ -384,21 +423,40 @@ function BadukPuzzleRun({
           </button>
         )
       }
-      status={status}
+      status={shownStatus}
       prompt={prompt}
       waitingText="백이 받는 중…"
+      stage={
+        judging && eyes ? (
+          <Quiz
+            items={eyesQuestions(eyes, set.puzzles).map((q) => ({
+              q: q.q,
+              options: q.options,
+              answer: q.answer,
+              why: q.why,
+            }))}
+            feedback={JUDGE_FEEDBACK}
+            onPass={() => {
+              setJudgedOk(true);
+              if (judgment?.winner === 2) solve(puzzle.id);
+            }}
+          />
+        ) : undefined
+      }
       solvedText={
-        endgame
-          ? "끝내기를 잘 골랐어요!"
-          : ko
-            ? ko.solved
-            : capture
-              ? "따냈어요!"
-              : race
-                ? race.solved
-                : live
-                  ? "살았어요!"
-                  : "잡았어요!"
+        judgeSolved
+          ? RACE_EYES_TEXT.judged
+          : endgame
+            ? "끝내기를 잘 골랐어요!"
+            : ko
+              ? ko.solved
+              : capture
+                ? "따냈어요!"
+                : race
+                  ? race.solved
+                  : live
+                    ? "살았어요!"
+                    : "잡았어요!"
       }
       wrongText={
         endgame
@@ -410,7 +468,9 @@ function BadukPuzzleRun({
               : race
                 ? "wrong" in race
                   ? race.wrong
-                  : RACE_APPLY_WRONG[raceWrong]
+                  : eyes && raceWrong === "noCapture" && ownEye
+                    ? OWN_EYE_SEKI
+                    : RACE_APPLY_WRONG[raceWrong]
                 : live
                   ? "그 수로는 살 수 없어요."
                   : "그 수로는 백이 살아요."
@@ -437,7 +497,11 @@ function BadukPuzzleRun({
                           : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
       }
       shown={shown !== null}
-      explain={run.explain}
+      explain={
+        judgeSolved
+          ? explainSolved(puzzle, puzzleState(puzzle).board, answer, 0)
+          : run.explain
+      }
       canHint={run.step === 0}
       onHint={() => setAim(answer)}
       onReveal={() => {

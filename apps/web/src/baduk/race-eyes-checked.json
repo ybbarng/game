@@ -1,68 +1,68 @@
 {
-  "source": "2cbe18fa973f3c2c",
+  "source": "8e3693314c7cea9d",
   "puzzles": [
     {
-      "key": "race-eyes-1|A6,A7,A8,B6,B8,C6,D5,E5,F5,F6,F7,F9,G7,G8,G9|A5,B5,B9,C5,C8,C9,D6,D8,D9,E6,E7,E8|A9,B7,C7,D7,E9,F8|C7",
-      "first": "A9:2 E9:2 B7:2 C7:1 D7:2 F8:2",
+      "key": "race-eyes-1|A8,B7,B8,B9,C7,C8,D6,E6,F6,F7,F8,F9|A6,B6,C6,D7,D8,D9|A7,A9,C9,E7,E8,E9|D8|B8|yugamuga",
+      "winner": 1,
       "ko": "없음",
-      "positions": 11,
-      "widened": ["H8"],
+      "positions": 8,
+      "widened": ["G9", "G8", "G7", "A5", "E5"],
       "problems": []
     },
     {
-      "key": "race-eyes-2|A4,B4,B9,C4,C5,C8,C9,D6,D8,D9,E6,E7,E8|A6,A7,A8,B6,B8,C6,D4,D5,E5,E9,F5,F6,F7,F8,F9|A5,A9,B5,B7,C7,D7|C7",
-      "first": "A9:2 B7:2 C7:1 D7:2 A5:2 B5:2",
+      "key": "race-eyes-2|D1,D2,D3,D4,E4,F4,G2,G3,H1,H2,H3,J2|F1,F2,F3,G4,H4,J3,J4|E1,E2,E3,G1,J1|F2|H2|yugamuga",
+      "winner": 2,
       "ko": "없음",
-      "positions": 11,
-      "widened": ["A3", "B3"],
+      "positions": 0,
+      "widened": ["E5", "C3", "C2", "C1"],
       "problems": []
     },
     {
-      "key": "race-eyes-3|E6,E7,E8,F6,F8,F9,G4,G5,G8,G9,H4,H9,J4|D5,D6,D7,D8,D9,E5,F4,F5,G6,H6,H8,J6,J7,J8|E9,F7,G7,H5,H7,J5,J9|G7",
-      "first": "J9:2 E9:2 H7:2 G7:1 F7:2 J5:2 H5:2",
+      "key": "race-eyes-3|A4,B4,C4,D1,D2,D3|A2,B1,B2,B3,C2,C3,D4,E4,F1,F2,F3,F4|A1,A3,C1,E1,E2,E3|B2|D2|yugamuga",
+      "winner": 1,
       "ko": "없음",
-      "positions": 11,
-      "widened": ["C9", "H3", "J3"],
+      "positions": 4,
+      "widened": ["A5", "E5", "G3", "G2", "G1"],
       "problems": []
     },
     {
-      "key": "race-eyes-4|C7,C8,C9,D5,D6,D7,D9,E5,F5,G6,H6,H8,J6,J7,J8|E6,E7,E8,F6,F8,F9,G5,G8,G9,H4,H5,H9,J4|D8,E9,F7,G7,H7,J5,J9|G7",
-      "first": "J9:2 E9:2 H7:2 G7:1 F7:2 D8:2 J5:2",
+      "key": "race-eyes-4|F7,F8,F9,G6,H6,J6|D6,D7,D8,D9,E6,E7,F6,G7,G8,H7,H8,H9,J8|E8,E9,G9,J7,J9|H8|F8|yugamuga",
+      "winner": 2,
       "ko": "없음",
-      "positions": 11,
-      "widened": ["B8", "J3"],
+      "positions": 0,
+      "widened": ["C9", "C8", "J5"],
       "problems": []
     },
     {
-      "key": "race-eyes-5|B1,B2,B3,C3,D3,E2,E3,F4,F5,G5,H1,H2,H4,H5,J1,J2,J3,J4|A1,A2,A3,A4,B4,C4,D4,E4,F1,F2,F3,G3|C1,C2,D1,D2,E1,G1,G2,G4,H3|E1",
-      "first": "C1:2 D1:2 C2:2 D2:2 E1:1 G1:2 G2:2 G4:2 H3:2",
-      "ko": "누가 이겨도 같음",
-      "positions": 26,
-      "widened": ["G6"],
+      "key": "race-eyes-5|C7,C8,C9,D7,E7,F7,F8,F9,G4,G5,G6,H4,J4,J5|B6,B7,B8,B9,C6,D6,E6,F6,G7,G8,G9,H6,H7,H8,H9|D8,D9,E8,E9,H5,J6,J7,J8,J9|G9|C9|bigEye",
+      "winner": 1,
+      "ko": "없음",
+      "positions": 52,
+      "widened": ["F5", "H3"],
       "problems": []
     },
     {
-      "key": "race-eyes-6|A6,A7,A8,A9,B6,C6,D6,E6,F7,F8,F9,G7|B7,B8,B9,C7,D7,E7,E8,F5,F6,G5,H5,H6,H7,H8,H9,J6,J7,J8,J9|C8,C9,D8,D9,E9,G6,G8,G9|E9",
-      "first": "C9:2 D9:2 C8:2 D8:2 E9:1 G9:2 G8:2 G6:2",
-      "ko": "누가 이겨도 같음",
-      "positions": 9,
-      "widened": ["G4"],
+      "key": "race-eyes-6|C1,C2,C3,D3,E3,F1,F2,F3,G4,G5,G6,G7,H7,J6,J7|B1,B2,B3,B4,C4,D4,E4,F4,G1,G2,G3,H1,H2,H3,H4,H5|D1,D2,E1,E2,H6,J1,J2,J3,J4,J5|G1|C1|bigEye",
+      "winner": 2,
+      "ko": "없음",
+      "positions": 0,
+      "widened": ["H8", "F6"],
       "problems": []
     },
     {
-      "key": "race-eyes-7|C3,D1,D2,D3,E4,E5,F5,G4,G5,H4,J1,J2,J3,J4|A1,A2,A3,A4,B1,B2,B4,B5,C5,D4,D5,E2,E3,F3,G3,H1,H2,H3|B3,C1,C2,C4,E1,F1,F2,F4,G1,G2|E1",
-      "first": "G1:2 F1:2 G2:2 F2:2 E1:1 C1:2 C2:2 C4:2 B3:2 F4:2",
-      "ko": "누가 이겨도 같음",
-      "positions": 12,
-      "widened": ["C6", "F6"],
+      "key": "race-eyes-7|B6,B7,B8,B9,C7,C8,C9,D6,E6,F6,G6,H6,H7,H8,H9|A4,A5,B4,C4,C5,C6,D7,D8,D9,E7,F7,G7,G8,G9|A6,A7,A8,A9,B5,E8,E9,F8,F9|G9|C9|bigEye",
+      "winner": 1,
+      "ko": "없음",
+      "positions": 105,
+      "widened": ["D5", "B3"],
       "problems": []
     },
     {
-      "key": "race-eyes-8|C7,D7,D8,D9,E6,F6,G6,H6,J6,J7,J8,J9|A6,A7,A8,A9,B5,B6,B7,B8,B9,C5,D5,D6,E7,E8,F7,G7,H7,H8,H9|C6,C8,C9,E9,F8,F9,G8,G9|E9",
-      "first": "G9:2 F9:2 G8:2 F8:2 E9:1 C9:2 C8:2 C6:2",
-      "ko": "누가 이겨도 같음",
-      "positions": 9,
-      "widened": ["C4"],
+      "key": "race-eyes-8|B1,B2,B3,C1,C2,C3,D4,E4,F4,G4,H1,H2,H3,H4|A4,A5,B5,C4,C5,D1,D2,D3,E3,F3,G1,G2,G3|A1,A2,A3,B4,E1,E2,F1,F2|G1|C1|bigEye",
+      "winner": 2,
+      "ko": "없음",
+      "positions": 0,
+      "widened": ["B6"],
       "problems": []
     }
   ]

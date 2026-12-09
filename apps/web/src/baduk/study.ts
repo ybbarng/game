@@ -4,6 +4,7 @@ import {
   type BadukState,
   type Board,
   bestDefense,
+  boardHash,
   capturesWithin,
   createBadukScenario,
   endgameSize,
@@ -14,6 +15,7 @@ import {
   legalPoints,
   step as playStep,
   pointAt,
+  pointName,
   type RaceProblem,
   raceAfter,
   raceDefense,
@@ -23,6 +25,8 @@ import {
 } from "@game/baduk-engine";
 
 import { type BadukPuzzle, LADDER_THEMES } from "./puzzles";
+// 화면 시험(Playwright 노드 로더)도 이 파일을 불러와 JSON 가져오기 속성을 붙인다
+import EYES_PLAY from "./race-eyes-play.json" with { type: "json" };
 
 type KoFight = Extract<BadukPuzzle, { kind: "kofight" }>;
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
@@ -258,10 +262,12 @@ export const isPlayOutRace = (puzzle: BadukPuzzle): boolean =>
   (puzzle.playOut !== undefined || puzzle.eyes !== undefined);
 
 /**
- * 끝까지 두어 따내는 수상전(수상전 응용, 유가무가·큰 눈)의 판정과 틀린 까닭. 첫 수는 정답 자리만, 그다음은 흑이 끝내 백 무리를 따내는 수면 맞고,
- * 백 무리를 따내면 푼 것이다. 이기는 수라도 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있으면 틀린 수다.
- * 정한 자리 밖의 수도 같은 읽기로 판정한다(읽기는 정한 자리 안만 두니 그 수는 쉬기와 같다. 정한 자리를 넓혀 읽어도
- * 밖의 수로 이기는 판이 없다는 것은 bench race-apply.strength.ts가 확인한다)
+ * 끝까지 두어 따내는 수상전의 판정과 틀린 까닭. 흑이 끝내 백 무리를 따내는 수면 맞고, 백 무리를 따내면 푼 것이다.
+ * - 수상전 응용(`playOut`): 첫 수는 정답 자리만이다. 이기는 수라도 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있으면 틀린 수다.
+ *   정한 자리 밖의 수도 같은 읽기로 판정한다(읽기는 정한 자리 안만 두니 그 수는 쉬기와 같다. 정한 자리를 넓혀 읽어도
+ *   밖의 수로 이기는 판이 없다는 것은 bench race-apply.strength.ts가 확인한다)
+ * - 유가무가·큰 눈(`eyes`): 판단을 맞힌 뒤 끝까지 두는 단계라 첫 수도 이기는 수면 맞다. 스스로 단수 규칙은 걸지 않는다
+ *   (상대 큰 눈 안을 메우는 수는 스스로 단수가 되어도 이기는 수다)
  */
 export function judgeRaceApply(
   puzzle: Race,
@@ -279,14 +285,55 @@ export function judgeRaceApply(
     move,
     raceDepth(puzzle),
   );
-  const firstOk = step > 0 || move === solutionOf(puzzle);
+  const firstOk =
+    step > 0 || puzzle.eyes !== undefined || move === solutionOf(puzzle);
   if (result === 1 && firstOk && puzzle.area.map(at).includes(move)) {
-    // 유가무가·큰 눈은 상대 큰 눈 자리 안을 메우는 수가 스스로 단수가 되어도 이기는 수라 그대로 맞는 수로 본다
     if (puzzle.playOut && selfAtariCapture(state.board, move) !== null)
       return { verdict: "wrong", reason: "selfAtari" };
     return { verdict: "next" };
   }
   return { verdict: "wrong", reason: result === 0 ? "noCapture" : "lose" };
+}
+
+type EyesPlayTable = Record<
+  string,
+  {
+    judge: Record<string, Record<string, string>>;
+    reply: Record<string, string | null>;
+  }
+>;
+const eyesPlay = EYES_PLAY.puzzles as EyesPlayTable;
+
+/** 길 표의 판 열쇠: 판 지문을 FNV-1a 32비트로 줄인 8자리(한 문제 안의 판 수십 개를 가른다) */
+export function playKey(board: Board): string {
+  const text = boardHash(board);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++)
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+/**
+ * 유가무가·큰 눈 끝까지 두기의 판정: bench가 만든 길 표(race-eyes-play.json)에서 찾는다(큰 눈 판은 한 수 읽기가 0.3초를 넘는다).
+ * 표의 판에는 「lose」(백이 먼저 따냄)가 아닌 판정만 적혀 있고, 적히지 않은 자리는 lose다.
+ * 정한 자리 밖의 수는 표의 「쉬기」(pass) 판정을 쓴다(읽기는 정한 자리 안만 두니 밖의 수는 쉬기와 같고, 늘 틀린 수다).
+ * 표에 없는 판이면 읽는다
+ */
+export function judgeEyesMove(
+  puzzle: Race,
+  state: BadukState,
+  move: number,
+  step: number,
+): { verdict: "solved" | "next" | "wrong"; reason?: RaceWrong } {
+  const node = eyesPlay[puzzle.id]?.judge[playKey(state.board)];
+  if (!node) return judgeRaceApply(puzzle, state, move, step);
+  const inArea = puzzle.area.map(at).includes(move);
+  const v = node[inArea ? pointName(move, PUZZLE_SIZE) : "pass"] ?? "lose";
+  if (inArea && (v === "next" || v === "solved")) return { verdict: v };
+  return {
+    verdict: "wrong",
+    reason: v === "noCapture" || v === "selfAtari" ? v : "lose",
+  };
 }
 
 /**
@@ -305,6 +352,8 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
+  if (puzzle.kind === "race" && puzzle.eyes)
+    return judgeEyesMove(puzzle, state, move, step).verdict;
   if (puzzle.kind === "race" && isPlayOutRace(puzzle))
     return judgeRaceApply(puzzle, state, move, step).verdict;
   if (puzzle.kind === "life" || puzzle.kind === "race")
@@ -370,6 +419,12 @@ export function defenseFor(
     return puzzle.reply
       ? { type: "place", at: at(puzzle.reply) }
       : { type: "pass" };
+  if (puzzle.kind === "race" && puzzle.eyes) {
+    // 유가무가·큰 눈: bench가 만든 길 표의 응수(엔진 `raceDefense`로 만든 것). 표에 없는 판이면 읽는다
+    const hit = eyesPlay[puzzle.id]?.reply[playKey(state.board)];
+    if (hit !== undefined)
+      return hit === null ? { type: "pass" } : { type: "place", at: at(hit) };
+  }
   if (puzzle.kind === "race" && isPlayOutRace(puzzle)) {
     // 끝까지 두어 따내기: 흑이 따내기까지 가장 오래 걸리게 버틴다(엔진 `raceDefense`)
     const d = raceDefense(

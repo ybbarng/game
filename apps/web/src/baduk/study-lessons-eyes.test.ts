@@ -53,13 +53,7 @@ describe("유가무가·큰 눈 단원 글", () => {
       places.some((p) => t.use.test(p.text)),
     );
     expect(used.map((t) => t.term)).toEqual(
-      expect.arrayContaining([
-        "수상전",
-        "공배",
-        "유가무가",
-        "큰 눈",
-        "눈 다툼 자리",
-      ]),
+      expect.arrayContaining(["수상전", "공배", "유가무가", "큰 눈", "빅"]),
     );
     expect(earlyUses(places, used)).toEqual([]);
   });

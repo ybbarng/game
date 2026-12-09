@@ -70,11 +70,6 @@ export const BADUK_TERMS: OrderedTerm[] = [
   },
   { term: "유가무가", use: /유가무가/, define: /\*\*유가무가\*\*라고/ },
   { term: "큰 눈", use: /큰 눈/, define: /\*\*큰 눈\*\*이라고/ },
-  {
-    term: "눈 다툼 자리",
-    use: /눈 다툼 자리/,
-    define: /\*\*눈 다툼 자리\*\*라고/,
-  },
   { term: "빅", use: /(^|[^가-힣])빅/, define: /함께 사는 빅/ },
   { term: "행마", use: /행마/, define: /\*\*행마\*\*라고/ },
   { term: "눈목자", use: /눈목자/, define: /\*\*눈목자\*\*라고/ },

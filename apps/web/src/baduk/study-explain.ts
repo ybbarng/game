@@ -32,8 +32,8 @@ import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
 import {
   eyeLiberties,
   FULL_RULES,
+  judgeByCount,
   type RaceTally,
-  raceEyesFacts,
 } from "./race-eyes";
 import {
   koLossOf,
@@ -1083,43 +1083,51 @@ const tallyText = (t: RaceTally, side: Stone) =>
   `${side === 1 ? "흑은" : "백은"} ${raceTallyWords(t, side)}`;
 
 /**
- * 유가무가·큰 눈: 첫 수(눈을 두고 다투는 자리)를 흑이 둘 때와 백이 먼저 둘 때의 공배와 수. 그 개념의 첫 문제는 개념을 모르고 센 수도 보인다.
- * 사실은 race-eyes.ts `raceEyesFacts`가 세고, race-eyes.test.ts가 이 수로 정한 결과가 엔진 읽기와 같은지 본다
+ * 유가무가·큰 눈(판단 문제): 흑이 먼저 둘 때 두 무리의 공배와 수, 그 개념으로 센 까닭, 누가 먼저 따내나, 그 개념을 모르고 세면 무엇이 달라지나.
+ * 수는 race-eyes.ts `judgeByCount`가 센다. 이 판단이 엔진 읽기와 같은지는 bench race-eyes.strength.ts가 본다
  */
 function explainRaceEyes(puzzle: RaceEyes): string[] {
   const { board } = puzzleState(puzzle);
   const prob = raceProblem(puzzle);
-  const { concept, key } = puzzle.eyes;
-  const f = raceEyesFacts(board, prob, solutionOf(puzzle), concept);
-  const move = named(f.key);
-  const out: string[] = [];
-  if (key === "eyePoint")
+  const { concept } = puzzle.eyes;
+  const j = judgeByCount(board, prob);
+  const naive = judgeByCount(
+    board,
+    prob,
+    concept === "yugamuga"
+      ? { ...FULL_RULES, yugamuga: false }
+      : { ...FULL_RULES, bigEye: false },
+  );
+  const eyeSide = j.libs.black.eye.length > 0 ? 1 : 2;
+  const eyeName = eyeSide === 1 ? "흑" : "백";
+  const otherName = eyeSide === 1 ? "백" : "흑";
+  const eyeCells = eyeSide === 1 ? j.libs.black.eye : j.libs.white.eye;
+  // 첫 줄은 두 무리의 수와 누가 먼저 따내나(자리를 짚으니 묶음 안에서 겹치지 않는다)
+  const winner =
+    j.winner === 1
+      ? "흑 차례이고 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요."
+      : "흑이 먼저 두어도 흑 수가 백 수보다 적어 백이 먼저 따내요.";
+  const out = [
+    `${copula(tallyText(j, 1))}. ${copula(tallyText(j, 2))}. ${winner}`,
+  ];
+  if (concept === "yugamuga")
     out.push(
-      `${move}에 흑이 두면 ${subj(listNames(f.after.libs.black.eye))} 흑 눈이 되고, 백이 두면 ${subj(listNames(f.swap.libs.white.eye))} 백 눈이 돼요.`,
-      `흑이 ${move}에 두면 흑에만 눈이 있어 공동 공배 ${topic(listNames(f.after.libs.shared))} 흑 수로만 세요.`,
-    );
-  else if (key === "close")
-    out.push(
-      `${move}에 흑이 두면 ${listNames(f.after.libs.black.eye)} ${subj(cells(f.after.libs.black.eye.length))} 흑 눈이 되고, 백이 두면 그 눈이 깨져요.`,
+      `${eyeName}에만 눈 ${subj(listNames(eyeCells))} 있어 공동 공배 ${topic(listNames(j.libs.shared))} ${eyeName} 수로만 세요.`,
     );
   else
     out.push(
-      `${move}에 백이 두면 ${listNames(f.swap.libs.white.eye)} ${subj(cells(f.swap.libs.white.eye.length))} 백 눈이 돼요. 흑이 먼저 두어 그 눈을 깼어요.`,
+      `${eyeName}의 눈 ${topic(listNames(eyeCells))} 네모 모양 네 칸이라 칸 수보다 많은 다섯 수예요.`,
     );
+  const naiveCount = (s: Stone) => (s === 1 ? naive.black : naive.white);
+  const misjudged =
+    naive.winner !== j.winner
+      ? ` 그러면 ${subj(naive.winner === 1 ? "흑" : "백")} 먼저 따낸다고 잘못 보게 돼요.`
+      : "";
   out.push(
-    `흑이 ${move}에 둔 뒤 ${copula(tallyText(f.after, 1))}. ${copula(tallyText(f.after, 2))}. 백 차례에 백 수가 흑 수보다 적어 흑이 먼저 따내요.`,
-    `백이 먼저 ${move}에 두면 ${copula(tallyText(f.swap, 1))}. ${copula(tallyText(f.swap, 2))}. 흑 차례여도 흑 수가 백 수보다 적어 백이 먼저 따내요.`,
+    concept === "yugamuga"
+      ? `유가무가를 모르고 공동 공배 ${obj(listNames(j.libs.shared))} ${otherName} 수에도 세면 ${otherName} 수를 ${ro(movesText(naiveCount(eyeSide === 1 ? 2 : 1)))} 세게 돼요.${misjudged}`
+      : `큰 눈을 모르고 ${eyeName}의 네 칸 눈 ${obj(listNames(eyeCells))} 칸 수대로 세면 ${eyeName} 수를 ${ro(movesText(naiveCount(eyeSide)))} 세게 돼요.${misjudged}`,
   );
-  const firstOfConcept =
-    BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
-      (p) => p.kind === "race" && p.eyes?.concept === concept,
-    )?.id === puzzle.id;
-  if (firstOfConcept)
-    out.push(
-      concept === "yugamuga"
-        ? `유가무가를 모르고 공동 공배를 두 무리 수에 모두 세면, 흑이 ${move}에 두어도 흑 ${movesText(f.naive.after.black)} 대 백 ${movesText(f.naive.after.white)}라 백 차례에 백이 먼저 따낼 것처럼 보여요.`
-        : `큰 눈을 모르고 네 칸 눈을 칸 수대로 네 수로 세면, 흑이 ${move}에 두어도 흑 ${movesText(f.naive.after.black)} 대 백 ${movesText(f.naive.after.white)}라 백 차례에 백이 먼저 따낼 것처럼 보여요.`,
-    );
   return out;
 }
 
