@@ -336,7 +336,7 @@ export const knowingWithout = (...missing: TurnConcept[]): Knows =>
   new Set(TURN_CONCEPTS.filter((c) => !missing.includes(c)));
 
 /** 값이 같은 두 카드(보통 피 둘). 엔진과 같은 기준: 종류·피 값·띠·특별 카드·새 */
-function sameValue(a: string, b: string): boolean {
+export function sameValue(a: string, b: string): boolean {
   const x = cardOf(a);
   const y = cardOf(b);
   return (

@@ -14,6 +14,11 @@ import {
 import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
+import {
+  boardProblems,
+  gostopMovable,
+  lastTurnProblems,
+} from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
 import { GOSTOP_LESSONS } from "../tutorial";
@@ -430,21 +435,21 @@ function realismProblems(scene: TurnScene): string[] {
   ];
   if (new Set(visible).size !== visible.length) out.push("겹친 카드");
   if (deal.extra !== 0) out.push(`장수가 ${deal.extra}장 어긋난다`);
-  const all = [
-    ...scene.floor,
-    ...deal.hands.flat(),
-    ...deal.deck,
-    ...deal.captured.flat(),
-  ];
-  if (all.length !== ids.length || new Set(all).size !== ids.length)
-    out.push(`판 전체 ${all.length}장`);
+  // 화투 공용 판정: 48장, 달마다 먹은 패 0·2·4장, 피가 아닌 카드는 먹은 자리에, 마지막 차례에 남은 카드는 달마다 짝수
+  out.push(
+    ...boardProblems({
+      captured: deal.captured,
+      others: [...scene.floor, ...deal.hands.flat(), ...deal.deck],
+      movable: gostopMovable,
+    }),
+  );
+  if (isLastTurn(scene))
+    out.push(...lastTurnProblems([...scene.floor, scene.play, scene.flip]));
   // 손패에 같은 달 넉 장이면 처음 받을 때 총통으로 끝났다
   for (const [seat, hand] of deal.hands.entries())
     for (let m = 1; m <= 12; m++)
       if (hand.filter((id) => cardOf(id).month === m).length === 4)
         out.push(`${seat}번 자리 손패에 ${m}월 넉 장`);
-  // 먹은 패는 늘 짝(둘·넷)으로 늘어난다: 모두 합하면 짝수
-  if (deal.captured.flat().length % 2 !== 0) out.push("먹은 패 합이 홀수");
   // 바닥: 같은 달 넉 장은 없고, 차례마다 많아야 둘씩 줄어든다
   for (let m = 1; m <= 12; m++)
     if (scene.floor.filter((id) => cardOf(id).month === m).length > 3)
@@ -479,8 +484,12 @@ function realismProblems(scene: TurnScene): string[] {
 
 describe("실제 판에서 나올 수 있는 장면", () => {
   it("문제 장면은 48장을 모두 쓰고, 장수·바닥·뻑·점수가 판의 흐름에 맞는다", () => {
-    for (const { name, data } of QUIZZES)
-      expect(realismProblems(data.scene), name).toEqual([]);
+    const problems = Object.fromEntries(
+      QUIZZES.map(
+        (q) => [q.name, realismProblems(q.data.scene)] as const,
+      ).filter(([, p]) => p.length > 0),
+    );
+    expect(problems).toEqual({});
   });
 
   it("판정은 카드가 모자란 장면·바닥이 너무 빨리 준 장면·고 없이 기준을 넘은 장면을 잡는다", () => {
@@ -542,6 +551,46 @@ describe("실제 판에서 나올 수 있는 장면", () => {
       }).some((p) => p.startsWith("1번 자리가 고를 부르지 않고")),
     ).toBe(true);
   });
+
+  it("판정은 #619 처음 판의 장면을 잡는다: 5월 셋을 두 사람이 나눠 가진 싹쓸이 장면, 남은 10·11월이 한 장씩인 마지막 차례 장면", () => {
+    // 처음 판의 싹쓸이 장면: 나는 5월 띠·피, 상대는 5월 열끗
+    const sweep: TurnScene = {
+      players: 2,
+      left: 6,
+      floor: ["01p", "06q"],
+      play: "01g",
+      flip: "06p",
+      captured: [
+        ["02a", "02p", "03p", "03q", "04r", "04p", "05r", "05p", "07p", "07q"],
+        [
+          ...["08p", "08q", "09p", "09q", "10a", "10q", "11p", "11q"],
+          ...["12r", "12a", "04a", "05a"],
+        ],
+      ],
+    };
+    expect(realismProblems(sweep)).toContain("5월 먹은 패 3장");
+    // 처음 판의 마지막 차례 장면: 바닥에 10월·11월이 한 장씩 남는다
+    const last: TurnScene = {
+      players: 2,
+      left: 1,
+      before: 1,
+      floor: ["03p", "05q", "10r", "11q"],
+      play: "03g",
+      flip: "05p",
+      captured: [
+        [
+          ...["01g", "08g", "02a", "04a", "06a", "07a", "01r", "02r", "04r"],
+          ...["05r", "09r", "01p", "01q", "02p", "02q", "04p", "04q", "06p"],
+          ...["06q", "07p", "07q"],
+        ],
+        [],
+      ],
+      rest: 1,
+    };
+    const p = realismProblems(last);
+    expect(p).toContain("마지막 차례에 남은 10월 1장");
+    expect(p).toContain("마지막 차례에 남은 11월 1장");
+  });
 });
 
 describe("질문이 말하는 장면은 그림과 맞는다", () => {
@@ -585,7 +634,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
-  it("가름 폭: 차례 뒤를 묻는 문제의 점수는 맞고·셋이서 기준과 같거나 바로 아래가 아니다(「이상」을 헷갈려 갈리지 않게)", () => {
+  it("기준 점수 바로 근처는 피한다: 차례 뒤를 묻는 문제의 점수는 맞고·셋이서 기준과 같거나 바로 아래가 아니다(「이상」을 헷갈려 갈리지 않게)", () => {
     const limits = [goThreshold(MATGO_RULES), goThreshold(GOSTOP3_RULES)];
     for (const { name, data } of QUIZZES) {
       if (data.asked !== "after") continue;

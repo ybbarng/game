@@ -31,6 +31,7 @@ import {
   ME,
   quizFact,
   ruleFact,
+  sameValue,
   sceneDeal,
   seatName,
   type TurnConcept,
@@ -221,10 +222,7 @@ function narrate(scene: TurnScene, say: Say): string[] {
     );
   else if (onFloor.length === 2) {
     const [a, b] = onFloor as [string, string];
-    const same =
-      cardOf(a).kind === "pi" &&
-      cardOf(b).kind === "pi" &&
-      cardOf(a).piValue === cardOf(b).piValue;
+    const same = sameValue(a, b);
     // 따닥이면 낸 카드가 바닥 둘과 짝이 맞은 뒤 뒤집은 넷째까지 다 먹는다(먹는 일은 뒤집은 뒤에 말한다)
     const ttadak = specials.includes("ttadak");
     out.push(
@@ -258,10 +256,7 @@ function narrate(scene: TurnScene, say: Say): string[] {
       out.push("뒤집은 카드는 바닥의 같은 달 하나와 함께 먹어요.");
     else if (fl.length === 2) {
       const [a, b] = fl as [string, string];
-      const same =
-        cardOf(a).kind === "pi" &&
-        cardOf(b).kind === "pi" &&
-        cardOf(a).piValue === cardOf(b).piValue;
+      const same = sameValue(a, b);
       out.push(
         same
           ? "뒤집은 카드와 같은 달이 바닥에 둘인데 모두 보통 피라 값이 같아, 고르지 않고 하나와 함께 먹어요."
@@ -666,96 +661,50 @@ const END_ME_SWEEP = [
   "07q",
   "08p",
 ];
-/** 광 둘(3월 광을 먹으면 3광)·열끗 넷·띠 다섯·보통 피 열 */
+/*
+ * 아래 내 먹은 패는 달마다 짝(둘)이나 넷으로 먹은 것이다(줄마다 한 달). 상대가 먹은 나머지도 같다(시험이 공용 판정으로 본다)
+ */
+/** 광 둘(3월 광을 먹으면 3광)·띠 여섯·보통 피 열: 차례 앞 3점 */
 const END_ME_GWANG = [
-  "01g",
-  "08g",
-  "02a",
-  "04a",
-  "06a",
-  "07a",
-  "01r",
-  "02r",
-  "04r",
-  "05r",
-  "09r",
-  "01p",
-  "01q",
-  "02p",
-  "02q",
-  "04p",
-  "04q",
-  "06p",
-  "06q",
-  "07p",
-  "07q",
+  ...["01g", "01r", "01p", "01q"],
+  ...["02a", "02p"],
+  ...["03r", "03q"],
+  ...["04r", "04p"],
+  ...["06a", "06p"],
+  ...["07r", "07p"],
+  ...["08g", "08p"],
+  ...["09r", "09q"],
+  ...["10a", "10q"],
+  ...["12a", "12r"],
 ];
-/** 고도리 새 둘(8월 열끗을 먹으면 고도리)·홍단·띠 다섯·보통 피 열하나 */
+/** 고도리 새 둘(8월 열끗을 먹으면 고도리)·광 둘: 차례 앞 4점 */
 const END_ME_GODORI = [
-  "01g",
-  "03g",
-  "02a",
-  "04a",
-  "05a",
-  "01r",
-  "02r",
-  "03r",
-  "04r",
-  "09r",
-  "01p",
-  "01q",
-  "02p",
-  "02q",
-  "03p",
-  "03q",
-  "04p",
-  "04q",
-  "05p",
-  "07p",
-  "07q",
+  ...["02a", "02r", "02p", "02q"],
+  ...["03g", "03r", "03p", "03q"],
+  ...["04a", "04r"],
+  ...["06a", "06r"],
+  ...["08g", "08q"],
+  ...["10a", "10r", "10p", "10q"],
+  ...["11g", "11d"],
 ];
-/** 나가리 장면: 광 둘·열끗 넷·띠 넷·보통 피 아홉 */
+/** 나가리 장면: 비광이 섞인 광 둘: 차례 앞 2점 */
 const END_ME_NAGARI = [
-  "01g",
-  "08g",
-  "02a",
-  "04a",
-  "06a",
-  "07a",
-  "04r",
-  "06r",
-  "09r",
-  "12r",
-  "01p",
-  "01q",
-  "02p",
-  "02q",
-  "04p",
-  "04q",
-  "06p",
-  "06q",
-  "07p",
+  ...["02a", "02r", "02p", "02q"],
+  ...["03g", "03q"],
+  ...["05a", "05p"],
+  ...["06a", "06q"],
+  ...["07a", "07r"],
+  ...["09a", "09r"],
+  ...["12g", "12a", "12r", "12d"],
 ];
-/** 나가리 장면: 광 둘·열끗 넷·띠 넷·보통 피 여덟 */
+/** 나가리 장면: 광 둘: 차례 앞 0점 */
 const END_ME_NAGARI2 = [
-  "01g",
-  "08g",
-  "02a",
-  "04a",
-  "06a",
-  "10a",
-  "01r",
-  "02r",
-  "04r",
-  "06r",
-  "01p",
-  "01q",
-  "02p",
-  "02q",
-  "04p",
-  "04q",
-  "06p",
-  "06q",
+  ...["02a", "02r", "02p", "02q"],
+  ...["03g", "03r"],
+  ...["05p", "05q"],
+  ...["07a", "07r"],
+  ...["08a", "08g", "08p", "08q"],
+  ...["09a", "09r"],
 ];
 
 function specialLesson(): TurnLesson {
@@ -938,7 +887,7 @@ function specialLesson(): TurnLesson {
               "12r",
               "12a",
               "04a",
-              "05a",
+              "04q",
             ],
           ],
         },
@@ -996,7 +945,7 @@ function specialLesson(): TurnLesson {
               "12r",
               "12a",
               "04a",
-              "05a",
+              "04q",
             ],
           ],
         },
@@ -1135,7 +1084,7 @@ function gostopLesson(): TurnLesson {
           players: 2,
           left: 1,
           before: 1,
-          floor: ["03p", "05q", "10r", "11q"],
+          floor: ["03p", "05q", "10r", "10p"],
           play: "03g",
           flip: "05p",
           captured: [[...END_ME_GWANG], []],
@@ -1152,23 +1101,18 @@ function gostopLesson(): TurnLesson {
           floor: ["07q", "02p", "04q", "06r", "09r", "10q"],
           play: "07p",
           flip: "11p",
+          // 나는 3광·홍단·초단·띠 여섯 장으로 11점(달마다 짝이나 넷으로 먹었다), 상대는 두 달을 먹어 0점
           captured: [
-            ["01g", "03g", "08g", "01r", "02r", "03r", "04r", "05r", "07r"],
             [
-              "02q",
-              "04p",
-              "05p",
-              "05q",
-              "06p",
-              "06q",
-              "09p",
-              "09q",
-              "10a",
-              "12a",
-              "04a",
-              "06a",
-              "05a",
+              ...["01g", "01r", "01p", "01q"],
+              ...["03g", "03r", "03p", "03q"],
+              ...["02a", "02r"],
+              ...["04a", "04r"],
+              ...["05r", "05p"],
+              ...["07a", "07r"],
+              ...["08g", "08p"],
             ],
+            [...["05a", "05q"], ...["08a", "08q"]],
           ],
           myGo: { count: 1, score: 11 },
         },
@@ -1194,7 +1138,7 @@ function gostopLesson(): TurnLesson {
           players: 2,
           left: 1,
           before: 1,
-          floor: ["03p", "05q", "10r", "11q", "09q", "10p", "12a", "07q"],
+          floor: ["03p", "05q", "10r", "10p", "09q", "09p", "07q", "07p"],
           play: "03r",
           flip: "05r",
           captured: [[...END_ME_NAGARI], []],
@@ -1225,7 +1169,7 @@ function gostopLesson(): TurnLesson {
           players: 2,
           left: 1,
           before: 1,
-          floor: ["08a", "11q", "06p", "09q"],
+          floor: ["08a", "06p", "11q", "11p"],
           play: "08p",
           flip: "06q",
           captured: [[...END_ME_GODORI], []],
@@ -1240,7 +1184,7 @@ function gostopLesson(): TurnLesson {
           players: 2,
           left: 1,
           before: 1,
-          floor: ["07p", "09q", "12r", "11q", "10p", "05a", "03q", "08q"],
+          floor: ["07p", "09q", "09p", "12r", "11q", "11p", "05a", "05r"],
           play: "07q",
           flip: "12d",
           captured: [[...END_ME_NAGARI2], []],
