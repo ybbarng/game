@@ -13,7 +13,7 @@ import {
 } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
-import { boardProblems } from "@/hwatu/learn/realism";
+import { boardProblems, monthCountProblems } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
 import { minhwatuLessons } from "../tutorial";
@@ -101,11 +101,13 @@ function realismProblems(scene: SettleScene): string[] {
   // 화투 공용 판정: 판이 끝나 바닥이 비었으니 48장이 모두 먹은 패, 민화투는 카드가 옮겨 가지 않아 사람마다 한 달에 0·2·4장
   const out = boardProblems({ captured: scene.captured, others: [] });
   if (scene.captured.length !== scene.players) out.push("자리 수");
-  scene.captured.forEach((pile, seat) => {
-    const months = new Set(pile.map((id) => cardOf(id).month)).size;
-    if (months > monthLimit(scene.players))
-      out.push(`${seat}번 자리 ${months}달`);
-  });
+  // 화투 공용 달 수 판정: 한 사람이 먹을 기회는 손패 장수 + 뒤집는 장수
+  out.push(
+    ...monthCountProblems(
+      scene.captured,
+      scene.captured.map(() => monthLimit(scene.players)),
+    ),
+  );
   return out;
 }
 
@@ -456,7 +458,9 @@ describe("실제 판에서 나올 수 있는 장면", () => {
       Array.from({ length: 12 }, (_, i) =>
         i < n ? (others[i % 3] as string) : "1133",
       );
-    expect(realismProblems(sceneOf(4, mine(11)))).toEqual(["0번 자리 11달"]);
+    expect(realismProblems(sceneOf(4, mine(11)))).toEqual([
+      "0번 자리가 먹을 기회 10번에 11달",
+    ]);
     expect(realismProblems(sceneOf(4, mine(10)))).toEqual([]);
     // 1월 석 장(나 셋, 지우 하나)
     expect(
@@ -639,7 +643,7 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수: 카드와 본 · 약 주고받기 · 약이 여럿, 배우기 목록에서 약 단원 뒤", () => {
+  it("단원 id와 문제 수: 카드와 본 · 약 주고받기 · 약이 여럿, 배우기 목록에서 약 알아보기 단원 뒤", () => {
     expect(LESSONS.map((l) => l.id)).toEqual([
       "settle-base",
       "settle-yak",
@@ -648,8 +652,8 @@ describe("글", () => {
     expect(QUIZZES.length).toBeGreaterThanOrEqual(15);
     expect(QUIZZES.length).toBeLessThanOrEqual(21);
     const ids = minhwatuLessons().map((l) => l.id);
-    expect(ids.slice(ids.indexOf("yak") + 1, ids.indexOf("yak") + 4)).toEqual(
-      LESSONS.map((l) => l.id),
-    );
+    const at = ids.indexOf("yak-names");
+    expect(ids[at - 1]).toBe("yak");
+    expect(ids.slice(at + 1, at + 4)).toEqual(LESSONS.map((l) => l.id));
   });
 });

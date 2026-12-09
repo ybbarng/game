@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { minhwatuLessonCount } from "./components/minhwatu-tutorial";
 import { SETTLE_STEP_QUIZ } from "./learn/settle-lessons";
+import { TURN_STEP_QUIZ } from "./learn/turn-lessons";
+import { YAKNAME_STEP_QUIZ } from "./learn/yakname-lessons";
 import { MINHWATU_LESSON_IDS, minhwatuLessons } from "./tutorial";
 
 describe("민화투 배우기 단원은 처음 쓸 때 만든다", () => {
@@ -12,8 +14,12 @@ describe("민화투 배우기 단원은 처음 쓸 때 만든다", () => {
       MINHWATU_LESSON_IDS,
     );
     expect(SETTLE_STEP_QUIZ.size).toBe(0);
+    expect(TURN_STEP_QUIZ.size).toBe(0);
+    expect(YAKNAME_STEP_QUIZ.size).toBe(0);
     minhwatuLessons();
     expect(SETTLE_STEP_QUIZ.size).toBe(21);
+    expect(TURN_STEP_QUIZ.size).toBe(28);
+    expect(YAKNAME_STEP_QUIZ.size).toBe(20);
     // 두 번째부터는 같은 목록을 돌려준다
     expect(minhwatuLessons()).toBe(minhwatuLessons());
   });

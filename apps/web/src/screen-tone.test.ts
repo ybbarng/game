@@ -109,6 +109,14 @@ const files: Record<string, string> = import.meta.glob(
     "!./minhwatu/learn/yak-quiz.ts",
     "!./minhwatu/learn/yak-facts.ts",
     "!./minhwatu/learn/yak-*-suite.ts",
+    // 민화투 나누기와 뒤집기·약 알아보기 단원도 같다: 요약은 꼬리표, 보기는 단추 글(「다시 섞어 나눠요」, 약 이름), 근거 항목 글은 값만.
+    // 설명·물음·풀이 글은 minhwatu/learn/turn-lessons.test.ts·yakname-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/turn-lessons.ts",
+    "!./minhwatu/learn/turn-quiz.ts",
+    "!./minhwatu/learn/yakname-lessons.ts",
+    "!./minhwatu/learn/yakname-quiz.ts",
+    // 문제 고르기 도구(edge-select-suite)는 bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/edge-*-suite.ts",
     // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
     "!./hwatu/learn/strategy-pick.ts",
     "!./hwatu/learn/strategy-*-suite.ts",
