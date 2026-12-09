@@ -670,12 +670,112 @@ test(
       ]),
       "baseball-learn-two.png",
     );
+    // 좋은 질문은 고르게 나눈다: 설명 한 쪽, 보기 셋 가운데 평균 남는 후보가 가장 작은 수 열다섯
+    // (정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다)
+    await expect(page.getByText("좋은 질문은 고르게 나눈다")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("baseball-learn-even.png") });
+    await next();
+    await answer(
+      ["915", "236", "132", "695", "867", "842", "218", "468"].concat([
+        "584",
+        "945",
+        "317",
+        "185",
+        "461",
+        "985",
+        "352",
+      ]),
+      "baseball-learn-even-quiz.png",
+    );
     await expect(page.getByText("단원 완료!")).toBeVisible();
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/baseball");
     await expect(page.getByText("3/5 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
+  },
+);
+
+/** 비밀 수 `secret`에 `guess`를 물으면 나오는 답(「스트라이크-볼」) */
+function countOf(secret: string, guess: string): string {
+  let strikes = 0;
+  let balls = 0;
+  [...guess].forEach((d, i) => {
+    if (secret[i] === d) strikes++;
+    else if (secret.includes(d)) balls++;
+  });
+  return `${strikes}-${balls}`;
+}
+
+/** 기록 줄 글(「1회 … 1S 2B」, 「아웃」)에서 읽은 답(「스트라이크-볼」) */
+function countInRow(text: string): string {
+  const strikes = text.match(/(\d)S/)?.[1] ?? "0";
+  const balls = text.match(/(\d)B/)?.[1] ?? "0";
+  return `${strikes}-${balls}`;
+}
+
+/** 화면의 내 물음과 답에 모두 맞는 수 가운데 가장 작은 수를 묻고, 답이 올 때까지 기다린다. 맞혔으면 참 */
+async function askCandidate(page: Page, touch: boolean): Promise<boolean> {
+  const rows = await myRows(page).evaluateAll((items) =>
+    items.map((r) => ({
+      guess: r.getAttribute("data-guess") ?? "",
+      text: r.textContent ?? "",
+    })),
+  );
+  const guess = NUMBERS.find((n) =>
+    rows.every((r) => countOf(n, r.guess) === countInRow(r.text)),
+  ) as string;
+  await enter(page, guess, "물어보기", touch);
+  await expect(myRows(page)).toHaveCount(rows.length + 1);
+  const last = myRows(page).last();
+  await expect(last).not.toContainText("답 기다리는 중");
+  return countInRow((await last.textContent()) ?? "") === "3-0";
+}
+
+test(
+  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제가 이어진다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/baseball");
+    await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
+    // 단원은 잠그지 않으니 실전부터 바로 연다
+    await page.getByRole("button", { name: /실전/ }).click();
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    await next();
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    // 컴퓨터 비밀은 무작위다. 남은 후보 가운데 가장 작은 수를 차례로 물으면 어떤 비밀이든 8번 안에 맞힌다(1절 ①)
+    const success = page.getByRole("dialog", { name: "미션 성공" });
+    for (let i = 0; i < 10; i++) if (await askCandidate(page, false)) break;
+    await expect(success).toBeVisible({ timeout: 10_000 });
+    await next();
+    await expect(page.getByText("후보 밖의 수 묻기")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-outside.png"),
+    });
+    await next();
+    // 정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다
+    for (const [i, option] of [
+      "741",
+      "721",
+      "517",
+      "946",
+      "486",
+      "857",
+      "162",
+      "254",
+      "621",
+      "285",
+    ].entries()) {
+      await page.getByRole("button", { name: option, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      if (i === 0)
+        await page.screenshot({
+          path: info.outputPath("baseball-learn-outside-quiz.png"),
+        });
+      await next();
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
   },
 );
 
