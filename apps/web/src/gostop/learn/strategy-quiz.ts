@@ -30,6 +30,19 @@ import {
   monthOf,
 } from "@game/hwatu";
 
+import {
+  answerAt,
+  CARD_KINDS,
+  type CardKind,
+  cardKind,
+  clearGapOver,
+  SE_TIMES,
+  screenOrder,
+  shortcutHits as sharedShortcutHits,
+  shortcutOk,
+  shortcutsFor,
+} from "@/hwatu/learn/strategy-pick";
+
 import { DEFAULT_GUKJIN } from "../settings";
 
 import { type CountScene, countDeal, ME } from "./count-quiz";
@@ -103,12 +116,12 @@ export function capturesOf(scene: CountScene, move: Move): string[] {
 
 /**
  * 차이가 큰 장면(docs/60-curriculum-gostop.md 1절): 정답 수와 다른 보기의 굴려 보기 평균 차이가 그 차이의
- * 표준오차의 `SE_TIMES`배를 넘고, `MIN_GAP`점을 넘는다. 단원 글도 같은 「넘게」로 쓴다
+ * 표준오차의 `SE_TIMES`배를 넘고, `MIN_GAP`점을 넘는다(화투 공용 기준 `clearGapOver`). 단원 글도 같은 「넘게」로 쓴다
  */
-export const SE_TIMES = 3;
+export { SE_TIMES };
 export const MIN_GAP = 0.5;
 export const clearGap = (g: { diff: number; se: number }) =>
-  g.diff > SE_TIMES * g.se && g.diff > MIN_GAP;
+  clearGapOver(g, MIN_GAP);
 
 /* ───────────────────────── 약과 박 ───────────────────────── */
 
@@ -369,85 +382,19 @@ export const lessonOf = (c: StrategyConcept): string => {
   return id;
 };
 
-/** 단원 안 k번째 문제의 정답 화면 자리(가·나·다를 차례로 돌린다) */
-export const answerAt = (k: number, count: number) => k % count;
-
-/** 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에, 나머지는 기록 차례대로 */
-export function screenOrder(count: number, at: number): number[] {
-  const rest = Array.from({ length: count }, (_, i) => i).filter(
-    (i) => i !== 0,
-  );
-  return [...rest.slice(0, at), 0, ...rest.slice(at)];
-}
-
-/* ───────────────────────── 지름길 풀이 ───────────────────────── */
-
-/** 보기 카드의 겉 종류(지름길이 보는 것): 광·열끗·띠·피·쌍피 */
-export type CardKind = "gwang" | "animal" | "ribbon" | "pi" | "ssangpi";
-export const CARD_KINDS: readonly CardKind[] = [
-  "gwang",
-  "animal",
-  "ribbon",
-  "pi",
-  "ssangpi",
-];
-export function cardKind(id: string): CardKind {
-  const c = cardOf(id);
-  if (c.kind === "pi") return (c.piValue ?? 1) === 2 ? "ssangpi" : "pi";
-  return c.kind;
-}
-
-/**
- * 개념 없이 낼 카드의 겉모습만 보고 고르는 풀이. 화면 보기(차례대로)를 받아 고른 화면 자리를 낸다.
- * 고를 카드가 여럿이거나 하나도 없으면 화면 차례로 맨 앞 보기를 고른다(실제로 맞히거나 틀리는 대로 센다)
+/*
+ * 화면 보기 차례(가·나·다를 차례로 돌림)와 지름길 풀이(낼 카드의 종류를 고른다·피한다, 같은 카드를 피한다)는
+ * 화투 공용 셈(`hwatu/learn/strategy-pick.ts`)을 쓴다. 고스톱 단원은 낼 카드만 보는 지름길을 쓴다
  */
-export interface Shortcut {
-  name: string;
-  pick: (shown: readonly Move[]) => number;
-}
-function firstOr(shown: readonly Move[], ok: (m: Move) => boolean): number {
-  const i = shown.findIndex(ok);
-  return i >= 0 ? i : 0;
-}
-/** 종류마다 「고른다」·「피한다」, 그리고 카드마다 「피한다」 */
-export function shortcutsFor(cards: Iterable<string>): Shortcut[] {
-  const out: Shortcut[] = [];
-  for (const k of CARD_KINDS) {
-    out.push({
-      name: `고른다 ${k}`,
-      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) === k),
-    });
-    out.push({
-      name: `피한다 ${k}`,
-      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) !== k),
-    });
-  }
-  for (const id of new Set(cards))
-    out.push({
-      name: `피한다 ${id}`,
-      pick: (shown) => firstOr(shown, (m) => m.card !== id),
-    });
-  return out;
-}
-
-/** 단원의 문제(기록 보기와 정답 자리)에서 지름길마다 맞힌 수 */
-export function shortcutHits(
+export {
+  answerAt,
+  CARD_KINDS,
+  type CardKind,
+  cardKind,
+  screenOrder,
+  shortcutOk,
+  shortcutsFor,
+};
+export const shortcutHits = (
   problems: readonly { options: readonly Move[]; at: number }[],
-): Map<string, number> {
-  const cards = problems.flatMap((p) => p.options.map((o) => o.card));
-  const hits = new Map<string, number>();
-  for (const s of shortcutsFor(cards)) {
-    let n = 0;
-    for (const p of problems) {
-      const order = screenOrder(p.options.length, p.at);
-      const shown = order.map((i) => p.options[i] as Move);
-      if (s.pick(shown) === p.at) n++;
-    }
-    hits.set(s.name, n);
-  }
-  return hits;
-}
-
-/** 지름길 기준: 어느 지름길도 단원 문제의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3) */
-export const shortcutOk = (hits: number, total: number) =>
-  total - hits > total / 3;
+) => sharedShortcutHits<Move, never>(problems);
