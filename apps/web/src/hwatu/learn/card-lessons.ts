@@ -54,6 +54,8 @@ export interface PictureRow {
 export interface HwatuPicture {
   rows: PictureRow[];
   secret?: boolean;
+  /** 그림 위에 적는 한 줄(점수가 갈리는 게임 설정, 「국진은 유리하게」) */
+  caption?: string;
 }
 
 /** 설명·퀴즈만 있는 단원(미션이 없어 판 화면·사건·행동은 쓰지 않는다) */
