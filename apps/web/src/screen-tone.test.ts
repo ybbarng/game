@@ -58,6 +58,10 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·질문·해설은 gostop/learn/score-lessons.test.ts가 study/tone 판정으로 본다
     "!./gostop/learn/score-lessons.ts",
     "!./gostop/learn/score-quiz.ts",
+    // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
+    // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
+    "!./nyrongppong/learn/endscore-lessons.ts",
+    "!./nyrongppong/learn/endscore-quiz.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
