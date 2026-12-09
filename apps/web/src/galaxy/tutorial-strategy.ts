@@ -30,7 +30,7 @@ import {
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 
-import { money } from "./format";
+import { money, seatLabel } from "./format";
 import type { GalaxyLesson } from "./tutorial";
 import {
   type BoardScene,
@@ -47,8 +47,16 @@ type Step = GalaxyLesson["steps"][number];
 type Quiz = Extract<Step, { kind: "quiz" }>;
 type Explain = Extract<Step, { kind: "explain" }>;
 
-/** 셈에 쓰는 칸 밟힘(판 전체 평균: 상대 한 사람의 한 차례에 그 칸에 멈추는 평균 횟수) */
-export const STRATEGY_RATE: readonly number[] = landingRate(TUTORIAL_BOARD);
+/** 멈추는 평균을 글에 보이는 소수 자리 수 */
+const RATE_DIGITS = 3;
+
+/**
+ * 셈에 쓰는 칸 밟힘(판 전체 평균: 상대 한 사람의 한 차례에 그 칸에 멈추는 평균 횟수). 글에 보이는 값
+ * (소수 셋째 자리로 반올림)으로 셈해, 배우는 사람이 해설의 숫자로 다시 셈하면 같은 값이 나온다
+ */
+export const STRATEGY_RATE: readonly number[] = landingRate(TUTORIAL_BOARD).map(
+  (r) => Number(r.toFixed(RATE_DIGITS)),
+);
 
 /** 전략 단원 장면은 넷이서(나와 컴퓨터 셋) 기본 판 */
 export const STRATEGY_PLAYERS = 4;
@@ -99,7 +107,9 @@ export type FactKind =
   /** 판 길이(values: 한 사람의 차례 수) */
   | "length"
   /** 이용료 반올림 단위(values: 단위) */
-  | "rounding";
+  | "rounding"
+  /** 판 그림의 자리 이름(values: 자리 번호, 나는 0) */
+  | "seat";
 
 /** 이용료는 이 단위로 반올림한다(엔진 `round10`) */
 const ROUND_UNIT = 10;
@@ -110,12 +120,13 @@ export const RULE_NAMES = {
   single: "별 값의",
   pair: "별 값의",
   completeShare: "별 값의",
-  complete: "완성한 1단",
-  level2: "2단",
-  level3: "3단",
-  grand: "큰 정거장",
+  complete: "완성한 1단이 별 값의",
+  level2: "2단이 별 값의",
+  level3: "3단이 별 값의",
+  grand: "큰 정거장이 별 값의",
   sellBack: "한 단 값의",
   revisitBuild: "한 단 값의",
+  takeover: "별 값의",
 } as const;
 export type RuleName = keyof typeof RULE_NAMES;
 
@@ -131,7 +142,6 @@ export interface Fact {
   text: string;
 }
 
-const RATE_DIGITS = 3;
 /** 셈 값(소수)은 반올림한 정수로 보이고, 정수가 아니면 「약」을 붙인다 */
 const about = (x: number) =>
   Number.isInteger(x) ? money(x) : `약 ${money(Math.round(x))}`;
@@ -204,6 +214,8 @@ export function factText(
       return `한 사람이 ${a}차례`;
     case "rounding":
       return `${a} 단위로 반올림한 값`;
+    case "seat":
+      return seatLabel(a, 0, null, STRATEGY_PLAYERS);
   }
 }
 
@@ -318,6 +330,8 @@ export function outlookOf(
   scene: BoardScene,
   act: Act,
   variant?: Variant,
+  /** 칸 밟힘을 바꿔 셈한다(시험이 설명 글의 범위 끝값으로 셈해 볼 때) */
+  landing: readonly number[] = STRATEGY_RATE,
 ): Outlook {
   if (act.type === "none") return ZERO;
   const players = sceneRules(scene).players;
@@ -325,8 +339,7 @@ export function outlookOf(
   if (variant === "fullGame")
     turns = (turnLimitOf(sceneRules(scene)) ?? 0) * (players - 1);
   if (variant === "oneOpponent") turns /= players - 1;
-  const rate =
-    variant === "noIncome" ? STRATEGY_RATE.map(() => 0) : STRATEGY_RATE;
+  const rate = variant === "noIncome" ? landing.map(() => 0) : landing;
   const facts = sceneFacts(sceneFor(scene, act, variant));
   const square = squareOfStar(act.star);
   if (act.type === "buy") {
@@ -426,6 +439,8 @@ export interface StrategyProblem {
   quiz: Quiz;
   /** 질문·보기·해설의 숫자 */
   facts: Fact[];
+  /** 질문이 「…에 멈췄어요」라고 한 별(내 우주선이 거기 있다) */
+  at?: string;
 }
 
 export const SIGN_OPTIONS = ["늘어요", "줄어요"];
@@ -435,20 +450,23 @@ export function judge(
   scene: BoardScene,
   ask: Ask,
   variant?: Variant,
+  landing: readonly number[] = STRATEGY_RATE,
 ): { answer: number; values: number[] } {
   switch (ask.kind) {
     case "sign": {
-      const net = outlookOf(scene, ask.act, variant).net;
+      const net = outlookOf(scene, ask.act, variant, landing).net;
       return { answer: net >= 0 ? 0 : 1, values: [net] };
     }
     case "pick": {
-      const nets = ask.acts.map((a) => outlookOf(scene, a, variant).net);
+      const nets = ask.acts.map(
+        (a) => outlookOf(scene, a, variant, landing).net,
+      );
       return { answer: nets.indexOf(Math.max(...nets)), values: nets };
     }
     case "income":
     case "breakEven": {
       const amount = (v?: Variant) => {
-        const o = outlookOf(scene, ask.act, v);
+        const o = outlookOf(scene, ask.act, v, landing);
         const raw = ask.kind === "income" ? o.income : breakEvenTurns(o);
         return Math.round(v === "roundsNotTurns" ? raw / OPPONENTS : raw);
       };
@@ -608,17 +626,28 @@ interface Spec {
   round: number;
   stars?: ScenarioStar[];
   ask: Ask;
+  /** 「…에 멈췄어요」라고 묻는 별(내 우주선을 거기 둔다). 적지 않으면 사는 별 하나를 묻는 문제는 그 별 */
+  at?: string;
   /** 질문 글(사실을 받아 숫자를 쓴다) */
   question: (f: Facts, scene: BoardScene) => string;
 }
 
+/** 내 우주선이 멈춘 별(없으면 판 처음 자리) */
+function stoppedAt(spec: Spec): string | undefined {
+  if (spec.at) return spec.at;
+  if (spec.ask.kind === "pick") return undefined;
+  return spec.ask.act.type === "buy" ? spec.ask.act.star : undefined;
+}
+
 function problem(spec: Spec): StrategyProblem {
   const acts = spec.ask.kind === "pick" ? spec.ask.acts : [spec.ask.act];
+  const at = stoppedAt(spec);
   const scene: BoardScene = {
     kind: "board",
     players: STRATEGY_PLAYERS,
     round: spec.round,
     cash: [800, 800, 800, 800],
+    ...(at ? { positions: [squareOfStar(at), 0, 0, 0] } : {}),
     stars: spec.stars ?? [],
     marked: acts.flatMap((a) =>
       a.type === "none" ? [] : [squareOfStar(a.star)],
@@ -669,6 +698,7 @@ function problem(spec: Spec): StrategyProblem {
     scene,
     ask: spec.ask,
     facts: f.list,
+    ...(at ? { at } : {}),
     quiz: { kind: "quiz", question, scene, options, answer, explain },
   };
 }
@@ -747,7 +777,7 @@ const SPECS: Spec[] = [
     stars: botOf("Algieba"),
     ask: { kind: "sign", act: buy("Regulus") },
     question: (f) =>
-      `${roundLead(f, 14)} 컴퓨터가 ${groupKo("Leo")}의 ${obj(ko("Algieba"))} 가졌고, 나는 같은 별자리의 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
+      `${roundLead(f, 14)} ${subj(f.add("seat", "", 1))} ${groupKo("Leo")}의 ${obj(ko("Algieba"))} 가졌고, 나는 같은 별자리의 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
   },
   {
     id: "link-late",
@@ -854,6 +884,7 @@ const SPECS: Spec[] = [
     round: 18,
     stars: levelOf(1, ...LEO),
     ask: { kind: "sign", act: raise("Algieba", true) },
+    at: "Denebola",
     question: (f) =>
       `${roundLead(f, 18)} 내가 완성한 ${groupKo("Leo")}의 ${ko("Denebola")}에 다시 멈췄어요. 이 차례에 ${ko("Algieba")} 정거장을 2단으로 올리면 기대 자산은?`,
   },
@@ -913,6 +944,18 @@ function rateRange(f: Facts): string {
 const rule = (f: Facts, name: RuleName, permille: number) =>
   f.add("rule", name, permille);
 
+/** 멈추는 평균(두 단원이 같은 글을 쓴다: 단원은 아무 차례로 시작할 수 있다) */
+const rateSentence = (f: Facts) =>
+  `**멈추는 평균**은 상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수예요. 별 칸마다 조금씩 달라 ${copula(rateRange(f))}. 더블, 소행성대, 혜성, 공문으로 옮겨 가는 것까지 이 게임 규칙대로 센 값이고, 셈에는 소수 셋째 자리까지 반올림한 값을 써요.`;
+
+/** 판 길이와 남은 상대 차례 */
+const turnsSentence = (f: Facts) =>
+  `**남은 상대 차례**는 상대 수 × 남은 차례(이번 차례 포함)예요. 이 단원의 판은 넷이서 하는 기본 판(${f.add("length", "", turnLimitOf(sceneRules({ kind: "board", players: STRATEGY_PLAYERS })) ?? 0)})이고 문제마다 내가 맨 먼저 하는 자리라, 이번 차례에도 상대 셋이 내 뒤에 한 번씩 해요.`;
+
+/** 셈에서 빼는 것 */
+const leftOutSentence = (f: Facts) =>
+  `이 셈은 판 전체의 평균이라 지금 우주선이 어디 있는지는 보지 않아요. 제철 하늘과 달의 길로 그때그때 오르내리는 이용료, 남이 내 별을 ${rule(f, "takeover", NUMBERS.takeover)}에 사들이는 것, 관측 의뢰, 앞으로 별을 더 사거나 정거장을 올리는 것도 넣지 않아요.`;
+
 function whatExplains(): StrategyExplain[] {
   const a = new Facts();
   const value = {
@@ -921,10 +964,10 @@ function whatExplains(): StrategyExplain[] {
     body: [
       `별을 사면 별 값만큼 별빛이 나가는데, 별은 자산에 ${rule(a, "starAsset", NUMBERS.starAsset)}만 잡혀요. 그래서 사는 순간 자산이 줄어요.`,
       "대신 남은 판에 그 별로 이용료를 받아요. 지금 자산에 남은 판에 받을 이용료의 평균을 더한 값을 **기대 자산**이라고 불러요. 별을 사서 기대 자산이 늘면 이득, 줄면 손해예요.",
-      `**멈추는 평균**은 상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수예요. 별 칸마다 조금씩 달라 ${copula(rateRange(a))}. 더블, 소행성대, 혜성, 공문으로 옮겨 가는 것까지 이 게임 규칙대로 센 값이에요.`,
-      `**남은 상대 차례**는 상대 수 × 남은 차례(이번 차례 포함)예요. 이 단원의 판은 넷이서 하는 기본 판(${a.add("length", "", turnLimitOf(sceneRules({ kind: "board", players: STRATEGY_PLAYERS })) ?? 0)})이고 문제마다 내가 맨 먼저 하는 자리라, 이번 차례에도 상대 셋이 내 뒤에 한 번씩 해요.`,
+      rateSentence(a),
+      turnsSentence(a),
       "받을 이용료의 평균은 이용료 × 멈추는 평균 × 남은 상대 차례예요. 상대가 많을수록 빨리 되찾고, 남은 차례가 많을수록 더 많이 되찾아요.",
-      "이 셈은 판 전체의 평균이라 지금 우주선이 어디 있는지는 보지 않아요. 제철 하늘과 달의 길로 그때그때 오르내리는 이용료와, 앞으로 별을 더 사거나 정거장을 올리는 것도 넣지 않아요.",
+      leftOutSentence(a),
     ],
   };
   const b = new Facts();
@@ -961,7 +1004,11 @@ function whenExplains(): StrategyExplain[] {
     kind: "explain" as const,
     title: "본전 차례",
     body: [
-      "**기대 자산**은 자산에 남은 판에 받을 이용료의 평균을 더한 값이에요. 올려서 기대 자산이 늘면 이득, 줄면 손해예요. 올려서 더 받을 이용료의 평균은 늘어난 이용료 × 멈추는 평균(상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수) × 남은 상대 차례(상대 수 × 남은 차례)예요.",
+      "**기대 자산**은 자산에 남은 판에 받을 이용료의 평균을 더한 값이에요. 올려서 기대 자산이 늘면 이득, 줄면 손해예요.",
+      rateSentence(b),
+      turnsSentence(b),
+      "올려서 더 받을 이용료의 평균은 늘어난 이용료 × 멈추는 평균 × 남은 상대 차례예요.",
+      leftOutSentence(b),
       "**본전 차례**는 올리느라 줄어든 자산을 늘어난 이용료로 되찾는 데 드는 상대 차례 수예요. 줄어든 자산 ÷ (늘어난 이용료 × 멈추는 평균)으로 셈해요.",
       "남은 상대 차례가 본전 차례보다 많으면 올려서 기대 자산이 늘고, 적으면 줄어요. 위 단계일수록 늘어나는 이용료가 커서 본전 차례가 짧아요.",
     ],
@@ -986,7 +1033,7 @@ const stepsOf = (lesson: "what" | "when"): Step[] => [
 export const WHAT_TO_BUY_LESSON: GalaxyLesson = {
   id: "what",
   title: "무엇을 살까",
-  summary: "사면 기대 자산이 느는 별과 줄어드는 별을 가른다",
+  summary: "남은 판에 사서 이득인 별과 손해인 별을 가른다",
   steps: stepsOf("what"),
 };
 

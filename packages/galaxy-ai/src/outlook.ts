@@ -3,8 +3,7 @@ import { assetsOf, starAt } from "@game/galaxy-engine";
 import { type Board, expectedIncome, seasonless, withOwner } from "./evaluate";
 
 /**
- * 별 하나를 사거나 정거장 한 단을 올리면 남은 판에서 내 기대 자산이 얼마나 바뀌나
- * (docs/60-curriculum-galaxy.md 중급 「무엇을 살까」·「언제 올릴까」).
+ * 별 하나를 사거나 정거장 한 단을 올리면 남은 판에서 내 기대 자산이 얼마나 바뀌나.
  *
  * 기대 자산 = 자산(엔진 `assetsOf`) + 남은 판에 받을 이용료 기댓값(`expectedIncome`, 고수가 정거장을 올릴 때 쓰는 셈과 같은
  * `incomeOn`). 셈의 가정: 제철·달·유성우는 뺀다(판 내내 돌아 모든 별에 온다, `seasonless`). 칸 밟힘은 판 전체 평균이고

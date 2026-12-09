@@ -81,7 +81,7 @@ export function withOwner(b: Board, square: number, seat: number): Board {
 /**
  * 이 칸들에서 앞으로 받을 이용료 기댓값: (칸마다 이용료 × 상대 한 사람이 한 차례에 그 칸에 멈추는 평균 횟수)의 합
  * × 남은 상대 차례 수. 칸 밟힘(`landingRate`)은 엔진 규칙(더블·소행성대·혜성·공문 이동)으로 센 판 전체 평균이라
- * 지금 우주선 자리는 보지 않는다. 고수의 정거장 올리기 판단과 배우기 「무엇을 살까」·「언제 올릴까」가 함께 쓴다
+ * 지금 우주선 자리는 보지 않는다. 고수의 정거장 올리기 판단과 사기·올리기 셈(`outlook.ts`)이 함께 쓴다
  */
 export function incomeOn(
   b: Board,

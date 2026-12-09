@@ -2,12 +2,15 @@
 // 퀴즈 정답이 판정 함수(judge)의 답인지, 그 셈이 엔진 규칙(자산 assetsOf, 정거장 올리기 step)과 손으로 센 이용료 기댓값에 맞는지,
 // 셈으로 답이 하나로 갈리는지(20% 넘게), 이름 붙인 개념을 모르면 답이 달라지고 어림짐작으로는 풀리지 않는지,
 // 글 속 숫자가 모두 대상 이름과 묶인 사실(Fact)이고 사실마다 값을 따로 다시 세면 같은지 본다.
+
+import { landingRate } from "@game/galaxy-ai";
 import {
   assetsOf,
   BOARD_SIZE,
   NUMBERS,
   rentOf,
   step,
+  stepWithDice,
 } from "@game/galaxy-engine";
 import { describe, expect, it } from "vitest";
 
@@ -67,6 +70,7 @@ const HAND_RULE: Record<RuleName, number> = {
   grand: 2400,
   sellBack: 500,
   revisitBuild: 500,
+  takeover: 1500,
 };
 /** 10 단위 반올림(5는 올림) */
 const roundTen = (x: number) =>
@@ -230,25 +234,26 @@ describe("판정과 셈", () => {
           ...state,
           turn: { ...state.turn, revisit: starOn(sq).group },
         };
-      const before = assetsOf(state, 0);
-      const after =
-        act.type === "raise"
-          ? step(state, 0, { type: "build", square: sq })
-          : null;
-      if (act.type === "raise") {
-        if (!after?.ok) throw new Error(after?.error ?? "올리지 못했다");
-        expect(assetsOf(after.state, 0) - before).toBe(
-          outlookOf(p.scene, act).assets,
-        );
-      } else {
-        const stars = [...(p.scene.stars ?? []), { square: sq, owner: 0 }];
-        const cash = [...(p.scene.cash ?? [])];
-        cash[0] = (cash[0] ?? 0) - starOn(sq).value;
-        const bought = sceneState({ ...p.scene, stars, cash });
-        expect(assetsOf(bought, 0) - before).toBe(
-          outlookOf(p.scene, act).assets,
-        );
+      if (act.type === "buy") {
+        // 세 칸 뒤에서 1·2로 굴려 그 별에 멈추고(우주국을 지나면 지원금을 받으니 멈춘 뒤 자산과 견준다) 엔진으로 산다
+        const start = (sq - 3 + BOARD_SIZE) % BOARD_SIZE;
+        const positions = [start, ...(state.positions.slice(1) ?? [])];
+        const rolled = stepWithDice({ ...state, positions }, 0, [1, 2]);
+        if (!rolled.ok) throw new Error(rolled.error);
+        expect(rolled.state.positions[0]).toBe(sq);
+        state = rolled.state;
       }
+      const before = assetsOf(state, 0);
+      const after = step(
+        state,
+        0,
+        act.type === "raise" ? { type: "build", square: sq } : { type: "buy" },
+      );
+      if (!after.ok) throw new Error(after.error);
+      expect(after.state.owners[sq]).toBe(0);
+      expect(assetsOf(after.state, 0) - before).toBe(
+        outlookOf(p.scene, act).assets,
+      );
     }
   });
 });
@@ -291,7 +296,7 @@ describe("셈으로 답이 하나로 갈린다", () => {
     },
   );
 
-  it("갈리지 않는 장면을 잡는다(12차례째 외톨이 레굴루스, 차이 14%)", () => {
+  it("갈리지 않는 장면을 잡는다(12차례째 외톨이 레굴루스, 차이 15%)", () => {
     const scene: BoardScene = {
       kind: "board",
       players: 4,
@@ -303,7 +308,7 @@ describe("셈으로 답이 하나로 갈린다", () => {
         kind: "sign",
         act: { type: "buy", star: "Regulus" },
       }),
-    ).toEqual(["득실 차이 0.14"]);
+    ).toEqual(["득실 차이 0.15"]);
   });
 });
 
@@ -519,6 +524,11 @@ function recount(fact: Fact, p: StrategyProblem | null): number[] {
       return [HAND_LIMIT];
     case "rounding":
       return [10];
+    case "seat": {
+      // 문제 장면에서 나 아닌 주인(판 그림 이름이 「컴퓨터 n」)
+      const owner = (p?.scene.stars ?? []).find((s) => s.owner !== 0)?.owner;
+      return owner === undefined ? [] : [owner];
+    }
   }
 }
 
@@ -597,6 +607,187 @@ describe("글 속 숫자는 대상 이름과 묶인 사실이다", () => {
     expect(
       strayNumbers([`${p.quiz.explain} 대략 7차례면 돼요.`], p.facts),
     ).toEqual(["7"]);
+  });
+});
+
+/* ───────────── 배우는 사람이 보인 값으로 다시 셈한다 ───────────── */
+
+/** 해설에 보인 사실 값만으로 받을 이용료·기대 자산·본전 차례를 다시 셈해, 글에 보인 값과 다르면 그 까닭 */
+function displayedMismatches(p: StrategyProblem): string[] {
+  const out: string[] = [];
+  const turns = p.facts.find((f) => f.kind === "turns")?.values[2] ?? 0;
+  let perTurn = 0;
+  let drop = 0;
+  let bonus = 0;
+  let shownIncome: number | null = null;
+  const rateOf = (target: string) =>
+    p.facts.find((f) => f.kind === "rate" && f.target === target)?.values[0] ??
+    0;
+  for (const f of p.facts) {
+    const [a = 0, , , d = 0] = f.values;
+    if (f.kind === "buyDrop") {
+      drop = a;
+      bonus = 0;
+      perTurn = 0;
+    }
+    if (f.kind === "raiseDrop") {
+      drop = a - (f.values[1] ?? 0);
+      bonus = 0;
+      perTurn = 0;
+    }
+    if (f.kind === "bonus") bonus = a;
+    // 질문에 같은 별의 이용료를 먼저 보이고 해설에서 되풀이하면 한 번만 센다
+    if (f.kind === "rent") perTurn += a * rateOf(f.target);
+    if (f.kind === "rentChange") perTurn += (d - a) * rateOf(f.target);
+    if (f.kind === "buyIncome" || f.kind === "raiseIncome") {
+      const again = Math.round(perTurn * turns);
+      if (again !== Math.round(a))
+        out.push(`${f.kind} ${f.target}: 보인 값으로 ${again}, 글은 ${f.text}`);
+      shownIncome = Math.round(a);
+    }
+    if (f.kind === "buyNet" || f.kind === "raiseNet") {
+      const again = (shownIncome ?? 0) - drop + bonus;
+      if (again !== Math.round(a))
+        out.push(`${f.kind} ${f.target}: 보인 값으로 ${again}, 글은 ${f.text}`);
+      perTurn = 0;
+    }
+    if (f.kind === "breakEven") {
+      const again = Math.round((f.values[1] ?? 0) / ((f.values[2] ?? 0) * d));
+      if (again !== Math.round(a))
+        out.push(`본전 차례: 보인 값으로 ${again}, 글은 ${f.text}`);
+    }
+  }
+  return out;
+}
+
+/** 이 문제를 푸는 데 드는 규칙 표 값(설명 글에 있어야 한다) */
+function neededRules(p: StrategyProblem): RuleName[] {
+  const byPermille: Record<number, RuleName> =
+    p.lesson === "what"
+      ? { 200: "single", 300: "pair", 400: "completeShare" }
+      : { 400: "complete", 900: "level2", 1600: "level3", 2400: "grand" };
+  const rules = new Set<RuleName>();
+  for (const act of actsOf(p.ask)) {
+    if (act.type === "buy") rules.add("starAsset");
+    if (act.type === "raise") rules.add("sellBack");
+    if (act.type === "raise" && act.half) rules.add("revisitBuild");
+  }
+  for (const f of p.facts) {
+    const permilles =
+      f.kind === "rent"
+        ? [f.values[2]]
+        : f.kind === "rentChange"
+          ? [f.values[2], f.values[4]]
+          : [];
+    for (const pm of permilles) {
+      const name = byPermille[pm ?? 0];
+      if (name) rules.add(name);
+    }
+  }
+  return [...rules].sort();
+}
+
+describe("배우는 사람이 보인 값으로 셈해도 같은 답이 나온다", () => {
+  it("멈추는 평균은 엔진 칸 밟힘을 글에 보이는 소수 셋째 자리로 반올림한 값이다", () => {
+    const exact = landingRate(TUTORIAL_BOARD);
+    expect(STRATEGY_RATE).toEqual(exact.map((r) => Number(r.toFixed(3))));
+  });
+
+  it.each(STRATEGY_PROBLEMS.map((p) => [p.id, p] as const))(
+    "%s: 해설에 보인 숫자로 다시 셈하면 받을 이용료·기대 자산·본전 차례가 글과 같다",
+    (_id, p) => {
+      expect(displayedMismatches(p)).toEqual([]);
+    },
+  );
+
+  it("보인 값으로 셈한 결과가 글과 다르면 잡는다(평균을 반올림 전 값으로 셈한 경우)", () => {
+    const p = STRATEGY_PROBLEMS.find(
+      (x) => x.id === "raise-income",
+    ) as StrategyProblem;
+    const exact = landingRate(TUTORIAL_BOARD)[squareOfStar("Algieba")] ?? 0;
+    const facts = p.facts.map((f) =>
+      f.kind === "raiseIncome"
+        ? { ...f, values: [50 * exact * handTurns(p.scene.round ?? 1)] }
+        : f,
+    );
+    // 받을 이용료가 어긋나고, 그 값으로 셈한 기대 자산도 어긋난다
+    expect(
+      displayedMismatches({ ...p, facts }).map((m) => m.split(":")[0]),
+    ).toEqual(["raiseIncome Algieba", "raiseNet Algieba"]);
+  });
+
+  const rangeOf = (lesson: "what" | "when") => {
+    const fact = STRATEGY_EXPLAINS.filter((e) => e.lesson === lesson)
+      .flatMap((e) => e.facts)
+      .find((f) => f.kind === "rateRange");
+    return [fact?.values[0] ?? 0, fact?.values[1] ?? 0];
+  };
+
+  it.each(
+    STRATEGY_PROBLEMS.filter(
+      (p) =>
+        isDecision(p) &&
+        !factsIn(p.quiz.question, p.facts).some((f) => f.kind === "rate"),
+    ).map((p) => [p.id, p] as const),
+  )(
+    "%s: 질문에 멈추는 평균이 없어도 설명 글의 범위 끝값 어느 쪽으로 셈해도 답이 같다",
+    (_id, p) => {
+      const right = judge(p.scene, p.ask).answer;
+      for (const end of rangeOf(p.lesson)) {
+        const flat = STRATEGY_RATE.map(() => end);
+        expect(judge(p.scene, p.ask, undefined, flat).answer, `${end}`).toBe(
+          right,
+        );
+      }
+    },
+  );
+});
+
+/** 글에 들어 있는 사실 */
+function factsIn(text: string, facts: readonly Fact[]) {
+  return facts.filter((f) => text.includes(f.text));
+}
+
+describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 시작한다)", () => {
+  it.each(["what", "when"] as const)(
+    "%s: 설명 글에 판 길이·이번 차례도 센다는 것·멈추는 평균 범위가 있다",
+    (lesson) => {
+      const explains = STRATEGY_EXPLAINS.filter((e) => e.lesson === lesson);
+      const kinds = new Set(
+        explains.flatMap((e) => e.facts.map((f) => f.kind)),
+      );
+      expect([kinds.has("length"), kinds.has("rateRange")]).toEqual([
+        true,
+        true,
+      ]);
+      expect(
+        explains.some((e) =>
+          e.step.body.some((b) => b.includes("이번 차례 포함")),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each(STRATEGY_PROBLEMS.map((p) => [p.id, p] as const))(
+    "%s: 푸는 데 드는 규칙 표 값이 그 단원 설명 글에 있다",
+    (_id, p) => {
+      const shown = new Set(
+        STRATEGY_EXPLAINS.filter((e) => e.lesson === p.lesson)
+          .flatMap((e) => e.facts)
+          .filter((f) => f.kind === "rule")
+          .map((f) => f.target),
+      );
+      expect(neededRules(p).filter((r) => !shown.has(r))).toEqual([]);
+    },
+  );
+
+  it.each(
+    STRATEGY_PROBLEMS.filter((p) => p.quiz.question.includes("멈췄어요")).map(
+      (p) => [p.id, p] as const,
+    ),
+  )("%s: 「멈췄어요」라고 한 별에 내 우주선이 있다", (_id, p) => {
+    expect(p.at).toBeDefined();
+    expect(sceneState(p.scene).positions[0]).toBe(squareOfStar(p.at ?? ""));
   });
 });
 

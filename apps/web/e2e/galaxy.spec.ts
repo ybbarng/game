@@ -667,35 +667,42 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.getByRole("button", { name: "단원 나가기" }).click();
 
   // 중급 두 단원: 넷이서 하는 판 장면(컴퓨터 셋), 기대 자산 셈 퀴즈. 해설 글이 낱말 중간에서 끊기지 않는다
-  const strategy: [RegExp, string, string, string][] = [
-    [/기대 자산이 느는 별과/, "기대 자산", "✦34", "galaxy-learn-what"],
+  const strategy: [RegExp, string[], string, string][] = [
+    [
+      /사서 이득인 별과/,
+      ["기대 자산", "외톨이 별·잇는 별·완성하는 별"],
+      "✦34",
+      "galaxy-learn-what",
+    ],
     [
       /정거장 올리기의 득실/,
-      "올리면 자산이 줄어요",
+      ["올리면 자산이 줄어요", "본전 차례"],
       "약 13번",
       "galaxy-learn-when",
     ],
   ];
-  for (const [lesson, title, answer, shot] of strategy) {
+  for (const [lesson, titles, answer, shot] of strategy) {
     await page.getByRole("button", { name: lesson }).click();
-    const lines = page
-      .getByRole("heading", { name: title, exact: true })
-      .locator("xpath=following-sibling::p");
-    await expect(lines.first()).toBeVisible();
-    for (const line of await lines.all()) {
-      const wrap = await linesBreakAtSpaces(line);
-      expect(
-        wrap.lineWords,
-        `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
-      ).toEqual(wrap.words);
+    // 설명 둘: 문단마다 낱말 경계에서만 줄이 바뀐다
+    for (const [i, title] of titles.entries()) {
+      const lines = page
+        .getByRole("heading", { name: title, exact: true })
+        .locator("xpath=following-sibling::p");
+      await expect(lines.first()).toBeVisible();
+      for (const line of await lines.all()) {
+        const wrap = await linesBreakAtSpaces(line);
+        expect(
+          wrap.lineWords,
+          `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
+        ).toEqual(wrap.words);
+      }
+      if (SAVE_SCREENSHOTS)
+        await page.screenshot({
+          path: info.outputPath(`${shot}-explain-${i + 1}.png`),
+          fullPage: true,
+        });
+      await page.getByRole("button", { name: "다음", exact: true }).click();
     }
-    await page.getByRole("button", { name: "다음", exact: true }).click();
-    if (SAVE_SCREENSHOTS)
-      await page.screenshot({
-        path: info.outputPath(`${shot}-explain.png`),
-        fullPage: true,
-      });
-    await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(board).toBeVisible();
     await expect(board.locator("[data-ship]")).toHaveCount(4);
     await page.getByRole("button", { name: answer, exact: true }).click();
