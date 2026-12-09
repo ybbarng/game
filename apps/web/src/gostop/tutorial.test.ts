@@ -14,6 +14,7 @@ import {
   GOSTOP_LESSONS,
   GOSTOP_TUTORIAL_RULES,
   type GostopLesson,
+  isPicture,
   scenarioCards,
 } from "./tutorial";
 
@@ -21,6 +22,7 @@ type Mission = Extract<GostopLesson["steps"][number], { kind: "mission" }>;
 
 function runMission(mission: Mission, actions: Action[]) {
   if (!mission.scenario) throw new Error("장면이 없는 미션");
+  if (isPicture(mission.scenario)) throw new Error("판 장면이 아닌 미션");
   const match = new LocalMatch({
     kit: gostopKit,
     rules: GOSTOP_TUTORIAL_RULES,
@@ -49,11 +51,14 @@ const missions = GOSTOP_LESSONS.flatMap((l) =>
 );
 
 describe("고스톱 튜토리얼", () => {
-  it("짝 맞추기 → 점수 → 약 → 고·스톱 → 박 → 실전 순서", () => {
+  it("짝 맞추기 → 점수 → 약 → 점수 세기 셋 → 고·스톱 → 박 → 실전 순서", () => {
     expect(GOSTOP_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "points",
       "yak",
+      "score-gwang",
+      "score-sets",
+      "score-yak",
       "gostop",
       "bak",
       "real",
@@ -71,12 +76,16 @@ describe("고스톱 튜토리얼", () => {
     expect(runMission(mission, mission.mistake ?? []).after).toBe("fail");
   });
 
-  it("장면은 모두 만들 수 있고, 같은 카드가 두 번 나오지 않는다", () => {
+  it("판 장면은 모두 만들 수 있고, 같은 카드가 두 번 나오지 않는다(카드 그림은 미션에 쓰지 않는다)", () => {
     for (const lesson of GOSTOP_LESSONS)
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
         if (!scene) continue;
+        if (isPicture(scene)) {
+          expect(step.kind).not.toBe("mission");
+          continue;
+        }
         const cards = scenarioCards(scene);
         expect(new Set(cards).size).toBe(cards.length);
         expect(() =>

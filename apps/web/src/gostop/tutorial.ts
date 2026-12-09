@@ -8,15 +8,17 @@ import {
 } from "@game/gostop-engine";
 import { cardOf, GODORI, hasAll } from "@game/hwatu";
 
+import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import { scoreLessons } from "./learn/score-lessons";
+
 export type GostopScenario = Omit<GostopScenarioOptions, "rules">;
-export type GostopLesson = Lesson<
-  GostopView,
-  GameEvent,
-  GostopScenario,
-  Action
->;
+/** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(점수 세기 단원의 먹은 패). 미션은 늘 판 장면이다 */
+export type GostopScene = GostopScenario | HwatuPicture;
+export const isPicture = (scene: GostopScene): scene is HwatuPicture =>
+  "rows" in scene;
+export type GostopLesson = Lesson<GostopView, GameEvent, GostopScene, Action>;
 type Context = MissionContext<GostopView, GameEvent>;
 
 /** 튜토리얼은 맞고 한 판으로 한다 */
@@ -142,7 +144,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         title: "광",
         body: [
           "광은 1·3·8·11·12월에 한 장씩, 다섯 장이에요(붉은 光 표시).",
-          "**3광 3점**, 4광 4점, 5광 15점. 12월 광은 비가 내리는 그림이라 **비광**이라고 불러요. 비광이 섞인 3광은 2점이에요.",
+          "**3광 3점**, 4광 4점, 5광 15점. 12월 광은 비가 내리는 그림이라 **비광**이라고 불러요. 비광이 섞인 3광은 2점이에요. 4광은 비광이 섞여도 4점이에요.",
         ],
         scene: {
           hands: [[], []],
@@ -157,7 +159,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         body: [
           "**열끗**(동물·물건)과 **띠**는 5장이면 1점, 한 장 더할 때마다 1점씩 올라요.",
           "**피**는 10장이면 1점, 한 장마다 1점씩. 11월과 12월에는 오른쪽 위에 「쌍」 도장이 찍힌 피가 한 장씩 있어요. 이 **쌍피**는 두 장으로 세요.",
-          "술잔이 그려진 9월 열끗(**국진**)은 쌍피로도 셀 수 있어요. 이 게임에서는 점수가 더 큰 쪽으로 저절로 세요.",
+          "술잔이 그려진 9월 열끗(**국진**)은 쌍피로도 셀 수 있어요. 기본 설정 「국진은 유리하게」에서는 점수가 더 큰 쪽으로 저절로 세요. 옵션에서 「국진은 열끗만」을 고르면 늘 열끗으로 세요.",
         ],
         scene: {
           hands: [[], []],
@@ -286,6 +288,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 점수 세기 문제 묶음 세 단원(광 · 열끗·띠·피 · 약·국진, learn/score-lessons.ts)
+  ...scoreLessons(),
   {
     id: "gostop",
     title: "고·스톱",

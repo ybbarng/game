@@ -45,6 +45,14 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
       data-hwatu-picture
       className="mx-auto flex w-full flex-col gap-2 rounded-2xl bg-[#0a3622] p-3"
     >
+      {scenario.caption && (
+        <p
+          data-picture-caption
+          className="text-center font-semibold text-amber-200 text-xs"
+        >
+          {scenario.caption}
+        </p>
+      )}
       {scenario.rows.map((row, r) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: 줄은 차례가 바뀌지 않는다
@@ -55,7 +63,10 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
           )}
         >
           {row.label && (
-            <span className="w-16 shrink-0 text-xs opacity-80">
+            <span
+              data-picture-row-label
+              className="w-16 shrink-0 text-xs opacity-80"
+            >
               {row.label}
             </span>
           )}
