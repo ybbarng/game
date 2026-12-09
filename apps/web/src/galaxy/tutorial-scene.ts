@@ -38,7 +38,7 @@ export interface BoardScene {
   round?: number;
   /**
    * 제철 판 장면: 제철 하늘과 달의 길을 켠 기본 판. 계절과 달 자리는 `round`로 정한다
-   * (달은 차례마다 한 칸씩 돌아 내 차례에는 짝수 칸만큼 가 있다)
+   * (달은 누구든 차례를 마칠 때마다 한 칸씩 돈다, `sceneMoon`)
    */
   sky?: boolean;
   /** 제철 판 장면에 유성우의 밤을 켠다(마지막 두 차례에만 이용료가 2배) */
@@ -110,11 +110,23 @@ export function moonOfRound(
   return (NUMBERS.moonStart + players * (round - 1)) % BOARD_SIZE;
 }
 
+/**
+ * 장면의 달 자리(제철 판 장면만, 아니면 null). 달은 누구든 차례를 마칠 때마다 한 칸 간다. 내가 돌림의 마지막 자리(`last`)면
+ * 이번 돌림에 남들이 먼저 차례를 마쳐, 내가 먼저 하는 판보다 (사람 수 − 1)칸 더 가 있다
+ */
+export function sceneMoon(scene: BoardScene): number | null {
+  if (!scene.sky) return null;
+  const players = sceneRules(scene).players;
+  const first = moonOfRound(scene.round ?? 1, players);
+  return scene.last ? (first + players - 1) % BOARD_SIZE : first;
+}
+
 /** 장면으로 만든 상태(나는 0번 자리, 차례는 나) */
 export function sceneState(
   scene: BoardScene,
   extra: { deck?: number[] } = {},
 ): GalaxyState {
+  const moon = sceneMoon(scene);
   const state = createGalaxyScenario({
     board: TUTORIAL_BOARD,
     rules: sceneRules(scene),
@@ -123,9 +135,7 @@ export function sceneState(
     ...(scene.stars ? { stars: scene.stars } : {}),
     ...(scene.jailed ? { jailed: scene.jailed } : {}),
     ...(scene.round !== undefined ? { round: scene.round } : {}),
-    ...(scene.sky
-      ? { moon: moonOfRound(scene.round ?? 1, sceneRules(scene).players) }
-      : {}),
+    ...(moon !== null ? { moon } : {}),
     ...(extra.deck ? { deck: extra.deck } : {}),
   });
   // 내가 마지막 자리면 판의 첫 차례는 내 다음 자리다(엔진은 차례가 첫 차례 자리로 돌아올 때 돌림을 센다)
@@ -167,7 +177,7 @@ export function sceneFacts(scene: BoardScene): SceneFacts {
     out: seats.map(() => false),
     season: seasonFor(rules, round),
     meteor: meteorFor(rules, round),
-    moon: scene.sky ? moonOfRound(round, rules.players) : null,
+    moon: sceneMoon(scene),
   };
 }
 

@@ -31,6 +31,7 @@ import {
   TUTORIAL_BOARD,
   winnerOf,
 } from "./tutorial";
+import { CARD_PROBLEMS } from "./tutorial-cards";
 
 type Mission = Extract<GalaxyLesson["steps"][number], { kind: "mission" }>;
 type Quiz = Extract<GalaxyLesson["steps"][number], { kind: "quiz" }>;
@@ -67,7 +68,7 @@ const missions = steps
 const quizzes = steps.filter((s): s is Quiz => s.kind === "quiz");
 
 describe("은하 한 바퀴 배우기 단원", () => {
-  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
+  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「제철·달의 길·유성우」·「공문과 관측 의뢰」·「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
     expect(GALAXY_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "dice",
@@ -85,6 +86,8 @@ describe("은하 한 바퀴 배우기 단원", () => {
       "complete",
       "when",
       "reserve",
+      "seasons",
+      "cards",
       "endgame",
     ]);
     const count = (id: string) =>
@@ -260,6 +263,8 @@ describe("퀴즈 글의 숫자가 엔진 계산과 같다", () => {
       // 별빛을 받는 공문만(다른 칸으로 보내는 「계절 바꾸기」 퀴즈는 tutorial-rent.test.ts가 굴려 본다)
       if (scene?.kind !== "board" || scene.card === undefined) continue;
       if (cardById(scene.card).kind !== "gain") continue;
+      // 「공문과 관측 의뢰」는 「내 별빛이 컴퓨터보다 얼마나 더」도 묻는다. 그 단원 시험(tutorial-cards.test.ts)이 두 자리 모두 펴 본다
+      if (CARD_PROBLEMS.some((p) => p.quiz === quiz)) continue;
       // 컴퓨터가 공문 칸(4)에 와서 펴는 대신, 내가 가진 별로 계산하도록 내 차례로 둔다
       const state = createGalaxyScenario({
         board: TUTORIAL_BOARD,

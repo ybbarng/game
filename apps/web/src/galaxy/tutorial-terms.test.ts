@@ -158,6 +158,37 @@ const STANDALONE: Record<string, OrderedTerm[]> = {
     { term: "자산", use: /자산/, define: /\*\*자산\*\*\(판 끝 순위를/ },
     { term: "큰 정거장", use: /큰 정거장/, define: /\*\*큰 정거장\*\*까지/ },
   ],
+  // 고급 「제철·달의 길·유성우」(tutorial-seasons.ts)
+  seasons: [
+    { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
+    { term: "정거장", use: /정거장/, define: /그 별에 \*\*정거장\*\* 첫 단/ },
+    { term: "이용료", use: /이용료/, define: /정거장 \*\*이용료\*\*/ },
+    { term: "별자리 완성", use: /완성/, define: /\*\*별자리 완성\*\*이고/ },
+    { term: "정거장 단(1단·2단)", use: /\d단(?!원)/, define: /첫 단을 1단/ },
+    { term: "제철", use: /제철/, define: /\*\*제철\*\*이에요/ },
+    {
+      term: "달의 길",
+      use: /달의 길|달이|달은/,
+      define: /\*\*달의 길\*\*을 켠/,
+    },
+    { term: "유성우의 밤", use: /유성우/, define: /\*\*유성우의 밤\*\*은/ },
+  ],
+  // 고급 「공문과 관측 의뢰」(tutorial-cards.ts)
+  cards: [
+    { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
+    { term: "우주국", use: /우주국/, define: /\*\*우주국\*\*\(게임 속/ },
+    { term: "공문", use: /공문/, define: /\*\*공문\*\* 칸에 멈추면/ },
+    { term: "등급", use: /등급/, define: /\*\*등급\*\*\(숫자가 작을수록/ },
+    { term: "광년", use: /광년/, define: /광년\(빛이 한 해/ },
+    {
+      term: "맡기기",
+      use: /맡기|맡긴|맡겨/,
+      define: /내 별을 우주국에 맡기고/,
+    },
+    { term: "별자리 완성", use: /완성/, define: /\*\*별자리 완성\*\*이에요/ },
+    { term: "관측 의뢰", use: /의뢰/, define: /\*\*관측 의뢰\*\*를 켠/ },
+    { term: "자산", use: /자산/, define: /\*\*자산\*\*으로 정해요/ },
+  ],
   // 고급 「판 끝 셈」(tutorial-endgame.ts)
   endgame: [
     { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },

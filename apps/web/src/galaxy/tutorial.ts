@@ -21,6 +21,7 @@ import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
+import { CARDS_LESSON } from "./tutorial-cards";
 import { COMPLETE_LESSON } from "./tutorial-complete";
 import { ENDGAME_LESSON } from "./tutorial-endgame";
 import { SUMS_LESSON, WHERE_LESSON } from "./tutorial-odds";
@@ -44,6 +45,7 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+import { SEASONS_LESSON } from "./tutorial-seasons";
 import { WHAT_TO_BUY_LESSON, WHEN_TO_RAISE_LESSON } from "./tutorial-strategy";
 
 export {
@@ -851,5 +853,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
   COMPLETE_LESSON,
   WHEN_TO_RAISE_LESSON,
   RESERVE_LESSON,
+  SEASONS_LESSON,
+  CARDS_LESSON,
   ENDGAME_LESSON,
 ];

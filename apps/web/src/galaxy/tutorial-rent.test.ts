@@ -506,9 +506,13 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
     if (turnsDone < 1 && stars.some((s) => (s.level ?? 1) > 1))
       problems.push("주인이 차례를 갖기 전에 올린 정거장");
     const round = scene.round ?? 1;
-    if (round < 1 || round > 36) problems.push("기본 판 차례 밖");
-    if (scene.meteor && (!scene.sky || round <= 34))
-      problems.push("유성우의 밤은 제철 판 마지막 두 차례에만");
+    // 한 사람의 차례 수는 사람 수마다 다르다(둘이서 36, 넷이서 20)
+    const limit = scene.players === 4 ? 20 : 36;
+    if (round < 1 || round > limit) problems.push("기본 판 차례 밖");
+    // 유성우의 밤은 제철 판을 만들 때 켜는 규칙이다. 켠 판의 어느 차례든 나올 수 있고, 이용료 2배는 엔진 meteorFor가
+    // 마지막 두 차례에만 셈한다(「제철·달의 길·유성우」는 34차례째에 다음 돌림의 유성우를 묻는다)
+    if (scene.meteor && !scene.sky)
+      problems.push("유성우의 밤은 제철 판에서만 켠다");
     return problems;
   }
 
@@ -560,10 +564,9 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
     expect(sceneProblems({ ...first, round: 2 })).toEqual([]);
   });
 
-  it("판별이 잘못된 장면을 잡는다(완성 안 한 별자리의 2단, 단 차이 2, 마지막 두 차례 전 유성우)", () => {
+  it("판별이 잘못된 장면을 잡는다(완성 안 한 별자리의 2단, 단 차이 2, 제철 판이 아닌 유성우, 넷이서 하는 판의 21차례째)", () => {
     const bad: BoardScene = {
       kind: "board",
-      sky: true,
       round: 30,
       meteor: true,
       stars: [
@@ -578,7 +581,13 @@ describe("퀴즈 장면이 실제 판에서 나올 수 있다", () => {
       "9: 한 별자리 안 단 차이가 1보다 크다",
       "10: 한 별자리 안 단 차이가 1보다 크다",
       "27: 한 별자리 안 단 차이가 1보다 크다",
-      "유성우의 밤은 제철 판 마지막 두 차례에만",
+      "유성우의 밤은 제철 판에서만 켠다",
     ]);
+    expect(
+      sceneProblems({ kind: "board", players: 4, round: 21, sky: true }),
+    ).toEqual(["기본 판 차례 밖"]);
+    expect(
+      sceneProblems({ kind: "board", players: 4, round: 20, sky: true }),
+    ).toEqual([]);
   });
 });
