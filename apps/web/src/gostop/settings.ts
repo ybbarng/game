@@ -7,6 +7,9 @@ import { hydrateAfterFirstPaint } from "@/lib/persist-hydration";
 /** 0 입문, 1 중수, 2 고수 */
 export type GostopLevel = 0 | 1 | 2;
 
+/** 옵션 화면의 국진 기본값(배우기 점수 세기 단원도 이 값으로 센다) */
+export const DEFAULT_GUKJIN: GukjinRule = "best";
+
 /** 고스톱만의 설정. 첫 그리기 뒤에 저장값을 읽는다(StoreHydration) */
 interface GostopSettings {
   players: 2 | 3;
@@ -22,7 +25,7 @@ export const useGostopSettings = hydrateAfterFirstPaint(
       (set) => ({
         players: 2,
         rounds: 3,
-        gukjin: "best",
+        gukjin: DEFAULT_GUKJIN,
         level: 0,
         set: (patch) => set(patch),
       }),
