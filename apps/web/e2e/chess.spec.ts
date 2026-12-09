@@ -12,6 +12,16 @@ async function studyUnit(page: Page, name: "오프닝" | "중반" | "종반") {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+/**
+ * 글 가운데 하나와 똑같은지 보는 정규식. 내 수 뒤 상태 줄은 「받는 중」을 600ms 보였다가 다음 수 안내로 바뀐다.
+ * `page.clock.install()`은 시계를 멈추지 않아, 느린 기기에서는 시험이 「받는 중」을 보기 전에 다음 안내로 넘어가 있다.
+ * 그래서 「받는 중」만 기다리지 않고 다음 안내까지 함께 받는다
+ */
+const oneOf = (...texts: string[]) =>
+  new RegExp(
+    `^(?:${texts.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
+  );
+
 /** 칸 이름("e2")을 눌러 고른다. 흑이면 판이 돌아가 있다(data-flipped) */
 async function tapSquare(page: Page, name: string, touch: boolean) {
   const svg = board(page);
@@ -1157,12 +1167,13 @@ test(
       // 「수 보기」는 옮길 기물을 이미 골라 둔다. 갈 칸만 누른다
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑 킹이 받는 중…|체크메이트!/);
+      const next = `흑 킹을 25수 안에 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "체크메이트!", next),
+      );
       if ((await status.textContent()) === "체크메이트!") break;
       await page.clock.fastForward(700);
-      await expect(status).toHaveText(
-        `흑 킹을 25수 안에 메이트하세요. 지금 ${move + 1}수째예요.`,
-      );
+      await expect(status).toHaveText(next);
     }
     await expect(status).toHaveText("체크메이트!");
     // 수를 보며 끝냈으니 푼 것으로 치지 않는다
@@ -1227,12 +1238,13 @@ test(
       const hint = page.locator("[data-hint]");
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑 킹이 받는 중…|체크메이트!/);
+      const next = `흑 킹을 20수 안에 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "체크메이트!", next),
+      );
       if ((await status.textContent()) === "체크메이트!") break;
       await page.clock.fastForward(700);
-      await expect(status).toHaveText(
-        `흑 킹을 20수 안에 메이트하세요. 지금 ${move + 1}수째예요.`,
-      );
+      await expect(status).toHaveText(next);
     }
     await expect(status).toHaveText("체크메이트!");
     await expect(page.getByText(/수 만에 메이트했어요\./)).toBeVisible();
@@ -1285,12 +1297,13 @@ test(
       const hint = page.locator("[data-hint]");
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑 킹이 받는 중…|퀸이 됐어요!/);
+      const next = `폰을 10수 안에 퀸으로 만드세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "퀸이 됐어요!", next),
+      );
       if ((await status.textContent()) === "퀸이 됐어요!") break;
       await page.clock.fastForward(700);
-      await expect(status).toHaveText(
-        `폰을 10수 안에 퀸으로 만드세요. 지금 ${move + 1}수째예요.`,
-      );
+      await expect(status).toHaveText(next);
     }
     await expect(status).toHaveText("퀸이 됐어요!");
     await expect(page.getByText(/수 만에 퀸을 만들었어요\./)).toBeVisible();
@@ -1354,7 +1367,9 @@ test(
       const hint = page.locator("[data-hint]");
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑이 두는 중…|이기는 판이 됐어요!/);
+      await expect(status).toHaveText(
+        oneOf("흑이 두는 중…", "이기는 판이 됐어요!", prompt(move + 1)),
+      );
       if ((await status.textContent()) === "이기는 판이 됐어요!") break;
       await page.clock.fastForward(700);
       await expect(status).toHaveText(prompt(move + 1));
@@ -1427,12 +1442,13 @@ test(
       const hint = page.locator("[data-hint]");
       const to = (await hint.nth(1).getAttribute("data-hint")) as string;
       await tapSquare(page, to, false);
-      await expect(status).toHaveText(/흑이 두는 중…|버텼어요!/);
+      const next = `흑이 폰을 퀸으로 만들지 못하게 12수를 버티세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑이 두는 중…", "버텼어요!", next),
+      );
       if ((await status.textContent()) === "버텼어요!") break;
       await page.clock.fastForward(700);
-      await expect(status).toHaveText(
-        `흑이 폰을 퀸으로 만들지 못하게 12수를 버티세요. 지금 ${move + 1}수째예요.`,
-      );
+      await expect(status).toHaveText(next);
     }
     await expect(status).toHaveText("버텼어요!");
     await page.screenshot({ path: info.outputPath("chess-philidor-held.png") });
