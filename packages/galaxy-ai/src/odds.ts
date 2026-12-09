@@ -237,6 +237,37 @@ export function landingRate(
 }
 
 /**
+ * 풀려 있는 우주선이 `start`에서 차례를 시작해 `turns`번 차례를 할 때 칸마다 멈추는 기대 횟수(칸 32개).
+ * `landingRate`는 판 전체 평균(시작 자리를 잊은 값)이고, 이것은 지금 자리에서 남은 차례만큼 정확히 센다.
+ * 배우기가 「우주선 자리를 보지 않는다」는 셈의 가정을 빼도 답이 같은지 볼 때 쓴다
+ */
+export function landingsFrom(
+  board: GalaxyBoard,
+  start: number,
+  turns: number,
+): number[] {
+  const turnFrom = turnModel(board);
+  const spreads = Array.from({ length: BOARD_SIZE + 1 }, (_, s) => turnFrom(s));
+  let dist = new Float64Array(BOARD_SIZE + 1);
+  dist[start] = 1;
+  const total = new Array<number>(BOARD_SIZE).fill(0);
+  for (let k = 0; k < turns; k++) {
+    const next = new Float64Array(BOARD_SIZE + 1);
+    for (let s = 0; s <= BOARD_SIZE; s++) {
+      const p = dist[s] as number;
+      if (p === 0) continue;
+      const spread = spreads[s] as Spread;
+      for (let i = 0; i < BOARD_SIZE; i++)
+        total[i] = (total[i] as number) + p * (spread.land[i] as number);
+      for (let t = 0; t <= BOARD_SIZE; t++)
+        next[t] = (next[t] as number) + p * (spread.end[t] as number);
+    }
+    dist = next;
+  }
+  return total;
+}
+
+/**
  * 풀려 있는 우주선이 `start`에서 이번 차례를 시작할 때, 이번 차례 안에 `target` 칸에 한 번이라도 멈출 확률.
  * 더블·세 번째 더블·혜성·공문 이동을 엔진 규칙대로 따라간다(공문은 더미에서 고르게 나온다고 본다)
  */
