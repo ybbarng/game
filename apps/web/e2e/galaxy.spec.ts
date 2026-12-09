@@ -525,7 +525,7 @@ test(
     await page.goto("/galaxy");
     await ready(page);
     await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-    await expect(page.getByText("0/19")).toBeVisible();
+    await expect(page.getByText("0/21")).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 셋(틀리면 다시 풀기, 마지막은 자산이 같을 때 순위)
     await page.getByRole("button", { name: /어떤 게임/ }).click();
@@ -544,7 +544,7 @@ test(
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/19")).toBeVisible();
+    await expect(page.getByText("1/21")).toBeVisible();
 
     // 2단원 미션: 정해 둔 눈(1·1 → 2·3)으로 굴려 우주국에 멈춘다
     await page.getByRole("button", { name: /주사위와 한 바퀴/ }).click();
@@ -591,8 +591,64 @@ test(
     // 미션 대국은 이어하기에 남지 않는다
     await page.goto("/galaxy");
     await ready(page);
-    await expect(page.getByText("3/19 단원 마침")).toBeVisible();
+    await expect(page.getByText("3/21 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
+  },
+);
+
+test(
+  "은하 한 바퀴 배우기 「막기」 미션: 리겔을 맡기지 않으면 고수 컴퓨터가 사들여 실패, 맡기면 막아 성공",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    await page.goto("/galaxy");
+    await ready(page);
+    await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
+    await page.getByRole("button", { name: /남의 별자리 완성을/ }).click();
+    await next();
+    await next();
+    // 퀴즈 여덟(정답은 tutorial-auction.test.ts가 판정 함수로 본다)
+    for (const answer of [
+      "레굴루스",
+      "입찰로 사서 완성할 수 있어요",
+      "✦130",
+      "✦164",
+      "사들이지 못해요",
+      "사들여도 완성하지 못해요",
+      "✦42",
+      "완성하지 못해요",
+    ]) {
+      await page
+        .getByRole("button", { name: answer, exact: true })
+        .last()
+        .click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await next();
+    }
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    // 맡기지 않고 굴려 내 별 마르카브에 멈춘 뒤 차례를 마치면, 고수 컴퓨터가 리겔에 멈춰 사들인다
+    await rollButton(page).click();
+    await endTurn(page).click();
+    await expect(page.getByRole("dialog", { name: "미션 실패" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByRole("button", { name: "다시 하기" }).click();
+    // 굴리기 전에 정거장 관리에서 리겔을 맡긴다
+    await page.getByText("정거장 관리").click();
+    await page
+      .locator("li", { hasText: "리겔" })
+      .locator('[data-manage="mortgage"]')
+      .click();
+    if (SAVE_SCREENSHOTS)
+      await page.screenshot({
+        path: info.outputPath("galaxy-learn-block-mission.png"),
+      });
+    await rollButton(page).click();
+    await endTurn(page).click();
+    await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+      timeout: 20_000,
+    });
   },
 );
 
@@ -613,7 +669,7 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.goto("/galaxy");
   await ready(page);
   await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-  await expect(page.getByText("6/19")).toBeVisible();
+  await expect(page.getByText("6/21")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-learn-home.png") });
 
@@ -735,6 +791,20 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
       "✦90",
       "galaxy-learn-cards",
       2,
+    ],
+    [
+      /봉투에 적을 값을 정한다/,
+      ["본전 값", "적을 수 있는 값과 같은 값"],
+      "✦256",
+      "galaxy-learn-bid",
+      4,
+    ],
+    [
+      /남의 별자리 완성을/,
+      ["막는 별", "사들이기와 맡겨 막기"],
+      "레굴루스",
+      "galaxy-learn-block",
+      4,
     ],
     [
       /자산을 줄이는 일/,

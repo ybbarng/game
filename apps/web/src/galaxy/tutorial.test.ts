@@ -1,4 +1,4 @@
-import { galaxyBeginnerBot } from "@game/galaxy-ai";
+import { galaxyBotFor } from "@game/galaxy-ai";
 import {
   type Action,
   assetsOf,
@@ -45,7 +45,8 @@ function runMission(mission: Mission, actions: Action[]) {
     rules: GALAXY_TUTORIAL_RULES,
     seed: 1,
     humanSeat: 0,
-    bot: galaxyBeginnerBot,
+    // 화면(galaxy-tutorial.tsx)과 같게 장면이 정한 컴퓨터 단계, 적지 않으면 입문
+    bot: galaxyBotFor(scene.bot ?? 0),
     initialState,
     ...(scene.dice ? { step: scriptedDiceStep(initialState, scene.dice) } : {}),
   });
@@ -68,7 +69,7 @@ const missions = steps
 const quizzes = steps.filter((s): s is Quiz => s.kind === "quiz");
 
 describe("은하 한 바퀴 배우기 단원", () => {
-  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「제철·달의 길·유성우」·「공문과 관측 의뢰」·「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
+  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「제철·달의 길·유성우」·「공문과 관측 의뢰」·「봉투 입찰 값 매기기」·「막기」·「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
     expect(GALAXY_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "dice",
@@ -88,6 +89,8 @@ describe("은하 한 바퀴 배우기 단원", () => {
       "reserve",
       "seasons",
       "cards",
+      "bid",
+      "block",
       "endgame",
     ]);
     const count = (id: string) =>
@@ -136,8 +139,13 @@ describe("은하 한 바퀴 배우기 단원", () => {
     ).toEqual([]);
   });
 
-  it("장면이 있는 미션이 넷이다(실전은 처음부터)", () => {
-    expect(missions).toHaveLength(4);
+  it("장면이 있는 미션이 다섯이다(실전은 처음부터), 「맡겨 막기」만 고수 컴퓨터와 둔다", () => {
+    expect(missions).toHaveLength(5);
+    expect(
+      missions.filter(
+        ([, m]) => m.scenario?.kind === "board" && m.scenario.bot,
+      ),
+    ).toEqual([["맡겨 막기", expect.anything()]]);
   });
 
   it.each(missions)("%s: 정답이면 성공, 실수면 실패", (_title, mission) => {
