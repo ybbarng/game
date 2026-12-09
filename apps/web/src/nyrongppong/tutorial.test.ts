@@ -50,10 +50,11 @@ const missions = NYRONGPPONG_LESSONS.flatMap((l) =>
 );
 
 describe("나이롱뽕 튜토리얼 미션", () => {
-  it("규칙 → 약 내기 → 뽕 → 스톱 → 판 끝 점수 → 실전 순서다", () => {
+  it("규칙 → 약 내기 → 약일까? → 뽕 → 스톱 → 판 끝 점수 → 실전 순서다", () => {
     expect(NYRONGPPONG_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "yak",
+      "yakcheck",
       "ppong",
       "stop",
       "endscore",
