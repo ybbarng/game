@@ -23,6 +23,7 @@ import {
   STANDARD_RULES,
   STOP_PENALTY,
   step,
+  YAK_INFO,
   YAK_NAMES,
   type YakKind,
 } from "@game/nyrongppong-engine";
@@ -386,7 +387,9 @@ export type EndFact =
   /** 스톱 성공한 사람·박한 사람의 점수 */
   | { kind: "win"; ending: "stop" | "out"; shown: string }
   /** 물음에 보인 약 이름(그 자리 여섯 장으로 엔진이 찾은 약) */
-  | { kind: "yakName"; hand: readonly string[]; shown: string };
+  | { kind: "yakName"; hand: readonly string[]; shown: string }
+  /** 약 모양과 점수: 엔진 약 설명(`YAK_INFO`) 글 그대로 */
+  | { kind: "yakRule"; yak: YakKind; shown: string };
 
 /** 「나」를 꾸미는 꼴은 「내」 */
 export const possessive = (who: number) =>
@@ -411,6 +414,15 @@ export function toldEnd(fact: EndFact): string {
         : `박한 사람은 **${fact.shown}**`;
     case "yakName":
       return `**${fact.shown}**`;
+    case "yakRule": {
+      // 엔진 글 「모양: 점수」를 「이름은 모양, 점수」로 펼친다
+      // 점수 뒤 괄호 풀이(「빼기(−21~−57점)」)는 쉼표 뒤로 떼어 한 낱말이 길어지지 않게 한다(줄바꿈 묶음 12자 상한)
+      const cut = fact.shown.lastIndexOf(": ");
+      const score = fact.shown.slice(cut + 2);
+      const range = /^(.*)\((.*)\)$/.exec(score);
+      const told = range ? `**${range[1]}**, ${range[2]}` : `**${score}**`;
+      return `${topic(`**${YAK_NAMES[fact.yak]}**`)} ${fact.shown.slice(0, cut)}, ${told}`;
+    }
     case "yak":
       return fact.months
         ? `${YAK_NAMES[fact.yak]} ${topic(`**${fact.months}**`)} **${fact.shown}**`
@@ -541,18 +553,16 @@ export const endFact = {
         : (engineScores(sceneOf(OUT_SAMPLE))[1] as number),
     ),
   }),
+  yakRule: (yak: YakKind): EndFact => {
+    const info = YAK_INFO.find((y) => y.kind === yak);
+    if (!info) throw new Error(`약 설명이 없다: ${yak}`);
+    return { kind: "yakRule", yak, shown: info.text };
+  },
   yakName: (hand: readonly string[]): EndFact => {
     const found = findYak(hand);
     if (!found) throw new Error("약이 아닌 여섯 장");
     return { kind: "yakName", hand, shown: YAK_NAMES[found.kind] };
   },
-  /** 달 숫자로 적은 보기 여섯 장의 약 */
-  yakSample: (yak: YakKind, sample: readonly Month[]): EndFact =>
-    endFact.yak(
-      yak,
-      sceneOf({ hands: [[...sample], [], [], []], ending: { kind: "deckOut" } })
-        .hands[0] as string[],
-    ),
   yak: (yak: YakKind, ids: readonly string[]): EndFact => {
     const found = findYak(ids);
     if (found?.kind !== yak) throw new Error(`${yak} 보기가 아니다`);

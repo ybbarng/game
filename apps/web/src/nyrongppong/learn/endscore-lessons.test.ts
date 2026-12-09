@@ -6,6 +6,7 @@ import {
   handValue,
   STANDARD_RULES,
   STOP_PENALTY,
+  YAK_INFO,
   YAK_NAMES,
 } from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
@@ -95,6 +96,8 @@ function computed(fact: EndFact): string {
       return `${STANDARD_RULES.bagaji}점`;
     case "win":
       return "0점";
+    case "yakRule":
+      return YAK_INFO.find((y) => y.kind === fact.yak)?.text ?? "";
     case "yakName": {
       const y = findYak(fact.hand);
       return y ? YAK_NAMES[y.kind] : "";
@@ -469,18 +472,18 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
  */
 const TAUGHT_BY: Record<EndConcept, RegExp> = {
   natural:
-    /같은 달 \*\*3장\*\* 이상 모인 달은 \*\*자연뽕\*\*이라고 해요\. 자연뽕인 달 카드는 손패 합에 세지 않아요/,
-  "natural-three": /같은 달 \*\*2장\*\*\(짝\)은 자연뽕이 아니라 그대로 세요/,
+    /같은 달 \*\*3장\*\* 이상 모인 달은 \*\*자연뽕\*\*이라고 하고, 자연뽕인 달 카드는 손패 합에 세지 않아요/,
+  "natural-three": /같은 달 \*\*2장\*\*\(짝\)은 자연뽕이 아니라 그대로 더해요/,
   "meld-free": /내려놓은 뽕 카드는 손패가 아니라서 손패 합에 세지 않아요/,
-  "natural-stop": /성공인지 견줄 때도 자연뽕은 빼고 센 손패 합으로 견줘요/,
+  "natural-stop": /누가 더 낮은지 볼 때도 자연뽕을 뺀 손패 합으로 봐요/,
   "stop-alone":
-    /손패 합이 같거나 더 낮은 사람이 한 명이라도 있으면 스톱 실패예요/,
+    /스톱한 사람보다 손패 합이 낮거나 같은 사람이 한 명이라도 있으면 스톱 실패예요/,
   "stop-zero": /스톱 성공은 \*\*0점\*\*이에요/,
   "stop-bagaji": /스톱 바가지는 \*\*30점\*\*이에요/,
   "out-bagaji":
     /박 바가지는 \*\*20점\*\*이에요\. 나머지 사람은 손패 합만 받아요/,
   "out-who":
-    /박을 부른 카드를 버린 사람은 손패 합에 바가지를 더 받아요\.[\s\S]*나머지 사람은 손패 합만 받아요/,
+    /마지막 뽕에 쓰인 카드를 버린 사람은 손패 합에 바가지를 더 받아요\.[\s\S]*나머지 사람은 손패 합만 받아요/,
   "yak-score": /약을 낸 사람은 손패 합 대신 약 점수를 받고/,
   "deck-out":
     /더미가 다 떨어졌으면 판이 끝나요\. 이때는 모두 자기 손패 합을 받아요/,
@@ -502,18 +505,18 @@ describe("단원은 아무 차례로 시작할 수 있다", () => {
     },
   );
 
-  it("약을 낸 사람을 묻는 문제의 약 점수(줄은 셈하는 법)가 설명 쪽에 있다", () => {
+  it("설명 쪽은 엔진의 약 다섯 모양과 점수를 모두 보이고, 약을 낸 사람을 묻는 문제의 점수는 그 글로 셀 수 있다", () => {
+    for (const info of YAK_INFO)
+      expect(explainText).toContain(`**${YAK_NAMES[info.kind]}**`);
     for (const { data } of QUIZZES) {
       const e = data.scene.ending;
       if (e.kind !== "yak" || e.seat !== data.ask) continue;
       const yak = findYak(data.scene.hands[e.seat] ?? []);
       if (!yak) throw new Error("약이 아니다");
+      const text = YAK_INFO.find((y) => y.kind === yak.kind)?.text ?? "";
       if (yak.kind === "straight")
-        expect(explainText).toContain("줄은 이어진 달 숫자 합만큼 빼요");
-      else
-        expect(explainText).toContain(
-          `${YAK_NAMES[yak.kind]} **${points(yak.value)}**`,
-        );
+        expect(text).toContain("여섯 장 합만큼 빼기");
+      else expect(text.endsWith(points(yak.value))).toBe(true);
     }
   });
 });

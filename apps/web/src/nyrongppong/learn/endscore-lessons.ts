@@ -6,7 +6,7 @@
  * - 글 속 숫자는 근거 항목(`EndFact`)이 채운다. 시험(endscore-lessons.test.ts)이 엔진으로 다시 센다.
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
-import { findYak } from "@game/nyrongppong-engine";
+import { findYak, YAK_INFO } from "@game/nyrongppong-engine";
 
 import type {
   Explain,
@@ -103,11 +103,11 @@ function hintOf(concept: EndConcept, say: Say): string {
     case "natural":
       return "자연뽕인 달은 손패 합에 세지 않아요.";
     case "natural-three":
-      return `${topic(say(endFact.pair()))} 자연뽕이 아니라 그대로 세요.`;
+      return `${topic(say(endFact.pair()))} 자연뽕이 아니라 그대로 더해요.`;
     case "meld-free":
       return "내려놓은 뽕 카드는 손패 합에 세지 않아요.";
     case "natural-stop":
-      return "스톱 성공인지 견줄 때도 자연뽕은 빼고 세요.";
+      return "누가 더 낮은지 볼 때도 자연뽕은 빼고 세요.";
     case "stop-alone":
       return "손패 합이 같은 사람이 있어도 스톱 실패예요.";
     case "stop-zero":
@@ -115,7 +115,7 @@ function hintOf(concept: EndConcept, say: Say): string {
     case "stop-bagaji":
       return `스톱에 실패하면 손패 합에 바가지를 더해요. ${copula(say(endFact.stopBagaji()))}.`;
     case "out-bagaji":
-      return `박을 부른 카드를 버린 사람은 손패 합에 바가지를 더해요. ${copula(say(endFact.outBagaji()))}.`;
+      return `마지막 뽕에 쓰인 카드를 버린 사람은 손패 합에 바가지를 더해요. ${copula(say(endFact.outBagaji()))}.`;
     case "out-who":
       return "박 바가지는 그 카드를 버린 사람만 받아요.";
     case "yak-score":
@@ -169,7 +169,7 @@ function explainOf(q: EndQuiz, say: Say): string {
         const told = copula(say(endFact.yak(yak.kind, hand)));
         lines.push(
           yak.kind === "straight"
-            ? `줄은 이어진 달 숫자 합만큼 빼요. ${told}.`
+            ? `줄은 그 카드의 달 숫자 합만큼 빼요. ${told}.`
             : `약 점수는 ${told}.`,
         );
         lines.push(score());
@@ -226,16 +226,17 @@ function buildLesson(): EndscoreLesson {
   return {
     id: "endscore",
     title: "판 끝 점수",
-    summary: "스톱·박·약·더미로 판이 끝날 때 자리별 점수를 센다",
+    summary: "스톱·박·약·더미로 판이 끝날 때 사람마다 받는 점수를 센다",
     steps: [
       collect<Explain>((say) => ({
         kind: "explain",
         title: "손패 합",
         body: [
-          "판이 끝나면 자리마다 **이번 판 점수**를 받아요. 점수는 낮을수록 좋아요.",
-          "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요. 손패 카드의 달 숫자를 모두 더한 값이 **손패 합**이에요.",
-          `손패에 ${say(endFact.bundle())} 모인 달은 **자연뽕**이라고 해요. 자연뽕인 달 카드는 손패 합에 세지 않아요. ${topic(say(endFact.pair()))} 자연뽕이 아니라 그대로 세요.`,
+          "판이 끝나면 사람마다 **이번 판 점수**를 받아요. 점수는 낮을수록 좋아요.",
+          "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요. 카드에 그려진 다른 글자나 무늬는 점수와 상관없어요.",
+          `손패 카드의 달 숫자를 더한 값이 **손패 합**이에요. 다만 손패에 ${say(endFact.bundle())} 모인 달은 **자연뽕**이라고 하고, 자연뽕인 달 카드는 손패 합에 세지 않아요. ${topic(say(endFact.pair()))} 자연뽕이 아니라 그대로 더해요.`,
           "남이 버린 카드와 같은 달 짝을 들고 있으면 **뽕**을 불러 그 카드와 짝을 함께 내려놓아요. 내려놓은 뽕 카드는 손패가 아니라서 손패 합에 세지 않아요.",
+          `그림에서 ${copula(say(endFact.sum(SUM_PICTURE, 0)))}.`,
         ],
         scene: endPicture(SUM_PICTURE),
       })),
@@ -243,9 +244,10 @@ function buildLesson(): EndscoreLesson {
         kind: "explain",
         title: "스톱으로 끝날 때",
         body: [
-          `뽕을 한 번 이상 했고 ${say(endFact.stopLimit())}면, 내 차례에 카드를 가져오는 대신 **스톱**을 부를 수 있어요. 스톱하면 판이 끝나요.`,
+          "가운데 엎어 쌓아 둔 카드 묶음을 **더미**라고 해요. 차례가 오면 더미에서 카드를 가져오고 손패에서 카드를 버려요.",
+          `뽕을 한 번 이상 했고 ${say(endFact.stopLimit())}면, 내 차례에 더미에서 카드를 가져오는 대신 **스톱**을 부를 수 있어요. 자연뽕은 뽕을 한 것으로 치지 않아요. 스톱하면 판이 끝나요.`,
           `스톱한 사람의 손패 합이 혼자 가장 낮으면 스톱 성공이에요. ${copula(say(endFact.win("stop")))}.`,
-          "스톱한 사람과 손패 합이 같거나 더 낮은 사람이 한 명이라도 있으면 스톱 실패예요. 성공인지 견줄 때도 자연뽕은 빼고 센 손패 합으로 견줘요.",
+          "스톱한 사람보다 손패 합이 낮거나 같은 사람이 한 명이라도 있으면 스톱 실패예요. 누가 더 낮은지 볼 때도 자연뽕을 뺀 손패 합으로 봐요.",
           `실패하면 손패 합에 **바가지**라는 벌점을 더 받아요. ${copula(say(endFact.stopBagaji()))}.`,
           "스톱하지 않은 사람은 자기 손패 합을 받아요.",
         ],
@@ -254,10 +256,10 @@ function buildLesson(): EndscoreLesson {
         kind: "explain",
         title: "박·약·더미로 끝날 때",
         body: [
-          `뽕으로 손패를 모두 내려놓아 털면 **박**이에요. ${copula(say(endFact.win("out")))}. 박을 부른 카드를 버린 사람은 손패 합에 바가지를 더 받아요. ${copula(say(endFact.outBagaji()))}. 나머지 사람은 손패 합만 받아요.`,
-          "손패가 정해진 모양을 이루면 **약**을 내고 판을 끝낼 수 있어요. 약을 낸 사람은 손패 합 대신 약 점수를 받고, 나머지 사람은 손패 합을 받아요.",
-          `약 점수는 ${say(endFact.yakSample("ttoi", [1, 1, 5, 5, 9, 9]))}, ${say(endFact.yakSample("fourPair", [4, 4, 4, 4, 6, 6]))}, ${copula(say(endFact.yakSample("over60", [12, 12, 11, 11, 10, 9])))}. 줄은 이어진 달 숫자 합만큼 빼요. 예를 들어 ${copula(say(endFact.yakSample("straight", [3, 4, 5, 6, 7, 8])))}.`,
-          "가운데 엎어 쌓아 둔 카드 묶음을 **더미**라고 해요. 차례가 왔는데 더미가 다 떨어졌으면 판이 끝나요. 이때는 모두 자기 손패 합을 받아요.",
+          `뽕으로 손패를 모두 내려놓아 털면 **박**이에요. ${copula(say(endFact.win("out")))}. 마지막 뽕에 쓰인 카드를 버린 사람은 손패 합에 바가지를 더 받아요. ${copula(say(endFact.outBagaji()))}. 나머지 사람은 손패 합만 받아요.`,
+          "더미에서 카드를 가져와 손패가 아래처럼 정해진 모양을 이루면 **약**을 내고 판을 끝낼 수 있어요. 그래서 약을 낸 사람만 손패가 다른 사람보다 많아요. 약을 낸 사람은 손패 합 대신 약 점수를 받고, 나머지 사람은 손패 합을 받아요.",
+          ...YAK_INFO.map((y) => `${copula(say(endFact.yakRule(y.kind)))}.`),
+          "차례가 왔는데 더미가 다 떨어졌으면 판이 끝나요. 이때는 모두 자기 손패 합을 받아요.",
         ],
       })),
       // 스톱
@@ -432,7 +434,7 @@ function buildLesson(): EndscoreLesson {
           ending: YAK(0),
         },
         0,
-        [12, 28, 0, -50],
+        [12, 28, -100, -50],
       ),
       endQuiz(
         "yak-score",
