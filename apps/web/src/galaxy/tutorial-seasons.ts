@@ -1,7 +1,8 @@
 /*
  * 은하 한 바퀴 배우기 고급 「제철·달의 길·유성우」(docs/60-curriculum-galaxy.md 2절 고급, 3절 다음 차례).
  *
- * 정답은 손으로 쓰지 않는다. 문제는 모두 「내 차례를 마친 뒤 컴퓨터의 다음 차례」에 컴퓨터가 내 별에 멈출 때를 묻는다.
+ * 정답은 손으로 쓰지 않는다. 문제는 모두 「내 차례를 마친 뒤 컴퓨터의 다음 차례」에 컴퓨터가 주사위로 굴려 내 별에 멈출 때를
+ * 묻는다(공문 「계절 바꾸기」로 오면 이용료가 반값이라 질문이 굴림으로 좁힌다, 시험이 그 길을 엔진으로 견준다).
  * 그때의 계절·유성우의 밤은 엔진 `seasonFor`·`meteorFor`(그 차례의 돌림 번호), 달 자리는 차례마다 한 칸(엔진 `endTurn`)으로
  * 정하고, 이용료는 엔진 `rentOf`로 센다. 그 사이에 바뀌는 것은 내 차례뿐이고, 내 차례에 어떤 길(주사위·공문·사기)로 가도 그때의
  * 계절·달·이용료가 같은지는 시험이 엔진 `stepWithDice`·`step`으로 모든 길을 따라가 본다(`tutorial-seasons.test.ts`).
@@ -511,7 +512,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "CMa"),
     question: (f, scene) =>
-      `다음 돌림부터 ${seasonNext(scene)} 별자리가 제철이에요. 나는 ${obj(boardGroup("CMa").ko)} 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 그 가운데 가장 어두운 별인 큰개자리의 ${topic(price(f, "Wezen"))} ${SEASON_NAMES[sideOf(squareOfStar("Wezen")) ?? 0]} 별자리 별들이 놓인 변에 있어요. ${moonLine(scene)} 다음 돌림에 컴퓨터가 웨젠에 멈추면 내는 이용료는?`,
+      `다음 돌림부터 ${seasonNext(scene)} 별자리가 제철이에요. 나는 ${obj(boardGroup("CMa").ko)} 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 그 가운데 가장 어두운 별인 큰개자리의 ${topic(price(f, "Wezen"))} ${SEASON_NAMES[sideOf(squareOfStar("Wezen")) ?? 0]} 별자리 별들이 놓인 변에 있어요. ${moonLine(scene)} 다음 돌림에 컴퓨터가 주사위로 굴려 웨젠에 멈추면 내는 이용료는?`,
   },
   {
     id: "period",
@@ -533,7 +534,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Leo"),
     question: (f, scene) =>
-      `지금은 ${seasonNow(scene)}이고, 달은 ${moonHere(scene)}에 있어요. ${moonHere(scene)} 바로 다음 칸은 ${moonNextStar(scene)}. 나는 사자자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 내 차례를 마친 뒤 이 돌림에 컴퓨터가 사자자리의 ${price(f, "Regulus")}에 멈추면 내는 이용료는?`,
+      `지금은 ${seasonNow(scene)}이고, 달은 ${moonHere(scene)}에 있어요. ${moonHere(scene)} 바로 다음 칸은 ${moonNextStar(scene)}. 나는 사자자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 내 차례를 마친 뒤 이 돌림에 컴퓨터가 주사위로 굴려 사자자리의 ${price(f, "Regulus")}에 멈추면 내는 이용료는?`,
   },
   {
     id: "next-season",
@@ -544,7 +545,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Boo", "Ori"),
     question: (f, scene) =>
-      `나는 목동자리와 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 목동자리의 ${wa(price(f, "Arcturus"))} 오리온자리의 ${price(f, "Betelgeuse")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
+      `나는 목동자리와 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 목동자리의 ${wa(price(f, "Arcturus"))} 오리온자리의 ${price(f, "Betelgeuse")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 주사위로 굴려 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
   },
   {
     id: "meteor-last",
@@ -556,7 +557,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Ori"),
     question: (f, scene) =>
-      `나는 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 다음 돌림에 컴퓨터가 오리온자리의 ${price(f, "Betelgeuse")}에 멈추면 내는 이용료는?`,
+      `나는 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 다음 돌림에 컴퓨터가 주사위로 굴려 오리온자리의 ${price(f, "Betelgeuse")}에 멈추면 내는 이용료는?`,
   },
   {
     id: "meteor-season",
@@ -568,7 +569,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Lyr", "Boo"),
     question: (f, scene) =>
-      `다음 돌림은 ${copula(seasonNext(scene))}. 나는 거문고자리와 목동자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 거문고자리의 ${wa(price(f, "Vega"))} 목동자리의 ${price(f, "Muphrid")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
+      `다음 돌림은 ${copula(seasonNext(scene))}. 나는 거문고자리와 목동자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 거문고자리의 ${wa(price(f, "Vega"))} 목동자리의 ${price(f, "Muphrid")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 주사위로 굴려 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
   },
 ];
 

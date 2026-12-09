@@ -364,6 +364,62 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
   );
 });
 
+describe("맡긴 별을 세는 공문과 빼는 공문(설명 글이 엔진과 같다)", () => {
+  // 공문마다 그 공문이 세는 내 별(별 사실에 맞는 별, 별자리 공문은 같은 별자리 둘, 정거장 안전 점검은 1단 별)
+  const CASES: [number, string, string[]][] = [
+    [2, "별빛 측정 수당(1등성)", ["Sirius"]],
+    [3, "푸른 별 관측 주간", ["Rigel"]],
+    [4, "먼 별 탐사 지원", ["Wezen"]],
+    [8, "붉은 별 장비 교체", ["Betelgeuse"]],
+    [10, "이웃 별 조사", ["Vega"]],
+    [12, "별 색 조사", ["Alshain"]],
+    [16, "별자리 선 측량", ["Algieba", "Denebola"]],
+    [6, "정거장 안전 점검", ["Algieba"]],
+  ];
+  /** 내 별을 모두 맡겼는지에 따라 그 공문을 펴서 내 별빛이 바뀌는 값 */
+  function drawn(card: number, ids: string[], mortgaged: boolean): number {
+    const scene: BoardScene = {
+      kind: "board",
+      round: 12,
+      positions: [4, 24],
+      cash: [1000, 1000],
+      stars: ids.map((id) => ({
+        square: squareOfStar(id),
+        owner: 0,
+        mortgaged,
+      })),
+    };
+    const before = sceneState(scene, { deck: [card] });
+    const r = rollOnto(before, 4);
+    expect(r.events.some((e) => e.type === "card" && e.card === card)).toBe(
+      true,
+    );
+    return (r.state.cash[0] ?? 0) - (before.cash[0] ?? 0);
+  }
+
+  it.each(CASES.filter(([c]) => c !== 6))(
+    "공문 %i(%s): 맡긴 별도 세어, 맡겨도 받거나 내는 값이 같고 0이 아니다",
+    (card, _name, ids) => {
+      const kept = drawn(card, ids, false);
+      expect(kept).not.toBe(0);
+      expect(drawn(card, ids, true)).toBe(kept);
+    },
+  );
+
+  it("공문 6(정거장 안전 점검): 맡긴 별은 빼고 세어, 맡기면 내는 값이 없다", () => {
+    expect(drawn(6, ["Algieba"], false)).toBe(-10);
+    expect(drawn(6, ["Algieba"], true)).toBe(0);
+  });
+
+  it("설명 글은 별 사실·별자리 공문은 맡긴 별도 세고, 정거장 안전 점검은 뺀다고 쓴다", () => {
+    expect(explainText).toMatch(
+      /별 사실로 셈하는 공문과 별자리 공문에서는 \*\*맡긴 별\*\*도 내 별로 함께 세요/,
+    );
+    expect(explainText).toMatch(/「정거장 안전 점검」은 맡긴 별을 빼고 세요/);
+    expect(explainText).not.toMatch(/맡긴 별도 내 별이라 공문에서 함께/);
+  });
+});
+
 describe("가름 폭과 그림", () => {
   const apart = (a: number, b: number) =>
     Math.abs(a - b) > 0.2 * Math.max(Math.abs(a), Math.abs(b));
@@ -589,7 +645,8 @@ const explainText = CARD_EXPLAINS.flatMap((e) => e.step.body).join("\n");
 const CONCEPT_RULE: Record<Concept, RegExp> = {
   magnitude: /\*\*등급\*\*\(숫자가 작을수록 밝고/,
   perSeat: /푸른 별을 하나라도 가진 사람은 공문을 편 사람이 아니어도 누구나/,
-  mortgaged: /\*\*맡긴 별\*\*도 내 별이라 공문에서 함께 세요/,
+  mortgaged:
+    /별 사실로 셈하는 공문과 별자리 공문에서는 \*\*맡긴 별\*\*도 내 별로 함께 세요/,
   lineComplete: /완성한 별자리에는 그 대신 ✦50을 줘요/,
   seasonComplete: /계절이 이름인 의뢰서는 그 계절 별자리 하나를 완성해야 해요/,
   distinctGroups: /한 별자리에 별을 여럿 가져도 하나로 세요/,

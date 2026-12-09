@@ -564,7 +564,7 @@ function cardWork(f: Facts, facts: SceneFacts, ask: Ask): string {
   }
   if (ask.kind === "card" && ask.card === 4) {
     const stars = factStars(facts, 0, "far").map(nameOf);
-    return `맡긴 별도 내 별이라 함께 세요. ${f.add("limit", "far", LIMITS.far)}보다 먼 별은 ${stars.join("·")} ${copula(countWord(stars.length))}. 별마다 ${obj(f.add("amount", "far", CARD_AMOUNTS.far))} 받아 ${copula(f.add("result", "", cardGain(facts, 4, 0)))}.`;
+    return `별 사실로 셈하는 공문은 맡긴 별도 함께 세요. ${f.add("limit", "far", LIMITS.far)}보다 먼 별은 ${stars.join("·")} ${copula(countWord(stars.length))}. 별마다 ${obj(f.add("amount", "far", CARD_AMOUNTS.far))} 받아 ${copula(f.add("result", "", cardGain(facts, 4, 0)))}.`;
   }
   if (ask.kind === "card" && ask.card === 16) {
     const lines: string[] = [];
@@ -687,7 +687,7 @@ function explains(): CardExplain[] {
       "별 사실은 셋이에요. 밝기는 **등급**(숫자가 작을수록 밝고, 아주 밝은 별은 앞에 −가 붙어요), 거리는 광년(빛이 한 해 동안 가는 거리), 표면 온도는 K(켈빈, 높을수록 푸르고 낮을수록 붉어요)로 적어요.",
       `${title(2)} 가진 별 가운데 ${a.add("limit", "firstMagnitude", LIMITS.firstMagnitude)}까지 밝은 별마다 ${obj(a.add("amount", "firstMagnitude", CARD_AMOUNTS.firstMagnitude))}, ${title(4)} ${a.add("limit", "far", LIMITS.far)}보다 먼 별마다 ${obj(a.add("amount", "far", CARD_AMOUNTS.far))}, ${title(10)} ${a.add("limit", "near", LIMITS.near)}보다 가까운 별마다 ${obj(a.add("amount", "near", CARD_AMOUNTS.near))}, ${title(12)} 표면 온도 ${a.add("limit", "yellowMin", LIMITS.yellowMin)}에서 ${a.add("limit", "yellowMax", LIMITS.yellowMax)}까지인 노란 별과 주황 별마다 ${obj(a.add("amount", "yellow", CARD_AMOUNTS.yellow))} 줘요. ${title(8)} ${a.add("limit", "red", LIMITS.red)}보다 낮은 붉은 별마다 우주국에 ${obj(a.add("amount", "red", CARD_AMOUNTS.red))} 내야 해요.`,
       `${title(3)} 별마다가 아니에요. 표면 온도 ${subj(a.add("limit", "blue", LIMITS.blue))} 넘는 푸른 별을 하나라도 가진 사람은 공문을 편 사람이 아니어도 누구나 ${obj(a.add("amount", "blue", CARD_AMOUNTS.blue))} 받아요.`,
-      "별빛이 모자라면 내 별을 우주국에 맡기고 별빛을 받을 수 있어요. **맡긴 별**도 내 별이라 공문에서 함께 세요.",
+      `별빛이 모자라면 내 별을 우주국에 맡기고 별빛을 받을 수 있어요. 별 사실로 셈하는 공문과 별자리 공문에서는 **맡긴 별**도 내 별로 함께 세요. 다만 ${title(6)} 맡긴 별을 빼고 세요.`,
     ],
   };
   const b = new Facts();

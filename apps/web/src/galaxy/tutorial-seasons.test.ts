@@ -193,15 +193,25 @@ function settle(state: GalaxyState): GalaxyState {
 /**
  * 내 차례의 모든 길(주사위 합·더블 갈래마다, 공문 칸에서는 이 판의 공문마다, 혜성 굴림·더블 다시 굴림까지)을 엔진으로 따라가
  * 차례를 마친 뒤의 상태를 모은다. 멈춘 별은 사고(내가 완성한 별자리의 이용료는 바뀌지 않는다), 사들이기는 넘긴다.
- * 같은 (자리, 다음 할 일, 더블 수, 한 번 더)에서는 같은 길이라 한 번만 따라간다
+ * 같은 (자리, 다음 할 일, 더블 수, 한 번 더, 소행성대, 별 주인)인 상태는 한 번만 따라간다. 별빛은 열쇠에 넣지 않는다:
+ * 길마다 내 별빛이 가장 비싼 별 값 이상인지 확인해, 별빛 차이가 사기·빚 같은 갈래를 바꾸지 않음을 보인다.
+ * 공문은 남은 더미 대신 이 판의 공문을 모두 펴 보아(이미 편 공문을 또 펴는 길까지) 실제 길보다 넓게 덮는다
  */
+/** 판에서 가장 비싼 별 값 */
+const MAX_PRICE = Math.max(
+  ...TUTORIAL_BOARD.squares.map((s) => s.star?.value ?? 0),
+);
+
 function turnEnds(start: GalaxyState): GalaxyState[] {
   const cards = activeCards(TUTORIAL_BOARD);
   const seen = new Set<string>();
   const ends: GalaxyState[] = [];
   const visit = (s: GalaxyState) => {
     if (s.phase !== "turn" || s.turn.seat !== 0) throw new Error(s.phase);
-    const key = `${s.positions[0]}|${s.turn.next}|${s.turn.doubles}|${s.turn.again}|${s.jailed[0]}`;
+    // 별빛이 가장 비싼 별 값보다 늘 많아, 별빛 차이는 갈 수 있는 길(사기·빚)을 바꾸지 않는다. 그래서 열쇠에서 별빛만 빼고,
+    // 이 조건은 길마다 확인한다
+    if ((s.cash[0] ?? 0) < MAX_PRICE) throw new Error(`별빛 ${s.cash[0]}`);
+    const key = `${s.positions[0]}|${s.turn.next}|${s.turn.doubles}|${s.turn.again}|${s.jailed[0]}|${s.owners.join(",")}`;
     if (seen.has(key)) return;
     seen.add(key);
     if (s.turn.next === "end") {
@@ -210,6 +220,8 @@ function turnEnds(start: GalaxyState): GalaxyState[] {
     }
     for (const dice of OUTCOMES) {
       const to = ((s.positions[0] ?? 0) + dice[0] + dice[1]) % SIZE;
+      // 공문 칸이면 이 판의 공문마다 한 갈래. 남은 더미와 상관없이 모든 공문을 펴 보아 실제 길을 모두 덮는다
+      // (이미 편 공문을 또 펴는 길도 들어가 실제보다 넓다)
       const decks =
         TUTORIAL_BOARD.squares[to]?.kind === "notice" ? cards : [null];
       for (const card of decks) {
@@ -335,6 +347,27 @@ describe("판정과 셈", () => {
       }
     },
   );
+
+  it("공문 「계절 바꾸기」로 오면 이용료가 반값이라(유성우 문제에서 오답 보기 ✦70과 같다), 질문은 주사위로 굴려 멈출 때로 좁힌다", () => {
+    const p = SKY_PROBLEMS.find((x) => x.id === "meteor-last") as SkyProblem;
+    const s = endMyTurn(sceneState(p.scene));
+    const seat = s.turn.seat;
+    const positions = [...s.positions];
+    positions[seat] = 1; // 1·2로 굴려 공문 칸(4)에 멈추고, 「계절 바꾸기」가 다음 변 첫 별 베텔게우스로 보낸다
+    const r = stepWithDice({ ...s, positions, deck: [14] }, seat, [1, 2]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.positions[seat]).toBe(squareOfStar("Betelgeuse"));
+    const paid = r.events
+      .filter(
+        (e): e is Extract<GameEvent, { type: "pay" }> =>
+          e.type === "pay" && e.reason === "rent" && e.from === seat,
+      )
+      .reduce((t, e) => t + e.amount, 0);
+    expect(paid).toBe(70);
+    expect(landRent(s, squareOfStar("Betelgeuse"))).toBe(140);
+    for (const q of SKY_PROBLEMS.filter((x) => x.ask.kind !== "season"))
+      expect(q.quiz.question).toContain("주사위로 굴려");
+  });
 
   it("「다음 돌림」 문제의 다음 차례는 돌림이 바뀌고, 「이 돌림」 문제는 같은 돌림이다(시험이 돌림 경계를 잡는다)", () => {
     for (const p of SKY_PROBLEMS) {
