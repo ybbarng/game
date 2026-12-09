@@ -16,20 +16,26 @@ import {
 } from "@/hwatu/components/HwatuLayout";
 import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
 import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
-import { cardTutorial } from "@/hwatu/learn/kit";
+import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
 import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useMinhwatuTutorialProgress } from "../progress";
 import { useMinhwatu } from "../store";
 import {
-  MINHWATU_LESSONS,
+  isPicture,
+  MINHWATU_LESSON_IDS,
   MINHWATU_TUTORIAL_RULES,
   type MinhwatuScene,
+  minhwatuLessons,
 } from "../tutorial";
 import { MINHWATU_BG, MinhwatuTable } from "./MinhwatuTable";
 
-/** 설명·퀴즈에 보이는 장면: 바닥, 내 먹은 패, 내 손패. 누를 수 없다 */
+/**
+ * 설명·퀴즈에 보이는 장면. 판 장면은 바닥, 내 먹은 패, 내 손패, 카드 그림은 줄마다 카드(판 점수 단원의 판 끝 먹은 패).
+ * 누를 수 없다
+ */
 function MinhwatuSceneView({ scenario }: { scenario: MinhwatuScene }) {
+  if (isPicture(scenario)) return <HwatuPictureView scenario={scenario} />;
   const mine = scenario.captured?.[0] ?? [];
   return (
     <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#14532d] p-3">
@@ -53,10 +59,15 @@ export const minhwatuTutorial: TutorialKit<
 > = {
   title: "민화투 배우기",
   background: MINHWATU_BG,
-  lessons: MINHWATU_LESSONS,
+  // 배우기 목록을 열 때 처음 만든다(첫 화면 단원 수는 `minhwatuLessonCount`가 id로 센다)
+  get lessons() {
+    return minhwatuLessons();
+  },
   progress: useMinhwatuTutorialProgress,
   glossary: false,
   startMission(scenario) {
+    if (scenario && isPicture(scenario))
+      throw new Error("미션 장면은 판 장면이어야 해요.");
     const state = scenario
       ? createMinhwatuScenario({ rules: MINHWATU_TUTORIAL_RULES, ...scenario })
       : {
@@ -86,6 +97,12 @@ export const minhwatuTutorial: TutorialKit<
       hints={hints}
     />
   ),
+};
+
+/** 첫 화면 「배우기」 칸의 단원 수를 셀 때 쓰는 것: 진행 기록과 단원 id(단원 글은 만들지 않는다) */
+export const minhwatuLessonCount = {
+  progress: useMinhwatuTutorialProgress,
+  lessons: MINHWATU_LESSON_IDS.map((id) => ({ id })),
 };
 
 /** 민화투 배우기 맨 앞 화투패 익히기(고스톱과 같은 단원) */

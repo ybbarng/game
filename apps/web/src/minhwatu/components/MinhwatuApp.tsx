@@ -36,7 +36,11 @@ import {
   useMinhwatu,
 } from "../store";
 import { MINHWATU_BG, MinhwatuTable } from "./MinhwatuTable";
-import { minhwatuCardTutorial, minhwatuTutorial } from "./minhwatu-tutorial";
+import {
+  minhwatuCardTutorial,
+  minhwatuLessonCount,
+  minhwatuTutorial,
+} from "./minhwatu-tutorial";
 
 /** 민화투 옵션: 인원·판 수·약 점수·초단·사오동·컴퓨터. 다함께 민화투도 여기서 고른 규칙을 쓴다 */
 function MinhwatuOptions({ onBack }: { onBack: () => void }) {
@@ -167,7 +171,7 @@ function MinhwatuHome({
   const s = useMinhwatuSettings();
   const { learned, total } = useHwatuLearned(
     minhwatuCardTutorial,
-    minhwatuTutorial,
+    minhwatuLessonCount,
   );
   const [saved, setSaved] = useState<MinhwatuSaved | null>(null);
   useEffect(() => setSaved(loadMinhwatu()), []);

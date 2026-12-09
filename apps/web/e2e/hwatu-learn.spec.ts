@@ -74,7 +74,7 @@ test(
   async ({ page }, info) => {
     await page.goto("/gostop");
     await page.getByRole("button", { name: /고스톱 배우기/ }).click();
-    // 화투패 익히기 4단원 + 고스톱 12단원(점수 세기 셋·정산 셋 포함). 민화투는 4 + 6단원
+    // 화투패 익히기 4단원 + 고스톱 12단원(점수 세기 셋·정산 셋 포함). 민화투는 4 + 9단원
     await expect(page.getByText("0/16")).toBeVisible();
     await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
       "data-lesson-state",
@@ -108,7 +108,8 @@ test(
 
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
-    await expect(page.getByText("1/10")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 9단원(판 점수 셋 포함)
+    await expect(page.getByText("1/13")).toBeVisible();
     await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
       "data-lesson-state",
       "done",
