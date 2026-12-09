@@ -9,10 +9,12 @@
  * - 화면 자리: 첫·마지막, k번째
  * - 글자 수: 가장 짧은·긴 것
  * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
- * 아무거나 고르니 맞힐 확률은 1 ÷ 남은 수다(숫자야구 `question-quality.ts`와 같은 셈).
+ * 아무거나 고르니 맞힐 확률은 1 ÷ 남은 수다.
  * 묶음 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3).
  *
  * 모든 게임 배우기의 지름길 정의를 이 파일 한 곳에 둔다. 정답 화면 자리 공용 셈(`answer-slots.ts`)도 여기서 가져다 쓴다.
+ * - 겉모습 값 지름길 틀(`shortcutTable`): 빼기 두 번까지와 고르기의 조합. 게임이 겉모습 값을 바꿔 끼운다. 글 보기는 위 넷,
+ *   숫자야구 물을 수 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자·같은 자리 숫자·지운 숫자·화면 자리(`question-quality.ts`)
  * - 차례 지름길: 앞 문제 정답 자리만 보고 「그 다음 자리」·「같은 자리」로 찍는다(`SEQUENCE_SHORTCUTS`)
  * - 화면 보기 지름길: 수 보기에서 혼자 차례가 어긋난 보기·그 옆 보기, 가장 좁게 붙은 무리(정답 둘레를 채운 값),
  *   같은 간격 사슬의 가운데, k번째로 작은·큰 수(`SCREEN_SHORTCUTS`). 정답만 옮기거나 정답 둘레를 지어 채운 보기를 잡는다
@@ -24,7 +26,7 @@
  * `quiz-slots.test.tsx`. 문제를 고르는 도구가 있는 단원은 고르기와 시험이 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`·
  * 민화투 `yak-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기 `turn-lessons.test.ts`·
  * `yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts`
- * `shortcutChances` 2,755가지), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
+ * `shortcutChances` 2,755가지)와 「답 두 개 겹쳐 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
 /* ───────────────────────── 찍기 기준 ───────────────────────── */
@@ -274,6 +276,177 @@ export function rankShortcutHits(
   });
 }
 
+/* ───────────────────────── 겉모습 값 지름길 틀(게임마다 값을 바꿔 끼운다) ───────────────────────── */
+
+/**
+ * 보기 하나의 겉모습 값(`K`마다 수, 그 셈에 값이 없으면 null). 글 보기는 보기 속 수·화면 자리·글자 수, 숫자야구 물을 수
+ * 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자 등(`baseball/question-quality.ts`)
+ */
+export type FeatureFacts<K extends string> = Record<K, number | null>;
+
+/** 고르기: 남은 보기에서 고를 보기들(여럿이면 그 가운데 아무거나) */
+export type Chooser<F> = (
+  left: readonly number[],
+  facts: readonly F[],
+) => number[];
+
+/** 빼기: 남은 보기에서 뺀 나머지 */
+export interface Drop<F> {
+  name: string;
+  apply(left: readonly number[], facts: readonly F[]): number[];
+}
+
+/** 겉모습 값 하나와 그 값이 가장 작은·큰 보기의 이름 */
+export interface FeatureDef<K extends string> {
+  key: K;
+  min: string;
+  max: string;
+}
+
+/** k번째로 작은·큰 값 고르기 */
+export interface KthDef<K extends string> {
+  name: string;
+  key: K;
+  k: number;
+  want: "small" | "large";
+}
+
+/** 남은 보기 가운데 그 값이 있는(null이 아닌) 것들 */
+const valued = <K extends string>(
+  key: K,
+  left: readonly number[],
+  facts: readonly FeatureFacts<K>[],
+) => left.filter((i) => (facts[i] as FeatureFacts<K>)[key] !== null);
+const featureOf = <K extends string>(key: K, f: FeatureFacts<K>) =>
+  f[key] as number;
+
+/*
+ * 가장 작은·큰 것과 k번째 고르기는 값이 있는 보기만 본다(값이 null인 보기는 그 셈에서 빠진다).
+ * 그 셈으로 고를 수 없으면(값이 있는 보기가 없거나 k번째가 없으면) 풀이는 그래도 답을 내야 하니 남은 보기 아무거나를 고른다
+ * (0으로 세면 고를 수 없는 문제를 늘 틀린다고 봐 맞힌 수를 낮게 센다)
+ */
+
+/** 남은 보기 가운데 값이 가장 작은(큰) 것들 */
+export const extreme =
+  <K extends string>(key: K, want: "min" | "max"): Chooser<FeatureFacts<K>> =>
+  (left, facts) => {
+    const has = valued(key, left, facts);
+    if (has.length === 0) return [...left];
+    const values = has.map((i) => featureOf(key, facts[i] as FeatureFacts<K>));
+    const target = want === "min" ? Math.min(...values) : Math.max(...values);
+    return has.filter(
+      (i) => featureOf(key, facts[i] as FeatureFacts<K>) === target,
+    );
+  };
+
+/** 남은 보기를 값 차례로 놓았을 때 k번째와 같은 값인 것들(모자라면 남은 것 아무거나) */
+export const kth =
+  <K extends string>(
+    key: K,
+    k: number,
+    want: "small" | "large",
+  ): Chooser<FeatureFacts<K>> =>
+  (left, facts) => {
+    const has = valued(key, left, facts);
+    if (has.length < k) return [...left];
+    const value = (i: number) => featureOf(key, facts[i] as FeatureFacts<K>);
+    const sorted = [...has].sort(
+      (a, b) => (value(a) - value(b)) * (want === "small" ? 1 : -1),
+    );
+    const v = value(sorted[k - 1] as number);
+    return has.filter((i) => value(i) === v);
+  };
+
+/** 빼기: 고른 보기들을 뺀다. 다 빠지거나 고른 것이 없으면 빼지 않는다 */
+export const dropOf = <F>(name: string, choose: Chooser<F>): Drop<F> => ({
+  name,
+  apply(left, facts) {
+    const hit = choose(left, facts);
+    const rest = left.filter((i) => !hit.includes(i));
+    return rest.length > 0 ? rest : [...left];
+  },
+});
+
+/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률(고를 것이 없으면 0) */
+export const hitChance = (picks: readonly number[], answer: number) =>
+  picks.includes(answer) ? 1 / picks.length : 0;
+
+/** 지름길 표: 이름(빼기 차례 → 고르기)과, 문제 하나에서 이름 차례로 맞힐 확률 */
+export interface ShortcutTable<F> {
+  names: readonly string[];
+  chances(facts: readonly F[], answer: number): Float64Array;
+}
+
+/**
+ * 겉모습 값으로 지름길 표를 만든다. 빼기는 값마다 가장 작은·큰 보기 빼기(+ `drops`), 고르기는 아무거나, 값마다 가장 작은·큰 것,
+ * k번째(`kths`, + `picks`). 빼기를 두 번까지(없음, 하나, 서로 다른 둘) 한 뒤 남은 보기에서 고른다
+ */
+export function shortcutTable<
+  K extends string,
+  F extends FeatureFacts<K>,
+>(spec: {
+  features: readonly FeatureDef<K>[];
+  kths: readonly KthDef<K>[];
+  drops?: readonly Drop<F>[];
+  picks?: readonly { name: string; pick: Chooser<F> }[];
+}): ShortcutTable<F> {
+  const drops: Drop<F>[] = [
+    ...spec.features.flatMap((f) => [
+      dropOf<F>(`${f.min} 빼기`, extreme(f.key, "min")),
+      dropOf<F>(`${f.max} 빼기`, extreme(f.key, "max")),
+    ]),
+    ...(spec.drops ?? []),
+  ];
+  const picks: { name: string; pick: Chooser<F> }[] = [
+    { name: "아무거나", pick: (left) => [...left] },
+    ...spec.features.flatMap((f) => [
+      { name: f.min, pick: extreme(f.key, "min") },
+      { name: f.max, pick: extreme(f.key, "max") },
+    ]),
+    ...spec.kths.map((d) => ({
+      name: d.name,
+      pick: kth(d.key, d.k, d.want),
+    })),
+    ...(spec.picks ?? []),
+  ];
+  const chains: Drop<F>[][] = [
+    [],
+    ...drops.map((d) => [d]),
+    ...drops.flatMap((a) => drops.filter((b) => b !== a).map((b) => [a, b])),
+  ];
+  return {
+    names: chains.flatMap((chain) =>
+      picks.map((p) => [...chain.map((d) => d.name), p.name].join(" → ")),
+    ),
+    chances(facts, answer) {
+      const all = facts.map((_, i) => i);
+      const out = new Float64Array(chains.length * picks.length);
+      let at = 0;
+      for (const chain of chains) {
+        let left: number[] = all;
+        for (const d of chain) left = d.apply(left, facts);
+        for (const p of picks)
+          out[at++] = hitChance(p.pick(left, facts), answer);
+      }
+      return out;
+    },
+  };
+}
+
+/** 지름길 표로 묶음 문제에서 지름길마다 맞힌 수의 기대값 */
+export function tableHits<F>(
+  table: ShortcutTable<F>,
+  problems: readonly { facts: readonly F[]; answer: number }[],
+): Map<string, number> {
+  const sums = new Float64Array(table.names.length);
+  for (const p of problems) {
+    const c = table.chances(p.facts, p.answer);
+    for (let i = 0; i < sums.length; i++)
+      sums[i] = (sums[i] as number) + (c[i] as number);
+  }
+  return new Map(table.names.map((n, i) => [n, sums[i] as number]));
+}
+
 /* ───────────────────────── 글 보기 지름길 ───────────────────────── */
 
 /** 문제 하나: 화면 차례의 보기와 정답 화면 자리 */
@@ -282,7 +455,8 @@ export interface OptionProblem {
   answer: number;
 }
 
-interface Facts {
+type Key = "num" | "pos" | "len";
+interface Facts extends FeatureFacts<Key> {
   text: string;
   /** 보기 속 첫 수(없으면 null) */
   num: number | null;
@@ -301,67 +475,26 @@ const factsOf = (options: readonly string[]): Facts[] =>
     };
   });
 
-type Key = "num" | "pos" | "len";
-const FEATURES: readonly { key: Key; min: string; max: string }[] = [
+const FEATURES: readonly FeatureDef<Key>[] = [
   { key: "num", min: "수가 가장 작은 보기", max: "수가 가장 큰 보기" },
   { key: "pos", min: "화면 첫 보기", max: "화면 마지막 보기" },
   { key: "len", min: "가장 짧은 보기", max: "가장 긴 보기" },
 ];
 
-type Chooser = (left: readonly number[], facts: readonly Facts[]) => number[];
-
-/**
- * 값이 있는 보기만 본다(수가 없는 보기는 수 셈에서 빠진다).
- * 그 셈으로 고를 수 없으면(값이 있는 보기가 없거나 k번째가 없으면) 풀이는 그래도 답을 내야 하니 남은 보기 아무거나를 고른다
- * (숫자야구 `question-quality.ts`의 k번째와 같다. 0으로 세면 고를 수 없는 문제를 늘 틀린다고 봐 맞힌 수를 낮게 센다)
- */
-const valued = (key: Key, left: readonly number[], facts: readonly Facts[]) =>
-  left.filter((i) => (facts[i] as Facts)[key] !== null);
-const featureOf = (key: Key, f: Facts) => f[key] as number;
-
-const extreme =
-  (key: Key, want: "min" | "max"): Chooser =>
-  (left, facts) => {
-    const has = valued(key, left, facts);
-    if (has.length === 0) return [...left];
-    const values = has.map((i) => featureOf(key, facts[i] as Facts));
-    const target = want === "min" ? Math.min(...values) : Math.max(...values);
-    return has.filter((i) => featureOf(key, facts[i] as Facts) === target);
-  };
-
-const kth =
-  (key: Key, k: number, want: "small" | "large"): Chooser =>
-  (left, facts) => {
-    const has = valued(key, left, facts);
-    if (has.length < k) return [...left];
-    const sorted = [...has].sort(
-      (a, b) =>
-        (featureOf(key, facts[a] as Facts) -
-          featureOf(key, facts[b] as Facts)) *
-        (want === "small" ? 1 : -1),
-    );
-    const v = featureOf(key, facts[sorted[k - 1] as number] as Facts);
-    return has.filter((i) => featureOf(key, facts[i] as Facts) === v);
-  };
-
-interface Drop {
-  name: string;
-  apply(left: readonly number[], facts: readonly Facts[]): number[];
-}
-
-/** 빼기: 고른 보기들을 뺀다. 다 빠지거나 고른 것이 없으면 빼지 않는다 */
-const dropOf = (name: string, choose: Chooser): Drop => ({
-  name,
-  apply(left, facts) {
-    const hit = choose(left, facts);
-    const rest = left.filter((i) => !hit.includes(i));
-    return rest.length > 0 ? rest : [...left];
-  },
-});
+const KTHS: readonly KthDef<Key>[] = [2, 3].flatMap((k) =>
+  (["num", "pos"] as const).flatMap((key) =>
+    (["small", "large"] as const).map((want) => ({
+      name: `${key} ${k}째로 ${want === "small" ? "작은" : "큰"}`,
+      key,
+      k,
+      want,
+    })),
+  ),
+);
 
 /** 그 글인 보기(남은 보기에 없으면 남은 보기 아무거나, 위와 같다) */
 const textIs =
-  (text: string): Chooser =>
+  (text: string): Chooser<Facts> =>
   (left, facts) => {
     const hit = left.filter((i) => (facts[i] as Facts).text === text);
     return hit.length > 0 ? hit : [...left];
@@ -377,82 +510,44 @@ export function shortcutTexts(problems: readonly OptionProblem[]): string[] {
   );
 }
 
-/** 묶음 문제들에 나온 보기 글로 지름길 목록을 만든다 */
-function shortcutsFor(problems: readonly OptionProblem[]) {
+/** 묶음 문제들에 나온 보기 글로 지름길 표를 만든다 */
+function shortcutsFor(
+  problems: readonly OptionProblem[],
+): ShortcutTable<Facts> {
   const texts = shortcutTexts(problems);
-  const drops: Drop[] = [
-    ...FEATURES.flatMap((f) => [
-      dropOf(`${f.min} 빼기`, extreme(f.key, "min")),
-      dropOf(`${f.max} 빼기`, extreme(f.key, "max")),
-    ]),
-    ...texts.map((t) => dropOf(`「${t}」 빼기`, textIs(t))),
-  ];
-  const picks: { name: string; pick: Chooser }[] = [
-    { name: "아무거나", pick: (left) => [...left] },
-    ...FEATURES.flatMap((f) => [
-      { name: f.min, pick: extreme(f.key, "min") },
-      { name: f.max, pick: extreme(f.key, "max") },
-    ]),
-    ...[2, 3].flatMap((k) =>
-      (["num", "pos"] as const).flatMap((key) => [
-        { name: `${key} ${k}째로 작은`, pick: kth(key, k, "small") },
-        { name: `${key} ${k}째로 큰`, pick: kth(key, k, "large") },
-      ]),
-    ),
-    ...texts.map((t) => ({ name: `「${t}」 고르기`, pick: textIs(t) })),
-    // 화면 보기 지름길(`SCREEN_SHORTCUTS`와 같은 정의): 화면 보기 전체로 셈해, 남은 보기 가운데 그것을 고른다
-    ...[
-      { name: "화면에서 차례가 어긋난 보기", of: oddOnes },
-      { name: "차례가 어긋난 보기의 옆 보기", of: oddNeighbors },
-      { name: "정답 둘레 값 고르기(가장 좁게 붙은 무리)", of: tightCluster },
-      { name: "같은 간격 사슬의 가운데", of: chainMiddle },
-    ].map(({ name, of }) => ({
-      name,
-      pick: ((left, facts) => {
-        const hit = of(facts.map((f) => f.text)).filter((i) =>
-          left.includes(i),
-        );
-        return hit.length > 0 ? hit : [...left];
-      }) as Chooser,
-    })),
-  ];
-  const chains: Drop[][] = [
-    [],
-    ...drops.map((d) => [d]),
-    ...drops.flatMap((a) => drops.filter((b) => b !== a).map((b) => [a, b])),
-  ];
-  return { picks, chains };
+  return shortcutTable<Key, Facts>({
+    features: FEATURES,
+    kths: KTHS,
+    drops: texts.map((t) => dropOf(`「${t}」 빼기`, textIs(t))),
+    picks: [
+      ...texts.map((t) => ({ name: `「${t}」 고르기`, pick: textIs(t) })),
+      // 화면 보기 지름길(`SCREEN_SHORTCUTS`와 같은 정의): 화면 보기 전체로 셈해, 남은 보기 가운데 그것을 고른다
+      ...[
+        { name: "화면에서 차례가 어긋난 보기", of: oddOnes },
+        { name: "차례가 어긋난 보기의 옆 보기", of: oddNeighbors },
+        { name: "정답 둘레 값 고르기(가장 좁게 붙은 무리)", of: tightCluster },
+        { name: "같은 간격 사슬의 가운데", of: chainMiddle },
+      ].map(({ name, of }) => ({
+        name,
+        pick: ((left, facts) => {
+          const hit = of(facts.map((f) => f.text)).filter((i) =>
+            left.includes(i),
+          );
+          return hit.length > 0 ? hit : [...left];
+        }) as Chooser<Facts>,
+      })),
+    ],
+  });
 }
-
-/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률(고를 것이 없으면 0) */
-const hitChance = (picks: readonly number[], answer: number) =>
-  picks.includes(answer) ? 1 / picks.length : 0;
 
 /** 묶음 문제에서 지름길마다 맞힌 수의 기대값 */
 export function optionShortcutHits(
   problems: readonly OptionProblem[],
 ): Map<string, number> {
-  const { picks, chains } = shortcutsFor(problems);
-  const out = new Map<string, number>();
-  const facts = problems.map((p) => factsOf(p.options));
-  for (const chain of chains) {
-    const lefts = problems.map((p, n) => {
-      let left = p.options.map((_, i) => i);
-      for (const d of chain) left = d.apply(left, facts[n] as Facts[]);
-      return left;
-    });
-    for (const p of picks) {
-      let sum = 0;
-      problems.forEach((q, n) => {
-        sum += hitChance(
-          p.pick(lefts[n] as number[], facts[n] as Facts[]),
-          q.answer,
-        );
-      });
-      out.set([...chain.map((d) => d.name), p.name].join(" → "), sum);
-    }
-  }
-  return out;
+  return tableHits(
+    shortcutsFor(problems),
+    problems.map((p) => ({ facts: factsOf(p.options), answer: p.answer })),
+  );
 }
 
 /** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */

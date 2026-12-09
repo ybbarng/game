@@ -6,7 +6,9 @@ import {
   optionShortcutFaults,
   optionShortcutHits,
   optionShortcutOk,
+  shortcutTable,
   shortcutTexts,
+  tableHits,
 } from "./option-shortcuts";
 
 const hits = (problems: Parameters<typeof optionShortcutHits>[0]) =>
@@ -49,6 +51,53 @@ describe("고르기와 기대값", () => {
   it("빼기를 이은 뒤 고른다: 가장 큰 수를 빼고 가장 큰 수를 고르면 둘째로 큰 수", () => {
     const h = hits([{ options: ["1장", "6장", "4장", "9장"], answer: 1 }]);
     expect(h.get("수가 가장 큰 보기 빼기 → 수가 가장 큰 보기")).toBe(1);
+  });
+});
+
+describe("게임마다 겉모습 값을 바꿔 끼우는 지름길 표", () => {
+  // 숫자야구 물을 수 고르기처럼 게임이 정한 값(여기서는 크기·후보인지)으로 같은 빼기·고르기 틀을 쓴다
+  const table = shortcutTable<"size" | "cand", { size: number; cand: number }>({
+    features: [
+      { key: "size", min: "가장 작은 수", max: "가장 큰 수" },
+      { key: "cand", min: "후보가 아닌 수", max: "후보인 수" },
+    ],
+    kths: [{ name: "둘째로 작은 수", key: "size", k: 2, want: "small" }],
+  });
+  const facts = [
+    { size: 456, cand: 0 },
+    { size: 123, cand: 1 },
+    { size: 789, cand: 1 },
+  ];
+
+  it("이름은 빼기 차례(없음, 하나, 서로 다른 둘) × 고르기(아무거나, 값마다 가장 작은·큰 것, k번째)다", () => {
+    // 빼기 넷 → 1 + 4 + 12 = 17가지 차례, 고르기 1 + 4 + 1 = 6가지
+    expect(table.names).toHaveLength(17 * 6);
+    expect(table.names.slice(0, 6)).toEqual([
+      "아무거나",
+      "가장 작은 수",
+      "가장 큰 수",
+      "후보가 아닌 수",
+      "후보인 수",
+      "둘째로 작은 수",
+    ]);
+  });
+
+  it("빼기를 이은 뒤 고른다: 후보가 아닌 수를 빼고 가장 큰 수를 고르면 789", () => {
+    const at = (name: string) => table.names.indexOf(name);
+    const chances = table.chances(facts, 2);
+    expect(chances[at("후보가 아닌 수 빼기 → 가장 큰 수")]).toBe(1);
+    expect(chances[at("가장 큰 수")]).toBe(1);
+    expect(chances[at("후보인 수")]).toBe(1 / 2);
+    expect(chances[at("둘째로 작은 수")]).toBe(0);
+  });
+
+  it("묶음에서는 문제마다 맞힐 확률을 더한다", () => {
+    const h = tableHits(table, [
+      { facts, answer: 2 },
+      { facts, answer: 1 },
+    ]);
+    expect(h.get("가장 큰 수")).toBe(1);
+    expect(h.get("후보인 수")).toBe(1);
   });
 });
 

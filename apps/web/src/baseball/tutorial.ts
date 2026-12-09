@@ -6,10 +6,13 @@ import {
   PUZZLE_RULES,
 } from "@game/baseball-engine";
 
+import { wa } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 import {
+  miscountNotes,
   NINE_EXPLAIN,
   NINE_QUIZZES,
+  sceneCount,
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
@@ -76,6 +79,21 @@ const TWO_LEFT: BaseballScene = {
   secret: "386",
   guesses: ["124", "579", "638"],
 };
+
+/** TWO_LEFT 그림의 남은 후보 수 퀴즈. 개수 보기는 이름 붙은 틀린 셈(`sceneCount`)에서만 나온다 */
+const TWO_LEFT_QUIZ = (() => {
+  const { left, choices } = sceneCount(TWO_LEFT.secret, TWO_LEFT.guesses ?? []);
+  return {
+    kind: "quiz" as const,
+    question: "그림의 답으로 남는 후보는 몇 개일까요?",
+    scene: TWO_LEFT,
+    options: choices.values.map((c) => `${c}개`),
+    // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다)
+    ordered: true,
+    answer: choices.answer,
+    explain: `124와 579가 아웃이라 1·2·4·5·7·9는 없어요. 숫자는 3·6·8 셋만 남으니, 비밀 수의 세 숫자는 3·6·8이에요. 638은 3B라 세 숫자 모두 638과 다른 자리에 있어요. 그러면 후보는 ${left.map((n, i) => (i < left.length - 1 ? wa(`**${n}**`) : `**${n}**`)).join(" ")}만 남아요. ${miscountNotes(choices)}`,
+  };
+})();
 
 export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
@@ -183,15 +201,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         ],
         scene: TWO_LEFT,
       },
-      {
-        kind: "quiz",
-        question: "그림의 답으로 남는 후보는 몇 개일까요?",
-        scene: TWO_LEFT,
-        options: ["1개", "3개", "6개", "2개"],
-        answer: 3,
-        explain:
-          "124와 579가 아웃이라 3·6·8만 남아요. 638은 3B라 세 숫자 모두 자리가 틀렸어요. 그러면 **386**과 **863** 둘만 남아요.",
-      },
+      TWO_LEFT_QUIZ,
       {
         kind: "mission",
         title: "둘 중 하나",
