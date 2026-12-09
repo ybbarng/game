@@ -58,6 +58,10 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·질문·해설은 gostop/learn/score-lessons.test.ts가 study/tone 판정으로 본다
     "!./gostop/learn/score-lessons.ts",
     "!./gostop/learn/score-quiz.ts",
+    // 고스톱 정산 단원도 같다: 요약은 꼬리표, 근거 항목 글(「피는 ○부터 점수가 생겨요」)은 문장 조각.
+    // 설명·질문·해설은 gostop/learn/settle-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/settle-lessons.ts",
+    "!./gostop/learn/settle-quiz.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
