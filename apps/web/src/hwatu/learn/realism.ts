@@ -206,18 +206,15 @@ export function pairGostopPlainPi(
 
 /**
  * 한 자리가 가진 달 수: 한 번 먹으면 한 달만 가져오고, 먹을 기회는 제 차례마다 낸 카드·뒤집은 카드 두 번이다.
- * 그래서 옮겨 갈 수 없는 카드(`movable` 밖)의 달 수는 그 자리가 먹을 기회 수(`chances[seat]`)를 넘지 못한다.
- * 피 받기처럼 옮겨 온 카드의 달은 세지 않는다
+ * 그래서 한 자리의 달 수는 그 자리가 먹을 기회 수(`chances[seat]`)를 넘지 못한다.
+ * 카드가 다른 자리로 옮겨 가지 않는 게임(민화투)의 판정이다. 피 받기가 있는 고스톱에 쓰려면 옮겨 온 카드의 달을 빼야 한다
  */
 export function monthCountProblems(
   captured: readonly (readonly string[])[],
   chances: readonly number[],
-  movable: (id: string) => boolean = () => false,
 ): string[] {
   return captured.flatMap((pile, seat) => {
-    const months = new Set(
-      pile.filter((id) => !movable(id)).map((id) => cardOf(id).month),
-    ).size;
+    const months = new Set(pile.map((id) => cardOf(id).month)).size;
     const limit = chances[seat] ?? 0;
     return months > limit
       ? [`${seat}번 자리가 먹을 기회 ${limit}번에 ${months}달`]
