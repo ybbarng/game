@@ -11,6 +11,7 @@ import { cardOf, GODORI, hasAll } from "@game/hwatu";
 import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import { countLeftLesson, countOddsLesson } from "./learn/count-lessons";
 import { scoreLessons } from "./learn/score-lessons";
 import { settleLessons } from "./learn/settle-lessons";
 import {
@@ -448,6 +449,9 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 중급: 못 본 카드 세기와 확률 두 단원(learn/count-lessons.ts). 규칙을 마친 뒤 자리지만 아무 차례로 열 수 있다
+  countLeftLesson(),
+  countOddsLesson(),
 ];
 
 /** 카드 번호 목록이 화투 카드인지(시험) */
