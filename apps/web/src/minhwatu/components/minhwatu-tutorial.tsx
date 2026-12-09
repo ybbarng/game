@@ -14,6 +14,10 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
+import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
+import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
+import { cardTutorial } from "@/hwatu/learn/kit";
+import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useMinhwatuTutorialProgress } from "../progress";
 import { useMinhwatu } from "../store";
@@ -83,3 +87,10 @@ export const minhwatuTutorial: TutorialKit<
     />
   ),
 };
+
+/** 민화투 배우기 맨 앞 화투패 익히기(고스톱과 같은 단원) */
+export const minhwatuCardTutorial = cardTutorial(minhwatuTutorial, {
+  ids: HWATU_CARD_IDS,
+  lessons: hwatuCardLessons,
+  shared: HWATU_TUTORIAL_PROGRESS,
+});
