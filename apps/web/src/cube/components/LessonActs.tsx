@@ -40,6 +40,7 @@ import {
   turnProgress,
 } from "../learn/interact";
 import { algTokens as algTokensOf } from "../learn/notation";
+import { quizOrder } from "../learn/quiz-order";
 import type { Lesson, LessonStep, PieceType } from "../learn/types";
 import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
@@ -307,6 +308,8 @@ export function QuizPanel({
   );
   if (!quiz) return null;
   const right = choice === quiz.answer;
+  // 보기는 공용 셈이 정한 차례로 보인다(정답 자리를 고르게). `data-choice`·`data-quiz-picture`는 원래 보기 번호
+  const order = quizOrder(lesson, step);
   return (
     <div
       className="flex flex-col items-center gap-3"
@@ -315,33 +318,34 @@ export function QuizPanel({
     >
       {pictures ? (
         <div className="grid w-full max-w-2xl grid-cols-2 gap-2">
-          {pictures.map((s, i) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: 고를 것 차례가 곧 열쇠다
-              key={i}
-              data-quiz-picture={i}
-              className={cn(
-                "flex flex-col items-center rounded-xl p-2",
-                choice === i
-                  ? i === quiz.answer
-                    ? "bg-emerald-500/20"
-                    : "bg-red-500/20"
-                  : "bg-white/5",
-              )}
-            >
-              <MiniCube
-                n={n}
-                state={s}
-                mask={mask}
-                marks={marks}
-                settings={settings}
-                backView={backView ?? settings.backView}
-              />
-              <span className="font-bold text-sm">
-                <KeepJosa text={quiz.choices[i] ?? ""} />
-              </span>
-            </div>
-          ))}
+          {order
+            .map((i) => [i, pictures[i] as PuzzleState] as const)
+            .map(([i, s]) => (
+              <div
+                key={i}
+                data-quiz-picture={i}
+                className={cn(
+                  "flex flex-col items-center rounded-xl p-2",
+                  choice === i
+                    ? i === quiz.answer
+                      ? "bg-emerald-500/20"
+                      : "bg-red-500/20"
+                    : "bg-white/5",
+                )}
+              >
+                <MiniCube
+                  n={n}
+                  state={s}
+                  mask={mask}
+                  marks={marks}
+                  settings={settings}
+                  backView={backView ?? settings.backView}
+                />
+                <span className="font-bold text-sm">
+                  <KeepJosa text={quiz.choices[i] ?? ""} />
+                </span>
+              </div>
+            ))}
         </div>
       ) : (
         <StillCube
@@ -360,31 +364,33 @@ export function QuizPanel({
         <p className="break-keep font-semibold text-sm">
           <KeepJosa text={quiz.question} />
         </p>
-        {quiz.choices.map((c, i) => (
-          <button
-            key={c}
-            type="button"
-            data-choice={i}
-            onClick={(e) => {
-              setChoice(i);
-              e.currentTarget.blur();
-              if (i === quiz.answer) {
-                playCubeCue(settings, "cubeSolved");
-                if (!right) onPassed();
-              } else playCubeCue(settings, "invalid");
-            }}
-            className={cn(
-              "break-keep rounded-lg px-3 py-2 text-left text-sm max-sm:min-h-11",
-              choice === i
-                ? i === quiz.answer
-                  ? "bg-emerald-500/30"
-                  : "bg-red-500/30"
-                : "bg-white/5 hover:bg-white/10",
-            )}
-          >
-            <KeepJosa text={c} />
-          </button>
-        ))}
+        {order
+          .map((i) => [i, quiz.choices[i] as string] as const)
+          .map(([i, c]) => (
+            <button
+              key={c}
+              type="button"
+              data-choice={i}
+              onClick={(e) => {
+                setChoice(i);
+                e.currentTarget.blur();
+                if (i === quiz.answer) {
+                  playCubeCue(settings, "cubeSolved");
+                  if (!right) onPassed();
+                } else playCubeCue(settings, "invalid");
+              }}
+              className={cn(
+                "break-keep rounded-lg px-3 py-2 text-left text-sm max-sm:min-h-11",
+                choice === i
+                  ? i === quiz.answer
+                    ? "bg-emerald-500/30"
+                    : "bg-red-500/30"
+                  : "bg-white/5 hover:bg-white/10",
+              )}
+            >
+              <KeepJosa text={c} />
+            </button>
+          ))}
         {choice !== null && (
           <p
             role="status"
