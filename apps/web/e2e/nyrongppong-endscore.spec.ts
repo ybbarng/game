@@ -70,8 +70,8 @@ test("나이롱뽕 판 끝 점수: 자리마다 손패·뽕 묶음 줄을 나눠
 }, info) => {
   await page.goto("/nyrongppong");
   await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
-  // 화투패 익히기 2단원 + 나이롱뽕 6단원(판 끝 점수 포함)
-  await expect(page.getByText("0/8")).toBeVisible();
+  // 화투패 익히기 2단원 + 나이롱뽕 7단원(약일까?·판 끝 점수 포함)
+  await expect(page.getByText("0/9")).toBeVisible();
   await page.getByRole("button", { name: /판 끝 점수/ }).click();
 
   // 설명 셋: 손패 합(그림: 자연뽕이 든 내 손패, 뽕을 한 번 한 민수) · 스톱 · 박·약·더미

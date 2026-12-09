@@ -179,8 +179,8 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/nyrongppong");
     await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
-    // 화투패 익히기 2단원 + 나이롱뽕 6단원(판 끝 점수 포함)
-    await expect(page.getByText("0/8")).toBeVisible();
+    // 화투패 익히기 2단원 + 나이롱뽕 7단원(약일까?·판 끝 점수 포함)
+    await expect(page.getByText("0/9")).toBeVisible();
     await page.getByRole("button", { name: /나이롱뽕은 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();
