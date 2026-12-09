@@ -71,6 +71,12 @@ const TERMS: OrderedTerm[] = [
     define: /\*\*완성하는 별\*\*은/,
   },
   { term: "본전 차례", use: /본전 차례/, define: /\*\*본전 차례\*\*는/ },
+  // 중급 「별자리 완성이 승부」(tutorial-complete.ts)는 단원 안에서 다시 푼다
+  {
+    term: "사들이기",
+    use: /사들/,
+    define: /\*\*사들일\*\* 수 있어요|\*\*사들이기\*\*는/,
+  },
 ];
 
 termOrderSuite("은하 한 바퀴", GALAXY_LESSONS, TERMS);

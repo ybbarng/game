@@ -21,6 +21,7 @@ import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
+import { COMPLETE_LESSON } from "./tutorial-complete";
 import {
   ASSET_TIE_QUIZ,
   AUCTION_RENT_QUIZZES,
@@ -840,5 +841,6 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     ],
   },
   WHAT_TO_BUY_LESSON,
+  COMPLETE_LESSON,
   WHEN_TO_RAISE_LESSON,
 ];
