@@ -6,10 +6,18 @@ import {
   STANDARD_RULES,
 } from "@game/nyrongppong-engine";
 
+import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-/** 튜토리얼 장면(설명 그림에도 쓴다). 0번 자리가 나다 */
-export type NyrongppongScene = NyrongppongScenarioOptions;
+import { endscoreLesson } from "./learn/endscore-lessons";
+
+/**
+ * 튜토리얼 장면(설명 그림에도 쓴다). 판 장면은 0번 자리가 나다.
+ * 카드 그림(판 끝 점수 단원의 판이 끝난 손패)은 설명·퀴즈에만 쓰고, 미션은 늘 판 장면이다
+ */
+export type NyrongppongScene = NyrongppongScenarioOptions | HwatuPicture;
+export const isPicture = (scene: NyrongppongScene): scene is HwatuPicture =>
+  "rows" in scene;
 export type NyrongppongLesson = Lesson<
   NyrongppongView,
   GameEvent,
@@ -295,6 +303,8 @@ export const NYRONGPPONG_LESSONS: readonly NyrongppongLesson[] = [
       },
     ],
   },
+  // 판 끝 점수 문제 묶음(learn/endscore-lessons.ts)
+  endscoreLesson(),
   {
     id: "play",
     title: "실전",

@@ -14,20 +14,25 @@ import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuBacks } from "@/hwatu/components/HwatuLayout";
 import { nyrongppongCardLessons } from "@/hwatu/learn/hand-lessons";
 import { NYRONGPPONG_CARD_IDS } from "@/hwatu/learn/ids";
-import { cardTutorial } from "@/hwatu/learn/kit";
+import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
 import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useNyrongppongTutorialProgress } from "../progress";
 import { useNyrongppong } from "../store";
 import {
+  isPicture,
   NYRONGPPONG_LESSONS,
   NYRONGPPONG_TUTORIAL_RULES,
   type NyrongppongScene,
 } from "../tutorial";
 import { NYRONGPPONG_BG, NyrongppongGame } from "./NyrongppongGame";
 
-/** 설명·퀴즈 그림: 상대 뒷면, 버린 카드, 내 뽕 묶음과 손패. 누를 수 없다 */
+/**
+ * 설명·퀴즈 그림. 판 장면은 상대 뒷면, 버린 카드, 내 뽕 묶음과 손패, 카드 그림은 줄마다 카드(판 끝 점수).
+ * 누를 수 없다
+ */
 function NyrongppongSceneView({ scenario }: { scenario: NyrongppongScene }) {
+  if (isPicture(scenario)) return <HwatuPictureView scenario={scenario} />;
   const state = createNyrongppongScenario(scenario);
   const mine = state.hands[0] ?? [];
   const top = state.pile.at(-1);
@@ -84,6 +89,8 @@ export const nyrongppongTutorial: TutorialKit<
   progress: useNyrongppongTutorialProgress,
   glossary: false,
   startMission(scenario) {
+    if (scenario && isPicture(scenario))
+      throw new Error("미션 장면은 판 장면이어야 해요.");
     const state = scenario
       ? createNyrongppongScenario(scenario)
       : createMatch({ ...NYRONGPPONG_TUTORIAL_RULES, rounds: 1 }, Date.now())

@@ -1,15 +1,21 @@
 // @vitest-environment node
 // 나이롱뽕 배우기 글이 말하는 숫자가 엔진 규칙(handValue·스톱 한도·바가지)으로 잰 값과 같은지 본다.
 import { HWATU_DECK, monthOf } from "@game/hwatu";
-import { handValue, STOP_PENALTY } from "@game/nyrongppong-engine";
+import {
+  handValue,
+  type NyrongppongScenarioOptions,
+  STOP_PENALTY,
+} from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
 
 import {
+  isPicture,
   NYRONGPPONG_LESSONS,
   NYRONGPPONG_TUTORIAL_RULES,
   type NyrongppongLesson,
-  type NyrongppongScene,
 } from "./tutorial";
+
+type NyrongppongScene = NyrongppongScenarioOptions;
 
 type Step = NyrongppongLesson["steps"][number];
 
@@ -26,8 +32,12 @@ function explainBody(title: string): string {
 const quiz = stopSteps.find((s) => s.kind === "quiz");
 if (quiz?.kind !== "quiz") throw new Error("스톱 퀴즈가 없다");
 const mission = stopSteps.find((s) => s.kind === "mission");
-if (mission?.kind !== "mission" || !mission.scenario)
-  throw new Error("스톱 미션 장면이 없다");
+if (
+  mission?.kind !== "mission" ||
+  !mission.scenario ||
+  isPicture(mission.scenario)
+)
+  throw new Error("스톱 미션 판 장면이 없다");
 /** 퀴즈가 묻는 장면: 1월·2월이 남았고 7월로 뽕을 한 번 했다 */
 const scene: NyrongppongScene = mission.scenario;
 const myHand = scene.hands[0] ?? [];
