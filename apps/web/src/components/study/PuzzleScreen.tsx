@@ -123,6 +123,13 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     setShown(null);
   };
 
+  /** 틀림 기록: 한 번 풀 때 처음 틀린 것만 남긴다(판에 두기 전 고르기 단계의 틀림도 이것으로) */
+  const noteMiss = () => {
+    if (missed) return;
+    rules.miss();
+    setMissed(true);
+  };
+
   const play = (move: M) => {
     const verdict = rules.judge(state, move, step);
     const done = rules.apply(state, move);
@@ -143,10 +150,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     } else {
       setStatus("wrong");
       playUiCue("invalid");
-      if (!missed) {
-        rules.miss();
-        setMissed(true);
-      }
+      noteMiss();
     }
   };
 
@@ -166,6 +170,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     play,
     restart,
     reveal,
+    noteMiss,
   };
 }
 
@@ -194,6 +199,7 @@ export function PuzzleScreen({
   extraButtons,
   review,
   revealLabel = "정답 보기",
+  stage,
 }: {
   /** `data-game` 값(게임마다 판 색 등) */
   game: string;
@@ -227,6 +233,11 @@ export function PuzzleScreen({
   review?: ReviewRun | undefined;
   /** 「정답 보기」 단추 이름(엔드게임 연습은 「수 보기」) */
   revealLabel?: string;
+  /**
+   * 수를 두기 전에 먼저 푸는 단계(바둑 유가무가·큰 눈의 판단 고르기). 있으면 상태 줄 밑에 보이고,
+   * 그동안 힌트·정답 보기 단추는 숨긴다
+   */
+  stage?: ReactNode;
 }) {
   const next = nextButton(review, onNext, onExit, "다음 문제");
   const outcome: Outcome | null =
@@ -278,6 +289,7 @@ export function PuzzleScreen({
                 : undefined
           }
         />
+        {stage}
         {status === "solved" && explain.length > 0 && (
           <ul className="w-full list-inside list-disc rounded-xl bg-white/5 p-3 text-sm text-white/85">
             {explain.map((line) => (
@@ -286,8 +298,8 @@ export function PuzzleScreen({
           </ul>
         )}
         <div className="flex flex-wrap justify-center gap-2">
-          {status === "play" && extraButtons}
-          {status === "play" && !shown && canHint && (
+          {status === "play" && !stage && extraButtons}
+          {status === "play" && !stage && !shown && canHint && (
             <button
               type="button"
               onClick={onHint}
@@ -296,7 +308,7 @@ export function PuzzleScreen({
               힌트
             </button>
           )}
-          {(status === "wrong" || status === "play") && (
+          {(status === "wrong" || status === "play") && !stage && (
             <button
               type="button"
               onClick={onReveal}

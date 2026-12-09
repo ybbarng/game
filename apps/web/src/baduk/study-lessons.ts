@@ -7,15 +7,28 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { obj, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 
-import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
+import {
+  BADUK_PUZZLE_SETS,
+  type BadukPuzzle,
+  type RaceEyeConcept,
+} from "./puzzles";
+import {
+  type CountRules,
+  FULL_RULES,
+  judgeByCount,
+  type RaceLiberties,
+  type RaceTally,
+  raceCounts,
+} from "./race-eyes";
 import {
   defenseFor,
   endgameGain,
   koLossStones,
   PUZZLE_SIZE,
   puzzleState,
+  raceProblem,
   spotMoveOf,
   spotSizesOf,
   spotsOf,
@@ -25,6 +38,7 @@ import {
   endgameSpots,
   placeName,
   playLine,
+  raceTallyWords,
   SPOT_LABELS,
 } from "./study-explain";
 import type { BadukLesson, BadukScene } from "./tutorial";
@@ -451,6 +465,153 @@ export const SHAPE_POINTS = {
   tiger: ["F2", "G3", "H2"],
   mouth: "G2",
 } as const;
+
+/*
+ * 수상전 「유가무가·큰 눈」 단원 그림과 글: 문제 자료(race-eyes-1·5)에서 판을 만들고, 공배와 수는 race-eyes.ts 셈(`judgeByCount`)으로 센다.
+ * 그 셈의 판단이 엔진 수상전 읽기와 같은지는 bench race-eyes.strength.ts가 본다
+ */
+type Race = Extract<BadukPuzzle, { kind: "race" }>;
+const EYE_WORDS = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"];
+/** 「세 수」 */
+const movesWord = (n: number) =>
+  EYE_WORDS[n] ? `${EYE_WORDS[n]} 수` : `${n}수`;
+
+const names = (ps: readonly number[]) =>
+  ps.map((q) => pointName(q, PUZZLE_SIZE)).join("·");
+const marksOf = (entries: readonly [readonly number[], string][]) =>
+  Object.fromEntries(
+    entries.flatMap(([ps, m]) => ps.map((q) => [pointName(q, PUZZLE_SIZE), m])),
+  );
+
+/** 단원 그림 판의 정답 셈과 개념을 뺀 셈 */
+function eyesCount(p: Race, rules: CountRules = FULL_RULES) {
+  return judgeByCount(puzzleState(p).board, raceProblem(p), rules);
+}
+
+/** 유가무가 그림(유가무가·큰 눈 1번): 흑에만 한 칸 눈 */
+export const EYES_YUGA_PUZZLE = puzzle("race-eyes-1", "race");
+export const EYES_YUGA = eyesCount(EYES_YUGA_PUZZLE);
+export const EYES_YUGA_NAIVE = eyesCount(EYES_YUGA_PUZZLE, {
+  ...FULL_RULES,
+  yugamuga: false,
+});
+/** 큰 눈 그림(5번): 흑에 네모 네 칸 눈 */
+export const EYES_BIG_PUZZLE = puzzle("race-eyes-5", "race");
+export const EYES_BIG = eyesCount(EYES_BIG_PUZZLE);
+export const EYES_BIG_NAIVE = eyesCount(EYES_BIG_PUZZLE, {
+  ...FULL_RULES,
+  bigEye: false,
+});
+
+/**
+ * 공배 수만 주고 누가 먼저 따내는지 묻는 퀴즈. 답은 단원 셈(race-eyes.ts `raceCounts`)이 정하고,
+ * study-lessons-eyes.test.ts가 그 개념만 뺀 셈은 다른 답을, 다른 개념만 뺀 셈은 같은 답을 내는지 본다
+ */
+export interface EyeCountQuiz {
+  concept: RaceEyeConcept;
+  toPlay: 1 | 2;
+  /** 바깥 공배 수, 눈 칸 수(네 칸은 네모 모양) */
+  black: { outside: number; eye: number };
+  white: { outside: number; eye: number };
+  shared: number;
+}
+
+export const EYE_COUNT_QUIZZES: readonly EyeCountQuiz[] = [
+  {
+    concept: "yugamuga",
+    toPlay: 2,
+    black: { outside: 0, eye: 1 },
+    white: { outside: 2, eye: 0 },
+    shared: 2,
+  },
+  {
+    concept: "bigEye",
+    toPlay: 2,
+    black: { outside: 0, eye: 4 },
+    white: { outside: 4, eye: 0 },
+    shared: 0,
+  },
+  {
+    concept: "yugamuga",
+    toPlay: 1,
+    black: { outside: 3, eye: 0 },
+    white: { outside: 1, eye: 1 },
+    shared: 2,
+  },
+  {
+    concept: "bigEye",
+    toPlay: 1,
+    black: { outside: 5, eye: 0 },
+    white: { outside: 1, eye: 4 },
+    shared: 0,
+  },
+];
+
+/** 퀴즈 판을 공배 나눔으로(자리 번호는 셈에 쓰이지 않아 차례로 붙인다) */
+export function quizLiberties(q: EyeCountQuiz): RaceLiberties {
+  let next = 0;
+  const take = (n: number) => Array.from({ length: n }, () => next++);
+  return {
+    black: {
+      outside: take(q.black.outside),
+      eye: take(q.black.eye),
+      filled: 0,
+    },
+    white: {
+      outside: take(q.white.outside),
+      eye: take(q.white.eye),
+      filled: 0,
+    },
+    shared: take(q.shared),
+  };
+}
+
+/** 퀴즈 답: `rules`로 세어 먼저 따내는 편 */
+export function quizWinner(q: EyeCountQuiz, rules: CountRules): 1 | 2 {
+  const c = raceCounts(quizLiberties(q), rules);
+  if (!c) throw new Error("셀 수 없는 퀴즈");
+  const mine = q.toPlay === 1 ? c.black : c.white;
+  const theirs = q.toPlay === 1 ? c.white : c.black;
+  return mine >= theirs ? q.toPlay : q.toPlay === 1 ? 2 : 1;
+}
+
+const QUIZ_OPTIONS = ["흑이 먼저 따낸다", "백이 먼저 따낸다"];
+
+/** 「네모 모양 네 칸 눈과 바깥 공배 한 곳」·「바깥 공배 세 곳」 */
+function sideWords(s: { outside: number; eye: number }): string {
+  const parts: string[] = [];
+  if (s.eye > 0)
+    parts.push(
+      s.eye === 4 ? "네모 모양 네 칸 눈" : `눈 ${EYE_WORDS[s.eye]} 칸`,
+    );
+  if (s.outside > 0) parts.push(`바깥 공배 ${EYE_WORDS[s.outside]} 곳`);
+  if (parts.length === 0) throw new Error("퀴즈: 공배가 없는 무리");
+  return parts.reduce((a, b) => `${wa(a)} ${b}`);
+}
+
+function eyeQuizStep(q: EyeCountQuiz): BadukLesson["steps"][number] {
+  const eyeSide = q.black.eye > 0 ? "흑" : "백";
+  const turn = q.toPlay === 1 ? "흑" : "백";
+  const shared =
+    q.shared > 0
+      ? ` 두 무리의 공동 공배는 ${EYE_WORDS[q.shared]} 곳이에요.`
+      : " 공동 공배는 없어요.";
+  const c = raceCounts(quizLiberties(q), FULL_RULES);
+  if (!c) throw new Error("셀 수 없는 퀴즈");
+  const winner = quizWinner(q, FULL_RULES);
+  const why =
+    q.concept === "yugamuga"
+      ? `공동 공배는 눈 있는 ${eyeSide} 수로만 세요.`
+      : `네모 모양 네 칸 눈은 다섯 수예요.`;
+  const lead = q.toPlay === winner ? "차례인" : `${turn} 차례여도`;
+  return {
+    kind: "quiz",
+    question: `${eyeSide}에만 눈이 있어요. 흑 무리에는 ${sideWords(q.black)}, 백 무리에는 ${subj(sideWords(q.white))} 있어요.${shared} ${turn} 차례예요. 누가 먼저 따낼까요?`,
+    options: QUIZ_OPTIONS,
+    answer: winner === 1 ? 0 : 1,
+    explain: `${why} 흑은 ${movesWord(c.black)}, 백은 ${movesWord(c.white)}라 ${lead} ${subj(winner === 1 ? "흑" : "백")} 먼저 따내요.`,
+  };
+}
 
 export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
   {
@@ -1110,4 +1271,89 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
     ],
   },
+  {
+    id: "lesson-race-eyes",
+    title: "수상전: 유가무가와 큰 눈",
+    summary:
+      "한쪽에만 눈이 있는 수상전과, 칸이 많은 눈이 있는 수상전의 수를 세요.",
+    steps: [
+      {
+        kind: "explain",
+        title: "수상전 수 세기",
+        body: [
+          "활로에 돌을 놓아 활로를 없애는 것을 메운다고 해요. 흑 무리와 백 무리가 맞붙어 서로 상대 무리의 활로를 먼저 메워 따내려는 싸움을 **수상전**이라고 해요. 수상전에서는 무리의 활로를 **공배**라고 불러요.",
+          "한 무리에만 붙은 공배 가운데 눈이 아닌 것을 **바깥 공배**라고 하고, 두 무리에 함께 붙은 공배를 **공동 공배**라고 해요.",
+          "누가 먼저 따내는지 견주려고 무리마다 세는 값을 그 무리의 수라고 하고, 「흑 세 수」처럼 말해요. 두 무리 모두 눈이 없으면 바깥 공배와 공동 공배를 더한 것이 그 무리의 수예요.",
+          "차례인 쪽의 수가 상대 수보다 적지 않으면 차례인 쪽이 먼저 따내요. 다만 두 무리 모두 눈이 없고 공동 공배가 둘 이상이면 서로 못 잡고 두 무리 모두 끝까지 따이지 않는 빅이 될 수도 있어요. 끝까지 따이지 않는 것을 산다고 해요.",
+          "규칙 배우기에서는 한 칸짜리 눈을 봤어요. 이번에는 한쪽에만 눈이 있는 수상전과, 칸이 여럿인 눈이 있는 수상전을 세어 봐요.",
+        ],
+      },
+      {
+        kind: "explain",
+        title: "유가무가",
+        body: [
+          "사방이 한 무리의 돌로만 둘러싸인 빈 자리를 눈이라고 해요. 빈 칸이 여럿 이어져 있어도 한 덩이면 눈 하나예요. 눈이 둘이면 살지만, 눈이 하나뿐이면 혼자서는 살 수 없어 눈이 있어도 수상전을 해요.",
+          `그림의 □ 흑 무리에는 ${subj(`눈 A(${names(EYES_YUGA.libs.black.eye)})`)} 있고, △ 백 무리에는 눈이 없어요. C는 백의 바깥 공배예요.`,
+          "공배가 남은 무리의 한 칸 눈에는 상대가 돌을 놓을 수 없어요. 놓은 돌의 활로가 없기 때문이에요. 그래서 한 칸 눈은 다른 공배를 다 메운 뒤 마지막에 메워요.",
+          `${topic(`B(${names(EYES_YUGA.libs.shared)})`)} 공동 공배예요. 백이 흑을 따내려면 B도 메운 뒤 마지막에 눈 A를 메워야 해요. 그런데 백이 B를 메우면 백 공배도 함께 줄어요. 흑은 B를 메워도 눈 A가 남아 있어 괜찮아요.`,
+          "이렇게 한쪽에만 눈이 있는 수상전을 **유가무가**라고 해요. 유가무가에서는 공동 공배가 눈 있는 쪽에만 도움이 되니, 공동 공배는 눈 있는 쪽 수로만 세고 눈 없는 쪽 수는 바깥 공배만 세요. 눈 있는 쪽 수에는 눈도 더하고, 한 칸 눈은 한 수예요.",
+          `흑은 ${tallyWords(EYES_YUGA, 1)}, 백은 ${copula(tallyWords(EYES_YUGA, 2))}. 흑이 먼저 두면 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요.`,
+          `유가무가를 모르고 공동 공배 B를 백 수에도 세면 백 ${ro(movesWord(EYES_YUGA_NAIVE.white))} 세게 되어, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
+        ],
+        scene: sceneOf(EYES_YUGA_PUZZLE, {
+          [EYES_YUGA_PUZZLE.target]: "△",
+          [EYES_YUGA_PUZZLE.mine]: "□",
+          ...marksOf([
+            [EYES_YUGA.libs.black.eye, "A"],
+            [EYES_YUGA.libs.shared, "B"],
+            [EYES_YUGA.libs.white.outside, "C"],
+          ]),
+        }),
+      },
+      {
+        kind: "explain",
+        title: "큰 눈",
+        body: [
+          `칸이 여럿인 눈도 있어요. 그림의 □ 흑 무리에는 네모 모양으로 이어진 빈 칸 D ${EYE_WORDS[EYES_BIG.libs.black.eye.length]} 칸이 눈 하나예요.`,
+          "네모 모양 네 칸은 흑이 안에 한 점을 두어도 빈 칸이 둘로 갈라지지 않아, 두 눈이 될 수 없는 눈 하나예요. 이 눈은 칸 수보다 많은 다섯 수로 세요. 이 단원 문제는 모두 끝까지 두어 보면 다섯 수로 센 결과와 같아요.",
+          "이 단원에서는 이 네모 모양 네 칸 눈을 **큰 눈**이라고 불러요. 한 칸 눈은 한 수예요.",
+          `흑은 ${tallyWords(EYES_BIG, 1)}, 백은 ${copula(tallyWords(EYES_BIG, 2))}. 흑이 먼저 두면 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요.`,
+          `큰 눈을 모르고 네 칸 눈을 칸 수대로 세면 흑 ${movesWord(EYES_BIG_NAIVE.black)} 대 백 ${movesWord(EYES_BIG_NAIVE.white)}라, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
+        ],
+        scene: sceneOf(EYES_BIG_PUZZLE, {
+          [EYES_BIG_PUZZLE.target]: "△",
+          [EYES_BIG_PUZZLE.mine]: "□",
+          ...marksOf([
+            [EYES_BIG.libs.black.eye, "D"],
+            [EYES_BIG.libs.white.outside, "E"],
+          ]),
+        }),
+      },
+      {
+        kind: "explain",
+        title: "세어서 판단하는 법",
+        body: [
+          "① 두 무리의 공배를 바깥 공배, 공동 공배, 눈으로 나눠요.",
+          "② 한쪽에만 눈이 있으면 공동 공배는 눈 있는 쪽 수에만 더해요. 두 무리 모두 눈이 없으면 두 무리 수에 모두 더해요. 두 무리 모두 눈이 있는 수상전은 이 단원에서 다루지 않아요.",
+          "③ 눈은 한 칸이면 한 수, 네모 모양 네 칸이면 다섯 수로 더해요.",
+          "④ 흑이 먼저 두면 흑 수가 백 수보다 적지 않을 때 흑이 먼저 따내요. 흑 수가 적으면 백이 먼저 따내요. 두 무리 모두 눈이 없고 공동 공배가 둘 이상이면 빅이 될 수도 있어요.",
+          "「유가무가·큰 눈」 문제에서 먼저 두 무리의 수와 누가 따낼지 골라요. 흑이 따내는 판이면 이어서 끝까지 두어 따내요. 흑이 제 눈을 메우면 흑 수가 줄어, 이 단원 문제에서는 모두 백이 먼저 따내요. 눈은 메우지 않아요.",
+        ],
+      },
+      {
+        kind: "quiz",
+        question: "흑에만 눈이 있어요. 공동 공배는 누구 수로 세나요?",
+        options: ["두 무리 모두", "백 수로만", "흑 수로만"],
+        answer: 2,
+        explain:
+          "공동 공배를 메우면 두 무리 공배가 함께 줄지만, 흑은 눈이 남아 있어 괜찮고 눈 없는 백만 손해예요. 그래서 공동 공배는 눈 있는 흑 수로만 세요.",
+      },
+      ...EYE_COUNT_QUIZZES.map(eyeQuizStep),
+    ],
+  },
 ];
+
+/** 「공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」(해설과 같은 꼴, study-explain.ts `raceTallyWords`) */
+function tallyWords(t: RaceTally, side: 1 | 2): string {
+  return raceTallyWords(t, side);
+}

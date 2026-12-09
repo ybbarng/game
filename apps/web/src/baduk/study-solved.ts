@@ -14,6 +14,9 @@ import { explainSolved } from "./study-explain";
 
 /** 화면에서 푼 순간과 같은 판으로 해설을 만든다: 정답 첫 수를 두고, 문제가 이어지면 백이 받은 뒤 다음 정답까지 */
 export function solvedLines(p: BadukPuzzle): string[] {
+  // 유가무가·큰 눈의 해설은 처음 판과 첫 수만으로 만든다(끝까지 두는 판은 쓰지 않는다). 끝까지 두기는 bench race-eyes.strength.ts가 본다
+  if (p.kind === "race" && p.eyes)
+    return explainSolved(p, puzzleState(p).board, solutionOf(p), 1);
   let state: BadukState = puzzleState(p);
   let move = solutionOf(p);
   for (let i = 0; i < 20; i++) {

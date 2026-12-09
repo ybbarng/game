@@ -18,6 +18,8 @@
  * - 넓혀서 살기·먹여치기·수상전·네 곳 끝내기(2026-12-08 단원 나누기), 수상전 응용(2026-12-09): 자료와 고른 조건은 puzzles-more.ts
  * 해설은 장면에서 엔진으로 만든다(study-explain.ts). 묶음 첫 문제는 개념을, 뒤 문제는 그 판의 사실을 짚는다.
  */
+
+import { RACE_EYE_WALLS, RACE_EYES } from "./puzzles-eyes";
 import {
   CONNECT_DIES,
   DOUBLE_ATARIS,
@@ -74,6 +76,9 @@ export type EndgameMode =
  * extend: 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘린다(수 늘리기)
  */
 export type RaceLead = "block" | "cut" | "extend";
+
+/** 수상전 「유가무가·큰 눈」 문제가 가르치는 개념: 유가무가(눈 있는 쪽만 공동 공배를 제 수로 센다), 큰 눈(네모 네 칸 눈은 5수) */
+export type RaceEyeConcept = "yugamuga" | "bigEye";
 
 /** 이름 있는 눈 모양: 직삼, 곡삼, T자 네 집, 오궁도화, 뭉친 다섯 집, 매화육궁 */
 export type LifeShape =
@@ -177,6 +182,11 @@ export type BadukPuzzle = {
        * 값은 첫 수의 갈래다(`RaceLead`)
        */
       playOut?: RaceLead;
+      /**
+       * 유가무가·큰 눈: 먼저 흑 수·백 수·누가 따내나를 고르는 판단 문제이고, 흑이 따내는 판이면 이어서 끝까지 두어 따낸다.
+       * `concept`는 그 문제가 가르치는 개념이다
+       */
+      eyes?: { concept: RaceEyeConcept };
     }
 );
 
@@ -2266,6 +2276,25 @@ const raceApplySet = (
   })),
 });
 
+/** 수상전 「유가무가·큰 눈」(판단 문제, 흑이 따내는 판은 이어서 끝까지 두기). 판 둘레 벽을 돌에 더한다 */
+const raceEyesSet = (
+  title: string,
+  summary: string,
+  raws: typeof RACE_EYES,
+): BadukPuzzleSet => ({
+  id: "race-eyes",
+  title,
+  summary,
+  puzzles: raws.map(({ concept, black, white, ...p }, i) => ({
+    id: `race-eyes-${i + 1}`,
+    kind: "race",
+    eyes: { concept },
+    black: [...black, ...(RACE_EYE_WALLS[i]?.black ?? [])],
+    white: [...white, ...(RACE_EYE_WALLS[i]?.white ?? [])],
+    ...p,
+  })),
+});
+
 export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   captureSet(
     "atari",
@@ -2424,6 +2453,11 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "수상전 응용",
     "맞붙은 흑 무리와 백 무리가 상대 활로에 돌을 놓아 먼저 따내려는 싸움을 수상전이라고 하고, 활로에 돌을 놓는 것을 메운다고 해요. 두 무리의 활로를 공배라고 하고, 한 무리에만 붙은 공배를 바깥 공배, 두 무리가 함께 쓰는 공배를 공동 공배라고 해요. 공동 공배를 메우면 내 공배도 함께 줄어요. 상대 돌에 둘러싸여 혼자서는 살 수 없는 돌을 약한 돌이라고 해요. 흑이 두면 백도 흑 공배를 메우며 버텨요. 첫 수는 세 갈래 가운데 하나예요. 백이 넓은 빈 곳으로 나갈 길목을 먼저 막거나, 백이 약한 백 돌과 이을 자리에 먼저 두어 끊거나, 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘려요. 공배를 늘리는 수를 수 늘리기라고 해요. 그다음에는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워 따내요. 메운 흑 돌이 스스로 단수가 되는 바깥 공배는 그 돌의 활로부터 메워요.",
     RACE_APPLIES,
+  ),
+  raceEyesSet(
+    "유가무가·큰 눈",
+    "맞붙은 두 무리가 상대 활로에 돌을 놓아(메워) 먼저 따내려는 싸움을 수상전이라고 하고, 활로를 공배라고 해요. 한 무리에만 붙은 공배 가운데 눈이 아닌 것을 바깥 공배, 두 무리에 함께 붙은 공배를 공동 공배라고 해요. 누가 먼저 따내는지 견주려고 세는 값을 수라고 하고, 차례인 쪽의 수가 상대 수보다 적지 않으면 차례인 쪽이 먼저 따내요. 한쪽 무리에만 눈이 있는 수상전을 유가무가라고 해요. 공동 공배를 메우면 두 무리 공배가 함께 줄지만 눈 있는 쪽은 눈이 남아 괜찮아, 공동 공배는 눈 있는 쪽 수로만 세요. 눈 있는 쪽 수에는 눈도 더해요. 이 단원에서는 네모 모양 네 칸 눈을 큰 눈이라고 부르고, 다섯 수로 세요. 한 칸 눈은 한 수예요. 문제마다 흑이 먼저 둘 때 두 무리의 수를 세고 누가 먼저 따내는지 골라요. 흑이 따내는 판이면 이어서 따낼 때까지 둬요.",
+    RACE_EYES,
   ),
   endgameSet(
     "four",
