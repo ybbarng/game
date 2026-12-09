@@ -14,19 +14,22 @@ import { LocalMatch } from "@/game/local-match";
 
 import { minhwatuKit } from "./kit";
 import {
-  MINHWATU_LESSONS,
+  isPicture,
+  MINHWATU_LESSON_IDS,
   MINHWATU_TUTORIAL_RULES,
+  type MinhwatuBoardScene,
   type MinhwatuLesson,
-  type MinhwatuScene,
+  minhwatuLessons,
 } from "./tutorial";
 
 type Mission = Extract<MinhwatuLesson["steps"][number], { kind: "mission" }>;
 
-const sceneState = (scene: MinhwatuScene) =>
+const sceneState = (scene: MinhwatuBoardScene) =>
   createMinhwatuScenario({ rules: MINHWATU_TUTORIAL_RULES, ...scene });
 
 function runMission(mission: Mission, actions: Action[]) {
-  if (!mission.scenario) throw new Error("장면이 없는 미션");
+  if (!mission.scenario || isPicture(mission.scenario))
+    throw new Error("판 장면이 없는 미션");
   const match = new LocalMatch({
     kit: minhwatuKit,
     rules: MINHWATU_TUTORIAL_RULES,
@@ -45,7 +48,7 @@ function runMission(mission: Mission, actions: Action[]) {
   return { before, after: mission.check({ view: match.current(), events }) };
 }
 
-const missions = MINHWATU_LESSONS.flatMap((l) =>
+const missions = minhwatuLessons().flatMap((l) =>
   l.steps
     .filter((s): s is Mission => s.kind === "mission" && s.scenario !== null)
     .map((m) => [m.title, m] as const),
@@ -54,9 +57,9 @@ const missions = MINHWATU_LESSONS.flatMap((l) =>
 describe("민화투 튜토리얼 미션", () => {
   it("장면이 있는 미션이 다섯이고, 마지막 단원은 처음부터 한 판이다", () => {
     expect(missions).toHaveLength(5);
-    const last = MINHWATU_LESSONS.at(-1)?.steps.find(
-      (s) => s.kind === "mission",
-    );
+    const last = minhwatuLessons()
+      .at(-1)
+      ?.steps.find((s) => s.kind === "mission");
     expect(last?.kind === "mission" && last.scenario).toBeNull();
   });
 
@@ -70,12 +73,12 @@ describe("민화투 튜토리얼 미션", () => {
 });
 
 describe("민화투 튜토리얼 장면", () => {
-  it("모든 장면은 카드가 겹치지 않고 내 차례다", () => {
-    for (const lesson of MINHWATU_LESSONS)
+  it("모든 판 장면은 카드가 겹치지 않고 내 차례다(카드 그림은 판 점수 단원 시험이 본다)", () => {
+    for (const lesson of minhwatuLessons())
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
-        if (!scene) continue;
+        if (!scene || isPicture(scene)) continue;
         const all = [
           ...scene.hands.flat(),
           ...scene.floor,
@@ -89,8 +92,23 @@ describe("민화투 튜토리얼 장면", () => {
       }
   });
 
+  it("첫 화면이 단원 수를 세는 id 목록은 만든 단원의 id와 같다(판 점수 세 단원은 「약」 뒤)", () => {
+    expect(MINHWATU_LESSON_IDS).toEqual(minhwatuLessons().map((l) => l.id));
+    expect(MINHWATU_LESSON_IDS).toEqual([
+      "intro",
+      "points",
+      "flip",
+      "yak",
+      "settle-base",
+      "settle-yak",
+      "settle-yaks",
+      "block",
+      "real",
+    ]);
+  });
+
   it("퀴즈 정답 번호가 보기 안에 있다", () => {
-    for (const lesson of MINHWATU_LESSONS)
+    for (const lesson of minhwatuLessons())
       for (const step of lesson.steps) {
         if (step.kind !== "quiz") continue;
         expect(step.answer).toBeGreaterThanOrEqual(0);
@@ -99,12 +117,13 @@ describe("민화투 튜토리얼 장면", () => {
   });
 
   it("첫 단원은 어떤 게임인지, 마지막은 실전이다", () => {
-    expect(MINHWATU_LESSONS[0]?.title).toBe("민화투는 어떤 게임?");
-    expect(MINHWATU_LESSONS.at(-1)?.title).toBe("실전");
+    expect(minhwatuLessons()[0]?.title).toBe("민화투는 어떤 게임?");
+    expect(minhwatuLessons().at(-1)?.title).toBe("실전");
   });
 
   it("카드 점수 단원은 쌍피·국진을 엔진(cardPoints)이 세는 대로 알린다(화투패 익히기가 「각 게임 단원에서 배워요」라고 넘긴 것)", () => {
-    const body = MINHWATU_LESSONS.find((l) => l.id === "points")
+    const body = minhwatuLessons()
+      .find((l) => l.id === "points")
       ?.steps.flatMap((s) => (s.kind === "explain" ? s.body : []))
       .join("\n");
     const ssangpi = HWATU_DECK.filter((c) => c.piValue === 2).map((c) => c.id);

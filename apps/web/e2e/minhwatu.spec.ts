@@ -170,8 +170,8 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
-    // 화투패 익히기 4단원 + 민화투 6단원
-    await expect(page.getByText("0/10")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 9단원(판 점수 셋 포함)
+    await expect(page.getByText("0/13")).toBeVisible();
     await page.getByRole("button", { name: /민화투는 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();
@@ -203,8 +203,8 @@ test(
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/minhwatu");
-    // 화투패 익히기 4단원 + 민화투 6단원
-    await expect(page.getByText("1/10 단원 마침")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 9단원(판 점수 셋 포함)
+    await expect(page.getByText("1/13 단원 마침")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /하던 게임 이어하기/ }),
     ).toHaveCount(0);

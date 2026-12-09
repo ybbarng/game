@@ -66,6 +66,10 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
     "!./nyrongppong/learn/endscore-lessons.ts",
     "!./nyrongppong/learn/endscore-quiz.ts",
+    // 민화투 판 점수 단원도 같다: 요약은 꼬리표, 근거 항목 글(「광 ○점」)은 문장 조각.
+    // 설명·질문·해설은 minhwatu/learn/settle-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/settle-lessons.ts",
+    "!./minhwatu/learn/settle-quiz.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
