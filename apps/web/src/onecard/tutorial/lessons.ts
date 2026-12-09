@@ -606,9 +606,10 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         kind: "quiz",
         question:
           "♥2(2장) 위에 ♠2로 받아쳤어요. 다음 사람이 받아치지 못하면 몇 장을 먹을까요?",
-        options: ["2장", "4장", "5장"],
+        // 오답: 평소처럼 한 장, 맨 위 카드만. 정답이 맨 끝 순위라 같은 단원의 9장 퀴즈(가운데)와 순위가 갈린다
+        options: ["1장", "2장", "4장"],
         ordered: true,
-        answer: 1,
+        answer: 2,
         explain: "2장에 2장이 쌓여 4장이에요.",
       },
       STACK_QUIZ,
