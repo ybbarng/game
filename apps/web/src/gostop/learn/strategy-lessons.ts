@@ -28,10 +28,12 @@ import {
   toldStrategy,
 } from "./strategy-facts";
 import {
+  answerAt,
   capturesOf,
   GUKJIN,
   gwangOf,
   gwangScoreAt,
+  LESSON_CONCEPTS,
   MIN_GAP,
   type Move,
   piForBak,
@@ -41,6 +43,7 @@ import {
   SETS,
   type SetName,
   type StrategyConcept,
+  screenOrder,
   setHave,
   setOf,
   setPoints,
@@ -337,7 +340,7 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
       const opp = say(quizFact.piScore(scene, 1));
       const where = piScored(scene.captured[1])
         ? `상대 피는 ${ro(opp)} 이미 피 점수가 났어요.`
-        : `상대 피는 ${ro(opp)} 피 점수까지 ${say(quizFact.piLeft(scene))} 남았어요.`;
+        : `상대 피는 ${scene.captured[1].includes(GUKJIN) ? "국진을 피로 세면 " : ""}${ro(opp)} 피 점수까지 ${say(quizFact.piLeft(scene))} 남았어요.`;
       const end = reachesPibak(scene, answer)
         ? "피박 문턱에 닿아 피박을 면해요"
         : "피박 문턱에 다가가요";
@@ -400,9 +403,8 @@ function rolloutLine(
 function strategyQuiz(index: number, at: number): Quiz {
   const p = STRATEGY_RECORD.problems[index];
   if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
-  // 화면 보기 차례: 정답을 `at` 자리에, 나머지는 기록 차례대로
-  const rest = p.options.map((_, i) => i).filter((i) => i !== 0);
-  const order = [...rest.slice(0, at), 0, ...rest.slice(at)];
+  // 화면 보기 차례: 정답을 `at` 자리에, 나머지는 기록 차례대로(장면 고르기의 지름길 셈과 같은 함수)
+  const order = screenOrder(p.options.length, at);
   const shown = order.map((i) => p.options[i] as Move);
   // 기록 보기 i번의 화면 글자
   const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
@@ -426,20 +428,15 @@ function strategyQuiz(index: number, at: number): Quiz {
 
 /* ───────────────────────── 단원 ───────────────────────── */
 
-/** 단원마다 가르치는 개념 */
-export const LESSON_CONCEPTS: Record<string, readonly StrategyConcept[]> = {
-  "strategy-eat": ["finish", "block"],
-  "strategy-floor": ["feed"],
-  "strategy-bak": ["pibak", "gwangbak"],
-};
+export { LESSON_CONCEPTS };
 
-/** 단원의 문제: 기록 차례대로, 정답 자리를 가·나·다 차례로 돌려 가며 */
+/** 단원의 문제: 기록 차례대로, 정답 자리를 가·나·다 차례로 돌려 가며(장면 고르기와 같은 `answerAt`) */
 function quizzesOf(id: string): Quiz[] {
   const concepts = LESSON_CONCEPTS[id] ?? [];
   return STRATEGY_RECORD.problems
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => concepts.includes(p.concept))
-    .map(({ p, i }, k) => strategyQuiz(i, k % p.options.length));
+    .map(({ p, i }, k) => strategyQuiz(i, answerAt(k, p.options.length)));
 }
 
 const basicsPage = () =>

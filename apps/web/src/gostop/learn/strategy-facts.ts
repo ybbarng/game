@@ -2,7 +2,7 @@
  * 고스톱 「기본 전략」 단원 글 속 숫자(근거 항목). 값은 엔진·카드 자료·장면·bench 기록에서 센다.
  * 시험(strategy-lessons.test.ts)이 근거 항목마다 따로 다시 센다.
  */
-import { PIBAK_UNDER } from "@game/gostop-engine";
+import { GUKJIN, PIBAK_UNDER } from "@game/gostop-engine";
 import { cardOf, type Month } from "@game/hwatu";
 
 import type { CountScene } from "./count-quiz";
@@ -14,6 +14,8 @@ import {
   piForBak,
   piForScore,
   piScoreAt,
+  piScored,
+  piToScore,
   SETS,
   type SetName,
   setHave,
@@ -28,7 +30,7 @@ export type Who = 0 | 1;
  * - setPoints: 약 점수 · setSize: 약을 이루는 카드 장수
  * - piScoreAt·gwangScoreAt: 피·광 점수가 생기는 장수 · pibakUnder: 피박 문턱(이보다 적으면 피박)
  * - bakDouble: 박 하나마다 곱하는 수 · piNear·gwangNear: 「가깝다」로 보는 장수 · ssangpi: 쌍피를 피 몇 장으로 세는지
- * - worlds: 굴려 본 횟수 · minGap: 차이 기준 점수 · seTimes: 흔들림 몇 배
+ * - worlds: 굴려 본 횟수 · minGap: 차이 기준 점수 · seTimes: 차이가 들쭉날쭉한 폭(표준오차)의 몇 배
  */
 export type RuleFact =
   | { kind: "setPoints" | "setSize"; set: SetName; shown: string }
@@ -139,12 +141,12 @@ export const ruleFact = {
   }),
   piNear: (): RuleFact => ({ kind: "piNear", shown: `${PI_NEAR}장` }),
   gwangNear: (): RuleFact => ({ kind: "gwangNear", shown: `${GWANG_NEAR}장` }),
-  /** 쌍피 한 장을 피 몇 장으로 세는지(카드 자료) */
   /** 진 사람이 국진을 피로 셀 때의 장수(엔진 피박 셈) */
   gukjinPi: (): RuleFact => ({
     kind: "gukjinPi",
-    shown: `${piForBak(["09a"])}장`,
+    shown: `${piForBak([GUKJIN])}장`,
   }),
+  /** 쌍피 한 장을 피 몇 장으로 세는지(카드 자료) */
   ssangpi: (): RuleFact => ({
     kind: "ssangpi",
     shown: `${cardOf("11d").piValue}장`,
@@ -168,11 +170,16 @@ export const quizFact = {
     set,
     shown: `${setHave(scene.captured[who], set)}장`,
   }),
+  /** 피 점수가 났으면 엔진이 점수로 센 피 장수, 아니면 피 점수 장수에서 더 먹어야 할 장수를 뺀 것(국진을 피로 세는 몫 포함) */
   piScore: (scene: CountScene, who: Who): QuizFact => ({
     kind: "piScore",
     scene,
     who,
-    shown: `${piForScore(scene.captured[who])}장`,
+    shown: `${
+      piScored(scene.captured[who])
+        ? piForScore(scene.captured[who])
+        : piScoreAt() - piToScore(scene.captured[who])
+    }장`,
   }),
   piBak: (scene: CountScene, who: Who): QuizFact => ({
     kind: "piBak",
@@ -189,7 +196,7 @@ export const quizFact = {
   piLeft: (scene: CountScene): QuizFact => ({
     kind: "piLeft",
     scene,
-    shown: `${piScoreAt() - piForScore(scene.captured[1])}장`,
+    shown: `${piToScore(scene.captured[1])}장`,
   }),
   gwangLeft: (scene: CountScene): QuizFact => ({
     kind: "gwangLeft",

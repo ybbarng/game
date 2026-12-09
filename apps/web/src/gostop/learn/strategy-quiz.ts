@@ -13,6 +13,7 @@
  */
 import {
   createGostopScenario,
+  GUKJIN,
   MATGO_RULES,
   PIBAK_UNDER,
   piCountOf,
@@ -142,8 +143,23 @@ export const gwangOf = (ids: readonly string[]) =>
   ids.filter((id) => cardOf(id).kind === "gwang").length;
 const kindOf = (ids: readonly string[], kind: "animal" | "ribbon") =>
   ids.filter((id) => cardOf(id).kind === kind).length;
-/** 국진(9월 열끗): 설정에 따라 피로도 센다 */
-export const GUKJIN = "09a";
+
+/** 국진(9월 열끗): 설정에 따라 피로도 센다(엔진 상수) */
+export { GUKJIN };
+
+/**
+ * 피 점수가 나려면 보통 피를 몇 장 더 먹어야 하는지(이미 났으면 0). 엔진 점수 셈에 보통 피를 한 장씩 더해 본다.
+ * 국진이 있으면 엔진이 피로 셀 때 점수가 더 나는 순간 피로 세므로, 국진 몫까지 들어간다
+ */
+export function piToScore(ids: readonly string[]): number {
+  const extra = HWATU_DECK.filter(
+    (c) => c.kind === "pi" && (c.piValue ?? 1) === 1 && !ids.includes(c.id),
+  ).map((c) => c.id);
+  for (let n = 0; n <= extra.length; n++)
+    if (scoreCaptured([...ids, ...extra.slice(0, n)], DEFAULT_GUKJIN).pi > 0)
+      return n;
+  throw new Error("피 점수를 낼 수 없다");
+}
 
 /** 그 약을 이루는 카드 가운데 그 사람이 먹은 장수 */
 export const setHave = (ids: readonly string[], set: SetName) =>
@@ -224,9 +240,7 @@ export function gwangScoreAt(): number {
 export function dangerOf(scene: CountScene) {
   const [mine, theirs] = scene.captured;
   return {
-    piThreat:
-      piForScore(theirs) >= piScoreAt() - PI_NEAR &&
-      piForBak(mine) < PIBAK_UNDER,
+    piThreat: piToScore(theirs) <= PI_NEAR && piForBak(mine) < PIBAK_UNDER,
     gwangThreat:
       gwangOf(theirs) >= gwangScoreAt() - GWANG_NEAR && gwangOf(mine) === 0,
   };
@@ -325,3 +339,115 @@ export function pickMargin(
     .sort((a, b) => b - a);
   return (values[0] ?? 0) - (values[1] ?? -Infinity);
 }
+
+/**
+ * 그 문제를 실제로 가르는 개념: 그 개념 하나만 모르면 판정이 정답(보기 0번)이 아닌 보기를 고르는 개념 모두.
+ * 문제는 이름 붙인 개념 하나로만 갈려야 한다(다른 개념만 모르는 판정은 정답을 고른다)
+ */
+export function splittingConcepts(
+  scene: CountScene,
+  options: readonly Move[],
+): StrategyConcept[] {
+  return STRATEGY_CONCEPTS.filter(
+    (c) => pickWith(scene, options, knowingWithout(c)) !== 0,
+  );
+}
+
+/* ───────────────────────── 단원과 화면 보기 차례 ───────────────────────── */
+
+/** 단원마다 가르치는 개념(단원 차례) */
+export const LESSON_CONCEPTS: Record<string, readonly StrategyConcept[]> = {
+  "strategy-eat": ["finish", "block"],
+  "strategy-floor": ["feed"],
+  "strategy-bak": ["pibak", "gwangbak"],
+};
+export const lessonOf = (c: StrategyConcept): string => {
+  const id = Object.keys(LESSON_CONCEPTS).find((l) =>
+    LESSON_CONCEPTS[l]?.includes(c),
+  );
+  if (!id) throw new Error(`단원 없는 개념: ${c}`);
+  return id;
+};
+
+/** 단원 안 k번째 문제의 정답 화면 자리(가·나·다를 차례로 돌린다) */
+export const answerAt = (k: number, count: number) => k % count;
+
+/** 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에, 나머지는 기록 차례대로 */
+export function screenOrder(count: number, at: number): number[] {
+  const rest = Array.from({ length: count }, (_, i) => i).filter(
+    (i) => i !== 0,
+  );
+  return [...rest.slice(0, at), 0, ...rest.slice(at)];
+}
+
+/* ───────────────────────── 지름길 풀이 ───────────────────────── */
+
+/** 보기 카드의 겉 종류(지름길이 보는 것): 광·열끗·띠·피·쌍피 */
+export type CardKind = "gwang" | "animal" | "ribbon" | "pi" | "ssangpi";
+export const CARD_KINDS: readonly CardKind[] = [
+  "gwang",
+  "animal",
+  "ribbon",
+  "pi",
+  "ssangpi",
+];
+export function cardKind(id: string): CardKind {
+  const c = cardOf(id);
+  if (c.kind === "pi") return (c.piValue ?? 1) === 2 ? "ssangpi" : "pi";
+  return c.kind;
+}
+
+/**
+ * 개념 없이 낼 카드의 겉모습만 보고 고르는 풀이. 화면 보기(차례대로)를 받아 고른 화면 자리를 낸다.
+ * 고를 카드가 여럿이거나 하나도 없으면 화면 차례로 맨 앞 보기를 고른다(실제로 맞히거나 틀리는 대로 센다)
+ */
+export interface Shortcut {
+  name: string;
+  pick: (shown: readonly Move[]) => number;
+}
+function firstOr(shown: readonly Move[], ok: (m: Move) => boolean): number {
+  const i = shown.findIndex(ok);
+  return i >= 0 ? i : 0;
+}
+/** 종류마다 「고른다」·「피한다」, 그리고 카드마다 「피한다」 */
+export function shortcutsFor(cards: Iterable<string>): Shortcut[] {
+  const out: Shortcut[] = [];
+  for (const k of CARD_KINDS) {
+    out.push({
+      name: `고른다 ${k}`,
+      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) === k),
+    });
+    out.push({
+      name: `피한다 ${k}`,
+      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) !== k),
+    });
+  }
+  for (const id of new Set(cards))
+    out.push({
+      name: `피한다 ${id}`,
+      pick: (shown) => firstOr(shown, (m) => m.card !== id),
+    });
+  return out;
+}
+
+/** 단원의 문제(기록 보기와 정답 자리)에서 지름길마다 맞힌 수 */
+export function shortcutHits(
+  problems: readonly { options: readonly Move[]; at: number }[],
+): Map<string, number> {
+  const cards = problems.flatMap((p) => p.options.map((o) => o.card));
+  const hits = new Map<string, number>();
+  for (const s of shortcutsFor(cards)) {
+    let n = 0;
+    for (const p of problems) {
+      const order = screenOrder(p.options.length, p.at);
+      const shown = order.map((i) => p.options[i] as Move);
+      if (s.pick(shown) === p.at) n++;
+    }
+    hits.set(s.name, n);
+  }
+  return hits;
+}
+
+/** 지름길 기준: 어느 지름길도 단원 문제의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3) */
+export const shortcutOk = (hits: number, total: number) =>
+  total - hits > total / 3;

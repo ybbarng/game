@@ -5,6 +5,8 @@
 // 2. 화투 공용 판정(`hwatu/learn/realism.ts`)과 판의 흐름 조건을 지나는 장면만 남긴다.
 // 3. 개념마다 「모든 개념을 아는 판정」과 「그 개념만 모르는 판정」이 다른 수를 고르는 장면을 찾는다(판정 가름 폭이 넉넉할 때만).
 // 4. 보기 셋(아는 판정의 수, 그 개념만 모르는 판정의 수, 아는 판정 값이 다음으로 큰 수, 손패가 둘이면 앞의 둘)을 정한다.
+//    그 개념 말고 다른 개념만 모르는 판정은 정답을 골라야 한다(문제는 이름 붙인 개념 하나로만 갈린다).
+//    단원의 지름길 풀이(카드 종류를 고른다·피한다, 같은 카드를 피한다)가 다 골랐을 때 3분의 1 넘게 틀리도록 고른다.
 // 5. 그 장면의 모든 수를 컴퓨터 비교로 굴려, 아는 판정이 고른 수가 모든 수 가운데 평균 1등이고 다른 보기보다 기준 넘게 나은
 //    장면만 남긴다. 박 개념은 그 개념만 모르는 수보다 피박·광박을 쓰는 판도 적어야 한다.
 // 6. 고수 컴퓨터가 같은 장면에서 그 수를 고르는지 본다. 고르지 않으면 버린다.
@@ -29,9 +31,12 @@ import { DEFAULT_GUKJIN } from "../settings";
 
 import { type CountScene, countDeal, ME, OPP } from "./count-quiz";
 import {
+  answerAt,
   clearGap,
   FULL,
   knowingWithout,
+  LESSON_CONCEPTS,
+  lessonOf,
   type Move,
   movesOf,
   pickMargin,
@@ -39,6 +44,9 @@ import {
   STRATEGY_CONCEPTS,
   type StrategyConcept,
   sameMove,
+  shortcutHits,
+  shortcutOk,
+  splittingConcepts,
   valueWith,
 } from "./strategy-quiz";
 import {
@@ -76,10 +84,13 @@ function plainTurn(s: GostopState): boolean {
   );
 }
 
-/** 고정 씨앗으로 중수 둘이 맞고 첫 판을 두며 내 차례 장면을 모은다 */
-export function playedScenes(games: number, seedStart: number): PlayedScene[] {
-  const out: PlayedScene[] = [];
+/** 고정 씨앗으로 중수 둘이 맞고 첫 판을 두며 내 차례 장면을 하나씩 낸다(판 하나를 다 두고 그 판의 장면을 낸다) */
+export function* playedScenes(
+  games: number,
+  seedStart: number,
+): Generator<PlayedScene> {
   for (let g = 0; g < games; g++) {
+    const out: PlayedScene[] = [];
     let s = createMatch(RULES, seedStart + g).state;
     const rng = createRng(seedStart + g + 1);
     let turn = 0;
@@ -110,8 +121,8 @@ export function playedScenes(games: number, seedStart: number): PlayedScene[] {
       if (!r.ok) throw new Error(r.error);
       s = r.state;
     }
+    yield* out;
   }
-  return out;
 }
 
 /** 장면이 실제 판에서 나올 수 있는지(맞고, 내 차례를 시작할 때). 문제가 없으면 빈 배열 */
@@ -235,9 +246,6 @@ export function lessBak(c: Comparison, answer: Move, naive: Move): boolean {
   return of(answer) < of(naive);
 }
 
-/** 정답 카드 종류를 반까지만 고르는 개념 */
-export const KIND_CAPPED: ReadonlySet<StrategyConcept> = new Set(["feed"]);
-
 export interface SelectParams {
   games: number;
   seedStart: number;
@@ -251,7 +259,7 @@ export interface SelectParams {
  * 개념 다섯 × 여섯 = 문제 서른(커리큘럼 「문제 30 안팎」). 판은 개념마다 다 고르면 멈춘다
  */
 export const STRATEGY_SELECT: SelectParams = {
-  games: 60_000,
+  games: 150_000,
   seedStart: 50_000,
   worlds: 600,
   perConcept: 6,
@@ -265,7 +273,8 @@ export function selectProblems(
   const out: Picked[] = [];
   const usedGames = new Set<number>();
   const tally = new Map<StrategyConcept, number>();
-  const kinds = new Map<string, number>();
+  /** 단원마다 지금까지 고른 문제(보기와 정답 화면 자리) */
+  const lessons = new Map<string, { options: Move[]; at: number }[]>();
   for (const played of playedScenes(p.games, p.seedStart)) {
     if (usedGames.has(played.game)) continue;
     if (sceneProblems(played.scene).length > 0) continue;
@@ -274,17 +283,20 @@ export function selectProblems(
     );
     const split = splits[0];
     if (!split) continue;
-    // 바닥에 둘 카드 문제는 정답 카드 종류가 한 종류로 쏠리지 않게 같은 종류 정답을 반까지만 고른다
-    // (「광이 있으면 광을 둔다」 같은 지름길로 풀리지 않게)
-    const answerKind = cardOf(split.answer.card).kind;
-    if (
-      KIND_CAPPED.has(split.concept) &&
-      (kinds.get(`${split.concept}:${answerKind}`) ?? 0) >= p.perConcept / 2
-    )
-      continue;
     const options = optionsOf(played.scene, split);
     // 보기는 「어느 카드를 낼까」만 묻는다: 먹을 바닥 카드까지 골라야 하는 수가 보기에 있으면 쓰지 않는다
     if (options.length < MIN_OPTIONS || options.some((o) => o.take)) continue;
+    // 문제는 이름 붙인 개념 하나로만 갈린다: 다른 개념(같은 단원이든 아니든)만 모르는 판정은 정답을 고른다
+    const splitting = splittingConcepts(played.scene, options);
+    if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
+    // 지름길로 풀리지 않게: 이 문제를 더해도 단원의 어느 지름길(종류를 고른다·피한다, 카드를 피한다)도
+    // 다 골랐을 때 3분의 1 넘게 틀릴 수 있는 만큼만 맞힌다
+    const lesson = lessonOf(split.concept);
+    const mine = lessons.get(lesson) ?? [];
+    const candidate = { options, at: answerAt(mine.length, options.length) };
+    const target = p.perConcept * (LESSON_CONCEPTS[lesson]?.length ?? 0);
+    const hits = shortcutHits([...mine, candidate]);
+    if ([...hits.values()].some((h) => !shortcutOk(h, target))) continue;
     const moves = movesOf(played.scene);
     const comparison = compareMoves(
       played.scene,
@@ -304,8 +316,7 @@ export function selectProblems(
     if (!ok || !agree) continue;
     usedGames.add(played.game);
     tally.set(split.concept, (tally.get(split.concept) ?? 0) + 1);
-    const kindKey = `${split.concept}:${answerKind}`;
-    kinds.set(kindKey, (kinds.get(kindKey) ?? 0) + 1);
+    lessons.set(lesson, [...mine, candidate]);
     out.push({
       game: played.game,
       turn: played.turn,
