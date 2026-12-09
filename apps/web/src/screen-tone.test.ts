@@ -40,6 +40,9 @@ const files: Record<string, string> = import.meta.glob(
     "!./yut/tutorial-paths.ts",
     // 윷 확률·말 재기 퀴즈: 보기가 단추 글(「줄어요」)이다. 설명·질문·해설은 tutorial-odds.test.ts가 study/tone 판정으로 본다
     "!./yut/tutorial-odds.ts",
+    // 은하 「무엇을 살까」·「언제 올릴까」: 보기가 단추 글(「늘어요」·「아무것도 하지 않는다」)이고 해설은 사실 조각을 이어 만든다.
+    // 설명·질문·해설은 tutorial-strategy.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-strategy.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts

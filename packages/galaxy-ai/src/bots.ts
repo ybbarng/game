@@ -39,6 +39,7 @@ import {
 import {
   asState,
   floor10,
+  incomeOn,
   maxOpponentRent,
   opponentTurns,
   remainingRounds,
@@ -594,10 +595,7 @@ const expertPolicy: Policy = {
       if (!group) continue;
       const b = seasonless(ctx.view);
       const income = (levels: number[]) =>
-        group.squares.reduce(
-          (t, s) => t + rentOf({ ...b, levels }, s) * (ctx.rate[s] ?? 0),
-          0,
-        ) * ctx.turns;
+        incomeOn({ ...b, levels }, group.squares, ctx.rate, ctx.turns);
       const now = income([...b.levels]);
       const raise = (by: number) => {
         const levels = [...b.levels];

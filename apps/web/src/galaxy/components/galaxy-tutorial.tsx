@@ -27,6 +27,7 @@ import {
   type GalaxyScene,
   type PairScene,
   type SkyScene,
+  sceneRules,
   sceneState,
   TUTORIAL_BOARD,
 } from "../tutorial";
@@ -45,7 +46,7 @@ function BoardSceneView({ scene }: { scene: BoardScene }) {
           timeline={EMPTY_TIMELINE}
           elapsed={0}
           selected={null}
-          name={(seat) => seatLabel(seat, 0, null, 2)}
+          name={(seat) => seatLabel(seat, 0, null, sceneRules(scene).players)}
           marked={new Set(scene.marked ?? [])}
         />
       </div>
