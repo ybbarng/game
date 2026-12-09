@@ -1,0 +1,562 @@
+// 고스톱 「기본 전략」 세 단원(strategy-lessons.ts)의 기록·정답·숫자·장면을 확인한다.
+// 정답은 컴퓨터 비교(bench 기록 strategy-bench.json)로 정했다. 무거운 굴려 보기는 bench(strategy.strength.ts)가 다시 재고,
+// 여기서는 기록이 지금 소스로 만든 것인지(지문), 기록의 굴려 보기 결과가 기준을 넘는지, 고수 컴퓨터도 같은 수를 고르는지,
+// 문제마다 가르치는 개념 하나만 모르는 판정은 다른 보기를 고르는지(고정 규칙 1절) 본다.
+
+import { createRng } from "@game/core/rng";
+import { tableOf, unseenOfMonth } from "@game/gostop-ai";
+import {
+  createGostopScenario,
+  PIBAK_UNDER as ENGINE_PIBAK,
+  MATGO_RULES,
+  scoreCaptured,
+  settlementFor,
+  viewOf,
+} from "@game/gostop-engine";
+import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
+import { describe, expect, it } from "vitest";
+
+import { TAGS } from "@/hwatu/learn/card-quiz";
+import { toneProblems } from "@/study/tone";
+
+import { DEFAULT_GUKJIN } from "../settings";
+import { GOSTOP_LESSONS } from "../tutorial";
+import { FULL as COUNT_FULL, countWith, ME, OPP } from "./count-quiz";
+import RECORD from "./strategy-bench.json";
+import {
+  gapOf,
+  type StrategyFact,
+  statOf,
+  toldStrategy,
+} from "./strategy-facts";
+import { strategySourceCount, strategySourceHash } from "./strategy-hash-suite";
+import {
+  blockedSet,
+  CAPTION,
+  finishedSet,
+  LESSON_CONCEPTS,
+  ROW_NAMES,
+  STRATEGY_RECORD,
+  STRATEGY_STEP_FACTS,
+  STRATEGY_STEP_QUIZ,
+  strategyLessons,
+} from "./strategy-lessons";
+import {
+  capturesOf,
+  dangerOf,
+  FULL,
+  knowingWithout,
+  MIN_GAP,
+  type Move,
+  movesOf,
+  pickMargin,
+  pickWith,
+  SE_TIMES,
+  SETS,
+  type StrategyConcept,
+  sameMove,
+  setHave,
+  setOf,
+} from "./strategy-quiz";
+import { unseenIds, worldOf } from "./strategy-rollout-suite";
+import {
+  BAK_CONCEPTS,
+  expertMove,
+  lessBak,
+  MIN_OPTIONS,
+  OPTION_COUNT,
+  PICK_MARGIN,
+  passes,
+  sceneProblems,
+} from "./strategy-select-suite";
+
+const LESSONS = strategyLessons();
+const QUIZZES = LESSONS.flatMap((lesson) =>
+  lesson.steps.flatMap((s, i) => {
+    if (s.kind !== "quiz") return [];
+    const data = STRATEGY_STEP_QUIZ.get(s);
+    if (!data) throw new Error(`판정 자료가 없는 퀴즈: ${lesson.id} ${i}`);
+    return [{ lesson, step: s, data, name: `${lesson.id} ${i + 1}쪽` }];
+  }),
+);
+const PROBLEMS = STRATEGY_RECORD.problems;
+/** 그 문제의 풀이 글 */
+const explainOf = (p: (typeof PROBLEMS)[number]) => {
+  const q = QUIZZES.find((x) => x.data.problem === p);
+  if (!q) throw new Error("단원에 없는 문제");
+  return q.step.explain;
+};
+const CASES = PROBLEMS.map((p, i) => [`${i}번 ${p.concept}`, p] as const);
+
+describe("bench 기록", () => {
+  it("기록은 지금 소스로 만든 것이다(다르면 strategy.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
+    expect(strategySourceCount()).toBeGreaterThanOrEqual(20);
+    expect(RECORD.source).toBe(strategySourceHash());
+  });
+
+  it("문제는 모두 단원에 쓰이고, 단원 문제는 모두 기록에서 왔다", () => {
+    expect(QUIZZES.map((q) => q.data.index).sort((a, b) => a - b)).toEqual(
+      PROBLEMS.map((_, i) => i),
+    );
+    expect(QUIZZES.length).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe("장면 고르기 기준", () => {
+  it.each(CASES)(
+    "%s: 장면은 화투 공용 판정과 판의 흐름(장수·점수·바닥 석 장 없음)을 지난다",
+    (_n, p) => {
+      expect(sceneProblems(p.scene)).toEqual([]);
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 굴린 수는 그 장면의 모든 수이고, 정답은 그 가운데 평균 1등이며 다른 보기보다 평균이 기준 넘게 높다",
+    (_n, p) => {
+      const moves = movesOf(p.scene);
+      expect(p.comparison.stats.map((s) => s.move)).toEqual(
+        JSON.parse(JSON.stringify(moves)),
+      );
+      expect(p.comparison.worlds).toBe(RECORD.worlds);
+      expect(p.comparison.seed).toBe(RECORD.seedStart + p.game);
+      expect(passes(p.comparison, p.options)).toBe(true);
+      expect(p.options.length).toBeGreaterThanOrEqual(MIN_OPTIONS);
+      expect(p.options.length).toBeLessThanOrEqual(OPTION_COUNT);
+      for (const o of p.options.slice(1)) {
+        const g = p.comparison.gaps[statOf(p, p.options.indexOf(o)).index];
+        expect(g?.diff).toBeGreaterThan(MIN_GAP);
+        expect(g?.diff).toBeGreaterThan(SE_TIMES * (g?.se ?? Infinity));
+      }
+    },
+  );
+
+  it.each(CASES.filter(([, p]) => BAK_CONCEPTS.has(p.concept)))(
+    "%s: 박 문제의 정답은 그 개념만 모르는 수보다 피박·광박을 쓰는 판이 적다",
+    (_n, p) => {
+      expect(
+        lessBak(p.comparison, p.options[0] as Move, p.options[1] as Move),
+      ).toBe(true);
+    },
+  );
+
+  it.each(CASES)("%s: 고수 컴퓨터도 그 장면에서 정답 수를 고른다", (_n, p) => {
+    // 고수는 자기 화면만 보니 못 본 카드를 어떻게 채워도 같은 수를 고른다(채움 둘로 본다)
+    for (const seed of [1, 2])
+      expect(expertMove(worldOf(p.scene, createRng(seed)))).toEqual(
+        p.options[0],
+      );
+  });
+
+  it("굴려 보기의 채움은 보이는 정보만 쓴다: 못 본 카드는 남은 패 세기·컴퓨터의 못 본 카드 셈과 같고, 채운 판에서 내 자리 화면은 장면과 같다", () => {
+    for (const p of PROBLEMS) {
+      const world = worldOf(p.scene, createRng(7));
+      const view = viewOf(world, ME);
+      const table = tableOf(view);
+      expect(new Set(unseenIds(p.scene))).toEqual(table.unseen);
+      expect(unseenIds(p.scene)).toHaveLength(
+        countWith(p.scene, COUNT_FULL).unseen,
+      );
+      for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as Month[])
+        expect(countWith(p.scene, COUNT_FULL).left(m)).toBe(
+          unseenOfMonth(m, table),
+        );
+      expect(view.hand).toEqual(p.scene.hand);
+      expect(view.floor).toEqual(p.scene.floor);
+      expect(view.captured).toEqual(p.scene.captured);
+    }
+  });
+
+  it("다른 씨앗으로 채우면 상대 손패가 달라진다(채움이 고정된 한 판이 아니다)", () => {
+    const p = PROBLEMS[0];
+    if (!p) throw new Error("문제가 없다");
+    const a = worldOf(p.scene, createRng(1)).hands[OPP];
+    const b = worldOf(p.scene, createRng(2)).hands[OPP];
+    expect(a).not.toEqual(b);
+  });
+});
+
+describe("문제는 가르치는 개념 때문에 풀린다", () => {
+  it.each(CASES)(
+    "%s: 모든 개념을 아는 판정은 정답을, 그 개념만 모르는 판정은 다른 보기 하나를 넉넉한 가름 폭으로 고른다",
+    (_n, p) => {
+      expect(pickWith(p.scene, p.options, FULL)).toBe(0);
+      expect(
+        pickMargin(p.scene, movesOf(p.scene), FULL),
+      ).toBeGreaterThanOrEqual(PICK_MARGIN);
+      const naive = knowingWithout(p.concept);
+      expect(pickWith(p.scene, p.options, naive)).toBe(1);
+      expect(sameMove(p.options[0] as Move, p.options[1] as Move)).toBe(false);
+    },
+  );
+
+  it("단원마다 가르치는 개념은 모두 문제가 있다", () => {
+    const taught = new Set(PROBLEMS.map((p) => p.concept));
+    for (const c of Object.values(LESSON_CONCEPTS).flat())
+      expect(taught.has(c), c).toBe(true);
+  });
+
+  it.each(LESSONS.map((l) => [l.id, l] as const))(
+    "%s: 단원의 개념을 모두 모르는 판정은 그 단원 문제의 반 넘게 틀린다",
+    (id, lesson) => {
+      const naive = knowingWithout(...(LESSON_CONCEPTS[id] ?? []));
+      const mine = QUIZZES.filter((q) => q.lesson === lesson);
+      const wrong = mine.filter(
+        (q) =>
+          pickWith(q.data.problem.scene, q.data.problem.options, naive) !== 0,
+      );
+      expect(wrong.length).toBeGreaterThan(mine.length / 2);
+    },
+  );
+
+  it("정답 자리가 한쪽으로 몰리지 않는다(단원마다 어느 자리도 반을 넘지 않는다)", () => {
+    for (const lesson of LESSONS) {
+      const mine = QUIZZES.filter((q) => q.lesson === lesson);
+      for (let i = 0; i < OPTION_COUNT; i++)
+        expect(
+          mine.filter((q) => q.step.answer === i).length,
+          `${lesson.id} ${i}번 자리`,
+        ).toBeLessThanOrEqual(mine.length / 2);
+    }
+  });
+});
+
+describe("풀이가 짚는 사실은 장면과 맞는다", () => {
+  it.each(CASES)("%s", (_n, p) => {
+    const [answer, naive] = p.options as [Move, Move, ...Move[]];
+    const got = capturesOf(p.scene, answer);
+    const naiveGot = capturesOf(p.scene, naive);
+    const piOf = (ids: readonly string[]) =>
+      ids.reduce(
+        (n, id) =>
+          n + (cardOf(id).kind === "pi" ? (cardOf(id).piValue ?? 1) : 0),
+        0,
+      );
+    switch (p.concept as StrategyConcept) {
+      case "finish": {
+        const set = finishedSet(p.scene, answer);
+        expect(setHave(p.scene.captured[ME], set)).toBe(SETS[set].length - 1);
+        expect(naiveGot.some((id) => SETS[set].includes(id))).toBe(false);
+        break;
+      }
+      case "block": {
+        const set = blockedSet(p.scene, answer);
+        expect(setHave(p.scene.captured[OPP], set)).toBe(SETS[set].length - 1);
+        expect(setHave(p.scene.captured[ME], set)).toBe(0);
+        break;
+      }
+      case "feed": {
+        // 내주는 카드는 바닥에 놓인다(먹는 카드가 없다)
+        expect(naiveGot).toEqual([]);
+        const set = setOf(naive.card);
+        if (set) {
+          expect(setHave(p.scene.captured[OPP], set)).toBeGreaterThan(0);
+          expect(setHave(p.scene.captured[ME], set)).toBe(0);
+        } else expect(cardOf(naive.card).kind).toBe("gwang");
+        break;
+      }
+      case "pibak":
+        expect(dangerOf(p.scene).piThreat).toBe(true);
+        expect(piOf(got)).toBeGreaterThan(piOf(naiveGot));
+        // 「이미 피 점수가 났어요」는 상대 피가 피 점수 장수 이상일 때만, 아니면 남은 장수를 말한다
+        expect(explainOf(p).includes("이미 피 점수가 났어요")).toBe(
+          piCount(p.scene.captured[OPP]) >= firstScoring(PLAIN_PI, "pi"),
+        );
+        // 「문턱을 넘겨요」는 정답 수로 내 피가 피박 문턱에 닿을 때만
+        expect(explainOf(p).includes("피박 문턱을 넘겨요")).toBe(
+          piOf(p.scene.captured[ME]) + piOf(got) >= ENGINE_PIBAK,
+        );
+        break;
+      case "gwangbak":
+        expect(dangerOf(p.scene).gwangThreat).toBe(true);
+        expect(explainOf(p).includes("이미 광 점수가 났고")).toBe(
+          gwangCount(p.scene.captured[OPP]) >=
+            firstScoring(PLAIN_GWANG, "gwang"),
+        );
+        expect(got.some((id) => cardOf(id).kind === "gwang")).toBe(true);
+        expect(naiveGot.some((id) => cardOf(id).kind === "gwang")).toBe(false);
+        break;
+      default:
+        throw new Error(`단원에 없는 개념: ${p.concept}`);
+    }
+  });
+});
+
+/* ---------- 글 속 숫자 ---------- */
+
+/** 점수가 처음 생기는 장수를 엔진 점수 셈으로 따로 찾는다 */
+function firstScoring(ids: readonly string[], part: "pi" | "gwang"): number {
+  for (let n = 1; n <= ids.length; n++)
+    if (scoreCaptured(ids.slice(0, n), DEFAULT_GUKJIN)[part] > 0) return n;
+  throw new Error("점수가 생기지 않는다");
+}
+const PLAIN_PI = HWATU_DECK.filter(
+  (c) => c.kind === "pi" && (c.piValue ?? 1) === 1,
+).map((c) => c.id);
+const PLAIN_GWANG = ["01g", "03g", "08g", "11g"];
+
+/** 박 하나의 배수: 엔진 정산에서 피박이 붙은 진 사람과 붙지 않은 진 사람의 몫 비 */
+function bakDouble(): number {
+  const winner = [...PLAIN_PI.slice(0, 10), "01g", "03g"];
+  const loserPi = (n: number) => PLAIN_PI.slice(10, 10 + n);
+  const pay = (n: number) => {
+    const s = createGostopScenario({
+      rules: { ...MATGO_RULES, gukjin: DEFAULT_GUKJIN },
+      hands: [[], []],
+      floor: [],
+      deck: [],
+      captured: [winner, [...loserPi(n), "08g"]],
+    });
+    return -(settlementFor(s, ME).deltas[OPP] ?? 0);
+  };
+  return pay(ENGINE_PIBAK - 1) / pay(ENGINE_PIBAK);
+}
+
+/** 문제 번호로 기록을 따로 읽는다(단원 코드의 기록 읽기를 거치지 않는다) */
+const rawProblem = (i: number) =>
+  (RECORD as unknown as { problems: typeof PROBLEMS }).problems[i];
+
+function computed(fact: StrategyFact): string {
+  switch (fact.kind) {
+    case "setPoints": {
+      const b = scoreCaptured([...SETS[fact.set]], DEFAULT_GUKJIN);
+      return `${b.total - b.animal - b.ribbon}점`;
+    }
+    case "setSize":
+      return `${SETS[fact.set].length}장`;
+    case "piScoreAt":
+      return `${firstScoring(PLAIN_PI, "pi")}장`;
+    case "gwangScoreAt":
+      return `${firstScoring(PLAIN_GWANG, "gwang")}장`;
+    case "pibakUnder":
+      return `${ENGINE_PIBAK}장`;
+    case "bakDouble":
+      return `${bakDouble()}배`;
+    case "ssangpi":
+      return `${piCount(["11d"]) / piCount(["11p"])}장`;
+    case "piNear":
+    case "gwangNear":
+      // 「가깝다」는 이 단원이 정한 기준이다: 판정(dangerOf)이 쓰는 값과 같은지 본다
+      return fact.shown;
+    case "worlds":
+      return `${RECORD.worlds}번`;
+    case "minGap":
+      return `${MIN_GAP}점`;
+    case "seTimes":
+      return `${SE_TIMES}배`;
+    case "card": {
+      const c = cardOf(fact.id);
+      const kind =
+        c.kind === "pi"
+          ? (c.piValue ?? 1) === 2
+            ? "쌍피"
+            : "피"
+          : { gwang: "광", animal: "열끗", ribbon: "띠" }[c.kind];
+      return `${monthOf(fact.id)}월 ${kind}`;
+    }
+    case "month":
+      return `${fact.month}월`;
+    case "have":
+      return `${SETS[fact.set].filter((id) => viewCaptured(fact.scene, fact.who).includes(id)).length}장`;
+    case "pi":
+      return `${piCount(viewCaptured(fact.scene, fact.who))}장`;
+    case "gwang":
+      return `${gwangCount(viewCaptured(fact.scene, fact.who))}장`;
+    case "piLeft":
+      return `${firstScoring(PLAIN_PI, "pi") - piCount(viewCaptured(fact.scene, OPP))}장`;
+    case "gwangLeft":
+      return `${firstScoring(PLAIN_GWANG, "gwang") - gwangCount(viewCaptured(fact.scene, OPP))}장`;
+    case "gap": {
+      const p = rawProblem(fact.problem);
+      if (!p) throw new Error("기록에 없는 문제");
+      return `${gapOf(p, fact.option).toFixed(1)}점`;
+    }
+    case "bak": {
+      const p = rawProblem(fact.problem);
+      if (!p) throw new Error("기록에 없는 문제");
+      return `${Math.round(statOf(p, fact.option).bak * 100)}%`;
+    }
+  }
+}
+
+const piCount = (ids: readonly string[]) =>
+  ids.reduce(
+    (n, id) => n + (cardOf(id).kind === "pi" ? (cardOf(id).piValue ?? 1) : 0),
+    0,
+  );
+const gwangCount = (ids: readonly string[]) =>
+  ids.filter((id) => cardOf(id).kind === "gwang").length;
+/** 엔진 화면에서 그 사람의 먹은 패 */
+const viewCaptured = (scene: (typeof PROBLEMS)[number]["scene"], who: 0 | 1) =>
+  viewOf(worldOf(scene, createRng(3)), ME).captured[who] ?? [];
+
+describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·기록으로 다시 센다", () => {
+  const facts = LESSONS.flatMap((l) =>
+    l.steps.flatMap((s) => STRATEGY_STEP_FACTS.get(s) ?? []),
+  );
+
+  it.each(
+    facts.map((f, i) => [`${i} ${f.kind} ${toldStrategy(f)}`, f] as const),
+  )("%s", (_told, fact) => {
+    expect(fact.shown).toBe(computed(fact));
+  });
+
+  it("「가깝다」로 보는 장수는 판정이 쓰는 값이다", async () => {
+    const q = await import("./strategy-quiz");
+    for (const f of facts) {
+      if (f.kind === "piNear") expect(f.shown).toBe(`${q.PI_NEAR}장`);
+      if (f.kind === "gwangNear") expect(f.shown).toBe(`${q.GWANG_NEAR}장`);
+    }
+  });
+
+  it("근거 항목이 채운 자리를 지우면 숫자도 수 낱말도 남지 않는다", () => {
+    for (const lesson of LESSONS) {
+      expect(`${lesson.title} ${lesson.summary}`).not.toMatch(/\d/);
+      for (const st of lesson.steps) {
+        let rest =
+          st.kind === "explain"
+            ? [st.title, ...st.body].join("\n")
+            : [st.question, st.explain].join("\n");
+        for (const fact of STRATEGY_STEP_FACTS.get(st) ?? [])
+          rest = rest.replace(toldStrategy(fact), "");
+        expect(rest, rest).not.toMatch(/\d/);
+        expect(rest, rest).not.toMatch(
+          /(?<![가-힣])(한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열) ?(장|점|번|배)(?![가-힣])/,
+        );
+      }
+    }
+  });
+
+  /** 풀이에 보인 숫자로 다시 셈한다 */
+  const num = (shown: string) => Number(shown.replace(/[장점%배번월]/g, ""));
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 풀이에 보인 숫자로 다시 셈해도 맞다(남은 장수 = 점수 장수 − 먹은 장수, 차이는 기준 넘게)",
+    (_name, { step: st, data }) => {
+      const fs = STRATEGY_STEP_FACTS.get(st) ?? [];
+      const of = (kind: StrategyFact["kind"]) =>
+        fs.filter((f) => f.kind === kind);
+      const left = of("piLeft")[0];
+      if (left) {
+        const oppPi = of("pi").find((f) => f.kind === "pi" && f.who === OPP);
+        const minePi = of("pi").find((f) => f.kind === "pi" && f.who === ME);
+        expect(num(left.shown)).toBe(
+          num(computed({ kind: "piScoreAt", shown: "" })) -
+            num(oppPi?.shown ?? ""),
+        );
+        expect(num(minePi?.shown ?? "")).toBeLessThan(ENGINE_PIBAK);
+      }
+      for (const g of of("gap")) expect(num(g.shown)).toBeGreaterThan(MIN_GAP);
+      expect(of("gap")).toHaveLength(data.problem.options.length - 1);
+    },
+  );
+});
+
+/* ---------- 그림과 물음 ---------- */
+
+describe("질문이 말하는 장면은 그림과 맞는다", () => {
+  it("그림: 내 손패·바닥·내 먹은 패·상대 먹은 패 네 줄, 보기 카드에만 가·나·다, 그림 위에 「맞고」", () => {
+    for (const { step: st, data } of QUIZZES) {
+      const { problem: p, order } = data;
+      const rows = st.scene?.rows ?? [];
+      expect(st.scene?.caption).toBe(CAPTION);
+      expect(rows.map((r) => r.label)).toEqual(Object.values(ROW_NAMES));
+      const view = viewOf(worldOf(p.scene, createRng(5)), ME);
+      expect(rows[0]?.cards.map((c) => c.id)).toEqual(view.hand);
+      expect(rows[1]?.cards.map((c) => c.id)).toEqual(view.floor);
+      expect(rows[2]?.cards.map((c) => c.id)).toEqual(view.captured[ME]);
+      expect(rows[3]?.cards.map((c) => c.id)).toEqual(view.captured[OPP]);
+      const tagged = (rows[0]?.cards ?? []).filter((c) => c.tag);
+      expect(tagged.map((c) => [c.tag, c.id])).toEqual(
+        expect.arrayContaining(
+          order.map((i, k) => [TAGS[k], p.options[i]?.card]),
+        ),
+      );
+      expect(tagged).toHaveLength(order.length);
+      expect(st.options).toEqual(order.map((_, k) => TAGS[k]));
+      expect(order[st.answer]).toBe(0);
+    }
+  });
+
+  it("물음은 판단거리(약·막기·박·피·광)를 먼저 말하지 않고, 판 흐름(고·흔들기·폭탄·뻑 없음)을 밝힌다", () => {
+    for (const { name, step: st } of QUIZZES) {
+      expect(st.question, name).not.toMatch(
+        /약|막|박|피|광|고도리|홍단|청단|초단|점수/,
+      );
+      expect(st.question).toContain("아무도 고를 부르지 않았고");
+      expect(st.question).toContain("흔들기·폭탄·뻑도 없었어요");
+    }
+  });
+
+  it("그림 속 글(줄 이름·인원)에 숫자·정답 보기가 없다", () => {
+    for (const { step: st } of QUIZZES) {
+      const text = [
+        st.scene?.caption ?? "",
+        ...(st.scene?.rows ?? []).map((r) => r.label ?? ""),
+      ].join(" ");
+      expect(text).not.toMatch(/\d/);
+      expect(text).not.toContain(st.options[st.answer]);
+    }
+  });
+});
+
+/**
+ * 개념마다 그 개념을 가르치는 설명 글. 단원은 아무 차례로 시작할 수 있으니(고정 규칙 1절)
+ * 문제가 기대는 개념(모르면 판정이 정답을 고르지 않는 개념 모두)은 그 단원 설명 쪽에 있어야 한다
+ */
+const TAUGHT_BY: Partial<Record<StrategyConcept, RegExp>> = {
+  finish: /남은 그 카드를 먹는 순간 약 점수가 생겨요/,
+  block: /상대가 그 약을 못 이루게 막을 수 있어요/,
+  feed: /상대가 모으는 약에 드는 카드를 두지 않아요/,
+  pibak: /피를 먼저 먹어 문턱에 다가가요/,
+  gwangbak: /광을 먼저 먹어요/,
+};
+
+describe("단원은 아무 차례로 시작할 수 있다", () => {
+  const explainText = (lesson: (typeof LESSONS)[number]) =>
+    lesson.steps
+      .flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .join("\n");
+
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 모르면 판정이 정답을 고르지 않는 개념은 모두 같은 단원 설명 쪽에 있다",
+    (_name, { lesson, data }) => {
+      const { problem: p } = data;
+      const needed = (Object.keys(TAUGHT_BY) as StrategyConcept[]).filter(
+        (c) => pickWith(p.scene, p.options, knowingWithout(c)) !== 0,
+      );
+      expect(needed).toContain(p.concept);
+      for (const c of needed)
+        expect(explainText(lesson), c).toMatch(TAUGHT_BY[c] as RegExp);
+    },
+  );
+
+  it("세 단원 모두 정답을 정한 방법(못 본 카드는 고르게 섞여 있다, 상대가 보통 실력으로 둔다)을 밝힌다", () => {
+    for (const lesson of LESSONS) {
+      const text = explainText(lesson);
+      expect(text).toMatch(/고르게 섞여 있다고 보고/);
+      expect(text).toMatch(/상대가 보통 실력으로 둔다고 볼 때의 답이에요/);
+    }
+  });
+});
+
+describe("글", () => {
+  it("설명·물음·해설 글은 해요체 마침표·물음표 문장이다", () => {
+    const texts = LESSONS.flatMap((l) =>
+      l.steps.flatMap((s) =>
+        s.kind === "explain" ? s.body : [s.question, s.explain],
+      ),
+    );
+    expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it("단원 id와 배우기 목록 자리: 실전 뒤, 남은 패 세기 앞", () => {
+    expect(LESSONS.map((l) => l.id)).toEqual([
+      "strategy-eat",
+      "strategy-floor",
+      "strategy-bak",
+    ]);
+    const ids = GOSTOP_LESSONS.map((l) => l.id);
+    expect(
+      ids.slice(ids.indexOf("real") + 1, ids.indexOf("count-left")),
+    ).toEqual(["strategy-eat", "strategy-floor", "strategy-bak"]);
+  });
+});

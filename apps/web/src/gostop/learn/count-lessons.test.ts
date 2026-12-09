@@ -743,11 +743,11 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수, 배우기 목록 자리: 실전 뒤에 차례로", () => {
+  it("단원 id와 문제 수, 배우기 목록 자리: 실전·기본 전략(초급) 뒤에 차례로", () => {
     expect(LESSONS.map((l) => l.id)).toEqual(["count-left", "count-odds"]);
     expect(QUIZZES.length).toBeGreaterThanOrEqual(20);
     const ids = GOSTOP_LESSONS.map((l) => l.id);
-    expect(ids.slice(ids.indexOf("real") + 1)).toEqual([
+    expect(ids.slice(ids.indexOf("strategy-bak") + 1)).toEqual([
       "count-left",
       "count-odds",
     ]);
