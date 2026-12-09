@@ -11,7 +11,9 @@ import { type HwatuPicture, once } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { SETTLE_LESSON_IDS, settleLessons } from "./learn/settle-lessons";
+import { TURN_LESSON_ID, turnCasesLessonOnce } from "./learn/turn-lessons";
 import { yakBlockSteps } from "./learn/yak-lessons";
+import { YAKNAME_LESSON_ID, yakNameLessonOnce } from "./learn/yakname-lessons";
 
 /** 판 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
 export type MinhwatuBoardScene = Omit<MinhwatuScenarioOptions, "rules">;
@@ -349,12 +351,24 @@ const AFTER_BLOCK: readonly MinhwatuLesson[] = [
   },
 ];
 
+/** 규칙 단원 사이에 넣는 문제 단원: 「뒤집기와 고르기」 뒤에 나누기와 뒤집기의 여러 경우, 「약」 뒤에 약 알아보기 */
+const AFTER: Readonly<
+  Record<string, { id: string; make: () => MinhwatuLesson }>
+> = {
+  flip: { id: TURN_LESSON_ID, make: turnCasesLessonOnce },
+  yak: { id: YAKNAME_LESSON_ID, make: yakNameLessonOnce },
+};
+
 /**
- * 민화투 배우기 단원: 규칙 단원 사이(「약」 뒤)에 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿)과
- * 약 막기와 죽은 약을 둔다. 처음 쓸 때 한 번 만든다: 화면을 불러오는 순간 문제 정답(엔진 셈)을 돌리지 않는다
+ * 민화투 배우기 단원: 규칙 단원 사이에 「나누기와 뒤집기의 여러 경우」(「뒤집기와 고르기」 뒤)·「약 알아보기」(「약」 뒤),
+ * 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿)과 약 막기와 죽은 약을 둔다.
+ * 처음 쓸 때 한 번 만든다: 화면을 불러오는 순간 문제 정답(엔진 셈)을 돌리지 않는다
  */
 export const minhwatuLessons = once((): readonly MinhwatuLesson[] => [
-  ...BEFORE_SETTLE,
+  ...BEFORE_SETTLE.flatMap((l) => {
+    const after = AFTER[l.id];
+    return after ? [l, after.make()] : [l];
+  }),
   ...settleLessons(),
   blockLesson(),
   ...AFTER_BLOCK,
@@ -362,7 +376,10 @@ export const minhwatuLessons = once((): readonly MinhwatuLesson[] => [
 
 /** 단원 id(단원 글을 만들지 않고 첫 화면 「배우기」 칸의 단원 수를 셀 때) */
 export const MINHWATU_LESSON_IDS: readonly string[] = [
-  ...BEFORE_SETTLE.map((l) => l.id),
+  ...BEFORE_SETTLE.flatMap((l) => {
+    const after = AFTER[l.id];
+    return after ? [l.id, after.id] : [l.id];
+  }),
   ...SETTLE_LESSON_IDS,
   "block",
   ...AFTER_BLOCK.map((l) => l.id),
