@@ -81,7 +81,9 @@ export function dealOf(players: 2 | 3) {
 }
 
 /** 이 차례를 시작할 때 사람마다 손패 장수와 더미 장수(판의 어디쯤인지로 센다) */
-export function countsOf(scene: TurnScene): { hands: number[]; deck: number } {
+export function countsOf(
+  scene: Pick<TurnScene, "players" | "left" | "before">,
+): { hands: number[]; deck: number } {
   const n = scene.players;
   const before = scene.before ?? 0;
   const deal = dealOf(n);
