@@ -74,6 +74,7 @@ import {
 import { unseenIds, worldOf } from "./strategy-rollout-suite";
 import {
   BAK_CONCEPTS,
+  countFor,
   expertMove,
   kindShared,
   lessBak,
@@ -81,6 +82,7 @@ import {
   OPTION_COUNT,
   PICK_MARGIN,
   passes,
+  STRATEGY_SELECT,
   sceneProblems,
 } from "./strategy-select-suite";
 
@@ -198,15 +200,15 @@ describe("장면 고르기 기준", () => {
 
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it.each(CASES)(
-    "%s: 피박·광박·내 약 끝내기 문제는 오답 하나 이상이 정답 카드와 같은 종류다(「그 종류를 고른다」가 1/2 이하)",
+    "%s: 피박·내 약 끝내기 문제는 오답 하나 이상이 정답 카드와 같은 종류다(「그 종류를 고른다」가 1/2 이하)",
     (_n, p) => {
       expect(kindShared(p.options, p.concept)).toBe(true);
     },
   );
 
-  it("종류를 나누지 않은 광박 보기(광 하나에 피 둘)는 조건을 넘지 못한다", () => {
-    const only = [{ card: "03g" }, { card: "05p" }, { card: "07p" }] as Move[];
-    expect(kindShared(only, "gwangbak")).toBe(false);
+  it("종류를 나누지 않은 피박 보기(피 하나에 띠 둘)는 조건을 넘지 못한다", () => {
+    const only = [{ card: "05p" }, { card: "01r" }, { card: "02r" }] as Move[];
+    expect(kindShared(only, "pibak")).toBe(false);
     expect(kindShared(only, "block")).toBe(true);
   });
 
@@ -251,10 +253,12 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("단원마다 가르치는 개념은 모두 문제가 있다", () => {
-    const taught = new Set(PROBLEMS.map((p) => p.concept));
+  it("단원마다 가르치는 개념은 정한 수만큼 문제가 있다(광박은 설명에만, 문제 0)", () => {
     for (const c of Object.values(LESSON_CONCEPTS).flat())
-      expect(taught.has(c), c).toBe(true);
+      expect(PROBLEMS.filter((p) => p.concept === c).length, c).toBe(
+        countFor(STRATEGY_SELECT, c as StrategyConcept),
+      );
+    expect(countFor(STRATEGY_SELECT, "gwangbak")).toBe(0);
   });
 
   it.each(LESSONS.map((l) => [l.id, l] as const))(

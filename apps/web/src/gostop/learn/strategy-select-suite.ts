@@ -201,13 +201,15 @@ export const OPTION_COUNT = 3;
 export const MIN_OPTIONS = 2;
 
 /**
- * 정답 카드 종류가 개념의 겉 신호가 되는 개념(피박은 피, 광박은 광, 내 약 끝내기는 약 카드인 열끗이 정답이기 쉽다).
+ * 정답 카드 종류가 개념의 겉 신호가 되는 개념(피박은 피, 내 약 끝내기는 약 카드인 열끗이 정답이기 쉽다).
  * 이 개념의 문제는 오답 하나 이상이 정답과 같은 종류여야 한다. 그러면 「그 종류를 고른다」 지름길이 문제마다 많아야 1/2이라
- * 개념 묶음(여섯)에서 3 넘게 맞히지 못한다(기대값 셈, 고정 규칙 1절)
+ * 개념 묶음(여섯)에서 3 넘게 맞히지 못한다(기대값 셈, 고정 규칙 1절).
+ * 광박은 넣지 않는다: 광박을 피하는 수는 바닥의 광을 가져오는 수와 손의 광을 내서 함께 가져오는 수 둘이고, 오답도 광을
+ * 먹거나 내면 그 오답도 광박을 피해 문제가 광박 하나로 갈리지 않는다. 대신 개념 묶음 지름길 「고른다 gwang」(낼 카드)과
+ * 「먹는 카드 고른다 gwang」이 함께 3분의 2 미만이어야 해서, 두 꼴의 정답이 섞인 묶음만 남는다
  */
 export const SAME_KIND_CONCEPTS: ReadonlySet<StrategyConcept> = new Set([
   "pibak",
-  "gwangbak",
   "finish",
 ]);
 
@@ -251,13 +253,22 @@ export function lessBak(c: Comparison, answer: Move, naive: Move): boolean {
 }
 
 export interface SelectParams extends SharedSelectParams {
-  /** 개념마다 고를 장면 수 */
+  /** 개념마다 고를 장면 수(`conceptCounts`에 없는 개념) */
   perConcept: number;
+  /** 개념마다 따로 정한 장면 수 */
+  conceptCounts?: Partial<Record<StrategyConcept, number>>;
 }
+
+/** 그 개념에서 고를 장면 수 */
+export const countFor = (p: SelectParams, c: StrategyConcept) =>
+  p.conceptCounts?.[c] ?? p.perConcept;
 
 /**
  * 기록(strategy-bench.json)을 만든 값: 판 수 상한·첫 시드·굴릴 세계 수·개념마다 장면 수.
- * 개념 다섯 × 여섯 = 문제 서른(커리큘럼 「문제 30 안팎」). 판은 개념마다 다 고르면 멈춘다
+ * 개념 넷은 여섯씩(문제 스물넷), 광박 문제는 두지 않는다(박 단원은 피박 문제만, 광박은 설명 글에만). 판은 개념마다 다 고르면 멈춘다.
+ * 광박을 피하는 수는 바닥의 광을 가져오거나 손의 광을 내서 함께 가져오는 수라, 개념 묶음 지름길(「고른다 gwang」·「먹는
+ * 카드 고른다 gwang」) 기준을 지키려면 두 꼴이 섞여야 한다. 80만 판에서 여섯·넷을 목표로 해도 기준을 지키는 묶음이 셋을
+ * 채우지 못해 두지 않기로 했다(HQ 결정 2026-12-10, 남은 일은 docs/map.json)
  */
 export const STRATEGY_SELECT: SelectParams = {
   // 광박·피박·내 약 끝내기에 같은 종류 오답 조건(`kindShared`)을 넣으며 40만에서 올렸다
@@ -265,6 +276,7 @@ export const STRATEGY_SELECT: SelectParams = {
   seedStart: 50_000,
   worlds: 600,
   perConcept: 6,
+  conceptCounts: { gwangbak: 0 },
 };
 
 /** 장면 고르기: 개념마다 기준을 넘는 장면을 앞에서부터 `perConcept`개(한 판에서 하나만, 화투 공용 `selectWith`) */
@@ -275,10 +287,13 @@ export function selectProblems(
   return selectWith<CountScene, Move, StrategyConcept>(
     {
       concepts: STRATEGY_CONCEPTS,
-      perConcept: () => p.perConcept,
+      perConcept: (c) => countFor(p, c),
       lessonOf,
       lessonTarget: (lesson) =>
-        p.perConcept * (LESSON_CONCEPTS[lesson]?.length ?? 0),
+        (LESSON_CONCEPTS[lesson] ?? []).reduce(
+          (s, c) => s + countFor(p, c as StrategyConcept),
+          0,
+        ),
       sceneProblems,
       splits: splitsOf,
       options: optionsOf,
