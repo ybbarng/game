@@ -586,6 +586,8 @@ function sumsProblem(spec: SumsSpec): SumsProblem {
       question,
       ...(scene ? { scene } : {}),
       options: sumsOptions(spec.ask, values),
+      // 가짓수·확률 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: spec.ask.kind !== "compare",
       answer,
       explain,
     },

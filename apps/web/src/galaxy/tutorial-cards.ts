@@ -345,7 +345,16 @@ export const CONCEPT_VARIANT: Readonly<Record<Concept, Variant>> = {
 
 export type Ask =
   /** 공문 칸에서 이 공문을 펴면 내가 받는 별빛 */
-  | { kind: "card"; card: number; wrong: Variant[] }
+  | {
+      kind: "card";
+      card: number;
+      wrong: Variant[];
+      /**
+       * 개념 짝이 아닌 덧붙일 보기 값. 같은 단원의 차례 있는 보기들이 모두 가운데 순위라 정답 자리를 고르게 나눌 수 없을 때
+       * 보기를 하나 더한다(공용 `tutorial/answer-slots.ts`)
+       */
+      more?: number[];
+    }
   /** 공문 칸에서 이 공문을 펴면 내 별빛이 컴퓨터보다 얼마나 더 느나 */
   | { kind: "gap"; card: number; wrong: Variant[] }
   /** 이대로 판이 끝나면 의뢰를 이뤄 덤을 받나(보기: 못 받아요, 받아요) */
@@ -404,6 +413,8 @@ export function judge(
     ...new Set([
       amountOf(scene, ask),
       ...ask.wrong.map((w) => amountOf(scene, ask, w)),
+      // 개념 짝이 아닌 덧붙인 보기 값(정답 순위를 고르게 하려고, `more`)
+      ...("more" in ask ? (ask.more ?? []) : []),
     ]),
   ].sort((a, b) => a - b);
   return { answer: values.indexOf(amountOf(scene, ask, variant)), values };
@@ -494,7 +505,13 @@ const SPECS: Spec[] = [
   {
     id: "line",
     concept: "lineComplete",
-    ask: { kind: "card", card: 16, wrong: ["completeAsPair", "countAll"] },
+    // 보기 ✦120을 더해 넷으로(이 단원 셋짜리 금액 보기가 모두 가운데 순위라 정답 자리를 고르게 나누려고)
+    ask: {
+      kind: "card",
+      card: 16,
+      wrong: ["completeAsPair", "countAll"],
+      more: [120],
+    },
     round: 12,
     stars: mine("Markab", "Scheat", "Algenib", "Algieba", "Denebola", "Izar"),
     question: () =>
@@ -664,7 +681,16 @@ function problem(spec: Spec): CardProblem {
     ask,
     scene,
     facts: f.list,
-    quiz: { kind: "quiz", question, scene, options, answer, explain },
+    quiz: {
+      kind: "quiz",
+      question,
+      scene,
+      options,
+      answer,
+      // 금액·차이·자산 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: ask.kind !== "request",
+      explain,
+    },
   };
 }
 

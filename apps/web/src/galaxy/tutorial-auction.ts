@@ -592,7 +592,16 @@ export const CONCEPT_VARIANT: Readonly<Record<Concept, Variant>> = {
 
 export type Ask =
   /** 내 본전 값(틀린 보기는 갈래로) */
-  | { kind: "breakEven"; star: string; wrong: BidVariant[] }
+  | {
+      kind: "breakEven";
+      star: string;
+      wrong: BidVariant[];
+      /**
+       * 개념 짝이 아닌 덧붙일 보기 값. 같은 단원의 차례 있는 보기들이 모두 가운데 순위라 정답 자리를 고르게 나눌 수 없을 때
+       * 보기를 하나 더한다(공용 `tutorial/answer-slots.ts`)
+       */
+      more?: number[];
+    }
   /** 남이 사면 그 사람의 기대 자산이 느는 값(틀린 보기는 갈래로) */
   | { kind: "rivalGain"; star: string; seat: number; wrong: Variant[] }
   /** 내 별을 맡기면 줄어드는 기대 자산(틀린 보기는 갈래로) */
@@ -655,6 +664,7 @@ export function judge(
       const values = [
         right,
         ...ask.wrong.map((w) => Math.round(amountOf(scene, ask, w))),
+        ...("more" in ask ? (ask.more ?? []) : []),
       ].sort((a, b) => a - b);
       return { answer: values.indexOf(right), values };
     }
@@ -955,7 +965,16 @@ function problem(spec: Spec): AuctionProblem {
     scene,
     ask: spec.ask,
     facts: f.list,
-    quiz: { kind: "quiz", question, scene, options, answer, explain },
+    quiz: {
+      kind: "quiz",
+      question,
+      scene,
+      options,
+      answer,
+      // 금액 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: ["breakEven", "rivalGain", "shieldCost"].includes(spec.ask.kind),
+      explain,
+    },
   };
 }
 
@@ -1010,7 +1029,13 @@ const SPECS: Spec[] = [
     round: 10,
     at: [0, "Regulus"],
     stars: own(0, "Algieba"),
-    ask: { kind: "breakEven", star: "Regulus", wrong: ["noLink", "fullGame"] },
+    // 보기 ✦300을 더해 넷으로(이 단원 셋짜리 금액 보기가 모두 가운데 순위라 정답 자리를 고르게 나누려고)
+    ask: {
+      kind: "breakEven",
+      star: "Regulus",
+      wrong: ["noLink", "fullGame"],
+      more: [300],
+    },
     question: (f) =>
       `${roundLead(f, 10)} 내가 ${groupKo("Leo")}의 ${obj(ko("Algieba"))} 가졌고, 같은 별자리의 ${price(f, "Regulus")}에 멈췄어요. ${askBreakEven("Regulus")}`,
   },
@@ -1021,7 +1046,13 @@ const SPECS: Spec[] = [
     round: 18,
     at: [0, "Regulus"],
     stars: own(0, "Algieba", "Denebola"),
-    ask: { kind: "breakEven", star: "Regulus", wrong: ["noBonus", "fullGame"] },
+    // 보기 ✦450을 더해 넷으로(위와 같은 까닭)
+    ask: {
+      kind: "breakEven",
+      star: "Regulus",
+      wrong: ["noBonus", "fullGame"],
+      more: [450],
+    },
     question: (f) =>
       `${roundLead(f, 18)} 내가 ${groupKo("Leo")}의 ${wa(ko("Algieba"))} ${obj(ko("Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${askBreakEven("Regulus")}`,
   },

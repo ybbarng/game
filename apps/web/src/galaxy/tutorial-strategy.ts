@@ -699,7 +699,16 @@ function problem(spec: Spec): StrategyProblem {
     ask: spec.ask,
     facts: f.list,
     ...(at ? { at } : {}),
-    quiz: { kind: "quiz", question, scene, options, answer, explain },
+    quiz: {
+      kind: "quiz",
+      question,
+      scene,
+      options,
+      answer,
+      // 금액·횟수 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: spec.ask.kind === "income" || spec.ask.kind === "breakEven",
+      explain,
+    },
   };
 }
 

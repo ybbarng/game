@@ -239,13 +239,15 @@ function amountOptions(
   answer: number,
   each: number,
   at: number,
-): { options: string[]; answer: number } {
+): { options: string[]; answer: number; ordered: boolean } {
   const values = [0, 1, 2, 3].map((i) => answer + (i - at) * each);
   const shift = Math.max(0, -Math.min(...values) / each);
   const shown = values.map((v) => v + shift * each);
   return {
     options: shown.map((v) => money(v)),
     answer: shown.indexOf(answer),
+    // 금액 보기는 작은 것부터라 화면에서 차례를 깨지 않는다(원래 차례나 거꾸로)
+    ordered: true,
   };
 }
 
@@ -681,7 +683,8 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         kind: "quiz",
         question: `${ko("Sirius")}(${money(boardStar("Sirius").value)}) 1단 정거장에 멈췄어요. 이용료는?`,
         scene: { ...SIRIUS_ALONE, marked: [squareOfStar("Sirius")] },
-        ...amountOptions(SIRIUS_RENT, 20, 1),
+        // 정답 순위는 맨 앞: 이 단원의 다른 금액 보기가 가운데 순위에 몰려 있어 고르게 나누려면 끝이어야 한다
+        ...amountOptions(SIRIUS_RENT, 20, 0),
         explain: `별 값의 ${obj(pct(NUMBERS.rent.single))} 10 단위로 반올림해 ${copula(`**${money(SIRIUS_RENT)}**`)}.`,
       },
       ...BUY_RENT_QUIZZES,
@@ -718,7 +721,8 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         kind: "quiz",
         question: `${obj(groupKo("Ori"))} 완성하고 ${ko("Rigel")}(${money(boardStar("Rigel").value)})에 **2단**을 올렸어요. ${ko("Rigel")} 이용료는?`,
         scene: { ...ORION_DONE, marked: [squareOfStar("Rigel")] },
-        ...amountOptions(RIGEL_LEVEL2_RENT, 40, 2),
+        // 정답 순위는 맨 끝: 이 단원의 다른 금액 보기가 가운데 순위에 몰려 있어 고르게 나누려면 끝이어야 한다
+        ...amountOptions(RIGEL_LEVEL2_RENT, 40, 3),
         explain: `2단은 별 값의 ${pct(NUMBERS.rent.level2)}라 ${copula(`**${money(RIGEL_LEVEL2_RENT)}**`)}.`,
       },
       ...LINK_RENT_QUIZZES,

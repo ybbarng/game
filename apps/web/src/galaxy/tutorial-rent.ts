@@ -25,6 +25,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, subj, topic, wa } from "@/lib/josa";
+import { groupSlots, slotsFeasible } from "@/tutorial/answer-slots";
 
 import { money, SEASON_NAMES } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -255,23 +256,248 @@ export function rentExplain(
   return `${text.slice(0, last)}**${money(w.total)}**${text.slice(end)}`;
 }
 
-/** 금액 보기 넷: 정답과 흔히 틀리는 값(작은 차례로). 모자라면 정답 둘레 10 단위로 채운다 */
+/** 금액 보기 수 */
+const MONEY_CHOICES = 4;
+
+/** 흔히 틀리는 값 가운데 보기에 넣는 것(0 이상, 정답과 다른 것, 앞에서 셋까지) */
+function pickedWrong(answer: number, wrong: readonly number[]): number[] {
+  const picked: number[] = [];
+  for (const x of wrong)
+    if (
+      x >= 0 &&
+      x !== answer &&
+      !picked.includes(x) &&
+      picked.length < MONEY_CHOICES - 1
+    )
+      picked.push(x);
+  return picked;
+}
+
+/**
+ * 작은 것부터 놓았을 때 정답이 올 수 있는 순위들(보기 `choices`개, 채울 값은 정답 둘레 10 단위, 0 이상).
+ * 흔히 틀리는 값은 앞에서 셋까지 넣는다
+ */
+export function moneyRanks(
+  answer: number,
+  wrong: readonly number[],
+  choices = MONEY_CHOICES,
+): number[] {
+  const picked = pickedWrong(answer, wrong);
+  const below = picked.filter((v) => v < answer).length;
+  const above = picked.length - below;
+  // 정답 아래에 둘 수 있는 0 이상의 10 단위 값(이미 든 값 빼고)
+  let room = below;
+  for (let v = answer - 10; v >= 0; v -= 10) if (!picked.includes(v)) room++;
+  return Array.from({ length: choices }, (_, r) => r).filter(
+    (r) => below <= r && above <= choices - 1 - r && r <= room,
+  );
+}
+
+/**
+ * 금액 보기(기본 넷): 정답과 흔히 틀리는 값(작은 차례로, 차례 있는 보기). 모자라면 정답 둘레 10 단위로 채우는데, `rank`를
+ * 주면 정답이 그 순위(0부터)에 오도록 아래·위를 골라 채운다(공용 셈이 정한 자리, `moneyRanks` 가운데 하나).
+ * 주지 않으면 위·아래를 번갈아 채운다
+ */
 export function moneyOptions(
   answer: number,
   wrong: readonly number[],
-): { options: string[]; answer: number } {
-  const picked: number[] = [];
+  rank?: number,
+  choices = MONEY_CHOICES,
+): { options: string[]; answer: number; ordered: boolean } {
+  const picked = pickedWrong(answer, wrong);
   const add = (x: number) => {
-    if (x >= 0 && x !== answer && !picked.includes(x) && picked.length < 3)
-      picked.push(x);
+    if (x >= 0 && x !== answer && !picked.includes(x)) picked.push(x);
   };
-  for (const x of wrong) add(x);
-  for (let k = 1; picked.length < 3; k++) {
-    add(answer + 10 * k);
-    add(answer - 10 * k);
+  if (rank === undefined) {
+    for (let k = 1; picked.length < choices - 1; k++) {
+      if (picked.length < choices - 1) add(answer + 10 * k);
+      if (picked.length < choices - 1) add(answer - 10 * k);
+    }
+  } else {
+    if (!moneyRanks(answer, wrong, choices).includes(rank))
+      throw new Error(`${money(answer)}을 ${rank}번째에 둘 수 없다`);
+    const below = () => picked.filter((v) => v < answer).length;
+    for (let k = 1; below() < rank; k++) add(answer - 10 * k);
+    for (let k = 1; picked.length < choices - 1; k++) add(answer + 10 * k);
   }
   const values = [...picked, answer].sort((a, b) => a - b);
-  return { options: values.map(money), answer: values.indexOf(answer) };
+  // 금액 보기는 작은 것부터라 화면에서 차례를 깨지 않는다
+  return {
+    options: values.map(money),
+    answer: values.indexOf(answer),
+    ordered: true,
+  };
+}
+
+/** 단원마다 견줘 볼 더할 값 차례 수(고르게 나눌 수 있는 것을 값을 적게 더하는 차례로) */
+const PLAN_CANDIDATES = 64;
+
+/** 금액 보기를 만든 값(단원마다 순위를 다시 정할 때 쓴다) */
+const MONEY_INPUT = new WeakMap<Quiz, MoneyInput>();
+
+/** 금액 보기 퀴즈 하나(만든 값을 적어 둔다). `choices`를 주면 그 보기 수로 고정한다 */
+function moneyQuiz(
+  quiz: Omit<Quiz, "options" | "answer" | "ordered">,
+  answer: number,
+  wrong: readonly number[],
+  choices?: number,
+): Quiz {
+  const made: Quiz = {
+    ...quiz,
+    ...moneyOptions(answer, wrong, undefined, choices),
+  };
+  MONEY_INPUT.set(made, {
+    answer,
+    wrong,
+    ...(choices === undefined ? {} : { choices }),
+  });
+  return made;
+}
+
+/**
+ * 단원마다 금액 보기의 정답 순위를 공용 셈(`tutorial/answer-slots.ts`, 씨앗 `galaxy/money/<단원>`)으로 고르게, 차례 규칙
+ * 없이 정해 다시 만든다(예전에는 위·아래를 번갈아 채워 정답이 가운데로 몰렸다). 흔히 틀리는 값 셋이 이미 차 순위가 하나로
+ * 묶인 퀴즈 때문에 고르게 못 나누면, 그런 퀴즈에 정답 둘레 값을 하나 더해 보기 다섯으로 만든다. 바꾼 퀴즈만 새 것으로 돌려준다
+ */
+function rankMoney(
+  problems: readonly { lesson: string; quiz: Quiz }[],
+): Map<Quiz, Quiz> {
+  const out = new Map<Quiz, Quiz>();
+  const lessons = [...new Set(problems.map((p) => p.lesson))].map((lesson) => {
+    const mine = problems.filter(
+      (p) => p.lesson === lesson && MONEY_INPUT.has(p.quiz),
+    );
+    const inputs: MoneyInput[] = mine.map(
+      (p) => MONEY_INPUT.get(p.quiz) as MoneyInput,
+    );
+    // 순위가 하나로 묶인 퀴즈마다 더할 값 수(0·1·2)를 적게 더하는 차례로, 화면 자리를 고르게 나눌 수 있는지 바로 셈해(`slotsFeasible`) 찾는다
+    const stuck = inputs.flatMap(({ answer, wrong, choices }, i) =>
+      choices === undefined && moneyRanks(answer, wrong).length === 1
+        ? [i]
+        : [],
+    );
+    const plans: number[][] = [[]];
+    for (const _ of stuck)
+      plans.splice(
+        0,
+        plans.length,
+        ...plans.flatMap((p) => [0, 1, 2].map((x) => [...p, x])),
+      );
+    plans.sort(
+      (a, b) => a.reduce((s, x) => s + x, 0) - b.reduce((s, x) => s + x, 0),
+    );
+    const choicesOf = (plan: number[]) =>
+      inputs.map((x, i) => {
+        const k = stuck.indexOf(i);
+        return (x.choices ?? MONEY_CHOICES) + (k < 0 ? 0 : (plan[k] as number));
+      });
+    const options: number[][] = [];
+    for (const plan of plans) {
+      const c = choicesOf(plan);
+      if (
+        slotsFeasible(c, (i, s) =>
+          screenOk(inputs[i] as MoneyInput, c[i] as number, s),
+        )
+      )
+        options.push(c);
+      if (options.length >= PLAN_CANDIDATES) break;
+    }
+    if (options.length === 0)
+      throw new Error(`${lesson}: 금액 보기 순위를 고르게 못 나눈다`);
+    return { lesson, mine, inputs, options, choices: options[0] as number[] };
+  });
+  // 단원마다 더할 값 차례를 바꿔 가며 ①값을 더해 보기가 넷보다 많아진 문제(금액 보기에만 있다)끼리 모든 단원을 이은 화면
+  // 자리(순위 r이나 거꾸로 n−1−r)로 고르게 나눌 수 있고 ②보기 넷이면서 가운데 자리에만 오는 금액 보기가 적고 ③더한 값이
+  // 적은 쪽을 고른다. ②는 은하 배우기 전체의 보기 넷 문제(금액 보기 밖에도 많다)가 끝 자리에 올 문제가 모자라지 않게 한다
+  const middleFour = () =>
+    lessons.reduce(
+      (s, l) =>
+        s +
+        l.inputs.filter(
+          (x, i) =>
+            l.choices[i] === MONEY_CHOICES && !screenOk(x, MONEY_CHOICES, 0),
+        ).length,
+      0,
+    );
+  const wideBad = () => {
+    const all = lessons.flatMap(({ inputs, choices }) =>
+      inputs.flatMap((x, i) =>
+        (choices[i] as number) > MONEY_CHOICES
+          ? [{ ...x, n: choices[i] as number }]
+          : [],
+      ),
+    );
+    return slotsFeasible(
+      all.map((x) => x.n),
+      (i, s) => screenOk(all[i] as MoneyInput, all[i]?.n ?? 0, s),
+    )
+      ? 0
+      : 1;
+  };
+  const extras = () =>
+    lessons.reduce(
+      (s, l) => s + l.choices.reduce((a, c) => a + c - MONEY_CHOICES, 0),
+      0,
+    );
+  const score = () => [wideBad(), middleFour(), extras()];
+  const better = (a: number[], b: number[]) => {
+    for (let k = 0; k < a.length; k++)
+      if (a[k] !== b[k]) return (a[k] as number) < (b[k] as number);
+    return false;
+  };
+  let best = score();
+  for (let pass = 0, moved = true; moved && pass < 8; pass++) {
+    moved = false;
+    for (const l of lessons)
+      for (const c of l.options) {
+        const keep = l.choices;
+        l.choices = c;
+        const s = score();
+        if (better(s, best)) {
+          best = s;
+          moved = true;
+        } else l.choices = keep;
+      }
+  }
+  if ((best[0] as number) > 0)
+    throw new Error("금액 보기를 모든 단원에서 고르게 나눌 수 없다");
+  // 단원 안과 모든 단원을 이은 전체에서 화면 자리를 고르게 정하고(공용 `groupSlots`), 그 자리에 올 수 있는 순위로 보기를
+  // 만든다. 실제 화면 자리는 배우기 화면이 다시 정한다(`lessonQuizOrders`, 같은 조건이라 고르게 나눌 수 있다)
+  const slots = groupSlots(
+    lessons.map(({ lesson, inputs, choices }) => ({
+      seed: `galaxy/money/${lesson}`,
+      counts: choices,
+      allowed: (i: number, s: number) =>
+        screenOk(inputs[i] as MoneyInput, choices[i] as number, s),
+    })),
+  );
+  lessons.forEach(({ mine, inputs, choices }, li) => {
+    mine.forEach((p, i) => {
+      const x = inputs[i] as MoneyInput;
+      const n = choices[i] as number;
+      const s = slots[li]?.[i] as number;
+      const rank = moneyRanks(x.answer, x.wrong, n).includes(s) ? s : n - 1 - s;
+      out.set(p.quiz, {
+        ...p.quiz,
+        ...moneyOptions(x.answer, x.wrong, rank, n),
+      });
+    });
+  });
+  return out;
+}
+
+type MoneyInput = {
+  answer: number;
+  wrong: readonly number[];
+  /** 자료가 정한 보기 수(없으면 넷, 순위를 고르게 못 나누면 `rankMoney`가 늘린다) */
+  choices?: number;
+};
+
+/** 금액 보기 `n`개에서 정답이 화면 자리 `s`에 올 수 있는가(작은 것부터 놓아 순위 r이거나, 거꾸로 놓아 n−1−r) */
+function screenOk(x: MoneyInput, n: number, s: number): boolean {
+  return moneyRanks(x.answer, x.wrong, n).some(
+    (r) => r === s || n - 1 - r === s,
+  );
 }
 
 /** 이용료 문제: 내가(0번) 컴퓨터의 별 `square`에 멈춘다 */
@@ -297,6 +523,11 @@ interface RentSpec {
   question: string;
   /** 흔히 틀리는 값(장면의 셈 걸음에서) */
   wrong: (w: RentWork) => number[];
+  /**
+   * 보기 수(기본 넷). 틀리는 값이 정답 양쪽에 있어 가운데 순위에만 오는 문제가 많으면, 은하 배우기 전체의 보기 넷 문제를
+   * 자리마다 고르게 나눌 수 없다(끝 자리에 갈 문제가 모자람). 그런 문제 몇을 보기 여섯으로 늘려 보기 넷 묶음에서 뺀다
+   */
+  choices?: number;
 }
 
 function rentProblem(spec: RentSpec): RentProblem {
@@ -319,18 +550,22 @@ function rentProblem(spec: RentSpec): RentProblem {
     scene,
     square,
     card: spec.card ?? false,
-    quiz: {
-      kind: "quiz",
-      question: spec.question,
-      scene,
-      ...moneyOptions(engine, spec.wrong(work)),
-      explain: rentExplain(
-        state,
-        square,
-        spec.card ?? false,
-        spec.plainSingle ?? false,
-      ),
-    },
+    quiz: moneyQuiz(
+      {
+        kind: "quiz",
+        question: spec.question,
+        scene,
+        explain: rentExplain(
+          state,
+          square,
+          spec.card ?? false,
+          spec.plainSingle ?? false,
+        ),
+      },
+      engine,
+      spec.wrong(work),
+      spec.choices,
+    ),
   };
 }
 
@@ -452,6 +687,8 @@ const RENT_SPECS: RentSpec[] = [
       round10(w.plain, NUMBERS.seasonal),
       Math.round(w.season?.exact ?? 0),
     ],
+    // 틀리는 값이 정답 양쪽이라 가운데에만 온다: 보기 여섯으로(`RentSpec.choices`)
+    choices: 6,
   },
   {
     id: "season-min",
@@ -464,6 +701,8 @@ const RENT_SPECS: RentSpec[] = [
       Math.round(w.season?.exact ?? 0),
       w.afterSeason + 10,
     ],
+    // 위와 같은 까닭으로 보기 여섯
+    choices: 6,
   },
   {
     id: "moon",
@@ -539,8 +778,8 @@ const RENT_SPECS: RentSpec[] = [
   },
 ];
 
-export const RENT_PROBLEMS: readonly RentProblem[] =
-  RENT_SPECS.map(rentProblem);
+/** 금액 보기 순위를 정하기 전 이용료 문제(`RENT_PROBLEMS`가 단원마다 순위를 정한 것) */
+const RAW_RENT_PROBLEMS: readonly RentProblem[] = RENT_SPECS.map(rentProblem);
 
 /* ───────────── 자산 ───────────── */
 
@@ -673,13 +912,16 @@ function plainAssetQuiz(
     id,
     lesson,
     scene: s,
-    quiz: {
-      kind: "quiz",
-      question,
-      scene: s,
-      ...moneyOptions(assetsOf(state, 0), wrong(state)),
-      explain: `${assetSum(state, 0)}.${tail ? ` ${tail}` : ""}`,
-    },
+    quiz: moneyQuiz(
+      {
+        kind: "quiz",
+        question,
+        scene: s,
+        explain: `${assetSum(state, 0)}.${tail ? ` ${tail}` : ""}`,
+      },
+      assetsOf(state, 0),
+      wrong(state),
+    ),
   };
 }
 
@@ -723,17 +965,20 @@ function buyAssetQuiz(): AssetProblem {
     lesson: "buy",
     scene: BUY_SCENE,
     action,
-    quiz: {
-      kind: "quiz",
-      question: `별빛 ${money(before.cash[0] ?? 0)}만 가졌어요. ${obj(label("Regulus"))} 사면 자산은?`,
-      scene: BUY_SCENE,
-      ...moneyOptions(total, [
+    quiz: moneyQuiz(
+      {
+        kind: "quiz",
+        question: `별빛 ${money(before.cash[0] ?? 0)}만 가졌어요. ${obj(label("Regulus"))} 사면 자산은?`,
+        scene: BUY_SCENE,
+        explain: `별빛은 ${obj(money(value))} 내 ${money(after.cash[0] ?? 0)}만 남고, ${topic(ko("Regulus"))} 자산에 값의 ${pct(NUMBERS.starAsset)}만 잡혀요. ${assetSum(after, 0)}. 사는 순간 자산이 ${money(drop)} 줄어요.`,
+      },
+      total,
+      [
         assetsOf(before, 0),
         after.cash[0] ?? 0,
         (before.cash[0] ?? 0) - starAssetOf(after.board, action.square),
-      ]),
-      explain: `별빛은 ${obj(money(value))} 내 ${money(after.cash[0] ?? 0)}만 남고, ${topic(ko("Regulus"))} 자산에 값의 ${pct(NUMBERS.starAsset)}만 잡혀요. ${assetSum(after, 0)}. 사는 순간 자산이 ${money(drop)} 줄어요.`,
-    },
+      ],
+    ),
   };
 }
 
@@ -755,19 +1000,22 @@ function buildAssetQuiz(): AssetProblem {
     lesson: "link",
     scene: BUILD_SCENE,
     action,
-    quiz: {
-      kind: "quiz",
-      question: `${obj(groupKo("Ori"))} 완성했어요. 한 단 값 ${obj(money(cost))} 내고 ${obj(ko("Rigel"))} 2단으로 올리면 자산은 얼마나 줄까요?`,
-      scene: BUILD_SCENE,
-      ...moneyOptions(drop, [0, cost, cost + kept]),
-      explain: `별빛이 ${money(cost)} 줄고, 올린 한 단은 자산에 한 단 값의 절반인 ${money(kept)}만 잡혀요. ${money(cost)} − ${money(kept)} = **${money(drop)}**만큼 자산이 줄어요.`,
-    },
+    quiz: moneyQuiz(
+      {
+        kind: "quiz",
+        question: `${obj(groupKo("Ori"))} 완성했어요. 한 단 값 ${obj(money(cost))} 내고 ${obj(ko("Rigel"))} 2단으로 올리면 자산은 얼마나 줄까요?`,
+        scene: BUILD_SCENE,
+        explain: `별빛이 ${money(cost)} 줄고, 올린 한 단은 자산에 한 단 값의 절반인 ${money(kept)}만 잡혀요. ${money(cost)} − ${money(kept)} = **${money(drop)}**만큼 자산이 줄어요.`,
+      },
+      drop,
+      [0, cost, cost + kept],
+    ),
   };
 }
 
 export const ASSET_TIE_PROBLEM = tieQuiz();
 
-export const ASSET_PROBLEMS: readonly AssetProblem[] = [
+const RAW_ASSET_PROBLEMS: readonly AssetProblem[] = [
   ASSET_TIE_PROBLEM,
   plainAssetQuiz(
     "stars",
@@ -838,6 +1086,20 @@ export const ASSET_PROBLEMS: readonly AssetProblem[] = [
     `맡긴 ${topic(ko("Wezen"))} ${money(boardStar("Wezen").value)}의 ${pct(NUMBERS.starAsset)}인 ${money(starAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}에서 되찾을 때 낼 값, 곧 별 값의 ${pct(NUMBERS.unmortgage)}인 ${obj(money(unmortgageCost(TUTORIAL_BOARD, squareOfStar("Wezen"))))} 뺀 ${money(mortgagedAssetOf(TUTORIAL_BOARD, squareOfStar("Wezen")))}만 잡혀요.`,
   ),
 ];
+
+/* ───────────── 금액 보기 순위 ───────────── */
+
+/** 단원마다 이용료·자산 금액 보기의 정답 순위를 함께 정한다(같은 단원에 든 두 문제 묶음을 한 묶음으로) */
+const RANKED = rankMoney([...RAW_RENT_PROBLEMS, ...RAW_ASSET_PROBLEMS]);
+const ranked = <P extends { quiz: Quiz }>(p: P): P => {
+  const quiz = RANKED.get(p.quiz);
+  return quiz ? { ...p, quiz } : p;
+};
+
+export const RENT_PROBLEMS: readonly RentProblem[] =
+  RAW_RENT_PROBLEMS.map(ranked);
+export const ASSET_PROBLEMS: readonly AssetProblem[] =
+  RAW_ASSET_PROBLEMS.map(ranked);
 
 /* ───────────── 단원에 넣을 단계 ───────────── */
 

@@ -652,7 +652,16 @@ function problem(spec: Spec): SkyProblem {
     ask,
     scene,
     facts: f.list,
-    quiz: { kind: "quiz", question, scene, options, answer, explain },
+    quiz: {
+      kind: "quiz",
+      question,
+      scene,
+      options,
+      answer,
+      // 이용료 보기는 판정 값을 작은 것부터 둔 것이라 화면에서 차례를 깨지 않는다
+      ordered: ask.kind === "rent",
+      explain,
+    },
   };
 }
 
