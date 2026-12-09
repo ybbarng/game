@@ -9,10 +9,13 @@ import {
 } from "@game/baduk-engine";
 
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "../src/baduk/puzzles";
+import { lessonMove } from "../src/baduk/race-eyes";
 import {
   defenseFor,
   endgameArea,
+  judgeRaceApply,
   puzzleState,
+  raceProblem,
   spotMoveOf,
   spotsOf,
   targetOf,
@@ -658,6 +661,67 @@ test("바둑 수 배우기 수상전 응용 8번: 메운 돌이 스스로 단수
   );
   await page.screenshot({
     path: info.outputPath("baduk-race-apply-self-atari.png"),
+  });
+});
+
+/** 유가무가·큰 눈 문제를 단원의 고르는 법(둘 때마다 세어 고른 첫 수)으로 끝까지 둔 흑 수 */
+function raceEyesLine(id: string): string[] {
+  const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (q) => q.id === id,
+  );
+  if (p?.kind !== "race") throw new Error(`${id}: 수상전이 아니다`);
+  const prob = raceProblem(p);
+  let state = puzzleState(p);
+  const line: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    const move = lessonMove(state.board, prob);
+    if (move === null) throw new Error(`${id}: ${i + 1}수째 고를 수가 없다`);
+    line.push(pointName(move, SIZE));
+    const judged = judgeRaceApply(p, state, move, i);
+    if (judged.verdict === "solved") return line;
+    if (judged.verdict === "wrong") throw new Error(`${id}: ${i + 1}수째 틀림`);
+    const mine = playStep(state, 0, { type: "place", at: move });
+    if (!mine.ok) throw new Error(mine.error);
+    const theirs = playStep(mine.state, 1, defenseFor(p, mine.state, i));
+    if (!theirs.ok) throw new Error(theirs.error);
+    state = theirs.state;
+  }
+  throw new Error(`${id}: 30수 안에 따내지 못했다`);
+}
+
+test("바둑 수 배우기 유가무가·큰 눈(중반): 앞쪽 공동 공배 A9를 먼저 메우면 틀리고, 눈 다툼 자리 C7부터 끝까지 두어 따낸다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "middle");
+  const set = page.getByRole("region", { name: "유가무가·큰 눈" });
+  await expect(set.getByText(/유가무가라고 해요/)).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("수상전을 끝까지 두어 △ 백 무리를 따내세요.");
+  await page.screenshot({ path: info.outputPath("baduk-race-eyes.png") });
+  await placeAt(page, "A9", touch);
+  await expect(status).toHaveText("그 수로는 백이 먼저 흑 무리를 따내요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  const line = raceEyesLine("race-eyes-1");
+  expect(line[0]).toBe("C7");
+  for (const [i, move] of line.entries()) {
+    await placeAt(page, move, touch);
+    await expect(status).toHaveText(
+      i === line.length - 1
+        ? "수상전을 끝까지 두어 이겼어요!"
+        : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+    );
+  }
+  await expect(
+    page.getByText(/C7에 흑이 두면 B7이 흑 눈이 되고/),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-race-eyes-solved.png"),
+    fullPage: true,
   });
 });
 
