@@ -6,7 +6,8 @@
 // 3. 개념마다 「모든 개념을 아는 판정」과 「그 개념만 모르는 판정」이 다른 수를 고르는 장면을 찾는다(판정 가름 폭이 넉넉할 때만).
 // 4. 보기 셋(아는 판정의 수, 그 개념만 모르는 판정의 수, 아는 판정 값이 다음으로 큰 수, 손패가 둘이면 앞의 둘)을 정한다.
 //    그 개념 말고 다른 개념만 모르는 판정은 정답을 골라야 한다(문제는 이름 붙인 개념 하나로만 갈린다).
-//    단원의 지름길 풀이(카드 종류를 고른다·피한다, 같은 카드를 피한다)가 다 골랐을 때 3분의 1 넘게 틀리도록 고른다.
+//    단원과 개념마다의 문제 묶음 모두에서, 지름길 풀이(카드 종류를 고른다·피한다, 같은 카드를 피한다)가 다 골랐을 때
+//    3분의 1 넘게, 단원 개념을 모두 모르는 판정이 반 넘게 틀리도록 고른다(화투 공용 `groupFaults`).
 // 5. 그 장면의 모든 수를 컴퓨터 비교로 굴려, 아는 판정이 고른 수가 모든 수 가운데 평균 1등이고 다른 보기보다 기준 넘게 나은
 //    장면만 남긴다. 박 개념은 그 개념만 모르는 수보다 피박·광박을 쓰는 판도 적어야 한다.
 // 6. 고수 컴퓨터가 같은 장면에서 그 수를 고르는지 본다. 고르지 않으면 버린다.
@@ -46,6 +47,7 @@ import {
   lessonOf,
   type Move,
   movesOf,
+  naiveAllRight,
   pickMargin,
   pickWith,
   STRATEGY_CONCEPTS,
@@ -235,7 +237,7 @@ export interface SelectParams extends SharedSelectParams {
  * 개념 다섯 × 여섯 = 문제 서른(커리큘럼 「문제 30 안팎」). 판은 개념마다 다 고르면 멈춘다
  */
 export const STRATEGY_SELECT: SelectParams = {
-  games: 150_000,
+  games: 400_000,
   seedStart: 50_000,
   worlds: 600,
   perConcept: 6,
@@ -272,6 +274,9 @@ export function selectProblems(
           lessBak(comparison, options[0] as Move, options[1] as Move)),
       expertAgrees: (scene, answer) =>
         sameMove(expertMove(worldOf(scene, createRng(1))), answer),
+      // 단원과 개념마다의 묶음 모두: 단원 개념을 다 모르는 판정은 반 넘게, 어느 지름길도 3분의 1 넘게 틀린다
+      naiveAllRight,
+      conceptGroups: true,
     },
     playedScenes(p.games, p.seedStart),
     log,

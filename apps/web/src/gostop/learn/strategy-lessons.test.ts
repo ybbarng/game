@@ -18,6 +18,7 @@ import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
 import { TAGS } from "@/hwatu/learn/card-quiz";
+import { groupFaults } from "@/hwatu/learn/strategy-select-suite";
 import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
@@ -48,9 +49,11 @@ import {
   dangerOf,
   FULL,
   knowingWithout,
+  lessonOf,
   MIN_GAP,
   type Move,
   movesOf,
+  naiveAllRight,
   pickMargin,
   pickWith,
   piToScore,
@@ -275,6 +278,28 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       expect(tooEasy).toEqual([]);
     },
   );
+
+  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(지름길은 3분의 1 넘게, 단원 개념을 모두 모르는 판정은 반 넘게 틀린다)", () => {
+    const problems = QUIZZES.map((q) => ({
+      options: q.data.problem.options,
+      at: q.step.answer,
+      scene: q.data.problem.scene,
+      concept: q.data.problem.concept as StrategyConcept,
+    }));
+    const count = (pick: (c: StrategyConcept) => boolean) =>
+      problems.filter((p) => pick(p.concept)).length;
+    expect(
+      groupFaults(problems, {
+        lessonOf,
+        lessonTarget: (lesson) =>
+          count((c) => (LESSON_CONCEPTS[lesson] ?? []).includes(c)),
+        perConcept: (c) => count((x) => x === c),
+        shortcutHits,
+        naiveAllRight,
+        conceptGroups: true,
+      }),
+    ).toEqual([]);
+  });
 
   it("지름길 풀이는 화면 차례로 고른다: 「광을 고른다」는 광 보기의 화면 자리를, 고를 것이 없으면 맨 앞을 낸다", () => {
     const gwangFirst = shortcutsFor([]).find((s) => s.name === "고른다 gwang");
