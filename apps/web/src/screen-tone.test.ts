@@ -83,6 +83,13 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·물음·해설 글은 gostop/learn/count-lessons.test.ts가 study/tone 판정으로 본다
     "!./gostop/learn/count-lessons.ts",
     "!./gostop/learn/count-quiz.ts",
+    // 고스톱 기본 전략 단원도 같다: 요약은 꼬리표, 보기는 가·나·다, 근거 항목 글은 값만, 그림 줄 이름은 이름표.
+    // 설명·물음·해설 글은 gostop/learn/strategy-lessons.test.ts가 study/tone 판정으로 본다. 장면 고르기 도구·굴려 보기(-suite)는
+    // 시험·bench만 쓰는 시험 도우미이고, 글은 시험 실패 때만 보이는 진단이다
+    "!./gostop/learn/strategy-lessons.ts",
+    "!./gostop/learn/strategy-quiz.ts",
+    "!./gostop/learn/strategy-facts.ts",
+    "!./gostop/learn/strategy-*-suite.ts",
     // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
     // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
     "!./nyrongppong/learn/endscore-lessons.ts",
