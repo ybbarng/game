@@ -119,7 +119,7 @@ test("고스톱 무엇을 먹을까: 설명 셋, 그림 네 줄과 가·나·다
   const solved = await solveAll(page, "strategy-eat", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(10);
+  expect(solved).toBe(answersOf("strategy-eat").length);
 });
 
 test("고스톱 바닥에 둘 때: 설명 셋, 문제를 끝까지 푼다", async ({
@@ -130,7 +130,7 @@ test("고스톱 바닥에 둘 때: 설명 셋, 문제를 끝까지 푼다", asyn
   const solved = await solveAll(page, "strategy-floor", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(5);
+  expect(solved).toBe(answersOf("strategy-floor").length);
 });
 
 test("고스톱 박 피하기: 설명 셋, 박 비율까지 적은 풀이도 넘치지 않고 문제를 끝까지 푼다", async ({
@@ -141,5 +141,7 @@ test("고스톱 박 피하기: 설명 셋, 박 비율까지 적은 풀이도 넘
   const solved = await solveAll(page, "strategy-bak", (n) =>
     info.outputPath(n),
   );
-  expect(solved).toBeGreaterThanOrEqual(10);
+  // 박 단원은 피박 문제만(광박은 설명 글에만, 2026-12-10)
+  expect(solved).toBe(answersOf("strategy-bak").length);
+  expect(solved).toBe(6);
 });
