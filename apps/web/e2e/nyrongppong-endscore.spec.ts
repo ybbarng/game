@@ -74,9 +74,9 @@ test("나이롱뽕 판 끝 점수: 자리마다 손패·뽕 묶음 줄을 나눠
   await expect(page.getByText("0/8")).toBeVisible();
   await page.getByRole("button", { name: /판 끝 점수/ }).click();
 
-  // 설명 셋: 손패 합(그림: 내 손패와 뽕 묶음) · 스톱 · 박·약·더미
+  // 설명 셋: 손패 합(그림: 자연뽕이 든 내 손패, 뽕을 한 번 한 민수) · 스톱 · 박·약·더미
   await expect(page.getByRole("heading", { name: "손패 합" })).toBeVisible();
-  expect(await rowLabels(page)).toEqual(["나", "나 뽕"]);
+  expect(await rowLabels(page)).toEqual(["나", "민수", "민수 뽕"]);
   for (const title of ["손패 합", "스톱으로 끝날 때", "박·약·더미로 끝날 때"]) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await paragraphsBreakAtSpaces(page, title);

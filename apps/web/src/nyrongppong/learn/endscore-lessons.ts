@@ -169,7 +169,7 @@ function explainOf(q: EndQuiz, say: Say): string {
         const told = copula(say(endFact.yak(yak.kind, hand)));
         lines.push(
           yak.kind === "straight"
-            ? `줄은 그 카드의 달 숫자 합만큼 빼요. ${told}.`
+            ? `줄은 손패 카드의 달 숫자를 모두 더한 값을 빼기 점수로 받아요. ${told}.`
             : `약 점수는 ${told}.`,
         );
         lines.push(score());
@@ -215,12 +215,27 @@ const OUT = (seat: number, from: number) =>
 const YAK = (seat: number) => ({ kind: "yak", seat }) as const;
 const DECK_OUT = { kind: "deckOut" } as const;
 
-/** 설명 그림: 자연뽕이 든 손패와 뽕 묶음 */
+/** 설명 그림: 자연뽕이 든 내 손패(뽕 안 함, 다섯 장)와 뽕을 한 번 해 두 장 남은 민수 */
 const SUM_PICTURE = sceneOf({
-  hands: [[4, 4, 4, 2, 9], [], [], []],
-  melds: [[[6, 6, 6]]],
+  hands: [[4, 4, 4, 2, 9], [3, 5], [], []],
+  melds: [[], [[6, 6, 6]]],
   ending: DECK_OUT,
 });
+/** 설명 쪽 그림의 장면(시험이 판에서 나올 수 있는 꼴인지 본다) */
+export const EXPLAIN_SCENES = new Map<Explain, EndScene>();
+
+/** 판 끝 장면 그림을 단 설명 쪽: 그림은 그 장면으로 그리고, 장면을 시험이 보게 남긴다 */
+function explainWith(
+  scene: EndScene,
+  make: (say: Say) => Omit<Explain, "scene">,
+): Explain {
+  const step = collect<Explain>((say) => ({
+    ...make(say),
+    scene: endPicture(scene),
+  }));
+  EXPLAIN_SCENES.set(step, scene);
+  return step;
+}
 
 function buildLesson(): EndscoreLesson {
   return {
@@ -228,7 +243,7 @@ function buildLesson(): EndscoreLesson {
     title: "판 끝 점수",
     summary: "스톱·박·약·더미로 판이 끝날 때 사람마다 받는 점수를 센다",
     steps: [
-      collect<Explain>((say) => ({
+      explainWith(SUM_PICTURE, (say) => ({
         kind: "explain",
         title: "손패 합",
         body: [
@@ -236,16 +251,15 @@ function buildLesson(): EndscoreLesson {
           "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요. 카드에 그려진 다른 글자나 무늬는 점수와 상관없어요.",
           `손패 카드의 달 숫자를 더한 값이 **손패 합**이에요. 다만 손패에 ${say(endFact.bundle())} 모인 달은 **자연뽕**이라고 하고, 자연뽕인 달 카드는 손패 합에 세지 않아요. ${topic(say(endFact.pair()))} 자연뽕이 아니라 그대로 더해요.`,
           "남이 버린 카드와 같은 달 짝을 들고 있으면 **뽕**을 불러 그 카드와 짝을 함께 내려놓아요. 내려놓은 뽕 카드는 손패가 아니라서 손패 합에 세지 않아요.",
-          `그림에서 ${copula(say(endFact.sum(SUM_PICTURE, 0)))}.`,
+          `그림에서 ${say(endFact.sum(SUM_PICTURE, 0))}, ${copula(say(endFact.sum(SUM_PICTURE, 1)))}. 민수가 내려놓은 뽕 카드는 세지 않았어요.`,
         ],
-        scene: endPicture(SUM_PICTURE),
       })),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "스톱으로 끝날 때",
         body: [
           "가운데 엎어 쌓아 둔 카드 묶음을 **더미**라고 해요. 차례가 오면 더미에서 카드를 가져오고 손패에서 카드를 버려요.",
-          `뽕을 한 번 이상 했고 ${say(endFact.stopLimit())}면, 내 차례에 더미에서 카드를 가져오는 대신 **스톱**을 부를 수 있어요. 자연뽕은 뽕을 한 것으로 치지 않아요. 스톱하면 판이 끝나요.`,
+          `뽕을 한 번 이상 했고 손패 합이 스톱 한도 이하면, 내 차례에 더미에서 카드를 가져오는 대신 **스톱**을 부를 수 있어요. ${copula(say(endFact.stopLimit()))}. 자연뽕은 뽕을 한 것으로 치지 않아요. 스톱하면 판이 끝나요.`,
           `스톱한 사람의 손패 합이 혼자 가장 낮으면 스톱 성공이에요. ${copula(say(endFact.win("stop")))}.`,
           "스톱한 사람보다 손패 합이 낮거나 같은 사람이 한 명이라도 있으면 스톱 실패예요. 누가 더 낮은지 볼 때도 자연뽕을 뺀 손패 합으로 봐요.",
           `실패하면 손패 합에 **바가지**라는 벌점을 더 받아요. ${copula(say(endFact.stopBagaji()))}.`,

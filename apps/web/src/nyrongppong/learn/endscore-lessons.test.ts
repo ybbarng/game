@@ -18,6 +18,8 @@ import { NYRONGPPONG_TUTORIAL_RULES } from "../tutorial";
 import {
   END_STEP_FACTS,
   END_STEP_QUIZ,
+  EXPLAIN_SCENES,
+  endPicture,
   endscoreLesson,
 } from "./endscore-lessons";
 import {
@@ -432,21 +434,52 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
-  it("손패 장수는 판에서 나올 수 있는 꼴이다: 뽕을 안 했으면 다섯 장, 한 번 했으면 두 장, 박한 사람은 두 번 해 없음, 약을 낸 사람은 여섯 장", () => {
-    for (const { data } of QUIZZES) {
-      const e = data.scene.ending;
-      data.scene.hands.forEach((h, s) => {
-        const shape = [h.length, data.scene.melds[s]?.length ?? 0];
-        if (e.kind === "yak" && e.seat === s) expect(shape).toEqual([6, 0]);
-        else if (e.kind === "out" && e.seat === s)
-          expect(shape).toEqual([0, 2]);
-        else
-          expect([
-            [5, 0],
-            [2, 1],
-          ]).toContainEqual(shape);
-      });
+  /**
+   * 엔진 장면 함수는 손패·뽕 묶음 장수를 보지 않는다(엔진이 받지 않는 것은 스톱 조건·뽕 짝·약 모양·끝난 길뿐).
+   * 그래서 장수는 이 시험이 본다: 문제 장면과 설명 쪽 그림 장면 모두
+   */
+  function handShapeProblems(scene: EndScene, all: boolean): string[] {
+    const e = scene.ending;
+    return scene.hands.flatMap((h, s) => {
+      const shape = [h.length, scene.melds[s]?.length ?? 0];
+      // 설명 그림은 그리지 않은 자리(손패·뽕 묶음이 모두 없는 자리)를 건너뛴다
+      if (!all && shape[0] === 0 && shape[1] === 0) return [];
+      const ok =
+        e.kind === "yak" && e.seat === s
+          ? shape.join() === "6,0"
+          : e.kind === "out" && e.seat === s
+            ? shape.join() === "0,2"
+            : shape.join() === "5,0" || shape.join() === "2,1";
+      return ok ? [] : [`${s}번 자리 손패 ${shape[0]}장·뽕 ${shape[1]}번`];
+    });
+  }
+
+  it("손패 장수는 판에서 나올 수 있는 꼴이다(문제와 설명 그림 모두): 뽕을 안 했으면 다섯 장, 한 번 했으면 두 장, 박한 사람은 두 번 해 없음, 약을 낸 사람은 여섯 장", () => {
+    for (const { name, data } of QUIZZES)
+      expect(handShapeProblems(data.scene, true), name).toEqual([]);
+    const pictured = LESSON.steps.filter(
+      (s) => s.kind === "explain" && s.scene,
+    );
+    expect(pictured.length).toBeGreaterThan(0);
+    for (const step of pictured) {
+      if (step.kind !== "explain") continue;
+      const scene = EXPLAIN_SCENES.get(step);
+      if (!scene)
+        throw new Error(`장면을 남기지 않은 설명 그림: ${step.title}`);
+      expect(handShapeProblems(scene, false), step.title).toEqual([]);
+      expect(step.scene?.rows.flatMap((r) => r.cards.map((c) => c.id))).toEqual(
+        endPicture(scene).rows.flatMap((r) => r.cards.map((c) => c.id)),
+      );
     }
+  });
+
+  it("장수 판정은 판에서 나올 수 없는 꼴을 잡는다: 다섯 장인데 뽕을 한 번 한 그림", () => {
+    const bad = sceneOf({
+      hands: [[4, 4, 4, 2, 9], [], [], []],
+      melds: [[[6, 6, 6]]],
+      ending: { kind: "deckOut" },
+    });
+    expect(handShapeProblems(bad, false)).toEqual(["0번 자리 손패 5장·뽕 1번"]);
   });
 
   it("물음은 끝난 길과 그 자리 이름을 밝힌다", () => {

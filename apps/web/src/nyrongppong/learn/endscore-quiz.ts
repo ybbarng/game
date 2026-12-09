@@ -3,7 +3,8 @@
  *
  * - 문제 장면은 판이 끝난 순간의 손패·뽕 묶음과 끝난 길(스톱·박·약·더미 끝)이다. 엔진 점수(`engineScores`)는
  *   장면 바로 앞 상태를 엔진 장면 함수로 만들고 끝내는 행동(스톱·뽕·약 내기·마지막 버리기)을 엔진 `step`에 넣어
- *   판 결과(`result.scores`)를 받는다. 장면이 실제 판에서 나올 수 없으면 엔진이 받지 않아 멈춘다.
+ *   판 결과(`result.scores`)를 받는다. 엔진이 받지 않는 장면(스톱 조건이 안 맞음, 뽕 짝 없음, 약이 아님, 다른 길로 끝남)은
+ *   멈춘다. 손패·뽕 묶음 장수는 엔진이 보지 않아 시험(endscore-lessons.test.ts)이 본다.
  * - 문제마다 가르치는 개념(`EndConcept`)을 적는다. 판정 `scoresWith`는 「아는 개념 묶음」으로 자리마다 점수를 센다.
  *   모든 개념을 알면 엔진과 같은 값을 내고(시험이 본다), 개념 하나를 모르면 그 개념 대신 흔히 하는 셈으로 센다.
  * - 정답은 모든 개념을 아는 셈과 같은 보기 하나다(`endAnswer`). 시험은 같은 판정으로 개념 하나만 모르는 셈이
@@ -402,12 +403,13 @@ export function toldEnd(fact: EndFact): string {
       return `같은 달 **${fact.shown}** 이상`;
     case "pair":
       return `같은 달 **${fact.shown}**(짝)`;
+    // 스톱 한도와 박 바가지는 옵션에서 바꿀 수 있어 기본 규칙 값이라고 밝힌다(스톱 바가지는 고정 값)
     case "stopLimit":
-      return `손패 합이 **${fact.shown}** 이하`;
+      return `기본 규칙에서 스톱 한도는 **${fact.shown}**`;
     case "stopBagaji":
       return `스톱 바가지는 **${fact.shown}**`;
     case "outBagaji":
-      return `박 바가지는 **${fact.shown}**`;
+      return `기본 규칙에서 박 바가지는 **${fact.shown}**`;
     case "win":
       return fact.ending === "stop"
         ? `스톱 성공은 **${fact.shown}**`
