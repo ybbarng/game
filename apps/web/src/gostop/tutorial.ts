@@ -332,10 +332,10 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         kind: "quiz",
         question:
           "고를 두 번 불러 2고가 된 뒤 9점에서 스톱했어요. 몇 점일까요?",
-        // 오답: 고 덤을 빼먹음, 고 두 번을 +1로 셈. 정답이 맨 끝 순위라 같은 단원 피 점수 퀴즈(가운데)와 순위가 갈린다
-        options: ["9점", "10점", "11점"],
+        // 오답: 고 덤을 빼먹음(9점), 2고부터 두 배로 셈(18점, 두 배는 3고부터)
+        options: ["9점", "11점", "18점"],
         ordered: true,
-        answer: 2,
+        answer: 1,
         explain: "2고는 +2점이라 9 + 2 = 11점이에요. 3고부터 두 배가 돼요.",
       },
       {
