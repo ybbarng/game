@@ -1,4 +1,4 @@
-import { copula, obj, subj } from "@/lib/josa";
+import { copula, subj } from "@/lib/josa";
 import { answerSlots, placeAnswer } from "@/tutorial/answer-slots";
 
 import type { BadukPuzzle } from "./puzzles";
@@ -49,37 +49,23 @@ export const rulesWithout = (concept: Eyes["eyes"]["concept"]): CountRules =>
     ? { ...FULL_RULES, yugamuga: false }
     : { ...FULL_RULES, bigEye: false };
 
-/** 수 보기 수 */
-const COUNT_OPTIONS = 3;
-
-/** 정답 `right`와 함께 꼭 넣을 값 `extra`(0 밑은 뺀다)로, 작은 것부터 놓았을 때 정답이 올 수 있는 순위들 */
-export function countRanks(right: number, extra: readonly number[]): number[] {
-  const forced = [...new Set(extra.filter((v) => v >= 0 && v !== right))];
-  const below = forced.filter((v) => v < right).length;
-  const above = forced.filter((v) => v > right).length;
-  const out: number[] = [];
-  // 아래에 정답보다 작은 0 이상의 값을 `rank`개 둘 수 있어야 한다(0 ~ right−1, right개)
-  for (let rank = 0; rank < COUNT_OPTIONS; rank++)
-    if (below <= rank && above <= COUNT_OPTIONS - 1 - rank && rank <= right)
-      out.push(rank);
-  return out;
-}
-
 /**
- * 정답 `right`와 함께 넣을 값 `extra`로 수 보기 셋을 만든다. 보기는 작은 것부터 두고(차례 있는 보기), 정답이 `rank`번째에
- * 오도록 모자란 값을 정답 바로 아래·위에서 채운다(공용 셈이 정한 자리, `countRanks` 가운데 하나여야 한다)
+ * 수 보기: 정답 `right`와 이름 붙은 틀린 셈 값 `wrong`(그 개념만 모르는 셈, 공배 칸 그대로, 0 밑은 뺀다)만 작은 것부터 둔다
+ * (차례 있는 보기). 틀린 셈이 하나라도 정답과 다르면 그것만 둔다(보기 둘이나 셋). 모두 정답과 같을 때(그 개념이 이 색의
+ * 수에 닿지 않을 때)만 수를 셀 때 흔한 실수 「공배 하나를 빼먹음」(−1)·「공배 하나를 두 번 셈」(+1)을 쓴다
  */
 export function countOptions(
   right: number,
-  extra: readonly number[],
-  rank: number,
+  wrong: readonly number[],
+  /** 틀린 셈이 모두 정답과 같을 때 쓸 흔한 실수: −1 공배 하나를 빼먹음, +1 공배 하나를 두 번 셈(0 밑이면 +1) */
+  slip: -1 | 1 = -1,
 ): CountOptions {
-  if (!countRanks(right, extra).includes(rank))
-    throw new Error(`정답 ${obj(String(right))} ${rank}번째에 둘 수 없다`);
-  const values = new Set([right, ...extra.filter((v) => v >= 0)]);
-  const below = () => [...values].filter((v) => v < right).length;
-  for (let v = right - 1; below() < rank && v >= 0; v--) values.add(v);
-  for (let v = right + 1; values.size < COUNT_OPTIONS; v++) values.add(v);
+  const named = wrong.filter((v) => v >= 0 && v !== right);
+  // 정답이 두 틀린 셈 사이에 끼면(늘 가운데) 앞 것(그 개념만 모르는 셈)만 둔다: 「가운데 값」 지름길이 묶음을 다 맞히지 않게
+  const straddle = named.some((v) => v < right) && named.some((v) => v > right);
+  const kept = straddle ? named.slice(0, 1) : named;
+  const values = new Set([right, ...kept]);
+  if (values.size < 2) values.add(right + slip >= 0 ? right + slip : right + 1);
   const sorted = [...values].sort((a, b) => a - b);
   return { values: sorted, answer: sorted.indexOf(right) };
 }
@@ -95,6 +81,40 @@ function countsOf(p: Eyes) {
   };
 }
 
+const slipCache = new WeakMap<readonly BadukPuzzle[], (-1 | 1)[]>();
+/**
+ * 묶음의 판단 문제마다 흑·백 수 물음에서 쓸 흔한 실수(틀린 셈이 모두 정답과 같을 때만 쓰인다, 문제 차례 × 2 + 색).
+ * 개념마다 다른 물음의 정답이 가장 작은 값인 수와 가장 큰 값인 수를 세어, 적은 쪽이 되게 고른다(−1이면 정답이 가장 큰
+ * 값, +1이면 가장 작은 값). 한쪽만 쓰면 「가장 큰 값」 지름길이 묶음을 거의 다 맞힌다
+ */
+function slipsOf(list: readonly BadukPuzzle[]): (-1 | 1)[] {
+  const cached = slipCache.get(list);
+  if (cached) return cached;
+  const eyes = eyesIn(list);
+  const out: (-1 | 1)[] = eyes.flatMap(() => [-1, -1] as (-1 | 1)[]);
+  const tally = new Map<string, { min: number; max: number }>();
+  eyes.forEach((p, i) => {
+    const t = tally.get(p.eyes.concept) ?? { min: 0, max: 0 };
+    tally.set(p.eyes.concept, t);
+    const { right, naive, raw } = countsOf(p);
+    (
+      [
+        [right.black, naive.black, raw.black],
+        [right.white, naive.white, raw.white],
+      ] as const
+    ).forEach(([r, n, w], k) => {
+      const needs = [n, w].every((v) => v < 0 || v === r);
+      const slip: -1 | 1 = !needs || t.max <= t.min ? -1 : 1;
+      out[i * 2 + k] = slip;
+      const c = countOptions(r, [n, w], slip);
+      if (c.answer === 0) t.min++;
+      if (c.answer === c.values.length - 1) t.max++;
+    });
+  });
+  slipCache.set(list, out);
+  return out;
+}
+
 /** 판단 문제의 정답 판단(정답 셈) */
 export function eyesJudgment(p: Race): RaceJudgment {
   return judgeByCount(puzzleState(p).board, raceProblem(p));
@@ -106,13 +126,13 @@ export function eyesQuestions(
   list: readonly BadukPuzzle[],
 ): EyesQuestion[] {
   const { right, naive, raw } = countsOf(p);
-  // 정답 화면 자리: 묶음의 물음 전체를 한 묶음으로 공용 셈이 정한다(수 보기는 작은 것부터 두고 그 순위에 정답이 오게 채운다)
-  const at = eyesSlots(list);
-  const first =
-    eyesIn(list).findIndex((q) => q.id === p.id) * ASKED_COUNTS.length;
-  const slot = (k: number) => at[first + k] as number;
-  const black = countOptions(right.black, [naive.black, raw.black], slot(0));
-  const white = countOptions(right.white, [naive.white, raw.white], slot(1));
+  // 누가 따내나의 정답 화면 자리는 묶음의 그 물음 전체를 한 묶음으로 공용 셈이 정한다. 수 보기는 작은 것부터 그대로 둔다
+  const index = eyesIn(list).findIndex((q) => q.id === p.id);
+  const at = eyesSlots(list)[index];
+  const slips = slipsOf(list);
+  const slip = (k: number): -1 | 1 => slips[index * 2 + k] ?? -1;
+  const black = countOptions(right.black, [naive.black, raw.black], slip(0));
+  const white = countOptions(right.white, [naive.white, raw.white], slip(1));
   const tally = { libs: right.libs, black: right.black, white: right.white };
   const winner = right.winner === 1 ? "흑" : "백";
   const winnerQuestion: EyesQuestion = {
@@ -143,7 +163,7 @@ export function eyesQuestions(
       why: `백은 ${copula(raceTallyWords(tally, 2))}.`,
     },
     // 누가 따내나는 차례 없는 보기라 공용 섞기로 둔다
-    placeAnswer(winnerQuestion, slot(2), `baduk/race-eyes/${p.id}/winner`),
+    placeAnswer(winnerQuestion, at as number, `baduk/race-eyes/${p.id}/winner`),
   ];
 }
 
@@ -151,28 +171,15 @@ export function eyesQuestions(
 const eyesIn = (list: readonly BadukPuzzle[]): Eyes[] =>
   list.filter((q): q is Eyes => q.kind === "race" && q.eyes !== undefined);
 
-/** 물음 셋의 보기 수(흑 수·백 수는 셋, 누가 따내나는 둘) */
-const ASKED_COUNTS = [3, 3, WINNER_OPTIONS.length];
-
 const slotCache = new WeakMap<readonly BadukPuzzle[], number[]>();
-/** 묶음의 판단 문제 물음(문제 차례, 문제마다 흑 수·백 수·누가 따내나)의 정답 화면 자리 */
+/** 묶음의 판단 문제마다 「누가 따내나」(차례 없는 보기) 정답 화면 자리 */
 export function eyesSlots(list: readonly BadukPuzzle[]): number[] {
   const cached = slotCache.get(list);
   if (cached) return cached;
   const eyes = eyesIn(list);
-  // 수 물음은 꼭 넣을 값 때문에 정답이 갈 수 있는 순위가 정해진다
-  const ranks = eyes.flatMap((p) => {
-    const { right, naive, raw } = countsOf(p);
-    return [
-      countRanks(right.black, [naive.black, raw.black]),
-      countRanks(right.white, [naive.white, raw.white]),
-      [0, 1],
-    ];
-  });
   const slots = answerSlots(
     `baduk/race-eyes/${eyes.map((q) => q.id).join(",")}`,
-    eyes.flatMap(() => ASKED_COUNTS),
-    { allowed: (i, s) => (ranks[i] as number[]).includes(s) },
+    eyes.map(() => WINNER_OPTIONS.length),
   );
   slotCache.set(list, slots);
   return slots;

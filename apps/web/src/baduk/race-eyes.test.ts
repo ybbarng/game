@@ -21,7 +21,6 @@ import { eyesSourceCount, eyesSourceHash } from "./race-eyes-hash-suite";
 import PLAY from "./race-eyes-play.json";
 import {
   countOptions,
-  countRanks,
   eyesQuestions,
   rulesWithout,
   WINNER_OPTIONS,
@@ -187,7 +186,7 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
     },
   );
 
-  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)의 화면 정답 자리는 고르고 차례 지름길·화면 보기 지름길에 걸리지 않는다(공용 groupFaultsOf)", () => {
+  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)에서 누가 따내나의 정답 자리는 고르고, 차례 지름길·화면 보기 지름길·수 물음의 순위 지름길에 걸리지 않는다(공용 groupFaultsOf)", () => {
     const asked = eyes
       .filter((p) => list.includes(p))
       .flatMap((p) => eyesQuestions(p, list));
@@ -198,32 +197,30 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
         slots: asked.map((q) => q.answer),
         counts: asked.map((q) => q.options.length),
         shown: asked.map((q) => q.options),
+        ranks: asked.map((q) => (q.ordered ? q.answer : null)),
       }),
     ).toEqual([]);
   });
 
-  it("수 보기는 셋이고 작은 것부터이며, 모자라면 정한 순위에 정답이 오도록 정답 바로 아래·위를 채운다", () => {
-    expect(countOptions(3, [3, 3], 0)).toEqual({
-      values: [3, 4, 5],
-      answer: 0,
-    });
-    expect(countOptions(3, [3, 3], 2)).toEqual({
-      values: [1, 2, 3],
-      answer: 2,
-    });
-    expect(countOptions(3, [4, 4], 1)).toEqual({
-      values: [2, 3, 4],
-      answer: 1,
-    });
-    expect(countOptions(0, [0], 0)).toEqual({
-      values: [0, 1, 2],
-      answer: 0,
-    });
-    // 꼭 넣을 값이 정답 위에 있으면 정답은 맨 위에 올 수 없고, 0은 맨 아래에만 온다
-    expect(countRanks(3, [4, 6])).toEqual([0]);
-    expect(countRanks(3, [4])).toEqual([0, 1]);
-    expect(countRanks(0, [2])).toEqual([0]);
-    expect(() => countOptions(3, [4], 2)).toThrow();
+  it("수 보기는 정답과 이름 붙은 틀린 셈 값(그 개념만 모르는 셈·공배 칸 그대로)만 작은 것부터 둔다(둘레 값을 지어 채우지 않는다)", () => {
+    expect(countOptions(3, [4, 6])).toEqual({ values: [3, 4, 6], answer: 0 });
+    // 두 틀린 셈이 같으면 보기가 둘로 줄어든다
+    expect(countOptions(3, [4, 4])).toEqual({ values: [3, 4], answer: 0 });
+    expect(countOptions(3, [1, -1])).toEqual({ values: [1, 3], answer: 1 });
+    // 틀린 셈이 모두 정답과 같을 때만 흔한 실수 하나(공배 하나를 빼먹음 −1, 두 번 셈 +1)를 쓴다
+    expect(countOptions(3, [3, 3], -1)).toEqual({ values: [2, 3], answer: 1 });
+    expect(countOptions(3, [3, 3], 1)).toEqual({ values: [3, 4], answer: 0 });
+    expect(countOptions(0, [0, 0], -1)).toEqual({ values: [0, 1], answer: 0 });
+    // 정답이 두 틀린 셈 사이에 끼면 그 개념만 모르는 셈(앞 것)만 둔다
+    expect(countOptions(3, [2, 5])).toEqual({ values: [2, 3], answer: 1 });
+  });
+
+  it("묶음의 수 물음은 틀린 셈이 정답과 달라 보기가 둘 이상이다", () => {
+    for (const p of eyes.filter((x) => list.includes(x))) {
+      const [black, white] = eyesQuestions(p, list);
+      for (const q of [black, white])
+        expect(q?.options.length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it("물음 전체에서 수 물음은 작은 것부터, 누가 따내나는 흑·백 두 보기를 모두 보인다", () => {
