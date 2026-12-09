@@ -43,6 +43,11 @@ export interface BoardScene {
   sky?: boolean;
   /** 제철 판 장면에 유성우의 밤을 켠다(마지막 두 차례에만 이용료가 2배) */
   meteor?: boolean;
+  /**
+   * 몇이서 하는 판인가(적지 않으면 둘, 나와 컴퓨터). 넷이면 나와 컴퓨터 셋이 하는 기본 판(20차례)이고,
+   * 전략 단원(「무엇을 살까」·「언제 올릴까」)이 기본 4인 판으로 셈한다
+   */
+  players?: 2 | 4;
 }
 
 /** 배우기 판: 둘이서(나와 입문 컴퓨터), 기본 판, 제철 하늘은 끈다(이용료 계산을 단순하게) */
@@ -86,13 +91,17 @@ export function boardGroup(id: string) {
 
 /** 장면의 규칙 */
 export function sceneRules(scene: BoardScene): GalaxyRules {
-  if (!scene.sky) return GALAXY_TUTORIAL_RULES;
-  return { ...GALAXY_SKY_RULES, meteor: scene.meteor ?? false };
+  const base: GalaxyRules = !scene.sky
+    ? GALAXY_TUTORIAL_RULES
+    : { ...GALAXY_SKY_RULES, meteor: scene.meteor ?? false };
+  return scene.players === 4 ? { ...base, players: 4 } : base;
 }
 
-/** 제철 판 장면의 달 자리: 판 처음 자리에서 지난 차례 수만큼(둘이서, 내가 먼저) */
-export function moonOfRound(round: number): number {
-  const players = GALAXY_SKY_RULES.players;
+/** 제철 판 장면의 달 자리: 판 처음 자리에서 지난 차례 수만큼(내가 먼저, 적지 않으면 둘이서) */
+export function moonOfRound(
+  round: number,
+  players: number = GALAXY_SKY_RULES.players,
+): number {
   return (NUMBERS.moonStart + players * (round - 1)) % BOARD_SIZE;
 }
 
@@ -109,7 +118,9 @@ export function sceneState(
     ...(scene.stars ? { stars: scene.stars } : {}),
     ...(scene.jailed ? { jailed: scene.jailed } : {}),
     ...(scene.round !== undefined ? { round: scene.round } : {}),
-    ...(scene.sky ? { moon: moonOfRound(scene.round ?? 1) } : {}),
+    ...(scene.sky
+      ? { moon: moonOfRound(scene.round ?? 1, sceneRules(scene).players) }
+      : {}),
     ...(extra.deck ? { deck: extra.deck } : {}),
   });
 }
@@ -147,7 +158,7 @@ export function sceneFacts(scene: BoardScene): SceneFacts {
     out: seats.map(() => false),
     season: seasonFor(rules, round),
     meteor: meteorFor(rules, round),
-    moon: scene.sky ? moonOfRound(round) : null,
+    moon: scene.sky ? moonOfRound(round, rules.players) : null,
   };
 }
 

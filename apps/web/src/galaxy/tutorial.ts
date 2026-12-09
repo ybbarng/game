@@ -39,12 +39,14 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+import { WHAT_TO_BUY_LESSON, WHEN_TO_RAISE_LESSON } from "./tutorial-strategy";
 
 export {
   type BoardScene,
   boardGroup,
   boardStar,
   GALAXY_TUTORIAL_RULES,
+  sceneRules,
   sceneState,
   squareOfStar,
   TUTORIAL_BOARD,
@@ -837,4 +839,6 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
       realMission,
     ],
   },
+  WHAT_TO_BUY_LESSON,
+  WHEN_TO_RAISE_LESSON,
 ];
