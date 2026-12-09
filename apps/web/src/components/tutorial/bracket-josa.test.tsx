@@ -45,6 +45,17 @@ describe("bracketJosaRanges: 닫는 괄호·낫표와 뒤에 붙은 조사를 �
     expect(glued('"원카드!"를 외쳐요')).toEqual([]);
   });
 
+  it(`낱말 통째 묶음이 ${GLUE_MAX_CHARS}자를 넘으면 닫는 괄호와 뒤 글만 묶고, 그것도 넘으면 묶지 않는다`, () => {
+    // 큐브 ZZ 엣지 방향 강: 24자 통째 묶음이 본문 200px에서 261px로 넘쳤다(2026-12-09)
+    expect(
+      glued("넷을 앞면 네 자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에 모아요"),
+    ).toEqual([")에"]);
+    expect(glued(`가(나)${"다".repeat(GLUE_MAX_CHARS - 1)} 라`)).toEqual([
+      `)${"다".repeat(GLUE_MAX_CHARS - 1)}`,
+    ]);
+    expect(glued(`가(나)${"다".repeat(GLUE_MAX_CHARS)} 라`)).toEqual([]);
+  });
+
   it("굵은 글씨 표시는 괄호와 조사 사이에 있어도 건너뛰어 본다", () => {
     expect(hasBracketJosa("**「원카드!」**를 외쳐요")).toBe(true);
     expect(hasBracketJosa("카드(**손패**)가")).toBe(true);
@@ -131,22 +142,30 @@ describe("openBracketRanges: 낱말 바로 뒤 여는 괄호는 앞 낱말과 �
     ]);
   });
 
-  it("괄호 앞에 빈칸이 있거나 낱말 첫머리가 괄호면 묶지 않는다", () => {
+  it("낱말의 첫 여는 괄호 앞에 다른 글자가 있을 때만 묶는다(괄호 앞 빈칸, 괄호로 시작하는 낱말은 묶지 않는다)", () => {
     expect(openGlued("빈 점을 활로 (숨 쉴 곳)라고 해요")).toEqual([]);
     expect(openGlued("「원카드」를 외쳐요")).toEqual([]);
+    expect(openGlued("(가)나(다 라")).toEqual([]);
   });
 
-  it(`보이는 글자가 ${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다`, () => {
+  it(`${GLUE_MAX_CHARS}자를 넘는 낱말은 묶지 않는다`, () => {
     const fits = `${"가".repeat(GLUE_MAX_CHARS - 2)}(나`;
     expect(openGlued(`${fits} 다`)).toEqual([fits]);
     expect(openGlued(`가${fits} 다`)).toEqual([]);
   });
 
-  it("굵은 글씨 표시는 글자 수에 넣지 않는다", () => {
-    const text = `**${"가".repeat(GLUE_MAX_CHARS - 2)}**(나 다`;
-    const marks = (i: number) =>
-      text[i] === "*" && (text[i + 1] === "*" || text[i - 1] === "*");
-    expect(openBracketRanges(text, marks)).toEqual([[0, text.indexOf(" ")]]);
+  it("RichText는 굵은 글씨 표시를 글자 수에 넣지 않고, 굵은 앞 낱말과 괄호 안 첫 조각을 한 묶음으로 그린다", () => {
+    const front = "가".repeat(GLUE_MAX_CHARS - 2);
+    expect(richRuns(`**${front}**(나 다)`)).toEqual([
+      { text: front, bold: true, glue: 0 },
+      { text: "(나", bold: false, glue: 0 },
+      { text: " 다)", bold: false, glue: -1 },
+    ]);
+  });
+
+  it(`glueRanges에서 긴 괄호 낱말은 「·」 조각과 「)에」로 나뉘어 묶음마다 ${GLUE_MAX_CHARS}자 안이다`, () => {
+    const parts = allGlued("자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에 모아요");
+    expect(parts).toEqual(["자리(앞-오른쪽·", "앞-왼쪽·", "위-앞·", ")에"]);
   });
 
   it("glueRanges에서 「·」·괄호 뒤 조사 묶음과 겹쳐도 한 낱말을 넘지 않는다", () => {
@@ -182,17 +201,18 @@ describe("middotRanges: 가운뎃점은 앞 조각과 묶고, 뒤는 줄바꿈 �
     expect(dotGlued("·하나")).toEqual([]);
   });
 
-  it(`앞 조각의 보이는 글자가 ${GLUE_MAX_CHARS}자를 넘으면 묶지 않는다`, () => {
+  it(`앞 조각과 「·」가 「·」까지 ${GLUE_MAX_CHARS}자를 넘으면 묶지 않는다`, () => {
     expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS - 1)}·나`)).toHaveLength(1);
     expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS)}·나`)).toEqual([]);
   });
 
-  it("굵은 글씨 표시는 글자 수에 넣지 않고 묶음 자리에는 넣는다", () => {
-    const text = `**${"가".repeat(GLUE_MAX_CHARS - 1)}**·나`;
-    const marks = (i: number) =>
-      text[i] === "*" && (text[i + 1] === "*" || text[i - 1] === "*");
-    expect(middotRanges(text, marks)).toEqual([[0, text.indexOf("·") + 1]]);
-    expect(hasGlue("**더블**·소행성대")).toBe(true);
+  it("RichText는 굵은 글씨 표시를 글자 수에 넣지 않고, 굵은 앞 조각과 「·」를 한 묶음으로 그린다", () => {
+    const front = "가".repeat(GLUE_MAX_CHARS - 1);
+    expect(richRuns(`**${front}**·나`)).toEqual([
+      { text: front, bold: true, glue: 0 },
+      { text: "·", bold: false, glue: 0 },
+      { text: "나", bold: false, glue: -1 },
+    ]);
   });
 
   it("glueRanges에서 괄호·숫자 묶음 안에 든 「·」는 그 묶음에 합쳐져 길어지지 않는다", () => {
