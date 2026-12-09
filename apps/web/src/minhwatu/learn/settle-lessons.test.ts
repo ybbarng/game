@@ -2,6 +2,7 @@
 // 문제마다 가르치는 개념 하나만 모르는 셈으로는 정답이 나오지 않는지 본다(고정 규칙 1절 「문제는 그 개념 때문에 풀린다」).
 import { cardOf, HWATU_DECK } from "@game/hwatu";
 import {
+  DEAL_SIZES,
   type MinhwatuRules,
   STANDARD_RULES,
   scoreRound,
@@ -14,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { toneProblems } from "@/study/tone";
 
-import { MINHWATU_LESSONS } from "../tutorial";
+import { minhwatuLessons } from "../tutorial";
 import {
   BASIC_RULES,
   SETTLE_STEP_FACTS,
@@ -86,7 +87,15 @@ const roundTotals = (scene: SettleScene) =>
  * 실제 판에서 나올 수 없는 곳.
  * - 판이 끝나면 바닥이 비어 48장이 모두 누군가의 먹은 패다(겹치거나 빠진 카드가 없다)
  * - 한 번 먹을 때 같은 달 둘(짝 하나, 둘 중 하나 고르기)이나 넷(석 장 다 먹기)을 가져가니 사람마다 한 달에 0·2·4장이다
+ * - 한 번 먹으면 한 달만 가져가고, 한 사람이 먹을 기회는 제 차례마다 두 번(낸 패, 뒤집은 패)이다.
+ *   그래서 한 사람이 가진 달 수는 「손패 장수(차례 수) + 그 사람이 뒤집는 장수」를 넘지 못한다(넷이서면 손패 5장이라 10달)
  */
+function monthLimit(players: 2 | 3 | 4): number {
+  const { hand, floor } = DEAL_SIZES[players];
+  const deck = HWATU_DECK.length - hand * players - floor;
+  // 더미는 차례마다 한 장씩 뒤집으니, 한 사람이 뒤집는 장수는 많아야 더미 ÷ 인원(올림)이다
+  return hand + Math.ceil(deck / players);
+}
 function realismProblems(scene: SettleScene): string[] {
   const out: string[] = [];
   const all = scene.captured.flat();
@@ -98,6 +107,9 @@ function realismProblems(scene: SettleScene): string[] {
       const n = pile.filter((id) => cardOf(id).month === month).length;
       if (![0, 2, 4].includes(n)) out.push(`${seat}번 자리 ${month}월 ${n}장`);
     }
+    const months = new Set(pile.map((id) => cardOf(id).month)).size;
+    if (months > monthLimit(scene.players))
+      out.push(`${seat}번 자리 ${months}달`);
   });
   return out;
 }
@@ -166,7 +178,7 @@ describe("판정은 엔진과 같다", () => {
   });
 
   it("민화투 배우기 글에 돈 셈(「원」·「점당」)이 없다: 이 사이트는 점수만 쌓는다", () => {
-    for (const lesson of MINHWATU_LESSONS) {
+    for (const lesson of minhwatuLessons()) {
       const text = [
         lesson.title,
         lesson.summary,
@@ -222,6 +234,19 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       const picked = fittingOptions(q.data, knowingWithout(concept));
       expect(picked).toHaveLength(1);
       expect(picked).not.toEqual([q.step.answer]);
+    },
+  );
+
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 틀린 보기 하나를 두 개념의 모르는 셈이 함께 고르지 않는다(어느 개념을 놓쳤는지 보기로 갈린다)",
+    (_name, q) => {
+      const pickedBy = new Map<number, SettleConcept[]>();
+      for (const c of SETTLE_CONCEPTS)
+        for (const i of fittingOptions(q.data, knowingWithout(c)))
+          if (i !== q.step.answer)
+            pickedBy.set(i, [...(pickedBy.get(i) ?? []), c]);
+      for (const [i, cs] of pickedBy)
+        expect(cs, `${q.step.options[i]} 보기`).toHaveLength(1);
     },
   );
 
@@ -421,9 +446,23 @@ describe("실제 판에서 나올 수 있는 장면", () => {
       expect(realismProblems(data.ask.scene), name).toEqual([]);
   });
 
-  it("판정은 한 달 석 장·빠진 카드·겹친 카드를 잡는다", () => {
+  it("한 사람이 가질 수 있는 달 수는 엔진 손패·바닥 장수로 센다: 둘이서 20달, 셋이서 14달, 넷이서 10달", () => {
+    expect([2, 3, 4].map((n) => monthLimit(n as 2 | 3 | 4))).toEqual([
+      20, 14, 10,
+    ]);
+  });
+
+  it("판정은 한 달 석 장·빠진 카드·겹친 카드·넷이서 한 사람이 11달을 가진 장면을 잡는다", () => {
     const good = sceneOf(3, Array(12).fill("0011"));
     expect(realismProblems(good)).toEqual([]);
+    // 넷이서 내가 11달에서 두 장씩(나머지 두 장은 다른 셋이 돌아가며 가짐)
+    const others = ["0011", "0022", "0033"];
+    const mine = (n: number) =>
+      Array.from({ length: 12 }, (_, i) =>
+        i < n ? (others[i % 3] as string) : "1133",
+      );
+    expect(realismProblems(sceneOf(4, mine(11)))).toEqual(["0번 자리 11달"]);
+    expect(realismProblems(sceneOf(4, mine(10)))).toEqual([]);
     // 1월 석 장(나 셋, 지우 하나)
     expect(
       realismProblems(sceneOf(3, ["0001", ...Array(11).fill("0011")])),
@@ -531,11 +570,14 @@ const TAUGHT_BY: Record<SettleConcept, RegExp> = {
   "base-players":
     /본은 둘이서 하면 \*\*120점\*\*, 셋이서 하면 \*\*80점\*\*, 넷이서 하면 \*\*60점\*\*이에요/,
   gukjin: /열끗\(\*\*국진\*\*\)도 열끗이라 \*\*10점\*\*이에요/,
+  // 개념마다 다른 문장을 찾는다(한 정규식이 다른 개념의 문장 일부와 겹치지 않는다, 아래 시험이 본다)
   "yak-receive":
-    /약을 이루면 나머지 사람 \*\*한 사람마다\*\* 약 점수만큼 받아요/,
-  "yak-players": /나머지 사람 \*\*한 사람마다\*\*/,
-  "yak-pay": /남이 약을 이루면 나는 그 약 점수 하나만큼 내요/,
-  "yak-pay-each": /그 약 점수 하나만큼 내요/,
+    /약을 이루면 나머지 사람 \*\*한 사람마다\*\* 약 점수만큼 받아요\./,
+  "yak-players":
+    /나머지 사람은 약을 이룬 사람을 뺀 모두라서, 같이 하는 사람이 많을수록 많이 받아요\./,
+  "yak-pay": /남이 약을 이루면 나는 그 약 점수를 내요\./,
+  "yak-pay-each":
+    /내가 내는 것은 그 약 점수 하나뿐이고, 나머지 사람도 저마다 같은 만큼 내요\./,
   "yak-cards": /약을 이룬 카드도 카드 점수는 그대로 세요/,
   "yak-multi": /한 사람이 약을 여럿 이루면 모두 받아요/,
   chodan:
@@ -560,6 +602,20 @@ describe("단원은 아무 차례로 시작할 수 있다", () => {
         expect(explainText(lesson), c).toMatch(TAUGHT_BY[c]);
     },
   );
+
+  it("개념마다 가르치는 문장은 다른 개념의 정규식에 걸리지 않는다(한 문장이 두 개념을 대신 가르친 것으로 세지 않는다)", () => {
+    const all = LESSONS.map(explainText).join("\n");
+    for (const a of SETTLE_CONCEPTS) {
+      const found = all.match(TAUGHT_BY[a])?.[0];
+      expect(found, a).toBeTruthy();
+      for (const b of SETTLE_CONCEPTS)
+        if (b !== a)
+          expect(
+            TAUGHT_BY[b].test(found ?? ""),
+            `${a} 문장이 ${b}에도 걸린다`,
+          ).toBe(false);
+    }
+  });
 
   it("옵션으로 바뀌는 값(같은 달 넉 장 약 점수·초단·사오동)에만 「기본 규칙에서」를 붙이고, 고정 값(홍단·청단 점수, 본)에는 붙이지 않는다", () => {
     for (const lesson of LESSONS)
@@ -596,7 +652,7 @@ describe("글", () => {
     ]);
     expect(QUIZZES.length).toBeGreaterThanOrEqual(15);
     expect(QUIZZES.length).toBeLessThanOrEqual(21);
-    const ids = MINHWATU_LESSONS.map((l) => l.id);
+    const ids = minhwatuLessons().map((l) => l.id);
     expect(ids.slice(ids.indexOf("yak") + 1, ids.indexOf("yak") + 4)).toEqual(
       LESSONS.map((l) => l.id),
     );

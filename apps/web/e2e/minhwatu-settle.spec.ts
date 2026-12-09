@@ -153,7 +153,7 @@ test("민화투 판 점수 약이 여럿: 약 둘을 받는 풀이와 사오동 
     page.getByRole("heading", { name: "약이 여럿이면" }),
   ).toBeVisible();
   await next(page);
-  await answer(page, "+100점");
+  await answer(page, "+125점");
   await allBreakAtSpaces(page, "약 둘 문제");
   await noOverflow(page);
   await page.screenshot({
@@ -161,9 +161,9 @@ test("민화투 판 점수 약이 여럿: 약 둘을 받는 풀이와 사오동 
     fullPage: true,
   });
   await next(page);
-  await answer(page, "+90점");
+  await answer(page, "+150점");
   await next(page);
-  await answer(page, "−45점");
+  await answer(page, "+30점");
   await allBreakAtSpaces(page, "사오동 문제");
   await noOverflow(page);
   await page.screenshot({

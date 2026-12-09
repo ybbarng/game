@@ -7,10 +7,10 @@ import {
   STANDARD_RULES,
 } from "@game/minhwatu-engine";
 
-import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
+import { type HwatuPicture, once } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-import { settleLessons } from "./learn/settle-lessons";
+import { SETTLE_LESSON_IDS, settleLessons } from "./learn/settle-lessons";
 
 /** 판 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
 export type MinhwatuBoardScene = Omit<MinhwatuScenarioOptions, "rules">;
@@ -122,7 +122,8 @@ const BLOCK_SCENE: MinhwatuBoardScene = {
   captured: [[], ["01r", "02r"], []],
 };
 
-export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
+/** 판 점수 문제 묶음 앞의 규칙 단원 */
+const BEFORE_SETTLE: readonly MinhwatuLesson[] = [
   {
     id: "intro",
     title: "민화투는 어떤 게임?",
@@ -290,8 +291,10 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       },
     ],
   },
-  // 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿, learn/settle-lessons.ts)
-  ...settleLessons(),
+];
+
+/** 판 점수 문제 묶음(learn/settle-lessons.ts) 뒤의 규칙 단원 */
+const AFTER_SETTLE: readonly MinhwatuLesson[] = [
   {
     id: "block",
     title: "남의 약 막기",
@@ -347,4 +350,21 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       },
     ],
   },
+];
+
+/**
+ * 민화투 배우기 단원: 규칙 단원 사이(「약」 뒤)에 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿)을 둔다.
+ * 처음 쓸 때 한 번 만든다: 화면을 불러오는 순간 문제 정답(엔진 셈)을 돌리지 않는다
+ */
+export const minhwatuLessons = once((): readonly MinhwatuLesson[] => [
+  ...BEFORE_SETTLE,
+  ...settleLessons(),
+  ...AFTER_SETTLE,
+]);
+
+/** 단원 id(단원 글을 만들지 않고 첫 화면 「배우기」 칸의 단원 수를 셀 때) */
+export const MINHWATU_LESSON_IDS: readonly string[] = [
+  ...BEFORE_SETTLE.map((l) => l.id),
+  ...SETTLE_LESSON_IDS,
+  ...AFTER_SETTLE.map((l) => l.id),
 ];

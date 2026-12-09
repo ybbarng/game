@@ -23,9 +23,10 @@ import { useMinhwatuTutorialProgress } from "../progress";
 import { useMinhwatu } from "../store";
 import {
   isPicture,
-  MINHWATU_LESSONS,
+  MINHWATU_LESSON_IDS,
   MINHWATU_TUTORIAL_RULES,
   type MinhwatuScene,
+  minhwatuLessons,
 } from "../tutorial";
 import { MINHWATU_BG, MinhwatuTable } from "./MinhwatuTable";
 
@@ -58,7 +59,10 @@ export const minhwatuTutorial: TutorialKit<
 > = {
   title: "민화투 배우기",
   background: MINHWATU_BG,
-  lessons: MINHWATU_LESSONS,
+  // 배우기 목록을 열 때 처음 만든다(첫 화면 단원 수는 `minhwatuLessonCount`가 id로 센다)
+  get lessons() {
+    return minhwatuLessons();
+  },
   progress: useMinhwatuTutorialProgress,
   glossary: false,
   startMission(scenario) {
@@ -93,6 +97,12 @@ export const minhwatuTutorial: TutorialKit<
       hints={hints}
     />
   ),
+};
+
+/** 첫 화면 「배우기」 칸의 단원 수를 셀 때 쓰는 것: 진행 기록과 단원 id(단원 글은 만들지 않는다) */
+export const minhwatuLessonCount = {
+  progress: useMinhwatuTutorialProgress,
+  lessons: MINHWATU_LESSON_IDS.map((id) => ({ id })),
 };
 
 /** 민화투 배우기 맨 앞 화투패 익히기(고스톱과 같은 단원) */
