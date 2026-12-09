@@ -222,7 +222,7 @@ function explainOf(q: CountQuiz, say: Say): string {
       ];
       if (q.asked === "held")
         lines.push(
-          `그래서 하나라도 쥐었을 확률은 ${say(ruleFact.certain())}에서 빼서 ${about(v.held(m))}${copula(say(quizFact.percent(scene, m, "held")))}.`,
+          `그래서 하나라도 쥐었을 확률은 ${say(ruleFact.certain())}에서 하나도 쥐지 않았을 확률을 빼서 ${about(v.held(m))}${copula(say(quizFact.percent(scene, m, "held")))}.`,
         );
       return lines.join(" ");
     }
@@ -262,7 +262,7 @@ const quiz = (
 
 /*
  * 맞고 장면 다섯. 먹은 패는 달마다 짝(둘)이나 넷으로 먹은 것이고(줄마다 한 달), 바닥·손패 장수는 판의 어디쯤인지와 맞는다.
- * 점수는 주석에 적지 않는다. 두 사람 모두 고를 부르지 않고 기준 아래인지, 48장을 모두 쓰는지 시험이 엔진으로 본다
+ * 두 사람 모두 고를 부르지 않고 기준 아래인지, 48장을 모두 쓰는지 시험이 엔진으로 본다
  */
 
 /** 손패 일곱 장(넷째 바퀴) */
@@ -460,9 +460,9 @@ function oddsLesson(): CountLesson {
         "18장",
         "6장",
       ]),
-      quiz("flip-ratio", "flip", MIDDLE, 2, ["8%", "17%", "11%", "25%"]),
+      quiz("flip-ratio", "flip", EARLY, 7, ["8%", "21%", "14%", "30%"]),
       quiz("mixed", "flip", LATE, 2, ["22%", "15%", "8%", "31%"]),
-      quiz("no-replace", "none", LATE, 4, ["51%", "46%", "54%", "100%"]),
+      quiz("no-replace", "none", LATE, 4, ["51%", "46%", "38%", "100%"]),
       quiz("at-least-one", "held", LATE, 7, ["54%", "62%", "46%", "15%"]),
       quiz("flip-ratio", "ppeok", { ...SHAKEN_LATE, play: "06p" }, undefined, [
         "8%",

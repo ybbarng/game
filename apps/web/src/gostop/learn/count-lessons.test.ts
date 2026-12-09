@@ -265,9 +265,7 @@ describe("반올림 근처는 피한다", () => {
       const values = st.options.map((o) => Number(o.replace("%", "")));
       for (const [i, a] of values.entries())
         for (const b of values.slice(i + 1))
-          expect(Math.abs(a - b), `${name} ${a}·${b}`).toBeGreaterThanOrEqual(
-            3,
-          );
+          expect(Math.abs(a - b), `${name} ${a}·${b}`).toBeGreaterThan(3);
       const exact = engineValue(data) * 100;
       const frac = exact - Math.floor(exact);
       expect(Math.abs(frac - 0.5), `${name} ${exact}`).toBeGreaterThan(0.1);

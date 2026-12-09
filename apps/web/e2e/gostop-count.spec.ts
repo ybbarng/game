@@ -121,7 +121,7 @@ test("고스톱 확률: 설명 셋, 분수를 곱하는 긴 풀이도 넘치지 
   expect(await rowLabels(page)).toEqual(ROWS);
   await answer(page, "18장");
   await next(page);
-  await answer(page, "11%");
+  await answer(page, "14%");
   await allBreakAtSpaces(page, "뒤집을 카드 문제");
   await page.screenshot({
     path: info.outputPath("count-odds-flip-answer.png"),
