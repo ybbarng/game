@@ -660,13 +660,13 @@ test(
     await expect(page.getByText("답 두 개 겹쳐 읽기")).toBeVisible();
     await next();
     await answer(
-      ["2개", "6개", "3개", "9개", "3개", "6개"].concat([
-        "2개",
+      ["2개", "2개", "3개", "9개", "6개", "9개"].concat([
         "1개",
-        "2개",
-        "5개",
-        "2개",
+        "7개",
         "1개",
+        "4개",
+        "10개",
+        "6개",
       ]),
       "baseball-learn-two.png",
     );
