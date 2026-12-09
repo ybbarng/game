@@ -116,9 +116,9 @@ function holdersRule(captured: readonly (readonly string[])[], yak: YakId) {
 
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 yak.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    // 엔진 6 + 화투 3 + 컴퓨터 판단 1 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘 3 + 정답 자리 공용 셈 1
+    // 엔진 6 + 화투 3 + 컴퓨터 판단 1 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘 3 + 정답 자리 공용 셈·공용 지름길 정의 2
     // + 판정·굴려 보기·고르기 3(경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(yakSourceCount()).toBe(18);
+    expect(yakSourceCount()).toBe(19);
     expect(RECORD.source).toBe(yakSourceHash());
   });
 

@@ -1,5 +1,5 @@
 {
-  "source": "177fec0c40891ee4",
+  "source": "b21d0d2757db6dff",
   "perConcept": { "even": 15, "outside": 10 },
   "maxClues": 3,
   "minCandidates": 5,
@@ -27,7 +27,7 @@
         { "guess": "964", "strikes": 1, "balls": 0 },
         { "guess": "921", "strikes": 1, "balls": 0 }
       ],
-      "options": ["741", "372", "324"],
+      "options": ["741", "324", "372"],
       "answer": 0,
       "game": 120
     },
@@ -49,8 +49,8 @@
         { "guess": "821", "strikes": 0, "balls": 2 },
         { "guess": "918", "strikes": 0, "balls": 1 }
       ],
-      "options": ["219", "382", "132"],
-      "answer": 2,
+      "options": ["132", "382", "219"],
+      "answer": 0,
       "game": 155
     },
     {
@@ -60,8 +60,8 @@
         { "guess": "538", "strikes": 2, "balls": 0 },
         { "guess": "536", "strikes": 1, "balls": 0 }
       ],
-      "options": ["518", "592", "721"],
-      "answer": 2,
+      "options": ["518", "721", "592"],
+      "answer": 1,
       "game": 236
     },
     {
@@ -71,8 +71,8 @@
         { "guess": "328", "strikes": 0, "balls": 0 },
         { "guess": "561", "strikes": 2, "balls": 0 }
       ],
-      "options": ["967", "517", "567"],
-      "answer": 1,
+      "options": ["567", "967", "517"],
+      "answer": 2,
       "game": 258
     },
     {
@@ -82,8 +82,8 @@
         { "guess": "391", "strikes": 1, "balls": 0 },
         { "guess": "751", "strikes": 0, "balls": 1 }
       ],
-      "options": ["695", "367", "345"],
-      "answer": 0,
+      "options": ["345", "367", "695"],
+      "answer": 2,
       "game": 279
     },
     {
@@ -92,8 +92,8 @@
         { "guess": "452", "strikes": 0, "balls": 2 },
         { "guess": "824", "strikes": 2, "balls": 0 }
       ],
-      "options": ["946", "729", "124"],
-      "answer": 0,
+      "options": ["729", "124", "946"],
+      "answer": 2,
       "game": 289
     },
     {
@@ -103,7 +103,7 @@
         { "guess": "698", "strikes": 0, "balls": 2 },
         { "guess": "469", "strikes": 1, "balls": 0 }
       ],
-      "options": ["867", "839", "317"],
+      "options": ["867", "317", "839"],
       "answer": 0,
       "game": 384
     },
@@ -114,8 +114,8 @@
         { "guess": "648", "strikes": 1, "balls": 1 },
         { "guess": "368", "strikes": 0, "balls": 1 }
       ],
-      "options": ["842", "624", "275"],
-      "answer": 0,
+      "options": ["624", "842", "275"],
+      "answer": 1,
       "game": 414
     },
     {
@@ -125,8 +125,8 @@
         { "guess": "841", "strikes": 0, "balls": 1 },
         { "guess": "789", "strikes": 1, "balls": 1 }
       ],
-      "options": ["781", "486", "768"],
-      "answer": 1,
+      "options": ["486", "781", "768"],
+      "answer": 0,
       "game": 502
     },
     {
@@ -136,8 +136,8 @@
         { "guess": "124", "strikes": 0, "balls": 2 },
         { "guess": "245", "strikes": 1, "balls": 0 }
       ],
-      "options": ["281", "218", "658"],
-      "answer": 1,
+      "options": ["281", "658", "218"],
+      "answer": 2,
       "game": 565
     },
     {
@@ -147,8 +147,8 @@
         { "guess": "123", "strikes": 0, "balls": 0 },
         { "guess": "456", "strikes": 1, "balls": 1 }
       ],
-      "options": ["659", "475", "468"],
-      "answer": 2,
+      "options": ["659", "468", "475"],
+      "answer": 1,
       "game": 704
     },
     {
@@ -158,8 +158,8 @@
         { "guess": "213", "strikes": 0, "balls": 0 },
         { "guess": "546", "strikes": 1, "balls": 1 }
       ],
-      "options": ["568", "584", "496"],
-      "answer": 1,
+      "options": ["584", "568", "496"],
+      "answer": 0,
       "game": 766
     },
     {
@@ -169,8 +169,8 @@
         { "guess": "135", "strikes": 0, "balls": 2 },
         { "guess": "356", "strikes": 1, "balls": 1 }
       ],
-      "options": ["361", "857", "683"],
-      "answer": 1,
+      "options": ["857", "361", "683"],
+      "answer": 0,
       "game": 812
     },
     {
@@ -180,8 +180,8 @@
         { "guess": "123", "strikes": 0, "balls": 0 },
         { "guess": "547", "strikes": 1, "balls": 1 }
       ],
-      "options": ["748", "476", "945"],
-      "answer": 2,
+      "options": ["945", "748", "476"],
+      "answer": 0,
       "game": 816
     },
     {
@@ -201,8 +201,8 @@
         { "guess": "378", "strikes": 1, "balls": 1 },
         { "guess": "583", "strikes": 1, "balls": 1 }
       ],
-      "options": ["381", "268", "162"],
-      "answer": 2,
+      "options": ["381", "162", "268"],
+      "answer": 1,
       "game": 1166
     },
     {
@@ -223,7 +223,7 @@
         { "guess": "539", "strikes": 0, "balls": 1 },
         { "guess": "283", "strikes": 1, "balls": 0 }
       ],
-      "options": ["724", "463", "185"],
+      "options": ["463", "724", "185"],
       "answer": 2,
       "game": 1206
     },
@@ -234,8 +234,8 @@
         { "guess": "247", "strikes": 0, "balls": 1 },
         { "guess": "419", "strikes": 1, "balls": 1 }
       ],
-      "options": ["614", "461", "947"],
-      "answer": 1,
+      "options": ["947", "614", "461"],
+      "answer": 2,
       "game": 1229
     },
     {
@@ -245,8 +245,8 @@
         { "guess": "824", "strikes": 0, "balls": 1 },
         { "guess": "781", "strikes": 1, "balls": 0 }
       ],
-      "options": ["621", "341", "169"],
-      "answer": 0,
+      "options": ["169", "621", "341"],
+      "answer": 1,
       "game": 1278
     },
     {
@@ -267,8 +267,8 @@
         { "guess": "731", "strikes": 0, "balls": 0 },
         { "guess": "645", "strikes": 1, "balls": 0 }
       ],
-      "options": ["285", "825", "389"],
-      "answer": 0,
+      "options": ["389", "285", "825"],
+      "answer": 1,
       "game": 1336
     },
     {
@@ -278,8 +278,8 @@
         { "guess": "986", "strikes": 0, "balls": 0 },
         { "guess": "375", "strikes": 1, "balls": 1 }
       ],
-      "options": ["352", "574", "317"],
-      "answer": 0,
+      "options": ["574", "352", "317"],
+      "answer": 1,
       "game": 1368
     }
   ]
