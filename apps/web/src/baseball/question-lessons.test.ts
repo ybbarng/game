@@ -1,29 +1,39 @@
 // 숫자야구 중급 「좋은 질문은 고르게 나눈다」·「후보 밖의 수 묻기」(docs/60-curriculum-baseball.md 2절 중급, 3절 차례 2).
-// 정답 판정·틀린 풀이·지름길·해설 숫자를 모두 엔진 답 묶음 `partitionOf`로 센다(question-quality.ts).
-// 장면 목록은 장면 고르기 도구(question-select-suite.ts)가 다시 골라도 같아야 한다.
+// 정답 판정·틀린 풀이·지름길·해설 숫자를 모두 엔진 답 묶음 `partitionOf`로 센다(answer-groups.ts·question-quality.ts).
+// 문제 목록은 장면 고르기 bench(question-select.strength.ts)가 남긴 기록이라, 여기서는 그 기록이 지금 소스로 만든 것인지와
+// 문제마다의 기준을 본다.
 import {
+  type Action,
   allNumbers,
+  type Clue,
   candidatesFor,
+  createBaseballScenario,
   PUZZLE_RULES,
   partitionOf,
   score,
 } from "@game/baseball-engine";
 import { describe, expect, it } from "vitest";
 
+import { averageLeftOf, canHit, sumSquares } from "./answer-groups";
+import { explainBaseball } from "./kit";
+import RECORD from "./question-bench.json";
+import { questionSourceCount, questionSourceHash } from "./question-hash-suite";
 import { QUESTION_PROBLEMS } from "./question-problems";
 import {
   bestQuestions,
   CRITERIA,
-  canHit,
+  hitChance,
   type QuestionConcept,
+  SHORTCUT_NAMES,
+  type ShortcutInput,
   shortcutHits,
   shortcutOk,
-  sumSquares,
   WITHOUT,
 } from "./question-quality";
-import { QUESTION_SELECT, selectProblems } from "./question-select-suite";
+import { QUESTION_SELECT } from "./question-select-suite";
 import { BASEBALL_LESSONS } from "./tutorial";
 import {
+  averageText,
   EVEN_EXPLAIN,
   EVEN_QUIZZES,
   OUTSIDE_EXPLAIN,
@@ -44,6 +54,8 @@ const named = QUIZZES.map(
       q,
     ] as const,
 );
+const evens = named.filter(([, q]) => q.problem.concept === "even");
+const outsides = named.filter(([, q]) => q.problem.concept === "outside");
 
 /** 단원(배우기 단원 id)마다 넣은 문제와 개념 */
 const UNITS: Record<
@@ -57,15 +69,27 @@ const UNITS: Record<
 const isCandidate = (q: QuestionQuiz, o: string) =>
   canHit(partitionOf(o, q.candidates), DIGITS);
 
-describe("장면 고르기", () => {
-  it("컴퓨터 세 단계가 둔 판에서 다시 고르면 문제 목록과 같다", () => {
-    expect(selectProblems()).toEqual(QUESTION_PROBLEMS);
+/** 보기 가운데 후보인 것(화면 차례) */
+const insideOf = (q: QuestionQuiz) =>
+  q.problem.options.filter((o) => isCandidate(q, o));
+
+const inputOf = (q: QuestionQuiz): ShortcutInput => ({
+  options: q.problem.options,
+  clues: q.problem.clues,
+  candidates: q.candidates,
+  digits: DIGITS,
+});
+
+describe("문제 기록", () => {
+  it("기록은 지금 소스(엔진·컴퓨터·난수·셈·고르기 열두 파일)로 고른 것이다. 다르면 bench를 UPDATE=1로 다시 돌린다", () => {
+    expect(questionSourceCount()).toBe(12);
+    expect(RECORD.source).toBe(questionSourceHash());
   });
 
-  it("문제는 고르게 나눈다 15개, 후보 밖 10개이고 장면은 앞선 질문 한~세 개, 남은 후보 5~10개다", () => {
-    expect(EVEN_QUIZZES).toHaveLength(QUESTION_SELECT.perConcept.even);
-    expect(OUTSIDE_QUIZZES).toHaveLength(QUESTION_SELECT.perConcept.outside);
+  it("문제는 고르게 나눈다 15개, 후보 밖 10개이고, 장면은 판마다 하나, 앞선 질문 한~세 개, 남은 후보 5~10개다", () => {
     expect([EVEN_QUIZZES.length, OUTSIDE_QUIZZES.length]).toEqual([15, 10]);
+    expect(QUESTION_SELECT.perConcept).toEqual({ even: 15, outside: 10 });
+    expect(new Set(QUESTION_PROBLEMS.map((p) => p.game)).size).toBe(25);
     for (const q of QUIZZES) {
       expect(q.problem.clues.length).toBeGreaterThanOrEqual(1);
       expect(q.problem.clues.length).toBeLessThanOrEqual(3);
@@ -100,24 +124,63 @@ describe("정답: 평균 남는 후보가 가장 작은 보기, 다른 기준으
     expect(bestQuestions(q.candidates, ALL, "spread")).toContain(correct);
   });
 
-  it.each(named.filter(([, q]) => q.problem.concept === "even"))(
-    "%s: 정답은 남은 후보이고, 정답보다 작은 오답 후보가 있다",
+  it.each(named)(
+    "%s: 맞히는 3S 묶음을 0개로 쳐도(바로 맞히는 덤을 쳐 줘도) 정답이 가장 작다",
     (_name, q) => {
-      const correct = q.problem.options[q.problem.answer] as string;
-      expect(isCandidate(q, correct)).toBe(true);
-      expect(
-        q.problem.options.some((o) => o < correct && isCandidate(q, o)),
-      ).toBe(true);
+      const { options, answer } = q.problem;
+      const withBonus = options.map((o) =>
+        partitionOf(o, q.candidates).reduce(
+          (s, g) =>
+            g.score.strikes === DIGITS
+              ? s
+              : s + g.numbers.length * g.numbers.length,
+          0,
+        ),
+      );
+      const best = withBonus[answer] as number;
+      withBonus.forEach((v, i) => {
+        if (i !== answer) expect(v, options[i]).toBeGreaterThan(best);
+      });
     },
   );
 
-  it.each(named.filter(([, q]) => q.problem.concept === "outside"))(
-    "%s: 정답은 후보 밖의 수이고, 오답에 남은 후보 가운데 가장 좋은 수(②)와 후보 밖의 수가 하나씩 있다",
+  it.each(evens)(
+    "%s: 정답은 남은 후보이고, 후보인 보기가 둘 넘게 있다",
+    (_name, q) => {
+      const correct = q.problem.options[q.problem.answer] as string;
+      expect(isCandidate(q, correct)).toBe(true);
+      expect(insideOf(q).length).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it("고르게 나눈다 문제: 정답의 후보 안 순위(작은 쪽부터)가 섞이고, 후보인 오답이 정답보다 큰 문제와 작은 문제가 모두 있다", () => {
+    const ranks = new Map<string, number>();
+    let larger = 0;
+    let smaller = 0;
+    for (const [, q] of evens) {
+      const inside = [...insideOf(q)].sort();
+      const correct = q.problem.options[q.problem.answer] as string;
+      const key = `${inside.indexOf(correct) + 1}/${inside.length}`;
+      ranks.set(key, (ranks.get(key) ?? 0) + 1);
+      if (inside.some((o) => o > correct)) larger++;
+      if (inside.some((o) => o < correct)) smaller++;
+    }
+    expect(Object.fromEntries(ranks)).toEqual({
+      "1/2": 5,
+      "2/2": 5,
+      "1/3": 2,
+      "2/3": 1,
+      "3/3": 2,
+    });
+    expect([larger, smaller]).toEqual([8, 8]);
+  });
+
+  it.each(outsides)(
+    "%s: 정답은 후보 밖의 수이고, 오답에 후보 가운데 가장 좋은 수(②)와 후보 밖의 수가 하나씩 있다",
     (_name, q) => {
       const { options, answer } = q.problem;
       expect(isCandidate(q, options[answer] as string)).toBe(false);
-      const wrong = options.filter((_, i) => i !== answer);
-      const inside = wrong.filter((o) => isCandidate(q, o));
+      const inside = insideOf(q);
       expect(inside).toHaveLength(1);
       expect(bestQuestions(q.candidates, q.candidates, "expected")).toContain(
         inside[0],
@@ -127,15 +190,45 @@ describe("정답: 평균 남는 후보가 가장 작은 보기, 다른 기준으
 });
 
 describe("개념 짝: 문제는 가르치는 개념 하나 때문에 풀린다", () => {
-  it.each(named)(
-    "%s: 그 개념만 모르는 풀이로는 정답이 나오지 않는다",
+  const chance = (q: QuestionQuiz, concept: QuestionConcept) =>
+    hitChance(
+      WITHOUT[concept](q.candidates, q.problem.options, DIGITS),
+      q.problem.answer,
+    );
+
+  it.each(evens)(
+    "%s: 「고르게 나눈다」만 모르는 풀이(후보 아무거나 찍기)로는 정답이 정해지지 않는다(맞힐 확률 1/2 이하)",
     (_name, q) => {
-      const { concept, options, answer } = q.problem;
-      expect(WITHOUT[concept](q.candidates, options, DIGITS)).not.toBe(answer);
+      expect(chance(q, "even")).toBeLessThanOrEqual(1 / 2);
     },
   );
 
-  it("단원마다 문제는 그 단원의 개념 하나만 가르친다(같은 단원에 다른 개념이 없다)", () => {
+  it.each(outsides)(
+    "%s: 「후보 밖」만 모르는 풀이(후보 안에서만 고름)와 「고르게 나눈다」만 모르는 풀이 모두 틀린다",
+    (_name, q) => {
+      expect(chance(q, "outside")).toBe(0);
+      expect(chance(q, "even")).toBe(0);
+    },
+  );
+
+  it.each(evens)(
+    "%s: 같은 중급의 다른 개념 「후보 밖」만 모르는 풀이로는 정답이 나온다",
+    (_name, q) => {
+      expect(WITHOUT.outside(q.candidates, q.problem.options, DIGITS)).toEqual([
+        q.problem.answer,
+      ]);
+    },
+  );
+
+  it("개념만 모르는 풀이가 맞힐 기대값은 묶음 문제의 3분의 2보다 작다", () => {
+    const sum = (list: typeof named, concept: QuestionConcept) =>
+      list.reduce((s, [, q]) => s + chance(q, concept), 0);
+    expect(sum(evens, "even")).toBeCloseTo(6.667, 2);
+    expect(shortcutOk(sum(evens, "even"), evens.length)).toBe(true);
+    expect(sum(outsides, "outside")).toBe(0);
+  });
+
+  it("단원마다 문제는 그 단원의 개념 하나만 가르친다", () => {
     for (const [id, unit] of Object.entries(UNITS)) {
       const lesson = BASEBALL_LESSONS.find((l) => l.id === id);
       const quizzes = new Set(unit.quizzes.map((q) => q.quiz));
@@ -147,92 +240,122 @@ describe("개념 짝: 문제는 가르치는 개념 하나 때문에 풀린다",
       );
     }
   });
-
-  it.each(named.filter(([, q]) => q.problem.concept === "even"))(
-    "%s: 「후보 밖의 수 묻기」만 모르는 풀이(후보 안에서만 고름)로도 정답이 나온다",
-    (_name, q) => {
-      const { options, answer } = q.problem;
-      expect(WITHOUT.outside(q.candidates, options, DIGITS)).toBe(answer);
-    },
-  );
-
-  it.each(named.filter(([, q]) => q.problem.concept === "outside"))(
-    "%s: 후보 밖 문제는 「고르게 나눈다」를 바탕으로 해서, 그것만 몰라도(후보 찍기) 틀린다",
-    (_name, q) => {
-      const { options, answer } = q.problem;
-      expect(WITHOUT.even(q.candidates, options, DIGITS)).not.toBe(answer);
-    },
-  );
 });
 
-/** 개념 묶음의 지름길 입력 */
-const shortcutInputs = (quizzes: readonly QuestionQuiz[]) =>
-  quizzes.map((q) => ({
-    input: {
-      options: q.problem.options,
-      clues: q.problem.clues,
-      candidates: q.candidates,
-      digits: DIGITS,
+/** 예전 「고르게 나눈다」 목록(첫 PR). 오답 하나가 늘 정답보다 작은 후보였다 */
+const OLD_EVEN: readonly {
+  clues: Clue[];
+  options: string[];
+  answer: number;
+}[] = (
+  [
+    ["568:01 641:02 426:10", "716 415 274", 0],
+    ["398:00 756:10 246:01", "154 451 712", 1],
+    ["487:00 621:01 592:02", "239 578 915", 2],
+    ["987:10 367:00 912:11", "924 182 745", 0],
+    ["439:10 536:00 719:11", "417 879 328", 1],
+    ["586:01 367:00 415:02", "148 841 152", 2],
+    ["853:10 473:00 659:11", "951 869 213", 0],
+    ["145:00 973:10 928:01", "263 672 876", 1],
+    ["853:01 628:02 287:10", "265 142 486", 2],
+    ["645:10 735:11", "875 743 581", 0],
+    ["561:00 234:10 738:01", "279 297 984", 1],
+    ["954:01 418:00 639:02", "365 563 392", 2],
+    ["269:00 371:10 481:01", "875 354 479", 0],
+    ["149:00 267:10 253:01", "568 837 542", 1],
+    ["528:01 483:01 876:10", "274 891 372", 2],
+  ] as const
+).map(([clues, options, answer]) => ({
+  clues: clues.split(" ").map((c) => {
+    const [guess, sb] = c.split(":") as [string, string];
+    return { guess, strikes: Number(sb[0]), balls: Number(sb[1]) };
+  }),
+  options: options.split(" "),
+  answer,
+}));
+
+describe("지름길: 어느 겉모습 풀이도 개념 묶음 문제의 3분의 2 넘게 맞히지 못한다(기대값)", () => {
+  const hitsOf = (list: typeof named) =>
+    shortcutHits(
+      list.map(([, q]) => ({ input: inputOf(q), answer: q.problem.answer })),
+    );
+
+  it("지름길은 빼기 두 번까지와 고르기 열아홉 가지를 이은 2,755가지다", () => {
+    expect(SHORTCUT_NAMES).toHaveLength(2755);
+    expect(new Set(SHORTCUT_NAMES).size).toBe(2755);
+  });
+
+  it.each([
+    ["고르게 나눈다", evens, 7],
+    ["후보 밖", outsides, 6],
+  ] as const)(
+    "%s: 모든 지름길이 기준 안이고, 가장 많이 맞힌 것은 %i개다",
+    (_name, list, top) => {
+      const hits = hitsOf(list);
+      const over = [...hits].filter(([, h]) => !shortcutOk(h, list.length));
+      expect(over).toEqual([]);
+      expect(Math.max(...hits.values())).toBeCloseTo(top, 6);
     },
-    answer: q.problem.answer,
-  }));
+  );
 
-describe("지름길: 어느 겉모습 풀이도 개념 묶음 문제의 3분의 2 넘게 맞히지 못한다", () => {
-  it("고르게 나눈다 15문제에서 지름길마다 맞힌 수", () => {
-    const hits = shortcutHits(shortcutInputs(EVEN_QUIZZES));
-    expect(Object.fromEntries(hits)).toEqual({
-      "화면 첫 보기": 5,
-      "화면 둘째 보기": 5,
-      "화면 셋째 보기": 5,
-      "가장 작은 수": 0,
-      "가장 큰 수": 9,
-      "가운데 크기의 수": 6,
-      "후보인 수": 5,
-      "후보가 아닌 수": 0,
-      "후보 가운데 가장 작은 수": 0,
-      "후보 가운데 가장 큰 수": 9,
-      "후보가 아닌 수 가운데 가장 작은 수": 0,
-      "후보가 아닌 수 가운데 가장 큰 수": 0,
-      "앞 질문과 겹치는 숫자가 가장 적은 수": 4,
-      "앞 질문과 겹치는 숫자가 가장 많은 수": 0,
-      "앞 질문과 같은 자리 숫자가 가장 적은 수": 2,
-      "앞 질문과 같은 자리 숫자가 가장 많은 수": 1,
-      "지운 숫자를 쓰지 않는 수": 5,
-      "지운 숫자를 쓰는 수": 1,
+  it("검토에서 짚은 지름길과 그 반대쪽(맞힌 수 기대값)", () => {
+    const even = hitsOf(evens);
+    const outside = hitsOf(outsides);
+    const pick = (m: Map<string, number>, names: string[]) =>
+      Object.fromEntries(names.map((n) => [n, m.get(n)]));
+    expect(
+      pick(even, [
+        "후보가 아닌 수 빼기 → 가장 작은 수",
+        "후보가 아닌 수 빼기 → 둘째로 작은 수",
+        "후보가 아닌 수 빼기 → 가장 큰 수",
+        "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기",
+        "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 아무거나",
+        "후보가 아닌 수 빼기 → 아무거나",
+      ]),
+    ).toEqual({
+      "후보가 아닌 수 빼기 → 가장 작은 수": 7,
+      "후보가 아닌 수 빼기 → 둘째로 작은 수": 6,
+      "후보가 아닌 수 빼기 → 가장 큰 수": 7,
+      "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기": 7,
+      "후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 아무거나": 6.5,
+      "후보가 아닌 수 빼기 → 아무거나": 6.666666666666666,
     });
-    for (const [name, h] of hits)
-      expect(shortcutOk(h, EVEN_QUIZZES.length), name).toBe(true);
+    expect(
+      pick(outside, [
+        "후보인 수 빼기 → 아무거나",
+        "후보인 수 빼기 → 지운 숫자를 쓰는 수 빼기 → 아무거나",
+        "후보인 수 빼기 → 지운 숫자를 쓰지 않는 수 빼기 → 아무거나",
+        "후보가 아닌 수",
+      ]),
+    ).toEqual({
+      "후보인 수 빼기 → 아무거나": 5,
+      "후보인 수 빼기 → 지운 숫자를 쓰는 수 빼기 → 아무거나": 5.5,
+      "후보인 수 빼기 → 지운 숫자를 쓰지 않는 수 빼기 → 아무거나": 4.5,
+      "후보가 아닌 수": 5,
+    });
   });
 
-  it("후보 밖 10문제에서 지름길마다 맞힌 수", () => {
-    const hits = shortcutHits(shortcutInputs(OUTSIDE_QUIZZES));
-    expect(Object.fromEntries(hits)).toEqual({
-      "화면 첫 보기": 4,
-      "화면 둘째 보기": 3,
-      "화면 셋째 보기": 3,
-      "가장 작은 수": 1,
-      "가장 큰 수": 5,
-      "가운데 크기의 수": 4,
-      "후보인 수": 0,
-      "후보가 아닌 수": 4,
-      "후보 가운데 가장 작은 수": 0,
-      "후보 가운데 가장 큰 수": 0,
-      "후보가 아닌 수 가운데 가장 작은 수": 5,
-      "후보가 아닌 수 가운데 가장 큰 수": 5,
-      "앞 질문과 겹치는 숫자가 가장 적은 수": 2,
-      "앞 질문과 겹치는 숫자가 가장 많은 수": 0,
-      "앞 질문과 같은 자리 숫자가 가장 적은 수": 3,
-      "앞 질문과 같은 자리 숫자가 가장 많은 수": 0,
-      "지운 숫자를 쓰지 않는 수": 5,
-      "지운 숫자를 쓰는 수": 2,
-    });
-    for (const [name, h] of hits)
-      expect(shortcutOk(h, OUTSIDE_QUIZZES.length), name).toBe(true);
+  it("지름길 셈은 예전 목록의 「후보 가운데 둘째로 작은 수」(15/15)를 잡는다", () => {
+    const hits = shortcutHits(
+      OLD_EVEN.map((p) => ({
+        input: {
+          options: p.options,
+          clues: p.clues,
+          candidates: candidatesFor(RULES, p.clues),
+          digits: DIGITS,
+        },
+        answer: p.answer,
+      })),
+    );
+    expect(
+      hits.get("후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 가장 작은 수"),
+    ).toBe(15);
+    expect(shortcutOk(15, 15)).toBe(false);
   });
 
-  it("지름길 기준은 「맞힌 수 < 문제 수 × 2/3」이다(15문제면 9개까지, 10문제면 6개까지)", () => {
-    expect([shortcutOk(9, 15), shortcutOk(10, 15)]).toEqual([true, false]);
-    expect([shortcutOk(6, 10), shortcutOk(7, 10)]).toEqual([true, false]);
+  it("지름길 기준은 「맞힌 수 기대값 < 문제 수 × 2/3」이다(15문제면 10 미만, 10문제면 6.67 미만)", () => {
+    expect([shortcutOk(9.99, 15), shortcutOk(10, 15)]).toEqual([true, false]);
+    expect([shortcutOk(6.6, 10), shortcutOk(7, 10)]).toEqual([true, false]);
   });
 });
 
@@ -250,7 +373,6 @@ function shownSum(explain: string, option: string) {
     return a as number;
   });
   return {
-    groups: m[1] as string,
     sizes,
     total: Number(m[3]),
     rough: m[4] !== undefined,
@@ -305,16 +427,47 @@ describe("문제 글: 숫자는 모두 엔진 셈에서 온다", () => {
   );
 
   it.each(named)(
-    "%s: 해설 끝은 정답과, 그 개념만 모르는 풀이가 고르는 보기를 짚는다",
+    "%s: 해설 끝은 정답을 짚고, 한 가지 찍기(가장 작은 수부터 등)를 기준으로 말하지 않는다",
     (_name, q) => {
       const { options, answer, concept } = q.problem;
       const explain = plain(q.quiz.explain);
       const correct = options[answer] as string;
-      const wrongPick = options[
-        WITHOUT[concept](q.candidates, options, DIGITS)
-      ] as string;
       expect(explain).toMatch(new RegExp(`${correct}[은는] `));
-      expect(explain).toMatch(new RegExp(`${wrongPick}[을를] 묻는 것보다`));
+      expect(explain).not.toMatch(/가장 작은 (수|후보)부터|숫자가 가장 작은/);
+      if (concept === "even")
+        expect(explain).toContain("후보를 하나 찍어 묻기보다");
+      else
+        expect(explain).toContain(
+          `후보 가운데 평균 남는 후보가 가장 작은 ${insideOf(q)[0]}`,
+        );
+    },
+  );
+});
+
+describe("다시 보기 해설과 같은 셈", () => {
+  it.each(named)(
+    "%s: 다시 보기 해설이 보기마다 보이는 평균 남는 후보는 단원 해설과 같은 값이다",
+    (_name, q) => {
+      const state = createBaseballScenario({
+        rules: RULES,
+        secret: q.candidates[0] as string,
+        guesses: q.problem.clues.map((c) => c.guess),
+      });
+      for (const o of q.problem.options) {
+        const action: Action = { type: "guess", guess: o };
+        const review = explainBaseball(
+          state,
+          { seat: 0, action },
+          null,
+          0,
+          () => "나",
+        );
+        const value = averageLeftOf(o, q.candidates);
+        expect(review.reasons[0]).toContain(`평균 ${value.toFixed(1)}개`);
+        expect(averageText(partitionOf(o, q.candidates))).toMatch(
+          new RegExp(`${Math.round(value * 10) / 10}개$`),
+        );
+      }
     },
   );
 });
@@ -336,6 +489,7 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
       expect(text).toContain(
         "묶음마다 묶음 크기 × 묶음 크기를 더해 묻기 전 남은 후보 수로 나눠요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.",
       );
+      expect(text).not.toMatch(/가장 작은 수부터/);
       const lesson = BASEBALL_LESSONS.find((l) => l.id === id);
       expect(lesson?.steps).toContain(step);
     },
@@ -349,27 +503,7 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(text).toContain("평균 남는 후보는 약 118개예요.");
   });
 
-  it.each(named)(
-    "%s: 설명대로 맞히는 3S 묶음을 0개로 쳐도(바로 맞히는 덤을 쳐 줘도) 정답이 가장 작다",
-    (_name, q) => {
-      const { options, answer } = q.problem;
-      const withBonus = options.map((o) =>
-        partitionOf(o, q.candidates).reduce(
-          (s, g) =>
-            g.score.strikes === DIGITS
-              ? s
-              : s + g.numbers.length * g.numbers.length,
-          0,
-        ),
-      );
-      const best = withBonus[answer] as number;
-      withBonus.forEach((v, i) => {
-        if (i !== answer) expect(v, options[i]).toBeGreaterThan(best);
-      });
-    },
-  );
-
-  it("단원 안 문제 차례는 설명 → 문제, 정답 자리는 셋 모두 쓴다", () => {
+  it("단원 안 문제 차례는 설명 → 문제다(정답 화면 자리는 지름길 시험의 화면 자리 고르기가 본다)", () => {
     for (const [id, unit] of Object.entries(UNITS)) {
       const steps = BASEBALL_LESSONS.find((l) => l.id === id)?.steps ?? [];
       const explain = id === "narrow" ? EVEN_EXPLAIN : OUTSIDE_EXPLAIN;
@@ -377,8 +511,6 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
         explain,
         ...unit.quizzes.map((q) => q.quiz),
       ]);
-      const at = new Set(unit.quizzes.map((q) => q.problem.answer));
-      expect(at).toEqual(new Set([0, 1, 2]));
     }
   });
 });

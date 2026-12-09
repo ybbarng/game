@@ -1,0 +1,286 @@
+{
+  "source": "f6328c5549fa18af",
+  "perConcept": { "even": 15, "outside": 10 },
+  "maxClues": 3,
+  "minCandidates": 5,
+  "maxCandidates": 10,
+  "worseRatio": 1.2,
+  "options": 3,
+  "outsidePool": 8,
+  "perScene": 16,
+  "problems": [
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "487", "strikes": 0, "balls": 0 },
+        { "guess": "621", "strikes": 0, "balls": 1 },
+        { "guess": "592", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["562", "239", "915"],
+      "answer": 2,
+      "game": 27
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "148", "strikes": 0, "balls": 1 },
+        { "guess": "964", "strikes": 1, "balls": 0 },
+        { "guess": "921", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["741", "372", "324"],
+      "answer": 0,
+      "game": 120
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "528", "strikes": 0, "balls": 1 },
+        { "guess": "483", "strikes": 0, "balls": 1 },
+        { "guess": "876", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["236", "246", "938"],
+      "answer": 0,
+      "game": 148
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "567", "strikes": 0, "balls": 0 },
+        { "guess": "821", "strikes": 0, "balls": 2 },
+        { "guess": "918", "strikes": 0, "balls": 1 }
+      ],
+      "options": ["219", "382", "132"],
+      "answer": 2,
+      "game": 155
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "685", "strikes": 0, "balls": 2 },
+        { "guess": "538", "strikes": 2, "balls": 0 },
+        { "guess": "536", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["518", "592", "721"],
+      "answer": 2,
+      "game": 236
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "634", "strikes": 0, "balls": 1 },
+        { "guess": "328", "strikes": 0, "balls": 0 },
+        { "guess": "561", "strikes": 2, "balls": 0 }
+      ],
+      "options": ["517", "967", "567"],
+      "answer": 0,
+      "game": 258
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "479", "strikes": 0, "balls": 1 },
+        { "guess": "391", "strikes": 1, "balls": 0 },
+        { "guess": "751", "strikes": 0, "balls": 1 }
+      ],
+      "options": ["695", "367", "345"],
+      "answer": 0,
+      "game": 279
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "452", "strikes": 0, "balls": 2 },
+        { "guess": "824", "strikes": 2, "balls": 0 }
+      ],
+      "options": ["946", "729", "124"],
+      "answer": 0,
+      "game": 289
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "215", "strikes": 0, "balls": 0 },
+        { "guess": "698", "strikes": 0, "balls": 2 },
+        { "guess": "469", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["867", "839", "317"],
+      "answer": 0,
+      "game": 384
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "951", "strikes": 0, "balls": 0 },
+        { "guess": "648", "strikes": 1, "balls": 1 },
+        { "guess": "368", "strikes": 0, "balls": 1 }
+      ],
+      "options": ["842", "624", "275"],
+      "answer": 0,
+      "game": 414
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "325", "strikes": 0, "balls": 0 },
+        { "guess": "841", "strikes": 0, "balls": 1 },
+        { "guess": "789", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["781", "768", "486"],
+      "answer": 2,
+      "game": 502
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "739", "strikes": 0, "balls": 0 },
+        { "guess": "124", "strikes": 0, "balls": 2 },
+        { "guess": "245", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["281", "658", "218"],
+      "answer": 2,
+      "game": 565
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "394", "strikes": 0, "balls": 1 },
+        { "guess": "123", "strikes": 0, "balls": 0 },
+        { "guess": "456", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["659", "475", "468"],
+      "answer": 2,
+      "game": 704
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "159", "strikes": 0, "balls": 1 },
+        { "guess": "213", "strikes": 0, "balls": 0 },
+        { "guess": "546", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["584", "568", "496"],
+      "answer": 0,
+      "game": 766
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "249", "strikes": 0, "balls": 0 },
+        { "guess": "135", "strikes": 0, "balls": 2 },
+        { "guess": "356", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["857", "361", "683"],
+      "answer": 0,
+      "game": 812
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "436", "strikes": 0, "balls": 1 },
+        { "guess": "123", "strikes": 0, "balls": 0 },
+        { "guess": "547", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["748", "476", "945"],
+      "answer": 2,
+      "game": 816
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "283", "strikes": 0, "balls": 1 },
+        { "guess": "942", "strikes": 0, "balls": 0 },
+        { "guess": "736", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["361", "867", "317"],
+      "answer": 2,
+      "game": 1155
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "378", "strikes": 1, "balls": 1 },
+        { "guess": "583", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["381", "268", "162"],
+      "answer": 2,
+      "game": 1166
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "237", "strikes": 0, "balls": 1 },
+        { "guess": "893", "strikes": 0, "balls": 1 },
+        { "guess": "758", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["254", "351", "263"],
+      "answer": 0,
+      "game": 1188
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "317", "strikes": 0, "balls": 1 },
+        { "guess": "539", "strikes": 0, "balls": 1 },
+        { "guess": "283", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["185", "724", "463"],
+      "answer": 0,
+      "game": 1206
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "852", "strikes": 0, "balls": 0 },
+        { "guess": "247", "strikes": 0, "balls": 1 },
+        { "guess": "419", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["461", "614", "947"],
+      "answer": 0,
+      "game": 1229
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "475", "strikes": 0, "balls": 1 },
+        { "guess": "824", "strikes": 0, "balls": 1 },
+        { "guess": "781", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["341", "169", "621"],
+      "answer": 2,
+      "game": 1278
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "173", "strikes": 0, "balls": 0 },
+        { "guess": "295", "strikes": 1, "balls": 1 },
+        { "guess": "492", "strikes": 0, "balls": 1 }
+      ],
+      "options": ["869", "258", "985"],
+      "answer": 2,
+      "game": 1298
+    },
+    {
+      "concept": "outside",
+      "clues": [
+        { "guess": "276", "strikes": 0, "balls": 1 },
+        { "guess": "731", "strikes": 0, "balls": 0 },
+        { "guess": "645", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["825", "389", "285"],
+      "answer": 2,
+      "game": 1336
+    },
+    {
+      "concept": "even",
+      "clues": [
+        { "guess": "463", "strikes": 0, "balls": 1 },
+        { "guess": "986", "strikes": 0, "balls": 0 },
+        { "guess": "375", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["574", "352", "317"],
+      "answer": 1,
+      "game": 1368
+    }
+  ]
+}

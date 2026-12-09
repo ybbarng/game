@@ -676,14 +676,14 @@ test(
     await page.screenshot({ path: info.outputPath("baseball-learn-even.png") });
     await next();
     await answer(
-      ["716", "451", "915", "924", "879", "152", "951", "672"].concat([
-        "486",
-        "875",
-        "297",
-        "392",
-        "875",
-        "837",
-        "372",
+      ["915", "236", "132", "695", "867", "842", "218", "468"].concat([
+        "584",
+        "945",
+        "317",
+        "185",
+        "461",
+        "985",
+        "352",
       ]),
       "baseball-learn-even-quiz.png",
     );
@@ -756,16 +756,16 @@ test(
     await next();
     // 정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다
     for (const [i, option] of [
-      "356",
-      "153",
-      "231",
-      "761",
-      "465",
-      "239",
+      "741",
+      "721",
+      "517",
+      "946",
+      "486",
+      "857",
+      "162",
       "254",
-      "456",
-      "273",
-      "142",
+      "621",
+      "285",
     ].entries()) {
       await page.getByRole("button", { name: option, exact: true }).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();

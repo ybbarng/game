@@ -279,7 +279,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         hint: "지금까지 받은 답과 모두 맞는 수만 물어요.",
         scenario: null,
         check: solveWithin(10),
-        success: "맞혔어요! 이제 서로 맞히기에서 컴퓨터나 친구와 겨뤄 보세요.",
+        success:
+          "맞혔어요! 이어서 후보가 아닌 수를 묻는 편이 더 나을 때를 알아봐요.",
         fail: "아쉬워요. 아웃·볼·스트라이크를 하나씩 따져 후보를 좁혀 다시 해 봐요.",
       },
       OUTSIDE_EXPLAIN,

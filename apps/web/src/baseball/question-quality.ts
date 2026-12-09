@@ -1,54 +1,25 @@
 /*
  * 숫자야구 중급 「좋은 질문은 고르게 나눈다」·「후보 밖의 수 묻기」의 셈(docs/60-curriculum-baseball.md 1절·2절 중급).
- * 모든 셈은 엔진의 답 묶음 함수 `partitionOf`를 거친다: 질문의 좋고 나쁨(평균 남는 후보·고르게 나뉨·가장 큰 묶음),
- * 1절 표의 물을 수 고르는 법 ①~④, 문제의 정답 판정, 개념 하나만 모르는 풀이, 겉모습만 보는 지름길 풀이.
+ * 모든 셈은 엔진의 답 묶음 함수 `partitionOf`와 answer-groups.ts의 값을 거친다: 1절 표의 물을 수 고르는 법 ①~④,
+ * 문제의 정답 판정, 개념 하나만 모르는 풀이, 겉모습만 보는 지름길 풀이.
  */
 import {
   type AnswerGroup,
   allNumbers,
   type BaseballRules,
   type Clue,
-  candidatesFor,
   partitionOf,
 } from "@game/baseball-engine";
 
+import { canHit, largestGroup, spreadScore, sumSquares } from "./answer-groups";
+
 type Rules = Pick<BaseballRules, "digits" | "zero">;
-
-/* ───────────────────────── 질문 하나의 값 ───────────────────────── */
-
-/** 묶음 크기의 제곱 합. 남은 후보 수로 나누면 평균 남는 후보(0절)다. 정수라 견줄 때 끝자리 오차가 없다 */
-export const sumSquares = (groups: readonly AnswerGroup[]) =>
-  groups.reduce((s, g) => s + g.numbers.length * g.numbers.length, 0);
-
-/** 평균 남는 후보: 묶음마다 n × n을 더해 남은 후보 수로 나눈 값(1절 ③의 기준) */
-export function expectedLeft(groups: readonly AnswerGroup[]): number {
-  const total = groups.reduce((s, g) => s + g.numbers.length, 0);
-  return sumSquares(groups) / total;
-}
-
-/**
- * 고르게 나뉜 정도: 묶음마다 n × ln n을 더한 값(작을수록 고르다, 1절 ④의 기준 = 엔트로피가 큼).
- * 같은 크기 묶음들이면 늘 같은 값이 나오게 작은 묶음부터 더한다
- */
-export const spreadScore = (groups: readonly AnswerGroup[]) =>
-  groups
-    .map((g) => g.numbers.length)
-    .sort((a, b) => a - b)
-    .reduce((s, n) => s + n * Math.log(n), 0);
-
-/** 가장 큰 묶음의 크기(운 나쁠 때 남는 후보) */
-export const largestGroup = (groups: readonly AnswerGroup[]) =>
-  Math.max(0, ...groups.map((g) => g.numbers.length));
-
-/** 이 질문으로 바로 맞힐 수 있나(물을 수가 남은 후보다 = 3S 묶음이 있다) */
-export const canHit = (groups: readonly AnswerGroup[], digits: number) =>
-  groups.some((g) => g.score.strikes === digits);
 
 /** 질문을 견주는 기준 셋. 값이 작을수록 좋은 질문이다 */
 export const CRITERIA = {
-  /** 평균 남는 후보(정답을 정하는 기준) */
+  /** 평균 남는 후보(정답을 정하는 기준, 1절 ③) */
   expected: sumSquares,
-  /** 고르게 나뉨(엔트로피) */
+  /** 고르게 나뉨(엔트로피, 1절 ④) */
   spread: spreadScore,
   /** 가장 큰 묶음 */
   largest: largestGroup,
@@ -135,7 +106,7 @@ export function solveAll(
 
 /* ───────────────────────── 문제: 보기 셋에서 고르기 ───────────────────────── */
 
-/** 문제가 가르치는 개념: 고르게 나눈다(보기가 모두 남은 후보) · 후보 밖의 수가 더 나을 때가 있다 */
+/** 문제가 가르치는 개념: 고르게 나눈다(정답이 남은 후보) · 후보 밖의 수가 더 나을 때가 있다(정답이 후보 밖의 수) */
 export type QuestionConcept = "even" | "outside";
 
 /** 문제 장면: 세 자리·1~9에서 지금까지 물은 수와 답, 화면 차례의 보기 셋, 정답 보기 번호 */
@@ -144,7 +115,7 @@ export interface QuestionProblem {
   clues: readonly Clue[];
   options: readonly string[];
   answer: number;
-  /** 장면을 가져온 판(모든 비밀 수를 작은 차례로 둔 번호, 장면 고르기 도구가 적음) */
+  /** 장면을 가져온 판(장면 고르기 도구가 적음) */
   game: number;
 }
 
@@ -156,74 +127,80 @@ export function optionGroups(
   return options.map((o) => partitionOf(o, candidates));
 }
 
-/** 장면의 남은 후보 */
-export const problemCandidates = (rules: Rules, clues: readonly Clue[]) =>
-  candidatesFor(rules, clues);
-
-/** 값이 가장 작은 보기 번호(같으면 앞 보기) */
-function argMin(values: readonly number[]): number {
-  let at = 0;
-  values.forEach((v, i) => {
-    if (v < (values[at] as number)) at = i;
-  });
-  return at;
+/** 값이 가장 작은 보기 번호들 */
+function argMins(
+  values: readonly number[],
+  among: readonly number[],
+): number[] {
+  const best = Math.min(...among.map((i) => values[i] as number));
+  return among.filter((i) => values[i] === best);
 }
 
-/** 정답 판정: 평균 남는 후보가 가장 작은 보기 */
+/** 정답 판정: 평균 남는 후보가 가장 작은 보기(하나여야 한다) */
 export function pickBest(
   candidates: readonly string[],
   options: readonly string[],
 ): number {
-  return argMin(optionGroups(candidates, options).map(sumSquares));
+  const values = optionGroups(candidates, options).map(sumSquares);
+  const best = argMins(
+    values,
+    options.map((_, i) => i),
+  );
+  if (best.length !== 1) throw new Error(`정답 보기가 ${best.length}개`);
+  return best[0] as number;
 }
 
 /**
- * 「고르게 나눈다」만 모르는 풀이: 묶음을 견주지 않고 남은 후보 가운데 하나를 찍는다.
- * 보기 가운데 후보(3S 묶음이 있는 수)를 1절 ①처럼 가장 작은 수부터 고른다. 후보가 없으면 가장 작은 보기
+ * 개념 하나만 모르는 풀이: 그 풀이가 고를 수 있는 보기들(이 가운데 아무거나 고른다).
+ * 맞힐 확률은 정답이 들어 있으면 1 ÷ 보기 수, 없으면 0
  */
-export function pickWithoutEven(
+export type PartialSolver = (
   candidates: readonly string[],
   options: readonly string[],
   digits: number,
-): number {
-  const groups = optionGroups(candidates, options);
-  const hits = options.flatMap((o, i) =>
-    canHit(groups[i] as AnswerGroup[], digits) ? [[o, i] as const] : [],
+) => number[];
+
+/** 후보인 보기(3S 묶음이 있는 수) */
+function insideOptions(
+  candidates: readonly string[],
+  options: readonly string[],
+  digits: number,
+): number[] {
+  return optionGroups(candidates, options).flatMap((g, i) =>
+    canHit(g, digits) ? [i] : [],
   );
-  const pool = hits.length > 0 ? hits : options.map((o, i) => [o, i] as const);
-  return [...pool].sort(([a], [b]) => a.localeCompare(b))[0]?.[1] as number;
 }
+
+/** 「고르게 나눈다」만 모르는 풀이: 묶음을 견주지 않고 후보 가운데 아무거나 찍는다(후보가 없으면 아무 보기나) */
+export const pickWithoutEven: PartialSolver = (candidates, options, digits) => {
+  const inside = insideOptions(candidates, options, digits);
+  return inside.length > 0 ? inside : options.map((_, i) => i);
+};
 
 /**
  * 「후보 밖의 수 묻기」만 모르는 풀이: 후보 안에서만 고른다. 후보인 보기 가운데 평균 남는 후보가 가장 작은 것
  * (후보인 보기가 없으면 모든 보기에서)
  */
-export function pickWithoutOutside(
-  candidates: readonly string[],
-  options: readonly string[],
-  digits: number,
-): number {
-  const groups = optionGroups(candidates, options);
-  const inside = options.flatMap((_, i) =>
-    canHit(groups[i] as AnswerGroup[], digits) ? [i] : [],
-  );
+export const pickWithoutOutside: PartialSolver = (
+  candidates,
+  options,
+  digits,
+) => {
+  const inside = insideOptions(candidates, options, digits);
   const pool = inside.length > 0 ? inside : options.map((_, i) => i);
-  const values = pool.map((i) => sumSquares(groups[i] as AnswerGroup[]));
-  return pool[argMin(values)] as number;
-}
+  const values = optionGroups(candidates, options).map(sumSquares);
+  return argMins(values, pool);
+};
 
 /** 개념마다 그 개념만 모르는 풀이 */
-export const WITHOUT: Record<
-  QuestionConcept,
-  (
-    candidates: readonly string[],
-    options: readonly string[],
-    digits: number,
-  ) => number
-> = {
+export const WITHOUT: Record<QuestionConcept, PartialSolver> = {
   even: pickWithoutEven,
   outside: pickWithoutOutside,
 };
+
+/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률 */
+export const hitChance = (picks: readonly number[], answer: number) =>
+  picks.includes(answer) ? 1 / picks.length : 0;
 
 /* ───────────────────────── 지름길 풀이 ───────────────────────── */
 
@@ -235,153 +212,172 @@ export interface ShortcutInput {
   digits: number;
 }
 
-export interface Shortcut {
-  name: string;
-  pick(input: ShortcutInput): number;
+/** 보기 하나의 겉모습(지름길이 보는 값) */
+interface OptionFacts {
+  /** 수의 크기 */
+  num: number;
+  /** 후보면 1 */
+  cand: number;
+  /** 앞서 물은 수에 나온 숫자를 몇 개 쓰나 */
+  shared: number;
+  /** 앞서 물은 수와 같은 자리에 같은 숫자가 몇 개인가 */
+  same: number;
+  /** 남은 후보 어디에도 없는 숫자(지운 숫자)를 쓰면 1 */
+  erased: number;
+  /** 화면 자리 */
+  pos: number;
 }
 
-/** 값이 가장 큰(또는 작은) 보기. 같은 값이 여럿이면 화면 앞 보기 */
-function byValue(
-  options: readonly string[],
-  value: (o: string) => number,
-  want: "min" | "max",
-): number {
-  const values = options.map(value);
-  const target = want === "min" ? Math.min(...values) : Math.max(...values);
-  return values.indexOf(target);
+function factsOf(input: ShortcutInput): OptionFacts[] {
+  const { options, clues, candidates, digits } = input;
+  return options.map((o, pos) => ({
+    num: Number(o),
+    cand: canHit(partitionOf(o, candidates), digits) ? 1 : 0,
+    shared: [...o].filter((d) => clues.some((c) => c.guess.includes(d))).length,
+    same: [...o].filter((d, i) => clues.some((c) => c.guess[i] === d)).length,
+    erased: [...o].some((d) => !candidates.some((c) => c.includes(d))) ? 1 : 0,
+    pos,
+  }));
 }
 
-/** 조건에 맞는 첫 보기(없으면 첫 보기) */
-const firstWhere = (options: readonly string[], ok: (o: string) => boolean) =>
-  Math.max(0, options.findIndex(ok));
-
-/** 앞서 물은 수에 나온 숫자를 몇 개 쓰나 */
-const sharedDigits = (o: string, clues: readonly Clue[]) =>
-  [...o].filter((d) => clues.some((c) => c.guess.includes(d))).length;
-
-/** 앞서 물은 수와 같은 자리에 같은 숫자가 몇 개인가 */
-const samePlaces = (o: string, clues: readonly Clue[]) =>
-  [...o].filter((d, i) => clues.some((c) => c.guess[i] === d)).length;
-
-/** 남은 후보 어디에도 없는 숫자(지운 숫자)를 쓰나 */
-const usesErased = (o: string, candidates: readonly string[]) =>
-  [...o].some((d) => !candidates.some((c) => c.includes(d)));
-
-const isCandidate = (input: ShortcutInput, o: string) =>
-  canHit(partitionOf(o, input.candidates), input.digits);
-
-/** 후보인(또는 후보가 아닌) 보기 가운데 가장 작은·큰 수(그런 보기가 없으면 모든 보기에서) */
-function extremeWhere(
-  input: ShortcutInput,
-  inside: boolean,
-  want: "min" | "max",
-): number {
-  const pool = input.options.filter((o) => isCandidate(input, o) === inside);
-  const from = pool.length > 0 ? pool : input.options;
-  return byValue(
-    input.options,
-    (o) =>
-      from.includes(o)
-        ? Number(o)
-        : want === "min"
-          ? Number.POSITIVE_INFINITY
-          : Number.NEGATIVE_INFINITY,
-    want,
-  );
-}
-
-/**
- * 개념 없이 겉모습만 보고 고르는 풀이. 화면 자리, 수의 크기, 후보인지, 앞 질문과 겹치는 숫자·자리, 지운 숫자를
- * 쓰는지를 정답·오답 양쪽 방향으로 본다(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」)
- */
-export const SHORTCUTS: readonly Shortcut[] = [
-  { name: "화면 첫 보기", pick: () => 0 },
-  { name: "화면 둘째 보기", pick: () => 1 },
-  { name: "화면 셋째 보기", pick: () => 2 },
+/** 겉모습 값마다 「가장 작은 것·큰 것」의 이름 */
+const FEATURES: readonly {
+  key: keyof OptionFacts;
+  min: string;
+  max: string;
+}[] = [
+  { key: "num", min: "가장 작은 수", max: "가장 큰 수" },
+  { key: "cand", min: "후보가 아닌 수", max: "후보인 수" },
   {
-    name: "가장 작은 수",
-    pick: ({ options }) => byValue(options, Number, "min"),
+    key: "shared",
+    min: "앞 질문과 겹치는 숫자가 가장 적은 수",
+    max: "앞 질문과 겹치는 숫자가 가장 많은 수",
   },
   {
-    name: "가장 큰 수",
-    pick: ({ options }) => byValue(options, Number, "max"),
+    key: "same",
+    min: "앞 질문과 같은 자리 숫자가 가장 적은 수",
+    max: "앞 질문과 같은 자리 숫자가 가장 많은 수",
   },
   {
-    name: "가운데 크기의 수",
-    pick: ({ options }) => {
-      const sorted = [...options].sort();
-      return options.indexOf(sorted[1] as string);
-    },
+    key: "erased",
+    min: "지운 숫자를 쓰지 않는 수",
+    max: "지운 숫자를 쓰는 수",
   },
-  {
-    name: "후보인 수",
-    pick: (input) => firstWhere(input.options, (o) => isCandidate(input, o)),
-  },
-  {
-    name: "후보가 아닌 수",
-    pick: (input) => firstWhere(input.options, (o) => !isCandidate(input, o)),
-  },
-  {
-    name: "후보 가운데 가장 작은 수",
-    pick: (input) => extremeWhere(input, true, "min"),
-  },
-  {
-    name: "후보 가운데 가장 큰 수",
-    pick: (input) => extremeWhere(input, true, "max"),
-  },
-  {
-    name: "후보가 아닌 수 가운데 가장 작은 수",
-    pick: (input) => extremeWhere(input, false, "min"),
-  },
-  {
-    name: "후보가 아닌 수 가운데 가장 큰 수",
-    pick: (input) => extremeWhere(input, false, "max"),
-  },
-  {
-    name: "앞 질문과 겹치는 숫자가 가장 적은 수",
-    pick: ({ options, clues }) =>
-      byValue(options, (o) => sharedDigits(o, clues), "min"),
-  },
-  {
-    name: "앞 질문과 겹치는 숫자가 가장 많은 수",
-    pick: ({ options, clues }) =>
-      byValue(options, (o) => sharedDigits(o, clues), "max"),
-  },
-  {
-    name: "앞 질문과 같은 자리 숫자가 가장 적은 수",
-    pick: ({ options, clues }) =>
-      byValue(options, (o) => samePlaces(o, clues), "min"),
-  },
-  {
-    name: "앞 질문과 같은 자리 숫자가 가장 많은 수",
-    pick: ({ options, clues }) =>
-      byValue(options, (o) => samePlaces(o, clues), "max"),
-  },
-  {
-    name: "지운 숫자를 쓰지 않는 수",
-    pick: ({ options, candidates }) =>
-      firstWhere(options, (o) => !usesErased(o, candidates)),
-  },
-  {
-    name: "지운 숫자를 쓰는 수",
-    pick: ({ options, candidates }) =>
-      firstWhere(options, (o) => usesErased(o, candidates)),
-  },
+  { key: "pos", min: "화면 첫 보기", max: "화면 마지막 보기" },
 ];
 
-/** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3, 화투 `shortcutOk`와 같은 기준) */
-export const shortcutOk = (hits: number, total: number) =>
-  total - hits > total / 3;
+/** 고르기: 남은 보기에서 고를 보기들(여럿이면 그 가운데 아무거나) */
+type Chooser = (
+  left: readonly number[],
+  facts: readonly OptionFacts[],
+) => number[];
 
-/** 문제 묶음에서 지름길마다 맞힌 수 */
+/** 남은 보기 가운데 값이 가장 작은(큰) 것들 */
+const extreme =
+  (key: keyof OptionFacts, want: "min" | "max"): Chooser =>
+  (left, facts) => {
+    const values = left.map((i) => (facts[i] as OptionFacts)[key]);
+    const target = want === "min" ? Math.min(...values) : Math.max(...values);
+    return left.filter((i) => (facts[i] as OptionFacts)[key] === target);
+  };
+
+/** 남은 보기를 값 차례로 놓았을 때 k번째(모자라면 남은 것 아무거나) */
+const kth =
+  (key: keyof OptionFacts, k: number, want: "small" | "large"): Chooser =>
+  (left, facts) => {
+    if (left.length < k) return [...left];
+    const sorted = [...left].sort(
+      (a, b) =>
+        ((facts[a] as OptionFacts)[key] - (facts[b] as OptionFacts)[key]) *
+        (want === "small" ? 1 : -1),
+    );
+    return [sorted[k - 1] as number];
+  };
+
+/** 빼기: 값이 가장 작은(큰) 보기를 뺀다. 다 빠지면 빼지 않는다 */
+interface Drop {
+  name: string;
+  apply(left: readonly number[], facts: readonly OptionFacts[]): number[];
+}
+const DROPS: readonly Drop[] = FEATURES.flatMap((f) =>
+  (["min", "max"] as const).map((want) => ({
+    name: `${want === "min" ? f.min : f.max} 빼기`,
+    apply(left: readonly number[], facts: readonly OptionFacts[]) {
+      const hit = extreme(f.key, want)(left, facts);
+      const rest = left.filter((i) => !hit.includes(i));
+      return rest.length > 0 ? rest : [...left];
+    },
+  })),
+);
+
+/** 고르기: 남은 보기에서 하나(값이 같은 것이 여럿이면 그 가운데 아무거나) */
+const PICKS: readonly { name: string; pick: Chooser }[] = [
+  { name: "아무거나", pick: (left) => [...left] },
+  ...FEATURES.flatMap((f) => [
+    { name: f.min, pick: extreme(f.key, "min") },
+    { name: f.max, pick: extreme(f.key, "max") },
+  ]),
+  ...[2, 3].flatMap((k) => [
+    {
+      name: `${k === 2 ? "둘" : "셋"}째로 작은 수`,
+      pick: kth("num", k, "small"),
+    },
+    {
+      name: `${k === 2 ? "둘" : "셋"}째로 큰 수`,
+      pick: kth("num", k, "large"),
+    },
+    {
+      name: `화면 ${k === 2 ? "둘" : "셋"}째 보기`,
+      pick: kth("pos", k, "small"),
+    },
+  ]),
+];
+
+/** 빼기 차례(없음, 하나, 서로 다른 둘) */
+const CHAINS: readonly (readonly Drop[])[] = [
+  [],
+  ...DROPS.map((d) => [d]),
+  ...DROPS.flatMap((a) => DROPS.filter((b) => b !== a).map((b) => [a, b])),
+];
+
+/** 지름길 이름: 「후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기」 */
+export const SHORTCUT_NAMES: readonly string[] = CHAINS.flatMap((chain) =>
+  PICKS.map((p) => [...chain.map((d) => d.name), p.name].join(" → ")),
+);
+
+/**
+ * 지름길마다 이 문제를 맞힐 확률(`SHORTCUT_NAMES` 차례). 보기 겉모습만 보고, 빼기를 두 번까지 한 뒤
+ * 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데 아무거나 고르니 1 ÷ 남은 수로 센다
+ */
+export function shortcutChances(
+  input: ShortcutInput,
+  answer: number,
+): Float64Array {
+  const facts = factsOf(input);
+  const all = facts.map((_, i) => i);
+  const out = new Float64Array(SHORTCUT_NAMES.length);
+  let at = 0;
+  for (const chain of CHAINS) {
+    let left: number[] = all;
+    for (const d of chain) left = d.apply(left, facts);
+    for (const p of PICKS) out[at++] = hitChance(p.pick(left, facts), answer);
+  }
+  return out;
+}
+
+/** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */
+export const shortcutOk = (hits: number, total: number) =>
+  total - hits > total / 3 + 1e-9;
+
+/** 문제 묶음에서 지름길마다 맞힌 수의 기대값 */
 export function shortcutHits(
   problems: readonly { input: ShortcutInput; answer: number }[],
 ): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const s of SHORTCUTS)
-    out.set(
-      s.name,
-      problems.filter((p) => s.pick(p.input) === p.answer).length,
-    );
-  return out;
+  const sums = new Float64Array(SHORTCUT_NAMES.length);
+  for (const p of problems) {
+    const c = shortcutChances(p.input, p.answer);
+    for (let i = 0; i < sums.length; i++)
+      sums[i] = (sums[i] as number) + (c[i] as number);
+  }
+  return new Map(SHORTCUT_NAMES.map((n, i) => [n, sums[i] as number]));
 }

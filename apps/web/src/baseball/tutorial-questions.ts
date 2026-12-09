@@ -1,7 +1,8 @@
 /*
  * 숫자야구 배우기 중급 「좋은 질문은 고르게 나눈다」·「후보 밖의 수 묻기」(docs/60-curriculum-baseball.md 2절 중급, 3절 차례 2).
- * 장면과 보기는 question-problems.ts(장면 고르기 도구가 고른 것), 정답·해설의 묶음 크기와 평균 남는 후보는
- * 엔진 답 묶음 `partitionOf`로 센다(question-quality.ts). 손으로 쓴 숫자는 없다.
+ * 장면과 보기는 question-problems.ts(장면 고르기 도구가 고른 기록), 정답·해설의 묶음 크기와 평균 남는 후보는
+ * 엔진 답 묶음 `partitionOf`와 answer-groups.ts로 센다. 손으로 쓴 숫자는 설명의 「9 × 8 × 7」(자리마다 놓을 수 있는
+ * 숫자 가짓수)뿐이고, 그 곱은 엔진 `allNumbers`가 센 후보 수와 같은지 tutorial-answers.ts가 자료를 만들 때 본다.
  */
 import {
   type AnswerGroup,
@@ -12,16 +13,14 @@ import {
   partitionOf,
 } from "@game/baseball-engine";
 
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { canHit, sumSquares } from "./answer-groups";
 import { QUESTION_PROBLEMS } from "./question-problems";
 import {
-  canHit,
   optionGroups,
   pickBest,
-  pickWithoutEven,
   type QuestionConcept,
   type QuestionProblem,
-  sumSquares,
 } from "./question-quality";
 import type { BaseballLesson } from "./tutorial";
 import { answerLabel } from "./tutorial-answers";
@@ -79,17 +78,15 @@ function questionQuiz(problem: QuestionProblem): QuestionQuiz {
   const lines = problem.options.map((o, i) =>
     optionSentence(o, groups[i] as AnswerGroup[]),
   );
+  const inside = problem.options.filter((_, i) =>
+    canHit(groups[i] as AnswerGroup[], DIGITS),
+  );
   let close: string;
   if (problem.concept === "even") {
-    const first = problem.options[
-      pickWithoutEven(candidates, problem.options, DIGITS)
-    ] as string;
-    close = `${topic(`**${correct}**`)} 답이 가장 고르게 나뉘어요. 후보인 보기 가운데 숫자가 가장 작은 ${obj(first)} 묻는 것보다 후보가 덜 남아요.`;
+    const others = inside.filter((o) => o !== correct);
+    close = `${topic(`**${correct}**`)} 답이 가장 고르게 나뉘어 평균 남는 후보가 가장 작아요. ${wa(correct)} ${others.join("·")} 모두 후보라 바로 맞힐 수도 있지만, 후보를 하나 찍어 묻기보다 답 묶음을 세어 골라야 후보가 덜 남아요.`;
   } else {
-    const inside = problem.options.find((_, i) =>
-      canHit(groups[i] as AnswerGroup[], DIGITS),
-    ) as string;
-    close = `${topic(`**${correct}**`)} 후보가 아니라서 바로 맞힐 수는 없어요. 그래도 남은 후보 가운데 가장 좋은 ${obj(inside)} 묻는 것보다 답이 고르게 나뉘어요.`;
+    close = `${topic(`**${correct}**`)} 후보가 아니라서 바로 맞힐 수는 없어요. 그래도 후보 가운데 평균 남는 후보가 가장 작은 ${obj(inside[0] as string)} 묻는 것보다 답이 고르게 나뉘어요.`;
   }
   return {
     problem,
@@ -138,7 +135,7 @@ export const EVEN_EXPLAIN: Step = {
     `${AVERAGE_DEFINITION} ${WHY_SQUARE}`,
     `${obj(FIRST_GUESS)} 처음 물으면 평균 남는 후보는 ${copula(averageText(FIRST_GROUPS))}.`,
     "한 묶음으로 몰리는 질문은 나쁜 질문이에요. 큰 묶음의 답이 나오기 쉽고, 나오면 후보가 많이 남아요. 묶음이 고르게 작게 나뉠수록 좋은 질문이에요.",
-    "남은 후보를 가장 작은 수부터 차례로 묻기보다, 보기마다 답 묶음을 세어 평균 남는 후보가 가장 작은 수를 골라 봐요. 보기에는 후보가 아닌 수도 있어요. 그런 수는 물어도 바로 맞힐 수 없지만, 답 묶음은 똑같이 셀 수 있어요.",
+    "후보는 모두 바로 맞힐 수도 있는 수지만, 어느 후보를 묻느냐에 따라 남는 후보가 달라요. 후보를 하나 찍어 묻기보다, 보기마다 답 묶음을 세어 평균 남는 후보가 가장 작은 수를 골라 봐요. 보기에는 후보가 아닌 수도 있어요. 그런 수는 물어도 바로 맞힐 수 없지만, 답 묶음은 똑같이 셀 수 있어요.",
   ],
 };
 
@@ -146,7 +143,7 @@ export const OUTSIDE_EXPLAIN: Step = {
   kind: "explain",
   title: "후보 밖의 수 묻기",
   body: [
-    "이미 후보가 아닌 줄 아는 수도 물을 수 있어요. 이런 수를 **후보 밖의 수**라고 해요. 물어도 바로 맞힐 수는 없어요.",
+    "후보가 줄면 보통 후보 가운데 하나를 물어요. 그런데 이미 후보가 아닌 줄 아는 수를 묻는 편이 더 나을 때도 있어요. 이런 수를 **후보 밖의 수**라고 해요. 물어도 바로 맞힐 수는 없어요.",
     `어떤 수를 물을지는 답 묶음으로 견줘요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION} ${WHY_SQUARE} 작을수록 좋은 질문이에요.`,
     "후보를 물으면 바로 맞힐 수도 있다는 덤이 있어요. 이 셈은 덤을 따로 쳐 주지 않아요. 맞히면 더 찾을 후보가 없으니 3S 묶음을 0개로 쳐도, 아래 문제의 답은 바뀌지 않아요.",
     "그래도 후보 밖의 수가 남은 후보를 더 고르게 나누면 평균 남는 후보가 더 작을 때가 있어요. 그때는 후보 밖의 수를 물어요.",
