@@ -282,8 +282,7 @@ export const countPlaces = (n: number) =>
   Array.from({ length: COUNT_CHOICES }, (_, i) => i).filter((i) => i <= n - 1);
 
 /**
- * 문제마다 정답 순위: 묶음 전체를 공용 셈(`tutorial/answer-slots.ts`, 씨앗 `baseball/two-clue`)으로 고르게, 차례 규칙 없이.
- * 예전에는 문제 번호를 넷으로 나눈 나머지로 돌렸다(앞 문제 정답 자리 다음이 늘 맞음)
+ * 문제마다 정답 순위: 묶음 전체를 공용 셈(`tutorial/answer-slots.ts`, 씨앗 `baseball/two-clue`)으로 고르게, 차례 규칙 없이
  */
 export const TWO_CLUE_PLACES: readonly number[] = (() => {
   const sizes = TWO_CLUE_PROBLEMS.map((p) => twoClueCandidates(p).length);

@@ -8,8 +8,6 @@
  * - 차례 있는 보기(수, 「늘어나요·그대로예요·줄어요」 같은 크기 말, `ordered`)는 화면에서 그 차례를 깨지 않는다:
  *   원래 차례나 거꾸로 차례 둘 가운데 하나로 보인다(정답 자리 후보가 순위 r과 n−1−r 둘). 차례 없는 보기는 보기 전체를 섞는다
  *   (정답 하나만 옮기면 원래 차례의 흔적이 남아 혼자 어긋난 보기가 정답이거나 정답 옆이 된다).
- *
- * 예전에는 단원 안 k번째 문제의 정답을 가·나·다 차례로 돌렸다(`k % count`). 앞 몇 문제에서 규칙을 알아채면 나머지를 다 맞혔다.
  */
 import { createRng, nextInt, type RngState } from "@game/core/rng";
 
@@ -17,6 +15,7 @@ import {
   guessMissesEnough,
   monotone,
   numberLike,
+  rankShortcutHits,
   SEQUENCE_MIN_GROUP,
   type ShownQuiz,
   screenShortcutHits,
@@ -524,17 +523,58 @@ export function placeAnswer<Q extends ChoiceQuiz>(
   };
 }
 
-/** 여러 묶음(단원 등)에 걸친 문제를 묶음마다 자리를 정해 옮긴다. 남는 몫은 앞 묶음들과 합쳐 고르게 */
+/**
+ * 묶음마다 정답 화면 자리. 차례 없는 보기는 공용 `groupSlots`로 묶음 안과 목록 전체에서 고르게 정한다. 차례 있는 보기는
+ * 자리 고르기에서 뺀다: 오답은 이름 붙은 틀린 셈에서만 나와 정답 순위를 고르게 맞출 수 없으니, 원래 차례(순위 r)와
+ * 거꾸로(n−1−r) 가운데 앞 문제 정답 자리와 「다음」·「같음」이 겹치지 않는 쪽을 고른다(둘 다 겹치거나 둘 다 아니면 씨앗으로).
+ * 차례 있는 보기의 순위 쏠림은 순위 지름길 점검(`groupFaultsOf`)이 본다
+ */
+function slotsWithOrdered(
+  groups: readonly { seed: string; quizzes: readonly ChoiceQuiz[] }[],
+): number[][] {
+  const free = groupSlots(
+    groups.map((g) => ({
+      seed: g.seed,
+      counts: g.quizzes
+        .filter((q) => !isOrdered(q))
+        .map((q) => q.options.length),
+    })),
+  );
+  return groups.map((g, gi) => {
+    let k = 0;
+    let prev: number | null = null;
+    // 지금까지 차례 지름길(앞 정답 자리 다음·같음)이 맞힌 수: 차례 있는 보기는 더 많이 맞힌 쪽을 피한다
+    let nextHits = 0;
+    let sameHits = 0;
+    return g.quizzes.map((q, i) => {
+      const n = q.options.length;
+      const next = prev === null ? -1 : (prev + 1) % n;
+      const same = prev === null ? -1 : Math.min(prev, n - 1);
+      let at: number;
+      if (!isOrdered(q)) at = free[gi]?.[k++] as number;
+      else {
+        const choices = slotChoices(q);
+        const cost = (s: number) =>
+          (s === next ? nextHits + 1 : 0) + (s === same ? sameHits + 1 : 0);
+        const best = Math.min(...choices.map(cost));
+        const fit = choices.filter((s) => cost(s) === best);
+        at = fit[seedOf(`${g.seed}#${i}`) % fit.length] as number;
+      }
+      if (at === next) nextHits++;
+      if (at === same) sameHits++;
+      prev = at;
+      return at;
+    });
+  });
+}
+
+/** 여러 묶음(단원 등)에 걸친 문제를 묶음마다 자리를 정해 옮긴다(`slotsWithOrdered`) */
 export function arrangeGroups<Q extends ChoiceQuiz>(
   seed: string,
   groups: readonly { id: string; quizzes: readonly Q[] }[],
 ): Q[][] {
-  const all = groupSlots(
-    groups.map((g) => ({
-      seed: `${seed}/${g.id}`,
-      counts: g.quizzes.map((q) => q.options.length),
-      allowed: (i, s) => slotChoices(g.quizzes[i] as ChoiceQuiz).includes(s),
-    })),
+  const all = slotsWithOrdered(
+    groups.map((g) => ({ seed: `${seed}/${g.id}`, quizzes: g.quizzes })),
   );
   return groups.map((g, gi) =>
     g.quizzes.map((q, i) =>
@@ -594,17 +634,11 @@ export function lessonQuizOrders(
   const cached = orderCache.get(lessons);
   if (cached) return cached;
   const out = new Map<string, (number[] | null)[]>();
-  const perLesson = lessons.map((l) => l.steps.filter(isFreeQuiz).map(quizOf));
-  const all = groupSlots(
-    lessons.map((l, li) => {
-      const quizzes = perLesson[li] as ChoiceQuiz[];
-      return {
-        seed: l.id,
-        counts: quizzes.map((q) => q.options.length),
-        allowed: (i: number, s: number) =>
-          slotChoices(quizzes[i] as ChoiceQuiz).includes(s),
-      };
-    }),
+  const all = slotsWithOrdered(
+    lessons.map((l) => ({
+      seed: l.id,
+      quizzes: l.steps.filter(isFreeQuiz).map(quizOf),
+    })),
   );
   lessons.forEach((l, li) => {
     const slots = all[li] as number[];
@@ -624,17 +658,22 @@ export function lessonQuizOrders(
 
 /* ───────────────────────── 점검 ───────────────────────── */
 
-/** 묶음 하나의 정답 자리 어긋남(시험이 쓴다): 보기 수가 같은 문제끼리 자리마다 차이 1 이하, 차례 지름길 기준 */
+/**
+ * 묶음 하나의 정답 자리 어긋남(시험이 쓴다): 보기 수가 같은 문제끼리 자리마다 차이 1 이하, 차례 지름길 기준.
+ * `free`를 주면 자리 고르기는 그 문제(차례 없는 보기)끼리만 본다
+ */
 export function slotFaults(
   name: string,
   slots: readonly number[],
   counts: readonly number[],
+  free?: readonly boolean[],
 ): string[] {
   const out: string[] = [];
   for (const count of new Set(counts)) {
     const per = Array.from({ length: count }, () => 0);
     slots.forEach((s, i) => {
-      if (counts[i] === count) per[s] = (per[s] as number) + 1;
+      if (counts[i] === count && (free?.[i] ?? true))
+        per[s] = (per[s] as number) + 1;
     });
     if (Math.max(...per) - Math.min(...per) > 1)
       out.push(`${name}: 보기 ${count}개 문제의 자리별 정답 ${per.join("/")}`);
@@ -677,6 +716,26 @@ export interface SlotGroup {
   counts: number[];
   /** 화면 차례의 보기 글(문제마다) */
   shown: string[][];
+  /** 차례 있는 보기면 정답 순위(원래 차례에서 0부터, 자리 고르기에서 빼고 순위 지름길로 본다), 아니면 null */
+  ranks?: (number | null)[];
+}
+
+/** 차례 있는 보기 문제만 모아 순위 지름길(가장 큰·작은·가운데·k번째)이 3분의 2 넘게 맞히지 않는지(다섯 이상일 때) */
+export function rankFaults(
+  name: string,
+  ranks: readonly (number | null)[],
+  counts: readonly number[],
+): string[] {
+  const ordered = ranks.flatMap((r, i) =>
+    r === null ? [] : [{ rank: r, count: counts[i] as number }],
+  );
+  if (ordered.length < SEQUENCE_MIN_GROUP) return [];
+  return rankShortcutHits(ordered)
+    .filter((h) => !guessMissesEnough(h.hits, h.total))
+    .map(
+      (h) =>
+        `${name} 차례 있는 보기: ${h.name} ${h.hits.toFixed(2)}/${h.total}`,
+    );
 }
 
 /**
@@ -696,11 +755,19 @@ export function lessonSlotGroups(
       slots: [],
       counts: [],
       shown: [],
+      ranks: [],
     };
     l.steps.forEach((s, i) => {
       if (s.kind !== "quiz") return;
       const options = s.options ?? [];
       const answer = s.answer ?? 0;
+      // 순위는 작은 차례로 센다(단원 글이 거꾸로 놓은 수 보기면 뒤집어 센다)
+      const ns = numberLike(options);
+      const rank = !isOrdered(quizOf(s))
+        ? null
+        : ns && (ns[0] as number) > (ns[ns.length - 1] as number)
+          ? options.length - 1 - answer
+          : answer;
       if (s.placed !== undefined) {
         const key = `${name} ${l.id} ${s.placed}`;
         const pg = placed.get(key) ?? {
@@ -708,10 +775,12 @@ export function lessonSlotGroups(
           slots: [],
           counts: [],
           shown: [],
+          ranks: [],
         };
         pg.slots.push(answer);
         pg.counts.push(options.length);
         pg.shown.push([...options]);
+        pg.ranks?.push(rank);
         placed.set(key, pg);
         return;
       }
@@ -719,6 +788,7 @@ export function lessonSlotGroups(
       g.slots.push(order.indexOf(answer));
       g.counts.push(options.length);
       g.shown.push(order.map((k) => options[k] as string));
+      g.ranks?.push(rank);
     });
     per.push(g);
   }
@@ -729,15 +799,26 @@ export function lessonSlotGroups(
       slots: per.flatMap((p) => p.slots),
       counts: per.flatMap((p) => p.counts),
       shown: per.flatMap((p) => p.shown),
+      ranks: per.flatMap((p) => p.ranks ?? []),
     },
     ...placed.values(),
   ];
 }
 
-/** 묶음 하나의 모든 점검(자리 고르기·차례 지름길·화면 보기 지름길) */
+/**
+ * 묶음 하나의 모든 점검: 차례 없는 보기의 자리 고르기, 차례 지름길, 화면 보기 지름길, 차례 있는 보기의 순위 지름길.
+ * 차례 있는 보기는 자리 고르기에서 뺀다(오답은 이름 붙은 틀린 셈에서만 나와 순위를 맞출 수 없다)
+ */
 export function groupFaultsOf(g: SlotGroup): string[] {
+  const ranks = g.ranks ?? g.slots.map(() => null);
   return [
-    ...slotFaults(g.name, g.slots, g.counts),
+    ...slotFaults(
+      g.name,
+      g.slots,
+      g.counts,
+      ranks.map((r) => r === null),
+    ),
+    ...rankFaults(g.name, ranks, g.counts),
     ...screenFaults(
       g.name,
       g.shown.map((shown, i) => ({ shown, at: g.slots[i] as number })),

@@ -11,6 +11,7 @@ import {
   numberLike,
   orderFlagFaults,
   placeAnswer,
+  rankFaults,
   type SlotTally,
   screenFaults,
   screenOrderOf,
@@ -21,6 +22,11 @@ import {
   slotFaults,
   slotsFeasible,
 } from "./answer-slots";
+import {
+  chainMiddle,
+  rankShortcutHits,
+  tightCluster,
+} from "./option-shortcuts";
 
 const threes = (n: number) => Array.from({ length: n }, () => 3);
 
@@ -299,6 +305,53 @@ describe("화면 보기 지름길", () => {
         (h) => h.name === "수 보기에서 2번째로 작은 수",
       )?.hits,
     ).toBe(2);
+  });
+
+  it("정답 둘레를 같은 값으로 채운 보기는 「정답 둘레 값 고르기」·「같은 간격 사슬의 가운데」가 잡는다", () => {
+    // 틀린 셈 48·200에 정답 50을 두고 둘레를 40·60으로 채운 꼴: 50이 가장 좁게 붙은 무리(48·50)에 든다
+    expect(tightCluster(["✦40", "✦48", "✦50", "✦200"])).toEqual([1, 2]);
+    // 고르게 벌어진 보기는 무리가 없다
+    expect(tightCluster(["✦10", "✦20", "✦30"])).toEqual([]);
+    // 정답 ±10, ±20으로 채운 사슬 30·40·50·60·70의 가운데는 50
+    expect(chainMiddle(["30", "40", "50", "60", "70"])).toEqual([2]);
+    // 넷이면 가운데 둘
+    expect(chainMiddle(["20", "40", "60", "80"])).toEqual([1, 2]);
+    expect(chainMiddle(["1", "5", "60"])).toEqual([]);
+  });
+});
+
+describe("차례 있는 보기", () => {
+  it("자리 고르기에서 빼고 순위 지름길로 본다: 정답이 늘 가장 큰 값이면 걸린다", () => {
+    const ranks = [2, 2, 2, 2, 2];
+    const counts = [3, 3, 3, 3, 3];
+    expect(rankFaults("묶음", ranks, counts)).toContain(
+      "묶음 차례 있는 보기: 가장 큰 값 5.00/5",
+    );
+    expect(rankFaults("묶음", [0, 2, 1, 0, 2], counts)).toEqual([]);
+    // 다섯보다 적으면 보지 않는다
+    expect(rankFaults("묶음", [2, 2], [3, 3])).toEqual([]);
+  });
+
+  it("차례 있는 보기는 자리 고르기에 넣지 않는다(늘 같은 자리여도 자리 고르기로는 걸리지 않는다)", () => {
+    const slots = [2, 2, 2, 0, 1, 2];
+    const counts = [3, 3, 3, 3, 3, 3];
+    const free = [false, false, false, true, true, true];
+    expect(slotFaults("묶음", slots, counts)).toContain(
+      "묶음: 보기 3개 문제의 자리별 정답 1/1/4",
+    );
+    expect(
+      slotFaults("묶음", slots, counts, free).filter((f) =>
+        f.includes("자리별"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("rankShortcutHits: 가운데 값은 보기 수가 짝수면 가운데 둘의 기대값으로 센다", () => {
+    const hits = rankShortcutHits([
+      { rank: 1, count: 4 },
+      { rank: 1, count: 3 },
+    ]);
+    expect(hits.find((h) => h.name === "가운데 값")?.hits).toBe(1.5);
   });
 });
 
