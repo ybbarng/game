@@ -23,7 +23,7 @@ import {
   step,
   viewOf,
 } from "@game/gostop-engine";
-import { cardOf, type Month, monthOf } from "@game/hwatu";
+import { type Month, monthOf } from "@game/hwatu";
 
 import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
 
