@@ -5,6 +5,7 @@ import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useGostopTutorialProgress } from "@/gostop/progress";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
+import { cn } from "@/lib/cn";
 import { useMinhwatuTutorialProgress } from "@/minhwatu/progress";
 import { useNyrongppongTutorialProgress } from "@/nyrongppong/progress";
 import type { TutorialProgressStore } from "@/tutorial/progress";
@@ -32,12 +33,17 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
       className="mx-auto flex w-full flex-col gap-2 rounded-2xl bg-[#0a3622] p-3"
     >
       {scenario.rows.map((row, r) => {
-        const width = row.cards.length > 6 ? 30 : 40;
+        // 장수가 적은 줄(퀴즈 카드 한두 장)은 그림을 알아보게 크게, 많은 줄은 휴대폰 폭에 들게 작게
+        const n = row.cards.length;
+        const width = n <= 2 ? 64 : n <= 4 ? 48 : n <= 6 ? 40 : 30;
         return (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: 줄은 차례가 바뀌지 않는다
             key={r}
-            className="flex items-center gap-2"
+            className={cn(
+              "flex items-center gap-2",
+              !row.label && "justify-center",
+            )}
           >
             {row.label && (
               <span className="w-20 shrink-0 text-xs opacity-80">

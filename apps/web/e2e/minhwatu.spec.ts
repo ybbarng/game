@@ -170,7 +170,8 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
-    await expect(page.getByText("0/6")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 6단원
+    await expect(page.getByText("0/10")).toBeVisible();
     await page.getByRole("button", { name: /민화투는 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();

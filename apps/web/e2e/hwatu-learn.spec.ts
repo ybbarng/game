@@ -1,0 +1,187 @@
+import { expect, type Locator, type Page, test } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
+
+/*
+ * 화투패 익히기(세 화투 게임 배우기 맨 앞 공통 단원, hwatu/learn). 정답·숫자·개념은 단위 시험(card-lessons.test.ts)이 본다.
+ * 여기서는 세 게임 목록 맨 앞에 같은 단원이 있고, 한 게임에서 마친 단원이 다른 게임에서도 마친 것으로 보이는지,
+ * 숫자를 가린 퀴즈 그림에 달 숫자가 없는지, 카드가 많은 쪽도 화면을 넘치지 않는지 본다.
+ */
+
+const next = (page: Page) =>
+  page.getByRole("button", { name: "다음", exact: true }).click();
+
+const lessonButton = (page: Page, title: string) =>
+  page.getByRole("button", { name: new RegExp(title) });
+
+async function noOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+}
+
+/**
+ * 글이 낱말(띄어쓰기) 경계나 「·」 바로 뒤에서만 줄이 바뀌었는지 본다. 「·」 뒤는 긴 나열이 넘치지 않게
+ * 일부러 남긴 줄바꿈 자리다(고정 규칙 3절, `middotRanges`)
+ */
+async function breaksAtSpaces(locator: Locator, what: string) {
+  const { lines, words, lineWords } = await linesBreakAtSpaces(locator);
+  const pieces = (ws: string[]) => ws.flatMap((w) => w.split(/(?<=·)/));
+  expect(
+    pieces(lineWords),
+    `${what} 줄 ${JSON.stringify(lines)}이 낱말 중간에서 끊겼다`,
+  ).toEqual(pieces(words));
+}
+
+/** 열두 달 단원 퀴즈 정답(차례대로) */
+const MONTH_ANSWERS = [
+  "가 1월 · 나 3월",
+  "가 5월 · 나 2월",
+  "가 9월 · 나 6월",
+  "가 10월 · 나 8월",
+  "가 12월 · 나 11월",
+  "가 7월 · 나 4월",
+  "가 12월 · 나 11월",
+];
+
+test(
+  "화투패 익히기: 고스톱에서 마친 열두 달 단원은 민화투·나이롱뽕 배우기에서도 마친 단원이다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/gostop");
+    await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+    await expect(page.getByText("0/10")).toBeVisible();
+    await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
+      "data-lesson-state",
+      "next",
+    );
+    await lessonButton(page, "화투 열두 달").click();
+    for (let i = 0; i < 4; i++) await next(page);
+
+    // 숫자를 가린 퀴즈: 그림 속 카드에 달 숫자 글자가 없다(띠 글씨 「홍」·「단」은 있다)
+    const picture = page.locator("[data-hwatu-picture]");
+    await expect(picture.locator("[data-picture-card]")).toHaveCount(2);
+    await expect(picture.locator("svg text")).toHaveText(["홍", "단"]);
+    await page.screenshot({ path: info.outputPath("months-quiz.png") });
+
+    // 틀리면 다시 풀고, 맞히면 넘어간다
+    await page.getByRole("button", { name: "가 3월 · 나 1월" }).click();
+    await expect(page.getByText("아쉬워요")).toBeVisible();
+    await page.getByRole("button", { name: "다시 풀기" }).click();
+    for (const answer of MONTH_ANSWERS) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await next(page);
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+    await page.getByRole("button", { name: "단원 목록으로" }).click();
+    await expect(page.getByText("1/10")).toBeVisible();
+    await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
+      "data-lesson-state",
+      "done",
+    );
+
+    await page.goto("/minhwatu");
+    await page.getByRole("button", { name: /민화투 배우기/ }).click();
+    await expect(page.getByText("1/10")).toBeVisible();
+    await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
+      "data-lesson-state",
+      "done",
+    );
+    await expect(lessonButton(page, "광·열끗·띠·피")).toHaveAttribute(
+      "data-lesson-state",
+      "next",
+    );
+
+    await page.goto("/nyrongppong");
+    await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
+    await expect(page.getByText("1/7")).toBeVisible();
+    await expect(lessonButton(page, "화투 열두 달")).toHaveAttribute(
+      "data-lesson-state",
+      "done",
+    );
+    await expect(lessonButton(page, "손패에서 짝 찾기")).toHaveAttribute(
+      "data-lesson-state",
+      "next",
+    );
+    await page.screenshot({
+      path: info.outputPath("nyrongppong-list.png"),
+      fullPage: true,
+    });
+  },
+);
+
+test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱말 경계에서 줄이 바뀐다", async ({
+  page,
+}, info) => {
+  await page.goto("/gostop");
+  await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+  await noOverflow(page);
+  await page.screenshot({ path: info.outputPath("list.png"), fullPage: true });
+
+  // 열두 달: 여섯 달을 한 쪽에
+  await lessonButton(page, "화투 열두 달").click();
+  await next(page);
+  await expect(
+    page.getByRole("heading", { name: "1월부터 6월까지" }),
+  ).toBeVisible();
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("months-list.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "단원 나가기" }).click();
+
+  // 이름 있는 카드: 띠 넷을 나눈 쪽과 여섯 장을 고르는 고도리 퀴즈
+  await lessonButton(page, "이름 있는 카드").click();
+  for (let i = 0; i < 5; i++) await next(page);
+  await expect(
+    page.getByRole("heading", { name: "홍단·청단·초단" }),
+  ).toBeVisible();
+  for (const [i, line] of (await page.locator("main p").all()).entries())
+    await breaksAtSpaces(line, `홍단·청단·초단 ${i + 1}째 문단`);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("named-ribbons.png"),
+    fullPage: true,
+  });
+  await next(page);
+  await page.getByRole("button", { name: "나", exact: true }).click();
+  await next(page);
+  await expect(page.locator("[data-picture-card][data-tag]")).toHaveCount(6);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("named-godori.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "단원 나가기" }).click();
+
+  // 같은 달 짝 찾기: 손패 한 장과 바닥 넉 장
+  await lessonButton(page, "같은 달 짝 찾기").click();
+  await next(page);
+  await next(page);
+  await expect(page.getByText("손패", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-picture-card][data-tag]")).toHaveCount(4);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("pairs-floor.png"),
+    fullPage: true,
+  });
+
+  // 나이롱뽕 손패에서 짝 찾기: 버린 카드와 내 손패 다섯 장
+  await page.goto("/nyrongppong");
+  await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
+  await lessonButton(page, "손패에서 짝 찾기").click();
+  await next(page);
+  await next(page);
+  for (const answer of ["나", "짝 없음", "4월"]) {
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await next(page);
+  }
+  await expect(page.getByText("버린 카드", { exact: true })).toBeVisible();
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("hand-call.png"),
+    fullPage: true,
+  });
+});
