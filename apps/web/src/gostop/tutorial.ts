@@ -13,6 +13,11 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { scoreLessons } from "./learn/score-lessons";
 import { settleLessons } from "./learn/settle-lessons";
+import {
+  turnCasesLesson,
+  turnGostopLesson,
+  turnSpecialLesson,
+} from "./learn/turn-lessons";
 
 export type GostopScenario = Omit<GostopScenarioOptions, "rules">;
 /** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(점수 세기 단원의 먹은 패). 미션은 늘 판 장면이다 */
@@ -135,6 +140,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 한 차례 문제 묶음(바닥에 짝이 둘·셋일 때, learn/turn-lessons.ts)
+  turnCasesLesson(),
   {
     id: "points",
     title: "점수: 광·열끗·띠·피",
@@ -220,6 +227,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 피 받기 문제 묶음(뻑·쪽·따닥·싹쓸이, learn/turn-lessons.ts)
+  turnSpecialLesson(),
   {
     id: "yak",
     title: "약: 고도리·홍단·청단·초단",
@@ -350,6 +359,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 고·스톱을 묻는 때와 나가리 문제 묶음(learn/turn-lessons.ts)
+  turnGostopLesson(),
   {
     id: "bak",
     title: "박",
