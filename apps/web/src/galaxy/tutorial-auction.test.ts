@@ -37,6 +37,7 @@ import {
   auctionTargetName,
   BID_LESSON,
   breakEvenOf,
+  buyersAfterPass,
   CONCEPT_VARIANT,
   isAmount,
   judge,
@@ -383,6 +384,32 @@ describe("엔진 규칙으로 실제로 해 보면 판정과 같다", () => {
     expect(after.owners[squareOfStar("Regulus")]).toBe(1);
     expect(isComplete(after, 1, boardStar("Regulus").group)).toBe(true);
     expect(p.quiz.answer).toBe(0);
+  });
+
+  it("pass: 넘기면 별이 주인 없이 남는다고 보는 풀이는 넘긴 뒤 살 사람이 없다고 셈해 둘째 보기를 고르고, 엔진에서 그렇게 되는 것은 아무도 적어 내지 않을 때뿐이다", () => {
+    const p = byId("pass");
+    const cash = sceneState(p.scene).cash;
+    // 셈이 갈린다: 바른 풀이는 별빛이 있는 컴퓨터 셋이 모두 살 수 있고, 그 풀이는 아무도 없다
+    expect(buyersAfterPass(cash)).toEqual([1, 2, 3]);
+    expect(buyersAfterPass(cash, "passKeeps")).toEqual([]);
+    const wrong = judge(p.scene, p.ask, "passKeeps").answer;
+    expect(p.quiz.options[wrong]).toBe("다음에 그 별에 멈춰야 살 수 있어요");
+    // 그 풀이가 그리는 판(별이 주인 없이 남음)은 입찰에서 모두 0을 적은 경우다
+    const empty = runAuction(
+      standingOn(p.scene, 0, "Regulus"),
+      0,
+      [0, 0, 0, 0],
+    );
+    expect(empty.owners[squareOfStar("Regulus")]).toBe(-1);
+    // 별빛이 10보다 적어 봉투를 낼 수 없는 컴퓨터 1이면 바른 풀이도 둘째 보기다(셈이 별빛을 본다)
+    const broke = { ...p.scene, cash: [800, 0, 800, 800] };
+    expect(judge(broke, p.ask).answer).toBe(1);
+  });
+
+  it("본전 값 문제에 본전 셈에 없는 갈래를 넣으면 오류다(모르는 갈래로 조용히 셈하지 않는다)", () => {
+    expect(() =>
+      judge(byId("early").scene, byId("early").ask, "seatOrder"),
+    ).toThrow("본전 값에 없는 셈 갈래");
   });
 
   it.each(

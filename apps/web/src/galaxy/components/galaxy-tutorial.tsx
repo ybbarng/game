@@ -171,7 +171,10 @@ export function GalaxySceneView({ scenario }: { scenario: GalaxyScene }) {
   return <BoardSceneView scene={scenario} />;
 }
 
-/** 은하 한 바퀴 배우기. 미션은 굴림 눈을 정해 둔 장면에서 입문 컴퓨터와, 장면이 없으면 짧은 판 처음부터 */
+/**
+ * 은하 한 바퀴 배우기. 미션은 굴림 눈을 정해 둔 장면에서 장면이 정한 컴퓨터 단계(`BoardScene.bot`, 적지 않으면 입문)와,
+ * 장면이 없으면 입문 컴퓨터와 짧은 판 처음부터
+ */
 export const galaxyTutorial: TutorialKit<
   GalaxyView,
   GameEvent,

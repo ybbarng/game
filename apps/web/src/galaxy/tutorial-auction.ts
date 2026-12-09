@@ -48,6 +48,7 @@ import {
   rentPermille,
   STRATEGY_PLAYERS,
   STRATEGY_RATE,
+  type Variant as StrategyVariant,
   turnsOf,
 } from "./tutorial-strategy";
 
@@ -121,17 +122,18 @@ export type AuctionFactKind =
   /** bench: 완성하지 못한 사람이 1등한 몫(values: 퍼센트) */
   | "benchNone";
 
-/** 규칙 이름(사실의 target) → 글에 쓰는 이름 */
-export const AUCTION_RULE_NAMES = {
-  starAsset: "별 값의",
-  single: "별 값의",
-  pair: "별 값의",
-  completeShare: "별 값의",
-  takeover: "별 값의",
-  mortgage: "별 값의",
-  unmortgage: "별 값의",
-} as const;
-export type AuctionRule = keyof typeof AUCTION_RULE_NAMES;
+/** 규칙 표 이름(사실의 target). 모두 별 값의 몇 %라 글에서는 「별 값의」로 부른다 */
+export const AUCTION_RULES = [
+  "starAsset",
+  "single",
+  "pair",
+  "completeShare",
+  "takeover",
+  "mortgage",
+  "unmortgage",
+] as const;
+export type AuctionRule = (typeof AUCTION_RULES)[number];
+const RULE_NAME = "별 값의";
 
 export interface AuctionFact {
   kind: AuctionFactKind;
@@ -155,8 +157,7 @@ const seatName = (seat: number) => seatLabel(seat, 0, null, STRATEGY_PLAYERS);
 /** 대상 이름 */
 export function auctionTargetName(target: string): string {
   if (target === "" || target === "rent" || target === "bid") return "";
-  if (target in AUCTION_RULE_NAMES)
-    return AUCTION_RULE_NAMES[target as AuctionRule];
+  if ((AUCTION_RULES as readonly string[]).includes(target)) return RULE_NAME;
   if (TUTORIAL_BOARD.groups.some((g) => g.id === target))
     return boardGroup(target).ko;
   return boardStar(target).star.ko;
@@ -284,16 +285,24 @@ const groupIdOf = (id: string) =>
 const groupSquares = (id: string) =>
   TUTORIAL_BOARD.groups[groupOfStar(id)]?.squares ?? [];
 
-/** 이 사람에게서 볼 때 남은 상대 차례(엔진 `opponentTurns`와 같은 셈: 남은 차례(이번 포함) × 상대 수) */
-function turnsFor(scene: BoardScene): number {
-  return turnsOf(scene);
-}
+/** 본전 값을 틀리게 셈하는 갈래: 이 단원과 「무엇을 살까」 셈(`tutorial-strategy.ts`)에 모두 있는 갈래만 */
+export type BidVariant = Extract<Variant, StrategyVariant>;
+const BID_VARIANTS: Readonly<Record<BidVariant, true>> = {
+  noIncome: true,
+  fullGame: true,
+  oneOpponent: true,
+  valueAsRent: true,
+  noLink: true,
+  oppAsMine: true,
+  noBonus: true,
+};
+const isBidVariant = (v: Variant): v is BidVariant => v in BID_VARIANTS;
 
 /** 내가 별 `star`를 얻는 본전 값(갈래가 있으면 그 갈래로 틀리게) */
 export function breakEvenOf(
   scene: BoardScene,
   star: string,
-  variant?: Variant,
+  variant?: BidVariant,
   rate: readonly number[] = STRATEGY_RATE,
 ): number {
   const value = boardStar(star).value;
@@ -303,17 +312,9 @@ export function breakEvenOf(
       0,
       squareOfStar(star),
       rate,
-      turnsFor(scene),
+      turnsOf(scene),
     );
-  return (
-    value +
-    buyOutlookOf(
-      scene,
-      { type: "buy", star },
-      variant as Parameters<typeof buyOutlookOf>[2],
-      rate,
-    ).net
-  );
+  return value + buyOutlookOf(scene, { type: "buy", star }, variant, rate).net;
 }
 
 /** 자리 `seat`이 주인 없는 별 `star`를 별 값에 사면 그 사람의 기대 자산 셈 */
@@ -328,7 +329,7 @@ export function rivalOutlook(
     seat,
     squareOfStar(star),
     rate,
-    turnsFor(scene),
+    turnsOf(scene),
   );
 }
 
@@ -358,7 +359,7 @@ export function shieldOutlook(
     0,
     squareOfStar(star),
     rate,
-    turnsFor(scene),
+    turnsOf(scene),
   );
 }
 
@@ -405,7 +406,9 @@ export function auctionWinner(
   let price = 0;
   for (const seat of tieOrder(passer, variant)) {
     const raw = bids[seat] ?? 0;
-    const bid = validBid(raw, cash[seat] ?? 0) ? raw : 0;
+    // 별빛 상한을 모르는 풀이는 가진 별빛보다 많이 적은 값도 받는다고 본다
+    const limit = variant === "noCap" ? Infinity : (cash[seat] ?? 0);
+    const bid = validBid(raw, limit) ? raw : 0;
     if (bid > price) {
       price = bid;
       winner = seat;
@@ -414,9 +417,9 @@ export function auctionWinner(
   return winner;
 }
 
-/** 남이 적을 수 있는 가장 큰 값(가진 별빛 안의 10 단위, 별빛 상한을 모르면 별 값까지 넉넉히) */
+/** 남이 적을 수 있는 가장 큰 값(가진 별빛 안의 10 단위, 별빛 상한을 모르면 별 값까지) */
 function topBid(cash: number, star: string, variant?: Variant): number {
-  const cap = variant === "noCap" ? boardStar(star).value * 2 : cash;
+  const cap = variant === "noCap" ? boardStar(star).value : cash;
   return Math.floor(cap / BID_UNIT) * BID_UNIT;
 }
 
@@ -436,13 +439,24 @@ export function surelyWins(
     );
     const top = topBid(cash[s] ?? 0, star, variant);
     if (top === 0) continue;
-    if (variant === "noCap") {
-      if (top >= bid) return false;
-      continue;
-    }
-    if (auctionWinner(bids, cash, passer) !== 0) return false;
+    if (auctionWinner(bids, cash, passer, variant) !== 0) return false;
   }
   return true;
+}
+
+/**
+ * 내가 주인 없는 별을 넘긴 바로 뒤에 그 별을 살 수 있는 남. 엔진은 넘기면 봉투 입찰을 열어 모두가 적어 내므로
+ * 봉투에 적을 수 있는 별빛(10 이상)이 있는 남 모두다. 넘기면 별이 주인 없이 남는다고 보는 풀이(`passKeeps`)는
+ * 입찰이 열리지 않으니 아무도 없다(다음에 그 별에 멈춰야 산다)
+ */
+export function buyersAfterPass(
+  cash: readonly number[],
+  variant?: Variant,
+): number[] {
+  const auctionOpens = variant !== "passKeeps";
+  return cash.flatMap((c, seat) =>
+    seat !== 0 && auctionOpens && c >= BID_UNIT ? [seat] : [],
+  );
 }
 
 /** 별 `star`를 얻으면 별자리를 완성하는 남(없으면 빈 목록) */
@@ -578,7 +592,7 @@ export const CONCEPT_VARIANT: Readonly<Record<Concept, Variant>> = {
 
 export type Ask =
   /** 내 본전 값(틀린 보기는 갈래로) */
-  | { kind: "breakEven"; star: string; wrong: Variant[] }
+  | { kind: "breakEven"; star: string; wrong: BidVariant[] }
   /** 남이 사면 그 사람의 기대 자산이 느는 값(틀린 보기는 갈래로) */
   | { kind: "rivalGain"; star: string; seat: number; wrong: Variant[] }
   /** 내 별을 맡기면 줄어드는 기대 자산(틀린 보기는 갈래로) */
@@ -610,6 +624,8 @@ export interface AuctionProblem {
 function amountOf(scene: BoardScene, ask: Ask, variant?: Variant): number {
   switch (ask.kind) {
     case "breakEven":
+      if (variant && !isBidVariant(variant))
+        throw new Error(`본전 값에 없는 셈 갈래: ${variant}`);
       return breakEvenOf(scene, ask.star, variant);
     case "rivalGain":
       return rivalGain(scene, ask.seat, ask.star, variant);
@@ -666,12 +682,10 @@ export function judge(
       return { answer: a && b ? 2 : a ? 0 : 1, values: [] };
     }
     case "pass": {
-      // 넘기면 봉투 입찰이 열린다: 그 별로 완성하는 남이 있고 별빛이 있으면 그 사람이 가장 높게 적어 살 수 있다
-      if (variant === "passKeeps") return { answer: 1, values: [] };
+      // 넘긴 뒤 바로 그 별을 살 수 있는 남 가운데 그 별로 완성하는 사람이 있으면 첫 보기
       const facts = sceneFacts(scene);
-      const can = completersOf(facts, ask.star).some(
-        (s) => (facts.cash[s] ?? 0) >= BID_UNIT,
-      );
+      const buyers = buyersAfterPass(facts.cash, variant);
+      const can = completersOf(facts, ask.star).some((s) => buyers.includes(s));
       return { answer: can ? 0 : 1, values: [] };
     }
     case "take":
@@ -759,7 +773,7 @@ function rentLines(
 }
 
 const turnsText = (f: Facts, scene: BoardScene) => {
-  const all = turnsFor(scene);
+  const all = turnsOf(scene);
   const opp = STRATEGY_PLAYERS - 1;
   return f.add("turns", "", opp, all / opp, all);
 };
@@ -793,7 +807,7 @@ function givenText(f: Facts, scene: BoardScene, ask: Ask): string {
     seat,
     squareOfStar(ask.star),
     STRATEGY_RATE,
-    turnsFor(scene),
+    turnsOf(scene),
   );
   const sq = squareOfStar(ask.star);
   const bonus =
@@ -811,13 +825,7 @@ function givenText(f: Facts, scene: BoardScene, ask: Ask): string {
 /** 본전 값 해설: 자산에 잡히는 값 → (완성 덤) → 이용료 → 멈추는 평균 → 남은 상대 차례 → 받을 이용료 → 본전 값 */
 function breakEvenExplain(f: Facts, scene: BoardScene, star: string): string {
   const sq = squareOfStar(star);
-  const o = buyOutlook(
-    sceneFacts(scene),
-    0,
-    sq,
-    STRATEGY_RATE,
-    turnsFor(scene),
-  );
+  const o = buyOutlook(sceneFacts(scene), 0, sq, STRATEGY_RATE, turnsOf(scene));
   const kept = starAssetOf(TUTORIAL_BOARD, sq);
   const bonus = o.assets + boardStar(star).value - kept;
   const lines = [`${f.add("kept", star, kept)}.`];
@@ -914,9 +922,11 @@ function problem(spec: Spec): AuctionProblem {
   // 값 문제는 셈에 드는 값(이용료와 별 값, 멈추는 평균, 완성 덤)을 묻는 문장 바로 앞에 보인다
   const asked = spec.question(f, scene);
   const given = givenText(f, scene, spec.ask);
-  const cut = asked.lastIndexOf(". ") + 2;
+  const end = asked.lastIndexOf(". ");
+  if (given && end < 0)
+    throw new Error(`${spec.id}: 묻는 문장 앞에 셈 값을 끼울 「. 」이 없다`);
   const question = given
-    ? `${asked.slice(0, cut)}${given} ${asked.slice(cut)}`
+    ? `${asked.slice(0, end + 2)}${given} ${asked.slice(end + 2)}`
     : asked;
   const { answer, values } = judge(scene, spec.ask);
   let options: string[];
@@ -983,11 +993,15 @@ const SPECS: Spec[] = [
     id: "late",
     lesson: "bid",
     concept: "remaining",
-    round: 18,
-    at: [0, "Regulus"],
-    ask: { kind: "breakEven", star: "Regulus", wrong: ["fullGame"] },
+    round: 13,
+    at: [0, "Betelgeuse"],
+    ask: {
+      kind: "breakEven",
+      star: "Betelgeuse",
+      wrong: ["fullGame", "valueAsRent"],
+    },
     question: (f) =>
-      `${roundLead(f, 18)} 아무도 별을 갖지 않은 ${groupKo("Leo")}의 ${price(f, "Regulus")}에 멈췄어요. ${askBreakEven("Regulus")}`,
+      `${roundLead(f, 13)} 아무도 별을 갖지 않은 ${groupKo("Ori")}의 ${price(f, "Betelgeuse")}에 멈췄어요. ${askBreakEven("Betelgeuse")}`,
   },
   {
     id: "link",
