@@ -262,6 +262,7 @@ export function engineOutcome(scene: TurnScene): TurnOutcome {
 /**
  * 문제가 가르치는 개념과, 모르면 하는 셈
  * 한 차례(G1)
+ * - choose-two: 바닥에 같은 달이 둘이면 하나를 골라 먹는다(모르면: 묻지 않고 먼저 놓인 카드를 먹는다)
  * - same-value: 바닥의 같은 달 둘이 값이 같은 피면 고르지 않고 먹는다(모르면: 늘 고른다)
  * - match-three: 바닥에 같은 달이 셋이면 넷째 카드로 넉 장을 다 먹는다(모르면: 하나만 골라 먹는다)
  * - unowned-stack: 처음 깔린 석 장을 먹으면 피를 받지 않는다(모르면: 남의 뻑처럼 받는다)
@@ -285,6 +286,7 @@ export function engineOutcome(scene: TurnScene): TurnOutcome {
  * - nagari-end: 마지막 차례까지 아무도 스톱하지 못하면 나가리다(모르면: 점수가 높은 사람이 이긴다)
  */
 export type TurnConcept =
+  | "choose-two"
   | "same-value"
   | "match-three"
   | "unowned-stack"
@@ -306,6 +308,7 @@ export type TurnConcept =
   | "nagari-end";
 
 export const TURN_CONCEPTS: readonly TurnConcept[] = [
+  "choose-two",
   "same-value",
   "match-three",
   "unowned-stack",
@@ -376,6 +379,7 @@ export function turnWith(scene: TurnScene, knows: Knows): TurnOutcome {
       if (!k("same-value")) choose = true;
       return a;
     }
+    if (!k("choose-two")) return a;
     choose = true;
     return picks.shift() ?? a;
   };

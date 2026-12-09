@@ -31,6 +31,7 @@ import {
   ME,
   quizFact,
   ruleFact,
+  sceneDeal,
   seatName,
   type TurnConcept,
   type TurnFact,
@@ -82,11 +83,13 @@ export function turnPicture(scene: TurnScene, asked: Asked): HwatuPicture {
     { label: "낼 카드", cards: [{ id: scene.play }] },
     { label: "뒤집을 카드", cards: [{ id: scene.flip }] },
   ];
+  // 먹은 패는 그림에 없는 카드를 채운 판에서 읽는다(`rest`로 나머지 카드를 먹은 자리도 있다)
+  const captured = sceneDeal(scene).captured;
   if (asked === "pi")
     for (let seat = 1; seat < scene.players; seat++)
       rows.push({
         label: `${seatName(scene, seat)} 피`,
-        cards: (scene.captured[seat] ?? [])
+        cards: (captured[seat] ?? [])
           .filter((id) => cardOf(id).kind === "pi")
           .map((id) => ({ id })),
       });
@@ -99,13 +102,22 @@ const PLACES =
   "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요.";
 const EAT =
   "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 저마다 바닥의 같은 달 카드와 짝을 지어 가져와요. 이것을 **먹는다**고 하고, 가져온 카드를 **먹은 패**라고 해요.";
-const KINDS =
-  "카드는 그림에 따라 **광**·**열끗**·**띠**·**피**로 나뉘어요. 피는 가장 흔한 카드예요.";
-const MATGO = "둘이 하는 고스톱을 **맞고**라고 해요.";
+const KINDS_HEAD =
+  "카드는 그림에 따라 **광**·**열끗**·**띠**·**피**로 나뉘어요. 광은 몇 장 없는 귀한 카드이고, 피는 가장 흔한 카드예요.";
+const VALUE =
+  "종류가 다르면 점수를 셀 때 쓰임이 달라, 같은 달이라도 값이 달라요.";
+const KINDS = `${KINDS_HEAD} 피 가운데 「쌍」 도장이 찍힌 카드를 **쌍피**라고 하고, 도장이 없는 피를 보통 피라고 불러요. ${VALUE}`;
+/**
+ * 「쌍피」라는 이름 없이 알리는 꼴. 첫 단원 바로 뒤에 놓이는 단원은 고스톱 배우기 전체 용어 순서(「점수」 단원이 쌍피를 알린다)를
+ * 지키려고 이름을 쓰지 않는다
+ */
+const KINDS_NO_SSANG = `${KINDS_HEAD} 피 가운데 「쌍」 도장이 찍힌 피는 귀하고, 도장이 없는 피를 보통 피라고 불러요. ${VALUE}`;
+const MATGO =
+  "나와 함께 치는 다른 사람을 **상대**라고 해요. 둘이 하는 고스톱을 **맞고**라고 하고, 셋이 하는 고스톱은 「셋이서」라고 불러요. 셋이서 하면 상대가 둘이에요.";
 const PPEOK =
-  "**뻑**: 낸 카드로 바닥 카드 하나를 먹으려는데 뒤집은 카드도 같은 달이라, 세 카드가 모두 바닥에 남은 것이에요. 뻑을 만드는 것을 「뻑을 싼다」고 해요.";
+  "**뻑**: 낸 카드로 바닥 카드 하나를 먹으려는데 뒤집은 카드도 같은 달이라, 낸 카드·바닥 카드·뒤집은 카드가 모두 바닥에 남은 것이에요. 뻑을 만드는 것을 「뻑을 싼다」고 해요.";
 const LAST_TURN =
-  "모두 손패를 다 써 판이 끝나는 차례를 「판의 마지막 차례」라고 해요.";
+  "모든 사람이 손패를 다 써 판이 끝나는 차례를 「판의 마지막 차례」라고 해요.";
 
 /* ───────────────────────── 문제 글 ───────────────────────── */
 
@@ -182,7 +194,7 @@ function stackText(scene: TurnScene, month: Month, say: Say): string {
     return `${eat} 처음 깔 때부터 있던 카드라 싼 사람이 없어 피는 받지 않아요.`;
   if (owner === ME)
     return `${eat} 내가 싼 뻑을 내가 먹었으니 자뻑이라 상대마다 피를 ${say(ruleFact.steal("selfStack"))}씩 받아요.`;
-  return `${eat} 남이 싼 뻑이라 상대마다 피를 ${say(ruleFact.steal("stack"))} 받아요.`;
+  return `${eat} 상대가 싼 뻑이라 상대마다 피를 ${say(ruleFact.steal("stack"))} 받아요.`;
 }
 
 /** 이 차례에 일어난 일을 엔진 사건 차례대로 풀어 쓴다 */
@@ -213,10 +225,16 @@ function narrate(scene: TurnScene, say: Say): string[] {
       cardOf(a).kind === "pi" &&
       cardOf(b).kind === "pi" &&
       cardOf(a).piValue === cardOf(b).piValue;
+    // 따닥이면 낸 카드가 바닥 둘과 짝이 맞은 뒤 뒤집은 넷째까지 다 먹는다(먹는 일은 뒤집은 뒤에 말한다)
+    const ttadak = specials.includes("ttadak");
     out.push(
-      same
-        ? "바닥의 같은 달 둘이 모두 보통 피라 값이 같아, 낸 카드는 고르지 않고 하나와 함께 먹어요."
-        : `바닥의 같은 달 둘 가운데 ${obj(KIND_NAME[cardOf(chose[0] as string).kind])} 골라 낸 카드와 함께 먹어요.`,
+      ttadak
+        ? "낸 카드는 바닥의 같은 달 둘과 짝이 맞아요."
+        : same
+          ? "바닥의 같은 달 둘이 모두 보통 피라 값이 같아, 낸 카드는 고르지 않고 하나와 함께 먹어요."
+          : scene.choose?.length
+            ? `바닥의 같은 달 둘 가운데 ${obj(KIND_NAME[cardOf(chose[0] as string).kind])} 골라 낸 카드와 함께 먹어요.`
+            : "바닥의 같은 달 둘은 값이 달라, 둘 가운데 하나를 골라 낸 카드와 함께 먹어요.",
     );
   } else out.push(`낸 카드는 바닥의 ${stackText(scene, m, say)}`);
   // 뒤집은 카드
@@ -226,11 +244,11 @@ function narrate(scene: TurnScene, say: Say): string[] {
     );
   else if (specials.includes("ppeok"))
     out.push(
-      `뒤집은 카드도 같은 달이라 뻑이에요. 세 카드가 모두 바닥에 남아 그 달 카드는 하나도 못 먹어요.`,
+      "뒤집은 카드도 같은 달이라 뻑이에요. 낸 카드·바닥 카드·뒤집은 카드가 모두 바닥에 남아 그 달 카드는 하나도 못 먹어요.",
     );
   else if (specials.includes("ttadak"))
     out.push(
-      `뒤집은 카드가 그 달 넷째 카드라 따닥이에요. 그 달 ${obj(say(ruleFact.eatAll()))} 다 먹고, 상대마다 피를 ${say(ruleFact.steal("ttadak"))} 받아요.`,
+      `뒤집은 카드가 그 달 넷째 카드라 따닥이에요. 낸 카드·바닥의 둘·뒤집은 카드, 그 달 ${obj(say(ruleFact.eatAll()))} 다 먹고, 상대마다 피를 ${say(ruleFact.steal("ttadak"))} 받아요.`,
     );
   else {
     const fl = scene.floor.filter((id) => monthOf(id) === fm);
@@ -284,15 +302,16 @@ function giveLines(scene: TurnScene): string[] {
       ["jjok", "ttadak", "sweep", "stack", "selfStack"].includes(e.kind),
   );
   if (!stealing) return out;
+  const captured = sceneDeal(scene).captured;
   for (let seat = 1; seat < scene.players; seat++) {
-    const pis = (scene.captured[seat] ?? []).filter(
-      (id) => cardOf(id).kind === "pi",
-    );
+    const pis = (captured[seat] ?? []).filter((id) => cardOf(id).kind === "pi");
     const name = seatName(scene, seat);
     if (pis.length === 0)
       out.push(`${topic(name)} 피가 하나도 없어 주지 않아요.`);
     else if (pis.every((id) => cardOf(id).piValue === 2))
-      out.push(`${topic(name)} 보통 피가 없어 쌍피를 줘요.`);
+      out.push(
+        `${topic(name)} 보통 피가 없어 쌍피를 줘요. 쌍피도 카드 하나라 받는 피는 하나로 세요.`,
+      );
   }
   if (scene.players === 3) out.push("두 상대에게서 따로 받아요.");
   return out;
@@ -461,11 +480,11 @@ function casesLesson(): TurnLesson {
         kind: "explain",
         title: "한 차례에 하는 일",
         body: [
-          PLACES,
           EAT,
-          "바닥에 같은 달이 없으면 그 카드는 바닥에 놓여요. 하나면 둘을 함께 먹어요.",
-          `${KINDS} 「쌍」 도장이 없는 피를 보통 피라고 불러요.`,
-          "바닥에 같은 달이 둘이면 둘 가운데 하나를 골라 먹어요. 다만 둘이 모두 보통 피라 값이 같으면 고르지 않고 먹어요.",
+          "바닥에 같은 달이 없으면 그 카드는 바닥에 놓여요. 바닥에 같은 달이 하나면 그 카드와 함께 먹어요.",
+          KINDS_NO_SSANG,
+          "바닥에 같은 달이 둘이면 둘 가운데 하나를 골라 먹어요. 값이 다르면 광처럼 귀한 카드를 고르는 게 좋아요.",
+          "다만 둘이 모두 보통 피라 값이 같으면 무엇을 먹어도 같아, 고르지 않고 먹어요.",
         ],
       })),
       collect<Explain>((say) => ({
@@ -473,9 +492,9 @@ function casesLesson(): TurnLesson {
         title: "바닥에 같은 달이 셋",
         body: [
           PPEOK,
-          `바닥에 같은 달이 셋이면 넷째 카드로 ${obj(say(ruleFact.eatAll()))} 다 먹어요. 낸 카드든 뒤집은 카드든 같아요.`,
-          "상대 먹은 패에서 피를 가져오는 것을 「피를 받는다」고 해요. 남이 싼 뻑을 먹으면 상대에게서 피를 받아요.",
-          "처음 깐 바닥에 같은 달이 셋 깔린 것은 싼 사람이 없는 뻑이에요. 이것을 넷째 카드로 다 먹어도 피는 받지 않아요.",
+          `바닥에 같은 달이 셋이면 넷째 카드로 ${obj(say(ruleFact.eatAll()))} 다 먹어요. 넷째 카드가 낸 카드여도, 뒤집은 카드여도 그래요.`,
+          "상대의 먹은 패에서 피를 가져오는 것을 「피를 받는다」고 해요. 상대가 싼 뻑을 먹으면 상대에게서 피를 받아요.",
+          "처음 깐 바닥에 같은 달이 셋 깔린 것은 뻑처럼 바닥에 셋이 모였지만 싼 사람이 없어요. 이것을 넷째 카드로 다 먹어도 피는 받지 않아요.",
         ],
       })),
       // 처음 깐 바닥(내 첫 차례): 5월 셋이 깔려 있다
@@ -520,6 +539,20 @@ function casesLesson(): TurnLesson {
           captured: [[], []],
         },
         [YES, NO],
+      ),
+      // 값이 다른 둘(4월 열끗과 4월 피): 골라야 한다
+      quiz(
+        "choose-two",
+        "choose",
+        {
+          players: 2,
+          left: 10,
+          floor: ["04a", "04p", "01p", "02q", "07r", "09q", "11p", "12a"],
+          play: "04r",
+          flip: "06p",
+          captured: [[], []],
+        },
+        [NO, YES],
       ),
       quiz(
         "match-three",
@@ -737,10 +770,10 @@ function specialLesson(): TurnLesson {
         body: [
           PLACES,
           EAT,
-          `${KINDS} 피 가운데 「쌍」 도장이 찍힌 카드를 **쌍피**라고 하고, 도장이 없는 피를 보통 피라고 불러요.`,
+          KINDS,
           MATGO,
-          "상대 먹은 패에서 피를 가져오는 것을 「피를 받는다」고 해요. 아래 경우가 생기면 피를 받고, 셋이 하면 두 상대에게서 따로 받아요.",
-          "상대는 보통 피를 먼저 주고, 보통 피가 없으면 쌍피를 줘요. 피가 하나도 없으면 주지 않아요.",
+          "상대의 먹은 패에서 피를 가져오는 것을 「피를 받는다」고 해요. 다음 두 쪽에서 배우는 경우가 생기면 피를 받고, 셋이서 하면 두 상대에게서 따로 받아요. 그림에는 셋이서 하는 두 상대를 지우·하준으로 적어요.",
+          "상대는 보통 피를 먼저 주고, 보통 피가 없으면 쌍피를 줘요. 쌍피도 카드 하나라 받는 피는 하나로 세요. 피가 하나도 없으면 주지 않아요.",
           "한 차례에 여러 경우가 겹치면 받는 피를 모두 더해요.",
         ],
       })),
@@ -749,8 +782,8 @@ function specialLesson(): TurnLesson {
         title: "뻑과 뻑 먹기",
         body: [
           PPEOK,
-          "뻑이 나면 이 차례에 그 달 카드는 하나도 못 먹어요.",
-          `바닥에 같은 달이 셋이면 넷째 카드로 ${obj(say(ruleFact.eatAll()))} 다 먹어요. 남이 싼 뻑을 이렇게 먹으면 상대마다 피를 ${say(ruleFact.steal("stack"))} 받아요.`,
+          "뻑을 싸면 이 차례에 그 달 카드는 하나도 못 먹어요.",
+          `바닥에 같은 달이 셋이면 넷째 카드로 ${obj(say(ruleFact.eatAll()))} 다 먹어요. 상대가 싼 뻑을 이렇게 먹으면 상대마다 피를 ${say(ruleFact.steal("stack"))} 받아요.`,
           `**자뻑**: 내가 싼 뻑을 내가 먹는 것이에요. 상대마다 피를 ${say(ruleFact.steal("selfStack"))}씩 받아요.`,
           "처음 깐 바닥에 같은 달이 셋 깔린 것은 싼 사람이 없어, 다 먹어도 피를 받지 않아요.",
         ],
@@ -760,7 +793,7 @@ function specialLesson(): TurnLesson {
         title: "쪽·따닥·싹쓸이",
         body: [
           `**쪽**: 짝이 없어 바닥에 놓은 낸 카드를, 같은 달인 뒤집은 카드가 바로 먹는 것이에요. 상대마다 피를 ${say(ruleFact.steal("jjok"))} 받아요.`,
-          `**따닥**: 바닥에 같은 달이 둘일 때 셋째를 내고 넷째가 뒤집혀 나와 ${obj(say(ruleFact.eatAll()))} 다 먹는 것이에요. 상대마다 피를 ${say(ruleFact.steal("ttadak"))} 받아요.`,
+          `**따닥**: 바닥에 같은 달이 둘일 때 그 달 셋째 카드를 냈는데, 뒤집은 카드가 그 달 넷째라 바닥의 둘까지 그 달 ${obj(say(ruleFact.eatAll()))} 다 먹는 것이에요. 상대마다 피를 ${say(ruleFact.steal("ttadak"))} 받아요.`,
           `**싹쓸이**: 차례를 마칠 때 바닥에 카드가 하나도 남지 않은 것이에요. 상대마다 피를 ${say(ruleFact.steal("sweep"))} 받아요.`,
           `${LAST_TURN} 판의 마지막 차례에 바닥을 쓸면 싹쓸이 피는 받지 않아요.`,
         ],
@@ -1056,7 +1089,7 @@ function specialLesson(): TurnLesson {
         },
         check: madeSpecial("ttadak"),
         success: "따닥! 넷을 다 먹고 상대에게서 피를 받았어요.",
-        fail: "9월 띠를 내야 넷째 카드가 뒤집혀 따닥이 돼요.",
+        fail: "바닥의 9월 피 둘과 같은 달인 손의 9월 띠를 내야, 뒤집힌 9월 넷째 카드까지 다 먹는 따닥이 돼요.",
         solution: [{ type: "play", card: "09r" }],
         mistake: [{ type: "play", card: "05p" }],
       },
@@ -1079,8 +1112,9 @@ function gostopLesson(): TurnLesson {
           PLACES,
           "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 바닥의 같은 달 카드와 짝을 지어 가져온 카드를 **먹은 패**라고 해요.",
           MATGO,
-          `먹은 패 점수가 맞고는 ${say(ruleFact.threshold(2))}, 셋이서는 ${say(ruleFact.threshold(3))} 이상이 되면 판을 이어 갈지 끝낼지 물어요. 이것을 「점수가 난다」고 해요.`,
-          "**고**: 판을 이어 가요. **스톱**: 지금 점수로 이겨요. 이 둘 가운데 하나를 고르라고 묻는 것을 「고·스톱을 묻는다」고 해요.",
+          "먹은 패는 종류와 장수에 따라 점수를 세요. 문제는 차례 뒤 내 점수를 알려 줘요.",
+          `먹은 패 점수가 맞고는 ${say(ruleFact.threshold(2))}, 셋이서는 ${say(ruleFact.threshold(3))} 이상이 되면 판을 이어 갈지 끝낼지 물어요. 점수가 이렇게 기준 이상이 되는 것을 「점수가 난다」고 해요.`,
+          "**고**: 판을 이어 가요. **스톱**: 지금 점수로 이겨요. 이 둘 가운데 하나를 고르라고 묻는 것을 「고·스톱을 묻는다」고 하고, 고를 고르는 것을 「고를 부른다」고 해요.",
           "고를 부른 뒤에는 점수가 그때보다 올라야 다시 물어요.",
         ],
       })),
@@ -1090,7 +1124,8 @@ function gostopLesson(): TurnLesson {
         body: [
           `${LAST_TURN} 마지막 차례에 점수가 나면 이어 갈 차례가 없어, 묻지 않고 바로 스톱해 이겨요.`,
           "**나가리**: 판의 마지막 차례까지 아무도 스톱하지 못해 이긴 사람 없이 끝나는 판이에요. 점수가 높은 사람이 있어도 이기지 않아요.",
-          `나가리 다음 판은 점수가 ${say(ruleFact.nagari(1))}, 나가리가 잇달아 나면 ${copula(say(ruleFact.nagari(2)))}.`,
+          "그래서 판의 마지막 차례에도 내 점수가 나지 않으면 나가리로 끝나요.",
+          `나가리가 난 다음 판은 진 사람이 낼 점수에 ${obj(say(ruleFact.nagari(1)))} 곱하고, 나가리가 두 판 잇달아 났으면 ${obj(say(ruleFact.nagari(2)))} 곱해요.`,
         ],
       })),
       quiz(
@@ -1118,7 +1153,7 @@ function gostopLesson(): TurnLesson {
           play: "07p",
           flip: "11p",
           captured: [
-            ["01g", "03g", "08g", "01r", "02r", "03r", "04r", "05r"],
+            ["01g", "03g", "08g", "01r", "02r", "03r", "04r", "05r", "07r"],
             [
               "02q",
               "04p",
@@ -1133,10 +1168,9 @@ function gostopLesson(): TurnLesson {
               "04a",
               "06a",
               "05a",
-              "10p",
             ],
           ],
-          myGo: { count: 1, score: 7 },
+          myGo: { count: 1, score: 11 },
         },
         [A.next, A.goStop, A.stop, A.nagari],
       ),
@@ -1146,9 +1180,9 @@ function gostopLesson(): TurnLesson {
         {
           players: 3,
           left: 6,
-          floor: ["08g", "10r", "11q", "12a", "04p", "06q"],
+          floor: ["08g", "10r", "11g", "12a", "04p", "06q"],
           play: "08p",
-          flip: "09q",
+          flip: "11p",
           captured: [["01g", "01p", "03g", "03p"], ["05p", "05q"], []],
         },
         [A.next, A.stop, A.goStop, A.nagari],
@@ -1174,9 +1208,9 @@ function gostopLesson(): TurnLesson {
         {
           players: 2,
           left: 7,
-          floor: ["08g", "10r", "11q", "12a", "04p", "06q", "09p", "02r"],
+          floor: ["08g", "10r", "11g", "12a", "04p", "06q", "09p", "02r"],
           play: "08p",
-          flip: "07q",
+          flip: "11p",
           captured: [
             ["01g", "01p", "03g", "03q", "05p", "05q"],
             ["06p", "06r", "09q", "09r", "10p", "10q"],

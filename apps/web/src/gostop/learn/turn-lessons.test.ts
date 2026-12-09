@@ -280,7 +280,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 
   /** 단원마다 중심 개념: 그 단원이 가르치는 규칙 전부 */
   const CENTER: Record<string, TurnConcept[]> = {
-    "turn-cases": ["same-value", "match-three", "unowned-stack"],
+    "turn-cases": ["choose-two", "same-value", "match-three", "unowned-stack"],
     "turn-special": [
       "ppeok",
       "jjok",
@@ -563,13 +563,35 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
             (_, i) => `${seatName(scene, i + 1)} 피`,
           ),
         );
+        // 엔진이 보는 판(나머지 카드를 먹은 자리까지)의 먹은 패와 같다
+        const engineCaptured = sceneState(scene).captured;
         for (const [i, r] of piRows.entries())
           expect(r.cards.map((c) => c.id)).toEqual(
-            (scene.captured[i + 1] ?? []).filter(
+            (engineCaptured[i + 1] ?? []).filter(
               (id) => cardOf(id).kind === "pi",
             ),
           );
       } else expect(piRows).toEqual([]);
+    }
+  });
+
+  it("피를 묻는 문제에서 상대 피 줄이 비는 것은 「피가 없는 상대」 문제뿐이다(그 밖에는 규칙을 몰라도 0장으로 풀리지 않게)", () => {
+    for (const { name, step: st, data } of QUIZZES) {
+      if (data.asked !== "pi") continue;
+      const empty = (st.scene?.rows ?? []).some(
+        (r) => r.label?.endsWith(" 피") && r.cards.length === 0,
+      );
+      expect(empty, name).toBe(data.concept === "no-pi");
+    }
+  });
+
+  it("가름 폭: 차례 뒤를 묻는 문제의 점수는 맞고·셋이서 기준과 같거나 바로 아래가 아니다(「이상」을 헷갈려 갈리지 않게)", () => {
+    const limits = [goThreshold(MATGO_RULES), goThreshold(GOSTOP3_RULES)];
+    for (const { name, data } of QUIZZES) {
+      if (data.asked !== "after") continue;
+      const score = engineOutcome(data.scene).score;
+      for (const t of limits)
+        expect([t - 1, t], `${name} ${score}점`).not.toContain(score);
     }
   });
 
@@ -635,15 +657,17 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
  * 문제가 기대는 사실(그 개념을 모르면 답이 바뀌는 개념 모두)은 그 단원의 설명 쪽에 있어야 한다
  */
 const TAUGHT_BY: Record<TurnConcept, RegExp> = {
-  "same-value": /둘이 모두 보통 피라 값이 같으면 고르지 않고 먹어요/,
+  "choose-two": /바닥에 같은 달이 둘이면 둘 가운데 하나를 골라 먹어요/,
+  "same-value":
+    /둘이 모두 보통 피라 값이 같으면 무엇을 먹어도 같아, 고르지 않고 먹어요/,
   "match-three": /바닥에 같은 달이 셋이면 넷째 카드로 \*\*4장\*\*을 다 먹어요/,
   "unowned-stack":
-    /처음 깐 바닥에 같은 달이 셋 깔린 것은 싼 사람이 없(는 뻑이에요\. 이것을 넷째 카드로 다 먹어도 피는|어, 다 먹어도 피를) 받지 않아요/,
+    /처음 깐 바닥에 같은 달이 셋 깔린 것은 .*싼 사람이 없어(요\. 이것을 넷째 카드로 다 먹어도 피는|, 다 먹어도 피를) 받지 않아요/,
   ppeok:
-    /\*\*뻑\*\*: 낸 카드로 바닥 카드 하나를 먹으려는데 뒤집은 카드도 같은 달이라, 세 카드가 모두 바닥에 남은 것이에요/,
+    /\*\*뻑\*\*: 낸 카드로 바닥 카드 하나를 먹으려는데 뒤집은 카드도 같은 달이라, 낸 카드·바닥 카드·뒤집은 카드가 모두 바닥에 남은 것이에요/,
   jjok: /\*\*쪽\*\*: .*상대마다 피를 \*\*1장\*\* 받아요/,
   ttadak: /\*\*따닥\*\*: .*상대마다 피를 \*\*1장\*\* 받아요/,
-  stack: /남이 싼 뻑을 이렇게 먹으면 상대마다 피를 \*\*1장\*\* 받아요/,
+  stack: /상대가 싼 뻑을 이렇게 먹으면 상대마다 피를 \*\*1장\*\* 받아요/,
   "self-stack":
     /\*\*자뻑\*\*: 내가 싼 뻑을 내가 먹는 것이에요\. 상대마다 피를 \*\*2장\*\*씩 받아요/,
   sweep: /\*\*싹쓸이\*\*: .*상대마다 피를 \*\*1장\*\* 받아요/,
@@ -651,7 +675,7 @@ const TAUGHT_BY: Record<TurnConcept, RegExp> = {
   "steal-sum": /한 차례에 여러 경우가 겹치면 받는 피를 모두 더해요/,
   "ssang-give": /보통 피가 없으면 쌍피를 줘요/,
   "no-pi": /피가 하나도 없으면 주지 않아요/,
-  "each-opponent": /셋이 하면 두 상대에게서 따로 받아요/,
+  "each-opponent": /셋이서 하면 두 상대에게서 따로 받아요/,
   "threshold-matgo": /먹은 패 점수가 맞고는 \*\*7점\*\*/,
   "threshold-three": /셋이서는 \*\*3점\*\* 이상이 되면/,
   "go-higher": /고를 부른 뒤에는 점수가 그때보다 올라야 다시 물어요/,
