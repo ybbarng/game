@@ -61,12 +61,14 @@ export const BADUK_STUDY_UNITS: readonly BadukStudyUnit[] = [
     id: "middle",
     title: "중반: 싸움",
     summary:
-      "맞붙은 무리끼리 활로를 메우는 수상전과, 돌을 늘려 가는 모양, 패를 두고 버티는 법을 배워요.",
+      "맞붙은 무리끼리 활로를 메우는 수상전과 눈이 낀 수상전, 돌을 늘려 가는 모양, 패를 두고 버티는 법을 배워요.",
     items: [
       "lesson-middle",
       "lesson-ko-fight",
+      "lesson-race-eyes",
       "race",
       "race-apply",
+      "race-eyes",
       "ko-threat",
       "ko-answer",
       "ko-connect",

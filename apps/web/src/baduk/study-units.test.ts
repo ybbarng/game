@@ -66,7 +66,11 @@ describe("바둑 수 배우기 단원 짜임", () => {
     expect(
       unitSets(BADUK_STUDY_UNITS[4] as (typeof BADUK_STUDY_UNITS)[number])[0]
         ?.labels,
-    ).toEqual(["중반: 수상전과 행마", "패로 버티기"]);
+    ).toEqual([
+      "중반: 수상전과 행마",
+      "패로 버티기",
+      "수상전: 유가무가와 큰 눈",
+    ]);
   });
 
   it("문제·수순·읽는 단원 id로 그것이 든 단원을 찾는다", () => {
