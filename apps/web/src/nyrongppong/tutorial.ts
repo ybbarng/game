@@ -10,6 +10,7 @@ import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { endscoreLesson } from "./learn/endscore-lessons";
+import { yakLesson } from "./learn/yak-lessons";
 
 /**
  * 튜토리얼 장면(설명 그림에도 쓴다). 판 장면은 0번 자리가 나다.
@@ -213,6 +214,8 @@ export const NYRONGPPONG_LESSONS: readonly NyrongppongLesson[] = [
       },
     ],
   },
+  // 약일까? 문제 묶음(learn/yak-lessons.ts)
+  yakLesson(),
   {
     id: "ppong",
     title: "뽕 부르기",
