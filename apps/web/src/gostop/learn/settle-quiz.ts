@@ -560,7 +560,8 @@ export function toldSettle(fact: SettleFact): string {
     case "bomb":
       return `폭탄 한 번마다 **${fact.shown}**`;
     case "nagari":
-      return `나가리가 **${fact.run}** 이어지면 **${fact.shown}**`;
+      // 「나가리가 **1번** 나면 **2배**」, 「나가리가 **2번** 잇달아 나면 **4배**」
+      return `나가리가 **${fact.run}** ${fact.run === "1번" ? "" : "잇달아 "}나면 **${fact.shown}**`;
     case "chongtong":
       return `총통은 **${fact.shown}**`;
     case "bak":
@@ -647,7 +648,7 @@ export const ruleFact = {
   }),
   nagari: (run: number): RuleFact => ({
     kind: "nagari",
-    run: `${run}판`,
+    run: `${run}번`,
     shown: times(probe({ nagari: run }).nagariDouble),
   }),
   chongtong: (): RuleFact => ({
@@ -781,7 +782,7 @@ export const quizFact = {
   nagariRun: (scene: SettleScene): QuizFact => ({
     kind: "nagariRun",
     scene,
-    shown: `${Math.log2(engineSettlement(scene).nagariDouble)}판`,
+    shown: `${Math.log2(engineSettlement(scene).nagariDouble)}번`,
   }),
   perPoint: (ask: SettleAsk): QuizFact => ({
     kind: "perPoint",

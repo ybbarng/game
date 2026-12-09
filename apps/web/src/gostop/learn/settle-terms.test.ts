@@ -21,6 +21,8 @@ const TERMS: OrderedTerm[] = [
   },
   { term: "맞고", use: /맞고/, define: /\*\*맞고\*\*라고/ },
   { term: "고 덤", use: /고 덤/, define: /\*\*고 덤\*\*:/ },
+  { term: "손패", use: /손패/, define: /\*\*손패\*\*,/ },
+  { term: "바닥", use: /바닥/, define: /\*\*바닥\*\*이라고/ },
   { term: "흔들기", use: /흔들/, define: /\*\*흔들기\*\*:/ },
   { term: "폭탄", use: /폭탄/, define: /\*\*폭탄\*\*:/ },
   { term: "나가리", use: /나가리/, define: /\*\*나가리\*\*:/ },

@@ -431,7 +431,7 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
             seen++;
             break;
           case "nagariRun":
-            expect(f.shown).toBe(`${f.scene.nagari}판`);
+            expect(f.shown).toBe(`${f.scene.nagari}번`);
             seen++;
             break;
           case "perPoint":
@@ -602,7 +602,10 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
       const q = step.question;
       const has = (cond: boolean, word: string) =>
         expect(q.includes(word), `${word}: ${q}`).toBe(cond);
-      has((scene.goSeq ?? []).includes(WINNER), "고**까지 불렀어요");
+      has((scene.goSeq ?? []).includes(WINNER), "고**까지 ");
+      // 셋이서·점당 값 단원 설명은 「이긴 나는 고를 부르지 않았어요」라고 밝힌다
+      if (data.concept.startsWith("dokbak") || data.concept === "per-point")
+        expect(scene.goSeq ?? []).not.toContain(WINNER);
       const goLosers = (scene.goSeq ?? []).filter((x) => x !== WINNER);
       has(goLosers.length === 1, "고를 불렀다가 졌어요");
       has(goLosers.length >= 2, "먼저 고를 불렀고");
@@ -668,8 +671,8 @@ const TAUGHT_BY: Record<SettleConcept, RegExp> = {
   shake: /흔들 때마다 \*\*2배\*\*/,
   bomb: /폭탄 한 번마다 \*\*2배\*\*/,
   "shake-winner": /\*\*이긴 사람이 한 것만\*\* 세요/,
-  nagari: /나가리가 \*\*1판\*\* 이어지면 \*\*2배\*\*/,
-  "nagari-chain": /나가리가 \*\*2판\*\* 이어지면 \*\*4배\*\*/,
+  nagari: /나가리가 \*\*1번\*\* 나면 \*\*2배\*\*/,
+  "nagari-chain": /나가리가 \*\*2번\*\* 잇달아 나면 \*\*4배\*\*/,
   "chongtong-nagari":
     /총통은 \*\*10점\*\*이에요\. 총통으로 이겨도 나가리 배수는 붙어요/,
   pibak:
