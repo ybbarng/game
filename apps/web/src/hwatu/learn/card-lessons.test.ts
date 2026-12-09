@@ -346,7 +346,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
         sceneOf(step).map((r) => [r.label, r.cards.map((c) => c.id)]),
       );
       if (data.ask.kind === "pick" && data.ask.what.kind === "pair") {
-        const hand = rows["손패"] ?? rows["맨 앞 카드"];
+        const hand = rows["손패"] ?? rows["고른 카드"];
         expect(hand).toEqual([data.ask.what.hand]);
       }
       if (data.ask.kind === "call") {
@@ -383,7 +383,8 @@ const TAUGHT_BY: Record<CardConcept, RegExp> = {
     /\*\*비띠\*\*\)도 글씨 없는 붉은 끈이지만 홍단·청단·초단 어디에도 들지 않아요/,
   cheongdan: /\*\*청단\*\*은 푸른 끈에 「청단」/,
   "chodan-months": /초단이 있는 달은 \*\*4·5·7월/,
-  "same-month": /종류가 같아도 달이 다르면 짝이 아니에요/,
+  "same-month":
+    /둘 다 「光」 표시가 있거나, 둘 다 동물이 그려졌거나, 둘 다 바탕만 있는 카드\)라도 달이 다르면 짝이 아니에요/,
   "all-pairs": /여럿이면 모두 짝이에요/,
   bundle: /같은 달 \*\*3장\*\* 이상 모인 달은 \*\*자연뽕\*\*/,
   "need-two":
@@ -419,6 +420,19 @@ describe("단원은 아무 차례로 시작할 수 있다", () => {
           id,
         ).toBe(true);
     }
+  });
+});
+
+describe("나이롱뽕 규칙을 말하는 글은 엔진과 같다", () => {
+  it("자연뽕 설명 그림의 손패: 판 끝 셈(handValue)은 자연뽕인 달을 빼고 나머지 달 숫자만 더한다", () => {
+    const page = NYRONGPPONG_CARD_LESSONS.flatMap((l) => l.steps).find(
+      (s): s is Explain => s.kind === "explain" && s.title === "손패 안의 짝",
+    );
+    if (!page) throw new Error("손패 안의 짝 쪽이 없다");
+    expect(page.body.join(" ")).toContain("자연뽕인 달은 더하지 않아요");
+    const hand = page.scene?.rows[0]?.cards.map((c) => c.id) ?? [];
+    // 4월 석 장(자연뽕)은 빼고 10월 두 장과 2월 한 장만 더한다
+    expect(handValue(hand)).toBe(10 + 10 + 2);
   });
 });
 

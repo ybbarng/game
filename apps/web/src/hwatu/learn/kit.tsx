@@ -33,9 +33,10 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
       className="mx-auto flex w-full flex-col gap-2 rounded-2xl bg-[#0a3622] p-3"
     >
       {scenario.rows.map((row, r) => {
-        // 장수가 적은 줄(퀴즈 카드 한두 장)은 그림을 알아보게 크게, 많은 줄은 휴대폰 폭에 들게 작게
-        const n = row.cards.length;
-        const width = n <= 2 ? 64 : n <= 4 ? 48 : n <= 6 ? 40 : 30;
+        // 한 그림 안의 카드는 같은 크기로(한 장뿐인 줄이 특별해 보이지 않게). 가장 긴 줄이 짧으면(퀴즈 카드 한두 장)
+        // 그림을 알아보게 크게, 길면 휴대폰 폭에 들게 작게
+        const most = Math.max(...scenario.rows.map((x) => x.cards.length));
+        const width = most <= 2 ? 64 : most <= 4 ? 48 : most <= 6 ? 40 : 30;
         return (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: 줄은 차례가 바뀌지 않는다
@@ -46,7 +47,7 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
             )}
           >
             {row.label && (
-              <span className="w-20 shrink-0 text-xs opacity-80">
+              <span className="w-16 shrink-0 text-xs opacity-80">
                 {row.label}
               </span>
             )}

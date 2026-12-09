@@ -268,11 +268,14 @@ function monthQuiz(
 
 function monthsLesson(valueNote: boolean): CardLesson {
   const half = MONTHS.length / 2;
-  const listPage = (ms: readonly Month[]) =>
+  const listPage = (ms: readonly Month[], more: (say: Say) => string[]) =>
     collect<Explain>((say) => ({
       kind: "explain",
       title: say(fact.range(ms[0] as Month, ms.at(-1) as Month)),
-      body: [`${copula(ms.map((m) => say(fact.month(m))).join(", "))}.`],
+      body: [
+        `${copula(ms.map((m) => say(fact.month(m))).join(", "))}.`,
+        ...more(say),
+      ],
       scene: { rows: ms.map((m) => monthRow(m, say)) },
     }));
   return {
@@ -290,8 +293,12 @@ function monthsLesson(valueNote: boolean): CardLesson {
         ],
         scene: { rows: [monthRow(1, say), monthRow(3, say)] },
       })),
-      listPage(MONTHS.slice(0, half)),
-      listPage(MONTHS.slice(half)),
+      listPage(MONTHS.slice(0, half), () => [
+        "달 이름은 그 달 카드 그림에서 따온 이름이에요.",
+      ]),
+      listPage(MONTHS.slice(half), (say) => [
+        `${topic(say(fact.month(12)))} 늘어진 버드나무(버들)에 비가 내리는 그림이에요.`,
+      ]),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "헷갈리는 카드",
@@ -381,7 +388,7 @@ function monthsLesson(valueNote: boolean): CardLesson {
               kind: "explain",
               title: "달 숫자가 곧 카드 값",
               body: [
-                "나이롱뽕에서는 카드 왼쪽 위 붉은 숫자가 곧 그 카드의 값이에요.",
+                "나이롱뽕에서는 카드 왼쪽 위 붉은 숫자가 곧 그 카드의 값이에요. 판이 끝나면 손에 남은 카드 값을 더해 점수를 셈해요.",
               ],
             })),
           ]
@@ -424,10 +431,11 @@ const KINDS_LESSON: CardLesson = {
       title: "네 갈래",
       body: [
         "카드는 그림에 따라 **광**·**열끗**·**띠**·**피**로 나뉘어요.",
-        "**광**은 오른쪽 위에 붉은 원 안 「光」 표시가 있는 카드예요. 학이나 봉황 같은 동물이 그려져 있어도 「光」 표시가 있으면 광이에요.",
+        "**광**은 오른쪽 위에 붉은 원 안 「光」 표시가 있는 카드예요. 학 같은 동물이 그려져 있어도 「光」 표시가 있으면 광이에요.",
         "**열끗**은 「光」 표시 없이 동물이나 물건이 그려진 카드예요.",
         "**띠**는 긴 끈이 비스듬히 늘어진 카드예요.",
         "**피**는 꽃이나 나무 바탕만 있는 카드예요.",
+        "오른쪽 위에 「쌍」 도장이 찍힌 카드도 피예요. 번개 같은 다른 그림이 있어도 피이고, 이 카드는 뒤에서 따로 봐요.",
       ],
       scene: {
         rows: [
@@ -486,7 +494,7 @@ const KINDS_LESSON: CardLesson = {
       "09a",
       "「光」 표시 없이 술잔이 그려져 있으면 열끗이에요.",
     ),
-    kindQuiz("ribbon", "12r", "글씨가 없어도 긴 끈이 늘어져 있으면 띠예요."),
+    kindQuiz("ribbon", "12r", "긴 끈이 늘어져 있으면 띠예요."),
     kindQuiz(
       "ssang-mark",
       "12d",
@@ -502,7 +510,7 @@ const KINDS_LESSON: CardLesson = {
           options: kindOptions("광", "열끗", "띠", "피"),
         },
         (say, answer) => ({
-          question: `${say(fact.month(8))} 카드에 없는 종류는 무엇일까요?`,
+          question: `광·열끗·띠·피 가운데 ${say(fact.month(8))} 카드에 없는 것은 무엇일까요?`,
           explain: `${boldIs(answerText(ask, answer))}. ${copula(say(fact.monthsWithout("ribbon")))}.`,
         }),
       );
@@ -590,7 +598,8 @@ const NAMED_LESSON: CardLesson = {
       kind: "explain",
       title: "고도리 새",
       body: [
-        `**고도리** 새는 ${copula(pictured("godori").join("·"))}. ${copula(say(fact.monthsOf("godori")))}.`,
+        `**고도리** 새는 ${copula(pictured("godori").join("·"))}. ${copula(say(fact.count("godori")))}. ${copula(say(fact.monthsOf("godori")))}.`,
+        "고스톱에서는 고도리 새를 모두 모으면 점수를 받아요.",
         `${otherBirds().join("·")}도 새지만 고도리가 아니에요.`,
       ],
       scene: {
@@ -643,7 +652,7 @@ const NAMED_LESSON: CardLesson = {
       "bigwang",
       "bigwang",
       ["03g", "12g", "01g", "11g", "08g"],
-      ["나", "가", "라", "마"],
+      ["나", "가", "다", "라", "마"],
       "모두 광이에요. 비광은 어느 것일까요?",
       (say) => `비광은 ${say(fact.month(12))}의 광이에요.`,
     ),
@@ -698,6 +707,10 @@ const NAMED_LESSON: CardLesson = {
 
 /* ───────────────────────── 같은 달 짝(바닥) ───────────────────────── */
 
+/** 짝은 그림이 아니라 달로 정한다(이 단원만 읽어도 알게 그림으로 보이는 말로 쓴다) */
+const SAME_MONTH_ONLY =
+  "그림이 닮은 카드(둘 다 「光」 표시가 있거나, 둘 다 동물이 그려졌거나, 둘 다 바탕만 있는 카드)라도 달이 다르면 짝이 아니에요.";
+
 function floorPick(
   concept: CardConcept,
   hand: string,
@@ -714,7 +727,7 @@ function floorPick(
         question: "손패 카드의 짝을 바닥에서 모두 고른 것은 어느 것일까요?",
         scene: { rows: [row("손패", [hand]), tagged("바닥", floor)] },
         explain: none
-          ? `바닥에 ${say(fact.month(m))} 카드가 없어서 짝이 없어요. 종류가 같아도 달이 다르면 짝이 아니에요.`
+          ? `바닥에 ${say(fact.month(m))} 카드가 없어서 짝이 없어요. 그림이 닮아도 달이 다르면 짝이 아니에요.`
           : `${boldIs(answerText(ask, answer))}. 손패 카드와 같은 ${say(fact.month(m))} 카드예요.`,
       };
     },
@@ -732,7 +745,7 @@ const PAIRS_LESSON: CardLesson = {
       body: [
         "내 손에 든 카드를 **손패**, 가운데 펼쳐 놓은 카드를 **바닥**이라고 해요.",
         "손패 카드와 **같은 달**인 바닥 카드가 그 카드의 **짝**이에요. 카드 왼쪽 위 붉은 숫자로 달을 봐요.",
-        "종류가 같아도 달이 다르면 짝이 아니에요.",
+        SAME_MONTH_ONLY,
       ],
       scene: { rows: [row("손패", ["03g"]), row("바닥", ["03p", "08g"])] },
     })),
@@ -795,13 +808,13 @@ function handPick(
       const none = answer.kind === "tags" && answer.tags.length === 0;
       return {
         question:
-          "맨 앞 카드와 짝인 카드를 나머지 손패에서 모두 고른 것은 어느 것일까요?",
+          "손패에서 고른 카드와 짝인 카드를 나머지 손패에서 모두 고른 것은 어느 것일까요?",
         scene: {
-          rows: [row("맨 앞 카드", [first]), tagged("나머지 손패", rest)],
+          rows: [row("고른 카드", [first]), tagged("나머지 손패", rest)],
         },
         explain: none
-          ? `나머지 손패에 ${say(fact.month(m))} 카드가 없어서 짝이 없어요. 종류가 같아도 달이 다르면 짝이 아니에요.`
-          : `${boldIs(answerText(ask, answer))}. 맨 앞 카드와 같은 ${say(fact.month(m))} 카드예요.`,
+          ? `나머지 손패에 ${say(fact.month(m))} 카드가 없어서 짝이 없어요. 그림이 닮아도 달이 다르면 짝이 아니에요.`
+          : `${boldIs(answerText(ask, answer))}. 고른 카드와 같은 ${say(fact.month(m))} 카드예요.`,
       };
     },
   );
@@ -831,8 +844,8 @@ const HAND_PAIRS_LESSON: CardLesson = {
       title: "손패 안의 짝",
       body: [
         "내 손에 든 카드를 **손패**라고 해요. 손패에서 **같은 달** 카드끼리 **짝**이에요. 카드 왼쪽 위 붉은 숫자로 달을 봐요.",
-        "종류가 같아도 달이 다르면 짝이 아니에요.",
-        `손패에 ${say(fact.bundle())} 모인 달은 **자연뽕**이라고 해요. 판이 끝나 손패의 달 숫자를 더할 때 자연뽕인 달은 빼요.`,
+        SAME_MONTH_ONLY,
+        `손패에 ${say(fact.bundle())} 모인 달은 **자연뽕**이라고 해요. 나이롱뽕은 판이 끝나면 손패에 남은 카드의 달 숫자를 더하는데, 자연뽕인 달은 더하지 않아요.`,
       ],
       scene: {
         rows: [row("손패", ["04a", "04p", "04q", "10r", "10p", "02a"])],
@@ -843,7 +856,7 @@ const HAND_PAIRS_LESSON: CardLesson = {
       title: "남이 버린 카드에 맞추기",
       body: [
         "나이롱뽕에서는 차례마다 손패에서 카드를 버려요.",
-        `다른 사람이 버린 카드와 ${say(fact.need())} 손패에 들고 있으면 **뽕**을 부를 수 있어요. 모자라면 부를 수 없어요.`,
+        `다른 사람이 버린 카드와 ${say(fact.need())} 손패에 들고 있으면 **뽕**을 부를 수 있어요.`,
         "뽕을 부르면 무엇을 하는지는 뽕 단원에서 배워요.",
       ],
       scene: {
@@ -883,7 +896,7 @@ const HAND_PAIRS_LESSON: CardLesson = {
       );
     })(),
     callQuiz("need-two", "07p", ["07a", "03r", "11p", "12a", "01p"]),
-    callQuiz("same-month", "05p", ["05a", "05r", "08a", "10r", "12g"]),
+    callQuiz("same-month", "10p", ["10a", "03p", "10r", "06a", "12g"]),
     callQuiz("same-month", "09p", ["02p", "06q", "03r", "11g", "07a"]),
   ],
 };
