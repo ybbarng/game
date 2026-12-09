@@ -6,6 +6,8 @@
  * - 글 속 숫자는 근거 항목(`YakFact`)이 채운다. 시험(yak-lessons.test.ts)이 따로 센다.
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
+import { handSum } from "@game/nyrongppong-engine";
+
 import type {
   Explain,
   HwatuPicture,
@@ -21,6 +23,7 @@ import {
   toldYak,
   type Verdict,
   verdictText,
+  YAK_LINES,
   type YakConcept,
   type YakFact,
   type YakQuiz,
@@ -147,8 +150,12 @@ function explainOf(q: YakQuiz, answer: Verdict, say: Say): string {
       lines.push(
         `${say(yakFact.size())} 합은 ${copula(say(yakFact.sum(hand)))}.`,
       );
-    // 합 기준 문제인데 약이 아니면 왜 아닌지(10 부족 기준 바로 바깥)
-    if (LINE_CONCEPTS.has(concept) && !answer)
+    // 합을 보인 문제에서 약이 아닌 손패의 합이 10 부족 기준 바로 위일 때만 왜 10 부족이 아닌지
+    if (
+      LINE_CONCEPTS.has(concept) &&
+      !answer &&
+      handSum(hand) === YAK_LINES().under + 1
+    )
       lines.push(
         `합이 ${say(yakFact.line("under"))}보다 커서 10 부족이 아니에요.`,
       );
@@ -384,8 +391,8 @@ function buildLesson(): YakLesson {
         kind: "explain",
         title: "약이 되는 손패",
         body: [
-          "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요. 카드에 그려진 다른 글자나 무늬는 약과 상관없어요.",
-          `손패가 ${say(yakFact.size())}일 때 아래처럼 정해진 모양이면 **약**이에요. 약을 내면 판이 끝나고 약 점수를 받아요. 점수는 낮을수록 좋아요.`,
+          "손에 든 카드를 **손패**라고 해요. 카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요.",
+          `손패가 ${say(yakFact.size())}일 때 아래처럼 정해진 모양이면 **약**이에요. 카드에 그려진 다른 글자나 무늬는 약과 상관없어요. 약을 내면 판이 끝나고 약 점수를 받아요. 점수는 낮을수록 좋아요.`,
           `아래 「${say(yakFact.size())} 합」은 손패 카드의 달 숫자를 모두 더한 값이에요.`,
           ...[
             "ttoi" as const,

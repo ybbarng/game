@@ -556,7 +556,6 @@ export function toldYak(fact: YakFact): string {
 export const monthList = (ids: readonly string[]) =>
   `${[...new Set(ids.map(monthOf))].sort((a, b) => a - b).join("·")}월`;
 
-/** 근거 항목 만들기(값은 엔진으로 센다) */
 /** 실제 첫 판에서 선이 아닌 사람이 받는 손패 장수 */
 export function startHandSize(): number {
   const { state } = createMatch(YAK_RULES, 1);
@@ -565,6 +564,7 @@ export function startHandSize(): number {
   return other.length;
 }
 
+/** 근거 항목 만들기(값은 엔진으로 센다) */
 export const yakFact = {
   size: (): YakFact => ({ kind: "size", shown: cards(yakSize()) }),
   start: (): YakFact => ({ kind: "start", shown: cards(startHandSize()) }),
