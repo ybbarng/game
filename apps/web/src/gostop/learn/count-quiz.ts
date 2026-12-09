@@ -341,11 +341,11 @@ export function countAnswer(q: CountQuiz): number {
  * 규칙 글의 숫자. 값은 카드 자료·엔진으로 센다
  * - total: 화투 카드 장수 · perMonth: 한 달 카드 장수
  * - shakeHeld: 흔들 때 손에 든 같은 달 장수 · shakeShown: 흔들 때 보이는 장수(엔진 장면으로 센다)
- * - certain: 꼭 일어나는 일의 확률 · never: 일어나지 않는 일의 확률
+ * - certain: 꼭 일어나는 일의 확률 · never: 일어나지 않는 일의 확률 · hundred: 분수를 %로 적을 때 곱하는 수
  */
 export type RuleFact =
   | { kind: "total" | "perMonth" | "shakeHeld" | "shakeShown"; shown: string }
-  | { kind: "certain" | "never"; shown: string };
+  | { kind: "certain" | "never" | "hundred"; shown: string };
 
 /**
  * 문제 글의 숫자. 값은 장면에서 센다(시험이 엔진 화면·늘어놓고 세기로 다시 센다)
@@ -427,6 +427,11 @@ export const ruleFact = {
     shown: `${shakeProbe(shakeHeld())?.length}장`,
   }),
   certain: (): RuleFact => ({ kind: "certain", shown: percent(1) }),
+  /** 분수를 %로 적을 때 곱하는 수(`percent`가 쓰는 배율) */
+  hundred: (): RuleFact => ({
+    kind: "hundred",
+    shown: percent(1).replace("%", ""),
+  }),
   never: (): RuleFact => ({ kind: "never", shown: percent(0) }),
 };
 

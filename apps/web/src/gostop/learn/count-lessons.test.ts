@@ -367,6 +367,8 @@ function computed(fact: CountFact): string {
       return "100%";
     case "never":
       return "0%";
+    case "hundred":
+      return "100";
     case "month":
       return `${fact.month}월`;
     case "seen": {
@@ -696,10 +698,11 @@ const TAUGHT_BY: Record<CountConcept, RegExp> = {
   theirs: /나와 상대의 먹은 패예요/,
   revealed:
     /상대가 흔들어 보인 카드는 상대 손패에 남아 있지만, 앞면을 이미 보았으니 보이는 카드로 쳐요/,
-  mixed: /못 본 카드 장수는 상대 손패 장수와 더미 장수를 더한 것과 같아요/,
+  mixed:
+    /못 본 카드 장수는 상대 손패에서 흔들어 보인 카드를 뺀 장수에 더미 장수를 더한 것과 같아요/,
   "flip-ratio": /못 본 그 달 카드 장수를 못 본 카드 장수로 나눈 것이에요/,
   "no-replace":
-    /하나를 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요/,
+    /하나를 뒤집어 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요/,
   "at-least-one":
     /하나라도 쥐었을 확률은 \*\*100%\*\*에서 하나도 쥐지 않았을 확률을 빼요/,
   "revealed-hand":

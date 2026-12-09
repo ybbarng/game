@@ -15,7 +15,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
-import { copula, obj, subj, wa } from "@/lib/josa";
+import { copula, obj, subj, topic, wa } from "@/lib/josa";
 
 import {
   type Asked,
@@ -94,13 +94,13 @@ export function countPicture(scene: CountScene): HwatuPicture {
 const PLACES =
   "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요.";
 const EAT =
-  "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥의 같은 달 카드와 짝을 지어 가져와요. 가져온 카드를 **먹은 패**라고 해요.";
+  "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
 const MATGO =
   "나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요. 이 단원은 맞고로 셈해요.";
 const UNSEEN =
-  "판 가운데에 내 자리에서 앞면이 보이는 카드는 내 손패, 바닥, 나와 상대의 먹은 패예요. 나머지 카드는 상대 손패나 더미에 엎어져 있어 보이지 않아요. 아직 앞면을 보지 못한 이 카드를 **못 본 카드**라고 해요.";
+  "판을 치는 동안 내 자리에서 앞면이 보이는 카드는 내 손패, 바닥, 나와 상대의 먹은 패예요. 나머지 카드는 상대 손패나 더미에 엎어져 있어 보이지 않아요. 아직 앞면을 보지 못한 이 카드를 **못 본 카드**라고 해요.";
 const shakeText = (say: Say) =>
-  `**흔들기**: 같은 달 카드 ${obj(say(ruleFact.shakeHeld()))} 손에 들고 바닥에 그 달이 없을 때, 그 가운데 하나를 내면서 나머지 ${obj(say(ruleFact.shakeShown()))} 상대에게 보여 주는 것이에요.`;
+  `**흔들기**: 같은 달 카드 ${obj(say(ruleFact.shakeHeld()))} 손에 들고 바닥에 그 달이 없을 때, 그 가운데 하나를 내면서 나머지 ${obj(say(ruleFact.shakeShown()))} 상대에게 보여 주는 것이에요. 상대가 흔들면 나도 그 카드를 보게 돼요.`;
 const REVEALED =
   "상대가 흔들어 보인 카드는 상대 손패에 남아 있지만, 앞면을 이미 보았으니 보이는 카드로 쳐요.";
 const deckText = (say: Say) =>
@@ -155,9 +155,9 @@ function seenLine(scene: CountScene, m: Month, say: Say): string {
   const head = `${monthName(say, m)} 카드는 ${copula(say(ruleFact.perMonth()))}.`;
   const seen =
     parts.length === 0
-      ? "보이는 그 달 카드는 없어요."
-      : `그 달 카드는 ${subj(parts.join(", "))} 보여요.`;
-  return `${head} ${seen} 그래서 못 본 그 달 카드는 ${copula(say(quizFact.left(scene, m)))}.`;
+      ? `보이는 ${monthName(say, m)} 카드는 없어요.`
+      : `${monthName(say, m)} 카드는 ${subj(parts.join(", "))} 보여요.`;
+  return `${head} ${seen} 그래서 못 본 ${monthName(say, m)} 카드는 ${copula(say(quizFact.left(scene, m)))}.`;
 }
 
 /** 못 본 카드 장수: 상대 손패(흔들어 보인 카드를 뺀 것)와 더미를 더한 것 */
@@ -172,31 +172,20 @@ function unseenLine(scene: CountScene, say: Say): string {
 
 /** 상대 손패 가운데 내가 모르는 카드 */
 function hiddenLine(scene: CountScene, say: Say): string {
-  const hidden = copula(say(quizFact.hidden(scene)));
+  const hidden = say(quizFact.hidden(scene));
   if ((scene.revealed ?? []).length === 0)
-    return `상대 손패는 모두 내가 모르는 카드라 ${hidden}.`;
-  return `상대 손패 가운데 흔들어 보인 카드는 알고 있으니, 내가 모르는 카드는 ${hidden}.`;
+    return `상대 손패 ${topic(hidden)} 모두 내가 모르는 카드예요.`;
+  return `상대 손패 가운데 흔들어 보인 카드는 알고 있으니, 내가 모르는 카드는 ${copula(hidden)}.`;
 }
 
 const about = (p: number) => (exactPercent(p) ? "" : "약 ");
-
-/** G10 개념마다 풀이에 덧붙이는 한 문장 */
-const COUNT_NOTE: Partial<Record<CountConcept, string>> = {
-  hand: "내 손패도 내가 앞면을 본 카드라 빼요.",
-  floor: "바닥 카드도 앞면이 보이는 카드라 빼요.",
-  theirs: "상대가 먹은 패도 앞면이 보이니 내 먹은 패와 함께 빼요.",
-  revealed:
-    "상대가 흔들어 보인 카드는 상대 손패에 있지만 앞면을 보았으니 빼요.",
-};
 
 function explainOf(q: CountQuiz, say: Say): string {
   const { scene } = q;
   const v = countWith(scene, FULL);
   switch (q.asked) {
     case "left":
-      return [seenLine(scene, monthAsked(q), say), COUNT_NOTE[q.concept] ?? ""]
-        .filter(Boolean)
-        .join(" ");
+      return seenLine(scene, monthAsked(q), say);
     case "unseen": {
       const parts = WHERES.filter((w) => cardsAt(scene, w).length > 0).map(
         (w) => `${PLACE_NAME[w]} ${say(quizFact.place(scene, w))}`,
@@ -204,7 +193,7 @@ function explainOf(q: CountQuiz, say: Say): string {
       return [
         `보이는 카드는 ${copula(parts.join(", "))}.`,
         `화투 ${say(ruleFact.total())}에서 이것을 모두 빼면 못 본 카드는 ${copula(say(quizFact.unseen(scene)))}.`,
-        `${unseenLine(scene, say)} 못 본 카드는 더미에만 있지 않고 상대 손패에도 있어요.`,
+        unseenLine(scene, say),
       ].join(" ");
     }
     case "flip":
@@ -213,12 +202,12 @@ function explainOf(q: CountQuiz, say: Say): string {
       const p = v.flip(m);
       const what =
         q.asked === "ppeok"
-          ? "뒤집을 카드가 그 달이면 뻑이니, 뻑이 날 확률은"
-          : "다음에 뒤집을 카드가 그 달일 확률은";
+          ? `뒤집을 카드가 ${monthName(say, m)}이면 뻑이에요. 그 확률은`
+          : `다음에 뒤집을 카드가 ${monthName(say, m)}일 확률은`;
       return [
         seenLine(scene, m, say),
         unseenLine(scene, say),
-        `못 본 카드가 상대 손패와 더미에 고르게 섞여 있다고 보면, ${what} ${say(quizFact.fraction(scene, m))}, ${about(p)}${copula(say(quizFact.percent(scene, m, "flip")))}.`,
+        `${what} 못 본 ${monthName(say, m)} 카드를 못 본 카드로 나눈 ${say(quizFact.fraction(scene, m))}, ${about(p)}${copula(say(quizFact.percent(scene, m, "flip")))}.`,
       ].join(" ");
     }
     case "none":
@@ -229,8 +218,7 @@ function explainOf(q: CountQuiz, say: Say): string {
         seenLine(scene, m, say),
         unseenLine(scene, say),
         hiddenLine(scene, say),
-        `그 카드를 하나씩 볼 때마다 그 달 카드가 아닐 확률을 곱하면 ${say(quizFact.chain(scene, m))}, ${about(none)}${copula(say(quizFact.percent(scene, m, "none")))}. 하나를 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요.`,
-        "이것이 상대가 그 달 카드를 하나도 쥐지 않았을 확률이에요.",
+        `상대가 ${monthName(say, m)} 카드를 하나도 쥐지 않았을 확률은, 그 카드를 하나씩 뒤집어 본다고 생각하고 ${monthName(say, m)} 카드가 아닐 확률을 곱한 ${say(quizFact.chain(scene, m))}, ${about(none)}${copula(say(quizFact.percent(scene, m, "none")))}.`,
       ];
       if (q.asked === "held")
         lines.push(
@@ -444,17 +432,16 @@ function oddsLesson(): CountLesson {
           shakeText(say),
           REVEALED,
           COUNT_RULE,
-          "못 본 카드는 상대 손패와 더미에 나뉘어 있어요. 그래서 못 본 카드 장수는 상대 손패 장수와 더미 장수를 더한 것과 같아요. 상대가 흔들어 보인 카드는 상대 손패에 있지만 이미 보았으니, 상대 손패 가운데 내가 모르는 카드는 흔들어 보인 카드를 뺀 나머지예요.",
+          "못 본 카드는 상대 손패와 더미에 나뉘어 있어요. 상대가 흔들어 보인 카드는 상대 손패에 있지만 이미 보았으니, 상대 손패 가운데 내가 모르는 카드는 흔들어 보인 카드를 뺀 나머지예요. 그래서 못 본 카드 장수는 상대 손패에서 흔들어 보인 카드를 뺀 장수에 더미 장수를 더한 것과 같아요. 흔들기가 없으면 상대 손패 장수와 더미 장수를 더한 것이에요.",
         ],
       })),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "다음에 뒤집을 카드",
         body: [
-          `어떤 일이 일어날 가능성을 ${say(ruleFact.never())}부터 ${say(ruleFact.certain())}까지로 나타낸 것을 **확률**이라고 해요. 이 단원은 소수점 아래를 반올림해 적어요.`,
-          "이 단원은 내 자리에서 보이는 카드만으로 셈해요. 상대가 어떤 카드를 냈는지 보고 손패를 짐작하는 것은 넣지 않아요. 그래서 못 본 카드는 상대 손패와 더미에 고르게 섞여 있다고 봐요.",
-          "그러면 다음에 뒤집을 카드가 어느 달일 확률은, 못 본 그 달 카드 장수를 못 본 카드 장수로 나눈 것이에요. 더미 장수로 나누지 않아요. 상대 손패에 있을 수도 있는 카드까지 함께 섞여 있기 때문이에요.",
-          "달마다 보인 카드 장수가 달라서, 달이 열둘이라고 모든 달의 확률이 같지는 않아요.",
+          `어떤 일이 일어날 가능성을 ${say(ruleFact.never())}부터 ${say(ruleFact.certain())}까지로 나타낸 것을 **확률**이라고 해요. 분수로 셈한 확률에 ${obj(say(ruleFact.hundred()))} 곱하면 %로 적은 값이 돼요. 이 단원은 소수점 아래를 반올림해 적어요.`,
+          "카드는 섞어서 나눴고, 내 자리에서는 못 본 카드 하나하나가 상대 손패에 있는지 더미의 어디에 있는지 알 수 없어요. 그래서 못 본 카드는 상대 손패와 더미에 고르게 섞여 있다고 봐요. 이 단원은 내 자리에서 보이는 카드만으로 셈하고, 상대가 어떤 카드를 냈는지 보고 손패를 짐작하는 것은 넣지 않아요.",
+          "그 달 카드가 더미에 몇 장 있는지는 모르니, 못 본 카드 어느 것이든 더미 맨 위에 있을 가능성이 같다고 보고 셈해요. 그래서 다음에 뒤집을 카드가 어느 달일 확률은, 못 본 그 달 카드 장수를 못 본 카드 장수로 나눈 것이에요. 더미 장수로 나누지 않아요.",
           "**뻑**: 낸 카드로 바닥 카드 하나를 먹으려는데 뒤집은 카드도 같은 달이라, 낸 카드·바닥 카드·뒤집은 카드가 모두 바닥에 남는 것이에요. 그래서 뻑이 날 확률은 뒤집을 카드가 낸 카드와 같은 달일 확률이에요.",
         ],
       })),
@@ -462,8 +449,8 @@ function oddsLesson(): CountLesson {
         kind: "explain",
         title: "상대가 쥐었을 확률",
         body: [
-          "상대가 어느 달 카드를 하나도 쥐지 않았을 확률은, 상대 손패 가운데 내가 모르는 카드를 하나씩 볼 때마다 그 달 카드가 아닐 확률을 모두 곱해서 셈해요.",
-          "하나를 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요. 그래서 곱하는 분수도 하나씩 줄어요. 같은 분수를 거듭 곱하지 않아요.",
+          "상대가 어느 달 카드를 하나도 쥐지 않았을 확률은, 앞의 가정대로 상대 손패 가운데 내가 모르는 카드를 하나씩 뒤집어 본다고 생각하고 셈해요. 첫 카드가 그 달이 아닐 확률은, 못 본 카드 가운데 그 달이 아닌 장수를 못 본 카드 장수로 나눈 분수예요. 이런 분수를 내가 모르는 카드 장수만큼 곱해요.",
+          "하나를 뒤집어 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요. 그래서 다음에 곱하는 분수는 위아래가 하나씩 줄어요. 첫 분수를 거듭 곱하면 틀려요.",
           `상대가 그 달 카드를 하나라도 쥐었을 확률은 ${say(ruleFact.certain())}에서 하나도 쥐지 않았을 확률을 빼요. 카드마다의 확률을 더하지 않아요. 둘 이상 쥔 경우를 여러 번 세게 되기 때문이에요.`,
         ],
       })),
