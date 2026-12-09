@@ -639,7 +639,7 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수: 카드와 본 · 약 주고받기 · 약이 여럿, 배우기 목록에서 약 단원 뒤", () => {
+  it("단원 id와 문제 수: 카드와 본 · 약 주고받기 · 약이 여럿, 배우기 목록에서 약 알아보기 단원 뒤", () => {
     expect(LESSONS.map((l) => l.id)).toEqual([
       "settle-base",
       "settle-yak",
@@ -648,8 +648,8 @@ describe("글", () => {
     expect(QUIZZES.length).toBeGreaterThanOrEqual(15);
     expect(QUIZZES.length).toBeLessThanOrEqual(21);
     const ids = minhwatuLessons().map((l) => l.id);
-    expect(ids.slice(ids.indexOf("yak") + 1, ids.indexOf("yak") + 4)).toEqual(
-      LESSONS.map((l) => l.id),
-    );
+    const at = ids.indexOf("yak-names");
+    expect(ids[at - 1]).toBe("yak");
+    expect(ids.slice(at + 1, at + 4)).toEqual(LESSONS.map((l) => l.id));
   });
 });
