@@ -9,7 +9,7 @@
  */
 import { cardOf } from "@game/hwatu";
 
-import { slotOrder } from "@/tutorial/answer-slots";
+import { shuffledOrder } from "@/tutorial/answer-slots";
 
 /* ───────────────────────── 컴퓨터 비교 기준 ───────────────────────── */
 
@@ -23,11 +23,15 @@ export const clearGapOver = (g: { diff: number; se: number }, minGap: number) =>
 /* ───────────────────────── 화면 보기 차례 ───────────────────────── */
 
 /**
- * 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에, 나머지는 기록 차례대로.
- * 정답 자리(`at`)는 장면 고르기가 공용 셈(`tutorial/answer-slots.ts`)으로 정해 기록에 남긴다
+ * 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에 두고 나머지는 문제 열쇠
+ * `key`(판·차례)로 섞는다(공용 `shuffledOrder`). 정답 자리(`at`)는 장면 고르기가 공용 셈으로 정해 기록에 남긴다
  */
-export const screenOrder = (count: number, at: number): number[] =>
-  slotOrder(count, 0, at);
+export const screenOrder = (count: number, at: number, key: string): number[] =>
+  shuffledOrder(key, count, 0, at);
+
+/** 화면 차례를 섞는 문제 열쇠(기록의 판·차례) */
+export const problemKey = (p: { game: number; turn: number }) =>
+  `hwatu/${p.game}/${p.turn}`;
 
 /* ───────────────────────── 지름길 풀이 ───────────────────────── */
 
@@ -52,19 +56,24 @@ export interface CardMove {
 }
 
 /**
- * 개념 없이 보기의 겉모습만 보고 고르는 풀이. 화면 보기(차례대로)와 그 문제의 장면을 받아 고른 화면 자리를 낸다.
- * 고를 카드가 여럿이거나 하나도 없으면 화면 차례로 맨 앞 보기를 고른다(실제로 맞히거나 틀리는 대로 센다)
+ * 개념 없이 보기의 겉모습만 보고 고르는 풀이. 보기와 그 문제의 장면을 받아 고를 수 있는 보기 자리들을 낸다.
+ * 고를 것이 여럿 남으면 그 가운데 아무거나 고르니 1 ÷ 남은 수의 기대값으로 센다(고정 규칙 1절). 고를 것이 하나도 없으면
+ * 모든 보기 가운데 아무거나다. 화면 차례에 기대지 않아 정답 화면 자리가 판정을 흔들지 않는다
  */
 export interface Shortcut<M extends CardMove = CardMove, S = unknown> {
   name: string;
   /** `scene`은 장면을 보는 지름길(게임마다 더한 것)만 쓴다 */
-  pick: (shown: readonly M[], scene?: S) => number;
+  pick: (shown: readonly M[], scene?: S) => number[];
 }
 
-/** 화면 차례로 조건에 맞는 첫 보기(없으면 맨 앞) */
-export function firstOr<M>(shown: readonly M[], ok: (m: M) => boolean): number {
-  const i = shown.findIndex(ok);
-  return i >= 0 ? i : 0;
+/** 조건에 맞는 보기 자리 모두(없으면 모든 보기) */
+export function matching<M>(
+  shown: readonly M[],
+  ok: (m: M) => boolean,
+): number[] {
+  const all = shown.map((_, i) => i);
+  const fit = all.filter((i) => ok(shown[i] as M));
+  return fit.length > 0 ? fit : all;
 }
 
 /** 낼 카드의 종류마다 「고른다」·「피한다」, 그리고 보기에 나온 카드마다 「피한다」 */
@@ -75,31 +84,40 @@ export function shortcutsFor<M extends CardMove>(
   for (const k of CARD_KINDS) {
     out.push({
       name: `고른다 ${k}`,
-      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) === k),
+      pick: (shown) => matching(shown, (m) => cardKind(m.card) === k),
     });
     out.push({
       name: `피한다 ${k}`,
-      pick: (shown) => firstOr(shown, (m) => cardKind(m.card) !== k),
+      pick: (shown) => matching(shown, (m) => cardKind(m.card) !== k),
     });
   }
   for (const id of new Set(cards))
     out.push({
       name: `피한다 ${id}`,
-      pick: (shown) => firstOr(shown, (m) => m.card !== id),
+      pick: (shown) => matching(shown, (m) => m.card !== id),
     });
   return out;
 }
 
-/** 단원 문제 하나(기록 보기, 정답 화면 자리, 장면) */
+/** 단원 문제 하나(기록 보기 — 0번이 정답, 정답 화면 자리, 장면) */
 export interface ShortcutProblem<M extends CardMove, S> {
   options: readonly M[];
   at: number;
   scene?: S;
 }
 
+/** 지름길 하나가 문제 하나를 맞힐 기대값(고를 수 있는 보기 가운데 정답이 있으면 1 ÷ 그 수) */
+export function hitChance<M extends CardMove, S>(
+  s: Shortcut<M, S>,
+  p: ShortcutProblem<M, S>,
+): number {
+  const picks = s.pick(p.options, p.scene);
+  return picks.includes(0) ? 1 / picks.length : 0;
+}
+
 /**
- * 단원의 문제에서 지름길마다 맞힌 수(화면 보기 차례로 센다). 지름길은 낼 카드 종류·카드(`shortcutsFor`)에
- * 게임마다 더한 것(`more`)을 보탠다
+ * 단원의 문제에서 지름길마다 맞힌 수의 기대값. 지름길은 낼 카드 종류·카드(`shortcutsFor`)에 게임마다 더한 것(`more`)을
+ * 보탠다. 고를 수 있는 보기 모두로 세니 화면 차례와 상관없다(기록 차례로 센다)
  */
 export function shortcutHits<M extends CardMove, S>(
   problems: readonly ShortcutProblem<M, S>[],
@@ -109,11 +127,7 @@ export function shortcutHits<M extends CardMove, S>(
   const hits = new Map<string, number>();
   for (const s of [...shortcutsFor<M>(cards), ...more(cards)]) {
     let n = 0;
-    for (const p of problems) {
-      const order = screenOrder(p.options.length, p.at);
-      const shown = order.map((i) => p.options[i] as M);
-      if (s.pick(shown, p.scene) === p.at) n++;
-    }
+    for (const p of problems) n += hitChance(s, p);
     hits.set(s.name, n);
   }
   return hits;
@@ -121,4 +135,4 @@ export function shortcutHits<M extends CardMove, S>(
 
 /** 지름길 기준: 어느 지름길도 단원 문제의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3) */
 export const shortcutOk = (hits: number, total: number) =>
-  total - hits > total / 3;
+  total - hits > total / 3 + 1e-9;

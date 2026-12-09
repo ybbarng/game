@@ -58,6 +58,7 @@ import {
   PICK_MARGIN,
   pickMargin,
   pickWith,
+  problemKey,
   SEAT_NAMES,
   sameMove,
   screenOrder,
@@ -323,7 +324,11 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     (_n, group) => {
       for (const q of group)
         expect(q.data.order).toEqual(
-          screenOrder(q.data.problem.options.length, q.step.answer),
+          screenOrder(
+            q.data.problem.options.length,
+            q.step.answer,
+            problemKey(q.data.problem),
+          ),
         );
       const hits = shortcutHits(
         group.map((q) => ({
@@ -339,7 +344,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("지름길 풀이는 화면 차례로 고른다: 「먹는 카드 광을 고른다」는 광을 먹는 보기를, 없으면 맨 앞을 낸다", () => {
+  it("지름길 풀이는 조건에 맞는 보기 모두를 고른다: 「먹는 카드 광을 고른다」는 광을 먹는 보기를, 없으면 모든 보기를 낸다", () => {
     const scene = { hand: [], floor: ["01g", "02p"], captured: [[], [], []] };
     const pick = (name: string, shown: Move[]) =>
       takenShortcuts()
@@ -348,15 +353,15 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     // 화면 [2월 피로 2월 피를 먹음, 1월 피로 1월 광을 먹음]: 광을 먹는 보기는 화면 1번
     expect(
       pick("먹는 카드 고른다 gwang", [{ card: "02q" }, { card: "01p" }]),
-    ).toBe(1);
-    // 광을 먹는 보기가 없으면 맨 앞
+    ).toEqual([1]);
+    // 광을 먹는 보기가 없으면 모든 보기 가운데 아무거나
     expect(
       pick("먹는 카드 고른다 gwang", [{ card: "02q" }, { card: "03p" }]),
-    ).toBe(0);
+    ).toEqual([0, 1]);
     // 먹는 카드 점수가 가장 큰 보기: 광(20점)을 먹는 1번
     expect(
       pick("먹는 카드 점수가 가장 큰 보기", [{ card: "02q" }, { card: "01p" }]),
-    ).toBe(1);
+    ).toEqual([1]);
   });
 
   it("정답 자리가 한쪽으로 몰리지 않는다(문제·퀴즈 모두 어느 자리도 반을 넘지 않는다)", () => {

@@ -9,14 +9,19 @@
 // 1. 실제 판에서 나올 수 있는 장면만(게임이 넘긴 판정, 화투 공용 판정 `realism.ts`를 거친다)
 // 2. 개념마다 「모든 개념을 아는 판정」과 「그 개념만 모르는 판정」이 다른 수를 고르는 곳을 찾고
 // 3. 보기를 정해, 그 개념 말고 다른 개념만 모르는 판정은 정답을 고르는 장면만(문제는 이름 붙인 개념 하나로만 갈린다)
-// 4. 이 문제를 더해 단원 정답 화면 자리를 공용 셈(`tutorial/answer-slots.ts`)으로 다시 정했을 때 단원의 어느 지름길
-//    풀이(차례 지름길 포함)도 다 골랐을 때 3분의 1 넘게 틀리는 장면만(`lessonSlots`, 자리는 기록에 남긴다)
+// 4. 이 문제를 더해도 단원의 어느 지름길 풀이(고를 수 있는 보기 모두로 센 기대값)도 다 골랐을 때 3분의 1 넘게 틀리고,
+//    단원 정답 화면 자리를 공용 셈(`tutorial/answer-slots.ts`)으로 다시 정할 수 있는 장면만(`lessonSlots`, 차례 지름길이
+//    가장 덜 맞히는 섞기, 자리는 기록에 남긴다)
 // 5. 모든 수를 굴려 아는 판정의 수가 평균 1등이고 다른 보기보다 기준 넘게 나은 장면만
 // 6. 고수 컴퓨터가 같은 수를 고르는 장면만 남긴다.
 
 import { createRng, nextInt, type RngState } from "@game/core/rng";
 
-import { answerSlotsWhere, slotFaults } from "@/tutorial/answer-slots";
+import {
+  answerSlotsBest,
+  sequenceHits,
+  slotFaults,
+} from "@/tutorial/answer-slots";
 
 import {
   type CardMove,
@@ -241,6 +246,8 @@ export type GroupRules<S, M extends CardMove, C extends string> = Pick<
 export function groupFaults<S, M extends CardMove, C extends string>(
   problems: readonly GroupProblem<M, S, C>[],
   rules: GroupRules<S, M, C>,
+  /** 정답 화면 자리 검사도 한다(자리를 아직 정하지 않았으면 false) */
+  slots = true,
 ): string[] {
   const groups = new Map<
     string,
@@ -269,7 +276,7 @@ export function groupFaults<S, M extends CardMove, C extends string>(
         out.push(`${name}: 개념을 모두 모르는 판정 ${right}/${target}`);
     }
     // 화면 차례는 단원 안에서 이어진다(개념 묶음은 단원 안을 건너뛰며 고른 것이라 차례를 보지 않는다)
-    if (name.startsWith("단원 "))
+    if (slots && name.startsWith("단원 "))
       out.push(
         ...slotFaults(
           name,
@@ -285,8 +292,9 @@ export function groupFaults<S, M extends CardMove, C extends string>(
 const SLOT_TRIES = 600;
 
 /**
- * 한 단원 문제(기록 차례)의 정답 화면 자리: 공용 셈(`answerSlotsWhere`, 씨앗은 `slotSeed(단원)`)의 섞기 가운데
- * 그 단원 묶음 검사(`groupFaults`)에 걸리는 곳이 없는 첫 것(없으면 null). 단원 묶음끼리는 문제를 나누지 않아
+ * 한 단원 문제(기록 차례)의 정답 화면 자리(없으면 null). 카드 지름길과 개념을 모두 모르는 판정은 고를 수 있는 보기
+ * 모두로 세어 자리와 상관없으니 한 번만 보고(걸리면 null), 공용 셈(`answerSlotsBest`, 씨앗은 `slotSeed(단원)`)의 섞기 앞
+ * `SLOT_TRIES`개 가운데 단원 묶음 검사를 넘고 차례 지름길이 가장 덜 맞히는 것을 고른다. 단원 묶음끼리는 문제를 나누지 않아
  * 단원마다 따로 정한다. 장면 고르기가 문제를 더할 때마다 다시 정하고, 단원 시험이 같은 셈으로 기록의 자리를 확인한다
  */
 export function lessonSlots<S, M extends CardMove, C extends string>(
@@ -294,14 +302,23 @@ export function lessonSlots<S, M extends CardMove, C extends string>(
   members: readonly Omit<GroupProblem<M, S, C>, "at">[],
   rules: GroupRules<S, M, C>,
 ): number[] | null {
-  return answerSlotsWhere(
+  const counts = members.map((m) => m.options.length);
+  // 자리와 상관없는 검사(카드 지름길·개념을 모두 모르는 판정): 자리 없이 한 번
+  if (
+    groupFaults(
+      members.map((m) => ({ ...m, at: 0 })),
+      rules,
+      false,
+    ).length > 0
+  )
+    return null;
+  return answerSlotsBest(
     rules.slotSeed(lesson),
-    members.map((m) => m.options.length),
-    (slots) =>
-      groupFaults(
-        members.map((m, i) => ({ ...m, at: slots[i] as number })),
-        rules,
-      ).length === 0,
+    counts,
+    (slots) => {
+      if (slotFaults("", slots, counts).length > 0) return null;
+      return Math.max(0, ...sequenceHits(slots, counts).map((h) => h.hits));
+    },
     SLOT_TRIES,
   );
 }

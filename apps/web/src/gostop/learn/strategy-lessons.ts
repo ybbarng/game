@@ -37,6 +37,7 @@ import {
   type Move,
   piForBak,
   piScored,
+  problemKey,
   SE_TIMES,
   SET_NAMES,
   SETS,
@@ -405,7 +406,7 @@ function strategyQuiz(index: number, at: number): Quiz {
   const p = STRATEGY_RECORD.problems[index];
   if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
   // 화면 보기 차례: 정답을 `at` 자리에, 나머지는 기록 차례대로(장면 고르기의 지름길 셈과 같은 함수)
-  const order = screenOrder(p.options.length, at);
+  const order = screenOrder(p.options.length, at, problemKey(p));
   const shown = order.map((i) => p.options[i] as Move);
   // 기록 보기 i번의 화면 글자
   const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);

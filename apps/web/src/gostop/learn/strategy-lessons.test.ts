@@ -57,6 +57,7 @@ import {
   pickMargin,
   pickWith,
   piToScore,
+  problemKey,
   SE_TIMES,
   SETS,
   type StrategyConcept,
@@ -264,10 +265,14 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     "%s: 어느 지름길 풀이도 단원 문제의 3분의 1 넘게 틀린다(정답·오답 양쪽의 종류와 카드)",
     (_id, lesson) => {
       const mine = QUIZZES.filter((q) => q.lesson === lesson);
-      // 단원이 쓴 화면 차례가 지름길 셈의 화면 차례와 같다
+      // 단원이 쓴 화면 차례는 공용 섞기(문제 열쇠)로 정답을 기록의 자리에 둔 것이다
       for (const q of mine)
         expect(q.data.order).toEqual(
-          screenOrder(q.data.problem.options.length, q.step.answer),
+          screenOrder(
+            q.data.problem.options.length,
+            q.step.answer,
+            problemKey(q.data.problem),
+          ),
         );
       const hits = shortcutHits(
         mine.map((q) => ({
@@ -323,12 +328,27 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("지름길 풀이는 화면 차례로 고른다: 「광을 고른다」는 광 보기의 화면 자리를, 고를 것이 없으면 맨 앞을 낸다", () => {
-    const gwangFirst = shortcutsFor([]).find((s) => s.name === "고른다 gwang");
-    expect(gwangFirst?.pick([{ card: "02a" }, { card: "01g" }])).toBe(1);
-    expect(gwangFirst?.pick([{ card: "02a" }, { card: "05r" }])).toBe(0);
+  it("지름길 풀이는 조건에 맞는 보기 모두를 고르고(없으면 모든 보기), 그 가운데 정답이 있으면 1 ÷ 수로 센다", () => {
+    const gwang = shortcutsFor([]).find((s) => s.name === "고른다 gwang");
+    expect(gwang?.pick([{ card: "02a" }, { card: "01g" }])).toEqual([1]);
+    expect(gwang?.pick([{ card: "02a" }, { card: "05r" }])).toEqual([0, 1]);
+    expect(
+      gwang?.pick([{ card: "01g" }, { card: "05r" }, { card: "03g" }]),
+    ).toEqual([0, 2]);
     const avoid08a = shortcutsFor(["08a"]).find((s) => s.name === "피한다 08a");
-    expect(avoid08a?.pick([{ card: "08a" }, { card: "05r" }])).toBe(1);
+    expect(avoid08a?.pick([{ card: "08a" }, { card: "05r" }])).toEqual([1]);
+    // 정답(기록 0번)이 광 둘 가운데 하나면 반만 맞힌다. 화면 차례와 상관없다
+    const hits = shortcutHits([
+      {
+        options: [
+          { card: "01g" },
+          { card: "05r" },
+          { card: "03g" },
+        ] as unknown as Move[],
+        at: 2,
+      },
+    ]);
+    expect(hits.get("고른다 gwang")).toBe(0.5);
   });
 
   it("정답 자리가 한쪽으로 몰리지 않는다(단원마다 어느 자리도 반을 넘지 않는다)", () => {

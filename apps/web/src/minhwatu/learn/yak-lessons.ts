@@ -34,6 +34,7 @@ import {
   ME,
   type Move,
   PLAYERS,
+  problemKey,
   QUIZ_SLOT_SEED,
   SEAT_NAMES,
   screenOrder,
@@ -290,12 +291,16 @@ function statusExplain(quiz: StatusQuiz, say: Say): string {
   return lines.join(" ");
 }
 
+/** 약 판정 퀴즈의 화면 차례를 섞는 열쇠(기록의 판·차례·약) */
+export const statusKey = (q: StatusQuiz) =>
+  `minhwatu-status/${q.game}/${q.turn}/${q.yak}`;
+
 function statusQuiz(index: number, at: number): Quiz {
   const quiz = YAK_RECORD.quizzes[index];
   if (!quiz) throw new Error(`기록에 퀴즈가 없다: ${index}`);
   const answer = statusAnswerWith(quiz, true);
   const options = statusOptions(answer);
-  const order = screenOrder(options.length, at).map(
+  const order = screenOrder(options.length, at, statusKey(quiz)).map(
     (i) => options[i] as StatusAnswer,
   );
   const named = namedSeat(quiz);
@@ -430,7 +435,7 @@ function rolloutLine(
 function problemQuiz(index: number, at: number): Quiz {
   const p = YAK_RECORD.problems[index];
   if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
-  const order = screenOrder(p.options.length, at);
+  const order = screenOrder(p.options.length, at, problemKey(p));
   const shown = order.map((i) => p.options[i] as Move);
   const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
   const made = collect<Quiz>((say) => ({

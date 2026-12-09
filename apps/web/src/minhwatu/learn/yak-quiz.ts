@@ -28,7 +28,8 @@ import {
   CARD_KINDS,
   cardKind,
   clearGapOver,
-  firstOr,
+  matching,
+  problemKey,
   type Shortcut,
   type ShortcutProblem,
   screenOrder,
@@ -320,7 +321,7 @@ export const lessonOf = (_c: YakConcept) => LESSON_ID;
  */
 export const slotSeed = (lesson: string) => `minhwatu/${lesson}`;
 export const QUIZ_SLOT_SEED = `minhwatu/${LESSON_ID}/status`;
-export { screenOrder, shortcutOk };
+export { problemKey, screenOrder, shortcutOk };
 
 /**
  * 민화투 문제에 더하는 지름길: 개념 없이 그 보기로 먹는 바닥 카드의 겉모습만 보는 풀이.
@@ -337,18 +338,19 @@ export function takenShortcuts(): Shortcut<Move, YakScene>[] {
       taken(scene, m).some((id) => cardKind(id) === k);
     out.push({
       name: `먹는 카드 고른다 ${k}`,
-      pick: (shown, scene) => firstOr(shown, (m) => has(scene, m)),
+      pick: (shown, scene) => matching(shown, (m) => has(scene, m)),
     });
     out.push({
       name: `먹는 카드 피한다 ${k}`,
-      pick: (shown, scene) => firstOr(shown, (m) => !has(scene, m)),
+      pick: (shown, scene) => matching(shown, (m) => !has(scene, m)),
     });
   }
   out.push({
     name: "먹는 카드 점수가 가장 큰 보기",
     pick: (shown, scene) => {
       const pts = shown.map((m) => sumPoints(taken(scene, m)));
-      return pts.indexOf(Math.max(...pts));
+      const top = Math.max(...pts);
+      return matching(shown, (_m) => false).filter((i) => pts[i] === top);
     },
   });
   return out;
