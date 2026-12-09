@@ -1,5 +1,5 @@
 {
-  "source": "8b8633a8e028bf7c",
+  "source": "ae8eff6ce798e06c",
   "puzzles": [
     {
       "key": "forbidden-win-1|H8,H9,G10,I9,G7,F8,G6,D8,I7,E9,J7,H4,I10,J9,H12,J12|F10,H10,I8,G9,F6,H6,G5,E8,E7,J10,H7,K10,I11,K9,K13|K11|2",
@@ -188,122 +188,55 @@
       "problems": []
     },
     {
-      "key": "forbidden-escape-1|H8,H9,J8,I7,I11,J10,H7,H11,K7|I9,H10,I8,I10,K10,J9,H5,K8,K11|J7|2",
-      "firsts": ["J7"],
+      "key": "forbidden-escape-1|C9,G9,D8,F8,H8,G7,F6,E5|B10,E10,F10,E9,F9,I9,G8,D4|E7|3",
+      "firsts": ["E7"],
       "faster": [],
-      "nodes": 207,
+      "nodes": 415,
       "failures": 0,
-      "winsWithoutForbidden": false,
+      "winsWithoutForbidden": true,
       "kills": [
         {
-          "at": "K9",
+          "at": "H10",
           "reason": "3·3",
-          "by": "K12",
+          "by": "G10",
           "kind": "five",
           "blockedIfPlayable": true
         }
       ],
       "threat": 2,
-      "safe": ["G13", "H12", "K12", "M11", "L10", "L8", "G7", "M7", "H6", "G5"],
+      "renju": { "win": ["E7"], "hold": [], "lose": 208 },
+      "freeHold": [
+        { "at": "D11", "forbiddenNow": false },
+        { "at": "H7", "forbiddenNow": false }
+      ],
       "problems": []
     },
     {
-      "key": "forbidden-escape-2|H8,H9,G10,I9,G7,F8,G6,D8,J8,E3,I3,I4,F5,H3,I6,J5|F10,H10,I8,G9,F6,H6,G5,E8,F4,H4,J10,F3,H5,G4,I5,L7|G2|2",
-      "firsts": ["G2"],
+      "key": "forbidden-escape-2|G13,H12,K11,H10,J10,G9,I9,H8|F14,L12,F11,G11,F10,G10,H9,G7|I11|3",
+      "firsts": ["I11"],
       "faster": [],
-      "nodes": 193,
+      "nodes": 415,
       "failures": 0,
-      "winsWithoutForbidden": false,
+      "winsWithoutForbidden": true,
       "kills": [
         {
-          "at": "E4",
+          "at": "F8",
           "reason": "3·3",
-          "by": "D4",
+          "by": "F9",
           "kind": "five",
           "blockedIfPlayable": true
         }
       ],
-      "threat": 3,
-      "safe": [
-        "E7",
-        "H7",
-        "K6",
-        "D4",
-        "E4",
-        "D3",
-        "C2",
-        "B1",
-        "D1",
-        "E1",
-        "F1"
+      "threat": 2,
+      "renju": { "win": ["I11"], "hold": [], "lose": 208 },
+      "freeHold": [
+        { "at": "E12", "forbiddenNow": false },
+        { "at": "I8", "forbiddenNow": false }
       ],
       "problems": []
     },
     {
-      "key": "forbidden-escape-3|H8,H9,G10,I9,G7,F8,G6,D8,I7,E9,J7,D10,D9,H4,F11,D12,E10,L11,A11,I10,J11,K11,J12,F7,M11,C10,B9,M10,B5,G13,H14,J5,C5,K6,A7,K9,E5,E4,J14,I14,K13,M12,B6|F10,H10,I8,G9,F6,H6,G5,E8,E7,J10,H7,C11,D11,E11,D13,K10,J9,B11,L10,C8,K12,I11,D7,G8,N11,A10,C9,C6,H12,H13,I6,C7,J6,B7,L7,E6,D5,I13,J13,G14,L12,D6,M14|M9|2",
-      "firsts": ["M9"],
-      "faster": [],
-      "nodes": 139,
-      "failures": 0,
-      "winsWithoutForbidden": false,
-      "kills": [
-        {
-          "at": "D4",
-          "reason": "4·4",
-          "by": "D3",
-          "kind": "five",
-          "blockedIfPlayable": true
-        }
-      ],
-      "threat": 3,
-      "safe": [
-        "K14",
-        "L14",
-        "M13",
-        "M8",
-        "F5",
-        "C4",
-        "D4",
-        "I4",
-        "D3",
-        "E3",
-        "F2"
-      ],
-      "problems": []
-    },
-    {
-      "key": "forbidden-escape-4|H8,I9,J7,J10,K11,F11,G9,F7,J8,G6,F10,F9,F12,E9,E8,I4,D7,L11,I10,H12,I13|H9,I8,G7,G10,L12,G8,E6,I7,J9,H10,E11,F8,F13,D8,D9,H5,K10,H11,H13,G13,G11|I12|3",
-      "firsts": ["I12"],
-      "faster": [],
-      "nodes": 363,
-      "failures": 0,
-      "winsWithoutForbidden": false,
-      "kills": [
-        {
-          "at": "I12",
-          "reason": "4·4",
-          "by": "J11",
-          "kind": "five",
-          "blockedIfPlayable": true
-        }
-      ],
-      "threat": 3,
-      "safe": [
-        "G14",
-        "I14",
-        "D12",
-        "E12",
-        "G12",
-        "J12",
-        "I11",
-        "J11",
-        "C6",
-        "B5"
-      ],
-      "problems": []
-    },
-    {
-      "key": "forbidden-escape-5|H8,H9,G10,I9,G7,F8,G6,D8,I7,E9,J7,D10,D9,D7,C9,E11,I3,G8,H3,F11,B13,B9,D12,D5|F10,H10,I8,G9,F6,H6,G5,E8,E7,J10,H7,C11,D11,D6,F9,H4,E10,H5,F12,C12,E12,A9,E5,A7|E6|3",
+      "key": "forbidden-escape-3|H8,H9,G10,I9,G7,F8,G6,D8,I7,E9,J7,D10,D9,D7,C9,E11,I3,G8,H3,F11,B13,B9,D12,D5|F10,H10,I8,G9,F6,H6,G5,E8,E7,J10,H7,C11,D11,D6,F9,H4,E10,H5,F12,C12,E12,A9,E5,A7|E6|3",
       "firsts": ["E6"],
       "faster": [],
       "nodes": 351,
@@ -311,47 +244,114 @@
       "winsWithoutForbidden": false,
       "kills": [
         {
-          "at": "E6",
-          "reason": "4·4",
-          "by": "E4",
+          "at": "C6",
+          "reason": "3·3",
+          "by": "B6",
           "kind": "five",
           "blockedIfPlayable": true
         }
       ],
       "threat": 3,
-      "safe": ["E4"],
+      "renju": { "win": ["E6"], "hold": [], "lose": 176 },
+      "freeHold": [
+        { "at": "C7", "forbiddenNow": false },
+        { "at": "F5", "forbiddenNow": false },
+        { "at": "I5", "forbiddenNow": false },
+        { "at": "F4", "forbiddenNow": false },
+        { "at": "G3", "forbiddenNow": false },
+        { "at": "F2", "forbiddenNow": false }
+      ],
       "problems": []
     },
     {
-      "key": "forbidden-escape-6|H8,H9,G10,I9,G7,F8,G6,D8,I7,E9,J7,H4,I10,D10,J11,K13,L8,K11,J9,J13,O8,K6,N10,N12,M12,M7,O9,N11|F10,H10,I8,G9,F6,H6,G5,E8,E7,J10,H7,K10,I11,C11,K12,K9,K8,L11,M10,N9,K7,L10,M11,M9,M8,L9,O12,H15|N13|4",
-      "firsts": ["N13"],
+      "key": "forbidden-escape-4|B13,B12,E11,F11,D10,G10,B9,C9,D9,E9,H9,I9,B8,D8,F8,G8,H8,C7,D7,G7,I7,J7,G6,H3,I3|C12,E12,F12,C11,D11,E10,F10,H10,J10,A9,F9,G9,E8,I8,A7,E7,H7,C6,D6,F6,H6,E5,G5,H5,H4|B6|3",
+      "firsts": ["B6"],
       "faster": [],
-      "nodes": 499,
+      "nodes": 347,
       "failures": 0,
-      "winsWithoutForbidden": false,
+      "winsWithoutForbidden": true,
       "kills": [
         {
-          "at": "L13",
+          "at": "E6",
           "reason": "3·3",
-          "by": "L12",
+          "by": "B6",
           "kind": "five",
           "blockedIfPlayable": true
         }
       ],
       "threat": 2,
-      "safe": [
-        "J15",
-        "K14",
-        "N14",
-        "H13",
-        "I13",
-        "M13",
-        "I12",
-        "L12",
-        "H11",
-        "O10",
-        "G8",
-        "F7"
+      "renju": { "win": ["B6"], "hold": [], "lose": 173 },
+      "freeHold": [{ "at": "B10", "forbiddenNow": false }],
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-5|E15,H15,I15,C14,E14,J14,C13,E13,I13,L13,E12,I12,K12,F11,G11,J11,L11,D10,H10,I10,J10,I9,M9,H8,K8,G7,I7,M7,G6,K6,I5,J5|B15,G15,F14,G14,H14,M14,G13,J13,D12,F12,G12,H12,J12,C11,E11,H11,I11,K11,F10,K10,H9,J9,I8,L8,E7,H7,J7,K7,L7,F6,J6,H4|D13|3",
+      "firsts": ["D13"],
+      "faster": [],
+      "nodes": 319,
+      "failures": 0,
+      "winsWithoutForbidden": true,
+      "kills": [
+        {
+          "at": "G5",
+          "reason": "3·3",
+          "by": "지금",
+          "kind": "now",
+          "blockedIfPlayable": true
+        },
+        {
+          "at": "G5",
+          "reason": "3·3",
+          "by": "D13",
+          "kind": "next D8",
+          "blockedIfPlayable": true
+        },
+        {
+          "at": "G5",
+          "reason": "3·3",
+          "by": "D13",
+          "kind": "next I3",
+          "blockedIfPlayable": true
+        },
+        {
+          "at": "G5",
+          "reason": "3·3",
+          "by": "I3",
+          "kind": "five",
+          "blockedIfPlayable": true
+        }
+      ],
+      "threat": 2,
+      "renju": { "win": ["D13"], "hold": [], "lose": 159 },
+      "freeHold": [
+        { "at": "G10", "forbiddenNow": false },
+        { "at": "D8", "forbiddenNow": false },
+        { "at": "G5", "forbiddenNow": true },
+        { "at": "I3", "forbiddenNow": false }
+      ],
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-6|F14,H14,H13,G12,F11,H11,L11,B10,F10,H10,I10,J10,C9,E9,F9,G9,H9,D8,E8,F8,H8,K8,B7,C7,D7,E7,G7,C6,G6,D5,F5,G5,I5,K5,H4,K4,E3|E15,I14,F13,G13,F12,H12,A11,E11,G11,I11,D10,G10,K10,D9,I9,J9,C8,G8,I8,A7,F7,H7,I7,B6,D6,E6,F6,H6,I6,B5,E5,H5,J5,L5,E4,F4,G4|K7|3",
+      "firsts": ["K7"],
+      "faster": [],
+      "nodes": 299,
+      "failures": 0,
+      "winsWithoutForbidden": true,
+      "kills": [
+        {
+          "at": "G3",
+          "reason": "3·3",
+          "by": "H2",
+          "kind": "five",
+          "blockedIfPlayable": true
+        }
+      ],
+      "threat": 2,
+      "renju": { "win": ["K7"], "hold": [], "lose": 150 },
+      "freeHold": [
+        { "at": "K6", "forbiddenNow": false },
+        { "at": "F3", "forbiddenNow": false }
       ],
       "problems": []
     }

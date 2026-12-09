@@ -1,6 +1,12 @@
 "use client";
 
-import { type OmokState, pointName, step, viewOf } from "@game/omok-engine";
+import {
+  type OmokState,
+  other,
+  pointName,
+  step,
+  viewOf,
+} from "@game/omok-engine";
 import { useMemo, useState } from "react";
 
 import {
@@ -115,7 +121,7 @@ function OmokPuzzleRun({
   const answer = solutionOf(puzzle);
   const result = state.result;
   const me = meOf(puzzle);
-  const foeName = STONE_NAME[me === 1 ? 2 : 1];
+  const foeName = STONE_NAME[other(me)];
 
   /** 금지로 이기기·금지에서 빠져나오기(목표는 문제마다 `goal`) */
   const forbiddenPlay =
@@ -203,9 +209,11 @@ function OmokPuzzleRun({
         puzzle.kind === "attack"
           ? puzzle.race
             ? "그 수로는 흑이 먼저 이기지 못해요."
-            : forbiddenPlay
-              ? "그 수로는 정해진 수 안에 이기지 못해요."
-              : "그 수로는 몰아붙일 수 없어요."
+            : puzzle.escape
+              ? "그 수 뒤에는 백이 몰아붙여 이겨요."
+              : forbiddenPlay
+                ? "그 수로는 정해진 수 안에 이기지 못해요."
+                : "그 수로는 몰아붙일 수 없어요."
           : puzzle.kind === "pick"
             ? puzzle.reason === "opening"
               ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."

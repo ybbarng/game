@@ -23,7 +23,7 @@ import {
   xyOf,
 } from "@game/omok-engine";
 
-import { subj, topic } from "@/lib/josa";
+import { obj, ro, subj, topic } from "@/lib/josa";
 
 import type { OmokPuzzle } from "./puzzles";
 
@@ -99,6 +99,11 @@ export function judgeMove(
   if (puzzle.kind !== "attack")
     return puzzle.answers.map(pointAt).includes(move) ? "solved" : "wrong";
   const variant = variantOf(puzzle);
+  // 빠져나오기 첫 수는 bench 증명과 같은 함수로 가린다: 정답이 아닌 수는 모두 「lose」(백이 몰아 이긴다)다.
+  if (step === 0 && puzzle.escape)
+    return escapeFirstMove(puzzle, board, move, variant) === "win"
+      ? "next"
+      : "wrong";
   // 첫 수는 정답 자리만 맞다(정답이 하나뿐인 것은 시험이 본다). 읽기 전에 거른다.
   if (step === 0 && move !== pointAt(puzzle.solution)) return "wrong";
   const left = puzzle.moves - step;
@@ -106,6 +111,33 @@ export function judgeMove(
   if (!wins.includes(move)) return "wrong";
   if (fivePoints(board, meOf(puzzle), variant).includes(move)) return "solved";
   return "next";
+}
+
+/** 빠져나오기에서 흑 첫 수 뒤 백의 몰아붙이기를 읽는 깊이(백 수, 마지막 다섯 포함) */
+export const ESCAPE_READ = 7;
+
+/**
+ * 빠져나오기 흑 첫 수 하나를 가린다. 연습 판정(`judgeMove`)과 증명 bench가 이 함수 하나로 센다.
+ * - win: 흑이 정해진 수 안에 몰아 이기는 첫 수(`firstWins`, 렌주에서만)
+ * - lose: 그 수를 두면 백이 넷과 셋 위협으로 `ESCAPE_READ`수 안에 이긴다
+ * - hold: 그 수 뒤 백이 그 안에 이기지 못한다(버틴다)
+ * `variant`를 free로 주면 흑에게 금지가 없다고 치고 본다(금지 자리에도 둘 수 있다)
+ */
+export function escapeFirstMove(
+  puzzle: Attack,
+  board: readonly Cell[],
+  move: number,
+  variant: Variant,
+): "win" | "lose" | "hold" {
+  if (
+    variant === variantOf(puzzle) &&
+    firstWins(puzzle, board, puzzle.moves).includes(move)
+  )
+    return "win";
+  return threatWinLength(placed(board, move, 1), 2, variant, ESCAPE_READ) ===
+    null
+    ? "hold"
+    : "lose";
 }
 
 /**
@@ -256,15 +288,6 @@ function whiteLine(
   return line;
 }
 
-/**
- * 자리 이름 뒤 조사. 읽는 소리의 끝 숫자(일·삼·육·칠·팔·십은 받침이 있다)로 고른다.
- * 예: `withJosa("K8", "을", "를")` → "K8을", `withJosa("H9", "을", "를")` → "H9를"
- */
-export function withJosa(name: string, hasFinal: string, noFinal: string) {
-  const last = name.at(-1);
-  return `${name}${last !== undefined && "013678".includes(last) ? hasFinal : noFinal}`;
-}
-
 /** 흑 한 수가 무엇을 만들었는지 한 줄로 */
 function describe(
   board: readonly Cell[],
@@ -280,10 +303,10 @@ function describe(
   );
   const block = threats[0];
   if (block !== undefined && blockable.length === 0)
-    return `${name}: 넷을 만들어요. 백이 막을 ${withJosa(pointName(block), "은", "는")} 백에게 3·3 금지라 막을 수 없어요.`;
+    return `${name}: 넷을 만들어요. 백이 막을 ${topic(pointName(block))} 백에게 3·3 금지라 막을 수 없어요.`;
   if (threats.length >= 2)
     return `${name}: 다섯 자리가 ${threats.map(pointName).join("·")} 두 곳이 되어 한 번에 다 막을 수 없어요.`;
-  return `${name}: 넷을 만들어요. 백은 ${block === undefined ? "막을 곳을" : withJosa(pointName(block), "을", "를")} 막을 수밖에 없어요.`;
+  return `${name}: 넷을 만들어요. 백은 ${block === undefined ? "막을 곳을" : obj(pointName(block))} 막을 수밖에 없어요.`;
 }
 
 /** 푼 문제의 해설. 장면에서 만든다 */
@@ -374,9 +397,7 @@ function describeThreatMove(
   const replyFour =
     reply !== undefined &&
     fivePoints(placed(after, reply, 2), 2, variant).length > 0;
-  const whiteText = replyFour
-    ? ` 백은 ${withJosa(answer, "으로", "로")} 넷을 만들어 버텨요.`
-    : "";
+  const whiteText = replyFour ? ` 백은 ${ro(answer)} 넷을 만들어 버텨요.` : "";
   if (theirs.includes(move))
     return `${name}: 백의 넷을 막아요. 앞서 만든 셋은 그대로 살아 있어요.${whiteText}`;
   if (threats.length >= 2)
@@ -389,7 +410,7 @@ function describeThreatMove(
     );
     return three.length > 0
       ? `${name}: 넷과 열린 셋을 한 번에 만들어요(4·3). 백은 넷을 ${pointName(threats[0] as number)}에서 막을 수밖에 없고, 흑은 남은 셋을 열린 넷으로 이어요.`
-      : `${name}: 넷을 만들어요. 백은 ${withJosa(pointName(threats[0] as number), "을", "를")} 막을 수밖에 없어요.`;
+      : `${name}: 넷을 만들어요. 백은 ${obj(pointName(threats[0] as number))} 막을 수밖에 없어요.`;
   }
   const open = winPointsOf(after, 1, variant);
   if (replyFour)
@@ -522,7 +543,7 @@ export function forbiddenShape(
   const reason = forbiddenReason(board, at, 1, variant);
   if (reason === null) return null;
   const { fours, threes, longest } = lineCounts(board, at, variant);
-  // 셋 이상이면 「둘 넘게(셋)」: 「사가 셋 생겨 4·4」는 4·4가 아닌 것처럼 읽힌다(2026-12-09 처음 보는 독자 점검).
+  // 셋 이상이면 「둘 넘게(셋)」: 「사가 셋 생겨 4·4」는 4·4가 아닌 것처럼 읽힌다.
   const count = (n: number) =>
     n === 2 ? "둘" : `둘 넘게(${COUNT_WORDS[n] ?? n})`;
   if (reason === "3·3")
@@ -542,9 +563,10 @@ export interface ForbiddenKill {
   /**
    * five: 백 넷의 다섯 자리가 금지다.
    * next: 백이 다음에 `via`에 두면 넷이 되는데 그 다섯 자리가 금지다.
-   * block: 백이 다음 수에 이기는 자리를 흑이 한 번에 모두 없애는 자리인데 금지다
+   * block: 백이 다음 수에 이기는 자리를 흑이 한 번에 모두 없애는 자리인데 금지다.
+   * now: 빠져나오기에서 흑에게 금지가 없다면 버티는 수인데 지금 흑에게 금지다(`by`는 -1)
    */
-  kind: "five" | "next" | "block";
+  kind: "five" | "next" | "block" | "now";
   /** next일 때 넷을 만들 백 자리 */
   via?: number;
 }
@@ -621,17 +643,21 @@ export function escapeThreatLine(puzzle: OmokPuzzle): number[] {
 
 function readEscapeThreatLine(puzzle: OmokPuzzle): number[] {
   if (puzzle.kind !== "attack" || !puzzle.escape) return [];
-  const { escape: _escape, ...rest } = puzzle;
-  const threat: Attack = {
-    ...rest,
-    asWhite: true,
-    moves: puzzle.escape,
-    threes: true,
-  };
+  return whiteLineFrom(puzzle, puzzleState(puzzle).board, puzzle.escape);
+}
+
+/** 빠져나오기: 백 차례인 판 `start`에서 백이 `moves`수 안에 몰아 이기는 바른 수순(백·흑 번갈아) */
+function whiteLineFrom(
+  puzzle: Attack,
+  start: readonly Cell[],
+  moves: number,
+): number[] {
+  const { escape: _escape, blocks: _blocks, ...rest } = puzzle;
+  const threat: Attack = { ...rest, asWhite: true, moves, threes: true };
   const variant = variantOf(puzzle);
-  let board = [...puzzleState(puzzle).board];
+  let board = [...start];
   const line: number[] = [];
-  for (let left = puzzle.escape; left > 0; left--) {
+  for (let left = moves; left > 0; left--) {
     const move = firstWins(threat, board, left)[0];
     if (move === undefined) break;
     line.push(move);
@@ -645,17 +671,63 @@ function readEscapeThreatLine(puzzle: OmokPuzzle): number[] {
   return line;
 }
 
+/** 빠져나오기 해설이 보이는 막는 수: 흑이 그 자리에 두면 백이 `moves`수에 이기는 `line`(백·흑 번갈아) */
+export interface EscapeBlockLine {
+  block: number;
+  moves: number;
+  line: number[];
+}
+
+const blockLines = new WeakMap<OmokPuzzle, EscapeBlockLine | null>();
+
 /**
- * 해설이 짚는 금지 자리. 「금지로 이기기」는 바른 수순에서, 「금지에서 빠져나오기」는 흑이 쉬면 백이 이기는
- * 수순에서 흑이 금지라 막지 못하는 자리
+ * 빠져나오기: 흑에게 금지가 없다면 버티는 수(`blocks`) 가운데 렌주에서도 둘 수 있는 수를 두었을 때 백이 이기는 수순.
+ * 그 수순에 흑이 금지라 막지 못하는 자리가 나오는 첫 막는 수를 고른다. 없으면 null
+ */
+export function escapeBlockLine(puzzle: OmokPuzzle): EscapeBlockLine | null {
+  if (puzzle.kind !== "attack" || !puzzle.escape) return null;
+  if (!blockLines.has(puzzle)) blockLines.set(puzzle, readBlockLine(puzzle));
+  return blockLines.get(puzzle) ?? null;
+}
+
+function readBlockLine(puzzle: Attack): EscapeBlockLine | null {
+  const variant = variantOf(puzzle);
+  const start = puzzleState(puzzle).board;
+  for (const name of puzzle.blocks ?? []) {
+    const block = pointAt(name);
+    if (forbiddenReason(start, block, 1, variant) !== null) continue;
+    const board = placed(start, block, 1);
+    const moves = threatWinLength(board, 2, variant, ESCAPE_READ);
+    if (moves === null) continue;
+    const line = whiteLineFrom(puzzle, board, moves);
+    if (killsOnLine(board, line, variant).length > 0)
+      return { block, moves, line };
+  }
+  return null;
+}
+
+/**
+ * 해설이 짚는 금지 자리. 「금지로 이기기」는 바른 수순에서 흑이 금지라 막지 못하는 자리. 「금지에서 빠져나오기」는
+ * 흑에게 금지가 없다면 버티는 수 가운데 지금 흑에게 금지인 자리(`kind` now, `by` -1)와, 막는 수(`escapeBlockLine`)
+ * 뒤 백이 이기는 수순에서 흑이 금지라 막지 못하는 자리
  */
 export function forbiddenPlayKills(puzzle: OmokPuzzle): ForbiddenKill[] {
   if (puzzle.kind !== "attack") return [];
   const start = puzzleState(puzzle).board;
   const variant = variantOf(puzzle);
   if (puzzle.asWhite) return killsOnLine(start, mainLine(puzzle), variant);
-  if (puzzle.escape)
-    return killsOnLine(start, escapeThreatLine(puzzle), variant);
+  if (puzzle.escape) {
+    const now = (puzzle.blocks ?? []).flatMap((name): ForbiddenKill[] => {
+      const at = pointAt(name);
+      const reason = forbiddenReason(start, at, 1, variant);
+      return reason ? [{ at, reason, by: -1, kind: "now" }] : [];
+    });
+    const blocked = escapeBlockLine(puzzle);
+    const after = blocked
+      ? killsOnLine(placed(start, blocked.block, 1), blocked.line, variant)
+      : [];
+    return [...now, ...after];
+  }
   return [];
 }
 
@@ -678,12 +750,12 @@ function killSentences(
       const shape = forbiddenShape(board, at, variant)?.text ?? first.reason;
       const name = pointName(at);
       if (first.kind === "five")
-        return ` 흑이 막아야 할 ${withJosa(name, "은", "는")} 흑이 두면 ${shape} 금지라 막을 수 없어요.`;
+        return ` 흑이 막아야 할 ${topic(name)} 흑이 두면 ${shape} 금지라 막을 수 없어요.`;
       if (first.kind === "block")
         return ` 흑은 ${name}에 두면 막을 수 있지만, ${name}에 두면 ${shape} 금지라 둘 수 없어요.`;
       // 금지의 까닭은 그 넷을 실제로 둔 다음 줄(five)에서 말한다.
       const vias = mine.map((k) => pointName(k.via as number)).join("·");
-      return ` 백이 ${vias}에 두면 넷이 되는데, 그 넷을 막을 ${withJosa(name, "은", "는")} 흑에게 ${first.reason} 금지 자리예요.`;
+      return ` 백이 ${vias}에 두면 넷이 되는데, 그 넷을 막을 ${topic(name)} 흑에게 ${first.reason} 금지 자리예요.`;
     })
     .join("");
 }
@@ -697,8 +769,8 @@ function describeForbiddenMove(
   reply: number | undefined,
   me: Stone,
   variant: Variant,
-  /** 빠져나오기: 백이 노리던 금지 자리를 흑이 먼저 차지한 수 */
-  taken = false,
+  /** 빠져나오기: 흑이 이 막는 수를 두면 금지가 될 자리를, 흑이 지금(금지가 아닐 때) 먼저 차지한 수 */
+  takenBefore: number | null = null,
 ): string {
   const name = pointName(move);
   const foe = other(me);
@@ -710,8 +782,8 @@ function describeForbiddenMove(
   const blocked = fivePoints(board, foe, variant).includes(move);
   const lead = blocked
     ? `${foeName}의 넷을 막으며 `
-    : taken
-      ? `백이 노리던 ${withJosa(name, "을", "를")} 아직 금지가 아닐 때 먼저 차지하며 `
+    : takenBefore !== null
+      ? `흑이 ${pointName(takenBefore)}에 막았다면 금지가 됐을 ${obj(name)} 먼저 차지하며 `
       : "";
   const replyFour =
     reply !== undefined &&
@@ -725,7 +797,7 @@ function describeForbiddenMove(
     const tail = replyFour
       ? ` 막은 ${foeName} 돌로 ${foeName}의 넷이 생겨요.`
       : "";
-    return `${name}: ${lead}넷을 만들어요. ${topic(foeName)} ${withJosa(pointName(five), "을", "를")} 막을 수밖에 없어요.${tail}`;
+    return `${name}: ${lead}넷을 만들어요. ${topic(foeName)} ${obj(pointName(five))} 막을 수밖에 없어요.${tail}`;
   }
   const wins = winPointsOf(after, me, variant);
   const killNote = killSentences(after, kills, variant);
@@ -735,7 +807,7 @@ function describeForbiddenMove(
       : threatReplies(after, me, variant).length === 0
         ? ` ${topic(foeName)} 한 번에 다 막을 수 없어요.`
         : replyFour
-          ? ` ${topic(foeName)} ${withJosa(pointName(reply), "으로", "로")} 넷을 만들어 버텨요.`
+          ? ` ${topic(foeName)} ${ro(pointName(reply))} 넷을 만들어 버텨요.`
           : ` 그래서 ${topic(foeName)} ${pointName(reply)}에 두어 막아요.`;
   // 이기는 자리(`winPointsOf`)는 두면 다섯 자리가 둘 이상 생기거나, 하나뿐인 다섯 자리가 상대에게 금지인 곳이다.
   const where =
@@ -752,25 +824,50 @@ function explainForbiddenPlay(puzzle: Attack): string[] {
   const start = [...puzzleState(puzzle).board];
   const lines: string[] = [];
   if (puzzle.escape) {
-    // 흑이 쉬면 백이 이기는 수순과, 그 수순에서 흑이 금지라 막지 못하는 자리(백 수마다)
-    const threat = escapeThreatLine(puzzle);
+    // 금지가 흑의 바른 수를 바꾼다: 금지가 없다면 버티는 수(bench가 `blocks`를 계산해 맞춘다)가 렌주에서는 금지거나,
+    // 두어도 백이 몰아 이긴다. 막는 수 하나는 백이 이기는 수순과 그 수순의 금지 자리까지 보인다.
     const kills = forbiddenPlayKills(puzzle);
-    const steps = threat
-      .map((at, i) => `${i % 2 === 0 ? "백" : "흑"} ${pointName(at)}`)
-      .join(" → ");
-    let board = start;
-    let why = "";
-    threat.forEach((at, i) => {
-      board = placed(board, at, i % 2 === 0 ? 2 : 1);
-      const mine = kills.filter((k) => k.by === at);
-      if (i % 2 === 0 && mine.length > 0)
-        why += killSentences(board, mine, variant);
-    });
-    lines.push(`흑이 한 수를 쉬어 백이 먼저 두면 ${steps}: 백이 이겨요.${why}`);
+    const blocks = (puzzle.blocks ?? []).map(pointAt);
+    const now = kills.filter((k) => k.kind === "now");
+    const blocked = escapeBlockLine(puzzle);
+    const rest = blocks.filter(
+      (at) => !now.some((k) => k.at === at) && at !== blocked?.block,
+    );
+    const names = (ats: number[]) => ats.map(pointName).join("·");
+    const banned = now
+      .map(
+        (k) =>
+          ` 렌주에서 ${topic(pointName(k.at))} 흑이 두면 ${forbiddenShape(start, k.at, variant)?.text ?? k.reason} 금지라 둘 수 없어요.`,
+      )
+      .join("");
+    lines.push(
+      `흑에게 금지가 없다면 ${names(blocks)}에 두어 버틸 수 있어요.${banned}${rest.length > 0 ? ` 렌주에서는 ${names(rest)}에 두어도 백이 몰아붙여 이겨요.` : ""}`,
+    );
+    if (blocked) {
+      const steps = blocked.line
+        .map((at, i) => `${i % 2 === 0 ? "백" : "흑"} ${pointName(at)}`)
+        .join(" → ");
+      let board = placed(start, blocked.block, 1);
+      let why = "";
+      blocked.line.forEach((at, i) => {
+        board = placed(board, at, i % 2 === 0 ? 2 : 1);
+        const mine = kills.filter((k) => k.by === at && k.kind !== "now");
+        if (i % 2 === 0 && mine.length > 0)
+          why += killSentences(board, mine, variant);
+      });
+      lines.push(
+        `렌주에서 흑이 ${pointName(blocked.block)}에 두어 막으면 ${steps}: 백이 이겨요.${why}`,
+      );
+    }
   }
   const line = mainLine(puzzle);
+  // 흑이 먼저 차지하는 자리: 막는 수 뒤 수순에서 흑이 금지라 막지 못하던 자리
   const aimed = new Set(
-    puzzle.escape ? forbiddenPlayKills(puzzle).map((k) => k.at) : [],
+    puzzle.escape
+      ? forbiddenPlayKills(puzzle)
+          .filter((k) => k.kind !== "now")
+          .map((k) => k.at)
+      : [],
   );
   let board = start;
   line.forEach((move, i) => {
@@ -783,7 +880,7 @@ function explainForbiddenPlay(puzzle: Attack): string[] {
           line[i + 1],
           me,
           variant,
-          aimed.has(move),
+          aimed.has(move) ? (escapeBlockLine(puzzle)?.block ?? null) : null,
         ),
       );
     board = placed(board, move, mover);
