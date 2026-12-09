@@ -1,0 +1,177 @@
+/*
+ * 글 보기(「2장」·「풍약」·「다시 섞어 나눠요」)를 고르는 퀴즈의 지름길 풀이(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
+ *
+ * 지름길은 개념 없이 보기 겉모습만 보고 고르는 풀이다. 보기마다 보는 겉모습은 넷이다.
+ * - 보기 글 자체(수가 없는 보기, 같은 글은 같은 종류): 그 보기를 고른다·뺀다
+ * - 보기 속 수(「8장」의 8, 수가 없는 보기는 수 셈에서 빠진다): 가장 작은·큰 것, k번째로 작은·큰 것.
+ *   수가 든 보기는 수 차례가 종류 노릇을 한다(「21장」이라는 글 하나를 빼는 것은 문제 하나에 맞춘 셈이라 넣지 않는다)
+ * - 화면 자리: 첫·마지막, k번째
+ * - 글자 수: 가장 짧은·긴 것
+ * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
+ * 아무거나 고르니 맞힐 확률은 1 ÷ 남은 수다(숫자야구 `question-quality.ts`와 같은 셈).
+ * 묶음 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3).
+ */
+
+/** 문제 하나: 화면 차례의 보기와 정답 화면 자리 */
+export interface OptionProblem {
+  options: readonly string[];
+  answer: number;
+}
+
+interface Facts {
+  text: string;
+  /** 보기 속 첫 수(없으면 null) */
+  num: number | null;
+  pos: number;
+  len: number;
+}
+
+const factsOf = (options: readonly string[]): Facts[] =>
+  options.map((text, pos) => {
+    const m = /-?\d+/.exec(text);
+    return {
+      text,
+      num: m ? Number(m[0]) : null,
+      pos,
+      len: [...text].length,
+    };
+  });
+
+type Key = "num" | "pos" | "len";
+const FEATURES: readonly { key: Key; min: string; max: string }[] = [
+  { key: "num", min: "수가 가장 작은 보기", max: "수가 가장 큰 보기" },
+  { key: "pos", min: "화면 첫 보기", max: "화면 마지막 보기" },
+  { key: "len", min: "가장 짧은 보기", max: "가장 긴 보기" },
+];
+
+type Chooser = (left: readonly number[], facts: readonly Facts[]) => number[];
+
+/** 값이 있는 보기만 본다(수가 없는 보기는 수 셈에서 빠진다). 값이 있는 보기가 없으면 고르지 못한다 */
+const valued = (key: Key, left: readonly number[], facts: readonly Facts[]) =>
+  left.filter((i) => (facts[i] as Facts)[key] !== null);
+const featureOf = (key: Key, f: Facts) => f[key] as number;
+
+const extreme =
+  (key: Key, want: "min" | "max"): Chooser =>
+  (left, facts) => {
+    const has = valued(key, left, facts);
+    if (has.length === 0) return [];
+    const values = has.map((i) => featureOf(key, facts[i] as Facts));
+    const target = want === "min" ? Math.min(...values) : Math.max(...values);
+    return has.filter((i) => featureOf(key, facts[i] as Facts) === target);
+  };
+
+const kth =
+  (key: Key, k: number, want: "small" | "large"): Chooser =>
+  (left, facts) => {
+    const has = valued(key, left, facts);
+    if (has.length < k) return [];
+    const sorted = [...has].sort(
+      (a, b) =>
+        (featureOf(key, facts[a] as Facts) -
+          featureOf(key, facts[b] as Facts)) *
+        (want === "small" ? 1 : -1),
+    );
+    const v = featureOf(key, facts[sorted[k - 1] as number] as Facts);
+    return has.filter((i) => featureOf(key, facts[i] as Facts) === v);
+  };
+
+interface Drop {
+  name: string;
+  apply(left: readonly number[], facts: readonly Facts[]): number[];
+}
+
+/** 빼기: 고른 보기들을 뺀다. 다 빠지거나 고른 것이 없으면 빼지 않는다 */
+const dropOf = (name: string, choose: Chooser): Drop => ({
+  name,
+  apply(left, facts) {
+    const hit = choose(left, facts);
+    const rest = left.filter((i) => !hit.includes(i));
+    return rest.length > 0 ? rest : [...left];
+  },
+});
+
+const textIs =
+  (text: string): Chooser =>
+  (left, facts) =>
+    left.filter((i) => (facts[i] as Facts).text === text);
+
+/** 묶음 문제들에 나온 보기 글 모두로 지름길 목록을 만든다 */
+function shortcutsFor(problems: readonly OptionProblem[]) {
+  const texts = [
+    ...new Set(problems.flatMap((p) => p.options.filter((o) => !/\d/.test(o)))),
+  ];
+  const drops: Drop[] = [
+    ...FEATURES.flatMap((f) => [
+      dropOf(`${f.min} 빼기`, extreme(f.key, "min")),
+      dropOf(`${f.max} 빼기`, extreme(f.key, "max")),
+    ]),
+    ...texts.map((t) => dropOf(`「${t}」 빼기`, textIs(t))),
+  ];
+  const picks: { name: string; pick: Chooser }[] = [
+    { name: "아무거나", pick: (left) => [...left] },
+    ...FEATURES.flatMap((f) => [
+      { name: f.min, pick: extreme(f.key, "min") },
+      { name: f.max, pick: extreme(f.key, "max") },
+    ]),
+    ...[2, 3].flatMap((k) =>
+      (["num", "pos"] as const).flatMap((key) => [
+        { name: `${key} ${k}째로 작은`, pick: kth(key, k, "small") },
+        { name: `${key} ${k}째로 큰`, pick: kth(key, k, "large") },
+      ]),
+    ),
+    ...texts.map((t) => ({ name: `「${t}」 고르기`, pick: textIs(t) })),
+  ];
+  const chains: Drop[][] = [
+    [],
+    ...drops.map((d) => [d]),
+    ...drops.flatMap((a) => drops.filter((b) => b !== a).map((b) => [a, b])),
+  ];
+  return { picks, chains };
+}
+
+/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률(고를 것이 없으면 0) */
+const hitChance = (picks: readonly number[], answer: number) =>
+  picks.includes(answer) ? 1 / picks.length : 0;
+
+/** 묶음 문제에서 지름길마다 맞힌 수의 기대값 */
+export function optionShortcutHits(
+  problems: readonly OptionProblem[],
+): Map<string, number> {
+  const { picks, chains } = shortcutsFor(problems);
+  const out = new Map<string, number>();
+  const facts = problems.map((p) => factsOf(p.options));
+  for (const chain of chains) {
+    const lefts = problems.map((p, n) => {
+      let left = p.options.map((_, i) => i);
+      for (const d of chain) left = d.apply(left, facts[n] as Facts[]);
+      return left;
+    });
+    for (const p of picks) {
+      let sum = 0;
+      problems.forEach((q, n) => {
+        sum += hitChance(
+          p.pick(lefts[n] as number[], facts[n] as Facts[]),
+          q.answer,
+        );
+      });
+      out.set([...chain.map((d) => d.name), p.name].join(" → "), sum);
+    }
+  }
+  return out;
+}
+
+/** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */
+export const optionShortcutOk = (hits: number, total: number) =>
+  total - hits > total / 3 + 1e-9;
+
+/** 묶음에서 기준을 넘는 지름길(없으면 빈 배열) */
+export function optionShortcutFaults(
+  problems: readonly OptionProblem[],
+): string[] {
+  const out: string[] = [];
+  for (const [name, hits] of optionShortcutHits(problems))
+    if (!optionShortcutOk(hits, problems.length))
+      out.push(`${name} ${hits.toFixed(2)}/${problems.length}`);
+  return out;
+}
