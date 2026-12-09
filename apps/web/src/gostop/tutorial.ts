@@ -182,6 +182,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         kind: "quiz",
         question: "피 8장과 쌍피 1장을 먹었어요. 피 점수는?",
         options: ["0점", "1점", "2점"],
+        ordered: true,
         answer: 1,
         explain: "쌍피는 두 장이라 피가 10장, 1점이에요.",
       },
@@ -332,6 +333,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         question:
           "고를 두 번 불러 2고가 된 뒤 9점에서 스톱했어요. 몇 점일까요?",
         options: ["9점", "11점", "18점"],
+        ordered: true,
         answer: 1,
         explain: "2고는 +2점이라 9 + 2 = 11점이에요. 3고부터 두 배가 돼요.",
       },

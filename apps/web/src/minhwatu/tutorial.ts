@@ -273,8 +273,10 @@ const BEFORE_SETTLE: readonly MinhwatuLesson[] = [
       {
         kind: "quiz",
         question: "세 사람이 할 때 내가 홍단을 하면 받는 점수는?",
-        options: ["30점", "60점", "90점"],
-        answer: 1,
+        // 점수 보기는 작은 것부터(차례 있는 보기). 정답이 가운데에만 오지 않게 0점·30점(한 사람 몫)을 오답으로 둔다
+        options: ["0점", "30점", "60점"],
+        ordered: true,
+        answer: 2,
         explain: "나머지 두 사람에게서 30점씩, **60점**을 받아요.",
       },
       {

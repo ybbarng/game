@@ -376,6 +376,8 @@ function turnQuiz(q: TurnQuiz): Quiz {
   const answer = turnAnswer(q);
   const made = collect<Quiz>((say) => ({
     kind: "quiz",
+    // 장수 보기는 자료가 일부러 섞어 둔 차례라 화면에서도 섞는다(공용 `tutorial/answer-slots.ts`)
+    ordered: false,
     question: questionOf(q, say),
     scene: turnPicture(q.scene, q.asked),
     options: [...q.options],

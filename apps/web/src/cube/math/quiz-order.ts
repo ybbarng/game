@@ -3,19 +3,33 @@
  * 화면(`components/math/ui.tsx` `Quiz`)이 이 차례로 보기를 보인다(`data-choice`는 원래 보기 번호).
  * 묶음: 크기마다의 세기 단계(`COUNT_PLANS`), 크기 카드의 크기마다 물음(정답이 크기의 짝·홀로 번갈아 갈린다).
  */
-import { answerSlots, slotOrder } from "@/tutorial/answer-slots";
+import {
+  answerSlots,
+  type ChoiceQuiz,
+  screenOrderOf,
+  slotChoices,
+} from "@/tutorial/answer-slots";
 
 import type { CountPlan } from "./counts";
 import { sizeFacts } from "./sizes";
 
+/** 세기 단계의 고를 것(식 글)을 공용 셈의 꼴로 */
+export const countChoice = (s: CountPlan["steps"][number]): ChoiceQuiz => ({
+  options: s.choices,
+  answer: s.answer,
+});
+
 /** 세기 단계마다 보기 차례(화면 i번 = 원래 보기 `order[i]`) */
 export function countQuizOrders(plan: CountPlan): number[][] {
+  const seed = `cube-math/count-${plan.n}`;
+  const quizzes = plan.steps.map(countChoice);
   const slots = answerSlots(
-    `cube-math/count-${plan.n}`,
-    plan.steps.map((s) => s.choices.length),
+    seed,
+    quizzes.map((q) => q.options.length),
+    { allowed: (i, s) => slotChoices(quizzes[i] as ChoiceQuiz).includes(s) },
   );
-  return plan.steps.map((s, i) =>
-    slotOrder(s.choices.length, s.answer, slots[i] as number),
+  return quizzes.map((q, i) =>
+    screenOrderOf(q, slots[i] as number, `${seed}#${i}`),
   );
 }
 
@@ -36,7 +50,11 @@ export function sizeQuizOrders(): number[][] {
       answers.map(() => SIZE_CHOICES.length),
     );
     return answers.map((a, i) =>
-      slotOrder(SIZE_CHOICES.length, a, slots[i] as number),
+      screenOrderOf(
+        { options: SIZE_CHOICES, answer: a },
+        slots[i] as number,
+        `cube-math/sizes#${i}`,
+      ),
     );
   })();
   return sizeOrders;

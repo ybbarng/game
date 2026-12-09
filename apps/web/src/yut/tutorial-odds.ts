@@ -356,6 +356,8 @@ export const DISTANCE_QUIZZES: readonly OddsQuiz[] = placeClosers([
         "도 자리 말에 **빽도**를 쓰면 이 말의 남은 평균 던지기는 어떻게 될까요?",
       scene: { pieces: [piece(AT_DO)], pending: [-1] },
       options: ["늘어나요", "그대로예요", "줄어요"],
+      // 크기 말이라 차례를 깨지 않는다(늘어나요·그대로예요·줄어요 또는 거꾸로)
+      ordered: true,
       answer: 2,
       explain: `한 칸 뒤 참먹이에 서요. 참먹이에 선 말은 빽도만 아니면 무엇이 나와도 나요. ${say(throws(AT_DO, "7.0번"))}, ${copula(say(throws(AT_START, "1.2번")))}.`,
     }),

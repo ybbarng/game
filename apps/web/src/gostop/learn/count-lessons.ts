@@ -233,6 +233,8 @@ function countQuiz(q: CountQuiz): Quiz {
   const answer = countAnswer(q);
   const made = collect<Quiz>((say) => ({
     kind: "quiz",
+    // 장수·확률 보기는 자료가 일부러 섞어 둔 차례라 화면에서도 섞는다(공용 `tutorial/answer-slots.ts`)
+    ordered: false,
     question: questionOf(q, say),
     scene: countPicture(q.scene),
     options: [...q.options],

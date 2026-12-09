@@ -17,7 +17,7 @@ import {
 } from "@game/cube-engine";
 import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 
-import { answerSlots, slotOrder } from "@/tutorial/answer-slots";
+import { answerSlots, shuffledOrder } from "@/tutorial/answer-slots";
 
 import type { StickerMarks } from "../bridge";
 import type { MarkTone } from "../view/types";
@@ -578,8 +578,11 @@ export function fingerQuiz(
     index,
     move: tokens[index] ?? "",
     answer,
-    choices: slotOrder(choices.length, 0, at).map(
-      (i) => choices[i] as FingerToken,
-    ),
+    choices: shuffledOrder(
+      `fingers/${tokens.join(" ")}#${index}`,
+      choices.length,
+      0,
+      at,
+    ).map((i) => choices[i] as FingerToken),
   };
 }

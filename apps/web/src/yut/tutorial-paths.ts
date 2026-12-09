@@ -24,7 +24,7 @@ import {
 } from "@game/yut-engine";
 
 import { josaOf, obj, ro, subj, topic } from "@/lib/josa";
-import { answerSlotsWhere, slotOrder } from "@/tutorial/answer-slots";
+import { answerSlots, shuffledOrder } from "@/tutorial/answer-slots";
 
 import type { YutLesson, YutScene } from "./tutorial";
 import { YUT_TUTORIAL_RULES as RULES } from "./tutorial-rules";
@@ -166,17 +166,24 @@ function pickChoices(
 
 /**
  * 보기 → 판 표시와 보기 글. 점은 가·나·다…, 나기·버림은 글로 맨 뒤.
- * 정답이 점이면 그 점에 `slot`번째 글자(정답 화면 자리)를 붙인다. 자리는 묶음마다 공용 셈이 정한다(`placeGroup`)
+ * 정답이 점이면 그 점에 `slot`번째 글자(정답 화면 자리)를 붙인다. 자리는 묶음마다 공용 셈이 정한다(`placeGroup`).
+ * 다른 점의 글자는 문제 열쇠 `key`로 섞어 판 번호 차례의 흔적을 남기지 않는다(공용 `shuffledOrder`)
  */
-function layout(choices: readonly Outcome[], answer: Outcome, slot: number) {
+function layout(
+  choices: readonly Outcome[],
+  answer: Outcome,
+  slot: number,
+  key: string,
+) {
   const sorted = choices
     .flatMap((c) => (c.kind === "point" ? [c.point] : []))
     .sort((a, b) => a - b);
   const n = sorted.length;
   const at = answer.kind === "point" ? sorted.indexOf(answer.point) : 0;
-  const want = n > 0 ? Math.min(slot, n - 1) : 0;
-  const shift = n > 0 ? (((at - want) % n) + n) % n : 0;
-  const points = sorted.map((_, i) => sorted[(i + shift) % n] as number);
+  const want = answer.kind === "point" && n > 0 ? Math.min(slot, n - 1) : 0;
+  const points = (n > 0 ? shuffledOrder(key, n, at, want) : []).map(
+    (i) => sorted[i] as number,
+  );
   const marks = points.map((point, i) => ({
     point,
     label: MARK_LETTERS[i] as string,
@@ -372,7 +379,12 @@ export function pathQuiz(spec: PathSpec, slot = 0): PathQuiz {
     candidates.unshift({ kind: "done" });
   const occupied = from.point >= 0 ? [from.point] : [];
   const choices = pickChoices(outcome, candidates, occupied);
-  const { marks, options, answer } = layout(choices, outcome, slot);
+  const { marks, options, answer } = layout(
+    choices,
+    outcome,
+    slot,
+    `yut/path/${spec.via.join(",")}/${spec.value}`,
+  );
   const name = throwName(value);
   const question =
     from.point === HOME
@@ -762,7 +774,11 @@ export function orderQuiz(spec: OrderSpec, slot = 0): OrderQuiz {
       [asOutcome(reversed), asOutcome(firstOnly), asOutcome(secondOnly)],
       occupied,
     );
-    const { marks, options, answer: index } = layout(choices, answer, slot);
+    const {
+      marks,
+      options,
+      answer: index,
+    } = layout(choices, answer, slot, `yut/order/${spec.question}`);
     const withMarks: YutScene = { ...scene, marks };
     return {
       spec,
@@ -800,7 +816,7 @@ export function orderQuiz(spec: OrderSpec, slot = 0): OrderQuiz {
         : [],
     )
     .join(" ");
-  // 글 보기: 정답을 `slot` 자리에 두고 나머지는 적은 차례대로
+  // 글 보기: 정답을 `slot` 자리에 두고 나머지는 문제 열쇠로 섞는다(공용 `shuffledOrder`)
   const labels = choose.options.map((o) => o.label);
   const at = Math.min(slot, labels.length - 1);
   return {
@@ -809,9 +825,12 @@ export function orderQuiz(spec: OrderSpec, slot = 0): OrderQuiz {
       kind: "quiz",
       question: spec.question,
       scene,
-      options: slotOrder(labels.length, answer, at).map(
-        (i) => labels[i] as string,
-      ),
+      options: shuffledOrder(
+        `yut/order/${spec.question}`,
+        labels.length,
+        answer,
+        at,
+      ).map((i) => labels[i] as string),
       answer: at,
       explain,
     },
@@ -826,7 +845,7 @@ function letterCount(q: Quiz): number {
 }
 
 /**
- * 문제 묶음 만들기: 먼저 만들어 보기 수와 정답 종류를 보고, 공용 셈(`answerSlotsWhere`, 씨앗 `seed`)으로 정답 화면
+ * 문제 묶음 만들기: 먼저 만들어 보기 수와 정답 종류를 보고, 공용 셈(`answerSlots`, 씨앗 `seed`)으로 정답 화면
  * 자리를 정한 뒤 그 자리로 다시 만든다. 표시 글자 문제는 정답이 판의 점이면 글자 수 안의 자리, 「판에서 나요」·「버려요」
  * 같은 글이 정답이면 그 글 자리 그대로다. 화면에서 다시 섞지 않게 `placed`를 단다
  */
@@ -841,14 +860,12 @@ function placeGroup<S, Q extends { quiz: Quiz }>(
     if (letters === 0) return true;
     return q.answer >= letters ? slot === q.answer : slot < letters;
   };
-  const slots =
-    answerSlotsWhere(
-      seed,
-      first.map((q) => q.options.length),
-      () => true,
-      undefined,
-      (i, slot) => fits(first[i] as Quiz, slot),
-    ) ?? first.map((q) => q.answer);
+  // 둘 수 있는 자리 안에서 고르게 채우지 못하면 공용 셈이 오류를 낸다(조용히 다른 자리로 돌아가지 않는다)
+  const slots = answerSlots(
+    seed,
+    first.map((q) => q.options.length),
+    { allowed: (i, slot) => fits(first[i] as Quiz, slot) },
+  );
   return specs.map((s, i) => {
     const made = make(s, slots[i] as number);
     return { ...made, quiz: { ...made.quiz, placed: seed } };

@@ -228,6 +228,7 @@ export function quizWith<A extends { kind: string; what?: PickWhat }>(
       ...(scene ? { scene } : {}),
       options: data.options.map((o) => answerText(data.ask, o)),
       answer,
+      ...(data.ordered === undefined ? {} : { ordered: data.ordered }),
       explain,
     };
   });
@@ -552,6 +553,8 @@ const kindsLesson = (): CardLesson => ({
           kind: "month",
           month,
         })),
+        // 달은 차례 있는 값이라 화면에서 차례를 깨지 않는다
+        ordered: true,
       },
       (say, answer) => {
         if (answer.kind !== "month") throw new Error("달 보기가 아니다");

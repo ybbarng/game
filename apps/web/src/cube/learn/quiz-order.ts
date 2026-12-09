@@ -3,28 +3,50 @@
  * 강 글의 `answer`는 원래 차례의 정답이고, 화면(`LessonActs` `QuizPanel`)과 시험이 같은 이 셈으로 보기를 옮긴다.
  * 쪽을 나중에 불러오는 강(`Lesson.load`)도 불러온 쪽으로 같은 셈을 한다.
  */
-import { answerSlots, slotOrder } from "@/tutorial/answer-slots";
+import {
+  answerSlots,
+  type ChoiceQuiz,
+  screenOrderOf,
+  slotChoices,
+} from "@/tutorial/answer-slots";
 
 import type { LessonStep, QuizSpec } from "./types";
 
 const cache = new WeakMap<readonly LessonStep[], (number[] | null)[]>();
 
-/** 강의 쪽마다 고르기 문제 보기를 보일 차례(화면 i번 = 원래 보기 `order[i]`, 문제가 없는 쪽은 null) */
+/** 큐브 고르기 문제를 공용 셈의 꼴로 */
+export const asChoice = (q: QuizSpec): ChoiceQuiz => ({
+  options: q.choices,
+  answer: q.answer,
+  ...(q.ordered === undefined ? {} : { ordered: q.ordered }),
+});
+
+/**
+ * 강의 쪽마다 고르기 문제 보기를 보일 차례(화면 i번 = 원래 보기 `order[i]`, 문제가 없는 쪽은 null).
+ * 차례 있는 고를 것은 원래 차례나 거꾸로, 그 밖은 전체를 섞는다(공용 `screenOrderOf`)
+ */
 export function lessonQuizOrders(lesson: {
   id: string;
   steps: readonly LessonStep[];
 }): (number[] | null)[] {
   const cached = cache.get(lesson.steps);
   if (cached) return cached;
-  const quizzes = lesson.steps.flatMap((s) => (s.quiz ? [s.quiz] : []));
+  const quizzes = lesson.steps.flatMap((s) =>
+    s.quiz ? [asChoice(s.quiz)] : [],
+  );
   const slots = answerSlots(
     lesson.id,
-    quizzes.map((q) => q.choices.length),
+    quizzes.map((q) => q.options.length),
+    { allowed: (i, s) => slotChoices(quizzes[i] as ChoiceQuiz).includes(s) },
   );
   let k = 0;
-  const out = lesson.steps.map((s) =>
+  const out = lesson.steps.map((s, i) =>
     s.quiz
-      ? slotOrder(s.quiz.choices.length, s.quiz.answer, slots[k++] as number)
+      ? screenOrderOf(
+          asChoice(s.quiz),
+          slots[k++] as number,
+          `${lesson.id}#${i}`,
+        )
       : null,
   );
   cache.set(lesson.steps, out);

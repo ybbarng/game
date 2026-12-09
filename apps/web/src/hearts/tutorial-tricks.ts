@@ -137,6 +137,8 @@ function pointsQuiz(scene: TrickScene, options: readonly number[]): SceneQuiz {
       question: `${scene.heartsBroken ? "하트가 깨진 뒤예요. " : ""}${subj(SEAT_NAMES[scene.leader] as string)} 선인 턴이에요. 이 턴을 먹는 사람은 몇 점을 받을까요?`,
       scene: toScenario(scene),
       options: labels,
+      // 점수 보기는 작은 것부터(화면에서 차례를 깨지 않는다)
+      ordered: true,
       answer: labels.indexOf(`${trickResult(scene).points}점`),
       explain: trickExplain(scene),
     },
@@ -279,6 +281,7 @@ function cleanTakeQuiz(scene: TrickScene, card: Card): SceneQuiz {
       question: `내가 마지막으로 내요. ${ro(cardLabel(card))} 이 턴을 먹으면 몇 점을 받을까요?`,
       scene: toScenario(scene),
       options,
+      ordered: true,
       answer: options.indexOf(`${points}점`),
       explain: `내 ${suit} 카드는 모두 ${cardLabel(top)}보다 높아서 어차피 먹어요. 점수 카드가 없는 턴이라 ${ro(cardLabel(card))} 먹어도 ${points}점이에요. 내가 마지막이라 뒤에 더 높은 카드가 나올 일도 없으니, 가장 높은 카드를 털어 낼 좋은 기회예요. 먹은 사람은 다음 턴의 선이 되어 남보다 먼저 카드를 내야 해요.`,
     },

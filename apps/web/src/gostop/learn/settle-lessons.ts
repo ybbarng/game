@@ -288,6 +288,8 @@ function settleQuiz(q: SettleQuiz): Quiz {
   const answer = settleAnswer(q);
   const step = collect<Quiz>((say) => ({
     kind: "quiz",
+    // 점수 보기는 자료가 일부러 섞어 둔 차례라 화면에서도 섞는다(공용 `tutorial/answer-slots.ts`)
+    ordered: false,
     question: questionOf(q.ask, say),
     scene: settlePicture(q.ask.scene),
     options: q.options.map((n) => `${n}점`),

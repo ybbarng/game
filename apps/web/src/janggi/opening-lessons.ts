@@ -307,6 +307,8 @@ export const COORDS_LESSON: JanggiLesson = {
       question: "고리 친 내 궁의 자리 이름은?",
       scene: { ...START, rings: ["95"] },
       options: ["95", "59", "05"],
+      // 자리 이름이라 크기 차례가 아니다(화면에서 섞는다)
+      ordered: false,
       answer: 0,
       explain:
         "궁은 9번 가로줄(아래에서 둘째 줄)과 5번 세로줄(가운데)이 만나는 자리라 95예요.",
@@ -316,6 +318,7 @@ export const COORDS_LESSON: JanggiLesson = {
       question: "고리 친 한의 차의 자리 이름은?",
       scene: { ...START, rings: ["19"] },
       options: ["91", "19", "10"],
+      ordered: false,
       answer: 1,
       explain:
         "맨 위가 1번 가로줄, 오른쪽 끝이 9번 세로줄이라 19예요. 가로줄 숫자를 먼저 불러요.",

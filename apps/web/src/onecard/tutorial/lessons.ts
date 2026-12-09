@@ -393,6 +393,7 @@ function stackQuiz(): Quiz {
       "♥2(2장)에 내가 ♠2로 받아쳤더니 컴퓨터가 ♠A로 다시 받아쳤어요. 내가 받아치지 못하면 몇 장을 먹을까요?",
     scene: STACK_SCENE,
     options,
+    ordered: true,
     answer: options.indexOf(`${count}장`),
     explain: `${copula(parts.join(", "))}. 모두 ${count}장이 쌓였어요.`,
   };
@@ -606,6 +607,7 @@ export const ONECARD_LESSONS: readonly OnecardLesson[] = [
         question:
           "♥2(2장) 위에 ♠2로 받아쳤어요. 다음 사람이 받아치지 못하면 몇 장을 먹을까요?",
         options: ["2장", "4장", "5장"],
+        ordered: true,
         answer: 1,
         explain: "2장에 2장이 쌓여 4장이에요.",
       },
