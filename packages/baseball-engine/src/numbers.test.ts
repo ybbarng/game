@@ -8,6 +8,7 @@ import {
   fixedKey,
   isPossibleScore,
   isValidNumber,
+  partitionOf,
   score,
   seatKey,
 } from "./numbers";
@@ -107,6 +108,41 @@ describe("수와 판정", () => {
           strikes: c.strikes,
           balls: c.balls,
         });
+  });
+});
+
+describe("답 묶음(partitionOf)", () => {
+  const all = allNumbers(STANDARD_RULES);
+
+  it("처음 123을 물으면 504개가 1절 첫 질문 표대로 여덟 묶음과 맞히는 묶음으로 나뉜다", () => {
+    const groups = partitionOf("123", all);
+    expect(
+      groups.map((g) => [g.score.strikes, g.score.balls, g.numbers.length]),
+    ).toEqual([
+      [0, 0, 120],
+      [0, 1, 180],
+      [0, 2, 54],
+      [0, 3, 2],
+      [1, 0, 90],
+      [1, 1, 36],
+      [1, 2, 3],
+      [2, 0, 18],
+      [3, 0, 1],
+    ]);
+  });
+
+  it("묶음마다 든 수는 그 답이 나오는 후보 전부이고, 후보의 차례를 지킨다", () => {
+    const candidates = candidatesFor(STANDARD_RULES, [
+      { guess: "123", strikes: 0, balls: 3 },
+    ]);
+    const groups = partitionOf("314", candidates);
+    expect(groups).toEqual([
+      { score: { strikes: 0, balls: 2 }, numbers: ["231"] },
+      { score: { strikes: 2, balls: 0 }, numbers: ["312"] },
+    ]);
+    for (const g of partitionOf("456", all))
+      for (const n of g.numbers) expect(score(n, "456")).toEqual(g.score);
+    expect(partitionOf("4567", [])).toEqual([]);
   });
 });
 
