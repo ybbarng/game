@@ -344,9 +344,11 @@ function doubleLesson(): SettleLesson {
         body: [
           SETTLE_NAME,
           `${GO_STOP_NAME} ${EATEN_NAME}`,
-          `${MATGO_NAME} ${FORMULA}`,
+          MATGO_NAME,
           `**고 덤**: 이긴 사람이 고를 부른 횟수만큼 점수를 더해요. ${say(ruleFact.goBonus(1))}, ${obj(say(ruleFact.goBonus(2)))} 더해요.`,
           `고를 많이 부르면 고 덤을 더한 뒤 배수도 곱해요. ${say(ruleFact.goDouble(3))}, ${ro(say(ruleFact.goDouble(4)))} 곱해요.`,
+          // 정산 셈 차례는 고 덤의 뜻을 알린 뒤에 둔다(용어 순서)
+          FORMULA,
         ],
       })),
       collect<Explain>((say) => ({
@@ -602,7 +604,7 @@ function threeLesson(): SettleLesson {
           SETTLE_NAME,
           `${GO_STOP_NAME} ${EATEN_NAME}`,
           "이 단원 문제는 모두 셋이서 해요. 이긴 나는 고를 부르지 않았어요.",
-          "진 사람이 내는 점수가 두 배가 되는 경우를 **박**이라고 해요. 이 단원 문제에 나오는 박은 고박뿐이에요.",
+          "진 사람이 내는 점수가 두 배가 되는 경우를 **박**이라고 해요. 이 단원 문제에는 아래 박만 나와요.",
           "**고박**: 고를 부르고 진 사람은 제 몫이 두 배가 돼요.",
           "셋이 하면 진 두 사람이 저마다 제 몫을 내요. 제 몫은 이긴 사람의 먹은 패 점수에 그 사람의 박 배수를 곱한 점수예요.",
           "**독박**: 셋이 할 때 고를 부르고 진 사람은 다른 진 사람 몫까지 혼자 내요. 두 사람 몫을 더해 내고, 다른 진 사람은 내지 않아요. 독박은 점수를 곱하는 박이 아니라 누가 낼지를 정하는 규칙이에요.",
