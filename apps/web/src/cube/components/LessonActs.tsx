@@ -40,7 +40,7 @@ import {
   turnProgress,
 } from "../learn/interact";
 import { algTokens as algTokensOf } from "../learn/notation";
-import { quizOrder } from "../learn/quiz-order";
+import { quizOrder, relabeled } from "../learn/quiz-order";
 import type { Lesson, LessonStep, PieceType } from "../learn/types";
 import { usePictureOnView } from "../picture/context";
 import type { BackView, CubeSettings } from "../settings";
@@ -310,6 +310,8 @@ export function QuizPanel({
   const right = choice === quiz.answer;
   // 보기는 공용 셈이 정한 차례로 보인다(정답 자리를 고르게). `data-choice`·`data-quiz-picture`는 원래 보기 번호
   const order = quizOrder(lesson, step);
+  // 보기 이름이 자리 글자((가)·(나))뿐이면 화면 자리대로 다시 붙이고 해설 이름도 맞춘다
+  const shown = relabeled(quiz, order);
   return (
     <div
       className="flex flex-col items-center gap-3"
@@ -342,7 +344,7 @@ export function QuizPanel({
                   backView={backView ?? settings.backView}
                 />
                 <span className="font-bold text-sm">
-                  <KeepJosa text={quiz.choices[i] ?? ""} />
+                  <KeepJosa text={shown.choices[i] ?? ""} />
                 </span>
               </div>
             ))}
@@ -365,7 +367,7 @@ export function QuizPanel({
           <KeepJosa text={quiz.question} />
         </p>
         {order
-          .map((i) => [i, quiz.choices[i] as string] as const)
+          .map((i) => [i, shown.choices[i] as string] as const)
           .map(([i, c]) => (
             <button
               key={c}
@@ -400,8 +402,8 @@ export function QuizPanel({
             <KeepJosa
               text={
                 right
-                  ? `맞아요! ${quiz.why}`
-                  : (quiz.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")
+                  ? `맞아요! ${shown.why}`
+                  : (shown.retry ?? "아쉬워요. 그림을 다시 보고 골라 보세요.")
               }
             />
           </p>

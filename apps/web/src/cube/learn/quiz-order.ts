@@ -31,6 +31,32 @@ export function lessonQuizOrders(lesson: {
   return out;
 }
 
+const TAGS = ["가", "나", "다", "라"];
+const TAG_CHOICE = /^\((가|나|다|라)\)$/;
+
+/**
+ * 보기 이름이 자리 글자(「(가)」·「(나)」)뿐인 문제는 섞은 뒤 화면 자리대로 이름을 다시 붙이고, 해설의 이름도 함께 바꾼다.
+ * 돌려주는 `choices`는 원래 보기 번호 차례(화면 i번 = `choices[order[i]]`)
+ */
+export function relabeled(
+  quiz: QuizSpec,
+  order: readonly number[],
+): { choices: string[]; why: string; retry: string | undefined } {
+  if (!quiz.choices.every((c) => TAG_CHOICE.test(c)))
+    return { choices: quiz.choices, why: quiz.why, retry: quiz.retry };
+  const choices = quiz.choices.map((_, i) => `(${TAGS[order.indexOf(i)]})`);
+  const swap = (text: string) =>
+    text.replace(/\((가|나|다|라)\)/g, (m) => {
+      const i = quiz.choices.indexOf(m);
+      return i >= 0 ? (choices[i] as string) : m;
+    });
+  return {
+    choices,
+    why: swap(quiz.why),
+    retry: quiz.retry === undefined ? undefined : swap(quiz.retry),
+  };
+}
+
 /** 그 쪽 문제의 보기 차례(없으면 원래 차례) */
 export function quizOrder(
   lesson: { id: string; steps: readonly LessonStep[] },
