@@ -138,7 +138,14 @@ const POINTS_ASK =
 function yakQuiz(q: YakNameQuiz): Quiz {
   const answer = yakNameAnswer(q);
   const made = collect<Quiz>((say) => {
-    const base = { kind: "quiz" as const, options: [...q.options], answer };
+    // 보기 차례는 문제 고르기(edge-select-suite)가 공용 정답 자리 셈으로 정했다. 화면은 그대로 보인다
+    const base = {
+      kind: "quiz" as const,
+      options: [...q.options],
+      answer,
+      ordered: false,
+      placed: "문제",
+    };
     switch (q.kind) {
       case "name": {
         const lines = pileLines(q.pile, q.players, say, false);
@@ -197,7 +204,13 @@ function yakQuiz(q: YakNameQuiz): Quiz {
 
 function receiveStep(
   q: ReceiveQuiz,
-  base: { kind: "quiz"; options: string[]; answer: number },
+  base: {
+    kind: "quiz";
+    options: string[];
+    answer: number;
+    ordered: boolean;
+    placed: string;
+  },
   say: Say,
 ): Quiz {
   const n = q.scene.players;
