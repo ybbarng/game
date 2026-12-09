@@ -43,6 +43,9 @@ const files: Record<string, string> = import.meta.glob(
     // 은하 「무엇을 살까」·「언제 올릴까」: 보기가 단추 글(「늘어요」·「아무것도 하지 않는다」)이고 해설은 사실 조각을 이어 만든다.
     // 설명·질문·해설은 tutorial-strategy.test.ts가 study/tone 판정으로 본다
     "!./galaxy/tutorial-strategy.ts",
+    // 은하 「별자리 완성이 승부」: 보기가 단추 글(「완성해요」·「사들일 수 없어요」)이고 해설은 사실 조각을 이어 만든다.
+    // 설명·질문·해설은 tutorial-complete.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-complete.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
