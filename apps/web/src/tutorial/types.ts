@@ -32,6 +32,12 @@ export type Step<View, Event, Scenario, Action> =
       options: string[];
       /** 원래 차례에서 정답 보기 */
       answer: number;
+      /**
+       * 보기가 차례 있는 값(수, 「늘어나요·그대로예요·줄어요」 같은 크기 말)이라 화면에서 차례를 깨지 않는다(원래 차례나 거꾸로).
+       * 수만 든 보기가 작은 수부터나 큰 수부터면 반드시 적는다(차례가 아닌 수, 예를 들어 좌표·물을 수면 false).
+       * 시험 `orderFlagFaults`가 빠진 것을 막는다
+       */
+      ordered?: boolean;
       explain: Text;
       /**
        * 보기 차례를 단원 글이 이미 `answerSlots`로 정했다(그 묶음 이름). 보기 글이 그림 글자(가·나·다)처럼 자리에 묶인 문제.
