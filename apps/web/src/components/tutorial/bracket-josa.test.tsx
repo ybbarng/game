@@ -9,6 +9,7 @@ import {
   glueRanges,
   hasBracketJosa,
   hasGlue,
+  middotRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
 
@@ -110,7 +111,58 @@ describe("glueRanges: 괄호·낫표 묶음과 숫자·단위 묶음을 함께 �
   });
 });
 
+// `break-keep`도 한글과 「·」 사이는 앞뒤 모두 끊는다(「제철 하늘 / ·달의 길」, Chrome으로 잼, 2026-12-09)
+const dotGlued = (text: string) =>
+  middotRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("middotRanges: 가운뎃점은 앞 조각과 묶고, 뒤는 줄바꿈 자리로 남긴다", () => {
+  it("「·」와 바로 앞 조각을 묶는다(「더블· / 소행성대」는 되고 「더블 / ·소행성대」는 안 된다)", () => {
+    expect(dotGlued("제철 하늘·달의 길")).toEqual(["하늘·"]);
+    expect(dotGlued("더블·소행성대를 봐요")).toEqual(["더블·"]);
+  });
+
+  it("긴 나열은 조각마다 따로 묶어 「·」 뒤에서 줄을 바꿀 수 있다(상자를 넘치지 않게)", () => {
+    expect(dotGlued("하나·둘·셋·넷·다섯")).toEqual([
+      "하나·",
+      "둘·",
+      "셋·",
+      "넷·",
+    ]);
+  });
+
+  it("앞이 빈칸이거나 글 첫머리면 묶지 않는다(꼬리표 「12수째 · 따낸 돌」)", () => {
+    expect(dotGlued("1판 12수째 · 따낸 돌")).toEqual([]);
+    expect(dotGlued("·하나")).toEqual([]);
+  });
+
+  it(`앞 조각의 보이는 글자가 ${GLUE_MAX_CHARS}자를 넘으면 묶지 않는다`, () => {
+    expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS - 1)}·나`)).toHaveLength(1);
+    expect(dotGlued(`${"가".repeat(GLUE_MAX_CHARS)}·나`)).toEqual([]);
+  });
+
+  it("굵은 글씨 표시는 글자 수에 넣지 않고 묶음 자리에는 넣는다", () => {
+    const text = `**${"가".repeat(GLUE_MAX_CHARS - 1)}**·나`;
+    const marks = (i: number) =>
+      text[i] === "*" && (text[i + 1] === "*" || text[i - 1] === "*");
+    expect(middotRanges(text, marks)).toEqual([[0, text.indexOf("·") + 1]]);
+    expect(hasGlue("**더블**·소행성대")).toBe(true);
+  });
+
+  it("glueRanges에서 괄호·숫자 묶음 안에 든 「·」는 그 묶음에 합쳐져 길어지지 않는다", () => {
+    expect(allGlued("길(하늘·달)을 봐요")).toEqual(["길(하늘·달)을"]);
+    expect(allGlued("1번·2번은 같아요")).toEqual(["1번·2번은"]);
+    expect(allGlued("더블·소행성대를 봐요")).toEqual(["더블·"]);
+  });
+});
+
 describe("RichText: 묶은 자리는 줄이 바뀌지 않는 묶음으로 그리고, 글자는 그대로다", () => {
+  it("가운뎃점은 앞 조각과 묶음 하나에 넣고, 뒤 조각은 묶음 밖에 둔다", () => {
+    const html = renderToStaticMarkup(<RichText text="제철 하늘·달의 길" />);
+    expect(html).toBe(
+      '제철 <span class="whitespace-nowrap" data-keep-josa="true">하늘·</span>달의 길',
+    );
+  });
+
   it("% 뒤 조사도 whitespace-nowrap 묶음 하나에 넣는다", () => {
     const html = renderToStaticMarkup(<RichText text="모 2.6%예요." />);
     expect(html).toBe(

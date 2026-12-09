@@ -111,6 +111,19 @@ describe("강 본문(MoveText): 공식 칩이 섞여도 괄호·낫표 뒤 조�
     expect(kept(render("R U R' U' 순서로 쳐요."))).toEqual([]);
   });
 
+  // 칩과 「·」 사이도 앞뒤 모두 끊긴다(「R / ·U」, Chrome으로 잼, 2026-12-09)
+  it("칩 뒤 가운뎃점은 칩과 한 묶음이고, 「·」 뒤 칩은 묶음 밖이다(「R·」 / 「U」)", () => {
+    const text = "R·U 차례로 쳐요.";
+    const html = render(text);
+    expect(plain(html)).toBe(text);
+    expect(kept(html)).toEqual(["R·"]);
+    expect(html).toContain('data-move-chip="U"');
+  });
+
+  it("칩·칩 뒤 조사가 붙으면 낱말 통째로 한 묶음이다(「R·U를」)", () => {
+    expect(kept(render("R·U를 쳐요."))).toEqual(["R·U를"]);
+  });
+
   it("숫자·단위 뒤 조사도 칩과 함께 묶는다", () => {
     const html = render("R을 2번은 쳐요.");
     expect(kept(html)).toEqual(["R을", "2번은"]);

@@ -79,8 +79,41 @@ export function unitJosaRanges(
 }
 
 /**
- * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`)와 숫자·단위 뒤 조사(`unitJosaRanges`).
- * 같은 낱말에 둘 다 있으면(「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다
+ * 가운뎃점 「·」를 앞 조각과 묶을 자리 [시작, 끝)들(2026-12-09 「제철 하늘 / ·달의 길」).
+ * `break-keep`도 한글·닫는 괄호·칩 같은 한 덩이 요소와 「·」 사이는 앞뒤 모두 끊을 수 있는 자리로 본다(Chrome으로 잼,
+ * 「더블 / ·소행성대」, 「더블· / 소행성대」. 숫자·영문끼리 「1·2」, 「ABC·DEF」는 끊지 않는다). 줄 첫머리에 「·」가
+ * 오지 않게 「·」와 바로 앞 조각(빈칸이나 앞 「·」 뒤부터)만 묶고, 「·」 뒤는 줄바꿈 자리로 남긴다. 그래서 「·」로 이은
+ * 긴 나열(「하나·둘·셋·넷」)도 「·」 뒤에서 줄을 바꿔 상자를 넘치지 않는다. 앞 조각이 `GLUE_MAX_CHARS`를 넘으면 묶지 않는다
+ */
+export function middotRanges(
+  text: string,
+  skip: (i: number) => boolean = () => false,
+): [number, number][] {
+  const out: [number, number][] = [];
+  let shown = 0;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? "";
+    if (SPACE.test(c)) {
+      start = -1;
+      shown = 0;
+      continue;
+    }
+    if (start < 0) start = i;
+    if (skip(i)) continue;
+    shown++;
+    if (c !== "·") continue;
+    if (shown > 1 && shown <= GLUE_MAX_CHARS) out.push([start, i + 1]);
+    start = -1;
+    shown = 0;
+  }
+  return out;
+}
+
+/**
+ * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
+ * 가운뎃점과 앞 조각(`middotRanges`). 같은 낱말에 둘 다 있으면(「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로
+ * 합친다. 가운뎃점 묶음은 낱말 안에 있어 다른 묶음과 겹치면 그 안에 들어가므로 합쳐도 묶음이 길어지지 않는다
  */
 export function glueRanges(
   text: string,
@@ -89,6 +122,7 @@ export function glueRanges(
   return mergeRanges([
     ...bracketJosaRanges(text, skip),
     ...unitJosaRanges(text, skip),
+    ...middotRanges(text, skip),
   ]);
 }
 
