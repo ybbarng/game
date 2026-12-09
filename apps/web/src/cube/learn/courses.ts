@@ -17,6 +17,7 @@ import { BIG_666_777 } from "./lessons-big67";
 import { BLD_OP } from "./lessons-bld";
 import { CFOP_INTRO } from "./lessons-cfop";
 import { CORNERS_FIRST_333 } from "./lessons-corners-first";
+import { CROSS_F2L } from "./lessons-cross-f2l";
 import { ONE_ALG_333 } from "./lessons-one-alg";
 import { PICTURE_333 } from "./lessons-picture";
 import { ROUX } from "./lessons-roux";
@@ -29,16 +30,19 @@ import { ROUX_LL_WORDS, ZZ_BLOCK_WORDS, ZZ_EOLINE_WORDS } from "./zz-words";
 
 /**
  * 먼저 배우면 좋은 과정(목록에 보이기만 하고 잠그지 않는다). 과정 끝 「다음에 할 것」은 이 표의 거꾸로다.
- * 3×3을 아는 사람의 2×2는 3×3 초보자 과정을, 큰 큐브는 3×3 풀이를, 루·ZZ·블라인드는 CFOP의 F2L 짝·PLL 공식을 쓴다.
- * 「2단계 OLL·PLL」은 초보자 해법과 CFOP 사이의 다리다(docs/47 16-25).
+ * 3×3 큰 길은 처음 맞추기 → 「3×3 십자와 F2L」 → 「2단계 OLL·PLL」 → CFOP다(docs/standing-rules.md 1절, docs/60 3절).
+ * 3×3을 아는 사람의 2×2는 3×3 초보자 과정을, 큰 큐브는 3×3 풀이를 쓴다. 루·ZZ·4×4 야우·블라인드는 F2L 짝만이 아니라
+ * 2단계·전체 PLL 공식(A퍼뮤·Y퍼뮤·T퍼뮤·PLL 21 알아보기)도 쓰니 그대로 CFOP를 가리킨다(CFOP가 새 강의까지 잇는다).
+ * courses.test.ts가 이 표에 순환이 없고 큰 길 차례가 그대로인지 본다
  */
-const REQUIRES: Record<string, string[]> = {
+export const REQUIRES: Record<string, string[]> = {
   // 코너 방향 먼저(신광사 해법)는 일곱 단계 모두 따로 가르치지만, 3×3 처음 맞추기와 견주어 배우면 좋다(docs/47 16-33)
   "333-twist-first": ["333-beginner"],
   // 공식 하나로 맞추기는 흰 십자를 3×3 처음 맞추기 강으로 잇는다(docs/56 3-2)
   "333-one-alg": ["333-beginner"],
   "222-from333": ["333-beginner"],
-  "333-2look": ["333-beginner"],
+  "333-cross-f2l": ["333-beginner"],
+  "333-2look": ["333-cross-f2l"],
   cfop: ["333-2look"],
   roux: ["cfop"],
   zz: ["cfop"],
@@ -231,19 +235,16 @@ export const METHOD_COURSES: Course[] = [
     hold: "흰 코너 하나를 기준 코너로 삼아 흰 면을 위에 두고 첫 층을 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
     // 오르테가 OLL은 이 과정에서 배우지 않는다(2×2 처음 맞추기의 오르테가 단원에서)
   }),
+  // 3×3 큰 길의 둘째 강의(docs/60 3절 1번). 해법이 아니라 2단계 OLL·PLL·CFOP의 아래 두 층이라 해법 카드·마무리가 없고,
+  // 해법 목록에서는 2단계 OLL·PLL 카드 바로 앞에 강의 카드로 선다(method-lessons.ts COURSE_CARD_BEFORE)
+  CROSS_F2L,
   withFinale(staged(TWO_LOOK_LL), {
     rule: "random-cross",
-    stages: [
-      "십자",
-      "첫 층 코너",
-      "둘째 층 엣지",
-      "노란 십자",
-      "노란 면",
-      "코너 자리",
-      "엣지 자리",
-    ],
-    hold: "흰 면이 위, 초록 면이 앞인 그대로 3×3 처음 맞추기처럼 첫 층 코너까지 맞춘 뒤, 큐브를 뒤집어(z2) 흰 면을 아래로 둬요.",
-    elsewhere: "십자·첫 층 코너·둘째 층 엣지는 3×3 처음 맞추기 강의에 있어요.",
+    stages: ["십자", "F2L", "노란 십자", "노란 면", "코너 자리", "엣지 자리"],
+    hold: "흰 면이 위, 초록 면이 앞인 그대로 z2로 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
+    terms:
+      "F2L(First Two Layers, 아래 두 층)은 남은 아래 두 층을 코너 블럭과 엣지 블럭 짝 넷으로 채우는 단계예요.",
+    elsewhere: "십자와 F2L은 3×3 십자와 F2L 강의에 있어요.",
   }),
   withFinale(staged(CFOP_INTRO), {
     rule: "random-cross",
@@ -251,6 +252,7 @@ export const METHOD_COURSES: Course[] = [
     hold: "흰 면이 위, 초록 면이 앞인 그대로 z2로 흰 면을 아래로 보내고, 아래에 십자를 만드는 것부터 시작해요.",
     terms:
       "F2L(First Two Layers, 아래 두 층)은 남은 아래 두 층을 짝 넷으로 채우는 단계, OLL은 윗면을 노랗게, PLL은 위 층 조각의 자리를 맞추는 단계예요.",
+    elsewhere: "십자와 F2L은 3×3 십자와 F2L 강의에 있어요.",
     drill: "f2l",
   }),
   withFinale(staged(ROUX), {
@@ -314,7 +316,8 @@ export const METHOD_COURSES: Course[] = [
       "3×3 맞추기",
     ],
     hold: "지금 윗면을 흰 면으로 정하고 흰 센터와 노란 센터부터 모은 뒤, 흰 십자 엣지 셋을 넣을 때부터는 흰 면을 아래로 쥐어요.",
-    elsewhere: "3×3 맞추기의 F2L과 마지막 층은 CFOP 강의에 있어요.",
+    elsewhere:
+      "3×3 맞추기의 F2L은 3×3 십자와 F2L 강의에, 마지막 층은 CFOP 강의에 있어요.",
   }),
   // 5×5는 마지막 강 「3×3 맞추기」에 섞인 큐브를 처음부터 끝까지 맞추는 해 보기가 있어 붙이지 않는다(docs/47 16-45·16-48)
   staged(REDUCTION_555),

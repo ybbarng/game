@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SolveRecord } from "../records";
 import { COURSES } from "./courses";
+import { CROSS_LESSONS } from "./lessons-cross-f2l";
 import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import type { LearnProgress } from "./progress";
 import { edgeById, MAP_METHODS, type MapEdge, methodStages } from "./solve-map";
@@ -29,7 +30,7 @@ describe("진도 밝기", () => {
     expect([
       teachingLessons(edge("cross"), method("cfop"), courseOf),
       teachingLessons(edge("cross"), method("beginner"), courseOf),
-      // 2단계 과정엔 십자 강이 없어 앞 과정(초보자) 강
+      // 2단계 과정엔 십자 강이 없어 걸음의 첫 강이 든 강의(3×3 십자와 F2L)의 강
       teachingLessons(edge("cross"), method("two-look"), courseOf),
       // 코너 방향 먼저: 옆면 맞추기는 초보자 강, 코너 방향은 코너 방향 먼저 강
       teachingLessons(
@@ -45,9 +46,10 @@ describe("진도 밝기", () => {
       teachingLessons(edge("petrus-f2l"), method("petrus"), courseOf),
       teachingLessons(edge("coll"), method("zz-coll"), courseOf),
     ]).toEqual([
-      ["cfop-cross"],
+      // CFOP 강의에도 십자 강이 없다(3×3 십자와 F2L 강의로 옮김, docs/60 3절)
+      CROSS_LESSONS,
       ["333-safe-turns", "333-white-cross"],
-      ["333-safe-turns", "333-white-cross"],
+      CROSS_LESSONS,
       ["333-ll-edges"],
       ["333-tf-twist"],
       ["petrus-f2l-finish"],
@@ -89,14 +91,12 @@ describe("진도 밝기", () => {
     ]);
   });
 
-  it("카드 칸(큰 단계)은 강이 있는 걸음을 모두 마쳐야 완료다(2단계: 아래 두 층 완료, 노란 십자 완료, 노란 면 배우는 중)", () => {
+  it("카드 칸(큰 단계)은 강이 있는 걸음을 모두 마쳐야 완료다(2단계: 십자·F2L 완료, 노란 십자 완료, 노란 면 배우는 중)", () => {
     const m = method("two-look");
     const pr: LearnProgress = {
       lessons: {
-        "333-safe-turns": done,
-        "333-white-cross": done,
-        "333-first-corners-up": done,
-        "333-second-layer": done,
+        ...Object.fromEntries(CROSS_LESSONS.map((id) => [id, done])),
+        "cfop-f2l-pair": done,
         // 걸음마다 강 하나(docs/47 16-41)
         "333-2look-cross": done,
         "333-2look-face": { passed: [3], done: false },
@@ -107,6 +107,7 @@ describe("진도 밝기", () => {
         (s) => `${s.to}:${stageProgress(s.edges, m, pr, courseOf)}`,
       ),
     ).toEqual([
+      "cross:done",
       "f2l:done",
       "yellow-cross:done",
       "oll:learning",

@@ -5,7 +5,15 @@ import { describe, expect, it } from "vitest";
 import { METHOD_COURSES } from "./courses";
 import { COURSES } from "./index";
 import { goalMet } from "./judge";
-import { lessonPlace, mapLessonId, STAGE_SPECS, stagesFor } from "./stage-map";
+import {
+  lessonPlace,
+  mapLessonId,
+  STAGE_SPECS,
+  stagesFor,
+  TWO_LOOK_CROSS,
+  TWO_LOOK_F2L,
+  TWO_LOOK_SCRAMBLE,
+} from "./stage-map";
 import type { CubeSize } from "./types";
 
 const courseOf = (id: string) => {
@@ -13,6 +21,25 @@ const courseOf = (id: string) => {
   if (!c) throw new Error(id);
   return c;
 };
+
+describe("2단계 OLL·PLL 시연의 아래 두 층(docs/47 16-86)", () => {
+  const play = (alg: string) =>
+    applyMoves(3, solvedCube(3), parseMoves(3, alg));
+
+  it("solveCfop가 낸 F2L의 「L' L'」를 L2로 줄여도 같은 상태가 된다", () => {
+    const head = `${TWO_LOOK_SCRAMBLE} ${TWO_LOOK_CROSS}`;
+    const solverText =
+      "R' F U2 R F' L2 F2 L' F2 L' L' F' L2 F U' L U L U L' U2 B' U2 B";
+    expect(play(`${head} ${TWO_LOOK_F2L}`)).toEqual(
+      play(`${head} ${solverText}`),
+    );
+  });
+
+  it("시연 F2L에는 같은 면을 잇달아 돌리는 수가 없다", () => {
+    const faces = TWO_LOOK_F2L.split(" ").map((m) => m[0]);
+    expect(faces.filter((f, i) => i > 0 && f === faces[i - 1])).toEqual([]);
+  });
+});
 
 describe("단계 지도", () => {
   const withDemo = Object.entries(STAGE_SPECS).filter(([, s]) => s.demo);
@@ -118,17 +145,9 @@ describe("단계 지도", () => {
       "OLL",
       "PLL",
     ]);
-    // 두 띠에 모두 든 F2L 강은 CFOP 띠(네 칸)의 둘째 칸
-    expect(titles("cfop-f2l-pair")).toEqual([
-      "십자",
-      "F2L(짝 넷)",
-      "OLL",
-      "PLL",
-    ]);
-    expect(lessonPlace(c, "cfop-f2l-pair")).toEqual({
-      kind: "stage",
-      index: 1,
-    });
+    // 십자·F2L 강은 「3×3 십자와 F2L」 강의로 옮겨 CFOP 띠의 칸에 들지 않는다(docs/60 3절)
+    expect(c.lessons.map((l) => l.id)).not.toContain("cfop-f2l-pair");
+    expect(c.lessons.map((l) => l.id)).not.toContain("cfop-cross");
     expect(lessonPlace(c, "cfop-pll-g")).toEqual({ kind: "stage", index: 3 });
     // 1LLL 강은 CFOP 띠(PLL 칸)에 들지 않는다
     expect(

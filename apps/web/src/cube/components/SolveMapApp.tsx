@@ -211,6 +211,7 @@ export function MethodCards({
   onMap,
   aside,
   more,
+  before,
 }: {
   n: CubeSize;
   progress: LearnProgress;
@@ -218,6 +219,8 @@ export function MethodCards({
   onMap: () => void;
   /** 카드의 「공식 n개 · n수」 옆 값(강 진도 숫자) */
   aside?: (m: MapMethod) => ReactNode;
+  /** 해법 카드 바로 앞에 설 강의 카드(3×3 십자와 F2L) */
+  before?: (m: MapMethod) => ReactNode;
   /** 지도 자료가 없는 강의 카드(해법 카드 다음, 블라인드 등) */
   more?: ReactNode;
 }) {
@@ -258,6 +261,7 @@ export function MethodCards({
         ctx={ctx}
         onOpen={onOpen}
         {...(aside ? { aside } : {})}
+        {...(before ? { before } : {})}
       />
       {more}
       {hasExtra && (

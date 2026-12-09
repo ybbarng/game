@@ -232,7 +232,8 @@ describe("그래프", () => {
     ]).toEqual([
       "cfop-cross",
       "333-safe-turns",
-      "333-safe-turns",
+      // 2단계의 십자는 「3×3 십자와 F2L」 강의의 첫 강(docs/60 3절 2번)
+      "cfop-cross",
       "zz-ll",
       "333-2look-face",
       "zz-eo",
@@ -373,7 +374,8 @@ describe("공식 수", () => {
       beginner: 6,
       "beginner-twist-first": 12,
       "one-alg": 1,
-      "two-look": 19,
+      // 아래 두 층이 F2L 짝 강의 공식 아홉(처음 맞추기 아래 두 층 셋 대신, docs/60 3절 2번) + 2단계 열여섯
+      "two-look": 25,
       cfop: 87,
       roux: 9,
       zz: 25,
@@ -1024,7 +1026,7 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
     ).toEqual(["cross:cross", "f2l:f2l", "oll:oll", "solved:pll"]);
   });
 
-  it("2단계 OLL·PLL 띠는 다 섞임 → 아래 두 층 → 노란 십자 → 노란 면 → 코너 자리 → 다 맞음", () => {
+  it("2단계 OLL·PLL 띠는 다 섞임 → 흰 십자 → 아래 두 층 → 노란 십자 → 노란 면 → 코너 자리 → 다 맞음", () => {
     const m = method("two-look");
     expect(
       [methodNodes(m)[0], ...methodStages(m).map((s) => s.to)].map(
@@ -1032,6 +1034,8 @@ describe("해법 카드 띠는 큰 단계만(2026-11-26 사용자 「CFOP가 단
       ),
     ).toEqual([
       "다 섞임",
+      // 아래 두 층은 CFOP와 같은 십자 → F2L(docs/60 3절 2번)
+      "흰 십자",
       "아래 두 층",
       "노란 십자",
       "노란 면",

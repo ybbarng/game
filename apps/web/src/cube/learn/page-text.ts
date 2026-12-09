@@ -2,7 +2,7 @@
 // 글. 강 화면(`LearnApp`)·해법 화면(`MethodsApp`)이 그리는 것과 같은 자료(강 제목·한 줄 소개·첫 쪽 글, 해법 카드 이름·단계)에서
 // 뽑는다. 쪽을 나중에 불러오는 강(ZBLL, `Lesson.load`)은 첫 쪽 글 없이 한 줄 소개까지만 싣는다.
 import { courseLabel, courseMethod } from "./course-method";
-import { COURSES, findLesson } from "./courses";
+import { COURSES, findLesson, isBasicsCourse } from "./courses";
 import { methodLessons } from "./method-lessons";
 import { edgeById, MAP_METHODS, methodSize } from "./solve-map";
 import type { Course, Lesson } from "./types";
@@ -51,6 +51,12 @@ export function allLessonIds(): string[] {
 
 function lessonCrumbs(course: Course): PageText["crumbs"] {
   const method = courseMethod(course);
+  // 해법 카드가 없는 해법 강의(3×3 십자와 F2L)는 강 화면 이동 경로(`LearnApp` LessonCrumbs)처럼 「<강의 이름> 강의」
+  if (!method && !isBasicsCourse(course))
+    return [
+      { label: "해법 배우기", href: "/cube/methods" },
+      { label: `${course.title} 강의`, href: `/cube/methods?m=${course.id}` },
+    ];
   if (!method) return [{ label: "큐브의 기초", href: "/cube/basics" }];
   return [
     { label: "해법 배우기", href: "/cube/methods" },

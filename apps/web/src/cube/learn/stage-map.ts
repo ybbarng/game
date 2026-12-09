@@ -107,21 +107,27 @@ const BEGINNER_333_MOVES = (() => {
   });
 })();
 
-// 2단계 OLL·PLL: 초보자와 같은 섞기를 아래 두 층은 초보자 단원 규칙으로, 마지막 층은 2단계 OLL·PLL로(docs/47 16-25)
+// CFOP 시연의 십자·F2L(solveCfop가 CFOP_SCRAMBLE을 푼 수, 아래 cfop.demo와 같다)
+const CFOP_CROSS = "z2 L' B R L2 F' D";
+const CFOP_F2L =
+  "F L2 F2 L2 F' B2 R' U2 R U2 B2 B' R B' R' B2 U F' U2 F R U R'";
+
+// 2단계 OLL·PLL: 아래 두 층은 CFOP와 같은 십자·F2L(「3×3 십자와 F2L」 강의, docs/60 3절 2번), 마지막 층은 2단계 OLL·PLL로
+// (docs/47 16-25). 대회 섞기 3×3 씨앗 5를 solveCfop가 푼 십자·F2L을 옮겨 적었다. CFOP 시연 섞기(씨앗 21)는 F2L 뒤에
+// 노란 십자가 이미 있어 걸음 하나가 비어, 네 걸음 모두 할 일이 있는 섞기를 쓴다(시험이 단계마다 시작 전에는 목표가 아닌지 본다).
+// 풀이 함수가 짝 사이에 낸 「L' L'」는 같은 일을 하는 L2 한 수로 줄였다(시험이 같은 상태가 되는지 본다)
+export const TWO_LOOK_SCRAMBLE =
+  "L2 D' L2 F2 U2 L2 U R2 U L2 B' U2 L' B' D R' F' D F2 R' U'";
+export const TWO_LOOK_CROSS = "z2 F2 L D' L' F' D'";
+export const TWO_LOOK_F2L =
+  "R' F U2 R F' L2 F2 L' F2 L2 F' L2 F U' L U L U L' U2 B' U2 B";
 function twoLookDemoMoves(scramble: string): string[] {
-  let s = play(solvedCube(3), scramble);
-  const lower: string[] = [];
-  for (const id of ["cross", "corners", "second"] as const) {
-    const flip = id === "second" ? "z2" : "";
-    s = play(s, flip);
-    const r = runStage(id, s);
-    s = r.state;
-    lower.push(flip, ...r.steps.map(stepMoves));
-  }
-  const ll = solveTwoLook(s);
-  const text = (xs: string[]) => xs.filter(Boolean).join(" ");
+  const s = play(
+    solvedCube(3),
+    `${scramble} ${TWO_LOOK_CROSS} ${TWO_LOOK_F2L}`,
+  );
   // 걸음마다 한 단계(노란 십자·노란 면·코너 자리·엣지 자리, docs/47 16-41)
-  return [text(lower), ...ll.steps4];
+  return [TWO_LOOK_CROSS, TWO_LOOK_F2L, ...solveTwoLook(s).steps4];
 }
 
 // 코너 방향 먼저: 일곱 단계 모두 twist-first-path.ts(신광사 설명서 공식)로, 둘째 층 앞에서 흰 면을 아래로 뒤집는다
@@ -435,8 +441,10 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
   "333-2look": {
     stages: [
       // 칸 이름에 「2단계」를 쓰지 않는다: 띠의 「5단계 중 2단계」와 겹쳐 「둘째 단계」로 읽힌다(독자 검토).
-      // 해법 카드 띠·지도 걸음과 같은 칸, 걸음마다 강 하나(노란 십자 → 노란 면 → 코너 자리 → 엣지 자리, docs/47 16-41)
-      { title: "아래 두 층", lessons: [], goal: "second-layer" },
+      // 해법 카드 띠·지도 걸음과 같은 칸, 걸음마다 강 하나(노란 십자 → 노란 면 → 코너 자리 → 엣지 자리, docs/47 16-41).
+      // 십자·F2L 강은 「3×3 십자와 F2L」 강의에 있어 이 강의 띠에는 강이 없다(docs/60 3절 2번)
+      { title: "십자", lessons: [], goal: "cross" },
+      { title: "F2L", lessons: [], goal: "f2l" },
       {
         title: "노란 십자",
         lessons: ["333-2look-cross"],
@@ -451,14 +459,13 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
       { title: "엣지 자리", lessons: ["333-2look-edges"], goal: "solved" },
     ],
     // 앞 강을 보았다고 하지 않는다(강은 아무 데서나 시작하고 검색으로 바로 오기도 한다, docs/47 16-83)
-    lead: "아래 두 층은 3×3 처음 맞추기 해법 그대로 맞추고, 마지막 층을 공식 네 걸음으로 끝내요.",
+    lead: "흰 십자를 아래에 만들고 F2L(First Two Layers, 아래 두 층)에서 아래 두 층을 짝 넷으로 채운 뒤, 마지막 층을 공식 네 걸음으로 끝내요.",
     terms:
       "위 층 엣지 블럭의 노란 스티커가 모두 위를 보는 모양을 「노란 십자」, 윗면이 모두 노란 것을 「노란 면」이라고 해요.",
     demo: {
-      scramble: BEGINNER_333_SCRAMBLE,
-      moves: twoLookDemoMoves(BEGINNER_333_SCRAMBLE),
-      source:
-        "단원 규칙(아래 두 층 beginner-path.ts runStage · 2단계 ll-compare.ts solveTwoLook)",
+      scramble: TWO_LOOK_SCRAMBLE,
+      moves: twoLookDemoMoves(TWO_LOOK_SCRAMBLE),
+      source: "solveCfop(cross · f2l-1~4) · 2단계 ll-compare.ts solveTwoLook",
     },
     quizzes: [
       {
@@ -476,8 +483,9 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     // 이 강으로 바로 온 사람에게 F2L 뜻을 먼저 알린다(2026-12-06 처음 온 사람 점검, docs/47 16-80)
     lead: "흰 십자를 아래에 만든 뒤 F2L(First Two Layers, 아래 두 층)에서 남은 아래 두 층을 짝 넷으로 채우고, 마지막 층은 OLL·PLL 공식으로 끝내요.",
     stages: [
-      { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
-      { title: "F2L(짝 넷)", lessons: ["cfop-f2l-pair"], goal: "f2l" },
+      // 십자·F2L 강은 「3×3 십자와 F2L」 강의로 옮겼다(docs/60 3절): 이 강의 띠에는 강이 없다
+      { title: "십자", lessons: [], goal: "cross" },
+      { title: "F2L(짝 넷)", lessons: [], goal: "f2l" },
       {
         title: "OLL",
         lessons: [
@@ -510,8 +518,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     // 1LLL 강은 CFOP(1LLL) 카드의 단계(십자 → F2L → 1LLL, 해법 화면 걸음 이름)로 보인다(docs/47 16-73). CFOP 띠의 PLL 칸에
     // 두면 강 머리가 「4단계 중 4단계 / 4 PLL」로 읽혔다
     altStages: [
-      { title: "십자", lessons: ["cfop-cross"], goal: "cross" },
-      { title: "F2L", lessons: ["cfop-f2l-pair"], goal: "f2l" },
+      { title: "십자", lessons: [], goal: "cross" },
+      { title: "F2L", lessons: [], goal: "f2l" },
       {
         title: "1LLL",
         lessons: CFOP_1LLL_LESSONS.map((l) => l.id),
@@ -521,8 +529,8 @@ export const STAGE_SPECS: Record<string, StageSpec> = {
     demo: {
       scramble: CFOP_SCRAMBLE,
       moves: [
-        "z2 L' B R L2 F' D",
-        "F L2 F2 L2 F' B2 R' U2 R U2 B2 B' R B' R' B2 U F' U2 F R U R'",
+        CFOP_CROSS,
+        CFOP_F2L,
         "U R U R' U R U2 R'",
         "U D' R U R' U' D R2 U' R U' R' U R' U R2 U",
       ],

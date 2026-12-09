@@ -387,6 +387,7 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     },
     { term: "키홀(쓰지 않음)", use: /키홀/, define: /$^/ },
   ],
+  "333-cross-f2l": [...NOTATION, ...CFOP_TERMS],
   "333-2look": [...NOTATION, ...CFOP_TERMS],
   cfop: [
     ...NOTATION,

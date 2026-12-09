@@ -26,16 +26,33 @@ describe("강 정적 페이지 글", () => {
     expect(allMethodIds().filter((id) => !isPathId(id))).toEqual([]);
   });
 
-  it("CFOP 십자 강: 제목에 강 이름과 해법 이름, 설명에 강 번호와 한 줄 소개, 첫 쪽 글", () => {
-    const t = lessonPageText("cfop-cross");
-    expect(t?.title).toBe("십자를 아래에서 · CFOP 해법 · 큐브 맞추기");
-    expect(t?.heading).toBe("3강 십자를 아래에서");
-    expect(t?.description.startsWith("CFOP 해법 3강 십자를 아래에서. ")).toBe(
-      true,
-    );
+  it("CFOP 강: 제목에 강 이름과 해법 이름, 설명에 강 번호와 한 줄 소개, 첫 쪽 글", () => {
+    const t = lessonPageText("cfop-full");
+    expect(t?.title).toBe("전체 OLL·PLL로 넓히기 · CFOP 해법 · 큐브 맞추기");
+    expect(t?.heading).toBe("3강 전체 OLL·PLL로 넓히기");
+    expect(
+      t?.description.startsWith("CFOP 해법 3강 전체 OLL·PLL로 넓히기. "),
+    ).toBe(true);
     expect(t?.crumbs.map((c) => c.href)).toEqual([
       "/cube/methods",
       "/cube/methods/cfop",
+    ]);
+    expect(t?.paragraphs.length).toBeGreaterThan(0);
+  });
+
+  it("해법 카드가 없는 강의의 강(십자를 아래에서): 강의 이름과 「<강의 이름> 강의」 이동 경로", () => {
+    const t = lessonPageText("cfop-cross");
+    expect(t?.title).toBe("십자를 아래에서 · 3×3 십자와 F2L · 큐브 맞추기");
+    expect(t?.heading).toBe("1강 십자를 아래에서");
+    expect(
+      t?.description.startsWith("3×3 십자와 F2L 1강 십자를 아래에서. "),
+    ).toBe(true);
+    expect(t?.crumbs).toEqual([
+      { label: "해법 배우기", href: "/cube/methods" },
+      {
+        label: "3×3 십자와 F2L 강의",
+        href: "/cube/methods?m=333-cross-f2l",
+      },
     ]);
     expect(t?.paragraphs.length).toBeGreaterThan(0);
   });
@@ -85,7 +102,9 @@ describe("해법 정적 페이지 글", () => {
     expect(t?.title).toBe("CFOP 해법 배우기 · 프리드리히 해법 · 큐브 맞추기");
     expect(t?.heading).toBe("CFOP(프리드리히 해법)");
     expect(t?.paragraphs.some((p) => p.startsWith("단계: "))).toBe(true);
-    expect(t?.paragraphs.some((p) => p.includes("십자를 아래에서"))).toBe(true);
+    expect(t?.paragraphs.some((p) => p.includes("전체 OLL·PLL로 넓히기"))).toBe(
+      true,
+    );
   });
 
   it("모든 해법의 설명은 150자 안이다", () => {

@@ -5,9 +5,10 @@ import type { LearnProgress } from "../learn/progress";
 import { firstSolveLessons, type NextInput, nextStep } from "./next-step";
 
 const beginner = courseById("333-beginner");
+const crossF2l = courseById("333-cross-f2l");
 const bridge = courseById("333-2look");
 const cfop = courseById("cfop");
-if (!beginner || !bridge || !cfop) throw new Error("과정이 없다");
+if (!beginner || !crossF2l || !bridge || !cfop) throw new Error("과정이 없다");
 
 /** 과정 단원을 모두 끝낸 진도 */
 const doneAll = (...ids: string[]): LearnProgress["lessons"] =>
@@ -108,13 +109,32 @@ describe("다음에 할 것", () => {
     );
   });
 
-  it("5번 평균이 나오면 다리 과정(2단계 OLL·PLL) 첫 단원", () => {
+  it("5번 평균이 나오면 3×3 큰 길의 다음 강의(3×3 십자와 F2L) 첫 강, 해법이 아니라 강의 이름으로", () => {
     expect(
       nextStep(
         input({
           anySolo: true,
           solo3: 5,
           learn: { lessons: doneAll("cube-basics", "333-beginner") },
+        }),
+        COURSES,
+      ),
+    ).toMatchObject({
+      kind: "method",
+      title: "다음 강의: 3×3 십자와 F2L",
+      href: `/cube/learn/${crossF2l.lessons[0]?.id}`,
+    });
+  });
+
+  it("십자와 F2L을 끝냈으면 다리 과정(2단계 OLL·PLL) 첫 단원", () => {
+    expect(
+      nextStep(
+        input({
+          anySolo: true,
+          solo3: 5,
+          learn: {
+            lessons: doneAll("cube-basics", "333-beginner", "333-cross-f2l"),
+          },
         }),
         COURSES,
       ),
@@ -133,7 +153,12 @@ describe("다음에 할 것", () => {
           anySolo: true,
           solo3: 5,
           learn: {
-            lessons: doneAll("cube-basics", "333-beginner", "333-2look"),
+            lessons: doneAll(
+              "cube-basics",
+              "333-beginner",
+              "333-cross-f2l",
+              "333-2look",
+            ),
           },
         }),
         COURSES,
@@ -155,6 +180,7 @@ describe("다음에 할 것", () => {
             lessons: doneAll(
               "cube-basics",
               "333-beginner",
+              "333-cross-f2l",
               "333-2look",
               "cfop",
               "roux",

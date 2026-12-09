@@ -11,6 +11,12 @@ const NO_CARD: Readonly<Record<string, string>> = {
   "bld-op": "블라인드(올드 포흐만)",
 };
 
+/**
+ * 해법이 아니라 여러 해법이 함께 쓰는 단계를 가르치는 강의(해법 카드·해법 이름이 없고 강의 이름으로 부른다). 「3×3 십자와
+ * F2L」은 2단계 OLL·PLL과 CFOP의 아래 두 층이다(docs/60 3절)
+ */
+export const STEP_COURSES: ReadonlySet<string> = new Set(["333-cross-f2l"]);
+
 export interface CourseMethod {
   /** 해법 카드 이름(「CFOP」, 「축소법」) */
   title: string;

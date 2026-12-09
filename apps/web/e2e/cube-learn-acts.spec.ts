@@ -156,7 +156,8 @@ test("배우기: 2단계 OLL·PLL 첫 강은 모양 16가지 평면도와 처음
 test("배우기: F2L 짝 문제, 과정 끝 「다음에 할 것」, 블라인드 글자 표", async ({
   page,
 }, info) => {
-  // 해법 화면: 먼저 배울 강의가 보인다(잠그지 않음). 처음 맞추기 → 2단계 OLL·PLL → CFOP(docs/47 16-25·16-42)
+  // 해법 화면: 먼저 배울 강의가 보인다(잠그지 않음). 처음 맞추기 → 3×3 십자와 F2L → 2단계 OLL·PLL → CFOP(docs/47
+  // 16-25·16-42·16-86)
   await page.goto("/cube/methods/cfop");
   await expect(
     page.locator('[data-method-screen="cfop"] [data-course-requires]'),
@@ -164,6 +165,10 @@ test("배우기: F2L 짝 문제, 과정 끝 「다음에 할 것」, 블라인�
   await page.goto("/cube/methods/two-look");
   await expect(
     page.locator('[data-method-screen="two-look"] [data-course-requires]'),
+  ).toHaveAttribute("data-course-requires", "333-cross-f2l");
+  await page.goto("/cube/methods?m=333-cross-f2l");
+  await expect(
+    page.locator('[data-course-screen="333-cross-f2l"] [data-course-requires]'),
   ).toHaveAttribute("data-course-requires", "333-beginner");
   // 처음 맞추기 해법 화면과 흰 십자 강으로 바로 온 사람에게 큐브의 기초로 가는 길(2026-12-05 처음 온 사람 점검)
   await page.goto("/cube/methods?method=beginner");
@@ -547,7 +552,7 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
   // 해법마다 강의가 하나라 강의 칸은 두지 않는다(같은 것을 두 번 말했다, 2026-11-28 사용자, docs/47 16-31). 해법 칸이
   // 돌아가는 길이다. 해법은 공식 이름 「○○ 해법」으로 부르고 별칭은 넣지 않는다(별칭은 해법 카드·해법 화면 머리에만)
   for (const [lesson, label, href] of [
-    ["cfop-f2l-pair", "CFOP 해법", "/cube/methods/cfop"],
+    ["cfop-full", "CFOP 해법", "/cube/methods/cfop"],
     ["333-white-cross", "3×3 처음 맞추기 해법", "/cube/methods/beginner"],
     [
       // 첫 강 「3×3에서 2×2로」는 큐브의 기초로 옮겼다(docs/47 16-35)
@@ -577,10 +582,24 @@ test("강 화면: 이동 경로는 해법 배우기 › 공식 해법 이름 두
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "4강 엣지 보내기",
   );
+  // 해법 카드가 없는 강의(3×3 십자와 F2L, docs/47 16-86)는 해법 칸 대신 「<강의 이름> 강의」 칸이 돌아가는 길
+  await page.goto("/cube/learn/cfop-f2l-pair");
+  const crossCrumbs = page.getByRole("navigation", { name: "이동 경로" });
+  await expect(crossCrumbs.locator("a")).toHaveText([
+    "해법 배우기",
+    "3×3 십자와 F2L 강의",
+  ]);
+  await expect(crossCrumbs.locator("[data-lesson-back]")).toHaveAttribute(
+    "href",
+    "/cube/methods?m=333-cross-f2l",
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "5강 F2L 짝",
+  );
   // 휴대폰 320·390에서 이동 경로는 한 줄(가장 긴 「처음 맞추기(코너 방향 먼저) 해법」). 글꼴이 다른 CI에서도 한 줄이게 폭의
   // 15% 넘게 남아야 한다(별칭을 넣었을 때는 맥에서만 한 줄이고 CI에서 두 줄이었다, 2026-11-28)
   for (const width of [320, 390])
-    for (const lesson of ["333-tf-twist", "cfop-f2l-pair"]) {
+    for (const lesson of ["333-tf-twist", "cfop-full"]) {
       await page.setViewportSize({ width, height: 700 });
       await page.goto(`/cube/learn/${lesson}`);
       const crumbs = page.getByRole("navigation", { name: "이동 경로" });

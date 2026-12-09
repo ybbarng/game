@@ -158,11 +158,14 @@ describe("CFOP 십자", () => {
     expect(col(s, "LU")).toBe("F");
   });
 
-  it("가운데 줄·흰색이 옆인 엣지 해 보기는 그 모양에서 시작한다", () => {
+  it("가운데 줄(짝 색이 앞면·흰색이 앞면)·흰색이 옆인 엣지 해 보기는 그 모양에서 시작한다", () => {
     const tries = lesson.steps.filter((s) => s.kind === "try");
     const middle = stateOf(tries[1] as LessonStep);
     expect([col(middle, "FR"), col(middle, "RF")]).toEqual(["F", "U"]);
-    const side = stateOf(tries[2] as LessonStep);
+    // 흰색이 제자리 면(앞면) 쪽을 보는 가운데 줄(docs/47 16-86)
+    const flipped = stateOf(tries[2] as LessonStep);
+    expect([col(flipped, "FR"), col(flipped, "RF")]).toEqual(["U", "F"]);
+    const side = stateOf(tries[3] as LessonStep);
     expect([col(side, "UF"), col(side, "FU")]).toEqual(["F", "U"]);
   });
 });
@@ -802,7 +805,8 @@ describe("과정 끝과 먼저 배울 과정", () => {
       // 흰 십자를 3×3 처음 맞추기 강으로 잇는다(docs/56 3-2)
       "333-one-alg",
       "222-from333",
-      "333-2look",
+      // 3×3 큰 길: 처음 맞추기 → 십자와 F2L → 2단계 OLL·PLL → CFOP(docs/60 3절)
+      "333-cross-f2l",
       // 코너 여덟을 3×3 처음 맞추기 공식 그대로 맞춘다(docs/47 16-59)
       "333-corners-first",
       "444-reduction",
@@ -828,8 +832,9 @@ describe("과정 끝과 먼저 배울 과정", () => {
     expect(beginner && last && nextLesson(beginner, last.id)).toBeNull();
   });
 
-  it("초보자 → 2단계 OLL·PLL → CFOP 차례이고, 걸음마다의 강 넷은 다리 강의에만 있다", () => {
-    expect(courseById("333-2look")?.requires).toEqual(["333-beginner"]);
+  it("초보자 → 십자와 F2L → 2단계 OLL·PLL → CFOP 차례이고, 걸음마다의 강 넷은 다리 강의에만 있다", () => {
+    expect(courseById("333-cross-f2l")?.requires).toEqual(["333-beginner"]);
+    expect(courseById("333-2look")?.requires).toEqual(["333-cross-f2l"]);
     expect(courseById("cfop")?.requires).toEqual(["333-2look"]);
     const where = (id: string) =>
       COURSES.filter((c) => c.lessons.some((l) => l.id === id)).map(
@@ -840,23 +845,30 @@ describe("과정 끝과 먼저 배울 과정", () => {
     // 옛 강 둘은 없어지고 나눈 강으로 옮긴다(progress.ts LESSON_SPLITS)
     expect(where("cfop-2look-oll")).toEqual([]);
     expect(where("cfop-2look-pll")).toEqual([]);
+    // 십자·F2L 강은 id 그대로 「3×3 십자와 F2L」 강의 한 곳에만(docs/60 3절)
+    expect(where("cfop-cross")).toEqual(["333-cross-f2l"]);
+    expect(where("cfop-f2l-pair")).toEqual(["333-cross-f2l"]);
   });
 
   it("CFOP·다리 강의 강은 훈련 묶음으로 이어진다", () => {
     // 전체 OLL·PLL 첫 강과 PLL 강 여섯(묶음 다섯·한 번에 알아보기)은 PLL로, OLL 강 아홉은 OLL로, 묶음 강은 그 묶음으로
     // 좁힌다(docs/57)
-    expect(CFOP_INTRO.lessons.map((l) => l.drill)).toEqual([
+    // 십자 강 넷은 묶음이 없고 F2L 짝 강은 F2L로
+    expect(courseById("333-cross-f2l")?.lessons.map((l) => l.drill)).toEqual([
+      undefined,
+      undefined,
       undefined,
       undefined,
       "f2l",
+    ]);
+    expect(CFOP_INTRO.lessons.map((l) => l.drill)).toEqual([
+      undefined,
       ...Array(7).fill("pll"),
       ...Array(9).fill("oll"),
       // 1LLL 강 52(소개·OLL 강 50·한 번에 알아보기)는 1LLL로(docs/47 16-73)
       ...Array(52).fill("1lll"),
     ]);
     expect(CFOP_INTRO.lessons.map((l) => l.drillGroup)).toEqual([
-      undefined,
-      undefined,
       undefined,
       undefined,
       "pll-edges",

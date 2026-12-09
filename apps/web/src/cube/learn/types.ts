@@ -377,6 +377,8 @@ export const SHEETS = {
     "흰 십자: 흰 엣지 블럭이 있을 수 있는 여섯 모양(첫머리, 올리는 법을 배우기 전이라 할 일 없이)",
   "beginner-cross":
     "흰 십자: 흰 엣지 블럭의 여섯 모양과 모양마다 할 일(제자리는 두고, 아래 층은 올리고, 가운데·위 층은 내린다)",
+  "beginner-cross-down":
+    "아래 십자: 다른 흰 엣지 블럭 셋이 제자리일 때 흰-초록 엣지 블럭의 여섯 모양과 할 일(cross-down.ts)",
   "beginner-corners-look":
     "첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 공식을 배우기 전이라 횟수 없이)",
   "beginner-corners":
