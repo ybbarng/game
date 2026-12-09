@@ -31,6 +31,7 @@ import { DISTANCE_QUIZZES } from "./tutorial-odds";
 import { arrive } from "./tutorial-paths";
 import {
   type Attacker,
+  attackerName,
   LABELS,
   RISK_EXPLAIN,
   RISK_QUIZZES,
@@ -327,6 +328,17 @@ describe("글 속 숫자는 모두 근거 항목이 채우고, 그 값을 다시
     );
     for (const q of RISK_QUIZZES)
       expect(leftover(textsOf(q), q.facts), q.quiz.explain).not.toMatch(/\d/);
+  });
+
+  it("상대 말 하나만 따진 확률은 어느 말에게 잡힐 확률인지 그 말 이름을 바로 앞에 붙여 적는다", () => {
+    const alone = RISK_QUIZZES.flatMap((q) =>
+      q.facts.flatMap((f) => (f.kind === "alone" ? [[q, f] as const] : [])),
+    );
+    expect(alone.length).toBeGreaterThan(0);
+    for (const [q, f] of alone)
+      expect(q.quiz.explain).toContain(
+        `${attackerName(f.scene, f.from)}에게 잡힐 확률은 ${f.shown}`,
+      );
   });
 
   it("문제마다 두 보기의 잡힐 확률을 해설에 적는다", () => {
