@@ -491,21 +491,23 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
       expect(st.question).toContain(
         `${PLAYERS_LABEL[data.scene.players]} 하는`,
       );
-      expect(st.question.includes("골라야 하면")).toBe(
-        (data.scene.choose ?? []).length > 0,
-      );
+      // 고를 카드는 묻는 값을 바꾸지 않아(아래 시험) 물음에 적지 않는다
+      expect(st.question).not.toContain("골라");
     }
   });
 
-  it("고를 카드가 정해진 장면은 바닥에 그 달이 둘이다(고르기가 실제로 생긴다)", () => {
+  it("고를 카드가 정해진 장면은 바닥에 그 달이 둘이고, 다른 카드를 골라도 묻는 값이 같다", () => {
     for (const { name, data } of QUIZZES)
-      if (data.kind === "flip" && data.scene.choose)
-        expect(
-          data.scene.floor.filter(
-            (id) => monthOf(id) === monthOf(data.scene.play),
-          ),
-          name,
-        ).toHaveLength(2);
+      if (data.kind === "flip" && data.scene.choose) {
+        const same = data.scene.floor.filter(
+          (id) => monthOf(id) === monthOf(data.scene.play),
+        );
+        expect(same, name).toHaveLength(2);
+        for (const pick of same)
+          expect(engineFlip({ ...data.scene, choose: [pick] }), name).toEqual(
+            engineFlip(data.scene),
+          );
+      }
   });
 
   it("다시 섞기: 그림은 처음 깐 바닥 한 줄이다", () => {

@@ -6,7 +6,7 @@
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
 import { cardOf, KIND_NAMES, type Kind } from "@game/hwatu";
-import { YAK_NAMES, type YakId } from "@game/minhwatu-engine";
+import { YAK_CARDS, YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 
 import type {
   Explain,
@@ -80,7 +80,7 @@ function nameExplain(q: NameQuiz, say: Say): string {
   const lines: string[] = [];
   for (const id of found) {
     lines.push(
-      `${say(yakFact.months(id))} 약 카드 ${obj(say(yakFact.count(id)))} 모두 먹어 ${copula(yakName(id))}.`,
+      `${say(yakFact.months(id))} ${cardOf(YAK_CARDS[id][0] as string).kind === "ribbon" ? "띠" : "카드"} ${obj(say(yakFact.count(id)))} 모두 먹어 ${copula(yakName(id))}.`,
     );
     if (id === "chodan") lines.push("초단은 기본 규칙에서 약이에요.");
   }
@@ -174,10 +174,12 @@ function yakNameLesson(): YakNameLesson {
         kind: "explain",
         title: "약 알아보기",
         body: [
+          "화투 카드는 그림에 따라 **광**·**열끗**·**띠**·**피** 네 종류로 나뉘어요. 카드 왼쪽 위 숫자가 달이에요.",
           "판에서 가져온 카드를 **먹은 패**라고 해요. 정해진 카드 묶음을 먹은 패에 다 모으는 것을 **약**이라고 해요.",
-          `같은 달 약은 그 달 ${obj(say(yakFact.count("choyak")))} 다 모으는 약이에요. **초약**(${say(yakFact.months("choyak"))} 난초), **풍약**(${say(yakFact.months("pungyak"))} 단풍), **비약**(${say(yakFact.months("biyak"))} 비)이 있고, 약 점수는 ${copula(say(yakFact.value("choyak")))}.`,
-          `띠 약은 정해진 띠 ${obj(say(yakFact.count("hongdan")))} 다 모으는 약이에요. **홍단**(${say(yakFact.months("hongdan"))} 붉은 띠), **청단**(${say(yakFact.months("cheongdan"))} 파란 띠), **초단**(${say(yakFact.months("chodan"))} 풀이 그려진 띠)이 있고, 약 점수는 ${copula(say(yakFact.value("hongdan")))}.`,
-          "옵션 화면에서 아무것도 바꾸지 않은 처음 규칙을 **기본 규칙**이라고 해요. 초단은 동네에 따라 안 치기도 해서 옵션에서 끌 수 있지만, 기본 규칙에서는 약이에요.",
+          "옵션 화면에서 아무것도 바꾸지 않은 처음 규칙을 **기본 규칙**이라고 해요. 이 단원은 기본 규칙으로 약을 세요.",
+          `같은 달 약은 그 달 ${obj(say(yakFact.count("choyak")))} 다 모으는 약이에요. **초약**(${say(yakFact.months("choyak"))} 난초), **풍약**(${say(yakFact.months("pungyak"))} 단풍), **비약**(${say(yakFact.months("biyak"))} 비) 셋뿐이고, 약 점수는 ${copula(say(yakFact.value("choyak")))}. 다른 달은 그 달 카드를 다 모아도 기본 규칙에서는 약이 아니에요.`,
+          `띠 약은 정해진 띠 ${obj(say(yakFact.count("hongdan")))} 다 모으는 약이에요. **홍단**(${say(yakFact.months("hongdan"))}, 「홍단」 글씨가 쓰인 붉은 띠), **청단**(${say(yakFact.months("cheongdan"))}, 「청단」 글씨가 쓰인 파란 띠), **초단**(${say(yakFact.months("chodan"))}, 글씨 없는 붉은 띠)이 있고, 약 점수는 ${copula(say(yakFact.value("hongdan")))}.`,
+          "초단은 동네에 따라 안 치기도 해서 옵션에서 끌 수 있지만, 기본 규칙에서는 약이에요.",
           `**사오동**(${say(yakFact.months("saodong"))} 오동 ${say(yakFact.count("saodong"))})은 옵션에서 켜야 ${say(yakFact.value("saodong"))} 약이 돼요. 기본 규칙에서는 약이 아니에요.`,
           "약을 이루면 나를 뺀 나머지 사람 한 사람마다 약 점수를 받아요. 셋이서 하면 두 사람에게서, 넷이서 하면 세 사람에게서 받아요.",
         ],

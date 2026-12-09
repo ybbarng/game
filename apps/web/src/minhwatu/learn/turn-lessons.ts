@@ -5,7 +5,7 @@
  * - 글 속 숫자는 근거 항목(`TurnFact`)이 채운다. 시험(turn-lessons.test.ts)이 엔진으로 다시 센다.
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
-import { cardOf, KIND_NAMES, monthOf } from "@game/hwatu";
+import { monthOf } from "@game/hwatu";
 
 import type {
   Explain,
@@ -104,10 +104,7 @@ function flipQuestion(scene: FlipScene, asked: FlipAsk): string {
   const lines = [
     `${PLAYERS_LABEL[scene.players]} 하는 민화투에서 내 차례예요. 그림의 낼 카드를 내고, 더미 맨 위의 뒤집을 카드를 뒤집어요.`,
   ];
-  for (const id of scene.choose ?? [])
-    lines.push(
-      `바닥 카드를 골라야 하면 ${obj(KIND_NAMES[cardOf(id).kind])} 골라요.`,
-    );
+  // 고를 카드(`choose`)는 묻는 값(먹는 장수·바닥 장수)을 바꾸지 않아 물음에 적지 않는다(시험이 본다)
   lines.push(FLIP_ASK[asked]);
   return lines.join(" ");
 }
@@ -127,7 +124,7 @@ function narrate(scene: FlipScene, say: Say): string[] {
     out.push(
       same.length === 1
         ? `낸 ${month()} 카드는 바닥의 같은 달 하나와 함께 먹어요. 이제 바닥에 ${month()} 카드가 없어요.`
-        : `낸 ${month()} 카드는 바닥의 같은 달 둘 가운데 ${obj(KIND_NAMES[cardOf(took[1] as string).kind])} 골라 함께 먹어요. 바닥에는 ${month()} 카드가 하나 남아요.`,
+        : `낸 ${month()} 카드는 바닥의 같은 달 둘 가운데 하나를 골라 함께 먹어요. 바닥에는 ${month()} 카드가 하나 남아요.`,
     );
   }
   const flipped = events.filter(
@@ -323,7 +320,7 @@ function turnCasesLesson(): TurnLesson {
         kind: "explain",
         title: "나누기와 선",
         body: [
-          `화투는 열두 달이 ${say(ruleFact.perMonth())}씩, 모두 ${copula(say(ruleFact.total()))}.`,
+          `화투는 열두 달이 ${say(ruleFact.perMonth())}씩, 모두 ${copula(say(ruleFact.total()))}. 카드 왼쪽 위 숫자가 달이에요.`,
           PLACES,
           `셋이서 하면 손패 ${say(ruleFact.deal(3, "hand"))}씩, 바닥 ${say(ruleFact.deal(3, "floor"))}, 더미 ${ro(say(ruleFact.deal(3, "deck")))} 시작해요.`,
           `둘이서 하면 손패 ${say(ruleFact.deal(2, "hand"))}씩, 바닥 ${say(ruleFact.deal(2, "floor"))}, 더미 ${copula(say(ruleFact.deal(2, "deck")))}.`,
@@ -331,7 +328,8 @@ function turnCasesLesson(): TurnLesson {
           `처음 깐 바닥에 같은 달 카드 ${subj(say(ruleFact.perMonth()))} 다 깔리면 아무도 그 달 카드를 가져갈 수 없어, 카드를 다시 섞어 나눠요.`,
           "셋이서 할 때 나와 함께 치는 두 사람을 지우·하준이라고 부를게요. 앉은 자리 차례는 나 → 지우 → 하준 → 나예요.",
           "가장 먼저 카드를 내는 사람을 **선**이라고 해요. 차례는 선부터 자리 차례로 돌아요.",
-          "판이 끝나면 저마다 가져온 카드로 점수를 매기는데, 이것을 **판 점수**라고 해요. 첫 판의 선은 무작위로 정하고, 다음 판의 선은 앞 판에서 판 점수가 가장 높은 사람이에요.",
+          "모두 손패를 다 내면 판이 끝나요. 그때 저마다 가져온 카드로 점수를 매기는데, 이것을 **판 점수**라고 해요. 남보다 적게 가져온 사람은 판 점수가 빼기(−)가 돼요.",
+          "첫 판의 선은 무작위로 정하고, 다음 판의 선은 앞 판에서 판 점수가 가장 높은 사람이에요.",
           "판 점수가 가장 높은 사람이 여럿이면, 앞 판 선부터 자리 차례로 보아 그 가운데 먼저 오는 사람이 선이에요.",
         ],
       })),
@@ -339,11 +337,10 @@ function turnCasesLesson(): TurnLesson {
         kind: "explain",
         title: "뒤집은 카드가 같은 달일 때",
         body: [
-          PLACES,
-          "내 차례에는 손패에서 카드 하나를 내요. 바닥에 같은 달 카드가 있으면 둘을 함께 가져오는데, 이것을 **먹는다**고 해요.",
-          `바닥에 같은 달이 없으면 낸 카드는 바닥에 놓여요. 하나면 그 카드와 함께 먹고, 둘이면 하나를 골라 먹고, 셋이면 그 달 ${obj(say(ruleFact.perMonth()))} 다 먹어요.`,
-          "카드를 낸 다음에는 더미 맨 위 카드를 뒤집어요. 뒤집은 카드도 **뒤집을 때의 바닥**에 같은 달이 있으면 같은 방법으로 먹어요.",
-          "그래서 뒤집은 카드가 방금 낸 카드와 같은 달이면, 낸 카드가 바닥에 무엇을 남겼는지에 따라 갈려요.",
+          "내 차례에는 손패에서 카드 하나를 내고, 바닥의 같은 달 카드와 함께 가져와요. 이것을 **먹는다**고 해요.",
+          `바닥에 같은 달 카드가 없으면 낸 카드는 바닥에 놓이고, 하나면 그 카드와 함께, 둘이면 하나를 골라, 셋이면 그 달 ${obj(say(ruleFact.perMonth()))} 다 먹어요.`,
+          "카드를 낸 다음에는 더미 맨 위 카드를 뒤집어요. 뒤집은 카드도 **뒤집을 때의 바닥**에 같은 달이 있으면 같은 방법으로 먹고, 뒤집은 카드로 먹은 카드도 내 것이에요.",
+          "뒤집은 카드가 방금 낸 카드와 같은 달이면, 낸 카드가 바닥에 무엇을 남겼는지에 따라 이렇게 돼요.",
           "낸 카드가 짝이 없어 바닥에 놓였으면, 뒤집은 카드가 그 낸 카드를 먹어요.",
           "낸 카드가 바닥의 같은 달 하나를 먹었으면 그 달이 바닥에 없어, 뒤집은 카드는 바닥에 놓여요.",
           "낸 카드가 바닥의 같은 달 둘 가운데 하나를 골라 먹었으면, 뒤집은 카드가 바닥에 남은 그 달 카드를 먹어요.",

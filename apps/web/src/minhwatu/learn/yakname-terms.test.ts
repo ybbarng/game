@@ -12,6 +12,11 @@ const yak = (name: string): OrderedTerm => ({
 });
 
 const TERMS: OrderedTerm[] = [
+  {
+    term: "광·열끗·띠·피",
+    use: /광|열끗|띠|(^|[^가-힣])피/,
+    define: /\*\*광\*\*·\*\*열끗\*\*·\*\*띠\*\*·\*\*피\*\* 네 종류로 나뉘어요/,
+  },
   { term: "먹은 패", use: /먹은 패/, define: /\*\*먹은 패\*\*라고/ },
   { term: "약", use: /(^|[^가-힣])약/, define: /\*\*약\*\*이라고/ },
   {
