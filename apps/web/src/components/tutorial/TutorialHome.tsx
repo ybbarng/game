@@ -19,20 +19,30 @@ export function TutorialHome<View, Event, Scenario, Action>({
   onOpen,
   onBack,
   extra,
+  lead,
 }: {
   onOpen: (lessonId: string) => void;
   onBack: () => void;
   /** 단원 목록 아래 다음 단계 안내(판 게임의 "수 배우기") */
   extra?: { title: string; detail: string; onClick: () => void; icon?: string };
+  /**
+   * 목록 맨 앞에 둘, 여러 게임이 함께 쓰는 단원(화투패 익히기). 마쳤는지는 `completed`로 받는다
+   * (다른 게임에서 마친 것도 마친 것으로 보인다)
+   */
+  lead?: {
+    lessons: readonly { id: string; title: string; summary: string }[];
+    completed: readonly string[];
+  };
   tutorial: TutorialKit<View, Event, Scenario, Action>;
 }) {
-  const { lessons } = tutorial;
+  const lessons = [...(lead?.lessons ?? []), ...tutorial.lessons];
   // 배우기 목록은 주소가 바뀌지 않아 페이지 보기로 잡히지 않는다(docs/33 2-2절).
   const game = tutorial.progress.game;
   useEffect(() => {
     track("learn-open", { game });
   }, [game]);
-  const completed = tutorial.progress((s) => s.completed);
+  const own = tutorial.progress((s) => s.completed);
+  const completed = lead ? [...own, ...lead.completed] : own;
   const states = lessonStates(lessons, completed);
   const doneCount = states.filter((s) => s === "done").length;
   const [glossary, setGlossary] = useState(false);

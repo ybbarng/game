@@ -31,8 +31,16 @@ const BACK_RED = "#b5161f";
 /** 너비가 이보다 작으면 잔무늬를 빼고 달 숫자를 크게 쓴다 */
 const LITE_BELOW = 30;
 
-/** 앞면: 붉은 테, 흰 바탕, 그림, 종류 표시, 달 숫자 */
-function Face({ card, lite }: { card: HwatuCard; lite: boolean }): ReactNode {
+/** 앞면: 붉은 테, 흰 바탕, 그림, 종류 표시, 달 숫자(`hideMonth`면 숫자를 빼고 그림으로만 알아보게 한다) */
+function Face({
+  card,
+  lite,
+  hideMonth = false,
+}: {
+  card: HwatuCard;
+  lite: boolean;
+  hideMonth?: boolean;
+}): ReactNode {
   // 그림이 흰 바탕 끝까지 차도록 붉은 테 안쪽으로 자른다
   const clip = `hw-${useId().replace(/:/g, "")}`;
   return (
@@ -61,7 +69,7 @@ function Face({ card, lite }: { card: HwatuCard; lite: boolean }): ReactNode {
       </g>
       {card.kind === "gwang" && <GwangMark />}
       {card.kind === "pi" && card.piValue === 2 && <SsangpiMark lite={lite} />}
-      <MonthIndex month={card.month} lite={lite} />
+      {!hideMonth && <MonthIndex month={card.month} lite={lite} />}
     </g>
   );
 }
@@ -153,8 +161,14 @@ export function HwatuCardView({
   style,
   flip,
   decorative = false,
+  hideMonth = false,
+  label: labelOverride,
 }: {
   id?: string;
+  /** 왼쪽 위 달 숫자를 그리지 않는다(배우기 퀴즈: 그림으로 달을 알아보게) */
+  hideMonth?: boolean;
+  /** 화면 읽기 이름. 없으면 카드 이름(퀴즈 그림은 답이 될 이름 대신 「카드 가」처럼 준다) */
+  label?: string;
   /**
    * 장면이 바뀔 때 옮겨 가 보일 이름(card-fx `useCardFlip`의 `data-flip`). 보통 카드 id. 그 카드의 겉그림이 날아오는
    * 동안은 가린다(`useFlightHidden`)
@@ -186,14 +200,18 @@ export function HwatuCardView({
       aria-hidden="true"
       className="block"
     >
-      {card ? <Face card={card} lite={lite} /> : <Back lite={lite} />}
+      {card ? (
+        <Face card={card} lite={lite} hideMonth={hideMonth} />
+      ) : (
+        <Back lite={lite} />
+      )}
     </svg>
   );
   // 날아오는 동안 가린다. 투명도는 전환(`transition`)으로 서서히 바뀌어 visibility로 바로 숨기고 바로 보인다
   const shown: CSSProperties | undefined = arriving
     ? { ...style, visibility: "hidden" }
     : style;
-  const label = card ? card.name : "뒷면 화투";
+  const label = labelOverride ?? (card ? card.name : "뒷면 화투");
   if (decorative)
     return (
       <span
