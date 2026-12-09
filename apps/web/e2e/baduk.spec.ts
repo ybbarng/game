@@ -21,7 +21,12 @@ import {
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
-import { everyPixel, linesBreakAtSpaces, middotSplits } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  middotSplits,
+  openBracketSplits,
+} from "./word-wrap";
 
 /** 9줄 판과 가장자리 여백(BadukBoard의 BADUK_PAD) */
 const SIZE = 9;
@@ -236,7 +241,7 @@ test(
 );
 
 test(
-  "바둑 배우기: 「위·아래·왼쪽·오른쪽」의 가운뎃점은 줄 첫머리로 떨어지지 않고, 줄은 낱말 경계나 「·」 뒤에서만 바뀐다",
+  "바둑 배우기: 「위·아래·왼쪽·오른쪽」의 가운뎃점과 「활로(숨 쉴 곳)」의 여는 괄호는 앞 낱말과 다른 줄로 떨어지지 않는다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 배우기 글은 모든 게임이 공통 RichText로 그린다. 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다
@@ -254,6 +259,12 @@ test(
       seen.after,
       "「·」 뒤에서 한 번도 줄이 바뀌지 않았다",
     ).toBeGreaterThan(0);
+    // 「활로 / (숨 쉴 곳)라고」처럼 풀이 괄호가 앞 낱말과 갈리지 않는다
+    const open = await openBracketSplits(line, everyPixel(120, 400));
+    expect(open.checked, "여는 괄호 자리를 하나도 재지 않았다").toBeGreaterThan(
+      0,
+    );
+    expect(open.split).toEqual([]);
     await line.evaluate((el) => {
       (el as HTMLElement).style.maxWidth = "160px";
     });

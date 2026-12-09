@@ -68,39 +68,70 @@ export function middotSplits(
   locator: Locator,
   widths: readonly number[],
 ): Promise<{ checked: number; split: string[]; after: number }> {
-  return locator.evaluate((el, ws) => {
-    const box = el as HTMLElement;
-    const split: string[] = [];
-    let checked = 0;
-    let after = 0;
-    for (const w of ws) {
-      box.style.maxWidth = `${w}px`;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let prev: { ch: string; top: number; bottom: number } | null = null;
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const text = n.textContent ?? "";
-        for (let i = 0; i < text.length; i++) {
-          const r = document.createRange();
-          r.setStart(n, i);
-          r.setEnd(n, i + 1);
-          const rect = r.getClientRects()[0];
-          if (!rect || rect.width === 0) continue;
-          const newLine =
-            prev !== null &&
-            (rect.top >= prev.bottom || rect.bottom <= prev.top);
-          if (prev?.ch === "·" && newLine) after++;
-          // 빈칸 뒤 「·」(꼬리표 「12수째 · 따낸 돌」)는 빈칸에서 줄을 바꿀 수 있어 보지 않는다
-          if (text[i] === "·" && prev && !/\s/.test(prev.ch)) {
-            checked++;
-            if (newLine) split.push(`${w}px: ${prev.ch} / ·`);
+  return splitsBefore(locator, widths, "·");
+}
+
+/**
+ * 낱말 바로 뒤 여는 괄호·낫표가 앞 낱말과 다른 줄로 떨어진 자리를 찾는다(「활로 / (숨 쉴 곳)라고」, 2026-12-09).
+ * `break-keep`도 한글·칩 뒤 여는 괄호 앞은 끊어, 그리는 쪽이 앞 낱말과 괄호 안 첫 조각을 묶는다
+ * (`lib/bracket-josa.ts` `openBracketRanges`). 재는 법과 돌려주는 값은 `middotSplits`와 같다
+ */
+export function openBracketSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[]; after: number }> {
+  return splitsBefore(locator, widths, "(「『");
+}
+
+/** `marks`의 글자마다 바로 앞에 보이는 글자(빈칸이 아닌 것)와 같은 줄인지 폭마다 잰다 */
+function splitsBefore(
+  locator: Locator,
+  widths: readonly number[],
+  marks: string,
+): Promise<{ checked: number; split: string[]; after: number }> {
+  return locator.evaluate(
+    (el, [ws, marks]) => {
+      const box = el as HTMLElement;
+      const split: string[] = [];
+      let checked = 0;
+      let after = 0;
+      for (const w of ws) {
+        box.style.maxWidth = `${w}px`;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let prev: { ch: string; top: number; bottom: number } | null = null;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = n.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + 1);
+            const rect = r.getClientRects()[0];
+            const ch = text[i] ?? "";
+            // 줄 끝 빈칸은 폭 없는 상자가 된다. 건너뛰지 않고 앞 글자로 남겨 「을 / 「」처럼 빈칸에서 바뀐 줄을 잡지 않게 한다
+            if (/\s/.test(ch)) {
+              const last = prev as { top: number; bottom: number } | null;
+              if (last) prev = { ch, top: last.top, bottom: last.bottom };
+              continue;
+            }
+            if (!rect || rect.width === 0) continue;
+            const newLine =
+              prev !== null &&
+              (rect.top >= prev.bottom || rect.bottom <= prev.top);
+            if (prev && marks.includes(prev.ch) && newLine) after++;
+            // 빈칸 뒤(꼬리표 「12수째 · 따낸 돌」, 「활로 (숨」)는 빈칸에서 줄을 바꿀 수 있어 보지 않는다
+            if (marks.includes(ch) && prev && !/\s/.test(prev.ch)) {
+              checked++;
+              if (newLine) split.push(`${w}px: ${prev.ch} / ${ch}`);
+            }
+            prev = { ch, top: rect.top, bottom: rect.bottom };
           }
-          prev = { ch: text[i] ?? "", top: rect.top, bottom: rect.bottom };
         }
       }
-    }
-    box.style.maxWidth = "";
-    return { checked, split, after };
-  }, widths);
+      box.style.maxWidth = "";
+      return { checked, split, after };
+    },
+    [widths, marks] as const,
+  );
 }
 
 /** [from, to] 폭을 1px 간격으로 */
