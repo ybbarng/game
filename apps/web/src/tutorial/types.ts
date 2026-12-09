@@ -28,9 +28,16 @@ export type Step<View, Event, Scenario, Action> =
       question: Text;
       cards?: Card[];
       scene?: Scenario;
+      /** 원래 차례의 보기. 화면은 `tutorial/answer-slots.ts`가 정한 차례로 섞어 보인다(정답 자리를 고르게) */
       options: string[];
+      /** 원래 차례에서 정답 보기 */
       answer: number;
       explain: Text;
+      /**
+       * 보기 차례를 단원 글이 이미 `answerSlots`로 정했다(그 묶음 이름). 보기 글이 그림 글자(가·나·다)처럼 자리에 묶인 문제.
+       * 화면에서 다시 섞지 않는다
+       */
+      placed?: string;
     }
   | {
       kind: "mission";
