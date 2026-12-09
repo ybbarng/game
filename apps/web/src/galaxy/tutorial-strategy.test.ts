@@ -60,6 +60,7 @@ const HAND_RULE: Record<RuleName, number> = {
   starAsset: 800,
   single: 200,
   pair: 300,
+  completeShare: 400,
   complete: 400,
   level2: 900,
   level3: 1600,
@@ -102,22 +103,28 @@ function handBoard(scene: BoardScene, act?: Act): HandBoard {
   return board;
 }
 
-/** 손으로 센 이용료(제철·달 없음) */
-function handRent(board: HandBoard, sq: number): number {
+/** 손으로 센 이용료 배수(제철·달 없음) */
+function handRate(board: HandBoard, sq: number): number {
   const s = board.get(sq);
   if (!s) return 0;
-  const value = starOn(sq).value;
-  if (s.level > 1) return roundTen(value * HAND_RENT[s.level as 2 | 3 | 4]);
+  if (s.level > 1) return HAND_RENT[s.level as 2 | 3 | 4];
   const group = groupOf(sq)?.squares ?? [];
   const owned = group.filter((x) => board.get(x)?.owner === s.owner).length;
-  const rate =
-    owned === group.length
-      ? HAND_RENT.complete
-      : owned === 2
-        ? HAND_RENT.pair
-        : HAND_RENT.single;
-  return Math.max(10, roundTen(value * rate));
+  return owned === group.length
+    ? HAND_RENT.complete
+    : owned === 2
+      ? HAND_RENT.pair
+      : HAND_RENT.single;
 }
+
+/** 손으로 센 이용료 */
+function handRent(board: HandBoard, sq: number): number {
+  if (!board.get(sq)) return 0;
+  return Math.max(10, roundTen(starOn(sq).value * handRate(board, sq)));
+}
+
+/** 배수 → 천분율(글의 %와 견준다) */
+const permille = (rate: number) => Math.round(rate * 1000);
 
 /** 행동으로 바뀌는 내 별 이용료(칸, 전, 뒤) */
 function handChanges(scene: BoardScene, act: Act) {
@@ -450,15 +457,27 @@ function recount(fact: Fact, p: StrategyProblem | null): number[] {
       return [
         TUTORIAL_BOARD.groups.find((g) => g.id === fact.target)?.base ?? 0,
       ];
+    case "levelCost":
+      return [groupOf(sq())?.levelCost ?? 0];
     case "rent":
     case "rentChange": {
       // 이 별을 바꾼 행동(문제의 행동 가운데 이 별 이용료를 바꾸는 것)
       for (const a of actsOf(p?.ask ?? { kind: "pick", acts: [] })) {
         if (a.type === "none") continue;
-        const c = handChanges(p?.scene as BoardScene, a).find(
-          (x) => x.square === sq(),
-        );
-        if (c) return fact.kind === "rent" ? [c.to] : [c.from, c.to];
+        const scene = p?.scene as BoardScene;
+        const c = handChanges(scene, a).find((x) => x.square === sq());
+        if (!c) continue;
+        const value = starOn(sq()).value;
+        const to = permille(handRate(handBoard(scene, a), sq()));
+        return fact.kind === "rent"
+          ? [c.to, value, to]
+          : [
+              c.from,
+              value,
+              permille(handRate(handBoard(scene), sq())),
+              c.to,
+              to,
+            ];
       }
       return [];
     }
@@ -476,8 +495,16 @@ function recount(fact: Fact, p: StrategyProblem | null): number[] {
     case "breakEven": {
       const a = act ?? actsOf(p?.ask ?? { kind: "pick", acts: [] })[0];
       if (!a || a.type === "none") return [];
-      const h = handOutlook(p?.scene as BoardScene, a);
-      return [-h.assets / h.perTurn];
+      const scene = p?.scene as BoardScene;
+      const h = handOutlook(scene, a);
+      const [c] = handChanges(scene, a);
+      if (!c) return [];
+      return [
+        -h.assets / h.perTurn,
+        -h.assets,
+        c.to - c.from,
+        STRATEGY_RATE[c.square] ?? 0,
+      ];
     }
     case "rule":
       return [HAND_RULE[fact.target as RuleName]];
@@ -490,6 +517,8 @@ function recount(fact: Fact, p: StrategyProblem | null): number[] {
     }
     case "length":
       return [HAND_LIMIT];
+    case "rounding":
+      return [10];
   }
 }
 

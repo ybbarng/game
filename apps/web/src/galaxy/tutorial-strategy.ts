@@ -19,6 +19,7 @@ import {
 } from "@game/galaxy-ai";
 import {
   buildCostOf,
+  levelCostAt,
   NUMBERS,
   rentOf,
   type ScenarioStar,
@@ -69,13 +70,15 @@ export type FactKind =
   | "price"
   /** 사는 순간 줄어드는 자산(values: 줄어드는 자산) */
   | "buyDrop"
+  /** 정거장 한 단 값(values: 값) */
+  | "levelCost"
   /** 올리는 순간 줄어드는 자산(values: 낸 값, 자산에 잡히는 값) */
   | "raiseDrop"
   /** 완성 덤(target 별자리, values: 덤) */
   | "bonus"
-  /** 행동 뒤 그 별 이용료(values: 이용료) */
+  /** 새로 산 별의 이용료(values: 이용료, 별 값, 천분율) */
   | "rent"
-  /** 행동으로 바뀌는 그 별 이용료(values: 전, 뒤) */
+  /** 행동으로 바뀌는 그 별 이용료(values: 전, 별 값, 전 천분율, 뒤, 뒤 천분율) */
   | "rentChange"
   /** 상대 한 사람이 한 차례에 그 별에 멈추는 평균(values: 평균) */
   | "rate"
@@ -87,20 +90,26 @@ export type FactKind =
   | "buyNet"
   /** 정거장을 올리면 바뀌는 기대 자산(values: 변화) */
   | "raiseNet"
-  /** 본전 차례(values: 차례) */
+  /** 본전 차례(values: 차례, 줄어든 자산, 늘어난 이용료, 멈추는 평균) */
   | "breakEven"
   /** 규칙 표의 천분율(target은 규칙 이름 `RULE_NAMES`, values: 천분율) */
   | "rule"
   /** 판 전체 별 칸 밟힘의 가장 작은·큰 값과 몇 차례에 한 번(values: 최소, 최대, 차례) */
   | "rateRange"
   /** 판 길이(values: 한 사람의 차례 수) */
-  | "length";
+  | "length"
+  /** 이용료 반올림 단위(values: 단위) */
+  | "rounding";
+
+/** 이용료는 이 단위로 반올림한다(엔진 `round10`) */
+const ROUND_UNIT = 10;
 
 /** 규칙 이름(사실의 target) → 글에 쓰는 이름 */
 export const RULE_NAMES = {
   starAsset: "별 값의",
   single: "별 값의",
   pair: "별 값의",
+  completeShare: "별 값의",
   complete: "완성한 1단",
   level2: "2단",
   level3: "3단",
@@ -146,43 +155,55 @@ export function factText(
 ): string {
   const name = targetName(target);
   const [a = 0, b = 0, c = 0] = values;
+  const [d = 0, e = 0] = values.slice(3);
+  /** 별 값 × 천분율이 반올림 단위로 떨어지지 않으면 반올림했다고 밝힌다 */
+  const rounded = (...permilles: number[]) =>
+    permilles.some((p) => (b * p) % (ROUND_UNIT * 1000) !== 0)
+      ? `, ${ROUND_UNIT} 단위로 반올림`
+      : "";
   switch (kind) {
     case "round":
       return `${a}차례째`;
     case "turns":
-      return `상대 ${COUNT_WORD[a] ?? a} × 남은 차례 ${b}번 = 남은 상대 차례 ${c}번`;
+      return `남은 상대 차례는 상대 ${COUNT_WORD[a] ?? a} × 남은 차례 ${b}번 = ${c}번`;
     case "price":
       return `${name}(${money(a)})`;
     case "buyDrop":
       return `${topic(name)} 사는 순간 자산을 ${money(a)} 줄여요`;
+    case "levelCost":
+      return `${name} 정거장 한 단 값 ${money(a)}`;
     case "raiseDrop":
       return a === b
-        ? `${name} 정거장 한 단에 ${obj(money(a))} 내고 자산에도 ${subj(money(b))} 그대로 잡혀 자산이 줄지 않아요`
-        : `${name} 정거장 한 단에 ${obj(money(a))} 내고 자산에는 ${money(b)}만 잡혀 자산이 ${money(a - b)} 줄어요`;
+        ? `${name} 정거장을 한 단 올리는 데 ${obj(money(a))} 내고 자산에도 ${subj(money(b))} 그대로 잡혀 자산이 줄지 않아요`
+        : `${name} 정거장을 한 단 올리는 데 ${obj(money(a))} 내고 자산에는 ${money(b)}만 잡혀 자산이 ${money(a - b)} 줄어요`;
     case "bonus":
       return `${name} 완성 덤 ${money(a)}`;
+    // rent values: 이용료, 별 값, 천분율 / rentChange values: 전, 별 값, 전 천분율, 뒤, 뒤 천분율
     case "rent":
-      return `${name} 이용료 ${money(a)}`;
+      return `${name} 이용료 ${money(a)}(${money(b)}의 ${pct(c)}${rounded(c)})`;
     case "rentChange":
-      return `${name} 이용료 ${money(a)} → ${money(b)}`;
+      return `${name} 이용료 ${money(a)} → ${money(d)}(${money(b)}의 ${pct(c)} → ${pct(e)}${rounded(c, e)})`;
     case "rate":
-      return `${name}에 멈추는 평균 ${rateText(a)}번`;
+      return `${name}에 멈추는 평균은 ${rateText(a)}번`;
     case "buyIncome":
-      return `${obj(name)} 사서 남은 판에 더 받을 이용료 ${about(a)}`;
+      return `${obj(name)} 사서 남은 판에 더 받을 이용료는 ${about(a)}`;
     case "raiseIncome":
-      return `${name} 정거장을 올려 남은 판에 더 받을 이용료 ${about(a)}`;
+      return `${name} 정거장을 올려 남은 판에 더 받을 이용료는 ${about(a)}`;
     case "buyNet":
       return `${obj(name)} 사면 기대 자산이 ${about(Math.abs(a))} ${a >= 0 ? "늘어요" : "줄어요"}`;
     case "raiseNet":
       return `${name} 정거장을 올리면 기대 자산이 ${about(Math.abs(a))} ${a >= 0 ? "늘어요" : "줄어요"}`;
+    // values: 본전 차례, 줄어든 자산, 늘어난 이용료, 멈추는 평균
     case "breakEven":
-      return `본전 차례 약 ${Math.round(a)}번`;
+      return `본전 차례는 줄어든 자산 ${money(b)} ÷ (늘어난 이용료 ${money(c)} × 멈추는 평균 ${rateText(d)}번) = 약 ${Math.round(a)}번`;
     case "rule":
       return `${name} ${pct(a)}`;
     case "rateRange":
       return `한 차례에 ${rateText(a)}~${rateText(b)}번, 대략 ${c}차례에 한 번`;
     case "length":
       return `한 사람이 ${a}차례`;
+    case "rounding":
+      return `${a} 단위로 반올림한 값`;
   }
 }
 
@@ -482,52 +503,95 @@ function dropText(f: Facts, scene: BoardScene, act: Act): string {
   return `${revisit}${f.add("raiseDrop", act.star, paid, kept)}.`;
 }
 
-/** 셈을 펼친 해설: 줄어드는 자산 → 바뀌는 이용료 → 멈추는 평균 → 남은 상대 차례 → 받을 이용료 → 기대 자산 */
+/** 이 별 이용료의 천분율(정거장 단, 1단이면 주인이 그 별자리 별을 몇 개 가졌나) */
+export function rentPermille(facts: SceneFacts, square: number): number {
+  const level = facts.levels[square] ?? 1;
+  const r = NUMBERS.rent;
+  if (level >= 4) return r.grand;
+  if (level === 3) return r.level3;
+  if (level === 2) return r.level2;
+  const group = TUTORIAL_BOARD.groups.find((g) => g.squares.includes(square));
+  const owner = facts.owners[square];
+  const owned =
+    group?.squares.filter((sq) => facts.owners[sq] === owner).length ?? 0;
+  if (owned === group?.squares.length) return r.complete;
+  return owned >= 2 ? r.pair : r.single;
+}
+
+interface Change {
+  id: string;
+  square: number;
+  from: number;
+  to: number;
+}
+
+/** 행동으로 달라지는 내 별 이용료 */
+function changesOf(scene: BoardScene, act: Act): Change[] {
+  const facts = sceneFacts(scene);
+  const before = afterFacts(facts, { type: "none" });
+  const after = afterFacts(facts, act);
+  const out: Change[] = [];
+  for (const sq of TUTORIAL_BOARD.squares) {
+    const star = sq.star;
+    if (!star || after.owners[sq.index] !== 0 || after.mortgaged[sq.index])
+      continue;
+    const from = before.owners[sq.index] === 0 ? rentOf(before, sq.index) : 0;
+    const to = rentOf(after, sq.index);
+    if (from !== to) out.push({ id: star.star.id, square: sq.index, from, to });
+  }
+  return out;
+}
+
+/** 달라지는 이용료 사실(새로 산 별은 이용료, 가진 별은 전 → 뒤) */
+function changeText(f: Facts, scene: BoardScene, act: Act, c: Change) {
+  const facts = sceneFacts(scene);
+  const value = boardStar(c.id).value;
+  const to = rentPermille(afterFacts(facts, act), c.square);
+  return c.from === 0
+    ? f.add("rent", c.id, c.to, value, to)
+    : f.add(
+        "rentChange",
+        c.id,
+        c.from,
+        value,
+        rentPermille(facts, c.square),
+        c.to,
+        to,
+      );
+}
+
+/** 이용료와 멈추는 평균 두 문장 */
+function rentLines(f: Facts, scene: BoardScene, act: Act): string[] {
+  if (act.type === "none") return [];
+  const changed = changesOf(scene, act);
+  return [
+    `${act.type === "buy" ? "사면" : "올리면"} 달라지는 이용료는 ${copula(changed.map((c) => changeText(f, scene, act, c)).join(", "))}.`,
+    `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, STRATEGY_RATE[c.square] ?? 0)).join(", "))}.`,
+  ];
+}
+
+/**
+ * 셈을 펼친 해설: 줄어드는 자산 → 달라지는 이용료 → 멈추는 평균 → 남은 상대 차례 → 받을 이용료 → 기대 자산.
+ * `turns`가 없으면(견주는 문제) 남은 상대 차례 문장은 앞에서 한 번만 쓴다
+ */
 function explainAct(
   f: Facts,
   scene: BoardScene,
   act: Act,
-  turns: string,
-  short = false,
+  turns: string | null,
 ): string {
   if (act.type === "none") return "";
-  const facts = sceneFacts(scene);
-  const before = afterFacts(facts, { type: "none" });
-  const after = afterFacts(facts, act);
   const o = outlookOf(scene, act);
-  const out = [dropText(f, scene, act)];
   const incomeKind = act.type === "buy" ? "buyIncome" : "raiseIncome";
   const netKind = act.type === "buy" ? "buyNet" : "raiseNet";
-  if (!short) {
-    const changed: { id: string; square: number; text: string }[] = [];
-    for (const sq of TUTORIAL_BOARD.squares) {
-      const star = sq.star;
-      if (!star || after.owners[sq.index] !== 0 || after.mortgaged[sq.index])
-        continue;
-      const from = before.owners[sq.index] === 0 ? rentOf(before, sq.index) : 0;
-      const to = rentOf(after, sq.index);
-      if (from === to) continue;
-      changed.push({
-        id: star.star.id,
-        square: sq.index,
-        text:
-          from === 0
-            ? f.add("rent", star.star.id, to)
-            : f.add("rentChange", star.star.id, from, to),
-      });
-    }
-    out.push(
-      `바뀌는 이용료는 ${copula(changed.map((c) => c.text).join(", "))}.`,
-    );
-    out.push(
-      `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, STRATEGY_RATE[c.square] ?? 0)).join(", "))}.`,
-    );
-    out.push(
-      `${changed.length > 1 ? "별마다 늘어난 이용료에 멈추는 평균을 곱해 더하고" : "늘어난 이용료에 멈추는 평균을 곱하고"} ${obj(turns)} 곱하면 ${copula(f.add(incomeKind, act.star, o.income))}.`,
-    );
-  } else out.push(`${copula(f.add(incomeKind, act.star, o.income))}.`);
-  out.push(`그래서 ${f.add(netKind, act.star, o.net)}.`);
-  return out.join(" ");
+  const several = changesOf(scene, act).length > 1;
+  return [
+    dropText(f, scene, act),
+    ...rentLines(f, scene, act),
+    ...(turns ? [`${copula(turns)}.`] : []),
+    `${several ? "별마다 늘어난 이용료에 멈추는 평균을 곱해 더하고" : "늘어난 이용료에 멈추는 평균을 곱하고"} 남은 상대 차례를 곱하면, ${copula(f.add(incomeKind, act.star, o.income))}.`,
+    `그래서 ${f.add(netKind, act.star, o.net)}.`,
+  ].join(" ");
 }
 
 /** 행동 이름(보기) */
@@ -545,7 +609,7 @@ interface Spec {
   stars?: ScenarioStar[];
   ask: Ask;
   /** 질문 글(사실을 받아 숫자를 쓴다) */
-  question: (f: Facts) => string;
+  question: (f: Facts, scene: BoardScene) => string;
 }
 
 function problem(spec: Spec): StrategyProblem {
@@ -561,7 +625,7 @@ function problem(spec: Spec): StrategyProblem {
     ),
   };
   const f = new Facts();
-  const question = spec.question(f);
+  const question = spec.question(f, scene);
   const all = turnsOf(scene);
   const turns = f.add("turns", "", OPPONENTS, all / OPPONENTS, all);
   const { answer, values } = judge(scene, spec.ask);
@@ -569,27 +633,32 @@ function problem(spec: Spec): StrategyProblem {
   let explain: string;
   switch (spec.ask.kind) {
     case "sign":
-      options = SIGN_OPTIONS;
+    case "income":
+      options = spec.ask.kind === "sign" ? SIGN_OPTIONS : values.map(money);
       explain = explainAct(f, scene, spec.ask.act, turns);
       break;
     case "pick":
       options = spec.ask.acts.map(actLabel);
       explain = [
         `${copula(turns)}.`,
-        ...spec.ask.acts.map((a) => explainAct(f, scene, a, turns, true)),
+        ...spec.ask.acts.map((a) => explainAct(f, scene, a, null)),
         "아무것도 하지 않으면 기대 자산은 그대로예요.",
       ]
         .filter((x) => x !== "")
         .join(" ");
       break;
-    case "income":
-      options = values.map(money);
-      explain = explainAct(f, scene, spec.ask.act, turns);
-      break;
     case "breakEven": {
+      // 본전 차례는 남은 판과 상관없다: 줄어드는 자산 → 늘어난 이용료·멈추는 평균 → 나눗셈
+      const act = spec.ask.act;
       options = values.map((v) => `약 ${v}번`);
-      const o = outlookOf(scene, spec.ask.act);
-      explain = `${explainAct(f, scene, spec.ask.act, turns)} 줄어든 자산을 상대 한 차례에 더 받을 이용료로 나누면 ${copula(f.add("breakEven", "", breakEvenTurns(o)))}.`;
+      const o = outlookOf(scene, act);
+      const [c] = changesOf(scene, act);
+      if (act.type === "none" || !c) throw new Error("본전 차례는 올리기만");
+      explain = [
+        dropText(f, scene, act),
+        ...rentLines(f, scene, act),
+        `${copula(f.add("breakEven", "", breakEvenTurns(o), -o.assets, c.to - c.from, STRATEGY_RATE[c.square] ?? 0))}.`,
+      ].join(" ");
       break;
     }
   }
@@ -633,14 +702,14 @@ const SPECS: Spec[] = [
     id: "lone-income",
     lesson: "what",
     concept: "opponents",
-    round: 3,
+    round: 6,
     ask: {
       kind: "income",
       act: buy("Regulus"),
-      wrong: ["oneOpponent", "valueAsRent"],
+      wrong: ["oneOpponent", "fullGame", "valueAsRent"],
     },
-    question: (f) =>
-      `${roundLead(f, 3)} 아무도 별을 갖지 않은 ${groupKo("Leo")}의 ${price(f, "Regulus")}에 멈췄어요. 사면 ${ko("Regulus")}에서 남은 판에 받을 이용료는 평균 얼마일까요?`,
+    question: (f, scene) =>
+      `${roundLead(f, 6)} 아무도 별을 갖지 않은 ${groupKo("Leo")}의 ${price(f, "Regulus")}에 멈췄어요. ${rentLines(f, scene, buy("Regulus")).join(" ")} 사면 남은 판에 ${ko("Regulus")}에서 받을 이용료는 평균 얼마일까요?`,
   },
   {
     id: "lone-early",
@@ -698,7 +767,7 @@ const SPECS: Spec[] = [
     stars: mineOf("Algieba", "Denebola"),
     ask: { kind: "sign", act: buy("Regulus") },
     question: (f) =>
-      `${roundLead(f, 20)} 마지막 차례예요. 내가 ${groupKo("Leo")}의 ${ko("Algieba")}·${obj(ko("Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
+      `${roundLead(f, 20)} 마지막 차례예요. 내가 ${groupKo("Leo")}의 ${wa(ko("Algieba"))} ${obj(ko("Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
   },
   {
     id: "pick-link",
@@ -708,7 +777,7 @@ const SPECS: Spec[] = [
     stars: mineOf("Markab"),
     ask: { kind: "pick", acts: [buy("Sirius"), buy("Algenib"), NONE] },
     question: (f) =>
-      `${roundLead(f, 14)} 내가 ${groupKo("Peg")}의 ${obj(ko("Markab"))} 가졌어요. 아무도 갖지 않은 ${wa(price(f, "Sirius"))} ${groupKo("Peg")}의 ${price(f, "Algenib")} 가운데 하나에 멈춘다면, 기대 자산이 가장 많이 느는 것은?`,
+      `${roundLead(f, 14)} 내가 ${groupKo("Peg")}의 ${obj(ko("Markab"))} 가졌어요. 아무도 갖지 않은 ${price(f, "Sirius")}에 멈춘 경우와 ${groupKo("Peg")}의 ${price(f, "Algenib")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
   },
   {
     id: "pick-complete",
@@ -718,31 +787,45 @@ const SPECS: Spec[] = [
     stars: mineOf("Markab", "Scheat"),
     ask: { kind: "pick", acts: [buy("Sirius"), buy("Algenib"), NONE] },
     question: (f) =>
-      `${roundLead(f, 20)} 마지막 차례예요. 내가 ${groupKo("Peg")}의 ${ko("Markab")}·${obj(ko("Scheat"))} 가졌어요. 아무도 갖지 않은 ${wa(price(f, "Sirius"))} ${groupKo("Peg")}의 셋째 별 ${price(f, "Algenib")} 가운데 하나에 멈춘다면, 기대 자산이 가장 많이 느는 것은?`,
+      `${roundLead(f, 20)} 마지막 차례예요. 내가 ${groupKo("Peg")}의 ${wa(ko("Markab"))} ${obj(ko("Scheat"))} 가졌어요. 아무도 갖지 않은 ${price(f, "Sirius")}에 멈춘 경우와 ${groupKo("Peg")}의 셋째 별 ${price(f, "Algenib")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
   },
   {
-    id: "pick-price",
+    id: "pick-none",
     lesson: "what",
-    concept: "income",
-    round: 6,
+    concept: "remaining",
+    round: 14,
     ask: { kind: "pick", acts: [buy("Markab"), buy("Sirius"), NONE] },
     question: (f) =>
-      `${roundLead(f, 6)} 아무도 갖지 않은 ${wa(price(f, "Markab"))} ${price(f, "Sirius")} 가운데 하나에 멈춘다면, 기대 자산이 가장 많이 느는 것은?`,
+      `${roundLead(f, 14)} 아무도 별을 갖지 않은 별자리의 ${price(f, "Markab")}에 멈춘 경우와 ${price(f, "Sirius")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
   },
   /* 언제 올릴까 */
   {
     id: "break-even",
     lesson: "when",
     concept: "kept",
-    round: 8,
+    round: 6,
     stars: levelOf(1, ...LEO),
     ask: {
       kind: "breakEven",
       act: raise("Algieba"),
       wrong: ["fullCost", "fullRent", "roundsNotTurns"],
     },
-    question: (f) =>
-      `${roundLead(f, 8)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${ko("Algieba")} 정거장을 2단으로 올리면 줄어든 자산을 되찾는 데 상대 차례가 몇 번 들까요?`,
+    question: (f, scene) =>
+      `${roundLead(f, 6)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${copula(f.add("levelCost", "Algieba", levelCostAt(TUTORIAL_BOARD, squareOfStar("Algieba"))))}. ${rentLines(f, scene, raise("Algieba")).join(" ")} ${ko("Algieba")} 정거장을 2단으로 올리면 줄어든 자산을 되찾는 데 상대 차례가 몇 번 들까요?`,
+  },
+  {
+    id: "raise-income",
+    lesson: "when",
+    concept: "opponents",
+    round: 10,
+    stars: levelOf(1, ...LEO),
+    ask: {
+      kind: "income",
+      act: raise("Algieba"),
+      wrong: ["oneOpponent", "fullRent"],
+    },
+    question: (f, scene) =>
+      `${roundLead(f, 10)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${rentLines(f, scene, raise("Algieba")).join(" ")} ${ko("Algieba")} 정거장을 2단으로 올리면 남은 판에 더 받을 이용료는 평균 얼마일까요?`,
   },
   {
     id: "raise-early",
@@ -804,20 +887,6 @@ const SPECS: Spec[] = [
     question: (f) =>
       `${roundLead(f, 17)} 내가 완성한 ${groupKo("Leo")} 정거장이 모두 3단이에요. ${ko("Algieba")} 정거장을 큰 정거장으로 올리면 기대 자산은?`,
   },
-  {
-    id: "raise-income",
-    lesson: "when",
-    concept: "opponents",
-    round: 12,
-    stars: levelOf(1, ...LEO),
-    ask: {
-      kind: "income",
-      act: raise("Algieba"),
-      wrong: ["oneOpponent", "fullRent"],
-    },
-    question: (f) =>
-      `${roundLead(f, 12)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${ko("Algieba")} 정거장을 2단으로 올리면 남은 판에 더 받을 이용료는 평균 얼마일까요?`,
-  },
 ];
 
 export const STRATEGY_PROBLEMS: readonly StrategyProblem[] = SPECS.map(problem);
@@ -852,10 +921,10 @@ function whatExplains(): StrategyExplain[] {
     body: [
       `별을 사면 별 값만큼 별빛이 나가는데, 별은 자산에 ${rule(a, "starAsset", NUMBERS.starAsset)}만 잡혀요. 그래서 사는 순간 자산이 줄어요.`,
       "대신 남은 판에 그 별로 이용료를 받아요. 지금 자산에 남은 판에 받을 이용료의 평균을 더한 값을 **기대 자산**이라고 불러요. 별을 사서 기대 자산이 늘면 이득, 줄면 손해예요.",
-      `**멈추는 평균**은 상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수예요. 별 칸마다 조금씩 달라 ${copula(rateRange(a))}. 더블·소행성대·혜성·공문으로 옮겨 가는 것까지 이 게임 규칙대로 센 값이에요.`,
-      `**남은 상대 차례**는 상대 수 × 남은 차례(이번 차례 포함)예요. 이 단원의 판은 넷이서 하는 기본 판(${a.add("length", "", turnLimitOf(sceneRules({ kind: "board", players: STRATEGY_PLAYERS })) ?? 0)})이라 상대가 셋이에요.`,
-      "받을 이용료의 평균은 이용료 × 멈추는 평균 × 남은 상대 차례예요. 상대가 많을수록, 남은 차례가 많을수록 줄어든 자산을 빨리 되찾아요.",
-      "이 셈은 판 전체의 평균이라 지금 우주선이 어디 있는지는 보지 않아요. 제철·달처럼 바뀌는 이용료와, 앞으로 별을 더 사거나 정거장을 올리는 것도 넣지 않아요.",
+      `**멈추는 평균**은 상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수예요. 별 칸마다 조금씩 달라 ${copula(rateRange(a))}. 더블, 소행성대, 혜성, 공문으로 옮겨 가는 것까지 이 게임 규칙대로 센 값이에요.`,
+      `**남은 상대 차례**는 상대 수 × 남은 차례(이번 차례 포함)예요. 이 단원의 판은 넷이서 하는 기본 판(${a.add("length", "", turnLimitOf(sceneRules({ kind: "board", players: STRATEGY_PLAYERS })) ?? 0)})이고 문제마다 내가 맨 먼저 하는 자리라, 이번 차례에도 상대 셋이 내 뒤에 한 번씩 해요.`,
+      "받을 이용료의 평균은 이용료 × 멈추는 평균 × 남은 상대 차례예요. 상대가 많을수록 빨리 되찾고, 남은 차례가 많을수록 더 많이 되찾아요.",
+      "이 셈은 판 전체의 평균이라 지금 우주선이 어디 있는지는 보지 않아요. 제철 하늘과 달의 길로 그때그때 오르내리는 이용료와, 앞으로 별을 더 사거나 정거장을 올리는 것도 넣지 않아요.",
     ],
   };
   const b = new Facts();
@@ -863,9 +932,9 @@ function whatExplains(): StrategyExplain[] {
     kind: "explain" as const,
     title: "외톨이 별·잇는 별·완성하는 별",
     body: [
-      `**외톨이 별**은 그 별자리에서 아직 아무도 갖지 않은 별이에요. 사면 1단 이용료(${rule(b, "single", NUMBERS.rent.single)})만 받아서, 남은 차례가 많을 때만 줄어든 자산을 되찾아요.`,
-      `**잇는 별**은 내가 별 하나를 가진 별자리의 둘째 별이에요. 사면 새 별뿐 아니라 가진 별의 1단 이용료도 ${rule(b, "single", NUMBERS.rent.single)}에서 ${ro(rule(b, "pair", NUMBERS.rent.pair))} 올라, 외톨이 별보다 늦게 사도 되찾아요.`,
-      "**완성하는 별**은 내가 둘을 가진 별자리의 셋째 별이에요. 사는 순간 완성 덤(그 별자리 보통 별 하나 값)이 자산에 더해져, 마지막 차례에 사도 기대 자산이 늘어요.",
+      `**외톨이 별**은 아무도 별을 갖지 않은 별자리의 별이에요. 사면 1단 이용료(${obj(rule(b, "single", NUMBERS.rent.single))} ${b.add("rounding", "", ROUND_UNIT)})만 받아서, 남은 차례가 많을 때만 줄어든 자산을 되찾아요.`,
+      `**잇는 별**은 내가 별 하나를 가진 별자리의 둘째 별이에요. 사면 새 별과 가진 별 모두 1단 이용료가 ${rule(b, "single", NUMBERS.rent.single)}에서 ${ro(rule(b, "pair", NUMBERS.rent.pair))} 올라, 외톨이 별보다 늦게 사도 되찾아요.`,
+      `**완성하는 별**은 내가 둘을 가진 별자리의 셋째 별이에요. 사면 별 셋 모두 1단 이용료가 ${copula(rule(b, "completeShare", NUMBERS.rent.complete))}. 사는 순간 완성 덤(가장 밝은 별의 덤을 뺀 그 별자리 별 값)도 자산에 더해져요.`,
       "같은 별자리라도 남이 가진 별과는 이어지지 않아요. 남이 둘을 가진 별자리의 셋째 별처럼 남의 완성을 막는 별도 이 셈으로는 외톨이 별과 같아요. 막아서 얻는 것은 이 셈에 들지 않아요.",
     ],
   };
@@ -881,9 +950,10 @@ function whenExplains(): StrategyExplain[] {
     kind: "explain" as const,
     title: "올리면 자산이 줄어요",
     body: [
-      `완성한 별자리의 정거장을 한 단 올리면 한 단 값을 내고, 자산에는 ${rule(a, "sellBack", NUMBERS.sellBack)}만 잡혀요. 그래서 올리는 순간 자산이 줄어요.`,
-      `완성한 별자리의 내 별에 다시 멈춘 차례에는 ${rule(a, "revisitBuild", NUMBERS.revisitBuild)}에 올려요. 낸 값과 자산에 잡히는 값이 같아 자산이 줄지 않아요.`,
-      `이용료는 ${rule(a, "complete", NUMBERS.rent.complete)}, ${rule(a, "level2", NUMBERS.rent.level2)}, ${rule(a, "level3", NUMBERS.rent.level3)}, ${copula(rule(a, "grand", NUMBERS.rent.grand))}. 한 단 올릴 때 늘어나는 몫이 위 단계일수록 커요.`,
+      "정거장 한 단 값은 그 별자리 별 값(가장 밝은 별의 덤은 빼고)의 절반이에요. 완성한 별자리의 정거장을 한 단 올리면 이 값을 내요.",
+      `올린 단은 자산에 ${rule(a, "sellBack", NUMBERS.sellBack)}만 잡혀요. 그래서 올리는 순간 자산이 줄어요.`,
+      `완성한 별자리의 내 별에 다시 멈춘 차례에는 그 별자리 정거장 한 단을 ${rule(a, "revisitBuild", NUMBERS.revisitBuild)}에 올려요. 멈춘 별이 아닌 같은 별자리 별이어도 돼요. 낸 값과 자산에 잡히는 값이 같아 자산이 줄지 않아요.`,
+      `이용료는 ${rule(a, "complete", NUMBERS.rent.complete)}, ${rule(a, "level2", NUMBERS.rent.level2)}, ${rule(a, "level3", NUMBERS.rent.level3)}, ${copula(rule(a, "grand", NUMBERS.rent.grand))}. 한 단 올릴 때 늘어나는 이용료가 위 단계일수록 커요.`,
     ],
   };
   const b = new Facts();
@@ -891,7 +961,7 @@ function whenExplains(): StrategyExplain[] {
     kind: "explain" as const,
     title: "본전 차례",
     body: [
-      "올려서 늘어난 이용료로 남은 판에 받을 평균을 더해 **기대 자산**(자산 + 남은 판에 받을 이용료의 평균)이 늘면 이득, 줄면 손해예요. 받을 평균은 늘어난 이용료 × 멈추는 평균(상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수) × 남은 상대 차례(상대 수 × 남은 차례)예요.",
+      "**기대 자산**은 자산에 남은 판에 받을 이용료의 평균을 더한 값이에요. 올려서 기대 자산이 늘면 이득, 줄면 손해예요. 올려서 더 받을 이용료의 평균은 늘어난 이용료 × 멈추는 평균(상대 한 사람이 한 차례에 그 별에 멈추는 평균 횟수) × 남은 상대 차례(상대 수 × 남은 차례)예요.",
       "**본전 차례**는 올리느라 줄어든 자산을 늘어난 이용료로 되찾는 데 드는 상대 차례 수예요. 줄어든 자산 ÷ (늘어난 이용료 × 멈추는 평균)으로 셈해요.",
       "남은 상대 차례가 본전 차례보다 많으면 올려서 기대 자산이 늘고, 적으면 줄어요. 위 단계일수록 늘어나는 이용료가 커서 본전 차례가 짧아요.",
     ],
@@ -916,7 +986,7 @@ const stepsOf = (lesson: "what" | "when"): Step[] => [
 export const WHAT_TO_BUY_LESSON: GalaxyLesson = {
   id: "what",
   title: "무엇을 살까",
-  summary: "사면 기대 자산이 느는 별과 주는 별을 가른다",
+  summary: "사면 기대 자산이 느는 별과 줄어드는 별을 가른다",
   steps: stepsOf("what"),
 };
 
