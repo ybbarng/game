@@ -62,12 +62,17 @@ export interface TurnOptions {
   /** false면 더블이 세 번 연달아 나와도 소행성대에 걸리지 않고 그 칸에 멈추고 차례를 마친다 */
   tripleJail?: boolean;
   /** false면 더블이어도 한 번 더 굴리지 않는다 */
-  again?: boolean;
+  allowAgain?: boolean;
 }
 
 /** 한 차례가 펼쳐지는 계산(판마다 공문 목록이 달라 판마다 따로) */
 function turnModel(board: GalaxyBoard, options: TurnOptions = {}) {
-  const { stopAt, ignoreCards = [], tripleJail = true, again = true } = options;
+  const {
+    stopAt,
+    ignoreCards = [],
+    tripleJail = true,
+    allowAgain = true,
+  } = options;
   const cards = activeCards(board);
   const memo = new Map<string, Spread>();
   const cached = (key: string, make: () => Spread): Spread => {
@@ -168,7 +173,7 @@ function turnModel(board: GalaxyBoard, options: TurnOptions = {}) {
             out,
             land(
               (sq + d.sum) % BOARD_SIZE,
-              d.doubles && again,
+              d.doubles && allowAgain,
               doubles + (d.doubles ? 1 : 0),
             ),
             1 / 36,

@@ -53,7 +53,9 @@ export type SalaryFactKind =
   /** 별을 사면 다음 지원금을 더 받는 값(values: 값) */
   | "more"
   /** 별을 산 뒤 별빛(values: 별빛, 별 값, 남는 별빛) */
-  | "spent";
+  | "spent"
+  /** 두 길의 지원금 차이(values: 차이) */
+  | "gap";
 
 export interface SalaryFact {
   kind: SalaryFactKind;
@@ -102,6 +104,8 @@ export function salaryFactText(
       return `다음 지원금을 ${money(a)} 더`;
     case "spent":
       return `별빛은 ${money(a)} − ${money(b)} = ${money(c)}`;
+    case "gap":
+      return `${money(a)} 더`;
   }
 }
 
@@ -134,6 +138,8 @@ export type Variant =
   | "cardsNone"
   /** 「궤도 이탈」로 지나도 다 받는다고 본다 */
   | "orbitPays"
+  /** 「궤도 이탈」로 지나면 절반을 받는다고 본다 */
+  | "orbitHalf"
   /** 별빛이 많을수록 지원금을 더 받는다고 본다 */
   | "moreForRich";
 
@@ -144,7 +150,9 @@ export type Ask =
   /** 우주국을 지날 때 받는 지원금 */
   | { kind: "pass"; pass: Pass; cash: number }
   /** 별을 사면 다음 지원금이 사지 않을 때보다 얼마나 바뀌나 */
-  | { kind: "stash"; cash: number; star: string };
+  | { kind: "stash"; cash: number; star: string }
+  /** 공문 칸에서 「계절 바꾸기」를 펴면 「궤도 이탈」을 펼 때보다 지원금을 얼마나 더 받나(둘 다 우주국을 지난다) */
+  | { kind: "versus"; cash: number };
 
 /** 지원금(풀이를 주면 그 풀이로). 맞는 값은 엔진 `salaryOf` */
 export function salaryUnder(cash: number, variant?: Variant): number {
@@ -166,6 +174,11 @@ export const halfOf = (salary: number) =>
 
 /** 판정: 보기 값(풀이를 주면 그 풀이로 셈한 값) */
 export function amountOf(ask: Ask, variant?: Variant): number {
+  if (ask.kind === "versus")
+    return (
+      amountOf({ kind: "pass", pass: 14, cash: ask.cash }, variant) -
+      amountOf({ kind: "pass", pass: 11, cash: ask.cash }, variant)
+    );
   if (ask.kind === "stash") {
     const before = salaryUnder(ask.cash, variant);
     const after = salaryUnder(ask.cash - boardStar(ask.star).value, variant);
@@ -186,7 +199,7 @@ export function amountOf(ask: Ask, variant?: Variant): number {
     case 11:
       return variant === "orbitPays"
         ? full
-        : variant === "cardsHalf"
+        : variant === "cardsHalf" || variant === "orbitHalf"
           ? halfOf(full)
           : 0;
   }
@@ -274,6 +287,12 @@ function work(f: Facts, cash: number): string {
 
 /** 해설: 판정이 쓴 길(지나는 길·풀이)만 말한다 */
 function explainOf(f: Facts, ask: Ask): string {
+  if (ask.kind === "versus")
+    return [
+      `「계절 바꾸기」로 앞으로 가며 우주국을 지나면 지원금을 다 받아요. ${work(f, ask.cash)}`,
+      "「궤도 이탈」은 가는 길에 우주국을 지나도 지원금이 없어요.",
+      `그래서 「계절 바꾸기」 쪽이 ${f.add("gap", "", amountOf(ask))} 받아요.`,
+    ].join(" ");
   if (ask.kind === "stash") {
     const after = ask.cash - boardStar(ask.star).value;
     const diff = amountOf(ask);
@@ -302,7 +321,7 @@ const changeLabel = (v: number) =>
     ? "똑같이 받아요"
     : `${money(Math.abs(v))} ${v > 0 ? "더" : "덜"} 받아요`;
 
-/** 우주국 두 칸 앞(독수리자리 타라제드)과 여름 변 공문 칸 */
+/** 우주국 두 칸 전(독수리자리 타라제드)과 여름 변 공문 칸 */
 const BEFORE_BASE = 30;
 const SUMMER_NOTICE = 28;
 const CARD_TITLE: Readonly<Record<11 | 13 | 14, string>> = {
@@ -322,15 +341,15 @@ function sceneOf(ask: Ask): BoardScene {
   const at =
     ask.kind === "stash"
       ? squareOfStar(ask.star)
-      : ask.pass === "dice"
-        ? BEFORE_BASE
-        : SUMMER_NOTICE;
+      : ask.kind === "versus" || ask.pass !== "dice"
+        ? SUMMER_NOTICE
+        : BEFORE_BASE;
   return {
     kind: "board",
     round: 8,
     positions: [at, 0],
     cash: [ask.cash, NUMBERS.startFunds.standard],
-    marked: ask.kind === "pass" ? [0] : [at],
+    marked: ask.kind === "stash" ? [at] : [0],
     ...(ask.kind === "pass" && ask.pass !== "dice" ? { card: ask.pass } : {}),
   };
 }
@@ -339,8 +358,10 @@ function questionOf(f: Facts, ask: Ask): string {
   const has = `가진 ${copula(f.add("cash", "", ask.cash))}.`;
   if (ask.kind === "stash")
     return `${has} 주인 없는 ${f.add("price", ask.star, boardStar(ask.star).value)}에 멈췄어요. 이 별을 사는 것 말고는 별빛이 바뀌지 않는다면, 다음에 우주국을 지날 때 받는 지원금은 사지 않을 때와 견주어 어떻게 될까요?`;
+  if (ask.kind === "versus")
+    return `공문 칸에 멈췄어요. ${has} 펴는 공문이 「계절 바꾸기」면 다음 계절 변의 첫 별로, 「궤도 이탈」이면 소행성대로 가는데, 어느 쪽이든 가는 길에 우주국을 지나요. 「계절 바꾸기」를 펼 때 받는 지원금은 「궤도 이탈」을 펼 때보다 얼마나 많을까요?`;
   if (ask.pass === "dice")
-    return `내 우주선은 우주국 두 칸 앞에 있어요. ${has} 주사위를 굴려 우주국을 지나요. 받는 지원금은 얼마일까요?`;
+    return `내 우주선은 우주국 두 칸 전에 있어요. ${has} 주사위를 굴려 우주국을 지나요. 받는 지원금은 얼마일까요?`;
   return `공문 칸에 멈춰 ${obj(`「${CARD_TITLE[ask.pass]}」`)} 폈어요. ${has} 공문대로 가는 길에 우주국을 지나요. 받는 지원금은 얼마일까요?`;
 }
 
@@ -410,8 +431,8 @@ const SPECS: Spec[] = [
   {
     id: "orbit",
     concept: "orbitNone",
-    ask: { kind: "pass", pass: 11, cash: 400 },
-    wrong: ["orbitPays", "cardsHalf"],
+    ask: { kind: "versus", cash: 400 },
+    wrong: ["orbitPays", "orbitHalf"],
   },
   {
     id: "stash",
@@ -453,7 +474,7 @@ function explains(): SalaryExplain[] {
       `공문 「관측지 초청」은 관측지로 보내요. 이때 우주국을 지나면, 그때 받을 지원금의 절반을 ${ro(b.add("unit", "", SALARY_UNIT))} 내려 일의 자리를 버린 값을 받아요.`,
       "공문 「궤도 이탈」은 우주선을 소행성대로 곧장 보내요. 가는 길에 우주국을 지나도 지원금이 없어요.",
     ],
-    scene: { kind: "board" as const, marked: [0, 4, 12, 20, 24, 28] },
+    scene: { kind: "board" as const, marked: [0, 4, 8, 12, 16, 20, 24, 28] },
   };
   return [
     { step: rule, facts: a.list },

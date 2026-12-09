@@ -4,6 +4,7 @@
 // 풀이로는 답이 달라지는지, 글 속 숫자가 모두 대상 이름과 묶인 사실이고 다시 세면 같은지 본다.
 
 import {
+  cardById,
   type GalaxyState,
   type GameEvent,
   step,
@@ -46,6 +47,8 @@ function handAmount(p: SalaryProblem): number {
   const ask = p.ask;
   if (ask.kind === "stash")
     return handSalary(ask.cash - starValue(ask.star)) - handSalary(ask.cash);
+  // 「계절 바꾸기」는 다 받고 「궤도 이탈」은 없다
+  if (ask.kind === "versus") return handSalary(ask.cash) - 0;
   if (ask.pass === 11) return 0;
   if (ask.pass === 13) return handHalf(handSalary(ask.cash));
   return handSalary(ask.cash);
@@ -63,7 +66,7 @@ const salaryPaid = (events: readonly GameEvent[]) =>
     .filter((e) => e.type === "pay" && e.reason === "salary" && e.to === 0)
     .reduce((t, e) => t + (e.type === "pay" ? e.amount : 0), 0);
 
-/** 우주국 두 칸 앞(30)에서 1·3으로 굴려 우주국을 지난다 */
+/** 우주국 두 칸 전(30)에서 1·3으로 굴려 우주국을 지난다 */
 function passByDice(state: GalaxyState, cash: number): number {
   const cashes = [...state.cash];
   cashes[0] = cash;
@@ -123,20 +126,26 @@ describe("판정과 셈", () => {
         );
         return;
       }
-      if (ask.pass === "dice") {
+      if (ask.kind === "pass" && ask.pass === "dice") {
         expect(passByDice(state, ask.cash)).toBe(rightValue(p));
         return;
       }
       // 여름 변 공문 칸(28) 세 칸 뒤에서 1·2로 굴려 공문 칸에 멈추고, 더미에 그 공문 하나만 둔다
-      const carded = sceneState(p.scene, { deck: [ask.pass] });
-      const positions = [25, ...carded.positions.slice(1)];
-      const rolled = stepWithDice({ ...carded, positions }, 0, [1, 2]);
-      if (!rolled.ok) throw new Error(rolled.error);
-      const moved = rolled.events.filter(
-        (e) => e.type === "moved" && e.seat === 0 && e.via === "card",
-      );
-      expect(moved).toHaveLength(1);
-      expect(salaryPaid(rolled.events)).toBe(rightValue(p));
+      const byCard = (card: number) => {
+        const carded = sceneState(p.scene, { deck: [card] });
+        const positions = [25, ...carded.positions.slice(1)];
+        const rolled = stepWithDice({ ...carded, positions }, 0, [1, 2]);
+        if (!rolled.ok) throw new Error(rolled.error);
+        const moved = rolled.events.filter(
+          (e) => e.type === "moved" && e.seat === 0 && e.via === "card",
+        );
+        expect(moved).toHaveLength(1);
+        return salaryPaid(rolled.events);
+      };
+      if (ask.kind === "versus")
+        expect(byCard(14) - byCard(11)).toBe(rightValue(p));
+      else if (ask.pass !== "dice")
+        expect(byCard(ask.pass)).toBe(rightValue(p));
     },
   );
 });
@@ -267,7 +276,9 @@ function factProblems(facts: readonly SalaryFact[], p: SalaryProblem | null) {
   const problems: string[] = [];
   facts.forEach((fact, i) => {
     const values =
-      fact.kind === "more" && p ? [handAmount(p)] : (again[i] ?? []);
+      (fact.kind === "more" || fact.kind === "gap") && p
+        ? [handAmount(p)]
+        : (again[i] ?? []);
     const text = salaryFactText(fact.kind, fact.target, values);
     if (text !== fact.text)
       problems.push(`${fact.kind}: 「${fact.text}」 ≠ 「${text}」`);
@@ -339,6 +350,7 @@ describe("배우는 사람이 글에 보인 값으로 셈해도 같은 답이 �
     const price = p.facts.find((f) => f.kind === "price")?.values[0] ?? 0;
     if (p.ask.kind === "stash")
       return handSalary(cash - price) - handSalary(cash);
+    if (p.ask.kind === "versus") return handSalary(cash);
     if (p.ask.pass === 11) return 0;
     if (p.ask.pass === 13) return handHalf(handSalary(cash));
     return handSalary(cash);
@@ -389,8 +401,13 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
         expect(p.quiz.question).toContain("멈췄어요");
         expect(at).toBe(squareOfStar(ask.star));
         expect(state.owners[at]).toBe(-1);
+      } else if (ask.kind === "versus") {
+        // 두 공문을 견주니 공문 종이는 보이지 않는다
+        expect(TUTORIAL_BOARD.squares[at]?.kind).toBe("notice");
+        expect(p.scene.card).toBeUndefined();
       } else if (ask.pass === "dice") {
-        expect(p.quiz.question).toContain("우주국 두 칸 앞");
+        // 「N칸 앞」은 내 우주선에서 앞으로 N칸(주사위 합 단원)이라, 우주국까지 두 칸 남은 자리는 「두 칸 전」이다
+        expect(p.quiz.question).toContain("우주국 두 칸 전");
         expect((32 - at) % 32).toBe(2);
       } else {
         expect(TUTORIAL_BOARD.squares[at]?.kind).toBe("notice");
@@ -399,6 +416,24 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
       expect(state.cash[0]).toBe(ask.cash);
     },
   );
+
+  it.each(each(SALARY_PROBLEMS))(
+    "%s: 그림에 보이는 공문 글에 정답 값이나 정답 낱말이 그대로 들어 있지 않다",
+    (_id, p) => {
+      const card = p.scene.card;
+      if (card === undefined) return;
+      const text = cardById(card).text;
+      const answer = p.quiz.options[p.quiz.answer] ?? "";
+      expect(text).not.toContain(answer);
+      expect(text).not.toContain(answer.replace(/[^\d]/g, "") || "\u0000");
+      // 지원금이 없는지(0)를 묻는 문제라면 「없습니다」가 답을 알려 준다
+      if (rightValue(p) === 0) expect(text).not.toMatch(/지원금은 없/);
+    },
+  );
+
+  it("공문 글 검사는 답을 알려 주는 글을 잡는다(궤도 이탈 글과 ✦0)", () => {
+    expect(cardById(11).text).toMatch(/지원금은 없/);
+  });
 });
 
 describe("글 말투", () => {

@@ -285,7 +285,7 @@ export function sumsValue(ask: SumsAsk, variant?: SumsVariant): number {
         TUTORIAL_BOARD,
         ask.from,
         ask.to,
-        variant === "noAgain" ? { again: false } : {},
+        variant === "noAgain" ? { allowAgain: false } : {},
       );
   }
 }
@@ -312,8 +312,10 @@ export function judgeSums(
 export type WhereVariant =
   /** 모든 칸에 똑같이 멈춘다고 본다 */
   | "uniform"
-  /** 「궤도 이탈」과 세 번째 더블이 소행성대로 보낸다는 것을 모른다 */
-  | "noOrbit"
+  /** 「궤도 이탈」이 소행성대로 보낸다는 것을 모른다 */
+  | "noOrbitCard"
+  /** 세 번째 더블이 소행성대로 보낸다는 것을 모른다(어느 문제의 개념도 아니다: 빼도 답이 그대로인지 시험이 본다) */
+  | "noTripleJail"
   /** 「관측지 초청」이 관측지로 보낸다는 것을 모른다 */
   | "noInvite"
   /** 「혜성 꼬리」가 혜성으로 보낸다는 것을 모른다 */
@@ -331,10 +333,10 @@ export function ratesUnder(variant?: WhereVariant): readonly number[] {
   switch (variant) {
     case "uniform":
       return TUTORIAL_BOARD.squares.map(() => 1);
-    case "noOrbit":
-      return rounded(
-        landingRate(TUTORIAL_BOARD, { ignoreCards: [11], tripleJail: false }),
-      );
+    case "noOrbitCard":
+      return rounded(landingRate(TUTORIAL_BOARD, { ignoreCards: [11] }));
+    case "noTripleJail":
+      return rounded(landingRate(TUTORIAL_BOARD, { tripleJail: false }));
     case "noInvite":
       return rounded(landingRate(TUTORIAL_BOARD, { ignoreCards: [13] }));
     case "noCometCard":
@@ -424,8 +426,8 @@ export const SUMS_CONCEPT_VARIANT: Readonly<Record<SumsConcept, SumsVariant>> =
   };
 
 export type WhereConcept =
-  /** 「궤도 이탈」·세 번째 더블이 소행성대로 */
-  | "orbit"
+  /** 「궤도 이탈」이 소행성대로 */
+  | "orbitCard"
   /** 「관측지 초청」이 관측지로 */
   | "invite"
   /** 「혜성 꼬리」가 혜성으로 */
@@ -438,7 +440,7 @@ export type WhereConcept =
 export const WHERE_CONCEPT_VARIANT: Readonly<
   Record<WhereConcept, WhereVariant>
 > = {
-  orbit: "noOrbit",
+  orbitCard: "noOrbitCard",
   invite: "noInvite",
   cometCard: "noCometCard",
   longRun: "firstRoll",
@@ -483,7 +485,7 @@ function sumsQuestion(f: Facts, ask: SumsAsk): string {
     case "double":
       return "주사위 둘을 한 번 굴려 더블이 나올 확률은 얼마일까요?";
     case "triple":
-      return "한 차례에 더블이 세 번 연달아 나와 소행성대에 걸릴 확률은 얼마일까요?";
+      return "공문 「궤도 이탈」로 차례가 먼저 끝나는 경우는 빼고 주사위만 보면, 한 차례에 더블이 세 번 연달아 나와 소행성대에 걸릴 확률은 얼마일까요?";
     case "turn":
       return `내 우주선은 ${starAt(ask.from)}에 있어요. ${f.add("ahead", "", distance(ask.from, ask.to))}의 ${starAt(ask.to)}에, 더블로 한 번 더 굴리는 것까지 넣어 이번 차례 안에 한 번이라도 멈출 확률은 얼마일까요?`;
   }
@@ -680,8 +682,7 @@ export const morePercent = (x: number, y: number) =>
 
 /** 판정에서 그 칸이 더 많은 까닭(문제 개념) */
 const REASON: Readonly<Record<WhereConcept, string>> = {
-  orbit:
-    "공문 「궤도 이탈」과 한 차례에 세 번 연달아 나온 더블이 우주선을 소행성대로 보내기 때문이에요.",
+  orbitCard: "공문 「궤도 이탈」이 우주선을 소행성대로 보내기 때문이에요.",
   invite: "공문 「관측지 초청」이 우주선을 관측지로 보내기 때문이에요.",
   cometCard: "공문 「혜성 꼬리」가 우주선을 혜성으로 보내기 때문이에요.",
   longRun: "",
@@ -806,7 +807,7 @@ function whereProblem(spec: WhereSpec): WhereProblem {
 const WHERE_SPECS: WhereSpec[] = [
   {
     id: "asteroid",
-    concept: "orbit",
+    concept: "orbitCard",
     ask: { kind: "rate", a: ASTEROID, b: squareOfStar("Sirius") },
   },
   {
@@ -817,7 +818,7 @@ const WHERE_SPECS: WhereSpec[] = [
   {
     id: "comet",
     concept: "cometCard",
-    ask: { kind: "rate", a: COMET, b: squareOfStar("Arcturus") },
+    ask: { kind: "rate", a: COMET, b: squareOfStar("Algenib") },
   },
   {
     id: "long-run",

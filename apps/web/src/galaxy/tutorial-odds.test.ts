@@ -292,6 +292,12 @@ describe("「어디에 많이 멈추나」 문제가 가르치는 개념 때문�
     },
   );
 
+  it("소행성대 문제는 「궤도 이탈」 하나만 가르친다: 세 번째 더블만 모르는 풀이로도 답이 그대로다", () => {
+    const p = WHERE_PROBLEMS.find((x) => x.id === "asteroid") as WhereProblem;
+    expect(p.concept).toBe("orbitCard");
+    expect(judgeWhere(p.ask, "noTripleJail")).toBe(p.quiz.answer);
+  });
+
   it("가르치는 개념 다섯을 모두 문제로 묻는다", () => {
     expect([...new Set(WHERE_PROBLEMS.map((p) => p.concept))].sort()).toEqual(
       (Object.keys(WHERE_CONCEPT_VARIANT) as WhereConcept[]).slice().sort(),
@@ -555,7 +561,7 @@ const SUMS_RULE: Record<SumsConcept, RegExp> = {
   again: /더블이 나오면 멈춘 칸에서 할 일을 하고 \*\*한 번 더\*\* 굴려요/,
 };
 const WHERE_RULE: Record<WhereConcept, RegExp> = {
-  orbit:
+  orbitCard:
     /공문 「궤도 이탈」과, 한 차례에 더블.*세 번 연달아 나오는 것이 우주선을 소행성대로 보내요/,
   invite: /공문 「관측지 초청」은 관측지로/,
   cometCard: /공문 「혜성 꼬리」는 혜성으로 보내요/,

@@ -82,6 +82,9 @@ describe("이번 차례에 한 칸에 한 번이라도 멈출 확률", () => {
       }
     }
     expect(hitChance(board, 9, 21)).toBeCloseTo(hand, 12);
-    expect(hitChance(board, 9, 21, { again: false })).toBeCloseTo(1 / 36, 12);
+    expect(hitChance(board, 9, 21, { allowAgain: false })).toBeCloseTo(
+      1 / 36,
+      12,
+    );
   });
 });
