@@ -196,8 +196,11 @@ export interface Selector<S, M extends CardMove, C extends string> {
   passes: (c: Comparison<M>, options: readonly M[], concept: C) => boolean;
   /** 고수 컴퓨터가 정답과 같은 수를 고르는가 */
   expertAgrees: (scene: S, answer: M) => boolean;
-  /** 단원 개념을 모두 모르는 판정이 그 문제의 정답(보기 0번)을 고르는가. 주면 묶음마다 이 판정이 반 넘게 틀리게 고른다 */
-  naiveAllRight?: (scene: S, options: readonly M[]) => boolean;
+  /**
+   * 그 문제(개념 `concept`)를 가르치는 단원의 개념을 모두 모르는 판정이 정답(보기 0번)을 고르는가.
+   * 주면 묶음마다 이 판정이 반 넘게 틀리게 고른다
+   */
+  naiveAllRight?: (scene: S, options: readonly M[], concept: C) => boolean;
   /** 단원 묶음에 더해 개념마다의 문제 묶음에도 지름길·모두 모르는 판정 검사를 한다 */
   conceptGroups?: boolean;
 }
@@ -252,7 +255,7 @@ export function groupFaults<S, M extends CardMove, C extends string>(
       if (!shortcutOk(h, target)) out.push(`${name}: ${s} ${h}/${target}`);
     if (rules.naiveAllRight) {
       const right = members.filter((p) =>
-        rules.naiveAllRight?.(p.scene as S, p.options),
+        rules.naiveAllRight?.(p.scene as S, p.options, p.concept),
       ).length;
       if (right >= target / 2)
         out.push(`${name}: 개념을 모두 모르는 판정 ${right}/${target}`);

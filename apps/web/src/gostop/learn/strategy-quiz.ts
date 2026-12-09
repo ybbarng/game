@@ -382,6 +382,18 @@ export const lessonOf = (c: StrategyConcept): string => {
   return id;
 };
 
+/** 그 개념을 가르치는 단원의 개념을 모두 모르는 판정(박 피하기는 피박·광박 둘 다 모름)이 정답(보기 0번)을 고르는가 */
+export const naiveAllRight = (
+  scene: CountScene,
+  options: readonly Move[],
+  concept: StrategyConcept,
+) =>
+  pickWith(
+    scene,
+    options,
+    knowingWithout(...(LESSON_CONCEPTS[lessonOf(concept)] ?? [])),
+  ) === 0;
+
 /*
  * 화면 보기 차례(가·나·다를 차례로 돌림)와 지름길 풀이(낼 카드의 종류를 고른다·피한다, 같은 카드를 피한다)는
  * 화투 공용 셈(`hwatu/learn/strategy-pick.ts`)을 쓴다. 고스톱 단원은 낼 카드만 보는 지름길을 쓴다
