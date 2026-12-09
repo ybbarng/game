@@ -18,8 +18,8 @@ describe("민화투 배우기 단원은 처음 쓸 때 만든다", () => {
     expect(YAKNAME_STEP_QUIZ.size).toBe(0);
     minhwatuLessons();
     expect(SETTLE_STEP_QUIZ.size).toBe(21);
-    expect(TURN_STEP_QUIZ.size).toBe(14);
-    expect(YAKNAME_STEP_QUIZ.size).toBe(8);
+    expect(TURN_STEP_QUIZ.size).toBe(28);
+    expect(YAKNAME_STEP_QUIZ.size).toBe(20);
     // 두 번째부터는 같은 목록을 돌려준다
     expect(minhwatuLessons()).toBe(minhwatuLessons());
   });

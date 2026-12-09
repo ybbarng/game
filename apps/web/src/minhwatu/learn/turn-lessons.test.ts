@@ -13,7 +13,11 @@ import {
 } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
-import { boardProblems } from "@/hwatu/learn/realism";
+import {
+  boardProblems,
+  flowProblems,
+  monthCountProblems,
+} from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 import { optionShortcutFaults } from "@/tutorial/option-shortcuts";
 
@@ -26,12 +30,14 @@ import {
 } from "./turn-lessons";
 import {
   countsOf,
+  dealerByNumber,
   dealOf,
   dealWith,
   type EndScene,
   engineAnswer,
   engineFlip,
   engineRound,
+  FLOOR_TAGS,
   type FlipScene,
   FULL,
   fittingOptions,
@@ -40,12 +46,15 @@ import {
   lastSeatOf,
   ME,
   PLAYERS_LABEL,
+  REDEAL_NONE,
   rulesFor,
   sceneDeal,
+  seatName,
   TURN_CONCEPTS,
   type TurnConcept,
   type TurnFact,
   toldTurn,
+  topSeats,
   turnAnswer,
 } from "./turn-quiz";
 
@@ -287,25 +296,18 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 });
 
 describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못한다", () => {
-  /** 개념 묶음: 같은 규칙 무리를 가르치는 문제들(단원 전체도 한 묶음) */
-  const GROUPS: Record<string, readonly TurnConcept[]> = {
-    단원: TURN_CONCEPTS,
-    뒤집기: ["flip-onto", "flip-pair", "flip-choose"],
-    "나누기와 선": [
-      "deal-two",
-      "deal-four",
-      "redeal",
-      "dealer-winner",
-      "dealer-tie",
-    ],
-  };
-  it.each(Object.entries(GROUPS))(
+  /** 묶음: 단원 전체와 개념마다 */
+  const GROUPS: [string, readonly TurnConcept[]][] = [
+    ["단원", TURN_CONCEPTS],
+    ...TURN_CONCEPTS.map((c) => [c, [c]] as [string, TurnConcept[]]),
+  ];
+  it.each(GROUPS)(
     "%s 묶음: 어느 지름길(보기 글·수·자리·글자 수로 빼고 고르기, 여럿이면 기대값)도 3분의 2에 못 미친다",
     (_name, concepts) => {
       const problems = QUIZZES.filter((q) =>
         concepts.includes(q.data.concept),
       ).map((q) => ({ options: q.step.options, answer: q.step.answer }));
-      expect(problems.length).toBeGreaterThanOrEqual(5);
+      expect(problems.length).toBeGreaterThanOrEqual(4);
       expect(optionShortcutFaults(problems)).toEqual([]);
     },
   );
@@ -375,36 +377,43 @@ function flipProblems(scene: FlipScene): string[] {
   if (floorHasFour(scene.floor)) out.push("바닥에 같은 달 넉 장");
   const { done, deck } = countsOf(scene);
   if (deck < 1) out.push("더미가 비었다");
-  // 차례마다 낸 카드와 뒤집은 카드 두 장이 바닥이나 먹은 패로 간다
-  const first = dealOf(scene.players).floor;
-  const captured = scene.captured.flat().length;
-  if (scene.floor.length + captured !== first + 2 * done)
-    out.push(
-      `바닥 ${scene.floor.length}장 + 먹은 패 ${captured}장 ≠ 처음 바닥 ${first}장 + ${done}차례 × 2장`,
-    );
-  // 한 차례에 두 번까지 먹으니, 한 사람이 가진 달 수는 그 사람이 둔 차례 × 2를 넘지 못한다
+  // 화투 공용 판 흐름: 차례마다 낸 카드와 뒤집은 카드 두 장이 바닥이나 먹은 패로 간다
+  out.push(
+    ...flowProblems({
+      floor: scene.floor.length,
+      captured: scene.captured.flat().length,
+      firstFloor: dealOf(scene.players).floor,
+      played: 2 * done,
+    }),
+  );
+  // 화투 공용 달 수: 한 사람이 먹을 기회는 그 사람이 둔 차례 × 2
   const hand = dealOf(scene.players).hand;
   const n = scene.players;
   const before = scene.before ?? 0;
-  for (const [seat, pile] of scene.captured.entries()) {
-    const turns =
-      hand - scene.left + (seat !== ME && seat >= n - before ? 1 : 0);
-    const months = new Set(pile.map(monthOf)).size;
-    if (months > 2 * turns)
-      out.push(`${seat}번 자리 ${turns}차례에 ${months}달`);
-  }
+  out.push(
+    ...monthCountProblems(
+      scene.captured,
+      scene.captured.map(
+        (_, seat) =>
+          2 * (hand - scene.left + (seat !== ME && seat >= n - before ? 1 : 0)),
+      ),
+    ),
+  );
   return out;
 }
 
-/** 판 끝 장면이 실제 판에서 나올 수 있는지: 48장, 달마다 0·2·4장, 사람마다 달 수 ≤ 손패 × 2 */
+/** 판 끝 장면이 실제 판에서 나올 수 있는지: 48장, 달마다 0·2·4장, 사람마다 달 수 ≤ 먹을 기회(손패 + 뒤집는 장수) */
 function endProblems(scene: EndScene): string[] {
-  const out = boardProblems({ captured: scene.captured, others: [] });
-  const cap = 2 * dealOf(scene.players).hand;
-  for (const [seat, pile] of scene.captured.entries()) {
-    const months = new Set(pile.map(monthOf)).size;
-    if (months > cap) out.push(`${seat}번 자리 ${months}달`);
-  }
-  return out;
+  const { hand, floor, deck } = dealOf(scene.players);
+  void floor;
+  const chances = hand + Math.ceil(deck / scene.players);
+  return [
+    ...boardProblems({ captured: scene.captured, others: [] }),
+    ...monthCountProblems(
+      scene.captured,
+      scene.captured.map(() => chances),
+    ),
+  ];
 }
 
 describe("실제 판에서 나올 수 있는 장면", () => {
@@ -434,7 +443,7 @@ describe("실제 판에서 나올 수 있는 장면", () => {
     };
     expect(flipProblems(good)).toEqual([]);
     expect(flipProblems({ ...good, left: 5 })).toContain(
-      "바닥 6장 + 먹은 패 6장 ≠ 처음 바닥 6장 + 6차례 × 2장",
+      "바닥 6장 + 먹은 패 6장 ≠ 처음 바닥 6장 + 낸·뒤집은 카드 12장",
     );
     expect(
       flipProblems({
@@ -448,19 +457,33 @@ describe("실제 판에서 나올 수 있는 장면", () => {
     ).toContain("5월 먹은 패 3장");
   });
 
-  it("다시 섞기 장면은 처음 바닥 장수이고, 겹친 카드가 없다", () => {
+  it("다시 섞기 바닥 후보는 저마다 처음 바닥 장수이고 겹친 카드가 없으며, 같은 달 넉 장인 바닥은 꼭 하나다(다른 바닥에는 같은 달 석 장이 섞인다)", () => {
     for (const { name, data } of QUIZZES) {
       if (data.kind !== "redeal") continue;
-      expect(data.floor, name).toHaveLength(dealOf(data.players).floor);
-      expect(new Set(data.floor).size, name).toBe(data.floor.length);
+      for (const floor of data.floors) {
+        expect(floor, name).toHaveLength(dealOf(data.players).floor);
+        expect(new Set(floor).size, name).toBe(floor.length);
+      }
+      expect(
+        data.floors.filter((f) => floorHasFour(f)),
+        name,
+      ).toHaveLength(1);
+      for (const f of data.floors.filter((x) => !floorHasFour(x)))
+        expect(
+          f.some(
+            (id) => f.filter((x) => monthOf(x) === monthOf(id)).length === 3,
+          ),
+          name,
+        ).toBe(true);
     }
   });
 
-  it("판 끝 장면은 48장, 달마다 0·2·4장, 사람마다 달 수가 둔 차례 × 2 이하이고, 마지막 차례 자리가 같은 달 둘을 가졌다", () => {
+  it("판 끝 장면은 48장, 달마다 0·2·4장, 사람마다 달 수가 먹을 기회 이하이고, 마지막 차례 자리가 같은 달 둘을 가졌다", () => {
     for (const { name, data } of QUIZZES) {
       if (data.kind !== "dealer") continue;
       expect(endProblems(data.scene), name).toEqual([]);
-      const last = data.scene.captured[lastSeatOf(3, data.dealer)] ?? [];
+      const last =
+        data.scene.captured[lastSeatOf(data.scene.players, data.dealer)] ?? [];
       expect(
         last.some(
           (id) => last.filter((x) => monthOf(x) === monthOf(id)).length >= 2,
@@ -478,6 +501,13 @@ describe("실제 판에서 나올 수 있는 장면", () => {
 });
 
 describe("질문이 말하는 장면은 그림과 맞는다", () => {
+  it("물음과 그림이 똑같아 보이는 문제가 둘 없다", () => {
+    const looks = QUIZZES.map(({ step: st }) =>
+      JSON.stringify([st.question, st.scene?.rows ?? null]),
+    );
+    expect(new Set(looks).size).toBe(looks.length);
+  });
+
   it("뒤집기: 바닥·낼 카드·뒤집을 카드 줄과 그림 위 인원, 고를 카드는 물음에", () => {
     for (const { step: st, data } of QUIZZES) {
       if (data.kind !== "flip") continue;
@@ -510,12 +540,15 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
       }
   });
 
-  it("다시 섞기: 그림은 처음 깐 바닥 한 줄이다", () => {
+  it("다시 섞기: 그림은 바닥 후보마다 가·나·다 한 줄, 보기는 그 글자들과 「모두 그대로 시작해요」", () => {
     for (const { step: st, data } of QUIZZES) {
       if (data.kind !== "redeal") continue;
-      expect(st.scene?.rows.map((r) => r.cards.map((c) => c.id))).toEqual([
-        data.floor,
-      ]);
+      expect(st.scene?.rows.map((r) => r.cards.map((c) => c.id))).toEqual(
+        data.floors,
+      );
+      const tags = FLOOR_TAGS.slice(0, data.floors.length);
+      expect(st.scene?.rows.map((r) => r.label)).toEqual(tags);
+      expect([...st.options].sort()).toEqual([...tags, REDEAL_NONE].sort());
     }
   });
 
@@ -523,7 +556,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     for (const { step: st, data } of QUIZZES) {
       if (data.kind !== "dealer") continue;
       expect(st.question).toContain(
-        ["나", "지우", "하준"][data.dealer] as string,
+        `첫 판의 선은 ${seatName(data.scene.players, data.dealer)}`,
       );
       for (const f of TURN_STEP_FACTS.get(st) ?? [])
         if (f.kind === "score") expect(st.question).toContain(toldTurn(f));
@@ -533,14 +566,34 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
     }
   });
 
-  it("그림 속 글(줄 이름·인원)에 숫자와 정답 보기가 없다", () => {
+  it("선: 동점 문제는 앞 판 선이 1등이 아니고, 「1등 가운데 자리 번호가 앞인 사람」으로 고르면 틀린다(세 셈이 모두 갈린다)", () => {
+    let ties = 0;
+    for (const { name, step: st, data } of QUIZZES) {
+      if (data.kind !== "dealer") continue;
+      const top = topSeats(data.scene, data.dealer);
+      expect(top, name).not.toContain(data.dealer);
+      if (top.length < 2) continue;
+      ties++;
+      const byNumber = seatName(
+        data.scene.players,
+        dealerByNumber(data.scene, data.dealer),
+      );
+      expect(byNumber, name).not.toBe(st.options[st.answer]);
+      expect(st.options, name).toContain(byNumber);
+    }
+    expect(ties).toBe(4);
+  });
+
+  it("그림 속 글(줄 이름·인원)에 숫자가 없고, 정답 보기는 가·나·다 글자가 아니면 없다", () => {
     for (const { step: st } of QUIZZES) {
       const text = [
         st.scene?.caption ?? "",
         ...(st.scene?.rows ?? []).map((r) => r.label ?? ""),
       ].join(" ");
       expect(text).not.toMatch(/\d/);
-      expect(text).not.toContain(st.options[st.answer]);
+      const answer = st.options[st.answer] as string;
+      if (!(FLOOR_TAGS as readonly string[]).includes(answer))
+        expect(text).not.toContain(answer);
     }
   });
 });
@@ -556,15 +609,11 @@ const TAUGHT_BY: Record<TurnConcept, RegExp> = {
     /낸 카드가 바닥의 같은 달 하나를 먹었으면 그 달이 바닥에 없어, 뒤집은 카드는 바닥에 놓여요/,
   "flip-choose":
     /낸 카드가 바닥의 같은 달 둘 가운데 하나를 골라 먹었으면, 뒤집은 카드가 바닥에 남은 그 달 카드를 먹어요/,
-  "deal-two":
-    /둘이서 하면 손패 \*\*10장\*\*씩, 바닥 \*\*8장\*\*, 더미 \*\*20장\*\*이에요/,
-  "deal-four":
-    /넷이서 하면 손패 \*\*5장\*\*씩, 바닥 \*\*8장\*\*, 더미 \*\*20장\*\*이에요/,
+  deal: /둘이서 하면 손패 \*\*10장\*\*씩, 바닥 \*\*8장\*\*, 더미 \*\*20장\*\*이에요\.\n넷이서 하면 손패 \*\*5장\*\*씩, 바닥 \*\*8장\*\*, 더미 \*\*20장\*\*이에요/,
   redeal:
     /처음 깐 바닥에 같은 달 카드 \*\*4장\*\*이 다 깔리면 .*다시 섞어 나눠요/,
-  "dealer-winner": /다음 판의 선은 앞 판에서 판 점수가 가장 높은 사람이에요/,
-  "dealer-tie":
-    /판 점수가 가장 높은 사람이 여럿이면, 앞 판 선부터 자리 차례로 보아 그 가운데 먼저 오는 사람이 선이에요/,
+  dealer:
+    /다음 판의 선은 앞 판에서 판 점수가 가장 높은 사람이에요\.\n판 점수가 가장 높은 사람이 여럿이면, 앞 판 선부터 자리 차례로 보아 그 가운데 먼저 오는 사람이 선이에요/,
 };
 
 describe("단원은 아무 차례로 시작할 수 있다", () => {
@@ -594,7 +643,8 @@ describe("글과 자리", () => {
   it("배우기 목록에서 「뒤집기와 고르기」 바로 뒤에 놓인다", () => {
     const list = minhwatuLessons().map((l) => l.id);
     expect(list[list.indexOf("flip") + 1]).toBe(TURN_LESSON_ID);
-    expect(QUIZZES).toHaveLength(14);
+    // 개념마다 넷, 선은 1등 하나 넷과 동점 넷
+    expect(QUIZZES).toHaveLength(28);
   });
 });
 

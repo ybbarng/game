@@ -295,32 +295,29 @@ export function engineRound(
  * - flip-choose: 낸 카드가 바닥 둘 가운데 하나를 골라 먹었으면 뒤집은 카드가 남은 하나를 먹는다
  *   (모르면: 그 달은 이미 먹었다고 보고 뒤집은 카드를 바닥에 놓는다)
  * 나누기
- * - deal-two: 둘이서는 손패 열 장·바닥 여덟 장(모르면: 셋이서와 같은 장수로 센다)
- * - deal-four: 넷이서는 손패 다섯 장·바닥 여덟 장(모르면: 셋이서와 같은 장수로 센다)
- * - redeal: 처음 깐 바닥에 같은 달 넉 장이 깔리면 다시 섞어 나눈다(모르면: 그대로 시작한다)
+ * - deal: 인원마다 나누는 장수가 다르다(둘이서 손패 열·바닥 여덟, 넷이서 손패 다섯·바닥 여덟)(모르면: 셋이서와 같은 장수로 센다)
+ * - redeal: 처음 깐 바닥에 같은 달 넉 장이 깔리면 다시 섞어 나눈다(모르면: 어느 바닥이든 그대로 시작한다)
  * 선
- * - dealer-winner: 다음 판 선은 앞 판 1등(모르면: 앞 판 선이 그대로 선이다)
- * - dealer-tie: 1등이 여럿이면 앞 판 선부터 자리 차례로 보아 먼저 오는 사람(모르면: 1등 가운데 자리 번호가 앞인 사람)
+ * - dealer: 다음 판 선은 앞 판 1등, 1등이 여럿이면 앞 판 선부터 자리 차례로 보아 먼저 오는 1등(모르면: 앞 판 선이 그대로 선이다).
+ *   「1등이 여럿일 때」를 따로 개념으로 두지 않는다. 그 개념만 모르는 셈이 동점 문제를 맞히려면 「1등」만 모르는 셈도 맞혀야 하는데
+ *   (같은 단원 다른 개념만 모르면 정답), 그러면 둘 다 모르는 셈(앞 판 선 그대로)도 늘 맞힌다. 대신 동점 문제는 앞 판 선이 1등이
+ *   아니고, 「1등 가운데 자리 번호가 앞인 사람」으로 고르면 틀리는 장면만 쓴다(`dealerByNumber`, 시험이 본다)
  */
 export type TurnConcept =
   | "flip-onto"
   | "flip-pair"
   | "flip-choose"
-  | "deal-two"
-  | "deal-four"
+  | "deal"
   | "redeal"
-  | "dealer-winner"
-  | "dealer-tie";
+  | "dealer";
 
 export const TURN_CONCEPTS: readonly TurnConcept[] = [
   "flip-onto",
   "flip-pair",
   "flip-choose",
-  "deal-two",
-  "deal-four",
+  "deal",
   "redeal",
-  "dealer-winner",
-  "dealer-tie",
+  "dealer",
 ];
 
 export type Knows = ReadonlySet<TurnConcept>;
@@ -350,7 +347,8 @@ export type TurnQuiz =
       kind: "redeal";
       concept: TurnConcept;
       players: PlayerCount;
-      floor: string[];
+      /** 처음 깐 바닥 후보(가·나·다…). 같은 달 넉 장인 바닥은 많아야 하나 */
+      floors: string[][];
       options: readonly string[];
     }
   | {
@@ -361,13 +359,32 @@ export type TurnQuiz =
       options: readonly string[];
     };
 
-/** 다시 섞기 문제의 보기 글 */
-export const REDEAL_TEXT = {
-  redeal: "다시 섞어 나눠요",
-  start: "그대로 시작해요",
-  /** 어느 셈도 고르지 않는 보기(선이 그 달을 가져간다는 규칙은 없다) */
-  take: "그 달 카드를 선이 가져가요",
-} as const;
+/** 기록(edge-problems.json)에 남기는 꼴: 판 끝 장면은 달마다 글(`endSceneOf` 입력)로 */
+export type TurnRecord =
+  | Extract<TurnQuiz, { kind: "flip" | "deal" | "redeal" }>
+  | {
+      kind: "dealer";
+      concept: TurnConcept;
+      players: PlayerCount;
+      months: string[];
+      dealer: number;
+      options: string[];
+    };
+
+export const turnQuizOf = (r: TurnRecord): TurnQuiz =>
+  r.kind === "dealer"
+    ? {
+        kind: "dealer",
+        concept: r.concept,
+        scene: endSceneOf(r.players, r.months),
+        dealer: r.dealer,
+        options: r.options,
+      }
+    : r;
+
+/** 다시 섞기 문제: 바닥 후보 글자와, 어느 바닥도 다시 섞지 않는다는 보기 */
+export const FLOOR_TAGS = ["가", "나", "다"] as const;
+export const REDEAL_NONE = "모두 그대로 시작해요";
 
 /** 그 앎으로 센 뒤집기 차례: 먹은 카드 수와 차례 뒤 바닥 장수 */
 export function flipWith(
@@ -419,9 +436,7 @@ export function flipWith(
 
 /** 그 앎으로 센 처음 나누는 장수 */
 export function dealWith(players: PlayerCount, part: DealPart, knows: Knows) {
-  const knowsIt =
-    players === 3 ||
-    (players === 2 ? knows.has("deal-two") : knows.has("deal-four"));
+  const knowsIt = players === 3 || knows.has("deal");
   const size = DEAL_SIZES[knowsIt ? players : 3];
   const value =
     part === "hand"
@@ -432,6 +447,17 @@ export function dealWith(players: PlayerCount, part: DealPart, knows: Knows) {
   return value;
 }
 
+/** 판 점수가 가장 높은 자리들(엔진이 판을 끝내며 매긴 판 점수) */
+export function topSeats(scene: EndScene, dealer: number): number[] {
+  const { totals } = engineRound(scene, dealer);
+  const best = Math.max(...totals);
+  return totals.flatMap((t, seat) => (t === best ? [seat] : []));
+}
+
+/** 「1등 가운데 자리 번호가 앞인 사람」으로 고르는 잘못 읽기(동점 문제가 이것으로 풀리지 않는지 시험이 본다) */
+export const dealerByNumber = (scene: EndScene, dealer: number) =>
+  Math.min(...topSeats(scene, dealer));
+
 /** 그 앎으로 본 다음 판 선(판 점수 합계는 엔진으로 센다) */
 export function dealerWith(
   scene: EndScene,
@@ -439,11 +465,8 @@ export function dealerWith(
   knows: Knows,
 ): number {
   const n = scene.players;
-  const { totals } = engineRound(scene, dealer);
-  if (!knows.has("dealer-winner")) return dealer;
-  const best = Math.max(...totals);
-  const winners = totals.flatMap((t, seat) => (t === best ? [seat] : []));
-  if (!knows.has("dealer-tie")) return Math.min(...winners);
+  if (!knows.has("dealer")) return dealer;
+  const winners = topSeats(scene, dealer);
   for (let k = 0; k < n; k++) {
     const seat = (dealer + k) % n;
     if (winners.includes(seat)) return seat;
@@ -459,12 +482,22 @@ export function answerWith(q: TurnQuiz, knows: Knows): string {
     case "deal":
       return `${dealWith(q.players, q.part, knows)}장`;
     case "redeal":
-      return knows.has("redeal") && floorHasFour(q.floor)
-        ? REDEAL_TEXT.redeal
-        : REDEAL_TEXT.start;
+      return knows.has("redeal")
+        ? redealAnswer(q.floors, floorHasFour)
+        : REDEAL_NONE;
     case "dealer":
       return seatName(q.scene.players, dealerWith(q.scene, q.dealer, knows));
   }
+}
+
+/** 다시 섞는 바닥의 글자(없으면 「모두 그대로」). 여럿이면 판정할 수 없다 */
+function redealAnswer(
+  floors: readonly string[][],
+  redeals: (floor: readonly string[]) => boolean,
+): string {
+  const hit = floors.flatMap((f, i) => (redeals(f) ? [FLOOR_TAGS[i]] : []));
+  if (hit.length > 1) throw new Error("다시 섞는 바닥이 둘 넘게 있다");
+  return hit[0] ?? REDEAL_NONE;
 }
 
 /** 엔진으로 센 답(보기 글) */
@@ -477,7 +510,7 @@ export function engineAnswer(q: TurnQuiz): string {
       return `${d[q.part]}장`;
     }
     case "redeal":
-      return floorHasFour(q.floor) ? REDEAL_TEXT.redeal : REDEAL_TEXT.start;
+      return redealAnswer(q.floors, floorHasFour);
     case "dealer":
       return seatName(q.scene.players, engineRound(q.scene, q.dealer).next);
   }

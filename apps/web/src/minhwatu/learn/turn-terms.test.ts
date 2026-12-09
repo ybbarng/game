@@ -15,6 +15,7 @@ const TERMS: OrderedTerm[] = [
     define: /\*\*선\*\*이라고/,
   },
   { term: "판 점수", use: /판 점수/, define: /\*\*판 점수\*\*라고/ },
+  { term: "본", use: /(^|[^가-힣])본/, define: /\(\*\*본\*\*\)/ },
   { term: "먹다", use: /먹/, define: /\*\*먹는다\*\*고/ },
 ];
 

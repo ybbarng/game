@@ -23,7 +23,7 @@ import {
   yaksOf,
 } from "@game/minhwatu-engine";
 
-import type { EndScene } from "./turn-quiz";
+import { type EndScene, endSceneOf } from "./turn-quiz";
 
 export const ME = 0;
 
@@ -38,22 +38,22 @@ export const rulesFor = (players: PlayerCount): MinhwatuRules => ({
  * 문제가 가르치는 개념과, 모르면 하는 셈
  * - month-four: 5·10·12월 넉 장이 약(초약·풍약·비약)(모르면: 같은 달 넉 장 약을 세지 않는다)
  * - ribbon-three: 1·2·3월 붉은 띠(홍단), 6·9·10월 파란 띠(청단)가 약(모르면: 이 두 띠 약을 세지 않는다)
- * - chodan: 기본 규칙에서 4·5·7월 띠(초단)도 약(모르면: 초단을 세지 않는다)
- * - saodong: 기본 규칙에서 11월 넉 장(사오동)은 약이 아니다(모르면: 사오동도 약으로 센다)
+ * - basic-rules: 옵션으로 켜고 끄는 약의 기본 규칙 값. 초단(4·5·7월 띠)은 약이고, 사오동(11월 넉 장)은 약이 아니다
+ *   (모르면: 옵션 기본값을 반대로 안다. 초단을 세지 않고 사오동을 센다).
+ *   초단·사오동을 따로 개념으로 두지 않는다. 「사오동은 약이 아니다」만 묻는 문제는 답이 늘 「약 없음」·「0점」·「없어요」라
+ *   그 개념 묶음은 「없다는 보기를 고른다」 지름길 하나로 모두 풀린다
  * - from-each: 약을 이루면 나머지 사람 한 사람마다 약 점수를 받는다(모르면: 약 점수를 한 번만 받는다)
  */
 export type YakNameConcept =
   | "month-four"
   | "ribbon-three"
-  | "chodan"
-  | "saodong"
+  | "basic-rules"
   | "from-each";
 
 export const YAKNAME_CONCEPTS: readonly YakNameConcept[] = [
   "month-four",
   "ribbon-three",
-  "chodan",
-  "saodong",
+  "basic-rules",
   "from-each",
 ];
 
@@ -80,31 +80,94 @@ export interface ReceiveQuiz {
   options: readonly string[];
 }
 
-export type YakNameQuiz = NameQuiz | ReceiveQuiz;
+/** 판이 끝났을 때 내 먹은 패로 이룬 약 점수 합(약 하나의 점수, 받는 사람 수는 곱하지 않는다) */
+export interface PointsQuiz {
+  kind: "points";
+  concept: YakNameConcept;
+  players: PlayerCount;
+  pile: string[];
+  options: readonly string[];
+}
+
+/** 먹은 패 여럿(가·나·다) 가운데 약을 이룬 것 고르기. 약을 이룬 패는 많아야 하나 */
+export interface PickQuiz {
+  kind: "pick";
+  concept: YakNameConcept;
+  players: PlayerCount;
+  piles: string[][];
+  options: readonly string[];
+}
+
+export type YakNameQuiz = NameQuiz | PointsQuiz | PickQuiz | ReceiveQuiz;
+
+/** 기록(edge-problems.json)에 남기는 꼴: 판 끝 장면은 달마다 글(`endSceneOf` 입력)로 */
+export type YakRecord =
+  | NameQuiz
+  | PointsQuiz
+  | PickQuiz
+  | {
+      kind: "receive";
+      concept: YakNameConcept;
+      players: PlayerCount;
+      months: string[];
+      yak: YakId;
+      options: string[];
+    };
+
+export const yakQuizOf = (r: YakRecord): YakNameQuiz =>
+  r.kind === "receive"
+    ? {
+        kind: "receive",
+        concept: r.concept,
+        scene: endSceneOf(r.players, r.months),
+        yak: r.yak,
+        options: r.options,
+      }
+    : r;
 
 export const NO_YAK = "약 없음";
+export const PILE_TAGS = ["가", "나", "다"] as const;
+export const NO_PILE = "약을 이룬 패가 없어요";
+/** 그 앎으로 약을 이룬 패가 둘 넘으면(보기에 없는 답) */
+const MANY_PILES = "약을 이룬 패가 여럿이에요";
 
 const MONTH_YAKS: readonly YakId[] = ["choyak", "pungyak", "biyak"];
 const RIBBON_YAKS: readonly YakId[] = ["hongdan", "cheongdan"];
 
-/** 그 앎으로 본 먹은 패의 약(엔진 약 판정을 거친다) */
-export function yaksWith(
+/** 그 앎으로 본 먹은 패의 약과 점수(엔진 약 판정을 거친다: 모르는 약은 규칙을 바꿔 넣거나 엔진이 낸 약에서 뺀다) */
+export function yakEntriesWith(
   pile: readonly string[],
   players: PlayerCount,
   knows: Knows,
-): YakId[] {
+): { id: YakId; value: number }[] {
   const rules: MinhwatuRules = {
     ...rulesFor(players),
-    ...(knows.has("chodan") ? {} : { chodan: false }),
-    ...(knows.has("saodong") ? {} : { saodong: true }),
+    ...(knows.has("basic-rules") ? {} : { chodan: false, saodong: true }),
   };
-  return yaksOf(pile, rules)
-    .map((y) => y.id)
-    .filter(
-      (id) =>
-        (knows.has("month-four") || !MONTH_YAKS.includes(id)) &&
-        (knows.has("ribbon-three") || !RIBBON_YAKS.includes(id)),
-    );
+  return yaksOf(pile, rules).filter(
+    (y) =>
+      (knows.has("month-four") || !MONTH_YAKS.includes(y.id)) &&
+      (knows.has("ribbon-three") || !RIBBON_YAKS.includes(y.id)),
+  );
+}
+
+export const yaksWith = (
+  pile: readonly string[],
+  players: PlayerCount,
+  knows: Knows,
+): YakId[] => yakEntriesWith(pile, players, knows).map((y) => y.id);
+
+const pointsText = (ys: readonly { value: number }[]) =>
+  `${ys.reduce((s, y) => s + y.value, 0)}점`;
+
+/** 약을 이룬 패의 글자(없으면 「없어요」) */
+function pickText(
+  piles: readonly string[][],
+  made: (pile: readonly string[]) => boolean,
+): string {
+  const hit = piles.flatMap((p, i) => (made(p) ? [PILE_TAGS[i]] : []));
+  if (hit.length > 1) return MANY_PILES;
+  return hit[0] ?? NO_PILE;
 }
 
 /** 약 목록을 보기 글로: 약 이름을 「·」로 잇거나 「약 없음」 */
@@ -131,14 +194,34 @@ export function yakValue(yak: YakId, players: PlayerCount): number {
 }
 
 export function answerWith(q: YakNameQuiz, knows: Knows): string {
-  if (q.kind === "name") return yakText(yaksWith(q.pile, q.players, knows));
-  return `${receiveWith(q, knows)}점`;
+  switch (q.kind) {
+    case "name":
+      return yakText(yaksWith(q.pile, q.players, knows));
+    case "points":
+      return pointsText(yakEntriesWith(q.pile, q.players, knows));
+    case "pick":
+      return pickText(
+        q.piles,
+        (p) => yakEntriesWith(p, q.players, knows).length > 0,
+      );
+    case "receive":
+      return `${receiveWith(q, knows)}점`;
+  }
 }
 
 export function engineAnswer(q: YakNameQuiz): string {
-  if (q.kind === "name")
-    return yakText(yaksOf(q.pile, rulesFor(q.players)).map((y) => y.id));
-  return `${engineReceive(q)}점`;
+  const engine = (pile: readonly string[], players: PlayerCount) =>
+    yaksOf(pile, rulesFor(players));
+  switch (q.kind) {
+    case "name":
+      return yakText(engine(q.pile, q.players).map((y) => y.id));
+    case "points":
+      return pointsText(engine(q.pile, q.players));
+    case "pick":
+      return pickText(q.piles, (p) => engine(p, q.players).length > 0);
+    case "receive":
+      return `${engineReceive(q)}점`;
+  }
 }
 
 export const fittingOptions = (q: YakNameQuiz, knows: Knows): number[] => {
@@ -163,7 +246,8 @@ export type YakNameFact =
   | { kind: "value"; yak: YakId; shown: string }
   | { kind: "months"; yak: YakId; shown: string }
   | { kind: "count"; yak: YakId; shown: string }
-  | { kind: "receive"; quiz: ReceiveQuiz; shown: string };
+  | { kind: "receive"; quiz: ReceiveQuiz; shown: string }
+  | { kind: "points"; quiz: PointsQuiz; shown: string };
 
 export const toldYakName = (fact: YakNameFact) => `**${fact.shown}**`;
 
@@ -199,6 +283,12 @@ export const yakFact = {
     kind: "receive",
     quiz,
     shown: `${engineReceive(quiz)}점`,
+  }),
+  /** 먹은 패로 이룬 약의 약 점수 합(엔진 약 판정) */
+  points: (quiz: PointsQuiz): YakNameFact => ({
+    kind: "points",
+    quiz,
+    shown: engineAnswer(quiz),
   }),
 };
 
