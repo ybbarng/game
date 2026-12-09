@@ -26,7 +26,7 @@ import {
 } from "@game/hwatu";
 
 import { PICTURED } from "@/hwatu/learn/card-quiz";
-import { ro, topic } from "@/lib/josa";
+import { obj, ro, subj, topic } from "@/lib/josa";
 
 import { GUKJIN_INFO } from "../settings";
 
@@ -328,8 +328,9 @@ export function scoreAnswer(quiz: ScoreQuiz): number {
  * 풀이(문제의 먹은 패 `cards`, 엔진이 센 값)
  * - tally: `part` 장수(`count`)와 점수(`shown`) · yakDone: 이룬 약 점수 · total: 모두 더한 점수
  * - gukjinAs: 국진을 `as`로 셀 때 모두 더한 점수 · gukjinPick: 엔진이 국진을 무엇으로 셌나
+ * - piParts: 피 장수를 보통 피·쌍피(피 몇 장)·국진(쌍피로 셀 때)으로 나눈 셈 · missing: 약 `yak` 카드 가운데 없는 달
  */
-export type MonthSet = Yak | "bitti" | "gukjin";
+export type MonthSet = Yak | "bitti" | "gukjin" | "bigwang" | "otherBirds";
 export type ScoreFact =
   | { kind: "start"; part: Kind; shown: string }
   | {
@@ -358,13 +359,36 @@ export type ScoreFact =
       as: "animal" | "pi";
       shown: string;
     }
-  | { kind: "gukjinPick"; cards: readonly string[]; shown: string };
+  | { kind: "gukjinPick"; cards: readonly string[]; shown: string }
+  | {
+      kind: "piParts";
+      cards: readonly string[];
+      plain: string;
+      ssang?: { count: string; as: string };
+      cup?: string;
+      shown: string;
+    }
+  | { kind: "missing"; cards: readonly string[]; yak: Yak; shown: string };
 
 const MONTH_SET_NAME: Record<MonthSet, string> = {
   ...YAK_NAME,
   bitti: "비띠",
   gukjin: "국진",
+  bigwang: "비광",
+  otherBirds: "새가 그려진 다른",
 };
+
+/** 고도리가 아닌, 새가 그려진 카드(학·봉황·제비) */
+export const OTHER_BIRDS = BIRD_PICTURED.filter(
+  (id) => !(GODORI as readonly string[]).includes(id),
+);
+
+/** 광 석·넉 장일 때 비광이 있는지 붙이는 말(다섯 장은 늘 비광이 들어 있어 붙이지 않는다) */
+function gwangPrefix(cards: readonly string[]): string {
+  const n = cards.filter((id) => cardOf(id).kind === "gwang").length;
+  if (n !== 3 && n !== 4) return "";
+  return cards.includes(BIGWANG) ? "비광이 섞인 " : "비광 없는 ";
+}
 export const AS_NAME = { animal: "열끗", pi: "쌍피" } as const;
 
 /** 근거 항목을 글에 넣는 꼴: 대상 이름 + 값 */
@@ -374,23 +398,33 @@ export function toldScore(fact: ScoreFact): string {
       // 「점수가 난다」는 고·스톱을 묻는 점수에 닿는다는 뜻으로 따로 가르쳐 「점수가 생겨요」로 쓴다
       return `${topic(KIND_NAME[fact.part])} **${fact.shown}**부터 점수가 생겨요`;
     case "rule": {
-      // 비광이 점수를 바꾸는 석·넉 장일 때만 「비광이 섞인」을 붙인다(다섯 장은 모두 모은 것)
-      const bi =
-        fact.part === "gwang" &&
-        fact.sample.includes(BIGWANG) &&
-        fact.sample.filter((id) => cardOf(id).kind === "gwang").length < 5;
-      return `${bi ? "비광이 섞인 " : ""}${KIND_NAME[fact.part]} **${fact.count}**이면 **${fact.shown}**`;
+      const pre = fact.part === "gwang" ? gwangPrefix(fact.sample) : "";
+      return `${pre}${KIND_NAME[fact.part]} **${fact.count}**이면 **${fact.shown}**`;
     }
     case "step":
-      return `한 장 더할 때마다 **${fact.shown}**`;
+      return `한 장 늘 때마다 **${fact.shown}**`;
     case "ssang":
       return `쌍피 한 장은 피 **${fact.shown}**`;
     case "yak":
       return `${YAK_NAME[fact.yak]} **${fact.shown}**`;
     case "months":
       return `${MONTH_SET_NAME[fact.set]} 카드는 **${fact.shown}**`;
-    case "tally":
-      return `${KIND_NAME[fact.part]} ${topic(`**${fact.count}**`)} **${fact.shown}**`;
+    case "tally": {
+      const pre = fact.part === "gwang" ? gwangPrefix(fact.cards) : "";
+      return `${pre}${KIND_NAME[fact.part]} ${topic(`**${fact.count}**`)} **${fact.shown}**`;
+    }
+    case "piParts": {
+      const pieces = [
+        `보통 피 **${fact.plain}**`,
+        ...(fact.ssang
+          ? [`쌍피 **${fact.ssang.count}**(피 **${fact.ssang.as}**)`]
+          : []),
+        ...(fact.cup ? [`쌍피로 센 국진(피 **${fact.cup}**)`] : []),
+      ];
+      return `피는 ${obj(pieces.join(", "))} 더해 **${fact.shown}**`;
+    }
+    case "missing":
+      return `${YAK_NAME[fact.yak]} 카드 가운데 ${subj(`**${fact.shown}**`)} 없어`;
     case "yakDone":
       return `${YAK_NAME[fact.yak]} **${fact.shown}**`;
     case "total":
@@ -466,8 +500,42 @@ export const scoreFact = {
     kind: "months",
     set,
     shown: monthList(
-      set === "bitti" ? [BITTI] : set === "gukjin" ? [GUKJIN] : YAK_CARDS[set],
+      set === "bitti"
+        ? [BITTI]
+        : set === "gukjin"
+          ? [GUKJIN]
+          : set === "bigwang"
+            ? [BIGWANG]
+            : set === "otherBirds"
+              ? OTHER_BIRDS
+              : YAK_CARDS[set],
     ),
+  }),
+  /** 피 장수 나누기(엔진이 국진을 쌍피로 셌으면 국진도) */
+  piParts: (cards: readonly string[]): ScoreFact => {
+    const b = engineScore(cards);
+    const pis = cards.map(cardOf).filter((c) => c.kind === "pi");
+    const ssang = pis.filter((c) => c.piValue === 2);
+    const plainCount = pis.length - ssang.length;
+    const ssangAs = engineScore(ssang.map((c) => c.id)).counts.pi;
+    return {
+      kind: "piParts",
+      cards,
+      plain: `${plainCount}장`,
+      ...(ssang.length > 0
+        ? { ssang: { count: `${ssang.length}장`, as: `${ssangAs}장` } }
+        : {}),
+      ...(b.gukjinAsPi
+        ? { cup: `${b.counts.pi - plainCount - ssangAs}장` }
+        : {}),
+      shown: `${b.counts.pi}장`,
+    };
+  },
+  missing: (cards: readonly string[], yak: Yak): ScoreFact => ({
+    kind: "missing",
+    cards,
+    yak,
+    shown: monthList(YAK_CARDS[yak].filter((id) => !cards.includes(id))),
   }),
   tally: (cards: readonly string[], part: Kind): ScoreFact => {
     const b = engineScore(cards);

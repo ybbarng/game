@@ -96,6 +96,9 @@ const MONTH_SETS = {
   chodan: CHODAN,
   bitti: ["12r"],
   gukjin: ["09a"],
+  bigwang: ["12g"],
+  // 고도리가 아닌, 새가 그려진 카드: 학(1월 광)·봉황(11월 광)·제비(12월 열끗)
+  otherBirds: ["01g", "11g", "12a"],
 } as const;
 
 /** 국진을 쌍피로 셀 때: 국진 대신 쌍피 한 장을 넣고 「열끗만」으로 센다(단원 코드와 다른 길) */
@@ -136,12 +139,35 @@ function computed(fact: ScoreFact): string {
       return `${fact.as === "pi" ? asPi(fact.cards) : scoreCaptured(fact.cards, "animal").total}점`;
     case "gukjinPick":
       return engine(fact.cards).gukjinAsPi ? "쌍피" : "열끗";
+    case "piParts": {
+      // 카드 글자로 따로 센다: p·q는 한 장, d는 두 장, 쌍피로 센 국진은 두 장
+      const plainN = fact.cards.filter((id) => /[pq]$/.test(id)).length;
+      const ssangN = fact.cards.filter((id) => id.endsWith("d")).length;
+      const cup = engine(fact.cards).gukjinAsPi ? 2 : 0;
+      return [
+        `${plainN}장`,
+        ssangN > 0 ? `${ssangN}장/${ssangN * 2}장` : "",
+        cup > 0 ? `${cup}장` : "",
+        `${plainN + ssangN * 2 + cup}장`,
+      ].join(" ");
+    }
+    case "missing":
+      return monthText(
+        MONTH_SETS[fact.yak].filter((id) => !fact.cards.includes(id)),
+      );
   }
 }
 const shownOf = (fact: ScoreFact) =>
   fact.kind === "rule" || fact.kind === "tally"
     ? `${fact.count} ${fact.shown}`
-    : fact.shown;
+    : fact.kind === "piParts"
+      ? [
+          fact.plain,
+          fact.ssang ? `${fact.ssang.count}/${fact.ssang.as}` : "",
+          fact.cup ?? "",
+          fact.shown,
+        ].join(" ")
+      : fact.shown;
 const num = (s: string) => Number(s.replace(/\D/g, ""));
 
 const stepTexts = (step: (typeof LESSONS)[number]["steps"][number]) =>
@@ -287,7 +313,7 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
           rest = rest.replace(toldScore(fact), "");
         expect(rest, rest).not.toMatch(/\d/);
         expect(rest, rest).not.toMatch(
-          /(?<![가-힣])(한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열) ?(장|점)(?! 더할 때마다)/,
+          /(?<![가-힣])(한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열) ?(장|점)(?! 늘 때마다)/,
         );
       }
     }
@@ -348,6 +374,31 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진으로 
         expect(num(t.shown), `${step.question} ${t.part}`).toBe(want);
       }
     }
+  });
+
+  it("피 나누기 풀이: 보통 피 + 쌍피(피 두 장씩) + 쌍피로 센 국진을 더하면 보인 피 장수이고, 쌍피나 쌍피로 센 국진이 있으면 늘 보인다", () => {
+    let shown = 0;
+    for (const { step, data } of QUIZZES) {
+      const facts = SCORE_STEP_FACTS.get(step) ?? [];
+      const parts = facts.find((f) => f.kind === "piParts");
+      const pi = facts.find((f) => f.kind === "tally" && f.part === "pi");
+      const needed =
+        pi !== undefined &&
+        (data.ask.cards.some((id) => id.endsWith("d")) ||
+          engine(data.ask.cards).gukjinAsPi);
+      expect(parts !== undefined, step.question).toBe(needed);
+      if (parts?.kind !== "piParts" || pi?.kind !== "tally") continue;
+      shown++;
+      // 쌍피 몇 장이 피 몇 장인지는 「쌍피 한 장은 피 ○장」 규칙대로
+      const ssang = parts.ssang ? num(parts.ssang.as) : 0;
+      if (parts.ssang)
+        expect(ssang).toBe(num(parts.ssang.count) * engine(["11d"]).counts.pi);
+      expect(num(parts.plain) + ssang + (parts.cup ? num(parts.cup) : 0)).toBe(
+        num(parts.shown),
+      );
+      expect(num(parts.shown)).toBe(num(pi.count));
+    }
+    expect(shown).toBeGreaterThan(0);
   });
 
   it("국진 풀이: 쌍피로 셀 때와 열끗으로 셀 때 가운데 더 큰 쪽(같으면 열끗)이 모두 더한 점수다", () => {
@@ -420,17 +471,18 @@ const TAUGHT_BY: Record<ScoreConcept, RegExp> = {
   "five-start":
     /열끗은 \*\*5장\*\*부터 점수가 생겨요[\s\S]*띠는 \*\*5장\*\*부터 점수가 생겨요/,
   "ten-start": /피는 \*\*10장\*\*부터 점수가 생겨요/,
-  "plus-one": /한 장 더할 때마다 \*\*1점\*\*씩 올라요/,
+  "plus-one": /한 장 늘 때마다 \*\*1점\*\*씩 올라요/,
   ssangpi: /쌍피 한 장은 피 \*\*2장\*\*으로 세요/,
   godori:
     /고도리 카드는 \*\*2·4·8월\*\* 새예요\. 모두 모으면 고도리 \*\*5점\*\*/,
-  "godori-birds": /학·봉황·제비도 새지만 고도리가 아니에요/,
+  "godori-birds":
+    /새가 그려진 다른 카드는 \*\*1·11·12월\*\*이에요\. 이 카드들은 고도리가 아니에요/,
   dan: /한 단의 띠를 모두 모으면 홍단 \*\*3점\*\*, 청단 \*\*3점\*\*, 초단 \*\*3점\*\*/,
   bitti:
-    /\*\*비띠\*\*는 글씨 없는 붉은 끈이라 초단과 닮았지만 어느 단에도 들지 않아요/,
-  overlap: /약을 이룬 카드도 장수에 그대로 들어요/,
+    /\*\*비띠\*\*도 글씨 없는 붉은 끈이라 초단과 닮았지만 어느 단에도 들지 않아요\. 비띠 카드는 \*\*12월\*\*/,
+  overlap: /약을 이룬 카드도 카드 수에 그대로 들어요/,
   gukjin:
-    /기본 설정 「국진은 유리하게」에서는 국진을 열끗으로 셀 때와 쌍피로 셀 때 가운데 모두 더한 점수가 더 나는 쪽으로 세요/,
+    /기본 설정 「국진은 유리하게」에서는 열끗으로 셀 때와 쌍피로 셀 때 가운데 모두 더한 점수가 더 많은 쪽으로 국진을 세요/,
   "gukjin-once": /한쪽으로만 세요/,
 };
 

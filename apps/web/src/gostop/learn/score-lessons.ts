@@ -1,7 +1,7 @@
 /*
- * 고스톱 배우기 「점수 세기」 세 단원(docs/60-curriculum-gostop.md 4절 ②, G3): 광 · 열끗·띠·피 · 약과 국진.
+ * 고스톱 배우기 「점수 세기」 세 단원(docs/60-curriculum-gostop.md 4절 ②, G3): 광 · 열끗·띠·피 · 약·국진.
  * 먹은 패 그림을 보고 점수를 고르는 문제 묶음이다. 그림은 화투패 익히기와 같은 카드 그림(`HwatuPicture`)이고,
- * 갈래마다 줄을 나누되 장수는 적지 않는다(쌍피를 몇 장으로 세는지가 문제라서).
+ * 종류마다 줄을 나누되 장수는 적지 않는다(쌍피를 몇 장으로 세는지가 문제라서).
  * - 정답은 score-quiz.ts의 판정(`scoreAnswer`)이 정한다. 모든 개념을 아는 셈은 엔진 `scoreCaptured`(국진 「유리하게」)와 같다.
  * - 글 속 숫자는 근거 항목(`ScoreFact`)이 채운다. 시험(score-lessons.test.ts)이 엔진으로 다시 센다.
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 그 단원 설명 쪽에 둔다.
@@ -15,7 +15,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
-import { copula, ro } from "@/lib/josa";
+import { copula, obj, ro } from "@/lib/josa";
 
 import { GUKJIN_INFO } from "../settings";
 import {
@@ -26,6 +26,7 @@ import {
   KIND_NAME,
   KINDS,
   type Kind,
+  OTHER_BIRDS,
   type Part,
   type ScoreConcept,
   type ScoreFact,
@@ -33,6 +34,8 @@ import {
   scoreAnswer,
   scoreFact,
   toldScore,
+  YAK_CARDS,
+  YAK_NAME,
   YAKS,
   type Yak,
 } from "./score-quiz";
@@ -101,12 +104,15 @@ function atStart(kind: Kind): string[] {
 }
 const NO_BI = GWANGS.filter((id) => id !== BIGWANG);
 
-/** 「열끗은 5장부터 점수가 생겨요. 열끗 5장이면 1점이고 한 장 더할 때마다 1점씩 올라요.」 */
+/** 「열끗 5장이면 1점이고 한 장 늘 때마다 1점씩 올라요.」 */
+const stepRule = (kind: Kind, say: Say) =>
+  `${say(scoreFact.rule(kind, atStart(kind)))}이고 ${say(scoreFact.step(kind))}씩 올라요.`;
+/** 「열끗은 5장부터 점수가 생겨요. 열끗 5장이면 1점이고 한 장 늘 때마다 1점씩 올라요.」 */
 const lineRule = (kind: Kind, say: Say) =>
-  `${say(scoreFact.start(kind))}. ${say(scoreFact.rule(kind, atStart(kind)))}이고 ${say(scoreFact.step(kind))}씩 올라요.`;
+  `${say(scoreFact.start(kind))}. ${stepRule(kind, say)}`;
 
 const EATEN =
-  "게임에서 가져온 카드를 **먹은 패**라고 해요. 먹은 패는 **광**·**열끗**·**띠**·**피**로 나뉘어요. 그림은 갈래마다 줄을 나눠 보여요.";
+  "게임에서 가져온 카드를 **먹은 패**라고 해요. 먹은 패는 **광**·**열끗**·**띠**·**피**로 나뉘어요. 그림은 종류마다 줄을 나눠 보여 줘요.";
 const SSANG_NAME = "피 가운데 「쌍」 도장이 찍힌 카드를 **쌍피**라고 해요.";
 const ssangRule = (say: Say) => `${ro(say(scoreFact.ssang()))} 세요.`;
 const OTHER_GUKJIN_LABEL =
@@ -133,51 +139,47 @@ function hintOf(q: ScoreQuiz, say: Say): string[] {
       throw new Error(`짚을 약이 없다: ${q.concept}`);
     return on as Yak;
   };
+  const b = engineScore(cards);
   switch (q.concept) {
     case "gwang-min":
       return [`${say(scoreFact.start("gwang"))}.`];
     case "bigwang":
-      return [
-        `${copula(say(scoreFact.rule("gwang", [...NO_BI.slice(0, 2), BIGWANG])))}.`,
-      ];
+      return [`${copula(say(scoreFact.months("bigwang")))}.`];
     case "gwang-four":
       return [
-        `${copula(say(scoreFact.rule("gwang", [...NO_BI.slice(0, 3), BIGWANG])))}.`,
+        `${copula(say(scoreFact.months("bigwang")))}.`,
+        "광이 이만큼 모이면 비광이 섞여도 점수가 줄지 않아요.",
       ];
     case "gwang-five":
-      return [`${copula(say(scoreFact.rule("gwang", GWANGS)))}.`];
+      return ["광을 모두 모았어요. 비광이 들어 있어도 점수가 줄지 않아요."];
     case "five-start":
       return [`${say(scoreFact.start(kindOn("animal")))}.`];
     case "ten-start":
       return [`${say(scoreFact.start("pi"))}.`];
-    case "plus-one": {
-      const kind = kindOn("pi");
-      return [
-        `${say(scoreFact.rule(kind, atStart(kind)))}이고 ${say(scoreFact.step(kind))}씩 올라요.`,
-      ];
-    }
+    case "plus-one":
+      // 점수가 처음 생기는 장수를 넘은 종류마다 규칙을 짚는다
+      return (["animal", "ribbon", "pi"] as const)
+        .filter(
+          (k) =>
+            b.counts[k] > Number(scoreFact.start(k).shown.replace(/\D/g, "")),
+        )
+        .map((k) => `${stepRule(k, say)}`);
     case "ssangpi":
       return [ssangRule(say)];
     case "godori":
-      return [
-        `${say(scoreFact.months("godori"))} 새예요. 모두 모으면 ${copula(say(scoreFact.yak("godori")))}.`,
-      ];
+      return [`${say(scoreFact.months("godori"))} 새예요. 모두 있어요.`];
     case "godori-birds":
-      return [
-        `${say(scoreFact.months("godori"))} 새예요. 다른 달의 새는 고도리가 아니에요.`,
-      ];
+      return [`${say(scoreFact.months("godori"))} 새예요.`];
     case "dan": {
       const yak = yakOn();
-      return [
-        `${say(scoreFact.months(yak))} 띠예요. 모두 모으면 ${copula(say(scoreFact.yak(yak)))}.`,
-      ];
+      return [`${say(scoreFact.months(yak))} 띠예요. 모두 있어요.`];
     }
     case "bitti":
       return [
         `${say(scoreFact.months("bitti"))} 띠예요. 비띠는 어느 단에도 들지 않아요.`,
       ];
     case "overlap":
-      return ["약을 이룬 카드도 장수에 그대로 들어요."];
+      return ["약을 이룬 카드도 카드 수에 그대로 들어요."];
     case "gukjin":
     case "gukjin-once": {
       const asPi = say(scoreFact.gukjinAs(cards, "pi"));
@@ -187,7 +189,7 @@ function hintOf(q: ScoreQuiz, say: Say): string[] {
         scoreFact.gukjinAs(cards, "animal").shown;
       return [
         q.concept === "gukjin"
-          ? `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 국진을 모두 더한 점수가 더 나는 쪽으로 세요.`
+          ? `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 열끗과 쌍피 가운데 모두 더한 점수가 더 많은 쪽으로 국진을 세요.`
           : "국진은 열끗과 쌍피 가운데 한쪽으로만 세요.",
         `${asPi}, ${asAnimal}${tie ? "으로 같아" : "이라"} ${ro(say(scoreFact.gukjinPick(cards)))} 세요.`,
       ];
@@ -195,12 +197,29 @@ function hintOf(q: ScoreQuiz, say: Say): string[] {
   }
 }
 
-/** 풀이: 개념 짚기 → 갈래마다 장수와 점수 → 이룬 약 → 모두 */
+/** 고도리 새·비띠 문제: 거의 모은 약마다 없는 달을 짚는다(두 장 이상 모았는데 다 모으지 못한 약) */
+function missingOf(q: ScoreQuiz, say: Say): string[] {
+  if (q.concept !== "godori-birds" && q.concept !== "bitti") return [];
+  const { cards } = q.ask;
+  return YAKS.filter((y) => {
+    const got = YAK_CARDS[y].filter((id) => cards.includes(id)).length;
+    return got >= 2 && got < YAK_CARDS[y].length;
+  }).map(
+    (y) =>
+      `${say(scoreFact.missing(cards, y))} ${obj(YAK_NAME[y])} 이루지 못했어요.`,
+  );
+}
+
+/** 풀이: 개념 짚기 → 못 이룬 약 → 피 나누기 → 종류마다 장수와 점수 → 이룬 약 → 모두 */
 function explainOf(q: ScoreQuiz, say: Say): string {
   const { cards, part } = q.ask;
   const b = engineScore(cards);
   const kinds =
     part === "total" ? KINDS.filter((k) => b.counts[k] > 0) : [part];
+  // 쌍피나 쌍피로 센 국진이 있으면 피 장수를 나눠 보인다
+  const splitPi =
+    kinds.includes("pi") &&
+    (cards.some((id) => cardOf(id).piValue === 2) || b.gukjinAsPi);
   const tallies = kinds.map((k) => say(scoreFact.tally(cards, k)));
   const yaks =
     part === "total"
@@ -210,6 +229,8 @@ function explainOf(q: ScoreQuiz, say: Say): string {
       : [];
   return [
     ...hintOf(q, say),
+    ...missingOf(q, say),
+    ...(splitPi ? [`${copula(say(scoreFact.piParts(cards)))}.`] : []),
     `${copula(tallies.join(", "))}.`,
     ...(yaks.length > 0 ? [`${copula(yaks.join(", "))}.`] : []),
     ...(part === "total" ? [`${copula(say(scoreFact.total(cards)))}.`] : []),
@@ -271,23 +292,25 @@ function gwangLesson(): ScoreLesson {
         title: "광 점수",
         body: [
           EATEN,
+          `우산을 쓴 선비와 빗줄기가 그려진 광을 **비광**이라고 해요. ${copula(say(scoreFact.months("bigwang")))}.`,
           `${say(scoreFact.start("gwang"))}. ${copula(say(scoreFact.rule("gwang", NO_BI.slice(0, 2))))}.`,
-          `${say(scoreFact.rule("gwang", NO_BI.slice(0, 3)))}, ${say(scoreFact.rule("gwang", NO_BI.slice(0, 4)))}, ${copula(say(scoreFact.rule("gwang", GWANGS)))}.`,
+          `${say(scoreFact.rule("gwang", NO_BI.slice(0, 3)))}, ${copula(say(scoreFact.rule("gwang", NO_BI.slice(0, 4))))}.`,
         ],
         scene: { rows: [row("광", GWANGS)] },
       })),
       collect<Explain>((say) => ({
         kind: "explain",
-        title: "비광",
+        title: "비광이 섞이면",
         body: [
-          "우산을 쓴 선비와 빗줄기가 그려진 광을 **비광**이라고 해요.",
           `${copula(say(scoreFact.rule("gwang", [...NO_BI.slice(0, 2), BIGWANG])))}. 비광이 없을 때보다 적어요.`,
           `${copula(say(scoreFact.rule("gwang", [...NO_BI.slice(0, 3), BIGWANG])))}. 비광이 섞여도 줄지 않아요.`,
+          `${copula(say(scoreFact.rule("gwang", GWANGS)))}. 광을 모두 모으면 비광도 들어 있지만 점수가 줄지 않아요.`,
         ],
         scene: {
           rows: [
             row("광", [...NO_BI.slice(0, 2), BIGWANG]),
             row("광", [...NO_BI.slice(0, 3), BIGWANG]),
+            row("광", GWANGS),
           ],
         },
       })),
@@ -318,7 +341,7 @@ function setsLesson(): ScoreLesson {
   return {
     id: "score-sets",
     title: "점수 세기: 열끗·띠·피",
-    summary: "장수로 나는 점수를 센다",
+    summary: "카드 수로 나는 점수를 센다",
     steps: [
       collect<Explain>((say) => ({
         kind: "explain",
@@ -401,8 +424,8 @@ function yakLesson(): ScoreLesson {
   const animals4 = ["05a", "06a", "07a", "10a"];
   return {
     id: "score-yak",
-    title: "점수 세기: 약과 국진",
-    summary: "약과 국진까지 모두 더해 센다",
+    title: "점수 세기: 약·국진",
+    summary: "약·국진까지 모두 더해 센다",
     steps: [
       collect<Explain>((say) => ({
         kind: "explain",
@@ -410,18 +433,23 @@ function yakLesson(): ScoreLesson {
         body: [
           `${EATEN} 정해진 카드 묶음을 다 모으면 받는 점수를 **약**이라고 해요.`,
           "카드 왼쪽 위 붉은 숫자가 그 카드의 달이에요.",
-          `**고도리**는 새가 그려진 열끗을 모으는 약이에요. ${say(scoreFact.months("godori"))} 새예요. 모두 모으면 ${copula(say(scoreFact.yak("godori")))}.`,
-          "학·봉황·제비도 새지만 고도리가 아니에요.",
+          `**고도리**는 새가 그려진 정해진 열끗을 모으는 약이에요. ${say(scoreFact.months("godori"))} 새예요. 모두 모으면 ${copula(say(scoreFact.yak("godori")))}.`,
+          `${copula(say(scoreFact.months("otherBirds")))}. 이 카드들은 고도리가 아니에요.`,
         ],
-        scene: { rows: [row("열끗", ["02a", "04a", "08a"])] },
+        scene: {
+          rows: [
+            row("고도리", ["02a", "04a", "08a"]),
+            row("다른 새", OTHER_BIRDS),
+          ],
+        },
       })),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "홍단·청단·초단",
         body: [
-          `**홍단**·**청단**·**초단**은 띠를 모으는 약이에요. ${say(scoreFact.months("hongdan"))}, ${say(scoreFact.months("cheongdan"))}, ${copula(say(scoreFact.months("chodan")))}.`,
+          `**홍단**·**청단**·**초단**은 띠를 모으는 약이에요. 셋을 함께 **단**이라고 불러요. ${say(scoreFact.months("hongdan"))}, ${say(scoreFact.months("cheongdan"))}, ${copula(say(scoreFact.months("chodan")))}.`,
           `한 단의 띠를 모두 모으면 ${say(scoreFact.yak("hongdan"))}, ${say(scoreFact.yak("cheongdan"))}, ${copula(say(scoreFact.yak("chodan")))}.`,
-          `띠 가운데 **비띠**는 글씨 없는 붉은 끈이라 초단과 닮았지만 어느 단에도 들지 않아요. ${copula(say(scoreFact.months("bitti")))}.`,
+          `초단 띠는 글씨 없는 붉은 끈이에요. 띠 가운데 **비띠**도 글씨 없는 붉은 끈이라 초단과 닮았지만 어느 단에도 들지 않아요. ${copula(say(scoreFact.months("bitti")))}.`,
         ],
         scene: {
           rows: [
@@ -434,9 +462,9 @@ function yakLesson(): ScoreLesson {
       })),
       collect<Explain>((say) => ({
         kind: "explain",
-        title: "약과 장수",
+        title: "약 카드도 함께 세기",
         body: [
-          "약을 이룬 카드도 장수에 그대로 들어요. 고도리 새는 열끗으로, 단을 이룬 띠는 띠로도 세요.",
+          "약을 이룬 카드도 카드 수에 그대로 들어요. 고도리 카드는 열끗으로, 단을 이룬 띠는 띠로도 세요.",
           lineRule("animal", say),
           lineRule("ribbon", say),
           lineRule("pi", say),
@@ -454,10 +482,10 @@ function yakLesson(): ScoreLesson {
         title: "국진",
         body: [
           `술잔이 그려진 열끗을 **국진**이라고 해요. ${copula(say(scoreFact.months("gukjin")))}.`,
-          "국진은 열끗으로도, 쌍피로도 셀 수 있어요. 어떻게 셀지는 게임 설정에 따라 달라요.",
-          `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 국진을 열끗으로 셀 때와 쌍피로 셀 때 가운데 모두 더한 점수가 더 나는 쪽으로 세요. 두 쪽이 같으면 열끗으로 세요.`,
+          "국진은 열끗으로도, 쌍피로도 셀 수 있어요. 어떻게 셀지는 옵션에 따라 달라요.",
+          `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 열끗으로 셀 때와 쌍피로 셀 때 가운데 모두 더한 점수가 더 많은 쪽으로 국진을 세요. 두 쪽이 같으면 열끗으로 세요.`,
           "어느 쪽이든 한쪽으로만 세요. 열끗과 쌍피에 함께 넣지 않아요.",
-          `옵션에서 「${OTHER_GUKJIN_LABEL}」 설정을 고르면 늘 열끗으로 세요. 이 단원 문제는 모두 기본 설정으로 세요.`,
+          `옵션 화면의 「${OTHER_GUKJIN_LABEL}」에서는 늘 열끗으로 세요. 이 단원 문제는 모두 기본 설정으로 세요.`,
         ],
         scene: { rows: [row("열끗", [GUKJIN])], caption: DEFAULT_GUKJIN_LABEL },
       })),
