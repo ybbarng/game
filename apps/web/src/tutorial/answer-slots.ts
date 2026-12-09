@@ -378,7 +378,7 @@ export function slotFaults(
   }
   slots.forEach((s, i) => {
     if (!(s >= 0 && s < (counts[i] as number)))
-      out.push(`${name}: ${i}번 문제 자리 ${s}가 보기 수 밖`);
+      out.push(`${name}: ${i}번 문제 보기 수 밖의 자리 ${s}`);
   });
   if (slots.length >= SEQUENCE_MIN_GROUP)
     for (const h of sequenceHits(slots, counts))
