@@ -24,6 +24,7 @@ import {
 } from "../puzzles";
 import {
   defenseFor,
+  isPlayOutRace,
   judgeMove,
   judgeRaceApply,
   koPointOf,
@@ -174,6 +175,14 @@ const RACE_APPLY_TEXT = {
   hint: "백이 두면 넓은 빈 곳으로 나가거나 약한 백 돌과 이어지는 자리, 흑이 두면 약한 흑 돌과 이어져 흑 공배가 느는 자리를 먼저 찾아요. 그다음은 메운 돌이 단수가 되지 않는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워요.",
 } as const;
 
+/** 유가무가·큰 눈: 첫 수는 눈을 두고 다투는 자리, 그다음은 따낼 때까지 둔다. 목표 글은 다툴 자리를 미리 알려 주지 않는다 */
+const RACE_EYES_TEXT = {
+  prompt: "수상전을 끝까지 두어 △ 백 무리를 따내세요.",
+  follow: "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+  solved: "수상전을 끝까지 두어 이겼어요!",
+  hint: "두 무리의 바깥 공배, 공동 공배, 눈을 세어 봐요. 한쪽에만 눈이 있으면 공동 공배는 눈 있는 쪽 수로만 세고, 네 칸 눈은 5수로 세요. 내가 둔 뒤 백이 어디에 두든 다시 세어 흑이 이기는 수를 골라요.",
+} as const;
+
 /**
  * 수상전 응용의 틀린 수 글: 판정이 돌려준 까닭(`judgeRaceApply`)마다 다르다.
  * 까닭과 읽기 결과가 맞는지는 race-apply-play-suite.ts가 모든 수순에서 본다
@@ -238,7 +247,7 @@ function BadukPuzzleRun({
     initial: () => puzzleState(puzzle),
     sounds: { move: "stone", capture: "badukCapture" },
     judge: (state, move, at) => {
-      if (puzzle.kind !== "race" || !puzzle.playOut)
+      if (puzzle.kind !== "race" || !isPlayOutRace(puzzle))
         return judgeMove(puzzle, state, move, at);
       const judged = judgeRaceApply(puzzle, state, move, at);
       if (judged.reason) setRaceWrong(judged.reason);
@@ -289,9 +298,11 @@ function BadukPuzzleRun({
   const race =
     puzzle.kind !== "race"
       ? null
-      : puzzle.playOut
-        ? RACE_APPLY_TEXT
-        : RACE_TEXT;
+      : puzzle.eyes
+        ? RACE_EYES_TEXT
+        : puzzle.playOut
+          ? RACE_APPLY_TEXT
+          : RACE_TEXT;
   const turnText = ko ?? endgame;
   const goal = turnText
     ? run.step === 0

@@ -11,8 +11,9 @@ import { PUZZLE_SIZE, puzzleState, raceDepth, raceProblem } from "./study";
 
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
 
+// 유가무가·큰 눈은 판이 넓어 읽기가 무거워(7번은 몇 초) 같은 확인(벽·첫 수)을 bench race-eyes.strength.ts가 기록으로 남기고 race-eyes.test.ts가 본다
 const races = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
-  (p): p is Race => p.kind === "race",
+  (p): p is Race => p.kind === "race" && p.eyes === undefined,
 );
 const rows = races.map((p) => [p.id, p] as const);
 const name = (p: number) => pointName(p, PUZZLE_SIZE);

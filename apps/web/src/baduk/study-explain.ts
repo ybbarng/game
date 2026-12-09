@@ -30,9 +30,16 @@ import {
 } from "./puzzles";
 import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
 import {
+  eyeLiberties,
+  FULL_RULES,
+  type RaceTally,
+  raceEyesFacts,
+} from "./race-eyes";
+import {
   koLossOf,
   PUZZLE_SIZE,
   puzzleState,
+  raceProblem,
   solutionOf,
   spotMoveOf,
   spotSizesOf,
@@ -141,6 +148,8 @@ export function explainSolved(
 ): string[] {
   const first = isFirstInSet(puzzle);
   if (isRaceApply(puzzle)) return explainRaceApply(puzzle, first);
+  if (puzzle.kind === "race" && puzzle.eyes)
+    return explainRaceEyes({ ...puzzle, eyes: puzzle.eyes });
   if (puzzle.kind === "race") return explainRace(puzzle, first);
   if (puzzle.kind === "life")
     return puzzle.shape
@@ -959,6 +968,7 @@ function explainWiden(puzzle: Life, first: boolean): string[] {
 // ── 수상전 ──────────────────────────────────────────────
 
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
+type RaceEyes = Race & { eyes: NonNullable<Race["eyes"]> };
 
 /**
  * 수상전: 두 무리의 공배와 공동 공배, 정답이 백 무리에만 붙은 바깥 공배라는 것, 다른 자리에 두면 백이 먼저 흑 무리를 따낸다는 것
@@ -1035,6 +1045,80 @@ function explainRaceApply(puzzle: RaceApply, first: boolean): string[] {
   if (first)
     out.push(
       "바깥 공배가 남았을 때 공동 공배부터 메우면 흑 공배도 함께 줄어, 백이 먼저 흑 무리를 따내요.",
+    );
+  return out;
+}
+
+/**
+ * 한 무리의 수를 이루는 것과 모두 더한 수: 「공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」,
+ * 「눈 C1·D1·C2·D2 네 칸(큰 눈이라 다섯 수), 모두 다섯 수」. 단원 글(study-lessons.ts)도 같은 꼴로 쓴다
+ */
+export function raceTallyWords(t: RaceTally, side: Stone): string {
+  const own = side === 1 ? t.libs.black : t.libs.white;
+  const enemy = side === 1 ? t.libs.white : t.libs.black;
+  const total = side === 1 ? t.black : t.white;
+  const parts: string[] = [];
+  if (own.outside.length > 0) parts.push(`바깥 공배 ${listNames(own.outside)}`);
+  // 유가무가: 상대에게만 눈이 있으면 공동 공배는 내 수가 아니다
+  const sharedMine = !(enemy.eye.length > 0 && own.eye.length === 0);
+  if (t.libs.shared.length > 0 && sharedMine)
+    parts.push(`공동 공배 ${listNames(t.libs.shared)}`);
+  if (own.eye.length > 0) {
+    const eyeMoves = eyeLiberties(own, FULL_RULES) ?? 0;
+    parts.push(
+      own.eye.length > 3
+        ? `눈 ${listNames(own.eye)} ${cells(own.eye.length)}(큰 눈이라 ${movesText(eyeMoves)})`
+        : `눈 ${listNames(own.eye)} ${cells(own.eye.length)}`,
+    );
+  }
+  if (parts.length === 0) {
+    if (total !== 0) throw new Error("셀 것이 없는데 수가 있다");
+    return "셀 공배가 없어 0수";
+  }
+  return `${parts.join(", ")}, 모두 ${movesText(total)}`;
+}
+
+/** 「흑은 공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」 */
+const tallyText = (t: RaceTally, side: Stone) =>
+  `${side === 1 ? "흑은" : "백은"} ${raceTallyWords(t, side)}`;
+
+/**
+ * 유가무가·큰 눈: 첫 수(눈을 두고 다투는 자리)를 흑이 둘 때와 백이 먼저 둘 때의 공배와 수. 그 개념의 첫 문제는 개념을 모르고 센 수도 보인다.
+ * 사실은 race-eyes.ts `raceEyesFacts`가 세고, race-eyes.test.ts가 이 수로 정한 결과가 엔진 읽기와 같은지 본다
+ */
+function explainRaceEyes(puzzle: RaceEyes): string[] {
+  const { board } = puzzleState(puzzle);
+  const prob = raceProblem(puzzle);
+  const { concept, key } = puzzle.eyes;
+  const f = raceEyesFacts(board, prob, solutionOf(puzzle), concept);
+  const move = named(f.key);
+  const out: string[] = [];
+  if (key === "eyePoint")
+    out.push(
+      `${move}에 흑이 두면 ${subj(listNames(f.after.libs.black.eye))} 흑 눈이 되고, 백이 두면 ${subj(listNames(f.swap.libs.white.eye))} 백 눈이 돼요.`,
+      `흑이 ${move}에 두면 흑에만 눈이 있어 공동 공배 ${topic(listNames(f.after.libs.shared))} 흑 수로만 세요.`,
+    );
+  else if (key === "close")
+    out.push(
+      `${move}에 흑이 두면 ${listNames(f.after.libs.black.eye)} ${subj(cells(f.after.libs.black.eye.length))} 흑 눈이 되고, 백이 두면 그 눈이 깨져요.`,
+    );
+  else
+    out.push(
+      `${move}에 백이 두면 ${listNames(f.swap.libs.white.eye)} ${subj(cells(f.swap.libs.white.eye.length))} 백 눈이 돼요. 흑이 먼저 두어 그 눈을 깼어요.`,
+    );
+  out.push(
+    `흑이 ${move}에 둔 뒤 ${copula(tallyText(f.after, 1))}. ${copula(tallyText(f.after, 2))}. 백 차례에 백 수가 흑 수보다 적어 흑이 먼저 따내요.`,
+    `백이 먼저 ${move}에 두면 ${copula(tallyText(f.swap, 1))}. ${copula(tallyText(f.swap, 2))}. 흑 차례여도 흑 수가 백 수보다 적어 백이 먼저 따내요.`,
+  );
+  const firstOfConcept =
+    BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+      (p) => p.kind === "race" && p.eyes?.concept === concept,
+    )?.id === puzzle.id;
+  if (firstOfConcept)
+    out.push(
+      concept === "yugamuga"
+        ? `유가무가를 모르고 공동 공배를 두 무리 수에 모두 세면, 흑이 ${move}에 두어도 흑 ${movesText(f.naive.after.black)} 대 백 ${movesText(f.naive.after.white)}라 백 차례에 백이 먼저 따낼 것처럼 보여요.`
+        : `큰 눈을 모르고 네 칸 눈을 칸 수대로 네 수로 세면, 흑이 ${move}에 두어도 흑 ${movesText(f.naive.after.black)} 대 백 ${movesText(f.naive.after.white)}라 백 차례에 백이 먼저 따낼 것처럼 보여요.`,
     );
   return out;
 }

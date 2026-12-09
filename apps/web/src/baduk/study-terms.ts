@@ -68,6 +68,14 @@ export const BADUK_TERMS: OrderedTerm[] = [
     use: /공동 공배/,
     define: /\*\*공동 공배\*\*라고/,
   },
+  { term: "유가무가", use: /유가무가/, define: /\*\*유가무가\*\*라고/ },
+  { term: "큰 눈", use: /큰 눈/, define: /\*\*큰 눈\*\*이라고/ },
+  {
+    term: "눈 다툼 자리",
+    use: /눈 다툼 자리/,
+    define: /\*\*눈 다툼 자리\*\*라고/,
+  },
+  { term: "빅", use: /(^|[^가-힣])빅/, define: /함께 사는 빅/ },
   { term: "행마", use: /행마/, define: /\*\*행마\*\*라고/ },
   { term: "눈목자", use: /눈목자/, define: /\*\*눈목자\*\*라고/ },
   { term: "호구", use: /호구/, define: /\*\*호구\*\*라고/ },
@@ -89,6 +97,8 @@ export const BADUK_SET_TERMS: OrderedTerm[] = [
       공배: /(^|[^ 가-힣])공배라고|활로를 공배라고/,
       "바깥 공배": /공배를 바깥 공배|바깥 공배라고/,
       "공동 공배": /공동 공배라고/,
+      유가무가: /유가무가라고/,
+      "큰 눈": /큰 눈이라고/,
     };
     const extra = plain[t.term];
     return extra

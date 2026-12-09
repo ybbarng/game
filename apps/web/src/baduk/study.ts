@@ -252,8 +252,13 @@ export function selfAtariCapture(board: Board, move: number): number | null {
   return taken.ok && taken.board[move] !== 1 ? lib : null;
 }
 
+/** 끝까지 두어 따내는 수상전: 수상전 응용과 「유가무가·큰 눈」 */
+export const isPlayOutRace = (puzzle: BadukPuzzle): boolean =>
+  puzzle.kind === "race" &&
+  (puzzle.playOut !== undefined || puzzle.eyes !== undefined);
+
 /**
- * 수상전 응용(끝까지 두어 따내기)의 판정과 틀린 까닭. 첫 수는 정답 자리만, 그다음은 흑이 끝내 백 무리를 따내는 수면 맞고,
+ * 끝까지 두어 따내는 수상전(수상전 응용, 유가무가·큰 눈)의 판정과 틀린 까닭. 첫 수는 정답 자리만, 그다음은 흑이 끝내 백 무리를 따내는 수면 맞고,
  * 백 무리를 따내면 푼 것이다. 이기는 수라도 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있으면 틀린 수다.
  * 정한 자리 밖의 수도 같은 읽기로 판정한다(읽기는 정한 자리 안만 두니 그 수는 쉬기와 같다. 정한 자리를 넓혀 읽어도
  * 밖의 수로 이기는 판이 없다는 것은 bench race-apply.strength.ts가 확인한다)
@@ -276,7 +281,8 @@ export function judgeRaceApply(
   );
   const firstOk = step > 0 || move === solutionOf(puzzle);
   if (result === 1 && firstOk && puzzle.area.map(at).includes(move)) {
-    if (selfAtariCapture(state.board, move) !== null)
+    // 유가무가·큰 눈은 상대 큰 눈 자리 안을 메우는 수가 스스로 단수가 되어도 이기는 수라 그대로 맞는 수로 본다
+    if (puzzle.playOut && selfAtariCapture(state.board, move) !== null)
       return { verdict: "wrong", reason: "selfAtari" };
     return { verdict: "next" };
   }
@@ -299,7 +305,7 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
-  if (puzzle.kind === "race" && puzzle.playOut)
+  if (puzzle.kind === "race" && isPlayOutRace(puzzle))
     return judgeRaceApply(puzzle, state, move, step).verdict;
   if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
@@ -364,7 +370,7 @@ export function defenseFor(
     return puzzle.reply
       ? { type: "place", at: at(puzzle.reply) }
       : { type: "pass" };
-  if (puzzle.kind === "race" && puzzle.playOut) {
+  if (puzzle.kind === "race" && isPlayOutRace(puzzle)) {
     // 끝까지 두어 따내기: 흑이 따내기까지 가장 오래 걸리게 버틴다(엔진 `raceDefense`)
     const d = raceDefense(
       state.board,

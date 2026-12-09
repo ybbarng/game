@@ -25,6 +25,7 @@ import {
   FALSE_EYES,
   NARROWS,
   RACE_APPLIES,
+  RACE_EYES,
   RACES,
   THROW_INS,
   WIDEN,
@@ -74,6 +75,16 @@ export type EndgameMode =
  * extend: 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘린다(수 늘리기)
  */
 export type RaceLead = "block" | "cut" | "extend";
+
+/** 수상전 「유가무가·큰 눈」 문제가 가르치는 개념: 유가무가(눈 있는 쪽이 공동 공배를 제 수로 센다), 큰 눈(네 칸 눈은 5수) */
+export type RaceEyeConcept = "yugamuga" | "bigEye";
+
+/**
+ * 수상전 「유가무가·큰 눈」의 첫 수 갈래.
+ * eyePoint: 흑이 두면 흑 눈, 백이 두면 백 눈이 생기는 눈 다툼 자리(유가무가). close: 흑의 네 칸 빈 자리를 막아 큰 눈으로(큰 눈).
+ * deny: 백이 네 칸 빈 자리를 막아 큰 눈을 만들 자리에 먼저 둔다(큰 눈)
+ */
+export type RaceEyeKey = "eyePoint" | "close" | "deny";
 
 /** 이름 있는 눈 모양: 직삼, 곡삼, T자 네 집, 오궁도화, 뭉친 다섯 집, 매화육궁 */
 export type LifeShape =
@@ -177,6 +188,10 @@ export type BadukPuzzle = {
        * 값은 첫 수의 갈래다(`RaceLead`)
        */
       playOut?: RaceLead;
+      /**
+       * 유가무가·큰 눈: 끝까지 두어 따내기와 같이 두되, 첫 수는 눈을 두고 다투는 자리다. 가르치는 개념(`concept`)과 첫 수 갈래(`key`)
+       */
+      eyes?: { concept: RaceEyeConcept; key: RaceEyeKey };
     }
 );
 
@@ -2266,6 +2281,23 @@ const raceApplySet = (
   })),
 });
 
+/** 수상전 「유가무가·큰 눈」(끝까지 두어 따내기, 첫 수는 눈을 두고 다투는 자리) */
+const raceEyesSet = (
+  title: string,
+  summary: string,
+  raws: typeof RACE_EYES,
+): BadukPuzzleSet => ({
+  id: "race-eyes",
+  title,
+  summary,
+  puzzles: raws.map(({ concept, key, ...p }, i) => ({
+    id: `race-eyes-${i + 1}`,
+    kind: "race",
+    eyes: { concept, key },
+    ...p,
+  })),
+});
+
 export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   captureSet(
     "atari",
@@ -2424,6 +2456,11 @@ export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
     "수상전 응용",
     "맞붙은 흑 무리와 백 무리가 상대 활로에 돌을 놓아 먼저 따내려는 싸움을 수상전이라고 하고, 활로에 돌을 놓는 것을 메운다고 해요. 두 무리의 활로를 공배라고 하고, 한 무리에만 붙은 공배를 바깥 공배, 두 무리가 함께 쓰는 공배를 공동 공배라고 해요. 공동 공배를 메우면 내 공배도 함께 줄어요. 상대 돌에 둘러싸여 혼자서는 살 수 없는 돌을 약한 돌이라고 해요. 흑이 두면 백도 흑 공배를 메우며 버텨요. 첫 수는 세 갈래 가운데 하나예요. 백이 넓은 빈 곳으로 나갈 길목을 먼저 막거나, 백이 약한 백 돌과 이을 자리에 먼저 두어 끊거나, 흑 무리를 약한 흑 돌과 이어 흑 공배를 늘려요. 공배를 늘리는 수를 수 늘리기라고 해요. 그다음에는 백의 바깥 공배부터 메우고, 공동 공배는 마지막에 메워 따내요. 메운 흑 돌이 스스로 단수가 되는 바깥 공배는 그 돌의 활로부터 메워요.",
     RACE_APPLIES,
+  ),
+  raceEyesSet(
+    "유가무가·큰 눈",
+    "맞붙은 두 무리가 상대 활로에 돌을 놓아(메워) 먼저 따내려는 싸움을 수상전이라고 하고, 활로를 공배라고 해요. 한 무리에만 붙은 공배를 바깥 공배, 두 무리에 함께 붙은 공배를 공동 공배라고 해요. 누가 먼저 따내는지 견주려고 세는 값을 수라고 하고, 차례인 쪽의 수가 상대 수보다 적지 않으면 차례인 쪽이 먼저 따내요. 한쪽 무리에만 눈이 있는 수상전을 유가무가라고 해요. 눈 없는 쪽은 공동 공배를 메울 때마다 제 공배도 줄어, 공동 공배는 눈 있는 쪽 수로만 세요. 네모 모양 네 칸 눈은 칸 수보다 많은 다섯 수로 세요. 이렇게 칸 수보다 수가 많은 눈을 큰 눈이라고 해요. 첫 수는 누가 먼저 차지하느냐에 따라 눈이 생기거나 없어지는 자리예요. 흑이 두고 나서 백이 어디에 두든 다시 세어 흑이 이기는지 봐요. 그다음에는 따낼 때까지 둬요.",
+    RACE_EYES,
   ),
   endgameSet(
     "four",
