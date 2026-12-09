@@ -56,6 +56,11 @@ const TERMS: OrderedTerm[] = [
     use: /남은 평균 던지기/,
     define: /\*\*남은 평균 던지기\*\*라고/,
   },
+  {
+    term: "잡힐 확률",
+    use: /잡힐 확률/,
+    define: /\*\*잡힐 확률\*\*이라고/,
+  },
   { term: "입문 컴퓨터", use: /입문/, define: /가장 쉬운 단계인 입문/ },
 ];
 

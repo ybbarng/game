@@ -24,6 +24,7 @@ import {
   HOME_PATH_QUIZZES,
   SHORTCUT_PATH_QUIZZES,
 } from "./tutorial-paths";
+import { RISK_EXPLAIN, RISK_QUIZZES } from "./tutorial-risk";
 
 /** 튜토리얼 장면: 말 자리와 모아 둔 결과. 설명 그림에는 윷가락 모양도 보일 수 있다 */
 export interface YutScene {
@@ -528,13 +529,15 @@ export const YUT_LESSONS: readonly YutLesson[] = [
     steps: [
       DISTANCE_EXPLAIN.step,
       ...DISTANCE_QUIZZES.map((q) => q.quiz),
+      RISK_EXPLAIN.step,
+      ...RISK_QUIZZES.map((q) => q.quiz),
       {
         kind: "explain",
         title: "이기는 요령",
         body: [
           "**모·뒷모·방**에 멈추면 지름길로 빨리 나요.",
-          "상대 말이 갈 방향으로 **1~5칸 앞**(빽도면 1칸 뒤)에 서면 잡힐 수 있어요. 잡을 수 있으면 먼저 잡고, 한 번 더 던져요.",
-          "업으면 빨라지지만 잡히면 함께 돌아가요. 상대 말 앞 1~5칸 안에서는 업지 않는 게 안전해요.",
+          "상대 말이 갈 방향으로 **두세 칸 앞**이 가장 잘 잡혀요. 빽도가 있으니 바로 뒤도 안전하지 않아요. 잡을 수 있으면 먼저 잡고, 한 번 더 던져요.",
+          "업으면 빨라지지만 잡히면 함께 돌아가요. 잡힐 확률이 높은 자리에서는 업지 않는 게 안전해요.",
         ],
       },
       {
