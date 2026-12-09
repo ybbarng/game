@@ -14,6 +14,8 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
+import { HWATU_CARD_LESSONS } from "@/hwatu/learn/card-lessons";
+import { cardTutorial } from "@/hwatu/learn/kit";
 
 import { useMinhwatuTutorialProgress } from "../progress";
 import { useMinhwatu } from "../store";
@@ -83,3 +85,9 @@ export const minhwatuTutorial: TutorialKit<
     />
   ),
 };
+
+/** 민화투 배우기 맨 앞 화투패 익히기(고스톱과 같은 단원) */
+export const minhwatuCardTutorial = cardTutorial(
+  minhwatuTutorial,
+  HWATU_CARD_LESSONS,
+);

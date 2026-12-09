@@ -12,6 +12,8 @@ import {
 import type { TutorialKit } from "@/components/tutorial/kit";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuBacks } from "@/hwatu/components/HwatuLayout";
+import { NYRONGPPONG_CARD_LESSONS } from "@/hwatu/learn/card-lessons";
+import { cardTutorial } from "@/hwatu/learn/kit";
 
 import { useNyrongppongTutorialProgress } from "../progress";
 import { useNyrongppong } from "../store";
@@ -103,3 +105,9 @@ export const nyrongppongTutorial: TutorialKit<
     />
   ),
 };
+
+/** 나이롱뽕 배우기 맨 앞 화투패 익히기(열두 달은 고스톱·민화투와 같은 단원, 짝 찾기는 바닥이 없는 꼴) */
+export const nyrongppongCardTutorial = cardTutorial(
+  nyrongppongTutorial,
+  NYRONGPPONG_CARD_LESSONS,
+);

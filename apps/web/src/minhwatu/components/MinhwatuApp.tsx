@@ -6,16 +6,18 @@ import { RoomScreen } from "@/components/LazyRoomScreen";
 import { Chip } from "@/components/options/Chip";
 import { Section, SubScreen } from "@/components/options/SubScreen";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
-import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { RichText } from "@/components/tutorial/RichText";
-import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
+import {
+  HwatuLessonPlayer,
+  HwatuTutorialHome,
+  useHwatuLearned,
+} from "@/hwatu/learn/kit";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { minhwatuRoom } from "../online";
-import { useMinhwatuTutorialProgress } from "../progress";
 import { MINHWATU_RULE_ITEMS } from "../rules-screen";
 import { describeRules } from "../rules-text";
 import { endMinhwatuSession } from "../session";
@@ -33,9 +35,8 @@ import {
   type MinhwatuSaved,
   useMinhwatu,
 } from "../store";
-import { MINHWATU_LESSONS } from "../tutorial";
 import { MINHWATU_BG, MinhwatuTable } from "./MinhwatuTable";
-import { minhwatuTutorial } from "./minhwatu-tutorial";
+import { minhwatuCardTutorial, minhwatuTutorial } from "./minhwatu-tutorial";
 
 /** 민화투 옵션: 인원·판 수·약 점수·초단·사오동·컴퓨터. 다함께 민화투도 여기서 고른 규칙을 쓴다 */
 function MinhwatuOptions({ onBack }: { onBack: () => void }) {
@@ -164,7 +165,10 @@ function MinhwatuHome({
   onRules: () => void;
 }) {
   const s = useMinhwatuSettings();
-  const learned = useMinhwatuTutorialProgress((p) => p.completed.length);
+  const { learned, total } = useHwatuLearned(
+    minhwatuCardTutorial,
+    minhwatuTutorial,
+  );
   const [saved, setSaved] = useState<MinhwatuSaved | null>(null);
   useEffect(() => setSaved(loadMinhwatu()), []);
   const level = MINHWATU_LEVELS.find((l) => l.value === s.level)?.label;
@@ -208,8 +212,8 @@ function MinhwatuHome({
       learn={{
         title: "민화투 배우기",
         learned,
-        total: MINHWATU_LESSONS.length,
-        firstHint: `짝 맞추기부터 ${MINHWATU_LESSONS.length}단원이 있어요.`,
+        total,
+        firstHint: `화투패 익히기부터 ${total}단원이 있어요.`,
         onClick: onLearn,
       }}
       onOptions={onOptions}
@@ -295,17 +299,19 @@ export function MinhwatuApp() {
     return <MinhwatuTable onExit={backToStart} onRestart={() => startSolo()} />;
   if (screen.kind === "tutorial")
     return (
-      <TutorialHome
+      <HwatuTutorialHome
         tutorial={minhwatuTutorial}
+        cards={minhwatuCardTutorial}
         onBack={backToStart}
         onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
       />
     );
   if (screen.kind === "lesson")
     return (
-      <LessonPlayer
+      <HwatuLessonPlayer
         key={screen.lessonId}
         tutorial={minhwatuTutorial}
+        cards={minhwatuCardTutorial}
         lessonId={screen.lessonId}
         onExit={() => setScreen({ kind: "tutorial" })}
       />
