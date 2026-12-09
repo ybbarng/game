@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 
 import { toneProblems } from "@/study/tone";
 
-import { GUKJIN_INFO } from "../settings";
+import { DEFAULT_GUKJIN, GUKJIN_INFO, useGostopSettings } from "../settings";
 import { GOSTOP_LESSONS } from "../tutorial";
 import {
   SCORE_STEP_FACTS,
@@ -36,6 +36,7 @@ import {
   type ScoreConcept,
   type ScoreFact,
   scoreAnswer,
+  scoreAsPi,
   scoreWith,
   toldScore,
 } from "./score-quiz";
@@ -207,12 +208,29 @@ describe("판정은 엔진과 같다", () => {
     }
   });
 
-  it("단원이 밝힌 기본 설정은 맞고 기본 규칙의 국진 설정이고, 옵션 화면 이름과 같다", () => {
-    expect(MATGO_RULES.gukjin).toBe("best");
+  it("단원이 세는 국진 설정은 옵션 화면 기본값 「국진은 유리하게」(best)이고, 엔진 맞고 기본 규칙과도 같다", () => {
+    expect(DEFAULT_GUKJIN).toBe("best");
+    expect(useGostopSettings.getInitialState().gukjin).toBe(DEFAULT_GUKJIN);
+    expect(MATGO_RULES.gukjin).toBe(DEFAULT_GUKJIN);
     expect(DEFAULT_GUKJIN_LABEL).toBe(
-      GUKJIN_INFO.find((g) => g.value === "best")?.label,
+      GUKJIN_INFO.find((g) => g.value === DEFAULT_GUKJIN)?.label,
     );
     expect(DEFAULT_GUKJIN_LABEL).toBe("국진은 유리하게");
+  });
+
+  it("국진을 쌍피로 센 점수는 넣을 보통 피가 있을 때만 내고, 모자라면 멈춘다", () => {
+    const plainPis = HWATU_DECK.map((c) => c.id).filter((id) =>
+      /[pq]$/.test(id),
+    );
+    expect(plainPis).toHaveLength(22);
+    // 보통 피 20장 + 국진: 남은 두 장으로 센다(피 22장 → 13점, 「열끗만」이면 피 20장 → 11점)
+    expect(scoreAsPi([GUKJIN, ...plainPis.slice(0, 20)]).pi).toBe(13);
+    expect(scoreCaptured([GUKJIN, ...plainPis.slice(0, 20)], "animal").pi).toBe(
+      11,
+    );
+    expect(() => scoreAsPi([GUKJIN, ...plainPis.slice(0, 21)])).toThrow(
+      "보통 피가 모자란다",
+    );
   });
 
   it("규칙 배우기 「점수」 단원의 국진 설명도 두 설정을 옵션 화면 이름 그대로 밝힌다", () => {
@@ -515,7 +533,7 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수: 광 · 열끗·띠·피 · 약과 국진", () => {
+  it("단원 id와 문제 수: 광 · 열끗·띠·피 · 약·국진", () => {
     expect(LESSONS.map((l) => l.id)).toEqual([
       "score-gwang",
       "score-sets",

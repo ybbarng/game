@@ -191,7 +191,8 @@ function hintOf(q: ScoreQuiz, say: Say): string[] {
         q.concept === "gukjin"
           ? `기본 설정 「${DEFAULT_GUKJIN_LABEL}」에서는 열끗과 쌍피 가운데 모두 더한 점수가 더 많은 쪽으로 국진을 세요.`
           : "국진은 열끗과 쌍피 가운데 한쪽으로만 세요.",
-        `${asPi}, ${asAnimal}${tie ? "으로 같아" : "이라"} ${ro(say(scoreFact.gukjinPick(cards)))} 세요.`,
+        `${asPi}, ${tie ? `${ro(asAnimal)} 같아요` : copula(asAnimal)}.`,
+        `그래서 ${ro(say(scoreFact.gukjinPick(cards)))} 세요.`,
       ];
     }
   }
@@ -418,7 +419,7 @@ function setsLesson(): ScoreLesson {
   };
 }
 
-/* ───────────────────────── 약과 국진 ───────────────────────── */
+/* ───────────────────────── 약·국진 ───────────────────────── */
 
 function yakLesson(): ScoreLesson {
   const animals4 = ["05a", "06a", "07a", "10a"];

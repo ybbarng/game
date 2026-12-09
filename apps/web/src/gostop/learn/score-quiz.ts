@@ -10,8 +10,6 @@
  */
 import {
   GUKJIN,
-  type GukjinRule,
-  MATGO_RULES,
   type ScoreBreakdown,
   scoreCaptured,
 } from "@game/gostop-engine";
@@ -28,7 +26,7 @@ import {
 import { PICTURED } from "@/hwatu/learn/card-quiz";
 import { obj, ro, subj, topic } from "@/lib/josa";
 
-import { GUKJIN_INFO } from "../settings";
+import { DEFAULT_GUKJIN, GUKJIN_INFO } from "../settings";
 
 /* ───────────────────────── 이름 ───────────────────────── */
 
@@ -71,8 +69,8 @@ export const YAK_CARDS: Record<Yak, readonly string[]> = {
 export const BIGWANG = "12g";
 export const BITTI = "12r";
 
-/** 이 사이트 기본 국진 설정(맞고·고스톱 모두)과 옵션 화면에 보이는 이름 */
-export const DEFAULT_GUKJIN: GukjinRule = MATGO_RULES.gukjin;
+/** 옵션 화면 국진 기본값(gostop/settings.ts)과 그 이름 */
+export { DEFAULT_GUKJIN };
 export const DEFAULT_GUKJIN_LABEL: string =
   GUKJIN_INFO.find((g) => g.value === DEFAULT_GUKJIN)?.label ?? "";
 
@@ -446,9 +444,15 @@ const cardsOfKind = (part: Kind) =>
     (c) => c.kind === part && c.id !== GUKJIN && c.piValue !== 2,
   ).map((c) => c.id);
 
-/** 국진을 쌍피(피 두 장)로 셀 때의 점수: 국진 대신 다른 피 두 장을 넣어 엔진으로 센다 */
+/**
+ * 국진을 쌍피(피 두 장)로 셀 때의 점수. 엔진은 이 셈만 따로 내보이지 않아(`scoreCaptured`는 고른 쪽만 돌려준다),
+ * 국진 대신 먹지 않은 보통 피 두 장을 넣어 「열끗만」으로 센다. 보통 피 22장 가운데 21장 넘게 먹은 장면은
+ * 넣을 피가 모자라 셈이 틀리므로 멈춘다
+ */
 export function scoreAsPi(cards: readonly string[]): ScoreBreakdown {
   const plain = cardsOfKind("pi").filter((id) => !cards.includes(id));
+  if (plain.length < 2)
+    throw new Error(`국진을 쌍피로 셀 보통 피가 모자란다: ${cards.join(" ")}`);
   const swapped = [
     ...cards.filter((id) => id !== GUKJIN),
     ...plain.slice(0, 2),

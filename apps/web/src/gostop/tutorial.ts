@@ -288,7 +288,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
-  // 점수 세기 문제 묶음 세 단원(광 · 열끗·띠·피 · 약과 국진, learn/score-lessons.ts)
+  // 점수 세기 문제 묶음 세 단원(광 · 열끗·띠·피 · 약·국진, learn/score-lessons.ts)
   ...scoreLessons(),
   {
     id: "gostop",

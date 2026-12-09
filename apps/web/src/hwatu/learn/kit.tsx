@@ -63,7 +63,10 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
           )}
         >
           {row.label && (
-            <span className="w-16 shrink-0 text-xs opacity-80">
+            <span
+              data-picture-row-label
+              className="w-16 shrink-0 text-xs opacity-80"
+            >
               {row.label}
             </span>
           )}

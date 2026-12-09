@@ -38,7 +38,7 @@ async function answer(page: Page, option: string) {
 
 const picture = (page: Page) => page.locator("[data-hwatu-picture]");
 const rowLabels = (page: Page) =>
-  picture(page).locator("span.w-16").allTextContents();
+  picture(page).locator("[data-picture-row-label]").allTextContents();
 
 test("고스톱 점수 세기: 먹은 패 그림은 갈래마다 줄을 나누고, 국진 문제는 그림 위에 설정 이름을 보인다", async ({
   page,
@@ -46,8 +46,22 @@ test("고스톱 점수 세기: 먹은 패 그림은 갈래마다 줄을 나누�
   await page.goto("/gostop");
   await page.getByRole("button", { name: /고스톱 배우기/ }).click();
   await lessonButton(page, "약·국진까지 모두 더해 센다").click();
-  // 고도리 · 홍단·청단·초단 · 약과 장수 · 국진
-  for (let i = 0; i < 3; i++) await next(page);
+  // 고도리 · 홍단·청단·초단 · 약 카드도 함께 세기 · 국진
+  // 고도리 쪽: 고도리 줄과 새가 그려진 다른 카드 줄
+  expect(await rowLabels(page)).toEqual(["고도리", "다른 새"]);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("yak-godori-explain.png"),
+    fullPage: true,
+  });
+  await next(page);
+  expect(await rowLabels(page)).toEqual(["홍단", "청단", "초단", "비띠"]);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("yak-dan-explain.png"),
+    fullPage: true,
+  });
+  for (let i = 0; i < 2; i++) await next(page);
   await expect(page.getByRole("heading", { name: "국진" })).toBeVisible();
   await expect(page.locator("[data-picture-caption]")).toHaveText(
     "국진은 유리하게",
