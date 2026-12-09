@@ -590,8 +590,8 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
   magnitude: /\*\*등급\*\*\(숫자가 작을수록 밝고/,
   perSeat: /푸른 별을 하나라도 가진 사람은 공문을 편 사람이 아니어도 누구나/,
   mortgaged: /\*\*맡긴 별\*\*도 내 별이라 공문에서 함께 세요/,
-  lineComplete: /완성한 별자리에는 ✦50을 줘요/,
-  seasonComplete: /계절 하늘 지도는 그 계절 별자리 하나를 완성해야 해요/,
+  lineComplete: /완성한 별자리에는 그 대신 ✦50을 줘요/,
+  seasonComplete: /계절이 이름인 의뢰서는 그 계절 별자리 하나를 완성해야 해요/,
   distinctGroups: /한 별자리에 별을 여럿 가져도 하나로 세요/,
   requestBonus: /이루었으면 우주국이 ✦150을 줘요/,
 };

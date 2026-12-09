@@ -85,6 +85,7 @@ export interface SkyFact {
 /** 규칙 이름(사실의 target) → 천분율. 시험은 손으로 적은 표와 견준다 */
 export const RULES = {
   single: NUMBERS.rent.single,
+  pair: NUMBERS.rent.pair,
   complete: NUMBERS.rent.complete,
   level2: NUMBERS.rent.level2,
   seasonal: NUMBERS.seasonal,
@@ -485,6 +486,15 @@ const seasonNext = (scene: BoardScene) =>
 /** 지금 달이 있는 칸 이름과 그다음 칸의 별 */
 const moonHere = (scene: BoardScene) =>
   squareName(TUTORIAL_BOARD, sceneFacts(scene).moon ?? 0);
+/** 「다음 차례에 달은 ○○에 있어요.」(달 자리를 묻지 않는 문제가 그림 말고 글로도 알린다) */
+const moonLine = (scene: BoardScene) => {
+  const sq = momentFacts(scene).moon ?? 0;
+  const star = starAt(TUTORIAL_BOARD, sq);
+  const place = star
+    ? `${groupKo(star.group)}의 ${star.star.ko} 위`
+    : squareName(TUTORIAL_BOARD, sq);
+  return `컴퓨터가 멈출 다음 차례에 달은 ${place}에 있어요.`;
+};
 const moonNextStar = (scene: BoardScene) => {
   const sq = momentFacts(scene).moon ?? 0;
   const star = starAt(TUTORIAL_BOARD, sq);
@@ -501,7 +511,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "CMa"),
     question: (f, scene) =>
-      `다음 돌림부터 ${seasonNext(scene)} 별자리가 제철이에요. 나는 ${obj(boardGroup("CMa").ko)} 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 큰개자리에서 가장 어두운 ${topic(price(f, "Wezen"))} ${SEASON_NAMES[sideOf(squareOfStar("Wezen")) ?? 0]} 별자리 별들이 놓인 변에 있어요. 다음 돌림에 컴퓨터가 웨젠에 멈추면 내는 이용료는?`,
+      `다음 돌림부터 ${seasonNext(scene)} 별자리가 제철이에요. 나는 ${obj(boardGroup("CMa").ko)} 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 그 가운데 가장 어두운 별인 큰개자리의 ${topic(price(f, "Wezen"))} ${SEASON_NAMES[sideOf(squareOfStar("Wezen")) ?? 0]} 별자리 별들이 놓인 변에 있어요. ${moonLine(scene)} 다음 돌림에 컴퓨터가 웨젠에 멈추면 내는 이용료는?`,
   },
   {
     id: "period",
@@ -523,7 +533,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Leo"),
     question: (f, scene) =>
-      `지금은 ${seasonNow(scene)}이고, 달은 ${moonHere(scene)}에 있어요. ${moonHere(scene)} 바로 다음 칸은 ${moonNextStar(scene)}. 나는 사자자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 내 차례를 마친 뒤 이 돌림에 컴퓨터가 ${price(f, "Regulus")}에 멈추면 내는 이용료는?`,
+      `지금은 ${seasonNow(scene)}이고, 달은 ${moonHere(scene)}에 있어요. ${moonHere(scene)} 바로 다음 칸은 ${moonNextStar(scene)}. 나는 사자자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 내 차례를 마친 뒤 이 돌림에 컴퓨터가 사자자리의 ${price(f, "Regulus")}에 멈추면 내는 이용료는?`,
   },
   {
     id: "next-season",
@@ -533,8 +543,8 @@ const SPECS: Spec[] = [
     last: true,
     positions: [16, BOT_START],
     stars: mineAll(1, "Boo", "Ori"),
-    question: (f) =>
-      `나는 목동자리와 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 이번 차례에 ${price(f, "Arcturus")}·${price(f, "Betelgeuse")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
+    question: (f, scene) =>
+      `나는 목동자리와 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 목동자리의 ${wa(price(f, "Arcturus"))} 오리온자리의 ${price(f, "Betelgeuse")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
   },
   {
     id: "meteor-last",
@@ -545,8 +555,8 @@ const SPECS: Spec[] = [
     meteor: true,
     positions: [16, BOT_START],
     stars: mineAll(1, "Ori"),
-    question: (f) =>
-      `나는 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 다음 돌림에 컴퓨터가 ${price(f, "Betelgeuse")}에 멈추면 내는 이용료는?`,
+    question: (f, scene) =>
+      `나는 오리온자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 다음 돌림에 컴퓨터가 오리온자리의 ${price(f, "Betelgeuse")}에 멈추면 내는 이용료는?`,
   },
   {
     id: "meteor-season",
@@ -558,7 +568,7 @@ const SPECS: Spec[] = [
     positions: [16, BOT_START],
     stars: mineAll(1, "Lyr", "Boo"),
     question: (f, scene) =>
-      `다음 돌림은 ${copula(seasonNext(scene))}. 나는 거문고자리와 목동자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. 이번 차례에 ${price(f, "Vega")}·${price(f, "Muphrid")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
+      `다음 돌림은 ${copula(seasonNext(scene))}. 나는 거문고자리와 목동자리를 완성했고 정거장은 모두 ${copula(f.add("level", "mine", 1))}. ${moonLine(scene)} 이번 차례에 거문고자리의 ${wa(price(f, "Vega"))} 목동자리의 ${price(f, "Muphrid")} 가운데 하나만 ${ro(f.add("level", "up", 2))} 올린다면, 다음 돌림에 컴퓨터가 그 별에 멈출 때 이용료가 더 많이 느는 쪽은?`,
   },
 ];
 
@@ -666,9 +676,9 @@ function explains(): SkyExplain[] {
     title: "계절이 바뀌는 차례",
     body: [
       `**별빛**(✦)은 이 게임의 돈이에요. 별을 산 사람은 그 별에 **정거장** 첫 단을 세우고, 남의 별에 멈춘 사람은 별 주인에게 정거장 **이용료**를 내요. 같은 별자리 별을 모두 가지면 **별자리 완성**이고, 그때부터 정거장을 한 단씩 올릴 수 있어요. 첫 단을 ${a.add("level", "first", 1)}, 한 단 올린 것을 ${a.add("level", "second", 2)}이라고 불러요.`,
-      `이용료는 별 값의 몇 %예요. ${topic(a.add("level", "first", 1))} 주인이 그 별자리 별을 하나 가지면 ${a.add("pct", "single", RULES.single)}, 완성하면 ${copula(a.add("pct", "complete", RULES.complete))}. ${topic(a.add("level", "second", 2))} ${copula(a.add("pct", "level2", RULES.level2))}. 별 값에 곱해 ${ro(a.add("unit", "", ROUND_UNIT))} 반올림해요.`,
+      `이용료는 별 값의 몇 %예요. ${topic(a.add("level", "first", 1))} 주인이 그 별자리 별을 하나 가지면 ${a.add("pct", "single", RULES.single)}, 둘이면 ${a.add("pct", "pair", RULES.pair)}, 셋을 모두 가져 완성하면 ${copula(a.add("pct", "complete", RULES.complete))}. ${topic(a.add("level", "second", 2))} ${copula(a.add("pct", "level2", RULES.level2))}. 별 값에 곱해 ${ro(a.add("unit", "", ROUND_UNIT))} 반올림해요.`,
       `모두가 한 번씩 하는 것을 한 돌림이라 하고, 몇째 돌림인지를 「몇차례째」로 세요. 기본 판은 둘이면 한 사람이 ${a.add("turns", "2", t2)}, 넷이면 ${obj(a.add("turns", "4", t4))} 해요.`,
-      `제철 하늘을 켠 판은 판 길이를 네 구간으로 나눠, 가을 → 겨울 → 봄 → 여름 차례로 그 계절 별자리 둘이 **제철**이에요. 둘이면 ${a.add("period", "2", t2 / 4)}, 넷이면 ${a.add("period", "4", t4 / 4)} 계절이 바뀌어요. ${copula(pairs)}.`,
+      `판을 만들 때 켜는 규칙 「제철 하늘」을 켠 판은 판 길이를 네 구간으로 나눠, 가을 → 겨울 → 봄 → 여름 차례로 그 계절 별자리 둘이 **제철**이에요. 둘이면 ${a.add("period", "2", t2 / 4)}, 넷이면 ${a.add("period", "4", t4 / 4)} 계절이 바뀌어요. ${copula(pairs)}.`,
       "판은 네 변으로 되어 있고, 계절마다 그 계절 별자리 별이 한 변에 놓여요. 다만 별자리에서 가장 어두운 별은 맞은편 변에 놓여요. 제철은 별이 놓인 변이 아니라 별자리로 정해서, 맞은편 변에 놓인 별도 제 별자리가 제철이면 제철이에요.",
       `제철인 별자리의 이용료는 별 값에 그 %와 ${obj(a.add("times", "seasonal", RULES.seasonal))} 함께 곱해 한 번만 반올림해요. 이렇게 셈한 값이 제철이 아닐 때보다 ${a.add("plus", "", NUMBERS.seasonalMin)} 넘게 많지 않으면, 제철이 아닐 때 값에 ${obj(a.add("plus", "", NUMBERS.seasonalMin))} 더해 내요.`,
     ],
@@ -680,7 +690,7 @@ function explains(): SkyExplain[] {
     title: "달의 길과 유성우의 밤",
     body: [
       `**달의 길**을 켠 판은 달이 판 위를 돌아요. 달은 누구든 차례를 마칠 때마다 한 칸씩 가요. 그래서 둘이면 한 돌림에 ${COUNT_WORD[2]} 칸, 넷이면 ${COUNT_WORD[4]} 칸 가요. 달이 있는 별의 별자리는 이용료가 절반이에요. 제철까지 셈한 값의 절반을 ${ro(b.add("unit", "", ROUND_UNIT))} 반올림해요.`,
-      `**유성우의 밤**은 판을 만들 때 켤 수 있는 규칙이에요. 켜면 모두가 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례를 하는 동안 제철을 셈하지 않고, 정거장만 본 이용료의 ${obj(b.add("times", "meteor", RULES.meteor))} 내요. 둘이서 하는 기본 판이면 ${b.add("round", "meteor", limit - NUMBERS.meteorRounds + 1)}부터예요.`,
+      `**유성우의 밤**은 판을 만들 때 켤 수 있는 규칙이에요. 켜면 모두가 마지막 ${COUNT_WORD[NUMBERS.meteorRounds]} 차례를 하는 동안 제철을 셈하지 않고, 정거장만 본 이용료(제철과 달을 빼고 셈해 반올림한 값)의 ${obj(b.add("times", "meteor", RULES.meteor))} 내요. 달이 있는 별자리는 그 값의 절반이에요. 둘이서 하는 기본 판이면 ${b.add("round", "meteor", limit - NUMBERS.meteorRounds + 1)}부터예요.`,
       "그래서 정거장을 올리거나 별을 고를 때는 지금 판이 아니라 남이 그 별에 멈출 차례의 계절과 달, 유성우로 셈해요. 내가 그 돌림에 가장 늦게 하면 내 차례를 마친 뒤 다음 돌림이 시작돼, 남이 멈출 때는 계절이 바뀌어 있을 수 있어요.",
       "아래 문제는 모두 제철 하늘과 달의 길을 켠 기본 판이에요.",
     ],

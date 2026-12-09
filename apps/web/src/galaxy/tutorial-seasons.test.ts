@@ -620,7 +620,8 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
   moonStep: /달은 누구든 차례를 마칠 때마다 한 칸씩 가요/,
   nextSeason: /남이 멈출 때는 계절이 바뀌어 있을 수 있어요/,
   meteorLastTwo: /마지막 두 차례를 하는 동안/,
-  meteorReplaces: /제철을 셈하지 않고, 정거장만 본 이용료의 2배를 내요/,
+  meteorReplaces:
+    /제철을 셈하지 않고, 정거장만 본 이용료\([^)]*\)의 2배를 내요/,
 };
 
 describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 시작한다)", () => {
@@ -654,6 +655,20 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
           `다음 돌림부터 ${names[handSeason(p.scene, handNextRound(p.scene))]}`,
         );
       if (q.includes("달은 관측지에")) expect(state.moon).toBe(16);
+      if (q.includes("다음 차례에 달은 ")) {
+        const sq = handMoon(p.scene, true);
+        const name =
+          TUTORIAL_BOARD.squares[sq]?.star?.star.ko ??
+          (TUTORIAL_BOARD.squares[sq]?.kind === "notice" ? "공문" : "?");
+        const said = q.split("다음 차례에 달은 ")[1]?.split("에 있어요")[0];
+        expect(said).toContain(name);
+      }
+      // 질문에 나온 내 별은 모두 별자리 이름과 함께 나온다
+      for (const id of targets(p)) {
+        const star = TUTORIAL_BOARD.squares[squareOfStar(id)]?.star;
+        const group = TUTORIAL_BOARD.groups[star?.group ?? -1]?.ko ?? "";
+        expect(q).toContain(`${group}의 ${star?.star.ko}`);
+      }
       expect(q).toContain(p.scene.players === 4 ? "넷이서" : "둘이서");
       expect(q.includes("유성우의 밤을 켠")).toBe(p.scene.meteor === true);
     },
