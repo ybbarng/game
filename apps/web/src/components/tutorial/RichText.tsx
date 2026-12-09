@@ -48,7 +48,8 @@ function RunText({ run }: { run: Run }) {
 
 /**
  * `**굵게**`만 지원하는 아주 작은 글 표시. 무늬 기호는 설정한 표기 방식으로 그린다.
- * 닫는 괄호·낫표 뒤 조사와 숫자·단위 뒤 조사(「2.6%예요」)에서 줄이 바뀌지 않게 그 자리를 줄바꿈 없는 묶음으로 감싼다(`lib/bracket-josa.ts`)
+ * 닫는 괄호·낫표 뒤 조사와 숫자·단위 뒤 조사(「2.6%예요」), 가운뎃점 앞(「하늘 / ·달」)에서 줄이 바뀌지 않게 그 자리를
+ * 줄바꿈 없는 묶음으로 감싼다(`lib/bracket-josa.ts`)
  */
 export function RichText({ text }: { text: string }) {
   const runs = richRuns(text);

@@ -9,6 +9,7 @@ import {
   useNotationKeys,
 } from "./cube";
 import { expect, test } from "./test";
+import { everyPixel, middotSplits } from "./word-wrap";
 
 /**
  * 큐브 배우기의 해 보기·시연(/cube/learn, docs/47 8절). 고르기·조각 찾기 단계는 cube-learn-acts, 훈련·핑거
@@ -275,6 +276,30 @@ test("배우기 본문: 수 칩 바로 뒤 조사는 칩과 같은 줄에 남는
   expect(pairs, "칩 뒤 조사 자리를 하나도 재지 않았다").toBeGreaterThan(0);
   expect(split).toEqual([]);
   await shot(page, "learn-chip-josa", info.project.name);
+});
+
+test("배우기 본문: 가운뎃점은 앞 글자·칩과 같은 줄에 남는다(「오른쪽 / ·왼쪽」, 「R / ·L」로 끊기지 않게)", async ({
+  page,
+}, info) => {
+  // 4×4를 3×3처럼 강 시연 본문에 「Rw·Lw」·「오른쪽·왼쪽」·「R·L」·「R·U」처럼 칩과 한글 사이 「·」가 여럿 있다
+  await page.goto("/cube/learn/444-as-333");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  const widths = everyPixel(200, 420);
+  let checked = 0;
+  const split: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    const seen = await middotSplits(body, widths);
+    checked += seen.checked;
+    split.push(...seen.split.map((s) => `${at + 1}쪽 ${s}`));
+  }
+  expect(checked, "「·」 자리를 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(split).toEqual([]);
+  await body.evaluate((el) => {
+    (el as HTMLElement).style.maxWidth = "220px";
+  });
+  await shot(page, "learn-middot", info.project.name);
 });
 
 test("배우기: 크기별 해법 목록과 ZZ 엣지 방향 해 보기", async ({
