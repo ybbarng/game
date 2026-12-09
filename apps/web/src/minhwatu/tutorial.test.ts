@@ -14,19 +14,21 @@ import { LocalMatch } from "@/game/local-match";
 
 import { minhwatuKit } from "./kit";
 import {
+  isPicture,
   MINHWATU_LESSONS,
   MINHWATU_TUTORIAL_RULES,
+  type MinhwatuBoardScene,
   type MinhwatuLesson,
-  type MinhwatuScene,
 } from "./tutorial";
 
 type Mission = Extract<MinhwatuLesson["steps"][number], { kind: "mission" }>;
 
-const sceneState = (scene: MinhwatuScene) =>
+const sceneState = (scene: MinhwatuBoardScene) =>
   createMinhwatuScenario({ rules: MINHWATU_TUTORIAL_RULES, ...scene });
 
 function runMission(mission: Mission, actions: Action[]) {
-  if (!mission.scenario) throw new Error("장면이 없는 미션");
+  if (!mission.scenario || isPicture(mission.scenario))
+    throw new Error("판 장면이 없는 미션");
   const match = new LocalMatch({
     kit: minhwatuKit,
     rules: MINHWATU_TUTORIAL_RULES,
@@ -70,12 +72,12 @@ describe("민화투 튜토리얼 미션", () => {
 });
 
 describe("민화투 튜토리얼 장면", () => {
-  it("모든 장면은 카드가 겹치지 않고 내 차례다", () => {
+  it("모든 판 장면은 카드가 겹치지 않고 내 차례다(카드 그림은 판 점수 단원 시험이 본다)", () => {
     for (const lesson of MINHWATU_LESSONS)
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
-        if (!scene) continue;
+        if (!scene || isPicture(scene)) continue;
         const all = [
           ...scene.hands.flat(),
           ...scene.floor,

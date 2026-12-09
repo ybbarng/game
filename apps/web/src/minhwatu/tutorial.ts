@@ -7,10 +7,17 @@ import {
   STANDARD_RULES,
 } from "@game/minhwatu-engine";
 
+import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-/** 튜토리얼 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
-export type MinhwatuScene = Omit<MinhwatuScenarioOptions, "rules">;
+import { settleLessons } from "./learn/settle-lessons";
+
+/** 판 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
+export type MinhwatuBoardScene = Omit<MinhwatuScenarioOptions, "rules">;
+/** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(판 점수 단원의 판 끝 먹은 패). 미션은 늘 판 장면이다 */
+export type MinhwatuScene = MinhwatuBoardScene | HwatuPicture;
+export const isPicture = (scene: MinhwatuScene): scene is HwatuPicture =>
+  "rows" in scene;
 export type MinhwatuLesson = Lesson<
   MinhwatuView,
   GameEvent,
@@ -72,35 +79,35 @@ const OTHERS = [
 const DECK = ["06p", "06q", "11q", "02q", "07q", "09p"];
 
 /** 첫 미션: 3월 광으로 바닥 3월 피를 먹는다 */
-const MATCH_SCENE: MinhwatuScene = {
+const MATCH_SCENE: MinhwatuBoardScene = {
   hands: [["03g", "05p", "10r"], ...OTHERS],
   floor: ["03p", "01q", "08p"],
   deck: DECK,
 };
 
 /** 같은 달 둘: 8월 열끗(기러기)을 고른다 */
-const CHOOSE_SCENE: MinhwatuScene = {
+const CHOOSE_SCENE: MinhwatuBoardScene = {
   hands: [["08g", "05p", "10r"], ...OTHERS],
   floor: ["08a", "08q", "01q"],
   deck: DECK,
 };
 
 /** 뒤집기 설명용: 바닥에 6월 둘, 더미 맨 위가 6월 열끗 */
-const FLIP_SCENE: MinhwatuScene = {
+const FLIP_SCENE: MinhwatuBoardScene = {
   hands: [["01p"], ...OTHERS],
   floor: ["06r", "06p"],
   deck: ["06a"],
 };
 
 /** 점수: 1월 광을 먹을까, 11월 피를 먹을까 */
-const POINTS_SCENE: MinhwatuScene = {
+const POINTS_SCENE: MinhwatuBoardScene = {
   hands: [["01p", "11p", "05p"], ...OTHERS],
   floor: ["01g", "11d", "08q"],
   deck: DECK,
 };
 
 /** 약: 10월 둘을 먹어 두었다. 마지막 10월로 풍약을 마무리 */
-const YAK_SCENE: MinhwatuScene = {
+const YAK_SCENE: MinhwatuBoardScene = {
   hands: [["10q", "08p", "05p"], ...OTHERS],
   floor: ["10p", "08g", "01q"],
   deck: DECK,
@@ -108,7 +115,7 @@ const YAK_SCENE: MinhwatuScene = {
 };
 
 /** 약 막기: 1번 자리가 홍단 둘을 모았다. 3월 띠를 먼저 먹어 막는다 */
-const BLOCK_SCENE: MinhwatuScene = {
+const BLOCK_SCENE: MinhwatuBoardScene = {
   hands: [["03p", "08p", "05p"], ...OTHERS],
   floor: ["03r", "08g", "01q"],
   deck: DECK,
@@ -283,6 +290,8 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       },
     ],
   },
+  // 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿, learn/settle-lessons.ts)
+  ...settleLessons(),
   {
     id: "block",
     title: "남의 약 막기",
