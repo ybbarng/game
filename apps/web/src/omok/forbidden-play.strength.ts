@@ -1,5 +1,5 @@
 /*
- * 금지로 이기기(백)·금지에서 빠져나오기(흑) 증명(forbidden-play-proof-suite.ts). 판마다 몇 초~몇십 초가 걸려
+ * 금지로 이기기(백) 증명(forbidden-play-proof-suite.ts). 판마다 몇 초~몇 분이 걸려
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/omok/forbidden-play.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 study-forbidden-play.test.ts는 기록(forbidden-play-proof.json)이 지금 문제 모두와 지금 소스
  * 지문에 맞고 모두 걸림이 없는지 본다.
@@ -23,7 +23,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 const UPDATE = process.env.UPDATE === "1";
 
-describe.runIf(!UPDATE)("금지로 이기기·빠져나오기: 증명 확인", () => {
+describe.runIf(!UPDATE)("금지로 이기기: 증명 확인", () => {
   it("기록이 지금 소스로 만든 것이다", () => {
     expect(PROOF.source).toBe(forbiddenPlaySourceHash());
   });
@@ -42,7 +42,7 @@ describe.runIf(!UPDATE)("금지로 이기기·빠져나오기: 증명 확인", (
   );
 });
 
-describe.runIf(UPDATE)("금지로 이기기·빠져나오기: 증명 기록 만들기", () => {
+describe.runIf(UPDATE)("금지로 이기기: 증명 기록 만들기", () => {
   it("문제마다 증명해 기록 JSON을 찍는다", () => {
     const puzzles: ForbiddenPlayProof[] = FORBIDDEN_PLAY_PUZZLES.map((p) => {
       const started = performance.now();

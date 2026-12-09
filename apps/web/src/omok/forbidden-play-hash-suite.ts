@@ -1,4 +1,4 @@
-// 시험 도우미(시험·bench에서만 불러 쓴다): 금지로 이기기·빠져나오기 증명 기록(forbidden-play-proof.json)이 기댄 소스의
+// 시험 도우미(시험·bench에서만 불러 쓴다): 금지로 이기기 증명 기록(forbidden-play-proof.json)이 기댄 소스의
 // 내용 지문. 소스가 바뀌면 기록이 낡았으니, 단위 시험 study-forbidden-play.test.ts가 지문을 견주어 bench를 다시
 // 돌리라고 실패한다. 파일 자신은 glob에 잡히지 않아(불러오는 파일은 빠진다) 증명 파일과 따로 둔다.
 

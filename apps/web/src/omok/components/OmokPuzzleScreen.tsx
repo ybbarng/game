@@ -38,7 +38,7 @@ import { OmokBoard } from "./OmokBoard";
 /** 몇 수 안인지 보일 때 쓰는 말 */
 const COUNT = ["", "한", "두", "세", "네", "다섯"];
 
-/** 오목 문제 하나. 흑이 둔다 */
+/** 오목 문제 하나. 내가 흑으로 둔다(「금지로 이기기」만 백, `meOf`) */
 export function OmokPuzzleScreen({
   puzzleId,
   onExit,
@@ -123,9 +123,8 @@ function OmokPuzzleRun({
   const me = meOf(puzzle);
   const foeName = STONE_NAME[other(me)];
 
-  /** 금지로 이기기·금지에서 빠져나오기(목표는 문제마다 `goal`) */
-  const forbiddenPlay =
-    puzzle.kind === "attack" && Boolean(puzzle.asWhite || puzzle.escape);
+  /** 금지로 이기기(목표는 문제마다 `goal`) */
+  const forbiddenPlay = puzzle.kind === "attack" && puzzle.asWhite === true;
   /** 몰아붙이는 수단: 넷만, 또는 넷과 열린 셋 */
   const means =
     puzzle.kind === "attack" && puzzle.threes ? "넷과 열린 셋으로" : "넷으로";
@@ -209,11 +208,9 @@ function OmokPuzzleRun({
         puzzle.kind === "attack"
           ? puzzle.race
             ? "그 수로는 흑이 먼저 이기지 못해요."
-            : puzzle.escape
-              ? "그 수 뒤에는 백이 몰아붙여 이겨요."
-              : forbiddenPlay
-                ? "그 수로는 정해진 수 안에 이기지 못해요."
-                : "그 수로는 몰아붙일 수 없어요."
+            : forbiddenPlay
+              ? "그 수로는 정해진 수 안에 이기지 못해요."
+              : "그 수로는 몰아붙일 수 없어요."
           : puzzle.kind === "pick"
             ? puzzle.reason === "opening"
               ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."

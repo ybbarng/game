@@ -665,7 +665,7 @@ test(
 );
 
 test(
-  "오목 수 배우기: 백으로 흑이 막을 자리를 3·3 금지로 만들어 이기고, 흑으로 금지 때문에 막는 수가 지는 판에서 먼저 몰아붙여 이긴다",
+  "오목 수 배우기: 백으로 흑이 막을 자리를 3·3 금지로 만들어 이긴다",
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     // 휴대폰 세로와 PC로 본다(내가 백인 문제 화면)
@@ -697,39 +697,6 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(win.getByText(/^1\/\d+$/)).toBeVisible();
-
-    // 금지에서 빠져나오기: 흑이 D11로 막으면 백이 몰아 H10(흑에게 3·3)을 막지 못하게 한다.
-    // 막는 수 D11은 틀렸다고 하고, E7로 넷을 만들어 먼저 몰아붙인다.
-    const out = page.getByRole("region", {
-      name: "금지에서 빠져나오기(흑)",
-    });
-    await out.getByRole("button", { name: "풀기 시작" }).click();
-    await expect(page.getByRole("status")).toHaveText(
-      "흑 차례예요. 백이 흑의 금지를 노려 어디를 막아도 백이 이겨요. 먼저 몰아붙여 세 수 안에 이기세요.",
-    );
-    await play("D11");
-    await expect(page.getByRole("status")).toHaveText(
-      "그 수 뒤에는 백이 몰아붙여 이겨요.",
-    );
-    await page.getByRole("button", { name: "다시 하기" }).click();
-    await play("E7");
-    await expect.poll(last, { timeout: 10_000 }).toBe("G5");
-    // H10은 다섯 자리 둘(I11·D6). 백이 한쪽을 막으면 남은 쪽에 둔다.
-    await play("H10");
-    await expect.poll(last, { timeout: 10_000 }).toMatch(/^(I11|D6)$/);
-    await play((await last()) === "I11" ? "D6" : "I11");
-    await expect(page.getByRole("status")).toHaveText("다섯!");
-    await expect(
-      page.getByText(/렌주에서 흑이 D11에 두어 막으면/),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        /흑이 막아야 할 H10은 흑이 두면 열린 셋이 둘 생겨 3·3 금지라/,
-      ),
-    ).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath("omok-study-forbidden-escape.png"),
-    });
   },
 );
 
