@@ -54,6 +54,8 @@ const files: Record<string, string> = import.meta.glob(
     // 설명·질문·해설은 hwatu/learn/card-lessons.test.ts가 study/tone 판정으로 본다
     "!./hwatu/learn/card-lessons.ts",
     "!./hwatu/learn/hand-lessons.ts",
+    // 화투 공용 「실제 판에서 나올 수 있는 장면」 판정: 글은 시험 실패 때만 보이는 진단이고 화면에 나오지 않는다
+    "!./hwatu/learn/realism.ts",
     // 고스톱 점수 세기 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「광은 ○부터 점수가 나요」)은 문장 조각이다.
     // 설명·질문·해설은 gostop/learn/score-lessons.test.ts가 study/tone 판정으로 본다
     "!./gostop/learn/score-lessons.ts",
