@@ -12,12 +12,17 @@ import { describe, expect, it } from "vitest";
 import { LocalMatch } from "@/game/local-match";
 
 import { nyrongppongKit } from "./kit";
-import { NYRONGPPONG_LESSONS, type NyrongppongLesson } from "./tutorial";
+import {
+  isPicture,
+  NYRONGPPONG_LESSONS,
+  type NyrongppongLesson,
+} from "./tutorial";
 
 type Mission = Extract<NyrongppongLesson["steps"][number], { kind: "mission" }>;
 
 function runMission(mission: Mission, actions: Action[]) {
-  if (!mission.scenario) throw new Error("장면이 없는 미션");
+  if (!mission.scenario || isPicture(mission.scenario))
+    throw new Error("판 장면이 없는 미션");
   const initial = createNyrongppongScenario(mission.scenario);
   const match = new LocalMatch({
     kit: nyrongppongKit,
@@ -45,12 +50,13 @@ const missions = NYRONGPPONG_LESSONS.flatMap((l) =>
 );
 
 describe("나이롱뽕 튜토리얼 미션", () => {
-  it("규칙 → 약 내기 → 뽕 → 스톱 → 실전 순서다", () => {
+  it("규칙 → 약 내기 → 뽕 → 스톱 → 판 끝 점수 → 실전 순서다", () => {
     expect(NYRONGPPONG_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "yak",
       "ppong",
       "stop",
+      "endscore",
       "play",
     ]);
     expect(missions).toHaveLength(4);
@@ -66,7 +72,8 @@ describe("나이롱뽕 튜토리얼 미션", () => {
 
   it("뽕 미션은 응답 시간이 지나도 실패다", () => {
     const mission = missions.find(([t]) => t === "뽕 부르기")?.[1];
-    if (!mission?.scenario) throw new Error("뽕 미션이 없다");
+    if (!mission?.scenario || isPicture(mission.scenario))
+      throw new Error("뽕 미션이 없다");
     const clock = new ManualClock();
     const initial = createNyrongppongScenario(mission.scenario);
     const match = new LocalMatch({
@@ -86,12 +93,16 @@ describe("나이롱뽕 튜토리얼 미션", () => {
 });
 
 describe("나이롱뽕 튜토리얼 장면", () => {
-  it("모든 장면을 만들 수 있고 내가 할 차례다", () => {
+  it("판 장면은 모두 만들 수 있고 내가 할 차례다(카드 그림은 미션에 쓰지 않는다)", () => {
     for (const lesson of NYRONGPPONG_LESSONS)
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
         if (!scene) continue;
+        if (isPicture(scene)) {
+          expect(step.kind).not.toBe("mission");
+          continue;
+        }
         const state = createNyrongppongScenario(scene);
         // 카드가 겹치지 않는다.
         const all = [

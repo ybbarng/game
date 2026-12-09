@@ -1,15 +1,21 @@
 // @vitest-environment node
 // 나이롱뽕 배우기 글이 말하는 숫자가 엔진 규칙(handValue·스톱 한도·바가지)으로 잰 값과 같은지 본다.
 import { HWATU_DECK, monthOf } from "@game/hwatu";
-import { handValue, STOP_PENALTY } from "@game/nyrongppong-engine";
+import {
+  handValue,
+  type NyrongppongScenarioOptions,
+  STOP_PENALTY,
+} from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
 
 import {
+  isPicture,
   NYRONGPPONG_LESSONS,
   NYRONGPPONG_TUTORIAL_RULES,
   type NyrongppongLesson,
-  type NyrongppongScene,
 } from "./tutorial";
+
+type NyrongppongScene = NyrongppongScenarioOptions;
 
 type Step = NyrongppongLesson["steps"][number];
 
@@ -26,8 +32,12 @@ function explainBody(title: string): string {
 const quiz = stopSteps.find((s) => s.kind === "quiz");
 if (quiz?.kind !== "quiz") throw new Error("스톱 퀴즈가 없다");
 const mission = stopSteps.find((s) => s.kind === "mission");
-if (mission?.kind !== "mission" || !mission.scenario)
-  throw new Error("스톱 미션 장면이 없다");
+if (
+  mission?.kind !== "mission" ||
+  !mission.scenario ||
+  isPicture(mission.scenario)
+)
+  throw new Error("스톱 미션 판 장면이 없다");
 /** 퀴즈가 묻는 장면: 1월·2월이 남았고 7월로 뽕을 한 번 했다 */
 const scene: NyrongppongScene = mission.scenario;
 const myHand = scene.hands[0] ?? [];
@@ -114,17 +124,17 @@ describe("나이롱뽕 스톱 퀴즈 해설", () => {
 });
 
 describe("나이롱뽕 스톱 단원 글 속 규칙 숫자", () => {
-  it("스톱 한도·스톱 바가지는 배우기 판 규칙 값이다", () => {
+  it("스톱 한도·스톱 바가지는 배우기 판 규칙 값이고, 옵션으로 바뀌는 스톱 한도는 기본 규칙 값이라고 밝힌다", () => {
     const body = explainBody("스톱");
     expect(body).toContain(
-      `**합이 ${NYRONGPPONG_TUTORIAL_RULES.stopLimit} 이하**`,
+      `기본 규칙에서는 뽕을 한 번이라도 했고 손패 **합이 ${NYRONGPPONG_TUTORIAL_RULES.stopLimit} 이하**`,
     );
     expect(body).toContain(`**${STOP_PENALTY}점**`);
   });
 
-  it("박 바가지는 배우기 판 규칙 값이다", () => {
+  it("박 바가지는 배우기 판 규칙 값이고, 옵션으로 바뀌어 기본 규칙 값이라고 밝힌다", () => {
     expect(explainBody("박(털기)")).toContain(
-      `**${NYRONGPPONG_TUTORIAL_RULES.bagaji}점**`,
+      `기본 규칙에서 박을 맞은 바가지는 **${NYRONGPPONG_TUTORIAL_RULES.bagaji}점**`,
     );
   });
 });

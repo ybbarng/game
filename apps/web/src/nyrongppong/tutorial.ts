@@ -6,10 +6,18 @@ import {
   STANDARD_RULES,
 } from "@game/nyrongppong-engine";
 
+import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-/** 튜토리얼 장면(설명 그림에도 쓴다). 0번 자리가 나다 */
-export type NyrongppongScene = NyrongppongScenarioOptions;
+import { endscoreLesson } from "./learn/endscore-lessons";
+
+/**
+ * 튜토리얼 장면(설명 그림에도 쓴다). 판 장면은 0번 자리가 나다.
+ * 카드 그림(판 끝 점수 단원의 판이 끝난 손패)은 설명·퀴즈에만 쓰고, 미션은 늘 판 장면이다
+ */
+export type NyrongppongScene = NyrongppongScenarioOptions | HwatuPicture;
+export const isPicture = (scene: NyrongppongScene): scene is HwatuPicture =>
+  "rows" in scene;
 export type NyrongppongLesson = Lesson<
   NyrongppongView,
   GameEvent,
@@ -256,7 +264,7 @@ export const NYRONGPPONG_LESSONS: readonly NyrongppongLesson[] = [
         kind: "explain",
         title: "스톱",
         body: [
-          "뽕을 한 번이라도 했고 손패 **합이 10 이하**면, 차례가 왔을 때 가져오는 대신 **스톱**할 수 있어요.",
+          "기본 규칙에서는 뽕을 한 번이라도 했고 손패 **합이 10 이하**면, 차례가 왔을 때 가져오는 대신 **스톱**할 수 있어요.",
           "손에 **같은 달 석 장 이상**이 있으면 그 달은 합에 세지 않아요. 이걸 **자연뽕**이라고 해요. 스톱할 때도, 판 끝 벌점을 셀 때도 같아요.",
           "스톱하면 판이 끝나요. 내가 혼자 **가장 낮으면 0점**이에요.",
           "나보다 낮거나 나와 같은 사람이 있으면 **바가지**예요. 내 손패 합에 **30점**을 더 받아요.",
@@ -268,7 +276,7 @@ export const NYRONGPPONG_LESSONS: readonly NyrongppongLesson[] = [
         title: "박(털기)",
         body: [
           "뽕한 뒤 남은 두 장이 **짝**이면, 누가 그 달을 버릴 때 다시 뽕해 **손패를 다 털어요**. 이걸 **박**이라고 해요.",
-          "박하면 나는 **0점**이고, 그 카드를 버린 사람은 **바가지**를 써서 자기 손패 합에 **20점**을 더 받아요. 스톱이 실패한 바가지는 30점, 박을 맞은 바가지는 20점이에요.",
+          "박하면 나는 **0점**이고, 그 카드를 버린 사람은 **바가지**를 써서 자기 손패 합에 점수를 더 받아요. 기본 규칙에서 박을 맞은 바가지는 **20점**, 스톱이 실패한 바가지는 30점이에요.",
           "그래서 남이 두 장만 들고 있을 때는 무엇을 버릴지 조심해요.",
         ],
       },
@@ -295,6 +303,8 @@ export const NYRONGPPONG_LESSONS: readonly NyrongppongLesson[] = [
       },
     ],
   },
+  // 판 끝 점수 문제 묶음(learn/endscore-lessons.ts)
+  endscoreLesson(),
   {
     id: "play",
     title: "실전",
