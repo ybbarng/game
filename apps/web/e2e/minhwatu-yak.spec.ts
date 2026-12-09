@@ -1,5 +1,6 @@
 import RECORD from "../src/minhwatu/learn/yak-bench.json" with { type: "json" };
-import { statusSlots } from "../src/minhwatu/learn/yak-lessons";
+import { QUIZ_SLOT_SEED } from "../src/minhwatu/learn/yak-quiz";
+import { answerSlots } from "../src/tutorial/answer-slots";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -59,8 +60,11 @@ test("민화투 약 막기와 죽은 약: 설명 둘, 퀴즈 다섯(먹은 패 �
   await noOverflow(page);
   await next(page);
 
-  // 퀴즈: 약이 살았나(보기 셋, 정답 자리는 단원이 공용 셈으로 정한 자리)
-  const statusAt = statusSlots();
+  // 퀴즈: 약이 살았나(보기 셋, 정답 자리는 단원이 공용 셈으로 정한 자리. 단원 `statusSlots`와 같은 셈)
+  const statusAt = answerSlots(
+    QUIZ_SLOT_SEED,
+    RECORD.quizzes.map(() => 3),
+  );
   for (let k = 0; k < QUIZZES; k++) {
     expect(await rowLabels(page)).toEqual(PILES);
     await expect(caption(page)).toHaveText("셋이서 · 기본 규칙");
