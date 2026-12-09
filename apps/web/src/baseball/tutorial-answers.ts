@@ -15,7 +15,7 @@ import {
   score,
 } from "@game/baseball-engine";
 
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import type { BaseballLesson } from "./tutorial";
 
 const RULES = PUZZLE_RULES;
@@ -205,12 +205,12 @@ export const TWO_CLUE_PROBLEMS: readonly TwoClueProblem[] = [
   {
     guesses: ["123", "456"],
     answers: [S(0, 3), S(0, 0)],
-    why: "123에 3B라 1·2·3이 모두 있고 셋 다 물은 자리와 다른 자리예요. 456은 아웃이라 4·5·6은 없어요. 1은 첫째, 2는 둘째, 3은 셋째 자리가 아니라서, 셋을 모두 다른 자리로 놓으면 231과 312예요.",
+    why: "123에 3B라 1·2·3이 모두 있지만, 셋 다 123에서 놓였던 자리에는 없어요. 456은 아웃이라 4·5·6은 없어요. 1을 첫째가 아닌 곳, 2를 둘째가 아닌 곳, 3을 셋째가 아닌 곳에 놓으면 231과 312예요.",
   },
   {
     guesses: ["123", "456"],
     answers: [S(0, 0), S(0, 3)],
-    why: "123은 아웃이라 1·2·3은 없어요. 456에 3B라 4·5·6이 모두 있고 셋 다 물은 자리와 다른 자리예요. 4는 첫째, 5는 둘째, 6은 셋째 자리가 아니라서, 셋을 모두 다른 자리로 놓으면 564와 645예요.",
+    why: "123은 아웃이라 1·2·3은 없어요. 456에 3B라 4·5·6이 모두 있지만, 셋 다 456에서 놓였던 자리에는 없어요. 4를 첫째가 아닌 곳, 5를 둘째가 아닌 곳, 6을 셋째가 아닌 곳에 놓으면 564와 645예요.",
   },
   {
     guesses: ["123", "456"],
@@ -225,7 +225,7 @@ export const TWO_CLUE_PROBLEMS: readonly TwoClueProblem[] = [
   {
     guesses: ["123", "456"],
     answers: [S(1, 1), S(1, 0)],
-    why: "456에 1S라 4·5·6 가운데 하나가 제자리예요. 어느 숫자인지 세 가지예요. 예를 들어 6이 셋째 자리면, 첫째·둘째 자리에 1·2·3 가운데 둘이 123의 1S 1B대로 하나는 제자리, 하나는 다른 자리로 들어가요. 첫째에 1을 두면 둘째에는 2가 아닌 3, 둘째에 2를 두면 첫째에는 1이 아닌 3이라 두 가지예요. 4·5·6 세 경우마다 두 가지씩이에요.",
+    why: "456에 1S라 4·5·6 가운데 하나가 제자리이고, 어느 숫자인지 세 가지예요. 예를 들어 6이 셋째 자리면, 첫째·둘째 자리에 1·2·3 가운데 둘이 들어가요. 123의 1S 1B대로 하나는 제자리, 하나는 다른 자리예요. 첫째에 1을 두면 둘째에는 3이 와요. 2가 오면 2S가 되기 때문이에요. 둘째에 2를 두면 같은 까닭으로 첫째에는 3이 와요. 그래서 두 가지이고, 4·5·6 세 경우마다 두 가지씩이에요.",
   },
   {
     guesses: ["123", "456"],
@@ -235,17 +235,17 @@ export const TWO_CLUE_PROBLEMS: readonly TwoClueProblem[] = [
   {
     guesses: ["123", "415"],
     answers: [S(0, 3), S(0, 1)],
-    why: "123에 3B라 1·2·3이 모두 있고 셋 다 물은 자리와 다른 자리예요. 이렇게 놓는 방법은 231과 312예요. 415에 1B라 1은 둘째 자리가 아니니 312는 빠져요.",
+    why: "123에 3B라 1·2·3이 모두 있지만, 셋 다 123에서 놓였던 자리에는 없어요. 이렇게 놓는 방법은 231과 312예요. 415에서 1은 둘째 자리라, 1이 둘째 자리에 있으면 415에 1S가 나와요. 답이 1B이니 1이 둘째인 312는 빠져요.",
   },
   {
     guesses: ["123", "314"],
     answers: [S(0, 2), S(0, 2)],
-    why: "두 질문에 함께 있는 1과 3이 모두 비밀 수에 있으면, 두 답의 2B가 1·3이라 2와 4는 없어요. 3은 314에서 첫째, 123에서 셋째 자리였으니 둘째 자리예요. 1은 123에서 첫째, 314에서 둘째 자리였으니 셋째 자리예요. 첫째 자리에는 두 질문에 없던 5~9가 들어가요. 1과 3 가운데 하나만 있으면 123의 2B를 채우는 2와 314의 2B를 채우는 4가 함께 있어요. 그 하나가 1이면 241, 3이면 432예요.",
+    why: "두 질문에 함께 있는 1과 3이 모두 비밀 수에 있으면, 두 답의 2B가 1·3이라 2와 4는 없어요. 3은 314에서 첫째, 123에서 셋째 자리였으니 둘째 자리예요. 1은 123에서 첫째, 314에서 둘째 자리였으니 셋째 자리예요. 첫째 자리에는 두 질문에 없던 5~9가 들어가요. 1과 3이 모두 없으면 123에서 2 하나만 남아 2B가 될 수 없어요. 1과 3 가운데 하나만 있으면, 123의 2B를 채우는 2와 314의 2B를 채우는 4가 함께 있어요. 그 하나가 1이면 1은 첫째·둘째가 아니니 셋째, 4는 셋째가 아니니 둘째, 2는 남은 첫째라 241이에요. 3이면 3은 첫째·셋째가 아니니 둘째, 4는 셋째가 아니니 첫째, 2는 남은 셋째라 432예요.",
   },
   {
     guesses: ["123", "415"],
     answers: [S(2, 0), S(1, 0)],
-    why: "123에 2S라 1·2·3 가운데 둘이 제자리예요. 1이 있다면 415에서는 1이 다른 자리라 볼이 나와야 하는데, 볼이 없으니 1은 없어요. 그러면 2·3이 제자리이고, 415의 1S는 첫째 자리 4예요.",
+    why: "123에 2S라 1·2·3 가운데 둘이 제자리예요. 1이 있다면 123의 스트라이크이니 첫째 자리인데, 415에서 1은 둘째 자리라 415에 볼이 나와야 해요. 볼이 없으니 1은 없어요. 그러면 2·3이 제자리이고, 415의 1S는 첫째 자리 4예요.",
   },
   {
     guesses: ["123", "415"],
@@ -255,12 +255,12 @@ export const TWO_CLUE_PROBLEMS: readonly TwoClueProblem[] = [
   {
     guesses: ["123", "145"],
     answers: [S(1, 0), S(1, 1)],
-    why: "1이 첫째 자리에 있으면 두 질문의 1S가 모두 1이라 2·3은 없어요. 그러면 145의 1B는 4나 5가 145와 다른 자리에 있다는 뜻이에요. 4라면 셋째, 5라면 둘째 자리이고, 남은 자리에는 두 질문에 없던 6~9가 들어가요. 1이 없으면 123의 1S는 둘째 자리 2나 셋째 자리 3이에요. 145의 1S 1B는 4·5가 남은 두 자리에 하나는 제자리, 하나는 다른 자리로 들어간다는 뜻이라 425와 543이에요.",
+    why: "1이 있다면 첫째 자리예요. 다른 자리면 123에 볼이 나와야 하는데 볼이 없어요. 그러면 두 질문의 1S가 모두 1이라 2·3은 없고, 145의 1B는 4나 5 하나가 145와 다른 자리에 있다는 뜻이에요. 첫째는 1이 차지했으니 4라면 셋째, 5라면 둘째 자리이고, 남은 자리에는 두 질문에 없던 6~9가 들어가요. 1이 없으면 145의 1S 1B를 채우려고 4와 5가 모두 있어야 하고, 123의 1S는 둘째 자리 2나 셋째 자리 3이에요. 2가 둘째면 4·5는 첫째·셋째에 하나는 제자리, 하나는 다른 자리로 들어가요. 5가 셋째, 4가 첫째예요. 거꾸로 놓으면 둘 다 다른 자리라 2B가 돼요. 3이 셋째면 같은 까닭으로 4가 둘째, 5가 첫째예요. 그래서 425와 543이에요.",
   },
   {
     guesses: ["123", "314"],
     answers: [S(0, 2), S(2, 0)],
-    why: "314에 2S라 3·1·4 가운데 둘이 제자리예요. 3이 첫째, 1이 둘째면 123에서도 두 숫자가 다른 자리라 2B가 맞고, 셋째 자리에는 두 질문에 없던 5~9가 들어가요. 1이 둘째, 4가 셋째면 123의 2B를 채우려고 2가 첫째 자리에 와요. 3이 첫째, 4가 셋째면 둘째 자리에 1이 오면 3S, 2가 오면 123의 스트라이크가 되니 안 돼요.",
+    why: "314에 2S라 3·1·4 가운데 둘이 제자리예요. 3이 첫째, 1이 둘째면 123에서도 두 숫자가 다른 자리라 2B가 맞아요. 셋째 자리에 4가 오면 3S, 2가 오면 123에 3B라 두 질문에 없던 5~9가 들어가요. 1이 둘째, 4가 셋째면 123의 2B를 채우려고 2가 첫째 자리에 와요. 3이 첫째, 4가 셋째면 둘째 자리에 1이 오면 3S, 2가 오면 123의 스트라이크, 5~9가 오면 123에서 3만 볼이라 1B가 되니 안 돼요.",
   },
 ];
 
@@ -338,8 +338,26 @@ export const MISCOUNT = {
   withoutLast: "마지막 답을 읽지 않음",
 } as const;
 
-const SWAPPED_NOTE =
-  "스트라이크와 볼을 바꿔 읽은 셈이에요. 스트라이크는 제자리에 있는 숫자, 볼은 다른 자리에 있는 숫자예요.";
+/** 읽지 않은 답이 지웠을 수: 아웃이면 「4·5·6이 든 수」, 아니면 「456에서 2S가 나오지 않는 수」 */
+function unreadNote({ guess, strikes, balls }: Clue): string {
+  const what =
+    strikes === 0 && balls === 0
+      ? `${subj(joinDigits(guess))} 든 수`
+      : `${guess}에서 ${subj(answerLabel({ strikes, balls }))} 나오지 않는 수`;
+  return `${obj(what)} 빼지 않았어요.`;
+}
+
+/** 스트라이크·볼을 바꿔 읽은 셈의 풀이: 「스트라이크와 볼을 바꿔 읽고 센 값이에요. 123의 3B를 3S로 읽었어요.」 */
+function swappedNote(clues: readonly Clue[]): string {
+  const read = clues
+    .filter((c) => c.strikes !== c.balls)
+    .map(
+      (c) =>
+        `${c.guess}의 ${obj(answerLabel(c))} ${ro(answerLabel(swapped(c)))}`,
+    )
+    .join(", ");
+  return `스트라이크와 볼을 바꿔 읽고 센 값이에요. ${read} 읽었어요.`;
+}
 
 /** 두 답 겹쳐 읽기의 틀린 셈 넷(엔진 `candidatesFor`로 센다) */
 export function twoClueMiscounts(p: TwoClueProblem): Miscount[] {
@@ -347,16 +365,18 @@ export function twoClueMiscounts(p: TwoClueProblem): Miscount[] {
   const [a1, a2] = p.answers;
   const left = twoClueCandidates(p);
   const asked = new Set(g1 + g2);
+  const c1 = clueOf(g1, a1);
+  const c2 = clueOf(g2, a2);
   return [
     {
       name: MISCOUNT.firstOnly,
-      count: candidatesFor(RULES, [clueOf(g1, a1)]).length,
-      note: `첫 답만 읽은 셈이에요. ${g2}의 ${answerLabel(a2)}에 맞지 않는 수를 빼지 않았어요.`,
+      count: candidatesFor(RULES, [c1]).length,
+      note: `첫 답만 읽고 센 값이에요. ${unreadNote(c2)}`,
     },
     {
       name: MISCOUNT.secondOnly,
-      count: candidatesFor(RULES, [clueOf(g2, a2)]).length,
-      note: `둘째 답만 읽은 셈이에요. ${g1}의 ${answerLabel(a1)}에 맞지 않는 수를 빼지 않았어요.`,
+      count: candidatesFor(RULES, [c2]).length,
+      note: `둘째 답만 읽고 센 값이에요. ${unreadNote(c1)}`,
     },
     {
       name: MISCOUNT.swapped,
@@ -364,18 +384,18 @@ export function twoClueMiscounts(p: TwoClueProblem): Miscount[] {
         clueOf(g1, swapped(a1)),
         clueOf(g2, swapped(a2)),
       ]).length,
-      note: SWAPPED_NOTE,
+      note: swappedNote([c1, c2]),
     },
     {
       name: MISCOUNT.askedOnly,
       count: left.filter((n) => [...n].every((d) => asked.has(d))).length,
-      note: `두 질문에 나온 숫자로만 만든 셈이에요. 두 질문에 없던 ${unaskedDigits(p.guesses)}도 남은 자리에 들어갈 수 있어요.`,
+      note: `두 질문에 나온 숫자로만 만들어 센 값이에요. 두 질문에 없던 ${unaskedDigits(p.guesses)}도 남은 자리에 들어갈 수 있어요.`,
     },
   ];
 }
 
 /**
- * 해설 끝에 붙이는 틀린 보기 풀이: 「**120개**는 첫 답만 읽은 셈이에요. …」. 두 셈이 같은 값을 내면 그 값마다 따로 쓴다
+ * 해설 끝에 붙이는 틀린 보기 풀이: 「**120개**는 첫 답만 읽고 센 값이에요. …」. 두 셈이 같은 값을 내면 그 값마다 따로 쓴다
  */
 export function miscountNotes(c: CountChoices): string {
   return c.values
@@ -404,7 +424,7 @@ export function sceneCount(
       {
         name: MISCOUNT.withoutLast,
         count: candidatesFor(RULES, clues.slice(0, -1)).length,
-        note: `마지막 답을 읽지 않은 셈이에요. ${last.guess}의 ${answerLabel(last)}에 맞지 않는 수를 빼지 않았어요.`,
+        note: `마지막 답을 읽지 않고 센 값이에요. ${unreadNote(last)}`,
       },
       {
         name: MISCOUNT.swapped,
@@ -412,7 +432,7 @@ export function sceneCount(
           RULES,
           clues.map((c) => clueOf(c.guess, swapped(c))),
         ).length,
-        note: SWAPPED_NOTE,
+        note: swappedNote(clues),
       },
     ]),
   };
@@ -453,6 +473,6 @@ export const TWO_CLUE_EXPLAIN: Step = {
   body: [
     "답 하나만으로는 후보가 많이 남아요. **두 답을 함께** 보면 두 답에 모두 맞는 수만 남아요.",
     "123과 456처럼 두 질문에 **같은 숫자가 없으면**, 답마다 따로 읽고 남은 자리를 채워요. 두 답에서 찾은 숫자가 셋보다 적으면, 두 질문 모두에 없던 7·8·9가 남은 자리에 들어가요.",
-    "123과 145처럼 두 질문에 **같은 숫자가 있으면**, 그 숫자가 있는지와 자리부터 정해요. 같은 숫자는 두 답 모두에서 스트라이크나 볼로 세어져요. 그래서 한쪽 답으로 그 숫자를 정하면 다른 쪽 답에서 남은 숫자가 무엇인지도 알 수 있어요.",
+    "123과 145처럼 두 질문에 **같은 숫자가 있으면**, 그 숫자가 있는지와 자리부터 정해요. 같은 숫자가 비밀 수에 있으면 두 답 모두에서 스트라이크나 볼로 세어져요. 예를 들어 1이 첫째 자리에 있으면 123과 145 모두에서 스트라이크 하나는 1이에요. 그러면 두 답에서 1을 빼고 나머지 숫자를 읽어요.",
   ],
 };

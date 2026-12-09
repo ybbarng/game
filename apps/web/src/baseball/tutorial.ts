@@ -91,7 +91,7 @@ const TWO_LEFT_QUIZ = (() => {
     // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다)
     ordered: true,
     answer: choices.answer,
-    explain: `124와 579가 아웃이라 3·6·8만 남아요. 638은 3B라 세 숫자 모두 자리가 틀렸어요. 그러면 ${left.map((n, i) => (i < left.length - 1 ? wa(`**${n}**`) : `**${n}**`)).join(" ")}만 남아요. ${miscountNotes(choices)}`,
+    explain: `124와 579가 아웃이라 1·2·4·5·7·9는 없어요. 숫자는 3·6·8 셋만 남으니, 비밀 수의 세 숫자는 3·6·8이에요. 638은 3B라 세 숫자 모두 638과 다른 자리에 있어요. 그러면 후보는 ${left.map((n, i) => (i < left.length - 1 ? wa(`**${n}**`) : `**${n}**`)).join(" ")}만 남아요. ${miscountNotes(choices)}`,
   };
 })();
 

@@ -81,10 +81,10 @@ function miscountsOf(clues: [string, string][]): Record<string, number> {
 
 /** 틀린 셈마다 해설이 그 보기 뒤에 쓰는 첫 말 */
 const NOTE_START: Record<string, string> = {
-  [MISCOUNT.firstOnly]: "첫 답만 읽은 셈이에요.",
-  [MISCOUNT.secondOnly]: "둘째 답만 읽은 셈이에요.",
-  [MISCOUNT.swapped]: "스트라이크와 볼을 바꿔 읽은 셈이에요.",
-  [MISCOUNT.askedOnly]: "두 질문에 나온 숫자로만 만든 셈이에요.",
+  [MISCOUNT.firstOnly]: "첫 답만 읽고 센 값이에요.",
+  [MISCOUNT.secondOnly]: "둘째 답만 읽고 센 값이에요.",
+  [MISCOUNT.swapped]: "스트라이크와 볼을 바꿔 읽고 센 값이에요.",
+  [MISCOUNT.askedOnly]: "두 질문에 나온 숫자로만 만들어 센 값이에요.",
 };
 
 /** 1절 첫 질문 표(문서 값을 옮겨 둔 것) */
@@ -349,8 +349,12 @@ describe("후보 좁히기 그림의 남은 후보 퀴즈", () => {
     expect(quiz.options).toEqual(["1개", "2개", "6개"]);
     expect(quiz.options[quiz.answer]).toBe("2개");
     const explain = plain(quiz.explain);
-    expect(explain).toContain("6개는 마지막 답을 읽지 않은 셈이에요.");
-    expect(explain).toContain("1개는 스트라이크와 볼을 바꿔 읽은 셈이에요.");
+    expect(explain).toContain(
+      "6개는 마지막 답을 읽지 않고 센 값이에요. 638에서 3B가 나오지 않는 수를 빼지 않았어요.",
+    );
+    expect(explain).toContain(
+      "1개는 스트라이크와 볼을 바꿔 읽고 센 값이에요. 638의 3B를 3S로 읽었어요.",
+    );
   });
 });
 
