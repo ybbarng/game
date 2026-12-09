@@ -248,6 +248,13 @@ function recount(facts: readonly SalaryFact[]): number[][] {
         return [handSalary(cash), handHalf(handSalary(cash)), HAND.unit];
       case "price":
         return [starValue(fact.target)];
+      case "spent": {
+        // 산 별 값은 질문에 보인 별 값(price 사실)과 같아야 한다
+        const price =
+          facts.find((x) => x.kind === "price")?.values[0] ?? Number.NaN;
+        cash = a - price;
+        return [a, price, cash];
+      }
       default:
         // 「더 받는 값」은 문제의 손 셈(handAmount)으로 따로 본다
         return [Number.NaN];
@@ -355,11 +362,11 @@ const explainText = SALARY_EXPLAINS.flatMap((e) => e.step.body).join("\n");
 const CONCEPT_RULE: Record<Concept, RegExp> = {
   free: /별빛이 ✦300보다 많으면 넘는 몫의 20%만큼 덜 받아요/,
   taper: /넘는 몫의 20%만큼 덜 받아요/,
-  floor: /뺀 값은 10 단위로 내리고/,
+  floor: /덜고 남은 값은 10 단위로 내려 일의 자리를 버려요/,
   min: /별빛이 아무리 많아도 ✦20은 받아요/,
   inviteHalf:
-    /「관측지 초청」으로 관측지에 가며 지나면 지원금의 절반을 10 단위로 내려 받아요/,
-  cardFull: /「계절 바꾸기」.*로 앞으로 가며 우주국을 지나면 다 받아요/,
+    /「관측지 초청」은 관측지로 보내요. 이때 우주국을 지나면, 그때 받을 지원금의 절반을 10 단위로 내려/,
+  cardFull: /「계절 바꾸기」.*이 둘로 앞으로 가며 우주국을 지나면 다 받아요/,
   orbitNone: /「궤도 이탈」은 .*우주국을 지나도 지원금이 없어요/,
   stash: /별빛을 쓰지 않고 쥐고만 있으면 지원금이 줄고/,
 };

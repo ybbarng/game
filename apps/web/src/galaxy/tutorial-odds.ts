@@ -104,7 +104,11 @@ export type OddsFactKind =
   /** 별 값(target 별 id, values: 값) */
   | "value"
   /** 칸에 멈추는 평균, 이름 없이(target 칸 번호, values: 평균 × 1000) */
-  | "rateShort";
+  | "rateShort"
+  /** 칸 이름과 멈추는 평균(target 칸 번호, values: 평균 × 1000) */
+  | "rateName"
+  /** 두 주사위 눈이 나오는 모든 경우의 수(values: 수) */
+  | "total";
 
 export interface OddsFact {
   kind: OddsFactKind;
@@ -147,7 +151,7 @@ export function oddsFactText(
     case "sum":
       return `합 ${a}`;
     case "ways":
-      return `${subj(`합 ${a}`)} 되는 길은 ${b}가지`;
+      return `${subj(`합 ${a}`)} 되는 경우는 ${b}가지`;
     case "pairs":
       return pairsOf(a).map(pairWord).join(", ");
     case "table":
@@ -173,7 +177,7 @@ export function oddsFactText(
     case "same":
       return `${a}%`;
     case "rent":
-      return `${boardStar(target).star.ko} 1단 이용료 ${money(a)}(${money(b)}의 ${c / 10}%를 10 단위로 반올림)`;
+      return `${boardStar(target).star.ko} 1단 이용료는 ${money(b)}의 ${c / 10}%인 ${obj(money((b * c) / 1000))} 10 단위로 반올림한 ${money(a)}`;
     case "income":
       return `${boardStar(target).star.ko} ${money(a)} × ${thousandth(b)} = ${money(c / 1000)}`;
     case "rounding":
@@ -184,6 +188,10 @@ export function oddsFactText(
       return `별 값 ${money(a)}`;
     case "rateShort":
       return `멈추는 평균 ${thousandth(a)}번`;
+    case "rateName":
+      return `${squareName(Number(target))} ${thousandth(a)}번`;
+    case "total":
+      return String(a);
   }
 }
 
@@ -469,15 +477,15 @@ const permilleOf = (p: number) => Math.round(p * 1000);
 function sumsQuestion(f: Facts, ask: SumsAsk): string {
   switch (ask.kind) {
     case "ways":
-      return `두 주사위 눈의 ${subj(f.add("sum", "", ask.sum))} 되는 길은 몇 가지일까요?`;
+      return `두 주사위 눈의 ${subj(f.add("sum", "", ask.sum))} 되는 경우는 몇 가지일까요?`;
     case "compare":
-      return `내 우주선은 ${starAt(ask.from)}에 있어요. ${f.add("ahead", "", distance(ask.from, ask.near))}에 ${starAt(ask.near)}, ${f.add("ahead", "", distance(ask.from, ask.far))}에 ${subj(starAt(ask.far))} 있어요. 다음 굴림 한 번으로 멈출 확률이 더 큰 별은 어느 쪽일까요?`;
+      return `내 우주선은 ${starAt(ask.from)}에 있어요. ${f.add("ahead", "", distance(ask.from, ask.near))}에 ${starAt(ask.near)}, ${f.add("ahead", "", distance(ask.from, ask.far))}에 ${subj(starAt(ask.far))} 있어요. 이번 차례 첫 굴림으로 멈출 확률이 더 큰 별은 어느 쪽일까요?`;
     case "double":
       return "주사위 둘을 한 번 굴려 더블이 나올 확률은 얼마일까요?";
     case "triple":
       return "한 차례에 더블이 세 번 연달아 나와 소행성대에 걸릴 확률은 얼마일까요?";
     case "turn":
-      return `내 우주선은 ${starAt(ask.from)}에 있어요. ${f.add("ahead", "", distance(ask.from, ask.to))}의 ${starAt(ask.to)}에 이번 차례 안에 한 번이라도 멈출 확률은 얼마일까요?`;
+      return `내 우주선은 ${starAt(ask.from)}에 있어요. ${f.add("ahead", "", distance(ask.from, ask.to))}의 ${starAt(ask.to)}에, 더블로 한 번 더 굴리는 것까지 넣어 이번 차례 안에 한 번이라도 멈출 확률은 얼마일까요?`;
   }
 }
 
@@ -489,7 +497,7 @@ const waysSentence = (f: Facts, sum: number) =>
 function sumsExplain(f: Facts, ask: SumsAsk): string {
   switch (ask.kind) {
     case "ways":
-      return `${copula(f.add("pairs", "", ask.sum))}. 첫째와 둘째 주사위 눈이 바뀐 것도 다른 길이라 ${copula(waysSentence(f, ask.sum))}.`;
+      return `${copula(f.add("pairs", "", ask.sum))}. 첫째와 둘째 주사위 눈이 바뀐 것도 다른 경우라 ${copula(waysSentence(f, ask.sum))}.`;
     case "compare": {
       const n = distance(ask.from, ask.near);
       const d = distance(ask.from, ask.far);
@@ -498,21 +506,23 @@ function sumsExplain(f: Facts, ask: SumsAsk): string {
         `${waysSentence(f, k)}라 ${topic(f.add("ahead", "", k))} ${copula(f.add("fraction", "", waysOf(k), OUTCOMES))}`;
       const verdict =
         pick === 2
-          ? "길의 수가 같아 확률도 같아요."
+          ? "경우의 수가 같아 확률도 같아요."
           : `${subj(starAt(pick === 0 ? ask.near : ask.far))} 더 커요.`;
       return `${ways(n)}. ${ways(d)}. ${verdict}`;
     }
     case "double":
-      return `더블이 되는 길은 ${f.add("doubles", "", FACES)}라 ${copula(f.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`;
+      return `더블이 되는 경우는 ${f.add("doubles", "", FACES)}라 ${copula(f.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`;
     case "triple":
       return `연달아 일어날 확률은 곱해요. ${copula(f.add("triple", "", reduce(FACES, OUTCOMES)[1], reduce(FACES, OUTCOMES)[1] ** 3))}.`;
     case "turn": {
       const k = distance(ask.from, ask.to);
       const first = waysOf(k);
-      const once = sumsValue(ask, "noAgain");
+      const once = permilleOf(sumsValue(ask, "noAgain"));
+      const total = permilleOf(sumsValue(ask));
       return [
-        `첫 굴림으로 ${f.add("ahead", "", k)}에 가는 길은 ${copula(`${f.add("pairs", "", k)}뿐`)}. 첫 굴림만이면 ${copula(`${f.add("fraction", "", first, OUTCOMES)}(${f.add("percent", "", permilleOf(once))})`)}.`,
-        `그런데 더블이 나오면 한 번 더 굴려요. 첫 굴림 더블로 선 칸에서 남은 칸만큼 굴려도 ${starAt(ask.to)}에 닿아, 이번 차례 안에 멈출 확률은 ${copula(f.add("percent", "", permilleOf(sumsValue(ask))))}.`,
+        `첫 굴림으로 ${f.add("ahead", "", k)}에 가는 경우는 ${copula(`${f.add("pairs", "", k)}뿐`)}. 첫 굴림만이면 ${copula(`${f.add("fraction", "", first, OUTCOMES)}(${f.add("percent", "", once)})`)}.`,
+        `그런데 더블이 나오면 한 번 더 굴려요. 첫 굴림 더블로 선 칸에서 남은 칸만큼 굴려 ${starAt(ask.to)}에 닿는 경우가 ${obj(f.add("percent", "", total - once))} 더해, 이번 차례 안에 멈출 확률은 ${copula(f.add("percent", "", total))}.`,
+        "이 자리에서는 혜성 칸이나 공문 이동을 거쳐 닿는 경우는 없어요.",
       ].join(" ");
     }
   }
@@ -681,13 +691,20 @@ const REASON: Readonly<Record<WhereConcept, string>> = {
 function whereQuestion(f: Facts, ask: WhereAsk): string {
   const same = f.add("same", "", SAME_PERMILLE / 10);
   const pickSame = obj(`「${NEAR_SAME_OPTION}」`);
-  if (ask.kind === "rate")
-    return `${wa(squareName(ask.a))} ${squareName(ask.b)} 가운데 한 사람이 한 차례에 ${same} 넘게 더 자주 멈추는 칸은 어디일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
+  if (ask.kind === "rate") {
+    // 모퉁이와 견주는 별은 그 별의 멈추는 평균을 보인다(설명 글에는 별 칸 범위만 있다)
+    const corner = (sq: number) => sq in CORNER_NAMES;
+    const named = (sq: number, other: number) =>
+      !corner(sq) && corner(other)
+        ? `${squareName(sq)}(${f.add("rateShort", String(sq), WHERE_RATE[sq] ?? 0)})`
+        : squareName(sq);
+    return `${wa(named(ask.a, ask.b))} ${named(ask.b, ask.a)} 가운데, 한 사람이 한 차례에 작은 쪽보다 ${same} 넘게 더 자주 멈추는 칸은 어디일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
+  }
   const sa = squareOfStar(ask.a);
   const sb = squareOfStar(ask.b);
   const star = (id: string, sq: number) =>
     `${boardStar(id).star.ko}(${f.add("value", id, boardStar(id).value)}, ${f.add("rateShort", String(sq), WHERE_RATE[sq] ?? 0)})`;
-  return `내 별 ${wa(star(ask.a, sa))} ${star(ask.b, sb)} 가운데, 상대 한 사람이 한 차례에 내게 내는 1단 이용료의 평균이 ${same} 넘게 큰 별은 어느 쪽일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
+  return `내 별 ${wa(star(ask.a, sa))} ${star(ask.b, sb)} 가운데, 상대 한 사람이 한 차례에 내게 내는 1단 이용료의 평균이 작은 쪽보다 ${same} 넘게 큰 별은 어느 쪽일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
 }
 
 function whereExplain(
@@ -837,11 +854,11 @@ function sumsExplains(): OddsExplain[] {
     kind: "explain" as const,
     title: "두 눈의 합",
     body: [
-      `주사위 둘을 굴려 나온 눈의 합만큼 앞으로 가요. 두 주사위 눈이 나오는 길은 ${copula(a.add("outcomes", "", FACES, OUTCOMES))}. 어느 길이든 나올 확률은 같아요.`,
-      "합마다 그 합이 되는 길의 수가 달라요. 첫째와 둘째 주사위 눈이 서로 바뀐 것도 다른 길로 세요.",
-      `${copula(waysSentence(a, seven))}(${a.add("pairs", "", seven)}). 합 가운데 가장 많아요.`,
-      `${a.add("sum", "", 2)}부터 ${a.add("sum", "", 2 * FACES)}까지 길의 수는 차례로 ${copula(`${a.add("table", "", ...sums.map(waysOf))}가지`)}.`,
-      `그래서 다음 굴림 한 번으로 몇 칸 앞 칸에 멈출 확률은 그 칸 수가 합이 되는 길의 수를 모든 길의 수로 나눈 값이에요. 예를 들어 ${a.add("ahead", "", seven)} 칸이면 ${copula(a.add("reduced", "", waysOf(seven), OUTCOMES, ...reduce(waysOf(seven), OUTCOMES)))}.`,
+      "판은 칸이 고리로 이어져 있고, 출발 칸은 **우주국**이에요. 그 밖에 살 수 있는 **별** 칸, 우주국이 보내는 지시(**공문**)를 펴는 공문 칸, 모퉁이 칸이 있어요. 주사위 둘을 굴려 나온 눈의 합만큼 앞으로 가요.",
+      `두 주사위 눈이 나오는 경우는 ${copula(a.add("outcomes", "", FACES, OUTCOMES))}. 어느 경우든 나올 확률은 같아요. 첫째와 둘째 주사위 눈이 서로 바뀐 것도 다른 경우로 세요.`,
+      `${copula(waysSentence(a, seven))}(${a.add("pairs", "", seven)}). 가장 자주 나오는 합이에요.`,
+      `${a.add("sum", "", 2)}부터 ${a.add("sum", "", 2 * FACES)}까지 경우의 수는 차례로 ${copula(`${a.add("table", "", ...sums.map(waysOf))}가지`)}.`,
+      `그래서 이번 차례 첫 굴림으로 몇 칸 앞 칸에 멈출 확률은 (그 칸 수가 합이 되는 경우의 수) ÷ ${copula(a.add("total", "", OUTCOMES))}. 예를 들어 ${a.add("ahead", "", seven)} 칸이면 ${copula(a.add("reduced", "", waysOf(seven), OUTCOMES, ...reduce(waysOf(seven), OUTCOMES)))}.`,
     ],
   };
   const b = new Facts();
@@ -850,11 +867,12 @@ function sumsExplains(): OddsExplain[] {
     kind: "explain" as const,
     title: "더블과 한 번 더",
     body: [
-      `**더블**(주사위 두 개가 같은 숫자)이 되는 길은 ${b.add("doubles", "", FACES)}라 확률이 ${copula(b.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`,
-      "더블이 나오면 멈춘 칸에서 할 일을 하고 **한 번 더** 굴려요. 한 차례에 더블이 세 번 연달아 나오면 움직이지 않고 판의 모퉁이 칸인 **소행성대**에 걸려요.",
+      `**더블**(주사위 두 개가 같은 숫자)이 되는 경우는 ${b.add("doubles", "", FACES)}라 확률이 ${copula(b.add("reduced", "", FACES, OUTCOMES, ...reduce(FACES, OUTCOMES)))}.`,
+      "더블이 나오면 멈춘 칸에서 할 일을 하고 **한 번 더** 굴려요. 한 차례에 더블이 세 번 연달아 나오면 움직이지 않고 판의 모퉁이 칸인 **소행성대**에 걸려요. 걸리면 다음 차례에 별빛(이 게임의 돈)을 내거나 더블이 나와야 바로 나가요.",
       `연달아 일어날 확률은 곱해요. 더블이 세 번 연달아 나올 확률은 ${copula(b.add("triple", "", dd, dd ** 3))}.`,
-      "한 번 더 굴리면 그만큼 더 가니, 첫 굴림으로는 닿기 어려운 칸에도 한 차례 안에 멈출 수 있어요. **혜성** 칸에 멈추면 한 번 더 굴려 더 가고, **공문** 칸에 멈추면 공문(게임 속 관리 기관인 **우주국**이 보내는 지시) 한 장을 펴서 따르는데, 다른 칸으로 가라는 공문도 있어요.",
-      "그래서 「이번 차례 안」에 멈출 확률은 더블, 소행성대, 혜성, 공문 이동을 이 게임 규칙대로 모두 따라가 셈해요. 공문은 더미에서 고르게 나온다고 보고 셈해요.",
+      "한 번 더 굴리면 그만큼 더 가니, 첫 굴림으로는 닿기 어려운 칸에도 한 차례 안에 멈출 수 있어요.",
+      "**혜성** 칸에 멈추면 한 번 더 굴려 더 가요. 공문 칸에 멈추면 공문 한 장을 펴서 따르는데, 다른 칸으로 가라는 공문도 있어요.",
+      "「이번 차례 안」에 멈출 확률은 이런 이동을 이 게임 규칙대로 모두 따라가 셈해요. 공문은 어느 장이든 같은 확률로 나온다고 봐요.",
     ],
   };
   return [
@@ -872,24 +890,26 @@ function whereExplains(): OddsExplain[] {
   const hi = Math.max(...stars);
   const corners = {
     kind: "explain" as const,
-    title: "모퉁이 셋이 많이 밟혀요",
+    title: "모퉁이 셋에 많이 멈춰요",
     body: [
-      "**멈추는 평균**은 한 사람이 한 차례에 그 칸에 멈추는 평균 횟수예요. 판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀, 판 전체에서 고르게 셈한 값이에요.",
-      `별 칸은 ${copula(a.add("rateRange", "", lo, hi))}. 가장 많이 밟히는 별 칸도 가장 적은 별 칸보다 ${a.add("more", "", morePercent(lo, hi))} 밟힐 뿐이에요.`,
-      `모퉁이 넷 가운데 셋은 더 많이 멈춰요. ${rateFact(a, ASTEROID)}, ${rateFact(a, OBSERVATORY)}, ${copula(rateFact(a, COMET))}. 출발 칸 ${copula(rateFact(a, BASE))}. 별 칸과 비슷해요.`,
-      "**공문**은 공문 칸에 멈추면 펴서 따르는 우주국 지시예요. 공문 「궤도 이탈」과, 한 차례에 더블(주사위 두 개가 같은 숫자)이 세 번 연달아 나오는 것이 우주선을 소행성대로 보내요. 공문 「관측지 초청」은 관측지로, 공문 「혜성 꼬리」는 혜성으로 보내요.",
-      "이 값은 더블, 소행성대, 혜성, 공문 이동을 이 게임 규칙대로 따라가 셈했어요. 공문은 더미에서 고르게 나온다고 보고, 소행성대에 걸리면 돈을 내고 바로 나가지 않고 굴려서 나간다고 봐요. 셈에는 소수 셋째 자리까지 반올림한 값을 써요.",
+      "판은 칸이 고리로 이어져 있어요. 네 모퉁이 칸은 출발 칸 **우주국**, 소행성대, 관측지, 혜성이고, 그 밖에는 살 수 있는 **별 칸**과, 우주국이 보내는 지시(**공문**)를 펴는 공문 칸이 있어요.",
+      "**멈추는 평균**은 한 사람이 한 차례에 그 칸에 멈추는 평균 횟수예요.",
+      `주사위 둘의 합은 ${subj(a.add("sum", "", FACES + 1))} 가장 자주 나와서, 우주국에서 출발한 첫 굴림만 보면 ${a.add("ahead", "", FACES + 1)} 칸에 가장 많이 멈춰요. 그런데 판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀, 멈추는 평균은 판 전체에서 고르게 셈한 값이에요.`,
+      `별 칸은 ${copula(a.add("rateRange", "", lo, hi))}. 가장 많이 멈추는 별 칸도 가장 적은 별 칸보다 ${a.add("more", "", morePercent(lo, hi))} 멈출 뿐이에요.`,
+      `네 모퉁이 가운데 셋은 더 많이 멈춰요. ${a.add("rateName", String(ASTEROID), WHERE_RATE[ASTEROID] ?? 0)}, ${a.add("rateName", String(OBSERVATORY), WHERE_RATE[OBSERVATORY] ?? 0)}, ${copula(a.add("rateName", String(COMET), WHERE_RATE[COMET] ?? 0))}. ${ro(a.add("rateName", String(BASE), WHERE_RATE[BASE] ?? 0))} 별 칸과 비슷해요.`,
+      "공문 칸에 멈추면 공문 한 장을 펴서 따라요. 공문 「궤도 이탈」과, 한 차례에 더블(주사위 두 개가 같은 숫자)이 세 번 연달아 나오는 것이 우주선을 소행성대로 보내요. 공문 「관측지 초청」은 관측지로, 공문 「혜성 꼬리」는 혜성으로 보내요.",
+      "이 값은 더블, 소행성대, 혜성, 공문 이동을 이 게임 규칙대로 따라가 셈했어요. 공문은 어느 장이든 같은 확률로 나온다고 보고, 소행성대에 걸린 사람은 돈을 내지 않고 주사위를 굴려 나간다고 봐요. 값은 소수 셋째 자리까지 반올림해 나타냈어요.",
     ],
     scene: { kind: "board" as const, marked: [ASTEROID, OBSERVATORY, COMET] },
   };
   const b = new Facts();
   const value = {
     kind: "explain" as const,
-    title: "자주 밟히기보다 값",
+    title: "자주 멈추기보다 값",
     body: [
-      "**별빛**(✦)은 이 게임의 돈이에요. 별을 사면 그 별에 **정거장** 1단이 서고, 남이 내 별에 멈추면 내게 정거장 **이용료**를 내요.",
+      "**별빛**(✦)은 이 게임의 돈이에요. 별 칸마다 값이 있어요. 별을 사면 그 별에 **정거장** 1단(첫 단계)이 서고, 남이 내 별에 멈추면 내게 정거장 **이용료**를 내요.",
       `1단 이용료는 ${obj(b.add("rule", "", NUMBERS.rent.single))} ${ro(b.add("rounding", "", 10))} 반올림한 값이에요. 그래서 비싼 별일수록 한 번 멈출 때 받는 이용료가 커요.`,
-      "상대 한 사람이 한 차례에 내 별에 내는 이용료의 평균은 이용료 × 멈추는 평균이에요. 별 칸끼리는 멈추는 평균이 거의 같으니, 별을 고를 때는 얼마나 자주 밟히는지보다 값을 봐요.",
+      "상대 한 사람이 한 차례에 내 별에 내는 이용료의 평균은 이용료 × 멈추는 평균이에요. 별 칸끼리는 멈추는 평균이 거의 같으니, 별을 고를 때는 얼마나 자주 멈추는지보다 값을 봐요.",
     ],
   };
   return [
@@ -907,7 +927,7 @@ export const ODDS_EXPLAINS: readonly OddsExplain[] = [
 export const SUMS_LESSON: GalaxyLesson = {
   id: "sums",
   title: "주사위 합",
-  summary: "다음 굴림으로 어느 칸에 멈출지 확률을 센다",
+  summary: "이번 차례에 어느 칸에 멈출지 확률을 센다",
   steps: [
     ...ODDS_EXPLAINS.filter((e) => e.lesson === "sums").map((e) => e.step),
     ...SUMS_PROBLEMS.map((p) => p.quiz),
@@ -918,7 +938,7 @@ export const SUMS_LESSON: GalaxyLesson = {
 export const WHERE_LESSON: GalaxyLesson = {
   id: "where",
   title: "어디에 많이 멈추나",
-  summary: "별 칸끼리는 거의 같고 모퉁이 셋만 많이 밟힌다",
+  summary: "별 칸끼리는 거의 같고 모퉁이 셋에만 많이 멈춘다",
   steps: [
     ...ODDS_EXPLAINS.filter((e) => e.lesson === "where").map((e) => e.step),
     ...WHERE_PROBLEMS.map((p) => p.quiz),

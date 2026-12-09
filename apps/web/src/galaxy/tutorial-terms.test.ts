@@ -100,8 +100,8 @@ const STANDALONE: Record<string, OrderedTerm[]> = {
   // 초급 「주사위 합」(tutorial-odds.ts)
   sums: [
     { term: "더블", use: /더블/, define: /\*\*더블\*\*\(주사위 두 개가/ },
-    { term: "공문", use: /공문/, define: /\*\*공문\*\* 칸에 멈추면/ },
-    { term: "우주국", use: /우주국/, define: /\*\*우주국\*\*이 보내는/ },
+    { term: "공문", use: /공문/, define: /지시\(\*\*공문\*\*\)/ },
+    { term: "우주국", use: /우주국/, define: /출발 칸은 \*\*우주국\*\*/ },
   ],
   // 중급 「어디에 많이 멈추나」(tutorial-odds.ts)
   where: [
@@ -110,11 +110,11 @@ const STANDALONE: Record<string, OrderedTerm[]> = {
       use: /멈추는 평균/,
       define: /\*\*멈추는 평균\*\*은 한 사람이/,
     },
-    { term: "공문", use: /공문/, define: /\*\*공문\*\*은 공문 칸에/ },
+    { term: "공문", use: /공문/, define: /지시\(\*\*공문\*\*\)/ },
     { term: "더블", use: /더블/, define: /더블\(주사위 두 개가/ },
-    { term: "우주국", use: /우주국/, define: /출발 칸 우주국/ },
+    { term: "우주국", use: /우주국/, define: /출발 칸 \*\*우주국\*\*/ },
     { term: "별빛(✦)", use: /별빛|✦/, define: /\*\*별빛\*\*\(✦\)은/ },
-    { term: "정거장", use: /정거장/, define: /그 별에 \*\*정거장\*\* 1단이/ },
+    { term: "정거장", use: /정거장/, define: /그 별에 \*\*정거장\*\* 1단/ },
     { term: "이용료", use: /이용료/, define: /정거장 \*\*이용료\*\*/ },
   ],
   // 중급 「별자리 완성이 승부」(tutorial-complete.ts)

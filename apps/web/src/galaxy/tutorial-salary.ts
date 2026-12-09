@@ -51,7 +51,9 @@ export type SalaryFactKind =
   /** 별 값(target 별 id, values: 값) */
   | "price"
   /** 별을 사면 다음 지원금을 더 받는 값(values: 값) */
-  | "more";
+  | "more"
+  /** 별을 산 뒤 별빛(values: 별빛, 별 값, 남는 별빛) */
+  | "spent";
 
 export interface SalaryFact {
   kind: SalaryFactKind;
@@ -98,6 +100,8 @@ export function salaryFactText(
       return `${boardStar(target).star.ko}(${money(a)})`;
     case "more":
       return `다음 지원금을 ${money(a)} 더`;
+    case "spent":
+      return `별빛은 ${money(a)} − ${money(b)} = ${money(c)}`;
   }
 }
 
@@ -259,11 +263,11 @@ function work(f: Facts, cash: number): string {
     );
   else if (raw % SALARY_UNIT === 0)
     lines.push(
-      `${copula(f.add("raw", "", NUMBERS.salary, cut, raw))}. ${copula(f.add("salary", "", salary))}.`,
+      `${f.add("raw", "", NUMBERS.salary, cut, raw)}이라 ${copula(f.add("salary", "", salary))}.`,
     );
   else
     lines.push(
-      `${obj(f.add("raw", "", NUMBERS.salary, cut, raw))} ${ro(f.add("unit", "", SALARY_UNIT))} 내려 ${copula(f.add("salary", "", salary))}.`,
+      `${obj(f.add("raw", "", NUMBERS.salary, cut, raw))} ${ro(f.add("unit", "", SALARY_UNIT))} 내려(일의 자리를 버려) ${copula(f.add("salary", "", salary))}.`,
     );
   return lines.join(" ");
 }
@@ -275,7 +279,7 @@ function explainOf(f: Facts, ask: Ask): string {
     const diff = amountOf(ask);
     return [
       `사지 않으면 ${work(f, ask.cash)}`,
-      `사면 ${work(f, after)}`,
+      `사면 별 값만큼 별빛을 써서 ${copula(f.add("spent", "", ask.cash, boardStar(ask.star).value, after))}. 그러면 ${work(f, after)}`,
       `그래서 사면 ${f.add("more", "", diff)} 받아요. 별빛을 쥐고 있을수록 지원금이 줄어요.`,
     ].join(" ");
   }
@@ -286,9 +290,9 @@ function explainOf(f: Facts, ask: Ask): string {
     case 14:
       return `「계절 바꾸기」로 앞으로 가며 우주국을 지나면 지원금을 다 받아요. ${work(f, ask.cash)}`;
     case 13:
-      return `${work(f, ask.cash)} 「관측지 초청」으로 지나면 그 절반이라 ${copula(f.add("half", "", full, halfOf(full), SALARY_UNIT))}.`;
+      return `먼저 공문 없이 지날 때의 지원금을 셈해요. ${work(f, ask.cash)} 「관측지 초청」으로 지나면 그 절반이라 ${copula(f.add("half", "", full, halfOf(full), SALARY_UNIT))}.`;
     case 11:
-      return "「궤도 이탈」은 소행성대로 곧장 가고, 우주국을 지나도 지원금이 없어요.";
+      return "「궤도 이탈」은 우주선을 소행성대로 곧장 보내고, 가는 길에 우주국을 지나도 지원금이 없어요.";
   }
 }
 
@@ -334,7 +338,7 @@ function sceneOf(ask: Ask): BoardScene {
 function questionOf(f: Facts, ask: Ask): string {
   const has = `가진 ${copula(f.add("cash", "", ask.cash))}.`;
   if (ask.kind === "stash")
-    return `${has} 주인 없는 ${f.add("price", ask.star, boardStar(ask.star).value)}에 멈췄어요. 이 별을 사고 그사이 별빛이 바뀌지 않는다면, 다음에 우주국을 지날 때 받는 지원금은 사지 않을 때와 견주어 어떻게 될까요?`;
+    return `${has} 주인 없는 ${f.add("price", ask.star, boardStar(ask.star).value)}에 멈췄어요. 이 별을 사는 것 말고는 별빛이 바뀌지 않는다면, 다음에 우주국을 지날 때 받는 지원금은 사지 않을 때와 견주어 어떻게 될까요?`;
   if (ask.pass === "dice")
     return `내 우주선은 우주국 두 칸 앞에 있어요. ${has} 주사위를 굴려 우주국을 지나요. 받는 지원금은 얼마일까요?`;
   return `공문 칸에 멈춰 ${obj(`「${CARD_TITLE[ask.pass]}」`)} 폈어요. ${has} 공문대로 가는 길에 우주국을 지나요. 받는 지원금은 얼마일까요?`;
@@ -432,8 +436,9 @@ function explains(): SalaryExplain[] {
     kind: "explain" as const,
     title: "우주국 지원금",
     body: [
-      "**별빛**(✦)은 이 게임의 돈이에요. 판의 출발 칸 **카노푸스 우주국**(줄여서 **우주국**, 게임 속 관리 기관)을 **지나거나 멈추면** 우주국이 지원금을 줘요.",
-      `기본 ${copula(a.add("base", "", NUMBERS.salary))}. 그런데 별빛이 ${a.add("free", "", NUMBERS.salaryFree)}보다 많으면 넘는 몫의 ${a.add("taper", "", NUMBERS.salaryTaper)}만큼 덜 받아요. 뺀 값은 ${ro(a.add("unit", "", SALARY_UNIT))} 내리고, 별빛이 아무리 많아도 ${topic(a.add("min", "", NUMBERS.salaryMin))} 받아요.`,
+      "**별빛**(✦)은 이 게임의 돈이에요. 판은 칸이 고리로 이어져 있고, 우주선이 멈춘 **별** 칸에 주인이 없으면 그 별을 살 수 있어요. 별마다 값이 있고, 사면 그 값만큼 별빛을 써요.",
+      "판의 출발 칸은 **카노푸스 우주국**(줄여서 **우주국**, 게임 속 관리 기관)이에요. 우주국을 **지나거나 멈추면** 우주국이 지원금을 줘요.",
+      `기본 ${copula(a.add("base", "", NUMBERS.salary))}. 그런데 별빛이 ${a.add("free", "", NUMBERS.salaryFree)}보다 많으면 넘는 몫의 ${a.add("taper", "", NUMBERS.salaryTaper)}만큼 덜 받아요. 덜고 남은 값은 ${ro(a.add("unit", "", SALARY_UNIT))} 내려 일의 자리를 버려요. 별빛이 아무리 많아도 ${topic(a.add("min", "", NUMBERS.salaryMin))} 받아요.`,
       "지원금은 우주국을 지나는 그때 가진 별빛으로 셈해요. 그래서 별빛을 쓰지 않고 쥐고만 있으면 지원금이 줄고, 별을 사서 별빛을 쓰면 다음 지원금이 늘어요.",
     ],
     scene: { kind: "board" as const, marked: [0] },
@@ -443,10 +448,10 @@ function explains(): SalaryExplain[] {
     kind: "explain" as const,
     title: "우주국을 지나는 여러 길",
     body: [
-      "주사위를 굴려 우주국을 지나거나 우주국에 멈추면 지원금을 다 받아요. **혜성** 칸에 멈추면 주사위를 한 번 더 굴려 더 가는데, 이때 지나도 다 받아요.",
-      "**공문** 칸에 멈추면 우주국 공문 한 장을 펴서 따라요. 공문 「계절 바꾸기」(다음 계절의 첫 별로 감)와 「혜성 꼬리」(다음 혜성 칸으로 감)로 앞으로 가며 우주국을 지나면 다 받아요.",
-      `공문 「관측지 초청」으로 관측지에 가며 지나면 지원금의 절반을 ${ro(b.add("unit", "", SALARY_UNIT))} 내려 받아요.`,
-      "공문 「궤도 이탈」은 우주선을 **소행성대**로 곧장 보내요. 이때는 우주국을 지나도 지원금이 없어요.",
+      "판의 네 모퉁이 칸은 우주국, **소행성대**, **관측지**, **혜성**이에요. 주사위를 굴려 우주국을 지나면 지원금을 다 받아요. 혜성 칸에 멈추면 주사위를 한 번 더 굴려 더 가는데, 이때 지나도 다 받아요.",
+      "**공문** 칸에 멈추면 우주국 공문 한 장을 펴서 따라요. 판의 네 변은 네 계절이에요. 공문 「계절 바꾸기」는 다음 계절 변의 첫 별로, 「혜성 꼬리」는 혜성 칸으로 우주선을 보내요. 이 둘로 앞으로 가며 우주국을 지나면 다 받아요.",
+      `공문 「관측지 초청」은 관측지로 보내요. 이때 우주국을 지나면, 그때 받을 지원금의 절반을 ${ro(b.add("unit", "", SALARY_UNIT))} 내려 일의 자리를 버린 값을 받아요.`,
+      "공문 「궤도 이탈」은 우주선을 소행성대로 곧장 보내요. 가는 길에 우주국을 지나도 지원금이 없어요.",
     ],
     scene: { kind: "board" as const, marked: [0, 4, 12, 20, 24, 28] },
   };
@@ -462,7 +467,7 @@ export const SALARY_EXPLAINS: readonly SalaryExplain[] = explains();
 export const SALARY_LESSON: GalaxyLesson = {
   id: "salary",
   title: "지원금과 별빛 쌓임",
-  summary: "별빛을 쥐고 있으면 우주국 지원금이 준다",
+  summary: "별빛을 많이 쥐고 있으면 우주국 지원금이 줄어든다",
   steps: [
     ...SALARY_EXPLAINS.map((e) => e.step),
     ...SALARY_PROBLEMS.map((p) => p.quiz),

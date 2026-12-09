@@ -375,7 +375,10 @@ function recount(fact: OddsFact): number[] {
       return [v[0] ?? 0];
     case "rate":
     case "rateShort":
+    case "rateName":
       return [WHERE_RATE[Number(fact.target)] ?? 0];
+    case "total":
+      return [ROLLS.length];
     case "rateRange": {
       const stars = TUTORIAL_BOARD.squares.flatMap((s) =>
         s.star
@@ -433,7 +436,9 @@ function shownProblems(facts: readonly OddsFact[]): string[] {
         pair.push(f.values[0] ?? 0, f.values[1] ?? 0);
       } else if (f.kind === "income") pair.push(f.values[2] ?? 0);
       else if (
-        (f.kind === "rate" || f.kind === "rateShort") &&
+        (f.kind === "rate" ||
+          f.kind === "rateShort" ||
+          f.kind === "rateName") &&
         !facts.slice(k + 1, i).some((x) => x.kind === "income")
       )
         pair.push(f.values[0] ?? 0);
@@ -444,6 +449,12 @@ function shownProblems(facts: readonly OddsFact[]): string[] {
     );
     if (again !== m.values[0]) out.push(`더 많은 몫 ${m.values[0]} ≠ ${again}`);
   });
+  // 「첫 굴림만 + 더블 뒤에 더하는 몫 = 이번 차례 안」이 보인 퍼센트끼리 맞는다
+  const percents = facts.filter((f) => f.kind === "percent");
+  if (percents.length === 3) {
+    const [a = 0, b = 0, c = 0] = percents.map((f) => f.values[0] ?? 0);
+    if (a + b !== c) out.push(`퍼센트 ${a} + ${b} ≠ ${c}`);
+  }
   // 분수 바로 뒤의 퍼센트는 그 분수를 셈한 값이다
   facts.forEach((f, i) => {
     const prev = facts[i - 1];
@@ -536,10 +547,10 @@ const textOf = (lesson: "sums" | "where") =>
     .join("\n");
 
 const SUMS_RULE: Record<SumsConcept, RegExp> = {
-  order: /첫째와 둘째 주사위 눈이 서로 바뀐 것도 다른 길로 세요/,
-  ways: /합 2부터 합 12까지 길의 수는 차례로 1·2·3·4·5·6·5·4·3·2·1가지예요/,
+  order: /첫째와 둘째 주사위 눈이 서로 바뀐 것도 다른 경우로 세요/,
+  ways: /합 2부터 합 12까지 경우의 수는 차례로 1·2·3·4·5·6·5·4·3·2·1가지예요/,
   doubles:
-    /\*\*더블\*\*\(주사위 두 개가 같은 숫자\)이 되는 길은 1과 1부터 6과 6까지 6가지/,
+    /\*\*더블\*\*\(주사위 두 개가 같은 숫자\)이 되는 경우는 1과 1부터 6과 6까지 6가지/,
   multiply: /연달아 일어날 확률은 곱해요/,
   again: /더블이 나오면 멈춘 칸에서 할 일을 하고 \*\*한 번 더\*\* 굴려요/,
 };
@@ -549,7 +560,7 @@ const WHERE_RULE: Record<WhereConcept, RegExp> = {
   invite: /공문 「관측지 초청」은 관측지로/,
   cometCard: /공문 「혜성 꼬리」는 혜성으로 보내요/,
   longRun: /판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀/,
-  value: /별을 고를 때는 얼마나 자주 밟히는지보다 값을 봐요/,
+  value: /별을 고를 때는 얼마나 자주 멈추는지보다 값을 봐요/,
 };
 
 describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 시작한다)", () => {
@@ -572,7 +583,7 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
     );
     expect(
       facts
-        .filter((f) => f.kind === "rate")
+        .filter((f) => f.kind === "rateName")
         .map((f) => Number(f.target))
         .sort((a, b) => a - b),
     ).toEqual([0, ASTEROID, OBSERVATORY, COMET]);
