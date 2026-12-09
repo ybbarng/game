@@ -32,9 +32,17 @@ function expertPrint(seed: number) {
 
 describe("고수 판단 지문", () => {
   it("정해진 판에서 고수 넷이 두는 수가 남긴 지문과 같다(정거장 올리기 결정 포함)", () => {
-    expect([2, 28].map(expertPrint)).toEqual([
+    expect([2, 3, 12, 13, 17, 19, 22, 27, 28, 29].map(expertPrint)).toEqual([
       { seed: 2, print: "251cc433b80d99fd", builds: 9 },
+      { seed: 3, print: "70a0ad854aec9e3b", builds: 9 },
+      { seed: 12, print: "864c58406d1814cb", builds: 9 },
+      { seed: 13, print: "e92c2cd8646002a4", builds: 9 },
+      { seed: 17, print: "457f6cb7b5a6a9fd", builds: 9 },
+      { seed: 19, print: "73f30283717f3be0", builds: 9 },
+      { seed: 22, print: "d5a867d654c910ed", builds: 9 },
+      { seed: 27, print: "f5655c3b499bb54b", builds: 9 },
       { seed: 28, print: "f39561644840b837", builds: 6 },
+      { seed: 29, print: "78e94b586faf3d97", builds: 9 },
     ]);
   });
 });
