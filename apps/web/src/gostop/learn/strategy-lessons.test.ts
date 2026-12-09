@@ -75,6 +75,7 @@ import { unseenIds, worldOf } from "./strategy-rollout-suite";
 import {
   BAK_CONCEPTS,
   expertMove,
+  kindShared,
   lessBak,
   MIN_OPTIONS,
   OPTION_COUNT,
@@ -196,6 +197,19 @@ describe("장면 고르기 기준", () => {
 });
 
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
+  it.each(CASES)(
+    "%s: 피박·광박·내 약 끝내기 문제는 오답 하나 이상이 정답 카드와 같은 종류다(「그 종류를 고른다」가 1/2 이하)",
+    (_n, p) => {
+      expect(kindShared(p.options, p.concept)).toBe(true);
+    },
+  );
+
+  it("종류를 나누지 않은 광박 보기(광 하나에 피 둘)는 조건을 넘지 못한다", () => {
+    const only = [{ card: "03g" }, { card: "05p" }, { card: "07p" }] as Move[];
+    expect(kindShared(only, "gwangbak")).toBe(false);
+    expect(kindShared(only, "block")).toBe(true);
+  });
+
   it.each(CASES)(
     "%s: 모든 개념을 아는 판정은 정답을, 그 개념만 모르는 판정은 다른 보기를 고르고, 두 판정 모두 모든 수 가운데 가름 폭이 넉넉하다",
     (_n, p) => {

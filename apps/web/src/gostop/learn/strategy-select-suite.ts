@@ -27,6 +27,7 @@ import {
 import { type Month, monthOf } from "@game/hwatu";
 
 import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
+import { cardKind } from "@/hwatu/learn/strategy-pick";
 import {
   passesWith,
   type Picked as SharedPicked,
@@ -199,6 +200,28 @@ export type Picked = SharedPicked<CountScene, Move, StrategyConcept>;
 export const OPTION_COUNT = 3;
 export const MIN_OPTIONS = 2;
 
+/**
+ * 정답 카드 종류가 개념의 겉 신호가 되는 개념(피박은 피, 광박은 광, 내 약 끝내기는 약 카드인 열끗이 정답이기 쉽다).
+ * 이 개념의 문제는 오답 하나 이상이 정답과 같은 종류여야 한다. 그러면 「그 종류를 고른다」 지름길이 문제마다 많아야 1/2이라
+ * 개념 묶음(여섯)에서 3 넘게 맞히지 못한다(기대값 셈, 고정 규칙 1절). 화면 첫 카드 하나로 세던 예전 셈에서는 광박 묶음이
+ * 4/6이었다
+ */
+export const SAME_KIND_CONCEPTS: ReadonlySet<StrategyConcept> = new Set([
+  "pibak",
+  "gwangbak",
+  "finish",
+]);
+
+/** 그 개념의 보기가 정답 종류를 오답과 나누는가(`SAME_KIND_CONCEPTS`가 아니면 늘 참) */
+export function kindShared(
+  options: readonly Move[],
+  concept: StrategyConcept,
+): boolean {
+  if (!SAME_KIND_CONCEPTS.has(concept)) return true;
+  const kind = cardKind((options[0] as Move).card);
+  return options.slice(1).some((o) => cardKind(o.card) === kind);
+}
+
 /** 보기: 정답·모르는 판정의 수, 그다음은 아는 판정 값이 큰 차례(보기 차례는 고른 뒤 섞는다) */
 function optionsOf(scene: CountScene, split: Split): Move[] {
   const moves = movesOf(scene);
@@ -238,7 +261,8 @@ export interface SelectParams extends SharedSelectParams {
  * 개념 다섯 × 여섯 = 문제 서른(커리큘럼 「문제 30 안팎」). 판은 개념마다 다 고르면 멈춘다
  */
 export const STRATEGY_SELECT: SelectParams = {
-  games: 400_000,
+  // 광박·피박·내 약 끝내기에 같은 종류 오답 조건(`kindShared`)을 넣으며 40만에서 올렸다
+  games: 800_000,
   seedStart: 50_000,
   worlds: 600,
   perConcept: 6,
@@ -260,8 +284,10 @@ export function selectProblems(
       splits: splitsOf,
       options: optionsOf,
       // 보기는 「어느 카드를 낼까」만 묻는다: 먹을 바닥 카드까지 골라야 하는 수가 보기에 있으면 쓰지 않는다
-      optionsOk: (options) =>
-        options.length >= MIN_OPTIONS && !options.some((o) => o.take),
+      optionsOk: (options, _scene, concept) =>
+        options.length >= MIN_OPTIONS &&
+        !options.some((o) => o.take) &&
+        kindShared(options, concept),
       splitting: splittingConcepts,
       // 지름길(낼 카드의 종류를 고른다·피한다, 카드를 피한다)
       shortcutHits,

@@ -189,8 +189,8 @@ export interface Selector<S, M extends CardMove, C extends string> {
   splits: (scene: S) => Split<M, C>[];
   /** 보기: 정답·모르는 판정의 수, 그다음은 아는 판정 값이 큰 차례 */
   options: (scene: S, split: Split<M, C>) => M[];
-  /** 보기 꼴이 문제로 쓸 만한가(보기 수, 고르기 칸 없음 등) */
-  optionsOk: (options: readonly M[], scene: S) => boolean;
+  /** 보기 꼴이 문제로 쓸 만한가(보기 수, 고르기 칸 없음, 개념마다 더 보는 것 등) */
+  optionsOk: (options: readonly M[], scene: S, concept: C) => boolean;
   /** 그 보기에서 판정을 정답 아닌 보기로 돌리는 개념 모두 */
   splitting: (scene: S, options: readonly M[]) => C[];
   /** 단원 문제에서 지름길마다 맞힌 수 */
@@ -348,7 +348,7 @@ export function selectWith<S, M extends CardMove, C extends string>(
       .find((s) => (tally.get(s.concept) ?? 0) < sel.perConcept(s.concept));
     if (!split) continue;
     const options = sel.options(p.scene, split);
-    if (!sel.optionsOk(options, p.scene)) continue;
+    if (!sel.optionsOk(options, p.scene, split.concept)) continue;
     // 문제는 이름 붙인 개념 하나로만 갈린다: 다른 개념(같은 단원이든 아니든)만 모르는 판정은 정답을 고른다
     const splitting = sel.splitting(p.scene, options);
     if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
