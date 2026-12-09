@@ -78,6 +78,25 @@ export function withOwner(b: Board, square: number, seat: number): Board {
   return { ...b, owners, levels, mortgaged };
 }
 
+/**
+ * 이 칸들에서 앞으로 받을 이용료 기댓값: (칸마다 이용료 × 상대 한 사람이 한 차례에 그 칸에 멈추는 평균 횟수)의 합
+ * × 남은 상대 차례 수. 칸 밟힘(`landingRate`)은 엔진 규칙(더블·소행성대·혜성·공문 이동)으로 센 판 전체 평균이라
+ * 지금 우주선 자리는 보지 않는다. 고수의 정거장 올리기 판단과 배우기 「무엇을 살까」·「언제 올릴까」가 함께 쓴다
+ */
+export function incomeOn(
+  b: Board,
+  squares: readonly number[],
+  rate: readonly number[],
+  turns: number,
+): number {
+  return squares.reduce((t, s) => t + rentOf(b, s) * (rate[s] ?? 0), 0) * turns;
+}
+
+/** 이 사람이 이용료를 받는 별(맡기지 않은 내 별) */
+export function rentingSquares(b: Board, seat: number): number[] {
+  return STAR_SQUARES.filter((sq) => b.owners[sq] === seat && !b.mortgaged[sq]);
+}
+
 /** 이 사람의 별에서 앞으로 받을 이용료 기댓값(칸마다 밟힘 × 이용료 × 남은 상대 차례) */
 export function expectedIncome(
   b: Board,
@@ -85,12 +104,7 @@ export function expectedIncome(
   rate: readonly number[],
   turns: number,
 ): number {
-  let total = 0;
-  for (const sq of STAR_SQUARES) {
-    if (b.owners[sq] !== seat || b.mortgaged[sq]) continue;
-    total += rentOf(b, sq) * (rate[sq] ?? 0) * turns;
-  }
-  return total;
+  return incomeOn(b, rentingSquares(b, seat), rate, turns);
 }
 
 /**
