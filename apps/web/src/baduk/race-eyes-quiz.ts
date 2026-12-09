@@ -1,4 +1,5 @@
 import { copula, subj } from "@/lib/josa";
+import { answerSlots, placeAnswer } from "@/tutorial/answer-slots";
 
 import type { BadukPuzzle } from "./puzzles";
 import {
@@ -14,7 +15,8 @@ import { raceTallyWords } from "./study-explain";
 /*
  * 수상전 「유가무가·큰 눈」 판단 문제(docs/25 7-1): 흑이 먼저 둘 때 □ 흑 무리 수, △ 백 무리 수, 누가 먼저 따내나.
  * 정답은 단원의 세는 법(`judgeByCount`)이 정하고, 수 보기에는 그 문제의 개념을 모르고 센 값과 공배 칸을 그대로 센 값을 넣는다.
- * 보기가 셋보다 적으면 정답 둘레의 수를 더하는데, 문제·물음마다 위·아래를 번갈아 더해 정답 자리가 한쪽으로 몰리지 않게 한다.
+ * 보기가 셋보다 적으면 정답 둘레의 수를 위·아래 번갈아 더한다. 화면 정답 자리는 묶음의 물음 전체를 한 묶음으로 공용 셈
+ * (`tutorial/answer-slots.ts`)이 정한다(고르게, 차례 규칙 없이).
  * race-eyes.test.ts가 개념 짝(그 개념만 모르는 셈은 적어도 하나를 틀린다)과 지름길을 이 물음으로 본다.
  */
 
@@ -104,7 +106,7 @@ export function eyesQuestions(
   );
   const tally = { libs: right.libs, black: right.black, white: right.white };
   const winner = right.winner === 1 ? "흑" : "백";
-  return [
+  const asked: EyesQuestion[] = [
     {
       kind: "black",
       q: "□ 흑 무리는 몇 수인가요?",
@@ -130,4 +132,29 @@ export function eyesQuestions(
           : `흑이 먼저 두어도 흑 수(${right.black})가 백 수(${right.white})보다 적어 ${subj(winner)} 먼저 따내요.`,
     },
   ];
+  // 화면 보기 차례: 묶음의 물음 전체를 한 묶음으로 공용 셈이 정한 자리에 정답을 둔다(나머지 보기는 작은 것부터)
+  const at = eyesSlots(list);
+  const first = eyesIn(list).findIndex((q) => q.id === p.id) * asked.length;
+  return asked.map((q, k) => placeAnswer(q, at[first + k] ?? q.answer));
+}
+
+/** 묶음 안 판단 문제(유가무가·큰 눈) */
+const eyesIn = (list: readonly BadukPuzzle[]): Eyes[] =>
+  list.filter((q): q is Eyes => q.kind === "race" && q.eyes !== undefined);
+
+/** 물음 셋의 보기 수(흑 수·백 수는 셋, 누가 따내나는 둘) */
+const ASKED_COUNTS = [3, 3, WINNER_OPTIONS.length];
+
+const slotCache = new WeakMap<readonly BadukPuzzle[], number[]>();
+/** 묶음의 판단 문제 물음(문제 차례, 문제마다 흑 수·백 수·누가 따내나)의 정답 화면 자리 */
+export function eyesSlots(list: readonly BadukPuzzle[]): number[] {
+  const cached = slotCache.get(list);
+  if (cached) return cached;
+  const ids = eyesIn(list).map((q) => q.id);
+  const slots = answerSlots(
+    `baduk/race-eyes/${ids.join(",")}`,
+    ids.flatMap(() => ASKED_COUNTS),
+  );
+  slotCache.set(list, slots);
+  return slots;
 }

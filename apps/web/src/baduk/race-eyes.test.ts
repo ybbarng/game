@@ -10,6 +10,9 @@
  */
 import { pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
+
+import { slotFaults } from "@/tutorial/answer-slots";
+
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { FULL_RULES, judgeByCount, rawLiberties } from "./race-eyes";
 import { buildPlay, checkRaceEyes, raceEyesKey } from "./race-eyes-check-suite";
@@ -163,7 +166,9 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
         const [black, white, winner] = eyesQuestions(p, list);
         if (s.winner && winner) {
           total++;
-          if (s.winner(p) === winner.answer) hits++;
+          // 지름길이 고른 쪽(0 흑, 1 백)을 보기 글로 견준다(화면 보기 차례는 공용 셈이 섞는다)
+          if (WINNER_OPTIONS[s.winner(p)] === winner.options[winner.answer])
+            hits++;
         }
         if (s.count)
           for (const [side, q] of [
@@ -180,6 +185,20 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
       expect(hits * 3).toBeLessThan(total * 2);
     },
   );
+
+  it("물음 전체(문제마다 흑 수·백 수·누가 따내나)의 화면 정답 자리는 고르고 차례 지름길에 걸리지 않는다(공용 slotFaults)", () => {
+    const asked = eyes
+      .filter((p) => list.includes(p))
+      .flatMap((p) => eyesQuestions(p, list));
+    expect(asked.length).toBe(eyes.length * 3);
+    expect(
+      slotFaults(
+        "유가무가·큰 눈 물음",
+        asked.map((q) => q.answer),
+        asked.map((q) => q.options.length),
+      ),
+    ).toEqual([]);
+  });
 
   it("수 보기는 셋 이상이고, 모자라면 정답 둘레를 위·아래 번갈아 더한다", () => {
     expect(countOptions(3, [3, 3], true)).toEqual({
