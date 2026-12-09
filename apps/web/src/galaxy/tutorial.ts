@@ -640,7 +640,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         title: "별자리 선이 이어져요",
         body: [
           `같은 별자리 별을 **둘** 가지면 둘 사이에 별자리 선이 이어지고, 1단 이용료가 별 값의 ${pct(NUMBERS.rent.single)} → ${ro(pct(NUMBERS.rent.pair))} 올라요.`,
-          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 판이 끝날 때 자산에 그 별자리 보통 별 하나 값(밝은 별자리일수록 커요)을 더해요. ${groupKo("Ori")}라면 가장 밝은 ${ko("Rigel")}의 덤 ${obj(money(NUMBERS.brightestBonus))} 뺀 ${copula(money(boardGroup("Ori").base))}.`,
+          `**셋 모두** 가지면 **별자리 완성**이에요. 이용료가 ${subj(pct(NUMBERS.rent.complete))} 되고, 완성하는 순간 자산에 그 별자리 보통 별 하나 값(밝은 별자리일수록 커요)을 더해요. ${groupKo("Ori")}라면 가장 밝은 ${ko("Rigel")}의 덤 ${obj(money(NUMBERS.brightestBonus))} 뺀 ${copula(money(boardGroup("Ori").base))}.`,
           "별자리의 가장 어두운 별은 맞은편 변에 있어서, 완성하려면 판을 반 바퀴 돌아 그 별까지 사야 해요.",
         ],
         scene: { kind: "board", round: 6, stars: mine("Betelgeuse", "Rigel") },

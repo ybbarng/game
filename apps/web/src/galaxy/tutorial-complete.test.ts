@@ -226,6 +226,20 @@ describe("문제가 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  it("「사들이면 완성할까요?」 정답이 보기마다 둘이나 셋으로 고르다", () => {
+    const counts = TAKE_OPTIONS.map(
+      (_, i) => takes.filter((p) => p.quiz.answer === i).length,
+    );
+    expect(counts).toEqual([2, 2, 3]);
+  });
+
+  it("사들이기를 아예 모르는 풀이는 「사들이면 완성할까요?」 문제를 절반 넘게 틀린다", () => {
+    const misses = takes.filter(
+      (p) => judge(p.scene, p.ask, "noTakeover").answer !== p.quiz.answer,
+    ).length;
+    expect(misses * 2).toBeGreaterThan(takes.length);
+  });
+
   it("가르치는 개념 아홉을 모두 문제로 묻는다", () => {
     const asked = [...new Set(COMPLETE_PROBLEMS.map((p) => p.concept))].sort();
     expect(asked).toEqual(
@@ -285,9 +299,12 @@ function recount(fact: CompleteFact, p: CompleteProblem | null): number[] {
     case "round":
       return [scene?.round ?? 0];
     case "seat":
-      return [
-        (scene?.stars ?? []).find((s) => s.owner !== 0)?.owner ?? Number.NaN,
-      ];
+      // 판 그림 이름(「컴퓨터 n」)이 장면에서 별을 가진 자리다
+      return (scene?.stars ?? []).some(
+        (s) => s.owner !== 0 && s.owner === fact.values[0],
+      )
+        ? [fact.values[0] ?? Number.NaN]
+        : [Number.NaN];
     case "price":
       return [starValue(fact.target)];
     case "cash":
@@ -409,7 +426,7 @@ describe("글 속 숫자는 대상 이름과 묶인 사실이다", () => {
 
   it("두 사실의 값을 맞바꾸면 다시 센 값과 달라 잡힌다", () => {
     const p = COMPLETE_PROBLEMS.find(
-      (x) => x.id === "cash-short",
+      (x) => x.id === "rent-first",
     ) as CompleteProblem;
     const left = p.facts.findIndex((f) => f.kind === "left");
     const cash = p.facts.findIndex((f) => f.kind === "cash");
@@ -502,7 +519,7 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
     /이용료를 내고 남는 별빛이 사들이는 값보다 적으면 사들일 수 없어요/,
   starAsset: /별 하나는 자산에 별 값의 80%로 잡혀요/,
   bonus:
-    /\*\*완성 덤\*\*도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요/,
+    /완성하는 순간 \*\*완성 덤\*\*도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요/,
 };
 
 describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 시작한다)", () => {
@@ -547,7 +564,7 @@ describe("단원 하나만 보고도 풀 수 있다(단원은 아무 차례로 �
 
 describe("설명 글의 bench 숫자", () => {
   it("기록이 지금 소스(엔진·컴퓨터 판단·bench 셈)로 만든 것이다", () => {
-    expect(completionSourceCount()).toBe(19);
+    expect(completionSourceCount()).toBe(22);
     expect(RECORD.source).toBe(completionSourceHash());
   });
 

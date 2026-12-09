@@ -655,14 +655,18 @@ const SPECS: Spec[] = [
       `${lead(f, 12)} 내가 ${groupKo("Aql")}의 ${wa(ko("Alshain"))} ${obj(ko("Tarazed"))} 가졌고, ${subj(bot1(f))} 가진 셋째 별 ${price(f, "Altair")}에 멈췄어요. ${topic(bot1(f))} ${obj(ko("Altair"))} 우주국에 맡겼어요. ${copula(f.add("cash", "", sceneFacts(scene).cash[0] ?? 0))}. ${takeQuestion("Altair", false)}`,
   },
   {
-    id: "cash-short",
-    concept: "price",
+    id: "take-other-owner",
+    concept: "takeover",
     round: 8,
-    cash: 160,
-    stars: [...mineOf("Algieba", "Denebola"), ...botOf("Regulus")],
-    ask: take("Regulus"),
+    cash: 600,
+    stars: [
+      ...mineOf("Alpheratz"),
+      { square: squareOfStar("Almach"), owner: 2 },
+      ...botOf("Mirach"),
+    ],
+    ask: take("Mirach"),
     question: (f, scene) =>
-      `${lead(f, 8)} 내가 ${groupKo("Leo")}의 ${wa(ko("Algieba"))} ${obj(ko("Denebola"))} 가졌고, ${subj(bot1(f))} 가진 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${money2(f, scene, "Regulus")} ${takeQuestion("Regulus")}`,
+      `${lead(f, 8)} 내가 ${groupKo("And")}의 ${obj(ko("Alpheratz"))} 가졌고, ${subj(f.add("seat", "", 2))} ${obj(ko("Almach"))} 가졌어요. 나는 ${subj(bot1(f))} 가진 ${price(f, "Mirach")}에 멈췄어요. ${money2(f, scene, "Mirach")} ${takeQuestion("Mirach")}`,
   },
   {
     id: "rent-first",
@@ -738,10 +742,11 @@ function explains(): CompleteExplain[] {
     title: "이긴 사람은 대개 완성했어요",
     body: [
       `**별빛**(✦)은 이 게임의 돈이에요. 별을 사면 그 별에 **정거장** 1단이 서고, 남이 내 별에 멈추면 이용료를 받아요. 1단 이용료는 ${copula(a.add("rule", "single", NUMBERS.rent.single))}. 같은 별자리 별을 둘 가진 주인의 별은 ${copula(a.add("rule", "pair", NUMBERS.rent.pair))}. 이용료는 ${copula(a.add("rounding", "", 10))}.`,
-      `같은 별자리 별 셋을 모두 가지면 **별자리 완성**이에요. 완성하면 그 별자리 1단 이용료가 ${ro(a.add("rule", "completeShare", NUMBERS.rent.complete))} 오르고, 정거장을 2단 이상으로 올릴 수 있어요. 판이 끝날 때 **완성 덤**도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요.`,
+      `같은 별자리 별 셋을 모두 가지면 **별자리 완성**이에요. 완성하면 그 별자리 1단 이용료가 ${ro(a.add("rule", "completeShare", NUMBERS.rent.complete))} 오르고, 정거장을 2단 이상으로 올릴 수 있어요.`,
+      "**자산**은 별빛에 가진 별과 올린 정거장을 더한 값이고, 순위는 자산으로 매겨요. 별자리를 완성하는 순간 **완성 덤**도 자산에 더해져요. 완성 덤은 그 별자리에서 가장 비싼 별을 뺀 보통 별 하나의 값이에요.",
       `컴퓨터 중수 넷이 둔 기본 판 ${a.add("games", "", BENCH.games)}에서, 판이 끝날 때 ${a.add("benchDone", "", bench.done)}이었고 ${a.add("benchNone", "", bench.none)}이었어요. ${copula(a.add("benchShare", "", bench.share))}.`,
       "컴퓨터끼리 둔 판이라 사람끼리 하는 판과는 다를 수 있어요. 완성해서 이긴 것인지, 앞서 있어서 완성할 여유가 생긴 것인지도 이 숫자로는 가를 수 없어요. 그래도 이긴 사람은 대개 별자리를 완성했어요.",
-      "셋째 별을 얻는 길은 셋이에요. 주인 없는 별에 멈추면 사고, 누가 사지 않고 넘긴 별은 **봉투 입찰**(모두가 값을 몰래 한 번 적어 내고 가장 높은 값을 낸 사람이 사는 것)로 사고, 남이 가진 별은 사들여요.",
+      "셋째 별을 얻는 길은 셋이에요. 주인 없는 별에 멈추면 사고, 누가 사지 않고 넘긴 별은 **봉투 입찰**(모두가 값을 몰래 한 번 적어 내고 가장 높은 값을 낸 사람이 사는 것)로 사요. 남이 가진 별은 이용료를 낸 뒤 주인에게서 사 올 수 있는데, 이것을 **사들이기**라고 해요.",
     ],
   };
   const b = new Facts();
@@ -752,7 +757,7 @@ function explains(): CompleteExplain[] {
       `**사들이기**는 남의 별에 멈춰 이용료를 낸 뒤, 그 별을 ${b.add("times", "takeover", NUMBERS.takeover)}에 주인에게서 사는 거예요. 주인은 거절할 수 없어요.`,
       "이용료를 내고 남는 별빛이 사들이는 값보다 적으면 사들일 수 없어요. 이용료를 낼 별빛이 모자랐던 차례에도 사들일 수 없어요.",
       "사들이면 그 별 하나만 내 것이 돼요. 주인이 같은 별자리에 가진 다른 별은 그대로 주인 것이에요.",
-      `**자산**은 별빛에 가진 별, 올린 정거장, 완성 덤을 더한 값이고, 별 하나는 자산에 ${ro(b.add("rule", "starAsset", NUMBERS.starAsset))} 잡혀요. 사들이는 사람은 낸 값만큼 별빛이 줄고 그 별이 자산에 더해져요. 주인은 받은 값만큼 별빛이 늘고 그 별이 자산에서 빠져요.`,
+      `별 하나는 자산에 ${ro(b.add("rule", "starAsset", NUMBERS.starAsset))} 잡혀요. 사들이는 사람은 낸 값만큼 별빛이 줄고 그 별이 자산에 더해져요. 주인은 받은 값만큼 별빛이 늘고 그 별이 자산에서 빠져요.`,
     ],
   };
   const c = new Facts();
@@ -778,7 +783,7 @@ export const COMPLETE_EXPLAINS: readonly CompleteExplain[] = explains();
 export const COMPLETE_LESSON: GalaxyLesson = {
   id: "complete",
   title: "별자리 완성이 승부",
-  summary: "사들여 완성할 수 있는 별과 없는 별을 가른다",
+  summary: "남의 별을 사 와서 별자리를 완성할 수 있는지 가른다",
   steps: [
     ...COMPLETE_EXPLAINS.map((e) => e.step),
     ...COMPLETE_PROBLEMS.map((p) => p.quiz),
