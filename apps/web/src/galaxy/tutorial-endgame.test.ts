@@ -515,7 +515,9 @@ describe("배우는 사람이 글에 보인 값으로 셈해도 같은 답이 �
             : -cost + (share[0]?.[2] ?? 0);
           break;
         case "sell":
-          shown = 0;
+          // 돌려받는 별빛(첫 조각) − 자산에서 빠지는 그 단의 몫(둘째 조각). 둘 다 해설에 있어야 한다
+          expect(share).toHaveLength(2);
+          shown = (share[0]?.[2] ?? Number.NaN) - (share[1]?.[2] ?? Number.NaN);
           break;
         case "mortgage":
           shown = (share[0]?.[2] ?? 0) + (remain[2] ?? 0) - (remain[0] ?? 0);

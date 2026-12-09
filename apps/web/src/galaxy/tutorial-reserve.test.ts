@@ -5,6 +5,7 @@
 
 import { rentAhead } from "@game/galaxy-ai";
 import {
+  activeCards,
   debtPlan,
   type GalaxyState,
   type GameEvent,
@@ -115,20 +116,30 @@ function handAmount(p: ReserveProblem): number {
       return Math.max(
         ...range(2, 12).map((k) => handRent(scene, (from + k) % SIZE)),
       );
+    case "doubleLand":
+      // 더블은 같은 눈 둘의 합이라 짝수
+      return Math.max(
+        ...[2, 4, 6, 8, 10, 12].map((k) => handRent(scene, (from + k) % SIZE)),
+      );
     case "comet":
       return Math.max(
         ...range(2, 12).map((k) => handLand(scene, (from + k) % SIZE)),
       );
     case "double":
-      // 더블은 짝수 합, 둘째 굴림은 2~12
+      // 더블은 짝수 합, 둘째 굴림은 2~12. 첫 더블로 혜성 칸에 멈추면 혜성 굴림으로 간 칸에서 둘째 굴림을 한다(엔진과 같게)
       return Math.max(
         ...[2, 4, 6, 8, 10, 12].map((d) => {
           const a = (from + d) % SIZE;
-          return (
-            handLand(scene, a) +
-            Math.max(
-              ...range(2, 12).map((s) => handLand(scene, (a + s) % SIZE)),
-            )
+          const starts =
+            a === COMET ? range(2, 12).map((t) => (COMET + t) % SIZE) : [a];
+          return Math.max(
+            ...starts.map(
+              (b) =>
+                handRent(scene, b) +
+                Math.max(
+                  ...range(2, 12).map((s) => handLand(scene, (b + s) % SIZE)),
+                ),
+            ),
           );
         }),
       );
@@ -270,6 +281,88 @@ function roll(state: GalaxyState, dice: [number, number]) {
   return { state: s, events };
 }
 
+/**
+ * 가정(공문 칸에서는 아무 일 없음) 없이 실제 규칙으로 셈한 이번 차례 이용료 합의 가장 큰 값. 엔진 stepWithDice·step으로
+ * 갈 수 있는 길을 모두 따라간다: 주사위 (합, 더블) 갈래마다, 공문 칸에 멈추면 공문마다(더미를 그 한 장으로), 혜성 굴림마다.
+ * 주인 없는 별은 사고(내 별이 늘어도 컴퓨터 별 이용료는 그대로), 사들이기는 넘긴다. 문제의 범위대로 「굴림」은 `rolls`번까지만
+ * 센다(더블 문제는 둘째 굴림까지, 혜성 문제는 첫 굴림만). 이용료는 칸·단계마다 같아 (자리, 다음 할 일, 굴린 수, 한 번 더)로 기억한다
+ */
+function engineWorst(
+  scene: BoardScene,
+  rolls: number,
+  firstDouble: boolean,
+): number {
+  const cards = activeCards(TUTORIAL_BOARD);
+  const memo = new Map<string, number>();
+  const outcomes: [number, number][] = [];
+  for (let a = 1; a <= 6; a++)
+    for (let b = a; b <= 6; b++)
+      if (
+        !outcomes.some(([x, y]) => x + y === a + b && (x === y) === (a === b))
+      )
+        outcomes.push([a, b]);
+  const settle = (state: GalaxyState, events: GameEvent[]) => {
+    let s = state;
+    const all = [...events];
+    for (let guard = 0; guard < 4; guard++) {
+      const action =
+        s.phase === "buy"
+          ? ({ type: "buy" } as const)
+          : s.phase === "takeover"
+            ? ({ type: "declineTakeover" } as const)
+            : null;
+      if (!action) break;
+      const r = step(s, 0, action);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      all.push(...r.events);
+    }
+    return {
+      s,
+      rent: all.reduce(
+        (t, e) =>
+          t +
+          (e.type === "pay" && e.from === 0 && e.reason === "rent"
+            ? e.amount
+            : 0),
+        0,
+      ),
+    };
+  };
+  const visit = (s: GalaxyState, done: number): number => {
+    if (s.phase !== "turn" || s.turn.seat !== 0 || s.out[0]) return 0;
+    const next = s.turn.next;
+    if (next === "end" || next === "jailRoll") return 0;
+    if (next === "roll" && done >= rolls) return 0;
+    const key = `${s.positions[0]}|${next}|${done}|${s.turn.again}|${s.turn.doubles}`;
+    const hit = memo.get(key);
+    if (hit !== undefined) return hit;
+    // 혜성 → 공문 「혜성 꼬리」 → 혜성처럼 같은 자리로 돌아오는 길은 이용료를 더 낼 수 없어 0으로 끊는다
+    memo.set(key, 0);
+    let best = 0;
+    for (const dice of outcomes) {
+      if (next === "roll" && done === 0 && firstDouble && dice[0] !== dice[1])
+        continue;
+      const to = ((s.positions[0] ?? 0) + dice[0] + dice[1]) % SIZE;
+      const decks =
+        TUTORIAL_BOARD.squares[to]?.kind === "notice" ? cards : [null];
+      for (const card of decks) {
+        const from = card === null ? s : { ...s, deck: [card] };
+        const r = stepWithDice(from, 0, dice);
+        if (!r.ok) throw new Error(r.error);
+        const { s: after, rent } = settle(r.state, r.events);
+        best = Math.max(
+          best,
+          rent + visit(after, done + (next === "roll" ? 1 : 0)),
+        );
+      }
+    }
+    memo.set(key, best);
+    return best;
+  };
+  return visit(sceneState(scene), 0);
+}
+
 describe("판정과 셈", () => {
   it("열 문제가 「별빛 얼마나 남길까」 퀴즈로, 「언제 올릴까」 바로 뒤 단원이다", () => {
     const ids = GALAXY_LESSONS.map((l) => l.id);
@@ -335,6 +428,73 @@ describe("판정과 셈", () => {
         state = r.state;
       }
       expect(total).toBe(rightValue(p));
+    },
+  );
+
+  it.each(each(turnProblems))(
+    "%s: 「공문 칸에서는 아무 일 없음」 가정을 빼고 실제 규칙으로 모든 길(공문마다·혜성 굴림마다)을 따라가도 가장 큰 이용료 합이 정답과 같다",
+    (_id, p) => {
+      expect(
+        engineWorst(
+          p.scene,
+          p.ask.kind === "double" ? 2 : 1,
+          p.ask.kind === "double",
+        ),
+      ).toBe(rightValue(p));
+    },
+  );
+
+  it("실제 규칙 셈은 가정과 갈리는 장면을 잡는다(예전 even 장면: 리겔에서 첫 더블로 공문 칸에 멈춰 「혜성 꼬리」를 펴면 ✦250)", () => {
+    const old: BoardScene = {
+      kind: "board",
+      round: 12,
+      positions: [squareOfStar("Rigel"), 0],
+      cash: [2000, 1000],
+      stars: [
+        ...["Alshain", "Tarazed", "Altair"].map((id) => ({
+          square: squareOfStar(id),
+          owner: 1,
+          level: 3,
+        })),
+        ...["Arcturus", "Vega"].map((id) => ({
+          square: squareOfStar(id),
+          owner: 1,
+        })),
+      ],
+    };
+    // 검토가 짚은 길: [1,1]로 공문 칸, 「혜성 꼬리」, 혜성에서 [1,1], 둘째 굴림 [2,3]
+    let s = sceneState(old, { deck: [15] });
+    let total = 0;
+    for (const dice of [
+      [1, 1],
+      [1, 1],
+      [2, 3],
+    ] as [number, number][]) {
+      const r = roll(s, dice);
+      total += paid(r.events);
+      s = r.state;
+    }
+    expect(total).toBe(250);
+    expect(amountOf(old, { kind: "double" })).toBe(220);
+    expect(engineWorst(old, 2, true)).toBeGreaterThan(220);
+  });
+
+  const landProblems = RESERVE_PROBLEMS.filter(
+    (p) => p.ask.kind === "doubleLand",
+  );
+  it.each(each(landProblems))(
+    "%s: 실제 판에서 더블로 가장 큰 이용료 칸에 멈추면 정답만큼 내고, 첫 더블로 닿는 칸에 공문·혜성 칸이 없어 가정이 필요 없다",
+    (_id, p) => {
+      const k =
+        [2, 4, 6, 8, 10, 12].find(
+          (d) => handRent(p.scene, (at(p) + d) % SIZE) === rightValue(p),
+        ) ?? 0;
+      const { events } = roll(sceneState(p.scene), diceFor(k, true));
+      expect(paid(events)).toBe(rightValue(p));
+      for (const d of [2, 4, 6, 8, 10, 12]) {
+        const kind = TUTORIAL_BOARD.squares[(at(p) + d) % SIZE]?.kind;
+        expect(["notice", "comet"]).not.toContain(kind);
+      }
     },
   );
 
@@ -703,13 +863,22 @@ describe("배우는 사람이 글에 보인 값으로 셈해도 같은 답이 �
     switch (p.ask.kind) {
       case "roll":
         return Math.max(0, ...range(2, 12).map(rentAt));
+      case "doubleLand":
+        return Math.max(0, ...[2, 4, 6, 8, 10, 12].map(rentAt));
       case "comet":
         return Math.max(0, ...range(2, 12).map(land));
       case "double":
         return Math.max(
-          ...[2, 4, 6, 8, 10, 12].map(
-            (d) =>
-              land(d) + Math.max(0, ...range(2, 12).map((s) => land(d + s))),
+          ...[2, 4, 6, 8, 10, 12].map((d) =>
+            d === cometAt
+              ? Math.max(
+                  ...range(2, 12).map(
+                    (t) =>
+                      rentAt(d + t) +
+                      Math.max(0, ...range(2, 12).map((s) => land(d + t + s))),
+                  ),
+                )
+              : land(d) + Math.max(0, ...range(2, 12).map((s) => land(d + s))),
           ),
         );
       default:
