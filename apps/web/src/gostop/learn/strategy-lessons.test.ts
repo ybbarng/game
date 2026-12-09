@@ -18,7 +18,7 @@ import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { groupFaults } from "@/hwatu/learn/strategy-select-suite";
+import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
 import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
@@ -67,6 +67,7 @@ import {
   shortcutHits,
   shortcutOk,
   shortcutsFor,
+  slotSeed,
   splittingConcepts,
 } from "./strategy-quiz";
 import { unseenIds, worldOf } from "./strategy-rollout-suite";
@@ -107,8 +108,8 @@ const CASES = PROBLEMS.map((p, i) => [`${i}번 ${p.concept}`, p] as const);
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 strategy.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
     // 엔진 7 + 화투 3 + 컴퓨터 판단 2 + 난수 1 + 공용 판정·화투 공용 전략 셈 둘·설정·장면 꼴 둘·판정·굴려 보기·고르기 9
-    // (경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(strategySourceCount()).toBe(22);
+    // + 정답 자리 공용 셈 1(경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(strategySourceCount()).toBe(23);
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
@@ -279,27 +280,48 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(지름길은 3분의 1 넘게, 단원 개념을 모두 모르는 판정은 반 넘게 틀린다)", () => {
+  const count = (pick: (c: StrategyConcept) => boolean) =>
+    PROBLEMS.filter((p) => pick(p.concept as StrategyConcept)).length;
+  const groupRules = {
+    lessonOf,
+    lessonTarget: (lesson: string) =>
+      count((c) => (LESSON_CONCEPTS[lesson] ?? []).includes(c)),
+    perConcept: (c: StrategyConcept) => count((x) => x === c),
+    shortcutHits,
+    naiveAllRight,
+    conceptGroups: true,
+    slotSeed,
+  };
+
+  it("묶음 검사(화투 공용 groupFaults)도 단원과 개념마다의 묶음에서 걸리는 곳이 없다(지름길은 3분의 1 넘게, 단원 개념을 모두 모르는 판정은 반 넘게 틀린다, 정답 화면 자리는 고르고 차례 지름길에도 걸리지 않는다)", () => {
     const problems = QUIZZES.map((q) => ({
       options: q.data.problem.options,
       at: q.step.answer,
       scene: q.data.problem.scene,
       concept: q.data.problem.concept as StrategyConcept,
     }));
-    const count = (pick: (c: StrategyConcept) => boolean) =>
-      problems.filter((p) => pick(p.concept)).length;
-    expect(
-      groupFaults(problems, {
-        lessonOf,
-        lessonTarget: (lesson) =>
-          count((c) => (LESSON_CONCEPTS[lesson] ?? []).includes(c)),
-        perConcept: (c) => count((x) => x === c),
-        shortcutHits,
-        naiveAllRight,
-        conceptGroups: true,
-      }),
-    ).toEqual([]);
+    expect(groupFaults(problems, groupRules)).toEqual([]);
   });
+
+  it.each(LESSONS.map((l) => [l.id, l] as const))(
+    "%s: 정답 화면 자리는 기록에 남긴 자리이고, 장면 고르기와 같은 공용 셈(lessonSlots)으로 다시 정해도 같다",
+    (id, lesson) => {
+      const mine = QUIZZES.filter((q) => q.lesson === lesson);
+      const recorded = mine.map((q) => q.data.problem.at);
+      expect(mine.map((q) => q.step.answer)).toEqual(recorded);
+      expect(
+        lessonSlots(
+          id,
+          mine.map((q) => ({
+            options: q.data.problem.options,
+            scene: q.data.problem.scene,
+            concept: q.data.problem.concept as StrategyConcept,
+          })),
+          groupRules,
+        ),
+      ).toEqual(recorded);
+    },
+  );
 
   it("지름길 풀이는 화면 차례로 고른다: 「광을 고른다」는 광 보기의 화면 자리를, 고를 것이 없으면 맨 앞을 낸다", () => {
     const gwangFirst = shortcutsFor([]).find((s) => s.name === "고른다 gwang");

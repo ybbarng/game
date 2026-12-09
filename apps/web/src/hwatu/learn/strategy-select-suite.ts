@@ -9,14 +9,16 @@
 // 1. 실제 판에서 나올 수 있는 장면만(게임이 넘긴 판정, 화투 공용 판정 `realism.ts`를 거친다)
 // 2. 개념마다 「모든 개념을 아는 판정」과 「그 개념만 모르는 판정」이 다른 수를 고르는 곳을 찾고
 // 3. 보기를 정해, 그 개념 말고 다른 개념만 모르는 판정은 정답을 고르는 장면만(문제는 이름 붙인 개념 하나로만 갈린다)
-// 4. 이 문제를 더해도 단원의 어느 지름길 풀이도 다 골랐을 때 3분의 1 넘게 틀리는 장면만
+// 4. 이 문제를 더해 단원 정답 화면 자리를 공용 셈(`tutorial/answer-slots.ts`)으로 다시 정했을 때 단원의 어느 지름길
+//    풀이(차례 지름길 포함)도 다 골랐을 때 3분의 1 넘게 틀리는 장면만(`lessonSlots`, 자리는 기록에 남긴다)
 // 5. 모든 수를 굴려 아는 판정의 수가 평균 1등이고 다른 보기보다 기준 넘게 나은 장면만
 // 6. 고수 컴퓨터가 같은 수를 고르는 장면만 남긴다.
 
 import { createRng, nextInt, type RngState } from "@game/core/rng";
 
+import { answerSlotsWhere, slotFaults } from "@/tutorial/answer-slots";
+
 import {
-  answerAt,
   type CardMove,
   type ShortcutProblem,
   shortcutOk,
@@ -162,6 +164,8 @@ export interface Picked<S, M, C> {
   scene: S;
   /** 보기(0번 정답, 1번 그 개념만 모르는 판정이 고른 수, 나머지는 판정 값 차례) */
   options: M[];
+  /** 정답(0번 보기)을 둘 화면 자리(`lessonSlots`가 단원마다 정한다) */
+  at: number;
   /** 그 장면의 모든 수와 굴려 보기 결과(1등이 정답) */
   comparison: Comparison<M>;
 }
@@ -203,6 +207,8 @@ export interface Selector<S, M extends CardMove, C extends string> {
   naiveAllRight?: (scene: S, options: readonly M[], concept: C) => boolean;
   /** 단원 묶음에 더해 개념마다의 문제 묶음에도 지름길·모두 모르는 판정 검사를 한다 */
   conceptGroups?: boolean;
+  /** 단원의 정답 화면 자리를 정하는 씨앗(공용 `answerSlotsWhere`) */
+  slotSeed: (lesson: string) => string;
 }
 
 /* ───────────────────────── 문제 묶음 검사 ───────────────────────── */
@@ -222,13 +228,15 @@ export type GroupRules<S, M extends CardMove, C extends string> = Pick<
   | "shortcutHits"
   | "naiveAllRight"
   | "conceptGroups"
+  | "slotSeed"
 >;
 
 /**
  * 문제 묶음(단원, `conceptGroups`면 개념마다의 묶음도)에서 걸리는 곳. 없으면 빈 배열.
  * - 어느 지름길 풀이도 묶음 문제 수의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3)
  * - 단원 개념을 모두 모르는 판정은 묶음 문제의 반 넘게 틀린다(맞힌 수 < 문제 수 / 2)
- * 분모는 묶음이 다 찼을 때의 문제 수다. 맞힌 수는 문제를 더할수록 줄지 않으니, 고르는 중에 걸리면 다 차서도 걸린다
+ * - 단원의 정답 화면 자리는 고르고 차례 지름길(앞 문제 정답 자리 다음·같음)로 찍어도 3분의 1 넘게 틀린다(공용 `slotFaults`)
+ * 분모는 묶음이 다 찼을 때의 문제 수다(차례 지름길은 지금 문제 수 − 1)
  */
 export function groupFaults<S, M extends CardMove, C extends string>(
   problems: readonly GroupProblem<M, S, C>[],
@@ -260,8 +268,42 @@ export function groupFaults<S, M extends CardMove, C extends string>(
       if (right >= target / 2)
         out.push(`${name}: 개념을 모두 모르는 판정 ${right}/${target}`);
     }
+    // 화면 차례는 단원 안에서 이어진다(개념 묶음은 단원 안을 건너뛰며 고른 것이라 차례를 보지 않는다)
+    if (name.startsWith("단원 "))
+      out.push(
+        ...slotFaults(
+          name,
+          members.map((p) => p.at),
+          members.map((p) => p.options.length),
+        ),
+      );
   }
   return out;
+}
+
+/** 장면 고르기와 단원 시험이 정답 자리를 찾아볼 섞기 수 */
+const SLOT_TRIES = 600;
+
+/**
+ * 한 단원 문제(기록 차례)의 정답 화면 자리: 공용 셈(`answerSlotsWhere`, 씨앗은 `slotSeed(단원)`)의 섞기 가운데
+ * 그 단원 묶음 검사(`groupFaults`)에 걸리는 곳이 없는 첫 것(없으면 null). 단원 묶음끼리는 문제를 나누지 않아
+ * 단원마다 따로 정한다. 장면 고르기가 문제를 더할 때마다 다시 정하고, 단원 시험이 같은 셈으로 기록의 자리를 확인한다
+ */
+export function lessonSlots<S, M extends CardMove, C extends string>(
+  lesson: string,
+  members: readonly Omit<GroupProblem<M, S, C>, "at">[],
+  rules: GroupRules<S, M, C>,
+): number[] | null {
+  return answerSlotsWhere(
+    rules.slotSeed(lesson),
+    members.map((m) => m.options.length),
+    (slots) =>
+      groupFaults(
+        members.map((m, i) => ({ ...m, at: slots[i] as number })),
+        rules,
+      ).length === 0,
+    SLOT_TRIES,
+  );
 }
 
 export interface SelectParams {
@@ -293,19 +335,15 @@ export function selectWith<S, M extends CardMove, C extends string>(
     // 문제는 이름 붙인 개념 하나로만 갈린다: 다른 개념(같은 단원이든 아니든)만 모르는 판정은 정답을 고른다
     const splitting = sel.splitting(p.scene, options);
     if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
-    // 지름길로 풀리지 않게: 이 문제를 더해도 묶음(단원, 개념마다)의 어느 지름길도 다 골랐을 때 3분의 1 넘게,
-    // 개념을 모두 모르는 판정은 반 넘게 틀릴 수 있는 만큼만 맞힌다
+    // 지름길로 풀리지 않게: 이 문제를 더해 단원 정답 자리를 다시 정했을 때 묶음(단원, 개념마다)의 어느 지름길도
+    // 다 골랐을 때 3분의 1 넘게, 개념을 모두 모르는 판정은 반 넘게 틀릴 수 있는 만큼만 맞히고, 차례 지름길에도 걸리지 않는다
     const lesson = sel.lessonOf(split.concept);
-    const inLesson = chosen.filter(
-      (c) => sel.lessonOf(c.concept) === lesson,
-    ).length;
-    const candidate = {
-      options,
-      at: answerAt(inLesson, options.length),
-      scene: p.scene,
-      concept: split.concept,
-    };
-    if (groupFaults([...chosen, candidate], sel).length > 0) continue;
+    const members = [
+      ...chosen.filter((c) => sel.lessonOf(c.concept) === lesson),
+      { options, scene: p.scene, concept: split.concept },
+    ];
+    const slots = lessonSlots(lesson, members, sel);
+    if (!slots) continue;
     const comparison = sel.compare(p.scene, sel.moves(p.scene), p.game);
     const ok = sel.passes(comparison, options, split.concept);
     const agree = ok && sel.expertAgrees(p.scene, options[0] as M);
@@ -315,14 +353,28 @@ export function selectWith<S, M extends CardMove, C extends string>(
     if (!ok || !agree) continue;
     usedGames.add(p.game);
     tally.set(split.concept, (tally.get(split.concept) ?? 0) + 1);
-    chosen.push(candidate);
+    chosen.push({
+      options,
+      at: slots[slots.length - 1] as number,
+      scene: p.scene,
+      concept: split.concept,
+    });
     out.push({
       game: p.game,
       turn: p.turn,
       concept: split.concept,
       scene: p.scene,
       options,
+      at: slots[slots.length - 1] as number,
       comparison,
+    });
+    // 그 단원 문제의 자리를 새로 정한 대로 바꾼다(기록 차례 그대로)
+    let k = 0;
+    chosen.forEach((c, i) => {
+      if (sel.lessonOf(c.concept) !== lesson) return;
+      const at = slots[k++] as number;
+      c.at = at;
+      (out[i] as Picked<S, M, C>).at = at;
     });
     if (sel.concepts.every((c) => (tally.get(c) ?? 0) >= sel.perConcept(c)))
       break;

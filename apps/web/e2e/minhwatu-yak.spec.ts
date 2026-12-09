@@ -1,3 +1,5 @@
+import RECORD from "../src/minhwatu/learn/yak-bench.json" with { type: "json" };
+import { statusSlots } from "../src/minhwatu/learn/yak-lessons";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -5,7 +7,8 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * 민화투 배우기 「약 막기와 죽은 약」(minhwatu/learn/yak-lessons.ts). 정답·숫자·개념·장면 고르기 기준은 단위 시험
  * (yak-lessons.test.ts)이 본다. 여기서는 퀴즈 그림이 사람마다 먹은 패 한 줄씩, 문제 그림이 내 손패·바닥·사람마다 먹은 패 다섯 줄로
  * 나뉘고 보기 카드에만 가·나·다가 붙는지, 물음·풀이 글이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌는지, 퀴즈와 문제를 끝까지
- * 풀어 미션에 닿는지 세 화면 크기로 본다. 단원은 정답 자리를 차례로 돌려 둔다(k번째 퀴즈·문제의 정답은 보기 수로 나눈 나머지 자리).
+ * 풀어 미션에 닿는지 세 화면 크기로 본다. 정답 화면 자리는 공용 셈이 정한다: 퀴즈는 단원의 `statusSlots`, 문제는 장면 고르기가
+ * 기록(yak-bench.json)에 남긴 `at`.
  */
 
 const next = (page: Page) =>
@@ -56,13 +59,14 @@ test("민화투 약 막기와 죽은 약: 설명 둘, 퀴즈 다섯(먹은 패 �
   await noOverflow(page);
   await next(page);
 
-  // 퀴즈: 약이 살았나(보기 셋, 정답 자리는 k를 셋으로 나눈 나머지)
+  // 퀴즈: 약이 살았나(보기 셋, 정답 자리는 단원이 공용 셈으로 정한 자리)
+  const statusAt = statusSlots();
   for (let k = 0; k < QUIZZES; k++) {
     expect(await rowLabels(page)).toEqual(PILES);
     await expect(caption(page)).toHaveText("셋이서 · 기본 규칙");
     const options = page.getByRole("button", { name: /이룰 수/ });
     await expect(options).toHaveCount(3);
-    await options.nth(k % 3).click();
+    await options.nth(statusAt[k] as number).click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await noOverflow(page);
     if (k === 0) {
@@ -99,12 +103,9 @@ test("민화투 약 막기와 죽은 약: 설명 둘, 퀴즈 다섯(먹은 패 �
         page.getByRole("button", { name: t, exact: true }),
       ).toBeVisible();
     if (k === 0) await noOverflow(page);
-    await page
-      .getByRole("button", {
-        name: shown[k % shown.length] as string,
-        exact: true,
-      })
-      .click();
+    const answer = TAGS[RECORD.problems[k]?.at ?? -1] as string;
+    expect(shown).toContain(answer);
+    await page.getByRole("button", { name: answer, exact: true }).click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
     await noOverflow(page);
     if (k === 0) {

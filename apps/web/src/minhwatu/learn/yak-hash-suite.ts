@@ -17,6 +17,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "../../hwatu/learn/realism.ts",
     "../../hwatu/learn/strategy-pick.ts",
     "../../hwatu/learn/strategy-select-suite.ts",
+    "../../tutorial/answer-slots.ts",
     "./yak-quiz.ts",
     "./yak-rollout-suite.ts",
     "./yak-select-suite.ts",

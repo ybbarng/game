@@ -31,7 +31,6 @@ import {
 } from "@game/hwatu";
 
 import {
-  answerAt,
   CARD_KINDS,
   type CardKind,
   cardKind,
@@ -394,12 +393,14 @@ export const naiveAllRight = (
     knowingWithout(...(LESSON_CONCEPTS[lessonOf(concept)] ?? [])),
   ) === 0;
 
+/** 단원의 정답 화면 자리를 정하는 씨앗(장면 고르기가 공용 `answerSlotsWhere`로 정해 기록에 남긴다) */
+export const slotSeed = (lesson: string) => `gostop/${lesson}`;
+
 /*
- * 화면 보기 차례(가·나·다를 차례로 돌림)와 지름길 풀이(낼 카드의 종류를 고른다·피한다, 같은 카드를 피한다)는
+ * 화면 보기 차례(정답을 기록에 남긴 자리에)와 지름길 풀이(낼 카드의 종류를 고른다·피한다, 같은 카드를 피한다)는
  * 화투 공용 셈(`hwatu/learn/strategy-pick.ts`)을 쓴다. 고스톱 단원은 낼 카드만 보는 지름길을 쓴다
  */
 export {
-  answerAt,
   CARD_KINDS,
   type CardKind,
   cardKind,

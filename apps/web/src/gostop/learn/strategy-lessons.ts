@@ -28,7 +28,6 @@ import {
   toldStrategy,
 } from "./strategy-facts";
 import {
-  answerAt,
   capturesOf,
   GUKJIN,
   gwangOf,
@@ -59,6 +58,8 @@ export interface StrategyProblem {
   concept: StrategyConcept;
   scene: CountScene;
   options: Move[];
+  /** 정답(0번 보기)을 둘 화면 자리(장면 고르기가 공용 `answerSlotsWhere`로 단원마다 정했다) */
+  at: number;
   comparison: Comparison;
 }
 
@@ -421,6 +422,7 @@ function strategyQuiz(index: number, at: number): Quiz {
       reasonLine(p, tags, say),
       rolloutLine(p, index, tags, say),
     ].join(" "),
+    placed: "문제",
   }));
   STRATEGY_STEP_QUIZ.set(made, { index, problem: p, order });
   return made;
@@ -430,13 +432,13 @@ function strategyQuiz(index: number, at: number): Quiz {
 
 export { LESSON_CONCEPTS };
 
-/** 단원의 문제: 기록 차례대로, 정답 자리를 가·나·다 차례로 돌려 가며(장면 고르기와 같은 `answerAt`) */
+/** 단원의 문제: 기록 차례대로, 정답은 장면 고르기가 공용 셈으로 정해 기록에 남긴 화면 자리에 */
 function quizzesOf(id: string): Quiz[] {
   const concepts = LESSON_CONCEPTS[id] ?? [];
   return STRATEGY_RECORD.problems
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => concepts.includes(p.concept))
-    .map(({ p, i }, k) => strategyQuiz(i, answerAt(k, p.options.length)));
+    .map(({ p, i }) => strategyQuiz(i, p.at));
 }
 
 const basicsPage = () =>

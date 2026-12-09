@@ -25,7 +25,6 @@ import {
 } from "@game/minhwatu-engine";
 
 import {
-  answerAt,
   CARD_KINDS,
   cardKind,
   clearGapOver,
@@ -315,7 +314,13 @@ export const LESSON_CONCEPTS: Record<string, readonly YakConcept[]> = {
   [LESSON_ID]: YAK_CONCEPTS,
 };
 export const lessonOf = (_c: YakConcept) => LESSON_ID;
-export { answerAt, screenOrder, shortcutOk };
+/**
+ * 정답 화면 자리를 정하는 씨앗(공용 `tutorial/answer-slots.ts`). 문제는 장면 고르기가 `answerSlotsWhere`로 정해 기록에 남기고,
+ * 약 판정 퀴즈는 단원이 `answerSlots`로 정한다
+ */
+export const slotSeed = (lesson: string) => `minhwatu/${lesson}`;
+export const QUIZ_SLOT_SEED = `minhwatu/${LESSON_ID}/status`;
+export { screenOrder, shortcutOk };
 
 /**
  * 민화투 문제에 더하는 지름길: 개념 없이 그 보기로 먹는 바닥 카드의 겉모습만 보는 풀이.

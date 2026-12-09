@@ -54,6 +54,7 @@ import {
   type StrategyConcept,
   sameMove,
   shortcutHits,
+  slotSeed,
   splittingConcepts,
   valueWith,
 } from "./strategy-quiz";
@@ -264,6 +265,7 @@ export function selectProblems(
       splitting: splittingConcepts,
       // 지름길(낼 카드의 종류를 고른다·피한다, 카드를 피한다)
       shortcutHits,
+      slotSeed,
       moves: movesOf,
       compare: (scene, moves, game) =>
         compareMoves(scene, moves, p.worlds, p.seedStart + game),

@@ -3,11 +3,13 @@
  *
  * - 컴퓨터 비교 기준: 정답 수와 다른 보기의 굴려 보기 평균 차이가 게임마다 정한 점수를 넘고, 그 차이의 표준오차의
  *   `SE_TIMES`배를 넘는다(docs/60-curriculum-gostop.md 1절 「컴퓨터 비교」).
- * - 화면 보기 차례: 단원 안 k번째 문제의 정답을 가·나·다 차례로 돌려 둔다.
+ * - 화면 보기 차례: 정답을 공용 셈(`tutorial/answer-slots.ts`)이 정한 자리에 둔다(고르게, 차례 규칙 없이).
  * - 지름길 풀이: 개념 없이 보기 카드의 겉모습만 보고 고르는 셈(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
  *   장면 고르기 도구와 단원 시험이 같은 함수로 센다.
  */
 import { cardOf } from "@game/hwatu";
+
+import { slotOrder } from "@/tutorial/answer-slots";
 
 /* ───────────────────────── 컴퓨터 비교 기준 ───────────────────────── */
 
@@ -20,16 +22,12 @@ export const clearGapOver = (g: { diff: number; se: number }, minGap: number) =>
 
 /* ───────────────────────── 화면 보기 차례 ───────────────────────── */
 
-/** 단원 안 k번째 문제의 정답 화면 자리(가·나·다를 차례로 돌린다) */
-export const answerAt = (k: number, count: number) => k % count;
-
-/** 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에, 나머지는 기록 차례대로 */
-export function screenOrder(count: number, at: number): number[] {
-  const rest = Array.from({ length: count }, (_, i) => i).filter(
-    (i) => i !== 0,
-  );
-  return [...rest.slice(0, at), 0, ...rest.slice(at)];
-}
+/**
+ * 화면 보기 차례: 화면 i번 = 기록 보기 `order[i]`(기록은 0번이 정답). 정답을 `at` 자리에, 나머지는 기록 차례대로.
+ * 정답 자리(`at`)는 장면 고르기가 공용 셈(`tutorial/answer-slots.ts`)으로 정해 기록에 남긴다
+ */
+export const screenOrder = (count: number, at: number): number[] =>
+  slotOrder(count, 0, at);
 
 /* ───────────────────────── 지름길 풀이 ───────────────────────── */
 

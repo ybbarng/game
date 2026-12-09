@@ -23,17 +23,18 @@ import type {
 } from "@/hwatu/learn/card-lessons";
 import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { answerSlots } from "@/tutorial/answer-slots";
 
 import BENCH from "./yak-bench.json";
 import { quizFact, ruleFact, toldYak, type YakFact } from "./yak-facts";
 import {
-  answerAt,
   canMake,
   capturesOf,
   deadYaksIn,
   ME,
   type Move,
   PLAYERS,
+  QUIZ_SLOT_SEED,
   SEAT_NAMES,
   screenOrder,
   statusOf,
@@ -55,6 +56,8 @@ export interface YakProblem {
   concept: YakConcept;
   scene: YakScene;
   options: Move[];
+  /** 정답(0번 보기)을 둘 화면 자리(장면 고르기가 공용 `answerSlotsWhere`로 정했다) */
+  at: number;
   comparison: Comparison;
 }
 
@@ -303,6 +306,7 @@ function statusQuiz(index: number, at: number): Quiz {
     options: order.map((a) => statusText(a, named)),
     answer: at,
     explain: statusExplain(quiz, say),
+    placed: "약 판정 퀴즈",
   }));
   YAK_STEP_STATUS.set(made, { index, quiz, order, named });
   return made;
@@ -442,6 +446,7 @@ function problemQuiz(index: number, at: number): Quiz {
       reasonLine(p, tags, say),
       rolloutLine(p, index, tags, say),
     ].join(" "),
+    placed: "문제",
   }));
   YAK_STEP_PROBLEM.set(made, { index, problem: p, order });
   return made;
@@ -472,16 +477,28 @@ const blockPage = () =>
     body: [BLOCK, DEAD_USE, rolloutText(say), criterionText(say)],
   }));
 
-/** 단원 설명·퀴즈·문제(처음 쓸 때 한 번 만든다). 퀴즈와 문제 모두 정답 자리를 가·나·다 차례로 돌린다 */
+/** 약 판정 퀴즈의 정답 화면 자리(공용 `answerSlots`, 씨앗 `QUIZ_SLOT_SEED`) */
+export function statusSlots(): number[] {
+  return answerSlots(
+    QUIZ_SLOT_SEED,
+    YAK_RECORD.quizzes.map(
+      (q) => statusOptions(statusAnswerWith(q, true)).length,
+    ),
+  );
+}
+
+/**
+ * 단원 설명·퀴즈·문제(처음 쓸 때 한 번 만든다). 정답 화면 자리는 공용 셈(`tutorial/answer-slots.ts`)으로 정한다:
+ * 퀴즈는 여기서 `answerSlots`로, 문제는 장면 고르기가 `answerSlotsWhere`로 정해 기록에 남긴 자리로
+ */
 let made: (Explain | Quiz)[] | null = null;
 export function yakBlockSteps(): readonly (Explain | Quiz)[] {
+  const slots = statusSlots();
   made ??= [
     deadPage(),
-    ...YAK_RECORD.quizzes.map((_, i) => statusQuiz(i, answerAt(i, 3))),
+    ...YAK_RECORD.quizzes.map((_, i) => statusQuiz(i, slots[i] as number)),
     blockPage(),
-    ...YAK_RECORD.problems.map((p, i) =>
-      problemQuiz(i, answerAt(i, p.options.length)),
-    ),
+    ...YAK_RECORD.problems.map((p, i) => problemQuiz(i, p.at)),
   ];
   return made;
 }
