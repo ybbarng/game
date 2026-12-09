@@ -19,7 +19,10 @@ import {
   monthCountProblems,
 } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
-import { optionShortcutFaults } from "@/tutorial/option-shortcuts";
+import {
+  answerSpreadFaults,
+  optionShortcutFaults,
+} from "@/tutorial/option-shortcuts";
 
 import { minhwatuLessons } from "../tutorial";
 import {
@@ -309,6 +312,8 @@ describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못�
       ).map((q) => ({ options: q.step.options, answer: q.step.answer }));
       expect(problems.length).toBeGreaterThanOrEqual(4);
       expect(optionShortcutFaults(problems)).toEqual([]);
+      // 정답 쏠림: 한 화면 자리나 한 정답 글이 묶음의 반을 넘지 않는다
+      expect(answerSpreadFaults(problems)).toEqual([]);
     },
   );
 });

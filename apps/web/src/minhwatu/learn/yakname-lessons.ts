@@ -7,7 +7,12 @@
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
 import { cardOf, KIND_NAMES, type Kind } from "@game/hwatu";
-import { YAK_CARDS, YAK_NAMES, type YakId } from "@game/minhwatu-engine";
+import {
+  type PlayerCount,
+  YAK_CARDS,
+  YAK_NAMES,
+  type YakId,
+} from "@game/minhwatu-engine";
 
 import type {
   Explain,
@@ -97,11 +102,12 @@ const hasSaodongCards = (pile: readonly string[]) =>
 /** 그 먹은 패에서 이룬 약(과 이루지 못한 사오동)을 풀어 쓴다. `who`가 있으면 「가는」처럼 앞에 붙인다 */
 function pileLines(
   pile: readonly string[],
+  players: PlayerCount,
   say: Say,
   withValue: boolean,
   who = "",
 ): string[] {
-  const found = yaksWith(pile, 3, FULL);
+  const found = yaksWith(pile, players, FULL);
   const lines: string[] = [];
   for (const id of found) {
     const what =
@@ -135,8 +141,8 @@ function yakQuiz(q: YakNameQuiz): Quiz {
     const base = { kind: "quiz" as const, options: [...q.options], answer };
     switch (q.kind) {
       case "name": {
-        const lines = pileLines(q.pile, say, false);
-        if (yaksWith(q.pile, 3, FULL).length === 0)
+        const lines = pileLines(q.pile, q.players, say, false);
+        if (yaksWith(q.pile, q.players, FULL).length === 0)
           lines.push("그래서 이룬 약이 없어요.");
         return {
           ...base,
@@ -146,7 +152,7 @@ function yakQuiz(q: YakNameQuiz): Quiz {
         };
       }
       case "points": {
-        const lines = pileLines(q.pile, say, true);
+        const lines = pileLines(q.pile, q.players, say, true);
         lines.push(`그래서 약 점수는 모두 ${copula(say(yakFact.points(q)))}.`);
         return {
           ...base,
@@ -158,7 +164,13 @@ function yakQuiz(q: YakNameQuiz): Quiz {
       case "pick": {
         const tags = PILE_TAGS.slice(0, q.piles.length);
         const lines = q.piles.flatMap((pile, i) =>
-          pileLines(pile, say, false, `${topic(tags[i] as string)} `),
+          pileLines(
+            pile,
+            q.players,
+            say,
+            false,
+            `${topic(tags[i] as string)} `,
+          ),
         );
         const hit = q.piles.findIndex(
           (p) => yaksWith(p, q.players, FULL).length > 0,

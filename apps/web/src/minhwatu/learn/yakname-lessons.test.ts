@@ -15,7 +15,10 @@ import { describe, expect, it } from "vitest";
 
 import { boardProblems, monthCountProblems } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
-import { optionShortcutFaults } from "@/tutorial/option-shortcuts";
+import {
+  answerSpreadFaults,
+  optionShortcutFaults,
+} from "@/tutorial/option-shortcuts";
 
 import { minhwatuLessons } from "../tutorial";
 import { PLAYERS_LABEL } from "./turn-quiz";
@@ -42,6 +45,7 @@ import {
   type YakNameFact,
   yakEntriesWith,
   yakNameAnswer,
+  yakValue,
 } from "./yakname-quiz";
 
 const LESSON = yakNameLessonOnce();
@@ -181,7 +185,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("개념마다 문제가 넷 넘게 있고, 기본 규칙 개념은 초단과 사오동을 반씩 묻는다", () => {
+  it("개념마다 문제가 넷 넘게 있고, 기본 규칙 개념 여덟 가운데 사오동은 둘이다(답이 늘 「없다」라 많으면 그 보기 고르기로 풀린다)", () => {
     for (const c of YAKNAME_CONCEPTS)
       expect(
         QUIZZES.filter((q) => q.data.concept === c).length,
@@ -193,7 +197,25 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         YAK_CARDS.saodong.every((id) => p.includes(id)),
       ),
     );
-    expect(saodong.length * 2).toBe(basic.length);
+    expect([basic.length, saodong.length]).toEqual([8, 2]);
+  });
+
+  it("받는 점수: 셈(인원·약 점수)이 같은 문제가 둘 없고, 넷이서 문제에서는 「두 배 한다」 셈이 틀린 보기를 고른다", () => {
+    const receives = QUIZZES.flatMap(({ step: st, data }) =>
+      data.kind === "receive" ? [{ st, data }] : [],
+    );
+    const keys = receives.map(
+      ({ data }) =>
+        `${data.scene.players}|${yakValue(data.yak, data.scene.players)}`,
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+    const four = receives.filter(({ data }) => data.scene.players === 4);
+    expect(four.length).toBeGreaterThanOrEqual(1);
+    for (const { st, data } of four) {
+      const doubled = `${yakValue(data.yak, 4) * 2}점`;
+      expect(st.options).toContain(doubled);
+      expect(st.options[st.answer]).not.toBe(doubled);
+    }
   });
 
   it("단원 개념을 모두 모르는 셈은 문제의 반 넘게 틀린다", () => {
@@ -218,6 +240,8 @@ describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못�
       ).map((q) => ({ options: q.step.options, answer: q.step.answer }));
       expect(problems.length).toBeGreaterThanOrEqual(4);
       expect(optionShortcutFaults(problems)).toEqual([]);
+      // 정답 쏠림: 한 화면 자리나 한 정답 글이 묶음의 반을 넘지 않는다
+      expect(answerSpreadFaults(problems)).toEqual([]);
     },
   );
 });

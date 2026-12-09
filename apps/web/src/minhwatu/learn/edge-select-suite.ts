@@ -28,7 +28,10 @@ import {
 } from "@game/minhwatu-engine";
 
 import { monthCountProblems } from "@/hwatu/learn/realism";
-import { optionShortcutFaults } from "@/tutorial/option-shortcuts";
+import {
+  answerSpreadFaults,
+  optionShortcutFaults,
+} from "@/tutorial/option-shortcuts";
 
 import {
   type DealPart,
@@ -248,19 +251,26 @@ function chooseGroup<Q extends { options: readonly string[] }>(
   parts: readonly { pool: readonly Q[]; n: number }[],
   answerOf: (q: Q) => string,
   reorder: (r: Rand, q: Q) => Q,
+  /** 같은 장면 열쇠(한 묶음에 같은 장면을 두 번 쓰지 않는다) */
+  sceneKey: (q: Q) => string = (q) => JSON.stringify(q),
 ): Q[] | null {
   const n = parts.reduce((s, p) => s + p.n, 0);
-  for (let t = 0; t < 4000; t++) {
+  for (let t = 0; t < 8000; t++) {
     const chosen = shuffle(
       r,
       parts.flatMap((p) => shuffle(r, p.pool).slice(0, p.n)),
     ).map((q) => reorder(r, q));
     if (chosen.length < n) return null;
+    if (new Set(chosen.map(sceneKey)).size < n) continue;
     const problems = chosen.map((q) => ({
       options: q.options,
       answer: q.options.indexOf(answerOf(q)),
     }));
-    if (optionShortcutFaults(problems).length === 0) return chosen;
+    if (
+      answerSpreadFaults(problems).length === 0 &&
+      optionShortcutFaults(problems).length === 0
+    )
+      return chosen;
   }
   return null;
 }
@@ -317,6 +327,14 @@ function lessonOk(problems: readonly Problem<string>[]): boolean {
 
 export const PER_CONCEPT = 4;
 
+/** 뒤집기 장면이 그림으로 같아 보이는가의 열쇠(인원·바닥·낼 카드·뒤집을 카드) */
+const flipKey = (s: FlipScene) =>
+  [s.players, [...s.floor].sort().join(), s.play, s.flip].join("|");
+
+/** 문제의 장면 열쇠: 뒤집기는 그림, 나머지는 문제 전체 */
+const turnSceneKey = (q: TurnRecord) =>
+  q.kind === "flip" ? flipKey(q.scene) : JSON.stringify({ ...q, options: [] });
+
 function turnCandidates(r: Rand): Map<TurnConcept, TurnRecord[][]> {
   const out = new Map<TurnConcept, TurnRecord[]>();
   const flips = flipCandidates(24);
@@ -325,22 +343,22 @@ function turnCandidates(r: Rand): Map<TurnConcept, TurnRecord[][]> {
   for (const [concept, scenes] of flips)
     out.set(
       concept,
-      // 장면 하나에 물음 하나(먹는 장수나 차례 뒤 바닥 장수), 그림이 같아 보이는 장면을 두 문제에 쓰지 않는다
-      uniqueBy(scenes, (s) =>
-        [s.players, [...s.floor].sort().join(), s.play, s.flip].join("|"),
-      ).map((scene) => {
-        const asked: FlipAsk = r() < 0.5 ? "eat" : "floor";
-        const base = {
-          kind: "flip",
-          concept,
-          asked,
-          scene,
-          options: [],
-        } as const;
-        const right = Number.parseInt(turnAnswerWith(base, full), 10);
-        const naive = Number.parseInt(naiveOf(base), 10);
-        return { ...base, options: numberOptions(r, right, naive, "장") };
-      }),
+      // 장면마다 두 물음(먹는 장수, 차례 뒤 바닥 장수)을 후보로 둔다. 먹는 장수는 경우마다 늘 같아(놓였으면 2, 골랐으면 4)
+      // 물음을 섞어야 정답 글이 되풀이되지 않는다. 한 묶음에 같은 장면은 한 번만(`sceneKey`)
+      uniqueBy(scenes, flipKey).flatMap((scene) =>
+        (["eat", "floor"] as FlipAsk[]).map((asked) => {
+          const base = {
+            kind: "flip",
+            concept,
+            asked,
+            scene,
+            options: [],
+          } as const;
+          const right = Number.parseInt(turnAnswerWith(base, full), 10);
+          const naive = Number.parseInt(naiveOf(base), 10);
+          return { ...base, options: numberOptions(r, right, naive, "장") };
+        }),
+      ),
     );
   out.set(
     "deal",
@@ -484,6 +502,7 @@ export function selectTurn(seed = 1): TurnRecord[] {
         pools.map((pool, i) => ({ pool, n: sizes[i] as number })),
         answerOf,
         c === "redeal" ? reorderTagged : reorderPlain,
+        turnSceneKey,
       );
       if (!g)
         throw new Error(
@@ -570,6 +589,29 @@ function pileWith(r: Rand, target: YakId | null): string[] {
   }
 }
 
+/**
+ * 받는 점수 보기 넷: 정답, 한 번만 받는 셈(약 점수), 「두 배 한다」 셈(셋이서만 맞는 셈, 넷이서면 틀린 보기),
+ * 나머지는 10점 단위의 가까운 수. 고를 때마다 나머지를 새로 뽑아 정답의 수 차례가 문제마다 달라질 수 있게 한다
+ */
+function receiveOptions(r: Rand, q: YakNameQuiz): string[] {
+  const right = Number.parseInt(
+    yakAnswerWith(q, new Set(YAKNAME_CONCEPTS)),
+    10,
+  );
+  const naive = Number.parseInt(yakAnswerWith(q, yakWithout("from-each")), 10);
+  const fixed = [...new Set([right, naive, naive * 2])];
+  const pool = shuffle(
+    r,
+    Array.from({ length: 13 }, (_, i) => i * 10).filter(
+      (n) => !fixed.includes(n),
+    ),
+  );
+  return shuffle(
+    r,
+    [...fixed, ...pool].slice(0, 4).map((n) => `${n}점`),
+  );
+}
+
 function yakCandidates(r: Rand): Map<YakNameConcept, YakRecord[]> {
   const out = new Map<YakNameConcept, YakRecord[]>();
   const full = new Set(YAKNAME_CONCEPTS);
@@ -646,8 +688,14 @@ function yakCandidates(r: Rand): Map<YakNameConcept, YakRecord[]> {
     out.set(concept, list);
   }
   // 받는 점수: 나만 약 하나를 이룬 판 끝
+  // 셈이 같은 문제(인원·약 점수가 같아 받는 점수 셈이 같은 것)는 하나만: 셋이서·넷이서 × 약 점수 둘(20·30)의 넷을 모두 찾을 때까지
+  const receiveKey = (q: YakRecord) => {
+    if (q.kind !== "receive") return JSON.stringify(q);
+    const quiz = yakQuizOf(q);
+    return `${q.players}|${yakAnswerWith(quiz, yakWithout("from-each"))}|${yakAnswerWith(quiz, full)}`;
+  };
   const receives: YakRecord[] = [];
-  for (let t = 0; t < 400000 && receives.length < 24; t++) {
+  for (let t = 0; t < 400000 && receives.length < 4; t++) {
     const players = pick(r, [3, 4] as const);
     const months = randomMonths(r, players);
     if (!monthsOk(players, months)) continue;
@@ -666,26 +714,21 @@ function yakCandidates(r: Rand): Map<YakNameConcept, YakRecord[]> {
       options: [] as string[],
     } as const;
     const q = yakQuizOf(base);
-    receives.push({
-      ...base,
-      options: numberOptions(
-        r,
-        Number.parseInt(yakAnswerWith(q, full), 10),
-        Number.parseInt(naiveOf(q), 10),
-        "점",
-        10,
-      ),
-    });
+    const rec: YakRecord = { ...base, options: receiveOptions(r, q) };
+    if (!receives.some((x) => receiveKey(x) === receiveKey(rec)))
+      receives.push(rec);
   }
-  // 물음에 보이는 것(인원·약)이 같은 문제를 두 번 쓰지 않는다
-  out.set(
-    "from-each",
-    uniqueBy(receives, (q) =>
-      q.kind === "receive" ? `${q.players}|${q.yak}` : JSON.stringify(q),
-    ),
-  );
+  out.set("from-each", receives);
   return out;
 }
+
+/** 문제의 장면 열쇠: 먹은 패(들)나 판 끝 장면. 한 묶음에 같은 먹은 패를 두 번 쓰지 않는다 */
+const yakSceneKey = (q: YakRecord) =>
+  q.kind === "pick"
+    ? JSON.stringify(q.piles.map((p) => [...p].sort()))
+    : q.kind === "receive"
+      ? q.months.join()
+      : JSON.stringify([...q.pile].sort());
 
 /** 사오동 넉 장을 먹은 패가 든 문제 */
 const hasSaodong = (q: YakRecord) =>
@@ -704,25 +747,47 @@ export function selectYak(seed = 1): YakRecord[] {
     const groups: YakRecord[][] = [];
     for (const c of YAKNAME_CONCEPTS) {
       const pool = (cands.get(c) ?? []).filter(ok);
-      // 먹은 패를 보는 개념은 꼴을 섞는다: 약 이름 하나, 약 점수 하나, 여럿 가운데 고르기 둘
-      // (초단·사오동은 약 이름 답이 늘 같아 이름 문제가 둘이면 그 이름 고르기만으로 반을 맞힌다)
-      // 기본 규칙은 초단을 이룬 먹은 패와 사오동 넉 장을 먹은 패를 같은 꼴로 반씩
-      const formParts = (ps: YakRecord[]) => [
-        { pool: ps.filter((q) => q.kind === "name"), n: 1 },
-        { pool: ps.filter((q) => q.kind === "points"), n: 1 },
-        { pool: ps.filter((q) => q.kind === "pick"), n: 2 },
+      // 먹은 패를 보는 개념은 꼴을 섞는다: 약 이름 하나, 약 점수 하나, 여럿 가운데 고르기 둘.
+      // 기본 규칙은 여덟 가운데 사오동 둘(답이 늘 「없다」라 많으면 그 보기 고르기로 풀린다), 초단 여섯
+      const formParts = (ps: YakRecord[], k: number) => [
+        { pool: ps.filter((q) => q.kind === "name"), n: k },
+        { pool: ps.filter((q) => q.kind === "points"), n: k },
+        { pool: ps.filter((q) => q.kind === "pick"), n: 2 * k },
       ];
+      const receivesOf = (players: number) =>
+        pool.filter((q) => q.kind === "receive" && q.players === players);
       const parts =
         c === "from-each"
-          ? [{ pool, n: PER_CONCEPT }]
+          ? // 셋이서 둘, 넷이서 둘(넷이서는 「두 배」 셈이 틀린다)
+            [
+              { pool: receivesOf(3), n: 2 },
+              { pool: receivesOf(4), n: 2 },
+            ]
           : c === "basic-rules"
             ? [
-                ...formParts(pool.filter((q) => !hasSaodong(q))),
-                ...formParts(pool.filter(hasSaodong)),
+                // 초단: 이름 둘·약 점수 둘·고르기 둘
+                ...["name", "points", "pick"].map((kind) => ({
+                  pool: pool.filter((q) => !hasSaodong(q) && q.kind === kind),
+                  n: 2,
+                })),
+                // 사오동: 이름 하나·고르기 하나
+                ...["name", "pick"].map((kind) => ({
+                  pool: pool.filter((q) => hasSaodong(q) && q.kind === kind),
+                  n: 1,
+                })),
               ]
-            : formParts(pool);
-      const g = chooseGroup(r, parts, answerOf, (rr, q) =>
-        q.kind === "pick" ? reorderTagged(rr, q) : reorderPlain(rr, q),
+            : formParts(pool, 1);
+      const g = chooseGroup(
+        r,
+        parts,
+        answerOf,
+        (rr, q) =>
+          q.kind === "pick"
+            ? reorderTagged(rr, q)
+            : q.kind === "receive"
+              ? { ...q, options: receiveOptions(rr, yakQuizOf(q)) }
+              : reorderPlain(rr, q),
+        yakSceneKey,
       );
       if (!g)
         throw new Error(
