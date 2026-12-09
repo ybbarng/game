@@ -221,6 +221,11 @@ describe("넣은 자리", () => {
       NINE_EXPLAIN,
       ...NINE_QUIZZES.map((q) => q.quiz),
     ]);
-    expect(narrow.slice(-13)).toEqual([TWO_CLUE_EXPLAIN, ...TWO_CLUE_QUIZZES]);
+    const two = narrow.indexOf(TWO_CLUE_EXPLAIN);
+    expect(narrow.slice(two, two + 13)).toEqual([
+      TWO_CLUE_EXPLAIN,
+      ...TWO_CLUE_QUIZZES,
+    ]);
+    expect(two).toBe(3);
   });
 });

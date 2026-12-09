@@ -13,6 +13,12 @@ import {
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
+import {
+  EVEN_EXPLAIN,
+  EVEN_QUIZZES,
+  OUTSIDE_EXPLAIN,
+  OUTSIDE_QUIZZES,
+} from "./tutorial-questions";
 
 /** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
 export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
@@ -165,7 +171,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "narrow",
     title: "후보 좁히기",
-    summary: "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다",
+    summary:
+      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 후보를 고르게 나누는 질문을 고른다",
     steps: [
       {
         kind: "explain",
@@ -193,12 +200,14 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         scenario: TWO_LEFT,
         check: solveWithin(2),
         success: "맞혔어요! 후보 안에서 물으면 틀려도 다음에 꼭 맞혀요.",
-        fail: "후보 밖의 수를 물으면 맞힐 수 없어요. 386과 863만 물어보세요.",
+        fail: "후보가 아닌 수를 물으면 맞힐 수 없어요. 386과 863만 물어보세요.",
         solution: [guess("386")],
         mistake: [guess("863"), guess("125")],
       },
       TWO_CLUE_EXPLAIN,
       ...TWO_CLUE_QUIZZES,
+      EVEN_EXPLAIN,
+      ...EVEN_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -250,7 +259,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "real",
     title: "실전",
-    summary: "컴퓨터의 비밀 수를 처음부터 맞힌다",
+    summary:
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때를 알아본다",
     steps: [
       {
         kind: "explain",
@@ -272,6 +282,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         success: "맞혔어요! 이제 서로 맞히기에서 컴퓨터나 친구와 겨뤄 보세요.",
         fail: "아쉬워요. 아웃·볼·스트라이크를 하나씩 따져 후보를 좁혀 다시 해 봐요.",
       },
+      OUTSIDE_EXPLAIN,
+      ...OUTSIDE_QUIZZES.map((q) => q.quiz),
     ],
   },
 ];
