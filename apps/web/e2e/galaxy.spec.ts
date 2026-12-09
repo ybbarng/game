@@ -525,7 +525,7 @@ test(
     await page.goto("/galaxy");
     await ready(page);
     await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-    await expect(page.getByText("0/15")).toBeVisible();
+    await expect(page.getByText("0/17")).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 셋(틀리면 다시 풀기, 마지막은 자산이 같을 때 순위)
     await page.getByRole("button", { name: /어떤 게임/ }).click();
@@ -544,7 +544,7 @@ test(
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/15")).toBeVisible();
+    await expect(page.getByText("1/17")).toBeVisible();
 
     // 2단원 미션: 정해 둔 눈(1·1 → 2·3)으로 굴려 우주국에 멈춘다
     await page.getByRole("button", { name: /주사위와 한 바퀴/ }).click();
@@ -591,7 +591,7 @@ test(
     // 미션 대국은 이어하기에 남지 않는다
     await page.goto("/galaxy");
     await ready(page);
-    await expect(page.getByText("3/15 단원 마침")).toBeVisible();
+    await expect(page.getByText("3/17 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
@@ -613,7 +613,7 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.goto("/galaxy");
   await ready(page);
   await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-  await expect(page.getByText("6/15")).toBeVisible();
+  await expect(page.getByText("6/17")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-learn-home.png") });
 
@@ -710,6 +710,24 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
       "약 13번",
       "galaxy-learn-when",
       4,
+    ],
+    [
+      /가장 큰 이용료를 셈해/,
+      [
+        "다음 굴림에 낼 수 있는 이용료",
+        "별빛이 모자라면",
+        "공문으로 내는 별빛",
+      ],
+      "✦60",
+      "galaxy-learn-reserve",
+      2,
+    ],
+    [
+      /자산을 줄이는 일/,
+      ["판 끝 순위는 자산으로", "마지막 차례에 하면 손해인 일"],
+      "✦44 줄어요",
+      "galaxy-learn-endgame",
+      2,
     ],
   ];
   for (const [lesson, titles, answer, shot, ships] of strategy) {
