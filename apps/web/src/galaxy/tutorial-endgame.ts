@@ -466,6 +466,15 @@ const of = (facts: SceneFacts, seat: number) => assetsOf(facts, seat);
 /** 「자산은 나 …, 컴퓨터 …예요.」 */
 const assetsLine = (f: Facts, facts: SceneFacts) =>
   `자산은 ${f.add("assets", "0", of(facts, 0))}, ${copula(f.add("assets", "1", of(facts, 1)))}.`;
+/** 「사자자리에서 가장 밝은 별은 레굴루스예요.」(보통 별보다 값이 큰 별) */
+function brightestLine(group: string): string {
+  const g = boardGroup(group);
+  const stars = g.squares.flatMap((sq) => {
+    const star = TUTORIAL_BOARD.squares[sq]?.star;
+    return star && star.value > g.base ? [star.star.ko] : [];
+  });
+  return `${g.ko}에서 가장 밝은 별은 ${copula(stars.join("·"))}.`;
+}
 const price = (f: Facts, id: string) => f.add("price", id, boardStar(id).value);
 
 const SPECS: Spec[] = [
@@ -491,7 +500,7 @@ const SPECS: Spec[] = [
     cash: [600, 810],
     stars: mine(1, "Algieba", "Denebola"),
     question: (f, facts) =>
-      `${lead(f)} 내가 사자자리의 ${price(f, "Algieba")}·${obj(price(f, "Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${assetsLine(f, facts)} 사면 판이 끝날 때 나는 몇 등일까요?`,
+      `${lead(f)} 내가 사자자리의 ${price(f, "Algieba")}·${obj(price(f, "Denebola"))} 가졌고, 셋째 별 ${price(f, "Regulus")}에 멈췄어요. ${brightestLine("Leo")} ${assetsLine(f, facts)} 사면 판이 끝날 때 나는 몇 등일까요?`,
   },
   {
     id: "raise",
@@ -634,7 +643,7 @@ function explains(): EndExplain[] {
     body: [
       "이 단원의 문제는 둘이서 하는 기본 판의 마지막 차례이고, 그 차례는 내가 가장 늦게 해요. 내 차례를 마치면 판이 끝나 아무도 내 별에 멈추지 않아요. 그래서 별을 사거나 정거장을 올려도 이용료로 되찾을 수 없고, 자산 셈만으로 득실이 정해져요.",
       `별을 사면 별 값을 다 내는데 자산에는 ${b.add("pct", "starAsset", RULES.starAsset)}만 잡혀 손해예요. 다만 셋째 별로 별자리를 완성하면 완성 덤이 더해져 늘 수도 있어요.`,
-      `정거장을 올리면 한 단 값을 다 내는데 자산에는 ${b.add("pct", "sellBack", RULES.sellBack)}만 잡혀 손해예요. 내가 완성한 별자리의 별에 다시 멈춘 차례에는 그 별자리 정거장 한 단을 한 단 값의 ${ro(b.add("pct", "revisitBuild", RULES.revisitBuild))} 올려요.`,
+      `정거장을 올리면 한 단 값을 다 내는데 자산에는 ${b.add("pct", "sellBack", RULES.sellBack)}만 잡혀 손해예요. 내가 완성한 별자리의 별에 다시 멈춘 차례에는 그 별자리 정거장 한 단을 한 단 값의 ${ro(b.add("pct", "revisitBuild", RULES.revisitBuild))} 올려요. 거꾸로 올린 단을 하나 내리면 한 단 값의 ${obj(b.add("pct", "sellBack", RULES.sellBack))} 돌려받아요. 첫 단은 별과 함께 있어 내리지 못해요.`,
       "별을 맡기면 받는 별빛보다 자산에서 빠지는 별 몫이 커서 손해예요. 정거장을 내리거나 맡긴 별을 되찾는 것은 주고받는 값을 셈해 봐요.",
       "판이 끝날 때 펼치는 관측 의뢰(판 처음에 몰래 받은 과제)는 이 셈에 넣지 않아요.",
     ],

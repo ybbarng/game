@@ -543,7 +543,7 @@ const CONCEPT_RULE: Record<Concept, RegExp> = {
   revisitHalf:
     /다시 멈춘 차례에는 그 별자리 정거장 한 단을 한 단 값의 50%로 올려요/,
   mortgageShare: /맡긴 별은 자산에 별 몫에서 되찾을 값을 뺀 만큼만 잡혀요/,
-  sellBack: /올린 정거장 한 단마다 한 단 값의 50%/,
+  sellBack: /올린 단을 하나 내리면 한 단 값의 50%를 돌려받아요/,
   tieBreak: /자산이 같으면 별빛이 많은 사람이 앞서고/,
 };
 

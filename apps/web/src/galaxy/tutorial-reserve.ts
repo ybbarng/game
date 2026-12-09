@@ -1135,7 +1135,7 @@ function explains(): ReserveExplain[] {
     title: "공문으로 내는 별빛",
     body: [
       "공문은 어느 것이 나올지 몰라요. 별빛을 내게 하는 공문은 여섯이고, 공문 칸에 멈출 수 있으면 그 여섯 가운데 가장 큰 값도 남겨 둘 별빛에 넣어 셈해요.",
-      `여섯 가운데 넷은 별빛을 바로 내게 해요. ${topic(cardTitle(6))} 맡기지 않은 내 별의 정거장 한 단마다 ${c.add("cardRule", "inspectLevel", CARD_AMOUNTS.inspectLevel)}, 큰 정거장마다 ${obj(c.add("cardRule", "inspectGrand", CARD_AMOUNTS.inspectGrand))} 내요. ${topic(cardTitle(7))} ${obj(c.add("cardRule", "dust", CARD_AMOUNTS.dust))} 내요. ${topic(cardTitle(8))} 표면 온도가 ${c.add("kelvin", "", FACT_LIMITS.red)}보다 낮은 붉은 별을 가진 만큼 별마다 ${obj(c.add("cardRule", "red", CARD_AMOUNTS.red))} 내요. ${topic(cardTitle(9))} **자산**(판 끝 순위를 정하는 값으로, 별빛에 가진 별과 정거장의 몫을 더한 값)이 가장 많은 사람이 가장 적은 사람에게 ${obj(c.add("cardRule", "support", CARD_AMOUNTS.support))} 보내요.`,
+      `여섯 가운데 넷은 별빛을 바로 내게 해요. ${topic(cardTitle(6))} 맡기지 않은 내 별의 정거장 한 단마다 ${c.add("cardRule", "inspectLevel", CARD_AMOUNTS.inspectLevel)}, 큰 정거장은 단마다 셈하지 않고 하나에 ${obj(c.add("cardRule", "inspectGrand", CARD_AMOUNTS.inspectGrand))} 내요. ${topic(cardTitle(7))} ${obj(c.add("cardRule", "dust", CARD_AMOUNTS.dust))} 내요. ${topic(cardTitle(8))} 표면 온도가 ${c.add("kelvin", "", FACT_LIMITS.red)}보다 낮은 붉은 별을 가진 만큼 별마다 ${obj(c.add("cardRule", "red", CARD_AMOUNTS.red))} 내요. ${topic(cardTitle(9))} **자산**(판 끝 순위를 정하는 값으로, 별빛에 가진 별과 정거장의 몫을 더한 값)이 가장 많은 사람이 가장 적은 사람에게 ${obj(c.add("cardRule", "support", CARD_AMOUNTS.support))} 보내요.`,
       `나머지 둘은 우주선을 옮겨 이용료를 내게 해요. 판의 네 변은 네 계절인데, ${topic(cardTitle(14))} 다음 계절 변의 첫 별로 가서 그 별에 주인이 있으면 이용료의 ${obj(c.add("pct", "cardRent", CARD_RENT_SHARE))} 내요. ${topic(cardTitle(15))} 혜성 칸으로 가서 한 번 더 굴려, 멈춘 별의 이용료를 내요.`,
       `${topic(cardTitle(11))} 소행성대로, ${topic(cardTitle(13))} 판 모퉁이의 관측지로 곧장 가서 이번에는 별빛을 내지 않아요. 나머지 공문은 별빛을 받는 공문이에요.`,
     ],
