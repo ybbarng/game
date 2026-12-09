@@ -8,8 +8,11 @@ import { cardOf, type Month } from "@game/hwatu";
 import type { CountScene } from "./count-quiz";
 import {
   GWANG_NEAR,
+  gwangOf,
   gwangScoreAt,
   PI_NEAR,
+  piForBak,
+  piForScore,
   piScoreAt,
   SETS,
   type SetName,
@@ -38,6 +41,7 @@ export type RuleFact =
         | "piNear"
         | "gwangNear"
         | "ssangpi"
+        | "gukjinPi"
         | "worlds"
         | "minGap"
         | "seTimes";
@@ -46,7 +50,9 @@ export type RuleFact =
 
 /**
  * 문제 글의 숫자
- * - card: 카드 이름(「8월 열끗」) · have: 그 사람이 먹은 그 약 카드 장수 · pi·gwang: 그 사람의 피(쌍피 2)·광 장수
+ * - card: 카드 이름(「8월 열끗」) · have: 그 사람이 먹은 그 약 카드 장수 · gwang: 광 장수
+ * - piScore: 피 점수를 셀 때의 피 장수(엔진 `scoreCaptured`, 국진은 점수가 더 나는 쪽)
+ * - piBak: 피박을 가를 때의 피 장수(엔진 `piCountOf`, 국진은 피로)
  * - piLeft: 상대가 피 점수까지 남은 장수 · gwangLeft: 광 점수까지 남은 장수
  * - gap: 정답 수와 그 보기의 굴려 보기 평균 차이(점) · bak: 그 보기의 피박·광박을 쓴 판의 몫
  */
@@ -61,7 +67,8 @@ export type QuizFact =
       shown: string;
     }
   | {
-      kind: "pi" | "gwang";
+      /** piScore: 피 점수를 셀 때의 피 장수 · piBak: 피박을 가를 때의 피 장수 · gwang: 광 장수 */
+      kind: "piScore" | "piBak" | "gwang";
       scene: CountScene;
       who: Who;
       shown: string;
@@ -88,14 +95,6 @@ export function cardLabel(id: string): string {
             : "피";
   return `${c.month}월 ${kind}`;
 }
-
-const piOf = (ids: readonly string[]) =>
-  ids.reduce((n, id) => {
-    const c = cardOf(id);
-    return c.kind === "pi" ? n + (c.piValue ?? 1) : n;
-  }, 0);
-const gwangOf = (ids: readonly string[]) =>
-  ids.filter((id) => cardOf(id).kind === "gwang").length;
 
 /** 굴려 보기 기록 한 문제(단원이 글에 쓰는 것만) */
 export interface RecordedProblem {
@@ -141,6 +140,11 @@ export const ruleFact = {
   piNear: (): RuleFact => ({ kind: "piNear", shown: `${PI_NEAR}장` }),
   gwangNear: (): RuleFact => ({ kind: "gwangNear", shown: `${GWANG_NEAR}장` }),
   /** 쌍피 한 장을 피 몇 장으로 세는지(카드 자료) */
+  /** 진 사람이 국진을 피로 셀 때의 장수(엔진 피박 셈) */
+  gukjinPi: (): RuleFact => ({
+    kind: "gukjinPi",
+    shown: `${piForBak(["09a"])}장`,
+  }),
   ssangpi: (): RuleFact => ({
     kind: "ssangpi",
     shown: `${cardOf("11d").piValue}장`,
@@ -164,11 +168,17 @@ export const quizFact = {
     set,
     shown: `${setHave(scene.captured[who], set)}장`,
   }),
-  pi: (scene: CountScene, who: Who): QuizFact => ({
-    kind: "pi",
+  piScore: (scene: CountScene, who: Who): QuizFact => ({
+    kind: "piScore",
     scene,
     who,
-    shown: `${piOf(scene.captured[who])}장`,
+    shown: `${piForScore(scene.captured[who])}장`,
+  }),
+  piBak: (scene: CountScene, who: Who): QuizFact => ({
+    kind: "piBak",
+    scene,
+    who,
+    shown: `${piForBak(scene.captured[who])}장`,
   }),
   gwang: (scene: CountScene, who: Who): QuizFact => ({
     kind: "gwang",
@@ -179,7 +189,7 @@ export const quizFact = {
   piLeft: (scene: CountScene): QuizFact => ({
     kind: "piLeft",
     scene,
-    shown: `${piScoreAt() - piOf(scene.captured[1])}장`,
+    shown: `${piScoreAt() - piForScore(scene.captured[1])}장`,
   }),
   gwangLeft: (scene: CountScene): QuizFact => ({
     kind: "gwangLeft",

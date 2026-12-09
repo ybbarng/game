@@ -34,6 +34,8 @@ describe("고스톱 기본 전략 장면 고르기(컴퓨터 중수 둘이 둔 �
       JSON.stringify({
         source: strategySourceHash(),
         ...STRATEGY_SELECT,
+        // 문제를 다 고를 때까지 둔 판 수(가장 늦게 고른 판 번호 + 1)
+        gamesUsed: Math.max(...problems.map((p) => p.game)) + 1,
         problems,
       }),
     );

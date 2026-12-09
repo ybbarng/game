@@ -9,6 +9,7 @@ import {
   createGostopScenario,
   PIBAK_UNDER as ENGINE_PIBAK,
   MATGO_RULES,
+  piCountOf,
   scoreCaptured,
   settlementFor,
   viewOf,
@@ -87,11 +88,17 @@ const explainOf = (p: (typeof PROBLEMS)[number]) => {
   if (!q) throw new Error("단원에 없는 문제");
   return q.step.explain;
 };
+const questionOfProblem = (p: (typeof PROBLEMS)[number]) => {
+  const q = QUIZZES.find((x) => x.data.problem === p);
+  if (!q) throw new Error("단원에 없는 문제");
+  return q.step.question;
+};
 const CASES = PROBLEMS.map((p, i) => [`${i}번 ${p.concept}`, p] as const);
 
 describe("bench 기록", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 strategy.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    expect(strategySourceCount()).toBeGreaterThanOrEqual(20);
+    // 엔진 7 + 화투 3 + 컴퓨터 판단 2 + 난수 1 + 공용 판정·설정·장면 꼴 둘·판정·굴려 보기·고르기 7(경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(strategySourceCount()).toBe(20);
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
@@ -209,6 +216,48 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  /**
+   * 「바닥에 둘 때」의 지름길 풀이: 개념을 몰라도 겉모습만 보고 고르는 셈. 그 단원 문제의 3분의 1 넘게 틀려야 한다.
+   * 지름길로 고를 카드가 보기에 없으면, 개념을 모르는 사람이 흔히 하듯 내게 덜 귀한 카드부터 둔다(「내주지 않기」만 모르는 판정)
+   */
+  const NO_FEED = knowingWithout("feed");
+  const FLOOR_SHORTCUTS: Record<
+    string,
+    (p: (typeof PROBLEMS)[number]) => number
+  > = {
+    "광이 있으면 광을 둔다": (p) => {
+      const i = p.options.findIndex((o) => cardOf(o.card).kind === "gwang");
+      return i >= 0 ? i : pickWith(p.scene, p.options, NO_FEED);
+    },
+    "피가 있으면 피를 둔다": (p) => {
+      const i = p.options.findIndex((o) => cardOf(o.card).kind === "pi");
+      return i >= 0 ? i : pickWith(p.scene, p.options, NO_FEED);
+    },
+    "열끗·띠가 있으면 열끗·띠를 둔다": (p) => {
+      const i = p.options.findIndex((o) =>
+        ["animal", "ribbon"].includes(cardOf(o.card).kind),
+      );
+      return i >= 0 ? i : pickWith(p.scene, p.options, NO_FEED);
+    },
+  };
+  it.each(Object.entries(FLOOR_SHORTCUTS))(
+    "바닥에 둘 때: 지름길 「%s」는 그 단원 문제의 3분의 1 넘게 틀린다",
+    (_name, shortcut) => {
+      const mine = PROBLEMS.filter((p) => p.concept === "feed");
+      const wrong = mine.filter((p) => shortcut(p) !== 0);
+      expect(wrong.length).toBeGreaterThan(mine.length / 3);
+    },
+  );
+
+  it("바닥에 둘 때: 정답 카드 종류가 한 종류로 쏠리지 않는다(어느 종류도 반을 넘지 않는다)", () => {
+    const mine = PROBLEMS.filter((p) => p.concept === "feed");
+    const kinds = mine.map((p) => cardOf((p.options[0] as Move).card).kind);
+    for (const k of new Set(kinds))
+      expect(kinds.filter((x) => x === k).length, k).toBeLessThanOrEqual(
+        mine.length / 2,
+      );
+  });
+
   it("정답 자리가 한쪽으로 몰리지 않는다(단원마다 어느 자리도 반을 넘지 않는다)", () => {
     for (const lesson of LESSONS) {
       const mine = QUIZZES.filter((q) => q.lesson === lesson);
@@ -226,12 +275,7 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
     const [answer, naive] = p.options as [Move, Move, ...Move[]];
     const got = capturesOf(p.scene, answer);
     const naiveGot = capturesOf(p.scene, naive);
-    const piOf = (ids: readonly string[]) =>
-      ids.reduce(
-        (n, id) =>
-          n + (cardOf(id).kind === "pi" ? (cardOf(id).piValue ?? 1) : 0),
-        0,
-      );
+    const mine = p.scene.captured[ME];
     switch (p.concept as StrategyConcept) {
       case "finish":
       case "block": {
@@ -275,18 +319,53 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
         expect(explainOf(p).includes("광이라 상대가 먹으면 광이 늘지만")).toBe(
           cardOf(answer.card).kind === "gwang",
         );
+        // 광이 아닌 정답 카드: 상대가 모으는 약에 들지 않으면 그렇게 말하고, 들면 정답 쪽 약이 덜 위험한 까닭
+        // (약 점수가 작거나, 같으면 상대가 덜 모았다)을 엔진 점수 셈으로 다시 본다
+        if (cardOf(answer.card).kind !== "gwang") {
+          const s = setOf(answer.card);
+          const fedToo =
+            s !== undefined &&
+            setHave(p.scene.captured[OPP], s) > 0 &&
+            setHave(p.scene.captured[ME], s) === 0;
+          expect(explainOf(p).includes("상대가 모으는 약에 들지 않아요")).toBe(
+            !fedToo,
+          );
+          if (fedToo && s && set) {
+            const pts = (x: typeof s) =>
+              scoreCaptured([...SETS[x]], DEFAULT_GUKJIN).total -
+              scoreCaptured([...SETS[x]], DEFAULT_GUKJIN).animal -
+              scoreCaptured([...SETS[x]], DEFAULT_GUKJIN).ribbon;
+            const by = explainOf(p).includes(`${SET_LABEL[s]} 점수는`)
+              ? "points"
+              : "have";
+            if (by === "points") expect(pts(s)).toBeLessThan(pts(set));
+            else {
+              expect(pts(s)).toBe(pts(set));
+              expect(setHave(p.scene.captured[OPP], s)).toBeLessThan(
+                setHave(p.scene.captured[OPP], set),
+              );
+            }
+          }
+        }
         break;
       }
       case "pibak":
         expect(dangerOf(p.scene).piThreat).toBe(true);
-        expect(piOf(got)).toBeGreaterThan(piOf(naiveGot));
-        // 「이미 피 점수가 났어요」는 상대 피가 피 점수 장수 이상일 때만, 아니면 남은 장수를 말한다
+        // 피박 셈은 엔진(진 사람 피 장수 piCountOf)으로: 정답 수가 더 많이 늘린다
+        expect(enginePiBak([...mine, ...got])).toBeGreaterThan(
+          enginePiBak([...mine, ...naiveGot]),
+        );
+        // 「이미 피 점수가 났어요」는 엔진 점수 셈으로 상대 피 점수가 있을 때만, 아니면 남은 장수를 말한다
         expect(explainOf(p).includes("이미 피 점수가 났어요")).toBe(
-          piCount(p.scene.captured[OPP]) >= firstScoring(PLAIN_PI, "pi"),
+          engineScore(p.scene.captured[OPP]).pi > 0,
         );
         // 「피박을 면해요」는 정답 수로 내 피가 피박 문턱에 닿을 때만
         expect(explainOf(p).includes("피박을 면해요")).toBe(
-          piOf(p.scene.captured[ME]) + piOf(got) >= ENGINE_PIBAK,
+          enginePiBak([...mine, ...got]) >= ENGINE_PIBAK,
+        );
+        // 먹은 패에 국진이 있으면 물음이 설정을 밝힌다
+        expect(questionOfProblem(p).includes("국진은 유리하게")).toBe(
+          p.scene.captured.some((c) => c.includes("09a")),
         );
         break;
       case "gwangbak":
@@ -355,7 +434,9 @@ function computed(fact: StrategyFact): string {
     case "bakDouble":
       return `${bakDouble()}배`;
     case "ssangpi":
-      return `${piCount(["11d"]) / piCount(["11p"])}장`;
+      return `${enginePiBak(["11d"]) / enginePiBak(["11p"])}장`;
+    case "gukjinPi":
+      return `${enginePiBak(["09a"])}장`;
     case "piNear":
     case "gwangNear":
       // 「가깝다」는 이 단원이 정한 기준이다: 판정(dangerOf)이 쓰는 값과 같은지 본다
@@ -380,12 +461,14 @@ function computed(fact: StrategyFact): string {
       return `${fact.month}월`;
     case "have":
       return `${SETS[fact.set].filter((id) => viewCaptured(fact.scene, fact.who).includes(id)).length}장`;
-    case "pi":
-      return `${piCount(viewCaptured(fact.scene, fact.who))}장`;
+    case "piScore":
+      return `${engineScore(viewCaptured(fact.scene, fact.who)).counts.pi}장`;
+    case "piBak":
+      return `${enginePiBak(viewCaptured(fact.scene, fact.who))}장`;
     case "gwang":
       return `${gwangCount(viewCaptured(fact.scene, fact.who))}장`;
     case "piLeft":
-      return `${firstScoring(PLAIN_PI, "pi") - piCount(viewCaptured(fact.scene, OPP))}장`;
+      return `${firstScoring(PLAIN_PI, "pi") - engineScore(viewCaptured(fact.scene, OPP)).counts.pi}장`;
     case "gwangLeft":
       return `${firstScoring(PLAIN_GWANG, "gwang") - gwangCount(viewCaptured(fact.scene, OPP))}장`;
     case "gap": {
@@ -401,11 +484,10 @@ function computed(fact: StrategyFact): string {
   }
 }
 
-const piCount = (ids: readonly string[]) =>
-  ids.reduce(
-    (n, id) => n + (cardOf(id).kind === "pi" ? (cardOf(id).piValue ?? 1) : 0),
-    0,
-  );
+/** 피 장수는 엔진으로 센다(설정 기본값): 피박은 piCountOf, 피 점수는 scoreCaptured */
+const enginePiBak = (ids: readonly string[]) => piCountOf(ids, DEFAULT_GUKJIN);
+const engineScore = (ids: readonly string[]) =>
+  scoreCaptured(ids, DEFAULT_GUKJIN);
 const gwangCount = (ids: readonly string[]) =>
   ids.filter((id) => cardOf(id).kind === "gwang").length;
 /** 엔진 화면에서 그 사람의 먹은 패 */
@@ -459,8 +541,8 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·기�
         fs.filter((f) => f.kind === kind);
       const left = of("piLeft")[0];
       if (left) {
-        const oppPi = of("pi").find((f) => f.kind === "pi" && f.who === OPP);
-        const minePi = of("pi").find((f) => f.kind === "pi" && f.who === ME);
+        const oppPi = of("piScore")[0];
+        const minePi = of("piBak")[0];
         expect(num(left.shown)).toBe(
           num(computed({ kind: "piScoreAt", shown: "" })) -
             num(oppPi?.shown ?? ""),

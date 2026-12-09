@@ -29,10 +29,13 @@ import {
 } from "./strategy-facts";
 import {
   capturesOf,
+  GUKJIN,
+  gwangOf,
   gwangScoreAt,
   MIN_GAP,
   type Move,
-  piScoreAt,
+  piForBak,
+  piScored,
   SE_TIMES,
   SET_NAMES,
   SETS,
@@ -40,6 +43,7 @@ import {
   type StrategyConcept,
   setHave,
   setOf,
+  setPoints,
 } from "./strategy-quiz";
 import type { Comparison } from "./strategy-rollout-suite";
 
@@ -153,8 +157,8 @@ const EAT =
   "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
 const FLOOR_RISK =
   "바닥에 내려놓은 카드는 다음에 같은 달 카드를 내거나 뒤집는 사람이 먹어요. 상대가 먹을 수도 있어요.";
-const KINDS =
-  "카드는 그림에 따라 종류가 나뉘어요. 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**예요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 해요.";
+const kindsText = (say: Say) =>
+  `카드는 그림에 따라 종류가 나뉘어요. 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**예요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 해요. 술잔이 그려진 ${say(quizFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 불러요. 이 사이트 기본 설정 「국진은 유리하게」에서는 국진을 피로도 세요.`;
 const FLOW =
   "점수가 기준에 닿은 사람은 더 칠지 멈출지 골라요. 더 치는 것을 **고**라고 불러요. **흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 점수를 곱으로 키우는 일이고, **뻑**은 바닥에 같은 달 카드가 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 아직 없었던 판이에요.";
 
@@ -175,7 +179,7 @@ const BLOCK =
 const feedText = (say: Say) =>
   `**내주지 않기**: 먹을 카드가 없어 바닥에 둘 카드를 고를 때는, 상대가 모으는 약에 드는 카드를 두지 않아요. 상대가 약 카드를 하나만 빼고 다 모았으면 남은 그 카드를 바닥에 두는 순간 상대가 약을 이룰 수 있어 가장 위험해요. 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생기니 상대가 광을 모으고 있으면 광도 아끼지만, 약 카드를 내주는 것보다는 광을 바닥에 두는 편이 덜 위험해요. 내주면 안 될 카드를 빼고 나면 덜 귀한 카드부터 둬요.`;
 const bakText = (say: Say) =>
-  `피는 ${say(ruleFact.piScoreAt())}부터, 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생겨요. 쌍피는 피 ${ro(say(ruleFact.ssangpi()))} 세요. 판이 끝나면 이긴 사람의 점수만큼 진 사람이 내요. **박**은 진 사람이 그 점수를 곱절로 내는 경우예요. 이긴 사람이 피 점수를 냈는데 진 사람 피가 ${say(ruleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수를 냈는데 진 사람 광이 없으면 **광박**이에요. 박 하나마다 낼 점수가 ${subj(say(ruleFact.bakDouble(2)))} 돼요. 피박을 가르는 이 장수를 **피박 문턱**이라고 해요. 박을 당하는 것을 흔히 박을 쓴다고 말해요.`;
+  `피는 ${say(ruleFact.piScoreAt())}부터, 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생겨요. 쌍피는 피 ${ro(say(ruleFact.ssangpi()))} 세요. 판이 끝나면 이긴 사람의 점수만큼 진 사람이 내요. **박**은 진 사람이 그 점수를 곱절로 내는 경우예요. 이긴 사람이 피 점수를 냈는데 진 사람 피가 ${say(ruleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수를 냈는데 진 사람 광이 없으면 **광박**이에요. 박 하나마다 낼 점수가 ${subj(say(ruleFact.bakDouble(2)))} 돼요. 피박을 가르는 이 장수를 **피박 문턱**이라고 해요. 박을 당하는 것을 흔히 박을 쓴다고 말해요. 국진은 기본 설정 「국진은 유리하게」에서, 피 점수를 셀 때는 열끗과 피 가운데 점수가 더 나는 쪽으로 세고, 피박을 가를 때는 늘 피 ${ro(say(ruleFact.gukjinPi()))} 세요.`;
 const pibakText = (say: Say) =>
   `**피박 피하기**: 상대가 피 점수를 내기까지 ${say(ruleFact.piNear())} 이하만 남았거나 이미 피 점수를 냈는데 내 피가 피박 문턱보다 적으면, 상대가 이길 때 나는 피박을 쓸 수 있어요. 그럴 때는 피를 먼저 먹어 피박 문턱에 다가가요.`;
 const gwangbakText = (say: Say) =>
@@ -187,9 +191,22 @@ const criterionText = (say: Say) =>
 
 /* ───────────────────────── 문제 글 ───────────────────────── */
 
-/** 물음: 판 흐름을 밝히고 어느 카드를 낼지만 묻는다(무엇을 따질지는 말하지 않는다) */
-export const questionOf = (count: number) =>
-  `맞고에서 내 차례를 시작할 때 내 자리에서 보이는 카드예요. 아직 아무도 고를 부르지 않았고, 흔들기·폭탄·뻑도 없었어요. 손패의 ${TAGS.slice(0, count).join("·")} 가운데 어느 카드를 내면 좋을까요?`;
+/** 먹은 패에 국진이 있는 장면(설정에 따라 피 장수가 달라진다) */
+export const hasGukjin = (scene: CountScene) =>
+  scene.captured.some((c) => c.includes(GUKJIN));
+
+/**
+ * 물음: 판 흐름을 밝히고 어느 카드를 낼지만 묻는다(무엇을 따질지는 말하지 않는다).
+ * 먹은 패에 국진이 있으면 설정을 밝힌다
+ */
+export const questionOf = (scene: CountScene, count: number) =>
+  [
+    "맞고에서 내 차례를 시작할 때 내 자리에서 보이는 카드예요. 아직 아무도 고를 부르지 않았고, 흔들기·폭탄·뻑도 없었어요.",
+    ...(hasGukjin(scene)
+      ? ["먹은 패의 국진은 기본 설정 「국진은 유리하게」로 세요."]
+      : []),
+    `손패의 ${TAGS.slice(0, count).join("·")} 가운데 어느 카드를 내면 좋을까요?`,
+  ].join(" ");
 
 /** 보기 글자로 그 카드를 부르는 이름(「가 카드」. 「나」가 나를 뜻하는 말과 섞이지 않게) */
 export const optionName = (tag: string) => `${tag} 카드`;
@@ -207,12 +224,6 @@ function moveLine(
     return `${topic(card)} 바닥에 같은 달 카드가 없어 바닥에 놓여요.`;
   return `${obj(card)} 내면 바닥의 ${obj(got.map((id) => say(quizFact.card(id))).join("·"))} 먹어요.`;
 }
-
-const piOf = (ids: readonly string[]) =>
-  ids.reduce((n, id) => {
-    const c = cardOf(id);
-    return c.kind === "pi" ? n + (c.piValue ?? 1) : n;
-  }, 0);
 
 /** 그 수로 끝내는 내 약 */
 export function finishedSet(scene: CountScene, move: Move): SetName {
@@ -238,9 +249,54 @@ export function blockedSet(scene: CountScene, move: Move): SetName {
   return set;
 }
 
-/** 피박 문제: 정답 수로 내 피가 문턱에 닿는가 */
+/** 상대가 모으는 약(상대가 하나라도 먹었고 나는 하나도 없다)에 드는 카드면 그 약 */
+export function fedSet(scene: CountScene, id: string): SetName | undefined {
+  const set = setOf(id);
+  return set &&
+    setHave(scene.captured[1], set) > 0 &&
+    setHave(scene.captured[0], set) === 0
+    ? set
+    : undefined;
+}
+
+/**
+ * 두 보기가 모두 상대가 모으는 약 카드일 때 정답 쪽이 덜 위험한 까닭: 약 점수가 작거나(「홍단 점수는 3점, 고도리
+ * 점수는 5점이라」), 점수가 같으면 상대가 덜 모았다. 둘 다 아니면 이 문장을 쓸 수 없다(시험이 본다)
+ */
+export function lessRiskyBy(
+  scene: CountScene,
+  mine: SetName,
+  theirs: SetName,
+): "points" | "have" | null {
+  if (setPoints(mine) < setPoints(theirs)) return "points";
+  if (
+    setPoints(mine) === setPoints(theirs) &&
+    setHave(scene.captured[1], mine) < setHave(scene.captured[1], theirs)
+  )
+    return "have";
+  return null;
+}
+function bothFed(
+  scene: CountScene,
+  answerSet: SetName,
+  fed: SetName,
+  a: string,
+  say: Say,
+): string {
+  const head = `${a}도 상대가 모으는 ${SET_LABEL[answerSet]} 카드예요.`;
+  switch (lessRiskyBy(scene, answerSet, fed)) {
+    case "points":
+      return `${head} 하지만 ${SET_LABEL[answerSet]} 점수는 ${say(ruleFact.setPoints(answerSet))}, ${SET_LABEL[fed]} 점수는 ${say(ruleFact.setPoints(fed))}이라 ${obj(a)} 내주는 편이 덜 위험해요.`;
+    case "have":
+      return `${head} 하지만 상대는 ${SET_LABEL[answerSet]} 카드를 ${say(quizFact.have(scene, 1, answerSet))}만 먹어, ${obj(a)} 내주는 편이 덜 위험해요.`;
+    case null:
+      throw new Error("정답 쪽 약이 덜 위험한 까닭이 없다");
+  }
+}
+
+/** 피박 문제: 정답 수로 먹고 나면 내 피(엔진 피박 셈)가 문턱에 닿는가 */
 export const reachesPibak = (scene: CountScene, move: Move) =>
-  piOf(scene.captured[0]) + piOf(capturesOf(scene, move)) >= PIBAK_UNDER;
+  piForBak([...scene.captured[0], ...capturesOf(scene, move)]) >= PIBAK_UNDER;
 
 /** 개념을 짚는 문장(판정이 그 수를 고른 까닭) */
 function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
@@ -260,10 +316,13 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
     }
     case "feed": {
       const fed = setOf(naive.card);
+      const answerSet = fedSet(scene, answer.card);
       const gwang =
         cardOf(answer.card).kind === "gwang"
           ? ` ${topic(a)} 광이라 상대가 먹으면 광이 늘지만, 약 카드를 내주는 것보다는 덜 위험해요.`
-          : "";
+          : answerSet && fed
+            ? ` ${bothFed(scene, answerSet, fed, a, say)}`
+            : ` ${topic(a)} 상대가 모으는 약에 들지 않아요.`;
       if (fed) {
         const have = say(quizFact.have(scene, 1, fed));
         const risk =
@@ -275,14 +334,14 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
       return `상대 먹은 패에는 광이 ${say(quizFact.gwang(scene, 1))} 있어요. ${obj(n)} 바닥에 두면 상대가 그 광을 먹을 수 있어요.`;
     }
     case "pibak": {
-      const opp = say(quizFact.pi(scene, 1));
-      const where = piScored(scene)
+      const opp = say(quizFact.piScore(scene, 1));
+      const where = piScored(scene.captured[1])
         ? `상대 피는 ${ro(opp)} 이미 피 점수가 났어요.`
         : `상대 피는 ${ro(opp)} 피 점수까지 ${say(quizFact.piLeft(scene))} 남았어요.`;
       const end = reachesPibak(scene, answer)
         ? "피박 문턱에 닿아 피박을 면해요"
         : "피박 문턱에 다가가요";
-      return `${where} 내 피는 ${ro(say(quizFact.pi(scene, 0)))} 피박 문턱보다 적어요. 그래서 ${obj(a)} 내서 피를 먹으면 ${end}.`;
+      return `${where} 내 피는 ${ro(say(quizFact.piBak(scene, 0)))} 피박 문턱보다 적어요. 그래서 ${obj(a)} 내서 피를 먹으면 ${end}.`;
     }
     case "gwangbak": {
       const opp = say(quizFact.gwang(scene, 1));
@@ -307,12 +366,9 @@ function whereLeft(set: SetName, move: Move, a: string): string {
     : `${obj(a)} 내면 바닥의 남은 ${SET_LABEL[set]} 카드를 가져와`;
 }
 
-/** 상대가 이미 피 점수·광 점수를 냈는가(그 점수까지 남은 장수를 말하지 않는다) */
-export const piScored = (scene: CountScene) =>
-  piOf(scene.captured[1]) >= piScoreAt();
+/** 상대가 이미 광 점수를 냈는가(그 점수까지 남은 장수를 말하지 않는다) */
 export const gwangScored = (scene: CountScene) =>
-  scene.captured[1].filter((id) => cardOf(id).kind === "gwang").length >=
-  gwangScoreAt();
+  gwangOf(scene.captured[1]) >= gwangScoreAt();
 
 /** 굴려 본 결과 문장 */
 function rolloutLine(
@@ -327,7 +383,7 @@ function rolloutLine(
     .map((_, i) => `${name(i + 1)}보다 ${say(quizFact.gap(p, index, i + 1))}`)
     .join(", ");
   const lines = [
-    `상대가 보통 실력으로 친다고 보고 판 끝까지 쳐 보면, ${obj(name(0))} 낼 때 내 평균 점수가 ${others} 높아요.`,
+    `나도 다음 차례부터는 상대와 같은 보통 실력으로 친다고 보고 판 끝까지 쳐 보면, ${obj(name(0))} 낼 때 내 평균 점수가 ${others} 높아요.`,
   ];
   if (p.concept === "pibak" || p.concept === "gwangbak") {
     const shares = p.options.map(
@@ -352,7 +408,7 @@ function strategyQuiz(index: number, at: number): Quiz {
   const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
   const made = collect<Quiz>((say) => ({
     kind: "quiz",
-    question: questionOf(shown.length),
+    question: questionOf(p.scene, shown.length),
     scene: strategyPicture(p.scene, shown),
     options: shown.map((_, k) => TAGS[k] as string),
     answer: at,
@@ -390,7 +446,15 @@ const basicsPage = () =>
   collect<Explain>((say) => ({
     kind: "explain",
     title: "판을 보는 법",
-    body: [PLACES, EAT, FLOOR_RISK, KINDS, setsText(say), SET_DEAD, FLOW],
+    body: [
+      PLACES,
+      EAT,
+      FLOOR_RISK,
+      kindsText(say),
+      setsText(say),
+      SET_DEAD,
+      FLOW,
+    ],
   }));
 
 const rolloutPage = () =>

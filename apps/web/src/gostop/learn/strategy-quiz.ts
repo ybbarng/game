@@ -15,6 +15,7 @@ import {
   createGostopScenario,
   MATGO_RULES,
   PIBAK_UNDER,
+  piCountOf,
   scoreCaptured,
   step,
 } from "@game/gostop-engine";
@@ -126,14 +127,23 @@ export const SET_NAMES: readonly SetName[] = [
 export const setOf = (id: string): SetName | undefined =>
   SET_NAMES.find((n) => SETS[n].includes(id));
 
-/** 피 장수(쌍피 2) */
-const piOf = (ids: readonly string[]) =>
-  ids.reduce((n, id) => {
-    const c = cardOf(id);
-    return c.kind === "pi" ? n + (c.piValue ?? 1) : n;
-  }, 0);
-const gwangOf = (ids: readonly string[]) =>
+/*
+ * 피 장수는 엔진으로 센다(설정 기본값 「국진은 유리하게」).
+ * - 피박을 가를 때(진 사람): `piCountOf`. 국진(9월 열끗)이 있으면 늘 피 두 장을 더한다.
+ * - 피 점수를 셀 때(이긴 사람): `scoreCaptured(...).counts.pi`. 국진은 점수가 더 나는 쪽으로 센다.
+ */
+export const piForBak = (ids: readonly string[]) =>
+  piCountOf(ids, DEFAULT_GUKJIN);
+export const piForScore = (ids: readonly string[]) =>
+  scoreCaptured(ids, DEFAULT_GUKJIN).counts.pi;
+export const piScored = (ids: readonly string[]) =>
+  scoreCaptured(ids, DEFAULT_GUKJIN).pi > 0;
+export const gwangOf = (ids: readonly string[]) =>
   ids.filter((id) => cardOf(id).kind === "gwang").length;
+const kindOf = (ids: readonly string[], kind: "animal" | "ribbon") =>
+  ids.filter((id) => cardOf(id).kind === kind).length;
+/** 국진(9월 열끗): 설정에 따라 피로도 센다 */
+export const GUKJIN = "09a";
 
 /** 그 약을 이루는 카드 가운데 그 사람이 먹은 장수 */
 export const setHave = (ids: readonly string[], set: SetName) =>
@@ -148,14 +158,14 @@ export const setHave = (ids: readonly string[], set: SetName) =>
  * - block: 상대가 두 장 모은 약의 남은 카드를 먹으면 상대 약을 막는다(모르면: 상대가 모은 카드를 보지 않는다)
  * 바닥에 둘 때(G8)
  * - feed: 바닥에 둔 카드는 상대가 먹을 수 있다. 상대 약에 드는 카드·상대가 모으는 광은 내주지 않는다
- *   (모르면: 내게 덜 귀한 카드부터 둔다)
+ *   (모르면: 내게 덜 귀한 카드부터 둔다. 낱장 값은 내 먹은 패에 그 종류가 많을수록 크다)
  * 박 피하기(G9)
  * - pibak: 상대가 피 점수에 가까운데 내 피가 문턱 아래면 피가 더 귀하다(모르면: 박을 보지 않는다)
  * - gwangbak: 상대가 광 점수에 가까운데 내 광이 없으면 광이 더 귀하다(모르면: 박을 보지 않는다)
  *
  * 처음에 둔 두 개념 「쌍피는 피 두 장」·「그 달 나머지가 모두 보이면 바닥에 둬도 상대가 먹지 못한다」는 뺐다
- * (2026-12-09 장면 고르기 4만 판): 두 개념 모두 그 개념만 모르는 판정이 다른 수를 고르는 장면이 한 번도 나오지 않았다
- * (docs/60 G7·G8 「없는 것」).
+ * (2026-12-09): 그때 판정으로 둬 본 3천 판(씨앗 50,000부터)의 내 차례 장면을 모두 셌을 때, 두 개념 모두 그 개념만
+ * 모르는 판정이 다른 수를 고르는 장면이 하나도 없었다(docs/60 G7·G8 「없는 것」).
  */
 export type StrategyConcept =
   | "finish"
@@ -214,25 +224,33 @@ export function gwangScoreAt(): number {
 export function dangerOf(scene: CountScene) {
   const [mine, theirs] = scene.captured;
   return {
-    piThreat: piOf(theirs) >= piScoreAt() - PI_NEAR && piOf(mine) < PIBAK_UNDER,
+    piThreat:
+      piForScore(theirs) >= piScoreAt() - PI_NEAR &&
+      piForBak(mine) < PIBAK_UNDER,
     gwangThreat:
       gwangOf(theirs) >= gwangScoreAt() - GWANG_NEAR && gwangOf(mine) === 0,
   };
 }
 
-/** 카드 낱장 값(사람이 흔히 쓰는 어림: 광 > 열끗·띠 > 피, 쌍피는 피 두 장) */
-function plainValue(id: string): number {
+/**
+ * 카드 낱장 값: 내 먹은 패에 그 종류가 많을수록(점수가 가까울수록) 귀하다. 사람이 흔히 쓰는 어림으로
+ * 광 > 열끗·띠 > 피, 쌍피는 피 두 장
+ */
+function plainValue(id: string, mine: readonly string[]): number {
   const c = cardOf(id);
-  if (c.kind === "gwang") return 1;
-  if (c.kind === "animal" || c.kind === "ribbon") return 0.5;
-  return 0.3 * (c.piValue ?? 1);
+  if (c.kind === "gwang") return 1 + (gwangOf(mine) >= 2 ? 0.5 : 0);
+  if (c.kind === "animal" || c.kind === "ribbon") {
+    const have = kindOf(mine, c.kind);
+    return 0.4 + (have >= 4 ? 0.6 : have >= 3 ? 0.3 : 0);
+  }
+  return (0.25 + (piForBak(mine) >= 7 ? 0.15 : 0)) * (c.piValue ?? 1);
 }
 
 /** 내가 그 카드들을 먹을 때 값 */
 function gainOf(scene: CountScene, cards: readonly string[], k: Knows) {
   const [mine, theirs] = scene.captured;
   const danger = dangerOf(scene);
-  let v = cards.reduce((n, id) => n + plainValue(id), 0);
+  let v = cards.reduce((n, id) => n + plainValue(id, mine), 0);
   for (const set of SET_NAMES) {
     const got = cards.filter((id) => SETS[set].includes(id));
     if (got.length === 0) continue;
@@ -248,8 +266,8 @@ function gainOf(scene: CountScene, cards: readonly string[], k: Knows) {
       v += setPoints(set);
   }
   if (k.has("pibak") && danger.piThreat) {
-    const before = piOf(mine);
-    const after = before + piOf(cards);
+    const before = piForBak(mine);
+    const after = piForBak([...mine, ...cards]);
     v += Math.min(after, PIBAK_UNDER) - before;
   }
   if (k.has("gwangbak") && danger.gwangThreat && gwangOf(cards) > 0) v += 2;
@@ -258,7 +276,7 @@ function gainOf(scene: CountScene, cards: readonly string[], k: Knows) {
 
 /** 그 카드를 바닥에 둘 때 잃는 값 */
 function lossOf(scene: CountScene, id: string, k: Knows): number {
-  let loss = plainValue(id);
+  let loss = plainValue(id, scene.captured[0]);
   if (k.has("feed")) {
     const theirs = scene.captured[1];
     const set = setOf(id);

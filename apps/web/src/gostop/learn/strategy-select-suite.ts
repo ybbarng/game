@@ -21,7 +21,7 @@ import {
   step,
   viewOf,
 } from "@game/gostop-engine";
-import { type Month, monthOf } from "@game/hwatu";
+import { cardOf, type Month, monthOf } from "@game/hwatu";
 
 import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
 
@@ -235,6 +235,9 @@ export function lessBak(c: Comparison, answer: Move, naive: Move): boolean {
   return of(answer) < of(naive);
 }
 
+/** 정답 카드 종류를 반까지만 고르는 개념 */
+export const KIND_CAPPED: ReadonlySet<StrategyConcept> = new Set(["feed"]);
+
 export interface SelectParams {
   games: number;
   seedStart: number;
@@ -248,7 +251,7 @@ export interface SelectParams {
  * 개념 다섯 × 여섯 = 문제 서른(커리큘럼 「문제 30 안팎」). 판은 개념마다 다 고르면 멈춘다
  */
 export const STRATEGY_SELECT: SelectParams = {
-  games: 30_000,
+  games: 60_000,
   seedStart: 50_000,
   worlds: 600,
   perConcept: 6,
@@ -262,6 +265,7 @@ export function selectProblems(
   const out: Picked[] = [];
   const usedGames = new Set<number>();
   const tally = new Map<StrategyConcept, number>();
+  const kinds = new Map<string, number>();
   for (const played of playedScenes(p.games, p.seedStart)) {
     if (usedGames.has(played.game)) continue;
     if (sceneProblems(played.scene).length > 0) continue;
@@ -270,6 +274,14 @@ export function selectProblems(
     );
     const split = splits[0];
     if (!split) continue;
+    // 바닥에 둘 카드 문제는 정답 카드 종류가 한 종류로 쏠리지 않게 같은 종류 정답을 반까지만 고른다
+    // (「광이 있으면 광을 둔다」 같은 지름길로 풀리지 않게)
+    const answerKind = cardOf(split.answer.card).kind;
+    if (
+      KIND_CAPPED.has(split.concept) &&
+      (kinds.get(`${split.concept}:${answerKind}`) ?? 0) >= p.perConcept / 2
+    )
+      continue;
     const options = optionsOf(played.scene, split);
     // 보기는 「어느 카드를 낼까」만 묻는다: 먹을 바닥 카드까지 골라야 하는 수가 보기에 있으면 쓰지 않는다
     if (options.length < MIN_OPTIONS || options.some((o) => o.take)) continue;
@@ -292,6 +304,8 @@ export function selectProblems(
     if (!ok || !agree) continue;
     usedGames.add(played.game);
     tally.set(split.concept, (tally.get(split.concept) ?? 0) + 1);
+    const kindKey = `${split.concept}:${answerKind}`;
+    kinds.set(kindKey, (kinds.get(kindKey) ?? 0) + 1);
     out.push({
       game: played.game,
       turn: played.turn,
