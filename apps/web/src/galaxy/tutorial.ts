@@ -22,6 +22,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
 import { COMPLETE_LESSON } from "./tutorial-complete";
+import { SUMS_LESSON, WHERE_LESSON } from "./tutorial-odds";
 import {
   ASSET_TIE_QUIZ,
   AUCTION_RENT_QUIZZES,
@@ -30,6 +31,7 @@ import {
   REAL_RENT_EXPLAIN,
   REAL_RENT_QUIZZES,
 } from "./tutorial-rent";
+import { SALARY_LESSON } from "./tutorial-salary";
 import {
   type BoardScene,
   boardGroup,
@@ -576,7 +578,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         title: "우주국 지원금",
         body: [
           "오른쪽 아래 출발 칸 **카노푸스 우주국**(줄여서 **우주국**)에서 출발해요.",
-          `우주국을 **지나거나 멈추면** 지원금 ${obj(money(NUMBERS.salary))} 받아요. 별빛이 ${money(NUMBERS.salaryFree)} 넘게 있으면 넘는 몫의 ${pct(NUMBERS.salaryTaper)}만큼 덜 받아요. 예를 들어 ${subj(money(NUMBERS.salaryFree + 200))} 있으면 넘는 ${money(200)}의 ${pct(NUMBERS.salaryTaper)}만큼 덜 받아요(그만큼 빼고 받아요). 한 바퀴 ${BOARD_SIZE}칸은 네 차례쯤 걸려요.`,
+          `우주국을 **지나거나 멈추면** 지원금 ${obj(money(NUMBERS.salary))} 받아요. 별빛이 ${money(NUMBERS.salaryFree)} 넘게 있으면 넘는 몫의 ${pct(NUMBERS.salaryTaper)}만큼 덜 받아요. 예를 들어 ${subj(money(NUMBERS.salaryFree + 200))} 있으면 넘는 ${money(200)}의 ${pct(NUMBERS.salaryTaper)}만큼 덜 받아요(그만큼 빼고 받아요). 뺀 값은 10 단위로 내리고, 별빛이 아무리 많아도 ${topic(money(NUMBERS.salaryMin))} 받아요. 한 바퀴 ${BOARD_SIZE}칸은 네 차례쯤 걸려요.`,
         ],
         scene: { kind: "board", marked: [0] },
       },
@@ -840,6 +842,9 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
       realMission,
     ],
   },
+  SALARY_LESSON,
+  SUMS_LESSON,
+  WHERE_LESSON,
   WHAT_TO_BUY_LESSON,
   COMPLETE_LESSON,
   WHEN_TO_RAISE_LESSON,
