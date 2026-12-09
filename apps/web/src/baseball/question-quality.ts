@@ -11,7 +11,15 @@ import {
   partitionOf,
 } from "@game/baseball-engine";
 
-import { guessMissesEnough } from "@/tutorial/option-shortcuts";
+import {
+  type FeatureDef,
+  type FeatureFacts,
+  guessMissesEnough,
+  hitChance,
+  type KthDef,
+  shortcutTable,
+  tableHits,
+} from "@/tutorial/option-shortcuts";
 
 import { canHit, largestGroup, spreadScore, sumSquares } from "./answer-groups";
 
@@ -200,9 +208,8 @@ export const WITHOUT: Record<QuestionConcept, PartialSolver> = {
   outside: pickWithoutOutside,
 };
 
-/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률 */
-export const hitChance = (picks: readonly number[], answer: number) =>
-  picks.includes(answer) ? 1 / picks.length : 0;
+/** 고를 수 있는 보기들 가운데 아무거나 고를 때 정답을 맞힐 확률(공용 `option-shortcuts.ts`) */
+export { hitChance };
 
 /* ───────────────────────── 지름길 풀이 ───────────────────────── */
 
@@ -214,8 +221,10 @@ export interface ShortcutInput {
   digits: number;
 }
 
-/** 보기 하나의 겉모습(지름길이 보는 값) */
-interface OptionFacts {
+type Key = "num" | "cand" | "shared" | "same" | "erased" | "pos";
+
+/** 보기 하나의 겉모습(지름길이 보는 값, 모두 값이 있다) */
+interface OptionFacts extends FeatureFacts<Key> {
   /** 수의 크기 */
   num: number;
   /** 후보면 1 */
@@ -243,11 +252,7 @@ function factsOf(input: ShortcutInput): OptionFacts[] {
 }
 
 /** 겉모습 값마다 「가장 작은 것·큰 것」의 이름 */
-const FEATURES: readonly {
-  key: keyof OptionFacts;
-  min: string;
-  max: string;
-}[] = [
+const FEATURES: readonly FeatureDef<Key>[] = [
   { key: "num", min: "가장 작은 수", max: "가장 큰 수" },
   { key: "cand", min: "후보가 아닌 수", max: "후보인 수" },
   {
@@ -268,84 +273,45 @@ const FEATURES: readonly {
   { key: "pos", min: "화면 첫 보기", max: "화면 마지막 보기" },
 ];
 
-/** 고르기: 남은 보기에서 고를 보기들(여럿이면 그 가운데 아무거나) */
-type Chooser = (
-  left: readonly number[],
-  facts: readonly OptionFacts[],
-) => number[];
-
-/** 남은 보기 가운데 값이 가장 작은(큰) 것들 */
-const extreme =
-  (key: keyof OptionFacts, want: "min" | "max"): Chooser =>
-  (left, facts) => {
-    const values = left.map((i) => (facts[i] as OptionFacts)[key]);
-    const target = want === "min" ? Math.min(...values) : Math.max(...values);
-    return left.filter((i) => (facts[i] as OptionFacts)[key] === target);
-  };
-
-/** 남은 보기를 값 차례로 놓았을 때 k번째(모자라면 남은 것 아무거나) */
-const kth =
-  (key: keyof OptionFacts, k: number, want: "small" | "large"): Chooser =>
-  (left, facts) => {
-    if (left.length < k) return [...left];
-    const sorted = [...left].sort(
-      (a, b) =>
-        ((facts[a] as OptionFacts)[key] - (facts[b] as OptionFacts)[key]) *
-        (want === "small" ? 1 : -1),
-    );
-    return [sorted[k - 1] as number];
-  };
-
-/** 빼기: 값이 가장 작은(큰) 보기를 뺀다. 다 빠지면 빼지 않는다 */
-interface Drop {
-  name: string;
-  apply(left: readonly number[], facts: readonly OptionFacts[]): number[];
-}
-const DROPS: readonly Drop[] = FEATURES.flatMap((f) =>
-  (["min", "max"] as const).map((want) => ({
-    name: `${want === "min" ? f.min : f.max} 빼기`,
-    apply(left: readonly number[], facts: readonly OptionFacts[]) {
-      const hit = extreme(f.key, want)(left, facts);
-      const rest = left.filter((i) => !hit.includes(i));
-      return rest.length > 0 ? rest : [...left];
-    },
-  })),
-);
-
-/** 고르기: 남은 보기에서 하나(값이 같은 것이 여럿이면 그 가운데 아무거나) */
-const PICKS: readonly { name: string; pick: Chooser }[] = [
-  { name: "아무거나", pick: (left) => [...left] },
-  ...FEATURES.flatMap((f) => [
-    { name: f.min, pick: extreme(f.key, "min") },
-    { name: f.max, pick: extreme(f.key, "max") },
-  ]),
-  ...[2, 3].flatMap((k) => [
+/**
+ * k번째 고르기: 수의 크기 둘째·셋째로 작은·큰 것, 화면 둘째·셋째 보기. 보기의 수·화면 자리는 서로 달라 같은 값이 없으니
+ * 공용 `kth`(같은 값 묶음)도 보기 하나를 고른다
+ */
+const KTHS: readonly KthDef<Key>[] = [2, 3].flatMap((k) => {
+  const nth = k === 2 ? "둘" : "셋";
+  return [
     {
-      name: `${k === 2 ? "둘" : "셋"}째로 작은 수`,
-      pick: kth("num", k, "small"),
+      name: `${nth}째로 작은 수`,
+      key: "num" as const,
+      k,
+      want: "small" as const,
     },
     {
-      name: `${k === 2 ? "둘" : "셋"}째로 큰 수`,
-      pick: kth("num", k, "large"),
+      name: `${nth}째로 큰 수`,
+      key: "num" as const,
+      k,
+      want: "large" as const,
     },
     {
-      name: `화면 ${k === 2 ? "둘" : "셋"}째 보기`,
-      pick: kth("pos", k, "small"),
+      name: `화면 ${nth}째 보기`,
+      key: "pos" as const,
+      k,
+      want: "small" as const,
     },
-  ]),
-];
+  ];
+});
 
-/** 빼기 차례(없음, 하나, 서로 다른 둘) */
-const CHAINS: readonly (readonly Drop[])[] = [
-  [],
-  ...DROPS.map((d) => [d]),
-  ...DROPS.flatMap((a) => DROPS.filter((b) => b !== a).map((b) => [a, b])),
-];
+/**
+ * 지름길 표(공용 `option-shortcuts.ts` `shortcutTable`): 겉모습 값마다 가장 작은·큰 보기 빼기를 두 번까지(없음, 하나,
+ * 서로 다른 둘) 한 뒤 아무거나·가장 작은·큰 것·k번째를 고른다
+ */
+const TABLE = shortcutTable<Key, OptionFacts>({
+  features: FEATURES,
+  kths: KTHS,
+});
 
 /** 지름길 이름: 「후보가 아닌 수 빼기 → 가장 작은 수 빼기 → 화면 첫 보기」 */
-export const SHORTCUT_NAMES: readonly string[] = CHAINS.flatMap((chain) =>
-  PICKS.map((p) => [...chain.map((d) => d.name), p.name].join(" → ")),
-);
+export const SHORTCUT_NAMES: readonly string[] = TABLE.names;
 
 /**
  * 지름길마다 이 문제를 맞힐 확률(`SHORTCUT_NAMES` 차례). 보기 겉모습만 보고, 빼기를 두 번까지 한 뒤
@@ -355,16 +321,7 @@ export function shortcutChances(
   input: ShortcutInput,
   answer: number,
 ): Float64Array {
-  const facts = factsOf(input);
-  const all = facts.map((_, i) => i);
-  const out = new Float64Array(SHORTCUT_NAMES.length);
-  let at = 0;
-  for (const chain of CHAINS) {
-    let left: number[] = all;
-    for (const d of chain) left = d.apply(left, facts);
-    for (const p of PICKS) out[at++] = hitChance(p.pick(left, facts), answer);
-  }
-  return out;
+  return TABLE.chances(factsOf(input), answer);
 }
 
 /** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3, 공용 `option-shortcuts.ts`) */
@@ -374,11 +331,8 @@ export const shortcutOk = guessMissesEnough;
 export function shortcutHits(
   problems: readonly { input: ShortcutInput; answer: number }[],
 ): Map<string, number> {
-  const sums = new Float64Array(SHORTCUT_NAMES.length);
-  for (const p of problems) {
-    const c = shortcutChances(p.input, p.answer);
-    for (let i = 0; i < sums.length; i++)
-      sums[i] = (sums[i] as number) + (c[i] as number);
-  }
-  return new Map(SHORTCUT_NAMES.map((n, i) => [n, sums[i] as number]));
+  return tableHits(
+    TABLE,
+    problems.map((p) => ({ facts: factsOf(p.input), answer: p.answer })),
+  );
 }
