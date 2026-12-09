@@ -84,7 +84,7 @@ function questionQuiz(problem: QuestionProblem): QuestionQuiz {
     const first = problem.options[
       pickWithoutEven(candidates, problem.options, DIGITS)
     ] as string;
-    close = `${topic(`**${correct}**`)} 답이 가장 고르게 나뉘어요. 보기 가운데 가장 작은 후보인 ${obj(first)} 묻는 것보다 후보가 덜 남아요.`;
+    close = `${topic(`**${correct}**`)} 답이 가장 고르게 나뉘어요. 후보인 보기 가운데 숫자가 가장 작은 ${obj(first)} 묻는 것보다 후보가 덜 남아요.`;
   } else {
     const inside = problem.options.find((_, i) =>
       canHit(groups[i] as AnswerGroup[], DIGITS),
@@ -123,20 +123,22 @@ const FIRST_TOTAL = allNumbers(RULES).length;
 
 /** 같은 뜻을 두 단원 설명이 함께 쓴다(어느 단원부터 열어도 셈하는 법을 안다) */
 const GROUP_DEFINITION =
-  "남은 후보를 「그 수가 비밀 수라면 나올 답」끼리 모은 것을 **답 묶음**이라고 해요.";
+  "남은 후보 하나하나를 비밀 수라고 치고, 물을 수에 나올 답이 같은 것끼리 모은 것을 **답 묶음**이라고 해요.";
 const AVERAGE_DEFINITION =
-  "**평균 남는 후보**는 물은 뒤 남을 후보 수의 평균이에요. 묶음마다 묶음 크기 × 묶음 크기를 더해 남은 후보 수로 나눠요.";
+  "**평균 남는 후보**는 물은 뒤 남을 후보 수의 평균이에요. 묶음마다 묶음 크기 × 묶음 크기를 더해 묻기 전 남은 후보 수로 나눠요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.";
+const WHY_SQUARE =
+  "후보는 모두 똑같이 비밀 수일 수 있으니, 묶음이 클수록 그 답이 나오기 쉽고 그 답이 나오면 그만큼 많이 남기 때문이에요.";
 
 export const EVEN_EXPLAIN: Step = {
   kind: "explain",
   title: "좋은 질문은 고르게 나눈다",
   body: [
     `어떤 수를 물을지 고를 때는 답을 받은 뒤 후보가 얼마나 남을지 따져요. ${GROUP_DEFINITION}`,
-    `처음에 ${obj(FIRST_GUESS)} 물으면 ${FIRST_TOTAL}개가 ${ro(groupsText(FIRST_GROUPS))} 나뉘어요.`,
-    `${AVERAGE_DEFINITION} 묶음이 클수록 그 답이 나오기 쉽고, 그 답이 나오면 그만큼 많이 남기 때문이에요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.`,
+    `처음에는 후보가 9 × 8 × 7 = ${FIRST_TOTAL}개예요. ${obj(FIRST_GUESS)} 물으면 ${ro(groupsText(FIRST_GROUPS))} 나뉘어요.`,
+    `${AVERAGE_DEFINITION} ${WHY_SQUARE}`,
     `${obj(FIRST_GUESS)} 처음 물으면 평균 남는 후보는 ${copula(averageText(FIRST_GROUPS))}.`,
     "한 묶음으로 몰리는 질문은 나쁜 질문이에요. 큰 묶음의 답이 나오기 쉽고, 나오면 후보가 많이 남아요. 묶음이 고르게 작게 나뉠수록 좋은 질문이에요.",
-    "후보를 작은 수부터 차례로 묻지 말고, 보기마다 답 묶음을 세어 평균 남는 후보가 가장 작은 수를 골라 봐요.",
+    "남은 후보를 가장 작은 수부터 차례로 묻기보다, 보기마다 답 묶음을 세어 평균 남는 후보가 가장 작은 수를 골라 봐요. 보기에는 후보가 아닌 수도 있어요. 그런 수는 물어도 바로 맞힐 수 없지만, 답 묶음은 똑같이 셀 수 있어요.",
   ],
 };
 
@@ -145,8 +147,8 @@ export const OUTSIDE_EXPLAIN: Step = {
   title: "후보 밖의 수 묻기",
   body: [
     "이미 후보가 아닌 줄 아는 수도 물을 수 있어요. 이런 수를 **후보 밖의 수**라고 해요. 물어도 바로 맞힐 수는 없어요.",
-    `물을 수는 답 묶음으로 견줘요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION} 작을수록 좋은 질문이에요.`,
-    "후보를 물으면 바로 맞힐 수도 있다는 덤이 있어요. 맞히는 3S도 1개짜리 묶음으로 세니, 이 덤은 평균 남는 후보에 이미 들어 있어요.",
+    `어떤 수를 물을지는 답 묶음으로 견줘요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION} ${WHY_SQUARE} 작을수록 좋은 질문이에요.`,
+    "후보를 물으면 바로 맞힐 수도 있다는 덤이 있어요. 이 셈은 덤을 따로 쳐 주지 않아요. 맞히면 더 찾을 후보가 없으니 3S 묶음을 0개로 쳐도, 아래 문제의 답은 바뀌지 않아요.",
     "그래도 후보 밖의 수가 남은 후보를 더 고르게 나누면 평균 남는 후보가 더 작을 때가 있어요. 그때는 후보 밖의 수를 물어요.",
     "후보 밖의 수라고 다 좋지는 않아요. 보기마다 답 묶음을 세어 견줘 봐요.",
   ],

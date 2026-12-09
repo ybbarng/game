@@ -330,9 +330,11 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     "%s 단원 설명에 답 묶음과 평균 남는 후보의 셈이 있다",
     (id, step) => {
       const text = body(step);
-      expect(text).toContain("답 묶음이라고 해요.");
       expect(text).toContain(
-        "묶음마다 묶음 크기 × 묶음 크기를 더해 남은 후보 수로 나눠요.",
+        "남은 후보 하나하나를 비밀 수라고 치고, 물을 수에 나올 답이 같은 것끼리 모은 것을 답 묶음이라고 해요.",
+      );
+      expect(text).toContain(
+        "묶음마다 묶음 크기 × 묶음 크기를 더해 묻기 전 남은 후보 수로 나눠요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.",
       );
       const lesson = BASEBALL_LESSONS.find((l) => l.id === id);
       expect(lesson?.steps).toContain(step);
@@ -342,10 +344,30 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
   it("처음 질문 123의 답 묶음과 평균 남는 후보는 1절 첫 질문 표 값이다(엔진 답 묶음으로 셈)", () => {
     const text = body(EVEN_EXPLAIN);
     expect(text).toContain(
-      "504개가 아웃 120개·1B 180개·2B 54개·3B 2개·1S 90개·1S 1B 36개·1S 2B 3개·2S 18개·3S 1개로 나뉘어요.",
+      "처음에는 후보가 9 × 8 × 7 = 504개예요. 123을 물으면 아웃 120개·1B 180개·2B 54개·3B 2개·1S 90개·1S 1B 36개·1S 2B 3개·2S 18개·3S 1개로 나뉘어요.",
     );
     expect(text).toContain("평균 남는 후보는 약 118개예요.");
   });
+
+  it.each(named)(
+    "%s: 설명대로 맞히는 3S 묶음을 0개로 쳐도(바로 맞히는 덤을 쳐 줘도) 정답이 가장 작다",
+    (_name, q) => {
+      const { options, answer } = q.problem;
+      const withBonus = options.map((o) =>
+        partitionOf(o, q.candidates).reduce(
+          (s, g) =>
+            g.score.strikes === DIGITS
+              ? s
+              : s + g.numbers.length * g.numbers.length,
+          0,
+        ),
+      );
+      const best = withBonus[answer] as number;
+      withBonus.forEach((v, i) => {
+        if (i !== answer) expect(v, options[i]).toBeGreaterThan(best);
+      });
+    },
+  );
 
   it("단원 안 문제 차례는 설명 → 문제, 정답 자리는 셋 모두 쓴다", () => {
     for (const [id, unit] of Object.entries(UNITS)) {
