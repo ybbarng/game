@@ -353,7 +353,17 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
       const where = gwangScored(scene)
         ? `상대 먹은 패에는 광이 ${opp} 있어 이미 광 점수가 났고`
         : `상대 먹은 패에는 광이 ${opp} 있어 광 점수까지 ${say(quizFact.gwangLeft(scene))} 남았고`;
-      return `${where}, 내 먹은 패에는 광이 없어요. 그래서 ${obj(a)} 내서 광을 먹으면 광박을 피해요.`;
+      // 가져오는 광을 밝힌다(낸 카드가 광이면 그 광, 아니면 바닥에서 가져오는 광)
+      const taken = capturesOf(scene, answer).find(
+        (id) => cardOf(id).kind === "gwang",
+      );
+      const how =
+        taken === undefined
+          ? `${obj(a)} 내서 광을 먹으면`
+          : taken === answer.card
+            ? `${topic(a)} ${say(quizFact.month(cardOf(taken).month))} 광이라, 내서 가져오면`
+            : `${obj(a)} 내면 바닥의 ${say(quizFact.month(cardOf(taken).month))} 광을 가져와`;
+      return `${where}, 내 먹은 패에는 광이 없어요. 그래서 ${how} 광박을 피해요.`;
     }
   }
 }

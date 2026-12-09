@@ -35,8 +35,10 @@ import {
   type CardKind,
   cardKind,
   clearGapOver,
+  matching,
   problemKey,
   SE_TIMES,
+  type Shortcut,
   screenOrder,
   shortcutHits as sharedShortcutHits,
   shortcutOk,
@@ -410,6 +412,41 @@ export {
   shortcutOk,
   shortcutsFor,
 };
+/**
+ * 고스톱 문제에 더하는 지름길: 개념 없이 그 보기로 먹는 바닥 카드의 종류만 보는 풀이(먹는 카드에 그 종류가 있는 보기를
+ * 고른다·피한다, 민화투 `takenShortcuts`와 같은 꼴). 장면이 없는 문제(지름길 셈 시험의 손으로 쓴 보기)는 고를 것이 없어
+ * 모든 보기 가운데 아무거나로 센다
+ */
+export function takenShortcuts(): Shortcut<Move, CountScene>[] {
+  const taken = (scene: CountScene | undefined, m: Move) =>
+    scene ? capturesOf(scene, m).filter((id) => id !== m.card) : [];
+  return CARD_KINDS.flatMap((k) => {
+    const has = (scene: CountScene | undefined, m: Move) =>
+      taken(scene, m).some((id) => cardKind(id) === k);
+    return [
+      {
+        name: `먹는 카드 고른다 ${k}`,
+        pick: (shown: readonly Move[], scene?: CountScene) =>
+          scene
+            ? matching(shown, (m) => has(scene, m))
+            : shown.map((_, i) => i),
+      },
+      {
+        name: `먹는 카드 피한다 ${k}`,
+        pick: (shown: readonly Move[], scene?: CountScene) =>
+          scene
+            ? matching(shown, (m) => !has(scene, m))
+            : shown.map((_, i) => i),
+      },
+    ];
+  });
+}
+
+/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드, 먹는 카드의 종류) */
 export const shortcutHits = (
-  problems: readonly { options: readonly Move[]; at: number }[],
-) => sharedShortcutHits<Move, never>(problems);
+  problems: readonly {
+    options: readonly Move[];
+    at: number;
+    scene?: CountScene;
+  }[],
+) => sharedShortcutHits<Move, CountScene>(problems, takenShortcuts);

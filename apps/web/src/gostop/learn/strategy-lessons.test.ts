@@ -292,6 +292,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         mine.map((q) => ({
           options: q.data.problem.options,
           at: q.step.answer,
+          scene: q.data.problem.scene,
         })),
       );
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, mine.length));
