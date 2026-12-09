@@ -1,10 +1,12 @@
 import { galaxyBeginnerBot } from "@game/galaxy-ai";
 import {
   type Action,
+  assetsOf,
   cardById,
   createGalaxyScenario,
   type GameEvent,
   type ScenarioStar,
+  starAssetOf,
   stepWithDice,
   viewOf,
 } from "@game/galaxy-engine";
@@ -65,7 +67,7 @@ const missions = steps
 const quizzes = steps.filter((s): s is Quiz => s.kind === "quiz");
 
 describe("은하 한 바퀴 배우기 단원", () => {
-  it("입문 9단원 뒤에 중급 「무엇을 살까」·「언제 올릴까」가 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
+  it("입문 9단원 뒤에 중급 「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」가 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
     expect(GALAXY_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "dice",
@@ -77,6 +79,7 @@ describe("은하 한 바퀴 배우기 단원", () => {
       "stars",
       "real",
       "what",
+      "complete",
       "when",
     ]);
     const count = (id: string) =>
@@ -85,6 +88,44 @@ describe("은하 한 바퀴 배우기 단원", () => {
       ).length;
     expect(count("shapes")).toBe(8);
     expect(count("stars")).toBe(8);
+  });
+
+  it("완성 덤이 자산에 드는 때를 엔진과 같게 쓴다(완성하는 순간, 판이 끝날 때가 아니다)", () => {
+    // 엔진 assetsOf는 완성한 별자리의 덤을 늘 더한다: 셋째 별을 사는 순간 자산이 별 몫 + 덤만큼 바뀐다
+    const leo = boardGroup("Leo");
+    const two = sceneState({
+      kind: "board",
+      round: 2,
+      stars: [
+        { square: squareOfStar("Algieba"), owner: 0 },
+        { square: squareOfStar("Denebola"), owner: 0 },
+      ],
+    });
+    const three = {
+      ...two,
+      owners: two.owners.map((o, i) => (i === squareOfStar("Regulus") ? 0 : o)),
+    };
+    expect(assetsOf(three, 0) - assetsOf(two, 0)).toBe(
+      starAssetOf(TUTORIAL_BOARD, squareOfStar("Regulus")) + leo.base,
+    );
+    // 덤·완성 몫과 자산을 함께 말하는 문장에 판 끝 시점이 없다
+    const texts = GALAXY_LESSONS.flatMap((l) =>
+      l.steps.flatMap((s) =>
+        s.kind === "explain"
+          ? s.body
+          : s.kind === "quiz"
+            ? [s.question, s.explain]
+            : [],
+      ),
+    );
+    const sentences = texts.flatMap((t) => t.split(/(?<=[.?!])\s+/));
+    const bonusSentences = sentences.filter(
+      (s) => /자산/.test(s) && /덤|보통 별 하나 값|완성 몫/.test(s),
+    );
+    expect(bonusSentences.length).toBeGreaterThan(0);
+    expect(
+      bonusSentences.filter((s) => /판이 끝날 때|판 끝|끝나면/.test(s)),
+    ).toEqual([]);
   });
 
   it("장면이 있는 미션이 넷이다(실전은 처음부터)", () => {
