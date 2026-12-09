@@ -525,7 +525,7 @@ test(
     await page.goto("/galaxy");
     await ready(page);
     await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-    await expect(page.getByText("0/11")).toBeVisible();
+    await expect(page.getByText("0/12")).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 셋(틀리면 다시 풀기, 마지막은 자산이 같을 때 순위)
     await page.getByRole("button", { name: /어떤 게임/ }).click();
@@ -544,7 +544,7 @@ test(
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/11")).toBeVisible();
+    await expect(page.getByText("1/12")).toBeVisible();
 
     // 2단원 미션: 정해 둔 눈(1·1 → 2·3)으로 굴려 우주국에 멈춘다
     await page.getByRole("button", { name: /주사위와 한 바퀴/ }).click();
@@ -591,7 +591,7 @@ test(
     // 미션 대국은 이어하기에 남지 않는다
     await page.goto("/galaxy");
     await ready(page);
-    await expect(page.getByText("3/11 단원 마침")).toBeVisible();
+    await expect(page.getByText("3/12 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
@@ -613,7 +613,7 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await page.goto("/galaxy");
   await ready(page);
   await page.getByRole("button", { name: /은하 한 바퀴 배우기/ }).click();
-  await expect(page.getByText("6/11")).toBeVisible();
+  await expect(page.getByText("6/12")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-learn-home.png") });
 
@@ -666,13 +666,19 @@ test("은하 한 바퀴 배우기 화면: 단원 목록, 별자리 그림 퀴즈
   await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
   await page.getByRole("button", { name: "단원 나가기" }).click();
 
-  // 중급 두 단원: 넷이서 하는 판 장면(컴퓨터 셋), 기대 자산 셈 퀴즈. 해설 글이 낱말 중간에서 끊기지 않는다
+  // 중급 세 단원: 넷이서 하는 판 장면(컴퓨터 셋), 셈 퀴즈. 해설 글이 낱말 중간에서 끊기지 않는다
   const strategy: [RegExp, string[], string, string][] = [
     [
       /사서 이득인 별과/,
       ["기대 자산", "외톨이 별·잇는 별·완성하는 별"],
       "✦34",
       "galaxy-learn-what",
+    ],
+    [
+      /사들여 완성할 수 있는 별과/,
+      ["이긴 사람은 대개 완성했어요", "사들이기", "사들일 수 없는 별"],
+      "✦270",
+      "galaxy-learn-complete",
     ],
     [
       /정거장 올리기의 득실/,
