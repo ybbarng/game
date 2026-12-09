@@ -16,38 +16,50 @@ import { describe, expect, it } from "vitest";
 import { toneProblems } from "@/study/tone";
 
 import {
-  ALL_CARD_LESSONS,
   answerText,
   type CardLesson,
-  HWATU_CARD_LESSONS,
-  NYRONGPPONG_CARD_LESSONS,
+  type Explain,
+  hwatuCardLessons,
+  type Quiz,
   STEP_FACTS,
   STEP_QUIZ,
+  type Step,
 } from "./card-lessons";
 import {
   answerIndex,
   CARD_CONCEPTS,
   type CardConcept,
   type CardFact,
+  type CardQuiz,
   type CardSet,
   FULL,
   fittingOptions,
+  type Judge,
+  KIND_LABELS,
   toldCard,
   without,
 } from "./card-quiz";
+import { nyrongppongCardLessons } from "./hand-lessons";
+import type { HandAsk } from "./hand-quiz";
+import { HWATU_CARD_IDS, NYRONGPPONG_CARD_IDS } from "./ids";
 
-type Step = CardLesson["steps"][number];
-type Quiz = Extract<Step, { kind: "quiz" }>;
-type Explain = Extract<Step, { kind: "explain" }>;
+const HWATU_CARD_LESSONS = hwatuCardLessons();
+const NYRONGPPONG_CARD_LESSONS = nyrongppongCardLessons();
+/** 모든 화투패 익히기 단원(열두 달은 세 게임이 같은 단원 하나를 쓴다) */
+const ALL_CARD_LESSONS = [
+  ...new Set([...HWATU_CARD_LESSONS, ...NYRONGPPONG_CARD_LESSONS]),
+];
 
-/** 단원마다 퀴즈 단계와 판정 자료 */
+/** 단원마다 퀴즈 단계와 판정 자료·판정 함수(정답을 정한 함수 그대로) */
 const QUIZZES = ALL_CARD_LESSONS.flatMap((lesson) =>
   lesson.steps.flatMap((step, i) => {
     if (step.kind !== "quiz") return [];
-    const data = STEP_QUIZ.get(step);
-    if (!data) throw new Error(`판정 자료가 없는 퀴즈: ${lesson.id} ${i}`);
-    const where = NYRONGPPONG_CARD_LESSONS.includes(lesson) ? "나이롱뽕 " : "";
-    return [{ lesson, step, data, name: `${where}${lesson.id} ${i + 1}쪽` }];
+    const judged = STEP_QUIZ.get(step);
+    if (!judged) throw new Error(`판정 자료가 없는 퀴즈: ${lesson.id} ${i}`);
+    // 공통 물음(Ask)은 나이롱뽕 물음(HandAsk)에 들어 있다
+    const data = judged.data as CardQuiz<HandAsk>;
+    const judge = judged.judge as Judge<HandAsk>;
+    return [{ lesson, step, data, judge, name: `${lesson.id} ${i + 1}쪽` }];
   }),
 );
 
@@ -165,9 +177,9 @@ const allFacts = ALL_CARD_LESSONS.flatMap((l) =>
 describe("정답은 카드 자료와 엔진으로 정한 하나다", () => {
   it.each(QUIZZES.map((q) => [q.name, q] as const))(
     "%s: 모든 개념을 아는 풀이와 맞는 보기는 단원 정답 하나뿐이다",
-    (_name, { step, data }) => {
-      expect(fittingOptions(data, FULL)).toEqual([step.answer]);
-      expect(answerIndex(data)).toBe(step.answer);
+    (_name, { step, data, judge }) => {
+      expect(fittingOptions(data, FULL, judge)).toEqual([step.answer]);
+      expect(answerIndex(data, judge)).toBe(step.answer);
     },
   );
 
@@ -202,8 +214,10 @@ describe("정답은 카드 자료와 엔진으로 정한 하나다", () => {
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it.each(QUIZZES.map((q) => [q.name, q.data.concept, q] as const))(
     "%s(%s): 그 개념만 모르는 풀이로는 정답 하나가 나오지 않는다",
-    (_name, concept, { step, data }) => {
-      expect(fittingOptions(data, without(concept))).not.toEqual([step.answer]);
+    (_name, concept, { step, data, judge }) => {
+      expect(fittingOptions(data, without(concept), judge)).not.toEqual([
+        step.answer,
+      ]);
     },
   );
 
@@ -215,10 +229,66 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it("종류를 모르는 풀이는 실제로 틀린 보기를 고른다(학이 그려진 광을 열끗으로)", () => {
     const quiz = QUIZZES.find((q) => q.data.concept === "gwang-mark");
     if (!quiz) throw new Error("광 표시 퀴즈가 없다");
-    const picked = fittingOptions(quiz.data, without("gwang-mark")).map(
-      (i) => quiz.step.options[i],
-    );
+    const picked = fittingOptions(
+      quiz.data,
+      without("gwang-mark"),
+      quiz.judge,
+    ).map((i) => quiz.step.options[i]);
     expect(picked).toEqual(["열끗"]);
+  });
+});
+
+/**
+ * 단원 글이 세운 종류의 포함 관계: 광·열끗·띠·피 네 갈래이고, 쌍피는 피 가운데 「쌍」 도장이 찍힌 카드다.
+ * 판정 모델과 따로, 카드 자료 글자(g·a·r·p/q/d)로 「이 이름이 이 카드에 맞나」를 센다
+ */
+const DEFINED: Record<string, (id: string) => boolean> = {
+  광: (id) => id.endsWith("g"),
+  열끗: (id) => id.endsWith("a"),
+  띠: (id) => id.endsWith("r"),
+  피: (id) => /[pqd]$/.test(id),
+  쌍피: (id) => id.endsWith("d"),
+};
+
+describe("종류의 포함 관계는 단원 글과 판정이 같다", () => {
+  it("단원 글은 「쌍」 도장 카드도 피라고 말하고, 판정의 종류 이름은 그 네 갈래뿐이다", () => {
+    const kinds = HWATU_CARD_LESSONS.find((l) => l.id === "hwatu-kinds");
+    const text = (kinds?.steps ?? [])
+      .flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .join("\n");
+    expect(text).toContain("「쌍」 도장이 찍힌 카드도 피예요");
+    expect(text).toContain(
+      "피 가운데 오른쪽 위에 금테 두른 검은 도장 「쌍」이 찍힌 카드를 **쌍피**라고 해요",
+    );
+    expect([...KIND_LABELS]).toEqual(["광", "열끗", "띠", "피"]);
+    // 쌍피는 모두 피이고(포함), 판정도 쌍피 카드의 종류를 피로 본다
+    for (const card of HWATU_DECK.filter((c) => DEFINED.쌍피?.(c.id)))
+      expect(DEFINED.피?.(card.id)).toBe(true);
+  });
+
+  it("종류를 묻는 퀴즈는 보기 가운데 단원 정의로 맞는 것이 꼭 하나다(정답의 상위 갈래가 보기에 없다)", () => {
+    for (const { step, data } of QUIZZES) {
+      if (data.ask.kind !== "kind") continue;
+      const card = data.ask.card;
+      const right = step.options.filter((o) => DEFINED[o]?.(card) === true);
+      expect(right, `${card} ${step.options}`).toEqual([
+        step.options[step.answer],
+      ]);
+    }
+  });
+
+  it("쌍피 고르기 퀴즈의 정답은 단원 정의로 쌍피인 카드 모두다", () => {
+    const pick = QUIZZES.find(
+      (q) =>
+        q.data.ask.kind === "pick" &&
+        q.data.ask.what.kind === "set" &&
+        q.data.ask.what.set === "ssangpi",
+    );
+    if (pick?.data.ask.kind !== "pick") throw new Error("쌍피 고르기가 없다");
+    const want = pick.data.ask.cards.flatMap((id, i) =>
+      DEFINED.쌍피?.(id) ? ["가나다라마바"[i]] : [],
+    );
+    expect(pick.step.options[pick.step.answer]).toBe(want.join("·"));
   });
 });
 
@@ -437,7 +507,7 @@ describe("나이롱뽕 규칙을 말하는 글은 엔진과 같다", () => {
 });
 
 describe("세 게임이 여는 단원", () => {
-  it("고스톱·민화투는 열두 달·종류·이름·바닥 짝, 나이롱뽕은 열두 달·손패 짝", () => {
+  it("고스톱·민화투는 열두 달·종류·이름·바닥 짝, 나이롱뽕은 열두 달·손패 짝(진도·단원 수가 보는 id 목록과 같다)", () => {
     expect(HWATU_CARD_LESSONS.map((l) => l.id)).toEqual([
       "hwatu-months",
       "hwatu-kinds",
@@ -448,14 +518,15 @@ describe("세 게임이 여는 단원", () => {
       "hwatu-months",
       "hwatu-hand-pairs",
     ]);
+    expect(HWATU_CARD_LESSONS.map((l) => l.id)).toEqual([...HWATU_CARD_IDS]);
+    expect(NYRONGPPONG_CARD_LESSONS.map((l) => l.id)).toEqual([
+      ...NYRONGPPONG_CARD_IDS,
+    ]);
   });
 
-  it("나이롱뽕의 열두 달은 같은 단원에 「달 숫자가 곧 카드 값」 한 쪽만 더한다", () => {
-    const [shared] = HWATU_CARD_LESSONS;
-    const [nyrong] = NYRONGPPONG_CARD_LESSONS;
-    if (!shared || !nyrong) throw new Error("열두 달 단원이 없다");
-    expect(nyrong.steps.length).toBe(shared.steps.length + 1);
-    expect(nyrong.steps.at(-1)).toMatchObject({
+  it("같은 id 열두 달은 세 게임이 같은 단원 하나를 쓰고, 나이롱뽕 카드 값은 손패 짝 단원 첫 쪽이다", () => {
+    expect(NYRONGPPONG_CARD_LESSONS[0]).toBe(HWATU_CARD_LESSONS[0]);
+    expect(NYRONGPPONG_CARD_LESSONS[1]?.steps[0]).toMatchObject({
       kind: "explain",
       title: "달 숫자가 곧 카드 값",
     });

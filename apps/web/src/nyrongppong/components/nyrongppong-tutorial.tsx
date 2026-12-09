@@ -12,8 +12,10 @@ import {
 import type { TutorialKit } from "@/components/tutorial/kit";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuBacks } from "@/hwatu/components/HwatuLayout";
-import { NYRONGPPONG_CARD_LESSONS } from "@/hwatu/learn/card-lessons";
+import { nyrongppongCardLessons } from "@/hwatu/learn/hand-lessons";
+import { NYRONGPPONG_CARD_IDS } from "@/hwatu/learn/ids";
 import { cardTutorial } from "@/hwatu/learn/kit";
+import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useNyrongppongTutorialProgress } from "../progress";
 import { useNyrongppong } from "../store";
@@ -107,7 +109,8 @@ export const nyrongppongTutorial: TutorialKit<
 };
 
 /** 나이롱뽕 배우기 맨 앞 화투패 익히기(열두 달은 고스톱·민화투와 같은 단원, 짝 찾기는 바닥이 없는 꼴) */
-export const nyrongppongCardTutorial = cardTutorial(
-  nyrongppongTutorial,
-  NYRONGPPONG_CARD_LESSONS,
-);
+export const nyrongppongCardTutorial = cardTutorial(nyrongppongTutorial, {
+  ids: NYRONGPPONG_CARD_IDS,
+  lessons: nyrongppongCardLessons,
+  shared: HWATU_TUTORIAL_PROGRESS,
+});

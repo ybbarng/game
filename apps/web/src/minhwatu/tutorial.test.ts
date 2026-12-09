@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { HWATU_DECK } from "@game/hwatu";
 import { minhwatuBeginnerBot } from "@game/minhwatu-ai";
 import {
   type Action,
+  cardPoints,
   createMinhwatuScenario,
   type GameEvent,
   viewOf,
@@ -99,5 +101,20 @@ describe("민화투 튜토리얼 장면", () => {
   it("첫 단원은 어떤 게임인지, 마지막은 실전이다", () => {
     expect(MINHWATU_LESSONS[0]?.title).toBe("민화투는 어떤 게임?");
     expect(MINHWATU_LESSONS.at(-1)?.title).toBe("실전");
+  });
+
+  it("카드 점수 단원은 쌍피·국진을 엔진(cardPoints)이 세는 대로 알린다(화투패 익히기가 「각 게임 단원에서 배워요」라고 넘긴 것)", () => {
+    const body = MINHWATU_LESSONS.find((l) => l.id === "points")
+      ?.steps.flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .join("\n");
+    const ssangpi = HWATU_DECK.filter((c) => c.piValue === 2).map((c) => c.id);
+    expect(ssangpi.map(cardPoints)).toEqual([0, 0]);
+    expect(cardPoints("09a")).toBe(10);
+    expect(body).toContain(
+      `**쌍피**도 피라서 ${cardPoints(ssangpi[0] as string)}점이에요`,
+    );
+    expect(body).toContain(
+      `(**국진**)도 다른 열끗처럼 ${cardPoints("09a")}점이에요`,
+    );
   });
 });

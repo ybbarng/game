@@ -3,96 +3,113 @@
 import type { TutorialKit } from "@/components/tutorial/kit";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
-import { useGostopTutorialProgress } from "@/gostop/progress";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { cn } from "@/lib/cn";
-import { useMinhwatuTutorialProgress } from "@/minhwatu/progress";
-import { useNyrongppongTutorialProgress } from "@/nyrongppong/progress";
 import type { TutorialProgressStore } from "@/tutorial/progress";
 
-import {
-  CARD_LESSON_IDS,
-  type CardLesson,
-  type HwatuPicture,
-} from "./card-lessons";
+import type { CardLesson, HwatuPicture } from "./card-lessons";
+import { CARD_LESSON_IDS } from "./ids";
 
 /*
  * 화투패 익히기 단원을 세 게임 배우기에 잇는다(docs/60-curriculum-gostop.md 5절 1 추천안).
- * 단원은 한 곳(card-lessons.ts)에 두고 세 게임 배우기 목록 맨 앞에 같은 단원을 보인다.
- * 마친 기록은 단원을 연 게임의 진행 기록에 남고(통계도 그 게임으로 잡힌다), 목록은 세 게임 가운데 어디서든 마친 단원을 마친 것으로 보인다.
+ * 단원은 한 곳(card-lessons.ts·hand-lessons.ts)에 두고 세 게임 배우기 목록 맨 앞에 같은 단원을 보인다.
+ * 마친 기록은 단원을 연 게임의 진행 기록에 남고(통계도 그 게임으로 잡힌다), 목록은 함께 보는 진행 기록(`shared`) 가운데
+ * 어디서든 마친 단원을 마친 것으로 보인다. 단원 글은 처음 쓸 때(`lessons`를 처음 읽을 때) 만든다.
  */
 
 /** 미션이 없어 판 화면·사건·행동은 쓰지 않는다 */
 export type CardTutorial = TutorialKit<unknown, unknown, HwatuPicture, unknown>;
 
+/** 게임 하나에 붙인 화투패 익히기: 단원 id(글을 만들지 않고 셀 때)와 진도를 함께 보는 진행 기록 */
+export type CardKit = CardTutorial & {
+  ids: readonly string[];
+  shared: readonly TutorialProgressStore[];
+};
+
+/** 한 그림 안 카드 너비: 같은 그림은 모두 같은 크기로(한 장뿐인 줄이 특별해 보이지 않게) */
+export function pictureCardWidth(picture: HwatuPicture): number {
+  const most = Math.max(...picture.rows.map((x) => x.cards.length));
+  // 줄 이름이 없는 그림(고르기 퀴즈)은 이름 칸만큼 넓게 쓴다
+  const labeled = picture.rows.some((x) => x.label);
+  if (most <= 2) return 64;
+  if (labeled) return most <= 4 ? 48 : most <= 6 ? 40 : 30;
+  return most <= 5 ? 52 : most <= 6 ? 44 : 30;
+}
+
 /** 카드 그림: 줄마다 이름과 카드. 퀴즈 그림(`secret`)은 화면 읽기 이름에 카드 이름(답)을 넣지 않는다 */
 export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
+  const width = pictureCardWidth(scenario);
   return (
     <div
       data-hwatu-picture
       className="mx-auto flex w-full flex-col gap-2 rounded-2xl bg-[#0a3622] p-3"
     >
-      {scenario.rows.map((row, r) => {
-        // 한 그림 안의 카드는 같은 크기로(한 장뿐인 줄이 특별해 보이지 않게). 가장 긴 줄이 짧으면(퀴즈 카드 한두 장)
-        // 그림을 알아보게 크게, 길면 휴대폰 폭에 들게 작게
-        const most = Math.max(...scenario.rows.map((x) => x.cards.length));
-        const width = most <= 2 ? 64 : most <= 4 ? 48 : most <= 6 ? 40 : 30;
-        return (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: 줄은 차례가 바뀌지 않는다
-            key={r}
-            className={cn(
-              "flex items-center gap-2",
-              !row.label && "justify-center",
-            )}
-          >
-            {row.label && (
-              <span className="w-16 shrink-0 text-xs opacity-80">
-                {row.label}
+      {scenario.rows.map((row, r) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: 줄은 차례가 바뀌지 않는다
+          key={r}
+          className={cn(
+            "flex items-center gap-2",
+            !row.label && "justify-center",
+          )}
+        >
+          {row.label && (
+            <span className="w-16 shrink-0 text-xs opacity-80">
+              {row.label}
+            </span>
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {row.cards.map((card) => (
+              <span
+                key={card.id}
+                className="flex flex-col items-center gap-0.5"
+                data-picture-card={card.id}
+                {...(card.tag ? { "data-tag": card.tag } : {})}
+              >
+                <HwatuCardView
+                  id={card.id}
+                  width={width}
+                  hideMonth={card.hideMonth === true}
+                  {...(scenario.secret
+                    ? { label: card.tag ? `카드 ${card.tag}` : "카드" }
+                    : {})}
+                />
+                {card.tag && (
+                  <span className="font-bold text-amber-200 text-sm">
+                    {card.tag}
+                  </span>
+                )}
               </span>
-            )}
-            <div className="flex flex-wrap gap-1.5">
-              {row.cards.map((card) => (
-                <span
-                  key={card.id}
-                  className="flex flex-col items-center gap-0.5"
-                  data-picture-card={card.id}
-                  {...(card.tag ? { "data-tag": card.tag } : {})}
-                >
-                  <HwatuCardView
-                    id={card.id}
-                    width={width}
-                    hideMonth={card.hideMonth === true}
-                    {...(scenario.secret
-                      ? { label: card.tag ? `카드 ${card.tag}` : "카드" }
-                      : {})}
-                  />
-                  {card.tag && (
-                    <span className="font-bold text-amber-200 text-sm">
-                      {card.tag}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </div>
+            ))}
           </div>
-        );
-      })}
+        </div>
+      ))}
     </div>
   );
 }
 
 const noMission = () => {};
 
-/** 게임 배우기 하나에 붙이는 화투패 익히기. 진행 기록·배경은 그 게임 것을 쓴다(미션은 없다) */
+/**
+ * 게임 배우기 하나에 붙이는 화투패 익히기. 진행 기록·배경은 그 게임 것을 쓴다(미션은 없다).
+ * `lessons`는 처음 읽을 때 한 번 만든다(퀴즈 정답 셈이 화면을 불러오는 순간 돌지 않게)
+ */
 export function cardTutorial(
   game: { progress: TutorialProgressStore; background: string },
-  lessons: readonly CardLesson[],
-): CardTutorial {
+  cards: {
+    ids: readonly string[];
+    lessons: () => readonly CardLesson[];
+    shared: readonly TutorialProgressStore[];
+  },
+): CardKit {
   return {
     title: "화투패 익히기",
     background: game.background,
-    lessons,
+    get lessons() {
+      return cards.lessons();
+    },
+    ids: cards.ids,
+    shared: cards.shared,
     progress: game.progress,
     glossary: false,
     startMission: noMission,
@@ -102,24 +119,21 @@ export function cardTutorial(
   };
 }
 
-/** 세 게임 가운데 어디서든 마친 화투패 익히기 단원 */
-export function useCardLessonsDone(): string[] {
-  const gostop = useGostopTutorialProgress((s) => s.completed);
-  const minhwatu = useMinhwatuTutorialProgress((s) => s.completed);
-  const nyrongppong = useNyrongppongTutorialProgress((s) => s.completed);
-  return [...new Set([...gostop, ...minhwatu, ...nyrongppong])].filter((id) =>
-    CARD_LESSON_IDS.has(id),
-  );
+/** 함께 보는 진행 기록 가운데 어디서든 마친 화투패 익히기 단원 */
+export function useCardLessonsDone(cards: CardKit): string[] {
+  // 진행 기록 목록은 게임마다 정해져 있어 그리는 동안 바뀌지 않는다(훅 차례가 늘 같다)
+  const completed = cards.shared.map((store) => store((s) => s.completed));
+  return [...new Set(completed.flat())].filter((id) => CARD_LESSON_IDS.has(id));
 }
 
-/** 게임 첫 화면 「배우기」 칸의 마친 단원 수와 전체 단원 수(화투패 익히기 포함) */
+/** 게임 첫 화면 「배우기」 칸의 마친 단원 수와 전체 단원 수(화투패 익히기 포함). 단원 글은 만들지 않는다 */
 export function useHwatuLearned(
-  cards: CardTutorial,
+  cards: CardKit,
   game: { progress: TutorialProgressStore; lessons: readonly { id: string }[] },
 ): { learned: number; total: number } {
   const own = game.progress((s) => s.completed);
-  const done = useCardLessonsDone();
-  const ids = [...cards.lessons, ...game.lessons].map((l) => l.id);
+  const done = useCardLessonsDone(cards);
+  const ids = [...cards.ids, ...game.lessons.map((l) => l.id)];
   const finished = new Set([...own, ...done]);
   return {
     learned: ids.filter((id) => finished.has(id)).length,
@@ -135,11 +149,11 @@ export function HwatuTutorialHome<View, Event, Scenario, Action>({
   onBack,
 }: {
   tutorial: TutorialKit<View, Event, Scenario, Action>;
-  cards: CardTutorial;
+  cards: CardKit;
   onOpen: (lessonId: string) => void;
   onBack: () => void;
 }) {
-  const done = useCardLessonsDone();
+  const done = useCardLessonsDone(cards);
   return (
     <TutorialHome
       tutorial={tutorial}
@@ -158,11 +172,11 @@ export function HwatuLessonPlayer<View, Event, Scenario, Action>({
   onExit,
 }: {
   tutorial: TutorialKit<View, Event, Scenario, Action>;
-  cards: CardTutorial;
+  cards: CardKit;
   lessonId: string;
   onExit: () => void;
 }) {
-  if (cards.lessons.some((l) => l.id === lessonId))
+  if (cards.ids.includes(lessonId))
     return (
       <LessonPlayer tutorial={cards} lessonId={lessonId} onExit={onExit} />
     );

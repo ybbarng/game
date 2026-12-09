@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 
-import { ALL_CARD_LESSONS } from "./card-lessons";
+import { hwatuCardLessons } from "./card-lessons";
 import { inSet, PICTURED } from "./card-quiz";
 import { HwatuPictureView } from "./kit";
 
@@ -18,11 +18,13 @@ const art = (id: string, hideMonth = true) =>
 const texts = (html: string) =>
   [...html.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1]);
 
-const allText = ALL_CARD_LESSONS.flatMap((l) =>
-  l.steps.flatMap((s) =>
-    s.kind === "explain" ? s.body : s.kind === "quiz" ? [s.explain] : [],
-  ),
-).join("\n");
+const allText = hwatuCardLessons()
+  .flatMap((l) =>
+    l.steps.flatMap((s) =>
+      s.kind === "explain" ? s.body : s.kind === "quiz" ? [s.explain] : [],
+    ),
+  )
+  .join("\n");
 
 /** 흑싸리 잎(검정에 가까운 색)과 홍싸리 잎(붉은색) */
 const BLACK_LEAF = "#1f1a22";

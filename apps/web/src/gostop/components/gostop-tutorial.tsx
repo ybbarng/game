@@ -13,8 +13,10 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
-import { HWATU_CARD_LESSONS } from "@/hwatu/learn/card-lessons";
+import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
+import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
 import { cardTutorial } from "@/hwatu/learn/kit";
+import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useGostopTutorialProgress } from "../progress";
 import { useGostop } from "../store";
@@ -83,7 +85,8 @@ export const gostopTutorial: TutorialKit<
 };
 
 /** 고스톱 배우기 맨 앞 화투패 익히기(민화투와 같은 단원) */
-export const gostopCardTutorial = cardTutorial(
-  gostopTutorial,
-  HWATU_CARD_LESSONS,
-);
+export const gostopCardTutorial = cardTutorial(gostopTutorial, {
+  ids: HWATU_CARD_IDS,
+  lessons: hwatuCardLessons,
+  shared: HWATU_TUTORIAL_PROGRESS,
+});

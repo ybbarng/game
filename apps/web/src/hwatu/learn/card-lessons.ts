@@ -1,9 +1,10 @@
 /*
  * 화투패 익히기 단원(docs/60-curriculum-gostop.md 0단계). 고스톱·민화투·나이롱뽕 배우기 목록 맨 앞에 같은 단원을 둔다.
  * - 고스톱·민화투: 화투 열두 달 · 광·열끗·띠·피 · 이름 있는 카드 · 같은 달 짝 찾기(바닥에서)
- * - 나이롱뽕: 화투 열두 달(끝에 「달 숫자가 곧 카드 값」 한 쪽) · 손패에서 짝 찾기(바닥이 없는 게임의 꼴)
+ * - 나이롱뽕: 화투 열두 달 · 손패에서 짝 찾기(바닥이 없는 게임의 꼴, hand-lessons.ts)
  * 같은 id의 단원은 진도를 함께 쓴다(hwatu/learn/kit.tsx). 퀴즈 정답은 card-quiz.ts의 판정(`answerIndex`)이 정하고,
  * 글 속 숫자는 근거 항목(`CardFact`)이 채운다(card-lessons.test.ts가 다시 센다).
+ * 단원은 처음 쓸 때 만든다(`hwatuCardLessons()`): 화면을 불러오는 순간 퀴즈 정답을 셈하지 않는다.
  */
 import { cardOf, HWATU_DECK, type Month } from "@game/hwatu";
 
@@ -19,13 +20,14 @@ import {
   type CardQuiz,
   type CardSet,
   cardsIn,
-  engineBundle,
-  engineNeed,
+  fits,
+  type Judge,
   type KindLabel,
   MONTHS,
   monthList,
   monthsIn,
   PICTURED,
+  type PickWhat,
   TAGS,
   type Tag,
   tagOf,
@@ -56,20 +58,32 @@ export interface HwatuPicture {
 
 /** 설명·퀴즈만 있는 단원(미션이 없어 판 화면·사건·행동은 쓰지 않는다) */
 export type CardLesson = Lesson<unknown, unknown, HwatuPicture, unknown>;
-type Step = CardLesson["steps"][number];
-type Explain = Extract<Step, { kind: "explain" }>;
-type Quiz = Extract<Step, { kind: "quiz" }>;
+export type Step = CardLesson["steps"][number];
+export type Explain = Extract<Step, { kind: "explain" }>;
+export type Quiz = Extract<Step, { kind: "quiz" }>;
+
+/** 한 번만 만들고 다시 쓴다(단원을 처음 쓸 때 만든다) */
+export function once<T>(make: () => T): () => T {
+  let made: { value: T } | null = null;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+}
 
 /* ───────────────────────── 근거 항목 ───────────────────────── */
 
-type Say = (fact: CardFact) => string;
+export type Say = (fact: CardFact) => string;
 
 /** 단계마다 그 글에 넣은 근거 항목(시험이 다시 센다) */
 export const STEP_FACTS = new Map<Step, CardFact[]>();
-/** 퀴즈 단계의 판정 자료 */
-export const STEP_QUIZ = new Map<Step, CardQuiz>();
+/** 퀴즈 단계의 판정 자료와 판정 함수(정답을 정한 것과 같은 함수로 시험한다) */
+export const STEP_QUIZ = new Map<
+  Step,
+  { data: CardQuiz<unknown>; judge: Judge<unknown> }
+>();
 
-function collect<T extends Step>(make: (say: Say) => T): T {
+export function collect<T extends Step>(make: (say: Say) => T): T {
   const facts: CardFact[] = [];
   const made = make((fact) => {
     facts.push(fact);
@@ -80,7 +94,8 @@ function collect<T extends Step>(make: (say: Say) => T): T {
 }
 
 const perMonth = () => HWATU_DECK.length / MONTHS.length;
-const fact = {
+/** 근거 항목 만들기(값은 카드 자료로 센다). 엔진이 정하는 장수(자연뽕·뽕)는 hand-lessons.ts */
+export const fact = {
   total: (): CardFact => ({ kind: "total", shown: `${HWATU_DECK.length}장` }),
   span: (): CardFact => ({
     kind: "span",
@@ -117,8 +132,6 @@ const fact = {
     to,
     shown: `${from}월부터 ${to}월까지`,
   }),
-  bundle: (): CardFact => ({ kind: "bundle", shown: `${engineBundle()}장` }),
-  need: (): CardFact => ({ kind: "need", shown: `${engineNeed()}장` }),
   held: (hand: readonly string[], month: Month): CardFact => ({
     kind: "held",
     hand,
@@ -140,14 +153,14 @@ function monthRow(month: Month, say: Say): PictureRow {
   };
 }
 
-const row = (label: string, ids: readonly string[]): PictureRow => ({
+export const row = (label: string, ids: readonly string[]): PictureRow => ({
   label,
   cards: ids.map((id) => ({ id })),
 });
 const idsOf = (set: CardSet) => cardsIn(set).map((c) => c.id);
 
 /** 고르기 퀴즈 그림: 카드마다 보기 글자 */
-function tagged(
+export function tagged(
   label: string | undefined,
   cards: readonly string[],
   hideMonth = false,
@@ -163,15 +176,18 @@ function tagged(
 }
 
 /** 「**가·다**예요」: 굵게 쓴 값 뒤에 받침에 맞는 「이에요/예요」 */
-const boldIs = (value: string) => `**${value}**${josaOf(value, copula)}`;
+export const boldIs = (value: string) => `**${value}**${josaOf(value, copula)}`;
 
 /* ───────────────────────── 보기 글 ───────────────────────── */
 
 export const NO_PAIR = "짝 없음";
 const NONE = "없음";
 
-/** 보기 하나를 글로(판정 자료에서 만든다) */
-export function answerText(ask: Ask, answer: Answer): string {
+/** 보기 하나를 글로(판정 자료에서 만든다). 물음은 공통·나이롱뽕 어느 쪽이든 받는다 */
+export function answerText(
+  ask: { kind: string; what?: PickWhat },
+  answer: Answer,
+): string {
   switch (answer.kind) {
     case "months":
       return answer.months.map((m, i) => `${TAGS[i]} ${m}월`).join(" · ");
@@ -181,7 +197,7 @@ export function answerText(ask: Ask, answer: Answer): string {
       return `${answer.month}월`;
     case "tags":
       if (answer.tags.length > 0) return answer.tags.join("·");
-      return ask.kind === "pick" && ask.what.kind === "pair" ? NO_PAIR : NONE;
+      return ask.kind === "pick" && ask.what?.kind === "pair" ? NO_PAIR : NONE;
     case "monthList":
       return answer.months.length > 0 ? monthList(answer.months) : NONE;
     case "yesNo":
@@ -189,15 +205,16 @@ export function answerText(ask: Ask, answer: Answer): string {
   }
 }
 
-/** 퀴즈 한 단계. 정답 번호는 판정(`answerIndex`)이 정한다 */
-function quiz(
-  data: CardQuiz,
+/** 퀴즈 한 단계(판정 함수를 받는다). 정답 번호는 그 판정(`answerIndex`)이 정한다 */
+export function quizWith<A extends { kind: string; what?: PickWhat }>(
+  judge: Judge<A>,
+  data: CardQuiz<A>,
   make: (
     say: Say,
     answer: Answer,
   ) => { question: string; explain: string; scene?: HwatuPicture },
 ): Quiz {
-  const answer = answerIndex(data);
+  const answer = answerIndex(data, judge);
   const step = collect<Quiz>((say) => {
     const { question, explain, scene } = make(
       say,
@@ -212,22 +229,32 @@ function quiz(
       explain,
     };
   });
-  STEP_QUIZ.set(step, data);
+  STEP_QUIZ.set(step, {
+    data: data as CardQuiz<unknown>,
+    judge: judge as Judge<unknown>,
+  });
   return step;
 }
+
+/** 공통 판정(`fits`)으로 정답을 정하는 퀴즈 */
+const quiz = (
+  data: CardQuiz<Ask>,
+  make: Parameters<typeof quizWith<Ask>>[2],
+): Quiz => quizWith(fits, data, make);
 
 const monthsOptions = (...ms: Month[][]): Answer[] =>
   ms.map((m) => ({ kind: "months", months: m }));
 const kindOptions = (...ls: KindLabel[]): Answer[] =>
   ls.map((label) => ({ kind: "kind", label }));
-const tagOptions = (...ts: string[]): Answer[] =>
+/** 고르기 보기: 「나·다」처럼 쓴다. 빈 글은 고를 것이 없음 */
+export const tagOptions = (...ts: string[]): Answer[] =>
   ts.map((t) => ({
     kind: "tags",
     tags: t === "" ? [] : (t.split("·") as Tag[]),
   }));
-const monthListOptions = (...ls: Month[][]): Answer[] =>
+export const monthListOptions = (...ls: Month[][]): Answer[] =>
   ls.map((m) => ({ kind: "monthList", months: m }));
-const YES_NO: Answer[] = [
+export const YES_NO: Answer[] = [
   { kind: "yesNo", yes: true },
   { kind: "yesNo", yes: false },
 ];
@@ -266,7 +293,7 @@ function monthQuiz(
   );
 }
 
-function monthsLesson(valueNote: boolean): CardLesson {
+function monthsLesson(): CardLesson {
   const half = MONTHS.length / 2;
   const listPage = (ms: readonly Month[], more: (say: Say) => string[]) =>
     collect<Explain>((say) => ({
@@ -382,20 +409,12 @@ function monthsLesson(valueNote: boolean): CardLesson {
         ],
         oddClue,
       ),
-      ...(valueNote
-        ? [
-            collect<Explain>(() => ({
-              kind: "explain",
-              title: "달 숫자가 곧 카드 값",
-              body: [
-                "나이롱뽕에서는 카드 왼쪽 위 붉은 숫자가 곧 그 카드의 값이에요. 판이 끝나면 손에 남은 카드 값을 더해 점수를 셈해요.",
-              ],
-            })),
-          ]
-        : []),
     ],
   };
 }
+
+/** 화투 열두 달(세 게임이 똑같이 쓴다) */
+export const monthsCardLesson = once(monthsLesson);
 
 /* ───────────────────────── 광·열끗·띠·피 ───────────────────────── */
 
@@ -405,7 +424,7 @@ function kindQuiz(concept: CardConcept, card: string, clue: string): Quiz {
     {
       concept,
       ask,
-      options: kindOptions("광", "열끗", "띠", "피", "쌍피"),
+      options: kindOptions("광", "열끗", "띠", "피"),
     },
     (_say, answer) => ({
       question: "이 카드는 어느 종류일까요?",
@@ -421,7 +440,7 @@ const pictured = (set: CardSet) =>
     .map((c) => PICTURED[c.id]?.what)
     .filter((w): w is string => w !== undefined);
 
-const KINDS_LESSON: CardLesson = {
+const kindsLesson = (): CardLesson => ({
   id: "hwatu-kinds",
   title: "광·열끗·띠·피",
   summary: "카드 한 장을 보고 광·열끗·띠·피와 쌍피를 가린다",
@@ -491,14 +510,22 @@ const KINDS_LESSON: CardLesson = {
     ),
     kindQuiz(
       "animal",
-      "09a",
-      "「光」 표시 없이 술잔이 그려져 있으면 열끗이에요.",
+      "10a",
+      "「光」 표시 없이 사슴이 그려져 있으면 열끗이에요.",
     ),
     kindQuiz("ribbon", "12r", "긴 끈이 늘어져 있으면 띠예요."),
     kindQuiz(
       "ssang-mark",
       "12d",
-      "오른쪽 위에 「쌍」 도장이 찍힌 피는 쌍피예요.",
+      "오른쪽 위에 「쌍」 도장이 찍혀 있으면 번개와 북이 그려져 있어도 피예요. 이 피가 쌍피예요.",
+    ),
+    setPick(
+      "ssang-mark",
+      "ssangpi",
+      ["11p", "12d", "05q", "11d"],
+      ["나·라", "가·나·다·라", "라", ""],
+      "모두 피예요. 쌍피를 모두 고른 것은 어느 것일까요?",
+      () => "오른쪽 위에 「쌍」 도장이 찍힌 피가 쌍피예요.",
     ),
     kindQuiz("pi", "08p", "동물도 끈도 표시도 없이 바탕만 있으면 피예요."),
     (() => {
@@ -533,7 +560,7 @@ const KINDS_LESSON: CardLesson = {
       },
     ),
   ],
-};
+});
 
 /* ───────────────────────── 이름 있는 카드 ───────────────────────── */
 
@@ -565,7 +592,7 @@ const otherBirdCards = () =>
 const otherBirds = () =>
   otherBirdCards().map((c) => PICTURED[c.id]?.what as string);
 
-const NAMED_LESSON: CardLesson = {
+const namedLesson = (): CardLesson => ({
   id: "hwatu-named",
   title: "이름 있는 카드",
   summary: "비광·고도리 새·국진·홍단·청단·초단·쌍피를 그림으로 알아본다",
@@ -703,12 +730,12 @@ const NAMED_LESSON: CardLesson = {
       }),
     ),
   ],
-};
+});
 
 /* ───────────────────────── 같은 달 짝(바닥) ───────────────────────── */
 
 /** 짝은 그림이 아니라 달로 정한다(이 단원만 읽어도 알게 그림으로 보이는 말로 쓴다) */
-const SAME_MONTH_ONLY =
+export const SAME_MONTH_ONLY =
   "그림이 닮은 카드(둘 다 「光」 표시가 있거나, 둘 다 동물이 그려졌거나, 둘 다 바탕만 있는 카드)라도 달이 다르면 짝이 아니에요.";
 
 function floorPick(
@@ -734,7 +761,7 @@ function floorPick(
   );
 }
 
-const PAIRS_LESSON: CardLesson = {
+const pairsLesson = (): CardLesson => ({
   id: "hwatu-pairs",
   title: "같은 달 짝 찾기",
   summary: "손패 한 장의 짝을 바닥에서 모두 찾는다",
@@ -786,144 +813,14 @@ const PAIRS_LESSON: CardLesson = {
       ["가·나·라", "가", "가·나", "가·라"],
     ),
   ],
-};
-
-/* ───────────────────────── 손패에서 짝(나이롱뽕) ───────────────────────── */
-
-function handPick(
-  concept: CardConcept,
-  hand: [string, ...string[]],
-  options: string[],
-): Quiz {
-  const [first, ...rest] = hand;
-  const ask: Ask = {
-    kind: "pick",
-    cards: rest,
-    what: { kind: "pair", hand: first },
-  };
-  return quiz(
-    { concept, ask, options: tagOptions(...options) },
-    (say, answer) => {
-      const m = cardOf(first).month;
-      const none = answer.kind === "tags" && answer.tags.length === 0;
-      return {
-        question:
-          "손패에서 고른 카드와 짝인 카드를 나머지 손패에서 모두 고른 것은 어느 것일까요?",
-        scene: {
-          rows: [row("고른 카드", [first]), tagged("나머지 손패", rest)],
-        },
-        explain: none
-          ? `나머지 손패에 ${say(fact.month(m))} 카드가 없어서 짝이 없어요. 그림이 닮아도 달이 다르면 짝이 아니에요.`
-          : `${boldIs(answerText(ask, answer))}. 고른 카드와 같은 ${say(fact.month(m))} 카드예요.`,
-      };
-    },
-  );
-}
-
-function callQuiz(concept: CardConcept, discard: string, hand: string[]): Quiz {
-  const ask: Ask = { kind: "call", discard, hand };
-  return quiz({ concept, ask, options: YES_NO }, (say, answer) => {
-    const m = cardOf(discard).month;
-    const yes = answer.kind === "yesNo" && answer.yes;
-    const held = say(fact.held(hand, m));
-    return {
-      question: "다른 사람이 카드를 버렸어요. 내 손패로 뽕을 부를 수 있을까요?",
-      scene: { rows: [row("버린 카드", [discard]), row("내 손패", hand)] },
-      explain: `${yes ? "부를 수 있어요" : "부를 수 없어요"}. 버린 카드는 ${copula(say(fact.month(m)))}. ${copula(held)}. 뽕은 버린 카드와 ${say(fact.need())} 들고 있어야 불러요.`,
-    };
-  });
-}
-
-const HAND_PAIRS_LESSON: CardLesson = {
-  id: "hwatu-hand-pairs",
-  title: "손패에서 짝 찾기",
-  summary: "손패 안의 짝과, 남이 버린 카드에 맞는 내 짝을 찾는다",
-  steps: [
-    collect<Explain>((say) => ({
-      kind: "explain",
-      title: "손패 안의 짝",
-      body: [
-        "내 손에 든 카드를 **손패**라고 해요. 손패에서 **같은 달** 카드끼리 **짝**이에요. 카드 왼쪽 위 붉은 숫자로 달을 봐요.",
-        SAME_MONTH_ONLY,
-        `손패에 ${say(fact.bundle())} 모인 달은 **자연뽕**이라고 해요. 나이롱뽕은 판이 끝나면 손패에 남은 카드의 달 숫자를 더하는데, 자연뽕인 달은 더하지 않아요.`,
-      ],
-      scene: {
-        rows: [row("손패", ["04a", "04p", "04q", "10r", "10p", "02a"])],
-      },
-    })),
-    collect<Explain>((say) => ({
-      kind: "explain",
-      title: "남이 버린 카드에 맞추기",
-      body: [
-        "나이롱뽕에서는 차례마다 손패에서 카드를 버려요.",
-        `다른 사람이 버린 카드와 ${say(fact.need())} 손패에 들고 있으면 **뽕**을 부를 수 있어요.`,
-        "뽕을 부르면 무엇을 하는지는 뽕 단원에서 배워요.",
-      ],
-      scene: {
-        rows: [
-          row("버린 카드", ["05p"]),
-          row("내 손패", ["05a", "05r", "08a", "10r", "12g"]),
-        ],
-      },
-    })),
-    handPick(
-      "same-month",
-      ["03g", "08g", "03p", "06r", "10p"],
-      ["나", "가", "가·나", ""],
-    ),
-    handPick(
-      "same-month",
-      ["09a", "06a", "02p", "11p", "05r"],
-      ["", "가", "나", "라"],
-    ),
-    (() => {
-      const hand = ["04a", "04p", "04q", "10r", "10p"];
-      return quiz(
-        {
-          concept: "bundle",
-          ask: { kind: "bundle", hand },
-          options: monthListOptions([4], [10], [4, 10], []),
-        },
-        (say, answer) => {
-          if (answer.kind !== "monthList")
-            throw new Error("달 목록 보기가 아니다");
-          return {
-            question: "이 손패에서 자연뽕인 달은 어느 것일까요?",
-            scene: { rows: [row("손패", hand)] },
-            explain: `${answer.months.map((m) => say(fact.month(m))).join(", ")}만 자연뽕이에요. 자연뽕은 손패에 ${say(fact.bundle())} 모인 달이에요. ${copula(say(fact.held(hand, 10)))}.`,
-          };
-        },
-      );
-    })(),
-    callQuiz("need-two", "07p", ["07a", "03r", "11p", "12a", "01p"]),
-    callQuiz("same-month", "10p", ["10a", "03p", "10r", "06a", "12g"]),
-    callQuiz("same-month", "09p", ["02p", "06q", "03r", "11g", "07a"]),
-  ],
-};
+});
 
 /* ───────────────────────── 게임마다 여는 단원 ───────────────────────── */
 
 /** 고스톱·민화투 배우기 맨 앞 단원 */
-export const HWATU_CARD_LESSONS: readonly CardLesson[] = [
-  monthsLesson(false),
-  KINDS_LESSON,
-  NAMED_LESSON,
-  PAIRS_LESSON,
-];
-
-/** 나이롱뽕 배우기 맨 앞 단원(달 숫자만 쓰므로 종류·이름 단원은 열지 않는다) */
-export const NYRONGPPONG_CARD_LESSONS: readonly CardLesson[] = [
-  monthsLesson(true),
-  HAND_PAIRS_LESSON,
-];
-
-/** 모든 화투패 익히기 단원. 같은 id(열두 달)는 진도를 함께 쓴다 */
-export const ALL_CARD_LESSONS: readonly CardLesson[] = [
-  ...HWATU_CARD_LESSONS,
-  ...NYRONGPPONG_CARD_LESSONS,
-];
-
-/** 화투패 익히기 단원 id(세 게임 진도에서 이 단원만 함께 본다) */
-export const CARD_LESSON_IDS: ReadonlySet<string> = new Set(
-  ALL_CARD_LESSONS.map((l) => l.id),
-);
+export const hwatuCardLessons = once((): readonly CardLesson[] => [
+  monthsCardLesson(),
+  kindsLesson(),
+  namedLesson(),
+  pairsLesson(),
+]);

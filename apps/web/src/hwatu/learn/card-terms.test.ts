@@ -3,7 +3,13 @@
 import type { OrderedTerm } from "@/tutorial/term-order";
 import { termOrderSuite } from "@/tutorial/term-order-suite";
 
-import { ALL_CARD_LESSONS, NYRONGPPONG_CARD_LESSONS } from "./card-lessons";
+import { hwatuCardLessons } from "./card-lessons";
+import { nyrongppongCardLessons } from "./hand-lessons";
+
+/** 모든 화투패 익히기 단원(열두 달은 하나) */
+const ALL_CARD_LESSONS = [
+  ...new Set([...hwatuCardLessons(), ...nyrongppongCardLessons()]),
+];
 
 const TERMS: OrderedTerm[] = [
   {
@@ -27,7 +33,6 @@ const TERMS: OrderedTerm[] = [
 ];
 
 for (const lesson of ALL_CARD_LESSONS) {
-  const where = NYRONGPPONG_CARD_LESSONS.includes(lesson) ? "나이롱뽕 " : "";
   // 그 단원 글(제목·요약·설명·퀴즈 물음·보기·해설)에 쓰인 용어만 본다
   const text = [
     lesson.title,
@@ -41,7 +46,7 @@ for (const lesson of ALL_CARD_LESSONS) {
     ),
   ].join("\n");
   termOrderSuite(
-    `화투패 익히기 ${where}${lesson.title}`,
+    `화투패 익히기 ${lesson.title}`,
     [lesson],
     TERMS.filter((t) => t.use.test(text)),
   );

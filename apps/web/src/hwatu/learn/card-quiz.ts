@@ -4,8 +4,8 @@
  * - 퀴즈마다 가르치는 개념(`CardConcept`)을 적는다. 판정 `fits`는 「아는 개념 묶음」을 받아 보기가 그 앎과 어긋나지 않는지 본다.
  *   정답은 모든 개념을 아는 풀이(`FULL`)와 어긋나지 않는 보기 하나다(`answerIndex`, 단원 글과 시험이 같은 함수를 쓴다).
  *   시험(card-quiz.test.ts)은 그 퀴즈의 개념 하나만 뺀 풀이로는 정답 하나가 나오지 않는지(틀린 보기를 고르거나 하나로 못 정하는지) 본다.
- * - 정답은 카드 자료(`@game/hwatu`)와 엔진 규칙으로 정한다: 같은 달은 `sameMonth`, 손패 묶음은 나이롱뽕 엔진
- *   `naturalPpongMonths`, 뽕할 수 있는지는 나이롱뽕 엔진 `step`이 응답 창을 여는지로 본다.
+ * - 정답은 카드 자료(`@game/hwatu`)로 정한다: 같은 달은 `sameMonth`. 나이롱뽕 손패 퀴즈(자연뽕·뽕)는 나이롱뽕 엔진으로
+ *   정하는 판정을 hand-quiz.ts에 따로 둔다(고스톱·민화투 화면이 나이롱뽕 엔진을 싣지 않게).
  * - 글 속 숫자는 손으로 적지 않는다. 근거 항목(`CardFact`)이 「대상 이름 + 값」으로 채우고 시험이 카드 자료·엔진으로 다시 센다.
  */
 import {
@@ -21,11 +21,6 @@ import {
   type Month,
   sameMonth,
 } from "@game/hwatu";
-import {
-  createNyrongppongScenario,
-  naturalPpongMonths,
-  step,
-} from "@game/nyrongppong-engine";
 
 import { subj, topic } from "@/lib/josa";
 
@@ -37,20 +32,21 @@ export const MONTHS: readonly Month[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /* ───────────────────────── 카드를 알아보는 단서 ───────────────────────── */
 
-/** 퀴즈에서 고르는 종류 이름. 쌍피는 피 가운데 「쌍」 도장이 찍힌 카드다 */
-export type KindLabel = "광" | "열끗" | "띠" | "피" | "쌍피";
-export const KIND_LABELS: readonly KindLabel[] = [
-  "광",
-  "열끗",
-  "띠",
-  "피",
-  "쌍피",
-];
+/**
+ * 퀴즈에서 고르는 종류 이름: 단원이 가르치는 네 갈래. 쌍피는 따로 갈래가 아니라 피 가운데 「쌍」 도장이 찍힌 카드다
+ * (단원 글 「「쌍」 도장이 찍힌 카드도 피예요」). 그래서 종류를 묻는 보기에 쌍피를 두지 않고, 쌍피는 고르기 퀴즈로 묻는다
+ */
+export type KindLabel = "광" | "열끗" | "띠" | "피";
+export const KIND_LABELS: readonly KindLabel[] = ["광", "열끗", "띠", "피"];
 
 export function kindLabel(card: HwatuCard): KindLabel {
-  if (card.kind === "pi" && card.piValue === 2) return "쌍피";
   return KIND_NAMES[card.kind] as KindLabel;
 }
+
+/** 바탕 대신 물건을 그린 피(12월 쌍피의 번개와 북). 「쌍」 도장을 모르면 물건 그림만 보고 열끗이라 한다 */
+export const PI_PICTURED: Readonly<Record<string, string>> = {
+  "12d": "번개와 북",
+};
 
 /**
  * 광·열끗 카드에 그려진 동물·물건(docs/27 2절, `HwatuArt`의 `CardArt`). 열끗 이름은 카드 자료 이름과 같다
@@ -157,7 +153,8 @@ export const monthsIn = (set: CardSet): Month[] => [
  * - gwang-mark: 「光」 표시가 있으면 동물·물건이 그려져도 광(모르면: 그림만 보고 열끗이라 한다)
  * - animal: 「光」 없이 동물·물건이 그려지면 열끗(모르면: 바탕만 있는 피로 본다)
  * - ribbon: 긴 끈이 그려지면 띠(모르면: 피로 본다)
- * - ssang-mark: 「쌍」 도장이 찍힌 피는 쌍피(모르면: 그냥 피로 본다)
+ * - ssang-mark: 「쌍」 도장이 찍힌 카드는 그림이 달라도 피이고, 그 피를 쌍피라 부른다
+ *   (모르면: 번개와 북이 그려진 12월 쌍피를 열끗이라 하고, 쌍피를 골라내지 못한다)
  * - pi: 바탕 그림만 있으면 피(모르면: 어느 종류인지 정하지 못한다)
  * - gwang-months: 광이 있는 달(모르면: 어느 달에 광이 있는지 모른다)
  * - ribbon-months: 띠가 없는 달(모르면: 그 달에 무엇이 없는지 모른다)
@@ -250,7 +247,9 @@ export function kindsSeen(card: HwatuCard, knows: Knows): readonly KindLabel[] {
     case "ribbon":
       return knows.has("ribbon") ? ["띠"] : plain();
     case "pi":
-      if (card.piValue === 2 && knows.has("ssang-mark")) return ["쌍피"];
+      // 「쌍」 도장을 알면 그림이 달라도 피다. 모르면 물건이 그려진 쌍피를 열끗으로 본다
+      if (PI_PICTURED[card.id] && !knows.has("ssang-mark"))
+        return knows.has("animal") ? ["열끗"] : plain();
       return plain();
   }
 }
@@ -271,8 +270,7 @@ export type PickWhat =
  * - noGwang: 보기 달 가운데 광이 없는 달은
  * - pick: 표시한 카드 가운데 `what`인 것을 모두(없으면 빈 묶음)
  * - monthsOf: 그 묶음이 있는 달
- * - bundle: 손패에서 같은 달이 석 장 이상 모인 달
- * - call: 남이 `discard`를 버렸을 때 내 손패로 뽕을 부를 수 있나
+ * 나이롱뽕 손패 퀴즈(자연뽕·뽕)는 hand-quiz.ts의 `HandAsk`
  */
 export type Ask =
   | { kind: "months"; cards: readonly string[] }
@@ -280,9 +278,7 @@ export type Ask =
   | { kind: "lacks"; month: Month }
   | { kind: "noGwang" }
   | { kind: "pick"; cards: readonly string[]; what: PickWhat }
-  | { kind: "monthsOf"; set: CardSet }
-  | { kind: "bundle"; hand: readonly string[] }
-  | { kind: "call"; discard: string; hand: readonly string[] };
+  | { kind: "monthsOf"; set: CardSet };
 
 export type Answer =
   | { kind: "months"; months: readonly Month[] }
@@ -292,13 +288,16 @@ export type Answer =
   | { kind: "monthList"; months: readonly Month[] }
   | { kind: "yesNo"; yes: boolean };
 
-export interface CardQuiz {
+export interface CardQuiz<A = Ask> {
   concept: CardConcept;
-  ask: Ask;
+  ask: A;
   options: readonly Answer[];
 }
 
-const sameList = <T>(a: readonly T[], b: readonly T[]) =>
+/** 판정: 보기가 앎과 어긋나지 않는가 */
+export type Judge<A> = (ask: A, answer: Answer, knows: Knows) => boolean;
+
+export const sameList = <T>(a: readonly T[], b: readonly T[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** 표시 글자가 붙는 카드(고르기 퀴즈 차례대로) */
@@ -347,79 +346,12 @@ function pickSeen(
         : card.kind === "ribbon"
           ? both
           : [false];
+    case "ssangpi":
+      // 「쌍」 도장을 모르면 쌍피를 골라내지 못한다
+      return knows.has("ssang-mark") ? [truth] : [false];
     default:
       return [truth];
   }
-}
-
-/** 손패에서 같은 달이 몇 장 이상 모이면 묶음으로 세나. 아는 풀이는 엔진(`naturalPpongMonths`)이 정한 장수 */
-export function bundleMonths(hand: readonly string[], knows: Knows): Month[] {
-  if (knows.has("bundle")) return naturalPpongMonths(hand);
-  const counts = new Map<Month, number>();
-  for (const id of hand) {
-    const m = cardOf(id).month;
-    counts.set(m, (counts.get(m) ?? 0) + 1);
-  }
-  return [...counts]
-    .filter(([, n]) => n >= 2)
-    .map(([m]) => m)
-    .sort((a, b) => a - b);
-}
-
-/**
- * 남이 `discard`를 버렸을 때 내(0번) 손패 `hand`로 뽕을 부를 수 있나. 나이롱뽕 엔진이 실제로 나에게 응답 창을 여는지로 본다:
- * 1번 자리가 여섯 장(버릴 차례)에서 그 카드를 버린다
- */
-export function engineCanCall(
-  discard: string,
-  hand: readonly string[],
-): boolean {
-  const used = new Set([discard, ...hand]);
-  const filler = HWATU_DECK.map((c) => c.id).filter(
-    (id) => !used.has(id) && !sameMonth(id, discard),
-  );
-  const theirs = [discard, ...filler.slice(0, 5)];
-  const state = createNyrongppongScenario({
-    hands: [[...hand], theirs],
-    turn: 1,
-  });
-  const result = step(state, 1, { type: "discard", card: discard });
-  if (!result.ok) throw new Error(result.error);
-  return result.state.call?.responses.some((r) => r.seat === 0) === true;
-}
-
-/** 뽕을 부를 수 있다고 떠올리나 */
-function callSeen(discard: string, hand: readonly string[], knows: Knows) {
-  if (knows.has("same-month") && knows.has("need-two"))
-    return engineCanCall(discard, hand);
-  const d = cardOf(discard);
-  const matching = hand.filter((id) =>
-    knows.has("same-month")
-      ? sameMonth(id, discard)
-      : kindLabel(cardOf(id)) === kindLabel(d),
-  ).length;
-  return knows.has("need-two") ? engineNeed() <= matching : matching >= 1;
-}
-
-/** 엔진이 뽕 응답 창을 여는 가장 적은 같은 달 장수(1장부터 늘려 본다) */
-export function engineNeed(): number {
-  const discard = "07p";
-  const same = HWATU_DECK.filter((c) => c.month === 7 && c.id !== discard).map(
-    (c) => c.id,
-  );
-  const others = ["01p", "02p", "03p", "05p"];
-  for (let k = 1; k <= same.length; k++)
-    if (engineCanCall(discard, [...same.slice(0, k), ...others.slice(k - 1)]))
-      return k;
-  throw new Error("엔진이 뽕 응답 창을 열지 않는다");
-}
-
-/** 엔진이 묶음(자연뽕)으로 세는 가장 적은 같은 달 장수 */
-export function engineBundle(): number {
-  const four = HWATU_DECK.filter((c) => c.month === 4).map((c) => c.id);
-  for (let k = 1; k <= four.length; k++)
-    if (naturalPpongMonths(four.slice(0, k)).length > 0) return k;
-  throw new Error("엔진이 묶음을 세지 않는다");
 }
 
 /** 보기가 앎과 어긋나지 않는가(판정). 단원의 정답과 시험이 함께 쓴다 */
@@ -473,16 +405,6 @@ export function fits(ask: Ask, answer: Answer, knows: Knows): boolean {
         (!knows.has(conceptOfMonths(ask.set)) ||
           sameList(answer.months, monthsIn(ask.set)))
       );
-    case "bundle":
-      return (
-        answer.kind === "monthList" &&
-        sameList(answer.months, bundleMonths(ask.hand, knows))
-      );
-    case "call":
-      return (
-        answer.kind === "yesNo" &&
-        answer.yes === callSeen(ask.discard, ask.hand, knows)
-      );
   }
 }
 
@@ -494,13 +416,17 @@ function conceptOfMonths(set: CardSet): CardConcept {
 }
 
 /** 앎과 어긋나지 않는 보기 번호들 */
-export function fittingOptions(quiz: CardQuiz, knows: Knows): number[] {
-  return quiz.options.flatMap((o, i) => (fits(quiz.ask, o, knows) ? [i] : []));
+export function fittingOptions<A>(
+  quiz: CardQuiz<A>,
+  knows: Knows,
+  judge: Judge<A>,
+): number[] {
+  return quiz.options.flatMap((o, i) => (judge(quiz.ask, o, knows) ? [i] : []));
 }
 
 /** 정답 번호: 모든 개념을 아는 풀이와 어긋나지 않는 보기가 꼭 하나여야 한다 */
-export function answerIndex(quiz: CardQuiz): number {
-  const fit = fittingOptions(quiz, FULL);
+export function answerIndex<A>(quiz: CardQuiz<A>, judge: Judge<A>): number {
+  const fit = fittingOptions(quiz, FULL, judge);
   if (fit.length !== 1)
     throw new Error(
       `정답이 하나가 아니다: ${JSON.stringify(quiz.ask)} → ${fit}`,
