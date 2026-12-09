@@ -1,7 +1,7 @@
 import { ASTEROID, BOARD_SIZE, boardOfSky } from "@game/galaxy-engine";
 import { describe, expect, it } from "vitest";
 
-import { hitChance, landingOdds, landingRate } from "./odds";
+import { hitChance, landingOdds, landingRate, landingsFrom } from "./odds";
 
 describe("칸 밟힘 확률", () => {
   const board = boardOfSky("seasons");
@@ -54,6 +54,32 @@ describe("규칙을 뺀 셈(배우기의 「그 규칙만 모르는 풀이」)",
     });
     expect(base[ASTEROID]).toBeGreaterThan(0.05);
     expect(without[ASTEROID]).toBeLessThan(0.04);
+  });
+});
+
+describe("지금 자리에서 남은 차례만큼 멈추는 기대 횟수", () => {
+  const board = boardOfSky("seasons");
+
+  it("한 차례면 그 자리에서 한 번 굴린 셈이다: 출발 칸에서 7칸 앞이 두 칸 앞보다 많이 밟힌다", () => {
+    const one = landingsFrom(board, 0, 1);
+    // 7칸 앞(합 7, 6/36)과 2칸 앞(합 2, 1/36): 더블 뒤 다시 굴림이 조금 더한다
+    expect(one[7]).toBeGreaterThan(5 * (one[2] as number));
+    // 1칸 앞은 첫 굴림으로 닿지 않아(더블 뒤 다시 굴려 한 바퀴 돌 때만) 거의 밟히지 않는다
+    expect(one[1]).toBeLessThan((one[7] as number) / 50);
+  });
+
+  it("차례가 많으면 차례마다 판 전체 평균에 가까워진다", () => {
+    const rate = landingRate(board);
+    const turns = 200;
+    const many = landingsFrom(board, 0, turns);
+    for (let sq = 0; sq < BOARD_SIZE; sq++)
+      expect((many[sq] as number) / turns).toBeCloseTo(rate[sq] as number, 3);
+  });
+
+  it("0차례면 아무 칸에도 멈추지 않는다", () => {
+    expect(landingsFrom(board, 5, 0)).toEqual(
+      new Array<number>(BOARD_SIZE).fill(0),
+    );
   });
 });
 

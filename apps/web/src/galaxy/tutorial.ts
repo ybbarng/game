@@ -21,6 +21,7 @@ import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
+import { BID_LESSON, BLOCK_STEPS } from "./tutorial-auction";
 import { CARDS_LESSON } from "./tutorial-cards";
 import { COMPLETE_LESSON } from "./tutorial-complete";
 import { ENDGAME_LESSON } from "./tutorial-endgame";
@@ -488,6 +489,57 @@ const auctionMission: Mission = {
   mistake: [{ type: "roll" }, { type: "pass" }, ...myBid(AUCTION_BOT_CASH)],
 };
 
+/** 「막기」 미션 컴퓨터 단계(고수) */
+const SHIELD_BOT_LEVEL = 2;
+/**
+ * 「막기」 미션: 고수 컴퓨터가 오리온자리 베텔게우스·벨라트릭스를, 나는 리겔과 마르카브를 가졌다. 나는 1·2로 내 별 마르카브에,
+ * 컴퓨터는 1·2로 내 리겔에 멈춘다. 리겔을 맡기지 않으면 고수는 리겔을 사들여 오리온자리를 완성한다(고수는 내 완성 사들이기를 늘 한다)
+ */
+const SHIELD: BoardScene = {
+  kind: "board",
+  round: 6,
+  positions: [stepsBefore("Markab", 3), stepsBefore("Rigel", 3)],
+  stars: [
+    ...mine("Rigel", "Markab"),
+    { square: squareOfStar("Betelgeuse"), owner: 1 },
+    { square: squareOfStar("Bellatrix"), owner: 1 },
+  ],
+  dice: [
+    [1, 2],
+    [1, 2],
+  ],
+  marked: [squareOfStar("Rigel")],
+  bot: SHIELD_BOT_LEVEL,
+};
+
+const shieldMission: Mission = {
+  kind: "mission",
+  title: "맡겨 막기",
+  objective: `가장 어려운 단계인 고수 컴퓨터가 ${groupKo("Ori")}의 ${ko("Betelgeuse")}·${obj(ko("Bellatrix"))} 가졌어요. 컴퓨터가 내 **${ko("Rigel")}**에 멈춰 사들이면 ${obj(groupKo("Ori"))} 완성해요. 컴퓨터가 ${obj(ko("Rigel"))} 사들이지 못하게 막으세요.`,
+  hint: `차례를 마치기 전에 **정거장 관리**에서 ${ko("Rigel")}의 **맡기기**를 눌러요.`,
+  scenario: SHIELD,
+  check: ({ view, events }) => {
+    const rigel = squareOfStar("Rigel");
+    let botTurn = false;
+    for (const e of events) {
+      if (e.type === "takenOver" && e.square === rigel) return "fail";
+      if (e.type === "turnStarted" && e.seat !== view.mySeat) botTurn = true;
+      // 컴퓨터 차례가 끝나 내 차례가 다시 오면, 리겔이 아직 내 별인지 본다
+      if (botTurn && e.type === "turnStarted" && e.seat === view.mySeat)
+        return view.owners[rigel] === view.mySeat ? "success" : "fail";
+    }
+    return gameEnded({ view, events }) ? "fail" : null;
+  },
+  success: `${obj(ko("Rigel"))} 지켰어요! 맡긴 별은 사들일 수 없어서 컴퓨터가 ${obj(groupKo("Ori"))} 완성하지 못했어요.`,
+  fail: `이번엔 차례를 마치기 전에 ${obj(ko("Rigel"))} 맡겨 보세요. 맡긴 별은 사들일 수 없어요.`,
+  solution: [
+    { type: "mortgage", square: squareOfStar("Rigel") },
+    { type: "roll" },
+    { type: "end" },
+  ],
+  mistake: [{ type: "roll" }, { type: "end" }],
+};
+
 const realMission: Mission = {
   kind: "mission",
   title: "짧은 판 1등",
@@ -855,5 +907,12 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
   RESERVE_LESSON,
   SEASONS_LESSON,
   CARDS_LESSON,
+  BID_LESSON,
+  {
+    id: "block",
+    title: "막기",
+    summary: "남의 별자리 완성을 별 사기·입찰·맡기기로 막는다",
+    steps: [...BLOCK_STEPS, shieldMission],
+  },
   ENDGAME_LESSON,
 ];

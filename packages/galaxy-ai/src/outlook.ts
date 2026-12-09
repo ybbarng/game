@@ -1,4 +1,4 @@
-import { assetsOf, starAt } from "@game/galaxy-engine";
+import { assetsOf, mortgageValue, starAt } from "@game/galaxy-engine";
 
 import { type Board, expectedIncome, seasonless, withOwner } from "./evaluate";
 
@@ -73,6 +73,40 @@ export function raiseOutlook(
   const cash = [...before.cash];
   cash[seat] = (cash[seat] ?? 0) - cost;
   return outlookOf(before, { ...before, levels, cash }, seat, rate, turns);
+}
+
+/**
+ * 봉투 입찰의 본전 값: 이 값을 내고 별 `square`를 얻으면 남은 판에서 기대 자산이 그대로다.
+ * 별 값에 사면 기대 자산이 `buyOutlook().net`만큼 바뀌므로, 본전 값 = 별 값 + 그 변화(별 자산 몫 + 완성 덤 + 받을 이용료)
+ */
+export function bidBreakEven(
+  b: Board,
+  seat: number,
+  square: number,
+  rate: readonly number[],
+  turns: number,
+): number {
+  const star = starAt(b.board, square);
+  if (!star) throw new Error(`별 칸이 아니다: ${square}`);
+  return star.value + buyOutlook(b, seat, square, rate, turns).net;
+}
+
+/** 이 사람이 내 별 `square`를 우주국에 맡기면(맡긴 값을 받고, 그 별 이용료는 받지 못한다) */
+export function mortgageOutlook(
+  b: Board,
+  seat: number,
+  square: number,
+  rate: readonly number[],
+  turns: number,
+): Outlook {
+  if (b.owners[square] !== seat || b.mortgaged[square])
+    throw new Error(`맡길 수 있는 내 별이 아니다: ${square}`);
+  const before = seasonless(b);
+  const mortgaged = [...before.mortgaged];
+  mortgaged[square] = true;
+  const cash = [...before.cash];
+  cash[seat] = (cash[seat] ?? 0) + mortgageValue(b.board, square);
+  return outlookOf(before, { ...before, mortgaged, cash }, seat, rate, turns);
 }
 
 /** 줄어든 자산을 늘어난 이용료로 되찾는 데 드는 상대 차례 수(줄어든 자산이 없으면 0, 늘어난 이용료가 없으면 무한) */
