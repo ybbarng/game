@@ -98,7 +98,7 @@ const EXPLAINS = (middle: string) => [
 test("고스톱 무엇을 먹을까: 설명 셋, 그림 네 줄과 가·나·다, 문제를 끝까지 푼다", async ({
   page,
 }, info) => {
-  await open(page, "먹을 수 있는 카드가 여럿일 때");
+  await open(page, "약을 끝내거나 막는 카드를 챙긴다");
   await explains(page, EXPLAINS("약을 끝내고 막기"));
   const solved = await solveAll(page, "strategy-eat", (n) =>
     info.outputPath(n),

@@ -36,6 +36,7 @@ import {
   finishedSet,
   LESSON_CONCEPTS,
   ROW_NAMES,
+  SET_LABEL,
   STRATEGY_RECORD,
   STRATEGY_STEP_FACTS,
   STRATEGY_STEP_QUIZ,
@@ -232,16 +233,31 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
         0,
       );
     switch (p.concept as StrategyConcept) {
-      case "finish": {
-        const set = finishedSet(p.scene, answer);
-        expect(setHave(p.scene.captured[ME], set)).toBe(SETS[set].length - 1);
-        expect(naiveGot.some((id) => SETS[set].includes(id))).toBe(false);
-        break;
-      }
+      case "finish":
       case "block": {
-        const set = blockedSet(p.scene, answer);
-        expect(setHave(p.scene.captured[OPP], set)).toBe(SETS[set].length - 1);
-        expect(setHave(p.scene.captured[ME], set)).toBe(0);
+        const set =
+          p.concept === "finish"
+            ? finishedSet(p.scene, answer)
+            : blockedSet(p.scene, answer);
+        const owner = p.concept === "finish" ? ME : OPP;
+        expect(setHave(p.scene.captured[owner], set)).toBe(
+          SETS[set].length - 1,
+        );
+        if (p.concept === "block")
+          expect(setHave(p.scene.captured[ME], set)).toBe(0);
+        else expect(naiveGot.some((id) => SETS[set].includes(id))).toBe(false);
+        // 남은 약 카드가 낼 카드면 「남은 ○○ 카드라」, 아니면 「바닥의 남은 ○○ 카드」(바닥에서 가져온다)
+        const played = SETS[set].includes(answer.card);
+        expect(explainOf(p).includes(`남은 ${SET_LABEL[set]} 카드라`)).toBe(
+          played,
+        );
+        expect(
+          explainOf(p).includes(`바닥의 남은 ${SET_LABEL[set]} 카드`),
+        ).toBe(!played);
+        if (!played)
+          expect(
+            got.some((id) => id !== answer.card && SETS[set].includes(id)),
+          ).toBe(true);
         break;
       }
       case "feed": {
@@ -251,7 +267,14 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
         if (set) {
           expect(setHave(p.scene.captured[OPP], set)).toBeGreaterThan(0);
           expect(setHave(p.scene.captured[ME], set)).toBe(0);
+          // 「바로 ○○을 이뤄요」는 상대가 하나만 빼고 다 모았을 때만
+          expect(explainOf(p).includes("먹어 바로")).toBe(
+            setHave(p.scene.captured[OPP], set) === SETS[set].length - 1,
+          );
         } else expect(cardOf(naive.card).kind).toBe("gwang");
+        expect(explainOf(p).includes("광이라 상대가 먹으면 광이 늘지만")).toBe(
+          cardOf(answer.card).kind === "gwang",
+        );
         break;
       }
       case "pibak":
@@ -261,8 +284,8 @@ describe("풀이가 짚는 사실은 장면과 맞는다", () => {
         expect(explainOf(p).includes("이미 피 점수가 났어요")).toBe(
           piCount(p.scene.captured[OPP]) >= firstScoring(PLAIN_PI, "pi"),
         );
-        // 「문턱을 넘겨요」는 정답 수로 내 피가 피박 문턱에 닿을 때만
-        expect(explainOf(p).includes("피박 문턱을 넘겨요")).toBe(
+        // 「피박을 면해요」는 정답 수로 내 피가 피박 문턱에 닿을 때만
+        expect(explainOf(p).includes("피박을 면해요")).toBe(
           piOf(p.scene.captured[ME]) + piOf(got) >= ENGINE_PIBAK,
         );
         break;
@@ -506,7 +529,7 @@ const TAUGHT_BY: Partial<Record<StrategyConcept, RegExp>> = {
   finish: /남은 그 카드를 먹는 순간 약 점수가 생겨요/,
   block: /상대가 그 약을 못 이루게 막을 수 있어요/,
   feed: /상대가 모으는 약에 드는 카드를 두지 않아요/,
-  pibak: /피를 먼저 먹어 문턱에 다가가요/,
+  pibak: /피를 먼저 먹어 피박 문턱에 다가가요/,
   gwangbak: /광을 먼저 먹어요/,
 };
 
