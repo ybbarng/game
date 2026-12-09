@@ -4,7 +4,7 @@
 
 /**
  * 결과를 정하는 소스: 고스톱 엔진(시험 빼고), 화투 카드, 컴퓨터 판단(중수·고수 수 고르기와 카드 값 어림), 난수,
- * 장면 꼴과 못 본 카드 셈(count-quiz·turn-quiz), 판정(strategy-quiz), 굴려 보기·장면 고르기, 공용 판정, 설정 기본값
+ * 장면 꼴과 못 본 카드 셈(count-quiz·turn-quiz, 화투 공용 count-core),판정(strategy-quiz), 굴려 보기·장면 고르기, 공용 판정, 설정 기본값
  */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
@@ -15,6 +15,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "../../../../../packages/gostop-ai/src/bots.ts",
     "../../../../../packages/gostop-ai/src/knowledge.ts",
     "../../../../../packages/core/src/rng.ts",
+    "../../hwatu/learn/count-core.ts",
     "../../hwatu/learn/realism.ts",
     "../../hwatu/learn/strategy-pick.ts",
     "../../hwatu/learn/strategy-select-suite.ts",

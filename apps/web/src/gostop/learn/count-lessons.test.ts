@@ -15,6 +15,7 @@ import {
 import { cardOf, HWATU_DECK, type Month, monthOf } from "@game/hwatu";
 import { describe, expect, it } from "vitest";
 
+import { enumerateOdds } from "@/hwatu/learn/count-enumerate-suite";
 import { boardProblems, gostopMovable } from "@/hwatu/learn/realism";
 import { toneProblems } from "@/study/tone";
 
@@ -79,33 +80,8 @@ function engineCounts(state: GostopState) {
   };
 }
 
-/**
- * 늘어놓고 세기: 못 본 카드를 하나씩 보며, 상대 손패의 모르는 자리(`hidden`장)에 들어가는 묶음을
- * 그 달 카드가 몇 장 들었는지로 나눠 센다. 묶음마다 나머지는 더미이고, 더미 맨 위는 더미 카드 가운데 어느 것이든 같은 몫이다
- */
-function enumerate(unseenIds: readonly string[], hidden: number, m: Month) {
-  const ways: number[][] = Array.from({ length: hidden + 1 }, () =>
-    Array.from({ length: 5 }, () => 0),
-  );
-  (ways[0] as number[])[0] = 1;
-  for (const id of unseenIds) {
-    const isM = monthOf(id) === m ? 1 : 0;
-    for (let j = hidden; j >= 1; j--)
-      for (let k = 4; k >= isM; k--)
-        (ways[j] as number[])[k] =
-          ((ways[j] as number[])[k] ?? 0) +
-          ((ways[j - 1] as number[])[k - isM] ?? 0);
-  }
-  const row = ways[hidden] as number[];
-  const all = row.reduce((a, b) => a + b, 0);
-  const u = unseenIds.filter((id) => monthOf(id) === m).length;
-  const deck = unseenIds.length - hidden;
-  return {
-    none: (row[0] ?? 0) / all,
-    held: row.slice(1).reduce((a, b) => a + b, 0) / all,
-    flip: row.reduce((p, w, k) => p + (w * (u - k)) / deck, 0) / all,
-  };
-}
+/** 늘어놓고 세기: 상대 손패의 모르는 자리(`hidden`장)에 들어가는 묶음을 그 달 장수로 나눠 센다(화투 공용 시험 도우미) */
+const enumerate = enumerateOdds;
 
 /** 문제가 묻는 값을 엔진 화면과 늘어놓고 세기로 */
 function engineValue(q: CountQuiz): number {
