@@ -2,9 +2,10 @@
  * 글 보기(「2장」·「풍약」·「다시 섞어 나눠요」)를 고르는 퀴즈의 지름길 풀이(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
  *
  * 지름길은 개념 없이 보기 겉모습만 보고 고르는 풀이다. 보기마다 보는 겉모습은 넷이다.
- * - 보기 글 자체(수가 없는 보기, 같은 글은 같은 종류): 그 보기를 고른다·뺀다
- * - 보기 속 수(「8장」의 8, 수가 없는 보기는 수 셈에서 빠진다): 가장 작은·큰 것, k번째로 작은·큰 것.
- *   수가 든 보기는 수 차례가 종류 노릇을 한다(「21장」이라는 글 하나를 빼는 것은 문제 하나에 맞춘 셈이라 넣지 않는다)
+ * - 보기 글 자체(같은 글은 같은 종류): 그 보기를 고른다·뺀다. 수가 없는 글은 모두, 수가 든 글(「2장」·「40점」)은 묶음에서
+ *   둘 이상의 문제에 나오는 것만 넣는다. 한 문제에만 나오는 수 글(「21장」)을 고르는 것은 그 문제 하나에 맞춘 셈이지만, 여러 문제에
+ *   되풀이되는 글은 「늘 2장을 고른다」처럼 실제로 쓸 수 있는 지름길이다
+ * - 보기 속 수(「8장」의 8, 수가 없는 보기는 수 셈에서 빠진다): 가장 작은·큰 것, k번째로 작은·큰 것
  * - 화면 자리: 첫·마지막, k번째
  * - 글자 수: 가장 짧은·긴 것
  * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
@@ -103,11 +104,19 @@ const textIs =
     return hit.length > 0 ? hit : [...left];
   };
 
-/** 묶음 문제들에 나온 보기 글 모두로 지름길 목록을 만든다 */
+/** 「그 글 고르기·빼기」에 쓰는 글: 수가 없는 글 모두와, 묶음에서 둘 이상의 문제에 나오는 글 */
+export function shortcutTexts(problems: readonly OptionProblem[]): string[] {
+  const seen = new Map<string, number>();
+  for (const p of problems)
+    for (const o of new Set(p.options)) seen.set(o, (seen.get(o) ?? 0) + 1);
+  return [...seen].flatMap(([text, n]) =>
+    !/\d/.test(text) || n >= 2 ? [text] : [],
+  );
+}
+
+/** 묶음 문제들에 나온 보기 글로 지름길 목록을 만든다 */
 function shortcutsFor(problems: readonly OptionProblem[]) {
-  const texts = [
-    ...new Set(problems.flatMap((p) => p.options.filter((o) => !/\d/.test(o)))),
-  ];
+  const texts = shortcutTexts(problems);
   const drops: Drop[] = [
     ...FEATURES.flatMap((f) => [
       dropOf(`${f.min} 빼기`, extreme(f.key, "min")),
@@ -171,6 +180,29 @@ export function optionShortcutHits(
 /** 지름길 기준: 어느 지름길도 묶음 문제의 3분의 1 넘게 틀린다(맞힌 수 기대값 < 문제 수 × 2/3) */
 export const optionShortcutOk = (hits: number, total: number) =>
   total - hits > total / 3 + 1e-9;
+
+/**
+ * 정답 쏠림: 묶음에서 한 화면 자리나 한 정답 글이 문제의 반을 넘으면 걸린다(없으면 빈 배열).
+ * 개념 묶음마다 본다. 지름길 검사와 함께 쓰면 「늘 같은 답」을 문제 고르기 단계에서 미리 막는다
+ */
+export function answerSpreadFaults(
+  problems: readonly OptionProblem[],
+): string[] {
+  const out: string[] = [];
+  const half = problems.length / 2;
+  const count = <T>(xs: readonly T[]) => {
+    const m = new Map<T, number>();
+    for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+    return m;
+  };
+  for (const [pos, n] of count(problems.map((p) => p.answer)))
+    if (n > half) out.push(`화면 ${pos + 1}째 자리 ${n}/${problems.length}`);
+  for (const [text, n] of count(
+    problems.map((p) => p.options[p.answer] as string),
+  ))
+    if (n > half) out.push(`정답 「${text}」 ${n}/${problems.length}`);
+  return out;
+}
 
 /** 묶음에서 기준을 넘는 지름길(없으면 빈 배열) */
 export function optionShortcutFaults(
