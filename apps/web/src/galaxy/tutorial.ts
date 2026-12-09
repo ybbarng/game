@@ -22,6 +22,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
 import { COMPLETE_LESSON } from "./tutorial-complete";
+import { ENDGAME_LESSON } from "./tutorial-endgame";
 import { SUMS_LESSON, WHERE_LESSON } from "./tutorial-odds";
 import {
   ASSET_TIE_QUIZ,
@@ -31,6 +32,7 @@ import {
   REAL_RENT_EXPLAIN,
   REAL_RENT_QUIZZES,
 } from "./tutorial-rent";
+import { RESERVE_LESSON } from "./tutorial-reserve";
 import { SALARY_LESSON } from "./tutorial-salary";
 import {
   type BoardScene,
@@ -848,4 +850,6 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
   WHAT_TO_BUY_LESSON,
   COMPLETE_LESSON,
   WHEN_TO_RAISE_LESSON,
+  RESERVE_LESSON,
+  ENDGAME_LESSON,
 ];

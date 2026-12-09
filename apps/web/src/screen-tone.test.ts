@@ -50,6 +50,10 @@ const files: Record<string, string> = import.meta.glob(
     // 해설은 사실 조각을 이어 만든다. 설명·질문·해설은 tutorial-salary.test.ts·tutorial-odds.test.ts가 study/tone 판정으로 본다
     "!./galaxy/tutorial-salary.ts",
     "!./galaxy/tutorial-odds.ts",
+    // 은하 「별빛 얼마나 남길까」·「판 끝 셈」: 보기가 단추 글(「운항 중단될 수 있어요」·「그대로예요」)이고 해설은 사실 조각을
+    // 이어 만든다. 설명·질문·해설은 tutorial-reserve.test.ts·tutorial-endgame.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-reserve.ts",
+    "!./galaxy/tutorial-endgame.ts",
     // 화투패 익히기 단원: 보기가 단추 글(「부를 수 있어요」·「가·다」)이고 요약은 다른 단원처럼 마침표 없는 꼬리표다.
     // 설명·질문·해설은 hwatu/learn/card-lessons.test.ts가 study/tone 판정으로 본다
     "!./hwatu/learn/card-lessons.ts",

@@ -48,6 +48,11 @@ export interface BoardScene {
    * 전략 단원(「무엇을 살까」·「언제 올릴까」)이 기본 4인 판으로 셈한다
    */
   players?: 2 | 4;
+  /**
+   * 내가 돌림의 마지막 자리다(판의 첫 차례는 내 다음 자리). 「판 끝 셈」 장면이 쓴다: 마지막 차례(`round`가 판의 차례 수)에
+   * 내 차례를 마치면 판이 끝나, 내 뒤로 아무도 굴리지 않는다
+   */
+  last?: boolean;
 }
 
 /** 배우기 판: 둘이서(나와 입문 컴퓨터), 기본 판, 제철 하늘은 끈다(이용료 계산을 단순하게) */
@@ -110,7 +115,7 @@ export function sceneState(
   scene: BoardScene,
   extra: { deck?: number[] } = {},
 ): GalaxyState {
-  return createGalaxyScenario({
+  const state = createGalaxyScenario({
     board: TUTORIAL_BOARD,
     rules: sceneRules(scene),
     ...(scene.positions ? { positions: scene.positions } : {}),
@@ -123,6 +128,10 @@ export function sceneState(
       : {}),
     ...(extra.deck ? { deck: extra.deck } : {}),
   });
+  // 내가 마지막 자리면 판의 첫 차례는 내 다음 자리다(엔진은 차례가 첫 차례 자리로 돌아올 때 돌림을 센다)
+  return scene.last
+    ? { ...state, starter: 1 % sceneRules(scene).players }
+    : state;
 }
 
 /** 이용료·자산·순위 셈에 드는 판 사실(엔진 `rentOf`·`assetsOf`·`standingsOf`가 읽는 칸만) */
