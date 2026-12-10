@@ -20,8 +20,8 @@ import {
   drillGuide,
   drillMoves,
   drillPlayed,
-  ENDGAME_LIMIT,
   type EndgameDrill,
+  type EndgamePiece,
   type EndgameSet,
   endgamePages,
   findDrill,
@@ -30,6 +30,7 @@ import {
   methodSteps,
   PIECE_WORD,
 } from "../endgame";
+import { useKbnkReady } from "../kbnk-load";
 import { useChessStudyProgress } from "../progress";
 import { useChessSettings } from "../settings";
 import { ChessBoard } from "./ChessBoard";
@@ -59,6 +60,8 @@ export function ChessEndgameScreen({
     ids.some((id) => Boolean(s.records[id])),
   );
   const [reading, setReading] = useState(!tried);
+  // 비숍과 나이트 연습은 메이트 거리 표가 있어야 흑이 받는다. 단원을 읽는 동안 미리 만든다
+  const tableReady = useKbnkReady(found?.set.piece === "BN");
   if (!found) return null;
   if (reading)
     return (
@@ -67,6 +70,17 @@ export function ChessEndgameScreen({
         onStart={() => setReading(false)}
         onExit={onExit}
       />
+    );
+  if (found.set.piece === "BN" && !tableReady)
+    return (
+      <main
+        data-game="chess"
+        className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#1c1917] px-4 text-white"
+      >
+        <p role="status" data-testid="endgame-preparing" className="text-sm">
+          연습판을 준비하는 중이에요.
+        </p>
+      </main>
     );
   return (
     <EndgamePractice
@@ -169,6 +183,7 @@ function missText(
   word: string,
   limit: number,
   goal: (typeof DRILL_GOAL)[keyof typeof DRILL_GOAL],
+  piece: EndgamePiece,
 ): { status: string; hint: string } {
   if (miss === "beaten")
     return {
@@ -180,10 +195,25 @@ function missText(
       status: "스테일메이트예요. 비겼어요.",
       hint: "흑 킹이 체크가 아닌데 갈 칸이 없으면 비겨요. 두기 전에 흑 킹이 갈 칸이 하나라도 남는지 세요.",
     };
+  if (miss === "lost" && piece === "BN")
+    return {
+      status: `흑 킹이 ${obj(word)} 잡을 수 있어요.`,
+      hint: "흑 킹 바로 옆에는 내 킹이나 다른 기물이 지킬 때만 비숍이나 나이트를 둬요. 하나를 잃으면 남은 기물로는 메이트할 수 없어 비겨요.",
+    };
   if (miss === "lost")
     return {
       status: `흑 킹이 ${obj(word)} 잡을 수 있어요.`,
       hint: `흑 킹 바로 옆에는 내 킹이 지킬 때만 ${obj(word)} 둬요. 킹 둘만 남으면 비겨요.`,
+    };
+  if (miss === "limit" && piece === "BN")
+    return {
+      status: `흑이 가장 오래 버티면 ${limit}수 안에 메이트할 수 없게 됐어요.`,
+      hint: "W 기동 수순을 단계마다 차례대로 둬요.",
+    };
+  if (miss === "draw" && piece === "BN")
+    return {
+      status: "흑이 바르게 받으면 비기는 판이 됐어요.",
+      hint: "흑이 바르게 받으면 비숍이나 나이트를 잃거나 메이트할 수 없게 돼요. W 기동 수순을 단계마다 차례대로 둬요.",
     };
   if (miss === "rook")
     return {
@@ -228,7 +258,7 @@ function EndgamePractice({
   /** 목표: 메이트, 폰을 무사히 퀸으로(킹과 폰), 버티기(룩 끝내기 필리도르 자리) */
   const goal = DRILL_GOAL[piece];
   const word = PIECE_WORD[piece];
-  const limit = ENDGAME_LIMIT[piece];
+  const limit = drill.limit;
   const coordinates = useChessSettings((s) => s.coordinates);
   const solve = useChessStudyProgress((s) => s.solve);
   const miss = useChessStudyProgress((s) => s.miss);
@@ -245,7 +275,7 @@ function EndgamePractice({
   const run = usePuzzleRun<DrillBoard, Move>({
     initial: () => start,
     judge: (state, move, step) => {
-      const verdict = judgeDrill(piece, state, move, step);
+      const verdict = judgeDrill(piece, state, move, step, limit);
       played.current = step + 1;
       ending.current = lucenaEnding(state, move);
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
@@ -295,7 +325,7 @@ function EndgamePractice({
   const step = shown
     ? methodSteps(piece).findIndex((s) => s.rule === shown.rule)
     : -1;
-  const failed = missText(lastMiss.current, word, limit, goal);
+  const failed = missText(lastMiss.current, word, limit, goal, piece);
   const nextId = set.drills[index + 1]?.id ?? null;
 
   const play = (move: Move) => {
@@ -392,7 +422,7 @@ function EndgamePractice({
               data-testid="endgame-step"
               className="w-full rounded-xl bg-white/5 p-3 text-left text-sm text-white/85"
             >
-              {`${step + 1}. ${methodSteps(piece)[step]?.name}: ${methodSteps(piece)[step]?.text}`}
+              {`${step + 1}. ${methodSteps(piece)[step]?.name}: ${shown?.note ?? methodSteps(piece)[step]?.text}`}
             </p>
           )}
           <button

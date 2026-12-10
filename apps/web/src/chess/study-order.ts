@@ -23,9 +23,15 @@ export const ROOK_ENDING_SET_IDS: readonly string[] = [
   "end-philidor",
 ];
 
+/**
+ * 비숍과 나이트로 메이트(docs/60 2-3절, 커리큘럼 중급): 룩 끝내기 뒤, 종반 맨 끝에 둔다. 기본 메이트 가운데 가장 어렵고
+ * 수순(W 기동)이 길어, 퀸·룩 메이트와 「막는 줄」 같은 생각을 먼저 익힌 뒤에 한다
+ */
+export const KBNK_SET_IDS: readonly string[] = ["end-bn"];
+
 /** 기본 끝내기 단원(퀸·룩·룩 둘·폰을 퀸으로)의 묶음 id */
 const BASIC_ENDGAME_SET_IDS = ENDGAME_SETS.map((s) => s.id).filter(
-  (id) => !ROOK_ENDING_SET_IDS.includes(id),
+  (id) => !ROOK_ENDING_SET_IDS.includes(id) && !KBNK_SET_IDS.includes(id),
 );
 
 /**
@@ -94,11 +100,12 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
     id: "endgame",
     title: "종반",
     summary:
-      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법을 익혀요.",
+      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법, 비숍과 나이트로 메이트하는 법을 익혀요.",
     setIds: [
       ...BASIC_ENDGAME_SET_IDS,
       ...PAWN_PUZZLE_SET_IDS,
       ...ROOK_ENDING_SET_IDS,
+      ...KBNK_SET_IDS,
     ],
   },
 ];
