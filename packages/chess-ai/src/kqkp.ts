@@ -13,6 +13,7 @@
  * 칸 번호는 엔진과 같다(y*8+x, a8=0·h1=63).
  */
 
+import { PROMOTION_PLIES, shallowValue } from "./stop-line";
 import {
   PROMOTIONS,
   TB_KING,
@@ -23,8 +24,6 @@ import {
   type TbPiece,
   type TbSpace,
   tbHits,
-  tbInCheck,
-  tbMoves,
   tbNear,
   tbSolve,
   tbTable,
@@ -85,45 +84,7 @@ export function kqkpBoard(i: number): KqkpBoard {
   };
 }
 
-/** 승급한 판(백 차례)을 읽는 깊이(플라이): 연습 규칙대로 백의 한 수 */
-export const PROMOTION_PLIES = 1;
-
-/**
- * 짧게 읽은 값: 이 판(짜임 m)에서 `plies` 플라이 안에 메이트하거나 기물이 잡혀 기물 셋 판이 되는 길만 본다.
- * 기물 셋 판은 그 표의 값(정확). 백이 이기면 플라이 + 1, 그 안에 정해지지 않으면 0
- */
-export function shallowValue(m: TbMaterial, s: TbBoard, plies: number): number {
-  // 깊이를 다 쓴 판은 흑이 메이트됐는지만 본다(체크가 아니면 수를 만들지 않는다)
-  if (plies <= 0)
-    return s.stm === "b" && tbInCheck(m, s) && tbMoves(m, s).length === 0
-      ? 1
-      : 0;
-  const moves = tbMoves(m, s);
-  if (moves.length === 0) return s.stm === "b" && tbInCheck(m, s) ? 1 : 0;
-  if (s.stm === "w") {
-    let best = 0;
-    for (const mv of moves) {
-      const v =
-        mv.material === m
-          ? shallowValue(m, mv.after, plies - 1)
-          : tbValue(mv.material, "w", mv.after);
-      if (v > 0 && (best === 0 || v + 1 < best)) best = v + 1;
-    }
-    return best;
-  }
-  let worst = 0;
-  for (const mv of moves) {
-    const v =
-      mv.material === m
-        ? shallowValue(m, mv.after, plies - 1)
-        : tbValue(mv.material, "w", mv.after);
-    if (v === 0) return 0;
-    if (v > worst) worst = v;
-  }
-  return worst + 1;
-}
-
-/** 흑 폰이 잡지 않고 승급한 수의 값을 짧게 읽기로(화면) */
+/** 흑 폰이 잡지 않고 승급한 수의 값을 짧게 읽기로(화면, 연습 규칙은 `stop-line.ts` `shallowValue`) */
 const promotionShallow = (mv: TbMove) =>
   shallowValue(mv.material, mv.after, PROMOTION_PLIES);
 

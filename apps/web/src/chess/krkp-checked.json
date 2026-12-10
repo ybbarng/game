@@ -1,6 +1,6 @@
 {
-  "source": "3459a53ee29841ae",
-  "limits": [9, 11, 13],
+  "source": "98881cf326514e75",
+  "limits": [9, 9, 11],
   "table": {
     "blackWins": 13454,
     "files": [
@@ -61,20 +61,20 @@
       ]
     },
     {
-      "start": "h5 b6 c4 d5",
+      "start": "a1 c6 d4 e3",
+      "planned": true,
+      "moves": 4,
+      "mismatches": [],
+      "rookMove": 2,
+      "rookWins": ["Re6"]
+    },
+    {
+      "start": "h8 e1 h3 d6",
       "planned": true,
       "moves": 6,
       "mismatches": [],
-      "rookMove": 4,
-      "rookWins": ["Rd6"]
-    },
-    {
-      "start": "a8 f8 h4 d5",
-      "planned": true,
-      "moves": 8,
-      "mismatches": [],
-      "rookMove": 5,
-      "rookWins": ["Rd8", "Rf1", "Rf5", "Rg8"]
+      "rookMove": 0,
+      "rookWins": []
     }
   ],
   "sources": [

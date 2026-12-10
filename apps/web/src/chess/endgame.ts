@@ -599,7 +599,6 @@ export function drillBoard(piece: EndgamePiece, fen: string): DrillBoard {
   return { wk, bk, p: board.indexOf(`w${piece}`) };
 }
 
-/** 퀸 대 폰 판을 연습 판으로(킹 자리·퀸 자리도 함께 둔다) */
 /** 룩 대 폰 판을 연습 판으로(킹 자리·룩 자리도 함께 둔다) */
 const withRp = (rp: RpState): DrillBoard => ({
   wk: rp.s.wk,
@@ -608,6 +607,7 @@ const withRp = (rp: RpState): DrillBoard => ({
   rp,
 });
 
+/** 퀸 대 폰 판을 연습 판으로(킹 자리·퀸 자리도 함께 둔다) */
 const withQp = (qp: QpState): DrillBoard => ({
   wk: qp.s.wk,
   bk: qp.s.bk,

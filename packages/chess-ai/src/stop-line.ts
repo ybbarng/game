@@ -9,7 +9,6 @@
  * 칸 번호는 엔진과 같다(y*8+x, a8=0·h1=63).
  */
 
-import { PROMOTION_PLIES, shallowValue } from "./kqkp";
 import {
   type TbBoard,
   type TbMaterial,
@@ -18,6 +17,45 @@ import {
   tbMoves,
   tbValue,
 } from "./tablebase";
+
+/** 승급한 판(백 차례)을 읽는 깊이(플라이): 연습 규칙 「흑이 승급하면 백은 바로 다음 수에 그 기물을 잡거나 메이트한다」대로 백의 한 수 */
+export const PROMOTION_PLIES = 1;
+
+/**
+ * 짧게 읽은 값: 이 판(짜임 m)에서 `plies` 플라이 안에 메이트하거나 기물이 잡혀 기물 셋 판이 되는 길만 본다.
+ * 기물 셋 판은 그 표의 값(정확). 백이 이기면 플라이 + 1, 그 안에 정해지지 않으면 0.
+ * 퀸 대 폰·룩 대 폰의 연습 표(`kqkp.ts`·`krkp.ts`)와 연습 판정(`stopKit`)이 함께 쓴다
+ */
+export function shallowValue(m: TbMaterial, s: TbBoard, plies: number): number {
+  // 깊이를 다 쓴 판은 흑이 메이트됐는지만 본다(체크가 아니면 수를 만들지 않는다)
+  if (plies <= 0)
+    return s.stm === "b" && tbInCheck(m, s) && tbMoves(m, s).length === 0
+      ? 1
+      : 0;
+  const moves = tbMoves(m, s);
+  if (moves.length === 0) return s.stm === "b" && tbInCheck(m, s) ? 1 : 0;
+  if (s.stm === "w") {
+    let best = 0;
+    for (const mv of moves) {
+      const v =
+        mv.material === m
+          ? shallowValue(m, mv.after, plies - 1)
+          : tbValue(mv.material, "w", mv.after);
+      if (v > 0 && (best === 0 || v + 1 < best)) best = v + 1;
+    }
+    return best;
+  }
+  let worst = 0;
+  for (const mv of moves) {
+    const v =
+      mv.material === m
+        ? shallowValue(m, mv.after, plies - 1)
+        : tbValue(mv.material, "w", mv.after);
+    if (v === 0) return 0;
+    if (v > worst) worst = v;
+  }
+  return worst + 1;
+}
 
 /** 연습 판: 기물 짜임, 판, 흑이 승급한 뒤 지난 플라이(승급 전 0) */
 export interface StopState {
@@ -79,12 +117,17 @@ export interface StopConfig<S extends string> {
     mv: TbMove,
     reply: { to: number } | undefined,
   ) => S;
-  /** 수순 만들기에서 잡기·메이트 다음으로 먼저 고를 수(없으면 메이트가 가장 빠른 수) */
+  /**
+   * 수순 만들기에서 잡기·메이트 다음으로 먼저 고를 수(없으면 메이트가 가장 빠른 수). `cands`는 메이트에 가까워지는 수,
+   * `wins`는 이기는 수 모두다(메이트가 가까워지지 않아도 강의의 셈이 줄어드는 수를 고를 때 쓴다. 그런 수는 셈이 줄어드는 것으로
+   * 끝이 보장되어야 한다)
+   */
   prefer?: (
     kit: StopKit<S>,
     st: StopState,
     cands: StopCandidate[],
     pick: (cs: StopCandidate[]) => StopCandidate | null,
+    wins: StopCandidate[],
   ) => StopCandidate | null;
 }
 
@@ -297,7 +340,7 @@ export function stopKit<S extends string>(cfg: StopConfig<S>) {
         );
         const chosen =
           finishing ??
-          cfg.prefer?.(kit as StopKit<S>, st, cands, pick) ??
+          cfg.prefer?.(kit as StopKit<S>, st, cands, pick, all) ??
           pick(cands);
         if (!chosen) throw new Error("이기는 수가 없다");
         const a = play(st, chosen.mv);

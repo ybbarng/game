@@ -1,7 +1,6 @@
 // 「룩 대 폰: 자르기와 경주 세기」 문제(krkp-quiz.ts): 정답이 자르기 정의·경주 셈과 같은지, 오답이 이름 붙은 틀린 생각·셈에서만
 // 나오는지, 문제가 이름 붙인 개념 하나로만 갈리는지(고정 규칙 1절), 지름길(보기 차례·룩 이동 거리·겉모습, 경주는 정답 자리·순위)로
 // 3분의 2 넘게 맞히지 못하는지, 해설이 말하는 사실이 판에서 맞는지.
-import { rpCutOff, rpStart } from "@game/chess-ai";
 import {
   applyMove,
   inCheck,
@@ -139,18 +138,17 @@ describe("정답", () => {
     }
   });
 
-  it("자르기 판정은 엔진의 자르기 판정(`rpCutOff`)과 문제 판·고를 칸·연습 판·그림 판 모두에서 같다", () => {
-    const boards = [
-      ...RP_CASES,
-      ...CUT.flatMap((c) => (c.choices ?? []).map((r) => ({ ...c, r }))),
-      ...[...RP_DRILL_TEXTS.map((d) => d.start), RP_SOURCE.draw.start].map(
-        (s) => ({ wk: s[0], r: s[1], bk: s[2], p: s[3] }),
-      ),
-    ];
-    for (const b of boards)
-      expect(rpCut(b), `${b.r} ${b.bk} ${b.p}`).toBe(
-        rpCutOff(rpStart(b.wk, b.r, b.bk, b.p).s),
-      );
+  it("자르기 판정: 흑 킹(h3)과 폰(d6) 사이 세로줄에 빈 세로줄 한 줄 이상을 두면 자름, 흑 킹 바로 옆 세로줄·폰 뒤·폰 너머·폰이 잡는 칸은 아님", () => {
+    const at = (r: string) => rpCut({ r, bk: "h3", p: "d6" });
+    // e·f 세로줄은 흑 킹과 폰 사이이고 흑 킹(h)과 빈 세로줄이 한 줄 이상
+    expect(["e1", "f8", "e7"].map(at)).toEqual([true, true, true]);
+    // g8은 흑 킹 바로 옆 세로줄, d8은 폰 뒤, c8은 폰 너머, e5는 폰(d6)이 바로 잡을 수 있는 칸
+    expect(["g8", "d8", "c8", "e5"].map(at)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

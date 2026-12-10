@@ -1870,11 +1870,15 @@ test(
     });
     await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText("경주: 룩을 폰 뒤로");
-    // 연습 2: 폰이 d2에 온 4수째에 이기는 수는 룩을 폰 뒤로 옮기는 Rd6뿐이다
+    // 연습 2: 내 킹이 2수 늦고, 폰이 e2에 온 2수째에 이기는 수는 룩을 폰 뒤로 옮기는 Re6뿐이다
     await expect(
-      page.getByText("4수째에는 룩을 d 세로줄의 폰 뒤로 옮기는 수만 이겨요.", {
-        exact: false,
-      }),
+      page.getByText(
+        "폰이 e2에 온 2수째에는 룩을 e 세로줄의 폰 뒤로 옮기는 수만 이겨요.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("2수: 룩을 e6으로 옮겨요.", { exact: false }),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("chess-rp-behind.png"),

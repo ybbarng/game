@@ -390,7 +390,7 @@ describe("룩 대 폰 단원 용어 순서(문장마다)", () => {
     expect(earlyUses(rp, RP_TERMS)).toEqual([]);
   });
 
-  it("문제 묶음 「룩 대 폰: 이기나 비기나」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+  it("문제 묶음 「룩 대 폰: 자르기와 경주 세기」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
     const set = RP_JUDGE_SET;
     const judge: TextPlace[] = [
       ...set.pages.flatMap((page, i) =>

@@ -10,7 +10,7 @@
  * 값은 백이 메이트할 때까지 플라이 + 1, 0이면 백이 이기지 못한다. 칸 번호는 엔진과 같다(y*8+x, a8=0·h1=63).
  */
 
-import { PROMOTION_PLIES, shallowValue } from "./kqkp";
+import { PROMOTION_PLIES, shallowValue } from "./stop-line";
 import {
   PROMOTIONS,
   TB_KING,

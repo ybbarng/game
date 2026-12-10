@@ -902,7 +902,7 @@ const BISHOP_SET: ReadingSet = {
 
 /**
  * 설명 + 보기 퀴즈 묶음: 중반 단원의 판 읽기 넷(배우는 차례)과 종반 단원의 「퀸 대 폰: 이기나 비기나」(`kqkp-quiz.ts`)·
- * 「룩 대 폰: 이기나 비기나」(`krkp-quiz.ts`). 어느 단원에 서는지는 `study-order.ts`가 정한다
+ * 「룩 대 폰: 자르기와 경주 세기」(`krkp-quiz.ts`). 어느 단원에 서는지는 `study-order.ts`가 정한다
  */
 export const READING_SETS: readonly ReadingSet[] = [
   PAWN_SET,

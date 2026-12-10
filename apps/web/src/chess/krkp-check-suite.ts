@@ -198,12 +198,15 @@ export function checkKrkp() {
     const planned = rpLineText(rpPlanLine(rpStart(...d.start)));
     const line = rpDrillLines()[k] as RpLine;
     // 수순의 첫 룩 수 앞 판에서 정확한 표로 이기는 백 수 모두(연습 2 「룩을 폰 뒤로」는 폰 뒤로 가는 수뿐인지 강의가 말한다)
+    // 룩 수가 없는 수순(자르기: 룩은 그 자리에 둔다)은 빈 목록
     const at = line.white.findIndex((m) => m.stage === "rook");
-    const before = rpLineState(line, at);
-    const rookWins = rpMoves(before)
-      .filter((mv) => outcomeOf(mv) === "win")
-      .map((mv) => `${mv.from === before.s.wk ? "K" : "R"}${sqName(mv.to)}`)
-      .sort();
+    const before = at < 0 ? null : rpLineState(line, at);
+    const rookWins = before
+      ? rpMoves(before)
+          .filter((mv) => outcomeOf(mv) === "win")
+          .map((mv) => `${mv.from === before.s.wk ? "K" : "R"}${sqName(mv.to)}`)
+          .sort()
+      : [];
     return {
       start: d.start.join(" "),
       planned: planned === d.text,

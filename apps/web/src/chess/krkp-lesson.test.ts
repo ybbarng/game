@@ -151,16 +151,85 @@ describe("룩 대 폰 연습 수순", () => {
       expect(RP_DRILL_FILES).toContain(l.start.s.b & 7);
   });
 
-  it("경주 연습 둘은 내 킹이 승급 칸에 늦지 않고, 자르기 연습은 룩이 흑 킹을 자른 채 내 킹이 늦은 판에서 시작한다", () => {
+  it("시작 판: 경주 1은 내 킹이 늦지 않고, 경주 2는 2수 늦고, 자르기는 룩이 흑 킹을 자른 채 내 킹이 2수 늦다", () => {
     const [front, behind, cut] = rpDrillLines() as [RpLine, RpLine, RpLine];
-    for (const l of [front, behind]) {
+    const late = (l: RpLine) => {
       const r = rpRace(l.start);
-      expect(r.king).toBeLessThanOrEqual(r.pawn);
-      expect(rpCutOff(l.start.s)).toBe(false);
+      return r.king - r.pawn;
+    };
+    expect([late(front), late(behind), late(cut)]).toEqual([-2, 2, 2]);
+    expect([front, behind, cut].map((l) => rpCutOff(l.start.s))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  /** 수순을 따라가며 백 수마다 두기 전 판·둔 뒤 판을 낸다 */
+  const walk = (line: RpLine) =>
+    line.white.map((w, i) => {
+      const before = rpLineState(line, i);
+      const after = rpPlay(before, rpFind(before, w.from, w.to) as TbMove);
+      return { i, w, before, after, king: w.from === before.s.wk };
+    });
+  const steps = (a: number, b: number) =>
+    Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
+  const inFront = (s: { wk: number; b: number }) =>
+    (s.wk & 7) === (s.b & 7) && s.wk >> 3 > s.b >> 3;
+
+  it("경주 1(강의 「내 킹이 폰 앞으로」): 내 킹 수는 승급 칸 걸음을 줄이거나 폰 앞에 서고, 폰 앞에 선 뒤에는 룩으로 밀어내고 폰을 잡는다", () => {
+    const moves = walk(rpDrillLines()[0] as RpLine);
+    const firstFront = moves.findIndex((m) => inFront(m.after.s));
+    expect(firstFront).toBeGreaterThan(0);
+    for (const m of moves.slice(0, firstFront + 1)) {
+      const promo = 56 + (m.before.s.b & 7);
+      expect(m.king, `${m.i + 1}수`).toBe(true);
+      expect(
+        steps(m.after.s.wk, promo) < steps(m.before.s.wk, promo) ||
+          inFront(m.after.s),
+        `${m.i + 1}수`,
+      ).toBe(true);
     }
-    const r = rpRace(cut.start);
-    expect(r.king).toBeGreaterThan(r.pawn);
-    expect(rpCutOff(cut.start.s)).toBe(true);
+    const rest = moves.slice(firstFront + 1);
+    expect(rest.map((m) => m.w.stage)).toEqual(["rook", "finish"]);
+  });
+
+  it("경주 2(강의 「룩을 폰 뒤로」): 내 킹이 승급 칸 걸음을 줄이며 걷다가, 폰이 2번째 가로줄에 오면 룩을 폰 뒤로 옮기고 승급한 퀸을 잡는다", () => {
+    const line = rpDrillLines()[1] as RpLine;
+    const moves = walk(line);
+    const behind = moves.findIndex(
+      (m) =>
+        !m.king &&
+        (m.after.s.a & 7) === (m.after.s.b & 7) &&
+        m.after.s.a >> 3 < m.after.s.b >> 3,
+    );
+    expect(behind).toBeGreaterThan(0);
+    expect(behind + 1).toBe(
+      (CHECKED.drills[1] as { rookMove: number }).rookMove,
+    );
+    expect(name(moves[behind]?.before.s.b ?? 0)[1]).toBe("2");
+    for (const m of moves.filter((x) => x.king)) {
+      const promo = 56 + (m.before.s.b & 7);
+      expect(steps(m.after.s.wk, promo), `${m.i + 1}수`).toBeLessThan(
+        steps(m.before.s.wk, promo),
+      );
+    }
+    expect(line.black.some((b) => b.promotion === "Q")).toBe(true);
+    expect(moves.at(-1)?.w.stage).toBe("finish");
+    expect(moves.at(-1)?.king).toBe(false);
+  });
+
+  it("자르기(강의 「흑 킹을 떼어 두고 걸어오기」): 룩은 움직이지 않고, 백 수마다 자르기가 남으며 내 킹이 폰에 한 걸음씩 다가가 폰을 잡는다", () => {
+    const moves = walk(rpDrillLines()[2] as RpLine);
+    for (const m of moves) {
+      expect(m.king, `${m.i + 1}수`).toBe(true);
+      expect(steps(m.after.s.wk, m.before.s.b), `${m.i + 1}수`).toBeLessThan(
+        steps(m.before.s.wk, m.before.s.b),
+      );
+      if (m.after.m.black === "P")
+        expect(rpCutOff(m.after.s), `${m.i + 1}수`).toBe(true);
+    }
+    expect(moves.at(-1)?.after.m.black).toBeNull();
   });
 
   it("수순 위 판에서 「수 보기」는 수순의 수이고, 그 글이 말하는 칸은 둘 칸뿐이며 체크를 맞게 말한다", () => {

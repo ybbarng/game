@@ -10,6 +10,9 @@
  * 세 수 이상 늦으면 비긴다. 규칙이 표와 얼마나 맞는지(갈래별 이기는 비율)는 bench 기록 `families`에 있다.
  */
 
+import { rpCutOff } from "@game/chess-ai";
+import { squareAt } from "@game/chess-engine";
+
 /** 문제가 가르치는 개념(머리 주석) */
 export type RpConcept = "cut" | "race";
 
@@ -50,17 +53,16 @@ export const rpLate = (c: Pick<RpCase, "wk" | "p">) =>
 
 /**
  * 룩이 흑 킹을 폰에서 잘라 놓았나: 룩이 흑 킹과 폰 사이 세로줄에 있고, 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있다
- * (`@game/chess-ai` `rpCutOff`와 같은 셈, 시험이 견준다)
+ * (폰이 바로 잡을 수 있는 룩은 뺀다). 셈은 엔진의 `rpCutOff` 하나이고 칸 이름만 바꿔 넘긴다(자르기는 내 킹 자리를 보지 않는다)
  */
-export function rpCut(c: Pick<RpCase, "r" | "bk" | "p">): boolean {
-  const rf = fileOf(c.r);
-  const kf = fileOf(c.bk);
-  const pf = fileOf(c.p);
-  const between = (kf < rf && rf < pf) || (pf < rf && rf < kf);
-  // 폰이 바로 잡을 수 있는 룩(폰 앞 대각선 칸)은 자른 것으로 치지 않는다
-  const taken = rankOf(c.r) === rankOf(c.p) - 1 && Math.abs(rf - pf) === 1;
-  return between && Math.abs(kf - rf) >= 2 && !taken;
-}
+export const rpCut = (c: Pick<RpCase, "r" | "bk" | "p">): boolean =>
+  rpCutOff({
+    stm: "w",
+    wk: -1,
+    bk: squareAt(c.bk),
+    a: squareAt(c.r),
+    b: squareAt(c.p),
+  });
 
 /** 룩이 폰 뒤(같은 세로줄, 폰보다 위 가로줄)에 있나 */
 export const rpBehind = (c: Pick<RpCase, "r" | "p">) =>
