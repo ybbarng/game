@@ -27,11 +27,12 @@ import {
   shortcutHits as sharedShortcutHits,
 } from "@/hwatu/learn/strategy-pick";
 
-import { orderShortcuts } from "./order-quiz";
 import {
+  broughtCardShortcuts,
   FULL,
   type Knows,
   knowingWithout,
+  moreShortcuts,
   PICK_MARGIN,
   STRATEGY_CONCEPTS,
   type StrategyConcept,
@@ -52,13 +53,9 @@ export const NONE: Knows = knowingWithout(...STRATEGY_CONCEPTS);
 
 /* ───────────────────────── 판정 ───────────────────────── */
 
-/** 그 수가 바닥 카드를 먹는가 */
-export const takes = (scene: YakScene, m: Move) =>
-  capturesOf(scene, m).some((id) => id !== m.card);
-
-/** 그 앎으로 본 수의 값(앞 전략 단원 판정) */
-const reviewValue = (scene: YakScene, move: Move, k: Knows): number =>
-  valueWith(scene, move, k);
+/** 그 수로 먹는 바닥 카드(낸 카드 빼고, 바닥에 내려놓으면 빈 배열). 판정·지름길·풀이 글이 함께 쓴다 */
+export const takenBy = (scene: YakScene, m: Move) =>
+  capturesOf(scene, m).filter((id) => id !== m.card);
 
 /** 판정: 보기 가운데 그 앎으로 값이 가장 작은 수(같으면 앞 보기). 단원 정답과 시험이 함께 쓴다 */
 export function badWith(
@@ -69,7 +66,7 @@ export function badWith(
   let worst = 0;
   let worstValue = Infinity;
   for (const [i, m] of options.entries()) {
-    const v = reviewValue(scene, m, k);
+    const v = valueWith(scene, m, k);
     if (v < worstValue - 1e-9) {
       worst = i;
       worstValue = v;
@@ -85,7 +82,7 @@ export function badMargin(
   k: Knows,
 ): number {
   const values = options
-    .map((m) => reviewValue(scene, m, k))
+    .map((m) => valueWith(scene, m, k))
     .sort((a, b) => a - b);
   return (values[1] ?? Infinity) - (values[0] ?? 0);
 }
@@ -96,7 +93,7 @@ export function picksBad(
   options: readonly Move[],
   k: Knows,
 ): boolean {
-  const [first, ...rest] = options.map((m) => reviewValue(scene, m, k));
+  const [first, ...rest] = options.map((m) => valueWith(scene, m, k));
   return Math.min(...rest) - (first ?? Infinity) >= PICK_MARGIN;
 }
 
@@ -123,10 +120,10 @@ export const reviewNaiveAllRight = (
 
 /* ───────────────────────── 지름길 ───────────────────────── */
 
-/** 그 수로 먹는 바닥 카드(낸 카드 빼고) */
+/** 지름길이 보는 먹는 바닥 카드(지름길에는 장면이 꼭 있어야 한다) */
 const takenOf = (scene: YakScene | undefined, m: Move) => {
   if (!scene) throw new Error("먹는 카드를 보는 지름길에 장면이 없다");
-  return capturesOf(scene, m).filter((id) => id !== m.card);
+  return takenBy(scene, m);
 };
 
 const yakCard = (id: string) =>
@@ -145,13 +142,14 @@ const extreme =
   };
 
 /**
- * 「복기」 문제에 더하는 지름길(개념 없이 보기 겉모습만 보는 풀이): 「광 먼저냐 약 먼저냐」 지름길(앞 전략 단원 것을 모두 담는다)에
- * 더해, 나쁜 수를 찾는 물음이라 「가장 작은」 쪽을 고르는 풀이, 바닥 카드를 먹지 않는(먹는) 보기, 약 카드를 바닥에 두는(두지
- * 않는) 보기, 낼 카드 달이 가장 이른·늦은 보기
+ * 「복기」 문제에 더하는 지름길(개념 없이 보기 겉모습만 보는 풀이): 민화투 공용 지름길(「무엇을 먹을까」의 먹는 카드·낼 카드·약
+ * 카드, 가져오는 카드)에 더해, 나쁜 수를 찾는 물음이라 「가장 작은」 쪽을 고르는 풀이, 바닥 카드를 먹지 않는(먹는) 보기, 약
+ * 카드를 바닥에 두는(두지 않는) 보기, 낼 카드 달이 가장 이른·늦은 보기. 같은 달 빼고 고르기는 화투 공용 셈이 늘 더한다
  */
 export function reviewShortcuts(): Shortcut<Move, YakScene>[] {
   return [
-    ...orderShortcuts(),
+    ...moreShortcuts(),
+    ...broughtCardShortcuts(),
     {
       name: "먹는 카드 점수가 가장 작은 보기",
       pick: extreme((s, m) => sumPoints(takenOf(s, m)), -1),

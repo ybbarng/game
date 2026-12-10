@@ -33,7 +33,20 @@ export function aboveOf(p: AboveProblem, option: number): number {
  */
 export type ReviewOnlyFact =
   | { kind: "verdictStep"; step: keyof typeof VERDICT_STEPS; shown: string }
-  | { kind: "above"; problem: number; option: number; shown: string };
+  | { kind: "above"; problem: number; option: number; shown: string }
+  | {
+      kind: "greedy";
+      problem: number;
+      which: "mine" | "expert";
+      shown: string;
+    }
+  | { kind: "loss"; problem: number; shown: string };
+
+/** 「해설 평가 읽기」 기록 한 문제(근거 항목이 보는 것만) */
+export interface ValuedCase {
+  mineValue: number;
+  expertValue: number;
+}
 
 export type ReviewFact = StrategyFact | ReviewOnlyFact;
 
@@ -54,5 +67,22 @@ export const reviewFact = {
     problem,
     option,
     shown: pointsText(aboveOf(p, option)),
+  }),
+  /** 「해설 평가 읽기」 문제의 내 수·고수의 수 중수 어림 값(정수만 고른다) */
+  greedy: (
+    c: ValuedCase,
+    problem: number,
+    which: "mine" | "expert",
+  ): ReviewOnlyFact => ({
+    kind: "greedy",
+    problem,
+    which,
+    shown: `${which === "mine" ? c.mineValue : c.expertValue}점`,
+  }),
+  /** 해설이 쓰는 차이: 고수의 수 − 내 수 */
+  loss: (c: ValuedCase, problem: number): ReviewOnlyFact => ({
+    kind: "loss",
+    problem,
+    shown: `${c.expertValue - c.mineValue}점`,
   }),
 };

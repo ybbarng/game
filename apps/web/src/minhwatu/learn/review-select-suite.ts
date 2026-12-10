@@ -1,21 +1,25 @@
-// 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 「복기」 장면 고르기(docs/60-curriculum-minhwatu.md M13).
-// 굴려 보기·고수 컴퓨터·후보 모으기·조합 찾기는 앞 전략 단원과 같은 화투 공용 틀이다(`collectWith`, `pickCombo`). 이 파일은
-// 「나쁜 수 찾기」에 맞춘 셋을 넘긴다: 판정(review-quiz.ts `badWith`)의 갈림과 보기 꼴, 정답(보기 0번)이 손패의 모든 수 가운데
-// 굴려 본 평균 꼴찌이고 다른 보기보다 기준 넘게 낮은지 보는 굴려 보기 기준, 고수 컴퓨터가 그 수를 고르지 않는지.
+// 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 「복기」 「나쁜 수 찾기」 장면 고르기(docs/60-curriculum-minhwatu.md M13).
+// 굴려 보기·고수 컴퓨터·조합 찾기는 앞 전략 단원과 같은 화투 공용 틀이다(`rollWorlds`, `pickCombo`). 이 파일은 「나쁜 수 찾기」에
+// 맞춘 셋을 넘긴다: 판정(review-quiz.ts `badWith`)의 갈림과 보기 꼴, 정답(보기 0번)이 손패의 모든 수 가운데 굴려 본 평균
+// 꼴찌이고 다른 보기보다 기준 넘게 낮은지 보는 굴려 보기 기준, 고수 컴퓨터가 그 수를 고르지 않는지.
+//
+// 판정이 가르는 장면은 4만 판에 수천 개라 모두 600번씩 굴려 보면 몇 시간이 걸린다. 그래서 적은 세계로 먼저 거르고 남은 후보만
+// 600번 굴린다(`rollCandidates`). 고수 컴퓨터는 조합 찾기가 다 찬 조합을 볼 때만 돌린다(공용 `pickCombo`, 후보마다 한 번).
 
 import { createRng } from "@game/core/rng";
 
 import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
 import { cardKind } from "@/hwatu/learn/strategy-pick";
-import { collectWith } from "@/hwatu/learn/strategy-pool-suite";
 import {
   type Comparison,
-  compareWith,
   type Gap,
   type PlayedScene,
+  pairGap,
+  rollWorlds,
   type Selector,
   type Picked as SharedPicked,
   type Split,
+  summarize,
 } from "@/hwatu/learn/strategy-select-suite";
 
 import {
@@ -32,7 +36,7 @@ import {
   reviewShortcuts,
   reviewSlotSeed,
   reviewSplitting,
-  takes,
+  takenBy,
 } from "./review-quiz";
 import { feedTarget, keepYaks, valueWith } from "./strategy-quiz";
 import {
@@ -62,7 +66,7 @@ export function plainMoves(scene: YakScene): Move[] {
 export function reviewSplitsOf(scene: YakScene): Split<Move, ReviewConcept>[] {
   const moves = plainMoves(scene);
   if (moves.length < REVIEW_OPTION_COUNT) return [];
-  if (moves.every((m) => takes(scene, m))) return [];
+  if (moves.every((m) => takenBy(scene, m).length > 0)) return [];
   if (badMargin(scene, moves, FULL) < PICK_MARGIN) return [];
   const answer = moves[badWith(scene, moves, FULL)] as Move;
   return REVIEW_CONCEPTS.flatMap((concept) => {
@@ -99,9 +103,8 @@ export function reviewOptionsOf(
 }
 
 /**
- * 보기 꼴: 셋, 모두 고르기 칸 없는 수. 그 문제 하나만으로 어느 지름길도 정답을 확실히 고르지 못하는 장면만 쓴다(정답이 거의 늘
- * 약 띠를 내려놓는 수라, 「띠를 고른다」 같은 풀이가 확실히 맞히는 장면은 굴려 보기 전에 거른다. 4만 판에서 판정이 「남의 약 카드
- * 내주지 않기」로 가르는 장면 4,294개 가운데 거르고 남는 것은 70개였다)
+ * 보기 꼴: 셋, 모두 고르기 칸 없는 수. 정답은 바닥에 내려놓는 수이고, 그 카드가 그 개념의 약 카드다(남이 혼자 모으는 약 · 내가
+ * 아직 이룰 수 있는 약). 다른 개념은 문제로 내지 않는다(풀이 글이 없다)
  */
 export function reviewOptionsOk(
   scene: YakScene,
@@ -115,16 +118,10 @@ export function reviewOptionsOk(
   )
     return false;
   const answer = options[0] as Move;
-  // 정답은 바닥에 내려놓는 수이고, 그 카드가 그 개념의 약 카드다(남이 혼자 모으는 약 · 내가 아직 이룰 수 있는 약). 다른 개념은
-  // 문제로 내지 않는다(풀이 글이 없다)
-  if (takes(scene, answer)) return false;
-  if (concept === "feed") {
-    if (!feedTarget(scene, answer.card, true)) return false;
-  } else if (concept === "keep") {
-    if (keepYaks(scene, answer.card, true).length === 0) return false;
-  } else return false;
-  const one = reviewShortcutHits([{ options, at: 0, scene }]);
-  return Math.max(...one.values()) <= 0.5 + 1e-9;
+  if (takenBy(scene, answer).length > 0) return false;
+  if (concept === "feed") return feedTarget(scene, answer.card, true) !== null;
+  if (concept === "keep") return keepYaks(scene, answer.card, true).length > 0;
+  return false;
 }
 
 /* ───────────────────────── 굴려 보기 ───────────────────────── */
@@ -137,45 +134,29 @@ export interface ReviewComparison extends Comparison<Move> {
   above: Gap[];
 }
 
-const meanSe = (xs: readonly number[]) => {
-  const n = xs.length;
-  const mean = xs.reduce((a, b) => a + b, 0) / n;
-  const varr = xs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1);
-  return { diff: mean, se: Math.sqrt(varr / n) };
-};
-
-/**
- * 수들을 같은 세계로 굴려 견준다(공용 `compareWith`와 같은 세계·같은 굴림 씨앗, 결정적). 공용 셈은 차이를 1등과만 재니,
- * 세계마다 낸 점수를 함께 모아 꼴찌와의 차이를 잰다
- */
+/** 수들을 같은 세계로 굴려(공용 `rollWorlds`) 공용 묶음에 꼴찌와의 차이를 더한다(결정적) */
 export function compareReview(
   scene: YakScene,
   moves: readonly Move[],
   worlds: number,
   seed: number,
 ): ReviewComparison {
-  const deltas: number[][] = moves.map(() => []);
-  let k = 0;
-  const base = compareWith(
-    {
-      world: (rng) => worldOf(scene, rng),
-      apply: applyMove,
-      rollout: (state, rng) => {
-        const o = rollout(state, rng);
-        deltas[k++ % moves.length]?.push(o.delta);
-        return o;
-      },
-    },
+  const results = rollWorlds(
+    { world: (rng) => worldOf(scene, rng), apply: applyMove, rollout },
     moves,
     worlds,
     seed,
   );
+  const base = summarize(moves, results, seed);
   let worst = 0;
   for (const [i, s] of base.stats.entries())
     if (s.mean < (base.stats[worst]?.mean ?? Infinity)) worst = i;
-  const low = deltas[worst] ?? [];
-  const above = deltas.map((d) => meanSe(d.map((x, w) => x - (low[w] ?? 0))));
-  return { ...base, worst, above };
+  const low = results.deltas[worst] ?? [];
+  return {
+    ...base,
+    worst,
+    above: results.deltas.map((d) => pairGap(d, low)),
+  };
 }
 
 /**
@@ -208,13 +189,18 @@ export const expertAvoids = (scene: YakScene, bad: Move) =>
 export type ReviewPicked = SharedPicked<YakScene, Move, ReviewConcept> & {
   comparison: ReviewComparison;
 };
-export type ReviewCandidate = Omit<ReviewPicked, "at">;
+/** 굴려 보기 전의 후보(굴려 보면 `comparison`을 채운다) */
+export type ReviewCandidate = Omit<ReviewPicked, "at" | "comparison"> & {
+  comparison?: ReviewComparison;
+};
 
 export interface ReviewSelectParams {
   /** 둬 볼 판 수와 첫 시드(셋이서, 다른 단원과 겹치지 않게) */
   games: number;
   seedStart: number;
   worlds: number;
+  /** 거르기(`rollCandidates`)에서 굴려 볼 세계 수 */
+  screenWorlds: number;
   /** 개념마다 문제 수(0이면 그 개념 문제는 내지 않는다) */
   perConcept: Record<ReviewConcept, number>;
   /** 문제 조합 찾기에서 볼 부분 조합 수의 상한 */
@@ -223,18 +209,17 @@ export interface ReviewSelectParams {
 
 /**
  * 기록(review-bench.json)을 만든 값. 첫 시드는 약 막기(70,000)·무엇을 먹을까(90,000)·바닥에 둘 때(400,000~)·광 먼저냐 약
- * 먼저냐(700,000)와 겹치지 않게 둔다. 4만 판에서 굴려 보기 기준까지 지난 후보는 내 약 카드 지키기 16, 남의 약 카드 내주지 않기
- * 6개다. 내주기 다섯은 묶음 검사를 지나는 조합이 없어 넷이고, 지키기는 개념 둘이 고르게 섞이게 여섯으로 둔다(여덟까지 조합이 있다).
- * 죽은 약은 판정이 가르는 장면이 모두 카드 점수만 보는 판정으로도 풀려 문제로 내지 않는다
+ * 먼저냐(700,000)와 겹치지 않게 둔다. 죽은 약은 판정이 가르는 장면이 모두 카드 점수만 보는 판정으로도 풀려 문제로 내지 않는다
  */
 export const REVIEW_SELECT: ReviewSelectParams = {
   games: 40_000,
   seedStart: 800_000,
   worlds: 600,
+  screenWorlds: 100,
   perConcept: {
     finish: 0,
     progress: 0,
-    feed: 4,
+    feed: 6,
     keep: 6,
     block: 0,
     dead: 0,
@@ -250,7 +235,7 @@ export function* reviewScenes(
     yield { ...s, game: p.seedStart + s.game };
 }
 
-/** 화투 공용 고르기 틀에 넘기는 셋. 「정답」 자리에는 가장 나쁜 수를 넘긴다 */
+/** 화투 공용 고르기 틀에 넘기는 셋. 「정답」 자리에는 가장 나쁜 수를, 고수 확인에는 그 수를 고르지 않는지를 넘긴다 */
 export function reviewSelector(
   p: ReviewSelectParams,
 ): Selector<YakScene, Move, ReviewConcept> {
@@ -276,24 +261,86 @@ export function reviewSelector(
   };
 }
 
-/** 후보 모으기: 판정·개념 짝·보기 꼴·굴려 보기 기준을 지나는 장면 모두(공용 `collectWith`). 개념은 모두 모은다 */
+/** 후보 모으기(굴려 보기 없이): 판정·개념 짝·보기 꼴을 지나는 장면 모두. 한 장면에서 개념 여럿이 갈리면 모두 */
 export function collectReview(
   p: ReviewSelectParams,
   log?: (line: string) => void,
 ): ReviewCandidate[] {
-  const all = {
-    ...reviewSelector(p),
-    concepts: REVIEW_CONCEPTS,
-  };
-  return collectWith(all, reviewScenes(p), log) as ReviewCandidate[];
+  const out: ReviewCandidate[] = [];
+  for (const s of reviewScenes(p)) {
+    if (sceneProblems(s.scene).length > 0) continue;
+    for (const split of reviewSplitsOf(s.scene)) {
+      const options = reviewOptionsOf(s.scene, split);
+      if (!reviewOptionsOk(s.scene, options, split.concept)) continue;
+      const splitting = reviewSplitting(s.scene, options);
+      if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
+      out.push({ ...s, concept: split.concept, options });
+    }
+    if (s.turn === 0 && (s.game - p.seedStart) % 10_000 === 9_999)
+      log?.(
+        `장면 모으는 중: ${s.game - p.seedStart + 1}판, 후보 ${out.length}`,
+      );
+  }
+  return out;
+}
+
+/**
+ * 굴려 보기로 후보 거르기. 모두를 600번씩 굴리면 몇 시간이 걸려 두 번에 나눈다.
+ * 1. 거르기: 후보마다 적은 세계(`screenWorlds`)로 굴려, 정답이 평균 꼴찌이고 다른 보기가 거르기 폭(`SCREEN_GAP`) 넘게 높은
+ *    후보만 남긴다(표준오차는 보지 않는다).
+ * 2. 기준: 남은 후보를 `worlds`번 굴려 기록 기준(`reviewPasses`)을 넘는 후보만 문제 후보로 둔다. 기록에는 이 굴려 보기만 남는다.
+ * 거르기는 판정이 아니라 시간을 줄이는 셈이라, 기준을 넘을 후보를 놓칠 수 있다(그만큼 문제 후보가 줄 뿐 틀린 문제는 생기지 않는다)
+ */
+export const SCREEN_GAP = 3;
+export function rollCandidates(
+  p: ReviewSelectParams,
+  pool: readonly ReviewCandidate[],
+  log?: (line: string) => void,
+) {
+  const counts = { screened: 0, rolled: 0, passed: 0 };
+  const out: ReviewCandidate[] = [];
+  const seen = new Map<YakScene, ReviewComparison>();
+  for (const [i, c] of pool.entries()) {
+    const quick = compareReview(
+      c.scene,
+      plainMoves(c.scene),
+      p.screenWorlds,
+      c.game,
+    );
+    const worst = quick.stats[quick.worst]?.move;
+    const near =
+      !!worst &&
+      sameMove(worst, c.options[0] as Move) &&
+      c.options.slice(1).every((o) => {
+        const k = quick.stats.findIndex((s) => sameMove(s.move, o));
+        return (quick.above[k]?.diff ?? 0) > SCREEN_GAP;
+      });
+    if (near) {
+      counts.screened++;
+      const full =
+        seen.get(c.scene) ??
+        compareReview(c.scene, plainMoves(c.scene), p.worlds, c.game);
+      seen.set(c.scene, full);
+      counts.rolled++;
+      if (reviewPasses(full, c.options)) {
+        counts.passed++;
+        out.push({ ...c, comparison: full });
+      }
+    }
+    if ((i + 1) % 100 === 0)
+      log?.(
+        `굴려 보는 중: ${i + 1}/${pool.length}, 거르기 지남 ${counts.screened}, 기준 넘음 ${counts.passed}`,
+      );
+  }
+  return { candidates: out, counts };
 }
 
 /** 후보를 찾아보는 차례를 정하는 흔한 지름길(덜 맞히는 후보부터 보면 묶음 검사를 지나는 조합에 빨리 닿는다) */
 export const REVIEW_COMMON_SHORTCUTS = [
   "먹는 카드 점수가 가장 작은 보기",
-  "가져오는 카드 점수가 가장 작은 보기",
   "바닥 카드를 먹지 않는 보기",
   "약 카드를 바닥에 두는 보기",
+  "고른다 ribbon",
 ] as const;
 
 const commonHits = (c: ReviewCandidate) => {
@@ -301,7 +348,7 @@ const commonHits = (c: ReviewCandidate) => {
   return REVIEW_COMMON_SHORTCUTS.reduce((n, k) => n + (h.get(k) ?? 0), 0);
 };
 
-/** 문제 조합 찾기: 흔한 지름길을 덜 맞히는 차례(같으면 판·차례)로 공용 `pickCombo` */
+/** 문제 조합 찾기: 흔한 지름길을 덜 맞히는 차례(같으면 판·차례)로 공용 `pickCombo`, 굴려 보기는 다 찬 조합에서 */
 export function pickReview(
   p: ReviewSelectParams,
   pool: readonly ReviewCandidate[],
@@ -318,24 +365,35 @@ export function pickReview(
     );
   return pickCombo(
     reviewSelector(p),
-    cands,
+    cands as Omit<ReviewPicked, "at">[],
     { searchLimit: p.searchLimit, more: reviewShortcuts, brought: capturesOf },
     log,
   );
 }
 
-/** 장면 고르기 전체: 후보 모으기, 문제 조합 */
+/** 장면 고르기 전체: 후보 모으기, 굴려 보기로 거르기, 문제 조합 */
 export function selectReview(
   p: ReviewSelectParams,
   log?: (line: string) => void,
 ) {
-  let seen = 0;
-  const pool = collectReview(p, (line) => {
-    if (++seen % 100 === 0)
-      log?.(`후보 모으는 중: 굴려 본 장면 ${seen}개, ${line}`);
-  });
-  log?.(
-    `후보 ${pool.length}개 모음(${REVIEW_CONCEPTS.map((c) => `${c} ${pool.filter((x) => x.concept === c).length}`).join(", ")})`,
+  const pool = collectReview(p, log);
+  const byConcept = (xs: readonly ReviewCandidate[]) =>
+    REVIEW_CONCEPTS.map(
+      (c) => `${c} ${xs.filter((x) => x.concept === c).length}`,
+    ).join(", ");
+  log?.(`판정 후보 ${pool.length}개 모음(${byConcept(pool)})`);
+  const rolled = rollCandidates(
+    p,
+    pool.filter((c) => p.perConcept[c.concept] > 0),
+    log,
   );
-  return { pool, ...pickReview(p, pool, log) };
+  log?.(
+    `굴려 보기 기준을 넘은 후보 ${rolled.candidates.length}개(${byConcept(rolled.candidates)})`,
+  );
+  return {
+    pool,
+    passing: rolled.candidates,
+    ...rolled.counts,
+    ...pickReview(p, rolled.candidates, log),
+  };
 }

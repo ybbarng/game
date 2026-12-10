@@ -1,7 +1,8 @@
 /*
  * 민화투 배우기 고급 판단 「복기」 단원(docs/60-curriculum-minhwatu.md 4절, M13).
  * - 설명 쪽에서 다시 보기 해설의 평가 뜻(고수와 같은 수면 좋은 수, 다르면 중수 어림 값 차이로 나눈다)과 그 평가의 한계를
- *   가르치고, 문제(미션 「나쁜 수 찾기」)에서 정해 둔 판의 한 차례를 다시 보며 내면 가장 손해인 카드를 찾는다.
+ *   가르치고, 「해설 평가 읽기」 문제(review-verdict.ts)에서 해설이 붙일 평가를 고른 뒤, 「나쁜 수 찾기」 문제에서 정해 둔 판의
+ *   한 차례를 다시 보며 내면 가장 손해인 카드를 찾는다. 두 문제 묶음이 이 단원의 미션이다.
  * - 문제의 장면은 bench 기록(review-bench.json)에서 읽는다. 장면 고르기 도구(review-select-suite.ts)가 고정 씨앗으로 컴퓨터끼리
  *   둔 판에서 골랐고, 정답은 컴퓨터 비교(굴려 보기 평균이 손패의 모든 수 가운데 꼴찌이고 다른 보기보다 기준 넘게 낮은 수)로
  *   정했다. 다시 보기 해설(`explainMinhwatu`)은 정답 기준으로 쓰지 않는다.
@@ -13,11 +14,19 @@ import { YAK_CARDS, YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { obj, subj, topic } from "@/lib/josa";
+import { copula, obj, subj, topic } from "@/lib/josa";
 
 import BENCH from "./review-bench.json";
 import { type ReviewFact, reviewFact, toldReview } from "./review-facts";
-import { REVIEW_LESSON_ID, type ReviewConcept } from "./review-quiz";
+import { REVIEW_LESSON_ID, type ReviewConcept, takenBy } from "./review-quiz";
+import {
+  type VerdictCase,
+  type VerdictWay,
+  verdictLabel,
+  verdictOptions,
+  verdictWith,
+  WRONG_WAYS,
+} from "./review-verdict";
 import { strategyFact } from "./strategy-facts";
 import { fedAdd } from "./strategy-lessons";
 import { feedTarget, keepYaks } from "./strategy-quiz";
@@ -35,7 +44,6 @@ import {
   yaksText,
 } from "./yak-lessons";
 import {
-  capturesOf,
   ME,
   type Move,
   problemKey,
@@ -78,7 +86,20 @@ export interface ReviewRecord {
   perConcept: Record<ReviewConcept, number>;
   searchLimit: number;
   candidates: Record<ReviewConcept, number>;
+  screenWorlds: number;
+  /** 적은 세계로 거르기를 지난 후보 수, 600번 굴린 수, 기준을 넘은 수 */
+  screened: number;
+  rolled: number;
+  passed: number;
   problems: ReviewProblem[];
+  /** 「해설 평가 읽기」 문제(review-verdict-suite.ts가 고름) */
+  verdict: {
+    games: number;
+    seedStart: number;
+    count: number;
+    candidates: number;
+    problems: VerdictCase[];
+  };
 }
 
 export const REVIEW_RECORD = BENCH as unknown as ReviewRecord;
@@ -137,7 +158,7 @@ const commentaryPage = () =>
       "다시 보기 해설은 내 수마다 평가를 붙여요. 이 사이트에서 가장 센 컴퓨터 「고수」가 같은 자리에서 고르는 수와 견줘서, 같은 수면 **좋은 수**예요.",
       `고수와 다른 수면 보통 실력 컴퓨터 「중수」가 수를 고를 때 쓰는 어림 값으로 두 수를 견줘요. 어림 값은 그 차례에 먹는 카드 점수에, 약 카드를 채우거나 남의 약을 막는 값을 더하고, 바닥에 내려놓은 카드를 남이 먹어 갈 위험을 뺀 값이고, 클수록 나은 수로 봐요. 내 수의 어림 값이 고수의 수보다 작은 만큼이 ${say(reviewFact.verdictStep("good"))} 이하면 이것도 좋은 수, ${say(reviewFact.verdictStep("fine"))} 이하면 **괜찮은 수**, ${say(reviewFact.verdictStep("slip"))} 이하면 **아쉬운 수**, 그보다 크면 **나쁜 수**예요.`,
       "이 평가는 실마리예요. 고수가 고른 수도 늘 가장 좋은 것은 아니고, 어림 값은 빨리 셈하려고 줄인 값이라 판 끝까지 쳐 본 결과와 다를 때가 있어요. 내 수의 어림 값이 고수의 수보다 크면, 고수와 다른 수라도 좋은 수로 나와요.",
-      "그래서 해설에 「고수라면 다른 수」가 나오면 평가 이름만 보지 말고, 그 차례를 다음 쪽의 판단으로 다시 따져 봐요. 이 단원 문제는 정해 둔 판의 한 차례를 다시 보며 내면 가장 손해인 카드를 찾는 연습이에요.",
+      "그래서 해설에 「고수라면 다른 수」가 나오면 평가 이름만 보지 말고, 그 차례를 뒤에 나오는 판단으로 다시 따져 봐요. 먼저 해설이 붙인 평가를 읽어 보고, 그다음 정해 둔 판의 한 차례를 다시 보며 내면 가장 손해인 카드를 찾아요.",
     ],
   }));
 
@@ -147,7 +168,7 @@ const findPage = () =>
     kind: "explain",
     title: "나쁜 수 찾기",
     body: [
-      "이 단원 문제는 모두 손패 하나를 바닥에 내려놓은 수가 가장 손해인 장면이에요. 바닥에 내려놓을 카드를 고를 때 따질 판단 둘을 다시 볼게요.",
+      "손패에서 바닥 카드와 짝이 없는 카드를 내면 바닥에 내려놓게 돼요. 내려놓은 카드는 다른 사람이 같은 달 카드로 먹을 수 있어서, 그 카드가 누구의 약 카드인지에 따라 손해가 커져요. 그때 따질 판단 둘을 다시 볼게요.",
       "약 카드를 한 사람만 먹었고 그 사람이 아직 그 약을 이룰 수 있으면, 그 사람이 그 약을 **혼자 모은다**고 해요.",
       "**남의 약 카드 내주지 않기**: 다른 사람 한 명이 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 많아요. 그 사람이 먹으면 약에 더 가까워지고, 약을 이루면 나는 그 약 점수를 내야 해요. 초약·풍약·비약은 한 달 카드를 모두 모으는 약이라, 그 약의 달 카드는 피도 약 카드예요.",
       "**내 약 카드 지키기**: 남이 약 카드를 하나도 먹지 않은 약은 내가 아직 이룰 수 있어요. 그 약 카드를 바닥에 두면 남이 먹는 순간 나는 그 약을 이룰 수 없어요. 내가 그 약 카드를 많이 먹었을수록 손해가 커요.",
@@ -163,15 +184,11 @@ const findPage = () =>
 export const REVIEW_QUESTION = (count: number) =>
   `셋이서 기본 규칙으로 치는 민화투를 다시 보기로 보고 있어요. 내 차례를 시작할 때 내 자리에서 보이는 카드예요. 내 다음은 지우, 그다음은 하준 차례예요. 손패의 ${TAGS.slice(0, count).join("·")} 가운데 어느 카드를 냈다면 가장 손해였을까요?`;
 
-/** 그 수로 먹을 바닥 카드 */
-const floorTaken = (scene: YakScene, move: Move) =>
-  capturesOf(scene, move).filter((id) => id !== move.card);
-
 /** 보기 줄: 먹는 카드, 또는 내려놓는다는 것과 그 카드가 누구의 약 카드인지 */
 function moveLine(scene: YakScene, move: Move, tag: string, say: Say): string {
   const name = optionName(tag);
   const card = `${name}(${say(quizFact.card(move.card))})`;
-  const got = floorTaken(scene, move);
+  const got = takenBy(scene, move);
   if (got.length > 0)
     return `${obj(card)} 내면 바닥의 ${obj(got.map((id) => say(quizFact.card(id))).join("·"))} 먹어요.`;
   const fed = feedTarget(scene, move.card, true);
@@ -220,12 +237,17 @@ function reasonLine(p: ReviewProblem, tags: string[], say: Say): string {
     const name = YAK_NAMES[fed.yak];
     const pile = scene.captured[fed.seat] ?? [];
     const add = fedAdd(fed.yak);
+    // 근거 항목은 글에 나오는 차례대로 센다
+    const have = say(quizFact.have(scene.captured, fed.seat, fed.yak));
+    const done = yakHave(pile, fed.yak) + add >= YAK_CARDS[fed.yak].length;
+    const after = done
+      ? ""
+      : subj(say(strategyFact.haveAfter(pile, fed.yak, add)));
     const pay = obj(say(ruleFact.yakValue(fed.yak)));
-    const outcome =
-      yakHave(pile, fed.yak) + add >= YAK_CARDS[fed.yak].length
-        ? `${obj(a)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${obj(name)} 바로 이룰 수 있어요. 그러면 나는 ${pay} 내요.`
-        : `${obj(a)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${name} 카드가 ${subj(say(strategyFact.haveAfter(pile, fed.yak, add)))} 될 수 있어요. ${subj(who)} ${obj(name)} 이루면 나는 ${pay} 내요.`;
-    return `${who}의 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, fed.seat, fed.yak))} 있어요. ${outcome} ${naive}`;
+    const outcome = done
+      ? `${obj(a)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${obj(name)} 바로 이룰 수 있어요. 그러면 나는 ${pay} 내요.`
+      : `${obj(a)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${name} 카드가 ${after} 될 수 있어요. ${subj(who)} ${obj(name)} 이루면 나는 ${pay} 내요.`;
+    return `${who}의 먹은 패에 ${name} 카드가 ${have} 있어요. ${outcome} ${naive}`;
   }
   const yaks: YakId[] = keepYaks(scene, answer.card, true);
   if (yaks.length === 0) throw new Error("정답 카드가 내 약 카드가 아니다");
@@ -282,6 +304,73 @@ function problemQuiz(index: number): Quiz {
   return made;
 }
 
+/* ───────────────────────── 해설 평가 읽기 ───────────────────────── */
+
+/** 「해설 평가 읽기」 단계: 기록 번호와 그 문제 */
+export const REVIEW_STEP_VERDICT = new Map<
+  Quiz,
+  { index: number; case: VerdictCase }
+>();
+
+/** 그 틀린 생각이 낸 평가를 짚는 문장 */
+const WRONG_LINES: Record<
+  Exclude<VerdictWay, "right">,
+  (label: string) => string
+> = {
+  reversed: (label) =>
+    `내 수에서 고수의 수를 빼는 거꾸로 셈을 하면 ${label}로 잘못 읽어요.`,
+  strict: (label) =>
+    `차이가 경계 값과 같을 때 그 위 평가에 넣지 않으면 ${label}로 잘못 읽어요.`,
+  alwaysBad: () => "고수와 다른 수라고 모두 나쁜 수는 아니에요.",
+};
+
+function verdictQuiz(index: number): Quiz {
+  const c = REVIEW_RECORD.verdict.problems[index];
+  if (!c) throw new Error(`기록에 해설 평가 문제가 없다: ${index}`);
+  const a = c.mineValue;
+  const b = c.expertValue;
+  const { options, answer } = verdictOptions(a, b);
+  const right = verdictWith("right", a, b);
+  const label = verdictLabel(right);
+  const made = collect<Quiz>((say) => {
+    const mine = `가 카드(${say(quizFact.card(c.mine.card))})`;
+    const expert = `나 카드(${say(quizFact.card(c.expert.card))})`;
+    // 근거 항목은 글에 나오는 차례대로 센다(시험이 글 속 차례와 견준다)
+    const range = () =>
+      right === "good"
+        ? `${say(reviewFact.verdictStep("good"))} 이하라`
+        : right === "fine"
+          ? `${say(reviewFact.verdictStep("good"))}보다 크고 ${say(reviewFact.verdictStep("fine"))} 이하라`
+          : `${say(reviewFact.verdictStep("fine"))}보다 크고 ${say(reviewFact.verdictStep("slip"))} 이하라`;
+    const gap = () => {
+      if (a >= b)
+        return `가 카드의 어림 값이 나 카드보다 작지 않으니, 고수와 다른 수라도 ${copula(label)}.`;
+      const loss = say(reviewFact.loss(c, index));
+      return `가 카드가 나 카드보다 어림 값이 ${loss} 작고, 그 차이가 ${range()} ${copula(label)}.`;
+    };
+    const intro = `${obj(mine)} 냈고 고수라면 ${obj(expert)} 내니, 두 수의 어림 값을 견줘요.`;
+    const gapLine = gap();
+    const seen = new Set([right]);
+    const wrong = WRONG_WAYS.flatMap((w) => {
+      const v = verdictWith(w, a, b);
+      if (seen.has(v)) return [];
+      seen.add(v);
+      return [WRONG_LINES[w as Exclude<VerdictWay, "right">](verdictLabel(v))];
+    });
+    return {
+      kind: "quiz",
+      question: `셋이서 기본 규칙으로 치는 민화투를 다시 보기로 보고 있어요. 이 차례에 나는 손패의 가 카드를 냈고, 해설은 고수라면 나 카드를 낸다고 했어요. 중수 어림 값은 가 카드가 ${say(reviewFact.greedy(c, index, "mine"))}, 나 카드가 ${copula(say(reviewFact.greedy(c, index, "expert")))}. 해설은 가 카드에 어떤 평가를 붙였을까요?`,
+      scene: problemPicture(c.scene, [c.mine, c.expert]),
+      options: options.map(verdictLabel),
+      answer,
+      ordered: true,
+      explain: [intro, gapLine, ...wrong].join(" "),
+    };
+  });
+  REVIEW_STEP_VERDICT.set(made, { index, case: c });
+  return made;
+}
+
 /* ───────────────────────── 단원 ───────────────────────── */
 
 export interface ReviewLesson {
@@ -291,16 +380,19 @@ export interface ReviewLesson {
   steps: (Explain | Quiz)[];
 }
 
-/** 「복기」 단원(설명 셋 뒤에 문제, 처음 쓸 때 한 번 만든다) */
+/**
+ * 「복기」 단원(처음 쓸 때 한 번 만든다): 규칙 → 해설 읽기 설명 → 해설 평가 읽기 문제 → 나쁜 수 찾기 설명 → 나쁜 수 찾기 문제
+ */
 let made: ReviewLesson | null = null;
 export function reviewLessonOnce(): ReviewLesson {
   made ??= {
     id: REVIEW_LESSON_ID,
     title: "복기",
-    summary: "다시 보기 해설을 읽고 정해 둔 판에서 나쁜 수를 찾는다",
+    summary: "다시 보기 해설의 평가를 읽고 정해 둔 판에서 나쁜 수를 찾는다",
     steps: [
       rulesPage(),
       commentaryPage(),
+      ...REVIEW_RECORD.verdict.problems.map((_, i) => verdictQuiz(i)),
       findPage(),
       ...REVIEW_RECORD.problems.map((_, i) => problemQuiz(i)),
     ],

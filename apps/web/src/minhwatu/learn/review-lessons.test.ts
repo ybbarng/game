@@ -25,6 +25,7 @@ import {
   REVIEW_RECORD,
   REVIEW_STEP_FACTS,
   REVIEW_STEP_PROBLEM,
+  REVIEW_STEP_VERDICT,
   type ReviewProblem,
 } from "./review-lessons";
 import {
@@ -45,6 +46,13 @@ import {
   reviewOptionsOk,
   reviewSelector,
 } from "./review-select-suite";
+import {
+  verdictLabel,
+  verdictOptions,
+  verdictWith,
+  WRONG_WAYS,
+} from "./review-verdict";
+import { greedyOf, verdictFaults } from "./review-verdict-suite";
 import {
   reviewSourceCount,
   reviewSourceHash,
@@ -74,6 +82,12 @@ const PROBLEMS = REVIEW_RECORD.problems;
 const PROBLEM_STEPS = STEPS.flatMap((s) => {
   if (s.kind !== "quiz") return [];
   const data = REVIEW_STEP_PROBLEM.get(s);
+  return data ? [{ step: s, data }] : [];
+});
+const VERDICTS = REVIEW_RECORD.verdict.problems;
+const VERDICT_STEPS_LIST = STEPS.flatMap((s) => {
+  if (s.kind !== "quiz") return [];
+  const data = REVIEW_STEP_VERDICT.get(s);
   return data ? [{ step: s, data }] : [];
 });
 const CASES = PROBLEMS.map(
@@ -117,8 +131,8 @@ const myOpenYaks = (scene: YakScene, card: string) =>
 
 describe("bench 기록과 단원 자리", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 review.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    // 「무엇을 먹을까」 기록의 소스 + 지름길을 빌려 오는 「광 먼저냐 약 먼저냐」 판정과 그것이 쓰는 확률 공용 셈·이 단원 판정·장면 고르기·조합 찾기 5
-    expect(reviewSourceCount()).toBe(strategySourceCount() + 5);
+    // 「무엇을 먹을까」 기록의 소스 + 이 단원 판정·장면 고르기 넷(나쁜 수 찾기·해설 평가 읽기), 다시 보기 해설과 평가 경계 둘, 조합 찾기 1
+    expect(reviewSourceCount()).toBe(strategySourceCount() + 7);
     expect(RECORD.source).toBe(reviewSourceHash());
   });
 
@@ -135,7 +149,7 @@ describe("bench 기록과 단원 자리", () => {
     expect(REVIEW_SELECT.perConcept.keep).toBeGreaterThanOrEqual(4);
   });
 
-  it("「광 먼저냐 약 먼저냐」 바로 뒤, 실전 앞에 설명 셋(「카드 점수와 약」·「다시 보기 해설 읽기」·「나쁜 수 찾기」) → 문제", () => {
+  it("「광 먼저냐 약 먼저냐」 바로 뒤, 실전 앞에: 규칙 → 해설 읽기 설명 → 해설 평가 읽기 문제 → 나쁜 수 찾기 설명 → 나쁜 수 찾기 문제", () => {
     const ids = LESSONS.map((l) => l.id);
     expect(ids[ids.indexOf("strategy-order") + 1]).toBe(REVIEW_LESSON_ID);
     expect(ids[ids.indexOf(REVIEW_LESSON_ID) + 1]).toBe("real");
@@ -143,9 +157,13 @@ describe("bench 기록과 단원 자리", () => {
       [
         "카드 점수와 약",
         "다시 보기 해설 읽기",
+        ...VERDICTS.map(() => "quiz"),
         "나쁜 수 찾기",
         ...PROBLEMS.map(() => "quiz"),
       ],
+    );
+    expect(VERDICT_STEPS_LIST.map((q) => q.data.index)).toEqual(
+      VERDICTS.map((_, i) => i),
     );
   });
 });
@@ -278,6 +296,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         "약 카드를 바닥에 두는 보기",
         "고른다 ribbon",
         "낼 카드 점수가 가장 작은 보기",
+        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 보기 · 고른다 낼 카드 ribbon 보기",
       ])
         expect(hits.get(name), name).toBeDefined();
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, g.length));
@@ -287,6 +306,18 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       ).length;
       expect(naiveRight).toBeLessThan(g.length / 2);
     }
+  });
+
+  it("카드 점수만 보는 판정은 단원 열두 문제 가운데 넷, 개념마다 여섯 가운데 둘만 맞힌다(문서 docs/60 M13과 같은 숫자)", () => {
+    const right = (c?: string) =>
+      PROBLEMS.filter(
+        (p) =>
+          (!c || p.concept === c) && reviewNaiveAllRight(p.scene, p.options),
+      ).length;
+    expect(PROBLEMS).toHaveLength(12);
+    expect(right()).toBe(4);
+    expect(right("feed")).toBe(2);
+    expect(right("keep")).toBe(2);
   });
 });
 
@@ -299,6 +330,78 @@ describe("다시 보기 해설의 평가 경계", () => {
     expect(verdictOf(VERDICT_STEPS.fine + 0.01)).toBe("slip");
     expect(verdictOf(VERDICT_STEPS.slip)).toBe("slip");
     expect(verdictOf(VERDICT_STEPS.slip + 0.01)).toBe("bad");
+  });
+});
+
+describe("해설 평가 읽기 문제", () => {
+  const VCASES = VERDICTS.map(
+    (c, i) =>
+      [
+        `${i}번 ${c.game}/${c.turn} 내 수 ${c.mineValue} · 고수 ${c.expertValue}`,
+        c,
+      ] as const,
+  );
+  const stepOfCase = (i: number) =>
+    (VERDICT_STEPS_LIST[i] as (typeof VERDICT_STEPS_LIST)[number]).step;
+
+  it.each(VCASES)(
+    "%s: 장면은 화투 공용 판정을 지나고, 두 수의 중수 어림 값은 기록과 같은 정수다(다시 보기 해설과 같은 셈으로 따로 셈)",
+    (_n, c) => {
+      expect(sceneProblems(c.scene)).toEqual([]);
+      expect(sameMove(c.mine, c.expert)).toBe(false);
+      // 기록(JSON)은 -0을 0으로 적으니 0을 더해 맞춘다
+      expect(greedyOf(c.scene, c.mine) + 0).toBe(c.mineValue);
+      expect(greedyOf(c.scene, c.expert) + 0).toBe(c.expertValue);
+      expect(Number.isInteger(c.mineValue)).toBe(true);
+      expect(Number.isInteger(c.expertValue)).toBe(true);
+    },
+  );
+
+  it.each(VCASES)(
+    "%s: 개념 짝 — 바른 셈은 정답을 고르고, 이 개념을 모르는 풀이(고수와 다르면 나쁜 수)는 틀린다. 단원의 다른 개념(내주기·지키기)은 이 셈에 들지 않아 그것만 모르는 풀이는 정답을 고른다",
+    (_n, c) => {
+      const i = VERDICTS.indexOf(c);
+      const step = stepOfCase(i);
+      const right = verdictWith("right", c.mineValue, c.expertValue);
+      expect(step.options[step.answer]).toBe(verdictLabel(right));
+      expect(verdictWith("alwaysBad", c.mineValue, c.expertValue)).not.toBe(
+        right,
+      );
+      expect(right).not.toBe("bad");
+    },
+  );
+
+  it.each(VCASES)(
+    "%s: 보기는 셋 넘고, 정답 말고는 이름 붙은 틀린 생각(방향 거꾸로·경계 불포함·고수와 다르면 나쁜 수)이 낸 평가뿐이며, 좋은 수부터 차례로 둔다",
+    (_n, c) => {
+      const step = stepOfCase(VERDICTS.indexOf(c));
+      const right = verdictLabel(
+        verdictWith("right", c.mineValue, c.expertValue),
+      );
+      const named = new Set(
+        WRONG_WAYS.map((w) =>
+          verdictLabel(verdictWith(w, c.mineValue, c.expertValue)),
+        ),
+      );
+      expect(step.options.length).toBeGreaterThanOrEqual(3);
+      expect(step.ordered).toBe(true);
+      for (const o of step.options)
+        if (o !== right) expect(named.has(o), o).toBe(true);
+      expect(step.options).toEqual(
+        verdictOptions(c.mineValue, c.expertValue).options.map(verdictLabel),
+      );
+    },
+  );
+
+  it("묶음 검사: 글 보기 지름길·정답 쏠림·순위 지름길(가장 좋은·나쁜 평가, 가운데, k번째)이 모두 3분의 2 미만이고, 내 수가 큰 장면과 작은 장면이 섞인다", () => {
+    expect(verdictFaults(VERDICTS)).toEqual([]);
+    const bigger = VERDICTS.filter((c) => c.mineValue > c.expertValue).length;
+    expect(bigger).toBeGreaterThan(0);
+    expect(bigger).toBeLessThan(VERDICTS.length);
+  });
+
+  it("「나쁜 수 찾기」 문제에서 이 개념(해설 평가 읽기)만 모르는 풀이는 그 판정에 들지 않아 정답을 고른다", () => {
+    for (const p of PROBLEMS) expect(badWith(p.scene, p.options, FULL)).toBe(0);
   });
 });
 
@@ -349,6 +452,14 @@ function computed(fact: ReviewFact): string {
       return `${monthOf(fact.id)}월 ${KIND_LABEL[cardOf(fact.id).kind]}`;
     case "verdictStep":
       return boundary(fact.step);
+    case "greedy": {
+      const c = VERDICTS[fact.problem] as (typeof VERDICTS)[number];
+      return `${greedyOf(c.scene, fact.which === "mine" ? c.mine : c.expert)}점`;
+    }
+    case "loss": {
+      const c = VERDICTS[fact.problem] as (typeof VERDICTS)[number];
+      return `${greedyOf(c.scene, c.expert) - greedyOf(c.scene, c.mine)}점`;
+    }
     case "above": {
       const p = PROBLEMS[fact.problem] as ReviewProblem;
       const o = p.options[fact.option] as Move;
@@ -387,12 +498,41 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·카�
     }
   });
 
-  it("일부러 두 숫자를 맞바꾸면 다시 센 값과 어긋난다", () => {
-    const aboves = facts.filter((f) => f.kind === "above");
-    const a = aboves[0];
-    const b = aboves.find((f) => f.shown !== a?.shown);
-    if (!a || !b) throw new Error("맞바꿀 차이가 없다");
-    expect({ ...a, shown: b.shown }.shown).not.toBe(computed(a));
+  /** 글 속 굵은 숫자가 근거 항목과 같은 차례·같은 값인가(그 단계의 근거 항목을 글에서 차례대로 찾는다) */
+  const textMatchesFacts = (text: string, stepFacts: readonly ReviewFact[]) => {
+    let from = 0;
+    for (const f of stepFacts) {
+      const at = text.indexOf(toldReview(f), from);
+      if (at < 0 || f.shown !== computed(f)) return false;
+      from = at + toldReview(f).length;
+    }
+    return true;
+  };
+
+  it.each(STEPS.map((s, i) => [`${i}번 단계`, s] as const))(
+    "%s: 글 속 숫자는 그 단계 근거 항목과 같은 차례·같은 값이다",
+    (_n, st) => {
+      const text =
+        st.kind === "explain"
+          ? st.body.join("\n")
+          : [st.explain, st.question].join("\n");
+      expect(textMatchesFacts(text, REVIEW_STEP_FACTS.get(st) ?? [])).toBe(
+        true,
+      );
+    },
+  );
+
+  it("일부러 풀이 글의 두 숫자를 맞바꾸면 글이 근거 항목과 어긋난다고 잡는다", () => {
+    const { step } = PROBLEM_STEPS[0] as (typeof PROBLEM_STEPS)[number];
+    const stepFacts = REVIEW_STEP_FACTS.get(step) ?? [];
+    const [a, b] = stepFacts.filter((f) => f.kind === "above");
+    if (!a || !b || a.shown === b.shown) throw new Error("맞바꿀 차이가 없다");
+    const swapped = step.explain
+      .replace(toldReview(a), "@@")
+      .replace(toldReview(b), toldReview(a))
+      .replace("@@", toldReview(b));
+    expect(textMatchesFacts(step.explain, stepFacts)).toBe(true);
+    expect(textMatchesFacts(swapped, stepFacts)).toBe(false);
   });
 
   it.each(PROBLEM_STEPS.map((q, i) => [`${i}번 문제`, q] as const))(
