@@ -17,7 +17,6 @@ import {
 
 import {
   FLOOR_CONCEPTS,
-  FLOOR_LESSON_ID,
   type FloorConcept,
   FULL,
   floorLessonOf,
@@ -51,20 +50,13 @@ import { expertAgrees, playedScenes, sceneProblems } from "./yak-select-suite";
 export const SAME_MONTH_PREFIX = "같은 달 빼고 고르기";
 
 /**
- * 같은 달 빼고 고르기를 지키지 못해 예외로 건너뛰는 단원. 2026-12-11 HQ 정함, 다음 PR에서 장면을 다시 짜 없앤다(docs/map.json
- * 민화투 할 일). 지금 문제 넷은 「달이 혼자 다른 보기를 빼고 띠 아닌 보기를 고른다」가 4/4, 「달이 혼자 다른 보기를 빼고 열끗을
- * 고른다」가 3.5/4를 맞힌다. 다시 고르려 해도 인원마다
- * 10만 판 후보 654개로 만들 수 있는 넷은 가장 덜 맞히는 것도 3.00/4(같은 지름길·「달이 혼자 다른 보기를 빼고 열끗을 고른다」·
- * 「열끗을 고른다」·「띠를 피한다」·「약 카드를 바닥에 두지 않는 보기」)이고, 30만 판 후보 1,932개도 2.83/4(「약 카드를 바닥에
- * 두지 않는 보기」)라 기준(넷의 3분의 2 미만)을 지키는 넷이 없다
+ * 이 단원은 같은 달 빼고 고르기를 예외로 건너뛴다(2026-12-11 HQ 정함). 없앨 일은 docs/map.json 민화투 다음 일 맨 앞에 있다
  */
-export const SAME_MONTH_EXEMPT: ReadonlySet<string> = new Set([
-  FLOOR_LESSON_ID,
-]);
+export const FLOOR_SKIPS_SAME_MONTH = true;
 
-/** 이 단원이 건너뛰는 지름길인가(예외 단원이면 같은 달 빼고 고르기) */
+/** 이 단원이 건너뛰는 지름길인가(예외이면 같은 달 빼고 고르기) */
 export const floorSkips = (name: string) =>
-  SAME_MONTH_EXEMPT.has(FLOOR_LESSON_ID) && name.startsWith(SAME_MONTH_PREFIX);
+  FLOOR_SKIPS_SAME_MONTH && name.startsWith(SAME_MONTH_PREFIX);
 
 /** 이 단원의 지름길 셈(예외로 건너뛰는 것을 뺀다). 장면 고르기와 단원 시험이 함께 쓴다 */
 export const floorLessonHits = (

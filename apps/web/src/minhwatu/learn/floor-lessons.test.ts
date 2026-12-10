@@ -33,13 +33,13 @@ import {
   FLOOR_MIN_OPTIONS,
   FLOOR_OPTION_COUNT,
   FLOOR_SELECT,
+  FLOOR_SKIPS_SAME_MONTH,
   FLOOR_TAUGHT,
   floorLessonHits,
   floorOptionsOk,
   floorSelector,
   KEEP_BLOCKERS,
   KEEP_GROUP,
-  SAME_MONTH_EXEMPT,
   SAME_MONTH_PREFIX,
 } from "./floor-select-suite";
 import { type StrategyFact, toldStrategy } from "./strategy-facts";
@@ -318,8 +318,8 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     expect(naiveRight).toBeLessThan(PROBLEMS.length / 2);
   });
 
-  it("같은 달 빼고 고르기는 이 단원만 예외로 건너뛰고, 예외가 실제로 필요하다(걸리지 않게 되면 SAME_MONTH_EXEMPT에서 뺀다)", () => {
-    expect([...SAME_MONTH_EXEMPT]).toEqual([FLOOR_LESSON_ID]);
+  it("같은 달 빼고 고르기는 이 단원에서 예외로 건너뛰고, 예외가 실제로 필요하다(걸리지 않게 되면 FLOOR_SKIPS_SAME_MONTH를 끈다)", () => {
+    expect(FLOOR_SKIPS_SAME_MONTH).toBe(true);
     // 공용 지름길 이름이 머리를 바꾸면 예외가 조용히 아무것도 건너뛰지 않게 된다
     const names = sameMonthShortcuts<Move, unknown>(() => []).map(
       (s) => s.name,
