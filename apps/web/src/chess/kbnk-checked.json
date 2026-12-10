@@ -1,0 +1,39 @@
+{
+  "source": "6c1cf8baebc7025c",
+  "limit": 25,
+  "table": {
+    "longest": 33,
+    "whiteWins": 5411092,
+    "blackLosses": 5594084,
+    "darkMismatches": 0,
+    "mateInOneMismatches": 0,
+    "mateInOneSamples": 10885,
+    "known": { "wStart": 20, "deletangStart": 19 }
+  },
+  "lines": [
+    {
+      "start": "Kd6 Bf7 Nc5 kd8",
+      "moves": 8,
+      "startDistance": 8,
+      "problems": [],
+      "longerElsewhere": [],
+      "ties": [3]
+    },
+    {
+      "start": "Kf6 Bd3 Ne5 kh8",
+      "moves": 21,
+      "startDistance": 20,
+      "problems": [],
+      "longerElsewhere": [],
+      "ties": [9, 16]
+    },
+    {
+      "start": "Kc6 Be3 Nd5 ka8",
+      "moves": 21,
+      "startDistance": 20,
+      "problems": [],
+      "longerElsewhere": [],
+      "ties": [9, 16]
+    }
+  ]
+}
