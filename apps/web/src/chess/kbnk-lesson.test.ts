@@ -264,16 +264,16 @@ describe("강의 글이 말하는 사실", () => {
       ["1단계: 벽 세우기", "wall", drive],
       ["2단계: 킹으로 밀기", "push", drive],
       ["3단계: W 기동으로 들어가기", "enter", drive],
-      ["4단계: 흑 킹을 d8까지", "walk", w],
+      ["4단계: 흑 킹을 가장자리를 따라 몰기", "walk", w],
       ["5단계: 바른 구석 둘레에 가두기", "box", w],
       ["6단계: 메이트", "mate", w],
     ] as const) {
       const page = pageOf(title);
-      // 쪽 제목의 단계 번호는 연습 「수 보기」가 보이는 단계 번호(방법 단계 차례)와 같다
+      // 쪽 제목의 번호와 이름은 연습 「수 보기」가 보이는 방법 단계의 번호(차례)·이름과 같다
       const index = methodSteps("BN").findIndex(
         (s) => s.rule === KBNK_RULE[stage],
       );
-      expect(title.startsWith(`${index + 1}단계: `)).toBe(true);
+      expect(title).toBe(`${index + 1}단계: ${methodSteps("BN")[index]?.name}`);
       const r = stageRange(stage);
       const first = line.white[r.from - 1];
       if (!first) throw new Error("수가 없다");

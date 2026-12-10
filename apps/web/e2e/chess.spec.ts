@@ -1281,7 +1281,7 @@ test(
     for (let i = 2; i < 10; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
-      "4단계: 흑 킹을 d8까지",
+      "4단계: 흑 킹을 가장자리를 따라 몰기",
     );
     // 그림에서 수순의 첫 수(나이트 e5 → f7)를 초록 고리로 보인다
     await expect(page.locator("[data-hint]")).toHaveCount(2);

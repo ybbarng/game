@@ -189,6 +189,18 @@ export function kbnkSteps(): MethodStep[] {
 }
 
 /**
+ * 단계 쪽 제목: 「n단계: 단계 이름」. 번호와 이름은 「수 보기」가 보이는 방법 단계(`kbnkSteps`)의 차례와 이름에서 뽑아,
+ * 쪽 제목과 「수 보기」가 늘 같은 말을 쓴다
+ */
+export function kbnkStageTitle(rule: KbnkRule): string {
+  const steps = kbnkSteps();
+  const index = steps.findIndex((s) => s.rule === rule);
+  const step = steps[index];
+  if (!step) throw new Error(`방법 단계가 없다: ${rule}`);
+  return `${index + 1}단계: ${step.name}`;
+}
+
+/**
  * 「수 보기」 글: 지금 판(백 차례)에서 둘 수와 그 까닭. 「나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8·d8로만 갈 수 있어요.」
  * 체크·메이트와 흑 킹이 갈 수 있는 칸은 그 수를 둔 판에서 센다
  */
@@ -316,7 +328,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       fen: kbnkFen(drive.start),
     },
     {
-      title: "1단계: 벽 세우기",
+      title: kbnkStageTitle("kbnk-wall"),
       body: [
         "비숍과 나이트를 판 가운데로 옮기고, 내 킹을 그 옆에 붙여요. 셋을 붙여 세워 흑 킹이 가운데로 오는 길을 막는 것을 벽이라고 불러요.",
         `${wall.to}수 뒤(다음 쪽 그림) 나이트(${name(walled.n)})가 ${obj(knightFifth.map(name).join("·"))}, 비숍(${name(walled.b)})이 ${obj(bishopFifth.map(name).join("·"))} 노려 5번째 가로줄의 ${subj(
@@ -331,7 +343,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       shows: { ...first(drive, wall.from), rule: "kbnk-wall" },
     },
     {
-      title: "2단계: 킹으로 밀기",
+      title: kbnkStageTitle("kbnk-push"),
       body: [
         "비숍과 나이트는 그대로 두고 내 킹만 흑 킹 쪽으로 한 걸음씩 옮겨요. 흑 킹은 판 가장자리로 물러나요.",
         `${push.to}수 뒤 흑 킹은 ${rankOf(pushedTo)}번째 가로줄 ${name(pushedTo)}까지 물러나요.`,
@@ -341,7 +353,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       shows: { ...first(drive, push.from), rule: "kbnk-push" },
     },
     {
-      title: "3단계: W 기동으로 들어가기",
+      title: kbnkStageTitle("kbnk-enter"),
       body: [
         `흑 킹이 잘못된 구석 ${name(corner)} 둘레에 왔어요. 나이트를 ${obj(name(knightRoute[0] as number))} 거쳐 ${ro(name(knightRoute[1] as number))} 옮기고, 비숍을 ${ro(name(bishopTo))} 옮겨요.`,
         `${joined}수 뒤 판은 W 기동 수순에서 ${KBNK_DRIVE_JOIN - 1}수를 둔 판과 같아요. 그래서 ${joined + 1}수부터는 W 기동 수순의 ${KBNK_DRIVE_JOIN}수(비숍 ${name(nextW.to)})부터 그대로 이어 둬요. 뒤 W 기동 쪽들의 수 번호는 W 기동 시작 판부터 센 번호라, 이 수순의 ${joined + 1}수가 W 기동의 ${KBNK_DRIVE_JOIN}수예요.`,
@@ -364,14 +376,14 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       body: [
         "흑 킹이 잘못된 구석 칸에 있고 내 기물이 그 둘레를 막고 있으면, 판 가장자리를 따라 바른 구석까지 데려가 메이트해요. 이 단원은 그 길로 널리 알려진 **W 기동**을 익혀요. 기동은 기물을 정해진 길로 옮겨 다니며 상대 킹을 모는 것을 말해요. 나이트가 f7 → e5 → d7 → c5 → b7로 옮겨 다니는데, 이 칸들을 이으면 W 글자 모양이라 이런 이름이 붙었어요.",
         "그림이 W 기동을 시작하는 판이에요. 흑 킹은 잘못된 구석 h8에, 내 킹은 f6, 나이트는 e5, 비숍은 밝은 칸 d3에 있어요. 흑 킹을 6~8번째 가로줄에서 바른 구석 a8 쪽으로 몰아요.",
-        `W 기동도 수순으로 익혀요. 흑이 가장 오래 버티면 W 기동은 4~6단계, 모두 ${w.white.length}수로 메이트해요. 4단계에서 흑 킹을 d8까지 데려오고(${walk.from}~${walk.to}수), 5단계에서 바른 구석 둘레에 가둔 뒤(${box.from}~${box.to}수), 6단계에서 메이트해요(${mate.from}~${mate.to}수). 다음 쪽부터 단계마다 수를 차례대로 보여요. 수 번호는 이 그림의 판부터 세요.`,
+        `W 기동도 수순으로 익혀요. 흑이 가장 오래 버티면 W 기동은 4~6단계, 모두 ${w.white.length}수로 메이트해요. 4단계에서 흑 킹을 가장자리를 따라 d8까지 몰고(${walk.from}~${walk.to}수), 5단계에서 바른 구석 둘레에 가둔 뒤(${box.from}~${box.to}수), 6단계에서 메이트해요(${mate.from}~${mate.to}수). 다음 쪽부터 단계마다 수를 차례대로 보여요. 수 번호는 이 그림의 판부터 세요.`,
         `이 시작 판에서 가장 빠른 메이트는 ${fastest}수라, 수순은 그보다 ${w.white.length - fastest}수 길어요.`,
         `연습 판 ${lines.length}개는 W 기동에서 ${KBNK_FINISH_FROM}수를 둘 차례인 판(${lines[0]?.white.length}수), 이 그림의 시작 판(${lines[1]?.white.length}수), 비숍이 어두운 칸인 시작 판(${lines[2]?.white.length}수), 흑 킹이 가운데에 있는 판(${lines[3]?.white.length}수)과 그 판을 좌우로 뒤집은 판(${lines[4]?.white.length}수)이에요. 수순대로 두면 모두 정해진 수(${limit}수, 가운데 판은 ${centerLimit}수)보다 적게 걸려요.`,
       ],
       fen: kbnkFen(w.start),
     },
     {
-      title: "4단계: 흑 킹을 d8까지",
+      title: kbnkStageTitle("kbnk-walk"),
       body: [
         "나이트 체크와 비숍으로 흑 킹을 6~8번째 가로줄에서 a8 쪽으로 몰아요. 비숍을 h7에 두면 흑 킹은 g8로 돌아가지 못해요. 다만 흑 킹이 g8에 있을 때 비숍을 바로 h7로 옮기면 흑 킹이 잡아 버려요. 그래서 먼저 f5로 옮겨 h7을 막고, 흑 킹이 f8로 떠난 뒤 h7로 옮겨요.",
         "흑 킹이 d8까지 오면 내 킹을 e6으로 데려와 d7·e7을 막고, 나이트를 d7로 옮겨 b6·b8을 막아요. 흑 킹은 c7 → b7 → c6으로 6번째 가로줄까지 나와요. 흑 킹이 b7에 오면 비숍을 d3으로 옮겨 a6·b5를 막고, c6까지 오면 비숍을 e2를 거쳐 f3으로 옮겨 b7·c6을 막아요. 그러면 흑 킹은 d8로 물러나요.",
@@ -381,7 +393,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       shows: { ...first(w, walk.from), rule: "kbnk-walk" },
     },
     {
-      title: "5단계: 바른 구석 둘레에 가두기",
+      title: kbnkStageTitle("kbnk-box"),
       body: [
         "내 킹을 d6으로 옮기고, 비숍을 h5(체크)를 거쳐 f7로 옮겨 흑 킹이 e8 쪽으로 돌아가지 못하게 막아요. 나이트는 c5를 거쳐 b7로 옮겨 d8을 막아요. 여기서 W 모양이 끝나요. 그다음 내 킹이 c6 → b6으로 따라가고, 비숍으로 e6에서 체크해 흑 킹을 b8로 보내요.",
         ...lineParagraphs(w, box.from, box.to),
@@ -390,7 +402,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
       shows: { ...first(w, box.from), rule: "kbnk-box" },
     },
     {
-      title: "6단계: 메이트",
+      title: kbnkStageTitle("kbnk-mate"),
       body: [
         "이제 흑 킹은 a8·b8 두 칸만 오가요. 나이트를 c5로, 비숍을 d7로 옮긴 뒤 나이트로 a6에서 체크해 흑 킹을 a8로 보내요. 마지막으로 비숍을 c6으로 옮겨 대각선으로 체크하면 메이트예요.",
         ...lineParagraphs(w, mate.from, mate.to),
