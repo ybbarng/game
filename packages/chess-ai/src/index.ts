@@ -6,6 +6,8 @@ export * from "./kbnk-line";
 export * from "./kpk";
 export * from "./kqkp";
 export * from "./kqkp-line";
+export * from "./krkp";
+export * from "./krkp-line";
 export * from "./krpkr";
 export * from "./krrk";
 export * from "./kxk";

@@ -10,6 +10,7 @@
     "./outside-pawn-proofs": "./src/outside-pawn-proofs.ts",
     "./kbnk": "./src/kbnk.ts",
     "./kqkp": "./src/kqkp.ts",
+    "./krkp": "./src/krkp.ts",
     "./tablebase": "./src/tablebase.ts"
   },
   "scripts": {
