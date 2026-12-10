@@ -1,0 +1,283 @@
+/*
+ * 민화투 배우기 기본 전략 「무엇을 먹을까」 단원(docs/60-curriculum-minhwatu.md 4절 ⑥, M6).
+ * - 문제의 장면은 bench 기록(strategy-bench.json)에서 읽는다. 장면 고르기 도구(strategy-select-suite.ts)가 컴퓨터끼리 둔 판에서
+ *   골랐고, 정답은 컴퓨터 비교(굴려 보기 평균이 모든 수 가운데 가장 높고 다른 보기보다 기준 넘게 높은 수)로 정했다.
+ * - 물음은 「어느 카드를 낼까」만 묻는다(약 막기 단원과 같은 물음). 무엇을 따질지는 설명 쪽과 풀이에서만 말한다.
+ * - 글 속 숫자는 근거 항목(`StrategyFact`)이 채운다. 시험(strategy-lessons.test.ts)이 엔진·카드 자료·장면·기록으로 다시 센다.
+ * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다(규칙 글은 약 막기 단원과 같은 문장).
+ */
+import {
+  sumPoints,
+  YAK_CARDS,
+  YAK_NAMES,
+  type YakId,
+} from "@game/minhwatu-engine";
+
+import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
+import { TAGS } from "@/hwatu/learn/card-quiz";
+import { obj, ro, topic } from "@/lib/josa";
+
+import BENCH from "./strategy-bench.json";
+import {
+  type StrategyFact,
+  strategyFact,
+  toldStrategy,
+} from "./strategy-facts";
+import { EAT_LESSON_ID, type TaughtConcept } from "./strategy-quiz";
+import { quizFact, ruleFact } from "./yak-facts";
+import {
+  criterionText,
+  DEAD,
+  EAT,
+  FREE,
+  kindsText,
+  optionName,
+  PLACES,
+  PROBLEM_QUESTION,
+  problemPicture,
+  rolloutText,
+  SCORE,
+  TABLE,
+  yaksText,
+} from "./yak-lessons";
+import {
+  canMake,
+  capturesOf,
+  ME,
+  type Move,
+  problemKey,
+  screenOrder,
+  type YakScene,
+  yakHave,
+  yaksTouched,
+} from "./yak-quiz";
+import type { Comparison } from "./yak-rollout-suite";
+
+/* ───────────────────────── 기록 ───────────────────────── */
+
+/** bench 기록 한 문제(보기 0번이 정답, 1번이 그 개념만 모르는 판정의 수) */
+export interface StrategyProblem {
+  game: number;
+  turn: number;
+  concept: TaughtConcept;
+  scene: YakScene;
+  options: Move[];
+  /** 정답(0번 보기)을 둘 화면 자리(장면 고르기가 공용 셈으로 정했다) */
+  at: number;
+  comparison: Comparison;
+}
+
+export interface StrategyRecord {
+  source: string;
+  games: number;
+  seedStart: number;
+  worlds: number;
+  perConcept: Record<TaughtConcept, number>;
+  poolSeed: number;
+  gamesUsed: number;
+  problems: StrategyProblem[];
+}
+
+export const STRATEGY_RECORD = BENCH as unknown as StrategyRecord;
+
+/* ───────────────────────── 단계 자료 ───────────────────────── */
+
+type Say = (fact: StrategyFact) => string;
+
+/** 단계마다 그 글에 넣은 근거 항목(시험이 다시 센다) */
+export const STRATEGY_STEP_FACTS = new Map<Explain | Quiz, StrategyFact[]>();
+
+/** 문제 단계: 기록 번호와 보기 차례(화면 보기 k번 = 기록 보기 `order[k]`) */
+export interface StrategyStepProblem {
+  index: number;
+  problem: StrategyProblem;
+  order: number[];
+}
+export const STRATEGY_STEP_PROBLEM = new Map<Quiz, StrategyStepProblem>();
+
+function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
+  const facts: StrategyFact[] = [];
+  const made = make((fact) => {
+    facts.push(fact);
+    return toldStrategy(fact);
+  });
+  STRATEGY_STEP_FACTS.set(made, facts);
+  return made;
+}
+
+/* ───────────────────────── 풀이가 짚는 약 ───────────────────────── */
+
+/** 그 수로 먹는 카드 가운데 그 약 카드 장수 */
+export const addOf = (scene: YakScene, move: Move, yak: YakId) =>
+  capturesOf(scene, move).filter((id) => YAK_CARDS[yak].includes(id)).length;
+
+/**
+ * 그 수가 채우는 내 약(아직 이룰 수 있는 약 가운데 그 수로 먹는 약 카드가 있는 것). `done`이면 그 수로 다 모으는 약,
+ * 아니면 다 모으지 못하는 약
+ */
+export function ownYakOf(scene: YakScene, move: Move, done: boolean): YakId {
+  for (const yak of yaksTouched(capturesOf(scene, move))) {
+    if (!canMake(scene.captured, ME, yak, true)) continue;
+    const after =
+      yakHave(scene.captured[ME] ?? [], yak) + addOf(scene, move, yak);
+    if (after >= YAK_CARDS[yak].length === done) return yak;
+  }
+  throw new Error(`그 수가 ${done ? "끝내는" : "채우는"} 내 약이 없다`);
+}
+
+/* ───────────────────────── 설명 쪽 ───────────────────────── */
+
+/** 첫 쪽: 손패·바닥·더미, 먹는 법, 카드 점수, 약, 판 점수, 죽은 약(약 막기 단원과 같은 문장) */
+const rulesPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "카드 점수와 약",
+    body: [
+      PLACES,
+      EAT,
+      kindsText(say),
+      ...yaksText(say),
+      SCORE,
+      DEAD,
+      FREE,
+      TABLE,
+    ],
+  }));
+
+/** 설명에 예로 드는 약(홍단) */
+const EXAMPLE_YAK: YakId = "hongdan";
+
+const eatPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "무엇을 먹을까",
+    body: [
+      "내 손패에 바닥 카드와 짝이 맞는 카드가 여럿이면 무엇을 먹을지 골라야 해요. 다른 것이 같다면 카드 점수가 큰 카드를 먹는 쪽이 나아요. 그런데 내 약이 걸리면 달라져요.",
+      `**약 끝내기**: 내 약에 카드가 한 장만 남았을 때 그 카드를 먹으면 약을 이뤄요. 셋이서 치면 지우와 하준에게서 약 점수를 받으니, 예를 들어 ${obj(YAK_NAMES[EXAMPLE_YAK])} 이루면 ${say(ruleFact.yakValue(EXAMPLE_YAK))}씩 모두 ${obj(say(strategyFact.yakWorth(EXAMPLE_YAK)))} 받아요. 광(${say(ruleFact.kindPoints("gwang"))})보다 훨씬 커요.`,
+      "**약 채우기**: 아직 이룰 수 있는 내 약의 카드는 다 모으지 못하더라도 한 장씩 더 먹을 때마다 약에 가까워져요. 약을 이룰 몫이 커지는 만큼 값이 있어서, 카드 점수가 조금 더 큰 카드보다 약 카드가 나을 때가 있어요. 그 약 카드를 이미 많이 모았을수록 더 채우는 값이 커요.",
+      rolloutText(say, STRATEGY_RECORD.worlds),
+      criterionText(say),
+    ],
+  }));
+
+/* ───────────────────────── 문제 ───────────────────────── */
+
+/** 보기 카드를 내면 먹는 카드 */
+function moveLine(scene: YakScene, move: Move, tag: string, say: Say): string {
+  const card = `${optionName(tag)}(${say(quizFact.card(move.card))})`;
+  const got = capturesOf(scene, move).filter((id) => id !== move.card);
+  return `${obj(card)} 내면 바닥의 ${obj(got.map((id) => say(quizFact.card(id))).join("·"))} 먹어요.`;
+}
+
+/** 그 수가 약 카드를 가져오는 꼴: 낼 카드 자체가 약 카드면 「내서 짝과 함께 가져와요」, 바닥에 있으면 「바닥의 … 가져와요」 */
+function whereYak(move: Move, yak: YakId, name: string): string {
+  const label = YAK_NAMES[yak];
+  return YAK_CARDS[yak].includes(move.card)
+    ? `${topic(name)} ${label} 카드라, 내서 짝과 함께 가져와요.`
+    : `${obj(name)} 내면 바닥의 ${label} 카드를 가져와요.`;
+}
+
+/** 모르는 판정의 수가 먹는 카드 점수가 더 크면 그 사실을 짚는 말(아니면 빈 글) */
+function biggerTaken(
+  scene: YakScene,
+  answer: Move,
+  naive: Move,
+  n: string,
+  say: Say,
+): string {
+  const b = capturesOf(scene, naive);
+  if (sumPoints(b) <= sumPoints(capturesOf(scene, answer))) return "";
+  return `${ro(n)} 먹는 카드는 카드 점수가 모두 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
+}
+
+/** 개념을 짚는 문장(판정이 그 수를 고른 까닭) */
+function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
+  const { scene } = p;
+  const answer = p.options[0] as Move;
+  const naive = p.options[1] as Move;
+  const a = optionName(tags[0] as string);
+  const n = optionName(tags[1] as string);
+  const mine = scene.captured[ME] ?? [];
+  const yak = ownYakOf(scene, answer, p.concept === "finish");
+  const name = YAK_NAMES[yak];
+  const after = ro(
+    say(strategyFact.haveAfter(mine, yak, addOf(scene, answer, yak))),
+  );
+  const bigger = biggerTaken(scene, answer, naive, n, say);
+  switch (p.concept) {
+    case "finish":
+      return `${whereYak(answer, yak, a)} 내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있어, 이 카드까지 먹으면 ${after} ${obj(name)} 이뤄요. 그러면 지우와 하준에게서 ${say(ruleFact.yakValue(yak))}씩 모두 ${obj(say(strategyFact.yakWorth(yak)))} 받아요. ${bigger}약을 이루는 쪽이 나아요.`;
+    case "progress": {
+      const now =
+        yakHave(mine, yak) > 0
+          ? `내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있고 다른 사람은 ${name} 카드를 먹지 않아, 나는 아직 ${obj(name)} 이룰 수 있어요.`
+          : `${name} 카드는 아직 아무도 먹지 않아, 나도 ${obj(name)} 이룰 수 있어요.`;
+      return `${whereYak(answer, yak, a)} ${now} 이 카드를 먹으면 ${name} 카드가 ${after} 늘어 약에 가까워져요. ${bigger}약을 채우는 쪽이 나아요.`;
+    }
+  }
+}
+
+/** 굴려 본 결과 문장 */
+function rolloutLine(
+  p: StrategyProblem,
+  index: number,
+  tags: string[],
+  say: Say,
+): string {
+  const name = (i: number) => optionName(tags[i] as string);
+  const others = p.options
+    .slice(1)
+    .map((_, i) => `${name(i + 1)}보다 ${say(quizFact.gap(p, index, i + 1))}`)
+    .join(", ");
+  return `다음 차례부터 나와 지우·하준 모두 보통 실력으로 친다고 보고 판 끝까지 쳐 보면, ${obj(name(0))} 낼 때 내 평균 판 점수가 ${others} 높아요.`;
+}
+
+function problemQuiz(index: number): Quiz {
+  const p = STRATEGY_RECORD.problems[index];
+  if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
+  const order = screenOrder(p.options.length, p.at, problemKey(p));
+  const shown = order.map((i) => p.options[i] as Move);
+  const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
+  const made = collect<Quiz>((say) => ({
+    kind: "quiz",
+    question: PROBLEM_QUESTION(shown.length),
+    scene: problemPicture(p.scene, shown),
+    options: shown.map((_, k) => TAGS[k] as string),
+    answer: p.at,
+    explain: [
+      ...order.map((i) =>
+        moveLine(p.scene, p.options[i] as Move, tags[i] as string, say),
+      ),
+      reasonLine(p, tags, say),
+      rolloutLine(p, index, tags, say),
+    ].join(" "),
+    placed: "문제",
+  }));
+  STRATEGY_STEP_PROBLEM.set(made, { index, problem: p, order });
+  return made;
+}
+
+/* ───────────────────────── 단원 ───────────────────────── */
+
+export interface StrategyLesson {
+  id: string;
+  title: string;
+  summary: string;
+  steps: (Explain | Quiz)[];
+}
+
+/** 단원(처음 쓸 때 한 번 만든다) */
+let made: StrategyLesson | null = null;
+export function eatLessonOnce(): StrategyLesson {
+  made ??= {
+    id: EAT_LESSON_ID,
+    title: "무엇을 먹을까",
+    summary: "카드 점수와 내 약을 함께 따져 먹을 카드를 고른다",
+    steps: [
+      rulesPage(),
+      eatPage(),
+      ...STRATEGY_RECORD.problems.map((_, i) => problemQuiz(i)),
+    ],
+  };
+  return made;
+}
