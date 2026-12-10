@@ -1868,8 +1868,19 @@ test(
       path: info.outputPath("chess-rp-race.png"),
       fullPage: true,
     });
-    for (let i = 4; i < 6; i++)
-      await page.getByRole("button", { name: "다음" }).click();
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText("경주: 룩을 폰 뒤로");
+    // 연습 2: 폰이 d2에 온 4수째에 이기는 수는 룩을 폰 뒤로 옮기는 Rd6뿐이다
+    await expect(
+      page.getByText("4수째에는 룩을 d 세로줄의 폰 뒤로 옮기는 수만 이겨요.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("chess-rp-behind.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
       "자르기: 흑 킹을 떼어 두고 걸어오기",
     );
