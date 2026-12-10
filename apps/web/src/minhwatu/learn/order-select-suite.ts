@@ -1,6 +1,8 @@
 // 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 「광 먼저냐 약 먼저냐」 장면 고르기(docs/60-curriculum-minhwatu.md M11).
 // 굴려 보기·고수 컴퓨터·후보 모으기는 「무엇을 먹을까」·「바닥에 둘 때」와 같은 화투 공용 틀이다. 이 파일은 판정(order-quiz.ts)의
-// 갈림과 보기 꼴, 같은 단원 두 개념이 부딪히는 장면 빼기, 문제 조합 찾기(화투 공용 `pickCombo`)를 넘긴다.
+// 갈림과 보기 꼴, 같은 단원 다른 개념과 부딪혀 빠지는 장면 세기, 문제 조합 찾기(화투 공용 `pickCombo`)를 넘긴다.
+
+import type { Month } from "@game/hwatu";
 
 import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
 import { collectWith } from "@/hwatu/learn/strategy-pool-suite";
@@ -14,7 +16,8 @@ import {
 
 import {
   FULL,
-  gainWith,
+  greedyPick,
+  handIn,
   knowingWithout,
   ORDER_CONCEPTS,
   type OrderConcept,
@@ -26,8 +29,8 @@ import {
   PICK_MARGIN,
   pickMargin,
   pickWith,
+  pilesIn,
   splittingConcepts,
-  stealChance,
   takenMonth,
   valueWith,
 } from "./order-quiz";
@@ -98,42 +101,59 @@ export function orderOptionsOf(
 export function orderOptionsOk(
   scene: YakScene,
   options: readonly Move[],
+  concept?: OrderConcept,
 ): boolean {
   const months = options.map((m) => takenMonth(scene, m));
-  return (
-    optionsOk(scene, options) &&
-    months.every((m) => m !== null) &&
-    new Set(months).size === options.length
+  if (
+    !optionsOk(scene, options) ||
+    months.some((m) => m === null) ||
+    new Set(months).size !== options.length
+  )
+    return false;
+  // 빼앗길 수 있는지 보지 않고 얻을 값만 보는 풀이(「무엇을 먹을까」 판정)는 틀린다: 이 단원 문제는 모두 미뤄도 되는지로 갈린다
+  if (greedyPick(scene, options) === 0) return false;
+  if (!concept) return true;
+  // 그 개념의 곳(내 손패·먹은 패)에 둘째 보기(모르는 판정의 수)가 먹을 달 카드가 정답 달보다 많다: 풀이가 그 차이를 짚는다
+  const [a, n] = months as Month[];
+  const count = concept === "hand" ? handIn : pilesIn;
+  return count(scene, n as Month) > count(scene, a as Month);
+}
+
+/**
+ * 같은 단원의 다른 개념과 부딪히는가: 그 개념 말고 이 단원의 다른 개념 하나만 모르는 판정도 정답을 가름 폭 넘게 고르지
+ * 못한다(그 오개념이 다른 보기를 가리킨다). 공용 틀은 이런 장면을 개념 짝 검사에서 빼니, 몇 개를 뺐는지 세는 데 쓴다
+ */
+export function clashes(
+  scene: YakScene,
+  options: readonly Move[],
+  concept: OrderConcept,
+): OrderConcept[] {
+  return splittingConcepts(scene, options).filter(
+    (c): c is OrderConcept =>
+      c !== concept && (ORDER_CONCEPTS as readonly string[]).includes(c),
   );
 }
 
-/** 그 수의 바닥 카드를 미뤄도 안전한가(아는 판정의 빼앗길 확률이 0) */
-export const safeToDefer = (scene: YakScene, m: Move) =>
-  stealChance(scene, m, FULL) < 1e-12;
-
 /**
- * 같은 단원 두 개념이 서로 다른 보기를 가리키는가. 설명 쪽의 두 규칙을 따로 쓴 풀이로 본다.
- * - 「미뤄도 안전한 카드는 미룬다」: 미뤄도 안전한 보기는 고르지 않는다. 안전하지 않은 보기가 하나뿐이면 그 보기를 가리킨다
- * - 「빼앗길 확률」: 빼앗길 수 있는 보기 가운데 미루면 잃을 값(얻을 값 × 확률)이 가장 큰 보기를 가리킨다
- * 둘이 가리키는 보기가 있고 서로 다르거나, 어느 하나라도 정답이 아닌 보기를 가리키면 부딪힌다
+ * 판정이 개념으로 가르는 장면 가운데, 같은 단원 다른 개념과 부딪혀 빠지는 장면 수(개념마다). 굴려 보기 없이 판정만으로 센다
  */
-export function conflicts(scene: YakScene, options: readonly Move[]): boolean {
-  const atRisk = options.flatMap((m, i) => (safeToDefer(scene, m) ? [] : [i]));
-  const safePoint = atRisk.length === 1 ? atRisk[0] : undefined;
-  let oddsPoint: number | undefined;
-  let best = -Infinity;
-  for (const i of atRisk) {
-    const m = options[i] as Move;
-    const v = gainWith(scene, m, FULL) * stealChance(scene, m, FULL);
-    if (v > best + 1e-9) {
-      best = v;
-      oddsPoint = i;
+export function clashCounts(
+  scenes: Iterable<PlayedScene<YakScene>>,
+): Record<OrderConcept, { split: number; clashed: number }> {
+  const out = Object.fromEntries(
+    ORDER_CONCEPTS.map((c) => [c, { split: 0, clashed: 0 }]),
+  ) as Record<OrderConcept, { split: number; clashed: number }>;
+  for (const s of scenes) {
+    if (sceneProblems(s.scene).length > 0) continue;
+    for (const split of orderSplitsOf(s.scene)) {
+      const options = orderOptionsOf(s.scene, split);
+      if (!orderOptionsOk(s.scene, options, split.concept)) continue;
+      const tally = out[split.concept];
+      tally.split++;
+      if (clashes(s.scene, options, split.concept).length > 0) tally.clashed++;
     }
   }
-  const points = [safePoint, oddsPoint].filter(
-    (x): x is number => x !== undefined,
-  );
-  return points.some((x) => x !== 0);
+  return out;
 }
 
 export type OrderPicked = SharedPicked<YakScene, Move, OrderConcept>;
@@ -157,7 +177,7 @@ export const ORDER_SELECT: OrderSelectParams = {
   games: 40_000,
   seedStart: 700_000,
   worlds: 600,
-  perConcept: { safe: 4, odds: 4 },
+  perConcept: { hand: 4, piles: 4 },
   searchLimit: 200_000_000,
 };
 
@@ -182,7 +202,7 @@ export function orderSelector(
     sceneProblems,
     splits: orderSplitsOf,
     options: orderOptionsOf,
-    optionsOk: (options, s) => orderOptionsOk(s, options),
+    optionsOk: (options, s, concept) => orderOptionsOk(s, options, concept),
     // 앞 단원 개념도 함께 낸다: 공용 틀은 이 목록이 그 문제의 개념 하나뿐인 장면만 쓴다
     splitting: (s, options) => splittingConcepts(s, options) as OrderConcept[],
     shortcutHits: orderShortcutHits,
@@ -223,25 +243,20 @@ const commonHits = (c: OrderCandidate) => {
   return ORDER_COMMON_SHORTCUTS.reduce((n, k) => n + (h.get(k) ?? 0), 0);
 };
 
-/** 문제 조합 찾기: 부딪히는 장면을 빼고, 흔한 지름길을 덜 맞히는 차례(같으면 판·차례)로 공용 `pickCombo` */
+/** 문제 조합 찾기: 흔한 지름길을 덜 맞히는 차례(같으면 판·차례)로 공용 `pickCombo` */
 export function pickOrder(
   p: OrderSelectParams,
   pool: readonly OrderCandidate[],
   log?: (line: string) => void,
 ) {
-  const kept = pool.filter((c) => !conflicts(c.scene, c.options));
-  log?.(
-    `후보 ${pool.length}개 가운데 두 개념이 부딪히는 장면 ${pool.length - kept.length}개를 뺌`,
-  );
-  const score = new Map(kept.map((c) => [c, commonHits(c)]));
-  const cands = [...kept].sort(
+  const score = new Map(pool.map((c) => [c, commonHits(c)]));
+  const cands = [...pool].sort(
     (a, b) =>
       (score.get(a) ?? 0) - (score.get(b) ?? 0) ||
       a.game - b.game ||
       a.turn - b.turn,
   );
   return {
-    conflicted: pool.length - kept.length,
     ...pickCombo(
       orderSelector(p),
       cands,
@@ -255,11 +270,13 @@ export function pickOrder(
   };
 }
 
-/** 장면 고르기 전체: 후보 모으기, 문제 조합 */
+/** 장면 고르기 전체: 부딪혀 빠지는 장면 세기, 후보 모으기, 문제 조합 */
 export function selectOrder(
   p: OrderSelectParams,
   log?: (line: string) => void,
 ) {
+  const clashed = clashCounts(orderScenes(p));
+  log?.(`같은 단원 다른 개념과 부딪혀 빠지는 장면 ${JSON.stringify(clashed)}`);
   let seen = 0;
   const pool = collectOrder(p, (line) => {
     if (++seen % 100 === 0)
@@ -268,5 +285,5 @@ export function selectOrder(
   log?.(
     `후보 ${pool.length}개 모음(${ORDER_CONCEPTS.map((c) => `${c} ${pool.filter((x) => x.concept === c).length}`).join(", ")})`,
   );
-  return { pool, ...pickOrder(p, pool, log) };
+  return { pool, clashed, ...pickOrder(p, pool, log) };
 }

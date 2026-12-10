@@ -21,12 +21,13 @@ import {
   gainWith,
   ORDER_LESSON_ID,
   type OrderConcept,
+  pilesIn,
   stealChance,
   takenMonth,
 } from "./order-quiz";
 import { strategyFact } from "./strategy-facts";
 import { ownYakOf } from "./strategy-lessons";
-import { quizFact } from "./yak-facts";
+import { quizFact, ruleFact } from "./yak-facts";
 import {
   criterionText,
   DEAD,
@@ -77,7 +78,9 @@ export interface OrderRecord {
   worlds: number;
   perConcept: Record<OrderConcept, number>;
   searchLimit: number;
-  candidates: { safe: number; odds: number; conflicted: number };
+  candidates: Record<OrderConcept, number>;
+  /** 판정이 개념으로 가르는 장면 수와, 같은 단원 다른 개념과 부딪혀 빠지는 장면 수(개념마다) */
+  clashed: Record<OrderConcept, { split: number; clashed: number }>;
   problems: OrderProblem[];
 }
 
@@ -128,19 +131,21 @@ const rulesPage = () =>
   }));
 
 /**
- * 「먹는 차례」 설명: 판정(order-quiz.ts)이 보는 셋(미루면 잃을 값, 미뤄도 안전한 카드, 빼앗길 확률)과 그 셈이 어림이라는 것,
- * 정답을 정한 방법
+ * 「먹는 차례」 설명: 판정(order-quiz.ts)이 보는 것(미루면 잃을 값, 빼앗길 확률과 그것을 셀 때 빼는 두 곳 — 내 손패·먹은 패,
+ * 그 확률이 0인 미뤄도 안전한 카드)과 그 셈이 어림이라는 것, 정답을 정한 방법
  */
 const orderPage = () =>
   collect<Explain>((say) => ({
     kind: "explain",
     title: "먹는 차례",
     body: [
-      `내 손패에 바닥 카드와 짝이 맞는 카드가 둘 이상이면, 이번 차례에는 하나만 내서 먹고 나머지는 다음 내 차례로 미뤄야 해요. 미룬 바닥 카드는 그사이 지우나 하준이 같은 달 카드를 내서 먹어 갈 수 있어요. 이것을 빼앗긴다고 할게요. 한 달 카드는 ${copula(say(orderFact.perMonth()))}.`,
-      "그래서 얻을 값이 큰 카드부터 먹으면 손해를 볼 때가 있어요. 그 카드로 얻을 값(카드 점수, 내 약 채우기·끝내기, 남의 약 막기)에 남이 그 카드를 빼앗아 갈 확률을 곱한 값을 **미루면 잃을 값**이라고 할게요. 둘 가운데 하나를 먼저 먹으면 다른 하나는 그 확률만큼 잃을 수 있으니, 미루면 잃을 값이 큰 카드를 먼저 먹어요.",
-      "**미뤄도 안전한 카드**: 바닥 카드와 같은 달 카드 가운데 나머지가 모두 내 손패나 누군가의 먹은 패에 있으면, 지우와 하준은 그 달 카드를 하나도 쥐고 있지 않아요. 더미에도 없으니 그 바닥 카드는 다음 내 차례까지 아무도 먹어 갈 수 없어요. 미루면 잃을 값이 없으니, 점수가 커 보여도 다음 차례에 먹어요. 이번 차례에는 빼앗길 수 있는 카드를 먼저 먹어요. 내 손패에 있는 같은 달 카드를 꼭 세어 봐요.",
+      `광이든 약 카드든, 어느 카드를 먼저 먹을지는 카드 종류보다 그 카드를 다음 차례로 미뤄도 되는지가 먼저예요. 내 손패에 바닥 카드와 짝이 맞는 카드가 둘 이상이면, 이번 차례에는 하나만 내서 먹고 나머지는 다음 내 차례로 미뤄야 해요. 미룬 바닥 카드는 그사이 지우나 하준이 같은 달 카드를 내서 먹어 갈 수 있어요. 이것을 빼앗긴다고 할게요. 한 달 카드는 ${copula(say(orderFact.perMonth()))}.`,
+      "그래서 얻을 값이 큰 카드부터 먹으면 손해를 볼 때가 있어요. 그 카드로 얻을 값(카드 점수, 내 약 채우기·끝내기, 남의 약 막기)에 남이 그 카드를 빼앗아 갈 확률을 곱한 값을 **미루면 잃을 값**이라고 할게요. 짝이 맞는 두 카드 가운데 하나를 먼저 먹으면 다른 하나는 그 확률만큼 잃을 수 있으니, 미루면 잃을 값이 큰 카드를 먼저 먹어요.",
       "손패·바닥·모두의 먹은 패에 없는 카드를 **못 본 카드**라고 해요. 못 본 카드는 지우와 하준의 손패나 더미에 있어요. 이 단원에서는 못 본 카드가 지우·하준의 손패와 더미에 고르게 섞여 있다고 봐요.",
-      "**빼앗길 확률**: 바닥 카드와 같은 달에 못 본 카드가 있으면, 지우나 하준이 그 카드를 쥐었을 수 있어요. 두 사람 가운데 한 사람이라도 그 달 카드를 쥐었을 확률을 빼앗길 확률로 봐요. 100%에서 두 사람이 그 달 카드를 하나도 쥐지 않았을 확률을 빼서 구해요. 하나도 쥐지 않았을 확률은 두 사람 손패 자리마다 그 달이 아닌 못 본 카드가 올 확률을 차례로 곱한 값이에요. 못 본 그 달 카드가 많을수록 확률이 커요. 두 카드 모두 빼앗길 수 있으면, 얻을 값이 조금 작아도 빼앗길 확률이 훨씬 큰 카드를 먼저 먹는 쪽이 나을 때가 있어요.",
+      "**빼앗길 확률**: 바닥 카드와 같은 달에 못 본 카드가 있으면, 지우나 하준이 그 카드를 쥐었을 수 있어요. 두 사람 가운데 한 사람이라도 그 달 카드를 쥐었을 확률을 빼앗길 확률로 봐요. 100%에서 두 사람이 그 달 카드를 하나도 쥐지 않았을 확률을 빼서 구해요. 하나도 쥐지 않았을 확률은 두 사람 손패 한 장마다 그 달이 아닌 못 본 카드가 올 확률을 차례로 곱한 값이에요. 못 본 그 달 카드가 많을수록 확률이 커요. 이런 확률을 세는 법이 처음이면 「뒤집을 카드와 남의 손패 확률」 단원을 먼저 보면 좋아요.",
+      "**내 손패도 세기**: 못 본 그 달 카드를 셀 때 내 손패의 같은 달 카드를 빼요. 내 손에 있는 카드는 지우와 하준이 쥘 수 없어요. 같은 달 카드를 내가 많이 쥐었을수록 빼앗길 확률이 작아요.",
+      "**먹은 패도 세기**: 나·지우·하준의 먹은 패에 있는 같은 달 카드도 빼요. 이미 누가 먹은 카드는 다시 나오지 않아요. 그 달 카드를 누가 먹었을수록 빼앗길 확률이 작아요.",
+      "**미뤄도 안전한 카드**: 그렇게 빼고 나니 못 본 그 달 카드가 하나도 없으면, 지우와 하준은 그 달 카드를 하나도 쥐고 있지 않아요. 더미에도 없으니 그 바닥 카드는 다음 내 차례까지 아무도 먹어 갈 수 없어요. 빼앗길 일이 없어 미루면 잃을 값도 없으니, 점수가 커 보여도 다음 차례에 먹고 이번 차례에는 빼앗길 수 있는 카드를 먼저 먹어요. 약을 이루는 카드도 마찬가지예요.",
       "이 셈은 어림이에요. 더미에서 뒤집은 카드로 먹어 가는 경우는 넣지 않았고, 지우나 하준이 그 달 카드를 쥐었으면 먹으러 온다고 봐요. 남이 실제로 먹으러 오는지는 그 사람이 어떻게 치는지에 달려 있어요.",
       rolloutText(say, ORDER_RECORD.worlds),
       criterionText(say),
@@ -166,10 +171,12 @@ function moveLine(scene: YakScene, move: Move, tag: string, say: Say): string {
   const got = floorTaken(scene, move);
   const month = monthTaken(scene, move);
   const eat = `${obj(card)} 내면 바닥의 ${obj(got.map((id) => say(quizFact.card(id))).join("·"))} 먹어요.`;
+  const piles = pilesIn(scene, month);
+  const where = `내 손패에 ${say(orderFact.inHand(scene, month))}${piles > 0 ? `, 먹은 패에 ${say(orderFact.inPiles(scene, month))}` : ""}`;
   const p = stealChance(scene, move, FULL);
   if (p < 1e-12)
-    return `${eat} ${month}월 카드는 남은 카드가 모두 보여 지우와 하준이 쥐고 있지 않으니, 미뤄도 안전해요.`;
-  return `${eat} ${month}월 카드는 못 본 카드가 ${say(orderFact.left(scene, month))} 있어, 지우·하준 가운데 한 사람이라도 쥐었을 확률이 ${about(p)}${copula(say(orderFact.steal(scene, move)))}.`;
+    return `${eat} ${month}월 카드는 ${where} 있어 못 본 카드가 없으니, 미뤄도 안전해요.`;
+  return `${eat} ${month}월 카드는 ${where} 있고 못 본 카드가 ${say(orderFact.left(scene, month))} 남아, 빼앗길 확률이 ${about(p)}${copula(say(orderFact.steal(scene, move)))}.`;
 }
 
 /** 그 수로 이룰 수 있는 내 약(없으면 null) */
@@ -208,10 +215,10 @@ function temptation(
 ): string {
   const done = finishesOf(scene, naive);
   if (done)
-    return `${ro(n)} 먹으면 ${obj(YAK_NAMES[done])} 이뤄 ${obj(say(strategyFact.yakWorth(done)))} 받을 수 있지만, `;
+    return `${ro(n)} 먹으면 ${obj(YAK_NAMES[done])} 이뤄 지우와 하준에게서 ${say(ruleFact.yakValue(done))}씩 모두 ${obj(say(strategyFact.yakWorth(done)))} 받을 수 있지만, `;
   const b = capturesOf(scene, naive);
   if (sumPoints(b) > sumPoints(capturesOf(scene, answer)))
-    return `${ro(n)} 가져오는 카드는 카드 점수가 합쳐서 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
+    return `${ro(n)} 가져오는 카드(낸 카드와 바닥 카드)는 카드 점수가 합쳐서 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
   const progress = yaksTouched(b).find(
     (y) =>
       canMake(scene.captured, ME, y, true) &&
@@ -236,12 +243,13 @@ function reasonLine(p: OrderProblem, tags: string[], say: Say): string {
   const naiveCards = floorTaken(scene, naive)
     .map((id) => say(quizFact.card(id)))
     .join("·");
-  switch (p.concept) {
-    case "safe":
-      return `${tempt}${ro(n)} 먹을 ${topic(naiveCards)} 미뤄도 안전해요. ${ro(a)} 먹을 카드는 지금 먹지 않으면 빼앗길 수 있으니, ${obj(a)} 먼저 내고 ${topic(n)} 다음 차례에 내는 쪽이 나아요.`;
-    case "odds":
-      return `${tempt}${wa(a)} ${n} 모두 빼앗길 수 있고 빼앗길 확률은 ${a} 쪽이 더 커요. 미루면 잃을 값이 더 큰 ${obj(a)} 먼저 내는 쪽이 나아요.`;
-  }
+  const safe = stealChance(scene, naive, FULL) < 1e-12;
+  const where = p.concept === "hand" ? "내 손패" : "먹은 패";
+  const result = safe ? "미뤄도 안전해요" : `빼앗길 확률이 ${a} 쪽보다 작아요`;
+  const mistaken = safe
+    ? "그 카드도 빼앗길 수 있는 카드로 잘못 보여요"
+    : "그 카드의 빼앗길 확률이 실제보다 커 보여요";
+  return `${tempt}${ro(n)} 먹을 ${topic(naiveCards)} ${where}에 같은 달 카드가 ${a} 쪽보다 많아 ${result}. ${where}의 같은 달 카드를 못 본 카드에서 빼지 않으면 ${mistaken}. 미루면 잃을 값이 더 큰 ${obj(a)} 먼저 내고 ${topic(n)} 다음 차례에 내는 쪽이 나아요.`;
 }
 
 /**
@@ -258,7 +266,10 @@ function restLine(p: OrderProblem, tags: string[]): string {
     .map((o, i) => {
       const name = optionName(tags[i + 2] as string);
       const r = stealChance(scene, o, FULL);
-      if (r < 1e-12) return `${topic(name)} 미뤄도 안전해요.`;
+      if (r < 1e-12)
+        return stealChance(scene, p.options[1] as Move, FULL) < 1e-12
+          ? `${name}도 ${optionName(tags[1] as string)}처럼 미뤄도 안전해요.`
+          : `${topic(name)} 미뤄도 안전해요.`;
       if (r < ra - 1e-9) return `${topic(name)} ${a}보다 빼앗길 확률이 작아요.`;
       if (gainWith(scene, o, FULL) >= gainWith(scene, answer, FULL))
         throw new Error("셋째 보기가 빼앗길 확률도 얻을 값도 작지 않다");

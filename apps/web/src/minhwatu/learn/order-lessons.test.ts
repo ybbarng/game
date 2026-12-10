@@ -38,6 +38,7 @@ import {
 import {
   ALL_CONCEPTS,
   FULL,
+  greedyPick,
   knowingWithout,
   ORDER_CONCEPTS,
   ORDER_LESSON_ID,
@@ -50,7 +51,6 @@ import {
   stealChance,
 } from "./order-quiz";
 import {
-  conflicts,
   ORDER_OPTION_COUNT,
   ORDER_SELECT,
   orderOptionsOk,
@@ -115,6 +115,11 @@ const seenOfMonth = (scene: YakScene, month: Month) =>
 /** 남(지우·하준)이 그 달 카드를 하나라도 쥐었을 확률: 못 본 카드를 늘어놓고 셈 */
 const enumeratedSteal = (scene: YakScene, month: Month) =>
   enumerateOdds(unseenIds(scene), scene.hand.length * 2, month).held;
+/** 그 곳(내 손패·먹은 패 모두)에 있는 그 달 카드 장수(장면에서 따로 셈) */
+const countAt = (scene: YakScene, where: "hand" | "piles", month: Month) =>
+  (where === "hand" ? scene.hand : scene.captured.flat()).filter(
+    (id) => monthOf(id) === month,
+  ).length;
 
 describe("bench 기록과 단원 자리", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 order.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
@@ -175,7 +180,7 @@ describe("장면 고르기 기준", () => {
     (_n, p) => {
       expect(p.options.length).toBeGreaterThanOrEqual(2);
       expect(p.options.length).toBeLessThanOrEqual(ORDER_OPTION_COUNT);
-      expect(orderOptionsOk(p.scene, p.options)).toBe(true);
+      expect(orderOptionsOk(p.scene, p.options, p.concept)).toBe(true);
       for (const o of p.options) {
         expect(o.target).toBeUndefined();
         expect(floorTakenBy(p.scene, o).length, o.card).toBeGreaterThan(0);
@@ -185,8 +190,11 @@ describe("장면 고르기 기준", () => {
     },
   );
 
-  it("한 판에서 문제 하나만 쓴다", () => {
+  it("한 판에서 문제 하나만 쓰고, 첫 차례 장면만이 아니라 먹은 패가 있는 장면도 섞는다", () => {
     expect(new Set(PROBLEMS.map((p) => p.game)).size).toBe(PROBLEMS.length);
+    expect(
+      PROBLEMS.filter((p) => p.scene.captured.flat().length > 0).length,
+    ).toBeGreaterThanOrEqual(PROBLEMS.length / 2);
   });
 
   it("굴려 보기의 채움은 보이는 정보만 쓴다: 못 본 카드는 컴퓨터의 못 본 카드 셈과 같고, 채운 판에서 내 자리 화면은 장면과 같다", () => {
@@ -208,10 +216,14 @@ describe("판정: 빼앗길 확률", () => {
     captured: [["10a", "10r"], [], []],
   };
 
-  it("그 달 남은 카드가 모두 보이면 빼앗길 확률은 0이고, 「미뤄도 안전한 카드」를 모르면 내 손패의 그 달 카드를 못 본 카드처럼 세어 0보다 크다", () => {
+  it("그 달 남은 카드가 모두 보이면 빼앗길 확률은 0이고, 내 손패나 먹은 패를 빼지 않으면 0보다 크다", () => {
     expect(stealChance(scene, { card: "10q" }, FULL)).toBe(0);
-    const naive = stealChance(scene, { card: "10q" }, knowingWithout("safe"));
-    expect(naive).toBeGreaterThan(0);
+    expect(
+      stealChance(scene, { card: "10q" }, knowingWithout("hand")),
+    ).toBeGreaterThan(0);
+    expect(
+      stealChance(scene, { card: "10q" }, knowingWithout("piles")),
+    ).toBeGreaterThan(0);
   });
 
   it("못 본 그 달 카드가 있으면 남 두 사람이 하나라도 쥐었을 확률이다(늘어놓고 센 값과 같다)", () => {
@@ -224,10 +236,12 @@ describe("판정: 빼앗길 확률", () => {
     }
   });
 
-  it("「빼앗길 확률」을 모르면 빼앗길 수 있는 카드는 모두 확률 1로 본다", () => {
-    const k = knowingWithout("odds");
-    expect(stealChance(scene, { card: "11g" }, k)).toBe(1);
-    expect(stealChance(scene, { card: "10q" }, k)).toBe(0);
+  it("오개념은 모든 달에 똑같이 걸린다: 내 손패를 빼지 않으면 손패에 같은 달이 있는 모든 달의 확률이 오른다", () => {
+    const k = knowingWithout("hand");
+    for (const card of ["10q", "11g", "01p"])
+      expect(stealChance(scene, { card }, k), card).toBeGreaterThan(
+        stealChance(scene, { card }, FULL),
+      );
   });
 });
 
@@ -260,31 +274,23 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
   );
 
   it.each(CASES)(
-    "%s: 같은 단원 두 개념(미뤄도 안전한 카드는 미룬다, 빼앗길 확률 × 얻을 값이 큰 카드부터)이 서로 다른 보기를 가리키지 않는다",
+    "%s: 그 개념의 곳(내 손패·먹은 패)에 둘째 보기가 먹을 달 카드가 정답 달보다 많고, 정답이 먹을 달은 빼앗길 수 있다(장면에서 따로 셈)",
     (_n, p) => {
-      expect(conflicts(p.scene, p.options)).toBe(false);
-    },
-  );
-
-  it.each(CASES.filter(([, p]) => p.concept === "safe"))(
-    "%s: 「미뤄도 안전한 카드」 문제: 둘째 보기가 먹을 달은 넉 장이 모두 보이고, 정답이 먹을 달은 못 본 카드가 있다(손패·바닥·먹은 패로 따로 셈)",
-    (_n, p) => {
-      const naive = p.options[1] as Move;
-      const answer = p.options[0] as Move;
-      expect(seenOfMonth(p.scene, monthBy(p.scene, naive))).toBe(4);
-      expect(seenOfMonth(p.scene, monthBy(p.scene, answer))).toBeLessThan(4);
-    },
-  );
-
-  it.each(CASES.filter(([, p]) => p.concept === "odds"))(
-    "%s: 「빼앗길 확률」 문제: 모든 보기의 달에 못 본 카드가 있고, 정답이 먹을 달을 남이 쥐었을 확률이 둘째 보기보다 크다(늘어놓고 셈)",
-    (_n, p) => {
-      for (const o of p.options)
-        expect(seenOfMonth(p.scene, monthBy(p.scene, o))).toBeLessThan(4);
-      const [a, n] = p.options.map((o) =>
-        enumeratedSteal(p.scene, monthBy(p.scene, o)),
+      const [a, n] = p.options.map((o) => monthBy(p.scene, o)) as Month[];
+      expect(countAt(p.scene, p.concept, n as Month)).toBeGreaterThan(
+        countAt(p.scene, p.concept, a as Month),
       );
-      expect(a).toBeGreaterThan(n ?? 1);
+      expect(seenOfMonth(p.scene, a as Month)).toBeLessThan(4);
+      expect(enumeratedSteal(p.scene, a as Month)).toBeGreaterThan(
+        enumeratedSteal(p.scene, n as Month),
+      );
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 빼앗길 수 있는지 보지 않고 얻을 값만 보는 풀이(「무엇을 먹을까」 판정)는 틀린다",
+    (_n, p) => {
+      expect(greedyPick(p.scene, p.options)).not.toBe(0);
     },
   );
 
@@ -380,7 +386,7 @@ function computed(fact: OrderFact): string {
       const o = p?.options[fact.option];
       const i =
         p?.comparison.stats.findIndex((s) => o && sameMove(s.move, o)) ?? -1;
-      return `${p?.comparison.gaps[i]?.diff.toFixed(1)}점`;
+      return `${(Math.round((p?.comparison.gaps[i]?.diff ?? Number.NaN) * 10) / 10).toFixed(1)}점`;
     }
     case "perMonth": {
       const sizes = new Set(
@@ -393,6 +399,10 @@ function computed(fact: OrderFact): string {
     }
     case "left":
       return `${4 - seenOfMonth(fact.scene, fact.month)}장`;
+    case "inHand":
+      return `${countAt(fact.scene, "hand", fact.month)}장`;
+    case "inPiles":
+      return `${countAt(fact.scene, "piles", fact.month)}장`;
     case "steal":
       return `${Math.round(enumeratedSteal(fact.scene, monthBy(fact.scene, fact.move)) * 100)}%`;
     default:
@@ -493,21 +503,36 @@ describe("질문이 말하는 장면은 그림과 맞고, 풀이는 장면 사�
   );
 
   it.each(CASES)(
-    "%s: 풀이는 보기마다 미뤄도 안전한지, 아니면 못 본 카드 장수와 빼앗길 확률을 말한다(늘어놓고 셈)",
+    "%s: 풀이는 보기마다 그 달 카드가 내 손패·먹은 패에 몇 장인지와, 미뤄도 안전한지 아니면 못 본 카드 장수와 빼앗길 확률을 말한다(장면에서 따로 셈)",
     (_n, p) => {
       const step = stepOf(p);
       for (const o of p.options) {
         const month = monthBy(p.scene, o);
+        const hand = countAt(p.scene, "hand", month);
+        const piles = countAt(p.scene, "piles", month);
+        const where = `내 손패에 **${hand}장**${piles > 0 ? `, 먹은 패에 **${piles}장**` : ""} 있`;
         const left = 4 - seenOfMonth(p.scene, month);
+        expect(hand, "그 달 카드를 내 손패에서 낸다").toBeGreaterThan(0);
         if (left === 0)
           expect(step.explain).toContain(
-            `${month}월 카드는 남은 카드가 모두 보여 지우와 하준이 쥐고 있지 않으니, 미뤄도 안전해요.`,
+            `${month}월 카드는 ${where}어 못 본 카드가 없으니, 미뤄도 안전해요.`,
           );
         else
           expect(step.explain).toContain(
-            `${month}월 카드는 못 본 카드가 **${left}장** 있어`,
+            `${month}월 카드는 ${where}고 못 본 카드가 **${left}장** 남아`,
           );
       }
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 풀이는 그 개념의 곳(내 손패·먹은 패)을 짚는다",
+    (_n, p) => {
+      const where = p.concept === "hand" ? "내 손패" : "먹은 패";
+      expect(stepOf(p).explain).toContain(`${where}에 같은 달 카드가`);
+      expect(stepOf(p).explain).toContain(
+        `${where}의 같은 달 카드를 못 본 카드에서 빼지 않으면 그 카드`,
+      );
     },
   );
 });
@@ -527,8 +552,15 @@ describe("셋째 보기 풀이", () => {
         const name = `${TAGS[order.indexOf(i)]} 카드`;
         const a = `${TAGS[order.indexOf(0)]} 카드`;
         const r = enumeratedSteal(p.scene, monthBy(p.scene, o));
+        const naiveSafe =
+          enumeratedSteal(p.scene, monthBy(p.scene, p.options[1] as Move)) ===
+          0;
         if (r === 0)
-          expect(step.explain).toContain(`${name}는 미뤄도 안전해요.`);
+          expect(step.explain).toContain(
+            naiveSafe
+              ? `${name}도 ${TAGS[order.indexOf(1)]} 카드처럼 미뤄도 안전해요.`
+              : `${name}는 미뤄도 안전해요.`,
+          );
         else if (r < ra - 1e-9)
           expect(step.explain).toContain(
             `${name}는 ${a}보다 빼앗길 확률이 작아요.`,
@@ -547,13 +579,23 @@ describe("셋째 보기 풀이", () => {
 });
 
 describe("단원은 아무 차례로 시작할 수 있다", () => {
-  it("두 개념과 미루면 잃을 값은 이 단원 설명 쪽에 있다", () => {
+  it("두 개념과 미루면 잃을 값, 빼앗길 확률, 미뤄도 안전한 카드는 이 단원 설명 쪽에 있다", () => {
     expect(TEXT).toMatch(/\*\*미루면 잃을 값\*\*이라고/);
     expect(TEXT).toMatch(
-      /\*\*미뤄도 안전한 카드\*\*: 바닥 카드와 같은 달 카드 가운데 나머지가 모두 내 손패나 누군가의 먹은 패에 있으면/,
+      /\*\*빼앗길 확률\*\*: 바닥 카드와 같은 달에 못 본 카드가 있으면/,
     );
     expect(TEXT).toMatch(
-      /\*\*빼앗길 확률\*\*: 바닥 카드와 같은 달에 못 본 카드가 있으면/,
+      /\*\*내 손패도 세기\*\*: 못 본 그 달 카드를 셀 때 내 손패의 같은 달 카드를 빼요/,
+    );
+    expect(TEXT).toMatch(
+      /\*\*먹은 패도 세기\*\*: 나·지우·하준의 먹은 패에 있는 같은 달 카드도 빼요/,
+    );
+    expect(TEXT).toMatch(
+      /\*\*미뤄도 안전한 카드\*\*: 그렇게 빼고 나니 못 본 그 달 카드가 하나도 없으면/,
+    );
+    // 단원 제목과 설명을 잇는 첫 문장
+    expect(TEXT).toMatch(
+      /광이든 약 카드든, 어느 카드를 먼저 먹을지는 카드 종류보다 그 카드를 다음 차례로 미뤄도 되는지가 먼저예요\./,
     );
   });
 

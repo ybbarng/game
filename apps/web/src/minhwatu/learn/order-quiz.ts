@@ -53,16 +53,20 @@ import {
 /* ───────────────────────── 개념 ───────────────────────── */
 
 /**
- * 이 단원이 가르치는 개념과, 모르면 하는 셈
- * - safe: 그 달 남은 카드를 모두 볼 수 있으면(내 손패·바닥·먹은 패) 미룬 카드를 남이 먹어 갈 수 없다(모르면: 그 달 남은
- *   카드를 내가 쥐고 있어도 알아보지 못하고, 내 손패의 그 달 카드를 남이 쥐었을 수 있는 카드처럼 센다. 빼앗길 수 있는 다른
- *   달은 바르게 센다)
- * - odds: 빼앗길 확률은 남이 그 달 카드를 하나라도 쥐었을 확률이라, 못 본 그 달 카드가 많을수록 크다(모르면: 남이 먹어 갈 수
- *   있는 카드는 모두 똑같이 빼앗긴다고 본다. 그래서 빼앗길 수 있는 카드끼리는 지금 얻을 값만 견준다)
- * 둘 다 모르면 늘 지금 얻을 값이 큰 수를 고른다(「무엇을 먹을까」 판정과 같다).
+ * 이 단원이 가르치는 개념과, 모르면 하는 셈(오개념 하나가 모든 달·모든 보기에 똑같이 걸린다)
+ * - hand: 빼앗길 확률을 셀 때 내 손패의 같은 달 카드는 남이 쥘 수 없는 카드다(모르면: 모든 달에서 내 손패의 같은 달 카드를
+ *   빼지 않고 못 본 카드처럼 센다)
+ * - piles: 빼앗길 확률을 셀 때 먹은 패(나·지우·하준)의 같은 달 카드도 남이 쥘 수 없는 카드다(모르면: 모든 달에서 먹은 패의
+ *   같은 달 카드를 빼지 않고 못 본 카드처럼 센다)
+ * 그 달 남은 카드가 모두 보여 빼앗길 확률이 0인 카드(미뤄도 안전한 카드)는 설명 쪽에서 확률의 한 경우로 가르친다. 그 카드가
+ * 안전한 까닭이 내 손패인지 먹은 패인지에 따라 hand·piles 문제가 된다.
+ * 「빼앗길 수 있는지 보지 않고 얻을 값만 본다」(`greedyPick`, 「무엇을 먹을까」 판정)도 오개념으로 시험하지만 개념으로 두지
+ * 않는다: 3,000판(씨앗 700,000부터)에서 그 오개념으로 갈리는 장면 288개가 모두 hand·piles로도 함께 갈렸고, 거꾸로 hand·piles
+ * 장면도 모두 그 오개념으로 갈려(손패·먹은 패를 빼지 않으면 모든 달의 확률이 1에 가까워져 얻을 값만 보는 셈이 된다) 개념 하나로
+ * 갈리는 장면이 0개였다. 그래서 모든 문제에서 그 풀이가 틀리는지만 본다.
  */
-export type OrderConcept = "safe" | "odds";
-export const ORDER_CONCEPTS: readonly OrderConcept[] = ["safe", "odds"];
+export type OrderConcept = "hand" | "piles";
+export const ORDER_CONCEPTS: readonly OrderConcept[] = ["hand", "piles"];
 
 /** 판정이 보는 개념 모두: 앞 단원 개념(`STRATEGY_CONCEPTS`)과 이 단원 개념 */
 export type Concept = StrategyConcept | OrderConcept;
@@ -84,7 +88,8 @@ const strategyKnows = (k: Knows): ReadonlySet<StrategyConcept> =>
 
 /**
  * 공용 셈에 넘기는 장면: 보이는 곳(내 손패·바닥·먹은 패 모두), 남마다 손패 장수(내가 선이라 내 손패와 같다), 더미 장수.
- * 내 손패만 개념 「hand」로 두어, 「safe」를 모를 때 손패를 빼지 않고 센다
+ * 내 손패는 공용 개념 「hand」로, 먹은 패는 나·남 모두 공용 개념 「theirs」 자리로 둔다. 이 단원의 「piles」는 남의 먹은 패만이
+ * 아니라 내 먹은 패도 함께 세는 것이라, 공용 셈의 「theirs」 자리에 내 먹은 패까지 넣는다
  */
 export function orderTable(scene: YakScene): CountTable {
   const { hand, deck } = countsOf(scene);
@@ -92,7 +97,10 @@ export function orderTable(scene: YakScene): CountTable {
     places: [
       { cards: scene.hand, concept: "hand" },
       { cards: scene.floor },
-      ...scene.captured.map((cards) => ({ cards })),
+      ...scene.captured.map((cards) => ({
+        cards,
+        concept: "theirs" as const,
+      })),
     ],
     others: Array.from({ length: playersOf(scene) - 1 }, () => ({
       hand,
@@ -102,8 +110,21 @@ export function orderTable(scene: YakScene): CountTable {
   };
 }
 
-/** 내 손패를 빼지 않고 세는 공용 셈의 앎(「safe」를 모를 때 미뤄도 안전한 달에만 쓴다) */
-const HAND_UNCOUNTED: CountKnows = countWithout("hand");
+/** 이 단원의 앎을 공용 셈의 앎으로: 「hand」를 모르면 손패를, 「piles」를 모르면 먹은 패를 빼지 않는다 */
+const countKnows = (k: Knows): CountKnows => {
+  const missing = [
+    ...(k.has("hand") ? [] : (["hand"] as const)),
+    ...(k.has("piles") ? [] : (["theirs"] as const)),
+  ];
+  return missing.length === 0 ? COUNT_FULL : countWithout(...missing);
+};
+
+/** 내 손패에 있는 그 달 카드 장수 */
+export const handIn = (scene: YakScene, month: Month) =>
+  scene.hand.filter((id) => monthOf(id) === month).length;
+/** 먹은 패(나·지우·하준 모두)에 있는 그 달 카드 장수 */
+export const pilesIn = (scene: YakScene, month: Month) =>
+  scene.captured.flat().filter((id) => monthOf(id) === month).length;
 
 /** 그 수로 먹을 바닥 카드의 달(먹지 않으면 빈 값) */
 export function takenMonth(scene: YakScene, move: Move): Month | null {
@@ -114,18 +135,12 @@ export function takenMonth(scene: YakScene, move: Move): Month | null {
 
 /**
  * 그 수를 미루면 그 바닥 카드를 남이 먹어 갈 확률: 남이 그 달 카드를 하나라도 쥐었을 확률(공용 셈 `held`, 남 모두).
- * - 「safe」를 모르면 그 달 남은 카드를 모두 볼 수 있어(확률 0) 미뤄도 안전한 달을 알아보지 못하고, 그 달만 내 손패의 같은
- *   달 카드를 못 본 카드처럼 세어 확률을 낸다(다른 달은 바르게 센다)
- * - 「odds」를 모르면 그 확률이 0보다 크기만 하면 1로 본다(빼앗길 수 있으면 꼭 빼앗긴다고 본다)
+ * 「hand」·「piles」를 모르면 그 곳의 카드를 빼지 않고 센다(모든 달에 똑같이)
  */
 export function stealChance(scene: YakScene, move: Move, k: Knows): number {
   const month = takenMonth(scene, move);
   if (month === null) return 0;
-  let p = countWith(orderTable(scene), COUNT_FULL).held(month, true);
-  if (p < 1e-12 && !k.has("safe"))
-    p = countWith(orderTable(scene), HAND_UNCOUNTED).held(month, true);
-  if (k.has("odds")) return p;
-  return p > 1e-12 ? 1 : 0;
+  return countWith(orderTable(scene), countKnows(k)).held(month, true);
 }
 
 /**
@@ -138,9 +153,23 @@ export function gainWith(scene: YakScene, move: Move, k: Knows): number {
   return strategyValueWith(scene, move, strategyKnows(k));
 }
 
-/** 그 수를 미루면 잃을 값: 얻을 값 × 빼앗길 확률. 「safe」·「odds」를 모두 모르면 얻을 값 그대로(늘 빼앗긴다고 본다) */
+/** 그 수를 미루면 잃을 값: 얻을 값 × 빼앗길 확률 */
 export const valueWith = (scene: YakScene, move: Move, k: Knows): number =>
   gainWith(scene, move, k) * stealChance(scene, move, k);
+
+/** 오개념 「빼앗길 수 있는지 보지 않고 얻을 값만 본다」의 수: 보기 가운데 얻을 값이 가장 큰 수(같으면 앞 보기) */
+export function greedyPick(scene: YakScene, options: readonly Move[]): number {
+  let best = 0;
+  let bestValue = -Infinity;
+  for (const [i, m] of options.entries()) {
+    const v = gainWith(scene, m, FULL);
+    if (v > bestValue + 1e-9) {
+      best = i;
+      bestValue = v;
+    }
+  }
+  return best;
+}
 
 /** 판정: 보기 가운데 미루면 잃을 값이 가장 큰 수(같으면 앞 보기). 단원 정답과 시험이 함께 쓴다 */
 export function pickWith(
@@ -248,12 +277,13 @@ export function orderShortcuts(): Shortcut<Move, YakScene>[] {
       ),
     );
   };
+  // 이름은 「무엇을 먹을까」의 「약 카드를 먹는 보기」와 같은 꼴로 짓는다
   out.push({
-    name: "내가 먹은 약의 카드를 가져오는 보기",
+    name: "내 약 카드를 가져오는 보기",
     pick: (shown, scene) => matching(shown, (m) => mineYak(scene, m)),
   });
   out.push({
-    name: "내가 먹은 약의 카드를 가져오지 않는 보기",
+    name: "내 약 카드를 가져오지 않는 보기",
     pick: (shown, scene) => matching(shown, (m) => !mineYak(scene, m)),
   });
   return out;

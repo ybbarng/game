@@ -29,14 +29,13 @@ const SOURCES: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** 「바닥에 둘 때」 기록(floor-bench.json)은 위 소스에 그 단원 장면 고르기를 더한 것에 기댄다 */
+/** 「바닥에 둘 때」 기록(floor-bench.json)은 위 소스에 그 단원 장면 고르기와 조합 찾기 공용 틀을 더한 것에 기댄다 */
 const FLOOR_SOURCES: Record<string, string> = {
   ...SOURCES,
-  ...import.meta.glob(["./floor-select-suite.ts"], {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }),
+  ...import.meta.glob(
+    ["./floor-select-suite.ts", "../../hwatu/learn/strategy-combo-suite.ts"],
+    { query: "?raw", import: "default", eager: true },
+  ),
 };
 
 /**

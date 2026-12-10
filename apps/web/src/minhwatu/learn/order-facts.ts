@@ -8,19 +8,25 @@ import { type Month, monthOf } from "@game/hwatu";
 
 import { PER_MONTH, percent } from "@/hwatu/learn/count-core";
 
-import { FULL, stealChance } from "./order-quiz";
+import { FULL, handIn, pilesIn, stealChance } from "./order-quiz";
 import type { StrategyFact } from "./strategy-facts";
 import { type Move, unseenOf, type YakScene } from "./yak-quiz";
 
 /**
  * 이 단원에만 나오는 숫자
  * - perMonth: 한 달 카드 장수
+ * - inHand·inPiles: 내 손패·먹은 패(나·지우·하준 모두)에 있는 그 달 카드 장수
  * - left: 내 자리에서 못 본 그 달 카드 장수
  * - steal: 남(지우·하준)이 그 수로 먹을 바닥 카드의 달 카드를 하나라도 쥐었을 확률(백분율, 소수점 아래 반올림)
  */
 export type OrderOnlyFact =
   | { kind: "perMonth"; shown: string }
-  | { kind: "left"; scene: YakScene; month: Month; shown: string }
+  | {
+      kind: "inHand" | "inPiles" | "left";
+      scene: YakScene;
+      month: Month;
+      shown: string;
+    }
   | { kind: "steal"; scene: YakScene; move: Move; shown: string };
 
 export type OrderFact = StrategyFact | OrderOnlyFact;
@@ -31,6 +37,18 @@ export const orderFact = {
   perMonth: (): OrderOnlyFact => ({
     kind: "perMonth",
     shown: `${PER_MONTH}장`,
+  }),
+  inHand: (scene: YakScene, month: Month): OrderOnlyFact => ({
+    kind: "inHand",
+    scene,
+    month,
+    shown: `${handIn(scene, month)}장`,
+  }),
+  inPiles: (scene: YakScene, month: Month): OrderOnlyFact => ({
+    kind: "inPiles",
+    scene,
+    month,
+    shown: `${pilesIn(scene, month)}장`,
   }),
   left: (scene: YakScene, month: Month): OrderOnlyFact => ({
     kind: "left",

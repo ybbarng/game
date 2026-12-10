@@ -1,6 +1,6 @@
 /*
  * 민화투 「광 먼저냐 약 먼저냐」 장면 고르기와 컴퓨터 비교(order-select-suite.ts). 셋이서 판을 4만 판 둬 장면을 모으고 기준을
- * 넘는 장면마다 모든 수를 굴려 보고 고수 컴퓨터를 돌리느라 십 분 넘게 걸려(이 맥에서 약 12분, 다른 일과 함께 돌면 30분 가까이)
+ * 넘는 장면마다 모든 수를 굴려 보고 고수 컴퓨터를 돌리느라 몇 분 걸려(이 맥에서 약 6분 반)
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/minhwatu/learn/order.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 order-lessons.test.ts는 기록(order-bench.json)이 지금 소스 지문에 맞는지, 기록의 장면과 굴려 보기
  * 결과가 기준을 넘는지, 단원 글 숫자가 기록에서 나온 것인지 본다.
@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import RECORD from "./order-bench.json";
+import { ORDER_CONCEPTS } from "./order-quiz";
 import {
   ORDER_SELECT,
   type OrderPicked,
@@ -32,7 +33,7 @@ const UPDATE = process.env.UPDATE === "1";
 describe("민화투 광 먼저냐 약 먼저냐 장면 고르기(컴퓨터 중수 셋이 둔 첫 판)", () => {
   it(UPDATE ? "기록 파일을 새로 쓴다" : "다시 고르면 기록과 같다", () => {
     const started = performance.now();
-    const { pool, conflicted, problems, checks, leaves, stopped } = selectOrder(
+    const { pool, clashed, problems, checks, leaves, stopped } = selectOrder(
       ORDER_SELECT,
       (line) =>
         console.log(`${Math.round(performance.now() - started)}ms ${line}`),
@@ -43,19 +44,21 @@ describe("민화투 광 먼저냐 약 먼저냐 장면 고르기(컴퓨터 중�
           ? `조합 찾기 상한(부분 조합 ${ORDER_SELECT.searchLimit}개)을 넘어 멈춤: 다 찬 조합 ${leaves}개`
           : `묶음 검사를 지나는 조합이 없다(부분 조합 ${checks}개를 모두 봄, 다 찬 조합 ${leaves}개)`,
       );
-    const candidates = {
-      safe: pool.filter((c) => c.concept === "safe").length,
-      odds: pool.filter((c) => c.concept === "odds").length,
-      conflicted,
-    };
+    const candidates = Object.fromEntries(
+      ORDER_CONCEPTS.map((c) => [
+        c,
+        pool.filter((x) => x.concept === c).length,
+      ]),
+    );
     console.log(
-      `후보 ${JSON.stringify(candidates)}, 문제 ${problems.length}개, ${Math.round(performance.now() - started)}ms`,
+      `후보 ${JSON.stringify(candidates)}, 부딪혀 빠짐 ${JSON.stringify(clashed)}, 문제 ${problems.length}개, ${Math.round(performance.now() - started)}ms`,
     );
     const record = JSON.parse(
       JSON.stringify({
         source: orderSourceHash(),
         ...ORDER_SELECT,
         candidates,
+        clashed,
         problems,
       }),
     );
