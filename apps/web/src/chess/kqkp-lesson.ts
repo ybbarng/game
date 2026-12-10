@@ -376,20 +376,21 @@ export function qpPages(): EndgamePage[] {
       body: [
         "규칙 배우기에서 폰이 끝줄에 닿으면 퀸 같은 기물로 바뀌는 승급을 익혔어요. 이번에는 흑 폰이 한 칸만 가면 승급하는 판에서 내 퀸 하나로 그 폰을 막아요. 판에는 내 킹·퀸과 흑 킹·폰 넷만 있어요.",
         "폰이 승급하는 칸, 곧 폰 바로 앞 칸을 **승급 칸**이라고 불러요. 흑 킹은 폰 옆에서 폰을 지키고, 내 킹은 멀리 있어요.",
-        `연습에서는 흑(컴퓨터)이 표로 가장 오래 버티는 수를 둬요. 표는 이런 판을 모두 컴퓨터로 센 것이에요. 흑 폰이 승급하면 바로 다음 수에 그 기물을 잡거나 메이트해야 해요. 연습 판은 ${limits.length}개이고, 판마다 정해진 수 안에 폰(또는 승급한 기물)을 잡거나 메이트하면 성공이에요.`,
+        "이런 판 모두에서 백이 이기는지, 이기면 메이트까지 몇 수인지 컴퓨터로 미리 세어 둔 것을 **표**라고 불러요. 연습에서는 흑(컴퓨터)이 표를 보고 가장 오래 버티는 수를 둬요.",
+        `연습 판은 ${limits.length}개이고, 판마다 정해진 수 안에 폰을 잡거나 메이트하면 성공이에요. 연습에만 있는 약속이 하나 있어요. 흑 폰이 승급하면 바로 다음 내 차례에 그 기물을 잡거나 메이트해야 성공으로 쳐요.`,
       ],
     },
     {
       title: "폰 세로줄 넷",
       body: [
         "이기는지 비기는지는 폰이 어느 세로줄에 있는지로 먼저 갈라요. d·e줄 폰은 **가운데 폰**, b·g줄 폰은 **나이트 폰**, c·f줄 폰은 **비숍 폰**, a·h줄 폰은 **룩 폰**이라고 불러요. 처음 판에서 나이트·비숍·룩이 서는 세로줄이라 붙은 이름이에요.",
-        "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰과 룩 폰은 흑 킹이 폰 옆 구석으로 가 스테일메이트를 노려서, 내 킹이 멀면 비기고 가까우면 이겨요. 넷 모두 이 단원에서 차례로 익혀요.",
+        "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰은 흑 킹이 폰 옆의 구석으로, 룩 폰은 흑 킹이 구석인 승급 칸으로 들어가 스테일메이트를 노려요. 그래서 내 킹이 멀면 비기고 가까우면 이겨요. 넷 모두 이 단원에서 차례로 익혀요.",
       ],
     },
     {
       title: "방법: 흑 킹을 폰 앞에 세우기",
       body: [
-        "흑 킹이 승급 칸에 서면 폰은 막혀 나가지 못해요. 흑은 다음 수에 킹을 옮겨야 하니, 그 한 수 동안 내 킹을 한 걸음 데려올 수 있어요. 이것을 되풀이해 내 킹이 폰 곁에 오면 폰을 잡아요.",
+        "흑 킹이 승급 칸에 서면 폰은 막혀 나가지 못해요. 그러면 내 차례에 퀸 대신 내 킹을 한 걸음 옮겨도 흑은 승급할 수 없어요. 흑 킹이 승급 칸을 떠나면 다시 퀸으로 흑 킹을 승급 칸에 세워요. 이것을 되풀이해 내 킹이 폰 곁에 오면 폰을 잡아요.",
         "내 차례마다 아래 단계 가운데 맞는 것을 둬요. 연습의 「수 보기」도 이 단계 이름으로 수를 알려 줘요.",
         ...steps.map((s, i) => `${i + 1}. **${s.name}**: ${s.text}`),
       ],
@@ -399,6 +400,7 @@ export function qpPages(): EndgamePage[] {
       body: [
         ...(k === 0
           ? [
+              "이제부터 처음부터 정해 둔 수의 줄, 곧 **수순**으로 익혀요. 연습의 흑도 이 수순 그대로 받아요.",
               `그림은 흑 폰이 ${name(center.start.s.b)}, 흑 킹이 ${name(center.start.s.bk)}, 내 퀸이 ${name(center.start.s.a)}, 내 킹이 ${name(center.start.s.wk)}에 있는 판이에요. 승급 칸은 ${copula(promo)}. 퀸을 폰 쪽으로 옮기며 ${firstFront}수에 흑 킹을 승급 칸에 세우고, ${firstKing}수에 내 킹을 한 걸음 옮겨요.`,
             ]
           : []),
@@ -414,7 +416,7 @@ export function qpPages(): EndgamePage[] {
       title: "나이트 폰도 같아요",
       body: [
         `나이트 폰도 같은 방법으로 이겨요. 그림은 흑 폰이 ${name(knight.start.s.b)}, 내 킹이 멀리 ${name(knight.start.s.wk)}에 있는 판이에요. 흑 킹이 승급 칸 ${ro(name(qpPromotionSquare(knight.start.s)))} 들어갈 때마다 내 킹이 ${ro(kingWalk.map((x) => name(x.m.to)).join(" → "))} 한 걸음씩 다가가요. ${kingWalk.map((x) => `${x.n}수`).join("·")}에 둔 킹 수예요.`,
-        `흑 킹이 구석 ${ro(name(corner))} 가도 나이트 폰이면 퀸이 ${name(cornerCheck?.to ?? corner)}에서 체크할 수 있어 스테일메이트가 되지 않아요. 내 킹이 ${name(lastKing)}에 닿으면 ${knight.white.length}수에 메이트해요.`,
+        `흑 킹이 구석 ${ro(name(corner))} 가도 퀸이 ${name(cornerCheck?.to ?? corner)}에서 체크해 흑 킹을 다시 승급 칸으로 보낼 수 있어요. 내 킹이 ${name(lastKing)}에 닿으면 ${knight.white.length}수에 메이트해요.`,
       ],
       fen: qpFen(knight.start),
       shows: {
@@ -425,25 +427,28 @@ export function qpPages(): EndgamePage[] {
     {
       title: "비숍 폰은 왜 비기나",
       body: [
-        `비숍 폰은 흑 킹이 폰 앞으로 가지 않고 구석으로 가요. 그림은 영어 위키백과의 판에서 흑 킹이 체크를 피해 ${obj(bishopKing.join("·"))} 오간 뒤예요.`,
+        `비숍 폰은 흑 킹이 승급 칸으로 가지 않고 폰 옆의 구석으로 가요. 그림은 영어 위키백과에 나오는 판이에요. 퀸이 체크하면 흑 킹은 ${obj(bishopKing.join("·"))} 오가요.`,
         ...qpLineParagraphs(bishop, 1, bishop.white.length),
-        `이제 퀸이 ${name(bishopEnd.s.b)} 폰을 잡으면 흑 킹(${name(bishopEnd.s.bk)})은 갈 칸이 없는데 체크도 아니라 스테일메이트예요. 폰을 그냥 두면 흑은 ${name(qpPromotionSquare(bishopEnd.s))}에서 승급해요. 그래서 흑 킹을 폰 앞에 세워 한 수를 벌 수 없고, 내 킹이 멀면 비겨요.`,
+        `이제 퀸이 ${name(bishopEnd.s.b)} 폰을 잡으면 흑 킹(${name(bishopEnd.s.bk)})은 갈 칸이 없는데 체크도 아니라 스테일메이트예요. 폰을 그냥 두면 흑은 ${name(qpPromotionSquare(bishopEnd.s))}에서 승급해요. 흑 킹이 승급 칸에 서지 않으니 내 킹을 데려올 틈이 없어, 내 킹이 멀면 비겨요.`,
       ],
-      fen: qpFen(bishopEnd),
+      fen: qpFen(bishop.start),
     },
     {
       title: "룩 폰은 왜 비기나",
       body: [
-        `룩 폰은 흑 킹이 구석, 곧 승급 칸에 들어가요. 그림은 영어 위키백과의 판에서 흑 킹이 ${name(rookEnd.s.bk)}에 들어간 뒤예요.`,
+        `룩 폰은 흑 킹이 구석, 곧 승급 칸에 들어가요. 그림은 영어 위키백과에 나오는 판이고, 수순 끝에 흑 킹이 ${name(rookEnd.s.bk)}에 들어가요.`,
         ...qpLineParagraphs(rook, 1, rook.white.length),
-        `폰은 막혀 나가지 못하고 흑이 둘 수는 킹 수뿐이에요. 흑 킹 둘레 칸은 폰이 선 ${obj(name(rookEnd.s.b))} 빼면 ${rookRing.map(name).join("·")}뿐이라, 퀸이 이 칸들을 모두 막으면 흑은 둘 수가 없어 스테일메이트예요. 퀸이 비켜 주면 흑 킹이 다시 나와요. 그래서 내 킹이 멀면 비겨요.`,
+        "이제 폰은 막혀 나가지 못하고, 흑이 둘 수는 킹 수뿐이에요.",
+        `흑 킹 둘레 칸은 폰이 선 ${obj(name(rookEnd.s.b))} 빼면 ${rookRing.map(name).join("·")}뿐이에요. 퀸이 이 칸들을 모두 막으면 흑은 둘 수가 없어 스테일메이트예요. 퀸이 비켜 주면 흑 킹이 다시 나와요. 그래서 내 킹이 멀면 비겨요.`,
       ],
-      fen: qpFen(rookEnd),
+      fen: qpFen(rook.start),
     },
     {
       title: "내 킹이 가까우면",
       body: [
-        `비숍 폰과 룩 폰도 내 킹이 가까우면 이겨요. 영어 위키백과가 흑 킹이 폰 옆 구석 쪽에 있을 때의 규칙을 알려 줘요. 비숍 폰은 내 킹이 **한 수에** 이기는 칸에 갈 수 있으면 이겨요. ${ruleText("c2")}, ${copula(ruleText("f2"))}. 룩 폰은 **두 수 안에** 갈 수 있으면 이겨요. ${ruleText("a2")}, ${copula(ruleText("h2"))}. 표로 세어 보면 비숍 폰은 내 킹이 d1(f2 폰이면 e1)에 있을 때 이 규칙과 달리 비겨요.`,
+        "비숍 폰과 룩 폰도 내 킹이 가까우면 이겨요. 영어 위키백과가 흑 킹이 폰 옆 구석 쪽(c2 폰이면 b2·b1, a2 폰이면 b2·b1)에 있을 때의 규칙을 알려 줘요. 내 차례에 내 킹이 지금 자리에서 아래 칸까지 정해진 수 안에 갈 수 있으면 이겨요. 이 단원에서는 이 칸을 **이기는 칸**이라고 불러요.",
+        `비숍 폰은 **한 수에** 갈 수 있으면 이겨요. ${ruleText("c2")}, ${copula(ruleText("f2"))}. 다만 표로 세어 보면 내 킹이 d1(f2 폰이면 e1)일 때는 비겨요.`,
+        `룩 폰은 **두 수 안에** 갈 수 있으면 이겨요. ${ruleText("a2")}, ${copula(ruleText("h2"))}.`,
         `그림은 ${name(bishopNear.start.s.b)} 폰이고 내 킹(${name(bishopNear.start.s.wk)})이 ${stepWord(nearB.steps)} ${ro(nearB.square)} 갈 수 있어요.`,
         ...qpLineParagraphs(bishopNear, 1, bishopNear.white.length),
       ],
@@ -456,7 +461,7 @@ export function qpPages(): EndgamePage[] {
     {
       title: "룩 폰과 가까운 킹",
       body: [
-        `그림은 ${name(rookNear.start.s.b)} 폰이고 내 킹(${name(rookNear.start.s.wk)})이 ${stepWord(nearR.steps)} ${ro(nearR.square)} 갈 수 있어요. 퀸이 체크로 흑 킹을 구석으로 몰고, 내 킹이 퀸을 지켜 메이트해요.`,
+        `그림은 ${name(rookNear.start.s.b)} 폰이고 내 킹(${name(rookNear.start.s.wk)})이 ${stepWord(nearR.steps)} ${ro(nearR.square)} 갈 수 있어요. 내 킹이 가까이 있어 퀸이 흑 킹 바로 곁에서도 체크할 수 있고, 체크로 흑 킹을 구석에 몰아 메이트해요.`,
         ...qpLineParagraphs(rookNear, 1, rookNear.white.length),
       ],
       fen: qpFen(rookNear.start),
@@ -468,7 +473,7 @@ export function qpPages(): EndgamePage[] {
     {
       title: "드물게 비기는 가운데 폰",
       body: [
-        `가운데 폰도 내 킹이 퀸 길을 막으면 비길 수 있어요. 그림은 내 킹이 ${name(blocked.s.wk)}에 서서 퀸(${name(blocked.s.a)})이 ${name(blocked.s.bk)[0]}줄로 체크하는 길을 막은 판이에요. 영어 위키백과는 이 판에서 내 킹이 d5·d6·d7이면 비긴다고 알려 줘요.`,
+        `가운데 폰도 내 킹이 퀸이 체크할 길을 막으면 비길 수 있어요. 그림은 내 킹이 ${name(blocked.s.wk)}에 서서 퀸(${name(blocked.s.a)})이 ${name(blocked.s.bk)[0]}줄로 체크하는 길을 막은 판이에요. 영어 위키백과는 이 판에서 내 킹이 d5·d6·d7이면 비긴다고 알려 줘요.`,
         "그 밖에 판이 수순과 달라지면 연습 화면의 「수 보기」 단추를 눌러요. 메이트가 가장 빠른 수를 보여 줘요.",
       ],
       fen: qpFen(blocked),
