@@ -250,6 +250,44 @@ describe("루세나 자리 단원 용어 순서(문장마다)", () => {
   });
 });
 
+/**
+ * 비숍과 나이트 단원이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다.
+ * 쪽 머리글(「비숍 색 구석」·「W 기동」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+ */
+const KBNK_TERMS: OrderedTerm[] = [
+  { term: "비숍 색", use: /비숍 색/, define: /\*\*비숍 색\*\*/ },
+  { term: "바른 구석", use: /바른 구석/, define: /\*\*바른 구석\*\*/ },
+  { term: "잘못된 구석", use: /잘못된 구석/, define: /\*\*잘못된 구석\*\*/ },
+  { term: "W 기동", use: /W 기동/, define: /\*\*W 기동\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+];
+
+describe("비숍과 나이트 단원 용어 순서(문장마다)", () => {
+  const kbnk: TextPlace[] = endgamePages("BN").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `비숍과 나이트 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms: OrderedTerm[] = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+      { term: "비숍", use: /비숍/, define: /\*\*비숍\*\*은 대각선/ },
+      { term: "나이트", use: /나이트/, define: /\*\*나이트\*\*는 두 칸/ },
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...kbnk], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(kbnk, KBNK_TERMS)).toEqual([]);
+  });
+});
+
 describe("룩 둘 사다리 메이트 단원 용어 순서(문장마다)", () => {
   const ladder: TextPlace[] = endgamePages("RR").flatMap((page, i) =>
     splitSentences([page.title, ...page.body].join("\n")).map(

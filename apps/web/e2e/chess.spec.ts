@@ -610,6 +610,7 @@ test("체스 수 배우기: 오프닝·중반·종반 단원을 탭으로 고르
     "바깥 패스 폰",
     "루세나 자리에서 이기기",
     "필리도르 자리에서 비기기",
+    "비숍과 나이트로 메이트",
   ]);
   await page.screenshot({
     path: info.outputPath("chess-study-endgame.png"),
@@ -1249,6 +1250,83 @@ test(
     await expect(status).toHaveText("체크메이트!");
     await expect(page.getByText(/수 만에 메이트했어요\./)).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-ladder-mate.png") });
+  },
+);
+
+test(
+  "체스 수 배우기: 비숍과 나이트는 W 기동 수순을 먼저 읽고, 「수 보기」대로 두면 가장 오래 버티는 흑을 정해진 수 안에 메이트한다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 흑이 받기 전 잠깐 기다리는 시간(600ms)을 시계로 건너뛴다. 메이트 거리 표는 일꾼이 만들어 시계와 상관없다
+    await page.clock.install();
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "종반");
+    const bn = page.getByRole("region", { name: "비숍과 나이트로 메이트" });
+    await expect(bn.getByText("0/3")).toBeVisible();
+    await bn.getByRole("button", { name: "풀기 시작" }).click();
+
+    // 처음 여는 연습은 단원부터: 맥락 → 비숍 색 구석 → 늘 지킬 것 → W 기동 → 세 단계 → …
+    const lesson = page.getByRole("region", { name: "방법" });
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "비숍과 나이트로 끝내기",
+    );
+    await expect(
+      page.getByText("비숍과 나이트로 메이트 방법 1/10"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText("비숍 색 구석");
+    await page.screenshot({ path: info.outputPath("chess-bn-corner.png") });
+    for (let i = 2; i < 5; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "1단계: 흑 킹을 d8까지",
+    );
+    // 그림에서 수순의 첫 수(나이트 e5 → f7)를 초록 고리로 보인다
+    await expect(page.locator("[data-hint]")).toHaveCount(2);
+    await expect(
+      page.getByText("1수: 나이트를 f7로 옮겨 체크해요."),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("chess-bn-stage1.png"),
+      fullPage: true,
+    });
+    for (let i = 5; i < 10; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "바른 구석 옆에서 메이트",
+    );
+    await page.getByRole("button", { name: "연습 시작" }).click();
+
+    // 첫 연습은 W 기동 뒤쪽(8수). 표가 준비되면 연습판이 뜬다
+    const status = page.getByRole("status");
+    await expect(status).toHaveText(
+      "흑 킹을 25수 안에 메이트하세요. 지금 1수째예요.",
+      { timeout: 30_000 },
+    );
+    let shot = false;
+    for (let move = 1; move <= 25; move++) {
+      await page.getByRole("button", { name: "수 보기" }).click();
+      await expect(page.getByTestId("endgame-step")).toBeVisible();
+      if (!shot) {
+        await page.screenshot({ path: info.outputPath("chess-bn-show.png") });
+        shot = true;
+      }
+      const hint = page.locator("[data-hint]");
+      const to = (await hint.nth(1).getAttribute("data-hint")) as string;
+      await tapSquare(page, to, false);
+      const next = `흑 킹을 25수 안에 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "체크메이트!", next),
+      );
+      if ((await status.textContent()) === "체크메이트!") break;
+      await page.clock.fastForward(700);
+      await expect(status).toHaveText(next);
+    }
+    await expect(status).toHaveText("체크메이트!");
+    await expect(page.getByText("8수 만에 메이트했어요.")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("chess-bn-mate.png") });
   },
 );
 
