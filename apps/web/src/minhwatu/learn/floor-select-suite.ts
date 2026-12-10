@@ -46,6 +46,26 @@ import {
 import { compareMoves } from "./yak-rollout-suite";
 import { expertAgrees, playedScenes, sceneProblems } from "./yak-select-suite";
 
+/** 같은 달 빼고 고르기(화투 공용 `sameMonthShortcuts`)의 지름길 이름 머리 */
+export const SAME_MONTH_PREFIX = "같은 달 빼고 고르기";
+
+/**
+ * 이 단원은 같은 달 빼고 고르기를 예외로 건너뛴다(2026-12-11 HQ 정함). 없앨 일은 docs/map.json 민화투 다음 일 맨 앞에 있다
+ */
+export const FLOOR_SKIPS_SAME_MONTH = true;
+
+/** 이 단원이 건너뛰는 지름길인가(예외이면 같은 달 빼고 고르기) */
+export const floorSkips = (name: string) =>
+  FLOOR_SKIPS_SAME_MONTH && name.startsWith(SAME_MONTH_PREFIX);
+
+/** 이 단원의 지름길 셈(예외로 건너뛰는 것을 뺀다). 장면 고르기와 단원 시험이 함께 쓴다 */
+export const floorLessonHits = (
+  problems: Parameters<typeof floorShortcutHits>[0],
+): Map<string, number> =>
+  new Map(
+    [...floorShortcutHits(problems)].filter(([name]) => !floorSkips(name)),
+  );
+
 /** 그 수가 바닥에 카드를 두는가(먹을 바닥 카드가 없다) */
 export const places = (scene: YakScene, m: Move) =>
   capturesOf(scene, m).length === 0;
@@ -160,7 +180,7 @@ export function floorSelector(
     options: floorOptionsOf,
     optionsOk: (options, s) => floorOptionsOk(s, options),
     splitting: (s, options) => splittingConcepts(s, options) as FloorConcept[],
-    shortcutHits: floorShortcutHits,
+    shortcutHits: floorLessonHits,
     slotSeed: floorSlotSeed,
     moves: movesOf,
     compare: (s, moves, game) => compareMoves(s, moves, p.worlds, game),
@@ -243,6 +263,7 @@ export function pickFloor(
       searchLimit: p.searchLimit,
       more: floorShortcuts,
       brought: capturesOf,
+      skip: floorSkips,
     },
     log,
   ).problems;

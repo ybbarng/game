@@ -20,11 +20,13 @@ import {
   shuffledOrder,
   slotChoices,
   slotFaults,
+  slotsEven,
   slotsFeasible,
 } from "./answer-slots";
 import {
   chainMiddle,
   rankShortcutHits,
+  SEQUENCE_SHORTCUTS,
   tightCluster,
 } from "./option-shortcuts";
 
@@ -137,12 +139,60 @@ describe("정답 화면 자리(answerSlots)", () => {
     expect(answerSlotsBest("w", counts, () => null, 50)).toBeNull();
   });
 
-  it("다섯보다 적은 묶음은 차례 지름길을 가장 덜 맞히는 섞기를 고른다(보기 셋 넷이면 앞 정답 자리와 같은 것도 다음 것도 없게)", () => {
-    for (const seed of ["s1", "s2", "s3", "s4", "s5"]) {
-      const slots = answerSlots(seed, threes(4));
-      const hits = sequenceHits(slots, threes(4)).map((h) => h.hits);
-      expect(Math.max(...hits)).toBeLessThanOrEqual(1);
+  it("다섯보다 적은 묶음은 차례 지름길을 가장 덜 맞히는 섞기를 고른다(보기 셋 넷이면 고르게 나눈 모든 자리 가운데 가장 작은 값)", () => {
+    const counts = threes(4);
+    const worst = (slots: readonly number[]) =>
+      Math.max(...sequenceHits(slots, counts).map((h) => h.hits));
+    // 고르게 나눈(자리마다 차이 1 이하) 모든 자리: 3^4 = 81가지 가운데
+    let fewest = Number.POSITIVE_INFINITY;
+    for (let code = 0; code < 81; code++) {
+      const slots = [0, 1, 2, 3].map((i) => Math.floor(code / 3 ** i) % 3);
+      if (!slotsEven(slots, counts)) continue;
+      fewest = Math.min(fewest, worst(slots));
     }
+    // 자리 이동(같음·다음·바로 앞)이 셋 모두 다르면 처음 자리로 돌아와 한 자리가 비니, 어느 지름길이든 두 번은 맞힌다
+    expect(fewest).toBe(2);
+    for (const seed of ["s1", "s2", "s3", "s4", "s5"])
+      expect(worst(answerSlots(seed, counts))).toBe(fewest);
+  });
+
+  it("보기가 셋이면 「앞 문제 정답 자리 바로 앞」을 되풀이한 자리도 잡는다", () => {
+    const back = [2, 1, 0, 2, 1, 0, 2, 1, 0];
+    expect(slotFaults("앞", back, threes(9))).toEqual([
+      "앞: 앞 문제 정답 자리 바로 앞 8/8",
+    ]);
+  });
+
+  it("보기가 다섯이면 2칸 뒤 이동(나머지로 돌아 세기)을 되풀이한 자리를 잡는다", () => {
+    const counts = [5, 5, 5, 5, 5, 5];
+    const two = [0, 2, 4, 1, 3, 0];
+    expect(slotFaults("둘", two, counts)).toContain(
+      "둘: 앞 문제 정답 자리에서 2칸 뒤 5/5",
+    );
+  });
+
+  it("보기 수 이상 옮기는 이동은 그 문제에서 찍지 않는다(보기 둘에서 「2칸 뒤」, 보기 셋에서 「3칸 앞」)", () => {
+    const pick = (name: string, prev: number, count: number) =>
+      SEQUENCE_SHORTCUTS.find((s) => s.name === name)?.pick(prev, count);
+    expect(pick("앞 문제 정답 자리에서 2칸 뒤", 0, 2)).toBe(-1);
+    expect(pick("앞 문제 정답 자리에서 2칸 뒤", 0, 3)).toBe(2);
+    expect(pick("앞 문제 정답 자리에서 3칸 앞", 1, 3)).toBe(-1);
+    expect(pick("앞 문제 정답 자리에서 3칸 앞", 1, 4)).toBe(2);
+    expect(pick("앞 문제 정답 자리 바로 앞", 0, 2)).toBe(1);
+  });
+
+  it("보기 둘·셋이 섞인 묶음에서 「2칸 뒤」는 보기 셋 문제만 맞힌다", () => {
+    // 보기 셋 문제는 2칸 뒤로 옮기고, 보기 둘 문제는 같은 자리에 둔다(나머지로 돌려 세면 2칸 뒤가 같은 자리라 모두 맞힌다)
+    const counts = [3, 3, 2, 2, 3, 3];
+    const slots = [0, 2, 0, 0, 2, 1];
+    const two = sequenceHits(slots, counts).find(
+      (h) => h.name === "앞 문제 정답 자리에서 2칸 뒤",
+    );
+    expect(two).toEqual({
+      name: "앞 문제 정답 자리에서 2칸 뒤",
+      hits: 3,
+      total: 5,
+    });
   });
 
   it("둘 수 있는 자리로 고르게 못 나누면 조용히 다른 자리로 돌아가지 않고 오류를 낸다", () => {

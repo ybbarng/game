@@ -1,7 +1,7 @@
 // 시험 도우미(bench에서만 불러 쓴다): 화투 「전략」 문제를 후보 모음에서 조합으로 고르는 빠른 찾기.
 //
 // 민화투 「바닥에 둘 때」의 `pickFloor`(minhwatu/learn/floor-select-suite.ts)와 같은 방법을 개념 여럿으로 넓혔다.
-// - 후보마다 모든 지름길(모든 후보의 카드·가져오는 카드에서 만든 이름과 게임이 더한 것)의 맞힐 기대값과, 단원 개념을 모두
+// - 후보마다 모든 지름길(모든 후보의 카드·가져오는 카드에서 만든 이름, 같은 달 빼고 고르기, 게임이 더한 것)의 맞힐 기대값과, 단원 개념을 모두
 //   모르는 판정이 맞히는지를 한 번만 센다.
 // - 후보를 정해진 차례로 늘어놓고 깊이 우선으로 고른다. 문제를 더할 때마다 묶음(단원, 개념마다)별로 더한 값이 기준에 걸리면 그
 //   부분 조합에 더 붙이지 않는다(값은 늘기만 한다). 묶음에 없는 카드로 만든 지름길은 보기 모두를 고르니(기대값 1 ÷ 보기 수)
@@ -16,6 +16,7 @@ import {
   hitChance,
   type Shortcut,
   type ShortcutProblem,
+  sameMonthShortcuts,
   shortcutsFor,
 } from "./strategy-pick";
 import {
@@ -32,6 +33,8 @@ export interface ComboParams<S, M extends CardMove> {
   more: () => Shortcut<M, S>[];
   /** 그 수로 가져오는 카드(낸 카드 포함) */
   brought: (scene: S, m: M) => readonly string[];
+  /** 이 단원이 예외로 건너뛰는 지름길(이름으로, 없으면 모두 본다) */
+  skip?: (name: string) => boolean;
 }
 
 /** 조합 찾기 결과: 찾은 문제(없으면 null)와 본 수 */
@@ -74,9 +77,10 @@ export function pickCombo<S, M extends CardMove, C extends string>(
   }));
   const shortcuts = [
     ...shortcutsFor<M>(cands.flatMap((c) => c.options.map((o) => o.card))),
+    ...sameMonthShortcuts<M, S>(p.brought),
     ...broughtShortcuts(problems, p.brought),
     ...p.more(),
-  ];
+  ].filter((s) => !p.skip?.(s.name));
   const hits = problems.map((q) =>
     Float64Array.from(shortcuts, (s) => hitChance(s, q)),
   );

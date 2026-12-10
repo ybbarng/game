@@ -2,6 +2,8 @@
 // 소스가 바뀌면 기록이 낡았으니, 단위 시험 strategy-lessons.test.ts가 지문을 견주어 bench를 다시 돌리라고 실패한다
 // (약 막기 yak-hash-suite.ts와 같은 방식).
 
+import { sourceHash } from "../../lib/source-hash-suite";
+
 /**
  * 결과를 정하는 소스: 민화투 엔진(시험 빼고), 화투 카드, 컴퓨터 판단(중수·고수), 난수, 공용 판정, 화투 공용 전략 셈 셋,
  * 정답 자리·지름길 공용 셈, 약 막기 단원의 장면·굴려 보기·판 흐름(yak-*), 이 단원 판정과 장면 고르기
@@ -79,30 +81,16 @@ export const reviewSourceHash = () => hashOf(REVIEW_SOURCES);
 export const reviewSourceCount = () => Object.keys(REVIEW_SOURCES).length;
 
 /** 「광 먼저냐 약 먼저냐」 기록의 소스 지문 */
-export const orderSourceHash = () => hashOf(ORDER_SOURCES);
+export const orderSourceHash = () => sourceHash(ORDER_SOURCES);
 /** 지문에 든 「광 먼저냐 약 먼저냐」 소스 파일 수 */
 export const orderSourceCount = () => Object.keys(ORDER_SOURCES).length;
 
-/** 소스 내용 지문(경로 차례로 경로와 내용을 이어 FNV-1a 32비트 두 벌로 센 16자리) */
-export const strategySourceHash = () => hashOf(SOURCES);
+/** 소스 지문(주석·빈 줄을 뺀 코드만 센다, 공용 `sourceHash`) */
+export const strategySourceHash = () => sourceHash(SOURCES);
 /** 「바닥에 둘 때」 기록의 소스 지문 */
-export const floorSourceHash = () => hashOf(FLOOR_SOURCES);
+export const floorSourceHash = () => sourceHash(FLOOR_SOURCES);
 /** 지문에 든 「바닥에 둘 때」 소스 파일 수 */
 export const floorSourceCount = () => Object.keys(FLOOR_SOURCES).length;
-
-function hashOf(sources: Record<string, string>): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (const path of Object.keys(sources).sort()) {
-    const text = `${path}\n${sources[path] ?? ""}`;
-    for (let i = 0; i < text.length; i++) {
-      const c = text.charCodeAt(i);
-      a = Math.imul(a ^ c, 0x01000193) >>> 0;
-      b = Math.imul(b ^ c, 0x811c9dc5 | 1) >>> 0;
-    }
-  }
-  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
-}
 
 /** 지문에 든 소스 파일 수(경로를 잘못 적으면 줄어든다) */
 export const strategySourceCount = () => Object.keys(SOURCES).length;
