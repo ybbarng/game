@@ -97,7 +97,7 @@ describe("bench 기록", () => {
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
-  it("기록의 문제는 모두 단원에 쓰인다: 약 끝내기 다섯, 약 채우기 다섯", () => {
+  it("기록의 문제는 모두 단원에 쓰인다: 약 끝내기 여섯, 약 채우기 여섯", () => {
     expect(PROBLEM_STEPS.map((q) => q.data.index)).toEqual(
       PROBLEMS.map((_, i) => i),
     );
@@ -105,17 +105,17 @@ describe("bench 기록", () => {
       TAUGHT_CONCEPTS.map(
         (c) => PROBLEMS.filter((p) => p.concept === c).length,
       ),
-    ).toEqual([5, 5]);
+    ).toEqual([6, 6]);
   });
 
-  it("단원 차례: 설명(카드 점수와 약) → 설명(무엇을 먹을까) → 문제 열, 단원은 「약 막기와 죽은 약」 바로 앞", () => {
+  it("단원 차례: 설명(카드 점수와 약) → 설명(무엇을 먹을까) → 문제 열둘, 단원은 「약 막기와 죽은 약」 바로 앞", () => {
     const kinds = (LESSON?.steps ?? []).map((s) =>
       s.kind === "explain" ? s.title : s.kind,
     );
     expect(kinds).toEqual([
       "카드 점수와 약",
       "무엇을 먹을까",
-      ...Array(10).fill("quiz"),
+      ...Array(12).fill("quiz"),
     ]);
     const ids = minhwatuLessons().map((l) => l.id);
     expect(ids.indexOf(EAT_LESSON_ID) + 1).toBe(ids.indexOf("block"));
@@ -253,7 +253,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         ] as const,
     ),
   ])(
-    "%s: 어느 지름길 풀이도 문제의 3분의 1 넘게 틀리고(낼·먹는 카드 종류, 카드, 점수 순위, 화면 보기 차례), 두 개념을 모두 모르는 판정은 반 넘게 틀린다",
+    "%s: 어느 지름길 풀이도 문제의 3분의 1 넘게 틀리고(낼·먹는 카드 종류, 카드, 점수 순위, 약 카드를 먹는지, 화면 보기 차례), 두 개념을 모두 모르는 판정은 반 넘게 틀린다",
     (_n, group) => {
       for (const q of group)
         expect(q.data.order).toEqual(
@@ -270,6 +270,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         "먹는 카드 점수가 가장 큰 보기",
         "낼 카드 점수가 가장 작은 보기",
         "낼 카드 점수가 가장 큰 보기",
+        "약 카드를 먹는 보기",
       ])
         expect(hits.get(name), name).toBeDefined();
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, group.length));

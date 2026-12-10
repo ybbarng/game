@@ -286,8 +286,9 @@ export const slotSeed = (lesson: string) => `minhwatu/${lesson}`;
 
 /**
  * 민화투 기본 전략 문제에 더하는 지름길(개념 없이 보기 겉모습만 보는 풀이): 먹는 바닥 카드의 종류마다 고른다·피한다,
- * 먹는 카드 점수가 가장 큰 보기, 낼 카드 점수가 가장 작은·큰 보기. 「약 카드를 먹는 보기」는 넣지 않는다: 어느 카드가 약
- * 카드인지는 겉모습(종류)이 아니라 약 단원에서 배우는 것이고, 약 막기 단원 지름길에도 없다(고정 규칙 1절의 지름길 목록)
+ * 먹는 카드 점수가 가장 큰 보기, 낼 카드 점수가 가장 작은·큰 보기, 약 카드를 먹는(먹지 않는) 보기. 「약 카드를 먹으면
+ * 좋다」는 약 단원에서 이미 배운 것이고 이 단원은 「어느 약 카드냐(끝내는 카드냐 채우는 카드냐)」를 가르치니, 그 셈만으로
+ * 풀리지 않게 오답 보기에도 약 카드를 먹는 장면이 섞여야 한다(2026-12-10 HQ 결정, 고스톱 「먹는 카드 종류」 지름길과 같은 결)
  */
 export function moreShortcuts(): Shortcut<Move, YakScene>[] {
   const taken = (scene: YakScene | undefined, m: Move) => {
@@ -327,6 +328,23 @@ export function moreShortcuts(): Shortcut<Move, YakScene>[] {
     ),
     extreme("낼 카드 점수가 가장 작은 보기", (_s, m) => cardPoints(m.card), -1),
     extreme("낼 카드 점수가 가장 큰 보기", (_s, m) => cardPoints(m.card), 1),
+  );
+  // 약 카드를 가져오는 보기(낸 카드나 먹는 바닥 카드에 약 카드가 있다)를 고른다·피한다
+  const takesYak = (scene: YakScene | undefined, m: Move) => {
+    if (!scene) throw new Error("먹는 카드를 보는 지름길에 장면이 없다");
+    return capturesOf(scene, m).some((id) =>
+      YAKS.some(({ id: y }) => YAK_CARDS[y].includes(id)),
+    );
+  };
+  out.push(
+    {
+      name: "약 카드를 먹는 보기",
+      pick: (shown, scene) => matching(shown, (m) => takesYak(scene, m)),
+    },
+    {
+      name: "약 카드를 먹지 않는 보기",
+      pick: (shown, scene) => matching(shown, (m) => !takesYak(scene, m)),
+    },
   );
   return out;
 }

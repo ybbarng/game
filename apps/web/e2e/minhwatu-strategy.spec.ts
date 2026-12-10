@@ -44,11 +44,11 @@ const caption = (page: Page) => page.locator("[data-picture-caption]");
 const PILES = ["내 먹은 패", "지우 먹은 패", "하준 먹은 패"];
 const TAGS = ["가", "나", "다"];
 
-test("민화투 무엇을 먹을까: 설명 둘, 문제 열(다섯 줄과 가·나·다)을 끝까지 풀어 단원을 마친다", async ({
+test("민화투 무엇을 먹을까: 설명 둘, 문제 열둘(다섯 줄과 가·나·다)을 끝까지 풀어 단원을 마친다", async ({
   page,
 }, info) => {
   const answers = RECORD.problems.map((p) => TAGS[p.at] as string);
-  expect(answers).toHaveLength(10);
+  expect(answers).toHaveLength(12);
 
   await page.goto("/minhwatu");
   await page.getByRole("button", { name: /민화투 배우기/ }).click();

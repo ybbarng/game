@@ -199,10 +199,15 @@ function biggerTaken(
   naive: Move,
   n: string,
   say: Say,
+  /** 앞에 「○ 카드로 …을 막을 수도 있고,」가 와 주어를 되풀이하지 않는다 */
+  afterBlock = false,
 ): string {
   const b = capturesOf(scene, naive);
   if (sumPoints(b) <= sumPoints(capturesOf(scene, answer))) return "";
-  return `${ro(n)} 가져오는 카드는 카드 점수가 합쳐서 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
+  const points = ro(say(strategyFact.points(b)));
+  return afterBlock
+    ? `가져오는 카드의 카드 점수도 합쳐서 ${points} 더 크지만, `
+    : `${ro(n)} 가져오는 카드는 카드 점수가 합쳐서 ${points} 더 크지만, `;
 }
 
 /** 개념을 짚는 문장(판정이 그 수를 고른 까닭) */
@@ -218,8 +223,11 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
   const after = ro(
     say(strategyFact.haveAfter(mine, yak, addOf(scene, answer, yak))),
   );
-  const bigger = biggerTaken(scene, answer, naive, n, say);
-  const block = naiveBlocks(scene, naive, n);
+  const blocked = naiveBlocks(scene, naive, n);
+  const bigger = biggerTaken(scene, answer, naive, n, say, blocked !== "");
+  // 막기와 점수를 함께 짚으면 「막을 수도 있고, 점수도 더 크지만」으로 잇는다
+  const block =
+    blocked && bigger ? `${blocked.replace(/있지만, $/, "있고, ")}` : blocked;
   const also = alsoTakes(p, tags, yak);
   switch (p.concept) {
     case "finish":

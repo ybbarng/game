@@ -106,13 +106,14 @@ export interface StrategySelectParams extends SelectParams {
 
 /**
  * 기록(strategy-bench.json)을 만든 값: 둬 볼 판 수·첫 시드·굴릴 세계 수·개념마다 장면 수·조합을 섞는 씨앗.
- * 첫 시드는 약 막기 단원(70,000부터)과 겹치지 않게. 끝내기 다섯 + 채우기 다섯 = 문제 열
+ * 첫 시드는 약 막기 단원(70,000부터)과 겹치지 않게. 끝내기 여섯 + 채우기 여섯 = 문제 열둘. 「약 카드를 먹는 보기」 지름길을
+ * 넣은 뒤로는 오답 보기도 약 카드를 먹는 장면이 섞여야 해 4만 판(후보 81개)으로는 조합이 없었고, 20만 판(후보 447개)을 둔다
  */
 export const STRATEGY_SELECT: StrategySelectParams = {
-  games: 40_000,
+  games: 200_000,
   seedStart: 90_000,
   worlds: 600,
-  perConcept: { finish: 5, progress: 5 },
+  perConcept: { finish: 6, progress: 6 },
   poolSeed: 1,
 };
 
