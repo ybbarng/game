@@ -4,6 +4,9 @@ import FLOOR from "../src/minhwatu/learn/floor-bench.json" with {
 import ORDER from "../src/minhwatu/learn/order-bench.json" with {
   type: "json",
 };
+import REVIEW from "../src/minhwatu/learn/review-bench.json" with {
+  type: "json",
+};
 import RECORD from "../src/minhwatu/learn/strategy-bench.json" with {
   type: "json",
 };
@@ -17,6 +20,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * 마치는지 본다. 정답 화면 자리는 장면 고르기가 기록(strategy-bench.json)에 남긴 `at`이다.
  * 「바닥에 둘 때」는 둘이서·넷이서 장면도 있어, 그림의 먹은 패 줄과 그림 위 인원이 문제마다 맞는지도 본다(기록 floor-bench.json).
  * 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts, 기록 order-bench.json)도 같은 꼴로 끝까지 풀고, 문제마다 풀이 글을 본다.
+ * 「복기」(learn/review-lessons.ts, 기록 review-bench.json)도 설명 셋 뒤 나쁜 수 찾기 문제를 끝까지 푼다.
  */
 
 const next = (page: Page) =>
@@ -131,6 +135,52 @@ test("민화투 광 먼저냐 약 먼저냐: 설명 둘, 문제(다섯 줄과 �
         path: info.outputPath(`strategy-order-answer-${k + 1}.png`),
         fullPage: true,
       });
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+});
+
+test("민화투 복기: 설명 셋, 나쁜 수 찾기 문제(다섯 줄과 가·나·다)를 끝까지 풀어 단원을 마친다", async ({
+  page,
+}, info) => {
+  const answers = REVIEW.problems.map((p) => TAGS[p.at] as string);
+  expect(answers.length).toBeGreaterThanOrEqual(6);
+
+  await page.goto("/minhwatu");
+  await page.getByRole("button", { name: /민화투 배우기/ }).click();
+  await page
+    .getByRole("button", {
+      name: /다시 보기 해설을 읽고 정해 둔 판에서 나쁜 수를 찾는다/,
+    })
+    .click();
+
+  for (const title of [
+    "카드 점수와 약",
+    "다시 보기 해설 읽기",
+    "나쁜 수 찾기",
+  ]) {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await allBreakAtSpaces(page, `${title} 설명`);
+    await noOverflow(page);
+    if (title !== "카드 점수와 약")
+      await page.screenshot({
+        path: info.outputPath(`review-${title}.png`),
+        fullPage: true,
+      });
+    await next(page);
+  }
+
+  for (const [k, answer] of answers.entries()) {
+    expect(await rowLabels(page)).toEqual(["내 손패", "바닥", ...PILES]);
+    await expect(caption(page)).toHaveText("셋이서 · 기본 규칙");
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await noOverflow(page);
+    await allBreakAtSpaces(page, `${k + 1}째 문제 풀이`);
+    await page.screenshot({
+      path: info.outputPath(`review-answer-${k + 1}.png`),
+      fullPage: true,
+    });
     await next(page);
   }
   await expect(page.getByText("단원 완료!")).toBeVisible();
