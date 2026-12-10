@@ -1,6 +1,6 @@
 /*
  * 단원 「끝내기 기초」의 설명 쪽 셋(docs/25 7-1 「곳이 넷일 때의 역끝내기 셈」): 곳이 넷이면 역끝내기를 후수처럼 세도 첫 수가 같은 경우가 많고,
- * 선수를 주고받아 곳이 셋 남으면 역끝내기 셈이 다시 필요하며, 셋이 남아도 후수 둘의 크기가 같으면 후수처럼 센 풀이는
+ * 선수를 두고 받아 곳이 셋 남으면 역끝내기 셈이 다시 필요하며, 셋이 남아도 후수 둘의 크기가 같으면 후수처럼 센 풀이는
  * 역끝내기와 다른 곳을 가르지 못한다.
  * 그림 판 둘은 문제 묶음에 넣지 않는 9줄 판이다. 끝내기 셈(endgame-count.ts)과 엔진 끝내기 읽기(`endgameReader`)가 첫 수마다
  * 같은 점수 차를 내는 판으로 골랐고(판 찾기는 docs/25 7-1), 글 속 숫자·자리는 모두 여기서 센 값이다.
@@ -63,7 +63,7 @@ export const FOUR_NOTE_BOARD = noteBoard(
   [["E8"], ["E5"], ["D4"], ["E2", "E1", "F1"]],
 );
 
-/** 흑의 선수가 낀 그림: 선수를 주고받으면 백의 선수 자리 하나와 후수 둘이 남는다 */
+/** 흑의 선수가 낀 그림: 선수를 두고 백이 받으면 백의 선수 자리 하나와 후수 둘이 남는다 */
 export const SENTE_NOTE_BOARD = noteBoard(
   "note-sente",
   [
@@ -128,6 +128,15 @@ function sides(
     white: white.map((s) => s.label),
     blackSum: sum(black),
     whiteSum: sum(white),
+    /** 첫 수 뒤로 두는 차례: 곳 이름, 둔 편, 그 편의 선수인지(상대가 받아 다시 그 편 차례) */
+    after: line.slice(1).map((m) => {
+      const c = (spots[m.spot] as { count: CountSpot }).count;
+      return {
+        label: (spots[m.spot] as { label: string }).label,
+        by: m.by,
+        sente: m.by === 1 ? c.blackSente : c.whiteSente,
+      };
+    }),
   };
 }
 
@@ -206,8 +215,8 @@ export const SENTE_NOTE = (() => {
       move: rest[rev]?.move as string,
       size: rest[rev]?.count.size as number,
     },
-    big: { label: big.label, size: big.count.size },
-    small: { label: small.label, size: small.count.size },
+    big: { label: big.label, move: big.move, size: big.count.size },
+    small: { label: small.label, move: small.move, size: small.count.size },
     best: rest[best]?.label as string,
     /** 셈으로 고른 곳부터 둘 때가 다른 쪽(역끝내기냐 큰 후수냐)보다 점수 차가 몇 점 큰가 */
     gap: ((vals[best] as number) - (vals[other] as number)) / 2,
