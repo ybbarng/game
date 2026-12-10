@@ -29,12 +29,28 @@ const SOURCES: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
+/** 「바닥에 둘 때」 기록(floor-bench.json)은 위 소스에 그 단원 장면 고르기를 더한 것에 기댄다 */
+const FLOOR_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(["./floor-select-suite.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+};
+
 /** 소스 내용 지문(경로 차례로 경로와 내용을 이어 FNV-1a 32비트 두 벌로 센 16자리) */
-export function strategySourceHash(): string {
+export const strategySourceHash = () => hashOf(SOURCES);
+/** 「바닥에 둘 때」 기록의 소스 지문 */
+export const floorSourceHash = () => hashOf(FLOOR_SOURCES);
+/** 지문에 든 「바닥에 둘 때」 소스 파일 수 */
+export const floorSourceCount = () => Object.keys(FLOOR_SOURCES).length;
+
+function hashOf(sources: Record<string, string>): string {
   let a = 0x811c9dc5;
   let b = 0x01000193;
-  for (const path of Object.keys(SOURCES).sort()) {
-    const text = `${path}\n${SOURCES[path] ?? ""}`;
+  for (const path of Object.keys(sources).sort()) {
+    const text = `${path}\n${sources[path] ?? ""}`;
     for (let i = 0; i < text.length; i++) {
       const c = text.charCodeAt(i);
       a = Math.imul(a ^ c, 0x01000193) >>> 0;

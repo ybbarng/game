@@ -42,6 +42,11 @@ const TERMS: OrderedTerm[] = [
     use: /(^|[^가-힣])본(?![가-힣])|본을|본은/,
     define: /\*\*본\*\*을 빼서/,
   },
+  {
+    term: "들쭉날쭉한 폭",
+    use: /들쭉날쭉한 폭/,
+    define: /\*\*들쭉날쭉한 폭\*\*이라고/,
+  },
   yak("choyak"),
   yak("pungyak"),
   yak("biyak"),

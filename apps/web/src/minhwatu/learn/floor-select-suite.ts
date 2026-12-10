@@ -1,12 +1,14 @@
-// 시험 도우미(bench에서만 불러 쓴다): 민화투 기본 전략 「바닥에 둘 때」 장면 찾기(docs/60-curriculum-minhwatu.md M8).
-// 고르는 틀은 「무엇을 먹을까」와 같은 화투 공용 `Selector`·후보 모음 틀이고, 판정(strategy-quiz.ts)·굴려 보기·고수 컴퓨터도 같다.
-// 이 파일은 바닥에 두는 수만 보기로 쓰는 갈림과 보기 꼴, 둘이서·셋이서·넷이서 장면을 넘긴다.
+// 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 기본 전략 「바닥에 둘 때」 장면 고르기(docs/60-curriculum-minhwatu.md M8).
+// 판정(strategy-quiz.ts)·굴려 보기·고수 컴퓨터·후보 모으기는 「무엇을 먹을까」와 같은 화투 공용 틀이다. 이 파일은 바닥에 두는
+// 수만 보기로 쓰는 갈림과 보기 꼴, 둘이서·셋이서·넷이서 장면, 문제 조합 찾기를 넘긴다.
 //
-// 지금은 문제를 고르지 못한다. 「내 약 카드 지키기」(keep) 묶음 넷을 만들 수 없음을 bench(floor.strength.ts)가 후보로 다시 센다
-// (`keepBound`).
+// 문제로 내는 개념은 「남의 약 카드 내주지 않기」(feed) 하나다. 「내 약 카드 지키기」(keep)는 묶음 넷을 만들 수 없어 설명 쪽으로만
+// 가르치고, 그 까닭(지름길 기대값 합의 하한)을 후보로 다시 센다(`keepBound`).
 
 import { collectWith } from "@/hwatu/learn/strategy-pool-suite";
 import {
+  groupFaults,
+  lessonSlots,
   type PlayedScene,
   passesWith,
   type Selector,
@@ -16,6 +18,7 @@ import {
 
 import {
   FLOOR_CONCEPTS,
+  FLOOR_LESSON_ID,
   type FloorConcept,
   FULL,
   floorLessonOf,
@@ -101,11 +104,17 @@ export interface FloorSelectParams {
   /** 인원마다 둬 볼 판 수와 첫 시드(시드가 겹치지 않게) */
   tables: readonly { players: 2 | 3 | 4; games: number; seedStart: number }[];
   worlds: number;
-  perConcept: Record<FloorConcept, number>;
+  /** 문제로 내는 「남의 약 카드 내주지 않기」 문제 수 */
+  problems: number;
 }
 
+/** 문제로 내는 개념 */
+export const FLOOR_TAUGHT = "feed" as const satisfies FloorConcept;
+/** 「내 약 카드 지키기」 묶음 크기(만들 수 없음을 보이는 하한의 기준) */
+export const KEEP_GROUP = 4;
+
 /**
- * 찾아본 값: 인원마다 둬 볼 판 수와 첫 시드, 굴릴 세계 수, 개념마다 장면 수(단원 여덟 = 개념마다 넷).
+ * 기록(floor-bench.json)을 만든 값: 인원마다 둬 볼 판 수와 첫 시드, 굴릴 세계 수, 문제 수.
  * 첫 시드는 약 막기(70,000부터)·무엇을 먹을까(90,000부터)와 겹치지 않게 인원마다 따로 둔다
  */
 export const FLOOR_SELECT: FloorSelectParams = {
@@ -115,7 +124,7 @@ export const FLOOR_SELECT: FloorSelectParams = {
     { players: 4, games: 100_000, seedStart: 600_000 },
   ],
   worlds: 600,
-  perConcept: { feed: 4, keep: 4 },
+  problems: 4,
 };
 
 /** 인원마다 고정 씨앗으로 둔 판의 선 차례 장면. 판 번호는 그 판의 시드(인원끼리 겹치지 않아 굴려 보기 씨앗으로 쓴다) */
@@ -127,15 +136,20 @@ export function* floorScenes(
       yield { ...p, game: t.seedStart + p.game };
 }
 
-/** 화투 공용 고르기 틀에 넘기는 셋. 굴려 보기 씨앗은 판 번호(그 판의 시드) */
+/**
+ * 화투 공용 고르기 틀에 넘기는 셋. 후보 모으기는 두 개념 모두(keep 하한을 세려고), 문제 묶음 검사는 문제로 내는 개념만 본다.
+ * 굴려 보기 씨앗은 판 번호(그 판의 시드)
+ */
 export function floorSelector(
   p: FloorSelectParams,
+  concepts: readonly FloorConcept[] = FLOOR_CONCEPTS,
 ): Selector<YakScene, Move, FloorConcept> {
+  const per = (c: FloorConcept) => (c === FLOOR_TAUGHT ? p.problems : 0);
   return {
-    concepts: FLOOR_CONCEPTS,
-    perConcept: (c) => p.perConcept[c],
+    concepts,
+    perConcept: per,
     lessonOf: floorLessonOf,
-    lessonTarget: () => FLOOR_CONCEPTS.reduce((n, c) => n + p.perConcept[c], 0),
+    lessonTarget: () => p.problems,
     sceneProblems,
     splits: floorSplitsOf,
     options: floorOptionsOf,
@@ -166,6 +180,86 @@ export function collectFloor(
   return collectWith(floorSelector(p), floorScenes(p.tables), log);
 }
 
+/**
+ * 후보를 찾아보는 차례를 정하는 흔한 지름길. 후보 대부분은 모르는 판정이 띠를 두고 정답은 열끗·광을 두는 꼴이라 이 넷을 많이
+ * 맞힌다. 덜 맞히는 후보부터 보면 묶음 검사를 지나는 조합에 빨리 닿는다(차례만 정하고 검사는 공용 `groupFaults`가 한다)
+ */
+export const COMMON_SHORTCUTS = [
+  "피한다 ribbon",
+  "고른다 animal",
+  "낼 카드 점수가 가장 큰 보기",
+  "약 카드를 바닥에 두지 않는 보기",
+] as const;
+
+const commonHits = (c: FloorCandidate) => {
+  const h = floorShortcutHits([{ options: c.options, at: 0, scene: c.scene }]);
+  return COMMON_SHORTCUTS.reduce((n, k) => n + (h.get(k) ?? 0), 0);
+};
+
+/**
+ * 문제 조합 찾기: 문제로 내는 개념의 후보를 흔한 지름길 맞힌 합이 작은 차례(같으면 판·차례 차례)로 늘어놓고 깊이 우선으로
+ * 고른다. 문제를 더할수록 지름길 맞힌 수와 모르는 판정 맞힌 수는 늘기만 하니, 묶음 검사(`groupFaults`, 분모는 다 찬 문제 수)에
+ * 걸리는 부분 조합은 거기서 멈춘다. 다 차면 정답 화면 자리(`lessonSlots`)를 정하고 고수 컴퓨터가 정답과 같은 수를 고르는지
+ * 본다. 고르지 않는 후보는 빼고 찾기를 이어 간다. 한 판에서 하나만. 결정적이다
+ */
+export function pickFloor(
+  p: FloorSelectParams,
+  pool: readonly FloorCandidate[],
+  log?: (line: string) => void,
+): FloorPicked[] | null {
+  const sel = floorSelector(p, [FLOOR_TAUGHT]);
+  const score = new Map(pool.map((c) => [c, commonHits(c)]));
+  const cands = pool
+    .filter((c) => c.concept === FLOOR_TAUGHT)
+    .sort(
+      (a, b) =>
+        (score.get(a) ?? 0) - (score.get(b) ?? 0) ||
+        a.game - b.game ||
+        a.turn - b.turn,
+    );
+  const agrees = new Map<FloorCandidate, boolean>();
+  const expertOk = (c: FloorCandidate) => {
+    let ok = agrees.get(c);
+    if (ok === undefined) {
+      ok = sel.expertAgrees(c.scene, c.options[0] as Move);
+      agrees.set(c, ok);
+      if (!ok) log?.(`고수 다름: game ${c.game} turn ${c.turn}`);
+    }
+    return ok;
+  };
+  const members = (xs: readonly FloorCandidate[]) =>
+    xs.map((c) => ({ options: c.options, scene: c.scene, concept: c.concept }));
+  const dfs = (
+    from: number,
+    chosen: FloorCandidate[],
+  ): FloorPicked[] | null => {
+    if (chosen.length === p.problems) {
+      const sorted = [...chosen].sort((a, b) => a.game - b.game);
+      const slots = lessonSlots(FLOOR_LESSON_ID, members(sorted), sel);
+      if (!slots || !sorted.every(expertOk)) return null;
+      return sorted.map((c, i) => ({ ...c, at: slots[i] as number }));
+    }
+    for (let i = from; i < cands.length; i++) {
+      const c = cands[i] as FloorCandidate;
+      if (agrees.get(c) === false) continue;
+      if (chosen.some((x) => x.game === c.game)) continue;
+      const next = [...chosen, c];
+      if (
+        groupFaults(
+          next.map((x) => ({ ...x, at: 0 })),
+          sel,
+          false,
+        ).length > 0
+      )
+        continue;
+      const found = dfs(i + 1, next);
+      if (found) return found;
+    }
+    return null;
+  };
+  return dfs(0, []);
+}
+
 /** keep 묶음이 막히는 두 지름길 */
 export const KEEP_BLOCKERS = ["고른다 animal", "피한다 ribbon"] as const;
 
@@ -191,11 +285,24 @@ export function keepBound(pool: readonly FloorCandidate[]): {
   const wrong = keep.filter((c) => !floorNaiveAllRight(c.scene, c.options));
   const wrongMin = Math.min(...wrong.map(sum));
   const anyMin = Math.min(...keep.map(sum));
-  const n = FLOOR_SELECT.perConcept.keep;
+  const n = KEEP_GROUP;
   return {
     wrongMin,
     anyMin,
     bound: wrongMin * (n - 1) + anyMin,
     limit: ((n * 2) / 3) * KEEP_BLOCKERS.length,
   };
+}
+
+/** 장면 고르기 전체: 후보 모으기, keep 하한, 문제 조합 */
+export function selectFloor(
+  p: FloorSelectParams,
+  log?: (line: string) => void,
+): {
+  pool: FloorCandidate[];
+  keep: ReturnType<typeof keepBound>;
+  problems: FloorPicked[] | null;
+} {
+  const pool = collectFloor(p);
+  return { pool, keep: keepBound(pool), problems: pickFloor(p, pool, log) };
 }

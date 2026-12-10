@@ -1,3 +1,6 @@
+import FLOOR from "../src/minhwatu/learn/floor-bench.json" with {
+  type: "json",
+};
 import RECORD from "../src/minhwatu/learn/strategy-bench.json" with {
   type: "json",
 };
@@ -9,7 +12,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * (strategy-lessons.test.ts)이 본다. 여기서는 설명 둘 뒤에 문제 그림이 내 손패·바닥·사람마다 먹은 패 다섯 줄로 나뉘고 보기
  * 카드에만 가·나·다가 붙는지, 물음·풀이 글이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌는지, 문제를 끝까지 풀어 단원을
  * 마치는지 본다. 정답 화면 자리는 장면 고르기가 기록(strategy-bench.json)에 남긴 `at`이다.
- * 설명 쪽만 있는 「바닥에 둘 때」도 두 쪽이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌며, 다 읽으면 단원을 마치는지 본다.
+ * 「바닥에 둘 때」는 둘이서·넷이서 장면도 있어, 그림의 먹은 패 줄과 그림 위 인원이 문제마다 맞는지도 본다(기록 floor-bench.json).
  */
 
 const next = (page: Page) =>
@@ -88,9 +91,26 @@ test("민화투 무엇을 먹을까: 설명 둘, 문제 열(다섯 줄과 가·�
   await expect(page.getByText("단원 완료!")).toBeVisible();
 });
 
-test("민화투 바닥에 둘 때: 설명 둘을 읽으면 단원을 마친다", async ({
+const PLAYERS_LABEL: Record<number, string> = {
+  2: "둘이서",
+  3: "셋이서",
+  4: "넷이서",
+};
+const SEATS: Record<number, string[]> = {
+  2: ["내 먹은 패", "상대 먹은 패"],
+  3: PILES,
+  4: [...PILES, "서연 먹은 패"],
+};
+
+test("민화투 바닥에 둘 때: 설명 둘, 문제(인원만큼 먹은 패 줄과 가·나·다)를 끝까지 풀어 단원을 마친다", async ({
   page,
 }, info) => {
+  const problems = FLOOR.problems.map((p) => ({
+    answer: TAGS[p.at] as string,
+    players: p.scene.captured.length,
+  }));
+  expect(problems.length).toBeGreaterThanOrEqual(4);
+
   await page.goto("/minhwatu");
   await page.getByRole("button", { name: /민화투 배우기/ }).click();
   await page
@@ -106,6 +126,28 @@ test("민화투 바닥에 둘 때: 설명 둘을 읽으면 단원을 마친다",
         path: info.outputPath("strategy-floor.png"),
         fullPage: true,
       });
+    await next(page);
+  }
+
+  for (const [k, { answer, players }] of problems.entries()) {
+    expect(await rowLabels(page)).toEqual([
+      "내 손패",
+      "바닥",
+      ...(SEATS[players] ?? []),
+    ]);
+    await expect(caption(page)).toHaveText(
+      `${PLAYERS_LABEL[players]} · 기본 규칙`,
+    );
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await noOverflow(page);
+    if (k === 0) {
+      await allBreakAtSpaces(page, "첫 문제 풀이");
+      await page.screenshot({
+        path: info.outputPath("strategy-floor-answer.png"),
+        fullPage: true,
+      });
+    }
     await next(page);
   }
   await expect(page.getByText("단원 완료!")).toBeVisible();
