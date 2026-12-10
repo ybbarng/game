@@ -1,0 +1,110 @@
+// 기물 넷 이하 끝내기 표(tablebase.ts): 수 만들기가 엔진과 같은지, 기물 셋 표가 이미 있는 표(kxk.ts)와 판마다 같은지.
+// 기물 넷 표는 한 벌에 십몇 초라 bench(apps/web `kqkp.strength.ts`)가 만든다. 이 파일은 기물 셋 표만 만든다.
+import { inCheck, legalMoves, parseFen } from "@game/chess-engine";
+import { describe, expect, it } from "vitest";
+
+import { kxkTable } from "./kxk";
+import {
+  type TbBoard,
+  type TbMaterial,
+  tbBoard,
+  tbInCheck,
+  tbMoves,
+  tbSize,
+  tbTable,
+  tbValid,
+} from "./tablebase";
+
+const LETTER = { Q: "q", R: "r", B: "b", N: "n", P: "p" } as const;
+
+/** 판을 FEN으로(백 기물 대문자, 흑 기물 소문자) */
+function fenOf(m: TbMaterial, s: TbBoard): string {
+  const cells = Array<string>(64).fill("");
+  cells[s.wk] = "K";
+  cells[s.bk] = "k";
+  if (m.white) cells[s.a] = LETTER[m.white].toUpperCase();
+  if (m.black) cells[s.b] = LETTER[m.black];
+  const rows: string[] = [];
+  for (let y = 0; y < 8; y++) {
+    let row = "";
+    let empty = 0;
+    for (let x = 0; x < 8; x++) {
+      const c = cells[y * 8 + x] as string;
+      if (!c) empty++;
+      else {
+        if (empty) row += empty;
+        empty = 0;
+        row += c;
+      }
+    }
+    if (empty) row += empty;
+    rows.push(row);
+  }
+  return `${rows.join("/")} ${s.stm} - - 0 1`;
+}
+
+/** 놓일 수 있는 판 `count`개: 판 번호를 표 크기와 서로소인 간격으로 건너뛰며 고른다(늘 같은 판) */
+function samples(m: TbMaterial, count: number): TbBoard[] {
+  const out: TbBoard[] = [];
+  const size = tbSize(m);
+  for (let k = 0; out.length < count; k++) {
+    const s = tbBoard(m, (k * 1_000_003) % size);
+    if (tbValid(m, s)) out.push(s);
+  }
+  return out;
+}
+
+const moveKey = (m: { from: number; to: number; promotion?: string }) =>
+  `${m.from}-${m.to}${m.promotion ?? ""}`;
+
+describe("수 만들기", () => {
+  it.each([
+    ["킹+퀸 대 킹+폰", { white: "Q", black: "P" }],
+    ["킹+퀸 대 킹+퀸", { white: "Q", black: "Q" }],
+    ["킹+퀸 대 킹+나이트", { white: "Q", black: "N" }],
+  ] as const)("%s: 둘 수 있는 수와 체크가 엔진과 같다", (_, m) => {
+    const bad: string[] = [];
+    for (const s of samples(m, 600)) {
+      const pos = parseFen(fenOf(m, s));
+      const engine = legalMoves(pos).map(moveKey).sort();
+      const mine = tbMoves(m, s).map(moveKey).sort();
+      if (engine.join() !== mine.join()) bad.push(fenOf(m, s));
+      if (tbInCheck(m, s) !== inCheck(pos.board, s.stm))
+        bad.push(`체크 ${fenOf(m, s)}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("흑 폰이 1번째 가로줄 바로 앞에서 나가면 넷 가운데 하나로 승급하고 짜임이 바뀐다", () => {
+    const m: TbMaterial = { white: "Q", black: "P" };
+    // 흑 차례: 백 킹 a3·퀸 a1, 흑 킹 h1·폰 e2
+    const board: TbBoard = { stm: "b", wk: 40, bk: 63, a: 56, b: 52 };
+    const promos = tbMoves(m, board).filter((x) => x.from === 52);
+    expect(
+      promos.map((x) => `${x.promotion}:${x.material.black}`).sort(),
+    ).toEqual(["B:B", "N:N", "Q:Q", "R:R"]);
+  });
+});
+
+describe("기물 셋 표", () => {
+  it.each(["Q", "R"] as const)(
+    "킹+%s 대 킹 표가 kxk 표와 판마다 같다(플라이 = 수 × 2 − 1, 흑 차례는 × 2)",
+    (piece) => {
+      const m: TbMaterial = { white: piece, black: null };
+      const t = tbTable(m, "w");
+      const k = kxkTable(piece);
+      let bad = 0;
+      for (let i = 0; i < tbSize(m); i++) {
+        const s = tbBoard(m, i);
+        if (!tbValid(m, s)) continue;
+        const ki = (s.wk * 64 + s.bk) * 64 + s.a;
+        const d =
+          s.stm === "w" ? (k.white[ki] as number) : (k.black[ki] as number);
+        const expected =
+          d === 0 ? 0 : s.stm === "w" ? 2 * d - 1 + 1 : 2 * (d - 1) + 1;
+        if (t.value[i] !== expected) bad++;
+      }
+      expect(bad).toBe(0);
+    },
+  );
+});
