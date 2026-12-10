@@ -16,6 +16,7 @@ import {
   floorMatches,
   type MinhwatuRules,
   matchOnFloor,
+  type PlayerCount,
   STANDARD_RULES,
   sumPoints,
   YAK_CARDS,
@@ -39,7 +40,7 @@ import {
 
 /* ───────────────────────── 장면과 규칙 ───────────────────────── */
 
-/** 셋이서 한 판, 기본 규칙(옵션 화면 처음 값) */
+/** 셋이서 한 판, 기본 규칙(옵션 화면 처음 값). 약 막기·무엇을 먹을까 단원의 인원이다 */
 export const YAK_RULES: MinhwatuRules = { ...STANDARD_RULES, rounds: 1 };
 export const PLAYERS = YAK_RULES.players;
 export const ME = 0;
@@ -50,14 +51,23 @@ export const SEAT_NAMES = ["나", "지우", "하준"] as const;
 export interface YakScene {
   hand: string[];
   floor: string[];
-  /** 자리마다 먹은 패(0 나, 1 지우, 2 하준) */
+  /** 자리마다 먹은 패(0 나, 1 지우, 2 하준, 넷이서면 3 서연). 줄 수가 인원이다 */
   captured: string[][];
 }
+
+/** 장면의 인원: 먹은 패 줄 수(「바닥에 둘 때」는 둘이서·넷이서 장면도 쓴다) */
+export const playersOf = (scene: Pick<YakScene, "captured">): PlayerCount =>
+  scene.captured.length as PlayerCount;
+/** 장면의 규칙: 인원만 장면대로, 나머지는 기본 규칙 */
+export const rulesOf = (scene: Pick<YakScene, "captured">): MinhwatuRules => ({
+  ...YAK_RULES,
+  players: playersOf(scene),
+});
 
 /** 남의 손패 장수와 더미 장수(내가 선이라 손패는 모두 같고, 더미는 손패 × 인원) */
 export const countsOf = (scene: YakScene) => ({
   hand: scene.hand.length,
-  deck: scene.hand.length * PLAYERS,
+  deck: scene.hand.length * playersOf(scene),
 });
 
 /* ───────────────────────── 수 ───────────────────────── */
@@ -188,8 +198,8 @@ export const knowingWithout = (...missing: YakConcept[]): Knows =>
  * 컴퓨터 중수(`greedyScorer`)는 약 점수 × 인원을 쓰는 등 값이 달라 같은 셈이 아니다
  */
 const OWN_SHARE = 0.35;
-function ownValue(have: number, yak: YakId): number {
-  const worth = yakValue(yak) * (PLAYERS - 1);
+function ownValue(have: number, yak: YakId, players: number): number {
+  const worth = yakValue(yak) * (players - 1);
   const size = YAK_CARDS[yak].length;
   return have >= size ? worth : worth * OWN_SHARE * (have / size) ** 2;
 }
@@ -202,12 +212,13 @@ function gainOf(scene: YakScene, took: readonly string[], k: Knows): number {
     const add = took.filter((c) => YAK_CARDS[id].includes(c)).length;
     if (add === 0) continue;
     const mine = yakHave(scene.captured[ME] ?? [], id);
+    const n = playersOf(scene);
     if (canMake(scene.captured, ME, id, dead))
-      v += ownValue(mine + add, id) - ownValue(mine, id);
+      v += ownValue(mine + add, id, n) - ownValue(mine, id, n);
     if (k.has("block")) {
       // 남이 모으는 약(그 사람이 아직 이룰 수 있다)을 막는 값: 약 점수 × 그 사람이 모은 몫
       let block = 0;
-      for (let s = 0; s < PLAYERS; s++) {
+      for (let s = 0; s < playersOf(scene); s++) {
         if (s === ME) continue;
         const have = yakHave(scene.captured[s] ?? [], id);
         if (have > 0 && canMake(scene.captured, s, id, dead))
@@ -353,10 +364,35 @@ export function takenShortcuts(): Shortcut<Move, YakScene>[] {
       return matching(shown, (_m) => false).filter((i) => pts[i] === top);
     },
   });
+  out.push(...yakCardShortcuts());
   return out;
 }
 
-/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 가져오는 카드) */
+/**
+ * 약 카드를 가져오는(낸 카드나 먹는 바닥 카드에 약 카드가 있는) 보기를 고른다·피한다. 「약 카드를 먹으면 좋다」는 약 단원에서
+ * 배운 것이라, 전략 단원 문제는 그 셈만으로 풀리지 않게 오답 보기에도 약 카드를 먹는 장면이 섞여야 한다(고스톱 「먹는 카드
+ * 종류」 지름길과 같은 결). 약 막기와 「무엇을 먹을까」가 함께 쓴다
+ */
+export function yakCardShortcuts(): Shortcut<Move, YakScene>[] {
+  const takesYak = (scene: YakScene | undefined, m: Move) => {
+    if (!scene) throw new Error("먹는 카드를 보는 지름길에 장면이 없다");
+    return capturesOf(scene, m).some((id) =>
+      YAKS.some(({ id: y }) => YAK_CARDS[y].includes(id)),
+    );
+  };
+  return [
+    {
+      name: "약 카드를 먹는 보기",
+      pick: (shown, scene) => matching(shown, (m) => takesYak(scene, m)),
+    },
+    {
+      name: "약 카드를 먹지 않는 보기",
+      pick: (shown, scene) => matching(shown, (m) => !takesYak(scene, m)),
+    },
+  ];
+}
+
+/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 약 카드, 가져오는 카드) */
 export const shortcutHits = (
   problems: readonly ShortcutProblem<Move, YakScene>[],
 ) => sharedShortcutHits(problems, takenShortcuts, capturesOf);

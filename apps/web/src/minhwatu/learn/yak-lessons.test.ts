@@ -339,6 +339,8 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       );
       expect(hits.get("먹는 카드 점수가 가장 큰 보기")).toBeDefined();
       expect(hits.get("고른다 ribbon")).toBeDefined();
+      expect(hits.get("약 카드를 먹는 보기")).toBeDefined();
+      expect(hits.get("약 카드를 먹지 않는 보기")).toBeDefined();
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, group.length));
       expect(tooEasy).toEqual([]);
     },

@@ -7,16 +7,20 @@
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다(규칙 글은 약 막기 단원과 같은 문장).
  */
 import {
+  cardPoints,
+  type PlayerCount,
   sumPoints,
   YAK_CARDS,
+  YAK_MONTH,
   YAK_NAMES,
   type YakId,
 } from "@game/minhwatu-engine";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { copula, obj, ro, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
+import FLOOR_BENCH from "./floor-bench.json";
 import BENCH from "./strategy-bench.json";
 import {
   type StrategyFact,
@@ -25,10 +29,15 @@ import {
 } from "./strategy-facts";
 import {
   EAT_LESSON_ID,
+  FLOOR_LESSON_ID,
+  type FloorConcept,
+  feedTarget,
+  keepYaks,
   SHARE,
   type TaughtConcept,
   yakWorth,
 } from "./strategy-quiz";
+import { PLAYERS_LABEL, seatName } from "./turn-quiz";
 import { quizFact, ruleFact } from "./yak-facts";
 import {
   criterionText,
@@ -50,6 +59,7 @@ import {
   capturesOf,
   ME,
   type Move,
+  playersOf,
   problemKey,
   SEAT_NAMES,
   screenOrder,
@@ -340,6 +350,230 @@ export interface StrategyLesson {
   title: string;
   summary: string;
   steps: (Explain | Quiz)[];
+}
+
+/* ───────────────────────── 바닥에 둘 때(M8) ───────────────────────── */
+
+/** 첫 쪽: 「카드 점수와 약」과 같은 규칙 문장(그림이 없는 단원이라 그림 안내는 뺀다) */
+const floorRulesPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "카드 점수와 약",
+    body: [PLACES, EAT, kindsText(say), ...yaksText(say), SCORE, DEAD, FREE],
+  }));
+
+/**
+ * 「바닥에 둘 때」 설명: 판정(strategy-quiz.ts `lossOf`)이 보는 셋(카드 점수, 남의 약 카드, 내 약 카드)과 죽은 약의 카드.
+ * 문제는 「남의 약 카드 내주지 않기」만 낸다. 「내 약 카드 지키기」는 묶음 넷을 만들 수 없어 이 쪽에서만 가르친다
+ * (docs/60-curriculum-minhwatu.md M8, bench floor.strength.ts `keepBound`)
+ */
+const floorPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "바닥에 둘 때",
+    body: [
+      "카드는 저마다 한 달에 속해요. 손패에 바닥 카드와 같은 달 카드가 하나도 없으면, 손패에서 카드 하나를 골라 바닥에 내려놓아야 해요. 바닥에 둔 카드는 다른 사람이 같은 달 카드로 먹을 수 있어서, 어느 카드를 두느냐는 남에게 무엇을 내줄지 고르는 일이에요.",
+      `약과 상관없는 카드끼리라면 카드 점수가 작은 카드를 두는 쪽이 나아요. 판 점수에 먹은 패의 카드 점수가 들어가니, 광을 두면 남이 먹어 ${obj(say(ruleFact.kindPoints("gwang")))} 가져갈 수 있어요. 피는 남이 먹어도 가져갈 점수가 없어요.`,
+      "약 카드를 한 사람만 먹었고 그 사람이 아직 그 약을 이룰 수 있으면, 그 사람이 그 약을 **혼자 모은다**고 해요.",
+      "**남의 약 카드 내주지 않기**: 다른 사람 한 명이 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 많아요. 그 사람이 먹으면 약에 더 가까워지고, 약을 이루면 나는 그 약 점수를 내야 해요. 그래서 띠가 열끗보다 카드 점수가 작아도, 남이 모으는 약의 띠라면 열끗을 두는 쪽이 나을 때가 있어요.",
+      "초약·풍약·비약은 한 달 카드를 모두 모으는 약이라, 그 약의 달 카드는 피도 약 카드예요. 그 달 카드를 한 사람만 먹었으면 점수가 없는 피라도 그 사람에게 약 카드를 내주는 셈이에요.",
+      "**내 약 카드 지키기**: 내가 이미 약 카드를 먹어 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 있어요. 남이 그 카드를 먹는 순간 그 약은 죽은 약이 되니, 점수가 작아도 손에 쥐고 다른 카드를 둬요.",
+      "죽은 약의 카드는 누가 먹어도 약이 되지 않으니 카드 점수만 따지면 돼요. 누군가 혼자 모으는 약의 카드는 그 약 점수가 클수록, 그 사람이 그 약 카드를 많이 먹었을수록 바닥에 두지 말고 손에 남겨요.",
+      floorTableText(),
+      floorRolloutText(say),
+      criterionText(say),
+    ],
+  }));
+
+/* ───────────────────────── 바닥에 둘 때 문제 ───────────────────────── */
+
+/** bench 기록 한 문제(보기 0번이 정답, 1번이 그 개념만 모르는 판정의 수) */
+export interface FloorProblem {
+  game: number;
+  turn: number;
+  concept: FloorConcept;
+  scene: YakScene;
+  options: Move[];
+  at: number;
+  comparison: Comparison;
+}
+
+export interface FloorRecord {
+  source: string;
+  tables: { players: PlayerCount; games: number; seedStart: number }[];
+  worlds: number;
+  problems: FloorProblem[];
+  candidates: { players: PlayerCount; feed: number; keep: number }[];
+  keep: { wrongMin: number; anyMin: number; bound: number; limit: number };
+}
+
+export const FLOOR_RECORD = FLOOR_BENCH as unknown as FloorRecord;
+
+/** 문제 단계: 기록 번호와 보기 차례 */
+export interface FloorStepProblem {
+  index: number;
+  problem: FloorProblem;
+  order: number[];
+}
+export const FLOOR_STEP_PROBLEM = new Map<Quiz, FloorStepProblem>();
+
+/** 문제에 나오는 인원(작은 차례) */
+const floorPlayers = (): PlayerCount[] =>
+  [...new Set(FLOOR_RECORD.problems.map((p) => playersOf(p.scene)))].sort();
+
+/** 그림 읽는 법: 몇이서 치는지와 먹은 패 줄(문제에 나오는 인원만 적는다) */
+const floorTableText = () =>
+  `문제는 ${floorPlayers()
+    .map((n) => PLAYERS_LABEL[n])
+    .join(
+      "·",
+    )} 치는 판에서 나와요. 그림 위에 몇이서 치는지 적혀 있고, 사람마다 먹은 패를 한 줄씩 보여 줘요. 카드 왼쪽 위 숫자가 그 카드의 달이에요.`;
+
+/** 정답을 정한 방법(인원이 문제마다 달라 다른 사람을 이름 대신 「다른 사람」으로 부른다) */
+const floorRolloutText = (say: Say) =>
+  `문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 내 자리에서 못 본 카드는 다른 사람의 손패와 더미에 고르게 섞여 있다고 보고, 그 카드를 여러 가지로 섞어 채운 판을 ${say(ruleFact.worlds(FLOOR_RECORD.worlds))} 만들어요. 손패에서 낼 수 있는 카드마다 그 카드를 낸 뒤 나와 다른 사람이 모두 이 사이트의 보통 실력 컴퓨터 「중수」처럼 판 끝까지 쳐요. 그 카드를 냈을 때 내 판 점수의 평균이 가장 높은 카드가 정답이에요. 그래서 정답은 다른 사람이 보통 실력으로 친다고 볼 때의 답이에요.`;
+
+/** 다른 사람 이름(자리 차례) */
+const othersOf = (players: PlayerCount) =>
+  Array.from({ length: players - 1 }, (_, i) => seatName(players, i + 1));
+
+/** 물음: 인원·기본 규칙·차례만 밝히고, 무엇을 따질지는 말하지 않는다 */
+export function floorQuestion(players: PlayerCount, count: number): string {
+  const [first, ...rest] = othersOf(players);
+  const order = [`내 다음은 ${first}`, ...rest.map((s) => `그다음은 ${s}`)];
+  return `${PLAYERS_LABEL[players]} 기본 규칙으로 치는 민화투에서 내 차례를 시작할 때 내 자리에서 보이는 카드예요. ${order.join(", ")} 차례예요. 손패의 ${TAGS.slice(0, count).join("·")} 가운데 어느 카드를 내면 좋을까요?`;
+}
+
+/** 그 카드가 드는 약 가운데 다른 사람 한 명이 혼자 모으는 약과 그 사람(판정 `feedTarget`, 죽은 약을 알 때) */
+export function fedYak(
+  scene: YakScene,
+  card: string,
+): { yak: YakId; seat: number } | null {
+  const t = feedTarget(scene, card, true);
+  return t ? { yak: t.yak, seat: t.seat } : null;
+}
+
+/** 보기 카드가 누구의 약 카드인지: 남이 혼자 모으는 약, 내가 혼자 모으는 약, 아직 아무도 먹지 않은 약(판정 셈 그대로) */
+export type CardTie =
+  | { kind: "other"; yak: YakId; seat: number }
+  | { kind: "mine"; yak: YakId }
+  | { kind: "free"; yak: YakId };
+export function cardTies(scene: YakScene, card: string): CardTie[] {
+  const fed = fedYak(scene, card);
+  const out: CardTie[] = fed ? [{ kind: "other", ...fed }] : [];
+  for (const yak of keepYaks(scene, card, true)) {
+    if (yak === fed?.yak) continue;
+    out.push(
+      yakHave(scene.captured[ME] ?? [], yak) > 0
+        ? { kind: "mine", yak }
+        : { kind: "free", yak },
+    );
+  }
+  return out;
+}
+
+/** 보기 카드를 내면 바닥에 내려놓는다. 그 카드가 누구의 약 카드인지도 말한다 */
+function placeLine(scene: YakScene, move: Move, tag: string, say: Say): string {
+  const name = optionName(tag);
+  const card = `${name}(${say(quizFact.card(move.card))})`;
+  const ties = cardTies(scene, move.card).map((t) => {
+    const yak = YAK_NAMES[t.yak];
+    if (t.kind === "other")
+      return `${topic(name)} ${subj(seatName(playersOf(scene), t.seat))} 혼자 모으는 ${yak} 카드예요.`;
+    if (t.kind === "mine")
+      return `${topic(name)} 내가 혼자 모으는 ${yak} 카드예요.`;
+    return `${topic(name)} 아직 아무도 먹지 않은 ${yak} 카드예요.`;
+  });
+  const tie =
+    ties.length > 0
+      ? ties.join(" ")
+      : `${topic(name)} 누가 혼자 모으는 약의 카드가 아니에요.`;
+  return `${obj(card)} 내면 바닥에 같은 달 카드가 없어 바닥에 내려놓아요. ${tie}`;
+}
+
+/** 남이 내 카드를 같은 달 카드로 먹을 때 그 약 카드가 몇 장 늘어나나: 한 달 넉 장 약은 짝까지 둘, 띠 약은 하나 */
+export const fedAdd = (yak: YakId) => (YAK_MONTH[yak] ? 2 : 1);
+
+/** 개념을 짚는 문장: 모르는 판정의 카드를 두면 그 사람이 약을 이루는지, 몇 장이 되는지 */
+function floorReasonLine(p: FloorProblem, tags: string[], say: Say): string {
+  const { scene } = p;
+  const answer = p.options[0] as Move;
+  const naive = p.options[1] as Move;
+  const a = optionName(tags[0] as string);
+  const n = optionName(tags[1] as string);
+  const fed = fedYak(scene, naive.card);
+  if (!fed) throw new Error("모르는 판정의 카드가 남의 약 카드가 아니다");
+  const who = seatName(playersOf(scene), fed.seat);
+  const name = YAK_NAMES[fed.yak];
+  const pile = scene.captured[fed.seat] ?? [];
+  const add = fedAdd(fed.yak);
+  const pay = obj(say(ruleFact.yakValue(fed.yak)));
+  const outcome =
+    yakHave(pile, fed.yak) + add >= YAK_CARDS[fed.yak].length
+      ? `${obj(n)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${obj(name)} 바로 이룰 수 있어요. 그러면 나는 ${pay} 내요.`
+      : `${obj(n)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${name} 카드가 ${subj(say(strategyFact.haveAfter(pile, fed.yak, add)))} 될 수 있어요. ${subj(who)} ${obj(name)} 이루면 나는 ${pay} 내요.`;
+  const smaller =
+    cardPoints(naive.card) < cardPoints(answer.card)
+      ? `${topic(n)} ${a}보다 카드 점수가 작지만, `
+      : "";
+  return `${who}의 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, fed.seat, fed.yak))} 있어요. ${outcome} ${smaller}남의 약 카드를 내주지 않는 쪽이 나아요.`;
+}
+
+/** 굴려 본 결과 문장 */
+function floorRolloutLine(
+  p: FloorProblem,
+  index: number,
+  tags: string[],
+  say: Say,
+): string {
+  const name = (i: number) => optionName(tags[i] as string);
+  const others = p.options
+    .slice(1)
+    .map((_, i) => `${name(i + 1)}보다 ${say(quizFact.gap(p, index, i + 1))}`)
+    .join(", ");
+  const people = othersOf(playersOf(p.scene)).join("·");
+  return `다음 차례부터 나와 ${people} 모두 보통 실력으로 친다고 보고 판 끝까지 쳐 보면, ${obj(name(0))} 낼 때 내 평균 판 점수가 ${others} 높아요.`;
+}
+
+function floorProblemQuiz(index: number): Quiz {
+  const p = FLOOR_RECORD.problems[index];
+  if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
+  const order = screenOrder(p.options.length, p.at, problemKey(p));
+  const shown = order.map((i) => p.options[i] as Move);
+  const tags = p.options.map((_, i) => TAGS[order.indexOf(i)] as string);
+  const made = collect<Quiz>((say) => ({
+    kind: "quiz",
+    question: floorQuestion(playersOf(p.scene), shown.length),
+    scene: problemPicture(p.scene, shown),
+    options: shown.map((_, k) => TAGS[k] as string),
+    answer: p.at,
+    explain: [
+      ...order.map((i) =>
+        placeLine(p.scene, p.options[i] as Move, tags[i] as string, say),
+      ),
+      floorReasonLine(p, tags, say),
+      floorRolloutLine(p, index, tags, say),
+    ].join(" "),
+    placed: "문제",
+  }));
+  FLOOR_STEP_PROBLEM.set(made, { index, problem: p, order });
+  return made;
+}
+
+/** 「바닥에 둘 때」 단원(설명 둘 뒤에 문제, 처음 쓸 때 한 번 만든다) */
+let floorMade: StrategyLesson | null = null;
+export function floorLessonOnce(): StrategyLesson {
+  floorMade ??= {
+    id: FLOOR_LESSON_ID,
+    title: "바닥에 둘 때",
+    summary: "먹을 짝이 없을 때 남에게 덜 내줄 카드를 바닥에 둔다",
+    steps: [
+      floorRulesPage(),
+      floorPage(),
+      ...FLOOR_RECORD.problems.map((_, i) => floorProblemQuiz(i)),
+    ],
+  };
+  return floorMade;
 }
 
 /** 단원(처음 쓸 때 한 번 만든다) */

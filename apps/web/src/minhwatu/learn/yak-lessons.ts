@@ -9,6 +9,7 @@
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다.
  */
 import {
+  type PlayerCount,
   sumPoints,
   YAK_CARDS,
   YAK_NAMES,
@@ -25,6 +26,7 @@ import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { answerSlots } from "@/tutorial/answer-slots";
 
+import { PLAYERS_LABEL, seatName } from "./turn-quiz";
 import BENCH from "./yak-bench.json";
 import { quizFact, ruleFact, toldYak, type YakFact } from "./yak-facts";
 import {
@@ -120,9 +122,17 @@ function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
 
 /* ───────────────────────── 그림 ───────────────────────── */
 
-export const CAPTION = "셋이서 · 기본 규칙";
-const owner = (seat: number) => (seat === ME ? "내" : SEAT_NAMES[seat]);
-export const pileLabel = (seat: number) => `${owner(seat)} 먹은 패`;
+/** 그림 위 꼬리표: 인원과 기본 규칙(「바닥에 둘 때」는 둘이서·넷이서 장면도 쓴다) */
+export const captionOf = (players: PlayerCount) =>
+  `${PLAYERS_LABEL[players]} · 기본 규칙`;
+export const CAPTION = captionOf(3);
+/** 자리 이름: 둘이면 나·상대, 셋·넷이면 나·지우·하준·서연(다른 민화투 단원과 같다) */
+const owner = (seat: number, players: PlayerCount) =>
+  seat === ME ? "내" : seatName(players, seat);
+export const pileLabelOf = (seat: number, players: PlayerCount) =>
+  `${owner(seat, players)} 먹은 패`;
+/** 셋이서 장면의 먹은 패 이름표 */
+export const pileLabel = (seat: number) => pileLabelOf(seat, 3);
 export const ROW_NAMES = {
   hand: "내 손패",
   floor: "바닥",
@@ -130,7 +140,7 @@ export const ROW_NAMES = {
 
 const pileRows = (captured: readonly (readonly string[])[]): PictureRow[] =>
   captured.map((pile, seat) => ({
-    label: pileLabel(seat),
+    label: pileLabelOf(seat, captured.length as PlayerCount),
     cards: pile.map((id) => ({ id })),
   }));
 
@@ -151,7 +161,7 @@ export function problemPicture(
     return i < 0 ? undefined : TAGS[i];
   };
   return {
-    caption: CAPTION,
+    caption: captionOf(scene.captured.length as PlayerCount),
     rows: [
       {
         label: ROW_NAMES.hand,
