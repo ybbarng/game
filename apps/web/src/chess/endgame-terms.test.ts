@@ -12,6 +12,8 @@ import {
 } from "@/tutorial/term-order";
 
 import { endgamePages } from "./endgame";
+import { QP_JUDGE_SET } from "./kqkp-quiz";
+import { explainReading, readingHint } from "./reading";
 import { CHESS_LESSONS } from "./tutorial";
 
 const TERMS: OrderedTerm[] = [
@@ -285,6 +287,70 @@ describe("비숍과 나이트 단원 용어 순서(문장마다)", () => {
 
   it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
     expect(earlyUses(kbnk, KBNK_TERMS)).toEqual([]);
+  });
+});
+
+/**
+ * 퀸 대 폰 단원이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const QP_TERMS: OrderedTerm[] = [
+  { term: "표", use: /표(로|를|는|가|의)/, define: /\*\*표\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+  { term: "이기는 칸", use: /이기는 칸/, define: /\*\*이기는 칸\*\*/ },
+  { term: "폰 쪽 구석", use: /폰 쪽 구석/, define: /\*\*폰 쪽 구석\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "가운데 폰", use: /가운데 폰/, define: /\*\*가운데 폰\*\*/ },
+  { term: "나이트 폰", use: /나이트 폰/, define: /\*\*나이트 폰\*\*/ },
+  { term: "비숍 폰", use: /비숍 폰/, define: /\*\*비숍 폰\*\*/ },
+  { term: "룩 폰", use: /룩 폰/, define: /\*\*룩 폰\*\*/ },
+];
+
+describe("퀸 대 폰 단원 용어 순서(문장마다)", () => {
+  const qp: TextPlace[] = endgamePages("QP").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `퀸 대 폰 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...qp], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(qp, QP_TERMS)).toEqual([]);
+  });
+
+  it("문제 묶음 「퀸 대 폰: 이기나 비기나」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = QP_JUDGE_SET;
+    const judge: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `퀸 대 폰 문제 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
+    const terms = QP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
+    expect(earlyUses(judge, terms)).toEqual([]);
   });
 });
 
