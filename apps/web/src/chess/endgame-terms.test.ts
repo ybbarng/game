@@ -288,6 +288,41 @@ describe("비숍과 나이트 단원 용어 순서(문장마다)", () => {
   });
 });
 
+/**
+ * 퀸 대 폰 단원이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const QP_TERMS: OrderedTerm[] = [
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "가운데 폰", use: /가운데 폰/, define: /\*\*가운데 폰\*\*/ },
+  { term: "나이트 폰", use: /나이트 폰/, define: /\*\*나이트 폰\*\*/ },
+  { term: "비숍 폰", use: /비숍 폰/, define: /\*\*비숍 폰\*\*/ },
+  { term: "룩 폰", use: /룩 폰/, define: /\*\*룩 폰\*\*/ },
+];
+
+describe("퀸 대 폰 단원 용어 순서(문장마다)", () => {
+  const qp: TextPlace[] = endgamePages("QP").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `퀸 대 폰 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...qp], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(qp, QP_TERMS)).toEqual([]);
+  });
+});
+
 describe("룩 둘 사다리 메이트 단원 용어 순서(문장마다)", () => {
   const ladder: TextPlace[] = endgamePages("RR").flatMap((page, i) =>
     splitSentences([page.title, ...page.body].join("\n")).map(

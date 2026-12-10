@@ -1,0 +1,87 @@
+{
+  "source": "b61eb299ffe8cacb",
+  "limits": [18, 28, 9, 10],
+  "table": {
+    "sliceVsFull": 0,
+    "gameVsShallow": 0,
+    "whiteWins": 1075236,
+    "blackLoses": 755892,
+    "longestWhitePlies": 55,
+    "blackWins": 186400,
+    "gameVsExact": { "wdlWhite": 10364, "wdlBlack": 45866, "valueOnly": 57924 }
+  },
+  "known": [
+    { "name": "가운데 폰, 흑 차례(18수 수순)", "expect": "win", "got": "win" },
+    {
+      "name": "가운데 폰, 백 킹 d5가 퀸 길을 막음",
+      "expect": "draw",
+      "got": "draw"
+    },
+    { "name": "비숍 폰, 흑 킹 d3(1.Qg5)", "expect": "win", "got": "win" },
+    { "name": "룩 폰, 백 킹 b7", "expect": "draw", "got": "draw" },
+    { "name": "비숍 폰, 백 킹 e4", "expect": "draw", "got": "draw" },
+    { "name": "롤리 1763", "expect": "win", "got": "win" },
+    { "name": "비숍 폰 f2, 백 킹 e5", "expect": "win", "got": "win" },
+    { "name": "반 벨리–레코 1996", "expect": "draw", "got": "draw" },
+    { "name": "룩 폰, 백 킹 e3(1.Qd2+)", "expect": "win", "got": "win" },
+    { "name": "폰 6번째 줄, 흑 차례", "expect": "win", "got": "win" },
+    {
+      "name": "폰 6번째 줄, 백 킹이 퀸을 막음",
+      "expect": "draw",
+      "got": "draw"
+    },
+    { "name": "호로비츠 1957, 백 차례", "expect": "win", "got": "win" },
+    { "name": "호로비츠 1957, 흑 차례", "expect": "draw", "got": "draw" }
+  ],
+  "files": {
+    "a": { "wins": 4, "total": 2750 },
+    "b": { "wins": 2642, "total": 2644 },
+    "c": { "wins": 0, "total": 1990 },
+    "d": { "wins": 1412, "total": 1415 },
+    "e": { "wins": 1412, "total": 1415 },
+    "f": { "wins": 0, "total": 1990 },
+    "g": { "wins": 2642, "total": 2644 },
+    "h": { "wins": 4, "total": 2750 }
+  },
+  "zone": [
+    { "family": "c2 b2 Qd8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "c2 b2 Qe8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "c2 b2 Qh5", "agree": 54, "total": 54, "misses": [] },
+    { "family": "a2 b2 Qd8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "a2 b2 Qe8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "a2 b2 Qh5", "agree": 54, "total": 54, "misses": [] },
+    { "family": "f2 g2 Qe8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "f2 g2 Qd8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "f2 g2 Qa5", "agree": 54, "total": 54, "misses": [] },
+    { "family": "h2 g2 Qe8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "h2 g2 Qd8", "agree": 54, "total": 54, "misses": [] },
+    { "family": "h2 g2 Qa5", "agree": 54, "total": 54, "misses": [] }
+  ],
+  "drills": [
+    { "start": "b7 d8 e3 e2", "planned": true, "moves": 13, "mismatches": [] },
+    { "start": "h8 d8 c2 b2", "planned": true, "moves": 23, "mismatches": [] },
+    { "start": "e3 e8 b2 c2", "planned": true, "moves": 4, "mismatches": [] },
+    { "start": "d3 h5 b2 a2", "planned": true, "moves": 5, "mismatches": [] }
+  ],
+  "sources": [
+    { "key": "bishop", "expect": "draw", "got": "draw" },
+    { "key": "rook", "expect": "draw", "got": "draw" },
+    { "key": "blocked", "expect": "draw", "got": "draw" }
+  ],
+  "cases": [
+    { "id": "qp-judge-1", "exact": "win" },
+    { "id": "qp-judge-2", "exact": "draw" },
+    { "id": "qp-judge-3", "exact": "win" },
+    { "id": "qp-judge-4", "exact": "win" },
+    { "id": "qp-judge-5", "exact": "draw" },
+    { "id": "qp-judge-6", "exact": "win" },
+    { "id": "qp-judge-7", "exact": "draw" },
+    { "id": "qp-judge-8", "exact": "win" },
+    { "id": "qp-judge-9", "exact": "win" },
+    { "id": "qp-judge-10", "exact": "draw" },
+    { "id": "qp-judge-11", "exact": "draw" },
+    { "id": "qp-judge-12", "exact": "win" },
+    { "id": "qp-judge-13", "exact": "win" },
+    { "id": "qp-judge-14", "exact": "draw" }
+  ]
+}
