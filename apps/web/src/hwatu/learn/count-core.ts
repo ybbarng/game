@@ -22,7 +22,9 @@ import { HWATU_DECK, type Month, monthOf } from "@game/hwatu";
  * - revealed: 남이 흔들어 보인 카드도 보이는 카드다(모르면: 빼지 않고 센다)
  * 확률
  * - mixed: 못 본 카드는 남의 손패와 더미에 섞여 있다(모르면: 모두 더미에 있다고 보고 더미 장수로 나눈다. 남의 손패에는 없다고 본다)
- * - flip-unseen: 다음 뒤집을 카드의 확률은 못 본 카드 장수로 나눈다(모르면: 더미 장수로 나눈다. 남의 손패 셈은 그대로)
+ * - unseen-hands: 못 본 카드는 남의 손패까지 센다(모르면: 더미만 못 본 카드로 센다. 그래서 못 본 카드 장수를 더미 장수로 답하고,
+ *   다음 뒤집을 카드의 확률도 더미 장수로 나눈다). 「mixed」와 달리 남 손패의 모르는 자리(`hidden`) 셈은 바꾸지 않아,
+ *   못 본 카드 장수와 뒤집을 카드 확률만 가른다(남이 쥐었을 확률 문제와 개념이 겹치지 않게)
  * - flip-ratio: 다음 뒤집을 카드가 ○월일 확률은 못 본 ○월 장수 ÷ 못 본 카드 장수(모르면: 달이 열둘이라 열둘 가운데 하나로 본다)
  * - no-replace: 하나도 쥐지 않았을 확률은 하나씩 볼 때마다 줄어든 분수를 곱한다(모르면: 같은 분수를 거듭 곱한다)
  * - at-least-one: 하나라도 쥐었을 확률은 100%에서 하나도 쥐지 않았을 확률을 뺀다(모르면: 카드마다의 확률을 더한다)
@@ -35,7 +37,7 @@ export type CountConcept =
   | "theirs"
   | "revealed"
   | "mixed"
-  | "flip-unseen"
+  | "unseen-hands"
   | "flip-ratio"
   | "no-replace"
   | "at-least-one"
@@ -48,7 +50,7 @@ export const ALL_COUNT_CONCEPTS: readonly CountConcept[] = [
   "theirs",
   "revealed",
   "mixed",
-  "flip-unseen",
+  "unseen-hands",
   "flip-ratio",
   "no-replace",
   "at-least-one",
@@ -89,8 +91,11 @@ export interface CountView {
   left: (m: Month) => number;
   /** 못 본 카드 장수. 「mixed」를 모르면 더미 장수 */
   unseen: number;
-  /** 다음 뒤집을 카드의 확률을 셈할 때 나누는 장수 */
-  flipBase: number;
+  /**
+   * 못 본 카드로 센 장수(「못 본 카드는 모두 몇 장」의 답이자 다음 뒤집을 카드 확률의 분모). 모든 개념을 알면 `unseen`과 같고,
+   * 「unseen-hands」를 모르면 더미 장수다
+   */
+  unseenCounted: number;
   /** 남 손패 가운데 내가 모르는 카드 장수(`all`이면 남 모두, 아니면 다음 차례 한 사람) */
   hidden: (all: boolean) => number;
   /** 다음 뒤집을 카드가 ○월일 확률 */
@@ -123,7 +128,7 @@ export function countWith(table: CountTable, knows: Knows): CountView {
     ALL_IDS.filter((id) => monthOf(id) === m && !seenSet.has(id));
   const left = (m: Month) => unseenOf(m).length;
   const unseen = k("mixed") ? ALL_IDS.length - seen.length : table.deck;
-  const flipBase = k("flip-unseen") ? unseen : table.deck;
+  const unseenCounted = k("unseen-hands") ? unseen : table.deck;
   const hidden = (all: boolean) => {
     if (!k("mixed")) return 0;
     const who = all && k("all-hands") ? table.others : table.others.slice(0, 1);
@@ -143,9 +148,10 @@ export function countWith(table: CountTable, knows: Knows): CountView {
     unseenOf,
     left,
     unseen,
-    flipBase,
+    unseenCounted,
     hidden,
-    flip: (m) => (k("flip-ratio") ? left(m) / flipBase : 1 / MONTHS.length),
+    flip: (m) =>
+      k("flip-ratio") ? left(m) / unseenCounted : 1 / MONTHS.length,
     none,
     held: (m, all = true) =>
       k("at-least-one") ? 1 - none(m, all) : (hidden(all) * left(m)) / unseen,

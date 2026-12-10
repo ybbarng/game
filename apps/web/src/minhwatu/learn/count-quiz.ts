@@ -161,12 +161,12 @@ export function countState(scene: CountScene): MinhwatuState {
 /**
  * 민화투 단원이 가르치는 개념(공용 `count-core.ts`의 개념 가운데 일부)
  * 남은 패 세기(M9): hand · floor · theirs(남 두 사람의 먹은 패도 보이는 카드)
- * 확률(M10): flip-unseen(뒤집을 카드는 못 본 카드 장수로 나눈다) · at-least-one(하나라도 쥐었을 확률은 100%에서 뺀다)
- *   · all-hands(「두 사람 가운데 누구라도」는 두 사람 손패를 더한 자리다)
+ * 확률(M10): unseen-hands(못 본 카드는 남의 손패까지 센다. 못 본 카드 장수와 뒤집을 카드 확률의 분모)
+ *   · at-least-one(하나라도 쥐었을 확률은 100%에서 뺀다) · all-hands(두 사람을 물으면 두 사람 손패를 한 묶음으로 본다)
  */
 export type MinhwatuCountConcept = Extract<
   CountConcept,
-  "hand" | "floor" | "theirs" | "flip-unseen" | "at-least-one" | "all-hands"
+  "hand" | "floor" | "theirs" | "unseen-hands" | "at-least-one" | "all-hands"
 >;
 export const LEFT_CONCEPTS: readonly MinhwatuCountConcept[] = [
   "hand",
@@ -174,7 +174,7 @@ export const LEFT_CONCEPTS: readonly MinhwatuCountConcept[] = [
   "theirs",
 ];
 export const ODDS_CONCEPTS: readonly MinhwatuCountConcept[] = [
-  "flip-unseen",
+  "unseen-hands",
   "at-least-one",
   "all-hands",
 ];
@@ -254,7 +254,8 @@ function askedValue(
   q: Pick<CountQuiz, "asked" | "month">,
   v: ReturnType<typeof countCore>,
 ): number {
-  if (q.asked === "unseen") return v.flipBase;
+  // 못 본 카드로 센 장수: 모든 개념을 알면 못 본 카드 장수(`unseen`)와 같고, 남의 손패를 빼먹으면 더미 장수가 된다
+  if (q.asked === "unseen") return v.unseenCounted;
   const m = monthAsked(q);
   switch (q.asked) {
     case "left":
@@ -359,7 +360,7 @@ export const WRONG_CALCS: readonly WrongCalc[] = [
         .reduce((n, id) => n + piAsOne(id), 0),
     ),
   },
-  conceptCalc("flip-unseen", "못 본 카드를 더미만으로 셈", ["unseen", "flip"]),
+  conceptCalc("unseen-hands", "못 본 카드를 더미만으로 셈", ["unseen", "flip"]),
   {
     id: "visible",
     name: "못 본 카드 대신 보이는 카드 장수를 셈",
@@ -627,7 +628,7 @@ export const quizFact = {
       kind: "fraction",
       scene,
       month,
-      shown: `${v.left(month)}/${v.flipBase}`,
+      shown: `${v.left(month)}/${v.unseenCounted}`,
     };
   },
   chain: (scene: CountScene, month: Month, all: boolean): QuizFact => {

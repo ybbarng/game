@@ -6,6 +6,8 @@ import { termOrderSuite } from "@/tutorial/term-order-suite";
 import { pointsLessonOnce } from "./points-lessons";
 
 const TERMS: OrderedTerm[] = [
+  { term: "손패", use: /손패/, define: /\*\*손패\*\*,/ },
+  { term: "바닥", use: /바닥/, define: /\*\*바닥\*\*이라고/ },
   { term: "먹은 패", use: /먹은 패/, define: /\*\*먹은 패\*\*라고/ },
   {
     term: "광·열끗·띠·피",

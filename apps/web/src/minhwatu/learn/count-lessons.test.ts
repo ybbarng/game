@@ -254,7 +254,7 @@ describe("정답과 보기", () => {
 /** 그 개념만 모르는 셈의 값(공용 셈을 묻는 것마다 따로 불러 센다) */
 function conceptValue(q: CountQuiz, concept: CountConcept): number {
   const v = countWith(q.scene, knowingWithout(concept));
-  if (q.asked === "unseen") return v.flipBase;
+  if (q.asked === "unseen") return v.unseenCounted;
   const m = monthAsked(q);
   switch (q.asked) {
     case "left":
@@ -735,7 +735,8 @@ const TAUGHT_BY: Partial<Record<CountConcept, RegExp>> = {
   theirs: /지우와 하준이 먹은 패도 앞면이 보여요/,
   mixed:
     /못 본 카드 장수는 지우 손패 장수, 하준 손패 장수, 더미 장수를 더한 것과 같아요/,
-  "flip-unseen": /못 본 카드 장수로 나눈 것이에요\. 더미 장수로 나누지 않아요/,
+  "unseen-hands":
+    /못 본 카드 장수는 지우 손패 장수, 하준 손패 장수, 더미 장수를 더한 것과 같아요/,
   "flip-ratio": /못 본 그 달 카드 장수를 못 본 카드 장수로 나눈 것이에요/,
   "no-replace":
     /한 장을 따져 볼 때마다 못 본 카드도, 그 달이 아닌 카드도 하나씩 줄어요/,
@@ -748,7 +749,7 @@ const CHECKED: readonly CountConcept[] = [
   "floor",
   "theirs",
   "mixed",
-  "flip-unseen",
+  "unseen-hands",
   "flip-ratio",
   "no-replace",
   "at-least-one",
