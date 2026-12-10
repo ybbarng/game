@@ -5,7 +5,8 @@
  *   `SE_TIMES`배를 넘는다(docs/60-curriculum-gostop.md 1절 「컴퓨터 비교」).
  * - 화면 보기 차례: 정답을 공용 셈(`tutorial/answer-slots.ts`)이 정한 자리에 둔다(고르게, 차례 규칙 없이).
  * - 지름길 풀이: 개념 없이 보기 카드의 겉모습만 보고 고르는 셈(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
- *   장면 고르기 도구와 단원 시험이 같은 함수로 센다.
+ *   장면 고르기 도구와 단원 시험이 같은 함수로 센다. 빼고 고르기는 「같은 달」로 한 번 빼는 좁은 판만 둔다(빼기 재료를 넓히면
+ *   사람이 쓰지 않을 조합이 작은 묶음을 우연히 맞힌다, 2026-12-10 HQ가 정함).
  */
 import { cardOf } from "@game/hwatu";
 
@@ -142,6 +143,112 @@ export function broughtShortcuts<M extends CardMove, S>(
   ]);
 }
 
+/* ───────────────────────── 같은 달 빼고 고르기 ───────────────────────── */
+
+/**
+ * 보기 겉모습 낱개(고르기 재료): 낼 카드 종류, 낼 카드 달이 다른 보기와 같은가, `brought`를 넘기면 바닥 카드를 먹는가와 먹는
+ * 카드 종류
+ */
+interface Atom<M extends CardMove, S> {
+  name: string;
+  has: (m: M, shown: readonly M[], scene: S | undefined) => boolean;
+}
+
+const SAME_MONTH = "낼 카드 달이 다른 보기와 같은";
+
+function appearanceAtoms<M extends CardMove, S>(
+  brought?: (scene: S, m: M) => readonly string[],
+): Atom<M, S>[] {
+  const out: Atom<M, S>[] = CARD_KINDS.map((k) => ({
+    name: `낼 카드 ${k}`,
+    has: (m) => cardKind(m.card) === k,
+  }));
+  out.push({
+    name: SAME_MONTH,
+    has: (m, shown) =>
+      shown.some(
+        (o) => o !== m && cardOf(o.card).month === cardOf(m.card).month,
+      ),
+  });
+  if (!brought) return out;
+  const taken = (m: M, scene: S | undefined) =>
+    scene === undefined ? [] : brought(scene, m).filter((id) => id !== m.card);
+  out.push({
+    name: "바닥 카드를 먹는",
+    has: (m, _shown, scene) => taken(m, scene).length > 0,
+  });
+  for (const k of CARD_KINDS)
+    out.push({
+      name: `먹는 카드 ${k}`,
+      has: (m, _shown, scene) =>
+        taken(m, scene).some((id) => cardKind(id) === k),
+    });
+  return out;
+}
+
+/**
+ * 같은 달 빼고 고르기: 「같은 달」(다른 보기와 낼 카드 달이 같은 보기, 또는 달이 혼자 다른 보기)을 한 번 빼고, 남은 보기에서
+ * 겉모습 낱개 하나(또는 그 반대)를 지닌 보기를 고른다(고르지 않으면 남은 보기 가운데 아무거나). 빼거나 골라서 남는 보기가 없으면
+ * 그 걸음은 건너뛴다. `brought`를 넘기면 낱개 열둘이라 50가지다.
+ * 「다른 보기와 달이 같은 두 장 가운데 띠」가 민화투 복기 문제 10개를 모두 맞혀 넣었다. 빼기 재료를 모든 낱개로 넓히고 두 번
+ * 빼게 하면(약 14,400가지) 사람이 쓰지 않을 조합이 네 문제 묶음을 우연히 다 맞혀, 사람이 쓸 만한 겉모습 단서(같은 달)로만
+ * 한 번 뺀다(2026-12-10 HQ가 정함). 정의는 `tutorial/option-shortcuts.ts` 머리 주석에도 있다
+ */
+export function sameMonthShortcuts<M extends CardMove, S>(
+  brought?: (scene: S, m: M) => readonly string[],
+): Shortcut<M, S>[] {
+  const atoms = appearanceAtoms<M, S>(brought);
+  const sameAt = atoms.findIndex((a) => a.name === SAME_MONTH);
+  type Lit = { i: number; want: boolean };
+  const literals: Lit[] = atoms.flatMap((_, i) => [
+    { i, want: true },
+    { i, want: false },
+  ]);
+  const label = (l: Lit) =>
+    `${(atoms[l.i] as Atom<M, S>).name} ${l.want ? "보기" : "아닌 보기"}`;
+  // 보기 자리마다 낱개를 지녔는지(같은 보기·장면은 한 번만 센다)
+  const tables = new WeakMap<object, Map<S | undefined, boolean[][]>>();
+  const tableOf = (shown: readonly M[], scene: S | undefined) => {
+    let byScene = tables.get(shown);
+    if (!byScene) {
+      byScene = new Map();
+      tables.set(shown, byScene);
+    }
+    let table = byScene.get(scene);
+    if (!table) {
+      table = atoms.map((a) => shown.map((m) => a.has(m, shown, scene)));
+      byScene.set(scene, table);
+    }
+    return table;
+  };
+  const run = (
+    shown: readonly M[],
+    scene: S | undefined,
+    drop: Lit,
+    pick: Lit | null,
+  ): number[] => {
+    const table = tableOf(shown, scene);
+    let left = shown.map((_, k) => k);
+    const keepWhere = (l: Lit, keep: boolean) => {
+      const next = left.filter(
+        (k) => ((table[l.i] as boolean[])[k] === l.want) === keep,
+      );
+      if (next.length > 0) left = next;
+    };
+    keepWhere(drop, false);
+    if (pick) keepWhere(pick, true);
+    return left;
+  };
+  const out: Shortcut<M, S>[] = [];
+  for (const drop of literals.filter((l) => l.i === sameAt))
+    for (const pick of [null, ...literals])
+      out.push({
+        name: `같은 달 빼고 고르기: 뺀다 ${label(drop)}${pick ? ` · 고른다 ${label(pick)}` : ""}`,
+        pick: (shown, scene) => run(shown, scene, drop, pick),
+      });
+  return out;
+}
+
 /** 단원 문제 하나(기록 보기 — 0번이 정답, 정답 화면 자리, 장면) */
 export interface ShortcutProblem<M extends CardMove, S> {
   options: readonly M[];
@@ -159,9 +266,9 @@ export function hitChance<M extends CardMove, S>(
 }
 
 /**
- * 단원의 문제에서 지름길마다 맞힌 수의 기대값. 지름길은 낼 카드 종류·카드·달(`shortcutsFor`)에, 게임이 가져오는 카드 셈
- * (`brought`)을 넘기면 가져오는 카드마다의 지름길(`broughtShortcuts`)을, 게임마다 더한 것(`more`)을 보탠다. 고를 수 있는 보기
- * 모두로 세니 화면 차례와 상관없다(기록 차례로 센다)
+ * 단원의 문제에서 지름길마다 맞힌 수의 기대값. 지름길은 낼 카드 종류·카드·달(`shortcutsFor`)과 같은 달 빼고 고르기
+ * (`sameMonthShortcuts`)에, 게임이 가져오는 카드 셈(`brought`)을 넘기면 가져오는 카드마다의 지름길(`broughtShortcuts`)을,
+ * 게임마다 더한 것(`more`)을 보탠다. 고를 수 있는 보기 모두로 세니 화면 차례와 상관없다(기록 차례로 센다)
  */
 export function shortcutHits<M extends CardMove, S>(
   problems: readonly ShortcutProblem<M, S>[],
@@ -171,7 +278,12 @@ export function shortcutHits<M extends CardMove, S>(
   const cards = problems.flatMap((p) => p.options.map((o) => o.card));
   const hits = new Map<string, number>();
   const byCard = brought ? broughtShortcuts(problems, brought) : [];
-  for (const s of [...shortcutsFor<M>(cards), ...byCard, ...more(cards)]) {
+  for (const s of [
+    ...shortcutsFor<M>(cards),
+    ...sameMonthShortcuts<M, S>(brought),
+    ...byCard,
+    ...more(cards),
+  ]) {
     let n = 0;
     for (const p of problems) n += hitChance(s, p);
     hits.set(s.name, n);

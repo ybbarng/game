@@ -220,10 +220,11 @@ export interface YakSelectParams extends SelectParams {
 /**
  * 기록(yak-bench.json)을 만든 값: 판 수 상한·첫 시드·굴릴 세계 수·개념마다 장면 수.
  * 막기 여덟 + 죽은 약 일곱 = 문제 열다섯(커리큘럼 「문제 15 안팎」). 판은 개념마다 다 고르면 멈춘다. 「약 카드를 먹는 보기」
- * 지름길을 피하는 막기 장면이 드물어(여덟째가 60,634판째) 상한을 넉넉히 12만 판으로 둔다
+ * 지름길을 피하는 막기 장면이 드물어 상한을 넉넉히 둔다. 「같은 달 빼고 고르기」 지름길을 넣은 뒤(2026-12-10) 12만 판으로는
+ * 막기 일곱만 차서 40만 판으로 올렸다
  */
 export const YAK_SELECT: YakSelectParams = {
-  games: 120_000,
+  games: 400_000,
   seedStart: 70_000,
   worlds: 600,
   perConcept: { block: 8, dead: 7 },

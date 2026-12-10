@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
+import { SE_TIMES, sameMonthShortcuts } from "@/hwatu/learn/strategy-pick";
 import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
 import { subj, topic } from "@/lib/josa";
 import { toneProblems } from "@/study/tone";
@@ -33,11 +33,14 @@ import {
   FLOOR_MIN_OPTIONS,
   FLOOR_OPTION_COUNT,
   FLOOR_SELECT,
+  FLOOR_SKIPS_SAME_MONTH,
   FLOOR_TAUGHT,
+  floorLessonHits,
   floorOptionsOk,
   floorSelector,
   KEEP_BLOCKERS,
   KEEP_GROUP,
+  SAME_MONTH_PREFIX,
 } from "./floor-select-suite";
 import { type StrategyFact, toldStrategy } from "./strategy-facts";
 import {
@@ -295,7 +298,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
           problemKey(q.data.problem),
         ),
       );
-    const hits = floorShortcutHits(PROBLEM_STEPS.map(problemOf));
+    const hits = floorLessonHits(PROBLEM_STEPS.map(problemOf));
     for (const name of [
       "피한다 ribbon",
       "고른다 animal",
@@ -313,6 +316,33 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       floorNaiveAllRight(p.scene, p.options),
     ).length;
     expect(naiveRight).toBeLessThan(PROBLEMS.length / 2);
+  });
+
+  it("같은 달 빼고 고르기는 이 단원에서 예외로 건너뛰고, 예외가 실제로 필요하다(걸리지 않게 되면 FLOOR_SKIPS_SAME_MONTH를 끈다)", () => {
+    expect(FLOOR_SKIPS_SAME_MONTH).toBe(true);
+    // 공용 지름길 이름이 머리를 바꾸면 예외가 조용히 아무것도 건너뛰지 않게 된다
+    const names = sameMonthShortcuts<Move, unknown>(() => []).map(
+      (s) => s.name,
+    );
+    expect(names.every((n) => n.startsWith(SAME_MONTH_PREFIX))).toBe(true);
+    const all = floorShortcutHits(PROBLEM_STEPS.map(problemOf));
+    const caught = [...all]
+      .filter(([, h]) => !shortcutOk(h, PROBLEMS.length))
+      .map(([name, h]) => [name, h]);
+    expect(caught).toEqual([
+      [
+        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 아닌 보기 · 고른다 낼 카드 animal 보기",
+        3.5,
+      ],
+      [
+        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 아닌 보기 · 고른다 낼 카드 ribbon 아닌 보기",
+        4,
+      ],
+    ]);
+    const lesson = floorLessonHits(PROBLEM_STEPS.map(problemOf));
+    expect(
+      [...lesson.keys()].some((n) => n.startsWith(SAME_MONTH_PREFIX)),
+    ).toBe(false);
   });
 });
 

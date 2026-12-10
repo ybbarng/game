@@ -1,5 +1,5 @@
 {
-  "source": "469f2396edfdf564",
+  "source": "b036c419b2f89e73",
   "tables": [
     { "players": 2, "games": 100000, "seedStart": 400000 },
     { "players": 3, "games": 100000, "seedStart": 500000 },
