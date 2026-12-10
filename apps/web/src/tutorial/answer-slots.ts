@@ -3,8 +3,9 @@
  *
  * - 씨앗(단원 id 등)으로 정해지는 섞기라 언제 돌려도 같은 자리가 나온다.
  * - 한 묶음 안에서 보기 수가 같은 문제끼리 자리마다 정답 수가 고르게 나뉜다(차이 1 이하).
- * - 차례 규칙이 없다: 「앞 문제 정답 자리 다음」·「앞 문제 정답 자리와 같음」으로 찍으면 둘째 문제부터 3분의 1 넘게 틀린다
- *   (문제가 `SEQUENCE_MIN_GROUP`개 이상인 묶음. 그보다 작으면 가장 덜 맞히는 섞기를 고른다).
+ * - 차례 규칙이 없다: 앞 문제 정답 자리와 같은 자리나 일정한 칸만큼 옮긴 자리(「다음」·「바로 앞」·「2칸 뒤」…, 공용
+ *   `SEQUENCE_SHORTCUTS`)로 찍으면 둘째 문제부터 3분의 1 넘게 틀린다(문제가 `SEQUENCE_MIN_GROUP`개 이상인 묶음. 그보다 작으면
+ *   가장 덜 맞히는 섞기를 고른다).
  * - 차례 있는 보기(수, 「늘어나요·그대로예요·줄어요」 같은 크기 말, `ordered`)는 화면에서 그 차례를 깨지 않는다:
  *   원래 차례나 거꾸로 차례 둘 가운데 하나로 보인다(정답 자리 후보가 순위 r과 n−1−r 둘). 차례 없는 보기는 보기 전체를 섞는다
  *   (정답 하나만 옮기면 원래 차례의 흔적이 남아 혼자 어긋난 보기가 정답이거나 정답 옆이 된다).
@@ -17,9 +18,11 @@ import {
   numberLike,
   rankShortcutHits,
   SEQUENCE_MIN_GROUP,
+  SEQUENCE_SHORTCUTS,
   type ShownQuiz,
   screenShortcutHits,
   sequenceHits,
+  sequenceMaxHits,
   sequenceOk,
 } from "./option-shortcuts";
 
@@ -34,6 +37,7 @@ export {
   type ShownQuiz,
   screenShortcutHits,
   sequenceHits,
+  sequenceMaxHits,
   sequenceOk,
 } from "./option-shortcuts";
 
@@ -185,8 +189,8 @@ export function answerSlots(
     const j = joined(slots);
     return Math.max(
       0,
-      ...sequenceHits(slots, counts).map((h) => h.hits),
-      ...sequenceHits(j.slots, j.counts).map((h) => h.hits),
+      sequenceMaxHits(slots, counts),
+      sequenceMaxHits(j.slots, j.counts),
     );
   };
   const small = counts.length < SEQUENCE_MIN_GROUP;
@@ -276,13 +280,19 @@ export interface SlotGroupSpec {
   seed: string;
   counts: readonly number[];
   allowed?: SlotAllowed;
+  /**
+   * 고른 자리를 화면에 보이는 묶음 전체 차례로 펼친다(차례 있는 보기를 사이에 끼우는 묶음). 차례 지름길은 펼친 차례로 잰다.
+   * 없으면 고른 자리 그대로
+   */
+  expand?: (slots: readonly number[]) => SlotTrail;
+  /** `expand`가 펼친 묶음의 문제 수(없으면 `counts` 길이). 차례 지름길을 따지는 묶음인지 가를 때 쓴다 */
+  shownLength?: number;
 }
 
 /** 여러 묶음을 함께 맞출 때 묶음마다 견줘 볼 섞기 수 */
 const GROUP_CANDIDATES = 48;
 
-const maxSequenceHits = (slots: readonly number[], counts: readonly number[]) =>
-  Math.max(0, ...sequenceHits(slots, counts).map((h) => h.hits));
+const maxSequenceHits = sequenceMaxHits;
 
 /**
  * 여러 묶음(단원 목록 등)의 정답 화면 자리를 함께 정한다. 묶음마다 공용 섞기 앞 `GROUP_CANDIDATES`개(문제 다섯 이상이면 차례
@@ -292,22 +302,50 @@ const maxSequenceHits = (slots: readonly number[], counts: readonly number[]) =>
  * 둘 수 있는 자리로 고르게 못 나누는 묶음이 있으면 오류를 낸다
  */
 export function groupSlots(groups: readonly SlotGroupSpec[]): number[][] {
+  // 펼친 차례는 후보(섞기 배열)마다 한 번만 센다: 점수 셈이 후보를 바꿀 때마다 모든 묶음을 다시 부른다
+  const shownCache = new WeakMap<readonly number[], SlotTrail>();
+  const shownOf = (g: SlotGroupSpec, s: readonly number[]): SlotTrail => {
+    const hit = shownCache.get(s);
+    if (hit) return hit;
+    const shown = g.expand
+      ? g.expand(s)
+      : { slots: [...s], counts: [...g.counts] };
+    shownCache.set(s, shown);
+    return shown;
+  };
   const cands = groups.map((g) => {
-    const small = g.counts.length < SEQUENCE_MIN_GROUP;
+    const small = (g.shownLength ?? g.counts.length) < SEQUENCE_MIN_GROUP;
     const out: number[][] = [];
+    let any = false;
     for (const s of arrangements(g.seed, g.counts, undefined, g.allowed)) {
-      if (!small && !sequenceOk(s, g.counts)) continue;
+      any = true;
+      const shown = shownOf(g, s);
+      if (!small && !sequenceOk(shown.slots, shown.counts)) continue;
       out.push(s);
       if (out.length >= GROUP_CANDIDATES) break;
     }
-    if (out.length === 0)
+    if (!any)
       throw new Error(
         `${g.seed}: 둘 수 있는 자리로는 정답 자리를 고르게 못 나눈다`,
       );
-    if (small)
-      out.sort(
-        (a, b) => maxSequenceHits(a, g.counts) - maxSequenceHits(b, g.counts),
-      );
+    // 펼친 차례가 기준을 넘는 섞기가 없으면(차례 있는 보기가 많은 묶음) 가장 덜 맞히는 차례로 둔다. 시험이 그 묶음을 잡는다
+    const fallback = out.length === 0;
+    if (fallback) {
+      for (const s of arrangements(g.seed, g.counts, undefined, g.allowed)) {
+        out.push(s);
+        if (out.length >= GROUP_CANDIDATES) break;
+      }
+    }
+    if (small || fallback) {
+      const hitsOf = (s: number[]) => {
+        const shown = shownOf(g, s);
+        return maxSequenceHits(shown.slots, shown.counts);
+      };
+      const scored = out.map((s) => [hitsOf(s), s] as const);
+      // 같은 맞힘 수 안에서는 원래 차례를 지킨다(안정 정렬)
+      scored.sort((a, b) => a[0] - b[0]);
+      out.splice(0, out.length, ...scored.map(([, s]) => s));
+    }
     return out;
   });
   const pick = cands.map(() => 0);
@@ -329,11 +367,17 @@ export function groupSlots(groups: readonly SlotGroupSpec[]): number[][] {
       for (const n of per)
         excess += Math.max(0, n - high) + Math.max(0, low - n);
     }
-    const joined = sequenceOk(slots, allCounts) ? 0 : 1;
+    const shown = groups.map((g, i) => shownOf(g, chosen[i] as number[]));
+    const joined = sequenceOk(
+      shown.flatMap((s) => s.slots),
+      shown.flatMap((s) => s.counts),
+    )
+      ? 0
+      : 1;
     let smallHits = 0;
-    groups.forEach((g, i) => {
-      if (g.counts.length < SEQUENCE_MIN_GROUP)
-        smallHits += maxSequenceHits(chosen[i] as number[], g.counts);
+    shown.forEach((s) => {
+      if (s.slots.length < SEQUENCE_MIN_GROUP)
+        smallHits += maxSequenceHits(s.slots, s.counts);
     });
     return [excess, joined, smallHits];
   };
@@ -526,7 +570,8 @@ export function placeAnswer<Q extends ChoiceQuiz>(
 /**
  * 묶음마다 정답 화면 자리. 차례 없는 보기는 공용 `groupSlots`로 묶음 안과 목록 전체에서 고르게 정한다. 차례 있는 보기는
  * 자리 고르기에서 뺀다: 오답은 이름 붙은 틀린 셈에서만 나와 정답 순위를 고르게 맞출 수 없으니, 원래 차례(순위 r)와
- * 거꾸로(n−1−r) 가운데 앞 문제 정답 자리와 「다음」·「같음」이 겹치지 않는 쪽을 고른다(둘 다 겹치거나 둘 다 아니면 씨앗으로).
+ * 거꾸로(n−1−r) 가운데 앞 문제 정답 자리에서 차례 지름길(같음·일정한 칸 이동)이 덜 맞히는 쪽을 고른다(같으면 씨앗으로).
+ * 차례 없는 보기의 자리는 차례 있는 보기를 끼워 넣은 묶음 전체 차례가 차례 지름길 기준을 넘게 고른다.
  * 차례 있는 보기의 순위 쏠림은 순위 지름길 점검(`groupFaultsOf`)이 본다
  */
 function slotsWithOrdered(
@@ -538,33 +583,101 @@ function slotsWithOrdered(
       counts: g.quizzes
         .filter((q) => !isOrdered(q))
         .map((q) => q.options.length),
+      expand: (slots) => ({
+        slots: interleaveOrdered(g.seed, g.quizzes, slots),
+        counts: g.quizzes.map((q) => q.options.length),
+      }),
+      shownLength: g.quizzes.length,
     })),
   );
-  return groups.map((g, gi) => {
-    let k = 0;
-    let prev: number | null = null;
-    // 지금까지 차례 지름길(앞 정답 자리 다음·같음)이 맞힌 수: 차례 있는 보기는 더 많이 맞힌 쪽을 피한다
-    let nextHits = 0;
-    let sameHits = 0;
-    return g.quizzes.map((q, i) => {
-      const n = q.options.length;
-      const next = prev === null ? -1 : (prev + 1) % n;
-      const same = prev === null ? -1 : Math.min(prev, n - 1);
-      let at: number;
-      if (!isOrdered(q)) at = free[gi]?.[k++] as number;
-      else {
-        const choices = slotChoices(q);
-        const cost = (s: number) =>
-          (s === next ? nextHits + 1 : 0) + (s === same ? sameHits + 1 : 0);
-        const best = Math.min(...choices.map(cost));
-        const fit = choices.filter((s) => cost(s) === best);
-        at = fit[seedOf(`${g.seed}#${i}`) % fit.length] as number;
-      }
-      if (at === next) nextHits++;
-      if (at === same) sameHits++;
-      prev = at;
-      return at;
+  return groups.map((g, gi) =>
+    interleaveOrdered(g.seed, g.quizzes, free[gi] ?? []),
+  );
+}
+
+/**
+ * 차례 있는 보기 갈래를 모두 따져 볼 가장 많은 수. 갈래는 문제마다 둘(원래 차례·거꾸로)이라 2^12 = 4,096 조합까지만 센다
+ * (정답 자리를 고르는 동안 섞기마다 부를 수 있어 조합 수를 묶는다). 넘으면(차례 있는 보기가 한 단원에 22개까지 있다) 앞에서부터
+ * 하나씩 정한 자리를 그대로 쓰고, 그 묶음이 기준에 걸리면 단원 자리 시험이 잡는다
+ */
+const ORDERED_SEARCH_MAX = 12;
+
+/**
+ * 차례 없는 보기의 자리(`free`, 차례대로) 사이에 차례 있는 보기의 자리를 끼워 묶음 전체 자리를 만든다.
+ * 앞에서부터 하나씩 덜 맞히는 쪽을 고르고, 그렇게 끼운 묶음이 차례 지름길 기준에 걸리면 차례 있는 보기의 갈래(원래 차례·거꾸로)를
+ * 차례로 따져 기준을 넘는 첫 조합을 쓴다. 기준을 넘는 조합이 없으면 가장 센 차례 지름길이 가장 덜 맞히는 조합(같으면 먼저 센 것)
+ */
+function interleaveOrdered(
+  seed: string,
+  quizzes: readonly ChoiceQuiz[],
+  free: readonly number[],
+): number[] {
+  const greedy = interleaveGreedy(seed, quizzes, free);
+  const counts = quizzes.map((q) => q.options.length);
+  if (quizzes.length < SEQUENCE_MIN_GROUP || sequenceOk(greedy, counts))
+    return greedy;
+  const ordered = quizzes.flatMap((q, i) => (isOrdered(q) ? [i] : []));
+  if (ordered.length === 0 || ordered.length > ORDERED_SEARCH_MAX)
+    return greedy;
+  const choices = ordered.map((i) => slotChoices(quizzes[i] as ChoiceQuiz));
+  let best = greedy;
+  let bestHits = maxSequenceHits(greedy, counts);
+  const total = choices.reduce((n, c) => n * c.length, 1);
+  for (let code = 0; code < total; code++) {
+    const slots = [...greedy];
+    let rest = code;
+    ordered.forEach((qi, k) => {
+      const c = choices[k] as number[];
+      slots[qi] = c[rest % c.length] as number;
+      rest = Math.floor(rest / c.length);
     });
+    const hits = maxSequenceHits(slots, counts);
+    if (hits < bestHits) {
+      best = slots;
+      bestHits = hits;
+      if (guessMissesEnough(hits, quizzes.length - 1)) break;
+    }
+  }
+  return best;
+}
+
+/** 앞에서부터 하나씩: 차례 있는 보기는 지금까지 많이 맞힌 차례 지름길이 찍는 자리를 피한다 */
+function interleaveGreedy(
+  seed: string,
+  quizzes: readonly ChoiceQuiz[],
+  free: readonly number[],
+): number[] {
+  let k = 0;
+  let prev: number | null = null;
+  // 지금까지 차례 지름길마다 맞힌 수: 차례 있는 보기는 더 많이 맞힌 지름길이 찍는 자리를 피한다
+  const hits = SEQUENCE_SHORTCUTS.map(() => 0);
+  return quizzes.map((q, i) => {
+    const n = q.options.length;
+    const picks =
+      prev === null
+        ? SEQUENCE_SHORTCUTS.map(() => -1)
+        : SEQUENCE_SHORTCUTS.map((s) => s.pick(prev as number, n));
+    let at: number;
+    if (!isOrdered(q)) at = free[k++] as number;
+    else {
+      const choices = slotChoices(q);
+      // 이 자리를 맞히는 지름길 가운데 가장 많이 맞힌 것의 맞힘 수 + 1(맞히는 지름길이 없으면 0)
+      const cost = (s: number) =>
+        Math.max(
+          0,
+          ...picks.flatMap((p, j) =>
+            p === s ? [(hits[j] as number) + 1] : [],
+          ),
+        );
+      const best = Math.min(...choices.map(cost));
+      const fit = choices.filter((s) => cost(s) === best);
+      at = fit[seedOf(`${seed}#${i}`) % fit.length] as number;
+    }
+    picks.forEach((p, j) => {
+      if (p === at) hits[j] = (hits[j] as number) + 1;
+    });
+    prev = at;
+    return at;
   });
 }
 
@@ -658,6 +771,35 @@ export function lessonQuizOrders(
 
 /* ───────────────────────── 점검 ───────────────────────── */
 
+/** 보기 수마다 자리별 정답 수(`free`를 주면 그 문제끼리만) */
+function slotSpread(
+  slots: readonly number[],
+  counts: readonly number[],
+  free?: readonly boolean[],
+): { count: number; per: number[] }[] {
+  return [...new Set(counts)].map((count) => {
+    const per = Array.from({ length: count }, () => 0);
+    slots.forEach((s, i) => {
+      if (counts[i] === count && (free?.[i] ?? true))
+        per[s] = (per[s] as number) + 1;
+    });
+    return { count, per };
+  });
+}
+
+/**
+ * 보기 수가 같은 문제끼리 자리마다 정답 수 차이가 1 이하인가(`slotFaults`의 자리 고르기와 같은 판정, `free`를 주면 그 문제끼리만)
+ */
+export function slotsEven(
+  slots: readonly number[],
+  counts: readonly number[],
+  free?: readonly boolean[],
+): boolean {
+  return slotSpread(slots, counts, free).every(
+    ({ per }) => Math.max(...per) - Math.min(...per) <= 1,
+  );
+}
+
 /**
  * 묶음 하나의 정답 자리 어긋남(시험이 쓴다): 보기 수가 같은 문제끼리 자리마다 차이 1 이하, 차례 지름길 기준.
  * `free`를 주면 자리 고르기는 그 문제(차례 없는 보기)끼리만 본다
@@ -669,15 +811,9 @@ export function slotFaults(
   free?: readonly boolean[],
 ): string[] {
   const out: string[] = [];
-  for (const count of new Set(counts)) {
-    const per = Array.from({ length: count }, () => 0);
-    slots.forEach((s, i) => {
-      if (counts[i] === count && (free?.[i] ?? true))
-        per[s] = (per[s] as number) + 1;
-    });
+  for (const { count, per } of slotSpread(slots, counts, free))
     if (Math.max(...per) - Math.min(...per) > 1)
       out.push(`${name}: 보기 ${count}개 문제의 자리별 정답 ${per.join("/")}`);
-  }
   slots.forEach((s, i) => {
     if (!(s >= 0 && s < (counts[i] as number)))
       out.push(`${name}: ${i}번 문제 보기 수 밖의 자리 ${s}`);
@@ -687,6 +823,35 @@ export function slotFaults(
       if (!guessMissesEnough(h.hits, h.total))
         out.push(`${name}: ${h.name} ${h.hits}/${h.total}`);
   return out;
+}
+
+/** `leastSequenceHits`가 모두 세어 볼 가장 많은 자리 조합 수 */
+const LEAST_SEARCH_MAX = 200_000;
+
+/**
+ * 보기 수가 같은 문제끼리 자리마다 고르게(차이 1 이하) 나눈 모든 자리 가운데, 가장 센 차례 지름길이 가장 덜 맞히는 맞힘 수.
+ * `choices[i]`는 i번 문제를 둘 수 있는 자리(차례 있는 보기는 원래 차례·거꾸로 둘). 시험이 「고르게 두면 차례 지름길을 피할 수
+ * 없는 묶음」을 가려낼 때 쓴다. 조합이 `LEAST_SEARCH_MAX`를 넘으면 오류를 낸다
+ */
+export function leastSequenceHits(
+  counts: readonly number[],
+  choices: readonly (readonly number[])[],
+): number {
+  const total = choices.reduce((n, c) => n * c.length, 1);
+  if (total > LEAST_SEARCH_MAX)
+    throw new Error(`자리 조합 ${total}개는 모두 세기에 너무 많다`);
+  let least = Number.POSITIVE_INFINITY;
+  for (let code = 0; code < total; code++) {
+    let rest = code;
+    const slots = choices.map((c) => {
+      const s = c[rest % c.length] as number;
+      rest = Math.floor(rest / c.length);
+      return s;
+    });
+    if (!slotsEven(slots, counts)) continue;
+    least = Math.min(least, maxSequenceHits(slots, counts));
+  }
+  return least;
 }
 
 /**
