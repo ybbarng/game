@@ -1,6 +1,6 @@
 /*
- * 민화투 기본 전략 「무엇을 먹을까」·「바닥에 둘 때」 장면 고르기와 컴퓨터 비교(strategy-select-suite.ts). 수만 판을 둬 장면을
- * 모으고 고른 장면마다 모든 수를 굴려 보고 고수 컴퓨터를 돌리느라 몇 분이 걸려
+ * 민화투 기본 전략 「무엇을 먹을까」 장면 고르기와 컴퓨터 비교(strategy-select-suite.ts). 수십만 판을 둬 장면을 모으고
+ * 기준을 넘는 장면마다 모든 수를 굴려 보고 고수 컴퓨터를 돌리느라 십 분 넘게 걸려
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/minhwatu/learn/strategy.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 strategy-lessons.test.ts는 기록(strategy-bench.json)이 지금 소스 지문에 맞는지, 기록의 장면과
  * 굴려 보기 결과가 기준을 넘는지, 단원 글 숫자가 기록에서 나온 것인지 본다.

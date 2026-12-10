@@ -97,7 +97,7 @@ describe("bench 기록", () => {
     expect(RECORD.source).toBe(strategySourceHash());
   });
 
-  it("기록의 문제는 모두 단원에 쓰인다: 약 끝내기 여섯, 약 채우기 여섯", () => {
+  it("기록의 문제는 모두 단원에 쓰인다: 약 끝내기 다섯, 약 채우기 다섯", () => {
     expect(PROBLEM_STEPS.map((q) => q.data.index)).toEqual(
       PROBLEMS.map((_, i) => i),
     );
@@ -105,17 +105,17 @@ describe("bench 기록", () => {
       TAUGHT_CONCEPTS.map(
         (c) => PROBLEMS.filter((p) => p.concept === c).length,
       ),
-    ).toEqual([6, 6]);
+    ).toEqual([5, 5]);
   });
 
-  it("단원 차례: 설명(카드 점수와 약) → 설명(무엇을 먹을까) → 문제 열둘, 단원은 「약 막기와 죽은 약」 바로 앞", () => {
+  it("단원 차례: 설명(카드 점수와 약) → 설명(무엇을 먹을까) → 문제 열, 단원은 「약 막기와 죽은 약」 바로 앞", () => {
     const kinds = (LESSON?.steps ?? []).map((s) =>
       s.kind === "explain" ? s.title : s.kind,
     );
     expect(kinds).toEqual([
       "카드 점수와 약",
       "무엇을 먹을까",
-      ...Array(12).fill("quiz"),
+      ...Array(10).fill("quiz"),
     ]);
     const ids = minhwatuLessons().map((l) => l.id);
     expect(ids.indexOf(EAT_LESSON_ID) + 1).toBe(ids.indexOf("block"));

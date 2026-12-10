@@ -76,7 +76,10 @@ export function matching<M>(
   return fit.length > 0 ? fit : all;
 }
 
-/** 낼 카드의 종류마다 「고른다」·「피한다」, 그리고 보기에 나온 카드마다 「피한다」 */
+/**
+ * 낼 카드의 종류마다 「고른다」·「피한다」, 보기에 나온 카드마다 「피한다」, 보기에 나온 낼 카드의 달마다 「고른다」·「피한다」
+ * (2026-12-10: 「5월 카드를 낸다」처럼 달만 보는 풀이가 민화투 약 채우기 묶음을 거의 다 맞혔다)
+ */
 export function shortcutsFor<M extends CardMove>(
   cards: Iterable<string>,
 ): Shortcut<M>[] {
@@ -91,12 +94,52 @@ export function shortcutsFor<M extends CardMove>(
       pick: (shown) => matching(shown, (m) => cardKind(m.card) !== k),
     });
   }
-  for (const id of new Set(cards))
+  const ids = [...new Set(cards)];
+  for (const id of ids)
     out.push({
       name: `피한다 ${id}`,
       pick: (shown) => matching(shown, (m) => m.card !== id),
     });
+  for (const month of new Set(ids.map((id) => cardOf(id).month))) {
+    out.push({
+      name: `낼 카드 달 고른다 ${month}`,
+      pick: (shown) => matching(shown, (m) => cardOf(m.card).month === month),
+    });
+    out.push({
+      name: `낼 카드 달 피한다 ${month}`,
+      pick: (shown) => matching(shown, (m) => cardOf(m.card).month !== month),
+    });
+  }
   return out;
+}
+
+/**
+ * 가져오는 카드(낸 카드와 먹는 바닥 카드)에 그 카드가 있는 보기를 「고른다」·「피한다」. 보기들이 가져오는 카드마다 둔다
+ * (2026-12-10: 「5월 띠를 가져오는 보기」가 민화투 약 채우기 묶음을 다 맞혔는데, 낼 카드만 보는 지름길은 이를 잡지 못했다).
+ * `brought`는 게임이 넘기는 셈(그 수로 가져오는 카드, 낸 카드 포함)이다
+ */
+export function broughtShortcuts<M extends CardMove, S>(
+  problems: readonly ShortcutProblem<M, S>[],
+  brought: (scene: S, m: M) => readonly string[],
+): Shortcut<M, S>[] {
+  const ids = new Set(
+    problems.flatMap((p) => {
+      const scene = p.scene;
+      return scene === undefined
+        ? []
+        : p.options.flatMap((o) => brought(scene, o));
+    }),
+  );
+  // 장면이 없는 문제(지름길 셈 시험의 손으로 쓴 보기)는 고를 것이 없어 모든 보기 가운데 아무거나로 센다
+  const pickBy =
+    (has: boolean, id: string) => (shown: readonly M[], scene?: S) =>
+      scene === undefined
+        ? shown.map((_, i) => i)
+        : matching(shown, (m) => brought(scene, m).includes(id) === has);
+  return [...ids].flatMap((id) => [
+    { name: `가져오는 카드 고른다 ${id}`, pick: pickBy(true, id) },
+    { name: `가져오는 카드 피한다 ${id}`, pick: pickBy(false, id) },
+  ]);
 }
 
 /** 단원 문제 하나(기록 보기 — 0번이 정답, 정답 화면 자리, 장면) */
@@ -116,16 +159,19 @@ export function hitChance<M extends CardMove, S>(
 }
 
 /**
- * 단원의 문제에서 지름길마다 맞힌 수의 기대값. 지름길은 낼 카드 종류·카드(`shortcutsFor`)에 게임마다 더한 것(`more`)을
- * 보탠다. 고를 수 있는 보기 모두로 세니 화면 차례와 상관없다(기록 차례로 센다)
+ * 단원의 문제에서 지름길마다 맞힌 수의 기대값. 지름길은 낼 카드 종류·카드·달(`shortcutsFor`)에, 게임이 가져오는 카드 셈
+ * (`brought`)을 넘기면 가져오는 카드마다의 지름길(`broughtShortcuts`)을, 게임마다 더한 것(`more`)을 보탠다. 고를 수 있는 보기
+ * 모두로 세니 화면 차례와 상관없다(기록 차례로 센다)
  */
 export function shortcutHits<M extends CardMove, S>(
   problems: readonly ShortcutProblem<M, S>[],
   more: (cards: readonly string[]) => Shortcut<M, S>[] = () => [],
+  brought?: (scene: S, m: M) => readonly string[],
 ): Map<string, number> {
   const cards = problems.flatMap((p) => p.options.map((o) => o.card));
   const hits = new Map<string, number>();
-  for (const s of [...shortcutsFor<M>(cards), ...more(cards)]) {
+  const byCard = brought ? broughtShortcuts(problems, brought) : [];
+  for (const s of [...shortcutsFor<M>(cards), ...byCard, ...more(cards)]) {
     let n = 0;
     for (const p of problems) n += hitChance(s, p);
     hits.set(s.name, n);

@@ -176,7 +176,7 @@ function yakCards(yak: YakId, say: Say): string {
   return `**${YAK_NAMES[yak]}**(${months.join("·")} 띠)`;
 }
 
-/* 아래 규칙 글은 기본 전략 두 단원(strategy-lessons.ts)도 같은 문장으로 쓴다 */
+/* 아래 규칙 글은 기본 전략 「무엇을 먹을까」 단원(strategy-lessons.ts)도 같은 문장으로 쓴다 */
 export const PLACES =
   "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요.";
 export const EAT =

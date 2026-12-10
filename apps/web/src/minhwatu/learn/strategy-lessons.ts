@@ -15,7 +15,7 @@ import {
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { obj, ro, topic } from "@/lib/josa";
+import { copula, obj, ro, topic } from "@/lib/josa";
 
 import BENCH from "./strategy-bench.json";
 import {
@@ -167,9 +167,9 @@ const eatPage = () =>
     kind: "explain",
     title: "무엇을 먹을까",
     body: [
-      "내 손패에 바닥 카드와 짝이 맞는 카드가 여럿이면 무엇을 먹을지 골라야 해요. 다른 조건이 같다면 카드 점수가 큰 카드를 먹는 쪽이 나아요. 그런데 내 약이 걸리면 달라져요.",
+      "내 손패에 바닥 카드와 짝이 맞는 카드가 여럿이면 무엇을 먹을지 골라야 해요. 다른 조건이 같다면 카드 점수가 큰 카드를 먹는 쪽이 나아요. 그런데 먹을 카드가 내 약 카드면 달라져요.",
       `**약 끝내기**: 내 약에 카드가 한 장만 남았을 때 그 카드를 먹으면 약을 이뤄요. 셋이서 치면 지우와 하준에게서 약 점수를 받으니, 예를 들어 ${obj(YAK_NAMES[EXAMPLE_YAK])} 이루면 ${say(ruleFact.yakValue(EXAMPLE_YAK))}씩 모두 ${obj(say(strategyFact.yakWorth(EXAMPLE_YAK)))} 받아요. 광(${say(ruleFact.kindPoints("gwang"))})보다 훨씬 커요.`,
-      "**약 채우기**: 아직 이룰 수 있는 내 약의 카드는 다 모으지 못하더라도 한 장씩 더 먹을 때마다 약에 가까워져요. 약을 이룰 몫이 커지는 만큼 값이 있어서, 카드 점수가 조금 더 큰 카드보다 약 카드가 나을 때가 있어요. 그 약 카드를 이미 많이 모았을수록 더 채우는 값이 커요.",
+      "**약 채우기**: 아직 이룰 수 있는 내 약의 카드는 다 모으지 못하더라도 한 장씩 더 먹을 때마다 약에 가까워져요. 약을 이룰 가능성이 커지는 만큼 값이 있어서, 카드 점수가 조금 더 큰 카드보다 약 카드가 나을 때가 있어요. 그 약 카드를 이미 많이 모았을수록 더 채우는 값이 커요.",
       rolloutText(say, STRATEGY_RECORD.worlds),
       criterionText(say),
     ],
@@ -228,7 +228,7 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
   // 막기와 점수를 함께 짚으면 「막을 수도 있고, 점수도 더 크지만」으로 잇는다
   const block =
     blocked && bigger ? `${blocked.replace(/있지만, $/, "있고, ")}` : blocked;
-  const also = alsoTakes(p, tags, yak);
+  const also = alsoTakes(p, tags, yak, say);
   switch (p.concept) {
     case "finish":
       return `${whereYak(answer, yak, a)} 내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있어, 이 카드까지 먹으면 ${after} ${obj(name)} 이뤄요. 그러면 지우와 하준에게서 ${say(ruleFact.yakValue(yak))}씩 모두 ${obj(say(strategyFact.yakWorth(yak)))} 받아요. ${also}${block}${bigger}약을 이루는 쪽이 나아요.`;
@@ -255,16 +255,30 @@ export function moreYaks(scene: YakScene, move: Move, named: YakId): YakId[] {
 }
 
 /** 셋째 보기도 그 약 카드를 가져오면 그 사실을 짚는 말(아니면 빈 글). 까닭은 굴려 본 평균으로 보인다 */
-function alsoTakes(p: StrategyProblem, tags: string[], yak: YakId): string {
-  const others = p.options
+function alsoTakes(
+  p: StrategyProblem,
+  tags: string[],
+  yak: YakId,
+  say: Say,
+): string {
+  const a = optionName(tags[0] as string);
+  const mine = capturesOf(p.scene, p.options[0] as Move);
+  return p.options
     .slice(2)
-    .flatMap((o, i) =>
-      capturesOf(p.scene, o).some((id) => YAK_CARDS[yak].includes(id))
-        ? [optionName(tags[i + 2] as string)]
-        : [],
-    );
-  if (others.length === 0) return "";
-  return `${others.map((x) => ro(x)).join("·")}도 ${YAK_NAMES[yak]} 카드를 가져오지만, 판 끝까지 쳐 본 평균은 ${optionName(tags[0] as string)} 쪽이 더 높아요. `;
+    .flatMap((o, i) => {
+      const got = capturesOf(p.scene, o);
+      if (!got.some((id) => YAK_CARDS[yak].includes(id))) return [];
+      const name = optionName(tags[i + 2] as string);
+      // 같은 약 카드를 가져오면 무엇이 다른지: 가져오는 카드 점수가 더 작으면 그 차이를 짚는다
+      if (sumPoints(got) < sumPoints(mine))
+        return [
+          `${ro(name)}도 ${YAK_NAMES[yak]} 카드를 가져오지만, 가져오는 카드의 카드 점수가 ${topic(a)} 합쳐서 ${say(strategyFact.points(mine))}, ${topic(name)} ${copula(say(strategyFact.points(got)))}. `,
+        ];
+      return [
+        `${ro(name)}도 ${YAK_NAMES[yak]} 카드를 가져오지만, 판 끝까지 쳐 본 평균은 ${a} 쪽이 더 높아요. `,
+      ];
+    })
+    .join("");
 }
 
 /** 모르는 판정의 수가 남이 혼자 모으는 약을 막는 수면 그 사실을 짚는 말(아니면 빈 글) */

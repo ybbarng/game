@@ -17,6 +17,7 @@ import { createRng, shuffleInPlace } from "@game/core/rng";
 
 import type { CardMove } from "./strategy-pick";
 import {
+  type Comparison,
   type GroupProblem,
   lessonSlots,
   type Picked,
@@ -36,13 +37,16 @@ export function collectWith<S, M extends CardMove, C extends string>(
   const out: Omit<Picked<S, M, C>, "at">[] = [];
   for (const p of played) {
     if (sel.sceneProblems(p.scene).length > 0) continue;
+    // 한 장면에서 개념 여럿이 갈려도 모든 수를 굴리는 것은 한 번만(굴려 보기는 장면과 판 번호로 정해진다)
+    let compared: Comparison<M> | null = null;
     for (const split of sel.splits(p.scene)) {
       if (!sel.concepts.includes(split.concept)) continue;
       const options = sel.options(p.scene, split);
       if (!sel.optionsOk(options, p.scene, split.concept)) continue;
       const splitting = sel.splitting(p.scene, options);
       if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
-      const comparison = sel.compare(p.scene, sel.moves(p.scene), p.game);
+      compared ??= sel.compare(p.scene, sel.moves(p.scene), p.game);
+      const comparison = compared;
       const ok = sel.passes(comparison, options, split.concept);
       log?.(
         `${split.concept} game ${p.game} turn ${p.turn}: ${ok ? "후보" : "기준 못 넘음"}`,

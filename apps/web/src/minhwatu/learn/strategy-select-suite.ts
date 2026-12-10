@@ -106,21 +106,23 @@ export interface StrategySelectParams extends SelectParams {
 
 /**
  * 기록(strategy-bench.json)을 만든 값: 둬 볼 판 수·첫 시드·굴릴 세계 수·개념마다 장면 수·조합을 섞는 씨앗.
- * 첫 시드는 약 막기 단원(70,000부터)과 겹치지 않게. 끝내기 여섯 + 채우기 여섯 = 문제 열둘. 「약 카드를 먹는 보기」 지름길을
- * 넣은 뒤로는 오답 보기도 약 카드를 먹는 장면이 섞여야 해 4만 판(후보 81개)으로는 조합이 없었고, 20만 판(후보 447개)을 둔다
+ * 첫 시드는 약 막기 단원(70,000부터)과 겹치지 않게. 끝내기 다섯 + 채우기 다섯 = 문제 열. 「약 카드를 먹는 보기」 지름길을
+ * 넣은 뒤로는 오답 보기도 약 카드를 먹는 장면이 섞여야 해 4만 판(후보 81개)으로는 조합이 없었고, 20만 판(후보 447개)을 둔다.
+ * 그 뒤 「가져오는 카드」·「낼 카드 달」 지름길(채우기 정답이 모두 5월 띠를 가져왔다)을 더하자 여섯씩은 조합이 없어 다섯씩이다
  */
 export const STRATEGY_SELECT: StrategySelectParams = {
   games: 200_000,
   seedStart: 90_000,
   worlds: 600,
-  perConcept: { finish: 6, progress: 6 },
+  perConcept: { finish: 5, progress: 5 },
   poolSeed: 1,
 };
 
 /**
  * 장면 고르기: 화투 공용 틀로 기준을 넘는 장면을 모두 모으고(`collectWith`), 묶음 검사를 지나는 조합을 고른다
- * (`pickFromPool`, 한 판에서 하나만). 앞에서부터 바로 정하는 `selectWith`로는 먼저 고른 문제가 「띠를 고른다」·
- * 「낼 카드 점수가 가장 작은 보기」 지름길에 몰려 개념마다 넷을 채우지 못했다
+ * (`pickFromPool`, 한 판에서 하나만). 앞에서부터 바로 정하는 `selectWith`는 먼저 고른 문제가 한 지름길에 몰리면 뒤에
+ * 그 지름길을 피하는 장면이 와도 묶음을 채우지 못한다(처음 4만 판에서 「띠를 고른다」·「낼 카드 점수가 가장 작은 보기」에
+ * 몰려 개념마다 넷을 채우지 못했다)
  */
 export function selectProblems(
   p: StrategySelectParams,
