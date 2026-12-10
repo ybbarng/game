@@ -74,8 +74,19 @@ describe("룩 대 폰 bench 기록", () => {
   });
 
   it("판정 규칙(자르기 이김·경주 이김·경주 비김)이 정확한 표와 갈래마다 99% 넘게 맞는다", () => {
-    for (const [k, v] of Object.entries(CHECKED.families))
+    const { cut, raceWin, raceDraw } = CHECKED.families;
+    for (const [k, v] of Object.entries({ cut, raceWin, raceDraw }))
       expect(v.agree / v.total, k).toBeGreaterThan(0.99);
+  });
+
+  it("넷째 갈래(흑 킹이 폰 곁도 아니고 자르지도 못한 판)는 칸 여섯을 더하면 전체이고, 전체에서 3,582,486/3,943,060판을 백이 이긴다", () => {
+    const { all, three, two } = CHECKED.families.loose;
+    const cells = [...Object.values(three), ...Object.values(two)];
+    expect([
+      cells.reduce((s, x) => s + x.win, 0),
+      cells.reduce((s, x) => s + x.total, 0),
+    ]).toEqual([all.win, all.total]);
+    expect([all.win, all.total]).toEqual([3_582_486, 3_943_060]);
   });
 
   it("그림 판의 결과가 표와 같고, Kamsky–Bacrot 판은 나이트 승급만 비긴다(알려진 값)", () => {
@@ -179,6 +190,21 @@ describe("룩 대 폰 연습 수순", () => {
     expect(bad).toEqual([]);
   });
 
+  it("「룩을 폰 뒤로」 연습: 첫 룩 수 앞 판에서 정확한 표로 이기는 수는 모두 룩을 폰 세로줄의 폰 뒤로 옮기는 수이고, 수순의 수가 그 가운데 하나다", () => {
+    const line = rpDrillLines()[1] as RpLine;
+    const rec = CHECKED.drills[1] as { rookMove: number; rookWins: string[] };
+    const st = rpLineState(line, rec.rookMove - 1);
+    const pawn = name(st.s.b);
+    expect(rec.rookWins.length).toBeGreaterThan(0);
+    for (const w of rec.rookWins) {
+      expect(w[0], w).toBe("R");
+      expect(w[1], w).toBe(pawn[0]);
+      expect(Number(w[2]), w).toBeGreaterThan(Number(pawn[1]));
+    }
+    const played = line.white[rec.rookMove - 1] as { to: number };
+    expect(rec.rookWins).toContain(`R${name(played.to)}`);
+  });
+
   it("흑이 승급한 바로 다음 수순의 백 수는 그 기물을 잡는다", () => {
     for (const line of rpDrillLines())
       line.black.forEach((b, i) => {
@@ -222,6 +248,22 @@ describe("룩 대 폰 강의 그림과 글", () => {
         .map((b) => Number(b.split("수")[0]));
       expect(said, p.title).toEqual(lines[k]?.white.map((_, i) => i + 1));
     });
+  });
+
+  it("「네 갈래」 쪽은 갈래 넷을 말하고, 넷째 갈래의 이기는 비율을 기록에서 읽어 쓰며 「수 보기」로 돕는다고 밝힌다", () => {
+    const page = pages.find((p) => p.title === "네 갈래");
+    const text = page?.body.join(" ") ?? "";
+    for (const k of ["첫째", "둘째", "셋째", "넷째"])
+      expect(text).toContain(`${k} 갈래`);
+    expect(text).toContain("이런 판을 모두 표로 세면 90.9%가 이겨요.");
+    expect(text).toContain(
+      "늦지 않을 때 99.4%, 한두 수 늦을 때 98.9%, 세 수 이상 늦을 때도 97.4%가 이겨요.",
+    );
+    expect(text).toContain(
+      "늦지 않을 때 99.7%, 한두 수 늦을 때 82.6%, 세 수 이상 늦을 때 37.3%가 이겨요.",
+    );
+    expect(text).toContain("「수 보기」");
+    expect(text).not.toContain("룩이 어디에 있든");
   });
 
   it("비기는 판 그림: 자르지 못했고 흑 킹이 폰 곁이며, 내 킹이 승급 칸에 세 수 늦는다", () => {

@@ -1,6 +1,6 @@
 {
-  "source": "0252fc93d5fdf659",
-  "limits": [9, 10, 13],
+  "source": "3459a53ee29841ae",
+  "limits": [9, 11, 13],
   "table": {
     "blackWins": 13454,
     "files": [
@@ -17,12 +17,65 @@
   "families": {
     "cut": { "agree": 816014, "total": 817440 },
     "raceWin": { "agree": 154366, "total": 155716 },
-    "raceDraw": { "agree": 205076, "total": 206902 }
+    "raceDraw": { "agree": 205076, "total": 206902 },
+    "loose": {
+      "all": { "win": 3582486, "total": 3943060 },
+      "three": {
+        "none": { "win": 808238, "total": 813374 },
+        "one-two": { "win": 924896, "total": 935234 },
+        "three": { "win": 1148652, "total": 1178838 }
+      },
+      "two": {
+        "none": { "win": 287734, "total": 288626 },
+        "one-two": { "win": 258120, "total": 312386 },
+        "three": { "win": 154846, "total": 414602 }
+      }
+    }
   },
   "drills": [
-    { "start": "g1 a7 d4 e5", "planned": true, "moves": 4, "mismatches": [] },
-    { "start": "h2 a7 c4 d5", "planned": true, "moves": 5, "mismatches": [] },
-    { "start": "a8 f8 h4 d5", "planned": true, "moves": 8, "mismatches": [] }
+    {
+      "start": "g1 a7 d4 e5",
+      "planned": true,
+      "moves": 4,
+      "mismatches": [],
+      "rookMove": 3,
+      "rookWins": [
+        "Kd1",
+        "Ke1",
+        "Kf1",
+        "Kf3",
+        "Ra1",
+        "Ra2",
+        "Ra3",
+        "Ra4",
+        "Ra5",
+        "Ra6",
+        "Ra8",
+        "Rb7",
+        "Rc7",
+        "Rd7",
+        "Re7",
+        "Rf7",
+        "Rg7",
+        "Rh7"
+      ]
+    },
+    {
+      "start": "h5 b6 c4 d5",
+      "planned": true,
+      "moves": 6,
+      "mismatches": [],
+      "rookMove": 4,
+      "rookWins": ["Rd6"]
+    },
+    {
+      "start": "a8 f8 h4 d5",
+      "planned": true,
+      "moves": 8,
+      "mismatches": [],
+      "rookMove": 5,
+      "rookWins": ["Rd8", "Rf1", "Rf5", "Rg8"]
+    }
   ],
   "sources": [
     { "key": "draw", "expect": "draw", "got": "draw" },
@@ -38,14 +91,14 @@
     { "id": "rp-judge-1", "exact": "win" },
     { "id": "rp-judge-2", "exact": "win" },
     { "id": "rp-judge-3", "exact": "draw" },
-    { "id": "rp-judge-4", "exact": "draw" },
+    { "id": "rp-judge-4", "exact": "win" },
     { "id": "rp-judge-5", "exact": "win" },
     { "id": "rp-judge-6", "exact": "win" },
     { "id": "rp-judge-7", "exact": "draw" },
-    { "id": "rp-judge-8", "exact": "draw" },
+    { "id": "rp-judge-8", "exact": "win" },
     { "id": "rp-judge-9", "exact": "win" },
     { "id": "rp-judge-10", "exact": "win" },
     { "id": "rp-judge-11", "exact": "win" },
-    { "id": "rp-judge-12", "exact": "draw" }
+    { "id": "rp-judge-12", "exact": "win" }
   ]
 }

@@ -48,11 +48,9 @@ import {
 } from "./kqkp-quiz";
 import {
   explainRp,
-  RP_DRAW,
   RP_JUDGE_SET,
-  RP_WIN,
   rpCaseOf,
-  rpJudge,
+  rpCutAnswer,
   rpRaceAnswer,
 } from "./krkp-quiz";
 
@@ -67,7 +65,7 @@ export type ReadingAsk =
   | { kind: "bad-bishop" | "good-bishop" }
   /** 퀸 대 폰: 백이 이기나 비기나(판정 `kqkp-quiz.ts` `qpJudge`, 정답은 bench 기록과 맞춰 봄) */
   | { kind: "queen-pawn" }
-  /** 룩 대 폰: 백이 이기나 비기나(판정 `krkp-quiz.ts` `rpJudge`, 정답은 bench 기록과 맞춰 봄) */
+  /** 룩 대 폰: 룩을 어디로 옮기면 흑 킹을 자르나(판정 `krkp-cases.ts` `rpCutPick`, 정답 수가 이기는지는 bench 기록과 맞춰 봄) */
   | { kind: "rook-pawn" }
   /** 룩 대 폰 경주: 내 킹이 폰보다 몇 수 늦거나 빠른가(셈 `krkp-cases.ts` `rpLateBy`) */
   | { kind: "rook-pawn-race" };
@@ -166,7 +164,8 @@ export function readingAnswers(quiz: ReadingQuiz): string[] {
   }
   if (quiz.ask.kind === "rook-pawn") {
     const c = rpCaseOf(quiz.id);
-    return c ? [rpJudge(c) === "win" ? RP_WIN : RP_DRAW] : [];
+    const answer = c ? rpCutAnswer(c) : null;
+    return answer ? [answer] : [];
   }
   if (quiz.ask.kind === "rook-pawn-race") {
     const c = rpCaseOf(quiz.id);
@@ -330,7 +329,7 @@ export function readingHint(ask: ReadingAsk): string {
     case "rook-pawn-race":
       return "내 킹 걸음은 폰이 아니라 승급 칸까지 세고, 대각선도 한 걸음이에요. 폰이 승급할 때까지 남은 수는 가로줄 번호에서 1을 뺀 수예요. 내 차례이니 두 수를 그대로 견줘요.";
     case "rook-pawn":
-      return "룩이 흑 킹과 폰 사이 세로줄에 있고 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있으면 이겨요. 아니면 내 킹이 승급 칸까지 가는 걸음을 폰이 승급할 때까지 남은 수와 견줘요. 늦지 않으면 이기고, 폰이 3번째나 2번째 가로줄에 있는데 세 수 이상 늦으면 비겨요.";
+      return "자르기는 룩을 흑 킹과 폰 사이 세로줄에 두고, 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있게 하는 것이에요.";
     case "isolated":
       return "외톨이 폰은 바로 옆 세로줄에 같은 편 폰이 하나도 없는 폰이에요.";
     case "doubled":

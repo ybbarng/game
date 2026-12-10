@@ -37,7 +37,7 @@ export const QP_SET_IDS: readonly string[] = ["end-qp", "qp-judge"];
 
 /**
  * 룩 대 폰(docs/60 2-3절, 커리큘럼 중급): 퀸 대 폰 뒤, 비숍과 나이트 앞에 둔다. 승급 칸·표·연습 약속을 같은 꼴로 쓴다.
- * 강의 + 연습(`end-rp`) 뒤에 이기나 비기나 문제(`rp-judge`)
+ * 강의 + 연습(`end-rp`) 뒤에 자르기·경주 세기 문제(`rp-judge`)
  */
 export const RP_SET_IDS: readonly string[] = ["end-rp", "rp-judge"];
 

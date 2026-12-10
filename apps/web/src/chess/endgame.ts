@@ -925,9 +925,10 @@ export function judgeDrill(
   limit: number = ENDGAME_LIMIT[piece],
 ): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
   if (piece === "PH") return judgePhilidor(before, move, step);
-  const stop = piece === "QP" || piece === "RP" ? stopDrill(before) : null;
-  if (stop) {
+  if (piece === "QP" || piece === "RP") {
     // 판정과 bench 확인이 같은 함수(`qpVerdict`·`rpVerdict`, 둘 다 `stopKit`의 `verdict`)를 쓴다
+    const stop = stopDrill(before);
+    if (!stop) throw new Error("흑 폰을 막는 연습 판이 아니다");
     const mv = stop.find(stop.st, move.from, move.to);
     if (!mv) return { verdict: "wrong", miss: "draw" };
     const v = stop.verdict(stop.st, mv);

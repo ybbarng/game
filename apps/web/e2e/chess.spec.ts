@@ -1830,7 +1830,7 @@ test(
 );
 
 test(
-  "체스 수 배우기: 룩 대 폰은 세 갈래와 수순을 먼저 읽고, 「수 보기」대로 두면 가장 오래 버티는 흑의 폰을 정해진 수 안에 막는다",
+  "체스 수 배우기: 룩 대 폰은 네 갈래와 수순을 먼저 읽고, 「수 보기」대로 두면 가장 오래 버티는 흑의 폰을 정해진 수 안에 막는다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 흑이 받기 전 잠깐 기다리는 시간(600ms)을 시계로 건너뛴다. 표는 일꾼이 만들어 시계와 상관없다
@@ -1843,12 +1843,15 @@ test(
     await expect(rp.getByText("0/3")).toBeVisible();
     await rp.getByRole("button", { name: "풀기 시작" }).click();
 
-    // 처음 여는 연습은 단원부터: 맥락 → 세 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급
+    // 처음 여는 연습은 단원부터: 맥락 → 네 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급
     const lesson = page.getByRole("region", { name: "방법" });
     await expect(lesson.getByRole("heading")).toHaveText("룩 대 폰");
     await expect(page.getByText("룩 대 폰 방법 1/8")).toBeVisible();
     await page.getByRole("button", { name: "다음" }).click();
-    await expect(lesson.getByRole("heading")).toHaveText("세 갈래");
+    await expect(lesson.getByRole("heading")).toHaveText("네 갈래");
+    await expect(
+      page.getByText("넷째 갈래는 흑 킹이 폰 곁에 없는데", { exact: false }),
+    ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("chess-rp-branches.png"),
       fullPage: true,
@@ -1921,7 +1924,7 @@ test(
   },
 );
 
-test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 세어 몇 수 늦는지 고르고, 자르기 문제는 이기나 비기나를 고른다", async ({
+test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 세어 몇 수 늦는지 고르고, 자르기 문제는 판에서 룩을 옮길 칸을 고른다", async ({
   page,
 }, info) => {
   await page.goto("/chess");
@@ -1976,15 +1979,30 @@ test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 �
     fullPage: true,
   });
 
-  // 둘째 문제는 자르기: 이기나 비기나
+  // 둘째 문제는 자르기: 룩(h8)을 고리를 두른 네 칸(a8·b8·d8·f8) 가운데 어디로 옮기면 흑 킹(g4)을 폰(b3)에서 자르나
   await page.getByRole("button", { name: "다음 문제" }).click();
-  await expect(status).toHaveText("백 차례예요. 백이 이기나요, 비기나요?");
-  await page.getByRole("button", { name: "백이 이김", exact: true }).click();
+  await expect(status).toHaveText(
+    "백 차례예요. 룩을 고리를 두른 칸 가운데 어디로 옮기면 흑 킹을 폰에서 자르나요?",
+  );
+  await page.screenshot({
+    path: info.outputPath("chess-rp-cut-ask.png"),
+    fullPage: true,
+  });
+  // 흑 킹 바로 옆 세로줄(f8)은 흑 킹과 룩 사이에 빈 세로줄이 없어 틀린다
+  await tapSquare(page, "f8", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "d8", false);
   await expect(status).toContainText("정답이에요!");
   await expect(
-    page.getByText("룩(e8)이 흑 킹(c2)과 폰(g2) 사이 e 세로줄에 있고", {
+    page.getByText("룩을 d8로 옮기면 흑 킹(g4)과 폰(b3) 사이 d 세로줄에 서고", {
       exact: false,
     }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "f8은 흑 킹 바로 옆 세로줄이라 흑 킹과 룩 사이에 빈 세로줄이 없어요.",
+    ),
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("chess-rp-cut-solved.png"),

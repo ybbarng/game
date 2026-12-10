@@ -1,10 +1,13 @@
 /*
  * 룩 대 폰 연습 수순(docs/26 6절 「룩 대 폰」). 시작 판은 백 차례이고 [백 킹, 룩, 흑 킹, 흑 폰] 칸이다.
  * 수순은 백 수·흑 수 차례로 적고, 승급은 「d1=Q」다. 흑 수는 연습 표로 가장 오래 버티는 수(`rpDefense`), 백 수는
- * `@game/chess-ai` `rpPlanLine`이 고른 수(폰이나 승급한 기물을 잡는 수가 있으면 그 수, 없으면 메이트가 가장 빠른 수)다.
+ * `@game/chess-ai` `rpPlanLine`이 고른 수(메이트하거나 폰·승급한 기물을 잡아 이기는 수가 있으면 메이트가 더 멀어져도 그 수,
+ * 없으면 메이트가 가장 빠른 수)다.
  * bench(`krkp.strength.ts`)가 같은 시작 판에서 `rpPlanLine`이 이 글과 같은 수순을 내는지, 수순 위 모든 판에서 연습 표와
- * 정확한 표의 승패와 흑의 수가 같은지 본다.
- * 차례: 내 킹이 폰 앞으로(경주) → 경주에 룩을 폰 뒤로 → 룩으로 흑 킹을 자른 채 내 킹이 걸어오기
+ * 정확한 표의 승패와 흑의 수가 같은지, 첫 룩 수 앞 판에서 이기는 백 수가 무엇인지(`rookWins`) 본다.
+ * 차례: 내 킹이 폰 앞으로(경주) → 경주에 룩을 폰 뒤로(Rd6 앞 판에서 이기는 수는 룩을 d 세로줄 폰 뒤로 옮기는 수뿐) →
+ * 룩으로 흑 킹을 자른 채 내 킹이 걸어오기.
+ * 연습 2는 처음에 h2·a7 대 c4·d5였는데, 내 킹이 폰을 바로 잡을 수 있어(Kxd2) 룩을 폰 뒤로 옮길 까닭이 없어 바꿨다
  */
 export const RP_DRILL_TEXTS: readonly {
   start: readonly [string, string, string, string];
@@ -15,8 +18,8 @@ export const RP_DRILL_TEXTS: readonly {
     text: "Kf2 e4 Ke2 e3 Rd7 Ke5 Ke3",
   },
   {
-    start: ["h2", "a7", "c4", "d5"],
-    text: "Kg3 d4 Kf4 d3 Ke3 d2 Rd7 d1=Q Rd1",
+    start: ["h5", "b6", "c4", "d5"],
+    text: "Kg5 d4 Kf5 d3 Ke4 d2 Rd6 Kc3 Ke3 d1=Q Rd1",
   },
   {
     start: ["a8", "f8", "h4", "d5"],

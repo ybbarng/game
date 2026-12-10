@@ -1,9 +1,10 @@
 /*
  * 종반 「룩 대 폰」 단원의 글·그림·연습 수순(docs/26 6절 「룩 대 폰」).
- * 내 킹·룩으로 흑 킹·폰을 막는다. 갈래는 셋이다(독일어 위키백과 「Turmendspiel」 「Turm gegen Bauer」의 줄거리에 표로 센 셈을 더함):
+ * 내 킹·룩으로 흑 킹·폰을 막는다. 갈래는 넷이다(독일어 위키백과 「Turmendspiel」 「Turm gegen Bauer」의 줄거리에 표로 센 셈을 더함):
  * - 자르기: 룩을 흑 킹과 폰 사이 세로줄에 두고 흑 킹과 룩 사이에 세로줄이 한 줄 이상 비어 있으면 이긴다
  * - 경주: 흑 킹이 폰 곁이면 내 킹이 승급 칸까지 가는 걸음을 폰이 승급할 때까지 남은 수와 견준다. 늦지 않으면 이긴다
- * - 비기는 판: 자르지 못하고 폰이 3·2번째 가로줄인데 내 킹이 세 수 이상 늦으면 비긴다(한두 수 늦으면 흑 킹 자리에 따라 갈림)
+ * - 비기는 판: 흑 킹이 폰 곁이고 폰이 3·2번째 가로줄인데 내 킹이 세 수 이상 늦으면 비긴다(한두 수 늦으면 흑 킹 자리에 따라 갈림)
+ * - 흑 킹이 폰 곁도 아니고 자르지도 못한 판: 규칙으로 닫히지 않아 칸마다 표로 센 이기는 비율을 알리고 「수 보기」로 돕는다
  * 연습 수순은 연습 표(`@game/chess-ai` `krkp.ts`)로 흑이 가장 오래 버티는 수를 두고, 백은 `rpPlanLine`이 고른 수다(bench가 본다).
  * 「수 보기」 글(`rpMoveNote`)은 지금 판에서 둘 수와 그 까닭(체크, 폰 앞을 막는지, 흑 킹을 자르는지)을 판에서 센다.
  */
@@ -28,10 +29,11 @@ import {
 } from "@game/chess-ai";
 import { type Cell, parseFen } from "@game/chess-engine";
 
-import { obj, ro } from "@/lib/josa";
+import { obj, ro, subj } from "@/lib/josa";
 
 import type { EndgamePage, MethodStep } from "./endgame";
 import { rpKingSteps, rpPawnMoves, rpPromotionSquare } from "./krkp-cases";
+import CHECKED from "./krkp-checked.json";
 import { RP_DRILL_TEXTS, RP_SOURCE } from "./krkp-drills";
 
 /** 단계 이름(수 보기가 보이는 단계 글) */
@@ -274,7 +276,34 @@ export function rpRace(st: RpState): {
   };
 }
 
-/** 강의 쪽: 맥락 → 세 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급 */
+/** 이기는 비율(소수 첫째 자리 %) */
+const percent = (c: { win: number; total: number }) =>
+  `${((c.win / c.total) * 100).toFixed(1)}%`;
+
+/**
+ * 넷째 갈래(흑 킹이 폰 곁도 아니고 자르지도 못한 판, `rpLooseOf`) 문단. 비율은 bench가 정확한 표로 센 기록(`families.loose`,
+ * 백 차례·폰 5~2번째 가로줄의 놓일 수 있는 모든 판)에서 읽는다
+ */
+export function rpLooseParagraphs(): string[] {
+  const l = CHECKED.families.loose;
+  return [
+    `넷째 갈래는 흑 킹이 폰 곁에 없는데 룩으로 자르지도 못한 판이에요. 내 차례에 룩으로 자르기도 하고, 그러지 못하면 흑 킹이 다음 수에 폰 곁으로 오기도 해서 경주만으로는 가려지지 않아요. 내 차례이고 폰이 5번째에서 2번째 가로줄 사이에 있는 이런 판을 모두 표로 세면 ${subj(percent(l.all))} 이겨요.`,
+    `흑 킹이 폰에서 세 걸음 이상 떨어져 있으면 내 킹이 경주에서 늦지 않을 때 ${percent(l.three.none)}, 한두 수 늦을 때 ${percent(l.three["one-two"])}, 세 수 이상 늦을 때도 ${subj(percent(l.three.three))} 이겨요. 흑 킹이 폰에서 두 걸음이면 늦지 않을 때 ${percent(l.two.none)}, 한두 수 늦을 때 ${percent(l.two["one-two"])}, 세 수 이상 늦을 때 ${subj(percent(l.two.three))} 이겨요.`,
+    "이 갈래는 하나의 규칙으로 닫히지 않아요. 이런 판에서는 연습 화면의 「수 보기」 단추를 눌러요. 표로 센, 메이트가 가장 빠른 수를 보여 줘요.",
+  ];
+}
+
+/**
+ * 「룩을 폰 뒤로」 수순에서 첫 룩 수 앞 판의 이기는 수(bench 기록 `drills[1].rookWins`, 정확한 표)를 글로.
+ * 시험이 기록의 이기는 수가 모두 룩을 폰 세로줄의 폰 뒤로 옮기는 수인지 본다
+ */
+function behindWins(line: RpLine): string {
+  const rec = CHECKED.drills[1] as { rookMove: number };
+  const pawn = name(rpLineState(line, rec.rookMove - 1).s.b);
+  return `폰이 ${pawn}에 온 ${rec.rookMove}수째에는 룩을 ${pawn[0]} 세로줄의 폰 뒤로 옮기는 수만 이겨요. 다른 수를 두면 흑이 바르게 받을 때 이기지 못해요.`;
+}
+
+/** 강의 쪽: 맥락 → 네 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급 */
 export function rpPages(): EndgamePage[] {
   const [front, behind, cut] = rpDrillLines() as [RpLine, RpLine, RpLine];
   const steps = rpSteps().filter((s) => s.rule !== "rp-fast");
@@ -313,12 +342,13 @@ export function rpPages(): EndgamePage[] {
       ],
     },
     {
-      title: "세 갈래",
+      title: "네 갈래",
       body: [
-        "룩은 폰 하나보다 훨씬 세지만, 흑 킹이 폰 바로 옆에서 폰을 지키고 폰이 승급 칸 가까이 나아갔으면 비기기도 해요. 폰 둘레 여덟 칸 가운데 한 칸을 **폰 곁**이라고 부를게요. 이기는지는 세 갈래로 가려요.",
+        "룩은 폰 하나보다 훨씬 세지만, 흑 킹이 폰 바로 옆에서 폰을 지키고 폰이 승급 칸 가까이 나아갔으면 비기기도 해요. 폰 둘레 여덟 칸 가운데 한 칸을 **폰 곁**이라고 부를게요. 이기는지는 네 갈래로 가려요.",
         "첫째 갈래는 **자르기**예요. 룩을 흑 킹과 폰 사이 세로줄에 두어, 흑 킹이 그 세로줄을 넘어 폰 곁으로 오지 못하게 하는 것이에요. 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있으면 내 킹이 멀어도 이겨요.",
-        "둘째 갈래는 **경주**예요. 흑 킹이 폰 곁에 있어 자를 수 없을 때, 내 킹이 승급 칸까지 가는 걸음을 세어 폰이 승급할 때까지 남은 수와 견주는 것이에요. 킹은 대각선으로도 한 걸음에 한 칸 가고, 폰이 승급할 때까지 남은 수는 폰이 선 가로줄 번호에서 1을 뺀 수예요. 내 킹이 늦지 않으면 이겨요. 룩이 어디에 있든 자르지 못했으면 경주로 가려요.",
-        "셋째 갈래는 비기는 판이에요. 자를 수도 없고, 폰이 3번째나 2번째 가로줄까지 나왔는데 내 킹이 경주에서 세 수 이상 늦으면 비겨요. 한두 수 늦으면 흑 킹 자리에 따라 이기기도 하고 비기기도 해요.",
+        "둘째 갈래는 **경주**예요. 흑 킹이 폰 곁에 있어 자를 수 없을 때, 내 킹이 승급 칸까지 가는 걸음을 세어 폰이 승급할 때까지 남은 수와 견주는 것이에요. 킹은 대각선으로도 한 걸음에 한 칸 가고, 폰이 승급할 때까지 남은 수는 폰이 선 가로줄 번호에서 1을 뺀 수예요. 내 킹 걸음이 남은 수보다 많은 만큼 내 킹이 늦다고 해요. 내 킹이 늦지 않으면 이겨요. 폰과 같은 세로줄에서 폰이 지나온 쪽 칸을 **폰 뒤**라고 해요. 흑 킹이 폰 곁에 있으면 룩이 폰 뒤에 있어도 자른 것이 아니라 경주로 가려요.",
+        "셋째 갈래는 비기는 판이에요. 흑 킹이 폰 곁에 있고, 폰이 3번째나 2번째 가로줄까지 나왔는데 내 킹이 경주에서 세 수 이상 늦으면 비겨요. 한두 수 늦으면 흑 킹 자리에 따라 이기기도 하고 비기기도 해요.",
+        ...rpLooseParagraphs(),
       ],
     },
     {
@@ -336,6 +366,7 @@ export function rpPages(): EndgamePage[] {
     drillPage(behind, "경주: 룩을 폰 뒤로", [
       `그림은 흑 폰이 ${name(behind.start.s.b)}, 흑 킹이 폰 곁 ${name(behind.start.s.bk)}, 내 룩이 ${name(behind.start.s.a)}에 있는 판이에요. 폰은 ${r2.promo}까지 ${r2.pawn}수, 내 킹은 ${name(behind.start.s.wk)}에서 ${r2.king}걸음이라 늦지 않아요.`,
       "내 킹이 폰 앞을 막지 못해도 승급 칸 가까이 와 있으면 이길 수 있어요. 폰이 승급 칸 바로 앞까지 오면, 룩을 폰과 같은 세로줄의 폰이 지나온 쪽 칸으로 옮겨요. 폰이 승급하는 순간 룩이 그 기물을 잡아요.",
+      behindWins(behind),
     ]),
     drillPage(cut, "자르기: 흑 킹을 떼어 두고 걸어오기", [
       `그림에서 룩(${name(cut.start.s.a)})은 흑 킹(${name(cut.start.s.bk)})과 폰(${name(cut.start.s.b)}) 사이 ${cutFile}줄에 있고, 흑 킹과 룩 사이에 ${gap}줄이 비어 있어요. 흑 킹은 ${cutFile}줄을 넘지 못해요.`,

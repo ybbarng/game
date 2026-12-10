@@ -10,7 +10,9 @@ import {
   type RpLine,
   rpDefense,
   rpFind,
+  rpLineState,
   rpLineText,
+  rpMoves,
   rpPlanLine,
   rpPlay,
   rpStart,
@@ -26,7 +28,7 @@ import {
 } from "@game/chess-ai";
 import { squareAt } from "@game/chess-engine";
 
-import { RP_CASES, rpCut, rpJudge } from "./krkp-cases";
+import { RP_CASES, rpCut, rpCutAnswer, rpJudge, rpLooseOf } from "./krkp-cases";
 import { RP_DRILL_TEXTS, RP_SOURCE } from "./krkp-drills";
 import { rpDrillLines, rpSourceState } from "./krkp-lesson";
 
@@ -60,13 +62,20 @@ function exactFile(full: Uint8Array, f: number): Uint8Array {
 
 /**
  * 판정 규칙(`rpJudge`)이 정확한 표와 맞는 판 수: 백 차례이고 폰이 5~2번째 가로줄인 놓일 수 있는 모든 판에서, 판정이
- * 자르기로 이김·경주로 이김·경주로 비김이라고 한 판을 갈래마다 센다(「unsure」는 세지 않는다)
+ * 자르기로 이김·경주로 이김·경주로 비김이라고 한 판을 갈래마다 센다(「unsure」는 세지 않는다).
+ * 강의 넷째 갈래(흑 킹이 폰 곁도 아니고 자르지도 못한 판, `rpLooseOf`)는 칸마다 백이 이기는 판 수를 센다(`loose`)
  */
 function familyStats(full: Uint8Array) {
+  const cell = () => ({ win: 0, total: 0 });
   const out = {
     cut: { agree: 0, total: 0 },
     raceWin: { agree: 0, total: 0 },
     raceDraw: { agree: 0, total: 0 },
+    loose: {
+      all: cell(),
+      three: { none: cell(), "one-two": cell(), three: cell() },
+      two: { none: cell(), "one-two": cell(), three: cell() },
+    },
   };
   for (let f = 0; f < 8; f++)
     for (let y = 3; y <= 6; y++) {
@@ -84,9 +93,19 @@ function familyStats(full: Uint8Array) {
               p: sqName(b),
               concept: "cut" as const,
             };
+            const win = (full[tbIndex(KRKP, s)] ?? 0) > 0;
+            const loose = rpLooseOf(c);
+            if (loose) {
+              for (const t of [
+                out.loose.all,
+                out.loose[loose.near][loose.late],
+              ]) {
+                t.total++;
+                if (win) t.win++;
+              }
+            }
             const j = rpJudge(c);
             if (j === "unsure") continue;
-            const win = (full[tbIndex(KRKP, s)] ?? 0) > 0;
             const key =
               j === "draw" ? "raceDraw" : rpCut(c) ? "cut" : "raceWin";
             out[key].total++;
@@ -178,11 +197,20 @@ export function checkKrkp() {
     setKrkpFileTable(f, game);
     const planned = rpLineText(rpPlanLine(rpStart(...d.start)));
     const line = rpDrillLines()[k] as RpLine;
+    // 수순의 첫 룩 수 앞 판에서 정확한 표로 이기는 백 수 모두(연습 2 「룩을 폰 뒤로」는 폰 뒤로 가는 수뿐인지 강의가 말한다)
+    const at = line.white.findIndex((m) => m.stage === "rook");
+    const before = rpLineState(line, at);
+    const rookWins = rpMoves(before)
+      .filter((mv) => outcomeOf(mv) === "win")
+      .map((mv) => `${mv.from === before.s.wk ? "K" : "R"}${sqName(mv.to)}`)
+      .sort();
     return {
       start: d.start.join(" "),
       planned: planned === d.text,
       moves: line.white.length,
       mismatches: lineMismatches(line, f, game, exactFile(full, f)),
+      rookMove: at + 1,
+      rookWins,
     };
   });
   progress("연습 수순", started);
@@ -204,16 +232,20 @@ export function checkKrkp() {
       got: o === "draw" ? "draw" : o.winner === "w" ? "win" : "loss",
     };
   });
-  const cases = RP_CASES.map((c) => ({
-    id: c.id,
-    exact: outcome({
-      stm: "w",
-      wk: squareAt(c.wk),
-      bk: squareAt(c.bk),
-      a: squareAt(c.r),
-      b: squareAt(c.p),
-    }),
-  }));
+  // 경주 문제는 문제 판(백 차례)의 결과, 자르기 문제는 정답 칸으로 룩을 옮긴 판(흑 차례)의 결과
+  const cases = RP_CASES.map((c) => {
+    const answer = c.concept === "cut" ? rpCutAnswer(c) : null;
+    return {
+      id: c.id,
+      exact: outcome({
+        stm: answer ? "b" : "w",
+        wk: squareAt(c.wk),
+        bk: squareAt(c.bk),
+        a: squareAt(answer ?? c.r),
+        b: squareAt(c.p),
+      }),
+    };
+  });
   progress("끝", started);
   return {
     table: { blackWins, files },
