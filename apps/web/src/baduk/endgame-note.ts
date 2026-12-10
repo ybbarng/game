@@ -12,10 +12,10 @@ import {
   bestSpots,
   type CountRules,
   type CountSpot,
-  countWithout,
   FULL_COUNT,
   firstValues,
   playLine,
+  REVERSE_AS_GOTE,
 } from "./endgame-count";
 import type { BadukPuzzle } from "./puzzles";
 import { PUZZLE_SIZE } from "./study";
@@ -41,6 +41,7 @@ function noteBoard(id: string, grid: readonly string[], spots: string[][]) {
     black,
     white,
     spots,
+    // 문제 꼴(`BadukPuzzle`)이 요구하는 칸이라 채운다. 그림 전용이라 판정·해설에 쓰이지 않는다
     target: "A1",
     solution: "A1",
   } satisfies Endgame;
@@ -129,6 +130,8 @@ function sides(
     blackSum: sum(black),
     whiteSum: sum(white),
     /** 첫 수 뒤로 두는 차례: 곳 이름, 둔 편, 그 편의 선수인지(상대가 받아 다시 그 편 차례) */
+    /** 같은 값의 다른 갈래가 있는 수순인가(글이 「예를 들어」로 한 갈래임을 밝힌다) */
+    branch: line.some((m) => m.ties > 1),
     after: line.slice(1).map((m) => {
       const c = (spots[m.spot] as { count: CountSpot }).count;
       return {
@@ -155,7 +158,7 @@ export const FOUR_NOTE = (() => {
   const counts = spots.map((s) => s.count);
   const best = only(bestSpots(counts), "가장 좋은 첫 수");
   const naive = only(
-    bestSpots(counts, countWithout("reverse")),
+    bestSpots(counts, REVERSE_AS_GOTE),
     "후수로 친 셈의 첫 수",
   );
   const rev = only(
@@ -230,5 +233,5 @@ export const SENTE_NOTE = (() => {
 export function naiveBlackSums(
   spots: readonly { label: string; count: CountSpot }[],
 ): number[] {
-  return spots.map((_, i) => sides(spots, i, countWithout("reverse")).blackSum);
+  return spots.map((_, i) => sides(spots, i, REVERSE_AS_GOTE).blackSum);
 }

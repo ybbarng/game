@@ -19,8 +19,8 @@ import { describe, expect, it } from "vitest";
 import {
   bestSpots,
   type CountSpot,
-  countWithout,
   firstValues,
+  REVERSE_AS_GOTE,
 } from "./endgame-count";
 import {
   FOUR_NOTE,
@@ -32,7 +32,7 @@ import {
 } from "./endgame-note";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { PUZZLE_SIZE, puzzleState, spotsOf } from "./study";
-import { COMPARE_STORY } from "./study-lessons";
+import { BADUK_STUDY_LESSONS, COMPARE_STORY } from "./study-lessons";
 
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
 const COMPARE = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
@@ -134,10 +134,18 @@ describe("곳이 넷이면", () => {
   });
 
   it("백의 선수 자리를 후수로 친 셈도 같은 첫 수를 고른다(글의 「첫 수는 같아요」)", () => {
-    expect(bestSpots(counts, countWithout("reverse"))).toEqual([
-      label(FOUR_NOTE.best),
-    ]);
+    expect(bestSpots(counts, REVERSE_AS_GOTE)).toEqual([label(FOUR_NOTE.best)]);
     expect(FOUR_NOTE.naive).toBe(FOUR_NOTE.best);
+  });
+
+  it("크기가 같은 후수(B·C)가 있어 두 차례 모두 같은 값의 다른 갈래가 있고, 글은 「예를 들어」로 한 갈래임을 밝힌다", () => {
+    expect(FOUR_NOTE.revFirst.branch).toBe(true);
+    expect(FOUR_NOTE.bestFirst.branch).toBe(true);
+    const step = BADUK_STUDY_LESSONS.find(
+      (l) => l.id === "lesson-endgame",
+    )?.steps.find((s) => s.kind === "explain" && s.title === "곳이 넷이면");
+    const body = step?.kind === "explain" ? step.body.join("\n") : "";
+    expect(body.match(/예를 들어/g)).toHaveLength(2);
   });
 });
 
@@ -228,7 +236,7 @@ describe("백의 선수 자리를 후수로 세면", () => {
   it("후수로 친 셈은 세 곳 모두 흑이 먼저 두는 곳의 크기 합이 같고 첫 수를 가르지 못하지만, 바른 셈과 엔진은 역끝내기를 고른다", () => {
     const sums = naiveBlackSums(spots);
     expect(new Set(sums).size).toBe(1);
-    expect(bestSpots(counts, countWithout("reverse"))).toEqual([0, 1, 2]);
+    expect(bestSpots(counts, REVERSE_AS_GOTE)).toEqual([0, 1, 2]);
     const rev = spots.findIndex((s) => s.label === COMPARE_STORY.rev.label);
     expect(bestSpots(counts)).toEqual([rev]);
     expect(COMPARE_STORY.big.size).toBe(COMPARE_STORY.small.size);
@@ -236,8 +244,11 @@ describe("백의 선수 자리를 후수로 세면", () => {
 });
 
 describe("크기 조합으로 센 주장", () => {
-  /** 백의 선수 자리 하나와 후수 여럿(크기 2·4·6점)의 모든 조합에서, 바른 셈의 첫 수가 하나인 것 */
-  function combos(spotsCount: number): CountSpot[][] {
+  /**
+   * 백의 선수 자리 하나(0번)와 후수 여럿(크기 2·4·6점, 후수는 크기 차례로 같은 묶음을 한 번만)의 조합. `unique`면 바른 셈의 첫 수가
+   * 하나인 것만(글이 「첫 수」를 말하는 조합)
+   */
+  function combos(spotsCount: number, unique = true): CountSpot[][] {
     const out: CountSpot[][] = [];
     const sizes = [2, 4, 6];
     const rec = (acc: number[]) => {
@@ -251,7 +262,7 @@ describe("크기 조합으로 센 주장", () => {
               whiteSente: false,
             })),
           ];
-          if (bestSpots(s).length === 1) out.push(s);
+          if (!unique || bestSpots(s).length === 1) out.push(s);
         }
         return;
       }
@@ -262,30 +273,64 @@ describe("크기 조합으로 센 주장", () => {
     rec([]);
     return out;
   }
-  const naiveSame = (s: CountSpot[]) =>
-    JSON.stringify(bestSpots(s, countWithout("reverse"))) ===
-    JSON.stringify(bestSpots(s));
+  /**
+   * 바른 셈의 첫 수(하나)에 견준 역끝내기를 후수로 친 셈의 첫 수: 같음(그 하나만 고름), 비김(바른 첫 수를 포함해 여럿을 같은 값으로 봄),
+   * 틀림(바른 첫 수를 고르지 않음)
+   */
+  function naiveVerdict(s: CountSpot[]): "same" | "tie" | "wrong" {
+    const right = bestSpots(s);
+    const naive = bestSpots(s, REVERSE_AS_GOTE);
+    if (naive.length === 1 && naive[0] === right[0]) return "same";
+    return naive.includes(right[0] as number) ? "tie" : "wrong";
+  }
+  const tally = (list: CountSpot[][]) => {
+    const out = { same: 0, tie: 0, wrong: 0 };
+    for (const s of list) out[naiveVerdict(s)]++;
+    return out;
+  };
 
-  it("곳이 넷이면 후수로 친 셈의 첫 수가 바른 셈과 같은 조합이 반을 넘는다(글의 「경우가 많아요」)", () => {
+  it("곳이 넷이면 16가지 가운데 11가지에서 후수로 친 셈이 같은 첫 수를 고르고 5가지는 비기며 틀리는 조합은 없다(글의 「경우가 많아요」)", () => {
     const all = combos(4);
-    expect(all.length).toBeGreaterThan(0);
-    expect(all.filter(naiveSame).length * 2).toBeGreaterThan(all.length);
+    expect(all).toHaveLength(16);
+    expect(tally(all)).toEqual({ same: 11, tie: 5, wrong: 0 });
   });
 
-  it("곳이 셋이면 후수로 친 셈이 역끝내기와 다른 곳을 비기는 조합이 있다(글의 「셈이 다시 필요해요」)", () => {
-    expect(combos(3).some((s) => !naiveSame(s))).toBe(true);
+  it("곳이 셋이면 15가지 가운데 9가지에서 후수로 친 셈이 역끝내기와 다른 곳을 같은 값으로 보고(비김), 1가지는 다른 곳을 고른다(글의 「셈을 다시 해요」)", () => {
+    const all = combos(3);
+    expect(all).toHaveLength(15);
+    expect(tally(all)).toEqual({ same: 5, tie: 9, wrong: 1 });
+    // 비김은 역끝내기와 큰 후수를 모두 같은 값으로 보는 것: 그 셈의 가장 좋은 곳에 바른 첫 수와 다른 곳이 함께 든다
+    for (const s of all.filter((x) => naiveVerdict(x) === "tie")) {
+      const naive = bestSpots(s, REVERSE_AS_GOTE);
+      expect(naive.length).toBeGreaterThan(1);
+      expect(naive).toContain(bestSpots(s)[0]);
+    }
+    // 다른 곳을 고르는 하나는 백의 선수 자리 4점과 후수 6·4점
+    const wrong = all.filter((x) => naiveVerdict(x) === "wrong");
+    expect(wrong.map((s) => s.map((x) => x.size))).toEqual([[4, 6, 4]]);
   });
 
-  it("선수 없이 네 곳이면 「백의 선수 자리 + 둘째로 큰 후수」와 「가장 큰 후수 + 셋째로 큰 후수」를 견준 쪽이 셈의 첫 수다(「어디부터 둘까」 ③)", () => {
-    for (const s of combos(4)) {
+  it("내 선수 없이 네 곳이면 「백의 선수 자리 + 둘째로 큰 후수」와 「가장 큰 후수 + 셋째로 큰 후수」를 견줘 큰 쪽부터, 같으면 어느 쪽도 셈의 가장 좋은 첫 수다(「어디부터 둘까」 ③)", () => {
+    let equal = 0;
+    for (const s of combos(4, false)) {
       const [r, ...gotes] = s;
       const [g1, g2, g3] = gotes.map((g) => g.size).sort((a, b) => b - a);
       const rev = (r?.size ?? 0) + (g2 ?? 0);
       const big = (g1 ?? 0) + (g3 ?? 0);
-      if (rev === big) continue;
-      const first = bestSpots(s)[0] as number;
-      if (rev > big) expect(first).toBe(0);
-      else expect(s[first]?.size).toBe(g1);
+      const best = bestSpots(s);
+      const bigSpots = s.flatMap((x, i) => (i > 0 && x.size === g1 ? [i] : []));
+      if (rev > big) expect(best).toEqual([0]);
+      else if (rev < big) {
+        // 가장 큰 후수부터 두는 것이 가장 좋은 첫 수 가운데 하나이고, 백의 선수 자리부터 막는 것은 아니다
+        expect(best.some((i) => bigSpots.includes(i))).toBe(true);
+        expect(best).not.toContain(0);
+      } else {
+        equal++;
+        expect(best).toContain(0);
+        expect(best.some((i) => bigSpots.includes(i))).toBe(true);
+      }
     }
+    expect(equal).toBeGreaterThan(0);
+    expect(combos(4, false)).toHaveLength(30);
   });
 });

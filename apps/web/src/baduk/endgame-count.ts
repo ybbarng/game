@@ -9,10 +9,8 @@
  * 이 셈은 선수를 두면 상대가 꼭 받는다고 본다. 노리는 돌이 작은 선수는 더 큰 후수가 남으면 상대가 받지 않아 엔진과 어긋나니,
  * 설명 그림은 이 셈과 엔진 끝내기 읽기(`endgameReader`)가 첫 수마다 같은 점수 차를 내는 판만 쓴다(endgame-note.test.ts).
  *
- * 규칙 하나를 끈 셈(개념을 모르는 풀이)도 같은 함수로 센다.
- * - reverse(역끝내기를 후수처럼 세는 풀이): 백의 선수 자리를 백이 두어도 흑이 받지 않아도 되는 후수로 본다
- * - sente(선수를 후수처럼 세는 풀이): 흑의 선수를 흑이 두어도 백이 받지 않아도 되는 후수로 본다
- * 양선수는 두 풀이 모두 양선수로 센다.
+ * 역끝내기를 후수처럼 세는 풀이(`REVERSE_AS_GOTE`)도 같은 함수로 센다: 백의 선수 자리를 백이 두어도 흑이 받지 않아도 되는
+ * 후수로 본다(양선수는 그대로 양선수).
  */
 
 /** 셈에 쓰는 곳 하나: 크기, 흑이 두면 선수인지, 백이 두면 선수인지 */
@@ -22,33 +20,24 @@ export interface CountSpot {
   whiteSente: boolean;
 }
 
-/** 셈에서 끌 수 있는 규칙(개념) */
-export type CountConcept = "reverse" | "sente";
-
-/** 셈 규칙: 백의 선수 자리를 선수로 보는지, 흑의 선수를 선수로 보는지 */
+/** 셈 규칙: 백의 선수 자리를 선수로 보는지 */
 export interface CountRules {
   reverse: boolean;
-  sente: boolean;
 }
 
-export const FULL_COUNT: CountRules = { reverse: true, sente: true };
+export const FULL_COUNT: CountRules = { reverse: true };
 
-/** 그 개념 하나만 모르는 규칙 */
-export const countWithout = (concept: CountConcept): CountRules => ({
-  ...FULL_COUNT,
-  [concept]: false,
-});
+/** 역끝내기를 후수처럼 세는 풀이 */
+export const REVERSE_AS_GOTE: CountRules = { reverse: false };
 
 /** 규칙대로 본 곳(양선수는 늘 양선수) */
 function seen(spots: readonly CountSpot[], rules: CountRules): CountSpot[] {
-  return spots.map((s) => {
-    const both = s.blackSente && s.whiteSente;
-    return {
-      size: s.size,
-      blackSente: both || (rules.sente && s.blackSente),
-      whiteSente: both || (rules.reverse && s.whiteSente),
-    };
-  });
+  return spots.map((s) => ({
+    size: s.size,
+    blackSente: s.blackSente,
+    whiteSente:
+      (s.blackSente && s.whiteSente) || (rules.reverse && s.whiteSente),
+  }));
 }
 
 /** 남은 곳(비트)에서 `turn` 차례로 두 편이 끝까지 가장 좋게 둔 값(흑이 먼저 둔 곳 +크기, 백이 먼저 둔 곳 −크기) */
@@ -65,16 +54,28 @@ function playOut(
   let best = turn === 1 ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
   for (let i = 0; i < spots.length; i++) {
     if (!(mask & (1 << i))) continue;
-    const s = spots[i] as CountSpot;
-    const keep = turn === 1 ? s.blackSente : s.whiteSente;
-    const next: 1 | 2 = keep ? turn : turn === 1 ? 2 : 1;
-    const v =
-      (turn === 1 ? s.size : -s.size) +
-      playOut(spots, mask & ~(1 << i), next, memo);
+    const v = stepValue(spots, mask, turn, i, memo);
     best = turn === 1 ? Math.max(best, v) : Math.min(best, v);
   }
   memo.set(key, best);
   return best;
+}
+
+/** 남은 곳에서 `turn`이 곳 `i`에 둔 뒤 끝까지 둔 값 */
+function stepValue(
+  spots: readonly CountSpot[],
+  mask: number,
+  turn: 1 | 2,
+  i: number,
+  memo: Map<number, number>,
+): number {
+  const s = spots[i] as CountSpot;
+  const keep = turn === 1 ? s.blackSente : s.whiteSente;
+  const next: 1 | 2 = keep ? turn : turn === 1 ? 2 : 1;
+  return (
+    (turn === 1 ? s.size : -s.size) +
+    playOut(spots, mask & ~(1 << i), next, memo)
+  );
 }
 
 /** 흑이 곳마다 그곳부터 둘 때 끝까지 둔 값(곳 차례) */
@@ -101,33 +102,32 @@ export function bestSpots(
   return vals.flatMap((v, i) => (v === top ? [i] : []));
 }
 
-/** 흑이 `first`부터 둘 때 두 편이 끝까지 가장 좋게 둔 차례(곳 번호와 둔 편, 같은 값이면 앞 곳) */
+/**
+ * 흑이 `first`부터 둘 때 두 편이 끝까지 가장 좋게 둔 차례: 곳 번호, 둔 편, 같은 값을 내는 곳이 몇 곳이었는지(`ties`, 둘 이상이면
+ * 같은 값의 다른 갈래가 있다. 이 수순은 그 가운데 앞 곳을 고른 한 갈래다)
+ */
 export function playLine(
   spots: readonly CountSpot[],
   first: number,
   rules: CountRules = FULL_COUNT,
-): { spot: number; by: 1 | 2 }[] {
+): { spot: number; by: 1 | 2; ties: number }[] {
   const use = seen(spots, rules);
   const memo = new Map<number, number>();
-  const line: { spot: number; by: 1 | 2 }[] = [{ spot: first, by: 1 }];
+  const line: { spot: number; by: 1 | 2; ties: number }[] = [
+    { spot: first, by: 1, ties: 1 },
+  ];
   let mask = ((1 << use.length) - 1) & ~(1 << first);
   let turn: 1 | 2 = (use[first] as CountSpot).blackSente ? 1 : 2;
   while (mask !== 0) {
     const target = playOut(use, mask, turn, memo);
-    let pick = -1;
-    for (let i = 0; i < use.length && pick < 0; i++) {
-      if (!(mask & (1 << i))) continue;
-      const s = use[i] as CountSpot;
-      const keep = turn === 1 ? s.blackSente : s.whiteSente;
-      const next: 1 | 2 = keep ? turn : turn === 1 ? 2 : 1;
-      const v =
-        (turn === 1 ? s.size : -s.size) +
-        playOut(use, mask & ~(1 << i), next, memo);
-      if (v === target) pick = i;
-    }
-    const s = use[pick] as CountSpot;
-    line.push({ spot: pick, by: turn });
+    const hits: number[] = [];
+    for (let i = 0; i < use.length; i++)
+      if (mask & (1 << i) && stepValue(use, mask, turn, i, memo) === target)
+        hits.push(i);
+    const pick = hits[0] as number;
+    line.push({ spot: pick, by: turn, ties: hits.length });
     mask &= ~(1 << pick);
+    const s = use[pick] as CountSpot;
     const keep = turn === 1 ? s.blackSente : s.whiteSente;
     turn = keep ? turn : turn === 1 ? 2 : 1;
   }
