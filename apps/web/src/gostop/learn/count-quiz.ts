@@ -10,6 +10,8 @@
  * - 문제마다 가르치는 개념(`CountConcept`)을 적는다. 판정 `countWith`는 「아는 개념 묶음」으로 센다. 모든 개념을 알면 정확한 셈이고,
  *   시험(count-lessons.test.ts)이 엔진 화면(`viewOf`)과 컴퓨터의 못 본 카드 셈(`tableOf`·`unseenOfMonth`)으로, 확률은 못 본 카드를
  *   하나씩 늘어놓고 세는 셈으로 다시 본다. 개념 하나를 모르면 그 개념 대신 흔히 하는 셈으로 센다.
+ * - 보기는 정답과 이름 붙은 틀린 셈(`WRONG_CALCS`: 그 개념만 모르는 셈과 흔히 하는 틀린 셈)이 낸 값뿐이고, 작은 값부터 둔다
+ *   (차례 있는 보기). 값을 지어 채우지 않는다. 민화투 「남은 패 세기·확률」과 같은 틀이다.
  * - 글 속 숫자는 손으로 적지 않는다. 근거 항목(`CountFact`)이 「대상 이름 + 값」으로 채우고 시험이 다시 센다.
  */
 import {
@@ -25,12 +27,15 @@ import {
   type CountConcept as CoreConcept,
   type Knows as CoreKnows,
   type CountTable,
+  type CountView,
   chainOf,
+  knowingWithout as coreWithout,
   countWith as countCore,
+  DECK_SIZE,
   exactPercent,
   FULL,
-  knowingWithout,
   MONTHS,
+  PER_MONTH,
   percent,
 } from "@/hwatu/learn/count-core";
 
@@ -54,8 +59,6 @@ export interface CountScene {
   captured: [string[], string[]];
   /** 상대가 앞에서 흔들어 보인 카드(지금도 상대 손패에 있다) */
   revealed?: string[];
-  /** 뻑을 묻는 문제: 내가 낼 손패 카드(바닥에 같은 달이 하나 있다) */
-  play?: string;
 }
 
 const ALL_IDS = HWATU_DECK.map((c) => c.id);
@@ -166,18 +169,14 @@ export const scoreOf = (cards: readonly string[]) =>
 /* ───────────────────────── 개념과 아는 셈 ───────────────────────── */
 
 /**
- * 문제가 가르치는 개념과, 모르면 하는 셈
- * 남은 패 세기(G10)
- * - hand: 내 손패도 보이는 카드다(모르면: 손패를 빼지 않고 센다)
- * - floor: 바닥 카드도 보이는 카드다(모르면: 바닥을 빼지 않고 센다)
- * - theirs: 상대의 먹은 패도 보이는 카드다(모르면: 내 먹은 패만 뺀다)
- * - revealed: 상대가 흔들어 보인 카드도 보이는 카드다(모르면: 빼지 않고 센다)
- * 확률(G11)
- * - mixed: 못 본 카드는 상대 손패와 더미에 섞여 있다(모르면: 모두 더미에 있다고 보고 더미 장수로 나눈다. 상대 손패에는 없다고 본다)
- * - flip-ratio: 다음 뒤집을 카드가 ○월일 확률은 못 본 ○월 장수 ÷ 못 본 카드 장수(모르면: 달이 열둘이라 열둘 가운데 하나로 본다)
- * - no-replace: 하나도 쥐지 않았을 확률은 하나씩 볼 때마다 줄어든 분수를 곱한다(모르면: 같은 분수를 거듭 곱한다)
- * - at-least-one: 하나라도 쥐었을 확률은 100%에서 하나도 쥐지 않았을 확률을 뺀다(모르면: 카드마다의 확률을 더한다)
- * - revealed-hand: 흔들어 보인 카드는 상대 손패 자리를 차지한다(모르면: 상대 손패를 모두 모르는 카드로 본다)
+ * 고스톱 단원이 가르치는 개념(공용 `count-core.ts`의 개념 가운데 일부). 셈은 화투 공용 셈이 한다
+ * 두 단원 모두: revealed(흔들어 보인 카드. 그 카드는 보이는 카드이고, 상대 손패 가운데 아는 카드다). 공용 셈의 두 개념
+ *   「revealed」(보이는 카드로 친다)와 「revealed-hand」(상대 손패 자리를 차지한다)를 하나로 합친 것이라, 모르는 셈은 두 효과를 모두 모른다
+ * 남은 패 세기(G10): hand · floor · theirs(상대의 먹은 패도 보이는 카드) · revealed
+ * 확률(G11): unseen-hands(못 본 카드는 상대 손패까지 센다. 못 본 카드 장수와 뒤집을 카드 확률의 분모)
+ *   · no-replace(하나도 쥐지 않았을 확률은 하나씩 줄어드는 분수를 곱한다) · at-least-one(하나라도 쥐었을 확률은 100%에서 뺀다) · revealed
+ * 다음 뒤집을 카드를 열둘 가운데 하나로 보는 셈은 문제의 개념으로 두지 않고 틀린 셈으로만 둔다(뒤집을 카드의 확률은 못 본 카드 장수를
+ * 아는지와 늘 함께 갈린다)
  */
 export type CountConcept = Extract<
   CoreConcept,
@@ -185,59 +184,58 @@ export type CountConcept = Extract<
   | "floor"
   | "theirs"
   | "revealed"
-  | "mixed"
-  | "flip-ratio"
+  | "unseen-hands"
   | "no-replace"
   | "at-least-one"
-  | "revealed-hand"
 >;
 
-/** 고스톱 단원이 가르치는 개념. 셈은 화투 공용 `hwatu/learn/count-core.ts`가 한다(남이 상대 한 사람이라 「남 모두의 손패」는 셈을 바꾸지 않는다) */
-export const COUNT_CONCEPTS: readonly CountConcept[] = [
+export const LEFT_CONCEPTS: readonly CountConcept[] = [
   "hand",
   "floor",
   "theirs",
   "revealed",
-  "mixed",
-  "flip-ratio",
+];
+export const ODDS_CONCEPTS: readonly CountConcept[] = [
+  "unseen-hands",
   "no-replace",
   "at-least-one",
-  "revealed-hand",
+  "revealed",
+];
+export const COUNT_CONCEPTS: readonly CountConcept[] = [
+  ...new Set([...LEFT_CONCEPTS, ...ODDS_CONCEPTS]),
 ];
 
 export type Knows = CoreKnows;
-export { FULL, knowingWithout };
+export { FULL };
 
-const CONCEPT_OF: Partial<Record<Where, CountConcept>> = {
+/** 그 개념들을 모르는 앎. 「revealed」는 흔들어 보인 카드의 두 효과(보이는 카드, 상대 손패 자리)를 함께 모른다 */
+export const knowingWithout = (...missing: CoreConcept[]): Knows =>
+  coreWithout(
+    ...missing.flatMap((c): CoreConcept[] =>
+      c === "revealed" ? ["revealed", "revealed-hand"] : [c],
+    ),
+  );
+
+const CONCEPT_OF: Partial<Record<Where, CoreConcept>> = {
   hand: "hand",
   floor: "floor",
   theirs: "theirs",
   revealed: "revealed",
 };
 
-/** 아는 셈으로 센 값 */
-export interface CountView {
-  /** 달마다 못 본 장수 */
-  left: (m: Month) => number;
-  /** 못 본 카드 장수(확률의 분모). 「mixed」를 모르면 더미 장수 */
-  unseen: number;
-  /** 상대 손패 가운데 내가 모르는 카드 장수 */
-  hidden: number;
-  /** 다음 뒤집을 카드가 ○월일 확률 */
-  flip: (m: Month) => number;
-  /** 상대가 ○월을 하나도 쥐지 않았을 확률 */
-  none: (m: Month) => number;
-  /** 상대가 ○월을 하나라도 쥐었을 확률 */
-  held: (m: Month) => number;
-}
-
 export { chainOf };
 
-/** 공용 셈에 넘기는 맞고 장면: 보이는 곳마다 카드, 상대 손패(흔들어 보인 카드), 더미 */
-export function countTable(scene: CountScene): CountTable {
+/**
+ * 공용 셈에 넘기는 맞고 장면: 보이는 곳마다 카드, 상대 손패(흔들어 보인 카드), 더미.
+ * `drop`의 곳은 보이는 카드로 치지 않는다(「내 먹은 패를 빼지 않음」 같은 틀린 셈)
+ */
+export function countTable(
+  scene: CountScene,
+  drop: readonly Where[] = [],
+): CountTable {
   const counts = countsFor(scene);
   return {
-    places: WHERES.map((w) => {
+    places: WHERES.filter((w) => !drop.includes(w)).map((w) => {
       const concept = CONCEPT_OF[w];
       return {
         cards: cardsAt(scene, w),
@@ -249,27 +247,37 @@ export function countTable(scene: CountScene): CountTable {
   };
 }
 
-export function countWith(scene: CountScene, knows: Knows): CountView {
-  const v = countCore(countTable(scene), knows);
-  return {
-    left: v.left,
-    unseen: v.unseen,
-    hidden: v.hidden(true),
-    flip: v.flip,
-    none: (m) => v.none(m),
-    held: (m) => v.held(m),
-  };
-}
+/** 아는 셈으로 센 값(남은 상대 한 사람이라 `hidden`·`none`·`held`의 「남 모두」는 상대다) */
+export const countWith = (scene: CountScene, knows: Knows): CountView =>
+  countCore(countTable(scene), knows);
 
 /* ───────────────────────── 문제 ───────────────────────── */
 
 /**
  * 묻는 것
- * - left: 못 본 ○월 카드 장수 · unseen: 못 본 카드 장수
- * - flip: 다음 뒤집을 카드가 ○월일 확률 · ppeok: 낼 카드로 뻑이 날 확률(뒤집을 카드가 낼 카드와 같은 달일 확률)
+ * - left: 못 본 ○월 카드 장수 · gwang: 못 본 광 장수 · unseen: 못 본 카드 장수
+ * - flip: 다음 뒤집을 카드가 ○월일 확률
  * - held: 상대가 ○월을 하나라도 쥐었을 확률 · none: 하나도 쥐지 않았을 확률
+ * - heldFromNone: 하나도 쥐지 않았을 확률을 물음에 알려 주고, 하나라도 쥐었을 확률을 묻는다. 맞고는 상대 손패가 못 본 카드의
+ *   3분의 1쯤이라 「하나라도」를 처음부터 셈하게 하면 「하나씩 줄어드는 분수」를 모르는 셈도 늘 값이 달라진다. 알려 준 확률에서
+ *   시작하면 「100%에서 뺀다」 하나로만 갈린다
  */
-export type Asked = "left" | "unseen" | "flip" | "ppeok" | "held" | "none";
+export type Asked =
+  | "left"
+  | "gwang"
+  | "unseen"
+  | "flip"
+  | "held"
+  | "none"
+  | "heldFromNone";
+
+/** 광 카드(카드 자료 차례) */
+export const GWANG_IDS = HWATU_DECK.filter((c) => c.kind === "gwang").map(
+  (c) => c.id,
+);
+/** 못 본 광 장수 */
+export const gwangLeft = (v: Pick<CountView, "seen">) =>
+  GWANG_IDS.filter((id) => !v.seen.includes(id)).length;
 
 export { exactPercent, percent };
 
@@ -277,20 +285,47 @@ export interface CountQuiz {
   concept: CountConcept;
   scene: CountScene;
   asked: Asked;
-  /** 묻는 달(left·flip·held·none). 뻑은 낼 카드의 달 */
+  /** 묻는 달(못 본 카드 장수·광은 달을 묻지 않는다) */
   month?: Month;
-  options: readonly string[];
 }
 
 /** 문제가 묻는 달 */
-export function monthAsked(q: Pick<CountQuiz, "scene" | "asked" | "month">) {
-  if (q.asked === "ppeok") {
-    if (!q.scene.play) throw new Error("뻑 문제에 낼 카드가 없다");
-    return monthOf(q.scene.play);
+export function monthAsked(q: Pick<CountQuiz, "asked" | "month">): Month {
+  if (q.month === undefined) throw new Error(`묻는 달이 없다: ${q.asked}`);
+  return q.month;
+}
+
+const PROBABILITY: ReadonlySet<Asked> = new Set([
+  "flip",
+  "held",
+  "none",
+  "heldFromNone",
+]);
+export const isProbability = (asked: Asked) => PROBABILITY.has(asked);
+
+/** 장수를 묻는가 */
+export const isCount = (asked: Asked) => !PROBABILITY.has(asked);
+
+/** 그 셈으로 센 값(정확한 수). `v`는 아는 셈으로 센 장면 */
+function askedValue(
+  q: Pick<CountQuiz, "scene" | "asked" | "month">,
+  v: CountView,
+): number {
+  // 못 본 카드로 센 장수: 모든 개념을 알면 못 본 카드 장수와 같고, 상대 손패를 빼먹으면 더미 장수가 된다
+  if (q.asked === "unseen") return v.unseenCounted;
+  if (q.asked === "gwang") return gwangLeft(v);
+  const m = monthAsked(q);
+  switch (q.asked) {
+    case "left":
+      return v.left(m);
+    case "flip":
+      return v.flip(m);
+    case "held":
+    case "heldFromNone":
+      return v.held(m);
+    case "none":
+      return v.none(m);
   }
-  if (q.month === undefined && q.asked !== "unseen")
-    throw new Error(`묻는 달이 없다: ${q.asked}`);
-  return q.month as Month;
 }
 
 /** 아는 셈으로 낸 값(정확한 수) */
@@ -298,41 +333,152 @@ export function valueWith(
   q: Pick<CountQuiz, "scene" | "asked" | "month">,
   knows: Knows,
 ): number {
-  const v = countWith(q.scene, knows);
-  switch (q.asked) {
-    case "left":
-      return v.left(monthAsked(q));
-    case "unseen":
-      return v.unseen;
-    case "flip":
-    case "ppeok":
-      return v.flip(monthAsked(q));
-    case "held":
-      return v.held(monthAsked(q));
-    case "none":
-      return v.none(monthAsked(q));
-  }
+  // 알려 준 「하나도 쥐지 않았을 확률」을 100%에서 빼는 셈은 그 확률을 어떻게 셈했는지에 기대지 않는다
+  if (q.asked === "heldFromNone" && knows.has("at-least-one"))
+    return 1 - countWith(q.scene, FULL).none(monthAsked(q));
+  return askedValue(q, countWith(q.scene, knows));
 }
 
 /** 값을 보기 글로 */
 export function optionOf(asked: Asked, value: number): string {
-  return asked === "left" || asked === "unseen" ? `${value}장` : percent(value);
+  return isCount(asked) ? `${value}장` : percent(value);
+}
+
+/**
+ * 이름 붙은 틀린 셈. 보기의 오답은 이 셈들이 낸 값뿐이다(정답과 같은 값은 보기에 따로 두지 않는다)
+ * - 개념 하나만 모르는 셈(`concept`): 그 개념 대신 흔히 하는 셈(공용 `count-core.ts`)
+ * - 흔히 하는 틀린 셈: 묻는 것을 바꿔 읽거나 단원 밖의 셈 버릇
+ */
+export interface WrongCalc {
+  id: string;
+  /** 풀이·시험에 쓰는 이름 */
+  name: string;
+  concept?: CountConcept;
+  /** 이 셈이 낸 값. 이 물음에 쓰지 않는 셈이면 null */
+  value: (q: CountQuiz) => number | null;
+}
+
+const onlyFor =
+  (asked: readonly Asked[], f: (q: CountQuiz) => number) =>
+  (q: CountQuiz): number | null =>
+    asked.includes(q.asked) ? f(q) : null;
+
+const conceptCalc = (
+  concept: CountConcept,
+  name: string,
+  asked: readonly Asked[],
+): WrongCalc => ({
+  id: concept,
+  name,
+  concept,
+  value: onlyFor(asked, (q) => valueWith(q, knowingWithout(concept))),
+});
+
+const full = (scene: CountScene) => countWith(scene, FULL);
+const FLIPS: readonly Asked[] = ["flip"];
+/** 못 본 장수를 세는 물음(그 달, 광) */
+const COUNTING: readonly Asked[] = ["left", "gwang"];
+
+/** 세는 카드 묶음의 장수(그 달이면 한 달 장수, 광이면 광 장수) */
+const groupSize = (q: CountQuiz) =>
+  q.asked === "gwang" ? GWANG_IDS.length : PER_MONTH;
+
+export const WRONG_CALCS: readonly WrongCalc[] = [
+  conceptCalc("hand", "내 손패를 빼지 않음", COUNTING),
+  conceptCalc("floor", "바닥을 빼지 않음", COUNTING),
+  conceptCalc("theirs", "상대 먹은 패를 빼지 않음", [...COUNTING, "unseen"]),
+  {
+    id: "mine",
+    name: "내 먹은 패를 빼지 않음",
+    value: onlyFor(COUNTING, (q) =>
+      askedValue(q, countCore(countTable(q.scene, ["mine"]), FULL)),
+    ),
+  },
+  conceptCalc("revealed", "흔들어 보인 카드를 모르는 카드로 셈", [
+    ...COUNTING,
+    "unseen",
+    "flip",
+    "held",
+    "none",
+  ]),
+  {
+    id: "seen",
+    name: "못 본 카드 대신 보이는 카드를 셈",
+    value: onlyFor(COUNTING, (q) => groupSize(q) - valueWith(q, FULL)),
+  },
+  {
+    id: "nothing",
+    name: "보이는 카드를 빼지 않고 모두 셈",
+    value: onlyFor(COUNTING, groupSize),
+  },
+  conceptCalc("unseen-hands", "못 본 카드를 더미만으로 셈", [
+    "unseen",
+    ...FLIPS,
+  ]),
+  {
+    id: "visible",
+    name: "못 본 카드 대신 보이는 카드 장수를 셈",
+    value: onlyFor(["unseen"], (q) => full(q.scene).seen.length),
+  },
+  {
+    id: "twelve",
+    name: "달이 열둘이라 열둘 가운데 하나로 봄",
+    value: onlyFor(FLIPS, (q) => valueWith(q, knowingWithout("flip-ratio"))),
+  },
+  {
+    id: "whole",
+    name: "화투 전체 장수로 나눔",
+    value: onlyFor(FLIPS, (q) => full(q.scene).left(monthAsked(q)) / DECK_SIZE),
+  },
+  conceptCalc("no-replace", "같은 분수를 거듭 곱함", ["held", "none"]),
+  conceptCalc("at-least-one", "카드마다의 확률을 더함", [
+    "held",
+    "heldFromNone",
+  ]),
+  {
+    id: "flipped",
+    name: "반대쪽 확률을 답함",
+    value: onlyFor(
+      ["held", "none", "heldFromNone"],
+      (q) => 1 - valueWith(q, FULL),
+    ),
+  },
+];
+
+/** 보기 하나: 글, 값, 그 값을 낸 셈(정답이면 「정답」) */
+export interface CountOption {
+  text: string;
+  value: number;
+  calcs: string[];
+}
+
+/** 보기: 정답과 틀린 셈이 낸 값. 같은 글은 하나로 합치고, 작은 값부터 */
+export function countOptionsOf(q: CountQuiz): CountOption[] {
+  const out = new Map<string, CountOption>();
+  const add = (value: number, calc: string) => {
+    const text = optionOf(q.asked, value);
+    const o = out.get(text);
+    if (o) o.calcs.push(calc);
+    else out.set(text, { text, value, calcs: [calc] });
+  };
+  add(valueWith(q, FULL), "정답");
+  for (const w of WRONG_CALCS) {
+    const v = w.value(q);
+    if (v !== null) add(v, w.id);
+  }
+  return [...out.values()].sort((a, b) => a.value - b.value);
 }
 
 /** 판정: 그 앎으로 센 값이 보기와 같은가. 단원 정답과 시험이 함께 쓴다 */
 export const countFits = (q: CountQuiz, option: string, knows: Knows) =>
   optionOf(q.asked, valueWith(q, knows)) === option;
 
-export function fittingOptions(q: CountQuiz, knows: Knows): number[] {
-  return q.options.flatMap((o, i) => (countFits(q, o, knows) ? [i] : []));
-}
-
-/** 정답 번호: 모든 개념을 아는 셈과 같은 보기가 꼭 하나여야 한다 */
-export function countAnswer(q: CountQuiz): number {
-  const fit = fittingOptions(q, FULL);
-  if (fit.length !== 1)
-    throw new Error(`정답이 하나가 아니다: ${q.concept} ${q.options} → ${fit}`);
-  return fit[0] as number;
+export function fittingOptions(
+  q: CountQuiz,
+  options: readonly string[],
+  knows: Knows,
+): number[] {
+  return options.flatMap((o, i) => (countFits(q, o, knows) ? [i] : []));
 }
 
 /* ───────────────────────── 글 속 숫자 ───────────────────────── */
@@ -342,14 +488,19 @@ export function countAnswer(q: CountQuiz): number {
  * - total: 화투 카드 장수 · perMonth: 한 달 카드 장수
  * - shakeHeld: 흔들 때 손에 든 같은 달 장수 · shakeShown: 흔들 때 보이는 장수(엔진 장면으로 센다)
  * - certain: 꼭 일어나는 일의 확률 · never: 일어나지 않는 일의 확률 · hundred: 분수를 %로 적을 때 곱하는 수
+ * - gwangTotal: 광 장수(카드 자료)
  */
 export type RuleFact =
-  | { kind: "total" | "perMonth" | "shakeHeld" | "shakeShown"; shown: string }
+  | {
+      kind: "total" | "perMonth" | "shakeHeld" | "shakeShown" | "gwangTotal";
+      shown: string;
+    }
   | { kind: "certain" | "never" | "hundred"; shown: string };
 
 /**
  * 문제 글의 숫자. 값은 장면에서 센다(시험이 엔진 화면·늘어놓고 세기로 다시 센다)
  * - month: 묻는 달 · seen: ○월 카드가 그곳에 보이는 장수 · place: 그곳에 보이는 카드 장수
+ * - gwangSeen: 그곳에 보이는 광 장수 · gwangLeft: 못 본 광 장수
  * - left: 못 본 ○월 장수 · unseen: 못 본 카드 장수 · opp: 상대 손패 장수 · revealedCount: 흔들어 보인 장수
  * - hidden: 상대 손패 가운데 모르는 장수 · deck: 더미 장수
  * - fraction: 못 본 ○월 ÷ 못 본 카드 · chain: 하나도 쥐지 않았을 확률을 이루는 분수들
@@ -364,10 +515,21 @@ export type QuizFact =
       where: Where;
       shown: string;
     }
-  | { kind: "place"; scene: CountScene; where: Where; shown: string }
+  | {
+      kind: "place" | "gwangSeen";
+      scene: CountScene;
+      where: Where;
+      shown: string;
+    }
   | { kind: "left"; scene: CountScene; month: Month; shown: string }
   | {
-      kind: "unseen" | "opp" | "revealedCount" | "hidden" | "deck";
+      kind:
+        | "unseen"
+        | "opp"
+        | "revealedCount"
+        | "hidden"
+        | "deck"
+        | "gwangLeft";
       scene: CountScene;
       shown: string;
     }
@@ -410,8 +572,6 @@ function shakeHeld(): number {
   throw new Error("엔진이 흔들기를 받지 않는다");
 }
 
-const full = (scene: CountScene) => countWith(scene, FULL);
-
 export const ruleFact = {
   total: (): RuleFact => ({ kind: "total", shown: `${ALL_IDS.length}장` }),
   perMonth: (): RuleFact => ({
@@ -433,6 +593,10 @@ export const ruleFact = {
     shown: percent(1).replace("%", ""),
   }),
   never: (): RuleFact => ({ kind: "never", shown: percent(0) }),
+  gwangTotal: (): RuleFact => ({
+    kind: "gwangTotal",
+    shown: `${GWANG_IDS.length}장`,
+  }),
 };
 
 export const quizFact = {
@@ -453,6 +617,17 @@ export const quizFact = {
     scene,
     where,
     shown: `${cardsAt(scene, where).length}장`,
+  }),
+  gwangSeen: (scene: CountScene, where: Where): QuizFact => ({
+    kind: "gwangSeen",
+    scene,
+    where,
+    shown: `${cardsAt(scene, where).filter((id) => GWANG_IDS.includes(id)).length}장`,
+  }),
+  gwangLeft: (scene: CountScene): QuizFact => ({
+    kind: "gwangLeft",
+    scene,
+    shown: `${gwangLeft(full(scene))}장`,
   }),
   left: (scene: CountScene, month: Month): QuizFact => ({
     kind: "left",
@@ -478,7 +653,7 @@ export const quizFact = {
   hidden: (scene: CountScene): QuizFact => ({
     kind: "hidden",
     scene,
-    shown: `${full(scene).hidden}장`,
+    shown: `${full(scene).hidden(true)}장`,
   }),
   deck: (scene: CountScene): QuizFact => ({
     kind: "deck",
@@ -500,7 +675,7 @@ export const quizFact = {
       kind: "chain",
       scene,
       month,
-      shown: chainOf(v.unseen, v.left(month), v.hidden)
+      shown: chainOf(v.unseen, v.left(month), v.hidden(true))
         .map(([a, b]) => `${a}/${b}`)
         .join(" × "),
     };
