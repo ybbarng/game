@@ -122,8 +122,8 @@ const stepOf = (p: FloorProblem) => {
 
 describe("bench 기록과 단원 자리", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 floor.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
-    // 「무엇을 먹을까」 기록의 소스 + 이 단원 장면 고르기 1(경로를 잘못 적거나 파일이 늘면 바뀐다)
-    expect(floorSourceCount()).toBe(strategySourceCount() + 1);
+    // 「무엇을 먹을까」 기록의 소스 + 이 단원 장면 고르기·조합 찾기 공용 틀 2(경로를 잘못 적거나 파일이 늘면 바뀐다)
+    expect(floorSourceCount()).toBe(strategySourceCount() + 2);
     expect(RECORD.source).toBe(floorSourceHash());
   });
 
