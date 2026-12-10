@@ -1,10 +1,13 @@
 /*
  * 종반 「비숍과 나이트로 메이트」 단원의 글과 그림(docs/26 6절 「비숍과 나이트로 메이트」).
- * 방법은 W 기동 수순(`@game/chess-ai` `kbnk-line.ts`, 영어 위키백과 「Bishop and knight checkmate」)을 위키백과의 세 토막대로
- * 세 단계로 나눠 가르친다. 단계 글의 수는 수순 자료에서 만들어(손으로 적은 수가 없다), 시험이 판에서 다시 둔다.
+ * 방법은 W 기동 수순(`@game/chess-ai` `kbnk-line.ts`, 영어 위키백과 「Bishop and knight checkmate」)을 이 단원이 나눈
+ * 세 단계로 가르친다(위키백과는 수순을 한 덩어리로 보인다). 단계 글의 수는 수순 자료에서 만들어(손으로 적은 수가 없다),
+ * 시험이 판에서 다시 둔다.
  * 연습의 흑(`kbnkDefense`, 메이트 거리 표로 가장 오래 버팀)은 수순의 흑 수를 그대로 둔다(bench `kbnk.strength.ts`).
  * 흑이 수순과 다른 수를 두면 메이트까지 수가 같거나 줄지만(같은 bench), 그 판들을 닫는 사람용 규칙은 아직 없다.
  * 그런 판에서 「수 보기」는 표로 센 가장 빠른 수를 보인다(단계 「수순 밖」).
+ * 「수 보기」 글(`kbnkMoveNote`)은 지금 판에서 둘 수와, 두면 흑 킹이 갈 수 있는 칸을 판에서 세어 보인다. 칸 이름은 둘 수
+ * 자체에서 나오므로 뒤집은 수순(어두운 칸 비숍)에서도 판과 맞다.
  * 시험: `kbnk-lesson.test.ts`(그림·글의 사실을 판에서 다시 셈, 기록의 값), `endgame-terms.test.ts`(용어 순서),
  * `study-text.test.ts`(해요체 + 마침표).
  */
@@ -14,6 +17,7 @@ import {
   type KbnkBoard,
   type KbnkLine,
   type KbnkStage,
+  kbnkBlackMoves,
   kbnkCheck,
   kbnkDrillLines,
   kbnkLineBoard,
@@ -38,7 +42,7 @@ export const KBNK_RULE: Record<KbnkStage, KbnkRule> = {
   mate: "kbnk-mate",
 };
 
-/** 단계마다 수순의 백 수 번호 범위(위키백과의 세 토막) */
+/** 단계마다 수순의 백 수 번호 범위(이 단원이 나눈 단계) */
 export function stageRange(stage: KbnkStage): { from: number; to: number } {
   const numbers = kbnkWLine()
     .white.map((m, i) => ({ stage: m.stage, n: i + 1 }))
@@ -119,33 +123,53 @@ export function kbnkLineEnd(line: KbnkLine): KbnkBoard {
   return move ? kbnkPlay(before, move) : before;
 }
 
-/** 방법의 단계들(수 보기가 보이는 글). 수순 위의 판이면 그 판의 단계, 수순 밖이면 마지막 단계 */
+/**
+ * 방법의 단계들. 단계 글은 칸 이름 없이 그 단계가 하는 일만 말한다(뒤집은 수순에서도 맞게).
+ * 「수 보기」는 이 이름에 `kbnkMoveNote`(지금 판에서 둘 수와 그 까닭)를 붙여 보인다
+ */
 export function kbnkSteps(): MethodStep[] {
-  const walk = stageRange("walk");
-  const box = stageRange("box");
-  const mate = stageRange("mate");
   return [
     {
       rule: "kbnk-walk",
-      name: "흑 킹을 d8까지",
-      text: `나이트 체크와 비숍으로 흑 킹을 7·8번째 가로줄에서 a8 쪽으로 몰아 d8까지 데려와요. 수순의 ${walk.from}~${walk.to}수이고, 수는 「1단계」 쪽에 차례대로 있어요.`,
+      name: "흑 킹을 가장자리를 따라 몰기",
+      text: "나이트 체크와 비숍으로 흑 킹을 잘못된 구석에서 꺼내, 판 가장자리를 따라 바른 구석 쪽으로 몰아요.",
     },
     {
       rule: "kbnk-box",
       name: "바른 구석 둘레에 가두기",
-      text: `내 킹을 d6으로 옮기고, 비숍을 h5(체크)를 거쳐 f7로 옮겨 e8을 막아요. 나이트를 c5를 거쳐 b7로 옮겨 d8을 막고, 내 킹이 c6 → b6으로 따라간 뒤 비숍으로 e6에서 체크해 흑 킹을 b8로 보내요. 수순의 ${box.from}~${box.to}수이고, 수는 「2단계」 쪽에 차례대로 있어요.`,
+      text: "내 킹이 따라가고 나이트와 비숍이 길을 막아, 흑 킹을 바른 구석 둘레에 가둬요.",
     },
     {
       rule: "kbnk-mate",
       name: "메이트",
-      text: `흑 킹이 a8·b8만 오가는 동안 나이트와 비숍으로 메이트해요. 수순의 ${mate.from}~${mate.to}수이고, 수는 「3단계」 쪽에 차례대로 있어요.`,
+      text: "흑 킹이 바른 구석과 그 옆 칸만 오가는 동안 나이트와 비숍으로 체크해 메이트해요.",
     },
     {
       rule: "kbnk-fast",
       name: "수순 밖",
-      text: "판이 수순에 없으면 메이트가 가장 빠른 수를 보여 줘요.",
+      text: "판이 수순에 없어, 메이트가 가장 빠른 수를 보여 줘요.",
     },
   ];
+}
+
+/**
+ * 「수 보기」 글: 지금 판(백 차례)에서 둘 수와 그 까닭. 「나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8·d8로만 갈 수 있어요.」
+ * 체크·메이트와 흑 킹이 갈 수 있는 칸은 그 수를 둔 판에서 센다
+ */
+export function kbnkMoveNote(
+  s: KbnkBoard,
+  move: { from: number; to: number },
+): string {
+  const piece: keyof typeof PIECE_NAME =
+    move.from === s.wk ? "K" : move.from === s.b ? "B" : "N";
+  const after = kbnkPlay(s, move);
+  const what = `${obj(PIECE_NAME[piece])} ${ro(name(move.to))} 옮겨`;
+  if (kbnkMated(after)) return `${what} 체크메이트해요.`;
+  const squares = kbnkBlackMoves(after)
+    .map((m) => name(m.to))
+    .sort();
+  const check = kbnkCheck(after) ? " 체크해요." : "요.";
+  return `${what}${check} 두면 흑 킹은 ${ro(squares.join("·"))}만 갈 수 있어요.`;
 }
 
 /** 단원 쪽들: 맥락 → 비숍 색 구석 → 늘 지킬 것 → W 기동 → 세 단계 → 흑이 다르게 둘 때 → 어두운 칸 비숍 → 다른 메이트 모양. `limit`은 연습에서 메이트해야 하는 수 */
@@ -158,6 +182,8 @@ export function kbnkPages(limit: number): EndgamePage[] {
   const mateStart = kbnkLineBoard(w, mate.from - 1);
   const mirror = kbnkMirrorLine(w);
   const lines = kbnkDrillLines();
+  // W 기동 시작 판의 가장 빠른 메이트(bench 기록, 표로 셈)
+  const fastest = CHECKED.lines[1]?.startDistance ?? w.white.length;
   const first = (line: KbnkLine, n: number) => {
     const m = line.white[n - 1];
     if (!m) throw new Error(`수순에 ${n}수가 없다`);
@@ -192,17 +218,18 @@ export function kbnkPages(limit: number): EndgamePage[] {
       title: "W 기동",
       body: [
         "흑 킹이 잘못된 구석 칸에 있고 내 기물이 그 둘레를 막고 있으면, 판 가장자리를 따라 바른 구석까지 데려가 메이트해요. 이 단원은 그 길로 널리 알려진 **W 기동**을 익혀요. 기동은 기물을 정해진 길로 옮겨 다니며 상대 킹을 모는 것을 말해요. 나이트가 f7 → e5 → d7 → c5 → b7로 옮겨 다니는데, 이 칸들을 이으면 W 글자 모양이라 이런 이름이 붙었어요.",
-        "그림이 W 기동을 시작하는 판이에요. 흑 킹은 잘못된 구석 h8에, 내 킹은 f6, 나이트는 e5, 비숍은 밝은 칸 d3에 있어요. 흑 킹을 7·8번째 가로줄에서 바른 구석 a8 쪽으로 몰아요.",
+        "그림이 W 기동을 시작하는 판이에요. 흑 킹은 잘못된 구석 h8에, 내 킹은 f6, 나이트는 e5, 비숍은 밝은 칸 d3에 있어요. 흑 킹을 6~8번째 가로줄에서 바른 구석 a8 쪽으로 몰아요.",
         `W 기동은 처음부터 정해 둔 수의 줄, 곧 **수순**으로 익혀요. 흑이 가장 오래 버티면 W 기동은 세 단계, 모두 ${w.white.length}수로 메이트해요. ① 흑 킹을 d8까지 데려오고(${walk.from}~${walk.to}수), ② 바른 구석 둘레에 가둔 뒤(${box.from}~${box.to}수), ③ 메이트해요(${mate.from}~${mate.to}수). 다음 쪽부터 단계마다 수를 차례대로 보여요.`,
-        `연습 판 셋은 W 기동 ${KBNK_FINISH_FROM}수째 판(${lines[0]?.white.length}수), 이 그림의 시작 판(${lines[1]?.white.length}수), 비숍이 어두운 칸인 시작 판(${lines[2]?.white.length}수)이에요. 수순대로 두면 셋 모두 ${limit}수보다 적게 걸려요. 흑 킹을 가운데에서 구석 둘레까지 모는 법은 이 단원에서 다루지 않아요.`,
+        `이 시작 판에서 가장 빠른 메이트는 ${fastest}수라, 수순은 그보다 ${w.white.length - fastest}수 길어요.`,
+        `연습 판 셋은 W 기동에서 ${KBNK_FINISH_FROM}수를 둘 차례인 판(${lines[0]?.white.length}수), 이 그림의 시작 판(${lines[1]?.white.length}수), 비숍이 어두운 칸인 시작 판(${lines[2]?.white.length}수)이에요. 수순대로 두면 셋 모두 ${limit}수보다 적게 걸려요.`,
       ],
       fen: kbnkFen(w.start),
     },
     {
       title: "1단계: 흑 킹을 d8까지",
       body: [
-        "나이트 체크와 비숍으로 흑 킹을 7·8번째 가로줄에서 a8 쪽으로 몰아요. 비숍을 h7에 두면 흑 킹은 g8로 돌아가지 못해요. 다만 흑 킹이 g8에 있을 때 비숍을 바로 h7로 옮기면 흑 킹이 잡아 버려요. 그래서 먼저 f5로 옮겨 h7을 막고, 흑 킹이 f8로 떠난 뒤 h7로 옮겨요.",
-        "흑 킹이 d8까지 오면 내 킹을 e6으로 데려와 d7·e7을 막고, 나이트를 d7로 옮겨 b6·b8을 막아요. 흑 킹은 c7 → b7 → c6으로 7·6번째 가로줄까지 나오는데, 수순대로 가는 것이에요. 흑 킹이 b7에 오면 비숍을 d3으로 옮겨 a6·b5를 막고, c6까지 오면 비숍을 e2를 거쳐 f3으로 옮겨 b7·c6을 막아요. 그러면 흑 킹은 d8로 물러나요.",
+        "나이트 체크와 비숍으로 흑 킹을 6~8번째 가로줄에서 a8 쪽으로 몰아요. 비숍을 h7에 두면 흑 킹은 g8로 돌아가지 못해요. 다만 흑 킹이 g8에 있을 때 비숍을 바로 h7로 옮기면 흑 킹이 잡아 버려요. 그래서 먼저 f5로 옮겨 h7을 막고, 흑 킹이 f8로 떠난 뒤 h7로 옮겨요.",
+        "흑 킹이 d8까지 오면 내 킹을 e6으로 데려와 d7·e7을 막고, 나이트를 d7로 옮겨 b6·b8을 막아요. 흑 킹은 c7 → b7 → c6으로 6번째 가로줄까지 나오는데, 수순대로 가는 것이에요. 흑 킹이 b7에 오면 비숍을 d3으로 옮겨 a6·b5를 막고, c6까지 오면 비숍을 e2를 거쳐 f3으로 옮겨 b7·c6을 막아요. 그러면 흑 킹은 d8로 물러나요.",
         ...lineParagraphs(w, walk.from, walk.to),
       ],
       fen: kbnkFen(w.start),

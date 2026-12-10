@@ -187,7 +187,7 @@ describe("W 기동 수순", () => {
     expect(route.slice(0, 5)).toEqual(["f7", "e5", "d7", "c5", "b7"].map(sq));
   });
 
-  it("단계는 위키백과의 세 토막(1~9수, 10~17수, 18~21수)이다", () => {
+  it("이 단원이 나눈 단계는 1~9수, 10~17수, 18~21수다", () => {
     const stages = kbnkWLine().white.map((m) => m.stage);
     expect(stages.filter((s) => s === "walk").length).toBe(9);
     expect(stages.filter((s) => s === "box").length).toBe(8);

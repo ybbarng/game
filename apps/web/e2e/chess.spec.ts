@@ -1331,6 +1331,61 @@ test(
 );
 
 test(
+  "체스 수 배우기: 비숍과 나이트의 어두운 칸 비숍 연습은 「수 보기」 글이 판과 같은 뒤집은 칸을 말하고, 그대로 두면 h8에서 메이트한다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.clock.install();
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "종반");
+    await page
+      .getByRole("button", { name: "비숍과 나이트로 메이트 3번" })
+      .click();
+    // 처음 여는 묶음은 단원부터 읽는다
+    for (let i = 1; i < 10; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await page.getByRole("button", { name: "연습 시작" }).click();
+
+    const status = page.getByRole("status");
+    await expect(status).toHaveText(
+      "흑 킹을 25수 안에 메이트하세요. 지금 1수째예요.",
+      { timeout: 30_000 },
+    );
+    // 첫 「수 보기」: 뒤집은 수순의 첫 수(나이트 d5 → c7)를 고리와 글이 함께 말한다
+    await page.getByRole("button", { name: "수 보기" }).click();
+    await expect(page.getByTestId("endgame-step")).toHaveText(
+      "1. 흑 킹을 가장자리를 따라 몰기: 나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8로만 갈 수 있어요.",
+    );
+    await expect(page.locator('[data-hint="d5"]')).toHaveCount(1);
+    await expect(page.locator('[data-hint="c7"]')).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("chess-bn-dark-show.png") });
+    for (let move = 1; move <= 25; move++) {
+      if (move > 1) await page.getByRole("button", { name: "수 보기" }).click();
+      const step = await page.getByTestId("endgame-step").textContent();
+      const hint = page.locator("[data-hint]");
+      const to = (await hint.nth(1).getAttribute("data-hint")) as string;
+      // 글이 말하는 둘 칸이 고리가 가리키는 칸이다
+      expect(step).toContain(`${to}`);
+      await tapSquare(page, to, false);
+      const next = `흑 킹을 25수 안에 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "체크메이트!", next),
+      );
+      if ((await status.textContent()) === "체크메이트!") break;
+      await page.clock.fastForward(700);
+      await expect(status).toHaveText(next);
+    }
+    await expect(status).toHaveText("체크메이트!");
+    await expect(page.getByText("21수 만에 메이트했어요.")).toBeVisible();
+    await expect(
+      page.getByText("이 시작 판은 가장 빠르면 20수예요."),
+    ).toBeVisible();
+    await page.screenshot({ path: info.outputPath("chess-bn-dark-mate.png") });
+  },
+);
+
+test(
   "체스 수 배우기: 킹과 폰은 방법을 먼저 읽고, 「수 보기」대로 두면 흑이 버텨도 정해진 수 안에 퀸이 된다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {

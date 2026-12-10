@@ -1,5 +1,5 @@
 {
-  "source": "32c832b8f1bf4004",
+  "source": "6c1cf8baebc7025c",
   "limit": 25,
   "table": {
     "longest": 33,
@@ -7,7 +7,7 @@
     "blackLosses": 5594084,
     "darkMismatches": 0,
     "mateInOneMismatches": 0,
-    "mateInOneSamples": 10830,
+    "mateInOneSamples": 10885,
     "known": { "wStart": 20, "deletangStart": 19 }
   },
   "lines": [

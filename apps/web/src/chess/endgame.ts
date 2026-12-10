@@ -80,6 +80,7 @@ import {
   KBNK_RULE,
   type KbnkRule,
   kbnkDrillFen,
+  kbnkMoveNote,
   kbnkPages,
   kbnkSteps,
 } from "./kbnk-lesson";
@@ -535,12 +536,15 @@ export function drillMoves(
   }));
 }
 
-/** 방법이 이 판에서 둘 수(「힌트」·「수 보기」). 룩 둘은 판에 적어 둔 미는 쪽을 이어 쓴다 */
+/**
+ * 방법이 이 판에서 둘 수(「힌트」·「수 보기」). 룩 둘은 판에 적어 둔 미는 쪽을 이어 쓴다.
+ * `note`가 있으면 「수 보기」가 단계 글 대신 그 글(지금 판에서 둘 수와 그 까닭)을 보인다(비숍과 나이트)
+ */
 export function drillGuide(
   piece: EndgamePiece,
   b: DrillBoard,
   tie: Tie = "first",
-): { from: number; to: number; rule: MethodRule } | null {
+): { from: number; to: number; rule: MethodRule; note?: string } | null {
   if (b.rook)
     return piece === "LU" ? lucenaMove(b.rook, tie) : philidorMove(b.rook, tie);
   if (piece === "RR") return ladderMove(rr(b), tie, b.frame ?? null);
@@ -551,11 +555,12 @@ export function drillGuide(
 
 /**
  * 비숍과 나이트 「수 보기」: 연습 수순 위의 판이면 수순의 다음 수(그 단계), 아니면 표로 센 가장 빠른 수(「수순 밖」).
+ * 글(`note`)은 그 수와, 두면 흑 킹이 갈 수 있는 칸을 판에서 센다(`kbnkMoveNote`, 뒤집은 수순에서도 판과 같은 칸).
  * 가장 빠른 수는 표가 있어야 해서, 표가 아직 없으면 수순 밖 판에서는 null
  */
 function kbnkGuide(
   b: DrillBoard,
-): { from: number; to: number; rule: MethodRule } | null {
+): { from: number; to: number; rule: MethodRule; note: string } | null {
   const s = bn(b);
   for (const line of kbnkDrillLines()) {
     const at = kbnkLineMove(line, s);
@@ -564,10 +569,18 @@ function kbnkGuide(
         from: at.move.from,
         to: at.move.to,
         rule: KBNK_RULE[at.move.stage],
+        note: kbnkMoveNote(s, at.move),
       };
   }
   const fast = kbnkFastest(s);
-  return fast ? { from: fast.from, to: fast.to, rule: "kbnk-fast" } : null;
+  return fast
+    ? {
+        from: fast.from,
+        to: fast.to,
+        rule: "kbnk-fast",
+        note: kbnkMoveNote(s, fast),
+      }
+    : null;
 }
 
 /**

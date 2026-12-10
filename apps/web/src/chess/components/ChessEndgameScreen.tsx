@@ -209,7 +209,12 @@ function missText(
   if (miss === "limit" && piece === "BN")
     return {
       status: `흑이 가장 오래 버티면 ${limit}수 안에 메이트할 수 없게 됐어요.`,
-      hint: "W 기동 수순을 단계마다 차례대로 둬요. 「방법 보기」에서 수를 다시 볼 수 있어요.",
+      hint: "W 기동 수순을 단계마다 차례대로 둬요.",
+    };
+  if (miss === "draw" && piece === "BN")
+    return {
+      status: "흑이 바르게 받으면 비기는 판이 됐어요.",
+      hint: "흑이 바르게 받으면 비숍이나 나이트를 잃거나 메이트할 수 없게 돼요. W 기동 수순을 단계마다 차례대로 둬요.",
     };
   if (miss === "rook")
     return {
@@ -418,7 +423,7 @@ function EndgamePractice({
               data-testid="endgame-step"
               className="w-full rounded-xl bg-white/5 p-3 text-left text-sm text-white/85"
             >
-              {`${step + 1}. ${methodSteps(piece)[step]?.name}: ${methodSteps(piece)[step]?.text}`}
+              {`${step + 1}. ${methodSteps(piece)[step]?.name}: ${shown?.note ?? methodSteps(piece)[step]?.text}`}
             </p>
           )}
           <button

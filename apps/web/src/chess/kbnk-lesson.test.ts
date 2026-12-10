@@ -35,6 +35,7 @@ import {
   KBNK_RULE,
   kbnkFen,
   kbnkLineEnd,
+  kbnkMoveNote,
   lineParagraphs,
   stageRange,
 } from "./kbnk-lesson";
@@ -95,7 +96,7 @@ describe("연습 판", () => {
     );
   });
 
-  it("수순 위의 판에서 「수 보기」는 수순의 다음 수와 그 단계를 보인다(표 없이)", () => {
+  it("수순 위의 판에서 「수 보기」는 수순의 다음 수와 그 단계, 그 판에서 센 글을 보인다(뒤집은 수순도, 표 없이)", () => {
     for (const line of kbnkDrillLines()) {
       let s = line.start;
       line.white.forEach((m, i) => {
@@ -105,14 +106,37 @@ describe("연습 판", () => {
           p: s.b,
           n: s.n,
         });
+        const after = kbnkPlay(s, m);
+        const squares = kbnkBlackMoves(after).map((x) => squareName(x.to));
+        // 글이 말하는 칸은 판에서 둘 칸과, 둔 뒤 흑 킹이 갈 수 있는 칸뿐이다
+        const said = guide?.note?.match(/[a-h][1-8]/g) ?? [];
         expect(guide).toEqual({
           from: m.from,
           to: m.to,
           rule: KBNK_RULE[m.stage],
+          note: kbnkMoveNote(s, m),
         });
-        s = { ...kbnkPlay(s, m), bk: line.black[i] ?? s.bk };
+        expect(said).toEqual([squareName(m.to), ...squares.sort()]);
+        expect(guide?.note).toContain(
+          kbnkMated(after) ? "체크메이트" : "갈 수 있어요",
+        );
+        s = { ...after, bk: line.black[i] ?? s.bk };
       });
     }
+  });
+
+  it("어두운 칸 연습의 첫 「수 보기」는 뒤집은 칸(나이트 d5 → c7)을 말한다", () => {
+    const mirror = kbnkDrillLines()[2] as KbnkLine;
+    const s = mirror.start;
+    const guide = drillGuide("BN", { wk: s.wk, bk: s.bk, p: s.b, n: s.n });
+    expect(guide?.note).toBe(
+      "나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8로만 갈 수 있어요.",
+    );
+  });
+
+  it("단계 글에는 칸 이름이 없다(뒤집은 수순에서도 맞게)", () => {
+    for (const step of methodSteps("BN"))
+      expect(`${step.name} ${step.text}`.match(/[a-h][1-8]/g)).toBeNull();
   });
 
   it("수순의 마지막 수는 메이트로 판정한다", () => {
@@ -190,6 +214,13 @@ describe("강의 글이 말하는 사실", () => {
       { from: 18, to: 21 },
     ]);
     expect(pageOf("W 기동").body[2]).toContain(`모두 ${w.white.length}수로`);
+    // 시작 판의 가장 빠른 메이트(표)는 기록의 W 기동 시작 판 값이고, 수순은 그보다 한 수 길다
+    const start = CHECKED.lines[1];
+    expect(start?.start).toBe("Kf6 Bd3 Ne5 kh8");
+    expect(start?.startDistance).toBe(w.white.length - 1);
+    expect(pageOf("W 기동").body[3]).toBe(
+      `이 시작 판에서 가장 빠른 메이트는 ${start?.startDistance}수라, 수순은 그보다 1수 길어요.`,
+    );
   });
 
   it("단계 쪽: 그림은 그 단계 시작 판, 초록 고리는 첫 수, 문단은 그 단계의 수마다 하나", () => {

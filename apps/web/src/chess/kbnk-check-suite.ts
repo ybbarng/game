@@ -7,6 +7,7 @@ import {
   type KbnkBoard,
   type KbnkLine,
   kbnkBlackMoves,
+  kbnkCheck,
   kbnkDefense,
   kbnkDrillLines,
   kbnkIndex,
@@ -131,8 +132,9 @@ export function checkKbnkTable(): KbnkTableCheck {
           if (kbnkIndex(wk, bk, b, n) < 0) continue;
           if (count++ % 997 !== 0) continue;
           const s = { wk, bk, b, n };
+          // 백 차례인데 흑 킹이 체크를 받는 판은 놓일 수 없다. 그 밖의 판은 표가 비김(null)이어도 엔진과 견준다
+          if (kbnkCheck(s)) continue;
           const d = kbnkWhiteDistance(s);
-          if (d === null) continue;
           mateInOneSamples++;
           const engine = mateInOneMoves(parseFen(fenOf(s))).length > 0;
           if (engine !== (d === 1)) mateInOneMismatches++;
