@@ -32,6 +32,7 @@ import {
   kbnkLineBoard,
   kbnkLineMove,
   kbnkMirrorLine,
+  kbnkPhase1Line,
   kbnkPlay,
   kbnkVerdict,
   kbnkWLine,
@@ -239,6 +240,34 @@ describe("가운데에서 W 기동까지(앞 수순)", () => {
       ["N", sq("d3")],
       ["B", sq("e4")],
     ]);
+  });
+
+  it("출처 「Phase 1」 수순(14수)은 규칙에 맞게 둘 수 있고, 앞 수순과 시작 판·처음 다섯 백 수가 같다", () => {
+    const source = kbnkPhase1Line();
+    expect(source.white.length).toBe(14);
+    expect(source.start).toEqual(kbnkDriveLine().start);
+    expect(source.white.slice(0, 5).map((m) => [m.piece, m.to])).toEqual(
+      kbnkDriveLine()
+        .white.slice(0, 5)
+        .map((m) => [m.piece, m.to]),
+    );
+    // 마지막 흑 수 뒤 판(백 차례)까지 엔진 수 만들기로 따라 둔다
+    let s = source.start;
+    source.white.forEach((m, i) => {
+      expect(
+        kbnkWhiteMoves(s).some((x) => x.from === m.from && x.to === m.to),
+      ).toBe(true);
+      s = kbnkPlay(s, m);
+      const reply = source.black[i] as number;
+      expect(kbnkBlackMoves(s).map((x) => x.to)).toContain(reply);
+      s = { ...s, bk: reply };
+    });
+    expect(s).toEqual({
+      wk: sq("f6"),
+      bk: sq("f8"),
+      b: sq("e4"),
+      n: sq("f7"),
+    });
   });
 
   it("12수 뒤 판은 W 기동 수순에서 2수를 둔 판과 같고, 그 뒤는 W 기동 3수째부터 그대로다", () => {

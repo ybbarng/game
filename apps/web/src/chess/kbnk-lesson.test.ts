@@ -96,6 +96,18 @@ describe("확인 기록(bench)", () => {
     expect(set.drills.map((d) => d.limit)).toEqual(kbnkDrillLimits());
   });
 
+  it("앞 수순 12수는 모두 표로 가장 빠른 수이고, 출처 「Phase 1」의 흑 수는 3·4·7수째가 같은 거리의 다른 칸, 11·12수째가 더 빨리 지는 수다", () => {
+    expect(CHECKED.drive.notFastest).toEqual([]);
+    expect(CHECKED.drive.sourceIllegal).toEqual([]);
+    expect(CHECKED.drive.sourceBlack.map((d) => [d.move, d.kind])).toEqual([
+      [3, "tie"],
+      [4, "tie"],
+      [7, "tie"],
+      [11, "shorter"],
+      [12, "shorter"],
+    ]);
+  });
+
   it("가운데 수순 둘: 흑 킹이 수순보다 바른 구석에 가까운 칸으로 가는 응수는 모두 메이트를 앞당긴다", () => {
     for (const r of CHECKED.lines.slice(3)) {
       expect(r.nearRightNotShorter).toEqual([]);
@@ -328,8 +340,11 @@ describe("강의 글이 말하는 사실", () => {
     const s = afterMove(drive, 5);
     expect(s).toMatchObject({ b: sq("e4"), n: sq("d3"), wk: sq("e3") });
     expect(page.body[1]).toBe(
-      "5수 뒤(다음 쪽 그림) 나이트(d3)가 c5·e5를, 비숍(e4)이 d5·f5를 노려 5번째 가로줄의 c5·d5·e5·f5가 막혀요. 내 킹(e3)은 나이트와 비숍 바로 옆에서 둘을 지켜요. 흑 킹은 이 칸들을 지나 가운데로 오지 못해요.",
+      "5수 뒤(다음 쪽 그림) 나이트(d3)가 c5·e5를, 비숍(e4)이 d5·f5를 노려 5번째 가로줄의 c5·d5·e5·f5가 막혀요. 내 킹(e3)은 나이트와 비숍 바로 옆에서 둘을 지켜요. 6번째 가로줄의 흑 킹(e6)은 이 네 칸으로는 아래로 내려오지 못해요.",
     );
+    // 흑 킹 e6에서 한 칸 아래(5번째 가로줄) 칸은 모두 막혀 있다
+    expect(drive.black[4]).toBe(sq("e6"));
+    expect(attacks(s, "d5", "e5", "f5")).toEqual([true, true, true]);
     // 다음 쪽 그림은 5수와 흑 응수 뒤 판이고, 기물 셋은 같은 자리다
     expect(boardOf(pageOf("2단계: 킹으로 밀기").fen as string)).toMatchObject({
       b: s.b,
@@ -394,6 +409,16 @@ describe("강의 글이 말하는 사실", () => {
     expect(page.body[0]).toContain("바른 구석(a8)에 킹 걸음 수로 더 가까운 칸");
     expect(page.body[1]).toContain("f7은 g6, d3은 c4가 돼요");
     expect(page.body[1]).toContain("메이트하는 바른 구석은 h1이 돼요");
+    expect(page.body[1]).toContain(
+      "칸 이름의 글자는 숫자로, 숫자는 글자로 바꿔(a↔1, b↔2 … h↔8)",
+    );
+    expect(page.body[1]).toContain("판 전체(내 킹·비숍·나이트·흑 킹)가");
+    // 글자는 숫자로, 숫자는 글자로: 칸 이름 두 글자를 맞바꾼 것과 같다
+    for (let i = 0; i < 64; i++) {
+      const n = squareName(i);
+      const swapped = `${"abcdefgh"[Number(n[1]) - 1]}${"abcdefgh".indexOf(n[0] as string) + 1}`;
+      expect(squareName(kbnkTranspose(i))).toBe(swapped);
+    }
     expect(squareName(kbnkTranspose(sq("f7")))).toBe("g6");
     expect(squareName(kbnkTranspose(sq("d3")))).toBe("c4");
     const t = mapLine(drive, kbnkTranspose);

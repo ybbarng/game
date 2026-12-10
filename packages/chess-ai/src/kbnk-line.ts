@@ -107,6 +107,18 @@ export const KBNK_DRIVE_START: KbnkBoard = {
   n: square("c1"),
 };
 
+/**
+ * 위키백과 「Phase 1」 수순 그대로(14수, 흑 킹 e3에서 f8까지). 앞 수순은 이 가운데 처음 다섯 백 수만 쓴다.
+ * 흑 수가 가장 오래 버티는 수와 어디서 다른지는 bench(`kbnk-check-suite.ts`)가 센다
+ */
+export const KBNK_PHASE1_TEXT =
+  "Bg2 Kd4 Kd2 Ke5 Ke3 Kf5 Nd3 Kg5 Be4 Kf6 Kd4 Ke6 Kc5 Ke7 Kd5 Kf6 Kd6 Kf7 Ke5 Kg7 Ke6 Kg8 Ne5 Kf8 Kf6 Kg8 Nf7 Kf8";
+
+/** 위키백과 「Phase 1」 수순(시작 판은 앞 수순과 같다) */
+export function kbnkPhase1Line(): KbnkLine {
+  return parseLine(KBNK_DRIVE_START, KBNK_PHASE1_TEXT, kbnkDriveStageOf);
+}
+
 /** 앞 수순 뒤에 이어 두는 W 기동의 첫 백 수 번호(앞 수순 끝 판이 W 기동을 2수 둔 판과 같다) */
 export const KBNK_DRIVE_JOIN = 3;
 

@@ -275,6 +275,8 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
   const knightFifth = fifthRow.filter((at) => knightHits(walled.n, at));
   const bishopFifth = fifthRow.filter((at) => bishopHits(walled, at));
   const pushedTo = drive.black[push.to - 1] as number;
+  // 벽을 세운 수에 흑 킹이 간 칸
+  const wallReply = drive.black[wall.to - 1] as number;
   // 수순이 메이트하는 바른 구석(마지막 흑 수)
   const rightCorner = drive.black.at(-1) as number;
   const corner = drive.black[enter.from - 1] as number;
@@ -336,7 +338,7 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
             .sort((a, b) => a - b)
             .map(name)
             .join("·"),
-        )} 막혀요. 내 킹(${name(walled.wk)})은 나이트와 비숍 바로 옆에서 둘을 지켜요. 흑 킹은 이 칸들을 지나 가운데로 오지 못해요.`,
+        )} 막혀요. 내 킹(${name(walled.wk)})은 나이트와 비숍 바로 옆에서 둘을 지켜요. ${rankOf(wallReply)}번째 가로줄의 흑 킹(${name(wallReply)})은 이 네 칸으로는 아래로 내려오지 못해요.`,
         ...lineParagraphs(drive, wall.from, wall.to),
       ],
       fen: kbnkFen(drive.start),
@@ -365,10 +367,10 @@ export function kbnkPages(limit: number, centerLimit: number): EndgamePage[] {
     {
       title: "흑 킹이 다른 쪽으로 가면",
       body: [
-        `흑 킹이 수순의 칸보다 바른 구석(${name(rightCorner)})에 킹 걸음 수로 더 가까운 칸으로 가면, 메이트까지 남은 수가 수순보다 줄어요. 이때는 잘못된 구석을 거칠 필요가 없어 W 기동을 쓰지 않아요.`,
-        `흑 킹이 8번째 가로줄 대신 h 세로줄을 따라 도망가면, 칸 이름에서 글자와 숫자를 맞바꾼 칸에 둬요. 세로줄 a~h를 가로줄 1~8로 바꾸는 것이라 ${topic(name(knightRoute[1] as number))} ${name(kbnkTranspose(knightRoute[1] as number))}, ${topic(name(walled.n))} ${subj(name(kbnkTranspose(walled.n)))} 돼요. 뒤 W 기동 수순의 칸도 같은 방식으로 바꿔요. 판을 a1–h8 대각선으로 접은 모양이라 비숍 색은 그대로이고, 메이트하는 바른 구석은 ${subj(name(kbnkTranspose(rightCorner)))} 돼요.`,
-        "다른 잘못된 구석이나 비숍이 어두운 칸일 때는, 뒤 「비숍이 어두운 칸이면」 쪽의 네 가지 칸 바꾸기 가운데 그 판에 맞는 것으로 이 수순의 칸을 바꿔 둬요.",
-        "연습에서 판이 수순과 달라지면 연습 화면의 「수 보기」 단추를 눌러요. 메이트가 가장 빠른 수를 보여 줘요.",
+        `흑 킹이 수순의 칸보다 바른 구석(${name(rightCorner)})에 킹 걸음 수로 더 가까운 칸으로 가면, 메이트까지 남은 수가 수순보다 줄어요.`,
+        `판 전체(내 킹·비숍·나이트·흑 킹)가 수순의 어느 판을 a1–h8 대각선으로 접은 모양이면, 칸 이름의 글자는 숫자로, 숫자는 글자로 바꿔(a↔1, b↔2 … h↔8) 수순대로 둬요. 예를 들어 ${topic(name(knightRoute[1] as number))} ${name(kbnkTranspose(knightRoute[1] as number))}, ${topic(name(walled.n))} ${subj(name(kbnkTranspose(walled.n)))} 돼요. 비숍 색은 그대로이고, 메이트하는 바른 구석은 ${subj(name(kbnkTranspose(rightCorner)))} 돼요. 기물 하나라도 그 자리에 없으면 이렇게 바꿔 둘 수 없어요.`,
+        "판 전체가 수순의 어느 판을 좌우나 위아래로 뒤집은 모양일 때도, 뒤 「비숍이 어두운 칸이면」 쪽의 칸 바꾸기로 수순대로 둬요.",
+        "그 밖에 판이 수순과 달라지면 연습 화면의 「수 보기」 단추를 눌러요. 메이트가 가장 빠른 수를 보여 줘요.",
       ],
     },
     {

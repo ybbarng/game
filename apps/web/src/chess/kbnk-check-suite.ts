@@ -6,17 +6,22 @@ import {
   KBNK_SIZE,
   type KbnkBoard,
   type KbnkLine,
+  kbnkBlackDistance,
   kbnkBlackMoves,
   kbnkCheck,
   kbnkDefense,
   kbnkDrillLines,
   kbnkDriveLength,
+  kbnkDriveLine,
   kbnkIndex,
+  kbnkLineBoard,
   kbnkMirror,
+  kbnkPhase1Line,
   kbnkPlay,
   kbnkTable,
   kbnkVerdict,
   kbnkWhiteDistance,
+  kbnkWhiteMoves,
   kbnkWLine,
 } from "@game/chess-ai";
 import { mateInOneMoves, parseFen } from "@game/chess-engine";
@@ -65,9 +70,66 @@ export interface KbnkLineCheck {
   nearRightChecked: number;
 }
 
+/** 가운데에서 몰기(앞 수순)와 출처 「Phase 1」 수순 확인 */
+export interface KbnkDriveCheck {
+  /** 앞 수순의 백 수 가운데 표로 가장 빠른 수(메이트 거리가 1 주는 수)가 아닌 것(0이어야 한다) */
+  notFastest: string[];
+  /** 출처 수순에서 둘 수 없는 수(0이어야 한다) */
+  sourceIllegal: string[];
+  /** 출처 수순의 흑 수가 가장 오래 버티는 수와 다른 곳: 흑 수 번호, 출처 칸, 가장 오래 버티는 칸, 같은 거리(tie)인지 더 빨리 지는지(shorter) */
+  sourceBlack: {
+    move: number;
+    source: string;
+    longest: string;
+    kind: "tie" | "shorter";
+  }[];
+}
+
 export interface KbnkCheck {
   table: KbnkTableCheck;
   lines: KbnkLineCheck[];
+  drive: KbnkDriveCheck;
+}
+
+/** 앞 수순이 표로 가장 빠른 수인지, 출처 「Phase 1」 수순의 흑 수가 가장 오래 버티는 수와 어디서 다른지 */
+export function checkKbnkDrive(): KbnkDriveCheck {
+  const drive = kbnkDriveLine();
+  const notFastest: string[] = [];
+  for (let i = 0; i < kbnkDriveLength(); i++) {
+    const before = kbnkLineBoard(drive, i);
+    const move = drive.white[i] as KbnkLine["white"][number];
+    const d = kbnkWhiteDistance(before);
+    const after = kbnkBlackDistance(kbnkPlay(before, move));
+    if (d === null || after !== d - 1)
+      notFastest.push(`${i + 1}수 ${name(move.to)}: ${d} → ${after}`);
+  }
+  const source = kbnkPhase1Line();
+  const sourceIllegal: string[] = [];
+  const sourceBlack: KbnkDriveCheck["sourceBlack"] = [];
+  let s = source.start;
+  source.white.forEach((move, i) => {
+    if (
+      !kbnkWhiteMoves(s).some((m) => m.from === move.from && m.to === move.to)
+    )
+      sourceIllegal.push(`${i + 1}수 백 ${name(move.to)}`);
+    s = kbnkPlay(s, move);
+    const reply = source.black[i] as number;
+    if (!kbnkBlackMoves(s).some((m) => m.to === reply))
+      sourceIllegal.push(`${i + 1}수 흑 ${name(reply)}`);
+    const pick = kbnkDefense(s);
+    if (pick && pick.to !== reply) {
+      const mine = kbnkWhiteDistance({ ...s, bk: reply }) ?? 0;
+      const best = kbnkWhiteDistance({ ...s, bk: pick.to }) ?? 0;
+      sourceBlack.push({
+        move: i + 1,
+        source: name(reply),
+        longest: name(pick.to),
+        kind: mine === best ? "tie" : "shorter",
+      });
+    }
+    s = { ...s, bk: reply };
+  });
+  return { notFastest, sourceIllegal, sourceBlack };
 }
 
 const name = (i: number) =>
@@ -239,5 +301,6 @@ export function checkKbnk(limits: readonly number[]): KbnkCheck {
     lines: kbnkDrillLines().map((line, i) =>
       checkKbnkLine(line, limits[i] as number),
     ),
+    drive: checkKbnkDrive(),
   };
 }

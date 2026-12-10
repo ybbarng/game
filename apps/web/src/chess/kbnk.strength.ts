@@ -44,6 +44,8 @@ describe.runIf(!UPDATE)("비숍·나이트 메이트: 표와 연습 수순 확�
       expect(line.longerElsewhere).toEqual([]);
       expect(line.nearRightNotShorter).toEqual([]);
     }
+    expect(now.drive.notFastest).toEqual([]);
+    expect(now.drive.sourceIllegal).toEqual([]);
   });
 });
 
