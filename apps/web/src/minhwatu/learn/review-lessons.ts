@@ -212,7 +212,7 @@ function reasonLine(p: ReviewProblem, tags: string[], say: Say): string {
   const answer = p.options[0] as Move;
   const a = optionName(tags[0] as string);
   const n = optionName(tags[1] as string);
-  const naive = `${conceptName(p.concept)}를 모르면 ${subj(n)} 더 손해로 보여요.`;
+  const naive = `${obj(conceptName(p.concept))} 모르면 ${subj(n)} 더 손해로 보여요.`;
   if (p.concept === "feed") {
     const fed = feedTarget(scene, answer.card, true);
     if (!fed) throw new Error("정답 카드가 남의 약 카드가 아니다");
