@@ -79,7 +79,12 @@ export function statOf(p: RecordedProblem, option: number) {
 export const gapOf = (p: RecordedProblem, option: number) =>
   p.comparison.gaps[statOf(p, option).index]?.diff ?? Number.NaN;
 
-export const pointsText = (x: number) => `${x.toFixed(1)}점`;
+/**
+ * 점수 차이 글(소수 첫째 자리). 굴려 보기 기준이 「보인 값으로도 5점 넘게」를 `Math.round(x × 10) / 10`으로 보니 글도 같은
+ * 반올림을 쓴다(`toFixed`는 5.05를 「5.0」으로 보여 기준과 어긋났다)
+ */
+export const pointsText = (x: number) =>
+  `${(Math.round(x * 10) / 10).toFixed(1)}점`;
 
 export const ruleFact = {
   kindPoints: (card: Kind): RuleFact => ({

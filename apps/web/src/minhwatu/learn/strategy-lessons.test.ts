@@ -384,7 +384,7 @@ function computed(fact: StrategyFact): string {
       const o = p?.options[fact.option];
       const i =
         p?.comparison.stats.findIndex((s) => o && sameMove(s.move, o)) ?? -1;
-      return `${p?.comparison.gaps[i]?.diff.toFixed(1)}점`;
+      return `${(Math.round((p?.comparison.gaps[i]?.diff ?? Number.NaN) * 10) / 10).toFixed(1)}점`;
     }
     case "yakWorth": {
       // 그 약 카드만 먹은 사람이 셋이서 정산에서 약으로 받는 점수(엔진 scoreRound의 약 주고받기)

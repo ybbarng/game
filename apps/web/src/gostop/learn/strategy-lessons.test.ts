@@ -591,7 +591,7 @@ function computed(fact: StrategyFact): string {
     case "gap": {
       const p = rawProblem(fact.problem);
       if (!p) throw new Error("기록에 없는 문제");
-      return `${gapOf(p, fact.option).toFixed(1)}점`;
+      return `${(Math.round(gapOf(p, fact.option) * 10) / 10).toFixed(1)}점`;
     }
     case "bak": {
       const p = rawProblem(fact.problem);

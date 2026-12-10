@@ -798,13 +798,14 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("단원 id와 문제 수, 배우기 목록 자리: 「바닥에 둘 때」와 「실전」 사이에 차례로", () => {
+  it("단원 id와 문제 수, 배우기 목록 자리: 「바닥에 둘 때」와 「광 먼저냐 약 먼저냐」 사이에 차례로", () => {
     expect(LESSONS.map((l) => l.id)).toEqual(["count-left", "count-odds"]);
     expect(QUIZZES.length).toBeGreaterThanOrEqual(20);
     const ids = minhwatuLessons().map((l) => l.id);
     expect(ids.slice(ids.indexOf("strategy-floor") + 1)).toEqual([
       "count-left",
       "count-odds",
+      "strategy-order",
       "real",
     ]);
   });

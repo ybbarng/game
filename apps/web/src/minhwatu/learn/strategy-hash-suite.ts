@@ -29,15 +29,36 @@ const SOURCES: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** 「바닥에 둘 때」 기록(floor-bench.json)은 위 소스에 그 단원 장면 고르기를 더한 것에 기댄다 */
+/** 「바닥에 둘 때」 기록(floor-bench.json)은 위 소스에 그 단원 장면 고르기와 조합 찾기 공용 틀을 더한 것에 기댄다 */
 const FLOOR_SOURCES: Record<string, string> = {
   ...SOURCES,
-  ...import.meta.glob(["./floor-select-suite.ts"], {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }),
+  ...import.meta.glob(
+    ["./floor-select-suite.ts", "../../hwatu/learn/strategy-combo-suite.ts"],
+    { query: "?raw", import: "default", eager: true },
+  ),
 };
+
+/**
+ * 「광 먼저냐 약 먼저냐」 기록(order-bench.json)은 위 소스에 그 단원 판정·장면 고르기, 빼앗길 확률 공용 셈, 조합 찾기 공용 틀을
+ * 더한 것에 기댄다
+ */
+const ORDER_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(
+    [
+      "./order-quiz.ts",
+      "./order-select-suite.ts",
+      "../../hwatu/learn/count-core.ts",
+      "../../hwatu/learn/strategy-combo-suite.ts",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
+};
+
+/** 「광 먼저냐 약 먼저냐」 기록의 소스 지문 */
+export const orderSourceHash = () => hashOf(ORDER_SOURCES);
+/** 지문에 든 「광 먼저냐 약 먼저냐」 소스 파일 수 */
+export const orderSourceCount = () => Object.keys(ORDER_SOURCES).length;
 
 /** 소스 내용 지문(경로 차례로 경로와 내용을 이어 FNV-1a 32비트 두 벌로 센 16자리) */
 export const strategySourceHash = () => hashOf(SOURCES);
