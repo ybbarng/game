@@ -1,5 +1,5 @@
 {
-  "source": "e5f026c77f3df27b",
+  "source": "79cce9903f0f2510",
   "games": 800000,
   "seedStart": 50000,
   "worlds": 600,
@@ -42,7 +42,7 @@
         ]
       },
       "options": [{ "card": "10p" }, { "card": "06a" }, { "card": "05p" }],
-      "at": 1,
+      "at": 2,
       "comparison": {
         "worlds": 600,
         "seed": 50099,
@@ -120,7 +120,7 @@
         ]
       },
       "options": [{ "card": "06q" }, { "card": "06a" }, { "card": "02p" }],
-      "at": 0,
+      "at": 2,
       "comparison": {
         "worlds": 600,
         "seed": 50103,
@@ -220,7 +220,7 @@
         ]
       },
       "options": [{ "card": "04p" }, { "card": "04r" }, { "card": "02p" }],
-      "at": 2,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 50198,
@@ -410,7 +410,7 @@
         ]
       },
       "options": [{ "card": "02a" }, { "card": "12a" }, { "card": "05q" }],
-      "at": 2,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 50515,
@@ -637,7 +637,7 @@
         "captured": [[], ["02a", "02q", "08q", "08a"]]
       },
       "options": [{ "card": "04r" }, { "card": "01g" }, { "card": "06r" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 50789,
@@ -754,7 +754,7 @@
         ]
       },
       "options": [{ "card": "03q" }, { "card": "07r" }, { "card": "05q" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 50824,
@@ -863,7 +863,7 @@
         ]
       },
       "options": [{ "card": "04r" }, { "card": "05p" }, { "card": "07r" }],
-      "at": 1,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 50933,
@@ -928,7 +928,7 @@
         ]
       },
       "options": [{ "card": "05p" }, { "card": "10r" }, { "card": "10q" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 51020,
@@ -1199,7 +1199,7 @@
         ]
       },
       "options": [{ "card": "07p" }, { "card": "07r" }, { "card": "03p" }],
-      "at": 2,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 51445,
@@ -1444,7 +1444,7 @@
         ]
       },
       "options": [{ "card": "08p" }, { "card": "05a" }, { "card": "06q" }],
-      "at": 1,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 51970,
@@ -1723,7 +1723,7 @@
         ]
       },
       "options": [{ "card": "04r" }, { "card": "03p" }, { "card": "01r" }],
-      "at": 1,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 55952,
@@ -1803,7 +1803,7 @@
         ]
       },
       "options": [{ "card": "04p" }, { "card": "03g" }, { "card": "01p" }],
-      "at": 0,
+      "at": 2,
       "comparison": {
         "worlds": 600,
         "seed": 56898,
