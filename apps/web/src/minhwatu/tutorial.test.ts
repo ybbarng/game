@@ -92,11 +92,12 @@ describe("민화투 튜토리얼 장면", () => {
       }
   });
 
-  it("첫 화면이 단원 수를 세는 id 목록은 만든 단원의 id와 같다(나누기와 뒤집기는 「뒤집기와 고르기」 뒤, 약 알아보기와 판 점수 세 단원은 「약」 뒤)", () => {
+  it("첫 화면이 단원 수를 세는 id 목록은 만든 단원의 id와 같다(카드 점수 세기는 「카드 점수」 뒤, 나누기와 뒤집기는 「뒤집기와 고르기」 뒤, 약 알아보기와 판 점수 세 단원은 「약」 뒤, 남은 패 세기와 확률은 「약 막기」 뒤)", () => {
     expect(MINHWATU_LESSON_IDS).toEqual(minhwatuLessons().map((l) => l.id));
     expect(MINHWATU_LESSON_IDS).toEqual([
       "intro",
       "points",
+      "points-count",
       "flip",
       "turn-cases",
       "yak",
@@ -105,6 +106,8 @@ describe("민화투 튜토리얼 장면", () => {
       "settle-yak",
       "settle-yaks",
       "block",
+      "count-left",
+      "count-odds",
       "real",
     ]);
   });
