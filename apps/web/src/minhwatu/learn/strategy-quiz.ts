@@ -31,6 +31,7 @@ import {
   PLAYERS,
   YAKS,
   type YakScene,
+  yakCardShortcuts,
   yakHave,
   yakValue,
 } from "./yak-quiz";
@@ -329,23 +330,8 @@ export function moreShortcuts(): Shortcut<Move, YakScene>[] {
     extreme("낼 카드 점수가 가장 작은 보기", (_s, m) => cardPoints(m.card), -1),
     extreme("낼 카드 점수가 가장 큰 보기", (_s, m) => cardPoints(m.card), 1),
   );
-  // 약 카드를 가져오는 보기(낸 카드나 먹는 바닥 카드에 약 카드가 있다)를 고른다·피한다
-  const takesYak = (scene: YakScene | undefined, m: Move) => {
-    if (!scene) throw new Error("먹는 카드를 보는 지름길에 장면이 없다");
-    return capturesOf(scene, m).some((id) =>
-      YAKS.some(({ id: y }) => YAK_CARDS[y].includes(id)),
-    );
-  };
-  out.push(
-    {
-      name: "약 카드를 먹는 보기",
-      pick: (shown, scene) => matching(shown, (m) => takesYak(scene, m)),
-    },
-    {
-      name: "약 카드를 먹지 않는 보기",
-      pick: (shown, scene) => matching(shown, (m) => !takesYak(scene, m)),
-    },
-  );
+  // 약 카드를 가져오는 보기를 고른다·피한다(약 막기 단원과 같은 셈)
+  out.push(...yakCardShortcuts());
   return out;
 }
 

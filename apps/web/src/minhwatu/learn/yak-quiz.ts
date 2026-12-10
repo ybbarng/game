@@ -353,10 +353,35 @@ export function takenShortcuts(): Shortcut<Move, YakScene>[] {
       return matching(shown, (_m) => false).filter((i) => pts[i] === top);
     },
   });
+  out.push(...yakCardShortcuts());
   return out;
 }
 
-/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 가져오는 카드) */
+/**
+ * 약 카드를 가져오는(낸 카드나 먹는 바닥 카드에 약 카드가 있는) 보기를 고른다·피한다. 「약 카드를 먹으면 좋다」는 약 단원에서
+ * 배운 것이라, 전략 단원 문제는 그 셈만으로 풀리지 않게 오답 보기에도 약 카드를 먹는 장면이 섞여야 한다(고스톱 「먹는 카드
+ * 종류」 지름길과 같은 결). 약 막기와 「무엇을 먹을까」가 함께 쓴다
+ */
+export function yakCardShortcuts(): Shortcut<Move, YakScene>[] {
+  const takesYak = (scene: YakScene | undefined, m: Move) => {
+    if (!scene) throw new Error("먹는 카드를 보는 지름길에 장면이 없다");
+    return capturesOf(scene, m).some((id) =>
+      YAKS.some(({ id: y }) => YAK_CARDS[y].includes(id)),
+    );
+  };
+  return [
+    {
+      name: "약 카드를 먹는 보기",
+      pick: (shown, scene) => matching(shown, (m) => takesYak(scene, m)),
+    },
+    {
+      name: "약 카드를 먹지 않는 보기",
+      pick: (shown, scene) => matching(shown, (m) => !takesYak(scene, m)),
+    },
+  ];
+}
+
+/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 약 카드, 가져오는 카드) */
 export const shortcutHits = (
   problems: readonly ShortcutProblem<Move, YakScene>[],
 ) => sharedShortcutHits(problems, takenShortcuts, capturesOf);
