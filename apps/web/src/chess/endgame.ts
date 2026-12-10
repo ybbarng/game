@@ -16,7 +16,8 @@
  * 비기는 판을 만들 수 있게 되거나 아무도 지키지 않는 내 룩을 잡을 수 있게 되거나 정해진 수를 넘기면 실패. 방법은
  * `lucenaMove`, 글은 `rook-lesson.ts`, 흑은 `lucenaDefense`(지키지 않은 룩 잡기 → 바로 비기는 수 → 방법이 이기기까지
  * 가장 오래 걸리는 수). 시험은 `lucena-lesson.test.ts`.
- * 비숍과 나이트(BN)는 W 기동 수순(`@game/chess-ai` `kbnk-line.ts`)으로 흑 킹을 바른 구석으로 몰아 메이트하면 성공. 글은
+ * 비숍과 나이트(BN)는 가운데에서 구석 둘레로 모는 수순과 W 기동 수순(`@game/chess-ai` `kbnk-line.ts`)으로 흑 킹을
+ * 바른 구석으로 몰아 메이트하면 성공. 정해진 수는 연습마다 다르다(`kbnkDrillLimits`). 글은
  * `kbnk-lesson.ts`, 흑은 킹+비숍+나이트 대 킹 메이트 거리 표로 가장 오래 버틴다(`kbnkDefense`). 판정은 `kbnkVerdict`:
  * 스테일메이트·비숍이나 나이트를 내줌·비기는 판은 실패, 흑이 가장 오래 버티면 정해진 수 안에 메이트할 수 없게 된 수도
  * 실패(limit). 표는 몇 초 걸려 화면이 일꾼(`kbnk-load.ts`)에서 만든다. 시험은 `kbnk-lesson.test.ts`, 표·수순 확인은 bench.
@@ -141,8 +142,9 @@ export const DRILL_GOAL: Record<
  * bench(`chess-ai` `rook-ending.strength.ts`)가 확인했다.
  * 루세나는 이기는 판을 만들 때까지의 수다. 방법대로 두면 강의 범위 490판(거울 포함) 모두에서 흑이 어떻게 두어도 10수 안에
  * 이긴다(bench)
- * 비숍과 나이트는 W 기동 수순(21수, 흑이 가장 오래 버틸 때)에 몇 수 여유를 둔 수다. 연습 판 셋 모두에서 수순대로 두면
- * 흑 컴퓨터가 수순 그대로 받아 이 수 안에 메이트한다(bench `kbnk.strength.ts`)
+ * 비숍과 나이트는 W 기동 수순(21수, 흑이 가장 오래 버틸 때)에 몇 수 여유를 둔 수다. 흑 킹이 W 기동 둘레에 있는 연습 판
+ * 셋 모두에서 수순대로 두면 흑 컴퓨터가 수순 그대로 받아 이 수 안에 메이트한다(bench `kbnk.strength.ts`). 흑 킹이 가운데에
+ * 있는 연습 판 둘은 따로 `KBNK_CENTER_LIMIT`
  */
 export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {
   Q: 25,
@@ -153,6 +155,13 @@ export const ENDGAME_LIMIT: Record<EndgamePiece, number> = {
   PH: 12,
   BN: 25,
 };
+
+/**
+ * 비숍과 나이트에서 흑 킹이 가운데에 있는 연습 판 둘의 정해진 수. W 기동 전체 연습과 같은 여유를 둔다: 시작 판의
+ * 메이트 거리(표) + (W 기동 전체 연습의 정해진 수 − 그 시작 판의 메이트 거리). 두 거리는 bench 기록에 있고
+ * `kbnk-lesson.test.ts`가 이 값이 그 셈과 같은지 본다
+ */
+export const KBNK_CENTER_LIMIT = 35;
 
 /** 기물 이름. 뒤 조사는 조사 도우미로 고른다(룩 둘의 「잡을 수 있는 룩」도 「룩」) */
 export const PIECE_WORD: Record<EndgamePiece, string> = {
@@ -251,7 +260,7 @@ export function endgamePages(piece: EndgamePiece): EndgamePage[] {
   if (piece === "P") return pawnPages(ENDGAME_LIMIT.P);
   if (piece === "PH") return philidorPages(ENDGAME_LIMIT.PH);
   if (piece === "LU") return lucenaPages(ENDGAME_LIMIT.LU);
-  if (piece === "BN") return kbnkPages(ENDGAME_LIMIT.BN);
+  if (piece === "BN") return kbnkPages(ENDGAME_LIMIT.BN, KBNK_CENTER_LIMIT);
   const P = PIECE_WORD[piece];
   const K = piece;
   const limit = ENDGAME_LIMIT[piece];
@@ -344,6 +353,8 @@ export interface EndgameDrill {
   piece: EndgamePiece;
   /** 시작 판(백 차례) */
   fen: string;
+  /** 정해진 수(이 수 안에 끝내면 성공) */
+  limit: number;
 }
 
 export interface EndgameSet {
@@ -354,12 +365,28 @@ export interface EndgameSet {
   drills: readonly EndgameDrill[];
 }
 
-const drills = (piece: EndgamePiece, fens: readonly string[]): EndgameDrill[] =>
+/** 연습들. `limits`가 없으면 모두 그 기물의 정해진 수(`ENDGAME_LIMIT`) */
+const drills = (
+  piece: EndgamePiece,
+  fens: readonly string[],
+  limits?: readonly number[],
+): EndgameDrill[] =>
   fens.map((fen, i) => ({
     id: `end-${piece.toLowerCase()}-${i + 1}`,
     piece,
     fen,
+    limit: limits?.[i] ?? ENDGAME_LIMIT[piece],
   }));
+
+/** 비숍과 나이트 연습 수순마다 정해진 수: 흑 킹이 W 기동 둘레에 있는 셋은 `ENDGAME_LIMIT.BN`, 가운데에 있는 둘은 `KBNK_CENTER_LIMIT` */
+export const kbnkDrillLimits = (): number[] =>
+  kbnkDrillLines().map((line) =>
+    kbnkDriveStarts(line) ? KBNK_CENTER_LIMIT : ENDGAME_LIMIT.BN,
+  );
+
+/** 가운데에서 시작하는 수순인가(첫 수가 「벽 세우기」) */
+const kbnkDriveStarts = (line: { white: readonly { stage: string }[] }) =>
+  line.white[0]?.stage === "wall";
 
 /** 연습 묶음. 흑 킹이 가운데에 있고 내 킹·기물이 멀리 있는 판부터 */
 export const ENDGAME_SETS: readonly EndgameSet[] = [
@@ -439,10 +466,11 @@ export const ENDGAME_SETS: readonly EndgameSet[] = [
     id: "end-bn",
     piece: "BN",
     title: "비숍과 나이트로 메이트",
-    summary: `킹과 비숍·나이트로 흑 킹을 비숍 색 구석으로 몰아 ${ENDGAME_LIMIT.BN}수 안에 메이트해요. 나이트가 W 모양으로 옮겨 다니는 수순을 익혀요.`,
-    // W 기동 뒤쪽(바른 구석 둘레에서 메이트) → W 기동 전체(밝은 칸 비숍) → 좌우로 뒤집은 W 기동(어두운 칸 비숍).
-    // 셋 모두 수순대로 두면 흑 컴퓨터가 수순 그대로 받는다(bench `kbnk.strength.ts`)
-    drills: drills("BN", kbnkDrillLines().map(kbnkDrillFen)),
+    summary: `킹과 비숍·나이트로 판 가운데의 흑 킹을 비숍 색 구석으로 몰아 메이트해요. 나이트가 W 모양으로 옮겨 다니는 수순을 익혀요.`,
+    // W 기동 뒤쪽(바른 구석 둘레에서 메이트) → W 기동 전체(밝은 칸 비숍) → 좌우로 뒤집은 W 기동(어두운 칸 비숍) →
+    // 가운데에서 메이트까지(밝은 칸 비숍) → 좌우로 뒤집은 것(어두운 칸 비숍).
+    // 다섯 모두 수순대로 두면 흑 컴퓨터가 수순 그대로 받는다(bench `kbnk.strength.ts`)
+    drills: drills("BN", kbnkDrillLines().map(kbnkDrillFen), kbnkDrillLimits()),
   },
 ];
 
@@ -722,12 +750,13 @@ export function judgeDrill(
   before: DrillBoard,
   move: { from: number; to: number },
   step: number,
+  limit: number = ENDGAME_LIMIT[piece],
 ): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
   if (piece === "PH") return judgePhilidor(before, move, step);
   if (piece === "LU") return judgeLucena(before, move, step);
   if (piece === "BN") {
     // 판정과 bench 확인이 같은 함수(`kbnkVerdict`)를 쓴다
-    const v = kbnkVerdict(bn(before), move, step, ENDGAME_LIMIT.BN);
+    const v = kbnkVerdict(bn(before), move, step, limit);
     if (v === "mate") return { verdict: "solved" };
     if (v === "next") return { verdict: "next" };
     return { verdict: "wrong", miss: v };
@@ -749,8 +778,7 @@ export function judgeDrill(
     if (kxkDefense(piece, b.wk, b.bk, b.p)?.capture)
       return { verdict: "wrong", miss: "lost" };
   }
-  if (step + 1 >= ENDGAME_LIMIT[piece])
-    return { verdict: "wrong", miss: "limit" };
+  if (step + 1 >= limit) return { verdict: "wrong", miss: "limit" };
   return { verdict: "next" };
 }
 

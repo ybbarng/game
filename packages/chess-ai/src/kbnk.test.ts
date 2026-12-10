@@ -22,12 +22,17 @@ import {
   kbnkWhiteMoves,
 } from "./kbnk";
 import {
+  KBNK_DRIVE_JOIN,
+  KBNK_DRIVE_START,
   KBNK_FINISH_FROM,
   type KbnkLine,
   kbnkDrillLines,
+  kbnkDriveLength,
+  kbnkDriveLine,
   kbnkLineBoard,
   kbnkLineMove,
   kbnkMirrorLine,
+  kbnkPhase1Line,
   kbnkPlay,
   kbnkVerdict,
   kbnkWLine,
@@ -194,21 +199,108 @@ describe("W 기동 수순", () => {
     expect(stages.filter((s) => s === "mate").length).toBe(4);
   });
 
-  it("연습 수순 셋: 뒤쪽 수순은 W 기동 뒤쪽과 같은 판에서 시작하고, 셋 모두 수순 위 판에서 다음 수를 찾는다", () => {
-    const [finish, w, mirror] = kbnkDrillLines() as [
-      KbnkLine,
-      KbnkLine,
-      KbnkLine,
-    ];
+  it("연습 수순 다섯: 뒤쪽 수순은 W 기동 뒤쪽과 같은 판에서 시작하고, 다섯 모두 수순 위 판에서 다음 수를 찾는다", () => {
+    const lines = kbnkDrillLines();
+    expect(lines.length).toBe(5);
+    const [finish, w, , drive, driveMirror] = lines as KbnkLine[];
+    if (!finish || !w || !drive || !driveMirror) throw new Error("수순");
     expect(finish.start).toEqual(kbnkLineBoard(w, KBNK_FINISH_FROM - 1));
     expect(finish.white.length).toBe(w.white.length - KBNK_FINISH_FROM + 1);
-    for (const line of [finish, w, mirror]) {
+    expect(drive).toEqual(kbnkDriveLine());
+    expect(driveMirror).toEqual(kbnkMirrorLine(drive));
+    for (const line of lines) {
       let s = line.start;
       line.white.forEach((m, i) => {
         expect(kbnkLineMove(line, s)?.move).toEqual(m);
         s = { ...kbnkPlay(s, m), bk: line.black[i] ?? s.bk };
       });
     }
+  });
+});
+
+describe("가운데에서 W 기동까지(앞 수순)", () => {
+  it("시작 판은 위키백과 「Phase 1」 그림(흑 킹 e3, 백 킹 e1·비숍 f1·나이트 c1)이고 비숍은 밝은 칸이다", () => {
+    const { start } = kbnkDriveLine();
+    expect(start).toEqual(KBNK_DRIVE_START);
+    expect(start).toEqual({
+      wk: sq("e1"),
+      bk: sq("e3"),
+      b: sq("f1"),
+      n: sq("c1"),
+    });
+    expect(((start.b & 7) + (start.b >> 3)) % 2).toBe(0);
+  });
+
+  it("처음 다섯 백 수는 위키백과 수순(1.Bg2 2.Kd2 3.Ke3 4.Nd3 5.Be4)과 같다", () => {
+    const white = kbnkDriveLine().white.slice(0, 5);
+    expect(white.map((m) => [m.piece, m.to])).toEqual([
+      ["B", sq("g2")],
+      ["K", sq("d2")],
+      ["K", sq("e3")],
+      ["N", sq("d3")],
+      ["B", sq("e4")],
+    ]);
+  });
+
+  it("출처 「Phase 1」 수순(14수)은 규칙에 맞게 둘 수 있고, 앞 수순과 시작 판·처음 다섯 백 수가 같다", () => {
+    const source = kbnkPhase1Line();
+    expect(source.white.length).toBe(14);
+    expect(source.start).toEqual(kbnkDriveLine().start);
+    expect(source.white.slice(0, 5).map((m) => [m.piece, m.to])).toEqual(
+      kbnkDriveLine()
+        .white.slice(0, 5)
+        .map((m) => [m.piece, m.to]),
+    );
+    // 마지막 흑 수 뒤 판(백 차례)까지 엔진 수 만들기로 따라 둔다
+    let s = source.start;
+    source.white.forEach((m, i) => {
+      expect(
+        kbnkWhiteMoves(s).some((x) => x.from === m.from && x.to === m.to),
+      ).toBe(true);
+      s = kbnkPlay(s, m);
+      const reply = source.black[i] as number;
+      expect(kbnkBlackMoves(s).map((x) => x.to)).toContain(reply);
+      s = { ...s, bk: reply };
+    });
+    expect(s).toEqual({
+      wk: sq("f6"),
+      bk: sq("f8"),
+      b: sq("e4"),
+      n: sq("f7"),
+    });
+  });
+
+  it("12수 뒤 판은 W 기동 수순에서 2수를 둔 판과 같고, 그 뒤는 W 기동 3수째부터 그대로다", () => {
+    const drive = kbnkDriveLine();
+    const w = kbnkWLine();
+    const n = kbnkDriveLength();
+    expect(n).toBe(12);
+    expect(kbnkLineBoard(drive, n)).toEqual(
+      kbnkLineBoard(w, KBNK_DRIVE_JOIN - 1),
+    );
+    expect(drive.white.slice(n)).toEqual(w.white.slice(KBNK_DRIVE_JOIN - 1));
+    expect(drive.black.slice(n)).toEqual(w.black.slice(KBNK_DRIVE_JOIN - 1));
+    expect(drive.white.length).toBe(n + w.white.length - KBNK_DRIVE_JOIN + 1);
+  });
+
+  it("수순이 규칙에 맞고 체크메이트로 끝난다(뒤집은 수순, 거꾸로 돌린 수순도)", () => {
+    const drive = kbnkDriveLine();
+    for (const line of [drive, kbnkMirrorLine(drive), rotateLine(drive)])
+      expect(playOnEngine(line)).toEqual({ illegal: [], mated: true });
+  });
+
+  it("단계는 벽 세우기 1~5수, 킹으로 밀기 6~9수, W 기동으로 들어가기 10~12수, 그 뒤는 W 기동 단계다", () => {
+    const stages = kbnkDriveLine().white.map((m) => m.stage);
+    expect(stages.slice(0, 12)).toEqual([
+      ...Array(5).fill("wall"),
+      ...Array(4).fill("push"),
+      ...Array(3).fill("enter"),
+    ]);
+    expect(stages.slice(12)).toEqual(
+      kbnkWLine()
+        .white.slice(KBNK_DRIVE_JOIN - 1)
+        .map((m) => m.stage),
+    );
   });
 });
 

@@ -6,16 +6,22 @@ import {
   KBNK_SIZE,
   type KbnkBoard,
   type KbnkLine,
+  kbnkBlackDistance,
   kbnkBlackMoves,
   kbnkCheck,
   kbnkDefense,
   kbnkDrillLines,
+  kbnkDriveLength,
+  kbnkDriveLine,
   kbnkIndex,
+  kbnkLineBoard,
   kbnkMirror,
+  kbnkPhase1Line,
   kbnkPlay,
   kbnkTable,
   kbnkVerdict,
   kbnkWhiteDistance,
+  kbnkWhiteMoves,
   kbnkWLine,
 } from "@game/chess-ai";
 import { mateInOneMoves, parseFen } from "@game/chess-engine";
@@ -55,11 +61,75 @@ export interface KbnkLineCheck {
   longerElsewhere: string[];
   /** 흑의 다른 응수가 수순의 흑 수와 메이트 거리가 같은 곳(흑 수 번호) */
   ties: number[];
+  /**
+   * 가운데에서 몰기(앞 수순)의 흑 수마다, 수순의 흑 수보다 바른 구석(수순이 메이트하는 칸)에 킹 걸음으로 가까운 다른
+   * 응수가 메이트까지 수를 줄이지 않는 곳(0이어야 한다: 강의 「흑 킹이 다른 쪽으로 가면」). 앞 수순이 없으면 빈 목록
+   */
+  nearRightNotShorter: string[];
+  /** 위 확인에서 본 「바른 구석에 더 가까운 다른 응수」 수 */
+  nearRightChecked: number;
+}
+
+/** 가운데에서 몰기(앞 수순)와 출처 「Phase 1」 수순 확인 */
+export interface KbnkDriveCheck {
+  /** 앞 수순의 백 수 가운데 표로 가장 빠른 수(메이트 거리가 1 주는 수)가 아닌 것(0이어야 한다) */
+  notFastest: string[];
+  /** 출처 수순에서 둘 수 없는 수(0이어야 한다) */
+  sourceIllegal: string[];
+  /** 출처 수순의 흑 수가 가장 오래 버티는 수와 다른 곳: 흑 수 번호, 출처 칸, 가장 오래 버티는 칸, 같은 거리(tie)인지 더 빨리 지는지(shorter) */
+  sourceBlack: {
+    move: number;
+    source: string;
+    longest: string;
+    kind: "tie" | "shorter";
+  }[];
 }
 
 export interface KbnkCheck {
   table: KbnkTableCheck;
   lines: KbnkLineCheck[];
+  drive: KbnkDriveCheck;
+}
+
+/** 앞 수순이 표로 가장 빠른 수인지, 출처 「Phase 1」 수순의 흑 수가 가장 오래 버티는 수와 어디서 다른지 */
+export function checkKbnkDrive(): KbnkDriveCheck {
+  const drive = kbnkDriveLine();
+  const notFastest: string[] = [];
+  for (let i = 0; i < kbnkDriveLength(); i++) {
+    const before = kbnkLineBoard(drive, i);
+    const move = drive.white[i] as KbnkLine["white"][number];
+    const d = kbnkWhiteDistance(before);
+    const after = kbnkBlackDistance(kbnkPlay(before, move));
+    if (d === null || after !== d - 1)
+      notFastest.push(`${i + 1}수 ${name(move.to)}: ${d} → ${after}`);
+  }
+  const source = kbnkPhase1Line();
+  const sourceIllegal: string[] = [];
+  const sourceBlack: KbnkDriveCheck["sourceBlack"] = [];
+  let s = source.start;
+  source.white.forEach((move, i) => {
+    if (
+      !kbnkWhiteMoves(s).some((m) => m.from === move.from && m.to === move.to)
+    )
+      sourceIllegal.push(`${i + 1}수 백 ${name(move.to)}`);
+    s = kbnkPlay(s, move);
+    const reply = source.black[i] as number;
+    if (!kbnkBlackMoves(s).some((m) => m.to === reply))
+      sourceIllegal.push(`${i + 1}수 흑 ${name(reply)}`);
+    const pick = kbnkDefense(s);
+    if (pick && pick.to !== reply) {
+      const mine = kbnkWhiteDistance({ ...s, bk: reply }) ?? 0;
+      const best = kbnkWhiteDistance({ ...s, bk: pick.to }) ?? 0;
+      sourceBlack.push({
+        move: i + 1,
+        source: name(reply),
+        longest: name(pick.to),
+        kind: mine === best ? "tie" : "shorter",
+      });
+    }
+    s = { ...s, bk: reply };
+  });
+  return { notFastest, sourceIllegal, sourceBlack };
 }
 
 const name = (i: number) =>
@@ -159,14 +229,24 @@ export function checkKbnkTable(): KbnkTableCheck {
   };
 }
 
+/** 킹 걸음 수(두 칸 사이) */
+const kingSteps = (a: number, b: number) =>
+  Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
+
 /**
  * 연습 수순 확인: 수순의 백 수를 연습 판정(`kbnkVerdict`)으로 하나씩 두고, 흑 컴퓨터(`kbnkDefense`)가 수순의 흑 수를
- * 고르는지, 흑의 다른 응수가 수순의 흑 수보다 오래 버티지 않는지 본다. `limit`은 연습의 정해진 수
+ * 고르는지, 흑의 다른 응수가 수순의 흑 수보다 오래 버티지 않는지 본다. `limit`은 연습의 정해진 수.
+ * 가운데에서 시작하는 수순이면 앞 수순(`kbnkDriveLength`수)의 흑 수마다 바른 구석 쪽 응수가 더 빨리 지는지도 본다
  */
 export function checkKbnkLine(line: KbnkLine, limit: number): KbnkLineCheck {
   const problems: string[] = [];
   const longerElsewhere: string[] = [];
   const ties: number[] = [];
+  const nearRightNotShorter: string[] = [];
+  let nearRightChecked = 0;
+  const drive = line.white[0]?.stage === "wall" ? kbnkDriveLength() : 0;
+  // 바른 구석: 수순이 메이트하는 칸(마지막 흑 수)
+  const right = line.black.at(-1) as number;
   let s = line.start;
   line.white.forEach((move, i) => {
     const last = i === line.white.length - 1;
@@ -192,6 +272,13 @@ export function checkKbnkLine(line: KbnkLine, limit: number): KbnkLineCheck {
       if (other > mine)
         longerElsewhere.push(`${i + 1}수 흑 ${name(m.to)}: ${other} > ${mine}`);
       else if (other === mine && !ties.includes(i + 1)) ties.push(i + 1);
+      if (i < drive && kingSteps(m.to, right) < kingSteps(reply, right)) {
+        nearRightChecked++;
+        if (other >= mine)
+          nearRightNotShorter.push(
+            `${i + 1}수 흑 ${name(m.to)}: ${other} >= ${mine}`,
+          );
+      }
     }
     s = { ...s, bk: reply };
   });
@@ -202,13 +289,18 @@ export function checkKbnkLine(line: KbnkLine, limit: number): KbnkLineCheck {
     problems,
     longerElsewhere,
     ties,
+    nearRightNotShorter,
+    nearRightChecked,
   };
 }
 
-/** 모두 확인 */
-export function checkKbnk(limit: number): KbnkCheck {
+/** 모두 확인. `limits`는 연습 수순마다 정해진 수(`kbnkDrillLines` 차례) */
+export function checkKbnk(limits: readonly number[]): KbnkCheck {
   return {
     table: checkKbnkTable(),
-    lines: kbnkDrillLines().map((line) => checkKbnkLine(line, limit)),
+    lines: kbnkDrillLines().map((line, i) =>
+      checkKbnkLine(line, limits[i] as number),
+    ),
+    drive: checkKbnkDrive(),
   };
 }

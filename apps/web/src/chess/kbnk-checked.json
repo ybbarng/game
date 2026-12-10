@@ -1,6 +1,6 @@
 {
-  "source": "6c1cf8baebc7025c",
-  "limit": 25,
+  "source": "7c321bfca712ff6c",
+  "limits": [25, 25, 25, 35, 35],
   "table": {
     "longest": 33,
     "whiteWins": 5411092,
@@ -17,7 +17,9 @@
       "startDistance": 8,
       "problems": [],
       "longerElsewhere": [],
-      "ties": [3]
+      "ties": [3],
+      "nearRightNotShorter": [],
+      "nearRightChecked": 0
     },
     {
       "start": "Kf6 Bd3 Ne5 kh8",
@@ -25,7 +27,9 @@
       "startDistance": 20,
       "problems": [],
       "longerElsewhere": [],
-      "ties": [9, 16]
+      "ties": [9, 16],
+      "nearRightNotShorter": [],
+      "nearRightChecked": 0
     },
     {
       "start": "Kc6 Be3 Nd5 ka8",
@@ -33,7 +37,40 @@
       "startDistance": 20,
       "problems": [],
       "longerElsewhere": [],
-      "ties": [9, 16]
+      "ties": [9, 16],
+      "nearRightNotShorter": [],
+      "nearRightChecked": 0
+    },
+    {
+      "start": "Ke1 Bf1 Nc1 ke3",
+      "moves": 31,
+      "startDistance": 30,
+      "problems": [],
+      "longerElsewhere": [],
+      "ties": [1, 3, 4, 5, 6, 8, 19, 26],
+      "nearRightNotShorter": [],
+      "nearRightChecked": 14
+    },
+    {
+      "start": "Kd1 Bc1 Nf1 kd3",
+      "moves": 31,
+      "startDistance": 30,
+      "problems": [],
+      "longerElsewhere": [],
+      "ties": [1, 3, 4, 5, 6, 8, 19, 26],
+      "nearRightNotShorter": [],
+      "nearRightChecked": 14
     }
-  ]
+  ],
+  "drive": {
+    "notFastest": [],
+    "sourceIllegal": [],
+    "sourceBlack": [
+      { "move": 3, "source": "f5", "longest": "e6", "kind": "tie" },
+      { "move": 4, "source": "g5", "longest": "f6", "kind": "tie" },
+      { "move": 7, "source": "e7", "longest": "d7", "kind": "tie" },
+      { "move": 11, "source": "g8", "longest": "f8", "kind": "shorter" },
+      { "move": 12, "source": "f8", "longest": "g7", "kind": "shorter" }
+    ]
+  }
 }

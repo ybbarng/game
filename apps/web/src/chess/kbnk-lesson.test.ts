@@ -9,6 +9,7 @@ import {
   kbnkBlackMoves,
   kbnkCheck,
   kbnkDrillLines,
+  kbnkDriveLine,
   kbnkLineBoard,
   kbnkMated,
   kbnkMirrorLine,
@@ -27,15 +28,20 @@ import {
   ENDGAME_SETS,
   endgamePages,
   judgeDrill,
+  KBNK_CENTER_LIMIT,
+  kbnkDrillLimits,
   methodSteps,
 } from "./endgame";
 import CHECKED from "./kbnk-checked.json";
 import { kbnkSourceCount, kbnkSourceHash } from "./kbnk-hash-suite";
 import {
+  bishopHits,
   KBNK_RULE,
   kbnkFen,
   kbnkLineEnd,
   kbnkMoveNote,
+  kbnkTranspose,
+  knightHits,
   lineParagraphs,
   stageRange,
 } from "./kbnk-lesson";
@@ -52,6 +58,7 @@ const boardOf = (fen: string): KbnkBoard => {
   return { wk: b.wk, bk: b.bk, b: b.p, n: b.n ?? -1 };
 };
 const w = kbnkWLine();
+const drive = kbnkDriveLine();
 /** 수순 백 수 n번째를 둔 뒤(흑 차례)의 판 */
 const afterMove = (line: KbnkLine, n: number) =>
   kbnkPlay(kbnkLineBoard(line, n - 1), line.white[n - 1] as never);
@@ -65,7 +72,47 @@ describe("확인 기록(bench)", () => {
   it("기록이 지금 소스로 만든 것이다(다르면 bench를 UPDATE=1로 다시 돌린다)", () => {
     expect(kbnkSourceCount()).toBe(3);
     expect(CHECKED.source).toBe(kbnkSourceHash());
-    expect(CHECKED.limit).toBe(ENDGAME_LIMIT.BN);
+    expect(CHECKED.limits).toEqual(kbnkDrillLimits());
+  });
+
+  it("가운데 연습의 정해진 수는 W 기동 전체 연습과 같은 여유를 둔 값이다(표의 메이트 거리 30수 + 5수)", () => {
+    const wFull = CHECKED.lines[1];
+    const center = CHECKED.lines[3];
+    expect(wFull?.start).toBe("Kf6 Bd3 Ne5 kh8");
+    expect(center?.start).toBe("Ke1 Bf1 Nc1 ke3");
+    expect(center?.startDistance).toBe(30);
+    expect(KBNK_CENTER_LIMIT).toBe(
+      (center?.startDistance as number) +
+        ENDGAME_LIMIT.BN -
+        (wFull?.startDistance as number),
+    );
+    expect(kbnkDrillLimits()).toEqual([
+      ENDGAME_LIMIT.BN,
+      ENDGAME_LIMIT.BN,
+      ENDGAME_LIMIT.BN,
+      KBNK_CENTER_LIMIT,
+      KBNK_CENTER_LIMIT,
+    ]);
+    expect(set.drills.map((d) => d.limit)).toEqual(kbnkDrillLimits());
+  });
+
+  it("앞 수순 12수는 모두 표로 가장 빠른 수이고, 출처 「Phase 1」의 흑 수는 3·4·7수째가 같은 거리의 다른 칸, 11·12수째가 더 빨리 지는 수다", () => {
+    expect(CHECKED.drive.notFastest).toEqual([]);
+    expect(CHECKED.drive.sourceIllegal).toEqual([]);
+    expect(CHECKED.drive.sourceBlack.map((d) => [d.move, d.kind])).toEqual([
+      [3, "tie"],
+      [4, "tie"],
+      [7, "tie"],
+      [11, "shorter"],
+      [12, "shorter"],
+    ]);
+  });
+
+  it("가운데 수순 둘: 흑 킹이 수순보다 바른 구석에 가까운 칸으로 가는 응수는 모두 메이트를 앞당긴다", () => {
+    for (const r of CHECKED.lines.slice(3)) {
+      expect(r.nearRightNotShorter).toEqual([]);
+      expect(r.nearRightChecked).toBe(14);
+    }
   });
 
   it("표는 알려진 값(가장 긴 메이트 33수)과 같고, 두 칸 색 표와 엔진 한 수 메이트가 어긋나지 않는다", () => {
@@ -74,20 +121,21 @@ describe("확인 기록(bench)", () => {
     expect(CHECKED.table.mateInOneMismatches).toBe(0);
   });
 
-  it("연습 수순 셋 모두 흑 컴퓨터가 수순대로 받고, 흑의 다른 응수는 메이트까지 수가 같거나 줄며, 정해진 수 안에 끝난다", () => {
+  it("연습 수순 다섯 모두 흑 컴퓨터가 수순대로 받고, 흑의 다른 응수는 메이트까지 수가 같거나 줄며, 정해진 수 안에 끝난다", () => {
     const lines = kbnkDrillLines();
+    const limits = kbnkDrillLimits();
     expect(CHECKED.lines.length).toBe(lines.length);
     CHECKED.lines.forEach((r, i) => {
       expect(r.problems).toEqual([]);
       expect(r.longerElsewhere).toEqual([]);
       expect(r.moves).toBe(lines[i]?.white.length);
-      expect(r.moves).toBeLessThanOrEqual(ENDGAME_LIMIT.BN);
+      expect(r.moves).toBeLessThanOrEqual(limits[i] as number);
     });
   });
 });
 
 describe("연습 판", () => {
-  it("연습 판은 연습 수순 셋의 시작 판이다(쉬운 것부터)", () => {
+  it("연습 판은 연습 수순 다섯의 시작 판이다(쉬운 것부터)", () => {
     expect(set.drills.map((d) => d.fen)).toEqual(
       kbnkDrillLines().map((l) => kbnkFen(l.start)),
     );
@@ -161,7 +209,7 @@ describe("연습 판", () => {
     });
   });
 
-  it("방법 단계는 수순 세 단계와 「수순 밖」이다", () => {
+  it("방법 단계는 가운데에서 몰기 세 단계, W 기동 세 단계와 「수순 밖」이다", () => {
     expect(methodSteps("BN").map((s) => s.rule)).toEqual([
       ...Object.values(KBNK_RULE),
       "kbnk-fast",
@@ -224,28 +272,163 @@ describe("강의 글이 말하는 사실", () => {
   });
 
   it("단계 쪽: 그림은 그 단계 시작 판, 초록 고리는 첫 수, 문단은 그 단계의 수마다 하나", () => {
-    for (const [title, stage] of [
-      ["1단계: 흑 킹을 d8까지", "walk"],
-      ["2단계: 바른 구석 둘레에 가두기", "box"],
-      ["3단계: 메이트", "mate"],
+    for (const [title, stage, line] of [
+      ["1단계: 벽 세우기", "wall", drive],
+      ["2단계: 킹으로 밀기", "push", drive],
+      ["3단계: W 기동으로 들어가기", "enter", drive],
+      ["4단계: 흑 킹을 가장자리를 따라 몰기", "walk", w],
+      ["5단계: 바른 구석 둘레에 가두기", "box", w],
+      ["6단계: 메이트", "mate", w],
     ] as const) {
       const page = pageOf(title);
+      // 쪽 제목의 번호와 이름은 연습 「수 보기」가 보이는 방법 단계의 번호(차례)·이름과 같다
+      const index = methodSteps("BN").findIndex(
+        (s) => s.rule === KBNK_RULE[stage],
+      );
+      expect(title).toBe(`${index + 1}단계: ${methodSteps("BN")[index]?.name}`);
       const r = stageRange(stage);
-      const first = w.white[r.from - 1];
+      const first = line.white[r.from - 1];
       if (!first) throw new Error("수가 없다");
-      expect(boardOf(page.fen as string)).toEqual(kbnkLineBoard(w, r.from - 1));
+      expect(first.stage).toBe(stage);
+      expect(line.white[r.to - 1]?.stage).toBe(stage);
+      expect(boardOf(page.fen as string)).toEqual(
+        kbnkLineBoard(line, r.from - 1),
+      );
       expect(page.shows).toEqual({
         from: squareName(first.from),
         to: squareName(first.to),
         rule: KBNK_RULE[stage],
       });
       const count = r.to - r.from + 1;
-      expect(page.body.slice(-count)).toEqual(lineParagraphs(w, r.from, r.to));
+      expect(page.body.slice(-count)).toEqual(
+        lineParagraphs(line, r.from, r.to),
+      );
       // 수 문단 앞은 단계를 설명하는 문단이고, 수 문단 꼴(「n수:」)이 아니다
       expect(
         page.body.slice(0, -count).filter((p) => /^\d+수:/.test(p)),
       ).toEqual([]);
     }
+  });
+
+  it("「가운데에서 구석 둘레로」: 흑 킹 e3, 내 기물은 1번째 가로줄, 가장 빠른 메이트 30수, 흑 킹은 잘못된 구석 h8 쪽으로 간다", () => {
+    const page = pageOf("가운데에서 구석 둘레로");
+    expect(boardOf(page.fen as string)).toEqual(drive.start);
+    expect(page.body[0]).toContain(
+      "흑 킹이 e3에 있고, 내 킹·비숍·나이트가 1번째 가로줄 e1·f1·c1에 있는 판",
+    );
+    for (const at of [drive.start.wk, drive.start.b, drive.start.n])
+      expect(at >> 3).toBe(7);
+    // 흑 킹이 가는 구석은 비숍과 다른 색(잘못된 구석)이고, 수순은 바른 구석 a8에서 메이트한다
+    const corner = drive.black[stageRange("enter").from - 1] as number;
+    expect(squareName(corner)).toBe("h8");
+    const light = (i: number) => ((i & 7) + (i >> 3)) % 2 === 0;
+    expect(light(corner)).not.toBe(light(drive.start.b));
+    expect(kbnkLineEnd(drive).bk).toBe(sq("a8"));
+    expect(light(sq("a8"))).toBe(light(drive.start.b));
+    expect(page.body[1]).toContain("잘못된 구석 h8 쪽으로");
+    expect(page.body[1]).toContain("바른 구석 a8까지");
+    expect(page.body[2]).toBe(
+      `W 기동까지 가는 앞 12수는 1단계 벽 세우기(1~5수), 2단계 킹으로 밀기(6~9수), 3단계 W 기동으로 들어가기(10~12수)로 나눠요. 그 뒤는 W 기동 수순의 3수째부터 그대로 이어 두고, 모두 31수로 메이트해요. 이 판에서 가장 빠른 메이트는 ${CHECKED.lines[3]?.startDistance}수라, 수순이 그보다 1수 길어요.`,
+    );
+    expect(kbnkLineBoard(drive, 12)).toEqual(kbnkLineBoard(w, 2));
+    expect(drive.white.length).toBe(31);
+    expect(CHECKED.lines[3]?.startDistance).toBe(30);
+  });
+
+  it("「벽 세우기」: 5수 뒤 나이트 d3이 c5·e5를, 비숍 e4가 d5·f5를 노려 5번째 가로줄은 그 넷만 막히고, 킹 e3은 둘을 지킨다", () => {
+    const page = pageOf("1단계: 벽 세우기");
+    const s = afterMove(drive, 5);
+    expect(s).toMatchObject({ b: sq("e4"), n: sq("d3"), wk: sq("e3") });
+    expect(page.body[1]).toBe(
+      "5수 뒤(다음 쪽 그림) 나이트(d3)가 c5·e5를, 비숍(e4)이 d5·f5를 노려 5번째 가로줄의 c5·d5·e5·f5가 막혀요. 내 킹(e3)은 나이트와 비숍 바로 옆에서 둘을 지켜요. 6번째 가로줄의 흑 킹(e6)은 이 네 칸으로는 아래로 내려오지 못해요.",
+    );
+    // 흑 킹 e6에서 한 칸 아래(5번째 가로줄) 칸은 모두 막혀 있다
+    expect(drive.black[4]).toBe(sq("e6"));
+    expect(attacks(s, "d5", "e5", "f5")).toEqual([true, true, true]);
+    // 다음 쪽 그림은 5수와 흑 응수 뒤 판이고, 기물 셋은 같은 자리다
+    expect(boardOf(pageOf("2단계: 킹으로 밀기").fen as string)).toMatchObject({
+      b: s.b,
+      n: s.n,
+      wk: s.wk,
+    });
+    // 기물마다 센 칸이 엔진 판정의 칸과 같고, 내 킹은 5번째 가로줄을 노리지 않는다
+    const row = ["a5", "b5", "c5", "d5", "e5", "f5", "g5", "h5"];
+    expect(row.filter((n) => knightHits(s.n, sq(n)))).toEqual(["c5", "e5"]);
+    expect(row.filter((n) => bishopHits(s, sq(n)))).toEqual(["d5", "f5"]);
+    expect(row.filter((n) => kingSteps(s.wk, sq(n)) <= 1)).toEqual([]);
+    expect(attacks(s, "a5", "b5", "c5", "d5", "e5", "f5", "g5", "h5")).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // 셋이 붙어 선다: 킹과 나이트, 킹과 비숍이 이웃 칸
+    expect(kingSteps(s.wk, s.n)).toBe(1);
+    expect(kingSteps(s.wk, s.b)).toBe(1);
+  });
+
+  it("「킹으로 밀기」: 6~9수는 모두 내 킹 수이고, 흑 킹은 8번째 가로줄 g8까지 물러난다", () => {
+    const r = stageRange("push");
+    expect(drive.white.slice(r.from - 1, r.to).map((m) => m.piece)).toEqual([
+      "K",
+      "K",
+      "K",
+      "K",
+    ]);
+    expect(drive.black[r.to - 1]).toBe(sq("g8"));
+    expect(pageOf("2단계: 킹으로 밀기").body[1]).toBe(
+      "9수 뒤 흑 킹은 8번째 가로줄 g8까지 물러나요.",
+    );
+  });
+
+  it("「W 기동으로 들어가기」: 나이트 e5 → f7, 비숍 f5로 옮기고, 13수는 W 기동 3수 비숍 h7이다", () => {
+    const r = stageRange("enter");
+    const moves = drive.white.slice(r.from - 1, r.to);
+    expect(moves.map((m) => [m.piece, squareName(m.to)])).toEqual([
+      ["N", "e5"],
+      ["N", "f7"],
+      ["B", "f5"],
+    ]);
+    const page = pageOf("3단계: W 기동으로 들어가기");
+    expect(page.body[0]).toBe(
+      "흑 킹이 잘못된 구석 h8 둘레에 왔어요. 나이트를 e5를 거쳐 f7로 옮기고, 비숍을 f5로 옮겨요.",
+    );
+    expect(page.body[1]).toBe(
+      "12수 뒤 판은 W 기동 수순에서 2수를 둔 판과 같아요. 그래서 13수부터는 W 기동 수순의 3수(비숍 h7)부터 그대로 이어 둬요. 뒤 W 기동 쪽들의 수 번호는 W 기동 시작 판부터 센 번호라, 이 수순의 13수가 W 기동의 3수예요.",
+    );
+    expect(drive.white[12]).toEqual(w.white[2]);
+    expect(w.white[2]).toMatchObject({ piece: "B", to: sq("h7") });
+  });
+
+  it("「흑 킹이 다른 쪽으로 가면」: 글자와 숫자를 맞바꾼 수순(f7 → g6, d3 → c4)도 규칙에 맞고, 같은 색 바른 구석에서 메이트한다", () => {
+    const page = pageOf("흑 킹이 다른 쪽으로 가면");
+    expect(page.body[0]).toContain("바른 구석(a8)에 킹 걸음 수로 더 가까운 칸");
+    expect(page.body[1]).toContain("f7은 g6, d3은 c4가 돼요");
+    expect(page.body[1]).toContain("메이트하는 바른 구석은 h1이 돼요");
+    expect(page.body[1]).toContain(
+      "칸 이름의 글자는 숫자로, 숫자는 글자로 바꿔(a↔1, b↔2 … h↔8)",
+    );
+    expect(page.body[1]).toContain("판 전체(내 킹·비숍·나이트·흑 킹)가");
+    // 글자는 숫자로, 숫자는 글자로: 칸 이름 두 글자를 맞바꾼 것과 같다
+    for (let i = 0; i < 64; i++) {
+      const n = squareName(i);
+      const swapped = `${"abcdefgh"[Number(n[1]) - 1]}${"abcdefgh".indexOf(n[0] as string) + 1}`;
+      expect(squareName(kbnkTranspose(i))).toBe(swapped);
+    }
+    expect(squareName(kbnkTranspose(sq("f7")))).toBe("g6");
+    expect(squareName(kbnkTranspose(sq("d3")))).toBe("c4");
+    const t = mapLine(drive, kbnkTranspose);
+    const light = (i: number) => ((i & 7) + (i >> 3)) % 2 === 0;
+    expect(light(t.start.b)).toBe(light(drive.start.b));
+    const end = playLine(t);
+    expect(kbnkMated(end)).toBe(true);
+    // 바른 구석(비숍 색 구석)에서 메이트: a8을 접으면 h1
+    expect(squareName(end.bk)).toBe("h1");
+    expect(light(end.bk)).toBe(light(t.start.b));
   });
 
   it("수 문단은 체크·체크메이트를 판에서 센다: 1수 나이트 f7은 체크, 21수 비숍 c6은 체크메이트", () => {
@@ -327,40 +510,27 @@ describe("강의 글이 말하는 사실", () => {
   it("「비숍이 어두운 칸이면」: 잘못된 구석 넷마다 칸을 바꾼 수순이 규칙에 맞게 그 구석에서 시작해 바른 구석에서 메이트로 끝난다", () => {
     const file = (i: number) => (i & ~7) | (7 - (i & 7));
     const rank = (i: number) => ((7 - (i >> 3)) << 3) | (i & 7);
-    const map = (line: KbnkLine, f: (i: number) => number): KbnkLine => ({
-      start: {
-        wk: f(line.start.wk),
-        bk: f(line.start.bk),
-        b: f(line.start.b),
-        n: f(line.start.n),
-      },
-      white: line.white.map((m) => ({ ...m, from: f(m.from), to: f(m.to) })),
-      black: line.black.map(f),
-    });
     const light = (i: number) => ((i & 7) + (i >> 3)) % 2 === 0;
     const cases = [
-      { line: w, light: true, from: "h8", to: "a8" },
-      { line: map(w, (i) => file(rank(i))), light: true, from: "a1", to: "h1" },
-      { line: map(w, file), light: false, from: "a8", to: "h8" },
-      { line: map(w, rank), light: false, from: "h1", to: "a1" },
+      { f: (i: number) => i, light: true, from: "h8", to: "a8" },
+      { f: (i: number) => file(rank(i)), light: true, from: "a1", to: "h1" },
+      { f: file, light: false, from: "a8", to: "h8" },
+      { f: rank, light: false, from: "h1", to: "a1" },
     ];
     for (const c of cases) {
-      expect(light(c.line.start.b)).toBe(c.light);
-      expect(c.line.start.bk).toBe(sq(c.from));
-      // 수마다 둘 수 있는 수에 들고, 흑 수도 흑 킹이 갈 수 있는 칸이다
-      let s = c.line.start;
-      c.line.white.forEach((m, i) => {
-        expect(
-          kbnkWhiteMoves(s).some((x) => x.from === m.from && x.to === m.to),
-        ).toBe(true);
-        s = kbnkPlay(s, m);
-        const reply = c.line.black[i];
-        if (reply === undefined) return;
-        expect(kbnkBlackMoves(s).map((x) => x.to)).toContain(reply);
-        s = { ...s, bk: reply };
-      });
+      const line = mapLine(w, c.f);
+      expect(light(line.start.b)).toBe(c.light);
+      expect(line.start.bk).toBe(sq(c.from));
+      const s = playLine(line);
       expect(kbnkMated(s)).toBe(true);
       expect(s.bk).toBe(sq(c.to));
+      // 가운데에서 시작하는 수순도 같은 칸 바꾸기로 그 잘못된 구석 둘레를 거쳐 바른 구석에서 메이트한다
+      const center = mapLine(drive, c.f);
+      expect(light(center.start.b)).toBe(c.light);
+      expect(center.black[stageRange("enter").from - 1]).toBe(sq(c.from));
+      const end = playLine(center);
+      expect(kbnkMated(end)).toBe(true);
+      expect(end.bk).toBe(sq(c.to));
     }
   });
 
@@ -387,6 +557,40 @@ describe("강의 글이 말하는 사실", () => {
     expect(kbnkReady()).toBe(false);
   });
 });
+
+/** 수순의 모든 칸을 바꾼 수순 */
+function mapLine(line: KbnkLine, f: (i: number) => number): KbnkLine {
+  return {
+    start: {
+      wk: f(line.start.wk),
+      bk: f(line.start.bk),
+      b: f(line.start.b),
+      n: f(line.start.n),
+    },
+    white: line.white.map((m) => ({ ...m, from: f(m.from), to: f(m.to) })),
+    black: line.black.map(f),
+  };
+}
+
+/** 수순을 끝까지 둔 판. 수마다 둘 수 있는 수에 들고, 흑 수도 흑 킹이 갈 수 있는 칸인지 본다 */
+function playLine(line: KbnkLine): KbnkBoard {
+  let s = line.start;
+  line.white.forEach((m, i) => {
+    expect(
+      kbnkWhiteMoves(s).some((x) => x.from === m.from && x.to === m.to),
+    ).toBe(true);
+    s = kbnkPlay(s, m);
+    const reply = line.black[i];
+    if (reply === undefined) return;
+    expect(kbnkBlackMoves(s).map((x) => x.to)).toContain(reply);
+    s = { ...s, bk: reply };
+  });
+  return s;
+}
+
+function kingSteps(a: number, b: number) {
+  return Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
+}
 
 function squareName(i: number) {
   return String.fromCharCode(97 + (i & 7)) + String(8 - (i >> 3));

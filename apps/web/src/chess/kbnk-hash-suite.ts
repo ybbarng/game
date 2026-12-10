@@ -2,8 +2,8 @@
 // 소스가 바뀌면 기록이 낡았으니, 단위 시험 kbnk-lesson.test.ts가 지문을 견주어 bench를 다시 돌리라고 실패한다.
 
 /**
- * 결과를 정하는 소스: 메이트 거리 표, 수순과 연습 판정, 확인 도구. 연습의 정해진 수는 기록에 함께 남기고
- * 단위 시험이 지금 값(`ENDGAME_LIMIT`)과 견준다
+ * 결과를 정하는 소스: 메이트 거리 표, 수순과 연습 판정, 확인 도구. 연습마다 정해진 수는 기록에 함께 남기고
+ * 단위 시험이 지금 값(`kbnkDrillLimits`)과 견준다
  */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
