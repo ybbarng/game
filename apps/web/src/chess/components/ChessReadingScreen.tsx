@@ -43,6 +43,7 @@ const ASK_NAME: Record<ReadingAsk["kind"], string> = {
   outpost: "전초기지",
   "bad-bishop": "나쁜 비숍",
   "good-bishop": "좋은 비숍",
+  "queen-pawn": "정답",
 };
 
 /** 판 읽기 퀴즈 하나 */

@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./outside-pawn-proofs": "./src/outside-pawn-proofs.ts",
-    "./kbnk": "./src/kbnk.ts"
+    "./kbnk": "./src/kbnk.ts",
+    "./kqkp": "./src/kqkp.ts",
+    "./tablebase": "./src/tablebase.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

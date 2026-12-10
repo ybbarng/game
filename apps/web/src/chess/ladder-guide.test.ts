@@ -40,6 +40,7 @@ type Worst =
   | "draw"
   | "beaten"
   | "rook"
+  | "promoted"
   | "stuck"
   | "loop";
 

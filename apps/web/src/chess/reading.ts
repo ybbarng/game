@@ -38,6 +38,15 @@ import {
 
 import { copula, ro, topic } from "@/lib/josa";
 
+import {
+  explainQp,
+  QP_DRAW,
+  QP_JUDGE_SET,
+  QP_WIN,
+  qpCaseOf,
+  qpJudge,
+} from "./kqkp-quiz";
+
 /** 퀴즈가 묻는 것. 판정 함수 하나와 짝이다 */
 export type ReadingAsk =
   | { kind: "isolated" | "doubled" | "backward" | "passed" }
@@ -46,7 +55,9 @@ export type ReadingAsk =
   | { kind: "open-file" }
   | { kind: "half-open-file"; side: Side }
   | { kind: "outpost"; side: Side }
-  | { kind: "bad-bishop" | "good-bishop" };
+  | { kind: "bad-bishop" | "good-bishop" }
+  /** 퀸 대 폰: 백이 이기나 비기나(판정 `kqkp-quiz.ts` `qpJudge`, 정답은 bench 기록과 맞춰 봄) */
+  | { kind: "queen-pawn" };
 
 /** 설명 한 쪽 */
 export interface ReadingPage {
@@ -121,6 +132,7 @@ function holds(board: Board, at: number, ask: ReadingAsk): boolean {
     case "good-bishop":
       return isGoodBishop(board, at);
     case "islands":
+    case "queen-pawn":
       return false;
   }
 }
@@ -133,6 +145,10 @@ export function readingAnswers(quiz: ReadingQuiz): string[] {
   const board = parseFen(quiz.fen).board;
   if (quiz.ask.kind === "islands")
     return [islandOption(pawnIslands(board, quiz.ask.side).length)];
+  if (quiz.ask.kind === "queen-pawn") {
+    const c = qpCaseOf(quiz.id);
+    return c ? [qpJudge(c) === "win" ? QP_WIN : QP_DRAW] : [];
+  }
   const ask = quiz.ask;
   return (quiz.choices ?? []).filter((name) =>
     holds(board, squareAt(name), ask),
@@ -179,6 +195,10 @@ function besideWhy(board: Board, at: number, who: Side): string {
 export function explainReading(quiz: ReadingQuiz): string[] {
   const board = parseFen(quiz.fen).board;
   const ask = quiz.ask;
+  if (ask.kind === "queen-pawn") {
+    const c = qpCaseOf(quiz.id);
+    return c ? explainQp(c) : [];
+  }
   if (ask.kind === "islands") {
     const islands = pawnIslands(board, ask.side);
     return [
@@ -278,6 +298,8 @@ export function explainReading(quiz: ReadingQuiz): string[] {
 /** 틀렸을 때 다시 볼 정의 한 문장 */
 export function readingHint(ask: ReadingAsk): string {
   switch (ask.kind) {
+    case "queen-pawn":
+      return "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰과 룩 폰은 내 킹이 이기는 칸에 정해진 수 안에 갈 수 있을 때만 이겨요.";
     case "isolated":
       return "외톨이 폰은 바로 옆 세로줄에 같은 편 폰이 하나도 없는 폰이에요.";
     case "doubled":
@@ -848,12 +870,16 @@ const BISHOP_SET: ReadingSet = {
   ],
 };
 
-/** 판 읽기 묶음 넷(배우는 차례) */
+/**
+ * 설명 + 보기 퀴즈 묶음: 중반 단원의 판 읽기 넷(배우는 차례)과 종반 단원의 「퀸 대 폰: 이기나 비기나」(`kqkp-quiz.ts`).
+ * 어느 단원에 서는지는 `study-order.ts`가 정한다
+ */
 export const READING_SETS: readonly ReadingSet[] = [
   PAWN_SET,
   FILE_SET,
   OUTPOST_SET,
   BISHOP_SET,
+  QP_JUDGE_SET,
 ];
 
 /** 퀴즈 id로 묶음과 차례를 찾는다 */

@@ -8,7 +8,7 @@ import { ENDGAME_SETS } from "../endgame";
 import { CHESS_OPENING_SETS, CHESS_OPENINGS, openingLabel } from "../openings";
 import { useChessStudyProgress } from "../progress";
 import { CHESS_PUZZLE_SETS } from "../puzzles";
-import { READING_SETS } from "../reading";
+import { findReading, READING_SETS } from "../reading";
 import {
   CHESS_STUDY_ORDER,
   CHESS_STUDY_UNITS,
@@ -97,7 +97,7 @@ const studyScreen = (id: string, review?: Review): Screen =>
     ? { kind: "line", lineId: id, review }
     : id.startsWith("end-")
       ? { kind: "endgame", drillId: id, review }
-      : id.startsWith("read-")
+      : findReading(id)
         ? { kind: "reading", quizId: id, review }
         : { kind: "puzzle", puzzleId: id, review };
 

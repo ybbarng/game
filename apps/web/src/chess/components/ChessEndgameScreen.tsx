@@ -29,8 +29,10 @@ import {
   lucenaEnding,
   methodSteps,
   PIECE_WORD,
+  qpEndingText,
 } from "../endgame";
 import { useKbnkReady } from "../kbnk-load";
+import { useKqkpReady } from "../kqkp-load";
 import { useChessStudyProgress } from "../progress";
 import { useChessSettings } from "../settings";
 import { ChessBoard } from "./ChessBoard";
@@ -60,8 +62,10 @@ export function ChessEndgameScreen({
     ids.some((id) => Boolean(s.records[id])),
   );
   const [reading, setReading] = useState(!tried);
-  // 비숍과 나이트 연습은 메이트 거리 표가 있어야 흑이 받는다. 단원을 읽는 동안 미리 만든다
-  const tableReady = useKbnkReady(found?.set.piece === "BN");
+  // 비숍과 나이트·퀸 대 폰 연습은 표가 있어야 흑이 받는다. 단원을 읽는 동안 미리 만든다
+  const kbnkReady = useKbnkReady(found?.set.piece === "BN");
+  const kqkpReady = useKqkpReady(found?.set.piece === "QP");
+  const tableReady = found?.set.piece === "QP" ? kqkpReady : kbnkReady;
   if (!found) return null;
   if (reading)
     return (
@@ -71,7 +75,7 @@ export function ChessEndgameScreen({
         onExit={onExit}
       />
     );
-  if (found.set.piece === "BN" && !tableReady)
+  if ((found.set.piece === "BN" || found.set.piece === "QP") && !tableReady)
     return (
       <main
         data-game="chess"
@@ -185,6 +189,19 @@ function missText(
   goal: (typeof DRILL_GOAL)[keyof typeof DRILL_GOAL],
   piece: EndgamePiece,
 ): { status: string; hint: string } {
+  if (piece === "QP" && miss !== "limit" && miss !== "stalemate")
+    return {
+      status:
+        miss === "lost"
+          ? "흑이 퀸을 잡을 수 있어요."
+          : miss === "promoted"
+            ? "승급한 기물을 바로 잡지도 메이트하지도 못했어요."
+            : "흑이 바르게 받으면 폰이 승급해 살아남거나 비기는 판이 됐어요.",
+      hint:
+        miss === "promoted"
+          ? "흑 폰이 승급하면 다음 수에 그 기물을 잡거나 메이트해야 해요."
+          : "체크하거나 승급 칸을 노려 흑 킹을 폰 앞에 세우고, 그 한 수 동안 내 킹을 데려와요. 흑 킹 바로 옆에는 내 킹이 지킬 때만 퀸을 둬요.",
+    };
   if (miss === "beaten")
     return {
       status: "흑이 이기는 수가 생겼어요.",
@@ -231,7 +248,9 @@ function missText(
         ? `${limit}수 안에 퀸을 만들지 못했어요.`
         : goal === "win"
           ? `${limit}수 안에 이기는 판을 만들지 못했어요.`
-          : `${limit}수 안에 메이트하지 못했어요.`,
+          : goal === "stop"
+            ? `${limit}수 안에 폰을 잡거나 메이트하지 못했어요.`
+            : `${limit}수 안에 메이트하지 못했어요.`,
     hint: "방법을 1번부터 차례로 보고, 처음 맞는 단계의 수를 둬요.",
   };
 }
@@ -271,6 +290,8 @@ function EndgamePractice({
   const played = useRef(0);
   // 루세나 연습을 끝낸 수가 무엇을 했나(해설은 실제로 일어난 일만 말한다)
   const ending = useRef<ReturnType<typeof lucenaEnding>>("other");
+  // 퀸 대 폰 연습을 끝낸 수가 무엇을 했나(체크메이트, 폰 잡기, 승급한 기물 잡기)
+  const stopped = useRef<string>("");
   const start = drillBoard(piece, drill.fen);
   const run = usePuzzleRun<DrillBoard, Move>({
     initial: () => start,
@@ -278,6 +299,7 @@ function EndgamePractice({
       const verdict = judgeDrill(piece, state, move, step, limit);
       played.current = step + 1;
       ending.current = lucenaEnding(state, move);
+      stopped.current = qpEndingText(state, move);
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
       return verdict.verdict;
     },
@@ -310,7 +332,9 @@ function EndgamePractice({
               ? played.current < limit
                 ? `${played.current}수째에 흑 폰을 잡거나 룩을 바꿔, 흑이 이길 수 없는 판이 됐어요.`
                 : `${played.current}수를 버티는 동안 흑이 이기는 수를 만들지 못했어요.`
-              : `${played.current}수 만에 메이트했어요.`,
+              : goal === "stop"
+                ? `${played.current}수 만에 ${stopped.current}.`
+                : `${played.current}수 만에 메이트했어요.`,
         ...(best ? [`이 시작 판은 가장 빠르면 ${best}수예요.`] : []),
       ];
     },
@@ -371,10 +395,14 @@ function EndgamePractice({
             ? `${limit}수 안에 폰을 퀸으로 만들거나 흑 룩을 잡아 이기는 판을 만드세요. 지금 ${run.step + 1}수째예요.`
             : goal === "hold"
               ? `흑이 폰을 퀸으로 만들지 못하게 ${limit}수를 버티세요. 지금 ${run.step + 1}수째예요.`
-              : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
+              : goal === "stop"
+                ? `흑 폰을 ${limit}수 안에 잡거나 메이트하세요. 지금 ${run.step + 1}수째예요.`
+                : `흑 킹을 ${limit}수 안에 메이트하세요. 지금 ${run.step + 1}수째예요.`
       }
       waitingText={
-        goal === "hold" || goal === "win" ? "흑이 두는 중…" : "흑 킹이 받는 중…"
+        goal === "hold" || goal === "win" || goal === "stop"
+          ? "흑이 두는 중…"
+          : "흑 킹이 받는 중…"
       }
       solvedText={
         goal === "queen"
@@ -383,7 +411,9 @@ function EndgamePractice({
             ? "이기는 판이 됐어요!"
             : goal === "hold"
               ? "버텼어요!"
-              : "체크메이트!"
+              : goal === "stop"
+                ? "폰을 막았어요!"
+                : "체크메이트!"
       }
       wrongText={failed.status}
       wrongHint={failed.hint}
