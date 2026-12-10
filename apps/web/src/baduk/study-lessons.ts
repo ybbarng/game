@@ -8,7 +8,14 @@ import {
 } from "@game/baduk-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
-
+import {
+  FOUR_NOTE,
+  FOUR_NOTE_BOARD,
+  naiveBlackSums,
+  noteSpots,
+  SENTE_NOTE,
+  SENTE_NOTE_BOARD,
+} from "./endgame-note";
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
@@ -322,6 +329,74 @@ const CMP = COMPARE_STORY;
 const CMP_SUM = CMP.rev.size + CMP.small.size;
 /** 역끝내기냐 큰 후수냐 그림의 후수 두 곳 이름(「A·C」) */
 const CMP_GOTES = [CMP.big.label, CMP.small.label].sort().join("·");
+/** 그 그림의 세 곳 이름(「A·B·C」) */
+const CMP_ALL = [CMP.rev.label, CMP.big.label, CMP.small.label]
+  .sort()
+  .join("·");
+/**
+ * 「후수 둘의 크기가 같으면」: 역끝내기를 후수로 친 셈으로 본 그 그림의 세 곳에서, 곳마다 그곳부터 둘 때 흑이 먼저 두는 곳의 크기 합.
+ * 글이 「어느 곳부터 두어도 같다」고 하니 모두 같고 후수 둘의 크기도 같아야 한다(다르면 단원을 만들 때 멈춘다)
+ */
+const CMP_NAIVE_SUM = (() => {
+  const sums = naiveBlackSums(noteSpots(ENDGAME_COMPARE_PUZZLE));
+  const [first] = sums;
+  if (
+    first === undefined ||
+    sums.some((s) => s !== first) ||
+    CMP.big.size !== CMP.small.size
+  )
+    throw new Error("역끝내기냐 큰 후수냐 그림: 후수로 친 셈이 곳마다 다르다");
+  return first;
+})();
+/** 「곳이 넷이면」 그림의 백의 선수 자리 크기 */
+const FOUR_REV_SIZE = (() => {
+  const s = FOUR_NOTE.spots.find((x) => x.label === FOUR_NOTE.rev);
+  if (!s) throw new Error("곳이 넷인 그림: 백의 선수 자리가 없다");
+  return s.size;
+})();
+/** 「역끝내기냐 큰 후수냐」 그림에서 역끝내기부터 막을 때 흑이 먼저 두는 곳(「B·C」) */
+const CMP_REV_SIDE = [CMP.rev.label, CMP.small.label].sort().join("·");
+/** 「A(E8)는 백의 선수 자리로 2점짜리」·「B(E5)는 2점짜리 후수」 */
+const spotWords = (s: {
+  label: string;
+  move: string;
+  size: number;
+  kind: string;
+}) =>
+  s.kind === "후수"
+    ? `${topic(`${s.label}(${s.move})`)} ${s.size}점짜리 후수`
+    : `${topic(`${s.label}(${s.move})`)} ${ro(s.kind)} ${s.size}점짜리`;
+/**
+ * 첫 수 뒤로 두는 차례를 글로: 「그 뒤 백이 D, 흑이 B, 백이 C에 둬요.」, 선수면 「백이 A에 선수로 두고 흑이 받아요. 다시 백 차례예요.」
+ */
+function afterText({
+  after,
+  branch,
+}: {
+  after: readonly { label: string; by: 1 | 2; sente: boolean }[];
+  branch: boolean;
+}): string {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    if (run.length > 0) out.push(`${run.join(", ")}에 둬요.`);
+    run = [];
+  };
+  for (const m of after) {
+    const who = m.by === 1 ? "흑이" : "백이";
+    const other = m.by === 1 ? "백이" : "흑이";
+    const turn = m.by === 1 ? "흑 차례" : "백 차례";
+    if (m.sente) {
+      flush();
+      out.push(
+        `${who} ${m.label}에 선수로 두고 ${other} 받아요. 다시 ${copula(turn)}.`,
+      );
+    } else run.push(`${who} ${m.label}`);
+  }
+  flush();
+  // 크기가 같은 곳이 있어 같은 값의 다른 차례도 있으면, 이 차례가 그 가운데 하나임을 밝힌다
+  return `${branch ? "예를 들어 " : ""}그 뒤 ${out.join(" ")}`;
+}
 
 /** 역끝내기 그림의 세 곳 크기(모두 같다. 글이 「세 곳 모두 n점짜리」라 하니 다르면 단원을 만들 때 멈춘다) */
 const REVERSE_SIZE = (() => {
@@ -989,12 +1064,51 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "explain",
+        title: "백의 선수 자리를 후수로 세면",
+        body: [
+          `같은 그림을 다시 봐요. ${topic(CMP.rev.label)} 백의 선수 자리로 ${CMP.rev.size}점짜리, ${topic(CMP_GOTES)} ${CMP.big.size}점짜리 후수예요. 후수 둘의 크기가 같아요.`,
+          `${obj(CMP.rev.label)} 그냥 ${CMP.rev.size}점짜리 후수로 치고 세면, ${CMP_ALL} 어느 곳부터 두어도 흑이 먼저 두는 곳의 크기 합이 ${CMP_NAIVE_SUM}점으로 같아요. 어느 곳부터 둬도 괜찮다고 잘못 보게 되죠.`,
+          `백의 선수 자리로 제대로 세면, ${CMP.rev.label}부터 막을 때 흑이 먼저 두는 곳은 ${ro(CMP_REV_SIDE)} ${CMP_SUM}점이고 ${CMP.big.label}부터 두면 ${ro(CMP.big.label)} ${CMP.big.size}점이에요. 그래서 ${CMP.rev.label}부터 막아야 점수 차가 ${CMP.gap}점 커요.`,
+          "후수 둘의 크기가 같으면 백의 선수 자리를 후수로 센 셈은 이 차이를 가려요. 그래서 곳마다 선수인지를 정확히 세야 해요.",
+        ],
+        scene: sceneOf(
+          ENDGAME_COMPARE_PUZZLE,
+          endgameMarks(ENDGAME_COMPARE_PUZZLE),
+        ),
+      },
+      {
+        kind: "explain",
+        title: "곳이 넷이면",
+        body: [
+          `새 그림이에요. 끝내기가 ${FOUR_NOTE.spots.map((s) => s.label).join("·")} 네 곳 남았고 흑 차례예요. ${copula(FOUR_NOTE.spots.map(spotWords).join(", "))}. 흑의 선수는 없어요.`,
+          "끝내기 한 곳은 누가 먼저 두느냐에 따라 점수 차가 그곳 크기만큼 달라져요. 모든 곳의 크기를 더한 값은 정해져 있어서, 흑이 먼저 두는 곳이 크면 그만큼 백이 먼저 두는 곳은 작아요. 그래서 두는 순서마다 흑이 먼저 두는 곳의 크기만 더해 견줘요.",
+          `${FOUR_NOTE.rev}부터 막으면 ${afterText(FOUR_NOTE.revFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.revFirst.black.join("·"))} ${FOUR_NOTE.revFirst.blackSum}점이에요.`,
+          `${FOUR_NOTE.best}부터 두면 ${afterText(FOUR_NOTE.bestFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.bestFirst.black.join("·"))} ${FOUR_NOTE.bestFirst.blackSum}점이에요.`,
+          `${FOUR_NOTE.bestFirst.blackSum}점이 ${FOUR_NOTE.revFirst.blackSum}점보다 커서 ${FOUR_NOTE.best}부터 둬요. ${FOUR_NOTE.rev}부터 막을 때보다 점수 차가 ${FOUR_NOTE.gap}점 커요.`,
+          "곳이 넷이면 견주는 것이 세 곳일 때와 달라요. 백의 선수 자리부터 막으면 흑은 그 자리와 둘째로 큰 후수에 먼저 두고, 가장 큰 후수부터 두면 흑은 가장 큰 후수와 셋째로 큰 후수에 먼저 둬요.",
+          `${obj(FOUR_NOTE.rev)} 백의 선수 자리가 아니라 그냥 ${FOUR_REV_SIZE}점짜리 후수로 쳐도, 가장 큰 ${FOUR_NOTE.naive}부터 두니 첫 수는 같아요. 끝내기가 네 곳 남은 판에서는 이렇게 백의 선수 자리를 후수처럼 세도 첫 수가 바뀌지 않는 경우가 많아요.`,
+        ],
+        scene: sceneOf(FOUR_NOTE_BOARD, endgameMarks(FOUR_NOTE_BOARD)),
+      },
+      {
+        kind: "explain",
+        title: "선수를 두고 받으면",
+        body: [
+          `새 그림이에요. ${subj(`${SENTE_NOTE.sente.label}(${SENTE_NOTE.sente.move})`)} 흑의 선수예요. 흑이 ${SENTE_NOTE.sente.label}에 두면 백 ${COUNT[SENTE_NOTE.sente.stones]} 점이 단수가 되어 백이 ${SENTE_NOTE.sente.reply}에 이어 받고, 다시 흑 차례예요.`,
+          `그러면 ${SENTE_NOTE.labels.filter((l) => l !== SENTE_NOTE.sente.label).join("·")} 세 곳이 남아요. 곳이 셋 남았으니 「역끝내기냐 큰 후수냐」에서 본 셈을 다시 해요.`,
+          `${topic(`${SENTE_NOTE.rev.label}(${SENTE_NOTE.rev.move})`)} 백의 선수 자리로 ${SENTE_NOTE.rev.size}점짜리, ${topic(`${SENTE_NOTE.big.label}(${SENTE_NOTE.big.move})`)} ${SENTE_NOTE.big.size}점짜리 후수, ${topic(`${SENTE_NOTE.small.label}(${SENTE_NOTE.small.move})`)} ${SENTE_NOTE.small.size}점짜리 후수예요.`,
+          `${wa(SENTE_NOTE.rev.label)} ${obj(SENTE_NOTE.small.label)} 더한 ${SENTE_NOTE.rev.size + SENTE_NOTE.small.size}점이 ${SENTE_NOTE.big.size}점보다 ${SENTE_NOTE.best === SENTE_NOTE.rev.label ? `커서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.rev.label}부터 막아요. ${SENTE_NOTE.big.label}부터 둘 때보다` : `작아서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.big.label}부터 둬요. ${SENTE_NOTE.rev.label}부터 막을 때보다`} 점수 차가 ${SENTE_NOTE.gap}점 커요.`,
+        ],
+        scene: sceneOf(SENTE_NOTE_BOARD, endgameMarks(SENTE_NOTE_BOARD)),
+      },
+      {
+        kind: "explain",
         title: "어디부터 둘까",
         body: [
           "끝내기가 여러 곳 남으면 이 순서로 골라요.",
           "① 양선수가 있으면 양선수부터 둬요. 양선수는 상대에게도 선수라, 미루면 상대가 먼저 선수로 가져갈 수 있어요.",
           "② 내 선수가 있으면 선수부터 둬요. 선수가 여럿이면 그 가운데 큰 곳부터예요.",
-          "③ 상대의 선수 자리가 있으면, 그 크기에 남은 작은 후수 크기를 더해 가장 큰 후수와 견줘요. 더한 쪽이 크면 상대의 선수 자리를 먼저 막는 역끝내기부터, 큰 후수가 크면 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요. 후수 둘이 크기가 같으면 아무 쪽이나 큰 후수로 봐요. 이 셈은 끝내기가 세 곳 남은 판에서 써요.",
+          "③ 상대의 선수 자리가 있으면, 그 크기에 남은 작은 후수 크기를 더해 가장 큰 후수와 견줘요. 더한 쪽이 크면 상대의 선수 자리를 먼저 막는 역끝내기부터, 큰 후수가 크면 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요. 후수 둘이 크기가 같으면 아무 쪽이나 큰 후수로 봐요. 이 셈은 끝내기가 세 곳 남은 판에서 써요. 네 곳 남은 판에서 선수를 두고 상대가 받으면 세 곳이 남으니 그때 써요. 내 선수 없이 네 곳이 남았으면 상대의 선수 자리 크기에 둘째로 큰 후수를 더한 것과, 가장 큰 후수에 셋째로 큰 후수를 더한 것을 견줘요. 앞쪽이 크면 상대의 선수 자리부터 막고, 뒤쪽이 크면 가장 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요.",
           "④ 그 밖에는 후수 가운데 큰 곳부터 둬요.",
           "⑤ ①~④로 정해지지 않고 크기가 같으면 어느 곳부터 둬도 괜찮아요.",
           `그림은 「선수와 후수」에서 본 판이에요. 세면 ${topic(SENTE_LABEL)} ${SENTE_SIZES[0]}점짜리, ${topic(GOTE_LABEL)} ${SENTE_SIZES[1]}점짜리예요. ${subj(SENTE_LABEL)} 크지 않아도 흑의 선수라 ②대로 먼저 둬요. 백이 받으면 다시 흑 차례라 ${GOTE_LABEL}도 흑이 둬요.`,

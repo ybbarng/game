@@ -1091,7 +1091,7 @@ test(
     await openStudyUnit(page, "endgame");
     const status = page.getByRole("status");
 
-    // 끝내기 단원: 설명 아홉 → 퀴즈 다섯 → 끝
+    // 끝내기 단원: 설명 열둘 → 퀴즈 다섯 → 끝
     const lessons = page.getByRole("region", { name: "단원 읽기" });
     await lessons.getByRole("button", { name: "끝내기 기초" }).click();
     await expect(page.getByRole("heading", { name: "끝내기란" })).toBeVisible();
@@ -1103,6 +1103,9 @@ test(
       "상대의 선수 자리",
       "누가 두어도 선수인 곳",
       "역끝내기냐 큰 후수냐",
+      "백의 선수 자리를 후수로 세면",
+      "곳이 넷이면",
+      "선수를 두고 받으면",
       "어디부터 둘까",
     ]) {
       await page.getByRole("button", { name: "다음", exact: true }).click();
@@ -1112,6 +1115,9 @@ test(
         title === "상대의 선수 자리" ||
         title === "누가 두어도 선수인 곳" ||
         title === "역끝내기냐 큰 후수냐" ||
+        title === "곳이 넷이면" ||
+        title === "선수를 두고 받으면" ||
+        title === "백의 선수 자리를 후수로 세면" ||
         title === "어디부터 둘까"
       )
         await page.screenshot({
