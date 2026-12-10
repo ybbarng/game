@@ -23,12 +23,13 @@ import {
   yaksOf,
 } from "@game/minhwatu-engine";
 
-import type { Commentary, GameKit, Verdict } from "@/game/kit";
+import type { Commentary, GameKit } from "@/game/kit";
 
 import { hwatuReviewDeals } from "@/hwatu/fair";
 import { obj } from "@/lib/josa";
 
 import { minhwatuStats } from "./stats";
+import { verdictOf } from "./verdict";
 
 export type MinhwatuKit = GameKit<
   MinhwatuRules,
@@ -53,14 +54,6 @@ export function describeAction(action: Action): string {
     case "retire":
       return "그만하기";
   }
-}
-
-/** 지금 먹는 값의 차이(점)로 평가한다 */
-function verdictOf(loss: number): Verdict {
-  if (loss <= 2) return "good";
-  if (loss <= 10) return "fine";
-  if (loss <= 25) return "slip";
-  return "bad";
 }
 
 /** 다시 보기 해설: 둔 수를 고수가 고르는 수와 견준다 */
