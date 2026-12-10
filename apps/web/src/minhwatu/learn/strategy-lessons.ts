@@ -25,6 +25,7 @@ import {
 } from "./strategy-facts";
 import {
   EAT_LESSON_ID,
+  FLOOR_LESSON_ID,
   SHARE,
   type TaughtConcept,
   yakWorth,
@@ -340,6 +341,48 @@ export interface StrategyLesson {
   title: string;
   summary: string;
   steps: (Explain | Quiz)[];
+}
+
+/* ───────────────────────── 바닥에 둘 때(M8) ───────────────────────── */
+
+/** 첫 쪽: 「카드 점수와 약」과 같은 규칙 문장(그림이 없는 단원이라 그림 안내는 뺀다) */
+const floorRulesPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "카드 점수와 약",
+    body: [PLACES, EAT, kindsText(say), ...yaksText(say), SCORE, DEAD, FREE],
+  }));
+
+/**
+ * 「바닥에 둘 때」 설명: 판정(strategy-quiz.ts `lossOf`)이 보는 셋(카드 점수, 남의 약 카드, 내 약 카드)과 죽은 약의 카드.
+ * 문제는 두지 않는다(docs/60-curriculum-minhwatu.md M8): 두 개념을 모두 모르는 판정이 넷 가운데 셋 넘게 틀리는 장면은 정답이
+ * 거의 늘 열끗이나 광이라, 「열끗을 고른다」·「띠를 피한다」 지름길이 개념 묶음의 3분의 2 넘게 맞힌다
+ */
+const floorPage = () =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title: "바닥에 둘 때",
+    body: [
+      "카드는 저마다 한 달에 속해요. 손패에 바닥 카드와 같은 달 카드가 하나도 없으면, 손패에서 카드 하나를 골라 바닥에 내려놓아야 해요. 바닥에 둔 카드는 다른 사람이 같은 달 카드로 먹을 수 있어서, 어느 카드를 두느냐는 남에게 무엇을 내줄지 고르는 일이에요.",
+      `약과 상관없는 카드끼리라면 카드 점수가 작은 카드를 두는 쪽이 나아요. 판 점수는 먹은 패의 카드 점수로 정해지니, 광을 두면 남이 먹어 ${obj(say(ruleFact.kindPoints("gwang")))} 가져갈 수 있어요. 피는 남이 먹어도 가져갈 점수가 없어요.`,
+      "약 카드를 한 사람만 먹었고 그 사람이 아직 그 약을 이룰 수 있으면, 그 사람이 그 약을 **혼자 모은다**고 해요.",
+      "**남의 약 카드 내주지 않기**: 다른 사람 한 명이 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 많아요. 그 사람이 먹으면 약에 더 가까워지고, 약을 이루면 나는 그 약 점수를 내야 해요. 그래서 띠가 열끗보다 카드 점수가 작아도, 남이 모으는 약의 띠라면 열끗을 두는 쪽이 나을 때가 있어요.",
+      "초약·풍약·비약은 한 달 카드를 모두 모으는 약이라, 그 약의 달 카드는 피도 약 카드예요. 그 달 카드를 한 사람만 먹었으면 점수가 없는 피라도 그 사람에게 약 카드를 내주는 셈이에요.",
+      "**내 약 카드 지키기**: 내가 이미 약 카드를 먹어 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 있어요. 남이 그 카드를 먹는 순간 그 약은 죽은 약이 되니, 점수가 작아도 손에 쥐고 다른 카드를 둬요.",
+      "죽은 약의 카드는 누가 먹어도 약이 되지 않으니 카드 점수만 따지면 돼요. 누군가 혼자 모으는 약의 카드는 그 약 점수가 클수록, 그 사람이 그 약 카드를 많이 먹었을수록 바닥에 두지 말고 손에 남겨요.",
+    ],
+  }));
+
+/** 「바닥에 둘 때」 단원(설명 쪽만, 처음 쓸 때 한 번 만든다) */
+let floorMade: StrategyLesson | null = null;
+export function floorLessonOnce(): StrategyLesson {
+  floorMade ??= {
+    id: FLOOR_LESSON_ID,
+    title: "바닥에 둘 때",
+    summary: "먹을 짝이 없을 때 남에게 덜 내줄 카드를 바닥에 둔다",
+    steps: [floorRulesPage(), floorPage()],
+  };
+  return floorMade;
 }
 
 /** 단원(처음 쓸 때 한 번 만든다) */

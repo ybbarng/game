@@ -9,6 +9,7 @@ import { linesBreakAtSpaces } from "./word-wrap";
  * (strategy-lessons.test.ts)이 본다. 여기서는 설명 둘 뒤에 문제 그림이 내 손패·바닥·사람마다 먹은 패 다섯 줄로 나뉘고 보기
  * 카드에만 가·나·다가 붙는지, 물음·풀이 글이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌는지, 문제를 끝까지 풀어 단원을
  * 마치는지 본다. 정답 화면 자리는 장면 고르기가 기록(strategy-bench.json)에 남긴 `at`이다.
+ * 설명 쪽만 있는 「바닥에 둘 때」도 두 쪽이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌며, 다 읽으면 단원을 마치는지 본다.
  */
 
 const next = (page: Page) =>
@@ -82,6 +83,29 @@ test("민화투 무엇을 먹을까: 설명 둘, 문제 열(다섯 줄과 가·�
         fullPage: true,
       });
     }
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+});
+
+test("민화투 바닥에 둘 때: 설명 둘을 읽으면 단원을 마친다", async ({
+  page,
+}, info) => {
+  await page.goto("/minhwatu");
+  await page.getByRole("button", { name: /민화투 배우기/ }).click();
+  await page
+    .getByRole("button", { name: /먹을 짝이 없을 때 남에게 덜 내줄 카드/ })
+    .click();
+
+  for (const title of ["카드 점수와 약", "바닥에 둘 때"]) {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await allBreakAtSpaces(page, `${title} 설명`);
+    await noOverflow(page);
+    if (title === "바닥에 둘 때")
+      await page.screenshot({
+        path: info.outputPath("strategy-floor.png"),
+        fullPage: true,
+      });
     await next(page);
   }
   await expect(page.getByText("단원 완료!")).toBeVisible();

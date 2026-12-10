@@ -14,6 +14,7 @@ import {
   createMatch,
   DEAL_SIZES,
   type MinhwatuState,
+  type PlayerCount,
   pendingSeats,
   step,
   viewOf,
@@ -43,9 +44,9 @@ import {
   movesOf,
   othersCanTake,
   PICK_MARGIN,
-  PLAYERS,
   pickMargin,
   pickWith,
+  playersOf,
   sameMove,
   shortcutHits,
   slotSeed,
@@ -63,18 +64,20 @@ import { compareMoves, expertMove } from "./yak-rollout-suite";
 
 const MONTHS: readonly Month[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-/** 선 자리를 0번(나)으로, 차례대로 1·2번으로 돌린다 */
+/** 선 자리를 0번(나)으로, 차례대로 1·2…번으로 돌린다 */
 const fromDealer = <T>(xs: readonly T[], dealer: number): T[] =>
   xs.map((_, i) => xs[(dealer + i) % xs.length] as T);
 
-/** 고정 씨앗으로 중수 셋이 첫 판을 두며 선의 차례 장면을 낸다(판 하나를 다 두고 그 판의 장면을 낸다) */
+/** 고정 씨앗으로 중수들이 첫 판을 두며 선의 차례 장면을 낸다(판 하나를 다 두고 그 판의 장면을 낸다). 인원은 기본 셋 */
 export function* playedScenes(
   games: number,
   seedStart: number,
+  players: PlayerCount = YAK_RULES.players,
 ): Generator<PlayedScene<YakScene>> {
+  const rules = { ...YAK_RULES, players };
   for (let g = 0; g < games; g++) {
     const out: PlayedScene<YakScene>[] = [];
-    let s: MinhwatuState = createMatch(YAK_RULES, seedStart + g).state;
+    let s: MinhwatuState = createMatch(rules, seedStart + g).state;
     const rng = createRng(seedStart + g + 1);
     const dealer = s.dealer;
     let turn = 0;
@@ -106,7 +109,7 @@ export function* playedScenes(
 }
 
 /**
- * 장면이 실제 판에서 나올 수 있는지(셋이서, 선인 내가 차례를 시작할 때). 문제가 없으면 빈 배열.
+ * 장면이 실제 판에서 나올 수 있는지(인원은 먹은 패 줄 수, 선인 내가 차례를 시작할 때). 문제가 없으면 빈 배열.
  * - 화투 공용 판정: 48장, 겹친 카드 없음, 달마다 먹은 패 0·2·4장(민화투는 옮겨 가는 카드가 없다)
  * - 장수: 손패는 처음 장수에서 둔 차례만큼 줄고, 더미는 손패 × 인원, 바닥은 그 나머지
  * - 한 차례에 먹을 기회는 두 번(낸 패, 뒤집은 패)이고 한 번에 한 달만 가져오니, 먹은 달 수는 둔 차례 × 2를 넘지 못한다
@@ -114,12 +117,14 @@ export function* playedScenes(
  */
 export function sceneProblems(scene: YakScene): string[] {
   const out: string[] = [];
-  const start = DEAL_SIZES[YAK_RULES.players].hand;
+  const players = playersOf(scene);
+  const start = DEAL_SIZES[players]?.hand ?? 0;
+  if (!(players in DEAL_SIZES)) out.push(`인원 ${players}명`);
   const k = scene.hand.length;
   const played = start - k;
   if (k < 1 || played < 0) out.push(`손패 ${k}장`);
-  const deck = k * PLAYERS;
-  const othersHands = k * (PLAYERS - 1);
+  const deck = k * players;
+  const othersHands = k * (players - 1);
   const total =
     scene.captured.flat().length +
     scene.floor.length +

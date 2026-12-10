@@ -1,8 +1,9 @@
 /*
  * 민화투 기본 전략(docs/60-curriculum-minhwatu.md 4절 ⑥)의 수와 판정. 문제로 내는 단원은 M6 「무엇을 먹을까」이고,
- * M8 「바닥에 둘 때」의 두 개념(feed·keep)은 판정에만 둔다(아래 `TAUGHT_CONCEPTS`).
+ * M8 「바닥에 둘 때」의 두 개념(feed·keep)은 판정과 장면 찾기(floor-select-suite.ts)에만 둔다(아래 `TAUGHT_CONCEPTS`).
  *
- * - 장면은 「약 막기와 죽은 약」과 같은 꼴(`YakScene`)이다: 셋이서 하는 첫 판에서 내가 선일 때 내 차례를 시작하는 모습.
+ * - 장면은 「약 막기와 죽은 약」과 같은 꼴(`YakScene`)이다: 셋이서 하는 첫 판에서 내가 선일 때 내 차례를 시작하는 모습
+ *   (「바닥에 둘 때」 장면 찾기는 둘이서·넷이서도 본다. 받는 사람 수는 장면의 인원으로 센다).
  *   장면은 손으로 짓지 않고, 컴퓨터끼리 둬 본 판에서 장면 고르기 도구(strategy-select-suite.ts)가 골라 기록
  *   (strategy-bench.json)에 남긴다.
  * - 정답은 컴퓨터 비교(고스톱 커리큘럼 1절 정의)로 정한다: 못 본 카드를 고르게 채워 판 끝까지 중수처럼 둬 본 판 점수 평균이
@@ -29,6 +30,7 @@ import {
   ME,
   type Move,
   PLAYERS,
+  playersOf,
   YAKS,
   type YakScene,
   yakCardShortcuts,
@@ -68,11 +70,10 @@ export const STRATEGY_CONCEPTS: readonly StrategyConcept[] = [
   "dead",
 ];
 /**
- * 문제로 내는 개념(「무엇을 먹을까」). 「바닥에 둘 때」(feed·keep)는 문제로 내지 못했다(2026-12-10, docs/60 M8 「없는 것」):
- * 띠는 모두 약 카드라, 둬 본 4만 판(씨앗 90,000부터)에서 기준을 넘은 바닥에 두기 장면 66개 가운데 거의 모두가 「모르는 판정이
- * 약 띠를 바닥에 두고 정답은 다른 종류를 둔다」 꼴이었다. 「띠를 피한다」(95%)·「열끗을 고른다」(93%)·「낼 카드 점수가 가장
- * 큰 보기」(92%) 지름길이 어떤 일곱 문제 조합에서도 3분의 2 넘게 맞힌다. feed·keep은 판정에 남겨, 이 단원 문제가 그 둘로
- * 갈리지 않는지도 본다
+ * 문제로 내는 개념(「무엇을 먹을까」). 「바닥에 둘 때」(feed·keep)는 설명 쪽만 두고 문제로 내지 않는다(docs/60 M8): 띠는 모두
+ * 약 카드라 모르는 판정은 늘 약 띠를 바닥에 두고, keep 묶음 넷은 「열끗을 고른다」·「띠를 피한다」·두 개념을 모두 모르는 판정을
+ * 함께 지날 수 없다(bench floor.strength.ts `keepBound`). feed·keep은 판정에 남겨, 「무엇을 먹을까」 문제가 그 둘로 갈리지
+ * 않는지도 본다
  */
 export const TAUGHT_CONCEPTS = ["finish", "progress"] as const;
 export type TaughtConcept = (typeof TAUGHT_CONCEPTS)[number];
@@ -84,11 +85,11 @@ export const knowingWithout = (...missing: StrategyConcept[]): Knows =>
 
 /* ───────────────────────── 판정 ───────────────────────── */
 
-/** 받는 사람 수(셋이서면 두 사람) */
-const PAYERS = PLAYERS - 1;
-/** 약 하나를 이루면 받는 점수 */
-export const yakWorth = (yak: Parameters<typeof yakValue>[0]) =>
-  yakValue(yak) * PAYERS;
+/** 약 하나를 이루면 받는 점수: 약 점수 × 받는 사람 수(인원 − 1, 셋이서면 두 사람) */
+export const yakWorth = (
+  yak: Parameters<typeof yakValue>[0],
+  players: number = PLAYERS,
+) => yakValue(yak) * (players - 1);
 
 /**
  * 덜 이룬 약의 값: 약 점수 × 받는 사람 수 × `SHARE` × (모은 몫)². 사람이 쓰는 어림이다(약 막기 단원과 같은 꼴).
@@ -99,9 +100,10 @@ function ownValue(
   have: number,
   yak: Parameters<typeof yakValue>[0],
   k: Knows,
+  players: number,
 ): number {
   const size = YAK_CARDS[yak].length;
-  const worth = yakWorth(yak);
+  const worth = yakWorth(yak, players);
   if (have >= size && k.has("finish")) return worth;
   return worth * SHARE * (Math.min(have, size) / size) ** 2;
 }
@@ -109,17 +111,18 @@ function ownValue(
 /** 내가 그 카드들을 먹을 때 내 약이 얻는 값 */
 function ownGain(scene: YakScene, took: readonly string[], k: Knows): number {
   let v = 0;
+  const n = playersOf(scene);
   for (const { id } of YAKS) {
     const add = took.filter((c) => YAK_CARDS[id].includes(c)).length;
     if (add === 0) continue;
     if (!canMake(scene.captured, ME, id, k.has("dead"))) continue;
     const mine = yakHave(scene.captured[ME] ?? [], id);
     const done = mine + add >= YAK_CARDS[id].length;
-    if (done && k.has("finish")) v += ownValue(mine + add, id, k);
+    if (done && k.has("finish")) v += ownValue(mine + add, id, k, n);
     if (done && !k.has("finish") && k.has("progress"))
-      v += ownValue(mine + add, id, k) - ownValue(mine, id, k);
+      v += ownValue(mine + add, id, k, n) - ownValue(mine, id, k, n);
     if (!done && k.has("progress"))
-      v += ownValue(mine + add, id, k) - ownValue(mine, id, k);
+      v += ownValue(mine + add, id, k, n) - ownValue(mine, id, k, n);
   }
   return v;
 }
@@ -135,7 +138,7 @@ function blockValue(
   for (const { id } of YAKS) {
     if (!took.some((c) => YAK_CARDS[id].includes(c))) continue;
     let best = 0;
-    for (let s = 0; s < PLAYERS; s++) {
+    for (let s = 0; s < playersOf(scene); s++) {
       if (s === ME) continue;
       const have = yakHave(scene.captured[s] ?? [], id);
       if (have > 0 && canMake(scene.captured, s, id, k.has("dead")))
@@ -157,7 +160,7 @@ export function feedValue(scene: YakScene, card: string, k: Knows): number {
   let v = 0;
   for (const { id } of YAKS) {
     if (!YAK_CARDS[id].includes(card)) continue;
-    for (let s = 0; s < PLAYERS; s++) {
+    for (let s = 0; s < playersOf(scene); s++) {
       if (s === ME) continue;
       const have = yakHave(scene.captured[s] ?? [], id);
       if (have > 0 && canMake(scene.captured, s, id, k.has("dead")))
@@ -178,7 +181,9 @@ export function keepValue(scene: YakScene, card: string, k: Knows): number {
     if (!YAK_CARDS[id].includes(card)) continue;
     if (!canMake(scene.captured, ME, id, k.has("dead"))) continue;
     const mine = yakHave(scene.captured[ME] ?? [], id);
-    v += ownValue(mine + 1, id, k) - ownValue(mine, id, k);
+    v +=
+      ownValue(mine + 1, id, k, playersOf(scene)) -
+      ownValue(mine, id, k, playersOf(scene));
   }
   return v;
 }
@@ -339,3 +344,41 @@ export function moreShortcuts(): Shortcut<Move, YakScene>[] {
 export const shortcutHits = (
   problems: readonly ShortcutProblem<Move, YakScene>[],
 ) => sharedShortcutHits(problems, moreShortcuts, capturesOf);
+
+/* ───────────────────────── 바닥에 둘 때(M8) ───────────────────────── */
+
+/** 「바닥에 둘 때」가 가르치는 개념: 남의 약 카드 내주지 않기(feed)와 내 약 카드 지키기(keep) */
+export const FLOOR_CONCEPTS = ["feed", "keep"] as const;
+export type FloorConcept = (typeof FLOOR_CONCEPTS)[number];
+export const FLOOR_LESSON_ID = "strategy-floor";
+export const floorLessonOf = (_c: FloorConcept) => FLOOR_LESSON_ID;
+export const floorSlotSeed = (lesson: string) => `minhwatu/${lesson}`;
+
+/** 두 개념을 모두 모르는 판정(카드 점수만 보고 바닥에 둔다)이 정답(보기 0번)을 고르는가 */
+export const floorNaiveAllRight = (scene: YakScene, options: readonly Move[]) =>
+  pickWith(scene, options, knowingWithout(...FLOOR_CONCEPTS)) === 0;
+
+/**
+ * 바닥에 두는 보기에 더하는 지름길: 낼 카드가 약 카드인 보기를 고른다·피한다. 「약 카드를 내주면 남이 약에 다가선다」는 약
+ * 단원에서 배운 것이라, 이 단원은 누가 모으는 약 카드냐(남이 혼자 모으는지, 내가 모으는지)로 풀려야 한다
+ */
+export function floorShortcuts(): Shortcut<Move, YakScene>[] {
+  const yakCard = (m: Move) =>
+    YAKS.some(({ id }) => YAK_CARDS[id].includes(m.card));
+  return [
+    ...moreShortcuts(),
+    {
+      name: "약 카드를 바닥에 두는 보기",
+      pick: (shown) => matching(shown, (m) => yakCard(m)),
+    },
+    {
+      name: "약 카드를 바닥에 두지 않는 보기",
+      pick: (shown) => matching(shown, (m) => !yakCard(m)),
+    },
+  ];
+}
+
+/** 「바닥에 둘 때」 문제에서 지름길마다 맞힌 수(「무엇을 먹을까」 지름길에 바닥에 두는 약 카드를 더한다) */
+export const floorShortcutHits = (
+  problems: readonly ShortcutProblem<Move, YakScene>[],
+) => sharedShortcutHits(problems, floorShortcuts, capturesOf);

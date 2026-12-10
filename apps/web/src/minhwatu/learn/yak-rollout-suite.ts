@@ -29,8 +29,8 @@ import {
   countsOf,
   ME,
   type Move,
-  PLAYERS,
-  YAK_RULES,
+  playersOf,
+  rulesOf,
   type YakScene,
 } from "./yak-quiz";
 
@@ -52,19 +52,20 @@ export function unseenIds(scene: YakScene): string[] {
 export function worldOf(scene: YakScene, rng: RngState): MinhwatuState {
   const pool = shuffleInPlace(rng, unseenIds(scene));
   const { hand, deck } = countsOf(scene);
-  if (pool.length !== hand * (PLAYERS - 1) + deck)
+  const others = playersOf(scene) - 1;
+  if (pool.length !== hand * others + deck)
     throw new Error("못 본 카드 장수가 남의 손패·더미와 맞지 않는다");
   const hands = [
     [...scene.hand],
-    ...Array.from({ length: PLAYERS - 1 }, (_, i) =>
+    ...Array.from({ length: others }, (_, i) =>
       pool.slice(i * hand, (i + 1) * hand),
     ),
   ];
   return createMinhwatuScenario({
-    rules: YAK_RULES,
+    rules: rulesOf(scene),
     hands,
     floor: scene.floor,
-    deck: pool.slice(hand * (PLAYERS - 1)),
+    deck: pool.slice(hand * others),
     captured: scene.captured,
   });
 }
