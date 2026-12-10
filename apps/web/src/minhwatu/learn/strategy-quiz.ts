@@ -1,6 +1,7 @@
 /*
- * 민화투 기본 전략(docs/60-curriculum-minhwatu.md 4절 ⑥)의 수와 판정. 문제로 내는 단원은 M6 「무엇을 먹을까」이고,
- * M8 「바닥에 둘 때」의 두 개념(feed·keep)은 판정과 장면 찾기(floor-select-suite.ts)에만 둔다(아래 `TAUGHT_CONCEPTS`).
+ * 민화투 기본 전략(docs/60-curriculum-minhwatu.md 4절 ⑥)의 수와 판정. 문제로 내는 단원은 M6 「무엇을 먹을까」(끝내기·채우기)와
+ * M8 「바닥에 둘 때」(남의 약 카드 내주지 않기 feed, 장면 고르기 floor-select-suite.ts)이다. 「바닥에 둘 때」의 다른 개념 「내 약
+ * 카드 지키기」(keep)는 문제로 만들 수 없어 판정과 설명 쪽에만 둔다.
  *
  * - 장면은 「약 막기와 죽은 약」과 같은 꼴(`YakScene`)이다: 셋이서 하는 첫 판에서 내가 선일 때 내 차례를 시작하는 모습
  *   (「바닥에 둘 때」 장면 찾기는 둘이서·넷이서도 본다. 받는 사람 수는 장면의 인원으로 센다).
@@ -13,7 +14,12 @@
  *   개념 묶음에 넣어, 그 둘만 모르는 판정도 정답을 고르는 장면만 쓴다(문제가 앞 단원 개념으로 갈리지 않게).
  * - 카드 점수와 약 점수는 엔진(`cardPoints`·`sumPoints`, `yakList`)으로 센다.
  */
-import { cardPoints, sumPoints, YAK_CARDS } from "@game/minhwatu-engine";
+import {
+  cardPoints,
+  sumPoints,
+  YAK_CARDS,
+  type YakId,
+} from "@game/minhwatu-engine";
 
 import {
   CARD_KINDS,
@@ -45,7 +51,7 @@ import {
  * 무엇을 먹을까(M6)
  * - finish: 내 약을 끝내는 카드는 약 점수 × 받는 사람 수만큼 귀하다(모르면: 끝내는 카드도 한 장 더 채우는 카드처럼 조금만 본다)
  * - progress: 아직 이룰 수 있는 내 약 카드는 끝내지 않아도 한 장 더 채울 때마다 값이 있다(모르면: 약을 끝낼 때만 약을 본다)
- * 바닥에 둘 때(M8, 판정에만 둔다)
+ * 바닥에 둘 때(M8, 문제는 feed만)
  * - feed: 남이 혼자 모으는 약 카드를 바닥에 두면 그 사람이 먹어 약을 이룰 수 있다(모르면: 그 사람 약을 보지 않는다)
  * - keep: 내가 모으는 약 카드를 바닥에 두면 남이 먹어 내 약이 죽을 수 있다(모르면: 내 약을 보지 않는다)
  * 처음에 둔 「그 달 남은 카드를 모두 볼 수 있으면 바닥에 둬도 남이 먹지 못한다」는 뺐다(2026-12-10): 둬 본 2만 판(씨앗
@@ -70,10 +76,9 @@ export const STRATEGY_CONCEPTS: readonly StrategyConcept[] = [
   "dead",
 ];
 /**
- * 문제로 내는 개념(「무엇을 먹을까」). 「바닥에 둘 때」(feed·keep)는 설명 쪽만 두고 문제로 내지 않는다(docs/60 M8): 띠는 모두
- * 약 카드라 모르는 판정은 늘 약 띠를 바닥에 두고, keep 묶음 넷은 「열끗을 고른다」·「띠를 피한다」·두 개념을 모두 모르는 판정을
- * 함께 지날 수 없다(bench floor.strength.ts `keepBound`). feed·keep은 판정에 남겨, 「무엇을 먹을까」 문제가 그 둘로 갈리지
- * 않는지도 본다
+ * 「무엇을 먹을까」 문제로 내는 개념. 「바닥에 둘 때」 문제 개념은 아래 `FLOOR_CONCEPTS`(문제는 feed만, keep은 묶음 넷이 지름길
+ * 검사를 지날 수 없어 설명 쪽만, bench floor.strength.ts `keepBound`). 개념 묶음에는 여섯 개념을 모두 넣어, 두 단원 문제가
+ * 이름 붙인 개념 하나로만 갈리는지 본다
  */
 export const TAUGHT_CONCEPTS = ["finish", "progress"] as const;
 export type TaughtConcept = (typeof TAUGHT_CONCEPTS)[number];
@@ -157,18 +162,43 @@ function gainOf(scene: YakScene, took: readonly string[], k: Knows): number {
 /** 그 카드가 남이 혼자 모으는 약에 들면 내줄 때 더 잃는 값: 그 사람이 이루면 내가 낼 약 점수 × 그 사람이 모은 몫 */
 export function feedValue(scene: YakScene, card: string, k: Knows): number {
   if (!k.has("feed")) return 0;
-  let v = 0;
+  return feedTarget(scene, card, k.has("dead"))?.value ?? 0;
+}
+
+/**
+ * 그 카드가 드는 약 가운데 다른 사람 한 명이 혼자 모으는(먹은 약 카드가 있고 아직 이룰 수 있는) 약과 그 사람, 그 값(약 점수 ×
+ * 모은 몫). 값이 가장 큰 것 하나(같으면 앞의 것), 없으면 null. 판정(`feedValue`)과 풀이가 함께 쓴다
+ */
+export function feedTarget(
+  scene: YakScene,
+  card: string,
+  knowsDead: boolean,
+): { yak: YakId; seat: number; value: number } | null {
+  let best: { yak: YakId; seat: number; value: number } | null = null;
   for (const { id } of YAKS) {
     if (!YAK_CARDS[id].includes(card)) continue;
     for (let s = 0; s < playersOf(scene); s++) {
       if (s === ME) continue;
       const have = yakHave(scene.captured[s] ?? [], id);
-      if (have > 0 && canMake(scene.captured, s, id, k.has("dead")))
-        v = Math.max(v, (yakValue(id) * have) / YAK_CARDS[id].length);
+      if (have === 0 || !canMake(scene.captured, s, id, knowsDead)) continue;
+      const value = (yakValue(id) * have) / YAK_CARDS[id].length;
+      if (!best || value > best.value) best = { yak: id, seat: s, value };
     }
   }
-  return v;
+  return best;
 }
+
+/** 그 카드가 드는 약 가운데 내가 아직 이룰 수 있는 약 모두. 판정(`keepValue`)과 풀이가 함께 쓴다 */
+export const keepYaks = (
+  scene: YakScene,
+  card: string,
+  knowsDead: boolean,
+): YakId[] =>
+  YAKS.filter(
+    ({ id }) =>
+      YAK_CARDS[id].includes(card) &&
+      canMake(scene.captured, ME, id, knowsDead),
+  ).map((y) => y.id);
 
 /**
  * 내가 모으는 약 카드를 내줄 때 더 잃는 값: 남이 먹으면 그 약이 죽으니, 내가 그 카드를 먹었을 때 얻을 약 진행만큼
@@ -177,9 +207,7 @@ export function feedValue(scene: YakScene, card: string, k: Knows): number {
 export function keepValue(scene: YakScene, card: string, k: Knows): number {
   if (!k.has("keep")) return 0;
   let v = 0;
-  for (const { id } of YAKS) {
-    if (!YAK_CARDS[id].includes(card)) continue;
-    if (!canMake(scene.captured, ME, id, k.has("dead"))) continue;
+  for (const id of keepYaks(scene, card, k.has("dead"))) {
     const mine = yakHave(scene.captured[ME] ?? [], id);
     v +=
       ownValue(mine + 1, id, k, playersOf(scene)) -

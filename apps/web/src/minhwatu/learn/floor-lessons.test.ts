@@ -23,11 +23,13 @@ import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
 import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
+import { subj, topic } from "@/lib/josa";
 import { toneProblems } from "@/study/tone";
 
 import { minhwatuLessons } from "../tutorial";
 import RECORD from "./floor-bench.json";
 import {
+  answerKeeps,
   FLOOR_MIN_OPTIONS,
   FLOOR_OPTION_COUNT,
   FLOOR_SELECT,
@@ -47,6 +49,7 @@ import {
   FLOOR_RECORD,
   FLOOR_STEP_PROBLEM,
   type FloorProblem,
+  fedAdd,
   fedYak,
   STRATEGY_STEP_FACTS,
 } from "./strategy-lessons";
@@ -54,7 +57,6 @@ import {
   FLOOR_CONCEPTS,
   FLOOR_LESSON_ID,
   FULL,
-  feedValue,
   floorNaiveAllRight,
   floorShortcutHits,
   knowingWithout,
@@ -98,6 +100,20 @@ const PROBLEM_STEPS = STEPS.flatMap((s) => {
 const CASES = PROBLEMS.map(
   (p, i) => [`${i}번 ${playersOf(p.scene)}인 ${p.game}/${p.turn}`, p] as const,
 );
+/** 그 카드가 드는 약 가운데 내가 혼자 모으는 약(내가 약 카드를 먹었고 엔진 약 판정으로 아직 이룰 수 있다) */
+const mineAloneYaks = (
+  captured: readonly (readonly string[])[],
+  card: string,
+) =>
+  yakList(STANDARD_RULES)
+    .map((y) => y.id)
+    .filter(
+      (y) =>
+        YAK_CARDS[y].includes(card) &&
+        yakHave(captured[ME] ?? [], y) > 0 &&
+        canMake(captured, ME, y, true),
+    );
+
 const stepOf = (p: FloorProblem) => {
   const q = PROBLEM_STEPS.find((x) => x.data.problem === p);
   if (!q) throw new Error("단원에 없는 문제");
@@ -329,6 +345,8 @@ function computed(fact: StrategyFact): string {
       return `${monthOf(fact.id)}월 ${KIND_LABEL[cardOf(fact.id).kind]}`;
     case "have":
       return `${YAK_CARDS[fact.yak].filter((id) => fact.piles[fact.seat]?.includes(id)).length}장`;
+    case "haveAfter":
+      return `${YAK_CARDS[fact.yak].filter((id) => fact.pile.includes(id)).length + fact.add}장`;
     case "gap": {
       const p = PROBLEMS[fact.problem];
       const o = p?.options[fact.option];
@@ -430,19 +448,101 @@ describe("질문이 말하는 장면은 그림과 맞고, 풀이는 장면 사�
   );
 
   it.each(CASES)(
-    "%s: 풀이는 모르는 판정의 카드가 누가 혼자 모으는 어느 약 카드인지 말하고, 정답 카드가 남의 약 카드가 아닐 때만 그렇다고 말한다",
+    "%s: 정답 카드는 내가 혼자 모으는 약의 카드가 아니다(같은 단원 「내 약 카드 지키기」가 다른 보기를 가리키지 않는다, 엔진 약 판정으로 따로 셈)",
+    (_n, p) => {
+      expect(answerKeeps(p)).toBe(false);
+      expect(
+        mineAloneYaks(p.scene.captured, (p.options[0] as Move).card),
+      ).toEqual([]);
+    },
+  );
+
+  it("「내가 혼자 모으는 약의 카드」 판정은 내가 먹은 약 카드가 있고 남이 그 약 카드를 먹지 않았을 때만 참이다", () => {
+    // 셋이서: 내가 1월 띠를 먹었고 아무도 다른 홍단 카드를 먹지 않았으면 3월 띠는 내가 혼자 모으는 홍단 카드다
+    const scene = (captured: string[][]) => ({
+      hand: ["03r", "08p"],
+      floor: [],
+      captured,
+    });
+    const with3r = (captured: string[][]) => ({
+      scene: scene(captured),
+      options: [{ card: "03r" }, { card: "08p" }],
+    });
+    expect(answerKeeps(with3r([["01r", "01p"], [], []]))).toBe(true);
+    expect(mineAloneYaks([["01r", "01p"], [], []], "03r")).toEqual(["hongdan"]);
+    // 지우가 2월 띠를 먹었으면 홍단은 죽은 약이라 아니다
+    expect(answerKeeps(with3r([["01r", "01p"], ["02r", "02p"], []]))).toBe(
+      false,
+    );
+    // 아무도 홍단 카드를 먹지 않았으면 내가 모으는 약이 아니다
+    expect(answerKeeps(with3r([["08g", "08a"], [], []]))).toBe(false);
+  });
+
+  it.each(CASES)(
+    "%s: 풀이는 보기마다 남이 혼자 모으는 약·내가 혼자 모으는 약의 카드인지 말한다(엔진 약 판정으로 따로 셈)",
+    (_n, p) => {
+      const step = stepOf(p);
+      const order = FLOOR_STEP_PROBLEM.get(step)?.order ?? [];
+      const players = playersOf(p.scene);
+      const { captured } = p.scene;
+      p.options.forEach((o, i) => {
+        const name = `${TAGS[order.indexOf(i)]} 카드`;
+        const yaks = yakList(STANDARD_RULES)
+          .map((y) => y.id)
+          .filter((y) => YAK_CARDS[y].includes(o.card));
+        // 그 약을 이룰 수 있는 사람이 하나뿐이고 그 사람이 약 카드를 먹었으면 혼자 모은다
+        const alone = yaks.flatMap((y) => {
+          const makers = captured.flatMap((_, s) =>
+            canMake(captured, s, y, true) ? [s] : [],
+          );
+          const s = makers[0];
+          return makers.length === 1 &&
+            s !== undefined &&
+            yakHave(captured[s] ?? [], y) > 0
+            ? [{ yak: y, seat: s }]
+            : [];
+        });
+        const fed = fedYak(p.scene, o.card);
+        if (fed) {
+          expect(alone).toContainEqual(fed);
+          expect(step.explain).toContain(
+            `${topic(name)} ${subj(seatName(players, fed.seat))} 혼자 모으는 ${YAK_NAMES[fed.yak]} 카드예요.`,
+          );
+        }
+        for (const a of alone.filter((x) => x.seat === ME))
+          expect(step.explain).toContain(
+            `${topic(name)} 내가 혼자 모으는 ${YAK_NAMES[a.yak]} 카드예요.`,
+          );
+        expect(
+          step.explain.includes(
+            `${topic(name)} 누가 혼자 모으는 약의 카드가 아니에요.`,
+          ),
+          name,
+        ).toBe(
+          alone.length === 0 &&
+            !yaks.some((y) => captured.every((pile) => yakHave(pile, y) === 0)),
+        );
+      });
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 풀이는 남이 내 카드를 먹으면 약을 바로 이루는지, 몇 장이 되는지를 장수로 갈라 말한다",
     (_n, p) => {
       const step = stepOf(p);
       const fed = fedYak(p.scene, (p.options[1] as Move).card);
       if (!fed) throw new Error("남의 약 카드가 아니다");
-      const who = seatName(playersOf(p.scene), fed.seat);
-      expect(step.explain).toContain(
-        `혼자 모으는 ${YAK_NAMES[fed.yak]} 카드예요`,
-      );
-      expect(step.explain).toContain(who);
-      expect(
-        step.explain.includes("다른 사람이 혼자 모으는 약의 카드가 아니에요"),
-      ).toBe(feedValue(p.scene, (p.options[0] as Move).card, FULL) === 0);
+      const have = yakHave(p.scene.captured[fed.seat] ?? [], fed.yak);
+      // 띠 약은 내 띠 하나, 한 달 넉 장 약은 내 카드와 그 사람의 같은 달 카드 둘이 늘어난다
+      const add = YAK_CARDS[fed.yak].every(
+        (id) => monthOf(id) === monthOf(YAK_CARDS[fed.yak][0] as string),
+      )
+        ? 2
+        : 1;
+      expect(fedAdd(fed.yak)).toBe(add);
+      const done = have + add >= YAK_CARDS[fed.yak].length;
+      expect(step.explain.includes("바로 이룰 수 있어요"), "이룸").toBe(done);
+      expect(step.explain.includes("될 수 있어요"), "장수").toBe(!done);
       expect(step.explain.includes("카드 점수가 작지만")).toBe(
         cardPoints((p.options[1] as Move).card) <
           cardPoints((p.options[0] as Move).card),

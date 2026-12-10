@@ -11,6 +11,7 @@ import {
   type PlayerCount,
   sumPoints,
   YAK_CARDS,
+  YAK_MONTH,
   YAK_NAMES,
   type YakId,
 } from "@game/minhwatu-engine";
@@ -30,8 +31,8 @@ import {
   EAT_LESSON_ID,
   FLOOR_LESSON_ID,
   type FloorConcept,
-  FULL,
-  feedValue,
+  feedTarget,
+  keepYaks,
   SHARE,
   type TaughtConcept,
   yakWorth,
@@ -62,7 +63,6 @@ import {
   problemKey,
   SEAT_NAMES,
   screenOrder,
-  YAKS,
   type YakScene,
   yakHave,
   yaksTouched,
@@ -373,7 +373,7 @@ const floorPage = () =>
     title: "바닥에 둘 때",
     body: [
       "카드는 저마다 한 달에 속해요. 손패에 바닥 카드와 같은 달 카드가 하나도 없으면, 손패에서 카드 하나를 골라 바닥에 내려놓아야 해요. 바닥에 둔 카드는 다른 사람이 같은 달 카드로 먹을 수 있어서, 어느 카드를 두느냐는 남에게 무엇을 내줄지 고르는 일이에요.",
-      `약과 상관없는 카드끼리라면 카드 점수가 작은 카드를 두는 쪽이 나아요. 판 점수는 먹은 패의 카드 점수로 정해지니, 광을 두면 남이 먹어 ${obj(say(ruleFact.kindPoints("gwang")))} 가져갈 수 있어요. 피는 남이 먹어도 가져갈 점수가 없어요.`,
+      `약과 상관없는 카드끼리라면 카드 점수가 작은 카드를 두는 쪽이 나아요. 판 점수에 먹은 패의 카드 점수가 들어가니, 광을 두면 남이 먹어 ${obj(say(ruleFact.kindPoints("gwang")))} 가져갈 수 있어요. 피는 남이 먹어도 가져갈 점수가 없어요.`,
       "약 카드를 한 사람만 먹었고 그 사람이 아직 그 약을 이룰 수 있으면, 그 사람이 그 약을 **혼자 모은다**고 해요.",
       "**남의 약 카드 내주지 않기**: 다른 사람 한 명이 혼자 모으는 약이 있으면, 그 약 카드를 바닥에 두지 않는 쪽이 나을 때가 많아요. 그 사람이 먹으면 약에 더 가까워지고, 약을 이루면 나는 그 약 점수를 내야 해요. 그래서 띠가 열끗보다 카드 점수가 작아도, 남이 모으는 약의 띠라면 열끗을 두는 쪽이 나을 때가 있어요.",
       "초약·풍약·비약은 한 달 카드를 모두 모으는 약이라, 그 약의 달 카드는 피도 약 카드예요. 그 달 카드를 한 사람만 먹었으면 점수가 없는 피라도 그 사람에게 약 카드를 내주는 셈이에요.",
@@ -444,33 +444,57 @@ export function floorQuestion(players: PlayerCount, count: number): string {
   return `${PLAYERS_LABEL[players]} 기본 규칙으로 치는 민화투에서 내 차례를 시작할 때 내 자리에서 보이는 카드예요. ${order.join(", ")} 차례예요. 손패의 ${TAGS.slice(0, count).join("·")} 가운데 어느 카드를 내면 좋을까요?`;
 }
 
-/** 보기 카드를 내면 바닥에 내려놓는다 */
-function placeLine(move: Move, tag: string, say: Say): string {
-  const card = `${optionName(tag)}(${say(quizFact.card(move.card))})`;
-  return `${obj(card)} 내면 바닥에 같은 달 카드가 없어 바닥에 내려놓아요.`;
-}
-
-/** 그 카드가 드는 약 가운데 다른 사람 한 명이 혼자 모으는 약과 그 사람(값이 가장 큰 것, 판정 `feedValue`와 같은 셈) */
+/** 그 카드가 드는 약 가운데 다른 사람 한 명이 혼자 모으는 약과 그 사람(판정 `feedTarget`, 죽은 약을 알 때) */
 export function fedYak(
   scene: YakScene,
   card: string,
 ): { yak: YakId; seat: number } | null {
-  let best: { yak: YakId; seat: number; v: number } | null = null;
-  for (const { id } of YAKS) {
-    if (!YAK_CARDS[id].includes(card)) continue;
-    for (let seat = 0; seat < playersOf(scene); seat++) {
-      if (seat === ME) continue;
-      const have = yakHave(scene.captured[seat] ?? [], id);
-      if (have === 0 || !canMake(scene.captured, seat, id, true)) continue;
-      const v = (yakValueOf(id) * have) / YAK_CARDS[id].length;
-      if (!best || v > best.v) best = { yak: id, seat, v };
-    }
-  }
-  return best ? { yak: best.yak, seat: best.seat } : null;
+  const t = feedTarget(scene, card, true);
+  return t ? { yak: t.yak, seat: t.seat } : null;
 }
-const yakValueOf = (yak: YakId) => YAKS.find((y) => y.id === yak)?.value ?? 0;
 
-/** 개념을 짚는 문장: 모르는 판정의 카드가 누구의 어느 약 카드인지, 정답 카드는 남의 약 카드가 아닌지 */
+/** 보기 카드가 누구의 약 카드인지: 남이 혼자 모으는 약, 내가 혼자 모으는 약, 아직 아무도 먹지 않은 약(판정 셈 그대로) */
+export type CardTie =
+  | { kind: "other"; yak: YakId; seat: number }
+  | { kind: "mine"; yak: YakId }
+  | { kind: "free"; yak: YakId };
+export function cardTies(scene: YakScene, card: string): CardTie[] {
+  const fed = fedYak(scene, card);
+  const out: CardTie[] = fed ? [{ kind: "other", ...fed }] : [];
+  for (const yak of keepYaks(scene, card, true)) {
+    if (yak === fed?.yak) continue;
+    out.push(
+      yakHave(scene.captured[ME] ?? [], yak) > 0
+        ? { kind: "mine", yak }
+        : { kind: "free", yak },
+    );
+  }
+  return out;
+}
+
+/** 보기 카드를 내면 바닥에 내려놓는다. 그 카드가 누구의 약 카드인지도 말한다 */
+function placeLine(scene: YakScene, move: Move, tag: string, say: Say): string {
+  const name = optionName(tag);
+  const card = `${name}(${say(quizFact.card(move.card))})`;
+  const ties = cardTies(scene, move.card).map((t) => {
+    const yak = YAK_NAMES[t.yak];
+    if (t.kind === "other")
+      return `${topic(name)} ${subj(seatName(playersOf(scene), t.seat))} 혼자 모으는 ${yak} 카드예요.`;
+    if (t.kind === "mine")
+      return `${topic(name)} 내가 혼자 모으는 ${yak} 카드예요.`;
+    return `${topic(name)} 아직 아무도 먹지 않은 ${yak} 카드예요.`;
+  });
+  const tie =
+    ties.length > 0
+      ? ties.join(" ")
+      : `${topic(name)} 누가 혼자 모으는 약의 카드가 아니에요.`;
+  return `${obj(card)} 내면 바닥에 같은 달 카드가 없어 바닥에 내려놓아요. ${tie}`;
+}
+
+/** 남이 내 카드를 같은 달 카드로 먹을 때 그 약 카드가 몇 장 늘어나나: 한 달 넉 장 약은 짝까지 둘, 띠 약은 하나 */
+export const fedAdd = (yak: YakId) => (YAK_MONTH[yak] ? 2 : 1);
+
+/** 개념을 짚는 문장: 모르는 판정의 카드를 두면 그 사람이 약을 이루는지, 몇 장이 되는지 */
 function floorReasonLine(p: FloorProblem, tags: string[], say: Say): string {
   const { scene } = p;
   const answer = p.options[0] as Move;
@@ -479,18 +503,20 @@ function floorReasonLine(p: FloorProblem, tags: string[], say: Say): string {
   const n = optionName(tags[1] as string);
   const fed = fedYak(scene, naive.card);
   if (!fed) throw new Error("모르는 판정의 카드가 남의 약 카드가 아니다");
-  const players = playersOf(scene);
-  const who = seatName(players, fed.seat);
+  const who = seatName(playersOf(scene), fed.seat);
   const name = YAK_NAMES[fed.yak];
+  const pile = scene.captured[fed.seat] ?? [];
+  const add = fedAdd(fed.yak);
+  const pay = obj(say(ruleFact.yakValue(fed.yak)));
+  const outcome =
+    yakHave(pile, fed.yak) + add >= YAK_CARDS[fed.yak].length
+      ? `${obj(n)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${obj(name)} 바로 이룰 수 있어요. 그러면 나는 ${pay} 내요.`
+      : `${obj(n)} 바닥에 두면 ${subj(who)} 같은 달 카드로 먹어 ${name} 카드가 ${subj(say(strategyFact.haveAfter(pile, fed.yak, add)))} 될 수 있어요. ${subj(who)} ${obj(name)} 이루면 나는 ${pay} 내요.`;
   const smaller =
     cardPoints(naive.card) < cardPoints(answer.card)
       ? `${topic(n)} ${a}보다 카드 점수가 작지만, `
       : "";
-  const safe =
-    feedValue(scene, answer.card, FULL) === 0
-      ? `${topic(a)} 다른 사람이 혼자 모으는 약의 카드가 아니에요. `
-      : "";
-  return `${topic(n)} ${subj(who)} 혼자 모으는 ${name} 카드예요. ${who}의 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, fed.seat, fed.yak))} 있어, ${obj(n)} 바닥에 두면 ${subj(who)} 먹고 약에 더 가까워질 수 있어요. ${subj(who)} ${obj(name)} 이루면 나는 ${obj(say(ruleFact.yakValue(fed.yak)))} 내요. ${safe}${smaller}남의 약 카드를 내주지 않는 쪽이 나아요.`;
+  return `${who}의 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, fed.seat, fed.yak))} 있어요. ${outcome} ${smaller}남의 약 카드를 내주지 않는 쪽이 나아요.`;
 }
 
 /** 굴려 본 결과 문장 */
@@ -523,7 +549,7 @@ function floorProblemQuiz(index: number): Quiz {
     answer: p.at,
     explain: [
       ...order.map((i) =>
-        placeLine(p.options[i] as Move, tags[i] as string, say),
+        placeLine(p.scene, p.options[i] as Move, tags[i] as string, say),
       ),
       floorReasonLine(p, tags, say),
       floorRolloutLine(p, index, tags, say),
