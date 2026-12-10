@@ -18,4 +18,5 @@ export * from "./rook-ending";
 export * from "./search";
 export * from "./see";
 export * from "./simulate";
+export * from "./stop-line";
 export * from "./tablebase";
