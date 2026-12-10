@@ -30,9 +30,11 @@ import {
   methodSteps,
   PIECE_WORD,
   qpEndingText,
+  rpEndingText,
 } from "../endgame";
 import { useKbnkReady } from "../kbnk-load";
 import { useKqkpReady } from "../kqkp-load";
+import { useKrkpReady } from "../krkp-load";
 import { useChessStudyProgress } from "../progress";
 import { useChessSettings } from "../settings";
 import { ChessBoard } from "./ChessBoard";
@@ -62,10 +64,13 @@ export function ChessEndgameScreen({
     ids.some((id) => Boolean(s.records[id])),
   );
   const [reading, setReading] = useState(!tried);
-  // 비숍과 나이트·퀸 대 폰 연습은 표가 있어야 흑이 받는다. 단원을 읽는 동안 미리 만든다
-  const kbnkReady = useKbnkReady(found?.set.piece === "BN");
-  const kqkpReady = useKqkpReady(found?.set.piece === "QP");
-  const tableReady = found?.set.piece === "QP" ? kqkpReady : kbnkReady;
+  // 비숍과 나이트·퀸 대 폰·룩 대 폰 연습은 표가 있어야 흑이 받는다. 단원을 읽는 동안 미리 만든다
+  const piece = found?.set.piece;
+  const kbnkReady = useKbnkReady(piece === "BN");
+  const kqkpReady = useKqkpReady(piece === "QP");
+  const krkpReady = useKrkpReady(piece === "RP");
+  const tableReady =
+    piece === "QP" ? kqkpReady : piece === "RP" ? krkpReady : kbnkReady;
   if (!found) return null;
   if (reading)
     return (
@@ -75,7 +80,12 @@ export function ChessEndgameScreen({
         onExit={onExit}
       />
     );
-  if ((found.set.piece === "BN" || found.set.piece === "QP") && !tableReady)
+  if (
+    (found.set.piece === "BN" ||
+      found.set.piece === "QP" ||
+      found.set.piece === "RP") &&
+    !tableReady
+  )
     return (
       <main
         data-game="chess"
@@ -202,6 +212,19 @@ function missText(
           ? "흑 폰이 승급하면 다음 수에 그 기물을 잡거나 메이트해야 해요."
           : "체크하거나 승급 칸을 노려 흑 킹을 폰 앞에 세우고, 그 한 수 동안 내 킹을 데려와요. 흑 킹 바로 옆에는 내 킹이 지킬 때만 퀸을 둬요.",
     };
+  if (piece === "RP" && miss !== "limit" && miss !== "stalemate")
+    return {
+      status:
+        miss === "lost"
+          ? "흑이 룩을 잡을 수 있어요."
+          : miss === "promoted"
+            ? "승급한 기물을 바로 잡지도 메이트하지도 못했어요."
+            : "흑이 바르게 받으면 폰이 승급해 살아남거나 비기는 판이 됐어요.",
+      hint:
+        miss === "promoted"
+          ? "흑 폰이 승급하면 다음 수에 그 기물을 잡거나 메이트해야 해요."
+          : "룩으로 흑 킹을 폰에서 자르거나, 내 킹을 승급 칸 쪽으로 데려와 폰 앞을 막아요. 흑 킹 바로 옆에는 내 킹이 지킬 때만 룩을 둬요.",
+    };
   if (miss === "beaten")
     return {
       status: "흑이 이기는 수가 생겼어요.",
@@ -299,7 +322,7 @@ function EndgamePractice({
       const verdict = judgeDrill(piece, state, move, step, limit);
       played.current = step + 1;
       ending.current = lucenaEnding(state, move);
-      stopped.current = qpEndingText(state, move);
+      stopped.current = qpEndingText(state, move) || rpEndingText(state, move);
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
       return verdict.verdict;
     },
