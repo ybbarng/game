@@ -112,15 +112,32 @@ export function sequenceHits(
   });
 }
 
+/**
+ * 가장 센 차례 지름길의 맞힌 수(`sequenceHits`의 가장 큰 `hits`와 같다). 정답 자리를 고를 때 섞기마다 부르므로 이름·배열을
+ * 만들지 않고 센다
+ */
+export function sequenceMaxHits(
+  slots: readonly number[],
+  counts: readonly number[],
+): number {
+  let max = 0;
+  for (const s of SEQUENCE_SHORTCUTS) {
+    let hits = 0;
+    for (let i = 1; i < slots.length; i++)
+      if (s.pick(slots[i - 1] as number, counts[i] as number) === slots[i])
+        hits++;
+    if (hits > max) max = hits;
+  }
+  return max;
+}
+
 /** 차례 지름길이 모두 기준을 넘는가(작은 묶음은 따지지 않는다) */
 export function sequenceOk(
   slots: readonly number[],
   counts: readonly number[],
 ): boolean {
   if (slots.length < SEQUENCE_MIN_GROUP) return true;
-  return sequenceHits(slots, counts).every((h) =>
-    guessMissesEnough(h.hits, h.total),
-  );
+  return guessMissesEnough(sequenceMaxHits(slots, counts), slots.length - 1);
 }
 
 /* ───────────────────────── 화면 보기 지름길 ───────────────────────── */

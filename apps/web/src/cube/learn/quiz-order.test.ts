@@ -7,6 +7,7 @@ import {
   sequenceHits,
   slotChoices,
   slotFaults,
+  slotsEven,
 } from "@/tutorial/answer-slots";
 
 import { COURSES } from "./courses";
@@ -15,7 +16,8 @@ import type { Lesson, LessonStep } from "./types";
 
 /**
  * 정답 자리를 고르게 두면 차례 지름길을 피할 수 없는 강(강 글을 바꾸지 않는 한). 보기 셋 문제 셋을 자리마다 하나씩 두면 늘
- * 한 방향으로 돌고(가→나→다·가→다→나), 그 방향 지름길이 뒤 보기 둘 문제 둘의 자리 바뀜까지 맞혀 넷 가운데 셋을 맞힌다
+ * 한 방향으로 돌고(가→나→다·가→다→나), 그 방향 지름길이 뒤 보기 둘 문제 둘의 자리 바뀜까지 맞혀 넷 가운데 셋을 맞힌다.
+ * 퀴즈 구성을 바꿔 이 예외를 없애는 일은 docs/map.json 큐브 할 일에 있다(2026-12-10 HQ 정함)
  */
 const SEQUENCE_UNAVOIDABLE = new Set(["333-cf-corners"]);
 
@@ -54,7 +56,8 @@ describe("큐브 강 고르기 문제의 화면 정답 자리", () => {
       }
       // 자리 고르기는 그대로 보고, 차례 지름길은 고르게 둔 모든 자리 가운데 가장 작은 값인지 본다
       unavoidable.push(lesson.id);
-      faults.push(...found.filter((f) => f.includes("자리별")));
+      if (!slotsEven(slots, counts))
+        faults.push(`${lesson.id}: 정답 자리가 고르지 않다`);
       const least = leastSequenceHits(counts, choices);
       const worst = Math.max(...sequenceHits(slots, counts).map((h) => h.hits));
       if (guessMissesEnough(least, counts.length - 1))

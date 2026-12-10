@@ -19,7 +19,7 @@ import { createRng, nextInt, type RngState } from "@game/core/rng";
 
 import {
   answerSlotsBest,
-  sequenceHits,
+  sequenceMaxHits,
   slotFaults,
 } from "@/tutorial/answer-slots";
 
@@ -317,7 +317,7 @@ export function lessonSlots<S, M extends CardMove, C extends string>(
     counts,
     (slots) => {
       if (slotFaults("", slots, counts).length > 0) return null;
-      return Math.max(0, ...sequenceHits(slots, counts).map((h) => h.hits));
+      return sequenceMaxHits(slots, counts);
     },
     SLOT_TRIES,
   );
