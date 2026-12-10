@@ -2,9 +2,9 @@
  * 퀸 대 폰 문제 판(docs/26 6절 「퀸 대 폰」). 모두 백 차례이고 흑 폰은 2번째 가로줄, 흑 킹은 폰 바로 옆에 있다.
  * 문제마다 가르치는 개념 하나(`concept`)를 적는다. 정답(백이 이기나 비기나)은 bench가 정확한 표로 센 값이고
  * (`kqkp-checked.json`), 단위 시험이 이 단원의 판정(`qpJudge`)과 같은지 본다.
- * - queen-alone: 가운데·나이트 폰은 내 킹이 멀어도 퀸 혼자 흑 킹을 폰 앞에 세워 이긴다
- * - pawn-file: 비숍·룩 폰은 내 킹이 멀면 흑 킹이 구석으로 가 스테일메이트를 노려 비긴다
- * - king-near: 비숍·룩 폰도 내 킹이 정한 칸에 가까우면 이긴다
+ * - pawn-file(폰 세로줄): 가운데·나이트 폰은 내 킹이 멀어도 이기고, 비숍·룩 폰은 내 킹이 멀면 흑 킹이 구석으로 가
+ *   스테일메이트를 노려 비긴다
+ * - king-near(내 킹 거리): 비숍·룩 폰은 내 킹이 이기는 칸에 정해진 수 안에 닿는지로 가린다(폰까지의 거리가 아니다)
  */
 
 /** 폰 세로줄 갈래 */
@@ -69,8 +69,8 @@ export function qpKingNear(c: Pick<QpCase, "wk" | "p">): boolean {
 /** 폰 쪽 구석(c2·a2 폰이면 a1, f2·h2 폰이면 h1) */
 export const qpCorner = (p: string) => (p.charCodeAt(0) - 97 < 4 ? "a1" : "h1");
 
-/** 문제가 가르치는 개념 */
-export type QpConcept = "queen-alone" | "pawn-file" | "king-near";
+/** 문제가 가르치는 개념(머리 주석) */
+export type QpConcept = "pawn-file" | "king-near";
 
 /** 문제 판 하나: [백 킹, 퀸, 흑 킹, 흑 폰] 칸과 개념 */
 export interface QpCase {
@@ -91,20 +91,24 @@ const c = (
   concept: QpConcept,
 ): QpCase => ({ id: `qp-judge-${n}`, wk, q, bk, p, concept });
 
-/** 문제 판(묶음 차례). 개념이 섞이게 늘어놓는다 */
+/**
+ * 문제 판(묶음 차례). 개념마다 여섯이고 이김 셋·비김 셋이다. 개념이 섞이게 늘어놓는다.
+ * - pawn-file: 가운데 폰에 내 킹이 폰에서 킹 걸음 5~6(이김), 룩 폰에 내 킹이 그보다 가까운 4~5지만 이기는 칸에 못 닿음(비김)
+ * - king-near: 비숍 폰에 내 킹이 폰 곁(킹 걸음 1~2)이지만 이기는 칸에 한 수에 못 닿거나 예외 칸 d1(비김),
+ *   룩 폰에 내 킹이 폰에서 3~4로 멀지만 이기는 칸에 두 수 안에 닿음(이김)
+ * 그래서 내 킹과 폰의 킹 걸음 거리 문턱(가까우면 이김)으로는 어느 개념 묶음도 3분의 2 넘게 맞히지 못한다(시험이 봄)
+ */
 export const QP_CASES: readonly QpCase[] = [
-  c(1, "a8", "h8", "d2", "e2", "queen-alone"),
-  c(2, "h8", "d8", "b2", "c2", "pawn-file"),
-  c(3, "e3", "d8", "b2", "c2", "king-near"),
-  c(4, "a8", "h7", "f2", "g2", "queen-alone"),
-  c(5, "h7", "d8", "b2", "a2", "pawn-file"),
-  c(6, "d3", "e8", "g2", "f2", "king-near"),
-  c(7, "a8", "e8", "g2", "f2", "pawn-file"),
-  c(8, "h8", "a8", "e2", "d2", "queen-alone"),
-  c(9, "d3", "d8", "b2", "a2", "king-near"),
-  c(10, "a7", "e8", "g2", "h2", "pawn-file"),
-  c(11, "h6", "d8", "b1", "c2", "pawn-file"),
-  c(12, "e4", "e8", "g2", "h2", "king-near"),
-  c(13, "h8", "d8", "c1", "b2", "queen-alone"),
-  c(14, "h8", "h5", "b2", "c2", "pawn-file"),
+  c(1, "a8", "h8", "d2", "e2", "pawn-file"),
+  c(2, "d4", "d8", "b2", "c2", "king-near"),
+  c(3, "e5", "d8", "b2", "a2", "pawn-file"),
+  c(4, "e2", "d8", "b2", "a2", "king-near"),
+  c(5, "h8", "a8", "e2", "d2", "pawn-file"),
+  c(6, "e4", "e8", "g2", "f2", "king-near"),
+  c(7, "d5", "e8", "g2", "h2", "pawn-file"),
+  c(8, "d3", "e8", "g2", "h2", "king-near"),
+  c(9, "d1", "d8", "b2", "c2", "king-near"),
+  c(10, "a7", "h7", "d2", "e2", "pawn-file"),
+  c(11, "d4", "h5", "b2", "a2", "king-near"),
+  c(12, "f2", "h5", "b2", "a2", "pawn-file"),
 ];

@@ -11,7 +11,7 @@
 
 import { squareAt } from "@game/chess-engine";
 
-import { copula, ro } from "@/lib/josa";
+import { copula, ro, topic } from "@/lib/josa";
 import { arrangeGroups } from "@/tutorial/answer-slots";
 
 import {
@@ -43,19 +43,22 @@ export const QP_FILE_NAME: Record<QpFile, string> = {
 export { qpCorner, qpFile, qpKingNear, qpTargets };
 
 /**
- * 이 단원의 판정. `unknown`을 주면 그 개념 하나를 모르는 풀이로 판정한다(같은 셈을 거친다).
- * - queen-alone을 모름: 퀸 혼자서는 폰을 못 막는다고 보고 내 킹이 가까울 때만 이긴다
- * - pawn-file을 모름: 모든 폰을 가운데 폰처럼 보고 늘 이긴다
- * - king-near를 모름: 비숍·룩 폰은 늘 비긴다고 본다
+ * 이 단원의 판정: 퀸 혼자 이기는 폰(가운데·나이트 폰)이면 이김, 아니면 내 킹이 이기는 칸에 닿으면 이김.
+ * `unknown`을 주면 그 개념 하나를 모르는 풀이로 판정한다(같은 셈을 거친다). 두 틀린 풀이 모두 이김·비김 양쪽으로 틀린다.
+ * - pawn-file을 모름: 세로줄 갈래를 가운데·바깥으로만 나눠, 가운데 네 줄(c~f) 폰은 비숍·룩 폰처럼 비길 수 있고
+ *   바깥 네 줄(a·b·g·h) 폰은 퀸 혼자 이긴다고 본다(가운데 폰에 내 킹이 멀면 비김, 룩 폰에 내 킹이 멀면 이김으로 틀림)
+ * - king-near를 모름: 이기는 칸 대신 폰까지 킹 걸음 2 이하면 가깝다고 본다(비숍 폰 곁의 킹이 이기는 칸에 못 닿으면
+ *   이김으로, 룩 폰에서 먼 킹이 이기는 칸에 닿으면 비김으로 틀림)
  */
 export function qpJudge(c: QpCase, unknown?: QpConcept): "win" | "draw" {
   const kind = qpFile(c.p);
-  const near = qpKingNear(c);
-  if (unknown === "queen-alone") return near ? "win" : "draw";
   const queenWins =
-    unknown === "pawn-file" || kind === "center" || kind === "knight";
+    unknown === "pawn-file"
+      ? !"cdef".includes(c.p[0] as string)
+      : kind === "center" || kind === "knight";
   if (queenWins) return "win";
-  if (unknown === "king-near") return "draw";
+  const near =
+    unknown === "king-near" ? qpKingSteps(c.wk, c.p) <= 2 : qpKingNear(c);
   return near ? "win" : "draw";
 }
 
@@ -97,13 +100,23 @@ export function explainQp(c: QpCase): string[] {
       head,
       "퀸이 체크하거나 승급 칸을 노려 흑 킹을 승급 칸에 세우고, 그때마다 내 킹을 한 걸음 데려와요. 내 킹이 멀어도 이겨요.",
     ];
-  const t = qpTargets(c.p) as { squares: string[]; moves: number };
+  const t = qpTargets(c.p) as {
+    squares: string[];
+    moves: number;
+    except: string[];
+  };
   const why =
     kind === "bishop"
-      ? `흑 킹이 구석 ${ro(qpCorner(c.p))} 가면 퀸이 폰을 잡을 때 스테일메이트가 돼요.`
-      : `흑 킹이 구석 ${qpCorner(c.p)}에 들어가면 폰이 막혀, 퀸이 흑 킹 둘레 칸을 막는 순간 스테일메이트가 돼요.`;
+      ? `흑 킹이 폰 쪽 구석 ${ro(qpCorner(c.p))} 가면 퀸이 폰을 잡을 때 스테일메이트가 돼요.`
+      : `흑 킹이 폰 쪽 구석 ${qpCorner(c.p)}에 들어가면 폰이 막혀, 퀸이 흑 킹 둘레 칸을 막는 순간 스테일메이트가 돼요.`;
   const reach = t.moves === 1 ? "한 수에" : "두 수 안에";
   const near = qpKingNear(c);
+  if (t.except.includes(c.wk))
+    return [
+      head,
+      why,
+      `내 킹은 ${c.wk}에 있어 한 수에 ${t.squares.join("·")} 가운데 한 칸에 갈 수 있지만, ${topic(c.wk)} 규칙의 예외라 비기는 칸이에요. 그래서 비겨요.`,
+    ];
   return [
     head,
     why,
@@ -160,9 +173,9 @@ function pages(): ReadingPage[] {
     {
       title: "비숍 폰과 룩 폰",
       body: [
-        "비숍 폰과 룩 폰은 흑 킹이 구석으로 가 스테일메이트(체크가 아닌데 둘 수가 없어 비김)를 노려요.",
-        `비숍 폰은 흑 킹이 폰 옆의 구석에 들어가면 퀸이 폰을 잡는 순간 흑 킹이 둘 곳이 없어 스테일메이트예요. 폰을 그냥 두면 흑은 승급해요. 그림은 ${draw.p} 폰이고 흑 킹이 구석 ${ro(qpCorner(draw.p))} 갈 수 있어요. 다음 쪽 규칙으로 보면 ${draw.wk}의 내 킹은 한 수에 ${(qpTargets(draw.p) as { squares: string[] }).squares.join("·")}에 갈 수 없어 비기는 판이에요.`,
-        "룩 폰은 흑 킹이 구석, 곧 승급 칸에 들어가요. 폰은 막혀 나가지 못하고 흑이 둘 수는 킹 수뿐이라, 퀸이 흑 킹 둘레 칸을 막는 순간 스테일메이트가 돼요. 그래서 내 킹이 멀면 둘 다 비겨요.",
+        "폰이 서 있는 쪽의 판 구석(c·a줄 폰이면 a1, f·h줄 폰이면 h1)을 **폰 쪽 구석**이라고 불러요. 비숍 폰과 룩 폰은 흑 킹이 폰 쪽 구석으로 가 스테일메이트(체크가 아닌데 둘 수가 없어 비김)를 노려요.",
+        `비숍 폰은 흑 킹이 폰 쪽 구석에 들어가면 퀸이 폰을 잡는 순간 흑 킹이 둘 곳이 없어 스테일메이트예요. 폰을 그냥 두면 흑은 승급해요. 그림은 ${draw.p} 폰이고 흑 킹이 폰 쪽 구석 ${ro(qpCorner(draw.p))} 갈 수 있어요. 다음 쪽 규칙으로 보면 ${draw.wk}의 내 킹은 한 수에 ${(qpTargets(draw.p) as { squares: string[] }).squares.join("·")}에 갈 수 없어 비기는 판이에요.`,
+        "룩 폰은 흑 킹이 폰 쪽 구석, 곧 승급 칸에 들어가요. 폰은 막혀 나가지 못하고 흑이 둘 수는 킹 수뿐이라, 퀸이 흑 킹 둘레 칸을 막는 순간 스테일메이트가 돼요. 그래서 내 킹이 멀면 둘 다 비겨요.",
       ],
       fen: qpCaseFen(draw),
       marks: [qpCorner(draw.p), draw.p],
@@ -170,7 +183,7 @@ function pages(): ReadingPage[] {
     {
       title: "내 킹이 가까우면",
       body: [
-        "비숍 폰과 룩 폰도 내 킹이 가까우면 이겨요. 영어 위키백과 「Queen versus pawn endgame」가 흑 킹이 폰 옆 구석 쪽(c2 폰이면 b2·b1, a2 폰이면 b2·b1)에 있을 때의 규칙을 알려 줘요. 내 차례에 내 킹이 지금 자리에서 아래 칸까지 정해진 수 안에 갈 수 있으면 이겨요. 이 칸을 **이기는 칸**이라고 불러요.",
+        "비숍 폰과 룩 폰도 내 킹이 가까우면 이겨요. 영어 위키백과 「Queen versus pawn endgame」가 흑 킹이 폰과 폰 쪽 구석 사이(c2 폰이면 b2·b1, a2 폰이면 b2·b1)에 있을 때의 규칙을 알려 줘요. 내 차례에 내 킹이 지금 자리에서 아래 칸까지 정해진 수 안에 갈 수 있으면 이겨요. 이 칸을 **이기는 칸**이라고 불러요.",
         `비숍 폰은 **한 수에** 갈 수 있으면 이겨요. ${targetText("c2")}, ${copula(targetText("f2"))}. 다만 내 킹이 d1(f2 폰이면 e1)에 있으면 비겨요.`,
         `룩 폰은 **두 수 안에** 갈 수 있으면 이겨요. ${targetText("a2")}, ${copula(targetText("h2"))}.`,
         `그림은 ${near.p} 폰이고 내 킹(${near.wk})이 한 수에 ${ro(reach)} 갈 수 있어 이겨요.`,

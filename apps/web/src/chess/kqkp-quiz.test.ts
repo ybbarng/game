@@ -13,12 +13,14 @@ import { squareAt } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { groupFaultsOf } from "@/tutorial/answer-slots";
+import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 
 import {
   QP_CASES,
   type QpConcept,
   qpFile,
   qpKingNear,
+  qpKingSteps,
   qpTargets,
 } from "./kqkp-cases";
 import CHECKED from "./kqkp-checked.json";
@@ -32,11 +34,7 @@ import {
 } from "./kqkp-quiz";
 import { readingAnswers } from "./reading";
 
-const CONCEPTS: readonly QpConcept[] = [
-  "queen-alone",
-  "pawn-file",
-  "king-near",
-];
+const CONCEPTS: readonly QpConcept[] = ["pawn-file", "king-near"];
 const exactOf = (id: string) => CHECKED.cases.find((c) => c.id === id)?.exact;
 
 describe("정답", () => {
@@ -68,11 +66,10 @@ describe("개념 짝", () => {
     },
   );
 
-  it("개념마다 문제가 넷 이상이다", () => {
-    for (const k of CONCEPTS)
-      expect(
-        QP_CASES.filter((c) => c.concept === k).length,
-      ).toBeGreaterThanOrEqual(4);
+  it("개념마다 문제가 여섯이다", () => {
+    expect(
+      CONCEPTS.map((k) => QP_CASES.filter((c) => c.concept === k).length),
+    ).toEqual([6, 6]);
   });
 });
 
@@ -95,12 +92,46 @@ describe("지름길", () => {
     expect(groupFaultsOf(g)).toEqual([]);
   });
 
-  it("폰 세로줄만 보고 고르는 풀이(c·f·a·h면 비김)는 이 단원의 개념 「내 킹이 가까우면」을 모르는 풀이와 같다", () => {
-    for (const c of QP_CASES) {
-      const byFile =
-        qpFile(c.p) === "center" || qpFile(c.p) === "knight" ? "win" : "draw";
-      expect(byFile).toBe(qpJudge(c, "king-near"));
-    }
+  it.each(CONCEPTS)(
+    "개념 「%s」 묶음 안에서도 이김만·비김만 고르는 풀이는 3분의 2 넘게 맞히지 못한다",
+    (concept) => {
+      const group = QP_CASES.filter((c) => c.concept === concept);
+      for (const pick of ["win", "draw"] as const) {
+        const hits = group.filter((c) => qpJudge(c) === pick).length;
+        expect(
+          guessMissesEnough(hits, group.length),
+          `${pick} ${hits}/${group.length}`,
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.each([...CONCEPTS, "전체"])(
+    "「%s」 묶음에서 내 킹과 폰의 킹 걸음 거리 문턱(그 안이면 이김) 풀이는 어느 문턱으로도 3분의 2 넘게 맞히지 못한다",
+    (name) => {
+      const group = QP_CASES.filter(
+        (c) => name === "전체" || c.concept === name,
+      );
+      const best = Math.max(
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map(
+          (t) =>
+            group.filter(
+              (c) =>
+                (qpKingSteps(c.wk, c.p) <= t ? "win" : "draw") === qpJudge(c),
+            ).length,
+        ),
+      );
+      expect(
+        guessMissesEnough(best, group.length),
+        `${best}/${group.length}`,
+      ).toBe(true);
+    },
+  );
+
+  it("폰 세로줄 개념의 판은 내 킹이 모두 멀고, 내 킹 거리 개념의 판은 모두 비숍·룩 폰이다", () => {
+    for (const c of QP_CASES)
+      if (c.concept === "pawn-file") expect(qpKingNear(c), c.id).toBe(false);
+      else expect(["bishop", "rook"]).toContain(qpFile(c.p));
   });
 });
 

@@ -1751,7 +1751,7 @@ test(
     // 처음 여는 연습은 단원부터: 맥락 → 폰 세로줄 넷 → 방법 → 가운데 폰 수순(세 쪽) → …
     const lesson = page.getByRole("region", { name: "방법" });
     await expect(lesson.getByRole("heading")).toHaveText("퀸 대 폰");
-    await expect(page.getByText("퀸 대 폰 방법 1/12")).toBeVisible();
+    await expect(page.getByText("퀸 대 폰 방법 1/14")).toBeVisible();
     for (let i = 1; i < 3; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
@@ -1779,7 +1779,15 @@ test(
       path: info.outputPath("chess-qp-bishop-draw.png"),
       fullPage: true,
     });
-    for (let i = 8; i < 12; i++)
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "비숍 폰: 폰을 잡으면 스테일메이트",
+    );
+    await page.screenshot({
+      path: info.outputPath("chess-qp-bishop-end.png"),
+      fullPage: true,
+    });
+    for (let i = 9; i < 14; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
       "드물게 비기는 가운데 폰",

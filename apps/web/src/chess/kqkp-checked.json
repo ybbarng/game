@@ -1,5 +1,5 @@
 {
-  "source": "b61eb299ffe8cacb",
+  "source": "7f4acb3645d497d8",
   "limits": [18, 28, 9, 10],
   "table": {
     "sliceVsFull": 0,
@@ -71,17 +71,15 @@
   "cases": [
     { "id": "qp-judge-1", "exact": "win" },
     { "id": "qp-judge-2", "exact": "draw" },
-    { "id": "qp-judge-3", "exact": "win" },
+    { "id": "qp-judge-3", "exact": "draw" },
     { "id": "qp-judge-4", "exact": "win" },
-    { "id": "qp-judge-5", "exact": "draw" },
-    { "id": "qp-judge-6", "exact": "win" },
+    { "id": "qp-judge-5", "exact": "win" },
+    { "id": "qp-judge-6", "exact": "draw" },
     { "id": "qp-judge-7", "exact": "draw" },
     { "id": "qp-judge-8", "exact": "win" },
-    { "id": "qp-judge-9", "exact": "win" },
-    { "id": "qp-judge-10", "exact": "draw" },
-    { "id": "qp-judge-11", "exact": "draw" },
-    { "id": "qp-judge-12", "exact": "win" },
-    { "id": "qp-judge-13", "exact": "win" },
-    { "id": "qp-judge-14", "exact": "draw" }
+    { "id": "qp-judge-9", "exact": "draw" },
+    { "id": "qp-judge-10", "exact": "win" },
+    { "id": "qp-judge-11", "exact": "win" },
+    { "id": "qp-judge-12", "exact": "draw" }
   ]
 }

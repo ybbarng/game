@@ -19,7 +19,7 @@ const pages = READING_SETS.flatMap((s) =>
 );
 
 describe("판 읽기 묶음", () => {
-  it("묶음마다 설명 3~6쪽, 퀴즈 8~14개다(퀸 대 폰 문제는 설명 3쪽·퀴즈 14)", () => {
+  it("묶음마다 설명 3~6쪽, 퀴즈 8~12개다(퀸 대 폰 문제는 설명 3쪽·퀴즈 12)", () => {
     expect(
       READING_SETS.map((s) => [s.id, s.pages.length, s.quizzes.length]),
     ).toEqual([
@@ -27,7 +27,7 @@ describe("판 읽기 묶음", () => {
       ["read-files", 4, 8],
       ["read-outposts", 4, 8],
       ["read-bishops", 5, 8],
-      ["qp-judge", 3, 14],
+      ["qp-judge", 3, 12],
     ]);
   });
 
