@@ -33,6 +33,8 @@ export interface ComboParams<S, M extends CardMove> {
   more: () => Shortcut<M, S>[];
   /** 그 수로 가져오는 카드(낸 카드 포함) */
   brought: (scene: S, m: M) => readonly string[];
+  /** 이 단원이 예외로 건너뛰는 지름길(이름으로, 없으면 모두 본다) */
+  skip?: (name: string) => boolean;
 }
 
 /** 조합 찾기 결과: 찾은 문제(없으면 null)와 본 수 */
@@ -78,7 +80,7 @@ export function pickCombo<S, M extends CardMove, C extends string>(
     ...sameMonthShortcuts<M, S>(p.brought),
     ...broughtShortcuts(problems, p.brought),
     ...p.more(),
-  ];
+  ].filter((s) => !p.skip?.(s.name));
   const hits = problems.map((q) =>
     Float64Array.from(shortcuts, (s) => hitChance(s, q)),
   );
