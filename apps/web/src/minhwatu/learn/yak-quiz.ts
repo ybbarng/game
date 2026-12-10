@@ -356,9 +356,9 @@ export function takenShortcuts(): Shortcut<Move, YakScene>[] {
   return out;
 }
 
-/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드, 먹는 카드의 종류·점수) */
+/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 가져오는 카드) */
 export const shortcutHits = (
   problems: readonly ShortcutProblem<Move, YakScene>[],
-) => sharedShortcutHits(problems, takenShortcuts);
+) => sharedShortcutHits(problems, takenShortcuts, capturesOf);
 
 export { cardKind };

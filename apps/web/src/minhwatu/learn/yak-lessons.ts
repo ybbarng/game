@@ -86,7 +86,7 @@ export const YAK_RECORD = BENCH as unknown as YakRecord;
 
 /* ───────────────────────── 단계 자료 ───────────────────────── */
 
-type Say = (fact: YakFact) => string;
+export type Say = (fact: YakFact) => string;
 
 /** 단계마다 그 글에 넣은 근거 항목(시험이 다시 센다) */
 export const YAK_STEP_FACTS = new Map<Explain | Quiz, YakFact[]>();
@@ -176,13 +176,14 @@ function yakCards(yak: YakId, say: Say): string {
   return `**${YAK_NAMES[yak]}**(${months.join("·")} 띠)`;
 }
 
-const PLACES =
+/* 아래 규칙 글은 기본 전략 「무엇을 먹을까」 단원(strategy-lessons.ts)도 같은 문장으로 쓴다 */
+export const PLACES =
   "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요.";
-const EAT =
+export const EAT =
   "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요. 바닥에 내려놓은 카드는 다음 사람이 먹을 수도 있어요.";
-const kindsText = (say: Say) =>
+export const kindsText = (say: Say) =>
   `카드는 그림에 따라 **광**·**열끗**·**띠**·**피** 네 종류예요. 카드 점수는 광 ${say(ruleFact.kindPoints("gwang"))}, 열끗 ${say(ruleFact.kindPoints("animal"))}, 띠 ${say(ruleFact.kindPoints("ribbon"))}, 피 ${copula(say(ruleFact.kindPoints("pi")))}.`;
-const yaksText = (say: Say) => {
+export const yaksText = (say: Say) => {
   const four = YAKS.filter(({ id }) => YAK_CARDS[id].length === 4).map(
     (y) => y.id,
   );
@@ -195,21 +196,21 @@ const yaksText = (say: Say) => {
     `기본 규칙에서 약은 ${subj(four.map((y) => yakCards(y, say)).join("·"))} 저마다 ${say(ruleFact.yakValue(four[0] as YakId))}, ${subj(three.map((y) => yakCards(y, say)).join("·"))} 저마다 ${copula(say(ruleFact.yakValue(three[0] as YakId)))}.`,
   ];
 };
-const DEAD =
+export const DEAD =
   "약 카드 가운데 한 장이라도 누군가 먹으면, 그 카드를 먹은 사람 말고는 아무도 그 약을 이룰 수 없어요. 그래서 약 카드를 한 사람만 먹었으면 그 사람은 아직 그 약을 이룰 수 있고, 두 사람이 나눠 먹었으면 아무도 이룰 수 없어요. 아무도 이룰 수 없게 된 약을 **죽은 약**이라고 해요.";
-const SCORE =
+export const SCORE =
   "판이 끝나면 먹은 패의 카드 점수에 약으로 받은 점수를 더하고, 약으로 낸 점수와 **본**을 빼서 **판 점수**를 내요. 본은 모두에게 같은 몫이라 어느 카드를 낼지와 상관없어요. 판 점수가 높을수록 잘 친 판이에요.";
-const FREE =
+export const FREE =
   "아직 아무도 먹지 않은 약 카드는 손패든 바닥이든 더미든 나중에 누구나 먹을 수 있어요. 그래서 약 카드를 아무도 먹지 않았으면 누구나 그 약을 이룰 수 있어요.";
-const TABLE =
+export const TABLE =
   "이 단원은 셋이서 쳐요. 나, 지우, 하준 순서로 쳐요. 그림은 사람마다 먹은 패를 한 줄씩 보여 줘요. 카드 왼쪽 위 숫자가 그 카드의 달이에요.";
 const BLOCK =
   "**약 막기**: 남이 혼자 모으는 약이 있으면, 남은 약 카드 가운데 하나를 내가 먹어 그 사람이 약을 이루지 못하게 막을 수 있어요. 남이 약을 이루면 나는 그 약 점수를 내야 하니, 막으면 그만큼 덜 내요. 다만 남이 그 약을 꼭 이룬다는 법은 없어요. 그 사람이 약 카드를 많이 모았을수록, 약 점수가 클수록 막는 값이 커요. 그래서 점수가 큰 카드를 놓치면서까지 막을지는 판마다 달라서, 문제마다 컴퓨터로 끝까지 쳐 보고 어느 쪽이 나은지 정했어요.";
 const DEAD_USE =
   "**죽은 약은 쫓지도 막지도 않기**: 죽은 약의 카드는 약으로는 쓸모가 없고 카드 점수만큼만 값이 있어요. 죽은 약 카드를 막으려고 먹거나, 내 약을 채우려고 먹지 말고 점수가 큰 카드를 챙겨요.";
-const rolloutText = (say: Say) =>
-  `문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 내 자리에서 못 본 카드는 지우·하준의 손패와 더미에 고르게 섞여 있다고 보고, 그 카드를 여러 가지로 섞어 채운 판을 ${say(ruleFact.worlds(YAK_RECORD.worlds))} 만들어요. 손패에서 낼 수 있는 카드마다 그 카드를 낸 뒤 나와 지우·하준이 모두 이 사이트의 보통 실력 컴퓨터 「중수」처럼 판 끝까지 쳐요. 그 카드를 냈을 때 내 판 점수의 평균이 가장 높은 카드가 정답이에요. 그래서 정답은 다른 사람이 보통 실력으로 친다고 볼 때의 답이에요.`;
-const criterionText = (say: Say) =>
+export const rolloutText = (say: Say, worlds = YAK_RECORD.worlds) =>
+  `문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 내 자리에서 못 본 카드는 지우·하준의 손패와 더미에 고르게 섞여 있다고 보고, 그 카드를 여러 가지로 섞어 채운 판을 ${say(ruleFact.worlds(worlds))} 만들어요. 손패에서 낼 수 있는 카드마다 그 카드를 낸 뒤 나와 지우·하준이 모두 이 사이트의 보통 실력 컴퓨터 「중수」처럼 판 끝까지 쳐요. 그 카드를 냈을 때 내 판 점수의 평균이 가장 높은 카드가 정답이에요. 그래서 정답은 다른 사람이 보통 실력으로 친다고 볼 때의 답이에요.`;
+export const criterionText = (say: Say) =>
   `쳐 본 평균은 카드를 섞는 방법에 따라 조금씩 들쭉날쭉해요. 다르게 섞어 다시 쳐 보면 두 카드의 평균 차이도 조금 오르내리는데, 그 오르내림의 흔한 크기를 **들쭉날쭉한 폭**이라고 할게요. 정답의 평균이 다른 보기보다 ${say(ruleFact.minGap())} 넘게 높고, 그 차이가 들쭉날쭉한 폭의 ${say(ruleFact.seTimes())} 넘게 큰 장면만 문제로 냈어요.`;
 
 /* ───────────────────────── 퀴즈: 약이 살았나 ───────────────────────── */

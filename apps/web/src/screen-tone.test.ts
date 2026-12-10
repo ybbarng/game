@@ -123,6 +123,11 @@ const files: Record<string, string> = import.meta.glob(
     "!./minhwatu/learn/points-quiz.ts",
     "!./minhwatu/learn/count-lessons.ts",
     "!./minhwatu/learn/count-quiz.ts",
+    // 민화투 기본 전략 「무엇을 먹을까」 단원도 같다: 요약은 꼬리표, 보기는 가·나·다, 근거 항목 글은 값만, 지름길 이름은 시험
+    // 진단 이름표. 설명·물음·풀이 글은 minhwatu/learn/strategy-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/strategy-lessons.ts",
+    "!./minhwatu/learn/strategy-quiz.ts",
+    "!./minhwatu/learn/strategy-facts.ts",
     // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
     "!./hwatu/learn/strategy-pick.ts",
     "!./hwatu/learn/strategy-*-suite.ts",

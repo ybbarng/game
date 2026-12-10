@@ -442,11 +442,11 @@ export function takenShortcuts(): Shortcut<Move, CountScene>[] {
   });
 }
 
-/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드, 먹는 카드의 종류) */
+/** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류, 가져오는 카드) */
 export const shortcutHits = (
   problems: readonly {
     options: readonly Move[];
     at: number;
     scene?: CountScene;
   }[],
-) => sharedShortcutHits<Move, CountScene>(problems, takenShortcuts);
+) => sharedShortcutHits<Move, CountScene>(problems, takenShortcuts, capturesOf);
