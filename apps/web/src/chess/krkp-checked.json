@@ -1,5 +1,5 @@
 {
-  "source": "b93fecb10d712c3b",
+  "source": "0252fc93d5fdf659",
   "limits": [9, 10, 13],
   "table": {
     "blackWins": 13454,
@@ -45,7 +45,7 @@
     { "id": "rp-judge-8", "exact": "draw" },
     { "id": "rp-judge-9", "exact": "win" },
     { "id": "rp-judge-10", "exact": "win" },
-    { "id": "rp-judge-11", "exact": "draw" },
+    { "id": "rp-judge-11", "exact": "win" },
     { "id": "rp-judge-12", "exact": "draw" }
   ]
 }

@@ -1,11 +1,11 @@
 /*
- * 룩 대 폰 문제: 「백 차례예요. 백이 이기나요, 비기나요?」(docs/26 6절 「룩 대 폰」).
- * 판정(`rpJudge`, `krkp-cases.ts`에 두어 bench 지문에 든다)은 단원이 가르치는 두 가지만 본다.
- * - 자르기: 룩이 흑 킹과 폰 사이 세로줄에 있고 흑 킹과 룩 사이에 세로줄이 한 줄 이상 비어 있으면 이긴다
- * - 경주: 흑 킹이 폰 곁이면 내 킹이 승급 칸까지 가는 걸음을 폰이 승급할 때까지 남은 수와 견준다. 늦지 않으면 이기고,
- *   폰이 3·2번째 가로줄인데 세 수 이상 늦으면 비긴다. 그 사이(한두 수 늦음)나 흑 킹이 폰 곁이 아닌 판은 이 판정이 모른다("unsure")
- * 정답은 bench가 정확한 표로 센 값(`krkp-checked.json`)이고, 단위 시험이 판정과 같은지 본다.
- * 개념 짝: 개념 하나만 모르는 풀이도 같은 판정 함수를 거친다(`rpJudge(c, 모르는 개념)`).
+ * 룩 대 폰 문제(docs/26 6절 「룩 대 폰」). 개념 둘에 물음이 다르다.
+ * - 자르기: 「백 차례예요. 백이 이기나요, 비기나요?」 판정(`rpJudge`, `krkp-cases.ts`에 두어 bench 지문에 든다)은 룩이 흑 킹과
+ *   폰 사이 세로줄에 있고 흑 킹과 룩 사이에 세로줄이 한 줄 이상 비어 있으면 이김, 아니면 경주 셈으로 가린다. 정답은 bench가
+ *   정확한 표로 센 값(`krkp-checked.json`)이고 단위 시험이 판정과 같은지 본다
+ * - 경주: 「내 킹은 폰보다 몇 수 늦거나 빠른가요?」 정답은 경주 셈(`rpLateBy`), 오답은 이름 붙은 틀린 셈(`RP_MISTAKES`)의 값뿐이다.
+ *   보기는 늦는 수 차례로 둔다(차례 있는 보기). 해설은 정확한 표의 이김·비김(`result`)도 알린다
+ * 개념 짝: 모르는 풀이도 같은 판정·셈 함수를 거친다(`rpJudge(c, 모르는 것)`, `rpLateBy(c, 틀린 셈)`).
  */
 
 import { squareAt } from "@game/chess-engine";
@@ -14,13 +14,16 @@ import { arrangeGroups } from "@/tutorial/answer-slots";
 
 import {
   RP_CASES,
+  RP_MISTAKES,
   type RpCase,
+  type RpMistake,
   rpBehind,
   rpCut,
   rpJudge,
   rpKingMoves,
   rpKingSteps,
   rpLate,
+  rpLateBy,
   rpPawnMoves,
   rpPromotionSquare,
 } from "./krkp-cases";
@@ -32,6 +35,32 @@ export const RP_WIN = "백이 이김";
 export const RP_DRAW = "비김";
 
 export { rpJudge };
+
+/** 경주 보기 글(단추라 「백이 이김」처럼 이름 꼴): 늦는 수(음수면 빠름) */
+export const rpRaceText = (v: number) =>
+  v < 0 ? `${-v}수 빠름` : v === 0 ? "같음" : `${v}수 늦음`;
+
+/**
+ * 경주 문제의 보기 값(작은 차례)과 값마다 그 값을 내는 틀린 셈 이름(정답 값은 빈 목록).
+ * 틀린 셈이 정답과 같은 값을 내면 그 셈은 보기에 들지 않는다(시험이 문제마다 넷 모두 정답과 다른지 본다)
+ */
+export function rpRaceValues(
+  c: RpCase,
+): { value: number; mistakes: RpMistake[] }[] {
+  const right = rpLateBy(c);
+  const by = new Map<number, RpMistake[]>([[right, []]]);
+  for (const m of Object.keys(RP_MISTAKES) as RpMistake[]) {
+    const v = rpLateBy(c, m);
+    if (v === right) continue;
+    by.set(v, [...(by.get(v) ?? []), m]);
+  }
+  return [...by]
+    .sort((a, b) => a[0] - b[0])
+    .map(([value, mistakes]) => ({ value, mistakes }));
+}
+
+/** 경주 문제의 정답 보기 글 */
+export const rpRaceAnswer = (c: RpCase) => rpRaceText(rpLateBy(c));
 
 /** 문제 판 FEN(백 차례) */
 export function rpCaseFen(c: Pick<RpCase, "wk" | "r" | "bk" | "p">): string {
@@ -66,7 +95,7 @@ export const rpCaseOf = (id: string) => RP_CASES.find((c) => c.id === id);
 export function explainRp(c: RpCase): string[] {
   if (rpCut(c))
     return [
-      `룩(${c.r})이 흑 킹(${c.bk})과 폰(${c.p}) 사이 ${c.r[0]}줄에 있고, 흑 킹과 룩 사이에 세로줄이 한 줄 이상 비어 있어요.`,
+      `룩(${c.r})이 흑 킹(${c.bk})과 폰(${c.p}) 사이 ${c.r[0]} 세로줄에 있고, 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있어요.`,
       "흑 킹이 폰을 지키러 오지 못해 내 킹이 멀어도 이겨요.",
     ];
   const promo = rpPromotionSquare(c.p);
@@ -77,6 +106,28 @@ export function explainRp(c: RpCase): string[] {
       ]
     : [`흑 킹(${c.bk})이 폰 곁에 있어 자르지 못한 판이에요.`];
   const race = `폰은 승급 칸 ${promo}까지 ${rpPawnMoves(c.p)}수, 내 킹은 ${c.wk}에서 ${promo}까지 ${rpKingMoves(c)}걸음이에요.`;
+  if (c.concept === "race") {
+    const count =
+      late < 0
+        ? `내 킹이 ${-late}수 빨라요.`
+        : late === 0
+          ? "내 킹 걸음과 폰의 남은 수가 같아 늦지 않아요."
+          : `내 킹이 ${late}수 늦어요.`;
+    // 늦는 수만으로 가려지지 않는 판(한두 수 늦음, 4번째 가로줄 뒤인데 늦음)은 그렇다고 밝히고 표 결과를 알린다
+    const split =
+      rpJudge(c) === "unsure"
+        ? ["이 판은 늦는 수만으로는 가려지지 않고 흑 킹 자리에 따라 갈려요."]
+        : [];
+    return [
+      ...behind,
+      race,
+      count,
+      ...split,
+      c.result === "win"
+        ? "표로 세면 이 판은 백이 이겨요."
+        : "표로 세면 이 판은 비겨요.",
+    ];
+  }
   return [
     ...behind,
     race,
@@ -113,8 +164,9 @@ function pages(): ReadingPage[] {
       title: "룩으로 자르기",
       body: [
         "나는 백이고, 내 킹·룩으로 흑 킹·폰을 막는 판이에요. 흑 폰은 1번째 가로줄에 닿으면 승급해요. 폰이 서 있는 세로줄의 1번째 가로줄 칸을 **승급 칸**이라고 불러요.",
-        "먼저 **자르기**를 봐요. 룩을 흑 킹과 폰 사이 세로줄에 두어, 흑 킹이 그 세로줄을 넘어 폰을 지키러 오지 못하게 하는 것이에요. 흑 킹과 룩 사이에 세로줄이 한 줄 이상 비어 있으면, 내 킹이 멀어도 이겨요.",
-        `그림은 룩(${cut.r})이 흑 킹(${cut.bk})과 폰(${cut.p}) 사이에 있고 흑 킹과 룩 사이 세로줄이 비어 있어 이기는 판이에요. 룩이 폰과 같은 세로줄의 폰이 지나온 쪽, 곧 폰 뒤에 있기만 하고 흑 킹이 폰 바로 옆 칸에 있으면 자른 것이 아니에요.`,
+        "먼저 **자르기**를 봐요. 룩을 흑 킹과 폰 사이 세로줄에 두어 흑 킹이 폰 쪽으로 넘어오지 못하게 하는 것이에요. 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있으면, 내 킹이 멀어도 이겨요.",
+        `그림은 룩(${cut.r})이 흑 킹(${cut.bk})과 폰(${cut.p}) 사이에 있고 흑 킹과 룩 사이에 빈 세로줄이 있어 이기는 판이에요.`,
+        "흑 폰은 1번째 가로줄 쪽으로 가요. 폰과 같은 세로줄에서 폰보다 8번째 가로줄 쪽 칸을 폰 뒤라고 해요. 룩이 폰 뒤에 있어도 흑 킹이 폰 바로 옆 칸에 있으면 자른 것이 아니에요.",
       ],
       fen: rpCaseFen(cut),
       marks: [cut.r],
@@ -122,10 +174,12 @@ function pages(): ReadingPage[] {
     {
       title: "내 킹 경주",
       body: [
-        "폰 둘레 여덟 칸 가운데 한 칸을 **폰 곁**이라고 불러요. 흑 킹이 폰 곁에 있어 자를 수 없으면 **경주**로 가려요. 내 킹이 승급 칸까지 가는 걸음을 세어, 폰이 승급할 때까지 남은 수와 견주는 것이에요. 룩이 어디에 있든 자르지 못했으면 경주로 가려요.",
-        "킹은 대각선으로도 한 걸음에 한 칸 가요. 폰이 승급할 때까지 남은 수는 폰이 선 가로줄 번호에서 1을 뺀 수예요.",
-        "내 킹의 걸음이 폰의 남은 수보다 많지 않으면 이겨요. 내 킹이 폰에서 멀어 보여도 승급 칸에 늦지 않으면 이겨요.",
-        `그림은 폰(${race.p})이 ${racePromo}까지 ${rpPawnMoves(race.p)}수, 내 킹(${race.wk})이 ${racePromo}까지 ${rpKingSteps(race.wk, racePromo)}걸음이라 이기는 판이에요.`,
+        "흑 킹이 폰 바로 둘레 여덟 칸 가운데 한 칸에 있으면 흑 킹이 **폰 곁**에 있다고 해요. 자르지 못했고 흑 킹이 폰 곁에 있으면 **경주**로 가려요. 내 킹이 승급 칸까지 가는 걸음을 세어, 폰이 승급할 때까지 남은 수와 견주는 것이에요. 이때 룩이 어디에 있는지는 보지 않아요.",
+        "걸음은 폰이 아니라 승급 칸까지 세요. 킹은 대각선으로도 한 걸음에 한 칸 가요. 걸음은 칸 수만 세고, 흑 킹 옆을 지나는지는 따지지 않아요. 폰이 승급할 때까지 남은 수는 폰이 선 가로줄 번호에서 1을 뺀 수예요.",
+        "내 차례라 내 킹이 먼저 한 걸음 가고 폰이 따라와요. 그래서 걸음과 남은 수가 같으면 내 킹이 승급 칸에 먼저 닿아요. 두 수를 그대로 견주면 돼요.",
+        "내 킹 걸음에서 폰의 남은 수를 뺀 만큼 내 킹이 늦어요. 0이나 그보다 작으면 늦지 않아 이겨요. 내 킹이 폰에서 멀어 보여도 승급 칸에 늦지 않으면 이겨요.",
+        `그림은 폰(${race.p})이 ${racePromo}까지 ${rpPawnMoves(race.p)}수, 내 킹(${race.wk})이 ${racePromo}까지 ${rpKingSteps(race.wk, racePromo)}걸음이에요. 내 킹이 ${rpPawnMoves(race.p) - rpKingSteps(race.wk, racePromo)}수 빨라 이기는 판이에요.`,
+        "경주 문제는 내 킹이 폰보다 몇 수 늦거나 빠른지 물어요.",
       ],
       fen: rpCaseFen(race),
       marks: [racePromo],
@@ -133,9 +187,10 @@ function pages(): ReadingPage[] {
     {
       title: "비기는 판",
       body: [
-        "자를 수도 없고 폰이 3번째나 2번째 가로줄까지 나왔는데, 내 킹이 경주에서 세 수 이상 늦으면 비겨요. 내 킹이 폰 가까이 있어도 승급 칸에 세 수 이상 늦으면 비겨요.",
+        "자르지 못한 판에서 폰이 3번째나 2번째 가로줄에 있고 내 킹이 경주에서 세 수 이상 늦으면 비겨요. 내 킹이 폰 가까이 있어도 승급 칸에 세 수 이상 늦으면 비겨요.",
         `그림은 폰(${draw.p})이 ${drawPromo}까지 ${rpPawnMoves(draw.p)}수, 내 킹(${draw.wk})이 ${drawPromo}까지 ${rpKingSteps(draw.wk, drawPromo)}걸음이라 세 수 늦어 비기는 판이에요.`,
-        "한두 수 늦은 판은 흑 킹 자리에 따라 갈려 이 묶음의 문제에는 나오지 않아요.",
+        "한두 수 늦은 판과, 폰이 4번째나 5번째 가로줄에 있는데 늦은 판은 흑 킹 자리에 따라 이기기도 하고 비기기도 해요.",
+        "이런 판 모두에서 이기는지 비기는지 컴퓨터로 미리 세어 둔 것을 **표**라고 불러요. 경주 문제의 해설은 표로 센 결과도 알려 줘요.",
       ],
       fen: rpCaseFen(draw),
       marks: [drawPromo],
@@ -143,8 +198,24 @@ function pages(): ReadingPage[] {
   ];
 }
 
+/** 경주 물음 */
+export const RP_RACE_QUESTION =
+  "백 차례예요. 경주를 세면 내 킹은 폰보다 몇 수 늦거나 빠른가요?";
+
 /** 문제 하나(정답 자리를 옮기기 전) */
 function quizOf(c: RpCase): ReadingQuiz {
+  if (c.concept === "race") {
+    const options = rpRaceValues(c).map((x) => rpRaceText(x.value));
+    return {
+      id: c.id,
+      fen: rpCaseFen(c),
+      question: RP_RACE_QUESTION,
+      ask: { kind: "rook-pawn-race" },
+      options,
+      ordered: true,
+      answer: [rpRaceAnswer(c)],
+    };
+  }
   const win = rpJudge(c) === "win";
   return {
     id: c.id,
@@ -166,7 +237,7 @@ function arrangedQuizzes(): ReadingQuiz[] {
       quizzes: raw.map((q) => ({
         options: q.options as string[],
         answer: (q.options as string[]).indexOf(q.answer[0] as string),
-        ordered: false,
+        ordered: q.ordered === true,
         quiz: q,
       })),
     },
@@ -177,9 +248,9 @@ function arrangedQuizzes(): ReadingQuiz[] {
 /** 룩 대 폰 문제 묶음 */
 export const RP_JUDGE_SET: ReadingSet = {
   id: "rp-judge",
-  title: "룩 대 폰: 이기나 비기나",
+  title: "룩 대 폰: 자르기와 경주 세기",
   summary:
-    "내 킹·룩으로 흑 킹·폰을 막는 판에서, 룩이 흑 킹을 잘랐는지와 내 킹이 승급 칸에 늦지 않는지를 보고 백이 이기는지 비기는지 가려요.",
+    "내 킹·룩으로 흑 킹·폰을 막는 판에서, 룩이 흑 킹을 폰에서 떼어 놓았는지 보고 이기는지 비기는지 가리고, 내 킹이 승급 칸까지 폰보다 몇 수 늦거나 빠른지 세어요.",
   pages: pages(),
   quizzes: arrangedQuizzes(),
 };
