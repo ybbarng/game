@@ -3,11 +3,18 @@
 // 퀴즈를 모으면 답 아홉 꼴과 두 질문의 경우(숫자를 나눔·함께 씀 × 볼만·스트라이크만·섞임)를 빠짐없이 덮는지 본다.
 import { describe, expect, it } from "vitest";
 
+import {
+  guessMissesEnough,
+  rankShortcutHits,
+} from "@/tutorial/option-shortcuts";
+
 import { BASEBALL_LESSONS } from "./tutorial";
 import {
+  MISCOUNT,
   NINE_EXPLAIN,
   NINE_GUESS,
   NINE_QUIZZES,
+  TWO_CLUE_CHOICES,
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_PROBLEMS,
   TWO_CLUE_QUIZZES,
@@ -37,6 +44,48 @@ const matching = (clues: [string, string][]) =>
   ALL.filter((n) => clues.every(([g, a]) => answerOf(n, g) === a));
 
 const plain = (text: string) => text.replaceAll("**", "");
+
+/** 답 이름에서 스트라이크·볼 수: 「1S 2B」 → [1, 2] */
+function scoreOf(label: string): [number, number] {
+  if (label === "아웃") return [0, 0];
+  return [
+    Number(/(\d)S/.exec(label)?.[1] ?? 0),
+    Number(/(\d)B/.exec(label)?.[1] ?? 0),
+  ];
+}
+const labelOf = ([s, b]: [number, number]) =>
+  s === 0 && b === 0
+    ? "아웃"
+    : [s ? `${s}S` : "", b ? `${b}B` : ""].filter(Boolean).join(" ");
+
+/** 틀린 셈마다 엔진과 따로 센 개수(이름은 화면에 쓰는 이름과 같다) */
+function miscountsOf(clues: [string, string][]): Record<string, number> {
+  const [[g1, a1], [g2, a2]] = clues as [[string, string], [string, string]];
+  const swap = (a: string) => {
+    const [s, b] = scoreOf(a);
+    return labelOf([b, s]);
+  };
+  const asked = new Set(g1 + g2);
+  return {
+    [MISCOUNT.firstOnly]: matching([[g1, a1]]).length,
+    [MISCOUNT.secondOnly]: matching([[g2, a2]]).length,
+    [MISCOUNT.swapped]: matching([
+      [g1, swap(a1)],
+      [g2, swap(a2)],
+    ]).length,
+    [MISCOUNT.askedOnly]: matching(clues).filter((n) =>
+      [...n].every((d) => asked.has(d)),
+    ).length,
+  };
+}
+
+/** 틀린 셈마다 해설이 그 보기 뒤에 쓰는 첫 말 */
+const NOTE_START: Record<string, string> = {
+  [MISCOUNT.firstOnly]: "첫 답만 읽고 센 값이에요.",
+  [MISCOUNT.secondOnly]: "둘째 답만 읽고 센 값이에요.",
+  [MISCOUNT.swapped]: "스트라이크와 볼을 바꿔 읽고 센 값이에요.",
+  [MISCOUNT.askedOnly]: "두 질문에 나온 숫자로만 만들어 센 값이에요.",
+};
 
 /** 1절 첫 질문 표(문서 값을 옮겨 둔 것) */
 const FIRST_GUESS_TABLE: Record<string, number> = {
@@ -148,8 +197,8 @@ describe("답 두 개 겹쳐 읽기", () => {
       expect(explain).toContain(
         `남은 후보는 ${left.join("·")}, ${left.length}개예요.`,
       );
-      // 셈하는 길에 쓴 세 자리 수는 묻는 수, 남는 후보, 또는 첫째 답만 읽은 중간 후보다
-      const named = explain.match(/\d{3}/g) ?? [];
+      // 셈하는 길에 쓴 세 자리 수는 묻는 수, 남는 후보, 또는 첫째 답만 읽은 중간 후보다(「120개」 같은 개수 보기는 빼고)
+      const named = explain.match(/(?<!\d)\d{3}(?![\d개])/g) ?? [];
       const guesses = clues.map(([g]) => g);
       const [[g1, a1]] = clues as [[string, string]];
       for (const n of named)
@@ -195,12 +244,73 @@ describe("답 두 개 겹쳐 읽기", () => {
     expect(shapes).toEqual(new Set(["같은 자리", "다른 자리"]));
   });
 
-  it("정답 보기는 네 자리(가장 작은 수 ~ 가장 큰 수)에 각각 한 번 넘게 온다", () => {
-    const at = new Map<number, number>();
-    for (const c of cases)
-      at.set(c.quiz.answer, (at.get(c.quiz.answer) ?? 0) + 1);
-    for (const place of [0, 1, 2, 3])
-      expect(at.get(place) ?? 0, `${place}번째 자리`).toBeGreaterThanOrEqual(1);
+  it.each(cases.map((c) => [plain(c.quiz.question), c] as const))(
+    "%s 개수 보기는 정답과 이름 붙은 틀린 셈 값뿐이고, 틀린 보기마다 그 셈 이름이 붙는다",
+    (_q, { quiz, clues }) => {
+      const i = cases.findIndex((c) => c.quiz === quiz);
+      const right = matching(clues).length;
+      const wrong = miscountsOf(clues);
+      const expected = [
+        ...new Set([
+          right,
+          ...Object.values(wrong).filter((v) => v > 0 && v !== right),
+        ]),
+      ].sort((a, b) => a - b);
+      expect(quiz.options).toEqual(expected.map((v) => `${v}개`));
+      expect(quiz.ordered).toBe(true);
+      const choices = TWO_CLUE_CHOICES[i];
+      expect(choices?.values).toEqual(expected);
+      expected.forEach((v, k) => {
+        const names = choices?.names[k] ?? [];
+        if (v === right) {
+          expect(names).toEqual([]);
+          return;
+        }
+        expect(names.length, `${v}개에 이름이 없다`).toBeGreaterThan(0);
+        for (const name of names) expect(wrong[name]).toBe(v);
+      });
+    },
+  );
+
+  it.each(cases.map((c) => [plain(c.quiz.question), c] as const))(
+    "%s 해설은 틀린 보기마다 그 셈이 무엇을 빠뜨렸는지 말한다",
+    (_q, { quiz, clues }) => {
+      const right = matching(clues).length;
+      const wrong = miscountsOf(clues);
+      const explain = plain(quiz.explain);
+      for (const [name, v] of Object.entries(wrong))
+        if (v > 0 && v !== right)
+          expect(explain).toContain(`${v}개는 ${NOTE_START[name]}`);
+    },
+  );
+
+  it("「질문에 없던 숫자를 넣지 않음」이 정답보다 작은 보기로 나오는 문제가 셋 있다", () => {
+    const smaller = cases.filter(({ clues }) => {
+      const v = miscountsOf(clues)[MISCOUNT.askedOnly] as number;
+      return v > 0 && v < matching(clues).length;
+    });
+    expect(smaller.map((c) => c.clues.map(([g]) => g).join("·"))).toEqual([
+      "123·314",
+      "123·145",
+      "123·314",
+    ]);
+  });
+
+  it("순위 지름길(가장 작은·큰 값, 가운데, k번째)은 어느 것도 문제의 3분의 2 넘게 맞히지 못한다", () => {
+    const hits = rankShortcutHits(
+      cases.map(({ quiz }) => ({
+        rank: quiz.answer,
+        count: quiz.options.length,
+      })),
+    );
+    expect(
+      hits
+        .filter((h) => !guessMissesEnough(h.hits, h.total))
+        .map((h) => h.name),
+    ).toEqual([]);
+    expect(Object.fromEntries(hits.map((h) => [h.name, h.hits]))).toMatchObject(
+      { "가장 작은 값": 6, "둘째로 작은 값": 6 },
+    );
   });
 
   it("설명은 두 질문이 숫자를 나눌 때와 함께 쓸 때를 모두 다룬다", () => {
@@ -210,6 +320,41 @@ describe("답 두 개 겹쳐 읽기", () => {
         : "";
     expect(body).toContain("같은 숫자가 없으면");
     expect(body).toContain("같은 숫자가 있으면");
+  });
+});
+
+describe("후보 좁히기 그림의 남은 후보 퀴즈", () => {
+  const quiz = BASEBALL_LESSONS.find((l) => l.id === "narrow")?.steps.find(
+    (s) =>
+      s.kind === "quiz" &&
+      s.question === "그림의 답으로 남는 후보는 몇 개일까요?",
+  );
+  if (quiz?.kind !== "quiz") throw new Error("퀴즈가 없다");
+  const guesses = quiz.scene?.guesses ?? [];
+  const secret = quiz.scene?.secret ?? "";
+  const clues = guesses.map(
+    (g) => [g, answerOf(secret, g)] as [string, string],
+  );
+
+  it("개수 보기는 정답, 마지막 답을 읽지 않은 셈, 스트라이크·볼을 바꿔 읽은 셈뿐이다", () => {
+    const right = matching(clues).length;
+    const withoutLast = matching(clues.slice(0, -1)).length;
+    const swappedAll = matching(
+      clues.map(([g, a]) => {
+        const [s, b] = scoreOf(a);
+        return [g, labelOf([b, s])] as [string, string];
+      }),
+    ).length;
+    expect([right, withoutLast, swappedAll]).toEqual([2, 6, 1]);
+    expect(quiz.options).toEqual(["1개", "2개", "6개"]);
+    expect(quiz.options[quiz.answer]).toBe("2개");
+    const explain = plain(quiz.explain);
+    expect(explain).toContain(
+      "6개는 마지막 답을 읽지 않고 센 값이에요. 638에서 3B가 나오지 않는 수를 빼지 않았어요.",
+    );
+    expect(explain).toContain(
+      "1개는 스트라이크와 볼을 바꿔 읽고 센 값이에요. 638의 3B를 3S로 읽었어요.",
+    );
   });
 });
 
