@@ -137,12 +137,37 @@ describe("정답 화면 자리(answerSlots)", () => {
     expect(answerSlotsBest("w", counts, () => null, 50)).toBeNull();
   });
 
-  it("다섯보다 적은 묶음은 차례 지름길을 가장 덜 맞히는 섞기를 고른다(보기 셋 넷이면 앞 정답 자리와 같은 것도 다음 것도 없게)", () => {
-    for (const seed of ["s1", "s2", "s3", "s4", "s5"]) {
-      const slots = answerSlots(seed, threes(4));
-      const hits = sequenceHits(slots, threes(4)).map((h) => h.hits);
-      expect(Math.max(...hits)).toBeLessThanOrEqual(1);
+  it("다섯보다 적은 묶음은 차례 지름길을 가장 덜 맞히는 섞기를 고른다(보기 셋 넷이면 고르게 나눈 모든 자리 가운데 가장 작은 값)", () => {
+    const counts = threes(4);
+    const worst = (slots: readonly number[]) =>
+      Math.max(...sequenceHits(slots, counts).map((h) => h.hits));
+    // 고르게 나눈(자리마다 차이 1 이하) 모든 자리: 3^4 = 81가지 가운데
+    let fewest = Number.POSITIVE_INFINITY;
+    for (let code = 0; code < 81; code++) {
+      const slots = [0, 1, 2, 3].map((i) => Math.floor(code / 3 ** i) % 3);
+      if (slotFaults("", slots, counts).some((f) => f.includes("자리별")))
+        continue;
+      fewest = Math.min(fewest, worst(slots));
     }
+    // 자리 이동(같음·다음·바로 앞)이 셋 모두 다르면 처음 자리로 돌아와 한 자리가 비니, 어느 지름길이든 두 번은 맞힌다
+    expect(fewest).toBe(2);
+    for (const seed of ["s1", "s2", "s3", "s4", "s5"])
+      expect(worst(answerSlots(seed, counts))).toBe(fewest);
+  });
+
+  it("보기가 셋이면 「앞 문제 정답 자리 바로 앞」을 되풀이한 자리도 잡는다", () => {
+    const back = [2, 1, 0, 2, 1, 0, 2, 1, 0];
+    expect(slotFaults("앞", back, threes(9))).toEqual([
+      "앞: 앞 문제 정답 자리 바로 앞 8/8",
+    ]);
+  });
+
+  it("보기 수가 섞여도 일정한 칸 이동(2칸 뒤)을 잡는다", () => {
+    const counts = [5, 5, 5, 5, 5, 5];
+    const two = [0, 2, 4, 1, 3, 0];
+    expect(slotFaults("둘", two, counts)).toContain(
+      "둘: 앞 문제 정답 자리에서 2칸 뒤 5/5",
+    );
   });
 
   it("둘 수 있는 자리로 고르게 못 나누면 조용히 다른 자리로 돌아가지 않고 오류를 낸다", () => {

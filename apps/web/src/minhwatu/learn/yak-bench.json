@@ -1,5 +1,5 @@
 {
-  "source": "eb4ff197ffd4df7d",
+  "source": "517b518d0dd10e23",
   "games": 120000,
   "seedStart": 70000,
   "worlds": 600,
@@ -222,7 +222,7 @@
         ]
       },
       "options": [{ "card": "06r" }, { "card": "03g" }, { "card": "03p" }],
-      "at": 2,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 70673,
@@ -378,7 +378,7 @@
         ]
       },
       "options": [{ "card": "09r" }, { "card": "08q" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 73080,
@@ -546,7 +546,7 @@
         ]
       },
       "options": [{ "card": "06a" }, { "card": "11g" }, { "card": "11q" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 73681,
@@ -611,7 +611,7 @@
         ]
       },
       "options": [{ "card": "04a" }, { "card": "01g" }, { "card": "06r" }],
-      "at": 2,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 74558,
@@ -684,7 +684,7 @@
         ]
       },
       "options": [{ "card": "08p" }, { "card": "02a" }, { "card": "07r" }],
-      "at": 1,
+      "at": 2,
       "comparison": {
         "worlds": 600,
         "seed": 76151,
@@ -757,7 +757,7 @@
         ]
       },
       "options": [{ "card": "11d" }, { "card": "06r" }, { "card": "06q" }],
-      "at": 2,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 78998,
@@ -830,7 +830,7 @@
         ]
       },
       "options": [{ "card": "12a" }, { "card": "07r" }, { "card": "07q" }],
-      "at": 1,
+      "at": 2,
       "comparison": {
         "worlds": 600,
         "seed": 86885,
@@ -929,7 +929,7 @@
         ]
       },
       "options": [{ "card": "11g" }, { "card": "07r" }],
-      "at": 1,
+      "at": 0,
       "comparison": {
         "worlds": 600,
         "seed": 89051,
@@ -970,7 +970,7 @@
         ]
       },
       "options": [{ "card": "10a" }, { "card": "12a" }, { "card": "12d" }],
-      "at": 0,
+      "at": 1,
       "comparison": {
         "worlds": 600,
         "seed": 130634,

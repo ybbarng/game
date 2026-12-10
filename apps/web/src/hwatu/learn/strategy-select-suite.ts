@@ -240,7 +240,7 @@ export type GroupRules<S, M extends CardMove, C extends string> = Pick<
  * 문제 묶음(단원, `conceptGroups`면 개념마다의 묶음도)에서 걸리는 곳. 없으면 빈 배열.
  * - 어느 지름길 풀이도 묶음 문제 수의 3분의 1 넘게 틀린다(맞힌 수 < 문제 수 × 2/3)
  * - 단원 개념을 모두 모르는 판정은 묶음 문제의 반 넘게 틀린다(맞힌 수 < 문제 수 / 2)
- * - 단원의 정답 화면 자리는 고르고 차례 지름길(앞 문제 정답 자리 다음·같음)로 찍어도 3분의 1 넘게 틀린다(공용 `slotFaults`)
+ * - 단원의 정답 화면 자리는 고르고 차례 지름길(앞 문제 정답 자리와 같음, 일정한 칸 이동)로 찍어도 3분의 1 넘게 틀린다(공용 `slotFaults`)
  * 분모는 묶음이 다 찼을 때의 문제 수다(차례 지름길은 지금 문제 수 − 1)
  */
 export function groupFaults<S, M extends CardMove, C extends string>(

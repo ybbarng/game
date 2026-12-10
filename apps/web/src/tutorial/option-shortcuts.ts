@@ -15,7 +15,8 @@
  * 모든 게임 배우기의 지름길 정의를 이 파일 한 곳에 둔다. 정답 화면 자리 공용 셈(`answer-slots.ts`)도 여기서 가져다 쓴다.
  * - 겉모습 값 지름길 틀(`shortcutTable`): 빼기 두 번까지와 고르기의 조합. 게임이 겉모습 값을 바꿔 끼운다. 글 보기는 위 넷,
  *   숫자야구 물을 수 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자·같은 자리 숫자·지운 숫자·화면 자리(`question-quality.ts`)
- * - 차례 지름길: 앞 문제 정답 자리만 보고 「그 다음 자리」·「같은 자리」로 찍는다(`SEQUENCE_SHORTCUTS`)
+ * - 차례 지름길: 앞 문제 정답 자리만 보고 「같은 자리」나 일정한 칸만큼 옮긴 자리(「다음」·「바로 앞」·「2칸 뒤」…, 보기 c개면
+ *   1~c−1칸)로 찍는다(`SEQUENCE_SHORTCUTS`)
  * - 화면 보기 지름길: 수 보기에서 혼자 차례가 어긋난 보기·그 옆 보기, 가장 좁게 붙은 무리(정답 둘레를 채운 값),
  *   같은 간격 사슬의 가운데, k번째로 작은·큰 수(`SCREEN_SHORTCUTS`). 정답만 옮기거나 정답 둘레를 지어 채운 보기를 잡는다
  * - 순위 지름길: 차례 있는 보기(`ordered`)만 모아 가장 작은·큰 값, 가운데, k번째(`RANK_SHORTCUTS`). 오답은 이름 붙은
@@ -47,34 +48,67 @@ export const guessMissesEnough = (hits: number, total: number) =>
 /** 차례 지름길을 따지는 가장 작은 묶음(문제 수) */
 export const SEQUENCE_MIN_GROUP = 5;
 
-/** 앞 문제의 정답 자리만 보고 이번 자리를 찍는 풀이(이번 문제의 보기 수 안으로) */
+/** 앞 문제의 정답 자리만 보고 이번 자리를 찍는 풀이(이번 문제의 보기 수 안으로, 찍지 않는 문제는 -1) */
 export interface SequenceShortcut {
   name: string;
   pick: (prev: number, count: number) => number;
 }
 
+/** 일정한 자리 이동 지름길이 보는 가장 먼 칸 수(보기 여섯까지의 모든 이동) */
+export const SEQUENCE_MAX_SHIFT = 5;
+
+/**
+ * 앞 문제 정답 자리에서 `shift`칸 옮긴 자리(맨 끝을 넘으면 처음으로 돌아 센다). 옮기는 칸 수가 이번 보기 수 이상이면 그 보기
+ * 수에서는 따로 있는 이동이 아니라(보기 둘에서 「3칸 뒤」는 「다음」과 같다) 찍지 않는다(-1). 나머지로 돌려 세면 보기 둘·셋이
+ * 섞인 묶음에서 ±1~±5칸이 두 보기 수의 모든 이동 조합을 덮어, 아무도 쓰지 않을 풀이가 거의 모든 차례를 맞힌다
+ */
+const shifted = (shift: number) => (prev: number, count: number) =>
+  Math.abs(shift) < count ? (((prev + shift) % count) + count) % count : -1;
+
+const shiftName = (shift: number) =>
+  shift === 1
+    ? "앞 문제 정답 자리 다음"
+    : shift === -1
+      ? "앞 문제 정답 자리 바로 앞"
+      : `앞 문제 정답 자리에서 ${Math.abs(shift)}칸 ${shift > 0 ? "뒤" : "앞"}`;
+
+/**
+ * 차례 지름길: 앞 문제 정답 자리와 같은 자리, 그리고 일정한 칸만큼 옮긴 자리(뒤로·앞으로 1~`SEQUENCE_MAX_SHIFT`칸, 보기
+ * c개인 문제에서는 1~c−1칸만). 보기가 셋이면 「바로 앞」은 「2칸 뒤」와 같은 자리지만, 보기 수가 섞인 묶음에서는 달라 둘 다 센다
+ */
 export const SEQUENCE_SHORTCUTS: readonly SequenceShortcut[] = [
-  {
-    name: "앞 문제 정답 자리 다음",
-    pick: (prev, count) => (prev + 1) % count,
-  },
+  { name: shiftName(1), pick: shifted(1) },
   {
     name: "앞 문제 정답 자리와 같음",
     pick: (prev, count) => Math.min(prev, count - 1),
   },
+  ...Array.from({ length: SEQUENCE_MAX_SHIFT }, (_, k) => k + 1)
+    .flatMap((k) => [k, -k])
+    .filter((shift) => shift !== 1)
+    .map((shift) => ({ name: shiftName(shift), pick: shifted(shift) })),
 ];
 
-/** 차례 지름길마다 맞힌 수(둘째 문제부터 센다, `total` = 문제 수 − 1) */
+/**
+ * 차례 지름길마다 맞힌 수(둘째 문제부터 센다, `total` = 문제 수 − 1). 이 묶음에서 찍는 자리가 모두 같은 지름길(보기가 셋이면
+ * 「다음」과 「2칸 앞」)은 앞에 있는 이름 하나로만 센다
+ */
 export function sequenceHits(
   slots: readonly number[],
   counts: readonly number[],
 ): { name: string; hits: number; total: number }[] {
-  return SEQUENCE_SHORTCUTS.map((s) => {
+  const seen = new Set<string>();
+  return SEQUENCE_SHORTCUTS.flatMap((s) => {
+    const picks: number[] = [];
     let hits = 0;
-    for (let i = 1; i < slots.length; i++)
-      if (s.pick(slots[i - 1] as number, counts[i] as number) === slots[i])
-        hits++;
-    return { name: s.name, hits, total: Math.max(0, slots.length - 1) };
+    for (let i = 1; i < slots.length; i++) {
+      const p = s.pick(slots[i - 1] as number, counts[i] as number);
+      picks.push(p);
+      if (p === slots[i]) hits++;
+    }
+    const key = picks.join(",");
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ name: s.name, hits, total: Math.max(0, slots.length - 1) }];
   });
 }
 
@@ -562,7 +596,7 @@ export const optionShortcutOk = guessMissesEnough;
 
 /**
  * 정답 쏠림: 묶음에서 한 화면 자리나 한 정답 글이 문제의 반을 넘으면 걸린다(없으면 빈 배열).
- * 문제가 다섯 이상이면 차례 지름길(앞 문제 정답 자리 다음·같음)도 본다.
+ * 문제가 다섯 이상이면 차례 지름길(앞 문제 정답 자리와 같음, 일정한 칸 이동)도 본다.
  * 개념 묶음마다 본다. 지름길 검사와 함께 쓰면 「늘 같은 답」을 문제 고르기 단계에서 미리 막는다
  */
 export function answerSpreadFaults(
