@@ -111,8 +111,12 @@ export interface RecordedProblem {
   options: { card: string; take?: string }[];
 }
 
-/** 차이·몫을 글로(소수 첫째 자리, 몫은 %로 반올림) */
-export const pointsText = (x: number) => `${x.toFixed(1)}점`;
+/**
+ * 차이·몫을 글로(소수 첫째 자리, 몫은 %로 반올림). 반올림은 `Math.round(x × 10) / 10`이다(`toFixed`는 0.85를 「0.8」로
+ * 보여, 같은 값을 민화투 굴려 보기 기준과 다르게 반올림했다)
+ */
+export const pointsText = (x: number) =>
+  `${(Math.round(x * 10) / 10).toFixed(1)}점`;
 export const shareText = (x: number) => `${Math.round(x * 100)}%`;
 
 export const ruleFact = {

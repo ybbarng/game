@@ -534,7 +534,7 @@ function computed(fact: YakFact): string {
       const o = p?.options[fact.option];
       const i =
         p?.comparison.stats.findIndex((s) => o && sameMove(s.move, o)) ?? -1;
-      return `${p?.comparison.gaps[i]?.diff.toFixed(1)}점`;
+      return `${(Math.round((p?.comparison.gaps[i]?.diff ?? Number.NaN) * 10) / 10).toFixed(1)}점`;
     }
   }
 }

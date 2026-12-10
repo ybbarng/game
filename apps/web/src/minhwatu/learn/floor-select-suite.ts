@@ -5,15 +5,9 @@
 // 문제로 내는 개념은 「남의 약 카드 내주지 않기」(feed) 하나다. 「내 약 카드 지키기」(keep)는 묶음 넷을 만들 수 없어 설명 쪽으로만
 // 가르치고, 그 까닭(지름길 기대값 합의 하한)을 후보로 다시 센다(`keepBound`).
 
-import {
-  broughtShortcuts,
-  hitChance,
-  shortcutsFor,
-} from "@/hwatu/learn/strategy-pick";
+import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
 import { collectWith } from "@/hwatu/learn/strategy-pool-suite";
 import {
-  groupFaults,
-  lessonSlots,
   type PlayedScene,
   passesWith,
   type Selector,
@@ -23,7 +17,6 @@ import {
 
 import {
   FLOOR_CONCEPTS,
-  FLOOR_LESSON_ID,
   type FloorConcept,
   FULL,
   floorLessonOf,
@@ -218,10 +211,9 @@ const commonHits = (c: FloorCandidate) => {
 };
 
 /**
- * 문제 조합 찾기: 문제로 내는 개념의 후보를 흔한 지름길 맞힌 합이 작은 차례(같으면 판·차례 차례)로 늘어놓고 깊이 우선으로
- * 고른다. 문제를 더할수록 지름길 맞힌 수와 모르는 판정 맞힌 수는 늘기만 하니, 묶음 검사(`groupFaults`, 분모는 다 찬 문제 수)에
- * 걸리는 부분 조합은 거기서 멈춘다. 다 차면 정답 화면 자리(`lessonSlots`)를 정하고 고수 컴퓨터가 정답과 같은 수를 고르는지
- * 본다. 고르지 않는 후보는 빼고 찾기를 이어 간다. 한 판에서 하나만. 결정적이다.
+ * 문제 조합 찾기: 문제로 내는 개념의 후보를 흔한 지름길 맞힌 합이 작은 차례(같으면 판·차례 차례)로 늘어놓고, 화투 공용
+ * `pickCombo`(지름길 기대값을 후보마다 한 번 세어 더하기로 거르는 깊이 우선 찾기, 부분 조합 상한과 진행 줄)로 고른다.
+ * 다 차면 정답 화면 자리(`lessonSlots`)를 정하고 고수 컴퓨터가 정답과 같은 수를 고르는지 본다. 한 판에서 하나만. 결정적이다.
  * 정답 카드가 내가 혼자 모으는 약의 카드(`answerKeeps`)인 장면은 쓰지 않는다: 설명 쪽의 「내 약 카드 지키기」는 그 카드를 쥐라고 하고 「남의
  * 약 카드 내주지 않기」는 그 카드를 두라고 해, 같은 단원 두 개념이 서로 다른 보기를 가리킨다
  */
@@ -241,109 +233,19 @@ export function pickFloor(
         a.game - b.game ||
         a.turn - b.turn,
     );
-  const agrees = new Map<FloorCandidate, boolean>();
-  const expertOk = (c: FloorCandidate) => {
-    let ok = agrees.get(c);
-    if (ok === undefined) {
-      ok = sel.expertAgrees(c.scene, c.options[0] as Move);
-      agrees.set(c, ok);
-      if (!ok) log?.(`고수 다름: game ${c.game} turn ${c.turn}`);
-    }
-    return ok;
-  };
   log?.(
     `문제 개념 후보 ${cands.length}개(정답이 내가 혼자 모으는 약의 카드인 장면을 뺀 뒤)`,
   );
-  const members = (xs: readonly FloorCandidate[]) =>
-    xs.map((c) => ({ options: c.options, scene: c.scene, concept: c.concept }));
-  // 부분 조합 검사를 더하기로: 후보마다 모든 지름길(모든 후보의 카드에서 만든 이름)의 맞힐 기대값과 두 개념을 모두 모르는 판정이
-  // 맞히는지를 한 번만 센다. 묶음에 없는 카드로 만든 지름길은 보기 모두를 고르니(기대값 1 ÷ 보기 수) 넷을 더해도 2를 넘지 않아
-  // 기준(넷의 3분의 2)에 걸리지 않는다. 그래서 이 합으로 걸리는 부분 조합은 공용 `groupFaults`로도 걸린다. 다 찬 조합은 공용
-  // 검사로 다시 본다
-  const problems = cands.map((c) => ({
-    options: c.options,
-    at: 0,
-    scene: c.scene,
-  }));
-  const shortcuts = [
-    ...shortcutsFor<Move>(cands.flatMap((c) => c.options.map((o) => o.card))),
-    ...broughtShortcuts(problems, capturesOf),
-    ...floorShortcuts(),
-  ];
-  const hits = problems.map((q) =>
-    Float64Array.from(shortcuts, (s) => hitChance(s, q)),
-  );
-  const naiveRight = cands.map((c) => floorNaiveAllRight(c.scene, c.options));
-  /** 넷의 합이 이 값 이상이면 그 지름길이 3분의 1 넘게 틀리지 못한다(`shortcutOk`와 같은 셈) */
-  const hitLimit = (p.problems * 2) / 3 - 1e-9;
-  const sums = new Float64Array(shortcuts.length);
-  /** 묶음 검사를 해 본 부분 조합 수, 끝까지 찬 조합 수 */
-  let checks = 0;
-  let leaves = 0;
-  let stopped = false;
-  const dfs = (
-    from: number,
-    chosen: FloorCandidate[],
-    naive: number,
-  ): FloorPicked[] | null => {
-    if (chosen.length === p.problems) {
-      leaves++;
-      const sorted = [...chosen].sort((a, b) => a.game - b.game);
-      if (
-        groupFaults(
-          sorted.map((x) => ({ ...x, at: 0 })),
-          sel,
-          false,
-        ).length > 0
-      )
-        return null;
-      const slots = lessonSlots(FLOOR_LESSON_ID, members(sorted), sel);
-      if (!slots || !sorted.every(expertOk)) return null;
-      return sorted.map((c, i) => ({ ...c, at: slots[i] as number }));
-    }
-    for (let i = from; i < cands.length; i++) {
-      // 남은 후보로 다 채울 수 없으면 더 볼 것이 없다
-      if (cands.length - i < p.problems - chosen.length) return null;
-      if (stopped) return null;
-      const c = cands[i] as FloorCandidate;
-      if (agrees.get(c) === false) continue;
-      if (chosen.some((x) => x.game === c.game)) continue;
-      checks++;
-      if (checks % 5_000_000 === 0)
-        log?.(`찾는 중: 부분 조합 ${checks}개, 다 찬 조합 ${leaves}개`);
-      if (checks > p.searchLimit) {
-        stopped = true;
-        return null;
-      }
-      // 두 개념을 모두 모르는 판정은 묶음의 반 넘게 틀려야 한다
-      const nextNaive = naive + (naiveRight[i] ? 1 : 0);
-      if (nextNaive >= p.problems / 2) continue;
-      const h = hits[i] as Float64Array;
-      let ok = true;
-      for (let k = 0; k < h.length; k++)
-        if ((sums[k] as number) + (h[k] as number) >= hitLimit) {
-          ok = false;
-          break;
-        }
-      if (!ok) continue;
-      for (let k = 0; k < h.length; k++)
-        sums[k] = (sums[k] as number) + (h[k] as number);
-      const found = dfs(i + 1, [...chosen, c], nextNaive);
-      for (let k = 0; k < h.length; k++)
-        sums[k] = (sums[k] as number) - (h[k] as number);
-      if (found) return found;
-    }
-    return null;
-  };
-  const found = dfs(0, [], 0);
-  log?.(
-    found
-      ? `찾음: 부분 조합 ${checks}개, 다 찬 조합 ${leaves}개`
-      : stopped
-        ? `찾기 상한(부분 조합 ${p.searchLimit}개)을 넘어 멈춤: 다 찬 조합 ${leaves}개`
-        : `모든 조합을 봤지만 없음: 부분 조합 ${checks}개, 다 찬 조합 ${leaves}개`,
-  );
-  return found;
+  return pickCombo(
+    sel,
+    cands,
+    {
+      searchLimit: p.searchLimit,
+      more: floorShortcuts,
+      brought: capturesOf,
+    },
+    log,
+  ).problems;
 }
 
 /** keep 묶음이 막히는 두 지름길 */
