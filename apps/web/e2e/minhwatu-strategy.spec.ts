@@ -154,17 +154,17 @@ test("민화투 복기: 설명 셋, 나쁜 수 찾기 문제(다섯 줄과 가·
     })
     .click();
 
-  for (const title of [
+  for (const [i, title] of [
     "카드 점수와 약",
     "다시 보기 해설 읽기",
     "나쁜 수 찾기",
-  ]) {
+  ].entries()) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await allBreakAtSpaces(page, `${title} 설명`);
     await noOverflow(page);
-    if (title !== "카드 점수와 약")
+    if (i > 0)
       await page.screenshot({
-        path: info.outputPath(`review-${title}.png`),
+        path: info.outputPath(`review-explain-${i + 1}.png`),
         fullPage: true,
       });
     await next(page);

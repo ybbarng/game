@@ -507,7 +507,7 @@ describe("단원은 아무 차례로 시작할 수 있다", () => {
     for (const { id } of yakList(STANDARD_RULES))
       expect(TEXT).toContain(`**${YAK_NAMES[id]}**(`);
     expect(TEXT).toMatch(/\*\*죽은 약\*\*이라고/);
-    expect(TEXT).toMatch(/고르게 섞여 있다고 봐요/);
+    expect(TEXT).toMatch(/고르게 섞여 있다고 보고 정답을 정했어요/);
     expect(TEXT).toMatch(/손패의 카드 가운데 가장 낮은 카드가 정답이에요/);
     expect(TEXT).toMatch(/고수가 그 카드를 내지 않는 장면만 골랐어요/);
   });
