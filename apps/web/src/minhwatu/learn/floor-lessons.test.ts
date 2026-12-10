@@ -21,7 +21,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
-import { SE_TIMES, sameMonthShortcuts } from "@/hwatu/learn/strategy-pick";
+import {
+  SAME_MONTH_PREFIX,
+  SE_TIMES,
+  sameMonthShortcuts,
+} from "@/hwatu/learn/strategy-pick";
 import { groupFaults, lessonSlots } from "@/hwatu/learn/strategy-select-suite";
 import { subj, topic } from "@/lib/josa";
 import { toneProblems } from "@/study/tone";
@@ -40,7 +44,6 @@ import {
   floorSelector,
   KEEP_BLOCKERS,
   KEEP_GROUP,
-  SAME_MONTH_PREFIX,
 } from "./floor-select-suite";
 import { type StrategyFact, toldStrategy } from "./strategy-facts";
 import {
@@ -330,12 +333,9 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       .filter(([, h]) => !shortcutOk(h, PROBLEMS.length))
       .map(([name, h]) => [name, h]);
     expect(caught).toEqual([
+      [`${SAME_MONTH_PREFIX}: 달이 혼자 다른 보기를 빼고 열끗을 고른다`, 3.5],
       [
-        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 아닌 보기 · 고른다 낼 카드 animal 보기",
-        3.5,
-      ],
-      [
-        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 아닌 보기 · 고른다 낼 카드 ribbon 아닌 보기",
+        `${SAME_MONTH_PREFIX}: 달이 혼자 다른 보기를 빼고 띠가 아닌 보기를 고른다`,
         4,
       ],
     ]);
