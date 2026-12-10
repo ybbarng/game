@@ -364,6 +364,7 @@ const RP_TERMS: OrderedTerm[] = [
   { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
   { term: "자르기", use: /자르|자른|잘라|잘랐/, define: /\*\*자르기\*\*/ },
   { term: "경주", use: /경주/, define: /\*\*경주\*\*/ },
+  { term: "폰 곁", use: /폰 곁/, define: /\*\*폰 곁\*\*/ },
 ];
 
 describe("룩 대 폰 단원 용어 순서(문장마다)", () => {
