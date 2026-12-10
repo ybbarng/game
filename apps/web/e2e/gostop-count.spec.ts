@@ -62,20 +62,26 @@ type Step = readonly [answer: string, shaken: boolean];
 const LEFT: readonly Step[] = [
   ["0장", false],
   ["3장", false],
+  ["2장", true],
   ["1장", false],
   ["3장", false],
+  ["2장", true],
   ["2장", true],
   ["4장", false],
   ["2장", false],
+  ["3장", true],
   ["3장", false],
   ["2장", false],
   ["3장", false],
+  ["4장", true],
   ["1장", false],
   ["3장", false],
   ["2장", true],
   ["3장", false],
+  ["0장", true],
   ["2장", false],
   ["3장", false],
+  ["3장", true],
 ];
 
 /** 뒤집을 카드와 상대 손패의 확률 */
@@ -102,7 +108,7 @@ for (const [name, summary, titles, steps] of [
   [
     "못 본 카드 세기",
     "달마다 아직 못 본 카드가 몇 장인지 센다",
-    ["보이는 카드와 못 본 카드", "흔들어 보인 카드"],
+    ["보이는 카드와 못 본 카드", "흔들어 보인 카드", "못 본 광"],
     LEFT,
   ],
   [

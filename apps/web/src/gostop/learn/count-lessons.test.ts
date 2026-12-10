@@ -373,16 +373,6 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it.each(QUIZZES.map((q) => [q.name, q] as const))(
-    "%s: 흔들어 보인 카드를 보이는 카드로 치는지(문제의 개념으로 두지 않은 것)는 「흔들어 보인 카드도 모르는 카드로 셈」 문제 밖에서 답을 가르지 않는다",
-    (_name, q) => {
-      if (q.data.concept === "revealed-hand") return;
-      expect(
-        fittingOptions(q.data, q.step.options, knowingWithout("revealed")),
-      ).toEqual([q.step.answer]);
-    },
-  );
-
   it("단원마다 개념은 그 단원 문제에만 쓰이고, 개념마다 문제가 넷 이상이다", () => {
     for (const lesson of LESSONS) {
       const mine = QUIZZES.filter((q) => q.lesson === lesson);
@@ -394,7 +384,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
           c,
         ).toBeGreaterThanOrEqual(4);
     }
-    expect(Object.values(CONCEPTS_OF).flat().sort()).toEqual(
+    expect([...new Set(Object.values(CONCEPTS_OF).flat())].sort()).toEqual(
       [...COUNT_CONCEPTS].sort(),
     );
   });

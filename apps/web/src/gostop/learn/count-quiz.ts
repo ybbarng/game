@@ -29,11 +29,11 @@ import {
   type CountTable,
   type CountView,
   chainOf,
+  knowingWithout as coreWithout,
   countWith as countCore,
   DECK_SIZE,
   exactPercent,
   FULL,
-  knowingWithout,
   MONTHS,
   PER_MONTH,
   percent,
@@ -170,44 +170,51 @@ export const scoreOf = (cards: readonly string[]) =>
 
 /**
  * 고스톱 단원이 가르치는 개념(공용 `count-core.ts`의 개념 가운데 일부). 셈은 화투 공용 셈이 한다
- * 남은 패 세기(G10): hand · floor · theirs(상대의 먹은 패도 보이는 카드)
+ * 두 단원 모두: revealed(흔들어 보인 카드. 그 카드는 보이는 카드이고, 상대 손패 가운데 아는 카드다). 공용 셈의 두 개념
+ *   「revealed」(보이는 카드로 친다)와 「revealed-hand」(상대 손패 자리를 차지한다)를 하나로 합친 것이라, 모르는 셈은 두 효과를 모두 모른다
+ * 남은 패 세기(G10): hand · floor · theirs(상대의 먹은 패도 보이는 카드) · revealed
  * 확률(G11): unseen-hands(못 본 카드는 상대 손패까지 센다. 못 본 카드 장수와 뒤집을 카드 확률의 분모)
- *   · no-replace(하나도 쥐지 않았을 확률은 하나씩 줄어드는 분수를 곱한다) · at-least-one(하나라도 쥐었을 확률은 100%에서 뺀다)
- *   · revealed-hand(흔들어 보인 카드는 상대 손패 가운데 아는 카드다)
- * 「흔들어 보인 카드도 보이는 카드」(revealed)는 두 단원 글에서 알리지만 문제의 개념으로 두지 않는다: 흔든 달의 못 본 장수를 물으면
- * 흔들 때 낸 카드와 그 짝이 늘 같은 곳(바닥과 못 본 카드, 한 사람의 먹은 패)에 있어, 다른 개념과 함께 갈리거나 답이 늘 「0장」이 된다.
- * 그 틀린 셈은 흔든 장면의 보기로 나온다(`WRONG_CALCS`). 다음 뒤집을 카드를 열둘 가운데 하나로 보는 셈도 같은 까닭으로 틀린 셈으로만 둔다
- * (뒤집을 카드의 확률은 못 본 카드 장수를 아는지와 늘 함께 갈린다)
+ *   · no-replace(하나도 쥐지 않았을 확률은 하나씩 줄어드는 분수를 곱한다) · at-least-one(하나라도 쥐었을 확률은 100%에서 뺀다) · revealed
+ * 다음 뒤집을 카드를 열둘 가운데 하나로 보는 셈은 문제의 개념으로 두지 않고 틀린 셈으로만 둔다(뒤집을 카드의 확률은 못 본 카드 장수를
+ * 아는지와 늘 함께 갈린다)
  */
 export type CountConcept = Extract<
   CoreConcept,
   | "hand"
   | "floor"
   | "theirs"
+  | "revealed"
   | "unseen-hands"
   | "no-replace"
   | "at-least-one"
-  | "revealed-hand"
 >;
 
 export const LEFT_CONCEPTS: readonly CountConcept[] = [
   "hand",
   "floor",
   "theirs",
+  "revealed",
 ];
 export const ODDS_CONCEPTS: readonly CountConcept[] = [
   "unseen-hands",
   "no-replace",
   "at-least-one",
-  "revealed-hand",
+  "revealed",
 ];
 export const COUNT_CONCEPTS: readonly CountConcept[] = [
-  ...LEFT_CONCEPTS,
-  ...ODDS_CONCEPTS,
+  ...new Set([...LEFT_CONCEPTS, ...ODDS_CONCEPTS]),
 ];
 
 export type Knows = CoreKnows;
-export { FULL, knowingWithout };
+export { FULL };
+
+/** 그 개념들을 모르는 앎. 「revealed」는 흔들어 보인 카드의 두 효과(보이는 카드, 상대 손패 자리)를 함께 모른다 */
+export const knowingWithout = (...missing: CoreConcept[]): Knows =>
+  coreWithout(
+    ...missing.flatMap((c): CoreConcept[] =>
+      c === "revealed" ? ["revealed", "revealed-hand"] : [c],
+    ),
+  );
 
 const CONCEPT_OF: Partial<Record<Where, CoreConcept>> = {
   hand: "hand",
@@ -387,13 +394,13 @@ export const WRONG_CALCS: readonly WrongCalc[] = [
       askedValue(q, countCore(countTable(q.scene, ["mine"]), FULL)),
     ),
   },
-  {
-    id: "revealed",
-    name: "흔들어 보인 카드를 빼지 않음",
-    value: onlyFor([...COUNTING, "unseen"], (q) =>
-      valueWith(q, knowingWithout("revealed")),
-    ),
-  },
+  conceptCalc("revealed", "흔들어 보인 카드를 모르는 카드로 셈", [
+    ...COUNTING,
+    "unseen",
+    "flip",
+    "held",
+    "none",
+  ]),
   {
     id: "seen",
     name: "못 본 카드 대신 보이는 카드를 셈",
@@ -427,10 +434,6 @@ export const WRONG_CALCS: readonly WrongCalc[] = [
   conceptCalc("at-least-one", "카드마다의 확률을 더함", [
     "held",
     "heldFromNone",
-  ]),
-  conceptCalc("revealed-hand", "흔들어 보인 카드도 모르는 카드로 셈", [
-    "held",
-    "none",
   ]),
   {
     id: "flipped",

@@ -15,6 +15,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
+import { about } from "@/hwatu/learn/count-core";
 import { copula, obj, subj, topic, wa } from "@/lib/josa";
 
 import {
@@ -26,7 +27,6 @@ import {
   cardsAt,
   countOptionsOf,
   countWith,
-  exactPercent,
   FULL,
   GWANG_IDS,
   isProbability,
@@ -198,8 +198,6 @@ function hiddenLine(scene: CountScene, say: Say): string {
     return `상대 손패 ${topic(hidden)} 모두 내가 모르는 카드예요.`;
   return `상대 손패 가운데 흔들어 보인 카드는 알고 있으니, 내가 모르는 카드는 ${copula(hidden)}.`;
 }
-
-const about = (p: number) => (exactPercent(p) ? "" : "약 ");
 
 function explainOf(q: CountQuiz, say: Say): string {
   const { scene } = q;
@@ -428,6 +426,54 @@ export const COUNT_SCENES = {
     "",
     "03r 03p",
   ),
+  r1: scene(
+    "04p 05q 04a 07q 10q 10a 06a 02a 09p",
+    0,
+    "07r 07a 05p 08a 04q 12d 11d 09a",
+    "01q 01g 03g 03p",
+    "",
+    "11p 11g",
+  ),
+  r2: scene(
+    "09p 03p 11p 06p 09r 02r 08q 01r",
+    1,
+    "05p 02q 06a 02a 08p 04p 03r 07p",
+    "11g 11d 12a 12g 12r 12d",
+    "10a 10q 09a 09q",
+    "08a 08g",
+  ),
+  r3: scene(
+    "02a 04r 09a 05r 07q 03p 10a 01p",
+    1,
+    "05a 10p 08a 05p 09p 08p 10r 01r 04q 02r 06r 07p",
+    "12r 12d 03g 03q 06a 06p",
+    "",
+    "01q 01g",
+  ),
+  r4: scene(
+    "08q 10p 12d 05p 01q",
+    0,
+    "03p 05a 11q 09r 07q 02a",
+    "09q 09p 08p 08a 07a 07r 01p 01r 04a 04q 04p",
+    "12r 12a 10a 10r 04r 03r 03q 02q 02r 06r 06q",
+    "11g 11p",
+  ),
+  r5: scene(
+    "06p 08g 02q 01q 12d 07q 03r 12r",
+    1,
+    "06a 06q 03g 08q 01r 07p 05r 10a",
+    "02a 02r 09r 09a 04q 04a",
+    "07r 07a 11p 11g",
+    "04r 04p",
+  ),
+  r6: scene(
+    "02a 04r 05r 07q 03p 10a 01p",
+    1,
+    "05a 08a 05p 08p 10r 01r 04q 07p",
+    "12r 12d 03g 03q 06a 06p 06q 06r 09a 09p",
+    "02q 02r 10q 10p",
+    "01q 01g",
+  ),
   s15: scene(
     "06p 08g 03p",
     1,
@@ -565,24 +611,35 @@ function leftLesson(): CountLesson {
       collect<Explain>((say) => ({
         kind: "explain",
         title: "흔들어 보인 카드",
-        body: [shakeText(say), REVEALED, COUNT_RULE, gwangText(say)],
+        body: [shakeText(say), REVEALED, COUNT_RULE],
+      })),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "못 본 광",
+        body: [gwangText(say)],
       })),
       quiz("theirs", "left", S.l1, 6),
       quiz("theirs", "gwang", S.l2),
+      quiz("revealed", "gwang", S.r1),
       quiz("floor", "left", S.l3, 2),
       quiz("hand", "left", S.l4, 3),
+      quiz("revealed", "gwang", S.r2),
       quiz("theirs", "gwang", S.l5),
       quiz("theirs", "gwang", S.l6),
       quiz("hand", "gwang", S.l7),
+      quiz("revealed", "gwang", S.r3),
       quiz("floor", "left", S.l8, 4),
       quiz("theirs", "gwang", S.l9),
       quiz("theirs", "gwang", S.l10),
+      quiz("revealed", "gwang", S.r4),
       quiz("hand", "left", S.l11, 8),
       quiz("floor", "gwang", S.l12),
       quiz("theirs", "left", S.l13, 11),
       quiz("theirs", "gwang", S.l14),
+      quiz("revealed", "left", S.r5, 4),
       quiz("floor", "gwang", S.l15),
       quiz("hand", "gwang", S.l16),
+      quiz("revealed", "gwang", S.r6),
     ],
   };
 }
@@ -629,18 +686,18 @@ function oddsLesson(): CountLesson {
         ],
       })),
       quiz("unseen-hands", "unseen", S.s30),
-      quiz("revealed-hand", "held", S.s15, 4),
+      quiz("revealed", "held", S.s15, 4),
       quiz("at-least-one", "heldFromNone", S.s16, 6),
       quiz("unseen-hands", "unseen", S.s17),
-      quiz("revealed-hand", "none", S.s18, 12),
+      quiz("revealed", "none", S.s18, 12),
       quiz("at-least-one", "heldFromNone", S.s19, 4),
       quiz("no-replace", "held", S.s20, 2),
       quiz("no-replace", "none", S.s21, 12),
       quiz("unseen-hands", "unseen", S.s22),
-      quiz("revealed-hand", "none", S.s23, 2),
+      quiz("revealed", "none", S.s23, 2),
       quiz("at-least-one", "heldFromNone", S.s24, 3),
       quiz("at-least-one", "heldFromNone", S.s25, 10),
-      quiz("revealed-hand", "held", S.s26, 4),
+      quiz("revealed", "held", S.s26, 4),
       quiz("unseen-hands", "flip", S.s27, 5),
       quiz("no-replace", "none", S.s28, 5),
       quiz("no-replace", "none", S.s29, 6),
