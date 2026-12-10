@@ -14,8 +14,12 @@ const TERMS: OrderedTerm[] = [
   { term: "맞고", use: /맞고/, define: /\*\*맞고\*\*라고/ },
   { term: "못 본 카드", use: /못 본/, define: /\*\*못 본 카드\*\*라고/ },
   { term: "흔들기", use: /흔들/, define: /\*\*흔들기\*\*:/ },
+  {
+    term: "광",
+    use: /(?<![가-힣])광(?![가-힣])|광[은을이]/,
+    define: /\*\*광\*\*은/,
+  },
   { term: "확률", use: /확률/, define: /\*\*확률\*\*이라고/ },
-  { term: "뻑", use: /뻑/, define: /\*\*뻑\*\*:/ },
 ];
 
 for (const lesson of allCountLessons()) {
