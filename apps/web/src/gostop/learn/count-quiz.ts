@@ -6,6 +6,7 @@
  *   그림에 없는 카드(상대 손패의 나머지, 더미)는 시험이 남은 카드로 채워(`countDeal`) 실제 판에서 나올 수 있는지 본다.
  * - 확률은 보이는 정보만으로 정확히 센다. 상대가 낸 수에서 얻는 짐작은 넣지 않고, 못 본 카드는 상대 손패(흔들어 보인 카드를 뺀
  *   자리)와 더미에 고르게 섞여 있다고 본다. 이 가정은 단원 글에 밝힌다. 표본으로 어림하지 않는다.
+ * - 셈은 화투 공용 `hwatu/learn/count-core.ts`가 한다(민화투 「남은 패 세기·확률」과 같은 셈). 이 파일은 맞고 장면을 공용 셈에 넘긴다.
  * - 문제마다 가르치는 개념(`CountConcept`)을 적는다. 판정 `countWith`는 「아는 개념 묶음」으로 센다. 모든 개념을 알면 정확한 셈이고,
  *   시험(count-lessons.test.ts)이 엔진 화면(`viewOf`)과 컴퓨터의 못 본 카드 셈(`tableOf`·`unseenOfMonth`)으로, 확률은 못 본 카드를
  *   하나씩 늘어놓고 세는 셈으로 다시 본다. 개념 하나를 모르면 그 개념 대신 흔히 하는 셈으로 센다.
@@ -19,6 +20,19 @@ import {
   step,
 } from "@game/gostop-engine";
 import { HWATU_DECK, type Month, monthOf } from "@game/hwatu";
+
+import {
+  type CountConcept as CoreConcept,
+  type Knows as CoreKnows,
+  type CountTable,
+  chainOf,
+  countWith as countCore,
+  exactPercent,
+  FULL,
+  knowingWithout,
+  MONTHS,
+  percent,
+} from "@/hwatu/learn/count-core";
 
 import { DEFAULT_GUKJIN } from "../settings";
 
@@ -45,7 +59,8 @@ export interface CountScene {
 }
 
 const ALL_IDS = HWATU_DECK.map((c) => c.id);
-export const MONTHS: readonly Month[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+export { MONTHS };
 
 /** 이 차례를 시작할 때 상대 손패 장수와 더미 장수 */
 export function countsFor(scene: CountScene): { opp: number; deck: number } {
@@ -164,7 +179,8 @@ export const scoreOf = (cards: readonly string[]) =>
  * - at-least-one: 하나라도 쥐었을 확률은 100%에서 하나도 쥐지 않았을 확률을 뺀다(모르면: 카드마다의 확률을 더한다)
  * - revealed-hand: 흔들어 보인 카드는 상대 손패 자리를 차지한다(모르면: 상대 손패를 모두 모르는 카드로 본다)
  */
-export type CountConcept =
+export type CountConcept = Extract<
+  CoreConcept,
   | "hand"
   | "floor"
   | "theirs"
@@ -173,8 +189,10 @@ export type CountConcept =
   | "flip-ratio"
   | "no-replace"
   | "at-least-one"
-  | "revealed-hand";
+  | "revealed-hand"
+>;
 
+/** 고스톱 단원이 가르치는 개념. 셈은 화투 공용 `hwatu/learn/count-core.ts`가 한다(남이 상대 한 사람이라 「남 모두의 손패」는 셈을 바꾸지 않는다) */
 export const COUNT_CONCEPTS: readonly CountConcept[] = [
   "hand",
   "floor",
@@ -187,10 +205,8 @@ export const COUNT_CONCEPTS: readonly CountConcept[] = [
   "revealed-hand",
 ];
 
-export type Knows = ReadonlySet<CountConcept>;
-export const FULL: Knows = new Set(COUNT_CONCEPTS);
-export const knowingWithout = (...missing: CountConcept[]): Knows =>
-  new Set(COUNT_CONCEPTS.filter((c) => !missing.includes(c)));
+export type Knows = CoreKnows;
+export { FULL, knowingWithout };
 
 const CONCEPT_OF: Partial<Record<Where, CountConcept>> = {
   hand: "hand",
@@ -215,45 +231,33 @@ export interface CountView {
   held: (m: Month) => number;
 }
 
-/** 하나씩 볼 때마다 줄어드는 분수들: 모르는 상대 손패가 하나씩 ○월이 아닐 확률 */
-export function chainOf(
-  unseen: number,
-  left: number,
-  hidden: number,
-): [number, number][] {
-  return Array.from({ length: hidden }, (_, i) => [
-    unseen - left - i,
-    unseen - i,
-  ]);
+export { chainOf };
+
+/** 공용 셈에 넘기는 맞고 장면: 보이는 곳마다 카드, 상대 손패(흔들어 보인 카드), 더미 */
+export function countTable(scene: CountScene): CountTable {
+  const counts = countsFor(scene);
+  return {
+    places: WHERES.map((w) => {
+      const concept = CONCEPT_OF[w];
+      return {
+        cards: cardsAt(scene, w),
+        ...(concept ? { concept } : {}),
+      };
+    }),
+    others: [{ hand: counts.opp, revealed: scene.revealed?.length ?? 0 }],
+    deck: counts.deck,
+  };
 }
 
 export function countWith(scene: CountScene, knows: Knows): CountView {
-  const k = (c: CountConcept) => knows.has(c);
-  const seen = WHERES.flatMap((w) => {
-    const c = CONCEPT_OF[w];
-    return c === undefined || k(c) ? cardsAt(scene, w) : [];
-  });
-  const left = (m: Month) =>
-    ALL_IDS.filter((id) => monthOf(id) === m).length -
-    seen.filter((id) => monthOf(id) === m).length;
-  const counts = countsFor(scene);
-  const unseen = k("mixed") ? ALL_IDS.length - seen.length : counts.deck;
-  const hidden = k("mixed")
-    ? counts.opp - (k("revealed-hand") ? (scene.revealed?.length ?? 0) : 0)
-    : 0;
-  const none = (m: Month) => {
-    const u = left(m);
-    if (!k("no-replace")) return ((unseen - u) / unseen) ** hidden;
-    return chainOf(unseen, u, hidden).reduce((p, [a, b]) => (p * a) / b, 1);
-  };
+  const v = countCore(countTable(scene), knows);
   return {
-    left,
-    unseen,
-    hidden,
-    flip: (m) => (k("flip-ratio") ? left(m) / unseen : 1 / MONTHS.length),
-    none,
-    held: (m) =>
-      k("at-least-one") ? 1 - none(m) : (hidden * left(m)) / unseen,
+    left: v.left,
+    unseen: v.unseen,
+    hidden: v.hidden(true),
+    flip: v.flip,
+    none: (m) => v.none(m),
+    held: (m) => v.held(m),
   };
 }
 
@@ -267,11 +271,7 @@ export function countWith(scene: CountScene, knows: Knows): CountView {
  */
 export type Asked = "left" | "unseen" | "flip" | "ppeok" | "held" | "none";
 
-/** 확률을 백분율 글로(소수점 아래는 반올림) */
-export const percent = (p: number) => `${Math.round(p * 100)}%`;
-/** 반올림하지 않아도 되는 값인가(「약」을 붙이지 않는다) */
-export const exactPercent = (p: number) =>
-  Math.abs(p * 100 - Math.round(p * 100)) < 1e-9;
+export { exactPercent, percent };
 
 export interface CountQuiz {
   concept: CountConcept;
