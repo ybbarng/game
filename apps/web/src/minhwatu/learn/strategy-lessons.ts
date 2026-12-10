@@ -23,7 +23,12 @@ import {
   strategyFact,
   toldStrategy,
 } from "./strategy-facts";
-import { EAT_LESSON_ID, type TaughtConcept } from "./strategy-quiz";
+import {
+  EAT_LESSON_ID,
+  SHARE,
+  type TaughtConcept,
+  yakWorth,
+} from "./strategy-quiz";
 import { quizFact, ruleFact } from "./yak-facts";
 import {
   criterionText,
@@ -46,6 +51,7 @@ import {
   ME,
   type Move,
   problemKey,
+  SEAT_NAMES,
   screenOrder,
   type YakScene,
   yakHave,
@@ -113,16 +119,25 @@ export const addOf = (scene: YakScene, move: Move, yak: YakId) =>
 
 /**
  * 그 수가 채우는 내 약(아직 이룰 수 있는 약 가운데 그 수로 먹는 약 카드가 있는 것). `done`이면 그 수로 다 모으는 약,
- * 아니면 다 모으지 못하는 약
+ * 아니면 다 모으지 못하는 약. 한 카드가 두 약에 들면(5월 띠는 초약과 초단) 판정이 보는 약 값(받는 점수 × 모은 몫²)이
+ * 더 많이 느는 약을 짚는다
  */
 export function ownYakOf(scene: YakScene, move: Move, done: boolean): YakId {
+  let best: { yak: YakId; gain: number } | null = null;
   for (const yak of yaksTouched(capturesOf(scene, move))) {
     if (!canMake(scene.captured, ME, yak, true)) continue;
-    const after =
-      yakHave(scene.captured[ME] ?? [], yak) + addOf(scene, move, yak);
-    if (after >= YAK_CARDS[yak].length === done) return yak;
+    const size = YAK_CARDS[yak].length;
+    const before = yakHave(scene.captured[ME] ?? [], yak);
+    const after = before + addOf(scene, move, yak);
+    if (after >= size !== done) continue;
+    const gain = done
+      ? yakWorth(yak)
+      : yakWorth(yak) * SHARE * ((after / size) ** 2 - (before / size) ** 2);
+    if (!best || gain > best.gain) best = { yak, gain };
   }
-  throw new Error(`그 수가 ${done ? "끝내는" : "채우는"} 내 약이 없다`);
+  if (!best)
+    throw new Error(`그 수가 ${done ? "끝내는" : "채우는"} 내 약이 없다`);
+  return best.yak;
 }
 
 /* ───────────────────────── 설명 쪽 ───────────────────────── */
@@ -152,7 +167,7 @@ const eatPage = () =>
     kind: "explain",
     title: "무엇을 먹을까",
     body: [
-      "내 손패에 바닥 카드와 짝이 맞는 카드가 여럿이면 무엇을 먹을지 골라야 해요. 다른 것이 같다면 카드 점수가 큰 카드를 먹는 쪽이 나아요. 그런데 내 약이 걸리면 달라져요.",
+      "내 손패에 바닥 카드와 짝이 맞는 카드가 여럿이면 무엇을 먹을지 골라야 해요. 다른 조건이 같다면 카드 점수가 큰 카드를 먹는 쪽이 나아요. 그런데 내 약이 걸리면 달라져요.",
       `**약 끝내기**: 내 약에 카드가 한 장만 남았을 때 그 카드를 먹으면 약을 이뤄요. 셋이서 치면 지우와 하준에게서 약 점수를 받으니, 예를 들어 ${obj(YAK_NAMES[EXAMPLE_YAK])} 이루면 ${say(ruleFact.yakValue(EXAMPLE_YAK))}씩 모두 ${obj(say(strategyFact.yakWorth(EXAMPLE_YAK)))} 받아요. 광(${say(ruleFact.kindPoints("gwang"))})보다 훨씬 커요.`,
       "**약 채우기**: 아직 이룰 수 있는 내 약의 카드는 다 모으지 못하더라도 한 장씩 더 먹을 때마다 약에 가까워져요. 약을 이룰 몫이 커지는 만큼 값이 있어서, 카드 점수가 조금 더 큰 카드보다 약 카드가 나을 때가 있어요. 그 약 카드를 이미 많이 모았을수록 더 채우는 값이 커요.",
       rolloutText(say, STRATEGY_RECORD.worlds),
@@ -173,7 +188,7 @@ function moveLine(scene: YakScene, move: Move, tag: string, say: Say): string {
 function whereYak(move: Move, yak: YakId, name: string): string {
   const label = YAK_NAMES[yak];
   return YAK_CARDS[yak].includes(move.card)
-    ? `${topic(name)} ${label} 카드라, 내서 짝과 함께 가져와요.`
+    ? `${topic(name)} ${label} 카드예요. 내면 바닥의 짝과 함께 가져와요.`
     : `${obj(name)} 내면 바닥의 ${label} 카드를 가져와요.`;
 }
 
@@ -187,7 +202,7 @@ function biggerTaken(
 ): string {
   const b = capturesOf(scene, naive);
   if (sumPoints(b) <= sumPoints(capturesOf(scene, answer))) return "";
-  return `${ro(n)} 먹는 카드는 카드 점수가 모두 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
+  return `${ro(n)} 가져오는 카드는 카드 점수가 합쳐서 ${ro(say(strategyFact.points(b)))} 더 크지만, `;
 }
 
 /** 개념을 짚는 문장(판정이 그 수를 고른 까닭) */
@@ -204,17 +219,56 @@ function reasonLine(p: StrategyProblem, tags: string[], say: Say): string {
     say(strategyFact.haveAfter(mine, yak, addOf(scene, answer, yak))),
   );
   const bigger = biggerTaken(scene, answer, naive, n, say);
+  const block = naiveBlocks(scene, naive, n);
+  const also = alsoTakes(p, tags, yak);
   switch (p.concept) {
     case "finish":
-      return `${whereYak(answer, yak, a)} 내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있어, 이 카드까지 먹으면 ${after} ${obj(name)} 이뤄요. 그러면 지우와 하준에게서 ${say(ruleFact.yakValue(yak))}씩 모두 ${obj(say(strategyFact.yakWorth(yak)))} 받아요. ${bigger}약을 이루는 쪽이 나아요.`;
+      return `${whereYak(answer, yak, a)} 내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있어, 이 카드까지 먹으면 ${after} ${obj(name)} 이뤄요. 그러면 지우와 하준에게서 ${say(ruleFact.yakValue(yak))}씩 모두 ${obj(say(strategyFact.yakWorth(yak)))} 받아요. ${also}${block}${bigger}약을 이루는 쪽이 나아요.`;
     case "progress": {
       const now =
         yakHave(mine, yak) > 0
           ? `내 먹은 패에 ${name} 카드가 ${say(quizFact.have(scene.captured, ME, yak))} 있고 다른 사람은 ${name} 카드를 먹지 않아, 나는 아직 ${obj(name)} 이룰 수 있어요.`
           : `${name} 카드는 아직 아무도 먹지 않아, 나도 ${obj(name)} 이룰 수 있어요.`;
-      return `${whereYak(answer, yak, a)} ${now} 이 카드를 먹으면 ${name} 카드가 ${after} 늘어 약에 가까워져요. ${bigger}약을 채우는 쪽이 나아요.`;
+      const more = moreYaks(scene, answer, yak);
+      const extra =
+        more.length > 0
+          ? ` 이 카드는 ${more.map((y) => YAK_NAMES[y]).join("·")} 카드이기도 해서 그 약도 함께 채워요.`
+          : "";
+      return `${whereYak(answer, yak, a)} ${now} 이 카드를 먹으면 ${name} 카드가 ${after} 늘어 약에 가까워져요.${extra} ${also}${block}${bigger}약을 채우는 쪽이 나아요.`;
     }
   }
+}
+
+/** 그 수가 함께 채우는, 짚은 약 말고 아직 이룰 수 있는 내 약(5월 띠는 초약과 초단 둘에 든다) */
+export function moreYaks(scene: YakScene, move: Move, named: YakId): YakId[] {
+  return yaksTouched(capturesOf(scene, move)).filter(
+    (y) => y !== named && canMake(scene.captured, ME, y, true),
+  );
+}
+
+/** 셋째 보기도 그 약 카드를 가져오면 그 사실을 짚는 말(아니면 빈 글). 까닭은 굴려 본 평균으로 보인다 */
+function alsoTakes(p: StrategyProblem, tags: string[], yak: YakId): string {
+  const others = p.options
+    .slice(2)
+    .flatMap((o, i) =>
+      capturesOf(p.scene, o).some((id) => YAK_CARDS[yak].includes(id))
+        ? [optionName(tags[i + 2] as string)]
+        : [],
+    );
+  if (others.length === 0) return "";
+  return `${others.map((x) => ro(x)).join("·")}도 ${YAK_NAMES[yak]} 카드를 가져오지만, 판 끝까지 쳐 본 평균은 ${optionName(tags[0] as string)} 쪽이 더 높아요. `;
+}
+
+/** 모르는 판정의 수가 남이 혼자 모으는 약을 막는 수면 그 사실을 짚는 말(아니면 빈 글) */
+function naiveBlocks(scene: YakScene, naive: Move, n: string): string {
+  for (const yak of yaksTouched(capturesOf(scene, naive)))
+    for (let seat = 0; seat < scene.captured.length; seat++) {
+      if (seat === ME) continue;
+      if (yakHave(scene.captured[seat] ?? [], yak) === 0) continue;
+      if (!canMake(scene.captured, seat, yak, true)) continue;
+      return `${ro(n)} ${SEAT_NAMES[seat]}의 ${obj(YAK_NAMES[yak])} 막을 수도 있지만, `;
+    }
+  return "";
 }
 
 /** 굴려 본 결과 문장 */
