@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
 /*
- * 고스톱 배우기 「남은 패 세기·확률」 두 단원(gostop/learn/count-lessons.ts). 정답·숫자·개념은 단위 시험(count-lessons.test.ts)이 본다.
+ * 고스톱 배우기 「남은 패 세기·확률」 두 단원(gostop/learn/count-lessons.ts). 정답·숫자·개념·지름길은 단위 시험(count-lessons.test.ts)이 본다.
  * 여기서는 그림이 내 자리에서 보이는 곳마다 한 줄로 나뉘는지(흔든 장면은 흔들어 보인 카드 줄까지), 그림 위에 「맞고」가 있는지,
  * 먹은 패가 많은 줄과 물음·풀이 글(분수를 곱하는 긴 풀이 포함)이 화면을 넘치지 않고 낱말 경계에서 줄이 바뀌는지,
  * 두 단원을 끝까지 풀 수 있는지 세 화면 크기로 본다.
@@ -33,11 +33,6 @@ async function allBreakAtSpaces(page: Page, what: string) {
     await breaksAtSpaces(p, `${what} ${i + 1}째 문단`);
 }
 
-async function answer(page: Page, option: string) {
-  await page.getByRole("button", { name: option, exact: true }).click();
-  await expect(page.getByText("정답이에요!")).toBeVisible();
-}
-
 const picture = (page: Page) => page.locator("[data-hwatu-picture]");
 const rowLabels = (page: Page) =>
   picture(page).locator("[data-picture-row-label]").allTextContents();
@@ -52,111 +47,92 @@ async function open(page: Page, summary: string) {
   await page.getByRole("button", { name: new RegExp(summary) }).click();
 }
 
-test("고스톱 못 본 카드 세기: 보이는 곳마다 한 줄, 흔든 장면은 흔들어 보인 카드 줄, 문제 열을 끝까지 푼다", async ({
-  page,
-}, info) => {
-  await open(page, "달마다 아직 못 본 카드가 몇 장인지 센다");
-  await expect(
-    page.getByRole("heading", { name: "보이는 카드와 못 본 카드" }),
-  ).toBeVisible();
-  await allBreakAtSpaces(page, "보이는 카드 설명");
+/** 설명 쪽: 제목이 보이고 글이 넘치지 않고 낱말 경계에서 줄이 바뀐다 */
+async function explain(page: Page, title: string) {
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await allBreakAtSpaces(page, `${title} 설명`);
   await noOverflow(page);
   await next(page);
-  await allBreakAtSpaces(page, "흔들어 보인 카드 설명");
-  await next(page);
+}
 
-  // 흔들기가 없는 장면: 네 줄
-  expect(await rowLabels(page)).toEqual(ROWS);
-  await expect(caption(page)).toHaveText("맞고");
-  await noOverflow(page);
-  await answer(page, "1장");
-  await allBreakAtSpaces(page, "손패 문제");
-  await noOverflow(page);
-  await page.screenshot({
-    path: info.outputPath("count-left-hand-answer.png"),
-    fullPage: true,
-  });
-  await next(page);
+/** 문제 차례대로 정답 보기와, 흔든 장면(흔들어 보인 카드 줄이 있다)인지 */
+type Step = readonly [answer: string, shaken: boolean];
 
-  // 흔든 장면: 흔들어 보인 카드 줄이 더 있다
-  expect(await rowLabels(page)).toEqual(SHAKEN_ROWS);
-  await answer(page, "3장");
-  await next(page);
-  await answer(page, "0장");
-  await next(page);
-  expect(await rowLabels(page)).toEqual(SHAKEN_ROWS);
-  await answer(page, "1장");
-  await allBreakAtSpaces(page, "흔들어 보인 카드 문제");
-  await noOverflow(page);
-  await page.screenshot({
-    path: info.outputPath("count-left-revealed-answer.png"),
-    fullPage: true,
-  });
-  await next(page);
-  for (const option of ["3장", "2장", "1장", "0장", "2장", "1장"]) {
-    await answer(page, option);
-    await noOverflow(page);
-    await next(page);
-  }
-  await expect(page.getByText("단원 완료!")).toBeVisible();
-});
+/** 못 본 카드 세기 */
+const LEFT: readonly Step[] = [
+  ["0장", false],
+  ["3장", false],
+  ["1장", false],
+  ["3장", false],
+  ["2장", true],
+  ["4장", false],
+  ["2장", false],
+  ["3장", false],
+  ["2장", false],
+  ["3장", false],
+  ["1장", false],
+  ["3장", false],
+  ["2장", true],
+  ["3장", false],
+  ["2장", false],
+  ["3장", false],
+];
 
-test("고스톱 확률: 설명 셋, 분수를 곱하는 긴 풀이도 넘치지 않고 낱말 경계에서 바뀌며 문제 열넷을 끝까지 푼다", async ({
-  page,
-}, info) => {
-  await open(page, "다음 뒤집을 카드와 상대가 쥔 카드의 확률");
-  await expect(
-    page.getByRole("heading", { name: "못 본 카드는 어디에" }),
-  ).toBeVisible();
-  for (const what of [
-    "못 본 카드는 어디에",
-    "다음에 뒤집을 카드",
-    "상대가 쥐었을 확률",
-  ]) {
-    await allBreakAtSpaces(page, `${what} 설명`);
-    await noOverflow(page);
-    await next(page);
-  }
+/** 뒤집을 카드와 상대 손패의 확률 */
+const ODDS: readonly Step[] = [
+  ["9장", false],
+  ["17%", true],
+  ["45%", true],
+  ["30장", false],
+  ["83%", true],
+  ["57%", false],
+  ["33%", false],
+  ["40%", false],
+  ["12장", false],
+  ["86%", true],
+  ["54%", false],
+  ["43%", true],
+  ["20%", true],
+  ["11%", false],
+  ["70%", false],
+  ["46%", false],
+];
 
-  expect(await rowLabels(page)).toEqual(ROWS);
-  await answer(page, "18장");
-  await next(page);
-  await answer(page, "14%");
-  await allBreakAtSpaces(page, "뒤집을 카드 문제");
-  await page.screenshot({
-    path: info.outputPath("count-odds-flip-answer.png"),
-    fullPage: true,
+for (const [name, summary, titles, steps] of [
+  [
+    "못 본 카드 세기",
+    "달마다 아직 못 본 카드가 몇 장인지 센다",
+    ["보이는 카드와 못 본 카드", "흔들어 보인 카드"],
+    LEFT,
+  ],
+  [
+    "확률",
+    "다음 뒤집을 카드와 상대가 쥔 카드의 확률",
+    ["못 본 카드는 어디에", "다음에 뒤집을 카드", "상대가 쥐었을 확률"],
+    ODDS,
+  ],
+] as const)
+  test(`고스톱 ${name}: 보이는 곳마다 한 줄(흔든 장면은 흔들어 보인 카드 줄), 그림 위에 「맞고」, 물음·풀이가 넘치지 않고 문제를 모두 풀어 단원을 마친다`, async ({
+    page,
+  }, info) => {
+    await open(page, summary);
+    for (const title of titles) await explain(page, title);
+    for (const [k, [answer, shaken]] of steps.entries()) {
+      expect(await rowLabels(page), `${k + 1}번 문제 그림`).toEqual(
+        shaken ? SHAKEN_ROWS : ROWS,
+      );
+      await expect(caption(page)).toHaveText("맞고");
+      await noOverflow(page);
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await noOverflow(page);
+      await allBreakAtSpaces(page, `${k + 1}번 문제 풀이`);
+      if (k === 0 || shaken)
+        await page.screenshot({
+          path: info.outputPath(`${name}-${k + 1}.png`),
+          fullPage: true,
+        });
+      await next(page);
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
   });
-  await next(page);
-  await answer(page, "15%");
-  await next(page);
-  // 하나도 쥐지 않았을 확률: 분수 넷을 곱하는 풀이
-  await answer(page, "46%");
-  await allBreakAtSpaces(page, "하나도 쥐지 않았을 확률 문제");
-  await noOverflow(page);
-  await page.screenshot({
-    path: info.outputPath("count-odds-none-answer.png"),
-    fullPage: true,
-  });
-  await next(page);
-  for (const option of ["54%", "20%", "13장", "67%", "38%"]) {
-    await answer(page, option);
-    await noOverflow(page);
-    await next(page);
-  }
-  // 손패 일곱 장 장면: 분수 일곱을 곱하는 가장 긴 풀이
-  await answer(page, "73%");
-  await allBreakAtSpaces(page, "분수 일곱 문제");
-  await noOverflow(page);
-  await page.screenshot({
-    path: info.outputPath("count-odds-long-chain-answer.png"),
-    fullPage: true,
-  });
-  await next(page);
-  for (const option of ["23%", "57%", "23%", "58%"]) {
-    await answer(page, option);
-    await noOverflow(page);
-    await next(page);
-  }
-  await expect(page.getByText("단원 완료!")).toBeVisible();
-});
