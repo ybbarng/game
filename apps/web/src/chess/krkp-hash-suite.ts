@@ -8,6 +8,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "../../../../packages/chess-ai/src/kqkp.ts",
     "../../../../packages/chess-ai/src/krkp.ts",
     "../../../../packages/chess-ai/src/krkp-line.ts",
+    "../../../../packages/chess-ai/src/stop-line.ts",
     "./krkp-drills.ts",
     "./krkp-cases.ts",
     "./krkp-check-suite.ts",

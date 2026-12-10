@@ -27,6 +27,7 @@ import CHECKED from "./krkp-checked.json";
 import { RP_DRILL_TEXTS } from "./krkp-drills";
 import { krkpSourceCount, krkpSourceHash } from "./krkp-hash-suite";
 import {
+  RP_LIMIT,
   rpDrillLimits,
   rpDrillLines,
   rpFen,
@@ -62,8 +63,8 @@ function playOnEngine(line: RpLine): string[] {
 }
 
 describe("룩 대 폰 bench 기록", () => {
-  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 일곱 파일)로 만든 것이다", () => {
-    expect(krkpSourceCount()).toBe(7);
+  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 여덟 파일)로 만든 것이다", () => {
+    expect(krkpSourceCount()).toBe(8);
     expect(CHECKED.source).toBe(krkpSourceHash());
   });
 
@@ -99,8 +100,9 @@ describe("룩 대 폰 bench 기록", () => {
     );
   });
 
-  it("연습마다 정해진 수가 기록과 같고 수순보다 길다", () => {
+  it("연습마다 정해진 수가 기록과 같고 수순보다 길며, 기본값 RP_LIMIT는 가장 긴 연습 이상이다", () => {
     expect(rpDrillLimits()).toEqual(CHECKED.limits);
+    expect(Math.max(...rpDrillLimits())).toBeLessThanOrEqual(RP_LIMIT);
     const set = ENDGAME_SETS.find((s) => s.id === "end-rp");
     expect(set?.drills.map((d) => d.limit)).toEqual(CHECKED.limits);
     expect(

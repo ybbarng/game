@@ -16,7 +16,7 @@ import { RP_DRILL_TEXTS } from "./krkp-drills";
 /** 연습 판의 폰 세로줄(0=a … 7=h) */
 export const RP_DRILL_FILES: readonly number[] = [
   ...new Set(RP_DRILL_TEXTS.map((d) => d.start[3].charCodeAt(0) - 97)),
-].sort();
+].sort((a, b) => a - b);
 
 const ready = () => RP_DRILL_FILES.every(krkpFileReady);
 

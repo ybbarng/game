@@ -373,7 +373,11 @@ export const RP_SLACK = 5;
 export const rpDrillLimits = () =>
   rpDrillLines().map((l) => l.white.length + RP_SLACK);
 
-/** 연습의 정해진 수 가운데 가장 큰 것(기물마다 정해진 수 표에 둔다) */
+/**
+ * 기물마다 정해진 수 표(`ENDGAME_LIMIT.RP`)에 두는 값. 연습은 판마다 `rpDrillLimits`(수순 + 5)를 쓰고, 이 값은 연습 수가
+ * 주어지지 않을 때 판정(`judgeDrill`)의 기본값이다. 가장 긴 연습(자르기 13)보다 작으면 그 연습이 기본값으로 먼저 끝나므로
+ * 넉넉히 20으로 둔다(시험 「연습마다 정해진 수…」가 가장 긴 연습 이상인지 본다)
+ */
 export const RP_LIMIT = 20;
 
 export { rpLineState };

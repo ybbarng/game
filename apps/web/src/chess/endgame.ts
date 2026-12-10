@@ -844,39 +844,47 @@ export function lucenaEnding(
 }
 
 /**
- * 퀸 대 폰 연습을 끝낸 내 수가 한 일(성공 해설이 실제로 일어난 일만 말하게): 「체크메이트했어요」, 「폰을 잡았어요」,
- * 「승급한 룩을 잡았어요」. 퀸 대 폰 연습이 아니면 빈 글
+ * 흑 폰을 막는 연습(퀸 대 폰·룩 대 폰)의 판과 그 단원의 수 찾기·두기·판정. 두 단원 모두 `@game/chess-ai` `stopKit`으로 만든
+ * 같은 꼴의 함수라 판정·끝 글은 한 갈래로 센다. 그 밖의 연습이면 null
  */
-export function qpEndingText(
-  before: DrillBoard,
-  move: { from: number; to: number },
-): string {
-  const qp = before.qp;
-  if (!qp) return "";
-  const mv = qpFind(qp, move.from, move.to);
-  if (!mv) return "";
-  const after = qpPlay(qp, mv);
-  if (qpMated(after)) return "체크메이트했어요";
-  if (!mv.capture || !qp.m.black) return "";
-  if (qp.m.black === "P") return "폰을 잡았어요";
-  const word = { Q: "퀸", R: "룩", B: "비숍", N: "나이트" }[qp.m.black];
-  return `승급한 ${obj(word)} 잡았어요`;
+function stopDrill(b: DrillBoard) {
+  if (b.qp)
+    return {
+      st: b.qp,
+      find: qpFind,
+      play: qpPlay,
+      mated: qpMated,
+      verdict: qpVerdict,
+    };
+  if (b.rp)
+    return {
+      st: b.rp,
+      find: rpFind,
+      play: rpPlay,
+      mated: rpMated,
+      verdict: rpVerdict,
+    };
+  return null;
 }
 
-/** 룩 대 폰 연습을 끝낸 내 수가 한 일(`qpEndingText`와 같은 꼴). 룩 대 폰 연습이 아니면 빈 글 */
-export function rpEndingText(
+/**
+ * 흑 폰을 막는 연습(퀸 대 폰·룩 대 폰)을 끝낸 내 수가 한 일(성공 해설이 실제로 일어난 일만 말하게): 「체크메이트했어요」,
+ * 「폰을 잡았어요」, 「승급한 룩을 잡았어요」. 그 연습이 아니면 빈 글
+ */
+export function stopEndingText(
   before: DrillBoard,
   move: { from: number; to: number },
 ): string {
-  const rp = before.rp;
-  if (!rp) return "";
-  const mv = rpFind(rp, move.from, move.to);
+  const kit = stopDrill(before);
+  if (!kit) return "";
+  const mv = kit.find(kit.st, move.from, move.to);
   if (!mv) return "";
-  const after = rpPlay(rp, mv);
-  if (rpMated(after)) return "체크메이트했어요";
-  if (!mv.capture || !rp.m.black) return "";
-  if (rp.m.black === "P") return "폰을 잡았어요";
-  const word = { Q: "퀸", R: "룩", B: "비숍", N: "나이트" }[rp.m.black];
+  const after = kit.play(kit.st, mv);
+  if (kit.mated(after)) return "체크메이트했어요";
+  const black = kit.st.m.black;
+  if (!mv.capture || !black) return "";
+  if (black === "P") return "폰을 잡았어요";
+  const word = { Q: "퀸", R: "룩", B: "비숍", N: "나이트" }[black];
   return `승급한 ${obj(word)} 잡았어요`;
 }
 
@@ -917,33 +925,18 @@ export function judgeDrill(
   limit: number = ENDGAME_LIMIT[piece],
 ): { verdict: "solved" | "next" } | { verdict: "wrong"; miss: DrillMiss } {
   if (piece === "PH") return judgePhilidor(before, move, step);
-  if (piece === "QP") {
-    // 판정과 bench 확인이 같은 함수(`qpVerdict`)를 쓴다
-    const qp = before.qp as QpState;
-    const mv = qpFind(qp, move.from, move.to);
+  const stop = piece === "QP" || piece === "RP" ? stopDrill(before) : null;
+  if (stop) {
+    // 판정과 bench 확인이 같은 함수(`qpVerdict`·`rpVerdict`, 둘 다 `stopKit`의 `verdict`)를 쓴다
+    const mv = stop.find(stop.st, move.from, move.to);
     if (!mv) return { verdict: "wrong", miss: "draw" };
-    const v = qpVerdict(qp, mv);
+    const v = stop.verdict(stop.st, mv);
     if (v === "mate" || v === "won") return { verdict: "solved" };
     if (v === "next")
       return step + 1 >= limit
         ? { verdict: "wrong", miss: "limit" }
         : { verdict: "next" };
-    if (v === "draw" && qp.m.black !== "P")
-      return { verdict: "wrong", miss: "promoted" };
-    return { verdict: "wrong", miss: v };
-  }
-  if (piece === "RP") {
-    // 판정과 bench 확인이 같은 함수(`rpVerdict`)를 쓴다
-    const rp = before.rp as RpState;
-    const mv = rpFind(rp, move.from, move.to);
-    if (!mv) return { verdict: "wrong", miss: "draw" };
-    const v = rpVerdict(rp, mv);
-    if (v === "mate" || v === "won") return { verdict: "solved" };
-    if (v === "next")
-      return step + 1 >= limit
-        ? { verdict: "wrong", miss: "limit" }
-        : { verdict: "next" };
-    if (v === "draw" && rp.m.black !== "P")
+    if (v === "draw" && stop.st.m.black !== "P")
       return { verdict: "wrong", miss: "promoted" };
     return { verdict: "wrong", miss: v };
   }
