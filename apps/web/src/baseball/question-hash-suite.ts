@@ -2,6 +2,8 @@
 // 소스가 바뀌면 기록이 낡았으니, 단위 시험 question-lessons.test.ts가 지문을 견주어 bench를 다시 돌리라고 실패한다
 // (고스톱 strategy-hash-suite.ts와 같은 방식).
 
+import { sourceHash } from "../lib/source-hash-suite";
+
 /**
  * 결과를 정하는 소스: 숫자야구 엔진(시험 빼고), 장면을 둔 컴퓨터, 난수, 질문 값 셈, 판정·지름길, 장면 고르기,
  * 정답 화면 자리 공용 셈과 그 셈이 쓰는 공용 지름길 정의
@@ -21,20 +23,8 @@ const SOURCES: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** 소스 내용 지문(경로 차례로 경로와 내용을 이어 FNV-1a 32비트 두 벌로 센 16자리) */
-export function questionSourceHash(): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (const path of Object.keys(SOURCES).sort()) {
-    const text = `${path}\n${SOURCES[path] ?? ""}`;
-    for (let i = 0; i < text.length; i++) {
-      const c = text.charCodeAt(i);
-      a = Math.imul(a ^ c, 0x01000193) >>> 0;
-      b = Math.imul(b ^ c, 0x811c9dc5 | 1) >>> 0;
-    }
-  }
-  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
-}
+/** 소스 지문(주석·빈 줄을 뺀 코드만 센다, 공용 `sourceHash`) */
+export const questionSourceHash = () => sourceHash(SOURCES);
 
 /** 지문에 든 소스 파일 수(경로를 잘못 적으면 줄어든다) */
 export const questionSourceCount = () => Object.keys(SOURCES).length;
