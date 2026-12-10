@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { ENDGAME_LIMIT } from "./endgame";
+import { kbnkDrillLimits } from "./endgame";
 import { checkKbnk } from "./kbnk-check-suite";
 import CHECKED from "./kbnk-checked.json";
 import { kbnkSourceHash } from "./kbnk-hash-suite";
@@ -22,11 +22,12 @@ const UPDATE = process.env.UPDATE === "1";
 /** 기록 한 벌(지문, 정해진 수, 확인 결과) */
 function record() {
   const started = performance.now();
-  const check = checkKbnk(ENDGAME_LIMIT.BN);
+  const limits = kbnkDrillLimits();
+  const check = checkKbnk(limits);
   console.log(
     `비숍·나이트 메이트 확인: ${((performance.now() - started) / 1000).toFixed(1)}초`,
   );
-  return { source: kbnkSourceHash(), limit: ENDGAME_LIMIT.BN, ...check };
+  return { source: kbnkSourceHash(), limits, ...check };
 }
 
 describe.runIf(!UPDATE)("비숍·나이트 메이트: 표와 연습 수순 확인", () => {
@@ -41,6 +42,7 @@ describe.runIf(!UPDATE)("비숍·나이트 메이트: 표와 연습 수순 확�
     for (const line of now.lines) {
       expect(line.problems).toEqual([]);
       expect(line.longerElsewhere).toEqual([]);
+      expect(line.nearRightNotShorter).toEqual([]);
     }
   });
 });

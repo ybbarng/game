@@ -1264,24 +1264,24 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const bn = page.getByRole("region", { name: "비숍과 나이트로 메이트" });
-    await expect(bn.getByText("0/3")).toBeVisible();
+    await expect(bn.getByText("0/5")).toBeVisible();
     await bn.getByRole("button", { name: "풀기 시작" }).click();
 
-    // 처음 여는 연습은 단원부터: 맥락 → 비숍 색 구석 → 늘 지킬 것 → W 기동 → 세 단계 → …
+    // 처음 여는 연습은 단원부터: 맥락 → 비숍 색 구석 → 늘 지킬 것 → 가운데에서 구석 둘레로(다섯 쪽) → W 기동 → 세 단계 → …
     const lesson = page.getByRole("region", { name: "방법" });
     await expect(lesson.getByRole("heading")).toHaveText(
       "비숍과 나이트로 끝내기",
     );
     await expect(
-      page.getByText("비숍과 나이트로 메이트 방법 1/10"),
+      page.getByText("비숍과 나이트로 메이트 방법 1/15"),
     ).toBeVisible();
     await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText("비숍 색 구석");
     await page.screenshot({ path: info.outputPath("chess-bn-corner.png") });
-    for (let i = 2; i < 5; i++)
+    for (let i = 2; i < 10; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
-      "1단계: 흑 킹을 d8까지",
+      "4단계: 흑 킹을 d8까지",
     );
     // 그림에서 수순의 첫 수(나이트 e5 → f7)를 초록 고리로 보인다
     await expect(page.locator("[data-hint]")).toHaveCount(2);
@@ -1292,7 +1292,7 @@ test(
       path: info.outputPath("chess-bn-stage1.png"),
       fullPage: true,
     });
-    for (let i = 5; i < 10; i++)
+    for (let i = 10; i < 15; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await expect(lesson.getByRole("heading")).toHaveText(
       "바른 구석 옆에서 메이트",
@@ -1343,7 +1343,7 @@ test(
       .getByRole("button", { name: "비숍과 나이트로 메이트 3번" })
       .click();
     // 처음 여는 묶음은 단원부터 읽는다
-    for (let i = 1; i < 10; i++)
+    for (let i = 1; i < 15; i++)
       await page.getByRole("button", { name: "다음" }).click();
     await page.getByRole("button", { name: "연습 시작" }).click();
 
@@ -1355,7 +1355,7 @@ test(
     // 첫 「수 보기」: 뒤집은 수순의 첫 수(나이트 d5 → c7)를 고리와 글이 함께 말한다
     await page.getByRole("button", { name: "수 보기" }).click();
     await expect(page.getByTestId("endgame-step")).toHaveText(
-      "1. 흑 킹을 가장자리를 따라 몰기: 나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8로만 갈 수 있어요.",
+      "4. 흑 킹을 가장자리를 따라 몰기: 나이트를 c7로 옮겨 체크해요. 두면 흑 킹은 b8로만 갈 수 있어요.",
     );
     await expect(page.locator('[data-hint="d5"]')).toHaveCount(1);
     await expect(page.locator('[data-hint="c7"]')).toHaveCount(1);
@@ -1382,6 +1382,86 @@ test(
       page.getByText("이 시작 판은 가장 빠르면 20수예요."),
     ).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-bn-dark-mate.png") });
+  },
+);
+
+test(
+  "체스 수 배우기: 비숍과 나이트의 가운데 연습은 벽 세우기부터 「수 보기」대로 두면 W 기동으로 이어져 정해진 수(35수) 안에 메이트한다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.clock.install();
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "종반");
+    await page
+      .getByRole("button", { name: "비숍과 나이트로 메이트 4번" })
+      .click();
+    // 처음 여는 묶음은 단원부터: 넷째 쪽부터 가운데에서 구석 둘레로 모는 다섯 쪽
+    const lesson = page.getByRole("region", { name: "방법" });
+    for (let i = 1; i < 4; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    const titles = [
+      "가운데에서 구석 둘레로",
+      "1단계: 벽 세우기",
+      "2단계: 킹으로 밀기",
+      "3단계: W 기동으로 들어가기",
+      "흑 킹이 다른 쪽으로 가면",
+    ];
+    for (const [k, title] of titles.entries()) {
+      await expect(lesson.getByRole("heading")).toHaveText(title);
+      await page.screenshot({
+        path: info.outputPath(`chess-bn-drive-${k + 1}.png`),
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: "다음" }).click();
+    }
+    for (let i = 9; i < 15; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await page.getByRole("button", { name: "연습 시작" }).click();
+
+    const status = page.getByRole("status");
+    await expect(status).toHaveText(
+      "흑 킹을 35수 안에 메이트하세요. 지금 1수째예요.",
+      { timeout: 30_000 },
+    );
+    // 첫 「수 보기」: 벽 세우기 단계의 첫 수(비숍 f1 → g2)
+    await page.getByRole("button", { name: "수 보기" }).click();
+    await expect(page.getByTestId("endgame-step")).toHaveText(
+      /^1\. 벽 세우기: 비숍을 g2로 옮겨요\. 두면 흑 킹은 .+만 갈 수 있어요\.$/,
+    );
+    await expect(page.locator('[data-hint="f1"]')).toHaveCount(1);
+    await expect(page.locator('[data-hint="g2"]')).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("chess-bn-drive-show.png") });
+    for (let move = 1; move <= 35; move++) {
+      if (move > 1) await page.getByRole("button", { name: "수 보기" }).click();
+      const hint = page.locator("[data-hint]");
+      const to = (await hint.nth(1).getAttribute("data-hint")) as string;
+      await tapSquare(page, to, false);
+      const next = `흑 킹을 35수 안에 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑 킹이 받는 중…", "체크메이트!", next),
+      );
+      if ((await status.textContent()) === "체크메이트!") break;
+      await page.clock.fastForward(700);
+      await expect(status).toHaveText(next);
+      if (move === 12) {
+        // 12수 뒤에는 W 기동 수순으로 이어진다(4단계 「흑 킹을 가장자리를 따라 몰기」)
+        await page.getByRole("button", { name: "수 보기" }).click();
+        await expect(page.getByTestId("endgame-step")).toHaveText(
+          /^4\. 흑 킹을 가장자리를 따라 몰기: 비숍을 h7로 옮겨요\./,
+        );
+        await page.screenshot({
+          path: info.outputPath("chess-bn-drive-join.png"),
+        });
+      }
+    }
+    await expect(status).toHaveText("체크메이트!");
+    await expect(page.getByText("31수 만에 메이트했어요.")).toBeVisible();
+    await expect(
+      page.getByText("이 시작 판은 가장 빠르면 30수예요."),
+    ).toBeVisible();
+    await page.screenshot({ path: info.outputPath("chess-bn-drive-mate.png") });
   },
 );
 

@@ -20,7 +20,6 @@ import {
   drillGuide,
   drillMoves,
   drillPlayed,
-  ENDGAME_LIMIT,
   type EndgameDrill,
   type EndgamePiece,
   type EndgameSet,
@@ -259,7 +258,7 @@ function EndgamePractice({
   /** 목표: 메이트, 폰을 무사히 퀸으로(킹과 폰), 버티기(룩 끝내기 필리도르 자리) */
   const goal = DRILL_GOAL[piece];
   const word = PIECE_WORD[piece];
-  const limit = ENDGAME_LIMIT[piece];
+  const limit = drill.limit;
   const coordinates = useChessSettings((s) => s.coordinates);
   const solve = useChessStudyProgress((s) => s.solve);
   const miss = useChessStudyProgress((s) => s.miss);
@@ -276,7 +275,7 @@ function EndgamePractice({
   const run = usePuzzleRun<DrillBoard, Move>({
     initial: () => start,
     judge: (state, move, step) => {
-      const verdict = judgeDrill(piece, state, move, step);
+      const verdict = judgeDrill(piece, state, move, step, limit);
       played.current = step + 1;
       ending.current = lucenaEnding(state, move);
       lastMiss.current = verdict.verdict === "wrong" ? verdict.miss : null;
