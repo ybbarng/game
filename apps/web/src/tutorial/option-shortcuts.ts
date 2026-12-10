@@ -21,12 +21,19 @@
  * - 순위 지름길: 차례 있는 보기(`ordered`)만 모아 가장 작은·큰 값, 가운데, k번째(`RANK_SHORTCUTS`). 오답은 이름 붙은
  *   틀린 셈에서만 나오므로(고정 규칙 1절) 차례 있는 보기는 자리 고르기에서 빼고 이 지름길로만 본다
  *
- * 시험 자리: 공용 튜토리얼 단원은 게임마다 `tutorial-answer-slots.test.ts`(`lesson-answer-slots-suite.ts`, `groupFaultsOf`:
- * 자리 고르기·차례·화면 보기·순위 지름길, `orderFlagFaults`), 큐브 `quiz-order.test.ts` 둘, 보안·별 따기 배우기
- * `quiz-slots.test.tsx`. 문제를 고르는 도구가 있는 단원은 고르기와 시험이 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`·
- * 민화투 `yak-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기 `turn-lessons.test.ts`·
- * `yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts`
- * `shortcutChances` 2,755가지)와 「답 두 개 겹쳐 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 바둑 `race-eyes.test.ts`. 개념 짝은 윷 `tutorial-risk.test.ts`처럼 게임마다 둔다
+ * 시험 자리: 이 파일과 정답 자리 공용 셈은 `option-shortcuts.test.ts`·`answer-slots.test.ts`가 본다. 공용 튜토리얼 단원은
+ * `lesson-answer-slots-suite.ts`(`groupFaultsOf`: 자리 고르기·차례·화면 보기·순위 지름길, `orderFlagFaults`)를 게임마다
+ * `tutorial-answer-slots.test.ts`로 부르고, 마이티는 `tutorial/lesson-answer-slots.test.ts`, 화투패 익히기는
+ * `hwatu/learn/answer-slots.test.ts`, 원카드는 `onecard/tutorial/answer-slots.test.ts`로 부른다. 그 밖의 퀴즈 묶음:
+ * 큐브 `quiz-order.test.ts` 둘, 보안·별 따기 배우기 `quiz-slots.test.tsx`, 체스 판 읽기 `reading.test.ts`(`orderFlagFaults`)와
+ * 퀸 대 폰·룩 대 폰 `kqkp-quiz.test.ts`·`krkp-quiz.test.ts`(`groupFaultsOf`). 문제를 고르는 도구가 있는 단원은 고르기와 시험이
+ * 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`, 민화투 `yak-lessons.test.ts`·`strategy-lessons.test.ts`·
+ * `floor-lessons.test.ts`·`order-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기
+ * `turn-lessons.test.ts`·`yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 고스톱·민화투 남은 패 세기
+ * `count-lessons.test.ts` 둘과 민화투 카드 점수 `points-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`·
+ * `rankShortcutHits`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts` `shortcutChances` 2,755가지)와 「답 두 개 겹쳐
+ * 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 바둑 `race-eyes.test.ts`. 개념 짝은 윷
+ * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
 /* ───────────────────────── 찍기 기준 ───────────────────────── */
