@@ -13,6 +13,7 @@ import {
 
 import { endgamePages } from "./endgame";
 import { QP_JUDGE_SET } from "./kqkp-quiz";
+import { RP_JUDGE_SET } from "./krkp-quiz";
 import { explainReading, readingHint } from "./reading";
 import { CHESS_LESSONS } from "./tutorial";
 
@@ -350,6 +351,67 @@ describe("퀸 대 폰 단원 용어 순서(문장마다)", () => {
     ];
     // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
     const terms = QP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
+    expect(earlyUses(judge, terms)).toEqual([]);
+  });
+});
+
+/**
+ * 룩 대 폰 단원이 새로 알리는 용어. 퀸 대 폰 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const RP_TERMS: OrderedTerm[] = [
+  { term: "표", use: /표(로|를|는|가|의)/, define: /\*\*표\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "자르기", use: /자르|자른|잘라|잘랐/, define: /\*\*자르기\*\*/ },
+  { term: "경주", use: /경주/, define: /\*\*경주\*\*/ },
+  { term: "폰 곁", use: /폰 곁/, define: /\*\*폰 곁\*\*/ },
+];
+
+describe("룩 대 폰 단원 용어 순서(문장마다)", () => {
+  const rp: TextPlace[] = endgamePages("RP").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `룩 대 폰 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...rp], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(rp, RP_TERMS)).toEqual([]);
+  });
+
+  it("문제 묶음 「룩 대 폰: 자르기와 경주 세기」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = RP_JUDGE_SET;
+    const judge: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `룩 대 폰 문제 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
+    const terms = RP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
     expect(earlyUses(judge, terms)).toEqual([]);
   });
 });

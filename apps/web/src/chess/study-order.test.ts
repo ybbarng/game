@@ -266,6 +266,8 @@ describe("체스 수 배우기 단원과 차례", () => {
       "end-philidor",
       "end-qp",
       "qp-judge",
+      "end-rp",
+      "rp-judge",
       "end-bn",
     ]);
   });

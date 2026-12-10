@@ -35,12 +35,19 @@ export const KBNK_SET_IDS: readonly string[] = ["end-bn"];
  */
 export const QP_SET_IDS: readonly string[] = ["end-qp", "qp-judge"];
 
+/**
+ * 룩 대 폰(docs/60 2-3절, 커리큘럼 중급): 퀸 대 폰 뒤, 비숍과 나이트 앞에 둔다. 승급 칸·표·연습 약속을 같은 꼴로 쓴다.
+ * 강의 + 연습(`end-rp`) 뒤에 자르기·경주 세기 문제(`rp-judge`)
+ */
+export const RP_SET_IDS: readonly string[] = ["end-rp", "rp-judge"];
+
 /** 기본 끝내기 단원(퀸·룩·룩 둘·폰을 퀸으로)의 묶음 id */
 const BASIC_ENDGAME_SET_IDS = ENDGAME_SETS.map((s) => s.id).filter(
   (id) =>
     !ROOK_ENDING_SET_IDS.includes(id) &&
     !KBNK_SET_IDS.includes(id) &&
-    !QP_SET_IDS.includes(id),
+    !QP_SET_IDS.includes(id) &&
+    !RP_SET_IDS.includes(id),
 );
 
 /**
@@ -109,12 +116,13 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
     id: "endgame",
     title: "종반",
     summary:
-      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법, 퀸으로 승급 직전의 폰을 막는 법, 비숍과 나이트로 메이트하는 법을 익혀요.",
+      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법, 퀸이나 룩으로 폰을 막는 법, 비숍과 나이트로 메이트하는 법을 익혀요.",
     setIds: [
       ...BASIC_ENDGAME_SET_IDS,
       ...PAWN_PUZZLE_SET_IDS,
       ...ROOK_ENDING_SET_IDS,
       ...QP_SET_IDS,
+      ...RP_SET_IDS,
       ...KBNK_SET_IDS,
     ],
   },

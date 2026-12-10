@@ -1,0 +1,104 @@
+{
+  "source": "98881cf326514e75",
+  "limits": [9, 9, 11],
+  "table": {
+    "blackWins": 13454,
+    "files": [
+      { "file": "a", "fastVsSlow": 0, "gameVsExact": 19329 },
+      { "file": "b", "fastVsSlow": 0, "gameVsExact": 1022 },
+      { "file": "c", "fastVsSlow": 0, "gameVsExact": 522 },
+      { "file": "d", "fastVsSlow": 0, "gameVsExact": 583 },
+      { "file": "e", "fastVsSlow": 0, "gameVsExact": 583 },
+      { "file": "f", "fastVsSlow": 0, "gameVsExact": 522 },
+      { "file": "g", "fastVsSlow": 0, "gameVsExact": 1022 },
+      { "file": "h", "fastVsSlow": 0, "gameVsExact": 19329 }
+    ]
+  },
+  "families": {
+    "cut": { "agree": 816014, "total": 817440 },
+    "raceWin": { "agree": 154366, "total": 155716 },
+    "raceDraw": { "agree": 205076, "total": 206902 },
+    "loose": {
+      "all": { "win": 3582486, "total": 3943060 },
+      "three": {
+        "none": { "win": 808238, "total": 813374 },
+        "one-two": { "win": 924896, "total": 935234 },
+        "three": { "win": 1148652, "total": 1178838 }
+      },
+      "two": {
+        "none": { "win": 287734, "total": 288626 },
+        "one-two": { "win": 258120, "total": 312386 },
+        "three": { "win": 154846, "total": 414602 }
+      }
+    }
+  },
+  "drills": [
+    {
+      "start": "g1 a7 d4 e5",
+      "planned": true,
+      "moves": 4,
+      "mismatches": [],
+      "rookMove": 3,
+      "rookWins": [
+        "Kd1",
+        "Ke1",
+        "Kf1",
+        "Kf3",
+        "Ra1",
+        "Ra2",
+        "Ra3",
+        "Ra4",
+        "Ra5",
+        "Ra6",
+        "Ra8",
+        "Rb7",
+        "Rc7",
+        "Rd7",
+        "Re7",
+        "Rf7",
+        "Rg7",
+        "Rh7"
+      ]
+    },
+    {
+      "start": "a1 c6 d4 e3",
+      "planned": true,
+      "moves": 4,
+      "mismatches": [],
+      "rookMove": 2,
+      "rookWins": ["Re6"]
+    },
+    {
+      "start": "h8 e1 h3 d6",
+      "planned": true,
+      "moves": 6,
+      "mismatches": [],
+      "rookMove": 0,
+      "rookWins": []
+    }
+  ],
+  "sources": [
+    { "key": "draw", "expect": "draw", "got": "draw" },
+    { "key": "knight", "expect": "draw", "got": "draw" }
+  ],
+  "knight": [
+    { "piece": "Q", "got": "win" },
+    { "piece": "R", "got": "win" },
+    { "piece": "B", "got": "win" },
+    { "piece": "N", "got": "draw" }
+  ],
+  "cases": [
+    { "id": "rp-judge-1", "exact": "win" },
+    { "id": "rp-judge-2", "exact": "win" },
+    { "id": "rp-judge-3", "exact": "draw" },
+    { "id": "rp-judge-4", "exact": "win" },
+    { "id": "rp-judge-5", "exact": "win" },
+    { "id": "rp-judge-6", "exact": "win" },
+    { "id": "rp-judge-7", "exact": "draw" },
+    { "id": "rp-judge-8", "exact": "win" },
+    { "id": "rp-judge-9", "exact": "win" },
+    { "id": "rp-judge-10", "exact": "win" },
+    { "id": "rp-judge-11", "exact": "win" },
+    { "id": "rp-judge-12", "exact": "win" }
+  ]
+}

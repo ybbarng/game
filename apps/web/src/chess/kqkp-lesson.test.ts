@@ -63,8 +63,8 @@ function playOnEngine(line: QpLine): string[] {
 }
 
 describe("퀸 대 폰 bench 기록", () => {
-  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 여섯 파일)로 만든 것이다", () => {
-    expect(kqkpSourceCount()).toBe(6);
+  it("기록이 지금 소스(표·판정·수순·문제 판·확인 도구 일곱 파일)로 만든 것이다", () => {
+    expect(kqkpSourceCount()).toBe(7);
     expect(CHECKED.source).toBe(kqkpSourceHash());
   });
 

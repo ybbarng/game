@@ -612,6 +612,8 @@ test("체스 수 배우기: 오프닝·중반·종반 단원을 탭으로 고르
     "필리도르 자리에서 비기기",
     "퀸 대 폰",
     "퀸 대 폰: 이기나 비기나",
+    "룩 대 폰",
+    "룩 대 폰: 자르기와 경주 세기",
     "비숍과 나이트로 메이트",
   ]);
   await page.screenshot({
@@ -1826,6 +1828,202 @@ test(
     await page.screenshot({ path: info.outputPath("chess-qp-solved.png") });
   },
 );
+
+test(
+  "체스 수 배우기: 룩 대 폰은 네 갈래와 수순을 먼저 읽고, 「수 보기」대로 두면 가장 오래 버티는 흑의 폰을 정해진 수 안에 막는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 흑이 받기 전 잠깐 기다리는 시간(600ms)을 시계로 건너뛴다. 표는 일꾼이 만들어 시계와 상관없다
+    await page.clock.install();
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "종반");
+    const rp = page.getByRole("region", { name: "룩 대 폰", exact: true });
+    await expect(rp.getByText("0/3")).toBeVisible();
+    await rp.getByRole("button", { name: "풀기 시작" }).click();
+
+    // 처음 여는 연습은 단원부터: 맥락 → 네 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급
+    const lesson = page.getByRole("region", { name: "방법" });
+    await expect(lesson.getByRole("heading")).toHaveText("룩 대 폰");
+    await expect(page.getByText("룩 대 폰 방법 1/8")).toBeVisible();
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText("네 갈래");
+    await expect(
+      page.getByText("넷째 갈래는 흑 킹이 폰 곁에 없는데", { exact: false }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("chess-rp-branches.png"),
+      fullPage: true,
+    });
+    for (let i = 2; i < 4; i++)
+      await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "경주: 내 킹이 폰 앞으로",
+    );
+    // 그림에서 수순의 첫 수(내 킹 g1 → f2)를 초록 고리로 보인다
+    await expect(page.locator("[data-hint]")).toHaveCount(2);
+    await expect(page.getByText("1수: 내 킹을 f2로 옮겨요.")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("chess-rp-race.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText("경주: 룩을 폰 뒤로");
+    // 연습 2: 내 킹이 2수 늦고, 폰이 e2에 온 2수째에 이기는 수는 룩을 폰 뒤로 옮기는 Re6뿐이다
+    await expect(
+      page.getByText(
+        "폰이 e2에 온 2수째에는 룩을 e 세로줄의 폰 뒤로 옮기는 수만 이겨요.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("2수: 룩을 e6으로 옮겨요.", { exact: false }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("chess-rp-behind.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "자르기: 흑 킹을 떼어 두고 걸어오기",
+    );
+    await page.screenshot({
+      path: info.outputPath("chess-rp-cut.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText("비기는 판");
+    await page.screenshot({
+      path: info.outputPath("chess-rp-draw.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(lesson.getByRole("heading")).toHaveText(
+      "흑의 마지막 꾀: 나이트 승급",
+    );
+    await page.screenshot({
+      path: info.outputPath("chess-rp-knight.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "연습 시작" }).click();
+
+    // 첫 연습은 내 킹이 폰 앞으로 가는 수순(4수, 정해진 수 9). 표가 준비되면 연습판이 뜬다
+    const status = page.getByRole("status");
+    await expect(status).toHaveText(
+      "흑 폰을 9수 안에 잡거나 메이트하세요. 지금 1수째예요.",
+      { timeout: 30_000 },
+    );
+    let shot = false;
+    for (let move = 1; move <= 9; move++) {
+      await page.getByRole("button", { name: "수 보기" }).click();
+      await expect(page.getByTestId("endgame-step")).toBeVisible();
+      if (!shot) {
+        await page.screenshot({ path: info.outputPath("chess-rp-show.png") });
+        shot = true;
+      }
+      const hint = page.locator("[data-hint]");
+      const to = (await hint.nth(1).getAttribute("data-hint")) as string;
+      await tapSquare(page, to, false);
+      const next = `흑 폰을 9수 안에 잡거나 메이트하세요. 지금 ${move + 1}수째예요.`;
+      await expect(status).toHaveText(
+        oneOf("흑이 두는 중…", "폰을 막았어요!", next),
+      );
+      if ((await status.textContent()) === "폰을 막았어요!") break;
+      await page.clock.fastForward(700);
+      await expect(status).toHaveText(next);
+    }
+    await expect(status).toHaveText("폰을 막았어요!");
+    await expect(page.getByText("4수 만에 폰을 잡았어요.")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("chess-rp-solved.png") });
+  },
+);
+
+test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 세어 몇 수 늦는지 고르고, 자르기 문제는 판에서 룩을 옮길 칸을 고른다", async ({
+  page,
+}, info) => {
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "종반");
+  await page
+    .getByRole("region", { name: "룩 대 폰: 자르기와 경주 세기" })
+    .getByRole("button", { name: "풀기 시작" })
+    .click();
+  const pages = page.getByRole("region", { name: "설명" });
+  await expect(pages.getByRole("heading")).toHaveText("룩으로 자르기");
+  await expect(
+    page.getByText("룩 대 폰: 자르기와 경주 세기 설명 1/3"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-rp-judge-page.png"),
+    fullPage: true,
+  });
+  for (let i = 1; i < 3; i++)
+    await page.getByRole("button", { name: "다음" }).click();
+  await expect(pages.getByRole("heading")).toHaveText("비기는 판");
+  await page.getByRole("button", { name: "퀴즈 시작" }).click();
+
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "백 차례예요. 경주를 세면 내 킹은 폰보다 몇 수 늦거나 빠른가요?",
+  );
+  // 첫 문제는 b3 폰(승급 칸 b1까지 2수, 내 킹 c4에서 b1까지 3걸음이라 1수 늦음). 보기 넷은 정답과 이름 붙은 틀린 셈의 값
+  await expect(
+    page.getByRole("button", { name: /^(\d수 빠름|같음|\d수 늦음)$/ }),
+  ).toHaveCount(4);
+  await page.screenshot({
+    path: info.outputPath("chess-rp-race-ask.png"),
+    fullPage: true,
+  });
+  // 남은 수에서 1을 빼지 않으면 「같음」을 고른다. 틀리면 세는 법을 다시 보인다
+  await page.getByRole("button", { name: "같음", exact: true }).click();
+  await expect(status).toContainText("아니에요.");
+  await expect(
+    page.getByText("내 킹 걸음은 폰이 아니라 승급 칸까지 세고", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await page.getByRole("button", { name: "1수 늦음", exact: true }).click();
+  await expect(status).toContainText("정답이에요!");
+  await expect(page.getByText("내 킹이 1수 늦어요.")).toBeVisible();
+  await expect(page.getByText("표로 세면 이 판은 백이 이겨요.")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-rp-judge-solved.png"),
+    fullPage: true,
+  });
+
+  // 둘째 문제는 자르기: 룩(h8)을 고리를 두른 네 칸(a8·b8·d8·f8) 가운데 어디로 옮기면 흑 킹(g4)을 폰(b3)에서 자르나
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(status).toHaveText(
+    "백 차례예요. 룩을 고리를 두른 칸 가운데 어디로 옮기면 흑 킹을 폰에서 자르나요?",
+  );
+  await page.screenshot({
+    path: info.outputPath("chess-rp-cut-ask.png"),
+    fullPage: true,
+  });
+  // 흑 킹 바로 옆 세로줄(f8)은 흑 킹과 룩 사이에 빈 세로줄이 없어 틀린다
+  await tapSquare(page, "f8", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "d8", false);
+  await expect(status).toContainText("정답이에요!");
+  await expect(
+    page.getByText("룩을 d8로 옮기면 흑 킹(g4)과 폰(b3) 사이 d 세로줄에 서고", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "f8은 흑 킹 바로 옆 세로줄이라 흑 킹과 룩 사이에 빈 세로줄이 없어요.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-rp-cut-solved.png"),
+    fullPage: true,
+  });
+});
 
 test("체스 수 배우기: 퀸 대 폰 문제는 설명 세 쪽 뒤 이기나 비기나를 고르고, 맞히면 폰 세로줄과 내 킹 자리로 해설한다", async ({
   page,
