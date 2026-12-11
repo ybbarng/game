@@ -49,6 +49,7 @@ export const onecardReplayTable: ReplayTable = {
       ),
   // 나눠 주는 연출이 끝나면 다음 걸음(카드가 나는 연출은 `pauseMs` 안에 끝난다)
   useIdle: () => useOnecard((s) => s.dealing === null),
+  isIdle: () => useOnecard.getState().dealing === null,
   pauseMs: 900,
   Table: OnecardReplayTable,
   spans: (replayed) => {

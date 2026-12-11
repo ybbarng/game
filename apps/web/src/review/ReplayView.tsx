@@ -10,7 +10,8 @@ import { cn } from "@/lib/cn";
 import { CardChip } from "./CardChip";
 import { VERDICT_LABEL } from "./commentary";
 import type { Replayed } from "./replay";
-import { ReplayHost } from "./replay-host";
+import type { ReplayHost } from "./replay-host";
+import { showStep, stepForward } from "./replay-step";
 import type { AnyKit, ReplayTable } from "./replay-table";
 import type { RoundSpan } from "./rounds";
 
@@ -66,19 +67,24 @@ export function ReplayView({
 
   const jump = useCallback(
     (i: number) => {
-      const target = Math.max(0, Math.min(last, i));
-      const next = new ReplayHost(kit, replayed, seat, target);
+      const next = showStep(table, replayed, seat, seatNames, i);
       host.current = next;
-      setIndex(target);
-      table.attach(next, seatNames, replayed.events[target] ?? []);
+      setIndex(next.index);
     },
-    [table, kit, last, replayed, seat, seatNames],
+    [table, replayed, seat, seatNames],
   );
 
   const forward = useCallback(() => {
-    if (host.current?.forward()) setIndex(host.current.index);
-    else setPlaying(false);
-  }, []);
+    const next = host.current
+      ? stepForward(table, host.current, replayed, seatNames)
+      : null;
+    if (!next) {
+      setPlaying(false);
+      return;
+    }
+    host.current = next;
+    setIndex(next.index);
+  }, [table, replayed, seatNames]);
 
   // 처음 열 때 그 걸음으로 간다.
   const opened = useRef(false);
