@@ -806,6 +806,7 @@ describe("글", () => {
       "count-left",
       "count-odds",
       "strategy-order",
+      "review",
       "real",
     ]);
   });

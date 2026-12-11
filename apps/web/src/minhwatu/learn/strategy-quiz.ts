@@ -368,6 +368,59 @@ export function moreShortcuts(): Shortcut<Move, YakScene>[] {
   return out;
 }
 
+/**
+ * 가져오는 카드(낸 카드와 먹는 바닥 카드)의 겉모습을 보는 지름길: 그 종류가 있는 보기를 고른다·피한다, 가져오는 카드 점수가
+ * 가장 큰 보기, 내 약 카드를 가져오는(가져오지 않는) 보기. 「광 먼저냐 약 먼저냐」와 「복기」가 함께 쓴다
+ */
+export function broughtCardShortcuts(): Shortcut<Move, YakScene>[] {
+  const broughtOf = (scene: YakScene | undefined, m: Move) => {
+    if (!scene) throw new Error("가져오는 카드를 보는 지름길에 장면이 없다");
+    return capturesOf(scene, m);
+  };
+  const out: Shortcut<Move, YakScene>[] = [];
+  for (const k of CARD_KINDS) {
+    const has = (scene: YakScene | undefined, m: Move) =>
+      broughtOf(scene, m).some((id) => cardKind(id) === k);
+    out.push({
+      name: `가져오는 카드 종류 고른다 ${k}`,
+      pick: (shown, scene) => matching(shown, (m) => has(scene, m)),
+    });
+    out.push({
+      name: `가져오는 카드 종류 피한다 ${k}`,
+      pick: (shown, scene) => matching(shown, (m) => !has(scene, m)),
+    });
+  }
+  out.push({
+    name: "가져오는 카드 점수가 가장 큰 보기",
+    pick: (shown, scene) => {
+      const sums = shown.map((m) => sumPoints(broughtOf(scene, m)));
+      const top = Math.max(...sums);
+      return shown.flatMap((_, i) => (sums[i] === top ? [i] : []));
+    },
+  });
+  const mineYak = (scene: YakScene | undefined, m: Move) => {
+    if (!scene) throw new Error("내 약 카드를 보는 지름길에 장면이 없다");
+    const mine = scene.captured[ME] ?? [];
+    return broughtOf(scene, m).some((id) =>
+      YAKS.some(
+        ({ id: y }) =>
+          YAK_CARDS[y].includes(id) &&
+          YAK_CARDS[y].some((c) => mine.includes(c)),
+      ),
+    );
+  };
+  // 이름은 「무엇을 먹을까」의 「약 카드를 먹는 보기」와 같은 꼴로 짓는다
+  out.push({
+    name: "내 약 카드를 가져오는 보기",
+    pick: (shown, scene) => matching(shown, (m) => mineYak(scene, m)),
+  });
+  out.push({
+    name: "내 약 카드를 가져오지 않는 보기",
+    pick: (shown, scene) => matching(shown, (m) => !mineYak(scene, m)),
+  });
+  return out;
+}
+
 /** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류·점수, 낼 카드 점수, 약 카드, 가져오는 카드) */
 export const shortcutHits = (
   problems: readonly ShortcutProblem<Move, YakScene>[],
