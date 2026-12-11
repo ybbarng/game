@@ -1311,7 +1311,7 @@ async function openYutArchive(page: Page): Promise<void> {
 /**
  * 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다. 판은 누른 직후 그려지지만, 곧이어 3D 멍석을 붙이며
  * GPU 없는 CI에서는 페이지가 몇 초 멈춘다(`toss3dReady`, docs/37 14-7). 그 사이에는 판이 있는지도 물을 수 없으니 3D
- * 준비를 먼저 기다리고 판을 본다. 준비 표시 뒤 캔버스를 넘기는 프레임에서도 멈출 수 있어 판 확인도 같은 안전 상한을 둔다
+ * 멍석의 첫 장이 화면에 나올 때까지 먼저 기다리고 판을 본다
  */
 async function openReplay(page: Page): Promise<Page> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -1320,22 +1320,45 @@ async function openReplay(page: Page): Promise<Page> {
   await speedUpAnimations(page);
   await clickYutArchive(page);
   await toss3dReady(page);
-  await expect(page.locator("[data-yut-board]")).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.locator("[data-yut-board]")).toBeVisible();
   return page;
 }
 
 /**
- * 3D 멍석이 붙을 때까지 기다린다. 장면을 붙일 때 반사 지도(PMREM)를 처음 만들며 GPU가 셰이더를 짓고 그린다. GPU 없는 CI는
- * 이를 소프트웨어(SwiftShader)로 하고, 캔버스를 화면에 넘길 때 그 일이 끝나기를 기다리느라 페이지가 통째로 멈춘다(이 맥에서
- * 소프트웨어로 그리면 약 0.7초, CI는 5초를 넘기도 했다). 기본 5초는 그 기계의 그리기 빠르기를 재는 꼴이라, 다른 3D 첫 장
- * 기다리기(cube-emblem3d)처럼 조건으로 기다리고 상한은 멈춘 시험을 잡는 안전장치로만 둔다
+ * 3D 멍석이 붙고(`data-toss-3d="ready"`) 첫 장이 화면에 나올 때까지(`data-toss-drawn`) 기다린다. 장면을 붙일 때 반사
+ * 지도(PMREM)를 처음 만들며 GPU가 셰이더를 짓고 그린다. GPU 없는 CI는 이를 소프트웨어(SwiftShader)로 하고, 캔버스를
+ * 화면에 넘길 때 그 일이 끝나기를 기다리느라 페이지가 통째로 멈춘다(이 맥에서 소프트웨어로 그리면 약 0.7초, CI는 5초를
+ * 넘기도 했다). 그 멈춤은 준비 표시 뒤 첫 장을 내는 프레임에도 오므로 첫 장 표시까지 본다(docs/38 22절). 기본 5초는 그
+ * 기계의 그리기 빠르기를 재는 꼴이라 조건으로 기다리고 상한은 멈춘 시험을 잡는 안전장치로만 둔다
  */
 async function toss3dReady(page: Page): Promise<void> {
   await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
     "data-toss-3d",
     "ready",
+    { timeout: 30_000 },
+  );
+  // 멍석은 보일 때만 그린다: 멍석 층이 숨은 장면(휴대폰 세로의 말 옮기는 장면)이면 다시 보일 때 `tossDrawn`을 부른다
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          if (document.querySelector("[data-toss-3d][data-toss-drawn]"))
+            return "drawn";
+          const layer = document.querySelector(".yut-mat-layer");
+          return layer && getComputedStyle(layer).opacity === "0"
+            ? "hidden"
+            : "waiting";
+        }),
+      { timeout: 30_000 },
+    )
+    .not.toBe("waiting");
+}
+
+/** 멍석의 첫 장이 화면에 나올 때까지(`toss3dReady`, 처음 보이게 된 뒤에 부른다) */
+async function tossDrawn(page: Page): Promise<void> {
+  await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
+    "data-toss-drawn",
+    "",
     { timeout: 30_000 },
   );
 }
@@ -1387,6 +1410,8 @@ test(
     await review.getByRole("button", { name: "처음" }).click();
     await expect(mat(review)).toHaveAttribute("data-toss", "idle");
     await expect(stage(review)).toHaveAttribute("data-instant", "");
+    // 휴대폰 세로는 끝 걸음이 말 옮기는 장면이라 멍석을 여기서 처음 그린다
+    await tossDrawn(review);
 
     // 한 걸음씩 앞으로: 던지기 결과가 나온 걸음에서 굴린다. 그동안 던지는 장면에 머문다
     await stepUntilToss(review);
