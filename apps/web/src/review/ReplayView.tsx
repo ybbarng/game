@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 
 import { CardChip } from "./CardChip";
 import { VERDICT_LABEL } from "./commentary";
+import { boardExpert, stepSeed } from "./expert-move";
 import type { Replayed } from "./replay";
 import type { ReplayHost } from "./replay-host";
 import { showStep, stepForward } from "./replay-step";
@@ -276,58 +277,60 @@ function Ctl({
 }
 
 /**
- * 다음 수를 고수(실력 단계 2)라면 어떻게 두었을까. 계산이 무거울 수 있어 그린 뒤에 한다.
- * 대국을 돌리는 기기가 넣은 행동(원카드 시간 끝·다시 섞기·외침 등, `kit.hostAction`)은 견주지 않는다(undefined)
+ * 다음 수 해설과 고수(실력 단계 2)라면 둘 수. 고수의 계산이 무거워 그린 뒤에 한다.
+ * 상황판 「고수라면:」은 `boardExpert`가 정한다(까닭은 그 주석).
+ * 대국을 돌리는 기기가 넣은 행동(원카드 시간 끝·다시 섞기·외침 등, `kit.hostAction`)은 견주지 않는다(`expert` undefined).
+ * 계산 중이면 `expert`는 null, 고를 수 없으면 undefined
  */
-function useExpertMove(
-  kit: AnyKit,
-  state: unknown,
-  next: { seat: number; action: unknown } | null,
-  index: number,
-): string | null | undefined {
-  const comparable = next !== null && !kit.hostAction?.(next.action);
-  const [move, setMove] = useState<string | null>(null);
-  useEffect(() => {
-    setMove(null);
-    const bot = kit.botFor?.(2);
-    if (!next || !bot || !comparable) return;
-    const timer = setTimeout(() => {
-      try {
-        const view = kit.viewOf(state, next.seat) as { decision: unknown };
-        if (!view.decision) return;
-        setMove(kit.review.describe(bot.decide(view, { seed: index })));
-      } catch {
-        setMove(null);
-      }
-    }, 30);
-    return () => clearTimeout(timer);
-  }, [kit, state, next, index, comparable]);
-  return comparable ? move : undefined;
-}
-
-/** 다음 수 해설. 고수의 계산을 다시 하므로 그린 뒤에 한다 */
-function useCommentary(
+function useStepReview(
   kit: AnyKit,
   state: unknown,
   next: { seat: number; action: unknown } | null,
   after: unknown,
   index: number,
   name: (seat: number) => string,
-): Commentary | null {
-  const [commentary, setCommentary] = useState<Commentary | null>(null);
+): { commentary: Commentary | null; expert: string | null | undefined } {
+  const comparable = next !== null && !kit.hostAction?.(next.action);
+  // 어느 걸음의 결과인지 함께 둔다. 걸음을 옮긴 직후 한 번 그릴 동안 앞 걸음 결과가 새 「실제:」 옆에 보이지 않게
+  const [result, setResult] = useState<{
+    state: unknown;
+    next: { seat: number; action: unknown };
+    commentary: Commentary | null;
+    expert: string | undefined;
+  } | null>(null);
+  const done =
+    result && result.state === state && result.next === next ? result : null;
   useEffect(() => {
-    setCommentary(null);
     if (!next) return;
     const timer = setTimeout(() => {
+      let commentary: Commentary | null = null;
       try {
-        setCommentary(kit.review.explain(state, next, after, index, name));
+        commentary = kit.review.explain(
+          state,
+          next,
+          after,
+          stepSeed(index),
+          name,
+        );
       } catch {
-        setCommentary(null);
+        commentary = null;
       }
-    }, 60);
+      let expert: string | undefined;
+      if (comparable)
+        try {
+          const move = boardExpert(kit, state, next, commentary, index);
+          if (move !== null) expert = kit.review.describe(move);
+        } catch {
+          expert = undefined;
+        }
+      setResult({ state, next, commentary, expert });
+    }, 30);
     return () => clearTimeout(timer);
-  }, [kit, state, next, after, index, name]);
-  return commentary;
+  }, [kit, state, next, after, index, name, comparable]);
+  return {
+    commentary: done?.commentary ?? null,
+    expert: !comparable ? undefined : done ? done.expert : null,
+  };
 }
 
 /** 상황판: 다음 수와 고수의 수, 점수, 모든 자리의 패와 떨어진 무늬, 이 판에 나온 카드(무늬별) */
@@ -353,8 +356,14 @@ function Board({
 }) {
   const { kit } = table;
   const situation = kit.review.situation(state);
-  const expert = useExpertMove(kit, state, next, index);
-  const commentary = useCommentary(kit, state, next, after, index, name);
+  const { commentary, expert } = useStepReview(
+    kit,
+    state,
+    next,
+    after,
+    index,
+    name,
+  );
   const actual = next ? kit.review.describe(next.action) : null;
   const { title: playedTitle, cards: played } = table.played(state);
   // 무늬 없는 카드(조커)는 무늬 줄 뒤에 따로
