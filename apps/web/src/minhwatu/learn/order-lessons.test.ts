@@ -138,10 +138,10 @@ describe("bench 기록과 단원 자리", () => {
       );
   });
 
-  it("「뒤집을 카드와 남의 손패 확률」 바로 뒤, 실전 앞에 설명 둘(「카드 점수와 약」·「먹는 차례」) → 문제", () => {
+  it("「뒤집을 카드와 남의 손패 확률」 바로 뒤, 「복기」 앞에 설명 둘(「카드 점수와 약」·「먹는 차례」) → 문제", () => {
     const ids = LESSONS.map((l) => l.id);
     expect(ids[ids.indexOf("count-odds") + 1]).toBe(ORDER_LESSON_ID);
-    expect(ids[ids.indexOf(ORDER_LESSON_ID) + 1]).toBe("real");
+    expect(ids[ids.indexOf(ORDER_LESSON_ID) + 1]).toBe("review");
     expect(STEPS.map((s) => (s.kind === "explain" ? s.title : s.kind))).toEqual(
       ["카드 점수와 약", "먹는 차례", ...PROBLEMS.map(() => "quiz")],
     );

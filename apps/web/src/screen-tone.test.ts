@@ -134,6 +134,12 @@ const files: Record<string, string> = import.meta.glob(
     "!./minhwatu/learn/order-quiz.ts",
     "!./minhwatu/learn/order-facts.ts",
     "!./minhwatu/learn/order-select-suite.ts",
+    // 민화투 고급 판단 「복기」 단원도 같다. 설명·물음·풀이 글은 minhwatu/learn/review-lessons.test.ts가 study/tone 판정으로
+    // 본다. 장면 고르기 도구(review-select-suite)는 bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/review-lessons.ts",
+    "!./minhwatu/learn/review-quiz.ts",
+    "!./minhwatu/learn/review-facts.ts",
+    "!./minhwatu/learn/review-select-suite.ts",
     // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
     "!./hwatu/learn/strategy-pick.ts",
     "!./hwatu/learn/strategy-*-suite.ts",

@@ -57,6 +57,31 @@ const ORDER_SOURCES: Record<string, string> = {
   ),
 };
 
+/**
+ * 「복기」 기록(review-bench.json)은 위 소스에 이 단원 판정·장면 고르기(나쁜 수 찾기, 해설 평가 읽기), 다시 보기 해설과 그 평가
+ * 경계, 조합 찾기 공용 틀을 더한 것에 기댄다
+ */
+const REVIEW_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(
+    [
+      "./review-quiz.ts",
+      "./review-select-suite.ts",
+      "./review-verdict.ts",
+      "./review-verdict-suite.ts",
+      "../kit.ts",
+      "../verdict.ts",
+      "../../hwatu/learn/strategy-combo-suite.ts",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
+};
+
+/** 「복기」 기록의 소스 지문 */
+export const reviewSourceHash = () => sourceHash(REVIEW_SOURCES);
+/** 지문에 든 「복기」 소스 파일 수 */
+export const reviewSourceCount = () => Object.keys(REVIEW_SOURCES).length;
+
 /** 「광 먼저냐 약 먼저냐」 기록의 소스 지문 */
 export const orderSourceHash = () => sourceHash(ORDER_SOURCES);
 /** 지문에 든 「광 먼저냐 약 먼저냐」 소스 파일 수 */

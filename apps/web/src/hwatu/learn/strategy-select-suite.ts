@@ -86,13 +86,23 @@ const meanSe = (xs: readonly number[]) => {
   return { mean, se: Math.sqrt(varr / n) };
 };
 
-/** 후보 수들을 같은 세계로 굴려 견준다. 결정적이다(세계 w의 난수는 `seed`와 w로 정한다) */
-export function compareWith<M, W, S>(
+/** 후보 수마다 세계별 결과: `deltas[i][w]`는 수 i를 세계 w에서 둔 점수, 이기거나 박을 쓴 세계 수 */
+export interface WorldResults {
+  deltas: number[][];
+  wins: number[];
+  baks: number[];
+}
+
+/**
+ * 후보 수들을 같은 세계로 굴린 세계별 결과. 결정적이다(세계 w의 난수는 `seed`와 w로 정하고, 모든 후보가 같은 세계·같은 굴림
+ * 씨앗을 쓴다). 두 후보의 차이는 세계마다 낸 점수 차이로 잴 수 있다
+ */
+export function rollWorlds<M, W, S>(
   roller: Roller<M, W, S>,
   moves: readonly M[],
   worlds: number,
   seed: number,
-): Comparison<M> {
+): WorldResults {
   const deltas: number[][] = moves.map(() => []);
   const wins = moves.map(() => 0);
   const baks = moves.map(() => 0);
@@ -107,6 +117,32 @@ export function compareWith<M, W, S>(
       if (o.bak) baks[i] = (baks[i] ?? 0) + 1;
     }
   }
+  return { deltas, wins, baks };
+}
+
+/** 두 후보의 세계별 점수 차이(a − b)의 평균과 표준오차 */
+export const pairGap = (a: readonly number[], b: readonly number[]): Gap => {
+  const g = meanSe(a.map((x, w) => x - (b[w] ?? 0)));
+  return { diff: g.mean, se: g.se };
+};
+
+/** 후보 수들을 같은 세계로 굴려 견준다(`rollWorlds`의 결과를 후보마다 평균과 1등과의 차이로 묶는다) */
+export function compareWith<M, W, S>(
+  roller: Roller<M, W, S>,
+  moves: readonly M[],
+  worlds: number,
+  seed: number,
+): Comparison<M> {
+  return summarize(moves, rollWorlds(roller, moves, worlds, seed), seed);
+}
+
+/** 세계별 결과를 후보마다 평균·표준오차·이긴 몫과 1등과의 차이로 묶는다 */
+export function summarize<M>(
+  moves: readonly M[],
+  { deltas, wins, baks }: WorldResults,
+  seed: number,
+): Comparison<M> {
+  const worlds = deltas[0]?.length ?? 0;
   const stats = moves.map((move, i) => ({
     move,
     ...meanSe(deltas[i] ?? []),
@@ -117,13 +153,12 @@ export function compareWith<M, W, S>(
   for (const [i, s] of stats.entries())
     if (s.mean > (stats[best] as MoveStat<M>).mean) best = i;
   const top = deltas[best] ?? [];
-  const gaps = deltas.map((d) => meanSe(top.map((x, w) => x - (d[w] ?? 0))));
   return {
     worlds,
     seed,
     stats,
     best,
-    gaps: gaps.map((g) => ({ diff: g.mean, se: g.se })),
+    gaps: deltas.map((d) => pairGap(top, d)),
   };
 }
 
