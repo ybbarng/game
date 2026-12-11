@@ -309,7 +309,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         "약 카드를 바닥에 두는 보기",
         "고른다 ribbon",
         "낼 카드 점수가 가장 작은 보기",
-        "같은 달 빼고 고르기: 뺀다 낼 카드 달이 다른 보기와 같은 보기 · 고른다 낼 카드 ribbon 보기",
+        "같은 달 빼고 고르기: 같은 달인 보기를 빼고 띠를 고른다",
       ])
         expect(hits.get(name), name).toBeDefined();
       const tooEasy = [...hits].filter(([, h]) => !shortcutOk(h, g.length));
