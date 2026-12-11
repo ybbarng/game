@@ -1,4 +1,4 @@
-import { goStep, goToStep, no3d, PAGES, shot } from "./cube";
+import { cubeDrawn, goStep, goToStep, no3d, PAGES, shot } from "./cube";
 import { expect, type Page, test } from "./test";
 
 /**
@@ -73,9 +73,10 @@ test(
   async ({ page }, info) => {
     await page.goto("/cube/learn/big67-centers");
     await goToStep(page, "demo");
-    await expect(
+    // 보이는 첫 장까지(그 전에 끝내면 남은 GPU 일이 같은 작업자의 다음 시험을 멈춘다)
+    await cubeDrawn(
       page.locator("[data-cube-demo] [data-cube-canvas][data-cube-ready]"),
-    ).toBeVisible({ timeout: 30_000 });
+    );
     await shot(page, "big67-centers-demo", info.project.name);
   },
 );
@@ -86,9 +87,9 @@ test(
   async ({ page }, info) => {
     await page.goto("/cube/learn/big67-edges");
     await goToStep(page, "try");
-    await expect(
+    await cubeDrawn(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
-    ).toBeVisible({ timeout: 30_000 });
+    );
     await shot(page, "big67-edges-try", info.project.name);
   },
 );
@@ -99,9 +100,10 @@ test(
   async ({ page }, info) => {
     await page.goto("/cube/learn/big67-parity-666");
     await goToStep(page, "try");
-    await expect(
+    // 보이는 첫 장까지 기다린 뒤 다음 쪽으로 간다(그 전에는 GPU 없는 CI에서 페이지가 몇 초 멈춘다)
+    await cubeDrawn(
       page.locator("[data-cube-canvas][data-cube-ready]").first(),
-    ).toBeVisible({ timeout: 30_000 });
+    );
     await shot(page, "big67-parity-try", info.project.name);
     // 안쪽 두 층(2-3Rw) 토끼이빨: 글 속 2-3Rw2가 한 수 칩으로 보인다
     await goStep(page, 3);

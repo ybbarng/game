@@ -1,6 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { installClock, no3d, pauseClock, shot, useNotationKeys } from "./cube";
+import {
+  cubeDrawnPaused,
+  installClock,
+  no3d,
+  pauseClock,
+  shot,
+  useNotationKeys,
+} from "./cube";
 import {
   expect,
   fastForwardUntil,
@@ -27,10 +34,10 @@ test.beforeEach(async ({ page }, info) => {
 const SCENE = { timeout: 30_000 };
 
 /**
- * 장면을 만들고(`data-cube-ready`) GPU가 첫 장을 다 그릴 때까지(`data-cube-drawn`) 기다린다. 진짜 시간으로 도는 3D
- * 시험만 쓴다(그리기 확인은 타이머·프레임으로 해서 멈춘 가짜 시계에서는 붙지 않는다). GPU 없는 CI는 첫 장에 몇 초
- * 걸리고, 다 그리기 전에 판을 진행하면 밀린 GPU 일 때문에 뒤의 짧은 기다림 도중 화면이 몇 초 멈춘다
- * (2026-11-29 CI, 거울 숨기기 확인이 5초를 넘김)
+ * 장면을 만들고(`data-cube-ready`) 보이는 첫 장이 화면에 나올 때까지(`data-cube-drawn`) 기다린다. 가짜 시계를 건
+ * 시험은 시계를 멈추기 전에 부르고, 멈춘 뒤 새로 띄운 장면은 `cubeDrawnPaused`로 기다린다(그리기 확인은 타이머·
+ * 프레임으로 해서 멈춘 가짜 시계에서는 붙지 않는다). GPU 없는 CI는 첫 장에 몇 초 걸리고, 다 그리기 전에 판을 진행하면
+ * 뒤의 짧은 기다림 도중 화면이 몇 초 멈춘다(2026-11-29 CI, 거울 숨기기 확인이 5초를 넘김, docs/38 22절)
  */
 async function sceneDrawn(canvas: Locator) {
   await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
@@ -170,11 +177,8 @@ test(
     await fakeApp(page);
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
-    await expect(page.locator("[data-cube-canvas]")).toHaveAttribute(
-      "data-cube-ready",
-      "",
-      SCENE,
-    );
+    // 시계를 멈추기 전에 보이는 첫 장까지(멈춘 뒤에는 첫 장 확인이 돌지 않는다)
+    await sceneDrawn(page.locator("[data-cube-canvas]"));
     await expect(main).toHaveAttribute("data-input-ready", "", {
       timeout: SCRAMBLE_TIMEOUT,
     });
@@ -2224,11 +2228,8 @@ test(
     await fakeApp(page);
     await page.goto("/cube/mini");
     const main = page.locator("main[data-mini]");
-    await expect(page.locator("[data-cube-canvas]")).toHaveAttribute(
-      "data-cube-ready",
-      "",
-      SCENE,
-    );
+    // 시계를 멈추기 전에 보이는 첫 장까지(멈춘 뒤에는 첫 장 확인이 돌지 않는다)
+    await sceneDrawn(page.locator("[data-cube-canvas]"));
     await expect(main).toHaveAttribute("data-input-ready", "", {
       timeout: SCRAMBLE_TIMEOUT,
     });
@@ -2278,10 +2279,10 @@ test(
     // 짧은 연출: 6×6·7×7은 크기와 상관없이 0.5초
     await fromApp(page, { type: "size", n: 7 });
     await expect(main).toHaveAttribute("data-mini-n", "7");
-    await expect(page.locator("[data-cube-canvas]")).toHaveAttribute(
-      "data-cube-ready",
-      "",
-      SCENE,
+    // 새 장면은 시계를 감으며 보이는 첫 장까지 기다린다
+    await cubeDrawnPaused(
+      page,
+      page.locator("[data-cube-canvas][data-cube-ready]"),
     );
     await page.keyboard.press("Enter");
     await expect(main).toHaveAttribute("data-scramble-show", "on", {

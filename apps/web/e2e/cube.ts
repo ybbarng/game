@@ -1,9 +1,40 @@
 import {
   type BrowserContext,
   expect,
+  fastForwardUntil,
+  type Locator,
   type Page,
   SAVE_SCREENSHOTS,
 } from "./test";
+
+/**
+ * 3D 장면이 뜰 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다(GPU 없는 CI는 첫 장면에 5초 넘게 걸린다)
+ */
+export const SCENE_LIMIT = 30_000;
+
+/**
+ * 3D 장면의 보이는 첫 장이 화면에 나올 때까지 기다린다(`data-cube-drawn`). GPU 없는 CI(소프트웨어 그리기)는 장면을
+ * 붙인 뒤(`data-cube-ready`)부터 첫 장을 화면에 내기까지 페이지가 몇 초 멈춰, 그 사이 다른 것을 기본 상한(5초)으로
+ * 기다리는 확인이 한 번도 묻지 못하고 실패한다(docs/38 22절). 3D를 켠 시험은 `data-cube-ready`만 보고 넘어가지 않고
+ * 이것을 먼저 부른다. 가짜 시계를 건 시험은 시계를 멈추기 전에 부른다(첫 장 확인이 타이머·프레임으로 돈다)
+ */
+export async function cubeDrawn(canvas: Locator): Promise<void> {
+  await expect(canvas).toHaveAttribute("data-cube-drawn", /.*/, {
+    timeout: SCENE_LIMIT,
+  });
+}
+
+/** 가짜 시계를 멈춘 뒤 새로 띄운 장면(크기 바꾸기 등): 시계를 조금씩 감으며 보이는 첫 장을 기다린다 */
+export async function cubeDrawnPaused(
+  page: Page,
+  canvas: Locator,
+): Promise<void> {
+  await fastForwardUntil(
+    page,
+    async () => (await canvas.getAttribute("data-cube-drawn")) !== null,
+    { step: 50, timeout: SCENE_LIMIT },
+  );
+}
 
 /**
  * 큐브 화면 시험이 함께 쓰는 것.

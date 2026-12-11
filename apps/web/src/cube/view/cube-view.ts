@@ -1843,7 +1843,11 @@ export class CubeView {
   /**
    * 지금까지 보낸 GPU 일(방 환경·첫 장)이 다 끝나면 `data-cube-drawn`을 붙이고 `firstDrawn`을 푼다. 신호(fence)
    * 상태는 화면 스레드를 막지 않고 틈틈이 본다(`clientWaitSync`·`finish`·`readPixels`는 그 자리에서 기다려 화면이
-   * 멈춘다). 장면을 치웠거나 문맥을 잃었으면 붙이지 않고 풀기만 한다
+   * 멈춘다). 장면을 치웠거나 문맥을 잃었으면 붙이지 않고 풀기만 한다.
+   *
+   * 숨겨 둔 캔버스(`hideUntilDrawn`)는 보이게 한 뒤 두 프레임이 지나서 붙인다. GPU 없는 기기(소프트웨어 그리기)는
+   * 캔버스를 처음 화면에 내는 프레임에서 화면 스레드가 1~2초(CI는 더 길게) 멈춰, 붙인 직후 다른 것을 기본 상한으로
+   * 기다리는 화면 시험이 그 멈춤에 걸렸다. 이제 `data-cube-drawn`은 「보이는 첫 장이 화면에 나왔다」는 뜻이다(docs/38 22절)
    */
   private waitFirstDraw(): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -1860,9 +1864,17 @@ export class CubeView {
       }
       if (sync) gl.deleteSync(sync);
       // 화면이 제 값을 단 곳(실험실은 그린 수)은 덮지 않는다
-      this.canvas.dataset.cubeDrawn ??= "";
-      if (this.hideUntilDrawn) this.canvas.style.opacity = "";
-      this.markDrawn();
+      const mark = () => {
+        if (!this.disposed && !gl.isContextLost())
+          this.canvas.dataset.cubeDrawn ??= "";
+        this.markDrawn();
+      };
+      if (!this.hideUntilDrawn) {
+        mark();
+        return;
+      }
+      this.canvas.style.opacity = "";
+      requestAnimationFrame(() => requestAnimationFrame(mark));
     };
     setTimeout(poll, 0);
   }
