@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
 
 import {
   buildSizedCoreModel,
@@ -181,32 +182,21 @@ export class CoreScene {
     this.waitFirstDraw();
   }
 
-  /**
-   * 방 환경과 첫 장의 GPU 일이 끝나면 캔버스를 보이고, 두 프레임 뒤에 `data-core-drawn`을 붙인다. 큐브 장면
-   * (cube-view.ts `waitFirstDraw`)과 같은 까닭이다: GPU 없는 기기(소프트웨어 그리기)는 캔버스를 처음 화면에 내는
-   * 프레임에서 화면 스레드가 1~2초(CI는 더 길게) 멈춘다. 숨겨 두면 그 일을 기다리는 동안 화면이 멈추지 않고, 화면
-   * 시험은 이 표시를 기다린 뒤에 각도·그리기 횟수를 본다(docs/38 22절). 신호 상태는 화면 스레드를 막지 않고 틈틈이 본다
-   */
+  /** 방 환경과 첫 장의 GPU 일이 끝나면 캔버스를 보이고, 화면에 나간 뒤 `data-core-drawn`을 붙인다(`lib/first-draw.ts`) */
   private waitFirstDraw(): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
-    gl.flush();
-    const poll = () => {
-      if (this.disposed || gl.isContextLost()) return;
-      if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) {
-        setTimeout(poll, 16);
-        return;
-      }
-      if (sync) gl.deleteSync(sync);
-      this.canvas.style.opacity = "";
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
+    whenGpuDone(
+      gl,
+      () => !this.disposed,
+      (ok) => {
+        if (!ok) return;
+        this.canvas.style.opacity = "";
+        afterShownFrames(() => {
           if (!this.disposed && !gl.isContextLost())
             this.canvas.dataset.coreDrawn = "";
-        }),
-      );
-    };
-    setTimeout(poll, 0);
+        });
+      },
+    );
   }
 
   /** 끌어 돌리기(가로만, 세로로 밀면 페이지가 내려간다) */

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
 import {
+  cubeDrawn,
   cubeDrawnPaused,
   installClock,
   no3d,
@@ -13,6 +14,7 @@ import {
   fastForwardUntil,
   type Locator,
   type Page,
+  SCENE_LIMIT,
   test,
 } from "./test";
 
@@ -30,8 +32,8 @@ test.beforeEach(async ({ page }, info) => {
   await useNotationKeys(page);
 });
 
-/** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한, cube-3d.spec과 같다) */
-const SCENE = { timeout: 30_000 };
+/** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한) */
+const SCENE = { timeout: SCENE_LIMIT };
 
 /**
  * 장면을 만들고(`data-cube-ready`) 보이는 첫 장이 화면에 나올 때까지(`data-cube-drawn`) 기다린다. 가짜 시계를 건
@@ -41,7 +43,7 @@ const SCENE = { timeout: 30_000 };
  */
 async function sceneDrawn(canvas: Locator) {
   await expect(canvas).toHaveAttribute("data-cube-ready", "", SCENE);
-  await expect(canvas).toHaveAttribute("data-cube-drawn", "", SCENE);
+  await cubeDrawn(canvas);
 }
 
 /** 앱 다리 흉내: 웹이 앱에 보내는 것을 `__toApp`에 모은다 */

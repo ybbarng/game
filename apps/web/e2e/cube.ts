@@ -4,24 +4,23 @@ import {
   fastForwardUntil,
   type Locator,
   type Page,
+  realFrames,
   SAVE_SCREENSHOTS,
+  SCENE_LIMIT,
 } from "./test";
 
 /**
- * 3D 장면이 뜰 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다(GPU 없는 CI는 첫 장면에 5초 넘게 걸린다)
- */
-export const SCENE_LIMIT = 30_000;
-
-/**
- * 3D 장면의 보이는 첫 장이 화면에 나올 때까지 기다린다(`data-cube-drawn`). GPU 없는 CI(소프트웨어 그리기)는 장면을
- * 붙인 뒤(`data-cube-ready`)부터 첫 장을 화면에 내기까지 페이지가 몇 초 멈춰, 그 사이 다른 것을 기본 상한(5초)으로
- * 기다리는 확인이 한 번도 묻지 못하고 실패한다(docs/38 22절). 3D를 켠 시험은 `data-cube-ready`만 보고 넘어가지 않고
- * 이것을 먼저 부른다. 가짜 시계를 건 시험은 시계를 멈추기 전에 부른다(첫 장 확인이 타이머·프레임으로 돈다)
+ * 3D 장면의 보이는 첫 장이 화면에 나올 때까지 기다린다(`data-cube-drawn`, 그 뒤 실제 프레임 둘). GPU 없는 CI(소프트웨어
+ * 그리기)는 장면을 붙인 뒤(`data-cube-ready`)부터 첫 장을 화면에 내기까지 페이지가 몇 초 멈춰, 그 사이 다른 것을 기본
+ * 상한(5초)으로 기다리는 확인이 한 번도 묻지 못하고 실패한다(docs/38 22절). 3D를 켠 시험은 `data-cube-ready`만 보고
+ * 넘어가지 않고 이것을 먼저 부른다. 가짜 시계를 멈춘 뒤에는 `cubeDrawnPaused`를 쓴다(첫 장 확인이 타이머로 돈다).
+ * 값은 아무것이나 받는다: 실험실은 이 속성에 그린 횟수를 단다
  */
 export async function cubeDrawn(canvas: Locator): Promise<void> {
   await expect(canvas).toHaveAttribute("data-cube-drawn", /.*/, {
     timeout: SCENE_LIMIT,
   });
+  await realFrames(canvas.page());
 }
 
 /** 가짜 시계를 멈춘 뒤 새로 띄운 장면(크기 바꾸기 등): 시계를 조금씩 감으며 보이는 첫 장을 기다린다 */
@@ -34,6 +33,15 @@ export async function cubeDrawnPaused(
     async () => (await canvas.getAttribute("data-cube-drawn")) !== null,
     { step: 50, timeout: SCENE_LIMIT },
   );
+  await realFrames(page);
+}
+
+/** 큐브의 기초 분해 모델 3D의 보이는 첫 장이 화면에 나올 때까지(`data-core-drawn`, `cubeDrawn`과 같은 까닭) */
+export async function coreDrawn(canvas: Locator): Promise<void> {
+  await expect(canvas).toHaveAttribute("data-core-drawn", "", {
+    timeout: SCENE_LIMIT,
+  });
+  await realFrames(canvas.page());
 }
 
 /**

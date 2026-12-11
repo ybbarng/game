@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { afterShownFrames } from "@/lib/first-draw";
 
 import {
   MAT_RADIUS,
@@ -417,15 +418,11 @@ export function createTossScene(canvas: HTMLCanvasElement): TossScene {
     const t0 = performance.now();
     renderer.render(scene, camera);
     if (!shownOnce) {
-      // 첫 장을 화면에 낸 프레임이 지난 뒤에 `data-toss-drawn`을 붙인다. GPU 없는 기기(소프트웨어 그리기)는 캔버스를
-      // 처음 화면에 내는 프레임에서 화면 스레드가 몇 초 멈추기도 해, 화면 시험은 이 표시를 기다린 뒤 나머지를 본다
-      // (docs/37 14-7, docs/38 22절)
+      // 첫 장이 화면에 나간 뒤에 `data-toss-drawn`을 붙인다(`lib/first-draw.ts`, docs/37 14-7)
       shownOnce = true;
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (!gone) canvas.dataset.tossDrawn = "";
-        }),
-      );
+      afterShownFrames(() => {
+        if (!gone) canvas.dataset.tossDrawn = "";
+      });
     }
     const spent = performance.now() - t0;
     if (playing) {

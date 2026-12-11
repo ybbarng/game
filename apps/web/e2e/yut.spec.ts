@@ -27,6 +27,8 @@ import {
   leaveOnline,
   type Page,
   ready,
+  realFrames,
+  SCENE_LIMIT,
   speedUpAnimations,
   test,
 } from "./test";
@@ -1335,32 +1337,38 @@ async function toss3dReady(page: Page): Promise<void> {
   await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
     "data-toss-3d",
     "ready",
-    { timeout: 30_000 },
+    { timeout: SCENE_LIMIT },
   );
-  // 멍석은 보일 때만 그린다: 멍석 층이 숨은 장면(휴대폰 세로의 말 옮기는 장면)이면 다시 보일 때 `tossDrawn`을 부른다
+  // 멍석은 보일 때만 그린다: 멍석 층(`data-mat`)이 숨은 장면(휴대폰 세로의 말 옮기는 장면)이면 첫 장을 아직 내지 않으니,
+  // 부르는 쪽이 멍석이 다시 보인 뒤에 `tossDrawn`을 부른다
+  let state = "waiting";
   await expect
     .poll(
-      () =>
-        page.evaluate(() => {
+      async () => {
+        state = await page.evaluate(() => {
           if (document.querySelector("[data-toss-3d][data-toss-drawn]"))
             return "drawn";
-          const layer = document.querySelector(".yut-mat-layer");
+          const layer = document.querySelector("[data-mat]");
           return layer && getComputedStyle(layer).opacity === "0"
             ? "hidden"
             : "waiting";
-        }),
-      { timeout: 30_000 },
+        });
+        return state;
+      },
+      { timeout: SCENE_LIMIT },
     )
     .not.toBe("waiting");
+  if (state === "drawn") await realFrames(page);
 }
 
-/** 멍석의 첫 장이 화면에 나올 때까지(`toss3dReady`, 처음 보이게 된 뒤에 부른다) */
+/** 멍석의 첫 장이 화면에 나올 때까지(그 뒤 실제 프레임 둘, `toss3dReady`. 멍석이 처음 보이게 된 뒤에 부른다) */
 async function tossDrawn(page: Page): Promise<void> {
   await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
     "data-toss-drawn",
     "",
-    { timeout: 30_000 },
+    { timeout: SCENE_LIMIT },
   );
+  await realFrames(page);
 }
 
 /** 다시 보기 걸음 글(「던지기 n번 · 걸음/끝」) */

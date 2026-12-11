@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
 
 import { PATTERN_INK, patternShape, type StickerPattern } from "../item-look";
 import { pictureRight, pictureUp, twistOf } from "../picture/geometry";
@@ -1841,42 +1842,32 @@ export class CubeView {
   };
 
   /**
-   * 지금까지 보낸 GPU 일(방 환경·첫 장)이 다 끝나면 `data-cube-drawn`을 붙이고 `firstDrawn`을 푼다. 신호(fence)
-   * 상태는 화면 스레드를 막지 않고 틈틈이 본다(`clientWaitSync`·`finish`·`readPixels`는 그 자리에서 기다려 화면이
-   * 멈춘다). 장면을 치웠거나 문맥을 잃었으면 붙이지 않고 풀기만 한다.
+   * 지금까지 보낸 GPU 일(방 환경·첫 장)이 다 끝나면 `data-cube-drawn`을 붙이고 `firstDrawn`을 푼다. 장면을 치웠거나
+   * 문맥을 잃었으면 붙이지 않고 풀기만 한다.
    *
-   * 숨겨 둔 캔버스(`hideUntilDrawn`)는 보이게 한 뒤 두 프레임이 지나서 붙인다. GPU 없는 기기(소프트웨어 그리기)는
-   * 캔버스를 처음 화면에 내는 프레임에서 화면 스레드가 1~2초(CI는 더 길게) 멈춰, 붙인 직후 다른 것을 기본 상한으로
-   * 기다리는 화면 시험이 그 멈춤에 걸렸다. 이제 `data-cube-drawn`은 「보이는 첫 장이 화면에 나왔다」는 뜻이다(docs/38 22절)
+   * 숨겨 둔 캔버스(`hideUntilDrawn`)는 보이게 한 뒤 두 프레임이 지나서 붙여, 그 캔버스의 `data-cube-drawn`은 「보이는
+   * 첫 장이 화면에 나왔다」는 뜻이다(`lib/first-draw.ts`). 숨기지 않는 캔버스(첫 화면 연출)는 GPU 일이 끝나면 바로 붙인다
    */
   private waitFirstDraw(): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
-    gl.flush();
-    const poll = () => {
-      if (this.disposed || gl.isContextLost()) {
-        this.markDrawn();
-        return;
-      }
-      if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) {
-        setTimeout(poll, 16);
-        return;
-      }
-      if (sync) gl.deleteSync(sync);
+    const mark = () => {
       // 화면이 제 값을 단 곳(실험실은 그린 수)은 덮지 않는다
-      const mark = () => {
-        if (!this.disposed && !gl.isContextLost())
-          this.canvas.dataset.cubeDrawn ??= "";
-        this.markDrawn();
-      };
-      if (!this.hideUntilDrawn) {
-        mark();
-        return;
-      }
-      this.canvas.style.opacity = "";
-      requestAnimationFrame(() => requestAnimationFrame(mark));
+      if (!this.disposed && !gl.isContextLost())
+        this.canvas.dataset.cubeDrawn ??= "";
+      this.markDrawn();
     };
-    setTimeout(poll, 0);
+    whenGpuDone(
+      gl,
+      () => !this.disposed,
+      (ok) => {
+        if (!ok || !this.hideUntilDrawn) {
+          mark();
+          return;
+        }
+        this.canvas.style.opacity = "";
+        afterShownFrames(mark);
+      },
+    );
   }
 
   /** 끄는 동안 손가락이 캔버스 밖으로 나가도 이어 받는다. 이미 끝난 포인터면 브라우저가 던지므로 넘긴다 */

@@ -1,27 +1,10 @@
-import { goStep, no3d, SCENE_LIMIT } from "./cube";
-import {
-  expect,
-  type Locator,
-  type Page,
-  SAVE_SCREENSHOTS,
-  test,
-} from "./test";
+import { coreDrawn, goStep, no3d } from "./cube";
+import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
 /**
  * 큐브의 기초(`/cube/basics`, docs/47 16-27): 맨 위 분해한 큐브의 속(3D, 못 그리면 SVG), 기초 단원 셋(이름과 ✓),
  * 키 익히기·핑거 트릭, 맨 아래 해법 배우기. 기초 단원은 단원 id가 그대로이고, 마지막 단원 다음은 초보자 과정 첫 단원이다.
  */
-
-/**
- * 분해 모델 3D의 보이는 첫 장이 화면에 나올 때까지(`data-core-drawn`, core-scene.ts `waitFirstDraw`). GPU 없는 CI는
- * 장면을 붙인 뒤(`data-core-cube="live"`) 첫 장을 화면에 내기까지 페이지가 몇 초 멈춰, 각도·그리기 횟수를 기본
- * 상한으로 묻는 확인이 그 멈춤에 걸린다(docs/38 22절)
- */
-async function coreDrawn(canvas: Locator) {
-  await expect(canvas).toHaveAttribute("data-core-drawn", "", {
-    timeout: SCENE_LIMIT,
-  });
-}
 
 async function shot(page: Page, name: string, project: string) {
   if (!SAVE_SCREENSHOTS) return;
