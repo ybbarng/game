@@ -34,7 +34,8 @@
  * 큐브 `quiz-order.test.ts` 둘, 보안·별 따기 배우기 `quiz-slots.test.tsx`, 체스 판 읽기 `reading.test.ts`(`orderFlagFaults`)와
  * 퀸 대 폰·룩 대 폰 `kqkp-quiz.test.ts`·`krkp-quiz.test.ts`(`groupFaultsOf`). 문제를 고르는 도구가 있는 단원은 고르기와 시험이
  * 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`, 민화투 `yak-lessons.test.ts`·`strategy-lessons.test.ts`·
- * `floor-lessons.test.ts`·`order-lessons.test.ts`(화투 공용 `groupFaults`), 민화투 나누기와 뒤집기·약 알아보기
+ * `floor-lessons.test.ts`·`order-lessons.test.ts`·`review-lessons.test.ts`(화투 공용 `groupFaults`, 복기의 해설 평가 읽기는
+ * `answerSpreadFaults`·`optionShortcutFaults`·`rankShortcutHits`), 민화투 나누기와 뒤집기·약 알아보기
  * `turn-lessons.test.ts`·`yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 고스톱·민화투 남은 패 세기
  * `count-lessons.test.ts` 둘과 민화투 카드 점수 `points-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`·
  * `rankShortcutHits`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts` `shortcutChances` 2,755가지)와 「답 두 개 겹쳐

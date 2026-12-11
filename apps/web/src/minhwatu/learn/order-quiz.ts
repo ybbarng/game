@@ -16,7 +16,6 @@
  *   장면만 쓴다(문제가 앞 단원 개념으로 갈리지 않게).
  */
 import { type Month, monthOf } from "@game/hwatu";
-import { sumPoints, YAK_CARDS } from "@game/minhwatu-engine";
 
 import {
   FULL as COUNT_FULL,
@@ -26,15 +25,13 @@ import {
   knowingWithout as countWithout,
 } from "@/hwatu/learn/count-core";
 import {
-  CARD_KINDS,
-  cardKind,
-  matching,
   type Shortcut,
   type ShortcutProblem,
   shortcutHits as sharedShortcutHits,
 } from "@/hwatu/learn/strategy-pick";
 
 import {
+  broughtCardShortcuts,
   moreShortcuts,
   STRATEGY_CONCEPTS,
   type StrategyConcept,
@@ -43,10 +40,8 @@ import {
 import {
   capturesOf,
   countsOf,
-  ME,
   type Move,
   playersOf,
-  YAKS,
   type YakScene,
 } from "./yak-quiz";
 
@@ -233,61 +228,15 @@ export const orderNaiveAllRight = (scene: YakScene, options: readonly Move[]) =>
 
 /* ───────────────────────── 지름길 ───────────────────────── */
 
-/** 그 수로 가져오는 카드(낸 카드와 먹는 바닥 카드) */
-const broughtOf = (scene: YakScene | undefined, m: Move) => {
-  if (!scene) throw new Error("가져오는 카드를 보는 지름길에 장면이 없다");
-  return capturesOf(scene, m);
-};
-
 /**
- * 「광 먼저냐 약 먼저냐」 문제에 더하는 지름길(개념 없이 보기 겉모습만 보는 풀이): 「무엇을 먹을까」 지름길에 더해,
- * 가져오는 카드(낸 카드 포함)에 그 종류가 있는 보기를 고른다·피한다, 가져오는 카드 점수가 가장 큰 보기, 내 약 카드를
- * 가져오는 보기를 고른다·피한다. 「광 먼저」·「약 먼저」 가운데 한쪽 종류로만 풀리지 않게 한다
+ * 「광 먼저냐 약 먼저냐」 문제에 더하는 지름길(개념 없이 보기 겉모습만 보는 풀이): 「무엇을 먹을까」 지름길에 더해, 가져오는
+ * 카드(낸 카드 포함)의 종류·점수와 내 약 카드를 보는 민화투 공용 지름길(`broughtCardShortcuts`). 「광 먼저」·「약 먼저」 가운데
+ * 한쪽 종류로만 풀리지 않게 한다
  */
-export function orderShortcuts(): Shortcut<Move, YakScene>[] {
-  const out: Shortcut<Move, YakScene>[] = [...moreShortcuts()];
-  for (const k of CARD_KINDS) {
-    const has = (scene: YakScene | undefined, m: Move) =>
-      broughtOf(scene, m).some((id) => cardKind(id) === k);
-    out.push({
-      name: `가져오는 카드 종류 고른다 ${k}`,
-      pick: (shown, scene) => matching(shown, (m) => has(scene, m)),
-    });
-    out.push({
-      name: `가져오는 카드 종류 피한다 ${k}`,
-      pick: (shown, scene) => matching(shown, (m) => !has(scene, m)),
-    });
-  }
-  out.push({
-    name: "가져오는 카드 점수가 가장 큰 보기",
-    pick: (shown, scene) => {
-      const sums = shown.map((m) => sumPoints(broughtOf(scene, m)));
-      const top = Math.max(...sums);
-      return shown.flatMap((_, i) => (sums[i] === top ? [i] : []));
-    },
-  });
-  const mineYak = (scene: YakScene | undefined, m: Move) => {
-    if (!scene) throw new Error("내 약 카드를 보는 지름길에 장면이 없다");
-    const mine = scene.captured[ME] ?? [];
-    return broughtOf(scene, m).some((id) =>
-      YAKS.some(
-        ({ id: y }) =>
-          YAK_CARDS[y].includes(id) &&
-          YAK_CARDS[y].some((c) => mine.includes(c)),
-      ),
-    );
-  };
-  // 이름은 「무엇을 먹을까」의 「약 카드를 먹는 보기」와 같은 꼴로 짓는다
-  out.push({
-    name: "내 약 카드를 가져오는 보기",
-    pick: (shown, scene) => matching(shown, (m) => mineYak(scene, m)),
-  });
-  out.push({
-    name: "내 약 카드를 가져오지 않는 보기",
-    pick: (shown, scene) => matching(shown, (m) => !mineYak(scene, m)),
-  });
-  return out;
-}
+export const orderShortcuts = (): Shortcut<Move, YakScene>[] => [
+  ...moreShortcuts(),
+  ...broughtCardShortcuts(),
+];
 
 /** 단원 문제에서 지름길마다 맞힌 수 */
 export const orderShortcutHits = (
