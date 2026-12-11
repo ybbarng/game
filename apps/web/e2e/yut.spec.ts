@@ -1297,19 +1297,30 @@ async function seedArchive(page: Page, archive: YutArchive): Promise<void> {
   await page.reload();
 }
 
-/** 복기 목록에서 윷놀이 기록을 열어 다시 보기 화면을 띄운다 */
-async function openYutArchive(page: Page): Promise<void> {
+/** 복기 목록에서 윷놀이 기록을 누른다 */
+async function clickYutArchive(page: Page): Promise<void> {
   await page.getByRole("button", { name: /🪵 윷놀이 · 혼자/ }).click();
+}
+
+/** 3D 멍석이 없는(움직임 줄이기·옛 기록) 다시 보기 화면을 띄운다 */
+async function openYutArchive(page: Page): Promise<void> {
+  await clickYutArchive(page);
   await expect(page.locator("[data-yut-board]")).toBeVisible();
 }
 
-/** 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다 */
+/**
+ * 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다. 판은 누른 직후 그려지지만, 곧이어 3D 멍석을 붙이며
+ * GPU 없는 CI에서는 페이지가 몇 초 멈춘다(`toss3dReady`). 그 사이에는 판이 있는지도 물을 수 없으니 3D 준비를 먼저
+ * 기다리고 판을 본다(2026-12-11 CI에서 판이 그려진 0.4초 뒤부터 5초 멈춰 기본 5초 기다림이 실패했다)
+ */
 async function openReplay(page: Page): Promise<Page> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
   await seedArchive(page, botGameArchive());
   await speedUpAnimations(page);
-  await openYutArchive(page);
+  await clickYutArchive(page);
+  await toss3dReady(page);
+  await expect(page.locator("[data-yut-board]")).toBeVisible();
   return page;
 }
 
@@ -1366,7 +1377,6 @@ test(
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     const review = await openReplay(page);
-    await toss3dReady(review);
     // 끝 걸음으로 연다: 마지막 던지기가 멈춘 모습, 굴린 적 없음
     await expect(mat(review)).toHaveAttribute("data-toss", "done");
     expect(await tossPlays(review)).toBe(0);
@@ -1430,7 +1440,6 @@ test("윷놀이 다시 보기: 자동 재생은 던지기 연출이 끝나고 �
   tag: "@only-desktop",
 }, async ({ page }) => {
   const review = await openReplay(page);
-  await toss3dReady(review);
   await review.getByRole("button", { name: "처음" }).click();
   await review.getByRole("button", { name: "자동 재생" }).click();
   await fastForwardUntil(
