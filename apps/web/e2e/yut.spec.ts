@@ -1310,8 +1310,8 @@ async function openYutArchive(page: Page): Promise<void> {
 
 /**
  * 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다. 판은 누른 직후 그려지지만, 곧이어 3D 멍석을 붙이며
- * GPU 없는 CI에서는 페이지가 몇 초 멈춘다(`toss3dReady`). 그 사이에는 판이 있는지도 물을 수 없으니 3D 준비를 먼저
- * 기다리고 판을 본다(2026-12-11 CI에서 판이 그려진 0.4초 뒤부터 5초 멈춰 기본 5초 기다림이 실패했다)
+ * GPU 없는 CI에서는 페이지가 몇 초 멈춘다(`toss3dReady`, docs/37 14-7). 그 사이에는 판이 있는지도 물을 수 없으니 3D
+ * 준비를 먼저 기다리고 판을 본다. 준비 표시 뒤 캔버스를 넘기는 프레임에서도 멈출 수 있어 판 확인도 같은 안전 상한을 둔다
  */
 async function openReplay(page: Page): Promise<Page> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -1320,7 +1320,9 @@ async function openReplay(page: Page): Promise<Page> {
   await speedUpAnimations(page);
   await clickYutArchive(page);
   await toss3dReady(page);
-  await expect(page.locator("[data-yut-board]")).toBeVisible();
+  await expect(page.locator("[data-yut-board]")).toBeVisible({
+    timeout: 30_000,
+  });
   return page;
 }
 
