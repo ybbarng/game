@@ -1,8 +1,9 @@
 // 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 「복기」 「해설 평가 읽기」 장면 고르기(docs/60-curriculum-minhwatu.md M13).
 //
 // 고정 씨앗으로 둔 판의 내 차례(선 차례) 장면에서, 다시 보기 해설이 쓰는 셈 그대로 고수 컴퓨터의 수(`explainMinhwatu`와 같은
-// 씨앗)와 손패의 다른 수를 견준다. 두 수의 중수 어림 값(`greedyValue`)이 모두 정수이고(글에 반올림 없이 보이게), 보기가 셋 넘고
-// 정답이 나쁜 수가 아닌 장면을 모은 뒤, 묶음 검사(글 보기 지름길·정답 쏠림·순위 지름길)를 지나는 조합을 고른다. 한 판에서 하나만.
+// 씨앗)와 손패의 다른 수를 견준다. 두 수의 중수 어림 값(`greedyValue`)이 모두 정수이고(글에 반올림 없이 보이게), 정답이 괜찮은
+// 수나 아쉬운 수인 장면(`verdictUsable`)을 모은 뒤, 묶음 검사(글 보기 지름길·정답 쏠림·순위 지름길·값을 함께 쓰는 지름길)를 지나는
+// 조합을 고른다. 한 판에서 하나만.
 // 고른 문제마다 실제 해설 함수의 평가가 바른 셈과 같은지는 bench가 본다(`explainAgrees`).
 
 import { createRng } from "@game/core/rng";
@@ -21,6 +22,7 @@ import { explainMinhwatu } from "../kit";
 import { plainMoves, reviewScenes } from "./review-select-suite";
 import {
   type VerdictCase,
+  valueShortcutHits,
   verdictLabel,
   verdictOptions,
   verdictUsable,
@@ -82,7 +84,7 @@ export function explainAgrees(c: VerdictCase): boolean {
   );
 }
 
-/** 후보 모으기: 정수 어림 값, 보기 셋 넘게, 정답이 나쁜 수가 아닌 (내 수, 고수의 수) 짝 모두 */
+/** 후보 모으기: 정수 어림 값, 정답이 괜찮은 수나 아쉬운 수인 (내 수, 고수의 수) 짝 모두 */
 export function collectVerdict(
   p: VerdictSelectParams,
   log?: (line: string) => void,
@@ -129,20 +131,25 @@ export const verdictProblem = (c: VerdictCase) => {
 /**
  * 묶음에서 걸리는 곳(없으면 빈 배열): 평가 이름으로 고르고 빼는 지름길, 한 평가가 정답의 반을 넘는 쏠림, 순위 지름길(가장 좋은·
  * 나쁜 평가, 가운데, k번째). 보기가 차례 있는 평가 이름이라 화면에서는 원래 차례나 거꾸로만 보여, 화면 자리·글자 수로 찍는 지름길과
- * 화면 자리 쏠림은 보지 않고 순위 지름길로 본다(배우기 시험 틀 `tutorial/answer-slots.ts` `groupFaultsOf`와 같다)
+ * 화면 자리 쏠림은 보지 않고 순위 지름길로 본다(배우기 시험 틀 `tutorial/answer-slots.ts` `groupFaultsOf`와 같다). 경계 값을
+ * 모르고 두 값만 보는 지름길(`VALUE_SHORTCUTS`: 부호만 보기, 차이가 크면 더 나쁜 쪽)도 본다
  */
 export function verdictFaults(cases: readonly VerdictCase[]): string[] {
   const problems = cases.map(verdictProblem);
   // 화면 자리(「화면 첫·마지막 보기」, 「pos k째로」)와 글자 수(「가장 짧은·긴 보기」)로 찍는 지름길
   const byScreen = /pos |화면 |짧은 보기|긴 보기/;
+  const hits = [
+    ...rankShortcutHits(
+      problems.map((q) => ({ rank: q.answer, count: q.options.length })),
+    ),
+    ...valueShortcutHits(cases),
+  ]
+    .filter((h) => !guessMissesEnough(h.hits, h.total))
+    .map((h) => `${h.name} ${h.hits}/${h.total}`);
   return [
     ...optionShortcutFaults(problems).filter((f) => !byScreen.test(f)),
     ...answerSpreadFaults(problems).filter((f) => f.startsWith("정답 ")),
-    ...rankShortcutHits(
-      problems.map((q) => ({ rank: q.answer, count: q.options.length })),
-    )
-      .filter((h) => !guessMissesEnough(h.hits, h.total))
-      .map((h) => `${h.name} ${h.hits}/${h.total}`),
+    ...hits,
   ];
 }
 
@@ -199,6 +206,12 @@ export function pickVerdict(
           }
           return hits >= (p.count * 2) / 3 - 1e-9;
         })
+      )
+        continue;
+      if (
+        valueShortcutHits([...chosen, c]).some(
+          (h) => h.hits >= (p.count * 2) / 3 - 1e-9,
+        )
       )
         continue;
       chosen.push(c);

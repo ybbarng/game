@@ -2,7 +2,7 @@
  * 민화투 배우기 고급 판단 「복기」 단원(docs/60-curriculum-minhwatu.md 4절, M13).
  * - 설명 쪽에서 다시 보기 해설의 평가 뜻(고수와 같은 수면 좋은 수, 다르면 중수 어림 값 차이로 나눈다)과 그 평가의 한계를
  *   가르치고, 「해설 평가 읽기」 문제(review-verdict.ts)에서 해설이 붙일 평가를 고른 뒤, 「나쁜 수 찾기」 문제에서 정해 둔 판의
- *   한 차례를 다시 보며 내면 가장 손해인 카드를 찾는다. 두 문제 묶음이 이 단원의 미션이다.
+ *   한 차례를 다시 보며 내면 가장 손해인 카드를 찾는다. 이 단원에는 미션이 없고 이 두 문제 묶음만 있다.
  * - 문제의 장면은 bench 기록(review-bench.json)에서 읽는다. 장면 고르기 도구(review-select-suite.ts)가 고정 씨앗으로 컴퓨터끼리
  *   둔 판에서 골랐고, 정답은 컴퓨터 비교(굴려 보기 평균이 손패의 모든 수 가운데 꼴찌이고 다른 보기보다 기준 넘게 낮은 수)로
  *   정했다. 다시 보기 해설(`explainMinhwatu`)은 정답 기준으로 쓰지 않는다.
@@ -315,12 +315,18 @@ export const REVIEW_STEP_VERDICT = new Map<
 /** 그 틀린 생각이 낸 평가를 짚는 문장 */
 const WRONG_LINES: Record<
   Exclude<VerdictWay, "right">,
-  (label: string) => string
+  (label: string, say: Say) => string
 > = {
-  reversed: (label) =>
-    `거꾸로 내 수에서 고수의 수를 빼면, 내 수가 작을 때는 손해가 없어 보이고 클 때는 그 차이만큼 손해로 보여 ${ro(label)} 잘못 읽어요.`,
+  swapped: (label) =>
+    `괜찮은 수와 아쉬운 수의 구간을 맞바꿔 기억하면 ${ro(label)} 잘못 읽어요.`,
+  shiftedUp: (label, say) =>
+    `경계를 한 칸씩 밀려 기억해 좋은 수를 ${say(reviewFact.verdictStep("fine"))} 이하로 보면 ${ro(label)} 잘못 읽어요.`,
+  shiftedDown: (label, say) =>
+    `경계를 한 칸씩 당겨 기억해 괜찮은 수를 ${say(reviewFact.verdictStep("good"))} 이하로 보면 ${ro(label)} 잘못 읽어요.`,
   strict: (label) =>
     `차이가 경계 값과 같을 때 그 위 평가에 넣지 않으면 ${ro(label)} 잘못 읽어요.`,
+  reversed: (label) =>
+    `거꾸로 내 수에서 고수의 수를 빼면 손해가 없어 보여 ${ro(label)} 잘못 읽어요.`,
   alwaysBad: () => "고수와 다른 수라고 모두 나쁜 수는 아니에요.",
 };
 
@@ -336,26 +342,20 @@ function verdictQuiz(index: number): Quiz {
     const mine = `가 카드(${say(quizFact.card(c.mine.card))})`;
     const expert = `나 카드(${say(quizFact.card(c.expert.card))})`;
     // 근거 항목은 글에 나오는 차례대로 센다(시험이 글 속 차례와 견준다)
+    // 정답은 괜찮은 수나 아쉬운 수뿐이다(review-verdict.ts `verdictUsable`)
     const range = () =>
-      right === "good"
-        ? `${say(reviewFact.verdictStep("good"))} 이하라`
-        : right === "fine"
-          ? `${say(reviewFact.verdictStep("good"))}보다 크고 ${say(reviewFact.verdictStep("fine"))} 이하라`
-          : `${say(reviewFact.verdictStep("fine"))}보다 크고 ${say(reviewFact.verdictStep("slip"))} 이하라`;
-    const gap = () => {
-      if (a >= b)
-        return `가 카드의 어림 값이 나 카드보다 작지 않으니, 고수와 다른 수라도 ${copula(label)}.`;
-      const loss = say(reviewFact.loss(c, index));
-      return `가 카드가 나 카드보다 어림 값이 ${loss} 작고, 그 차이가 ${range()} ${copula(label)}.`;
-    };
+      right === "fine"
+        ? `${say(reviewFact.verdictStep("good"))}보다 크고 ${say(reviewFact.verdictStep("fine"))} 이하라`
+        : `${say(reviewFact.verdictStep("fine"))}보다 크고 ${say(reviewFact.verdictStep("slip"))} 이하라`;
     const intro = `${obj(mine)} 냈고 고수라면 ${obj(expert)} 내니, 두 수의 어림 값을 견줘요.`;
-    const gapLine = gap();
+    const loss = say(reviewFact.loss(c, index));
+    const gapLine = `가 카드가 나 카드보다 어림 값이 ${loss} 작고, 그 차이가 ${range()} ${copula(label)}.`;
     const seen = new Set([right]);
     const wrong = WRONG_WAYS.flatMap((w) => {
       const v = verdictWith(w, a, b);
       if (seen.has(v)) return [];
       seen.add(v);
-      return [WRONG_LINES[w as Exclude<VerdictWay, "right">](verdictLabel(v))];
+      return [WRONG_LINES[w](verdictLabel(v), say)];
     });
     return {
       kind: "quiz",

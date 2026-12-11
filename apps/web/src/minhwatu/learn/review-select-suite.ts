@@ -51,12 +51,9 @@ import {
 import { applyMove, expertMove, rollout, worldOf } from "./yak-rollout-suite";
 import { EXPERT_SEEDS, playedScenes, sceneProblems } from "./yak-select-suite";
 
-/** 보기로 쓸 수 있는 수: 고르기 칸 없이 카드 한 장으로 정해지는 수(바닥에 같은 달이 둘인 카드는 뺀다) */
+/** 보기로 쓸 수 있는 수: 고르기 칸 없이 카드 한 장으로 정해지는 수(바닥에 같은 달이 둘인 카드는 고르기 칸이 붙어 빠진다) */
 export function plainMoves(scene: YakScene): Move[] {
-  const all = movesOf(scene);
-  return all.filter(
-    (m) => !m.target && all.filter((x) => x.card === m.card).length === 1,
-  );
+  return movesOf(scene).filter((m) => !m.target);
 }
 
 /**

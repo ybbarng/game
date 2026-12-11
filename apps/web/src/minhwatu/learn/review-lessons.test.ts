@@ -11,6 +11,7 @@ import {
 } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
+import type { Verdict } from "@/game/kit";
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
@@ -47,9 +48,13 @@ import {
   reviewSelector,
 } from "./review-select-suite";
 import {
+  BOUNDARY_WAYS,
+  VERDICTS as VERDICTS_ORDER,
+  valueShortcutHits,
   verdictLabel,
   verdictOptions,
   verdictWith,
+  WAY_NAMES,
   WRONG_WAYS,
 } from "./review-verdict";
 import { greedyOf, verdictFaults } from "./review-verdict-suite";
@@ -62,6 +67,7 @@ import { CAPTION, pileLabel, ROW_NAMES } from "./yak-lessons";
 import {
   ME,
   type Move,
+  movesOf,
   problemKey,
   sameMove,
   screenOrder,
@@ -196,6 +202,13 @@ describe("장면 고르기 기준", () => {
         expect(Math.round((g?.diff ?? 0) * 10) / 10).toBeGreaterThan(5);
         expect(g?.diff).toBeGreaterThan(SE_TIMES * (g?.se ?? Infinity));
       }
+    },
+  );
+
+  it.each(CASES)(
+    "%s: 장면에 고르기 칸이 붙는 수가 없어, 굴린 수(고르기 칸 없는 수)가 손패의 모든 수와 같다",
+    (_n, p) => {
+      expect(plainMoves(p.scene)).toEqual(movesOf(p.scene));
     },
   );
 
@@ -358,46 +371,102 @@ describe("해설 평가 읽기 문제", () => {
   );
 
   it.each(VCASES)(
-    "%s: 개념 짝 — 바른 셈은 정답을 고르고, 이 개념을 모르는 풀이(고수와 다르면 나쁜 수)는 틀린다. 단원의 다른 개념(내주기·지키기)은 이 셈에 들지 않아 그것만 모르는 풀이는 정답을 고른다",
+    "%s: 화면 정답은 바른 셈의 평가이고, 그 평가는 괜찮은 수나 아쉬운 수다",
     (_n, c) => {
-      const i = VERDICTS.indexOf(c);
-      const step = stepOfCase(i);
+      const step = stepOfCase(VERDICTS.indexOf(c));
       const right = verdictWith("right", c.mineValue, c.expertValue);
       expect(step.options[step.answer]).toBe(verdictLabel(right));
-      expect(verdictWith("alwaysBad", c.mineValue, c.expertValue)).not.toBe(
-        right,
-      );
-      expect(right).not.toBe("bad");
+      expect(["fine", "slip"]).toContain(right);
     },
   );
 
+  // 해설이 쓰는 차이(고수 − 내 수)를 바른 경계로 다시 나눈 평가와 견줄 때 쓰는 값
+  const lossesOf = () => VERDICTS.map((c) => c.expertValue - c.mineValue);
+
+  it("개념 짝: 경계 값을 헷갈리는 셈 셋(구간 맞바꾸기·한 칸 밀려 읽기·한 칸 당겨 읽기)은 여섯 문제를 하나도 맞히지 못한다", () => {
+    for (const way of BOUNDARY_WAYS) {
+      const hits = VERDICTS.filter(
+        (c) =>
+          verdictWith(way, c.mineValue, c.expertValue) ===
+          verdictWith("right", c.mineValue, c.expertValue),
+      ).length;
+      expect(hits, WAY_NAMES[way]).toBe(0);
+    }
+  });
+
+  it("개념 짝: 바른 경계로 나누면 여섯 문제를 모두 맞히고, 단원의 다른 개념(내주기·지키기)은 이 셈에 들지 않는다", () => {
+    const right = lossesOf().map((loss) =>
+      loss <= VERDICT_STEPS.good
+        ? "good"
+        : loss <= VERDICT_STEPS.fine
+          ? "fine"
+          : loss <= VERDICT_STEPS.slip
+            ? "slip"
+            : "bad",
+    );
+    expect(
+      VERDICTS.map((c) => verdictWith("right", c.mineValue, c.expertValue)),
+    ).toEqual(right);
+    expect(VERDICTS.every((c) => c.mineValue < c.expertValue)).toBe(true);
+  });
+
   it.each(VCASES)(
-    "%s: 보기는 셋 넘고, 정답 말고는 이름 붙은 틀린 생각(방향 거꾸로·경계 불포함·고수와 다르면 나쁜 수)이 낸 평가뿐이며, 좋은 수부터 차례로 둔다",
+    "%s: 보기는 네 평가 모두이고, 정답 말고는 이름 붙은 틀린 생각이 낸 평가뿐이며, 정답 양옆 평가는 경계 값을 헷갈리는 셈이 낸다",
     (_n, c) => {
       const step = stepOfCase(VERDICTS.indexOf(c));
-      const right = verdictLabel(
-        verdictWith("right", c.mineValue, c.expertValue),
-      );
+      const right = verdictWith("right", c.mineValue, c.expertValue);
       const named = new Set(
         WRONG_WAYS.map((w) =>
           verdictLabel(verdictWith(w, c.mineValue, c.expertValue)),
         ),
       );
-      expect(step.options.length).toBeGreaterThanOrEqual(3);
       expect(step.ordered).toBe(true);
+      expect(step.options).toEqual([
+        "좋은 수",
+        "괜찮은 수",
+        "아쉬운 수",
+        "나쁜 수",
+      ]);
       for (const o of step.options)
-        if (o !== right) expect(named.has(o), o).toBe(true);
+        if (o !== verdictLabel(right)) expect(named.has(o), o).toBe(true);
+      const at = VERDICTS_ORDER.indexOf(right);
+      const boundary = new Set(
+        BOUNDARY_WAYS.map((w) => verdictWith(w, c.mineValue, c.expertValue)),
+      );
+      expect(boundary.has(VERDICTS_ORDER[at - 1] as Verdict)).toBe(true);
+      expect(boundary.has(VERDICTS_ORDER[at + 1] as Verdict)).toBe(true);
       expect(step.options).toEqual(
         verdictOptions(c.mineValue, c.expertValue).options.map(verdictLabel),
       );
     },
   );
 
-  it("묶음 검사: 글 보기 지름길·정답 쏠림·순위 지름길(가장 좋은·나쁜 평가, 가운데, k번째)이 모두 3분의 2 미만이고, 내 수가 큰 장면과 작은 장면이 섞인다", () => {
+  it("정답은 괜찮은 수 셋·아쉬운 수 셋이고, 문제마다 차이가 놓인 구간이 정답 평가의 구간이다", () => {
+    const answers = VERDICTS.map((c) =>
+      verdictWith("right", c.mineValue, c.expertValue),
+    );
+    expect(answers.filter((v) => v === "fine")).toHaveLength(3);
+    expect(answers.filter((v) => v === "slip")).toHaveLength(3);
+    lossesOf().forEach((loss, i) => {
+      if (answers[i] === "fine") {
+        expect(loss).toBeGreaterThan(VERDICT_STEPS.good);
+        expect(loss).toBeLessThanOrEqual(VERDICT_STEPS.fine);
+      } else {
+        expect(loss).toBeGreaterThan(VERDICT_STEPS.fine);
+        expect(loss).toBeLessThanOrEqual(VERDICT_STEPS.slip);
+      }
+    });
+  });
+
+  it("묶음 검사: 글 보기 지름길·정답 쏠림·순위 지름길(가장 좋은·나쁜 평가, 가운데, k번째)과 값을 함께 쓰는 지름길(부호만 보기, 차이가 크면 더 나쁜 쪽)이 모두 3분의 2 미만이다", () => {
     expect(verdictFaults(VERDICTS)).toEqual([]);
-    const bigger = VERDICTS.filter((c) => c.mineValue > c.expertValue).length;
-    expect(bigger).toBeGreaterThan(0);
-    expect(bigger).toBeLessThan(VERDICTS.length);
+    for (const h of valueShortcutHits(VERDICTS))
+      expect(h.hits, h.name).toBeLessThan((h.total * 2) / 3);
+  });
+
+  it("값 지름길 「부호만 보고」는 내 수가 작으면 양 끝 아닌 보기 둘 가운데 하나를 찍어 문제마다 반을 맞힌다", () => {
+    const sign = valueShortcutHits(VERDICTS)[0];
+    expect(sign?.hits).toBe(3);
   });
 
   it("「나쁜 수 찾기」 문제에서 이 개념(해설 평가 읽기)만 모르는 풀이는 그 판정에 들지 않아 정답을 고른다", () => {
