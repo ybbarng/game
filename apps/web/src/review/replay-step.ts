@@ -19,10 +19,8 @@ export function showStep(
 
 /**
  * 한 걸음 앞으로. 끝이면 null, 아니면 지금 화면에 붙은 다시 보기를 돌려준다.
- * 게임 화면(마이티·하트)은 받은 걸음을 줄 세워 사건마다 머물며 차례로 보인다(프렌드 선언 3초 등).
- * 앞 걸음을 다 보이기 전에 또 누르면 화면이 걸음 수보다 뒤처져, 걸음 수·상황판은 카드 내기인데
- * 판 가운데 글은 「프렌드를 정하는 중…」으로 남는다. 그래서 화면이 쉬고 있을 때만 그 걸음 사건을 연출로 흘려보내고,
- * 아직 보이는 중이면 다음 걸음을 바로 붙인다
+ * 게임 화면은 걸음마다 연출 시간을 머물러, 앞 걸음 연출이 남았을 때 그 뒤에 줄 세우면 화면이 걸음 수보다 뒤처진다.
+ * 그래서 앞 걸음은 끝난 상태로 붙이고(남은 연출 시간만 건너뜀) 새 걸음은 늘 연출로 보인다
  */
 export function stepForward(
   table: Pick<ReplayTable, "kit" | "attach" | "isIdle">,
@@ -31,9 +29,9 @@ export function stepForward(
   seatNames: string[] | null,
 ): AnyReplayHost | null {
   if (host.index >= host.last) return null;
-  if (table.isIdle()) {
-    host.forward();
-    return host;
-  }
-  return showStep(table, replayed, host.seat, seatNames, host.index + 1);
+  const shown = table.isIdle()
+    ? host
+    : showStep(table, replayed, host.seat, seatNames, host.index);
+  shown.forward();
+  return shown;
 }

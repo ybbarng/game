@@ -55,6 +55,9 @@ function archived(
   };
 }
 
+/** 연달아 넘길 걸음 수. 두 게임 모두 첫 턴이 끝나는 걸음(trickWon)을 지나도록 넉넉히 */
+const STEPS = 40;
+
 const CASES = [
   {
     game: "mighty",
@@ -65,9 +68,9 @@ const CASES = [
         presetRules("standard5"),
         41,
         heuristicBot,
-        30,
+        STEPS + 5,
       ),
-    shown: () => useGame.getState().view,
+    shown: () => useGame.getState(),
   },
   {
     game: "hearts",
@@ -78,9 +81,9 @@ const CASES = [
         { ...WINDOWS_RULES, endScore: 30 },
         3,
         heartsNormalBot,
-        30,
+        STEPS + 5,
       ),
-    shown: () => useHearts.getState().view,
+    shown: () => useHearts.getState(),
   },
 ] as const;
 
@@ -99,14 +102,37 @@ describe("다시 보기: 한 걸음 앞으로", () => {
       if (!table) throw new Error(`${game} 다시 보기 표가 없다`);
       const replayed = replayArchive(table.kit, archive());
       expect(replayed.error).toBeNull();
-      expect(replayed.states.length).toBeGreaterThan(25);
+      expect(replayed.states.length).toBeGreaterThan(STEPS);
       let host: AnyReplayHost | null = showStep(table, replayed, 0, null, 0);
-      for (let k = 0; k < 24; k++) {
+      for (let k = 0; k < STEPS; k++) {
         host = stepForward(table, host, replayed, null);
         if (!host) throw new Error("기록 끝에 닿았다");
         expect(host.index).toBe(k + 1);
-        expect(shown()).toEqual(host.current());
+        expect(shown().view).toEqual(host.current());
       }
+    });
+
+    it(`${game}: 연출이 끝나기 전에 넘긴 걸음도 그 걸음의 연출을 보인다(사건 글·발표 상자, 턴을 마친 카드)`, () => {
+      const table = replayTableFor(game);
+      if (!table) throw new Error(`${game} 다시 보기 표가 없다`);
+      const replayed = replayArchive(table.kit, archive());
+      let host: AnyReplayHost | null = showStep(table, replayed, 0, null, 0);
+      const trickSteps: number[] = [];
+      for (let k = 0; k < STEPS; k++) {
+        host = stepForward(table, host, replayed, null);
+        if (!host) throw new Error("기록 끝에 닿았다");
+        const events = replayed.events[host.index] as { type: string }[];
+        expect(shown().events).toEqual(events);
+        if (events.some((e) => e.type === "trickWon")) {
+          trickSteps.push(host.index);
+          // 이긴 카드를 바닥에 잠시 남기는 연출
+          expect(shown().shownTrick).toEqual(
+            (host.current() as { tricks: unknown[] }).tricks.at(-1),
+          );
+        }
+      }
+      // 턴이 끝나는 걸음을 실제로 지났는지(지나지 않으면 위 확인이 빈다)
+      expect(trickSteps.length).toBeGreaterThan(0);
     });
 
     it(`${game}: 화면이 쉬고 있으면 같은 다시 보기에 그 걸음 사건을 흘려보낸다(카드 내는 연출이 돈다)`, () => {
