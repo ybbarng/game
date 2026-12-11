@@ -32,6 +32,7 @@ export function explainHearts(
   const situation: string[] = [];
   const reasons: string[] = [];
   let verdict: Verdict | null = null;
+  let expert: Action | undefined;
 
   if (decision?.kind === "pass") {
     situation.push(
@@ -58,6 +59,7 @@ export function explainHearts(
       const best = sorted[0];
       const chosen = values.find((v) => v.card === action.card);
       if (best && chosen) {
+        expert = { type: "play", card: best.card };
         verdict = verdictOf(Math.max(0, best.mean - chosen.mean), STEPS);
         reasons.push(
           `남의 패를 ${PLAY_WORLDS}가지로 추측해 끝까지 둬 보면 ${topic(cardLabel(action.card))} 평균 ${signed(chosen.mean)}점이에요(다른 사람 평균보다 덜 먹은 점수).`,
@@ -76,8 +78,11 @@ export function explainHearts(
             .join(", ")}`,
         );
       }
-    } else if (values?.length === 1)
+    } else if (values?.length === 1) {
       reasons.push("낼 수 있는 카드가 하나뿐이에요.");
+      const only = values[0];
+      if (only) expert = { type: "play", card: only.card };
+    }
     const done = after?.round.tricks[state.round.tricks.length];
     if (done) {
       const points = pointsOf(
@@ -89,5 +94,8 @@ export function explainHearts(
       );
     }
   }
-  return { situation, verdict, reasons };
+  // 견준 카드가 있을 때만 둔다(없는 걸음은 상황판이 고수를 따로 돌린다)
+  return expert === undefined
+    ? { situation, verdict, reasons }
+    : { situation, verdict, reasons, expert };
 }

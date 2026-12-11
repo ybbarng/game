@@ -136,6 +136,12 @@ export interface Commentary {
   verdict: Verdict | null;
   /** 판단과 근거 */
   reasons: string[];
+  /**
+   * 근거가 「가장 좋은 수」·「고수라면」으로 견준 수(행동). 상황판 「고수라면:」 줄은 이것을 그대로 보인다
+   * (같은 걸음에 고수를 따로 돌리면 씨앗·추측 판이 달라 다른 수가 나올 수 있다, `review/expert-move.ts`).
+   * 견준 수를 말하지 않는 걸음은 두지 않는다
+   */
+  expert?: unknown;
 }
 
 /**

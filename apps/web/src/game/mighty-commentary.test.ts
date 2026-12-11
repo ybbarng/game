@@ -71,6 +71,47 @@ describe("마이티 다시 보기 해설", () => {
     expect(pass.verdict).toBe("good");
   });
 
+  it("공약: 낫다고 말한 쪽(출마·포기)을 견준 수로 내놓는다", () => {
+    const state = createMatch({ rules, seed: 1 }).state;
+    const seat = state.round.beginner;
+    const c = explainMighty(
+      state,
+      { seat, action: { type: "pass" } },
+      null,
+      1,
+      name,
+    );
+    const said = c.reasons.join(" ");
+    expect(said).toContain("평균 돈");
+    const bidSaid = said.includes("출마 쪽이");
+    expect(bidSaid || said.includes("포기 쪽이")).toBe(true);
+    expect((c.expert as { type: string }).type).toBe(bidSaid ? "bid" : "pass");
+  });
+
+  it("처음 부르는 사람이 포기할 수 없는 규칙이면 포기와 견주지 않고 출마를 견준 수로 낸다", () => {
+    const state = createMatch({
+      rules: { ...rules, firstBidderMayPass: false },
+      seed: 1,
+    }).state;
+    const seat = state.round.beginner;
+    const decision = viewOf(state, seat).decision;
+    expect(decision?.kind === "election" && decision.canPass).toBe(false);
+    const goal = { kiruda: "S", score: 13 } as const;
+    const c = explainMighty(
+      state,
+      { seat, action: { type: "bid", goal } },
+      null,
+      1,
+      name,
+    );
+    const said = c.reasons.join(" ");
+    expect(said).toContain("처음 부르는 사람이라 포기할 수 없어요.");
+    expect(said).not.toContain("포기 쪽이");
+    expect(c.verdict).toBeNull();
+    expect((c.expert as { type: string }).type).toBe("bid");
+    expect(commentaryProblems(commentaryLines(c))).toEqual([]);
+  });
+
   it("카드 내기: 수마다 평균 돈을 견주고, 턴이 끝나면 누가 먹었는지 말한다", () => {
     // 실제 판을 중수 봇으로 두어 세 번째 턴의 마지막 카드 직전까지 간다.
     let state = createMatch({ rules, seed: 7 }).state;

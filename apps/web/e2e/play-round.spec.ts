@@ -152,6 +152,35 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     timeout: 15_000,
   });
   await page.screenshot({ path: testInfo.outputPath("10-replay.png") });
+  // 상황판 「고수라면:」과 해설은 같은 수를 말한다: 해설이 둔 수가 가장 좋다면 「(같다)」, 다른 수가 가장 좋다면 「(같다)」가 아니다
+  const board = page.getByRole("complementary", { name: "상황판" });
+  let compared = 0;
+  let differs = 0;
+  for (let k = 0; k < 12 && compared < 3; k++) {
+    const before = await board.textContent();
+    await forward.click();
+    await expect.poll(() => board.textContent()).not.toBe(before);
+    await expect(board.getByText("생각하는 중…")).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await expect(board.getByText("해설을 계산하는 중…")).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    // 휴대폰은 해설 근거가 접혀 있어 숨은 글까지 읽는다. 「(같다)」는 「고수라면:」 줄에만 붙는다
+    const text = (await board.textContent()) ?? "";
+    if (/가장 좋은 수예요/.test(text)) {
+      expect(text).toContain("(같다)");
+      compared++;
+    } else if (/가장 좋은 수는/.test(text)) {
+      expect(text).not.toContain("(같다)");
+      compared++;
+      if (differs++ === 0)
+        await page.screenshot({
+          path: testInfo.outputPath("11-replay-expert-differs.png"),
+        });
+    }
+  }
+  expect(compared).toBeGreaterThan(0);
   // 복기 기록을 파일로 내보낸다.
   await page.getByRole("button", { name: "다시 보기 나가기" }).click();
   await page.getByRole("button", { name: "← 목록" }).click();
