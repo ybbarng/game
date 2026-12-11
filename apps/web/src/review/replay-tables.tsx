@@ -48,6 +48,10 @@ const trickPlayed: ReplayTable["played"] = (state) => {
   };
 };
 
+/** 마이티·하트 화면이 받은 걸음을 다 보였나(연출 줄이 비고 머무는 중도 아님) */
+const trickIdle = (s: { busy: boolean; queue: readonly unknown[] }) =>
+  !s.busy && s.queue.length === 0;
+
 const trickHands: ReplayTable["hands"] = (state) =>
   (state as TrickState).round.hands;
 
@@ -89,7 +93,8 @@ const mightyReplayTable: ReplayTable = {
     useGame
       .getState()
       .attachReplay(host as unknown as AttachableHost, seatNames),
-  useIdle: () => useGame((s) => !s.busy && s.queue.length === 0),
+  useIdle: () => useGame(trickIdle),
+  isIdle: () => trickIdle(useGame.getState()),
   pauseMs: 120,
   Table: MightyReplayTable,
   spans: trickSpans,
@@ -102,7 +107,8 @@ const heartsReplayTable: ReplayTable = {
   kit: heartsKit as unknown as AnyKit,
   attach: (host, seatNames) =>
     useHearts.getState().attachReplay(host as unknown as HeartsHost, seatNames),
-  useIdle: () => useHearts((s) => !s.busy && s.queue.length === 0),
+  useIdle: () => useHearts(trickIdle),
+  isIdle: () => trickIdle(useHearts.getState()),
   pauseMs: 120,
   Table: HeartsReplayTable,
   spans: trickSpans,

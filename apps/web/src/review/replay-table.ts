@@ -68,6 +68,8 @@ export interface ReplayTable {
   ): void;
   /** 화면이 받은 사건을 다 보여 줬나(자동 재생이 다음 걸음으로 간다) */
   useIdle(): boolean;
+  /** 지금 화면이 쉬고 있나(`useIdle`과 같은 판정을 누른 그 순간에 읽는다) */
+  isIdle(): boolean;
   /** 자동 재생: 화면이 쉰 뒤 다음 걸음까지(ms) */
   pauseMs: number;
   Table: ComponentType<ReplayTableProps>;
