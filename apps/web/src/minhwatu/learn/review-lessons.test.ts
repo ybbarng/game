@@ -451,6 +451,19 @@ describe("해설 평가 읽기 문제", () => {
     });
   });
 
+  it("차이가 경계 값과 같은 문제의 풀이는 경계 불포함이 낸 오답을 짚는다", () => {
+    const onBoundary = VERDICTS.filter(
+      (c) =>
+        verdictWith("strict", c.mineValue, c.expertValue) !==
+        verdictWith("right", c.mineValue, c.expertValue),
+    );
+    expect(onBoundary).toHaveLength(3);
+    for (const c of onBoundary)
+      expect(stepOfCase(VERDICTS.indexOf(c)).explain).toContain(
+        "차이가 경계 값과 같을 때 그 위 평가에 넣지 않으면",
+      );
+  });
+
   it("묶음 검사: 글 보기 지름길·정답 쏠림·순위 지름길(가장 좋은·나쁜 평가, 가운데, k번째)과 값을 함께 쓰는 지름길(부호만 보기, 차이가 크면 더 나쁜 쪽)이 모두 3분의 2 미만이다", () => {
     expect(verdictFaults(VERDICTS)).toEqual([]);
     for (const h of valueShortcutHits(VERDICTS))

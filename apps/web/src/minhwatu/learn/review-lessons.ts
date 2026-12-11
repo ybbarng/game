@@ -330,6 +330,13 @@ const WRONG_LINES: Record<
   alwaysBad: () => "고수와 다른 수라고 모두 나쁜 수는 아니에요.",
 };
 
+/** 풀이가 틀린 생각을 짚는 차례. 같은 평가를 낸 생각은 먼저 온 것만 짚으므로,
+ * 차이가 경계 값과 같은 문제에서 경계 불포함이 다른 생각에 가려지지 않게 맨 앞에 둔다 */
+const EXPLAIN_ORDER = [
+  "strict",
+  ...WRONG_WAYS.filter((w) => w !== "strict"),
+] as const satisfies readonly Exclude<VerdictWay, "right">[];
+
 function verdictQuiz(index: number): Quiz {
   const c = REVIEW_RECORD.verdict.problems[index];
   if (!c) throw new Error(`기록에 해설 평가 문제가 없다: ${index}`);
@@ -351,7 +358,7 @@ function verdictQuiz(index: number): Quiz {
     const loss = say(reviewFact.loss(c, index));
     const gapLine = `가 카드가 나 카드보다 어림 값이 ${loss} 작고, 그 차이가 ${range()} ${copula(label)}.`;
     const seen = new Set([right]);
-    const wrong = WRONG_WAYS.flatMap((w) => {
+    const wrong = EXPLAIN_ORDER.flatMap((w) => {
       const v = verdictWith(w, a, b);
       if (seen.has(v)) return [];
       seen.add(v);
