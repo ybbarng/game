@@ -314,11 +314,13 @@ export function rollCandidates(
       });
     if (near) {
       counts.screened++;
-      const full =
-        seen.get(c.scene) ??
-        compareReview(c.scene, plainMoves(c.scene), p.worlds, c.game);
-      seen.set(c.scene, full);
-      counts.rolled++;
+      let full = seen.get(c.scene);
+      if (!full) {
+        // 한 장면에서 판정 후보가 여럿 나와도 600번 굴려 보기는 장면마다 한 번만 한다
+        full = compareReview(c.scene, plainMoves(c.scene), p.worlds, c.game);
+        seen.set(c.scene, full);
+        counts.rolled++;
+      }
       if (reviewPasses(full, c.options)) {
         counts.passed++;
         out.push({ ...c, comparison: full });

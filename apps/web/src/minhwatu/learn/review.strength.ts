@@ -1,7 +1,7 @@
 /*
  * 민화투 「복기」 장면 고르기와 컴퓨터 비교(review-select-suite.ts, review-verdict-suite.ts). 셋이서 판을 둬 장면을 모으고,
  * 「나쁜 수 찾기」는 다 찬 조합의 후보만 모든 수를 굴려 보고 고수 컴퓨터를 돌리며, 「해설 평가 읽기」는 쓸 만한 장면마다 고수
- * 컴퓨터(다시 보기 해설과 같은 씨앗)를 돌려 몇 분 걸려
+ * 컴퓨터를 다시 보기 걸음 번호 0~20에 해당하는 씨앗마다 돌려 몇 분 걸려
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/minhwatu/learn/review.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 review-lessons.test.ts는 기록(review-bench.json)이 지금 소스 지문에 맞는지, 기록의 장면과 굴려 보기
  * 결과가 기준을 넘는지, 단원 글 숫자가 기록에서 나온 것인지 본다.
@@ -57,7 +57,7 @@ describe("민화투 복기 장면 고르기(컴퓨터 중수 셋이 둔 첫 판)
       rolled,
       passed,
     } = selectReview(REVIEW_SELECT, log);
-    const counts = `판정 후보 ${pool.length}, 거르기 지남 ${screened}, 600번 굴림 ${rolled}, 기준 넘음 ${passed}`;
+    const counts = `판정 후보 ${pool.length}, 거르기 지남 ${screened}, 600번 굴린 장면 ${rolled}, 기준 넘음 ${passed}`;
     if (!problems)
       throw new Error(
         stopped
@@ -67,7 +67,7 @@ describe("민화투 복기 장면 고르기(컴퓨터 중수 셋이 둔 첫 판)
     const verdict = selectVerdict(VERDICT_SELECT, log);
     if (!verdict.problems)
       throw new Error(
-        `해설 평가 읽기: 묶음 검사를 지나는 조합이 없다(후보 ${verdict.pool.length}개)`,
+        `해설 평가 읽기: 묶음 검사를 지나는 조합이 없다(후보 ${verdict.pool.length}개, 고수를 돌린 장면 ${verdict.counts.experts}, 걸음 번호에 따라 고수가 달라 뺀 장면 ${verdict.counts.unsteady}, 고수의 수 어림 값이 정수가 아니어서 뺀 장면 ${verdict.counts.noExpert})`,
       );
     const candidates = Object.fromEntries(
       REVIEW_CONCEPTS.map((c) => [
@@ -110,7 +110,7 @@ describe("민화투 복기 장면 고르기(컴퓨터 중수 셋이 둔 첫 판)
       expect(expertAvoids(p.scene, p.options[0] as Move)).toBe(true);
   });
 
-  it("기록의 「해설 평가 읽기」 문제마다 실제 다시 보기 해설(explainMinhwatu)이 같은 고수의 수를 들고 같은 평가를 붙인다", () => {
+  it("기록의 「해설 평가 읽기」 문제마다 실제 다시 보기 해설(explainMinhwatu)이 걸음 번호 0~20 모두에서 같은 고수의 수를 들고 같은 평가를 붙인다", () => {
     const cases = (
       RECORD as unknown as { verdict: { problems: VerdictCase[] } }
     ).verdict.problems;

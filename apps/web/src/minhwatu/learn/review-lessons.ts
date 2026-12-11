@@ -87,7 +87,7 @@ export interface ReviewRecord {
   searchLimit: number;
   candidates: Record<ReviewConcept, number>;
   screenWorlds: number;
-  /** 적은 세계로 거르기를 지난 후보 수, 600번 굴린 수, 기준을 넘은 수 */
+  /** 적은 세계로 거르기를 지난 후보 수, 600번 굴려 본 장면 수(한 장면의 후보 여럿은 한 번 굴린다), 기준을 넘은 후보 수 */
   screened: number;
   rolled: number;
   passed: number;

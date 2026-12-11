@@ -49,6 +49,7 @@ import {
 } from "./review-select-suite";
 import {
   BOUNDARY_WAYS,
+  VERDICT_CONCEPT,
   VERDICTS as VERDICTS_ORDER,
   valueShortcutHits,
   verdictLabel,
@@ -394,20 +395,11 @@ describe("해설 평가 읽기 문제", () => {
     }
   });
 
-  it("개념 짝: 바른 경계로 나누면 여섯 문제를 모두 맞히고, 단원의 다른 개념(내주기·지키기)은 이 셈에 들지 않는다", () => {
-    const right = lossesOf().map((loss) =>
-      loss <= VERDICT_STEPS.good
-        ? "good"
-        : loss <= VERDICT_STEPS.fine
-          ? "fine"
-          : loss <= VERDICT_STEPS.slip
-            ? "slip"
-            : "bad",
+  it("문제 데이터의 개념은 모두 「해설 평가 읽기」이고, 나쁜 수 찾기의 개념 묶음과 겹치지 않는다", () => {
+    expect(VERDICTS.map((c) => c.concept)).toEqual(
+      VERDICTS.map(() => VERDICT_CONCEPT),
     );
-    expect(
-      VERDICTS.map((c) => verdictWith("right", c.mineValue, c.expertValue)),
-    ).toEqual(right);
-    expect(VERDICTS.every((c) => c.mineValue < c.expertValue)).toBe(true);
+    expect(REVIEW_CONCEPTS).not.toContain(VERDICT_CONCEPT);
   });
 
   it.each(VCASES)(
@@ -447,6 +439,7 @@ describe("해설 평가 읽기 문제", () => {
     );
     expect(answers.filter((v) => v === "fine")).toHaveLength(3);
     expect(answers.filter((v) => v === "slip")).toHaveLength(3);
+    expect(VERDICTS.filter((c) => c.mineValue >= c.expertValue)).toEqual([]);
     lossesOf().forEach((loss, i) => {
       if (answers[i] === "fine") {
         expect(loss).toBeGreaterThan(VERDICT_STEPS.good);
@@ -467,10 +460,6 @@ describe("해설 평가 읽기 문제", () => {
   it("값 지름길 「부호만 보고」는 내 수가 작으면 양 끝 아닌 보기 둘 가운데 하나를 찍어 문제마다 반을 맞힌다", () => {
     const sign = valueShortcutHits(VERDICTS)[0];
     expect(sign?.hits).toBe(3);
-  });
-
-  it("「나쁜 수 찾기」 문제에서 이 개념(해설 평가 읽기)만 모르는 풀이는 그 판정에 들지 않아 정답을 고른다", () => {
-    for (const p of PROBLEMS) expect(badWith(p.scene, p.options, FULL)).toBe(0);
   });
 });
 

@@ -122,8 +122,12 @@ export function verdictUsable(mine: number, expert: number): boolean {
   );
 }
 
-/** 기록 한 문제: 장면, 내가 낸 수, 고수의 수와 두 수의 중수 어림 값 */
+/** 이 문제 묶음이 가르치는 개념(나쁜 수 찾기의 개념 묶음 `REVIEW_CONCEPTS`와 겹치지 않는다) */
+export const VERDICT_CONCEPT = "verdict" as const;
+
+/** 기록 한 문제: 가르치는 개념, 장면, 내가 낸 수, 고수의 수와 두 수의 중수 어림 값 */
 export interface VerdictCase {
+  concept: typeof VERDICT_CONCEPT;
   game: number;
   turn: number;
   scene: YakScene;

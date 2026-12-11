@@ -1,5 +1,5 @@
 {
-  "source": "bb7961b44634f996",
+  "source": "a4acbad231e82b20",
   "games": 40000,
   "seedStart": 800000,
   "worlds": 600,
@@ -892,92 +892,156 @@
     "games": 300,
     "seedStart": 860000,
     "count": 6,
-    "candidates": 684,
+    "candidates": 387,
     "problems": [
       {
+        "concept": "verdict",
         "game": 860000,
-        "turn": 2,
+        "turn": 5,
         "scene": {
-          "hand": ["01g", "01r", "02a", "03q", "08g"],
-          "floor": ["02q", "12d"],
+          "hand": ["03q", "08g"],
+          "floor": ["07r", "03p", "02p", "08q"],
           "captured": [
-            ["03r", "03g", "09r", "09p", "12a", "12r"],
-            ["04r", "04p", "10a", "10p"],
-            ["05r", "05p", "09q", "09a", "10r", "10q"]
+            [
+              "03r",
+              "03g",
+              "09r",
+              "09p",
+              "12a",
+              "12r",
+              "02a",
+              "02q",
+              "01g",
+              "01r",
+              "11g",
+              "11q"
+            ],
+            [
+              "04r",
+              "04p",
+              "10a",
+              "10p",
+              "12g",
+              "12d",
+              "07a",
+              "07q",
+              "06r",
+              "06q",
+              "04a",
+              "04q"
+            ],
+            ["05r", "05p", "09q", "09a", "10r", "10q", "01q", "01p"]
           ]
-        },
-        "mine": { "card": "01g" },
-        "expert": { "card": "03q" },
-        "mineValue": -13,
-        "expertValue": 0
-      },
-      {
-        "game": 860001,
-        "turn": 0,
-        "scene": {
-          "hand": ["02r", "02q", "04a", "05p", "06p", "07q", "09q"],
-          "floor": ["01q", "08q", "01g", "04q", "12r", "05q"],
-          "captured": [[], [], []]
-        },
-        "mine": { "card": "02q" },
-        "expert": { "card": "04a" },
-        "mineValue": 0,
-        "expertValue": 10
-      },
-      {
-        "game": 860002,
-        "turn": 3,
-        "scene": {
-          "hand": ["03g", "06q", "08a", "09p"],
-          "floor": ["02p", "06p", "09q", "08q", "03p", "05a"],
-          "captured": [
-            ["07q", "07r", "01q", "01r", "10a", "10q"],
-            ["04r", "04a", "11p", "11d", "05q", "05r"],
-            ["02r", "02a", "01p", "01g", "09a", "09r"]
-          ]
-        },
-        "mine": { "card": "06q" },
-        "expert": { "card": "03g" },
-        "mineValue": 0,
-        "expertValue": 20
-      },
-      {
-        "game": 860004,
-        "turn": 0,
-        "scene": {
-          "hand": ["01q", "03r", "04q", "05p", "06a", "06r", "06p"],
-          "floor": ["02r", "05q", "12a", "01g", "07r", "03g"],
-          "captured": [[], [], []]
-        },
-        "mine": { "card": "04q" },
-        "expert": { "card": "01q" },
-        "mineValue": 0,
-        "expertValue": 20
-      },
-      {
-        "game": 860007,
-        "turn": 0,
-        "scene": {
-          "hand": ["03q", "04a", "04r", "04q", "06p", "12a", "12r"],
-          "floor": ["02a", "09a", "11d", "02q", "04p", "11p"],
-          "captured": [[], [], []]
         },
         "mine": { "card": "03q" },
-        "expert": { "card": "04a" },
+        "expert": { "card": "08g" },
+        "mineValue": 0,
+        "expertValue": 20
+      },
+      {
+        "concept": "verdict",
+        "game": 860001,
+        "turn": 1,
+        "scene": {
+          "hand": ["02r", "02q", "05p", "06p", "07q", "09q"],
+          "floor": ["01q", "01g", "05q", "07a"],
+          "captured": [
+            ["04a", "04q"],
+            ["12d", "12r"],
+            ["06a", "06r", "08g", "08q"]
+          ]
+        },
+        "mine": { "card": "02q" },
+        "expert": { "card": "07q" },
         "mineValue": 0,
         "expertValue": 10
       },
       {
-        "game": 860008,
+        "concept": "verdict",
+        "game": 860004,
+        "turn": 5,
+        "scene": {
+          "hand": ["04q", "06a"],
+          "floor": ["07p", "12g", "09p", "02p", "11p", "06q"],
+          "captured": [
+            [
+              "03r",
+              "03g",
+              "05p",
+              "05q",
+              "12d",
+              "12a",
+              "06r",
+              "06p",
+              "01q",
+              "01p"
+            ],
+            [
+              "01r",
+              "01g",
+              "05r",
+              "05a",
+              "03q",
+              "03p",
+              "02a",
+              "02r",
+              "10a",
+              "10q",
+              "11g",
+              "11d"
+            ],
+            ["07a", "07r", "10p", "10r", "04a", "04p", "08a", "08q"]
+          ]
+        },
+        "mine": { "card": "04q" },
+        "expert": { "card": "06a" },
+        "mineValue": 0,
+        "expertValue": 10
+      },
+      {
+        "concept": "verdict",
+        "game": 860007,
         "turn": 1,
         "scene": {
-          "hand": ["01g", "01r", "02q", "06a", "08p", "12a"],
-          "floor": ["10r", "10q", "10a", "07p", "01q", "06q"],
-          "captured": [["07q", "07a"], ["03g", "03r"], ["04r", "04q"]]
+          "hand": ["03q", "04r", "04q", "06p", "12a", "12r"],
+          "floor": ["02a", "11d", "02q", "11p", "06a", "07q"],
+          "captured": [["04a", "04p"], ["03r", "03p"], ["09q", "09a"]]
         },
-        "mine": { "card": "06a" },
-        "expert": { "card": "01g" },
-        "mineValue": 10,
+        "mine": { "card": "03q" },
+        "expert": { "card": "06p" },
+        "mineValue": 0,
+        "expertValue": 10
+      },
+      {
+        "concept": "verdict",
+        "game": 860014,
+        "turn": 3,
+        "scene": {
+          "hand": ["03g", "03p", "11d", "12d"],
+          "floor": ["10p", "02p", "03r", "04r"],
+          "captured": [
+            ["02r", "02a", "08g", "08a"],
+            ["01q", "01r", "09a", "09q", "11g", "11q", "01g", "01p"],
+            ["10r", "10a", "09r", "09p", "04a", "04p", "05q", "05r"]
+          ]
+        },
+        "mine": { "card": "03p" },
+        "expert": { "card": "03g" },
+        "mineValue": 5,
+        "expertValue": 25
+      },
+      {
+        "concept": "verdict",
+        "game": 860016,
+        "turn": 0,
+        "scene": {
+          "hand": ["01g", "03p", "04a", "04p", "05a", "06a", "12r"],
+          "floor": ["12d", "03g", "11p", "04q", "10p", "07a"],
+          "captured": [[], [], []]
+        },
+        "mine": { "card": "04p" },
+        "expert": { "card": "03p" },
+        "mineValue": 0,
         "expertValue": 20
       }
     ]

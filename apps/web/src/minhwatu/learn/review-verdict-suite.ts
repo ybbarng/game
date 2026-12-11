@@ -1,10 +1,12 @@
 // 시험 도우미(bench·단위 시험에서만 불러 쓴다): 민화투 「복기」 「해설 평가 읽기」 장면 고르기(docs/60-curriculum-minhwatu.md M13).
 //
-// 고정 씨앗으로 둔 판의 내 차례(선 차례) 장면에서, 다시 보기 해설이 쓰는 셈 그대로 고수 컴퓨터의 수(`explainMinhwatu`와 같은
-// 씨앗)와 손패의 다른 수를 견준다. 두 수의 중수 어림 값(`greedyValue`)이 모두 정수이고(글에 반올림 없이 보이게), 정답이 괜찮은
+// 고정 씨앗으로 둔 판의 내 차례(선 차례) 장면에서, 다시 보기 해설이 쓰는 셈 그대로 고수 컴퓨터의 수와 손패의 다른 수를 견준다.
+// 다시 보기 화면은 해설 함수(`explainMinhwatu`)에 걸음 번호를 씨앗으로 넘기고 해설은 그 값 + 1로 고수를 돌린다. 고수의 수는
+// 씨앗에 따라 바뀔 수 있어, 걸음 번호 0~20(`REPLAY_STEPS`) 모두에서 고수가 같은 수를 고르는 장면만 쓴다(단원 글이 「고수라면
+// 나 카드를 낸다」고 단정하니). 두 수의 중수 어림 값(`greedyValue`)이 모두 정수이고(글에 반올림 없이 보이게), 정답이 괜찮은
 // 수나 아쉬운 수인 장면(`verdictUsable`)을 모은 뒤, 묶음 검사(글 보기 지름길·정답 쏠림·순위 지름길·값을 함께 쓰는 지름길)를 지나는
 // 조합을 고른다. 한 판에서 하나만.
-// 고른 문제마다 실제 해설 함수의 평가가 바른 셈과 같은지는 bench가 본다(`explainAgrees`).
+// 고른 문제마다 실제 해설 함수가 걸음 번호 0~20 모두에서 같은 고수의 수와 같은 평가를 내는지는 bench가 본다(`explainAgrees`).
 
 import { createRng } from "@game/core/rng";
 import { greedyValue, minhwatuExpertBot } from "@game/minhwatu-ai";
@@ -21,6 +23,7 @@ import {
 import { explainMinhwatu } from "../kit";
 import { plainMoves, reviewScenes } from "./review-select-suite";
 import {
+  VERDICT_CONCEPT,
   type VerdictCase,
   valueShortcutHits,
   verdictLabel,
@@ -60,37 +63,59 @@ const viewOfScene = (scene: YakScene) =>
 export const greedyOf = (scene: YakScene, m: Move) =>
   greedyValue(viewOfScene(scene), toAction(m));
 
-/** 다시 보기 해설이 그 차례에 드는 고수의 수(해설과 같은 씨앗: 판 씨앗 + 1) */
-export function commentaryExpert(scene: YakScene, seed: number): Move | null {
-  const a = minhwatuExpertBot.decide(viewOfScene(scene), { seed: seed + 1 });
+/** 다시 보기 화면이 해설 함수에 씨앗으로 넘기는 걸음 번호 가운데 보는 범위(0~20) */
+export const REPLAY_STEPS = Array.from({ length: 21 }, (_, step) => step);
+
+/** 다시 보기 해설이 그 걸음 번호에서 드는 고수의 수(해설과 같은 셈: 걸음 번호 + 1을 씨앗으로) */
+export function commentaryExpert(scene: YakScene, step: number): Move | null {
+  const a = minhwatuExpertBot.decide(viewOfScene(scene), { seed: step + 1 });
   if (a.type !== "play") return null;
   return a.target ? { card: a.card, target: a.target } : { card: a.card };
 }
 
-/** 실제 해설 함수(`explainMinhwatu`)가 그 수에 붙인 평가와 「고수라면」이 든 수가 기록과 같은가 */
-export function explainAgrees(c: VerdictCase): boolean {
-  const state = worldOf(c.scene, createRng(1));
-  const said = explainMinhwatu(
-    state,
-    { seat: ME, action: toAction(c.mine) },
-    null,
-    c.game,
-    (s) => `${s}`,
-  );
-  return (
-    said.verdict === verdictWith("right", c.mineValue, c.expertValue) &&
-    commentaryExpert(c.scene, c.game) !== null &&
-    sameMove(commentaryExpert(c.scene, c.game) as Move, c.expert)
-  );
+/** 걸음 번호 0~20 모두에서 고수가 고르는 같은 수(한 번이라도 다르면 null, 다른 수를 보면 바로 멈춘다) */
+export function steadyExpert(scene: YakScene): Move | null {
+  let first: Move | null = null;
+  for (const step of REPLAY_STEPS) {
+    const m = commentaryExpert(scene, step);
+    if (!m) return null;
+    if (!first) first = m;
+    else if (!sameMove(first, m)) return null;
+  }
+  return first;
 }
 
-/** 후보 모으기: 정수 어림 값, 정답이 괜찮은 수나 아쉬운 수인 (내 수, 고수의 수) 짝 모두 */
+/** 실제 해설 함수(`explainMinhwatu`)가 걸음 번호 0~20 모두에서 기록과 같은 평가를 붙이고 「고수라면」에 기록의 수를 드는가 */
+export function explainAgrees(c: VerdictCase): boolean {
+  const state = worldOf(c.scene, createRng(1));
+  const right = verdictWith("right", c.mineValue, c.expertValue);
+  return REPLAY_STEPS.every((step) => {
+    const said = explainMinhwatu(
+      state,
+      { seat: ME, action: toAction(c.mine) },
+      null,
+      step,
+      (s) => `${s}`,
+    );
+    const expert = commentaryExpert(c.scene, step);
+    return said.verdict === right && !!expert && sameMove(expert, c.expert);
+  });
+}
+
+/** 후보 모으기에서 센 값: 고수를 돌린 장면, 걸음 번호에 따라 고수의 수가 바뀌어 뺀 장면, 고수의 수가 정수 어림 값이 아니어서 뺀 장면 */
+export interface VerdictCollectCounts {
+  experts: number;
+  unsteady: number;
+  noExpert: number;
+}
+
+/** 후보 모으기: 정수 어림 값, 걸음 번호 0~20 모두에서 같은 고수의 수, 정답이 괜찮은 수나 아쉬운 수인 (내 수, 고수의 수) 짝 모두 */
 export function collectVerdict(
   p: VerdictSelectParams,
   log?: (line: string) => void,
+  counts: VerdictCollectCounts = { experts: 0, unsteady: 0, noExpert: 0 },
 ): VerdictCase[] {
   const out: VerdictCase[] = [];
-  let experts = 0;
   for (const s of reviewScenes(p)) {
     if (sceneProblems(s.scene).length > 0) continue;
     const moves = plainMoves(s.scene);
@@ -101,13 +126,25 @@ export function collectVerdict(
     // 고수를 돌리기 전에 쓸 만한 짝이 하나라도 있는지 본다(고수는 한 수에 1,000판이라 무겁다)
     if (!ints.some((x) => ints.some((y) => x !== y && verdictUsable(x.v, y.v))))
       continue;
-    experts++;
-    const expert = commentaryExpert(s.scene, s.game);
-    const e = expert && ints.find((x) => sameMove(x.m, expert));
-    if (!e) continue;
+    counts.experts++;
+    if (counts.experts % 50 === 0)
+      log?.(
+        `고수 ${counts.experts}번 돌림(걸음 번호가 바뀌면 고수가 달라져 뺀 장면 ${counts.unsteady}), 후보 ${out.length}개 (판 ${s.game})`,
+      );
+    const expert = steadyExpert(s.scene);
+    if (!expert) {
+      counts.unsteady++;
+      continue;
+    }
+    const e = ints.find((x) => sameMove(x.m, expert));
+    if (!e) {
+      counts.noExpert++;
+      continue;
+    }
     for (const x of ints)
       if (!sameMove(x.m, e.m) && verdictUsable(x.v, e.v))
         out.push({
+          concept: VERDICT_CONCEPT,
           game: s.game,
           turn: s.turn,
           scene: s.scene,
@@ -116,8 +153,6 @@ export function collectVerdict(
           mineValue: x.v,
           expertValue: e.v,
         });
-    if (experts % 50 === 0)
-      log?.(`고수 ${experts}번 돌림, 후보 ${out.length}개 (판 ${s.game})`);
   }
   return out;
 }
@@ -233,7 +268,14 @@ export function selectVerdict(
   p: VerdictSelectParams,
   log?: (line: string) => void,
 ) {
-  const pool = collectVerdict(p, log);
-  log?.(`해설 평가 후보 ${pool.length}개`);
-  return { pool, problems: pickVerdict(p, pool, log) };
+  const counts: VerdictCollectCounts = {
+    experts: 0,
+    unsteady: 0,
+    noExpert: 0,
+  };
+  const pool = collectVerdict(p, log, counts);
+  log?.(
+    `해설 평가 후보 ${pool.length}개(고수를 돌린 장면 ${counts.experts}, 걸음 번호에 따라 고수가 달라 뺀 장면 ${counts.unsteady}, 고수의 수 어림 값이 정수가 아니어서 뺀 장면 ${counts.noExpert})`,
+  );
+  return { pool, counts, problems: pickVerdict(p, pool, log) };
 }
