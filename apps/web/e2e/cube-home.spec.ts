@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { no3d, pickSize } from "./cube";
+import { cubeDrawn, no3d, pickSize } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
@@ -612,10 +612,9 @@ test(
     await expect(
       page.locator("[data-cube-stage][data-input-ready]"),
     ).toBeVisible();
-    // 밀기는 3D 그림이 있어야 한다. CI의 GPU 없는 브라우저는 첫 그림에 5초 넘게 걸려 기본 상한을 넘었다
-    // (멈춘 시험을 잡는 안전장치로 30초)
+    // 밀기는 3D 그림이 있어야 한다. 보이는 첫 장까지 기다린다(그 전에는 GPU 없는 CI에서 페이지가 몇 초 멈춘다)
     const canvas = page.locator("[data-cube-canvas][data-cube-ready]");
-    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await cubeDrawn(canvas);
     const moves = page.locator("[data-cube-moves]");
     await expect(moves).toHaveText("0");
 

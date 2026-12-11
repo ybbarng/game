@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { afterShownFrames, whenGpuDone } from "@/lib/first-draw";
 
 import {
   buildSizedCoreModel,
@@ -59,6 +60,7 @@ export class CoreScene {
   private readonly reduced: MediaQueryList | null;
   private readonly io: IntersectionObserver | null;
   private readonly offPointer: () => void;
+  private disposed = false;
 
   static create(canvas: HTMLCanvasElement, o: CoreSceneOptions): CoreScene {
     return new CoreScene(canvas, o);
@@ -80,6 +82,8 @@ export class CoreScene {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     canvas.addEventListener("webglcontextlost", () => o.onLost?.());
+    // GPU가 첫 장을 끝낼 때까지 숨긴다(`waitFirstDraw`). 불러오는 동안처럼 빈 자리로 보인다
+    canvas.style.opacity = "0";
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
@@ -175,6 +179,24 @@ export class CoreScene {
     this.offPointer = this.listenPointer();
     this.resize();
     this.loop();
+    this.waitFirstDraw();
+  }
+
+  /** 방 환경과 첫 장의 GPU 일이 끝나면 캔버스를 보이고, 화면에 나간 뒤 `data-core-drawn`을 붙인다(`lib/first-draw.ts`) */
+  private waitFirstDraw(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    whenGpuDone(
+      gl,
+      () => !this.disposed,
+      (ok) => {
+        if (!ok) return;
+        this.canvas.style.opacity = "";
+        afterShownFrames(() => {
+          if (!this.disposed && !gl.isContextLost())
+            this.canvas.dataset.coreDrawn = "";
+        });
+      },
+    );
   }
 
   /** 끌어 돌리기(가로만, 세로로 밀면 페이지가 내려간다) */
@@ -258,6 +280,10 @@ export class CoreScene {
   }
 
   dispose(): void {
+    this.disposed = true;
+    // 같은 캔버스에 새 장면을 만들면 그 장면이 다시 숨기고 붙인다
+    delete this.canvas.dataset.coreDrawn;
+    this.canvas.style.opacity = "";
     cancelAnimationFrame(this.raf);
     this.io?.disconnect();
     this.offPointer();

@@ -1,4 +1,6 @@
 import {
+  cubeDrawn,
+  cubeDrawnPaused,
   installClock,
   no3d,
   pauseClock,
@@ -517,6 +519,9 @@ test(
     await expect(
       page.locator("[data-cube-stage][data-input-ready]"),
     ).toBeVisible({ timeout: SCRAMBLE_TIMEOUT });
+    // 거울 스위치는 3D 장면에 있다. 보이는 첫 장까지 기다린다(그 전에는 GPU 없는 CI에서 페이지가 몇 초 멈춘다)
+    const canvas = page.locator("[data-cube-stage] [data-cube-canvas]");
+    await cubeDrawn(canvas);
     const keys = page.locator("[data-cube-keys-wrap]");
     const back = page.locator('[data-back-toggle="mirror"]');
     await expect(keys).toBeVisible();
@@ -531,6 +536,7 @@ test(
     await expect(
       page.locator("[data-cube-stage][data-input-ready]"),
     ).toBeVisible({ timeout: SCRAMBLE_TIMEOUT });
+    await cubeDrawn(canvas);
     await expect(keys).toBeHidden();
     await expect(back).toHaveAttribute("aria-checked", "false");
     await expect(
@@ -563,11 +569,8 @@ test(
     await expect(
       page.locator("[data-cube-stage][data-input-ready]"),
     ).toBeVisible({ timeout: SCRAMBLE_TIMEOUT });
-    await expect(page.locator("[data-cube-canvas]")).toHaveAttribute(
-      "data-cube-ready",
-      "",
-      { timeout: 30_000 },
-    );
+    // 시계를 멈추기 전에 보이는 첫 장까지(멈춘 뒤에는 첫 장 확인이 돌지 않아, 그 멈춤이 시험 한가운데로 온다)
+    await cubeDrawn(page.locator("[data-cube-canvas]"));
     await pauseClock(page);
     const clock = page.locator("[data-cube-clock]");
     const showing = async () =>
@@ -607,12 +610,11 @@ test(
     await expect(main).toHaveAttribute("data-cube-phase", "solving");
     await expect(page.locator("[data-cube-moves]")).toHaveText("1");
 
-    // 6×6: 크기와 상관없이 0.5초 짧은 연출
+    // 6×6: 크기와 상관없이 0.5초 짧은 연출. 새 장면은 시계를 감으며 보이는 첫 장까지 기다린다
     await pickSize(page, "[data-cube-size]", 6);
-    await expect(page.locator("[data-cube-canvas]")).toHaveAttribute(
-      "data-cube-ready",
-      "",
-      { timeout: 30_000 },
+    await cubeDrawnPaused(
+      page,
+      page.locator("[data-cube-canvas][data-cube-ready]"),
     );
     await page.locator("[data-cube-scramble-button]").click();
     await expect(main).toHaveAttribute("data-scramble-show", "on", {

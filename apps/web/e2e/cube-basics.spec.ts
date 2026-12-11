@@ -1,4 +1,4 @@
-import { goStep, no3d } from "./cube";
+import { coreDrawn, goStep, no3d } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
 /**
@@ -312,8 +312,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/cube/basics");
     const canvas = page.locator('[data-core-cube="live"]');
-    // GPU 없는 브라우저는 첫 장면이 느려 상한을 넉넉히
-    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await coreDrawn(canvas);
     const yaw = async () => Number(await canvas.getAttribute("data-core-yaw"));
     // 코너·엣지 블럭 다리가 보이는 멈춘 각(core-spin.ts REST_YAW, 240°)
     const rest = (240 * Math.PI) / 180;
@@ -348,7 +347,7 @@ test(
       const canvas = page.locator(
         `[data-basics-model="${n}"] [data-core-cube="live"]`,
       );
-      await expect(canvas).toBeVisible({ timeout: 30_000 });
+      await coreDrawn(canvas);
       await expect(canvas).toHaveAttribute("data-core-size", n);
       await expect
         .poll(async () => Number(await canvas.getAttribute("data-core-yaw")))

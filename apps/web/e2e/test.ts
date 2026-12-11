@@ -185,3 +185,39 @@ export async function fastForwardUntil(
     await page.clock.fastForward(step);
   }
 }
+
+/**
+ * 3D 장면이 뜰 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다(GPU 없는 CI는 첫 장면에 5초 넘게 걸린다)
+ */
+export const SCENE_LIMIT = 30_000;
+
+/**
+ * 페이지가 실제로 프레임을 `n`번 그릴 때까지 기다린다. 3D 장면의 「첫 장이 화면에 나왔다」 표시(`lib/first-draw.ts`)를
+ * 본 뒤에 부른다: 가짜 시계(`page.clock`)는 `requestAnimationFrame`도 타이머로 바꿔, 시계를 감으면 장면의 「두 프레임
+ * 뒤」가 실제 프레임 없이 끝난다. 그러면 첫 출력의 멈춤(GPU 없는 CI는 몇 초)이 표시 뒤에 와 다음 확인을 삼킨다. 크기
+ * 바뀜 알림(`ResizeObserver`)은 실제 프레임마다 돌고 가짜 시계가 건드리지 않아, 상자 크기를 바꿔 가며 그 알림을 센다
+ */
+export async function realFrames(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const box = document.createElement("div");
+        box.style.cssText =
+          "position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none";
+        document.body.append(box);
+        let seen = 0;
+        const ro = new ResizeObserver(() => {
+          seen++;
+          if (seen > count) {
+            ro.disconnect();
+            box.remove();
+            resolve();
+            return;
+          }
+          box.style.width = `${seen + 1}px`;
+        });
+        ro.observe(box);
+      }),
+    n,
+  );
+}

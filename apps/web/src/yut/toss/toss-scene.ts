@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { afterShownFrames } from "@/lib/first-draw";
 
 import {
   MAT_RADIUS,
@@ -411,9 +412,18 @@ export function createTossScene(canvas: HTMLCanvasElement): TossScene {
   const times: number[] = [];
   let lastGaps: number[] = [];
 
+  let shownOnce = false;
+  let gone = false;
   const render = () => {
     const t0 = performance.now();
     renderer.render(scene, camera);
+    if (!shownOnce) {
+      // 첫 장이 화면에 나간 뒤에 `data-toss-drawn`을 붙인다(`lib/first-draw.ts`, docs/37 14-7)
+      shownOnce = true;
+      afterShownFrames(() => {
+        if (!gone) canvas.dataset.tossDrawn = "";
+      });
+    }
     const spent = performance.now() - t0;
     if (playing) {
       times.push(spent);
@@ -554,6 +564,8 @@ export function createTossScene(canvas: HTMLCanvasElement): TossScene {
       };
     },
     dispose() {
+      gone = true;
+      delete canvas.dataset.tossDrawn;
       active = false;
       cancelAnimationFrame(raf);
       scene.traverse((o) => {
