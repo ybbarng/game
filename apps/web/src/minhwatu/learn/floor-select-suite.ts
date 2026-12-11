@@ -48,8 +48,9 @@ import { compareMoves } from "./yak-rollout-suite";
 import { expertAgrees, playedScenes, sceneProblems } from "./yak-select-suite";
 
 /**
- * 이 단원은 같은 달 빼고 고르기를 예외로 건너뛴다(2026-12-11 HQ 정함). 공용 지름길을 손본 뒤에도(사람이 쓸 만한 32가지) 인원마다
- * 30만 판 후보로 기준을 지키는 넷이 없어 남겼다. 없앨 일은 docs/map.json 민화투 다음 일 맨 앞에 있다
+ * 이 단원은 같은 달 빼고 고르기를 예외로 건너뛴다(2026-12-11 HQ 정함). 공용 같은 달 빼고 고르기를 44가지로 손본 뒤에도
+ * 인원마다 30만 판 후보로 기준을 지키는 넷이 없어 남겼다(탐색 bench `floor-search.strength.ts`). 없앨 일은 docs/map.json 민화투
+ * 다음 일 맨 앞에 있다
  */
 export const FLOOR_SKIPS_SAME_MONTH = true;
 

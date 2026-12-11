@@ -7,12 +7,13 @@
  * - 지름길 풀이: 개념 없이 보기 카드의 겉모습만 보고 고르는 셈(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
  *   장면 고르기 도구와 단원 시험이 같은 함수로 센다. 빼고 고르기는 「같은 달」로 한 번 빼는 좁은 판만 둔다(빼기 재료를 넓히면
  *   사람이 쓰지 않을 조합이 작은 묶음을 우연히 맞힌다, 2026-12-10 HQ가 정함).
- * - 같은 달 빼고 고르기에서 빼고 난 뒤 고르는 겉모습은 사람이 실제로 쓸 만한 것만 둔다(2026-12-11 HQ 지시로 하나씩 따짐).
- *   - 남긴 것: 낼 카드 종류(「광을 낸다」·「피를 버린다」), 낼 카드가 그 종류가 아닌 보기(광·열끗·띠·쌍피를 아껴 내지 않는다),
- *     바닥 카드를 먹는 보기(「먹을 수 있으면 먹는다」), 먹는 카드 종류(「광을 먹는다」), 고르지 않고 남은 보기 가운데 아무거나.
- *   - 뺀 것: 낼 카드가 피가 아닌 보기(피는 가장 싼 카드라 아껴 두려고 피하는 사람은 없다), 바닥 카드를 먹지 않는 보기와
- *     어떤 종류를 먹지 않는 보기(먹을 것을 일부러 안 먹는 겉모습 단서는 없다), 같은 달로 뺀 뒤 다시 같은 달인지로 고르기
- *     (빼고 남은 보기는 모두 같은 쪽이라 빼기만과 같은 동작이다).
+ * - 같은 달 빼고 고르기에서 빼고 난 뒤 고르는 겉모습은 사람이 실제로 쓸 만한 것만 둔다(2026-12-11 HQ 정함).
+ *   단독 지름길로 쓰는 단서(「피한다 pi」·「먹는 카드 피한다 k」 등)는 묶음에서도 남긴다.
+ *   - 남긴 것: 낼 카드 종류(「광을 낸다」·「피를 버린다」), 낼 카드가 그 종류가 아닌 보기(광·열끗·띠·쌍피·피를 아낀다. 고스톱에서
+ *     피는 점수와 피박에 든다), 바닥 카드를 먹는 보기(「먹을 수 있으면 먹는다」), 먹는 카드 종류(「광을 먹는다」), 그 종류를
+ *     먹지 않는 보기(민화투에서 피는 0점이라 「피만 먹는 보기는 피한다」), 고르지 않고 남은 보기 가운데 아무거나.
+ *   - 뺀 것: 바닥 카드를 먹지 않는 보기(먹을 것을 일부러 안 먹는 겉모습 단서는 없고, 단독 지름길에도 없다), 같은 달로 뺀 뒤
+ *     다시 같은 달인지로 고르기(빼고 남은 보기는 모두 같은 쪽이라 빼기만과 같은 동작이다).
  */
 import { cardOf } from "@game/hwatu";
 
@@ -156,7 +157,7 @@ export function broughtShortcuts<M extends CardMove, S>(
 export const SAME_MONTH_PREFIX = "같은 달 빼고 고르기";
 
 /** 카드 종류의 화면 이름(지름길 이름에 쓴다) */
-export const CARD_KIND_NAMES: Record<CardKind, string> = {
+const CARD_KIND_NAMES: Record<CardKind, string> = {
   gwang: "광",
   animal: "열끗",
   ribbon: "띠",
@@ -175,8 +176,8 @@ const sameMonthAs = <M extends CardMove>(m: M, shown: readonly M[]) =>
   shown.some((o) => o !== m && cardOf(o.card).month === cardOf(m.card).month);
 
 /**
- * 고르는 겉모습(머리 주석의 「남긴 것」): 낼 카드 종류, 낼 카드가 그 종류가 아닌 보기(피 빼고), `brought`를 넘기면 바닥 카드를
- * 먹는 보기와 먹는 카드 종류
+ * 고르는 겉모습(머리 주석의 「남긴 것」): 낼 카드 종류와 그 종류가 아닌 보기, `brought`를 넘기면 바닥 카드를 먹는 보기와
+ * 먹는 카드 종류, 그 종류를 먹지 않는 보기
  */
 function pickers<M extends CardMove, S>(
   brought?: (scene: S, m: M) => readonly string[],
@@ -188,11 +189,10 @@ function pickers<M extends CardMove, S>(
       has: (m) => cardKind(m.card) === k,
     });
   for (const k of CARD_KINDS)
-    if (k !== "pi")
-      out.push({
-        name: `${subj(CARD_KIND_NAMES[k])} 아닌 보기를 고른다`,
-        has: (m) => cardKind(m.card) !== k,
-      });
+    out.push({
+      name: `${subj(CARD_KIND_NAMES[k])} 아닌 보기를 고른다`,
+      has: (m) => cardKind(m.card) !== k,
+    });
   if (!brought) return out;
   const taken = (m: M, scene: S | undefined) =>
     scene === undefined ? [] : brought(scene, m).filter((id) => id !== m.card);
@@ -205,13 +205,18 @@ function pickers<M extends CardMove, S>(
       name: `${obj(CARD_KIND_NAMES[k])} 먹는 보기를 고른다`,
       has: (m, scene) => taken(m, scene).some((id) => cardKind(id) === k),
     });
+  for (const k of CARD_KINDS)
+    out.push({
+      name: `${obj(CARD_KIND_NAMES[k])} 먹지 않는 보기를 고른다`,
+      has: (m, scene) => !taken(m, scene).some((id) => cardKind(id) === k),
+    });
   return out;
 }
 
 /**
  * 같은 달 빼고 고르기: 「같은 달」(다른 보기와 낼 카드 달이 같은 보기, 또는 달이 혼자 다른 보기)을 한 번 빼고, 남은 보기에서
  * 겉모습 하나를 지닌 보기를 고른다(고르지 않으면 남은 보기 가운데 아무거나). 빼거나 골라서 남는 보기가 없으면 그 걸음은
- * 건너뛴다. 빼기 둘 × (아무거나 + 고르는 겉모습), `brought`를 넘기면 2 × 16 = 32가지, 넘기지 않으면 2 × 10 = 20가지다.
+ * 건너뛴다. 빼기 둘 × (아무거나 + 고르는 겉모습), `brought`를 넘기면 2 × 22 = 44가지, 넘기지 않으면 2 × 11 = 22가지다.
  * 이름은 「같은 달 빼고 고르기: 달이 혼자 다른 보기를 빼고 띠가 아닌 보기를 고른다」 꼴로, 문서에서 부르는 이름과 같다.
  * 「다른 보기와 달이 같은 두 장 가운데 띠」가 민화투 복기 문제 10개를 모두 맞혀 넣었다. 빼기 재료를 모든 낱개로 넓히고 두 번
  * 빼게 하면(약 14,400가지) 사람이 쓰지 않을 조합이 네 문제 묶음을 우연히 다 맞혀, 사람이 쓸 만한 겉모습 단서(같은 달)로만

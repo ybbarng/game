@@ -28,31 +28,33 @@ const named = (name: string) => {
 };
 
 describe("같은 달 빼고 고르기(화투 공용 지름길)", () => {
-  it("빼기 둘 × (아무거나 + 고르는 겉모습 열다섯)으로, 가져오는 카드 셈을 넘기면 32가지다", () => {
+  it("빼기 둘 × (아무거나 + 고르는 겉모습 스물하나)으로, 가져오는 카드 셈을 넘기면 44가지다", () => {
     const names = sameMonthShortcuts<CardMove, Scene>(brought).map(
       (s) => s.name,
     );
-    expect(names).toHaveLength(32);
-    expect(new Set(names).size).toBe(32);
+    expect(names).toHaveLength(44);
+    expect(new Set(names).size).toBe(44);
     for (const name of names)
       expect(name).toMatch(
         /^같은 달 빼고 고르기: (같은 달인 보기를|달이 혼자 다른 보기를) 빼고 .+ 고른다$/,
       );
-    // 가져오는 카드 셈이 없으면 먹는 보기·먹는 카드 종류가 빠져 2 × 10 = 20가지다
-    expect(sameMonthShortcuts<CardMove, Scene>()).toHaveLength(20);
+    // 가져오는 카드 셈이 없으면 먹는 보기·먹는 카드 종류·먹지 않는 종류가 빠져 2 × 11 = 22가지다
+    expect(sameMonthShortcuts<CardMove, Scene>()).toHaveLength(22);
   });
 
-  it("사람이 쓰지 않을 겉모습(피를 아끼기, 먹지 않는 보기 고르기, 빼고 나서 다시 같은 달인지로 고르기)은 없다", () => {
+  it("단독 지름길로 쓰는 단서(피를 아끼기, 그 종류를 먹지 않기)는 남기고, 바닥 카드를 먹지 않는 보기와 빼고 나서 다시 같은 달인지로 고르기는 없다", () => {
     const names = sameMonthShortcuts<CardMove, Scene>(brought).map(
       (s) => s.name,
     );
     for (const name of names) {
-      expect(name).not.toMatch(/ 피가 아닌/);
-      expect(name).not.toContain("먹지 않는");
+      expect(name).not.toContain("바닥 카드를 먹지 않는");
       expect(name.match(/같은 달|달이 혼자/g)).toHaveLength(2);
     }
     expect(names).toContain(
-      `${SAME_MONTH_PREFIX}: 달이 혼자 다른 보기를 빼고 쌍피가 아닌 보기를 고른다`,
+      `${SAME_MONTH_PREFIX}: 달이 혼자 다른 보기를 빼고 피가 아닌 보기를 고른다`,
+    );
+    expect(names).toContain(
+      `${SAME_MONTH_PREFIX}: 같은 달인 보기를 빼고 피를 먹지 않는 보기를 고른다`,
     );
   });
 
