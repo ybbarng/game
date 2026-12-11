@@ -7,7 +7,7 @@ import {
 } from "@game/mighty-engine";
 
 import { copula, ro, subj } from "@/lib/josa";
-import { mean, signed, verdictOf } from "@/review/commentary";
+import { BEST_WORDS, mean, signed, verdictOf } from "@/review/commentary";
 
 import type { Commentary, Verdict } from "./kit";
 import { cardLabel, goalLabel, kirudaName } from "./terms";
@@ -122,11 +122,10 @@ export function explainMighty(
         reasons.push(
           `남의 패를 ${PLAY_WORLDS}가지로 추측해 끝까지 둬 보면 이 수(${playLabel(action)})는 평균 ${copula(money(chosen.mean))}.`,
         );
-        if (samePlay(best.action, action))
-          reasons.push("계산상 가장 좋은 수예요.");
+        if (samePlay(best.action, action)) reasons.push(BEST_WORDS.played.move);
         else
           reasons.push(
-            `가장 좋은 수는 ${copula(playLabel(best.action))}(평균 ${money(best.mean)}).`,
+            `${BEST_WORDS.other.move}${copula(playLabel(best.action))}(평균 ${money(best.mean)}).`,
           );
         reasons.push(
           `다른 후보: ${sorted

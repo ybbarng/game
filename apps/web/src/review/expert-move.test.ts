@@ -8,6 +8,7 @@ import { mightyKit } from "@/game/mighty-kit";
 import { heartsKit } from "@/hearts/kit";
 import { onecardKit } from "@/onecard/kit";
 
+import { BEST_WORDS, bestSaid } from "./commentary";
 import { boardExpert, stepSeed } from "./expert-move";
 import type { AnyKit } from "./replay-table";
 
@@ -67,31 +68,34 @@ function review(kit: AnyKit, step: Step) {
 }
 
 /**
- * 해설 글과 상황판이 같은 수를 말하는지: 해설이 견준 수가 있으면 상황판은 그 수이고,
- * 해설이 「가장 좋은 수(카드)예요」라고 하면 둔 수, 「가장 좋은 수(카드)는 …」이라고 하면 둔 수가 아니다
+ * 해설 글과 상황판이 같은 수를 말하는지: 해설이 둔 수가 가장 좋다고 하면 상황판도 둔 수,
+ * 다른 수가 가장 좋다고 하면 「가장 좋은 수는 」 바로 뒤가 상황판의 수다(글은 해설과 같은 상수 `BEST_WORDS`로 읽는다).
+ * 견준 걸음 수도 갈래마다 센다(글을 못 찾아 아무것도 견주지 않고 지나가지 않게)
  */
-function disagreements(kit: AnyKit, steps: readonly Step[]): string[] {
-  const out: string[] = [];
+function compare(kit: AnyKit, steps: readonly Step[]) {
+  const problems: string[] = [];
+  const compared = { played: 0, other: 0 };
   for (const step of steps) {
     const { commentary, board } = review(kit, step);
-    if (commentary.expert === undefined) continue;
+    const text = commentary.reasons.join(" ");
+    const said = bestSaid(text);
+    if (said === null) continue;
+    compared[said]++;
     const shown = kit.review.describe(board);
     const actual = kit.review.describe(step.next.action);
-    const said = commentary.reasons.join(" ");
-    const sameSaid = /가장 좋은 (수|카드)예요/.test(said);
-    const otherSaid = /가장 좋은 (수|카드)는/.test(said);
-    if (shown !== kit.review.describe(commentary.expert))
-      out.push(`${step.index}걸음: 상황판 ${shown}, 해설 견준 수 다름`);
-    if (sameSaid && shown !== actual)
-      out.push(
+    if (said === "played" && shown !== actual)
+      problems.push(
         `${step.index}걸음: 해설은 둔 수(${actual})가 가장 좋다는데 상황판 ${shown}`,
       );
-    if (otherSaid && shown === actual)
-      out.push(
-        `${step.index}걸음: 해설은 다른 수가 가장 좋다는데 상황판이 둔 수(${actual})`,
-      );
+    // 마이티 해설은 조커로 낼 때 지정 무늬를 이름에 붙이지 않는다(상황판은 「조커 (◆ 지정)」)
+    const label = shown.replace(/ \(. 지정\)$/, "");
+    if (
+      said === "other" &&
+      !Object.values(BEST_WORDS.other).some((w) => text.includes(w + label))
+    )
+      problems.push(`${step.index}걸음: 상황판 ${shown}, 해설: ${text}`);
   }
-  return out;
+  return { problems, compared };
 }
 
 describe("다시 보기 상황판 「고수라면:」은 해설이 견준 수와 같다", () => {
@@ -100,7 +104,10 @@ describe("다시 보기 상황판 「고수라면:」은 해설이 견준 수와
       .filter((s) => s.kind === "play")
       .slice(0, 12);
     expect(steps.length).toBe(12);
-    expect(disagreements(mightyKit as AnyKit, steps)).toEqual([]);
+    const { problems, compared } = compare(mightyKit as AnyKit, steps);
+    expect(problems).toEqual([]);
+    expect(compared.played).toBeGreaterThan(0);
+    expect(compared.other).toBeGreaterThan(0);
   });
 
   it("하트: 카드 내기 걸음마다 상황판 고수 수가 해설의 가장 좋은 카드다", () => {
@@ -108,7 +115,10 @@ describe("다시 보기 상황판 「고수라면:」은 해설이 견준 수와
       .filter((s) => s.kind === "play")
       .slice(0, 16);
     expect(steps.length).toBe(16);
-    expect(disagreements(heartsKit as AnyKit, steps)).toEqual([]);
+    const { problems, compared } = compare(heartsKit as AnyKit, steps);
+    expect(problems).toEqual([]);
+    expect(compared.played).toBeGreaterThan(0);
+    expect(compared.other).toBeGreaterThan(0);
   });
 
   it("마이티 공약: 가망 없는 패면 상황판도 해설처럼 포기를 보인다", () => {

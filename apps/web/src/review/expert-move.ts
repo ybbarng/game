@@ -11,10 +11,11 @@ export function stepSeed(index: number): number {
 }
 
 /**
- * 상황판 「고수라면:」 줄에 보일 수(행동). 해설이 견준 수(`commentary.expert`)가 있으면 그것을 그대로 쓴다.
- * 같은 걸음에 고수를 따로 돌리면 해설과 씨앗·추측 판·고르는 규칙(정석 따르기·가끔 다른 수)이 달라
- * 해설의 「가장 좋은 수」와 다른 카드가 나올 수 있다. 해설이 수를 말하지 않는 걸음(교환·프렌드, 원카드 등)만
- * 실력 단계 2 컴퓨터를 같은 씨앗으로 돌린다. 고를 수 없으면 null
+ * 상황판 「고수라면:」 줄에 보일 수(행동). 해설이 권한 수(`commentary.expert`)가 있으면 그것을 그대로 쓴다.
+ * 같은 걸음에 고수 컴퓨터를 따로 돌리면 같은 씨앗이어도 해설과 다른 카드가 나올 수 있다. 해설은 수마다 평균을
+ * 셈해 가장 좋은 수를 말하지만, 컴퓨터는 정석 수를 먼저 뽑느라 난수를 먼저 쓰고 비슷한 수 가운데서는 정석을
+ * 따르거나 가끔 다른 수를 고른다. 해설이 권한 수가 없는 걸음(교환·프렌드, 원카드 등)만 실력 단계 2 컴퓨터를
+ * 같은 씨앗으로 돌린다. 고를 수 없으면 null
  */
 export function boardExpert(
   kit: AnyKit,
@@ -22,7 +23,7 @@ export function boardExpert(
   next: { seat: number; action: unknown },
   commentary: Commentary | null,
   index: number,
-): unknown | null {
+): unknown {
   if (commentary?.expert !== undefined) return commentary.expert;
   const bot = kit.botFor?.(2);
   if (!bot) return null;

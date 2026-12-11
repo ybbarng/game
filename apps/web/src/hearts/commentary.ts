@@ -9,7 +9,7 @@ import {
 import type { Commentary, Verdict } from "@/game/kit";
 import { cardLabel } from "@/game/terms";
 import { copula, ro, subj, topic } from "@/lib/josa";
-import { signed, verdictOf } from "@/review/commentary";
+import { BEST_WORDS, signed, verdictOf } from "@/review/commentary";
 
 import { directionLabel } from "./terms";
 
@@ -64,11 +64,10 @@ export function explainHearts(
         reasons.push(
           `남의 패를 ${PLAY_WORLDS}가지로 추측해 끝까지 둬 보면 ${topic(cardLabel(action.card))} 평균 ${signed(chosen.mean)}점이에요(다른 사람 평균보다 덜 먹은 점수).`,
         );
-        if (best.card === action.card)
-          reasons.push("계산상 가장 좋은 카드예요.");
+        if (best.card === action.card) reasons.push(BEST_WORDS.played.card);
         else
           reasons.push(
-            `가장 좋은 카드는 ${copula(cardLabel(best.card))}(평균 ${signed(best.mean)}점).`,
+            `${BEST_WORDS.other.card}${copula(cardLabel(best.card))}(평균 ${signed(best.mean)}점).`,
           );
         reasons.push(
           `다른 후보: ${sorted

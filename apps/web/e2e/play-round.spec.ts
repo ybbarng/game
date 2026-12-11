@@ -1,3 +1,4 @@
+import { bestSaid } from "../src/review/commentary";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { expect, type Page, test } from "./test";
@@ -58,7 +59,9 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     if (m.type() === "error") errors.push(m.text());
   });
   await prepareFast(page);
-  await page.goto("/mighty");
+  // 판을 씨앗으로 고정한다(사람 자리는 늘 낼 수 있는 첫 카드를 내니 판 전체가 같다). 복기의 상황판·해설 견주기가
+  // 운에 따라 견줄 걸음을 못 찾는 일이 없게
+  await page.goto("/mighty?seed=7");
 
   await expect(page.getByRole("img", { name: /마이티/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("1-start.png") });
@@ -152,11 +155,15 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     timeout: 15_000,
   });
   await page.screenshot({ path: testInfo.outputPath("10-replay.png") });
-  // 상황판 「고수라면:」과 해설은 같은 수를 말한다: 해설이 둔 수가 가장 좋다면 「(같다)」, 다른 수가 가장 좋다면 「(같다)」가 아니다
+  // 상황판 「고수라면:」과 해설은 같은 수를 말한다: 해설이 둔 수가 가장 좋다면 「(같다)」, 다른 수가 가장 좋다면 「(같다)」가 아니다.
+  // 해설 글은 해설이 쓰는 상수(`BEST_WORDS`)로 읽고, 두 갈래를 모두 견줄 때까지 걸음을 넘긴다
   const board = page.getByRole("complementary", { name: "상황판" });
-  let compared = 0;
-  let differs = 0;
-  for (let k = 0; k < 12 && compared < 3; k++) {
+  const compared = { played: 0, other: 0 };
+  for (
+    let k = 0;
+    k < 20 && (compared.played === 0 || compared.other === 0);
+    k++
+  ) {
     const before = await board.textContent();
     await forward.click();
     await expect.poll(() => board.textContent()).not.toBe(before);
@@ -168,19 +175,19 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     });
     // 휴대폰은 해설 근거가 접혀 있어 숨은 글까지 읽는다. 「(같다)」는 「고수라면:」 줄에만 붙는다
     const text = (await board.textContent()) ?? "";
-    if (/가장 좋은 수예요/.test(text)) {
-      expect(text).toContain("(같다)");
-      compared++;
-    } else if (/가장 좋은 수는/.test(text)) {
+    const said = bestSaid(text);
+    if (said === "played") expect(text).toContain("(같다)");
+    if (said === "other") {
       expect(text).not.toContain("(같다)");
-      compared++;
-      if (differs++ === 0)
+      if (compared.other === 0)
         await page.screenshot({
           path: testInfo.outputPath("11-replay-expert-differs.png"),
         });
     }
+    if (said) compared[said]++;
   }
-  expect(compared).toBeGreaterThan(0);
+  expect(compared.played).toBeGreaterThan(0);
+  expect(compared.other).toBeGreaterThan(0);
   // 복기 기록을 파일로 내보낸다.
   await page.getByRole("button", { name: "다시 보기 나가기" }).click();
   await page.getByRole("button", { name: "← 목록" }).click();

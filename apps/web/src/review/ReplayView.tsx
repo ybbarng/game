@@ -272,7 +272,7 @@ function Ctl({
 
 /**
  * 다음 수 해설과 고수(실력 단계 2)라면 둘 수. 고수의 계산이 무거워 그린 뒤에 한다.
- * 상황판 「고수라면:」은 해설이 견준 수를 그대로 쓴다(`boardExpert`, 둘이 다른 카드를 말하지 않게).
+ * 상황판 「고수라면:」은 `boardExpert`가 정한다(까닭은 그 주석).
  * 대국을 돌리는 기기가 넣은 행동(원카드 시간 끝·다시 섞기·외침 등, `kit.hostAction`)은 견주지 않는다(`expert` undefined).
  * 계산 중이면 `expert`는 null, 고를 수 없으면 undefined
  */
@@ -286,7 +286,7 @@ function useStepReview(
 ): { commentary: Commentary | null; expert: string | null | undefined } {
   const comparable = next !== null && !kit.hostAction?.(next.action);
   // 어느 걸음의 결과인지 함께 둔다. 걸음을 옮긴 직후 한 번 그릴 동안 앞 걸음 결과가 새 「실제:」 옆에 보이지 않게
-  const [result, setDone] = useState<{
+  const [result, setResult] = useState<{
     state: unknown;
     next: { seat: number; action: unknown };
     commentary: Commentary | null;
@@ -317,7 +317,7 @@ function useStepReview(
         } catch {
           expert = undefined;
         }
-      setDone({ state, next, commentary, expert });
+      setResult({ state, next, commentary, expert });
     }, 30);
     return () => clearTimeout(timer);
   }, [kit, state, next, after, index, name, comparable]);
