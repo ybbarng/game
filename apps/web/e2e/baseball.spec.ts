@@ -643,6 +643,16 @@ test(
       ["768", "591", "362", "312", "156", "135", "132", "124", "123"],
       "baseball-learn-nine.png",
     );
+    // 0을 쓰는 판과 네 자리: 설명 한 쪽, 퀴즈 다섯(답은 tutorial-options.test.ts가 수를 늘어놓아 따로 센다)
+    await expect(page.getByText("0을 쓰는 판과 네 자리")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-options.png"),
+    });
+    await next();
+    await answer(
+      ["720개", "72개", "3,024개", "336개", "3S 1B"],
+      "baseball-learn-options-quiz.png",
+    );
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
     await expect(page.getByText("2/5")).toBeVisible();
@@ -733,7 +743,7 @@ async function askCandidate(page: Page, touch: boolean): Promise<boolean> {
 }
 
 test(
-  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제가 이어진다",
+  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제와 평균과 최악 여섯 문제가 이어진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     await page.goto("/baseball");
@@ -772,6 +782,29 @@ test(
       if (i === 0)
         await page.screenshot({
           path: info.outputPath("baseball-learn-outside-quiz.png"),
+        });
+      await next();
+    }
+    // 평균과 최악: 설명 한 쪽, 보기 셋 가운데 가장 큰 묶음이 가장 작은 수 여섯
+    // (정답은 worst-lessons.test.ts가 비밀 수마다 답을 세어 다시 본다)
+    await expect(page.getByText("평균과 최악")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-worst.png"),
+    });
+    await next();
+    for (const [i, option] of [
+      "452",
+      "548",
+      "342",
+      "943",
+      "528",
+      "273",
+    ].entries()) {
+      await page.getByRole("button", { name: option, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      if (i === 0)
+        await page.screenshot({
+          path: info.outputPath("baseball-learn-worst-quiz.png"),
         });
       await next();
     }

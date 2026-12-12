@@ -16,6 +16,7 @@ import {
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
+import { OPTIONS_EXPLAIN, OPTIONS_QUIZZES } from "./tutorial-options";
 import {
   EVEN_EXPLAIN,
   EVEN_QUIZZES,
@@ -23,6 +24,7 @@ import {
   OUTSIDE_QUIZZES,
 } from "./tutorial-questions";
 import { WIN_EXPLAIN, WIN_QUIZZES } from "./tutorial-win";
+import { WORST_EXPLAIN, WORST_QUIZZES } from "./tutorial-worst";
 
 /** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
 export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
@@ -149,7 +151,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "out",
     title: "아웃으로 숫자 지우기",
     summary:
-      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽는다",
+      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽고, 0~9·네 자리로 바꿨을 때 비밀 수가 될 수 있는 수와 답을 센다",
     steps: [
       {
         kind: "explain",
@@ -185,6 +187,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       NINE_EXPLAIN,
       ...NINE_QUIZZES.map((q) => q.quiz),
+      OPTIONS_EXPLAIN,
+      ...OPTIONS_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -274,7 +278,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "real",
     title: "실전",
     summary:
-      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때를 알아본다",
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아본다",
     steps: [
       {
         kind: "explain",
@@ -299,6 +303,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       OUTSIDE_EXPLAIN,
       ...OUTSIDE_QUIZZES.map((q) => q.quiz),
+      WORST_EXPLAIN,
+      ...WORST_QUIZZES.map((q) => q.quiz),
     ],
   },
 ];

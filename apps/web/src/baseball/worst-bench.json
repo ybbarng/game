@@ -1,0 +1,76 @@
+{
+  "source": "c51a519b6d27df45",
+  "count": 6,
+  "perScene": 40,
+  "checkLimit": 1500,
+  "perPart": 30,
+  "perWrong": 6,
+  "problems": [
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "528", "strikes": 0, "balls": 1 },
+        { "guess": "483", "strikes": 0, "balls": 1 },
+        { "guess": "876", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["452", "536", "819"],
+      "answer": 0,
+      "game": 148
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "387", "strikes": 1, "balls": 0 },
+        { "guess": "395", "strikes": 1, "balls": 0 },
+        { "guess": "697", "strikes": 0, "balls": 0 }
+      ],
+      "options": ["432", "185", "548"],
+      "answer": 2,
+      "game": 213
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "817", "strikes": 0, "balls": 1 },
+        { "guess": "674", "strikes": 1, "balls": 0 },
+        { "guess": "154", "strikes": 0, "balls": 1 }
+      ],
+      "options": ["342", "685", "431"],
+      "answer": 0,
+      "game": 494
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "543", "strikes": 0, "balls": 1 },
+        { "guess": "124", "strikes": 0, "balls": 0 },
+        { "guess": "637", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["619", "943", "756"],
+      "answer": 1,
+      "game": 662
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "895", "strikes": 0, "balls": 0 },
+        { "guess": "348", "strikes": 0, "balls": 0 },
+        { "guess": "762", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["126", "269", "528"],
+      "answer": 2,
+      "game": 1292
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "397", "strikes": 0, "balls": 1 },
+        { "guess": "178", "strikes": 0, "balls": 0 },
+        { "guess": "954", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["534", "273", "528"],
+      "answer": 1,
+      "game": 1478
+    }
+  ]
+}

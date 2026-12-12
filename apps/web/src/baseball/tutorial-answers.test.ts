@@ -359,13 +359,15 @@ describe("후보 좁히기 그림의 남은 후보 퀴즈", () => {
 });
 
 describe("넣은 자리", () => {
-  it("답 아홉 가지는 「아웃으로 숫자 지우기」, 겹쳐 읽기는 「후보 좁히기」 단원 끝에 있다", () => {
+  it("답 아홉 가지는 「아웃으로 숫자 지우기」 미션 뒤(그 뒤에 「0을 쓰는 판과 네 자리」), 겹쳐 읽기는 「후보 좁히기」 셋째 단계부터 있다", () => {
     const out = BASEBALL_LESSONS.find((l) => l.id === "out")?.steps ?? [];
     const narrow = BASEBALL_LESSONS.find((l) => l.id === "narrow")?.steps ?? [];
-    expect(out.slice(-10)).toEqual([
+    const nine = out.indexOf(NINE_EXPLAIN);
+    expect(out.slice(nine, nine + 10)).toEqual([
       NINE_EXPLAIN,
       ...NINE_QUIZZES.map((q) => q.quiz),
     ]);
+    expect(nine).toBe(3);
     const two = narrow.indexOf(TWO_CLUE_EXPLAIN);
     expect(narrow.slice(two, two + 13)).toEqual([
       TWO_CLUE_EXPLAIN,

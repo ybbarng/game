@@ -541,11 +541,15 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(text).toContain("평균 남는 후보는 약 118개예요.");
   });
 
-  it("단원 안 문제 차례는 설명 → 문제다(정답 화면 자리는 지름길 시험의 화면 자리 고르기가 본다)", () => {
+  it("단원 안 문제 차례는 설명 → 문제다(정답 화면 자리는 지름길 시험의 화면 자리 고르기가 본다, 「실전」은 그 뒤에 「평균과 최악」)", () => {
     for (const [id, unit] of Object.entries(UNITS)) {
       const steps = BASEBALL_LESSONS.find((l) => l.id === id)?.steps ?? [];
       const explain = id === "narrow" ? EVEN_EXPLAIN : OUTSIDE_EXPLAIN;
-      expect(steps.slice(-unit.quizzes.length - 1)).toEqual([
+      const at = steps.indexOf(explain);
+      expect(at).toBeGreaterThan(0);
+      if (id === "narrow")
+        expect(at + unit.quizzes.length + 1).toBe(steps.length);
+      expect(steps.slice(at, at + unit.quizzes.length + 1)).toEqual([
         explain,
         ...unit.quizzes.map((q) => q.quiz),
       ]);
