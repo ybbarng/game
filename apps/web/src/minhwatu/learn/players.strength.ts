@@ -1,7 +1,7 @@
 /*
  * 민화투 「인원에 따라」 판단 조사와 장면 고르기(players-select-suite.ts). 둘이서·넷이서 판을 컴퓨터 중수끼리 두고 「인원」으로
  * 갈리는 장면마다 굴려 보고 고수 컴퓨터를 돌리고, 퀴즈를 다시 고르느라 몇 분 걸려(이 맥에서 기록 약 4분, 퀴즈 다시 고르기 약
- * 2분 반, 모두 약 6분 반)
+ * 4분 반, 모두 약 8분 반)
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/minhwatu/learn/players.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 players-lessons.test.ts는 기록(players-bench.json)이 지금 소스 지문에 맞는지, 단원 글 숫자가
  * 기록에서 나온 것인지 본다.
@@ -73,7 +73,7 @@ describe("민화투 인원에 따라: 판정과 굴려 보기 대조, 판단 문
   });
 });
 
-describe("민화투 인원에 따라: 퀴즈 고르기(이 맥에서 약 2분 반)", () => {
+describe("민화투 인원에 따라: 퀴즈 고르기(이 맥에서 약 4분 반)", () => {
   it("고르기 도구로 다시 고르면 단원의 문제·차례·보기 화면 차례가 같다", () => {
     const r = pickQuizzes(quizBank(), playersLessonWith);
     console.log(`퀴즈 고르기 부분 검사 ${r?.checks}번`);

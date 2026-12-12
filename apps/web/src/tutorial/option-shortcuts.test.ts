@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   answerSpreadFaults,
+  numberLike,
   optionShortcutFaults,
   optionShortcutHits,
   optionShortcutOk,
@@ -57,6 +58,21 @@ describe("고르기와 기대값", () => {
     expect(big.get("num 2째로 작은")).toBe(0);
     const small = hits([{ options, answer: 1 }]);
     expect(small.get("수가 가장 작은 보기")).toBe(1);
+  });
+
+  it("점수 글의 마이너스 기호(U+2212 「−」)는 부호다: 「−10점」·「+5점」·「0점」에서 가장 작은 수는 「−10점」, 가장 큰 수는 「+5점」", () => {
+    const options = ["+5점", "−10점", "0점"];
+    expect(hits([{ options, answer: 1 }]).get("수가 가장 작은 보기")).toBe(1);
+    expect(hits([{ options, answer: 0 }]).get("수가 가장 큰 보기")).toBe(1);
+  });
+
+  it("부호가 달라도 같은 꼴의 점수 글은 수 보기다: 「+5점」·「−10점」·「0점」은 5·−10·0, ASCII 「-」도 부호", () => {
+    expect(numberLike(["+5점", "−10점", "0점"])).toEqual([5, -10, 0]);
+    expect(numberLike(["-3점", "−3점"])).toEqual([-3, -3]);
+  });
+
+  it("범위의 「–」(U+2013)는 부호가 아니다: 「21–27」은 수 둘이라 수 보기가 아니다", () => {
+    expect(numberLike(["21–27", "1–4"])).toBeNull();
   });
 
   it("보기 속 소수는 소수점 뒤까지 읽는다: 「2.6%」가 「2.1%」보다 크다", () => {
