@@ -12,9 +12,12 @@ import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { countLeftLesson, countOddsLesson } from "./learn/count-lessons";
+import { goLessons } from "./learn/go-lessons";
+import { reviewLesson } from "./learn/review-lessons";
 import { scoreLessons } from "./learn/score-lessons";
 import { settleLessons } from "./learn/settle-lessons";
 import { strategyLessons } from "./learn/strategy-lessons";
+import { threeLesson } from "./learn/three-lessons";
 import {
   turnCasesLesson,
   turnGostopLesson,
@@ -31,6 +34,12 @@ type Context = MissionContext<GostopView, GameEvent>;
 
 /** 튜토리얼은 맞고 한 판으로 한다 */
 export const GOSTOP_TUTORIAL_RULES: GostopRules = { ...MATGO_RULES, rounds: 1 };
+
+/** 미션 장면의 판 규칙: 인원은 장면의 손패 수(「셋이 하는 고스톱」 미션만 셋), 나머지는 배우기 판 규칙 */
+export const tutorialRulesOf = (scenario: GostopScenario): GostopRules => ({
+  ...GOSTOP_TUTORIAL_RULES,
+  players: scenario.hands.length === 3 ? 3 : 2,
+});
 
 /**
  * 내 첫 차례의 사건들(내가 낸 뒤 다른 사람이 내기 전까지). 아직 안 냈으면 null.
@@ -458,6 +467,11 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
   // 중급: 못 본 카드 세기와 확률 두 단원(learn/count-lessons.ts). 규칙을 마친 뒤 자리지만 아무 차례로 열 수 있다
   countLeftLesson(),
   countOddsLesson(),
+  // 고급: 판단 두 단원(흔들기·폭탄 할까 · 고 할까 스톱할까, learn/go-lessons.ts)
+  ...goLessons(),
+  // 고급: 셋이 하는 고스톱(learn/three-lessons.ts), 복기(learn/review-lessons.ts)
+  threeLesson(),
+  reviewLesson(),
 ];
 
 /** 카드 번호 목록이 화투 카드인지(시험) */

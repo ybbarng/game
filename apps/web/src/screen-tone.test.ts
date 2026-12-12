@@ -90,6 +90,18 @@ const files: Record<string, string> = import.meta.glob(
     "!./gostop/learn/strategy-quiz.ts",
     "!./gostop/learn/strategy-facts.ts",
     "!./gostop/learn/strategy-*-suite.ts",
+    // 고스톱 고급 판단 두 단원(흔들기·폭탄 할까·고 할까 스톱할까)도 같다. 설명·물음·해설 글은 gostop/learn/go-lessons.test.ts가
+    // study/tone 판정으로 본다. 장면 고르기·조사(-suite)는 시험·bench만 쓰는 시험 도우미다
+    "!./gostop/learn/go-lessons.ts",
+    "!./gostop/learn/go-quiz.ts",
+    "!./gostop/learn/go-facts.ts",
+    "!./gostop/learn/go-*-suite.ts",
+    "!./gostop/learn/shake-survey-suite.ts",
+    // 셋이 하는 고스톱·복기 단원도 같다(요약은 꼬리표). 설명·물음·해설·미션 글은 three-lessons.test.ts·review-lessons.test.ts가 본다
+    "!./gostop/learn/three-lessons.ts",
+    "!./gostop/learn/review-lessons.ts",
+    "!./gostop/learn/review-quiz.ts",
+    "!./gostop/learn/review-*-suite.ts",
     // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
     // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
     "!./nyrongppong/learn/endscore-lessons.ts",
