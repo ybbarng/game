@@ -12,7 +12,7 @@
 //    화면 정답 자리는 배우기 틀(`tutorial/answer-slots.ts`)이 정하고 `tutorial-answer-slots.test.ts`가 본다.
 //
 // 개념 묶음마다의 보기 글 지름길은 보지 않는다. 보기가 「고」·「스톱」 둘뿐이고, 판정에서 개념 하나를 모르면 한쪽으로만 기운다
-// (남은 차례를 모르면 스톱 쪽, 상대 점수·박을 모르면 고 쪽). 그래서 한 개념 묶음 안의 정답은 늘 같은 글이다. 물음은 개념을
+// (남은 차례를 모르면 스톱 쪽, 상대 점수를 모르면 고 쪽). 그래서 한 개념 묶음 안의 정답은 늘 같은 글이다. 물음은 개념을
 // 말하지 않으니 푸는 사람은 문제가 어느 묶음인지 모른다. 단원 묶음에서는 두 쪽이 섞인다.
 
 import { createRng, shuffleInPlace } from "@game/core/rng";
@@ -38,7 +38,7 @@ import {
 } from "@/tutorial/option-shortcuts";
 
 import { DEFAULT_GUKJIN } from "../settings";
-
+import type { GoTally } from "./go-facts";
 import {
   FULL,
   GO_CONCEPTS,
@@ -262,7 +262,10 @@ export function goGroupFaults(
 
 /* ───────────────────────── 판정 규칙이 맞는 정도 ───────────────────────── */
 
-/** 판정(모든 개념을 앎)에서 답을 정한 규칙: 손패 없음 → 상대가 가까움 → 박 받기 → 그 밖에는 고 */
+/**
+ * 장면을 나누는 규칙: 손패 없음 → 상대가 가까움 → 지금 스톱하면 상대가 박을 씀 → 그 밖. 판정(`goWith`)은 앞의 둘만 스톱으로
+ * 보고, 박 칸은 개념에서 뺀 「박 받기」가 맞았는지 보려고 따로 센다
+ */
 export type GoRule = "noHand" | "near" | "bak" | "go";
 export function goRuleOf(scene: GoScene): GoRule {
   if (scene.hand.length === 0) return "noHand";
@@ -272,11 +275,7 @@ export function goRuleOf(scene: GoScene): GoRule {
 }
 
 /** 굴려 보기 결과: 스톱이 뚜렷하게 나음, 고가 뚜렷하게 나음, 차이가 기준 안 */
-export interface GoTally {
-  stop: number;
-  go: number;
-  unclear: number;
-}
+export type { GoTally };
 
 export interface GoAgreement {
   games: number;
@@ -286,14 +285,17 @@ export interface GoAgreement {
   byRule: Record<GoRule, GoTally>;
   /** 손패가 있고 박이 없는 장면을 상대 점수마다(「가깝다」 경계를 정한 근거) */
   byOpp: Record<number, GoTally>;
+  /** 상대가 멀고 박이 없는 장면을 내 손패 장수마다(1·2·3장 이상, 「남은 차례」 개념의 근거) */
+  byHand: Record<"1" | "2" | "3+", GoTally>;
 }
 
-/** 조사 값. 첫 시드는 장면 고르기와 같다(고르기는 앞 108판만 썼다) */
+/** 조사 값. 첫 시드는 장면 고르기와 같다(고르기는 기록 `go.gamesUsed`판까지만 썼다) */
 export const GO_AGREEMENT = { games: 2_000, seedStart: 1_200_000, worlds: 600 };
 
 /**
  * 실제 판에서 나올 수 있는 고·스톱 장면 모두를 굴려 보고, 판정 규칙마다 굴려 보기가 뚜렷하게 스톱·고를 가리킨 수를 센다.
- * 설명 쪽의 어림 규칙(손패가 없으면, 상대가 기준까지 4점 이하면, 상대가 박을 쓰면 스톱)이 얼마나 맞는지 보이는 근거다
+ * 설명 쪽의 어림 규칙(손패가 없으면, 상대가 기준까지 4점 이하면 스톱, 손패가 남고 상대가 멀면 고)이 얼마나 맞는지와, 개념에서
+ * 뺀 「박을 쓰면 스톱」이 왜 틀렸는지 보이는 근거다
  */
 export function goAgreement(
   p: typeof GO_AGREEMENT,
@@ -307,6 +309,11 @@ export function goAgreement(
     go: empty(),
   };
   const byOpp: Record<number, GoTally> = {};
+  const byHand: Record<"1" | "2" | "3+", GoTally> = {
+    "1": empty(),
+    "2": empty(),
+    "3+": empty(),
+  };
   let n = 0;
   for (const s of playedGoScenes(p.games, p.seedStart)) {
     if (goSceneProblems(s.scene).length > 0) continue;
@@ -322,10 +329,14 @@ export function goAgreement(
       const opp = scoreOf(s.scene.captured[OPP]);
       byOpp[opp] ??= empty();
       (byOpp[opp] as GoTally)[result]++;
+      if (!oppNear(s.scene)) {
+        const h = s.scene.hand.length;
+        byHand[h >= 3 ? "3+" : h === 2 ? "2" : "1"][result]++;
+      }
     }
     if (++n % 100 === 0) log?.(`고·스톱 장면 ${n}개 굴림`);
   }
-  return { ...p, byRule, byOpp };
+  return { ...p, byRule, byOpp, byHand };
 }
 
 /* ───────────────────────── 고르기 ───────────────────────── */
