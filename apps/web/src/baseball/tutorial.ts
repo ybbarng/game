@@ -16,6 +16,7 @@ import {
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
+import { OPTIONS_EXPLAIN, OPTIONS_QUIZZES } from "./tutorial-options";
 import {
   EVEN_EXPLAIN,
   EVEN_QUIZZES,
@@ -149,7 +150,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "out",
     title: "아웃으로 숫자 지우기",
     summary:
-      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽는다",
+      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽고, 0~9·네 자리로 바꿨을 때 비밀 수가 될 수 있는 수와 답을 센다",
     steps: [
       {
         kind: "explain",
@@ -185,6 +186,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       NINE_EXPLAIN,
       ...NINE_QUIZZES.map((q) => q.quiz),
+      OPTIONS_EXPLAIN,
+      ...OPTIONS_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
