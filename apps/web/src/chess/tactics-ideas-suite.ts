@@ -136,16 +136,18 @@ export const TACTIC_MISTAKES: Record<StaticTactic, TacticMistake> = {
   clearance: {
     name: "수는 옮긴 기물이 하는 일로만 재고, 비운 칸을 다른 내 기물이 쓰는 것은 보지 않는다",
     // 옮긴 기물이 잡아 이득을 보는 수가 아닌데, 수 뒤 다른 백 기물이 비운 칸으로 가거나 그 칸을 지나가며 잡아 이득을 보거나
-    // 체크하는 수가 새로 생기는 수(흑이 한 수 쉬었다고 보고 센다)
+    // 그 기물 자신이 흑 킹을 노리는(체크하는) 수가 새로 생기는 수(흑이 한 수 쉬었다고 보고 센다). 옮긴 기물이 한 체크는 그 수
+    // 뒤에도 남아 있으니 치지 않는다
     blind: (pos, m) => {
       if (blackPiece(pos.board[m.to]) && see(pos.board, m) > 0) return false;
       const after = asTurn(applyMove(pos, m), "w");
+      const king = after.board.indexOf("bK");
       return legalMoves(after).some(
         (f) =>
           f.from !== m.to &&
           (f.to === m.from || between(f.from, f.to).includes(m.from)) &&
           ((blackPiece(after.board[f.to]) && see(after.board, f) > 0) ||
-            inCheck(applyMove(after, f).board, "b")),
+            attacksFrom(applyMove(after, f).board, f.to).includes(king)),
       );
     },
   },
