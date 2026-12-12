@@ -9,7 +9,8 @@
 // 지름길(`MOVE_SHORTCUTS`)은 판을 읽지 않고 수의 겉모습만 보는 풀이다. 공용 지름길 표 틀(`tutorial/option-shortcuts.ts`
 // `shortcutTable`, 빼기 두 번까지)에 수 하나의 겉모습 값을 끼운다. 고를 수가 여럿 남으면 기대값으로 센다. 겉모습 값:
 // - 잡는 기물 값, 체크인지, 옮기는 기물 값, 흑 킹까지 킹 걸음, 옮긴 기물이 노리는 흑 기물(폰·킹 말고) 수,
-//   옮기는 기물이 흑에게 노려지고 있었는지, 옮겨 간 칸이 흑에게 노려지는지, 앞으로 나간 가로줄 수
+//   옮기는 기물이 흑에게 노려지고 있었는지, 옮겨 간 칸이 흑에게 노려지는지, 앞으로 나간 가로줄 수, 옮긴 기물이 노리는 가장자리·구석
+//   흑 기물 수(갇힌 기물은 가장자리·구석에 많다)
 // 서로 잡고 되잡기를 끝까지 세는 잡기 손익은 겉모습이 아니라 수 읽기라 넣지 않는다
 import { see } from "@game/chess-ai";
 import {
@@ -175,6 +176,19 @@ export const TACTIC_MISTAKES: Record<StaticTactic, TacticMistake> = {
   },
 };
 
+/**
+ * 전술 말고 다른 까닭으로도 풀리는 수(다른 해석). 정답이 여기에 걸리면 그 전술을 몰라도 다른 까닭으로 풀 수 있어 문제로 쓰지 않는다.
+ * - 승급: 수 뒤 7번째 가로줄에 백 폰이 있다(폰을 7번째 줄로 밀어 승급을 노리는 수, 7번째 줄 폰의 승급을 돕는 수. 2026-12-12 HQ
+ *   리뷰에서 갇힌 기물 b7·Kb6이 승급 위협만 알아도 풀렸다)
+ */
+export const OTHER_READINGS: Record<"promotion", TacticMistake> = {
+  promotion: {
+    name: "7번째 가로줄 폰의 승급(승급 위협·승급 준비)으로 푼다",
+    blind: (pos, m) =>
+      applyMove(pos, m).board.some((c, at) => c === "wP" && at >> 3 === 1),
+  },
+};
+
 /* ───────────────────────── 수 겉모습 지름길 ───────────────────────── */
 
 type Key =
@@ -185,7 +199,9 @@ type Key =
   | "hits"
   | "fromAttacked"
   | "toAttacked"
-  | "forward";
+  | "forward"
+  | "edgeHits"
+  | "cornerHits";
 
 type Facts = FeatureFacts<Key>;
 
@@ -203,17 +219,28 @@ export function moveFacts(pos: Position, m: Move): Facts {
   const after = applyMove(pos, m).board;
   const taken = pos.board[m.to] ?? "";
   const mover = pos.board[m.from] ?? "";
+  const hit = attacksFrom(after, m.to).filter(
+    (t) => blackPiece(after[t]) && after[t]?.[1] !== "P",
+  );
+  const edge = (t: number) => {
+    const [x, y] = xyOf(t);
+    return x === 0 || x === 7 || y === 0 || y === 7;
+  };
+  const corner = (t: number) => {
+    const [x, y] = xyOf(t);
+    return (x === 0 || x === 7) && (y === 0 || y === 7);
+  };
   return {
     capture: taken === "" ? 0 : POINTS[taken[1] as Kind],
     check: inCheck(after, "b") ? 1 : 0,
     mover: POINTS[mover[1] as Kind],
     distBk: kingSteps(m.to, after.indexOf("bK")),
-    hits: attacksFrom(after, m.to).filter(
-      (t) => blackPiece(after[t]) && after[t]?.[1] !== "P",
-    ).length,
+    hits: hit.length,
     fromAttacked: attacked(pos.board, m.from, "b") ? 1 : 0,
     toAttacked: attacked(after, m.to, "b") ? 1 : 0,
     forward: xyOf(m.from)[1] - xyOf(m.to)[1],
+    edgeHits: hit.filter(edge).length,
+    cornerHits: hit.filter(corner).length,
   };
 }
 
@@ -250,6 +277,16 @@ const FEATURES: FeatureDef<Key>[] = [
     max: "노려지는 칸으로 가는 수",
   },
   { key: "forward", min: "가장 뒤로 가는 수", max: "가장 앞으로 나가는 수" },
+  {
+    key: "edgeHits",
+    min: "가장자리 흑 기물을 가장 적게 노리는 수",
+    max: "가장자리 흑 기물을 가장 많이 노리는 수",
+  },
+  {
+    key: "cornerHits",
+    min: "구석 흑 기물을 노리지 않는 수",
+    max: "구석 흑 기물을 노리는 수",
+  },
 ];
 
 /** 둘째·셋째로 큰 값 고르기(잡는 기물 값·노리는 흑 기물 수) */

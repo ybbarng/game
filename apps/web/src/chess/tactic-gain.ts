@@ -1,17 +1,9 @@
 // 전술 문제의 이득이 어디서 나오는지, 해설에 쓴 사실이 판과 맞는지 엔진으로 본다(시험 tactics-suite.ts가 쓴다. 화면은 쓰지 않는다).
 // 지키는 기물 없애기·과부하는 이득이 잡은 기물이 아니라 판정이 짚은 대상(지킴이 무너진 기물)에서 나와야 한다.
-import {
-  evaluate,
-  material,
-  negamax,
-  newContext,
-  see,
-  VALUE,
-} from "@game/chess-ai";
+import { evaluate, negamax, newContext, see, VALUE } from "@game/chess-ai";
 import {
   applyMove,
   type Board,
-  inCheck,
   type Kind,
   legalMoves,
   type Move,
@@ -20,13 +12,14 @@ import {
   type Side,
   squareName,
 } from "@game/chess-engine";
-
+import { materialLine } from "./material-line";
 import {
   asTurn,
   attacksFrom,
   bestCaptureSee,
   between,
   explainTactic,
+  type MainLine,
   type Tactic,
   tacticsOf,
   trappedEscapes,
@@ -44,73 +37,68 @@ export const scoreAfter = (pos: Position, move: Move) =>
 export const atMost = (pos: Position, move: Move, limit: number) =>
   negamax(applyMove(pos, move), 3, -limit - 1, -limit, newContext()) >= -limit;
 
-/** 기물 값만 센 탐색이 정답 뒤 읽는 수(흑·백·흑·백) */
-export const MATERIAL_GAIN_PLIES = 4;
-
-/** 메이트 값(기물 값만 센 탐색에서 어느 기물 차보다 크다). 이것의 절반을 넘으면 메이트로 끝나는 수순이다 */
-export const MATERIAL_MATE = 1_000_000;
-
-/** 잡는 수(와 승급)만 이어 기물 값만 센다. 둘 차례 편에서 본 값 */
-function materialQuiesce(
-  pos: Position,
-  alpha: number,
-  beta: number,
-  depth: number,
-): number {
-  const stand = material(pos.board, pos.turn);
-  if (stand >= beta || depth === 0) return stand;
-  let a = Math.max(alpha, stand);
-  for (const m of legalMoves(pos)) {
-    if (pos.board[m.to] === "" && !m.promotion) continue;
-    const score = -materialQuiesce(applyMove(pos, m), -beta, -a, depth - 1);
-    if (score >= beta) return score;
-    if (score > a) a = score;
-  }
-  return a;
-}
-
-/** 자리 값 없이 기물 값만 세는 알파베타(둘 차례 편에서 본 값). 메이트·스테일메이트는 규칙대로 */
-function materialSearch(
-  pos: Position,
-  depth: number,
-  alpha: number,
-  beta: number,
-  ply: number,
-): number {
-  const moves = legalMoves(pos);
-  if (moves.length === 0)
-    return inCheck(pos.board, pos.turn) ? -MATERIAL_MATE + ply : 0;
-  if (depth <= 0) return materialQuiesce(pos, alpha, beta, 8);
-  let best = Number.NEGATIVE_INFINITY;
-  let a = alpha;
-  for (const m of moves) {
-    const score = -materialSearch(
-      applyMove(pos, m),
-      depth - 1,
-      -beta,
-      -a,
-      ply + 1,
-    );
-    if (score > best) best = score;
-    if (best > a) a = best;
-    if (a >= beta) break;
-  }
-  return best;
+/**
+ * 정답 뒤 흑이 잡아 이득을 보는(흑의 잡기 손익이 0보다 큰) 백 기물(킹 말고) 칸들. 이런 기물이 있으면 흑이 갇힌 기물을 두고 그
+ * 기물을 잡는 수순이 생겨, 해설이 말하는 「갇힌 기물을 잡는다」와 다른 수순이 주된 수순이 되기 쉽다(2026-12-12 HQ 리뷰, b7 Bxb7
+ * Rxe6). 전술 더하기 둘째 묶음은 이런 판을 쓰지 않는다
+ */
+export function exposedAfter(pos: Position, move: Move): string[] {
+  const after = applyMove(pos, move);
+  return after.board.flatMap((c, at) =>
+    c[0] === "w" && c[1] !== "K" && bestCaptureSee(after, at) > 0
+      ? [squareName(at)]
+      : [],
+  );
 }
 
 /**
- * 이 수로 백이 기물 값만 세어 얼마를 얻는가(폰 100): 수 뒤 `MATERIAL_GAIN_PLIES`수 앞과 잡기 끝까지 기물 값만 센 탐색의 값에서
- * 처음 판의 기물 차를 뺀다. 흑의 모든 받기를 읽으니 흑이 가장 좋게 받은 수순의 값이다. 판 값 차(`scoreAfter`)는 자리 값까지 세어,
- * 전술이 말하는 이득(갇힌 기물을 실제로 잡음 등)이 일어나지 않아도 자리 값만으로 기준을 채울 수 있어 이것을 함께 본다
+ * 문제 자료에 적은 주된 수순(`line`)이 맞는지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록).
+ * - 기물 값만 센 탐색이 고른 수순(`materialLine`)과 같다
+ * - 갇힌 기물: 백의 수가 갇힌 기물을 잡는다(흑이 그 기물을 옮겼으면 옮긴 칸에서)
+ * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수이고, 흑 기물을 잡거나 포크·메이트다
+ * - 해설이 그 수순을 한 줄로 말한다
  */
-export const materialGain = (pos: Position, move: Move) =>
-  -materialSearch(
-    applyMove(pos, move),
-    MATERIAL_GAIN_PLIES,
-    Number.NEGATIVE_INFINITY,
-    Number.POSITIVE_INFINITY,
-    1,
-  ) - material(pos.board, "w");
+export function lineProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  line: MainLine | undefined,
+): string[] {
+  if (!line) return ["주된 수순이 자료에 없음"];
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  // 전술이 말하는 이득: 갇힌 기물을 잡는 수(흑이 그 기물을 옮겼으면 옮긴 칸에서), 비운 칸을 쓰는 그 기물의 수
+  const tells = (reply: Move, f: Move) => {
+    if (tactic === "trapped") {
+      const t = shape?.targets[0] as number;
+      return f.to === (reply.from === t ? reply.to : t);
+    }
+    if (tactic === "clearance")
+      return (
+        f.from === shape?.helper &&
+        (f.to === move.from || between(f.from, f.to).includes(move.from))
+      );
+    return true;
+  };
+  const found = materialLine(pos, move, tells);
+  if (!found) return ["주된 수순을 찾지 못함"];
+  const after = applyMove(pos, move);
+  const next = applyMove(after, found.reply);
+  const want: MainLine = [
+    moveToSan(after, found.reply),
+    moveToSan(next, found.follow),
+  ];
+  const out: string[] = [];
+  if (want[0] !== line[0] || want[1] !== line[1])
+    out.push(`자료 수순 ${line.join(" ")} · 탐색 수순 ${want.join(" ")}`);
+  if (!tells(found.reply, found.follow))
+    out.push(
+      `${want.join(" ")} · 백의 가장 좋은 수 가운데 없음 · ${tactic === "trapped" ? "갇힌 기물을 잡는 수" : "비운 칸을 쓰는 그 기물의 수"}`,
+    );
+  const text = explainTactic(pos, move, tactic, line);
+  if (!text.some((t) => t.includes(`(${line[0]})`) && t.includes(line[1])))
+    out.push("해설에 주된 수순 줄 없음");
+  return out;
+}
 
 /** 그 칸을 노리는(지키는) 한 편 기물 칸들. 그 칸에 선 기물 자신은 빼고, 지금 판의 줄 막힘대로 센다 */
 function guardsOf(board: Board, at: number, side: Side): number[] {
@@ -247,10 +235,8 @@ export function explainFacts(
       break;
     }
     case "clearance": {
-      // 「흑이 어떻게 두어도 백 H가 비운 칸을 써서 기물을 얻어요」와 흑의 가장 좋은 받기 뒤 보기 한 줄
+      // 「흑이 어떻게 두어도 백 H가 비운 칸을 써서 기물을 얻어요」(주된 수순 한 줄은 `lineProblems`가 본다)
       const helper = shape.helper as number;
-      if (explainTactic(pos, move, tactic).length < 3)
-        out.push("흑의 가장 좋은 받기 뒤 비운 칸을 쓰는 보기 수가 없음");
       for (const r of legalMoves(after)) {
         const next = applyMove(after, r);
         const uses = legalMoves(next).filter(

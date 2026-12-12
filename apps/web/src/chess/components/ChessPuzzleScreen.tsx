@@ -51,7 +51,8 @@ const TACTIC_HINT: Record<Tactic, string> = {
   decoy:
     "흑이 잡을 수 있는 칸에 내 기물을 내주고, 잡으러 그 칸에 온 흑 기물을 노려요.",
   xray: "흑 기물 너머 같은 줄에 선 내 룩·비숍·퀸이 그 칸을 지키는지 봐요.",
-  trapped: "갈 수 있는 칸이 모두 노려지는 흑 기물을 찾아 노려요.",
+  trapped:
+    "흑 기물이 갈 수 있는 칸을 하나씩 짚어, 그 칸들까지 노리면서 그 기물을 노리는 수를 찾아요.",
   clearance:
     "내 기물이 막고 있는 칸이나 줄을 비워, 다른 내 기물이 그 길을 쓰게 해요.",
   battery: "룩·비숍·퀸 둘을 한 줄로 붙여 세워, 같은 흑 기물을 함께 노려요.",
@@ -74,7 +75,8 @@ const TACTIC_PROMPT: Record<Tactic, string> = {
   decoy:
     "흑 기물을 내 기물이 노리는 칸으로 끌어들여 기물을 얻으세요(끌어들이기).",
   xray: "흑 기물 너머로 지키는 내 기물을 믿고 기물을 얻으세요(엑스레이).",
-  trapped: "도망칠 곳이 없는 흑 기물을 노려 얻으세요(갇힌 기물).",
+  trapped:
+    "흑 기물이 갈 칸까지 막으며 그 기물을 노려, 도망칠 곳 없이 가두세요(갇힌 기물).",
   clearance: "칸을 비워 다른 내 기물의 길을 열고 기물을 얻으세요(길 비우기).",
   battery: "룩·비숍·퀸을 한 줄로 겹쳐 세워 기물을 얻으세요(겹쳐 노리기).",
   desperado: "잡힐 기물로 먼저 흑 기물을 잡으세요(데스페라도).",
@@ -156,7 +158,7 @@ function ChessPuzzleRun({
     },
     explain: (before, move) =>
       puzzle.kind === "tactic"
-        ? explainTactic(before.position, move, puzzle.tactic)
+        ? explainTactic(before.position, move, puzzle.tactic, puzzle.line)
         : puzzle.kind === "endgame"
           ? explainEndgame(before.position, move)
           : puzzle.kind === "outside"

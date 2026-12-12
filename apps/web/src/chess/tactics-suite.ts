@@ -8,16 +8,15 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
+import { MATERIAL_GAIN_PLIES, MATERIAL_MATE } from "./material-line";
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { judgeMove, puzzleState, solutionMove } from "./study";
 import {
   atMost,
   explainFacts,
+  exposedAfter,
   gainProblems,
   hangingAtStart,
-  MATERIAL_GAIN_PLIES,
-  MATERIAL_MATE,
-  materialGain,
   scoreAfter,
 } from "./tactic-gain";
 import {
@@ -27,6 +26,11 @@ import {
   type Tactic,
   tacticsOf,
 } from "./tactics";
+import MATERIAL_CHECKED from "./tactics-material-checked.json";
+import {
+  tacticsMaterialSourceCount,
+  tacticsMaterialSourceHash,
+} from "./tactics-material-hash-suite";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
@@ -129,14 +133,48 @@ export function tacticSuite(
       },
     );
 
+    // 기물 셈은 문제 하나에 몇 초 걸려 bench(tactics-material.strength.ts)가 세고 기록(tactics-material-checked.json)을 남긴다.
+    // 단위 시험은 기록이 지금 소스·문제 판으로 센 것인지와 기록의 값을 본다
+    if (material)
+      it("기물 셈 기록은 지금 소스 지문과 문제 판·정답·주된 수순으로 센 것이다", () => {
+        expect(tacticsMaterialSourceCount()).toBe(4);
+        expect(MATERIAL_CHECKED.source).toBe(tacticsMaterialSourceHash());
+        const now = rows.map(([, p]) => [p.id, p.fen, p.solution, p.line]);
+        const recorded = rows.map(([id]) => {
+          const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
+          return [id, c?.fen, c?.solution, c?.line];
+        });
+        expect(recorded).toEqual(now);
+      });
+
     if (material)
       it.each(rows)(
-        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞과 잡기 끝까지 읽어도, 흑이 어떻게 받든 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않는다`,
+        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞까지 모든 받기와 그 뒤 잡기 끝까지 읽어도 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며(기록), 그 주된 수순에서 전술이 말하는 이득이 일어난다`,
+        (id, p) => {
+          const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
+          expect(c?.gain).toBeGreaterThanOrEqual(200);
+          expect(c?.gain).toBeLessThan(MATERIAL_MATE / 2);
+          expect(c?.problems).toEqual([]);
+          // 해설이 자료의 주된 수순을 한 줄로 말한다(탐색 없이 셀 수 있어 여기서 본다)
+          const { position } = puzzleState(p);
+          expect(
+            explainTactic(position, solutionMove(p), p.tactic, p.line).some(
+              (t) =>
+                t.includes(`(${p.line?.[0]})`) &&
+                t.includes(p.line?.[1] ?? "?"),
+            ),
+          ).toBe(true);
+        },
+      );
+
+    if (material)
+      it.each(rows)(
+        "%s: 처음부터 공짜로 노려진 흑 기물이 없고, 갇힌 기물은 정답 뒤 흑이 잡아 이득을 보는 백 기물도 없다",
         (_id, p) => {
           const { position } = puzzleState(p);
-          const gain = materialGain(position, solutionMove(p));
-          expect(gain).toBeGreaterThanOrEqual(200);
-          expect(gain).toBeLessThan(MATERIAL_MATE / 2);
+          expect(hangingAtStart(position)).toEqual([]);
+          if (p.tactic === "trapped")
+            expect(exposedAfter(position, solutionMove(p))).toEqual([]);
         },
       );
 

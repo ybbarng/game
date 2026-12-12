@@ -5,7 +5,7 @@
  * 해설은 엔진이 장면에서 만든다.
  */
 
-import { TACTIC_NAMES, type Tactic } from "./tactics";
+import { type MainLine, TACTIC_NAMES, type Tactic } from "./tactics";
 
 /**
  * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
@@ -29,7 +29,12 @@ export type ChessPuzzle = {
   solution: string;
 } & (
   | { kind: "mate"; mateIn: 1 | 2 | 3; theme?: MateTheme }
-  | { kind: "tactic"; tactic: Tactic }
+  | {
+      kind: "tactic";
+      tactic: Tactic;
+      /** 주된 수순 첫 두 수(갇힌 기물·길 비우기, 해설이 한 줄로 말한다. 시험이 기물 값만 센 탐색과 같은지 본다) */
+      line?: MainLine;
+    }
   | { kind: "endgame" }
   | { kind: "outside" }
 );
@@ -413,44 +418,86 @@ const MORE_TACTIC_SETS: readonly {
 /*
  * 전술 더하기 둘째 묶음(2026-12-12)의 기물을 얻는 문제. 씨앗을 정한 무작위 판에서 고르기 도구(`tactics-select-suite.ts`, bench
  * `tactics-select.strength.ts`)로 골랐다. tactics-more-c·d.test.ts가 모양과 엔진 값 차를, tactics-ideas.test.ts가 개념 짝과
- * 수 겉모습 지름길을 다시 확인한다. 데스페라도는 설명만 둔다(까닭은 docs/26 6절 「전술 더하기 둘째 묶음」)
+ * 수 겉모습 지름길을 다시 확인한다. `line`은 기물 값만 센 탐색이 고른 주된 수순 첫 두 수이고 해설이 한 줄로 말한다(시험이 같은지
+ * 본다). 데스페라도는 설명만 둔다(까닭은 docs/26 6절 「전술 더하기 둘째 묶음」)
  */
 const STATIC_TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly Raw[];
+  puzzles: readonly (Raw & { line: MainLine })[];
 }[] = [
   {
     tactic: "trapped",
     summary:
-      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 지금 칸에 있어도 어디로 가도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노릴 기물이 갈 칸마다 내 기물이 노리는지 하나씩 짚어 봐요. 갇힌 기물을 노리면 흑은 그 기물을 살릴 수 없어요. 그래서 흑은 그 기물이 잡히기 전에 백 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 갈 칸에 백 기물이 있으면 흑은 그 기물을 잡을 수 있지만, 백이 되잡으면 흑이 더 많이 잃어요.",
+      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 그대로 있어도 어디로 옮겨도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노리려는 흑 기물이 갈 수 있는 칸을 하나씩 짚으며, 그 칸을 내 기물이 노리는지 봐요. 갇힌 기물은 도망칠 칸이 없어 흑이 살리기 어려워요. 그래서 흑은 그 기물이 잡히기 전에 내 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 맞힌 뒤 해설의 마지막 줄은 흑이 가장 좋게 받았을 때 이어지는 수예요.",
     puzzles: [
-      { fen: "b7/8/6R1/1R6/P3k2P/1B6/8/2K5 w - - 0 30", solution: "Ra6" },
-      { fen: "8/k1n5/8/4P3/8/1R1K4/8/3n4 w - - 0 30", solution: "Ke2" },
-      { fen: "b5k1/2K5/1P2r3/6n1/8/4R3/7P/8 w - - 0 30", solution: "b7" },
-      { fen: "8/8/8/2B5/8/8/1k6/5K1n w - - 0 30", solution: "Kg2" },
-      { fen: "n1K5/8/8/4k3/8/1N6/1n6/8 w - - 0 30", solution: "Kb7" },
-      { fen: "8/nP3B2/8/K7/4k3/2P5/8/8 w - - 0 30", solution: "Kb6" },
-      { fen: "8/3B3p/6b1/6N1/2K3PP/6b1/k1n1R3/8 w - - 0 30", solution: "h5" },
-      { fen: "8/6R1/8/7Q/2kB4/7K/1P6/1n6 w - - 0 30", solution: "Qd1" },
+      {
+        fen: "b2K4/8/1R6/1N1k4/2R5/4P1n1/8/1N6 w - - 0 30",
+        solution: "Rc8",
+        line: ["Bc6", "Rcxc6"],
+      },
+      {
+        fen: "8/8/1n6/3Q2n1/3K2k1/P1B5/8/8 w - - 0 30",
+        solution: "Qc6",
+        line: ["Nc4", "Qxc4"],
+      },
+      {
+        fen: "3n4/2k3N1/8/3P4/2N5/6b1/2PB4/6K1 w - - 0 30",
+        solution: "Nf5",
+        line: ["Nf7", "Nxg3"],
+      },
+      {
+        fen: "8/5Q2/2K5/6n1/p7/3N4/2k5/5N2 w - - 0 30",
+        solution: "Qf5",
+        line: ["Nh3", "Qxh3"],
+      },
+      {
+        fen: "n1K5/8/8/1p3P2/8/7k/8/1B6 w - - 0 30",
+        solution: "Kb7",
+        line: ["Nb6", "Kxb6"],
+      },
+      {
+        fen: "3b4/8/5p2/1K6/1Q6/8/2k5/3n4 w - - 0 30",
+        solution: "Qd6",
+        line: ["Be7", "Qxe7"],
+      },
+      {
+        fen: "8/n7/P2K4/2P5/4Q3/k7/8/8 w - - 0 30",
+        solution: "Qb7",
+        line: ["Nb5+", "Qxb5"],
+      },
+      {
+        fen: "6n1/3k4/8/3K4/P7/8/5n2/7Q w - - 0 30",
+        solution: "Qf3",
+        line: ["Nh6", "Qxf2"],
+      },
     ],
   },
   {
     tactic: "clearance",
     summary:
-      "내 기물 하나가 다른 내 기물이 쓰려는 칸이나 길을 막고 있을 때가 있어요. 막고 있는 기물을 먼저 옮기면, 다음 수에 다른 기물이 그 빈칸으로 가거나 그 칸을 지나가서 흑 기물을 잡거나 포크를 걸어요. 이 묶음 문제에서는 옮기는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요. 흑이 체크를 어떻게 풀어도 방금 비운 칸을 쓰는 다음 수가 남아 있어요. 이렇게 다른 내 기물이 쓰도록 칸이나 길을 비우는 수를 길 비우기라고 해요.",
+      "내 기물 하나가 다른 내 기물이 쓰려는 칸이나 길을 막고 있을 때가 있어요. 막고 있는 기물을 먼저 옮기면, 다음 수에 다른 기물이 그 빈칸으로 가거나 그 칸을 지나가서 흑 기물을 잡거나 포크를 걸어요. 이 묶음의 문제에서는 옮기는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요. 흑이 체크를 어떻게 풀어도 방금 비운 칸을 쓰는 다음 수가 남아 있어요. 이렇게 다른 내 기물이 쓰도록 칸이나 길을 비우는 수를 길 비우기라고 해요.",
     puzzles: [
-      { fen: "N1k4n/8/1K3R2/1R6/Q7/8/2Nr4/3q4 w - - 0 30", solution: "Rc5+" },
-      { fen: "8/7P/5NQP/2N1kr2/3qp3/R7/5r2/4K3 w - - 0 30", solution: "Nfd7+" },
-      { fen: "3Q3N/8/3N4/8/5p2/2q1k3/K2R4/4r3 w - - 0 30", solution: "Nf5+" },
-      { fen: "4k3/1R6/8/q2r4/3R1K2/3r4/4N3/Q7 w - - 0 30", solution: "Re4+" },
-      { fen: "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30", solution: "Ra7+" },
-      { fen: "8/1K4Pr/8/1k6/2N2R1p/2q5/b2p4/3Q4 w - - 0 30", solution: "Nd6+" },
       {
-        fen: "2K5/7N/1p1r2k1/3P4/8/5R2/2P1r3/2q2N1Q w - - 0 30",
-        solution: "Rg3+",
+        fen: "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
+        solution: "Ra7+",
+        line: ["Kb6", "Qc7+"],
       },
-      { fen: "7K/7N/5R2/3P4/4r2k/2Q5/8/6qN w - - 0 30", solution: "Rh6+" },
+      {
+        fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
+        solution: "Qc4+",
+        line: ["Ke3", "Re4+"],
+      },
+      {
+        fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
+        solution: "Ra2+",
+        line: ["Qxa2", "Qxa2+"],
+      },
+      {
+        fen: "2R5/1q2N3/7r/2Q2R2/6K1/8/k5bp/8 w - - 0 30",
+        solution: "Qa5+",
+        line: ["Kb1", "Rb5+"],
+      },
     ],
   },
 ];

@@ -12,6 +12,7 @@ import { puzzleState, solutionMove } from "./study";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
 import {
   moveProblem,
+  OTHER_READINGS,
   STATIC_TACTICS,
   type StaticTactic,
   TACTIC_MISTAKES,
@@ -66,6 +67,16 @@ describe("전술 더하기 둘째 묶음: 개념 짝", () => {
         TACTIC_MISTAKES[t].blind(position, move),
       );
       expect(caught).toEqual([tactic]);
+    },
+  );
+
+  it.each(rows)(
+    "%s: 정답은 전술 말고 다른 해석(7번째 가로줄 폰의 승급 위협·준비)으로 풀리는 수가 아니다",
+    (_id, _tactic, p) => {
+      const { position } = puzzleState(p);
+      expect(OTHER_READINGS.promotion.blind(position, solutionMove(p))).toBe(
+        false,
+      );
     },
   );
 

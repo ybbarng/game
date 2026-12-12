@@ -1751,21 +1751,27 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
-    "도망칠 곳이 없는 흑 기물을 노려 얻으세요(갇힌 기물).",
+    "흑 기물이 갈 칸까지 막으며 그 기물을 노려, 도망칠 곳 없이 가두세요(갇힌 기물).",
   );
   await page.screenshot({ path: info.outputPath("chess-trapped-start.png") });
-  // 정답: 룩 g6 → a6(흑 비숍 a8이 갈 b7·c6·d5를 모두 백이 노린다)
-  await tapSquare(page, "g6", false);
-  await tapSquare(page, "a6", false);
+  // 정답: 룩 c4 → c8(흑 비숍 a8이 갈 b7·c6을 모두 백이 노린다)
+  await tapSquare(page, "c4", false);
+  await tapSquare(page, "c8", false);
   await expect(status).toHaveText("갇힌 기물!");
   await expect(
     page.getByText(
-      "룩을 a6으로(Ra6): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
+      "룩을 c8로(Rc8): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
     ),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "비숍(a8)이 갈 수 있는 칸 b7·c6·d5는 모두 백이 노리는 칸이라, 지금 칸에 있어도 어디로 가도 잡혀요.",
+      "비숍(a8)이 갈 수 있는 칸 b7·c6은 모두 백이 노리는 칸이라, 그대로 있어도 어디로 옮겨도 잡혀요.",
+    ),
+  ).toBeVisible();
+  // 흑이 가장 좋게 받았을 때의 주된 수순(기물 값만 센 탐색이 고른 수순)
+  await expect(
+    page.getByText(
+      "흑이 가장 좋게 받아 비숍(a8)을 c6으로 옮겨도(Bc6), Rcxc6으로 백 룩(c8)이 흑 비숍(c6)을 잡아요.",
     ),
   ).toBeVisible();
   await page.screenshot({

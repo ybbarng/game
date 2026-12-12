@@ -1,4 +1,4 @@
-import { negamax, newContext, see, VALUE } from "@game/chess-ai";
+import { see, VALUE } from "@game/chess-ai";
 import {
   applyMove,
   attacked,
@@ -14,6 +14,7 @@ import {
   moveToSan,
   PIECE_POINTS,
   type Position,
+  sanToMove,
   squareName,
   xyOf,
 } from "@game/chess-engine";
@@ -332,7 +333,10 @@ function intermezzoShapes(pos: Position, move: Move) {
     : [];
 }
 
-/** 그 판을 백 차례로 본 판(흑이 한 수 쉬었다고 보고 백이 둘 수를 센다) */
+/**
+ * 그 판을 `turn` 편 차례로 본 판(앙파상 자리는 지운다). 상대가 한 수 쉬었다고 보고 그 편이 둘 수를 센다: 백 수 뒤 백이 무엇을
+ * 잡을 수 있는지(`"w"`), 백 수 앞에 흑이 무엇을 잡을 수 있는지(`"b"`)
+ */
 export const asTurn = (p: Position, turn: "w" | "b"): Position => ({
   ...p,
   turn,
@@ -641,7 +645,8 @@ export function shapesOf(
 
 /**
  * 백이 이 수를 두면 생기는 기본 전술 넷(포크·핀·스큐어·발견 공격). 노리는 대상은 늘 흑 기물로 센다(백 수만 본다). 문제 판의
- * 첫 수뿐 아니라, 끌어들이기·길 비우기가 흑이 받은 뒤 백의 다음 수를 볼 때도 같은 판정을 쓴다
+ * 첫 수뿐 아니라, 끌어들이기·길 비우기가 흑이 받은 뒤 백의 다음 수를 볼 때도 같은 판정을 쓴다. 돌려주는 차례는 포크 → 핀·스큐어
+ * (옮긴 기물이 노리는 칸 차례) → 발견 공격(길이 열린 기물 칸 차례)이다. `tacticsOf`는 전술 더하기 판정 열 다음에 이것을 붙인다
  */
 function basicShapes(pos: Position, move: Move): TacticShape[] {
   const after = applyMove(pos, move).board;
@@ -719,63 +724,56 @@ const subjOf = (board: Board, at: number) => {
 };
 
 /**
- * 길 비우기 해설의 보기 한 줄: 흑의 가장 좋은 받기(두 수 앞 판 값으로 고름) 뒤에 비운 칸을 쓰는 백 기물의 수와 얻는 것.
- * 그 수는 판정(`clearanceShapes`)이 센 「비운 칸으로 가거나 지나가며 잡아 이득·메이트·포크」 가운데 잡기 손익이 가장 큰 잡기,
- * 없으면 메이트, 없으면 포크다
+ * 문제의 주된 수순 첫 두 수(기보): 정답 뒤 흑의 가장 좋은 받기와 그 뒤 백의 수. 기물 값만 센 탐색(`material-line.ts`
+ * `materialLine`)이 고른 것을 문제 자료에 적어 두고, 시험이 그 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다)
  */
-function clearanceExample(
+export type MainLine = readonly [reply: string, follow: string];
+
+/**
+ * 주된 수순을 한 줄로: 「흑이 ○로 받으면 △: (비운 칸을 지나) 흑 □를 잡아요.」 백의 수가 잡는 수면 잡는 기물, 포크면 함께 노리는
+ * 기물, 메이트면 메이트를 말한다. `cleared`는 길 비우기가 비운 칸(그 밖은 null)
+ */
+function mainLineText(
   afterPos: Position,
-  cleared: number,
-  helperAt: number,
+  line: MainLine,
+  cleared: number | null,
 ): string | null {
-  let reply: Move | null = null;
-  let low = Number.POSITIVE_INFINITY;
-  for (const r of legalMoves(afterPos)) {
-    const v = negamax(
-      applyMove(afterPos, r),
-      2,
-      Number.NEGATIVE_INFINITY,
-      Number.POSITIVE_INFINITY,
-      newContext(),
-    );
-    if (v < low) {
-      low = v;
-      reply = r;
-    }
-  }
+  const reply = sanToMove(afterPos, line[0]);
   if (!reply) return null;
   const next = applyMove(afterPos, reply);
-  const uses = legalMoves(next).filter(
-    (f) =>
-      f.from === helperAt &&
-      (f.to === cleared || between(f.from, f.to).includes(cleared)),
-  );
-  const takes = uses
-    .filter((f) => blackPiece(next.board[f.to]) && see(next.board, f) > 0)
-    .sort((a, b) => see(next.board, b) - see(next.board, a));
-  const mates = uses.filter((f) => isCheckmate(applyMove(next, f)));
-  const forks = uses.filter((f) =>
-    basicShapes(next, f).some((s) => s.tactic === "fork"),
-  );
-  const f = takes[0] ?? mates[0] ?? forks[0];
+  const f = sanToMove(next, line[1]);
   if (!f) return null;
-  const sq = squareName(cleared);
-  const via = f.to === cleared ? `비운 ${ro(sq)} 가서` : `비운 ${obj(sq)} 지나`;
+  const sq = cleared === null ? "" : squareName(cleared);
+  const via =
+    cleared === null
+      ? ""
+      : f.to === cleared
+        ? `비운 ${ro(sq)} 가서 `
+        : `비운 ${obj(sq)} 지나 `;
   const fork = basicShapes(next, f).find((s) => s.tactic === "fork");
   const forked = applyMove(next, f).board;
-  const what = takes.includes(f)
+  const what = blackPiece(next.board[f.to])
     ? `흑 ${obj(named(next.board, f.to))} 잡아요.`
-    : mates.includes(f)
+    : isCheckmate(applyMove(next, f))
       ? "메이트해요."
-      : `흑 ${obj((fork?.targets ?? []).map((t) => named(forked, t)).join("·"))} 함께 노려요(포크).`;
-  return `흑이 ${ro(moveToSan(afterPos, reply))} 받으면 ${moveToSan(next, f)}: ${via} ${what}`;
+      : fork
+        ? `흑 ${obj(fork.targets.map((t) => named(forked, t)).join("·"))} 함께 노려요(포크).`
+        : null;
+  if (!what) return null;
+  const blackMover = named(afterPos.board, reply.from);
+  const whiteMover = named(next.board, f.from);
+  return `흑이 가장 좋게 받아 ${obj(blackMover)} ${ro(squareName(reply.to))} 옮겨도(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 
-/** 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나 */
+/**
+ * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순(갇힌 기물·길 비우기가
+ * 해설에 한 줄 더 쓴다)
+ */
 export function explainTactic(
   pos: Position,
   move: Move,
   tactic: Tactic,
+  line?: MainLine,
 ): string[] {
   const after = applyMove(pos, move).board;
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
@@ -874,17 +872,15 @@ export function explainTactic(
       const piece = named(after, t);
       const escapes = trappedEscapes(pos, move, t);
       const list = escapes.map(squareName).join("·");
-      // 갈 칸에 백 기물이 있으면 흑은 그 기물을 잡을 수 있지만, 백이 되잡아 흑이 더 잃는다(판정 `trappedShapes`가 센 것)
-      const takes = escapes.filter((sq) => after[sq] !== "");
+      const example = line
+        ? mainLineText(applyMove(pos, move), line, null)
+        : null;
       return [
         `${head}: 흑 ${obj(piece)} 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).`,
         escapes.length === 1
-          ? `${subj(piece)} 갈 수 있는 칸은 ${list} 하나뿐이고 그 칸도 백이 노려서, 지금 칸에 있어도 그 칸으로 가도 잡혀요.`
-          : `${subj(piece)} 갈 수 있는 칸 ${topic(list)} 모두 백이 노리는 칸이라, 지금 칸에 있어도 어디로 가도 잡혀요.`,
-        ...takes.map(
-          (sq) =>
-            `${squareName(sq)}에서는 흑이 백 ${obj(named(after, sq))} 잡을 수 있지만, 백이 되잡아 흑이 더 많이 잃어요.`,
-        ),
+          ? `${subj(piece)} 갈 수 있는 칸은 ${list} 하나뿐이고 그 칸도 백이 노려서, 그대로 있어도 그 칸으로 옮겨도 잡혀요.`
+          : `${subj(piece)} 갈 수 있는 칸 ${topic(list)} 모두 백이 노리는 칸이라, 그대로 있어도 어디로 옮겨도 잡혀요.`,
+        ...(example ? [example] : []),
       ];
     }
     case "clearance": {
@@ -893,10 +889,10 @@ export function explainTactic(
       const cleared = squareName(move.from);
       const afterPos = applyMove(pos, move);
       const checking = inCheck(afterPos.board, "b");
-      const example = clearanceExample(afterPos, move.from, helperAt);
+      const example = line ? mainLineText(afterPos, line, move.from) : null;
       return [
         `${head}: ${checking ? "체크하며 " : ""}${obj(cleared)} 비워요(길 비우기).`,
-        `흑이 어떻게 두어도 백 ${subj(helper)} 비운 ${obj(cleared)} 써서 기물을 얻어요.`,
+        `흑이 ${checking ? "체크를 어떻게 풀어도" : "어떻게 두어도"} 백 ${subj(helper)} 비운 ${obj(cleared)} 써서 기물을 얻어요.`,
         ...(example ? [example] : []),
       ];
     }
