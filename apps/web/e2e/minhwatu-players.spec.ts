@@ -35,7 +35,7 @@ async function allBreakAtSpaces(page: Page, what: string) {
 /** 퀴즈 정답 글(단원 문제 차례, players-lessons.ts `PLAYERS_QUIZZES`의 엔진 정답) */
 const ANSWERS = [
   "60점",
-  "60점",
+  "90점",
   "+40점",
   "+30점",
   "셋이서",

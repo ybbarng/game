@@ -57,6 +57,7 @@ import {
 } from "./players-quiz";
 import {
   lessonFaults,
+  mirroredPairs,
   PER_CONCEPT,
   placedShown,
   playedEnd,
@@ -281,6 +282,33 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       return q.step.options.indexOf(t) !== q.step.answer;
     });
     expect(wrong).toHaveLength(QUIZZES.length);
+  });
+
+  it("같은 사실을 양쪽 방향으로 묻는 두 문제(넷이서 혼자 초약이면 몇 점 ↔ 혼자 초약으로 60점이면 몇이서)를 함께 두지 않는다", () => {
+    expect(mirroredPairs(QUIZZES.map((q) => q.data))).toEqual([]);
+  });
+
+  it("양쪽 방향 짝 찾기: 같은 인원·같은 약 점수의 점수 묻기와 인원 묻기, 같은 인원의 본과 본으로 인원 묻기는 짝이고, 인원이 다르면 짝이 아니다", () => {
+    expect(
+      mirroredPairs([
+        { kind: "worth-get", players: 4, mine: "choyak" },
+        { kind: "worth-who", players: 4, mine: "choyak" },
+      ]),
+    ).toEqual(["worth-get·worth-who 약 하나의 값 4 20"]);
+    expect(
+      mirroredPairs([
+        { kind: "bon-base", players: 2 },
+        { kind: "bon-who", players: 2 },
+      ]),
+    ).toEqual(["bon-base·bon-who 본 2"]);
+    expect(
+      mirroredPairs([
+        { kind: "worth-get", players: 4, mine: "choyak" },
+        { kind: "worth-who", players: 3, mine: "choyak" },
+        { kind: "bon-base", players: 4 },
+        { kind: "bon-who", players: 2 },
+      ]),
+    ).toEqual([]);
   });
 
   it("둘이서·넷이서 문제가 모두 있고, 몇이서 친 판인지 묻는 문제가 있다", () => {

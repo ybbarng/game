@@ -367,8 +367,8 @@ export const PLAYERS_QUIZZES: readonly PlacedQuiz[] = [
     options: ["240점", "60점", "80점"],
   },
   {
-    quiz: { kind: "worth-get", players: 4, mine: "choyak" },
-    options: ["20점", "60점", "40점", "80점"],
+    quiz: { kind: "worth-get", players: 4, mine: "hongdan" },
+    options: ["30점", "90점", "60점", "120점"],
   },
   {
     quiz: { kind: "bon-diff", players: 2 },
