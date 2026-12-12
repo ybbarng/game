@@ -2,8 +2,9 @@
  * 민화투 배우기 고급 판단 「인원에 따라」 단원(docs/60-curriculum-minhwatu.md 4절, M12).
  * - 설명 쪽 → 퀴즈(엔진이 센 숫자) → 컴퓨터와 실전(둘이서·넷이서 미션).
  * - 퀴즈는 본과 내 약 하나의 값 두 개념이다(players-quiz.ts). 보기는 정답과 이름 붙은 틀린 셈이 낸 답뿐이고 차례 없는 보기다.
- *   문제와 화면 차례(공용 `answerSlots`로 정한 정답 자리)는 고르기 도구(players-quiz-suite.ts `pickQuizzes`)가 개념 짝·지름길·정답
- *   자리 기준을 지나는 것으로 골랐고, bench players.strength.ts가 같은 도구로 다시 고른다.
+ *   문제와 화면 차례(공용 `answerSlots`로 정한 정답 자리)는 고르기 도구(players-quiz-suite.ts)가 골랐다. 모든 기준을 지나는
+ *   조합이 없어(`pickQuizzes`가 null) 화면 정답 자리 지름길이 가장 적게 걸린 배치(`leastFaultQuizzes`)를 쓰고, 걸린 지름길은
+ *   이름 붙은 예외(`PLAYERS_SLOT_EXCEPTION`)다. bench players.strength.ts가 같은 도구로 다시 고른다.
  * - 「인원에 따라 고를 카드가 바뀐다」는 판단 문제는 두지 않았다. 굴려 보기와 고수 컴퓨터가 함께 가리키는 후보는 모두 정답이
  *   「가져오는 카드 점수가 가장 큰 보기」라 지름길 기준을 지키는 묶음을 만들 수 없었다(bench players.strength.ts, 기록
  *   players-bench.json). 그래서 설명 쪽에서만 가르치고, 그 쪽의 조사 숫자는 기록에서 읽는다.
@@ -358,46 +359,42 @@ function playersQuiz({ quiz: q, options }: PlacedQuiz): Quiz {
 }
 
 /**
- * 문제(고르기 도구 `pickQuizzes`가 고른 차례, 시험이 같은 도구로 다시 골라 견준다). 본 문제와 약 문제가 번갈아 온다.
+ * 문제(고르기 도구 `leastFaultQuizzes`가 고른 차례, `pickQuizzes`는 조합을 내지 못한다. bench가 같은 도구로 다시 골라 견준다).
+ * 본 문제와 약 문제가 번갈아 온다.
  * 판 점수 문제의 `game`은 컴퓨터 중수끼리 친 판의 씨앗이고 `cards`는 그 판 끝의 내 카드 점수다(시험이 다시 둬 본다)
  */
 export const PLAYERS_QUIZZES: readonly PlacedQuiz[] = [
   {
     quiz: { kind: "bon-base", players: 4 },
-    options: ["240점", "60점", "80점"],
+    options: ["240점", "80점", "60점"],
   },
   {
-    quiz: { kind: "worth-get", players: 4, mine: "choyak" },
-    options: ["20점", "60점", "40점", "80점"],
+    quiz: { kind: "worth-net", players: 4, mine: "choyak", theirs: "pungyak" },
+    options: ["+40점", "+60점", "+20점", "0점"],
   },
   {
-    quiz: { kind: "bon-diff", players: 2 },
-    options: ["+120점", "0점", "+40점"],
+    quiz: { kind: "bon-diff", players: 4 },
+    options: ["0점", "−20점", "−40점"],
   },
   {
     quiz: { kind: "worth-net", players: 4, mine: "choyak", theirs: "hongdan" },
-    options: ["−30점", "−10점", "+60점", "+50점", "+10점", "+30점"],
+    options: ["+60점", "−10점", "+10점", "−30점", "+50점", "+30점"],
   },
   {
-    quiz: {
-      kind: "bon-total-who",
-      players: 3,
-      game: 1_850_002,
-      cards: 85,
-    },
-    options: ["셋이서", "인원과 상관없어요", "어느 인원도 아니에요", "넷이서"],
+    quiz: { kind: "bon-total", players: 2, game: 1_800_129, cards: 95 },
+    options: ["+95점", "−25점", "+15점", "−145점"],
   },
   {
-    quiz: { kind: "worth-who", players: 3, mine: "choyak" },
-    options: ["인원과 상관없어요", "어느 인원도 아니에요", "둘이서", "셋이서"],
+    quiz: { kind: "worth-who", players: 2, mine: "choyak" },
+    options: ["둘이서", "어느 인원도 아니에요", "인원과 상관없어요"],
   },
   {
-    quiz: { kind: "bon-who", players: 2 },
-    options: ["어느 인원도 아니에요", "셋이서", "둘이서"],
+    quiz: { kind: "bon-total", players: 4, game: 1_900_019, cards: 50 },
+    options: ["+50점", "−30점", "−190점", "−10점"],
   },
   {
-    quiz: { kind: "worth-who", players: 4, mine: "choyak" },
-    options: ["넷이서", "셋이서", "어느 인원도 아니에요"],
+    quiz: { kind: "worth-who", players: 4, mine: "hongdan" },
+    options: ["어느 인원도 아니에요", "셋이서", "넷이서"],
   },
 ];
 
