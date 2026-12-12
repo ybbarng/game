@@ -14,7 +14,8 @@
  *
  * 모든 게임 배우기의 지름길 정의를 이 파일 한 곳에 둔다. 정답 화면 자리 공용 셈(`answer-slots.ts`)도 여기서 가져다 쓴다.
  * - 겉모습 값 지름길 틀(`shortcutTable`): 빼기 두 번까지와 고르기의 조합. 게임이 겉모습 값을 바꿔 끼운다. 글 보기는 위 넷,
- *   숫자야구 물을 수 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자·같은 자리 숫자·지운 숫자·화면 자리(`question-quality.ts`)
+ *   숫자야구 물을 수 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자·같은 자리 숫자·지운 숫자·화면 자리(`question-quality.ts`),
+ *   고급 「맞힐 확률 키우기」는 거기에 문제 글에 그대로 나온 수(앞서 물은 수·늘어놓은 남은 후보)를 더한다(`win-chance.ts`)
  * - 차례 지름길: 앞 문제 정답 자리만 보고 「같은 자리」나 일정한 칸만큼 옮긴 자리(「다음」·「바로 앞」·「2칸 뒤」…, 보기 c개면
  *   1~c−1칸)로 찍는다(`SEQUENCE_SHORTCUTS`)
  * - 화면 보기 지름길: 수 보기에서 혼자 차례가 어긋난 보기·그 옆 보기, 가장 좁게 붙은 무리(정답 둘레를 채운 값),
@@ -42,7 +43,9 @@
  * `turn-lessons.test.ts`·`yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 고스톱·민화투 남은 패 세기
  * `count-lessons.test.ts` 둘과 민화투 카드 점수 `points-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`·
  * `rankShortcutHits`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts` `shortcutChances` 2,755가지)와 「답 두 개 겹쳐
- * 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 바둑 `race-eyes.test.ts`. 개념 짝은 윷
+ * 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 숫자야구 고급 「맞힐 확률 키우기」
+ * `win-lessons.test.ts`(`win-chance.ts` `winShortcutHits`, 문제 글에 나온 수 빼기·고르기를 더한 4,137가지, 같은 표로 중급 두
+ * 묶음도 잼, 고르기 `win-select-suite.ts`와 같은 셈), 바둑 `race-eyes.test.ts`. 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
