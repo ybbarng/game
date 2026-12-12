@@ -1,5 +1,5 @@
 {
-  "source": "9459c6d41e95ea44",
+  "source": "1c0ceac05c704d1a",
   "go": {
     "games": 20000,
     "seedStart": 1200000,
@@ -609,6 +609,11 @@
       "4": { "stop": 32, "go": 6, "unclear": 2 },
       "5": { "stop": 36, "go": 2, "unclear": 2 },
       "6": { "stop": 16, "go": 0, "unclear": 0 }
+    },
+    "byHand": {
+      "1": { "stop": 27, "go": 35, "unclear": 17 },
+      "2": { "stop": 15, "go": 79, "unclear": 14 },
+      "3+": { "stop": 6, "go": 53, "unclear": 11 }
     }
   },
   "shake": {
@@ -616,6 +621,10 @@
     "seedStart": 1400000,
     "worlds": 400,
     "shake": { "first": 306, "second": 0, "unclear": 4 },
+    "bomb": { "first": 38, "second": 0, "unclear": 17 }
+  },
+  "shakeAware": {
+    "shake": { "first": 293, "second": 0, "unclear": 17 },
     "bomb": { "first": 38, "second": 0, "unclear": 17 }
   },
   "flip": {

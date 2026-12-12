@@ -32,6 +32,13 @@ export interface Tally {
   unclear: number;
 }
 
+/** 흔들기·뒤집기 조사 값(shake-survey-suite.ts): 판 수, 첫 시드, 굴려 볼 세계 수(가장 나은 수는 앞 절반으로 고르고 뒤 절반으로 잰다) */
+export interface SurveyParams {
+  games: number;
+  seedStart: number;
+  worlds: number;
+}
+
 /** 고·스톱 장면을 굴려 본 결과: 스톱이 뚜렷하게 나음, 고가 뚜렷하게 나음, 차이가 기준 안(go-select-suite.ts가 센다) */
 export interface GoTally {
   stop: number;
@@ -197,6 +204,8 @@ export type SurveyCount =
   | "shakeAll"
   | "shakeNo"
   | "shakeYes"
+  | "awareNo"
+  | "awareYes"
   | "bombAll"
   | "bombNo"
   | "bombYes"

@@ -41,6 +41,10 @@ describe("고스톱 흔들기·폭탄 조사와 고·스톱 장면 고르기(컴
     );
     const shake = surveyShake(SHAKE_SURVEY);
     console.log(`흔들기·폭탄 ${JSON.stringify(shake)}`);
+    const shakeAware = surveyShake(SHAKE_SURVEY, true);
+    console.log(
+      `흔들기·폭탄(상대가 드러난 달을 노림) ${JSON.stringify(shakeAware)}`,
+    );
     const agreement = goAgreement(GO_AGREEMENT, (line) => console.log(line));
     console.log(`판정 규칙과 굴려 보기 ${JSON.stringify(agreement)}`);
     const flip = surveyFlip(FLIP_SURVEY);
@@ -58,6 +62,7 @@ describe("고스톱 흔들기·폭탄 조사와 고·스톱 장면 고르기(컴
         },
         agreement,
         shake: { ...SHAKE_SURVEY, ...shake },
+        shakeAware,
         flip: { ...FLIP_SURVEY, ...flip },
       }),
     );
