@@ -346,24 +346,40 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
   );
 
   it.each(named)(
-    "%s: 오답 풀이의 「운 나쁘면 k개」·「답 묶음이 m개로 가장 많지만」은 직접 센 값이다",
+    "%s: 오답 풀이의 「운 나쁘면 k개」·「평균 남는 후보가 가장 작고(…개)」·「답 묶음이 m개로 가장 많지만」은 직접 센 값이다",
     (_name, q) => {
       const text = plain(q.quiz.explain);
+      const n = q.candidates.length;
       const kinds = q.problem.options.map((o) => directKinds(o, q.candidates));
+      const squares = q.problem.options.map((o) =>
+        directSquares(o, q.candidates),
+      );
       for (const o of q.problem.options) {
         if (o === correctOf(q)) continue;
+        // 까닭이 같은 오답은 「247·375는 …」 한 문장으로 묶인다
         const m = text.match(
           new RegExp(
-            `${o}[은는] ([^.]*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}보다 많아요\\.`,
+            `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는] ((?:[^.]|\\d\\.\\d)*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}보다 많아요\\.`,
           ),
         );
         expect(m, o).not.toBeNull();
         expect(Number(m?.[2])).toBe(directLargest(o, q.candidates));
-        const g = (m?.[1] ?? "").match(/답 묶음[이도] (\d+)개로/);
+        const why = m?.[1] ?? "";
+        const g = why.match(/답 묶음[이도] (\d+)개로/);
         if (g) {
           expect(Number(g[1])).toBe(directKinds(o, q.candidates));
           expect(Number(g[1])).toBe(Math.max(...kinds));
         }
+        const a = why.match(
+          /평균 남는 후보가 가장 작[고지]만?\((약 )?([\d.]+)개\)/,
+        );
+        if (a) {
+          expect(Number(a[2])).toBe(
+            Math.round((directSquares(o, q.candidates) * 10) / n) / 10,
+          );
+          expect(directSquares(o, q.candidates)).toBe(Math.min(...squares));
+        }
+        expect(g !== null || a !== null, o).toBe(true);
       }
     },
   );

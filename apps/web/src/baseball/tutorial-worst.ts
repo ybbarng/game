@@ -56,8 +56,8 @@ export interface WorstQuiz {
   quiz: Quiz;
 }
 
-/** 오답 하나를 고른 틀린 셈(보기 가운데서 센다)마다 그 셈이 무엇을 빠뜨렸는지 한 문장 */
-function wrongSentence(
+/** 오답 하나를 고른 틀린 셈(보기 가운데서 센다)이 무엇을 보고 무엇을 빠뜨렸는지(오답 이름은 빼고) */
+function wrongReason(
   problem: WorstProblem,
   candidates: readonly string[],
   wrong: string,
@@ -67,18 +67,33 @@ function wrongSentence(
   const by = WORST_WRONG_CALCS.filter((c) =>
     c.pick(candidates, options).includes(wrong),
   ).map((c) => c.id);
-  const w = topic(`**${wrong}**`);
   const largest = largestOf(wrong, candidates);
   const groups = groupCountOf(wrong, candidates);
   const average = by.includes("average");
   const many = by.includes("groups");
   const why =
     average && many
-      ? `평균 남는 후보가 가장 작고 답 묶음도 ${groups}개로 가장 많지만`
+      ? `보기 가운데 평균 남는 후보가 가장 작고(${averageText(partitionOf(wrong, candidates))}) 답 묶음도 ${groups}개로 가장 많지만`
       : average
-        ? "평균 남는 후보가 보기 가운데 가장 작지만"
-        : `답 묶음이 ${groups}개로 보기 가운데 가장 많지만`;
-  return `${w} ${why}, 운 나쁘면 ${largest}개가 남아 ${correct}보다 많아요.`;
+        ? `보기 가운데 평균 남는 후보가 가장 작지만(${averageText(partitionOf(wrong, candidates))})`
+        : `보기 가운데 답 묶음이 ${groups}개로 가장 많지만`;
+  return `${why}, 운 나쁘면 ${largest}개가 남아 ${correct}보다 많아요.`;
+}
+
+/** 오답 풀이 문장: 까닭(셈한 값까지)이 같은 오답은 「**247**·**375**는 …」 한 문장으로 */
+function wrongSentences(
+  problem: WorstProblem,
+  candidates: readonly string[],
+): string[] {
+  const byWhy = new Map<string, string[]>();
+  problem.options.forEach((w, i) => {
+    if (i === problem.answer) return;
+    const why = wrongReason(problem, candidates, w);
+    byWhy.set(why, [...(byWhy.get(why) ?? []), w]);
+  });
+  return [...byWhy].map(
+    ([why, ws]) => `${topic(ws.map((w) => `**${w}**`).join("·"))} ${why}`,
+  );
 }
 
 function worstQuiz(problem: WorstProblem): WorstQuiz {
@@ -109,9 +124,7 @@ function worstQuiz(problem: WorstProblem): WorstQuiz {
       explain: [
         ...lines,
         `**${correct}**의 가장 큰 묶음이 가장 작아요.`,
-        ...options
-          .filter((_, i) => i !== answer)
-          .map((w) => wrongSentence(problem, candidates, w)),
+        ...wrongSentences(problem, candidates),
       ].join(" "),
       // 보기 차례는 장면 고르기가 지름길과 함께 따져 공용 셈으로 정했다(화면에서 다시 섞지 않는다).
       // 보기는 물을 수라 크기 차례가 아니다
@@ -156,8 +169,8 @@ export const WORST_EXPLAIN: Step = {
   body: [
     `좋은 질문을 고를 때 지금까지는 평균 남는 후보를 견줬어요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION}`,
     "평균은 여러 번 물었을 때 대체로 얼마나 남는지예요. 운이 나쁘면 가장 큰 답 묶음의 답이 나와 그 묶음의 후보가 모두 남아요. 이 크기를 **가장 큰 묶음**이라고 해요. 가장 큰 묶음이 작을수록 운이 나빠도 적게 남아요.",
-    `두 기준은 다른 질문을 고를 수 있어요. 후보 8개를 ${ro(sizesText(EXAMPLE_SIZES.lumpy))} 나누는 질문은 평균 남는 후보가 ${averageTextOfSizes(EXAMPLE_SIZES.lumpy)}, 가장 큰 묶음이 ${Math.max(...EXAMPLE_SIZES.lumpy)}개예요. ${ro(sizesText(EXAMPLE_SIZES.even))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(EXAMPLE_SIZES.even))} 더 크지만, 가장 큰 묶음은 ${Math.max(...EXAMPLE_SIZES.even)}개로 더 작아요.`,
-    `판 전체로 봐도 그래요. 비밀 수 504개를 하나씩 끝까지 맞혀 보면, 남은 후보 가운데 가장 작은 수를 차례로 물을 때 평균 ${smallest.mean}번, 가장 많이 ${smallest.max}번 걸려요. 모든 수 가운데 평균 남는 후보가 가장 작은 수를 차례로 물으면 평균 ${average.mean}번, 가장 많이 ${average.max}번이에요. 평균은 ${meanGap}번 차이지만 운 나쁜 비밀 수에서는 ${smallest.max - average.max}번 차이가 나요.`,
-    "운 나쁠 때를 줄이고 싶으면 보기마다 답 묶음을 세어 가장 큰 묶음이 가장 작은 수를 골라요. 평균 남는 후보가 가장 작은 수와 다를 수 있어요.",
+    `두 기준이 서로 다른 질문을 고를 때가 있어요. 후보 8개를 ${ro(sizesText(EXAMPLE_SIZES.lumpy))} 나누는 질문은 평균 남는 후보가 ${averageTextOfSizes(EXAMPLE_SIZES.lumpy)}, 가장 큰 묶음이 ${Math.max(...EXAMPLE_SIZES.lumpy)}개예요. ${ro(sizesText(EXAMPLE_SIZES.even))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(EXAMPLE_SIZES.even))} 더 크지만, 가장 큰 묶음은 ${Math.max(...EXAMPLE_SIZES.even)}개로 더 작아요.`,
+    `판 전체로 봐도 그래요. 비밀 수 504개를 하나씩 끝까지 맞혀 보면, 남은 후보 가운데 가장 작은 수를 차례로 물을 때 평균 ${smallest.mean}번, 가장 많이 ${smallest.max}번 걸려요. 모든 수 가운데 평균 남는 후보가 가장 작은 수를 차례로 물으면(평균 남는 후보가 같으면 남은 후보를 먼저) 평균 ${average.mean}번, 가장 많이 ${average.max}번이에요. 평균은 ${meanGap}번 차이지만 운 나쁜 비밀 수에서는 ${smallest.max - average.max}번 차이가 나요.`,
+    "운 나쁠 때를 줄이고 싶으면 물어볼 수마다 답 묶음을 세어 가장 큰 묶음이 가장 작은 수를 골라요. 평균 남는 후보가 가장 작은 수와 다를 수 있어요.",
   ],
 };

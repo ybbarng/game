@@ -43,7 +43,10 @@
  * `rankShortcutHits`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts` `shortcutChances` 2,755가지)와 「답 두 개 겹쳐
  * 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 숫자야구 고급 「맞힐 확률 키우기」
  * `win-lessons.test.ts`(`win-chance.ts` `winShortcutHits`, 문제 글에 나온 수 빼기·고르기를 더한 4,137가지, 같은 표로 중급 두
- * 묶음도 잼, 고르기 `win-select-suite.ts`와 같은 셈), 바둑 `race-eyes.test.ts`. 개념 짝은 윷
+ * 묶음도 잼, 고르기 `win-select-suite.ts`와 같은 셈), 숫자야구 고급 「평균과 최악」 `worst-lessons.test.ts`(같은 표 4,137가지,
+ * 고르기 `worst-select-suite.ts`와 같은 셈), 숫자야구 초급 「0을 쓰는 판과 네 자리」 `tutorial-options.test.ts`(글 보기
+ * `optionShortcutHits`, 퀴즈 셋이라 기준을 못 지키는 이름 붙은 예외: 가능한 보기 차례 가운데 가장 덜 맞히는 값 2/3),
+ * 바둑 `race-eyes.test.ts`. 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
