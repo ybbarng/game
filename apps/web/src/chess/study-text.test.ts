@@ -34,7 +34,8 @@ describe("체스 수 배우기 글 말투", () => {
       s.puzzles.flatMap((p) => {
         const pos = puzzleState(p).position;
         const move = solutionMove(p);
-        if (p.kind === "tactic") return explainTactic(pos, move, p.tactic);
+        if (p.kind === "tactic")
+          return explainTactic(pos, move, p.tactic, p.line);
         if (p.kind === "endgame") return explainEndgame(pos, move);
         if (p.kind === "outside") return explainOutside(pos, move);
         return explainMate(pos, move);
