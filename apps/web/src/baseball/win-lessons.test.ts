@@ -263,26 +263,41 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
       expect(directWins(correctOf(q), q.candidates, 1)).toBeGreaterThan(
         directWins(flat[0] as string, q.candidates, 1),
       );
-      expect(winOptionFaults(q.candidates, options, 0, 1)).toContain(
-        `${WRONG_CALCS[0]?.name}: 정답을 골라요.`,
+      const faults = winOptionFaults(q.candidates, options, 0, 1);
+      // 정답은 그대로 가장 큰 보기라 「가장 큰 보기」 확인은 걸리지 않고, 틀린 셈 확인만 걸린다
+      expect(faults.some((f) => f.startsWith("맞힐 확률이 가장 큰"))).toBe(
+        false,
       );
+      expect(faults).toContain(`${WRONG_CALCS[0]?.name}: 정답을 골라요.`);
     },
   );
 
-  it("틀린 셈 확인은 정답이 걸린 보기 셋을 잡는다(정답을 평균으로 고른 오답과 맞바꾸면 실패)", () => {
-    for (const q of WIN_QUIZZES) {
-      const chances = chancesOf(q);
-      const byAverage = (WRONG_CALCS[0] as (typeof WRONG_CALCS)[number]).pick(
-        q.candidates,
-        q.problem.options,
-        chances,
+  it.each(twos)(
+    "%s: 두 번 남음에서 정답이 그대로 가장 큰 보기여도 「남은 기회를 바꿔 센 셈」(후보인지)이 정답을 고르면 걸린다",
+    (_name, q) => {
+      // 답 묶음이 가장 많은 후보를 정답 자리에, 한 답으로만 몰리는 후보 밖의 수 둘을 오답으로 둔다
+      const byGroups = [...q.candidates].sort(
+        (a, b) =>
+          directAnswers(b, q.candidates) - directAnswers(a, q.candidates),
       );
-      const wrongAt = q.problem.options.indexOf(byAverage[0] as string);
-      expect(
-        winOptionFaults(q.candidates, q.problem.options, wrongAt, chances),
-      ).not.toEqual([]);
-    }
-  });
+      const best = byGroups[0] as string;
+      const flat = ALL.filter(
+        (o) =>
+          !q.candidates.includes(o) && directAnswers(o, q.candidates) === 1,
+      ).slice(0, 2);
+      expect(flat).toHaveLength(2);
+      const options = [best, ...flat];
+      for (const f of flat)
+        expect(directWins(best, q.candidates, 2)).toBeGreaterThan(
+          directWins(f, q.candidates, 2),
+        );
+      const faults = winOptionFaults(q.candidates, options, 0, 2);
+      expect(faults.some((f) => f.startsWith("맞힐 확률이 가장 큰"))).toBe(
+        false,
+      );
+      expect(faults).toContain(`${WRONG_CALCS[1]?.name}: 정답을 골라요.`);
+    },
+  );
 });
 
 /* ───────── 개념 짝 ───────── */
@@ -341,17 +356,28 @@ describe("개념 짝: 문제는 가르치는 개념 하나 때문에 풀린다",
 /* ───────── 지름길 ───────── */
 
 describe("지름길: 어느 겉모습 풀이도 묶음 여덟 문제의 3분의 2 넘게 맞히지 못한다(기대값)", () => {
-  const hits = winShortcutHits(
-    WIN_QUIZZES.map((q) => ({
-      input: {
-        options: q.problem.options,
-        clues: q.problem.clues,
-        candidates: q.candidates,
-        digits: DIGITS,
-      },
-      answer: q.problem.answer,
-    })),
-  );
+  const hitsOf = (quizzes: readonly WinQuiz[]) =>
+    winShortcutHits(
+      quizzes.map((q) => ({
+        input: {
+          options: q.problem.options,
+          clues: q.problem.clues,
+          candidates: q.candidates,
+          digits: DIGITS,
+        },
+        answer: q.problem.answer,
+      })),
+    );
+  const hits = hitsOf(WIN_QUIZZES);
+
+  // 한 번 남은 넷만의 묶음은 보지 않는다: 정답이 보기 가운데 하나뿐인 후보라 「후보인 수」가 늘 넷을 맞히고, 그것이
+  // 그 개념의 정의다(2026-12-12 HQ 결정, 체스 룩 대 폰 「자르기 빼기」 선례)
+  it("두 번 남은 넷만 묶어도 모든 지름길이 기준(4문제의 3분의 2 미만) 안이고, 가장 많이 맞힌 것은 2.5개다", () => {
+    const two = hitsOf(twos.map(([, q]) => q));
+    const over = [...two].filter(([, h]) => !guessMissesEnough(h, 4));
+    expect(over).toEqual([]);
+    expect(Math.max(...two.values())).toBeCloseTo(2.5, 6);
+  });
 
   it("지름길은 중급 겉모습에 「문제 글에 나온 수」를 더해 빼기 두 번까지와 고르기 스물한 가지를 이은 4,137가지다", () => {
     expect(WIN_SHORTCUT_NAMES).toHaveLength(4137);
@@ -359,10 +385,10 @@ describe("지름길: 어느 겉모습 풀이도 묶음 여덟 문제의 3분의 
     expect(WIN_SHORTCUT_NAMES).toContain("문제 글에 나온 수 빼기 → 아무거나");
   });
 
-  it("모든 지름길이 기준 안이고, 가장 많이 맞힌 것은 4개다", () => {
+  it("여덟 문제 전체에서 모든 지름길이 기준 안이고, 가장 많이 맞힌 것은 4.5개다", () => {
     const over = [...hits].filter(([, h]) => !guessMissesEnough(h, 8));
     expect(over).toEqual([]);
-    expect(Math.max(...hits.values())).toBeCloseTo(4, 6);
+    expect(Math.max(...hits.values())).toBeCloseTo(4.5, 6);
   });
 
   it("후보·문제 글에 나온 수로 고르거나 빼는 지름길(맞힌 수 기대값)", () => {

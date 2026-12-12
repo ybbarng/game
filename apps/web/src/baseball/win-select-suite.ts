@@ -219,12 +219,27 @@ export function buildWinPool(): Record<WinConcept, PoolItem[]> {
   return pool;
 }
 
-/** 지름길마다 맞힌 수 합의 가장 큰 값과 제곱 합(작을수록 좋다) */
-function scoreOf(tally: Float64Array): { max: number; squares: number } {
+/** 묶음 문제 수: 여덟 문제 전체와 두 번 남은 넷 */
+const TOTAL = WIN_SELECT.perConcept.one + WIN_SELECT.perConcept.two;
+const TWO_COUNT = WIN_SELECT.perConcept.two;
+
+/**
+ * 두 묶음(여덟 문제 전체 `all`, 두 번 남은 넷 `two`)의 지름길 맞힌 수를 그 묶음 문제 수로 나눈 것 가운데 가장 큰 값과
+ * 맞힌 수 제곱 합(작을수록 좋다). 한 번 남은 넷만의 묶음은 보지 않는다: 그 정답은 보기 가운데 하나뿐인 후보라
+ * 「후보인 수」가 늘 넷을 맞히고, 이것은 그 개념의 정의다(2026-12-12 HQ 결정)
+ */
+function scoreOf(
+  all: Float64Array,
+  two: Float64Array,
+): { max: number; squares: number } {
   let max = 0;
   let squares = 0;
-  for (const v of tally) {
-    if (v > max) max = v;
+  for (const v of all) {
+    if (v / TOTAL > max) max = v / TOTAL;
+    squares += v * v;
+  }
+  for (const v of two) {
+    if (v / TWO_COUNT > max) max = v / TWO_COUNT;
     squares += v * v;
   }
   return { max, squares };
@@ -238,7 +253,7 @@ const better = (
   (Math.abs(a.max - b.max) <= 1e-9 && a.squares < b.squares - 1e-9);
 
 /**
- * 두 개념의 문제를 한 묶음으로 고른다(지름길은 묶음 여덟 문제 전체로 센다). 판은 한 번씩만 쓴다.
+ * 두 개념의 문제를 한 묶음으로 고른다(지름길은 여덟 문제 전체와 두 번 남은 넷으로 센다, `scoreOf`). 판은 한 번씩만 쓴다.
  * 한 문제씩 번갈아 더하고(가장 높은 지름길이 덜 오르는 것), 그 뒤 같은 개념 안에서 바꿔 끼워 나아지면 바꾼다
  */
 function chooseWin(
@@ -249,6 +264,20 @@ function chooseWin(
   const chosen: PoolItem[] = [];
   const tally = new Float64Array(n);
   const trial = new Float64Array(n);
+  const tallyTwo = new Float64Array(n);
+  const trialTwo = new Float64Array(n);
+  /** `trial` = `tally` − `minus` + `plus`, `trialTwo`도 같게(두 번 남은 문제만 센다) */
+  const fill = (minus: PoolItem | null, plus: PoolItem) => {
+    for (let i = 0; i < n; i++) {
+      const m = minus ? (minus.chances[i] as number) : 0;
+      const p = plus.chances[i] as number;
+      trial[i] = (tally[i] as number) - m + p;
+      trialTwo[i] =
+        (tallyTwo[i] as number) -
+        (minus?.problem.concept === "two" ? m : 0) +
+        (plus.problem.concept === "two" ? p : 0);
+    }
+  };
   const plan: WinConcept[] = [];
   for (let k = 0; k < WIN_SELECT.perConcept.one; k++) plan.push("one", "two");
   /** 판과 모양은 한 번씩만(`skip` 자리의 문제는 빼고 센다) */
@@ -265,9 +294,8 @@ function chooseWin(
     let pickScore = { max: Number.POSITIVE_INFINITY, squares: 0 };
     for (const item of pool[concept]) {
       if (taken(item)) continue;
-      for (let i = 0; i < n; i++)
-        trial[i] = (tally[i] as number) + (item.chances[i] as number);
-      const s = scoreOf(trial);
+      fill(null, item);
+      const s = scoreOf(trial, trialTwo);
       if (better(s, pickScore)) {
         pick = item;
         pickScore = s;
@@ -275,26 +303,24 @@ function chooseWin(
     }
     if (!pick) throw new Error(`${concept}: 문제 후보가 모자라다`);
     chosen.push(pick);
-    for (let i = 0; i < n; i++)
-      tally[i] = (tally[i] as number) + (pick.chances[i] as number);
+    fill(null, pick);
+    tally.set(trial);
+    tallyTwo.set(trialTwo);
   }
   for (let pass = 0; pass < 50; pass++) {
     let improved = false;
     for (let s = 0; s < chosen.length; s++) {
       const now0 = chosen[s] as PoolItem;
       const taken = blocked(s);
-      let current = scoreOf(tally);
+      let current = scoreOf(tally, tallyTwo);
       for (const item of pool[now0.problem.concept]) {
         const now = chosen[s] as PoolItem;
         if (item === now || taken(item)) continue;
-        for (let i = 0; i < n; i++)
-          trial[i] =
-            (tally[i] as number) -
-            (now.chances[i] as number) +
-            (item.chances[i] as number);
-        const next = scoreOf(trial);
+        fill(now, item);
+        const next = scoreOf(trial, trialTwo);
         if (better(next, current)) {
           tally.set(trial);
+          tallyTwo.set(trialTwo);
           chosen[s] = item;
           current = next;
           improved = true;
@@ -302,7 +328,7 @@ function chooseWin(
       }
     }
     log?.(
-      `바꿔 끼우기 ${pass + 1}번째: 가장 높은 지름길 ${scoreOf(tally).max.toFixed(2)}/${chosen.length}`,
+      `바꿔 끼우기 ${pass + 1}번째: 여덟 문제 ${Math.max(...tally).toFixed(2)}/${TOTAL}, 두 번 남은 넷 ${Math.max(...tallyTwo).toFixed(2)}/${TWO_COUNT}`,
     );
     if (!improved) break;
   }
@@ -323,26 +349,34 @@ const SLOT_TRIES = 2000;
 
 /**
  * 묶음(단원 차례)의 정답 화면 자리: 공용 셈(`answerSlotsBest`, 씨앗 `WIN_SLOT_SEED`)의 섞기 앞 `SLOT_TRIES`개 가운데
- * 그 자리로 정답을 옮겨도 어느 지름길도 묶음 문제의 3분의 2 넘게 맞히지 않고 공용 화면 점검(`groupFaultsOf`)도 지나는 것 중
- * 가장 센 지름길이 가장 덜 맞히는 것(없으면 null). 장면 고르기와 단원 시험이 같은 셈으로 자리를 정하고 확인한다
+ * 그 자리로 정답을 옮겨도 어느 지름길도 여덟 문제 전체와 두 번 남은 넷 각각의 3분의 2 넘게 맞히지 않고 공용 화면
+ * 점검(`groupFaultsOf`)도 지나는 것 중 가장 센 지름길이(묶음 문제 수로 나눠) 가장 덜 맞히는 것(없으면 null).
+ * 장면 고르기와 단원 시험이 같은 셈으로 자리를 정하고 확인한다
  */
 export function winSlots(problems: readonly WinProblem[]): number[] | null {
   const chances = problems.map((p) =>
     p.options.map((_, at) => chancesAt(p, at)),
   );
+  const twoCount = problems.filter((p) => p.concept === "two").length;
   const tally = new Float64Array(WIN_SHORTCUT_NAMES.length);
+  const tallyTwo = new Float64Array(WIN_SHORTCUT_NAMES.length);
   return answerSlotsBest(
     WIN_SLOT_SEED,
     problems.map((p) => p.options.length),
     (slots) => {
       tally.fill(0);
+      tallyTwo.fill(0);
       slots.forEach((s, i) => {
         const c = chances[i]?.[s] as Float64Array;
-        for (let k = 0; k < tally.length; k++)
+        const two = problems[i]?.concept === "two";
+        for (let k = 0; k < tally.length; k++) {
           tally[k] = (tally[k] as number) + (c[k] as number);
+          if (two) tallyTwo[k] = (tallyTwo[k] as number) + (c[k] as number);
+        }
       });
       if (!tally.every((h) => guessMissesEnough(h, problems.length)))
         return null;
+      if (!tallyTwo.every((h) => guessMissesEnough(h, twoCount))) return null;
       const placed = problems.map((p, i) =>
         placedProblem(p, slots[i] as number),
       );
@@ -353,7 +387,10 @@ export function winSlots(problems: readonly WinProblem[]): number[] | null {
         shown: placed.map((p) => [...p.options]),
       });
       if (faults.length > 0) return null;
-      return Math.max(...tally);
+      return Math.max(
+        Math.max(...tally) / problems.length,
+        Math.max(...tallyTwo) / twoCount,
+      );
     },
     SLOT_TRIES,
   );
