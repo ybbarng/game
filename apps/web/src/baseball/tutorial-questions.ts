@@ -48,7 +48,7 @@ export const averageFormula = (groups: readonly AnswerGroup[]) =>
   `(${groups.map((g) => `${g.numbers.length}×${g.numbers.length}`).join(" + ")}) ÷ ${groups.reduce((s, g) => s + g.numbers.length, 0)}`;
 
 /** 「**128**에 2S, **124**에 2S가 나왔어요.」 */
-function cluesSentence(clues: readonly Clue[]): string {
+export function cluesSentence(clues: readonly Clue[]): string {
   const parts = clues.map((c) => `**${c.guess}**에 ${answerLabel(c)}`);
   const last = parts.pop() as string;
   const head = parts.length > 0 ? `${parts.join(", ")}, ` : "";
@@ -122,10 +122,10 @@ const FIRST_GUESS = "123";
 const FIRST_GROUPS = partitionOf(FIRST_GUESS, allNumbers(RULES));
 const FIRST_TOTAL = allNumbers(RULES).length;
 
-/** 같은 뜻을 두 단원 설명이 함께 쓴다(어느 단원부터 열어도 셈하는 법을 안다) */
-const GROUP_DEFINITION =
+/** 같은 뜻을 세 단원 설명이 함께 쓴다(어느 단원부터 열어도 셈하는 법을 안다, 고급 tutorial-win.ts도) */
+export const GROUP_DEFINITION =
   "남은 후보 하나하나를 비밀 수라고 치고, 물을 수에 나올 답이 같은 것끼리 모은 것을 **답 묶음**이라고 해요.";
-const AVERAGE_DEFINITION =
+export const AVERAGE_DEFINITION =
   "**평균 남는 후보**는 물은 뒤 남을 후보 수의 평균이에요. 묶음마다 묶음 크기 × 묶음 크기를 더해 묻기 전 남은 후보 수로 나눠요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.";
 const WHY_SQUARE =
   "후보는 모두 똑같이 비밀 수일 수 있으니, 묶음이 클수록 그 답이 나오기 쉽고 그 답이 나오면 그만큼 많이 남기 때문이에요.";

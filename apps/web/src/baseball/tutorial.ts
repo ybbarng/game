@@ -22,6 +22,7 @@ import {
   OUTSIDE_EXPLAIN,
   OUTSIDE_QUIZZES,
 } from "./tutorial-questions";
+import { WIN_EXPLAIN, WIN_QUIZZES } from "./tutorial-win";
 
 /** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
 export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
@@ -223,7 +224,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "fair",
     title: "비밀 수와 공정한 답",
-    summary: "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다",
+    summary:
+      "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다. 기회가 한두 번 남았을 때 맞힐 확률이 가장 큰 수를 고른다",
     steps: [
       {
         kind: "explain",
@@ -264,6 +266,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         explain:
           "같은 횟수에 둘 다 맞혔으니 **비겨요**. 후공이 못 맞히면 선공이 이겨요.",
       },
+      WIN_EXPLAIN,
+      ...WIN_QUIZZES.map((q) => q.quiz),
     ],
   },
   {

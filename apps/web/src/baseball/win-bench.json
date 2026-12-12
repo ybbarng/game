@@ -1,0 +1,96 @@
+{
+  "source": "3d437acabb9cadba",
+  "perConcept": { "one": 4, "two": 4 },
+  "minCandidates": 5,
+  "maxCandidates": 10,
+  "perScene": 16,
+  "checkLimit": 400,
+  "perPart": 12,
+  "order": "alternate",
+  "problems": [
+    {
+      "concept": "one",
+      "clues": [
+        { "guess": "815", "strikes": 0, "balls": 1 },
+        { "guess": "654", "strikes": 2, "balls": 0 }
+      ],
+      "options": ["693", "386", "754"],
+      "answer": 2,
+      "game": 79
+    },
+    {
+      "concept": "two",
+      "clues": [
+        { "guess": "645", "strikes": 1, "balls": 0 },
+        { "guess": "735", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["726", "597", "637"],
+      "answer": 1,
+      "game": 94
+    },
+    {
+      "concept": "one",
+      "clues": [
+        { "guess": "587", "strikes": 1, "balls": 1 },
+        { "guess": "572", "strikes": 2, "balls": 0 }
+      ],
+      "options": ["683", "916", "574"],
+      "answer": 2,
+      "game": 262
+    },
+    {
+      "concept": "two",
+      "clues": [
+        { "guess": "954", "strikes": 0, "balls": 1 },
+        { "guess": "418", "strikes": 0, "balls": 0 },
+        { "guess": "639", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["234", "563", "912"],
+      "answer": 0,
+      "game": 106
+    },
+    {
+      "concept": "one",
+      "clues": [
+        { "guess": "321", "strikes": 0, "balls": 1 },
+        { "guess": "982", "strikes": 0, "balls": 1 },
+        { "guess": "178", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["837", "856", "841"],
+      "answer": 0,
+      "game": 395
+    },
+    {
+      "concept": "two",
+      "clues": [
+        { "guess": "354", "strikes": 1, "balls": 1 },
+        { "guess": "953", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["129", "349", "382"],
+      "answer": 2,
+      "game": 114
+    },
+    {
+      "concept": "one",
+      "clues": [
+        { "guess": "591", "strikes": 0, "balls": 0 },
+        { "guess": "782", "strikes": 0, "balls": 1 },
+        { "guess": "236", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["238", "846", "483"],
+      "answer": 1,
+      "game": 1195
+    },
+    {
+      "concept": "two",
+      "clues": [
+        { "guess": "948", "strikes": 1, "balls": 0 },
+        { "guess": "513", "strikes": 0, "balls": 1 },
+        { "guess": "952", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["658", "875", "576"],
+      "answer": 1,
+      "game": 1022
+    }
+  ]
+}
