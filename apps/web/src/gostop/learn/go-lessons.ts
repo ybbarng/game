@@ -164,36 +164,52 @@ const EAT =
 const kindsText = (say: Say) =>
   `카드는 그림에 따라 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**로 나뉘어요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 하고 피 ${ro(say(goRuleFact.ssangpi()))} 세요. 술잔이 그려진 ${say(goRuleFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 하고, 이 사이트 기본 설정 「국진은 유리하게」에서는 피로도 세요.`;
 const scoreText = (say: Say) =>
-  `먹은 패로 센 점수가 ${say(goRuleFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 스톱하면 판이 끝나고, 진 사람이 이긴 사람의 점수만큼 내요. 이 점수를 주고받는 셈을 **정산**이라고 해요.`;
-const goText = (say: Say) =>
-  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해지고, 고를 ${say(goRuleFact.goDoubleAt())} 부른 판부터는 점수가 ${say(goRuleFact.goDoubleTimes())}씩 커져요. 고를 부른 뒤에는 점수가 더 올라야 다시 고·스톱을 골라요. 아무도 더 점수를 내지 못하고 손패가 다 떨어지면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
+  `먹은 패로 센 점수가 ${say(goRuleFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 이 점수를 **기준 점수**라고 하고, 기준 점수에 닿는 것을 「점수가 난다」고 해요. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 스톱하면 판이 끝나고, 진 사람이 이긴 사람의 점수만큼 내요. 이 점수를 주고받는 셈을 **정산**이라고 해요.`;
+const MONTHS_TEXT =
+  "화투 카드는 열두 달로 나뉘고, 달마다 그림이 같은 카드가 넉 장씩 있어요. 같은 달 카드끼리 짝이 맞아요.";
+const COMPUTERS =
+  "이 사이트 컴퓨터는 실력에 따라 「입문」·「중수」·「고수」 세 단계예요. 「중수」는 보통 실력, 「고수」는 가장 센 단계예요.";
 const bakText = (say: Say) =>
-  `**박**은 진 사람이 낼 점수가 곱절이 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 이긴 사람이 피 점수(피 ${say(goRuleFact.piScoreAt())}부터)를 냈는데 진 사람 피가 ${say(goRuleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수(광 ${say(goRuleFact.gwangScoreAt())}부터)를 냈는데 진 사람 광이 없으면 **광박**, 이긴 사람 열끗이 ${say(goRuleFact.meongbak())} 이상이면 **멍박**이에요. 박 하나마다 낼 점수가 ${subj(say(goRuleFact.bakDouble()))} 돼요.`;
+  `**박**은 진 사람이 낼 점수가 두 배가 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 이긴 사람이 피 점수(피 ${say(goRuleFact.piScoreAt())}부터)를 냈는데 진 사람 피가 ${say(goRuleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수(광 ${say(goRuleFact.gwangScoreAt())}부터)를 냈는데 진 사람 광이 없으면 **광박**, 이긴 사람 열끗이 ${say(goRuleFact.meongbak())} 이상이면 **멍박**이에요. 박 하나마다 낼 점수가 ${subj(say(goRuleFact.bakDouble()))} 돼요.`;
+const goText = (say: Say) =>
+  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해져요. 고를 ${say(goRuleFact.goDoubleAt())} 부르면 점수가 ${subj(say(goRuleFact.goDoubleTimes()))} 되고, 그 뒤로는 고를 부를 때마다 다시 ${subj(say(goRuleFact.goDoubleTimes()))} 돼요. 고를 부른 뒤에는 점수가 그때보다 올라야 다시 고·스톱을 골라요. 아무도 더 점수를 내지 못하고 두 사람의 손패가 다 떨어지면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
 
 const FLOW_WORDS =
-  "**흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 곱으로 키우는 일이고, **뻑**은 바닥에 같은 달 카드가 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 없었던 판이에요.";
+  "**흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 두 배로 키우는 일이고, **뻑**은 낸 카드로 짝을 맞췄는데 뒤집은 카드도 같은 달이라 석 장이 바닥에 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 없었던 판이에요.";
 
-const rulesPage = (title: string, extra: (say: Say) => string[]) =>
+const rulesPage = (
+  title: string,
+  kinds: boolean,
+  extra: (say: Say) => string[],
+) =>
   collect<Explain>((say) => ({
     kind: "explain",
     title,
-    body: [PLACES, EAT, kindsText(say), scoreText(say), ...extra(say)],
+    body: [
+      PLACES,
+      MONTHS_TEXT,
+      EAT,
+      ...(kinds ? [kindsText(say)] : []),
+      scoreText(say),
+      ...extra(say),
+      COMPUTERS,
+    ],
   }));
 
 /* ───────────────────────── 흔들기·폭탄 할까 ───────────────────────── */
 
 const shakeRuleText = (say: Say) =>
-  `**흔들기**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 없을 때, 그 달 카드를 내면서 흔들 수 있어요. 흔들면 손에 남은 그 달 카드 ${subj(say(goRuleFact.shakeShown()))} 상대에게 보이고, 내가 이기면 점수가 ${copula(say(goRuleFact.shakeTimes()))}.`;
+  `**흔들기**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 없을 때, 그 달 카드를 내면서 흔들지 고를 수 있어요. 낸 카드는 바닥에 놓이고, 손에 남은 그 달 카드 ${subj(say(goRuleFact.shakeShown()))} 상대에게 보여요. 흔든 뒤 내가 이기면 받을 점수가 ${copula(say(goRuleFact.shakeTimes()))}. 상대가 흔들고 이기면 내가 낼 점수가 그만큼 커져요.`;
 const bombRuleText = (say: Say) =>
-  `**폭탄**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 하나 있을 때, 손패의 그 달 카드를 한꺼번에 내서 그 달 ${obj(say(goRuleFact.bombTake()))} 모두 먹어요. 상대에게서 피 ${obj(say(goRuleFact.bombSteal()))} 받고, 흔들기처럼 내가 이기면 점수가 ${copula(say(goRuleFact.shakeTimes()))}. 한꺼번에 여러 장을 낸 대신 카드를 내지 않고 더미만 뒤집는 차례가 ${say(goRuleFact.bombFlips())} 생겨요. 그 차례를 언제 쓸지는 내가 골라요.`;
+  `**폭탄**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 하나 있을 때, 손패의 그 달 카드를 한꺼번에 내서 그 달 ${obj(say(goRuleFact.bombTake()))} 모두 먹을 수 있어요. 상대에게서 피 ${obj(say(goRuleFact.bombSteal()))} 받고, 흔들기처럼 내가 이기면 받을 점수가 ${copula(say(goRuleFact.shakeTimes()))}. 손패를 한꺼번에 여러 장 써서 남은 차례가 손패보다 많아지므로, 카드를 내지 않고 더미만 뒤집는 차례가 ${say(goRuleFact.bombFlips())} 생겨요. 그 차례를 언제 쓸지는 내가 골라요.`;
 const shakeCostText =
-  "흔들기·폭탄의 곱은 이긴 사람 점수에만 붙어요. 흔들고 져도 내가 더 내는 점수는 없어요. 손해라면 흔들 때 남은 카드가 보여 상대가 그 달을 알게 되는 것뿐이에요.";
+  "흔들기·폭탄으로 커지는 점수는 이긴 사람 점수에만 붙어요. 흔들거나 폭탄을 하고 져도 내가 더 내는 점수는 없어요. 손해라면 흔들 때 남은 카드가 보여 상대가 그 달을 알게 되는 것뿐이에요.";
 const shakeSurveyText = (say: Say) =>
-  `컴퓨터로 정말 그런지 쳐 봤어요. 컴퓨터 「중수」 둘이 둔 맞고에서 내 차례에 흔들 수 있던 ${survey(say, "shakeAll")}마다, 흔들고 낼 때와 흔들지 않고 낼 때 판 끝 점수의 평균을 견줬어요. 흔드는 쪽이 뚜렷하게 나은 곳은 ${survey(say, "shakeYes")}, 흔들지 않는 쪽이 뚜렷하게 나은 곳은 ${copula(survey(say, "shakeNo"))}. 폭탄을 할 수 있던 ${survey(say, "bombAll")}에서도 폭탄이 뚜렷하게 나은 곳이 ${survey(say, "bombYes")}, 그 달 카드를 한 장만 내는 쪽이 나은 곳이 ${copula(survey(say, "bombNo"))}. 그래서 흔들기·폭탄은 할 수 있으면 하는 편이 나아요.`;
+  `컴퓨터로 정말 그런지 쳐 봤어요. 컴퓨터 「중수」 둘이 둔 맞고에서 내 차례에 흔들 수 있던 차례 ${survey(say, "shakeAll")}마다, 흔들고 낼 때와 흔들지 않고 낼 때의 판 끝 내 점수(받은 점수는 더하고 낸 점수는 뺌) 평균을 견줬어요. 흔드는 쪽이 뚜렷하게 나은 차례는 ${survey(say, "shakeYes")}, 흔들지 않는 쪽이 뚜렷하게 나은 차례는 ${copula(survey(say, "shakeNo"))}. 나머지는 차이가 크지 않았어요. 폭탄을 할 수 있던 차례 ${survey(say, "bombAll")}에서도 폭탄이 뚜렷하게 나은 차례가 ${survey(say, "bombYes")}, 그 달 카드를 한 장만 내는 쪽이 나은 차례가 ${copula(survey(say, "bombNo"))}. 그래서 흔들기·폭탄은 할 수 있으면 하는 편이 나아요.`;
 const flipSurveyText = (say: Say) =>
-  `폭탄 뒤에 생긴 더미만 뒤집는 차례도 같은 방법으로 쳐 봤어요. 손패에 바닥 카드와 짝이 맞는 카드가 있던 ${survey(say, "canTakeAll")}에서는 더미만 뒤집는 쪽이 뚜렷하게 나은 곳이 ${survey(say, "canTakeFlip")}, 카드를 내는 쪽이 나은 곳이 ${copula(survey(say, "canTakeCard"))}. 짝이 맞는 카드가 없던 ${survey(say, "noTakeAll")}에서는 더미만 뒤집는 쪽이 나은 곳이 ${survey(say, "noTakeFlip")}, 카드를 내는 쪽이 나은 곳이 ${copula(survey(say, "noTakeCard"))}. 나머지는 차이가 크지 않았어요. 그래서 짝이 맞는 카드가 있으면 카드를 내고, 없으면 더미만 뒤집는 차례를 쓰는 편이 나을 때가 많아요. 짝이 없는 카드를 내면 바닥에 놓여 상대가 먹어 갈 수 있기 때문이에요.`;
+  `폭탄을 한 뒤 더미만 뒤집는 차례가 남은 내 차례도 같은 방법으로 쳐 봤어요. 폭탄 한 번에 그런 차례가 여러 번 나오고 다른 판들에서도 세어, 폭탄 조사보다 수가 많아요. 손패에 바닥 카드와 짝이 맞는 카드가 있던 차례 ${survey(say, "canTakeAll")}에서는 더미만 뒤집는 쪽이 뚜렷하게 나은 차례가 ${survey(say, "canTakeFlip")}, 카드를 내는 쪽이 나은 차례가 ${copula(survey(say, "canTakeCard"))}. 짝이 맞는 카드가 없던 차례 ${survey(say, "noTakeAll")}에서는 더미만 뒤집는 쪽이 나은 차례가 ${survey(say, "noTakeFlip")}, 카드를 내는 쪽이 나은 차례가 ${copula(survey(say, "noTakeCard"))}. 나머지는 차이가 크지 않았어요. 차이가 뚜렷한 차례만 보면, 짝이 맞는 카드가 있으면 카드를 내는 쪽이, 없으면 더미만 뒤집는 쪽이 나은 때가 많았어요. 짝이 없는 카드를 내면 바닥에 놓여 상대가 먹어 갈 수 있기 때문이에요.`;
 const surveyHowText = (say: Say) =>
-  `쳐 본 방법: 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.shake.worlds))} 만들고, 두 수를 두어 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐요. 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고, 섞는 방법에 따라 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘을 때만 뚜렷하게 낫다고 봤어요.`;
+  `쳐 본 방법: 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.shake.worlds))} 만들고, 견줄 두 가지(흔들기와 안 흔들기처럼)를 저마다 해 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐요. 섞는 방법을 바꿔 다시 쳐 보면 두 평균의 차이도 조금 오르내리는데, 그 오르내림의 흔한 크기를 **들쭉날쭉한 폭**이라고 할게요. 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘을 때만 뚜렷하게 낫다고 봤어요.`;
 
 function shakeLesson(): GoLesson {
   return {
@@ -201,7 +217,7 @@ function shakeLesson(): GoLesson {
     title: "흔들기·폭탄 할까",
     summary: "흔들기·폭탄의 득실과 더미만 뒤집는 차례를 쓸 때를 안다",
     steps: [
-      rulesPage("판을 보는 법", () => []),
+      rulesPage("판을 보는 법", false, () => []),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "흔들기와 폭탄",
@@ -224,15 +240,15 @@ function shakeLesson(): GoLesson {
 /* ───────────────────────── 고 할까 스톱할까 ───────────────────────── */
 
 const turnsText = (say: Say) =>
-  `**남은 차례**: 고를 부르면 점수를 더 내야 다시 스톱할 수 있어요. 내 손패가 한 장도 없으면 더 낼 기회가 없어, 고는 나가리나 고박만 남겨요. 손패가 한 장이라도 남았으면 그만큼 더 낼 기회가 있어요. 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 늘 스톱하면, 상대가 멀리 있어 고가 더 나은 판을 놓쳐요.`;
+  `**남은 차례**: 고를 부르면 점수를 더 내야 다시 스톱할 수 있어요. 내 손패가 한 장도 없으면 나는 더 낼 기회가 없고, 상대만 남은 손패로 계속 쳐요. 그러면 상대가 점수를 내면 나는 고박을 쓰고, 아무도 못 내면 나가리라 고는 손해만 남겨요. 손패가 한 장이라도 남았으면 손패 장수만큼 더 낼 기회가 있어요. 컴퓨터 「중수」처럼 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 늘 스톱하면, 상대 점수가 기준 점수에서 멀어 고가 더 나은 판을 놓쳐요.`;
 const threatText = (say: Say) =>
-  `**상대 점수**: 상대 점수가 기준 점수까지 ${say(goRuleFact.near())} 이하만 남았으면, 고를 부른 뒤 상대가 먼저 점수를 내기 쉬워요. 그러면 나는 이기지 못할 뿐 아니라 고박까지 써요. 이럴 때는 스톱해요.`;
+  `**상대 점수**: 상대 점수가 기준 점수까지 ${say(goRuleFact.near())} 이하만 남았으면, 고를 부른 뒤 상대가 먼저 점수를 내기 쉬워요. 그러면 나는 이기지 못할 뿐 아니라 고박까지 써요. 이럴 때는 스톱해요. 상대 점수를 보지 않고 고를 부르면 이런 판에서 크게 잃어요.`;
 const bakTakeText =
-  "**박 받기**: 지금 스톱하면 상대가 피박·광박·멍박을 쓰는 판이면, 받을 점수가 이미 곱절이에요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 이럴 때는 스톱해요.";
+  "**박 받기**: 지금 스톱하면 상대가 피박·광박·멍박을 쓰는 판이면, 받을 점수가 이미 두 배예요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 이럴 때는 스톱해요.";
 const rolloutText = (say: Say) =>
-  `이 단원 문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 스톱하면 정산이 바로 정해져요. 고는 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.go.worlds))} 만들고, 고를 부른 뒤 나와 상대가 모두 이 사이트 컴퓨터 「중수」처럼 판 끝까지 쳐서 내 점수의 평균을 내요. 받은 점수는 더하고 낸 점수는 빼요. 둘 가운데 더 높은 쪽이 정답이에요. 그래서 정답은 상대가 보통 실력으로 친다고 볼 때의 답이에요.`;
+  `이 단원 문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 스톱하면 정산이 바로 정해져요. 고는 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.go.worlds))} 만들고, 고를 부른 뒤 나와 상대가 모두 컴퓨터 「중수」처럼 판 끝까지 쳐서 내 점수의 평균을 내요. 받은 점수는 더하고 낸 점수는 빼서, 평균 앞에 「-」가 붙으면 낸 점수가 더 많다는 뜻이에요. 둘 가운데 더 높은 쪽이 정답이에요. 그래서 정답은 상대가 보통 실력으로 친다고 볼 때의 답이에요.`;
 const criterionText = (say: Say) =>
-  `쳐 본 평균은 카드를 섞는 방법에 따라 조금씩 들쭉날쭉해요. 두 쪽의 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고, 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면만 문제로 냈어요. 가장 센 컴퓨터 「고수」도 같은 답을 고르는 장면만 골랐어요.`;
+  `섞는 방법을 바꿔 다시 쳐 보면 평균도 조금 오르내리는데, 그 오르내림의 흔한 크기를 **들쭉날쭉한 폭**이라고 할게요. 두 쪽의 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고, 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면만 문제로 냈어요. 컴퓨터 「고수」도 같은 답을 고르는 장면만 골랐어요.`;
 
 /** 먹은 패에 국진이 있는 장면 */
 const hasGukjin = (scene: GoScene) =>
@@ -288,8 +304,8 @@ function stopLine(scene: GoScene, say: Say): string {
   const head = `내 점수는 ${copula(say(goQuizFact.score(scene, ME)))}.`;
   const pay =
     baks.length > 0
-      ? `지금 스톱하면 상대가 ${obj(baks.map((b) => BAK_NAMES[b]).join("·"))} 써서 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`
-      : `지금 스톱하면 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`;
+      ? `지금 스톱하면 상대가 ${obj(baks.map((b) => BAK_NAMES[b]).join("·"))} 써서, 고 덤·박을 모두 센 정산으로 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`
+      : `지금 스톱하면 고 덤까지 센 정산으로 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`;
   return `${head} ${pay}`;
 }
 
@@ -298,11 +314,11 @@ function reasonLine(p: GoProblem, say: Say): string {
   const { scene } = p;
   switch (p.concept) {
     case "turns":
-      return `내 손패가 ${say(goQuizFact.hand(scene))} 남아 고를 부른 뒤에도 그만큼 더 낼 수 있어요. 상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))} 남아 아직 멀고, 지금 스톱해도 상대가 박을 쓰지 않아요. 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 스톱하면 이 판을 더 키울 기회를 놓쳐요.`;
+      return `내 손패가 ${say(goQuizFact.hand(scene))} 남아 고를 부른 뒤에도 그 장수만큼 더 낼 수 있어요. 상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))} 남아 아직 멀고, 지금 스톱해도 상대가 박을 쓰지 않아요. 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 스톱하면 이 판을 더 키울 기회를 놓쳐요.`;
     case "threat":
-      return `상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))}만 남았어요. 고를 부른 뒤 상대가 먼저 점수를 내면 나는 고박을 써요. 상대 점수를 보지 않으면 고를 부르게 돼요.`;
+      return `상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))}만 남았어요. 고를 부른 뒤 상대가 먼저 점수를 내면 나는 고박을 써요. 상대 점수를 보지 않고 고를 부르면 이 위험을 놓쳐요.`;
     case "bak":
-      return `상대는 지금 박을 쓰는 형편이라 스톱하면 받을 점수가 이미 곱절이에요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 박을 보지 않으면 고를 부르게 돼요.`;
+      return `상대는 지금 박을 쓰는 상황이라 스톱하면 받을 점수가 이미 두 배예요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 박을 보지 않고 고를 부르면 이 몫을 놓쳐요.`;
   }
 }
 
@@ -337,9 +353,9 @@ function goLesson(): GoLesson {
     title: "고 할까 스톱할까",
     summary: "남은 차례·상대 점수·박을 따져 고와 스톱을 고른다",
     steps: [
-      rulesPage("판을 보는 법", (say) => [
-        goText(say),
+      rulesPage("판을 보는 법", true, (say) => [
         bakText(say),
+        goText(say),
         FLOW_WORDS,
       ]),
       collect<Explain>((say) => ({

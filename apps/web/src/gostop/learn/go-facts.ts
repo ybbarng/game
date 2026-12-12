@@ -244,7 +244,7 @@ export const goRuleFact = {
   survey: (what: SurveyCount, n: number): GoRuleFact => ({
     kind: "survey",
     what,
-    shown: `${n}곳`,
+    shown: `${n}번`,
   }),
   month: (month: number): GoRuleFact => ({
     kind: "month",
