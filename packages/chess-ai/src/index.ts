@@ -13,6 +13,7 @@ export * from "./krrk";
 export * from "./kxk";
 export * from "./master";
 export * from "./pawn-ending";
+export * from "./proof";
 export * from "./queen-ending";
 export * from "./rook-ending";
 export * from "./search";
