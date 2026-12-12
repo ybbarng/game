@@ -61,7 +61,10 @@ export interface WinQuiz {
   quiz: Quiz;
 }
 
-/** 오답 하나를 고른 틀린 셈(보기 가운데서 센다)마다 그 셈이 무엇을 빠뜨렸는지 */
+/**
+ * 오답 하나를 고른 틀린 셈(보기 가운데서 센다)마다 그 셈이 무엇을 빠뜨렸는지. 한 번 남음은 까닭 조각만 돌려주고,
+ * `oneChanceWrongs`가 까닭이 같은 오답을 한 문장으로 묶는다
+ */
 function wrongSentence(
   problem: WinProblem,
   candidates: readonly string[],
@@ -79,15 +82,12 @@ function wrongSentence(
   const groups = winCount(wrong, candidates, 2);
   const average1 = by.includes("average");
   const swap = by.includes("swap");
-  if (chances === 1) {
-    const why =
-      average1 && swap
-        ? `평균 남는 후보가 ${average} 보기 가운데 가장 작고 답 묶음도 ${groups}개로 가장 많지만`
-        : average1
-          ? `평균 남는 후보가 ${average} 보기 가운데 가장 작지만`
-          : `답 묶음이 ${groups}개로 보기 가운데 가장 많아 두 번 남았다면 좋은 질문이지만`;
-    return `${topic(w)} ${why}, 후보가 아니라 지금은 맞힐 확률이 0이에요.`;
-  }
+  if (chances === 1)
+    return average1 && swap
+      ? `평균 남는 후보가 ${average} 보기 가운데 가장 작고 답 묶음도 ${groups}개로 가장 많지만`
+      : average1
+        ? `평균 남는 후보가 ${average} 보기 가운데 가장 작지만`
+        : `답 묶음이 ${groups}개로 보기 가운데 가장 많아 두 번 남았다면 좋은 질문이지만`;
   const parts: string[] = [];
   if (average1)
     parts.push(
@@ -98,6 +98,23 @@ function wrongSentence(
       `${topic(w)} 후보라 지금 바로 맞힐 수도 있지만, 그 3S 묶음까지 쳐도 답 묶음이 ${groups}개로 **${correct}**보다 적어요.`,
     );
   return parts.join(" ");
+}
+
+/** 한 번 남음 오답 문장: 까닭(셈한 값까지)이 같은 오답은 「**856**·**841**은 …」 한 문장으로 */
+function oneChanceWrongs(
+  problem: WinProblem,
+  candidates: readonly string[],
+  wrongs: readonly string[],
+): string[] {
+  const byWhy = new Map<string, string[]>();
+  for (const w of wrongs) {
+    const why = wrongSentence(problem, candidates, w);
+    byWhy.set(why, [...(byWhy.get(why) ?? []), w]);
+  }
+  return [...byWhy].map(
+    ([why, ws]) =>
+      `${topic(ws.map((w) => `**${w}**`).join("·"))} ${why}, 후보가 아니라 지금은 맞힐 확률이 0이에요.`,
+  );
 }
 
 /**
@@ -162,7 +179,9 @@ function winQuiz(problem: WinProblem): WinQuiz {
       answer,
       explain: [
         ...head,
-        ...wrongs.map((w) => wrongSentence(problem, candidates, w)),
+        ...(chances === 1
+          ? oneChanceWrongs(problem, candidates, wrongs)
+          : wrongs.map((w) => wrongSentence(problem, candidates, w))),
         closeSentence(problem, candidates),
       ]
         .filter((s) => s !== "")
@@ -186,11 +205,11 @@ export const WIN_EXPLAIN: Step = {
   kind: "explain",
   title: "맞힐 확률 키우기",
   body: [
-    "서로 맞히기 판 끝에서는 남은 기회가 한두 번뿐일 때가 있어요. 그때는 후보를 얼마나 줄이느냐보다 **맞힐 확률**, 곧 남은 기회 안에 비밀 수를 맞힐 가능성을 따져요. 남은 후보는 모두 똑같이 비밀 수일 수 있다고 보고 세요.",
+    "서로 맞히기 판 끝에서는 남은 기회가 한두 번뿐일 때가 있어요. 그때는 **맞힐 확률**을 따져요. 남은 기회 안에 비밀 수를 맞힐 가능성이에요. 남은 후보는 모두 똑같이 비밀 수일 수 있다고 보고 세요.",
     "**기회가 한 번 남았을 때**: 공정 규칙에서 선공이 맞히면 후공에게는 꼭 한 번이 남아요. 이때는 후보를 물어야만 맞힐 수 있어요. 어느 후보를 물어도 맞힐 확률은 1 ÷ 남은 후보 수로 같고, 후보가 아닌 수는 0이에요.",
-    `**기회가 두 번 남았을 때**: 상대에게 남은 후보가 하나라 다음 차례에 맞힐 것 같으면, 후공인 나는 지금 한 번과 공정 규칙의 한 번, 두 번을 물을 수 있어요. ${GROUP_DEFINITION}`,
-    "첫 질문의 답을 받으면 비밀 수는 그 답 묶음 안에 있어요. 둘째 질문에서 그 묶음의 후보 하나를 물으면 1 ÷ 묶음 크기의 확률로 맞혀요. 큰 묶음은 그 답이 나오기 쉬운 대신 맞히기 어려워서, 어느 묶음이든 맞힐 몫은 1 ÷ 남은 후보 수로 같아요. 묻는 수가 후보면 지금 바로 맞히는 3S도 1개짜리 묶음 하나로 세요.",
-    "그래서 두 번 안에 맞힐 확률은 답 묶음 수 ÷ 남은 후보 수예요. 3S를 뺀 답 묶음 수에, 묻는 수가 후보면 1을 더한 것과 같아요. 답 묶음이 많을수록 좋아요.",
-    `${AVERAGE_DEFINITION} 평균 남는 후보가 가장 작은 수가 맞힐 확률도 가장 크다고는 할 수 없어요. 기회가 한두 번 남으면 보기마다 맞힐 확률을 세어 견줘요.`,
+    `**기회가 두 번 남았을 때**: 상대에게 남은 후보가 하나라 다음 차례에 꼭 맞힌다면, 후공인 나는 지금 한 번과 공정 규칙의 한 번, 두 번을 물을 수 있어요. 내가 선공이면 상대가 맞히는 순간 판이 끝나 한 번만 남아요. ${GROUP_DEFINITION}`,
+    "첫 질문의 답을 받으면 비밀 수는 그 답 묶음 안에 있어요. 둘째 질문에서 그 묶음의 후보 하나를 물으면 1 ÷ 묶음 크기의 확률로 맞혀요. 묶음 크기가 k면 그 답이 나올 확률은 k ÷ 남은 후보 수라서, 그 답이 나오고 둘째에 맞힐 확률은 (k ÷ 남은 후보 수) × (1 ÷ k) = 1 ÷ 남은 후보 수예요. 묶음이 크든 작든 묶음 하나마다 1 ÷ 남은 후보 수씩 더해져요.",
+    "묻는 수가 후보면 첫 질문에 바로 3S가 나와 맞힐 수도 있어요. 이것도 1개짜리 묶음 하나로 치면 같은 셈이 돼요. 그래서 두 번 안에 맞힐 확률은 3S 묶음까지 센 답 묶음 수 ÷ 남은 후보 수예요. 답 묶음이 많을수록 좋아요.",
+    `${AVERAGE_DEFINITION} 보통은 평균 남는 후보가 가장 작은 수가 좋은 질문이에요. 그래도 그 수가 맞힐 확률까지 가장 크다고는 할 수 없어요. 기회가 한두 번 남으면 물을 수마다 맞힐 확률을 세어 견줘요.`,
   ],
 };

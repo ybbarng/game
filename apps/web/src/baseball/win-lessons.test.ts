@@ -446,10 +446,13 @@ function shownTwo(explain: string, option: string) {
 /** 해설 속 「**x**는 평균 남는 후보가 2.6개로」의 값 */
 function shownAverage(explain: string, option: string): number | null {
   const m = plain(explain).match(
-    new RegExp(`${option}[은는] 평균 남는 후보가 (약 )?([\\d.]+)개로`),
+    new RegExp(`${subjectOf(option)} 평균 남는 후보가 (약 )?([\\d.]+)개로`),
   );
   return m ? Number(m[2]) : null;
 }
+
+/** 문장 머리의 「856은」, 까닭이 같아 묶인 「856·841은」의 856·841(조사는 묶음 끝에) */
+const subjectOf = (o: string) => `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는]`;
 
 /** 한 문장 안의 글자(마침표는 소수점 「2.1」만 넘는다) */
 const IN_SENTENCE = "(?:[^.]|\\d\\.\\d)";
@@ -507,7 +510,7 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
         }
         const g = text.match(
           new RegExp(
-            `${o}[은는] ${IN_SENTENCE}*?답 묶음[이도] (\\d+)개로 (보기 가운데 )?가장 많`,
+            `${subjectOf(o)} ${IN_SENTENCE}*?답 묶음[이도] (\\d+)개로 (보기 가운데 )?가장 많`,
           ),
         );
         if (g) {
@@ -517,7 +520,7 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
         expect(shown !== null || g !== null, o).toBe(true);
         expect(text).toMatch(
           new RegExp(
-            `${o}[은는] ${IN_SENTENCE}*?후보가 아니라 지금은 맞힐 확률이 0이에요\\.`,
+            `${subjectOf(o)} ${IN_SENTENCE}*?후보가 아니라 지금은 맞힐 확률이 0이에요\\.`,
           ),
         );
       }
@@ -573,14 +576,19 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
 
   it("설명에 맞힐 확률의 뜻, 한 번·두 번 남았을 때의 셈, 답 묶음과 평균 남는 후보의 셈이 있다", () => {
     expect(body).toContain(
-      "맞힐 확률, 곧 남은 기회 안에 비밀 수를 맞힐 가능성",
+      "맞힐 확률을 따져요. 남은 기회 안에 비밀 수를 맞힐 가능성이에요.",
     );
     expect(body).toContain(
       "어느 후보를 물어도 맞힐 확률은 1 ÷ 남은 후보 수로 같고, 후보가 아닌 수는 0이에요.",
     );
+    // 묶음 하나마다 (k ÷ 남은 후보) × (1 ÷ k)를 보이고, 3S는 「센다」로만 말한다(「뺀다」와 함께 쓰지 않는다)
     expect(body).toContain(
-      "두 번 안에 맞힐 확률은 답 묶음 수 ÷ 남은 후보 수예요. 3S를 뺀 답 묶음 수에, 묻는 수가 후보면 1을 더한 것과 같아요.",
+      "(k ÷ 남은 후보 수) × (1 ÷ k) = 1 ÷ 남은 후보 수예요.",
     );
+    expect(body).toContain(
+      "두 번 안에 맞힐 확률은 3S 묶음까지 센 답 묶음 수 ÷ 남은 후보 수예요.",
+    );
+    expect(body).not.toContain("3S를 뺀");
     expect(body).toContain(plain(GROUP_DEFINITION));
     expect(body).toContain(plain(AVERAGE_DEFINITION));
   });
