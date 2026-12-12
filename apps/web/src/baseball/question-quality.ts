@@ -217,10 +217,17 @@ export interface ShortcutInput {
   digits: number;
 }
 
-type Key = "num" | "cand" | "shared" | "same" | "erased" | "pos";
+export type QuestionFactKey =
+  | "num"
+  | "cand"
+  | "shared"
+  | "same"
+  | "erased"
+  | "pos";
+type Key = QuestionFactKey;
 
 /** 보기 하나의 겉모습(지름길이 보는 값, 모두 값이 있다) */
-interface OptionFacts extends FeatureFacts<Key> {
+export interface OptionFacts extends FeatureFacts<Key> {
   /** 수의 크기 */
   num: number;
   /** 후보면 1 */
@@ -235,7 +242,8 @@ interface OptionFacts extends FeatureFacts<Key> {
   pos: number;
 }
 
-function factsOf(input: ShortcutInput): OptionFacts[] {
+/** 보기마다 겉모습 값(고급 「맞힐 확률 키우기」의 지름길 표도 이 값에 겉모습을 더해 쓴다) */
+export function factsOf(input: ShortcutInput): OptionFacts[] {
   const { options, clues, candidates, digits } = input;
   return options.map((o, pos) => ({
     num: Number(o),
@@ -248,7 +256,7 @@ function factsOf(input: ShortcutInput): OptionFacts[] {
 }
 
 /** 겉모습 값마다 「가장 작은 것·큰 것」의 이름 */
-const FEATURES: readonly FeatureDef<Key>[] = [
+export const FEATURES: readonly FeatureDef<Key>[] = [
   { key: "num", min: "가장 작은 수", max: "가장 큰 수" },
   { key: "cand", min: "후보가 아닌 수", max: "후보인 수" },
   {
@@ -273,7 +281,7 @@ const FEATURES: readonly FeatureDef<Key>[] = [
  * k번째 고르기: 수의 크기 둘째·셋째로 작은·큰 것, 화면 둘째·셋째 보기. 보기의 수·화면 자리는 서로 달라 같은 값이 없으니
  * 공용 `kth`(같은 값 묶음)도 보기 하나를 고른다
  */
-const KTHS: readonly KthDef<Key>[] = [2, 3].flatMap((k) => {
+export const KTHS: readonly KthDef<Key>[] = [2, 3].flatMap((k) => {
   const nth = k === 2 ? "둘" : "셋";
   return [
     {

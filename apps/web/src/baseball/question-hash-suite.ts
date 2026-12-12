@@ -28,3 +28,16 @@ export const questionSourceHash = () => sourceHash(SOURCES);
 
 /** 지문에 든 소스 파일 수(경로를 잘못 적으면 줄어든다) */
 export const questionSourceCount = () => Object.keys(SOURCES).length;
+
+/** 고급 「맞힐 확률 키우기」 기록(win-bench.json)이 기댄 소스: 위 소스에 맞힐 확률 셈과 그 장면 고르기를 더한 것 */
+const WIN_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(["./win-chance.ts", "./win-select-suite.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+};
+
+export const winSourceHash = () => sourceHash(WIN_SOURCES);
+export const winSourceCount = () => Object.keys(WIN_SOURCES).length;

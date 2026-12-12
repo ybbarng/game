@@ -780,6 +780,51 @@ test(
 );
 
 test(
+  "숫자야구 배우기 「비밀 수와 공정한 답」: 공정 규칙 퀴즈 뒤에 맞힐 확률 키우기 여덟 문제가 이어진다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.goto("/baseball");
+    await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
+    // 단원은 잠그지 않으니 넷째 단원부터 바로 연다
+    await page.getByRole("button", { name: /비밀 수와 공정한 답/ }).click();
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    const answer = async (option: string) => {
+      await page.getByRole("button", { name: option, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+    };
+    await next();
+    await next();
+    await answer("판이 끝나 내가 공개할 때");
+    await next();
+    await answer("비긴다");
+    await next();
+    await expect(page.getByText("맞힐 확률 키우기")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("baseball-learn-win.png") });
+    await next();
+    // 정답은 win-lessons.test.ts가 비밀 수마다 따라가 직접 센 확률로 다시 센다(한 번 남음·두 번 남음이 번갈아)
+    for (const [i, option] of [
+      "138",
+      "213",
+      "375",
+      "465",
+      "846",
+      "981",
+      "549",
+      "534",
+    ].entries()) {
+      await answer(option);
+      if (i < 2)
+        await page.screenshot({
+          path: info.outputPath(`baseball-learn-win-quiz-${i + 1}.png`),
+        });
+      await next();
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+  },
+);
+
+test(
   "숫자야구: 비밀 수를 정하기 전에 설정의 「그만하기」로 끝내도 기권패로 세지 않고 그만둔 게임으로 남는다",
   {
     tag: "@only-desktop",

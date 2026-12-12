@@ -351,7 +351,9 @@ export const slotSeed = (concept: QuestionConcept) => `baseball/${concept}`;
  * 정답을 `at` 자리에 둔 문제. 보기(물을 수)는 크기 차례가 아니라 차례 없는 보기로 보고(`ordered: false`), 정답을 뺀 보기를
  * 글자 차례로 맞춘 뒤 판 번호를 씨앗으로 전체를 섞는다(공용 `placeAnswer`). 들어온 보기 차례와 상관없이 같은 결과가 나온다
  */
-export function placedProblem(p: QuestionProblem, at: number): QuestionProblem {
+export function placedProblem<
+  P extends { options: readonly string[]; answer: number; game: number },
+>(p: P, at: number): P {
   const correct = p.options[p.answer] as string;
   const wrongs = p.options.filter((_, i) => i !== p.answer).sort();
   const placed = placeAnswer(
