@@ -72,6 +72,8 @@ const REVIEW_SOURCES: Record<string, string> = {
       "../kit.ts",
       "../verdict.ts",
       "../../hwatu/learn/strategy-combo-suite.ts",
+      "../../hwatu/learn/review-pick.ts",
+      "../../hwatu/learn/review-select-suite.ts",
     ],
     { query: "?raw", import: "default", eager: true },
   ),
