@@ -614,6 +614,7 @@ test("체스 수 배우기: 오프닝·중반·종반 단원을 탭으로 고르
     "퀸 대 폰: 이기나 비기나",
     "룩 대 폰",
     "룩 대 폰: 자르기와 경주 세기",
+    "스테일메이트로 비기는 수비",
     "비숍과 나이트로 메이트",
   ]);
   await page.screenshot({
@@ -2021,6 +2022,82 @@ test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 �
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("chess-rp-cut-solved.png"),
+    fullPage: true,
+  });
+});
+
+test("체스 수 배우기: 스테일메이트로 비기는 수비는 설명 다섯 쪽 뒤 흑 킹을 옮길 칸을 판에서 고르고, 틀린 생각의 칸을 고르면 다시 하게 한다", async ({
+  page,
+}, info) => {
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "종반");
+  await page
+    .getByRole("region", { name: "스테일메이트로 비기는 수비" })
+    .getByRole("button", { name: "풀기 시작" })
+    .click();
+  const pages = page.getByRole("region", { name: "설명" });
+  await expect(pages.getByRole("heading")).toHaveText("스테일메이트로 비기기");
+  await expect(
+    page.getByText("스테일메이트로 비기는 수비 설명 1/5"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-page.png"),
+    fullPage: true,
+  });
+  for (let i = 1; i < 5; i++)
+    await page.getByRole("button", { name: "다음" }).click();
+  await expect(pages.getByRole("heading")).toHaveText("요새");
+  await page.getByRole("button", { name: "퀴즈 시작" }).click();
+
+  // 첫 문제: 퀸이 c2 폰을 묶은 판에서 흑 킹(b2)을 갈 수 있는 칸 가운데 어디로 옮기면 비기나
+  const status = page.getByRole("status");
+  const question =
+    "흑 차례예요. 고리를 두른 칸 가운데 어디로 흑 킹을 옮기면 비기나요?";
+  await expect(status).toHaveText(question);
+  // 흑 차례라 판을 돌려 흑이 아래에 온다
+  await expect(board(page)).toHaveAttribute("data-flipped", "true");
+  await page.screenshot({
+    path: info.outputPath("chess-dd-stalemate-ask.png"),
+    fullPage: true,
+  });
+  // 폰 곁(b1)에 서면 폰은 지키지만 스테일메이트를 노리지 못해 틀린다
+  await tapSquare(page, "b1", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "a1", false);
+  await expect(status).toContainText("정답이에요!");
+  await expect(
+    page.getByText("흑 킹을 a1로 옮기면, 백이 Qxc2를 두는 순간", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "b1·b3·c3은 승급 칸도 구석도 아닌 폰 곁이라 스테일메이트를 노리지 못해 져요.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-corner-solved.png"),
+    fullPage: true,
+  });
+
+  // 둘째 문제: 백 폰 c7·백 킹 d6 앞에서 흑 킹(b8)을 어디로 옮기면 비기나. 구석(a8)은 틀리고 승급 칸(c8)이 정답
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(status).toHaveText(question);
+  await tapSquare(page, "a8", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "c8", false);
+  await expect(status).toContainText("정답이에요!");
+  await expect(
+    page.getByText("흑 킹을 c8로 옮기면, 백이 Kc6을 두는 순간", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-promo-solved.png"),
     fullPage: true,
   });
 });
