@@ -21,3 +21,4 @@ export * from "./see";
 export * from "./simulate";
 export * from "./stop-line";
 export * from "./tablebase";
+export * from "./tablebase-probe";

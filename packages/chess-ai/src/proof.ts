@@ -1,25 +1,26 @@
 /*
  * 되풀이를 아는 증명 탐색(docs/60-curriculum-chess.md 3절 「되풀이를 아는 탐색」). 「비기는 수가 하나뿐이고 다른 수는 진다」를
  * 증명하려고 둔다.
- * - 꼴은 `search.ts`의 `negamax`와 같다(둘 차례 편에서 본 값, 메이트는 MATE − 플라이). 같은 판이 지나온 길에 다시 나오면 비김(0)이다.
- *   스테일메이트·50수(반수 100)·기물 부족도 0이다
+ * - 꼴은 `search.ts`의 `negamax`와 같다(둘 차례 편에서 본 값, 메이트는 메이트된 판에서 −MATE + 플라이). 같은 판이 지나온 길에
+ *   다시 나오면 비김(0)이다. 스테일메이트·50수(반수 100)·기물 부족도 0이다
  * - 값을 어림하게 만드는 것은 쓰지 않는다: 널 무브(한 수 쉬어 보고 자르기), 늦은 수 줄여 읽기, 치환표, 가망 없는 수 건너뛰기
  *   (futility), 잡기만 이어 보는 판 값(`quiesce`). 정한 깊이 끝에서 판 값 대신 「모름」을 돌려준다
  * - 그래서 값은 한 수가 아니라 구간 [lo, hi]다. 참값은 늘 이 구간 안에 있다. 끝판(메이트·비김)과 표 값으로만 닫힌 가지는
- *   lo = hi가 되어 값이 증명된다. 「모름」은 그 플라이에서 나올 수 있는 메이트 거리 끝까지의 구간이라(`unknownAt`), 「모름」 가지가
- *   끼면 구간이 넓어질 뿐 틀린 값이 나오지 않는다
+ *   lo = hi가 되어 값이 증명된다. 「모름」은 그 플라이에서 나올 수 있는 메이트 거리 끝까지의 구간이다(`unknownAt`)
+ * - 한 편의 수를 좁혀 읽을 때(`movesOf`)의 참값은 좁힌 놀이의 값이다: 좁힌 범위에 둘 수가 없는 편은 그 판에서 메이트된 것으로
+ *   센다. 이 판정을 깊이 끝보다 먼저 해서 「모름」 구간이 좁힌 놀이에서도 참이다
  * - 알파베타 자르기는 값을 바꾸지 않으니 둔다: lo가 beta 이상이면 나머지 수를 보지 않고 hi를 그 판에서 나올 수 있는 가장 큰 값으로
  *   둔다(구간은 여전히 참)
- * - 기물 넷 이하 판(편마다 기물 하나까지, 폰은 한 편만)은 끝내기 표(`tablebase.ts`)의 메이트 거리로 닫을 수 있다(`tablebaseLeaf`).
- *   표는 되풀이·50수를 보지 않는 널리 쓰는 정의다
- * 같은 판 되풀이를 길 위의 한 번으로 비김을 매기는 것은 증명에 맞는다: 이기는 편은 같은 판을 되풀이하지 않고도 이길 수 있으면
- * 늘 그렇게 이길 수 있고(가장 짧은 메이트 길은 같은 판을 지나지 않는다), 지는 편이 같은 판으로 되돌릴 수 있으면 끝없이 되풀이해
- * 비긴다(세 번 되풀이·50수 규칙). 치환표가 없어 길에 따라 값이 바뀌는 문제(GHI)도 생기지 않는다.
+ * - 기물 넷 이하 판은 끝내기 표로 닫을 수 있다(`leaf`에 `tablebase-probe.ts`의 `tablebaseLeaf`). 표는 되풀이·50수를 보지 않는
+ *   널리 쓰는 정의다
+ * 같은 판 되풀이를 길 위의 한 번으로 비김을 매겨도 이김·짐·비김은 참과 같다. 이기는 편은 메이트까지 거리가 줄어드는 수만 두어
+ * 이길 수 있고 그 길은 같은 판을 다시 지나지 않으니, 되풀이를 0으로 매겨도 이기는 판의 값이 지워지지 않는다. 그래서 0이 증명되면
+ * 어느 편도 메이트를 강제하지 못한다는 뜻이고, 끝없이 이어지는 판은 세 번 되풀이·50수 규칙으로 비긴다. 치환표가 없어 길에 따라
+ * 값이 바뀌는 문제(GHI)도 생기지 않는다.
  */
 
 import {
   applyMove,
-  type Cell,
   inCheck,
   insufficientMaterial,
   legalMoves,
@@ -29,13 +30,6 @@ import {
 } from "@game/chess-engine";
 
 import { MATE } from "./search";
-import {
-  type TbBoard,
-  type TbMaterial,
-  type TbPiece,
-  type TbSide,
-  tbOutcome,
-} from "./tablebase";
 
 /** 「모름」의 끝(어느 메이트 값보다 크다) */
 export const PROOF_INF = MATE * 2;
@@ -54,8 +48,6 @@ export interface ProofContext {
   nodes: number;
   /** 판 수 상한(넘으면 그 아래는 「모름」, 값은 여전히 참이다) */
   budget: number;
-  /** 상한을 넘은 적이 있나 */
-  aborted: boolean;
   /** 표 등으로 값을 아는 판 */
   leaf?: ProofLeaf;
   /** 둘 수를 고르는 범위(없으면 모든 수). 「체크만 이어 두기」처럼 한 편의 수를 좁혀 볼 때 쓴다 */
@@ -76,7 +68,6 @@ export function newProofContext(
   return {
     nodes: 0,
     budget: options.budget ?? Number.POSITIVE_INFINITY,
-    aborted: false,
     ...(options.leaf ? { leaf: options.leaf } : {}),
     ...(options.movesOf ? { movesOf: options.movesOf } : {}),
     path: [...(options.history ?? [])],
@@ -97,10 +88,6 @@ const unknownAt = (ply: number): ProofValue => ({
 
 /** 증명된 값인가(구간이 한 점) */
 export const proven = (v: ProofValue) => v.lo === v.hi;
-
-/** 메이트 값인가(이기거나 지는 쪽 모두) */
-export const isMateValue = (v: number) =>
-  Math.abs(v) > MATE - 1000 && Math.abs(v) <= MATE;
 
 /** 수를 둔 판들을 체크·잡는 수 먼저로 늘어놓는다(자르기가 빨리 나게, 값은 바꾸지 않는다) */
 function ordered(pos: Position, moves: Move[]): Position[] {
@@ -136,15 +123,11 @@ export function proveNegamax(
   if (pos.halfmove >= 100 || insufficientMaterial(pos.board)) return exact(0);
   const known = ctx.leaf?.(pos, ply);
   if (known !== null && known !== undefined) return exact(known);
-  if (depth <= 0) return unknownAt(ply);
-  if (ctx.nodes >= ctx.budget) {
-    ctx.aborted = true;
-    return unknownAt(ply);
-  }
-  ctx.nodes += 1;
   const choices = ctx.movesOf ? ctx.movesOf(pos, moves) : moves;
-  // 좁힌 범위에 둘 수가 없으면 그 편은 「지는 것」으로 본다(체크만 이어 두기에서 체크가 끊긴 판)
+  // 좁힌 범위에 둘 수가 없으면 그 편은 이 판에서 메이트된 것으로 센다(체크만 이어 두기에서 체크가 끊긴 판)
   if (choices.length === 0) return exact(-MATE + ply);
+  if (depth <= 0 || ctx.nodes >= ctx.budget) return unknownAt(ply);
+  ctx.nodes += 1;
   ctx.path.push(key);
   let lo = -PROOF_INF;
   let hi = -PROOF_INF;
@@ -214,73 +197,3 @@ function settled(v: ProofValue, goal: ProofGoal): boolean {
   if (goal === "hold") return v.lo >= 0 || v.hi < 0;
   return v.lo > 0 || v.hi < 0 || proven(v);
 }
-
-/* ───────────────────────── 끝내기 표로 닫기 ───────────────────────── */
-
-const flipSquare = (at: number) => (7 - (at >> 3)) * 8 + (at & 7);
-
-/**
- * 기물 넷 이하 판(두 킹과 편마다 기물 하나까지, 폰은 한 편만)을 끝내기 표의 판으로. 표는 폰을 흑만 다뤄, 백에만 폰이 있으면
- * 판을 위아래로 뒤집고 색을 바꾼다(`flipped`). 다룰 수 없는 판이면 null
- */
-export function tablebaseBoardOf(
-  pos: Position,
-): { material: TbMaterial; board: TbBoard; flipped: boolean } | null {
-  if (pos.castling !== "" && pos.castling !== "-") return null;
-  const w: { kind: string; at: number }[] = [];
-  const b: { kind: string; at: number }[] = [];
-  pos.board.forEach((cell: Cell, at) => {
-    if (cell === "") return;
-    (cell[0] === "w" ? w : b).push({ kind: cell[1] as string, at });
-  });
-  if (w.length > 2 || b.length > 2) return null;
-  const wk = w.find((p) => p.kind === "K");
-  const bk = b.find((p) => p.kind === "K");
-  if (!wk || !bk) return null;
-  const wp = w.find((p) => p.kind !== "K");
-  const bp = b.find((p) => p.kind !== "K");
-  if (wp?.kind === "P" && bp?.kind === "P") return null;
-  const flipped = wp?.kind === "P";
-  if (!flipped)
-    return {
-      material: {
-        white: (wp?.kind as TbPiece | undefined) ?? null,
-        black: (bp?.kind as TbPiece | undefined) ?? null,
-      },
-      board: {
-        stm: pos.turn,
-        wk: wk.at,
-        bk: bk.at,
-        a: wp?.at ?? -1,
-        b: bp?.at ?? -1,
-      },
-      flipped,
-    };
-  // 색을 바꾼다: 흑 기물이 백 기물이 되고, 백 폰이 흑 폰이 된다
-  return {
-    material: {
-      white: (bp?.kind as TbPiece | undefined) ?? null,
-      black: "P",
-    },
-    board: {
-      stm: (pos.turn === "w" ? "b" : "w") as TbSide,
-      wk: flipSquare(bk.at),
-      bk: flipSquare(wk.at),
-      a: bp ? flipSquare(bp.at) : -1,
-      b: flipSquare((wp as { at: number }).at),
-    },
-    flipped,
-  };
-}
-
-/** 끝내기 표로 판 값을 아는 함수(둘 차례 편에서 본 negamax 값, 다룰 수 없는 판은 null) */
-export const tablebaseLeaf: ProofLeaf = (pos, ply) => {
-  const tb = tablebaseBoardOf(pos);
-  if (!tb) return null;
-  const o = tbOutcome(tb.material, tb.board);
-  if (o === "draw") return 0;
-  // 뒤집은 판에서 「둘 차례 편」은 색이 바뀐 같은 편이다
-  return o.winner === tb.board.stm
-    ? MATE - ply - o.plies
-    : -MATE + ply + o.plies;
-};
