@@ -5,8 +5,8 @@
  * - 보기 글 자체(같은 글은 같은 종류): 그 보기를 고른다·뺀다. 수가 없는 글은 모두, 수가 든 글(「2장」·「40점」)은 묶음에서
  *   둘 이상의 문제에 나오는 것만 넣는다. 한 문제에만 나오는 수 글(「21장」)을 고르는 것은 그 문제 하나에 맞춘 셈이지만, 여러 문제에
  *   되풀이되는 글은 「늘 2장을 고른다」처럼 실제로 쓸 수 있는 지름길이다
- * - 보기 속 수(「8장」의 8, 천 단위 쉼표를 빼고 소수까지 읽어 「3,024개」는 3024·「2.6%」는 2.6, 수가 없는 보기는 수 셈에서
- *   빠진다): 가장 작은·큰 것, k번째로 작은·큰 것
+ * - 보기 속 수(「8장」의 8, 천 단위 쉼표를 빼고 소수까지 읽어 「3,024개」는 3024·「2.6%」는 2.6, 부호 +·-·−(U+2212)는 수에
+ *   붙여 「−10점」은 −10, 수가 없는 보기는 수 셈에서 빠진다): 가장 작은·큰 것, k번째로 작은·큰 것
  * - 화면 자리: 첫·마지막, k번째
  * - 글자 수: 가장 짧은·긴 것
  * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
@@ -161,11 +161,18 @@ export function sequenceOk(
 /* ───────────────────────── 화면 보기 지름길 ───────────────────────── */
 
 /**
- * 보기 글 속 수 조각들(글자 그대로). 천 단위 쉼표를 빼고 읽어 「3,024개」는 3024 하나, 소수 「2.6%」는 2.6이다.
- * 수 보기(`numberLike`)와 보기 속 수 지름길(`factsOf`)이 같은 셈으로 읽는다
+ * 수를 읽기 좋게 고친 보기 글: 천 단위 쉼표를 빼고, 화면 글의 마이너스 기호(U+2212 「−」, 점수 글 `signed`·`points` 등이 쓴다)를
+ * ASCII 「-」로 바꾼다. 범위에 쓰는 「–」(U+2013, 「2006–2011」)는 부호가 아니라 그대로 둔다
+ */
+const plainNumbers = (text: string) =>
+  text.replaceAll(",", "").replaceAll("−", "-");
+
+/**
+ * 보기 글 속 수 조각들(`plainNumbers`로 고친 글에서, 글자 그대로). 「3,024개」는 3024 하나, 소수 「2.6%」는 2.6, 부호(+·-·−)는
+ * 수에 붙여 「−10점」은 −10, 「+5점」은 5다. 수 보기(`numberLike`)와 보기 속 수 지름길(`factsOf`)이 같은 셈으로 읽는다
  */
 const numberPieces = (text: string): string[] =>
-  text.replaceAll(",", "").match(/-?\d+(\.\d+)?/g) ?? [];
+  plainNumbers(text).match(/[+-]?\d+(\.\d+)?/g) ?? [];
 
 /** 보기 글 속 첫 수(없으면 null, 읽는 셈은 `numberPieces`) */
 export const firstNumberIn = (text: string): number | null => {
@@ -174,15 +181,15 @@ export const firstNumberIn = (text: string): number | null => {
 };
 
 /**
- * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」). 아니면 null.
- * 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
+ * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」, 부호까지 수라 「+5점」·「−10점」·
+ * 「0점」도). 아니면 null. 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
  */
 export function numberLike(options: readonly string[]): number[] | null {
   if (options.length < 2) return null;
   const parts = options.map((o) => {
     const [m, ...more] = numberPieces(o);
     return m !== undefined && more.length === 0
-      ? { n: Number(m), rest: o.replaceAll(",", "").replace(m, "#") }
+      ? { n: Number(m), rest: plainNumbers(o).replace(m, "#") }
       : null;
   });
   if (parts.some((p) => p === null)) return null;

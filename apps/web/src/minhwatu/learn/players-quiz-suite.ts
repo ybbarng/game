@@ -284,8 +284,11 @@ export const PER_CONCEPT = 4;
 
 /** 정답 화면 자리 씨앗(시도 번호를 붙인다) */
 export const SLOT_SEED = "minhwatu/players";
-/** 짝마다 정답 자리를 찾아볼 시도 수 */
-export const SLOT_TRIES = 40;
+/**
+ * 짝마다 정답 자리를 찾아볼 시도 수. 지름길이 「−10점」을 −10으로 읽게 된 뒤로 40번 안에는 모든 검사를 지나는 배치가 없어
+ * 400번으로 늘렸다(기준은 그대로, 찾는 횟수만)
+ */
+export const SLOT_TRIES = 400;
 
 /**
  * 문제들의 화면 차례: 공용 셈(`answerSlots`, 씨앗 `<SLOT_SEED>#<시도>`)이 정답 자리를 고르게, 차례 규칙 없이 정하고, 나머지 보기는
