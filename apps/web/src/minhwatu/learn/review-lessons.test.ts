@@ -139,7 +139,8 @@ const myOpenYaks = (scene: YakScene, card: string) =>
 describe("bench 기록과 단원 자리", () => {
   it("기록은 지금 소스로 만든 것이다(다르면 review.strength.ts를 UPDATE=1로 다시 돌려 기록을 바꾼다)", () => {
     // 「무엇을 먹을까」 기록의 소스 + 이 단원 판정·장면 고르기 넷(나쁜 수 찾기·해설 평가 읽기), 다시 보기 해설과 평가 경계 둘, 조합 찾기 1
-    expect(reviewSourceCount()).toBe(strategySourceCount() + 7);
+    // 이 단원 판정·고르기 넷, 해설 둘, 공용 조합 찾기·복기 판정·복기 고르기 셋
+    expect(reviewSourceCount()).toBe(strategySourceCount() + 9);
     expect(RECORD.source).toBe(reviewSourceHash());
   });
 

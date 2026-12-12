@@ -43,6 +43,13 @@ import {
   OPP,
   stopBaks,
 } from "./go-quiz";
+import {
+  EAT,
+  FLOW_WORDS,
+  kindsTextOf,
+  PLACES,
+  scoreTextOf,
+} from "./rule-texts";
 import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
 
 /* ───────────────────────── 기록 ───────────────────────── */
@@ -165,14 +172,12 @@ const survey = (say: Say, what: SurveyCount) =>
 
 /* ───────────────────────── 규칙 글 ───────────────────────── */
 
-const PLACES =
-  "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요.";
-const EAT =
-  "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
 const kindsText = (say: Say) =>
-  `카드는 그림에 따라 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**로 나뉘어요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 하고 피 ${ro(say(goRuleFact.ssangpi()))} 세요. 술잔이 그려진 ${say(goRuleFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 하고, 이 사이트 기본 설정 「국진은 유리하게」에서는 피로도 세요.`;
-const scoreText = (say: Say) =>
-  `먹은 패로 센 점수가 ${say(goRuleFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 이 점수를 **기준 점수**라고 하고, 기준 점수에 닿는 것을 「점수가 난다」고 해요. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 스톱하면 판이 끝나고, 진 사람이 이긴 사람의 점수만큼 내요. 이 점수를 주고받는 셈을 **정산**이라고 해요.`;
+  kindsTextOf(
+    say(goRuleFact.month(cardOf(GUKJIN).month)),
+    say(goRuleFact.ssangpi()),
+  );
+const scoreText = (say: Say) => scoreTextOf(say(goRuleFact.threshold()));
 const MONTHS_TEXT =
   "화투 카드는 열두 달로 나뉘고, 달마다 그림이 같은 카드가 넉 장씩 있어요. 같은 달 카드끼리 짝이 맞아요.";
 const COMPUTERS =
@@ -180,10 +185,7 @@ const COMPUTERS =
 const bakText = (say: Say) =>
   `**박**은 진 사람이 낼 점수가 두 배가 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 이긴 사람이 피 점수(피 ${say(goRuleFact.piScoreAt())}부터)를 냈는데 진 사람 피가 ${say(goRuleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수(광 ${say(goRuleFact.gwangScoreAt())}부터)를 냈는데 진 사람 광이 없으면 **광박**, 이긴 사람 열끗이 ${say(goRuleFact.meongbak())} 이상이면 **멍박**이에요. 박 하나마다 낼 점수가 ${subj(say(goRuleFact.bakDouble()))} 돼요.`;
 const goText = (say: Say) =>
-  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해져요. 고를 ${say(goRuleFact.goDoubleAt())} 부르면 점수가 ${subj(say(goRuleFact.goDoubleTimes()))} 되고, 그 뒤로는 고를 부를 때마다 다시 ${subj(say(goRuleFact.goDoubleTimes()))} 돼요. 고를 부른 뒤에는 점수가 그때보다 올라야 다시 고·스톱을 골라요. 아무도 더 점수를 내지 못하고 두 사람의 손패가 다 떨어지면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
-
-const FLOW_WORDS =
-  "**흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 두 배로 키우는 일이고, **뻑**은 낸 카드로 짝을 맞췄는데 뒤집은 카드도 같은 달이라 석 장이 바닥에 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 없었던 판이에요.";
+  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해져요. 고를 ${say(goRuleFact.goDoubleAt())} 부르면 점수가 ${subj(say(goRuleFact.goDoubleTimes()))} 되고, 그 뒤로는 고를 부를 때마다 다시 ${subj(say(goRuleFact.goDoubleTimes()))} 돼요. 고를 부른 뒤에는 점수가 그때보다 올라야 다시 고·스톱을 골라요. 모두의 손패가 다 떨어질 때까지 아무도 스톱하지 못하면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부른 뒤 점수를 더 내지 못한 채 손패가 떨어져도 나가리예요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
 
 const rulesPage = (
   title: string,

@@ -25,6 +25,7 @@ import {
   GOSTOP_TUTORIAL_RULES,
   type GostopScene,
   isPicture,
+  tutorialRulesOf,
 } from "../tutorial";
 import { GostopTable } from "./GostopTable";
 
@@ -64,13 +65,12 @@ export const gostopTutorial: TutorialKit<
   startMission(scenario) {
     if (scenario && isPicture(scenario))
       throw new Error("미션 장면은 판 장면이어야 해요.");
+    const rules = scenario ? tutorialRulesOf(scenario) : GOSTOP_TUTORIAL_RULES;
     useGostop
       .getState()
       .startPractice(
-        scenario
-          ? createGostopScenario({ rules: GOSTOP_TUTORIAL_RULES, ...scenario })
-          : null,
-        { rules: GOSTOP_TUTORIAL_RULES },
+        scenario ? createGostopScenario({ rules, ...scenario }) : null,
+        { rules },
       );
   },
   subscribe: (listener) =>

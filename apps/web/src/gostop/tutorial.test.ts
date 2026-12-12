@@ -16,9 +16,13 @@ import {
   type GostopLesson,
   isPicture,
   scenarioCards,
+  tutorialRulesOf,
 } from "./tutorial";
 
 type Mission = Extract<GostopLesson["steps"][number], { kind: "mission" }>;
+
+/** 판을 끝까지 치는 실전 미션(정답·실수 수가 없다) */
+const WHOLE_GAMES = new Set(["셋이서 한 판"]);
 
 function runMission(mission: Mission, actions: Action[]) {
   if (!mission.scenario) throw new Error("장면이 없는 미션");
@@ -44,9 +48,18 @@ function runMission(mission: Mission, actions: Action[]) {
   return { before, after: mission.check({ view: match.current(), events }) };
 }
 
+/**
+ * 정해 둔 장면에서 한 수를 겨루는 미션(정답·실수 수가 있다). 판을 끝까지 치는 실전 미션(맞고 한 판, 셋이서 한 판)은 빼고
+ * 그 미션은 단원 시험(learn/three-lessons.test.ts 등)이 판 끝까지 둬 본다
+ */
 const missions = GOSTOP_LESSONS.flatMap((l) =>
   l.steps
-    .filter((s): s is Mission => s.kind === "mission" && s.scenario !== null)
+    .filter(
+      (s): s is Mission =>
+        s.kind === "mission" &&
+        s.scenario !== null &&
+        !WHOLE_GAMES.has(s.title),
+    )
     .map((m) => [m.title, m] as const),
 );
 
@@ -75,6 +88,8 @@ describe("고스톱 튜토리얼", () => {
       "count-odds",
       "judge-shake",
       "judge-go",
+      "judge-three",
+      "review",
     ]);
     expect(missions).toHaveLength(8);
     // 규칙 단원은 실전(입문 컴퓨터와 처음부터 한 판)으로 끝난다
@@ -103,7 +118,7 @@ describe("고스톱 튜토리얼", () => {
         const cards = scenarioCards(scene);
         expect(new Set(cards).size).toBe(cards.length);
         expect(() =>
-          createGostopScenario({ rules: GOSTOP_TUTORIAL_RULES, ...scene }),
+          createGostopScenario({ rules: tutorialRulesOf(scene), ...scene }),
         ).not.toThrow();
       }
   });

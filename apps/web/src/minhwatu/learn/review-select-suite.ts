@@ -8,27 +8,28 @@
 
 import { createRng } from "@game/core/rng";
 
-import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
-import { cardKind } from "@/hwatu/learn/strategy-pick";
 import {
-  type Comparison,
-  type Gap,
-  type PlayedScene,
-  pairGap,
-  rollWorlds,
-  type Selector,
-  type Picked as SharedPicked,
-  type Split,
-  summarize,
+  SCREEN_GAP,
+  type ReviewComparison as SharedReviewComparison,
+  compareReview as sharedCompareReview,
+  reviewOptionsOf as sharedOptionsOf,
+  reviewPasses as sharedPasses,
+  rollCandidates as sharedRollCandidates,
+  reviewSplitsOf as sharedSplitsOf,
+} from "@/hwatu/learn/review-select-suite";
+import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
+import type {
+  PlayedScene,
+  Selector,
+  Picked as SharedPicked,
+  Split,
 } from "@/hwatu/learn/strategy-select-suite";
 
 import {
-  badMargin,
-  badWith,
-  FULL,
-  knowingWithout,
-  PICK_MARGIN,
+  plainMoves,
   REVIEW_CONCEPTS,
+  REVIEW_OPTION_COUNT,
+  REVIEW_RULES,
   type ReviewConcept,
   reviewLessonOf,
   reviewNaiveAllRight,
@@ -38,66 +39,29 @@ import {
   reviewSplitting,
   takenBy,
 } from "./review-quiz";
-import { feedTarget, keepYaks, valueWith } from "./strategy-quiz";
+import { feedTarget, keepYaks } from "./strategy-quiz";
 import {
   capturesOf,
   clearGap,
   MIN_GAP,
   type Move,
-  movesOf,
   sameMove,
   type YakScene,
 } from "./yak-quiz";
 import { applyMove, expertMove, rollout, worldOf } from "./yak-rollout-suite";
 import { EXPERT_SEEDS, playedScenes, sceneProblems } from "./yak-select-suite";
 
-/** 보기로 쓸 수 있는 수: 고르기 칸 없이 카드 한 장으로 정해지는 수(바닥에 같은 달이 둘인 카드는 고르기 칸이 붙어 빠진다) */
-export function plainMoves(scene: YakScene): Move[] {
-  return movesOf(scene).filter((m) => !m.target);
-}
+export { plainMoves, REVIEW_OPTION_COUNT };
 
-/**
- * 개념마다 판정이 가장 나쁘다고 보는 수가, 그 개념 하나만 모르면 다른 수로 바뀌는 곳(고르기 칸 없는 모든 수 가운데 바닥에
- * 내려놓는 수가 있을 때만, 두 판정 모두 가름 폭이 넉넉할 때만)
- */
-export function reviewSplitsOf(scene: YakScene): Split<Move, ReviewConcept>[] {
-  const moves = plainMoves(scene);
-  if (moves.length < REVIEW_OPTION_COUNT) return [];
-  if (moves.every((m) => takenBy(scene, m).length > 0)) return [];
-  if (badMargin(scene, moves, FULL) < PICK_MARGIN) return [];
-  const answer = moves[badWith(scene, moves, FULL)] as Move;
-  return REVIEW_CONCEPTS.flatMap((concept) => {
-    const k = knowingWithout(concept);
-    if (badMargin(scene, moves, k) < PICK_MARGIN) return [];
-    const naive = moves[badWith(scene, moves, k)] as Move;
-    if (sameMove(naive, answer)) return [];
-    return [{ concept, answer, naive }];
-  });
-}
+/** 개념마다 판정이 가장 나쁘다고 보는 수가 그 개념 하나만 모르면 바뀌는 곳(화투 공용 셈) */
+export const reviewSplitsOf = (scene: YakScene): Split<Move, ReviewConcept>[] =>
+  sharedSplitsOf(REVIEW_RULES, scene);
 
-/** 보기 수: 셋(둘이면 반을 찍어 맞힌다) */
-export const REVIEW_OPTION_COUNT = 3;
-
-/**
- * 보기: 정답(가장 나쁜 수)·그 개념만 모르는 판정이 가장 나쁘다고 보는 수, 셋째는 나머지 수 가운데 정답과 같은 종류 카드를 내는
- * 수를 먼저, 그다음 아는 판정 값이 정답 다음으로 작은 수(정답보다 가름 폭 넘게 큰 것만). 쉬운 보기(값이 아주 큰 수)를 넣지 않아
- * 「점수가 가장 작은 보기」·「띠를 고른다」 같은 풀이가 덜 맞힌다
- */
-export function reviewOptionsOf(
+/** 보기: 정답·모르는 판정의 수, 셋째는 같은 종류 카드를 먼저, 그다음 아는 판정 값이 작은 차례(화투 공용 셈) */
+export const reviewOptionsOf = (
   scene: YakScene,
   split: Split<Move, ReviewConcept>,
-): Move[] {
-  const value = (m: Move) => valueWith(scene, m, FULL);
-  const a = value(split.answer);
-  const kind = cardKind(split.answer.card);
-  const rest = plainMoves(scene)
-    .filter((m) => m.card !== split.answer.card && m.card !== split.naive.card)
-    .map((m) => ({ m, v: value(m), same: cardKind(m.card) === kind ? 0 : 1 }))
-    .filter(({ v }) => v - a >= PICK_MARGIN)
-    .sort((x, y) => x.same - y.same || x.v - y.v)
-    .map(({ m }) => m);
-  return [split.answer, split.naive, ...rest].slice(0, REVIEW_OPTION_COUNT);
-}
+): Move[] => sharedOptionsOf(REVIEW_RULES, scene, split);
 
 /**
  * 보기 꼴: 셋, 모두 고르기 칸 없는 수. 정답은 바닥에 내려놓는 수이고, 그 카드가 그 개념의 약 카드다(남이 혼자 모으는 약 · 내가
@@ -123,57 +87,29 @@ export function reviewOptionsOk(
 
 /* ───────────────────────── 굴려 보기 ───────────────────────── */
 
-/** 복기 문제의 굴려 보기: 공용 결과에 꼴찌 수와, 수마다 꼴찌보다 높은 평균 차이(세계마다 낸 차이로 잰 표준오차)를 더한다 */
-export interface ReviewComparison extends Comparison<Move> {
-  /** 평균이 가장 작은 수 */
-  worst: number;
-  /** 수마다 꼴찌와의 차이(이 수 − 꼴찌, 꼴찌 자신은 0) */
-  above: Gap[];
-}
+/** 복기 문제의 굴려 보기(화투 공용 꼴: 꼴찌 수와 수마다 꼴찌보다 높은 평균 차이) */
+export type ReviewComparison = SharedReviewComparison<Move>;
 
-/** 수들을 같은 세계로 굴려(공용 `rollWorlds`) 공용 묶음에 꼴찌와의 차이를 더한다(결정적) */
-export function compareReview(
+/** 수들을 같은 세계로 굴려 꼴찌와의 차이를 더한다(화투 공용 `compareReview`, 결정적) */
+export const compareReview = (
   scene: YakScene,
   moves: readonly Move[],
   worlds: number,
   seed: number,
-): ReviewComparison {
-  const results = rollWorlds(
+): ReviewComparison =>
+  sharedCompareReview(
     { world: (rng) => worldOf(scene, rng), apply: applyMove, rollout },
     moves,
     worlds,
     seed,
   );
-  const base = summarize(moves, results, seed);
-  let worst = 0;
-  for (const [i, s] of base.stats.entries())
-    if (s.mean < (base.stats[worst]?.mean ?? Infinity)) worst = i;
-  const low = results.deltas[worst] ?? [];
-  return {
-    ...base,
-    worst,
-    above: results.deltas.map((d) => pairGap(d, low)),
-  };
-}
 
 /**
  * 굴려 보기 기준: 정답(보기 0번)이 손패의 모든 수 가운데 평균 꼴찌이고, 다른 보기가 그보다 기준 넘게 높다(앞 전략 단원과 같은
- * 기준, 보인 값으로도: 소수 첫째 자리로 반올림한 차이도 기준을 넘는다)
+ * 기준, 보인 값으로도, 화투 공용 `reviewPasses`)
  */
-export function reviewPasses(
-  c: ReviewComparison,
-  options: readonly Move[],
-): boolean {
-  const worst = c.stats[c.worst]?.move;
-  if (!worst || !options[0] || !sameMove(worst, options[0])) return false;
-  return options.slice(1).every((o) => {
-    const i = c.stats.findIndex((s) => sameMove(s.move, o));
-    const g = c.above[i];
-    return (
-      g !== undefined && clearGap(g) && Math.round(g.diff * 10) / 10 > MIN_GAP
-    );
-  });
-}
+export const reviewPasses = (c: ReviewComparison, options: readonly Move[]) =>
+  sharedPasses(c, options, sameMove, clearGap, MIN_GAP);
 
 /** 고수 컴퓨터(한 수에 1,000판 둬 보기)가 두 씨앗 모두 그 나쁜 수를 고르지 않는가 */
 export const expertAvoids = (scene: YakScene, bad: Move) =>
@@ -288,50 +224,24 @@ export function collectReview(
  * 2. 기준: 남은 후보를 `worlds`번 굴려 기록 기준(`reviewPasses`)을 넘는 후보만 문제 후보로 둔다. 기록에는 이 굴려 보기만 남는다.
  * 거르기는 판정이 아니라 시간을 줄이는 셈이라, 기준을 넘을 후보를 놓칠 수 있다(그만큼 문제 후보가 줄 뿐 틀린 문제는 생기지 않는다)
  */
-export const SCREEN_GAP = 3;
+export { SCREEN_GAP };
 export function rollCandidates(
   p: ReviewSelectParams,
   pool: readonly ReviewCandidate[],
   log?: (line: string) => void,
-) {
-  const counts = { screened: 0, rolled: 0, passed: 0 };
-  const out: ReviewCandidate[] = [];
-  const seen = new Map<YakScene, ReviewComparison>();
-  for (const [i, c] of pool.entries()) {
-    const quick = compareReview(
-      c.scene,
-      plainMoves(c.scene),
-      p.screenWorlds,
-      c.game,
-    );
-    const worst = quick.stats[quick.worst]?.move;
-    const near =
-      !!worst &&
-      sameMove(worst, c.options[0] as Move) &&
-      c.options.slice(1).every((o) => {
-        const k = quick.stats.findIndex((s) => sameMove(s.move, o));
-        return (quick.above[k]?.diff ?? 0) > SCREEN_GAP;
-      });
-    if (near) {
-      counts.screened++;
-      let full = seen.get(c.scene);
-      if (!full) {
-        // 한 장면에서 판정 후보가 여럿 나와도 600번 굴려 보기는 장면마다 한 번만 한다
-        full = compareReview(c.scene, plainMoves(c.scene), p.worlds, c.game);
-        seen.set(c.scene, full);
-        counts.rolled++;
-      }
-      if (reviewPasses(full, c.options)) {
-        counts.passed++;
-        out.push({ ...c, comparison: full });
-      }
-    }
-    if ((i + 1) % 100 === 0)
-      log?.(
-        `굴려 보는 중: ${i + 1}/${pool.length}, 거르기 지남 ${counts.screened}, 기준 넘음 ${counts.passed}`,
-      );
-  }
-  return { candidates: out, counts };
+): {
+  candidates: ReviewCandidate[];
+  counts: { screened: number; rolled: number; passed: number };
+} {
+  return sharedRollCandidates<YakScene, Move, ReviewCandidate>(
+    p,
+    pool,
+    (scene, worlds, seed) =>
+      compareReview(scene, plainMoves(scene), worlds, seed),
+    sameMove,
+    reviewPasses,
+    log,
+  );
 }
 
 /** 후보를 찾아보는 차례를 정하는 흔한 지름길(덜 맞히는 후보부터 보면 묶음 검사를 지나는 조합에 빨리 닿는다) */

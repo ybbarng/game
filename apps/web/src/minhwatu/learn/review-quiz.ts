@@ -21,6 +21,13 @@ import { cardOf } from "@game/hwatu";
 import { sumPoints, YAK_CARDS } from "@game/minhwatu-engine";
 
 import {
+  type ReviewRules,
+  badMargin as sharedBadMargin,
+  badWith as sharedBadWith,
+  picksBad as sharedPicksBad,
+  reviewSplitting as sharedSplitting,
+} from "@/hwatu/learn/review-pick";
+import {
   matching,
   type Shortcut,
   type ShortcutProblem,
@@ -38,7 +45,14 @@ import {
   type StrategyConcept,
   valueWith,
 } from "./strategy-quiz";
-import { capturesOf, type Move, YAKS, type YakScene } from "./yak-quiz";
+import {
+  capturesOf,
+  type Move,
+  movesOf,
+  sameMove,
+  YAKS,
+  type YakScene,
+} from "./yak-quiz";
 
 /* ───────────────────────── 개념 ───────────────────────── */
 
@@ -57,45 +71,41 @@ export const NONE: Knows = knowingWithout(...STRATEGY_CONCEPTS);
 export const takenBy = (scene: YakScene, m: Move) =>
   capturesOf(scene, m).filter((id) => id !== m.card);
 
-/** 판정: 보기 가운데 그 앎으로 값이 가장 작은 수(같으면 앞 보기). 단원 정답과 시험이 함께 쓴다 */
-export function badWith(
-  scene: YakScene,
-  options: readonly Move[],
-  k: Knows,
-): number {
-  let worst = 0;
-  let worstValue = Infinity;
-  for (const [i, m] of options.entries()) {
-    const v = valueWith(scene, m, k);
-    if (v < worstValue - 1e-9) {
-      worst = i;
-      worstValue = v;
-    }
-  }
-  return worst;
+/** 보기로 쓸 수 있는 수: 고르기 칸 없이 카드 한 장으로 정해지는 수(바닥에 같은 달이 둘인 카드는 고르기 칸이 붙어 빠진다) */
+export function plainMoves(scene: YakScene): Move[] {
+  return movesOf(scene).filter((m) => !m.target);
 }
+
+/** 보기 수: 셋(둘이면 반을 찍어 맞힌다) */
+export const REVIEW_OPTION_COUNT = 3;
+
+/** 화투 공용 「나쁜 수 찾기」 셈에 넘기는 민화투 판정 셋(앞 전략 단원 판정 `valueWith`) */
+export const REVIEW_RULES: ReviewRules<YakScene, Move, ReviewConcept> = {
+  concepts: REVIEW_CONCEPTS,
+  value: valueWith,
+  full: FULL,
+  knowingWithout,
+  margin: PICK_MARGIN,
+  plainMoves,
+  same: sameMove,
+  taken: (scene, m) => takenBy(scene, m),
+  optionCount: REVIEW_OPTION_COUNT,
+};
+
+/** 판정: 보기 가운데 그 앎으로 값이 가장 작은 수(같으면 앞 보기, 화투 공용 셈). 단원 정답과 시험이 함께 쓴다 */
+export const badWith = (scene: YakScene, options: readonly Move[], k: Knows) =>
+  sharedBadWith(REVIEW_RULES, scene, options, k);
 
 /** 판정의 가름 폭: 가장 나쁜 수와 그다음 나쁜 수의 값 차이 */
-export function badMargin(
+export const badMargin = (
   scene: YakScene,
   options: readonly Move[],
   k: Knows,
-): number {
-  const values = options
-    .map((m) => valueWith(scene, m, k))
-    .sort((a, b) => a - b);
-  return (values[1] ?? Infinity) - (values[0] ?? 0);
-}
+) => sharedBadMargin(REVIEW_RULES, scene, options, k);
 
 /** 그 앎으로 정답(보기 0번)을 다른 보기보다 가름 폭 넘게 나쁘게 보는가 */
-export function picksBad(
-  scene: YakScene,
-  options: readonly Move[],
-  k: Knows,
-): boolean {
-  const [first, ...rest] = options.map((m) => valueWith(scene, m, k));
-  return Math.min(...rest) - (first ?? Infinity) >= PICK_MARGIN;
-}
+export const picksBad = (scene: YakScene, options: readonly Move[], k: Knows) =>
+  sharedPicksBad(REVIEW_RULES, scene, options, k);
 
 export { PICK_MARGIN };
 
@@ -103,8 +113,7 @@ export { PICK_MARGIN };
 export const reviewSplitting = (
   scene: YakScene,
   options: readonly Move[],
-): ReviewConcept[] =>
-  REVIEW_CONCEPTS.filter((c) => !picksBad(scene, options, knowingWithout(c)));
+): ReviewConcept[] => sharedSplitting(REVIEW_RULES, scene, options);
 
 /* ───────────────────────── 단원 ───────────────────────── */
 

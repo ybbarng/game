@@ -1,4 +1,7 @@
 import RECORD from "../src/gostop/learn/go-bench.json" with { type: "json" };
+import REVIEW from "../src/gostop/learn/review-bench.json" with {
+  type: "json",
+};
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -95,6 +98,36 @@ test("고스톱 고 할까 스톱할까: 설명 셋, 그림 네 줄과 보기 �
       await allBreakAtSpaces(page, "고·스톱 첫 문제 풀이");
       await page.screenshot({
         path: info.outputPath("judge-go-answer.png"),
+        fullPage: true,
+      });
+    }
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+});
+
+test("고스톱 복기: 설명 셋, 그림 네 줄과 보기 카드에만 가·나·다, 나쁜 수 찾기 문제를 끝까지 푼다", async ({
+  page,
+}, info) => {
+  const TAGS = ["가", "나", "다"];
+  await open(page, "나쁜 수를 찾는다");
+  await explains(page, ["판을 보는 법", "다시 보기 해설 읽기", "나쁜 수 찾기"]);
+  for (const [k, p] of REVIEW.problems.entries()) {
+    expect(await rowLabels(page)).toEqual(ROWS);
+    const tags = await picture(page)
+      .locator("[data-tag]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-tag")));
+    expect([...tags].sort()).toEqual(TAGS);
+    if (k === 0) await noOverflow(page);
+    await page
+      .getByRole("button", { name: TAGS[p.at] as string, exact: true })
+      .click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await noOverflow(page);
+    if (k === 0) {
+      await allBreakAtSpaces(page, "복기 첫 문제 풀이");
+      await page.screenshot({
+        path: info.outputPath("review-answer.png"),
         fullPage: true,
       });
     }
