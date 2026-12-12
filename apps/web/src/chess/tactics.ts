@@ -1,4 +1,4 @@
-import { see } from "@game/chess-ai";
+import { see, VALUE } from "@game/chess-ai";
 import {
   applyMove,
   attacked,
@@ -6,6 +6,7 @@ import {
   inBounds,
   inCheck,
   indexOf,
+  isCheckmate,
   KIND_NAMES,
   type Kind,
   legalMoves,
@@ -34,7 +35,13 @@ export type Tactic =
   | "undermining"
   | "overload"
   | "interference"
-  | "intermezzo";
+  | "intermezzo"
+  | "decoy"
+  | "xray"
+  | "trapped"
+  | "clearance"
+  | "battery"
+  | "desperado";
 
 export const TACTIC_NAMES: Record<Tactic, string> = {
   fork: "포크",
@@ -45,6 +52,12 @@ export const TACTIC_NAMES: Record<Tactic, string> = {
   overload: "과부하",
   interference: "사이에 끼우기",
   intermezzo: "중간 수",
+  decoy: "끌어들이기",
+  xray: "엑스레이",
+  trapped: "갇힌 기물",
+  clearance: "길 비우기",
+  battery: "겹쳐 노리기",
+  desperado: "데스페라도",
 };
 
 const KNIGHT: readonly [number, number][] = [
@@ -139,8 +152,10 @@ export interface TacticShape {
   targets: number[];
   /** 핀·스큐어: 줄 뒤쪽 기물 */
   back?: number;
-  /** 지키는 기물 없애기·과부하·사이에 끼우기: 지키던 흑 기물이 수 앞 판에서 서 있던 칸 */
+  /** 지키는 기물 없애기·과부하·사이에 끼우기: 지키던 흑 기물이 수 앞 판에서 서 있던 칸. 엑스레이: 사이에 낀 흑 기물 칸 */
   guard?: number;
+  /** 길 비우기: 비운 칸을 쓰는 백 기물 칸. 겹쳐 노리기: 앞에 선 백 기물 칸(`by`는 뒤에 선 기물) */
+  helper?: number;
 }
 
 /** 흑 기물(킹 말고)인가 */
@@ -272,7 +287,7 @@ function interferenceShapes(pos: Position, move: Move, after: Board) {
 }
 
 /** 두 칸이 한 줄(가로·세로·대각선)이면 그 사이 칸들. 아니면 빈 목록 */
-function between(a: number, b: number): number[] {
+export function between(a: number, b: number): number[] {
   const [ax, ay] = xyOf(a);
   const [bx, by] = xyOf(b);
   const dx = Math.sign(bx - ax);
@@ -317,6 +332,237 @@ function intermezzoShapes(pos: Position, move: Move) {
     : [];
 }
 
+/** 그 판을 백 차례로 본 판(흑이 한 수 쉬었다고 보고 백이 둘 수를 센다) */
+export const asTurn = (p: Position, turn: "w" | "b"): Position => ({
+  ...p,
+  turn,
+  ep: null,
+});
+
+/** 둘 차례 편이 그 칸을 잡는 합법 수 가운데 가장 큰 잡기 손익(`see`, 폰 100). 없으면 -Infinity */
+export function bestCaptureSee(p: Position, at: number): number {
+  let best = Number.NEGATIVE_INFINITY;
+  for (const m of legalMoves(p))
+    if (m.to === at) best = Math.max(best, see(p.board, m));
+  return best;
+}
+
+/** 두 칸이 한 줄(가로·세로·대각선)에 있나 */
+function aligned(a: number, b: number): boolean {
+  const [ax, ay] = xyOf(a);
+  const [bx, by] = xyOf(b);
+  if (a === b) return false;
+  return ax === bx || ay === by || Math.abs(ax - bx) === Math.abs(ay - by);
+}
+
+/** 그 칸의 미끄러지는 기물이 `to` 쪽 방향으로 다닐 수 있나(룩은 가로·세로, 비숍은 대각선, 퀸은 둘 다) */
+export function slidesToward(board: Board, from: number, to: number): boolean {
+  const cell = board[from] ?? "";
+  if (cell === "" || !aligned(from, to)) return false;
+  const [fx, fy] = xyOf(from);
+  const [tx, ty] = xyOf(to);
+  const dx = Math.sign(tx - fx);
+  const dy = Math.sign(ty - fy);
+  return rays(cell[1] as Kind).some(([rx, ry]) => rx === dx && ry === dy);
+}
+
+/** `from`에서 (dx, dy) 쪽으로 처음 만나는 기물 칸(없으면 -1) */
+function firstOnRay(board: Board, from: number, dx: number, dy: number) {
+  const [x, y] = xyOf(from);
+  for (let nx = x + dx, ny = y + dy; inBounds(nx, ny); nx += dx, ny += dy)
+    if (board[indexOf(nx, ny)] !== "") return indexOf(nx, ny);
+  return -1;
+}
+
+/**
+ * 끌어들이기(Decoy, 킹이면 Attraction): 백이 잡히는 칸으로 기물을 내준다(그 칸에서 서로 잡고 되잡기를 끝까지 이어 간 값
+ * `see`가 백에게 0보다 작다). 흑이 어느 기물로 그 칸을 잡아도, 백에게 그 칸에 끌려온 흑 기물을 포크·핀·스큐어·발견 공격으로
+ * 노리는 다음 수가 있다(그 칸을 바로 다시 잡는 수는 치지 않는다). 내주는 수는 빈칸으로 가는 수만 본다. 흑 기물을 잡으며 내주면
+ * 지키는 기물 없애기와 모양이 겹쳐, 한 판에 한 전술(docs/26 6절)을 지키려고 뺐다
+ */
+function decoyShapes(pos: Position, move: Move): TacticShape[] {
+  if (pos.board[move.to] !== "" || see(pos.board, move) >= 0) return [];
+  const to = move.to;
+  const afterPos = applyMove(pos, move);
+  const recaptures = legalMoves(afterPos).filter((r) => r.to === to);
+  if (recaptures.length === 0) return [];
+  const lured = recaptures.every((r) => {
+    const next = applyMove(afterPos, r);
+    return legalMoves(next).some(
+      (f) =>
+        f.to !== to &&
+        basicShapes(next, f).some(
+          (s) => s.targets.includes(to) || s.back === to,
+        ),
+    );
+  });
+  return lured ? [{ tactic: "decoy", by: to, targets: [to] }] : [];
+}
+
+/**
+ * 엑스레이(X-ray, 사이에 낀 상대 기물 너머로 지키기): 백이 흑 기물(킹 말고)을 잡는다. 그 칸을 노리는 흑 기물 하나가 백 룩·비숍·퀸과
+ * 그 칸 사이 한 줄에 끼어 있어, 그 흑 기물이 잡으러 나가면 길이 열려 백 기물이 다시 잡는다. 줄 너머 백 기물을 빼고 셈하면
+ * 잡기 손익(`see`)이 0보다 작고, 넣고 셈하면 0 이상이다(엑스레이 지킴 덕에 잡을 수 있다)
+ */
+function xrayShapes(pos: Position, move: Move, after: Board): TacticShape[] {
+  const to = move.to;
+  if (!blackPiece(pos.board[to]) || move.promotion) return [];
+  if (see(pos.board, move) < 0) return [];
+  const behindLine: number[] = [];
+  let guard = -1;
+  after.forEach((cell, w) => {
+    if (cell[0] !== "w" || w === to || !slidesToward(after, w, to)) return;
+    const mid = between(w, to).filter((s) => after[s] !== "");
+    if (mid.length !== 1) return;
+    const b = mid[0] as number;
+    if (!isBlack(after[b]) || !attacksFrom(after, b).includes(to)) return;
+    behindLine.push(w);
+    guard = b;
+  });
+  if (behindLine.length === 0) return [];
+  const naive = pos.board.map((c, i) => (behindLine.includes(i) ? "" : c));
+  if (see(naive, move) >= 0) return [];
+  return [
+    { tactic: "xray", by: behindLine[0] as number, targets: [to], guard },
+  ];
+}
+
+/**
+ * 갇힌 기물(Trapped piece, 「도망칠 칸이 없거나, 옮겨 가도 잡히지 않을 칸이 없는 기물」): 백이 잡지도 체크하지도 않는 수로
+ * 흑 기물(퀸·룩·비숍·나이트)을 새로 노린다. 수 앞 판에서는 백이 그 기물을 잡아 이득을 볼 수 없었고, 수 뒤에는 볼 수 있다.
+ * 그 기물은 갈 수 있는 칸이 있지만, 어느 칸으로 가도 백이 잡아 흑이 손해를 본다(그 칸에서 잡은 백 기물 값보다 백의 잡기 손익이 크다)
+ */
+function trappedShapes(
+  pos: Position,
+  move: Move,
+  afterPos: Position,
+): TacticShape[] {
+  if (pos.board[move.to] !== "" || move.promotion) return [];
+  if (inCheck(afterPos.board, "b")) return [];
+  const after = afterPos.board;
+  const asWhite = asTurn(afterPos, "w");
+  const targets = attacksFrom(after, move.to).filter((t) => {
+    const cell = after[t] ?? "";
+    if (!blackPiece(cell) || cell[1] === "P") return false;
+    if (bestCaptureSee(pos, t) > 0 || bestCaptureSee(asWhite, t) <= 0)
+      return false;
+    const escapes = legalMoves(afterPos).filter((r) => r.from === t);
+    if (escapes.length === 0) return false;
+    return escapes.every((r) => {
+      const taken = after[r.to] ?? "";
+      const back = taken === "" ? 0 : VALUE[taken[1] as Kind];
+      return bestCaptureSee(asTurn(applyMove(afterPos, r), "w"), r.to) > back;
+    });
+  });
+  return targets.length > 0
+    ? [{ tactic: "trapped", by: move.to, targets }]
+    : [];
+}
+
+/** 갇힌 기물이 갈 수 있는 칸(판정 `trappedShapes`가 본 칸) */
+export function trappedEscapes(
+  pos: Position,
+  move: Move,
+  at: number,
+): number[] {
+  return legalMoves(applyMove(pos, move))
+    .filter((r) => r.from === at)
+    .map((r) => r.to);
+}
+
+/**
+ * 길 비우기(Clearance, 「다른 기물이 쓰도록 칸이나 줄에서 기물을 치운다」): 백 기물이 칸을 비운다. 흑이 어떻게 받아도, 같은
+ * 다른 백 기물 하나가 그 빈칸으로 가거나 그 칸을 지나가는 수로 기물을 얻는다(잡기 손익이 0보다 큰 잡기, 메이트, 포크).
+ * 수 앞 판에서는 그 칸에 백 기물이 있어 그 수를 둘 수 없었다
+ */
+function clearanceShapes(move: Move, afterPos: Position): TacticShape[] {
+  const cleared = move.from;
+  const replies = legalMoves(afterPos);
+  if (replies.length === 0) return [];
+  const uses = (f: Move) =>
+    f.to === cleared || between(f.from, f.to).includes(cleared);
+  const strong = (p: Position, f: Move) =>
+    (blackPiece(p.board[f.to]) && see(p.board, f) > 0) ||
+    isCheckmate(applyMove(p, f)) ||
+    basicShapes(p, f).some((s) => s.tactic === "fork");
+  let helpers = new Set(
+    afterPos.board.flatMap((c, i) =>
+      c[0] === "w" && i !== move.to ? [i] : [],
+    ),
+  );
+  for (const r of replies) {
+    const next = applyMove(afterPos, r);
+    const ok = new Set(
+      legalMoves(next)
+        .filter((f) => helpers.has(f.from) && uses(f) && strong(next, f))
+        .map((f) => f.from),
+    );
+    helpers = new Set([...helpers].filter((h) => ok.has(h)));
+    if (helpers.size === 0) return [];
+  }
+  const helper = Math.min(...helpers);
+  return [{ tactic: "clearance", by: helper, targets: [cleared], helper }];
+}
+
+/**
+ * 겹쳐 노리기(Battery, 「같은 가로줄·세로줄·대각선에 선 기물 둘 이상」): 백이 잡지 않는 수로 룩·비숍·퀸 둘을 한 줄에 붙여 세운다
+ * (사이에 기물이 없고 둘 다 그 줄 방향으로 다닌다). 앞 기물이 같은 줄의 흑 기물(킹 말고)을 노리는데, 뒤 기물까지 세면 잡기 손익이
+ * 0보다 크고 뒤 기물을 빼면 0 이하다. 수 앞 판에서는 백이 그 기물을 잡아 이득을 볼 수 없었다
+ */
+function batteryShapes(pos: Position, move: Move, after: Board): TacticShape[] {
+  if (pos.board[move.to] !== "" || move.promotion) return [];
+  const mover = after[move.to] ?? "";
+  const shapes: TacticShape[] = [];
+  const pair = (front: number, rear: number, dx: number, dy: number) => {
+    const t = firstOnRay(after, front, dx, dy);
+    if (t < 0 || !blackPiece(after[t])) return;
+    const take = { from: front, to: t };
+    if (see(after, take) <= 0 || see(without(after, rear), take) > 0) return;
+    if (bestCaptureSee(pos, t) > 0) return;
+    shapes.push({ tactic: "battery", by: rear, helper: front, targets: [t] });
+  };
+  // 룩·비숍·퀸은 한 줄의 두 방향으로 다 다니므로, 짝이 될 백 기물이 옮긴 기물 쪽으로 다니면 그 줄 방향으로도 다닌다
+  const partner = (at: number) =>
+    at >= 0 && after[at]?.[0] === "w" && slidesToward(after, at, move.to);
+  for (const [dx, dy] of rays(mover[1] as Kind)) {
+    const ahead = firstOnRay(after, move.to, dx, dy);
+    if (partner(ahead)) pair(ahead, move.to, dx, dy);
+    const back = firstOnRay(after, move.to, -dx, -dy);
+    if (partner(back)) pair(move.to, back, dx, dy);
+  }
+  return shapes;
+}
+
+/**
+ * 데스페라도(Desperado, 「잡히게 놓였거나 갇힌 기물이 잡히기 전에 상대 기물을 잡아 손해를 조금이라도 메운다」): 흑이 잡아 이득을
+ * 보는(흑의 잡기 손익이 0보다 큰) 백 기물(킹·폰 말고)이 흑 기물(킹 말고)을 잡는다. 그 기물은 잡지 않고 옮겨 갈 어느 칸에서도
+ * 흑이 잡아 이득을 보고(어차피 잡힌다), 잡은 칸에서도 흑이 그 기물을 잡을 수 있다.
+ * 자료가 말하는 흔한 장면대로 두 편 모두 잡힐 기물이 있는 판만 본다: 수 앞 판에서 백도 잡아 이득을 보는 흑 기물이 있다(잡힐 백
+ * 기물만 있는 판은 과부하·지키는 기물 없애기 문제의 잡는 기물과 겹친다)
+ */
+function desperadoShapes(
+  pos: Position,
+  move: Move,
+  afterPos: Position,
+): TacticShape[] {
+  const cell = pos.board[move.from] ?? "";
+  if (cell[1] === "K" || cell[1] === "P") return [];
+  if (!blackPiece(pos.board[move.to])) return [];
+  if (bestCaptureSee(asTurn(pos, "b"), move.from) <= 0) return [];
+  const blackEnPrise = pos.board.some(
+    (c, at) => blackPiece(c) && bestCaptureSee(pos, at) > 0,
+  );
+  if (!blackEnPrise) return [];
+  // 어차피 잡힌다: 그 기물이 잡지 않고 옮겨 갈 칸은 모두 흑이 잡아 이득을 본다
+  const flees = legalMoves(pos).filter(
+    (m) => m.from === move.from && pos.board[m.to] === "",
+  );
+  const safe = flees.some((m) => bestCaptureSee(applyMove(pos, m), m.to) <= 0);
+  if (safe) return [];
+  if (!legalMoves(afterPos).some((r) => r.to === move.to)) return [];
+  return [{ tactic: "desperado", by: move.to, targets: [move.to] }];
+}
+
 /**
  * 옮긴 기물이 비킨 칸으로 길이 열려 다른 백 룩·비숍·퀸이 새로 노리게 된 흑 기물(킹·폰 포함) 칸들.
  * 발견 공격 판정(`tacticsOf`의 discovered)은 옮긴 기물도 무언가를 노려야 하지만, 이것은 열린 길만 본다.
@@ -351,15 +597,57 @@ export function checkersAfter(pos: Position, move: Move): number[] {
 
 /** 백이 이 수를 두면 생기는 전술들 */
 export function tacticsOf(pos: Position, move: Move): TacticShape[] {
-  const after = applyMove(pos, move).board;
-  const to = move.to;
-  const mover = after[to] ?? "";
-  const shapes: TacticShape[] = [
+  const afterPos = applyMove(pos, move);
+  const after = afterPos.board;
+  return [
     ...underminingShapes(pos, move, after),
     ...overloadShapes(pos, move, after),
     ...interferenceShapes(pos, move, after),
     ...intermezzoShapes(pos, move),
+    ...decoyShapes(pos, move),
+    ...xrayShapes(pos, move, after),
+    ...trappedShapes(pos, move, afterPos),
+    ...clearanceShapes(move, afterPos),
+    ...batteryShapes(pos, move, after),
+    ...desperadoShapes(pos, move, afterPos),
+    ...basicShapes(pos, move),
   ];
+}
+
+/** 한 전술의 모양만 본다(문제 고르기 도구가 많은 수를 빨리 거르는 데 쓴다. 결과는 `tacticsOf`에서 그 전술만 고른 것과 같다) */
+export function shapesOf(
+  tactic: Tactic,
+  pos: Position,
+  move: Move,
+): TacticShape[] {
+  const afterPos = applyMove(pos, move);
+  switch (tactic) {
+    case "decoy":
+      return decoyShapes(pos, move);
+    case "xray":
+      return xrayShapes(pos, move, afterPos.board);
+    case "trapped":
+      return trappedShapes(pos, move, afterPos);
+    case "clearance":
+      return clearanceShapes(move, afterPos);
+    case "battery":
+      return batteryShapes(pos, move, afterPos.board);
+    case "desperado":
+      return desperadoShapes(pos, move, afterPos);
+    default:
+      return tacticsOf(pos, move).filter((s) => s.tactic === tactic);
+  }
+}
+
+/**
+ * 둘 차례 편이 이 수를 두면 생기는 기본 전술 넷(포크·핀·스큐어·발견 공격). 백 차례 판으로 쓰지만, 끌어들이기·길 비우기가
+ * 흑이 받은 뒤 백의 다음 수를 볼 때도 같은 판정을 쓴다
+ */
+function basicShapes(pos: Position, move: Move): TacticShape[] {
+  const after = applyMove(pos, move).board;
+  const to = move.to;
+  const mover = after[to] ?? "";
+  const shapes: TacticShape[] = [];
 
   // 포크: 옮긴 기물 하나가 킹, 더 비싼 기물, 지키는 이 없는 기물 가운데 둘 이상을 함께 노린다.
   const forked = attacksFrom(after, to).filter((t) => {
@@ -494,6 +782,71 @@ export function explainTactic(
       return [
         `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
         `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
+      ];
+    }
+    case "decoy": {
+      const at = squareName(move.to);
+      const afterPos = applyMove(pos, move);
+      const follow = legalMoves(afterPos)
+        .filter((r) => r.to === move.to)
+        .map((r) => {
+          const next = applyMove(afterPos, r);
+          const f = legalMoves(next).find(
+            (x) =>
+              x.to !== move.to &&
+              basicShapes(next, x).some(
+                (s) => s.targets.includes(move.to) || s.back === move.to,
+              ),
+          );
+          return f
+            ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
+            : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
+        });
+      return [
+        `${head}: 흑이 잡을 수 있는 ${ro(at)} 내 기물을 내줘요(끌어들이기).`,
+        `흑이 ${at}에서 잡으면 그 칸에 끌려온 흑 기물을 다음 수로 노려요. ${follow.join(" ")}`,
+      ];
+    }
+    case "xray": {
+      const guard = named(pos.board, shape.guard as number);
+      const behindPiece = named(pos.board, shape.by);
+      const at = squareName(move.to);
+      return [
+        `${head}: 흑 ${subj(guard)} ${obj(at)} 지키지만, 그 뒤 같은 줄에 백 ${subj(behindPiece)} 있어요(엑스레이).`,
+        `흑 ${subj(guard)} ${at}에서 잡으면 길이 열려 백 ${subj(behindPiece)} 다시 잡아요.`,
+      ];
+    }
+    case "trapped": {
+      const t = shape.targets[0] as number;
+      const piece = named(after, t);
+      const escapes = trappedEscapes(pos, move, t).map(squareName);
+      return [
+        `${head}: 흑 ${obj(piece)} 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).`,
+        `${subj(piece)} 갈 수 있는 칸 ${topic(escapes.join("·"))} 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.`,
+      ];
+    }
+    case "clearance": {
+      const helper = named(pos.board, shape.helper as number);
+      return [
+        `${head}: ${obj(squareName(move.from))} 비워요(길 비우기).`,
+        `흑이 어떻게 받아도 백 ${subj(helper)} 비운 칸으로 가거나 그 칸을 지나가서 기물을 얻어요.`,
+      ];
+    }
+    case "battery": {
+      const front = named(after, shape.helper as number);
+      const rear = named(after, shape.by);
+      const t = named(after, shape.targets[0] as number);
+      return [
+        `${head}: 백 ${wa(front)} ${subj(rear)} 한 줄로 겹쳐 흑 ${obj(t)} 노려요(겹쳐 노리기).`,
+        `${subj(front)} ${obj(t)} 잡고 되잡혀도 뒤에 선 ${subj(rear)} 다시 잡아, 백이 이득을 봐요.`,
+      ];
+    }
+    case "desperado": {
+      const piece = named(pos.board, move.from);
+      const taken = named(pos.board, move.to);
+      return [
+        `${head}: 흑에게 잡힐 백 ${ro(piece)} 흑 ${obj(taken)} 먼저 잡아요(데스페라도).`,
+        `${topic(piece)} ${squareName(move.to)}에서도 잡힐 수 있지만, 그냥 잡히는 대신 ${obj(taken)} 얻어요.`,
       ];
     }
   }

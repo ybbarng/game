@@ -26,8 +26,14 @@ type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 /** 잡는 수가 정답인 전술. 잡기 손익(SEE)이 0 이하여야 한다(공짜·이득 잡기가 아니다) */
 const CAPTURING: readonly Tactic[] = ["undermining", "overload"];
 
+/**
+ * 정의상 잡는 수가 정답인 전술(엑스레이: 흑 기물 너머 지킴을 믿고 잡기, 데스페라도: 잡힐 기물로 먼저 잡기). 잡기 손익의 조건은
+ * 모양 판정(`tactics.ts`)이 정하고, 이득이 모양에서 나오는지는 개념 짝 시험(`tactics-ideas.test.ts`)이 본다
+ */
+const TAKING: readonly Tactic[] = ["xray", "desperado"];
+
 /** 백이 이 수를 둔 뒤 세 수(흑·백·흑) 앞과 잡기 끝까지 읽은 백 쪽 값(폰 100) */
-const scoreAfter = (pos: Position, move: Move) =>
+export const scoreAfter = (pos: Position, move: Move) =>
   -negamax(applyMove(pos, move), 3, -Infinity, Infinity, newContext());
 
 /**
@@ -35,7 +41,7 @@ const scoreAfter = (pos: Position, move: Move) =>
  * 상대 쪽 값이 -limit 이상으로 나오면 참값도 그 이상, 곧 이 수는 limit 이하다.
  * 정확한 값을 다 읽지 않아 빠르다.
  */
-const atMost = (pos: Position, move: Move, limit: number) =>
+export const atMost = (pos: Position, move: Move, limit: number) =>
   negamax(applyMove(pos, move), 3, -limit - 1, -limit, newContext()) >= -limit;
 
 /**
@@ -63,7 +69,8 @@ export function tacticSuite(kinds: readonly Tactic[], only = false) {
         if (CAPTURING.includes(p.tactic))
           // 그 칸에서 서로 잡고 되잡기를 끝까지 이어 가면 백은 잡기만으로 얻는 것이 없다
           expect(see(position.board, move)).toBeLessThanOrEqual(0);
-        else expect(position.board[move.to]).toBe("");
+        else if (!TAKING.includes(p.tactic))
+          expect(position.board[move.to]).toBe("");
         const found = [
           ...new Set(tacticsOf(position, move).map((s) => s.tactic)),
         ];

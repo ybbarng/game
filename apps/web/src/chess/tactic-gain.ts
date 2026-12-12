@@ -1,9 +1,10 @@
 // 전술 문제의 이득이 어디서 나오는지, 해설에 쓴 사실이 판과 맞는지 엔진으로 본다(시험 tactics-suite.ts가 쓴다. 화면은 쓰지 않는다).
 // 지키는 기물 없애기·과부하는 이득이 잡은 기물이 아니라 판정이 짚은 대상(지킴이 무너진 기물)에서 나와야 한다.
-import { evaluate, negamax, newContext, see } from "@game/chess-ai";
+import { evaluate, negamax, newContext, see, VALUE } from "@game/chess-ai";
 import {
   applyMove,
   type Board,
+  type Kind,
   legalMoves,
   type Move,
   moveToSan,
@@ -12,7 +13,16 @@ import {
   squareName,
 } from "@game/chess-engine";
 
-import { attacksFrom, type Tactic, tacticsOf } from "./tactics";
+import {
+  asTurn,
+  attacksFrom,
+  bestCaptureSee,
+  between,
+  explainTactic,
+  type Tactic,
+  tacticsOf,
+  trappedEscapes,
+} from "./tactics";
 
 /** 그 칸을 노리는(지키는) 한 편 기물 칸들. 그 칸에 선 기물 자신은 빼고, 지금 판의 줄 막힘대로 센다 */
 function guardsOf(board: Board, at: number, side: Side): number[] {
@@ -99,6 +109,92 @@ export function explainFacts(
             `${moveToSan(after, r)} 뒤: ${name(target)} · 남아서 백이 잡는다는 해설과 다름`,
           );
       }
+      break;
+    }
+    case "decoy": {
+      // 「흑이 잡을 수 있는 칸으로 내줘요」·「Xx… 뒤에는 …」: 흑이 그 칸을 잡는 합법 수가 있고, 잡기 손익이 백에게 0보다 작고,
+      // 해설이 든 흑의 잡는 수마다 다음 수가 있다
+      if (see(pos.board, move) >= 0)
+        out.push("정답 칸 잡기 손익이 백에게 손해가 아님");
+      const recaptures = legalMoves(after).filter((r) => r.to === move.to);
+      if (recaptures.length === 0) out.push("흑이 정답 칸을 잡을 수 없음");
+      const line = explainTactic(pos, move, tactic)[1] ?? "";
+      if (line.includes("노리는 수가 없어요")) out.push("다음 수가 없는 해설");
+      break;
+    }
+    case "xray": {
+      // 「흑 G가 S를 지키지만, 그 뒤 같은 줄에 백 W가 있어요」·「G가 S에서 잡으면 길이 열려 W가 다시 잡아요」
+      const w = shape.by;
+      if (!guardsOf(after.board, move.to, "b").includes(guard))
+        out.push(`정답 뒤 판: ${name(guard)} · ${name(move.to)} 지키지 않음`);
+      const mid = between(w, move.to).filter((s) => after.board[s] !== "");
+      if (mid.length !== 1 || mid[0] !== guard)
+        out.push(
+          `정답 뒤 판: ${name(w)}와 ${name(move.to)} 사이가 ${name(guard)} 하나가 아님`,
+        );
+      const r = legalMoves(after).find(
+        (x) => x.from === guard && x.to === move.to,
+      );
+      if (!r) out.push(`${name(guard)} · ${name(move.to)} 잡는 수 없음`);
+      else if (!attacksFrom(applyMove(after, r).board, w).includes(move.to))
+        out.push(`${name(guard)}가 잡은 뒤 ${name(w)} · 다시 잡지 못함`);
+      break;
+    }
+    case "trapped": {
+      // 「흑 T를 노려요」·「T가 갈 수 있는 칸 …은 모두 백이 잡아 흑이 손해를 봐요」
+      if (!attacksFrom(after.board, move.to).includes(target))
+        out.push(`정답 뒤 판: ${name(target)} 노리지 않음`);
+      const escapes = trappedEscapes(pos, move, target);
+      if (escapes.length === 0) out.push(`${name(target)} · 갈 칸 없음`);
+      for (const to of escapes) {
+        const r = legalMoves(after).find(
+          (x) => x.from === target && x.to === to,
+        ) as Move;
+        const next = applyMove(after, r);
+        const back =
+          after.board[to] === "" ? 0 : VALUE[after.board[to]?.[1] as Kind];
+        if (bestCaptureSee(asTurn(next, "w"), to) <= back)
+          out.push(`${name(to)}로 가면 · 흑이 손해 보지 않음`);
+      }
+      break;
+    }
+    case "clearance": {
+      // 「흑이 어떻게 받아도 백 H가 비운 칸으로 가거나 그 칸을 지나가서 기물을 얻어요」
+      const helper = shape.helper as number;
+      for (const r of legalMoves(after)) {
+        const next = applyMove(after, r);
+        const uses = legalMoves(next).filter(
+          (f) =>
+            f.from === helper &&
+            (f.to === move.from || between(f.from, f.to).includes(move.from)),
+        );
+        if (uses.length === 0)
+          out.push(
+            `${moveToSan(after, r)} 뒤: ${name(helper)} · 비운 칸을 쓰는 수 없음`,
+          );
+      }
+      break;
+    }
+    case "battery": {
+      // 「백 F와 R이 한 줄로 겹쳐 흑 T를 노려요」·「F가 T를 잡고 되잡혀도 뒤에 선 R이 다시 잡아」
+      const front = shape.helper as number;
+      const rear = shape.by;
+      const line = between(rear, front).filter((s) => after.board[s] !== "");
+      if (line.length > 0) out.push("겹친 두 기물 사이에 기물이 있음");
+      const take = { from: front, to: target };
+      if (see(after.board, take) <= 0)
+        out.push(`${name(front)}가 ${name(target)} 잡아 이득 아님`);
+      const alone = after.board.map((c, i) => (i === rear ? "" : c));
+      if (see(alone, take) > 0)
+        out.push(`${name(rear)} 없이도 ${name(target)} 잡아 이득`);
+      break;
+    }
+    case "desperado": {
+      // 「흑에게 잡힐 백 D로 흑 X를 먼저 잡아요」·「D는 S에서도 잡힐 수 있지만」
+      if (bestCaptureSee(asTurn(pos, "b"), move.from) <= 0)
+        out.push(`처음 판: ${name(move.from)} · 흑이 잡아 이득 아님`);
+      if (!legalMoves(after).some((r) => r.to === move.to))
+        out.push(`정답 뒤 판: ${name(move.to)} · 흑이 잡을 수 없음`);
       break;
     }
     default:
