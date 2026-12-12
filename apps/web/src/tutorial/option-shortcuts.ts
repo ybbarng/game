@@ -179,9 +179,9 @@ export const firstNumberIn = (text: string): number | null => {
 export function numberLike(options: readonly string[]): number[] | null {
   if (options.length < 2) return null;
   const parts = options.map((o) => {
-    const m = numberPieces(o);
-    return m.length === 1
-      ? { n: Number(m[0]), rest: o.replaceAll(",", "").replace(m[0], "#") }
+    const [m, ...more] = numberPieces(o);
+    return m !== undefined && more.length === 0
+      ? { n: Number(m), rest: o.replaceAll(",", "").replace(m, "#") }
       : null;
   });
   if (parts.some((p) => p === null)) return null;
