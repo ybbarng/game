@@ -170,8 +170,8 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/minhwatu");
     await page.getByRole("button", { name: /민화투 배우기/ }).click();
-    // 화투패 익히기 4단원 + 민화투 18단원(카드 점수 세기·나누기와 뒤집기·약 알아보기·판 점수 셋·무엇을 먹을까·바닥에 둘 때·남은 패 세기와 확률 둘·광 먼저냐 약 먼저냐·복기 포함)
-    await expect(page.getByText("0/22")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 19단원(카드 점수 세기·나누기와 뒤집기·약 알아보기·판 점수 셋·무엇을 먹을까·바닥에 둘 때·남은 패 세기와 확률 둘·광 먼저냐 약 먼저냐·인원에 따라·복기 포함)
+    await expect(page.getByText("0/23")).toBeVisible();
     await page.getByRole("button", { name: /민화투는 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();
@@ -203,8 +203,8 @@ test(
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/minhwatu");
-    // 화투패 익히기 4단원 + 민화투 18단원(카드 점수 세기·나누기와 뒤집기·약 알아보기·판 점수 셋·무엇을 먹을까·바닥에 둘 때·남은 패 세기와 확률 둘·광 먼저냐 약 먼저냐·복기 포함)
-    await expect(page.getByText("1/22 단원 마침")).toBeVisible();
+    // 화투패 익히기 4단원 + 민화투 19단원(카드 점수 세기·나누기와 뒤집기·약 알아보기·판 점수 셋·무엇을 먹을까·바닥에 둘 때·남은 패 세기와 확률 둘·광 먼저냐 약 먼저냐·인원에 따라·복기 포함)
+    await expect(page.getByText("1/23 단원 마침")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /하던 게임 이어하기/ }),
     ).toHaveCount(0);

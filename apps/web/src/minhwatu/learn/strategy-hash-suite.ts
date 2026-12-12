@@ -79,6 +79,29 @@ const REVIEW_SOURCES: Record<string, string> = {
   ),
 };
 
+/**
+ * 「인원에 따라」 기록(players-bench.json)은 위 소스에 이 단원 판정·장면 조사와 고르기, 「복기」 지름길, 조합 찾기 공용 틀을 더한
+ * 것에 기댄다
+ */
+const PLAYERS_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  ...import.meta.glob(
+    [
+      "./players-judge.ts",
+      "./players-select-suite.ts",
+      "./review-quiz.ts",
+      "../../hwatu/learn/strategy-combo-suite.ts",
+      "../../hwatu/learn/review-pick.ts",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
+};
+
+/** 「인원에 따라」 기록의 소스 지문 */
+export const playersSourceHash = () => sourceHash(PLAYERS_SOURCES);
+/** 지문에 든 「인원에 따라」 소스 파일 수 */
+export const playersSourceCount = () => Object.keys(PLAYERS_SOURCES).length;
+
 /** 「복기」 기록의 소스 지문 */
 export const reviewSourceHash = () => sourceHash(REVIEW_SOURCES);
 /** 지문에 든 「복기」 소스 파일 수 */

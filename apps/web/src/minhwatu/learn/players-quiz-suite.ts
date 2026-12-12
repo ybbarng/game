@@ -1,0 +1,362 @@
+// 시험 도우미(단위 시험·bench에서만 불러 쓴다): 민화투 「인원에 따라」 퀴즈 후보 모음과 고르기(docs/60-curriculum-minhwatu.md M12).
+//
+// - 후보 모음(`quizBank`): 본 문제(둘이서·넷이서의 본, 셋이서에서 바꾸면 달라지는 본, 약 없이 끝난 판의 판 점수, 점수표의 본이나
+//   약 없이 끝난 판의 카드 점수·판 점수를 보고 몇이서 친 판인지)와 약 문제(넷이서 혼자 이룬 약, 둘이서·넷이서 두 사람이 저마다 이룬 약, 혼자 이룬 약으로 받은 점수를 보고 몇이서
+//   친 판인지). 판 점수 문제의 내 카드 점수는 컴퓨터 중수끼리 둔 판(고정 씨앗)에서 아무도 약을 이루지 못한 판의 끝에서 읽는다. 약
+//   문제의 약 짝은 카드가 겹치지 않는 짝 모두다.
+// - 보기가 둘뿐인 후보(틀린 셈이 거의 모두 정답과 같은 답이 되는 꼴, 둘이서 혼자 이룬 약 등)는 찍어도 반을 맞혀 뺀다. 약 이름만
+//   다르고 인원·보기가 같은 후보는 첫 것만 둔다.
+// - 고르기(`pickQuizzes`): 개념마다 넷을 모든 조합으로 보고(개념마다 인원이 둘 이상 섞인 것만), 화면 자리와 상관없는 지름길 검사
+//   (보기 글·수·글자 수로 빼고 고르기, 정답 글 쏠림)를 지나는 조합끼리 짝지어 본·약을 번갈아 놓는다. 그다음 시도마다 정답 화면
+//   자리를 공용 셈(`answerSlots`, 씨앗 `minhwatu/players#<시도>`)으로 정하고 나머지 보기를 섞어(「나누기와 뒤집기」와 같은 방식,
+//   단원 글은 `placed`로 이 차례를 그대로 보인다), 단원 묶음과 개념 묶음의 모든 지름길(화면 자리 포함)과 단원 화면 정답 자리 검사
+//   (`lessonSlotGroups`)를 지나는 첫 짝을 고른다. 후보 차례·조합 차례·씨앗이 정해져 있어 결정적이다.
+
+import { createRng } from "@game/core/rng";
+import { minhwatuIntermediateBot } from "@game/minhwatu-ai";
+import {
+  createMatch,
+  type MinhwatuState,
+  type PlayerCount,
+  pendingSeats,
+  step,
+  viewOf,
+  YAK_CARDS,
+  type YakId,
+} from "@game/minhwatu-engine";
+
+import {
+  answerSlots,
+  groupFaultsOf,
+  type LessonLike,
+  lessonSlotGroups,
+  orderFlagFaults,
+  shuffledOrder,
+} from "@/tutorial/answer-slots";
+import {
+  answerSpreadFaults,
+  optionShortcutHits,
+  optionShortcutOk,
+} from "@/tutorial/option-shortcuts";
+
+import { minhwatuLessons } from "../tutorial";
+import {
+  answerText,
+  COUNTS,
+  conceptOf,
+  optionNumber,
+  PLAYERS_QUIZ_CONCEPTS,
+  type PlacedQuiz,
+  type PlayersQuiz,
+  type PlayersQuizConcept,
+  questionNumbers,
+  quizOptionsOf,
+  rulesFor,
+} from "./players-quiz";
+
+/** 고정 씨앗으로 중수끼리 판 하나를 끝까지 둔 끝 상태 */
+export function playedEnd(players: PlayerCount, seed: number): MinhwatuState {
+  let s = createMatch(rulesFor(players), seed).state;
+  const rng = createRng(seed + 1);
+  for (let guard = 0; guard < 400 && s.result === null; guard++) {
+    const seat = pendingSeats(s)[0];
+    if (seat === undefined) break;
+    const r = step(
+      s,
+      seat,
+      minhwatuIntermediateBot.decide(viewOf(s, seat), rng),
+    );
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+  }
+  if (!s.result) throw new Error("판이 끝나지 않았다");
+  return s;
+}
+
+/** 판 점수 문제를 찾는 판: 인원마다 첫 씨앗과 문제 수 */
+export const BON_GAMES: readonly {
+  players: PlayerCount;
+  seedStart: number;
+  count: number;
+}[] = [
+  { players: 2, seedStart: 1_800_000, count: 3 },
+  { players: 3, seedStart: 1_850_000, count: 3 },
+  { players: 4, seedStart: 1_900_000, count: 3 },
+];
+
+/**
+ * 아무도 약을 이루지 못한 판을 씨앗 차례로 `count`개(내 카드 점수가 앞에서 고른 판과 같으면 건너뛴다). 판마다 판 점수를 묻는
+ * 꼴과 몇이서 친 판인지 묻는 꼴 둘을 낸다
+ */
+export function bonTotals(
+  players: PlayerCount,
+  seedStart: number,
+  count: number,
+): PlayersQuiz[] {
+  const games: { game: number; cards: number }[] = [];
+  for (let seed = seedStart; games.length < count; seed++) {
+    if (seed > seedStart + 1_000) throw new Error("약 없는 판을 찾지 못했다");
+    const end = playedEnd(players, seed);
+    const scores = end.result?.scores ?? [];
+    if (scores.some((x) => x.yaks.length > 0)) continue;
+    const cards = scores[0]?.cards ?? 0;
+    if (games.some((g) => g.cards === cards)) continue;
+    games.push({ game: seed, cards });
+  }
+  return (["bon-total", "bon-total-who"] as const).flatMap((kind) =>
+    games.map((g) => ({ kind, players, ...g })),
+  );
+}
+
+/** 약 문제에 쓰는 약(기본 규칙의 약 여섯) */
+const YAKS: readonly YakId[] = [
+  "choyak",
+  "pungyak",
+  "biyak",
+  "hongdan",
+  "cheongdan",
+  "chodan",
+];
+const disjoint = (a: YakId, b: YakId) =>
+  !YAK_CARDS[a].some((id) => YAK_CARDS[b].includes(id));
+
+/** 후보 모음(차례: 본 문제, 약 문제). 보기가 셋 이상인 것만 */
+export function quizBank(): PlayersQuiz[] {
+  const bon: PlayersQuiz[] = [
+    ...COUNTS.map((players) => ({ kind: "bon-base", players }) as const),
+    ...COUNTS.map((players) => ({ kind: "bon-diff", players }) as const),
+    ...BON_GAMES.flatMap((g) => bonTotals(g.players, g.seedStart, g.count)),
+    ...COUNTS.map((players) => ({ kind: "bon-who", players }) as const),
+  ];
+  const worth: PlayersQuiz[] = [
+    ...COUNTS.flatMap((players) =>
+      YAKS.map((mine) => ({ kind: "worth-get", players, mine }) as const),
+    ),
+    ...COUNTS.flatMap((players) =>
+      YAKS.flatMap((mine) =>
+        YAKS.filter((theirs) => theirs !== mine && disjoint(mine, theirs)).map(
+          (theirs) => ({ kind: "worth-net", players, mine, theirs }) as const,
+        ),
+      ),
+    ),
+    ...COUNTS.flatMap((players) =>
+      YAKS.map((mine) => ({ kind: "worth-who", players, mine }) as const),
+    ),
+  ];
+  // 셋이서 점수 꼴 문제는 그 개념을 모르는 셈(셋이서 값)이 정답과 같아 개념 짝을 지킬 수 없으니 그 셈이 정답과 같은 문제를 뺀다.
+  // 약 이름만 다르고 인원·보기가 같은 문제는 첫 것만 둔다(약 차례는 `YAKS`)
+  const seen = new Set<string>();
+  return [...bon, ...worth].filter((q) => {
+    const options = quizOptionsOf(q);
+    if (options.length < 3) return false;
+    const own = options.find((o) => o.calcs.includes("정답"));
+    if (own?.calcs.some((c) => c === `${conceptOf(q)}-three`)) return false;
+    const key = `${q.kind} ${q.players} ${options.map((o) => o.text).join(",")}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** 퀴즈 하나의 보기와 정답 자리(화면 차례를 정하기 전의 원래 차례), 물음 글에 나온 점수 */
+export function optionsShown(q: PlayersQuiz): Shown {
+  const options = quizOptionsOf(q).map((o) => o.text);
+  return {
+    options,
+    answer: options.indexOf(answerText(q)),
+    asked: questionNumbers(q),
+  };
+}
+
+export type Shown = {
+  options: readonly string[];
+  answer: number;
+  /** 물음 글에 나온 점수(「문제 글의 수를 그대로 쓴 보기 빼기」가 쓴다) */
+  asked: readonly number[];
+};
+
+/** 화면 자리를 보는 지름길 이름(화면 차례를 정하기 전에는 세지 않는다) */
+const byPosition = (name: string) => /(^|→ )(pos |화면 )/.test(name);
+
+/** 「문제 글의 수를 그대로 쓴 보기 빼기」 지름길 이름 머리 */
+export const ASKED_PREFIX = "문제 글의 수를 그대로 쓴 보기 빼기";
+
+/**
+ * 「문제 글의 수를 그대로 쓴 보기 빼기」를 한 뒤의 문제: 물음 글에 나온 점수와 크기가 같은 보기를 화면 차례를 지킨 채 뺀다.
+ * 정답이 빠지면 그 문제는 어느 지름길도 맞히지 못한다(정답 자리 -1)
+ */
+export function withoutAsked(p: Shown): Shown {
+  const options = p.options.filter((o) => {
+    const n = optionNumber(o);
+    return n === null || !p.asked.includes(n);
+  });
+  const answer = p.options[p.answer] as string;
+  return { options, answer: options.indexOf(answer), asked: p.asked };
+}
+
+/**
+ * 묶음 하나의 지름길 검사(「나누기와 뒤집기」 단원과 같은 셈): 보기 글·수(가장 작은·큰, k번째)·화면 자리·글자 수로 빼고 고르기,
+ * 정답 자리·정답 글 쏠림과 차례가 모두 3분의 2에 못 미친다(여럿이면 기대값). 이 단원은 물음 글에 점수가 나와, 그 수를 그대로 쓴
+ * 보기를 먼저 빼고 위 지름길을 쓰는 풀이(`ASKED_PREFIX`)도 본다. 보기는 모두 차례 없는 보기다. `positions`가 false면 화면 자리를
+ * 보는 지름길과 정답 자리 쏠림은 빼고 본다(화면 차례를 정하기 전)
+ */
+export function groupShortcutFaults(
+  problems: readonly Shown[],
+  positions = true,
+): string[] {
+  const out: string[] = [];
+  const hitsOf = (ps: readonly Shown[], prefix: string) => {
+    for (const [name, hits] of optionShortcutHits(ps))
+      if (!positions && byPosition(name)) continue;
+      else if (!optionShortcutOk(hits, problems.length))
+        out.push(`${prefix}${name} ${hits.toFixed(2)}/${problems.length}`);
+  };
+  hitsOf(problems, "");
+  const reduced = problems.map(withoutAsked);
+  if (
+    reduced.some(
+      (r, i) => r.options.length < (problems[i]?.options.length ?? 0),
+    )
+  )
+    // 정답이 빠진 문제는 맞힐 수 없으니 묶음에서 빼고 센다(분모는 그대로 묶음 문제 수)
+    hitsOf(
+      reduced.filter((r) => r.answer >= 0),
+      `${ASKED_PREFIX} → `,
+    );
+  for (const f of answerSpreadFaults(problems))
+    if (positions || f.startsWith("정답 「")) out.push(f);
+  return out;
+}
+
+/** 단원 묶음과 개념 묶음의 지름길 검사(`shown`은 문제마다 보기와 정답 자리) */
+export function quizFaults(
+  qs: readonly PlayersQuiz[],
+  shown: readonly Shown[] = qs.map(optionsShown),
+  positions = true,
+): string[] {
+  return [
+    ...groupShortcutFaults(shown, positions).map((f) => `단원: ${f}`),
+    ...PLAYERS_QUIZ_CONCEPTS.flatMap((c) =>
+      groupShortcutFaults(
+        shown.filter((_, i) => conceptOf(qs[i] as PlayersQuiz) === c),
+        positions,
+      ).map((f) => `${c}: ${f}`),
+    ),
+  ];
+}
+
+/** 배우기 목록에서 이 단원을 `lesson`으로 바꾼 목록 */
+const withLesson = (lesson: LessonLike): LessonLike[] =>
+  minhwatuLessons().map((l) => (l.id === lesson.id ? lesson : l));
+
+/** 단원 화면 정답 자리 검사(배우기 공용 `lessonSlotGroups`, 목록에 끼워 이 단원 묶음만) */
+export function lessonFaults(lesson: LessonLike): string[] {
+  const quizzes = lesson.steps.flatMap((s) =>
+    s.kind === "quiz"
+      ? [
+          {
+            options: s.options ?? [],
+            answer: s.answer ?? 0,
+            ...(s.ordered === undefined ? {} : { ordered: s.ordered }),
+          },
+        ]
+      : [],
+  );
+  return [
+    ...orderFlagFaults("인원에 따라", quizzes),
+    ...lessonSlotGroups("민화투", withLesson(lesson))
+      .filter((g) => g.name.startsWith(`민화투 ${lesson.id}`))
+      .flatMap(groupFaultsOf),
+  ];
+}
+
+function* combos<T>(xs: readonly T[], k: number, from = 0): Generator<T[]> {
+  if (k === 0) {
+    yield [];
+    return;
+  }
+  for (let i = from; i <= xs.length - k; i++)
+    for (const rest of combos(xs, k - 1, i + 1)) yield [xs[i] as T, ...rest];
+}
+
+/** 개념마다 고를 문제 수 */
+export const PER_CONCEPT = 4;
+
+/** 정답 화면 자리 씨앗(시도 번호를 붙인다) */
+export const SLOT_SEED = "minhwatu/players";
+/** 짝마다 정답 자리를 찾아볼 시도 수 */
+export const SLOT_TRIES = 40;
+
+/**
+ * 문제들의 화면 차례: 공용 셈(`answerSlots`, 씨앗 `<SLOT_SEED>#<시도>`)이 정답 자리를 고르게, 차례 규칙 없이 정하고, 나머지 보기는
+ * 문제마다 씨앗으로 섞는다(`shuffledOrder`). 「나누기와 뒤집기」 단원과 같은 방식이다
+ */
+export function placeQuizzes(
+  qs: readonly PlayersQuiz[],
+  attempt: number,
+): PlacedQuiz[] {
+  const seed = `${SLOT_SEED}#${attempt}`;
+  const base = qs.map(optionsShown);
+  const slots = answerSlots(
+    seed,
+    base.map((b) => b.options.length),
+  );
+  return qs.map((quiz, i) => {
+    const b = base[i] as Shown;
+    const order = shuffledOrder(
+      `${seed}/${i}`,
+      b.options.length,
+      b.answer,
+      slots[i] as number,
+    );
+    return { quiz, options: order.map((k) => b.options[k] as string) };
+  });
+}
+
+/** 화면 차례의 보기와 정답 자리 */
+export const placedShown = (p: PlacedQuiz): Shown => ({
+  options: p.options,
+  answer: p.options.indexOf(answerText(p.quiz)),
+  asked: questionNumbers(p.quiz),
+});
+
+/**
+ * 고르기(파일 머리 주석). 개념마다 넷의 조합 가운데 화면 자리와 상관없는 검사를 지나는 것끼리 짝지어 본·약을 번갈아 놓고,
+ * 단원 묶음도 그 검사를 지나면 정답 화면 자리를 시도마다 정해 화면 차례로 모든 검사(단원·개념 묶음 지름길, `build`로 만든 단원 글의
+ * 화면 정답 자리 검사)를 한다. 없으면 null
+ */
+export function pickQuizzes(
+  bank: readonly PlayersQuiz[],
+  build: (qs: readonly PlacedQuiz[]) => LessonLike,
+): { problems: PlacedQuiz[]; checks: number } | null {
+  const sets = (c: PlayersQuizConcept) => {
+    const out: PlayersQuiz[][] = [];
+    // 인원이 바뀌면 값이 달라진다는 것을 묻는 단원이라, 개념마다 인원이 둘 이상 섞인 묶음만 쓴다
+    for (const set of combos(
+      bank.filter((q) => conceptOf(q) === c),
+      PER_CONCEPT,
+    ))
+      if (
+        new Set(set.map((q) => q.players)).size >= 2 &&
+        groupShortcutFaults(set.map(optionsShown), false).length === 0
+      )
+        out.push(set);
+    return out;
+  };
+  const bons = sets("bon");
+  const worths = sets("worth");
+  let checks = 0;
+  for (const b of bons)
+    for (const w of worths) {
+      const qs = b.flatMap((q, i) => [q, w[i] as PlayersQuiz]);
+      if (groupShortcutFaults(qs.map(optionsShown), false).length > 0) continue;
+      for (let t = 0; t < SLOT_TRIES; t++) {
+        checks++;
+        const placed = placeQuizzes(qs, t);
+        if (quizFaults(qs, placed.map(placedShown)).length > 0) continue;
+        if (lessonFaults(build(placed)).length > 0) continue;
+        return { problems: placed, checks };
+      }
+    }
+  return null;
+}
