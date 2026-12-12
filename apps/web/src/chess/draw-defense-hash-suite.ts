@@ -3,11 +3,12 @@
 
 import { sourceHash } from "../lib/source-hash-suite";
 
-/** 결과를 정하는 소스: 증명 탐색, 표 만들기, 메이트 값, 문제 판, 확인 도구 */
+/** 결과를 정하는 소스: 증명 탐색, 표 만들기와 표 읽기, 메이트 값, 문제 판, 확인 도구(화면 판정은 결과를 정하지 않아 뺀다) */
 const SOURCES: Record<string, string> = import.meta.glob(
   [
     "../../../../packages/chess-ai/src/proof.ts",
     "../../../../packages/chess-ai/src/tablebase.ts",
+    "../../../../packages/chess-ai/src/tablebase-probe.ts",
     "../../../../packages/chess-ai/src/search.ts",
     "./draw-defense-cases.ts",
     "./draw-defense-check-suite.ts",

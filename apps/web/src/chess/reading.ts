@@ -37,6 +37,7 @@ import {
 } from "@game/chess-engine";
 
 import { copula, ro, topic } from "@/lib/josa";
+
 import {
   DRAW_DEFENSE_SET,
   ddAnswer,
@@ -74,7 +75,7 @@ export type ReadingAsk =
   | { kind: "rook-pawn" }
   /** 룩 대 폰 경주: 내 킹이 폰보다 몇 수 늦거나 빠른가(셈 `krkp-cases.ts` `rpLateBy`) */
   | { kind: "rook-pawn-race" }
-  /** 스테일메이트로 비기는 수비: 흑 킹·퀸을 어디로 옮기면 비기나(판정 `draw-defense-cases.ts` `ddAnswer`, 증명은 시험·bench 기록) */
+  /** 스테일메이트로 비기는 수비: 흑 킹을 어디로 옮기면 비기나(판정 `draw-defense-judge.ts` `ddAnswer`, 증명은 시험·bench 기록) */
   | { kind: "draw-defense" };
 
 /** 설명 한 쪽 */
@@ -342,7 +343,7 @@ export function explainReading(quiz: ReadingQuiz): string[] {
 export function readingHint(ask: ReadingAsk): string {
   switch (ask.kind) {
     case "draw-defense":
-      return "스테일메이트는 둘 차례인 편이 체크를 받지 않았는데 둘 수가 없는 판이고, 무한 체크는 백 킹이 어디로 피해도 다시 체크할 수 있어야 해요.";
+      return "스테일메이트는 둘 차례인 편이 체크를 받지 않았는데 둘 수가 없는 판이에요. 퀸이 비숍 폰을 노리면 흑 킹은 폰 옆 구석으로, 백 폰이 7번째 가로줄이면 승급 칸으로 가요.";
     case "queen-pawn":
       return "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰과 룩 폰은 내 킹이 이기는 칸에 정해진 수 안에 갈 수 있을 때만 이겨요.";
     case "rook-pawn-race":

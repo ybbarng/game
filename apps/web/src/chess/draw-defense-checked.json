@@ -1,5 +1,5 @@
 {
-  "source": "1515e7ad20a6b23f",
+  "source": "1049906f6ec38829",
   "cases": [
     {
       "id": "draw-defense-1",
@@ -16,212 +16,41 @@
     {
       "id": "draw-defense-2",
       "moves": [
-        { "san": "Re8", "result": "loss" },
-        { "san": "Rd8", "result": "loss" },
-        { "san": "Rc8", "result": "loss" },
-        { "san": "Rb8", "result": "loss" },
-        { "san": "Ra8", "result": "loss" },
-        { "san": "Kh8", "result": "loss" },
-        { "san": "g5", "result": "loss" },
-        { "san": "Qh4", "result": "loss" },
-        { "san": "Qf4", "result": "loss" },
-        { "san": "Qe4", "result": "loss" },
-        { "san": "Qd4", "result": "loss" },
-        { "san": "Qc4", "result": "loss" },
-        { "san": "Qb4", "result": "loss" },
-        { "san": "Qa4", "result": "loss" },
-        { "san": "Qxg3+", "result": "loss" },
-        { "san": "Qg5", "result": "loss" },
-        { "san": "Qxh3+", "result": "loss" },
-        { "san": "Qh5", "result": "loss" },
-        { "san": "Qf3", "result": "loss" },
-        { "san": "Qe2+", "result": "hold" },
-        { "san": "Qd1", "result": "loss" },
-        { "san": "Qf5", "result": "loss" },
-        { "san": "Qe6", "result": "loss" },
-        { "san": "Qd7", "result": "loss" },
-        { "san": "Qc8", "result": "loss" }
+        { "san": "Kc8", "result": "draw" },
+        { "san": "Kb7", "result": "loss" },
+        { "san": "Ka7", "result": "loss" },
+        { "san": "Ka8", "result": "loss" }
       ]
     },
     {
       "id": "draw-defense-3",
       "moves": [
-        { "san": "Ke6", "result": "loss" },
-        { "san": "Kd6", "result": "loss" },
-        { "san": "Kd7", "result": "loss" },
-        { "san": "Kd8", "result": "loss" },
+        { "san": "Kh8", "result": "loss" },
+        { "san": "Kh7", "result": "loss" },
+        { "san": "Kg7", "result": "loss" },
         { "san": "Kf8", "result": "draw" }
       ]
     },
     {
       "id": "draw-defense-4",
       "moves": [
-        { "san": "Ka8", "result": "loss" },
-        { "san": "b5", "result": "loss" },
-        { "san": "Qe1", "result": "loss" },
-        { "san": "Qf1", "result": "loss" },
-        { "san": "Qg1", "result": "loss" },
-        { "san": "Qh1", "result": "loss" },
-        { "san": "Qc1", "result": "loss" },
-        { "san": "Qb1+", "result": "loss" },
-        { "san": "Qa1+", "result": "loss" },
-        { "san": "Qd2", "result": "loss" },
-        { "san": "Qd3", "result": "loss" },
-        { "san": "Qd4", "result": "loss" },
-        { "san": "Qd5", "result": "loss" },
-        { "san": "Qd6", "result": "loss" },
-        { "san": "Qd7", "result": "loss" },
-        { "san": "Qd8", "result": "loss" },
-        { "san": "Qe2", "result": "loss" },
-        { "san": "Qf3", "result": "loss" },
-        { "san": "Qg4", "result": "loss" },
-        { "san": "Qh5", "result": "loss" },
-        { "san": "Qxc2+", "result": "hold" }
-      ]
-    },
-    {
-      "id": "draw-defense-5",
-      "moves": [
+        { "san": "Kh2", "result": "loss" },
         { "san": "Kh1", "result": "draw" },
         { "san": "Kg1", "result": "loss" },
-        { "san": "Kg2", "result": "loss" },
+        { "san": "Kf1", "result": "loss" },
+        { "san": "Kf3", "result": "loss" },
         { "san": "Kg3", "result": "loss" },
         { "san": "Kh3", "result": "loss" }
       ]
     },
     {
-      "id": "draw-defense-6",
+      "id": "draw-defense-5",
       "moves": [
-        { "san": "Kh8", "result": "loss" },
-        { "san": "g5", "result": "loss" },
-        { "san": "Qg1+", "result": "loss" },
-        { "san": "Qh1+", "result": "loss" },
-        { "san": "Qe1", "result": "loss" },
-        { "san": "Qd1", "result": "loss" },
-        { "san": "Qc1", "result": "loss" },
-        { "san": "Qb1", "result": "loss" },
-        { "san": "Qa1", "result": "loss" },
-        { "san": "Qxf2+", "result": "hold" },
-        { "san": "Qg2+", "result": "loss" },
-        { "san": "Qxh3+", "result": "loss" },
-        { "san": "Qe2", "result": "loss" },
-        { "san": "Qd3", "result": "loss" },
-        { "san": "Qc4", "result": "loss" },
-        { "san": "Qb5", "result": "loss" },
-        { "san": "Qa6", "result": "loss" }
-      ]
-    },
-    {
-      "id": "draw-defense-7",
-      "moves": [
-        { "san": "Kc6", "result": "loss" },
-        { "san": "Kb6", "result": "loss" },
-        { "san": "Kb7", "result": "loss" },
-        { "san": "Kb8", "result": "loss" },
-        { "san": "Kd8", "result": "draw" }
-      ]
-    },
-    {
-      "id": "draw-defense-8",
-      "moves": [
-        { "san": "Ka8", "result": "loss" },
-        { "san": "b5", "result": "loss" },
-        { "san": "Qc4", "result": "loss" },
-        { "san": "Qd4", "result": "loss" },
-        { "san": "Qe4", "result": "loss" },
-        { "san": "Qf4", "result": "loss" },
-        { "san": "Qg4", "result": "loss" },
-        { "san": "Qh4", "result": "loss" },
-        { "san": "Qa4", "result": "loss" },
-        { "san": "Qxb3+", "result": "loss" },
-        { "san": "Qb5", "result": "loss" },
-        { "san": "Qc3", "result": "loss" },
-        { "san": "Qd2+", "result": "hold" },
-        { "san": "Qe1", "result": "loss" },
-        { "san": "Qc5", "result": "loss" },
-        { "san": "Qd6", "result": "loss" },
-        { "san": "Qe7", "result": "loss" },
-        { "san": "Qf8", "result": "loss" },
-        { "san": "Qxa3+", "result": "loss" },
-        { "san": "Qa5", "result": "loss" }
-      ]
-    },
-    {
-      "id": "draw-defense-9",
-      "moves": [
-        { "san": "Kd7", "result": "loss" },
-        { "san": "Kd6", "result": "loss" },
-        { "san": "Kc6", "result": "loss" },
-        { "san": "Kb8", "result": "draw" },
-        { "san": "Kd8", "result": "loss" }
-      ]
-    },
-    {
-      "id": "draw-defense-10",
-      "moves": [
-        { "san": "Re8", "result": "loss" },
-        { "san": "Rd8", "result": "loss" },
-        { "san": "Rc8", "result": "loss" },
-        { "san": "Rb8", "result": "loss" },
-        { "san": "Ra8", "result": "loss" },
-        { "san": "Kh8", "result": "loss" },
-        { "san": "g5", "result": "loss" },
-        { "san": "Qf1", "result": "loss" },
-        { "san": "Qg1+", "result": "loss" },
-        { "san": "Qh1+", "result": "loss" },
-        { "san": "Qd1", "result": "loss" },
-        { "san": "Qc1", "result": "loss" },
-        { "san": "Qb1", "result": "loss" },
-        { "san": "Qa1", "result": "loss" },
-        { "san": "Qe2", "result": "loss" },
-        { "san": "Qe3", "result": "loss" },
-        { "san": "Qe4", "result": "loss" },
-        { "san": "Qe5", "result": "loss" },
-        { "san": "Qe6", "result": "loss" },
-        { "san": "Qe7", "result": "loss" },
-        { "san": "Qe8", "result": "loss" },
-        { "san": "Qxf2+", "result": "hold" },
-        { "san": "Qd2", "result": "loss" },
-        { "san": "Qc3", "result": "loss" },
-        { "san": "Qb4", "result": "loss" },
-        { "san": "Qa5", "result": "loss" }
-      ]
-    },
-    {
-      "id": "draw-defense-11",
-      "moves": [
-        { "san": "Kh7", "result": "loss" },
-        { "san": "Kh6", "result": "loss" },
-        { "san": "Kg6", "result": "loss" },
-        { "san": "Kf8", "result": "draw" },
-        { "san": "Kh8", "result": "loss" }
-      ]
-    },
-    {
-      "id": "draw-defense-12",
-      "moves": [
-        { "san": "Ka8", "result": "loss" },
-        { "san": "Rd8", "result": "loss" },
-        { "san": "Re8", "result": "loss" },
-        { "san": "Rf8", "result": "loss" },
-        { "san": "Rg8", "result": "loss" },
-        { "san": "Rh8", "result": "loss" },
-        { "san": "b5", "result": "loss" },
-        { "san": "Qd1", "result": "loss" },
-        { "san": "Qe1", "result": "loss" },
-        { "san": "Qf1", "result": "loss" },
-        { "san": "Qg1", "result": "loss" },
-        { "san": "Qh1", "result": "loss" },
-        { "san": "Qb1+", "result": "loss" },
-        { "san": "Qa1+", "result": "loss" },
-        { "san": "Qxc2+", "result": "hold" },
-        { "san": "Qd2", "result": "loss" },
-        { "san": "Qe3", "result": "loss" },
-        { "san": "Qf4", "result": "loss" },
-        { "san": "Qg5", "result": "loss" },
-        { "san": "Qh6", "result": "loss" },
-        { "san": "Qb2+", "result": "loss" },
-        { "san": "Qxa3+", "result": "loss" }
+        { "san": "Kf6", "result": "loss" },
+        { "san": "Ke6", "result": "loss" },
+        { "san": "Ke7", "result": "loss" },
+        { "san": "Ke8", "result": "loss" },
+        { "san": "Kg8", "result": "draw" }
       ]
     }
   ]
