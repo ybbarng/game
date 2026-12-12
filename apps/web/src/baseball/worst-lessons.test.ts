@@ -1,4 +1,4 @@
-// 숫자야구 고급 「평균과 최악」(docs/60-curriculum-baseball.md 2절 고급, 3절 차례 5).
+// 숫자야구 고급 「평균과 최악」(docs/60-curriculum-baseball.md 2절 고급, 3절 차례 4).
 // 정답·틀린 셈·해설 숫자는 worst-case.ts가 엔진 답 묶음 `partitionOf`로 센다. 이 시험은 `partitionOf`를 쓰지 않고 남은 후보
 // 하나하나를 비밀 수로 두고 엔진 `score`로 답을 세어(같은 답끼리 모은 수) 다시 본다.
 // 문제 목록은 장면 고르기 bench(worst-select.strength.ts)가 남긴 기록이라, 여기서는 그 기록이 지금 소스로 만든 것인지와
@@ -35,11 +35,14 @@ import {
   solveByCalc,
   solveWorst,
   WITHOUT,
+  WORST_CALC_SHORTCUTS,
   WORST_WRONG_CALCS,
+  worstCalcChances,
   worstOptionFaults,
 } from "./worst-case";
 import {
   WORST_SELECT,
+  WORST_SHORTCUT_NAMES,
   worstOrder,
   worstShapeOf,
   worstSlots,
@@ -164,10 +167,9 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
       const { options } = q.problem;
       const correct = correctOf(q);
       const picks = WORST_WRONG_CALCS.map((c) => c.pick(q.candidates, options));
-      for (const p of picks) {
-        expect(p).not.toContain(correct);
-        expect(p.length).toBeGreaterThan(0);
-      }
+      for (const p of picks) expect(p).not.toContain(correct);
+      // 평균 셈(개념 짝)은 늘 오답을 고른다. 「후보인 수」는 보기에 후보가 없으면 아무것도 고르지 않는다
+      expect(picks[0]?.length).toBeGreaterThan(0);
       for (const o of options)
         if (o !== correct)
           expect(
@@ -181,10 +183,16 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
   );
 
   it.each(named)(
-    "%s: 틀린 셈이 고른 보기는 직접 센 값으로도 그 셈의 가장 좋은 보기다(평균은 제곱 합이 가장 작고, 묶음 수는 가장 많다)",
+    "%s: 틀린 셈이 고른 보기는 직접 센 값으로도 그 셈의 가장 좋은 보기다(평균은 제곱 합이 가장 작고, 묶음 수는 가장 많고, 후보는 남은 후보인 보기)",
     (_name, q) => {
       const { options } = q.problem;
-      const [average, groups] = WORST_WRONG_CALCS;
+      const [average, groups, candidate] = WORST_WRONG_CALCS;
+      // 후보인 보기는 그 수가 비밀 수일 때 3S가 나오는 보기다
+      expect(candidate?.pick(q.candidates, options)).toEqual(
+        options.filter((o) =>
+          q.candidates.some((s) => score(s, o).strikes === DIGITS),
+        ),
+      );
       const least = Math.min(
         ...options.map((o) => directSquares(o, q.candidates)),
       );
@@ -201,7 +209,7 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
   );
 
   it.each(named)(
-    "%s: 정답이 그대로 가장 작은 보기여도 틀린 셈이 정답을 고르면 걸린다(오답을 한 답으로만 몰리는 수로 바꾸면 두 셈이 정답을 고른다)",
+    "%s: 정답이 그대로 가장 작은 보기여도 틀린 셈이 정답을 고르면 걸린다(오답을 한 답으로만 몰리는 수로 바꾸면 평균·묶음 수 셈이 정답을 고른다)",
     (_name, q) => {
       // 모든 후보가 한 답 묶음에 드는 수: 가장 큰 묶음·평균 남는 후보가 남은 후보 수만큼 크고 묶음은 하나뿐이다
       const flat = ALL.filter((o) => directKinds(o, q.candidates) === 1).slice(
@@ -217,10 +225,58 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
       const faults = worstOptionFaults(q.candidates, options, 0);
       // 정답은 그대로 가장 작은 보기라 「가장 작은 보기」 확인은 걸리지 않고, 틀린 셈 확인만 걸린다
       expect(faults.some((f) => f.startsWith("가장 큰 묶음이"))).toBe(false);
-      for (const c of WORST_WRONG_CALCS)
+      for (const c of WORST_WRONG_CALCS.filter((c) => c.id !== "candidate"))
         expect(faults).toContain(`${c.name}: 정답을 골라요.`);
     },
   );
+
+  it.each(named)(
+    "%s: 두 오답은 서로 다른 셈에서 나오거나 답 묶음 모양이 다르다",
+    (_name, q) => {
+      const { options } = q.problem;
+      const wrongs = options.filter((o) => o !== correctOf(q));
+      const calcsOf = (o: string) =>
+        WORST_WRONG_CALCS.filter((c) =>
+          c.pick(q.candidates, options).includes(o),
+        )
+          .map((c) => c.id)
+          .join(",");
+      const shape = (o: string) =>
+        [...directSizes(o, q.candidates)].sort((a, b) => a - b).join(".");
+      const [a, b] = wrongs as [string, string];
+      expect(calcsOf(a) !== calcsOf(b) || shape(a) !== shape(b)).toBe(true);
+    },
+  );
+
+  it("같은 셈·같은 모양의 두 오답을 넣으면 확인이 걸린다(정답 자리와 다른 틀린 셈 확인은 그대로)", () => {
+    // 첫 문제의 정답에, 평균 남는 후보가 정답보다 작고 가장 큰 묶음은 더 크며 모양이 같은 후보 밖의 수 둘을 오답으로 둔다
+    const q = WORST_QUIZZES[0] as WorstQuiz;
+    const correct = correctOf(q);
+    const shape = (o: string) =>
+      [...directSizes(o, q.candidates)].sort((p, r) => p - r).join(".");
+    const byShape = new Map<string, string[]>();
+    for (const o of ALL)
+      if (
+        !q.candidates.includes(o) &&
+        directSquares(o, q.candidates) < directSquares(correct, q.candidates) &&
+        directLargest(o, q.candidates) > directLargest(correct, q.candidates)
+      )
+        byShape.set(shape(o), [...(byShape.get(shape(o)) ?? []), o]);
+    const twin = [...byShape.values()]
+      .find((os) => os.length >= 2)
+      ?.slice(0, 2);
+    expect(twin).toHaveLength(2);
+    const faults = worstOptionFaults(
+      q.candidates,
+      [correct, ...(twin ?? [])],
+      0,
+    );
+    expect(
+      faults.some((f) =>
+        f.endsWith("같은 셈에서 나온 같은 모양의 오답이에요."),
+      ),
+    ).toBe(true);
+  });
 });
 
 /* ───────── 개념 짝 ───────── */
@@ -268,14 +324,62 @@ describe("지름길: 어느 겉모습 풀이도 여섯 문제의 3분의 2 넘�
     })),
   );
 
-  it("「맞힐 확률 키우기」와 같은 지름길 4,137가지 모두 기준(6문제의 3분의 2 미만) 안이고, 가장 많이 맞힌 것은 3개다", () => {
+  /** 셈 지름길(평균 셈의 반대, 묶음 수가 가장 적은 수)을 직접 센 값으로 고른 보기 */
+  const calcPicks = (q: WorstQuiz) => {
+    const { options } = q.problem;
+    const squares = options.map((o) => directSquares(o, q.candidates));
+    const kinds = options.map((o) => directKinds(o, q.candidates));
+    return [
+      options.filter((_, i) => squares[i] === Math.max(...squares)),
+      options.filter((_, i) => kinds[i] === Math.min(...kinds)),
+    ];
+  };
+  const calcHits = WORST_CALC_SHORTCUTS.map((_, k) =>
+    WORST_QUIZZES.reduce((sum, q) => {
+      const p = calcPicks(q)[k] as string[];
+      return sum + (p.includes(correctOf(q)) ? 1 / p.length : 0);
+    }, 0),
+  );
+
+  it("겉모습 지름길 4,137가지 모두 기준(6문제의 3분의 2 미만) 안이다", () => {
     expect(hits.size).toBe(4137);
     expect(
       [...hits].filter(([, h]) => !guessMissesEnough(h, WORST_QUIZZES.length)),
     ).toEqual([]);
-    expect(Math.max(...hits.values())).toBeCloseTo(3, 6);
+  });
+
+  it("셈 지름길 「평균 남는 후보가 가장 큰 보기」·「답 묶음이 가장 적은 보기」도 기준 안이고(직접 센 값), 그 보기가 오답인 문제가 섞여 있다", () => {
+    for (const [k, s] of WORST_CALC_SHORTCUTS.entries()) {
+      expect(guessMissesEnough(calcHits[k] as number, 6), s.name).toBe(true);
+      const misses = WORST_QUIZZES.filter(
+        (q) => !(calcPicks(q)[k] as string[]).includes(correctOf(q)),
+      );
+      expect(misses.length, s.name).toBeGreaterThanOrEqual(2);
+      // 단원 셈(worst-case.ts)과 직접 센 값이 같다
+      expect(
+        WORST_QUIZZES.reduce(
+          (sum, q) =>
+            sum +
+            (worstCalcChances(
+              q.candidates,
+              q.problem.options,
+              q.problem.answer,
+            )[k] as number),
+          0,
+        ),
+      ).toBeCloseTo(calcHits[k] as number, 9);
+    }
+  });
+
+  it("묶음 전체에서 가장 센 지름길 값(겉모습 4,137가지 + 셈 지름길 둘)", () => {
+    expect(WORST_SHORTCUT_NAMES).toHaveLength(4139);
+    const all = [...hits.values(), ...calcHits];
+    expect(Math.max(...all)).toBeCloseTo(WORST_STRONGEST, 6);
   });
 });
+
+/** 묶음에서 가장 센 지름길이 맞힌 수(기대값). 장면 고르기 기록이 바뀌면 다시 적는다 */
+const WORST_STRONGEST = 3;
 
 /* ───────── 글 ───────── */
 
@@ -346,7 +450,7 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
   );
 
   it.each(named)(
-    "%s: 오답 풀이의 「운 나쁘면 k개」·「평균 남는 후보가 가장 작고(…개)」·「답 묶음이 m개로 가장 많지만」은 직접 센 값이다",
+    "%s: 오답 풀이의 「운 나쁘면 k개」·「평균 남는 후보가 …개로 가장 작고」·「답 묶음이 m개로 가장 많고」·「후보라서」는 직접 센 값이다",
     (_name, q) => {
       const text = plain(q.quiz.explain);
       const n = q.candidates.length;
@@ -359,19 +463,19 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
         // 까닭이 같은 오답은 「247·375는 …」 한 문장으로 묶인다
         const m = text.match(
           new RegExp(
-            `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는] ((?:[^.]|\\d\\.\\d)*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}보다 많아요\\.`,
+            `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는] ((?:[^.]|\\d\\.\\d)*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}[을를] 물을 때보다 많아요\\.`,
           ),
         );
         expect(m, o).not.toBeNull();
         expect(Number(m?.[2])).toBe(directLargest(o, q.candidates));
         const why = m?.[1] ?? "";
-        const g = why.match(/답 묶음[이도] (\d+)개로/);
+        const g = why.match(/답 묶음이 (\d+)개로 보기 가운데 가장 많/);
         if (g) {
           expect(Number(g[1])).toBe(directKinds(o, q.candidates));
           expect(Number(g[1])).toBe(Math.max(...kinds));
         }
         const a = why.match(
-          /평균 남는 후보가 가장 작[고지]만?\((약 )?([\d.]+)개\)/,
+          /평균 남는 후보가 (약 )?([\d.]+)개로 보기 가운데 가장 작/,
         );
         if (a) {
           expect(Number(a[2])).toBe(
@@ -379,7 +483,12 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
           );
           expect(directSquares(o, q.candidates)).toBe(Math.min(...squares));
         }
-        expect(g !== null || a !== null, o).toBe(true);
+        const c = why.includes("후보라서 바로 맞힐 수도 있");
+        if (c)
+          expect(q.candidates.some((s) => score(s, o).strikes === DIGITS)).toBe(
+            true,
+          );
+        expect(g !== null || a !== null || c, o).toBe(true);
       }
     },
   );
@@ -393,22 +502,38 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
   it("설명에 답 묶음·평균 남는 후보의 뜻과 셈, 가장 큰 묶음의 뜻이 있다", () => {
     expect(body).toContain(plain(GROUP_DEFINITION));
     expect(body).toContain(plain(AVERAGE_DEFINITION));
-    expect(body).toContain("이 크기를 가장 큰 묶음이라고 해요.");
+    expect(body).toContain(
+      "가장 큰 답 묶음의 크기를 줄여서 가장 큰 묶음이라고 불러요.",
+    );
   });
 
-  it("예의 두 질문: 묶음 크기 글과 평균·가장 큰 묶음은 크기로 센 값이고, 평균은 첫 질문이, 가장 큰 묶음은 둘째 질문이 작다", () => {
-    const avg = (sizes: readonly number[]) =>
-      sizes.reduce((a, n) => a + n * n, 0) / sizes.reduce((a, n) => a + n, 0);
+  const avg = (sizes: readonly number[]) =>
+    sizes.reduce((a, n) => a + n * n, 0) / sizes.reduce((a, n) => a + n, 0);
+  const tenth = (x: number) => Math.round(x * 10) / 10;
+
+  it("예의 첫 쌍: 묶음 크기 글과 평균·가장 큰 묶음은 크기로 센 값이고, 평균은 첫 질문이, 가장 큰 묶음은 둘째 질문이 작다(둘째 질문이 묶음이 적다)", () => {
     const { lumpy, even } = EXAMPLE_SIZES;
-    expect(lumpy.reduce((a, n) => a + n, 0)).toBe(8);
-    expect(even.reduce((a, n) => a + n, 0)).toBe(8);
+    for (const s of [lumpy, even]) expect(s.reduce((a, n) => a + n, 0)).toBe(8);
     expect(avg(lumpy)).toBeLessThan(avg(even));
     expect(Math.max(...lumpy)).toBeGreaterThan(Math.max(...even));
+    expect(even.length).toBeLessThan(lumpy.length);
     expect(body).toContain(
-      `후보 8개를 3개·1개·1개·1개·1개·1개로 나누는 질문은 평균 남는 후보가 약 ${Math.round(avg(lumpy) * 10) / 10}개, 가장 큰 묶음이 3개예요.`,
+      `후보 8개를 3개·1개·1개·1개·1개·1개로 나누는 질문은 평균 남는 후보가 약 ${tenth(avg(lumpy))}개, 가장 큰 묶음이 3개예요.`,
     );
     expect(body).toContain(
       `2개·2개·2개·2개로 나누는 질문은 평균 남는 후보가 ${avg(even)}개로 더 크지만, 가장 큰 묶음은 2개로 더 작아요.`,
+    );
+  });
+
+  it("예의 둘째 쌍: 묶음이 많고 평균이 작은 쪽이 가장 큰 묶음도 작다(첫 쌍과 반대라 「묶음이 적은 쪽」·「평균이 큰 쪽」 같은 한 규칙이 되지 않는다)", () => {
+    const { split, heavy } = EXAMPLE_SIZES;
+    for (const s of [split, heavy])
+      expect(s.reduce((a, n) => a + n, 0)).toBe(8);
+    expect(split.length).toBeGreaterThan(heavy.length);
+    expect(avg(split)).toBeLessThan(avg(heavy));
+    expect(Math.max(...split)).toBeLessThan(Math.max(...heavy));
+    expect(body).toContain(
+      `2개·2개·2개·1개·1개로 나누는 질문은 4개·2개·2개로 나누는 질문보다 묶음이 많고 평균 남는 후보도 약 ${tenth(avg(split))}개 대 ${avg(heavy)}개로 작지만, 가장 큰 묶음도 2개 대 4개로 더 작아요.`,
     );
   });
 
@@ -423,8 +548,12 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(body).toContain(
       `평균 ${average.mean}번, 가장 많이 ${average.max}번이에요.`,
     );
+    // 근거(두 방법의 평균 차이와 가장 많이 걸린 횟수 차이)가 주장(평균보다 운 나쁠 때 차이가 크다)과 맞다
+    const meanGap = Number(smallest.mean) - Number(average.mean);
+    expect(smallest.max - average.max).toBeGreaterThan(meanGap);
+    expect(body).toContain("평균보다 운 나쁠 때에서 차이가 더 크게 나요.");
     expect(body).toContain(
-      `평균은 ${(Number(smallest.mean) - Number(average.mean)).toFixed(2)}번 차이지만 운 나쁜 비밀 수에서는 ${smallest.max - average.max}번 차이가 나요.`,
+      `평균은 ${meanGap.toFixed(2)}번밖에 줄지 않지만, 가장 많이 걸리는 횟수는 ${smallest.max - average.max}번 줄어요.`,
     );
   });
 
