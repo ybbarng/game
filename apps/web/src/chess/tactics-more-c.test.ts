@@ -6,22 +6,13 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
+import { answerKeys, mirrorKey, plainKey } from "./tactics-select-suite";
 import { tacticSuite } from "./tactics-suite";
 
-tacticSuite(["trapped"], true);
+tacticSuite(["trapped"], true, true);
 
 /** 처음 판에서 나올 수 있는 기물 수(승급 없이) */
 const START = { Q: 1, R: 2, B: 2, N: 2, P: 8 } as const;
-
-/** 판을 좌우로 뒤집은 판의 기물 놓임 */
-const mirror = (fen: string) =>
-  (fen.split(" ")[0] as string)
-    .replace(/\d/g, (d) => ".".repeat(Number(d)))
-    .split("/")
-    .map((row) => [...row].reverse().join(""))
-    .join("/");
-const plain = (fen: string) =>
-  (fen.split(" ")[0] as string).replace(/\d/g, (d) => ".".repeat(Number(d)));
 
 describe("전술 더하기 둘째 묶음 판", () => {
   const sets = STATIC_TACTIC_SET_IDS.map((id) =>
@@ -47,13 +38,25 @@ describe("전술 더하기 둘째 묶음 판", () => {
     },
   );
 
-  it("같은 판이나 좌우를 뒤집은 판을 두 문제로 세지 않는다", () => {
+  it("같은 판이나 좌우를 뒤집은 판, 한 묶음 안의 같은 정답 수(좌우 뒤집기 포함)를 두 문제로 세지 않는다", () => {
     const seen = new Set<string>();
     for (const p of puzzles) {
-      expect(seen.has(plain(p.fen)) || seen.has(mirror(p.fen)), p.id).toBe(
-        false,
-      );
-      seen.add(plain(p.fen));
+      expect(
+        seen.has(plainKey(p.fen)) || seen.has(mirrorKey(p.fen)),
+        p.id,
+      ).toBe(false);
+      seen.add(plainKey(p.fen));
+    }
+    for (const s of sets) {
+      const answers = new Set<string>();
+      for (const p of s?.puzzles ?? []) {
+        const keys = answerKeys(p.solution);
+        expect(
+          keys.some((k) => answers.has(k)),
+          p.id,
+        ).toBe(false);
+        for (const k of keys) answers.add(k);
+      }
     }
   });
 });

@@ -6,7 +6,8 @@
 //   공짜로 노려진 흑 기물이 없다(`hangingAtStart`)
 // - 정답: 그 전술 판정에만 걸리고(다른 전술 판정 열셋과 열린 길 없음), 해설에 쓴 사실이 판과 맞는다(`explainFacts`)
 // - 개념 짝: 정답은 제 전술의 틀린 생각에 걸리고 다른 다섯 전술의 틀린 생각에는 걸리지 않는다(`tactics-ideas-suite.ts`)
-// - 엔진: 세 수 앞과 잡기 끝까지 읽어 정답이 처음 판보다 폰 둘 이상 낫고, 메이트가 아니며, 다른 모든 수는 정답보다 폰 둘 이상 못하다
+// - 엔진: 세 수 앞과 잡기 끝까지 읽어 정답이 처음 판보다 폰 둘 이상 낫고, 메이트가 아니며, 다른 모든 수는 정답보다 폰 둘 이상 못하다.
+//   기물 값만 센 탐색(`materialGain`)으로도 흑이 어떻게 받든 정답이 기물을 폰 둘 이상 얻는다(자리 값으로 기준을 채우지 않는다)
 // 묶음 고르기는 수 겉모습 지름길(빼기 두 번까지) 가운데 가장 많이 맞히는 것의 기대값이 가장 작은 판들을 고른다. 거울 판(좌우를
 // 뒤집은 판)과 기물 놓임이 같은 판은 한 묶음에 함께 넣지 않는다.
 import { evaluate, MATE } from "@game/chess-ai";
@@ -23,7 +24,14 @@ import {
   toFen,
 } from "@game/chess-engine";
 
-import { explainFacts, hangingAtStart } from "./tactic-gain";
+import {
+  atMost,
+  explainFacts,
+  hangingAtStart,
+  MATERIAL_MATE,
+  materialGain,
+  scoreAfter,
+} from "./tactic-gain";
 import { openedLines, shapesOf, tacticsOf } from "./tactics";
 import {
   moveProblem,
@@ -32,7 +40,6 @@ import {
   TACTIC_MISTAKES,
   worstMoveShortcut,
 } from "./tactics-ideas-suite";
-import { atMost, scoreAfter } from "./tactics-suite";
 
 /** 씨앗을 정한 난수(mulberry32) */
 export function seeded(seed: number): () => number {
@@ -134,8 +141,20 @@ export function mirrorKey(fen: string): string {
 }
 
 /** 판의 FEN 앞부분을 칸 글자로 편 것 */
-const plainKey = (fen: string) =>
+export const plainKey = (fen: string) =>
   (fen.split(" ")[0] as string).replace(/\d/g, (d) => ".".repeat(Number(d)));
+
+/**
+ * 정답 수 열쇠(체크 표시를 뺀 기보와, 좌우를 뒤집은 기보). 기물 놓임이 조금 달라도 같은 수로 같은 기물을 같은 자리에서 잡는
+ * 판(예: 킹이 b7로 가 a8 나이트를 가두는 판 둘)은 사실상 같은 문제라 한 묶음에 함께 넣지 않는다
+ */
+export function answerKeys(solution: string): string[] {
+  const plain = solution.replace(/[+#]/g, "");
+  const flipped = plain.replace(/[a-h]/g, (f) =>
+    String.fromCharCode(201 - f.charCodeAt(0)),
+  );
+  return [`수 ${plain}`, `수 ${flipped}`];
+}
 
 export interface TacticCandidate {
   tactic: StaticTactic;
@@ -184,6 +203,10 @@ export function candidateOf(
   for (const m of moves)
     if (m !== move && !atMost(pos, m, best - 200)) return null;
   stage("7 하나뿐");
+  // 자리 값이 아니라 기물로 얻는다: 기물 값만 센 탐색에서도 흑이 어떻게 받든 폰 둘 이상이고, 메이트로 끝나지 않는다
+  const gain = materialGain(pos, move);
+  if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;
+  stage("8 기물로 얻음");
   return { tactic, fen: toFen(pos), solution: moveToSan(pos, move) };
 }
 
@@ -215,7 +238,7 @@ const problemOf = (c: TacticCandidate) => {
 };
 
 /**
- * 후보에서 `n`문제를 고른다: 거울 판·같은 놓임을 빼고, 지름길 가운데 가장 많이 맞히는 것의 기대값이 가장 작아지게 하나씩 더한다.
+ * 후보에서 `n`문제를 고른다: 거울 판·같은 놓임·같은 정답 수(`answerKeys`)를 빼고, 지름길 가운데 가장 많이 맞히는 것의 기대값이 가장 작아지게 하나씩 더한다.
  * 기준(n × 2/3 미만)을 지키는지는 `ok`. 후보가 모자라면 null
  */
 export function selectSet(
@@ -233,7 +256,12 @@ export function selectSet(
     let pick: TacticCandidate | null = null;
     let pickWorst = Number.POSITIVE_INFINITY;
     for (const c of cands) {
-      if (keys.has(plainKey(c.fen)) || keys.has(mirrorKey(c.fen))) continue;
+      if (
+        keys.has(plainKey(c.fen)) ||
+        keys.has(mirrorKey(c.fen)) ||
+        answerKeys(c.solution).some((k) => keys.has(k))
+      )
+        continue;
       const worst = worstMoveShortcut(
         [...chosen, c].map(
           (x) => problems.get(x.fen) as ReturnType<typeof problemOf>,
@@ -248,6 +276,7 @@ export function selectSet(
     chosen.push(pick);
     keys.add(plainKey(pick.fen));
     keys.add(mirrorKey(pick.fen));
+    for (const k of answerKeys(pick.solution)) keys.add(k);
   }
   const worst = worstMoveShortcut(
     chosen.map((x) => problems.get(x.fen) as ReturnType<typeof problemOf>),

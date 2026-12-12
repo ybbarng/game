@@ -1,18 +1,25 @@
 // 전술 문제 증명 시험 틀(tactics.test.ts·tactics-more-*.test.ts가 함께 쓴다). 파일마다 2초 안쪽이 되게 전술을 나눠 부른다.
-import { evaluate, MATE, negamax, newContext, see } from "@game/chess-ai";
+import { evaluate, MATE, see } from "@game/chess-ai";
 import {
-  applyMove,
   legalMoves,
   type Move,
   moveToSan,
-  type Position,
   squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { judgeMove, puzzleState, solutionMove } from "./study";
-import { explainFacts, gainProblems, hangingAtStart } from "./tactic-gain";
+import {
+  atMost,
+  explainFacts,
+  gainProblems,
+  hangingAtStart,
+  MATERIAL_GAIN_PLIES,
+  MATERIAL_MATE,
+  materialGain,
+  scoreAfter,
+} from "./tactic-gain";
 import {
   explainTactic,
   openedLines,
@@ -32,23 +39,17 @@ const CAPTURING: readonly Tactic[] = ["undermining", "overload"];
  */
 const TAKING: readonly Tactic[] = ["xray", "desperado"];
 
-/** 백이 이 수를 둔 뒤 세 수(흑·백·흑) 앞과 잡기 끝까지 읽은 백 쪽 값(폰 100) */
-export const scoreAfter = (pos: Position, move: Move) =>
-  -negamax(applyMove(pos, move), 3, -Infinity, Infinity, newContext());
-
-/**
- * 이 수의 값이 limit 이하인지만 판정한다(같은 깊이, 좁은 창). negamax는 fail-soft 알파베타라
- * 상대 쪽 값이 -limit 이상으로 나오면 참값도 그 이상, 곧 이 수는 limit 이하다.
- * 정확한 값을 다 읽지 않아 빠르다.
- */
-export const atMost = (pos: Position, move: Move, limit: number) =>
-  negamax(applyMove(pos, move), 3, -limit - 1, -limit, newContext()) >= -limit;
-
 /**
  * 이 전술들의 문제가 모양대로이고, 엔진으로 읽으면 정답만 기물을 얻는지 본다.
  * only: 정답이 그 전술 판정에만 걸리고 열린 길(`openedLines`)도 없는지까지 본다(전술 더하기 묶음, docs/26 6절)
+ * material: 판 값(기물 + 자리 값) 차와 함께, 기물 값만 센 탐색으로도 흑이 어떻게 받든 폰 둘 이상 얻는지 본다(자리 값으로 기준을
+ * 채우지 않는다, `materialGain`). 전술 더하기 둘째 묶음이 쓴다
  */
-export function tacticSuite(kinds: readonly Tactic[], only = false) {
+export function tacticSuite(
+  kinds: readonly Tactic[],
+  only = false,
+  material = false,
+) {
   const puzzles = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
     (p): p is TacticPuzzle => p.kind === "tactic" && kinds.includes(p.tactic),
   );
@@ -127,6 +128,17 @@ export function tacticSuite(kinds: readonly Tactic[], only = false) {
         expect(close).toEqual([]);
       },
     );
+
+    if (material)
+      it.each(rows)(
+        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞과 잡기 끝까지 읽어도, 흑이 어떻게 받든 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않는다`,
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          const gain = materialGain(position, solutionMove(p));
+          expect(gain).toBeGreaterThanOrEqual(200);
+          expect(gain).toBeLessThan(MATERIAL_MATE / 2);
+        },
+      );
 
     it("정답이 아닌 수는 틀린 것이고, 정답이면 바로 푼 것이다", () => {
       for (const p of puzzles) {
