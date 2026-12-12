@@ -643,14 +643,14 @@ test(
       ["768", "591", "362", "312", "156", "135", "132", "124", "123"],
       "baseball-learn-nine.png",
     );
-    // 0을 쓰는 판과 네 자리: 설명 한 쪽, 퀴즈 셋(답은 tutorial-options.test.ts가 수를 늘어놓아 따로 센다)
+    // 0을 쓰는 판과 네 자리: 설명 한 쪽, 퀴즈 다섯(답은 tutorial-options.test.ts가 수를 늘어놓아 따로 센다)
     await expect(page.getByText("0을 쓰는 판과 네 자리")).toBeVisible();
     await page.screenshot({
       path: info.outputPath("baseball-learn-options.png"),
     });
     await next();
     await answer(
-      ["720개", "3,024개", "3S 1B"],
+      ["720개", "72개", "3,024개", "336개", "3S 1B"],
       "baseball-learn-options-quiz.png",
     );
     await expect(page.getByText("단원 완료!")).toBeVisible();
@@ -794,11 +794,11 @@ test(
     await next();
     for (const [i, option] of [
       "452",
-      "671",
-      "812",
-      "457",
-      "683",
-      "824",
+      "548",
+      "342",
+      "943",
+      "528",
+      "273",
     ].entries()) {
       await page.getByRole("button", { name: option, exact: true }).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
