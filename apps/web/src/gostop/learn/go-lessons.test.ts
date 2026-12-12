@@ -58,6 +58,7 @@ import {
   goSceneProblems,
   goWorld,
 } from "./go-select-suite";
+import { vsBest } from "./shake-survey-suite";
 import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
 
 const LESSONS = goLessons();
@@ -192,7 +193,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     expect(goGroupFaults(stops, stops.length)).not.toEqual([]);
   });
 
-  it("남은 차례 문제의 정답은 고, 상대 점수·박 문제의 정답은 스톱이다(개념을 모르면 한쪽으로만 기운다)", () => {
+  it("남은 차례 문제의 정답은 고, 상대 점수 문제의 정답은 스톱이다(개념을 모르면 한쪽으로만 기운다)", () => {
     for (const p of PROBLEMS)
       expect(p.answer, p.concept).toBe(p.concept === "turns" ? "go" : "stop");
   });
@@ -429,6 +430,39 @@ describe("흔들기·폭탄·뒤집기 조사 기록이 설명 글의 결론과 
     expect(canTake.second).toBeGreaterThan(canTake.first);
     expect(noTake.first).toBeGreaterThan(noTake.second);
   });
+
+  it("「가장 나은 카드」는 고르는 판과 재는 판을 나눈다: 고른 카드를 남은 절반으로 잰다", () => {
+    // 앞 절반에서 1등인 수가 뒤 절반에서는 다른 수보다 못하면, 뒤 절반 값으로 잰 차이가 나온다(같은 판으로 재면 앞 절반 1등이 이긴다)
+    const one = [0, 0, 0, 0];
+    const lucky = [10, 10, -10, -10];
+    const steady = [1, 1, 1, 1];
+    const g = vsBest(one, [lucky, steady]);
+    expect(g.diff).toBe(10);
+  });
+});
+
+describe("고·스톱 판정 규칙과 굴려 보기가 맞는 정도(설명 글의 어림 규칙 근거)", () => {
+  const { byRule, byOpp } = GO_RECORD.agreement;
+  it("손패가 없으면 굴려 본 모든 장면에서 스톱이 낫거나 같다", () => {
+    expect(byRule.noHand.stop).toBeGreaterThan(0);
+    expect(byRule.noHand.go).toBe(0);
+  });
+
+  it("상대가 가까우면 스톱이 나은 장면이 고가 나은 장면보다 많지만 고가 나은 장면도 있다(글이 「나은 때가 많아요」로 쓴다)", () => {
+    expect(byRule.near.stop).toBeGreaterThan(byRule.near.go * 2);
+    expect(byRule.near.go).toBeGreaterThan(0);
+  });
+
+  it("지금 스톱하면 상대가 박을 쓰는 판은 고가 나은 장면이 더 많다(그래서 박 받기는 개념에서 빼고 단서로만 말한다)", () => {
+    expect(byRule.bak.go).toBeGreaterThan(byRule.bak.stop);
+  });
+
+  it("상대 3점(기준까지 4점)부터 「가깝다」: 손패가 있고 박이 없는 장면에서 상대 3점이면 스톱이 나은 장면이 더 많다", () => {
+    const at = (n: number) => byOpp[String(n)] ?? { stop: 0, go: 0 };
+    expect(goThreshold(RULES) - GO_NEAR).toBe(3);
+    expect(at(3).stop).toBeGreaterThan(at(3).go);
+    expect(at(0).go).toBeGreaterThan(at(0).stop);
+  });
 });
 
 /* ---------- 그림과 물음 ---------- */
@@ -486,7 +520,6 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
 const TAUGHT_BY: Record<GoConcept, RegExp> = {
   turns: /손패가 한 장이라도 남았으면 손패 장수만큼 더 낼 기회가 있어요/,
   threat: /고를 부른 뒤 상대가 먼저 점수를 내기 쉬워요/,
-  bak: /지금 스톱하면 상대가 피박·광박·멍박을 쓰는 판이면/,
 };
 
 describe("단원은 아무 차례로 시작할 수 있다", () => {

@@ -7,13 +7,15 @@
  *   고는 못 본 카드를 고르게 채운 판에서 모두를 중수처럼 판 끝까지 둬 본 평균이다(1절 「두 추정값 견주기」).
  * - 문제마다 가르치는 개념(`GoConcept`)을 적는다. 판정 `goWith`(아는 개념 묶음 → 고·스톱)는 사람이 쓰는 어림이다. 모든 개념을
  *   알면 컴퓨터 비교의 정답을 고르고, 그 개념 하나만 모르면 다른 쪽을 고르는 장면만 문제로 쓴다.
- * - 판정의 차례: ① 남은 차례 ② 상대 점수 ③ 지금 스톱하면 상대가 쓰는 박. 하나라도 스톱을 가리키면 스톱, 아니면 고.
+ * - 판정의 차례: ① 남은 차례 ② 상대 점수. 하나라도 스톱을 가리키면 스톱, 아니면 고.
  *   - turns(남은 차례): 고를 부르면 점수를 더 내야 다시 스톱할 수 있다. 내 손패가 한 장이라도 남았으면 낼 기회가 있다.
  *     모르면: 손패가 셋보다 적으면 고를 부르지 않는다(컴퓨터 중수와 같은 버릇). 이 개념을 모르는 풀이만 스톱 쪽으로 기운다.
  *     그래서 이 개념의 문제는 정답이 모두 고다.
  *   - threat(상대 점수): 상대가 기준 점수에 가까우면 고를 부른 뒤 상대가 먼저 나서 고박을 쓸 수 있다. 모르면 상대 점수를 보지 않는다.
- *   - bak(박 받기): 지금 스톱하면 상대가 박을 써 점수가 곱절이 된다. 모르면 박을 보지 않는다.
- *   상대 점수·박의 문제는 정답이 모두 스톱이다. 개념 하나를 모르면 판정이 한쪽으로만 기울기 때문이다(go-select-suite.ts 머리 주석).
+ *   상대 점수의 문제는 정답이 모두 스톱이다. 개념 하나를 모르면 판정이 한쪽으로만 기울기 때문이다(go-select-suite.ts 머리 주석).
+ * - 「지금 스톱하면 상대가 박을 쓰니 스톱」은 개념에서 뺐다(2026-12-12 HQ 리뷰 뒤 다시 잼). 굴려 보기 기록(`agreement.byRule.bak`)
+ *   에서 그런 장면은 고가 뚜렷하게 나은 곳이 스톱이 나은 곳보다 훨씬 많아, 규칙으로 가르치면 틀린 것을 가르친다. 설명 쪽에서
+ *   그 숫자와 함께 단서로만 말한다.
  */
 import {
   type Bak,
@@ -119,8 +121,8 @@ export function stopBaks(scene: GoScene): Bak[] {
 export type GoMove = "go" | "stop";
 export const GO_MOVES: readonly GoMove[] = ["go", "stop"];
 
-export type GoConcept = "turns" | "threat" | "bak";
-export const GO_CONCEPTS: readonly GoConcept[] = ["turns", "threat", "bak"];
+export type GoConcept = "turns" | "threat";
+export const GO_CONCEPTS: readonly GoConcept[] = ["turns", "threat"];
 
 export type Knows = ReadonlySet<GoConcept>;
 export const FULL: Knows = new Set(GO_CONCEPTS);
@@ -130,7 +132,11 @@ export const NONE: Knows = knowingWithout(...GO_CONCEPTS);
 
 /** 남은 차례를 모르는 풀이: 손패가 이보다 적으면 고를 부르지 않는다(컴퓨터 중수 `sensibleGo`의 손패 기준과 같다) */
 export const CAUTIOUS_HAND = 3;
-/** 상대가 기준 점수까지 이 점수 이하만 남았으면 「가깝다」 */
+/**
+ * 상대가 기준 점수까지 이 점수 이하만 남았으면 「가깝다」(맞고 7점에서 상대 3점부터). 컴퓨터 중수(`sensibleGo`)는 상대 4점부터
+ * 스톱해 1점 다르다. 굴려 보기 기록(go-bench.json `agreement.byOpp`)에서 손패가 있고 박이 없는 장면 가운데 상대 3점인 장면은
+ * 스톱이 뚜렷하게 나은 곳이 고가 나은 곳보다 많아(시험이 본다) 3점부터 가깝다고 본다
+ */
 export const GO_NEAR = 4;
 
 /** 상대 점수가 기준 점수에 가깝다 */
@@ -142,7 +148,6 @@ export function goWith(scene: GoScene, k: Knows): GoMove {
   const hand = scene.hand.length;
   if (k.has("turns") ? hand === 0 : hand < CAUTIOUS_HAND) return "stop";
   if (k.has("threat") && oppNear(scene)) return "stop";
-  if (k.has("bak") && stopBaks(scene).length > 0) return "stop";
   return "go";
 }
 

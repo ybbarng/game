@@ -14,7 +14,12 @@ import { describe, expect, it } from "vitest";
 
 import RECORD from "./go-bench.json";
 import { goSourceHash } from "./go-hash-suite";
-import { GO_SELECT, selectGo } from "./go-select-suite";
+import {
+  GO_AGREEMENT,
+  GO_SELECT,
+  goAgreement,
+  selectGo,
+} from "./go-select-suite";
 import {
   FLIP_SURVEY,
   SHAKE_SURVEY,
@@ -36,6 +41,8 @@ describe("고스톱 흔들기·폭탄 조사와 고·스톱 장면 고르기(컴
     );
     const shake = surveyShake(SHAKE_SURVEY);
     console.log(`흔들기·폭탄 ${JSON.stringify(shake)}`);
+    const agreement = goAgreement(GO_AGREEMENT, (line) => console.log(line));
+    console.log(`판정 규칙과 굴려 보기 ${JSON.stringify(agreement)}`);
     const flip = surveyFlip(FLIP_SURVEY);
     console.log(
       `더미만 뒤집기 ${JSON.stringify(flip)}, ${Math.round(performance.now() - started)}ms`,
@@ -49,6 +56,7 @@ describe("고스톱 흔들기·폭탄 조사와 고·스톱 장면 고르기(컴
           scenes: go.scenes,
           problems: go.problems,
         },
+        agreement,
         shake: { ...SHAKE_SURVEY, ...shake },
         flip: { ...FLIP_SURVEY, ...flip },
       }),
