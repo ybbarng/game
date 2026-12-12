@@ -29,6 +29,7 @@ describe("판 읽기 묶음", () => {
       ["read-bishops", 5, 8],
       ["qp-judge", 3, 12],
       ["rp-judge", 3, 12],
+      ["draw-defense", 5, 5],
     ]);
   });
 
