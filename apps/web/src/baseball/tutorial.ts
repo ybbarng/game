@@ -28,6 +28,7 @@ import {
   OUTSIDE_EXPLAIN,
   OUTSIDE_QUIZZES,
 } from "./tutorial-questions";
+import { SCREEN_EXPLAIN, SCREEN_LIMIT } from "./tutorial-screen";
 import { WIN_EXPLAIN, WIN_QUIZZES } from "./tutorial-win";
 import { WORST_EXPLAIN, WORST_QUIZZES } from "./tutorial-worst";
 
@@ -346,7 +347,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "real",
     title: "실전",
     summary:
-      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아본다",
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아보고, 화면의 후보 수와 메모로 셈을 던다",
     steps: [
       {
         kind: "explain",
@@ -373,6 +374,18 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       ...OUTSIDE_QUIZZES.map((q) => q.quiz),
       WORST_EXPLAIN,
       ...WORST_QUIZZES.map((q) => q.quiz),
+      SCREEN_EXPLAIN,
+      {
+        kind: "mission",
+        title: `${SCREEN_LIMIT}번 안에`,
+        objective: `컴퓨터가 숨긴 세 자리 수를 **${SCREEN_LIMIT}번 안에** 맞히세요.`,
+        hint: "남은 후보 수를 보며 묻고, 아웃이 나온 숫자는 메모로 지워 두세요.",
+        scenario: null,
+        check: solveWithin(SCREEN_LIMIT),
+        success:
+          "맞혔어요! 후보 수와 메모로 셈을 덜면 적은 횟수로 맞힐 수 있어요.",
+        fail: "아쉬워요. 후보가 많을 때는 후보가 아닌 수라도 답이 고르게 나뉘는 수를 물어 다시 해 봐요.",
+      },
     ],
   },
 ];

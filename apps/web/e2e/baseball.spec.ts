@@ -816,7 +816,23 @@ test(
         });
       await next();
     }
-    await expect(page.getByText("단원 완료!")).toBeVisible();
+    // 남은 후보 화면 쓰기: 설명 한 쪽 → 여섯 번 안에 미션(컴퓨터 비밀은 무작위라 묻지 않는다. 첫 물음이 맞으면
+    // 후보 수 칸이 사라진다. 횟수 판정은 tutorial.test.ts가 ③으로 504개를 모두 풀어 본다). 미션 판에 후보 수와 메모 스위치가 있다
+    await expect(page.getByText("남은 후보 화면 쓰기")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-screen.png"),
+    });
+    await next();
+    await expect(page.getByText("6번 안에", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    await expect(page.locator("[data-candidates]").first()).toHaveAttribute(
+      "data-candidates",
+      "504",
+    );
+    await expect(page.getByRole("switch", { name: "✎ 메모" })).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-screen-mission.png"),
+    });
   },
 );
 
