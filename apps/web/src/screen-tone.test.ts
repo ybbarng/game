@@ -152,6 +152,12 @@ const files: Record<string, string> = import.meta.glob(
     "!./minhwatu/learn/review-quiz.ts",
     "!./minhwatu/learn/review-facts.ts",
     "!./minhwatu/learn/review-select-suite.ts",
+    // 민화투 고급 판단 「인원에 따라」 단원도 같다. 보기 글(「어느 인원도 아니에요」)은 단추라 마침표가 없다. 설명·물음·풀이·미션
+    // 글은 minhwatu/learn/players-lessons.test.ts가 study/tone 판정으로 본다. 고르기 도구(players-*-suite)는 시험 도우미다
+    "!./minhwatu/learn/players-lessons.ts",
+    "!./minhwatu/learn/players-quiz.ts",
+    "!./minhwatu/learn/players-judge.ts",
+    "!./minhwatu/learn/players-*-suite.ts",
     // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
     "!./hwatu/learn/strategy-pick.ts",
     "!./hwatu/learn/strategy-*-suite.ts",

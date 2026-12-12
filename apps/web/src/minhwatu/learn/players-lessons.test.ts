@@ -1,0 +1,626 @@
+/*
+ * 민화투 배우기 고급 판단 「인원에 따라」 단원(learn/players-lessons.ts, docs/60-curriculum-minhwatu.md M12).
+ * 퀴즈의 정답·보기가 엔진과 이름 붙은 틀린 셈에서만 나오는지, 문제가 그 개념 하나 때문에 풀리는지, 지름길·정답 자리 기준을
+ * 지나는지(고르기 도구로 다시 골라 견줌), 글 속 숫자가 엔진·카드 자료·bench 기록과 맞는지, 판단 문제를 두지 않은 근거가 기록과
+ * 맞는지, 둘이서·넷이서 미션 장면이 처음 나눈 판인지 본다.
+ */
+import { createRng } from "@game/core/rng";
+import { cardOf, HWATU_DECK } from "@game/hwatu";
+import { minhwatuIntermediateBot } from "@game/minhwatu-ai";
+import {
+  cardPoints,
+  createMinhwatuScenario,
+  DEAL_SIZES,
+  type PlayerCount,
+  pendingSeats,
+  STANDARD_RULES,
+  scoreRound,
+  step,
+  viewOf,
+  YAK_CARDS,
+  type YakId,
+  yaksOf,
+} from "@game/minhwatu-engine";
+import { describe, expect, it } from "vitest";
+
+import type { Quiz } from "@/hwatu/learn/card-lessons";
+import { SE_TIMES } from "@/hwatu/learn/strategy-pick";
+import { toneProblems } from "@/study/tone";
+
+import { minhwatuLessons, tutorialRulesOf } from "../tutorial";
+import {
+  type Fact,
+  MISSION_SEEDS,
+  missionDeal,
+  PLAYERS_LESSON_ID,
+  PLAYERS_QUIZZES,
+  PLAYERS_RECORD,
+  PLAYERS_STEP_FACTS,
+  PLAYERS_STEP_QUIZ,
+  playersLessonOnce,
+  toldFact,
+  withCommas,
+} from "./players-lessons";
+import {
+  ANY_COUNT,
+  asksWho,
+  conceptOf,
+  fitting,
+  NO_COUNT,
+  PLAYER_WORDS,
+  PLAYERS_QUIZ_CONCEPTS,
+  PLAYERS_WRONG_CALCS,
+  type PlayersQuiz,
+  questionNumbers,
+  quizText,
+  textWithout,
+} from "./players-quiz";
+import {
+  lessonFaults,
+  PER_CONCEPT,
+  placedShown,
+  playedEnd,
+  quizFaults,
+  withoutAsked,
+} from "./players-quiz-suite";
+import { signed } from "./settle-quiz";
+import {
+  playersSourceCount,
+  playersSourceHash,
+  strategySourceCount,
+} from "./strategy-hash-suite";
+import { PICK_MARGIN } from "./strategy-quiz";
+import { MIN_GAP } from "./yak-quiz";
+
+const LESSON = playersLessonOnce();
+const QUIZZES = LESSON.steps.flatMap((s, i) => {
+  if (s.kind !== "quiz") return [];
+  const data = PLAYERS_STEP_QUIZ.get(s);
+  if (!data) throw new Error(`판정 자료가 없는 퀴즈: ${i}`);
+  return [
+    {
+      step: s as Quiz,
+      data,
+      name: `${i + 1}쪽 ${data.kind} ${data.players}명`,
+    },
+  ];
+});
+const COUNTS: readonly PlayerCount[] = [2, 3, 4];
+
+/* ---------- 정답을 정답 함수와 다른 길로 센다 ---------- */
+
+/** 48장 카드 점수 합(엔진 카드 점수로 따로 센다) */
+const DECK_TOTAL = HWATU_DECK.reduce((n, c) => n + cardPoints(c.id), 0);
+const rules = (players: PlayerCount) => ({ ...STANDARD_RULES, players });
+/** 약 점수(엔진 `yaksOf`로 그 약 카드만 먹은 패를 본다) */
+const yakValueOf = (yak: YakId) =>
+  yaksOf([...YAK_CARDS[yak]], STANDARD_RULES).find((y) => y.id === yak)
+    ?.value ?? Number.NaN;
+/** 엔진 판 점수 내역의 본 */
+const engineBon = (players: PlayerCount) =>
+  scoreRound(
+    Array.from({ length: players }, () => []),
+    rules(players),
+  )[0]?.base ?? Number.NaN;
+/** 엔진 판 점수 내역으로 센 약 주고받기(판 점수 − 카드 + 본) */
+function engineYak(players: PlayerCount, mine: YakId, theirs?: YakId): number {
+  const piles: string[][] = Array.from({ length: players }, () => []);
+  piles[0] = [...YAK_CARDS[mine]];
+  if (theirs) piles[1] = [...YAK_CARDS[theirs]];
+  const s = scoreRound(piles, rules(players))[0];
+  return s ? s.total - s.cards + s.base : Number.NaN;
+}
+/** 엔진 값이 보인 점수와 같은 인원(하나뿐이어야 한다) */
+function onlyCount(valueAt: (n: PlayerCount) => number, shown: number) {
+  const hits = COUNTS.filter((n) => valueAt(n) === shown);
+  expect(hits).toHaveLength(1);
+  return PLAYER_WORDS[hits[0] as PlayerCount];
+}
+
+/** 보인 점수(인원을 묻는 꼴, 문제의 인원으로 엔진이 센 값) */
+function shownNumber(q: PlayersQuiz): number {
+  switch (q.kind) {
+    case "bon-who":
+      return engineBon(q.players);
+    case "bon-total-who":
+      return playedEnd(q.players, q.game).result?.scores[0]?.total ?? NaN;
+    case "worth-who":
+      return engineYak(q.players, q.mine);
+    default:
+      throw new Error("보인 점수가 없는 문제");
+  }
+}
+
+function expected(q: PlayersQuiz): string {
+  switch (q.kind) {
+    case "bon-base":
+      return quizText(q, DECK_TOTAL / q.players);
+    case "bon-diff":
+      return quizText(q, engineBon(q.players) - engineBon(3));
+    case "bon-total":
+      return quizText(
+        q,
+        playedEnd(q.players, q.game).result?.scores[0]?.total ?? NaN,
+      );
+    case "worth-get":
+      return quizText(q, engineYak(q.players, q.mine));
+    case "worth-net":
+      return quizText(q, engineYak(q.players, q.mine, q.theirs));
+    case "bon-who":
+      return onlyCount(engineBon, shownNumber(q));
+    case "bon-total-who":
+      return onlyCount((n) => q.cards - engineBon(n), shownNumber(q));
+    case "worth-who":
+      return onlyCount((n) => engineYak(n, q.mine), shownNumber(q));
+  }
+}
+
+describe("정답은 엔진으로 센 값이다", () => {
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 정답 보기는 엔진으로 따로 센 답 하나뿐이다",
+    (_name, { step: st, data }) => {
+      expect(st.options[st.answer]).toBe(expected(data));
+      expect(fitting(st.options, expected(data))).toEqual([st.answer]);
+    },
+  );
+
+  it("판 점수 문제의 카드 점수는 그 씨앗으로 둔 판 끝 내 카드 점수이고, 그 판은 아무도 약을 이루지 못했다", () => {
+    const totals = QUIZZES.filter(
+      (q) => q.data.kind === "bon-total" || q.data.kind === "bon-total-who",
+    );
+    for (const { data } of totals) {
+      if (data.kind !== "bon-total" && data.kind !== "bon-total-who") continue;
+      const end = playedEnd(data.players, data.game);
+      expect(end.rules.players).toBe(data.players);
+      expect(end.result?.scores[0]?.cards).toBe(data.cards);
+      expect(end.result?.scores.every((x) => x.yaks.length === 0)).toBe(true);
+    }
+  });
+
+  it("약 문제의 두 약은 카드가 겹치지 않는다(두 사람이 저마다 이룰 수 있다)", () => {
+    for (const { data } of QUIZZES)
+      if (data.kind === "worth-net")
+        expect(
+          YAK_CARDS[data.mine].filter((id) =>
+            YAK_CARDS[data.theirs].includes(id),
+          ),
+        ).toEqual([]);
+  });
+});
+
+describe("오답은 정답과 상관없이 정의한 이름 붙은 틀린 셈에서만 나온다", () => {
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 보기는 엔진 정답과 틀린 셈의 답을 모은 것 그대로이고, 정답이 아닌 보기는 모두 어떤 틀린 셈이 낸 답이다",
+    (_name, { step: st, data }) => {
+      // 틀린 셈은 문제의 바탕 값만 받는다(정답을 받지 않는다). 그 답들을 따로 모아 보기와 견준다
+      const wrong = PLAYERS_WRONG_CALCS.flatMap((w) => {
+        const t = w.text(data);
+        return t === null ? [] : [t];
+      });
+      expect(new Set(st.options)).toEqual(new Set([expected(data), ...wrong]));
+      expect(st.options).toHaveLength(new Set(st.options).size);
+      for (const [i, o] of st.options.entries())
+        if (i !== st.answer) expect(wrong).toContain(o);
+      expect(st.options.length).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 정답은 그 개념을 모르는 셈에 걸리지 않는다(그 셈의 답은 정답과 다르다)",
+    (_name, { data }) => {
+      const calc = PLAYERS_WRONG_CALCS.find(
+        (w) => w.concept === conceptOf(data),
+      );
+      const t = calc?.text(data);
+      expect(t).not.toBeNull();
+      expect(t).not.toBe(expected(data));
+    },
+  );
+
+  it("틀린 셈의 답은 문제의 바탕 값만으로 정해진다(넷이서 홍단·풍약, 셋이서 본 80점을 보인 문제)", () => {
+    const net: PlayersQuiz = {
+      kind: "worth-net",
+      players: 4,
+      mine: "hongdan",
+      theirs: "pungyak",
+    };
+    expect(
+      Object.fromEntries(PLAYERS_WRONG_CALCS.map((w) => [w.id, w.text(net)])),
+    ).toEqual({
+      "bon-three": null,
+      "bon-others": null,
+      "bon-whole": null,
+      "bon-none": null,
+      "worth-three": signed(30 * 2 - 20),
+      "worth-all": signed(30 * 4 - 20),
+      "worth-one": signed(30 - 20),
+      "pay-like-mine": signed(30 * 3 - 20 * 3),
+      "pay-none": signed(30 * 3),
+    });
+    const who: PlayersQuiz = { kind: "bon-who", players: 3 };
+    expect(
+      Object.fromEntries(PLAYERS_WRONG_CALCS.map((w) => [w.id, w.text(who)])),
+    ).toEqual({
+      "bon-three": ANY_COUNT,
+      "bon-others": PLAYER_WORDS[4],
+      "bon-whole": NO_COUNT,
+      "bon-none": null,
+      "worth-three": null,
+      "worth-all": null,
+      "worth-one": null,
+      "pay-like-mine": null,
+      "pay-none": null,
+    });
+    expect(yakValueOf("hongdan")).toBe(30);
+    expect(yakValueOf("pungyak")).toBe(20);
+  });
+});
+
+describe("문제는 가르치는 개념 때문에 풀린다", () => {
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 그 개념만 모르는 셈은 틀린 보기 하나를 고르고, 다른 개념만 모르는 셈은 정답을 고른다",
+    (_name, { step: st, data }) => {
+      const own = fitting(st.options, textWithout(data, conceptOf(data)));
+      expect(own).toHaveLength(1);
+      expect(own).not.toEqual([st.answer]);
+      for (const other of PLAYERS_QUIZ_CONCEPTS)
+        if (other !== conceptOf(data))
+          expect(fitting(st.options, textWithout(data, other))).toEqual([
+            st.answer,
+          ]);
+    },
+  );
+
+  it("개념마다 문제가 넷이고, 두 개념을 모두 모르는 셈(문제마다 셈하는 규칙이 하나라 그 문제 개념을 모르는 셈과 같다)은 모든 문제를 틀린다", () => {
+    for (const c of PLAYERS_QUIZ_CONCEPTS)
+      expect(QUIZZES.filter((q) => conceptOf(q.data) === c)).toHaveLength(
+        PER_CONCEPT,
+      );
+    const wrong = QUIZZES.filter((q) => {
+      const t = textWithout(q.data, conceptOf(q.data));
+      return q.step.options.indexOf(t) !== q.step.answer;
+    });
+    expect(wrong).toHaveLength(QUIZZES.length);
+  });
+
+  it("둘이서·넷이서 문제가 모두 있고, 몇이서 친 판인지 묻는 문제가 있다", () => {
+    const players = new Set(QUIZZES.map((q) => q.data.players));
+    expect(players.has(2) && players.has(4)).toBe(true);
+    expect(QUIZZES.some((q) => asksWho(q.data))).toBe(true);
+  });
+});
+
+describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못한다", () => {
+  it("단원과 개념마다의 묶음에서 보기 글·수·화면 자리·글자 수로 빼고 고르기, 문제 글의 수를 그대로 쓴 보기를 먼저 빼고 고르기, 정답 자리·정답 글 쏠림이 모두 3분의 2에 못 미친다", () => {
+    const shown = QUIZZES.map((q) => ({
+      options: q.step.options,
+      answer: q.step.answer,
+      asked: questionNumbers(q.data),
+    }));
+    expect(
+      quizFaults(
+        QUIZZES.map((q) => q.data),
+        shown,
+      ),
+    ).toEqual([]);
+    expect(lessonFaults(LESSON)).toEqual([]);
+  });
+
+  it("단원 문제는 고르기 도구가 고른 목록 그대로다(다시 고르기는 bench players.strength.ts)", () => {
+    expect(QUIZZES.map((q) => q.data)).toEqual(
+      PLAYERS_QUIZZES.map((p) => p.quiz),
+    );
+    for (const [i, p] of PLAYERS_QUIZZES.entries()) {
+      expect(QUIZZES[i]?.step.options).toEqual(p.options);
+      expect(QUIZZES[i]?.step.answer).toBe(placedShown(p).answer);
+    }
+  });
+
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 「문제 글의 수」는 물음 글에 나온 숫자 그대로다",
+    (_name, { step: st, data }) => {
+      const inText = (st.question.match(/\d+/g) ?? []).map(Number);
+      expect([...questionNumbers(data)].sort((a, b) => a - b)).toEqual(
+        inText.sort((a, b) => a - b),
+      );
+    },
+  );
+
+  it("「문제 글의 수를 그대로 쓴 보기 빼기」는 물음 글의 점수와 크기가 같은 보기를 뺀다(빼기표가 붙어도)", () => {
+    expect(
+      withoutAsked({
+        options: ["+30점", "−10점", "+20점", "인원과 상관없어요"],
+        answer: 1,
+        asked: [30, 20],
+      }),
+    ).toEqual({
+      options: ["−10점", "인원과 상관없어요"],
+      answer: 0,
+      asked: [30, 20],
+    });
+  });
+
+  it("지름길 검사는 한쪽으로 쏠린 묶음을 잡는다(같은 문제 넷)", () => {
+    const one = QUIZZES[0] as (typeof QUIZZES)[number];
+    const shown = {
+      options: one.step.options,
+      answer: one.step.answer,
+      asked: questionNumbers(one.data),
+    };
+    expect(
+      quizFaults(
+        [one.data, one.data, one.data, one.data],
+        [shown, shown, shown, shown],
+      ),
+    ).not.toEqual([]);
+  });
+});
+
+/* ---------- 글 속 숫자 ---------- */
+
+function computed(f: Fact): string {
+  switch (f.kind) {
+    case "hand":
+    case "floor":
+      return `${DEAL_SIZES[f.players][f.kind]}장`;
+    case "deck":
+      return `${HWATU_DECK.length - DEAL_SIZES[f.players].hand * f.players - DEAL_SIZES[f.players].floor}장`;
+    case "turns":
+      return `${DEAL_SIZES[f.players].hand}번`;
+    case "total":
+      return `${DECK_TOTAL}점`;
+    case "bon":
+      return `${engineBon(f.players)}점`;
+    case "people":
+      return `${f.players}명`;
+    case "payers":
+      return `${f.players - 1}명`;
+    case "yak":
+    case "yakValue":
+      return `${yakValueOf(f.yak)}점`;
+    case "worth":
+      return `${engineYak(f.players, f.yak)}점`;
+    case "cards":
+      return f.quiz.kind === "bon-total" || f.quiz.kind === "bon-total-who"
+        ? `${playedEnd(f.quiz.players, f.quiz.game).result?.scores[0]?.cards}점`
+        : "";
+    case "score":
+      return signed(shownNumber(f.quiz));
+    case "answer":
+      return expected(f.quiz);
+    case "kindPoints":
+      return `${cardPoints(HWATU_DECK.find((c) => c.kind === f.card)?.id ?? "")}점`;
+    case "margin":
+      return `${PICK_MARGIN}점`;
+    case "minGap":
+      return `${MIN_GAP}점`;
+    case "seTimes":
+      return `${SE_TIMES}배`;
+    case "yakSize":
+      return `${YAK_CARDS[f.yak].length}장`;
+    case "yakMonth":
+      return `${cardOf(YAK_CARDS[f.yak][f.index] as string).month}월`;
+    case "survey": {
+      const s = PLAYERS_RECORD.survey;
+      const n = {
+        games: s.tables.find((t) => t.players === 2)?.games,
+        games4: s.tables.find((t) => t.players === 4)?.games,
+        scenes: s.scenes["2"],
+        scenes4: s.scenes["4"],
+        differs: s.differs["2"],
+        differs4: s.differs["4"],
+        splits: s.splits["2"],
+        splits4: s.splits["4"],
+        knowing: s.rollout["2"].knowing,
+        naive: s.rollout["2"].naive,
+        unclear: s.rollout["2"].unclear,
+      }[f.what];
+      return `${withCommas(n ?? Number.NaN)}${f.what.startsWith("games") ? "판" : "개"}`;
+    }
+    default:
+      throw new Error(`이 단원이 쓰지 않는 근거 항목: ${f.kind}`);
+  }
+}
+
+describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·카드 자료·기록으로 다시 센다", () => {
+  it("근거 항목의 값은 따로 센 값이다", () => {
+    let seen = 0;
+    for (const st of LESSON.steps)
+      for (const f of PLAYERS_STEP_FACTS.get(st as Quiz) ?? []) {
+        expect(f.shown, f.kind).toBe(computed(f));
+        seen++;
+      }
+    expect(seen).toBeGreaterThan(QUIZZES.length * 3);
+  });
+
+  it("근거 항목이 채운 자리를 지우면 숫자도 수 낱말도 남지 않는다", () => {
+    expect(`${LESSON.title} ${LESSON.summary}`).not.toMatch(/\d/);
+    for (const st of LESSON.steps) {
+      if (st.kind === "mission") continue;
+      let rest =
+        st.kind === "explain"
+          ? [st.title, ...st.body].join("\n")
+          : [st.question, st.explain].join("\n");
+      for (const f of PLAYERS_STEP_FACTS.get(st) ?? [])
+        rest = rest.replace(toldFact(f), "");
+      expect(rest, rest).not.toMatch(/\d/);
+      expect(rest, rest).not.toMatch(
+        /(?<![가-힣])(한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열) ?(장|점|번|배)(?![가-힣])/,
+      );
+    }
+  });
+
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 풀이에 보인 숫자로 다시 셈해도 정답 보기가 나온다",
+    (_name, { step: st, data }) => {
+      const fs = PLAYERS_STEP_FACTS.get(st) ?? [];
+      const num = (k: Fact["kind"], i = 0) => {
+        const shown = fs.filter((f) => f.kind === k)[i]?.shown ?? "";
+        const n = Number(shown.replace(/[^\d]/g, ""));
+        return shown.startsWith("−") ? -n : n;
+      };
+      switch (data.kind) {
+        case "bon-base":
+          return expect(quizText(data, num("total") / num("people"))).toBe(
+            st.options[st.answer],
+          );
+        case "bon-diff":
+          return expect(quizText(data, num("bon", 1) - num("bon"))).toBe(
+            st.options[st.answer],
+          );
+        case "bon-total":
+          return expect(quizText(data, num("cards") - num("bon"))).toBe(
+            st.options[st.answer],
+          );
+        case "worth-get":
+          return expect(quizText(data, num("yak") * num("payers"))).toBe(
+            st.options[st.answer],
+          );
+        case "worth-net":
+          return expect(
+            quizText(data, num("yak") * num("payers") - num("yak", 1)),
+          ).toBe(st.options[st.answer]);
+        case "bon-who":
+          expect(num("total") / num("people")).toBe(num("bon"));
+          return expect(PLAYER_WORDS[num("people") as PlayerCount]).toBe(
+            st.options[st.answer],
+          );
+        case "bon-total-who":
+          expect(num("cards") - num("score")).toBe(num("bon"));
+          expect(num("total") / num("people")).toBe(num("bon"));
+          return expect(PLAYER_WORDS[num("people") as PlayerCount]).toBe(
+            st.options[st.answer],
+          );
+        case "worth-who":
+          expect(num("yak") * num("payers")).toBe(num("worth"));
+          return expect(PLAYER_WORDS[(num("payers") + 1) as PlayerCount]).toBe(
+            st.options[st.answer],
+          );
+      }
+    },
+  );
+});
+
+describe("판단 문제를 두지 않은 근거(bench 기록)", () => {
+  it("기록은 지금 소스로 만든 것이다", () => {
+    expect(PLAYERS_RECORD.source).toBe(playersSourceHash());
+    expect(playersSourceCount()).toBe(strategySourceCount() + 5);
+  });
+
+  it("고르는 판과 조사한 판의 씨앗이 겹치지 않는다", () => {
+    const ranges = [
+      ...PLAYERS_RECORD.select.tables,
+      ...PLAYERS_RECORD.survey.tables,
+    ].map((t) => [t.seedStart, t.seedStart + t.games] as const);
+    for (const [i, a] of ranges.entries())
+      for (const b of ranges.slice(i + 1))
+        expect(a[1] <= b[0] || b[1] <= a[0]).toBe(true);
+  });
+
+  it("묶음 검사를 지나는 판단 문제 조합은 없다: 모든 조합을 봤고, 넷이서 후보는 없으며, 한 지름길이 후보 모두를 맞힌다", () => {
+    const s = PLAYERS_RECORD.select;
+    const n = s.candidates["2"] + s.candidates["4"];
+    expect(s.found).toBe(false);
+    expect(s.stopped).toBe(false);
+    expect(s.leaves).toBe(0);
+    expect(n).toBeGreaterThan(0);
+    expect(s.candidates["4"]).toBe(0);
+    // 후보 모두를 다 맞히는 지름길이 있으면 어느 넷을 골라도 넷 모두 맞힌다(기준 8/3 미만을 지킬 수 없다)
+    expect(s.alwaysHit).toContain("가져오는 카드 점수가 가장 큰 보기");
+    expect(s.strongest[0]).toEqual({
+      name: "가져오는 카드 점수가 가장 큰 보기",
+      hits: n,
+    });
+    // 설명 쪽 「광처럼 카드 점수가 큰 카드」의 근거: 정답이 모두 광을 가져온다
+    expect(s.bringsGwang).toBe(n);
+  });
+
+  it("조사 숫자는 서로 맞는다(조건을 지난 장면 ≤ 조건 없이 갈린 장면 ≤ 둔 장면, 조건을 지난 장면 = 굴려 보기 세 갈래의 합 = 고수 네 갈래의 합)", () => {
+    const s = PLAYERS_RECORD.survey;
+    for (const k of ["2", "4"] as const) {
+      expect(s.splits[k]).toBeLessThanOrEqual(s.differs[k]);
+      expect(s.differs[k]).toBeLessThanOrEqual(s.scenes[k]);
+      const t = s.rollout[k];
+      expect(t.knowing + t.naive + t.unclear).toBe(s.splits[k]);
+      const e = s.expert[k];
+      expect(e.knowing + e.naive + e.other + e.split).toBe(s.splits[k]);
+    }
+    expect(s.rollout["2"].knowing).toBeGreaterThan(s.rollout["2"].naive);
+    expect(s.splits["4"]).toBe(0);
+  });
+});
+
+describe("미션: 둘이서·넷이서 한 판", () => {
+  it.each([2, 4] as const)(
+    "%i명 미션 장면은 그 인원이 처음 나눈 판이고, 판 규칙 인원은 장면 손패 줄 수다",
+    (players) => {
+      const deal = missionDeal(players);
+      expect(deal.hands).toHaveLength(players);
+      for (const h of deal.hands)
+        expect(h).toHaveLength(DEAL_SIZES[players].hand);
+      expect(deal.floor).toHaveLength(DEAL_SIZES[players].floor);
+      const all = [...deal.hands.flat(), ...deal.floor, ...(deal.deck ?? [])];
+      expect(new Set(all).size).toBe(HWATU_DECK.length);
+      expect(tutorialRulesOf(deal).players).toBe(players);
+      expect(MISSION_SEEDS[players]).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([2, 4] as const)(
+    "%i명 미션 장면에서 시작한 판은 컴퓨터끼리 끝까지 두면 끝난다",
+    (players) => {
+      const deal = missionDeal(players);
+      let s = createMinhwatuScenario({ rules: tutorialRulesOf(deal), ...deal });
+      const rng = createRng(1);
+      for (let guard = 0; guard < 200 && s.result === null; guard++) {
+        const seat = pendingSeats(s)[0];
+        if (seat === undefined) break;
+        const r = step(
+          s,
+          seat,
+          minhwatuIntermediateBot.decide(viewOf(s, seat), rng),
+        );
+        if (!r.ok) throw new Error(r.error);
+        s = r.state;
+      }
+      expect(s.result?.scores).toHaveLength(players);
+    },
+  );
+
+  it("셋이서 장면은 셋이서 규칙 그대로다", () => {
+    expect(tutorialRulesOf({ hands: [[], [], []], floor: [] }).players).toBe(3);
+  });
+});
+
+describe("글", () => {
+  it("설명·물음·해설·미션 글은 해요체 마침표·물음표 문장이다", () => {
+    const texts = LESSON.steps.flatMap((s) =>
+      s.kind === "explain"
+        ? s.body
+        : s.kind === "quiz"
+          ? [s.question, s.explain]
+          : [s.objective.replaceAll("**", ""), s.hint, s.success],
+    );
+    expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it("배우기 목록 자리: 「광 먼저냐 약 먼저냐」 바로 뒤, 「복기」 바로 앞, 이름은 커리큘럼 문서 그대로", () => {
+    const ids = minhwatuLessons().map((l) => l.id);
+    const at = ids.indexOf(PLAYERS_LESSON_ID);
+    expect(ids[at - 1]).toBe("strategy-order");
+    expect(ids[at + 1]).toBe("review");
+    expect(LESSON.title).toBe("인원에 따라");
+  });
+
+  it("단원은 아무 차례로 시작할 수 있다: 본·약 하나의 값·남의 약에 내는 점수를 이 단원 설명 쪽이 알린다", () => {
+    const text = LESSON.steps
+      .flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .join("\n");
+    expect(text).toMatch(/\*\*본\*\*은 화투 카드 점수를 모두 더한/);
+    expect(text).toMatch(/나머지 사람 한 사람마다 약 점수를 받아요/);
+    expect(text).toMatch(/남이 약을 이루면 나는 그 약 점수를 한 번만 내요/);
+    expect(text).toMatch(
+      /판 점수를 셀 때 내 카드 점수에서 그 판 인원의 본을 빼요/,
+    );
+  });
+});

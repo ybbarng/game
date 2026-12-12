@@ -1,0 +1,49 @@
+{
+  "source": "23f387d280a50a6a",
+  "survey": {
+    "tables": [
+      { "players": 2, "games": 20000, "seedStart": 1600000 },
+      { "players": 4, "games": 20000, "seedStart": 1700000 }
+    ],
+    "worlds": 600,
+    "scenes": { "2": 200000, "4": 100000 },
+    "differs": { "2": 4960, "4": 685 },
+    "splits": { "2": 70, "4": 0 },
+    "rollout": {
+      "2": { "knowing": 22, "naive": 2, "unclear": 46 },
+      "4": { "knowing": 0, "naive": 0, "unclear": 0 }
+    },
+    "expert": {
+      "2": { "knowing": 42, "naive": 13, "other": 7, "split": 8 },
+      "4": { "knowing": 0, "naive": 0, "other": 0, "split": 0 }
+    },
+    "agreed": { "2": 21, "4": 0 }
+  },
+  "select": {
+    "tables": [
+      { "players": 2, "games": 100000, "seedStart": 1400000 },
+      { "players": 4, "games": 20000, "seedStart": 1500000 }
+    ],
+    "worlds": 600,
+    "problems": 4,
+    "searchLimit": 200000000,
+    "candidates": { "2": 52, "4": 0 },
+    "strongest": [
+      { "name": "가져오는 카드 점수가 가장 큰 보기", "hits": 52 },
+      { "name": "먹는 카드 점수가 가장 큰 보기", "hits": 50.5 },
+      { "name": "가져오는 카드 종류 고른다 gwang", "hits": 49.5 },
+      {
+        "name": "같은 달 빼고 고르기: 달이 혼자 다른 보기를 빼고 광을 먹는 보기를 고른다",
+        "hits": 40.5
+      },
+      { "name": "먹는 카드 고른다 gwang", "hits": 40.17 }
+    ],
+    "alwaysHit": ["가져오는 카드 점수가 가장 큰 보기"],
+    "topScore": 49,
+    "bringsGwang": 52,
+    "found": false,
+    "checks": 22049,
+    "leaves": 0,
+    "stopped": false
+  }
+}
