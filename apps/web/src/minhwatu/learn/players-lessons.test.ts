@@ -51,6 +51,7 @@ import {
   PLAYERS_QUIZ_CONCEPTS,
   PLAYERS_WRONG_CALCS,
   type PlayersQuiz,
+  questionNumbers,
   quizText,
   textWithout,
 } from "./players-quiz";
@@ -60,6 +61,7 @@ import {
   placedShown,
   playedEnd,
   quizFaults,
+  withoutAsked,
 } from "./players-quiz-suite";
 import { signed } from "./settle-quiz";
 import {
@@ -67,6 +69,7 @@ import {
   playersSourceHash,
   strategySourceCount,
 } from "./strategy-hash-suite";
+import { PICK_MARGIN } from "./strategy-quiz";
 import { MIN_GAP } from "./yak-quiz";
 
 const LESSON = playersLessonOnce();
@@ -268,7 +271,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  it("개념마다 문제가 넷이고, 두 개념을 모두 모르는 셈은 반 넘게 틀린다", () => {
+  it("개념마다 문제가 넷이고, 두 개념을 모두 모르는 셈(문제마다 셈하는 규칙이 하나라 그 문제 개념을 모르는 셈과 같다)은 모든 문제를 틀린다", () => {
     for (const c of PLAYERS_QUIZ_CONCEPTS)
       expect(QUIZZES.filter((q) => conceptOf(q.data) === c)).toHaveLength(
         PER_CONCEPT,
@@ -277,7 +280,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       const t = textWithout(q.data, conceptOf(q.data));
       return q.step.options.indexOf(t) !== q.step.answer;
     });
-    expect(wrong.length).toBeGreaterThan(QUIZZES.length / 2);
+    expect(wrong).toHaveLength(QUIZZES.length);
   });
 
   it("둘이서·넷이서 문제가 모두 있고, 몇이서 친 판인지 묻는 문제가 있다", () => {
@@ -288,10 +291,11 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 });
 
 describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못한다", () => {
-  it("단원과 개념마다의 묶음에서 보기 글·수·화면 자리·글자 수로 빼고 고르기, 정답 자리·정답 글 쏠림이 모두 3분의 2에 못 미친다", () => {
+  it("단원과 개념마다의 묶음에서 보기 글·수·화면 자리·글자 수로 빼고 고르기, 문제 글의 수를 그대로 쓴 보기를 먼저 빼고 고르기, 정답 자리·정답 글 쏠림이 모두 3분의 2에 못 미친다", () => {
     const shown = QUIZZES.map((q) => ({
       options: q.step.options,
       answer: q.step.answer,
+      asked: questionNumbers(q.data),
     }));
     expect(
       quizFaults(
@@ -312,9 +316,37 @@ describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못�
     }
   });
 
+  it.each(QUIZZES.map((q) => [q.name, q] as const))(
+    "%s: 「문제 글의 수」는 물음 글에 나온 숫자 그대로다",
+    (_name, { step: st, data }) => {
+      const inText = (st.question.match(/\d+/g) ?? []).map(Number);
+      expect([...questionNumbers(data)].sort((a, b) => a - b)).toEqual(
+        inText.sort((a, b) => a - b),
+      );
+    },
+  );
+
+  it("「문제 글의 수를 그대로 쓴 보기 빼기」는 물음 글의 점수와 크기가 같은 보기를 뺀다(빼기표가 붙어도)", () => {
+    expect(
+      withoutAsked({
+        options: ["+30점", "−10점", "+20점", "인원과 상관없어요"],
+        answer: 1,
+        asked: [30, 20],
+      }),
+    ).toEqual({
+      options: ["−10점", "인원과 상관없어요"],
+      answer: 0,
+      asked: [30, 20],
+    });
+  });
+
   it("지름길 검사는 한쪽으로 쏠린 묶음을 잡는다(같은 문제 넷)", () => {
     const one = QUIZZES[0] as (typeof QUIZZES)[number];
-    const shown = { options: one.step.options, answer: one.step.answer };
+    const shown = {
+      options: one.step.options,
+      answer: one.step.answer,
+      asked: questionNumbers(one.data),
+    };
     expect(
       quizFaults(
         [one.data, one.data, one.data, one.data],
@@ -358,6 +390,8 @@ function computed(f: Fact): string {
       return expected(f.quiz);
     case "kindPoints":
       return `${cardPoints(HWATU_DECK.find((c) => c.kind === f.card)?.id ?? "")}점`;
+    case "margin":
+      return `${PICK_MARGIN}점`;
     case "minGap":
       return `${MIN_GAP}점`;
     case "seTimes":
@@ -373,6 +407,8 @@ function computed(f: Fact): string {
         games4: s.tables.find((t) => t.players === 4)?.games,
         scenes: s.scenes["2"],
         scenes4: s.scenes["4"],
+        differs: s.differs["2"],
+        differs4: s.differs["4"],
         splits: s.splits["2"],
         splits4: s.splits["4"],
         knowing: s.rollout["2"].knowing,
@@ -499,9 +535,11 @@ describe("판단 문제를 두지 않은 근거(bench 기록)", () => {
     expect(s.bringsGwang).toBe(n);
   });
 
-  it("조사 숫자는 서로 맞는다(갈린 장면 = 굴려 보기 세 갈래의 합 = 고수 네 갈래의 합)", () => {
+  it("조사 숫자는 서로 맞는다(조건을 지난 장면 ≤ 조건 없이 갈린 장면 ≤ 둔 장면, 조건을 지난 장면 = 굴려 보기 세 갈래의 합 = 고수 네 갈래의 합)", () => {
     const s = PLAYERS_RECORD.survey;
     for (const k of ["2", "4"] as const) {
+      expect(s.splits[k]).toBeLessThanOrEqual(s.differs[k]);
+      expect(s.differs[k]).toBeLessThanOrEqual(s.scenes[k]);
       const t = s.rollout[k];
       expect(t.knowing + t.naive + t.unclear).toBe(s.splits[k]);
       const e = s.expert[k];

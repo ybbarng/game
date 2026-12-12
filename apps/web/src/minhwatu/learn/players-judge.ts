@@ -41,6 +41,8 @@ export const PLAYERS_JUDGE_CONCEPTS: readonly PlayersConcept[] = [
 ];
 /** 이 단원이 문제로 내는 개념 */
 export const PLAYERS_TAUGHT = "players" as const;
+/** 「인원에 따라」 단원 id(단원 글·고르기 도구·배우기 목록이 함께 쓴다) */
+export const PLAYERS_LESSON_ID = "players";
 
 export const JUDGE_FULL: PlayersKnows = { strategy: FULL, players: true };
 /** 그 개념 하나만 모르는 앎 */

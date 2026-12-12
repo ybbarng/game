@@ -42,12 +42,15 @@ import {
 import { minhwatuLessons } from "../tutorial";
 import {
   answerText,
+  COUNTS,
   conceptOf,
+  optionNumber,
   PLAYERS_QUIZ_CONCEPTS,
   type PlacedQuiz,
   type PlayersQuiz,
   type PlayersQuizConcept,
-  playersOptionsOf,
+  questionNumbers,
+  quizOptionsOf,
   rulesFor,
 } from "./players-quiz";
 
@@ -116,28 +119,27 @@ const YAKS: readonly YakId[] = [
 ];
 const disjoint = (a: YakId, b: YakId) =>
   !YAK_CARDS[a].some((id) => YAK_CARDS[b].includes(id));
-const ALL: readonly PlayerCount[] = [2, 3, 4];
 
 /** 후보 모음(차례: 본 문제, 약 문제). 보기가 셋 이상인 것만 */
 export function quizBank(): PlayersQuiz[] {
   const bon: PlayersQuiz[] = [
-    ...ALL.map((players) => ({ kind: "bon-base", players }) as const),
-    ...ALL.map((players) => ({ kind: "bon-diff", players }) as const),
+    ...COUNTS.map((players) => ({ kind: "bon-base", players }) as const),
+    ...COUNTS.map((players) => ({ kind: "bon-diff", players }) as const),
     ...BON_GAMES.flatMap((g) => bonTotals(g.players, g.seedStart, g.count)),
-    ...ALL.map((players) => ({ kind: "bon-who", players }) as const),
+    ...COUNTS.map((players) => ({ kind: "bon-who", players }) as const),
   ];
   const worth: PlayersQuiz[] = [
-    ...ALL.flatMap((players) =>
+    ...COUNTS.flatMap((players) =>
       YAKS.map((mine) => ({ kind: "worth-get", players, mine }) as const),
     ),
-    ...ALL.flatMap((players) =>
+    ...COUNTS.flatMap((players) =>
       YAKS.flatMap((mine) =>
         YAKS.filter((theirs) => theirs !== mine && disjoint(mine, theirs)).map(
           (theirs) => ({ kind: "worth-net", players, mine, theirs }) as const,
         ),
       ),
     ),
-    ...ALL.flatMap((players) =>
+    ...COUNTS.flatMap((players) =>
       YAKS.map((mine) => ({ kind: "worth-who", players, mine }) as const),
     ),
   ];
@@ -145,7 +147,7 @@ export function quizBank(): PlayersQuiz[] {
   // 약 이름만 다르고 인원·보기가 같은 문제는 첫 것만 둔다(약 차례는 `YAKS`)
   const seen = new Set<string>();
   return [...bon, ...worth].filter((q) => {
-    const options = playersOptionsOf(q);
+    const options = quizOptionsOf(q);
     if (options.length < 3) return false;
     const own = options.find((o) => o.calcs.includes("정답"));
     if (own?.calcs.some((c) => c === `${conceptOf(q)}-three`)) return false;
@@ -156,31 +158,71 @@ export function quizBank(): PlayersQuiz[] {
   });
 }
 
-/** 퀴즈 하나의 보기와 정답 자리(화면 차례를 정하기 전의 원래 차례) */
+/** 퀴즈 하나의 보기와 정답 자리(화면 차례를 정하기 전의 원래 차례), 물음 글에 나온 점수 */
 export function optionsShown(q: PlayersQuiz): Shown {
-  const options = playersOptionsOf(q).map((o) => o.text);
-  return { options, answer: options.indexOf(answerText(q)) };
+  const options = quizOptionsOf(q).map((o) => o.text);
+  return {
+    options,
+    answer: options.indexOf(answerText(q)),
+    asked: questionNumbers(q),
+  };
 }
 
-type Shown = { options: readonly string[]; answer: number };
+export type Shown = {
+  options: readonly string[];
+  answer: number;
+  /** 물음 글에 나온 점수(「문제 글의 수를 그대로 쓴 보기 빼기」가 쓴다) */
+  asked: readonly number[];
+};
 
 /** 화면 자리를 보는 지름길 이름(화면 차례를 정하기 전에는 세지 않는다) */
 const byPosition = (name: string) => /(^|→ )(pos |화면 )/.test(name);
 
+/** 「문제 글의 수를 그대로 쓴 보기 빼기」 지름길 이름 머리 */
+export const ASKED_PREFIX = "문제 글의 수를 그대로 쓴 보기 빼기";
+
+/**
+ * 「문제 글의 수를 그대로 쓴 보기 빼기」를 한 뒤의 문제: 물음 글에 나온 점수와 크기가 같은 보기를 화면 차례를 지킨 채 뺀다.
+ * 정답이 빠지면 그 문제는 어느 지름길도 맞히지 못한다(정답 자리 -1)
+ */
+export function withoutAsked(p: Shown): Shown {
+  const options = p.options.filter((o) => {
+    const n = optionNumber(o);
+    return n === null || !p.asked.includes(n);
+  });
+  const answer = p.options[p.answer] as string;
+  return { options, answer: options.indexOf(answer), asked: p.asked };
+}
+
 /**
  * 묶음 하나의 지름길 검사(「나누기와 뒤집기」 단원과 같은 셈): 보기 글·수(가장 작은·큰, k번째)·화면 자리·글자 수로 빼고 고르기,
- * 정답 자리·정답 글 쏠림과 차례가 모두 3분의 2에 못 미친다(여럿이면 기대값). 보기는 모두 차례 없는 보기다. `positions`가 false면
- * 화면 자리를 보는 지름길과 정답 자리 쏠림은 빼고 본다(화면 차례를 정하기 전)
+ * 정답 자리·정답 글 쏠림과 차례가 모두 3분의 2에 못 미친다(여럿이면 기대값). 이 단원은 물음 글에 점수가 나와, 그 수를 그대로 쓴
+ * 보기를 먼저 빼고 위 지름길을 쓰는 풀이(`ASKED_PREFIX`)도 본다. 보기는 모두 차례 없는 보기다. `positions`가 false면 화면 자리를
+ * 보는 지름길과 정답 자리 쏠림은 빼고 본다(화면 차례를 정하기 전)
  */
 export function groupShortcutFaults(
   problems: readonly Shown[],
   positions = true,
 ): string[] {
   const out: string[] = [];
-  for (const [name, hits] of optionShortcutHits(problems))
-    if (!positions && byPosition(name)) continue;
-    else if (!optionShortcutOk(hits, problems.length))
-      out.push(`${name} ${hits.toFixed(2)}/${problems.length}`);
+  const hitsOf = (ps: readonly Shown[], prefix: string) => {
+    for (const [name, hits] of optionShortcutHits(ps))
+      if (!positions && byPosition(name)) continue;
+      else if (!optionShortcutOk(hits, problems.length))
+        out.push(`${prefix}${name} ${hits.toFixed(2)}/${problems.length}`);
+  };
+  hitsOf(problems, "");
+  const reduced = problems.map(withoutAsked);
+  if (
+    reduced.some(
+      (r, i) => r.options.length < (problems[i]?.options.length ?? 0),
+    )
+  )
+    // 정답이 빠진 문제는 맞힐 수 없으니 묶음에서 빼고 센다(분모는 그대로 묶음 문제 수)
+    hitsOf(
+      reduced.filter((r) => r.answer >= 0),
+      `${ASKED_PREFIX} → `,
+    );
   for (const f of answerSpreadFaults(problems))
     if (positions || f.startsWith("정답 「")) out.push(f);
   return out;
@@ -275,6 +317,7 @@ export function placeQuizzes(
 export const placedShown = (p: PlacedQuiz): Shown => ({
   options: p.options,
   answer: p.options.indexOf(answerText(p.quiz)),
+  asked: questionNumbers(p.quiz),
 });
 
 /**

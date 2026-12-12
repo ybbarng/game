@@ -1,5 +1,5 @@
 {
-  "source": "924762fbc8e963f3",
+  "source": "23f387d280a50a6a",
   "survey": {
     "tables": [
       { "players": 2, "games": 20000, "seedStart": 1600000 },
@@ -7,6 +7,7 @@
     ],
     "worlds": 600,
     "scenes": { "2": 200000, "4": 100000 },
+    "differs": { "2": 4960, "4": 685 },
     "splits": { "2": 70, "4": 0 },
     "rollout": {
       "2": { "knowing": 22, "naive": 2, "unclear": 46 },

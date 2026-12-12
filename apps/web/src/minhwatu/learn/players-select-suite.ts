@@ -33,6 +33,7 @@ import {
   judgeValue,
   judgeWithout,
   PICK_MARGIN,
+  PLAYERS_LESSON_ID,
 } from "./players-judge";
 import { reviewShortcutHits, reviewShortcuts } from "./review-quiz";
 import {
@@ -55,7 +56,6 @@ import {
 
 /** 이 단원 문제의 개념(판정 묶음에는 앞 전략 단원 개념 여섯도 든다) */
 export type PlayersJudgeConcept = "players";
-export const PLAYERS_LESSON_ID = "players";
 export const playersSlotSeed = (lesson: string) => `minhwatu/${lesson}`;
 
 /** 판정이 「인원」 개념으로 갈리는 곳: 아는 판정과 셋이서처럼 보는 판정 모두 가름 폭이 넉넉하고, 두 수 모두 고르기 칸이 없다 */
@@ -78,7 +78,7 @@ export function playersSplitsOf(
 export const PLAYERS_OPTION_COUNT = 3;
 
 /** 보기: 정답·셋이서처럼 보는 판정의 수, 그다음은 고르기 칸 없는 다른 수 가운데 아는 판정 값이 큰 차례 */
-export function playersOptionsOf(
+export function judgeOptionsOf(
   scene: YakScene,
   split: Split<Move, PlayersJudgeConcept>,
 ): Move[] {
@@ -170,7 +170,7 @@ export function playersSelector(
     lessonTarget: () => p.problems,
     sceneProblems,
     splits: playersSplitsOf,
-    options: playersOptionsOf,
+    options: judgeOptionsOf,
     optionsOk: (options) => playersOptionsOk(options),
     // 앞 전략 단원 개념도 함께 낸다: 공용 틀은 이 목록이 「인원」 하나뿐인 장면만 쓴다
     splitting: (s, options) =>
@@ -298,8 +298,14 @@ export interface ExpertTally {
 export interface PlayersSurvey {
   tables: readonly PlayersTable[];
   worlds: number;
-  /** 인원마다 둔 장면(선 차례) 수와 「인원」으로 갈린 장면 수 */
+  /** 인원마다 둔 장면(선 차례) 수 */
   scenes: Record<"2" | "4", number>;
+  /** 조건 없이 아는 판정과 셋이서처럼 보는 판정이 다른 카드(수)를 고르는 장면 수(장면 검사·가름 폭·고르기 칸 조건 없음) */
+  differs: Record<"2" | "4", number>;
+  /**
+   * 「인원」으로 갈린 장면 수: 실제 판에서 나올 수 있고, 두 판정 모두 어림 값 차이가 가름 폭(2.5점) 이상이며, 두 수 모두 고르기
+   * 칸이 없는 장면(`playersSplitsOf`)
+   */
   splits: Record<"2" | "4", number>;
   /** 인원마다 굴려 보기 결과 */
   rollout: Record<"2" | "4", SurveyTally>;
@@ -337,6 +343,7 @@ export function playersSurvey(
     tables: p.tables,
     worlds: p.worlds,
     scenes: { "2": 0, "4": 0 },
+    differs: { "2": 0, "4": 0 },
     splits: { "2": 0, "4": 0 },
     rollout: { "2": tally(), "4": tally() },
     expert: { "2": etally(), "4": etally() },
@@ -345,6 +352,10 @@ export function playersSurvey(
   for (const s of playersScenes(p.tables)) {
     const key = String(playersOf(s.scene)) as "2" | "4";
     out.scenes[key]++;
+    const moves = movesOf(s.scene);
+    const a = moves[judgePick(s.scene, moves, JUDGE_FULL)] as Move;
+    const b = moves[judgePick(s.scene, moves, judgeWithout("players"))] as Move;
+    if (!sameMove(a, b)) out.differs[key]++;
     if (sceneProblems(s.scene).length > 0) continue;
     const split = playersSplitsOf(s.scene)[0];
     if (!split) continue;

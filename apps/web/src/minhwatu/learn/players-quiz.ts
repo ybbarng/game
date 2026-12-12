@@ -8,7 +8,8 @@
  *   다시 둬 본다.
  * - 오답은 이름 붙은 틀린 셈(`PLAYERS_WRONG_CALCS`)이 문제의 바탕 값(인원, 카드 점수, 약 점수, 보인 점수)만으로 낸 답뿐이다. 틀린
  *   셈은 정답을 보지 않는다. 틀린 셈의 답이 정답과 같으면 그 문제에서는 그 셈이 틀리지 않은 것이라 보기에 따로 두지 않는다.
- *   점수 보기는 작은 값부터 둔 차례 있는 보기, 인원 보기는 차례 없는 보기다(화면 자리는 배우기 공용 셈이 정한다).
+ *   보기는 모두 차례 없는 보기다. 이 파일은 원래 차례(점수는 작은 값부터, 인원은 `WHO_ORDER`)만 정하고, 화면 차례는 고르기 도구가
+ *   공용 정답 자리 셈(`answerSlots`)으로 정해 단원 글에 남긴다(`PlacedQuiz`).
  */
 import {
   baseScore,
@@ -307,7 +308,7 @@ export const valueOfText = (text: string) =>
   Number(text.replace("−", "-").replace(/[+점]/g, ""));
 
 /** 보기: 정답과 틀린 셈이 낸 글. 같은 글은 하나로 합치고, 점수 꼴은 작은 값부터, 인원 꼴은 `WHO_ORDER` 차례 */
-export function playersOptionsOf(q: PlayersQuiz): PlayersOption[] {
+export function quizOptionsOf(q: PlayersQuiz): PlayersOption[] {
   const out = new Map<string, PlayersOption>();
   const add = (text: string, calc: string) => {
     const o = out.get(text);
@@ -324,6 +325,35 @@ export function playersOptionsOf(q: PlayersQuiz): PlayersOption[] {
     ? all.sort((a, b) => WHO_ORDER.indexOf(a.text) - WHO_ORDER.indexOf(b.text))
     : all.sort((a, b) => valueOfText(a.text) - valueOfText(b.text));
 }
+
+/**
+ * 물음 글에 나오는 점수(부호 없는 크기). 「문제 글의 수를 그대로 쓴 보기 빼기」 지름길이 쓴다. 시험이 물음 글의 숫자와 같은지 본다
+ */
+export function questionNumbers(q: PlayersQuiz): number[] {
+  switch (q.kind) {
+    case "bon-base":
+    case "bon-diff":
+      return [];
+    case "bon-total":
+      return [q.cards];
+    case "bon-who":
+      return [shownOf(q)];
+    case "bon-total-who":
+      return [q.cards, Math.abs(shownOf(q))];
+    case "worth-get":
+      return [yakPoints(q.mine)];
+    case "worth-net":
+      return [yakPoints(q.mine), yakPoints(q.theirs)];
+    case "worth-who":
+      return [yakPoints(q.mine), shownOf(q)];
+  }
+}
+
+/** 보기 글의 점수 크기(점수 글이 아니면 null) */
+export const optionNumber = (text: string): number | null => {
+  const m = text.match(/\d+/);
+  return m ? Number(m[0]) : null;
+};
 
 /** 그 글과 같은 보기 자리 모두 */
 export const fitting = (options: readonly string[], text: string) =>
@@ -344,7 +374,7 @@ export type PlayersFact =
       players: PlayerCount;
       shown: string;
     }
-  | { kind: "total"; shown: string }
+  | { kind: "total" | "margin"; shown: string }
   | { kind: "yak"; yak: YakId; shown: string }
   | { kind: "worth"; players: PlayerCount; yak: YakId; shown: string }
   | { kind: "cards" | "score"; quiz: PlayersQuiz; shown: string }

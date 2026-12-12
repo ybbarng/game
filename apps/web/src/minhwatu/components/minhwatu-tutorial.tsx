@@ -51,7 +51,10 @@ function MinhwatuSceneView({ scenario }: { scenario: MinhwatuScene }) {
   );
 }
 
-/** 민화투 배우기. 미션 상대는 입문 컴퓨터 둘, 장면이 없으면 처음부터 한 판 */
+/**
+ * 민화투 배우기. 미션 상대는 입문 컴퓨터이고, 인원은 장면의 손패 줄 수다(대개 셋이서라 둘, 「인원에 따라」 미션은 하나·셋).
+ * 장면이 없으면 처음부터 셋이서 한 판
+ */
 export const minhwatuTutorial: TutorialKit<
   MinhwatuView,
   GameEvent,

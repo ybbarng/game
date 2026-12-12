@@ -1,11 +1,11 @@
 /*
  * 민화투 배우기 고급 판단 「인원에 따라」 단원(docs/60-curriculum-minhwatu.md 4절, M12).
  * - 설명 쪽 → 퀴즈(엔진이 센 숫자) → 컴퓨터와 실전(둘이서·넷이서 미션).
- * - 퀴즈는 본과 내 약 하나의 값 두 개념이다(players-quiz.ts). 보기는 정답과 이름 붙은 틀린 셈이 낸 값뿐이고 작은 값부터 둔다.
- *   문제는 고르기 도구(players-quiz-suite.ts `pickQuizzes`)가 개념 짝·지름길·정답 자리 기준을 지나는 것으로 골랐고, 시험이 같은
- *   도구로 다시 고른다.
+ * - 퀴즈는 본과 내 약 하나의 값 두 개념이다(players-quiz.ts). 보기는 정답과 이름 붙은 틀린 셈이 낸 답뿐이고 차례 없는 보기다.
+ *   문제와 화면 차례(공용 `answerSlots`로 정한 정답 자리)는 고르기 도구(players-quiz-suite.ts `pickQuizzes`)가 개념 짝·지름길·정답
+ *   자리 기준을 지나는 것으로 골랐고, bench players.strength.ts가 같은 도구로 다시 고른다.
  * - 「인원에 따라 고를 카드가 바뀐다」는 판단 문제는 두지 않았다. 굴려 보기와 고수 컴퓨터가 함께 가리키는 후보는 모두 정답이
- *   「먹는 카드 점수가 가장 큰 보기」라 지름길 기준을 지키는 묶음을 만들 수 없었다(bench players.strength.ts, 기록
+ *   「가져오는 카드 점수가 가장 큰 보기」라 지름길 기준을 지키는 묶음을 만들 수 없었다(bench players.strength.ts, 기록
  *   players-bench.json). 그래서 설명 쪽에서만 가르치고, 그 쪽의 조사 숫자는 기록에서 읽는다.
  * - 글 속 숫자는 근거 항목(`PlayersFact`·`RuleFact`·`SurveyFact`)이 채우고 시험(players-lessons.test.ts)이 엔진·기록으로 다시 센다.
  * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 이 단원 설명 쪽에 둔다(규칙 글은 앞 전략 단원과 같은 문장).
@@ -26,9 +26,11 @@ import { copula, obj, subj, topic } from "@/lib/josa";
 
 import type { MinhwatuBoardScene, MinhwatuLesson } from "../tutorial";
 import BENCH from "./players-bench.json";
+import { PICK_MARGIN, PLAYERS_LESSON_ID } from "./players-judge";
 import {
   answerText,
   asksWho,
+  COUNTS,
   PLAYER_WORDS,
   type PlacedQuiz,
   type PlayersFact,
@@ -53,6 +55,9 @@ export interface PlayersRecord {
     tables: { players: 2 | 4; games: number; seedStart: number }[];
     worlds: number;
     scenes: Record<Side, number>;
+    /** 조건 없이 두 어림이 다른 카드를 고르는 장면 수 */
+    differs: Record<Side, number>;
+    /** 그 가운데 가름 폭·고르기 칸·판 흐름 조건을 지난 장면 수(판 끝까지 견준 장면) */
     splits: Record<Side, number>;
     rollout: Record<Side, Tally>;
     expert: Record<
@@ -85,20 +90,22 @@ export const PLAYERS_RECORD = BENCH as unknown as PlayersRecord;
 /* ───────────────────────── 근거 항목 ───────────────────────── */
 
 /**
- * 조사 숫자(기록에서 읽는다): 둔 판 수(「판」), 내 차례 장면 수와 고를 카드가 갈린 장면 수, 굴려 보기 결과 셋(「개」, 장면 단위).
- * 넷이서는 끝에 4를 붙인다
+ * 조사 숫자(기록에서 읽는다): 친 판 수(「판」), 내 차례 장면 수, 조건 없이 고를 카드가 달라지는 장면 수, 그 가운데 가름 폭·고르기
+ * 칸·판 흐름 조건을 지난 장면 수, 굴려 보기 결과 셋(「개」, 장면 단위). 넷이서는 끝에 4를 붙인다
  */
 export type SurveyFact = {
   kind: "survey";
   what:
     | "games"
     | "scenes"
+    | "differs"
     | "splits"
     | "knowing"
     | "naive"
     | "unclear"
     | "games4"
     | "scenes4"
+    | "differs4"
     | "splits4";
   shown: string;
 };
@@ -170,6 +177,7 @@ export const playersFact = {
     if (asksWho(quiz)) throw new Error("인원 꼴 정답은 숫자가 아니다");
     return { kind: "answer", quiz, shown: answerText(quiz) };
   },
+  margin: (): PlayersFact => ({ kind: "margin", shown: `${PICK_MARGIN}점` }),
 };
 
 export function surveyFact(what: SurveyFact["what"]): SurveyFact {
@@ -185,6 +193,10 @@ export function surveyFact(what: SurveyFact["what"]): SurveyFact {
         return r.scenes["2"];
       case "scenes4":
         return r.scenes["4"];
+      case "differs":
+        return r.differs["2"];
+      case "differs4":
+        return r.differs["4"];
       case "splits":
         return r.splits["2"];
       case "splits4":
@@ -216,8 +228,6 @@ function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
 /* ───────────────────────── 설명 쪽 ───────────────────────── */
 
 export { PLAYER_WORDS };
-
-const COUNTS: readonly PlayerCount[] = [2, 3, 4];
 
 /** 설명에 예로 드는 약: 30점 약(홍단)과 20점 약(풍약) */
 export const EXAMPLE_YAK: YakId = "hongdan";
@@ -251,7 +261,7 @@ const worthPage = () =>
     kind: "explain",
     title: "약 하나의 무게",
     body: [
-      `약을 이루면 나머지 사람 한 사람마다 약 점수를 받아요. 그래서 같은 약이라도 인원이 많을수록 받는 점수가 커요. 예를 들어 ${YAK_NAMES[EXAMPLE_YAK]} 약 점수는 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. ${COUNTS.map((n) => `${topic(PLAYER_WORDS[n])} ${say(playersFact.payers(n))}에게서 받아 모두 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.`).join(" ")}`,
+      `약을 이루면 나머지 사람 한 사람마다 약 점수를 받아요. 그래서 같은 약이라도 인원이 많을수록 받는 점수가 커요. 예를 들어 ${YAK_NAMES[EXAMPLE_YAK]} 약 점수는 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. ${COUNTS.map((n) => (n === 2 ? `${topic(PLAYER_WORDS[n])} 상대 ${say(playersFact.payers(n))}에게서만 받아 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.` : `${topic(PLAYER_WORDS[n])} ${say(playersFact.payers(n))}에게서 받아 모두 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.`)).join(" ")}`,
       `남이 약을 이루면 나는 그 약 점수를 한 번만 내요. 인원과 상관없이 ${YAK_NAMES[EXAMPLE_YAK]} 하나에 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. 그래서 둘이서는 내 약 하나로 받는 점수와 남의 약 하나에 내는 점수가 같고, 넷이서는 내 약 하나로 받는 점수가 더 커요.`,
       `광 한 장의 카드 점수는 인원과 상관없이 ${copula(say(ruleFact.kindPoints("gwang")))}. 둘이서 치면 ${YAK_NAMES[EXAMPLE_SMALL]}(${say(playersFact.yak(EXAMPLE_SMALL))}) 하나를 이뤄 받는 점수가 ${copula(say(playersFact.worth(2, EXAMPLE_SMALL)))}. 광 한 장과 같아요. 넷이서 치면 같은 약으로 ${obj(say(playersFact.worth(4, EXAMPLE_SMALL)))} 받아요.`,
     ],
@@ -263,10 +273,11 @@ const judgePage = () =>
     title: "인원에 따라 판단 바꾸기",
     body: [
       "같은 장면이라도 인원이 바뀌면 고를 카드가 바뀔 수 있어요. 둘이서는 내 약을 이뤄도 받는 점수가 셋이서의 반이라, 셋이서라면 내 약 카드를 먹을 장면에서도 둘이서는 광처럼 카드 점수가 큰 카드를 먹는 쪽이 나을 때가 있어요.",
-      `이 사이트 컴퓨터끼리 둘이서 친 ${say(surveyFact("games"))}에서, 한 사람을 나로 보고 그 사람 차례가 된 장면 ${obj(say(surveyFact("scenes")))} 살펴봤어요. 손패의 카드마다 그 카드로 먹을 카드 점수에, 내 약에 가까워지는 값과 남의 약을 막는 값을 더해 어림했어요. 이 어림에서 내 약 값을 둘이서 값 대신 셋이서처럼 두 사람 몫으로 세면 고를 카드가 달라지는 장면이 ${copula(say(surveyFact("splits")))}.`,
+      `이 사이트 컴퓨터끼리 둘이서 친 ${say(surveyFact("games"))}에서, 한 사람을 나로 보고 그 사람 차례가 된 장면 ${obj(say(surveyFact("scenes")))} 살펴봤어요. 손패의 카드마다 그 카드로 먹을 카드 점수에, 내 약에 가까워지는 값과 남의 약을 막는 값을 더해 어림했어요.`,
+      `이 어림에서 내 약 값을 둘이서 값 대신 셋이서처럼 두 사람 몫으로 세면 고를 카드가 달라지는 장면이 ${copula(say(surveyFact("differs")))}. 그 가운데 두 어림 모두 고른 카드를 다음 카드보다 ${say(playersFact.margin())} 이상 높게 보고, 먹을 바닥 카드를 따로 고를 일이 없는 장면은 ${copula(say(surveyFact("splits")))}.`,
       `그 장면마다 두 카드를 저마다 내고 판 끝까지 여러 번 쳐 봤어요. 판 점수 평균이 ${say(ruleFact.minGap())} 넘게 높고, 그 차이가 섞기에 따라 흔들리는 크기의 ${say(ruleFact.seTimes())} 넘으면 뚜렷하게 낫다고 봤어요. 둘이서 값으로 고른 카드가 뚜렷하게 나은 장면이 ${say(surveyFact("knowing"))}, 셋이서처럼 고른 카드가 뚜렷하게 나은 장면이 ${say(surveyFact("naive"))}, 차이가 작은 장면이 ${copula(say(surveyFact("unclear")))}.`,
       "판 끝까지 쳐 볼 때는 다른 사람이 이 사이트의 보통 실력 컴퓨터 「중수」처럼 친다고 봤어요. 상대가 다르게 치면 결과가 달라질 수 있어요.",
-      `넷이서는 내 약이 셋이서보다 무거워요. 다만 넷이서 친 ${say(surveyFact("games4"))}의 내 차례 장면 ${say(surveyFact("scenes4"))} 가운데, 같은 어림으로 내 약 값을 셋이서처럼 세어 고를 카드가 달라지는 장면은 ${copula(say(surveyFact("splits4")))}. 이 어림으로는 넷이서도 셋이서와 같은 카드를 골랐어요.`,
+      `넷이서는 내 약이 셋이서보다 무거워요. 넷이서 친 ${say(surveyFact("games4"))}의 내 차례 장면 ${say(surveyFact("scenes4"))} 가운데, 같은 어림으로 내 약 값을 셋이서처럼 세면 고를 카드가 달라지는 장면은 ${copula(say(surveyFact("differs4")))}. 그 가운데 두 어림 모두 ${say(playersFact.margin())} 이상 높게 보고 먹을 바닥 카드를 따로 고를 일이 없는 장면은 ${copula(say(surveyFact("splits4")))}. 그래서 넷이서는 판 끝까지 쳐 보며 견주지 못했어요.`,
     ],
   }));
 
@@ -302,6 +313,12 @@ function questionOf(q: PlayersQuiz, say: Say): string {
   }
 }
 
+/** 내 약 점수를 내는 사람: 둘이서는 「상대 1명에게서」, 그 밖에는 「나머지 3명에게서 저마다」 */
+const fromOthers = (players: PlayerCount, say: Say) =>
+  players === 2
+    ? `상대 ${say(playersFact.payers(players))}에게서`
+    : `나머지 ${say(playersFact.payers(players))}에게서 저마다`;
+
 function explainOf(q: PlayersQuiz, say: Say): string {
   const w = PLAYER_WORDS[q.players];
   if (q.kind === "bon-who")
@@ -319,9 +336,9 @@ function explainOf(q: PlayersQuiz, say: Say): string {
     case "bon-total":
       return `${w} 본은 ${copula(say(playersFact.bon(q.players)))}. 카드 점수 ${say(playersFact.cards(q))}에서 본을 빼면 판 점수는 ${copula(answer)}.`;
     case "worth-get":
-      return `${topic(w)} 나머지 ${say(playersFact.payers(q.players))}에게서 저마다 ${YAK_NAMES[q.mine]} 점수 ${obj(say(playersFact.yak(q.mine)))} 받아 모두 ${copula(answer)}.`;
+      return `${topic(w)} ${fromOthers(q.players, say)} ${YAK_NAMES[q.mine]} 점수 ${obj(say(playersFact.yak(q.mine)))} 받아 모두 ${copula(answer)}.`;
     case "worth-net":
-      return `${topic(w)} 나머지 ${say(playersFact.payers(q.players))}에게서 저마다 ${YAK_NAMES[q.mine]} 점수 ${obj(say(playersFact.yak(q.mine)))} 받고, ${otherName(q.players)}의 ${YAK_NAMES[q.theirs]} 점수 ${say(playersFact.yak(q.theirs))}만큼은 내가 내요. 그래서 ${copula(answer)}.`;
+      return `${topic(w)} ${fromOthers(q.players, say)} ${YAK_NAMES[q.mine]} 점수 ${obj(say(playersFact.yak(q.mine)))} 받고, ${otherName(q.players)}의 ${YAK_NAMES[q.theirs]} 점수 ${say(playersFact.yak(q.theirs))}만큼은 내가 내요. 그래서 ${copula(answer)}.`;
   }
 }
 
@@ -342,36 +359,41 @@ function playersQuiz({ quiz: q, options }: PlacedQuiz): Quiz {
 
 /**
  * 문제(고르기 도구 `pickQuizzes`가 고른 차례, 시험이 같은 도구로 다시 골라 견준다). 본 문제와 약 문제가 번갈아 온다.
- * 판 점수 문제의 `game`은 컴퓨터 중수끼리 둔 판의 씨앗이고 `cards`는 그 판 끝의 내 카드 점수다(시험이 다시 둬 본다)
+ * 판 점수 문제의 `game`은 컴퓨터 중수끼리 친 판의 씨앗이고 `cards`는 그 판 끝의 내 카드 점수다(시험이 다시 둬 본다)
  */
 export const PLAYERS_QUIZZES: readonly PlacedQuiz[] = [
   {
-    quiz: { kind: "bon-base", players: 2 },
-    options: ["240점", "80점", "120점"],
+    quiz: { kind: "bon-base", players: 4 },
+    options: ["240점", "80점", "60점"],
   },
   {
-    quiz: { kind: "worth-get", players: 4, mine: "hongdan" },
-    options: ["60점", "30점", "90점", "120점"],
+    quiz: { kind: "worth-net", players: 4, mine: "choyak", theirs: "hongdan" },
+    options: ["+60점", "−30점", "+10점", "−10점", "+30점", "+50점"],
   },
   {
     quiz: { kind: "bon-diff", players: 2 },
     options: ["+120점", "+40점", "0점"],
   },
   {
-    quiz: { kind: "worth-net", players: 2, mine: "choyak", theirs: "hongdan" },
-    options: ["−10점", "+10점", "+20점"],
+    quiz: { kind: "worth-net", players: 4, mine: "hongdan", theirs: "choyak" },
+    options: ["+100점", "+70점", "+10점", "+30점", "+40점", "+90점"],
   },
   {
-    quiz: { kind: "bon-total", players: 2, game: 1_800_089, cards: 100 },
-    options: ["−20점", "+20점", "+100점", "−140점"],
+    quiz: {
+      kind: "bon-total-who",
+      players: 3,
+      game: 1_850_002,
+      cards: 85,
+    },
+    options: ["어느 인원도 아니에요", "인원과 상관없어요", "넷이서", "셋이서"],
   },
   {
     quiz: { kind: "worth-who", players: 3, mine: "choyak" },
-    options: ["어느 인원도 아니에요", "셋이서", "둘이서", "인원과 상관없어요"],
+    options: ["셋이서", "어느 인원도 아니에요", "둘이서", "인원과 상관없어요"],
   },
   {
-    quiz: { kind: "bon-total", players: 4, game: 1_900_009, cards: 60 },
-    options: ["−20점", "−180점", "+60점", "0점"],
+    quiz: { kind: "bon-who", players: 2 },
+    options: ["둘이서", "셋이서", "어느 인원도 아니에요"],
   },
   {
     quiz: { kind: "worth-who", players: 4, mine: "choyak" },
@@ -410,7 +432,7 @@ const mission = (players: 2 | 4): MinhwatuLesson["steps"][number] => ({
 
 /* ───────────────────────── 단원 ───────────────────────── */
 
-export const PLAYERS_LESSON_ID = "players";
+export { PLAYERS_LESSON_ID };
 
 /** 그 문제들로 만든 단원(고르기 도구가 화면 정답 자리를 보려고 부른다) */
 export function playersLessonWith(
