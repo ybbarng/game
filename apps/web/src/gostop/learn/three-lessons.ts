@@ -19,11 +19,14 @@ import { HWATU_DECK } from "@game/hwatu";
 import type { Explain } from "@/hwatu/learn/card-lessons";
 import { copula, obj, ro } from "@/lib/josa";
 
+import { DEFAULT_GUKJIN } from "../settings";
 import type { GostopLesson } from "../tutorial";
+import { EAT, PLACES } from "./rule-texts";
 
 /* ───────────────────────── 엔진으로 세는 값 ───────────────────────── */
 
-const RULES3 = { ...GOSTOP3_RULES, gukjin: "best" as const };
+const RULES3 = { ...GOSTOP3_RULES, gukjin: DEFAULT_GUKJIN };
+const RULES2 = { ...MATGO_RULES, gukjin: DEFAULT_GUKJIN };
 
 /** 셋이서 처음 나눌 때 더미 장수 */
 export const deckAt3 = () => {
@@ -75,7 +78,7 @@ export function dokbakOther() {
 /** 독박이 없었다면 진 두 사람이 냈을 점수: 고를 부른 사람은 고박으로 곱절, 다른 사람은 이긴 사람 점수 그대로 */
 export function dokbakSplit() {
   const s = createGostopScenario({
-    rules: { ...MATGO_RULES },
+    rules: RULES2,
     hands: [[], []],
     floor: [],
     deck: [],
@@ -170,7 +173,9 @@ const dealPage = () =>
     kind: "explain",
     title: "셋이서 달라지는 것",
     body: [
-      "셋이 하는 고스톱은 둘이 할 때와 몇 가지가 달라요. 먼저 판에서 쓰는 말이에요. 손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요. 바닥과 짝을 맞춰 가져온 카드를 **먹은 패**라고 해요.",
+      "셋이 하는 고스톱은 둘이 할 때와 몇 가지가 달라요. 먼저 판에서 쓰는 말이에요.",
+      PLACES,
+      EAT,
       `셋이 하면 손패를 ${f(say, "hand")}씩 받고 바닥에 ${obj(f(say, "floor"))} 깔아요. 더미는 ${copula(f(say, "deck"))}. 맞고는 손패 ${f(say, "matgoHand")}·바닥 ${copula(f(say, "matgoFloor"))}. 차례는 셋이 돌아가며 이어져요.`,
       `손패가 적어 판이 짧으니 먹은 패로 센 점수가 ${f(say, "threshold")}만 되면 더 칠지 멈출지 골라요. 이 점수를 **기준 점수**라고 해요. 맞고는 ${copula(f(say, "matgoThreshold"))}. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 고를 부르면 점수가 더 붙는 셈은 맞고와 같아요. 스톱하면 진 두 사람이 저마다 이긴 사람의 점수만큼 이긴 사람에게 내요. 모두의 손패가 다 떨어질 때까지 아무도 스톱하지 못하면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부른 뒤 점수를 더 내지 못한 채 손패가 떨어져도 나가리예요.`,
     ],
