@@ -131,7 +131,8 @@ export const GROUP_DEFINITION =
   "남은 후보 하나하나를 비밀 수라고 치고, 물을 수에 나올 답이 같은 것끼리 모은 것을 **답 묶음**이라고 해요.";
 export const AVERAGE_DEFINITION =
   "**평균 남는 후보**는 물은 뒤 남을 후보 수의 평균이에요. 묶음마다 묶음 크기 × 묶음 크기를 더해 묻기 전 남은 후보 수로 나눠요. 맞히는 3S도 1개짜리 묶음으로 똑같이 세요.";
-const WHY_SQUARE =
+/** 평균 남는 후보를 묶음 크기 × 묶음 크기로 세는 까닭(중급 둘과 고급 「평균과 최악」 설명이 함께 쓴다) */
+export const WHY_SQUARE =
   "후보는 모두 똑같이 비밀 수일 수 있으니, 묶음이 클수록 그 답이 나오기 쉽고 그 답이 나오면 그만큼 많이 남기 때문이에요.";
 
 export const EVEN_EXPLAIN: Step = {

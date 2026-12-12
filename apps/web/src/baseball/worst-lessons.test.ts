@@ -19,7 +19,11 @@ import { worstSourceCount, worstSourceHash } from "./question-hash-suite";
 import { solveAll } from "./question-quality";
 import { placedProblem } from "./question-select-suite";
 import { BASEBALL_LESSONS } from "./tutorial";
-import { AVERAGE_DEFINITION, GROUP_DEFINITION } from "./tutorial-questions";
+import {
+  AVERAGE_DEFINITION,
+  GROUP_DEFINITION,
+  WHY_SQUARE,
+} from "./tutorial-questions";
 import {
   EXAMPLE_SIZES,
   STRATEGY_FACTS,
@@ -463,26 +467,43 @@ describe("문제 글: 숫자와 사실은 직접 센 값과 같다", () => {
         // 까닭이 같은 오답은 「247·375는 …」 한 문장으로 묶인다
         const m = text.match(
           new RegExp(
-            `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는] ((?:[^.]|\\d\\.\\d)*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}[을를] 물을 때보다 많아요\\.`,
+            `(?<!\\d)(?:\\d{3}·)*${o}(?:·\\d{3})*[은는] ((?:[^.]|\\d\\.\\d|아요\\. )*?), 운 나쁘면 (\\d+)개가 남아 ${correctOf(q)}[을를] 물을 때보다 많아요\\.`,
           ),
         );
         expect(m, o).not.toBeNull();
         expect(Number(m?.[2])).toBe(directLargest(o, q.candidates));
         const why = m?.[1] ?? "";
-        const g = why.match(/답 묶음이 (\d+)개로 보기 가운데 가장 많/);
+        // 같은 셈이 함께 고른 보기는 「269와 함께」로 밝힌다(그 보기도 같은 값이다)
+        const g = why.match(
+          /답 묶음이 (\d+)개로 (?:([\d·]+)[와과] 함께 )?보기 가운데 가장 많/,
+        );
+        if (g?.[2])
+          for (const other of g[2].split("·"))
+            expect(directKinds(other, q.candidates)).toBe(Number(g[1]));
         if (g) {
           expect(Number(g[1])).toBe(directKinds(o, q.candidates));
           expect(Number(g[1])).toBe(Math.max(...kinds));
         }
         const a = why.match(
-          /평균 남는 후보가 (약 )?([\d.]+)개로 보기 가운데 가장 작/,
+          /평균 남는 후보가 (약 )?([\d.]+)개로 (?:([\d·]+)[와과] 함께 )?보기 가운데 가장 작/,
         );
         if (a) {
           expect(Number(a[2])).toBe(
             Math.round((directSquares(o, q.candidates) * 10) / n) / 10,
           );
           expect(directSquares(o, q.candidates)).toBe(Math.min(...squares));
+          for (const other of a[3]?.split("·") ?? [])
+            expect(directSquares(other, q.candidates)).toBe(
+              directSquares(o, q.candidates),
+            );
         }
+        // 값이 같은 다른 보기가 있으면 「…와 함께」로 밝힌다
+        const tiedAvg = q.problem.options.filter(
+          (x) =>
+            x !== o &&
+            directSquares(x, q.candidates) === directSquares(o, q.candidates),
+        );
+        if (a && tiedAvg.length > 0) expect(a[3]).toBe(tiedAvg.join("·"));
         const c = why.includes("후보라서 바로 맞힐 수도 있");
         if (c)
           expect(q.candidates.some((s) => score(s, o).strikes === DIGITS)).toBe(
@@ -503,8 +524,10 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(body).toContain(plain(GROUP_DEFINITION));
     expect(body).toContain(plain(AVERAGE_DEFINITION));
     expect(body).toContain(
-      "가장 큰 답 묶음의 크기를 줄여서 가장 큰 묶음이라고 불러요.",
+      "가장 큰 답 묶음의 크기를 짧게 가장 큰 묶음이라고 불러요.",
     );
+    // 평균 남는 후보를 묶음 크기 × 묶음 크기로 세는 까닭도 함께 둔다
+    expect(body).toContain(plain(WHY_SQUARE));
   });
 
   const avg = (sizes: readonly number[]) =>
@@ -518,10 +541,10 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(Math.max(...lumpy)).toBeGreaterThan(Math.max(...even));
     expect(even.length).toBeLessThan(lumpy.length);
     expect(body).toContain(
-      `후보 8개를 3개·1개·1개·1개·1개·1개로 나누는 질문은 평균 남는 후보가 약 ${tenth(avg(lumpy))}개, 가장 큰 묶음이 3개예요.`,
+      `후보 8개를 3개·1개·1개·1개·1개·1개로 나누는 질문은 평균 남는 후보가 약 ${tenth(avg(lumpy))}개로 작고 묶음도 ${lumpy.length}개로 많지만, 가장 큰 묶음이 3개예요.`,
     );
     expect(body).toContain(
-      `2개·2개·2개·2개로 나누는 질문은 평균 남는 후보가 ${avg(even)}개로 더 크지만, 가장 큰 묶음은 2개로 더 작아요.`,
+      `2개·2개·2개·2개로 나누는 질문은 평균 남는 후보가 ${avg(even)}개로 더 크고 묶음도 ${even.length}개뿐이지만, 가장 큰 묶음은 2개로 더 작아요.`,
     );
   });
 
@@ -533,7 +556,7 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(avg(split)).toBeLessThan(avg(heavy));
     expect(Math.max(...split)).toBeLessThan(Math.max(...heavy));
     expect(body).toContain(
-      `2개·2개·2개·1개·1개로 나누는 질문은 4개·2개·2개로 나누는 질문보다 묶음이 많고 평균 남는 후보도 약 ${tenth(avg(split))}개 대 ${avg(heavy)}개로 작지만, 가장 큰 묶음도 2개 대 4개로 더 작아요.`,
+      `2개·2개·2개·1개·1개로 나누는 질문은 4개·2개·2개로 나누는 질문보다 묶음이 많고 평균 남는 후보도 약 ${tenth(avg(split))}개 대 ${avg(heavy)}개로 작은데, 가장 큰 묶음도 2개 대 4개로 더 작아요.`,
     );
   });
 

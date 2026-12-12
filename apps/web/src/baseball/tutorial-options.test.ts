@@ -335,6 +335,17 @@ describe("글: 숫자와 사실은 늘어놓아 센 값과 같다", () => {
         if (countIn(o) === right) continue;
         expect(text).toContain(`${o}는`);
       }
+      // 「앞 세 자리 셈 n개에 넷째 자리 k가지를 곱해」의 n·k는 늘어놓아 센 앞 세 자리 수와 쓸 수 있는 숫자 수다
+      const extra = text.match(
+        /앞 세 자리 셈 ([\d,]+)개에 넷째 자리 (\d+)가지/,
+      );
+      if (q.rules.digits === 4) {
+        expect(extra).not.toBeNull();
+        expect(Number((extra?.[1] ?? "").replaceAll(",", ""))).toBe(
+          directCount(q.rules, "threeOnly", q.first),
+        );
+        expect(Number(extra?.[2])).toBe(poolOf(q.rules.zero).length);
+      }
     },
   );
 

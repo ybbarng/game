@@ -13,7 +13,7 @@ import {
   partitionOf,
 } from "@game/baseball-engine";
 
-import { copula, obj, ro, topic } from "@/lib/josa";
+import { copula, obj, ro, topic, wa } from "@/lib/josa";
 
 import type { BaseballLesson } from "./tutorial";
 import {
@@ -23,6 +23,7 @@ import {
   cluesSentence,
   GROUP_DEFINITION,
   groupsText,
+  WHY_SQUARE,
 } from "./tutorial-questions";
 import WORST_RECORD from "./worst-bench.json";
 import {
@@ -47,7 +48,7 @@ export function worstQuestionText(
   problem: WorstProblem,
   candidates: readonly string[],
 ): string {
-  return `${cluesSentence(problem.clues)} 남은 후보는 ${candidates.join("·")}, ${candidates.length}개예요. 운 나쁠 때 남는 후보가 가장 적은 질문, 곧 가장 큰 묶음이 가장 작은 질문은?`;
+  return `${cluesSentence(problem.clues)} 남은 후보는 ${candidates.join("·")}, ${candidates.length}개예요. 보기 가운데 가장 큰 묶음이 가장 작은 질문은?`;
 }
 
 export interface WorstQuiz {
@@ -68,22 +69,38 @@ function wrongReason(
     c.pick(candidates, options).includes(wrong),
   ).map((c) => c.id);
   const largest = largestOf(wrong, candidates);
-  // 틀린 셈마다 그 셈이 본 것(끝말은 이어 붙일 때 「~고」, 마지막은 「~지만」)
+  /** 같은 셈이 함께 고른 다른 보기: 「**269**와 함께 」(없으면 빈 글) */
+  const along = (id: string) => {
+    const calc = WORST_WRONG_CALCS.find((c) => c.id === id);
+    const others = (calc?.pick(candidates, options) ?? []).filter(
+      (o) => o !== wrong,
+    );
+    return others.length === 0
+      ? ""
+      : `${wa(others.map((o) => `**${o}**`).join("·"))} 함께 `;
+  };
+  // 평균·묶음 수 셈이 본 것(이어 붙일 때 「~고」, 마지막은 「~지만」, 뒤에 후보 문장이 따로 오면 「~아요.」)
   const stems = [
     ...(by.includes("average")
       ? [
-          `평균 남는 후보가 ${ro(averageText(partitionOf(wrong, candidates)))} 보기 가운데 가장 작`,
+          `평균 남는 후보가 ${ro(averageText(partitionOf(wrong, candidates)))} ${along("average")}보기 가운데 가장 작`,
         ]
       : []),
     ...(by.includes("groups")
-      ? [`답 묶음이 ${groupCountOf(wrong, candidates)}개로 보기 가운데 가장 많`]
+      ? [
+          `답 묶음이 ${groupCountOf(wrong, candidates)}개로 ${along("groups")}보기 가운데 가장 많`,
+        ]
       : []),
-    ...(by.includes("candidate") ? ["후보라서 바로 맞힐 수도 있"] : []),
   ];
+  const tail = `운 나쁘면 ${largest}개가 남아 ${obj(correct)} 물을 때보다 많아요.`;
+  if (by.includes("candidate"))
+    return stems.length === 0
+      ? `후보라서 바로 맞힐 수도 있지만, ${tail}`
+      : `${stems.map((s, i) => `${s}${i < stems.length - 1 ? "고" : "아요."}`).join(" ")} 후보라서 바로 맞힐 수도 있지만, ${tail}`;
   const why = stems
     .map((s, i) => `${s}${i < stems.length - 1 ? "고" : "지만"}`)
     .join(" ");
-  return `${why}, 운 나쁘면 ${largest}개가 남아 ${obj(correct)} 물을 때보다 많아요.`;
+  return `${why}, ${tail}`;
 }
 
 /** 오답 풀이 문장: 까닭(셈한 값까지)이 같은 오답은 「**247**·**375**는 …」 한 문장으로 */
@@ -183,11 +200,11 @@ export const WORST_EXPLAIN: Step = {
   kind: "explain",
   title: "평균과 최악",
   body: [
-    `좋은 질문을 고를 때 지금까지는 평균 남는 후보를 견줬어요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION}`,
-    "평균은 여러 번 물었을 때 대체로 얼마나 남는지예요. 운이 나쁘면 가장 큰 답 묶음의 답이 나와 그 묶음의 후보가 모두 남아요. 가장 큰 답 묶음의 크기를 줄여서 **가장 큰 묶음**이라고 불러요. 가장 큰 묶음이 작을수록 운이 나빠도 적게 남아요.",
-    `두 기준이 서로 다른 질문을 고를 때가 있어요. 후보 8개를 ${ro(sizesText(lumpy))} 나누는 질문은 평균 남는 후보가 ${averageTextOfSizes(lumpy)}, 가장 큰 묶음이 ${maxOf(lumpy)}개예요. ${ro(sizesText(even))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(even))} 더 크지만, 가장 큰 묶음은 ${maxOf(even)}개로 더 작아요.`,
-    `그렇다고 묶음이 적거나 평균이 큰 쪽이 늘 좋은 것은 아니에요. ${ro(sizesText(split))} 나누는 질문은 ${ro(sizesText(heavy))} 나누는 질문보다 묶음이 많고 평균 남는 후보도 ${averageTextOfSizes(split)} 대 ${ro(averageTextOfSizes(heavy))} 작지만, 가장 큰 묶음도 ${maxOf(split)}개 대 ${maxOf(heavy)}개로 더 작아요. 후보인 수를 물으면 바로 맞힐 수도 있지만, 운 나쁠 때 남는 수는 그와 상관없이 가장 큰 묶음으로 정해져요.`,
-    `물을 수를 고르는 방법을 판 전체에 써 봐도, 평균보다 운 나쁠 때에서 차이가 더 크게 나요. 비밀 수 504개를 하나씩 끝까지 맞혀 보면, 남은 후보 가운데 가장 작은 수를 차례로 물을 때 평균 ${smallest.mean}번, 가장 많이 ${smallest.max}번 걸려요. 모든 수 가운데 평균 남는 후보가 가장 작은 수를 차례로 물으면(평균 남는 후보가 같으면 남은 후보를 먼저) 평균 ${average.mean}번, 가장 많이 ${average.max}번이에요. 평균은 ${meanGap}번밖에 줄지 않지만, 가장 많이 걸리는 횟수는 ${smallest.max - average.max}번 줄어요.`,
-    "운 나쁠 때를 줄이고 싶으면 물어볼 수마다 답 묶음을 세어 가장 큰 묶음이 가장 작은 수를 골라요.",
+    `물을 수를 고를 때 평균 남는 후보를 견줄 수 있어요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION} ${WHY_SQUARE}`,
+    "평균은 여러 번 물었을 때 대체로 얼마나 남는지예요. 운이 나쁘면 가장 큰 답 묶음의 답이 나와 그 묶음의 후보가 모두 남아요. 가장 큰 답 묶음의 크기를 짧게 **가장 큰 묶음**이라고 불러요. 가장 큰 묶음이 작을수록 운이 나빠도 적게 남아요.",
+    `두 기준이 서로 다른 질문을 고를 때가 있어요. 후보 8개를 ${ro(sizesText(lumpy))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(lumpy))} 작고 묶음도 ${lumpy.length}개로 많지만, 가장 큰 묶음이 ${maxOf(lumpy)}개예요. ${ro(sizesText(even))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(even))} 더 크고 묶음도 ${even.length}개뿐이지만, 가장 큰 묶음은 ${maxOf(even)}개로 더 작아요.`,
+    `그렇다고 평균이 크거나 묶음이 적은 쪽이 늘 운 나쁠 때 유리한 것도 아니에요. ${ro(sizesText(split))} 나누는 질문은 ${ro(sizesText(heavy))} 나누는 질문보다 묶음이 많고 평균 남는 후보도 ${averageTextOfSizes(split)} 대 ${ro(averageTextOfSizes(heavy))} 작은데, 가장 큰 묶음도 ${maxOf(split)}개 대 ${maxOf(heavy)}개로 더 작아요. 묶음 수나 평균만 보지 말고 가장 큰 묶음을 직접 세요. 후보인 수를 물으면 바로 맞힐 수도 있지만, 운 나쁠 때 남는 수는 그와 상관없이 가장 큰 묶음으로 정해져요.`,
+    `처음부터 끝까지 맞혀 봐도 평균보다 운 나쁠 때에서 차이가 더 크게 나요. 비밀 수 504개를 하나씩 맞혀 보면, 남은 후보 가운데 가장 작은 수를 차례로 물을 때 평균 ${smallest.mean}번, 가장 많이 ${smallest.max}번 걸려요. 모든 수 가운데 평균 남는 후보가 가장 작은 수를 차례로 물으면(그런 수가 여럿이면 남은 후보인 수가 있을 때는 그 가운데 가장 작은 수, 없을 때는 가장 작은 수를 골라요) 평균 ${average.mean}번, 가장 많이 ${average.max}번이에요. 평균은 ${meanGap}번밖에 줄지 않지만, 가장 많이 걸리는 횟수는 ${smallest.max - average.max}번 줄어요.`,
+    "운 나쁠 때를 줄이고 싶으면 물어볼 수마다 답 묶음의 후보 수를 세어, 가장 큰 묶음이 가장 작은 수를 골라요.",
   ],
 };

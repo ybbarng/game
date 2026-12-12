@@ -48,7 +48,11 @@ export type CountSlip =
 /** 오개념마다 이름, 어떻게 셌는지(「… 센 값」 앞에 붙는 말), 무엇을 빠뜨렸는지 */
 export const COUNT_SLIPS: Record<
   CountSlip,
-  { name: string; how: (rules: Rules) => string; fix: (rules: Rules) => string }
+  {
+    name: string;
+    how: (rules: Rules, first?: string) => string;
+    fix: (rules: Rules) => string;
+  }
 > = {
   zeroLead: {
     name: "맨 앞에 0을 두지 않음",
@@ -63,8 +67,9 @@ export const COUNT_SLIPS: Record<
   },
   extraFull: {
     name: "늘어난 자리에 숫자를 모두 놓음",
-    how: (rules) =>
-      `앞 세 자리 셈에 넷째 자리 ${digitPool(rules).length}가지를 곱해`,
+    // 앞 세 자리 셈의 값을 밝힌다(첫째 자리를 정한 퀴즈의 504개가 「세 자리·1~9 전체」로 읽히지 않게)
+    how: (rules, first) =>
+      `앞 세 자리 셈 ${withComma(product(countFactors(rules, "threeOnly", first)))}개에 넷째 자리 ${digitPool(rules).length}가지를 곱해`,
     fix: () => "넷째 자리에도 앞 세 자리에 쓴 숫자는 다시 못 써요.",
   },
   threeOnly: {
@@ -203,12 +208,14 @@ export interface OptionsQuiz {
  * 개수 보기 퀴즈의 틀린 보기 풀이: 「**648개**는 맨 앞에 0을 두지 않고 센 값이에요. …」. 두 오개념이 같은 값을 내면 한 문장으로
  * 「**0개**는 맨 앞에 0을 두지 않고 센 값이자, 0을 쓰지 않고 1~9만으로 센 값이에요. …」
  */
-function slipNotes(rules: Rules, c: CountOptions): string {
+function slipNotes(rules: Rules, c: CountOptions, first?: string): string {
   return c.values
     .flatMap((v, i) => {
       if (i === c.answer) return [];
       const slips = (c.slips[i] as CountSlip[]).map((s) => COUNT_SLIPS[s]);
-      const how = slips.map((s) => `${s.how(rules)} 센 값`).join("이자, ");
+      const how = slips
+        .map((s) => `${s.how(rules, first)} 센 값`)
+        .join("이자, ");
       const fix = slips.map((s) => s.fix(rules)).join(" ");
       return [`${topic(`**${withComma(v)}개**`)} ${copula(how)}. ${fix}`];
     })
@@ -250,7 +257,7 @@ function countQuiz(concept: "zero" | "four", first?: string): OptionsQuiz {
       // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다, 정답 자리는 공용 셈이 원래 차례·거꾸로 가운데 정한다)
       ordered: true,
       answer: c.answer,
-      explain: `${how} 그래서 ${copula(factorText(shown))}. ${slipNotes(rules, c)}`,
+      explain: `${how} 그래서 ${copula(factorText(shown))}. ${slipNotes(rules, c, first)}`,
     },
   };
 }
