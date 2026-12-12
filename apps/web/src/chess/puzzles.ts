@@ -410,6 +410,51 @@ const MORE_TACTIC_SETS: readonly {
   },
 ];
 
+/*
+ * 전술 더하기 둘째 묶음(2026-12-12)의 기물을 얻는 문제. 씨앗을 정한 무작위 판에서 고르기 도구(`tactics-select-suite.ts`, bench
+ * `tactics-select.strength.ts`)로 골랐다. tactics-more-c·d.test.ts가 모양과 엔진 값 차를, tactics-ideas.test.ts가 개념 짝과
+ * 수 겉모습 지름길을 다시 확인한다. 데스페라도는 설명만 둔다(까닭은 docs/26 6절 「전술 더하기 둘째 묶음」)
+ */
+const STATIC_TACTIC_SETS: readonly {
+  tactic: Tactic;
+  summary: string;
+  puzzles: readonly Raw[];
+}[] = [
+  {
+    tactic: "trapped",
+    summary:
+      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 어디로 가도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 갇힌 기물을 찾아 노리면 흑은 그 기물을 잃어요. 노릴 기물이 갈 칸을 하나씩 세어 봐요. 갇힌 기물을 가진 편은 그 기물이 잡히기 전에 상대 기물을 하나라도 잡아 손해를 줄이기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요.",
+    puzzles: [
+      { fen: "8/5k2/8/4n3/5NP1/3BK2R/N7/6n1 w - - 0 30", solution: "Rg3" },
+      { fen: "8/8/3R4/8/1n6/8/1K5k/8 w - - 0 30", solution: "Kb3" },
+      { fen: "3k4/8/8/K3N3/4n3/7N/4b3/RR6 w - - 0 30", solution: "Nf4" },
+      { fen: "8/6n1/3B4/6k1/Q7/7n/8/7K w - - 0 30", solution: "Kg2" },
+      { fen: "N7/b1K2P2/6n1/1P4k1/8/8/3N4/n7 w - - 0 30", solution: "b6" },
+      { fen: "3Q4/5P2/p7/3K1n2/8/1k6/8/8 w - - 0 30", solution: "Qg5" },
+      { fen: "5n2/P1K5/8/1Q6/8/8/7k/8 w - - 0 30", solution: "Qf5" },
+      { fen: "4n3/2R5/4K3/5P2/1B5P/4b1k1/8/8 w - - 0 30", solution: "Re7" },
+    ],
+  },
+  {
+    tactic: "clearance",
+    summary:
+      "내 기물이 다른 내 기물이 가려는 칸에 서 있거나 그 길을 막고 있을 때가 있어요. 막고 있는 기물을 먼저 비키면, 다음 수에 다른 기물이 그 빈칸으로 가거나 그 칸을 지나가서 기물을 얻어요. 이 묶음은 비키는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요. 흑이 어떻게 받아도 다음 수에 그 길이 남아 있어요. 이렇게 다른 내 기물이 쓰도록 칸을 비우는 수를 길 비우기라고 해요.",
+    puzzles: [
+      { fen: "N1k4n/8/1K3R2/1R6/Q7/8/2Nr4/3q4 w - - 0 30", solution: "Rc5+" },
+      { fen: "5k2/6q1/8/1K2R1Q1/B7/8/r4N2/6r1 w - - 0 30", solution: "Qd8+" },
+      { fen: "8/7r/8/N2K2R1/1q6/N7/2Q5/5k1r w - - 0 30", solution: "Qg2+" },
+      { fen: "8/7P/5NQP/2N1kr2/3qp3/R7/5r2/4K3 w - - 0 30", solution: "Nfd7+" },
+      { fen: "5r2/1k6/1P2K3/4p3/5PN1/8/2Q4R/q7 w - - 0 30", solution: "Qc7+" },
+      {
+        fen: "2K5/7N/1p1r2k1/3P4/8/5R2/2P1r3/2q2N1Q w - - 0 30",
+        solution: "Rg3+",
+      },
+      { fen: "8/1K4Pr/8/1k6/2N2R1p/2q5/b2p4/3Q4 w - - 0 30", solution: "Nd6+" },
+      { fen: "2r2q2/5N2/8/8/4R1R1/k7/8/3KQ3 w - - 0 30", solution: "Ra4+" },
+    ],
+  },
+];
+
 export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
   {
     id: "mate1",
@@ -517,7 +562,7 @@ export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [
       ...p,
     })),
   },
-  ...MORE_TACTIC_SETS.map((s) => ({
+  ...[...MORE_TACTIC_SETS, ...STATIC_TACTIC_SETS].map((s) => ({
     id: s.tactic,
     title: TACTIC_NAMES[s.tactic],
     summary: s.summary,

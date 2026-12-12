@@ -249,6 +249,8 @@ describe("체스 수 배우기 단원과 차례", () => {
       "overload",
       "interference",
       "intermezzo",
+      "trapped",
+      "clearance",
       "read-pawns",
       "read-files",
       "read-outposts",
