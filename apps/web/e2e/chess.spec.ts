@@ -2025,6 +2025,81 @@ test("체스 수 배우기: 룩 대 폰 문제는 설명 세 쪽 뒤 경주를 �
   });
 });
 
+test("체스 수 배우기: 스테일메이트로 비기는 수비는 설명 다섯 쪽 뒤 흑 킹·퀸을 옮길 칸을 판에서 고르고, 틀린 생각의 칸을 고르면 다시 하게 한다", async ({
+  page,
+}, info) => {
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "종반");
+  await page
+    .getByRole("region", { name: "스테일메이트로 비기는 수비" })
+    .getByRole("button", { name: "풀기 시작" })
+    .click();
+  const pages = page.getByRole("region", { name: "설명" });
+  await expect(pages.getByRole("heading")).toHaveText("스테일메이트로 비기기");
+  await expect(
+    page.getByText("스테일메이트로 비기는 수비 설명 1/5"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-page.png"),
+    fullPage: true,
+  });
+  for (let i = 1; i < 5; i++)
+    await page.getByRole("button", { name: "다음" }).click();
+  await expect(pages.getByRole("heading")).toHaveText("요새");
+  await page.getByRole("button", { name: "퀴즈 시작" }).click();
+
+  // 첫 문제: 퀸이 c2 폰을 묶은 판에서 흑 킹(b2)을 고리를 두른 a1·b1·a3 가운데 어디로 옮기면 비기나
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "흑 차례예요. 흑 킹을 고리를 두른 칸 가운데 어디로 옮기면 비기나요?",
+  );
+  // 흑 차례라 판을 돌려 흑이 아래에 온다
+  await expect(board(page)).toHaveAttribute("data-flipped", "true");
+  await page.screenshot({
+    path: info.outputPath("chess-dd-stalemate-ask.png"),
+    fullPage: true,
+  });
+  // 폰 곁(b1)에 서면 폰은 지키지만 스테일메이트를 노리지 못해 틀린다
+  await tapSquare(page, "b1", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "a1", false);
+  await expect(status).toContainText("정답이에요!");
+  await expect(
+    page.getByText("흑 킹을 a1로 옮기면, 백이 Qxc2를 두는 순간", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("b1은 폰 곁에 서지만 스테일메이트를 노리지 못해 져요."),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-stalemate-solved.png"),
+    fullPage: true,
+  });
+
+  // 둘째 문제: 무한 체크. 흑 퀸(g4)을 e2·g3·h4 가운데 어디로 옮기면 지지 않나
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(status).toHaveText(
+    "흑 차례예요. 흑 퀸을 고리를 두른 칸 가운데 어디로 옮기면 지지 않나요?",
+  );
+  // g3 폰을 잡으면 체크이지만 백 킹이 퀸을 잡아 틀린다
+  await tapSquare(page, "g3", false);
+  await expect(status).toContainText("아니에요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await tapSquare(page, "e2", false);
+  await expect(status).toContainText("정답이에요!");
+  await expect(
+    page.getByText("흑 퀸을 e2로 옮기면 체크예요.", { exact: false }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-dd-perpetual-solved.png"),
+    fullPage: true,
+  });
+});
+
 test("체스 수 배우기: 퀸 대 폰 문제는 설명 세 쪽 뒤 이기나 비기나를 고르고, 맞히면 폰 세로줄과 내 킹 자리로 해설한다", async ({
   page,
 }, info) => {

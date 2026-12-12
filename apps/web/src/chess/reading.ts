@@ -37,7 +37,12 @@ import {
 } from "@game/chess-engine";
 
 import { copula, ro, topic } from "@/lib/josa";
-
+import {
+  DRAW_DEFENSE_SET,
+  ddAnswer,
+  ddCaseOf,
+  explainDd,
+} from "./draw-defense-quiz";
 import {
   explainQp,
   QP_DRAW,
@@ -68,7 +73,9 @@ export type ReadingAsk =
   /** 룩 대 폰: 룩을 어디로 옮기면 흑 킹을 자르나(판정 `krkp-cases.ts` `rpCutPick`, 정답 수가 이기는지는 bench 기록과 맞춰 봄) */
   | { kind: "rook-pawn" }
   /** 룩 대 폰 경주: 내 킹이 폰보다 몇 수 늦거나 빠른가(셈 `krkp-cases.ts` `rpLateBy`) */
-  | { kind: "rook-pawn-race" };
+  | { kind: "rook-pawn-race" }
+  /** 스테일메이트로 비기는 수비: 흑 킹·퀸을 어디로 옮기면 비기나(판정 `draw-defense-cases.ts` `ddAnswer`, 증명은 시험·bench 기록) */
+  | { kind: "draw-defense" };
 
 /** 설명 한 쪽 */
 export interface ReadingPage {
@@ -146,6 +153,7 @@ function holds(board: Board, at: number, ask: ReadingAsk): boolean {
     case "queen-pawn":
     case "rook-pawn":
     case "rook-pawn-race":
+    case "draw-defense":
       return false;
   }
 }
@@ -170,6 +178,11 @@ export function readingAnswers(quiz: ReadingQuiz): string[] {
   if (quiz.ask.kind === "rook-pawn-race") {
     const c = rpCaseOf(quiz.id);
     return c ? [rpRaceAnswer(c)] : [];
+  }
+  if (quiz.ask.kind === "draw-defense") {
+    const c = ddCaseOf(quiz.id);
+    const answer = c ? ddAnswer(c) : null;
+    return answer ? [answer] : [];
   }
   const ask = quiz.ask;
   return (quiz.choices ?? []).filter((name) =>
@@ -220,6 +233,10 @@ export function explainReading(quiz: ReadingQuiz): string[] {
   if (ask.kind === "queen-pawn") {
     const c = qpCaseOf(quiz.id);
     return c ? explainQp(c) : [];
+  }
+  if (ask.kind === "draw-defense") {
+    const c = ddCaseOf(quiz.id);
+    return c ? explainDd(c) : [];
   }
   if (ask.kind === "rook-pawn" || ask.kind === "rook-pawn-race") {
     const c = rpCaseOf(quiz.id);
@@ -324,6 +341,8 @@ export function explainReading(quiz: ReadingQuiz): string[] {
 /** 틀렸을 때 다시 볼 정의 한 문장 */
 export function readingHint(ask: ReadingAsk): string {
   switch (ask.kind) {
+    case "draw-defense":
+      return "스테일메이트는 둘 차례인 편이 체크를 받지 않았는데 둘 수가 없는 판이고, 무한 체크는 백 킹이 어디로 피해도 다시 체크할 수 있어야 해요.";
     case "queen-pawn":
       return "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰과 룩 폰은 내 킹이 이기는 칸에 정해진 수 안에 갈 수 있을 때만 이겨요.";
     case "rook-pawn-race":
@@ -911,6 +930,7 @@ export const READING_SETS: readonly ReadingSet[] = [
   BISHOP_SET,
   QP_JUDGE_SET,
   RP_JUDGE_SET,
+  DRAW_DEFENSE_SET,
 ];
 
 /** 퀴즈 id로 묶음과 차례를 찾는다 */
