@@ -54,6 +54,7 @@ import {
   questionNumbers,
   quizText,
   textWithout,
+  yakPoints,
 } from "./players-quiz";
 import {
   lessonFaults,
@@ -284,31 +285,87 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     expect(wrong).toHaveLength(QUIZZES.length);
   });
 
-  it("같은 사실을 양쪽 방향으로 묻는 두 문제(넷이서 혼자 초약이면 몇 점 ↔ 혼자 초약으로 60점이면 몇이서)를 함께 두지 않는다", () => {
+  it("인원을 묻는 문제는 다른 문제의 풀이·해설이 드러낸 사실이나 같은 인원과 함께 드러난 점수를 기억해 풀리지 않는다", () => {
     expect(mirroredPairs(QUIZZES.map((q) => q.data))).toEqual([]);
   });
 
-  it("양쪽 방향 짝 찾기: 같은 인원·같은 약 점수의 점수 묻기와 인원 묻기, 같은 인원의 본과 본으로 인원 묻기는 짝이고, 인원이 다르면 짝이 아니다", () => {
-    expect(
-      mirroredPairs([
-        { kind: "worth-get", players: 4, mine: "choyak" },
-        { kind: "worth-who", players: 4, mine: "choyak" },
-      ]),
-    ).toEqual(["worth-get·worth-who 약 하나의 값 4 20"]);
-    expect(
-      mirroredPairs([
-        { kind: "bon-base", players: 2 },
-        { kind: "bon-who", players: 2 },
-      ]),
-    ).toEqual(["bon-base·bon-who 본 2"]);
-    expect(
-      mirroredPairs([
-        { kind: "worth-get", players: 4, mine: "choyak" },
-        { kind: "worth-who", players: 3, mine: "choyak" },
-        { kind: "bon-base", players: 4 },
-        { kind: "bon-who", players: 2 },
-      ]),
-    ).toEqual([]);
+  describe("앞 문제의 풀이·해설을 기억해 풀리는 짝 찾기", () => {
+    it("사실(정답): 넷이서 혼자 초약이면 몇 점 ↔ 혼자 초약으로 받은 점수로 몇이서", () => {
+      expect(
+        mirroredPairs([
+          { kind: "worth-get", players: 4, mine: "choyak" },
+          { kind: "worth-who", players: 4, mine: "choyak" },
+        ]),
+      ).toEqual(["사실: worth-get→worth-who 약 하나의 값 4 20"]);
+    });
+
+    it("사실은 약 이름이 아니라 약 점수로 본다: 넷이서 혼자 풍약이면 몇 점 ↔ 혼자 초약으로 받은 점수로 몇이서(둘 다 20점)", () => {
+      expect(yakPoints("pungyak")).toBe(yakPoints("choyak"));
+      expect(
+        mirroredPairs([
+          { kind: "worth-get", players: 4, mine: "pungyak" },
+          { kind: "worth-who", players: 4, mine: "choyak" },
+        ]),
+      ).toEqual(["사실: worth-get→worth-who 약 하나의 값 4 20"]);
+    });
+
+    it("사실(해설): 주고받는 약 점수의 해설이 보인 내 약 값 ↔ 그 약으로 받은 점수로 몇이서", () => {
+      expect(
+        mirroredPairs([
+          {
+            kind: "worth-net",
+            players: 4,
+            mine: "choyak",
+            theirs: "hongdan",
+          },
+          { kind: "worth-who", players: 4, mine: "choyak" },
+        ]),
+      ).toEqual(["사실: worth-net→worth-who 약 하나의 값 4 20"]);
+    });
+
+    it("사실(해설): 본이 몇 점 늘거나 주는지의 해설이 보인 둘이서 본·셋이서 본 ↔ 본으로 몇이서", () => {
+      expect(
+        mirroredPairs([
+          { kind: "bon-diff", players: 2 },
+          { kind: "bon-who", players: 2 },
+        ]),
+      ).toEqual(["사실: bon-diff→bon-who 본 2"]);
+      expect(
+        mirroredPairs([
+          { kind: "bon-diff", players: 2 },
+          { kind: "bon-who", players: 3 },
+        ]),
+      ).toEqual(["사실: bon-diff→bon-who 본 3"]);
+    });
+
+    it("사실(해설): 판 점수 해설이 보인 본 ↔ 같은 인원의 카드 점수·판 점수로 몇이서", () => {
+      expect(
+        mirroredPairs([
+          { kind: "bon-total", players: 3, game: 1, cards: 100 },
+          { kind: "bon-total-who", players: 3, game: 2, cards: 90 },
+        ]),
+      ).toEqual(["사실: bon-total→bon-total-who 본 3"]);
+    });
+
+    it("점수: 넷이서 본 60점 ↔ 혼자 초약으로 60점 받았으면 몇이서(약 개념 없이 「60점이면 넷이서」로 맞힌다)", () => {
+      expect(
+        mirroredPairs([
+          { kind: "bon-base", players: 4 },
+          { kind: "worth-who", players: 4, mine: "choyak" },
+        ]),
+      ).toEqual(["점수: bon-base→worth-who 4명 60점"]);
+    });
+
+    it("짝이 아닌 것: 인원이 다른 약 값, 인원이 다른 본, 인원을 묻지 않는 문제끼리", () => {
+      expect(
+        mirroredPairs([
+          { kind: "worth-get", players: 4, mine: "choyak" },
+          { kind: "worth-who", players: 3, mine: "choyak" },
+          { kind: "bon-base", players: 4 },
+          { kind: "bon-diff", players: 4 },
+        ]),
+      ).toEqual([]);
+    });
   });
 
   it("둘이서·넷이서 문제가 모두 있고, 몇이서 친 판인지 묻는 문제가 있다", () => {

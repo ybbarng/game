@@ -1,21 +1,22 @@
 // 시험 도우미(단위 시험·bench에서만 불러 쓴다): 민화투 「인원에 따라」 퀴즈 후보 모음과 고르기(docs/60-curriculum-minhwatu.md M12).
 //
 // - 후보 모음(`quizBank`): 본 문제(둘이서·넷이서의 본, 셋이서에서 바꾸면 달라지는 본, 약 없이 끝난 판의 판 점수, 점수표의 본이나
-//   약 없이 끝난 판의 카드 점수·판 점수를 보고 몇이서 친 판인지)와 약 문제(넷이서 혼자 이룬 약, 둘이서·넷이서 두 사람이 저마다 이룬 약, 혼자 이룬 약으로 받은 점수를 보고 몇이서
-//   친 판인지). 판 점수 문제의 내 카드 점수는 컴퓨터 중수끼리 둔 판(고정 씨앗)에서 아무도 약을 이루지 못한 판의 끝에서 읽는다. 약
-//   문제의 약 짝은 카드가 겹치지 않는 짝 모두다.
+//   약 없이 끝난 판의 카드 점수·판 점수를 보고 몇이서 친 판인지)와 약 문제(넷이서 혼자 이룬 약, 둘이서·넷이서 두 사람이 저마다
+//   이룬 약, 혼자 이룬 약으로 받은 점수를 보고 몇이서 친 판인지). 판 점수 문제의 내 카드 점수는 컴퓨터 중수끼리 둔 판(고정
+//   씨앗)에서 아무도 약을 이루지 못한 판의 끝에서 읽는다. 약 문제의 약 짝은 카드가 겹치지 않는 짝 모두다.
 // - 보기가 둘뿐인 후보(틀린 셈이 거의 모두 정답과 같은 답이 되는 꼴, 둘이서 혼자 이룬 약 등)는 찍어도 반을 맞혀 뺀다. 약 이름만
 //   다르고 인원·보기가 같은 후보는 첫 것만 둔다.
 // - 고르기(`pickQuizzes`): 개념마다 넷을 모든 조합으로 보고(개념마다 인원이 둘 이상 섞인 것만), 화면 자리와 상관없는 지름길 검사
-//   (보기 글·수·글자 수로 빼고 고르기, 정답 글 쏠림)를 지나고 같은 사실을 양쪽 방향으로 묻는 짝이 없는(`mirroredPairs`) 조합끼리
-//   짝지어 본·약을 번갈아 놓는다. 그다음 시도마다 정답 화면
-//   자리를 공용 셈(`answerSlots`, 씨앗 `minhwatu/players#<시도>`)으로 정하고 나머지 보기를 섞어(「나누기와 뒤집기」와 같은 방식,
-//   단원 글은 `placed`로 이 차례를 그대로 보인다), 단원 묶음과 개념 묶음의 모든 지름길(화면 자리 포함)과 단원 화면 정답 자리 검사
+//   (보기 글·수·글자 수로 빼고 고르기, 정답 글 쏠림)를 지나고 앞 문제의 풀이·해설을 기억해 풀리는 짝이 없는(`mirroredPairs`)
+//   조합끼리 짝지어 본·약을 번갈아 놓는다(짝지은 여덟에서도 `mirroredPairs`를 본다). 그다음 시도마다 정답 화면 자리를 공용
+//   셈(`answerSlots`, 씨앗 `minhwatu/players#<시도>`)으로 정하고 나머지 보기를 섞어(「나누기와 뒤집기」와 같은 방식, 단원 글은
+//   `placed`로 이 차례를 그대로 보인다), 단원 묶음과 개념 묶음의 모든 지름길(화면 자리 포함)과 단원 화면 정답 자리 검사
 //   (`lessonSlotGroups`)를 지나는 첫 짝을 고른다. 후보 차례·조합 차례·씨앗이 정해져 있어 결정적이다.
 
 import { createRng } from "@game/core/rng";
 import { minhwatuIntermediateBot } from "@game/minhwatu-ai";
 import {
+  baseScore,
   createMatch,
   type MinhwatuState,
   type PlayerCount,
@@ -43,7 +44,9 @@ import {
 import { minhwatuLessons } from "../tutorial";
 import {
   answerText,
+  answerValue,
   asksWho,
+  BASE_PLAYERS,
   COUNTS,
   conceptOf,
   optionNumber,
@@ -54,6 +57,8 @@ import {
   questionNumbers,
   quizOptionsOf,
   rulesFor,
+  shownOf,
+  worthOf,
   yakPoints,
 } from "./players-quiz";
 
@@ -282,37 +287,99 @@ function* combos<T>(xs: readonly T[], k: number, from = 0): Generator<T[]> {
     for (const rest of combos(xs, k - 1, i + 1)) yield [xs[i] as T, ...rest];
 }
 
-/**
- * 같은 사실을 양쪽 방향으로 묻는 문제의 사실 열쇠(그런 짝이 없는 꼴이면 null). 인원으로 점수를 묻는 꼴과 그 점수로 인원을 묻는 꼴이
- * 같은 사실을 다루면, 한 문제의 답을 기억해 다른 문제를 그 셈 없이 푼다(넷이서 혼자 초약이면 60점 ↔ 혼자 초약으로 60점이면
- * 넷이서). 사실은 본(인원), 같은 판의 판 점수(인원·판), 내 약 하나의 값(인원·약 점수)이다. 약은 이름이 아니라 약 점수로 본다
- * (약 점수가 같으면 셈도 답도 같다)
+/*
+ * 같은 단원 안에서 앞 문제의 답·해설을 기억해 인원을 묻는 문제(`*-who`)를 그 셈 없이 푸는 길을 막는다. 「같은 사실」은 정답만이 아니라
+ * 그 문제의 풀이·해설이 드러내는 사실이다.
+ * - 사실: 본(인원 → 본), 내 약 하나의 값(인원·약 점수 → 받는 점수). 약은 이름이 아니라 약 점수로 본다(점수가 같으면 셈도 답도 같다).
+ *   예: 넷이서 혼자 초약이면 60점(정답) ↔ 혼자 초약으로 60점이면 몇이서, 셋이서에서 둘이서로 바꾸면 본이 몇 점(해설에 둘이서 본
+ *   120점) ↔ 본이 120점이면 몇이서
+ * - 점수와 인원: 인원을 묻는 문제의 물음 글 점수가 다른 문제에서 같은 인원과 함께 드러난 점수(정답이나 해설 값)와 같으면 개념 없이
+ *   「60점이면 넷이서」로 맞힌다(넷이서 본 60점 ↔ 초약으로 60점이면 몇이서)
  */
-export function mirrorKey(q: PlayersQuiz): string | null {
+
+/** 풀이·해설이 드러내는 사실 하나: 열쇠(본은 인원, 약은 인원·약 점수)와 그 인원, 그 값 */
+interface Fact {
+  key: string;
+  players: PlayerCount;
+  value: number;
+}
+const bonFact = (players: PlayerCount): Fact => ({
+  key: `본 ${players}`,
+  players,
+  value: baseScore(players),
+});
+const worthFact = (players: PlayerCount, yak: YakId): Fact => ({
+  key: `약 하나의 값 ${players} ${yakPoints(yak)}`,
+  players,
+  value: worthOf(players, yak),
+});
+
+/** 그 문제의 풀이·해설이 드러내는 사실(본·내 약 하나의 값) */
+function factsOf(q: PlayersQuiz): Fact[] {
   switch (q.kind) {
     case "bon-base":
-    case "bon-who":
-      return `본 ${q.players}`;
     case "bon-total":
+    case "bon-who":
     case "bon-total-who":
-      return `판 점수 ${q.players} ${q.game}`;
+      return [bonFact(q.players)];
+    case "bon-diff":
+      // 해설이 셋이서 본과 그 인원의 본을 함께 보인다
+      return [bonFact(BASE_PLAYERS), bonFact(q.players)];
     case "worth-get":
+    case "worth-net":
     case "worth-who":
-      return `약 하나의 값 ${q.players} ${yakPoints(q.mine)}`;
+      // 주고받는 셈의 해설도 내 약을 몇 명에게서 저마다 받는지 보인다
+      return [worthFact(q.players, q.mine)];
+  }
+}
+
+/** 그 문제의 풀이·해설이 드러내는 사실 열쇠 */
+export const revealedFacts = (q: PlayersQuiz): string[] =>
+  factsOf(q).map((f) => f.key);
+
+const scoreKey = (players: PlayerCount, n: number) => `${players}명 ${n}점`;
+
+/** 그 문제가 인원과 함께 드러내는 점수(정답·물음 글의 점수와 해설의 본·내 약 하나의 값) */
+export function revealedScores(q: PlayersQuiz): string[] {
+  const own = asksWho(q) ? shownOf(q) : answerValue(q);
+  return [
+    ...new Set([
+      ...factsOf(q).map((f) => scoreKey(f.players, f.value)),
+      scoreKey(q.players, own),
+    ]),
+  ];
+}
+
+/** 인원을 묻는 문제의 바탕 사실(풀려면 알아야 하는 것, 인원을 묻지 않으면 null) */
+export function baseFactOf(q: PlayersQuiz): string | null {
+  switch (q.kind) {
+    case "bon-who":
+    case "bon-total-who":
+      return bonFact(q.players).key;
+    case "worth-who":
+      return worthFact(q.players, q.mine).key;
     default:
       return null;
   }
 }
 
-/** 한 묶음 안에서 같은 사실을 양쪽 방향(점수를 묻는 꼴과 인원을 묻는 꼴)으로 묻는 짝(없으면 빈 배열) */
+/**
+ * 한 묶음 안에서 인원을 묻는 문제가 다른 문제의 답·해설을 기억해 풀리는 짝(없으면 빈 배열). 바탕 사실이 다른 문제가 드러낸 사실과
+ * 같거나(「사실」), 물음 글 점수가 다른 문제에서 같은 인원과 함께 드러난 점수와 같으면(「점수」) 짝이다
+ */
 export function mirroredPairs(qs: readonly PlayersQuiz[]): string[] {
   const out: string[] = [];
-  qs.forEach((a, i) => {
-    const key = mirrorKey(a);
-    if (key === null) return;
-    for (const b of qs.slice(i + 1))
-      if (mirrorKey(b) === key && asksWho(a) !== asksWho(b))
-        out.push(`${a.kind}·${b.kind} ${key}`);
+  qs.forEach((w, i) => {
+    const base = baseFactOf(w);
+    if (base === null) return;
+    const shown = scoreKey(w.players, shownOf(w));
+    qs.forEach((q, j) => {
+      if (i === j) return;
+      if (revealedFacts(q).includes(base))
+        out.push(`사실: ${q.kind}→${w.kind} ${base}`);
+      else if (revealedScores(q).includes(shown))
+        out.push(`점수: ${q.kind}→${w.kind} ${shown}`);
+    });
   });
   return out;
 }
@@ -372,8 +439,8 @@ export function pickQuizzes(
 ): { problems: PlacedQuiz[]; checks: number } | null {
   const sets = (c: PlayersQuizConcept) => {
     const out: PlayersQuiz[][] = [];
-    // 인원이 바뀌면 값이 달라진다는 것을 묻는 단원이라, 개념마다 인원이 둘 이상 섞인 묶음만 쓴다. 같은 사실을 양쪽 방향으로 묻는
-    // 짝(`mirroredPairs`)은 한 문제의 답을 기억해 다른 문제를 푸니 함께 두지 않는다(짝은 개념 안에서만 생긴다)
+    // 인원이 바뀌면 값이 달라진다는 것을 묻는 단원이라, 개념마다 인원이 둘 이상 섞인 묶음만 쓴다. 앞 문제의 풀이·해설을 기억해
+    // 풀리는 짝(`mirroredPairs`)은 함께 두지 않는다(개념 안에서 먼저 거르고, 개념을 건너는 점수 짝은 짝지은 여덟에서 거른다)
     for (const set of combos(
       bank.filter((q) => conceptOf(q) === c),
       PER_CONCEPT,
@@ -392,6 +459,7 @@ export function pickQuizzes(
   for (const b of bons)
     for (const w of worths) {
       const qs = b.flatMap((q, i) => [q, w[i] as PlayersQuiz]);
+      if (mirroredPairs(qs).length > 0) continue;
       if (groupShortcutFaults(qs.map(optionsShown), false).length > 0) continue;
       for (let t = 0; t < SLOT_TRIES; t++) {
         checks++;
