@@ -51,7 +51,7 @@ const missions = GOSTOP_LESSONS.flatMap((l) =>
 );
 
 describe("고스톱 튜토리얼", () => {
-  it("짝 맞추기 → 한 차례 → 점수 → 피 받기 → 약 → 점수 세기 셋 → 고·스톱 → 묻는 때와 나가리 → 박 → 정산 셋 → 실전 → 기본 전략 셋 → 못 본 카드 세기 → 확률 순서", () => {
+  it("짝 맞추기 → 한 차례 → 점수 → 피 받기 → 약 → 점수 세기 셋 → 고·스톱 → 묻는 때와 나가리 → 박 → 정산 셋 → 실전 → 기본 전략 셋 → 못 본 카드 세기 → 확률 → 고급 판단 둘 순서", () => {
     expect(GOSTOP_LESSONS.map((l) => l.id)).toEqual([
       "goal",
       "turn-cases",
@@ -73,6 +73,8 @@ describe("고스톱 튜토리얼", () => {
       "strategy-bak",
       "count-left",
       "count-odds",
+      "judge-shake",
+      "judge-go",
     ]);
     expect(missions).toHaveLength(8);
     // 규칙 단원은 실전(입문 컴퓨터와 처음부터 한 판)으로 끝난다

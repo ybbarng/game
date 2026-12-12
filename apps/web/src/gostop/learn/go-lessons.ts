@@ -1,0 +1,365 @@
+/*
+ * 고스톱 배우기 고급 판단 두 단원(docs/60-curriculum-gostop.md 4절 ⑦): G12 「흔들기·폭탄 할까」, G13 「고 할까 스톱할까」.
+ * - 「흔들기·폭탄 할까」는 설명만 둔다. 컴퓨터로 쳐 본 장면에서 흔들지 않거나 폭탄을 하지 않는 쪽이 뚜렷하게 나은 곳이 없어
+ *   (조사 기록 go-bench.json `shake`), 문제를 내면 정답이 늘 「한다」라 지름길로 풀린다. 더미만 뒤집는 차례를 언제 쓸지도
+ *   조사 숫자로 설명한다(`flip`). 그 판단을 묻는 문제는 장면 꼴(폭탄 뒤 차례)이 없어 아직 없다(docs/map.json).
+ * - 「고 할까 스톱할까」 문제의 장면과 정답은 bench 기록(go-bench.json `go`)에서 읽는다. 장면 고르기 도구(go-select-suite.ts)가
+ *   컴퓨터끼리 둔 판에서 골랐고, 정답은 컴퓨터 비교(스톱 정산과 고를 부른 뒤 판 끝까지 쳐 본 평균)다.
+ * - 물음은 「고를 부를까요, 스톱할까요?」만 묻는다. 무엇을 따질지(남은 차례·상대 점수·박)는 설명 쪽과 풀이에서만 말한다.
+ * - 글 속 숫자는 근거 항목(`GoFact`)이 채운다. 시험(go-lessons.test.ts)이 엔진·장면·기록으로 다시 센다.
+ * - 단원은 아무 차례로 시작할 수 있게, 문제가 기대는 규칙을 모두 그 단원 설명 쪽에 둔다.
+ */
+import { type Bak, GUKJIN } from "@game/gostop-engine";
+import { cardOf } from "@game/hwatu";
+
+import type {
+  Explain,
+  HwatuPicture,
+  PictureRow,
+  Quiz,
+} from "@/hwatu/learn/card-lessons";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
+
+import BENCH from "./go-bench.json";
+import {
+  type GoFact,
+  goQuizFact,
+  goRuleFact,
+  type RecordedGo,
+  type SurveyCount,
+  toldGo,
+} from "./go-facts";
+import {
+  GO_LABEL,
+  GO_MOVES,
+  GO_OPTIONS,
+  type GoConcept,
+  type GoMove,
+  type GoScene,
+  ME,
+  OPP,
+  stopBaks,
+} from "./go-quiz";
+import type { Tally } from "./shake-survey-suite";
+import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
+
+/* ───────────────────────── 기록 ───────────────────────── */
+
+/** bench 기록 한 문제 */
+export interface GoProblem extends RecordedGo {
+  game: number;
+  concept: GoConcept;
+  scene: GoScene;
+  comparison: {
+    worlds: number;
+    seed: number;
+    stats: {
+      move: GoMove;
+      mean: number;
+      se: number;
+      win: number;
+      bak: number;
+    }[];
+    best: number;
+    gaps: { diff: number; se: number }[];
+  };
+}
+
+interface SurveyParams {
+  games: number;
+  seedStart: number;
+  worlds: number;
+}
+
+export interface GoRecord {
+  source: string;
+  go: {
+    games: number;
+    seedStart: number;
+    worlds: number;
+    perConcept: Record<GoConcept, number>;
+    gamesUsed: number;
+    scenes: number;
+    problems: GoProblem[];
+  };
+  shake: SurveyParams & { shake: Tally; bomb: Tally };
+  flip: SurveyParams & { canTake: Tally; noTake: Tally };
+}
+
+export const GO_RECORD = BENCH as unknown as GoRecord;
+
+const all = (t: Tally) => t.first + t.second + t.unclear;
+
+/** 조사 기록에서 센 수 */
+export function surveyCount(what: SurveyCount): number {
+  const { shake, bomb } = GO_RECORD.shake;
+  const { canTake, noTake } = GO_RECORD.flip;
+  switch (what) {
+    case "shakeAll":
+      return all(shake);
+    case "shakeYes":
+      return shake.first;
+    case "shakeNo":
+      return shake.second;
+    case "bombAll":
+      return all(bomb);
+    case "bombYes":
+      return bomb.first;
+    case "bombNo":
+      return bomb.second;
+    case "canTakeAll":
+      return all(canTake);
+    case "canTakeFlip":
+      return canTake.first;
+    case "canTakeCard":
+      return canTake.second;
+    case "noTakeAll":
+      return all(noTake);
+    case "noTakeFlip":
+      return noTake.first;
+    case "noTakeCard":
+      return noTake.second;
+  }
+}
+
+/* ───────────────────────── 단원 꼴 ───────────────────────── */
+
+export interface GoLesson {
+  id: string;
+  title: string;
+  summary: string;
+  steps: (Explain | Quiz)[];
+}
+
+type Say = (fact: GoFact) => string;
+
+/** 단계마다 그 글에 넣은 근거 항목(시험이 다시 센다) */
+export const GO_STEP_FACTS = new Map<Explain | Quiz, GoFact[]>();
+
+/** 퀴즈 단계의 문제(기록 번호) */
+export const GO_STEP_QUIZ = new Map<
+  Quiz,
+  { index: number; problem: GoProblem }
+>();
+
+function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
+  const facts: GoFact[] = [];
+  const made = make((fact) => {
+    facts.push(fact);
+    return toldGo(fact);
+  });
+  GO_STEP_FACTS.set(made, facts);
+  return made;
+}
+
+const survey = (say: Say, what: SurveyCount) =>
+  say(goRuleFact.survey(what, surveyCount(what)));
+
+/* ───────────────────────── 규칙 글 ───────────────────────── */
+
+const PLACES =
+  "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요.";
+const EAT =
+  "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
+const kindsText = (say: Say) =>
+  `카드는 그림에 따라 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**로 나뉘어요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 하고 피 ${ro(say(goRuleFact.ssangpi()))} 세요. 술잔이 그려진 ${say(goRuleFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 하고, 이 사이트 기본 설정 「국진은 유리하게」에서는 피로도 세요.`;
+const scoreText = (say: Say) =>
+  `먹은 패로 센 점수가 ${say(goRuleFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 스톱하면 판이 끝나고, 진 사람이 이긴 사람의 점수만큼 내요. 이 점수를 주고받는 셈을 **정산**이라고 해요.`;
+const goText = (say: Say) =>
+  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해지고, 고를 ${say(goRuleFact.goDoubleAt())} 부른 판부터는 점수가 ${say(goRuleFact.goDoubleTimes())}씩 커져요. 고를 부른 뒤에는 점수가 더 올라야 다시 고·스톱을 골라요. 아무도 더 점수를 내지 못하고 손패가 다 떨어지면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
+const bakText = (say: Say) =>
+  `**박**은 진 사람이 낼 점수가 곱절이 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 이긴 사람이 피 점수(피 ${say(goRuleFact.piScoreAt())}부터)를 냈는데 진 사람 피가 ${say(goRuleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수(광 ${say(goRuleFact.gwangScoreAt())}부터)를 냈는데 진 사람 광이 없으면 **광박**, 이긴 사람 열끗이 ${say(goRuleFact.meongbak())} 이상이면 **멍박**이에요. 박 하나마다 낼 점수가 ${subj(say(goRuleFact.bakDouble()))} 돼요.`;
+
+const FLOW_WORDS =
+  "**흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 곱으로 키우는 일이고, **뻑**은 바닥에 같은 달 카드가 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 없었던 판이에요.";
+
+const rulesPage = (title: string, extra: (say: Say) => string[]) =>
+  collect<Explain>((say) => ({
+    kind: "explain",
+    title,
+    body: [PLACES, EAT, kindsText(say), scoreText(say), ...extra(say)],
+  }));
+
+/* ───────────────────────── 흔들기·폭탄 할까 ───────────────────────── */
+
+const shakeRuleText = (say: Say) =>
+  `**흔들기**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 없을 때, 그 달 카드를 내면서 흔들 수 있어요. 흔들면 손에 남은 그 달 카드 ${subj(say(goRuleFact.shakeShown()))} 상대에게 보이고, 내가 이기면 점수가 ${copula(say(goRuleFact.shakeTimes()))}.`;
+const bombRuleText = (say: Say) =>
+  `**폭탄**: 같은 달 카드 ${obj(say(goRuleFact.shakeNeed()))} 손패에 들고 바닥에 그 달 카드가 하나 있을 때, 손패의 그 달 카드를 한꺼번에 내서 그 달 ${obj(say(goRuleFact.bombTake()))} 모두 먹어요. 상대에게서 피 ${obj(say(goRuleFact.bombSteal()))} 받고, 흔들기처럼 내가 이기면 점수가 ${copula(say(goRuleFact.shakeTimes()))}. 한꺼번에 여러 장을 낸 대신 카드를 내지 않고 더미만 뒤집는 차례가 ${say(goRuleFact.bombFlips())} 생겨요. 그 차례를 언제 쓸지는 내가 골라요.`;
+const shakeCostText =
+  "흔들기·폭탄의 곱은 이긴 사람 점수에만 붙어요. 흔들고 져도 내가 더 내는 점수는 없어요. 손해라면 흔들 때 남은 카드가 보여 상대가 그 달을 알게 되는 것뿐이에요.";
+const shakeSurveyText = (say: Say) =>
+  `컴퓨터로 정말 그런지 쳐 봤어요. 컴퓨터 「중수」 둘이 둔 맞고에서 내 차례에 흔들 수 있던 ${survey(say, "shakeAll")}마다, 흔들고 낼 때와 흔들지 않고 낼 때 판 끝 점수의 평균을 견줬어요. 흔드는 쪽이 뚜렷하게 나은 곳은 ${survey(say, "shakeYes")}, 흔들지 않는 쪽이 뚜렷하게 나은 곳은 ${copula(survey(say, "shakeNo"))}. 폭탄을 할 수 있던 ${survey(say, "bombAll")}에서도 폭탄이 뚜렷하게 나은 곳이 ${survey(say, "bombYes")}, 그 달 카드를 한 장만 내는 쪽이 나은 곳이 ${copula(survey(say, "bombNo"))}. 그래서 흔들기·폭탄은 할 수 있으면 하는 편이 나아요.`;
+const flipSurveyText = (say: Say) =>
+  `폭탄 뒤에 생긴 더미만 뒤집는 차례도 같은 방법으로 쳐 봤어요. 손패에 바닥 카드와 짝이 맞는 카드가 있던 ${survey(say, "canTakeAll")}에서는 더미만 뒤집는 쪽이 뚜렷하게 나은 곳이 ${survey(say, "canTakeFlip")}, 카드를 내는 쪽이 나은 곳이 ${copula(survey(say, "canTakeCard"))}. 짝이 맞는 카드가 없던 ${survey(say, "noTakeAll")}에서는 더미만 뒤집는 쪽이 나은 곳이 ${survey(say, "noTakeFlip")}, 카드를 내는 쪽이 나은 곳이 ${copula(survey(say, "noTakeCard"))}. 나머지는 차이가 크지 않았어요. 그래서 짝이 맞는 카드가 있으면 카드를 내고, 없으면 더미만 뒤집는 차례를 쓰는 편이 나을 때가 많아요. 짝이 없는 카드를 내면 바닥에 놓여 상대가 먹어 갈 수 있기 때문이에요.`;
+const surveyHowText = (say: Say) =>
+  `쳐 본 방법: 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.shake.worlds))} 만들고, 두 수를 두어 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐요. 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고, 섞는 방법에 따라 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘을 때만 뚜렷하게 낫다고 봤어요.`;
+
+function shakeLesson(): GoLesson {
+  return {
+    id: "judge-shake",
+    title: "흔들기·폭탄 할까",
+    summary: "흔들기·폭탄의 득실과 더미만 뒤집는 차례를 쓸 때를 안다",
+    steps: [
+      rulesPage("판을 보는 법", () => []),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "흔들기와 폭탄",
+        body: [shakeRuleText(say), bombRuleText(say), shakeCostText],
+      })),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "할까 말까",
+        body: [shakeSurveyText(say), surveyHowText(say)],
+      })),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "더미만 뒤집는 차례",
+        body: [flipSurveyText(say)],
+      })),
+    ],
+  };
+}
+
+/* ───────────────────────── 고 할까 스톱할까 ───────────────────────── */
+
+const turnsText = (say: Say) =>
+  `**남은 차례**: 고를 부르면 점수를 더 내야 다시 스톱할 수 있어요. 내 손패가 한 장도 없으면 더 낼 기회가 없어, 고는 나가리나 고박만 남겨요. 손패가 한 장이라도 남았으면 그만큼 더 낼 기회가 있어요. 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 늘 스톱하면, 상대가 멀리 있어 고가 더 나은 판을 놓쳐요.`;
+const threatText = (say: Say) =>
+  `**상대 점수**: 상대 점수가 기준 점수까지 ${say(goRuleFact.near())} 이하만 남았으면, 고를 부른 뒤 상대가 먼저 점수를 내기 쉬워요. 그러면 나는 이기지 못할 뿐 아니라 고박까지 써요. 이럴 때는 스톱해요.`;
+const bakTakeText =
+  "**박 받기**: 지금 스톱하면 상대가 피박·광박·멍박을 쓰는 판이면, 받을 점수가 이미 곱절이에요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 이럴 때는 스톱해요.";
+const rolloutText = (say: Say) =>
+  `이 단원 문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 스톱하면 정산이 바로 정해져요. 고는 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.go.worlds))} 만들고, 고를 부른 뒤 나와 상대가 모두 이 사이트 컴퓨터 「중수」처럼 판 끝까지 쳐서 내 점수의 평균을 내요. 받은 점수는 더하고 낸 점수는 빼요. 둘 가운데 더 높은 쪽이 정답이에요. 그래서 정답은 상대가 보통 실력으로 친다고 볼 때의 답이에요.`;
+const criterionText = (say: Say) =>
+  `쳐 본 평균은 카드를 섞는 방법에 따라 조금씩 들쭉날쭉해요. 두 쪽의 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고, 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면만 문제로 냈어요. 가장 센 컴퓨터 「고수」도 같은 답을 고르는 장면만 골랐어요.`;
+
+/** 먹은 패에 국진이 있는 장면 */
+const hasGukjin = (scene: GoScene) =>
+  scene.captured.some((c) => c.includes(GUKJIN));
+
+export const CAPTION = "맞고";
+export const ROW_NAMES = {
+  hand: "내 손패",
+  floor: "바닥",
+  mine: "내 먹은 패",
+  theirs: "상대 먹은 패",
+} as const;
+
+/** 내 자리에서 보이는 카드(손패가 없으면 그 줄은 빈 줄로 둔다) */
+export function goPicture(scene: GoScene): HwatuPicture {
+  const rows: PictureRow[] = [
+    { label: ROW_NAMES.hand, cards: scene.hand.map((id) => ({ id })) },
+    { label: ROW_NAMES.floor, cards: scene.floor.map((id) => ({ id })) },
+    { label: ROW_NAMES.mine, cards: scene.captured[ME].map((id) => ({ id })) },
+    {
+      label: ROW_NAMES.theirs,
+      cards: scene.captured[OPP].map((id) => ({ id })),
+    },
+  ];
+  return { caption: CAPTION, rows };
+}
+
+/** 물음: 판 흐름과 보이는 장수를 밝히고 고·스톱만 묻는다(무엇을 따질지는 말하지 않는다) */
+export const goQuestion = (scene: GoScene, say: Say) =>
+  [
+    `맞고에서 방금 낸 카드로 내 점수가 기준에 닿아 고·스톱을 골라야 해요. 내 자리에서 보이는 카드예요. 상대 손패는 ${copula(say(goQuizFact.oppHand(scene)))}.`,
+    scene.goCount > 0
+      ? `나는 이 판에서 고를 ${say(goQuizFact.goCount(scene))} 불렀고, 상대는 고를 부르지 않았어요.`
+      : "아직 아무도 고를 부르지 않았어요.",
+    "흔들기·폭탄·뻑은 없었어요.",
+    ...(hasGukjin(scene)
+      ? ["먹은 패의 국진은 기본 설정 「국진은 유리하게」로 세요."]
+      : []),
+    "고를 부를까요, 스톱할까요?",
+  ].join(" ");
+
+const BAK_NAMES: Record<Exclude<Bak, "go">, string> = {
+  pi: "피박",
+  gwang: "광박",
+  meong: "멍박",
+};
+
+/** 지금 스톱하면 생기는 일 */
+function stopLine(scene: GoScene, say: Say): string {
+  const baks = stopBaks(scene).filter(
+    (b): b is Exclude<Bak, "go"> => b !== "go",
+  );
+  const head = `내 점수는 ${copula(say(goQuizFact.score(scene, ME)))}.`;
+  const pay =
+    baks.length > 0
+      ? `지금 스톱하면 상대가 ${obj(baks.map((b) => BAK_NAMES[b]).join("·"))} 써서 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`
+      : `지금 스톱하면 나는 ${obj(say(goQuizFact.stop(scene)))} 받아요.`;
+  return `${head} ${pay}`;
+}
+
+/** 개념을 짚는 문장(판정이 그 답을 고른 까닭과, 그 개념을 모르면 고르게 되는 쪽) */
+function reasonLine(p: GoProblem, say: Say): string {
+  const { scene } = p;
+  switch (p.concept) {
+    case "turns":
+      return `내 손패가 ${say(goQuizFact.hand(scene))} 남아 고를 부른 뒤에도 그만큼 더 낼 수 있어요. 상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))} 남아 아직 멀고, 지금 스톱해도 상대가 박을 쓰지 않아요. 손패가 ${say(goRuleFact.cautiousHand())}보다 적다고 스톱하면 이 판을 더 키울 기회를 놓쳐요.`;
+    case "threat":
+      return `상대는 ${ro(say(goQuizFact.score(scene, OPP)))} 기준 점수까지 ${say(goQuizFact.left(scene))}만 남았어요. 고를 부른 뒤 상대가 먼저 점수를 내면 나는 고박을 써요. 상대 점수를 보지 않으면 고를 부르게 돼요.`;
+    case "bak":
+      return `상대는 지금 박을 쓰는 형편이라 스톱하면 받을 점수가 이미 곱절이에요. 고를 부르면 상대가 피나 광을 더 먹어 박을 벗어날 수 있어요. 박을 보지 않으면 고를 부르게 돼요.`;
+  }
+}
+
+/** 굴려 본 결과 문장 */
+function rolloutLine(p: GoProblem, index: number, say: Say): string {
+  const other: GoMove = p.answer === "go" ? "stop" : "go";
+  return `나와 상대가 모두 보통 실력으로 판 끝까지 친다고 보고 쳐 보면, 고를 부를 때 내 평균 점수는 ${say(goQuizFact.mean(p, index, "go"))}, 스톱하면 ${copula(say(goQuizFact.mean(p, index, "stop")))}. ${topic(GO_LABEL[p.answer])} ${GO_LABEL[other]}보다 ${say(goQuizFact.gap(p, index))} 높아요.`;
+}
+
+function goQuiz(index: number): Quiz {
+  const p = GO_RECORD.go.problems[index];
+  if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
+  const made = collect<Quiz>((say) => ({
+    kind: "quiz",
+    question: goQuestion(p.scene, say),
+    scene: goPicture(p.scene),
+    options: [...GO_OPTIONS],
+    answer: GO_MOVES.indexOf(p.answer),
+    explain: [
+      stopLine(p.scene, say),
+      reasonLine(p, say),
+      rolloutLine(p, index, say),
+    ].join(" "),
+  }));
+  GO_STEP_QUIZ.set(made, { index, problem: p });
+  return made;
+}
+
+function goLesson(): GoLesson {
+  return {
+    id: "judge-go",
+    title: "고 할까 스톱할까",
+    summary: "남은 차례·상대 점수·박을 따져 고와 스톱을 고른다",
+    steps: [
+      rulesPage("판을 보는 법", (say) => [
+        goText(say),
+        bakText(say),
+        FLOW_WORDS,
+      ]),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "따질 것 셋",
+        body: [turnsText(say), threatText(say), bakTakeText],
+      })),
+      collect<Explain>((say) => ({
+        kind: "explain",
+        title: "정답을 정한 방법",
+        body: [rolloutText(say), criterionText(say)],
+      })),
+      ...GO_RECORD.go.problems.map((_, i) => goQuiz(i)),
+    ],
+  };
+}
+
+/** 두 단원(처음 쓸 때 한 번 만든다) */
+let made: GoLesson[] | null = null;
+export function goLessons(): readonly GoLesson[] {
+  made ??= [shakeLesson(), goLesson()];
+  return made;
+}
