@@ -279,7 +279,7 @@ function computed(fact: GoFact): string {
     case "seTimes":
       return `${SE_TIMES}배`;
     case "survey":
-      return `${surveyCount(fact.what)}곳`;
+      return `${surveyCount(fact.what)}번`;
     case "month":
       return `${fact.month}월`;
     case "ssangpi":
@@ -484,7 +484,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
 
 /** 개념마다 그 개념을 가르치는 설명 글 */
 const TAUGHT_BY: Record<GoConcept, RegExp> = {
-  turns: /손패가 한 장이라도 남았으면 그만큼 더 낼 기회가 있어요/,
+  turns: /손패가 한 장이라도 남았으면 손패 장수만큼 더 낼 기회가 있어요/,
   threat: /고를 부른 뒤 상대가 먼저 점수를 내기 쉬워요/,
   bak: /지금 스톱하면 상대가 피박·광박·멍박을 쓰는 판이면/,
 };
