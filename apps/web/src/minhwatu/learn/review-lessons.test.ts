@@ -157,9 +157,9 @@ describe("bench 기록과 단원 자리", () => {
     expect(REVIEW_SELECT.perConcept.keep).toBeGreaterThanOrEqual(4);
   });
 
-  it("「광 먼저냐 약 먼저냐」 바로 뒤, 실전 앞에: 규칙 → 해설 읽기 설명 → 해설 평가 읽기 문제 → 나쁜 수 찾기 설명 → 나쁜 수 찾기 문제", () => {
+  it("「인원에 따라」 바로 뒤, 실전 앞에: 규칙 → 해설 읽기 설명 → 해설 평가 읽기 문제 → 나쁜 수 찾기 설명 → 나쁜 수 찾기 문제", () => {
     const ids = LESSONS.map((l) => l.id);
-    expect(ids[ids.indexOf("strategy-order") + 1]).toBe(REVIEW_LESSON_ID);
+    expect(ids[ids.indexOf("players") + 1]).toBe(REVIEW_LESSON_ID);
     expect(ids[ids.indexOf(REVIEW_LESSON_ID) + 1]).toBe("real");
     expect(STEPS.map((s) => (s.kind === "explain" ? s.title : s.kind))).toEqual(
       [

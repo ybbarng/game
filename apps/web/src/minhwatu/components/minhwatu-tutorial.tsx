@@ -27,6 +27,7 @@ import {
   MINHWATU_TUTORIAL_RULES,
   type MinhwatuScene,
   minhwatuLessons,
+  tutorialRulesOf,
 } from "../tutorial";
 import { MINHWATU_BG, MinhwatuTable } from "./MinhwatuTable";
 
@@ -69,7 +70,10 @@ export const minhwatuTutorial: TutorialKit<
     if (scenario && isPicture(scenario))
       throw new Error("미션 장면은 판 장면이어야 해요.");
     const state = scenario
-      ? createMinhwatuScenario({ rules: MINHWATU_TUTORIAL_RULES, ...scenario })
+      ? createMinhwatuScenario({
+          rules: tutorialRulesOf(scenario),
+          ...scenario,
+        })
       : {
           ...createMatch(MINHWATU_TUTORIAL_RULES, Date.now() % 2 ** 31).state,
         };

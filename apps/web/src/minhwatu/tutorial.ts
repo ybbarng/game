@@ -13,6 +13,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 import { allCountLessons, COUNT_LESSON_IDS } from "./learn/count-lessons";
 import { orderLessonOnce } from "./learn/order-lessons";
 import { ORDER_LESSON_ID } from "./learn/order-quiz";
+import { PLAYERS_LESSON_ID, playersLessonOnce } from "./learn/players-lessons";
 import { POINTS_LESSON_ID, pointsLessonOnce } from "./learn/points-lessons";
 import { reviewLessonOnce } from "./learn/review-lessons";
 import { REVIEW_LESSON_ID } from "./learn/review-quiz";
@@ -41,6 +42,14 @@ type Context = MissionContext<MinhwatuView, GameEvent>;
 export const MINHWATU_TUTORIAL_RULES: MinhwatuRules = {
   ...STANDARD_RULES,
   rounds: 1,
+};
+
+/** 미션 장면의 판 규칙: 인원은 장면의 손패 줄 수(「인원에 따라」 미션만 둘이서·넷이서), 나머지는 배우기 판 규칙 */
+export const tutorialRulesOf = (scene: MinhwatuBoardScene): MinhwatuRules => {
+  const players = scene.hands.length;
+  if (players !== 2 && players !== 3 && players !== 4)
+    throw new Error(`미션 장면 손패 줄이 ${players}개`);
+  return { ...MINHWATU_TUTORIAL_RULES, players };
 };
 
 /** 내가 처음 낸 패의 사건 */
@@ -377,8 +386,8 @@ const AFTER: Readonly<
  * 민화투 배우기 단원: 규칙 단원 사이에 「카드 점수 세기」(「카드 점수」 뒤)·「나누기와 뒤집기의 여러 경우」(「뒤집기와 고르기」 뒤)·
  * 「약 알아보기」(「약」 뒤), 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿)과 기본 전략 셋(무엇을 먹을까 · 약 막기와 죽은 약 ·
  * 바닥에 둘 때, learn/strategy-lessons.ts·yak-lessons.ts), 중급 셈 두 단원
- * (남은 패 세기 · 뒤집을 카드와 남의 손패 확률), 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts)와 「복기」
- * (learn/review-lessons.ts)를 두고, 마지막은
+ * (남은 패 세기 · 뒤집을 카드와 남의 손패 확률), 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts)·「인원에 따라」
+ * (learn/players-lessons.ts)와 「복기」(learn/review-lessons.ts)를 두고, 마지막은
  * 처음부터 한 판 하는 실전이다.
  * 처음 쓸 때 한 번 만든다: 화면을 불러오는 순간 문제 정답(엔진 셈)을 돌리지 않는다
  */
@@ -393,6 +402,7 @@ export const minhwatuLessons = once((): readonly MinhwatuLesson[] => [
   floorLessonOnce(),
   ...allCountLessons(),
   orderLessonOnce(),
+  playersLessonOnce(),
   reviewLessonOnce(),
   ...AFTER_BLOCK,
 ]);
@@ -409,6 +419,7 @@ export const MINHWATU_LESSON_IDS: readonly string[] = [
   FLOOR_LESSON_ID,
   ...COUNT_LESSON_IDS,
   ORDER_LESSON_ID,
+  PLAYERS_LESSON_ID,
   REVIEW_LESSON_ID,
   ...AFTER_BLOCK.map((l) => l.id),
 ];
