@@ -822,7 +822,9 @@ export function explainTactic(
       const escapes = trappedEscapes(pos, move, t).map(squareName);
       return [
         `${head}: 흑 ${obj(piece)} 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).`,
-        `${subj(piece)} 갈 수 있는 칸 ${topic(escapes.join("·"))} 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.`,
+        escapes.length === 1
+          ? `${subj(piece)} 갈 수 있는 칸은 ${escapes[0]} 하나뿐인데, 그 칸으로 가도 백이 잡아 흑이 손해를 봐요.`
+          : `${subj(piece)} 갈 수 있는 칸 ${topic(escapes.join("·"))} 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.`,
       ];
     }
     case "clearance": {

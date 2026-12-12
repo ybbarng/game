@@ -2,12 +2,13 @@
  * 전술 더하기 정적 전술 여섯의 문제 판 고르기(tactics-select-suite.ts)를 다시 센다. 무작위 판을 많이 읽어 단위 시험 밖에서
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-select.strength.ts`로 돈다.
  * 전술마다 씨앗별로 판을 만들어 후보를 모으고 묶음을 골라 찍는다. SELECT_TACTICS·SELECT_SEEDS·SELECT_BOARDS 환경 변수로 범위를
- * 바꿀 수 있다(기본은 문제 판을 고를 때 쓴 범위).
+ * 바꿀 수 있다. 기본은 문제 판을 고를 때 쓴 범위(`USED`)이고, 그대로 돌리면 고른 판이 문제 판과 같다(이 맥에서 갇힌 기물 몇 분,
+ * 길 비우기 10분쯤). 묶음이 없는 전술은 docs/26 6절에 적은 씨앗을 넘겨 다시 센다.
  */
 import { readFileSync } from "node:fs";
 import { parseFen } from "@game/chess-engine";
 import { describe, it } from "vitest";
-import { STATIC_TACTICS, type StaticTactic } from "./tactics-ideas-suite";
+import type { StaticTactic } from "./tactics-ideas-suite";
 
 import {
   candidateOf,
@@ -19,13 +20,24 @@ import {
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
 
+/** 문제 판을 고를 때 쓴 씨앗과 씨앗마다 판 수 */
+const USED: Partial<Record<StaticTactic, { seeds: number[]; boards: number }>> =
+  {
+    trapped: { seeds: [71, 72], boards: 300_000 },
+    clearance: { seeds: [51, 52], boards: 300_000 },
+  };
+
 describe("전술 더하기 정적 전술 여섯: 문제 판 고르기", () => {
   it("전술마다 후보를 모아 묶음을 고른다", () => {
     const tactics = (process.env.SELECT_TACTICS?.split(",") ??
-      STATIC_TACTICS) as StaticTactic[];
-    const seeds = (process.env.SELECT_SEEDS ?? "1").split(",").map(Number);
-    const boards = Number(process.env.SELECT_BOARDS ?? "20000");
+      Object.keys(USED)) as StaticTactic[];
     for (const t of tactics) {
+      const seeds = process.env.SELECT_SEEDS
+        ? process.env.SELECT_SEEDS.split(",").map(Number)
+        : (USED[t]?.seeds ?? [1]);
+      const boards = Number(
+        process.env.SELECT_BOARDS ?? USED[t]?.boards ?? 20_000,
+      );
       const stats: Record<string, number> = {};
       const all: TacticCandidate[] = [];
       // SELECT_FROM: 앞서 찍은 「후보 …」 줄 파일에서 후보를 다시 읽어 고르기만 한다

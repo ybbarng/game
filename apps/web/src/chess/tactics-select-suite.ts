@@ -112,7 +112,13 @@ export function randomBoard(
   }
   const fen = `${toFen({ board, turn: "w", castling: "", ep: null, halfmove: 0, fullmove: 30 } as Position).split(" ")[0]} w - - 0 30`;
   const pos = parseFen(fen);
-  if (setupProblems(pos).length > 0 || inCheck(pos.board, "b")) return null;
+  // 문제는 어느 편도 체크가 아닌 판에서 시작한다(study.test.ts). 백이 체크면 체크를 푸는 수만 남아 전술 문제가 아니다
+  if (
+    setupProblems(pos).length > 0 ||
+    inCheck(pos.board, "b") ||
+    inCheck(pos.board, "w")
+  )
+    return null;
   return pos;
 }
 
@@ -147,6 +153,7 @@ export function candidateOf(
     if (stats)
       stats[`${tactic} ${name}`] = (stats[`${tactic} ${name}`] ?? 0) + 1;
   };
+  if (inCheck(pos.board, "w") || inCheck(pos.board, "b")) return null;
   const moves = legalMoves(pos);
   const shaped = moves.filter((m) => shapesOf(tactic, pos, m).length > 0);
   if (shaped.length === 0) return null;

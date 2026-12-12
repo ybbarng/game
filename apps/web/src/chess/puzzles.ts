@@ -425,14 +425,14 @@ const STATIC_TACTIC_SETS: readonly {
     summary:
       "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 어디로 가도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 갇힌 기물을 찾아 노리면 흑은 그 기물을 잃어요. 노릴 기물이 갈 칸을 하나씩 세어 봐요. 갇힌 기물을 가진 편은 그 기물이 잡히기 전에 상대 기물을 하나라도 잡아 손해를 줄이기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요.",
     puzzles: [
-      { fen: "8/5k2/8/4n3/5NP1/3BK2R/N7/6n1 w - - 0 30", solution: "Rg3" },
-      { fen: "8/8/3R4/8/1n6/8/1K5k/8 w - - 0 30", solution: "Kb3" },
-      { fen: "3k4/8/8/K3N3/4n3/7N/4b3/RR6 w - - 0 30", solution: "Nf4" },
-      { fen: "8/6n1/3B4/6k1/Q7/7n/8/7K w - - 0 30", solution: "Kg2" },
-      { fen: "N7/b1K2P2/6n1/1P4k1/8/8/3N4/n7 w - - 0 30", solution: "b6" },
-      { fen: "3Q4/5P2/p7/3K1n2/8/1k6/8/8 w - - 0 30", solution: "Qg5" },
-      { fen: "5n2/P1K5/8/1Q6/8/8/7k/8 w - - 0 30", solution: "Qf5" },
-      { fen: "4n3/2R5/4K3/5P2/1B5P/4b1k1/8/8 w - - 0 30", solution: "Re7" },
+      { fen: "5k2/5b2/2N3p1/1K6/2N5/8/7R/6b1 w - - 0 30", solution: "Rg2" },
+      { fen: "2N3n1/8/6K1/b7/p4k2/7P/8/8 w - - 0 30", solution: "Kg7" },
+      { fen: "8/k1n5/8/4P3/8/1R1K4/8/3n4 w - - 0 30", solution: "Ke2" },
+      { fen: "b5k1/2K5/1P2r3/6n1/8/4R3/7P/8 w - - 0 30", solution: "b7" },
+      { fen: "b7/8/6R1/1R6/P3k2P/1B6/8/2K5 w - - 0 30", solution: "Ra6" },
+      { fen: "n7/3p4/K1p5/8/2R5/8/3k4/8 w - - 0 30", solution: "Kb7" },
+      { fen: "8/1n6/1p6/1R1p4/8/3p4/3k4/5K1n w - - 0 30", solution: "Kg2" },
+      { fen: "n1K5/8/8/4k3/8/1N6/1n6/8 w - - 0 30", solution: "Kb7" },
     ],
   },
   {

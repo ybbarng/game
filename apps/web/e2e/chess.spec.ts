@@ -1754,18 +1754,18 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
     "도망칠 곳이 없는 흑 기물을 노려 얻으세요(갇힌 기물).",
   );
   await page.screenshot({ path: info.outputPath("chess-trapped-start.png") });
-  // 정답: 룩 h3 → g3(흑 나이트 g1이 갈 h3·f3·e2를 모두 백이 노린다)
-  await tapSquare(page, "h3", false);
-  await tapSquare(page, "g3", false);
+  // 정답: 룩 h2 → g2(흑 비숍 g1이 갈 대각선 칸을 모두 백이 노린다)
+  await tapSquare(page, "h2", false);
+  await tapSquare(page, "g2", false);
   await expect(status).toHaveText("갇힌 기물!");
   await expect(
     page.getByText(
-      "룩을 g3으로(Rg3): 흑 나이트(g1)를 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
+      "룩을 g2로(Rg2): 흑 비숍(g1)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
     ),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "나이트(g1)가 갈 수 있는 칸 h3·f3·e2는 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.",
+      "비숍(g1)이 갈 수 있는 칸 h2·f2·e3·d4·c5·b6·a7은 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.",
     ),
   ).toBeVisible();
   await page.screenshot({
