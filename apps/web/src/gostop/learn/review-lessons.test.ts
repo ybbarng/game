@@ -32,6 +32,7 @@ import {
   NONE,
   REVIEW_CONCEPTS,
   REVIEW_MARGIN,
+  reviewShortcutHits,
   reviewSplitting,
   takenBy,
 } from "./review-quiz";
@@ -68,6 +69,18 @@ describe("bench 기록", () => {
       expect(PROBLEMS.filter((p) => p.concept === c)).toHaveLength(
         REVIEW_SELECT.perConcept[c],
       );
+  });
+
+  it("「약 카드를 바닥에 두는 보기」 지름길(정답이 늘 약 카드를 내려놓는 수라 가장 쉬운 겉모습)도 단원 여섯의 3분의 2 넘게 맞히지 못한다", () => {
+    const hits = reviewShortcutHits(
+      PROBLEMS.map((p) => ({ options: p.options, at: p.at, scene: p.scene })),
+    );
+    expect(hits.get("약 카드를 바닥에 두는 보기")).toBeLessThan(
+      (PROBLEMS.length * 2) / 3,
+    );
+    expect([...hits.values()].every((h) => h < (PROBLEMS.length * 2) / 3)).toBe(
+      true,
+    );
   });
 
   it("판정 가름 폭은 기본 전략 장면 고르기와 같다", () => {

@@ -178,7 +178,7 @@ const COMPUTERS =
 const bakText = (say: Say) =>
   `**박**은 진 사람이 낼 점수가 두 배가 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 이긴 사람이 피 점수(피 ${say(goRuleFact.piScoreAt())}부터)를 냈는데 진 사람 피가 ${say(goRuleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수(광 ${say(goRuleFact.gwangScoreAt())}부터)를 냈는데 진 사람 광이 없으면 **광박**, 이긴 사람 열끗이 ${say(goRuleFact.meongbak())} 이상이면 **멍박**이에요. 박 하나마다 낼 점수가 ${subj(say(goRuleFact.bakDouble()))} 돼요.`;
 const goText = (say: Say) =>
-  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해져요. 고를 ${say(goRuleFact.goDoubleAt())} 부르면 점수가 ${subj(say(goRuleFact.goDoubleTimes()))} 되고, 그 뒤로는 고를 부를 때마다 다시 ${subj(say(goRuleFact.goDoubleTimes()))} 돼요. 고를 부른 뒤에는 점수가 그때보다 올라야 다시 고·스톱을 골라요. 아무도 더 점수를 내지 못하고 두 사람의 손패가 다 떨어지면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
+  `고를 부르면 고 한 번마다 점수에 ${subj(say(goRuleFact.goBonus()))} 더해져요. 고를 ${say(goRuleFact.goDoubleAt())} 부르면 점수가 ${subj(say(goRuleFact.goDoubleTimes()))} 되고, 그 뒤로는 고를 부를 때마다 다시 ${subj(say(goRuleFact.goDoubleTimes()))} 돼요. 고를 부른 뒤에는 점수가 그때보다 올라야 다시 고·스톱을 골라요. 모두의 손패가 다 떨어질 때까지 아무도 스톱하지 못하면 그 판은 **나가리**라 아무도 이기지 않아요. 고를 부른 뒤 점수를 더 내지 못한 채 손패가 떨어져도 나가리예요. 고를 부르고 상대가 먼저 점수를 내 이기면 나는 **고박**을 써서 낼 점수가 ${copula(say(goRuleFact.bakDouble()))}.`;
 
 const FLOW_WORDS =
   "**흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 두 배로 키우는 일이고, **뻑**은 낸 카드로 짝을 맞췄는데 뒤집은 카드도 같은 달이라 석 장이 바닥에 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 없었던 판이에요.";

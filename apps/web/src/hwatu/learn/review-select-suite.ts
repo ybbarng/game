@@ -45,12 +45,14 @@ export function reviewSplitsOf<S, M extends CardMove, C extends string>(
 /**
  * 보기: 정답(가장 나쁜 수)·그 개념만 모르는 판정이 가장 나쁘다고 보는 수, 셋째부터는 나머지 수 가운데 정답과 같은 종류 카드를
  * 내는 수를 먼저, 그다음 아는 판정 값이 정답 다음으로 작은 수(정답보다 가름 폭 넘게 큰 것만). 쉬운 보기(값이 아주 큰 수)를
- * 넣지 않아 「점수가 가장 작은 보기」 같은 풀이가 덜 맞힌다
+ * 넣지 않아 「점수가 가장 작은 보기」 같은 풀이가 덜 맞힌다. 게임이 `prefer`(작을수록 먼저)를 넘기면 그 차례를 가장 먼저 본다
+ * (고스톱: 정답처럼 약 카드를 바닥에 두는 수를 먼저, 「약 카드를 바닥에 두는 보기」 지름길이 덜 맞히게)
  */
 export function reviewOptionsOf<S, M extends CardMove, C extends string>(
   r: ReviewRules<S, M, C>,
   scene: S,
   split: Split<M, C>,
+  prefer?: (scene: S, m: M) => number,
 ): M[] {
   const value = (m: M) => r.value(scene, m, r.full);
   const a = value(split.answer);
@@ -58,9 +60,14 @@ export function reviewOptionsOf<S, M extends CardMove, C extends string>(
   const rest = r
     .plainMoves(scene)
     .filter((m) => m.card !== split.answer.card && m.card !== split.naive.card)
-    .map((m) => ({ m, v: value(m), same: cardKind(m.card) === kind ? 0 : 1 }))
+    .map((m) => ({
+      m,
+      v: value(m),
+      p: prefer ? prefer(scene, m) : 0,
+      same: cardKind(m.card) === kind ? 0 : 1,
+    }))
     .filter(({ v }) => v - a >= r.margin)
-    .sort((x, y) => x.same - y.same || x.v - y.v)
+    .sort((x, y) => x.p - y.p || x.same - y.same || x.v - y.v)
     .map(({ m }) => m);
   return [split.answer, split.naive, ...rest].slice(0, r.optionCount);
 }

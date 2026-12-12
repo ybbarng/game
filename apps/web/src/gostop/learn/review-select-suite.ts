@@ -44,6 +44,7 @@ import {
   MIN_GAP,
   type Move,
   sameMove,
+  setOf,
 } from "./strategy-quiz";
 import { applyMove, rollout, worldOf } from "./strategy-rollout-suite";
 import { playedScenes, sceneProblems } from "./strategy-select-suite";
@@ -53,11 +54,17 @@ export const reviewSplitsOf = (
   scene: CountScene,
 ): Split<Move, ReviewConcept>[] => sharedSplitsOf(REVIEW_RULES, scene);
 
-/** 보기(화투 공용 셈) */
+/**
+ * 보기(화투 공용 셈). 셋째 보기는 약 카드를 바닥에 두는 수를 먼저 본다: 정답이 늘 상대가 모으는 약 카드를 바닥에 두는 수라,
+ * 다른 보기에 약 카드가 없으면 「약 카드를 바닥에 두는 보기」 지름길이 다 맞힌다(HQ 리뷰에서 처음 기록이 5.5/6)
+ */
 export const reviewOptionsOf = (
   scene: CountScene,
   split: Split<Move, ReviewConcept>,
-): Move[] => sharedOptionsOf(REVIEW_RULES, scene, split);
+): Move[] =>
+  sharedOptionsOf(REVIEW_RULES, scene, split, (s, m) =>
+    takenBy(s, m).length === 0 && setOf(m.card) !== undefined ? 0 : 1,
+  );
 
 /** 보기 꼴: 셋, 모두 먹을 카드를 고르지 않는 수, 정답은 바닥에 내려놓는 수 */
 export function reviewOptionsOk(

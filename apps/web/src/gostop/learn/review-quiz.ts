@@ -37,6 +37,7 @@ import {
   STRATEGY_CONCEPTS,
   type StrategyConcept,
   sameMove,
+  setOf,
   takenShortcuts,
   valueWith,
 } from "./strategy-quiz";
@@ -141,6 +142,23 @@ export function reviewShortcuts(): Shortcut<Move, CountScene>[] {
       name: "바닥 카드를 먹는 보기",
       pick: (shown, scene) =>
         matching(shown, (m) => takenOf(scene, m).length > 0),
+    },
+    {
+      name: "약 카드를 바닥에 두는 보기",
+      pick: (shown, scene) =>
+        matching(
+          shown,
+          (m) => takenOf(scene, m).length === 0 && setOf(m.card) !== undefined,
+        ),
+    },
+    {
+      name: "약 카드를 바닥에 두지 않는 보기",
+      pick: (shown, scene) =>
+        matching(
+          shown,
+          (m) =>
+            !(takenOf(scene, m).length === 0 && setOf(m.card) !== undefined),
+        ),
     },
     { name: "낼 카드 달이 가장 이른 보기", pick: extreme(-1) },
     { name: "낼 카드 달이 가장 늦은 보기", pick: extreme(1) },
