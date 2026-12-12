@@ -643,7 +643,7 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
   await page.getByRole("button", { name: /수 배우기/ }).click();
   await studyUnit(page, "중반");
   const panel = page.getByRole("tabpanel");
-  // 판 읽기 넷은 전술 문제(전술 더하기 다섯까지) 뒤, 세 수 메이트 앞이다
+  // 판 읽기 넷은 전술 문제(전술 더하기 둘째 묶음까지) 뒤, 세 수 메이트 앞이다
   await expect(panel.getByRole("heading", { level: 2 })).toHaveText([
     "한 수 메이트",
     "두 수 메이트",
@@ -658,6 +658,8 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
     "과부하",
     "사이에 끼우기",
     "중간 수",
+    "갇힌 기물",
+    "길 비우기",
     "폰 구조 낱말",
     "열린 줄과 룩",
     "전초기지와 나이트",
@@ -1733,6 +1735,41 @@ test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 �
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("chess-overload.png"),
+    fullPage: true,
+  });
+});
+
+test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물을 노리고, 해설이 그 기물이 갈 칸을 모두 짚는다", async ({
+  page,
+}, info) => {
+  await page.goto("/chess");
+  await page.getByRole("button", { name: /체스 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await studyUnit(page, "중반");
+  const set = page.getByRole("region", { name: "갇힌 기물" });
+  await expect(set.getByText("0/8")).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "도망칠 곳이 없는 흑 기물을 노려 얻으세요(갇힌 기물).",
+  );
+  await page.screenshot({ path: info.outputPath("chess-trapped-start.png") });
+  // 정답: 룩 h3 → g3(흑 나이트 g1이 갈 h3·f3·e2를 모두 백이 노린다)
+  await tapSquare(page, "h3", false);
+  await tapSquare(page, "g3", false);
+  await expect(status).toHaveText("갇힌 기물!");
+  await expect(
+    page.getByText(
+      "룩을 g3으로(Rg3): 흑 나이트(g1)를 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "나이트(g1)가 갈 수 있는 칸 h3·f3·e2는 모두 백이 잡아, 어디로 가도 흑이 손해를 봐요.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("chess-trapped.png"),
     fullPage: true,
   });
 });
