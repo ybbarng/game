@@ -16,6 +16,7 @@ import {
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
+import { FIRST_EXPLAIN, FIRST_QUIZZES } from "./tutorial-first";
 import { OPTIONS_EXPLAIN, OPTIONS_QUIZZES } from "./tutorial-options";
 import {
   EVEN_EXPLAIN,
@@ -195,7 +196,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "narrow",
     title: "후보 좁히기",
     summary:
-      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 후보를 고르게 나누는 질문을 고른다",
+      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 첫 질문 뒤 답마다 남는 후보를 세고, 후보를 고르게 나누는 질문을 고른다",
     steps: [
       {
         kind: "explain",
@@ -221,6 +222,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       TWO_CLUE_EXPLAIN,
       ...TWO_CLUE_QUIZZES,
+      FIRST_EXPLAIN,
+      ...FIRST_QUIZZES.map((q) => q.quiz),
       EVEN_EXPLAIN,
       ...EVEN_QUIZZES.map((q) => q.quiz),
     ],

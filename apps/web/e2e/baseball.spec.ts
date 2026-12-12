@@ -680,6 +680,14 @@ test(
       ]),
       "baseball-learn-two.png",
     );
+    // 첫 질문은 무엇이든 같다: 설명 한 쪽, 규칙을 바꾼 첫 질문 뒤 남은 후보 수 퀴즈 둘
+    // (답은 tutorial-first.test.ts가 수를 늘어놓아 엔진 score로 따로 센다)
+    await expect(page.getByText("첫 질문은 무엇이든 같다")).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-first.png"),
+    });
+    await next();
+    await answer(["252개", "480개"], "baseball-learn-first-quiz.png");
     // 좋은 질문은 고르게 나눈다: 설명 한 쪽, 보기 셋 가운데 평균 남는 후보가 가장 작은 수 열다섯
     // (정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다)
     await expect(page.getByText("좋은 질문은 고르게 나눈다")).toBeVisible();
