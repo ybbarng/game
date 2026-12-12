@@ -3,8 +3,6 @@
 import {
   type Action,
   type BaseballView,
-  createBaseballScenario,
-  createMatch,
   type GameEvent,
   score,
 } from "@game/baseball-engine";
@@ -17,6 +15,7 @@ import {
   BASEBALL_LESSONS,
   BASEBALL_TUTORIAL_RULES,
   type BaseballScene,
+  missionStart,
 } from "../tutorial";
 import { BaseballGame } from "./BaseballGame";
 import { GuessLog, NumberBoxes } from "./parts";
@@ -24,10 +23,13 @@ import "@/baseball/components/baseball.css";
 
 /** 설명·퀴즈에 보이는 그림: 물어본 수와 답(비밀은 보일 때만) */
 function BaseballSceneView({ scenario }: { scenario: BaseballScene }) {
+  // 서로 맞히기 미션은 그림이 없다(설명·퀴즈 그림은 모두 퍼즐 장면)
+  if (scenario.duel) return null;
+  const { secret } = scenario;
   const digits = BASEBALL_TUTORIAL_RULES.digits;
   const entries = (scenario.guesses ?? []).map(
     (guess, i) =>
-      [i, { seat: 0, guess, ...score(scenario.secret, guess) }] as [
+      [i, { seat: 0, guess, ...score(secret, guess) }] as [
         number,
         { seat: number; guess: string; strikes: number; balls: number },
       ],
@@ -65,13 +67,11 @@ export const baseballTutorial: TutorialKit<
   progress: useBaseballTutorialProgress,
   glossary: false,
   startMission(scenario) {
-    const state = scenario
-      ? createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scenario })
-      : createMatch(
-          BASEBALL_TUTORIAL_RULES,
-          Math.floor(Math.random() * 2 ** 31),
-        ).state;
-    useBaseball.getState().startPractice(state);
+    const { state, level } = missionStart(
+      scenario,
+      Math.floor(Math.random() * 2 ** 31),
+    );
+    useBaseball.getState().startPractice(state, { level });
   },
   subscribe: (listener) =>
     useBaseball.subscribe((state, prev) => {

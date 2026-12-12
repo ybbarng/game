@@ -1,11 +1,14 @@
 // @vitest-environment node
-import { baseballBeginnerBot } from "@game/baseball-ai";
+import { baseballBeginnerBot, baseballBotFor } from "@game/baseball-ai";
 import {
   type Action,
   allNumbers,
+  type BaseballView,
   candidatesFor,
   cluesOf,
+  commitmentOf,
   createBaseballScenario,
+  createMatch,
   type GameEvent,
   score,
   viewOf,
@@ -15,17 +18,23 @@ import { describe, expect, it } from "vitest";
 import { LocalMatch } from "@/game/local-match";
 
 import { baseballKit } from "./kit";
+import { autoAction, type SecretBook } from "./secret";
 import {
   BASEBALL_LESSONS,
   BASEBALL_TUTORIAL_RULES,
   type BaseballLesson,
   type BaseballScene,
+  EXPERT_LEVEL,
+  missionStart,
+  winDuel,
 } from "./tutorial";
 
 type Mission = Extract<BaseballLesson["steps"][number], { kind: "mission" }>;
 
-const sceneState = (scene: BaseballScene) =>
-  createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scene });
+const sceneState = (scene: BaseballScene) => {
+  if (scene.duel) throw new Error("서로 맞히기 미션은 장면이 없다");
+  return createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scene });
+};
 
 function runMission(mission: Mission, actions: Action[]) {
   if (!mission.scenario) throw new Error("장면이 없는 미션");
@@ -49,7 +58,10 @@ function runMission(mission: Mission, actions: Action[]) {
 
 const missions = BASEBALL_LESSONS.flatMap((l) =>
   l.steps
-    .filter((s): s is Mission => s.kind === "mission" && s.scenario !== null)
+    .filter(
+      (s): s is Mission =>
+        s.kind === "mission" && s.scenario !== null && !s.scenario.duel,
+    )
     .map((m) => [m.title, m] as const),
 );
 
@@ -103,7 +115,7 @@ describe("숫자야구 튜토리얼 장면", () => {
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
-        if (!scene) continue;
+        if (!scene || scene.duel) continue;
         const state = sceneState(scene);
         expect(viewOf(state, 0).decision).toEqual({ kind: "guess" });
         if (step.kind === "mission") {
@@ -153,5 +165,112 @@ describe("실전 「맞히는 순서」의 횟수", () => {
     const line = body?.find((b) => b.includes("123과 456을 먼저 묻고"));
     expect(line).toContain(`**${Math.max(...counts)}번** 안에 맞혀요`);
     expect(line).toContain(`평균은 ${mean.toFixed(1)}번이에요.`);
+  });
+});
+
+const missionTitled = (title: string) => {
+  const found = BASEBALL_LESSONS.flatMap((l) => l.steps).find(
+    (s): s is Mission => s.kind === "mission" && s.title === title,
+  );
+  if (!found) throw new Error(`미션 「${title}」이 없다`);
+  return found;
+};
+
+/* ───────── 「고수와 한 판」 미션(비밀 수와 공정한 답 단원 끝) ───────── */
+
+describe("「고수와 한 판」 미션", () => {
+  const mission = missionTitled("고수와 한 판");
+  const scene = mission.scenario as BaseballScene;
+  const SECRET = "847";
+  const SALT = "0".repeat(32);
+
+  /** 고수와 한 판: 나는 늘 남은 후보 가운데 가장 작은 수를 묻는다. 판 끝 판정과 엔진이 정한 이긴 자리를 함께 돌려준다 */
+  function playDuel(seed: number) {
+    const { state, level } = missionStart(scene, seed);
+    const match = new LocalMatch({
+      kit: baseballKit,
+      rules: state.rules,
+      seed,
+      humanSeat: 0,
+      bot: baseballBotFor(level),
+      initialState: state,
+    });
+    const events: GameEvent[] = [];
+    match.subscribe((s) => events.push(...s.events));
+    const book: SecretBook = {};
+    const before = mission.check({ view: match.current(), events: [] });
+    for (let i = 0; i < 40; i++) {
+      const view = match.current();
+      const d = view.decision;
+      if (!d || d.kind === "continue") break;
+      let action: Action | null;
+      if (d.kind === "commit") {
+        book[view.roundNumber] = { secret: SECRET, salt: SALT };
+        action = { type: "commit", hash: commitmentOf(SECRET, SALT) };
+      } else if (d.kind === "guess") {
+        const left = candidatesFor(view.rules, cluesOf(view, 0));
+        action = { type: "guess", guess: left[0] as string };
+      } else action = autoAction(view, book);
+      if (!action) throw new Error(`할 수 없는 차례: ${d.kind}`);
+      const result = match.submit(action);
+      if (!result.ok) throw new Error(result.error);
+    }
+    const ended = events.find(
+      (e): e is Extract<GameEvent, { type: "roundEnded" }> =>
+        e.type === "roundEnded",
+    );
+    return {
+      before,
+      status: mission.check({ view: match.current(), events }),
+      ended,
+      starter: state.starter,
+    };
+  }
+
+  it("서로 맞히기·세 자리·1~9·공정 규칙 켬·한 판, 컴퓨터는 고수, 선공은 엔진이 씨앗으로 정한다", () => {
+    expect(scene.duel?.level).toBe(EXPERT_LEVEL);
+    expect(baseballBotFor(EXPERT_LEVEL).name).toBe("고수");
+    const starters = new Set<number>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const { state, level } = missionStart(scene, seed);
+      expect(state.rules).toEqual({
+        digits: 3,
+        zero: false,
+        mode: "duel",
+        fair: true,
+        winsToFinish: 1,
+      });
+      expect(level).toBe(EXPERT_LEVEL);
+      expect(state.starter).toBe(createMatch(state.rules, seed).state.starter);
+      starters.add(state.starter);
+    }
+    expect([...starters].sort()).toEqual([0, 1]);
+  });
+
+  it("이기면 성공, 지거나 비기면 실패, 판이 끝나기 전에는 아직이다(씨앗 여덟 판을 끝까지)", () => {
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const { before, status, ended, starter } = playDuel(seed);
+      expect(before).toBeNull();
+      if (!ended) throw new Error(`${seed}: 판이 끝나지 않았다`);
+      const r = ended.result;
+      const won = "seat" in r && r.seat === 0;
+      expect(status, `${seed}: ${r.kind}`).toBe(won ? "success" : "fail");
+      outcomes.add(`${r.kind}${"seat" in r ? r.seat : ""}·선공${starter}`);
+    }
+    // 여덟 판에 이긴 판과 진 판이 모두 있다(판정이 한쪽으로만 나오지 않는다)
+    expect([...outcomes].some((o) => o.startsWith("hit0"))).toBe(true);
+    expect([...outcomes].some((o) => !o.startsWith("hit0"))).toBe(true);
+  });
+
+  it("비긴 판(공정 규칙에서 후공도 맞힘)은 실패다", () => {
+    const view = { mySeat: 0 } as BaseballView;
+    const draw: GameEvent = {
+      type: "roundEnded",
+      result: { kind: "draw" },
+      wins: [0, 0],
+    };
+    expect(mission.check({ view, events: [draw] })).toBe("fail");
+    expect(winDuel({ view, events: [] })).toBeNull();
   });
 });

@@ -619,11 +619,13 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     expect(body).toContain(plain(AVERAGE_DEFINITION));
   });
 
-  it("「비밀 수와 공정한 답」 단원 끝이 설명 → 문제 여덟이다(공정 규칙을 알리는 단원)", () => {
+  it("「비밀 수와 공정한 답」 단원 끝이 설명 → 문제 여덟 → 「고수와 한 판」 미션이다(공정 규칙을 알리는 단원)", () => {
     const steps = BASEBALL_LESSONS.find((l) => l.id === "fair")?.steps ?? [];
-    expect(steps.slice(-9)).toEqual([
+    expect(steps.slice(-10, -1)).toEqual([
       WIN_EXPLAIN,
       ...WIN_QUIZZES.map((q) => q.quiz),
     ]);
+    const last = steps.at(-1);
+    expect(last?.kind === "mission" && last.title).toBe("고수와 한 판");
   });
 });
