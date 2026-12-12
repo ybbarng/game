@@ -364,40 +364,35 @@ function playersQuiz({ quiz: q, options }: PlacedQuiz): Quiz {
 export const PLAYERS_QUIZZES: readonly PlacedQuiz[] = [
   {
     quiz: { kind: "bon-base", players: 4 },
-    options: ["240점", "60점", "80점"],
+    options: ["240점", "80점", "60점"],
   },
   {
-    quiz: { kind: "worth-get", players: 4, mine: "hongdan" },
-    options: ["30점", "90점", "60점", "120점"],
+    quiz: { kind: "worth-net", players: 4, mine: "choyak", theirs: "pungyak" },
+    options: ["+40점", "+60점", "+20점", "0점"],
   },
   {
-    quiz: { kind: "bon-diff", players: 2 },
-    options: ["+120점", "0점", "+40점"],
+    quiz: { kind: "bon-diff", players: 4 },
+    options: ["0점", "−20점", "−40점"],
   },
   {
     quiz: { kind: "worth-net", players: 4, mine: "choyak", theirs: "hongdan" },
-    options: ["−30점", "−10점", "+60점", "+50점", "+10점", "+30점"],
+    options: ["+60점", "−10점", "+10점", "−30점", "+50점", "+30점"],
   },
   {
-    quiz: {
-      kind: "bon-total-who",
-      players: 3,
-      game: 1_850_002,
-      cards: 85,
-    },
-    options: ["셋이서", "인원과 상관없어요", "어느 인원도 아니에요", "넷이서"],
+    quiz: { kind: "bon-total", players: 2, game: 1_800_129, cards: 95 },
+    options: ["+95점", "−25점", "+15점", "−145점"],
   },
   {
-    quiz: { kind: "worth-who", players: 3, mine: "choyak" },
-    options: ["인원과 상관없어요", "어느 인원도 아니에요", "둘이서", "셋이서"],
+    quiz: { kind: "worth-who", players: 2, mine: "choyak" },
+    options: ["둘이서", "어느 인원도 아니에요", "인원과 상관없어요"],
   },
   {
-    quiz: { kind: "bon-who", players: 2 },
-    options: ["어느 인원도 아니에요", "셋이서", "둘이서"],
+    quiz: { kind: "bon-total", players: 4, game: 1_900_019, cards: 50 },
+    options: ["+50점", "−30점", "−190점", "−10점"],
   },
   {
-    quiz: { kind: "worth-who", players: 4, mine: "choyak" },
-    options: ["넷이서", "셋이서", "어느 인원도 아니에요"],
+    quiz: { kind: "worth-who", players: 4, mine: "hongdan" },
+    options: ["어느 인원도 아니에요", "셋이서", "넷이서"],
   },
 ];
 

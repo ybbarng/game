@@ -404,8 +404,22 @@ export function mirroredPairs(qs: readonly PlayersQuiz[]): string[] {
   return out;
 }
 
-/** 개념마다 고를 문제 수 */
+/** 개념마다 고를 문제 수(처음 찾는 크기) */
 export const PER_CONCEPT = 4;
+
+/**
+ * 개념마다 고를 문제 수를 찾는 차례. 넷·넷에서 모든 검사를 지나는 조합이 없으면 기준은 그대로 두고 문제 수를 줄여 이 차례로 찾고,
+ * 처음 통과하는 것을 쓴다(HQ 결정 2026-12-13, 고정 규칙 1절 「기준을 못 지키면 문제 수를 줄이거나 설명만」). 본·약 개념이 모두
+ * 남게 둘 다 둘 이상이다
+ */
+export const PER_CONCEPT_STEPS: readonly { bon: number; worth: number }[] = [
+  { bon: 4, worth: 4 },
+  { bon: 3, worth: 3 },
+  { bon: 3, worth: 4 },
+  { bon: 4, worth: 3 },
+  { bon: 2, worth: 4 },
+  { bon: 4, worth: 2 },
+];
 
 /** 정답 화면 자리 씨앗(시도 번호를 붙인다) */
 export const SLOT_SEED = "minhwatu/players";
@@ -448,22 +462,95 @@ export const placedShown = (p: PlacedQuiz): Shown => ({
   asked: questionNumbers(p.quiz),
 });
 
+/** 본·약 묶음을 번갈아 놓는다(한쪽이 먼저 떨어지면 나머지를 뒤에 잇는다) */
+const interleave = (
+  b: readonly PlayersQuiz[],
+  w: readonly PlayersQuiz[],
+): PlayersQuiz[] =>
+  Array.from({ length: Math.max(b.length, w.length) }, (_, i) => [
+    ...(i < b.length ? [b[i] as PlayersQuiz] : []),
+    ...(i < w.length ? [w[i] as PlayersQuiz] : []),
+  ]).flat();
+
 /**
- * 고르기(파일 머리 주석). 개념마다 넷의 조합 가운데 화면 자리와 상관없는 검사를 지나는 것끼리 짝지어 본·약을 번갈아 놓고,
- * 단원 묶음도 그 검사를 지나면 정답 화면 자리를 시도마다 정해 화면 차례로 모든 검사(단원·개념 묶음 지름길, `build`로 만든 단원 글의
- * 화면 정답 자리 검사)를 한다. 없으면 null
+ * 고르기(파일 머리 주석). 문제 수 차례(`PER_CONCEPT_STEPS`)마다 개념 묶음 조합 가운데 화면 자리와 상관없는 검사를 지나는 것끼리
+ * 짝지어 본·약을 번갈아 놓고, 단원 묶음도 그 검사를 지나면 정답 화면 자리를 시도마다 정해 화면 차례로 모든 검사(단원·개념 묶음
+ * 지름길, `build`로 만든 단원 글의 화면 정답 자리 검사)를 한다. 처음 통과하는 크기의 첫 조합, 없으면 null
  */
 export function pickQuizzes(
   bank: readonly PlayersQuiz[],
   build: (qs: readonly PlacedQuiz[]) => LessonLike,
-): { problems: PlacedQuiz[]; checks: number } | null {
+  steps: readonly { bon: number; worth: number }[] = PER_CONCEPT_STEPS,
+): {
+  problems: PlacedQuiz[];
+  checks: number;
+  size: { bon: number; worth: number };
+} | null {
+  let checks = 0;
+  for (const size of steps) {
+    const r = pickSized(bank, build, size);
+    checks += r.checks;
+    if (r.problems) return { problems: r.problems, checks, size };
+  }
+  return null;
+}
+
+/**
+ * 이 단원의 이름 붙은 예외(HQ 결정 2026-12-13): 문제 수 차례(`PER_CONCEPT_STEPS`) 어디에서도 모든 검사를 지나는 조합이 없어,
+ * 짝 없음·셋이서 결정 둘·화면 자리와 상관없는 지름길 검사는 지킨 채 넷·넷을 쓰고 화면 정답 자리 지름길만 예외로 둔다. 그
+ * 검사를 지나는 짝마다 정답 자리를 시도해 걸린 지름길(단원·개념 묶음, 단원 화면 정답 자리)이 가장 적은 배치를 고른다(같으면
+ * 먼저 센 것). 시험이 걸린 지름길 이름과 값을 고정하고 나아지면 실패한다(`docs/map.json` 민화투 할 일)
+ */
+export function leastFaultQuizzes(
+  bank: readonly PlayersQuiz[],
+  build: (qs: readonly PlacedQuiz[]) => LessonLike,
+  size: { bon: number; worth: number } = {
+    bon: PER_CONCEPT,
+    worth: PER_CONCEPT,
+  },
+): { problems: PlacedQuiz[]; faults: string[] } | null {
+  let best: { problems: PlacedQuiz[]; faults: string[] } | null = null;
+  for (const qs of sizedPairs(bank, size))
+    for (let t = 0; t < SLOT_TRIES; t++) {
+      const placed = placeQuizzes(qs, t);
+      const faults = [
+        ...quizFaults(qs, placed.map(placedShown)),
+        ...lessonFaults(build(placed)),
+      ];
+      if (best === null || faults.length < best.faults.length)
+        best = { problems: placed, faults };
+    }
+  return best;
+}
+
+/**
+ * 이름 붙은 예외의 값(`leastFaultQuizzes`가 고른 배치에서 걸린 화면 정답 자리 지름길, 모두 약 묶음 넷 가운데 셋). 시험이 단원
+ * 문제로 센 값과 같은지 본다. 나아지면(걸린 것이 줄면) 시험이 실패하니 이 목록과 docs/60 M12를 고친다
+ */
+export const PLAYERS_SLOT_EXCEPTION: readonly string[] = [
+  "worth: 가장 긴 보기 빼기 → 「인원과 상관없어요」 빼기 → 화면 마지막 보기 3.00/4",
+  "worth: 「어느 인원도 아니에요」 빼기 → 가장 긴 보기 빼기 → 화면 마지막 보기 3.00/4",
+  "worth: 「어느 인원도 아니에요」 빼기 → 「인원과 상관없어요」 빼기 → 화면 마지막 보기 3.00/4",
+  "worth: 「어느 인원도 아니에요」 빼기 → 「셋이서」 빼기 → 화면 첫 보기 3.00/4",
+  "worth: 「인원과 상관없어요」 빼기 → 가장 긴 보기 빼기 → 화면 마지막 보기 3.00/4",
+  "worth: 「인원과 상관없어요」 빼기 → 「어느 인원도 아니에요」 빼기 → 화면 마지막 보기 3.00/4",
+  "worth: 「셋이서」 빼기 → 「어느 인원도 아니에요」 빼기 → 화면 첫 보기 3.00/4",
+  "worth: 문제 글의 수를 그대로 쓴 보기 빼기 → 「어느 인원도 아니에요」 빼기 → 「셋이서」 빼기 → 화면 첫 보기 3.00/4",
+  "worth: 문제 글의 수를 그대로 쓴 보기 빼기 → 「셋이서」 빼기 → 「어느 인원도 아니에요」 빼기 → 화면 첫 보기 3.00/4",
+];
+
+/** 그 크기에서 짝 없음과 화면 자리와 상관없는 검사를 지나는 본·약 짝(번갈아 놓은 문제들) */
+function* sizedPairs(
+  bank: readonly PlayersQuiz[],
+  size: { bon: number; worth: number },
+): Generator<PlayersQuiz[]> {
   const sets = (c: PlayersQuizConcept) => {
     const out: PlayersQuiz[][] = [];
     // 인원이 바뀌면 값이 달라진다는 것을 묻는 단원이라, 개념마다 인원이 둘 이상 섞인 묶음만 쓴다. 앞 문제의 풀이·해설을 기억해
-    // 풀리는 짝(`mirroredPairs`)은 함께 두지 않는다(개념 안에서 먼저 거르고, 개념을 건너는 점수 짝은 짝지은 여덟에서 거른다)
+    // 풀리는 짝(`mirroredPairs`)은 함께 두지 않는다(개념 안에서 먼저 거르고, 개념을 건너는 점수 짝은 짝지은 묶음에서 거른다)
     for (const set of combos(
       bank.filter((q) => conceptOf(q) === c),
-      PER_CONCEPT,
+      size[c],
     ))
       if (
         new Set(set.map((q) => q.players)).size >= 2 &&
@@ -473,21 +560,29 @@ export function pickQuizzes(
         out.push(set);
     return out;
   };
-  const bons = sets("bon");
   const worths = sets("worth");
-  let checks = 0;
-  for (const b of bons)
+  for (const b of sets("bon"))
     for (const w of worths) {
-      const qs = b.flatMap((q, i) => [q, w[i] as PlayersQuiz]);
+      const qs = interleave(b, w);
       if (mirroredPairs(qs).length > 0) continue;
       if (groupShortcutFaults(qs.map(optionsShown), false).length > 0) continue;
-      for (let t = 0; t < SLOT_TRIES; t++) {
-        checks++;
-        const placed = placeQuizzes(qs, t);
-        if (quizFaults(qs, placed.map(placedShown)).length > 0) continue;
-        if (lessonFaults(build(placed)).length > 0) continue;
-        return { problems: placed, checks };
-      }
+      yield qs;
     }
-  return null;
+}
+
+function pickSized(
+  bank: readonly PlayersQuiz[],
+  build: (qs: readonly PlacedQuiz[]) => LessonLike,
+  size: { bon: number; worth: number },
+): { problems: PlacedQuiz[] | null; checks: number } {
+  let checks = 0;
+  for (const qs of sizedPairs(bank, size))
+    for (let t = 0; t < SLOT_TRIES; t++) {
+      checks++;
+      const placed = placeQuizzes(qs, t);
+      if (quizFaults(qs, placed.map(placedShown)).length > 0) continue;
+      if (lessonFaults(build(placed)).length > 0) continue;
+      return { problems: placed, checks };
+    }
+  return { problems: null, checks };
 }

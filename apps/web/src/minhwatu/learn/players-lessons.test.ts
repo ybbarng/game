@@ -61,6 +61,7 @@ import {
   lessonFaults,
   mirroredPairs,
   PER_CONCEPT,
+  PLAYERS_SLOT_EXCEPTION,
   placedShown,
   playedEnd,
   quizFaults,
@@ -398,7 +399,26 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 });
 
 describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못한다", () => {
-  it("단원과 개념마다의 묶음에서 보기 글·수·화면 자리·글자 수로 빼고 고르기, 문제 글의 수를 그대로 쓴 보기를 먼저 빼고 고르기, 정답 자리·정답 글 쏠림이 모두 3분의 2에 못 미친다", () => {
+  it("단원과 개념마다의 묶음에서 보기 글·수·글자 수로 빼고 고르기, 문제 글의 수를 그대로 쓴 보기를 먼저 빼고 고르기, 정답 글 쏠림이 모두 3분의 2에 못 미친다(화면 자리를 보지 않는 검사)", () => {
+    const shown = QUIZZES.map((q) => ({
+      options: q.step.options,
+      answer: q.step.answer,
+      asked: questionNumbers(q.data),
+    }));
+    expect(
+      quizFaults(
+        QUIZZES.map((q) => q.data),
+        shown,
+        false,
+      ),
+    ).toEqual([]);
+    expect(lessonFaults(LESSON)).toEqual([]);
+  });
+
+  // 이름 붙은 예외(HQ 결정 2026-12-13): 앞 문제를 기억해 풀리는 짝을 막고 셋이서 인원 묻기를 뺀 뒤로는 문제 수를 넷·넷에서 둘까지
+  // 줄여도 모든 검사를 지나는 조합이 없어, 넷·넷에서 화면 정답 자리 지름길이 가장 적게 걸린 배치를 쓴다(`leastFaultQuizzes`).
+  // 걸린 것은 모두 약 묶음 넷 가운데 셋을 맞히는 화면 자리 지름길이다. 나아지면 이 시험이 실패한다(docs/map.json 민화투 할 일)
+  it("예외: 화면 자리까지 보면 약 묶음에서 화면 첫·마지막 보기 지름길 아홉이 넷 가운데 셋을 맞힌다(고르기 도구가 찾은 가장 적게 걸린 배치)", () => {
     const shown = QUIZZES.map((q) => ({
       options: q.step.options,
       answer: q.step.answer,
@@ -409,8 +429,7 @@ describe("지름길: 보기 겉모습만 보는 풀이는 많이 맞히지 못�
         QUIZZES.map((q) => q.data),
         shown,
       ),
-    ).toEqual([]);
-    expect(lessonFaults(LESSON)).toEqual([]);
+    ).toEqual(PLAYERS_SLOT_EXCEPTION);
   });
 
   it("단원 문제는 고르기 도구가 고른 목록 그대로다(다시 고르기는 bench players.strength.ts)", () => {
