@@ -119,7 +119,7 @@ export function explainFacts(
       const recaptures = legalMoves(after).filter((r) => r.to === move.to);
       if (recaptures.length === 0) out.push("흑이 정답 칸을 잡을 수 없음");
       const line = explainTactic(pos, move, tactic)[1] ?? "";
-      if (line.includes("노리는 수가 없어요")) out.push("다음 수가 없는 해설");
+      if (line.includes("노리는 수가 없어")) out.push("다음 수가 없는 해설");
       break;
     }
     case "xray": {
@@ -130,14 +130,14 @@ export function explainFacts(
       const mid = between(w, move.to).filter((s) => after.board[s] !== "");
       if (mid.length !== 1 || mid[0] !== guard)
         out.push(
-          `정답 뒤 판: ${name(w)}와 ${name(move.to)} 사이가 ${name(guard)} 하나가 아님`,
+          `정답 뒤 판: ${name(w)}·${name(move.to)} 사이 · ${name(guard)} 하나가 아님`,
         );
       const r = legalMoves(after).find(
         (x) => x.from === guard && x.to === move.to,
       );
       if (!r) out.push(`${name(guard)} · ${name(move.to)} 잡는 수 없음`);
       else if (!attacksFrom(applyMove(after, r).board, w).includes(move.to))
-        out.push(`${name(guard)}가 잡은 뒤 ${name(w)} · 다시 잡지 못함`);
+        out.push(`${name(guard)} 잡은 뒤 ${name(w)} · 다시 잡지 못함`);
       break;
     }
     case "trapped": {
@@ -154,7 +154,7 @@ export function explainFacts(
         const back =
           after.board[to] === "" ? 0 : VALUE[after.board[to]?.[1] as Kind];
         if (bestCaptureSee(asTurn(next, "w"), to) <= back)
-          out.push(`${name(to)}로 가면 · 흑이 손해 보지 않음`);
+          out.push(`${name(to)} 칸 · 흑이 손해 보지 않음`);
       }
       break;
     }
@@ -183,7 +183,7 @@ export function explainFacts(
       if (line.length > 0) out.push("겹친 두 기물 사이에 기물이 있음");
       const take = { from: front, to: target };
       if (see(after.board, take) <= 0)
-        out.push(`${name(front)}가 ${name(target)} 잡아 이득 아님`);
+        out.push(`${name(front)} · ${name(target)} 잡아 이득 아님`);
       const alone = after.board.map((c, i) => (i === rear ? "" : c));
       if (see(alone, take) > 0)
         out.push(`${name(rear)} 없이도 ${name(target)} 잡아 이득`);
