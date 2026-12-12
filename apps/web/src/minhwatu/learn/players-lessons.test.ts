@@ -64,6 +64,7 @@ import {
   PLAYERS_SLOT_EXCEPTION,
   placedShown,
   playedEnd,
+  quizBank,
   quizFaults,
   withoutAsked,
 } from "./players-quiz-suite";
@@ -377,6 +378,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       expect(
         QUIZZES.filter((q) => asksWho(q.data) && q.data.players === 3),
       ).toEqual([]);
+      expect(quizBank().every(bankAllows)).toBe(true);
     });
 
     it("짝이 아닌 것: 인원이 다른 약 값, 인원이 다른 본, 인원을 묻지 않는 문제끼리", () => {

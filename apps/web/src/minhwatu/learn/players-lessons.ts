@@ -2,8 +2,9 @@
  * 민화투 배우기 고급 판단 「인원에 따라」 단원(docs/60-curriculum-minhwatu.md 4절, M12).
  * - 설명 쪽 → 퀴즈(엔진이 센 숫자) → 컴퓨터와 실전(둘이서·넷이서 미션).
  * - 퀴즈는 본과 내 약 하나의 값 두 개념이다(players-quiz.ts). 보기는 정답과 이름 붙은 틀린 셈이 낸 답뿐이고 차례 없는 보기다.
- *   문제와 화면 차례(공용 `answerSlots`로 정한 정답 자리)는 고르기 도구(players-quiz-suite.ts `pickQuizzes`)가 개념 짝·지름길·정답
- *   자리 기준을 지나는 것으로 골랐고, bench players.strength.ts가 같은 도구로 다시 고른다.
+ *   문제와 화면 차례(공용 `answerSlots`로 정한 정답 자리)는 고르기 도구(players-quiz-suite.ts)가 골랐다. 모든 기준을 지나는
+ *   조합이 없어(`pickQuizzes`가 null) 화면 정답 자리 지름길이 가장 적게 걸린 배치(`leastFaultQuizzes`)를 쓰고, 걸린 지름길은
+ *   이름 붙은 예외(`PLAYERS_SLOT_EXCEPTION`)다. bench players.strength.ts가 같은 도구로 다시 고른다.
  * - 「인원에 따라 고를 카드가 바뀐다」는 판단 문제는 두지 않았다. 굴려 보기와 고수 컴퓨터가 함께 가리키는 후보는 모두 정답이
  *   「가져오는 카드 점수가 가장 큰 보기」라 지름길 기준을 지키는 묶음을 만들 수 없었다(bench players.strength.ts, 기록
  *   players-bench.json). 그래서 설명 쪽에서만 가르치고, 그 쪽의 조사 숫자는 기록에서 읽는다.
@@ -358,7 +359,8 @@ function playersQuiz({ quiz: q, options }: PlacedQuiz): Quiz {
 }
 
 /**
- * 문제(고르기 도구 `pickQuizzes`가 고른 차례, 시험이 같은 도구로 다시 골라 견준다). 본 문제와 약 문제가 번갈아 온다.
+ * 문제(고르기 도구 `leastFaultQuizzes`가 고른 차례, `pickQuizzes`는 조합을 내지 못한다. bench가 같은 도구로 다시 골라 견준다).
+ * 본 문제와 약 문제가 번갈아 온다.
  * 판 점수 문제의 `game`은 컴퓨터 중수끼리 친 판의 씨앗이고 `cards`는 그 판 끝의 내 카드 점수다(시험이 다시 둬 본다)
  */
 export const PLAYERS_QUIZZES: readonly PlacedQuiz[] = [
