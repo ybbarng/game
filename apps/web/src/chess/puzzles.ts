@@ -314,9 +314,9 @@ const TACTIC_SETS: readonly {
         line: ["Kc5", "Nxf7"],
       },
       {
-        fen: "8/8/8/K1k5/5Q2/8/6b1/8 w - - 0 30",
-        solution: "Qf2+",
-        line: ["Kd5", "Qxg2+"],
+        fen: "R7/8/3K3n/7b/B1Q5/8/P4kP1/8 w - - 0 30",
+        solution: "Qh4+",
+        line: ["Kxg2", "Qxh5"],
       },
       {
         fen: "8/8/n5k1/8/1R1N4/8/Kp6/8 w - - 0 30",
@@ -366,9 +366,9 @@ const TACTIC_SETS: readonly {
         line: ["Kh8", "Rxg5"],
       },
       {
-        fen: "5N2/8/8/8/1R6/1R6/K5P1/5qk1 w - - 0 30",
-        solution: "Rb1",
-        line: ["Qxb1+", "Rxb1+"],
+        fen: "8/3k4/8/8/1B3K2/1P1b4/4R3/5N2 w - - 0 30",
+        solution: "Rd2",
+        line: ["Ke6", "Rxd3"],
       },
       {
         fen: "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30",
@@ -450,9 +450,9 @@ const TACTIC_SETS: readonly {
         line: ["Kf6", "Bxd3"],
       },
       {
-        fen: "4q3/1rB5/3R1r2/4k3/8/1P6/8/KN3b1n w - - 0 30",
-        solution: "Rd8+",
-        line: ["Rxc7", "Rxe8+"],
+        fen: "r7/5KB1/5R2/3n2q1/3k4/4N3/7r/7B w - - 0 30",
+        solution: "Rg6+",
+        line: ["Kxe3", "Rxg5"],
       },
       {
         fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
@@ -479,9 +479,9 @@ const MORE_TACTIC_SETS: readonly {
     puzzles: [
       // 룩·비숍·퀸으로 지키는 기물을 잡는다(첫째·둘째·넷째·일곱째는 2026-12-13 다시 고른 판, docs/26 6절 「기존 전술 묶음 다시 고르기」)
       {
-        fen: "8/N3B3/1r3n2/3R2R1/K5b1/8/4kP2/n7 w - - 0 30",
-        solution: "Bxf6",
-        line: ["Rxf6", "Rxg4"],
+        fen: "K7/4k1rb/P7/B2n4/n7/3r3R/8/7B w - - 0 30",
+        solution: "Rxd3",
+        line: ["Bxd3", "Bxd5"],
       },
       {
         fen: "5K2/4Rp2/1nb2N2/3rn3/8/4b1P1/2BR4/k7 w - - 0 30",
@@ -494,9 +494,9 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Nxe4", "Rxg4"],
       },
       {
-        fen: "8/K5B1/2k5/4b3/4r3/n7/2P3Rn/8 w - - 0 30",
-        solution: "Bxe5",
-        line: ["Rxe5", "Rxh2"],
+        fen: "6K1/2kn4/7B/1p2bB2/8/4R3/r7/8 w - - 0 30",
+        solution: "Bxd7",
+        line: ["Kxd7", "Rxe5"],
       },
       {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
@@ -509,9 +509,9 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Kxd4", "Qxc2"],
       },
       {
-        fen: "4R3/b1K2k1B/2n1r3/8/8/8/7B/3r4 w - - 0 30",
-        solution: "Rxe6",
-        line: ["Kxe6", "Kxc6"],
+        fen: "2r5/1b2k3/2Bn4/4B1p1/5p2/R7/3K3N/8 w - - 0 30",
+        solution: "Bxd6+",
+        line: ["Ke6", "Bxb7"],
       },
       {
         fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
@@ -541,9 +541,9 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Qxd6+", "Kxg5"],
       },
       {
-        fen: "RR6/3q4/1bk5/8/6Q1/7r/8/K1n5 w - - 0 30",
-        solution: "Rxb6+",
-        line: ["Kxb6", "Qxd7"],
+        fen: "6Q1/2bk4/4q3/R7/5r2/8/2R3n1/2K1n3 w - - 0 30",
+        solution: "Rxc7+",
+        line: ["Kxc7", "Qxe6"],
       },
       {
         fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
@@ -561,9 +561,9 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Rxa8", "Bxb6"],
       },
       {
-        fen: "2q5/8/Q7/3K3P/8/3R4/4rb2/2rn3k w - - 0 30",
-        solution: "Qxc8",
-        line: ["Rxc8", "Rxd1+"],
+        fen: "1r6/1B5b/1kn5/8/1n6/6Q1/8/1RN2K2 w - - 0 30",
+        solution: "Rxb4+",
+        line: ["Nxb4", "Qxb8"],
       },
     ],
   },

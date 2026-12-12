@@ -88,14 +88,17 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
   it("전술마다 후보를 모아 바꿀 문제를 고른다", () => {
     const tactics = (process.env.SELECT_TACTICS?.split(",") ??
       Object.keys(USED)) as Tactic[];
-    const allFens = CHESS_PUZZLE_SETS.flatMap((s) =>
-      s.puzzles.flatMap((p) => (p.kind === "tactic" ? [p.fen] : [])),
-    );
     for (const t of tactics) {
       const used = USED[t];
       const replaced = process.env.SELECT_REPLACE
         ? process.env.SELECT_REPLACE.split(",")
         : (used?.replaced ?? []);
+      // 피할 판: 다른 문제 모두(바꿀 자리에 지금 든 판은 빼야 그대로 돌렸을 때 같은 판을 다시 고른다)
+      const allFens = CHESS_PUZZLE_SETS.flatMap((s) =>
+        s.puzzles.flatMap((p) =>
+          p.kind === "tactic" && !replaced.includes(p.id) ? [p.fen] : [],
+        ),
+      );
       const seeds = process.env.SELECT_SEEDS
         ? process.env.SELECT_SEEDS.split(",").map(Number)
         : (used?.seeds ?? [1]);
