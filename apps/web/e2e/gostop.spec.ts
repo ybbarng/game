@@ -229,8 +229,8 @@ test(
     // 배우기 진행은 크기와 상관없다(공통 배우기 화면의 배치는 tutorial.spec이 세 크기로 본다)
     await page.goto("/gostop");
     await page.getByRole("button", { name: /고스톱 배우기/ }).click();
-    // 화투패 익히기 4단원 + 고스톱 20단원(한 차례 셋·점수 세기 셋·정산 셋·기본 전략 셋·남은 패 세기와 확률 둘 포함)
-    await expect(page.getByText("0/24")).toBeVisible();
+    // 화투패 익히기 4단원 + 고스톱 22단원(한 차례 셋·점수 세기 셋·정산 셋·기본 전략 셋·남은 패 세기와 확률 둘·고급 판단 둘 포함)
+    await expect(page.getByText("0/26")).toBeVisible();
     await page.getByRole("button", { name: /고스톱은 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();
