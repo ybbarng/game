@@ -42,6 +42,7 @@ import {
   hangingAtStart,
   lineProblems,
   scoreAfter,
+  stalemateReplies,
 } from "./tactic-gain";
 import {
   checkersAfter,
@@ -291,6 +292,7 @@ function olderCandidateOf(
     }
     if (hangingAtStart(pos).length > 0) return null;
     if (explainFacts(pos, move, tactic).length > 0) continue;
+    if (stalemateReplies(pos, move).length > 0) continue;
     stage("5 공짜 기물·해설");
     const best = scoreAfter(pos, move);
     if (Math.abs(best) >= MATE / 2) continue;

@@ -834,7 +834,12 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
     case "discovered":
       return [
         `${head}: 길이 열려 ${subjOf(after, shape.by)} ${targets}${hasBatchim(KIND_NAMES[(after[shape.targets.at(-1) as number] as string)[1] as Kind]) ? "을" : "를"} 노려요(발견 공격).`,
-        "옮긴 기물도 다른 곳을 노려, 흑은 두 노림을 한 번에 막지 못해요.",
+        `옮긴 ${mover}도 흑 ${obj(
+          attacksFrom(after, move.to)
+            .filter((t) => isBlack(after[t]) && after[t]?.[1] !== "P")
+            .map((t) => named(after, t))
+            .join("·"),
+        )} 노려, 흑은 두 노림을 한 번에 막지 못해요.`,
       ];
     case "undermining": {
       const guarded = named(pos.board, shape.targets[0] as number);
@@ -860,7 +865,8 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       ];
     }
     case "intermezzo": {
-      const left = named(pos.board, shape.targets[0] as number);
+      // 남겨 둔 기물이 여럿이면 모두 말한다(주된 수순이 그 가운데 어느 것을 잡아도 해설과 맞게)
+      const left = shape.targets.map((t) => named(pos.board, t)).join("·");
       return [
         `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
         `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,

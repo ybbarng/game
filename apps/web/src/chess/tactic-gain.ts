@@ -4,6 +4,7 @@ import { evaluate, negamax, newContext, see, VALUE } from "@game/chess-ai";
 import {
   applyMove,
   type Board,
+  inCheck,
   type Kind,
   legalMoves,
   type Move,
@@ -150,6 +151,21 @@ export function lineProblems(
   return out;
 }
 
+/**
+ * 정답 뒤 흑이 두면 백이 바로 스테일메이트(둘 수가 없는데 체크가 아님)가 되는 받기들(기보). 기물 값만 센 탐색은 스테일메이트를 0으로
+ * 세어, 기물이 모자란 백에게는 흑이 그 받기를 피하는 것이 「이득」처럼 보인다(2026-12-13 독자 점검: Qe6+ 뒤 Qxe6이 스테일메이트라
+ * 흑이 퀸을 버리고 피함). 이런 판은 전술이 아니라 스테일메이트 덕에 얻는 판이라 쓰지 않는다
+ */
+export function stalemateReplies(pos: Position, move: Move): string[] {
+  const after = applyMove(pos, move);
+  return legalMoves(after).flatMap((r) => {
+    const next = applyMove(after, r);
+    return legalMoves(next).length === 0 && !inCheck(next.board, "w")
+      ? [moveToSan(after, r)]
+      : [];
+  });
+}
+
 /** 그 칸을 노리는(지키는) 한 편 기물 칸들. 그 칸에 선 기물 자신은 빼고, 지금 판의 줄 막힘대로 센다 */
 function guardsOf(board: Board, at: number, side: Side): number[] {
   return board.flatMap((cell, from) =>
@@ -242,17 +258,18 @@ export function explainFacts(
       unguarded(after.board, target, "정답 뒤 판");
       break;
     case "intermezzo": {
-      const cell = pos.board[target];
-      if (
-        !legalMoves(pos).some((m) => m.to === target && see(pos.board, m) > 0)
-      )
-        out.push(`처음 판: ${name(target)} · 잡아서 이득인 수 없음`);
-      for (const r of legalMoves(after)) {
-        const board = applyMove(after, r).board;
-        if (board[target] !== cell || guardsOf(board, target, "w").length === 0)
-          out.push(
-            `${moveToSan(after, r)} 뒤: ${name(target)} · 남아서 백이 잡는다는 해설과 다름`,
-          );
+      // 해설이 남겨 둔 기물 모두를 말하므로 하나하나 본다
+      for (const t of shape.targets) {
+        const cell = pos.board[t];
+        if (!legalMoves(pos).some((m) => m.to === t && see(pos.board, m) > 0))
+          out.push(`처음 판: ${name(t)} · 잡아서 이득인 수 없음`);
+        for (const r of legalMoves(after)) {
+          const board = applyMove(after, r).board;
+          if (board[t] !== cell || guardsOf(board, t, "w").length === 0)
+            out.push(
+              `${moveToSan(after, r)} 뒤: ${name(t)} · 남아서 백이 잡는다는 해설과 다름`,
+            );
+        }
       }
       break;
     }

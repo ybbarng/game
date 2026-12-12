@@ -18,6 +18,7 @@ import {
   gainProblems,
   hangingAtStart,
   scoreAfter,
+  stalemateReplies,
 } from "./tactic-gain";
 import {
   explainTactic,
@@ -170,7 +171,7 @@ export function tacticSuite(
 
     if (material)
       it.each(rows)(
-        "%s: 처음부터 공짜로 노려진 흑 기물이 없고(중간 수 말고), 정답은 7번째 가로줄 폰의 승급으로도 풀리는 수가 아니며, 갇힌 기물은 정답 뒤 흑이 잡아 이득을 보는 백 기물도 없다",
+        "%s: 처음부터 공짜로 노려진 흑 기물이 없고(중간 수 말고), 정답은 7번째 가로줄 폰의 승급으로도 풀리는 수가 아니며, 흑의 받기가 백을 바로 스테일메이트로 만들지 않고, 갇힌 기물은 정답 뒤 흑이 잡아 이득을 보는 백 기물도 없다",
         (_id, p) => {
           const { position } = puzzleState(p);
           // 중간 수는 「지금 잡으면 이득인 흑 기물」을 두고 체크부터 하는 전술이라 그 기물이 공짜일 수 있다(모양 판정이 본다)
@@ -179,6 +180,8 @@ export function tacticSuite(
           expect(
             OTHER_READINGS.promotion.blind(position, solutionMove(p)),
           ).toBe(false);
+          // 흑의 받기가 백을 바로 스테일메이트로 만들지 않는다(스테일메이트 덕에 얻는 판이 아니다)
+          expect(stalemateReplies(position, solutionMove(p))).toEqual([]);
           if (p.tactic === "trapped")
             expect(exposedAfter(position, solutionMove(p))).toEqual([]);
         },

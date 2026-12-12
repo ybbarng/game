@@ -1,5 +1,5 @@
 {
-  "source": "fe48dd4c09b0c6a0",
+  "source": "c7b5fde0fb7de590",
   "cases": [
     {
       "id": "fork-1",
@@ -11,10 +11,10 @@
     },
     {
       "id": "fork-2",
-      "fen": "7K/3Q4/7k/7n/8/8/4q1n1/2b5 w - - 0 30",
-      "solution": "Qe6+",
-      "line": ["Kg5", "Qxe2"],
-      "gain": 900,
+      "fen": "1KN1B3/5p2/2Q2R2/8/8/k6q/8/8 w - - 0 30",
+      "solution": "Rf3+",
+      "line": ["Qxf3", "Qxf3+"],
+      "gain": 500,
       "problems": []
     },
     {
@@ -43,10 +43,10 @@
     },
     {
       "id": "fork-6",
-      "fen": "R7/8/3K3n/7b/B1Q5/8/P4kP1/8 w - - 0 30",
-      "solution": "Qh4+",
-      "line": ["Kxg2", "Qxh5"],
-      "gain": 550,
+      "fen": "8/8/8/K1k5/5Q2/8/6b1/8 w - - 0 30",
+      "solution": "Qf2+",
+      "line": ["Kd5", "Qxg2+"],
+      "gain": 330,
       "problems": []
     },
     {
