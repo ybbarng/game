@@ -24,6 +24,8 @@ import {
   yakList,
 } from "@game/minhwatu-engine";
 
+import { firstNumberIn } from "@/tutorial/option-shortcuts";
+
 import { signed } from "./settle-quiz";
 
 /** 인원을 바꾼 기본 규칙(한 판) */
@@ -305,7 +307,7 @@ export interface PlayersOption {
 
 /** 점수 글의 값(「+15점」·「−10점」·「80점」) */
 export const valueOfText = (text: string) =>
-  Number(text.replace("−", "-").replace(/[+점]/g, ""));
+  Number(text.replace("−", "-").replace(/[+,점]/g, ""));
 
 /** 보기: 정답과 틀린 셈이 낸 글. 같은 글은 하나로 합치고, 점수 꼴은 작은 값부터, 인원 꼴은 `WHO_ORDER` 차례 */
 export function quizOptionsOf(q: PlayersQuiz): PlayersOption[] {
@@ -349,10 +351,11 @@ export function questionNumbers(q: PlayersQuiz): number[] {
   }
 }
 
-/** 보기 글의 점수 크기(점수 글이 아니면 null) */
+/** 보기 글의 점수 크기(점수 글이 아니면 null, 공용 지름길 셈과 같은 셈으로 읽는다) */
 export const optionNumber = (text: string): number | null => {
-  const m = text.match(/\d+/);
-  return m ? Number(m[0]) : null;
+  const n = firstNumberIn(text);
+  // 물음 글의 점수(`questionNumbers`)는 부호 없는 크기라, 보기도 크기로 견준다(「−10점」 보기와 물음의 10이 같은 수)
+  return n === null ? null : Math.abs(n);
 };
 
 /** 그 글과 같은 보기 자리 모두 */

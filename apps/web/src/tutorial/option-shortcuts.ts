@@ -5,7 +5,8 @@
  * - 보기 글 자체(같은 글은 같은 종류): 그 보기를 고른다·뺀다. 수가 없는 글은 모두, 수가 든 글(「2장」·「40점」)은 묶음에서
  *   둘 이상의 문제에 나오는 것만 넣는다. 한 문제에만 나오는 수 글(「21장」)을 고르는 것은 그 문제 하나에 맞춘 셈이지만, 여러 문제에
  *   되풀이되는 글은 「늘 2장을 고른다」처럼 실제로 쓸 수 있는 지름길이다
- * - 보기 속 수(「8장」의 8, 수가 없는 보기는 수 셈에서 빠진다): 가장 작은·큰 것, k번째로 작은·큰 것
+ * - 보기 속 수(「8장」의 8, 천 단위 쉼표를 빼고 소수까지 읽어 「3,024개」는 3024·「2.6%」는 2.6, 수가 없는 보기는 수 셈에서
+ *   빠진다): 가장 작은·큰 것, k번째로 작은·큰 것
  * - 화면 자리: 첫·마지막, k번째
  * - 글자 수: 가장 짧은·긴 것
  * 빼기(가장 ○○한 보기를 뺀다, 그 글을 뺀다)를 두 번까지 한 뒤 남은 보기에서 고른다. 고를 것이 여럿 남으면 그 가운데
@@ -45,7 +46,12 @@
  * `rankShortcutHits`), 숫자야구 `question-lessons.test.ts`(`question-quality.ts` `shortcutChances` 2,755가지)와 「답 두 개 겹쳐
  * 읽기」 `tutorial-answers.test.ts`(개수 보기 묶음의 `rankShortcutHits`), 숫자야구 고급 「맞힐 확률 키우기」
  * `win-lessons.test.ts`(`win-chance.ts` `winShortcutHits`, 문제 글에 나온 수 빼기·고르기를 더한 4,137가지, 같은 표로 중급 두
- * 묶음도 잼, 고르기 `win-select-suite.ts`와 같은 셈), 바둑 `race-eyes.test.ts`. 개념 짝은 윷
+ * 묶음도 잼, 고르기 `win-select-suite.ts`와 같은 셈), 숫자야구 고급 「평균과 최악」 `worst-lessons.test.ts`(같은 표 4,137가지에
+ * 셈 지름길 둘 「평균 남는 후보가 가장 큰 보기」·「답 묶음이 가장 적은 보기」를 더한 4,139가지, 고르기 `worst-select-suite.ts`와
+ * 같은 셈), 숫자야구 초급 「0을 쓰는 판과 네 자리」 `tutorial-options.test.ts`(화면 차례의 글 보기 `optionShortcutHits`, 퀴즈
+ * 다섯이 기준을 못 지키는 이름 붙은 예외: 가능한 보기 차례 아흔여섯 가지 가운데 가장 덜 맞히는 값 4/5와 공용 셈이 낸 차례의 값이
+ * 같은지 본다),
+ * 바둑 `race-eyes.test.ts`. 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
@@ -155,15 +161,28 @@ export function sequenceOk(
 /* ───────────────────────── 화면 보기 지름길 ───────────────────────── */
 
 /**
+ * 보기 글 속 수 조각들(글자 그대로). 천 단위 쉼표를 빼고 읽어 「3,024개」는 3024 하나, 소수 「2.6%」는 2.6이다.
+ * 수 보기(`numberLike`)와 보기 속 수 지름길(`factsOf`)이 같은 셈으로 읽는다
+ */
+const numberPieces = (text: string): string[] =>
+  text.replaceAll(",", "").match(/-?\d+(\.\d+)?/g) ?? [];
+
+/** 보기 글 속 첫 수(없으면 null, 읽는 셈은 `numberPieces`) */
+export const firstNumberIn = (text: string): number | null => {
+  const m = numberPieces(text)[0];
+  return m === undefined ? null : Number(m);
+};
+
+/**
  * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」). 아니면 null.
  * 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
  */
 export function numberLike(options: readonly string[]): number[] | null {
   if (options.length < 2) return null;
   const parts = options.map((o) => {
-    const m = o.replaceAll(",", "").match(/-?\d+(\.\d+)?/g);
-    return m && m.length === 1
-      ? { n: Number(m[0]), rest: o.replaceAll(",", "").replace(m[0], "#") }
+    const [m, ...more] = numberPieces(o);
+    return m !== undefined && more.length === 0
+      ? { n: Number(m), rest: o.replaceAll(",", "").replace(m, "#") }
       : null;
   });
   if (parts.some((p) => p === null)) return null;
@@ -528,22 +547,19 @@ export interface OptionProblem {
 type Key = "num" | "pos" | "len";
 interface Facts extends FeatureFacts<Key> {
   text: string;
-  /** 보기 속 첫 수(없으면 null) */
+  /** 보기 속 첫 수(없으면 null, 천 단위 쉼표를 빼고 읽는다) */
   num: number | null;
   pos: number;
   len: number;
 }
 
 const factsOf = (options: readonly string[]): Facts[] =>
-  options.map((text, pos) => {
-    const m = /-?\d+/.exec(text);
-    return {
-      text,
-      num: m ? Number(m[0]) : null,
-      pos,
-      len: [...text].length,
-    };
-  });
+  options.map((text, pos) => ({
+    text,
+    num: firstNumberIn(text),
+    pos,
+    len: [...text].length,
+  }));
 
 const FEATURES: readonly FeatureDef<Key>[] = [
   { key: "num", min: "수가 가장 작은 보기", max: "수가 가장 큰 보기" },
