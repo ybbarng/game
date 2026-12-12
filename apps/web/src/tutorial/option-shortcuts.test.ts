@@ -48,6 +48,22 @@ describe("고르기와 기대값", () => {
     expect(h.get("「모두 그대로」 고르기")).toBeCloseTo(1 + 1 / 3, 9);
   });
 
+  it("보기 속 수는 천 단위 쉼표를 빼고 읽는다: 「504개」·「3,024개」·「5,040개」에서 가장 큰 수는 「5,040개」, 가장 작은 수는 「504개」", () => {
+    const options = ["3,024개", "504개", "5,040개"];
+    const big = hits([{ options, answer: 2 }]);
+    expect(big.get("수가 가장 큰 보기")).toBe(1);
+    expect(big.get("수가 가장 작은 보기")).toBe(0);
+    const small = hits([{ options, answer: 1 }]);
+    expect(small.get("수가 가장 작은 보기")).toBe(1);
+    // 쉼표 앞만 읽으면 「3,024개」가 3으로 가장 작아진다
+    expect(small.get("num 2째로 작은")).toBe(0);
+  });
+
+  it("보기 속 소수는 소수점 뒤까지 읽는다: 「2.6%」가 「2.1%」보다 크다", () => {
+    const h = hits([{ options: ["2.1%", "2.6%", "1.9%"], answer: 1 }]);
+    expect(h.get("수가 가장 큰 보기")).toBe(1);
+  });
+
   it("빼기를 이은 뒤 고른다: 가장 큰 수를 빼고 가장 큰 수를 고르면 둘째로 큰 수", () => {
     const h = hits([{ options: ["1장", "6장", "4장", "9장"], answer: 1 }]);
     expect(h.get("수가 가장 큰 보기 빼기 → 수가 가장 큰 보기")).toBe(1);

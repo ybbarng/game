@@ -160,14 +160,27 @@ export function sequenceOk(
 /* ───────────────────────── 화면 보기 지름길 ───────────────────────── */
 
 /**
+ * 보기 글 속 수 조각들(글자 그대로). 천 단위 쉼표를 빼고 읽어 「3,024개」는 3024 하나, 소수 「2.6%」는 2.6이다.
+ * 수 보기(`numberLike`)와 보기 속 수 지름길(`factsOf`)이 같은 셈으로 읽는다
+ */
+const numberPieces = (text: string): string[] =>
+  text.replaceAll(",", "").match(/-?\d+(\.\d+)?/g) ?? [];
+
+/** 보기 글 속 첫 수(없으면 null, 읽는 셈은 `numberPieces`) */
+export const firstNumberIn = (text: string): number | null => {
+  const m = numberPieces(text)[0];
+  return m === undefined ? null : Number(m);
+};
+
+/**
  * 보기마다 수가 하나씩이고 수를 뺀 나머지 글이 모두 같으면 그 수들(「2점」·「15점」, 「✦130」). 아니면 null.
  * 「1·2」처럼 수가 둘 이상이거나 글이 다른 보기(「♣8」·「♠5」)는 수 보기가 아니다
  */
 export function numberLike(options: readonly string[]): number[] | null {
   if (options.length < 2) return null;
   const parts = options.map((o) => {
-    const m = o.replaceAll(",", "").match(/-?\d+(\.\d+)?/g);
-    return m && m.length === 1
+    const m = numberPieces(o);
+    return m.length === 1
       ? { n: Number(m[0]), rest: o.replaceAll(",", "").replace(m[0], "#") }
       : null;
   });
@@ -533,22 +546,19 @@ export interface OptionProblem {
 type Key = "num" | "pos" | "len";
 interface Facts extends FeatureFacts<Key> {
   text: string;
-  /** 보기 속 첫 수(없으면 null) */
+  /** 보기 속 첫 수(없으면 null, 천 단위 쉼표를 빼고 읽는다) */
   num: number | null;
   pos: number;
   len: number;
 }
 
 const factsOf = (options: readonly string[]): Facts[] =>
-  options.map((text, pos) => {
-    const m = /-?\d+/.exec(text);
-    return {
-      text,
-      num: m ? Number(m[0]) : null,
-      pos,
-      len: [...text].length,
-    };
-  });
+  options.map((text, pos) => ({
+    text,
+    num: firstNumberIn(text),
+    pos,
+    len: [...text].length,
+  }));
 
 const FEATURES: readonly FeatureDef<Key>[] = [
   { key: "num", min: "수가 가장 작은 보기", max: "수가 가장 큰 보기" },
