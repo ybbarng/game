@@ -9,7 +9,12 @@ import {
 } from "@game/baseball-engine";
 import { describe, expect, it } from "vitest";
 
-import { hitChance, optionShortcutHits } from "@/tutorial/option-shortcuts";
+import { lessonQuizOrders } from "@/tutorial/answer-slots";
+import {
+  guessMissesEnough,
+  hitChance,
+  optionShortcutHits,
+} from "@/tutorial/option-shortcuts";
 
 import { BASEBALL_LESSONS } from "./tutorial";
 import { answerLabel } from "./tutorial-answers";
@@ -45,40 +50,48 @@ function listed(pool: string, digits: number, distinct: boolean): string[] {
 }
 const poolOf = (zero: boolean) => (zero ? "0123456789" : "123456789");
 
-/** 오개념마다 늘어놓아 센 값(곱 셈과 따로) */
+/** 오개념마다 늘어놓아 센 값(곱 셈과 따로). `first`가 있으면 그 숫자로 시작하는 것만 센다 */
 function directCount(
   rules: { digits: number; zero: boolean },
   slip?: CountSlip,
+  first?: string,
 ): number {
   const pool = poolOf(rules.zero);
-  switch (slip) {
-    case undefined:
-      return listed(pool, rules.digits, true).length;
-    case "zeroLead":
-      return listed(pool, rules.digits, true).filter((n) => !n.startsWith("0"))
-        .length;
-    case "zeroSkip":
-      return listed(poolOf(false), rules.digits, true).length;
-    case "extraFull":
-      // 앞 세 자리는 서로 다르게, 넷째부터는 모든 숫자를 다시 놓는다
-      return rules.digits <= 3
-        ? listed(pool, rules.digits, true).length
-        : listed(pool, 3, true).flatMap((p) =>
-            listed(pool, rules.digits - 3, false).map((q) => p + q),
-          ).length;
-    case "threeOnly":
-      return listed(pool, 3, true).length;
-    case "repeat":
-      return listed(pool, rules.digits, false).length;
-  }
+  const list = (() => {
+    switch (slip) {
+      case undefined:
+        return listed(pool, rules.digits, true);
+      case "zeroLead":
+        return listed(pool, rules.digits, true).filter(
+          (n) => !n.startsWith("0"),
+        );
+      case "zeroSkip":
+        return listed(poolOf(false), rules.digits, true);
+      case "extraFull":
+        // 앞 세 자리는 서로 다르게, 넷째부터는 모든 숫자를 다시 놓는다
+        return rules.digits <= 3
+          ? listed(pool, rules.digits, true)
+          : listed(pool, 3, true).flatMap((p) =>
+              listed(pool, rules.digits - 3, false).map((q) => p + q),
+            );
+      case "threeOnly":
+        return listed(pool, 3, true);
+      case "repeat":
+        return listed(pool, rules.digits, false);
+    }
+  })();
+  return list.filter((n) => first === undefined || n.startsWith(first)).length;
 }
 
 const SLIPS = Object.keys(COUNT_SLIPS) as CountSlip[];
+const nameOf = (q: OptionsQuiz) =>
+  `${q.concept}${q.first === undefined ? "" : ` ${q.first}로 시작`}`;
 const countQuizzes = OPTIONS_QUIZZES.filter((q) => q.concept !== "answers");
+const countNamed = countQuizzes.map((q) => [nameOf(q), q] as const);
 const answersQuiz = OPTIONS_QUIZZES.find(
   (q) => q.concept === "answers",
 ) as OptionsQuiz;
-const named = OPTIONS_QUIZZES.map((q) => [q.concept, q] as const);
+const named = OPTIONS_QUIZZES.map((q) => [nameOf(q), q] as const);
 const countIn = (option: string) => Number(option.replace(/[,개]/g, ""));
 
 /** 네 자리 수 하나에 모든 비밀 수를 물었을 때 실제로 나오는 답 */
@@ -107,11 +120,11 @@ describe("후보 수: 늘어놓아 센 값과 같다", () => {
   });
 
   it.each(SLIPS)(
-    "오개념 「%s」의 곱 셈은 그 오개념대로 늘어놓아 센 값과 같다(문제 두 규칙 모두)",
+    "오개념 「%s」의 곱 셈은 그 오개념대로 늘어놓아 센 값과 같다(퀴즈 넷의 규칙·첫째 자리 모두)",
     (slip) => {
-      for (const rules of [OPTION_RULES.zero, OPTION_RULES.four])
-        expect(product(countFactors(rules, slip)), JSON.stringify(rules)).toBe(
-          directCount(rules, slip),
+      for (const q of countQuizzes)
+        expect(product(countFactors(q.rules, slip, q.first)), nameOf(q)).toBe(
+          directCount(q.rules, slip, q.first),
         );
     },
   );
@@ -122,7 +135,7 @@ describe("후보 수: 늘어놓아 센 값과 같다", () => {
     expect(isValidNumber("012", { digits: 3, zero: false })).toBe(false);
     expect(
       allNumbers(OPTION_RULES.zero).filter((n) => n.startsWith("0")),
-    ).toHaveLength(9 * 8);
+    ).toHaveLength(directCount(OPTION_RULES.zero, undefined, "0"));
   });
 });
 
@@ -141,27 +154,27 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
         ? rules.digits > 3
         : true;
 
-  it.each(countQuizzes.map((q) => [q.concept, q] as const))(
-    "%s: 정답 보기는 늘어놓아 센 후보 수이고, 그 규칙에 닿는 오개념 어느 것으로 세어도 그 값이 나오지 않는다",
+  it.each(countNamed)(
+    "%s: 정답 보기는 늘어놓아 센 수이고, 그 규칙에 닿는 오개념 어느 것으로 세어도 그 값이 나오지 않는다",
     (_name, q) => {
-      const right = directCount(q.rules);
+      const right = directCount(q.rules, undefined, q.first);
       expect(countIn(q.quiz.options[q.quiz.answer] as string)).toBe(right);
       const applied = SLIPS.filter((s) => touches(q.rules, s));
       expect(applied.length).toBeGreaterThanOrEqual(3);
       for (const slip of applied)
-        expect(directCount(q.rules, slip), slip).not.toBe(right);
+        expect(directCount(q.rules, slip, q.first), slip).not.toBe(right);
       for (const slip of SLIPS.filter((s) => !touches(q.rules, s)))
-        expect(directCount(q.rules, slip), slip).toBe(right);
+        expect(directCount(q.rules, slip, q.first), slip).toBe(right);
     },
   );
 
-  it.each(countQuizzes.map((q) => [q.concept, q] as const))(
+  it.each(countNamed)(
     "%s: 오답 보기는 모두 어느 오개념으로 늘어놓아 센 값이고, 보기마다 적은 오개념 이름이 그 값을 낸다",
     (_name, q) => {
-      const c = countOptions(q.rules);
+      const c = countOptions(q.rules, q.first);
       q.quiz.options.forEach((o, i) => {
         const v = countIn(o);
-        const by = SLIPS.filter((s) => directCount(q.rules, s) === v);
+        const by = SLIPS.filter((s) => directCount(q.rules, s, q.first) === v);
         if (i === q.quiz.answer) expect(c.slips[i]).toEqual([]);
         else {
           expect(by.length, o).toBeGreaterThan(0);
@@ -171,11 +184,11 @@ describe("오답은 이름 붙은 틀린 셈에서만 나오고, 정답은 어�
       // 그 규칙에 닿는 오개념은 모두 보기에 있다(값을 골라 빼지 않는다)
       const shown = new Set(q.quiz.options.map(countIn));
       for (const s of SLIPS.filter((s) => touches(q.rules, s)))
-        expect(shown.has(directCount(q.rules, s)), s).toBe(true);
+        expect(shown.has(directCount(q.rules, s, q.first)), s).toBe(true);
     },
   );
 
-  it("나올 수 없는 답: 정답 보기만 모든 비밀 수에 물어도 나오지 않고, 오답 보기는 나오거나(2S 1B) 실제로 빠진 답이 있다(없어요)", () => {
+  it("나올 수 없는 답: 정답 보기만 모든 비밀 수에 물어도 나오지 않고, 오답 보기는 나오거나(2S 1B) 실제로 빠진 답이 있다(없음)", () => {
     const { options, answer } = answersQuiz.quiz;
     expect(options[answer]).toBe("3S 1B");
     expect(seenAnswers.has("3S 1B")).toBe(false);
@@ -206,71 +219,86 @@ describe("개념 짝: 문제는 가르치는 개념 하나 때문에 풀린다",
     },
   );
 
-  it("개념 셋이 퀴즈 하나씩이다", () => {
-    expect(OPTIONS_QUIZZES.map((q) => q.concept)).toEqual([
+  it("개념 셋: 0~9 둘, 네 자리 후보 수 둘, 나올 수 없는 답 하나", () => {
+    expect(OPTIONS_QUIZZES.map(nameOf)).toEqual([
       "zero",
+      "zero 0로 시작",
       "four",
+      "four 9로 시작",
       "answers",
     ]);
   });
 });
 
-/** 보기 차례를 바꾼 문제들: 차례 있는 보기는 원래 차례나 거꾸로, 「나올 수 없는 답」은 여섯 차례 모두 */
-function placements(): { options: string[]; answer: number }[][] {
-  const flip = (q: OptionsQuiz, reverse: boolean) => {
-    const { options, answer } = q.quiz;
-    return reverse
-      ? { options: [...options].reverse(), answer: options.length - 1 - answer }
-      : { options: [...options], answer };
-  };
-  const [zero, four] = countQuizzes as [OptionsQuiz, OptionsQuiz];
-  const { options, answer } = answersQuiz.quiz;
-  const orders = [0, 1, 2].flatMap((a) =>
-    [0, 1, 2].filter((b) => b !== a).map((b) => [a, b, 3 - a - b] as const),
-  );
-  return [false, true].flatMap((r0) =>
-    [false, true].flatMap((r1) =>
-      orders.map((o) => [
-        flip(zero, r0),
-        flip(four, r1),
-        {
-          options: o.map((k) => options[k] as string),
-          answer: o.indexOf(answer),
-        },
-      ]),
-    ),
-  );
-}
+describe("지름길: 퀴즈 다섯 묶음(화면 차례의 글 보기 지름길, 공용 optionShortcutHits)", () => {
+  const lesson = BASEBALL_LESSONS.find((l) => l.id === "out");
+  const orders = lessonQuizOrders(BASEBALL_LESSONS).get("out") ?? [];
+  /** 화면에 보이는 차례(공용 셈 `lessonQuizOrders`, 화면 `LessonPlayer`와 같다)의 보기와 정답 자리 */
+  const shown = OPTIONS_QUIZZES.map((q) => {
+    const order = orders[lesson?.steps.indexOf(q.quiz) ?? -1] as number[];
+    return {
+      options: order.map((k) => q.quiz.options[k] as string),
+      answer: order.indexOf(q.quiz.answer),
+    };
+  });
+  const hits = optionShortcutHits(shown);
 
-const strongest = (problems: { options: string[]; answer: number }[]) =>
-  Math.max(...optionShortcutHits(problems).values());
-
-describe("지름길: 퀴즈 셋 묶음(글 보기 지름길, 공용 optionShortcutHits)", () => {
-  it("보기는 단원 글이 정한 차례(placed)로 보이고, 차례 있는 개수 보기는 작은 것부터다", () => {
-    for (const q of OPTIONS_QUIZZES) expect(q.quiz.placed).toBe("options");
+  it("다섯 모두 단원 글이 차례를 정하지 않고(placed 없음) 공용 정답 자리 셈이 화면 차례를 정한다. 개수 보기는 차례 있는 보기다", () => {
+    for (const q of OPTIONS_QUIZZES) expect(q.quiz.placed).toBeUndefined();
     for (const q of countQuizzes) {
       expect(q.quiz.ordered).toBe(true);
       const values = q.quiz.options.map(countIn);
       expect(values).toEqual([...values].sort((a, b) => a - b));
     }
+    expect(answersQuiz.quiz.ordered).toBe(false);
+    for (const s of shown) expect(s.answer).toBeGreaterThanOrEqual(0);
   });
 
-  // 이름 붙은 예외: 퀴즈가 셋이라 기준(셋 가운데 2 미만)을 어느 보기 차례로도 지키지 못한다. 「num 2째로 작은」(3,024개와
-  // 「3S 1B」의 3) 같은 값 지름길이 보기 차례와 상관없이 둘을 맞힌다. 셋 묶음은 숫자야구 「답 아홉 가지」처럼 단원 전체 정답 자리
-  // 점검(tutorial-answer-slots.test.ts)으로 보고, 이 묶음만의 기준은 퀴즈를 늘릴 때 다시 본다(docs/map.json 할 일)
-  it("예외: 가능한 보기 차례 스물넷 가운데 가장 센 지름길이 가장 덜 맞히는 값은 2이고, 단원 글의 차례가 그 값이다(나아지면 이 시험이 실패한다)", () => {
-    const all = placements();
-    expect(all).toHaveLength(24);
-    const least = Math.min(...all.map(strongest));
-    expect(least).toBe(2);
-    expect(
-      strongest(
-        OPTIONS_QUIZZES.map((q) => ({
-          options: [...q.quiz.options],
-          answer: q.quiz.answer,
-        })),
-      ),
-    ).toBe(least);
+  // 이름 붙은 예외: 퀴즈가 다섯이라 기준(다섯 가운데 3.33 미만)을 어느 보기 차례로도 지키지 못한다. 개수 퀴즈 넷의 정답이 모두
+  // 보기 가운데쯤(가장 작거나 크지 않음)이고 「504개」가 세 퀴즈에 되풀이되어, 「가장 짧은 보기 빼기 → 화면 첫 보기」 같은 조합이
+  // 넷을 맞힌다. 정답 자리는 단원 글이 정하지 않고(placed 없음) 공용 셈에 맡기며, 공용 셈이 낸 차례의 값이 가능한 차례 가운데
+  // 가장 낮은 값과 같은지 본다. 퀴즈를 늘릴 때 다시 본다(docs/map.json 할 일). 나아지면 이 시험이 실패한다
+  it("예외: 가능한 보기 차례 아흔여섯 가지 가운데 가장 센 지름길이 가장 덜 맞히는 값은 4이고, 공용 셈이 낸 화면 차례의 값도 4다", () => {
+    const perms = (n: number): number[][] =>
+      n === 1
+        ? [[0]]
+        : perms(n - 1).flatMap((p) =>
+            Array.from({ length: n }, (_, at) => [
+              ...p.slice(0, at),
+              n - 1,
+              ...p.slice(at),
+            ]),
+          );
+    // 차례 있는 보기는 원래 차례나 거꾸로, 「나올 수 없는 답」은 여섯 차례 모두
+    const choices = OPTIONS_QUIZZES.map(({ quiz: q }) =>
+      q.ordered
+        ? [
+            { options: [...q.options], answer: q.answer },
+            {
+              options: [...q.options].reverse(),
+              answer: q.options.length - 1 - q.answer,
+            },
+          ]
+        : perms(q.options.length).map((p) => ({
+            options: p.map((k) => q.options[k] as string),
+            answer: p.indexOf(q.answer),
+          })),
+    );
+    let least = Number.POSITIVE_INFINITY;
+    let count = 0;
+    const walk = (i: number, acc: { options: string[]; answer: number }[]) => {
+      if (i === choices.length) {
+        count++;
+        least = Math.min(least, Math.max(...optionShortcutHits(acc).values()));
+        return;
+      }
+      for (const c of choices[i] ?? []) walk(i + 1, [...acc, c]);
+    };
+    walk(0, []);
+    expect(count).toBe(96);
+    expect(least).toBe(4);
+    expect(guessMissesEnough(least, shown.length)).toBe(false);
+    expect(Math.max(...hits.values())).toBe(least);
   });
 });
 
@@ -293,11 +321,11 @@ describe("글: 숫자와 사실은 늘어놓아 센 값과 같다", () => {
     expect(isValidNumber(example, OPTION_RULES.zero)).toBe(true);
   });
 
-  it.each(countQuizzes.map((q) => [q.concept, q] as const))(
+  it.each(countNamed)(
     "%s: 해설의 곱 셈은 늘어놓아 센 값이고, 틀린 보기마다 그 값을 낸 오개념 풀이가 있다",
     (_name, q) => {
       const text = plain(q.quiz.explain);
-      const right = directCount(q.rules);
+      const right = directCount(q.rules, undefined, q.first);
       const m = text.match(/그래서 ([\d × ]+) = ([\d,]+)개/);
       expect(m).not.toBeNull();
       const factors = (m?.[1] ?? "").split(" × ").map(Number);
@@ -327,9 +355,9 @@ describe("글: 숫자와 사실은 늘어놓아 센 값과 같다", () => {
     });
   });
 
-  it("「아웃으로 숫자 지우기」 단원 끝이 「답 아홉 가지」 다음 설명 → 퀴즈 셋이다", () => {
+  it("「아웃으로 숫자 지우기」 단원 끝이 「답 아홉 가지」 다음 설명 → 퀴즈 다섯이다", () => {
     const steps = BASEBALL_LESSONS.find((l) => l.id === "out")?.steps ?? [];
-    expect(steps.slice(-4)).toEqual([
+    expect(steps.slice(-6)).toEqual([
       OPTIONS_EXPLAIN,
       ...OPTIONS_QUIZZES.map((q) => q.quiz),
     ]);

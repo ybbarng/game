@@ -20,7 +20,7 @@ import {
   score,
 } from "@game/baseball-engine";
 
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { BaseballLesson } from "./tutorial";
 import { answerLabel } from "./tutorial-answers";
@@ -45,45 +45,58 @@ export type CountSlip =
   | "threeOnly"
   | "repeat";
 
+/** 오개념마다 이름, 어떻게 셌는지(「… 센 값」 앞에 붙는 말), 무엇을 빠뜨렸는지 */
 export const COUNT_SLIPS: Record<
   CountSlip,
-  { name: string; note: (rules: Rules) => string }
+  { name: string; how: (rules: Rules) => string; fix: (rules: Rules) => string }
 > = {
   zeroLead: {
     name: "맨 앞에 0을 두지 않음",
-    note: (rules) =>
-      `맨 앞에 0을 두지 않고 센 값이에요. ${subj(allNumbers(rules)[0] as string)} 0으로 시작해도 비밀 수가 돼요.`,
+    how: () => "맨 앞에 0을 두지 않고",
+    fix: (rules) =>
+      `${subj(allNumbers(rules)[0] as string)} 0으로 시작해도 비밀 수가 돼요.`,
   },
   zeroSkip: {
     name: "0을 쓰지 않음",
-    note: () =>
-      "0을 쓰지 않고 1~9만으로 센 값이에요. 0~9에서는 0도 다른 숫자와 똑같이 써요.",
+    how: () => "0을 쓰지 않고 1~9만으로",
+    fix: () => "0~9에서는 0도 다른 숫자와 똑같이 써요.",
   },
   extraFull: {
     name: "늘어난 자리에 숫자를 모두 놓음",
-    note: (rules) =>
-      `세 자리 셈에 넷째 자리 ${digitPool(rules).length}가지를 곱한 값이에요. 넷째 자리에도 앞 세 자리에 쓴 숫자는 다시 못 써요.`,
+    how: (rules) =>
+      `앞 세 자리 셈에 넷째 자리 ${digitPool(rules).length}가지를 곱해`,
+    fix: () => "넷째 자리에도 앞 세 자리에 쓴 숫자는 다시 못 써요.",
   },
   threeOnly: {
     name: "세 자리로 셈",
-    note: () => "세 자리일 때의 값이에요. 자리가 하나 늘면 한 번 더 곱해요.",
+    how: () => "세 자리로",
+    fix: () => "자리가 하나 늘면 한 번 더 곱해요.",
   },
   repeat: {
     name: "같은 숫자를 다시 씀",
-    note: () =>
-      "같은 숫자를 다시 쓸 수 있다고 센 값이에요. 비밀 수는 서로 다른 숫자로 이뤄져요.",
+    how: () => "같은 숫자를 다시 쓸 수 있다고 보고",
+    fix: () => "비밀 수는 서로 다른 숫자로 이뤄져요.",
   },
 };
 
 /**
  * 자리마다 놓을 수 있는 숫자 가짓수(차례대로, 곱하면 후보 수). 앞 자리에 쓴 숫자는 다시 못 써 한 자리마다 하나씩 준다.
- * `slip`을 주면 그 오개념대로 센다
+ * `slip`을 주면 그 오개념대로 센다. `first`를 주면 첫째 자리를 그 숫자로 정한 수만 센다(첫째 자리 가짓수 1, 그 숫자를 쓸 수
+ * 없거나 맨 앞 0을 두지 않는 오개념이면 0)
  */
-export function countFactors(rules: Rules, slip?: CountSlip): number[] {
+export function countFactors(
+  rules: Rules,
+  slip?: CountSlip,
+  first?: string,
+): number[] {
   const pool = digitPool(slip === "zeroSkip" ? { zero: false } : rules);
   const digits = slip === "threeOnly" ? 3 : rules.digits;
   const hasZero = pool.includes("0");
   return Array.from({ length: digits }, (_, i) => {
+    if (i === 0 && first !== undefined)
+      return !pool.includes(first) || (slip === "zeroLead" && first === "0")
+        ? 0
+        : 1;
     if (slip === "repeat") return pool.length;
     if (slip === "extraFull" && i >= 3) return pool.length;
     // 맨 앞에 0을 두지 않으면 첫째 자리는 0을 뺀 가짓수, 그 뒤로는 0이 남아 있어 하나씩 준다
@@ -99,10 +112,13 @@ export const product = (factors: readonly number[]) =>
 const factorText = (factors: readonly number[]) =>
   `${factors.join(" × ")} = ${withComma(product(factors))}개`;
 
-/** 맞는 셈. 엔진이 센 후보 수와 다르면 자료를 만들 때 실패한다 */
-export function rightCount(rules: Rules): number {
-  const n = product(countFactors(rules));
-  if (n !== allNumbers(rules).length)
+/** 맞는 셈. 엔진이 센 후보 수(`first`가 있으면 그 숫자로 시작하는 수)와 다르면 자료를 만들 때 실패한다 */
+export function rightCount(rules: Rules, first?: string): number {
+  const n = product(countFactors(rules, undefined, first));
+  const engine = allNumbers(rules).filter(
+    (x) => first === undefined || x.startsWith(first),
+  ).length;
+  if (n !== engine)
     throw new Error(`${rules.digits}자리 후보 수 셈이 엔진과 다르다`);
   return n;
 }
@@ -115,10 +131,10 @@ export interface CountOptions {
 }
 
 /** 오개념 다섯으로 센 값 가운데 정답과 다른 것만 보기로 둔다(값을 지어 채우지 않는다) */
-export function countOptions(rules: Rules): CountOptions {
-  const right = rightCount(rules);
+export function countOptions(rules: Rules, first?: string): CountOptions {
+  const right = rightCount(rules, first);
   const wrong = (Object.keys(COUNT_SLIPS) as CountSlip[])
-    .map((slip) => ({ slip, n: product(countFactors(rules, slip)) }))
+    .map((slip) => ({ slip, n: product(countFactors(rules, slip, first)) }))
     .filter((w) => w.n !== right);
   const values = [...new Set([right, ...wrong.map((w) => w.n)])].sort(
     (a, b) => a - b,
@@ -178,49 +194,63 @@ export const OPTION_RULES = {
 export interface OptionsQuiz {
   concept: OptionsConcept;
   rules: Rules;
+  /** 첫째 자리를 정한 수만 세는 퀴즈면 그 숫자 */
+  first?: string;
   quiz: Quiz;
 }
 
-/** 개수 보기 퀴즈의 틀린 보기 풀이: 「**648개**는 맨 앞에 0을 두지 않고 센 값이에요. …」 */
+/**
+ * 개수 보기 퀴즈의 틀린 보기 풀이: 「**648개**는 맨 앞에 0을 두지 않고 센 값이에요. …」. 두 오개념이 같은 값을 내면 한 문장으로
+ * 「**0개**는 맨 앞에 0을 두지 않고 센 값이자, 0을 쓰지 않고 1~9만으로 센 값이에요. …」
+ */
 function slipNotes(rules: Rules, c: CountOptions): string {
   return c.values
-    .flatMap((v, i) =>
-      i === c.answer
-        ? []
-        : (c.slips[i] as CountSlip[]).map(
-            (s) =>
-              `${topic(`**${withComma(v)}개**`)} ${COUNT_SLIPS[s].note(rules)}`,
-          ),
-    )
+    .flatMap((v, i) => {
+      if (i === c.answer) return [];
+      const slips = (c.slips[i] as CountSlip[]).map((s) => COUNT_SLIPS[s]);
+      const how = slips.map((s) => `${s.how(rules)} 센 값`).join("이자, ");
+      const fix = slips.map((s) => s.fix(rules)).join(" ");
+      return [`${topic(`**${withComma(v)}개**`)} ${copula(how)}. ${fix}`];
+    })
     .join(" ");
 }
 
-function countQuiz(concept: "zero" | "four"): OptionsQuiz {
+/** 「쓰는 숫자를 0~9로 바꿨어요.」·「자릿수를 4자리로 바꿨어요. 쓰는 숫자는 1~9예요.」 */
+const rulesSentence = (concept: "zero" | "four") =>
+  concept === "zero"
+    ? "쓰는 숫자를 **0~9**로 바꿨어요."
+    : "자릿수를 **4자리**로 바꿨어요. 쓰는 숫자는 1~9예요.";
+
+function countQuiz(concept: "zero" | "four", first?: string): OptionsQuiz {
   const rules = OPTION_RULES[concept];
-  const c = countOptions(rules);
-  const factors = countFactors(rules);
+  const c = countOptions(rules, first);
+  const factors = countFactors(rules, undefined, first);
   const pool = digitPool(rules).length;
+  const what = concept === "zero" ? "세 자리 비밀 수" : "비밀 수";
   const question =
-    concept === "zero"
-      ? "쓰는 숫자를 **0~9**로 바꿨어요. 세 자리 비밀 수가 될 수 있는 수는 모두 몇 개일까요?"
-      : "자릿수를 **4자리**로 바꿨어요. 쓰는 숫자는 1~9예요. 비밀 수가 될 수 있는 수는 모두 몇 개일까요?";
+    first === undefined
+      ? `${rulesSentence(concept)} ${subj(what)} 될 수 있는 수는 모두 몇 개일까요?`
+      : `${rulesSentence(concept)} ${what} 가운데 ${ro(`**${first}**`)} 시작하는 수는 몇 개일까요?`;
+  // 첫째 자리를 정한 퀴즈는 정한 자리(가짓수 1)를 빼고 곱을 보인다
+  const shown = first === undefined ? factors : factors.slice(1);
   const how =
-    concept === "zero"
-      ? `0~9에서는 0도 맨 앞에 올 수 있어서 첫째 자리에 ${pool}가지를 놓아요. 둘째·셋째 자리는 앞에 쓴 숫자를 빼고 하나씩 줄어요.`
-      : `첫째 자리에 ${pool}가지, 그 뒤 자리는 앞에 쓴 숫자를 빼고 하나씩 줄어요. 넷째 자리에는 앞 세 자리에 쓴 숫자를 뺀 ${factors[3]}가지가 남아요.`;
+    first !== undefined
+      ? `${concept === "zero" ? "0~9에서는 0도 맨 앞에 올 수 있어요. " : ""}첫째 자리를 ${ro(first)} 정하면 둘째 자리부터는 앞에 쓴 숫자를 빼고 차례로 ${obj(shown.map((n) => `${n}가지`).join(", "))} 놓을 수 있어요.`
+      : concept === "zero"
+        ? `0~9에서는 0도 맨 앞에 올 수 있어서 첫째 자리에 ${pool}가지를 놓아요. 둘째·셋째 자리는 앞에 쓴 숫자를 빼고 하나씩 줄어요.`
+        : `첫째 자리에 ${pool}가지, 그 뒤 자리는 앞에 쓴 숫자를 빼고 하나씩 줄어요. 넷째 자리에는 앞 세 자리에 쓴 숫자를 뺀 ${factors[3]}가지가 남아요.`;
   return {
     concept,
     rules,
+    ...(first === undefined ? {} : { first }),
     quiz: {
       kind: "quiz",
       question,
       options: c.values.map((v) => `${withComma(v)}개`),
-      // 개수 보기는 작은 것부터. 묶음이 셋뿐이라 화면 차례는 단원 글이 정한다(시험이 가능한 차례 가운데 지름길이 가장 덜
-      // 맞히는 것인지 본다)
+      // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다, 정답 자리는 공용 셈이 원래 차례·거꾸로 가운데 정한다)
       ordered: true,
-      placed: "options",
       answer: c.answer,
-      explain: `${how} 그래서 ${copula(factorText(factors))}. ${slipNotes(rules, c)}`,
+      explain: `${how} 그래서 ${copula(factorText(shown))}. ${slipNotes(rules, c)}`,
     },
   };
 }
@@ -260,9 +290,8 @@ function answersQuiz(): OptionsQuiz {
       question:
         "자릿수가 **4자리**, 쓰는 숫자가 0~9일 때 한 번 물어서 나올 수 없는 답은? 스트라이크와 볼을 합쳐 넷까지 나올 수 있어요.",
       options,
-      // 보기는 답 이름이라 크기 차례가 아니다. 화면 차례는 위 개수 퀴즈와 함께 단원 글이 정한다
+      // 보기는 답 이름이라 크기 차례가 아니다(화면에서 공용 셈으로 섞는다)
       ordered: false,
-      placed: "options",
       answer: 0,
       explain: [
         `세 숫자가 제자리이고 나머지 한 숫자도 비밀 수에 있다면, 그 숫자가 들어갈 곳은 남은 한 자리뿐이에요. 그 자리는 물은 수에서 그 숫자가 있던 자리라 그 숫자도 제자리가 돼요. 그래서 ${topic(`**${right}**`)} 나오지 않아요.`,
@@ -273,10 +302,16 @@ function answersQuiz(): OptionsQuiz {
   };
 }
 
-/** 「0을 쓰는 판과 네 자리」 퀴즈(0~9 세 자리 후보 수 · 1~9 네 자리 후보 수 · 네 자리의 나올 수 없는 답) */
+/**
+ * 「0을 쓰는 판과 네 자리」 퀴즈 다섯: 0~9 세 자리 후보 수, 그 가운데 0으로 시작하는 수, 1~9 네 자리 후보 수, 그 가운데 9로
+ * 시작하는 수, 네 자리의 나올 수 없는 답. 처음 셋만 두면 「num 2째로 작은」 같은 값 지름길이 어느 보기 차례로도 셋 가운데
+ * 둘을 맞혀, 꼴이 다른 개수 퀴즈 둘을 더했다(2026-12-12 HQ 리뷰). 정답 화면 자리는 단원의 다른 퀴즈와 함께 공용 셈이 정한다
+ */
 export const OPTIONS_QUIZZES: readonly OptionsQuiz[] = [
   countQuiz("zero"),
+  countQuiz("zero", "0"),
   countQuiz("four"),
+  countQuiz("four", "9"),
   answersQuiz(),
 ];
 
@@ -307,7 +342,7 @@ export function solveOptions(
   }
   const countSlip =
     slip === "threeRule" || slip === "allPossible" ? undefined : slip;
-  const text = `${withComma(product(countFactors(q.rules, countSlip)))}개`;
+  const text = `${withComma(product(countFactors(q.rules, countSlip, q.first)))}개`;
   return options.flatMap((o, i) => (o === text ? [i] : []));
 }
 
