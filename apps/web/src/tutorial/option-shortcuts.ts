@@ -34,8 +34,10 @@
  * `hwatu/learn/answer-slots.test.ts`, 원카드는 `onecard/tutorial/answer-slots.test.ts`로 부른다. 그 밖의 퀴즈 묶음:
  * 큐브 `quiz-order.test.ts` 둘, 보안·별 따기 배우기 `quiz-slots.test.tsx`, 체스 판 읽기 `reading.test.ts`(`orderFlagFaults`)와
  * 퀸 대 폰·룩 대 폰 `kqkp-quiz.test.ts`·`krkp-quiz.test.ts`(`groupFaultsOf`), 체스 스테일메이트로 비기는 수비
- * `draw-defense-quiz.test.ts`(판 칸 겉모습을 `shortcutTable`에 끼운 `draw-defense-shortcut-suite.ts`, 빼기 두 번까지). 문제를 고르는 도구가 있는 단원은 고르기와 시험이
- * 같은 셈을 쓴다: 고스톱 `strategy-lessons.test.ts`, 민화투 `yak-lessons.test.ts`·`strategy-lessons.test.ts`·
+ * `draw-defense-quiz.test.ts`(판 칸 겉모습을 `shortcutTable`에 끼운 `draw-defense-shortcut-suite.ts`, 빼기 두 번까지).
+ * 문제를 고르는 도구가 있는 단원은 고르기와 시험이 같은 셈을 쓴다: 체스 전술 더하기 둘째 묶음 `tactics-ideas.test.ts`(둘 수 있는
+ * 모든 수의 겉모습을 `shortcutTable`에 끼운 `tactics-ideas-suite.ts` `MOVE_SHORTCUTS`, 빼기 두 번까지, 고르기 도구
+ * `tactics-select-suite.ts`), 고스톱 `strategy-lessons.test.ts`, 민화투 `yak-lessons.test.ts`·`strategy-lessons.test.ts`·
  * `floor-lessons.test.ts`·`order-lessons.test.ts`·`review-lessons.test.ts`(화투 공용 `groupFaults`, 복기의 해설 평가 읽기는
  * `answerSpreadFaults`·`optionShortcutFaults`·`rankShortcutHits`), 민화투 나누기와 뒤집기·약 알아보기
  * `turn-lessons.test.ts`·`yakname-lessons.test.ts`(`answerSpreadFaults`·`optionShortcutFaults`), 고스톱·민화투 남은 패 세기
