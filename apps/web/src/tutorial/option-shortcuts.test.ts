@@ -53,10 +53,10 @@ describe("고르기와 기대값", () => {
     const big = hits([{ options, answer: 2 }]);
     expect(big.get("수가 가장 큰 보기")).toBe(1);
     expect(big.get("수가 가장 작은 보기")).toBe(0);
+    // 둘째로 작은 수는 「3,024개」다. 쉼표 앞만 읽으면 3·504·5가 되어 「5,040개」가 둘째로 작아진다
+    expect(big.get("num 2째로 작은")).toBe(0);
     const small = hits([{ options, answer: 1 }]);
     expect(small.get("수가 가장 작은 보기")).toBe(1);
-    // 쉼표 앞만 읽으면 「3,024개」가 3으로 가장 작아진다
-    expect(small.get("num 2째로 작은")).toBe(0);
   });
 
   it("보기 속 소수는 소수점 뒤까지 읽는다: 「2.6%」가 「2.1%」보다 크다", () => {

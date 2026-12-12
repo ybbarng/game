@@ -354,6 +354,7 @@ export function questionNumbers(q: PlayersQuiz): number[] {
 /** 보기 글의 점수 크기(점수 글이 아니면 null, 공용 지름길 셈과 같은 셈으로 읽는다) */
 export const optionNumber = (text: string): number | null => {
   const n = firstNumberIn(text);
+  // 물음 글의 점수(`questionNumbers`)는 부호 없는 크기라, 보기도 크기로 견준다(「−10점」 보기와 물음의 10이 같은 수)
   return n === null ? null : Math.abs(n);
 };
 
