@@ -1,0 +1,74 @@
+{
+  "source": "41570a28a1ff5564",
+  "count": 6,
+  "perScene": 16,
+  "checkLimit": 400,
+  "perPart": 12,
+  "problems": [
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "528", "strikes": 0, "balls": 1 },
+        { "guess": "483", "strikes": 0, "balls": 1 },
+        { "guess": "876", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["452", "247", "375"],
+      "answer": 0,
+      "game": 148
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "357", "strikes": 0, "balls": 1 },
+        { "guess": "561", "strikes": 1, "balls": 0 },
+        { "guess": "592", "strikes": 0, "balls": 0 }
+      ],
+      "options": ["781", "817", "671"],
+      "answer": 2,
+      "game": 378
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "738", "strikes": 0, "balls": 1 },
+        { "guess": "467", "strikes": 0, "balls": 1 },
+        { "guess": "986", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["812", "354", "324"],
+      "answer": 0,
+      "game": 490
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "619", "strikes": 0, "balls": 2 },
+        { "guess": "967", "strikes": 1, "balls": 1 }
+      ],
+      "options": ["982", "457", "731"],
+      "answer": 1,
+      "game": 1062
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "895", "strikes": 0, "balls": 0 },
+        { "guess": "348", "strikes": 0, "balls": 0 },
+        { "guess": "762", "strikes": 0, "balls": 2 }
+      ],
+      "options": ["812", "972", "683"],
+      "answer": 2,
+      "game": 1292
+    },
+    {
+      "concept": "worst",
+      "clues": [
+        { "guess": "183", "strikes": 0, "balls": 1 },
+        { "guess": "415", "strikes": 1, "balls": 0 },
+        { "guess": "432", "strikes": 1, "balls": 0 }
+      ],
+      "options": ["756", "824", "743"],
+      "answer": 1,
+      "game": 1344
+    }
+  ]
+}

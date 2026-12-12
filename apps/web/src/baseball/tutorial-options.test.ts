@@ -302,7 +302,7 @@ describe("글: 숫자와 사실은 늘어놓아 센 값과 같다", () => {
       expect(m).not.toBeNull();
       const factors = (m?.[1] ?? "").split(" × ").map(Number);
       expect(factors.reduce((a, b) => a * b, 1)).toBe(right);
-      expect(Number(m?.[2].replaceAll(",", ""))).toBe(right);
+      expect(Number((m?.[2] ?? "").replaceAll(",", ""))).toBe(right);
       for (const o of q.quiz.options) {
         if (countIn(o) === right) continue;
         expect(text).toContain(`${o}는`);

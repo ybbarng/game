@@ -41,3 +41,19 @@ const WIN_SOURCES: Record<string, string> = {
 
 export const winSourceHash = () => sourceHash(WIN_SOURCES);
 export const winSourceCount = () => Object.keys(WIN_SOURCES).length;
+
+/**
+ * 고급 「평균과 최악」 기록(worst-bench.json)이 기댄 소스: 위 소스(장면과 지름길 표를 「맞힐 확률 키우기」에서 가져온다)에
+ * 가장 큰 묶음 셈과 그 장면 고르기를 더한 것
+ */
+const WORST_SOURCES: Record<string, string> = {
+  ...WIN_SOURCES,
+  ...import.meta.glob(["./worst-case.ts", "./worst-select-suite.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+};
+
+export const worstSourceHash = () => sourceHash(WORST_SOURCES);
+export const worstSourceCount = () => Object.keys(WORST_SOURCES).length;

@@ -1,0 +1,163 @@
+/*
+ * 숫자야구 배우기 고급 「평균과 최악」(docs/60-curriculum-baseball.md 2절 고급, 3절 차례 5).
+ * 새 단원 이름을 사용자가 아직 정하지 않아 「실전」(real) 단원 끝에 넣는다. 그 단원의 「맞히는 순서」가 평균 물음 수와 가장 많이
+ * 걸린 물음 수를 함께 말하고(1절 표의 괄호 값), 바로 앞 「후보 밖의 수 묻기」가 평균 남는 후보로 질문을 견준다.
+ * 장면과 보기는 장면 고르기 도구(worst-select-suite.ts)가 고른 기록 worst-bench.json을 `WORST_PROBLEMS`로 읽고, 가장 큰
+ * 묶음·답 묶음·평균 남는 후보는 엔진 답 묶음 `partitionOf`를 거친 worst-case.ts·answer-groups.ts로 센다. 글 속 숫자는 모두
+ * 이 셈이 채운다. 설명의 물음 수(`STRATEGY_FACTS`)는 시험이 모든 비밀 수를 풀어 다시 잰다.
+ */
+import {
+  type AnswerGroup,
+  candidatesFor,
+  PUZZLE_RULES,
+  partitionOf,
+} from "@game/baseball-engine";
+
+import { copula, obj, ro, topic } from "@/lib/josa";
+
+import type { BaseballLesson } from "./tutorial";
+import {
+  AVERAGE_DEFINITION,
+  averageText,
+  averageTextOfSizes,
+  cluesSentence,
+  GROUP_DEFINITION,
+  groupsText,
+} from "./tutorial-questions";
+import WORST_RECORD from "./worst-bench.json";
+import {
+  bestWorst,
+  groupCountOf,
+  largestOf,
+  WORST_WRONG_CALCS,
+  type WorstProblem,
+} from "./worst-case";
+
+const RULES = PUZZLE_RULES;
+
+type Step = BaseballLesson["steps"][number];
+type Quiz = Extract<Step, { kind: "quiz" }>;
+
+/** 장면 고르기 도구가 고른 문제(손으로 고치지 않는다, worst-select.strength.ts가 다시 쓴다) */
+export const WORST_PROBLEMS: readonly WorstProblem[] =
+  WORST_RECORD.problems as WorstProblem[];
+
+/** 질문 글. 앞서 물은 수와 남은 후보를 모두 늘어놓는다 */
+export function worstQuestionText(
+  problem: WorstProblem,
+  candidates: readonly string[],
+): string {
+  return `${cluesSentence(problem.clues)} 남은 후보는 ${candidates.join("·")}, ${candidates.length}개예요. 운 나쁠 때 남는 후보가 가장 적은 질문, 곧 가장 큰 묶음이 가장 작은 질문은?`;
+}
+
+export interface WorstQuiz {
+  problem: WorstProblem;
+  candidates: string[];
+  quiz: Quiz;
+}
+
+/** 오답 하나를 고른 틀린 셈(보기 가운데서 센다)마다 그 셈이 무엇을 빠뜨렸는지 한 문장 */
+function wrongSentence(
+  problem: WorstProblem,
+  candidates: readonly string[],
+  wrong: string,
+): string {
+  const { options } = problem;
+  const correct = `**${options[problem.answer] as string}**`;
+  const by = WORST_WRONG_CALCS.filter((c) =>
+    c.pick(candidates, options).includes(wrong),
+  ).map((c) => c.id);
+  const w = topic(`**${wrong}**`);
+  const largest = largestOf(wrong, candidates);
+  const groups = groupCountOf(wrong, candidates);
+  const average = by.includes("average");
+  const many = by.includes("groups");
+  const why =
+    average && many
+      ? `평균 남는 후보가 가장 작고 답 묶음도 ${groups}개로 가장 많지만`
+      : average
+        ? "평균 남는 후보가 보기 가운데 가장 작지만"
+        : `답 묶음이 ${groups}개로 보기 가운데 가장 많지만`;
+  return `${w} ${why}, 운 나쁘면 ${largest}개가 남아 ${correct}보다 많아요.`;
+}
+
+function worstQuiz(problem: WorstProblem): WorstQuiz {
+  const candidates = candidatesFor(RULES, problem.clues);
+  const { options, answer } = problem;
+  const best = bestWorst(candidates, options);
+  if (best.length !== 1 || best[0] !== options[answer])
+    throw new Error(
+      `${problem.game}번 판: 정답 보기가 가장 큰 묶음으로 고른 것과 다르다`,
+    );
+  const correct = options[answer] as string;
+  const lines = options.map((o) => {
+    const groups: AnswerGroup[] = partitionOf(o, candidates);
+    return `${obj(`**${o}**`)} 물으면 ${ro(groupsText(groups))} 나뉘어 가장 큰 묶음이 ${largestOf(o, candidates)}개, 평균 남는 후보는 ${copula(averageText(groups))}.`;
+  });
+  return {
+    problem,
+    candidates,
+    quiz: {
+      kind: "quiz",
+      question: worstQuestionText(problem, candidates),
+      scene: {
+        secret: candidates[0] as string,
+        guesses: problem.clues.map((c) => c.guess),
+      },
+      options: [...options],
+      answer,
+      explain: [
+        ...lines,
+        `**${correct}**의 가장 큰 묶음이 가장 작아요.`,
+        ...options
+          .filter((_, i) => i !== answer)
+          .map((w) => wrongSentence(problem, candidates, w)),
+      ].join(" "),
+      // 보기 차례는 장면 고르기가 지름길과 함께 따져 공용 셈으로 정했다(화면에서 다시 섞지 않는다).
+      // 보기는 물을 수라 크기 차례가 아니다
+      placed: "worst",
+      ordered: false,
+    },
+  };
+}
+
+/** 「평균과 최악」 문제 */
+export const WORST_QUIZZES: readonly WorstQuiz[] =
+  WORST_PROBLEMS.map(worstQuiz);
+
+/**
+ * 설명의 물음 수(1절 표, 세 자리·1~9에서 모든 비밀 수 504개를 끝까지 풀어 잰 값). 시험(worst-lessons.test.ts)이
+ * question-quality.ts `solveAll`로 다시 잰다
+ */
+export const STRATEGY_FACTS = {
+  /** ① 남은 후보 가운데 가장 작은 수 */
+  smallest: { mean: "4.86", max: 8 },
+  /** ③ 모든 수 가운데 평균 남는 후보가 가장 작은 수 */
+  average: { mean: "4.74", max: 6 },
+} as const;
+
+/** 설명의 예: 후보 8개를 나누는 두 질문의 묶음 크기 */
+export const EXAMPLE_SIZES = {
+  /** 평균은 작지만 가장 큰 묶음이 큰 질문 */
+  lumpy: [3, 1, 1, 1, 1, 1],
+  /** 평균은 크지만 가장 큰 묶음이 작은 질문 */
+  even: [2, 2, 2, 2],
+} as const;
+
+const sizesText = (sizes: readonly number[]) =>
+  sizes.map((n) => `${n}개`).join("·");
+
+const { smallest, average } = STRATEGY_FACTS;
+const meanGap = (Number(smallest.mean) - Number(average.mean)).toFixed(2);
+
+export const WORST_EXPLAIN: Step = {
+  kind: "explain",
+  title: "평균과 최악",
+  body: [
+    `좋은 질문을 고를 때 지금까지는 평균 남는 후보를 견줬어요. ${GROUP_DEFINITION} ${AVERAGE_DEFINITION}`,
+    "평균은 여러 번 물었을 때 대체로 얼마나 남는지예요. 운이 나쁘면 가장 큰 답 묶음의 답이 나와 그 묶음의 후보가 모두 남아요. 이 크기를 **가장 큰 묶음**이라고 해요. 가장 큰 묶음이 작을수록 운이 나빠도 적게 남아요.",
+    `두 기준은 다른 질문을 고를 수 있어요. 후보 8개를 ${ro(sizesText(EXAMPLE_SIZES.lumpy))} 나누는 질문은 평균 남는 후보가 ${averageTextOfSizes(EXAMPLE_SIZES.lumpy)}, 가장 큰 묶음이 ${Math.max(...EXAMPLE_SIZES.lumpy)}개예요. ${ro(sizesText(EXAMPLE_SIZES.even))} 나누는 질문은 평균 남는 후보가 ${ro(averageTextOfSizes(EXAMPLE_SIZES.even))} 더 크지만, 가장 큰 묶음은 ${Math.max(...EXAMPLE_SIZES.even)}개로 더 작아요.`,
+    `판 전체로 봐도 그래요. 비밀 수 504개를 하나씩 끝까지 맞혀 보면, 남은 후보 가운데 가장 작은 수를 차례로 물을 때 평균 ${smallest.mean}번, 가장 많이 ${smallest.max}번 걸려요. 모든 수 가운데 평균 남는 후보가 가장 작은 수를 차례로 물으면 평균 ${average.mean}번, 가장 많이 ${average.max}번이에요. 평균은 ${meanGap}번 차이지만 운 나쁜 비밀 수에서는 ${smallest.max - average.max}번 차이가 나요.`,
+    "운 나쁠 때를 줄이고 싶으면 보기마다 답 묶음을 세어 가장 큰 묶음이 가장 작은 수를 골라요. 평균 남는 후보가 가장 작은 수와 다를 수 있어요.",
+  ],
+};

@@ -14,7 +14,7 @@ import {
 } from "@game/baseball-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
-import { canHit, sumSquares } from "./answer-groups";
+import { canHit } from "./answer-groups";
 import { QUESTION_PROBLEMS } from "./question-problems";
 import {
   optionGroups,
@@ -35,13 +35,17 @@ type Quiz = Extract<Step, { kind: "quiz" }>;
 export const groupsText = (groups: readonly AnswerGroup[]) =>
   groups.map((g) => `${answerLabel(g.score)} ${g.numbers.length}개`).join("·");
 
-/** 평균 남는 후보 값 글: 소수 첫째 자리 안에서 나누어떨어지면 「3개」·「1.8개」, 아니면 반올림해 「약 2.3개」 */
-export function averageText(groups: readonly AnswerGroup[]): string {
-  const total = groups.reduce((s, g) => s + g.numbers.length, 0);
-  const squares = sumSquares(groups);
+/** 묶음 크기들로 평균 남는 후보 값 글: 소수 첫째 자리 안에서 나누어떨어지면 「3개」·「1.8개」, 아니면 반올림해 「약 2.3개」 */
+export function averageTextOfSizes(sizes: readonly number[]): string {
+  const total = sizes.reduce((s, n) => s + n, 0);
+  const squares = sizes.reduce((s, n) => s + n * n, 0);
   const tenths = Math.round((squares * 10) / total) / 10;
   return (squares * 10) % total === 0 ? `${tenths}개` : `약 ${tenths}개`;
 }
+
+/** 평균 남는 후보 값 글(답 묶음으로) */
+export const averageText = (groups: readonly AnswerGroup[]) =>
+  averageTextOfSizes(groups.map((g) => g.numbers.length));
 
 /** 셈하는 식: 「(2×2 + 3×3 + 1×1) ÷ 6」 */
 export const averageFormula = (groups: readonly AnswerGroup[]) =>

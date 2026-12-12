@@ -155,8 +155,8 @@ export function impossibleAnswers(digits: number, slip?: AnswerSlip): Score[] {
   return answerShapes(digits).filter((s) => !isPossibleScore(s, digits));
 }
 
-/** 「없어요」 보기: 나올 수 없는 답이 없다 */
-export const NONE_OPTION = "없어요";
+/** 「없음」 보기: 나올 수 없는 답이 없다 */
+export const NONE_OPTION = "없음";
 
 const labelOf = (answers: readonly Score[]) =>
   answers.length === 0 ? NONE_OPTION : answers.map(answerLabel).join("·");
