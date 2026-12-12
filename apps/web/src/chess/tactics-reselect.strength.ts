@@ -1,0 +1,130 @@
+/*
+ * 기존 전술 여덟(포크~중간 수)의 문제 가운데 기물 셈 기준(docs/26 6절 「기존 전술 묶음 다시 고르기」)에 걸린 문제를 다시 고른다.
+ * 고르기 도구(`tactics-select-suite.ts` `candidateOf`·`replaceSome`)로 씨앗을 정한 무작위 판에서 후보를 모으고, 묶음의 남는 문제와
+ * 대칭으로 같은 판·같은 정답 수를 빼고 묶음 전체의 가장 센 지름길이 가장 작아지게 고른다. 단위 시험 밖에서
+ * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-reselect.strength.ts`로
+ * 돈다. 기본은 문제 판을 고를 때 쓴 범위(`USED`)이고, 그대로 돌리면 고른 판이 문제 판과 같다.
+ * SELECT_TACTICS·SELECT_SEEDS·SELECT_BOARDS 환경 변수로 범위를 바꿀 수 있다.
+ */
+import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
+import { describe, it } from "vitest";
+
+import { CHESS_PUZZLE_SETS } from "./puzzles";
+import type { Tactic } from "./tactics";
+import {
+  branchOf,
+  findCandidates,
+  replaceSome,
+  type TacticCandidate,
+} from "./tactics-select-suite";
+
+declare const console: { log(...args: unknown[]): void };
+declare const process: { env: Record<string, string | undefined> };
+
+/** 다시 고른 문제(바꾸기 전 번호)와 그때 쓴 씨앗·씨앗마다 판 수 */
+const USED: Partial<
+  Record<Tactic, { replaced: string[]; seeds: number[]; boards: number }>
+> = {
+  fork: {
+    replaced: ["fork-2", "fork-6"],
+    seeds: [101, 102, 103],
+    boards: 30_000,
+  },
+  pin: { replaced: ["pin-5", "pin-7"], seeds: [101, 102, 103], boards: 30_000 },
+  skewer: {
+    replaced: ["skewer-1", "skewer-5", "skewer-6", "skewer-7"],
+    seeds: [101, 102, 103],
+    boards: 30_000,
+  },
+  discovered: {
+    replaced: ["discovered-2", "discovered-4", "discovered-6"],
+    seeds: [101, 102, 103],
+    boards: 30_000,
+  },
+  undermining: {
+    replaced: [
+      "undermining-1",
+      "undermining-2",
+      "undermining-4",
+      "undermining-7",
+    ],
+    seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109],
+    boards: 30_000,
+  },
+  overload: {
+    replaced: ["overload-4", "overload-6", "overload-8"],
+    seeds: Array.from({ length: 30 }, (_, i) => 101 + i),
+    boards: 100_000,
+  },
+  interference: {
+    replaced: ["interference-1", "interference-4"],
+    seeds: Array.from({ length: 30 }, (_, i) => 101 + i),
+    boards: 100_000,
+  },
+  intermezzo: {
+    replaced: ["intermezzo-2", "intermezzo-4"],
+    seeds: [101, 102, 103],
+    boards: 30_000,
+  },
+};
+
+/** 문제 자료를 후보 꼴로(남기는 문제) */
+function asCandidate(
+  tactic: Tactic,
+  p: { fen: string; solution: string },
+): TacticCandidate {
+  const pos = parseFen(p.fen);
+  const move = legalMoves(pos).find((m) => moveToSan(pos, m) === p.solution);
+  return {
+    tactic,
+    fen: p.fen,
+    solution: p.solution,
+    line: ["", ""],
+    branch: move ? branchOf(tactic, pos, move) : "",
+  };
+}
+
+describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
+  it("전술마다 후보를 모아 바꿀 문제를 고른다", () => {
+    const tactics = (process.env.SELECT_TACTICS?.split(",") ??
+      Object.keys(USED)) as Tactic[];
+    const allFens = CHESS_PUZZLE_SETS.flatMap((s) =>
+      s.puzzles.flatMap((p) => (p.kind === "tactic" ? [p.fen] : [])),
+    );
+    for (const t of tactics) {
+      const used = USED[t];
+      const replaced = process.env.SELECT_REPLACE
+        ? process.env.SELECT_REPLACE.split(",")
+        : (used?.replaced ?? []);
+      const seeds = process.env.SELECT_SEEDS
+        ? process.env.SELECT_SEEDS.split(",").map(Number)
+        : (used?.seeds ?? [1]);
+      const boards = Number(process.env.SELECT_BOARDS ?? used?.boards ?? 5_000);
+      const set = CHESS_PUZZLE_SETS.find((s) => s.id === t);
+      const kept = (set?.puzzles ?? [])
+        .filter((p) => !replaced.includes(p.id))
+        .map((p) => asCandidate(t, p));
+      const stats: Record<string, number> = {};
+      const all: TacticCandidate[] = [];
+      for (const seed of seeds) {
+        const found = findCandidates(t, seed, boards, stats);
+        all.push(...found);
+        console.log(`${t} 씨앗 ${seed}: 후보 ${found.length}`);
+      }
+      for (const key of Object.keys(stats).sort())
+        if (!key.includes("보기")) console.log(`단계 ${key}: ${stats[key]}`);
+      for (const c of all)
+        console.log(
+          `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+        );
+      const r = replaceSome(kept, all, replaced.length, allFens);
+      console.log(
+        `${t} 바꿀 ${replaced.length} 고름 ${r.cases.length} 묶음 지름길 ${r.worst.hits.toFixed(2)} (${r.worst.name})`,
+      );
+      for (const c of r.cases)
+        console.log(
+          `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+        );
+    }
+  });
+});

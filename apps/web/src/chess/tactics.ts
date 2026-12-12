@@ -638,8 +638,16 @@ export function shapesOf(
       return batteryShapes(pos, move, afterPos.board);
     case "desperado":
       return desperadoShapes(pos, move, afterPos);
+    case "undermining":
+      return underminingShapes(pos, move, afterPos.board);
+    case "overload":
+      return overloadShapes(pos, move, afterPos.board);
+    case "interference":
+      return interferenceShapes(pos, move, afterPos.board);
+    case "intermezzo":
+      return intermezzoShapes(pos, move);
     default:
-      return tacticsOf(pos, move).filter((s) => s.tactic === tactic);
+      return basicShapes(pos, move).filter((s) => s.tactic === tactic);
   }
 }
 
@@ -762,12 +770,18 @@ function mainLineText(
   if (!what) return null;
   const blackMover = named(afterPos.board, reply.from);
   const whiteMover = named(next.board, f.from);
-  return `흑이 가장 좋게 받아 ${obj(blackMover)} ${ro(squareName(reply.to))} 옮겨도(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
+  // 흑의 받기가 잡는 수면 무엇을 잡았는지 말한다(「퀸(b8)으로 룩(c8)을 잡아도」)
+  const taken = afterPos.board[reply.to] ?? "";
+  const replyText =
+    taken[0] === "w"
+      ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} 잡아도`
+      : `${obj(blackMover)} ${ro(squareName(reply.to))} 옮겨도`;
+  return `흑이 가장 좋게 받아 ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 
 /**
- * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순(갇힌 기물·길 비우기가
- * 해설에 한 줄 더 쓴다)
+ * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순이고, 있으면 해설
+ * 마지막 줄에 그 수순을 한 줄로 더한다(`mainLineText`, 길 비우기는 비운 칸을 지나는지까지)
  */
 export function explainTactic(
   pos: Position,
@@ -775,6 +789,19 @@ export function explainTactic(
   tactic: Tactic,
   line?: MainLine,
 ): string[] {
+  const text = shapeText(pos, move, tactic);
+  const example = line
+    ? mainLineText(
+        applyMove(pos, move),
+        line,
+        tactic === "clearance" ? move.from : null,
+      )
+    : null;
+  return example && text.length > 1 ? [...text, example] : text;
+}
+
+/** 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다 */
+function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
   const after = applyMove(pos, move).board;
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
   const san = moveToSan(pos, move);
@@ -791,9 +818,13 @@ export function explainTactic(
     case "pin":
       return [
         `${head}: ${objOf(after, shape.targets[0] as number)} 노려요. 뒤에 ${subjOf(after, shape.back as number)} 있어 비킬 수 없어요(핀).`,
-        after[shape.back as number] === "bK"
-          ? "뒤에 킹이 있으면 앞 기물은 아예 움직일 수 없어, 묶인 채로 잡혀요."
-          : "앞 기물이 비키면 뒤의 값이 더 높은 기물을 잡아요.",
+        after[shape.back as number] !== "bK"
+          ? "앞 기물이 비키면 뒤의 값이 더 높은 기물을 잡아요."
+          : legalMoves(applyMove(pos, move)).some(
+                (r) => r.from === shape.targets[0],
+              )
+            ? "뒤에 킹이 있으면 앞 기물은 그 줄을 벗어날 수 없어요. 줄을 따라 옮겨도 백이 그 칸에서 잡아요."
+            : "뒤에 킹이 있으면 앞 기물은 아예 움직일 수 없어, 묶인 채로 잡혀요.",
       ];
     case "skewer":
       return [
@@ -872,28 +903,21 @@ export function explainTactic(
       const piece = named(after, t);
       const escapes = trappedEscapes(pos, move, t);
       const list = escapes.map(squareName).join("·");
-      const example = line
-        ? mainLineText(applyMove(pos, move), line, null)
-        : null;
       return [
         `${head}: 흑 ${obj(piece)} 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).`,
         escapes.length === 1
           ? `${subj(piece)} 갈 수 있는 칸은 ${list} 하나뿐이고 그 칸도 백이 노려서, 그대로 있어도 그 칸으로 옮겨도 잡혀요.`
           : `${subj(piece)} 갈 수 있는 칸 ${topic(list)} 모두 백이 노리는 칸이라, 그대로 있어도 어디로 옮겨도 잡혀요.`,
-        ...(example ? [example] : []),
       ];
     }
     case "clearance": {
       const helperAt = shape.helper as number;
       const helper = named(pos.board, helperAt);
       const cleared = squareName(move.from);
-      const afterPos = applyMove(pos, move);
-      const checking = inCheck(afterPos.board, "b");
-      const example = line ? mainLineText(afterPos, line, move.from) : null;
+      const checking = inCheck(applyMove(pos, move).board, "b");
       return [
         `${head}: ${checking ? "체크하며 " : ""}${obj(cleared)} 비워요(길 비우기).`,
         `흑이 ${checking ? "체크를 어떻게 풀어도" : "어떻게 두어도"} 백 ${subj(helper)} 비운 ${obj(cleared)} 써서 기물을 얻어요.`,
-        ...(example ? [example] : []),
       ];
     }
     case "battery": {

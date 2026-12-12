@@ -52,10 +52,73 @@ export function exposedAfter(pos: Position, move: Move): string[] {
 }
 
 /**
+ * 전술이 말하는 이득이 일어나는 흑 기물 칸들(정답 뒤 판 기준): 그 전술이 노린다고 말하는 기물이다.
+ * - 포크·발견 공격: 함께 노린 기물들(발견 공격은 길이 열려 노린 기물과 비킨 기물이 노리는 기물 모두)
+ * - 핀·스큐어: 줄 앞 기물과 줄 뒤 기물
+ * - 지키는 기물 없애기·사이에 끼우기·중간 수: 지킴을 잃은 기물, 남겨 둔 기물
+ * - 과부하: 혼자 지키던 다른 기물(되잡은 뒤 지킴이 무너진 기물)
+ * - 갇힌 기물: 갇힌 기물
+ */
+function toldSquares(pos: Position, move: Move, tactic: Tactic): number[] {
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  if (!shape) return [];
+  const after = applyMove(pos, move).board;
+  switch (tactic) {
+    case "overload":
+      return shape.targets.slice(1);
+    case "pin":
+    case "skewer":
+      return [...shape.targets, shape.back as number];
+    case "discovered":
+      return [
+        ...shape.targets,
+        ...attacksFrom(after, move.to).filter((t) => {
+          const c = after[t] ?? "";
+          return c[0] === "b" && c[1] !== "K" && c[1] !== "P";
+        }),
+      ];
+    default:
+      return shape.targets;
+  }
+}
+
+/**
+ * 주된 수순(흑의 받기 `reply`, 백의 수 `follow`)에서 전술이 말하는 이득이 일어나는가.
+ * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수다
+ * - 그 밖: 백의 수가 전술이 노린다고 말한 흑 기물(`toldSquares`, 흑이 그 기물을 옮겼으면 옮긴 칸)을 잡는다. 지키는 기물
+ *   없애기·과부하에서 흑이 되잡지 않고 다른 수를 두는 수순도 같다(해설 줄이 「흑 ○를 잡아요」로 말할 수 있게)
+ */
+export function lineTells(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+): (reply: Move, follow: Move) => boolean {
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  const told = toldSquares(pos, move, tactic);
+  const after = applyMove(pos, move);
+  return (reply, f) => {
+    if (tactic === "clearance")
+      return (
+        f.from === shape?.helper &&
+        (f.to === move.from || between(f.from, f.to).includes(move.from))
+      );
+    const next = applyMove(after, reply);
+    const moved = told.map((t) => (reply.from === t ? reply.to : t));
+    return moved.includes(f.to) && next.board[f.to]?.[0] === "b";
+  };
+}
+
+/** 주된 수순에서 일어나야 하는 이득(어긋남 글) */
+const TOLD: Partial<Record<Tactic, string>> = {
+  trapped: "갇힌 기물을 잡는 수",
+  clearance: "비운 칸을 쓰는 그 기물의 수",
+};
+
+/**
  * 문제 자료에 적은 주된 수순(`line`)이 맞는지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록).
  * - 기물 값만 센 탐색이 고른 수순(`materialLine`)과 같다
- * - 갇힌 기물: 백의 수가 갇힌 기물을 잡는다(흑이 그 기물을 옮겼으면 옮긴 칸에서)
- * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수이고, 흑 기물을 잡거나 포크·메이트다
+ * - 그 수순에서 전술이 말하는 이득이 일어난다(`lineTells`: 갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물의 수, 포크한 기물 가운데
+ *   하나를 잡음 등)
  * - 해설이 그 수순을 한 줄로 말한다
  */
 export function lineProblems(
@@ -65,20 +128,7 @@ export function lineProblems(
   line: MainLine | undefined,
 ): string[] {
   if (!line) return ["주된 수순이 자료에 없음"];
-  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
-  // 전술이 말하는 이득: 갇힌 기물을 잡는 수(흑이 그 기물을 옮겼으면 옮긴 칸에서), 비운 칸을 쓰는 그 기물의 수
-  const tells = (reply: Move, f: Move) => {
-    if (tactic === "trapped") {
-      const t = shape?.targets[0] as number;
-      return f.to === (reply.from === t ? reply.to : t);
-    }
-    if (tactic === "clearance")
-      return (
-        f.from === shape?.helper &&
-        (f.to === move.from || between(f.from, f.to).includes(move.from))
-      );
-    return true;
-  };
+  const tells = lineTells(pos, move, tactic);
   const found = materialLine(pos, move, tells);
   if (!found) return ["주된 수순을 찾지 못함"];
   const after = applyMove(pos, move);
@@ -92,7 +142,7 @@ export function lineProblems(
     out.push(`자료 수순 ${line.join(" ")} · 탐색 수순 ${want.join(" ")}`);
   if (!tells(found.reply, found.follow))
     out.push(
-      `${want.join(" ")} · 백의 가장 좋은 수 가운데 없음 · ${tactic === "trapped" ? "갇힌 기물을 잡는 수" : "비운 칸을 쓰는 그 기물의 수"}`,
+      `${want.join(" ")} · 백의 가장 좋은 수 가운데 없음 · ${TOLD[tactic] ?? "전술이 노린 기물을 잡는 수"}`,
     );
   const text = explainTactic(pos, move, tactic, line);
   if (!text.some((t) => t.includes(`(${line[0]})`) && t.includes(line[1])))
@@ -149,6 +199,25 @@ export function explainFacts(
   const guard = shape.guard as number;
   const target = shape.targets[0] as number;
   switch (tactic) {
+    case "pin": {
+      // 뒤에 킹이 있을 때 「앞 기물은 아예 움직일 수 없어」: 그 기물의 합법 수가 없다. 합법 수가 있으면 해설은 「그 줄을 벗어날 수
+      // 없어요. 줄을 따라 옮겨도 백이 그 칸에서 잡아요」라서, 옮긴 칸마다 백 기물이 그 칸을 노린다
+      const said = explainTactic(pos, move, tactic)[1] ?? "";
+      const moves = legalMoves(after).filter((x) => x.from === target);
+      if (said.includes("아예 움직일 수 없어") && moves.length > 0)
+        out.push(
+          `${name(target)} · 움직일 수 없다는 해설과 다름(${moves.map((r) => moveToSan(after, r)).join("·")})`,
+        );
+      if (said.includes("줄을 따라 옮겨도"))
+        for (const r of moves) {
+          const board = applyMove(after, r).board;
+          if (guardsOf(board, r.to, "w").length === 0)
+            out.push(
+              `${moveToSan(after, r)} 뒤: ${name(r.to)} · 줄을 따라 옮긴 기물을 백이 잡는다는 해설과 다름`,
+            );
+        }
+      break;
+    }
     case "overload": {
       const other = shape.targets[1] as number;
       alone(pos.board, move.to, guard, "처음 판");
