@@ -8,6 +8,7 @@
  * - 문제의 장면은 bench 기록(review-bench.json)에서 읽는다. 다시 보기 해설(`explainGostop`)은 정답 기준으로 쓰지 않는다.
  * - 글 속 숫자는 근거 항목이 채운다. 시험(review-lessons.test.ts)이 엔진·카드 자료·장면·기록으로 다시 센다.
  */
+import { goThreshold, MATGO_RULES } from "@game/gostop-engine";
 import { cardOf } from "@game/hwatu";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
@@ -99,11 +100,17 @@ export const REVIEW_RECORD = BENCH as unknown as ReviewRecord;
 export type ReviewFact =
   | StrategyFact
   | { kind: "verdictStep"; step: "fine" | "slip"; shown: string }
-  | { kind: "above"; problem: number; option: number; shown: string };
+  | { kind: "above"; problem: number; option: number; shown: string }
+  /** 맞고 기준 점수(엔진 `goThreshold`) */
+  | { kind: "threshold"; shown: string };
 
 const toldReview = (f: ReviewFact) => `**${f.shown}**`;
 
 export const reviewFact = {
+  threshold: (): ReviewFact => ({
+    kind: "threshold",
+    shown: `${goThreshold(MATGO_RULES)}점`,
+  }),
   verdictStep: (step: "fine" | "slip"): ReviewFact => ({
     kind: "verdictStep",
     step,
@@ -140,7 +147,9 @@ function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
   const facts: ReviewFact[] = [];
   const made = make((fact) => {
     facts.push(fact);
-    return fact.kind === "verdictStep" || fact.kind === "above"
+    return fact.kind === "verdictStep" ||
+      fact.kind === "above" ||
+      fact.kind === "threshold"
       ? toldReview(fact)
       : toldStrategy(fact);
   });
@@ -155,12 +164,14 @@ const rulesPage = () =>
     kind: "explain",
     title: "판을 보는 법",
     body: [
+      "끝난 판을 다시 보며 손해였던 수를 찾으려면 판을 보는 말부터 알아야 해요.",
       PLACES,
       EAT,
       FLOOR_RISK,
       kindsText(say),
       setsText(say),
       SET_DEAD,
+      `맞고는 먹은 패로 센 점수가 ${say(reviewFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 이 점수가 기준이에요. 멈추고 이기는 것을 **스톱**이라고 해요.`,
       FLOW,
     ],
   }));
@@ -173,8 +184,8 @@ const commentaryPage = () =>
     body: [
       "판이 끝나면 다시 보기에서 내가 둔 수를 한 차례씩 되짚어 볼 수 있어요. 끝난 판을 다시 보며 아쉬웠던 수를 찾는 것을 **복기**라고 해요.",
       "다시 보기 해설은 내 수마다 평가를 붙여요. 이 사이트에서 가장 센 컴퓨터 「고수」가 같은 자리에서 고르는 수와 견줘서, 같은 수면 **좋은 수**예요.",
-      `고수와 다른 수면 해설에 「고수라면 다른 수」와 그 수가 나와요. 낼 카드를 고른 차례면 두 수를 보통 실력 컴퓨터 「중수」가 수를 고를 때 쓰는 어림 값으로 견줘요. 어림 값은 그 차례에 먹는 카드가 내 약·광·피를 얼마나 채우고 상대 약을 얼마나 막는지를 더하고, 바닥에 내려놓은 카드를 상대가 먹어 갈 위험을 뺀 값이에요. 클수록 나은 수로 봐요. 고수의 수 어림 값에서 내 수 어림 값을 뺀 차이가 ${say(reviewFact.verdictStep("fine"))} 이하면 **괜찮은 수**, ${say(reviewFact.verdictStep("fine"))} 넘고 ${say(reviewFact.verdictStep("slip"))} 이하면 **아쉬운 수**, ${say(reviewFact.verdictStep("slip"))} 넘으면 **나쁜 수**예요. 내 수의 어림 값이 더 커도 고수와 다르면 괜찮은 수로 나와요.`,
-      "고·스톱을 고수와 다르게 고르면 아쉬운 수, 같은 달 카드 둘 가운데 먹을 카드를 고수와 다르게 고르면 괜찮은 수예요.",
+      `고수와 다른 수면 해설에 「고수라면 다른 수」와 그 수가 나와요. 낼 카드를 고른 차례면 두 수를 보통 실력 컴퓨터 「중수」가 수를 고를 때 쓰는 어림 값으로 견줘요. 어림 값은 그 차례에 먹는 카드가 내 약·광·피를 얼마나 채우고 상대 약을 얼마나 막는지를 더한 값이에요. 바닥에 내려놓는 카드는 상대가 먹어 갈 위험만큼 빼요. 클수록 나은 수로 봐요. 고수의 수 어림 값에서 내 수 어림 값을 뺀 차이가 ${say(reviewFact.verdictStep("fine"))} 이하면 **괜찮은 수**, ${say(reviewFact.verdictStep("fine"))} 넘고 ${say(reviewFact.verdictStep("slip"))} 이하면 **아쉬운 수**, ${say(reviewFact.verdictStep("slip"))} 넘으면 **나쁜 수**예요. 내 수의 어림 값이 더 커도 고수와 다르면 괜찮은 수로 나와요.`,
+      "점수가 기준에 닿아 고와 스톱 가운데 고를 때 고수와 다르게 고르면 아쉬운 수, 같은 달 카드 둘 가운데 먹을 카드를 고수와 다르게 고르면 괜찮은 수예요.",
       "이 평가는 실마리예요. 고수가 고른 수도 늘 가장 좋은 것은 아니고, 어림 값은 빨리 셈하려고 줄인 값이라 판 끝까지 쳐 본 결과와 다를 때가 있어요. 그래서 해설에 「고수라면 다른 수」가 나오면 평가 이름만 보지 말고 그 차례를 다시 따져 봐요.",
     ],
   }));
@@ -186,8 +197,8 @@ const findPage = () =>
     body: [
       "이제 정해 둔 판의 한 차례를 다시 보며, 냈다면 가장 손해였을 카드를 찾아요. 먹을 카드가 없어 바닥에 둘 카드를 고르는 차례에서 손해가 크게 갈려요.",
       feedText(say),
-      `문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 내 자리에서 못 본 카드는 상대 손패와 더미에 고르게 섞여 있다고 보고, 못 본 카드를 여러 가지로 섞어 채운 판을 ${say(ruleFact.worlds(REVIEW_RECORD.worlds))} 만들어요. 손패에서 낼 수 있는 카드마다 그 카드를 낸 뒤 나와 상대가 모두 이 사이트 컴퓨터 「중수」처럼 판 끝까지 쳐요. 판 끝에 받은 점수는 더하고 낸 점수는 빼서 평균을 내고, 그 평균이 손패의 카드 가운데 가장 낮은 카드가 정답이에요. 그래서 정답은 상대가 보통 실력으로 둔다고 볼 때의 답이에요.`,
-      `쳐 본 평균은 카드를 섞는 방법에 따라 조금씩 들쭉날쭉해요. 다른 보기의 평균이 정답보다 ${say(ruleFact.minGap(MIN_GAP))} 넘게 높고, 그 차이가 들쭉날쭉한 폭의 ${say(ruleFact.seTimes(SE_TIMES))} 넘게 큰 장면만 문제로 냈어요. 고수가 그 카드를 내지 않는 장면만 골랐어요.`,
+      `문제의 정답은 컴퓨터로 판 끝까지 쳐 보고 정했어요. 내 자리에서 못 본 카드는 상대 손패와 더미에 고르게 섞여 있다고 보고, 못 본 카드를 여러 가지로 섞어 채운 판을 ${say(ruleFact.worlds(REVIEW_RECORD.worlds))} 만들어요. 손패에서 낼 수 있는 카드마다 그 카드를 낸 뒤 나와 상대가 모두 이 사이트 컴퓨터 「중수」처럼 판 끝까지 쳐요. 판 끝에 받은 점수는 더하고 낸 점수는 빼서 평균을 내고, 그 평균이 손패의 카드 가운데 가장 낮은 카드가 정답이에요. 그래서 정답은 상대가 보통 실력으로 둔다고 볼 때의 답이고, 다시 보기 해설이 붙인 평가와 다를 수 있어요.`,
+      `섞는 방법을 바꿔 다시 쳐 보면 평균도 조금 오르내리는데, 그 오르내림의 흔한 크기를 **들쭉날쭉한 폭**이라고 할게요. 다른 보기의 평균이 정답보다 ${say(ruleFact.minGap(MIN_GAP))} 넘게 높고, 그 차이가 들쭉날쭉한 폭의 ${say(ruleFact.seTimes(SE_TIMES))} 넘게 큰 장면만 문제로 냈어요. 고수가 그 카드를 내지 않는 장면만 골랐어요.`,
     ],
   }));
 

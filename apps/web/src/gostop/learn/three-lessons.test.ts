@@ -9,6 +9,7 @@ import {
   GOSTOP3_RULES,
   goThreshold,
   MATGO_RULES,
+  scoreCaptured,
   settlementFor,
   viewOf,
 } from "@game/gostop-engine";
@@ -21,6 +22,7 @@ import { toneProblems } from "@/study/tone";
 import { gostopKit } from "../kit";
 import { GOSTOP_LESSONS, tutorialRulesOf } from "../tutorial";
 import {
+  DOKBAK_CAPTURED,
   dokbakExample,
   THREE_SEED,
   THREE_STEP_FACTS,
@@ -129,17 +131,19 @@ describe("독박 예시", () => {
     expect(ex.paid).toBe(ex.points * 2 + ex.points);
   });
 
+  it("고를 부른 사람은 그때 기준 점수에 닿아 있었다(먹은 패 점수가 셋이서 기준 이상)", () => {
+    expect(
+      scoreCaptured(DOKBAK_CAPTURED[1] ?? [], "best").total,
+    ).toBeGreaterThanOrEqual(goThreshold(GOSTOP3_RULES));
+  });
+
   it("고박이 없는 셋이서 판이면 진 두 사람이 이긴 사람 점수만큼 따로 낸다(독박 예시와 견줄 바탕)", () => {
     const s = createGostopScenario({
       rules: { ...GOSTOP3_RULES },
       hands: [[], [], []],
       floor: [],
       deck: [],
-      captured: [
-        ["01g", "03g", "08g"],
-        ["11g", "02p", "02q", "04p", "04q", "05p"],
-        ["12g", "06p", "06q", "07p", "07q", "09p"],
-      ],
+      captured: DOKBAK_CAPTURED,
     });
     const r = settlementFor(s, 0);
     expect(r.payer).toBeNull();

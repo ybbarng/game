@@ -17,7 +17,7 @@ import {
 import { HWATU_DECK } from "@game/hwatu";
 
 import type { Explain } from "@/hwatu/learn/card-lessons";
-import { copula, obj } from "@/lib/josa";
+import { copula, obj, ro } from "@/lib/josa";
 
 import type { GostopLesson } from "../tutorial";
 
@@ -33,19 +33,21 @@ export const deckAt3 = () => {
 
 /**
  * 독박 예시: 0번 자리가 광 셋(3점, 비광 없이)으로 이기고, 진 1번이 고를 한 번 불렀으며 2번은 부르지 않았다.
- * 박은 고박 하나뿐이게 두 사람 모두 피를 다섯 장 넘게, 광을 하나씩 먹었다(피박·광박 없음)
+ * 고를 부른 1번은 그때 기준 점수에 닿아 있었으니 홍단(3점)을 먹었다. 박은 고박 하나뿐이게 두 사람 모두 광을 하나씩
+ * 먹었고(광박 없음), 이긴 사람은 피 점수가 없다(피박 없음)
  */
+export const DOKBAK_CAPTURED = [
+  ["01g", "03g", "08g"],
+  ["11g", "01r", "02r", "03r", "04p", "04q", "05p"],
+  ["12g", "06p", "06q", "07p", "07q", "09p"],
+];
 export function dokbakExample() {
   const s = createGostopScenario({
     rules: RULES3,
     hands: [[], [], []],
     floor: [],
     deck: [],
-    captured: [
-      ["01g", "03g", "08g"],
-      ["11g", "02p", "02q", "04p", "04q", "05p"],
-      ["12g", "06p", "06q", "07p", "07q", "09p"],
-    ],
+    captured: DOKBAK_CAPTURED,
     goCount: [0, 1, 0],
   });
   const r = settlementFor({ ...s, lastGoSeat: 1, goOrder: [0, 1, 0] }, 0);
@@ -53,7 +55,7 @@ export function dokbakExample() {
     points: r.points,
     payer: r.payer,
     paid: -(r.deltas[1] ?? 0),
-    other: -(r.deltas[2] ?? 0),
+    other: 0 - (r.deltas[2] ?? 0),
     baks: r.baks,
   };
 }
@@ -65,10 +67,7 @@ export function dokbakSplit() {
     hands: [[], []],
     floor: [],
     deck: [],
-    captured: [
-      ["01g", "03g", "08g"],
-      ["11g", "02p", "02q", "04p", "04q", "05p"],
-    ],
+    captured: [DOKBAK_CAPTURED[0] ?? [], DOKBAK_CAPTURED[1] ?? []],
     goCount: [0, 1],
   });
   return -(settlementFor(s, 0).deltas[1] ?? 0);
@@ -140,7 +139,7 @@ export function threeFact(kind: ThreeFact["kind"]): ThreeFact {
 type Say = (f: ThreeFact) => string;
 
 /** 단계마다 그 글에 넣은 근거 항목 */
-export const THREE_STEP_FACTS = new Map<Explain, ThreeFact[]>();
+export const THREE_STEP_FACTS = new Map<object, ThreeFact[]>();
 
 function collect(make: (say: Say) => Explain): Explain {
   const facts: ThreeFact[] = [];
@@ -159,9 +158,9 @@ const dealPage = () =>
     kind: "explain",
     title: "셋이서 달라지는 것",
     body: [
-      "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 둘이 하는 고스톱을 **맞고**라고 해요. 이 단원은 셋이 하는 고스톱이에요.",
+      "셋이 하는 고스톱은 둘이 할 때와 몇 가지가 달라요. 먼저 판에서 쓰는 말이에요. 손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요. 바닥과 짝을 맞춰 가져온 카드를 **먹은 패**라고 해요.",
       `셋이 하면 손패를 ${f(say, "hand")}씩 받고 바닥에 ${obj(f(say, "floor"))} 깔아요. 더미는 ${copula(f(say, "deck"))}. 맞고는 손패 ${f(say, "matgoHand")}·바닥 ${copula(f(say, "matgoFloor"))}. 차례는 셋이 돌아가며 이어져요.`,
-      `손패가 적어 판이 짧으니 점수가 ${f(say, "threshold")}만 되면 더 칠지 멈출지 골라요. 맞고는 ${copula(f(say, "matgoThreshold"))}. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 스톱하면 진 두 사람이 저마다 이긴 사람의 점수만큼 내요.`,
+      `손패가 적어 판이 짧으니 먹은 패로 센 점수가 ${f(say, "threshold")}만 되면 더 칠지 멈출지 골라요. 이 점수를 **기준 점수**라고 해요. 맞고는 ${copula(f(say, "matgoThreshold"))}. 더 치는 것을 **고**, 멈추고 이기는 것을 **스톱**이라고 해요. 고를 부르면 점수가 더 붙는 셈은 맞고와 같아요. 스톱하면 진 두 사람이 저마다 이긴 사람의 점수만큼 이긴 사람에게 내요. 아무도 기준 점수에 닿지 못하고 손패가 다 떨어지면 **나가리**라 아무도 이기지 않아요.`,
     ],
   }));
 
@@ -174,9 +173,9 @@ const dokbakPage = () =>
       kind: "explain",
       title: "독박",
       body: [
-        "**박**은 진 사람이 낼 점수가 곱절이 되는 경우예요. 고를 부르고 진 사람은 **고박**을 써서 곱절로 내요.",
-        "셋이 하면 고박이 더 무거워요. 고를 부르고 진 사람이 진 두 사람의 몫을 모두 혼자 내요. 이것을 **독박**이라고 해요. 진 두 사람이 모두 고를 불렀으면 나중에 고를 부른 사람이 내요.",
-        `예를 들어 내가 ${f(say, "points")}으로 스톱해 이겼고, 진 두 사람 가운데 한 사람만 고를 불렀다고 해요. 고를 부른 사람의 몫은 고박이라 ${f(say, "goLoser")}, 다른 사람의 몫은 ${copula(f(say, "other"))}. 독박이라 고를 부른 사람이 둘을 더한 ${obj(f(say, "paid"))} 혼자 내고, 다른 사람은 내지 않아요.`,
+        "**박**은 진 사람이 낼 점수가 두 배가 되는 경우예요. 박을 당하는 것을 박을 쓴다고 해요. 고를 부르고 진 사람은 **고박**을 써서 두 배로 내요.",
+        "셋이 하면 고박이 더 무거워요. 고를 부르고 진 사람이 두 사람이 낼 점수를 모두 혼자 내요. 이것을 **독박**이라고 해요. 진 두 사람이 모두 고를 불렀으면 나중에 고를 부른 사람이 내요. 두 사람이 낼 점수를 셀 때 다른 박이 걸린 사람의 몫은 그만큼 커지고, 독박을 쓰는 사람이 그 몫까지 모두 내요.",
+        `예를 들어 내가 ${ro(f(say, "points"))} 스톱해 이겼고, 진 두 사람 가운데 한 사람만 고를 불렀다고 해요. 고를 부른 사람이 낼 점수는 고박이라 ${f(say, "goLoser")}, 다른 사람이 낼 점수는 ${copula(f(say, "other"))}. 독박이라 고를 부른 사람이 둘을 더한 ${obj(f(say, "paid"))} 혼자 내고, 다른 사람은 내지 않아요.`,
       ],
     };
   });
@@ -186,9 +185,8 @@ const judgePage = () =>
     kind: "explain",
     title: "두 상대를 함께 보기",
     body: [
-      "셋이 하면 상대가 둘이에요. 내가 고를 부른 뒤 두 사람 가운데 누구라도 먼저 점수를 내면 나는 독박을 써요. 그래서 고를 부를지 정할 때는 두 상대의 점수를 모두 봐야 해요.",
-      `이 사이트 컴퓨터 「중수」는 셋이 할 때 두 상대 가운데 높은 점수가 ${f(say, "midOpp")} 이하일 때만 고를 불러요. 상대 점수를 보는 이 버릇이 늘 맞는 것은 아니지만, 독박이 얼마나 무거운지 보여 줘요.`,
-      "약을 막을 카드를 고를 때도 두 상대의 먹은 패를 함께 봐요. 내가 막지 않으면 둘 가운데 누가 먼저 점수에 닿을지 따져요.",
+      "셋이 하면 상대가 둘이에요. 내가 고를 부른 뒤 두 사람 가운데 누구라도 점수를 내 스톱하면 나는 독박을 써요. 그래서 고를 부를지 정할 때는 두 상대의 점수를 모두 봐야 해요.",
+      `이 사이트 컴퓨터는 실력에 따라 「입문」·「중수」·「고수」 세 단계예요. 보통 실력인 「중수」는 셋이 할 때 두 상대 가운데 높은 점수가 ${f(say, "midOpp")} 이하일 때만 고를 불러요. 컴퓨터가 그렇게 둔다는 것이고, 꼭 따라야 하는 기준은 아니에요.`,
     ],
   }));
 

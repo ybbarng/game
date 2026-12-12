@@ -141,9 +141,11 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·기�
   const facts = LESSON.steps.flatMap((s) => REVIEW_STEP_FACTS.get(s) ?? []);
 
   it("해설 평가 경계는 다시 보기 해설이 쓰는 값이다(해설 함수로 경계 바로 위아래를 재어 본다)", () => {
-    for (const f of facts)
+    for (const f of facts) {
       if (f.kind === "verdictStep")
         expect(f.shown).toBe(`${VERDICT_STEPS[f.step]}점`);
+      if (f.kind === "threshold") expect(f.shown).toBe("7점");
+    }
     // 해설 함수가 이 경계로 평가하는지: 기록 장면의 보기마다, 해설과 같은 씨앗(걸음 번호 0 + 1)으로 고수를 돌려 어림 값
     // 차이를 내고 경계로 나눈 평가가 해설의 평가와 같다
     let seen = 0;
