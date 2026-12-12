@@ -439,7 +439,61 @@ export function takenShortcuts(): Shortcut<Move, CountScene>[] {
             : shown.map((_, i) => i),
       },
     ];
-  });
+  })
+    .concat(yakTakeShortcuts())
+    .concat(yakDropShortcuts());
+}
+
+/**
+ * 약 카드를 가져오는(낸 카드나 먹는 바닥 카드에 약 카드가 있는) 보기를 고른다·피한다. 「약 카드를 먹으면 좋다」는 약 단원에서
+ * 배운 겉모습이라 그것만으로 풀리는지 본다(민화투 `yakCardShortcuts`와 같은 꼴, 2026-12-12 HQ 둘째 리뷰). 장면이 없으면 모든
+ * 보기 가운데 아무거나로 센다
+ */
+export function yakTakeShortcuts(): Shortcut<Move, CountScene>[] {
+  const takesYak = (scene: CountScene, m: Move) =>
+    capturesOf(scene, m).some((id) => setOf(id) !== undefined);
+  return [
+    {
+      name: "약 카드를 먹는 보기",
+      pick: (shown: readonly Move[], scene?: CountScene) =>
+        scene
+          ? matching(shown, (m) => takesYak(scene, m))
+          : shown.map((_, i) => i),
+    },
+    {
+      name: "약 카드를 먹지 않는 보기",
+      pick: (shown: readonly Move[], scene?: CountScene) =>
+        scene
+          ? matching(shown, (m) => !takesYak(scene, m))
+          : shown.map((_, i) => i),
+    },
+  ];
+}
+
+/**
+ * 약 카드를 바닥에 두는(두지 않는) 보기를 고르는 풀이. 「바닥에 둘 때」(내주지 않기)의 정답은 약 카드를 두지 않는 수가 많고,
+ * 복기 「나쁜 수 찾기」의 정답은 약 카드를 두는 수라, 이 겉모습만으로 풀리는지 본다(민화투 복기 지름길과 같은 꼴, 2026-12-12
+ * HQ 리뷰). 장면이 없으면 모든 보기 가운데 아무거나로 센다
+ */
+export function yakDropShortcuts(): Shortcut<Move, CountScene>[] {
+  const dropsYak = (scene: CountScene, m: Move) =>
+    capturesOf(scene, m).length === 0 && setOf(m.card) !== undefined;
+  return [
+    {
+      name: "약 카드를 바닥에 두는 보기",
+      pick: (shown: readonly Move[], scene?: CountScene) =>
+        scene
+          ? matching(shown, (m) => dropsYak(scene, m))
+          : shown.map((_, i) => i),
+    },
+    {
+      name: "약 카드를 바닥에 두지 않는 보기",
+      pick: (shown: readonly Move[], scene?: CountScene) =>
+        scene
+          ? matching(shown, (m) => !dropsYak(scene, m))
+          : shown.map((_, i) => i),
+    },
+  ];
 }
 
 /** 단원 문제에서 지름길마다 맞힌 수(낼 카드의 종류·카드·달, 먹는 카드의 종류, 가져오는 카드) */
