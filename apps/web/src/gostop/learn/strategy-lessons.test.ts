@@ -304,6 +304,31 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  const YAK_SHORTCUTS = [
+    "약 카드를 먹는 보기",
+    "약 카드를 먹지 않는 보기",
+    "약 카드를 바닥에 두는 보기",
+    "약 카드를 바닥에 두지 않는 보기",
+  ];
+  it.each(LESSONS.map((l) => [l.id, l] as const))(
+    "%s: 약 카드 지름길 넷(먹는·먹지 않는·바닥에 두는·두지 않는 보기)도 세고, 모두 단원 문제의 3분의 2 넘게 맞히지 못한다",
+    (_id, lesson) => {
+      const mine = QUIZZES.filter((q) => q.lesson === lesson);
+      const hits = shortcutHits(
+        mine.map((q) => ({
+          options: q.data.problem.options,
+          at: q.step.answer,
+          scene: q.data.problem.scene,
+        })),
+      );
+      for (const name of YAK_SHORTCUTS) {
+        const h = hits.get(name);
+        expect(h, name).toBeTypeOf("number");
+        expect(h, name).toBeLessThan((mine.length * 2) / 3);
+      }
+    },
+  );
+
   const count = (pick: (c: StrategyConcept) => boolean) =>
     PROBLEMS.filter((p) => pick(p.concept as StrategyConcept)).length;
   const groupRules = {
