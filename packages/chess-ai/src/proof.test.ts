@@ -64,6 +64,29 @@ describe("메이트 값", () => {
     expect(tablebaseLeaf(parseFen(fen), 1)).toBe(MATE - 4);
   });
 
+  it("좁은 창(−1, 1)에서 먼저 읽은 수로 자르면, 위 끝을 넓혀 더 빠른 메이트(뒤에 읽을 Rh8#)까지 구간에 품는다", () => {
+    // 백 Kb6·Rh4, 흑 Ka8·Pa4: 잡으며 체크하는 Rxa4+가 먼저 읽히고 표로 이김이 바로 증명돼 자른다. 참값은 한 수 메이트 Rh8#
+    const pos = parseFen("k7/8/1K6/8/p6R/8/8/8 w - - 0 1");
+    // 기물 셋 판만 표로 닫는다(기물 넷 표는 만들기 무겁다)
+    const leaf = (p: typeof pos, ply: number) =>
+      p.board.filter((c) => c !== "").length <= 3
+        ? tablebaseLeaf(p, ply)
+        : null;
+    const truth = proveNegamax(
+      pos,
+      2,
+      -PROOF_INF,
+      PROOF_INF,
+      newProofContext({ leaf }),
+    );
+    expect(truth).toEqual({ lo: MATE - 2, hi: MATE - 2 });
+    const cut = proveNegamax(pos, 2, -1, 1, newProofContext({ leaf }));
+    // 자른 뒤 위 끝은 이 판에서 나올 수 있는 가장 큰 값(한 플라이 뒤 메이트)이다
+    expect(cut.hi).toBe(MATE - 2);
+    expect(cut.lo).toBeGreaterThan(0);
+    expect(cut.lo).toBeLessThan(MATE - 2);
+  });
+
   it("깊이가 모자라면 판 값 대신 메이트 거리로 정해지는 「모름」 구간을 돌려준다(두 수 메이트를 두 플라이로 보면 한 수 메이트는 없다는 것만 안다)", () => {
     const v = full("k7/8/2K5/8/8/8/8/7R w - - 0 1", 2);
     expect(v).toEqual({ lo: -MATE + 5, hi: MATE - 4 });

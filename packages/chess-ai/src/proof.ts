@@ -29,7 +29,7 @@ import {
   positionKey,
 } from "@game/chess-engine";
 
-import { MATE } from "./search";
+import { MATE } from "./mate";
 
 /** 「모름」의 끝(어느 메이트 값보다 크다) */
 export const PROOF_INF = MATE * 2;

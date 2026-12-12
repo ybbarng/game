@@ -6,7 +6,7 @@
 
 import type { Cell, Position } from "@game/chess-engine";
 
-import { MATE } from "./search";
+import { MATE } from "./mate";
 import {
   type TbBoard,
   type TbMaterial,
