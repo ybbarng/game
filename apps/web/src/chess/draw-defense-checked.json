@@ -1,0 +1,57 @@
+{
+  "source": "4eced52ee58723c4",
+  "cases": [
+    {
+      "id": "draw-defense-1",
+      "moves": [
+        { "san": "Kc1", "result": "loss" },
+        { "san": "Kb1", "result": "loss" },
+        { "san": "Ka1", "result": "draw" },
+        { "san": "Ka2", "result": "loss" },
+        { "san": "Ka3", "result": "loss" },
+        { "san": "Kb3", "result": "loss" },
+        { "san": "Kc3", "result": "loss" }
+      ]
+    },
+    {
+      "id": "draw-defense-2",
+      "moves": [
+        { "san": "Kc8", "result": "draw" },
+        { "san": "Kb7", "result": "loss" },
+        { "san": "Ka7", "result": "loss" },
+        { "san": "Ka8", "result": "loss" }
+      ]
+    },
+    {
+      "id": "draw-defense-3",
+      "moves": [
+        { "san": "Kh8", "result": "loss" },
+        { "san": "Kh7", "result": "loss" },
+        { "san": "Kg7", "result": "loss" },
+        { "san": "Kf8", "result": "draw" }
+      ]
+    },
+    {
+      "id": "draw-defense-4",
+      "moves": [
+        { "san": "Kh2", "result": "loss" },
+        { "san": "Kh1", "result": "draw" },
+        { "san": "Kg1", "result": "loss" },
+        { "san": "Kf1", "result": "loss" },
+        { "san": "Kf3", "result": "loss" },
+        { "san": "Kg3", "result": "loss" },
+        { "san": "Kh3", "result": "loss" }
+      ]
+    },
+    {
+      "id": "draw-defense-5",
+      "moves": [
+        { "san": "Kf6", "result": "loss" },
+        { "san": "Ke6", "result": "loss" },
+        { "san": "Ke7", "result": "loss" },
+        { "san": "Ke8", "result": "loss" },
+        { "san": "Kg8", "result": "draw" }
+      ]
+    }
+  ]
+}

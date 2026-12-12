@@ -11,6 +11,7 @@ import {
   type TextPlace,
 } from "@/tutorial/term-order";
 
+import { DRAW_DEFENSE_SET } from "./draw-defense-quiz";
 import { endgamePages } from "./endgame";
 import { QP_JUDGE_SET } from "./kqkp-quiz";
 import { RP_JUDGE_SET } from "./krkp-quiz";
@@ -413,6 +414,45 @@ describe("룩 대 폰 단원 용어 순서(문장마다)", () => {
     // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
     const terms = RP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
     expect(earlyUses(judge, terms)).toEqual([]);
+  });
+});
+
+/** 스테일메이트로 비기는 수비 묶음이 새로 알리는 용어. 규칙 배우기·다른 끝내기 묶음을 읽지 않아도 되게 이 묶음 안에서 처음부터 알린다 */
+const DD_TERMS: OrderedTerm[] = [
+  {
+    term: "스테일메이트",
+    use: /스테일메이트/,
+    define: /\*\*스테일메이트\*\*/,
+  },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "폰 곁", use: /폰 곁/, define: /\*\*폰 곁\*\*/ },
+  { term: "비숍 폰", use: /비숍 폰/, define: /\*\*비숍 폰\*\*/ },
+  { term: "무한 체크", use: /무한 체크/, define: /\*\*무한 체크\*\*/ },
+  { term: "요새", use: /요새/, define: /\*\*요새\*\*/ },
+];
+
+describe("스테일메이트로 비기는 수비 묶음 용어 순서(문장마다)", () => {
+  it("이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = DRAW_DEFENSE_SET;
+    const places: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `비기는 수비 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    expect(earlyUses(places, DD_TERMS)).toEqual([]);
   });
 });
 

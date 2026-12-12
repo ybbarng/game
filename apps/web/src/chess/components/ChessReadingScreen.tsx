@@ -46,6 +46,7 @@ const ASK_NAME: Record<ReadingAsk["kind"], string> = {
   "queen-pawn": "정답",
   "rook-pawn": "정답",
   "rook-pawn-race": "정답",
+  "draw-defense": "정답",
 };
 
 /** 판 읽기 퀴즈 하나 */

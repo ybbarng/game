@@ -41,6 +41,12 @@ export const QP_SET_IDS: readonly string[] = ["end-qp", "qp-judge"];
  */
 export const RP_SET_IDS: readonly string[] = ["end-rp", "rp-judge"];
 
+/**
+ * 스테일메이트로 비기는 수비(docs/60 2-3절, 커리큘럼 중급): 룩 대 폰 뒤, 비숍과 나이트 앞에 둔다. 퀸 대 폰에서 본 「구석으로 가
+ * 스테일메이트를 노림」을 지는 쪽에서 다시 다루고, 무한 체크·요새를 더한다(설명 + 문제 `draw-defense`)
+ */
+export const DRAW_DEFENSE_SET_IDS: readonly string[] = ["draw-defense"];
+
 /** 기본 끝내기 단원(퀸·룩·룩 둘·폰을 퀸으로)의 묶음 id */
 const BASIC_ENDGAME_SET_IDS = ENDGAME_SETS.map((s) => s.id).filter(
   (id) =>
@@ -116,13 +122,14 @@ export const CHESS_STUDY_UNITS: readonly StudyUnit[] = [
     id: "endgame",
     title: "종반",
     summary:
-      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법, 퀸이나 룩으로 폰을 막는 법, 비숍과 나이트로 메이트하는 법을 익혀요.",
+      "기물이 적게 남은 판에서 퀸·룩으로 메이트하고, 킹과 폰만으로 폰을 퀸으로 만드는 법을 익혀요. 이어서 룩과 폰이 남은 판에서 이기는 법과 비기는 법, 퀸이나 룩으로 폰을 막는 법, 지는 쪽에서 스테일메이트와 무한 체크로 비기는 법, 비숍과 나이트로 메이트하는 법을 익혀요.",
     setIds: [
       ...BASIC_ENDGAME_SET_IDS,
       ...PAWN_PUZZLE_SET_IDS,
       ...ROOK_ENDING_SET_IDS,
       ...QP_SET_IDS,
       ...RP_SET_IDS,
+      ...DRAW_DEFENSE_SET_IDS,
       ...KBNK_SET_IDS,
     ],
   },
