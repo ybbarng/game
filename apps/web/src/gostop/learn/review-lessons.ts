@@ -1,6 +1,6 @@
 /*
  * 고스톱 배우기 고급 판단 「복기」 단원(docs/60-curriculum-gostop.md 4절 ⑦, G15). 민화투 복기(M13)와 같은 틀이다.
- * - 설명 쪽에서 다시 보기 해설의 평가 뜻(고수와 같은 수면 좋은 수, 다르면 중수 어림 값 차이로 나눈다)과 그 한계를 가르치고,
+ * - 설명 쪽에서 다시 보기 해설의 평가 뜻(고수와 같은 수면 좋은 수, 다르면 고수 어림 값 차이로 나눈다, `../verdict.ts`)과 그 한계를 가르치고,
  *   「나쁜 수 찾기」 문제에서 정해 둔 판의 한 차례를 다시 보며 냈다면 가장 손해였을 카드를 찾는다.
  * - 민화투에 있는 「해설 평가 읽기」 문제는 두지 않는다. 고스톱 해설은 고수와 다른 낼 카드를 차이가 작으면 늘 괜찮은 수로
  *   부른다(좋은 수 구간이 없다). 그래서 경계 값을 헷갈리는 풀이 가운데 「괜찮은 수 경계를 1.2점으로 밀려 읽기」가 괜찮은 수
@@ -19,6 +19,7 @@ import { VERDICT_STEPS } from "../verdict";
 import type { CountScene } from "./count-quiz";
 import BENCH from "./review-bench.json";
 import { REVIEW_LESSON_ID, type ReviewConcept, takenBy } from "./review-quiz";
+import { EAT, FLOOR_RISK, FLOW_WORDS, PLACES, scoreTextOf } from "./rule-texts";
 import {
   quizFact,
   ruleFact,
@@ -26,14 +27,10 @@ import {
   toldStrategy,
 } from "./strategy-facts";
 import {
-  EAT,
-  FLOOR_RISK,
-  FLOW,
   fedSet,
   feedText,
   kindsText,
   optionName,
-  PLACES,
   SET_DEAD,
   SET_LABEL,
   setsText,
@@ -171,8 +168,8 @@ const rulesPage = () =>
       kindsText(say),
       setsText(say),
       SET_DEAD,
-      `맞고는 먹은 패로 센 점수가 ${say(reviewFact.threshold())} 이상이 되면 더 칠지 멈출지 골라요. 이 점수가 기준이에요. 멈추고 이기는 것을 **스톱**이라고 해요.`,
-      FLOW,
+      scoreTextOf(say(reviewFact.threshold())),
+      FLOW_WORDS,
     ],
   }));
 
@@ -184,8 +181,11 @@ const commentaryPage = () =>
     body: [
       "판이 끝나면 다시 보기에서 내가 둔 수를 한 차례씩 되짚어 볼 수 있어요. 끝난 판을 다시 보며 아쉬웠던 수를 찾는 것을 **복기**라고 해요.",
       "다시 보기 해설은 내 수마다 평가를 붙여요. 이 사이트에서 가장 센 컴퓨터 「고수」가 같은 자리에서 고르는 수와 견줘서, 같은 수면 **좋은 수**예요.",
-      `고수와 다른 수면 해설에 「고수라면 다른 수」와 그 수가 나와요. 낼 카드를 고른 차례면 두 수를 「고수」가 카드를 고를 때 쓰는 어림 값으로 견줘요. 어림 값은 그 차례에 먹는 카드가 내 약·광·피를 얼마나 채우고 상대 약을 얼마나 막는지를 더한 값이에요. 「고수」는 여기에 내 피·광이 모자라 지면 두 배로 내게 되는 일을 피하는 값과, 상대가 기준에 가까울 때 막는 값을 더 따져요. 바닥에 내려놓는 카드는 상대가 먹어 갈 위험만큼 빼요. 클수록 나은 수로 봐요. 고수의 수 어림 값에서 내 수 어림 값을 뺀 차이가 ${say(reviewFact.verdictStep("fine"))} 이하면 **괜찮은 수**, ${say(reviewFact.verdictStep("fine"))} 넘고 ${say(reviewFact.verdictStep("slip"))} 이하면 **아쉬운 수**, ${say(reviewFact.verdictStep("slip"))} 넘으면 **나쁜 수**예요. 내 수의 어림 값이 더 커도 고수와 다르면 괜찮은 수로 나와요.`,
-      "점수가 기준에 닿아 고와 스톱 가운데 고를 때 고수와 다르게 고르면 아쉬운 수, 같은 달 카드 둘 가운데 먹을 카드를 고수와 다르게 고르면 괜찮은 수예요.",
+      "고수와 다른 수면 해설에 「고수라면 다른 수」와 그 수가 나와요. 낼 카드를 고른 차례면 두 수를 「고수」가 카드를 고를 때 쓰는 **어림 값**으로 견줘요.",
+      "어림 값은 그 차례에 먹는 카드가 내 약·광·피를 얼마나 채우고 상대 약을 얼마나 막는지를 더한 값이에요. 「고수」는 여기에 내 피·광이 모자라 지면 두 배로 내게 되는 일을 피하는 값과, 상대가 기준 점수에 가까울 때 막는 값을 더 따져요. 바닥에 내려놓는 카드는 상대가 먹어 갈 위험만큼 빼요. 클수록 나은 수로 봐요.",
+      `평가는 고수의 수 어림 값에서 내 수 어림 값을 뺀 차이로 나눠요. 차이가 ${say(reviewFact.verdictStep("fine"))} 이하면 **괜찮은 수**예요. 내 수의 어림 값이 더 커도 고수와 다르면 괜찮은 수로 나와요.`,
+      `차이가 ${say(reviewFact.verdictStep("fine"))} 넘고 ${say(reviewFact.verdictStep("slip"))} 이하면 **아쉬운 수**, ${say(reviewFact.verdictStep("slip"))} 넘으면 **나쁜 수**예요.`,
+      "점수가 기준 점수에 닿아 고와 스톱 가운데 고를 때 고수와 다르게 고르면 아쉬운 수, 같은 달 카드 둘 가운데 먹을 카드를 고수와 다르게 고르면 괜찮은 수예요.",
       "이 평가는 실마리예요. 고수가 고른 수도 늘 가장 좋은 것은 아니고, 어림 값은 빨리 셈하려고 줄인 값이라 판 끝까지 쳐 본 결과와 다를 때가 있어요. 그래서 해설에 「고수라면 다른 수」가 나오면 평가 이름만 보지 말고 그 차례를 다시 따져 봐요.",
     ],
   }));

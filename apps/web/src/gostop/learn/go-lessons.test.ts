@@ -4,6 +4,7 @@
 // 개념 하나만 모르는 판정은 다른 답을 고르는지(고정 규칙 1절) 본다.
 
 import { createRng } from "@game/core/rng";
+import { greedyDecide } from "@game/gostop-ai";
 import {
   createGostopScenario,
   goThreshold,
@@ -22,7 +23,13 @@ import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
 import { GOSTOP_LESSONS } from "../tutorial";
-import { type GoFact, gapOfGo, meanOf, toldGo } from "./go-facts";
+import {
+  type GoFact,
+  gapOfGo,
+  meanOf,
+  shakeLoserSame,
+  toldGo,
+} from "./go-facts";
 import { goSourceCount, goSourceHash } from "./go-hash-suite";
 import {
   CAPTION,
@@ -58,7 +65,7 @@ import {
   goSceneProblems,
   goWorld,
 } from "./go-select-suite";
-import { vsBest } from "./shake-survey-suite";
+import { revealAwareDecide, vsBest } from "./shake-survey-suite";
 import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
 
 const LESSONS = goLessons();
@@ -417,7 +424,71 @@ describe("글 속 숫자는 근거 항목이 채우고, 그 값을 엔진·기�
 
 /* ---------- 조사가 글의 결론과 맞는다 ---------- */
 
+describe("흔들기는 진 사람에게 손해가 없다(설명 「흔들고 져도 내가 더 내는 점수는 없어요」)", () => {
+  it("진 사람이 흔든 판의 정산은 흔들지 않은 판과 같다(엔진 정산)", () => {
+    expect(shakeLoserSame()).toBe(true);
+  });
+
+  it("이긴 사람이 흔든 판은 받는 점수가 커진다(같은 셈이 이긴 쪽 흔들기는 가려낸다)", () => {
+    const s = createGostopScenario({
+      rules: RULES,
+      hands: [[], []],
+      floor: [],
+      deck: [],
+      captured: [["01g", "03g", "08g"], ["01p"]],
+    });
+    const plain = settlementFor(s, ME).deltas[ME] ?? 0;
+    const shaken = settlementFor({ ...s, shakes: [1, 0] }, ME).deltas[ME] ?? 0;
+    expect(shaken).toBe(plain * 2);
+  });
+});
+
+describe("흔들기 조사의 두 상대: 중수는 내가 보인 달을 안전하다고 보고, 드러난 달을 노리는 상대는 그 달을 피한다", () => {
+  // 5월 넉 장: 상대 손에 피 한 장, 내 손에 흔들어 보인 두 장, 남은 한 장은 내가 먹었다. 상대 손의 다른 카드는 10월 피
+  const fives = HWATU_DECK.filter((c) => c.month === 5).map((c) => c.id);
+  const fivePi = fives.find((id) => cardOf(id).kind === "pi") as string;
+  const [shownA, shownB, eaten] = fives.filter((id) => id !== fivePi);
+  const tenPi = HWATU_DECK.find((c) => c.month === 10 && c.kind === "pi")
+    ?.id as string;
+  const s = {
+    ...createGostopScenario({
+      rules: RULES,
+      hands: [
+        [shownA as string, shownB as string, "12g"],
+        [fivePi, tenPi],
+      ],
+      floor: ["01g", "03g"],
+      deck: ["02p", "04p", "06p", "07p"],
+      captured: [[eaten as string], []],
+      turn: OPP,
+    }),
+    revealed: [[shownA as string, shownB as string], []],
+  };
+  const view = viewOf(s, OPP);
+
+  it("중수는 5월 남은 카드를 모두 「본 카드」로 세어 5월 피를 바닥에 둔다", () => {
+    expect(greedyDecide(view, createRng(1))).toEqual({
+      type: "play",
+      card: fivePi,
+    });
+  });
+
+  it("드러난 달을 노리는 상대는 5월 피를 두면 내가 먹는다고 보고 10월 피를 둔다", () => {
+    expect(revealAwareDecide(view, createRng(1))).toEqual({
+      type: "play",
+      card: tenPi,
+    });
+  });
+});
+
 describe("흔들기·폭탄·뒤집기 조사 기록이 설명 글의 결론과 맞는다", () => {
+  it("상대가 드러난 달을 노려도 흔들지 않거나 폭탄을 하지 않는 쪽이 뚜렷하게 나은 곳은 없고, 흔들기가 나은 곳은 줄어든다(글 「…그대로였고」)", () => {
+    const { shake, bomb } = GO_RECORD.shakeAware;
+    expect(shake.second).toBe(0);
+    expect(bomb.second).toBe(0);
+    expect(shake.first).toBeLessThan(GO_RECORD.shake.shake.first);
+  });
+
   it("흔들지 않거나 폭탄을 하지 않는 쪽이 뚜렷하게 나은 곳은 없다(그래서 문제를 내면 정답이 늘 「한다」)", () => {
     expect(GO_RECORD.shake.shake.second).toBe(0);
     expect(GO_RECORD.shake.bomb.second).toBe(0);
@@ -457,11 +528,45 @@ describe("고·스톱 판정 규칙과 굴려 보기가 맞는 정도(설명 글
     expect(byRule.bak.go).toBeGreaterThan(byRule.bak.stop);
   });
 
-  it("상대 3점(기준까지 4점)부터 「가깝다」: 손패가 있고 박이 없는 장면에서 상대 3점이면 스톱이 나은 장면이 더 많다", () => {
-    const at = (n: number) => byOpp[String(n)] ?? { stop: 0, go: 0 };
+  // 「뚜렷이 많다」: 차이가 뚜렷한 장면(스톱이 나음 + 고가 나음) 가운데 한쪽이 이 몫 이상. 그보다 작으면 「거의 반반」
+  const CLEAR_SHARE = 0.6;
+  const stopShare = (t: { stop: number; go: number }) =>
+    t.stop / (t.stop + t.go);
+  const at = (n: number) => byOpp[String(n)] ?? { stop: 0, go: 0 };
+
+  it("상대 3점(기준까지 4점)부터 「가깝다」: 상대 3점·4점은 스톱이 나은 장면이 뚜렷이(60% 이상) 많다", () => {
     expect(goThreshold(RULES) - GO_NEAR).toBe(3);
-    expect(at(3).stop).toBeGreaterThan(at(3).go);
+    expect(stopShare(at(3))).toBeGreaterThanOrEqual(CLEAR_SHARE);
+    expect(stopShare(at(4))).toBeGreaterThanOrEqual(CLEAR_SHARE);
+  });
+
+  it("상대 2점은 거의 반반(스톱 몫이 40% 이상 60% 미만)이라 「가깝다」에 넣지 않는다", () => {
+    expect(stopShare(at(2))).toBeGreaterThanOrEqual(1 - CLEAR_SHARE);
+    expect(stopShare(at(2))).toBeLessThan(CLEAR_SHARE);
+  });
+
+  it("상대 0점은 고가 나은 장면이 더 많다", () => {
     expect(at(0).go).toBeGreaterThan(at(0).stop);
+  });
+
+  // 「남은 차례」도 같은 잣대: 상대가 멀고 박이 없는 장면을 내 손패 장수로 나눠, 거꾸로(스톱이 더 많은) 칸이 없는지 본다
+  const goShare = (t: { stop: number; go: number }) => 1 - stopShare(t);
+  const { byHand } = GO_RECORD.agreement;
+
+  it("상대가 멀면 손패 둘·셋 이상은 고가 나은 장면이 뚜렷이(60% 이상) 많다", () => {
+    expect(goShare(byHand["2"])).toBeGreaterThanOrEqual(CLEAR_SHARE);
+    expect(goShare(byHand["3+"])).toBeGreaterThanOrEqual(CLEAR_SHARE);
+  });
+
+  it("손패 하나는 거꾸로는 아니지만 거의 반반이다(글이 「거의 반반이었어요」로 쓴다)", () => {
+    expect(byHand["1"].go).toBeGreaterThanOrEqual(byHand["1"].stop);
+    expect(goShare(byHand["1"])).toBeLessThan(CLEAR_SHARE);
+    const text = LESSONS.flatMap((l) =>
+      l.steps.flatMap((s) => (s.kind === "explain" ? s.body : [])),
+    ).join("\n");
+    expect(text).toContain(
+      "손패가 하나만 남았을 때는 고와 스톱이 거의 반반이었어요.",
+    );
   });
 });
 

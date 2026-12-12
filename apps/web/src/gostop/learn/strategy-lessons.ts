@@ -20,6 +20,7 @@ import { TAGS, type Tag } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { CountScene } from "./count-quiz";
+import { EAT, FLOOR_RISK, kindsTextOf, PLACES } from "./rule-texts";
 import BENCH from "./strategy-bench.json";
 import {
   quizFact,
@@ -156,15 +157,9 @@ export const SET_LABEL: Record<SetName, string> = {
   chodan: "초단",
 };
 
-/* 규칙 글은 복기 단원(review-lessons.ts)도 같은 문장으로 쓴다 */
-export const PLACES =
-  "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요.";
-export const EAT =
-  "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
-export const FLOOR_RISK =
-  "바닥에 내려놓은 카드는 다음에 같은 달 카드를 내거나 뒤집는 사람이 먹어요. 상대가 먹을 수도 있어요.";
+/* 손패·바닥·먹은 패·카드 종류 글은 뒤쪽 단원과 함께 rule-texts.ts에 둔다. 쌍피를 몇 장으로 세는지는 박 피하기 단원이 알린다 */
 export const kindsText = (say: Say) =>
-  `카드는 그림에 따라 종류가 나뉘어요. 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**예요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 해요. 술잔이 그려진 ${say(quizFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 불러요. 이 사이트 기본 설정 「국진은 유리하게」에서는 국진을 피로도 세요.`;
+  kindsTextOf(say(quizFact.month(cardOf(GUKJIN).month)));
 export const FLOW =
   "점수가 기준에 닿은 사람은 더 칠지 멈출지 골라요. 더 치는 것을 **고**라고 불러요. **흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 내가 이기면 점수를 두 배로 키우는 일이고, **뻑**은 바닥에 같은 달 카드가 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 아직 없었던 판이에요.";
 

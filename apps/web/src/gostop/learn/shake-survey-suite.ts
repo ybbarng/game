@@ -12,14 +12,23 @@
 // 「뚜렷하게 낫다」는 문제 기준과 같다: 평균 차이가 0.5점 넘고, 세계마다 낸 차이의 표준오차 세 배를 넘는다.
 // 흔들지 않기·폭탄 하지 않기가 뚜렷하게 나은 장면을 찾지 못하면 문제로 낼 수 없다(정답이 늘 「한다」라 지름길로 풀린다).
 
-import { createRng, type RngState } from "@game/core/rng";
-import { determinize, greedyDecide } from "@game/gostop-ai";
+import { createRng, nextFloat, type RngState } from "@game/core/rng";
+import {
+  determinize,
+  exposure,
+  greedyDecide,
+  greedyValue,
+  playOptions,
+  tableOf,
+} from "@game/gostop-ai";
 import {
   type Action,
   createMatch,
   decisionFor,
   type GostopState,
+  type GostopView,
   MATGO_RULES,
+  pendingSeats,
   step,
   viewOf,
 } from "@game/gostop-engine";
@@ -33,19 +42,14 @@ import {
 
 import { DEFAULT_GUKJIN } from "../settings";
 
-import type { Tally } from "./go-facts";
+import type { SurveyParams, Tally } from "./go-facts";
 import { clearGap } from "./strategy-quiz";
 import { rollout } from "./strategy-rollout-suite";
 
 const RULES = { ...MATGO_RULES, gukjin: DEFAULT_GUKJIN };
 const ME = 0;
 
-export interface SurveyParams {
-  games: number;
-  seedStart: number;
-  /** 굴려 볼 세계 수(가장 나은 수를 고를 때는 앞 절반으로 고르고 뒤 절반으로 잰다) */
-  worlds: number;
-}
+export type { SurveyParams };
 
 /** 기록을 만든 값. 첫 시드는 다른 단원과 겹치지 않게 둔다 */
 export const SHAKE_SURVEY: SurveyParams = {
@@ -78,12 +82,73 @@ function applyAction(s: GostopState, a: Action): GostopState {
   return r.state;
 }
 
+/**
+ * 드러난 달을 노리는 상대: 고수의 카드 고르기(`greedyDecide` `careful`)에 내가 흔들어 보인 카드를 쓰는 셈을 더한다.
+ * 중수·고수는 보인 카드를 「본 카드」로만 넣어, 그 달 남은 카드가 내 손에 있는데도 「못 본 카드가 없어 바닥에 둬도
+ * 안전하다」고 본다. 이 상대는 그 달 카드를 바닥에 남기면 내가 먹는다고 보고(먹힐 때 잃는 값을 다 뺀다), 그 달 바닥 카드를
+ * 먼저 먹는 수에는 내가 먹을 값을 더한다
+ */
+export function revealAwareDecide(view: GostopView, rng: RngState): Action {
+  const d = view.decision;
+  const shown = new Set<Month>();
+  for (let s = 0; s < view.rules.players; s++)
+    if (s !== view.mySeat)
+      for (const id of view.revealed[s] ?? []) shown.add(monthOf(id));
+  if (d?.kind !== "play" || shown.size === 0)
+    return greedyDecide(view, rng, true);
+  const t = tableOf(view, true);
+  let best: Action | null = null;
+  let bestValue = -Infinity;
+  for (const action of playOptions(view)) {
+    let v = greedyValue(view, t, action) + nextFloat(rng) * 0.01;
+    if (action.type === "play" && shown.has(monthOf(action.card))) {
+      const m = monthOf(action.card);
+      const floor = view.floor.filter((id) => monthOf(id) === m);
+      if (floor.length === 0) v -= exposure(action.card, t);
+      else for (const id of floor) v += exposure(id, t);
+    }
+    if (v > bestValue) {
+      bestValue = v;
+      best = action;
+    }
+  }
+  return best ?? { type: "flip" };
+}
+
+/**
+ * 판 끝까지 두기: 나는 중수, 상대는 드러난 달을 노리는 고수(`revealAwareDecide`). 흔들어 드러난 카드를 상대가 쓸 때의
+ * 손해를 보려고 중수끼리 두기(`rollout`)와 따로 잰다
+ */
+function rolloutVsExpert(state: GostopState, rng: RngState) {
+  let s = state;
+  for (let guard = 0; guard < 400 && s.phase === "play"; guard++) {
+    const seat = pendingSeats(s)[0];
+    if (seat === undefined) break;
+    const view = viewOf(s, seat);
+    const r = step(
+      s,
+      seat,
+      seat === ME ? greedyDecide(view, rng) : revealAwareDecide(view, rng),
+    );
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+  }
+  const result = s.result;
+  if (!result) throw new Error("판이 끝나지 않았다");
+  return {
+    delta: result.deltas[ME] ?? 0,
+    win: result.winner === ME,
+    bak: false,
+  };
+}
+
 /** 그 화면에서 못 본 카드를 채워 여러 수를 같은 세계로 굴린 세계별 점수 */
 function roll(
   s: GostopState,
   actions: readonly Action[],
   worlds: number,
   seed: number,
+  vsExpert = false,
 ) {
   const view = viewOf(s, ME);
   return rollWorlds(
@@ -94,7 +159,7 @@ function roll(
         return w;
       },
       apply: applyAction,
-      rollout,
+      rollout: vsExpert ? rolloutVsExpert : rollout,
     },
     actions,
     worlds,
@@ -148,8 +213,8 @@ export interface ShakeSurvey {
   bomb: Tally;
 }
 
-/** 흔들기·폭탄 조사 */
-export function surveyShake(p: SurveyParams): ShakeSurvey {
+/** 흔들기·폭탄 조사. `vsExpert`면 굴려 볼 때 상대가 드러난 달을 노리는 고수로 둔다(나는 중수 그대로) */
+export function surveyShake(p: SurveyParams, vsExpert = false): ShakeSurvey {
   const out: ShakeSurvey = { shake: emptyTally(), bomb: emptyTally() };
   visitPlays(p, (s, seed) => {
     const d = decisionFor(s, ME);
@@ -167,6 +232,7 @@ export function surveyShake(p: SurveyParams): ShakeSurvey {
         ],
         p.worlds,
         seed,
+        vsExpert,
       );
       add(out.shake, pairGap(shaken ?? [], plain ?? []));
     }
@@ -180,6 +246,7 @@ export function surveyShake(p: SurveyParams): ShakeSurvey {
         ],
         p.worlds,
         seed,
+        vsExpert,
       );
       add(out.bomb, vsBest(bombed ?? [], rest));
     }
