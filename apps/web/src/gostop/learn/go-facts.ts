@@ -25,6 +25,20 @@ import {
 } from "./go-quiz";
 import { gwangScoreAt, piScoreAt } from "./strategy-quiz";
 
+/** 조사에서 두 수를 견준 결과: 앞 수가 뚜렷하게 나음, 뒤 수가 뚜렷하게 나음, 차이가 기준 안(shake-survey-suite.ts가 센다) */
+export interface Tally {
+  first: number;
+  second: number;
+  unclear: number;
+}
+
+/** 고·스톱 장면을 굴려 본 결과: 스톱이 뚜렷하게 나음, 고가 뚜렷하게 나음, 차이가 기준 안(go-select-suite.ts가 센다) */
+export interface GoTally {
+  stop: number;
+  go: number;
+  unclear: number;
+}
+
 /* ───────────────────────── 엔진으로 세는 규칙 값 ───────────────────────── */
 
 /** 고를 n번 부르고 스톱한 정산(먹은 패 점수 7점짜리 판, 박 없음) */

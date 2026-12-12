@@ -81,8 +81,8 @@ test("고스톱 흔들기·폭탄 할까: 설명 넷이 넘치지 않고 낱말 
 test("고스톱 고 할까 스톱할까: 설명 셋, 그림 네 줄과 보기 고·스톱, 문제를 끝까지 푼다", async ({
   page,
 }, info) => {
-  await open(page, "남은 차례·상대 점수·박을 따져");
-  await explains(page, ["판을 보는 법", "따질 것 셋", "정답을 정한 방법"]);
+  await open(page, "남은 차례와 상대 점수를 따져");
+  await explains(page, ["판을 보는 법", "따질 것 둘", "정답을 정한 방법"]);
   for (const [k, answer] of ANSWERS.entries()) {
     expect(await rowLabels(page)).toEqual(ROWS);
     await expect(caption(page)).toHaveText("맞고");

@@ -2,9 +2,13 @@
 //
 // 고정 씨앗으로 맞고를 컴퓨터 중수 둘이 둔 첫 판에서, 내 자리가 손패를 낼 차례마다 아래를 컴퓨터 비교로 견준다.
 // 못 본 카드는 내 자리에서 보이는 정보로 고르게 채운다(고수 컴퓨터가 고·스톱을 굴려 볼 때와 같은 `determinize`).
-// - 흔들 수 있는 카드: 흔들고 내기와 흔들지 않고 내기
-// - 폭탄을 할 수 있는 달: 폭탄과 그 달 카드 한 장만 내기(셋 가운데 가장 나은 것)
-// - 더미만 뒤집는 차례가 남았을 때: 더미만 뒤집기와 손패 카드 내기(가장 나은 것). 바닥 카드를 먹을 수 있는 카드가 있었는지로 나눈다
+// 셈은 「차례·달」마다 한 번이다(흔들 수 있는 카드 석 장을 따로 세지 않는다).
+// - 흔들 수 있는 달: 그 달 카드 가운데 손패 차례로 첫 카드를 흔들고 내기와 흔들지 않고 내기(같은 카드라 고르는 일이 없다)
+// - 폭탄을 할 수 있는 달: 폭탄과 그 달 카드 한 장만 내기 가운데 가장 나은 것
+// - 더미만 뒤집는 차례가 남았을 때: 더미만 뒤집기와 손패 카드 내기 가운데 가장 나은 것. 바닥 카드를 먹을 수 있는 카드가
+//   있었는지로 나눈다
+// 「가장 나은 것」은 앞 절반 세계로 고르고 뒤 절반 세계로 잰다. 같은 세계로 고르고 재면 우연히 잘 나온 수가 뽑혀 위로
+// 치우친다(고른 수의 평균이 실제보다 높게 나온다).
 // 「뚜렷하게 낫다」는 문제 기준과 같다: 평균 차이가 0.5점 넘고, 세계마다 낸 차이의 표준오차 세 배를 넘는다.
 // 흔들지 않기·폭탄 하지 않기가 뚜렷하게 나은 장면을 찾지 못하면 문제로 낼 수 없다(정답이 늘 「한다」라 지름길로 풀린다).
 
@@ -19,7 +23,7 @@ import {
   step,
   viewOf,
 } from "@game/gostop-engine";
-import { monthOf } from "@game/hwatu";
+import { type Month, monthOf } from "@game/hwatu";
 
 import {
   type Gap,
@@ -29,6 +33,7 @@ import {
 
 import { DEFAULT_GUKJIN } from "../settings";
 
+import type { Tally } from "./go-facts";
 import { clearGap } from "./strategy-quiz";
 import { rollout } from "./strategy-rollout-suite";
 
@@ -38,6 +43,7 @@ const ME = 0;
 export interface SurveyParams {
   games: number;
   seedStart: number;
+  /** 굴려 볼 세계 수(가장 나은 수를 고를 때는 앞 절반으로 고르고 뒤 절반으로 잰다) */
   worlds: number;
 }
 
@@ -45,20 +51,14 @@ export interface SurveyParams {
 export const SHAKE_SURVEY: SurveyParams = {
   games: 400,
   seedStart: 1_400_000,
-  worlds: 200,
+  worlds: 400,
 };
 export const FLIP_SURVEY: SurveyParams = {
   games: 1_500,
   seedStart: 1_500_000,
-  worlds: 200,
+  worlds: 400,
 };
 
-/** 두 수의 견줌 결과: 앞 수가 뚜렷하게 나음, 뒤 수가 뚜렷하게 나음, 차이가 기준 안 */
-export interface Tally {
-  first: number;
-  second: number;
-  unclear: number;
-}
 const emptyTally = (): Tally => ({ first: 0, second: 0, unclear: 0 });
 function add(t: Tally, g: Gap) {
   if (g.diff > 0 && clearGap(g)) t.first++;
@@ -102,11 +102,22 @@ function roll(
   ).deltas;
 }
 
-/** 가장 평균이 높은 수의 세계별 점수 */
-const bestOf = (deltas: readonly number[][]) =>
-  deltas.reduce((a, b) =>
-    b.reduce((x, y) => x + y, 0) > a.reduce((x, y) => x + y, 0) ? b : a,
+const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * 한 수(`one`)와 여러 수(`many`) 가운데 가장 나은 수를 견준다. 가장 나은 수는 앞 절반 세계의 평균으로 고르고, 차이는 뒤 절반
+ * 세계로 잰다(같은 세계로 고르고 재면 위로 치우친다)
+ */
+export function vsBest(
+  one: readonly number[],
+  many: readonly (readonly number[])[],
+): Gap {
+  const half = Math.floor(one.length / 2);
+  const pick = many.reduce((a, b) =>
+    sum(b.slice(0, half)) > sum(a.slice(0, half)) ? b : a,
   );
+  return pairGap(one.slice(half), pick.slice(half));
+}
 
 /** 고정 씨앗으로 둔 첫 판에서 내가 손패를 낼 차례마다 `visit`을 부른다 */
 function visitPlays(
@@ -131,9 +142,9 @@ function visitPlays(
 }
 
 export interface ShakeSurvey {
-  /** 흔들 수 있던 카드: 흔들기(앞)와 흔들지 않기(뒤) */
+  /** 흔들 수 있던 차례·달: 흔들기(앞)와 흔들지 않기(뒤), 같은 카드 */
   shake: Tally;
-  /** 폭탄을 할 수 있던 달: 폭탄(앞)과 그 달 한 장 내기 가운데 가장 나은 것(뒤) */
+  /** 폭탄을 할 수 있던 차례·달: 폭탄(앞)과 그 달 한 장 내기 가운데 가장 나은 것(뒤) */
   bomb: Tally;
 }
 
@@ -143,7 +154,11 @@ export function surveyShake(p: SurveyParams): ShakeSurvey {
   visitPlays(p, (s, seed) => {
     const d = decisionFor(s, ME);
     if (d?.kind !== "play") return;
+    const months = new Set<Month>();
     for (const card of d.shakeable) {
+      const month = monthOf(card);
+      if (months.has(month)) continue;
+      months.add(month);
       const [shaken, plain] = roll(
         s,
         [
@@ -166,7 +181,7 @@ export function surveyShake(p: SurveyParams): ShakeSurvey {
         p.worlds,
         seed,
       );
-      add(out.bomb, pairGap(bombed ?? [], bestOf(rest)));
+      add(out.bomb, vsBest(bombed ?? [], rest));
     }
   });
   return out;
@@ -197,10 +212,7 @@ export function surveyFlip(p: SurveyParams): FlipSurvey {
     const canTake = d.cards.some((card) =>
       s.floor.some((id) => monthOf(id) === monthOf(card)),
     );
-    add(
-      canTake ? out.canTake : out.noTake,
-      pairGap(flipped ?? [], bestOf(cards)),
-    );
+    add(canTake ? out.canTake : out.noTake, vsBest(flipped ?? [], cards));
   });
   return out;
 }

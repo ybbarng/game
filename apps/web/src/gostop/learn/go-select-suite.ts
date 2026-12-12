@@ -53,7 +53,9 @@ import {
   ME,
   NONE,
   OPP,
+  oppNear,
   scoreOf,
+  stopBaks,
   threshold,
   unseenOf,
 } from "./go-quiz";
@@ -258,6 +260,74 @@ export function goGroupFaults(
   return out;
 }
 
+/* ───────────────────────── 판정 규칙이 맞는 정도 ───────────────────────── */
+
+/** 판정(모든 개념을 앎)에서 답을 정한 규칙: 손패 없음 → 상대가 가까움 → 박 받기 → 그 밖에는 고 */
+export type GoRule = "noHand" | "near" | "bak" | "go";
+export function goRuleOf(scene: GoScene): GoRule {
+  if (scene.hand.length === 0) return "noHand";
+  if (oppNear(scene)) return "near";
+  if (stopBaks(scene).length > 0) return "bak";
+  return "go";
+}
+
+/** 굴려 보기 결과: 스톱이 뚜렷하게 나음, 고가 뚜렷하게 나음, 차이가 기준 안 */
+export interface GoTally {
+  stop: number;
+  go: number;
+  unclear: number;
+}
+
+export interface GoAgreement {
+  games: number;
+  seedStart: number;
+  worlds: number;
+  /** 판정 규칙마다 굴려 보기 결과 */
+  byRule: Record<GoRule, GoTally>;
+  /** 손패가 있고 박이 없는 장면을 상대 점수마다(「가깝다」 경계를 정한 근거) */
+  byOpp: Record<number, GoTally>;
+}
+
+/** 조사 값. 첫 시드는 장면 고르기와 같다(고르기는 앞 108판만 썼다) */
+export const GO_AGREEMENT = { games: 2_000, seedStart: 1_200_000, worlds: 600 };
+
+/**
+ * 실제 판에서 나올 수 있는 고·스톱 장면 모두를 굴려 보고, 판정 규칙마다 굴려 보기가 뚜렷하게 스톱·고를 가리킨 수를 센다.
+ * 설명 쪽의 어림 규칙(손패가 없으면, 상대가 기준까지 4점 이하면, 상대가 박을 쓰면 스톱)이 얼마나 맞는지 보이는 근거다
+ */
+export function goAgreement(
+  p: typeof GO_AGREEMENT,
+  log?: (line: string) => void,
+): GoAgreement {
+  const empty = (): GoTally => ({ stop: 0, go: 0, unclear: 0 });
+  const byRule: Record<GoRule, GoTally> = {
+    noHand: empty(),
+    near: empty(),
+    bak: empty(),
+    go: empty(),
+  };
+  const byOpp: Record<number, GoTally> = {};
+  let n = 0;
+  for (const s of playedGoScenes(p.games, p.seedStart)) {
+    if (goSceneProblems(s.scene).length > 0) continue;
+    const c = compareGo(s.scene, p.worlds, s.game);
+    const result: keyof GoTally = goPasses(c, "stop")
+      ? "stop"
+      : goPasses(c, "go")
+        ? "go"
+        : "unclear";
+    const rule = goRuleOf(s.scene);
+    byRule[rule][result]++;
+    if (s.scene.hand.length > 0 && stopBaks(s.scene).length === 0) {
+      const opp = scoreOf(s.scene.captured[OPP]);
+      byOpp[opp] ??= empty();
+      (byOpp[opp] as GoTally)[result]++;
+    }
+    if (++n % 100 === 0) log?.(`고·스톱 장면 ${n}개 굴림`);
+  }
+  return { ...p, byRule, byOpp };
+}
+
 /* ───────────────────────── 고르기 ───────────────────────── */
 
 /** 고른 문제 */
@@ -279,14 +349,15 @@ export interface GoSelectParams {
 
 /**
  * 기록(go-bench.json)을 만든 값. 첫 시드는 기본 전략(50,000부터)·남은 패 세기와 겹치지 않게 둔다.
- * 남은 차례 넷(정답 고), 상대 점수 둘·박 둘(정답 스톱). 개념을 모두 모르는 판정이 반 넘게 틀리려면 상대 점수·박 문제 가운데
- * 손패가 셋 이상인 장면이 하나는 있어야 한다(그 판정은 손패가 셋보다 적으면 스톱한다)
+ * 남은 차례 넷(정답 고), 상대 점수 넷(정답 스톱). 「고」·「스톱」이 반씩이라 보기 글 지름길이 4/8에 머문다. 개념을 모두 모르는
+ * 판정이 반 넘게 틀리려면 상대 점수 문제 가운데 손패가 셋 이상인 장면이 하나는 있어야 한다(그 판정은 손패가 셋보다 적으면
+ * 스톱한다)
  */
 export const GO_SELECT: GoSelectParams = {
   games: 20_000,
   seedStart: 1_200_000,
   worlds: 600,
-  perConcept: { turns: 4, threat: 2, bak: 2 },
+  perConcept: { turns: 4, threat: 4 },
 };
 
 /** 장면 고르기: 개념마다 기준을 넘는 장면을 앞에서부터(한 판에서 하나만) */
