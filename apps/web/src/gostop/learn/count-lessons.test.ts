@@ -900,10 +900,9 @@ describe("글", () => {
     expect(LESSONS.map((l) => l.id)).toEqual(["count-left", "count-odds"]);
     expect(QUIZZES.length).toBeGreaterThanOrEqual(20);
     const ids = GOSTOP_LESSONS.map((l) => l.id);
-    expect(ids.slice(ids.indexOf("strategy-bak") + 1)).toEqual([
-      "count-left",
-      "count-odds",
-    ]);
+    expect(
+      ids.slice(ids.indexOf("strategy-bak") + 1, ids.indexOf("count-odds") + 1),
+    ).toEqual(["count-left", "count-odds"]);
   });
 
   it("문제 카드 그림의 카드는 모두 화투 카드다", () => {
