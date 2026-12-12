@@ -41,6 +41,9 @@ const TERMS: OrderedTerm[] = [
     define: /사이에 끼우기라고 해요/,
   },
   { term: "중간 수", use: /중간 수/, define: /중간 수라고 해요/ },
+  { term: "갇힌 기물", use: /갇힌 기물/, define: /갇힌 기물이라고 해요/ },
+  { term: "데스페라도", use: /데스페라도/, define: /데스페라도라고 해요/ },
+  { term: "길 비우기", use: /길 비우기/, define: /길 비우기라고 해요/ },
 ];
 
 describe("전술 문제 묶음 용어 순서", () => {
@@ -59,6 +62,7 @@ describe("전술 문제 묶음 용어 순서", () => {
               puzzleState(p).position,
               solutionMove(p),
               p.tactic,
+              p.line,
             ).map((text, i) => ({
               where: `${p.id} 해설 ${i + 1}줄`,
               group,
@@ -86,6 +90,8 @@ describe("전술 문제 묶음 용어 순서", () => {
       "과부하",
       "사이에 끼우기",
       "중간 수",
+      "갇힌 기물",
+      "길 비우기",
     ]) {
       const set = CHESS_PUZZLE_SETS.find((s) => s.title === title);
       expect(set?.summary).toMatch(new RegExp(`${title}(이)?라고 해요`));

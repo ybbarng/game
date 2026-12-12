@@ -48,6 +48,15 @@ const TACTIC_HINT: Record<Tactic, string> = {
   interference:
     "룩·비숍·퀸이 한 줄로 지키는 흑 기물을 찾아, 그 사이 빈칸에 내 기물을 놓아요.",
   intermezzo: "바로 잡기 전에 흑이 꼭 풀어야 하는 체크를 먼저 둬요.",
+  decoy:
+    "흑이 잡을 수 있는 칸에 내 기물을 내주고, 잡으러 그 칸에 온 흑 기물을 노려요.",
+  xray: "흑 기물 너머 같은 줄에 선 내 룩·비숍·퀸이 그 칸을 지키는지 봐요.",
+  trapped:
+    "흑 기물이 갈 수 있는 칸을 하나씩 짚어, 그 칸들까지 노리면서 그 기물을 노리는 수를 찾아요.",
+  clearance:
+    "내 기물이 막고 있는 칸이나 줄을 비워, 다른 내 기물이 그 길을 쓰게 해요.",
+  battery: "룩·비숍·퀸 둘을 한 줄로 붙여 세워, 같은 흑 기물을 함께 노려요.",
+  desperado: "어차피 잡힐 내 기물로 흑 기물을 먼저 잡아요.",
 };
 
 /** 전술마다 문제 안내. 전술 이름보다 하는 일을 먼저 쓴다 */
@@ -63,6 +72,14 @@ const TACTIC_PROMPT: Record<Tactic, string> = {
   interference:
     "흑 기물이 지키는 줄 사이에 끼어들어 기물을 얻으세요(사이에 끼우기).",
   intermezzo: "바로 잡지 말고 체크를 먼저 끼워 넣어 더 얻으세요(중간 수).",
+  decoy:
+    "흑 기물을 내 기물이 노리는 칸으로 끌어들여 기물을 얻으세요(끌어들이기).",
+  xray: "흑 기물 너머로 지키는 내 기물을 믿고 기물을 얻으세요(엑스레이).",
+  trapped:
+    "흑 기물이 갈 칸까지 막으며 그 기물을 노려, 도망칠 곳 없이 가두세요(갇힌 기물).",
+  clearance: "칸을 비워 다른 내 기물의 길을 열고 기물을 얻으세요(길 비우기).",
+  battery: "룩·비숍·퀸을 한 줄로 겹쳐 세워 기물을 얻으세요(겹쳐 노리기).",
+  desperado: "잡힐 기물로 먼저 흑 기물을 잡으세요(데스페라도).",
 };
 
 /** 메이트까지 남은 수를 말로 */
@@ -141,7 +158,7 @@ function ChessPuzzleRun({
     },
     explain: (before, move) =>
       puzzle.kind === "tactic"
-        ? explainTactic(before.position, move, puzzle.tactic)
+        ? explainTactic(before.position, move, puzzle.tactic, puzzle.line)
         : puzzle.kind === "endgame"
           ? explainEndgame(before.position, move)
           : puzzle.kind === "outside"
