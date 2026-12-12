@@ -532,9 +532,8 @@ describe("글", () => {
       "고 할까 스톱할까",
     ]);
     const ids = GOSTOP_LESSONS.map((l) => l.id);
-    expect(ids.slice(ids.indexOf("count-odds") + 1)).toEqual([
-      "judge-shake",
-      "judge-go",
-    ]);
+    expect(
+      ids.slice(ids.indexOf("count-odds") + 1, ids.indexOf("judge-go") + 1),
+    ).toEqual(["judge-shake", "judge-go"]);
   });
 });

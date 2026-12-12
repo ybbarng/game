@@ -97,6 +97,11 @@ const files: Record<string, string> = import.meta.glob(
     "!./gostop/learn/go-facts.ts",
     "!./gostop/learn/go-*-suite.ts",
     "!./gostop/learn/shake-survey-suite.ts",
+    // 셋이 하는 고스톱·복기 단원도 같다(요약은 꼬리표). 설명·물음·해설·미션 글은 three-lessons.test.ts·review-lessons.test.ts가 본다
+    "!./gostop/learn/three-lessons.ts",
+    "!./gostop/learn/review-lessons.ts",
+    "!./gostop/learn/review-quiz.ts",
+    "!./gostop/learn/review-*-suite.ts",
     // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
     // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
     "!./nyrongppong/learn/endscore-lessons.ts",

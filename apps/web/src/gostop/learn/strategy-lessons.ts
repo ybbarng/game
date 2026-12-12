@@ -156,15 +156,16 @@ export const SET_LABEL: Record<SetName, string> = {
   chodan: "초단",
 };
 
-const PLACES =
+/* 규칙 글은 복기 단원(review-lessons.ts)도 같은 문장으로 쓴다 */
+export const PLACES =
   "손에 든 카드를 **손패**, 판 가운데 펼쳐 둔 카드를 **바닥**, 엎어 쌓아 둔 나머지 카드를 **더미**라고 해요. 나와 함께 치는 다른 사람을 **상대**라고 하고, 둘이 하는 고스톱을 **맞고**라고 해요.";
-const EAT =
+export const EAT =
   "내 차례에는 손패에서 카드 하나를 내고, 더미 맨 위 카드 하나를 뒤집어요. 낸 카드와 뒤집은 카드는 바닥에 같은 달 카드가 있으면 짝을 지어 가져오고, 없으면 바닥에 내려놓아요. 가져온 카드를 **먹은 패**라고 해요.";
-const FLOOR_RISK =
+export const FLOOR_RISK =
   "바닥에 내려놓은 카드는 다음에 같은 달 카드를 내거나 뒤집는 사람이 먹어요. 상대가 먹을 수도 있어요.";
-const kindsText = (say: Say) =>
+export const kindsText = (say: Say) =>
   `카드는 그림에 따라 종류가 나뉘어요. 「光」 표시가 있는 **광**, 동물이나 물건이 그려진 **열끗**, 띠가 그려진 **띠**, 나머지 **피**예요. 「쌍」 도장이 찍힌 피는 **쌍피**라고 해요. 술잔이 그려진 ${say(quizFact.month(cardOf(GUKJIN).month))} 열끗은 **국진**이라고 불러요. 이 사이트 기본 설정 「국진은 유리하게」에서는 국진을 피로도 세요.`;
-const FLOW =
+export const FLOW =
   "점수가 기준에 닿은 사람은 더 칠지 멈출지 골라요. 더 치는 것을 **고**라고 불러요. **흔들기**·**폭탄**은 같은 달 카드를 여럿 들고 점수를 곱으로 키우는 일이고, **뻑**은 바닥에 같은 달 카드가 쌓이는 일이에요. 이 단원 문제는 모두 이런 일이 아직 없었던 판이에요.";
 
 /** 「**홍단**은 **1월**·**2월**·**3월** 띠를」: 약 이름과 그 약을 이루는 카드(달 숫자는 근거 항목) */
@@ -173,15 +174,15 @@ function setCards(set: SetName, say: Say): string {
   const kind = set === "godori" ? "열끗" : "띠";
   return `${topic(`**${SET_LABEL[set]}**`)} ${obj(`${months.join("·")} ${kind}`)}`;
 }
-const setsText = (say: Say) =>
+export const setsText = (say: Say) =>
   `**약**은 정해진 카드 묶음을 모두 먹으면 생기는 점수예요. 약마다 카드는 ${copula(say(ruleFact.setSize("godori")))}. ${setCards("godori", say)} 모은 약으로 ${copula(say(ruleFact.setPoints("godori")))}. ${setCards("hongdan", say)}, ${setCards("cheongdan", say)}, ${setCards("chodan", say)} 모은 약으로 저마다 ${copula(say(ruleFact.setPoints("hongdan")))}.`;
-const SET_DEAD =
+export const SET_DEAD =
   "약 카드 가운데 하나라도 다른 사람이 먹으면 그 약은 아무도 이룰 수 없어요.";
 const FINISH =
   "**내 약 끝내기**: 내가 어느 약 카드를 하나만 빼고 다 먹었으면, 남은 그 카드를 먹는 순간 약 점수가 생겨요. 남은 카드는 바닥에 있을 수도, 내 손패에 있을 수도 있어요. 그래서 그 카드는 약과 상관없는 열끗이나 띠보다 훨씬 귀해요.";
 const BLOCK =
   "**상대 약 막기**: 상대가 어느 약 카드를 하나만 빼고 다 먹었으면, 남은 그 카드를 내가 먹어 상대가 그 약을 못 이루게 막을 수 있어요.";
-const feedText = (say: Say) =>
+export const feedText = (say: Say) =>
   `**내주지 않기**: 먹을 카드가 없어 바닥에 둘 카드를 고를 때는, 상대가 모으는 약에 드는 카드를 두지 않아요. 상대가 약 카드를 하나만 빼고 다 모았으면 남은 그 카드를 바닥에 두는 순간 상대가 약을 이룰 수 있어 가장 위험해요. 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생기니 상대가 광을 모으고 있으면 광도 아끼지만, 약 카드를 내주는 것보다는 광을 바닥에 두는 편이 덜 위험해요. 내주면 안 될 카드를 빼고 나면 덜 귀한 카드부터 둬요.`;
 const bakText = (say: Say) =>
   `피는 ${say(ruleFact.piScoreAt())}부터, 광은 ${say(ruleFact.gwangScoreAt())}부터 점수가 생겨요. 쌍피는 피 ${ro(say(ruleFact.ssangpi()))} 세요. 판이 끝나면 이긴 사람의 점수만큼 진 사람이 내요. **박**은 진 사람이 그 점수를 곱절로 내는 경우예요. 이긴 사람이 피 점수를 냈는데 진 사람 피가 ${say(ruleFact.pibakUnder())}보다 적으면 **피박**, 이긴 사람이 광 점수를 냈는데 진 사람 광이 없으면 **광박**이에요. 박 하나마다 낼 점수가 ${subj(say(ruleFact.bakDouble(2)))} 돼요. 피박을 가르는 이 장수를 **피박 문턱**이라고 해요. 박을 당하는 것을 흔히 박을 쓴다고 말해요. 국진은 기본 설정 「국진은 유리하게」에서, 피 점수를 셀 때는 열끗과 피 가운데 점수가 더 나는 쪽으로 세고, 피박을 가를 때는 늘 피 ${ro(say(ruleFact.gukjinPi()))} 세요.`;
