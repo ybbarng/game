@@ -57,6 +57,7 @@ import {
   yakPoints,
 } from "./players-quiz";
 import {
+  bankAllows,
   lessonFaults,
   mirroredPairs,
   PER_CONCEPT,
@@ -323,28 +324,31 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       ).toEqual(["사실: worth-net→worth-who 약 하나의 값 4 20"]);
     });
 
-    it("사실(해설): 본이 몇 점 늘거나 주는지의 해설이 보인 둘이서 본·셋이서 본 ↔ 본으로 몇이서", () => {
+    it("사실(해설): 본이 몇 점 늘거나 주는지의 해설이 보인 둘이서 본 ↔ 본으로 몇이서", () => {
       expect(
         mirroredPairs([
           { kind: "bon-diff", players: 2 },
           { kind: "bon-who", players: 2 },
         ]),
       ).toEqual(["사실: bon-diff→bon-who 본 2"]);
+    });
+
+    it("HQ 결정: 셋이서 값(셋이서 본 80점)은 기본 판 규칙이라 해설이 보여도 드러난 사실로 세지 않는다", () => {
       expect(
         mirroredPairs([
           { kind: "bon-diff", players: 2 },
           { kind: "bon-who", players: 3 },
         ]),
-      ).toEqual(["사실: bon-diff→bon-who 본 3"]);
+      ).toEqual([]);
     });
 
     it("사실(해설): 판 점수 해설이 보인 본 ↔ 같은 인원의 카드 점수·판 점수로 몇이서", () => {
       expect(
         mirroredPairs([
-          { kind: "bon-total", players: 3, game: 1, cards: 100 },
-          { kind: "bon-total-who", players: 3, game: 2, cards: 90 },
+          { kind: "bon-total", players: 2, game: 1, cards: 100 },
+          { kind: "bon-total-who", players: 2, game: 2, cards: 90 },
         ]),
-      ).toEqual(["사실: bon-total→bon-total-who 본 3"]);
+      ).toEqual(["사실: bon-total→bon-total-who 본 2"]);
     });
 
     it("점수: 넷이서 본 60점 ↔ 혼자 초약으로 60점 받았으면 몇이서(약 개념 없이 「60점이면 넷이서」로 맞힌다)", () => {
@@ -354,6 +358,24 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
           { kind: "worth-who", players: 4, mine: "choyak" },
         ]),
       ).toEqual(["점수: bon-base→worth-who 4명 60점"]);
+    });
+
+    it("HQ 결정: 답이 셋이서인 인원 묻기는 기본 판 규칙만으로 풀려 후보에 두지 않고, 둘이서·넷이서 인원 묻기와 점수 꼴은 둔다", () => {
+      expect(bankAllows({ kind: "bon-who", players: 3 })).toBe(false);
+      expect(
+        bankAllows({ kind: "bon-total-who", players: 3, game: 1, cards: 85 }),
+      ).toBe(false);
+      expect(
+        bankAllows({ kind: "worth-who", players: 3, mine: "choyak" }),
+      ).toBe(false);
+      expect(bankAllows({ kind: "bon-who", players: 2 })).toBe(true);
+      expect(
+        bankAllows({ kind: "worth-who", players: 4, mine: "choyak" }),
+      ).toBe(true);
+      expect(bankAllows({ kind: "bon-diff", players: 2 })).toBe(true);
+      expect(
+        QUIZZES.filter((q) => asksWho(q.data) && q.data.players === 3),
+      ).toEqual([]);
     });
 
     it("짝이 아닌 것: 인원이 다른 약 값, 인원이 다른 본, 인원을 묻지 않는 문제끼리", () => {

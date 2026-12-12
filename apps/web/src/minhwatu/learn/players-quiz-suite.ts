@@ -81,15 +81,19 @@ export function playedEnd(players: PlayerCount, seed: number): MinhwatuState {
   return s;
 }
 
-/** 판 점수 문제를 찾는 판: 인원마다 첫 씨앗과 문제 수 */
+/**
+ * 판 점수 문제를 찾는 판: 인원마다 첫 씨앗과 문제 수. 둘이서·넷이서는 판 점수를 묻는 꼴을 넓히려고 여섯 판을 본다(2026-12-13,
+ * 앞 문제를 기억해 풀리는 짝을 막은 뒤 조합이 모자라 넓힘). 몇이서 친 판인지 묻는 꼴은 판이 달라도 보기가 같아 같은 인원에서 첫
+ * 판 하나만 남고, 넷이서는 이름 붙은 틀린 셈이 모두 「어느 인원도 아니에요」로 모여 보기가 둘뿐이라 남지 않는다
+ */
 export const BON_GAMES: readonly {
   players: PlayerCount;
   seedStart: number;
   count: number;
 }[] = [
-  { players: 2, seedStart: 1_800_000, count: 3 },
+  { players: 2, seedStart: 1_800_000, count: 6 },
   { players: 3, seedStart: 1_850_000, count: 3 },
-  { players: 4, seedStart: 1_900_000, count: 3 },
+  { players: 4, seedStart: 1_900_000, count: 6 },
 ];
 
 /**
@@ -128,6 +132,13 @@ const YAKS: readonly YakId[] = [
 const disjoint = (a: YakId, b: YakId) =>
   !YAK_CARDS[a].some((id) => YAK_CARDS[b].includes(id));
 
+/**
+ * 후보로 둘 수 있는 꼴인가. 답이 셋이서인 인원 묻기(본·판 점수·약으로 몇이서)는 기본 판(셋이서) 규칙만으로 풀려 이 단원 개념이
+ * 필요 없어 뺀다(HQ 결정 2026-12-13). 둘이서·넷이서를 묻는 것만 둔다
+ */
+export const bankAllows = (q: PlayersQuiz) =>
+  !(asksWho(q) && q.players === BASE_PLAYERS);
+
 /** 후보 모음(차례: 본 문제, 약 문제). 보기가 셋 이상인 것만 */
 export function quizBank(): PlayersQuiz[] {
   const bon: PlayersQuiz[] = [
@@ -152,14 +163,16 @@ export function quizBank(): PlayersQuiz[] {
     ),
   ];
   // 셋이서 점수 꼴 문제는 그 개념을 모르는 셈(셋이서 값)이 정답과 같아 개념 짝을 지킬 수 없으니 그 셈이 정답과 같은 문제를 뺀다.
-  // 약 이름만 다르고 인원·보기가 같은 문제는 첫 것만 둔다(약 차례는 `YAKS`)
+  // 약 이름만 다르고 인원·보기·물음 글의 점수가 같은 문제는 첫 것만 둔다(약 차례는 `YAKS`). 물음 글의 점수가 다르면(넷이서 초약
+  // 60점·홍단 90점으로 몇이서) 기억해 풀리는 짝이 달라 따로 둔다(2026-12-13 후보 넓힘)
   const seen = new Set<string>();
   return [...bon, ...worth].filter((q) => {
+    if (!bankAllows(q)) return false;
     const options = quizOptionsOf(q);
     if (options.length < 3) return false;
     const own = options.find((o) => o.calcs.includes("정답"));
     if (own?.calcs.some((c) => c === `${conceptOf(q)}-three`)) return false;
-    const key = `${q.kind} ${q.players} ${options.map((o) => o.text).join(",")}`;
+    const key = `${q.kind} ${q.players} ${questionNumbers(q).join("/")} ${options.map((o) => o.text).join(",")}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -314,8 +327,15 @@ const worthFact = (players: PlayerCount, yak: YakId): Fact => ({
   value: worthOf(players, yak),
 });
 
-/** 그 문제의 풀이·해설이 드러내는 사실(본·내 약 하나의 값) */
+/**
+ * 그 문제의 풀이·해설이 드러내는 사실(본·내 약 하나의 값). 셋이서 값(셋이서 본 80점, 셋이서 약 값)은 기본 판 규칙이라 규칙
+ * 단원에서 이미 배워 드러난 사실로 세지 않는다(HQ 결정 2026-12-13, 「셋이서 본은 80점」을 보이는 해설도 짝을 만들지 않는다)
+ */
 function factsOf(q: PlayersQuiz): Fact[] {
+  return allFactsOf(q).filter((f) => f.players !== BASE_PLAYERS);
+}
+
+function allFactsOf(q: PlayersQuiz): Fact[] {
   switch (q.kind) {
     case "bon-base":
     case "bon-total":
