@@ -2075,7 +2075,7 @@ test("체스 수 배우기: 스테일메이트로 비기는 수비는 설명 다
   ).toBeVisible();
   await expect(
     page.getByText(
-      "b1·b3·c1·c3은 폰 곁이지만 스테일메이트를 노리지 못해 져요.",
+      "b1·b3·c3은 승급 칸도 구석도 아닌 폰 곁이라 스테일메이트를 노리지 못해 져요.",
     ),
   ).toBeVisible();
   await page.screenshot({

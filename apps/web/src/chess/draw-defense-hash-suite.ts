@@ -9,7 +9,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
     "../../../../packages/chess-ai/src/proof.ts",
     "../../../../packages/chess-ai/src/tablebase.ts",
     "../../../../packages/chess-ai/src/tablebase-probe.ts",
-    "../../../../packages/chess-ai/src/search.ts",
+    "../../../../packages/chess-ai/src/mate.ts",
     "./draw-defense-cases.ts",
     "./draw-defense-check-suite.ts",
   ],

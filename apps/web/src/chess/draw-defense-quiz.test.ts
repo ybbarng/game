@@ -26,16 +26,21 @@ import {
 } from "./draw-defense-hash-suite";
 import {
   conceptPick,
+  type DdIdea,
   ddAnswer,
-  ddIdea,
+  ddIdeasOf,
   ddMove,
-  ddPick,
+  ddSquares,
   isStalemate,
   otherConcept,
   stalemateReplies,
 } from "./draw-defense-judge";
 import { DRAW_DEFENSE_SET, explainDd } from "./draw-defense-quiz";
-import { ddShortcutHits } from "./draw-defense-shortcut-suite";
+import {
+  ddSameNameHits,
+  ddShortcutHits,
+  ddWorstShortcut,
+} from "./draw-defense-shortcut-suite";
 import { readingAnswers } from "./reading";
 
 type Checked = {
@@ -44,6 +49,40 @@ type Checked = {
 };
 const RECORD = CHECKED as Checked;
 const recordOf = (id: string) => RECORD.cases.find((c) => c.id === id);
+
+/** 문제마다 생각별 칸(룩 대 폰 자르기의 `PICKS`와 같은 꼴, 칸 이름 차례) */
+const PICKS: Record<string, Record<DdIdea, string[]>> = {
+  "draw-defense-1": {
+    corner: ["a1"],
+    promo: ["c1"],
+    near: ["b1", "b3", "c3"],
+    flee: ["a2", "a3"],
+  },
+  "draw-defense-2": {
+    corner: ["a8"],
+    promo: ["c8"],
+    near: ["b7"],
+    flee: ["a7"],
+  },
+  "draw-defense-3": {
+    corner: ["h8"],
+    promo: ["f8"],
+    near: ["g7"],
+    flee: ["h7"],
+  },
+  "draw-defense-4": {
+    corner: ["h1"],
+    promo: ["f1"],
+    near: ["f3", "g1", "g3"],
+    flee: ["h2", "h3"],
+  },
+  "draw-defense-5": {
+    corner: [],
+    promo: ["g8"],
+    near: ["f6"],
+    flee: ["e6", "e7", "e8"],
+  },
+};
 
 const CORNER = DD_CASES.filter((c) => c.concept === "corner");
 const PROMO = DD_CASES.filter((c) => c.concept === "promo");
@@ -100,13 +139,25 @@ describe("정답과 고를 칸", () => {
   });
 
   it.each(DD_CASES.map((c) => [c.id, c] as const))(
-    "%s: 고를 칸은 흑 킹이 갈 수 있는 모든 칸이고, 스테일메이트를 노리는 칸은 하나뿐이며 다른 칸은 폰 곁·폰에서 떨어지기로 나뉜다",
+    "%s: 고를 칸은 흑 킹이 갈 수 있는 모든 칸이고, 칸마다 생각(구석·승급 칸·폰 곁·폰에서 떨어짐) 하나에 맞으며 정답은 그 문제 개념의 칸이다",
     (id, c) => {
       expect([...c.choices]).toEqual(kingSquares(c));
-      const ideas = c.choices.map((sq) => ddIdea(c, sq));
-      expect(ideas.filter((x) => x === "trap").length, id).toBe(1);
-      // 두 틀린 생각이 모두 나온다
-      expect(new Set(ideas)).toEqual(new Set(["trap", "near", "flee"]));
+      for (const sq of c.choices)
+        expect(ddIdeasOf(c, sq).length, `${id} ${sq}`).toBe(1);
+      expect(ddIdeasOf(c, ddAnswer(c) as string), id).toEqual([c.concept]);
+    },
+  );
+
+  it.each(DD_CASES.map((c) => [c.id, c] as const))(
+    "%s: 틀린 생각(폰 곁에 서기·폰에서 떨어지기·다른 개념의 칸)마다 정해진 틀린 칸을 고르고, 정답은 어느 틀린 생각에도 걸리지 않는다",
+    (id, c) => {
+      const want = PICKS[id] as Record<DdIdea, string[]>;
+      const mistakes: DdIdea[] = ["near", "flee", otherConcept(c.concept)];
+      for (const idea of mistakes) {
+        expect(ddSquares(c, idea), `${id} ${idea}`).toEqual(want[idea]);
+        expect(ddSquares(c, idea), `${id} ${idea}`).not.toContain(ddAnswer(c));
+      }
+      expect(ddSquares(c, c.concept), id).toEqual(want[c.concept]);
     },
   );
 
@@ -166,13 +217,11 @@ describe("개념 짝", () => {
   });
 
   it.each(DD_CASES.map((c) => [c.id, c] as const))(
-    "%s: 이 문제의 개념만 모르는 풀이(다른 개념의 규칙)와 틀린 생각 둘은 정답을 고르지 않는다",
+    "%s: 이 문제의 개념만 모르는 풀이(다른 개념의 규칙)는 정답을 고르지 않는다",
     (id, c) => {
       const answer = ddAnswer(c);
       expect(answer, id).not.toBeNull();
       expect(conceptPick(c, otherConcept(c.concept)), id).not.toBe(answer);
-      for (const m of ["near", "flee"] as const)
-        expect(ddPick(c, m), `${id} ${m}`).not.toBe(answer);
     },
   );
 
@@ -191,17 +240,13 @@ describe("지름길", () => {
     expect(Math.max(...hits.values()).toFixed(2)).toBe("3.00");
   });
 
-  it("같은 칸 이름을 늘 고르는 풀이(없으면 아무거나)는 3분의 2 넘게 맞히지 못한다", () => {
-    const names = new Set(DD_CASES.flatMap((c) => [...c.choices]));
-    for (const sq of names) {
-      const hits = DD_CASES.reduce((s, c) => {
-        if (!c.choices.includes(sq)) return s + 1 / c.choices.length;
-        return s + (ddAnswer(c) === sq ? 1 : 0);
-      }, 0);
+  it("같은 칸 이름을 늘 고르는 풀이(없으면 아무거나)는 3분의 2 넘게 맞히지 못한다(고르기 도구와 같은 셈)", () => {
+    for (const [sq, hits] of ddSameNameHits(DD_CASES))
       expect(guessMissesEnough(hits, DD_CASES.length), `${sq} ${hits}`).toBe(
         true,
       );
-    }
+    // 판 칸 겉모습과 같은 칸 이름을 함께 본 가장 센 지름길(고르기 도구가 줄이는 값)
+    expect(ddWorstShortcut(DD_CASES).hits.toFixed(2)).toBe("3.00");
   });
 });
 
@@ -287,7 +332,7 @@ describe("설명 쪽 그림과 해설", () => {
       const after = applyMove(pos, m);
       for (const r of stalemateReplies(pos, m))
         expect(text, c.id).toContain(moveToSan(after, r));
-      expect(explainDd(c).at(-1), c.id).toMatch(/표로 셌어요\.$/);
+      expect(explainDd(c).at(-1), c.id).toMatch(/표로 확인했어요\.$/);
     }
   });
 });

@@ -121,3 +121,36 @@ export function ddProblem(c: DdCase): { facts: Facts[]; answer: number } {
 /** 문제들에서 지름길마다 맞힌 수의 기대값 */
 export const ddShortcutHits = (cases: readonly DdCase[]) =>
   tableHits(DD_SHORTCUTS, cases.map(ddProblem));
+
+/** 같은 칸 이름을 늘 고르는 풀이(그 칸이 없는 문제는 아무거나)마다 맞힌 수의 기대값 */
+export function ddSameNameHits(cases: readonly DdCase[]): Map<string, number> {
+  const names = new Set(cases.flatMap((c) => [...c.choices]));
+  return new Map(
+    [...names].map((sq) => [
+      sq,
+      cases.reduce(
+        (s, c) =>
+          s +
+          (c.choices.includes(sq)
+            ? ddAnswer(c) === sq
+              ? 1
+              : 0
+            : 1 / c.choices.length),
+        0,
+      ),
+    ]),
+  );
+}
+
+/** 지름길(판 칸 겉모습, 같은 칸 이름) 가운데 가장 많이 맞히는 것과 그 기대값 */
+export function ddWorstShortcut(cases: readonly DdCase[]): {
+  name: string;
+  hits: number;
+} {
+  let worst = { name: "", hits: -1 };
+  for (const [name, hits] of ddShortcutHits(cases))
+    if (hits > worst.hits) worst = { name, hits };
+  for (const [sq, hits] of ddSameNameHits(cases))
+    if (hits > worst.hits) worst = { name: `늘 ${sq}`, hits };
+  return worst;
+}

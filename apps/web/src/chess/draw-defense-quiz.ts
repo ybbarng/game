@@ -12,10 +12,10 @@ import { obj, ro, topic } from "@/lib/josa";
 
 import { DD_CASES, type DdCase } from "./draw-defense-cases";
 import {
-  type DdMistake,
+  type DdIdea,
   ddAnswer,
-  ddIdea,
   ddMove,
+  ddSquares,
   stalemateReplies,
 } from "./draw-defense-judge";
 import type { ReadingPage, ReadingQuiz, ReadingSet } from "./reading";
@@ -29,9 +29,12 @@ export const DD_QUESTION =
 /** 문제 하나를 찾는다 */
 export const ddCaseOf = (id: string) => DD_CASES.find((c) => c.id === id);
 
-/** 틀린 생각이 고른 칸이 왜 비기지 못하는지 */
-const WHY_NOT: Readonly<Record<DdMistake, string>> = {
-  near: "폰 곁이지만 스테일메이트를 노리지 못해 져요.",
+/** 틀린 생각이 고른 칸이 왜 비기지 못하는지(구석·승급 칸은 그 문제의 개념이 아닐 때만 쓴다) */
+const WHY_NOT: Readonly<Record<DdIdea, string>> = {
+  corner: "구석이지만 이 판에서는 백이 흑을 스테일메이트로 만들 수 없어 져요.",
+  promo:
+    "승급 칸이지만 이 판에서는 백이 흑을 스테일메이트로 만들 수 없어 져요.",
+  near: "승급 칸도 구석도 아닌 폰 곁이라 스테일메이트를 노리지 못해 져요.",
   flee: "폰에서 떨어져 스테일메이트를 노리지 못해 져요.",
 };
 
@@ -48,19 +51,17 @@ export function ddStalemateLines(c: DdCase): string[] {
 export function explainDd(c: DdCase): string[] {
   const answer = ddAnswer(c) as string;
   const lines = ddStalemateLines(c);
-  const groups = (["near", "flee"] as const)
+  const groups = (["corner", "promo", "near", "flee"] as const)
     .map((idea) => ({
       idea,
-      squares: c.choices.filter(
-        (sq) => sq !== answer && ddIdea(c, sq) === idea,
-      ),
+      squares: ddSquares(c, idea).filter((sq) => sq !== answer),
     }))
     .filter((g) => g.squares.length > 0)
     .map((g) => `${topic(g.squares.join("·"))} ${WHY_NOT[g.idea]}`);
   return [
     `흑 킹을 ${ro(answer)} 옮기면, 백이 ${obj(lines.join("·"))} 두는 순간 흑은 체크가 아닌데 둘 수가 없어 스테일메이트예요.`,
     ...groups,
-    "흑의 다른 수는 모두 지고 이 수만 비긴다는 것을, 기물이 적은 판의 결과를 모두 계산해 둔 표로 셌어요.",
+    "흑의 다른 수는 모두 지고 이 수만 비긴다는 것을, 기물이 적은 판의 결과를 모두 계산해 둔 표로 확인했어요.",
   ];
 }
 
@@ -83,7 +84,7 @@ function pages(): ReadingPage[] {
         "백이 킹과 폰, 흑이 킹만 가진 판이에요. 폰이 끝줄에 닿아 퀸이 되는 칸을 **승급 칸**이라고 불러요. 폰 바로 둘레 여덟 칸을 **폰 곁**이라고 불러요.",
         "백 폰이 7번째 가로줄에 왔을 때 흑 킹이 승급 칸에 서면, 백 킹이 폰 바로 뒤 칸으로 오는 순간 흑 킹은 갈 칸이 없어 스테일메이트예요.",
         "그림은 흑 킹이 승급 칸 e8에 선 판이고 백 차례예요. 백 킹이 폰 바로 뒤 칸 e6으로 오면(Ke6) 흑은 스테일메이트예요. 1898년 번–필스버리 대국도 한 줄 옆에서 이 모양의 스테일메이트로 끝났어요.",
-        "흑 킹이 승급 칸이 아닌 폰 곁에 서거나 폰에서 떨어지면, 백 킹이 승급 칸을 지켜 폰이 퀸이 돼요.",
+        "흑 킹이 승급 칸이 아닌 폰 곁에 서거나 폰에서 떨어지면, 백 킹이 승급 칸을 지켜 폰이 퀸이 돼요. a·h 세로줄 폰(룩 폰)은 승급 칸이 구석이라 이 규칙이 그대로 맞지 않아 문제에 넣지 않았어요.",
       ],
       fen: "4k3/4P3/5K2/8/8/8/8/8 w - - 0 1",
       marks: ["e8"],
