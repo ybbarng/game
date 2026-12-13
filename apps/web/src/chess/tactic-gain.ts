@@ -151,7 +151,7 @@ export function tacticLine(
   pos: Position,
   move: Move,
   tactic: Tactic,
-): { line: MainLine | null; missing: string[] } {
+): { line: MainLine | null; missing: string[]; offTell?: boolean } {
   const start = material(pos.board, "w");
   const tells = lineTells(pos, move, tactic);
   const after = applyMove(pos, move);
@@ -201,14 +201,32 @@ export function tacticLine(
   const chosen = rows
     .filter((r) => r.value === min)
     .reduce((b, r) => (key(r) < key(b) ? r : b));
-  // 전술이 말하는 수가 없으면(되잡지 않는 받기 등) 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수를 먼저 고른다
+  // 전술이 말하는 수가 없으면(되잡지 않는 받기 등) 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수를 먼저 고른다.
+  // 전술이 말하는 수가 있어도 폰 둘에 닿지 못하면(흑이 방금 옮긴 기물을 내준 받기라 기준을 지킨 경우) 그 기물을 잡아 닿는 수를,
+  // 그것도 없으면 가장 좋은 수를 고른다. 예전에는 닿지 못하는 그 수를 보여, clearance-4 후보 Bc3+ d2 뒤 해설이 손해 보는 Qxd2+
+  // (기물 셈 320, 처음 판 550)를 말했다(2026-12-13 독자 점검)
   const threatened = (f: Move) =>
     attacksFromSide(chosen.next.board, "b").includes(f.from);
+  const toldReaches = !!chosen.bestTold && chosen.bestTold.v >= start + 200;
+  const takeBack = best(
+    chosen.others.filter(
+      (x) => x.f.to === chosen.reply.to && x.v >= start + 200,
+    ),
+  );
   const follow =
-    chosen.bestTold?.f ??
-    chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))?.f ??
-    chosen.top?.f;
+    chosen.bestTold && (toldReaches || exempt(chosen.reply))
+      ? chosen.bestTold.f
+      : (takeBack?.f ??
+        chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))
+          ?.f ??
+        chosen.top?.f);
   if (!follow) return { line: null, missing };
+  // 대표 받기 뒤 백 수가 전술이 말하는 수가 아니면 해설 수순이 전술을 보이지 않는다. 지키는 기물 없애기·과부하의 되잡지 않는
+  // 받기(이득이 이미 났다)와 흑이 체크로 받아 그 수를 둘 수 없는 받기만 된다
+  const offTell =
+    !exempt(chosen.reply) &&
+    !(chosen.bestTold === null && inCheck(chosen.next.board, "w")) &&
+    !tells(chosen.reply, follow);
   const tied = rows.filter((r) => r.value === min).length;
   const every = tied === rows.length;
   const pair: [string, string] = [
@@ -223,6 +241,7 @@ export function tacticLine(
           ? [...pair, "some"]
           : pair,
     missing,
+    offTell,
   };
 }
 
@@ -245,6 +264,10 @@ export function lineProblems(
       `${r} 뒤 ${ro(TOLD[tactic] ?? "전술이 노린 기물을 잡는 수")} 폰 둘에 닿지 못함`,
   );
   if (!found.line) return [...out, "주된 수순을 찾지 못함"];
+  if (found.offTell)
+    out.push(
+      `주된 수순 ${found.line[0]} 뒤 백 수(${found.line[1]})는 ${TOLD[tactic] ?? "전술이 노린 기물을 잡는 수"} 아님`,
+    );
   if (found.line.join(" ") !== line.join(" "))
     out.push(`자료 수순 ${line.join(" ")} · 탐색 수순 ${found.line.join(" ")}`);
   const text = explainTactic(pos, move, tactic, line);

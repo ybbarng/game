@@ -873,12 +873,15 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
                 (r) => r.from === shape.targets[0],
               )
             ? "뒤에 킹이 있으면 앞 기물은 그 줄을 벗어날 수 없어요. 줄을 따라 옮겨도 백이 그 칸에서 잡아요."
-            : "뒤에 킹이 있으면 앞 기물은 아예 움직일 수 없어, 묶인 채로 잡혀요.",
+            : "뒤에 킹이 있으면 앞 기물은 그 줄 위로만 갈 수 있는데, 갈 칸이 없어 아예 움직일 수 없어요. 묶인 채로 잡혀요.",
       ];
     case "skewer":
       return [
         `${head}: ${objOf(after, shape.targets[0] as number)} 노려요. 비키면 뒤의 ${objOf(after, shape.back as number)} 잡아요(스큐어).`,
-        "핀과 반대로 앞에 값이 더 높은 기물이 있어, 피할 수밖에 없어요.",
+        // 앞이 킹이면 피하는 까닭은 값이 아니라 체크다(킹은 묶음 소개의 값 차례에 없다, 2026-12-13 독자 점검)
+        after[shape.targets[0] as number] === "bK"
+          ? "앞 기물이 킹이라 체크예요. 킹은 피할 수밖에 없어요."
+          : "핀과 반대로 앞에 값이 더 높은 기물이 있어, 피할 수밖에 없어요.",
       ];
     case "discovered":
       return [

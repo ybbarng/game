@@ -743,9 +743,9 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Qxa2", "Qxa2+"],
       },
       {
-        fen: "8/7r/7R/7r/KR1N4/3pq3/QB6/4k3 w - - 0 30",
-        solution: "Bc3+",
-        line: ["d2", "Qxd2+"],
+        fen: "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
+        solution: "Rf5+",
+        line: ["Ke7", "Nd5+"],
       },
     ],
   },
