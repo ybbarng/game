@@ -9,6 +9,7 @@ import {
   viewOf,
 } from "@game/galaxy-engine";
 import { useMemo } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import type { TutorialKit } from "@/components/tutorial/kit";
 import { BureauLogo } from "@/stardraw/components/BureauMarks";
 import { seatLabel } from "../format";
@@ -60,7 +61,9 @@ function BoardSceneView({ scene }: { scene: BoardScene }) {
             카노푸스 우주국 공문
           </p>
           <p className="mt-1.5 font-black text-sm">{card.title}</p>
-          <p className="mt-0.5 text-[13px] leading-snug">{card.text}</p>
+          <p className="mt-0.5 text-[13px] leading-snug">
+            <KeepJosa text={card.text} />
+          </p>
         </div>
       )}
     </div>

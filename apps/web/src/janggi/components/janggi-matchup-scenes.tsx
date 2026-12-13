@@ -11,6 +11,7 @@ import {
 } from "@game/janggi-engine";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import { copula, obj } from "@/lib/josa";
@@ -273,7 +274,9 @@ export function MatchupTable() {
           한 {setupLabel(han)} · 초 {setupLabel(cho)} →{" "}
           {GRADE_MARKS[result.grade]} {GRADE_NAMES[result.grade]}
         </p>
-        <p className="opacity-85">{result.reason}</p>
+        <p className="opacity-85">
+          <RichText text={result.reason} />
+        </p>
       </div>
       {playing ? (
         <PairPlay han={han} cho={cho} />
@@ -473,7 +476,9 @@ export function SetupDrill({ count }: { count: number }) {
               ? "좋아요!"
               : `${GRADE_NAMES[result.grade]}. 권하는 것은 ${copula(best.map(setupLabel).join("·"))}.`}
           </p>
-          <p className="opacity-85">{result.reason}</p>
+          <p className="opacity-85">
+            <RichText text={result.reason} />
+          </p>
           <p
             className="mt-1 opacity-85"
             data-first-move={goodFirst ? "good" : first ? "other" : "wait"}
