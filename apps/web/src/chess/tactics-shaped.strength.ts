@@ -1,0 +1,261 @@
+/*
+ * 모양부터 짓는 판(shaped-boards.ts)으로 전술 문제 판을 찾고 고른다(docs/26 6절 「모양부터 짓는 판」). 판을 많이 읽어 단위 시험 밖에서
+ * `SHAPED_TACTIC=clearance pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-shaped.strength.ts`
+ * 로 한 전술씩 돈다.
+ *
+ * 후보는 고르기 도구(`candidateOf`)의 기준을 모두 지나고(깔끔한 판 기준 켬, 봐주는 흠 없음), 처음 판 값이 어느 쪽으로든 폰 셋을
+ * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
+ * 없는 전술은 새 묶음을 고른다(`selectSet`, 여덟부터 넷까지). 기본은 2026-12-14에 돌린 범위(`USED`)다. 사이에 끼우기·길 비우기는
+ * 그대로 돌리면 고른 판이 문제 판과 같고, 묶음이 없는 끌어들이기·엑스레이·겹쳐 노리기는 문서에 적은 판 수·후보 수를 다시 낸다
+ * (엑스레이는 시간 상한에 멈춘 횟수까지만 읽으니 SELECT_LIMIT_MIN을 넉넉히 준다). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
+ * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
+ */
+import { appendFileSync, readFileSync } from "node:fs";
+import {
+  applyMove,
+  inCheck,
+  legalMoves,
+  moveToSan,
+  parseFen,
+} from "@game/chess-engine";
+import { describe, it } from "vitest";
+
+import { materialGain } from "./material-line";
+import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { SHAPED } from "./shaped-boards";
+import {
+  lineDrifts,
+  lineEndBalance,
+  startBalance,
+  tilted,
+} from "./start-balance";
+import type { Tactic } from "./tactics";
+import {
+  branchOf,
+  candidateOf,
+  findCandidates,
+  replaceSome,
+  selectSet,
+  type TacticCandidate,
+} from "./tactics-select-suite";
+
+declare const console: { log(...args: unknown[]): void };
+declare const process: { env: Record<string, string | undefined> };
+
+function progress(text: string) {
+  console.log(text);
+  if (process.env.SELECT_PROGRESS)
+    appendFileSync(
+      process.env.SELECT_PROGRESS,
+      `${new Date().toISOString()} ${text}\n`,
+    );
+}
+
+/**
+ * 전술마다 쓴 씨앗·씨앗마다 판 수(판을 만들어 보는 횟수)와 할 일. `replace`는 바꿀 문제, `add`는 묶음에 더할 문제 수. 둘 다 없으면
+ * 새 묶음을 고른다. 시간 상한에 멈춘 실행은 마지막 씨앗에서 만들어 본 횟수를 `last`에 적어, 그대로 돌리면 같은 판을 읽는다
+ */
+const USED: Partial<
+  Record<
+    Tactic,
+    {
+      seeds: number[];
+      boards: number;
+      last?: number;
+      replace?: string[];
+      add?: number;
+      /** 앞선 실행에서 찾은 후보 판(지금 고르기 도구로 다시 거른다) */
+      pool?: string[];
+    }
+  >
+> = {
+  // 2026-12-14: 깔끔하고 기울지 않은 후보 19개, Bf3+를 고름
+  interference: {
+    seeds: [1, 2, 3],
+    boards: 100_000,
+    replace: ["interference-1"],
+  },
+  // 2026-12-14: 판 만들기를 고치며 세 번 돌린 후보(씨앗 1~6 × 20만 번은 흑 기물 보태기 전, 11~16은 무작위 보태기, 21~26은 기물
+  // 값 보태기. 깔끔한 후보 108·41·25개 가운데 기울지 않은 것 2·2·12개). 판 만들기가 바뀌어 앞 두 실행은 씨앗으로 다시 낼 수 없어
+  // 후보 판을 남긴다. 그대로 돌리면 이 열여섯을 다시 걸러(잡으며 비키는 셋은 빠지고, 수순이 무너지는 둘은 걸림) 같은 다섯을 고른다
+  clearance: {
+    seeds: [],
+    boards: 0,
+    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, clearance-5~8은 4문제였던 묶음에 더한 문제
+    replace: [
+      "clearance-4",
+      "clearance-5",
+      "clearance-6",
+      "clearance-7",
+      "clearance-8",
+    ],
+    pool: [
+      "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8",
+      "5b1N/5R2/3q2Pk/8/K7/8/8/8",
+      "8/6K1/1b6/q7/3r1N1r/6k1/3Q1R2/8",
+      "5K2/8/1N6/8/2Q4b/k7/3q4/7r",
+      "1KB5/8/8/8/8/r2nN2R/bnR5/k1b5",
+      "7q/5Q2/3N2n1/1KB1b1k1/7r/8/8/8",
+      "7k/5Rrp/3N4/6q1/8/5K2/8/8",
+      "3Q4/6n1/5R1b/3K3k/5p2/6n1/8/r7",
+      "8/K3B3/7r/6R1/8/8/1br5/2k5",
+      "8/8/3K4/8/q7/2R5/1n1nN3/1k6",
+      "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1",
+      "8/6R1/8/1P6/r5B1/8/7r/1K3n1k",
+      "6bk/8/8/8/3R4/7K/1q1n4/6B1",
+      "5k2/2N2n2/1B1bR3/6q1/8/p7/8/1K6",
+      "5nbk/8/8/8/6RB/5K2/7q/8",
+      "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
+    ],
+  },
+  // 2026-12-14 실행 범위(묶음 없음의 근거 숫자, docs/26 6절): 끌어들이기는 판 169,960개에서 후보 0, 엑스레이는 22분 상한에 멈춰
+  // 13만 9천 번(판 8,092개)에서 후보 0, 겹쳐 노리기는 판 43,752개에서 후보 1. 이 범위로 고친 뒤 다시 돌리지는 않았다
+  decoy: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
+  xray: { seeds: [1], boards: 200_000, last: 139_264 },
+  battery: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
+};
+
+/** 문제 자료를 후보 꼴로(남기는 문제) */
+function asCandidate(
+  tactic: Tactic,
+  p: { fen: string; solution: string },
+): TacticCandidate {
+  const pos = parseFen(p.fen);
+  const move = legalMoves(pos).find((m) => moveToSan(pos, m) === p.solution);
+  return {
+    tactic,
+    fen: p.fen,
+    solution: p.solution,
+    line: ["", ""],
+    branch: move ? branchOf(tactic, pos, move) : "",
+  };
+}
+
+describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
+  it("한 전술의 후보를 모아 문제를 고른다", () => {
+    const t = (process.env.SHAPED_TACTIC ?? "clearance") as Tactic;
+    const used = USED[t];
+    const make = SHAPED[t];
+    if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
+    const seeds =
+      process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"
+        ? process.env.SHAPED_SEEDS.split(",").map(Number)
+        : used.seeds;
+    const boards = Number(process.env.SHAPED_BOARDS ?? used.boards);
+    const deadline =
+      Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 20) * 60_000;
+    const stats: Record<string, number> = {};
+    const all: TacticCandidate[] = [];
+    let made = 0;
+    const counting = (rand: () => number) => {
+      const pos = make(rand);
+      if (pos) made++;
+      return pos;
+    };
+    /** 후보 하나를 처음 판 값·묶음 소개 조건으로 거르고 찍는다 */
+    const consider = (c: TacticCandidate) => {
+      if (all.some((x) => x.fen === c.fen)) return;
+      const value = startBalance(parseFen(c.fen));
+      const pos = parseFen(c.fen);
+      const move = legalMoves(pos).find(
+        (m) => moveToSan(pos, m) === c.solution,
+      );
+      const gain = move ? materialGain(pos, move) : 0;
+      // 길 비우기 묶음 소개는 비키는 기물이 체크한다고 말한다(`tactics-more-d.test.ts`)
+      const told =
+        t !== "clearance" ||
+        (!!move && inCheck(applyMove(pos, move).board, "b"));
+      const end = move ? lineEndBalance(pos, move, c.line) : null;
+      const drift = lineDrifts(value, end);
+      const ok = !tilted(value) && told && !drift;
+      progress(
+        `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 수순 끝 ${end} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}${drift ? " 수순 무너짐" : ""}`,
+      );
+      if (ok) all.push(c);
+    };
+    // SELECT_FROM: 앞서 찍은 「후보 …」 줄(진행 파일)의 판을 지금 고르기 도구로 다시 걸러 함께 쓴다(판 만들기를 고치기 전에 찾은
+    // 후보를 버리지 않으려고). 줄마다 `candidateOf`(깔끔한 판 기준 켬)를 다시 지나야 한다
+    if (process.env.SELECT_FROM)
+      for (const line of readFileSync(process.env.SELECT_FROM, "utf8").split(
+        "\n",
+      )) {
+        const m = line.match(/후보 (\S+) (\S+ w - - 0 30) /);
+        if (!m || m[1] !== t) continue;
+        const again = candidateOf(t, parseFen(m[2] as string), undefined, {
+          clean: true,
+        });
+        if (again) consider(again);
+      }
+    if (!process.env.SHAPED_SEEDS)
+      for (const fen of used.pool ?? []) {
+        const again = candidateOf(t, parseFen(`${fen} w - - 0 30`), undefined, {
+          clean: true,
+        });
+        if (again) consider(again);
+        else progress(`후보에서 빠짐 ${t} ${fen}`);
+      }
+    for (const [i, seed] of (process.env.SHAPED_SEEDS === "none"
+      ? []
+      : seeds
+    ).entries()) {
+      const last =
+        !process.env.SHAPED_SEEDS && i === seeds.length - 1 && used.last;
+      const found = findCandidates(
+        t,
+        seed,
+        last || boards,
+        stats,
+        deadline,
+        { clean: true },
+        counting,
+      );
+      for (const c of found) consider(c);
+      progress(`${t} 씨앗 ${seed}: 만든 판 ${made} 후보 ${all.length}`);
+      if (Date.now() > deadline) {
+        progress(`${t} 시간 상한에 멈춤`);
+        break;
+      }
+    }
+    for (const key of Object.keys(stats).sort())
+      if (!key.includes("보기")) progress(`단계 ${key}: ${stats[key]}`);
+    const set = CHESS_PUZZLE_SETS.find((s) => s.id === t);
+    if (used.replace || used.add) {
+      const replaced = used.replace ?? [];
+      const avoid = CHESS_PUZZLE_SETS.flatMap((s) =>
+        s.puzzles.flatMap((p) =>
+          p.kind === "tactic" && !replaced.includes(p.id) ? [p.fen] : [],
+        ),
+      );
+      const kept = (set?.puzzles ?? [])
+        .filter((p) => !replaced.includes(p.id))
+        .map((p) => asCandidate(t, p));
+      const r = replaceSome(
+        kept,
+        all,
+        replaced.length + (used.add ?? 0),
+        avoid,
+      );
+      progress(
+        `${t} 고름 ${r.cases.length}/${replaced.length + (used.add ?? 0)} 묶음 지름길 ${r.worst.hits.toFixed(2)}/${kept.length + r.cases.length} (${r.worst.name})`,
+      );
+      for (const c of r.cases)
+        progress(
+          `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+        );
+      return;
+    }
+    for (const n of [8, 7, 6, 5, 4]) {
+      const r = selectSet(all, n);
+      progress(
+        `${t} ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "후보 모자람"}`,
+      );
+      if (r?.ok) {
+        for (const c of r.cases)
+          progress(
+            `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+          );
+        break;
+      }
+    }
+  });
+});
