@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { USAGE } from "./args";
 import { main } from "./main";
 import {
   type BuildHashes,
@@ -81,6 +82,28 @@ describe("해시 목록 계산", () => {
     expect(await main([...argv, "--all"], quiet)).toBe(1);
     writeFileSync(join(dir, "stardraw.html"), "<html>바뀜</html>");
     expect(await main(argv, quiet)).toBe(1);
+  });
+
+  it("결과 글과 도움말은 기본 범위에 붕어빵 톡톡 웹판까지 든다고 말한다", async () => {
+    const dir = fakeOut();
+    mkdirSync(join(dir, "bungeo/assets"), { recursive: true });
+    writeFileSync(join(dir, "bungeo/index.html"), "<html>붕어빵</html>");
+    writeFileSync(join(dir, "bungeo/assets/index-a1.js"), "tap()");
+    execFileSync(process.execPath, [SCRIPT, dir], { stdio: "ignore" });
+    const lines: string[] = [];
+    const io = {
+      print: (s: string) => lines.push(s),
+      error: () => {},
+      progress: null,
+    };
+    const file = join(dir, "build-hashes.json");
+    await main(["site", "--hashes", file, "--build", dir, "--no-download"], io);
+    expect(lines.join("\n")).toContain(
+      "같은 파일 6개(하늘의 별 따기 페이지·화면 코드·서비스 워커·붕어빵 톡톡 웹판)",
+    );
+    expect(USAGE).toContain(
+      "기본 범위(하늘의 별 따기 페이지·화면 코드·서비스 워커·붕어빵 톡톡 웹판)뿐 아니라",
+    );
   });
 });
 
