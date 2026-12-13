@@ -57,7 +57,8 @@ export const BOT_SEEDS: readonly number[] = Array.from(
 export const PASS_CELLS: readonly PassCell[] = ["queen", "spadeAK", "hearts"];
 /**
  * 미션으로 쓸 수 있는 칸: 고수의 다수 의견이 정석과 같은 칸(docs/60-curriculum-hearts.md 초급 1의 조사). ♠Q만 칸은 고수가
- * 정석과 같은 3장을 넘긴 것이 절반이 안 되어 뺀다. 기록의 `survey`로 시험이 다시 확인한다
+ * 넘긴 3장 가운데 정석보다 「그 밖」이 많아 뺀다(마이티 초급과 같은 기준: 고수 답 가운데 가장 많은 것이 정석인 칸만).
+ * 기록의 `survey`로 시험이 다시 확인한다
  */
 export const GRADED_CELLS: readonly PassCell[] = ["spadeAK", "hearts"];
 const DIRECTIONS: readonly PassScene["direction"][] = [

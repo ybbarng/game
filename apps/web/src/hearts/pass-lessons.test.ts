@@ -61,15 +61,14 @@ describe("bench 기록", () => {
 });
 
 describe("고수의 다수 의견이 정석과 같은 칸만 미션으로 낸다", () => {
-  it("♠Q·A·K 칸과 하트 칸은 고수가 절반 넘게 정석과 같고, ♠Q만 칸은 절반이 안 되어 미션으로 내지 않는다", () => {
-    const share = (cell: string) => {
-      const s = PASS_SURVEY[cell];
-      return s ? s.agree / s.runs : 0;
-    };
+  it("♠Q·A·K 칸과 하트 칸은 고수 답 가운데 정석이 가장 많고, ♠Q만 칸은 「그 밖」이 더 많아 미션으로 내지 않는다", () => {
+    const top = (cell: string) =>
+      Object.entries(PASS_SURVEY[cell]?.dist ?? {}).sort(
+        (a, b) => b[1] - a[1],
+      )[0]?.[0];
     expect(GRADED_CELLS).toEqual(["spadeAK", "hearts"]);
-    for (const cell of GRADED_CELLS)
-      expect([cell, share(cell) > 0.5]).toEqual([cell, true]);
-    expect(share("queen")).toBeLessThan(0.5);
+    expect(GRADED_CELLS.map(top)).toEqual(["정석", "정석"]);
+    expect(top("queen")).toBe("그 밖");
     expect(PASS_PICKS.every((p) => GRADED_CELLS.includes(p.cell))).toBe(true);
   });
 

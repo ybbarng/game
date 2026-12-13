@@ -382,7 +382,7 @@ test(
     await passMission(page, ["♠Q", "♠K", "♠A"]);
     await next();
     // 정석 설명과 정석대로 넘기기 미션 넷(초급 1)
-    await expect(page.getByText("넘기기의 정석")).toBeVisible();
+    await expect(page.getByText("넘길 3장을 고르는 차례")).toBeVisible();
     await next();
     for (const p of PASS_PICKS) {
       await passMission(page, bookPass(passScene(p)).map(cardLabel));
@@ -404,12 +404,13 @@ test(
   },
 );
 
-/** 넘기기 미션: 카드 3장을 골라 넘기고 성공 상자를 기다린다 */
-async function passMission(page: Page, cards: readonly string[]) {
-  await page.getByRole("button", { name: "미션 시작" }).click();
+/**
+ * 넘기기 차례에 카드 3장을 골라 넘긴다. 고르는 도중 새 화면이 늦게 와 고른 카드가 비워질 수 있다(느린 CI). 카드마다
+ * 골라졌는지 보고, 안 골라졌으면 다시 누른다
+ */
+async function passCards(page: Page, cards: readonly string[]) {
   const pass = page.getByRole("button", { name: "넘기기", exact: true });
   await expect(pass).toBeVisible({ timeout: 20_000 });
-  // 고르는 도중 새 화면이 늦게 와 고른 카드가 비워질 수 있다(느린 CI). 카드마다 골라졌는지 보고, 안 골라졌으면 다시 누른다.
   await expect(async () => {
     for (const card of cards) {
       const button = page.getByRole("button", { name: card, exact: true });
@@ -419,7 +420,18 @@ async function passMission(page: Page, cards: readonly string[]) {
     await expect(pass).toBeEnabled({ timeout: 2_000 });
   }).toPass({ intervals: [50], timeout: 20_000 });
   await pass.click();
-  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+}
+
+/** 넘기기 미션: 시작해서 카드 3장을 넘기고 결과 상자(「미션 성공」·「미션 실패」)를 기다린다 */
+async function passMission(
+  page: Page,
+  cards: readonly string[],
+  result: "미션 성공" | "미션 실패" = "미션 성공",
+  start = true,
+) {
+  if (start) await page.getByRole("button", { name: "미션 시작" }).click();
+  await passCards(page, cards);
+  await expect(page.getByRole("dialog", { name: result })).toBeVisible({
     timeout: 20_000,
   });
 }
@@ -439,45 +451,19 @@ test("하트 배우기 넘기기 정석: 설명과 정석 미션이 화면 크�
   await next();
   await passMission(page, ["♠Q", "♠K", "♠A"]);
   await next();
-  await expect(page.getByText("넘기기의 정석")).toBeVisible();
+  await expect(page.getByText("넘길 3장을 고르는 차례")).toBeVisible();
   await page.screenshot({
     path: `test-results/hearts-pass-explain-${info.project.name}.png`,
   });
   await next();
-  // 첫 정석 미션: 「♠를 모두 센다」로 스페이드 Q를 지키면 실패하고, 다시 해서 정석대로 넘기면 성공한다
+  // 첫 정석 미션: 숫자만 보고 「가장 높은 3장」을 넘기면 실패하고, 다시 해서 정석대로 넘기면 성공한다
   const first = PASS_PICKS[0];
   if (!first) throw new Error("장면 없음");
   const scene = passScene(first);
-  const wrong = PASS_WRONG["♠를 모두 센다"]?.solve(scene) ?? [];
-  await page.getByRole("button", { name: "미션 시작" }).click();
-  const pass = page.getByRole("button", { name: "넘기기", exact: true });
-  await expect(pass).toBeVisible({ timeout: 20_000 });
-  await expect(async () => {
-    for (const card of wrong.map(cardLabel)) {
-      const button = page.getByRole("button", { name: card, exact: true });
-      if ((await button.getAttribute("aria-pressed")) !== "true")
-        await button.click({ position: { x: 8, y: 8 } });
-    }
-    await expect(pass).toBeEnabled({ timeout: 2_000 });
-  }).toPass({ intervals: [50], timeout: 20_000 });
-  await pass.click();
-  await expect(page.getByRole("dialog", { name: "미션 실패" })).toBeVisible({
-    timeout: 20_000,
-  });
+  const top = PASS_WRONG["가장 높은 3장"]?.solve(scene) ?? [];
+  await passMission(page, top.map(cardLabel), "미션 실패");
   await page.getByRole("button", { name: "다시 하기" }).click();
-  const book = bookPass(scene).map(cardLabel);
-  await expect(async () => {
-    for (const card of book) {
-      const button = page.getByRole("button", { name: card, exact: true });
-      if ((await button.getAttribute("aria-pressed")) !== "true")
-        await button.click({ position: { x: 8, y: 8 } });
-    }
-    await expect(pass).toBeEnabled({ timeout: 2_000 });
-  }).toPass({ intervals: [50], timeout: 20_000 });
-  await pass.click();
-  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
-    timeout: 20_000,
-  });
+  await passMission(page, bookPass(scene).map(cardLabel), "미션 성공", false);
   await page.screenshot({
     path: `test-results/hearts-pass-success-${info.project.name}.png`,
   });
