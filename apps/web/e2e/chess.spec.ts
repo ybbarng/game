@@ -942,12 +942,8 @@ test(
       .click();
     await page.getByRole("button", { name: "처음으로" }).click();
     await page.getByRole("button", { name: /체스 배우기/ }).click();
+    // 앞에서 미션 쪽까지 간 단원이라 다시 열면 그 미션 쪽부터 잇는다
     await page.getByRole("button", { name: /체크 / }).first().click();
-    await page.getByRole("button", { name: "다음", exact: true }).click();
-    await page
-      .getByRole("button", { name: "체크를 두고 다른 기물을 움직인다" })
-      .click();
-    await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "미션 시작" }).click();
     await expect(board(page)).toBeVisible();
     await expect(page.locator("[data-piece]")).toHaveCount(4);
