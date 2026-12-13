@@ -215,9 +215,9 @@ export function lineProblems(
   move: Move,
   tactic: Tactic,
   line: MainLine | undefined,
+  found: ReturnType<typeof tacticLine> = tacticLine(pos, move, tactic),
 ): string[] {
   if (!line) return ["주된 수순이 자료에 없음"];
-  const found = tacticLine(pos, move, tactic);
   const out = found.missing.map(
     (r) =>
       `${r} 뒤 ${TOLD[tactic] ?? "전술이 노린 기물을 잡는 수"}로 폰 둘에 닿지 못함`,
@@ -250,7 +250,29 @@ export function cleanProblems(
   tactic: Tactic,
   line: MainLine,
 ): string[] {
+  return [
+    ...cleanStartProblems(pos, move, tactic),
+    ...cleanLineProblems(pos, move, tactic, line),
+  ];
+}
+
+/**
+ * 깔끔한 판 기준 가운데 주된 수순 없이 셀 수 있는 것(공짜로 잡히는 백 기물, 승급 직전 폰, 중간 수의 까닭). 탐색이 무거운 단계
+ * 앞에서 거르려고 따로 둔다
+ */
+export function cleanStartProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+): string[] {
   const out: string[] = [];
+  // 곁 위협: 승급 직전 폰
+  pos.board.forEach((c, at) => {
+    if ((c === "wP" && at >> 3 === 1) || (c === "bP" && at >> 3 === 6))
+      out.push(`처음 판: ${squareName(at)} 폰 · 승급 직전`);
+  });
+  if (tactic === "intermezzo" && !intermezzoWhy(pos, move))
+    out.push("중간 수 · 체크부터 두는 까닭이 판에서 읽히지 않음");
   // 공짜로 잡히는 백 기물
   const asBlack = asTurn(pos, "b");
   for (const m of legalMoves(asBlack)) {
@@ -263,6 +285,17 @@ export function cleanProblems(
     )
       out.push(text);
   }
+  return out;
+}
+
+/** 깔끔한 판 기준 가운데 주된 수순이 있어야 셀 수 있는 것(첫 받기의 공짜 잡기, 전술과 상관없는 기물 수) */
+function cleanLineProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  line: MainLine,
+): string[] {
+  const out: string[] = [];
   const after = applyMove(pos, move);
   const reply = sanToMove(after, line[0]);
   const next = reply ? applyMove(after, reply) : null;
@@ -276,11 +309,6 @@ export function cleanProblems(
     !legalMoves(next).some((r) => r.to === reply.to)
   )
     out.push(`첫 받기 ${line[0]} · 백 기물을 공짜로 잡음`);
-  // 곁 위협: 승급 직전 폰
-  pos.board.forEach((c, at) => {
-    if ((c === "wP" && at >> 3 === 1) || (c === "bP" && at >> 3 === 6))
-      out.push(`처음 판: ${squareName(at)} 폰 · 승급 직전`);
-  });
   // 전술과 상관없는 기물
   const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
   const keys = new Set<number>([
@@ -306,8 +334,6 @@ export function cleanProblems(
   );
   if (unrelated.length > UNRELATED_MAX)
     out.push(`전술과 상관없는 기물 ${unrelated.join("·")}`);
-  if (tactic === "intermezzo" && !intermezzoWhy(pos, move))
-    out.push("중간 수 · 체크부터 두는 까닭이 판에서 읽히지 않음");
   return out;
 }
 

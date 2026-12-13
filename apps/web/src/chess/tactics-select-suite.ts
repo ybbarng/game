@@ -37,6 +37,7 @@ import { MATERIAL_MATE, materialGain } from "./material-line";
 import {
   atMost,
   cleanProblems,
+  cleanStartProblems,
   explainFacts,
   exposedAfter,
   gainProblems,
@@ -296,6 +297,11 @@ function olderCandidateOf(
     if (tactic !== "intermezzo" && hangingAtStart(pos).length > 0) return null;
     if (explainFacts(pos, move, tactic).length > 0) continue;
     if (stalemateReplies(pos, move).length > 0) continue;
+    // 깔끔한 판 기준 가운데 가벼운 것은 탐색 앞에서 거른다
+    if (cleanStartProblems(pos, move, tactic).length > 0) {
+      stage("5x 깔끔하지 않은 판");
+      continue;
+    }
     stage("5 공짜 기물·해설");
     const best = scoreAfter(pos, move);
     if (Math.abs(best) >= MATE / 2) continue;
@@ -311,8 +317,10 @@ function olderCandidateOf(
     const gain = materialGain(pos, move);
     if (gain < 200 || gain >= MATERIAL_MATE / 2) continue;
     stage("8 기물로 얻음");
-    const { line } = tacticLine(pos, move, tactic);
-    if (!line || lineProblems(pos, move, tactic, line).length > 0) continue;
+    const found = tacticLine(pos, move, tactic);
+    const line = found.line;
+    if (!line || lineProblems(pos, move, tactic, line, found).length > 0)
+      continue;
     if (cleanProblems(pos, move, tactic, line).length > 0) {
       stage("9x 깔끔하지 않은 판");
       continue;
@@ -367,6 +375,7 @@ export function candidateOf(
   }
   stage("4 다른 틀린 생각");
   if (hangingAtStart(pos).length > 0) return null;
+  if (cleanStartProblems(pos, move, tactic).length > 0) return null;
   if (explainFacts(pos, move, tactic).length > 0) return null;
   // 갇힌 기물은 정답 뒤 흑이 다른 백 기물을 잡아 이득을 보는 판을 쓰지 않는다(갇힌 기물을 두고 그 기물을 잡는 수순이 생긴다)
   if (tactic === "trapped" && exposedAfter(pos, move).length > 0) return null;
@@ -383,8 +392,10 @@ export function candidateOf(
   if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;
   stage("8 기물로 얻음");
   // 흑의 모든 받기에서 전술이 말하는 이득이 폰 둘 이상에 닿고(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음), 해설이 그 수순을 말한다
-  const { line } = tacticLine(pos, move, tactic);
-  if (!line || lineProblems(pos, move, tactic, line).length > 0) return null;
+  const main = tacticLine(pos, move, tactic);
+  const line = main.line;
+  if (!line || lineProblems(pos, move, tactic, line, main).length > 0)
+    return null;
   stage("9 주된 수순");
   // 깔끔한 판(2026-12-13 HQ 리뷰, 다시 고르는 판에 적용)
   if (cleanProblems(pos, move, tactic, line).length > 0) return null;
@@ -398,12 +409,16 @@ export function candidateOf(
   };
 }
 
-/** 씨앗에서 판 `boards`개를 만들어 전술마다 후보를 모은다 */
+/**
+ * 씨앗에서 판 `boards`개를 만들어 전술마다 후보를 모은다. `deadline`(Date.now() 값)을 넘기면 거기서 멈춘다(다시 고르기 bench의
+ * 시간 상한). 멈추면 끝까지 읽지 못해 같은 씨앗으로 다시 돌려도 같은 판을 고른다는 보장이 없다
+ */
 export function findCandidates(
   tactic: Tactic,
   seed: number,
   boards: number,
   stats?: Record<string, number>,
+  deadline = Number.POSITIVE_INFINITY,
 ): TacticCandidate[] {
   const rand = seeded(seed);
   const out: TacticCandidate[] = [];
@@ -411,6 +426,10 @@ export function findCandidates(
     (KITS as Partial<Record<Tactic, (typeof KITS)[StaticTactic]>>)[tactic] ??
     OLD_KITS[tactic];
   for (let i = 0; i < boards; i++) {
+    if ((i & 1023) === 0 && Date.now() > deadline) {
+      if (stats) stats[`${tactic} 시간 상한에 멈춤`] = i;
+      break;
+    }
     const pos = randomBoard(rand, kit);
     if (!pos) continue;
     const c = candidateOf(tactic, pos, stats);

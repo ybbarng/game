@@ -6,6 +6,7 @@
  * 돈다. 기본은 문제 판을 고를 때 쓴 범위(`USED`)이고, 그대로 돌리면 고른 판이 문제 판과 같다.
  * SELECT_TACTICS·SELECT_SEEDS·SELECT_BOARDS 환경 변수로 범위를 바꿀 수 있다.
  */
+import { appendFileSync } from "node:fs";
 import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
 import { describe, it } from "vitest";
 
@@ -21,15 +22,37 @@ import {
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
 
+/** 진행 줄: vitest는 시험이 끝나야 console을 보여 주므로 SELECT_PROGRESS 파일에도 바로 적는다 */
+function progress(text: string) {
+  console.log(text);
+  if (process.env.SELECT_PROGRESS)
+    appendFileSync(
+      process.env.SELECT_PROGRESS,
+      `${new Date().toISOString()} ${text}\n`,
+    );
+}
+
 /** `start`부터 `count`개의 씨앗 */
 const seedsFrom = (start: number, count: number) =>
   Array.from({ length: count }, (_, i) => start + i);
 
-/** 다시 고른 문제(바꾸기 전 번호)와 그때 쓴 씨앗·씨앗마다 판 수 */
+/**
+ * 다시 고른 문제(바꾸기 전 번호)와 그때 쓴 씨앗·씨앗마다 판 수. 시간 상한(전술마다 18분)에 멈춘 전술은 마지막 씨앗에서 읽은 판 수를
+ * `last`에 적어 두어, 그대로 돌리면 같은 판을 읽고 같은 문제를 고른다(2026-12-13 실행). interference-1은 깔끔한 판을 못 찾아(판
+ * 600만에서 후보 둘) 이전 판을 이름 붙은 예외로 둔다(`tactics-old-sets.test.ts` `CLEAN_SKIPPED`)
+ */
 const USED: Partial<
-  Record<Tactic, { replaced: string[]; seeds: number[]; boards: number }>
+  Record<
+    Tactic,
+    { replaced: string[]; seeds: number[]; boards: number; last?: number }
+  >
 > = {
-  fork: { replaced: ["fork-6"], seeds: seedsFrom(101, 10), boards: 30_000 },
+  fork: {
+    replaced: ["fork-6"],
+    seeds: seedsFrom(101, 9),
+    boards: 30_000,
+    last: 15_360,
+  },
   pin: {
     replaced: ["pin-5", "pin-7"],
     seeds: seedsFrom(101, 10),
@@ -42,13 +65,15 @@ const USED: Partial<
   },
   discovered: {
     replaced: ["discovered-2", "discovered-4", "discovered-6"],
-    seeds: seedsFrom(101, 10),
+    seeds: seedsFrom(101, 7),
     boards: 30_000,
+    last: 26_624,
   },
   undermining: {
     replaced: ["undermining-7"],
-    seeds: seedsFrom(101, 30),
+    seeds: seedsFrom(101, 22),
     boards: 100_000,
+    last: 81_920,
   },
   overload: {
     replaced: ["overload-4", "overload-6"],
@@ -113,10 +138,23 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
         .map((p) => asCandidate(t, p));
       const stats: Record<string, number> = {};
       const all: TacticCandidate[] = [];
-      for (const seed of seeds) {
-        const found = findCandidates(t, seed, boards, stats);
+      // 시간 상한(분, 전술마다). 넘기면 그때까지 모은 후보로 고르고 「시간 상한에 멈춤」을 찍는다
+      const deadline =
+        Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 18) * 60_000;
+      for (const [i, seed] of seeds.entries()) {
+        const last =
+          !process.env.SELECT_SEEDS && i === seeds.length - 1 && used?.last;
+        const found = findCandidates(t, seed, last || boards, stats, deadline);
         all.push(...found);
-        console.log(`${t} 씨앗 ${seed}: 후보 ${found.length}`);
+        progress(
+          `${t} 씨앗 ${seed}: 후보 ${found.length} (모두 ${all.length})`,
+        );
+        for (const c of found)
+          progress(`후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")}`);
+        if (Date.now() > deadline) {
+          progress(`${t} 시간 상한에 멈춤`);
+          break;
+        }
       }
       for (const key of Object.keys(stats).sort())
         if (!key.includes("보기")) console.log(`단계 ${key}: ${stats[key]}`);
