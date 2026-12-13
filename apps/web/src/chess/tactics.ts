@@ -1003,7 +1003,7 @@ function othersText(
     const named3 = kinds
       .map((k) => `${KIND_NAMES[k]}${k === "N" ? "를 3.2점" : "을 3.3점"}`)
       .join(", ");
-    return `다른 받기를 보면 ${clauses.join(" ")} 기물 점수로 세면 ${line[0]}도 가장 덜 잃는 다른 받기도 똑같이 ${chosenLoss}점을 잃어요. 이 사이트의 컴퓨터는 ${named3}으로 조금 높게 세어, ${obj(line[0])} 조금 덜 잃는 받기로 봐요.`;
+    return `다른 받기를 보면 ${clauses.join(" ")} 기물 점수로 세면 ${line[0]}도 가장 덜 잃는 다른 받기도 똑같이 ${chosenLoss}점을 잃어요. 이 사이트의 컴퓨터는 ${ro(named3)} 조금 높게 세어, ${obj(line[0])} 조금 덜 잃는 받기로 봐요.`;
   }
   return `다른 받기는 더 잃어요. ${clauses.join(" ")}`;
 }
