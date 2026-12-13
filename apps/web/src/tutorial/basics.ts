@@ -17,7 +17,7 @@ import {
 } from "@game/mighty-engine";
 
 import { cardLabel, goalLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj } from "@/lib/josa";
+import { copula, obj, ro } from "@/lib/josa";
 import RECORD from "./basics-bench.json";
 import {
   BURY_WRONG,
@@ -102,7 +102,7 @@ function buryMission(p: BuryPick, index: number): Step {
   return {
     kind: "mission",
     title: `정석대로 묻기 ${index + 1}`,
-    objective: `${goalLabel(goal)}로 당선됐어요(마이티는 ${cardLabel(mighty)}). **바닥 카드를 받은 13장 가운데 정석대로 3장을 묻으세요.**`,
+    objective: `${ro(goalLabel(goal))} 당선됐어요(마이티는 ${cardLabel(mighty)}). **바닥 카드를 받은 13장 가운데 정석대로 3장을 묻으세요.**`,
     hint: "기루다가 아닌 무늬마다 몇 장인지, A가 있는지 세어 보세요.",
     scenario: {
       phase: "exchange",
