@@ -23,7 +23,7 @@ import {
 } from "@game/minhwatu-engine";
 
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { MinhwatuBoardScene, MinhwatuLesson } from "../tutorial";
 import BENCH from "./players-bench.json";
@@ -213,6 +213,16 @@ export function surveyFact(what: SurveyFact["what"]): SurveyFact {
 
 /** 단계마다 그 글에 넣은 근거 항목(시험이 다시 센다, 열쇠는 단원의 단계) */
 export const PLAYERS_STEP_FACTS = new Map<object, Fact[]>();
+/** 단원 설명 쪽 글에 넣은 근거 항목 모두(고르기 도구와 시험이 설명과 인원 묻기 퀴즈 사이 짝을 본다) */
+export function explainFactsOf(lesson: { steps: readonly object[] }): Fact[] {
+  return lesson.steps.flatMap((s) => {
+    if ((s as { kind?: unknown }).kind !== "explain") return [];
+    const facts = PLAYERS_STEP_FACTS.get(s);
+    if (!facts) throw new Error("근거 항목이 없는 설명 쪽");
+    return facts;
+  });
+}
+
 /** 퀴즈 단계의 판정 자료(열쇠는 단원의 퀴즈 단계) */
 export const PLAYERS_STEP_QUIZ = new Map<object, PlayersQuiz>();
 
@@ -230,9 +240,13 @@ function collect<T extends Explain | Quiz>(make: (say: Say) => T): T {
 
 export { PLAYER_WORDS };
 
-/** 설명에 예로 드는 약: 30점 약(홍단)과 20점 약(풍약) */
-export const EXAMPLE_YAK: YakId = "hongdan";
-export const EXAMPLE_SMALL: YakId = "pungyak";
+/**
+ * 설명에 예로 드는 약(30점 약 홍단)과 그 값을 보이는 인원(둘이서·셋이서). 약 점수가 20점·30점 둘뿐이라 넷이서 숫자 예는 어느
+ * 약이든 퀴즈의 약 값 사실(넷이서 20점 약을 주고받는 점수, 넷이서 30점 약으로 몇이서)과 겹친다. 설명이 드러낸 약 값 사실은
+ * 퀴즈와 겹치면 안 된다(`players-quiz-suite.ts` `explainPairs`, 셋이서 값은 기본 규칙이라 세지 않는다)
+ */
+const EXAMPLE_YAK: YakId = "hongdan";
+const EXAMPLE_YAK_PLAYERS: readonly PlayerCount[] = [2, 3];
 
 /** 첫 쪽: 손패·바닥·더미, 먹는 법, 카드 점수, 약, 판 점수(앞 전략 단원과 같은 문장) */
 const rulesPage = () =>
@@ -262,9 +276,9 @@ const worthPage = () =>
     kind: "explain",
     title: "약 하나의 무게",
     body: [
-      `약을 이루면 나머지 사람 한 사람마다 약 점수를 받아요. 그래서 같은 약이라도 인원이 많을수록 받는 점수가 커요. 예를 들어 ${YAK_NAMES[EXAMPLE_YAK]} 약 점수는 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. ${COUNTS.map((n) => (n === 2 ? `${topic(PLAYER_WORDS[n])} 상대 ${say(playersFact.payers(n))}에게서만 받아 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.` : `${topic(PLAYER_WORDS[n])} ${say(playersFact.payers(n))}에게서 받아 모두 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.`)).join(" ")}`,
-      `남이 약을 이루면 나는 그 약 점수를 한 번만 내요. 인원과 상관없이 ${YAK_NAMES[EXAMPLE_YAK]} 하나에 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. 그래서 둘이서는 내 약 하나로 받는 점수와 남의 약 하나에 내는 점수가 같고, 넷이서는 내 약 하나로 받는 점수가 더 커요.`,
-      `광 한 장의 카드 점수는 인원과 상관없이 ${copula(say(ruleFact.kindPoints("gwang")))}. 둘이서 치면 ${YAK_NAMES[EXAMPLE_SMALL]}(${say(playersFact.yak(EXAMPLE_SMALL))}) 하나를 이뤄 받는 점수가 ${copula(say(playersFact.worth(2, EXAMPLE_SMALL)))}. 광 한 장과 같아요. 넷이서 치면 같은 약으로 ${obj(say(playersFact.worth(4, EXAMPLE_SMALL)))} 받아요.`,
+      `약을 이루면 나머지 사람 한 사람마다 약 점수를 받아요. 약 점수는 한 사람에게서 받는 값이라, 받는 점수는 약 점수에 나를 뺀 인원을 곱한 값이에요. 같은 약이라도 인원이 많을수록 커요. 예를 들어 ${YAK_NAMES[EXAMPLE_YAK]} 약 점수는 ${copula(say(playersFact.yak(EXAMPLE_YAK)))}. ${EXAMPLE_YAK_PLAYERS.map((n) => (n === 2 ? `${topic(PLAYER_WORDS[n])} 상대 ${say(playersFact.payers(n))}에게서만 받아 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.` : `${topic(PLAYER_WORDS[n])} 나머지 ${say(playersFact.payers(n))}에게서 받아 합쳐 ${copula(say(playersFact.worth(n, EXAMPLE_YAK)))}.`)).join(" ")}`,
+      `남이 약을 이루면 나는 그 약마다 약 점수를 한 번만 내요. 내 약은 나머지 사람마다 받지만, 남의 약에 내는 점수는 인원과 상관없이 약 점수 하나예요. ${YAK_NAMES[EXAMPLE_YAK]} 하나면 ${obj(say(playersFact.yak(EXAMPLE_YAK)))} 내요. 받은 점수는 내 판 점수에 더하고, 낸 점수는 내 판 점수에서 빼요. 그래서 둘이서는 내 약 하나로 받는 점수와 남의 약 하나에 내는 점수가 같고, 셋이서·넷이서는 내 약 하나로 받는 점수가 더 커요.`,
+      `광은 한 장만 먹어도 인원과 상관없이 카드 점수 ${obj(say(ruleFact.kindPoints("gwang")))} 얻어요. 둘이서는 ${YAK_NAMES[EXAMPLE_YAK]} 카드 ${obj(say(ruleFact.yakSize(EXAMPLE_YAK)))} 모두 먹어도 약으로 따로 받는 점수는 ${copula(say(playersFact.worth(2, EXAMPLE_YAK)))}. 광 한 장을 먹어 얻는 카드 점수와 크게 다르지 않아요. 셋이서는 같은 ${ro(YAK_NAMES[EXAMPLE_YAK])} ${obj(say(playersFact.worth(3, EXAMPLE_YAK)))} 받아요. 인원이 적을수록 약 하나가 가벼워요.`,
     ],
   }));
 

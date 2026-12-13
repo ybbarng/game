@@ -6,6 +6,9 @@
 //   씨앗)에서 아무도 약을 이루지 못한 판의 끝에서 읽는다. 약 문제의 약 짝은 카드가 겹치지 않는 짝 모두다.
 // - 보기가 둘뿐인 후보(틀린 셈이 거의 모두 정답과 같은 답이 되는 꼴, 둘이서 혼자 이룬 약 등)는 찍어도 반을 맞혀 뺀다. 약 이름만
 //   다르고 인원·보기·물음 글의 점수가 같은 후보는 첫 것만 둔다. 답이 셋이서인 인원 묻기는 기본 판 규칙만으로 풀려 뺀다(`bankAllows`).
+// - 설명 쪽(같은 단원)을 기억해 풀리는 문제(`explainPairs`: 셈하는 바탕인 내 약 하나의 값을 설명이 숫자로 보였거나, 인원 묻기의
+//   물음 글 점수가 설명에서 같은 인원과 함께 보인 점수와 같은 것)는 고르기 전에 후보에서 뺀다(`sizedPairs`). 본은 외울 규칙이라
+//   설명이 알려도 세지 않는다(HQ 결정 2026-12-13).
 // - 고르기(`pickQuizzes`): 문제 수 차례(`PER_CONCEPT_STEPS`)마다 개념 묶음의 모든 조합을 보고(개념마다 인원이 둘 이상 섞인 것만),
 //   화면 자리와 상관없는 지름길 검사(보기 글·수·글자 수로 빼고 고르기, 정답 글 쏠림)를 지나고 앞 문제의 풀이·해설을 기억해 풀리는
 //   짝이 없는(`mirroredPairs`) 조합끼리 짝지어 본·약을 번갈아 놓는다(짝지은 묶음에서도 `mirroredPairs`를 본다). 그다음 시도마다
@@ -44,6 +47,7 @@ import {
 } from "@/tutorial/option-shortcuts";
 
 import { minhwatuLessons } from "../tutorial";
+import { explainFactsOf, type Fact as LessonFact } from "./players-lessons";
 import {
   answerText,
   answerValue,
@@ -410,6 +414,51 @@ export function mirroredPairs(qs: readonly PlayersQuiz[]): string[] {
   return out;
 }
 
+/**
+ * 설명 쪽이 드러내는 사실과 점수(`revealedFacts`·`revealedScores`와 같은 꼴). 설명 글의 근거 항목 가운데 인원과 함께 보인 내 약
+ * 하나의 값(셈하는 개념)만 센다. 본(120·80·60)은 외울 규칙이라 설명이 알려도 세지 않고(HQ 결정 2026-12-13), 셋이서 값은
+ * `factsOf`처럼 뺀다. 인원 없이 보인 약 점수·카드 점수·장수는 인원을 가리키지 않아 세지 않는다
+ */
+export interface Told {
+  facts: string[];
+  scores: string[];
+}
+export function explainRevealed(facts: readonly LessonFact[]): Told {
+  const fs = facts
+    .flatMap((f): Fact[] =>
+      f.kind === "worth" ? [worthFact(f.players, f.yak)] : [],
+    )
+    .filter((f) => f.players !== BASE_PLAYERS);
+  return {
+    facts: [...new Set(fs.map((f) => f.key))],
+    scores: [...new Set(fs.map((f) => scoreKey(f.players, f.value)))],
+  };
+}
+
+/** `build`가 만든 단원(퀴즈 없이)의 설명 쪽이 드러내는 사실과 점수 */
+export const toldBy = (build: (qs: readonly PlacedQuiz[]) => LessonLike) =>
+  explainRevealed(explainFactsOf(build([])));
+
+/**
+ * 문제가 설명 쪽을 기억해 풀리는 짝(없으면 빈 배열). 점수를 묻든 인원을 묻든, 그 문제를 셈하는 바탕인 내 약 하나의 값(주고받기는
+ * 받는 쪽)을 설명이 숫자로 드러냈으면 「설명 사실」이다(예: 설명 「넷이서 풍약 60점」 ↔ 넷이서 초약을 주고받는 점수, 설명 「넷이서
+ * 홍단 90점」 ↔ 혼자 홍단으로 90점이면 몇이서). 인원을 묻는 문제는 물음 글 점수가 설명에서 같은 인원과 함께 보인 점수와 같아도
+ * 「설명 점수」다(퀴즈끼리 짝 `mirroredPairs`와 같다)
+ */
+export function explainPairs(qs: readonly PlayersQuiz[], told: Told): string[] {
+  return qs.flatMap((q) => {
+    const fact = factsOf(q).find((f) => told.facts.includes(f.key));
+    if (fact) return [`설명 사실: ${q.kind} ${fact.key}`];
+    if (!asksWho(q)) return [];
+    const shown = scoreKey(q.players, shownOf(q));
+    return told.scores.includes(shown) ? [`설명 점수: ${q.kind} ${shown}`] : [];
+  });
+}
+
+/** 후보 가운데 설명 쪽을 기억해 풀리지 않는 것(고르기 도구가 조합을 보기 전에 거른다) */
+export const explainAllowed = (bank: readonly PlayersQuiz[], told: Told) =>
+  bank.filter((q) => explainPairs([q], told).length === 0);
+
 /** 개념마다 고를 문제 수(처음 찾는 크기) */
 export const PER_CONCEPT = 4;
 
@@ -516,7 +565,7 @@ export function leastFaultQuizzes(
   },
 ): { problems: PlacedQuiz[]; faults: string[] } | null {
   let best: { problems: PlacedQuiz[]; faults: string[] } | null = null;
-  for (const qs of sizedPairs(bank, size))
+  for (const qs of sizedPairs(bank, build, size))
     for (let t = 0; t < SLOT_TRIES; t++) {
       const placed = placeQuizzes(qs, t);
       const faults = [
@@ -545,17 +594,22 @@ export const PLAYERS_SLOT_EXCEPTION: readonly string[] = [
   "worth: 문제 글의 수를 그대로 쓴 보기 빼기 → 「셋이서」 빼기 → 「어느 인원도 아니에요」 빼기 → 화면 첫 보기 3.00/4",
 ];
 
-/** 그 크기에서 짝 없음과 화면 자리와 상관없는 검사를 지나는 본·약 짝(번갈아 놓은 문제들) */
-function* sizedPairs(
+/**
+ * 그 크기에서 짝 없음과 화면 자리와 상관없는 검사를 지나는 본·약 짝(번갈아 놓은 문제들). `build`가 만든 단원의 설명 쪽을 기억해
+ * 풀리는 문제(`explainPairs`)는 처음부터 후보에서 뺀다. 두 고르기 도구가 모두 이것으로 후보를 받아, 설명 쪽 짝 검사를 빠뜨릴 수 없다
+ */
+export function* sizedPairs(
   bank: readonly PlayersQuiz[],
+  build: (qs: readonly PlacedQuiz[]) => LessonLike,
   size: { bon: number; worth: number },
 ): Generator<PlayersQuiz[]> {
+  const allowed = explainAllowed(bank, toldBy(build));
   const sets = (c: PlayersQuizConcept) => {
     const out: PlayersQuiz[][] = [];
     // 인원이 바뀌면 값이 달라진다는 것을 묻는 단원이라, 개념마다 인원이 둘 이상 섞인 묶음만 쓴다. 앞 문제의 풀이·해설을 기억해
     // 풀리는 짝(`mirroredPairs`)은 함께 두지 않는다(개념 안에서 먼저 거르고, 개념을 건너는 점수 짝은 짝지은 묶음에서 거른다)
     for (const set of combos(
-      bank.filter((q) => conceptOf(q) === c),
+      allowed.filter((q) => conceptOf(q) === c),
       size[c],
     ))
       if (
@@ -582,7 +636,7 @@ function pickSized(
   size: { bon: number; worth: number },
 ): { problems: PlacedQuiz[] | null; checks: number } {
   let checks = 0;
-  for (const qs of sizedPairs(bank, size))
+  for (const qs of sizedPairs(bank, build, size))
     for (let t = 0; t < SLOT_TRIES; t++) {
       checks++;
       const placed = placeQuizzes(qs, t);
