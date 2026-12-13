@@ -796,15 +796,19 @@ function mainLineText(
   // 흑의 받기가 잡는 수면 무엇을 잡았는지 말한다(「퀸(b8)으로 룩(c8)을 잡아도」). 흑의 모든 받기가 같은 값이면 「가장 좋게」라고
   // 하지 않고 「어떻게 받아도」라고 한 뒤 그 가운데 하나를 든다
   const every = line[2] === "every";
+  // 흑이 둘 수 있는 수가 하나뿐이면 「어떻게 받아도」 대신 그렇게 말한다
+  const only = legalMoves(afterPos).length === 1;
   const taken = afterPos.board[reply.to] ?? "";
-  const ending = every ? ["잡으면", "옮기면"] : ["잡아도", "옮겨도"];
+  const ending = every || only ? ["잡으면", "옮기면"] : ["잡아도", "옮겨도"];
   const replyText =
     taken[0] === "w"
       ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} ${ending[0]}`
       : `${obj(blackMover)} ${ro(squareName(reply.to))} ${ending[1]}`;
-  const lead = every
-    ? "흑이 어떻게 받아도 같아요. 예를 들어"
-    : "흑이 가장 좋게 받아";
+  const lead = only
+    ? "흑이 둘 수 있는 수는 하나뿐이에요."
+    : every
+      ? "흑이 어떻게 받아도 같아요. 예를 들어"
+      : "흑이 가장 좋게 받아";
   return `${lead} ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 

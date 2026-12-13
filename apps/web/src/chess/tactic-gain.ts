@@ -184,17 +184,26 @@ export function tacticLine(
       value: top ? top.v : replyValue(after, reply),
       bestTold,
       top,
+      others,
     };
   });
   if (rows.length === 0) return { line: null, missing };
   const min = Math.min(...rows.map((r) => r.value));
+  // 동점 고르기: 전술이 말하는 수가 가장 좋은 수인 받기 → 정답 칸을 되잡는 받기(잡는 전술이면 그것이 자연스러운 수순) → 잡지 않는
+  // 받기 → 그 밖에 잡는 받기
   const key = (r: (typeof rows)[number]) =>
-    (r.bestTold && r.bestTold.v >= r.value ? 0 : 2) +
-    (after.board[r.reply.to]?.[0] === "w" ? 1 : 0);
+    (r.bestTold && r.bestTold.v >= r.value ? 0 : 4) +
+    (r.reply.to === move.to ? 0 : after.board[r.reply.to]?.[0] === "w" ? 2 : 1);
   const chosen = rows
     .filter((r) => r.value === min)
     .reduce((b, r) => (key(r) < key(b) ? r : b));
-  const follow = chosen.bestTold?.f ?? chosen.top?.f;
+  // 전술이 말하는 수가 없으면(되잡지 않는 받기 등) 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수를 먼저 고른다
+  const threatened = (f: Move) =>
+    attacksFromSide(chosen.next.board, "b").includes(f.from);
+  const follow =
+    chosen.bestTold?.f ??
+    chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))?.f ??
+    chosen.top?.f;
   if (!follow) return { line: null, missing };
   const every = rows.every((r) => r.value === min);
   const pair: [string, string] = [
@@ -230,6 +239,10 @@ export function lineProblems(
     out.push("해설에 주된 수순 줄 없음");
   return out;
 }
+
+/** 한 편 기물이 노리는 칸들(그 편 기물이 선 칸에서 지금 판의 줄 막힘대로) */
+const attacksFromSide = (board: Board, side: Side): number[] =>
+  board.flatMap((c, at) => (c[0] === side ? attacksFrom(board, at) : []));
 
 /** 깔끔한 판 기준이 허락하는, 전술과 상관없는 기물 수 상한 */
 export const UNRELATED_MAX = 2;

@@ -354,7 +354,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "4kq2/8/8/p7/4P2R/7R/1K6/5n1B w - - 0 30",
         solution: "Rh8",
-        line: ["Nd2", "Rxf8+"],
+        line: ["Qxh8+", "Rxh8+"],
       },
       {
         fen: "4n3/8/6k1/8/8/K7/4P1n1/2R5 w - - 0 30",
@@ -374,7 +374,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30",
         solution: "Bb2",
-        line: ["Qf6", "Bxf6+"],
+        line: ["Qxb2+", "Kxb2"],
       },
     ],
   },
@@ -443,7 +443,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
         solution: "Bf8+",
-        line: ["Kg6", "Rxa5", "every"],
+        line: ["Kxf8", "Rxa5", "every"],
       },
       {
         fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
@@ -487,7 +487,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30",
         solution: "Rxf6+",
-        line: ["Kg7", "Kxh4"],
+        line: ["Kxf6", "Kxh4"],
       },
       {
         fen: "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30",
@@ -497,7 +497,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
         solution: "Nxd3",
-        line: ["Rb5", "Ka2"],
+        line: ["Rb5", "Nf2"],
       },
       {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
@@ -507,7 +507,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30",
         solution: "Bxd4+",
-        line: ["Kd5", "Qxc2"],
+        line: ["Kxd4", "Qxc2"],
       },
       {
         fen: "2R5/B7/3b4/1k6/8/3n4/2n5/2r2RK1 w - - 0 30",
@@ -564,7 +564,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
         solution: "Bxe1",
-        line: ["Re5", "Kxh7"],
+        line: ["Rxe1", "Kxh7"],
       },
     ],
   },
@@ -678,7 +678,7 @@ const STATIC_TACTIC_SETS: readonly {
   {
     tactic: "trapped",
     summary:
-      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 그대로 있어도 어디로 옮겨도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노리려는 흑 기물이 갈 수 있는 칸을 하나씩 짚으며, 그 칸을 내 기물이 노리는지 봐요. 갇힌 기물은 도망칠 칸이 없어 흑이 살리기 어려워요. 그래서 흑은 그 기물이 잡히기 전에 내 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 맞힌 뒤 해설의 마지막 줄은 흑이 가장 좋게 받았을 때 이어지는 수예요.",
+      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 그대로 있어도 어디로 옮겨도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노리려는 흑 기물이 갈 수 있는 칸을 하나씩 짚으며, 그 칸을 내 기물이 노리는지 봐요. 갇힌 기물은 도망칠 칸이 없어 흑이 살리기 어려워요. 그래서 흑은 그 기물이 잡히기 전에 내 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 맞힌 뒤 해설의 마지막 줄은 흑이 받은 뒤 이어지는 수예요.",
     puzzles: [
       {
         fen: "b2K4/8/1R6/1N1k4/2R5/4P1n1/8/1N6 w - - 0 30",
