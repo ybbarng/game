@@ -107,14 +107,14 @@ function trapWhy(board: readonly Cell[], trap: Trap): string {
   const n = countWord(trap.within);
   const [x] = fives;
   if (fives.length >= 2)
-    return "다섯 자리가 둘인 사가 생겨 한 번에 막을 수 없어요";
+    return "다섯 자리가 둘인 사가 생겨 한 번에 막을 수 없어요.";
   const from = `${trap.white}부터 세어`;
   if (x === undefined)
-    return `흑이 어떻게 받아도 백은 ${from} 많아야 ${n} 번 두어 다섯을 만들어요`;
+    return `흑이 어떻게 받아도 백은 ${from} 많아야 ${n} 번 두어 다섯을 만들어요.`;
   const reason = forbiddenReason(after, x, 1, "renju");
   if (reason !== null)
-    return `새 사가 생기고 그 다섯 자리 ${topic(pointName(x))} 흑에게 ${reason} 금지라 막을 수 없어요`;
-  return `새 사가 생겨 흑은 ${obj(pointName(x))} 막아야 해요. 그 뒤에도 백은 ${from} 많아야 ${n} 번 두어 다섯을 만들어요`;
+    return `새 사가 생기고 그 다섯 자리 ${topic(pointName(x))} 흑에게 ${reason} 금지라 막을 수 없어요.`;
+  return `새 사가 생겨 흑은 ${obj(pointName(x))} 막아야 해요. 그 뒤에도 백은 ${from} 많아야 ${n} 번 두어 다섯을 만들어요.`;
 }
 
 /** 함정 해설 한 줄 */
@@ -134,7 +134,7 @@ export function trapLine(
     names.length === 1
       ? `${rep.at}도 빠져나오는 방법에 맞지만 져요.`
       : `${names.join("·")}도 빠져나오는 방법에 맞지만 져요. 예를 들어`;
-  return `${lead} 흑이 ${rep.at}에 두면 ${trapWayClause(puzzle, way)}, 백이 ${rep.white}에 두면 ${trapWhy(board, rep)}.`;
+  return `${lead} 흑이 ${rep.at}에 두면 ${trapWayClause(puzzle, way)}, 백이 ${rep.white}에 두면 ${trapWhy(board, rep)}`;
 }
 
 /** 틀렸을 때 글. 둔 수가 방법에 맞는 함정이면 백이 이기는 첫 수를 짚는다 */
