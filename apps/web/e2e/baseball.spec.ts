@@ -823,7 +823,9 @@ test(
       path: info.outputPath("baseball-learn-screen.png"),
     });
     await next();
-    await expect(page.getByText("6번 안에", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "미션: 6번 안에" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "미션 시작" }).click();
     await expect(page.locator("[data-candidates]").first()).toHaveAttribute(
       "data-candidates",
@@ -879,7 +881,9 @@ test(
     }
     // 고수와 한 판: 서로 맞히기 미션. 상대는 컴퓨터 고수이고 먼저 내 비밀 수를 정한다
     // (이기면 성공·지거나 비기면 실패는 tutorial.test.ts가 씨앗 여덟 판을 끝까지 두어 본다)
-    await expect(page.getByText("고수와 한 판", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "미션: 고수와 한 판" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "미션 시작" }).click();
     await expect(page.getByText("컴퓨터(고수)").first()).toBeVisible();
     await expect(status(page)).toContainText("내 비밀 수를 정하세요");
