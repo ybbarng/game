@@ -21,6 +21,8 @@ import {
   sanToMove,
   squareName,
 } from "@game/chess-engine";
+import { ro } from "@/lib/josa";
+
 import { followValue, MATERIAL_MATE, replyValue } from "./material-line";
 import {
   asTurn,
@@ -229,7 +231,7 @@ export function lineProblems(
   if (!line) return ["주된 수순이 자료에 없음"];
   const out = found.missing.map(
     (r) =>
-      `${r} 뒤 ${TOLD[tactic] ?? "전술이 노린 기물을 잡는 수"}로 폰 둘에 닿지 못함`,
+      `${r} 뒤 ${ro(TOLD[tactic] ?? "전술이 노린 기물을 잡는 수")} 폰 둘에 닿지 못함`,
   );
   if (!found.line) return [...out, "주된 수순을 찾지 못함"];
   if (found.line.join(" ") !== line.join(" "))
