@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import { copula } from "@/lib/josa";
@@ -173,7 +174,7 @@ function _MoveNotes({
       </p>
       {note && (
         <p className="leading-relaxed opacity-85" data-replay-note>
-          {note}
+          <RichText text={note} />
         </p>
       )}
       {tally && (
@@ -543,7 +544,7 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
               {i + 1}수{" "}
               {moveText(boards[i] ?? start, parseMove(moves[i] ?? ""))}
             </span>{" "}
-            {text}
+            <RichText text={text} />
           </p>
         ))}
       </div>

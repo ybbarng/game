@@ -282,6 +282,33 @@ describe("배우기 화면: 단원 글은 RichText로 그린다", () => {
   });
 });
 
+// 수 배우기(체스·바둑·장기·오목) 화면 틀과 판 게임 결과 상자. 문제 해설·묶음 소개·수순 설명·결과 글을 날글로 그리면
+// 「비숍(f3) / 을」처럼 닫는 괄호 뒤에서 줄이 바뀐다(2026-12-14 체스 전술 해설 #680 독자 점검)
+const studyScreens: Record<string, string> = import.meta.glob(
+  [
+    "../study/PuzzleScreen.tsx",
+    "../study/LineScreen.tsx",
+    "../study/StudyHome.tsx",
+    "../RoundOutcome.tsx",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
+
+describe("수 배우기 화면: 해설·소개·수순 설명·결과 글은 묶음을 거쳐 그린다", () => {
+  it("문제·수순·묶음 목록 화면과 결과 상자 넷을 읽는다", () => {
+    expect(Object.keys(studyScreens)).toHaveLength(4);
+  });
+
+  it("글을 날글(`{line}`, `{n.note}`, `{set.summary}`, `{status}`)로 그리지 않는다", () => {
+    const raw =
+      />\s*\{\s*(?:line|n\.note|line\.summary|unit\.summary|set\.summary|status|summary)\s*\}/g;
+    const bad = Object.entries(studyScreens).flatMap(([file, src]) =>
+      [...src.matchAll(raw)].map((m) => `${file}: ${m[0].trim()}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
 // 모든 게임 규칙 화면(「○○은?」)의 설명 칸이 RichText를 거치는지 본다. 설명 글을 날글로 그리면 묶음이 빠진다.
 const apps: Record<string, string> = import.meta.glob(
   "../../*/components/*App.tsx",

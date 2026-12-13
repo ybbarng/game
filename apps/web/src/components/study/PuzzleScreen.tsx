@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BACK_BUTTON } from "@/components/hit-area";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
+import { RichText } from "@/components/tutorial/RichText";
 import type { Cue } from "@/game/sound";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
@@ -293,7 +294,9 @@ export function PuzzleScreen({
         {status === "solved" && explain.length > 0 && (
           <ul className="w-full list-inside list-disc rounded-xl bg-white/5 p-3 text-sm text-white/85">
             {explain.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line}>
+                <RichText text={line} />
+              </li>
             ))}
           </ul>
         )}

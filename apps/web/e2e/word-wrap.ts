@@ -135,6 +135,50 @@ function splitsBefore(
 }
 
 /**
+ * 닫는 괄호·낫표 바로 뒤에 붙은 글자(조사 등)가 다음 줄로 떨어진 자리를 찾는다(「비숍(f3) / 을」, 2026-12-14 체스 전술 해설).
+ * `break-keep`도 닫는 괄호 뒤는 끊어, 그리는 쪽이 괄호와 뒤 조사를 묶는다(`lib/bracket-josa.ts` `bracketJosaRanges`).
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 자리 수(0이면 아무것도 지키지 않은 것), `split`은 갈린 자리
+ */
+export function closeBracketSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const split: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let prev: { ch: string; top: number; bottom: number } | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i] ?? "";
+          if (/\s/.test(ch)) {
+            prev = null;
+            continue;
+          }
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          const rect = r.getClientRects()[0];
+          if (!rect || rect.width === 0) continue;
+          if (prev && ")」』".includes(prev.ch)) {
+            checked++;
+            if (rect.top >= prev.bottom || rect.bottom <= prev.top)
+              split.push(`${w}px: ${prev.ch} / ${ch}`);
+          }
+          prev = { ch, top: rect.top, bottom: rect.bottom };
+        }
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, split };
+  }, widths);
+}
+
+/**
  * 줄바꿈 없는 묶음(`[data-keep-josa]`)이 글 상자보다 넓어 넘친 자리를 찾는다(2026-12-09 큐브 ZZ 강 24자 괄호 묶음이 200px
  * 본문에서 261px). 요소의 최대 폭을 `widths`로 바꿔 가며 묶음마다 폭을 잰다. `checked`는 잰 묶음 수
  */
