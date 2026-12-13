@@ -25,11 +25,13 @@ import {
   bookFriend,
   cutSpots,
   FRIEND_WRONG,
+  type FriendAnswer,
   type FriendCell,
   type FriendScene,
   friendChoices,
   isBookBury,
   kirudaAce,
+  NO_FRIEND,
 } from "./basics-book";
 import type { BuryPick, FriendPick } from "./basics-select-suite";
 import type { Step } from "./lessons";
@@ -50,6 +52,10 @@ export function sortedHand(cards: readonly Card[], kiruda: Suit): Card[] {
 }
 
 const names = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
+
+/** 프렌드 답의 보기 글: 카드 이름, 노프렌드는 「노프렌드」 */
+export const answerLabel = (a: FriendAnswer) =>
+  a === NO_FRIEND ? "노프렌드" : cardLabel(a);
 
 /* ───────────────────────── 바닥 카드 묻기 ───────────────────────── */
 
@@ -154,9 +160,9 @@ function friendQuiz(p: FriendPick): Step {
   const goal = { kiruda: p.kiruda, score: p.score };
   return {
     kind: "quiz",
-    question: `${goalLabel(goal)} 주공이에요. 내 손은 아래 10장이에요. 정석대로라면 어느 카드로 프렌드를 부를까요?`,
+    question: `${goalLabel(goal)} 주공이에요. 내 손은 아래 10장이에요. 정석대로라면 프렌드를 어떻게 정할까요?`,
     cards: sortedHand(scene.hand, p.kiruda),
-    options: choices.map(cardLabel),
+    options: choices.map(answerLabel),
     answer: choices.indexOf(book),
     explain: `정석은 마이티 → 조커 → 기루다 A 차례로 내 손에 없는 첫 카드를 불러요. ${FRIEND_REASON[p.cell](scene)} 그래서 ${copula(cardLabel(book))}. 고수 컴퓨터도 이 패에서 ${obj(cardLabel(p.friend as Card))} 불렀어요.`,
   };
@@ -169,7 +175,7 @@ function friendMission(p: FriendPick): Step {
   const wrong = Object.values(FRIEND_WRONG)
     .filter((w) => w.concept === p.cell)
     .map((w) => w.solve(RULES, scene))
-    .find((c): c is Card => c !== null && c !== book);
+    .find((c): c is FriendAnswer => c !== null && c !== book);
   return {
     kind: "mission",
     title: "정석대로 프렌드 부르기",
@@ -192,7 +198,15 @@ function friendMission(p: FriendPick): Step {
     fail: "정석은 마이티 → 조커 → 기루다 A 차례로 내 손에 없는 첫 카드예요. 다시 해 볼까요?",
     solution: [{ type: "friend", friend: { kind: "card", card: book } }],
     mistake: wrong
-      ? [{ type: "friend", friend: { kind: "card", card: wrong } }]
+      ? [
+          {
+            type: "friend",
+            friend:
+              wrong === NO_FRIEND
+                ? { kind: "none" }
+                : { kind: "card", card: wrong },
+          },
+        ]
       : [],
   };
 }

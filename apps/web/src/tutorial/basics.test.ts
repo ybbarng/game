@@ -28,6 +28,7 @@ import {
   friendCell,
   friendChoices,
   isBookBury,
+  NO_FRIEND,
 } from "./basics-book";
 import { basicsSourceCount, basicsSourceHash } from "./basics-hash-suite";
 import { LESSONS } from "./lessons";
@@ -107,8 +108,12 @@ describe("묻기: 정석 술어", () => {
 
   it("해설 글: 비운 무늬와 A 한 장 무늬를 말한다", () => {
     expect(cutWords(scene, ["CQ", "CJ", "DQ"])).toBe("♣ 무늬를 비웠어요");
+    // ◆A(마이티)와 ♥A가 한 장씩 남는다
     expect(cutWords(scene, ["HK", "DK", "DQ"])).toBe(
-      "♥ 무늬에 A 한 장만 남겼어요",
+      "◆ 무늬에 A 한 장만 남겼어요. ♥ 무늬에 A 한 장만 남겼어요",
+    );
+    expect(cutWords(scene, ["CQ", "DK", "DQ"])).toBe(
+      "◆ 무늬에 A 한 장만 남겼어요",
     );
   });
 
@@ -191,8 +196,11 @@ describe("프렌드: 정석 술어와 틀린 생각", () => {
       );
       expect(choices[0]).toBe(bookFriend(RULES, scene));
       expect(choices.slice(1).every((c) => named.has(c))).toBe(true);
-      expect(choices.length).toBeGreaterThanOrEqual(2);
-      expect(choices.every((c) => !scene.hand.includes(c))).toBe(true);
+      // 보기가 둘인 퀴즈가 섞이면 화면 자리 지름길이 넘쳐 칸마다 보기 셋이 되는 장면만 고른다
+      expect(choices).toHaveLength(3);
+      expect(
+        choices.every((c) => c === NO_FRIEND || !scene.hand.includes(c)),
+      ).toBe(true);
     }
   });
 

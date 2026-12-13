@@ -167,7 +167,8 @@ export function friendCell(
   const has = (c: Card) => scene.hand.includes(c);
   if (!has(mighty) && !has(JOKER)) return "mightyFirst";
   if (has(jokerCall)) return null;
-  if (has(mighty) && !has(JOKER) && !has(ace)) return "jokerSecond";
+  if (has(mighty) && !has(JOKER) && !has(ace) && otherAce(rules, scene))
+    return "jokerSecond";
   if (has(mighty) && has(JOKER) && !has(ace) && otherAce(rules, scene))
     return "aceThird";
   return null;
@@ -188,21 +189,33 @@ export function otherAce(rules: RuleSet, scene: FriendScene): Card | null {
   );
 }
 
-/** 카드를 차례로 보고 내 손·묻은 카드에 없는 첫 장을 부른다(정석과 틀린 생각이 함께 쓰는 셈) */
+/** 노프렌드(프렌드 없이 혼자 하기) */
+export const NO_FRIEND = "none";
+
+/** 프렌드 답: 부를 카드, 또는 노프렌드 */
+export type FriendAnswer = Card | typeof NO_FRIEND;
+
+/**
+ * 차례로 보고 내 손·묻은 카드에 없는 첫 카드를 부른다. 노프렌드는 언제든 고를 수 있다(정석과 틀린 생각이 함께 쓰는 셈)
+ */
 function firstCallable(
   scene: FriendScene,
-  order: readonly (Card | null)[],
-): Card | null {
+  order: readonly (FriendAnswer | null)[],
+): FriendAnswer | null {
   return (
     order.find(
-      (c): c is Card =>
-        c !== null && !scene.hand.includes(c) && !scene.discarded.includes(c),
+      (c): c is FriendAnswer =>
+        c === NO_FRIEND ||
+        (c !== null && !scene.hand.includes(c) && !scene.discarded.includes(c)),
     ) ?? null
   );
 }
 
-/** 프렌드 풀이: 장면 → 부를 카드 */
-export type FriendSolver = (rules: RuleSet, scene: FriendScene) => Card | null;
+/** 프렌드 풀이: 장면 → 프렌드 답 */
+export type FriendSolver = (
+  rules: RuleSet,
+  scene: FriendScene,
+) => FriendAnswer | null;
 
 /** 정석: 마이티 → 조커 → 기루다 A 차례로 내 손에 없는 첫 장 */
 export const bookFriend: FriendSolver = (rules, scene) =>
@@ -247,7 +260,23 @@ export const FRIEND_WRONG: Readonly<
         kirudaAce(scene.kiruda),
       ]),
   },
-  // 두 칸을 함께 모르는 생각이라 개념 짝에는 쓰지 않고 보기를 만들 때만 쓴다
+  // docs/09 1절 프렌드 줄의 노프렌드는 마이티·조커·A가 모두 강할 때다. 기루다 A가 없는데 혼자 하는 것은 그 줄과 다르다
+  "마이티·조커가 있으면 혼자 한다": {
+    concept: "aceThird",
+    solve: (rules, scene) =>
+      firstCallable(scene, [mightyOf(rules, scene.kiruda), JOKER, NO_FRIEND]),
+  },
+  // 아래 둘은 두 칸을 함께 모르는 생각이라 개념 짝에는 쓰지 않고 보기를 만들 때만 쓴다
+  "A가 조커보다 세다": {
+    concept: null,
+    solve: (rules, scene) =>
+      firstCallable(scene, [
+        mightyOf(rules, scene.kiruda),
+        otherAce(rules, scene),
+        JOKER,
+        kirudaAce(scene.kiruda),
+      ]),
+  },
   "기루다 A가 가장 세다": {
     concept: null,
     solve: (rules, scene) =>
@@ -260,10 +289,13 @@ export const FRIEND_WRONG: Readonly<
 };
 
 /** 보기: 정석 답과 틀린 생각들이 내는 답(겹치면 하나), 정석 답이 맨 앞 */
-export function friendChoices(rules: RuleSet, scene: FriendScene): Card[] {
+export function friendChoices(
+  rules: RuleSet,
+  scene: FriendScene,
+): FriendAnswer[] {
   const picks = [
     bookFriend(rules, scene),
     ...Object.values(FRIEND_WRONG).map((w) => w.solve(rules, scene)),
-  ].filter((c): c is Card => c !== null);
+  ].filter((c): c is FriendAnswer => c !== null);
   return [...new Set(picks)];
 }
