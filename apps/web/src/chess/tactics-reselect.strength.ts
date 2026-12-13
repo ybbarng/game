@@ -88,14 +88,8 @@ const USED: Partial<
     seeds: seedsFrom(101, 30),
     boards: 100_000,
   },
-  interference: {
-    // interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판. interference-1은 깔끔한 판이 없어 「처음부터 공짜로
-    // 잡히는 백 기물」 흠만 봐주고 다시 고른다(HQ 둘째 리뷰). 깔끔한 후보가 있으면 그것을 먼저 쓴다
-    replaced: ["interference-1"],
-    seeds: seedsFrom(101, 60),
-    boards: 100_000,
-    allow: "공짜로 잡힘",
-  },
+  // 사이에 끼우기: interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판이다. 그 범위의 깔끔한 후보는 그것 하나뿐이라,
+  // interference-1은 모양부터 짓는 판(bench `tactics-shaped.strength.ts`)에서 다시 골랐다(2026-12-14)
   intermezzo: {
     replaced: ["intermezzo-2", "intermezzo-4"],
     seeds: seedsFrom(101, 10),

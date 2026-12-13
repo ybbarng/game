@@ -9,12 +9,16 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
+import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { SHAPED } from "./shaped-boards";
 import { BALANCE_MAX, startBalance, tilted } from "./start-balance";
 import { shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
 
 const TACTICS = Object.keys(SHAPED) as Tactic[];
+
+/** 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」) */
+const SHAPED_PUZZLES = ["interference-1"];
 
 /** 씨앗 하나로 판을 `tries`번 만들어 나온 판들 */
 function boards(tactic: Tactic, seed: number, tries: number) {
@@ -69,6 +73,17 @@ describe("처음 판 기울기", () => {
     expect(tilted(BALANCE_MAX + 1)).toBe(true);
     expect(tilted(-BALANCE_MAX - 1)).toBe(true);
   });
+
+  it.each(SHAPED_PUZZLES)(
+    "%s(모양부터 지은 판에서 고름): 처음 판 값이 어느 쪽으로든 폰 셋을 넘지 않는다",
+    (id) => {
+      const p = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+        (x) => x.id === id,
+      );
+      expect(p).toBeDefined();
+      expect(tilted(startBalance(parseFen(p?.fen ?? "")))).toBe(false);
+    },
+  );
 
   it("사이에 끼우기의 예전 판(백 나이트 d1이 공짜로 잡히는 판)은 처음부터 백이 폰 셋 넘게 진다", () => {
     const value = startBalance(

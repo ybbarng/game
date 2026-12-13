@@ -45,15 +45,27 @@ function progress(text: string) {
 }
 
 /**
- * 전술마다 쓴 씨앗·씨앗마다 판 수와 할 일. `replace`는 바꿀 문제, `add`는 묶음에 더할 문제 수. 둘 다 없으면 새 묶음을 고른다
+ * 전술마다 쓴 씨앗·씨앗마다 판 수(판을 만들어 보는 횟수)와 할 일. `replace`는 바꿀 문제, `add`는 묶음에 더할 문제 수. 둘 다 없으면
+ * 새 묶음을 고른다. 시간 상한에 멈춘 실행은 마지막 씨앗에서 만들어 본 횟수를 `last`에 적어, 그대로 돌리면 같은 판을 읽는다
  */
 const USED: Partial<
   Record<
     Tactic,
-    { seeds: number[]; boards: number; replace?: string[]; add?: number }
+    {
+      seeds: number[];
+      boards: number;
+      last?: number;
+      replace?: string[];
+      add?: number;
+    }
   >
 > = {
-  interference: { seeds: [1], boards: 20_000, replace: ["interference-1"] },
+  // 2026-12-14: 깔끔하고 기울지 않은 후보 19개, Bf3+를 고름
+  interference: {
+    seeds: [1, 2, 3],
+    boards: 100_000,
+    replace: ["interference-1"],
+  },
   clearance: { seeds: [1], boards: 20_000, replace: ["clearance-4"], add: 4 },
   decoy: { seeds: [1], boards: 20_000 },
   xray: { seeds: [1], boards: 20_000 },
@@ -96,11 +108,13 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       if (pos) made++;
       return pos;
     };
-    for (const seed of seeds) {
+    for (const [i, seed] of seeds.entries()) {
+      const last =
+        !process.env.SHAPED_SEEDS && i === seeds.length - 1 && used.last;
       const found = findCandidates(
         t,
         seed,
-        boards,
+        last || boards,
         stats,
         deadline,
         { clean: true },
