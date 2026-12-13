@@ -758,6 +758,21 @@ export type MainLine =
   | readonly [reply: string, follow: string, ties: "every" | "some"];
 
 /**
+ * 주된 수순을 더 풀어 주는 자료. 기물 값만 센 탐색으로 고른 것을 문제 자료에 적어 두고(`tactic-gain.ts` `lineMore`), 시험이 그
+ * 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다).
+ * - regain: 주된 수순(흑 받기, 백 수) 뒤 흑의 가장 좋은 수가 백 기물을 잡는 수이면 그 수와, 그 뒤 백이 잡는 수(있으면. 백의 체크에
+ *   흑의 수가 하나뿐이면 그 체크·받기·잡기 셋). 해설이 백이 잡은 데서 멈추면 흑이 되찾는 것이 빠져 이득이 커 보이고, 흑의 받기가
+ *   왜 가장 좋은지도 안 보인다(2026-12-14 처음 보는 독자 점검: interference-1 Rxf3 뒤 Bxb6, clearance-6·8 포크한 기물을 퀸이
+ *   잡으면 되잡기)
+ * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 더 비싼 기물을 내주는 잡기일 때, 다른 받기마다 백의 가장 좋은 수("#"은 백이
+ *   메이트할 수 있음). 해설이 받기마다 흑이 무엇을 잃는지 말한다
+ */
+export interface LineMore {
+  readonly regain?: readonly string[];
+  readonly others?: readonly (readonly [reply: string, follow: string])[];
+}
+
+/**
  * 주된 수순을 한 줄로: 「흑이 ○로 받으면 △: (비운 칸을 지나) 흑 □를 잡아요.」 백의 수가 잡는 수면 잡는 기물, 포크면 함께 노리는
  * 기물, 메이트면 메이트를 말한다. `cleared`는 길 비우기가 비운 칸(그 밖은 null)
  */
@@ -825,15 +840,160 @@ function mainLineText(
   return `${lead} ${replyText}(${line[0]}), ${keep}${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 
+/** 정답부터 수들을 차례로 두며 백이 내준 기물과 얻은 기물(종류). 수를 읽지 못하면 null */
+export function tradeOf(
+  pos: Position,
+  move: Move,
+  sans: readonly string[],
+): { gave: Kind[]; got: Kind[] } | null {
+  const gave: Kind[] = [];
+  const got: Kind[] = [];
+  const take = (p: Position, m: Move) => {
+    const c = p.board[m.to] ?? "";
+    if (c !== "") (c[0] === "w" ? gave : got).push(c[1] as Kind);
+    return applyMove(p, m);
+  };
+  let cur = take(pos, move);
+  for (const san of sans) {
+    const m = sanToMove(cur, san);
+    if (!m) return null;
+    cur = take(cur, m);
+  }
+  return { gave, got };
+}
+
+const COUNT_WORDS = ["", "", "둘", "셋", "넷"];
+
+/** 「비숍 둘」·「룩·폰」처럼 기물 종류를 값이 높은 차례로 */
+function kindsText(kinds: readonly Kind[]): string {
+  const order: Kind[] = ["Q", "R", "B", "N", "P"];
+  return order
+    .filter((k) => kinds.includes(k))
+    .map((k) => {
+      const n = kinds.filter((x) => x === k).length;
+      return n > 1 ? `${KIND_NAMES[k]} ${COUNT_WORDS[n] ?? n}` : KIND_NAMES[k];
+    })
+    .join("·");
+}
+
+const points = (kinds: readonly Kind[]) =>
+  kinds.reduce((s, k) => s + PIECE_POINTS[k], 0);
+
+/**
+ * 주된 수순 뒤 흑이 기물을 되찾는 수(`LineMore.regain`)를 한 문장으로: 「그 뒤 흑이 ○로 백 □를 잡으면 △로 백 ◇가 되잡아, 백은
+ * ■를 주고 ▲를 얻어요.」 주고받은 기물은 정답부터 센다
+ */
+function thenText(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+  then: readonly string[],
+): string | null {
+  const trade = tradeOf(pos, move, [line[0], line[1], ...then]);
+  let cur = applyMove(pos, move);
+  for (const san of [line[0], line[1]]) {
+    const m = sanToMove(cur, san);
+    if (!m) return null;
+    cur = applyMove(cur, m);
+  }
+  const b = sanToMove(cur, then[0] as string);
+  if (!trade || !b) return null;
+  const head = `그 뒤 흑이 ${ro(then[0] as string)} 백 ${obj(named(cur.board, b.to))}`;
+  const sum = `백은 ${obj(kindsText(trade.gave))} 주고 ${obj(kindsText(trade.got))} 얻어요.`;
+  if (then.length === 1) return `${head} 잡아도, ${sum}`;
+  const n3 = applyMove(cur, b);
+  const w = sanToMove(n3, then[1] as string);
+  if (!w) return null;
+  if (then.length === 2) {
+    const took =
+      w.to === b.to ? "되잡아" : `흑 ${obj(named(n3.board, w.to))} 잡아`;
+    return `${head} 잡으면 ${ro(then[1] as string)} 백 ${subj(named(n3.board, w.from))} ${took}, ${sum}`;
+  }
+  // 백의 체크에 흑의 수가 하나뿐이고 그 뒤 백이 잡는다
+  const n4 = applyMove(n3, w);
+  const forced = sanToMove(n4, then[2] as string);
+  if (!forced) return null;
+  const n5 = applyMove(n4, forced);
+  const x = sanToMove(n5, then[3] as string);
+  if (!x) return null;
+  return `${head} 잡으면 ${ro(then[1] as string)} 체크해요. 흑은 ${ro(then[2] as string)} 받을 수밖에 없고, ${ro(then[3] as string)} 백 ${subj(named(n5.board, x.from))} 흑 ${obj(named(n5.board, x.to))} 잡아, ${sum}`;
+}
+
+/**
+ * 흑의 다른 받기(`LineMore.others`)마다 흑이 무엇을 잃는지: 「다른 받기는 더 잃어요. 킹(h1)을 g1·h2로 옮기면(Kg1·Kh2) 백
+ * 비숍(b6)이 흑 비숍(e3)을 잡고, …」. 기물 점수(폰 1·나이트 3·비숍 3·룩 5·퀸 9)로 주된 수순과 다른 받기가 같은 점수를 잃으면,
+ * 가장 좋은 받기로 고른 것은 나이트·비숍을 3점보다 조금 높게 세는 컴퓨터 셈이라고 밝힌다
+ */
+function othersText(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+  more: LineMore,
+): string | null {
+  const after = applyMove(pos, move);
+  const others = more.others ?? [];
+  const groups: {
+    key: string;
+    rows: { r: Move; f: Move | null; next: Position }[];
+  }[] = [];
+  for (const [rs, fs] of others) {
+    const r = sanToMove(after, rs);
+    if (!r) return null;
+    const next = applyMove(after, r);
+    const f = fs === "#" ? null : sanToMove(next, fs);
+    if (fs !== "#" && !f) return null;
+    const key = f ? `${f.from}-${f.to}` : "#";
+    const g = groups.find((x) => x.key === key);
+    if (g) g.rows.push({ r, f, next });
+    else groups.push({ key, rows: [{ r, f, next }] });
+  }
+  const trade = tradeOf(pos, move, [line[0], line[1], ...(more.regain ?? [])]);
+  if (!trade) return null;
+  const chosenLoss = points(trade.got) - points(trade.gave);
+  let fewest = Number.POSITIVE_INFINITY;
+  const clauses = groups.map((g, i) => {
+    const last = i === groups.length - 1;
+    // 같은 기물의 받기는 칸을 묶는다(「킹(h1)을 g1·h2로 옮기」)
+    const movers: Move[][] = [];
+    for (const { r } of g.rows) {
+      const same = movers.find((m) => (m[0] as Move).from === r.from);
+      if (same && after.board[r.to] === "") same.push(r);
+      else movers.push([r]);
+    }
+    const stems = movers.map((ms, j) => {
+      const first = ms[0] as Move;
+      const end = j === movers.length - 1;
+      const piece = named(after.board, first.from);
+      return after.board[first.to]?.[0] === "w"
+        ? `${ro(piece)} 백 ${obj(named(after.board, first.to))} ${end ? "잡으면" : "잡거나"}`
+        : `${obj(piece)} ${ro(ms.map((m) => squareName(m.to)).join("·"))} ${end ? "옮기면" : "옮기거나"}`;
+    });
+    const sans = g.rows.map(({ r }) => moveToSan(after, r)).join("·");
+    const cond = `${stems.join(" ")}(${sans})`;
+    const { f, next } = g.rows[0] as { f: Move | null; next: Position };
+    if (!f) return `${cond} 백이 메이트할 수 있${last ? "어요." : "고,"}`;
+    const lost = next.board[f.to] ?? "";
+    fewest = Math.min(fewest, lost === "" ? 0 : PIECE_POINTS[lost[1] as Kind]);
+    return `${cond} 백 ${subj(named(next.board, f.from))} 흑 ${obj(named(next.board, f.to))} ${last ? "잡아요." : "잡고,"}`;
+  });
+  const tie =
+    fewest === chosenLoss
+      ? ` 기물 점수로는 똑같이 ${chosenLoss}점을 잃지만, 컴퓨터 셈은 나이트·비숍을 3점보다 조금 높게 쳐서 ${obj(line[0])} 가장 좋은 받기로 봐요.`
+      : "";
+  return `다른 받기는 더 잃어요. ${clauses.join(" ")}${tie}`;
+}
+
 /**
  * 전술을 말로 풀어 준다: 무엇이 무엇을 노리고, 흑이 왜 다 지킬 수 없나. `line`은 문제 자료에 적은 주된 수순이고, 있으면 해설
- * 마지막 줄에 그 수순을 한 줄로 더한다(`mainLineText`, 길 비우기는 비운 칸을 지나는지까지)
+ * 마지막 줄에 그 수순을 한 줄로 더한다(`mainLineText`, 길 비우기는 비운 칸을 지나는지까지). `more`가 있으면 그 줄에 흑이 되찾는
+ * 수와 주고받은 기물(`thenText`)을 잇고, 다른 받기마다 잃는 기물(`othersText`)을 한 줄 더한다
  */
 export function explainTactic(
   pos: Position,
   move: Move,
   tactic: Tactic,
   line?: MainLine,
+  more?: LineMore,
 ): string[] {
   const text = shapeText(pos, move, tactic);
   const example = line
@@ -846,8 +1006,21 @@ export function explainTactic(
           : null,
       )
     : null;
-  return example && text.length > 1 ? [...text, example] : text;
+  if (!example || text.length <= 1) return text;
+  const then =
+    line && more?.regain ? thenText(pos, move, line, more.regain) : null;
+  const others =
+    line && more?.others ? othersText(pos, move, line, more) : null;
+  return [
+    ...text,
+    then ? `${example} ${then}` : example,
+    ...(others ? [others] : []),
+  ];
 }
+
+/** 정답 뒤 흑이 둘 수 있는 수가 하나뿐인가 */
+const onlyReply = (pos: Position, move: Move) =>
+  legalMoves(applyMove(pos, move)).length === 1;
 
 /** 전술 모양을 말로(무엇이 무엇을 노리고 흑이 왜 다 지킬 수 없나). 주된 수순 줄은 `explainTactic`이 붙인다 */
 function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
@@ -927,7 +1100,9 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
               `체크하는 백 ${topic(checker)} 지금 흑에게 노려져 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
             ]
           : []),
-        `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
+        // 흑의 수가 하나뿐이면 「어떻게 풀어도」라 하지 않는다(주된 수순 줄이 「흑이 둘 수 있는 수는 하나뿐이에요」라고 말한다,
+        // 2026-12-14 처음 보는 독자 점검)
+        `흑이 체크를 ${onlyReply(pos, move) ? "풀어도" : "어떻게 풀어도"} ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
       ];
     }
     case "decoy": {
@@ -979,9 +1154,17 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       const helper = named(pos.board, helperAt);
       const cleared = squareName(move.from);
       const checking = inCheck(applyMove(pos, move).board, "b");
+      const only = onlyReply(pos, move);
+      const reply = checking
+        ? only
+          ? "체크를 풀면"
+          : "체크를 어떻게 풀어도"
+        : only
+          ? "수를 두면"
+          : "어떻게 두어도";
       return [
         `${head}: ${checking ? "체크하며 " : ""}${obj(cleared)} 비워요(길 비우기).`,
-        `흑이 ${checking ? "체크를 어떻게 풀어도" : "어떻게 두어도"} 백 ${subj(helper)} 비운 ${obj(cleared)} 써서 기물을 얻어요.`,
+        `흑이 ${reply} 백 ${subj(helper)} 비운 ${obj(cleared)} 써서 기물을 얻어요.`,
       ];
     }
     case "battery": {

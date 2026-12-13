@@ -5,7 +5,15 @@
  * 해설은 엔진이 장면에서 만든다.
  */
 
-import { type MainLine, TACTIC_NAMES, type Tactic } from "./tactics";
+import {
+  type LineMore,
+  type MainLine,
+  TACTIC_NAMES,
+  type Tactic,
+} from "./tactics";
+
+/** 전술 문제 자료 한 줄: 판·정답과 주된 수순, 주된 수순을 더 풀어 주는 자료(`LineMore`, 필요한 문제만) */
+type TacticRaw = Raw & { line: MainLine; more?: LineMore };
 
 /**
  * 메이트 문제의 주제(묶음 「뒷줄 메이트」·「빗나가게 하기」·「이중 체크」).
@@ -34,6 +42,8 @@ export type ChessPuzzle = {
       tactic: Tactic;
       /** 주된 수순 첫 두 수(해설 마지막 줄이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다) */
       line: MainLine;
+      /** 주된 수순 뒤 흑이 되찾는 수·다른 받기(해설이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다, `LineMore`) */
+      more?: LineMore;
     }
   | { kind: "endgame" }
   | { kind: "outside" }
@@ -282,7 +292,7 @@ const DOUBLE_CHECK: readonly ThemedRaw[] = [
 const TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly (Raw & { line: MainLine })[];
+  puzzles: readonly TacticRaw[];
 }[] = [
   {
     tactic: "fork",
@@ -318,6 +328,13 @@ const TACTIC_SETS: readonly {
         fen: "1KN1B3/5p2/2Q2R2/8/8/k6q/8/8 w - - 0 30",
         solution: "Rf3+",
         line: ["Qxf3", "Qxf3+"],
+        more: {
+          others: [
+            ["Kb2", "Rxh3"],
+            ["Ka2", "#"],
+            ["Kb4", "#"],
+          ],
+        },
       },
       {
         fen: "8/8/n5k1/8/1R1N4/8/Kp6/8 w - - 0 30",
@@ -328,6 +345,13 @@ const TACTIC_SETS: readonly {
         fen: "1q5k/8/1N5n/3B4/8/8/5K1N/2R5 w - - 0 30",
         solution: "Rc8+",
         line: ["Qxc8", "Nxc8"],
+        more: {
+          others: [
+            ["Kh7", "Rxb8"],
+            ["Kg7", "Rxb8"],
+            ["Ng8", "Rxb8"],
+          ],
+        },
       },
     ],
   },
@@ -387,6 +411,7 @@ const TACTIC_SETS: readonly {
         fen: "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30",
         solution: "Rb8+",
         line: ["Kd7", "Rxe8"],
+        more: { regain: ["Kxe8"] },
       },
       {
         fen: "8/4Q3/K7/8/5k1P/8/3b4/8 w - - 0 30",
@@ -412,6 +437,7 @@ const TACTIC_SETS: readonly {
         fen: "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
         solution: "Rg2+",
         line: ["Kh7", "Rxg8", "every"],
+        more: { regain: ["Kxg8"] },
       },
       {
         fen: "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
@@ -434,6 +460,7 @@ const TACTIC_SETS: readonly {
         fen: "6K1/3R4/8/1P6/1r1N4/3k4/n6q/3B4 w - - 0 30",
         solution: "Nf3+",
         line: ["Ke3", "Nxh2", "some"],
+        more: { regain: ["Rxb5"] },
       },
       {
         fen: "8/5k2/2R5/4p3/2N3nP/3R4/2q5/7K w - - 0 30",
@@ -459,6 +486,7 @@ const TACTIC_SETS: readonly {
         fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
         solution: "Rb5+",
         line: ["Ke7", "Rxf5"],
+        more: { regain: ["Kxe6"] },
       },
     ],
   },
@@ -471,7 +499,7 @@ const TACTIC_SETS: readonly {
 const MORE_TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly (Raw & { line: MainLine })[];
+  puzzles: readonly TacticRaw[];
 }[] = [
   {
     tactic: "undermining",
@@ -503,6 +531,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
         solution: "Bxf3+",
         line: ["Kxf3", "Kxd4"],
+        more: { regain: ["Rxh5"] },
       },
       {
         fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30",
@@ -535,11 +564,13 @@ const MORE_TACTIC_SETS: readonly {
         fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
         solution: "Rxa5",
         line: ["Qxa5", "Kxf1"],
+        more: { regain: ["Qxc3"] },
       },
       {
         fen: "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
         solution: "Rxd6",
         line: ["Qxd6+", "Kxg5"],
+        more: { regain: ["Qxh2"] },
       },
       {
         fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
@@ -577,6 +608,14 @@ const MORE_TACTIC_SETS: readonly {
         fen: "3K4/8/1B3R2/7N/8/P2bb2q/8/3B3k w - - 0 30",
         solution: "Bf3+",
         line: ["Qxf3", "Rxf3"],
+        more: {
+          regain: ["Bxb6+"],
+          others: [
+            ["Qg2", "Bxg2+"],
+            ["Kg1", "Bxe3+"],
+            ["Kh2", "Bxe3"],
+          ],
+        },
       },
       {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
@@ -587,6 +626,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
         solution: "Ne2+",
         line: ["Ke5", "Rxg4"],
+        more: { regain: ["Kxf5"] },
       },
       {
         fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
@@ -607,6 +647,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
         solution: "Rf3+",
         line: ["Kg5", "Qxg2"],
+        more: { regain: ["Qxg4+"] },
       },
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
@@ -624,6 +665,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30",
         solution: "Be3+",
         line: ["Kc4", "Kxc8"],
+        more: { regain: ["Kxc3"] },
       },
       {
         fen: "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
@@ -639,6 +681,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "8/q7/8/7B/5k1N/2K3n1/R3Q3/8 w - - 0 30",
         solution: "Qg4+",
         line: ["Ke5", "Rxa7"],
+        more: { regain: ["Nxh5", "Qxh5+"] },
       },
       {
         fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
@@ -673,7 +716,7 @@ const MORE_TACTIC_SETS: readonly {
 const STATIC_TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly (Raw & { line: MainLine })[];
+  puzzles: readonly TacticRaw[];
 }[] = [
   {
     tactic: "trapped",
@@ -736,11 +779,13 @@ const STATIC_TACTIC_SETS: readonly {
         fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
         solution: "Qc4+",
         line: ["Ke3", "Re4+"],
+        more: { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+"] },
       },
       {
         fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
         solution: "Ra2+",
         line: ["Qxa2", "Qxa2+"],
+        more: { others: [["Kb3", "#"]] },
       },
       {
         fen: "5K2/8/1N6/8/2Q4b/k7/3q4/7r w - - 0 30",
@@ -756,6 +801,7 @@ const STATIC_TACTIC_SETS: readonly {
         fen: "5nbk/8/8/8/6RB/5K2/7q/8 w - - 0 30",
         solution: "Bf6+",
         line: ["Kh7", "Rh4+"],
+        more: { regain: ["Qxh4", "Bxh4"] },
       },
       {
         fen: "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
@@ -766,6 +812,7 @@ const STATIC_TACTIC_SETS: readonly {
         fen: "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
         solution: "Rh4+",
         line: ["Bh7", "Bd4+", "every"],
+        more: { regain: ["Qxd4", "Rxd4"] },
       },
     ],
   },

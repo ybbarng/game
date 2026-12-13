@@ -158,7 +158,13 @@ function ChessPuzzleRun({
     },
     explain: (before, move) =>
       puzzle.kind === "tactic"
-        ? explainTactic(before.position, move, puzzle.tactic, puzzle.line)
+        ? explainTactic(
+            before.position,
+            move,
+            puzzle.tactic,
+            puzzle.line,
+            puzzle.more,
+          )
         : puzzle.kind === "endgame"
           ? explainEndgame(before.position, move)
           : puzzle.kind === "outside"
