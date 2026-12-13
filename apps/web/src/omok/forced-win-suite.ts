@@ -225,15 +225,23 @@ function attack(ctx: Ctx, n: number, aF: number[], dF: number[]): boolean {
   return result;
 }
 
+/** 빈칸 `q`에 `s`를 두면 어느 줄이든 다섯인가 */
+function fiveAt(b: Work, q: number, s: Stone, exact: boolean): boolean {
+  if (b[q] !== 0) return false;
+  for (let d = 0; d < 4; d++) if (fiveInDir(b, q, d, s, exact)) return true;
+  return false;
+}
+
 /**
  * 공격하는 쪽이 `m`에 둔 뒤 막는 쪽 차례. 막는 쪽의 모든 응수에도 공격하는 쪽이 남은 수 안에 다섯을 만드나.
- * `dF`는 `m`을 두기 전 막는 쪽 다섯 자리
+ * `dF`는 `m`을 두기 전 막는 쪽 다섯 자리, `aF`는 `m`을 두기 전 공격하는 쪽 다섯 자리(`m`은 그 가운데 하나가 아니다)
  */
 function defend(
   ctx: Ctx,
   n: number,
   m: number,
   dF: readonly number[],
+  aF: readonly number[] = [],
 ): boolean {
   tick(ctx);
   const { b, a, d, v } = ctx;
@@ -242,6 +250,9 @@ function defend(
     const theirs = dF.filter((q) => q !== m);
     if (theirs.length > 0) return false;
     const mine = fivesThrough(b, m, a, ctx.exactA);
+    // 앞서 있던 다섯 자리는 `m` 뒤에도 다섯 자리인 것만 남는다(흑은 돌이 붙어 장목이 되면 다섯 자리가 아니다)
+    for (const q of aF)
+      if (!mine.includes(q) && fiveAt(b, q, a, ctx.exactA)) mine.push(q);
     if (mine.length >= 2) return true;
     if (mine.length === 1) {
       const block = mine[0] as number;
@@ -329,14 +340,15 @@ export function forcedWinAfter(
 ): ForcedWinAnswer {
   const ctx = context(board, attacker, variant, limit);
   if (!canPlay(ctx.b, m, attacker, variant)) return { wins: false, nodes: 0 };
-  // 이 읽기는 공격하는 쪽에 다섯 자리가 없는 판에서 시작한다(있으면 다섯을 두면 되니 물을 것이 없다)
-  if (fivesAll(ctx.b, attacker, ctx.exactA).length > 0)
-    throw new Error("공격하는 쪽에 이미 다섯 자리가 있다");
+  // 이미 다섯 자리가 있으면: `m`이 그 자리면 바로 다섯이고, 아니면 막는 쪽이 그 자리를 막아야 한다(`defend`가 이어 센다)
+  const aF = fivesAll(ctx.b, attacker, ctx.exactA);
+  if (aF.includes(m)) return { wins: true, nodes: 1 };
   const wins = defend(
     ctx,
     n,
     m,
     fivesAll(ctx.b, ctx.d, ctx.exactD).filter((q) => q !== m),
+    aF,
   );
   return { wins, nodes: ctx.nodes };
 }

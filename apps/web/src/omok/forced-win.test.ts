@@ -85,6 +85,19 @@ describe("읽기의 기본", () => {
     expect(forcedWin(b, 1, "renju", 2).wins).toBe(false);
   });
 
+  it("이미 다섯 자리가 있는 판: 그 자리에 두면 바로 이기고, 다른 곳에 두면 상대가 그 자리를 막는다", () => {
+    const b = boardOf(["A8", "B8", "C8", "D8"], ["A1", "B1", "C1"]);
+    expect(forcedWinAfter(b, 1, "free", pointAt("E8"), 1).wins).toBe(true);
+    expect(forcedWinAfter(b, 1, "free", pointAt("O15"), 2).wins).toBe(false);
+    // 다른 곳에 둔 수가 다섯 자리를 하나 더 만들면(아래가 백 G9로 막힌 세로 G10·G11·G12 + G13, 다섯 자리 G14 하나)
+    // 앞서 있던 E8과 함께 둘이라 상대는 둘 다 막지 못한다
+    const c = boardOf(
+      ["A8", "B8", "C8", "D8", "G10", "G11", "G12"],
+      ["G9", "A1", "B1"],
+    );
+    expect(forcedWinAfter(c, 1, "free", pointAt("G13"), 2).wins).toBe(true);
+  });
+
   it("흑이 둔 뒤 백의 모든 응수를 따진다: 흑의 4·3은 두 수 뒤 이긴다", () => {
     // 흑 h8에 두면 가로 넷(e8·f8·g8·h8, d8 백)과 세로 열린 셋(h9·h10)이 함께 생긴다
     const b = boardOf(["E8", "F8", "G8", "H9", "H10"], ["D8", "A1", "B1"]);
