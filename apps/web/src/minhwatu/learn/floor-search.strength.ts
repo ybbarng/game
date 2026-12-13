@@ -317,9 +317,15 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     const pool: FloorCandidate[] = JSON.parse(
       readFileSync(POOL_FILE as string, "utf8"),
     );
-    const feed = pool.filter(
-      (c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c),
-    );
+    // 보기가 많은 후보(지름길이 덜 맞히는 쪽)부터 보아 작은 값에 빨리 닿게 한다
+    const feed = pool
+      .filter((c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c))
+      .sort(
+        (a, b) =>
+          b.options.length - a.options.length ||
+          a.game - b.game ||
+          a.turn - b.turn,
+      );
     const problems = feed.map((c) => ({
       options: c.options,
       at: 0,
@@ -334,6 +340,9 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     const K = shortcuts.length;
     const hits = problems.map((q) =>
       Float64Array.from(shortcuts, (s) => hitChance(s, q)),
+    );
+    const minHit = Float64Array.from({ length: K }, (_, k) =>
+      Math.min(...hits.map((h) => h[k] as number)),
     );
     // 볼 문제 수(`FLOOR_NS`, 쉼표로, 기본 2·3·4)
     const counts = (process.env.FLOOR_NS ?? "2,3,4").split(",").map(Number);
@@ -386,10 +395,13 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
           const h = hits[i] as Float64Array;
           const cut = Math.max(best, limit);
           let m = 0;
+          // 남은 자리마다 적어도 모든 후보 가운데 가장 작은 값이 더해진다
+          const rem = n - depth - 1;
           for (let k = 0; k < K && m < cut; k++) {
             const v = (prev[k] as number) + (h[k] as number);
             next[k] = v;
-            if (v > m) m = v;
+            const low = v + rem * (minHit[k] as number);
+            if (low > m) m = low;
           }
           if (m >= cut) continue;
           chosen.push(i);
