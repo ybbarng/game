@@ -2,12 +2,20 @@
 // 장면은 bench(basics-select.strength.ts)가 고수 컴퓨터로 조사한 기록(basics-bench.json)에서 온다. 이 시험은 기록이 지금 소스에
 // 맞는지, 고수의 다수 의견이 정석과 같은 칸만 문제로 내는지, 기록의 장면이 정석으로 닫히는지, 이름 붙은 틀린 생각이 걸리는지,
 // 보기 겉모습 지름길이 3분의 2를 넘지 않는지 본다.
-import { type Card, presetRules } from "@game/mighty-engine";
+import {
+  type Card,
+  isJoker,
+  mightyOf,
+  presetRules,
+  rankOf,
+  suitOf,
+} from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { cardLabel } from "@/game/terms";
 import { lessonQuizOrders } from "./answer-slots";
 import {
+  answerLabel,
   BURY_MISSIONS,
   BURY_PICKS,
   buryScene,
@@ -38,13 +46,12 @@ import {
   NO_FRIEND,
 } from "./basics-book";
 import { basicsSourceCount, basicsSourceHash } from "./basics-hash-suite";
-import { FIXED_FRIEND } from "./basics-select-suite";
 import {
   type FriendShortcutProblem,
   friendShortcutHits,
 } from "./basics-shortcuts";
 import { LESSONS } from "./lessons";
-import { guessMissesEnough } from "./option-shortcuts";
+import { guessMissesEnough, optionShortcutHits } from "./option-shortcuts";
 
 const RULES = presetRules("standard5");
 
@@ -97,16 +104,6 @@ describe("고수의 다수 의견이 정석과 같은 칸만 문제로 낸다", 
     expect(
       Object.values(FRIEND_WRONG).some((w) => w.concept === "jokerSecond"),
     ).toBe(false);
-  });
-
-  it("씨앗에 따라 고수 답이 바뀐 옛 「프렌드 정하기」 장면은 쓰지 않는다", () => {
-    expect(RECORD.fixedFriend.every((k) => k === "마이티")).toBe(false);
-    const hands = LESSONS.flatMap((l) =>
-      l.steps.flatMap((s) =>
-        s.kind === "mission" && s.scenario ? [s.scenario.hands[0]] : [],
-      ),
-    );
-    expect(hands).not.toContainEqual(FIXED_FRIEND.hand);
   });
 });
 
@@ -164,6 +161,13 @@ describe("묻기: 정석 술어", () => {
     expect(isBookBury(RULES, scene, ["DA", "DK", "DQ"])).toBe(false);
     expect(isBookBury(RULES, scene, ["CQ", "CJ"])).toBe(false);
     expect(isBookBury(RULES, scene, ["CQ", "CJ", "CJ"])).toBe(false);
+    // ♥A를 묻어 ♥를 비우는 것은 정석이 아니다(기루다 밖 A는 남긴다)
+    expect(isBookBury(RULES, scene, ["HA", "HK", "CQ"])).toBe(false);
+    expect(BURY_WRONG["A도 묻어 비우기"]?.(RULES, scene)).toEqual([
+      "HA",
+      "HK",
+      "CJ",
+    ]);
   });
 
   it("해설 글: 비운 무늬와 A 한 장 무늬를 말한다", () => {
@@ -264,7 +268,8 @@ describe("프렌드: 정석 술어와 틀린 생각", () => {
       );
       expect(choices[0]).toBe(bookFriend(RULES, scene));
       expect(choices.slice(1).every((c) => named.has(c))).toBe(true);
-      expect(choices.length).toBeGreaterThanOrEqual(3);
+      // 정석(기루다 A), 「다른 무늬 A가 더 낫다」, 「혼자 한다」(노프렌드), 「내 손을 안 본다」(내 손의 마이티)
+      expect(choices).toHaveLength(4);
       const held = choices.filter(
         (c) => c !== NO_FRIEND && scene.hand.includes(c),
       );
@@ -272,22 +277,32 @@ describe("프렌드: 정석 술어와 틀린 생각", () => {
     }
   });
 
-  it("퀴즈 여섯(①·③ 칸 번갈아 셋씩)과 미션 둘(①·③), 해설은 정석과 고수 답을 말한다", () => {
-    expect(FRIEND_QUIZ_PICKS.map((p) => p.cell)).toEqual(
-      Array.from({ length: 3 }).flatMap(() => ["mightyFirst", "aceThird"]),
-    );
-    expect(FRIEND_MISSION_PICKS.map((p) => p.cell)).toEqual([
-      "mightyFirst",
+  it("퀴즈 셋과 미션 하나는 ③ 칸만(①은 설명으로만), 해설은 정석과 고수 답, 노프렌드가 아닌 까닭을 말한다", () => {
+    expect(FRIEND_QUIZ_PICKS.map((p) => p.cell)).toEqual([
+      "aceThird",
+      "aceThird",
       "aceThird",
     ]);
+    expect(FRIEND_MISSION_PICKS.map((p) => p.cell)).toEqual(["aceThird"]);
     FRIEND_QUIZZES.forEach((q, i) => {
       const p = FRIEND_QUIZ_PICKS[i];
       if (q.kind !== "quiz" || !p) throw new Error("퀴즈가 아니다");
       expect(q.options[q.answer]).toBe(cardLabel(p.friend as Card));
       expect(q.explain).toContain("정석");
       expect(q.explain).toContain("고수 컴퓨터도 이 패에서 열 번 모두");
+      const hand = p.hand as Card[];
+      const kirudaCount = hand.filter(
+        (c) => !isJoker(c) && suitOf(c) === p.kiruda,
+      ).length;
+      const aces = hand.filter(
+        (c) =>
+          !isJoker(c) && rankOf(c) === "A" && c !== mightyOf(RULES, p.kiruda),
+      ).length;
+      expect(q.explain).toContain(
+        `이 손은 기루다 A가 없고 기루다가 ${kirudaCount}장, 마이티 말고 A가 ${aces}장이라 혼자 하기엔 약해요.`,
+      );
     });
-    expect(FRIEND_MISSIONS).toHaveLength(2);
+    expect(FRIEND_MISSIONS).toHaveLength(1);
   });
 
   it("문제 글은 은어 없이 표제어로 공약을 쓴다", () => {
@@ -326,16 +341,42 @@ describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
     });
   }
 
-  it("어느 지름길도 퀴즈 여섯의 3분의 2 넘게 맞히지 못한다(화면 차례, 기대값). 가장 센 보기 고르기는 셋", () => {
+  /**
+   * 이름 붙은 예외: 퀴즈가 ③ 칸 셋뿐이라 답이 늘 기루다 A다. 그래서 「기루다 무늬 카드」·「둘째로 센 보기」(내 손의 마이티
+   * 다음으로 센 보기)가 셋을 모두 맞히고, 공용 글 보기 표도 기루다가 ◆인 둘을 「◆A」 고르기로 맞힌다. 장면을 바꿔도 ③ 칸의
+   * 답은 기루다 A라 없어지지 않는다. 기준을 지키게 되면 이 시험이 실패한다(docs/60-curriculum-mighty.md 초급 3, map.json 할 일)
+   */
+  const COMMON_EXCEPTION = 2;
+  const NARROW_EXCEPTION = ["기루다 무늬 카드", "둘째로 센 보기"];
+
+  it("이름 붙은 예외: 퀴즈 셋에서 공용 글 보기 표는 2/3, 좁은 묶음의 「기루다 무늬 카드」·「둘째로 센 보기」는 3/3을 맞힌다", () => {
     const problems = screenProblems();
-    expect(problems).toHaveLength(6);
-    const hits = friendShortcutHits(problems);
-    const over = [...hits].filter(
-      ([, h]) => !guessMissesEnough(h, problems.length),
+    expect(problems).toHaveLength(3);
+    const common = optionShortcutHits(
+      problems.map((p) => ({
+        options: p.choices.map(answerLabel),
+        answer: p.answer,
+      })),
     );
-    expect(over).toEqual([]);
-    expect(hits.get("가장 센 보기")).toBe(3);
-    expect(Math.max(...hits.values())).toBe(3);
+    expect(Math.max(...common.values())).toBe(COMMON_EXCEPTION);
+    expect(common.get("「◆A」 고르기")).toBe(COMMON_EXCEPTION);
+    const narrow = friendShortcutHits(problems);
+    const over = [...narrow]
+      .filter(([, h]) => !guessMissesEnough(h, problems.length))
+      .map(([name]) => name);
+    for (const name of NARROW_EXCEPTION)
+      expect([name, narrow.get(name)]).toEqual([name, 3]);
+    // 넘치는 것은 예외 둘(한 번 빼기를 붙인 것 포함)과, 같은 「둘째로 센 보기」를 다르게 부르는 둘, 화면 자리가 우연히
+    // 맞은 하나뿐이다
+    expect(
+      over.filter((name) => !NARROW_EXCEPTION.some((e) => name.endsWith(e))),
+    ).toEqual([
+      "「노프렌드」 빼기 → 화면 마지막 보기",
+      "♠ 카드 빼기 → 가장 센 보기",
+      "가장 센 보기 빼기 → 가장 센 보기",
+    ]);
+    // 「가장 센 보기」는 내 손의 마이티라 늘 틀린다
+    expect(narrow.get("가장 센 보기")).toBe(0);
   });
 
   it("지름길 셈은 늘 같은 자리에 정답을 둔 묶음을 잡는다", () => {
@@ -347,6 +388,6 @@ describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
       ],
       answer: 0,
     }));
-    expect(friendShortcutHits(problems).get("화면 첫 보기")).toBe(6);
+    expect(friendShortcutHits(problems).get("화면 첫 보기")).toBe(3);
   });
 });

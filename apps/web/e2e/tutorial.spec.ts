@@ -162,7 +162,7 @@ async function missionSucceeds(page: Page) {
   });
 }
 
-test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여섯·미션을 정석대로 풀어 단원을 끝낸다", async ({
+test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 셋·미션 하나를 정석대로 풀어 단원을 끝낸다", async ({
   page,
 }, info) => {
   await prepare(page);
@@ -213,7 +213,7 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
 
-  // 8단원: 설명, 퀴즈, 정석 설명, 정석 퀴즈 여섯, 정석 미션 둘
+  // 8단원: 설명, 퀴즈, 정석 설명, 정석 퀴즈 셋, 정석 미션 하나
   await page.getByRole("button", { name: /같은 편을 카드로 고르기/ }).click();
   await next(page);
   await page.getByRole("button", { name: "없다", exact: true }).click();
@@ -228,21 +228,14 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
       .getByRole("button", { name: answerLabel(p.friend), exact: true })
       .click();
     await expect(page.getByText("정답이에요!")).toBeVisible();
-    if (i === 4)
+    if (i === 0)
       await page.screenshot({
         path: `test-results/basics-friend-quiz-${info.project.name}.png`,
       });
     await next(page);
   }
-  // 미션 둘: ① 마이티, ③ 기루다 A(은어 보기(기본 켜짐)면 「기아」)
-  expect(FRIEND_MISSION_PICKS.map((p) => p.cell)).toEqual([
-    "mightyFirst",
-    "aceThird",
-  ]);
-  await page.getByRole("button", { name: "미션 시작" }).click();
-  await callFriend(page, "마이티");
-  await missionSucceeds(page);
-  await next(page);
+  // 미션 하나: ③ 기루다 A(은어 보기(기본 켜짐)면 「기아」)
+  expect(FRIEND_MISSION_PICKS.map((p) => p.cell)).toEqual(["aceThird"]);
   await page.getByRole("button", { name: "미션 시작" }).click();
   await callFriend(page, /^(기루다 A|기아)$/);
   await missionSucceeds(page);

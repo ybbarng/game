@@ -12,6 +12,7 @@ import {
   isJoker,
   mightyOf,
   presetRules,
+  rankOf,
   rankPower,
   SUITS,
   type Suit,
@@ -167,10 +168,12 @@ export const BURY_MISSIONS: Step[] = BURY_PICKS.map(buryMission);
 
 /* ───────────────────────── 프렌드 고르기 ───────────────────────── */
 
-/** 퀴즈로 쓸 장면 씨앗(① 칸과 ③ 칸을 번갈아), 미션으로 쓸 장면 씨앗(① 칸 하나, ③ 칸 하나) */
-export const FRIEND_QUIZ_SEEDS: readonly number[] = [5, 13, 11, 124, 16, 352];
-// 기루다 ♠인 ③ 장면(답 ♠A)은 미션으로 쓴다. 퀴즈에 넣으면 ① 답(♠A)과 겹쳐 「♠ 카드」 고르기가 넷을 맞힌다
-export const FRIEND_MISSION_SEEDS: readonly number[] = [20, 204];
+/**
+ * 퀴즈와 미션은 ③ 칸(마이티·조커가 있고 기루다 A가 없음)만 둔다. ① 칸(마이티 없음 → 마이티)은 보기 가운데 가장 센 카드가
+ * 늘 답이라 내 손을 보지 않아도 풀리고 `mighty` 단원의 세기 퀴즈와 같은 사실을 물어, 설명으로만 둔다
+ */
+export const FRIEND_QUIZ_SEEDS: readonly number[] = [13, 124, 352];
+export const FRIEND_MISSION_SEEDS: readonly number[] = [204];
 export const FRIEND_QUIZ_PICKS: FriendPick[] = bySeed(
   ALL_FRIEND,
   FRIEND_QUIZ_SEEDS,
@@ -207,7 +210,7 @@ export const FRIEND_EXPLAIN: Step = {
     "마이티와 조커콜 카드를 함께 가졌다면 조커콜 카드 무늬의 A를 프렌드로 불러, 둘째 턴에 조커콜을 하는 방법도 있어요. 그래서 이때는 부를 카드가 하나로 정해지지 않아요.",
     "마이티·조커·기루다 A를 모두 가졌을 때도 정석이 부를 카드를 하나로 정해 주지 않아요. 다른 무늬의 A, 자리를 골라 그 사람을 프렌드로 정하기, 초구 프렌드, 노프렌드 가운데 골라요. 패가 아주 세면 노프렌드도 좋아요.",
     `정석은 증명된 답이 아니에요. 이 사이트 컴퓨터 가운데 가장 센 **고수 컴퓨터**는 남의 패를 매번 조금씩 다르게 짐작해, 같은 패에서도 고르는 카드가 달라질 수 있어요. 마이티가 있고 조커가 없는 패 ${JOKER_SECOND.scenes}개를 한 패에 열 번씩 고르게 해 보니, ${JOKER_SECOND.total}번 가운데 정석의 조커는 ${JOKER_SECOND.joker}번이고 ${obj(JOKER_SECOND.kind)} ${JOKER_SECOND.n}번, 다른 카드나 초구 프렌드를 ${JOKER_SECOND.total - JOKER_SECOND.n - JOKER_SECOND.joker}번 불렀어요. 그래서 이런 패는 문제로 내지 않아요.`,
-    "이어지는 문제와 미션은 내 손에 마이티가 없거나, 마이티와 조커가 다 있는 패예요. 고수 컴퓨터도 열 번 모두 정석과 같은 카드를 불렀어요.",
+    "이어지는 문제와 미션은 마이티와 조커가 다 있고 기루다 A가 없는 패예요. 고수 컴퓨터도 열 번 모두 정석과 같은 카드를 불렀어요.",
   ],
 };
 
@@ -217,8 +220,16 @@ const FRIEND_REASON: Record<FriendCell, (s: FriendScene) => string> = {
     return `내 손에 마이티(${cardLabel(mightyOf(RULES, s.kiruda))})가 없어요. 조커와 기루다 A는 마이티보다 약해요.${held ? ` 내 손에 있는 ${topic(cardLabel(held))} 부를 수 없어요.` : ""}`;
   },
   jokerSecond: () => "",
-  aceThird: (s) =>
-    `마이티와 조커는 내 손에 있어 부를 수 없고, 기루다 A(${cardLabel(kirudaAce(s.kiruda))})가 없어요. 기루다는 다른 무늬를 모두 이기니, 기루다 A가 다른 무늬의 A보다 세요.`,
+  aceThird: (s) => {
+    const kirudaCount = s.hand.filter(
+      (c) => !isJoker(c) && suitOf(c) === s.kiruda,
+    ).length;
+    const mighty = mightyOf(RULES, s.kiruda);
+    const aces = s.hand.filter(
+      (c) => c !== mighty && !isJoker(c) && rankOf(c) === "A",
+    ).length;
+    return `마이티와 조커는 내 손에 있어 부를 수 없고, 기루다 A(${cardLabel(kirudaAce(s.kiruda))})가 없어요. 기루다는 다른 무늬를 모두 이기니, 기루다 A가 다른 무늬의 A보다 세요. 정석은 마이티·조커·A가 강하면 노프렌드를 고르는데, 이 손은 기루다 A가 없고 기루다가 ${kirudaCount}장, 마이티 말고 A가 ${aces}장이라 혼자 하기엔 약해요.`;
+  },
 };
 
 function friendQuiz(p: FriendPick): Step {
