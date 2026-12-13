@@ -341,9 +341,16 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     const hits = problems.map((q) =>
       Float64Array.from(shortcuts, (s) => hitChance(s, q)),
     );
-    const minHit = Float64Array.from({ length: K }, (_, k) =>
-      Math.min(...hits.map((h) => h[k] as number)),
-    );
+    // i번 뒤 후보만의 지름길별 가장 작은 값(뒤로 갈수록 보기가 적어 값이 크다)
+    const tailMin: Float64Array[] = [];
+    tailMin[hits.length] = new Float64Array(K).fill(Number.POSITIVE_INFINITY);
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const next = tailMin[i + 1] as Float64Array;
+      const h = hits[i] as Float64Array;
+      tailMin[i] = Float64Array.from({ length: K }, (_, k) =>
+        Math.min(next[k] as number, h[k] as number),
+      );
+    }
     // 볼 문제 수(`FLOOR_NS`, 쉼표로, 기본 2·3·4)
     const counts = (process.env.FLOOR_NS ?? "2,3,4").split(",").map(Number);
     for (const n of counts) {
@@ -395,12 +402,13 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
           const h = hits[i] as Float64Array;
           const cut = Math.max(best, limit);
           let m = 0;
-          // 남은 자리마다 적어도 모든 후보 가운데 가장 작은 값이 더해진다
+          // 남은 자리는 i번 뒤 후보로 채우니, 자리마다 적어도 그 후보들의 가장 작은 값이 더해진다
           const rem = n - depth - 1;
+          const after = tailMin[i + 1] as Float64Array;
           for (let k = 0; k < K && m < cut; k++) {
             const v = (prev[k] as number) + (h[k] as number);
             next[k] = v;
-            const low = v + rem * (minHit[k] as number);
+            const low = rem > 0 ? v + rem * (after[k] as number) : v;
             if (low > m) m = low;
           }
           if (m >= cut) continue;
