@@ -434,6 +434,12 @@ export function candidateOf(
   for (const m of moves)
     if (m !== move && !atMost(pos, m, best - 200)) return null;
   stage("7 하나뿐");
+  // 엑스레이는 지키는 기물 없애기·과부하처럼 흑이 되잡지 않는 받기를 따로 세므로(`tacticLine`), 같은 조건으로 이득이 노린 기물에서
+  // 나오는지 본다: 되잡으면 백의 가장 좋은 수가 그 칸을 다시 잡는 수, 되잡지 않으면 백이 대상 아닌 기물을 잡아 얻지 않는다
+  if (tactic === "xray" && gainProblems(pos, move, tactic).length > 0) {
+    stage("7x 이득이 노린 기물 밖");
+    return null;
+  }
   // 자리 값이 아니라 기물로 얻는다: 기물 값만 센 탐색에서도 흑이 어떻게 받든 폰 둘 이상이고, 메이트로 끝나지 않는다
   const gain = materialGain(pos, move);
   if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;

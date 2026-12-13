@@ -38,6 +38,7 @@ import {
   explainTactic,
   intermezzoWhy,
   type LineMore,
+  lureFollows,
   type MainLine,
   type Tactic,
   tacticsOf,
@@ -108,6 +109,10 @@ function toldSquares(pos: Position, move: Move, tactic: Tactic): number[] {
 /**
  * 주된 수순(흑의 받기 `reply`, 백의 수 `follow`)에서 전술이 말하는 이득이 일어나는가.
  * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수다
+ * - 끌어들이기: 흑이 내준 칸에서 잡았고, 백의 수가 그 칸에 끌려온 흑 기물을 포크·핀·스큐어·발견 공격으로 노린다(`lureFollows`,
+ *   판정과 같은 수). 끌어들이기가 말하는 이득은 끌려온 기물을 노리는 그 다음 전술에서 나온다. 예전에는 노린 기물을 끌어들인 칸의
+ *   기물 하나로 세어, 그 칸을 바로 되잡는 수(판정이 끌어들이기로 치지 않는 수)만 말하는 수로 쳤다. 킹을 끌어들이는 판(위키백과
+ *   「Decoy (chess)」의 Rf8+ Kxf8 Nd7+)은 그 칸의 킹을 잡을 수 없어 기준을 지킬 수 없었다(2026-12-14)
  * - 그 밖: 백의 수가 전술이 노린다고 말한 흑 기물(`toldSquares`, 흑이 그 기물을 옮겼으면 옮긴 칸)을 잡는다. 핀·스큐어는 흑이
  *   줄 사이에 끼워 막은 기물도 노린 기물로 친다(막으러 온 기물이 대신 잡힌다)
  */
@@ -123,12 +128,27 @@ export function lineTells(
     (tactic === "pin" || tactic === "skewer") && shape
       ? between(shape.by, shape.targets[0] as number)
       : [];
+  const lured = new Map<string, Move[]>();
   return (reply, f) => {
     if (tactic === "clearance")
       return (
         f.from === shape?.helper &&
         (f.to === move.from || between(f.from, f.to).includes(move.from))
       );
+    if (tactic === "decoy") {
+      if (!shape || reply.to !== move.to) return false;
+      // 받기마다 한 번만 센다(백의 수마다 부른다)
+      const key = `${reply.from}-${reply.to}-${reply.promotion ?? ""}`;
+      let follows = lured.get(key);
+      if (!follows) {
+        follows = lureFollows(applyMove(after, reply), move.to);
+        lured.set(key, follows);
+      }
+      return follows.some(
+        (x) =>
+          x.from === f.from && x.to === f.to && x.promotion === f.promotion,
+      );
+    }
     const next = applyMove(after, reply);
     const moved = told.map((t) => (reply.from === t ? reply.to : t));
     if (line.includes(reply.to)) moved.push(reply.to);
@@ -140,6 +160,7 @@ export function lineTells(
 const TOLD: Partial<Record<Tactic, string>> = {
   trapped: "갇힌 기물을 잡는 수",
   clearance: "비운 칸을 쓰는 그 기물의 수",
+  decoy: "끌려온 기물을 노리는 수",
 };
 
 /**
@@ -147,6 +168,7 @@ const TOLD: Partial<Record<Tactic, string>> = {
  * - 기준(`missing`이 비어야 함): 흑의 받기마다, 전술이 말하는 백 수(`lineTells`) 가운데 하나가 기물 값만 센 탐색으로 처음 판보다
  *   폰 둘 이상에 닿는다(`followValue`). 백이 그 수를 바로 두는 것이 가장 좋은 수일 필요는 없다(다른 체크로 더 얻어도 된다).
  *   지키는 기물 없애기·과부하는 흑이 정답 칸을 되잡지 않으면 백이 잡은 기물을 그대로 가져 이득이 이미 났으므로 그 받기는 보지 않는다.
+ *   엑스레이도 같되, 그 받기 직후 기물 셈이 처음 판보다 폰 둘 이상일 때만이다(잡은 기물이 곧 노린 기물).
  *   흑이 체크로 받아 전술이 말하는 백 수를 둘 수 없으면 백의 가장 좋은 수로, 흑이 방금 옮긴 기물을 내주면 그 기물을 잡는 수로
  *   폰 둘에 닿으면 되고, 백이 메이트할 수 있는 받기도 된다
  * - 주된 수순: 흑은 백 값(`replyValue`)이 가장 작은 받기를 고른다. 값이 같은 받기가 여럿이면 ① 전술이 말하는 백 수가 그 뒤 가장 좋은
@@ -163,8 +185,16 @@ export function tacticLine(
   const start = material(pos.board, "w");
   const tells = lineTells(pos, move, tactic);
   const after = applyMove(pos, move);
+  // 정답이 흑 기물을 잡는 전술에서 흑이 정답 칸을 되잡지 않으면 백은 잡은 기물을 그대로 가져 이득이 이미 났다. 엑스레이는 잡은
+  // 기물이 곧 노린 기물이라, 그 받기 직후 기물 셈이 처음 판보다 폰 둘 이상일 때만 센다(흑이 받기로 다른 백 기물을 잡아 되찾으면
+  // 이득이 잡은 기물에서 나지 않는다). 되잡지 않는 받기를 따로 세지 않으면 「노린 기물을 다시 잡는 수」가 없어 엑스레이는 기준을
+  // 지킬 수 없었다(2026-12-14 모양부터 짓는 판: Rxe4+ 뒤 흑이 Kd6·Kf6으로 비키면 백은 잡은 비숍을 그대로 갖는데도 걸림)
   const exempt = (r: Move) =>
-    (tactic === "undermining" || tactic === "overload") && r.to !== move.to;
+    r.to !== move.to &&
+    (tactic === "undermining" ||
+      tactic === "overload" ||
+      (tactic === "xray" &&
+        material(applyMove(after, r).board, "w") >= start + 200));
   const missing: string[] = [];
   const best = (xs: readonly { f: Move; v: number }[]) =>
     xs.reduce<{ f: Move; v: number } | null>(
@@ -229,7 +259,7 @@ export function tacticLine(
           ?.f ??
         chosen.top?.f);
   if (!follow) return { line: null, missing };
-  // 대표 받기 뒤 백 수가 전술이 말하는 수가 아니면 해설 수순이 전술을 보이지 않는다. 지키는 기물 없애기·과부하의 되잡지 않는
+  // 대표 받기 뒤 백 수가 전술이 말하는 수가 아니면 해설 수순이 전술을 보이지 않는다. 지키는 기물 없애기·과부하·엑스레이의 되잡지 않는
   // 받기(이득이 이미 났다)와 흑이 체크로 받아 그 수를 둘 수 없는 받기만 된다
   const offTell =
     !exempt(chosen.reply) &&

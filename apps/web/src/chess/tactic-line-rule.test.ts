@@ -1,0 +1,33 @@
+// 주된 수순 기준(`tacticLine`)이 끌어들이기·엑스레이의 정의대로 세는지 본다(docs/26 6절 「끌어들이기·엑스레이의 주된 수순 기준」).
+import { legalMoves, type Move, moveToSan, parseFen } from "@game/chess-engine";
+import { describe, expect, it } from "vitest";
+
+import { tacticLine } from "./tactic-gain";
+import { type Tactic, tacticsOf } from "./tactics";
+
+function lineOf(fen: string, san: string, tactic: Tactic) {
+  const pos = parseFen(`${fen} w - - 0 30`);
+  const move = legalMoves(pos).find((m) => moveToSan(pos, m) === san) as Move;
+  expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain(tactic);
+  return tacticLine(pos, move, tactic);
+}
+
+describe("끌어들이기·엑스레이의 주된 수순 기준", () => {
+  it("끌어들이기: 킹을 f8로 끌어들인 뒤 그 킹과 퀸을 함께 노리는 Nd7+가 전술이 말하는 수다(위키백과 「Decoy (chess)」의 Rf8+ Kxf8 Nd7+ 꼴)", () => {
+    const found = lineOf("6k1/6pp/1q6/4N3/8/8/8/5R1K", "Rf8+", "decoy");
+    expect(found.missing).toEqual([]);
+    expect(found.line).toEqual(["Kxf8", "Nd7+"]);
+    expect(found.offTell).toBe(false);
+  });
+
+  it("엑스레이: 흑이 e5를 되잡지 않고 킹을 옮기면 백은 잡은 나이트를 그대로 가져(받기 직후 폰 둘 넘게 앞섬) 그 받기는 따로 센다", () => {
+    const found = lineOf("4R3/4r2k/8/R3n3/8/8/8/7K", "Rxe5", "xray");
+    expect(found.missing).toEqual([]);
+    expect(found.line?.slice(0, 2)).toEqual(["Rxe5", "Rxe5"]);
+  });
+
+  it("엑스레이: 잡은 기물이 폰이라 받기 직후 폰 둘에 못 미치면 되잡지 않는 받기도 따로 세지 않는다", () => {
+    const found = lineOf("4R3/4r2k/8/R3p3/8/8/8/7K", "Rxe5", "xray");
+    expect(found.missing).toContain("Kg6");
+  });
+});

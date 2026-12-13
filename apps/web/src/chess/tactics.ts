@@ -406,17 +406,25 @@ function decoyShapes(pos: Position, move: Move): TacticShape[] {
   const afterPos = applyMove(pos, move);
   const recaptures = legalMoves(afterPos).filter((r) => r.to === to);
   if (recaptures.length === 0) return [];
-  const lured = recaptures.every((r) => {
-    const next = applyMove(afterPos, r);
-    return legalMoves(next).some(
-      (f) =>
-        f.to !== to &&
-        basicShapes(next, f).some(
-          (s) => s.targets.includes(to) || s.back === to,
-        ),
-    );
-  });
+  const lured = recaptures.every(
+    (r) => lureFollows(applyMove(afterPos, r), to).length > 0,
+  );
   return lured ? [{ tactic: "decoy", by: to, targets: [to] }] : [];
+}
+
+/**
+ * 끌어들이기에서 흑이 `bait` 칸으로 끌려온 판(`next`, 백 차례)의 백 다음 수 가운데, 그 칸에 끌려온 흑 기물을 포크·핀·스큐어·발견
+ * 공격으로 노리는 수. 그 칸을 바로 다시 잡는 수는 치지 않는다(서로 잡고 되잡기일 뿐 끌어들인 칸에서 노리는 것이 아니다). 판정
+ * (`decoyShapes`), 해설, 주된 수순 기준(`tactic-gain.ts` `lineTells`)이 함께 쓴다
+ */
+export function lureFollows(next: Position, bait: number): Move[] {
+  return legalMoves(next).filter(
+    (f) =>
+      f.to !== bait &&
+      basicShapes(next, f).some(
+        (s) => s.targets.includes(bait) || s.back === bait,
+      ),
+  );
 }
 
 /**
@@ -1412,13 +1420,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
         .filter((r) => r.to === move.to)
         .map((r) => {
           const next = applyMove(afterPos, r);
-          const f = legalMoves(next).find(
-            (x) =>
-              x.to !== move.to &&
-              basicShapes(next, x).some(
-                (s) => s.targets.includes(move.to) || s.back === move.to,
-              ),
-          );
+          const f = lureFollows(next, move.to)[0];
           return f
             ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
             : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
