@@ -312,6 +312,104 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     );
   });
 
+  it.runIf(ANALYZE)("문제 수마다 가장 덜 맞히는 묶음을 모두 본다", () => {
+    const t0 = performance.now();
+    const pool: FloorCandidate[] = JSON.parse(
+      readFileSync(POOL_FILE as string, "utf8"),
+    );
+    const feed = pool.filter(
+      (c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c),
+    );
+    const problems = feed.map((c) => ({
+      options: c.options,
+      at: 0,
+      scene: c.scene,
+    }));
+    const shortcuts = [
+      ...shortcutsFor<Move>(feed.flatMap((c) => c.options.map((o) => o.card))),
+      ...sameMonthShortcuts<Move, YakScene>(capturesOf),
+      ...broughtShortcuts(problems, capturesOf),
+      ...floorShortcuts(),
+    ];
+    const K = shortcuts.length;
+    const hits = problems.map((q) =>
+      Float64Array.from(shortcuts, (s) => hitChance(s, q)),
+    );
+    for (const n of [2, 3, 4]) {
+      const limit = (n * 2) / 3 - 1e-9;
+      const sel = floorSelector(
+        { ...FLOOR_SELECT, tables: P.tables, problems: n },
+        [FLOOR_TAUGHT],
+      );
+      let best = Number.POSITIVE_INFINITY;
+      let bestSet: number[] = [];
+      let under = 0;
+      let passed = 0;
+      const chosen: number[] = [];
+      const sums: Float64Array[] = Array.from(
+        { length: n + 1 },
+        () => new Float64Array(K),
+      );
+      // 지름길 값은 더할수록 늘기만 하니, 일부만으로 기준과 지금까지의 가장 작은 값을 함께 넘으면 더 붙이지 않는다
+      const dfs = (from: number) => {
+        const depth = chosen.length;
+        if (depth === n) {
+          const m = Math.max(...(sums[depth] as Float64Array));
+          if (m < best) {
+            best = m;
+            bestSet = [...chosen];
+          }
+          if (m >= limit) return;
+          under++;
+          const members = chosen
+            .map((i) => feed[i] as FloorCandidate)
+            .sort((x, y) => x.game - y.game);
+          if (
+            groupFaults(
+              members.map((x) => ({ ...x, at: 0 })),
+              sel,
+              false,
+            ).length > 0
+          )
+            return;
+          if (lessonSlots(FLOOR_LESSON_ID, members, sel)) passed++;
+          return;
+        }
+        const prev = sums[depth] as Float64Array;
+        const next = sums[depth + 1] as Float64Array;
+        for (let i = from; i < hits.length; i++) {
+          const game = (feed[i] as FloorCandidate).game;
+          if (chosen.some((j) => (feed[j] as FloorCandidate).game === game))
+            continue;
+          const h = hits[i] as Float64Array;
+          const cut = Math.max(best, limit);
+          let m = 0;
+          for (let k = 0; k < K && m < cut; k++) {
+            const v = (prev[k] as number) + (h[k] as number);
+            next[k] = v;
+            if (v > m) m = v;
+          }
+          if (m >= cut) continue;
+          chosen.push(i);
+          dfs(i + 1);
+          chosen.pop();
+        }
+      };
+      dfs(0);
+      console.log(
+        `문제 ${n}개: 가장 센 지름길이 가장 작은 묶음 ${best.toFixed(3)}(기준 ${((n * 2) / 3).toFixed(3)} 미만), ${bestSet.map((i) => `${feed[i]?.game}판 ${feed[i]?.turn}째 보기 ${feed[i]?.options.length}`).join(", ")}, 기준 아래 ${under}개, 묶음 검사·정답 자리까지 지남 ${passed}개, ${since(t0)}`,
+      );
+      for (const b of shortcuts
+        .map((s, k) => ({
+          name: s.name,
+          v: bestSet.reduce((x, i) => x + (hits[i]?.[k] as number), 0),
+        }))
+        .sort((x, y) => y.v - x.v)
+        .slice(0, 4))
+        console.log(`  ${b.v.toFixed(3)} ${b.name}`);
+    }
+  });
+
   it.runIf(VARIANTS)("보기 꼴을 넓힌 후보로 예외 없이 묶음 넷을 찾는다", () => {
     const t0 = performance.now();
     const params: FloorSelectParams = { ...FLOOR_SELECT, tables: P.tables };
