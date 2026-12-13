@@ -59,10 +59,6 @@ const names = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
  */
 export const answerLabel = (a: FriendAnswer) =>
   a === NO_FRIEND ? "노프렌드" : cardLabel(a);
-
-/** 시험용: 장면을 퀴즈로 */
-export { friendQuiz };
-
 /* ───────────────────────── 바닥 카드 묻기 ───────────────────────── */
 
 export const buryScene = (p: BuryPick): BuryScene => ({
@@ -218,13 +214,13 @@ function friendMission(p: FriendPick): Step {
 }
 
 /**
- * 퀴즈로 쓸 장면 씨앗(칸마다 둘). bench가 칸마다 고른 후보 가운데, 화면 차례에서 보기 겉모습 지름길이 3분의 2를 넘지 않는
- * 조합이다(basics.test.ts 「보기 겉모습 지름길」이 본다). 칸마다 하나씩 셋만 두면 화면 자리 지름길이 늘 3분의 2에 닿는다
+ * 퀴즈로 쓸 장면 씨앗: bench가 칸마다 고른 후보의 앞 두 장면. 칸마다 하나씩 셋만 두면 화면 자리 지름길이 늘 3분의 2에 닿는다.
+ * 보기 겉모습 지름길(basics-shortcuts.ts)은 basics.test.ts가 본다
  */
 export const FRIEND_QUIZ_SEEDS: readonly number[] = [5, 6, 1, 31, 13, 26];
 
-/** 미션으로 쓸 장면 씨앗: 퀴즈에 쓰지 않은 기루다 A 칸 장면 */
-export const FRIEND_MISSION_SEED = 0;
+/** 미션으로 쓸 장면 씨앗: 퀴즈에 쓰지 않은 기루다 A 칸 셋째 장면 */
+export const FRIEND_MISSION_SEED = 34;
 
 export const FRIEND_QUIZ_PICKS: FriendPick[] = FRIEND_QUIZ_SEEDS.flatMap(
   (seed) => FRIEND_PICKS.filter((p) => p.seed === seed),

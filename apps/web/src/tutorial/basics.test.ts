@@ -25,14 +25,19 @@ import {
   buryCell,
   buryClosed,
   FRIEND_WRONG,
+  type FriendAnswer,
   friendCell,
   friendChoices,
   isBookBury,
   NO_FRIEND,
 } from "./basics-book";
 import { basicsSourceCount, basicsSourceHash } from "./basics-hash-suite";
+import {
+  type FriendShortcutProblem,
+  friendShortcutHits,
+} from "./basics-shortcuts";
 import { LESSONS } from "./lessons";
-import { guessMissesEnough, optionShortcutHits } from "./option-shortcuts";
+import { guessMissesEnough } from "./option-shortcuts";
 
 const RULES = presetRules("standard5");
 
@@ -42,11 +47,13 @@ describe("bench 기록", () => {
     expect(RECORD.source).toBe(basicsSourceHash());
   });
 
-  it("묻기는 비울 수 있는 무늬 하나·둘·없음 세 칸, 프렌드는 마이티·조커·기루다 A 세 칸을 세 장면씩 골랐다", () => {
+  it("묻기는 비울 수 있는 무늬 하나·둘·없음 세 칸, 프렌드는 마이티 넷·조커 셋(400씨앗에서 찾은 전부)·기루다 A 넷을 골랐다", () => {
     expect(BURY_PICKS.map((p) => p.cell)).toEqual(["one", "two", "none"]);
-    expect(FRIEND_PICKS.map((p) => p.cell)).toEqual(
-      ["mightyFirst", "jokerSecond", "aceThird"].flatMap((c) => [c, c, c]),
-    );
+    expect(FRIEND_PICKS.map((p) => p.cell)).toEqual([
+      ...Array(4).fill("mightyFirst"),
+      ...Array(3).fill("jokerSecond"),
+      ...Array(4).fill("aceThird"),
+    ]);
   });
 });
 
@@ -220,24 +227,47 @@ describe("프렌드: 정석 술어와 틀린 생각", () => {
 });
 
 describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
-  it("어느 지름길도 퀴즈 여섯의 3분의 2 넘게 맞히지 못한다(화면 차례, 기대값)", () => {
+  /** 화면(LessonPlayer)과 같은 공용 셈으로 정한 화면 차례의 문제 */
+  function screenProblems(): FriendShortcutProblem[] {
     const orders = lessonQuizOrders(LESSONS).get("friend") ?? [];
     const lesson = LESSONS.find((l) => l.id === "friend");
-    const problems = (lesson?.steps ?? []).flatMap((s, i) => {
+    return (lesson?.steps ?? []).flatMap((s, i) => {
       const order = orders[i];
-      if (s.kind !== "quiz" || !order || !FRIEND_QUIZZES.includes(s)) return [];
+      const k = FRIEND_QUIZZES.indexOf(s);
+      const p = FRIEND_QUIZ_PICKS[k];
+      if (s.kind !== "quiz" || !order || !p) return [];
+      const choices = friendChoices(RULES, friendScene(p));
       return [
         {
-          options: order.map((o) => s.options[o] as string),
+          choices: order.map((o) => choices[o] as FriendAnswer),
           answer: order.indexOf(s.answer),
+          kiruda: p.kiruda,
+          hand: p.hand,
         },
       ];
     });
-    for (const p of problems) console.log(p.options.join(" | "), p.answer);
+  }
+
+  it("어느 지름길도 퀴즈 여섯의 3분의 2 넘게 맞히지 못한다(화면 차례, 기대값). 가장 센 것은 3", () => {
+    const problems = screenProblems();
     expect(problems).toHaveLength(6);
-    const over = [...optionShortcutHits(problems)].filter(
-      ([, hits]) => !guessMissesEnough(hits, problems.length),
+    const hits = friendShortcutHits(problems);
+    const over = [...hits].filter(
+      ([, h]) => !guessMissesEnough(h, problems.length),
     );
     expect(over).toEqual([]);
+    expect(Math.max(...hits.values())).toBe(3);
+  });
+
+  it("지름길 셈은 늘 같은 자리·같은 카드에 정답을 둔 묶음을 잡는다", () => {
+    const problems = screenProblems().map((p) => ({
+      ...p,
+      choices: [
+        p.choices[p.answer] as FriendAnswer,
+        ...p.choices.filter((_, i) => i !== p.answer),
+      ],
+      answer: 0,
+    }));
+    expect(friendShortcutHits(problems).get("화면 첫 보기")).toBe(6);
   });
 });

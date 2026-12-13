@@ -1,8 +1,8 @@
 {
-  "source": "a6ed44880f60003e",
+  "source": "cfea74df8386d021",
   "burySeeds": 2000,
   "friendSeeds": 400,
-  "friendPerCell": 3,
+  "friendPerCell": 4,
   "botSeed": 7,
   "bury": [
     {
@@ -62,6 +62,15 @@
       "friend": "SA"
     },
     {
+      "seed": 11,
+      "cell": "mightyFirst",
+      "kiruda": "C",
+      "score": 14,
+      "hand": ["SK", "HQ", "CK", "CQ", "C5", "C8", "C9", "CJ", "HA", "SQ"],
+      "discarded": ["D5", "S2", "H10"],
+      "friend": "SA"
+    },
+    {
       "seed": 1,
       "cell": "jokerSecond",
       "kiruda": "S",
@@ -114,14 +123,23 @@
       "hand": ["JK", "DA", "S3", "D6", "C2", "CQ", "S4", "DK", "S6", "C6"],
       "discarded": ["H7", "H5", "H6"],
       "friend": "SA"
+    },
+    {
+      "seed": 116,
+      "cell": "aceThird",
+      "kiruda": "D",
+      "score": 14,
+      "hand": ["D3", "SA", "DJ", "H7", "JK", "DK", "D9", "HJ", "SQ", "S7"],
+      "discarded": ["C3", "S5", "H6"],
+      "friend": "DA"
     }
   ],
   "tally": {
     "bury:two": { "closed": 1, "disagreed": 0 },
     "bury:one": { "closed": 4, "disagreed": 3 },
     "bury:none": { "closed": 2, "disagreed": 1 },
-    "friend:jokerSecond": { "closed": 20, "disagreed": 17 },
-    "friend:mightyFirst": { "closed": 4, "disagreed": 1 },
-    "friend:aceThird": { "closed": 3, "disagreed": 0 }
+    "friend:jokerSecond": { "closed": 39, "disagreed": 36 },
+    "friend:mightyFirst": { "closed": 6, "disagreed": 2 },
+    "friend:aceThird": { "closed": 5, "disagreed": 1 }
   }
 }
