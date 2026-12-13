@@ -22,7 +22,12 @@ import { describe, it } from "vitest";
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { SHAPED } from "./shaped-boards";
-import { startBalance, tilted } from "./start-balance";
+import {
+  lineDrifts,
+  lineEndBalance,
+  startBalance,
+  tilted,
+} from "./start-balance";
 import type { Tactic } from "./tactics";
 import {
   branchOf,
@@ -157,9 +162,11 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       const told =
         t !== "clearance" ||
         (!!move && inCheck(applyMove(pos, move).board, "b"));
-      const ok = !tilted(value) && told;
+      const end = move ? lineEndBalance(pos, move, c.line) : null;
+      const drift = lineDrifts(value, end);
+      const ok = !tilted(value) && told && !drift;
       progress(
-        `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}`,
+        `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 수순 끝 ${end} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}${drift ? " 수순 무너짐" : ""}`,
       );
       if (ok) all.push(c);
     };

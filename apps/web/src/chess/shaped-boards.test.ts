@@ -1,6 +1,7 @@
 // @vitest-environment node
 // 모양부터 짓는 판 만들기(shaped-boards.ts)와 처음 판 기울기 거르기(start-balance.ts). 문제 판을 고르는 무거운 일은 bench
-// `tactics-shaped.strength.ts`가 하고, 여기서는 만든 판이 씨앗대로 다시 나오고 문제 판 규칙을 지키며 모양이 실제로 생기는지만 본다
+// `tactics-shaped.strength.ts`가 하고, 여기서는 만든 판이 씨앗대로 다시 나오고 문제 판 규칙을 지키며 모양이 실제로 생기는지, 모양
+// 판에서 고른 문제가 기울지 않고 깔끔하며 수순 끝 값이 처음 값과 어긋나지 않는지 본다
 import {
   inCheck,
   legalMoves,
@@ -11,7 +12,14 @@ import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { SHAPED } from "./shaped-boards";
-import { BALANCE_MAX, startBalance, tilted } from "./start-balance";
+import {
+  BALANCE_MAX,
+  LINE_DRIFT_MAX,
+  lineDrifts,
+  lineEndBalance,
+  startBalance,
+  tilted,
+} from "./start-balance";
 import { puzzleState, solutionMove } from "./study";
 import { cleanProblems } from "./tactic-gain";
 import { shapesOf, type Tactic } from "./tactics";
@@ -113,6 +121,25 @@ describe("처음 판 기울기", () => {
       ).toEqual([]);
     },
   );
+
+  it.each(SHAPED_PUZZLES)(
+    "%s(모양부터 지은 판에서 고름): 정답과 주된 수순(흑의 받기, 백의 다음 수)을 둔 판을 같은 깊이로 읽은 값이 처음 판 값과 폰 둘 넘게 어긋나지 않는다(수순이 무너지지 않는다)",
+    (id) => {
+      const p = puzzleOf(id) as TacticPuzzle;
+      const start = parseFen(p.fen);
+      const before = startBalance(start);
+      const after = lineEndBalance(start, solutionMove(p), p.line ?? []);
+      expect(lineDrifts(before, after), `처음 ${before} 수순 끝 ${after}`).toBe(
+        false,
+      );
+    },
+  );
+
+  it("수순 끝 값이 처음 값과 폰 둘 넘게 다르거나 수순을 둘 수 없으면 무너진 수순이다", () => {
+    expect(lineDrifts(0, LINE_DRIFT_MAX)).toBe(false);
+    expect(lineDrifts(0, -LINE_DRIFT_MAX - 1)).toBe(true);
+    expect(lineDrifts(100, null)).toBe(true);
+  });
 
   it("사이에 끼우기의 예전 판(백 나이트 d1이 공짜로 잡히는 판)은 처음부터 백이 폰 셋 넘게 진다", () => {
     const value = startBalance(
