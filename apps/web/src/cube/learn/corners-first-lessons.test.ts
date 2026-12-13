@@ -267,6 +267,12 @@ describe("고르기 문제와 글이 말하는 조각 = 엔진", () => {
     expect([...wrongs].sort()).toEqual(Object.values(wrongIdeas).sort());
     for (const [name, text] of Object.entries(wrongIdeas))
       expect(text, name).not.toBe(right);
+    // 해설 「한 번만 치면 제자리에서 빠져 아래 층으로 내려가요」: 앞-오른쪽 위 블럭이 코너 돌리기 한 번 뒤 아래 층에 있다
+    const piece = [8, 20, 9].map(
+      (i) => (["U", "R", "F", "D", "L", "B"] as const)[col[i] as number],
+    ) as ("U" | "R" | "F" | "D" | "L" | "B")[];
+    expect(piecePlace(play(s, "R' D' R D"), piece)).toContain("D");
+    expect(st.quiz?.why).toContain("한 번만 치면 제자리에서 빠져 아래 층으로");
   });
 
   it("엣지 열둘 첫 쪽: 위-왼쪽에 들어갈 것은 흰-주황이고, 왼쪽 센터 블럭은 주황이 아니다", () => {
