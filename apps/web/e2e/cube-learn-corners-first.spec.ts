@@ -54,9 +54,10 @@ test("배우기: 코너 먼저 강은 M·E를 먼저 세우고, 코너 여덟·�
   await shot(page, "learn-cf-place-cases", info.project.name);
   await goStep(page, 11);
   await expect(chunks).toHaveCount(4);
-  // 위 코너 방향: 경우 셋
+  // 위 코너 방향: 경우 셋, 고르기 보기 셋(오답은 이름 붙은 틀린 생각 둘)
   await goStep(page, 17);
   await expect(cases("beginner-cf-twist")).toHaveCount(3);
+  await expect(page.locator("[data-learn-quiz] [data-choice]")).toHaveCount(3);
   await shot(page, "learn-cf-twist-cases", info.project.name);
 
   // 엣지 열둘: 흰 엣지(경우 넷과 끝맺기), 키홀 공식 덩어리 셋, 고리는 넣을 엣지 블럭

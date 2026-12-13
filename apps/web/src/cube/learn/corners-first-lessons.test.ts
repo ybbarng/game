@@ -21,6 +21,8 @@ import {
   placedCorners,
   runCornersFirstStage,
   stepMovesCf,
+  TWIST,
+  TWIST_BACK,
 } from "./corners-first-path";
 import { METHOD_COURSES } from "./courses";
 import { STUCK_CORNER_SETUP } from "./lessons-333";
@@ -227,6 +229,51 @@ describe("고르기 문제와 글이 말하는 조각 = 엔진", () => {
     expect(setupFor(CF_TWIST_TWO, "z2")).toBe(
       (st.setup as { alg: string }).alg,
     );
+  });
+
+  it("위 코너 방향 문제의 오답은 이름 붙은 틀린 생각 둘에서만 나오고, 둘 다 정답과 다르다", () => {
+    const { st, s } = quiz("333-cf-corners", 4);
+    // 정답 정의(규칙 twistNext)와 따로, 앞-오른쪽 위 코너 블럭의 노란 스티커가 보는 쪽을 그림에서 읽는다
+    const col = faceColors(3, s);
+    const yellowAt = (
+      [
+        ["U", 8],
+        ["R", 9],
+        ["F", 20],
+      ] as const
+    ).find(([, i]) => col[i] === 3)?.[0];
+    expect(yellowAt).toBe("R");
+    const caseOf = (stage: CornersFirstStageId, id: string) => {
+      const c = CORNERS_FIRST_STAGES.find((x) => x.id === stage)?.cases.find(
+        (x) => x.id === id,
+      );
+      if (!c) throw new Error(`${stage}/${id} 경우 없음`);
+      return c;
+    };
+    const say = (c: { alg: string; times: number }) =>
+      `${c.alg === TWIST_BACK ? "거꾸로 " : ""}${c.alg} ${["", "한 번", "두 번", "세 번"][c.times]}`;
+    const facing = yellowAt === "R" ? "right" : "front";
+    const wrongIdeas: Record<string, string> = {
+      // 오른쪽·앞의 짝을 바꿔 기억함: 오른쪽이면 거꾸로 두 번
+      "오른쪽·앞 짝을 바꿈": say(
+        caseOf("twist", facing === "right" ? "front" : "right"),
+      ),
+      // 제자리와 자리 밑을 가르지 않음: 흰 코너 넣기의 자리 밑 같은 쪽 경우 횟수를 씀
+      "자리 밑 횟수를 씀": say(
+        caseOf("corners", facing === "right" ? "bottom-right" : "bottom-front"),
+      ),
+    };
+    const right = answer(st);
+    const wrongs = st.quiz?.choices.filter((c) => c !== right) ?? [];
+    expect([...wrongs].sort()).toEqual(Object.values(wrongIdeas).sort());
+    for (const [name, text] of Object.entries(wrongIdeas))
+      expect(text, name).not.toBe(right);
+    // 해설 「한 번만 치면 제자리에서 빠져 아래 층으로 내려가요」: 앞-오른쪽 위 블럭이 코너 돌리기 한 번 뒤 아래 층에 있다
+    const piece = [8, 20, 9].map(
+      (i) => (["U", "R", "F", "D", "L", "B"] as const)[col[i] as number],
+    ) as ("U" | "R" | "F" | "D" | "L" | "B")[];
+    expect(piecePlace(play(s, TWIST), piece)).toContain("D");
+    expect(st.quiz?.why).toContain("한 번만 치면 제자리에서 빠져 아래 층으로");
   });
 
   it("엣지 열둘 첫 쪽: 위-왼쪽에 들어갈 것은 흰-주황이고, 왼쪽 센터 블럭은 주황이 아니다", () => {
