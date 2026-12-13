@@ -338,7 +338,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         hint: "후보가 많을 때는 답이 고르게 나뉘는 수를, 기회가 한두 번 남았을 때는 맞힐 확률이 가장 큰 수를 물어요.",
         scenario: { duel: { level: EXPERT_LEVEL } },
         check: winDuel,
-        success: "고수를 이겼어요! 지금까지 배운 것을 모두 썼어요.",
+        success:
+          "고수를 이겼어요! 서로 맞히기에서는 남은 후보와 남은 기회를 함께 따져 물을 수를 골라요.",
         fail: "아쉬워요. 고수도 운에 따라 빨리 맞힐 때가 있어요. 다시 해 봐요.",
       },
     ],
@@ -379,7 +380,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         kind: "mission",
         title: `${SCREEN_LIMIT}번 안에`,
         objective: `컴퓨터가 숨긴 세 자리 수를 **${SCREEN_LIMIT}번 안에** 맞히세요.`,
-        hint: "남은 후보 수를 보며 묻고, 아웃이 나온 숫자는 메모로 지워 두세요.",
+        hint: "남은 후보 수를 보며 묻고, 아웃이 나온 숫자는 메모로 빨간 줄을 그어 두세요.",
         scenario: null,
         check: solveWithin(SCREEN_LIMIT),
         success:
