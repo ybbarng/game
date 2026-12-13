@@ -1,0 +1,79 @@
+// @vitest-environment node
+// 모양부터 짓는 판 만들기(shaped-boards.ts)와 처음 판 기울기 거르기(start-balance.ts). 문제 판을 고르는 무거운 일은 bench
+// `tactics-shaped.strength.ts`가 하고, 여기서는 만든 판이 씨앗대로 다시 나오고 문제 판 규칙을 지키며 모양이 실제로 생기는지만 본다
+import {
+  inCheck,
+  legalMoves,
+  parseFen,
+  setupProblems,
+} from "@game/chess-engine";
+import { describe, expect, it } from "vitest";
+
+import { SHAPED } from "./shaped-boards";
+import { BALANCE_MAX, startBalance, tilted } from "./start-balance";
+import { shapesOf, type Tactic } from "./tactics";
+import { seeded } from "./tactics-select-suite";
+
+const TACTICS = Object.keys(SHAPED) as Tactic[];
+
+/** 씨앗 하나로 판을 `tries`번 만들어 나온 판들 */
+function boards(tactic: Tactic, seed: number, tries: number) {
+  const make = SHAPED[tactic];
+  const rand = seeded(seed);
+  return Array.from({ length: tries }, () => make?.(rand) ?? null).filter(
+    (p) => p !== null,
+  );
+}
+
+describe("모양부터 짓는 판", () => {
+  it.each(TACTICS)("%s: 같은 씨앗이면 같은 판들을 만든다", (tactic) => {
+    const fens = (seed: number) =>
+      boards(tactic, seed, 60).map((p) => `${p.board.join(",")}`);
+    expect(fens(7)).toEqual(fens(7));
+    expect(fens(7)).not.toEqual(fens(8));
+  });
+
+  it.each(TACTICS)(
+    "%s: 만든 판은 규칙에 맞고, 어느 편도 체크가 아니며, 기물 수가 승급 없이 처음 판에서 나올 수 있는 만큼이다",
+    (tactic) => {
+      const made = boards(tactic, 3, 120);
+      expect(made.length).toBeGreaterThan(0);
+      for (const pos of made) {
+        expect(setupProblems(pos)).toEqual([]);
+        expect(inCheck(pos.board, "w") || inCheck(pos.board, "b")).toBe(false);
+        for (const [kind, max] of Object.entries({ Q: 1, R: 2, B: 2, N: 2 }))
+          for (const side of ["w", "b"])
+            expect(
+              pos.board.filter((c) => c === `${side}${kind}`).length,
+            ).toBeLessThanOrEqual(max);
+      }
+    },
+  );
+
+  it.each(TACTICS)(
+    "%s: 만든 판의 스물에 하나 넘게 그 전술 모양의 수가 있다(무작위 판은 수십만에 하나 꼴)",
+    (tactic) => {
+      const made = boards(tactic, 5, 300);
+      const shaped = made.filter((pos) =>
+        legalMoves(pos).some((m) => shapesOf(tactic, pos, m).length > 0),
+      );
+      expect(shaped.length * 20).toBeGreaterThan(made.length);
+    },
+  );
+});
+
+describe("처음 판 기울기", () => {
+  it("판 값이 어느 쪽으로든 폰 셋을 넘으면 기운 판이다", () => {
+    expect(tilted(BALANCE_MAX)).toBe(false);
+    expect(tilted(-BALANCE_MAX)).toBe(false);
+    expect(tilted(BALANCE_MAX + 1)).toBe(true);
+    expect(tilted(-BALANCE_MAX - 1)).toBe(true);
+  });
+
+  it("사이에 끼우기의 예전 판(백 나이트 d1이 공짜로 잡히는 판)은 처음부터 백이 폰 셋 넘게 진다", () => {
+    const value = startBalance(
+      parseFen("K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30"),
+    );
+    expect(value).toBeLessThan(-BALANCE_MAX);
+  });
+});
