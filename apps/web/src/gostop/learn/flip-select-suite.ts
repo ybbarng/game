@@ -14,11 +14,15 @@
 //
 // 지름길은 두 갈래다.
 // - 보기 글(「더미만 뒤집기」·「가 카드 내기」): 공용 `optionShortcutHits`(글 고르기·빼기, 글자 수, 빼기 두 번까지).
-//   화면 자리로 찍는 지름길은 정답 화면 자리 검사(`groupFaults`의 차례 지름길, `tutorial-answer-slots.test.ts`)가 본다.
+//   화면 자리로 찍는 지름길은 정답 화면 자리 검사(`groupFaults`의 차례 지름길, `tutorial-answer-slots.test.ts`)와 단원 시험
+//   (flip-lessons.test.ts, 실제 화면 차례로 보기 글 지름길 모두)이 본다.
 // - 카드 겉모습: 화투 공용 `strategy-pick.ts`의 지름길(낼 카드 종류·카드·달, 가져오는 카드, 같은 달로 한 번 빼고 하나 고르기)
 //   과 같은 이름·같은 셈을 뒤집기 보기가 섞인 보기에 넓힌 것(`flipCardShortcuts`). 뒤집기는 카드가 아니라, 카드의 겉모습을
 //   「지닌」 보기를 고르는 단서에는 들지 않고 「지니지 않은」 보기를 고르는 단서에는 든다(「피를 피한다」면 뒤집기도 고를 수 있다).
-//   달이 없어 다른 보기와 달이 같지 않다. 뒤집기 보기가 없을 때 공용 셈과 같은 값을 내는지 시험이 본다.
+//   달이 없어 다른 보기와 달이 같지 않다. 뒤집기 보기가 없을 때 공용 셈과 같은 값을 내는지 시험이 본다. 여기에 뒤집기 보기가
+//   들면 갈리는 수 갈래(뒤집기, 먹는 카드, 바닥에 놓이는 카드)마다 고르기·피하기를 더한다(`FLIP_KIND_CUES`). 그 가운데
+//   「바닥에 놓이는 카드를 피한다」는 개념의 정의와 같은 단서라 이름 붙은 예외로 묶음 검사에서 뺀다(`FLIP_DEFINITION_SHORTCUTS`).
+//   보기 글의 화면 자리를 섞은 지름길(「「더미만 뒤집기」 빼기 → 화면 첫 보기」 등)은 단원 시험이 실제 화면 차례로 센다.
 
 import { createRng, type RngState, shuffleInPlace } from "@game/core/rng";
 import { gostopExpertBot, greedyDecide } from "@game/gostop-ai";
@@ -59,6 +63,7 @@ import {
   eatersOf,
   FLIP,
   FLIP_CONCEPTS,
+  FLIP_HAND,
   FLIP_RULES,
   type FlipConcept,
   type FlipMove,
@@ -418,8 +423,49 @@ export function flipCardShortcuts(
         fit(shown, (m) => !broughtCards(scene, m).includes(id)),
     });
   }
+  // 뒤집기 보기가 들면 갈리는 수의 갈래(뒤집기, 바닥 카드를 먹는 카드, 바닥에 놓이는 카드)마다 고르기·피하기
+  for (const cue of FLIP_KIND_CUES) {
+    out.push({
+      name: `${cue.name}를 고른다`,
+      pick: (shown, scene) => fit(shown, (m) => cue.has(m, scene)),
+    });
+    out.push({
+      name: `${cue.name}를 피한다`,
+      pick: (shown, scene) => fit(shown, (m) => !cue.has(m, scene)),
+    });
+  }
   return out;
 }
+
+/**
+ * 뒤집기 보기가 섞인 보기의 수 갈래. 공용 지름길에는 「바닥 카드를 먹는 보기를 고른다」만 있고 그 반대(먹지 않는 보기)는
+ * 없다(카드만 있으면 먹지 않는 보기는 모두 바닥에 놓이는 카드라 먹는 보기를 고르는 것과 같은 쪽을 가른다). 뒤집기 보기가 들면
+ * 「먹지 않는 보기」가 뒤집기와 바닥에 놓이는 카드로 갈려, 갈래마다 고르기·피하기를 모두 둔다(시험이 세 갈래의 모든 묶음을
+ * 고르는 단서가 있는지 본다)
+ */
+export const FLIP_KIND_CUES: readonly {
+  name: string;
+  has: (m: FlipMove, scene: FlipScene) => boolean;
+}[] = [
+  { name: "더미만 뒤집기", has: (m) => isFlip(m) },
+  {
+    name: "바닥 카드를 먹는 카드",
+    has: (m, scene) => broughtCards(scene, m).length > 0,
+  },
+  {
+    name: "바닥에 놓이는 카드",
+    has: (m, scene) => !isFlip(m) && broughtCards(scene, m).length === 0,
+  },
+];
+
+/**
+ * 이 단원 개념의 정의와 같은 단서(2026-12-13 HQ 결정, 체스 룩 대 폰 「자르기 빼기」 선례): 「바닥에 놓이는 카드를 피한다」는
+ * {뒤집기, 짝 맞는 카드}를 고르는데, 이것이 곧 「짝이 맞으면 먹고, 없으면 카드를 바닥에 내주지 말고 뒤집는다」다. 문제를 다시
+ * 골라도 막을 수 없어 이름 붙은 예외로 묶음 검사에서 빼고, 값은 시험이 고정해 본다(나아지면 실패)
+ */
+export const FLIP_DEFINITION_SHORTCUTS: readonly string[] = [
+  "바닥에 놓이는 카드를 피한다",
+];
 
 /** 보기 글 지름길 가운데 화면 자리를 보는 것(정답 화면 자리 검사가 따로 본다) */
 const BY_POSITION = /화면|pos /;
@@ -483,7 +529,12 @@ export const flipGroupRules = (
   lessonOf: () => FLIP_LESSON,
   lessonTarget: () => target,
   perConcept: () => target,
-  shortcutHits: flipShortcutHits,
+  // 개념의 정의와 같은 단서(`FLIP_DEFINITION_SHORTCUTS`)는 이름 붙은 예외로 뺀다
+  shortcutHits: (problems) => {
+    const hits = flipShortcutHits(problems);
+    for (const name of FLIP_DEFINITION_SHORTCUTS) hits.delete(name);
+    return hits;
+  },
   naiveAllRight: (scene, options) =>
     sameFlipMove(flipWith(scene, NONE), options[0] as FlipMove),
   conceptGroups: true,
@@ -495,7 +546,8 @@ export function flipOptionsOk(
   options: readonly FlipMove[],
   scene: FlipScene,
 ): boolean {
-  if (scene.hand.length !== 2 || options.length !== 3) return false;
+  if (scene.hand.length !== FLIP_HAND || options.length !== FLIP_HAND + 1)
+    return false;
   const eaters = eatersOf(scene);
   if (eaters.length > 1) return false;
   return eaters.every((id) => floorMatches(scene, id).length === 1);

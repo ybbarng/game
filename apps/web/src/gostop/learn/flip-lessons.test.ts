@@ -13,6 +13,7 @@ import {
   lessonSlots,
   passesWith,
 } from "@/hwatu/learn/strategy-select-suite";
+import { optionShortcutHits } from "@/tutorial/option-shortcuts";
 import { flipSourceCount, flipSourceHash } from "./flip-hash-suite";
 import {
   deckOf,
@@ -39,6 +40,8 @@ import {
   compareFlip,
   EXPERT_SEEDS,
   expertFlip,
+  FLIP_DEFINITION_SHORTCUTS,
+  FLIP_KIND_CUES,
   FLIP_LESSON,
   FLIP_SELECT,
   flipCardShortcuts,
@@ -224,9 +227,63 @@ describe("지름길(카드 겉모습·보기 글)은 묶음 문제의 3분의 1 
     );
   });
 
-  it("가장 센 지름길도 문제 수의 3분의 2보다 적게 맞힌다", () => {
-    const hits = [...flipShortcutHits(PROBLEMS).values()];
-    expect(Math.max(...hits)).toBeLessThan((PROBLEMS.length * 2) / 3);
+  it("개념의 정의와 같은 단서 말고는 가장 센 지름길도 문제 수의 3분의 2보다 적게 맞힌다", () => {
+    const hits = [...(RULES.shortcutHits(PROBLEMS) as Map<string, number>)];
+    expect(hits.map(([name]) => name)).not.toContain(
+      FLIP_DEFINITION_SHORTCUTS[0],
+    );
+    const [name, top] = hits.reduce((a, b) => (b[1] > a[1] ? b : a));
+    expect(top, name).toBeLessThan((PROBLEMS.length * 2) / 3);
+    expect(top).toBe(5);
+  });
+
+  it("개념의 정의와 같은 단서 「바닥에 놓이는 카드를 피한다」는 이름 붙은 예외이고 값은 6.5/8이다(뒤집기 정답 5 + 카드 정답 3 × 1/2, 나아지면 예외를 거둔다)", () => {
+    expect(FLIP_DEFINITION_SHORTCUTS).toEqual(["바닥에 놓이는 카드를 피한다"]);
+    const hits = flipShortcutHits(PROBLEMS);
+    expect(hits.get("바닥에 놓이는 카드를 피한다")).toBe(6.5);
+    expect(PROBLEMS).toHaveLength(8);
+  });
+
+  it("뒤집기 보기가 섞이면 갈리는 수 갈래(뒤집기·먹는 카드·바닥에 놓이는 카드)의 모든 묶음을 고르는 단서가 지름길 목록에 있다", () => {
+    const p = PROBLEMS.find((x) => !isFlip(answerOf(x)));
+    if (!p) throw new Error("카드가 정답인 문제가 없다");
+    const shown = p.options;
+    const kindOf = (m: FlipMove) =>
+      FLIP_KIND_CUES.findIndex((c) => c.has(m, p.scene));
+    // 이 문제의 세 보기는 세 갈래가 하나씩이다
+    expect(shown.map(kindOf).sort()).toEqual([0, 1, 2]);
+    const picked = new Set(
+      flipCardShortcuts([{ options: shown, scene: p.scene }]).map((s) =>
+        s
+          .pick(shown, p.scene)
+          .map((i) => kindOf(shown[i] as FlipMove))
+          .sort()
+          .join(","),
+      ),
+    );
+    for (const want of ["0", "1", "2", "0,1", "0,2", "1,2"])
+      expect(picked, `갈래 ${want}`).toContain(want);
+    for (const cue of FLIP_KIND_CUES)
+      for (const verb of ["고른다", "피한다"])
+        expect(
+          flipCardShortcuts([{ options: shown, scene: p.scene }]).map(
+            (s) => s.name,
+          ),
+        ).toContain(`${cue.name}를 ${verb}`);
+  });
+
+  it("보기 글 지름길을 실제 화면 차례로 세어도(화면 자리와 빼기를 섞은 것까지) 3분의 1 넘게 틀린다", () => {
+    const asked = QUIZZES.map(({ step }) => ({
+      options: step.options,
+      answer: step.answer,
+    }));
+    const hits = [...optionShortcutHits(asked)];
+    const [name, top] = hits.reduce((a, b) => (b[1] > a[1] ? b : a));
+    expect(top, name).toBeLessThan((PROBLEMS.length * 2) / 3);
+    expect(top).toBe(5);
+    expect(
+      hits.find(([n]) => n === "「나 카드 내기」 빼기 → 화면 첫 보기")?.[1],
+    ).toBe(5);
   });
 
   it("묶음 검사 확인: 정답이 뒤집기인 문제만 모으면 「더미만 뒤집기」 고르기에 걸린다", () => {
@@ -254,7 +311,16 @@ describe("지름길(카드 겉모습·보기 글)은 묶음 문제의 3분의 1 
       }),
     );
     const shared = sharedShortcutHits(cardsOnly, () => [], broughtCards);
-    expect([...mine.keys()].sort()).toEqual([...shared.keys()].sort());
+    // 뒤집기 보기가 들 때만 갈리는 갈래 단서(`FLIP_KIND_CUES`)는 이 단원이 더한 것이라 뺀다
+    const added = new Set(
+      FLIP_KIND_CUES.flatMap((c) => [
+        `${c.name}를 고른다`,
+        `${c.name}를 피한다`,
+      ]),
+    );
+    expect([...mine.keys()].filter((n) => !added.has(n)).sort()).toEqual(
+      [...shared.keys()].sort(),
+    );
     for (const [name, n] of shared) expect(mine.get(name), name).toBeCloseTo(n);
   });
 

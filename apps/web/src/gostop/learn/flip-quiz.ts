@@ -12,6 +12,10 @@
  *   지름길이 한 개념 묶음을 다 맞힌다. 하나로 두면 한 묶음에 두 쪽이 섞인다.
  * - 판정 `flipWith`: 개념을 알면 짝이 맞는 카드를, 없으면 뒤집기. 모르면 「짝 맞는 카드는 아껴 두고 짝 없는 카드부터 낸다」
  *   (짝 없는 카드가 없으면 뒤집기). 손패 두 장 장면에서는 개념을 모르는 판정이 늘 틀린다.
+ *   개념을 모르는 판정을 틀린 생각 `dumpJunk` 하나로 정한 까닭: 개념을 모르는 사람은 짝을 보지 않으니 두 갈래(짝이 있다·없다)
+ *   모두에서 같은 일을 해야 하는데, 두 갈래 모두에서 틀리는 틀린 생각은 `dumpJunk`뿐이다. 다른 틀린 생각 `flipFirst`(늘 뒤집기)로
+ *   두면 짝이 없는 갈래를 모두 맞혀 문제 8개 가운데 5개를 맞힌다. 그 풀이는 지름길 「「더미만 뒤집기」 고르기」와 같은 셈이라
+ *   지름길 기준(3분의 2 미만, 5/8 < 5.33)으로 따로 막는다(flip-lessons.test.ts).
  * - 정답은 컴퓨터 비교(1절 정의)이고 고수 컴퓨터도 같은 수를 골라야 한다. 판정은 문제를 고를 때 개념이 가르는지 보는 데 쓴다.
  */
 import {
@@ -100,6 +104,9 @@ export interface FlipMove {
   card: string;
 }
 
+/** 문제 장면의 손패 장수(이때 보기가 그 차례의 모든 수: 더미만 뒤집기, 손패 두 장) */
+export const FLIP_HAND = 2;
+
 /** 더미만 뒤집기를 나타내는 값(카드 id가 아니다) */
 export const FLIP_CARD = "flip";
 export const FLIP: FlipMove = { card: FLIP_CARD };
@@ -119,13 +126,6 @@ export const floorMatches = (scene: FlipScene, card: string) =>
 /** 바닥과 짝이 맞는 손패 */
 export const eatersOf = (scene: FlipScene) =>
   scene.hand.filter((id) => floorMatches(scene, id).length > 0);
-
-/** 그 수로 가져오는 카드(낸 카드와 먹는 바닥 카드. 바닥에 놓이면 빈 배열, 뒤집기는 뒤집을 카드를 모르니 빈 배열) */
-export function broughtOf(scene: FlipScene, m: FlipMove): string[] {
-  if (isFlip(m)) return [];
-  const got = floorMatches(scene, m.card);
-  return got.length > 0 ? [m.card, ...got] : [];
-}
 
 /* ───────────────────────── 개념과 판정 ───────────────────────── */
 
