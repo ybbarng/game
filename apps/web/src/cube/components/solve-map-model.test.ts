@@ -193,6 +193,6 @@ describe("길 꼬리표", () => {
       // 첫 층 코너에서 배운 코너 돌리기 공식을 다시 쓴다
       edgeFormulaLabel(e("beginner-corner-twist"), beginner),
       edgeFormulaLabel(e("1lll"), cfop),
-    ]).toEqual([null, "공식 9개", "배운 공식", "공식 3,894개"]);
+    ]).toEqual([null, "공식 41개", "배운 공식", "공식 3,894개"]);
   });
 });

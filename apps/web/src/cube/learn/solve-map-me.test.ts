@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SolveRecord } from "../records";
 import { COURSES } from "./courses";
+import { F2L_TEACH_GROUPS } from "./f2l-teach";
 import { CROSS_LESSONS } from "./lessons-cross-f2l";
 import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import type { LearnProgress } from "./progress";
@@ -96,7 +97,8 @@ describe("진도 밝기", () => {
     const pr: LearnProgress = {
       lessons: {
         ...Object.fromEntries(CROSS_LESSONS.map((id) => [id, done])),
-        "cfop-f2l-pair": done,
+        // F2L 걸음은 「F2L 짝」과 갈래 강 넷(docs/47 16-87)
+        ...Object.fromEntries(F2L_TEACH_GROUPS.map((g) => [g.lesson, done])),
         // 걸음마다 강 하나(docs/47 16-41)
         "333-2look-cross": done,
         "333-2look-face": { passed: [3], done: false },

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { courseSizes, METHOD_COURSES } from "./courses";
+import { F2L_GROUP_LESSONS } from "./lessons-f2l";
 import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
+
+/** 「F2L 짝」 뒤 F2L 갈래 강 넷(docs/47 16-87) */
+const F2L_GROUP_IDS = F2L_GROUP_LESSONS.map((l) => l.id);
+
 import {
   COURSE_CARD_BEFORE,
   courseCardsFor,
@@ -49,6 +54,7 @@ describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
       ["333-cross-order", undefined],
       ["333-cross-eight", undefined],
       ["cfop-f2l-pair", undefined],
+      ...F2L_GROUP_IDS.map((id) => [id, undefined]),
       ["333-2look-cross", 3],
       ["333-2look-face", 4],
       ["333-2look-corners", 5],
@@ -111,7 +117,7 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
         ["cross"],
         ["cfop-cross", "333-cross-last", "333-cross-order", "333-cross-eight"],
       ],
-      [["f2l"], ["cfop-f2l-pair"]],
+      [["f2l"], ["cfop-f2l-pair", ...F2L_GROUP_IDS]],
       [
         ["oll", "pll"],
         [
@@ -162,7 +168,7 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
         ["cross"],
         ["cfop-cross", "333-cross-last", "333-cross-order", "333-cross-eight"],
       ],
-      [["f2l"], ["cfop-f2l-pair"]],
+      [["f2l"], ["cfop-f2l-pair", ...F2L_GROUP_IDS]],
     ]);
     // 마지막 층 네 걸음은 걸음마다 강 하나(docs/47 16-41)
     expect(shape("two-look").slice(2)).toEqual([

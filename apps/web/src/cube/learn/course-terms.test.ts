@@ -102,6 +102,29 @@ const CFOP_TERMS: OrderedTerm[] = [
   { term: "수네·안티수네", use: /수네/, define: /「수네」/ },
 ];
 
+/** F2L 짝 강과 갈래 강 넷이 지어 쓰는 이름(docs/47 16-87) */
+const F2L_PAIR_TERMS: OrderedTerm[] = [
+  { term: "붙은 짝", use: /붙은 짝/, define: /「붙은 짝」은/ },
+  { term: "가짜 짝", use: /가짜 짝/, define: /「가짜 짝」이에요/ },
+  {
+    term: "붙은 짝 넣기",
+    use: /붙은 짝 (오른쪽|앞)에서 넣기|붙은 짝 넣기/,
+    define: /「붙은 짝 오른쪽에서 넣기」라고/,
+  },
+  {
+    term: "붙이며 넣기",
+    use: /붙이며 넣기/,
+    define: /「오른쪽에서 붙이며 넣기」라고/,
+  },
+  { term: "기본 넣기", use: /기본 넣기/, define: /「기본 넣기」라고/ },
+  {
+    term: "자리 올렸다 내리기",
+    use: /자리 올렸다 내리기/,
+    define: /「자리 올렸다 내리기」라고/,
+  },
+  { term: "숨기기", use: /숨기|숨겨|숨긴/, define: /「숨기기」라고/ },
+];
+
 /**
  * 「2단계 노란 면 걸음」·「2단계 수네 공식」처럼 「2단계 OLL·PLL」 강의를 줄여 부르는 꼴(docs/47 16-83). 이 사이트의
  * 「단계」는 맞추는 차례라 「둘째 단계」로도 읽힌다. CFOP는 강 머리가 그 강의를 바로 가리켜 줄여 써도 되고, 머리가 다른
@@ -387,7 +410,7 @@ const SCOPE: Record<string, OrderedTerm[]> = {
     },
     { term: "키홀(쓰지 않음)", use: /키홀/, define: /$^/ },
   ],
-  "333-cross-f2l": [...NOTATION, ...CFOP_TERMS],
+  "333-cross-f2l": [...NOTATION, ...CFOP_TERMS, ...F2L_PAIR_TERMS],
   "333-2look": [...NOTATION, ...CFOP_TERMS],
   cfop: [
     ...NOTATION,

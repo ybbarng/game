@@ -9,6 +9,7 @@ import { flip } from "./lessons-2look";
 import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { OLL_LESSONS } from "./lessons-cfop-oll";
 import { PLL_LESSONS } from "./lessons-cfop-pll";
+import { PAIR_CHOICES } from "./lessons-f2l";
 import type { Course, Lesson } from "./types";
 
 // 시연용: @game/cube-ai의 solveCfop가 3×3 섞기 씨앗 21(루 소개와 같은 섞기)을 푼 단계별 수
@@ -32,18 +33,9 @@ export const PAIR_RIGHT = "U R U' R'";
 export const PAIR_FRONT = "U' F' U F";
 /** 가짜 짝: 코너(위-앞-오른쪽)와 엣지(위-앞)가 나란하지만 색이 어긋남(F2L 13) */
 export const FAKE_PAIR = "U F' U F U' F' U' F";
-/** 떨어진 짝인데 칸을 올리는 동안 붙는 자리 */
+/** 떨어진 짝인데 칸을 올리는 동안 붙는 자리(붙이며 넣기) */
 export const JOIN_RIGHT = "R U R'";
 export const JOIN_FRONT = "F' U' F";
-/** 떨어진 짝: U' R U R'로 붙인 뒤 U2 R U' R'로 넣는다(F2L 5) */
-export const SPLIT_RIGHT = "U' R U R' U2 R U' R'";
-export const SPLIT_FRONT = "U F' U' F U2 F' U F";
-/** 흰색이 위: R U2 R' U'로 흰색을 옆으로 돌리면 R U R' 자리가 된다(F2L 17) */
-export const WHITE_UP = "R U2 R' U' R U R'";
-/** 코너가 칸에 박힘: R U R' U'로 꺼내면 R U R' 자리(F2L 30) */
-export const CORNER_STUCK = "R U R' U' R U R'";
-/** 엣지가 칸에 뒤집혀 박힘: F' U' F로 꺼내면 붙은 짝, 그다음 U R U' R' */
-export const EDGE_STUCK = "F' U' F U R U' R'";
 
 // 아래 십자: 엣지 하나씩(흰-초록을 앞 아래로)
 /** 위 층에서 흰색이 위: U'로 초록 면 위에 옮긴 뒤 F2 */
@@ -201,20 +193,18 @@ export const cross: Lesson = {
   ],
 };
 
-const PAIR_CHOICES = [
-  "붙었어요(진짜 짝)",
-  "나란하지만 자리에 들어갈 모양이 아니에요(가짜 짝)",
-  "떨어져 있어요",
-];
-
-/** 「3×3 십자와 F2L」 강의의 마지막 강(id는 예전 CFOP 강 그대로) */
+/**
+ * 「3×3 십자와 F2L」 강의의 F2L 첫 강(id는 예전 CFOP 강 그대로): 자리·짝, 기본 넣기 넷, 41가지의 다섯 갈래. 남은 37가지는
+ * 뒤 갈래 강 넷(lessons-f2l.ts)이 가르친다(docs/47 16-87)
+ */
 export const f2lPair: Lesson = {
   id: "cfop-f2l-pair",
   size: 3,
   title: "F2L 짝",
   summary:
-    "흰 코너 블럭과 그 옆 엣지 블럭을 위에서 짝으로 붙인 뒤 한 번에 자리에 넣어요. 쉬운 것부터 자리에 박힌 조각 빼내기까지.",
+    "흰 코너 블럭과 그 옆 엣지 블럭을 짝으로 붙여 한 번에 자리에 넣어요. 기본 넣기 넷과 41가지 모양의 다섯 갈래.",
   drill: "f2l",
+  drillGroup: "f2l-basic",
   steps: [
     {
       kind: "find",
@@ -226,7 +216,7 @@ export const f2lPair: Lesson = {
     },
     {
       kind: "quiz",
-      body: "「붙은 짝」은 코너 블럭과 엣지 블럭이 자리에 들어갈 때와 같은 모양으로 나란히 붙은 것이에요. 알아볼 때는 둘이 맞닿은 곳의 스티커를 봐요. 자리에 들어갈 모양이면 맞닿은 스티커가 같은 색끼리 이어져 있어요. 앞-오른쪽 위 코너 블럭과 위-오른쪽 엣지 블럭을 보세요.",
+      body: "「붙은 짝」은 코너 블럭과 엣지 블럭이 자리에 들어갈 때와 같은 모양으로 나란히 붙은 것이에요. 알아볼 때는 둘이 맞닿은 곳의 스티커를 봐요. 자리에 들어갈 모양이면 맞닿은 스티커가 같은 색끼리 이어져 있어요. 나란히 있어도 자리에 들어갈 모양이 아니면 「가짜 짝」이에요. 앞-오른쪽 위 코너 블럭과 위-오른쪽 엣지 블럭을 보세요.",
       setup: flip(PAIR_RIGHT),
       mask: "f2l",
       quiz: {
@@ -238,7 +228,7 @@ export const f2lPair: Lesson = {
     },
     {
       kind: "quiz",
-      body: "나란히 있어도 자리에 들어갈 모양이 아니면 「가짜 짝」이에요. 맞닿은 스티커의 색이 이어지지 않는 것이 그 표시예요. 그대로 넣으면 자리에 틀리게 들어가요. 앞-오른쪽 위 코너 블럭과 위-앞 엣지 블럭을 보세요.",
+      body: "가짜 짝은 맞닿은 스티커의 색이 이어지지 않는 것이 그 표시예요. 그대로 넣으면 자리에 틀리게 들어가요. 앞-오른쪽 위 코너 블럭과 위-앞 엣지 블럭을 보세요.",
       setup: flip(FAKE_PAIR),
       mask: "f2l",
       quiz: {
@@ -250,7 +240,7 @@ export const f2lPair: Lesson = {
     },
     {
       kind: "turn",
-      body: "붙은 짝 넣기: 엣지 블럭이 위-오른쪽에 있으면 오른쪽에서 넣어요. U로 짝을 비켜 놓고, R로 자리를 올리고, U'로 짝을 자리 위에 되돌린 뒤 R'로 함께 내려요. U R U' R'를 쳐 보세요.",
+      body: "붙은 짝은 엣지 블럭이 위-오른쪽에 있으면 오른쪽에서 넣어요. U로 짝을 비켜 놓고, R로 자리를 올리고, U'로 짝을 자리 위에 되돌린 뒤 R'로 함께 내려요. 이 네 수를 「붙은 짝 오른쪽에서 넣기」라고 불러요. 처음 맞추기 해법 둘째 층의 「오른쪽에서 넣기」 U' F' U F U R U' R'에서 뒤 덩어리가 바로 이 수예요. 앞 덩어리가 흰 코너 블럭을 꺼내 엣지 블럭과 붙여 두었던 거예요. U R U' R'를 쳐 보세요.",
       setup: flip(PAIR_RIGHT),
       alg: PAIR_RIGHT,
       mask: "f2l",
@@ -269,98 +259,39 @@ export const f2lPair: Lesson = {
     },
     {
       kind: "turn",
-      body: "앞에서 넣기 U' F' U F를 쳐 보세요.",
+      body: "이 수를 「붙은 짝 앞에서 넣기」라고 불러요. 처음 맞추기 해법 둘째 층 「앞에서 넣기」의 뒤 덩어리와 같아요. U' F' U F를 쳐 보세요.",
       setup: flip(PAIR_FRONT),
       alg: PAIR_FRONT,
       mask: "f2l",
     },
     {
       kind: "turn",
-      body: "떨어져 있지만 바로 들어가는 경우도 있어요. 코너 블럭이 앞-오른쪽 위에서 흰색이 오른쪽을 보고 엣지 블럭이 위-뒤에 있으면 R U R'. R로 자리를 올리는 동안 짝이 붙어요.",
+      body: "떨어져 있지만 바로 들어가는 경우도 있어요. 코너 블럭이 앞-오른쪽 위에서 흰색이 오른쪽을 보고 엣지 블럭이 위-뒤에 있으면 R U R'. R로 자리를 올리고 U로 엣지 블럭을 위-오른쪽으로 옮기면, R'로 내릴 때 짝이 붙으며 들어가요. 이 세 수를 「오른쪽에서 붙이며 넣기」라고 불러요.",
       setup: flip(JOIN_RIGHT),
       alg: JOIN_RIGHT,
       mask: "f2l",
     },
     {
       kind: "turn",
-      body: "왼쪽·오른쪽을 뒤바꾼 같은 경우: 코너 블럭이 앞-오른쪽 위에서 흰색이 앞을 보고 엣지 블럭이 위-왼쪽에 있으면 F' U' F.",
+      body: "왼쪽·오른쪽을 뒤바꾼 같은 경우: 코너 블럭이 앞-오른쪽 위에서 흰색이 앞을 보고 엣지 블럭이 위-왼쪽에 있으면 F' U' F. 「앞에서 붙이며 넣기」라고 불러요.",
       setup: flip(JOIN_FRONT),
       alg: JOIN_FRONT,
       mask: "f2l",
     },
     {
-      kind: "demo",
-      body: "떨어진 짝은 먼저 붙여요. U' R U R'로 코너 블럭을 자리에 잠깐 넣었다 빼면 뒤-오른쪽에 붙은 짝이 생겨요. U2로 짝을 옮긴 뒤 R U' R'로 넣어요.",
-      setup: flip(SPLIT_RIGHT),
-      alg: SPLIT_RIGHT,
-      mask: "f2l",
-    },
-    {
-      kind: "try",
-      body: "이번엔 앞에서: U F' U' F로 붙이고 U2 F' U F로 넣어요.",
-      setup: flip(SPLIT_FRONT),
-      alg: SPLIT_FRONT,
-      goal: "f2l-pair:FR",
-      mask: "f2l",
-    },
-    {
-      kind: "try",
-      body: "흰 코너 블럭이 앞-오른쪽 위에서 흰색이 위를 볼 때: R U2 R' U'로 그 코너 블럭을 돌려 흰색을 오른쪽으로 보내면, 앞에서 본 R U R' 경우가 돼요.",
-      setup: flip(WHITE_UP),
-      alg: WHITE_UP,
-      goal: "f2l-pair:FR",
-      mask: "f2l",
-    },
-    {
-      kind: "demo",
-      body: "앞-오른쪽 자리에 코너 블럭이 돌아간 채 박혀 있으면 먼저 꺼내요. R U R' U'로 그 블럭을 위로 빼면 R U R' 경우가 돼요.",
-      setup: flip(CORNER_STUCK),
-      alg: CORNER_STUCK,
-      mask: "f2l",
-    },
-    {
-      kind: "try",
-      body: "엣지 블럭이 자리에 뒤집혀 박혀 있어요. F' U' F로 그 블럭을 꺼내면 위-오른쪽에 붙은 짝이 생겨요. 그다음 U R U' R'로 넣어요.",
-      setup: flip(EDGE_STUCK),
-      alg: EDGE_STUCK,
-      goal: "f2l-pair:FR",
-      mask: "f2l",
-    },
-    {
       kind: "quiz",
-      body: "F2L에서 쓰는 손놀림은 셋이에요. 자리를 올렸다 내려 박힌 조각 「빼내기」, 윗면을 돌려 「붙이기」, 붙은 짝 「넣기」.",
-      setup: flip(CORNER_STUCK),
-      mask: "f2l",
-      quiz: {
-        question: "짝 조각이 자리에 잘못 박혀 있으면 먼저 무엇을 할까요?",
-        choices: [
-          "R U R'처럼 자리를 올렸다 내려 위로 꺼내요",
-          "그대로 두고 다른 자리부터 넣어요",
-        ],
-        answer: 0,
-        why: "위로 꺼내면 앞에서 익힌 쉬운 경우가 돼요. 박힌 채로 두면 이 자리는 끝내 맞지 않아요.",
-      },
-    },
-    {
-      kind: "try",
-      body: "십자와 자리 셋이 맞은 큐브에서 마지막 짝을 넣어요. 빼내기 → 붙이기 → 넣기 차례로 생각해요.",
-      setup: { rule: "f2l-one-slot" },
-      goal: "f2l",
-      mask: "f2l",
-    },
-    {
-      kind: "quiz",
-      body: "41가지 상황이 있지만 외우기보다 「짝을 만든다 → 넣는다」로 이해하는 것이 먼저예요. 강 끝 「이 공식 훈련하기」에서 41가지를 하나씩 연습할 수 있어요.",
+      body: "붙은 짝 넣기 둘과 붙이며 넣기 둘, 이 넷을 「기본 넣기」라고 불러요. 기본 넣기의 R U R'·F' U' F처럼, 넣을 자리를 한 면으로 올렸다가 그사이 윗면을 돌리고 다시 내리는 세 수(R U R'·R U' R'·R U2 R', 앞에서는 F' U' F·F' U F·F' U2 F)를 「자리 올렸다 내리기」라고 불러요. 아래 두 층의 다른 자리는 흐트러뜨리지 않고 위 층 조각과 넣을 자리 조각만 옮겨요. 표는 코너 블럭과 엣지 블럭 짝이 놓일 수 있는 41가지 모양을 모두 다섯 갈래로 모은 것이에요. 기본 넣기 넷, 흰색이 옆인 코너 블럭 열둘, 자리에 박힌 블럭 하나 열둘, 흰색이 위인 코너 블럭 여덟, 자리에 박힌 두 블럭 다섯이에요. 기본 넣기가 아닌 37가지도 윗면 돌리기와 자리 올렸다 내리기로 기본 모양을 만든 뒤 기본 넣기로 넣어요. 이어지는 네 강에서 갈래마다 하나씩 익혀요.",
       setup: { alg: "z2" },
       mask: "f2l",
+      sheet: "beginner-f2l-look",
       quiz: {
-        question: "F2L을 처음 익힐 때 알맞은 것은?",
+        question: "기본 넣기가 아닌 모양은 어떻게 풀까요?",
         choices: [
           "41가지 공식을 먼저 다 외워요",
-          "짝을 만들고 넣는 흐름을 먼저 이해해요",
+          "기본 모양을 만든 뒤 기본 넣기로 넣어요",
         ],
         answer: 1,
-        why: "흐름을 알면 처음 보는 상황도 풀 수 있어요. 공식은 훈련에서 조금씩 늘려요.",
+        why: "모양을 만드는 손놀림은 윗면 돌리기와 자리 올렸다 내리기뿐이라, 처음 보는 모양도 기본 모양으로 바꿔 넣을 수 있어요.",
       },
     },
   ],

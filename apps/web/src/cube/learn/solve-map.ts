@@ -49,17 +49,7 @@ import {
   MID_FLIP as CF_MID_FLIP,
   MID_SWAP as CF_MID_SWAP,
 } from "./corners-first-path";
-import {
-  CORNER_STUCK,
-  EDGE_STUCK,
-  JOIN_FRONT,
-  JOIN_RIGHT,
-  PAIR_FRONT,
-  PAIR_RIGHT,
-  SPLIT_FRONT,
-  SPLIT_RIGHT,
-  WHITE_UP,
-} from "./lessons-cfop";
+import { F2L_TEACH_GROUPS } from "./f2l-teach";
 import { LL1_INTRO, LL1_OLL_LESSONS, LL1_RECOG } from "./lessons-cfop-1lll";
 import { CROSS_LESSONS } from "./lessons-cross-f2l";
 import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
@@ -346,20 +336,12 @@ const TWO_LOOK = {
   pllEdges: group(TWO_LOOK_PLL, "edges"),
 };
 /**
- * CFOP F2L 걸음의 공식: 강의(「F2L 짝」 단원)가 가르치는 공식만 센다(2026-11-26 HQ 기본값, 사용자 답 전, docs/47 16-30).
- * 공식 모음(algs-f2l.ts 41 상황)에 같은 공식이 있으면 그 상황 id, 없으면 강의 공식 그대로(칸에 박힌 엣지 빼내기)
+ * CFOP F2L 걸음의 공식: 강의가 가르치는 공식만 센다(2026-11-26 HQ 기본값, docs/47 16-30). 「F2L 짝」과 갈래 강 넷이
+ * 41 상황을 모두 가르친다(docs/47 16-87)
  */
-const F2L_TAUGHT = [
-  PAIR_RIGHT,
-  PAIR_FRONT,
-  JOIN_RIGHT,
-  JOIN_FRONT,
-  SPLIT_RIGHT,
-  SPLIT_FRONT,
-  WHITE_UP,
-  CORNER_STUCK,
-  EDGE_STUCK,
-].map((alg) => F2L_CASES.find((c) => c.algs.includes(alg))?.id ?? alg);
+const F2L_TAUGHT = F2L_CASES.map((c) => c.id);
+/** F2L 걸음을 가르치는 강(「F2L 짝」과 갈래 강 넷, 강 차례) */
+const F2L_LESSONS = [...new Set(F2L_TEACH_GROUPS.map((g) => g.lesson))];
 const ZZ_PAIR = ZZ_PAIR_CASES.map((c) => `zz-pair-${c.white}-${c.edge}`);
 /** 코너 셋 돌리기(Aa퍼뮤)와 대각 바꾸기(Y퍼뮤): 루 CMLL 둘째 걸음(lessons-roux.ts) */
 const A_PERM = "pll-aa";
@@ -400,7 +382,7 @@ const BASE_EDGES: readonly MapEdge[] = [
     from: "cross",
     to: "f2l",
     title: "F2L",
-    lessons: ["cfop-f2l-pair"],
+    lessons: F2L_LESSONS,
     formulas: F2L_TAUGHT,
   },
   // 초보자 마지막 층
