@@ -253,7 +253,7 @@ export function tacticLine(
 }
 
 /** 흑의 받기가 더 비싼 흑 기물로 백 기물을 잡고, 주된 수순의 백 수가 그 기물을 되잡는가(흑이 기물을 내주는 받기) */
-export function givesUp(after: Position, reply: Move, follow: Move): boolean {
+function givesUp(after: Position, reply: Move, follow: Move): boolean {
   const taken = after.board[reply.to] ?? "";
   const mover = after.board[reply.from] ?? "";
   return (
@@ -281,6 +281,7 @@ function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
  *   기물을 잡는 수를 든다(흑이 되찾는 기물, 포크한 기물 잡기 등). 그 뒤 백이 잡는 수까지 이을지는 아래 후보 고르기가 정한다
  * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 기물을 내줄 때(`givesUp`), 다른 받기마다 백의 가장 좋은 수(가장 비싼 흑
  *   기물을 잡는 수, 메이트할 수 있으면 "#")
+ * - close: 흑의 가장 좋은 받기가 하나뿐이고 다음 받기와 값(`replyValue`) 차가 100보다 작을 때
  */
 export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
   const after = applyMove(pos, move);
@@ -289,7 +290,11 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
   const next = applyMove(after, reply);
   const follow = sanToMove(next, line[1]);
   if (!follow) return {};
-  const more: { regain?: string[]; others?: [string, string][] } = {};
+  const more: {
+    regain?: string[];
+    others?: [string, string][];
+    close?: true;
+  } = {};
   const n2 = applyMove(next, follow);
   const v = followValue(next, follow);
   if (v < MATERIAL_MATE / 2) {
@@ -351,6 +356,16 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
     }
   }
   const replies = legalMoves(after);
+  // 가장 좋은 받기가 하나뿐이어도 다음 받기와 기물 셈 차가 폰 하나(100)보다 작으면 기물 점수로는 같을 수 있다(나이트 320·
+  // 비숍 330처럼 엔진 값만 다르다). 해설은 「가장 좋게 받아」라고 단정하지 않는다(interference-1 Qxf3 240·Kh2 330,
+  // overload-4 Kh6 640·Kg7 650, 2026-12-14 HQ 리뷰)
+  const isChosen = (r: Move) => r.from === reply.from && r.to === reply.to;
+  if (!line[2] && replies.length > 1) {
+    const second = Math.min(
+      ...replies.filter((r) => !isChosen(r)).map((r) => replyValue(after, r)),
+    );
+    if (second - replyValue(after, reply) < 100) more.close = true;
+  }
   if (!line[2] && replies.length > 1 && givesUp(after, reply, follow))
     more.others = replies
       .filter((r) => r.from !== reply.from || r.to !== reply.to)
@@ -386,7 +401,9 @@ export function moreProblems(
   const out =
     JSON.stringify(got.regain ?? null) ===
       JSON.stringify(want.regain ?? null) &&
-    JSON.stringify(got.others ?? null) === JSON.stringify(want.others ?? null)
+    JSON.stringify(got.others ?? null) ===
+      JSON.stringify(want.others ?? null) &&
+    (got.close ?? false) === (want.close ?? false)
       ? []
       : [
           `자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`,
@@ -446,7 +463,7 @@ export function lineProblems(
  * 승급이 가까운 흑 폰(2·3번째 가로줄, 승급까지 한두 수)의 길을 막던 백 기물이 정답이나 주된 수순에서 떠나는지. 어긋난 곳을 글로
  * 돌려준다(없으면 빈 목록). 길은 폰 앞 칸부터 승급 칸까지이고, 백 기물이 그 칸에 서 있거나 그 칸을 노리면 막는다고 본다. 처음 판에서
  * 막혔는데 정답·주된 수순(흑 받기, 백 수) 뒤에는 막히지 않고 폰이 그대로 있으면 거른다(2026-12-13 HQ 리뷰: interference-1 후보는
- * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(74문제)에 적용한다
+ * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(78문제)에 적용한다
  */
 export function promotionGuardProblems(
   pos: Position,

@@ -575,6 +575,7 @@ const MORE_TACTIC_SETS: readonly {
         fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
         solution: "Bxd5",
         line: ["Kh6", "Bxb7"],
+        more: { close: true },
       },
       {
         fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
@@ -609,6 +610,7 @@ const MORE_TACTIC_SETS: readonly {
         line: ["Qxf3", "Rxf3"],
         more: {
           regain: ["Bxb6+"],
+          close: true,
           others: [
             ["Qg2", "Bxg2+"],
             ["Kg1", "Bxe3+"],

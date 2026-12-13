@@ -557,7 +557,7 @@ test(
       .click();
     await tapSquare(page, "d1", touch);
     await tapSquare(page, "f3", touch);
-    const regain = page.getByText(/그 뒤 흑이 Bxb6\+으로/);
+    const regain = page.getByText(/그 뒤 흑 비숍\(e3\)이 백 비숍\(b6\)을/);
     await expect(regain).toBeVisible();
     await expect(page.getByText(/^다른 받기를 보면 /)).toBeVisible();
     await regain.scrollIntoViewIfNeeded();
@@ -566,14 +566,14 @@ test(
     });
     await page.getByRole("button", { name: "← 목록" }).click();
 
-    // 길 비우기 6번: Bf6+ Kh7 Rh4+ 포크, 흑 퀸이 룩을 잡으면 비숍이 되잡는다
+    // 길 비우기 2번: Qc4+ Ke3 Re4+ 포크, 흑 룩이 포크한 룩을 잡으면 백이 체크로 퀸과 룩을 얻는다(수마다 누가 두는지 밝힘)
     await page
       .getByRole("region", { name: "길 비우기" })
-      .getByRole("button", { name: "길 비우기 6번" })
+      .getByRole("button", { name: "길 비우기 2번" })
       .click();
-    await tapSquare(page, "h4", touch);
-    await tapSquare(page, "f6", touch);
-    const recapture = page.getByText(/Qxh4로 백 룩\(h4\)을 잡으면 Bxh4로/);
+    await tapSquare(page, "g4", touch);
+    await tapSquare(page, "c4", touch);
+    const recapture = page.getByText(/백은 비숍\(h2\)을 g1로 옮겨 체크해요/);
     await expect(recapture).toBeVisible();
     await expect(
       page.getByText("흑이 체크를 풀면", { exact: false }),
