@@ -29,6 +29,7 @@ import { toneProblems } from "@/study/tone";
 
 import { minhwatuLessons, tutorialRulesOf } from "../tutorial";
 import {
+  explainFactsOf,
   type Fact,
   MISSION_SEEDS,
   missionDeal,
@@ -37,7 +38,9 @@ import {
   PLAYERS_RECORD,
   PLAYERS_STEP_FACTS,
   PLAYERS_STEP_QUIZ,
+  playersFact,
   playersLessonOnce,
+  playersLessonWith,
   toldFact,
   withCommas,
 } from "./players-lessons";
@@ -58,6 +61,9 @@ import {
 } from "./players-quiz";
 import {
   bankAllows,
+  explainAllowed,
+  explainPairs,
+  explainRevealed,
   lessonFaults,
   mirroredPairs,
   PER_CONCEPT,
@@ -66,6 +72,7 @@ import {
   playedEnd,
   quizBank,
   quizFaults,
+  toldBy,
   withoutAsked,
 } from "./players-quiz-suite";
 import { signed } from "./settle-quiz";
@@ -91,6 +98,8 @@ const QUIZZES = LESSON.steps.flatMap((s, i) => {
   ];
 });
 const COUNTS: readonly PlayerCount[] = [2, 3, 4];
+/** 이 단원 설명 쪽이 드러내는 사실과 점수 */
+const TOLD = explainRevealed(explainFactsOf(LESSON));
 
 /* ---------- 정답을 정답 함수와 다른 길로 센다 ---------- */
 
@@ -389,6 +398,105 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
           { kind: "bon-base", players: 4 },
           { kind: "bon-diff", players: 4 },
         ]),
+      ).toEqual([]);
+    });
+  });
+
+  it("인원을 묻는 문제는 같은 단원 설명 쪽이 드러낸 사실이나 같은 인원과 함께 보인 점수를 기억해 풀리지 않는다", () => {
+    expect(
+      explainPairs(
+        QUIZZES.map((q) => q.data),
+        TOLD,
+      ),
+    ).toEqual([]);
+  });
+
+  it("설명 쪽이 드러내는 것은 둘이서·넷이서 본, 둘이서 홍단(30점 약)·넷이서 풍약(20점 약)의 값이다(셋이서 값은 세지 않는다)", () => {
+    expect(TOLD).toEqual({
+      facts: ["본 2", "본 4", "약 하나의 값 2 30", "약 하나의 값 4 20"],
+      scores: ["2명 120점", "4명 60점", "2명 30점"],
+    });
+  });
+
+  it("고르기 도구는 설명 쪽을 기억해 풀리는 인원 묻기를 후보에서 빼고, 단원 문제는 남는다", () => {
+    expect(toldBy(playersLessonWith)).toEqual(TOLD);
+    const bank = quizBank();
+    const allowed = explainAllowed(bank, TOLD);
+    const dropped = bank.filter((q) => !allowed.includes(q));
+    // 둘이서 본·판 점수로 몇이서, 둘이서 30점 약·넷이서 20점 약으로 몇이서
+    expect([
+      ...new Set(
+        dropped.map(
+          (q) =>
+            `${q.kind} ${q.players}${q.kind === "worth-who" ? ` ${yakPoints(q.mine)}` : ""}`,
+        ),
+      ),
+    ]).toEqual([
+      "bon-total-who 2",
+      "bon-who 2",
+      "worth-who 2 30",
+      "worth-who 4 20",
+    ]);
+    for (const { data } of QUIZZES)
+      expect(
+        allowed.some((q) => JSON.stringify(q) === JSON.stringify(data)),
+      ).toBe(true);
+  });
+
+  describe("설명 쪽을 기억해 풀리는 짝 찾기", () => {
+    it("사실: 설명 「넷이서 홍단 90점」 ↔ 혼자 홍단으로 90점이면 몇이서", () => {
+      expect(
+        explainPairs(
+          [{ kind: "worth-who", players: 4, mine: "hongdan" }],
+          explainRevealed([playersFact.worth(4, "hongdan")]),
+        ),
+      ).toEqual(["설명 사실: worth-who 약 하나의 값 4 30"]);
+    });
+
+    it("사실은 약 점수로 본다: 설명 「둘이서 풍약 20점」 ↔ 혼자 초약으로 20점이면 몇이서", () => {
+      expect(
+        explainPairs(
+          [{ kind: "worth-who", players: 2, mine: "choyak" }],
+          explainRevealed([playersFact.worth(2, "pungyak")]),
+        ),
+      ).toEqual(["설명 사실: worth-who 약 하나의 값 2 20"]);
+    });
+
+    it("사실: 설명 「둘이서 본은 120점」 ↔ 본으로 몇이서, 둘이서 카드 점수·판 점수로 몇이서", () => {
+      expect(
+        explainPairs(
+          [
+            { kind: "bon-who", players: 2 },
+            { kind: "bon-total-who", players: 2, game: 1, cards: 100 },
+          ],
+          explainRevealed([playersFact.bon(2)]),
+        ),
+      ).toEqual(["설명 사실: bon-who 본 2", "설명 사실: bon-total-who 본 2"]);
+    });
+
+    it("점수: 설명 「넷이서 본은 60점」 ↔ 혼자 초약으로 60점이면 몇이서(약 개념 없이 「60점이면 넷이서」)", () => {
+      expect(
+        explainPairs(
+          [{ kind: "worth-who", players: 4, mine: "choyak" }],
+          explainRevealed([playersFact.bon(4)]),
+        ),
+      ).toEqual(["설명 점수: worth-who 4명 60점"]);
+    });
+
+    it("짝이 아닌 것: 셋이서 값, 인원 없이 보인 약 점수·카드 점수 합, 인원을 묻지 않는 문제", () => {
+      expect(
+        explainRevealed([
+          playersFact.bon(3),
+          playersFact.worth(3, "hongdan"),
+          playersFact.yak("hongdan"),
+          playersFact.total(),
+        ]),
+      ).toEqual({ facts: [], scores: [] });
+      expect(
+        explainPairs(
+          [{ kind: "worth-get", players: 4, mine: "hongdan" }],
+          explainRevealed([playersFact.worth(4, "hongdan")]),
+        ),
       ).toEqual([]);
     });
   });
@@ -746,7 +854,9 @@ describe("글", () => {
       .join("\n");
     expect(text).toMatch(/\*\*본\*\*은 화투 카드 점수를 모두 더한/);
     expect(text).toMatch(/나머지 사람 한 사람마다 약 점수를 받아요/);
-    expect(text).toMatch(/남이 약을 이루면 나는 그 약 점수를 한 번만 내요/);
+    expect(text).toMatch(
+      /남이 약을 이루면 나는 그 사람에게 약 점수를 한 번만 내요/,
+    );
     expect(text).toMatch(
       /판 점수를 셀 때 내 카드 점수에서 그 판 인원의 본을 빼요/,
     );
