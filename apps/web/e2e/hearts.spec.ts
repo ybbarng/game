@@ -382,7 +382,7 @@ test(
     await passMission(page, ["♠Q", "♠K", "♠A"]);
     await next();
     // 정석 설명과 정석대로 넘기기 미션 넷(초급 1)
-    await expect(page.getByText("넘길 3장을 고르는 차례")).toBeVisible();
+    await expect(page.getByText("넘길 3장을 고르는 순서")).toBeVisible();
     await next();
     for (const p of PASS_PICKS) {
       await passMission(page, bookPass(passScene(p)).map(cardLabel));
@@ -451,7 +451,7 @@ test("하트 배우기 넘기기 정석: 설명과 정석 미션이 화면 크�
   await next();
   await passMission(page, ["♠Q", "♠K", "♠A"]);
   await next();
-  await expect(page.getByText("넘길 3장을 고르는 차례")).toBeVisible();
+  await expect(page.getByText("넘길 3장을 고르는 순서")).toBeVisible();
   await page.screenshot({
     path: `test-results/hearts-pass-explain-${info.project.name}.png`,
   });

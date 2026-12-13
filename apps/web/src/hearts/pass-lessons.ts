@@ -58,7 +58,9 @@ export function passReason(scene: PassScene): string {
     first.includes("SQ")
       ? `스페이드 Q보다 낮은 스페이드가 ${spadesBelowQueen(scene.hand).length}장뿐이라 스페이드 Q를 넘겨요.`
       : "",
-    ak.length > 0 ? `스페이드 Q를 쥐었으니 ${obj(names(ak))} 함께 넘겨요.` : "",
+    ak.length > 0
+      ? `스페이드 Q를 가지고 있으니 ${obj(names(ak))} 함께 넘겨요.`
+      : "",
     usedHearts.length > 0
       ? `${first.length > 0 ? "남은 자리는 " : ""}높은 하트 ${obj(names(usedHearts))} 넘겨요.`
       : "",
@@ -82,12 +84,11 @@ export const SURVEY_QUEEN = surveyOf("queen");
 
 export const PASS_EXPLAIN: Step = {
   kind: "explain",
-  title: "넘길 3장을 고르는 차례",
+  title: "넘길 3장을 고르는 순서",
   body: [
-    "많이 해 본 사람들이 좋다고 정리한 수를 **정석**이라고 해요. 앞 쪽의 넘기는 요령이 하트의 정석이에요.",
-    "넘길 만한 카드가 3장보다 많으면 이 차례로 채워요. 먼저 넘겨야 하는 스페이드 Q와, 그때 함께 넘길 스페이드 K·A가 첫째예요. 그다음은 높은 하트, 그다음은 다른 무늬의 높은 카드예요. 숫자만 보고 가장 높은 3장을 넘기면 이 차례와 달라질 수 있어요.",
-    "높은 카드가 3장이 아니거나 10·J가 섞인 패도 흔해요. 그런 패는 정석만으로 3장이 하나로 정해지지 않아요. 이 차례로 채우다가 한 무리에서 몇 장만 골라야 하면, 더 높은 카드인지와 그 카드로 짧은 무늬를 비울 수 있는지를 보고 골라요.",
-    `이 사이트 컴퓨터 가운데 가장 센 **고수 컴퓨터**는 남의 패를 매번 조금씩 다르게 짐작해, 같은 패에서도 다르게 넘길 수 있어요. 정석이 3장을 정하는 패에서 고수가 정석과 같은 3장을 넘긴 것은 스페이드 Q·K·A가 걸린 패에서 ${SURVEY_SPADE_AK.runs}번 가운데 ${SURVEY_SPADE_AK.agree}번, 하트가 걸린 패에서 ${SURVEY_HEARTS.runs}번 가운데 ${SURVEY_HEARTS.agree}번이었어요. 나머지는 여러 가지 다른 3장으로 흩어졌어요. 스페이드 Q만 걸린 패에서는 ${SURVEY_QUEEN.runs}번 가운데 ${SURVEY_QUEEN.agree}번이라, 정석이 아닌 여러 3장(${SURVEY_QUEEN.runs - SURVEY_QUEEN.agree}번)이 더 많았어요. 그래서 그런 패는 문제로 내지 않아요.`,
+    "넘길 만한 카드가 3장보다 많으면 이 순서로 채워요. 첫째는 스페이드 Q(그보다 낮은 스페이드가 3장 이하일 때)와, 스페이드 Q를 가지고 있을 때의 스페이드 K·A예요. 둘째는 높은 하트, 셋째는 다른 무늬의 높은 카드예요. 숫자만 보고 가장 높은 3장을 넘기면 이 순서와 달라질 수 있어요.",
+    "10·J처럼 높은 카드인지 정해지지 않은 카드가 섞이거나, 한 단계의 카드가 남은 자리보다 많으면 정석만으로 3장이 하나로 정해지지 않아요. 그때는 그 단계에서 더 높은 카드인지, 그 카드를 넘기면 장수가 3장 이하인 무늬를 비울 수 있는지를 보고 골라요.",
+    `이 사이트 컴퓨터 가운데 가장 센 **고수 컴퓨터**는 남의 패를 매번 조금씩 다르게 짐작해, 같은 패에서도 다르게 넘길 때가 많아요. 정석이 3장을 하나로 정하는 패를 종류마다 ${SURVEY_SPADE_AK.runs / BOT_RUNS}개씩, 한 패에 ${BOT_RUNS}번씩 넘기게 해 봤어요. 스페이드 Q와 K·A가 답을 가르는 패에서는 ${SURVEY_SPADE_AK.runs}번 가운데 ${SURVEY_SPADE_AK.agree}번, 높은 하트가 답을 가르는 패에서는 ${SURVEY_HEARTS.runs}번 가운데 ${SURVEY_HEARTS.agree}번 정석과 같았고, 나머지는 여러 가지 다른 3장으로 갈렸어요. 스페이드 Q만 답을 가르는 패에서는 ${SURVEY_QUEEN.runs}번 가운데 ${SURVEY_QUEEN.agree}번만 정석과 같아, 그런 패는 문제로 내지 않아요.`,
     `이어지는 미션은 고수 컴퓨터에게 ${BOT_RUNS}번 넘기게 해서 ${BOT_RUNS}번 모두 정석과 같은 3장을 넘긴 패예요.`,
   ],
 };
@@ -103,7 +104,7 @@ function passMission(p: PassPick, index: number): Step {
     kind: "mission",
     title: `정석대로 넘기기 ${index + 1}`,
     objective: `이번 판은 ${DIRECTION_WORD[p.direction]} 사람에게 넘기는 차례예요. **정석대로 3장을 넘기세요.**`,
-    hint: "스페이드 Q와 그보다 낮은 스페이드, 높은 하트, 다른 높은 카드 차례로 보세요.",
+    hint: "스페이드 Q가 있으면 그보다 낮은 스페이드가 몇 장인지 세고, 그다음 스페이드 K·A, 높은 하트, 다른 높은 카드 순서로 보세요.",
     scenario: {
       phase: "passing",
       direction: p.direction,
@@ -114,8 +115,8 @@ function passMission(p: PassPick, index: number): Step {
       if (view.myPass === null) return null;
       return isBookPass(scene, view.myPass) ? "success" : "fail";
     },
-    success: `정석대로 ${obj(names(book))} 넘겼어요. ${passReason(scene)} 정석은 많이 해 본 사람들의 요령이라 늘 가장 좋다는 증명은 아니에요. 고수 컴퓨터에게 이 패를 ${BOT_RUNS}번 넘기게 해 보니 ${BOT_RUNS}번 모두 같은 3장을 넘겼어요.`,
-    fail: "정석과 다른 3장이에요. 스페이드 Q와 그때의 스페이드 K·A, 높은 하트, 다른 높은 카드 차례로 채워 보세요.",
+    success: `정석대로 ${obj(names(book))} 넘겼어요. ${passReason(scene)} 고수 컴퓨터도 이 패를 ${BOT_RUNS}번 넘겨 ${BOT_RUNS}번 모두 같은 3장을 넘겼어요. 정석은 요령이라 늘 가장 좋다는 증명은 아니에요.`,
+    fail: "정석과 다른 3장이에요. 스페이드 Q, 스페이드 Q를 가지고 있을 때의 스페이드 K·A, 높은 하트, 다른 높은 카드 순서로 채워 보세요.",
     solution: [{ type: "pass", cards: book }],
     mistake: [{ type: "pass", cards: wrong }],
   };
