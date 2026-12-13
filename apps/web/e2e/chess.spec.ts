@@ -1,7 +1,7 @@
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
-import { closeBracketSplits, everyPixel } from "./word-wrap";
+import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
 
 const board = (page: Page) => page.getByRole("img", { name: /체스판/ });
 const pieces = (page: Page) => page.locator("[data-piece]");
@@ -587,7 +587,7 @@ test(
 );
 
 test(
-  "체스 수 배우기: 전술 해설은 닫는 괄호 뒤 조사에서 줄이 바뀌지 않고, 같은 칸에 갈 수 있는 나이트가 둘이면 어느 나이트인지 밝힌다",
+  "체스 수 배우기: 전술 해설은 닫는 괄호 뒤 조사에서 줄이 바뀌지 않고 묶음이 넘치지 않으며, 판에 나이트가 둘이면 어느 나이트인지 밝힌다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 해설 목록은 공용 문제 화면(PuzzleScreen)이 그린다. 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다
@@ -612,6 +612,10 @@ test(
     ).toBeGreaterThan(0);
     // 「나이트(c1) / 를」처럼 괄호와 뒤 조사가 갈리지 않는다
     expect(seen.split).toEqual([]);
+    // 같은 폭 범위에서 줄바꿈 없는 묶음이 해설 상자 밖으로 넘치지 않는다
+    const glue = await overflowingGlue(explain, everyPixel(160, 420));
+    expect(glue.checked, "묶음을 하나도 재지 않았다").toBeGreaterThan(0);
+    expect(glue.over).toEqual([]);
     await explain.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: info.outputPath("chess-explain-wrap-full.png"),

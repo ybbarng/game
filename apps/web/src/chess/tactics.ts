@@ -734,9 +734,9 @@ function named(board: Board, at: number): string {
 }
 
 /**
- * 해설 첫머리 「○를 △로(수)」의 ○: 옮기는 기물 이름. 같은 편 같은 종류 기물이 하나 더 그 칸에 갈 수 있는 자리에 있으면(묶여 실제로는
- * 못 가도) 어느 기물인지 출발 칸을 붙인다(「나이트(c1)」). 수 표기는 묶인 기물을 빼고 갈리므로 출발 칸을 적지 않아, 판을 보는
- * 사람은 둘 가운데 어느 것인지 알 수 없었다(2026-12-14 interference-3 Ne2+, c1·g1 나이트)
+ * 해설 첫머리 「○를 △로(수)」의 ○: 옮기는 기물 이름. 같은 편 같은 종류 기물(폰 말고)이 판에 하나 더 있으면 어느 기물인지 출발 칸을
+ * 붙인다(「나이트(c1)」). 폰은 다른 폰이 그 칸을 잡을 수 있을 때만 붙인다. 수 표기는 묶인 기물을 빼고 갈리므로 출발 칸을 적지 않아,
+ * 판을 보는 사람은 둘 가운데 어느 것인지 알 수 없었다(2026-12-14 interference-3 Ne2+, c1·g1 나이트)
  */
 export function moverName(pos: Position, move: Move): string {
   const cell = pos.board[move.from] as string;
@@ -905,7 +905,7 @@ function mainLineText(
     ? "흑이 둘 수 있는 수는 하나뿐이에요."
     : every
       ? more.regain
-        ? "흑이 어떻게 받아도 백은 적어도 아래 수순만큼 얻어요. 예를 들어"
+        ? "흑이 어떻게 받아도 백은 적어도 다음 수순만큼 얻어요. 예를 들어"
         : "흑이 어떻게 받아도 백이 얻는 것은 같아요. 예를 들어"
       : some
         ? "흑의 가장 좋은 받기는 여럿이에요. 그 가운데"
@@ -950,16 +950,26 @@ export function tradeOf(
 
 const COUNT_WORDS = ["", "", "둘", "셋", "넷"];
 
-/** 「비숍 둘」·「룩·폰」처럼 기물 종류를 값이 높은 차례로 */
+/**
+ * 「비숍 둘」·「룩·폰」·「룩 하나와 나이트 둘」처럼 기물 종류를 값이 높은 차례로. 같은 종류가 여럿인 것이 끼면 종류마다 수를 붙이고
+ * 마지막은 「와/과」로 잇는다(「룩·나이트 둘」은 룩도 둘인지 갈리지 않았다, 2026-12-14 #683 리뷰)
+ */
 function kindsText(kinds: readonly Kind[]): string {
   const order: Kind[] = ["Q", "R", "B", "N", "P"];
-  return order
+  const rows = order
     .filter((k) => kinds.includes(k))
-    .map((k) => {
-      const n = kinds.filter((x) => x === k).length;
-      return n > 1 ? `${KIND_NAMES[k]} ${COUNT_WORDS[n] ?? n}` : KIND_NAMES[k];
-    })
-    .join("·");
+    .map((k) => ({ k, n: kinds.filter((x) => x === k).length }));
+  const counted = rows.length > 1 && rows.some((r) => r.n > 1);
+  const parts = rows.map(({ k, n }) =>
+    n > 1
+      ? `${KIND_NAMES[k]} ${COUNT_WORDS[n] ?? n}`
+      : counted
+        ? `${KIND_NAMES[k]} 하나`
+        : KIND_NAMES[k],
+  );
+  if (!counted) return parts.join("·");
+  const head = parts.slice(0, -1).join("·");
+  return `${wa(head)} ${parts.at(-1)}`;
 }
 
 const points = (kinds: readonly Kind[]) =>
@@ -1287,7 +1297,9 @@ export function explainTactic(
   const others = more?.others ? othersText(pos, move, line, more) : null;
   return [
     ...text,
-    then ? `${example} ${then}` : `${example}${guard}${sum}`,
+    // 셈은 보인 수순 바로 뒤에 둔다. 흑이 잡지 않는 까닭(`guard`)은 일어나지 않는 가정 수순이라, 그 뒤에 셈을 두면 가정 수순까지
+    // 센 것으로 읽혔다(2026-12-14 #683 리뷰, overload-4)
+    then ? `${example} ${then}` : `${example}${sum}${guard}`,
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
   ];
