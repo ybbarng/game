@@ -144,9 +144,9 @@ function cover(board: Cell[], rand: Rand) {
 
 /**
  * 모양 기물을 놓은 판에 킹(없으면)과 기물 몇 개를 무작위로 더한다: 백 킹은 흑 킹과 두 칸 넘게 떨어진 빈칸, 더하는 기물은 편마다
- * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). `ballast`개만큼 흑 룩·비숍·나이트를 더 놓는다: 처음 판 값은 깊이 4로 읽어 전술로
- * 얻을 기물까지 세므로(`start-balance.ts`), 퀸·룩을 얻는 전술은 흑이 그만큼 기물이 많은 판이어야 기운 판이 되지 않는다(0이면 난수를
- * 쓰지 않는다). 그 뒤 지킴 없이 노려지는 기물에 지킴을 더한다(`cover`). 문제 판이 될 수 없으면 null(`positionOf`)
+ * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). `ballast`(전술로 얻을 기물 값 어림)가 있으면 흑 기물을 흑 킹 가까이에 더 놓는다:
+ * 처음 판 값은 깊이 4로 읽어 전술로 얻을 기물까지 세므로(`start-balance.ts`), 전술 전에 흑이 그만큼 기물이 많아야 기운 판이 되지
+ * 않는다(0이면 난수를 쓰지 않는다). 그 뒤 지킴 없이 노려지는 기물에 지킴을 더한다(`cover`). 문제 판이 될 수 없으면 null(`positionOf`)
  */
 function finish(
   board: Cell[],
@@ -181,22 +181,32 @@ function finish(
       board[at] = `${side}${kind}` as Cell;
     }
   }
-  for (let i = 0; i < ballast; i++) {
-    const kind = pieceKind(rand, board, "b", ["R", "B", "N"]);
-    const at = pick(rand, empty(board));
+  // 흑 기물 값이 백 기물 값 + 얻을 값 - 폰 셋에 닿을 때까지(넷까지) 흑 킹 두 칸 안에 더한다
+  for (let i = 0; ballast > 0 && i < 4; i++) {
+    if (worthOf(board, "b") >= worthOf(board, "w") + ballast - 300) break;
+    const kind = pieceKind(rand, board, "b", ["R", "B", "N", "P"]);
+    const at = pick(
+      rand,
+      empty(board).filter(
+        (s) => kingSteps(s, bk) <= 2 && (kind !== "P" || (s >= 8 && s < 48)),
+      ),
+    );
     if (kind && at !== undefined) board[at] = `b${kind}` as Cell;
   }
   cover(board, rand);
   return positionOf(board);
 }
 
-/** 얻을 기물 값에 맞춰 흑에게 더 줄 기물 수(퀸이면 하나나 둘, 룩이면 없거나 하나) */
-const ballastFor = (rand: Rand, gainKind: Piece) =>
-  gainKind === "Q"
-    ? 1 + Math.floor(rand() * 2)
-    : gainKind === "R"
-      ? Math.floor(rand() * 2)
-      : 0;
+/** 기물 값(폰 100, 판 값 탐색과 같은 어림) */
+const WORTH: Record<Piece, number> = { Q: 900, R: 500, B: 330, N: 320, P: 100 };
+
+/** 한 편 기물 값의 합(킹 말고) */
+const worthOf = (board: readonly Cell[], side: "w" | "b") =>
+  board.reduce(
+    (sum, c) =>
+      c[0] === side && c[1] !== "K" ? sum + WORTH[c[1] as Piece] : sum,
+    0,
+  );
 
 /** 빈 판에 흑 킹 하나 */
 function withBlackKing(rand: Rand): { board: Cell[]; bk: number } {
@@ -311,7 +321,7 @@ function clearanceBoard(rand: Rand): Position | null {
     (s) => board[s] === "" && attacksAs(board, s, mover).includes(bk),
   );
   if (checks.length === 0) return null;
-  return finish(board, rand, 1, ballastFor(rand, victimKind));
+  return finish(board, rand, 1, WORTH[victimKind]);
 }
 
 /** 두 칸이 한 줄이면 그 사이 칸들 */
@@ -391,8 +401,8 @@ function decoyBoard(rand: Rand): Position | null {
   );
   if (baitFrom === undefined) return null;
   board[baitFrom] = `w${baitKind}` as Cell;
-  // 내준 기물을 빼고 얻는 값이라 룩만큼만 보탠다
-  return finish(board, rand, 1, ballastFor(rand, "R"));
+  // 내준 기물을 빼고 얻는 값이라 룩만큼으로 어림한다
+  return finish(board, rand, 1, WORTH.R);
 }
 
 /**
@@ -443,7 +453,7 @@ function xrayBoard(rand: Rand): Position | null {
   );
   if (twin === undefined) return null;
   board[twin] = `b${twinKind}` as Cell;
-  return finish(board, rand);
+  return finish(board, rand, 1, WORTH[targetKind]);
 }
 
 /**
@@ -510,7 +520,7 @@ function batteryBoard(rand: Rand): Position | null {
   const guard = pick(rand, squaresHitting(board, "b", guardKind, target));
   if (guard === undefined) return null;
   board[guard] = `b${guardKind}` as Cell;
-  return finish(board, rand);
+  return finish(board, rand, 1, WORTH[targetKind]);
 }
 
 /** 모양부터 짓는 판을 만들 수 있는 전술과 그 판 만들기 */
