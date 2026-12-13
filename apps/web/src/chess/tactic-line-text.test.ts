@@ -41,7 +41,7 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
 
   it("어느 전술 해설도 엔진 안의 점수(3.2·3.3점)나 「컴퓨터 셈」을 말하지 않는다", () => {
     const said = TACTICS.flatMap((p) => explain(p.id)).filter((t) =>
-      /3\.[23]점|컴퓨터/.test(t),
+      /3\.[23]|\b3[23]0\b|컴퓨터/.test(t),
     );
     expect(said).toEqual([]);
   });
@@ -78,7 +78,7 @@ describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
     );
     expect(
       regain.filter((t) =>
-        /그 뒤 [A-Z]|[.,] [A-Z][a-h1-8x+]*로 /.test(
+        /그 뒤 [A-Z]|[.,] [A-Z][a-h1-8x+=QRBN#]*(?:으)?로 /.test(
           t.slice(t.indexOf("그 뒤 ")),
         ),
       ),
