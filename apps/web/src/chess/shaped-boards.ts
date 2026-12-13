@@ -5,6 +5,7 @@
 // 만든 판은 고르기 도구(`tactics-select-suite.ts` `candidateOf`)의 기준을 그대로 지나야 문제가 된다. 여기서는 모양만 놓고 기준은
 // 보지 않는다. 난수는 넘겨받은 것만 쓰므로 같은 씨앗이면 같은 판이 나온다.
 import {
+  attacked,
   type Cell,
   inBounds,
   indexOf,
@@ -122,10 +123,31 @@ function pieceKind(
 }
 
 /**
- * 모양 기물을 놓은 판에 킹(없으면)과 기물 몇 개를 무작위로 더한다: 백 킹은 흑 킹과 두 칸 넘게 떨어진 빈칸, 더하는 기물은 편마다
- * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). 문제 판이 될 수 없으면 null(`positionOf`)
+ * 지킴 없이 상대에게 노려지는 기물(킹·폰 말고)마다 같은 편 기물 하나를 그 기물을 지키는 빈칸에 더한다. 처음부터 공짜로 잡히는
+ * 기물이 있는 판은 고르기 도구가 버리므로(`hangingAtStart`, 깔끔한 판 기준), 버리기 전에 지킴을 채워 본다. 더할 기물이나 칸이
+ * 없으면 그대로 둔다
  */
-function finish(board: Cell[], rand: Rand, extra = 2): Position | null {
+function cover(board: Cell[], rand: Rand) {
+  for (const side of ["w", "b"] as const) {
+    const foe = side === "w" ? "b" : "w";
+    for (let at = 0; at < 64; at++) {
+      const cell = board[at] ?? "";
+      if (cell[0] !== side || cell[1] === "K" || cell[1] === "P") continue;
+      if (!attacked(board, at, foe) || attacked(board, at, side)) continue;
+      const kind = pieceKind(rand, board, side);
+      if (!kind) continue;
+      const spot = pick(rand, squaresHitting(board, side, kind, at));
+      if (spot !== undefined) board[spot] = `${side}${kind}` as Cell;
+    }
+  }
+}
+
+/**
+ * 모양 기물을 놓은 판에 킹(없으면)과 기물 몇 개를 무작위로 더한다: 백 킹은 흑 킹과 두 칸 넘게 떨어진 빈칸, 더하는 기물은 편마다
+ * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). 그 뒤 지킴 없이 노려지는 기물에 지킴을 더한다(`cover`). 문제 판이 될 수 없으면
+ * null(`positionOf`)
+ */
+function finish(board: Cell[], rand: Rand, extra = 1): Position | null {
   if (!board.includes("bK")) {
     const at = pick(rand, empty(board));
     if (at === undefined) return null;
@@ -153,6 +175,7 @@ function finish(board: Cell[], rand: Rand, extra = 2): Position | null {
       board[at] = `${side}${kind}` as Cell;
     }
   }
+  cover(board, rand);
   return positionOf(board);
 }
 
@@ -207,6 +230,20 @@ function interferenceBoard(rand: Rand): Position | null {
   );
   if (attacker === undefined) return null;
   board[attacker] = `w${attackerKind}` as Cell;
+  // 지키던 기물이 끼운 기물을 잡으러 오면 되잡을 수 있게, 끼울 칸을 지키는 백 기물(노리는 기물이 이미 지키면 그대로)
+  if (!attacked(board, into, "w")) {
+    const supportKind = pieceKind(rand, board, "w");
+    if (supportKind) {
+      const cell = `w${supportKind}` as Cell;
+      const support = pick(
+        rand,
+        squaresHitting(board, "w", supportKind, into).filter(
+          (s) => !attacksAs(board, s, cell).includes(bk),
+        ),
+      );
+      if (support !== undefined) board[support] = cell;
+    }
+  }
   return finish(board, rand);
 }
 
@@ -401,7 +438,14 @@ function batteryBoard(rand: Rand): Position | null {
   const pinner = step(target, pinDir, 1 + Math.floor(rand() * 3));
   if (target < 0 || pinner < 0) return null;
   if (board[target] !== "" || board[pinner] !== "") return null;
-  const targetKind = pieceKind(rand, board, "b", ["N", "B", "R"]);
+  // 묶인 기물은 핀 줄을 따라서도 움직이지 못하는 종류(갈 칸이 없어야 갇힌 기물의 틀린 생각과 갈린다)
+  const pinStraight = ORTHOGONAL.some(
+    (d) => d[0] === pinDir[0] && d[1] === pinDir[1],
+  );
+  const targetKind = pieceKind(rand, board, "b", [
+    "N",
+    pinStraight ? "B" : "R",
+  ]);
   if (!targetKind) return null;
   board[target] = `b${targetKind}` as Cell;
   board[pinner] = `w${pinKind}` as Cell;
