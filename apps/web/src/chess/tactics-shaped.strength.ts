@@ -10,7 +10,13 @@
  * SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync } from "node:fs";
-import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
+import {
+  applyMove,
+  inCheck,
+  legalMoves,
+  moveToSan,
+  parseFen,
+} from "@game/chess-engine";
 import { describe, it } from "vitest";
 
 import { materialGain } from "./material-line";
@@ -107,9 +113,13 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
           (m) => moveToSan(pos, m) === c.solution,
         );
         const gain = move ? materialGain(pos, move) : 0;
-        const ok = !tilted(value);
+        // 길 비우기 묶음 소개는 비키는 기물이 체크한다고 말한다(`tactics-more-d.test.ts`)
+        const told =
+          t !== "clearance" ||
+          (!!move && inCheck(applyMove(pos, move).board, "b"));
+        const ok = !tilted(value) && told;
         progress(
-          `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 기물 이득 ${gain}${ok ? "" : " 기운 판"}`,
+          `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}`,
         );
         if (ok) all.push(c);
       }
