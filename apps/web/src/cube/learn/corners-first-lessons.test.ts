@@ -21,6 +21,7 @@ import {
   placedCorners,
   runCornersFirstStage,
   stepMovesCf,
+  TWIST,
   TWIST_BACK,
 } from "./corners-first-path";
 import { METHOD_COURSES } from "./courses";
@@ -271,7 +272,7 @@ describe("고르기 문제와 글이 말하는 조각 = 엔진", () => {
     const piece = [8, 20, 9].map(
       (i) => (["U", "R", "F", "D", "L", "B"] as const)[col[i] as number],
     ) as ("U" | "R" | "F" | "D" | "L" | "B")[];
-    expect(piecePlace(play(s, "R' D' R D"), piece)).toContain("D");
+    expect(piecePlace(play(s, TWIST), piece)).toContain("D");
     expect(st.quiz?.why).toContain("한 번만 치면 제자리에서 빠져 아래 층으로");
   });
 
