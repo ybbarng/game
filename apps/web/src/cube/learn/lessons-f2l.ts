@@ -21,6 +21,7 @@ import {
   mirrorAlg,
   mirrorNeighbor,
   mirrorPartner,
+  PAIR_CHOICES,
   SELF_MIRRORED,
   sideStickersMatch,
 } from "./f2l-teach";
@@ -28,12 +29,6 @@ import type { Lesson, LessonStep, QuizSpec, SheetName } from "./types";
 
 const MASK = "f2l" as const;
 const GOAL = "f2l-pair:FR" as const;
-
-export const PAIR_CHOICES = [
-  "붙었어요(진짜 짝)",
-  "나란하지만 자리에 들어갈 모양이 아니에요(가짜 짝)",
-  "떨어져 있어요",
-];
 
 const KIND_ANSWER = { pair: 0, fake: 1, apart: 2 } as const;
 
@@ -107,12 +102,12 @@ function mirrorTry(id: string, first: boolean): LessonStep {
   };
 }
 
-/** 같은 모양을 뒤바꾼 손놀림으로(뒤바꾼 모양이 자기 자신인 경우) */
-function selfMirrorTry(id: string): LessonStep {
+/** 같은 모양을 뒤바꾼 손놀림으로(뒤바꾼 모양이 자기 자신인 경우). 수 바꾸기 규칙은 강의 첫 해 보기에만 */
+function selfMirrorTry(id: string, first: boolean): LessonStep {
   const c = f2lTeach(id);
   return {
     kind: "try",
-    body: `같은 모양이에요. 이 모양은 앞과 오른쪽을 맞바꿔도 같은 모양이라, 시연의 수를 맞바꾼 수로도 풀려요. ${MIRROR_WORDS}`,
+    body: `같은 모양이에요. 이 모양은 앞과 오른쪽을 맞바꿔도 같은 모양이라, 시연의 수를 맞바꾼 수로도 풀려요.${first ? ` ${MIRROR_WORDS}` : " 맞바꾼 수로 풀어 보세요."}`,
     setup: { alg: c.setup },
     alg: mirrorAlg(f2lSolution(c)),
     goal: GOAL,
@@ -130,11 +125,10 @@ function sameTry(id: string): LessonStep {
   if (!n) throw new Error(`맞바꾼 이웃 시연이 없다: ${id}`);
   const order = demoOrder(f2lGroupOf(id).key);
   const where =
-    order.indexOf(n.id) > order.indexOf(id) ? "다음 시연에서" : "앞 시연에서";
-  const turn = n.auf === "U2" ? "반 바퀴" : "한 번";
+    order.indexOf(n.id) > order.indexOf(id) ? "다음 시연" : "앞 시연";
   return {
     kind: "try",
-    body: `같은 모양을 직접 풀어 봐요. 이 모양의 앞과 오른쪽을 맞바꾸면 「${captionOfCase(n.id)}」 모양에서 위 층만 ${turn} 돌아간 모양이 돼요. 그래서 그 모양은 맞바꾼 수 대신, 윗면을 먼저 돌리지 않고 바로 치는 수로 ${where} 따로 배워요. 시연처럼 모양을 만든 뒤 넣어 보세요.`,
+    body: `방금 시연한 모양을 직접 풀어 봐요. 시연처럼 모양을 만든 뒤 넣으면 돼요. 앞과 오른쪽을 맞바꾼 짝 「${captionOfCase(n.id)}」 모양은 ${where}에서 그 모양에 맞는 수로 따로 배워요.`,
     setup: { alg: c.setup },
     alg: f2lSolution(c),
     goal: GOAL,
@@ -151,9 +145,9 @@ function caseSteps(group: F2lGroupKey): LessonStep[] {
     const tryStep = partner
       ? mirrorTry(partner, first)
       : self
-        ? selfMirrorTry(id)
+        ? selfMirrorTry(id, first)
         : sameTry(id);
-    if (partner) first = false;
+    if (partner || self) first = false;
     return [demoStep(id), tryStep];
   });
 }
@@ -254,7 +248,7 @@ const up: Lesson = {
   steps: [
     {
       kind: "quiz",
-      body: `코너 블럭의 흰색이 옆을 보는 모양과 자리에 박힌 모양을 모두 풀었어요. 남은 위 층 모양은 코너 블럭이 넣을 자리 바로 위에서 흰색이 위를 보는 여덟이에요. 흰색이 위면 엣지 블럭과 바로 짝을 지을 수 없어요. 자리 올렸다 내리기로 엣지 블럭을 숨긴 사이 윗면을 돌려 코너 블럭을 옮겨요. 코너 블럭은 R이나 R'(앞과 오른쪽을 맞바꾼 모양은 F'나 F)에 실려 위 층 다른 구석으로 갈 때 방향이 돌아 흰색이 옆을 봐요. 그렇게 붙은 짝이나 붙이며 넣기 모양을 만들어요. 엣지 블럭이 코너 블럭 옆에 나란히 있으면, 엣지 블럭이 위-오른쪽이면 오른쪽 면, 위-앞이면 앞면에서 맞닿은 두 스티커를 봐요. 흰색이 위라 색이 같아도 붙은 짝은 아니에요. 색이 다르면 다른 모양처럼 엣지 블럭을 숨겨 풀어요. 색이 같으면(표의 마지막 두 모양) 코너 블럭을 먼저 자리에 넣어요. 그러면 「자리에 박힌 블럭 하나」 강에서 배운 모양이 되어 그 풀이로 바로 이어져요.`,
+      body: `코너 블럭의 흰색이 옆을 보는 모양과 자리에 박힌 모양을 모두 풀었어요. 남은 위 층 모양은 코너 블럭이 넣을 자리 바로 위에서 흰색이 위를 보는 여덟이에요. 흰색이 위면 엣지 블럭과 바로 짝을 지을 수 없어요. 자리 올렸다 내리기로 엣지 블럭을 숨긴 사이 윗면을 돌려 코너 블럭을 옮겨요. 코너 블럭은 R이나 R'(앞과 오른쪽을 맞바꾼 모양은 F'나 F)에 실려 위 층 다른 구석으로 갈 때 방향이 돌아 흰색이 옆을 봐요. 그렇게 붙은 짝이나 붙이며 넣기 모양을 만들어요. 엣지 블럭이 코너 블럭 옆에 나란히 있으면, 엣지 블럭이 위-오른쪽이면 오른쪽 면, 위-앞이면 앞면에서 맞닿은 두 스티커를 봐요. 5강 기준으로는 넷 다 가짜 짝처럼 보이지만, 흰색이 위라 6강처럼 떼어 놓지 않고 이 두 스티커로 풀이를 골라요. 색이 다르면 다른 모양처럼 엣지 블럭을 숨겨 풀어요. 색이 같으면(표의 마지막 두 모양) 코너 블럭을 먼저 자리에 넣어요. 그러면 「자리에 박힌 블럭 하나」 강에서 배운 모양이 되어 그 풀이로 바로 이어져요.`,
       setup: { alg: f2lTeach("f2l-17").setup },
       mask: MASK,
       sheet: sheetOf("f2l-up"),

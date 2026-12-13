@@ -234,6 +234,23 @@ describe("CFOP F2L 짝", () => {
     // 앞면 센터가 맞춘 큐브의 R 색, 곧 처음의 왼쪽 면이 앞에 왔다
     expect(col(s, "F")).toBe("R");
   });
+
+  it("다른 자리 쪽 글의 세 자리(앞-왼쪽 y'·뒤-오른쪽 y·뒤-왼쪽 y2)는 그 돌리기 뒤 정말 앞-오른쪽에 온다", () => {
+    const st = step(lesson, "look");
+    // 흰 면 아래로 쥔 처음 모습에서 자리마다 닿은 두 옆면의 센터 색(앞 초록 F, 오른쪽 주황 L, 왼쪽 빨강 R, 뒤 파랑 B)
+    const slots = [
+      { name: "앞-왼쪽", turn: "y'", faces: ["F", "R"] },
+      { name: "뒤-오른쪽", turn: "y", faces: ["B", "L"] },
+      { name: "뒤-왼쪽", turn: "y2", faces: ["B", "R"] },
+    ];
+    for (const sl of slots) {
+      expect(st.body, sl.name).toContain(`${sl.name} 자리는 ${sl.turn}`);
+      const s = play(3, sl.turn, stateOf(st));
+      expect([col(s, "F"), col(s, "R")].sort(), sl.name).toEqual(
+        [...sl.faces].sort(),
+      );
+    }
+  });
   // 나머지 37가지와 갈래 강 글의 주장은 f2l-teach.test.ts가 본다
 });
 

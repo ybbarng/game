@@ -19,6 +19,7 @@ import {
   f2lSolution,
   f2lStart,
   f2lTeach,
+  GREEN,
   insertMoves,
   mirrorAlg,
   mirrorNeighbor,
@@ -255,8 +256,8 @@ describe("풀이", () => {
     // 시연 쪽 글과 덩어리 글도 같은 기준을 말한다
     expect(demoShapeWords("f2l-17")).toContain("색이 달라요");
     expect(demoShapeWords("f2l-23")).toContain("색이 같아요");
-    expect(f2lTeach("f2l-17").chunks[0]?.says).toContain("색이 달라요");
-    expect(f2lTeach("f2l-23").chunks[0]?.says).toContain("색이 같아요");
+    expect(f2lTeach("f2l-17").chunks[0]?.says).toContain("색이 다르니");
+    expect(f2lTeach("f2l-23").chunks[0]?.says).toContain("색이 같으니");
   });
 
   it("맞바꾼 짝이 없는 시연 경우는 맞바꾸고 윗면을 돌리면 같은 갈래의 이웃 시연 경우가 된다(해 보기 글의 주장)", () => {
@@ -373,6 +374,37 @@ describe("갈래 강", () => {
     expect(slotOne?.choices[slotOne.answer]).toBe("코너 블럭");
     expect(up?.choices[up.answer]).toBe("위");
     expect(both?.choices[both.answer]).toBe("엣지 블럭만 뒤집혔어요");
+  });
+
+  it("첫머리 문제 해설이 말하는 자리·방향이 그림의 엔진 상태와 맞는다", () => {
+    const [side, slotOne, up, both] = F2L_GROUP_LESSONS.map((l) => {
+      const st = l.steps[0];
+      const alg = st?.setup && "alg" in st.setup ? st.setup.alg : "";
+      return {
+        why: st?.quiz?.why ?? "",
+        sh: f2lShape(play3(solvedCube(3), alg)),
+      };
+    });
+    // 흰색이 옆: 「엣지 블럭이 위-뒤에 있어」
+    expect(side?.why).toContain("엣지 블럭이 위-뒤에");
+    expect(side?.sh.edge).toBe("UB");
+    // 박힌 블럭 하나: 「흰색을 아래로 하고 넣을 자리에 들어가 있어요. 엣지 블럭은 위 층」
+    expect(slotOne?.why).toContain("흰색을 아래로 하고 넣을 자리에");
+    expect(slotOne?.why).toContain("엣지 블럭은 위 층");
+    expect([slotOne?.sh.corner, slotOne?.sh.white]).toEqual(["DFR", "D"]);
+    expect(slotOne?.sh.edge.startsWith("U")).toBe(true);
+    // 흰색이 위: 「흰 스티커가 위를 봐요」
+    expect(up?.why).toContain("흰 스티커가 위");
+    expect(up?.sh.white).toBe("U");
+    // 박힌 두 블럭: 「코너 블럭은 흰색이 아래를 보며 제대로 들어가 있고, 엣지 블럭만 뒤집혀」
+    expect(both?.why).toContain("흰색이 아래를 보며 제대로");
+    expect(both?.why).toContain("엣지 블럭만 뒤집혀");
+    expect([both?.sh.corner, both?.sh.white, both?.sh.edge]).toEqual([
+      "DFR",
+      "D",
+      "FR",
+    ]);
+    expect(both?.sh.edgeShown).not.toBe(GREEN);
   });
 
   it("갈래 표의 할 일 한 줄은 모양을 만드는 수와 넣는 수를 차례로 대어 풀이 전체가 된다", () => {

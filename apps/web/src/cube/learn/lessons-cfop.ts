@@ -5,11 +5,11 @@
 // 상황 연습(훈련)은 algs-*.ts의 상황 묶음을 쓰고, 여기는 개념을 익히는 단원이다.
 // 단계 글이 말하는 모양(짝이 붙었나 등)은 flow-advanced.test.ts가 엔진으로 확인한다.
 import { LAST_MIDDLE_FLIPPED } from "./cross-down";
+import { PAIR_CHOICES } from "./f2l-teach";
 import { flip } from "./lessons-2look";
 import { CFOP_1LLL_LESSONS } from "./lessons-cfop-1lll";
 import { OLL_LESSONS } from "./lessons-cfop-oll";
 import { PLL_LESSONS } from "./lessons-cfop-pll";
-import { PAIR_CHOICES } from "./lessons-f2l";
 import type { Course, Lesson } from "./types";
 
 // 시연용: @game/cube-ai의 solveCfop가 3×3 섞기 씨앗 21(루 소개와 같은 섞기)을 푼 단계별 수
@@ -289,7 +289,7 @@ export const f2lPair: Lesson = {
     },
     {
       kind: "look",
-      body: "앞-오른쪽이 아닌 자리에 짝을 넣을 때는 흰 면을 아래로 둔 채 큐브를 y나 y'로 통째로 돌려, 그 자리를 앞-오른쪽으로 가져온 뒤 같은 수로 넣어요. 큐브를 y'로 돌려 앞-왼쪽 자리를 앞-오른쪽으로 가져와 보세요.",
+      body: "앞-오른쪽이 아닌 자리에 짝을 넣을 때는 흰 면을 아래로 둔 채 큐브를 통째로 돌려 그 자리를 앞-오른쪽으로 가져온 뒤 같은 수로 넣어요. 앞-왼쪽 자리는 y', 뒤-오른쪽 자리는 y, 뒤-왼쪽 자리는 y2예요. 큐브를 y'로 돌려 앞-왼쪽 자리를 앞-오른쪽으로 가져와 보세요.",
       setup: { alg: "z2" },
       mask: "f2l",
       look: { color: "R", on: "F" },
