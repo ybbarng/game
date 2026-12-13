@@ -35,7 +35,7 @@ function main() {
   try {
     // 커밋을 git으로 받는다. git은 받은 객체마다 해시를 다시 계산하므로, 꺼낸 내용은 그 커밋 그대로다.
     // 커밋 하나만 받지 않고 main 이력을 받아, 고정 커밋이 main의 조상인지 먼저 본다. GitHub는 포크끼리 객체를
-    // 함께 써서 포크에만 있는 커밋도 원래 저장소 주소로 받아지기 때문이다(main을 받아서는 들어오지 않는다)
+    // 함께 써서 포크에만 있는 커밋도 원래 저장소 주소로 받아지기 때문이다(main 이력을 받으면 포크에만 있는 객체는 들어오지 않는다)
     const src = join(work, "src");
     const git = (...args) => run("git", ["-C", src, ...args]);
     run("git", ["init", "-q", src]);
@@ -44,7 +44,8 @@ function main() {
       execFileSync(
         "git",
         ["-C", src, "merge-base", "--is-ancestor", BUNGEO_COMMIT, "FETCH_HEAD"],
-        { stdio: "ignore" },
+        // git 오류 글(없는 커밋인지 등)은 로그에 남긴다
+        { stdio: ["ignore", "ignore", "inherit"] },
       );
     } catch {
       throw new Error(
