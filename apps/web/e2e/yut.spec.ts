@@ -512,49 +512,111 @@ test("윷놀이 배우기: 목표 글이 긴 미션도 미션 띠가 머리줄·
   await expectMissionStripClear(page);
 });
 
-test("윷놀이 배우기: 긴 단원 「빽도와 나기」를 몇 쪽 가다 나가면, 다시 열 때(페이지를 새로 열어도) 그 쪽부터 잇는다", async ({
-  page,
-}, info) => {
-  const bar = page.getByRole("progressbar", { name: "단원 쪽" });
-  const open = async () => {
-    await page.getByRole("button", { name: /빽도와 나기/ }).click();
-  };
+/*
+ * 긴 단원 「빽도와 나기」의 중간 진도. 1·2쪽은 설명, 3쪽은 퀴즈(답 「참먹이에 선다」), 4쪽은 미션 「말 나기」다.
+ */
+const lessonPage = (page: Page) =>
+  page.getByRole("progressbar", { name: "단원 쪽" });
+const homeAnswer = (page: Page) =>
+  page.getByRole("button", { name: "참먹이에 선다" });
+const nextPage = (page: Page) =>
+  page.getByRole("button", { name: "다음", exact: true }).click();
+
+/** 윷 배우기 목록을 새로 연다(페이지를 새로 열어 이 기기 저장소에서 진도를 읽는다) */
+async function openYutLearn(page: Page) {
   await page.goto("/yut");
   await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
-  await open();
-  await expect(bar).toHaveAttribute("aria-valuenow", "1");
-  const total = Number(await bar.getAttribute("aria-valuemax"));
-  expect(total).toBeGreaterThan(30);
-  await page.getByRole("button", { name: "다음", exact: true }).click();
-  await page.getByRole("button", { name: "다음", exact: true }).click();
+}
 
-  // 3쪽 퀴즈에서 답을 고른 채 나가면, 다시 열 때 그 퀴즈를 답하기 전 처음 상태로 보인다
-  const answer = page.getByRole("button", { name: "참먹이에 선다" });
-  await answer.click();
+const openHomeLesson = (page: Page) =>
+  page.getByRole("button", { name: /빽도와 나기/ }).click();
+
+/** 「빽도와 나기」를 처음부터 4쪽 미션까지 넘긴다 */
+async function toHomeMission(page: Page) {
+  await nextPage(page);
+  await nextPage(page);
+  await homeAnswer(page).click();
+  await nextPage(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "4");
+}
+
+test("윷놀이 배우기 「빽도와 나기」: 퀴즈 쪽에서 답을 고른 채 나갔다 다시 열면 그 퀴즈를 답하기 전 모습으로 연다", async ({
+  page,
+}) => {
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuemax", "41");
+  await nextPage(page);
+  await nextPage(page);
+  await homeAnswer(page).click();
   await expect(page.getByText("정답이에요!")).toBeVisible();
   await page.getByRole("button", { name: "단원 나가기" }).click();
-  await open();
-  await expect(bar).toHaveAttribute("aria-valuenow", "3");
-  await expect(answer).toBeEnabled();
-  await expect(page.getByText("정답이에요!")).toHaveCount(0);
 
-  // 미션 쪽에서 나가 다시 들어와도(페이지를 새로 엶) 그 미션 쪽부터 잇는다(미션은 시작 전 모습)
-  await answer.click();
-  await page.getByRole("button", { name: "다음", exact: true }).click();
-  await expect(bar).toHaveAttribute("aria-valuenow", "4");
-  await page.goto("/yut");
-  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
-  // 다음에 할 단원 표시는 그대로 안 마친 맨 앞 단원 하나다
-  await expect(
-    page.getByRole("button", { name: /빽도와 나기/ }),
-  ).toHaveAttribute("data-lesson-state", "open");
-  await open();
-  await expect(bar).toHaveAttribute("aria-valuenow", "4");
+  await openHomeLesson(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "3");
+  await expect(homeAnswer(page)).toBeEnabled();
+  await expect(page.getByText("정답이에요!")).toHaveCount(0);
+});
+
+test("윷놀이 배우기 「빽도와 나기」: 미션 쪽에서 나가 페이지를 새로 열어도 그 미션 쪽을 시작 전 모습으로 연다", async ({
+  page,
+}, info) => {
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await toHomeMission(page);
+
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "4");
   await expect(
     page.getByRole("heading", { name: "미션: 말 나기" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("yut-resume.png") });
+});
+
+test("윷놀이 배우기: 중간 진도가 있는 단원이 있어도 다음에 할 단원은 안 마친 맨 앞 단원 하나다", async ({
+  page,
+}) => {
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await toHomeMission(page);
+
+  await openYutLearn(page);
+  const states = await page
+    .locator("[data-lesson-state]")
+    .evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-lesson-state")),
+    );
+  expect(states).toEqual([
+    "next",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+  ]);
+});
+
+test("윷놀이 배우기 「빽도와 나기」: 「처음부터」는 첫 쪽에는 없고, 누르면 1쪽으로 가 나갔다 다시 열어도 1쪽이다", async ({
+  page,
+}, info) => {
+  const restart = page.getByRole("button", { name: "처음부터" });
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "1");
+  await expect(restart).toHaveCount(0);
+
+  await toHomeMission(page);
+  await page.screenshot({ path: info.outputPath("yut-restart-button.png") });
+  await restart.click();
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "1");
+  await expect(restart).toHaveCount(0);
+
+  await openYutLearn(page);
+  await openHomeLesson(page);
+  await expect(lessonPage(page)).toHaveAttribute("aria-valuenow", "1");
 });
 
 test("윷놀이 배우기: 지름길 단원 말 길 문제는 판의 가·나·다·라 표시로 서는 곳을 고른다", async ({

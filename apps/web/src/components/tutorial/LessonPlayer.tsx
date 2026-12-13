@@ -19,28 +19,29 @@ import { RichText } from "./RichText";
 
 /**
  * 한 단원: 설명 → 퀴즈 → 미션을 차례로 진행한다. 안 마친 단원은 지금 쪽 번호를 진행 기록에 남겨, 도중에 나갔다
- * 다시 열면 그 쪽부터 잇는다(퀴즈·미션 쪽은 답하기 전 처음 상태로). 마친 단원은 처음부터 연다(2026-12-13 HQ 정함)
+ * 다시 열면 그 쪽부터 잇는다(퀴즈·미션 쪽은 답하기 전 처음 상태로). 마친 단원은 처음부터 연다.
+ * 첫 쪽이 아니면 진행 막대 오른쪽 「처음부터」로 1쪽에 돌아가고 남긴 쪽을 지운다
  */
 export function LessonPlayer<View, Event, Scenario, Action>({
   tutorial,
   lessonId,
   onExit,
-  doneElsewhere = false,
+  finishedAnywhere = false,
 }: {
   tutorial: TutorialKit<View, Event, Scenario, Action>;
   lessonId: string;
   onExit: () => void;
   /**
-   * 이 진행 기록 밖에서 이미 마친 단원(여러 게임이 함께 보는 화투패 익히기를 다른 게임에서 마침).
-   * 마친 단원처럼 처음부터 열고 쪽 번호를 남기지 않는다
+   * 함께 보는 진행 기록 어디에서든 마친 단원(여러 게임이 함께 보는 화투패 익히기). 이 게임 진행 기록에는 마친
+   * 기록이 없어도 마친 단원처럼 처음부터 열고 쪽 번호를 남기지 않는다
    */
-  doneElsewhere?: boolean;
+  finishedAnywhere?: boolean;
 }) {
   const lesson = tutorial.lessons.find((l) => l.id === lessonId);
   const complete = tutorial.progress((s) => s.complete);
   const saveStep = tutorial.progress((s) => s.saveStep);
   const [index, setIndex] = useState(() =>
-    doneElsewhere
+    finishedAnywhere
       ? 0
       : resumeStep(
           tutorial.progress.getState(),
@@ -97,7 +98,15 @@ export function LessonPlayer<View, Event, Scenario, Action>({
       return;
     }
     setIndex(index + 1);
-    if (!doneElsewhere) saveStep(lesson.id, index + 1);
+    if (!finishedAnywhere) saveStep(lesson.id, index + 1);
+  };
+
+  /** 1쪽으로 돌아가고 남긴 쪽을 지운다 */
+  const restart = () => {
+    setChosen(null);
+    setStatus(null);
+    setIndex(0);
+    saveStep(lesson.id, 0);
   };
 
   const startMission = () => {
@@ -164,6 +173,15 @@ export function LessonPlayer<View, Event, Scenario, Action>({
               }}
             />
           </div>
+          {!finished && index > 0 && (
+            <button
+              type="button"
+              onClick={restart}
+              className="rounded-lg bg-white/10 px-3 py-1 text-sm"
+            >
+              처음부터
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-black/40 p-5 shadow-2xl backdrop-blur">

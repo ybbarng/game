@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 배우기 단원 중간 진도(2026-12-13 HQ 정함): 안 마친 단원은 마지막으로 본 쪽부터 잇고, 마치면 지운다.
+// 배우기 단원 중간 진도: 안 마친 단원은 마지막으로 본 쪽부터 잇고, 마치면 지운다.
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createTutorialProgress, resumeStep } from "./progress";

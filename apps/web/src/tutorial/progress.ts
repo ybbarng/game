@@ -7,12 +7,13 @@ export interface TutorialProgress {
   /** 끝낸 단원 id */
   completed: string[];
   /**
-   * 안 마친 단원에서 마지막으로 본 쪽 번호(0부터, 단원 id → 번호, 2026-12-13 더함). 단원을 다시 열면 이 쪽부터 잇는다.
-   * 옛 기록에는 없어 빈 값으로 읽히고, 모양이 틀린 값은 `resumeStep`이 버린다. 단원을 마치면 지운다
+   * 안 마친 단원에서 마지막으로 본 쪽 번호(1 이상, 단원 id → 번호). 단원을 다시 열면 이 쪽부터 잇는다.
+   * 옛 기록에는 없어 빈 값으로 읽히고, 저장소에서 읽을 때 persist `merge`(`cleanResume`)가 모양이 틀린 값을 버린다.
+   * 단원을 마치거나 첫 쪽(0)을 남기면 지운다
    */
   resume: Record<string, number>;
   complete(id: string): void;
-  /** 안 마친 단원에서 지금 본 쪽 번호를 남긴다 */
+  /** 안 마친 단원에서 지금 본 쪽 번호를 남긴다. 0이면 남긴 쪽을 지운다(처음부터 다시 볼 때) */
   saveStep(id: string, step: number): void;
   reset(): void;
 }
@@ -22,8 +23,9 @@ const validStep = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0;
 
 /**
- * 단원을 다시 열 쪽 번호: 마친 단원은 처음부터(0), 안 마친 단원은 남긴 쪽이 단원 안이면 그 쪽, 아니면 0.
- * 쪽 번호만 남기므로 퀴즈·미션 쪽은 답하기 전 처음 상태로 열린다(큐브 강 `cube/learn/progress.ts` `resumeStep`과 같은 셈)
+ * 단원을 다시 열 쪽 번호: 마친 단원은 처음부터(0), 안 마친 단원은 남긴 쪽이 단원 안이면 그 쪽, 아니면 0
+ * (단원이 짧아져 남긴 쪽이 없어졌을 때). 쪽 번호만 남기므로 퀴즈·미션 쪽은 답하기 전 처음 상태로 열린다.
+ * 값의 모양은 저장소에서 읽을 때(`cleanResume`)와 남길 때(`saveStep`) 이미 걸러 여기서는 다시 보지 않는다
  */
 export function resumeStep(
   progress: Pick<TutorialProgress, "completed" | "resume">,
@@ -31,10 +33,8 @@ export function resumeStep(
   stepCount: number,
 ): number {
   if (progress.completed.includes(lessonId)) return 0;
-  const resume: unknown = progress.resume;
-  if (typeof resume !== "object" || resume === null) return 0;
-  const at: unknown = (resume as Record<string, unknown>)[lessonId];
-  return validStep(at) && at < stepCount ? at : 0;
+  const at = progress.resume[lessonId];
+  return at !== undefined && at < stepCount ? at : 0;
 }
 
 /** 저장소에서 읽은 `resume`에서 쓸 만한 쪽 번호만 남긴다(옛 기록에는 없다) */
