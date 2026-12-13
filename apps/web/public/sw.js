@@ -30,9 +30,17 @@ const NO_STORE_PREFIXES = ["/signal/", "/stardraw-api/"];
 const HASHED_PREFIXES = ["/_next/static/", "/bungeo/assets/"];
 /**
  * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 끊겼을 때 그 페이지 저장본이 없으면
- * 첫 화면(Next 껍데기)으로 바꿔 내지 않는다: 그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다
+ * 첫 화면(Next 껍데기)으로 바꿔 내지 않는다: 그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다.
+ * 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다
  */
-const SEPARATE_APP_PREFIXES = ["/bungeo/"];
+const SEPARATE_APPS = ["/bungeo"];
+const isSeparateApp = (pathname) =>
+  SEPARATE_APPS.some(
+    (app) =>
+      pathname === app ||
+      pathname === `${app}.html` ||
+      pathname.startsWith(`${app}/`),
+  );
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -114,9 +122,7 @@ self.addEventListener("fetch", (event) => {
   const key = keyOf(url);
 
   if (request.mode === "navigate") {
-    const separate = SEPARATE_APP_PREFIXES.some((prefix) =>
-      url.pathname.startsWith(prefix),
-    );
+    const separate = isSeparateApp(url.pathname);
     event.respondWith(
       networkFirst(request, key).catch(() =>
         separate
