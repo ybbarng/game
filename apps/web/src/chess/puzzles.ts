@@ -32,8 +32,8 @@ export type ChessPuzzle = {
   | {
       kind: "tactic";
       tactic: Tactic;
-      /** 주된 수순 첫 두 수(갇힌 기물·길 비우기, 해설이 한 줄로 말한다. 시험이 기물 값만 센 탐색과 같은지 본다) */
-      line?: MainLine;
+      /** 주된 수순 첫 두 수(해설 마지막 줄이 말한다. 시험이 기물 값만 센 탐색과 같은지 본다) */
+      line: MainLine;
     }
   | { kind: "endgame" }
   | { kind: "outside" }
@@ -273,41 +273,109 @@ const DOUBLE_CHECK: readonly ThemedRaw[] = [
  * 전술 문제: 엔진으로 찾은 장면이다. tactics.test.ts가 모든 문제를 다시 확인한다.
  * - 정답 수가 그 전술 모양이다(`tacticsOf`)
  * - 세 수(흑·백·흑) 앞과 잡기 끝까지 읽으면 정답이 기물을 폰 둘 이상 얻고, 다른 수는 정답보다 폰 둘 이상 못하다
- * 그냥 공짜 기물을 잡는 수는 정답에서 뺐다.
+ * - 기물 값만 센 탐색(material-line.ts)으로도 흑이 어떻게 받든 기물을 폰 둘 이상 얻고 메이트로 끝나지 않는다
+ * - 흑이 어떻게 받아도 전술이 노린 흑 기물을 잡는 백 수가 기물 셈으로 폰 둘 이상에 닿는다(`tacticLine`)
+ * 그냥 공짜 기물을 잡는 수는 정답에서 뺐다. `line`은 흑의 가장 좋은 받기와 그 뒤 전술이 노린 기물을 잡는 백 수이다(해설 마지막
+ * 줄이 말하고, 시험이 탐색과 같은지 본다). 기준이나 판 조건에 걸린 문제는 2026-12-13 고르기 도구로 다시 골랐다(docs/26 6절
+ * 「기존 전술 묶음 다시 고르기」).
  */
 const TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly Raw[];
+  puzzles: readonly (Raw & { line: MainLine })[];
 }[] = [
   {
     tactic: "fork",
     summary:
       "한 기물로 두 곳을 함께 노려요. 흑은 하나만 지킬 수 있어요. 이런 수를 포크라고 해요.",
     puzzles: [
-      { fen: "7k/8/8/Pp1Q4/8/1K1n4/3p4/5b2 w - - 0 30", solution: "Qh1+" },
-      { fen: "8/7k/7r/1N6/5b2/2K2B2/Q7/8 w - - 0 30", solution: "Qf7+" },
-      { fen: "5R2/8/B2nk1q1/8/8/5K2/6NR/8 w - - 0 30", solution: "Nf4+" },
-      { fen: "8/1k6/8/6p1/6rb/8/1P1Q4/5K2 w - - 0 30", solution: "Qd7+" },
-      { fen: "4n3/5b2/2k5/8/6p1/1P1R1NK1/7P/8 w - - 0 30", solution: "Ne5+" },
-      { fen: "8/6B1/k7/8/7r/8/2R1n1K1/8 w - - 0 30", solution: "Ra2+" },
-      { fen: "8/8/n5k1/8/1R1N4/8/Kp6/8 w - - 0 30", solution: "Rb6+" },
-      { fen: "1q5k/8/1N5n/3B4/8/8/5K1N/2R5 w - - 0 30", solution: "Rc8+" },
+      {
+        fen: "7k/8/8/Pp1Q4/8/1K1n4/3p4/5b2 w - - 0 30",
+        solution: "Qh1+",
+        line: ["Kg7", "Qxf1", "some"],
+      },
+      {
+        fen: "8/7k/7r/1N6/5b2/2K2B2/Q7/8 w - - 0 30",
+        solution: "Qf7+",
+        line: ["Kh8", "Qxf4"],
+      },
+      {
+        fen: "5R2/8/B2nk1q1/8/8/5K2/6NR/8 w - - 0 30",
+        solution: "Nf4+",
+        line: ["Ke5", "Nxg6+", "every"],
+      },
+      {
+        fen: "8/1k6/8/6p1/6rb/8/1P1Q4/5K2 w - - 0 30",
+        solution: "Qd7+",
+        line: ["Kb6", "Qxg4", "every"],
+      },
+      {
+        fen: "4n3/5b2/2k5/8/6p1/1P1R1NK1/7P/8 w - - 0 30",
+        solution: "Ne5+",
+        line: ["Kc5", "Nxf7", "some"],
+      },
+      {
+        fen: "1KN1B3/5p2/2Q2R2/8/8/k6q/8/8 w - - 0 30",
+        solution: "Rf3+",
+        line: ["Qxf3", "Qxf3+"],
+      },
+      {
+        fen: "8/8/n5k1/8/1R1N4/8/Kp6/8 w - - 0 30",
+        solution: "Rb6+",
+        line: ["Kh5", "Rxa6", "every"],
+      },
+      {
+        fen: "1q5k/8/1N5n/3B4/8/8/5K1N/2R5 w - - 0 30",
+        solution: "Rc8+",
+        line: ["Qxc8", "Nxc8"],
+      },
     ],
   },
   {
     tactic: "pin",
     summary:
-      "기물은 퀸, 룩, 비숍과 나이트, 폰 차례로 값이 높아요. 내 룩·비숍·퀸이 한 줄로 흑 기물을 노리는데 그 너머 같은 줄에 값이 더 높은 흑 기물이 있으면, 앞 기물이 비킬 때 뒤 기물이 잡혀요. 뒤가 킹이면 앞 기물은 아예 비킬 수 없어요. 이렇게 앞 기물을 그 자리에 묶는 수를 핀이라고 해요.",
+      "기물은 퀸, 룩, 비숍과 나이트, 폰 차례로 값이 높아요. 내 룩·비숍·퀸이 한 줄로 흑 기물을 노리는데 그 너머 같은 줄에 값이 더 높은 흑 기물이 있으면, 앞 기물이 비킬 때 뒤 기물이 잡혀요. 뒤가 킹이면 앞 기물은 그 줄을 벗어날 수 없고, 움직여도 그 줄 위로만 갈 수 있어요. 이렇게 앞 기물을 그 줄에 묶는 수를 핀이라고 해요.",
     puzzles: [
-      { fen: "8/2b4k/8/3b4/8/R4p2/5R2/2K5 w - - 0 30", solution: "Ra7" },
-      { fen: "3bk3/5b2/8/8/8/6K1/8/2RR4 w - - 0 30", solution: "Rc8" },
-      { fen: "8/8/2k2n2/4p3/6R1/6P1/7K/8 w - - 0 30", solution: "Rg6" },
-      { fen: "4kq2/8/8/p7/4P2R/7R/1K6/5n1B w - - 0 30", solution: "Rh8" },
-      { fen: "1b6/8/7k/8/8/4r3/1B6/4R1K1 w - - 0 30", solution: "Bc1" },
-      { fen: "6k1/4p3/8/6nP/8/R7/2K5/8 w - - 0 30", solution: "Rg3" },
-      { fen: "5Bk1/8/1p2r3/1p6/3pB3/8/1K6/2N5 w - - 0 30", solution: "Bd5" },
-      { fen: "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30", solution: "Bb2" },
+      {
+        fen: "8/2b4k/8/3b4/8/R4p2/5R2/2K5 w - - 0 30",
+        solution: "Ra7",
+        line: ["Kh6", "Rxc7", "some"],
+      },
+      {
+        fen: "3bk3/5b2/8/8/8/6K1/8/2RR4 w - - 0 30",
+        solution: "Rc8",
+        line: ["Kf8", "Rcxd8+", "some"],
+      },
+      {
+        fen: "8/8/2k2n2/4p3/6R1/6P1/7K/8 w - - 0 30",
+        solution: "Rg6",
+        line: ["Kd6", "Rxf6+", "every"],
+      },
+      {
+        fen: "4kq2/8/8/p7/4P2R/7R/1K6/5n1B w - - 0 30",
+        solution: "Rh8",
+        line: ["Qxh8+", "Rxh8+", "some"],
+      },
+      {
+        fen: "4n3/8/6k1/8/8/K7/4P1n1/2R5 w - - 0 30",
+        solution: "Rg1",
+        line: ["Nf6", "Rxg2+", "every"],
+      },
+      {
+        fen: "6k1/4p3/8/6nP/8/R7/2K5/8 w - - 0 30",
+        solution: "Rg3",
+        line: ["Kh8", "Rxg5", "some"],
+      },
+      {
+        fen: "2R5/1p3K2/8/3n3k/8/8/3P4/8 w - - 0 30",
+        solution: "Rc5",
+        line: ["b6", "Rxd5+", "some"],
+      },
+      {
+        fen: "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30",
+        solution: "Bb2",
+        line: ["Qxb2+", "Kxb2", "some"],
+      },
     ],
   },
   {
@@ -315,13 +383,41 @@ const TACTIC_SETS: readonly {
     summary:
       "내 룩·비숍·퀸으로 흑 킹이나 퀸을 한 줄로 노려 비키게 하고, 그 너머 같은 줄에 있던 흑 기물을 잡아요. 핀과 반대로 앞에 값이 더 높은 기물이 있어요. 이런 수를 스큐어라고 해요.",
     puzzles: [
-      { fen: "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30", solution: "Rb8+" },
-      { fen: "3r4/1p6/3k4/7Q/8/4P3/2R5/6K1 w - - 0 30", solution: "Rd2+" },
-      { fen: "8/8/1B3k2/8/5p1r/2N5/4K1b1/1N6 w - - 0 30", solution: "Bd8+" },
-      { fen: "5bq1/8/1B1k4/5Q2/8/P5p1/1n2K3/7R w - - 0 30", solution: "Bc5+" },
-      { fen: "5R2/r4P2/7k/2P3p1/p7/1R2p3/7b/3K4 w - - 0 30", solution: "Rh8+" },
-      { fen: "b1k5/8/1p6/1P5B/8/1K6/1Q6/8 w - - 0 30", solution: "Qh8+" },
-      { fen: "7r/6k1/6Pp/2P5/5B2/8/8/3K4 w - - 0 30", solution: "Be5+" },
+      {
+        fen: "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30",
+        solution: "Rb8+",
+        line: ["Kd7", "Rxe8"],
+      },
+      {
+        fen: "8/4Q3/K7/8/5k1P/8/3b4/8 w - - 0 30",
+        solution: "Qg5+",
+        line: ["Kf3", "Qxd2", "every"],
+      },
+      {
+        fen: "8/8/1B3k2/8/5p1r/2N5/4K1b1/1N6 w - - 0 30",
+        solution: "Bd8+",
+        line: ["Kg6", "Bxh4", "every"],
+      },
+      {
+        fen: "5bq1/8/1B1k4/5Q2/8/P5p1/1n2K3/7R w - - 0 30",
+        solution: "Bc5+",
+        line: ["Kc6", "Bxf8", "every"],
+      },
+      {
+        fen: "8/8/3b1p2/7Q/5k2/8/R5K1/8 w - - 0 30",
+        solution: "Qh2+",
+        line: ["Kg4", "Qxd6", "some"],
+      },
+      {
+        fen: "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
+        solution: "Rg2+",
+        line: ["Kh7", "Rxg8", "every"],
+      },
+      {
+        fen: "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
+        solution: "Qb6+",
+        line: ["Kf3", "Qxg1"],
+      },
     ],
   },
   {
@@ -329,43 +425,100 @@ const TACTIC_SETS: readonly {
     summary:
       "내 룩·비숍·퀸의 길을 막고 있던 내 기물이 비키면, 그 길이 열려 흑 기물을 노리게 돼요. 비킨 기물도 다른 곳을 노려서, 흑은 두 노림을 한 번에 막지 못해요. 이런 수를 발견 공격이라고 해요.",
     puzzles: [
-      { fen: "8/k7/8/8/7p/r1B1RR2/8/3K4 w - - 0 30", solution: "Bd4+" },
-      { fen: "8/1k6/1P2R3/2q2B1R/2p4n/8/8/7K w - - 0 30", solution: "Be4+" },
-      { fen: "8/5k2/2R5/4p3/2N3nP/3R4/2q5/7K w - - 0 30", solution: "Nd6+" },
-      { fen: "2k3r1/n2b4/8/2PQ4/8/8/B2KP3/8 w - - 0 30", solution: "Qa8+" },
-      { fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30", solution: "Bc4+" },
-      { fen: "b7/7k/8/7P/2q2p2/1P1R4/2Q3bK/r7 w - - 0 30", solution: "Rd7+" },
-      { fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30", solution: "Rb5+" },
+      {
+        fen: "8/k7/8/8/7p/r1B1RR2/8/3K4 w - - 0 30",
+        solution: "Bd4+",
+        line: ["Kb7", "Rxa3", "every"],
+      },
+      {
+        fen: "6K1/3R4/8/1P6/1r1N4/3k4/n6q/3B4 w - - 0 30",
+        solution: "Nf3+",
+        line: ["Ke3", "Nxh2", "some"],
+      },
+      {
+        fen: "8/5k2/2R5/4p3/2N3nP/3R4/2q5/7K w - - 0 30",
+        solution: "Nd6+",
+        line: ["Kg7", "Rxc2", "every"],
+      },
+      {
+        fen: "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
+        solution: "Bf8+",
+        line: ["Kxf8", "Rxa5", "every"],
+      },
+      {
+        fen: "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
+        solution: "Bc4+",
+        line: ["Kf6", "Bxd3"],
+      },
+      {
+        fen: "8/q7/8/4Pk2/2N2r2/2K5/B7/R7 w - - 0 30",
+        solution: "Bb1+",
+        line: ["Kg5", "Rxa7", "some"],
+      },
+      {
+        fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
+        solution: "Rb5+",
+        line: ["Ke7", "Rxf5"],
+      },
     ],
   },
 ];
 
 /*
  * 전술 더하기의 기물을 얻는 문제(2026-12-08). 위 「전술 더하기」 머리말처럼 직접 만든 판이고,
- * tactics-more-*.test.ts가 모양(`tacticsOf`)과 엔진 값 차를 다시 확인한다.
+ * tactics-more-*.test.ts가 모양(`tacticsOf`)과 엔진 값 차, 기물 셈과 주된 수순(`line`, 위 전술 문제와 같음)을 다시 확인한다.
  */
 const MORE_TACTIC_SETS: readonly {
   tactic: Tactic;
   summary: string;
-  puzzles: readonly Raw[];
+  puzzles: readonly (Raw & { line: MainLine })[];
 }[] = [
   {
     tactic: "undermining",
     summary:
       "흑 기물 하나가 다른 흑 기물을 지키고 있으면, 지켜지는 기물을 잡아도 지키던 기물이 그 칸에서 내 기물을 다시 잡아요. 이렇게 잡힌 칸에서 다시 잡는 것을 되잡는다고 해요. 그럴 때는 지키는 기물을 먼저 잡아요. 흑이 어떤 기물로 되잡아도 지켜지던 기물은 지키는 흑 기물 없이 남아요. 이렇게 지키는 기물을 잡아 없애는 수를 지키는 기물 없애기라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물을 잃은 다른 기물에서 나와요.",
     puzzles: [
-      // 룩으로 지키는 기물을 잡는다
-      { fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30", solution: "Rxe2" },
-      { fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30", solution: "Rxf6+" },
-      { fen: "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30", solution: "Rxe4" },
-      // 나이트로
-      { fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30", solution: "Nxd3" },
-      // 비숍으로
-      { fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30", solution: "Bxf3+" },
-      { fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30", solution: "Bxd4+" },
-      { fen: "R3r3/2k1nn2/2b5/8/4BK2/5R2/8/8 w - - 0 30", solution: "Bxc6" },
-      // 퀸으로
-      { fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30", solution: "Qxb3" },
+      // 룩·비숍·퀸으로 지키는 기물을 잡는다(일곱째는 2026-12-13 다시 고른 판, docs/26 6절 「기존 전술 묶음 다시 고르기」)
+      {
+        fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30",
+        solution: "Rxe2",
+        line: ["Bxe2", "Bxe1", "some"],
+      },
+      {
+        fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30",
+        solution: "Rxf6+",
+        line: ["Kxf6", "Kxh4", "some"],
+      },
+      {
+        fen: "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30",
+        solution: "Rxe4",
+        line: ["Nxe4", "Rxg4"],
+      },
+      {
+        fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
+        solution: "Nxd3",
+        line: ["Rb5", "Nf2", "some"],
+      },
+      {
+        fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
+        solution: "Bxf3+",
+        line: ["Kxf3", "Kxd4"],
+      },
+      {
+        fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30",
+        solution: "Bxd4+",
+        line: ["Kxd4", "Qxc2", "some"],
+      },
+      {
+        fen: "2R5/B7/3b4/1k6/8/3n4/2n5/2r2RK1 w - - 0 30",
+        solution: "Rxc1",
+        line: ["Nxc1", "Rxc2"],
+      },
+      {
+        fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
+        solution: "Qxb3",
+        line: ["Rbxb3", "Kxf7", "some"],
+      },
     ],
   },
   {
@@ -373,14 +526,46 @@ const MORE_TACTIC_SETS: readonly {
     summary:
       "흑 기물 하나가 혼자서 두 기물을 지키는 일이 있어요. 그중 하나를 잡으면 그 칸을 되잡을 수 있는 흑 기물은 지키던 그 기물 하나뿐이에요. 되잡으러 가면 다른 하나는 지키는 기물 없이 남아요. 되잡지 않으면 잡힌 기물만큼 흑이 손해를 봐요. 이렇게 한 기물에 지킬 일을 너무 많이 맡겨 무너뜨리는 수를 과부하라고 해요. 처음 잡는 흑 기물은 되잡히면 잡기만으로는 이득이 없어요. 이득은 지키는 기물이 떠난 다른 기물에서 나와요.",
     puzzles: [
-      { fen: "8/5N2/1n3R2/1R6/k1n5/6K1/1r6/8 w - - 0 30", solution: "Rxb2" },
-      { fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30", solution: "Rxa5" },
-      { fen: "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30", solution: "Rxd6" },
-      { fen: "7k/8/R3KN2/7b/8/8/r6r/7B w - - 0 30", solution: "Rxa2" },
-      { fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30", solution: "Rxd5" },
-      { fen: "4Q3/N3qrN1/8/5r2/8/7K/8/6k1 w - - 0 30", solution: "Qxe7" },
-      { fen: "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30", solution: "Qxa8" },
-      { fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30", solution: "Bxe1" },
+      {
+        fen: "8/5N2/1n3R2/1R6/k1n5/6K1/1r6/8 w - - 0 30",
+        solution: "Rxb2",
+        line: ["Nxb2", "Rxb6"],
+      },
+      {
+        fen: "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
+        solution: "Rxa5",
+        line: ["Qxa5", "Kxf1"],
+      },
+      {
+        fen: "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
+        solution: "Rxd6",
+        line: ["Qxd6+", "Kxg5"],
+      },
+      {
+        fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
+        solution: "Bxd5",
+        line: ["Kh6", "Bxb7"],
+      },
+      {
+        fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
+        solution: "Rxd5",
+        line: ["Bxd5", "Kxg6"],
+      },
+      {
+        fen: "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
+        solution: "Rxa3+",
+        line: ["Qxa3", "Qxf6+"],
+      },
+      {
+        fen: "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30",
+        solution: "Qxa8",
+        line: ["Rxa8", "Bxb6", "some"],
+      },
+      {
+        fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
+        solution: "Bxe1",
+        line: ["Rxe1", "Kxh7", "some"],
+      },
     ],
   },
   {
@@ -388,14 +573,46 @@ const MORE_TACTIC_SETS: readonly {
     summary:
       "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
     puzzles: [
-      { fen: "7K/8/7P/6Q1/1k2p3/4B3/2r3b1/8 w - - 0 30", solution: "Bd2+" },
-      { fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30", solution: "Bc4+" },
-      { fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30", solution: "Ne2+" },
-      { fen: "8/6N1/7k/q2pn1r1/8/8/2Q2K2/4R3 w - - 0 30", solution: "Nf5+" },
-      { fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30", solution: "Nc4+" },
-      { fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30", solution: "Ne4+" },
-      { fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30", solution: "Rf3+" },
-      { fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30", solution: "Nc3+" },
+      {
+        fen: "K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30",
+        solution: "Ne3+",
+        line: ["Kb3", "Bxf4", "some"],
+      },
+      {
+        fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
+        solution: "Bc4+",
+        line: ["Kc5", "Bxf4"],
+      },
+      {
+        fen: "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
+        solution: "Ne2+",
+        line: ["Ke5", "Rxg4"],
+      },
+      {
+        fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
+        solution: "Nf7+",
+        line: ["Kh5", "Rxc7", "some"],
+      },
+      {
+        fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
+        solution: "Nc4+",
+        line: ["Kb5", "Rxe6", "some"],
+      },
+      {
+        fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
+        solution: "Ne4+",
+        line: ["Kc4", "Qxf3", "some"],
+      },
+      {
+        fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
+        solution: "Rf3+",
+        line: ["Kg5", "Qxg2"],
+      },
+      {
+        fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
+        solution: "Nc3+",
+        line: ["Kb2", "Kxe5", "some"],
+      },
     ],
   },
   {
@@ -403,14 +620,46 @@ const MORE_TACTIC_SETS: readonly {
     summary:
       "잡을 수 있는 흑 기물이 있으면 바로 잡고 싶어져요. 하지만 그 전에 체크를 하면 흑은 체크부터 풀어야 해요. 그사이 잡을 기물은 그대로 남아 있어서, 체크한 뒤에 잡아도 늦지 않아요. 이 묶음에서는 체크부터 두는 쪽이 바로 잡는 쪽보다 더 많이 얻어요. 이렇게 뻔한 수 앞에 상대가 꼭 받아야 하는 수를 끼워 넣는 것을 중간 수라고 해요.",
     puzzles: [
-      { fen: "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30", solution: "Be3+" },
-      { fen: "3n4/2BK4/8/8/1k2B3/8/8/6q1 w - - 0 30", solution: "Bd6+" },
-      { fen: "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30", solution: "Bb4+" },
-      { fen: "3q1k2/8/8/8/8/3N2RK/8/2n5 w - - 0 30", solution: "Rf3+" },
-      { fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30", solution: "Rf6+" },
-      { fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30", solution: "Ng1+" },
-      { fen: "8/8/1N6/k5p1/6R1/3n4/4K3/8 w - - 0 30", solution: "Nc4+" },
-      { fen: "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30", solution: "Qa7+" },
+      {
+        fen: "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30",
+        solution: "Be3+",
+        line: ["Kc4", "Kxc8"],
+      },
+      {
+        fen: "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
+        solution: "Qb7+",
+        line: ["Kg6", "Rxg3"],
+      },
+      {
+        fen: "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30",
+        solution: "Bb4+",
+        line: ["Kf1", "Rxb6", "every"],
+      },
+      {
+        fen: "8/q7/8/7B/5k1N/2K3n1/R3Q3/8 w - - 0 30",
+        solution: "Qg4+",
+        line: ["Ke5", "Rxa7"],
+      },
+      {
+        fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
+        solution: "Rf6+",
+        line: ["Kg3", "Bxh7", "some"],
+      },
+      {
+        fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
+        solution: "Ng1+",
+        line: ["Kg3", "Kxh6"],
+      },
+      {
+        fen: "8/8/1N6/k5p1/6R1/3n4/4K3/8 w - - 0 30",
+        solution: "Nc4+",
+        line: ["Kb5", "Kxd3", "every"],
+      },
+      {
+        fen: "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
+        solution: "Qa7+",
+        line: ["Kb4", "Bxe5", "some"],
+      },
     ],
   },
 ];
@@ -429,47 +678,47 @@ const STATIC_TACTIC_SETS: readonly {
   {
     tactic: "trapped",
     summary:
-      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 그대로 있어도 어디로 옮겨도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노리려는 흑 기물이 갈 수 있는 칸을 하나씩 짚으며, 그 칸을 내 기물이 노리는지 봐요. 갇힌 기물은 도망칠 칸이 없어 흑이 살리기 어려워요. 그래서 흑은 그 기물이 잡히기 전에 내 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 맞힌 뒤 해설의 마지막 줄은 흑이 가장 좋게 받았을 때 이어지는 수예요.",
+      "흑 기물을 노려도 보통은 다른 칸으로 피하면 그만이에요. 그런데 그 기물이 갈 수 있는 칸마다 내 기물이 노리고 있으면, 그대로 있어도 어디로 옮겨도 잡혀요. 이렇게 도망칠 곳이 없는 기물을 갇힌 기물이라고 해요. 노리려는 흑 기물이 갈 수 있는 칸을 하나씩 짚으며, 그 칸을 내 기물이 노리는지 봐요. 갇힌 기물은 도망칠 칸이 없어 흑이 살리기 어려워요. 그래서 흑은 그 기물이 잡히기 전에 내 기물을 하나라도 잡아 손해를 줄이려 하기도 해요. 이렇게 어차피 잡힐 기물로 먼저 잡는 수를 데스페라도라고 해요. 맞힌 뒤 해설의 마지막 줄은 흑이 받은 뒤 이어지는 수예요.",
     puzzles: [
       {
         fen: "b2K4/8/1R6/1N1k4/2R5/4P1n1/8/1N6 w - - 0 30",
         solution: "Rc8",
-        line: ["Bc6", "Rcxc6"],
+        line: ["Bc6", "Rcxc6", "some"],
       },
       {
         fen: "8/8/1n6/3Q2n1/3K2k1/P1B5/8/8 w - - 0 30",
         solution: "Qc6",
-        line: ["Nc4", "Qxc4"],
+        line: ["Nc4", "Qxc4", "some"],
       },
       {
         fen: "3n4/2k3N1/8/3P4/2N5/6b1/2PB4/6K1 w - - 0 30",
         solution: "Nf5",
-        line: ["Nf7", "Nxg3"],
+        line: ["Nf7", "Nxg3", "some"],
       },
       {
-        fen: "8/5Q2/2K5/6n1/p7/3N4/2k5/5N2 w - - 0 30",
-        solution: "Qf5",
-        line: ["Nh3", "Qxh3"],
+        fen: "8/4R3/8/8/5k2/1Q6/6n1/3K4 w - - 0 30",
+        solution: "Qh3",
+        line: ["Kg5", "Qxg2+", "every"],
       },
       {
         fen: "n1K5/8/8/1p3P2/8/7k/8/1B6 w - - 0 30",
         solution: "Kb7",
-        line: ["Nb6", "Kxb6"],
+        line: ["Nb6", "Kxb6", "every"],
       },
       {
         fen: "3b4/8/5p2/1K6/1Q6/8/2k5/3n4 w - - 0 30",
         solution: "Qd6",
-        line: ["Be7", "Qxe7"],
+        line: ["Be7", "Qxe7", "some"],
       },
       {
         fen: "8/n7/P2K4/2P5/4Q3/k7/8/8 w - - 0 30",
         solution: "Qb7",
-        line: ["Nb5+", "Qxb5"],
+        line: ["Ka2", "Qxa7", "some"],
       },
       {
         fen: "6n1/3k4/8/3K4/P7/8/5n2/7Q w - - 0 30",
         solution: "Qf3",
-        line: ["Nh6", "Qxf2"],
+        line: ["Nh6", "Qxf2", "some"],
       },
     ],
   },
@@ -494,9 +743,9 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Qxa2", "Qxa2+"],
       },
       {
-        fen: "2R5/1q2N3/7r/2Q2R2/6K1/8/k5bp/8 w - - 0 30",
-        solution: "Qa5+",
-        line: ["Kb1", "Rb5+"],
+        fen: "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
+        solution: "Rf5+",
+        line: ["Ke7", "Nd5+"],
       },
     ],
   },
