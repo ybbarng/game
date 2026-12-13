@@ -408,6 +408,24 @@ test(
   },
 );
 
+test("하트 배우기 넘기기 설명: 정석 네 가지(♠Q를 쥐었거나 낮은 ♠가 적으면 ♠A·K)가 화면 크기마다 보인다", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  await page.goto("/hearts");
+  await page.getByRole("button", { name: /하트 배우기/ }).click();
+  await page.getByRole("button", { name: /카드 넘기기/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page.getByText("무엇을 넘길까")).toBeVisible();
+  await expect(
+    page.getByText(/스페이드 Q를 쥐었거나 낮은 스페이드가 적으면 넘겨요/),
+  ).toBeVisible();
+  await page.screenshot({
+    path: `test-results/hearts-pass-explain-${info.project.name}.png`,
+    fullPage: true,
+  });
+});
+
 test("무늬 표기: 기본은 그림, 옵션에서 이름·첫 글자로 바꾼다", async ({
   page,
 }) => {
