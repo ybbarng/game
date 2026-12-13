@@ -26,7 +26,7 @@ describe("마이티 초급 2·3 장면 고르기", () => {
     console.log(
       `묻기 ${picked.bury.length}개, 프렌드 ${picked.friend.length}개, ${Math.round(performance.now() - started)}ms`,
     );
-    console.log(JSON.stringify(picked.tally));
+    console.log(JSON.stringify(picked.survey));
     const record = JSON.parse(
       JSON.stringify({
         source: basicsSourceHash(),

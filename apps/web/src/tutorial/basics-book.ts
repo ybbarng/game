@@ -1,6 +1,6 @@
 /*
- * 마이티 초급 2 「바닥 카드 묻기」·초급 3 「프렌드 고르기」의 정석 술어(docs/60-curriculum-mighty.md 2-2절, 2026-12-13 HQ 정함:
- * 정석이 답을 하나로 정하는 칸만 정석 답으로 채점한다).
+ * 마이티 초급 2 「바닥 카드 묻기」·초급 3 「프렌드 고르기」의 정석 술어. 정석으로 채점하는 기준(정석이 답을 하나로 정하는
+ * 칸만, 고수 컴퓨터와 갈리는 칸은 빼기)은 docs/60-curriculum-mighty.md 초급 2·3에 있다.
  *
  * 정석 출처는 docs/09-ai-strategy.md 1절 표다. 이 파일은 그 표의 줄만 술어로 옮긴다.
  * - 바닥 카드 줄: 숫자만 보고 버리지 않는다. 한 무늬를 비우거나 A·아주 낮은 카드 한 장만 남겨 간을 칠 수 있게.
@@ -172,6 +172,20 @@ export function friendCell(
   if (has(mighty) && has(JOKER) && !has(ace) && otherAce(rules, scene))
     return "aceThird";
   return null;
+}
+
+/**
+ * 내 손에 있는 센 카드: 마이티 → 조커 → 기루다 A → 기루다가 아닌 A(무늬 차례 ♠◆♥♣) 차례로 내 손에 있는 첫 장.
+ * 이름 붙은 틀린 생각 「내 손을 안 본다」(센 카드를 고르면서 그 카드가 내 손에 있는지 보지 않는다)가 부르는 카드다
+ */
+export function heldStrong(rules: RuleSet, scene: FriendScene): Card | null {
+  const order: Card[] = [
+    mightyOf(rules, scene.kiruda),
+    JOKER,
+    kirudaAce(scene.kiruda),
+    ...otherSuits(scene.kiruda).map((s) => `${s}A` as Card),
+  ];
+  return order.find((c) => scene.hand.includes(c)) ?? null;
 }
 
 /** 기루다가 아닌 무늬의 A 가운데 부를 수 있는 첫 장(마이티는 뺀다) */
