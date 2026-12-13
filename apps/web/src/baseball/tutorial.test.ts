@@ -257,8 +257,9 @@ describe("「남은 후보 화면 쓰기」 미션", () => {
     expect(mission.objective).toContain(`**${longest}번 안에**`);
     const body =
       SCREEN_EXPLAIN.kind === "explain" ? SCREEN_EXPLAIN.body.join(" ") : "";
-    expect(body).toContain(`**${longest}번** 안에 맞혀요`);
-    expect(body).toContain(`비밀 수 ${all.length}개를 모두 ${longest}번 안에`);
+    expect(body).toContain(
+      `비밀 수 ${all.length}개를 모두 **${longest}번** 안에 맞혀요`,
+    );
   });
 
   it("③대로 물으면 가장 오래 걸리는 비밀 수도 마지막 물음에서 성공하고, 한 번 더 걸리면 실패한다", () => {

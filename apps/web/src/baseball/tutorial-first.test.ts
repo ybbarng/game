@@ -227,7 +227,7 @@ describe("첫 질문 표: 늘어놓아 센 값과 같다", () => {
     );
     const n = direct(TABLE_RULES, TABLE_GUESS, EXAMPLE_TARGET);
     expect(body).toContain(
-      `스트라이크인 숫자 3가지 × 볼인 숫자 남은 2가지 × 볼이 갈 자리 1가지 × 남은 한 자리 6가지 = ${n}개예요`,
+      `스트라이크인 숫자 3가지 × 남은 숫자 가운데 볼인 숫자 2가지 × 볼이 갈 자리 1가지 × 남은 한 자리 6가지 = ${n}개예요`,
     );
   });
 
