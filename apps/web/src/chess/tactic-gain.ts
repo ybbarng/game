@@ -299,28 +299,39 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
     const b = richestCapture(n2, blacks);
     if (b && n2.board[b.to] !== "") {
       // 후보 수순: 흑의 잡기만, 그 뒤 백의 잡기까지, 백의 체크에 흑의 수가 하나뿐이면 그 뒤 백의 잡기까지(clearance-2 Rxe4 Bg1+
-      // Qf2 Bxf2+). 해설이 말하는 주고받은 기물 값이 탐색 값을 넘지 않는 후보 가운데 그 값이 가장 큰 것(같으면 짧은 것)을 든다.
-      // 넘으면 그 뒤 흑이 되찾는 것을 빠뜨려 이득을 부풀린다(interference-7 Qxg4+ Qxg4+ 뒤 Kxg4). 모자라는 것은 그 뒤 더 얻는
-      // 것(폰 승급 등)이라 말하지 않아도 된다
+      // Qf2 Bxf2+), 그 잡기 뒤에도 흑의 수가 하나뿐이면 백이 한 번 더 잡는 수까지(Kd2 Qxe4). 해설이 말하는 주고받은 기물 값이
+      // 탐색 값과 같은 후보 가운데 가장 짧은 것을 든다. 넘으면 그 뒤 흑이 되찾는 것을 빠뜨려 이득을 부풀리고(interference-7
+      // Qxg4+ Qxg4+ 뒤 Kxg4), 모자라면 해설이 말하는 셈과 「흑이 어떻게 받아도 얻는 것은 같아요」 같은 말이 어긋난다(skewer-6
+      // Kxg8 뒤 백 폰 승급, 2026-12-14 처음 보는 독자 점검). 같은 후보가 없으면 되찾는 수를 말하지 않는다
       const n3 = applyMove(n2, b);
       const bestOf = (p: Position, moves: readonly Move[]) =>
         moves.filter((m) => -materialValue(applyMove(p, m), 0) === v);
+      const takes = (p: Position) =>
+        richestCapture(
+          p,
+          bestOf(
+            p,
+            legalMoves(p).filter((m) => p.board[m.to] !== ""),
+          ),
+        );
       const candidates: Move[][] = [[b]];
-      const w = richestCapture(n3, bestOf(n3, legalMoves(n3)));
-      if (w && n3.board[w.to] !== "") candidates.push([b, w]);
+      const w = takes(n3);
+      if (w) candidates.push([b, w]);
       for (const c of bestOf(n3, legalMoves(n3))) {
         const n4 = applyMove(n3, c);
         const forced = legalMoves(n4);
         if (!inCheck(n4.board, "b") || forced.length !== 1) continue;
         const n5 = applyMove(n4, forced[0] as Move);
-        const x = richestCapture(
-          n5,
-          bestOf(
-            n5,
-            legalMoves(n5).filter((m) => n5.board[m.to] !== ""),
-          ),
-        );
-        if (x) candidates.push([b, c, forced[0] as Move, x]);
+        const x = takes(n5);
+        if (!x) continue;
+        const seq = [b, c, forced[0] as Move, x];
+        candidates.push(seq);
+        const n6 = applyMove(n5, x);
+        const again = legalMoves(n6);
+        if (again.length !== 1) continue;
+        const n7 = applyMove(n6, again[0] as Move);
+        const y = takes(n7);
+        if (y) candidates.push([...seq, again[0] as Move, y]);
       }
       const start = material(pos.board, "w");
       const sans = (ms: readonly Move[]) => {
@@ -335,20 +346,8 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
         const t = tradeOf(pos, move, [line[0], line[1], ...sans(ms)]);
         return t && t.got.length > 0 ? worth(t.got) - worth(t.gave) : null;
       };
-      const pick = candidates
-        .map((ms) => ({ ms, s: said(ms) }))
-        .filter(
-          (x): x is { ms: Move[]; s: number } =>
-            x.s !== null && x.s <= v - start,
-        )
-        .reduce<{ ms: Move[]; s: number } | null>(
-          (a, x) =>
-            !a || x.s > a.s || (x.s === a.s && x.ms.length < a.ms.length)
-              ? x
-              : a,
-          null,
-        );
-      if (pick) more.regain = sans(pick.ms);
+      const pick = candidates.find((ms) => said(ms) === v - start);
+      if (pick) more.regain = sans(pick);
     }
   }
   const replies = legalMoves(after);
@@ -373,7 +372,7 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
 
 /**
  * 자료의 `LineMore`가 탐색으로 센 것(`lineMore`)과 같은지, 해설이 말하는 주고받은 기물(정답부터 주된 수순과 `regain`까지, 기물
- * 값)이 주된 수순의 탐색 값을 넘지 않는지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록)
+ * 값)이 주된 수순의 탐색 값과 같은지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록)
  */
 export function moreProblems(
   pos: Position,
@@ -393,14 +392,14 @@ export function moreProblems(
           `자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`,
         ];
   if (got.regain) {
-    // 해설이 말하는 주고받은 기물 값이 탐색 값을 넘지 않는다(되찾기를 빠뜨려 이득을 부풀리지 않는다)
+    // 해설이 말하는 주고받은 기물 값이 탐색 값과 같다(되찾기를 빠뜨려 부풀리지도, 더 얻는 것을 빠뜨려 모자라지도 않는다)
     const trade = tradeOf(pos, move, [line[0], line[1], ...got.regain]);
     const after = applyMove(pos, move);
     const reply = sanToMove(after, line[0]) as Move;
     const next = applyMove(after, reply);
     const v = followValue(next, sanToMove(next, line[1]) as Move);
     const said = trade ? worth(trade.got) - worth(trade.gave) : null;
-    if (said === null || said > v - material(pos.board, "w"))
+    if (said !== v - material(pos.board, "w"))
       out.push(
         `해설이 말하는 주고받은 기물 값 ${said} · 탐색 값 ${v - material(pos.board, "w")}`,
       );

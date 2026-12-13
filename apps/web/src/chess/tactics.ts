@@ -898,25 +898,42 @@ function thenText(
   }
   const b = sanToMove(cur, then[0] as string);
   if (!trade || !b) return null;
-  const head = `그 뒤 흑이 ${ro(then[0] as string)} 백 ${obj(named(cur.board, b.to))}`;
+  // 흑의 수가 그 잡기 하나뿐이면 「잡을 수밖에 없고」(clearance-2 Rxe4, 2026-12-14 처음 보는 독자 점검)
+  const forcedFirst = legalMoves(cur).length === 1;
+  const lost = obj(named(cur.board, b.to));
   const sum = `백은 ${obj(kindsText(trade.gave))} 주고 ${obj(kindsText(trade.got))} 얻어요.`;
-  if (then.length === 1) return `${head} 잡아도, ${sum}`;
+  if (then.length === 1)
+    return forcedFirst
+      ? `그 뒤 흑은 ${ro(then[0] as string)} 백 ${lost} 잡을 수밖에 없지만, ${sum}`
+      : `그 뒤 흑이 ${ro(then[0] as string)} 백 ${lost} 잡아도, ${sum}`;
+  const head = forcedFirst
+    ? `그 뒤 흑은 ${ro(then[0] as string)} 백 ${lost} 잡을 수밖에 없고,`
+    : `그 뒤 흑이 ${ro(then[0] as string)} 백 ${lost} 잡으면`;
   const n3 = applyMove(cur, b);
   const w = sanToMove(n3, then[1] as string);
   if (!w) return null;
   if (then.length === 2) {
     const took =
       w.to === b.to ? "되잡아" : `흑 ${obj(named(n3.board, w.to))} 잡아`;
-    return `${head} 잡으면 ${ro(then[1] as string)} 백 ${subj(named(n3.board, w.from))} ${took}, ${sum}`;
+    return `${head} ${ro(then[1] as string)} 백 ${subj(named(n3.board, w.from))} ${took}, ${sum}`;
   }
-  // 백의 체크에 흑의 수가 하나뿐이고 그 뒤 백이 잡는다
+  // 백의 체크에 흑의 수가 하나뿐이고 그 뒤 백이 잡는다. 그 뒤에도 흑의 수가 하나뿐이면 백이 한 번 더 잡는다
   const n4 = applyMove(n3, w);
   const forced = sanToMove(n4, then[2] as string);
   if (!forced) return null;
   const n5 = applyMove(n4, forced);
   const x = sanToMove(n5, then[3] as string);
   if (!x) return null;
-  return `${head} 잡으면 ${ro(then[1] as string)} 체크해요. 흑은 ${ro(then[2] as string)} 받을 수밖에 없고, ${ro(then[3] as string)} 백 ${subj(named(n5.board, x.from))} 흑 ${obj(named(n5.board, x.to))} 잡아, ${sum}`;
+  const takeX = `${ro(then[3] as string)} 백 ${subj(named(n5.board, x.from))} 흑 ${obj(named(n5.board, x.to))}`;
+  const start = `${head} ${ro(then[1] as string)} 체크해요. 흑은 ${ro(then[2] as string)} 받을 수밖에 없고, ${takeX}`;
+  if (then.length === 4) return `${start} 잡아, ${sum}`;
+  const n6 = applyMove(n5, x);
+  const again = sanToMove(n6, then[4] as string);
+  if (!again) return null;
+  const n7 = applyMove(n6, again);
+  const y = sanToMove(n7, then[5] as string);
+  if (!y) return null;
+  return `${start} 잡아요. 흑이 ${obj(then[4] as string)} 둘 수밖에 없어 ${ro(then[5] as string)} 백 ${subj(named(n7.board, y.from))} 흑 ${named(n7.board, y.to)}도 잡아, ${sum}`;
 }
 
 /**
@@ -951,6 +968,7 @@ function othersText(
   if (!trade) return null;
   const chosenLoss = points(trade.got) - points(trade.gave);
   let fewest = Number.POSITIVE_INFINITY;
+  const lostKinds: Kind[] = [];
   const clauses = groups.map((g, i) => {
     const last = i === groups.length - 1;
     // 같은 기물의 받기는 칸을 묶는다(「킹(h1)을 g1·h2로 옮기」)
@@ -974,13 +992,20 @@ function othersText(
     if (!f) return `${cond} 백이 메이트할 수 있${last ? "어요." : "고,"}`;
     const lost = next.board[f.to] ?? "";
     fewest = Math.min(fewest, lost === "" ? 0 : PIECE_POINTS[lost[1] as Kind]);
+    if (lost !== "") lostKinds.push(lost[1] as Kind);
     return `${cond} 백 ${subj(named(next.board, f.from))} 흑 ${obj(named(next.board, f.to))} ${last ? "잡아요." : "잡고,"}`;
   });
-  const tie =
-    fewest === chosenLoss
-      ? ` 기물 점수로는 똑같이 ${chosenLoss}점을 잃지만, 컴퓨터 셈은 나이트·비숍을 3점보다 조금 높게 쳐서 ${obj(line[0])} 가장 좋은 받기로 봐요.`
-      : "";
-  return `다른 받기는 더 잃어요. ${clauses.join(" ")}${tie}`;
+  // 기물 점수로 같은 점수를 잃으면 「다른 받기는 더 잃어요」라고 하지 않고, 컴퓨터가 나이트·비숍을 3점보다 조금 높게 세어
+  // 갈린다고 밝힌다(주고받은 기물에 든 것만 이름을 댄다, 2026-12-14 처음 보는 독자 점검)
+  if (fewest === chosenLoss) {
+    const seen = [...trade.gave, ...trade.got, ...lostKinds];
+    const kinds = (["N", "B"] as const).filter((k) => seen.includes(k));
+    const named3 = kinds
+      .map((k) => `${KIND_NAMES[k]}${k === "N" ? "를 3.2점" : "을 3.3점"}`)
+      .join(", ");
+    return `다른 받기를 보면 ${clauses.join(" ")} 기물 점수로 세면 ${line[0]}도 가장 덜 잃는 다른 받기도 똑같이 ${chosenLoss}점을 잃어요. 이 사이트의 컴퓨터는 ${named3}으로 조금 높게 세어, ${obj(line[0])} 조금 덜 잃는 받기로 봐요.`;
+  }
+  return `다른 받기는 더 잃어요. ${clauses.join(" ")}`;
 }
 
 /**

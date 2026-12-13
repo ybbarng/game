@@ -437,7 +437,6 @@ const TACTIC_SETS: readonly {
         fen: "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
         solution: "Rg2+",
         line: ["Kh7", "Rxg8", "every"],
-        more: { regain: ["Kxg8"] },
       },
       {
         fen: "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
@@ -779,7 +778,7 @@ const STATIC_TACTIC_SETS: readonly {
         fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
         solution: "Qc4+",
         line: ["Ke3", "Re4+"],
-        more: { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+"] },
+        more: { regain: ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
       },
       {
         fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
