@@ -6,6 +6,7 @@ import { useCardTheme } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import { lessonQuizOrders } from "@/tutorial/answer-slots";
 import { termOf } from "@/tutorial/glossary";
+import { resumeStep } from "@/tutorial/progress";
 import type { MissionStatus } from "@/tutorial/types";
 
 import { CardArt } from "../card-art/CardArt";
@@ -16,19 +17,37 @@ import type { TutorialKit } from "./kit";
 import { lessonProgress } from "./lesson-progress";
 import { RichText } from "./RichText";
 
-/** 한 단원: 설명 → 퀴즈 → 미션을 차례로 진행한다 */
+/**
+ * 한 단원: 설명 → 퀴즈 → 미션을 차례로 진행한다. 안 마친 단원은 지금 쪽 번호를 진행 기록에 남겨, 도중에 나갔다
+ * 다시 열면 그 쪽부터 잇는다(퀴즈·미션 쪽은 답하기 전 처음 상태로). 마친 단원은 처음부터 연다(2026-12-13 HQ 정함)
+ */
 export function LessonPlayer<View, Event, Scenario, Action>({
   tutorial,
   lessonId,
   onExit,
+  doneElsewhere = false,
 }: {
   tutorial: TutorialKit<View, Event, Scenario, Action>;
   lessonId: string;
   onExit: () => void;
+  /**
+   * 이 진행 기록 밖에서 이미 마친 단원(여러 게임이 함께 보는 화투패 익히기를 다른 게임에서 마침).
+   * 마친 단원처럼 처음부터 열고 쪽 번호를 남기지 않는다
+   */
+  doneElsewhere?: boolean;
 }) {
   const lesson = tutorial.lessons.find((l) => l.id === lessonId);
   const complete = tutorial.progress((s) => s.complete);
-  const [index, setIndex] = useState(0);
+  const saveStep = tutorial.progress((s) => s.saveStep);
+  const [index, setIndex] = useState(() =>
+    doneElsewhere
+      ? 0
+      : resumeStep(
+          tutorial.progress.getState(),
+          lessonId,
+          lesson?.steps.length ?? 0,
+        ),
+  );
   const [chosen, setChosen] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState<MissionStatus>(null);
@@ -78,6 +97,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
       return;
     }
     setIndex(index + 1);
+    if (!doneElsewhere) saveStep(lesson.id, index + 1);
   };
 
   const startMission = () => {

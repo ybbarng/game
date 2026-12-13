@@ -512,6 +512,51 @@ test("윷놀이 배우기: 목표 글이 긴 미션도 미션 띠가 머리줄·
   await expectMissionStripClear(page);
 });
 
+test("윷놀이 배우기: 긴 단원 「빽도와 나기」를 몇 쪽 가다 나가면, 다시 열 때(페이지를 새로 열어도) 그 쪽부터 잇는다", async ({
+  page,
+}, info) => {
+  const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+  const open = async () => {
+    await page.getByRole("button", { name: /빽도와 나기/ }).click();
+  };
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await open();
+  await expect(bar).toHaveAttribute("aria-valuenow", "1");
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  expect(total).toBeGreaterThan(30);
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+
+  // 3쪽 퀴즈에서 답을 고른 채 나가면, 다시 열 때 그 퀴즈를 답하기 전 처음 상태로 보인다
+  const answer = page.getByRole("button", { name: "참먹이에 선다" });
+  await answer.click();
+  await expect(page.getByText("정답이에요!")).toBeVisible();
+  await page.getByRole("button", { name: "단원 나가기" }).click();
+  await open();
+  await expect(bar).toHaveAttribute("aria-valuenow", "3");
+  await expect(answer).toBeEnabled();
+  await expect(page.getByText("정답이에요!")).toHaveCount(0);
+
+  // 미션 쪽에서 나가 다시 들어와도(페이지를 새로 엶) 그 미션 쪽부터 잇는다(미션은 시작 전 모습)
+  await answer.click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(bar).toHaveAttribute("aria-valuenow", "4");
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  // 다음에 할 단원 표시는 그대로 안 마친 맨 앞 단원 하나다
+  await expect(
+    page.getByRole("button", { name: /빽도와 나기/ }),
+  ).toHaveAttribute("data-lesson-state", "open");
+  await open();
+  await expect(bar).toHaveAttribute("aria-valuenow", "4");
+  await expect(
+    page.getByRole("heading", { name: "미션: 말 나기" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "미션 시작" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("yut-resume.png") });
+});
+
 test("윷놀이 배우기: 지름길 단원 말 길 문제는 판의 가·나·다·라 표시로 서는 곳을 고른다", async ({
   page,
 }, info) => {
