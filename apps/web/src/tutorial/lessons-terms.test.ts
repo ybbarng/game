@@ -45,6 +45,8 @@ const TERMS: OrderedTerm[] = [
   { term: "런·백런", use: /(^|[^가-힣])런|백런/, define: /\*\*런\*\*\(20장/ },
   { term: "노프렌드", use: /노프렌드|노프/, define: /\*\*노프렌드\*\*/ },
   { term: "패(손에 든 카드)", use: /(^|[^가-힣])패/, define: /\*\*패\*\*라고/ },
+  { term: "정석", use: /정석/, define: /\*\*정석\*\*이라고/ },
+  { term: "고수 컴퓨터", use: /고수 컴퓨터/, define: /\*\*고수 컴퓨터\*\*/ },
 ];
 
 const termText = (id: string) => {
