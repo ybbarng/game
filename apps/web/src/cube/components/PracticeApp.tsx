@@ -51,12 +51,13 @@ function randomSeed(): number {
 
 const MORE_TITLE = new Map(ALG_SETS.map((s) => [s.set, s.title]));
 
-/** 「다 익혔는지 확인」을 잇는 단계(묶음 열람 표가 있는 전체 OLL·PLL과 2단계 OLL·PLL) */
+/** 「다 익혔는지 확인」을 잇는 단계(묶음 열람 표가 있는 전체 OLL·PLL과 2단계 OLL·PLL, 갈래 강이 있는 F2L) */
 const CHECK_STAGES: ReadonlySet<string> = new Set([
   "oll",
   "pll",
   "2look-oll",
   "2look-pll",
+  "f2l",
 ]);
 
 export function PracticeApp() {

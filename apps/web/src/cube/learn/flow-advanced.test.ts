@@ -47,16 +47,12 @@ import {
 import {
   CFOP_INTRO,
   CFOP21,
-  CORNER_STUCK,
   CROSS_TOP_UP,
-  EDGE_STUCK,
   FAKE_PAIR,
   JOIN_FRONT,
   JOIN_RIGHT,
   PAIR_FRONT,
   PAIR_RIGHT,
-  SPLIT_RIGHT,
-  WHITE_UP,
 } from "./lessons-cfop";
 import { llGroup } from "./ll-groups";
 import { llCase, llGroupExtra, llShownState } from "./ll-sheets";
@@ -67,8 +63,6 @@ import type { GoalName, Lesson, LessonStep, QuizSpec } from "./types";
 const play = (n: number, alg: string, s: PuzzleState = solvedCube(n)) =>
   applyMoves(n, s, parseMoves(n, alg));
 const held = (solution: string) => play(3, setupFor(solution, "z2"));
-const same = (a: PuzzleState, b: PuzzleState) =>
-  a.perm.every((v, i) => v === b.perm[i]);
 /** 맞춘 큐브와 색이 다른 칸 */
 const diffColors = (n: number, s: PuzzleState) => {
   const now = faceColors(n, s);
@@ -214,29 +208,50 @@ describe("CFOP F2L 짝", () => {
     expect(col(f, "FUR")).toBe("U");
   });
 
-  it("떨어진 짝·흰색 위·칸에 박힌 조각: 앞 수 뒤에 글이 말한 모양이 된다", () => {
-    expect(pairState(held(SPLIT_RIGHT)).kind).toBe("떨어짐");
-    expect(pairState(play(3, "U' R U R'", held(SPLIT_RIGHT)))).toMatchObject({
-      corner: "URB",
-      edge: "UB",
-      kind: "붙음",
-    });
-    expect(col(held(WHITE_UP), "UFR")).toBe("U");
-    expect(same(play(3, "R U2 R' U'", held(WHITE_UP)), held(JOIN_RIGHT))).toBe(
-      true,
-    );
-    expect(pairState(held(CORNER_STUCK)).corner).toBe("DFR");
-    expect(
-      same(play(3, "R U R' U'", held(CORNER_STUCK)), held(JOIN_RIGHT)),
-    ).toBe(true);
-    const stuck = pairState(held(EDGE_STUCK));
-    expect(stuck.edge).toBe("FR");
-    // 뒤집혀 박힘: 앞면 칸이 주황
-    expect(col(held(EDGE_STUCK), "FR")).toBe("L");
-    expect(same(play(3, "F' U' F", held(EDGE_STUCK)), held(PAIR_RIGHT))).toBe(
-      true,
-    );
+  it("붙이며 넣기 쪽 글: R로 올리고 U로 엣지 블럭을 위-오른쪽으로 옮기면 R'로 내릴 때 짝이 들어간다", () => {
+    const afterRU = play(3, "R U", held(JOIN_RIGHT));
+    expect(pairState(afterRU).edge).toBe("UR");
+    expect(goalMet(3, play(3, "R'", afterRU), "f2l-pair:FR")).toBe(true);
   });
+  it("자리 올렸다 내리기 쪽: R U R'는 넣을 자리의 두 블럭을 위 층으로 꺼내고 다른 세 자리와 십자는 그대로 둔다", () => {
+    const st = lesson.steps.find(
+      (s) =>
+        s.kind === "turn" &&
+        s.alg === "R U R'" &&
+        s.body.includes("「자리 올렸다 내리기」"),
+    ) as LessonStep;
+    const s = play(3, st.alg as string, stateOf(st));
+    const p = pairState(s);
+    expect([p.corner[0], p.edge[0]]).toEqual(["U", "U"]);
+    for (const g of ["f2l-pair:FL", "f2l-pair:BR", "f2l-pair:BL"] as const)
+      expect(goalMet(3, s, g), g).toBe(true);
+  });
+
+  it("다른 자리 쪽: y'로 돌리면 둘러보기 목표(왼쪽 면이 앞으로)가 되고, 그때 앞-왼쪽 자리가 앞-오른쪽에 온다", () => {
+    const st = step(lesson, "look");
+    expect(st.look).toEqual({ color: "R", on: "F" });
+    const s = play(3, "y'", stateOf(st));
+    // 앞면 센터가 맞춘 큐브의 R 색, 곧 처음의 왼쪽 면이 앞에 왔다
+    expect(col(s, "F")).toBe("R");
+  });
+
+  it("다른 자리 쪽 글의 세 자리(앞-왼쪽 y'·뒤-오른쪽 y·뒤-왼쪽 y2)는 그 돌리기 뒤 정말 앞-오른쪽에 온다", () => {
+    const st = step(lesson, "look");
+    // 흰 면 아래로 쥔 처음 모습에서 자리마다 닿은 두 옆면의 센터 색(앞 초록 F, 오른쪽 주황 L, 왼쪽 빨강 R, 뒤 파랑 B)
+    const slots = [
+      { name: "앞-왼쪽", turn: "y'", faces: ["F", "R"] },
+      { name: "뒤-오른쪽", turn: "y", faces: ["B", "L"] },
+      { name: "뒤-왼쪽", turn: "y2", faces: ["B", "R"] },
+    ];
+    for (const sl of slots) {
+      expect(st.body, sl.name).toContain(`${sl.name} 자리는 ${sl.turn}`);
+      const s = play(3, sl.turn, stateOf(st));
+      expect([col(s, "F"), col(s, "R")].sort(), sl.name).toEqual(
+        [...sl.faces].sort(),
+      );
+    }
+  });
+  // 나머지 37가지와 갈래 강 글의 주장은 f2l-teach.test.ts가 본다
 });
 
 describe("2단계 OLL·PLL: 첫 강 그림", () => {
@@ -853,13 +868,18 @@ describe("과정 끝과 먼저 배울 과정", () => {
   it("CFOP·다리 강의 강은 훈련 묶음으로 이어진다", () => {
     // 전체 OLL·PLL 첫 강과 PLL 강 여섯(묶음 다섯·한 번에 알아보기)은 PLL로, OLL 강 아홉은 OLL로, 묶음 강은 그 묶음으로
     // 좁힌다(docs/57)
-    // 십자 강 넷은 묶음이 없고 F2L 짝 강은 F2L로
-    expect(courseById("333-cross-f2l")?.lessons.map((l) => l.drill)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      "f2l",
+    // 십자 강 넷은 묶음이 없고 F2L 짝 강과 갈래 강 넷은 F2L 그 갈래로(docs/47 16-87)
+    const crossF2l = courseById("333-cross-f2l")?.lessons ?? [];
+    expect(crossF2l.map((l) => l.drill)).toEqual([
+      ...Array(4).fill(undefined),
+      ...Array(5).fill("f2l"),
+    ]);
+    expect(crossF2l.slice(4).map((l) => l.drillGroup)).toEqual([
+      "f2l-basic",
+      "f2l-side",
+      "f2l-slot-one",
+      "f2l-up",
+      "f2l-slot-both",
     ]);
     expect(CFOP_INTRO.lessons.map((l) => l.drill)).toEqual([
       undefined,

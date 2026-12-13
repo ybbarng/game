@@ -294,8 +294,8 @@ describe("공식 수", () => {
       cross: 0,
       "first-corners": 1,
       "second-layer": 2,
-      // 강의가 가르치는 F2L 공식만(docs/47 16-30). 짝 넷을 넣는 한 걸음
-      f2l: 9,
+      // 강의가 가르치는 F2L 공식만(docs/47 16-30). 짝 넷을 넣는 한 걸음. 갈래 강 넷이 41가지를 모두 가르친다(16-87)
+      f2l: 41,
       "beginner-yellow-cross": 1,
       "beginner-edges": 1,
       "beginner-corner-place": 1,
@@ -374,9 +374,9 @@ describe("공식 수", () => {
       beginner: 6,
       "beginner-twist-first": 12,
       "one-alg": 1,
-      // 아래 두 층이 F2L 짝 강의 공식 아홉(처음 맞추기 아래 두 층 셋 대신, docs/60 3절 2번) + 2단계 열여섯
-      "two-look": 25,
-      cfop: 87,
+      // 아래 두 층이 F2L 41가지(처음 맞추기 아래 두 층 셋 대신, docs/60 3절 2번, docs/47 16-87) + 2단계 열여섯
+      "two-look": 57,
+      cfop: 119,
       roux: 9,
       zz: 25,
       petrus: 13,
@@ -385,7 +385,7 @@ describe("공식 수", () => {
       // EO라인·블록은 ZZ와 같고, ZBLL 472(docs/47 16-68)
       "zz-zbll": 484,
       // 십자·F2L은 CFOP와 같고, 1LLL 3,894(docs/47 16-73)
-      "cfop-1lll": 3903,
+      "cfop-1lll": 3935,
       "corners-first": 9,
       "222-beginner": 3,
       "222-from333": 2,

@@ -26,6 +26,14 @@ import {
   LAST_TOP_SIDE,
 } from "./cross-down";
 import {
+  F2L_TEACH_GROUPS,
+  type F2lGroupKey,
+  f2lAction,
+  f2lCaption,
+  f2lStart,
+  f2lTeach,
+} from "./f2l-teach";
+import {
   CORNER_CYCLE,
   CORNER_CYCLE_BACK,
   CORNERS_NONE,
@@ -134,7 +142,8 @@ export type CaseSheetStage =
   | { path: "petrus"; id: PetrusF2lSheetId }
   | { path: "petrus-block"; id: PetrusBlockSheetId }
   | { path: "corners-first"; id: CornersFirstStageId }
-  | { path: "cross-down"; id: "cross" };
+  | { path: "cross-down"; id: "cross" }
+  | { path: "f2l"; id: F2lGroupKey | "all" };
 
 export interface BeginnerCaseSheet {
   stage: CaseSheetStage;
@@ -964,6 +973,45 @@ const CF_SHEETS = {
   },
 } satisfies Record<`beginner-cf-${string}`, BeginnerCaseSheet>;
 
+// F2L 짝 41가지(f2l-teach.ts, docs/47 16-87): 경우 id는 공식 연습 자료(F2L_CASES) 그대로, 상황도 공식 연습과 같은 모양
+const f2lCases = (
+  ids: readonly string[],
+  withAction: boolean,
+): BeginnerCase[] =>
+  ids.map((id) => {
+    const t = f2lTeach(id);
+    return {
+      id,
+      alg: t.setup,
+      caption: f2lCaption(f2lStart(t)),
+      action: withAction ? f2lAction(t) : "",
+    };
+  });
+const F2L_SHEETS = {
+  "beginner-f2l-look": {
+    stage: { path: "f2l", id: "all" },
+    set: "f2l",
+    mask: "f2l",
+    title: `F2L 짝 41가지: ${F2L_TEACH_GROUPS.map((g) => `${g.label}(${g.ids.length})`).join(" → ")}`,
+    cases: f2lCases(
+      F2L_TEACH_GROUPS.flatMap((g) => g.ids),
+      false,
+    ),
+  },
+  ...Object.fromEntries(
+    F2L_TEACH_GROUPS.map((g) => [
+      `beginner-${g.key}`,
+      {
+        stage: { path: "f2l", id: g.key },
+        set: "f2l",
+        mask: "f2l",
+        title: `${g.label} ${g.ids.length}가지`,
+        cases: f2lCases(g.ids, true),
+      } satisfies BeginnerCaseSheet,
+    ]),
+  ),
+} as Record<Extract<SheetName, `beginner-f2l-${string}`>, BeginnerCaseSheet>;
+
 export const BEGINNER_CASE_SHEETS: Record<
   Extract<SheetName, `beginner-${string}`>,
   BeginnerCaseSheet
@@ -981,6 +1029,7 @@ export const BEGINNER_CASE_SHEETS: Record<
   },
   "beginner-cross": CROSS,
   "beginner-cross-down": CROSS_DOWN,
+  ...F2L_SHEETS,
   "beginner-second": {
     stage: { path: "beginner", id: "second" },
     set: "f2l",

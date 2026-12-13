@@ -14,6 +14,7 @@ import { OLL_CASES, OLL_GROUPS } from "./algs-oll";
 import { PLL_CASES, PLL_GROUPS } from "./algs-pll";
 import { ZBLL_CASES, ZBLL_GROUPS } from "./algs-zbll";
 import { COLL_PICKS, COLL_SHAPES, type CollKey } from "./coll-picks";
+import { F2L_TEACH_GROUPS } from "./f2l-teach";
 import { LL_CASES, LL_LESSONS, type LlLessonKey } from "./full-ll-picks";
 import { zbllCatalog } from "./ll-cases";
 import type { AlgCase, LessonStep } from "./types";
@@ -176,6 +177,10 @@ export function llGroup(key: string): LlGroup | undefined {
 export function groupLabelOf(set: string, key: string): string | null {
   const ll = llGroup(key);
   if (ll && ll.set === set) return ll.label;
+  // F2L 갈래 강 키(docs/47 16-87)
+  const f2l =
+    set === "f2l" ? F2L_TEACH_GROUPS.find((g) => g.key === key) : undefined;
+  if (f2l) return f2l.label;
   const names = GROUP_NAMES[set as LlSet];
   const name = names?.[key];
   return name ? shortName(name) : null;
