@@ -17,6 +17,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { KeepJosa } from "@/components/KeepJosa";
+import { RichText } from "@/components/tutorial/RichText";
 import { paced } from "@/game/settings";
 import { cn } from "@/lib/cn";
 import { copula } from "@/lib/josa";
@@ -152,38 +154,6 @@ export function NumberedBoard({
         {...(onPoint ? { onPoint } : {})}
         picks={picks}
       />
-    </div>
-  );
-}
-
-/** 넘긴 수의 말·까닭·주고받은 점수 */
-function _MoveNotes({
-  caption,
-  note,
-  tally,
-}: {
-  caption: string;
-  note?: string | undefined;
-  tally: string | null;
-}) {
-  return (
-    <div className="flex w-full flex-col gap-1 text-sm">
-      <p className="min-h-5 font-semibold" data-replay-caption>
-        {caption}
-      </p>
-      {note && (
-        <p className="leading-relaxed opacity-85" data-replay-note>
-          {note}
-        </p>
-      )}
-      {tally && (
-        <p
-          className="rounded-lg bg-white/5 px-2 py-1 text-xs leading-relaxed"
-          data-replay-tally
-        >
-          {tally}
-        </p>
-      )}
     </div>
   );
 }
@@ -399,16 +369,20 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
         data-play-turn={done ? "done" : asking ? "guess" : mover}
         data-replay-caption
       >
-        {last
-          ? `${frame}/${moves.length}수 · ${moveText(boards[frame - 1] ?? start, last)}`
-          : `처음 판 · ${moves.length}수${by === "cho" ? "(초 혼자 둬요)" : ""}`}
+        <KeepJosa
+          text={
+            last
+              ? `${frame}/${moves.length}수 · ${moveText(boards[frame - 1] ?? start, last)}`
+              : `처음 판 · ${moves.length}수${by === "cho" ? "(초 혼자 둬요)" : ""}`
+          }
+        />
       </p>
       {asking && guess && (
         <p
           className="w-full rounded-xl border border-amber-300/60 bg-amber-300/15 p-2 font-semibold text-sm leading-relaxed"
           data-guess
         >
-          {guess.ask}
+          <RichText text={guess.ask} />
         </p>
       )}
       {guess && result && (
@@ -422,7 +396,9 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
           <p className="font-semibold">
             {right ? "맞아요!" : `정답은 ${copula(guess.answer)}.`}
           </p>
-          <p className="opacity-85">{guess.why}</p>
+          <p className="opacity-85">
+            <RichText text={guess.why} />
+          </p>
         </div>
       )}
       {miss && (
@@ -441,7 +417,7 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
             {...(i === frame - 1 ? { "data-replay-note": true } : {})}
           >
             <span className="font-semibold">{i + 1}수</span>{" "}
-            {scenario.notes?.[i]}
+            <RichText text={scenario.notes?.[i] ?? ""} />
           </p>
         ))}
         {tally && (
@@ -449,7 +425,7 @@ export function PlayScene({ scenario }: { scenario: JanggiScene }) {
             className="rounded-lg bg-white/5 px-2 py-1 text-xs leading-relaxed"
             data-replay-tally
           >
-            {tally}
+            <KeepJosa text={tally} />
           </p>
         )}
       </div>
@@ -543,7 +519,7 @@ export function FollowScene({ scenario }: { scenario: JanggiScene }) {
               {i + 1}수{" "}
               {moveText(boards[i] ?? start, parseMove(moves[i] ?? ""))}
             </span>{" "}
-            {text}
+            <RichText text={text} />
           </p>
         ))}
       </div>

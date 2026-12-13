@@ -11,6 +11,7 @@ import {
   ready,
   test,
 } from "./test";
+import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
 
 /** 판 크기와 가장자리 여백(JanggiBoard의 PAD) */
 const PAD = 0.62;
@@ -624,6 +625,64 @@ test(
     await page.getByRole("button", { name: "마상마상", exact: true }).click();
     await next(page);
     await expect(page.getByText("단원 완료!")).toBeVisible();
+  },
+);
+
+test(
+  "장기 배우기: 맞붙기 까닭과 짝 예시 맞혀 보기 글은 닫는 괄호 뒤 조사에서 줄이 바뀌지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다(2026-12-14 #683 리뷰: 이 장면들이 날글이었다)
+    await openLesson(page, /상대 차림 보고 고르기/);
+    await expect(page.locator("[data-order-done]")).toBeVisible();
+    await next(page);
+
+    // 초 양귀마는 「내 가운데 졸(75)을 지키는 마가 없어…」
+    await page
+      .getByRole("button", { name: /초 상마마상: 피해요/ })
+      .first()
+      .click();
+    const reason = page.locator("[data-matchup-reason] p").nth(1);
+    await expect(reason).toContainText("졸(75)을");
+    const seen = await closeBracketSplits(reason, everyPixel(140, 420));
+    expect(seen.checked, "닫는 괄호 뒤 자리를 재지 않았다").toBeGreaterThan(0);
+    expect(seen.split).toEqual([]);
+    expect((await overflowingGlue(reason, everyPixel(140, 420))).over).toEqual(
+      [],
+    );
+
+    // 맞상 짝 예시: 초 첫 수를 두면 「내 상(74)이 잡을 수 있는 한 기물은…」을 묻는다
+    await page
+      .getByRole("button", { name: "한 상마상마, 초 상마상마: 피해요" })
+      .click();
+    await page.locator("[data-pair-open]").click();
+    const turn = page.locator("[data-play-turn]");
+    const hints = page.locator("[data-hint]");
+    await expect(hints).toHaveCount(2);
+    const from = (await hints.nth(0).getAttribute("data-hint")) as string;
+    const to = (await hints.nth(1).getAttribute("data-hint")) as string;
+    await tapPoint(page, from, false);
+    await tapPoint(page, to, false);
+    await expect(turn).toHaveAttribute("data-play-turn", "guess", {
+      timeout: 10_000,
+    });
+    const ask = page.locator("[data-guess]");
+    // 상마상마끼리 맞상은 좌우를 뒤집은 수순이라 칸 번호는 74다
+    await expect(ask).toContainText(/내 상\(\d+\)이/);
+    const asked = await closeBracketSplits(ask, everyPixel(140, 420));
+    expect(asked.checked, "닫는 괄호 뒤 자리를 재지 않았다").toBeGreaterThan(0);
+    expect(asked.split).toEqual([]);
+    // 대조: 묶음을 풀면 같은 폭에서 갈린다
+    await page.addStyleTag({
+      content: "[data-keep-josa]{white-space:normal !important}",
+    });
+    expect(
+      (await closeBracketSplits(ask, everyPixel(140, 420))).split.length,
+    ).toBeGreaterThan(0);
+    await page.screenshot({
+      path: info.outputPath("janggi-guess-wrap.png"),
+      fullPage: true,
+    });
   },
 );
 

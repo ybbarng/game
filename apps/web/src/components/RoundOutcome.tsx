@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 
 export type Outcome = "win" | "loss" | "draw";
@@ -44,10 +45,12 @@ export function RoundOutcome({
           outcome === "win" && "text-amber-300",
         )}
       >
-        {status}
+        <KeepJosa text={status} />
       </p>
       {outcome && summary && (
-        <p className="mt-1 text-sm text-white/80">{summary}</p>
+        <p className="mt-1 text-sm text-white/80">
+          {typeof summary === "string" ? <KeepJosa text={summary} /> : summary}
+        </p>
       )}
     </div>
   );

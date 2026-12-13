@@ -1,6 +1,7 @@
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
 
 const board = (page: Page) => page.getByRole("img", { name: /체스판/ });
 const pieces = (page: Page) => page.locator("[data-piece]");
@@ -581,6 +582,57 @@ test(
     await recapture.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: info.outputPath("chess-clearance-recapture.png"),
+    });
+  },
+);
+
+test(
+  "체스 수 배우기: 전술 해설은 닫는 괄호 뒤 조사에서 줄이 바뀌지 않고 묶음이 넘치지 않으며, 판에 나이트가 둘이면 어느 나이트인지 밝힌다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 해설 목록은 공용 문제 화면(PuzzleScreen)이 그린다. 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "중반");
+
+    // 사이에 끼우기 3번: c1·g1 나이트가 모두 e2를 노린다(g1은 묶임). 정답은 c1 나이트
+    await page
+      .getByRole("region", { name: "사이에 끼우기" })
+      .getByRole("button", { name: "사이에 끼우기 3번" })
+      .click();
+    await tapSquare(page, "c1", false);
+    await tapSquare(page, "e2", false);
+    await expect(page.getByText(/^나이트\(c1\)를 e2로\(Ne2\+\)/)).toBeVisible();
+    const explain = page.locator("ul", { hasText: "나이트(c1)를 e2로" });
+    const seen = await closeBracketSplits(explain, everyPixel(160, 420));
+    expect(
+      seen.checked,
+      "닫는 괄호 뒤 자리를 하나도 재지 않았다",
+    ).toBeGreaterThan(0);
+    // 「나이트(c1) / 를」처럼 괄호와 뒤 조사가 갈리지 않는다
+    expect(seen.split).toEqual([]);
+    // 같은 폭 범위에서 줄바꿈 없는 묶음이 해설 상자 밖으로 넘치지 않는다
+    const glue = await overflowingGlue(explain, everyPixel(160, 420));
+    expect(glue.checked, "묶음을 하나도 재지 않았다").toBeGreaterThan(0);
+    expect(glue.over).toEqual([]);
+    await explain.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath("chess-explain-wrap-full.png"),
+    });
+    // 대조: 묶음을 풀면 같은 폭에서 갈린다(이 재는 법이 실제로 갈림을 잡는다)
+    const style = await page.addStyleTag({
+      content: "[data-keep-josa]{white-space:normal !important}",
+    });
+    const loose = await closeBracketSplits(explain, everyPixel(160, 420));
+    expect(loose.split.length).toBeGreaterThan(0);
+    await style.evaluate((el) => (el as HTMLElement).remove());
+    await explain.evaluate((el) => {
+      (el as HTMLElement).style.maxWidth = "220px";
+    });
+    await explain.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath("chess-explain-wrap.png"),
     });
   },
 );
@@ -1767,7 +1819,7 @@ test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 �
   await expect(status).toHaveText("과부하!");
   await expect(
     page.getByText(
-      "룩을 b2로(Rxb2): 잡은 흑 룩(b2)과 나이트(b6), 두 기물을 흑 나이트(c4)가 혼자서 지키고 있었어요(과부하).",
+      "룩(b5)을 b2로(Rxb2): 잡은 흑 룩(b2)과 나이트(b6), 두 기물을 흑 나이트(c4)가 혼자서 지키고 있었어요(과부하).",
     ),
   ).toBeVisible();
   await expect(
@@ -1802,7 +1854,7 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
   await expect(status).toHaveText("갇힌 기물!");
   await expect(
     page.getByText(
-      "룩을 c8로(Rc8): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
+      "룩(c4)을 c8로(Rc8): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
     ),
   ).toBeVisible();
   await expect(
@@ -1813,7 +1865,7 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
   // 흑이 가장 좋게 받았을 때의 주된 수순(기물 값만 센 탐색이 고른 수순, 가장 좋은 받기가 여럿이라 그 가운데 하나)
   await expect(
     page.getByText(
-      "흑의 가장 좋은 받기는 여럿이에요. 그 가운데 비숍(a8)을 c6으로 옮기면(Bc6), Rcxc6으로 백 룩(c8)이 흑 비숍(c6)을 잡아요.",
+      "흑의 가장 좋은 받기는 여럿이에요. 그 가운데 비숍(a8)을 c6으로 옮기면(Bc6), 백 룩(c8)이 흑 비숍(c6)을 잡아요(Rcxc6).",
     ),
   ).toBeVisible();
   await page.screenshot({
