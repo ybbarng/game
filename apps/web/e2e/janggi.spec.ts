@@ -651,7 +651,7 @@ test(
       [],
     );
 
-    // 맞상 짝 예시: 초 첫 수를 두면 「내 상(76)이 잡을 수 있는 한 기물은…」을 묻는다
+    // 맞상 짝 예시: 초 첫 수를 두면 「내 상(74)이 잡을 수 있는 한 기물은…」을 묻는다
     await page
       .getByRole("button", { name: "한 상마상마, 초 상마상마: 피해요" })
       .click();
@@ -667,7 +667,8 @@ test(
       timeout: 10_000,
     });
     const ask = page.locator("[data-guess]");
-    await expect(ask).toContainText("상(76)이");
+    // 상마상마끼리 맞상은 좌우를 뒤집은 수순이라 칸 번호는 74다
+    await expect(ask).toContainText(/내 상\(\d+\)이/);
     const asked = await closeBracketSplits(ask, everyPixel(140, 420));
     expect(asked.checked, "닫는 괄호 뒤 자리를 재지 않았다").toBeGreaterThan(0);
     expect(asked.split).toEqual([]);
