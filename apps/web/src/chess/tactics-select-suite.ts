@@ -9,13 +9,18 @@
 // - 개념 짝: 정답은 제 전술의 틀린 생각에 걸리고 다른 다섯 전술의 틀린 생각과 다른 해석(승급, `OTHER_READINGS`)에는 걸리지 않는다
 // - 엔진: 세 수 앞과 잡기 끝까지 읽어 정답이 처음 판보다 폰 둘 이상 낫고, 메이트가 아니며, 다른 모든 수는 정답보다 폰 둘 이상 못하다.
 //   기물 값만 센 탐색(`material-line.ts`)으로도 넉 수 앞까지 흑의 모든 받기에서 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며, 그
-//   주된 수순에서 전술이 말하는 이득이 일어난다(`lineProblems`: 갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음)
+//   흑이 어떻게 받아도 전술이 말하는 백 수(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음 등)가 폰 둘 이상에 닿는다
+//   (`tacticLine`·`lineProblems`). 다시 고르는 판은 깔끔한 판 기준(`cleanProblems`)도 지킨다
 // 묶음 고르기는 수 겉모습 지름길(빼기 두 번까지) 가운데 가장 많이 맞히는 것의 기대값이 가장 작은 판들을 고른다. 사실상 같은 판
 // (폰이 없으면 돌리기·뒤집기 여덟 대칭, 폰이 있으면 좌우 뒤집기로 같은 놓임이나 같은 정답 수)은 한 묶음에 함께 넣지 않고, 한 갈래
 // (`branchOf`, 예: 킹이 나이트를 가둠)가 묶음 절반을 넘지 않는다.
+//
+// 기존 전술 여덟(포크·핀·스큐어·발견 공격과 전술 더하기 넷)도 같은 도구로 판을 다시 고른다(`candidateOf`, bench
+// `tactics-reselect.strength.ts`). 이 여덟에는 아직 개념 짝(틀린 생각 술어)이 없어 그 단계만 건너뛰고(docs/26 6절 「기존 전술
+// 묶음 다시 고르기」), 기존 시험(`tactics-suite.ts`)이 보는 조건을 더 본다: 잡지 않는 전술은 빈칸으로 가는 수, 전술 더하기 넷은
+// 그 전술 판정에만 걸리고 열린 길이 없으며 이득이 판정 대상에서 나오고(`gainProblems`), 사이에 끼우기는 끼워 넣은 기물 자신만 체크한다.
 import { evaluate, MATE } from "@game/chess-ai";
 import {
-  applyMove,
   type Cell,
   inCheck,
   type Kind,
@@ -28,16 +33,29 @@ import {
   toFen,
 } from "@game/chess-engine";
 
-import { MATERIAL_MATE, materialGain, materialLine } from "./material-line";
+import { MATERIAL_MATE, materialGain } from "./material-line";
 import {
   atMost,
+  cleanProblems,
+  cleanStartProblems,
   explainFacts,
   exposedAfter,
+  gainProblems,
   hangingAtStart,
   lineProblems,
+  promotionGuardProblems,
   scoreAfter,
+  stalemateReplies,
+  tacticLine,
 } from "./tactic-gain";
-import { type MainLine, openedLines, shapesOf, tacticsOf } from "./tactics";
+import {
+  checkersAfter,
+  type MainLine,
+  openedLines,
+  shapesOf,
+  type Tactic,
+  tacticsOf,
+} from "./tactics";
 import {
   moveProblem,
   OTHER_READINGS,
@@ -83,6 +101,18 @@ export const KITS: Record<
   clearance: { w: ["Q", "R", "N"], b: ["R", "Q"] },
   battery: { w: ["Q", "R", "B"], b: ["N", "B"] },
   desperado: { w: [], b: [] },
+};
+
+/**
+ * 기존 전술 가운데 무작위 판에서 드문 다섯에 먼저 놓는 기물(다시 고르기, 판 3,000개에 모양 단계를 지나는 판이 열 안쪽이었다).
+ * 지키는 줄·길을 만드는 룩·비숍·퀸과 노릴 흑 기물을 먼저 놓는다
+ */
+const OLD_KITS: Partial<Record<Tactic, (typeof KITS)[StaticTactic]>> = {
+  discovered: { w: ["R", "B", "N"], b: ["Q", "R"] },
+  undermining: { w: ["R", "B"], b: ["N", "B", "R"] },
+  overload: { w: ["R", "Q"], b: ["R", "N", "B"] },
+  interference: { w: ["N", "B"], b: ["R", "B", "Q"] },
+  intermezzo: { w: ["B", "R", "N"], b: ["Q", "N"] },
 };
 
 /** 무작위 판 하나(백 차례). `kit`의 기물을 먼저 놓는다. 규칙에 맞지 않거나 흑이 체크면 null */
@@ -194,7 +224,7 @@ export function answerKeys(fen: string, solution: string): string[] {
 }
 
 export interface TacticCandidate {
-  tactic: StaticTactic;
+  tactic: Tactic;
   fen: string;
   solution: string;
   /** 주된 수순 첫 두 수(기물 값만 센 탐색) */
@@ -207,11 +237,7 @@ export interface TacticCandidate {
  * 문제의 갈래: 갇힌 기물은 「옮기는 기물 → 갇힌 기물(가장자리면 표시)」, 길 비우기는 「비키는 기물 → 비운 칸을 쓰는 기물」.
  * 같은 갈래(예: 킹이 가장자리 나이트에 다가가 가둠)가 묶음 절반을 넘으면 한 꼴만 되풀이해 익히게 된다
  */
-export function branchOf(
-  tactic: StaticTactic,
-  pos: Position,
-  move: Move,
-): string {
+export function branchOf(tactic: Tactic, pos: Position, move: Move): string {
   const shape = shapesOf(tactic, pos, move)[0];
   const mover = pos.board[move.from]?.[1] ?? "";
   if (!shape) return mover;
@@ -223,17 +249,128 @@ export function branchOf(
   return `${mover}→${pos.board[t]?.[1] ?? ""}${edge ? " 가장자리" : ""}`;
 }
 
+/** 전술 더하기 넷: 한 판에 한 전술(그 전술 판정에만 걸리고 열린 길이 없음)을 지킨다(`tactics-suite.ts` `only`) */
+const MORE_TACTICS: readonly Tactic[] = [
+  "undermining",
+  "overload",
+  "interference",
+  "intermezzo",
+];
+
+/** 정답이 잡는 수인 기존 전술(잡기 손익 조건은 모양 판정이 본다). 나머지 기존 전술은 빈칸으로 가는 수다 */
+const CAPTURING_OLD: readonly Tactic[] = ["undermining", "overload"];
+
+/**
+ * 고르기 선택: `clean`이면 깔끔한 판 기준(`cleanProblems`)도 본다(다시 고르기 bench `tactics-reselect.strength.ts`). 둘째 묶음을 처음
+ * 고른 bench(`tactics-select.strength.ts`)는 이 기준 없이 고른 판이라 끈 채로 둔다. `allow`는 깔끔한 판 기준 가운데 봐주는 흠
+ * (깔끔한 판을 못 찾은 문제의 예외, 예: 처음부터 공짜로 잡히는 백 기물)
+ */
+export interface SelectOptions {
+  clean?: boolean;
+  allow?: (problem: string) => boolean;
+}
+
+/** 깔끔한 판 기준에 걸리는가(선택이 꺼졌으면 늘 아니다) */
+const unclean = (problems: readonly string[], opts: SelectOptions) =>
+  !!opts.clean && problems.some((p) => !opts.allow?.(p));
+
+/**
+ * 기존 전술 여덟의 판에서 그 전술 문제가 되는 수(정답 하나). 조건은 머리 주석. 개념 짝 단계가 없는 것 말고는 정적 전술과 같은
+ * 엔진·기물 셈·주된 수순 조건을 본다
+ */
+function olderCandidateOf(
+  tactic: Tactic,
+  pos: Position,
+  stage: (name: string) => void,
+  opts: SelectOptions,
+): TacticCandidate | null {
+  const moves = legalMoves(pos);
+  // 승급하는 수는 전술이 아니라 승급으로도 풀려(다른 해석) 뺀다
+  const shaped = moves.filter(
+    (m) =>
+      !m.promotion &&
+      (CAPTURING_OLD.includes(tactic) || pos.board[m.to] === "") &&
+      shapesOf(tactic, pos, m).length > 0,
+  );
+  if (shaped.length === 0) return null;
+  stage("1 모양");
+  for (const move of shaped) {
+    if (MORE_TACTICS.includes(tactic)) {
+      const found = [...new Set(tacticsOf(pos, move).map((s) => s.tactic))];
+      if (found.length !== 1 || openedLines(pos, move).length > 0) continue;
+      // 사이에 끼우기 묶음은 끼워 넣은 기물 자신이 체크한다(묶음 소개, `tactics-more-b.test.ts`)
+      if (tactic === "interference") {
+        const checkers = checkersAfter(pos, move);
+        if (checkers.length !== 1 || checkers[0] !== move.to) continue;
+      }
+    }
+    stage("2 한 전술");
+    if (OTHER_READINGS.promotion.blind(pos, move)) {
+      stage("4x 승급으로 풀림");
+      continue;
+    }
+    // 시험과 같이 중간 수는 공짜 기물 조건을 보지 않는다(지금 잡으면 이득인 기물을 두고 체크부터 하는 전술)
+    if (tactic !== "intermezzo" && hangingAtStart(pos).length > 0) return null;
+    if (explainFacts(pos, move, tactic).length > 0) continue;
+    if (stalemateReplies(pos, move).length > 0) continue;
+    // 깔끔한 판 기준 가운데 가벼운 것은 탐색 앞에서 거른다
+    if (unclean(cleanStartProblems(pos, move, tactic), opts)) {
+      stage("5x 깔끔하지 않은 판");
+      continue;
+    }
+    stage("5 공짜 기물·해설");
+    const best = scoreAfter(pos, move);
+    if (Math.abs(best) >= MATE / 2) continue;
+    if (best - evaluate(pos.board, "w") < 200) continue;
+    stage("6 폰 둘 얻음");
+    if (moves.some((m) => m !== move && !atMost(pos, m, best - 200))) continue;
+    stage("7 하나뿐");
+    if (
+      CAPTURING_OLD.includes(tactic) &&
+      gainProblems(pos, move, tactic).length > 0
+    )
+      continue;
+    const gain = materialGain(pos, move);
+    if (gain < 200 || gain >= MATERIAL_MATE / 2) continue;
+    stage("8 기물로 얻음");
+    const found = tacticLine(pos, move, tactic);
+    const line = found.line;
+    if (!line || lineProblems(pos, move, tactic, line, found).length > 0)
+      continue;
+    if (promotionGuardProblems(pos, move, line).length > 0) {
+      stage("9x 승급 길이 열림");
+      continue;
+    }
+    if (unclean(cleanProblems(pos, move, tactic, line), opts)) {
+      stage("9x 깔끔하지 않은 판");
+      continue;
+    }
+    stage("9 주된 수순");
+    return {
+      tactic,
+      fen: toFen(pos),
+      solution: moveToSan(pos, move),
+      line,
+      branch: branchOf(tactic, pos, move),
+    };
+  }
+  return null;
+}
+
 /** 이 판에서 그 전술 문제가 되는 수(정답 하나). 조건은 머리 주석 */
 export function candidateOf(
-  tactic: StaticTactic,
+  tactic: Tactic,
   pos: Position,
   stats?: Record<string, number>,
+  opts: SelectOptions = {},
 ): TacticCandidate | null {
   const stage = (name: string) => {
     if (stats)
       stats[`${tactic} ${name}`] = (stats[`${tactic} ${name}`] ?? 0) + 1;
   };
   if (inCheck(pos.board, "w") || inCheck(pos.board, "b")) return null;
+  if (!(STATIC_TACTICS as readonly Tactic[]).includes(tactic))
+    return olderCandidateOf(tactic, pos, stage, opts);
   const moves = legalMoves(pos);
   const shaped = moves.filter((m) => shapesOf(tactic, pos, m).length > 0);
   if (shaped.length === 0) return null;
@@ -246,7 +383,7 @@ export function candidateOf(
   stage("2 한 전술");
   if (stats && (stats[`${tactic} 2 한 전술`] ?? 0) <= 12)
     stats[`${tactic} 2 보기 ${toFen(pos)} ${moveToSan(pos, move)}`] = 1;
-  if (!TACTIC_MISTAKES[tactic].blind(pos, move)) return null;
+  if (!TACTIC_MISTAKES[tactic as StaticTactic].blind(pos, move)) return null;
   stage("3 제 틀린 생각");
   for (const other of STATIC_TACTICS)
     if (other !== tactic && TACTIC_MISTAKES[other].blind(pos, move)) {
@@ -259,6 +396,7 @@ export function candidateOf(
   }
   stage("4 다른 틀린 생각");
   if (hangingAtStart(pos).length > 0) return null;
+  if (unclean(cleanStartProblems(pos, move, tactic), opts)) return null;
   if (explainFacts(pos, move, tactic).length > 0) return null;
   // 갇힌 기물은 정답 뒤 흑이 다른 백 기물을 잡아 이득을 보는 판을 쓰지 않는다(갇힌 기물을 두고 그 기물을 잡는 수순이 생긴다)
   if (tactic === "trapped" && exposedAfter(pos, move).length > 0) return null;
@@ -274,16 +412,16 @@ export function candidateOf(
   const gain = materialGain(pos, move);
   if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;
   stage("8 기물로 얻음");
-  // 주된 수순에서 전술이 말하는 이득이 일어난다(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음)
-  const main = materialLine(pos, move);
-  if (!main) return null;
-  const after = applyMove(pos, move);
-  const line: MainLine = [
-    moveToSan(after, main.reply),
-    moveToSan(applyMove(after, main.reply), main.follow),
-  ];
-  if (lineProblems(pos, move, tactic, line).length > 0) return null;
+  // 흑의 모든 받기에서 전술이 말하는 이득이 폰 둘 이상에 닿고(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음), 해설이 그 수순을 말한다
+  const main = tacticLine(pos, move, tactic);
+  const line = main.line;
+  if (!line || lineProblems(pos, move, tactic, line, main).length > 0)
+    return null;
   stage("9 주된 수순");
+  if (promotionGuardProblems(pos, move, line).length > 0) return null;
+  // 깔끔한 판(2026-12-13 HQ 리뷰, 다시 고르는 판에만 켠다)
+  if (unclean(cleanProblems(pos, move, tactic, line), opts)) return null;
+  stage("10 깔끔한 판");
   return {
     tactic,
     fen: toFen(pos),
@@ -293,19 +431,31 @@ export function candidateOf(
   };
 }
 
-/** 씨앗에서 판 `boards`개를 만들어 전술마다 후보를 모은다 */
+/**
+ * 씨앗에서 판 `boards`개를 만들어 전술마다 후보를 모은다. `deadline`(Date.now() 값)을 넘기면 거기서 멈춘다(다시 고르기 bench의
+ * 시간 상한). 멈추면 끝까지 읽지 못해 같은 씨앗으로 다시 돌려도 같은 판을 고른다는 보장이 없다
+ */
 export function findCandidates(
-  tactic: StaticTactic,
+  tactic: Tactic,
   seed: number,
   boards: number,
   stats?: Record<string, number>,
+  deadline = Number.POSITIVE_INFINITY,
+  opts: SelectOptions = {},
 ): TacticCandidate[] {
   const rand = seeded(seed);
   const out: TacticCandidate[] = [];
+  const kit =
+    (KITS as Partial<Record<Tactic, (typeof KITS)[StaticTactic]>>)[tactic] ??
+    OLD_KITS[tactic];
   for (let i = 0; i < boards; i++) {
-    const pos = randomBoard(rand, KITS[tactic]);
+    if ((i & 1023) === 0 && Date.now() > deadline) {
+      if (stats) stats[`${tactic} 시간 상한에 멈춤`] = i;
+      break;
+    }
+    const pos = randomBoard(rand, kit);
     if (!pos) continue;
-    const c = candidateOf(tactic, pos, stats);
+    const c = candidateOf(tactic, pos, stats, opts);
     if (c) out.push(c);
   }
   return out;
@@ -366,4 +516,56 @@ export function selectSet(
     chosen.map((x) => problems.get(x.fen) as ReturnType<typeof problemOf>),
   );
   return { cases: chosen, worst, ok: worst.hits < (n * 2) / 3 };
+}
+
+/**
+ * 묶음의 문제 몇을 후보로 바꾼다(기존 전술 다시 고르기): 남기는 문제(`kept`)와 대칭으로 같은 놓임(`avoidBoards`, 다른 묶음 판까지)
+ * ·같은 정답 수를 빼고, 한 갈래가 묶음(`kept` + 바꿀 수) 절반을 넘지 않게 하며, 묶음 전체의 가장 센 지름길 기대값이 가장 작아지게
+ * 하나씩 고른다. 후보가 모자라면 고른 데까지만 돌려준다
+ */
+export function replaceSome(
+  kept: readonly TacticCandidate[],
+  cands: readonly TacticCandidate[],
+  count: number,
+  avoidBoards: readonly string[] = [],
+): { cases: TacticCandidate[]; worst: { name: string; hits: number } } {
+  const problems = new Map(
+    [...kept, ...cands].map((c) => [c.fen, problemOf(c)]),
+  );
+  const size = kept.length + count;
+  const chosen: TacticCandidate[] = [];
+  const keys = new Set<string>(avoidBoards.flatMap((f) => boardKeys(f)));
+  const branches = new Map<string, number>();
+  for (const c of kept) {
+    for (const k of boardKeys(c.fen)) keys.add(k);
+    for (const k of answerKeys(c.fen, c.solution)) keys.add(k);
+    branches.set(c.branch, (branches.get(c.branch) ?? 0) + 1);
+  }
+  const set = (extra: readonly TacticCandidate[]) =>
+    [...kept, ...extra].map(
+      (x) => problems.get(x.fen) as ReturnType<typeof problemOf>,
+    );
+  while (chosen.length < count) {
+    let pick: TacticCandidate | null = null;
+    let pickWorst = Number.POSITIVE_INFINITY;
+    for (const c of cands) {
+      if (
+        boardKeys(c.fen).some((k) => keys.has(k)) ||
+        answerKeys(c.fen, c.solution).some((k) => keys.has(k)) ||
+        (branches.get(c.branch) ?? 0) + 1 > size / 2
+      )
+        continue;
+      const worst = worstMoveShortcut(set([...chosen, c])).hits;
+      if (worst < pickWorst) {
+        pickWorst = worst;
+        pick = c;
+      }
+    }
+    if (!pick) break;
+    chosen.push(pick);
+    for (const k of boardKeys(pick.fen)) keys.add(k);
+    for (const k of answerKeys(pick.fen, pick.solution)) keys.add(k);
+    branches.set(pick.branch, (branches.get(pick.branch) ?? 0) + 1);
+  }
+  return { cases: chosen, worst: worstMoveShortcut(set(chosen)) };
 }

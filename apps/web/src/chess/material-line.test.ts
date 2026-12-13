@@ -12,6 +12,12 @@ describe("기물 값만 세는 탐색", () => {
     expect(materialValue(pos, 0)).toBeLessThanOrEqual(-MATERIAL_MATE / 2);
   });
 
+  it("상대 폰이 다음 수에 승급할 수 있으면 끝 탐색에서 멈추지 않는다: 흑 g2 폰을 못 막는 백은 폰 하나 차이가 아니라 퀸을 내준다", () => {
+    // 백 차례, 흑 g2 폰은 다음 수에 g1=Q. 예전에는 백이 그 자리에서 멈춰 폰 하나(-100)로 셌다(넉 수 끝 체크로 승급을 깊이 밖으로 밀던 원인)
+    const pos = parseFen("8/8/8/8/8/8/6p1/K6k w - - 0 1");
+    expect(materialValue(pos, 0)).toBeLessThanOrEqual(-800);
+  });
+
   it("지키는 이 없는 퀸을 잡는 수는 퀸 값(900)을 얻는다", () => {
     const pos = parseFen("7k/8/8/3q4/8/8/8/3RK3 w - - 0 1");
     const move = sanToMove(pos, "Rxd5");

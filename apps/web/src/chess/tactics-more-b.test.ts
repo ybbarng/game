@@ -8,7 +8,7 @@ import { puzzleState, solutionMove } from "./study";
 import { checkersAfter } from "./tactics";
 import { tacticSuite } from "./tactics-suite";
 
-tacticSuite(["interference", "intermezzo"], true);
+tacticSuite(["interference", "intermezzo"], true, true);
 
 describe("사이에 끼우기 묶음 소개", () => {
   it("소개대로 모든 문제에서 끼워 넣은 기물 자신이 체크한다(열린 길로 다른 기물이 체크하지 않는다)", () => {
