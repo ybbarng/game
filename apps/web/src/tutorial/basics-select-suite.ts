@@ -363,12 +363,42 @@ export function selectFriend(log: (line: string) => void): {
   return { picks, survey };
 }
 
-export function selectBasics(log: (line: string) => void): BasicsRecord {
+/**
+ * 손으로 정한 프렌드 장면(규칙 배우기 `friend` 단원의 「프렌드 정하기」 미션)에서 고수가 씨앗마다 부른 프렌드 종류.
+ * 다른 네 자리에는 남은 카드를 씨앗 1로 섞어 10장씩 준다(보기에는 장수만 보인다)
+ */
+export const FIXED_FRIEND: FriendScene & { score: number } = {
+  kiruda: "H",
+  score: 15,
+  hand: ["HA", "HK", "HQ", "H10", "H8", "H6", "D9", "C9", "D4", "C2"],
+  discarded: ["D2", "C3", "S4"],
+};
+
+export function surveyFixedFriend(): string[] {
+  const s = FIXED_FRIEND;
+  const mine = [...s.hand, ...s.discarded];
+  const state = createScenario({
+    rules: RULES,
+    phase: "friend",
+    declarer: 0,
+    goal: { kiruda: s.kiruda, score: s.score },
+    hands: [[...s.hand], ...othersOf(createRng(1), mine)],
+    discarded: [...s.discarded],
+  });
+  return searchDecisions(state, 1).map((a) =>
+    a.type === "friend" ? friendKind(s.kiruda, a.friend) : "그 밖",
+  );
+}
+
+export function selectBasics(
+  log: (line: string) => void,
+): BasicsRecord & { fixedFriend: string[] } {
   const bury = selectBury(log);
   const friend = selectFriend(log);
   return {
     bury: bury.picks,
     friend: friend.picks,
     survey: { ...bury.survey, ...friend.survey },
+    fixedFriend: surveyFixedFriend(),
   };
 }

@@ -149,7 +149,8 @@ export interface FriendScene {
  * - jokerSecond: 마이티가 있고 조커가 없다(기루다 A도 없다) → 조커
  * - aceThird: 마이티·조커가 있고 기루다 A가 없다 → 기루다 A
  * ②·③은 조커콜 카드가 없는 패만 둔다. 조커가 있는 ①과 기루다 A가 있는 ②는 정석이 같은 답을 내지만, 아래 틀린 생각이
- * 정답과 같은 답을 내 그 개념을 가르지 못해 고르지 않는다
+ * 정답과 같은 답을 내 그 개념을 가르지 못해 고르지 않는다.
+ * ②는 고수 컴퓨터가 대개 정석과 다른 카드를 불러 문제로 내지 않는다. 장면 고르기가 고수의 답 분포를 세려고 칸만 나눈다
  */
 export type FriendCell = "mightyFirst" | "jokerSecond" | "aceThird";
 
@@ -255,15 +256,6 @@ export const FRIEND_WRONG: Readonly<
         kirudaAce(scene.kiruda),
       ]),
   },
-  "마이티 다음은 기루다 A": {
-    concept: "jokerSecond",
-    solve: (rules, scene) =>
-      firstCallable(scene, [
-        mightyOf(rules, scene.kiruda),
-        kirudaAce(scene.kiruda),
-        JOKER,
-      ]),
-  },
   "기루다가 아닌 A도 같다": {
     concept: "aceThird",
     solve: (rules, scene) =>
@@ -280,16 +272,11 @@ export const FRIEND_WRONG: Readonly<
     solve: (rules, scene) =>
       firstCallable(scene, [mightyOf(rules, scene.kiruda), JOKER, NO_FRIEND]),
   },
-  // 아래 둘은 두 칸을 함께 모르는 생각이라 개념 짝에는 쓰지 않고 보기를 만들 때만 쓴다
-  "A가 조커보다 세다": {
+  // 아래 둘은 한 칸에 묶이지 않는 생각이라 개념 짝에는 쓰지 않고 보기를 만들 때만 쓴다.
+  // 「내 손을 안 본다」는 센 카드를 고르며 내 손에 있는지 보지 않아 내 손의 센 카드를 부른다(모든 칸에서 틀린다)
+  "내 손을 안 본다": {
     concept: null,
-    solve: (rules, scene) =>
-      firstCallable(scene, [
-        mightyOf(rules, scene.kiruda),
-        otherAce(rules, scene),
-        JOKER,
-        kirudaAce(scene.kiruda),
-      ]),
+    solve: (rules, scene) => heldStrong(rules, scene),
   },
   "기루다 A가 가장 세다": {
     concept: null,

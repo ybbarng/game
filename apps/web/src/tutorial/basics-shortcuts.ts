@@ -2,16 +2,25 @@
  * 마이티 프렌드 퀴즈(basics.ts)의 보기 겉모습 지름길(고정 규칙 1절 「문제는 그 문제가 가르치는 개념 하나 때문에」).
  *
  * 공용 글 보기 표(`optionShortcutHits`: 모든 보기 글·글자 수·자리로 두 번까지 빼고 고르기, 수백 가지)를 보기 셋짜리 여섯 문제에
- * 대면, 「♥A 빼기 → 노프렌드 빼기 → 마지막 보기」처럼 사람이 쓰지 않을 조합이 우연히 넷을 맞힌다. 조합 108가지를 모두 견줘도
- * 그런 조합이 늘 남았다(2026-12-13). 그래서 화투 「같은 달」 선례(2026-12-10 HQ 정함: 사람이 쓸 만한 단서로 짜고 조합으로
- * 부풀리지 않는다)처럼, 이 퀴즈를 보고 사람이 실제로 쓸 만한 단서만 둔다.
+ * 대면, 「♥A 빼기 → 노프렌드 빼기 → 마지막 보기」처럼 사람이 쓰지 않을 조합이 우연히 넷을 맞힌다. 그래서 화투 「같은 달」
+ * 선례(고정 규칙 1절: 사람이 쓸 만한 단서로 짜고 조합으로 부풀리지 않는다)처럼, 이 퀴즈를 보고 사람이 실제로 쓸 만한 단서만
+ * 둔다. 까닭과 경위는 docs/60-curriculum-mighty.md 초급 3.
  * - 고르기: 화면 첫·가운데·마지막 보기, 「조커」, 「노프렌드」, A 카드(카드 보기 가운데 A), 기루다 무늬 카드, ♠ 카드(♠A가
- *   마이티라는 버릇), 내 손에 없는 무늬의 카드, 아무거나
+ *   마이티라는 버릇), 내 손에 없는 무늬의 카드, 카드 세기 순위(가장 센·둘째로 센·가장 약한 보기, 마이티 > 조커 > 기루다 >
+ *   다른 무늬 > 노프렌드, 같은 갈래는 숫자 차례), 아무거나
  * - 한 번 빼고 고르기: 「노프렌드」 빼기(혼자 하는 것은 늘 틀릴 것 같다), 「조커」 빼기(조커는 초구·막구에 못 낸다), 기루다 무늬
- *   카드 빼기, ♠ 카드 빼기. 뺀 뒤 위 고르기
+ *   카드 빼기, ♠ 카드 빼기, 가장 센 보기 빼기. 뺀 뒤 위 고르기
  * 고를 것이 여럿이면 그 가운데 아무거나 고르니 맞힐 확률은 1 ÷ 고를 수다(공용 `hitChance`).
  */
-import { type Card, isJoker, type Suit, suitOf } from "@game/mighty-engine";
+import {
+  type Card,
+  isJoker,
+  mightyOf,
+  presetRules,
+  rankPower,
+  type Suit,
+  suitOf,
+} from "@game/mighty-engine";
 
 import { type FriendAnswer, NO_FRIEND } from "./basics-book";
 import { type Chooser, dropOf, hitChance } from "./option-shortcuts";
@@ -37,7 +46,34 @@ const isCard = (a: FriendAnswer): a is Card => a !== NO_FRIEND;
 const suitIs = (f: Facts, s: Suit) =>
   isCard(f.a) && !isJoker(f.a) && suitOf(f.a) === s;
 
+const RULES = presetRules("standard5");
+
+/** 카드 세기 순위 값(클수록 세다): 마이티 > 조커 > 기루다 > 다른 무늬 > 노프렌드, 같은 갈래는 숫자 차례 */
+function strength(f: Facts): number {
+  const a = f.a;
+  if (a === NO_FRIEND) return -1;
+  if (a === mightyOf(RULES, f.kiruda)) return 100;
+  if (isJoker(a)) return 90;
+  return (suitOf(a) === f.kiruda ? 50 : 20) + rankPower(a);
+}
+
+/** 남은 보기를 세기 순위로 놓았을 때 k번째로 센(want=large) 또는 가장 약한 보기 */
+const byStrength =
+  (k: number, want: "large" | "small"): Chooser<Facts> =>
+  (left, facts) => {
+    if (left.length < k) return [...left];
+    const sorted = [...left].sort(
+      (x, y) =>
+        (strength(facts[y] as Facts) - strength(facts[x] as Facts)) *
+        (want === "large" ? 1 : -1),
+    );
+    return [sorted[k - 1] as number];
+  };
+
 const PICKS: readonly { name: string; pick: Chooser<Facts> }[] = [
+  { name: "가장 센 보기", pick: byStrength(1, "large") },
+  { name: "둘째로 센 보기", pick: byStrength(2, "large") },
+  { name: "가장 약한 보기", pick: byStrength(1, "small") },
   { name: "아무거나", pick: (left) => [...left] },
   { name: "화면 첫 보기", pick: (left) => [left[0] as number] },
   {
@@ -83,6 +119,7 @@ const DROPS = [
     "♠ 카드 빼기",
     where((f) => suitIs(f, "S")),
   ),
+  dropOf<Facts>("가장 센 보기 빼기", byStrength(1, "large")),
 ];
 
 /**
