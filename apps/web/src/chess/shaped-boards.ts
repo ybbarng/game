@@ -16,7 +16,7 @@ import {
 
 import type { Tactic } from "./tactics";
 import { attacksFrom } from "./tactics";
-import { positionOf } from "./tactics-select-suite";
+import { positionOf, START } from "./tactics-select-suite";
 
 type Piece = Exclude<Kind, "K">;
 type Rand = () => number;
@@ -97,10 +97,10 @@ function step(from: number, dir: Dir, steps: number): number {
   return inBounds(nx, ny) ? indexOf(nx, ny) : -1;
 }
 
-/** 폰 없는 기물 종류에서 하나(편마다 남은 수를 넘지 않게) */
+/** 모양 기물로 고를 종류(폰 없음). 처음 판에 둘인 종류는 두 번 넣어 고르는 비율을 맞춘다 */
 const PIECES: readonly Piece[] = ["Q", "R", "R", "B", "B", "N", "N"];
+/** 덧붙이는 기물로 고를 종류(폰 포함) */
 const EXTRA: readonly Piece[] = ["Q", "R", "R", "B", "B", "N", "N", "P", "P"];
-const START: Record<Piece, number> = { Q: 1, R: 2, B: 2, N: 2, P: 8 };
 
 const count = (board: readonly Cell[], cell: string) =>
   board.filter((c) => c === cell).length;

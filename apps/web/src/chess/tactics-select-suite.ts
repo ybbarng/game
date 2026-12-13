@@ -77,8 +77,8 @@ export function seeded(seed: number): () => number {
   };
 }
 
-/** 처음 판에서 나올 수 있는 기물 수(승급 없이) */
-const START: Record<Exclude<Kind, "K">, number> = {
+/** 처음 판에서 나올 수 있는 기물 수(승급 없이, 모양부터 짓는 판 `shaped-boards.ts`도 쓴다) */
+export const START: Record<Exclude<Kind, "K">, number> = {
   Q: 1,
   R: 2,
   B: 2,

@@ -141,6 +141,13 @@ describe("처음 판 기울기", () => {
     expect(lineDrifts(100, null)).toBe(true);
   });
 
+  it("주된 수순이 두 수(흑의 받기, 백의 다음 수)가 아니면 수순 끝 값을 세지 않고 던진다", () => {
+    const p = puzzleOf("clearance-4") as TacticPuzzle;
+    expect(() =>
+      lineEndBalance(parseFen(p.fen), solutionMove(p), ["Kb2"]),
+    ).toThrow("주된 수순은 두 수가 있어야 한다");
+  });
+
   it("사이에 끼우기의 예전 판(백 나이트 d1이 공짜로 잡히는 판)은 처음부터 백이 폰 셋 넘게 진다", () => {
     const value = startBalance(
       parseFen("K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30"),

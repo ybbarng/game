@@ -25,13 +25,15 @@ export const tilted = (value: number) => Math.abs(value) > BALANCE_MAX;
 
 /**
  * 정답과 주된 수순(흑의 받기, 백의 다음 수)을 둔 판을 같은 깊이로 읽은 백 쪽 값. 처음 판 값은 깊이 4로 전술의 이득까지 읽으므로, 수순이
- * 맞으면 끝 값도 비슷하다. 수순의 수를 둘 수 없으면 null
+ * 맞으면 끝 값도 비슷하다. 수순의 수를 둘 수 없으면 null. 수순은 흑의 받기와 백의 다음 수 두 수가 있어야 한다(없으면 던진다)
  */
 export function lineEndBalance(
   pos: Position,
   move: Move,
   line: readonly string[],
 ): number | null {
+  if (line.length < 2)
+    throw new Error(`주된 수순은 두 수가 있어야 한다: ${line.join(" ")}`);
   let p = applyMove(pos, move);
   for (const san of line.slice(0, 2)) {
     const m = sanToMove(p, san);

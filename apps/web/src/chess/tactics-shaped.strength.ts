@@ -5,9 +5,10 @@
  *
  * 후보는 고르기 도구(`candidateOf`)의 기준을 모두 지나고(깔끔한 판 기준 켬, 봐주는 흠 없음), 처음 판 값이 어느 쪽으로든 폰 셋을
  * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
- * 없는 전술은 새 묶음을 고른다(`selectSet`, 여덟부터 넷까지). 기본은 문제 판을 고를 때 쓴 범위(`USED`)이고, 그대로 돌리면 고른
- * 판이 문제 판과 같다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은
- * SELECT_PROGRESS 파일에도 바로 적는다.
+ * 없는 전술은 새 묶음을 고른다(`selectSet`, 여덟부터 넷까지). 기본은 2026-12-14에 돌린 범위(`USED`)다. 사이에 끼우기·길 비우기는
+ * 그대로 돌리면 고른 판이 문제 판과 같고, 묶음이 없는 끌어들이기·엑스레이·겹쳐 노리기는 문서에 적은 판 수·후보 수를 다시 낸다
+ * (엑스레이는 시간 상한에 멈춘 횟수까지만 읽으니 SELECT_LIMIT_MIN을 넉넉히 준다). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
+ * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import {
@@ -107,9 +108,11 @@ const USED: Partial<
       "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
     ],
   },
-  decoy: { seeds: [1], boards: 20_000 },
-  xray: { seeds: [1], boards: 20_000 },
-  battery: { seeds: [1], boards: 20_000 },
+  // 2026-12-14 실행 범위(묶음 없음의 근거 숫자, docs/26 6절): 끌어들이기는 판 169,960개에서 후보 0, 엑스레이는 22분 상한에 멈춰
+  // 13만 9천 번(판 8,092개)에서 후보 0, 겹쳐 노리기는 판 43,752개에서 후보 1. 이 범위로 고친 뒤 다시 돌리지는 않았다
+  decoy: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
+  xray: { seeds: [1], boards: 200_000, last: 139_264 },
+  battery: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
 };
 
 /** 문제 자료를 후보 꼴로(남기는 문제) */
