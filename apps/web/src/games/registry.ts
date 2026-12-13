@@ -160,3 +160,27 @@ export const GAMES: readonly GameEntry[] = [
     path: "/cube",
   },
 ];
+
+/**
+ * 따로 빌드해 이 사이트 주소 아래에 올린 게임. Next 화면이 아니라 nginx가 내는 정적 앱이라(Dockerfile·`add-bungeo.mjs`)
+ * 첫 화면 카드만 두고, 기록·사이트맵·콘솔 인사 같은 이 사이트 게임 기능은 없다. 카드는 위 목록 뒤에 같은 꼴로 보인다.
+ * 주소 끝 빗금은 지우지 않는다(자산을 상대 주소로 불러 `/bungeo/`에서만 돈다, nginx.conf).
+ */
+export type LinkedGameEntry = Omit<GameEntry, "id"> & {
+  id: "bungeo";
+  /** 카드 그림(`public/` 아래 주소) */
+  icon: string;
+};
+
+export const LINKED_GAMES: readonly LinkedGameEntry[] = [
+  {
+    id: "bungeo",
+    name: "붕어빵 톡톡",
+    englishName: "Bungeo Toktok",
+    tagline:
+      "붕어빵을 눌러 굽고, 직원과 기계를 들여 저절로 굽는 가게로 키워요.",
+    players: "1명",
+    path: "/bungeo/",
+    icon: "/icons/bungeo-toktok.png",
+  },
+];

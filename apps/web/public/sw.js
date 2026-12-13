@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // 게임은 모두 브라우저에서 돌기 때문에 한 번 받은 파일만 있으면 인터넷 없이 할 수 있다.
-// - 이름에 내용 해시가 붙은 빌드 결과물(/_next/static/): 저장해 둔 것 먼저, 없으면 받아서 저장.
+// - 이름에 내용 해시가 붙은 빌드 결과물(/_next/static/, /bungeo/assets/): 저장해 둔 것 먼저, 없으면 받아서 저장.
 //   내용이 바뀌면 이름도 바뀌므로 저장본이 옛 코드일 수 없다
 // - 그 밖의 같은 출처 파일(페이지 HTML, 화면 이동 때 받는 RSC 묶음 *.txt, 그림·아이콘·글꼴): 네트워크 먼저,
 //   안 되면 저장해 둔 것. 이름이 고정이라 저장본을 먼저 주면 새 배포를 영영 못 받는다
@@ -26,8 +26,21 @@ const NO_STORE = new Set([
  * - 하늘의 별 따기 서버(회차 상태·장부·확인 전달). 저장하면 지난 회차를 계속 보여 준다
  */
 const NO_STORE_PREFIXES = ["/signal/", "/stardraw-api/"];
-/** 이름에 내용 해시가 붙어 저장본을 먼저 줘도 되는 곳 */
-const HASHED_PREFIX = "/_next/static/";
+/** 이름에 내용 해시가 붙어 저장본을 먼저 줘도 되는 곳(Next 빌드 결과물, 붕어빵 톡톡 웹판의 vite 결과물) */
+const HASHED_PREFIXES = ["/_next/static/", "/bungeo/assets/"];
+/**
+ * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 끊겼을 때 그 페이지 저장본이 없으면
+ * 첫 화면(Next 껍데기)으로 바꿔 내지 않는다: 그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다.
+ * 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다
+ */
+const SEPARATE_APPS = ["/bungeo"];
+const isSeparateApp = (pathname) =>
+  SEPARATE_APPS.some(
+    (app) =>
+      pathname === app ||
+      pathname === `${app}.html` ||
+      pathname.startsWith(`${app}/`),
+  );
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -109,17 +122,22 @@ self.addEventListener("fetch", (event) => {
   const key = keyOf(url);
 
   if (request.mode === "navigate") {
+    const separate = isSeparateApp(url.pathname);
     event.respondWith(
       networkFirst(request, key).catch(() =>
-        caches
-          .match(keyOf(new URL("/", url)))
-          .then((hit) => hit ?? Response.error()),
+        separate
+          ? Response.error()
+          : caches
+              .match(keyOf(new URL("/", url)))
+              .then((hit) => hit ?? Response.error()),
       ),
     );
     return;
   }
 
-  const answer = url.pathname.startsWith(HASHED_PREFIX)
+  const answer = HASHED_PREFIXES.some((prefix) =>
+    url.pathname.startsWith(prefix),
+  )
     ? cacheFirst(request, key)
     : networkFirst(request, key);
   event.respondWith(isWorkerScript(request) ? answer.then(forWorker) : answer);

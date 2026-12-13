@@ -9,6 +9,10 @@ FROM node:24.22.3-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 # package.json 의 packageManager(pnpm 버전 고정)를 corepack 이 따른다
 RUN corepack enable
+# git: 붕어빵 톡톡 웹판을 커밋으로 받는다(add-bungeo.mjs, git 객체 해시로 내용을 확인). 빌드 단계에만 있고 실행 이미지에는 없다
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # 의존성 — lockfile 과 각 패키지의 package.json 이 바뀔 때만 다시 받는다
@@ -74,6 +78,9 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     SOURCE_COMMIT=$SOURCE_COMMIT \
     NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @game/web build
+# 붕어빵 톡톡 웹판(ybbarng/bungeo-toktok)을 정해 둔 커밋으로 받아 빌드해 /bungeo/ 에 넣고, 화면 코드 해시 목록을 다시 적는다.
+# 커밋은 스크립트의 BUNGEO_COMMIT. Image 워크플로(.github/workflows/image.yml)의 reproduce 작업도 같은 두 명령을 돌린다(deploy/README.md 「붕어빵 톡톡 웹판」)
+RUN node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 
 # 화면 코드 해시 목록만 꺼내는 단계(Image 워크플로가 --output 으로 받아 기록에 남긴다)
 FROM scratch AS hashes
