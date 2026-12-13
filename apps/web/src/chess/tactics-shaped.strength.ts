@@ -58,6 +58,8 @@ const USED: Partial<
       last?: number;
       replace?: string[];
       add?: number;
+      /** 앞선 실행에서 찾은 후보 판(지금 고르기 도구로 다시 거른다) */
+      pool?: string[];
     }
   >
 > = {
@@ -67,7 +69,33 @@ const USED: Partial<
     boards: 100_000,
     replace: ["interference-1"],
   },
-  clearance: { seeds: [1], boards: 20_000, replace: ["clearance-4"], add: 4 },
+  // 2026-12-14: 판 만들기를 고치며 세 번 돌린 후보(씨앗 1~6 × 20만 번은 흑 기물 보태기 전, 11~16은 무작위 보태기, 21~26은 기물
+  // 값 보태기. 깔끔한 후보 108·41·25개 가운데 기울지 않은 것 2·2·12개). 판 만들기가 바뀌어 앞 두 실행은 씨앗으로 다시 낼 수 없어
+  // 후보 판을 남긴다. 그대로 돌리면 이 열여섯을 다시 걸러 같은 다섯을 고른다
+  clearance: {
+    seeds: [],
+    boards: 0,
+    replace: ["clearance-4"],
+    add: 4,
+    pool: [
+      "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8",
+      "5b1N/5R2/3q2Pk/8/K7/8/8/8",
+      "8/6K1/1b6/q7/3r1N1r/6k1/3Q1R2/8",
+      "5K2/8/1N6/8/2Q4b/k7/3q4/7r",
+      "1KB5/8/8/8/8/r2nN2R/bnR5/k1b5",
+      "7q/5Q2/3N2n1/1KB1b1k1/7r/8/8/8",
+      "7k/5Rrp/3N4/6q1/8/5K2/8/8",
+      "3Q4/6n1/5R1b/3K3k/5p2/6n1/8/r7",
+      "8/K3B3/7r/6R1/8/8/1br5/2k5",
+      "8/8/3K4/8/q7/2R5/1n1nN3/1k6",
+      "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1",
+      "8/6R1/8/1P6/r5B1/8/7r/1K3n1k",
+      "6bk/8/8/8/3R4/7K/1q1n4/6B1",
+      "5k2/2N2n2/1B1bR3/6q1/8/p7/8/1K6",
+      "5nbk/8/8/8/6RB/5K2/7q/8",
+      "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
+    ],
+  },
   decoy: { seeds: [1], boards: 20_000 },
   xray: { seeds: [1], boards: 20_000 },
   battery: { seeds: [1], boards: 20_000 },
@@ -141,6 +169,14 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
           clean: true,
         });
         if (again) consider(again);
+      }
+    if (!process.env.SHAPED_SEEDS)
+      for (const fen of used.pool ?? []) {
+        const again = candidateOf(t, parseFen(`${fen} w - - 0 30`), undefined, {
+          clean: true,
+        });
+        if (again) consider(again);
+        else progress(`후보에서 빠짐 ${t} ${fen}`);
       }
     for (const [i, seed] of (process.env.SHAPED_SEEDS === "none"
       ? []

@@ -48,7 +48,8 @@ const SHORTCUT_OVER: Record<string, string> = {
 
 /**
  * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
- * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다
+ * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다.
+ * interference-1·clearance-4는 깔끔한 판을 못 찾아 예외로 두었다가 2026-12-14 모양부터 짓는 판에서 다시 골랐다(`shaped-boards.test.ts`)
  */
 const RESELECTED = [
   "fork-6",
@@ -72,33 +73,18 @@ const RESELECTED = [
   "clearance-4",
 ];
 
-/**
- * 깔끔한 판 기준을 다 지키는 판을 못 찾아, 흠 몇을 봐주고 흠이 가장 적은 후보를 고른 문제(이름 붙은 예외, docs/map.json
- * `board-chess-study` next). 기물 셈·주된 수순·승급 길 기준과 메이트가 아닌 것은 지킨다. 원래 판은 되돌릴 수 없다(interference-1
- * Bd2+는 기물 이득 0, clearance-4 Qa5+는 메이트). 깔끔한 판을 고르게 되면 시험이 예외를 지우라고 실패한다
- */
-const CLEAN_SKIPPED: Record<string, string> = {
-  "clearance-4":
-    "판 60만 개(씨앗 59~60)의 후보 넷이 모두 깔끔한 판 기준에 걸림(씨앗 51~58의 남은 후보는 갈래 상한에 걸림). 흠 가짓수가 가장 적은 후보: 백 퀸(a7)이 처음부터 흑에게 공짜로 잡힐 수 있고, 전술과 상관없는 기물이 여섯(g8·e6·b3·a2·h2·c1)",
-};
-
 describe("다시 고른 문제: 깔끔한 판", () => {
   const all = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
     (p): p is TacticPuzzle => p.kind === "tactic",
   );
   it.each(RESELECTED.map((id) => [id] as const))(
-    "%s: 처음부터 공짜로 잡히는 백 기물·첫 받기의 공짜 잡기·승급 직전 폰이 없고, 전술과 상관없는 기물이 둘 이하이며, 중간 수는 체크부터 두는 까닭이 판에서 읽힌다(이름 붙은 예외는 아직 걸린다)",
+    "%s: 처음부터 공짜로 잡히는 백 기물·첫 받기의 공짜 잡기·승급 직전 폰이 없고, 전술과 상관없는 기물이 둘 이하이며, 중간 수는 체크부터 두는 까닭이 판에서 읽힌다",
     (id) => {
       const p = all.find((x) => x.id === id) as TacticPuzzle;
       const { position } = puzzleState(p);
-      const problems = cleanProblems(
-        position,
-        solutionMove(p),
-        p.tactic,
-        p.line,
-      );
-      if (id in CLEAN_SKIPPED) expect(problems.length).toBeGreaterThan(0);
-      else expect(problems).toEqual([]);
+      expect(
+        cleanProblems(position, solutionMove(p), p.tactic, p.line),
+      ).toEqual([]);
     },
   );
 });

@@ -743,9 +743,29 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Qxa2", "Qxa2+"],
       },
       {
-        fen: "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
-        solution: "Rf5+",
-        line: ["Ke7", "Nd5+"],
+        fen: "5K2/8/1N6/8/2Q4b/k7/3q4/7r w - - 0 30",
+        solution: "Qa4+",
+        line: ["Kb2", "Nc4+"],
+      },
+      {
+        fen: "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+        solution: "Rg3+",
+        line: ["Bg2", "Nh3+"],
+      },
+      {
+        fen: "8/6K1/1b6/q7/3r1N1r/6k1/3Q1R2/8 w - - 0 30",
+        solution: "Rg2+",
+        line: ["Kf3", "Qf2+"],
+      },
+      {
+        fen: "3Q4/6n1/5R1b/3K3k/5p2/6n1/8/r7 w - - 0 30",
+        solution: "Rxh6+",
+        line: ["Kxh6", "Qf6+"],
+      },
+      {
+        fen: "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8 w - - 0 30",
+        solution: "Rxf6+",
+        line: ["Nxf6", "Ng6+"],
       },
     ],
   },

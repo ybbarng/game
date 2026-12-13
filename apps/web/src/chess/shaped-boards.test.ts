@@ -9,16 +9,32 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { SHAPED } from "./shaped-boards";
 import { BALANCE_MAX, startBalance, tilted } from "./start-balance";
+import { puzzleState, solutionMove } from "./study";
+import { cleanProblems } from "./tactic-gain";
 import { shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
 
 const TACTICS = Object.keys(SHAPED) as Tactic[];
 
+type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
+
 /** 모양부터 짓는 판에서 고른 문제(bench `tactics-shaped.strength.ts`, docs/26 6절 「모양부터 짓는 판」) */
-const SHAPED_PUZZLES = ["interference-1"];
+const SHAPED_PUZZLES = [
+  "interference-1",
+  "clearance-4",
+  "clearance-5",
+  "clearance-6",
+  "clearance-7",
+  "clearance-8",
+];
+
+const puzzleOf = (id: string) =>
+  CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (x): x is TacticPuzzle => x.id === id && x.kind === "tactic",
+  );
 
 /** 씨앗 하나로 판을 `tries`번 만들어 나온 판들 */
 function boards(tactic: Tactic, seed: number, tries: number) {
@@ -77,11 +93,24 @@ describe("처음 판 기울기", () => {
   it.each(SHAPED_PUZZLES)(
     "%s(모양부터 지은 판에서 고름): 처음 판 값이 어느 쪽으로든 폰 셋을 넘지 않는다",
     (id) => {
-      const p = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
-        (x) => x.id === id,
-      );
+      const p = puzzleOf(id);
       expect(p).toBeDefined();
       expect(tilted(startBalance(parseFen(p?.fen ?? "")))).toBe(false);
+    },
+  );
+
+  it.each(SHAPED_PUZZLES)(
+    "%s(모양부터 지은 판에서 고름): 깔끔한 판 기준(공짜로 잡히는 백 기물·첫 받기의 공짜 잡기·승급 직전 폰 없음, 전술과 상관없는 기물 둘 이하)을 모두 지킨다",
+    (id) => {
+      const p = puzzleOf(id) as TacticPuzzle;
+      expect(
+        cleanProblems(
+          puzzleState(p).position,
+          solutionMove(p),
+          p.tactic,
+          p.line,
+        ),
+      ).toEqual([]);
     },
   );
 

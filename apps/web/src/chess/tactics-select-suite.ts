@@ -275,6 +275,9 @@ const MORE_TACTICS: readonly Tactic[] = [
   "intermezzo",
 ];
 
+/** 정의상 정답이 잡는 수인 정적 전술(시험 `tactics-suite.ts` `TAKING`과 같다). 나머지 정적 전술은 빈칸으로 가는 수다 */
+const TAKING_STATIC: readonly Tactic[] = ["xray", "desperado"];
+
 /** 정답이 잡는 수인 기존 전술(잡기 손익 조건은 모양 판정이 본다). 나머지 기존 전술은 빈칸으로 가는 수다 */
 const CAPTURING_OLD: readonly Tactic[] = ["undermining", "overload"];
 
@@ -395,6 +398,11 @@ export function candidateOf(
   stage("1 모양");
   if (shaped.length !== 1) return null;
   const move = shaped[0] as Move;
+  // 시험(`tactics-suite.ts`)과 같이, 정의상 잡는 수인 엑스레이·데스페라도 말고는 정답이 빈칸으로 가는 수다
+  if (!TAKING_STATIC.includes(tactic) && pos.board[move.to] !== "") {
+    stage("1x 잡는 수");
+    return null;
+  }
   const found = [...new Set(tacticsOf(pos, move).map((s) => s.tactic))];
   if (found.length !== 1 || found[0] !== tactic) return null;
   if (openedLines(pos, move).length > 0) return null;
