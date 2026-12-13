@@ -86,8 +86,11 @@ describe("고수의 다수 의견이 정석과 같은 칸만 문제로 낸다", 
         ? FRIEND_EXPLAIN.body.find((b) => b.includes("고수 컴퓨터"))
         : undefined;
     expect(line).toContain(
-      `${JOKER_SECOND.total}번 가운데 ${JOKER_SECOND.kind}를 ${JOKER_SECOND.n}번, 조커를 ${JOKER_SECOND.joker}번`,
+      `${JOKER_SECOND.total}번 가운데 정석의 조커는 ${JOKER_SECOND.joker}번이고 ${JOKER_SECOND.kind}를 ${JOKER_SECOND.n}번`,
     );
+    expect([JOKER_SECOND.total, JOKER_SECOND.n, JOKER_SECOND.joker]).toEqual([
+      300, 256, 27,
+    ]);
   });
 
   it("② 칸을 가르치는 틀린 생각은 두지 않는다(고수의 다수 의견이 「마이티 다음은 기루다 A」와 같다)", () => {
