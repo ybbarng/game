@@ -1,24 +1,36 @@
 // 전술 문제의 이득이 어디서 나오는지, 해설에 쓴 사실이 판과 맞는지 엔진으로 본다(시험 tactics-suite.ts가 쓴다. 화면은 쓰지 않는다).
 // 지키는 기물 없애기·과부하는 이득이 잡은 기물이 아니라 판정이 짚은 대상(지킴이 무너진 기물)에서 나와야 한다.
-import { evaluate, negamax, newContext, see, VALUE } from "@game/chess-ai";
+import {
+  evaluate,
+  material,
+  negamax,
+  newContext,
+  see,
+  VALUE,
+} from "@game/chess-ai";
 import {
   applyMove,
   type Board,
+  inCheck,
   type Kind,
   legalMoves,
   type Move,
   moveToSan,
   type Position,
   type Side,
+  sanToMove,
   squareName,
 } from "@game/chess-engine";
-import { materialLine } from "./material-line";
+import { ro } from "@/lib/josa";
+
+import { followValue, MATERIAL_MATE, replyValue } from "./material-line";
 import {
   asTurn,
   attacksFrom,
   bestCaptureSee,
   between,
   explainTactic,
+  intermezzoWhy,
   type MainLine,
   type Tactic,
   tacticsOf,
@@ -52,10 +64,191 @@ export function exposedAfter(pos: Position, move: Move): string[] {
 }
 
 /**
+ * 전술이 말하는 이득이 일어나는 흑 기물 칸들(정답 뒤 판 기준): 그 전술이 노린다고 말하는 기물이다.
+ * - 포크·발견 공격: 함께 노린 기물들(발견 공격은 길이 열려 노린 기물과 비킨 기물이 노리는 기물 모두)
+ * - 핀·스큐어: 줄 앞 기물과 줄 뒤 기물
+ * - 지키는 기물 없애기·사이에 끼우기·중간 수: 지킴을 잃은 기물, 남겨 둔 기물
+ * - 과부하: 혼자 지키던 다른 기물(되잡은 뒤 지킴이 무너진 기물)
+ * - 갇힌 기물: 갇힌 기물
+ */
+function toldSquares(pos: Position, move: Move, tactic: Tactic): number[] {
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  if (!shape) return [];
+  const after = applyMove(pos, move).board;
+  switch (tactic) {
+    case "overload":
+      return shape.targets.slice(1);
+    case "pin":
+    case "skewer":
+      return [...shape.targets, shape.back as number];
+    case "interference":
+      // 지키던 기물이 끼워 넣은 기물을 잡으러 오면 그 기물이 대신 잡힌다
+      return [...shape.targets, shape.guard as number];
+    case "discovered":
+      return [
+        ...shape.targets,
+        ...attacksFrom(after, move.to).filter((t) => {
+          const c = after[t] ?? "";
+          return c[0] === "b" && c[1] !== "K" && c[1] !== "P";
+        }),
+      ];
+    default:
+      return shape.targets;
+  }
+}
+
+/**
+ * 주된 수순(흑의 받기 `reply`, 백의 수 `follow`)에서 전술이 말하는 이득이 일어나는가.
+ * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수다
+ * - 그 밖: 백의 수가 전술이 노린다고 말한 흑 기물(`toldSquares`, 흑이 그 기물을 옮겼으면 옮긴 칸)을 잡는다. 핀·스큐어는 흑이
+ *   줄 사이에 끼워 막은 기물도 노린 기물로 친다(막으러 온 기물이 대신 잡힌다)
+ */
+export function lineTells(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+): (reply: Move, follow: Move) => boolean {
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  const told = toldSquares(pos, move, tactic);
+  const after = applyMove(pos, move);
+  const line =
+    (tactic === "pin" || tactic === "skewer") && shape
+      ? between(shape.by, shape.targets[0] as number)
+      : [];
+  return (reply, f) => {
+    if (tactic === "clearance")
+      return (
+        f.from === shape?.helper &&
+        (f.to === move.from || between(f.from, f.to).includes(move.from))
+      );
+    const next = applyMove(after, reply);
+    const moved = told.map((t) => (reply.from === t ? reply.to : t));
+    if (line.includes(reply.to)) moved.push(reply.to);
+    return moved.includes(f.to) && next.board[f.to]?.[0] === "b";
+  };
+}
+
+/** 주된 수순에서 일어나야 하는 이득(어긋남 글) */
+const TOLD: Partial<Record<Tactic, string>> = {
+  trapped: "갇힌 기물을 잡는 수",
+  clearance: "비운 칸을 쓰는 그 기물의 수",
+};
+
+/**
+ * 전술이 말하는 이득이 흑의 모든 받기에서 일어나는지 보고, 해설이 말할 주된 수순을 고른다(2026-12-13 HQ 리뷰로 넓힘).
+ * - 기준(`missing`이 비어야 함): 흑의 받기마다, 전술이 말하는 백 수(`lineTells`) 가운데 하나가 기물 값만 센 탐색으로 처음 판보다
+ *   폰 둘 이상에 닿는다(`followValue`). 백이 그 수를 바로 두는 것이 가장 좋은 수일 필요는 없다(다른 체크로 더 얻어도 된다).
+ *   지키는 기물 없애기·과부하는 흑이 정답 칸을 되잡지 않으면 백이 잡은 기물을 그대로 가져 이득이 이미 났으므로 그 받기는 보지 않는다.
+ *   흑이 체크로 받아 전술이 말하는 백 수를 둘 수 없으면 백의 가장 좋은 수로, 흑이 방금 옮긴 기물을 내주면 그 기물을 잡는 수로
+ *   폰 둘에 닿으면 되고, 백이 메이트할 수 있는 받기도 된다
+ * - 주된 수순: 흑은 백 값(`replyValue`)이 가장 작은 받기를 고른다. 값이 같은 받기가 여럿이면 ① 전술이 말하는 백 수가 그 뒤 가장 좋은
+ *   수와 같은 값인 받기 ② 정답 칸을 되잡는 받기 ③ 백 기물을 잡지 않는 받기 ④ 둘 수 있는 수 차례로 정한다. 백 수는 전술이 말하는 수
+ *   가운데 값이 가장 큰 수(없으면 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수, 그것도 없으면 가장 좋은 수)다. 흑의 모든
+ *   받기가 같은 값이면 셋째 칸에 "every"를 적어 해설이 「흑이 어떻게 받아도 백이 얻는 것은 같아요」라고 말한다. 모두는 아니어도 가장
+ *   좋은 받기가 여럿이면 "some"을 적어 「흑의 가장 좋은 받기는 여럿이에요」라고 말한다(하나를 대표로 든다는 것이 보이게)
+ */
+export function tacticLine(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+): { line: MainLine | null; missing: string[]; offTell?: boolean } {
+  const start = material(pos.board, "w");
+  const tells = lineTells(pos, move, tactic);
+  const after = applyMove(pos, move);
+  const exempt = (r: Move) =>
+    (tactic === "undermining" || tactic === "overload") && r.to !== move.to;
+  const missing: string[] = [];
+  const best = (xs: readonly { f: Move; v: number }[]) =>
+    xs.reduce<{ f: Move; v: number } | null>(
+      (b, x) => (!b || x.v > b.v ? x : b),
+      null,
+    );
+  const rows = legalMoves(after).map((reply) => {
+    const next = applyMove(after, reply);
+    // 백의 수마다 값(전술이 말하는 수인지와 함께). 가장 큰 값이 그 받기의 값(`replyValue`)과 같다
+    const others = legalMoves(next).map((f) => ({
+      f,
+      v: followValue(next, f),
+    }));
+    const told = others.filter((x) => tells(reply, x.f));
+    const bestTold = best(told);
+    // 전술이 말하는 백 수로 닿지 못해도 되는 받기 셋: 흑이 체크로 받아 그 수를 아예 둘 수 없음(백은 체크부터 풀어야 한다, 백의 가장
+    // 좋은 수로 닿으면 됨), 흑이 방금 옮긴 기물을 내줌(그 기물을 잡아 닿으면 됨, `gainProblems`와 같은 셈), 백이 메이트할 수 있음
+    const checkedAway = told.length === 0 && inCheck(next.board, "w");
+    const reached =
+      (!!bestTold && bestTold.v >= start + 200) ||
+      (checkedAway && others.some((x) => x.v >= start + 200)) ||
+      others.some((x) => x.f.to === reply.to && x.v >= start + 200) ||
+      others.some((x) => x.v >= MATERIAL_MATE / 2);
+    if (!exempt(reply) && !reached) missing.push(moveToSan(after, reply));
+    const top = best(others);
+    return {
+      reply,
+      next,
+      value: top ? top.v : replyValue(after, reply),
+      bestTold,
+      top,
+      others,
+    };
+  });
+  if (rows.length === 0) return { line: null, missing };
+  const min = Math.min(...rows.map((r) => r.value));
+  // 동점 고르기: 전술이 말하는 수가 가장 좋은 수인 받기 → 정답 칸을 되잡는 받기(잡는 전술이면 그것이 자연스러운 수순) → 잡지 않는
+  // 받기 → 그 밖에 잡는 받기
+  const key = (r: (typeof rows)[number]) =>
+    (r.bestTold && r.bestTold.v >= r.value ? 0 : 4) +
+    (r.reply.to === move.to ? 0 : after.board[r.reply.to]?.[0] === "w" ? 2 : 1);
+  const chosen = rows
+    .filter((r) => r.value === min)
+    .reduce((b, r) => (key(r) < key(b) ? r : b));
+  // 전술이 말하는 수가 없으면(되잡지 않는 받기 등) 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수를 먼저 고른다.
+  // 전술이 말하는 수가 있어도 폰 둘에 닿지 못하면(흑이 방금 옮긴 기물을 내준 받기라 기준을 지킨 경우) 그 기물을 잡아 닿는 수를,
+  // 그것도 없으면 가장 좋은 수를 고른다. 예전에는 닿지 못하는 그 수를 보여, clearance-4 후보 Bc3+ d2 뒤 해설이 손해 보는 Qxd2+
+  // (기물 셈 320, 처음 판 550)를 말했다(2026-12-13 독자 점검)
+  const threatened = (f: Move) =>
+    attacksFromSide(chosen.next.board, "b").includes(f.from);
+  const toldReaches = !!chosen.bestTold && chosen.bestTold.v >= start + 200;
+  const takeBack = best(
+    chosen.others.filter(
+      (x) => x.f.to === chosen.reply.to && x.v >= start + 200,
+    ),
+  );
+  const follow =
+    chosen.bestTold && (toldReaches || exempt(chosen.reply))
+      ? chosen.bestTold.f
+      : (takeBack?.f ??
+        chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))
+          ?.f ??
+        chosen.top?.f);
+  if (!follow) return { line: null, missing };
+  // 대표 받기 뒤 백 수가 전술이 말하는 수가 아니면 해설 수순이 전술을 보이지 않는다. 지키는 기물 없애기·과부하의 되잡지 않는
+  // 받기(이득이 이미 났다)와 흑이 체크로 받아 그 수를 둘 수 없는 받기만 된다
+  const offTell =
+    !exempt(chosen.reply) &&
+    !(chosen.bestTold === null && inCheck(chosen.next.board, "w")) &&
+    !tells(chosen.reply, follow);
+  const tied = rows.filter((r) => r.value === min).length;
+  const every = tied === rows.length;
+  const pair: [string, string] = [
+    moveToSan(after, chosen.reply),
+    moveToSan(chosen.next, follow),
+  ];
+  return {
+    line:
+      every && tied > 1
+        ? [...pair, "every"]
+        : tied > 1
+          ? [...pair, "some"]
+          : pair,
+    missing,
+    offTell,
+  };
+}
+
+/**
  * 문제 자료에 적은 주된 수순(`line`)이 맞는지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록).
- * - 기물 값만 센 탐색이 고른 수순(`materialLine`)과 같다
- * - 갇힌 기물: 백의 수가 갇힌 기물을 잡는다(흑이 그 기물을 옮겼으면 옮긴 칸에서)
- * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수이고, 흑 기물을 잡거나 포크·메이트다
+ * - 흑의 모든 받기에서 전술이 말하는 백 수가 폰 둘 이상에 닿는다(`tacticLine`의 `missing`)
+ * - 자료 수순이 `tacticLine`이 고른 수순과 같다
  * - 해설이 그 수순을 한 줄로 말한다
  */
 export function lineProblems(
@@ -63,41 +256,185 @@ export function lineProblems(
   move: Move,
   tactic: Tactic,
   line: MainLine | undefined,
+  found: ReturnType<typeof tacticLine> = tacticLine(pos, move, tactic),
 ): string[] {
   if (!line) return ["주된 수순이 자료에 없음"];
-  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
-  // 전술이 말하는 이득: 갇힌 기물을 잡는 수(흑이 그 기물을 옮겼으면 옮긴 칸에서), 비운 칸을 쓰는 그 기물의 수
-  const tells = (reply: Move, f: Move) => {
-    if (tactic === "trapped") {
-      const t = shape?.targets[0] as number;
-      return f.to === (reply.from === t ? reply.to : t);
-    }
-    if (tactic === "clearance")
-      return (
-        f.from === shape?.helper &&
-        (f.to === move.from || between(f.from, f.to).includes(move.from))
-      );
-    return true;
-  };
-  const found = materialLine(pos, move, tells);
-  if (!found) return ["주된 수순을 찾지 못함"];
-  const after = applyMove(pos, move);
-  const next = applyMove(after, found.reply);
-  const want: MainLine = [
-    moveToSan(after, found.reply),
-    moveToSan(next, found.follow),
-  ];
-  const out: string[] = [];
-  if (want[0] !== line[0] || want[1] !== line[1])
-    out.push(`자료 수순 ${line.join(" ")} · 탐색 수순 ${want.join(" ")}`);
-  if (!tells(found.reply, found.follow))
+  const out = found.missing.map(
+    (r) =>
+      `${r} 뒤 ${ro(TOLD[tactic] ?? "전술이 노린 기물을 잡는 수")} 폰 둘에 닿지 못함`,
+  );
+  if (!found.line) return [...out, "주된 수순을 찾지 못함"];
+  if (found.offTell)
     out.push(
-      `${want.join(" ")} · 백의 가장 좋은 수 가운데 없음 · ${tactic === "trapped" ? "갇힌 기물을 잡는 수" : "비운 칸을 쓰는 그 기물의 수"}`,
+      `주된 수순 ${found.line[0]} 뒤 백 수(${found.line[1]})는 ${TOLD[tactic] ?? "전술이 노린 기물을 잡는 수"} 아님`,
     );
+  if (found.line.join(" ") !== line.join(" "))
+    out.push(`자료 수순 ${line.join(" ")} · 탐색 수순 ${found.line.join(" ")}`);
   const text = explainTactic(pos, move, tactic, line);
   if (!text.some((t) => t.includes(`(${line[0]})`) && t.includes(line[1])))
     out.push("해설에 주된 수순 줄 없음");
   return out;
+}
+
+/**
+ * 승급이 가까운 흑 폰(2·3번째 가로줄, 승급까지 한두 수)의 길을 막던 백 기물이 정답이나 주된 수순에서 떠나는지. 어긋난 곳을 글로
+ * 돌려준다(없으면 빈 목록). 길은 폰 앞 칸부터 승급 칸까지이고, 백 기물이 그 칸에 서 있거나 그 칸을 노리면 막는다고 본다. 처음 판에서
+ * 막혔는데 정답·주된 수순(흑 받기, 백 수) 뒤에는 막히지 않고 폰이 그대로 있으면 거른다(2026-12-13 HQ 리뷰: interference-1 후보는
+ * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(74문제)에 적용한다
+ */
+export function promotionGuardProblems(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): string[] {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  const next = reply ? applyMove(after, reply) : after;
+  const follow = reply ? sanToMove(next, line[1]) : null;
+  const end = follow ? applyMove(next, follow).board : next.board;
+  const path = (at: number) => {
+    const out: number[] = [];
+    for (let s = at + 8; s < 64; s += 8) out.push(s);
+    return out;
+  };
+  const guarded = (board: Board, at: number) => {
+    const white = attacksFromSide(board, "w");
+    return path(at).some((s) => board[s]?.[0] === "w" || white.includes(s));
+  };
+  return pos.board.flatMap((c, at) =>
+    c === "bP" &&
+    (at >> 3 === 5 || at >> 3 === 6) &&
+    guarded(pos.board, at) &&
+    end[at] === "bP" &&
+    !guarded(end, at)
+      ? [`흑 ${squareName(at)} 폰 · 승급 길을 막던 백 기물이 떠남`]
+      : [],
+  );
+}
+
+/** 한 편 기물이 노리는 칸들(그 편 기물이 선 칸에서 지금 판의 줄 막힘대로) */
+const attacksFromSide = (board: Board, side: Side): number[] =>
+  board.flatMap((c, at) => (c[0] === side ? attacksFrom(board, at) : []));
+
+/** 깔끔한 판 기준이 허락하는, 전술과 상관없는 기물 수 상한 */
+export const UNRELATED_MAX = 2;
+
+/**
+ * 다시 고르는 판이 깔끔한지(2026-12-13 HQ 리뷰). 어긋난 곳을 글로 돌려준다(없으면 빈 목록).
+ * - 처음부터 공짜로 잡히는 백 기물(킹·폰 말고)이 없다: 흑이 잡으면 백이 그 칸을 되잡을 합법 수가 없는 기물(흑 쪽은 `hangingAtStart`)
+ * - 주된 수순의 흑 첫 받기가 백 기물을 공짜로 잡는 수가 아니다(잡은 칸을 백이 되잡을 합법 수가 없음)
+ * - 곁 위협이 없다: 처음 판에 승급 직전 폰(백 폰 7번째 가로줄, 흑 폰 2번째 가로줄)이 없다
+ * - 전술과 상관없는 기물(킹 말고)이 `UNRELATED_MAX` 이하다. 상관있는 기물은 정답·주된 수순에서 움직이거나 잡히는 기물, 전술
+ *   판정이 짚은 기물(노린 기물·줄 뒤 기물·지키는 기물·길을 쓰는 기물·전술을 거는 기물), 그리고 처음 판이나 정답 뒤 판에서 그 칸들
+ *   가운데 하나를 노리는(지키는) 기물이다
+ * - 중간 수는 「왜 체크부터 두는지」가 판에서 읽힌다(`intermezzoWhy`, 해설이 그 까닭을 말한다)
+ */
+export function cleanProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  line: MainLine,
+): string[] {
+  return [
+    ...cleanStartProblems(pos, move, tactic),
+    ...cleanLineProblems(pos, move, tactic, line),
+  ];
+}
+
+/**
+ * 깔끔한 판 기준 가운데 주된 수순 없이 셀 수 있는 것(공짜로 잡히는 백 기물, 승급 직전 폰, 중간 수의 까닭). 탐색이 무거운 단계
+ * 앞에서 거르려고 따로 둔다
+ */
+export function cleanStartProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+): string[] {
+  const out: string[] = [];
+  // 곁 위협: 승급 직전 폰
+  pos.board.forEach((c, at) => {
+    if ((c === "wP" && at >> 3 === 1) || (c === "bP" && at >> 3 === 6))
+      out.push(`처음 판: ${squareName(at)} 폰 · 승급 직전`);
+  });
+  if (tactic === "intermezzo" && !intermezzoWhy(pos, move))
+    out.push("중간 수 · 체크부터 두는 까닭이 판에서 읽히지 않음");
+  // 공짜로 잡히는 백 기물
+  const asBlack = asTurn(pos, "b");
+  for (const m of legalMoves(asBlack)) {
+    const cell = pos.board[m.to] ?? "";
+    if (cell[0] !== "w" || cell[1] === "K" || cell[1] === "P") continue;
+    const text = `처음 판: 백 ${squareName(m.to)} · 공짜로 잡힘`;
+    if (
+      !out.includes(text) &&
+      !legalMoves(applyMove(asBlack, m)).some((r) => r.to === m.to)
+    )
+      out.push(text);
+  }
+  return out;
+}
+
+/** 깔끔한 판 기준 가운데 주된 수순이 있어야 셀 수 있는 것(첫 받기의 공짜 잡기, 전술과 상관없는 기물 수) */
+function cleanLineProblems(
+  pos: Position,
+  move: Move,
+  tactic: Tactic,
+  line: MainLine,
+): string[] {
+  const out: string[] = [];
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  const next = reply ? applyMove(after, reply) : null;
+  const follow = next ? sanToMove(next, line[1]) : null;
+  // 정답 칸에서 방금 옮긴 백 기물을 되잡는 것은 전술의 한 부분이라 보지 않는다
+  if (
+    reply &&
+    next &&
+    reply.to !== move.to &&
+    after.board[reply.to]?.[0] === "w" &&
+    !legalMoves(next).some((r) => r.to === reply.to)
+  )
+    out.push(`첫 받기 ${line[0]} · 백 기물을 공짜로 잡음`);
+  // 전술과 상관없는 기물
+  const shape = tacticsOf(pos, move).find((s) => s.tactic === tactic);
+  const keys = new Set<number>([
+    move.from,
+    move.to,
+    ...(reply ? [reply.from, reply.to] : []),
+    ...(follow && reply ? [follow.from, follow.to] : []),
+    ...(shape?.targets ?? []),
+    ...[shape?.back, shape?.guard, shape?.helper, shape?.by].filter(
+      (x): x is number => x !== undefined,
+    ),
+  ]);
+  const touches = (board: Board, at: number) =>
+    attacksFrom(board, at).some((t) => keys.has(t));
+  const unrelated = pos.board.flatMap((c, at) =>
+    c !== "" &&
+    c[1] !== "K" &&
+    !keys.has(at) &&
+    !touches(pos.board, at) &&
+    !(after.board[at] === c && touches(after.board, at))
+      ? [squareName(at)]
+      : [],
+  );
+  if (unrelated.length > UNRELATED_MAX)
+    out.push(`전술과 상관없는 기물 ${unrelated.join("·")}`);
+  return out;
+}
+
+/**
+ * 정답 뒤 흑이 두면 백이 바로 스테일메이트(둘 수가 없는데 체크가 아님)가 되는 받기들(기보). 기물 값만 센 탐색은 스테일메이트를 0으로
+ * 세어, 기물이 모자란 백에게는 흑이 그 받기를 피하는 것이 「이득」처럼 보인다(2026-12-13 독자 점검: Qe6+ 뒤 Qxe6이 스테일메이트라
+ * 흑이 퀸을 버리고 피함). 이런 판은 전술이 아니라 스테일메이트 덕에 얻는 판이라 쓰지 않는다
+ */
+export function stalemateReplies(pos: Position, move: Move): string[] {
+  const after = applyMove(pos, move);
+  return legalMoves(after).flatMap((r) => {
+    const next = applyMove(after, r);
+    return legalMoves(next).length === 0 && !inCheck(next.board, "w")
+      ? [moveToSan(after, r)]
+      : [];
+  });
 }
 
 /** 그 칸을 노리는(지키는) 한 편 기물 칸들. 그 칸에 선 기물 자신은 빼고, 지금 판의 줄 막힘대로 센다 */
@@ -149,6 +486,25 @@ export function explainFacts(
   const guard = shape.guard as number;
   const target = shape.targets[0] as number;
   switch (tactic) {
+    case "pin": {
+      // 뒤에 킹이 있을 때 「앞 기물은 아예 움직일 수 없어」: 그 기물의 합법 수가 없다. 합법 수가 있으면 해설은 「그 줄을 벗어날 수
+      // 없어요. 줄을 따라 옮겨도 백이 그 칸에서 잡아요」라서, 옮긴 칸마다 백 기물이 그 칸을 노린다
+      const said = explainTactic(pos, move, tactic)[1] ?? "";
+      const moves = legalMoves(after).filter((x) => x.from === target);
+      if (said.includes("아예 움직일 수 없어") && moves.length > 0)
+        out.push(
+          `${name(target)} · 움직일 수 없다는 해설과 다름(${moves.map((r) => moveToSan(after, r)).join("·")})`,
+        );
+      if (said.includes("줄을 따라 옮겨도"))
+        for (const r of moves) {
+          const board = applyMove(after, r).board;
+          if (guardsOf(board, r.to, "w").length === 0)
+            out.push(
+              `${moveToSan(after, r)} 뒤: ${name(r.to)} · 줄을 따라 옮긴 기물을 백이 잡는다는 해설과 다름`,
+            );
+        }
+      break;
+    }
     case "overload": {
       const other = shape.targets[1] as number;
       alone(pos.board, move.to, guard, "처음 판");
@@ -173,17 +529,18 @@ export function explainFacts(
       unguarded(after.board, target, "정답 뒤 판");
       break;
     case "intermezzo": {
-      const cell = pos.board[target];
-      if (
-        !legalMoves(pos).some((m) => m.to === target && see(pos.board, m) > 0)
-      )
-        out.push(`처음 판: ${name(target)} · 잡아서 이득인 수 없음`);
-      for (const r of legalMoves(after)) {
-        const board = applyMove(after, r).board;
-        if (board[target] !== cell || guardsOf(board, target, "w").length === 0)
-          out.push(
-            `${moveToSan(after, r)} 뒤: ${name(target)} · 남아서 백이 잡는다는 해설과 다름`,
-          );
+      // 해설이 남겨 둔 기물 모두를 말하므로 하나하나 본다
+      for (const t of shape.targets) {
+        const cell = pos.board[t];
+        if (!legalMoves(pos).some((m) => m.to === t && see(pos.board, m) > 0))
+          out.push(`처음 판: ${name(t)} · 잡아서 이득인 수 없음`);
+        for (const r of legalMoves(after)) {
+          const board = applyMove(after, r).board;
+          if (board[t] !== cell || guardsOf(board, t, "w").length === 0)
+            out.push(
+              `${moveToSan(after, r)} 뒤: ${name(t)} · 남아서 백이 잡는다는 해설과 다름`,
+            );
+        }
       }
       break;
     }

@@ -196,7 +196,7 @@ function placesOf(
           : p.kind === "outside"
             ? explainOutside(pos, solutionMove(p))
             : p.kind === "tactic"
-              ? explainTactic(pos, solutionMove(p), p.tactic)
+              ? explainTactic(pos, solutionMove(p), p.tactic, p.line)
               : [];
       return lines.map((text, i) => ({
         where: `${p.id} 해설 ${i + 1}줄`,

@@ -17,7 +17,9 @@ import {
   exposedAfter,
   gainProblems,
   hangingAtStart,
+  promotionGuardProblems,
   scoreAfter,
+  stalemateReplies,
 } from "./tactic-gain";
 import {
   explainTactic,
@@ -26,6 +28,7 @@ import {
   type Tactic,
   tacticsOf,
 } from "./tactics";
+import { OTHER_READINGS } from "./tactics-ideas-suite";
 import MATERIAL_CHECKED from "./tactics-material-checked.json";
 import {
   tacticsMaterialSourceCount,
@@ -46,8 +49,8 @@ const TAKING: readonly Tactic[] = ["xray", "desperado"];
 /**
  * 이 전술들의 문제가 모양대로이고, 엔진으로 읽으면 정답만 기물을 얻는지 본다.
  * only: 정답이 그 전술 판정에만 걸리고 열린 길(`openedLines`)도 없는지까지 본다(전술 더하기 묶음, docs/26 6절)
- * material: 판 값(기물 + 자리 값) 차와 함께, 기물 값만 센 탐색으로도 흑이 어떻게 받든 폰 둘 이상 얻는지 본다(자리 값으로 기준을
- * 채우지 않는다, `materialGain`). 전술 더하기 둘째 묶음이 쓴다
+ * material: 판 값(기물 + 자리 값) 차와 함께, 기물 값만 센 탐색으로도 흑이 어떻게 받든 폰 둘 이상 얻는지, 그 주된 수순에서 전술이
+ * 말하는 이득이 일어나는지 본다(자리 값으로 기준을 채우지 않는다, `materialGain`·`lineProblems`). 기물을 얻는 전술 묶음 모두가 쓴다
  */
 export function tacticSuite(
   kinds: readonly Tactic[],
@@ -90,9 +93,9 @@ export function tacticSuite(
       },
     );
 
-    if (only)
+    if (only || material)
       it.each(rows)(
-        "%s: 해설에 쓴 사실(누가 무엇을 지키는지, 지키는 기물 없이 노려지는지, 남아서 잡을 수 있는지)이 판과 맞다",
+        "%s: 해설에 쓴 사실(누가 무엇을 지키는지, 지키는 기물 없이 노려지는지, 남아서 잡을 수 있는지, 킹 앞에 묶인 기물이 움직일 수 없는지)이 판과 맞다",
         (_id, p) => {
           const { position } = puzzleState(p);
           expect(explainFacts(position, solutionMove(p), p.tactic)).toEqual([]);
@@ -149,7 +152,7 @@ export function tacticSuite(
 
     if (material)
       it.each(rows)(
-        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞까지 모든 받기와 그 뒤 잡기 끝까지 읽어도 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며(기록), 그 주된 수순에서 전술이 말하는 이득이 일어난다`,
+        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞까지 모든 받기와 그 뒤 잡기 끝까지 읽어도 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며, 흑이 어떻게 받아도 전술이 노린 기물을 잡는 백 수가 폰 둘 이상에 닿고(기록), 해설이 그 주된 수순을 말한다`,
         (id, p) => {
           const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
           expect(c?.gain).toBeGreaterThanOrEqual(200);
@@ -169,10 +172,21 @@ export function tacticSuite(
 
     if (material)
       it.each(rows)(
-        "%s: 처음부터 공짜로 노려진 흑 기물이 없고, 갇힌 기물은 정답 뒤 흑이 잡아 이득을 보는 백 기물도 없다",
+        "%s: 처음부터 공짜로 노려진 흑 기물이 없고(중간 수 말고), 정답은 7번째 가로줄 폰의 승급으로도 풀리는 수가 아니며, 흑의 받기가 백을 바로 스테일메이트로 만들지 않고, 정답·주된 수순이 승급이 가까운 흑 폰의 길을 열지 않으며, 갇힌 기물은 정답 뒤 흑이 잡아 이득을 보는 백 기물도 없다",
         (_id, p) => {
           const { position } = puzzleState(p);
-          expect(hangingAtStart(position)).toEqual([]);
+          // 중간 수는 「지금 잡으면 이득인 흑 기물」을 두고 체크부터 하는 전술이라 그 기물이 공짜일 수 있다(모양 판정이 본다)
+          if (p.tactic !== "intermezzo")
+            expect(hangingAtStart(position)).toEqual([]);
+          expect(
+            OTHER_READINGS.promotion.blind(position, solutionMove(p)),
+          ).toBe(false);
+          // 흑의 받기가 백을 바로 스테일메이트로 만들지 않는다(스테일메이트 덕에 얻는 판이 아니다)
+          expect(stalemateReplies(position, solutionMove(p))).toEqual([]);
+          // 정답·주된 수순이 승급이 가까운 흑 폰을 막던 백 기물을 떼지 않는다
+          expect(
+            promotionGuardProblems(position, solutionMove(p), p.line),
+          ).toEqual([]);
           if (p.tactic === "trapped")
             expect(exposedAfter(position, solutionMove(p))).toEqual([]);
         },
