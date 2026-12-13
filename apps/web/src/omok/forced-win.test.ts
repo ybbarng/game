@@ -70,6 +70,33 @@ describe("출처 그림 8 왼쪽 아래", () => {
   });
 });
 
+describe("둘 수 있는 자리(금지 판정을 건너뛰는 거르기가 금지를 놓치지 않는다)", () => {
+  /** 가운데 줄(8)에 글자 그림을 놓는다. X 흑, O 백, ? 물을 자리 */
+  function line(pattern: string): { board: Cell[]; at: number } {
+    const board = emptyBoard();
+    let at = -1;
+    [...pattern.replaceAll(" ", "")].forEach((ch, i) => {
+      const q = 7 * 15 + 3 + i;
+      if (ch === "X") board[q] = 1;
+      if (ch === "O") board[q] = 2;
+      if (ch === "?") at = q;
+    });
+    return { board, at };
+  }
+
+  // 엔진 시험(board.test.ts)과 출처 정의의 한 줄 4·4 꼴, 그리고 장목
+  it.each([
+    ["X . X X ? . X", "4·4"],
+    ["X X X . ? . X X X", "4·4"],
+    ["X X ? X X X", "장목"],
+  ])("%s: 흑에게 %s 금지라 둘 수 있는 자리에서 빠진다", (pattern, reason) => {
+    const { board, at } = line(pattern);
+    expect(forbiddenReason(board, at, 1, "renju")).toBe(reason);
+    expect(playable(board, 1, "renju")).not.toContain(at);
+    expect(playable(board, 1, "free")).toContain(at);
+  });
+});
+
 describe("읽기의 기본", () => {
   it("다섯 자리가 있으면 한 수, 열린 셋이면 두 수(열린 넷, 다섯)로 이기고 한 수로는 못 이긴다", () => {
     const b = boardOf(["E8", "F8", "G8", "H8"], ["E9", "F9", "G9"]);
