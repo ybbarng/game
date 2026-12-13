@@ -7,8 +7,8 @@
 
 import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
 import { SAME_MONTH_PREFIX } from "@/hwatu/learn/strategy-pick";
-import { collectWith } from "@/hwatu/learn/strategy-pool-suite";
 import {
+  type Comparison,
   type PlayedScene,
   passesWith,
   type Selector,
@@ -86,16 +86,13 @@ export function floorSplitsOf(scene: YakScene): Split<Move, FloorConcept>[] {
   });
 }
 
-/** 보기 수: 셋(바닥에 두는 수가 둘뿐이면 둘) */
-export const FLOOR_OPTION_COUNT = 3;
+/** 보기 수: 둘에서 넷 */
+export const FLOOR_OPTION_COUNT = 4;
 export const FLOOR_MIN_OPTIONS = 2;
 
-/** 보기: 정답·모르는 판정의 수, 그다음은 바닥에 두는 다른 수 가운데 아는 판정 값이 큰 차례 */
-export function floorOptionsOf(
-  scene: YakScene,
-  split: Split<Move, FloorConcept>,
-): Move[] {
-  const rest = movesOf(scene)
+/** 정답·모르는 판정의 수 말고 바닥에 두는 다른 수(아는 판정 값이 큰 차례) */
+const otherPlaces = (scene: YakScene, split: Split<Move, FloorConcept>) =>
+  movesOf(scene)
     .filter(
       (m) =>
         m.card !== split.answer.card &&
@@ -105,7 +102,42 @@ export function floorOptionsOf(
     .map((m) => ({ m, v: valueWith(scene, m, FULL) }))
     .sort((a, b) => b.v - a.v)
     .map(({ m }) => m);
-  return [split.answer, split.naive, ...rest].slice(0, FLOOR_OPTION_COUNT);
+
+/** 보기 하나(공용 틀이 부르는 꼴): 정답·모르는 판정의 수, 그다음은 바닥에 두는 다른 수 가운데 아는 판정 값이 큰 차례로 넷까지 */
+export function floorOptionsOf(
+  scene: YakScene,
+  split: Split<Move, FloorConcept>,
+): Move[] {
+  return [split.answer, split.naive, ...otherPlaces(scene, split)].slice(
+    0,
+    FLOOR_OPTION_COUNT,
+  );
+}
+
+/**
+ * 보기 꼴 모두: 정답·모르는 판정의 수에, 바닥에 두는 다른 수 가운데 아무것도 안 더하거나 넷이 될 때까지 골라 더한 것 모두.
+ * 장면의 손패 꼴(같은 달 두 장 등)이 한쪽으로 쏠려 있어, 보기 꼴 하나로는 같은 달 빼고 고르기가 묶음 넷을 거의 다 맞힌다
+ * (2026-12-14). 더하는 수를 고르는 것은 장면 고르기가 하고, 모든 보기는 굴려 보기 기준을 저마다 넘어야 한다.
+ * 차례: 더한 수가 적은 것부터, 같으면 다른 수 차례(아는 판정 값이 큰 차례)의 사전 차례
+ */
+export function floorOptionVariants(
+  scene: YakScene,
+  split: Split<Move, FloorConcept>,
+): Move[][] {
+  const rest = otherPlaces(scene, split);
+  const room = FLOOR_OPTION_COUNT - 2;
+  const out: Move[][] = [];
+  const grow = (from: number, picked: Move[], size: number) => {
+    if (picked.length === size) {
+      out.push([split.answer, split.naive, ...picked]);
+      return;
+    }
+    for (let i = from; i < rest.length; i++)
+      grow(i + 1, [...picked, rest[i] as Move], size);
+  };
+  for (let size = 0; size <= Math.min(room, rest.length); size++)
+    grow(0, [], size);
+  return out;
 }
 
 /** 보기 꼴: 둘 이상, 모두 바닥에 둔다(「어느 카드를 바닥에 둘까」만 묻는다) */
@@ -197,12 +229,47 @@ export function floorSelector(
   };
 }
 
-/** 후보 모으기: 판정·개념 짝·보기 꼴·굴려 보기 기준을 지나는 장면 모두(공용 `collectWith`) */
+/**
+ * 후보 모으기: 판정·개념 짝·보기 꼴·굴려 보기 기준을 지나는 장면 모두. 공용 `collectWith`와 같은 차례로 보되, 보기 꼴
+ * (`floorOptionVariants`)마다 따로 후보로 모은다(한 장면의 모든 수를 굴리는 것은 한 번만)
+ */
 export function collectFloor(
   p: FloorSelectParams,
   log?: (line: string) => void,
 ): FloorCandidate[] {
-  return collectWith(floorSelector(p), floorScenes(p.tables), log);
+  const sel = floorSelector(p);
+  const out: FloorCandidate[] = [];
+  for (const played of floorScenes(p.tables)) {
+    if (sel.sceneProblems(played.scene).length > 0) continue;
+    let compared: Comparison<Move> | null = null;
+    for (const split of sel.splits(played.scene)) {
+      if (!sel.concepts.includes(split.concept)) continue;
+      for (const options of floorOptionVariants(played.scene, split)) {
+        if (!sel.optionsOk(options, played.scene, split.concept)) continue;
+        const splitting = sel.splitting(played.scene, options);
+        if (splitting.length !== 1 || splitting[0] !== split.concept) continue;
+        compared ??= sel.compare(
+          played.scene,
+          sel.moves(played.scene),
+          played.game,
+        );
+        const ok = sel.passes(compared, options, split.concept);
+        log?.(
+          `${split.concept} game ${played.game} turn ${played.turn} 보기 ${options.length}: ${ok ? "후보" : "기준 못 넘음"}`,
+        );
+        if (!ok) continue;
+        out.push({
+          game: played.game,
+          turn: played.turn,
+          concept: split.concept,
+          scene: played.scene,
+          options,
+          comparison: compared,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /**
