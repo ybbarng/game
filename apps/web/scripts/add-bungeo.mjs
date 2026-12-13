@@ -1,28 +1,21 @@
 // 붕어빵 톡톡 웹판(https://github.com/ybbarng/bungeo-toktok, MIT)을 정해 둔 커밋으로 받아 빌드하고 out/bungeo/ 에 넣는다.
-// 빌드한 JS를 이 저장소에 커밋하지 않으려고, 이미지를 만들 때(Dockerfile)와 재현 확인(image.yml reproduce)에서만 돈다.
-// 넣은 뒤에는 build-hashes.mjs 를 다시 돌려 화면 코드 해시 목록에도 싣는다(같은 출처에서 도는 코드라 함께 확인할 수 있게, docs/36 11-8).
+// 빌드한 JS를 이 저장소에 커밋하지 않으려고, 이미지를 만들 때(Dockerfile)와 재현 확인(image.yml reproduce), PR CI(ci.yml bungeo)에서만 돈다.
+// 넣은 뒤에는 build-hashes.mjs 를 다시 돌려 화면 코드 해시 목록에도 싣는다(같은 출처에서 돌아 별 따기 자격에 닿는 코드라 함께 확인한다, docs/36 11-8).
 //
 //   node apps/web/scripts/add-bungeo.mjs [out 폴더]   (기본 apps/web/out)
 //
-// 커밋을 올리는 법은 deploy/README.md 「붕어빵 톡톡 웹판」.
+// 커밋을 올리는 법은 deploy/README.md 「붕어빵 톡톡 웹판」. CI(ci.yml)가 아래 BUNGEO_COMMIT 줄을 읽어 비교 링크를 찍으니 줄 꼴을 바꾸지 않는다.
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const BUNGEO_REPO = "ybbarng/bungeo-toktok";
+const BUNGEO_REPO = "https://github.com/ybbarng/bungeo-toktok.git";
 /** 넣을 커밋(40자). 브랜치 이름이 아니라 커밋으로 고정해, 같은 game 커밋이면 언제 빌드해도 같은 파일이 나온다 */
-export const BUNGEO_COMMIT = "b49fbbf515c68e662a959d5fad249ed90941d7fd";
+const BUNGEO_COMMIT = "b49fbbf515c68e662a959d5fad249ed90941d7fd";
 /** 사이트 안 자리. nginx.conf 의 /bungeo/ 규칙과 같다 */
-export const BUNGEO_DIR = "bungeo";
+const BUNGEO_DIR = "bungeo";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -30,7 +23,7 @@ function run(cmd, args, options = {}) {
   execFileSync(cmd, args, { stdio: "inherit", ...options });
 }
 
-async function main() {
+function main() {
   if (!/^[0-9a-f]{40}$/.test(BUNGEO_COMMIT))
     throw new Error("BUNGEO_COMMIT 은 커밋 40자여야 한다");
   const out =
@@ -40,14 +33,17 @@ async function main() {
 
   const work = mkdtempSync(join(tmpdir(), "bungeo-"));
   try {
-    const url = `https://codeload.github.com/${BUNGEO_REPO}/tar.gz/${BUNGEO_COMMIT}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url} 받기 실패: ${res.status}`);
-    const tarball = join(work, "src.tar.gz");
-    writeFileSync(tarball, Buffer.from(await res.arrayBuffer()));
+    // 커밋을 git으로 받는다. git은 받은 객체마다 해시를 다시 계산하므로, 꺼낸 내용은 그 커밋 그대로다
     const src = join(work, "src");
-    mkdirSync(src);
-    run("tar", ["-xzf", tarball, "-C", src, "--strip-components=1"]);
+    const git = (...args) => run("git", ["-C", src, ...args]);
+    run("git", ["init", "-q", src]);
+    git("fetch", "-q", "--depth", "1", BUNGEO_REPO, BUNGEO_COMMIT);
+    git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    const head = execFileSync("git", ["-C", src, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+    if (head !== BUNGEO_COMMIT)
+      throw new Error(`받은 커밋 ${head} 이 ${BUNGEO_COMMIT} 과 다르다`);
     const web = join(src, "web");
 
     // pnpm 은 이 저장소 맨 위에서 부른다: corepack 이 package.json 의 packageManager 판을 고른다.
@@ -69,4 +65,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+main();
