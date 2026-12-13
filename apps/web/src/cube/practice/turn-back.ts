@@ -1,5 +1,7 @@
-// 상황 시작 모양을 쥔 방향 그대로 두는 상쇄 돌리기(docs/47 16-84·16-85). 공식 연습(`drill.ts`), 사이트 공식 연습
-// `/cube/train`(`problem.ts`), 공식 모음 그림(`algs/check.ts`)이 함께 쓴다. Rust 코어는 `practice.rs` `setup_turn_back`.
+// 상황 시작 모양을 쥔 방향 그대로 두는 상쇄 돌리기(docs/47 16-84·16-85). 공식 연습(`drill.ts` `drillStartWith`), 다른
+// 해법 단계(`method-stages.ts` `startsAtGoal`), 사이트 공식 연습 `/cube/train`(`problem.ts`), 공식 모음 그림
+// (`algs/check.ts`), 훈련(`learn/judge.ts` `makeTrainCase`), 마지막 층 열람 표(`learn/ll-sheets.ts` `llShownState`)와 2단계 표
+// (`components/TwoLookSheets.tsx`)가 함께 쓴다. Rust 코어는 `practice.rs` `setup_turn_back`.
 import {
   applyMoves,
   type CubeMove,
@@ -64,7 +66,10 @@ export function turnedBackSetup(
   return [...(back ? parseMoves(n, back) : []), ...setup];
 }
 
-/** 이 공식으로 풀리는 상황을 만드는 수(공식의 거꾸로) + 상쇄. 표 그림처럼 상황 자료 없이 공식만 있을 때 */
+/**
+ * 이 공식으로 풀리는 상황을 만드는 수(공식의 거꾸로) + 상쇄. 표 그림처럼 상황 자료 없이 공식만 있을 때(마지막 층 열람 표
+ * `ll-sheets.ts` `llShownState`, 2단계 표 `TwoLookSheets.tsx`, 사이트 공식 연습 `problem.ts` `problemStart`)
+ */
 export function solvedBySetup(n: number, alg: string): CubeMove[] {
   return turnedBackSetup(n, alg.trim() ? invertMoves(parseMoves(n, alg)) : []);
 }
@@ -72,7 +77,8 @@ export function solvedBySetup(n: number, alg: string): CubeMove[] {
 /**
  * 상황 자료의 상황 만들기 수 + 상쇄. 자료의 setup이 있으면 그것, 없으면 대표 공식(첫 공식)의 거꾸로다. 상황 시작 모양을
  * 만드는 곳(공식 모음 그림 `algs/check.ts` `caseStart`, 훈련 `learn/judge.ts` `makeTrainCase`, 공식 연습
- * `practice/problem.ts` `caseStart`·`drill.ts` `caseSetup`)이 모두 이것을 쓴다
+ * `practice/problem.ts` `caseStart`·`drill.ts` `drillStartWith`, 다른 해법 단계 `method-stages.ts` `startsAtGoal`)이 모두
+ * 이것을 쓴다
  */
 export function caseSetupMoves(
   n: number,

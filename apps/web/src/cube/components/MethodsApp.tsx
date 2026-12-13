@@ -11,6 +11,7 @@ import {
   METHOD_COURSES,
 } from "../learn/courses";
 import {
+  COURSE_CARD_BEFORE,
   courseCardsFor,
   courseOwner,
   lessonNumber,
@@ -230,14 +231,21 @@ function MethodsHome({
         onBack={() => go({ m: null })}
       />
     );
-  const courseCards = courseCardsFor(size).map((c) => (
+  const card = (c: Course) => (
     <CourseCard
       key={c.id}
       course={c}
       progress={progress}
       onOpen={() => go({ m: c.id })}
     />
-  ));
+  );
+  const cardsHere = courseCardsFor(size);
+  // 해법 카드 사이에 서는 강의 카드(3×3 십자와 F2L은 2단계 OLL·PLL 앞)는 그 자리에, 나머지는 해법 카드 다음에
+  const courseCards = (
+    mapN ? cardsHere.filter((c) => !COURSE_CARD_BEFORE[c.id]) : cardsHere
+  ).map(card);
+  const cardsBefore = (m: MapMethod) =>
+    cardsHere.filter((c) => COURSE_CARD_BEFORE[c.id] === m.id).map(card);
 
   return (
     <>
@@ -330,6 +338,7 @@ function MethodsHome({
               <LessonCount ids={methodLessons(m).own} progress={progress} />
             )}
             more={courseCards.length > 0 ? courseCards : null}
+            before={cardsBefore}
           />
         ) : (
           <section className="flex flex-col gap-3">
