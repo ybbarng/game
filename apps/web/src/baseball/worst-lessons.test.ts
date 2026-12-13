@@ -24,6 +24,7 @@ import {
   GROUP_DEFINITION,
   WHY_SQUARE,
 } from "./tutorial-questions";
+import { SCREEN_EXPLAIN } from "./tutorial-screen";
 import {
   EXAMPLE_SIZES,
   STRATEGY_FACTS,
@@ -580,11 +581,13 @@ describe("단원 설명: 어느 단원부터 열어도 셈하는 법이 있다",
     );
   });
 
-  it("「실전」 단원 끝이 설명 → 문제 여섯이다", () => {
+  it("「실전」 단원에서 「후보 밖의 수 묻기」 뒤가 설명 → 문제 여섯이고, 그 뒤는 「남은 후보 화면 쓰기」 설명이다", () => {
     const steps = BASEBALL_LESSONS.find((l) => l.id === "real")?.steps ?? [];
-    expect(steps.slice(-7)).toEqual([
+    const at = steps.indexOf(WORST_EXPLAIN);
+    expect(steps.slice(at, at + 8)).toEqual([
       WORST_EXPLAIN,
       ...WORST_QUIZZES.map((q) => q.quiz),
+      SCREEN_EXPLAIN,
     ]);
   });
 });
