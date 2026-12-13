@@ -1,18 +1,78 @@
 import {
   type Action,
   type BaseballScenarioOptions,
+  type BaseballState,
   type BaseballView,
+  createBaseballScenario,
+  createMatch,
   type GameEvent,
   PUZZLE_RULES,
+  STANDARD_RULES,
 } from "@game/baseball-engine";
 
+import { wa } from "@/lib/josa";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
+import {
+  miscountNotes,
+  NINE_EXPLAIN,
+  NINE_QUIZZES,
+  sceneCount,
+  TWO_CLUE_EXPLAIN,
+  TWO_CLUE_QUIZZES,
+} from "./tutorial-answers";
+import { FIRST_EXPLAIN, FIRST_QUIZZES } from "./tutorial-first";
+import { OPTIONS_EXPLAIN, OPTIONS_QUIZZES } from "./tutorial-options";
+import {
+  EVEN_EXPLAIN,
+  EVEN_QUIZZES,
+  OUTSIDE_EXPLAIN,
+  OUTSIDE_QUIZZES,
+} from "./tutorial-questions";
+import { SCREEN_EXPLAIN, SCREEN_LIMIT } from "./tutorial-screen";
+import { WIN_EXPLAIN, WIN_QUIZZES } from "./tutorial-win";
+import { WORST_EXPLAIN, WORST_QUIZZES } from "./tutorial-worst";
 
-/** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
-export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
+/** 퍼즐 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
+export type BaseballPuzzleScene = Omit<BaseballScenarioOptions, "rules"> & {
   /** 설명 그림에서 비밀 수를 보인다(답이 어떻게 나오는지 보여 줄 때) */
   showSecret?: boolean;
+  duel?: undefined;
 };
+
+/** 서로 맞히기 미션: 정해 둔 장면 없이 이 단계 컴퓨터와 처음부터 한 판(공정 규칙 켬, 선공은 엔진이 씨앗으로 정한다) */
+export interface BaseballDuelScene {
+  duel: { level: 0 | 1 | 2 };
+  secret?: undefined;
+  guesses?: undefined;
+  showSecret?: undefined;
+}
+
+/** 튜토리얼 장면(설명·퀴즈 그림과 미션) */
+export type BaseballScene = BaseballPuzzleScene | BaseballDuelScene;
+
+/** 서로 맞히기 미션의 규칙: 세 자리·1~9, 공정 규칙 켬, 한 판 */
+export const BASEBALL_DUEL_RULES = STANDARD_RULES;
+
+/**
+ * 미션을 여는 판과 컴퓨터 단계. 퍼즐 장면은 그 장면, 장면이 없으면 퍼즐 처음부터(컴퓨터 입문), 서로 맞히기 미션은 그 단계
+ * 컴퓨터와 서로 맞히기 처음부터(선공은 `createMatch`가 `seed`로 정한다)
+ */
+export function missionStart(
+  scenario: BaseballScene | null,
+  seed: number,
+): { state: BaseballState; level: number } {
+  if (scenario?.duel)
+    return {
+      state: createMatch(BASEBALL_DUEL_RULES, seed).state,
+      level: scenario.duel.level,
+    };
+  return {
+    state: scenario
+      ? createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scenario })
+      : createMatch(BASEBALL_TUTORIAL_RULES, seed).state,
+    level: 0,
+  };
+}
 export type BaseballLesson = Lesson<
   BaseballView,
   GameEvent,
@@ -45,25 +105,59 @@ function solveWithin(limit: number) {
   };
 }
 
+/**
+ * 서로 맞히기 한 판을 지지 않으면(이기거나 비기면) 성공, 지면 실패(판이 끝나기 전에는 아직). 고수와 둘 때 ③대로 두면 이김 27.1%·
+ * 비김 43.0%·짐 29.9%(1,000판, `duel-expert.strength.ts`)라, 이기는 것은 대부분 운이고 지지 않음이 셈을 잘 쓰는지에 더 가깝다
+ * (2026-12-13 HQ 결정)
+ */
+export function notLoseDuel({ view, events }: Context): MissionStatus {
+  const ended = events.find(
+    (e): e is Extract<GameEvent, { type: "roundEnded" }> =>
+      e.type === "roundEnded",
+  );
+  if (!ended) return null;
+  const r = ended.result;
+  if (r.kind === "draw") return "success";
+  return "seat" in r && r.seat === view.mySeat ? "success" : "fail";
+}
+
+/** 「고수와 겨루기」 미션의 컴퓨터 단계(고수) */
+export const EXPERT_LEVEL = 2;
+
 const guess = (g: string): Action => ({ type: "guess", guess: g });
 
 /** 123에 1S, 456·789에 1B씩, 735는 세 숫자가 다 있다 → 573 하나만 남는다 */
-const ONE_LEFT: BaseballScene = {
+const ONE_LEFT: BaseballPuzzleScene = {
   secret: "573",
   guesses: ["123", "456", "789", "735"],
 };
 
 /** 234·678이 아웃이라 1·5·9만 남고, 자리를 두 번 다 틀려 915 하나만 남는다 */
-const OUTS: BaseballScene = {
+const OUTS: BaseballPuzzleScene = {
   secret: "915",
   guesses: ["234", "678", "159", "591"],
 };
 
 /** 1·2·4·5·7·9가 빠지고 3·6·8만 남는다. 638은 셋 다 자리가 틀려 386·863 둘이 남는다 */
-const TWO_LEFT: BaseballScene = {
+const TWO_LEFT: BaseballPuzzleScene = {
   secret: "386",
   guesses: ["124", "579", "638"],
 };
+
+/** TWO_LEFT 그림의 남은 후보 수 퀴즈. 개수 보기는 이름 붙은 틀린 셈(`sceneCount`)에서만 나온다 */
+const TWO_LEFT_QUIZ = (() => {
+  const { left, choices } = sceneCount(TWO_LEFT.secret, TWO_LEFT.guesses ?? []);
+  return {
+    kind: "quiz" as const,
+    question: "그림의 답으로 남는 후보는 몇 개일까요?",
+    scene: TWO_LEFT,
+    options: choices.values.map((c) => `${c}개`),
+    // 개수 보기는 작은 것부터(화면에서 차례를 깨지 않는다)
+    ordered: true,
+    answer: choices.answer,
+    explain: `124와 579가 아웃이라 1·2·4·5·7·9는 없어요. 숫자는 3·6·8 셋만 남으니, 비밀 수의 세 숫자는 3·6·8이에요. 638은 3B라 세 숫자 모두 638과 다른 자리에 있어요. 그러면 후보는 ${left.map((n, i) => (i < left.length - 1 ? wa(`**${n}**`) : `**${n}**`)).join(" ")}만 남아요. ${miscountNotes(choices)}`,
+  };
+})();
 
 export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
@@ -117,14 +211,15 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
   {
     id: "out",
     title: "아웃으로 숫자 지우기",
-    summary: "아웃이면 물어본 숫자가 하나도 없다. 남은 숫자만 생각한다",
+    summary:
+      "아웃이면 물어본 숫자가 하나도 없다. 나올 수 있는 답 아홉 가지를 하나씩 읽고, 0~9·네 자리로 바꿨을 때 비밀 수가 될 수 있는 수와 답을 센다",
     steps: [
       {
         kind: "explain",
         title: "아웃은 좋은 단서",
         body: [
           "**아웃**은 물어본 세 숫자가 **하나도 없다**는 뜻이에요. 그 숫자들은 지워도 돼요.",
-          "두 번 아웃이 나오면 1~9 가운데 여섯 개가 빠지고 **세 개만** 남아요. 이제 자리만 찾으면 돼요.",
+          "숫자가 겹치지 않는 두 수에 모두 아웃이 나오면 1~9 가운데 여섯 개가 빠지고 **세 개만** 남아요. 이제 자리만 찾으면 돼요.",
         ],
         scene: { secret: "915", guesses: ["234", "678"] },
       },
@@ -151,12 +246,17 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         solution: [guess("915")],
         mistake: [guess("195")],
       },
+      NINE_EXPLAIN,
+      ...NINE_QUIZZES.map((q) => q.quiz),
+      OPTIONS_EXPLAIN,
+      ...OPTIONS_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "narrow",
     title: "후보 좁히기",
-    summary: "남은 후보를 세고, 후보 가운데 하나를 물어 좁힌다",
+    summary:
+      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 첫 질문 뒤 답마다 남는 후보를 세고, 후보를 고르게 나누는 질문을 고른다",
     steps: [
       {
         kind: "explain",
@@ -167,15 +267,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         ],
         scene: TWO_LEFT,
       },
-      {
-        kind: "quiz",
-        question: "그림의 답으로 남는 후보는 몇 개일까요?",
-        scene: TWO_LEFT,
-        options: ["1개", "3개", "6개", "2개"],
-        answer: 3,
-        explain:
-          "3·6·8만 남았는데 638은 세 숫자 모두 자리가 틀렸어요. 그러면 **386**과 **863** 둘만 남아요.",
-      },
+      TWO_LEFT_QUIZ,
       {
         kind: "mission",
         title: "둘 중 하나",
@@ -184,16 +276,23 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         scenario: TWO_LEFT,
         check: solveWithin(2),
         success: "맞혔어요! 후보 안에서 물으면 틀려도 다음에 꼭 맞혀요.",
-        fail: "후보 밖의 수를 물으면 맞힐 수 없어요. 386과 863만 물어보세요.",
+        fail: "후보가 아닌 수를 물으면 맞힐 수 없어요. 386과 863만 물어보세요.",
         solution: [guess("386")],
         mistake: [guess("863"), guess("125")],
       },
+      TWO_CLUE_EXPLAIN,
+      ...TWO_CLUE_QUIZZES,
+      FIRST_EXPLAIN,
+      ...FIRST_QUIZZES.map((q) => q.quiz),
+      EVEN_EXPLAIN,
+      ...EVEN_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "fair",
     title: "비밀 수와 공정한 답",
-    summary: "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다",
+    summary:
+      "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다. 기회가 한두 번 남았을 때 맞힐 확률이 가장 큰 수를 고른다",
     steps: [
       {
         kind: "explain",
@@ -207,7 +306,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         kind: "explain",
         title: "방장도 내 수를 몰라요",
         body: [
-          "친구와 할 때 게임은 방을 만든 사람(**방장**)의 기기가 돌리지만, 내 비밀 수는 **내 기기에만** 있어요. 방장에게는 **약속**만 가요. 약속은 내 수를 나중에 바꿀 수 없게 미리 보내는 값이고, 약속만 봐서는 수를 알 수 없어요.",
+          "친구와 할 때 게임은 방을 만든 사람(**방장**)의 기기가 돌리지만, 내 비밀 수는 **내 기기에만** 있어요. 방장에게는 수 대신 **약속**이 가요. 약속은 내 수를 나중에 바꿀 수 없게 미리 보내는 값이고, 약속만 봐서는 수를 알 수 없어요.",
           "상대가 물으면 **내 기기가** 스트라이크·볼을 세어 답해요. 직접 셀 필요는 없어요.",
           "판이 끝나면 둘 다 비밀 수를 **공개**해요. 공개한 수가 약속과 맞는지, 그동안의 **모든 답**이 그 수로 계산한 답과 같은지 다시 계산해서, 거짓 답이 있으면 그 자리를 짚고 거짓말한 쪽이 져요.",
         ],
@@ -234,12 +333,15 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         explain:
           "같은 횟수에 둘 다 맞혔으니 **비겨요**. 후공이 못 맞히면 선공이 이겨요.",
       },
+      WIN_EXPLAIN,
+      ...WIN_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "real",
     title: "실전",
-    summary: "컴퓨터의 비밀 수를 처음부터 맞힌다",
+    summary:
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아보고, 화면의 후보 수와 메모로 셈을 덜고, 컴퓨터 고수와 서로 맞히기 한 판을 겨룬다",
     steps: [
       {
         kind: "explain",
@@ -247,7 +349,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         body: [
           "처음에는 겹치지 않게 **123, 456**처럼 물어 어떤 숫자가 있는지 알아봐요.",
           "**아웃**이 나온 숫자는 지우고, **볼**은 자리를 바꿔 보고, **스트라이크**는 자리를 지켜요.",
-          "후보가 줄면 후보 가운데 하나를 물어요. 보통 **5~6번**이면 맞혀요.",
+          "후보가 줄면 후보 가운데 하나를 물어요.",
+          "123과 456을 먼저 묻고, 그다음부터 남은 후보 가운데 가장 작은 수를 차례로 물으면 비밀 수가 무엇이든 **7번** 안에 맞혀요. 평균은 4.8번이에요.",
         ],
       },
       {
@@ -257,8 +360,36 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         hint: "지금까지 받은 답과 모두 맞는 수만 물어요.",
         scenario: null,
         check: solveWithin(10),
-        success: "맞혔어요! 이제 서로 맞히기에서 컴퓨터나 친구와 겨뤄 보세요.",
+        success:
+          "맞혔어요! 이어서 후보가 아닌 수를 묻는 편이 더 나을 때를 알아봐요.",
         fail: "아쉬워요. 아웃·볼·스트라이크를 하나씩 따져 후보를 좁혀 다시 해 봐요.",
+      },
+      OUTSIDE_EXPLAIN,
+      ...OUTSIDE_QUIZZES.map((q) => q.quiz),
+      WORST_EXPLAIN,
+      ...WORST_QUIZZES.map((q) => q.quiz),
+      SCREEN_EXPLAIN,
+      {
+        kind: "mission",
+        title: `${SCREEN_LIMIT}번 안에`,
+        objective: `컴퓨터가 숨긴 세 자리 수를 **${SCREEN_LIMIT}번 안에** 맞히세요.`,
+        hint: "남은 후보 수를 보며 묻고, 아웃이 나온 숫자는 메모로 빨간 줄을 그어 두세요.",
+        scenario: null,
+        check: solveWithin(SCREEN_LIMIT),
+        success:
+          "맞혔어요! 후보 수와 메모로 셈을 덜면 적은 횟수로 맞힐 수 있어요.",
+        fail: "아쉬워요. 후보가 많을 때는 후보가 아닌 수라도 답이 고르게 나뉘는 수를 물어 다시 해 봐요.",
+      },
+      {
+        kind: "mission",
+        title: "고수와 한 판",
+        objective:
+          "컴퓨터 **고수**와 서로 맞히기 한 판을 해요. 먼저 내 비밀 수를 정해요. 공정 규칙이 켜져 있고, 누가 먼저 물을지는 무작위로 정해져요. 지지 않으면, 곧 이기거나 비기면 성공이에요.",
+        hint: "후보가 많을 때는 답이 고르게 나뉘는 수를, 기회가 한두 번 남았을 때는 맞힐 확률이 가장 큰 수를 물어요.",
+        scenario: { duel: { level: EXPERT_LEVEL } },
+        check: notLoseDuel,
+        success: "고수에게 지지 않았어요!",
+        fail: "고수에게 졌어요. 다시 해 봐요.",
       },
     ],
   },

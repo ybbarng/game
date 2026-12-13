@@ -1,0 +1,49 @@
+/*
+ * 고스톱 「기본 전략」 장면 고르기와 컴퓨터 비교(strategy-select-suite.ts·strategy-rollout-suite.ts). 수만 판을 둬 장면을 모으고
+ * 고른 장면마다 모든 수를 굴려 보느라 몇 분이 걸려
+ * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/gostop/learn/strategy.strength.ts`로
+ * 돈다(단위 시험 밖). 단위 시험 strategy-lessons.test.ts는 기록(strategy-bench.json)이 지금 소스 지문에 맞는지, 기록의 장면과
+ * 굴려 보기 결과가 기준을 넘는지, 단원 글 숫자가 기록에서 나온 것인지 본다.
+ *
+ * 기록 새로 만들기: 엔진·컴퓨터 판단·판정·고르기 셈을 바꾸면 `UPDATE=1`을 주고 돌린다. vitest의 스냅숏 고침(`-u`)처럼
+ * 기록 파일을 새로 쓴다(그 뒤 `pnpm exec biome format --write`로 줄을 맞춘다). 그냥 돌리면 다시 골라 기록과 같은지 본다.
+ */
+import { writeFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import RECORD from "./strategy-bench.json";
+import { strategySourceHash } from "./strategy-hash-suite";
+import { STRATEGY_SELECT, selectProblems } from "./strategy-select-suite";
+
+declare const console: { log(...args: unknown[]): void };
+declare const process: { env: Record<string, string | undefined> };
+
+const UPDATE = process.env.UPDATE === "1";
+
+describe("고스톱 기본 전략 장면 고르기(컴퓨터 중수 둘이 둔 맞고 첫 판)", () => {
+  it(UPDATE ? "기록 파일을 새로 쓴다" : "다시 고르면 기록과 같다", () => {
+    const started = performance.now();
+    const problems = selectProblems(STRATEGY_SELECT, (line) =>
+      console.log(line),
+    );
+    console.log(
+      `문제 ${problems.length}개, ${Math.round(performance.now() - started)}ms`,
+    );
+    const record = JSON.parse(
+      JSON.stringify({
+        source: strategySourceHash(),
+        ...STRATEGY_SELECT,
+        // 문제를 다 고를 때까지 둔 판 수(가장 늦게 고른 판 번호 + 1)
+        gamesUsed: Math.max(...problems.map((p) => p.game)) + 1,
+        problems,
+      }),
+    );
+    if (UPDATE)
+      writeFileSync(
+        new URL("./strategy-bench.json", import.meta.url),
+        `${JSON.stringify(record)}\n`,
+      );
+    else expect(record).toEqual(RECORD);
+  });
+});

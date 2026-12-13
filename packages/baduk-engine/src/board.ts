@@ -84,6 +84,13 @@ export function starPoints(size: number): number[] {
   return points.map(([x, y]) => indexOf(x, y, size));
 }
 
+/**
+ * `groupOf`가 본 자리 표시. 부를 때마다 새 표시 번호를 써서, 배열을 새로 만들거나 지우지 않는다
+ * (읽기가 판마다 부르니 19줄 판에서도 가볍게). `groupOf`는 안에서 다른 함수를 부르지 않아 한 번에 하나만 쓴다
+ */
+let seenAt = new Uint32Array(0);
+let seenStamp = 0;
+
 /** 이 자리 돌과 이어진 무리(같은 색이 위아래좌우로 붙은 돌)와 그 활로(무리에 붙은 빈 자리) */
 export function groupOf(
   board: Board,
@@ -92,23 +99,34 @@ export function groupOf(
   const color = board[at];
   if (!color) return { stones: [], liberties: [] };
   const size = sizeOf(board);
-  const seen = new Set<number>([at]);
-  const libs = new Set<number>();
+  if (seenAt.length < board.length) seenAt = new Uint32Array(board.length);
+  if (seenStamp >= 0xfffffff0) {
+    seenAt.fill(0);
+    seenStamp = 0;
+  }
+  const stamp = ++seenStamp;
+  // 돌과 활로는 찾은 차례대로 돌려준다(`at`부터 쌓아 둔 돌을 나중 것부터 꺼내고,
+  // 돌마다 위·아래·왼쪽·오른쪽 이웃을 본다. board.test.ts가 차례를 본다)
+  seenAt[at] = stamp;
+  const liberties: number[] = [];
   const stack = [at];
   const stones: number[] = [];
   while (stack.length > 0) {
     const p = stack.pop() as number;
     stones.push(p);
     for (const n of neighbors(p, size)) {
+      if (seenAt[n] === stamp) continue;
       const c = board[n];
-      if (c === 0) libs.add(n);
-      else if (c === color && !seen.has(n)) {
-        seen.add(n);
+      if (c === 0) {
+        seenAt[n] = stamp;
+        liberties.push(n);
+      } else if (c === color) {
+        seenAt[n] = stamp;
         stack.push(n);
       }
     }
   }
-  return { stones, liberties: [...libs] };
+  return { stones, liberties };
 }
 
 /** 단수(활로가 하나 남은 무리)인 돌 자리 전부. 흑백 모두. 화면의 단수 표시가 쓴다 */

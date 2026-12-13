@@ -11,7 +11,11 @@ import {
   type TextPlace,
 } from "@/tutorial/term-order";
 
+import { DRAW_DEFENSE_SET } from "./draw-defense-quiz";
 import { endgamePages } from "./endgame";
+import { QP_JUDGE_SET } from "./kqkp-quiz";
+import { RP_JUDGE_SET } from "./krkp-quiz";
+import { explainReading, readingHint } from "./reading";
 import { CHESS_LESSONS } from "./tutorial";
 
 const TERMS: OrderedTerm[] = [
@@ -157,6 +161,298 @@ describe("킹과 폰 단원 용어 순서(문장마다)", () => {
 
   it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
     expect(earlyUses(pawn, PAWN_TERMS)).toEqual([]);
+  });
+});
+
+/**
+ * 필리도르 자리 단원(룩 끝내기)이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다.
+ * 「셋째 줄」은 「셋째 줄 칸」처럼도 쓴다. 규칙 배우기 낱말(킹·룩·폰·승급·가로줄 등)은 그 뒤에 쓰는지 따로 본다
+ */
+const PHILIDOR_TERMS: OrderedTerm[] = [
+  { term: "지키는 쪽", use: /지키는 쪽/, define: /\*\*지키는 쪽\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "패스 폰", use: /패스 폰/, define: /\*\*패스 폰\*\*/ },
+  { term: "타라시 규칙", use: /타라시 규칙/, define: /\*\*타라시 규칙\*\*/ },
+  {
+    term: "필리도르 자리",
+    use: /필리도르 자리/,
+    define: /\*\*필리도르 자리\*\*/,
+  },
+  { term: "셋째 줄", use: /셋째 줄/, define: /\*\*셋째 줄\*\*/ },
+  { term: "뒤에서 체크", use: /뒤에서 체크/, define: /\*\*뒤에서 체크\*\*/ },
+  {
+    term: "룩을 바꾼다",
+    use: /룩을 바꾸|룩을 바꿔|룩을 바꾼/,
+    define: /\*\*룩을 바꾼다\*\*/,
+  },
+];
+
+describe("필리도르 자리 단원 용어 순서(문장마다)", () => {
+  // 쪽 머리글(「필리도르 자리」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+  const philidor: TextPlace[] = endgamePages("PH").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `필리도르 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...philidor], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(philidor, PHILIDOR_TERMS)).toEqual([]);
+  });
+});
+
+/**
+ * 루세나 자리 단원(룩 끝내기, 이기는 쪽)이 새로 알리는 용어. 필리도르 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const LUCENA_TERMS: OrderedTerm[] = [
+  { term: "이기는 쪽", use: /이기는 쪽/, define: /\*\*이기는 쪽\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "루세나 자리", use: /루세나 자리/, define: /\*\*루세나 자리\*\*/ },
+  { term: "흑 킹 쪽", use: /흑 킹 쪽/, define: /\*\*흑 킹 쪽\*\*/ },
+  { term: "다리 놓기", use: /다리 놓|다리를 놓/, define: /\*\*다리 놓기\*\*/ },
+  { term: "옆 체크", use: /옆 체크/, define: /\*\*옆 체크\*\*/ },
+  {
+    term: "자르는 세로줄",
+    use: /자르는 세로줄/,
+    define: /\*\*자르는 세로줄\*\*/,
+  },
+];
+
+describe("루세나 자리 단원 용어 순서(문장마다)", () => {
+  // 쪽 머리글(「루세나 자리」·「다리 놓기」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+  const lucena: TextPlace[] = endgamePages("LU").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `루세나 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...lucena], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(lucena, LUCENA_TERMS)).toEqual([]);
+  });
+});
+
+/**
+ * 비숍과 나이트 단원이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다.
+ * 쪽 머리글(「비숍 색 구석」·「W 기동」)은 그 쪽이 뜻을 알릴 용어의 이름표라 본문 문장만 본다
+ */
+const KBNK_TERMS: OrderedTerm[] = [
+  { term: "비숍 색", use: /비숍 색/, define: /\*\*비숍 색\*\*/ },
+  { term: "바른 구석", use: /바른 구석/, define: /\*\*바른 구석\*\*/ },
+  { term: "잘못된 구석", use: /잘못된 구석/, define: /\*\*잘못된 구석\*\*/ },
+  { term: "W 기동", use: /W 기동/, define: /\*\*W 기동\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+];
+
+describe("비숍과 나이트 단원 용어 순서(문장마다)", () => {
+  const kbnk: TextPlace[] = endgamePages("BN").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `비숍과 나이트 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms: OrderedTerm[] = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩" || t.term === "퀸"),
+      { term: "비숍", use: /비숍/, define: /\*\*비숍\*\*은 대각선/ },
+      { term: "나이트", use: /나이트/, define: /\*\*나이트\*\*는 두 칸/ },
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...kbnk], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(kbnk, KBNK_TERMS)).toEqual([]);
+  });
+});
+
+/**
+ * 퀸 대 폰 단원이 새로 알리는 용어. 다른 엔드게임 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const QP_TERMS: OrderedTerm[] = [
+  { term: "표", use: /표(로|를|는|가|의)/, define: /\*\*표\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+  { term: "이기는 칸", use: /이기는 칸/, define: /\*\*이기는 칸\*\*/ },
+  { term: "폰 쪽 구석", use: /폰 쪽 구석/, define: /\*\*폰 쪽 구석\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "가운데 폰", use: /가운데 폰/, define: /\*\*가운데 폰\*\*/ },
+  { term: "나이트 폰", use: /나이트 폰/, define: /\*\*나이트 폰\*\*/ },
+  { term: "비숍 폰", use: /비숍 폰/, define: /\*\*비숍 폰\*\*/ },
+  { term: "룩 폰", use: /룩 폰/, define: /\*\*룩 폰\*\*/ },
+];
+
+describe("퀸 대 폰 단원 용어 순서(문장마다)", () => {
+  const qp: TextPlace[] = endgamePages("QP").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `퀸 대 폰 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "퀸"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...qp], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(qp, QP_TERMS)).toEqual([]);
+  });
+
+  it("문제 묶음 「퀸 대 폰: 이기나 비기나」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = QP_JUDGE_SET;
+    const judge: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `퀸 대 폰 문제 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
+    const terms = QP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
+    expect(earlyUses(judge, terms)).toEqual([]);
+  });
+});
+
+/**
+ * 룩 대 폰 단원이 새로 알리는 용어. 퀸 대 폰 단원과 따로 읽어도 되게 이 단원 안에서 처음부터 알린다
+ */
+const RP_TERMS: OrderedTerm[] = [
+  { term: "표", use: /표(로|를|는|가|의)/, define: /\*\*표\*\*/ },
+  { term: "수순", use: /수순/, define: /\*\*수순\*\*/ },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "자르기", use: /자르|자른|잘라|잘랐/, define: /\*\*자르기\*\*/ },
+  { term: "경주", use: /경주/, define: /\*\*경주\*\*/ },
+  { term: "폰 곁", use: /폰 곁/, define: /\*\*폰 곁\*\*/ },
+];
+
+describe("룩 대 폰 단원 용어 순서(문장마다)", () => {
+  const rp: TextPlace[] = endgamePages("RP").flatMap((page, i) =>
+    splitSentences(page.body.join("\n")).map((sentence, k) => ({
+      where: `룩 대 폰 ${i + 1}쪽(${page.title}) ${k + 1}번째 문장`,
+      group: CHESS_LESSONS.length,
+      text: sentence,
+    })),
+  );
+
+  it("규칙 배우기에서 배운 용어는 그 뒤에 쓴다", () => {
+    const ruleTerms = [
+      ...PAWN_RULE_TERMS,
+      ...TERMS.filter((t) => t.term === "룩"),
+    ];
+    expect(
+      earlyUses([...lessonPlaces(CHESS_LESSONS), ...rp], ruleTerms),
+    ).toEqual([]);
+  });
+
+  it("이 단원이 새로 알리는 용어는 뜻을 알린 문장부터 쓴다", () => {
+    expect(earlyUses(rp, RP_TERMS)).toEqual([]);
+  });
+
+  it("문제 묶음 「룩 대 폰: 자르기와 경주 세기」도 이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = RP_JUDGE_SET;
+    const judge: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `룩 대 폰 문제 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    // 문제 묶음은 연습·표·수순을 말하지 않는다(그 둘은 강의 용어)
+    const terms = RP_TERMS.filter((t) => t.term !== "표" && t.term !== "수순");
+    expect(earlyUses(judge, terms)).toEqual([]);
+  });
+});
+
+/** 스테일메이트로 비기는 수비 묶음이 새로 알리는 용어. 규칙 배우기·다른 끝내기 묶음을 읽지 않아도 되게 이 묶음 안에서 처음부터 알린다 */
+const DD_TERMS: OrderedTerm[] = [
+  {
+    term: "스테일메이트",
+    use: /스테일메이트/,
+    define: /\*\*스테일메이트\*\*/,
+  },
+  { term: "승급 칸", use: /승급 칸/, define: /\*\*승급 칸\*\*/ },
+  { term: "폰 곁", use: /폰 곁/, define: /\*\*폰 곁\*\*/ },
+  { term: "비숍 폰", use: /비숍 폰/, define: /\*\*비숍 폰\*\*/ },
+  { term: "무한 체크", use: /무한 체크/, define: /\*\*무한 체크\*\*/ },
+  { term: "요새", use: /요새/, define: /\*\*요새\*\*/ },
+];
+
+describe("스테일메이트로 비기는 수비 묶음 용어 순서(문장마다)", () => {
+  it("이 묶음만 열어 읽어도 용어의 뜻을 먼저 알린다(설명 쪽 → 물음·해설·도움말)", () => {
+    const set = DRAW_DEFENSE_SET;
+    const places: TextPlace[] = [
+      ...set.pages.flatMap((page, i) =>
+        splitSentences(page.body.join("\n")).map((sentence, k) => ({
+          where: `비기는 수비 설명 ${i + 1}쪽 ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+      ...set.quizzes.flatMap((q) =>
+        splitSentences(
+          [q.question, ...explainReading(q), readingHint(q.ask)].join("\n"),
+        ).map((sentence, k) => ({
+          where: `${q.id} ${k + 1}번째 문장`,
+          group: CHESS_LESSONS.length,
+          text: sentence,
+        })),
+      ),
+    ];
+    expect(earlyUses(places, DD_TERMS)).toEqual([]);
   });
 });
 

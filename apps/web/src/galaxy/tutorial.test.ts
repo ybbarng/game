@@ -1,9 +1,12 @@
-import { galaxyBeginnerBot } from "@game/galaxy-ai";
+import { galaxyBotFor } from "@game/galaxy-ai";
 import {
   type Action,
+  assetsOf,
+  cardById,
   createGalaxyScenario,
   type GameEvent,
   type ScenarioStar,
+  starAssetOf,
   stepWithDice,
   viewOf,
 } from "@game/galaxy-engine";
@@ -28,6 +31,7 @@ import {
   TUTORIAL_BOARD,
   winnerOf,
 } from "./tutorial";
+import { CARD_PROBLEMS } from "./tutorial-cards";
 
 type Mission = Extract<GalaxyLesson["steps"][number], { kind: "mission" }>;
 type Quiz = Extract<GalaxyLesson["steps"][number], { kind: "quiz" }>;
@@ -41,7 +45,8 @@ function runMission(mission: Mission, actions: Action[]) {
     rules: GALAXY_TUTORIAL_RULES,
     seed: 1,
     humanSeat: 0,
-    bot: galaxyBeginnerBot,
+    // 화면(galaxy-tutorial.tsx)과 같게 장면이 정한 컴퓨터 단계, 적지 않으면 입문
+    bot: galaxyBotFor(scene.bot ?? 0),
     initialState,
     ...(scene.dice ? { step: scriptedDiceStep(initialState, scene.dice) } : {}),
   });
@@ -64,8 +69,30 @@ const missions = steps
 const quizzes = steps.filter((s): s is Quiz => s.kind === "quiz");
 
 describe("은하 한 바퀴 배우기 단원", () => {
-  it("9단원이고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
-    expect(GALAXY_LESSONS).toHaveLength(9);
+  it("입문 9단원 뒤에 초급 「지원금과 별빛 쌓임」·「주사위 합」, 중급 「어디에 많이 멈추나」·「무엇을 살까」·「별자리 완성이 승부」·「언제 올릴까」·「별빛 얼마나 남길까」, 고급 「제철·달의 길·유성우」·「공문과 관측 의뢰」·「봉투 입찰 값 매기기」·「막기」·「판 끝 셈」이 오고, 별자리 익히기 두 단원은 퀴즈가 여덟씩이다", () => {
+    expect(GALAXY_LESSONS.map((l) => l.id)).toEqual([
+      "goal",
+      "dice",
+      "buy",
+      "link",
+      "notice",
+      "auction",
+      "shapes",
+      "stars",
+      "real",
+      "salary",
+      "sums",
+      "where",
+      "what",
+      "complete",
+      "when",
+      "reserve",
+      "seasons",
+      "cards",
+      "bid",
+      "block",
+      "endgame",
+    ]);
     const count = (id: string) =>
       GALAXY_LESSONS.find((l) => l.id === id)?.steps.filter(
         (s) => s.kind === "quiz",
@@ -74,8 +101,51 @@ describe("은하 한 바퀴 배우기 단원", () => {
     expect(count("stars")).toBe(8);
   });
 
-  it("장면이 있는 미션이 넷이다(실전은 처음부터)", () => {
-    expect(missions).toHaveLength(4);
+  it("완성 덤이 자산에 드는 때를 엔진과 같게 쓴다(완성하는 순간, 판이 끝날 때가 아니다)", () => {
+    // 엔진 assetsOf는 완성한 별자리의 덤을 늘 더한다: 셋째 별을 사는 순간 자산이 별 몫 + 덤만큼 바뀐다
+    const leo = boardGroup("Leo");
+    const two = sceneState({
+      kind: "board",
+      round: 2,
+      stars: [
+        { square: squareOfStar("Algieba"), owner: 0 },
+        { square: squareOfStar("Denebola"), owner: 0 },
+      ],
+    });
+    const three = {
+      ...two,
+      owners: two.owners.map((o, i) => (i === squareOfStar("Regulus") ? 0 : o)),
+    };
+    expect(assetsOf(three, 0) - assetsOf(two, 0)).toBe(
+      starAssetOf(TUTORIAL_BOARD, squareOfStar("Regulus")) + leo.base,
+    );
+    // 덤·완성 몫과 자산을 함께 말하는 문장에 판 끝 시점이 없다
+    const texts = GALAXY_LESSONS.flatMap((l) =>
+      l.steps.flatMap((s) =>
+        s.kind === "explain"
+          ? s.body
+          : s.kind === "quiz"
+            ? [s.question, s.explain]
+            : [],
+      ),
+    );
+    const sentences = texts.flatMap((t) => t.split(/(?<=[.?!])\s+/));
+    const bonusSentences = sentences.filter(
+      (s) => /자산/.test(s) && /덤|보통 별 하나 값|완성 몫/.test(s),
+    );
+    expect(bonusSentences.length).toBeGreaterThan(0);
+    expect(
+      bonusSentences.filter((s) => /판이 끝날 때|판 끝|끝나면/.test(s)),
+    ).toEqual([]);
+  });
+
+  it("장면이 있는 미션이 다섯이다(실전은 처음부터), 「맡겨 막기」만 고수 컴퓨터와 둔다", () => {
+    expect(missions).toHaveLength(5);
+    expect(
+      missions.filter(
+        ([, m]) => m.scenario?.kind === "board" && m.scenario.bot,
+      ),
+    ).toEqual([["맡겨 막기", expect.anything()]]);
   });
 
   it.each(missions)("%s: 정답이면 성공, 실수면 실패", (_title, mission) => {
@@ -198,7 +268,11 @@ describe("퀴즈 글의 숫자가 엔진 계산과 같다", () => {
   it("공문 퀴즈: 그 공문을 실제로 펴서 받은 값이 정답이다", () => {
     for (const quiz of quizzes) {
       const scene = quiz.scene;
+      // 별빛을 받는 공문만(다른 칸으로 보내는 「계절 바꾸기」 퀴즈는 tutorial-rent.test.ts가 굴려 본다)
       if (scene?.kind !== "board" || scene.card === undefined) continue;
+      if (cardById(scene.card).kind !== "gain") continue;
+      // 「공문과 관측 의뢰」는 「내 별빛이 컴퓨터보다 얼마나 더」도 묻는다. 그 단원 시험(tutorial-cards.test.ts)이 두 자리 모두 펴 본다
+      if (CARD_PROBLEMS.some((p) => p.quiz === quiz)) continue;
       // 컴퓨터가 공문 칸(4)에 와서 펴는 대신, 내가 가진 별로 계산하도록 내 차례로 둔다
       const state = createGalaxyScenario({
         board: TUTORIAL_BOARD,

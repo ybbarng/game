@@ -5,7 +5,6 @@ import {
   HOME,
   MO,
   type ScenarioPiece,
-  STANDARD_RULES,
   type Sticks,
   sideOf,
   type ThrowValue,
@@ -13,6 +12,19 @@ import {
 } from "@game/yut-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
+import {
+  DISTANCE_EXPLAIN,
+  DISTANCE_QUIZZES,
+  ODDS_EXPLAIN,
+  ODDS_QUIZZES,
+} from "./tutorial-odds";
+import {
+  BONUS_ORDER_QUIZZES,
+  HOME_ORDER_QUIZZES,
+  HOME_PATH_QUIZZES,
+  SHORTCUT_PATH_QUIZZES,
+} from "./tutorial-paths";
+import { RISK_EXPLAIN, RISK_QUIZZES } from "./tutorial-risk";
 
 /** 튜토리얼 장면: 말 자리와 모아 둔 결과. 설명 그림에는 윷가락 모양도 보일 수 있다 */
 export interface YutScene {
@@ -23,13 +35,16 @@ export interface YutScene {
   sticks?: Sticks;
   /** 윷가락 아래 결과 이름을 숨긴다(결과를 묻는 퀴즈) */
   hideResult?: boolean;
+  /** 판 점에 붙이는 표시 글자(퀴즈 보기 가·나·다가 가리키는 칸이나 말) */
+  marks?: { point: number; label: string }[];
+  /** 판 아래에 편마다 판에 없는 말(기다리는 말)과 난 말을 실제 게임 화면처럼 보인다 */
+  waiting?: boolean;
 }
 
 export type YutLesson = Lesson<YutView, GameEvent, YutScene, Action>;
 type Context = MissionContext<YutView, GameEvent>;
 
-/** 튜토리얼은 1:1 기본 규칙으로 한다 */
-export const YUT_TUTORIAL_RULES = STANDARD_RULES;
+export { YUT_TUTORIAL_RULES } from "./tutorial-rules";
 
 const move = (value: ThrowValue, from: number): Action => ({
   type: "move",
@@ -201,7 +216,7 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         body: [
           "오른쪽 위 모서리 칸 **모**(던진 결과 모와 이름이 같아요), 왼쪽 위 모서리 칸 **뒷모**에 **멈춘** 말은 다음에 대각선 **지름길**로 가요.",
           "가운데 **방**에 멈춘 말은 **참먹이 쪽**으로 곧장 가요. 가장 빠른 길이에요.",
-          "모서리를 멈추지 않고 **지나가기만** 하면 원래 바깥 길로 가요. 방을 지나가기만 하는 말은 타고 온 대각선을 그대로 따라가요.",
+          "모서리를 멈추지 않고 **지나가기만** 하면 판 테두리를 도는 원래 **바깥 길**로 가요. 방을 지나가기만 하는 말은 타고 온 대각선을 그대로 따라가요.",
         ],
         scene: {
           pieces: [
@@ -222,7 +237,7 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         kind: "mission",
         title: "방에 서기",
         objective:
-          "이번 차례에는 쓸 결과가 **개**와 **걸** 둘이에요. 이렇게 쓰지 않고 남아 있는 결과를 **모은 결과**라고 해요. 모은 결과는 하나씩 골라 원하는 순서로 써요. **개를 먼저** 써서 말을 가운데 **방**에 세우세요.",
+          "이번 차례에는 쓸 결과가 **개**와 **걸** 둘이에요. 앞서 **윷**으로 상대 말을 잡아 한 번 더 던지면 이렇게 둘이 남을 수 있어요(잡기와 한 번 더는 뒤 단원에서 배워요). 이렇게 쓰지 않고 남아 있는 결과를 **모은 결과**라고 해요. 모은 결과는 하나씩 골라 원하는 순서로 써요. **개를 먼저** 써서 말을 가운데 **방**에 세우세요.",
         hint: "먼저 **개**로 모에 멈추면, **걸**로 지름길을 따라 방까지 가요.",
         scenario: SHORTCUT,
         check: reach(CENTER),
@@ -231,6 +246,18 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(2, 3), move(3, MO)],
         mistake: [move(3, 3), move(2, 6)],
       },
+      {
+        kind: "explain",
+        title: "어디에 서는지 모두 풀어 봐요",
+        body: [
+          "이제 말이 판의 어느 칸에 있든, 어떤 결과가 나오든 어디에 서는지 하나씩 풀어 봐요. 판에 **가·나·다·라**를 붙인 칸 가운데 말이 설 곳을 골라요.",
+          "왼쪽 아래 모서리 칸은 **찌모**예요. 찌모에서 방으로 가는 대각선은 거꾸로 가는 길이라, 찌모 칸에 멈춰도 바깥 길로 계속 가요.",
+          "모서리 칸도 번호로 세면 모는 5번째, 뒷모는 10번째, 찌모는 15번째 칸이에요. 19번 칸 다음이 참먹이예요.",
+          "대각선에는 방 앞뒤로 두 칸씩 있어요. 「모에서 방 쪽 첫 칸」, 「방에서 찌모 쪽 둘째 칸」처럼 어디에서 어느 쪽으로 몇째 칸인지로 불러요. 방을 지나가기만 하는 말은 모 쪽에서 왔으면 찌모 쪽으로, 뒷모 쪽에서 왔으면 참먹이 쪽으로 곧게 가요.",
+        ],
+        scene: { pieces: [{ side: 0, point: MO }], pending: [3] },
+      },
+      ...SHORTCUT_PATH_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -324,6 +351,16 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         answer: 3,
         explain: "잡아도 **한 번 더** 던져요.",
       },
+      {
+        kind: "explain",
+        title: "쓰는 차례에 따라 서는 곳이 달라요",
+        body: [
+          "모은 결과를 어떤 차례로, 어느 말에 쓰면 말이 어디에 서는지 풀어 봐요. 같은 결과라도 쓰는 차례에 따라 모서리 칸에 멈췄다가 지름길로 꺾을 수도 있고, 모서리 칸을 지나쳐 버릴 수도 있어요.",
+          "보기는 적힌 차례대로 써요. 쓸 수 있는 말이 있으면 모은 결과는 버리지 않고 모두 써야 해요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 3 }], pending: [4, 2] },
+      },
+      ...BONUS_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
@@ -337,6 +374,7 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         body: [
           "윷가락 하나에 **표시**가 있어요. 그 가락 **하나만** 배가 위면 도 대신 **빽도**, 한 칸 **뒤로** 가요. 표시 없는 가락 하나만 배가 위면 그대로 도예요.",
           "판에 내 말이 없으면 빽도는 **버려요**. 참먹이 바로 다음 1번 칸(**도 자리**)에서 빽도면 **참먹이**에 서요.",
+          "참먹이에 선 말이 빽도를 쓰면 온 칸으로 한 칸 물러나요. 도 자리에서 빽도로 참먹이에 섰다면 온 칸이 없으니 참먹이 바로 앞 19번 칸으로 가요.",
         ],
         scene: {
           pieces: [{ side: 0, point: 1 }],
@@ -376,12 +414,25 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         solution: [move(3, 18)],
         mistake: [move(3, 10)],
       },
+      {
+        kind: "explain",
+        title: "참먹이와 빽도도 모두 풀어 봐요",
+        body: [
+          "참먹이 가까이에서 말이 서는지 나는지, 그리고 빽도로 어디에 서는지 하나씩 풀어 봐요.",
+          "빽도는 **지나온 길**로 한 칸 되돌아가요. 그래서 지금 선 칸이 같아도 어느 길로 왔는지에 따라 빽도로 돌아가는 칸이 달라요. 모 칸·뒷모 칸·방으로 되돌아가 멈추면, 다음에는 거기서 지름길로 가요.",
+          "판에 말이 하나도 없을 때 빽도를 버리는 것은 빽도를 쓸 말이 없어서예요. 같은 차례에 다른 결과로 새 말을 내면 그 말에 빽도를 쓸 수 있어요.",
+        ],
+        scene: { pieces: [{ side: 0, point: 18 }], pending: [2] },
+      },
+      ...HOME_PATH_QUIZZES.map((q) => q.quiz),
+      ...HOME_ORDER_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "fair",
     title: "공정한 던지기",
-    summary: "윷을 직접 던져 보고, 아무도 결과를 고를 수 없는 까닭을 안다",
+    summary:
+      "윷을 직접 던져 보고, 아무도 결과를 고를 수 없는 까닭과 결과마다 얼마나 자주 나오는지 안다",
     steps: [
       {
         kind: "explain",
@@ -469,20 +520,26 @@ export const YUT_LESSONS: readonly YutLesson[] = [
         explain:
           "20초가 지나면 그 던지기는 **낙처럼 없던 일**이 돼요. 결과를 더 좋게 바꿀 수는 없어요.",
       },
+      ODDS_EXPLAIN.step,
+      ...ODDS_QUIZZES.map((q) => q.quiz),
     ],
   },
   {
     id: "real",
     title: "실전",
-    summary: "컴퓨터와 처음부터 한 판",
+    summary: "남은 평균 던지기로 말을 재 보고, 컴퓨터와 처음부터 한 판",
     steps: [
+      DISTANCE_EXPLAIN.step,
+      ...DISTANCE_QUIZZES.map((q) => q.quiz),
+      RISK_EXPLAIN.step,
+      ...RISK_QUIZZES.map((q) => q.quiz),
       {
         kind: "explain",
         title: "이기는 요령",
         body: [
           "**모·뒷모·방**에 멈추면 지름길로 빨리 나요.",
-          "상대 말이 갈 방향으로 **1~5칸 앞**(빽도면 1칸 뒤)에 서면 잡힐 수 있어요. 잡을 수 있으면 먼저 잡고, 한 번 더 던져요.",
-          "업으면 빨라지지만 잡히면 함께 돌아가요. 상대 말 앞 1~5칸 안에서는 업지 않는 게 안전해요.",
+          "상대 말이 갈 방향으로 **두세 칸 앞**에 선 말이 가장 잘 잡혀요. 빽도가 있으니 바로 뒤도 잡힐 수 있어요. 상대 말을 잡으면 한 번 더 던져요.",
+          "업으면 빨라지지만 잡히면 업은 말이 모두 처음으로 돌아가요. 잡힐 확률이 높은 자리에서는 업지 않는 게 안전해요.",
         ],
       },
       {

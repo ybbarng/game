@@ -12,7 +12,14 @@ import { STANDARD_RULES as MINHWATU_RULES } from "@game/minhwatu-engine";
 import { STANDARD_RULES as NYRONGPPONG_RULES } from "@game/nyrongppong-engine";
 import { STANDARD_RULES as OMOK_RULES } from "@game/omok-engine";
 import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
-import { STANDARD_RULES as YUT_RULES } from "@game/yut-engine";
+import {
+  createYutScenario,
+  type Position,
+  type ThrowValue,
+  HOME as YUT_HOME,
+  STANDARD_RULES as YUT_RULES,
+  travel as yutTravel,
+} from "@game/yut-engine";
 import { expect } from "vitest";
 
 import { badukKit } from "../baduk/kit";
@@ -39,7 +46,8 @@ import { mightyKit } from "./mighty-kit";
  * 컴퓨터 판단은 그대로인데 지문만 바뀌었다면(이 파일의 씨앗·걸음 수를 바꾼 경우) 모든 줄을 새로 잰다.
  *
  * 표본이라 드문 국면만 바꾸는 고침은 지문이 그대로일 수 있다. 컴퓨터를 고친 PR은 지문이 바뀌는지 보고, 그대로면
- * 그 국면이 나오도록 `steps`를 늘린다. 판 수만 쓰는 컴퓨터만 둔다(시계를 보는 컴퓨터는 온라인 방에서 쓰지 않는다)
+ * 그 국면이 나오도록 `steps`를 늘린다. 걸음을 늘려도 나오지 않으면 그 국면을 `scenes`에 둔다(윷은 6000걸음에도
+ * 갈리지 않아 장면을 뒀다, 2026-12-09). 판 수만 쓰는 컴퓨터만 둔다(시계를 보는 컴퓨터는 온라인 방에서 쓰지 않는다)
  */
 export const PRINTS: Readonly<
   Record<string, Readonly<Record<number, string>>>
@@ -55,7 +63,9 @@ export const PRINTS: Readonly<
   gostop: { 1: "99a869877fba3225" },
   minhwatu: { 1: "717685201ecc148f" },
   nyrongppong: { 1: "6dca13589bca4733" },
-  yut: { 1: "b9685dfb22fcb9c5" },
+  // 2: 남은 평균 던지기를 지나온 길까지 셈(PR #604, 2026-12-09). 이때 장면(`scenes`)을 더해 지문 꼴이 바뀌어 1도 새로 쟀다
+  // (장면 없이 600걸음만 둔 옛 지문 b9685dfb22fcb9c5는 1과 2가 같아 이 고침을 잡지 못했다)
+  yut: { 1: "010a78e7f76f1ce3", 2: "156ef5ba4f7f74c5" },
   galaxy: { 1: "0f1c70be791ff78d" },
   onecard: { 1: "b6c7e2fa78cad443" },
 };
@@ -72,6 +82,35 @@ export interface PlanCase {
   every?: Record<number, number>;
   /** 모두 몇 걸음 둘까(게임이 끝나면 다음 씨앗으로 새 게임, 없으면 600) */
   steps?: number;
+  /**
+   * 판을 두어서는 좀처럼 나오지 않는 국면(엔진 상태). 걸음을 다 둔 뒤 장면마다 온라인 방 단계 컴퓨터의 수를 더 모은다.
+   * 걸음 수를 늘려도 지문이 갈리지 않는 고침을 잡으려고 둔다(윷 지나온 길, 2026-12-09)
+   */
+  scenes?: () => unknown[];
+}
+
+/** 윷: 4번 칸 말과 뒷모 지름길로 와 방에 선 말, 모은 결과 걸. 방 말의 지나온 길로 남은 던지기를 재야 중수가 4번 칸 말을 민다 */
+function yutScenes(): unknown[] {
+  const arrive = (via: ThrowValue[]): Position => {
+    let pos: Position = { point: YUT_HOME, trail: [] };
+    for (const v of via) {
+      const moved = yutTravel(pos, v, YUT_RULES.landOnHome);
+      if (!moved || moved.finished) throw new Error("윷 장면 길이 틀렸다");
+      pos = moved.to;
+    }
+    return pos;
+  };
+  const four = arrive([4]);
+  const center = arrive([4, 4, 2, 3]);
+  return [
+    createYutScenario({
+      pieces: [
+        { side: 0, point: four.point, trail: four.trail },
+        { side: 0, point: center.point, trail: center.trail },
+      ],
+      pending: [3],
+    }),
+  ];
 }
 
 /** 카드 게임(온라인 방이 고른 단계를 쓰는 마이티·하트는 세 단계 모두) */
@@ -103,7 +142,7 @@ export const BOARD_CASES: PlanCase[] = [
   { kit: omokKit, rules: OMOK_RULES, levels: [1], steps: 120 },
   { kit: badukKit, rules: BADUK_RULES, levels: [1], steps: 4 },
   { kit: baseballKit, rules: BASEBALL_RULES, levels: [1] },
-  { kit: yutKit, rules: YUT_RULES, levels: [1] },
+  { kit: yutKit, rules: YUT_RULES, levels: [1], scenes: yutScenes },
   { kit: galaxyKit, rules: GALAXY_RULES, levels: [1] },
 ];
 
@@ -130,6 +169,7 @@ export function fingerprint({
   levels,
   every = {},
   steps = 600,
+  scenes,
 }: PlanCase): string {
   const bots = levels.map((l) => kit.botFor?.(l));
   if (bots.some((b) => !b)) throw new Error(`${kit.id}: 컴퓨터가 없다`);
@@ -173,6 +213,16 @@ export function fingerprint({
       throw new Error(`${kit.id}: ${i}번째 수를 엔진이 받지 않았다`);
     state = result.state;
     moved = true;
+  }
+  for (const [j, scene] of (scenes?.() ?? []).entries()) {
+    const seat = kit.pendingSeats(scene)[0];
+    if (seat === undefined)
+      throw new Error(`${kit.id}: ${j}번 장면에 둘 사람이 없다`);
+    const view = kit.viewOf(scene, seat);
+    for (const [b, bot] of bots.entries())
+      hash.update(
+        `scene${j}:${levels[b]}:${JSON.stringify(bot?.decide(view, createRng(j)))}\n`,
+      );
   }
   return hash.digest("hex").slice(0, 16);
 }

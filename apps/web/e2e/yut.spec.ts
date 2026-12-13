@@ -16,6 +16,8 @@ import legacy from "../../../packages/yut-engine/src/legacy-y1.fixture.json" wit
   type: "json",
 };
 import { FLAT_ROLL_MS } from "../src/yut/components/toss-timing";
+import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
+import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import {
@@ -25,9 +27,12 @@ import {
   leaveOnline,
   type Page,
   ready,
+  realFrames,
+  SCENE_LIMIT,
   speedUpAnimations,
   test,
 } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
@@ -451,6 +456,7 @@ test(
     await page.getByRole("button", { name: "바깥 길로 계속" }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "미션 시작" }).click();
+    await expectMissionStripClear(page);
     await page.locator('[data-pending="3"]').click();
     await pick(3);
     await pick(6);
@@ -471,6 +477,134 @@ test(
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
+
+/**
+ * 미션 띠가 그 아래 화면(머리줄·판)을 덮지 않는지 잰다. 띠는 화면 위에 떠 있어서, 목표 글이 길어 띠가 높아지면
+ * 아래 말·단추를 덮어 누를 수 없게 된다(2026-12-08 #595 CI: 리눅스 글꼴에서 띠가 판 위 말을 덮음).
+ * 띠 아래 끝이 띠 다음에 보이는 첫 요소 위 끝보다 위에 있어야 한다. 글꼴 폭과 상관없이 겹침을 잡는다
+ */
+async function expectMissionStripClear(page: Page): Promise<void> {
+  const strip = page.locator("[data-mission-strip]");
+  await expect(strip).toBeVisible();
+  const gap = await strip.evaluate((el) => {
+    let next = el.nextElementSibling;
+    while (next && next.getBoundingClientRect().height === 0)
+      next = next.nextElementSibling;
+    if (!next) return null;
+    return next.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+  });
+  expect(gap).not.toBeNull();
+  expect(gap as number).toBeGreaterThanOrEqual(0);
+}
+
+test("윷놀이 배우기: 목표 글이 긴 미션도 미션 띠가 머리줄·판을 덮지 않는다", async ({
+  page,
+}) => {
+  // 「방에 서기」는 목표 글이 가장 길다(개·걸이 함께 남은 까닭까지). 휴대폰 세로·가로·PC 모두 본다
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /지름길/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "바깥 길로 계속" }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await expect(page.locator('[data-stack="3"]')).toBeVisible();
+  await expectMissionStripClear(page);
+});
+
+test("윷놀이 배우기: 지름길 단원 말 길 문제는 판의 가·나·다·라 표시로 서는 곳을 고른다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  const pick = async (point: number) => {
+    const stack = page.locator(`[data-stack="${point}"]`);
+    if (touch) {
+      await stack.tap();
+      await stack.tap();
+    } else await stack.click();
+  };
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /지름길/ }).click();
+  // 설명 → 퀴즈 → 방에 서기 미션(개 → 걸)
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "바깥 길로 계속" }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await page.locator('[data-pending="2"]').click();
+  await pick(3);
+  await pick(5);
+  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+
+  // 찌모와 표시를 푸는 설명 → 첫 말 길 문제: 판에 없는 말을 걸로 내면 3번 칸
+  await expect(page.getByText("어디에 서는지 모두 풀어 봐요")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(
+    page.getByText("판에 없는 말을 걸로 새로 내면 어디에 설까요?"),
+  ).toBeVisible();
+  const marks = page.locator("[data-mark]");
+  await expect(marks).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath("yut-path-quiz.png") });
+  const answer = (await page.locator('[data-mark="3"]').textContent()) ?? "";
+  const wrong = (await marks.first().textContent()) ?? "";
+  // 틀리면 다시 풀기, 정답이면 해설과 다음
+  if (wrong !== answer) {
+    await page.getByRole("button", { name: wrong, exact: true }).click();
+    await expect(page.getByText("아쉬워요")).toBeVisible();
+    await page.getByRole("button", { name: "다시 풀기" }).click();
+  }
+  await page.getByRole("button", { name: answer, exact: true }).click();
+  await expect(page.getByText("정답이에요!")).toBeVisible();
+  await expect(page.getByText("3칸 가서 3번 칸에 서요.")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-path-explain.png"),
+    fullPage: true,
+  });
+});
+
+test("윷놀이 배우기: 한 번 더 단원에서 모은 결과 쓰는 차례를 풀고, 말 둘은 가·나 표시로 가리킨다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /한 번 더/ }).click();
+  const next = () =>
+    page.getByRole("button", { name: "다음", exact: true }).click();
+  const choose = async (name: string) => {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await next();
+  };
+  /** 판의 이 점에 붙은 표시 글자를 고른다 */
+  const chooseMark = async (point: number) =>
+    choose((await page.locator(`[data-mark="${point}"]`).textContent()) ?? "");
+  // 설명 → 퀴즈 둘 → 쓰는 차례 설명
+  await next();
+  await choose("한 번 더 던진다");
+  await choose("한 번 더 던진다");
+  await expect(
+    page.getByText("쓰는 차례에 따라 서는 곳이 달라요"),
+  ).toBeVisible();
+  await next();
+  // 6번 칸: 윷 → 걸이면 뒷모 칸에 멈춰 꺾어 방(22), 걸 → 윷이면 13번 칸
+  await chooseMark(22);
+  await chooseMark(13);
+  await choose("개를 먼저 써요");
+  await choose("어느 차례든 꺾지 못해요");
+  // 말 둘: 가·나 표시가 말 옆에 붙는다
+  await expect(page.locator('[data-mark="1"]')).toHaveText("가");
+  await expect(page.locator('[data-mark="7"]')).toHaveText("나");
+  await page.screenshot({ path: info.outputPath("yut-order-quiz.png") });
+  await page.getByRole("button", { name: "가 말에 걸, 나 말에 윷" }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-order-explain.png"),
+    fullPage: true,
+  });
+});
 
 /** 아래로 당겼다가 옆으로 쓸어 놓는다(튕긴 쪽이 60도를 넘어 반드시 낙, docs/37 13-3) */
 async function sweepSticks(page: Page): Promise<void> {
@@ -528,9 +662,123 @@ test(
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await page.getByRole("button", { name: "다음", exact: true }).click();
     }
+    // 결과마다 얼마나 자주 나오나: 설명 → 퀴즈 다섯
+    await expect(page.getByText("개와 걸이 가장 많이 나와요")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("yut-odds-explain.png") });
+    // 「모 2.6% / 예요.」처럼 단위 기호 뒤에서 조사만 다음 줄로 넘어가지 않는다(배우기 글은 낱말 경계에서만 바뀐다).
+    // 확률 설명 제목 뒤 본문 문단 셋(60%·50%, 1가지·4가지, 34.6%…2.6%)을 모두 본다
+    const oddsLines = page
+      .getByRole("heading", { name: "개와 걸이 가장 많이 나와요" })
+      .locator("xpath=following-sibling::p");
+    await expect(oddsLines).toHaveCount(3);
+    for (const line of await oddsLines.all()) {
+      const wrap = await linesBreakAtSpaces(line);
+      expect(
+        wrap.lineWords,
+        `화면 줄 ${JSON.stringify(wrap.lines)}이 낱말 중간에서 끊겼다`,
+      ).toEqual(wrap.words);
+    }
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    for (const answer of ["4가지", "개와 걸", "모", "6번에 한 번쯤", "개"]) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      if (answer === "모")
+        await page.screenshot({
+          path: info.outputPath("yut-odds-quiz.png"),
+          fullPage: true,
+        });
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+    }
     await expect(page.getByText("단원 완료!")).toBeVisible();
   },
 );
+
+test("윷놀이 배우기: 실전 단원에서 가·나 두 말 가운데 남은 평균 던지기가 적은 말을 고른다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /실전/ }).click();
+  await expect(page.getByText("남은 평균 던지기로 두 말 견주기")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 모 칸(5번)에 멈춘 말과 한 칸 지나친 6번 칸 말에 가·나 표시가 붙는다(어느 말이 가인지는 공용 셈이 정한 정답 자리로 정해진다)
+  const first = DISTANCE_QUIZZES[0]?.quiz;
+  const marks = first?.scene?.marks ?? [];
+  expect(marks.map((m) => m.point).sort((a, b) => a - b)).toEqual([5, 6]);
+  for (const m of marks)
+    await expect(page.locator(`[data-mark="${m.point}"]`)).toHaveText(m.label);
+  await page.screenshot({ path: info.outputPath("yut-distance-quiz.png") });
+  const wrong = first?.options.find((_, i) => i !== first.answer) as string;
+  await page.getByRole("button", { name: wrong, exact: true }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-distance-explain.png"),
+    fullPage: true,
+  });
+});
+
+test("윷놀이 배우기: 실전 단원에서 말 재기 뒤에 잡힐 확률이 낮은 쪽에 결과를 쓰는 퀴즈를 푼다", async ({
+  page,
+}, info) => {
+  await page.goto("/yut");
+  await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
+  await page.getByRole("button", { name: /실전/ }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 말 재기 퀴즈 여섯을 맞히고 지나간다(정답 글자는 공용 셈이 정한 자리)
+  for (const answer of DISTANCE_QUIZZES.map(
+    ({ quiz }) => quiz.options[quiz.answer] as string,
+  )) {
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  await expect(page.getByText("잡힐 자리 피하기")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-risk-explain.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  // 12번 칸 상대 말 3칸 앞 15번 칸 말과 9번 칸 말에 가·나 표시(어느 말이 가인지는 공용 셈이 정한 정답 자리로 정해진다)
+  const risk = RISK_QUIZZES[0]?.quiz;
+  const riskMarks = risk?.scene?.marks ?? [];
+  expect(riskMarks.map((m) => m.point).sort((a, b) => a - b)).toEqual([9, 15]);
+  for (const m of riskMarks)
+    await expect(page.locator(`[data-mark="${m.point}"]`)).toHaveText(m.label);
+  // 판 아래에 편마다 판에 없는 말(기다리는 말)이 실제 게임 화면처럼 보인다: 상대는 판 위 하나, 판에 없는 말 셋
+  await expect(
+    page.locator('[data-side="1"] [title="기다리는 말"] > *'),
+  ).toHaveCount(3);
+  await expect(
+    page.locator('[data-side="0"] [title="기다리는 말"] > *'),
+  ).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("yut-risk-quiz.png") });
+  const riskWrong = risk?.options.find((_, i) => i !== risk.answer) as string;
+  await page.getByRole("button", { name: riskWrong, exact: true }).click();
+  await expect(page.getByText("아쉬워요")).toBeVisible();
+  // 정답 말(15번 칸 말을 4칸 앞으로)에 쓸 때 13.4%
+  const right = risk?.options[risk.answer] as string;
+  await expect(page.getByText(`${right}에 쓸 때 13.4%`)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("yut-risk-answer.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "다시 풀기" }).click();
+  // 1~5번을 맞히고 6번(판 위에 상대 말이 없고 판에 없는 상대 말 넷)까지 간다
+  for (const answer of RISK_QUIZZES.slice(0, 5).map(
+    ({ quiz }) => quiz.options[quiz.answer] as string,
+  )) {
+    await page.getByRole("button", { name: answer, exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  await expect(
+    page.locator('[data-side="1"] [title="기다리는 말"] > *'),
+  ).toHaveCount(4);
+  await page.screenshot({
+    path: info.outputPath("yut-risk-home.png"),
+    fullPage: true,
+  });
+});
 
 const stage = (page: Page) => page.locator(".yut-stage");
 const mat = (page: Page) => page.locator("[data-toss]");
@@ -1051,34 +1299,76 @@ async function seedArchive(page: Page, archive: YutArchive): Promise<void> {
   await page.reload();
 }
 
-/** 복기 목록에서 윷놀이 기록을 열어 다시 보기 화면을 띄운다 */
-async function openYutArchive(page: Page): Promise<void> {
+/** 복기 목록에서 윷놀이 기록을 누른다 */
+async function clickYutArchive(page: Page): Promise<void> {
   await page.getByRole("button", { name: /🪵 윷놀이 · 혼자/ }).click();
+}
+
+/** 3D 멍석이 없는(움직임 줄이기·옛 기록) 다시 보기 화면을 띄운다 */
+async function openYutArchive(page: Page): Promise<void> {
+  await clickYutArchive(page);
   await expect(page.locator("[data-yut-board]")).toBeVisible();
 }
 
-/** 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다 */
+/**
+ * 연출을 켜고 시계를 잡은 채 컴퓨터끼리 둔 판의 다시 보기를 연다. 판은 누른 직후 그려지지만, 곧이어 3D 멍석을 붙이며
+ * GPU 없는 CI에서는 페이지가 몇 초 멈춘다(`toss3dReady`, docs/37 14-7). 그 사이에는 판이 있는지도 물을 수 없으니 3D
+ * 멍석의 첫 장이 화면에 나올 때까지 먼저 기다리고 판을 본다
+ */
 async function openReplay(page: Page): Promise<Page> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
   await seedArchive(page, botGameArchive());
   await speedUpAnimations(page);
-  await openYutArchive(page);
+  await clickYutArchive(page);
+  await toss3dReady(page);
+  await expect(page.locator("[data-yut-board]")).toBeVisible();
   return page;
 }
 
 /**
- * 3D 멍석이 붙을 때까지 기다린다. 장면을 붙일 때 반사 지도(PMREM)를 처음 만들며 GPU가 셰이더를 짓고 그린다. GPU 없는 CI는
- * 이를 소프트웨어(SwiftShader)로 하고, 캔버스를 화면에 넘길 때 그 일이 끝나기를 기다리느라 페이지가 통째로 멈춘다(이 맥에서
- * 소프트웨어로 그리면 약 0.7초, CI는 5초를 넘기도 했다). 기본 5초는 그 기계의 그리기 빠르기를 재는 꼴이라, 다른 3D 첫 장
- * 기다리기(cube-emblem3d)처럼 조건으로 기다리고 상한은 멈춘 시험을 잡는 안전장치로만 둔다
+ * 3D 멍석이 붙고(`data-toss-3d="ready"`) 첫 장이 화면에 나올 때까지(`data-toss-drawn`) 기다린다. 장면을 붙일 때 반사
+ * 지도(PMREM)를 처음 만들며 GPU가 셰이더를 짓고 그린다. GPU 없는 CI는 이를 소프트웨어(SwiftShader)로 하고, 캔버스를
+ * 화면에 넘길 때 그 일이 끝나기를 기다리느라 페이지가 통째로 멈춘다(이 맥에서 소프트웨어로 그리면 약 0.7초, CI는 5초를
+ * 넘기도 했다). 그 멈춤은 준비 표시 뒤 첫 장을 내는 프레임에도 오므로 첫 장 표시까지 본다(docs/38 22절). 기본 5초는 그
+ * 기계의 그리기 빠르기를 재는 꼴이라 조건으로 기다리고 상한은 멈춘 시험을 잡는 안전장치로만 둔다
  */
 async function toss3dReady(page: Page): Promise<void> {
   await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
     "data-toss-3d",
     "ready",
-    { timeout: 30_000 },
+    { timeout: SCENE_LIMIT },
   );
+  // 멍석은 보일 때만 그린다: 멍석 층(`data-mat`)이 숨은 장면(휴대폰 세로의 말 옮기는 장면)이면 첫 장을 아직 내지 않으니,
+  // 부르는 쪽이 멍석이 다시 보인 뒤에 `tossDrawn`을 부른다
+  let state = "waiting";
+  await expect
+    .poll(
+      async () => {
+        state = await page.evaluate(() => {
+          if (document.querySelector("[data-toss-3d][data-toss-drawn]"))
+            return "drawn";
+          const layer = document.querySelector("[data-mat]");
+          return layer && getComputedStyle(layer).opacity === "0"
+            ? "hidden"
+            : "waiting";
+        });
+        return state;
+      },
+      { timeout: SCENE_LIMIT },
+    )
+    .not.toBe("waiting");
+  if (state === "drawn") await realFrames(page);
+}
+
+/** 멍석의 첫 장이 화면에 나올 때까지(그 뒤 실제 프레임 둘, `toss3dReady`. 멍석이 처음 보이게 된 뒤에 부른다) */
+async function tossDrawn(page: Page): Promise<void> {
+  await expect(page.locator("[data-toss-3d]")).toHaveAttribute(
+    "data-toss-drawn",
+    "",
+    { timeout: SCENE_LIMIT },
+  );
+  await realFrames(page);
 }
 
 /** 다시 보기 걸음 글(「던지기 n번 · 걸음/끝」) */
@@ -1120,7 +1410,6 @@ test(
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     const review = await openReplay(page);
-    await toss3dReady(review);
     // 끝 걸음으로 연다: 마지막 던지기가 멈춘 모습, 굴린 적 없음
     await expect(mat(review)).toHaveAttribute("data-toss", "done");
     expect(await tossPlays(review)).toBe(0);
@@ -1129,6 +1418,8 @@ test(
     await review.getByRole("button", { name: "처음" }).click();
     await expect(mat(review)).toHaveAttribute("data-toss", "idle");
     await expect(stage(review)).toHaveAttribute("data-instant", "");
+    // 휴대폰 세로는 끝 걸음이 말 옮기는 장면이라 멍석을 여기서 처음 그린다
+    await tossDrawn(review);
 
     // 한 걸음씩 앞으로: 던지기 결과가 나온 걸음에서 굴린다. 그동안 던지는 장면에 머문다
     await stepUntilToss(review);
@@ -1184,7 +1475,6 @@ test("윷놀이 다시 보기: 자동 재생은 던지기 연출이 끝나고 �
   tag: "@only-desktop",
 }, async ({ page }) => {
   const review = await openReplay(page);
-  await toss3dReady(review);
   await review.getByRole("button", { name: "처음" }).click();
   await review.getByRole("button", { name: "자동 재생" }).click();
   await fastForwardUntil(

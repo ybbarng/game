@@ -269,6 +269,133 @@ extension NUI {
   }
 }
 
+/// 사이트 `ToggleSwitch`의 밀대와 같은 생김새로 그리는 스위치: 36×20 둥근 바탕, 16 손잡이. 켜면 노란 바탕(amber-300)에
+/// 어두운 손잡이가 오른쪽, 끄면 흐린 흰 바탕(white/20)에 흰 손잡이가 왼쪽. `NSSwitch`는 시스템 강조색 층으로 그려 색을 바꿀 수
+/// 없고(창이 앞에 없으면 켜짐도 회색이라 꺼짐과 갈리지 않았다) 직접 그린다. 누르기·Space 키·화면 읽기(스위치 역할)는 여기서 단다
+@MainActor
+final class SiteSwitch: NSControl {
+  static let size = NSSize(width: 36, height: 20)
+  var isOn = false {
+    didSet {
+      needsDisplay = true
+      NSAccessibility.post(element: self, notification: .valueChanged)
+    }
+  }
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    focusRingType = .exterior
+  }
+
+  required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+  override var intrinsicContentSize: NSSize { Self.size }
+  override var isFlipped: Bool { true }
+  override var acceptsFirstResponder: Bool { isEnabled }
+  override var canBecomeKeyView: Bool { isEnabled }
+
+  /// 켜짐을 바꾸고 `action`을 보낸다(사용자가 눌렀을 때만)
+  func flip() {
+    guard isEnabled else { return }
+    isOn.toggle()
+    sendAction(action, to: target)
+  }
+
+  override func mouseDown(with event: NSEvent) { flip() }
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " { flip() } else { super.keyDown(with: event) }
+  }
+
+  private var track: NSRect {
+    NSRect(origin: .zero, size: Self.size).offsetBy(dx: 0, dy: ((bounds.height - Self.size.height) / 2).rounded())
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let t = track
+    (isOn ? NUI.color(NUI.Hex.amber300) : NUI.white(0.2)).setFill()
+    NSBezierPath(roundedRect: t, xRadius: t.height / 2, yRadius: t.height / 2).fill()
+    let knob = NSRect(x: t.minX + (isOn ? 18 : 2), y: t.minY + 2, width: 16, height: 16)
+    (isOn ? NSColor.black.withAlphaComponent(0.8) : .white).setFill()
+    NSBezierPath(ovalIn: knob).fill()
+  }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(roundedRect: track, xRadius: Self.size.height / 2, yRadius: Self.size.height / 2).fill()
+  }
+  override var focusRingMaskBounds: NSRect { track }
+
+  // 화면 읽기: 이름(`setAccessibilityLabel`)을 단 스위치, 값은 켜짐 1·꺼짐 0, 누르기 동작으로 켜고 끈다
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .checkBox }
+  override func accessibilitySubrole() -> NSAccessibility.Subrole? { .switch }
+  override func accessibilityValue() -> Any? { isOn ? 1 : 0 }
+  override func accessibilityPerformPress() -> Bool {
+    flip()
+    return true
+  }
+}
+
+/// 켜고 끄는 설정 한 줄(사이트 공용 `ToggleSwitch`, docs/standing-rules.md 3절): 이름 글 왼쪽, 스위치(`SiteSwitch`) 오른쪽.
+/// 사이트는 이름과 밀대가 한 단추라 이름 글을 눌러도 켜고 끈다. 화면 읽기는 스위치 하나를 이름 글 그대로 읽는다.
+/// 이름 글은 꺼지면 흐리게, 켜지면 희게(사이트 `text-white/75`·`text-white`)
+@MainActor
+final class SwitchRow: FlippedView {
+  let toggle = SiteSwitch()
+  let title: NSTextField
+  var onChange: ((Bool) -> Void)?
+  var on: Bool {
+    get { toggle.isOn }
+    set {
+      toggle.isOn = newValue
+      tint()
+    }
+  }
+
+  init(_ text: String, size: CGFloat = 14, weight: NSFont.Weight = .regular) {
+    title = NUI.label(text, size: size, weight: weight, mono: false)
+    super.init(frame: .zero)
+    toggle.target = self
+    toggle.action = #selector(changed)
+    toggle.setAccessibilityLabel(text)
+    title.setAccessibilityElement(false)
+    addSubview(title)
+    addSubview(toggle)
+    tint()
+  }
+
+  required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+  /// 이름 폭 + 사이 + 스위치 폭
+  var fitWidth: CGFloat { NUI.width(title) + SwitchRowLayout.gap + SiteSwitch.size.width }
+
+  @objc private func changed() {
+    tint()
+    onChange?(on)
+  }
+
+  /// 꺼졌을 때 글 색: 흰색 75%를 창 바탕(neutral-900)에 섞은 불투명 색. 반투명 흰색을 주면 글이 거의 흰색으로 그려졌다
+  /// (꺼짐 240, 사이트 197로 잼)
+  private static let dim = NSColor(white: 0.75 + 0.25 * CGFloat(0x17) / 255, alpha: 1)
+
+  private func tint() { title.textColor = on ? .white : Self.dim }
+
+  /// 이름 글을 누르면 스위치를 누른 것과 같다
+  override func mouseDown(with event: NSEvent) {
+    let p = convert(event.locationInWindow, from: nil)
+    guard title.frame.contains(p) else { return super.mouseDown(with: event) }
+    toggle.flip()
+  }
+
+  override func layout() {
+    super.layout()
+    let f = SwitchRowLayout.frames(
+      titleWidth: NUI.width(title), titleHeight: 20, switchSize: SiteSwitch.size, row: bounds.size)
+    title.frame = f.title
+    toggle.frame = f.toggle
+  }
+}
+
 /// 누를 수 있는 글 칸(사이트의 단추·칩·링크). 바탕·테두리·글 색을 상태마다 준다
 @MainActor
 final class Chip: NSView {

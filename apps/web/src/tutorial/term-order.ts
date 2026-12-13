@@ -39,6 +39,8 @@ const firstAt = (places: readonly TextPlace[], re: RegExp) =>
 /**
  * 뜻을 알린 자리. 문장으로 나눈 자리에서는 같은 단계의 바로 다음 문장까지 이어 본다: 「**봉인**해 보내요. 봉인은 봉투에…」처럼
  * 굵게 이름을 내놓고 바로 다음 문장에서 푸는 꼴은 이름을 내놓은 문장이 뜻을 알린 자리다.
+ * 이어 보기는 앞 문장이 굵은 글씨로 이름을 내놓았고, 다음 문장만으로는 뜻을 알린 꼴이 되지 않을 때만 한다
+ * (2026-12-09 #618 검토: 「카드에 그려진 … 약과 상관없어요. … **약**이에요.」의 앞 문장이 뜻을 알린 자리로 잡혔다).
  */
 function defineAt(places: readonly TextPlace[], re: RegExp): number {
   return places.findIndex((p, i) => {
@@ -47,6 +49,8 @@ function defineAt(places: readonly TextPlace[], re: RegExp): number {
     return (
       p.step !== undefined &&
       next?.step === p.step &&
+      /\*\*[^*]+\*\*/.test(p.text) &&
+      !re.test(next.text) &&
       re.test(`${p.text} ${next.text}`)
     );
   });

@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { actionLabel, type Command } from "../input/actions";
 import type { KeyChord, Keymap } from "../input/keymaps";
@@ -363,15 +364,9 @@ function SeeDrill({
             {l.title}
           </button>
         ))}
-        <label className="ml-2 flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            className="size-4 shrink-0 accent-sky-400"
-            checked={showCube}
-            onChange={(e) => setShowCube(e.target.checked)}
-          />
+        <ToggleSwitch on={showCube} onChange={setShowCube} className="ml-1">
           큐브 보기
-        </label>
+        </ToggleSwitch>
       </div>
 
       <div className="grid gap-4 md:grid-cols-[1fr_240px]">

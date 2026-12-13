@@ -8,19 +8,38 @@ import {
 } from "@game/gostop-engine";
 import { cardOf, GODORI, hasAll } from "@game/hwatu";
 
+import type { HwatuPicture } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import { countLeftLesson, countOddsLesson } from "./learn/count-lessons";
+import { goLessons } from "./learn/go-lessons";
+import { reviewLesson } from "./learn/review-lessons";
+import { scoreLessons } from "./learn/score-lessons";
+import { settleLessons } from "./learn/settle-lessons";
+import { strategyLessons } from "./learn/strategy-lessons";
+import { threeLesson } from "./learn/three-lessons";
+import {
+  turnCasesLesson,
+  turnGostopLesson,
+  turnSpecialLesson,
+} from "./learn/turn-lessons";
+
 export type GostopScenario = Omit<GostopScenarioOptions, "rules">;
-export type GostopLesson = Lesson<
-  GostopView,
-  GameEvent,
-  GostopScenario,
-  Action
->;
+/** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(점수 세기 단원의 먹은 패). 미션은 늘 판 장면이다 */
+export type GostopScene = GostopScenario | HwatuPicture;
+export const isPicture = (scene: GostopScene): scene is HwatuPicture =>
+  "rows" in scene;
+export type GostopLesson = Lesson<GostopView, GameEvent, GostopScene, Action>;
 type Context = MissionContext<GostopView, GameEvent>;
 
 /** 튜토리얼은 맞고 한 판으로 한다 */
 export const GOSTOP_TUTORIAL_RULES: GostopRules = { ...MATGO_RULES, rounds: 1 };
+
+/** 미션 장면의 판 규칙: 인원은 장면의 손패 수(「셋이 하는 고스톱」 미션만 셋), 나머지는 배우기 판 규칙 */
+export const tutorialRulesOf = (scenario: GostopScenario): GostopRules => ({
+  ...GOSTOP_TUTORIAL_RULES,
+  players: scenario.hands.length === 3 ? 3 : 2,
+});
 
 /**
  * 내 첫 차례의 사건들(내가 낸 뒤 다른 사람이 내기 전까지). 아직 안 냈으면 null.
@@ -132,6 +151,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 한 차례 문제 묶음(바닥에 짝이 둘·셋일 때, learn/turn-lessons.ts)
+  turnCasesLesson(),
   {
     id: "points",
     title: "점수: 광·열끗·띠·피",
@@ -142,7 +163,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         title: "광",
         body: [
           "광은 1·3·8·11·12월에 한 장씩, 다섯 장이에요(붉은 光 표시).",
-          "**3광 3점**, 4광 4점, 5광 15점. 12월 광은 비가 내리는 그림이라 **비광**이라고 불러요. 비광이 섞인 3광은 2점이에요.",
+          "**3광 3점**, 4광 4점, 5광 15점. 12월 광은 비가 내리는 그림이라 **비광**이라고 불러요. 비광이 섞인 3광은 2점이에요. 4광은 비광이 섞여도 4점이에요.",
         ],
         scene: {
           hands: [[], []],
@@ -157,7 +178,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         body: [
           "**열끗**(동물·물건)과 **띠**는 5장이면 1점, 한 장 더할 때마다 1점씩 올라요.",
           "**피**는 10장이면 1점, 한 장마다 1점씩. 11월과 12월에는 오른쪽 위에 「쌍」 도장이 찍힌 피가 한 장씩 있어요. 이 **쌍피**는 두 장으로 세요.",
-          "술잔이 그려진 9월 열끗(**국진**)은 쌍피로도 셀 수 있어요. 이 게임에서는 점수가 더 큰 쪽으로 저절로 세요.",
+          "술잔이 그려진 9월 열끗(**국진**)은 쌍피로도 셀 수 있어요. 기본 설정 「국진은 유리하게」에서는 점수가 더 큰 쪽으로 저절로 세요. 옵션에서 「국진은 열끗만」을 고르면 늘 열끗으로 세요.",
         ],
         scene: {
           hands: [[], []],
@@ -170,6 +191,7 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         kind: "quiz",
         question: "피 8장과 쌍피 1장을 먹었어요. 피 점수는?",
         options: ["0점", "1점", "2점"],
+        ordered: true,
         answer: 1,
         explain: "쌍피는 두 장이라 피가 10장, 1점이에요.",
       },
@@ -217,6 +239,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 피 받기 문제 묶음(뻑·쪽·따닥·싹쓸이, learn/turn-lessons.ts)
+  turnSpecialLesson(),
   {
     id: "yak",
     title: "약: 고도리·홍단·청단·초단",
@@ -286,6 +310,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 점수 세기 문제 묶음 세 단원(광 · 열끗·띠·피 · 약·국진, learn/score-lessons.ts)
+  ...scoreLessons(),
   {
     id: "gostop",
     title: "고·스톱",
@@ -315,7 +341,9 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
         kind: "quiz",
         question:
           "고를 두 번 불러 2고가 된 뒤 9점에서 스톱했어요. 몇 점일까요?",
+        // 오답: 고 덤을 빼먹음(9점), 2고부터 두 배로 셈(18점, 두 배는 3고부터)
         options: ["9점", "11점", "18점"],
+        ordered: true,
         answer: 1,
         explain: "2고는 +2점이라 9 + 2 = 11점이에요. 3고부터 두 배가 돼요.",
       },
@@ -345,6 +373,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 고·스톱을 묻는 때와 나가리 문제 묶음(learn/turn-lessons.ts)
+  turnGostopLesson(),
   {
     id: "bak",
     title: "박",
@@ -403,6 +433,8 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 정산 문제 묶음 세 단원(고·흔들기·나가리 · 박 · 셋이서, learn/settle-lessons.ts)
+  ...settleLessons(),
   {
     id: "real",
     title: "실전",
@@ -430,6 +462,16 @@ export const GOSTOP_LESSONS: readonly GostopLesson[] = [
       },
     ],
   },
+  // 초급: 기본 전략 세 단원(무엇을 먹을까·바닥에 둘 때·박 피하기, learn/strategy-lessons.ts)
+  ...strategyLessons(),
+  // 중급: 못 본 카드 세기와 확률 두 단원(learn/count-lessons.ts). 규칙을 마친 뒤 자리지만 아무 차례로 열 수 있다
+  countLeftLesson(),
+  countOddsLesson(),
+  // 고급: 판단 두 단원(흔들기·폭탄 할까 · 고 할까 스톱할까, learn/go-lessons.ts)
+  ...goLessons(),
+  // 고급: 셋이 하는 고스톱(learn/three-lessons.ts), 복기(learn/review-lessons.ts)
+  threeLesson(),
+  reviewLesson(),
 ];
 
 /** 카드 번호 목록이 화투 카드인지(시험) */

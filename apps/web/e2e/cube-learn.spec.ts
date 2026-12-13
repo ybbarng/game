@@ -4,10 +4,17 @@ import {
   inputReady,
   keysFor,
   no3d,
+  PAGES,
   shot,
   useNotationKeys,
 } from "./cube";
 import { expect, test } from "./test";
+import {
+  everyPixel,
+  middotSplits,
+  openBracketSplits,
+  overflowingGlue,
+} from "./word-wrap";
 
 /**
  * 큐브 배우기의 해 보기·시연(/cube/learn, docs/47 8절). 고르기·조각 찾기 단계는 cube-learn-acts, 훈련·핑거
@@ -229,6 +236,102 @@ test("배우기: 「두 손」 배치면 시연·힌트·따라 하기에 그 �
     "data-act-passed",
     "",
   );
+});
+
+test("배우기 본문: 수 칩 바로 뒤 조사는 칩과 같은 줄에 남는다(「U / 를」로 끊기지 않게)", async ({
+  page,
+}, info) => {
+  // 표기 읽기 강은 시연·따라 하기 본문에 「U를 돌리면」·「L을 쳐 보세요」처럼 칩 뒤 조사가 여럿 있다
+  await page.goto("/cube/learn/333-notation");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  let pairs = 0;
+  const split: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    // 본문 폭을 바꿔 가며 칩과 뒤 조사 첫 글자가 같은 줄인지 잰다(칩은 한 덩이라 그 사이가 줄바꿈 자리가 되기 쉽다)
+    const seen = await body.evaluate((el, step) => {
+      const out: string[] = [];
+      let n = 0;
+      const box = el as HTMLElement;
+      for (let w = 200; w <= 420; w += 4) {
+        box.style.maxWidth = `${w}px`;
+        for (const chip of box.querySelectorAll("[data-move-chip]")) {
+          const next = chip.nextSibling;
+          if (!next || next.nodeType !== Node.TEXT_NODE) continue;
+          if (!/^[가-힣]/.test(next.textContent ?? "")) continue;
+          n++;
+          const r = document.createRange();
+          r.setStart(next, 0);
+          r.setEnd(next, 1);
+          const ch = r.getBoundingClientRect();
+          const c = chip.getBoundingClientRect();
+          if (ch.top >= c.bottom || ch.bottom <= c.top)
+            out.push(
+              `${step + 1}쪽 ${w}px: ${chip.getAttribute("data-move-chip")} / ${next.textContent?.[0]}`,
+            );
+        }
+      }
+      box.style.maxWidth = "";
+      return { out, n };
+    }, at);
+    pairs += seen.n;
+    split.push(...seen.out);
+  }
+  expect(pairs, "칩 뒤 조사 자리를 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(split).toEqual([]);
+  await shot(page, "learn-chip-josa", info.project.name);
+});
+
+test("배우기 본문: 가운뎃점과 여는 괄호는 앞 글자·칩과 같은 줄에 남는다(「오른쪽 / ·왼쪽」, 「R / ·L」, 「x / (큐브」로 끊기지 않게)", async ({
+  page,
+}, info) => {
+  // 4×4를 3×3처럼 강 본문에 「Rw·Lw」·「오른쪽·왼쪽」·「R·L」처럼 칩과 한글 사이 「·」와, 「x(큐브」·「요(3×3에서는」처럼
+  // 낱말 바로 뒤 여는 괄호가 여럿 있다
+  await page.goto("/cube/learn/444-as-333");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  const widths = everyPixel(200, 420);
+  const checked = { dot: 0, open: 0 };
+  const split: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    const dot = await middotSplits(body, widths);
+    const open = await openBracketSplits(body, widths);
+    checked.dot += dot.checked;
+    checked.open += open.checked;
+    split.push(...[...dot.split, ...open.split].map((s) => `${at + 1}쪽 ${s}`));
+  }
+  expect(checked.dot, "「·」 자리를 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(checked.open, "여는 괄호 자리를 하나도 재지 않았다").toBeGreaterThan(
+    0,
+  );
+  expect(split).toEqual([]);
+  await body.evaluate((el) => {
+    (el as HTMLElement).style.maxWidth = "220px";
+  });
+  await shot(page, "learn-middot", info.project.name);
+});
+
+test("배우기 본문: 줄바꿈 없는 묶음은 좁은 본문에서도 넘치지 않는다(긴 괄호 낱말은 닫는 괄호와 조사만 묶는다)", async ({
+  page,
+}) => {
+  // ZZ 엣지 방향 강 5쪽 「자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에」(24자)를 통째로 묶어 본문 200px에서 261px로 넘쳤다
+  await page.goto("/cube/learn/zz-eo");
+  const body = page.locator("[data-step-body]");
+  const pages = await page.locator(`${PAGES} li`).count();
+  let checked = 0;
+  const over: string[] = [];
+  for (let at = 0; at < pages; at++) {
+    await goStep(page, at);
+    // 상한 12자는 한글 12자(240px)가 휴대폰 글 상자(약 300px)에 들어가게 정한 것이라 240px부터 잰다. 더 좁으면 상한 안의
+    // 묶음도 넘친다(CI 리눅스 글꼴에서 키캡을 단 「R·U·L·D만」이 200px 본문에 202px)
+    const seen = await overflowingGlue(body, everyPixel(240, 300));
+    checked += seen.checked;
+    over.push(...seen.over.map((s) => `${at + 1}쪽 ${s}`));
+  }
+  expect(checked, "묶음을 하나도 재지 않았다").toBeGreaterThan(0);
+  expect(over).toEqual([]);
 });
 
 test("배우기: 크기별 해법 목록과 ZZ 엣지 방향 해 보기", async ({

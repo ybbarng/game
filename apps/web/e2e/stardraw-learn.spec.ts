@@ -52,7 +52,9 @@ test(
     await passkey.getByRole("button", { name: "확인", exact: true }).click();
     await expect(verdict(page, "passkey")).toHaveAttribute("data-ok", "pass");
     // 본인 확인(UV) 없이 한 서명은 진짜 주소여도 거절된다
-    await passkey.getByLabel(/지문·얼굴·PIN 없이 서명/).check();
+    await passkey
+      .getByRole("switch", { name: /지문·얼굴·PIN 없이 서명/ })
+      .check();
     await passkey
       .getByRole("button", { name: "예측서에 패스키로 서명" })
       .click();

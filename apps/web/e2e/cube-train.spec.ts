@@ -12,6 +12,14 @@ import {
 } from "./cube";
 import { expect, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /**
  * 큐브 훈련(/cube/train)·핑거 트릭(/cube/fingers, docs/47 8절). 3D 그림은 보지 않으므로 끈다(`no3d`).
  */
@@ -951,4 +959,31 @@ test("핑거 트릭: 반복을 표시하면 시간 목록이 생긴다", async (
   await mark.click();
   await expect(page.locator("[data-fingers-laps] li")).toHaveCount(2);
   await shot(page, "fingers", info.project.name);
+});
+
+test("핑거 트릭: 「박자 소리」는 켜고 끄는 스위치", async ({ page }) => {
+  await page.goto("/cube/fingers");
+  await expectSwitchFlips(page, "박자 소리");
+});
+
+test("핑거 트릭: 키보드로 초점을 옮긴 단추는 Space로 누르고, 그 밖에서는 Space가 반복을 표시한다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  // 키보드가 있는 데스크톱만 본다
+  await page.goto("/cube/fingers");
+  const main = page.locator("main[data-fingers]");
+  await expect(main).toHaveAttribute("data-fingers-phase", "idle");
+  const second = page.locator("[data-drill]").nth(1);
+  await expect(second).not.toHaveAttribute("aria-current", "true");
+  // Tab으로 초점을 옮긴다(키보드로 옮긴 초점)
+  await second.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await expect(main).toHaveAttribute("data-fingers-phase", "idle");
+  // 고른 단추는 초점을 놓는다. 이제 Space는 반복 표시(시작)
+  await page.keyboard.press("Space");
+  await expect(main).toHaveAttribute("data-fingers-phase", "running");
 });

@@ -7,7 +7,7 @@ import {
 } from "@game/mighty-engine";
 
 import { copula, ro, subj } from "@/lib/josa";
-import { mean, signed, verdictOf } from "@/review/commentary";
+import { BEST_WORDS, mean, signed, verdictOf } from "@/review/commentary";
 
 import type { Commentary, Verdict } from "./kit";
 import { cardLabel, goalLabel, kirudaName } from "./terms";
@@ -52,6 +52,7 @@ export function explainMighty(
   const situation: string[] = [];
   const reasons: string[] = [];
   let verdict: Verdict | null = null;
+  let expert: Action | undefined;
 
   if (decision?.kind === "election") {
     const { goal, bidder } = view.election;
@@ -72,6 +73,13 @@ export function explainMighty(
         `어림값이 가장 낮은 공약보다 ${SEARCH_TUNING.hopelessGap}장 넘게 모자라요. 마이티·조커·높은 기루다가 모자라 출마할 패가 아니에요.`,
       );
       verdict = bid ? "bad" : "good";
+      expert = { type: "pass" };
+    } else if (a.bid && !decision.canPass) {
+      // 처음 부르는 사람이 포기할 수 없는 규칙: 견줄 포기가 없다
+      reasons.push(
+        `처음 부르는 사람이라 포기할 수 없어요. 남의 패를 ${a.bid.samples.length}가지로 추측해 둬 보면 출마(${goalLabel(a.bid.goal)})는 평균 ${copula(money(mean(a.bid.samples)))}.`,
+      );
+      expert = { type: "bid", goal: a.bid.goal };
     } else if (a.bid) {
       const bidMean = mean(a.bid.samples);
       const stayMean = mean(a.stay);
@@ -86,8 +94,11 @@ export function explainMighty(
           : `${bid ? "포기" : "출마"} 쪽이 평균 돈 ${((other - chosen) * 10).toFixed(0)}만큼 나아요.`,
       );
       verdict = verdictOf(Math.max(0, other - chosen), STEPS);
+      // 낫다고 말한 쪽(같으면 고른 쪽)
+      const bidBetter = bid ? chosen >= other : other > chosen;
+      expert = bidBetter ? { type: "bid", goal: a.bid.goal } : { type: "pass" };
     }
-    return { situation, verdict, reasons };
+    return { situation, verdict, reasons, ...withExpert(expert) };
   }
 
   if (decision?.kind === "play" && view.goal) {
@@ -105,16 +116,16 @@ export function explainMighty(
       const best = sorted[0];
       const chosen = values.find((v) => samePlay(v.action, action));
       if (best && chosen) {
+        expert = best.action;
         const loss = Math.max(0, best.mean - chosen.mean);
         verdict = verdictOf(loss, STEPS);
         reasons.push(
           `남의 패를 ${PLAY_WORLDS}가지로 추측해 끝까지 둬 보면 이 수(${playLabel(action)})는 평균 ${copula(money(chosen.mean))}.`,
         );
-        if (samePlay(best.action, action))
-          reasons.push("계산상 가장 좋은 수예요.");
+        if (samePlay(best.action, action)) reasons.push(BEST_WORDS.played.move);
         else
           reasons.push(
-            `가장 좋은 수는 ${copula(playLabel(best.action))}(평균 ${money(best.mean)}).`,
+            `${BEST_WORDS.other.move}${copula(playLabel(best.action))}(평균 ${money(best.mean)}).`,
           );
         reasons.push(
           `다른 후보: ${sorted
@@ -124,8 +135,10 @@ export function explainMighty(
             .join(", ")}`,
         );
       }
-    } else if (values?.length === 1)
+    } else if (values?.length === 1) {
       reasons.push("낼 수 있는 카드가 하나뿐이에요.");
+      expert = values[0]?.action;
+    }
     const done = after?.round.tricks[state.round.tricks.length];
     if (done) {
       const points = done.plays.filter((p) => isPointCard(p.card)).length;
@@ -136,8 +149,13 @@ export function explainMighty(
         `이 턴은 ${subj(name(done.winner))} 먹었어요.${points > 0 ? ` 점수 카드 ${points}장이 ${ruling ? "여당" : "야당"}으로 갔어요.` : ""}`,
       );
     }
-    return { situation, verdict, reasons };
+    return { situation, verdict, reasons, ...withExpert(expert) };
   }
 
   return { situation, verdict, reasons };
+}
+
+/** 견준 수가 있을 때만 `expert`를 둔다(없는 걸음은 상황판이 고수를 따로 돌린다) */
+function withExpert(expert: Action | undefined): { expert?: Action } {
+  return expert === undefined ? {} : { expert };
 }

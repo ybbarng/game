@@ -7,10 +7,29 @@ import {
   STANDARD_RULES,
 } from "@game/minhwatu-engine";
 
+import { type HwatuPicture, once } from "@/hwatu/learn/card-lessons";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
-/** 튜토리얼 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
-export type MinhwatuScene = Omit<MinhwatuScenarioOptions, "rules">;
+import { allCountLessons, COUNT_LESSON_IDS } from "./learn/count-lessons";
+import { orderLessonOnce } from "./learn/order-lessons";
+import { ORDER_LESSON_ID } from "./learn/order-quiz";
+import { PLAYERS_LESSON_ID, playersLessonOnce } from "./learn/players-lessons";
+import { POINTS_LESSON_ID, pointsLessonOnce } from "./learn/points-lessons";
+import { reviewLessonOnce } from "./learn/review-lessons";
+import { REVIEW_LESSON_ID } from "./learn/review-quiz";
+import { SETTLE_LESSON_IDS, settleLessons } from "./learn/settle-lessons";
+import { eatLessonOnce, floorLessonOnce } from "./learn/strategy-lessons";
+import { EAT_LESSON_ID, FLOOR_LESSON_ID } from "./learn/strategy-quiz";
+import { TURN_LESSON_ID, turnCasesLessonOnce } from "./learn/turn-lessons";
+import { yakBlockSteps } from "./learn/yak-lessons";
+import { YAKNAME_LESSON_ID, yakNameLessonOnce } from "./learn/yakname-lessons";
+
+/** 판 장면: 자리별 손패·바닥·더미·먹은 패(0번이 나) */
+export type MinhwatuBoardScene = Omit<MinhwatuScenarioOptions, "rules">;
+/** 설명·퀴즈 그림: 판 장면, 또는 카드 그림(판 점수 단원의 판 끝 먹은 패). 미션은 늘 판 장면이다 */
+export type MinhwatuScene = MinhwatuBoardScene | HwatuPicture;
+export const isPicture = (scene: MinhwatuScene): scene is HwatuPicture =>
+  "rows" in scene;
 export type MinhwatuLesson = Lesson<
   MinhwatuView,
   GameEvent,
@@ -23,6 +42,14 @@ type Context = MissionContext<MinhwatuView, GameEvent>;
 export const MINHWATU_TUTORIAL_RULES: MinhwatuRules = {
   ...STANDARD_RULES,
   rounds: 1,
+};
+
+/** 미션 장면의 판 규칙: 인원은 장면의 손패 줄 수(「인원에 따라」 미션만 둘이서·넷이서), 나머지는 배우기 판 규칙 */
+export const tutorialRulesOf = (scene: MinhwatuBoardScene): MinhwatuRules => {
+  const players = scene.hands.length;
+  if (players !== 2 && players !== 3 && players !== 4)
+    throw new Error(`미션 장면 손패 줄이 ${players}개`);
+  return { ...MINHWATU_TUTORIAL_RULES, players };
 };
 
 /** 내가 처음 낸 패의 사건 */
@@ -72,35 +99,35 @@ const OTHERS = [
 const DECK = ["06p", "06q", "11q", "02q", "07q", "09p"];
 
 /** 첫 미션: 3월 광으로 바닥 3월 피를 먹는다 */
-const MATCH_SCENE: MinhwatuScene = {
+const MATCH_SCENE: MinhwatuBoardScene = {
   hands: [["03g", "05p", "10r"], ...OTHERS],
   floor: ["03p", "01q", "08p"],
   deck: DECK,
 };
 
 /** 같은 달 둘: 8월 열끗(기러기)을 고른다 */
-const CHOOSE_SCENE: MinhwatuScene = {
+const CHOOSE_SCENE: MinhwatuBoardScene = {
   hands: [["08g", "05p", "10r"], ...OTHERS],
   floor: ["08a", "08q", "01q"],
   deck: DECK,
 };
 
 /** 뒤집기 설명용: 바닥에 6월 둘, 더미 맨 위가 6월 열끗 */
-const FLIP_SCENE: MinhwatuScene = {
+const FLIP_SCENE: MinhwatuBoardScene = {
   hands: [["01p"], ...OTHERS],
   floor: ["06r", "06p"],
   deck: ["06a"],
 };
 
 /** 점수: 1월 광을 먹을까, 11월 피를 먹을까 */
-const POINTS_SCENE: MinhwatuScene = {
+const POINTS_SCENE: MinhwatuBoardScene = {
   hands: [["01p", "11p", "05p"], ...OTHERS],
   floor: ["01g", "11d", "08q"],
   deck: DECK,
 };
 
 /** 약: 10월 둘을 먹어 두었다. 마지막 10월로 풍약을 마무리 */
-const YAK_SCENE: MinhwatuScene = {
+const YAK_SCENE: MinhwatuBoardScene = {
   hands: [["10q", "08p", "05p"], ...OTHERS],
   floor: ["10p", "08g", "01q"],
   deck: DECK,
@@ -108,14 +135,15 @@ const YAK_SCENE: MinhwatuScene = {
 };
 
 /** 약 막기: 1번 자리가 홍단 둘을 모았다. 3월 띠를 먼저 먹어 막는다 */
-const BLOCK_SCENE: MinhwatuScene = {
+const BLOCK_SCENE: MinhwatuBoardScene = {
   hands: [["03p", "08p", "05p"], ...OTHERS],
   floor: ["03r", "08g", "01q"],
   deck: DECK,
   captured: [[], ["01r", "02r"], []],
 };
 
-export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
+/** 판 점수 문제 묶음 앞의 규칙 단원 */
+const BEFORE_SETTLE: readonly MinhwatuLesson[] = [
   {
     id: "intro",
     title: "민화투는 어떤 게임?",
@@ -173,6 +201,7 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
         title: "먹은 카드의 점수",
         body: [
           "**광 20점**, **열끗 10점**, **띠 5점**, **피 0점**이에요. 피는 몇 장이든 0점이에요.",
+          "오른쪽 위에 「쌍」 도장이 찍힌 **쌍피**도 피라서 0점이에요. 9월 국화의 술잔 열끗(**국진**)도 다른 열끗처럼 10점이에요.",
           "48장을 다 더하면 240점이에요. 세 사람이면 한 사람 몫(**본**)이 80점이라, 판이 끝나면 내 점수에서 80을 빼요.",
           "그래서 판 점수를 모두 더하면 늘 0이에요. 남보다 많이 먹으면 플러스, 적게 먹으면 마이너스예요.",
         ],
@@ -263,7 +292,9 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       {
         kind: "quiz",
         question: "세 사람이 할 때 내가 홍단을 하면 받는 점수는?",
+        // 오답: 한 사람 몫만 셈(30점), 세 사람 몫으로 셈(90점, 나까지 셈)
         options: ["30점", "60점", "90점"],
+        ordered: true,
         answer: 1,
         explain: "나머지 두 사람에게서 30점씩, **60점**을 받아요.",
       },
@@ -282,36 +313,36 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       },
     ],
   },
-  {
-    id: "block",
-    title: "남의 약 막기",
-    summary: "약이 될 카드는 먼저 먹는다",
-    steps: [
-      {
-        kind: "explain",
-        title: "막기",
-        body: [
-          "남이 약에 한 장 모자라면, 그 마지막 카드를 **내가 먼저 먹어** 막을 수 있어요.",
-          "남의 홍단을 막으면 30점을 내지 않아도 돼요. 광 하나(20점)를 먹는 것보다 커요.",
-          "내가 낸 카드가 바닥에 놓이면 다음 사람이 먹을 수 있으니, 남이 노리는 카드는 함부로 내지 마세요.",
-        ],
-        scene: BLOCK_SCENE,
-      },
-      {
-        kind: "mission",
-        title: "홍단 막기",
-        objective:
-          "옆 사람이 1·2월 붉은 띠를 모았어요. **3월 띠**를 먹어 홍단을 막으세요.",
-        hint: "3월 피를 내면 바닥 3월 띠를 가져와요.",
-        scenario: BLOCK_SCENE,
-        check: tookWithFirst("03r"),
-        success: "홍단을 막았어요!",
-        fail: "3월 띠를 남기면 옆 사람이 홍단을 할 수 있어요.",
-        solution: [play("03p")],
-        mistake: [play("08p")],
-      },
-    ],
-  },
+];
+
+/**
+ * 약 막기와 죽은 약(learn/yak-lessons.ts): 설명 둘·퀴즈 다섯·문제 열다섯 뒤에 미션 「홍단 막기」.
+ * 설명·퀴즈·문제는 처음 쓸 때 만든다(minhwatuLessons)
+ */
+const blockLesson = (): MinhwatuLesson => ({
+  id: "block",
+  title: "약 막기와 죽은 약",
+  summary: "남이 혼자 모으는 약은 막고, 죽은 약은 쫓지 않는다",
+  steps: [
+    ...yakBlockSteps(),
+    {
+      kind: "mission",
+      title: "홍단 막기",
+      objective:
+        "내 다음 차례인 사람이 홍단 카드인 1·2월 띠를 모았어요. **3월 띠**를 먹어 홍단을 막으세요.",
+      hint: "3월 피를 내면 바닥 3월 띠를 가져와요.",
+      scenario: BLOCK_SCENE,
+      check: tookWithFirst("03r"),
+      success: "홍단을 막았어요!",
+      fail: "3월 띠를 남기면 다음 사람이 홍단을 할 수 있어요.",
+      solution: [play("03p")],
+      mistake: [play("08p")],
+    },
+  ],
+});
+
+/** 약 막기 단원 뒤의 규칙 단원 */
+const AFTER_BLOCK: readonly MinhwatuLesson[] = [
   {
     id: "real",
     title: "실전",
@@ -337,4 +368,58 @@ export const MINHWATU_LESSONS: readonly MinhwatuLesson[] = [
       },
     ],
   },
+];
+
+/**
+ * 규칙 단원 사이에 넣는 문제 단원: 「카드 점수」 뒤에 카드 점수 세기, 「뒤집기와 고르기」 뒤에 나누기와 뒤집기의 여러 경우,
+ * 「약」 뒤에 약 알아보기
+ */
+const AFTER: Readonly<
+  Record<string, { id: string; make: () => MinhwatuLesson }>
+> = {
+  points: { id: POINTS_LESSON_ID, make: pointsLessonOnce },
+  flip: { id: TURN_LESSON_ID, make: turnCasesLessonOnce },
+  yak: { id: YAKNAME_LESSON_ID, make: yakNameLessonOnce },
+};
+
+/**
+ * 민화투 배우기 단원: 규칙 단원 사이에 「카드 점수 세기」(「카드 점수」 뒤)·「나누기와 뒤집기의 여러 경우」(「뒤집기와 고르기」 뒤)·
+ * 「약 알아보기」(「약」 뒤), 판 점수 문제 묶음 세 단원(카드와 본 · 약 주고받기 · 약이 여럿)과 기본 전략 셋(무엇을 먹을까 · 약 막기와 죽은 약 ·
+ * 바닥에 둘 때, learn/strategy-lessons.ts·yak-lessons.ts), 중급 셈 두 단원
+ * (남은 패 세기 · 뒤집을 카드와 남의 손패 확률), 고급 판단 「광 먼저냐 약 먼저냐」(learn/order-lessons.ts)·「인원에 따라」
+ * (learn/players-lessons.ts)와 「복기」(learn/review-lessons.ts)를 두고, 마지막은
+ * 처음부터 한 판 하는 실전이다.
+ * 처음 쓸 때 한 번 만든다: 화면을 불러오는 순간 문제 정답(엔진 셈)을 돌리지 않는다
+ */
+export const minhwatuLessons = once((): readonly MinhwatuLesson[] => [
+  ...BEFORE_SETTLE.flatMap((l) => {
+    const after = AFTER[l.id];
+    return after ? [l, after.make()] : [l];
+  }),
+  ...settleLessons(),
+  eatLessonOnce(),
+  blockLesson(),
+  floorLessonOnce(),
+  ...allCountLessons(),
+  orderLessonOnce(),
+  playersLessonOnce(),
+  reviewLessonOnce(),
+  ...AFTER_BLOCK,
+]);
+
+/** 단원 id(단원 글을 만들지 않고 첫 화면 「배우기」 칸의 단원 수를 셀 때) */
+export const MINHWATU_LESSON_IDS: readonly string[] = [
+  ...BEFORE_SETTLE.flatMap((l) => {
+    const after = AFTER[l.id];
+    return after ? [l.id, after.id] : [l.id];
+  }),
+  ...SETTLE_LESSON_IDS,
+  EAT_LESSON_ID,
+  "block",
+  FLOOR_LESSON_ID,
+  ...COUNT_LESSON_IDS,
+  ORDER_LESSON_ID,
+  PLAYERS_LESSON_ID,
+  REVIEW_LESSON_ID,
+  ...AFTER_BLOCK.map((l) => l.id),
 ];

@@ -1,11 +1,11 @@
 // 배우기·문제 글의 말투(「~요」, 마침표)와 해설이 짚는 자리 표시를 본다.
 import { CELLS, pointAt } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
-
+import { obj, ro, topic } from "@/lib/josa";
 import { lessonTexts, toneProblems } from "@/study/tone";
-
 import { OMOK_PUZZLE_SETS } from "./puzzles";
-import { explainMarks, explainSolved, withJosa } from "./study";
+
+import { explainMarks, explainSolved } from "./study";
 import { OMOK_LESSONS } from "./tutorial";
 
 describe("글 말투", () => {
@@ -30,12 +30,15 @@ describe("글 말투", () => {
     expect(toneProblems(lines)).toEqual([]);
   });
 
-  it("자리 이름 뒤 조사는 읽는 소리의 받침으로 고른다", () => {
-    expect(withJosa("K8", "을", "를")).toBe("K8을");
-    expect(withJosa("H9", "을", "를")).toBe("H9를");
-    expect(withJosa("A10", "은", "는")).toBe("A10은");
-    expect(withJosa("B12", "은", "는")).toBe("B12는");
-    expect(withJosa("C3", "을", "를")).toBe("C3을");
+  it("자리 이름 뒤 조사는 읽는 소리의 받침으로 고른다(조사 도우미가 자리 이름을 읽는다)", () => {
+    expect(obj("K8")).toBe("K8을");
+    expect(obj("H9")).toBe("H9를");
+    expect(topic("A10")).toBe("A10은");
+    expect(topic("B12")).toBe("B12는");
+    expect(obj("C3")).toBe("C3을");
+    // 「일」·「칠」·「팔」은 ㄹ 받침이라 「로」
+    expect(ro("K1")).toBe("K1로");
+    expect(ro("C3")).toBe("C3으로");
   });
 });
 

@@ -24,14 +24,21 @@ const PLAIN_FEEDBACK: QuizFeedback = {
   wrong: "다시 생각해 보자.",
 };
 
-/** 확인 퀴즈: 고르면 바로 맞았는지와 풀이를 보인다. 다 맞히면 `onPass` */
+/**
+ * 확인 퀴즈: 고르면 바로 맞았는지와 풀이를 보인다. 다 맞히면 `onPass`.
+ * `inOrder`면 앞 물음을 맞혀야 다음 물음이 보인다. `onWrong`은 틀린 보기를 고를 때마다 부른다
+ */
 export function Quiz({
   items,
   onPass,
+  onWrong,
+  inOrder = false,
   feedback = PLAIN_FEEDBACK,
 }: {
   items: QuizItem[];
   onPass: () => void;
+  onWrong?: () => void;
+  inOrder?: boolean;
   feedback?: QuizFeedback;
 }) {
   const [picked, setPicked] = useState<(number | null)[]>(() =>
@@ -40,14 +47,17 @@ export function Quiz({
   const pick = (i: number, option: number) => {
     const next = picked.map((p, k) => (k === i ? option : p));
     setPicked(next);
+    if (option !== items[i]?.answer) onWrong?.();
     if (next.every((p, k) => p === items[k]?.answer)) onPass();
   };
+  const firstOpen = picked.findIndex((p, k) => p !== items[k]?.answer);
+  const shown = inOrder && firstOpen >= 0 ? firstOpen + 1 : items.length;
   return (
     <div className="flex flex-col gap-3 break-keep rounded-2xl border border-amber-300/20 bg-amber-950/20 p-4">
       <div className="font-semibold text-amber-200 text-xs tracking-wide">
         ✎ 확인해 보기
       </div>
-      {items.map((item, i) => {
+      {items.slice(0, shown).map((item, i) => {
         const chosen = picked[i];
         return (
           <div key={item.q} className="flex flex-col gap-1.5">

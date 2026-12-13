@@ -3,6 +3,7 @@
 import { solvedCube } from "@game/cube-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 import { ALL_SIZES, sizeFor, useCurrentSize } from "../current-size";
 import { HERO_HIGHLIGHT_LABEL, HERO_HIGHLIGHTS } from "../hero/highlight";
@@ -283,18 +284,15 @@ export function CubeSettingsApp() {
               ["touchKeyboard", "휴대폰에서 단추 대신 키보드 그림을 눌러 치기"],
             ] as const
           ).map(([k, label]) => (
-            <label key={k} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                data-setting={k}
-                className="size-4 shrink-0 accent-sky-400"
-                checked={settings[k]}
-                onChange={(e) =>
-                  updateSettings({ ...settings, [k]: e.target.checked })
-                }
-              />
+            <ToggleSwitch
+              key={k}
+              data-setting={k}
+              on={settings[k]}
+              onChange={(v) => updateSettings({ ...settings, [k]: v })}
+              className="-mx-2 self-start text-left break-keep"
+            >
               {label}
-            </label>
+            </ToggleSwitch>
           ))}
         </section>
 
@@ -480,20 +478,14 @@ function KeymapSection({
           className="flex flex-col gap-3 rounded-xl bg-white/5 p-3"
           data-keymap-editor
         >
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              data-mouse-rotate
-              checked={keymap.mouseRotate}
-              onChange={(e) =>
-                setKeymap({ ...keymap, mouseRotate: e.target.checked })
-              }
-              className="mt-0.5 size-4 shrink-0 accent-sky-400"
-            />
-            <span className="break-keep">
-              마우스로 끌어 큐브 전체 돌리기(x·y·z)
-            </span>
-          </label>
+          <ToggleSwitch
+            data-mouse-rotate
+            on={keymap.mouseRotate}
+            onChange={(mouseRotate) => setKeymap({ ...keymap, mouseRotate })}
+            className="-mx-2 self-start text-left text-sm break-keep"
+          >
+            마우스로 끌어 큐브 전체 돌리기(x·y·z)
+          </ToggleSwitch>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {/* 설정은 크기와 상관없는 화면이라 지금 크기를 읽지도 바꾸지도 않는다(docs/47 16-28) */}
             <div className="flex flex-wrap items-center gap-1">

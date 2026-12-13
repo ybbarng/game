@@ -16,17 +16,19 @@ import { GameHome } from "@/components/GameHome";
 import { RoomScreen } from "@/components/LazyRoomScreen";
 import { Chip } from "@/components/options/Chip";
 import { Section, SubScreen } from "@/components/options/SubScreen";
-import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { RichText } from "@/components/tutorial/RichText";
-import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
+import {
+  HwatuLessonPlayer,
+  HwatuTutorialHome,
+  useHwatuLearned,
+} from "@/hwatu/learn/kit";
 import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { nyrongppongRoom } from "../online";
-import { useNyrongppongTutorialProgress } from "../progress";
 import {
   NYRONGPPONG_DECK_END_NOTE,
   NYRONGPPONG_RULE_ITEMS,
@@ -47,9 +49,11 @@ import {
   type NyrongppongSaved,
   useNyrongppong,
 } from "../store";
-import { NYRONGPPONG_LESSONS } from "../tutorial";
 import { NYRONGPPONG_BG, NyrongppongGame } from "./NyrongppongGame";
-import { nyrongppongTutorial } from "./nyrongppong-tutorial";
+import {
+  nyrongppongCardTutorial,
+  nyrongppongTutorial,
+} from "./nyrongppong-tutorial";
 
 const PLAYER_OPTIONS = Array.from(
   { length: MAX_PLAYERS - MIN_PLAYERS + 1 },
@@ -212,7 +216,10 @@ function NyrongppongHome({
   onRules: () => void;
 }) {
   const s = useNyrongppongSettings();
-  const learned = useNyrongppongTutorialProgress((p) => p.completed.length);
+  const { learned, total } = useHwatuLearned(
+    nyrongppongCardTutorial,
+    nyrongppongTutorial,
+  );
   const [saved, setSaved] = useState<NyrongppongSaved | null>(null);
   useEffect(() => setSaved(loadNyrongppong()), []);
   const level = NYRONGPPONG_LEVELS.find((l) => l.value === s.level)?.label;
@@ -255,8 +262,8 @@ function NyrongppongHome({
       learn={{
         title: "나이롱뽕 배우기",
         learned,
-        total: NYRONGPPONG_LESSONS.length,
-        firstHint: `버리기부터 뽕까지 ${NYRONGPPONG_LESSONS.length}단원이 있어요.`,
+        total,
+        firstHint: `화투 열두 달부터 뽕까지 ${total}단원이 있어요.`,
         onClick: onLearn,
       }}
       onOptions={onOptions}
@@ -342,17 +349,19 @@ export function NyrongppongApp() {
     );
   if (screen.kind === "tutorial")
     return (
-      <TutorialHome
+      <HwatuTutorialHome
         tutorial={nyrongppongTutorial}
+        cards={nyrongppongCardTutorial}
         onBack={backToStart}
         onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
       />
     );
   if (screen.kind === "lesson")
     return (
-      <LessonPlayer
+      <HwatuLessonPlayer
         key={screen.lessonId}
         tutorial={nyrongppongTutorial}
+        cards={nyrongppongCardTutorial}
         lessonId={screen.lessonId}
         onExit={() => setScreen({ kind: "tutorial" })}
       />

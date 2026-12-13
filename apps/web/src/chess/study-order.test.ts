@@ -244,6 +244,13 @@ describe("체스 수 배우기 단원과 차례", () => {
       "discovered",
       "back-rank",
       "deflection",
+      "double-check",
+      "undermining",
+      "overload",
+      "interference",
+      "intermezzo",
+      "trapped",
+      "clearance",
       "read-pawns",
       "read-files",
       "read-outposts",
@@ -257,6 +264,14 @@ describe("체스 수 배우기 단원과 차례", () => {
       "end-pawn",
       "king-pawn",
       "outside-pawn",
+      "end-lucena",
+      "end-philidor",
+      "end-qp",
+      "qp-judge",
+      "end-rp",
+      "rp-judge",
+      "draw-defense",
+      "end-bn",
     ]);
   });
 

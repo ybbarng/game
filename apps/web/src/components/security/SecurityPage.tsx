@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { analyticsOff, setAnalyticsOff } from "@/stats/analytics";
 
+import { ToggleSwitch } from "../ToggleSwitch";
 import {
   ChatRoutingDemo,
   CommitRevealDemo,
@@ -1274,16 +1275,15 @@ function AnalyticsSwitch() {
   const [off, setOff] = useState(false);
   useEffect(() => setOff(analyticsOff()), []);
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={!off}
-        onChange={(e) => {
-          setAnalyticsOff(!e.target.checked);
-          setOff(!e.target.checked);
-        }}
-      />
+    <ToggleSwitch
+      on={!off}
+      onChange={(send) => {
+        setAnalyticsOff(!send);
+        setOff(!send);
+      }}
+      className="-mx-2 self-start text-sm"
+    >
       이 기기에서 사이트 통계 보내기
-    </label>
+    </ToggleSwitch>
   );
 }

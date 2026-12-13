@@ -13,15 +13,20 @@ export function Quiz({
   answer,
   why,
   onSolved,
+  order,
 }: {
   id: string;
   question: string;
   choices: readonly string[];
+  /** 원래 차례에서 정답 보기 */
   answer: number;
   why: string;
   onSolved?: () => void;
+  /** 보기를 보일 차례(원래 보기 번호들, `math/quiz-order.ts`). 없으면 원래 차례. `data-choice`는 원래 번호 */
+  order?: readonly number[] | undefined;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
+  const shown = order ?? choices.map((_, i) => i);
   return (
     <div
       className="flex flex-col gap-2 rounded-xl bg-black/25 p-3"
@@ -30,27 +35,29 @@ export function Quiz({
     >
       <p className="break-keep font-semibold text-sm">{question}</p>
       <div className="flex flex-col gap-1.5">
-        {choices.map((c, i) => (
-          <button
-            key={c}
-            type="button"
-            data-choice={i}
-            onClick={() => {
-              setPicked(i);
-              if (i === answer) onSolved?.();
-            }}
-            className={cn(
-              "rounded-lg px-3 py-2 text-left text-sm",
-              picked === i
-                ? i === answer
-                  ? "bg-emerald-500/30"
-                  : "bg-red-500/30"
-                : "bg-white/5 hover:bg-white/10",
-            )}
-          >
-            {c}
-          </button>
-        ))}
+        {shown
+          .map((i) => [i, choices[i] as string] as const)
+          .map(([i, c]) => (
+            <button
+              key={c}
+              type="button"
+              data-choice={i}
+              onClick={() => {
+                setPicked(i);
+                if (i === answer) onSolved?.();
+              }}
+              className={cn(
+                "rounded-lg px-3 py-2 text-left text-sm",
+                picked === i
+                  ? i === answer
+                    ? "bg-emerald-500/30"
+                    : "bg-red-500/30"
+                  : "bg-white/5 hover:bg-white/10",
+              )}
+            >
+              {c}
+            </button>
+          ))}
       </div>
       {picked !== null && (
         <p role="status" className="break-keep text-white/80 text-xs">

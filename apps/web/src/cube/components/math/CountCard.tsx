@@ -16,6 +16,7 @@ import {
   UNIVERSE_YEARS,
   yearsToSee,
 } from "../../math/counts";
+import { countQuizOrders } from "../../math/quiz-order";
 import { SizePicker } from "../SizePicker";
 import { Big, Lead, Pill, Quiz, Source } from "./ui";
 
@@ -127,6 +128,7 @@ export function CountCard() {
           question={current.question}
           choices={current.choices}
           answer={current.answer}
+          order={countQuizOrders(plan)[k]}
           why={current.why}
           onSolved={() =>
             window.setTimeout(

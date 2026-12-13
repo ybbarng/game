@@ -5,17 +5,19 @@ import { GameHome } from "@/components/GameHome";
 import { RoomScreen } from "@/components/LazyRoomScreen";
 import { Chip } from "@/components/options/Chip";
 import { Section, SubScreen } from "@/components/options/SubScreen";
-import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { RichText } from "@/components/tutorial/RichText";
-import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
+import {
+  HwatuLessonPlayer,
+  HwatuTutorialHome,
+  useHwatuLearned,
+} from "@/hwatu/learn/kit";
 import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { gostopRoom } from "../online";
-import { useGostopTutorialProgress } from "../progress";
 import { GOSTOP_RULE_ITEMS } from "../rules-screen";
 import { endGostopSession } from "../session";
 import {
@@ -28,9 +30,8 @@ import {
   useGostopSettings,
 } from "../settings";
 import { clearGostop, type GostopSaved, loadGostop, useGostop } from "../store";
-import { GOSTOP_LESSONS } from "../tutorial";
 import { GostopTable } from "./GostopTable";
-import { gostopTutorial } from "./gostop-tutorial";
+import { gostopCardTutorial, gostopTutorial } from "./gostop-tutorial";
 
 /** 고스톱 화면들의 배경(초록 담요) */
 const BG = "bg-[radial-gradient(ellipse_at_center,#166534_0%,#0a3622_80%)]";
@@ -133,7 +134,10 @@ function GostopHome({
   onRules: () => void;
 }) {
   const s = useGostopSettings();
-  const learned = useGostopTutorialProgress((p) => p.completed.length);
+  const { learned, total } = useHwatuLearned(
+    gostopCardTutorial,
+    gostopTutorial,
+  );
   const [saved, setSaved] = useState<GostopSaved | null>(null);
   useEffect(() => setSaved(loadGostop()), []);
   const level = GOSTOP_LEVELS.find((l) => l.value === s.level)?.label;
@@ -191,8 +195,8 @@ function GostopHome({
       learn={{
         title: "고스톱 배우기",
         learned,
-        total: GOSTOP_LESSONS.length,
-        firstHint: `짝 맞추기부터 ${GOSTOP_LESSONS.length}단원이 있어요.`,
+        total,
+        firstHint: `화투패 익히기부터 ${total}단원이 있어요.`,
         onClick: onLearn,
       }}
       onOptions={onOptions}
@@ -275,17 +279,19 @@ export function GostopApp() {
     return <GostopTable onExit={backToStart} onRestart={() => startSolo()} />;
   if (screen.kind === "tutorial")
     return (
-      <TutorialHome
+      <HwatuTutorialHome
         tutorial={gostopTutorial}
+        cards={gostopCardTutorial}
         onBack={backToStart}
         onOpen={(lessonId) => setScreen({ kind: "lesson", lessonId })}
       />
     );
   if (screen.kind === "lesson")
     return (
-      <LessonPlayer
+      <HwatuLessonPlayer
         key={screen.lessonId}
         tutorial={gostopTutorial}
+        cards={gostopCardTutorial}
         lessonId={screen.lessonId}
         onExit={() => setScreen({ kind: "tutorial" })}
       />

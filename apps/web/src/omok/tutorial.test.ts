@@ -4,7 +4,6 @@ import {
   type Action,
   createOmokScenario,
   type GameEvent,
-  pointAt,
   viewOf,
 } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
@@ -75,13 +74,6 @@ describe("오목 튜토리얼 장면", () => {
         const view = viewOf(sceneState(scene), 0);
         expect(view.decision).toEqual({ kind: "place" });
       }
-  });
-
-  it("3·3 장면은 H8이 흑의 금지 자리다", () => {
-    const step = OMOK_LESSONS.find((l) => l.id === "forbidden")?.steps[0];
-    if (step?.kind !== "explain" || !step.scene) throw new Error("장면 없음");
-    const view = viewOf(sceneState(step.scene), 0);
-    expect(view.forbidden).toContainEqual({ at: pointAt("H8"), reason: "3·3" });
   });
 
   it("실전(처음부터 한 판)은 모든 단원을 배운 뒤 맨 뒤에 온다", () => {

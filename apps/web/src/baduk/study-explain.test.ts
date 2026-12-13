@@ -1,57 +1,28 @@
 // 바둑 문제 해설(study-explain.ts): 묶음 첫 문제는 개념을 풀어 쓰고, 뒤 문제는 같은 문장을 되풀이하지 않고 그 판의 사실을 짚는다.
 // 처음 보는 독자 검토의 「해설이 문제마다 거의 같은 세 문장」 지적(2026-11-17)을 다시 받지 않게 본다.
-import { type BadukState, solveEndgame, step } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
-import {
-  defenseFor,
-  endgameArea,
-  judgeMove,
-  koPointOf,
-  puzzleState,
-  solutionOf,
-} from "./study";
-import { explainSolved, isFirstInSet } from "./study-explain";
+import { isFirstInSet } from "./study-explain";
+import { solvedLines } from "./study-solved";
 
 /** 판 위 자리 이름(「F6」) */
 const POINT = /[A-HJ][1-9]/;
 
-/** 화면에서 푼 순간과 같은 판으로 해설을 만든다: 정답 첫 수를 두고, 문제가 이어지면 백이 받은 뒤 다음 정답까지 */
-function solvedLines(p: BadukPuzzle): string[] {
-  let state: BadukState = puzzleState(p);
-  let move = solutionOf(p);
-  for (let i = 0; i < 20; i++) {
-    const verdict = judgeMove(p, state, move, i);
-    if (verdict === "wrong") throw new Error(`${p.id}: ${i + 1}수가 틀렸다`);
-    const before = state.board;
-    const mine = step(state, 0, { type: "place", at: move });
-    if (!mine.ok) throw new Error(`${p.id}: ${mine.error}`);
-    state = mine.state;
-    if (verdict === "solved") return explainSolved(p, before, move, i + 1);
-    const theirs = step(state, 1, defenseFor(p, state, i));
-    if (!theirs.ok) throw new Error(`${p.id}: ${theirs.error}`);
-    state = theirs.state;
-    // 다음 정답: 패로 버티기는 되따낼 자리, 끝내기는 판정이 받아 주는 가장 좋은 수 가운데 첫 것
-    // (빈 점마다 판정하면 세 곳 끝내기는 빈 점마다 끝까지 읽어 느리다), 그 밖은 판정이 받아 주는 첫 수
-    const next =
-      p.kind === "kofight"
-        ? koPointOf(p)
-        : p.kind === "endgame"
-          ? (solveEndgame(state.board, endgameArea(p), 1).best.find(
-              (m) => m !== null,
-            ) ?? -1)
-          : state.board.findIndex(
-              (c, at) => c === 0 && judgeMove(p, state, at, i + 1) !== "wrong",
-            );
-    if (next < 0) throw new Error(`${p.id}: 다음 수가 없다`);
-    move = next;
-  }
-  throw new Error(`${p.id}: 끝나지 않는다`);
-}
-
+// 해설은 처음 묻는 시험 안에서 만들어 기억한다(모듈 맨 위에서 만들면 시험 시간에 잡히지 않는다, 고정 규칙 4절)
+const made = new Map<string, string[]>();
+const linesFor = (p: BadukPuzzle) => {
+  const known = made.get(p.id);
+  if (known) return known;
+  const lines = solvedLines(p);
+  made.set(p.id, lines);
+  return lines;
+};
 const explained = BADUK_PUZZLE_SETS.map(
   (set) =>
-    [set.id, set.puzzles.map((p) => ({ p, lines: solvedLines(p) }))] as const,
+    [
+      set.id,
+      () => set.puzzles.map((p) => ({ p, lines: linesFor(p) })),
+    ] as const,
 );
 
 describe("바둑 해설 되풀이 줄이기", () => {
@@ -67,7 +38,7 @@ describe("바둑 해설 되풀이 줄이기", () => {
     (_id, items) => {
       const owner = new Map<string, string>();
       const repeated: string[] = [];
-      for (const { p, lines } of items)
+      for (const { p, lines } of items())
         for (const line of new Set(lines)) {
           const first = owner.get(line);
           if (first && first !== p.id)
@@ -81,7 +52,7 @@ describe("바둑 해설 되풀이 줄이기", () => {
   it.each(explained)(
     "%s: 뒤 문제의 해설 문장은 모두 그 판의 자리를 짚는다(개념만 말하는 문장이 없다)",
     (_id, items) => {
-      const general = items
+      const general = items()
         .slice(1)
         .flatMap(({ p, lines }) =>
           lines.filter((l) => !POINT.test(l)).map((l) => `${p.id}: ${l}`),
@@ -92,9 +63,12 @@ describe("바둑 해설 되풀이 줄이기", () => {
 });
 
 describe("뒤 문제 해설은 엔진으로 센 그 판의 사실이다", () => {
-  const linesOf = (id: string) =>
-    explained.flatMap(([, items]) => items).find((x) => x.p.id === id)?.lines ??
-    [];
+  const linesOf = (id: string) => {
+    const p = BADUK_PUZZLE_SETS.flatMap((set) => set.puzzles).find(
+      (x) => x.id === id,
+    );
+    return p ? linesFor(p) : [];
+  };
 
   it("축이 막히면 장문: 축머리마다 깨는 쪽, 장문 자리가 백 돌·뻗을 두 자리와 어떻게 닿는지, 백이 뻗으면 흑이 막는 자리", () => {
     expect(linesOf("blocked-net-2")).toEqual([

@@ -2,7 +2,7 @@
 import type { OrderedTerm } from "@/tutorial/term-order";
 import { termOrderSuite } from "@/tutorial/term-order-suite";
 
-import { MINHWATU_LESSONS } from "./tutorial";
+import { minhwatuLessons } from "./tutorial";
 
 const TERMS: OrderedTerm[] = [
   {
@@ -19,4 +19,4 @@ const TERMS: OrderedTerm[] = [
   { term: "입문 컴퓨터", use: /입문/, define: /가장 쉬운 단계인 입문/ },
 ];
 
-termOrderSuite("민화투", MINHWATU_LESSONS, TERMS);
+termOrderSuite("민화투", minhwatuLessons(), TERMS);

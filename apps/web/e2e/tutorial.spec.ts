@@ -1,5 +1,29 @@
 import { expect, type Page, test } from "./test";
 
+/**
+ * 단원 위쪽 막대가 「지금 몇 번째 쪽인지」만큼(전체 N쪽 가운데 pageNo/N) 찼는지 잰다. 폭 전환 연출이 있어
+ * 기대 폭이 될 때까지 기다린다. hwatu-learn.spec.ts에도 같은 도우미가 있다(e2e/ 공용 파일로 두면 화면 시험 전부가 돈다)
+ */
+async function expectLessonPage(page: Page, pageNo: number) {
+  const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+  await expect(bar).toHaveAttribute("aria-valuenow", String(pageNo));
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  const fill = bar.locator("[data-lesson-progress-fill]");
+  await expect
+    .poll(
+      async () => {
+        const [f, t] = await Promise.all([
+          fill.boundingBox(),
+          bar.boundingBox(),
+        ]);
+        return f && t ? f.width / t.width : -1;
+      },
+      { message: `${total}쪽 가운데 ${pageNo}번째 쪽 막대 폭` },
+    )
+    .toBeCloseTo(pageNo / total, 2);
+  return total;
+}
+
 async function prepare(page: Page) {
   await page.addInitScript(() => {
     sessionStorage.setItem("mighty-splash-seen", "1");
@@ -35,15 +59,21 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
   await expect(page.getByText("0/10")).toBeVisible();
 
-  // 1단원: 설명 세 쪽과 퀴즈 두 개
+  // 1단원: 설명 세 쪽과 퀴즈 두 개. 위쪽 막대는 다섯 쪽 가운데 지금 쪽만큼 찬다
   await page.getByRole("button", { name: /마이티는 어떤 게임/ }).click();
-  await next(page, 3);
+  for (let p = 1; p <= 3; p++) {
+    expect(await expectLessonPage(page, p)).toBe(5);
+    await next(page);
+  }
+  await expectLessonPage(page, 4);
   await page.getByRole("button", { name: "♥9" }).click();
   await expect(page.getByText("정답이에요!")).toBeVisible();
   await next(page);
+  await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "야당" }).click();
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
+  await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "단원 목록으로" }).click();
   await expect(page.getByText("1/10")).toBeVisible();
 

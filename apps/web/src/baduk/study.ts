@@ -4,6 +4,7 @@ import {
   type BadukState,
   type Board,
   bestDefense,
+  boardHash,
   capturesWithin,
   createBadukScenario,
   endgameSize,
@@ -14,12 +15,18 @@ import {
   legalPoints,
   step as playStep,
   pointAt,
+  pointName,
+  type RaceProblem,
+  raceAfter,
+  raceDefense,
   type Stone,
   solveEndgame,
   tryPlace,
 } from "@game/baduk-engine";
 
 import { type BadukPuzzle, LADDER_THEMES } from "./puzzles";
+// 화면 시험(Playwright 노드 로더)도 이 파일을 불러와 JSON 가져오기 속성을 붙인다
+import EYES_PLAY from "./race-eyes-play.json" with { type: "json" };
 
 type KoFight = Extract<BadukPuzzle, { kind: "kofight" }>;
 type Endgame = Extract<BadukPuzzle, { kind: "endgame" }>;
@@ -173,6 +180,12 @@ export function spotSizesOf(puzzle: Endgame): [number, number, ...number[]] {
 /** 노리는(살릴) 무리의 돌 자리 */
 export const targetOf = (puzzle: BadukPuzzle) => at(puzzle.target);
 
+/** 잡기 문제가 노리는 무리들의 돌 자리: 보통 하나, 양단수는 둘(그 가운데 하나를 따내면 푼 것이다) */
+export const targetsOf = (puzzle: BadukPuzzle): number[] =>
+  puzzle.kind === "capture" && puzzle.also
+    ? [at(puzzle.target), at(puzzle.also)]
+    : [at(puzzle.target)];
+
 /** 첫 정답 자리 */
 export const solutionOf = (puzzle: BadukPuzzle) => at(puzzle.solution);
 
@@ -217,9 +230,117 @@ export function raceProblems(puzzle: Race): {
 /** 수상전을 읽는 깊이(두 편 합): 빈 자리 수의 두 배와 조금(사활과 같다) */
 export const raceDepth = (puzzle: Race) => 2 * puzzle.area.length + 2;
 
+/** 두 무리를 함께 읽는 수상전 읽기(`raceWinner`)의 범위 */
+export const raceProblem = (puzzle: Race): RaceProblem => ({
+  black: at(puzzle.mine),
+  white: targetOf(puzzle),
+  area: puzzle.area.map(at),
+});
+
+/**
+ * 수상전 응용에서 틀린 수의 까닭. 화면은 까닭마다 다른 글을 보인다(BadukPuzzleScreen `RACE_APPLY_WRONG`).
+ * - lose: 두 편이 가장 좋게 두면 백이 먼저 흑 무리를 따낸다(`raceAfter`가 2)
+ * - noCapture: 어느 쪽도 상대를 따내지 못한다(`raceAfter`가 0)
+ * - selfAtari: 그 수로도 흑이 이기지만, 메운 흑 돌이 스스로 단수가 되어 백이 바로 그 돌을 따낼 수 있다
+ */
+export type RaceWrong = "lose" | "noCapture" | "selfAtari";
+
+/** 흑이 `move`에 두었을 때 따낼 수 있는 백 수(메운 흑 돌의 하나뿐인 활로). 없으면 null */
+export function selfAtariCapture(board: Board, move: number): number | null {
+  const placed = tryPlace(board, move, 1);
+  if (!placed.ok) return null;
+  const libs = groupOf(placed.board, move).liberties;
+  const lib = libs[0];
+  if (libs.length !== 1 || lib === undefined) return null;
+  const taken = tryPlace(placed.board, lib, 2);
+  return taken.ok && taken.board[move] !== 1 ? lib : null;
+}
+
+/** 끝까지 두어 따내는 수상전: 수상전 응용과 「유가무가·큰 눈」 */
+export const isPlayOutRace = (puzzle: BadukPuzzle): boolean =>
+  puzzle.kind === "race" &&
+  (puzzle.playOut !== undefined || puzzle.eyes !== undefined);
+
+/**
+ * 끝까지 두어 따내는 수상전의 판정과 틀린 까닭. 흑이 끝내 백 무리를 따내는 수면 맞고, 백 무리를 따내면 푼 것이다.
+ * - 수상전 응용(`playOut`): 첫 수는 정답 자리만이다. 이기는 수라도 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있으면 틀린 수다.
+ *   정한 자리 밖의 수도 같은 읽기로 판정한다(읽기는 정한 자리 안만 두니 그 수는 쉬기와 같다. 정한 자리를 넓혀 읽어도
+ *   밖의 수로 이기는 판이 없다는 것은 bench race-apply.strength.ts가 확인한다)
+ * - 유가무가·큰 눈(`eyes`): 판단을 맞힌 뒤 끝까지 두는 단계라 첫 수도 이기는 수면 맞다. 스스로 단수 규칙은 걸지 않는다
+ *   (상대 큰 눈 안을 메우는 수는 스스로 단수가 되어도 이기는 수다)
+ */
+export function judgeRaceApply(
+  puzzle: Race,
+  state: BadukState,
+  move: number,
+  step: number,
+): { verdict: "solved" | "next" | "wrong"; reason?: RaceWrong } {
+  const placed = tryPlace(state.board, move, 1);
+  if (!placed.ok) return { verdict: "wrong", reason: "lose" };
+  if (placed.board[targetOf(puzzle)] !== 2 && step > 0)
+    return { verdict: "solved" };
+  const result = raceAfter(
+    state.board,
+    raceProblem(puzzle),
+    move,
+    raceDepth(puzzle),
+  );
+  const firstOk =
+    step > 0 || puzzle.eyes !== undefined || move === solutionOf(puzzle);
+  if (result === 1 && firstOk && puzzle.area.map(at).includes(move)) {
+    if (puzzle.playOut && selfAtariCapture(state.board, move) !== null)
+      return { verdict: "wrong", reason: "selfAtari" };
+    return { verdict: "next" };
+  }
+  return { verdict: "wrong", reason: result === 0 ? "noCapture" : "lose" };
+}
+
+type EyesPlayTable = Record<
+  string,
+  {
+    judge: Record<string, Record<string, string>>;
+    reply: Record<string, string | null>;
+  }
+>;
+const eyesPlay = EYES_PLAY.puzzles as EyesPlayTable;
+
+/** 길 표의 판 열쇠: 판 지문을 FNV-1a 32비트로 줄인 8자리(한 문제 안의 판 수십 개를 가른다) */
+export function playKey(board: Board): string {
+  const text = boardHash(board);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++)
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+/**
+ * 유가무가·큰 눈 끝까지 두기의 판정: bench가 만든 길 표(race-eyes-play.json)에서 찾는다(큰 눈 판은 한 수 읽기가 0.3초를 넘는다).
+ * 표의 판에는 「lose」(백이 먼저 따냄)가 아닌 판정만 적혀 있고, 적히지 않은 자리는 lose다.
+ * 정한 자리 밖의 수는 표의 「쉬기」(pass) 판정을 쓴다(읽기는 정한 자리 안만 두니 밖의 수는 쉬기와 같고, 늘 틀린 수다).
+ * 표에 없는 판이면 읽는다
+ */
+export function judgeEyesMove(
+  puzzle: Race,
+  state: BadukState,
+  move: number,
+  step: number,
+): { verdict: "solved" | "next" | "wrong"; reason?: RaceWrong } {
+  const node = eyesPlay[puzzle.id]?.judge[playKey(state.board)];
+  if (!node) return judgeRaceApply(puzzle, state, move, step);
+  const inArea = puzzle.area.map(at).includes(move);
+  const v = node[inArea ? pointName(move, PUZZLE_SIZE) : "pass"] ?? "lose";
+  if (inArea && (v === "next" || v === "solved")) return { verdict: v };
+  return {
+    verdict: "wrong",
+    reason: v === "noCapture" || v === "selfAtari" ? v : "lose",
+  };
+}
+
 /**
  * 내 수를 판정한다.
  * - 사활·수상전: 첫 수가 정답이면 푼 것이다
+ * - 수상전 응용(끝까지 두어 따내기): 첫 수는 정답 자리만, 그다음은 정한 자리 안에서 흑이 끝내 백 무리를 따내는 수면 맞고,
+ *   백 무리를 따내면 푼 것이다. 메운 흑 돌이 스스로 단수가 되는 수는 틀린 수다(race-apply.test.ts가 모든 수순에서 본다)
  * - 잡기: 노리는 돌을 따내면 푼 것이다. 첫 수는 정답 자리만, 그다음은 남은 수 안에 따내는 수면 맞다.
  *   긴 축·축머리는 그다음 수도 축(단수만 쳐서 잡는 길)으로 남은 수 안에 따내야 맞다
  * - 팻감 쓰기: 첫 수는 팻감, 백이 받은 뒤 둘째 수로 되따내면 푼 것이다
@@ -231,6 +352,10 @@ export function judgeMove(
   move: number,
   step: number,
 ): "solved" | "next" | "wrong" {
+  if (puzzle.kind === "race" && puzzle.eyes)
+    return judgeEyesMove(puzzle, state, move, step).verdict;
+  if (puzzle.kind === "race" && isPlayOutRace(puzzle))
+    return judgeRaceApply(puzzle, state, move, step).verdict;
   if (puzzle.kind === "life" || puzzle.kind === "race")
     return move === solutionOf(puzzle) ? "solved" : "wrong";
   if (puzzle.kind === "endgame") {
@@ -252,9 +377,10 @@ export function judgeMove(
     return move === koPointOf(puzzle) ? "solved" : "wrong";
   }
   const target = targetOf(puzzle);
+  const targets = targetsOf(puzzle);
   const placed = tryPlace(state.board, move, 1);
   if (!placed.ok) return "wrong";
-  if (placed.board[target] !== 2) return "solved";
+  if (targets.some((t) => placed.board[t] !== 2)) return "solved";
   if (step === 0) return move === solutionOf(puzzle) ? "next" : "wrong";
   if (LADDER_THEMES.includes(puzzle.theme)) {
     const n = ladderMoves(
@@ -266,7 +392,7 @@ export function judgeMove(
     );
     return n !== null && n <= puzzle.within - step ? "next" : "wrong";
   }
-  return capturesWithin(state.board, 1, target, move, puzzle.within - step)
+  return capturesWithin(state.board, 1, targets, move, puzzle.within - step)
     ? "next"
     : "wrong";
 }
@@ -293,6 +419,22 @@ export function defenseFor(
     return puzzle.reply
       ? { type: "place", at: at(puzzle.reply) }
       : { type: "pass" };
+  if (puzzle.kind === "race" && puzzle.eyes) {
+    // 유가무가·큰 눈: bench가 만든 길 표의 응수(엔진 `raceDefense`로 만든 것). 표에 없는 판이면 읽는다
+    const hit = eyesPlay[puzzle.id]?.reply[playKey(state.board)];
+    if (hit !== undefined)
+      return hit === null ? { type: "pass" } : { type: "place", at: at(hit) };
+  }
+  if (puzzle.kind === "race" && isPlayOutRace(puzzle)) {
+    // 끝까지 두어 따내기: 흑이 따내기까지 가장 오래 걸리게 버틴다(엔진 `raceDefense`)
+    const d = raceDefense(
+      state.board,
+      raceProblem(puzzle),
+      raceDepth(puzzle),
+      state.positions,
+    );
+    return d === null ? { type: "pass" } : { type: "place", at: d };
+  }
   if (puzzle.kind !== "capture") return { type: "pass" };
   if (LADDER_THEMES.includes(puzzle.theme)) {
     const d = ladderDefense(state.board, 1, targetOf(puzzle), state.positions);
@@ -303,7 +445,7 @@ export function defenseFor(
   const d = bestDefense(
     state.board,
     1,
-    targetOf(puzzle),
+    targetsOf(puzzle),
     left,
     state.positions,
   );

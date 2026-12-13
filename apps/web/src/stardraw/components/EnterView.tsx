@@ -11,6 +11,7 @@ import {
   unsignedTicket,
 } from "@game/stardraw-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { play } from "@/game/sound";
 import { astronautOf, residentPhrase } from "../astronaut/identity";
 import {
@@ -758,21 +759,17 @@ export function EnterView({
           </div>
 
           {qual && (
-            <label
-              className="flex items-center gap-2 rounded-xl border border-amber-200/30 bg-amber-200/5 px-3 py-2 text-sm"
+            <ToggleSwitch
+              on={useQual}
+              disabled={!picking}
+              onChange={setUseQual}
               data-qual-toggle={useQual ? "on" : "off"}
+              className="flex w-full justify-between rounded-xl border border-amber-200/30 bg-amber-200/5 px-3 py-2 text-left text-sm hover:bg-amber-200/10"
             >
-              <input
-                type="checkbox"
-                checked={useQual}
-                disabled={!picking}
-                onChange={(e) => setUseQual(e.target.checked)}
-                className="size-4 accent-amber-300"
-              />
               <span className="font-semibold text-amber-50">
                 {qual.period.affiliationName} 소속으로 예측
               </span>
-            </label>
+            </ToggleSwitch>
           )}
 
           {error && <ErrorBox error={error} />}

@@ -129,7 +129,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
       { move: "D15", note: "D15에 이어 C15를 살려요." },
       {
         move: "B13",
-        note: "백이 흑 B14를 단수로 몰아요.",
+        note: "백이 흑 B14를 단수로 만들어요.",
       },
       {
         move: "B16",
@@ -141,7 +141,7 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
       },
       {
         move: "B17",
-        note: "B17로 귀의 백 두 점을 단수로 몰아요. 백은 보통 이 두 점을 버리고 다른 곳에 먼저 둬요. 흑은 귀를 되찾았어요.",
+        note: "B17로 귀의 백 두 점을 단수로 만들어요. 백은 보통 이 두 점을 버리고 다른 곳에 먼저 둬요. 흑은 귀를 되찾았어요.",
       },
     ],
   },
@@ -272,16 +272,16 @@ export const BADUK_JOSEKI: readonly StudyLine[] = [
       },
       {
         move: "G17",
-        note: "백 F17을 단수로 몰아요. 활로가 F18 하나만 남아요.",
+        note: "백 F17을 단수로 만들어요. 활로가 F18 하나만 남아요.",
       },
-      { move: "H17", note: "백이 젖혀 거꾸로 흑 G17을 단수로 몰아요." },
+      { move: "H17", note: "백이 젖혀 거꾸로 흑 G17을 단수로 만들어요." },
       {
         move: "F18",
         note: "백 F17을 먼저 따내요. 흑 G17은 활로가 둘로 늘어 바로 잡히지 않아요.",
       },
       {
         move: "G18",
-        note: "백이 2선을 막아 흑 G17을 다시 단수로 몰아요. 백이 F17에 두면 G17을 따내는 패가 돼요.",
+        note: "백이 2선을 막아 흑 G17을 다시 단수로 만들어요. 백이 F17에 두면 G17을 따내는 패가 돼요.",
       },
       {
         move: "D14",

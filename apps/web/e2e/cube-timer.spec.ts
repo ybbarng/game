@@ -1,6 +1,14 @@
 import { installClock, no3d, pauseClock } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /**
  * 큐브 타이머(/cube/timer, docs/47 6절). 아직 게임 목록에 없는 주소다.
  * 시계를 Playwright 가짜 시계로 바꿔, 살펴보기·준비 시간을 `fastForward`로 정확히 넘긴다.
@@ -125,4 +133,48 @@ test.describe("3D 없이", () => {
       await expect(page.locator("[data-cube-solve]")).toHaveCount(1);
     },
   );
+
+  test("키보드로 초점을 옮긴 스위치는 Space로 켜고 끄고, 그 밖에서는 Space가 타이머를 돌린다", {
+    tag: "@only-desktop",
+  }, async ({ page }) => {
+    // 키보드가 있는 데스크톱만 본다
+    await page.goto("/cube/timer");
+    await expect(page.locator("[data-cube-timer][data-loaded]")).toBeAttached();
+    await expect(scramblePicture(page)).toBeVisible();
+    await page.getByText("설정·내보내기").click();
+    for (const name of ["블라인드", "15초 살펴보기", "소리"]) {
+      const sw = page.getByRole("switch", { name, exact: true });
+      // Tab으로 초점을 옮긴다(키보드로 옮긴 초점)
+      await sw.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(sw).toBeFocused();
+      const was = await sw.isChecked();
+      await page.keyboard.press("Space");
+      await expect(sw).toBeChecked({ checked: !was });
+      await phase(page, "idle");
+      // 되돌려 둔다
+      await page.keyboard.press("Space");
+      await expect(sw).toBeChecked({ checked: was });
+    }
+    // 마우스로 누른 단추에 초점이 남아 있어도 Space는 타이머 것이다(단추가 다시 눌리지 않는다)
+    await page.getByRole("button", { name: "다음 섞기" }).click();
+    await expect(scramblePicture(page)).toBeVisible();
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await phase(page, "inspecting");
+  });
+});
+
+test("타이머 설정: 켜고 끄는 세 설정이 스위치", async ({ page }, info) => {
+  await no3d(page);
+  await page.goto("/cube/timer");
+  await page.getByText("설정·내보내기").click();
+  for (const name of ["15초 살펴보기", "도는 동안 숫자 숨기기", "소리"])
+    await expectSwitchFlips(page, name);
+  if (SAVE_SCREENSHOTS)
+    await page.screenshot({
+      path: `test-results/screens/toggle-switch-cube-timer-${info.project.name}.png`,
+      fullPage: true,
+    });
 });

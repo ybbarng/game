@@ -21,6 +21,11 @@ import {
   ladderMoves,
   lifeKeyMoves,
   passAliveStones,
+  raceAfter,
+  raceDefense,
+  raceKeyMoves,
+  raceLength,
+  raceWinner,
   snapbackGain,
   solveEndgame,
 } from "./puzzle";
@@ -56,6 +61,76 @@ describe("잡기 읽기", () => {
   it("쉬어도 활로가 남으면 정한 수 안에 따낼 수 없다", () => {
     const b = board([], ["E5"]);
     expect(canCapture(b, 1, p("E5"), 3)).toBe(false);
+  });
+
+  it("노리는 무리가 둘이면 하나만 따내도 된다: 두 백 돌 사이에 두는 양단수만 두 수 안에 따내고, 한 무리만 노리면 못 따낸다", () => {
+    // E4·E2 백 돌, 둘 다 활로 둘. E3에 두면 둘 다 단수
+    const b = board(["E5", "D4", "D2", "E1"], ["E4", "E2"]);
+    expect(captureMoves(b, 1, [p("E4"), p("E2")], 2)).toEqual([p("E3")]);
+    expect(captureMoves(b, 1, p("E4"), 2)).toEqual([]);
+    // 백은 한쪽을 살린다. 남은 쪽은 다음 수에 따낸다
+    const da = tryPlace(b, p("E3"), 1);
+    if (!da.ok) throw new Error(da.error);
+    const saved = bestDefense(da.board, 1, [p("E4"), p("E2")], 1);
+    expect([p("F4"), p("F2")]).toContain(saved);
+  });
+});
+
+describe("수상전 읽기(두 무리를 함께)", () => {
+  // 아래 변: 흑 A1·B1·B2(공배 A2·C1), 백 C2·D2·D1·E1(공배 C1·E2, C1은 두 무리가 함께 쓰는 공배). 둘레 벽은 판 밖 쪽에 활로가 있다
+  const b = board(
+    ["C3", "D3", "E3", "F3", "B2", "F2", "A1", "B1", "F1"],
+    ["A3", "B3", "C2", "D2", "D1", "E1"],
+  );
+  const race = {
+    black: p("B2"),
+    white: p("C2"),
+    area: ["A2", "E2", "C1"].map(p),
+  };
+
+  it("백에만 붙은 공배 E2를 먼저 메우는 수만 이기고, 함께 쓰는 공배 C1을 먼저 메우면 진다", () => {
+    expect(raceKeyMoves(b, race, 8)).toEqual([p("E2")]);
+    expect(raceAfter(b, race, p("C1"), 8)).toBe(2);
+  });
+
+  it("쉬면 백이 이기고, 수가 모자라면 아무도 못 따낸 것(0)이다", () => {
+    expect(raceAfter(b, race, null, 8)).toBe(2);
+    expect(raceWinner(b, race, 1, 1)).toBe(0);
+  });
+
+  it("둘 수 없는 자리(이미 돌이 있음)는 null이다", () => {
+    expect(raceAfter(b, race, p("C2"), 8)).toBeNull();
+  });
+});
+
+describe("수상전 끝까지 두기: 따내기까지 걸리는 수와 백이 버티는 수", () => {
+  // 엔진 동작만 보는 판이다. 지금 수상전 응용 1번(웹 puzzles-more.ts)과 다르다: 1번 처음 판(J열 흑 돌이 있음)을 그대로 두었는데,
+  // 정한 자리를 넓혀 읽으면 막은 돌이 약해 문제로는 바꿨다. 여기서는 정한 자리 안의 읽기만 본다.
+  // 아래 변: 흑 B2~D2·D1(공배 B1·C1, 함께 쓰는 공배 E1), 백 E2~G2·F1(공배 E1·G1·H2). H2 위 H3은 넓은 곳(정한 자리 밖)
+  const b = board(
+    ["E3", "F3", "G3", "B2", "C2", "D2", "J2", "D1", "H1", "J1"],
+    ["A3", "B3", "C3", "D3", "A2", "E2", "F2", "G2", "A1", "F1"],
+  );
+  const race = {
+    black: p("B2"),
+    white: p("E2"),
+    area: ["H2", "B1", "C1", "E1", "G1"].map(p),
+  };
+
+  it("흑이 먼저 두면 다섯 수(흑 H2·백·흑 G1·백·흑 E1) 만에 따내고, 네 수로는 못 따낸다", () => {
+    expect(raceLength(b, race, 1, 12)).toBe(5);
+  });
+
+  it("흑이 H2를 막으면 백은 쉬지 않고 흑의 바깥 공배 B1부터 메워 버틴다", () => {
+    const blocked = tryPlace(b, p("H2"), 1);
+    if (!blocked.ok) throw new Error(blocked.error);
+    expect(raceDefense(blocked.board, race, 12)).toBe(p("B1"));
+  });
+
+  it("흑이 H2를 막지 않으면 백은 H2로 나가 흑이 따낼 수 없게 된다(그 수를 둔다)", () => {
+    const elsewhere = tryPlace(b, p("G1"), 1);
+    if (!elsewhere.ok) throw new Error(elsewhere.error);
+    expect(raceDefense(elsewhere.board, race, 12)).toBe(p("H2"));
   });
 });
 
@@ -181,6 +256,30 @@ describe("끝내기 읽기", () => {
     expect(endgameSize(cut, [p("E8")])).toBe(2);
     // 백이 받지 않고 쉬면, 흑은 F9에 두어 백 E9를 따낼 수 있다
     expect(solveEndgame(atari.board, [p("E8")], 1).best).toContain(p("F9"));
+  });
+
+  it("읽기 도구의 후보 수는 정한 자리 차례, 그다음 단수 무리를 잇거나 따내는 자리, 끝에 쉬기다", () => {
+    // 빈 점 E5와 선수 곳 E8이 남은 판에서 흑이 E8에 두어 백 E9가 단수다. E5가 비어 있어
+    // 오른쪽 빈 자리가 흑 D5와도 닿으니, 활로 F9는 누구 집도 아니다. E8은 이미 돌이 있어 빠진다
+    const two = board(
+      rows.map((r) => `D${r}`),
+      [...rows.filter((r) => r !== 8 && r !== 5).map((r) => `E${r}`), "F8"],
+    );
+    const area = [p("E5"), p("E8")];
+    const atari = tryPlace(two, p("E8"), 1);
+    if (!atari.ok) throw new Error("둘 수 없다");
+    const reader = endgameReader(atari.board, area);
+    // 흑은 F9에 두어 따낼 수 있어 정한 자리 뒤에 붙는다
+    expect(reader.choose(atari.board, 1).choices.map((c) => c.at)).toEqual([
+      p("E5"),
+      p("F9"),
+      null,
+    ]);
+    // 백이 F9에 잇는 수는 자기 집이 아니라 붙지 않는다
+    expect(reader.choose(atari.board, 2).choices.map((c) => c.at)).toEqual([
+      p("E5"),
+      null,
+    ]);
   });
 
   it("읽기 도구: 첫 수마다의 결과와 가장 좋은 수가 solveEndgame과 같고, 수순은 차례마다 solveEndgame의 첫 가장 좋은 수를 둔다", () => {

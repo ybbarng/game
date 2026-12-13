@@ -13,18 +13,28 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
+import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
+import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
+import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
+import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
 
 import { useGostopTutorialProgress } from "../progress";
 import { useGostop } from "../store";
 import {
   GOSTOP_LESSONS,
   GOSTOP_TUTORIAL_RULES,
-  type GostopScenario,
+  type GostopScene,
+  isPicture,
+  tutorialRulesOf,
 } from "../tutorial";
 import { GostopTable } from "./GostopTable";
 
-/** 설명·퀴즈에 보이는 화투 그림: 내 먹은 패, 바닥, 내 손패(있는 것만). 누를 수 없다 */
-function GostopSceneView({ scenario }: { scenario: GostopScenario }) {
+/**
+ * 설명·퀴즈에 보이는 화투 그림. 판 장면은 내 먹은 패, 바닥, 내 손패(있는 것만), 카드 그림은 줄마다 카드(점수 세기).
+ * 누를 수 없다
+ */
+function GostopSceneView({ scenario }: { scenario: GostopScene }) {
+  if (isPicture(scenario)) return <HwatuPictureView scenario={scenario} />;
   const captured = scenario.captured?.[0] ?? [];
   const hand = scenario.hands[0] ?? [];
   return (
@@ -44,7 +54,7 @@ function GostopSceneView({ scenario }: { scenario: GostopScenario }) {
 export const gostopTutorial: TutorialKit<
   GostopView,
   GameEvent,
-  GostopScenario,
+  GostopScene,
   Action
 > = {
   title: "고스톱 배우기",
@@ -53,13 +63,14 @@ export const gostopTutorial: TutorialKit<
   progress: useGostopTutorialProgress,
   glossary: false,
   startMission(scenario) {
+    if (scenario && isPicture(scenario))
+      throw new Error("미션 장면은 판 장면이어야 해요.");
+    const rules = scenario ? tutorialRulesOf(scenario) : GOSTOP_TUTORIAL_RULES;
     useGostop
       .getState()
       .startPractice(
-        scenario
-          ? createGostopScenario({ rules: GOSTOP_TUTORIAL_RULES, ...scenario })
-          : null,
-        { rules: GOSTOP_TUTORIAL_RULES },
+        scenario ? createGostopScenario({ rules, ...scenario }) : null,
+        { rules },
       );
   },
   subscribe: (listener) =>
@@ -79,3 +90,10 @@ export const gostopTutorial: TutorialKit<
     />
   ),
 };
+
+/** 고스톱 배우기 맨 앞 화투패 익히기(민화투와 같은 단원) */
+export const gostopCardTutorial = cardTutorial(gostopTutorial, {
+  ids: HWATU_CARD_IDS,
+  lessons: hwatuCardLessons,
+  shared: HWATU_TUTORIAL_PROGRESS,
+});

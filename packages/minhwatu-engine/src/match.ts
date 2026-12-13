@@ -30,7 +30,7 @@ function roundSeed(seed: number, round: number, attempt: number): number {
 }
 
 /** 바닥에 같은 달 4장이 깔렸는가(그러면 아무도 먹을 수 없어 다시 섞는다) */
-function floorHasFour(floor: readonly string[]): boolean {
+export function floorHasFour(floor: readonly string[]): boolean {
   const count = new Map<number, number>();
   for (const id of floor) {
     const m = cardOf(id).month;

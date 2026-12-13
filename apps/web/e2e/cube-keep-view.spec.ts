@@ -1,4 +1,4 @@
-import { goToStep, installClock, pauseClock, shot } from "./cube";
+import { cubeDrawn, goToStep, installClock, pauseClock, shot } from "./cube";
 import { expect, type Locator, type Page, test } from "./test";
 
 /**
@@ -11,8 +11,6 @@ import { expect, type Locator, type Page, test } from "./test";
  * 그 값을 적으니, 가짜 시계를 멈춰 두고 `fastForward`로 장을 넘긴다(실제 시간으로 기다리지 않는다).
  */
 
-/** GPU 없는 CI는 첫 장면에 5초 넘게 걸린다(멈춘 시험을 잡는 상한) */
-const SCENE = { timeout: 30_000 };
 const HOME = "0,0";
 
 const turnOf = (canvas: Locator) => canvas.getAttribute("data-cube-view-turn");
@@ -92,7 +90,7 @@ test(
     await page.goto("/cube/solo");
     const stage = page.locator("[data-cube-stage]");
     const canvas = stage.locator("[data-cube-canvas][data-cube-ready]");
-    await expect(canvas).toBeVisible(SCENE);
+    await cubeDrawn(canvas);
     await pauseClock(page);
     const home = stage.locator("[data-cube-view-home]");
     await frameUntil(page, async () => (await turnOf(canvas)) === HOME);
@@ -132,7 +130,7 @@ test(
     await goToStep(page, "quiz");
     const still = page.locator("[data-cube-still]").first();
     const canvas = still.locator("[data-cube-canvas][data-cube-ready]");
-    await expect(canvas).toBeVisible(SCENE);
+    await cubeDrawn(canvas);
     await canvas.scrollIntoViewIfNeeded();
     await pauseClock(page);
     const home = still.locator("[data-cube-view-home]");

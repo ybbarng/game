@@ -17,6 +17,8 @@ import {
 } from "@game/cube-engine";
 import { type PuzzleState, statesEqual } from "@game/puzzle-core";
 
+import { answerSlots, shuffledOrder } from "@/tutorial/answer-slots";
+
 import type { StickerMarks } from "../bridge";
 import type { MarkTone } from "../view/types";
 import { gripReady } from "./twist-first-path";
@@ -567,12 +569,20 @@ export function fingerQuiz(
     if (f !== answer && f !== "rot" && !pool.includes(f)) pool.push(f);
   const wrong = [pool[round % pool.length], pool[(round + 1) % pool.length]];
   const choices = [answer, ...(wrong as FingerToken[])];
-  // 답 자리를 돌려 가며 둔다
-  const shift = round % choices.length;
+  // 답 자리: 공식 한 벌(수마다 한 문제)을 한 묶음으로 공용 셈이 정한다(고르게, 차례 규칙 없이)
+  const at = answerSlots(
+    `fingers/${tokens.join(" ")}`,
+    Array.from({ length: total }, () => choices.length),
+  )[index] as number;
   return {
     index,
     move: tokens[index] ?? "",
     answer,
-    choices: [...choices.slice(shift), ...choices.slice(0, shift)],
+    choices: shuffledOrder(
+      `fingers/${tokens.join(" ")}#${index}`,
+      choices.length,
+      0,
+      at,
+    ).map((i) => choices[i] as FingerToken),
   };
 }

@@ -8,6 +8,12 @@ import { obj, topic } from "@/lib/josa";
 import { sizeFor, useCurrentSize } from "../../current-size";
 import { PARITY_4X4 } from "../../learn/algs-big";
 import { invertText, stateAfter } from "../../math/pieces";
+import {
+  SIZE_CHOICES,
+  SIZE_QUIZ_SIZES,
+  sizeAnswer,
+  sizeQuizOrders,
+} from "../../math/quiz-order";
 import { sizeFacts } from "../../math/sizes";
 import type { CubeSettings } from "../../settings";
 import { AlgPicture } from "../AlgPicture";
@@ -16,7 +22,7 @@ import { DemoCube } from "../DemoCube";
 import { SizePicker } from "../SizePicker";
 import { Lead, Notation, Pill, Quiz, Source } from "./ui";
 
-const SIZES = [4, 5, 6, 7] as const;
+const SIZES = SIZE_QUIZ_SIZES;
 const yes = (b: boolean) => (b ? "생겨요" : "없어요");
 
 /** 크기와 패리티: 짝수 큐브에만 3×3 단계의 이상한 모양이 생기는 까닭 */
@@ -230,8 +236,9 @@ export function SizesCard({ settings }: { settings: CubeSettings }) {
         key={n}
         id={`sizes-${n}`}
         question={`${obj(`${n}×${n}`)} 3×3처럼 맞추는 단계에서 바보토끼이빨, 곧 엣지 한 줄 둘만 자리가 바뀐 꼴이 생길 수 있을까요?`}
-        choices={["생길 수 있다", "생기지 않는다"]}
-        answer={f.pllParity ? 0 : 1}
+        choices={SIZE_CHOICES}
+        answer={sizeAnswer(f)}
+        order={sizeQuizOrders()[facts.indexOf(f)]}
         why={
           f.pllParity
             ? "짝수 큐브는 같은 색 센터 블럭끼리 바뀌어도 똑같아 보여서, 엣지 한 줄들의 자리 홀짝이 코너 블럭의 홀짝과 어긋나도 3×3 단계까지 드러나지 않아요."

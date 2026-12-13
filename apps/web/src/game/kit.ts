@@ -136,6 +136,12 @@ export interface Commentary {
   verdict: Verdict | null;
   /** 판단과 근거 */
   reasons: string[];
+  /**
+   * 해설이 권한(또는 유일한) 수(행동): 가장 좋은 수, 낼 수 있는 수가 하나뿐일 때 그 수, 마이티 공약에서 낫다고 말한
+   * 출마나 포기. 상황판 「고수라면:」 줄이 이것을 그대로 보인다(까닭은 `review/expert-move.ts` `boardExpert`).
+   * 권한 수가 없는 걸음은 두지 않는다
+   */
+  expert?: unknown;
 }
 
 /**

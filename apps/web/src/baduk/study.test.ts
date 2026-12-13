@@ -17,6 +17,7 @@ import {
   puzzleState,
   solutionOf,
   targetOf,
+  targetsOf,
 } from "./study";
 import { explainSolved } from "./study-explain";
 
@@ -65,12 +66,14 @@ describe("잡기 문제(단수 방향·축·장문)", () => {
     "%s: 정해진 수 안에 따내는 첫 수는 정답 하나뿐이고, 더 빨리는 못 따낸다",
     (_id, p) => {
       const { board } = puzzleState(p);
-      const target = targetOf(p);
-      expect(groupOf(board, target).liberties).toHaveLength(2);
-      expect(captureMoves(board, 1, target, p.within).map(name)).toEqual([
+      // 양단수는 두 무리 가운데 하나를 따내면 된다
+      const targets = targetsOf(p);
+      for (const t of targets)
+        expect(groupOf(board, t).liberties).toHaveLength(2);
+      expect(captureMoves(board, 1, targets, p.within).map(name)).toEqual([
         p.solution,
       ]);
-      expect(captureMoves(board, 1, target, p.within - 1)).toEqual([]);
+      expect(captureMoves(board, 1, targets, p.within - 1)).toEqual([]);
     },
   );
 
@@ -89,7 +92,7 @@ describe("잡기 문제(단수 방향·축·장문)", () => {
     "%s: 정답대로 두고 백이 버티는 대로 받으면, 정해진 수 안에 따내고 해설이 나온다",
     (_id, p) => {
       let state = puzzleState(p);
-      const target = targetOf(p);
+      const targets = targetsOf(p);
       let move = solutionOf(p);
       for (let i = 0; i < p.within; i++) {
         const verdict = judgeMove(p, state, move, i);
@@ -99,7 +102,8 @@ describe("잡기 문제(단수 방향·축·장문)", () => {
         if (!mine.ok) throw new Error(mine.error);
         state = mine.state;
         if (verdict === "solved") {
-          expect(state.board[target]).toBe(0);
+          const after = state.board;
+          expect(targets.filter((t) => after[t] === 0)).toHaveLength(1);
           expect(
             explainSolved(p, before, move, i + 1).length,
           ).toBeGreaterThanOrEqual(2);
@@ -109,7 +113,7 @@ describe("잡기 문제(단수 방향·축·장문)", () => {
         if (!theirs.ok) throw new Error(theirs.error);
         state = theirs.state;
         // 다음 수: 남은 수 안에 따내는 첫 수
-        const next = captureMoves(state.board, 1, target, p.within - i - 1);
+        const next = captureMoves(state.board, 1, targets, p.within - i - 1);
         expect(next.length).toBeGreaterThan(0);
         move = next[0] as number;
       }

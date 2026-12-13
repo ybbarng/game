@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { AgencyFooter } from "@/stardraw/components/AgencyFooter";
 import { HomeLink } from "@/stardraw/components/HomeLink";
 import { StoryTechWords } from "@/stardraw/components/StoryTechWords";
+import { arrangeQuizLessons } from "@/tutorial/answer-slots";
 
 import { AttackToy } from "./AttackToy";
 import { FairnessToy } from "./FairnessToy";
@@ -54,7 +55,8 @@ export const INTRO: ReactNode = (
   </>
 );
 
-export const LESSONS: Lesson[] = [
+/** 단계 목록. 퀴즈 보기는 공용 셈(`tutorial/answer-slots.ts`)이 정답 자리를 고르게 옮긴 차례다 */
+export const LESSONS: Lesson[] = arrangeQuizLessons("stardraw-learn", [
   {
     id: "sign",
     title: "서명: 내 예측서는 나만 낼 수 있다",
@@ -644,7 +646,7 @@ export const LESSONS: Lesson[] = [
       },
     ],
   },
-];
+]);
 
 /** 막지 못하는 것(docs/36 1·8절, 8-1의 한계). 단계를 모두 지난 뒤 읽는다 */
 export const LIMITS: { title: string; body: string }[] = [

@@ -30,6 +30,12 @@ import {
   SLICE_WORDS,
   WIDE_WORDS,
 } from "../learn/intro";
+import {
+  type IntroQuiz,
+  introQuizOrder,
+  NOTATION_QUIZ,
+  STEP_MARK_QUIZ,
+} from "../learn/intro-quiz";
 import type { Lesson, LessonStep } from "../learn/types";
 import { useCubeSettings } from "../settings";
 import type { MarkTone } from "../view/types";
@@ -88,19 +94,8 @@ export const FIRST_LESSON = BASICS.lessons[0];
 
 const FACE_NAME = ["위", "오른쪽", "앞", "아래", "왼쪽", "뒤"];
 
-function Quiz({
-  question,
-  choices,
-  answer,
-  why,
-  onRight,
-}: {
-  question: string;
-  choices: string[];
-  answer: number;
-  why: string;
-  onRight: () => void;
-}) {
+function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
+  const { question, choices, answer, why } = quiz;
   const [pick, setPick] = useState<number | null>(null);
   return (
     <div
@@ -108,27 +103,29 @@ function Quiz({
       data-intro-quiz
     >
       <p className="font-semibold text-sm">{question}</p>
-      {choices.map((c, i) => (
-        <button
-          key={c}
-          type="button"
-          data-choice={i}
-          onClick={() => {
-            setPick(i);
-            if (i === answer) onRight();
-          }}
-          className={cn(
-            "rounded-lg px-3 py-2 text-left text-sm",
-            pick === i
-              ? i === answer
-                ? "bg-emerald-500/30"
-                : "bg-red-500/30"
-              : "bg-white/5 hover:bg-white/10",
-          )}
-        >
-          {c}
-        </button>
-      ))}
+      {introQuizOrder(quiz)
+        .map((i) => [i, choices[i] as string] as const)
+        .map(([i, c]) => (
+          <button
+            key={c}
+            type="button"
+            data-choice={i}
+            onClick={() => {
+              setPick(i);
+              if (i === answer) onRight();
+            }}
+            className={cn(
+              "rounded-lg px-3 py-2 text-left text-sm",
+              pick === i
+                ? i === answer
+                  ? "bg-emerald-500/30"
+                  : "bg-red-500/30"
+                : "bg-white/5 hover:bg-white/10",
+            )}
+          >
+            {c}
+          </button>
+        ))}
       {pick !== null && (
         <p role="status" className="text-white/80 text-xs">
           {pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
@@ -259,13 +256,7 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
               배치에 따라 달라요.
             </li>
           </ul>
-          <Quiz
-            question="R U R' U'은 무엇일까요?"
-            choices={["표기 하나", "공식", "단축키"]}
-            answer={1}
-            why="표기 넷을 차례로 이은 공식이에요."
-            onRight={onDone}
-          />
+          <Quiz quiz={NOTATION_QUIZ} onRight={onDone} />
         </>
       );
     case "faces":
@@ -512,13 +503,7 @@ function ScreenStep({ onDone }: { onDone: () => void }) {
           쪽이나 눌러 옮겨 가요.
         </li>
       </ul>
-      <Quiz
-        question="쪽 칸에서 ✓는 무엇일까요?"
-        choices={["지금 보는 쪽", "마친 쪽", "아직 못 여는 쪽"]}
-        answer={1}
-        why="✓는 마친 쪽이에요. 지금 보는 쪽은 파란 칸이고, 모든 쪽은 언제든 열 수 있어요."
-        onRight={onDone}
-      />
+      <Quiz quiz={STEP_MARK_QUIZ} onRight={onDone} />
     </>
   );
 }

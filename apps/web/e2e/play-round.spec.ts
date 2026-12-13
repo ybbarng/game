@@ -1,6 +1,15 @@
+import { bestSaid } from "../src/review/commentary";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { expect, type Page, test } from "./test";
+
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
 
 /** 낼 수 있는 첫 카드나 지금 필요한 단추를 누른다. 판이 끝나면 true */
 async function stepOnce(page: Page): Promise<boolean> {
@@ -50,7 +59,9 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     if (m.type() === "error") errors.push(m.text());
   });
   await prepareFast(page);
-  await page.goto("/mighty");
+  // 판을 씨앗으로 고정한다(사람 자리는 늘 낼 수 있는 첫 카드를 내니 판 전체가 같다). 복기의 상황판·해설 견주기가
+  // 운에 따라 견줄 걸음을 못 찾는 일이 없게
+  await page.goto("/mighty?seed=7");
 
   await expect(page.getByRole("img", { name: /마이티/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("1-start.png") });
@@ -144,6 +155,39 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     timeout: 15_000,
   });
   await page.screenshot({ path: testInfo.outputPath("10-replay.png") });
+  // 상황판 「고수라면:」과 해설은 같은 수를 말한다: 해설이 둔 수가 가장 좋다면 「(같다)」, 다른 수가 가장 좋다면 「(같다)」가 아니다.
+  // 해설 글은 해설이 쓰는 상수(`BEST_WORDS`)로 읽고, 두 갈래를 모두 견줄 때까지 걸음을 넘긴다
+  const board = page.getByRole("complementary", { name: "상황판" });
+  const compared = { played: 0, other: 0 };
+  for (
+    let k = 0;
+    k < 20 && (compared.played === 0 || compared.other === 0);
+    k++
+  ) {
+    const before = await board.textContent();
+    await forward.click();
+    await expect.poll(() => board.textContent()).not.toBe(before);
+    await expect(board.getByText("생각하는 중…")).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await expect(board.getByText("해설을 계산하는 중…")).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    // 휴대폰은 해설 근거가 접혀 있어 숨은 글까지 읽는다. 「(같다)」는 「고수라면:」 줄에만 붙는다
+    const text = (await board.textContent()) ?? "";
+    const said = bestSaid(text);
+    if (said === "played") expect(text).toContain("(같다)");
+    if (said === "other") {
+      expect(text).not.toContain("(같다)");
+      if (compared.other === 0)
+        await page.screenshot({
+          path: testInfo.outputPath("11-replay-expert-differs.png"),
+        });
+    }
+    if (said) compared[said]++;
+  }
+  expect(compared.played).toBeGreaterThan(0);
+  expect(compared.other).toBeGreaterThan(0);
   // 복기 기록을 파일로 내보낸다.
   await page.getByRole("button", { name: "다시 보기 나가기" }).click();
   await page.getByRole("button", { name: "← 목록" }).click();
@@ -242,3 +286,23 @@ test(
     await expect(page.locator("[data-dealing]")).toHaveCount(0);
   },
 );
+
+test("규칙 고치기: 켜고 끄는 규칙은 스위치, 이름은 규칙 이름과 풀이", async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem("mighty-splash-seen", "1"),
+  );
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await page.getByRole("button", { name: "규칙 자세히 보기·고치기" }).click();
+  // 이름은 규칙 이름과 그 아래 풀이를 함께 담는다
+  await expectSwitchFlips(
+    page,
+    /^프렌드 제도\s*끄면 주공 혼자 나머지 모두와 겨뤄요\.$/,
+  );
+  await expectSwitchFlips(page, /^조커 프렌드 허용\s*주공이 조커를/);
+  await page.screenshot({
+    path: `test-results/screens/toggle-switch-mighty-rules-${testInfo.project.name}.png`,
+  });
+});

@@ -50,6 +50,8 @@ describe("바둑 수 배우기 단원 짜임", () => {
     expect(order("middle", "lesson-middle")).toBeLessThan(
       order("middle", "race"),
     );
+    // 수상전 응용(끝까지 두어 따내기)은 첫 수 하나로 푸는 수상전 다음
+    expect(order("middle", "race")).toBeLessThan(order("middle", "race-apply"));
     expect(order("middle", "lesson-ko-fight")).toBeLessThan(
       order("middle", "ko-threat"),
     );
@@ -64,7 +66,11 @@ describe("바둑 수 배우기 단원 짜임", () => {
     expect(
       unitSets(BADUK_STUDY_UNITS[4] as (typeof BADUK_STUDY_UNITS)[number])[0]
         ?.labels,
-    ).toEqual(["중반: 수상전과 행마", "패로 버티기"]);
+    ).toEqual([
+      "중반: 수상전과 행마",
+      "패로 버티기",
+      "수상전: 유가무가와 큰 눈",
+    ]);
   });
 
   it("문제·수순·읽는 단원 id로 그것이 든 단원을 찾는다", () => {

@@ -7,10 +7,16 @@ import {
   derivedSeed,
   type GameEvent,
   type Gesture,
+  HOME,
   nakPermille,
+  type Position,
+  START,
   STEADY_GESTURE,
   sealOf,
   sideOf,
+  step,
+  type ThrowValue,
+  travel,
   viewOf,
 } from "@game/yut-engine";
 import { describe, expect, it } from "vitest";
@@ -192,6 +198,56 @@ describe("윷놀이 튜토리얼 미션", () => {
       }),
     ).toBe("fail");
     expect(real.check({ view, events: [] })).toBeNull();
+  });
+});
+
+describe("튜토리얼 글이 말하는 규칙은 엔진과 같다", () => {
+  /** 판에 없는 말에서 결과를 차례로 써서 닿는 자리(지나온 길까지 엔진 그대로) */
+  const arrive = (via: ThrowValue[]): Position =>
+    via.reduce<Position>((pos, v) => travel(pos, v, false)?.to as Position, {
+      point: HOME,
+      trail: [],
+    });
+
+  it("방에 서기 미션: 앞서 윷으로 상대 말을 잡으면 개를 남긴 채 한 번 더 던진다(그래서 개·걸이 함께 남는다)", () => {
+    const shortcut = YUT_LESSONS.find((l) => l.id === "shortcut")?.steps.find(
+      (s): s is Mission => s.kind === "mission",
+    );
+    expect(shortcut?.scenario?.pending).toEqual([2, 3]);
+    expect(shortcut?.objective).toContain(
+      "앞서 **윷**으로 상대 말을 잡아 한 번 더 던지면",
+    );
+    // 윷·개가 모인 차례: 윷으로 상대 말을 잡는다
+    const state = sceneState({
+      pieces: [
+        { side: 0, point: 1 },
+        { side: 1, point: 5 },
+      ],
+      pending: [4, 2],
+    });
+    const r = step(state, 0, { type: "move", value: 4, from: 1 });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.events.find((e) => e.type === "moved")).toMatchObject({
+      captured: 1,
+    });
+    expect(r.state.pending).toEqual([2]);
+    expect(r.state.throwsLeft).toBe(1);
+    expect(r.state.phase).toBe("throw");
+  });
+
+  it("빽도 설명: 참먹이에 선 말의 빽도는 온 칸으로, 도 자리에서 빽도로 섰으면 19번 칸으로 간다", () => {
+    const backDo = YUT_LESSONS.find((l) => l.id === "home")?.steps[0];
+    const text = backDo?.kind === "explain" ? backDo.body.join(" ") : "";
+    expect(text).toContain("참먹이에 선 말이 빽도를 쓰면 온 칸으로");
+    expect(text).toContain("19번 칸");
+    // 도 자리에서 빽도로 참먹이에 선 말: 지나온 길이 없어 또 빽도면 19번 칸
+    const fromDo = arrive([1, -1]);
+    expect(fromDo).toEqual({ point: START, trail: [] });
+    expect(travel(fromDo, -1, false)?.to.point).toBe(19);
+    // 바깥 길로 참먹이에 온 말: 19번 칸에서 왔으니 19번 칸
+    expect(travel(arrive([4, 4, 4, 4, 2, 2]), -1, false)?.to.point).toBe(19);
+    // 방에서 대각선으로 참먹이에 온 말: 온 대각선 칸(28)으로
+    expect(travel(arrive([5, 3, 3]), -1, false)?.to.point).toBe(28);
   });
 });
 

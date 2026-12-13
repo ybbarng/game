@@ -38,6 +38,28 @@ import {
 
 import { copula, ro, topic } from "@/lib/josa";
 
+import {
+  DRAW_DEFENSE_SET,
+  ddAnswer,
+  ddCaseOf,
+  explainDd,
+} from "./draw-defense-quiz";
+import {
+  explainQp,
+  QP_DRAW,
+  QP_JUDGE_SET,
+  QP_WIN,
+  qpCaseOf,
+  qpJudge,
+} from "./kqkp-quiz";
+import {
+  explainRp,
+  RP_JUDGE_SET,
+  rpCaseOf,
+  rpCutAnswer,
+  rpRaceAnswer,
+} from "./krkp-quiz";
+
 /** 퀴즈가 묻는 것. 판정 함수 하나와 짝이다 */
 export type ReadingAsk =
   | { kind: "isolated" | "doubled" | "backward" | "passed" }
@@ -46,7 +68,15 @@ export type ReadingAsk =
   | { kind: "open-file" }
   | { kind: "half-open-file"; side: Side }
   | { kind: "outpost"; side: Side }
-  | { kind: "bad-bishop" | "good-bishop" };
+  | { kind: "bad-bishop" | "good-bishop" }
+  /** 퀸 대 폰: 백이 이기나 비기나(판정 `kqkp-quiz.ts` `qpJudge`, 정답은 bench 기록과 맞춰 봄) */
+  | { kind: "queen-pawn" }
+  /** 룩 대 폰: 룩을 어디로 옮기면 흑 킹을 자르나(판정 `krkp-cases.ts` `rpCutPick`, 정답 수가 이기는지는 bench 기록과 맞춰 봄) */
+  | { kind: "rook-pawn" }
+  /** 룩 대 폰 경주: 내 킹이 폰보다 몇 수 늦거나 빠른가(셈 `krkp-cases.ts` `rpLateBy`) */
+  | { kind: "rook-pawn-race" }
+  /** 스테일메이트로 비기는 수비: 흑 킹을 어디로 옮기면 비기나(판정 `draw-defense-judge.ts` `ddAnswer`, 증명은 시험·bench 기록) */
+  | { kind: "draw-defense" };
 
 /** 설명 한 쪽 */
 export interface ReadingPage {
@@ -72,6 +102,11 @@ export interface ReadingQuiz {
   choices?: string[];
   /** 보기 단추(폰 섬 수) */
   options?: string[];
+  /**
+   * 보기가 차례 있는 값이라 화면에서 차례를 깨지 않는다(공용 `tutorial/answer-slots.ts`의 `ChoiceQuiz.ordered`와 같은 뜻).
+   * 수만 든 보기가 작은 수부터면 반드시 적는다(시험이 `orderFlagFaults`로 본다)
+   */
+  ordered?: boolean;
   /** 고를 칸에 고리를 둘까(빈 칸을 고를 때) */
   marked?: boolean;
   /** 이 기물을 옮길 칸을 고르는 퀴즈면 그 기물 자리(시험이 고를 칸마다 둘 수 있는 수인지 본다) */
@@ -116,6 +151,10 @@ function holds(board: Board, at: number, ask: ReadingAsk): boolean {
     case "good-bishop":
       return isGoodBishop(board, at);
     case "islands":
+    case "queen-pawn":
+    case "rook-pawn":
+    case "rook-pawn-race":
+    case "draw-defense":
       return false;
   }
 }
@@ -128,6 +167,24 @@ export function readingAnswers(quiz: ReadingQuiz): string[] {
   const board = parseFen(quiz.fen).board;
   if (quiz.ask.kind === "islands")
     return [islandOption(pawnIslands(board, quiz.ask.side).length)];
+  if (quiz.ask.kind === "queen-pawn") {
+    const c = qpCaseOf(quiz.id);
+    return c ? [qpJudge(c) === "win" ? QP_WIN : QP_DRAW] : [];
+  }
+  if (quiz.ask.kind === "rook-pawn") {
+    const c = rpCaseOf(quiz.id);
+    const answer = c ? rpCutAnswer(c) : null;
+    return answer ? [answer] : [];
+  }
+  if (quiz.ask.kind === "rook-pawn-race") {
+    const c = rpCaseOf(quiz.id);
+    return c ? [rpRaceAnswer(c)] : [];
+  }
+  if (quiz.ask.kind === "draw-defense") {
+    const c = ddCaseOf(quiz.id);
+    const answer = c ? ddAnswer(c) : null;
+    return answer ? [answer] : [];
+  }
   const ask = quiz.ask;
   return (quiz.choices ?? []).filter((name) =>
     holds(board, squareAt(name), ask),
@@ -174,6 +231,18 @@ function besideWhy(board: Board, at: number, who: Side): string {
 export function explainReading(quiz: ReadingQuiz): string[] {
   const board = parseFen(quiz.fen).board;
   const ask = quiz.ask;
+  if (ask.kind === "queen-pawn") {
+    const c = qpCaseOf(quiz.id);
+    return c ? explainQp(c) : [];
+  }
+  if (ask.kind === "draw-defense") {
+    const c = ddCaseOf(quiz.id);
+    return c ? explainDd(c) : [];
+  }
+  if (ask.kind === "rook-pawn" || ask.kind === "rook-pawn-race") {
+    const c = rpCaseOf(quiz.id);
+    return c ? explainRp(c) : [];
+  }
   if (ask.kind === "islands") {
     const islands = pawnIslands(board, ask.side);
     return [
@@ -273,6 +342,14 @@ export function explainReading(quiz: ReadingQuiz): string[] {
 /** 틀렸을 때 다시 볼 정의 한 문장 */
 export function readingHint(ask: ReadingAsk): string {
   switch (ask.kind) {
+    case "draw-defense":
+      return "스테일메이트는 둘 차례인 편이 체크를 받지 않았는데 둘 수가 없는 판이에요. 퀸이 비숍 폰을 노리면 흑 킹은 폰 옆 구석으로, 백 폰이 7번째 가로줄이면 승급 칸으로 가요.";
+    case "queen-pawn":
+      return "가운데 폰과 나이트 폰은 내 킹이 멀어도 이겨요. 비숍 폰과 룩 폰은 내 킹이 이기는 칸에 정해진 수 안에 갈 수 있을 때만 이겨요.";
+    case "rook-pawn-race":
+      return "내 킹 걸음은 폰이 아니라 승급 칸까지 세고, 대각선도 한 걸음이에요. 폰이 승급할 때까지 남은 수는 가로줄 번호에서 1을 뺀 수예요. 내 차례이니 두 수를 그대로 견줘요.";
+    case "rook-pawn":
+      return "자르기는 룩을 흑 킹과 폰 사이 세로줄에 두고, 흑 킹과 룩 사이에 빈 세로줄이 한 줄 이상 있게 하는 것이에요.";
     case "isolated":
       return "외톨이 폰은 바로 옆 세로줄에 같은 편 폰이 하나도 없는 폰이에요.";
     case "doubled":
@@ -436,6 +513,7 @@ const PAWN_SET: ReadingSet = {
       question: "백의 폰 섬은 몇 개인가요?",
       ask: { kind: "islands", side: "w" },
       options: ["1개", "2개", "3개", "4개"],
+      ordered: true,
       answer: ["4개"],
     },
     {
@@ -842,12 +920,18 @@ const BISHOP_SET: ReadingSet = {
   ],
 };
 
-/** 판 읽기 묶음 넷(배우는 차례) */
+/**
+ * 설명 + 보기 퀴즈 묶음: 중반 단원의 판 읽기 넷(배우는 차례)과 종반 단원의 「퀸 대 폰: 이기나 비기나」(`kqkp-quiz.ts`)·
+ * 「룩 대 폰: 자르기와 경주 세기」(`krkp-quiz.ts`). 어느 단원에 서는지는 `study-order.ts`가 정한다
+ */
 export const READING_SETS: readonly ReadingSet[] = [
   PAWN_SET,
   FILE_SET,
   OUTPOST_SET,
   BISHOP_SET,
+  QP_JUDGE_SET,
+  RP_JUDGE_SET,
+  DRAW_DEFENSE_SET,
 ];
 
 /** 퀴즈 id로 묶음과 차례를 찾는다 */

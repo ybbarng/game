@@ -29,7 +29,7 @@ async function start(page: Page) {
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", 2);
   await page.getByRole("button", { name: "입문", exact: true }).click();
-  await page.getByLabel("15초 살펴보기").uncheck();
+  await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
   await page.locator("[data-cube-vs-start]").click();
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",

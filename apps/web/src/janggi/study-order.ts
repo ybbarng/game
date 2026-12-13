@@ -3,12 +3,13 @@
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzleSet } from "./puzzles";
 
 /**
- * 목록 차례: 지키기(장군 풀기·잡힐 기물 지키기) → 한 수 외통 → 기물을 얻는 전술(양수겸장·잡을까 말까·포 길 열기·멱 막기·
+ * 목록 차례: 지키기(장군 풀기·막으며 장군 되받기·잡힐 기물 지키기) → 한 수 외통 → 기물을 얻는 전술(양수겸장·잡을까 말까·포 길 열기·멱 막기·
  * 궁성 공격·묶인 기물·비켜 부르는 장군) → 두 수·세 수 외통 → 끝내기 기초(차 둘로 외통).
  * 끝내기는 「지금까지는 판 가운데에서 외통 수를 찾았어요」로 외통 묶음을 잇는다.
  */
 export const JANGGI_STUDY_ORDER: readonly string[] = [
   "escape",
+  "counter",
   "defend",
   "mate1",
   "fork",

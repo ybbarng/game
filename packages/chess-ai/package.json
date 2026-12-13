@@ -7,7 +7,11 @@
   "description": "체스 컴퓨터 플레이어 — 입문·중수·고수·초고수",
   "exports": {
     ".": "./src/index.ts",
-    "./outside-pawn-proofs": "./src/outside-pawn-proofs.ts"
+    "./outside-pawn-proofs": "./src/outside-pawn-proofs.ts",
+    "./kbnk": "./src/kbnk.ts",
+    "./kqkp": "./src/kqkp.ts",
+    "./krkp": "./src/krkp.ts",
+    "./tablebase": "./src/tablebase.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -7,15 +7,35 @@ import {
   tryPlace,
 } from "@game/baduk-engine";
 
-import { obj, subj, topic, wa } from "@/lib/josa";
-
-import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import {
+  FOUR_NOTE,
+  FOUR_NOTE_BOARD,
+  naiveBlackSums,
+  noteSpots,
+  SENTE_NOTE,
+  SENTE_NOTE_BOARD,
+} from "./endgame-note";
+import {
+  BADUK_PUZZLE_SETS,
+  type BadukPuzzle,
+  type RaceEyeConcept,
+} from "./puzzles";
+import {
+  type CountRules,
+  FULL_RULES,
+  judgeByCount,
+  type RaceLiberties,
+  type RaceTally,
+  raceCounts,
+} from "./race-eyes";
 import {
   defenseFor,
   endgameGain,
   koLossStones,
   PUZZLE_SIZE,
   puzzleState,
+  raceProblem,
   spotMoveOf,
   spotSizesOf,
   spotsOf,
@@ -25,6 +45,7 @@ import {
   endgameSpots,
   placeName,
   playLine,
+  raceTallyWords,
   SPOT_LABELS,
 } from "./study-explain";
 import type { BadukLesson, BadukScene } from "./tutorial";
@@ -308,6 +329,74 @@ const CMP = COMPARE_STORY;
 const CMP_SUM = CMP.rev.size + CMP.small.size;
 /** 역끝내기냐 큰 후수냐 그림의 후수 두 곳 이름(「A·C」) */
 const CMP_GOTES = [CMP.big.label, CMP.small.label].sort().join("·");
+/** 그 그림의 세 곳 이름(「A·B·C」) */
+const CMP_ALL = [CMP.rev.label, CMP.big.label, CMP.small.label]
+  .sort()
+  .join("·");
+/**
+ * 「후수 둘의 크기가 같으면」: 역끝내기를 후수로 친 셈으로 본 그 그림의 세 곳에서, 곳마다 그곳부터 둘 때 흑이 먼저 두는 곳의 크기 합.
+ * 글이 「어느 곳부터 두어도 같다」고 하니 모두 같고 후수 둘의 크기도 같아야 한다(다르면 단원을 만들 때 멈춘다)
+ */
+const CMP_NAIVE_SUM = (() => {
+  const sums = naiveBlackSums(noteSpots(ENDGAME_COMPARE_PUZZLE));
+  const [first] = sums;
+  if (
+    first === undefined ||
+    sums.some((s) => s !== first) ||
+    CMP.big.size !== CMP.small.size
+  )
+    throw new Error("역끝내기냐 큰 후수냐 그림: 후수로 친 셈이 곳마다 다르다");
+  return first;
+})();
+/** 「곳이 넷이면」 그림의 백의 선수 자리 크기 */
+const FOUR_REV_SIZE = (() => {
+  const s = FOUR_NOTE.spots.find((x) => x.label === FOUR_NOTE.rev);
+  if (!s) throw new Error("곳이 넷인 그림: 백의 선수 자리가 없다");
+  return s.size;
+})();
+/** 「역끝내기냐 큰 후수냐」 그림에서 역끝내기부터 막을 때 흑이 먼저 두는 곳(「B·C」) */
+const CMP_REV_SIDE = [CMP.rev.label, CMP.small.label].sort().join("·");
+/** 「A(E8)는 백의 선수 자리로 2점짜리」·「B(E5)는 2점짜리 후수」 */
+const spotWords = (s: {
+  label: string;
+  move: string;
+  size: number;
+  kind: string;
+}) =>
+  s.kind === "후수"
+    ? `${topic(`${s.label}(${s.move})`)} ${s.size}점짜리 후수`
+    : `${topic(`${s.label}(${s.move})`)} ${ro(s.kind)} ${s.size}점짜리`;
+/**
+ * 첫 수 뒤로 두는 차례를 글로: 「그 뒤 백이 D, 흑이 B, 백이 C에 둬요.」, 선수면 「백이 A에 선수로 두고 흑이 받아요. 다시 백 차례예요.」
+ */
+function afterText({
+  after,
+  branch,
+}: {
+  after: readonly { label: string; by: 1 | 2; sente: boolean }[];
+  branch: boolean;
+}): string {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    if (run.length > 0) out.push(`${run.join(", ")}에 둬요.`);
+    run = [];
+  };
+  for (const m of after) {
+    const who = m.by === 1 ? "흑이" : "백이";
+    const other = m.by === 1 ? "백이" : "흑이";
+    const turn = m.by === 1 ? "흑 차례" : "백 차례";
+    if (m.sente) {
+      flush();
+      out.push(
+        `${who} ${m.label}에 선수로 두고 ${other} 받아요. 다시 ${copula(turn)}.`,
+      );
+    } else run.push(`${who} ${m.label}`);
+  }
+  flush();
+  // 크기가 같은 곳이 있어 같은 값의 다른 차례도 있으면, 이 차례가 그 가운데 하나임을 밝힌다
+  return `${branch ? "예를 들어 " : ""}그 뒤 ${out.join(" ")}`;
+}
 
 /** 역끝내기 그림의 세 곳 크기(모두 같다. 글이 「세 곳 모두 n점짜리」라 하니 다르면 단원을 만들 때 멈춘다) */
 const REVERSE_SIZE = (() => {
@@ -451,6 +540,153 @@ export const SHAPE_POINTS = {
   tiger: ["F2", "G3", "H2"],
   mouth: "G2",
 } as const;
+
+/*
+ * 수상전 「유가무가·큰 눈」 단원 그림과 글: 문제 자료(race-eyes-1·5)에서 판을 만들고, 공배와 수는 race-eyes.ts 셈(`judgeByCount`)으로 센다.
+ * 그 셈의 판단이 엔진 수상전 읽기와 같은지는 bench race-eyes.strength.ts가 본다
+ */
+type Race = Extract<BadukPuzzle, { kind: "race" }>;
+const EYE_WORDS = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"];
+/** 「세 수」 */
+const movesWord = (n: number) =>
+  EYE_WORDS[n] ? `${EYE_WORDS[n]} 수` : `${n}수`;
+
+const names = (ps: readonly number[]) =>
+  ps.map((q) => pointName(q, PUZZLE_SIZE)).join("·");
+const marksOf = (entries: readonly [readonly number[], string][]) =>
+  Object.fromEntries(
+    entries.flatMap(([ps, m]) => ps.map((q) => [pointName(q, PUZZLE_SIZE), m])),
+  );
+
+/** 단원 그림 판의 정답 셈과 개념을 뺀 셈 */
+function eyesCount(p: Race, rules: CountRules = FULL_RULES) {
+  return judgeByCount(puzzleState(p).board, raceProblem(p), rules);
+}
+
+/** 유가무가 그림(유가무가·큰 눈 1번): 흑에만 한 칸 눈 */
+export const EYES_YUGA_PUZZLE = puzzle("race-eyes-1", "race");
+export const EYES_YUGA = eyesCount(EYES_YUGA_PUZZLE);
+export const EYES_YUGA_NAIVE = eyesCount(EYES_YUGA_PUZZLE, {
+  ...FULL_RULES,
+  yugamuga: false,
+});
+/** 큰 눈 그림(5번): 흑에 네모 네 칸 눈 */
+export const EYES_BIG_PUZZLE = puzzle("race-eyes-5", "race");
+export const EYES_BIG = eyesCount(EYES_BIG_PUZZLE);
+export const EYES_BIG_NAIVE = eyesCount(EYES_BIG_PUZZLE, {
+  ...FULL_RULES,
+  bigEye: false,
+});
+
+/**
+ * 공배 수만 주고 누가 먼저 따내는지 묻는 퀴즈. 답은 단원 셈(race-eyes.ts `raceCounts`)이 정하고,
+ * study-lessons-eyes.test.ts가 그 개념만 뺀 셈은 다른 답을, 다른 개념만 뺀 셈은 같은 답을 내는지 본다
+ */
+export interface EyeCountQuiz {
+  concept: RaceEyeConcept;
+  toPlay: 1 | 2;
+  /** 바깥 공배 수, 눈 칸 수(네 칸은 네모 모양) */
+  black: { outside: number; eye: number };
+  white: { outside: number; eye: number };
+  shared: number;
+}
+
+export const EYE_COUNT_QUIZZES: readonly EyeCountQuiz[] = [
+  {
+    concept: "yugamuga",
+    toPlay: 2,
+    black: { outside: 0, eye: 1 },
+    white: { outside: 2, eye: 0 },
+    shared: 2,
+  },
+  {
+    concept: "bigEye",
+    toPlay: 2,
+    black: { outside: 0, eye: 4 },
+    white: { outside: 4, eye: 0 },
+    shared: 0,
+  },
+  {
+    concept: "yugamuga",
+    toPlay: 1,
+    black: { outside: 3, eye: 0 },
+    white: { outside: 1, eye: 1 },
+    shared: 2,
+  },
+  {
+    concept: "bigEye",
+    toPlay: 1,
+    black: { outside: 5, eye: 0 },
+    white: { outside: 1, eye: 4 },
+    shared: 0,
+  },
+];
+
+/** 퀴즈 판을 공배 나눔으로(자리 번호는 셈에 쓰이지 않아 차례로 붙인다) */
+export function quizLiberties(q: EyeCountQuiz): RaceLiberties {
+  let next = 0;
+  const take = (n: number) => Array.from({ length: n }, () => next++);
+  return {
+    black: {
+      outside: take(q.black.outside),
+      eye: take(q.black.eye),
+      filled: 0,
+    },
+    white: {
+      outside: take(q.white.outside),
+      eye: take(q.white.eye),
+      filled: 0,
+    },
+    shared: take(q.shared),
+  };
+}
+
+/** 퀴즈 답: `rules`로 세어 먼저 따내는 편 */
+export function quizWinner(q: EyeCountQuiz, rules: CountRules): 1 | 2 {
+  const c = raceCounts(quizLiberties(q), rules);
+  if (!c) throw new Error("셀 수 없는 퀴즈");
+  const mine = q.toPlay === 1 ? c.black : c.white;
+  const theirs = q.toPlay === 1 ? c.white : c.black;
+  return mine >= theirs ? q.toPlay : q.toPlay === 1 ? 2 : 1;
+}
+
+const QUIZ_OPTIONS = ["흑이 먼저 따낸다", "백이 먼저 따낸다"];
+
+/** 「네모 모양 네 칸 눈과 바깥 공배 한 곳」·「바깥 공배 세 곳」 */
+function sideWords(s: { outside: number; eye: number }): string {
+  const parts: string[] = [];
+  if (s.eye > 0)
+    parts.push(
+      s.eye === 4 ? "네모 모양 네 칸 눈" : `눈 ${EYE_WORDS[s.eye]} 칸`,
+    );
+  if (s.outside > 0) parts.push(`바깥 공배 ${EYE_WORDS[s.outside]} 곳`);
+  if (parts.length === 0) throw new Error("퀴즈: 공배가 없는 무리");
+  return parts.reduce((a, b) => `${wa(a)} ${b}`);
+}
+
+function eyeQuizStep(q: EyeCountQuiz): BadukLesson["steps"][number] {
+  const eyeSide = q.black.eye > 0 ? "흑" : "백";
+  const turn = q.toPlay === 1 ? "흑" : "백";
+  const shared =
+    q.shared > 0
+      ? ` 두 무리의 공동 공배는 ${EYE_WORDS[q.shared]} 곳이에요.`
+      : " 공동 공배는 없어요.";
+  const c = raceCounts(quizLiberties(q), FULL_RULES);
+  if (!c) throw new Error("셀 수 없는 퀴즈");
+  const winner = quizWinner(q, FULL_RULES);
+  const why =
+    q.concept === "yugamuga"
+      ? `공동 공배는 눈 있는 ${eyeSide} 수로만 세요.`
+      : `네모 모양 네 칸 눈은 다섯 수예요.`;
+  const lead = q.toPlay === winner ? "차례인" : `${turn} 차례여도`;
+  return {
+    kind: "quiz",
+    question: `${eyeSide}에만 눈이 있어요. 흑 무리에는 ${sideWords(q.black)}, 백 무리에는 ${subj(sideWords(q.white))} 있어요.${shared} ${turn} 차례예요. 누가 먼저 따낼까요?`,
+    options: QUIZ_OPTIONS,
+    answer: winner === 1 ? 0 : 1,
+    explain: `${why} 흑은 ${movesWord(c.black)}, 백은 ${movesWord(c.white)}라 ${lead} ${subj(winner === 1 ? "흑" : "백")} 먼저 따내요.`,
+  };
+}
 
 export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
   {
@@ -772,9 +1008,9 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
         kind: "explain",
         title: "선수와 후수",
         body: [
-          "끝내기를 두면 보통 차례가 상대에게 넘어가요. 그런데 상대가 꼭 받아야 하는 수라면, 상대가 받은 뒤 다시 내 차례가 와요.",
+          "끝내기를 두면 보통 차례가 상대에게 넘어가요. 상대의 수를 막아 내 돌을 지키는 것을 **받는다**고 해요. 상대가 꼭 받아야 하는 수라면, 상대가 받은 뒤 다시 내 차례가 와요.",
           "이렇게 두고 나서도 다시 내 차례가 오는 끝내기를 **선수**라고 해요. 상대가 받지 않아도 되어 차례가 넘어가는 끝내기는 **후수**라고 해요.",
-          "이 단원의 선수는 모두 상대 돌을 단수로 모는 수예요. 받지 않으면 따이니 상대가 받아요. 먼저 흑이 두는 선수를 보고, 백이 두는 선수는 뒤에서 봐요.",
+          "이 단원의 선수는 모두 상대 돌을 단수로 만드는 수예요. 받지 않으면 따이니 상대가 받아요. 먼저 흑이 두는 선수를 보고, 백이 두는 선수는 뒤에서 봐요.",
           `그림에서 ${SENTE_LABEL}에 두면 백 ${COUNT[SENTE_THREATENED]} 점이 단수가 되고, 백은 ${SENTE_REPLY}에 이어 받아요. 그래서 선수예요. ${GOTE_LABEL}${GOTE_CAPTURE > 0 ? `에 두면 단수인 백 ${COUNT[GOTE_CAPTURE]} 점을 따내지만, 그 뒤로 백이 꼭 받아야 할 수가 없어 후수예요.` : "에 두면 새로 단수가 되는 백 돌이 없어 후수예요."}`,
         ],
         scene: sceneOf(SENTE, endgameMarks(SENTE)),
@@ -828,12 +1064,51 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
       {
         kind: "explain",
+        title: "백의 선수 자리를 후수로 세면",
+        body: [
+          `같은 그림을 다시 봐요. ${topic(CMP.rev.label)} 백의 선수 자리로 ${CMP.rev.size}점짜리, ${topic(CMP_GOTES)} ${CMP.big.size}점짜리 후수예요. 후수 둘의 크기가 같아요.`,
+          `${obj(CMP.rev.label)} 그냥 ${CMP.rev.size}점짜리 후수로 치고 세면, ${CMP_ALL} 어느 곳부터 두어도 흑이 먼저 두는 곳의 크기 합이 ${CMP_NAIVE_SUM}점으로 같아요. 어느 곳부터 둬도 괜찮다고 잘못 보게 되죠.`,
+          `백의 선수 자리로 제대로 세면, ${CMP.rev.label}부터 막을 때 흑이 먼저 두는 곳은 ${ro(CMP_REV_SIDE)} ${CMP_SUM}점이고 ${CMP.big.label}부터 두면 ${ro(CMP.big.label)} ${CMP.big.size}점이에요. 그래서 ${CMP.rev.label}부터 막아야 점수 차가 ${CMP.gap}점 커요.`,
+          "후수 둘의 크기가 같으면 백의 선수 자리를 후수로 센 셈은 이 차이를 가려요. 그래서 곳마다 선수인지를 정확히 세야 해요.",
+        ],
+        scene: sceneOf(
+          ENDGAME_COMPARE_PUZZLE,
+          endgameMarks(ENDGAME_COMPARE_PUZZLE),
+        ),
+      },
+      {
+        kind: "explain",
+        title: "곳이 넷이면",
+        body: [
+          `새 그림이에요. 끝내기가 ${FOUR_NOTE.spots.map((s) => s.label).join("·")} 네 곳 남았고 흑 차례예요. ${copula(FOUR_NOTE.spots.map(spotWords).join(", "))}. 흑의 선수는 없어요.`,
+          "끝내기 한 곳은 누가 먼저 두느냐에 따라 점수 차가 그곳 크기만큼 달라져요. 모든 곳의 크기를 더한 값은 정해져 있어서, 흑이 먼저 두는 곳이 크면 그만큼 백이 먼저 두는 곳은 작아요. 그래서 두는 순서마다 흑이 먼저 두는 곳의 크기만 더해 견줘요.",
+          `${FOUR_NOTE.rev}부터 막으면 ${afterText(FOUR_NOTE.revFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.revFirst.black.join("·"))} ${FOUR_NOTE.revFirst.blackSum}점이에요.`,
+          `${FOUR_NOTE.best}부터 두면 ${afterText(FOUR_NOTE.bestFirst)} 흑이 먼저 두는 곳은 ${ro(FOUR_NOTE.bestFirst.black.join("·"))} ${FOUR_NOTE.bestFirst.blackSum}점이에요.`,
+          `${FOUR_NOTE.bestFirst.blackSum}점이 ${FOUR_NOTE.revFirst.blackSum}점보다 커서 ${FOUR_NOTE.best}부터 둬요. ${FOUR_NOTE.rev}부터 막을 때보다 점수 차가 ${FOUR_NOTE.gap}점 커요.`,
+          "곳이 넷이면 견주는 것이 세 곳일 때와 달라요. 백의 선수 자리부터 막으면 흑은 그 자리와 둘째로 큰 후수에 먼저 두고, 가장 큰 후수부터 두면 흑은 가장 큰 후수와 셋째로 큰 후수에 먼저 둬요.",
+          `${obj(FOUR_NOTE.rev)} 백의 선수 자리가 아니라 그냥 ${FOUR_REV_SIZE}점짜리 후수로 쳐도, 가장 큰 ${FOUR_NOTE.naive}부터 두니 첫 수는 같아요. 끝내기가 네 곳 남은 판에서는 이렇게 백의 선수 자리를 후수처럼 세도 첫 수가 바뀌지 않는 경우가 많아요.`,
+        ],
+        scene: sceneOf(FOUR_NOTE_BOARD, endgameMarks(FOUR_NOTE_BOARD)),
+      },
+      {
+        kind: "explain",
+        title: "선수를 두고 받으면",
+        body: [
+          `새 그림이에요. ${subj(`${SENTE_NOTE.sente.label}(${SENTE_NOTE.sente.move})`)} 흑의 선수예요. 흑이 ${SENTE_NOTE.sente.label}에 두면 백 ${COUNT[SENTE_NOTE.sente.stones]} 점이 단수가 되어 백이 ${SENTE_NOTE.sente.reply}에 이어 받고, 다시 흑 차례예요.`,
+          `그러면 ${SENTE_NOTE.labels.filter((l) => l !== SENTE_NOTE.sente.label).join("·")} 세 곳이 남아요. 곳이 셋 남았으니 「역끝내기냐 큰 후수냐」에서 본 셈을 다시 해요.`,
+          `${topic(`${SENTE_NOTE.rev.label}(${SENTE_NOTE.rev.move})`)} 백의 선수 자리로 ${SENTE_NOTE.rev.size}점짜리, ${topic(`${SENTE_NOTE.big.label}(${SENTE_NOTE.big.move})`)} ${SENTE_NOTE.big.size}점짜리 후수, ${topic(`${SENTE_NOTE.small.label}(${SENTE_NOTE.small.move})`)} ${SENTE_NOTE.small.size}점짜리 후수예요.`,
+          `${wa(SENTE_NOTE.rev.label)} ${obj(SENTE_NOTE.small.label)} 더한 ${SENTE_NOTE.rev.size + SENTE_NOTE.small.size}점이 ${SENTE_NOTE.big.size}점보다 ${SENTE_NOTE.best === SENTE_NOTE.rev.label ? `커서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.rev.label}부터 막아요. ${SENTE_NOTE.big.label}부터 둘 때보다` : `작아서, ${obj(SENTE_NOTE.sente.label)} 두고 백이 받은 뒤에는 ${SENTE_NOTE.big.label}부터 둬요. ${SENTE_NOTE.rev.label}부터 막을 때보다`} 점수 차가 ${SENTE_NOTE.gap}점 커요.`,
+        ],
+        scene: sceneOf(SENTE_NOTE_BOARD, endgameMarks(SENTE_NOTE_BOARD)),
+      },
+      {
+        kind: "explain",
         title: "어디부터 둘까",
         body: [
           "끝내기가 여러 곳 남으면 이 순서로 골라요.",
           "① 양선수가 있으면 양선수부터 둬요. 양선수는 상대에게도 선수라, 미루면 상대가 먼저 선수로 가져갈 수 있어요.",
           "② 내 선수가 있으면 선수부터 둬요. 선수가 여럿이면 그 가운데 큰 곳부터예요.",
-          "③ 상대의 선수 자리가 있으면, 그 크기에 남은 작은 후수 크기를 더해 가장 큰 후수와 견줘요. 더한 쪽이 크면 상대의 선수 자리를 먼저 막는 역끝내기부터, 큰 후수가 크면 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요. 후수 둘이 크기가 같으면 아무 쪽이나 큰 후수로 봐요. 이 셈은 끝내기가 세 곳 남은 판에서 써요.",
+          "③ 상대의 선수 자리가 있으면, 그 크기에 남은 작은 후수 크기를 더해 가장 큰 후수와 견줘요. 더한 쪽이 크면 상대의 선수 자리를 먼저 막는 역끝내기부터, 큰 후수가 크면 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요. 후수 둘이 크기가 같으면 아무 쪽이나 큰 후수로 봐요. 이 셈은 끝내기가 세 곳 남은 판에서 써요. 네 곳 남은 판에서 선수를 두고 상대가 받으면 세 곳이 남으니 그때 써요. 내 선수 없이 네 곳이 남았으면 상대의 선수 자리 크기에 둘째로 큰 후수를 더한 것과, 가장 큰 후수에 셋째로 큰 후수를 더한 것을 견줘요. 앞쪽이 크면 상대의 선수 자리부터 막고, 뒤쪽이 크면 가장 큰 후수부터 둬요. 같으면 어느 쪽부터 둬도 괜찮아요.",
           "④ 그 밖에는 후수 가운데 큰 곳부터 둬요.",
           "⑤ ①~④로 정해지지 않고 크기가 같으면 어느 곳부터 둬도 괜찮아요.",
           `그림은 「선수와 후수」에서 본 판이에요. 세면 ${topic(SENTE_LABEL)} ${SENTE_SIZES[0]}점짜리, ${topic(GOTE_LABEL)} ${SENTE_SIZES[1]}점짜리예요. ${subj(SENTE_LABEL)} 크지 않아도 흑의 선수라 ②대로 먼저 둬요. 백이 받으면 다시 흑 차례라 ${GOTE_LABEL}도 흑이 둬요.`,
@@ -848,6 +1123,8 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
           `${SIZE_STORY.B.up}점짜리`,
           "0점짜리",
         ],
+        // 큰 점수부터 차례로 둔 보기라 화면에서 차례를 깨지 않는다
+        ordered: true,
         answer: 0,
         explain: `흑이 먼저 둘 때 느는 ${SIZE_STORY.B.up}점과 백이 먼저 둘 때 줄어드는 ${SIZE_STORY.B.down}점을 더해 ${SIZE_STORY.B.size}점짜리예요.`,
       },
@@ -1110,4 +1387,89 @@ export const BADUK_STUDY_LESSONS: readonly BadukLesson[] = [
       },
     ],
   },
+  {
+    id: "lesson-race-eyes",
+    title: "수상전: 유가무가와 큰 눈",
+    summary:
+      "한쪽에만 눈이 있는 수상전과, 칸이 많은 눈이 있는 수상전의 수를 세요.",
+    steps: [
+      {
+        kind: "explain",
+        title: "수상전 수 세기",
+        body: [
+          "활로에 돌을 놓아 활로를 없애는 것을 메운다고 해요. 흑 무리와 백 무리가 맞붙어 서로 상대 무리의 활로를 먼저 메워 따내려는 싸움을 **수상전**이라고 해요. 수상전에서는 무리의 활로를 **공배**라고 불러요.",
+          "한 무리에만 붙은 공배 가운데 눈이 아닌 것을 **바깥 공배**라고 하고, 두 무리에 함께 붙은 공배를 **공동 공배**라고 해요.",
+          "누가 먼저 따내는지 견주려고 무리마다 세는 값을 그 무리의 수라고 하고, 「흑 세 수」처럼 말해요. 두 무리 모두 눈이 없으면 바깥 공배와 공동 공배를 더한 것이 그 무리의 수예요.",
+          "차례인 쪽의 수가 상대 수보다 적지 않으면 차례인 쪽이 먼저 따내요. 다만 두 무리 모두 눈이 없고 공동 공배가 둘 이상이면 서로 못 잡고 두 무리 모두 끝까지 따이지 않는 빅이 될 수도 있어요. 끝까지 따이지 않는 것을 산다고 해요.",
+          "규칙 배우기에서는 한 칸짜리 눈을 봤어요. 이번에는 한쪽에만 눈이 있는 수상전과, 칸이 여럿인 눈이 있는 수상전을 세어 봐요.",
+        ],
+      },
+      {
+        kind: "explain",
+        title: "유가무가",
+        body: [
+          "사방이 한 무리의 돌로만 둘러싸인 빈 자리를 눈이라고 해요. 빈 칸이 여럿 이어져 있어도 한 덩이면 눈 하나예요. 눈이 둘이면 살지만, 눈이 하나뿐이면 혼자서는 살 수 없어 눈이 있어도 수상전을 해요.",
+          `그림의 □ 흑 무리에는 ${subj(`눈 A(${names(EYES_YUGA.libs.black.eye)})`)} 있고, △ 백 무리에는 눈이 없어요. C는 백의 바깥 공배예요.`,
+          "공배가 남은 무리의 한 칸 눈에는 상대가 돌을 놓을 수 없어요. 놓은 돌의 활로가 없기 때문이에요. 그래서 한 칸 눈은 다른 공배를 다 메운 뒤 마지막에 메워요.",
+          `${topic(`B(${names(EYES_YUGA.libs.shared)})`)} 공동 공배예요. 백이 흑을 따내려면 B도 메운 뒤 마지막에 눈 A를 메워야 해요. 그런데 백이 B를 메우면 백 공배도 함께 줄어요. 흑은 B를 메워도 눈 A가 남아 있어 괜찮아요.`,
+          "이렇게 한쪽에만 눈이 있는 수상전을 **유가무가**라고 해요. 유가무가에서는 공동 공배가 눈 있는 쪽에만 도움이 되니, 공동 공배는 눈 있는 쪽 수로만 세고 눈 없는 쪽 수는 바깥 공배만 세요. 눈 있는 쪽 수에는 눈도 더하고, 한 칸 눈은 한 수예요.",
+          `흑은 ${tallyWords(EYES_YUGA, 1)}, 백은 ${copula(tallyWords(EYES_YUGA, 2))}. 흑이 먼저 두면 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요.`,
+          `유가무가를 모르고 공동 공배 B를 백 수에도 세면 백 ${ro(movesWord(EYES_YUGA_NAIVE.white))} 세게 되어, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
+        ],
+        scene: sceneOf(EYES_YUGA_PUZZLE, {
+          [EYES_YUGA_PUZZLE.target]: "△",
+          [EYES_YUGA_PUZZLE.mine]: "□",
+          ...marksOf([
+            [EYES_YUGA.libs.black.eye, "A"],
+            [EYES_YUGA.libs.shared, "B"],
+            [EYES_YUGA.libs.white.outside, "C"],
+          ]),
+        }),
+      },
+      {
+        kind: "explain",
+        title: "큰 눈",
+        body: [
+          `칸이 여럿인 눈도 있어요. 그림의 □ 흑 무리에는 네모 모양으로 이어진 빈 칸 D ${EYE_WORDS[EYES_BIG.libs.black.eye.length]} 칸이 눈 하나예요.`,
+          "네모 모양 네 칸은 흑이 안에 한 점을 두어도 빈 칸이 둘로 갈라지지 않아, 두 눈이 될 수 없는 눈 하나예요. 이 눈은 칸 수보다 많은 다섯 수로 세요. 이 단원 문제는 모두 끝까지 두어 보면 다섯 수로 센 결과와 같아요.",
+          "이 단원에서는 이 네모 모양 네 칸 눈을 **큰 눈**이라고 불러요. 한 칸 눈은 한 수예요.",
+          `흑은 ${tallyWords(EYES_BIG, 1)}, 백은 ${copula(tallyWords(EYES_BIG, 2))}. 흑이 먼저 두면 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요.`,
+          `큰 눈을 모르고 네 칸 눈을 칸 수대로 세면 흑 ${movesWord(EYES_BIG_NAIVE.black)} 대 백 ${movesWord(EYES_BIG_NAIVE.white)}라, 흑이 먼저 두어도 진다고 잘못 보게 돼요.`,
+        ],
+        scene: sceneOf(EYES_BIG_PUZZLE, {
+          [EYES_BIG_PUZZLE.target]: "△",
+          [EYES_BIG_PUZZLE.mine]: "□",
+          ...marksOf([
+            [EYES_BIG.libs.black.eye, "D"],
+            [EYES_BIG.libs.white.outside, "E"],
+          ]),
+        }),
+      },
+      {
+        kind: "explain",
+        title: "세어서 판단하는 법",
+        body: [
+          "① 두 무리의 공배를 바깥 공배, 공동 공배, 눈으로 나눠요.",
+          "② 한쪽에만 눈이 있으면 공동 공배는 눈 있는 쪽 수에만 더해요. 두 무리 모두 눈이 없으면 두 무리 수에 모두 더해요. 두 무리 모두 눈이 있는 수상전은 이 단원에서 다루지 않아요.",
+          "③ 눈은 한 칸이면 한 수, 네모 모양 네 칸이면 다섯 수로 더해요.",
+          "④ 흑이 먼저 두면 흑 수가 백 수보다 적지 않을 때 흑이 먼저 따내요. 흑 수가 적으면 백이 먼저 따내요. 두 무리 모두 눈이 없고 공동 공배가 둘 이상이면 빅이 될 수도 있어요.",
+          "「유가무가·큰 눈」 문제에서 먼저 두 무리의 수와 누가 따낼지 골라요. 흑이 따내는 판이면 이어서 끝까지 두어 따내요. 흑이 제 눈을 메우면 흑 수가 줄어, 이 단원 문제에서는 모두 백이 먼저 따내요. 눈은 메우지 않아요.",
+        ],
+      },
+      {
+        kind: "quiz",
+        question: "흑에만 눈이 있어요. 공동 공배는 누구 수로 세나요?",
+        options: ["두 무리 모두", "백 수로만", "흑 수로만"],
+        answer: 2,
+        explain:
+          "공동 공배를 메우면 두 무리 공배가 함께 줄지만, 흑은 눈이 남아 있어 괜찮고 눈 없는 백만 손해예요. 그래서 공동 공배는 눈 있는 흑 수로만 세요.",
+      },
+      ...EYE_COUNT_QUIZZES.map(eyeQuizStep),
+    ],
+  },
 ];
+
+/** 「공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」(해설과 같은 꼴, study-explain.ts `raceTallyWords`) */
+function tallyWords(t: RaceTally, side: 1 | 2): string {
+  return raceTallyWords(t, side);
+}

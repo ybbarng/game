@@ -2,6 +2,14 @@ import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 
+/** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
+async function expectSwitchFlips(page: Page, name: string | RegExp) {
+  const sw = page.getByRole("switch", { name, exact: true });
+  const was = await sw.isChecked();
+  await sw.click();
+  await expect(sw).toBeChecked({ checked: !was });
+}
+
 /** 판 한 변 줄 수와 가장자리 여백(OmokBoard의 PAD) */
 const SIZE = 15;
 const PAD = 0.7;
@@ -656,6 +664,42 @@ test(
   },
 );
 
+test(
+  "오목 수 배우기: 백으로 흑이 막을 자리를 3·3 금지로 만들어 이긴다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 휴대폰 세로와 PC로 본다(내가 백인 문제 화면)
+    const touch = info.project.name.startsWith("phone");
+    const play = (name: string) => placeAt(page, ...xyOfName(name), touch);
+    const last = () => page.locator("[data-last]").getAttribute("data-last");
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+
+    // 금지로 이기기: 백 K11로 넷을 만들면 흑이 막을 K12가 흑에게 3·3이라 막지 못한다.
+    const win = page.getByRole("region", { name: "금지로 이기기(백)" });
+    await expect(win.getByText(/^0\/\d+$/)).toBeVisible();
+    await win.getByRole("button", { name: "풀기 시작" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "백 차례예요. 흑이 막아야 할 자리를 금지 자리로 만들어 두 수 안에 이기세요.",
+    );
+    await play("K11");
+    await expect.poll(last, { timeout: 10_000 }).toBe("J13");
+    await play("K12");
+    await expect(page.getByRole("status")).toHaveText("다섯!");
+    await expect(
+      page.getByText(
+        /흑이 막아야 할 K12는 흑이 두면 열린 셋이 둘 생겨 3·3 금지라 막을 수 없어요/,
+      ),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-win.png"),
+    });
+    await page.getByRole("button", { name: "← 목록" }).click();
+    await expect(win.getByText(/^1\/\d+$/)).toBeVisible();
+  },
+);
+
 test("오목 초고수: 옵션에서 고르면 상대 이름에 보이고 한 수를 받는다", async ({
   page,
 }, info) => {
@@ -692,6 +736,75 @@ async function afterRuleLessons(page: Page) {
     );
   });
 }
+
+test(
+  "오목 배우기: 금지 수 단원에서 × 자리와 고리 친 자리를 보고 경우 여섯의 퀴즈를 맞힌다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 휴대폰 세로와 PC로 본다(가로 배치는 공통 배우기 화면이 tutorial.spec에서 본다)
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    /** 판에 ×로 보인 금지 자리(×마다 「H8 3·3 금지」 같은 제목이 붙는다) */
+    const crosses = () => board(page).locator("title");
+    const answer = async (option: string) => {
+      await page.getByRole("button", { name: option, exact: true }).click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await next();
+    };
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /금지 수/ }).click();
+
+    await expect(page.getByText("흑만 둘 수 없는 자리가 있어요")).toBeVisible();
+    await next();
+    await expect(page.getByText("3·3: 열린 셋 둘")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 3·3 금지"]);
+    await page.screenshot({ path: info.outputPath("omok-forbidden-33.png") });
+    await next();
+    await answer("둘 수 없다(3·3 금지)");
+
+    await expect(page.getByText("4·4: 두 줄에 사 하나씩")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 4·4 금지"]);
+    await next();
+    await answer("둘 수 없다(4·4 금지)");
+
+    await expect(page.getByText("4·4: 한 줄 안에 사 둘")).toBeVisible();
+    await expect(crosses()).toHaveText(["I8 4·4 금지"]);
+    await next();
+    await answer("둘 수 없다(4·4 금지)");
+
+    await expect(page.getByText("장목: 여섯 이상")).toBeVisible();
+    await expect(crosses()).toHaveText(["H8 장목 금지"]);
+    await next();
+    await answer("둘 수 없다(장목 금지)");
+
+    // 다섯이 되는 I8에는 ×가 없다
+    await expect(page.getByText("다섯이 되면 둘 수 있어요")).toBeVisible();
+    await expect(stones(page)).toHaveCount(20);
+    await expect(crosses()).toHaveCount(0);
+    await next();
+    await answer("둘 수 있다");
+
+    // 거짓 금지: H8에는 ×가 없고, 가로 셋의 열린 넷 자리 J8만 장목 ×
+    await expect(
+      page.getByText("3·3처럼 보여도 둘 수 있는 자리"),
+    ).toBeVisible();
+    await expect(crosses()).toHaveText(["J8 장목 금지"]);
+    await page.screenshot({
+      path: info.outputPath("omok-forbidden-false.png"),
+    });
+    await next();
+    // 퀴즈 판에는 ×가 없다(답을 미리 보이지 않는다)
+    await expect(stones(page)).toHaveCount(14);
+    await expect(crosses()).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("omok-forbidden-quiz.png") });
+    await answer("둘 수 있다");
+
+    await expect(page.getByText("세 규칙")).toBeVisible();
+    await next();
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+  },
+);
 
 test(
   "오목 배우기: 첫 세 수(주형)·흑과 백 단원을 끝까지 따라 하고, 중반 원칙의 4·3을 둔다",
@@ -845,3 +958,15 @@ test(
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
+
+test("오목 옵션: 「금지 자리 ×」는 켜고 끄는 스위치", async ({
+  page,
+}, info) => {
+  await page.goto("/omok");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await expectSwitchFlips(page, "내 차례에 금지 자리를 ×로 보이기");
+  await page.screenshot({
+    path: `test-results/screens/toggle-switch-omok-${info.project.name}.png`,
+    fullPage: true,
+  });
+});

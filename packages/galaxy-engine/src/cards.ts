@@ -147,7 +147,7 @@ export const CARDS: readonly NoticeCard[] = [
   {
     id: 13,
     title: "관측지 초청",
-    text: "관측지로 곧장 갑니다. 관측 지원금은 없고, 우주국을 지나면 지원금은 60만 받습니다.",
+    text: "관측지로 곧장 갑니다. 관측 지원금은 없고, 우주국을 지나면 지원금은 절반만 받습니다.",
     kind: "move",
     fact: null,
   },

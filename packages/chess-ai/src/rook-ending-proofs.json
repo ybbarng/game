@@ -1,0 +1,29 @@
+{
+  "philidor": {
+    "starts": 77872,
+    "nodes": {
+      "first": 523962,
+      "last": 507270
+    },
+    "failures": 0
+  },
+  "lucena": {
+    "starts": 490,
+    "nodes": {
+      "first": 34118,
+      "last": 34118
+    },
+    "longest": {
+      "first": 10,
+      "last": 10
+    },
+    "failures": 0
+  },
+  "lucenaWider": {
+    "starts": 5880,
+    "failures": {
+      "first": 2162,
+      "last": 2162
+    }
+  }
+}

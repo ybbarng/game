@@ -21,6 +21,7 @@ const files: Record<string, string> = import.meta.glob(
     // 엔진이 돌려주는 거절 사유(잘못 누르면 화면 알림으로 그대로 보인다)와 멘탈 포커 검증 실패 사유
     "../../../packages/{*-engine,engine,core,fair-play}/src/**/*.ts",
     "!./**/*.test.{ts,tsx}",
+    "!./**/*.strength.ts", // 웹 bench(시험 이름은 화면 글이 아님)
     "!../../../packages/**/*.{test,strength,bench}.ts",
     "!../../../packages/**/*-fixture.ts",
     "!../../../packages/core/src/josa.ts", // 조사 도우미(「이에요」·「예요」는 글이 아니라 고를 조사 조각)
@@ -34,6 +35,136 @@ const files: Record<string, string> = import.meta.glob(
     "!./components/tutorial/**",
     "!./components/study/**",
     "!./*/tutorial.ts", // 튜토리얼(해요체로 써 있고, 용어 순서 시험이 본다)
+    // 윷 말 길·쓰는 차례 퀴즈를 엔진으로 만드는 파일: 보기가 단추 글(「판에서 나요」)이고 해설은 문장 조각을 이어 만든다.
+    // 만든 질문·해설은 tutorial-paths.test.ts가 study/tone 판정으로 본다. 파일 하나만 빼고 꼴(tutorial-*.ts)로 넓히지 않는다
+    "!./yut/tutorial-paths.ts",
+    // 윷 확률·말 재기 퀴즈: 보기가 단추 글(「줄어요」)이다. 설명·질문·해설은 tutorial-odds.test.ts가 study/tone 판정으로 본다
+    "!./yut/tutorial-odds.ts",
+    // 은하 「무엇을 살까」·「언제 올릴까」: 보기가 단추 글(「늘어요」·「아무것도 하지 않는다」)이고 해설은 사실 조각을 이어 만든다.
+    // 설명·질문·해설은 tutorial-strategy.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-strategy.ts",
+    // 은하 「별자리 완성이 승부」: 보기가 단추 글(「완성해요」·「사들일 수 없어요」)이고 해설은 사실 조각을 이어 만든다.
+    // 설명·질문·해설은 tutorial-complete.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-complete.ts",
+    // 은하 「지원금과 별빛 쌓임」·「주사위 합」·「어디에 많이 멈추나」: 보기가 단추 글(「똑같이 받아요」·「거의 같아요」)이고
+    // 해설은 사실 조각을 이어 만든다. 설명·질문·해설은 tutorial-salary.test.ts·tutorial-odds.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-salary.ts",
+    "!./galaxy/tutorial-odds.ts",
+    // 은하 「별빛 얼마나 남길까」·「판 끝 셈」: 보기가 단추 글(「운항 중단될 수 있어요」·「그대로예요」)이고 해설은 사실 조각을
+    // 이어 만든다. 설명·질문·해설은 tutorial-reserve.test.ts·tutorial-endgame.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-reserve.ts",
+    "!./galaxy/tutorial-endgame.ts",
+    // 은하 「제철·달의 길·유성우」·「공문과 관측 의뢰」: 보기가 단추 글(「똑같이 늘어요」·「못 받아요」)이고 해설은 사실 조각을
+    // 이어 만든다. 설명·질문·해설은 tutorial-seasons.test.ts·tutorial-cards.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-seasons.ts",
+    "!./galaxy/tutorial-cards.ts",
+    // 은하 「봉투 입찰 값 매기기」·「막기」: 보기가 단추 글(「반드시 사요」·「사들이지 못해요」)이고 해설은 사실 조각을
+    // 이어 만든다. 설명·질문·해설은 tutorial-auction.test.ts가 study/tone 판정으로 본다
+    "!./galaxy/tutorial-auction.ts",
+    // 화투패 익히기 단원: 보기가 단추 글(「부를 수 있어요」·「가·다」)이고 요약은 다른 단원처럼 마침표 없는 꼬리표다.
+    // 설명·질문·해설은 hwatu/learn/card-lessons.test.ts가 study/tone 판정으로 본다
+    "!./hwatu/learn/card-lessons.ts",
+    "!./hwatu/learn/hand-lessons.ts",
+    // 화투 공용 「실제 판에서 나올 수 있는 장면」 판정: 글은 시험 실패 때만 보이는 진단이고 화면에 나오지 않는다
+    "!./hwatu/learn/realism.ts",
+    // 고스톱 점수 세기 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「광은 ○부터 점수가 나요」)은 문장 조각이다.
+    // 설명·질문·해설은 gostop/learn/score-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/score-lessons.ts",
+    "!./gostop/learn/score-quiz.ts",
+    // 고스톱 정산 단원도 같다: 요약은 꼬리표, 근거 항목 글(「피는 ○부터 점수가 생겨요」)은 문장 조각.
+    // 설명·질문·해설은 gostop/learn/settle-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/settle-lessons.ts",
+    "!./gostop/learn/settle-quiz.ts",
+    // 고스톱 한 차례 단원도 같다: 요약은 꼬리표, 보기는 단추 글(「바닥 카드를 골라요」), 근거 항목 글은 값만.
+    // 설명·물음·해설·미션 글은 gostop/learn/turn-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/turn-lessons.ts",
+    "!./gostop/learn/turn-quiz.ts",
+    // 고스톱 남은 패 세기·확률 단원도 같다: 요약은 꼬리표, 보기는 값만(「15%」), 근거 항목 글은 값만, 그림 줄 이름은 이름표.
+    // 설명·물음·해설 글은 gostop/learn/count-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/count-lessons.ts",
+    "!./gostop/learn/count-quiz.ts",
+    // 고스톱 기본 전략 단원도 같다: 요약은 꼬리표, 보기는 가·나·다, 근거 항목 글은 값만, 그림 줄 이름은 이름표.
+    // 설명·물음·해설 글은 gostop/learn/strategy-lessons.test.ts가 study/tone 판정으로 본다. 장면 고르기 도구·굴려 보기(-suite)는
+    // 시험·bench만 쓰는 시험 도우미이고, 글은 시험 실패 때만 보이는 진단이다
+    "!./gostop/learn/strategy-lessons.ts",
+    "!./gostop/learn/strategy-quiz.ts",
+    "!./gostop/learn/strategy-facts.ts",
+    "!./gostop/learn/strategy-*-suite.ts",
+    // 고스톱 고급 판단 두 단원(흔들기·폭탄 할까·고 할까 스톱할까)도 같다. 설명·물음·해설 글은 gostop/learn/go-lessons.test.ts가
+    // study/tone 판정으로 본다. 장면 고르기·조사(-suite)는 시험·bench만 쓰는 시험 도우미다
+    "!./gostop/learn/go-lessons.ts",
+    "!./gostop/learn/go-quiz.ts",
+    "!./gostop/learn/go-facts.ts",
+    "!./gostop/learn/go-*-suite.ts",
+    "!./gostop/learn/shake-survey-suite.ts",
+    // 「폭탄 뒤 더미만 뒤집을까」 문제의 장면·판정(틀린 생각 이름은 화면에 나오지 않고, 보기 글 「더미만 뒤집기」·「가 카드
+    // 내기」는 단추라 말투 판정 예외)과 장면 고르기(-suite). 설명·물음·해설 글은 go-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/flip-quiz.ts",
+    "!./gostop/learn/flip-*-suite.ts",
+    // 셋이 하는 고스톱·복기 단원도 같다(요약은 꼬리표). 설명·물음·해설·미션 글은 three-lessons.test.ts·review-lessons.test.ts가 본다
+    "!./gostop/learn/three-lessons.ts",
+    "!./gostop/learn/review-lessons.ts",
+    "!./gostop/learn/review-quiz.ts",
+    "!./gostop/learn/review-*-suite.ts",
+    // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
+    // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
+    "!./nyrongppong/learn/endscore-lessons.ts",
+    "!./nyrongppong/learn/endscore-quiz.ts",
+    // 나이롱뽕 약일까? 단원도 같다: 요약은 꼬리표, 보기는 단추 글(「약을 낼 수 없어요」), 근거 항목 글은 문장 조각.
+    // 설명·질문·해설은 nyrongppong/learn/yak-lessons.test.ts가 study/tone 판정으로 본다
+    "!./nyrongppong/learn/yak-lessons.ts",
+    "!./nyrongppong/learn/yak-quiz.ts",
+    // 민화투 판 점수 단원도 같다: 요약은 꼬리표, 근거 항목 글(「광 ○점」)은 문장 조각.
+    // 설명·질문·해설은 minhwatu/learn/settle-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/settle-lessons.ts",
+    "!./minhwatu/learn/settle-quiz.ts",
+    // 민화투 약 막기와 죽은 약 단원도 같다: 요약은 꼬리표, 보기는 가·나·다와 단추 글(「지우만 이룰 수 있어요」), 근거 항목 글은
+    // 값만, 그림 줄 이름은 이름표. 설명·물음·풀이 글은 minhwatu/learn/yak-lessons.test.ts가 study/tone 판정으로 본다.
+    // 장면 고르기 도구·굴려 보기(-suite)는 시험·bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/yak-lessons.ts",
+    "!./minhwatu/learn/yak-quiz.ts",
+    "!./minhwatu/learn/yak-facts.ts",
+    "!./minhwatu/learn/yak-*-suite.ts",
+    // 민화투 나누기와 뒤집기·약 알아보기 단원도 같다: 요약은 꼬리표, 보기는 단추 글(「다시 섞어 나눠요」, 약 이름), 근거 항목 글은 값만.
+    // 설명·물음·풀이 글은 minhwatu/learn/turn-lessons.test.ts·yakname-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/turn-lessons.ts",
+    "!./minhwatu/learn/turn-quiz.ts",
+    "!./minhwatu/learn/yakname-lessons.ts",
+    "!./minhwatu/learn/yakname-quiz.ts",
+    // 문제 고르기 도구(edge-select-suite)는 bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/edge-*-suite.ts",
+    // 민화투 카드 점수 세기·남은 패 세기·확률 단원도 같다: 요약은 꼬리표, 근거 항목 글은 값만, 틀린 셈 이름은 시험 진단 이름표.
+    // 설명·물음·풀이 글은 minhwatu/learn/points-lessons.test.ts·count-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/points-lessons.ts",
+    "!./minhwatu/learn/points-quiz.ts",
+    "!./minhwatu/learn/count-lessons.ts",
+    "!./minhwatu/learn/count-quiz.ts",
+    // 민화투 기본 전략 「무엇을 먹을까」 단원도 같다: 요약은 꼬리표, 보기는 가·나·다, 근거 항목 글은 값만, 지름길 이름은 시험
+    // 진단 이름표. 설명·물음·풀이 글은 minhwatu/learn/strategy-lessons.test.ts가 study/tone 판정으로 본다
+    "!./minhwatu/learn/strategy-lessons.ts",
+    "!./minhwatu/learn/strategy-quiz.ts",
+    "!./minhwatu/learn/strategy-facts.ts",
+    // 민화투 고급 판단 「광 먼저냐 약 먼저냐」 단원도 같다. 설명·물음·풀이 글은 minhwatu/learn/order-lessons.test.ts가 study/tone
+    // 판정으로 본다. 장면 고르기 도구(order-select-suite)는 bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/order-lessons.ts",
+    "!./minhwatu/learn/order-quiz.ts",
+    "!./minhwatu/learn/order-facts.ts",
+    "!./minhwatu/learn/order-select-suite.ts",
+    // 민화투 고급 판단 「복기」 단원도 같다. 설명·물음·풀이 글은 minhwatu/learn/review-lessons.test.ts가 study/tone 판정으로
+    // 본다. 장면 고르기 도구(review-select-suite)는 bench만 쓰는 시험 도우미다
+    "!./minhwatu/learn/review-lessons.ts",
+    "!./minhwatu/learn/review-quiz.ts",
+    "!./minhwatu/learn/review-facts.ts",
+    "!./minhwatu/learn/review-select-suite.ts",
+    // 민화투 고급 판단 「인원에 따라」 단원도 같다. 보기 글(「어느 인원도 아니에요」)은 단추라 마침표가 없다. 설명·물음·풀이·미션
+    // 글은 minhwatu/learn/players-lessons.test.ts가 study/tone 판정으로 본다. 고르기 도구(players-*-suite)는 시험 도우미다
+    "!./minhwatu/learn/players-lessons.ts",
+    "!./minhwatu/learn/players-quiz.ts",
+    "!./minhwatu/learn/players-judge.ts",
+    "!./minhwatu/learn/players-*-suite.ts",
+    // 화투 공용 전략 셈(고스톱 기본 전략·민화투 약 막기가 함께 씀): 지름길 이름은 시험 실패 때만 보이는 진단이다
+    "!./hwatu/learn/strategy-pick.ts",
+    "!./hwatu/learn/strategy-*-suite.ts",
     "!./*/tutorial/**",
     "!./*/components/*-tutorial.tsx",
     "!./*/study*.ts", // 수 배우기: study-text.test.ts
@@ -155,6 +286,13 @@ describe("게임 화면 글 말투", () => {
     expect(
       textProblems({ text: "내 등수는", whole: false, beforeTag: true }),
     ).toEqual([]);
+  });
+
+  it("튜토리얼 퀴즈를 만드는 파일은 따로 뺀 윷 파일 둘 말고 모두 검사한다", () => {
+    // 하트 퀴즈 해설(tutorial-tricks.ts)은 다른 말투 시험이 없다. 꼴로 넓힌 제외가 이 파일을 조용히 뺀 적이 있다(#593 검토)
+    expect(Object.keys(files)).toContain("./hearts/tutorial-tricks.ts");
+    expect(Object.keys(files)).not.toContain("./yut/tutorial-paths.ts");
+    expect(Object.keys(files)).not.toContain("./yut/tutorial-odds.ts");
   });
 
   it("모든 게임 화면 파일", () => {

@@ -11,6 +11,7 @@ import {
   explainSolved,
   judgeMove,
   mainLine,
+  meOf,
   puzzleState,
   replyFor,
   trapsOf,
@@ -34,12 +35,15 @@ describe("오목 문제 데이터", () => {
   });
 
   it.each(rows(all))(
-    "%s: 흑이 둘 차례이고, 백은 바로 다섯을 만들 수 없다",
+    "%s: 내가 둘 차례(금지로 이기기만 백, 그 밖은 흑)이고, 상대는 바로 다섯을 만들 수 없다",
     (_id, p) => {
       const state = puzzleState(p);
-      expect(state.blackSeat).toBe(0);
-      expect(state.moves.length % 2).toBe(0);
-      expect(fivePoints(state.board, 2, variantOf(p))).toEqual([]);
+      const me = meOf(p);
+      expect(state.blackSeat).toBe(me === 1 ? 0 : 1);
+      expect(state.moves.length % 2).toBe(me === 1 ? 0 : 1);
+      expect(fivePoints(state.board, me === 1 ? 2 : 1, variantOf(p))).toEqual(
+        [],
+      );
     },
   );
 });

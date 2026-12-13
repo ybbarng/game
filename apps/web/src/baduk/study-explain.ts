@@ -22,22 +22,30 @@ import {
 } from "@game/baduk-engine";
 
 import { copula, hasBatchim, obj, ro, subj, topic, wa } from "@/lib/josa";
-
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
   LIFE_SHAPE_NAMES,
   type LifeShape,
 } from "./puzzles";
+import { isRaceApply, type RaceApply, raceApplyFacts } from "./race-apply";
+import {
+  eyeLiberties,
+  FULL_RULES,
+  judgeByCount,
+  type RaceTally,
+} from "./race-eyes";
 import {
   koLossOf,
   PUZZLE_SIZE,
   puzzleState,
+  raceProblem,
   solutionOf,
   spotMoveOf,
   spotSizesOf,
   spotsOf,
   targetOf,
+  targetsOf,
 } from "./study";
 
 type Capture = Extract<BadukPuzzle, { kind: "capture" }>;
@@ -139,19 +147,26 @@ export function explainSolved(
   movesPlayed: number,
 ): string[] {
   const first = isFirstInSet(puzzle);
+  if (isRaceApply(puzzle)) return explainRaceApply(puzzle, first);
+  if (puzzle.kind === "race" && puzzle.eyes)
+    return explainRaceEyes({ ...puzzle, eyes: puzzle.eyes });
   if (puzzle.kind === "race") return explainRace(puzzle, first);
   if (puzzle.kind === "life")
     return puzzle.shape
       ? explainShape(puzzle, puzzle.shape, first)
       : puzzle.widen
         ? explainWiden(puzzle, first)
-        : explainLife(puzzle, before, move, first);
+        : puzzle.narrow
+          ? explainNarrow(puzzle, first)
+          : puzzle.falseEye
+            ? explainFalseEye(puzzle, first)
+            : explainLife(puzzle, before, move, first);
   if (puzzle.kind === "kofight")
     return first ? koFightConcept(puzzle) : koFightFacts(puzzle);
   if (puzzle.kind === "endgame")
     return first ? endgameConcept(puzzle) : endgameFacts(puzzle);
   return first
-    ? captureConcept(puzzle, before, movesPlayed)
+    ? captureConcept(puzzle, before, move, movesPlayed)
     : captureFacts(puzzle, before, move);
 }
 
@@ -167,6 +182,7 @@ function capturedLine(size: number, movesPlayed: number) {
 function captureConcept(
   puzzle: Capture,
   before: Board,
+  move: number,
   movesPlayed: number,
 ): string[] {
   const size = groupOf(before, targetOf(puzzle)).stones.length;
@@ -214,8 +230,101 @@ function captureConcept(
       `${firstMove}에서 단수를 치면 백이 뻗어 가는 길에 축머리가 없어 잡혀요.`,
     ],
     "throw-in": throwInLines(puzzle, true),
+    "double-atari": doubleAtariLines(puzzle, true),
+    "connect-die": connectDieLines(puzzle, true),
   };
+  if (puzzle.theme === "double-atari")
+    return [...lines[puzzle.theme], doubleAtariTaken(before, move)];
+  if (puzzle.theme === "connect-die")
+    return [...lines[puzzle.theme], connectDieTaken(before, move)];
   return [...lines[puzzle.theme], capturedLine(size, movesPlayed)];
+}
+
+/** 촉촉수 마지막 수(`move`)로 따낸 돌 */
+function connectDieTaken(before: Board, move: number): string {
+  const taken = tryPlace(before, move, 1);
+  const stones = taken.ok ? taken.captured : [];
+  return `${named(move)}에 두어 ${obj(whiteStones(stones))} 따냈어요.`;
+}
+
+/** 「E4 백 돌」·「F7·F6 백 두 점」(자리 차례) */
+function whiteStones(stones: readonly number[]): string {
+  const names = [...stones].sort((a, b) => a - b).map(named);
+  return names.length === 1
+    ? `${names[0]} 백 돌`
+    : `${names.join("·")} 백 ${points(names.length)}`;
+}
+
+/**
+ * 양단수: 첫 수 뒤 두 백 무리의 하나뿐인 활로, 묶음 첫 문제는 한쪽만 노리면 못 따낸다는 것까지
+ * (tesuji-more.test.ts가 판마다 엔진으로 확인한다)
+ */
+function doubleAtariLines(puzzle: Capture, first: boolean): string[] {
+  const { board } = puzzleState(puzzle);
+  const right = solutionOf(puzzle);
+  const placed = tryPlace(board, right, 1);
+  if (!placed.ok) return [];
+  const sides = targetsOf(puzzle).map((t) => {
+    const g = groupOf(placed.board, t);
+    return `${topic(whiteStones(g.stones))} ${named(g.liberties[0] as number)}`;
+  });
+  const out = [
+    `${named(right)}에 두면 ${sides.join(", ")}에만 활로가 남아 둘 다 단수가 돼요.`,
+  ];
+  if (first) {
+    const [a, b] = targetsOf(puzzle).map((t) =>
+      whiteStones(groupOf(board, t).stones),
+    );
+    out.push(
+      `${orText([a ?? "", b ?? ""])} 한쪽만 노리면 흑이 두 수를 두어도 따낼 수 없어요.`,
+    );
+  }
+  return out;
+}
+
+/** 양단수 마지막 수(`move`): 백이 한쪽을 살린 뒤 흑이 따낸 쪽 */
+function doubleAtariTaken(before: Board, move: number): string {
+  const taken = tryPlace(before, move, 1);
+  const stones = taken.ok ? taken.captured : [];
+  return `백은 한쪽만 살릴 수 있어요. 흑이 ${named(move)}에 두어 남은 쪽 ${obj(whiteStones(stones))} 따냈어요.`;
+}
+
+/**
+ * 촉촉수: 단수 뒤 백이 이으면 이어진 무리도 활로가 하나뿐이라는 것, 반대쪽에서 치면 백이 정답 자리에 이어 활로가 는다는 것
+ * (tesuji-more.test.ts가 판마다 엔진으로 확인한다)
+ */
+function connectDieLines(puzzle: Capture, first: boolean): string[] {
+  const { board } = puzzleState(puzzle);
+  const target = targetOf(puzzle);
+  const right = solutionOf(puzzle);
+  const placed = tryPlace(board, right, 1);
+  if (!placed.ok) return [];
+  const g = groupOf(placed.board, target);
+  const exit = g.liberties[0] as number;
+  const out = [
+    first
+      ? `${named(right)}에서 단수를 치면 ${whiteStones(g.stones)}의 활로는 ${named(exit)} 하나예요.`
+      : `${named(right)}에서 치면 △ ${topic(whiteStones(g.stones))} 활로가 ${named(exit)} 하나만 남아요.`,
+  ];
+  const joined = tryPlace(placed.board, exit, 2);
+  if (joined.ok) {
+    const j = groupOf(joined.board, exit);
+    const others = j.stones.filter((s) => s !== exit && !g.stones.includes(s));
+    out.push(
+      `백이 ${named(exit)}에 이으면 ${wa(whiteStones(others))} 이어져 ${subj(`백 ${points(j.stones.length)}`)} 되지만, 활로가 ${named(j.liberties[0] as number)} 하나뿐이라 다시 단수예요.`,
+    );
+  }
+  for (const w of wrongSides(puzzle)) {
+    const hit = tryPlace(board, w, 1);
+    if (!hit.ok) continue;
+    const libs = libertiesAfterExtend(hit.board, right);
+    if (libs === null || libs < 2) continue;
+    out.push(
+      `반대쪽 ${named(w)}에서 치면 백이 ${named(right)}에 이어 활로가 ${ro(libsText(libs))} 늘어요.`,
+    );
+    break;
+  }
+  return out;
 }
 
 /**
@@ -374,6 +483,13 @@ function captureFacts(puzzle: Capture, before: Board, move: number): string[] {
         ...throwInLines(puzzle, false),
         `마지막에 ${named(move)}에 두어 백 돌 ${size}개를 따냈어요.`,
       ];
+    case "double-atari":
+      return [
+        ...doubleAtariLines(puzzle, false),
+        doubleAtariTaken(before, move),
+      ];
+    case "connect-die":
+      return [...connectDieLines(puzzle, false), connectDieTaken(before, move)];
   }
 }
 
@@ -471,7 +587,7 @@ function snapbackFacts(puzzle: Capture, size: number): string[] {
   return out;
 }
 
-/** 패 따내기 뒤 문제: 어느 돌을 따내며 몇 점을 단수로 모는지, 백이 어디로 뻗어도 안 되는지 */
+/** 패 따내기 뒤 문제: 어느 돌을 따내며 몇 점을 단수로 만드는지, 백이 어디로 뻗어도 안 되는지 */
 function koCaptureFacts(puzzle: Capture): string[] {
   const { board } = puzzleState(puzzle);
   const target = targetOf(puzzle);
@@ -481,7 +597,7 @@ function koCaptureFacts(puzzle: Capture): string[] {
   const taken = placed.captured.map(named).join("·");
   const g = groupOf(placed.board, target);
   const out = [
-    `${named(right)}에 두어 ${taken} 백 돌을 따내며 △ 백 ${obj(points(g.stones.length))} 단수로 몰아요. 백이 ${taken}에 바로 되따내면 같은 판 모양이 되어 둘 수 없어요.`,
+    `${named(right)}에 두어 ${taken} 백 돌을 따내며 △ 백 ${obj(points(g.stones.length))} 단수로 만들어요. 백이 ${taken}에 바로 되따내면 같은 판 모양이 되어 둘 수 없어요.`,
   ];
   const exit = g.liberties[0];
   if (exit !== undefined) {
@@ -680,17 +796,128 @@ function explainLife(
   ];
 }
 
-/** 흑이 둘러싼 눈 자리: 정한 자리의 빈 점 덩이 가운데 백 돌에 닿지 않은 것(자리 차례) */
+/** `owner`(기본 흑)가 둘러싼 눈 자리: 정한 자리의 빈 점 덩이 가운데 상대 돌에 닿지 않은 것(자리 차례) */
 export function enclosedEyeSpace(
   board: Board,
   area: readonly number[],
+  owner: Stone = 1,
 ): number[] {
+  const enemy = owner === 1 ? 2 : 1;
   return emptyParts(board, area)
     .filter((part) =>
-      part.every((p) => neighbors(p, PUZZLE_SIZE).every((n) => board[n] !== 2)),
+      part.every((p) =>
+        neighbors(p, PUZZLE_SIZE).every((n) => board[n] !== enemy),
+      ),
     )
     .flat()
     .sort((a, b) => a - b);
+}
+
+/** 눈 모양 빈 자리: 사방(판 안쪽 이웃)이 모두 `owner` 돌인 빈 점 */
+export const eyeShaped = (board: Board, p: number, owner: Stone) =>
+  board[p] === 0 && neighbors(p, PUZZLE_SIZE).every((n) => board[n] === owner);
+
+/** 눈 모양 빈 자리 둘레 돌이 몇 무리로 나뉘나(1이면 한 무리로 이어짐) */
+export function chainsAround(board: Board, p: number): number {
+  const reps = new Set<number>();
+  for (const n of neighbors(p, PUZZLE_SIZE))
+    if (board[n]) reps.add(Math.min(...groupOf(board, n).stones));
+  return reps.size;
+}
+
+/** 정답 말고 흑이 둘 수 있는 정한 자리(자리 이름, 자리 차례) */
+function otherMoves(puzzle: Life): string[] {
+  const { board } = puzzleState(puzzle);
+  const right = solutionOf(puzzle);
+  return puzzle.area
+    .map(at)
+    .filter((p) => p !== right && board[p] === 0 && tryPlace(board, p, 1).ok)
+    .sort((a, b) => a - b)
+    .map(named);
+}
+
+/** 「A8 말고 A9나 C9에 두면 …」·「A8 말고 A9·B9·C9 가운데 어디에 두어도 …」(정답 `move`와 함께 적어 문제마다 다른 문장) */
+function othersLine(
+  move: string,
+  others: readonly string[],
+  result: string,
+): string[] {
+  if (others.length === 0) return [];
+  return [
+    others.length <= 2
+      ? `${move} 말고 ${orText(others)}에 두면 ${result}.`
+      : `${move} 말고 ${others.join("·")} 가운데 어디에 두어도 ${result}.`,
+  ];
+}
+
+/**
+ * 좁혀서 잡기: 백이 먼저 정답 자리에 두면 백이 둘러싼 눈 자리가 늘어 산다는 것, 흑이 막으면 무엇이 남는지, 다른 자리는 백이 산다는 것
+ * (life-more.test.ts가 판마다 엔진으로 확인한다)
+ */
+function explainNarrow(puzzle: Life, first: boolean): string[] {
+  const { board } = puzzleState(puzzle);
+  const area = puzzle.area.map(at);
+  const right = solutionOf(puzzle);
+  const move = named(right);
+  const before = enclosedEyeSpace(board, area, 2);
+  const theirs = tryPlace(board, right, 2);
+  const grown = theirs.ok ? enclosedEyeSpace(theirs.board, area, 2) : [];
+  const mine = tryPlace(board, right, 1);
+  const rest = mine.ok ? enclosedEyeSpace(mine.board, area, 2) : [];
+  const out: string[] = [];
+  if (first)
+    out.push(
+      "판 맨 끝 줄의 빈 자리는 백이 먼저 두면 백 눈 자리를 넓히는 길목이에요. 그 길목을 흑이 먼저 막아요.",
+    );
+  out.push(
+    before.length === 0
+      ? `백이 먼저 ${move}에 두면 백이 둘러싼 눈 자리 ${subj(listNames(grown))} 생겨 살아요.`
+      : `백이 먼저 ${move}에 두면 백이 둘러싼 눈 자리가 ${listNames(before)} ${places(before.length)}에서 ${ro(`${listNames(grown)} ${places(grown.length)}`)} 늘어 살아요.`,
+    rest.length === 0
+      ? `흑이 ${move}에 두어 막으면 백이 둘러싼 눈 자리가 남지 않아 두 눈을 만들 수 없어요.`
+      : `흑이 ${move}에 두어 막으면 백이 둘러싼 눈 자리는 ${listNames(rest)}만 남아 두 눈을 만들 수 없어요.`,
+    ...othersLine(move, otherMoves(puzzle), "백이 살아요"),
+  );
+  return out;
+}
+
+/**
+ * 옥집: 정답 뒤 백의 눈 모양 빈 자리 가운데 둘레가 끊긴 옥집과 진짜 눈, 백이 먼저 그 자리에 두면 두 눈으로 산다는 것
+ * (life-more.test.ts가 판마다 엔진으로 확인한다)
+ */
+function explainFalseEye(puzzle: Life, first: boolean): string[] {
+  const { board } = puzzleState(puzzle);
+  const area = puzzle.area.map(at);
+  const right = solutionOf(puzzle);
+  const move = named(right);
+  const out: string[] = [];
+  const mine = tryPlace(board, right, 1);
+  if (!mine.ok) return out;
+  const eyes = area.filter((p) => eyeShaped(mine.board, p, 2));
+  const fake = eyes.filter((p) => chainsAround(mine.board, p) >= 2);
+  const real = eyes.filter((p) => chainsAround(mine.board, p) === 1);
+  if (first)
+    out.push(
+      "눈 모양 빈 자리라도 둘레 백 돌이 끊겨 있으면, 끊긴 한쪽이 단수가 될 때 백이 그 자리에 두어 이어야 해서 눈이 사라져요.",
+    );
+  const fakeLine = `흑이 ${move}에 두면 ${topic(listNames(fake))} 사방이 백 돌로 막혔지만 둘레 백 돌이 끊긴 채 남아 옥집이 돼요.`;
+  out.push(
+    real.length === 1
+      ? `${fakeLine} 진짜 눈은 ${listNames(real)} 하나뿐이라, 백은 두 눈을 만들 수 없어 잡혀요.`
+      : fakeLine,
+  );
+  const theirs = tryPlace(board, right, 2);
+  if (theirs.ok) {
+    const joined = fake.every((p) => chainsAround(theirs.board, p) === 1);
+    const eyesThen = area.filter((p) => eyeShaped(theirs.board, p, 2));
+    out.push(
+      joined
+        ? `백이 먼저 ${move}에 두면 끊긴 곳이 이어져 ${listNames(eyesThen)} 두 눈으로 살아요.`
+        : `백이 먼저 ${move}에 두면 ${listNames(eyesThen)} 두 눈으로 살아요.`,
+    );
+  }
+  out.push(...othersLine(move, otherMoves(puzzle), "백이 살아요"));
+  return out;
 }
 
 /** 「A1·B1」 */
@@ -741,6 +968,7 @@ function explainWiden(puzzle: Life, first: boolean): string[] {
 // ── 수상전 ──────────────────────────────────────────────
 
 type Race = Extract<BadukPuzzle, { kind: "race" }>;
+type RaceEyes = Race & { eyes: NonNullable<Race["eyes"]> };
 
 /**
  * 수상전: 두 무리의 공배와 공동 공배, 정답이 백 무리에만 붙은 바깥 공배라는 것, 다른 자리에 두면 백이 먼저 흑 무리를 따낸다는 것
@@ -779,6 +1007,127 @@ function explainRace(puzzle: Race, first: boolean): string[] {
         ? `${orText(others)}에 두면 백이 먼저 흑 무리를 따내요.`
         : `${others.join("·")} 가운데 어디에 두어도 백이 먼저 흑 무리를 따내요.`,
     );
+  return out;
+}
+
+/**
+ * 수상전 응용(끝까지 두어 따내기): 처음 공배와 공동 공배, 첫 수 갈래(길목 막기·끊기·수 늘리기)의 까닭,
+ * 그다음 바깥 공배부터 메워 백이 먼저 단수가 되고 공동 공배를 마지막에 메워 따낸다는 것.
+ * 사실은 처음 판에서 센 값이고(`raceApplyFacts`), race-apply.test.ts가 모든 맞는 수순에서 다시 확인한다
+ */
+function explainRaceApply(puzzle: RaceApply, first: boolean): string[] {
+  const f = raceApplyFacts(puzzle);
+  const move = named(f.first);
+  const shared = listNames(f.shared);
+  const out: string[] = [
+    `${puzzle.mine} 흑 무리의 공배는 ${listNames(f.black)} ${libsText(f.black.length)}, △ 백 무리의 공배는 ${listNames(f.white)} ${copula(libsText(f.white.length))}. 그 가운데 ${subj(shared)} 두 무리가 함께 쓰는 공동 공배예요.`,
+  ];
+  if (puzzle.playOut === "block")
+    out.push(
+      `${topic(move)} 백이 넓은 빈 곳으로 나갈 길목이에요. 백이 먼저 ${ro(move)} 나가면 흑이 잡을 수 없어, ${obj(move)} 먼저 막았어요.`,
+    );
+  else if (puzzle.playOut === "cut")
+    out.push(
+      `${topic(move)} △ 백 무리가 약한 백 돌 ${wa(listNames(f.weak))} 이어지는 곳이에요. 백이 먼저 이으면 백 공배가 ${places(f.white.length)}에서 ${ro(places(f.libsAfter))} 늘어 흑이 잡을 수 없어, ${move}에 먼저 두어 끊었어요.`,
+    );
+  else {
+    out.push(
+      `${topic(move)} 흑 무리를 약한 흑 돌 ${wa(listNames(f.weak))} 잇는 수 늘리기 자리예요. 이으면 흑 공배가 ${places(f.black.length)}에서 ${ro(places(f.libsAfter))} 늘어요. 백이 먼저 ${move}에 두면 흑이 잡혀요.`,
+    );
+  }
+  for (const { late, early } of f.selfAtari)
+    out.push(
+      `${named(late)}에 먼저 두면 메운 흑 돌이 스스로 단수가 되어 백이 따낼 수 있어요. 그래서 ${named(early)}부터 메워요.`,
+    );
+  out.push(
+    `그다음 백의 바깥 공배 ${obj(listNames(f.outside))} 메우자 백 무리가 먼저 단수가 됐어요. 공동 공배 ${topic(shared)} 마지막에 메워 백 ${obj(points(f.stones))} 따냈어요.`,
+  );
+  if (first)
+    out.push(
+      "바깥 공배가 남았을 때 공동 공배부터 메우면 흑 공배도 함께 줄어, 백이 먼저 흑 무리를 따내요.",
+    );
+  return out;
+}
+
+/**
+ * 한 무리의 수를 이루는 것과 모두 더한 수: 「공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」,
+ * 「눈 C1·D1·C2·D2 네 칸(큰 눈이라 다섯 수), 모두 다섯 수」. 단원 글(study-lessons.ts)도 같은 꼴로 쓴다
+ */
+export function raceTallyWords(t: RaceTally, side: Stone): string {
+  const own = side === 1 ? t.libs.black : t.libs.white;
+  const enemy = side === 1 ? t.libs.white : t.libs.black;
+  const total = side === 1 ? t.black : t.white;
+  const parts: string[] = [];
+  if (own.outside.length > 0) parts.push(`바깥 공배 ${listNames(own.outside)}`);
+  // 유가무가: 상대에게만 눈이 있으면 공동 공배는 내 수가 아니다
+  const sharedMine = !(enemy.eye.length > 0 && own.eye.length === 0);
+  if (t.libs.shared.length > 0 && sharedMine)
+    parts.push(`공동 공배 ${listNames(t.libs.shared)}`);
+  if (own.eye.length > 0) {
+    const eyeMoves = eyeLiberties(own, FULL_RULES) ?? 0;
+    parts.push(
+      own.eye.length > 3
+        ? `눈 ${listNames(own.eye)} ${cells(own.eye.length)}(큰 눈이라 ${movesText(eyeMoves)})`
+        : `눈 ${listNames(own.eye)} ${cells(own.eye.length)}`,
+    );
+  }
+  if (parts.length === 0) {
+    if (total !== 0) throw new Error("셀 것이 없는데 수가 있다");
+    return "셀 공배가 없어 0수";
+  }
+  return `${parts.join(", ")}, 모두 ${movesText(total)}`;
+}
+
+/** 「흑은 공동 공배 A9·D7, 눈 B7 한 칸, 모두 세 수」 */
+const tallyText = (t: RaceTally, side: Stone) =>
+  `${side === 1 ? "흑은" : "백은"} ${raceTallyWords(t, side)}`;
+
+/**
+ * 유가무가·큰 눈(판단 문제): 흑이 먼저 둘 때 두 무리의 공배와 수, 그 개념으로 센 까닭, 누가 먼저 따내나, 그 개념을 모르고 세면 무엇이 달라지나.
+ * 수는 race-eyes.ts `judgeByCount`가 센다. 이 판단이 엔진 읽기와 같은지는 bench race-eyes.strength.ts가 본다
+ */
+function explainRaceEyes(puzzle: RaceEyes): string[] {
+  const { board } = puzzleState(puzzle);
+  const prob = raceProblem(puzzle);
+  const { concept } = puzzle.eyes;
+  const j = judgeByCount(board, prob);
+  const naive = judgeByCount(
+    board,
+    prob,
+    concept === "yugamuga"
+      ? { ...FULL_RULES, yugamuga: false }
+      : { ...FULL_RULES, bigEye: false },
+  );
+  const eyeSide = j.libs.black.eye.length > 0 ? 1 : 2;
+  const eyeName = eyeSide === 1 ? "흑" : "백";
+  const otherName = eyeSide === 1 ? "백" : "흑";
+  const eyeCells = eyeSide === 1 ? j.libs.black.eye : j.libs.white.eye;
+  // 첫 줄은 두 무리의 수와 누가 먼저 따내나(자리를 짚으니 묶음 안에서 겹치지 않는다)
+  const winner =
+    j.winner === 1
+      ? "흑 차례이고 흑 수가 백 수보다 적지 않아 흑이 먼저 따내요."
+      : "흑이 먼저 두어도 흑 수가 백 수보다 적어 백이 먼저 따내요.";
+  const out = [
+    `${copula(tallyText(j, 1))}. ${copula(tallyText(j, 2))}. ${winner}`,
+  ];
+  if (concept === "yugamuga")
+    out.push(
+      `${eyeName}에만 눈 ${subj(listNames(eyeCells))} 있어 공동 공배 ${topic(listNames(j.libs.shared))} ${eyeName} 수로만 세요.`,
+    );
+  else
+    out.push(
+      `${eyeName}의 눈 ${topic(listNames(eyeCells))} 네모 모양 네 칸이라 칸 수보다 많은 다섯 수예요.`,
+    );
+  const naiveCount = (s: Stone) => (s === 1 ? naive.black : naive.white);
+  const misjudged =
+    naive.winner !== j.winner
+      ? ` 그러면 ${subj(naive.winner === 1 ? "흑" : "백")} 먼저 따낸다고 잘못 보게 돼요.`
+      : "";
+  out.push(
+    concept === "yugamuga"
+      ? `유가무가를 모르고 공동 공배 ${obj(listNames(j.libs.shared))} ${otherName} 수에도 세면 ${otherName} 수를 ${ro(movesText(naiveCount(eyeSide === 1 ? 2 : 1)))} 세게 돼요.${misjudged}`
+      : `큰 눈을 모르고 ${eyeName}의 네 칸 눈 ${obj(listNames(eyeCells))} 칸 수대로 세면 ${eyeName} 수를 ${ro(movesText(naiveCount(eyeSide)))} 세게 돼요.${misjudged}`,
+  );
   return out;
 }
 
@@ -994,7 +1343,7 @@ function endgameConcept(puzzle: Endgame): string[] {
       const others = rest.map((s) => s.label).join("·");
       return [
         `${sol}에 백이 두면 흑 ${subj(points(mine.theirs.stones))} 단수가 되어, 흑은 ${reply(mine.theirs.replies)}에 이어 받아야 해요. 백의 선수 자리예요.`,
-        `흑이 먼저 ${mine.label}에 막는 수는 백 돌을 단수로 몰지 않아 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
+        `흑이 먼저 ${mine.label}에 막는 수는 백 돌을 단수로 만들지 않아 후수예요. 그래도 백의 선수를 없애요. 이렇게 상대의 선수 자리를 먼저 막는 후수 끝내기가 역끝내기예요.`,
         `${others}부터 두면 백이 ${mine.label}에 선수로 두고, 흑이 ${reply(mine.theirs.replies)}에 받으면 다시 백 차례라 백이 남은 한 곳도 가져가요. ${mine.label}부터 막으면 백이 ${placeName(puzzle, line.white)}에 둔 뒤 흑이 ${placeName(puzzle, line.black)}까지 둬, 세 곳 가운데 두 곳을 흑이 가져요.`,
       ];
     }
@@ -1120,7 +1469,6 @@ function compareConcept(puzzle: Endgame): string[] {
   const { rev, big, small } = c;
   const reply = rev.theirs.replies.map(named).join("·");
   const sum = rev.size + small.size;
-  // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
   // 작은 후수가 역끝내기와 크기가 같은 판에서만 「두 배」라고 말한다
   const twice =
     small.size === rev.size

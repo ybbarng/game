@@ -1,7 +1,8 @@
 import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
-
+import { slotFaults } from "@/tutorial/answer-slots";
+import { FINGER_DRILLS } from "./fingers";
 import { COURSES } from "./index";
 import {
   allHits,
@@ -196,6 +197,25 @@ describe("핑거 트릭 손가락 고르기", () => {
     });
     expect(new Set(at).size).toBeGreaterThan(1);
   });
+
+  it.each(FINGER_DRILLS.map((d) => [d.id, d] as const))(
+    "%s: 공식 한 벌의 답 자리는 고르고, 앞 수의 답 자리로 찍어도 3분의 1 넘게 틀린다(공용 slotFaults)",
+    (id, drill) => {
+      const moves = drill.alg.split(" ");
+      const hands = drill.fingers.split(" ");
+      const at = moves.map((_, r) => {
+        const q = fingerQuiz(moves, hands, r);
+        return q.choices.indexOf(q.answer);
+      });
+      expect(
+        slotFaults(
+          id,
+          at,
+          at.map(() => 3),
+        ),
+      ).toEqual([]);
+    },
+  );
 });
 
 describe("한 수 해 보기", () => {

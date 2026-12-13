@@ -85,6 +85,41 @@ export function candidatesFor(
   );
 }
 
+/** 답 묶음 하나: 이 답이 나오는 후보들 */
+export interface AnswerGroup {
+  score: Score;
+  numbers: string[];
+}
+
+/**
+ * 답 묶음: `guess`를 물었을 때 `candidates`를 「그 수가 비밀 수라면 나올 답」끼리 나눈 것
+ * (docs/60-curriculum-baseball.md 0절). 빈 묶음은 빼고, 스트라이크 수 → 볼 수 차례로 돌려준다.
+ * 묶음 안의 수는 `candidates`의 차례를 지킨다
+ */
+export function partitionOf(
+  guess: string,
+  candidates: readonly string[],
+): AnswerGroup[] {
+  const width = guess.length + 1;
+  const slots: (string[] | undefined)[] = new Array(width * width);
+  for (const n of candidates) {
+    const { strikes, balls } = score(n, guess);
+    const at = strikes * width + balls;
+    const slot = slots[at];
+    if (slot) slot.push(n);
+    else slots[at] = [n];
+  }
+  const out: AnswerGroup[] = [];
+  slots.forEach((numbers, at) => {
+    if (numbers)
+      out.push({
+        score: { strikes: Math.floor(at / width), balls: at % width },
+        numbers,
+      });
+  });
+  return out;
+}
+
 /** 단서들과 어긋나지 않는 수가 하나라도 있나(없으면 답 가운데 거짓이 있다) */
 export function hasCandidate(
   rules: Pick<BaseballRules, "digits" | "zero">,

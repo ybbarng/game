@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { Dialog } from "../Dialog";
 import { HIT_AREA } from "../hit-area";
 import { ActionButton, CardPicker } from "../panels/common";
+import { ToggleSwitch } from "../ToggleSwitch";
 import {
   BOOL_GROUPS,
   DEAL_MISS_FIELDS,
@@ -29,18 +30,16 @@ function Toggle({
   hint?: string | undefined;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 py-1.5">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
-      />
+    <ToggleSwitch
+      on={checked}
+      onChange={onChange}
+      className="-mx-2 flex w-[calc(100%+1rem)] justify-between gap-3 py-1.5 text-left"
+    >
       <span className="text-sm">
         {label}
         {hint && <span className="block text-xs opacity-55">{hint}</span>}
       </span>
-    </label>
+    </ToggleSwitch>
   );
 }
 
@@ -202,7 +201,7 @@ export function RuleEditor({
             />
           ))}
           {group.title === "점수 배수" && rules.doubleForReverseRun && (
-            <div className="mt-1 pl-7">
+            <div className="mt-1">
               <p className="mb-1 text-xs opacity-60">백런 조건</p>
               <Choice
                 value={rules.reverseRunCondition}

@@ -116,7 +116,7 @@ test(
     await page.getByRole("button", { name: "초고수", exact: true }).click();
     await page.locator("[data-cube-vs-delay]").selectOption("8");
     await page.locator("[data-cube-vs-goal]").selectOption("layer1");
-    await page.getByLabel("15초 살펴보기").uncheck();
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
     await shot(page, "handicap-setup", info.project.name);
     await page.locator("[data-cube-vs-start]").click();
 
@@ -183,7 +183,7 @@ test(
       "1:00.00",
     );
     await expect(page.locator("[data-cube-vs-goal]")).toHaveCount(0);
-    await page.getByLabel("15초 살펴보기").uncheck();
+    await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
     const scramble = await startPaused(page);
     await stageFits(page, info.project.name);
     await solveFirst(page, scramble);

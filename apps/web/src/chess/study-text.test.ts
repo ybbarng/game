@@ -68,7 +68,9 @@ describe("체스 수 배우기 글 말투", () => {
   });
 
   it("엔드게임 묶음 소개·단원 쪽 글·방법 단계 설명이 해요체 + 마침표다", () => {
-    const pieces = ["Q", "R", "RR", "P"] as const;
+    // 묶음 목록에서 읽어 새 끝내기 단원도 저절로 본다
+    const pieces = ENDGAME_SETS.map((s) => s.piece);
+    expect(pieces).toContain("PH");
     expect(
       toneProblems([
         ...ENDGAME_SETS.map((s) => s.summary),

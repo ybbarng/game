@@ -9,18 +9,27 @@ import {
 } from "@game/baduk-engine";
 
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "../src/baduk/puzzles";
+import { eyesQuestions } from "../src/baduk/race-eyes-quiz";
 import {
   defenseFor,
   endgameArea,
+  judgeEyesMove,
   puzzleState,
+  raceProblem,
   spotMoveOf,
   spotsOf,
   targetOf,
+  targetsOf,
 } from "../src/baduk/study";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  middotSplits,
+  openBracketSplits,
+} from "./word-wrap";
 
 /** 9줄 판과 가장자리 여백(BadukBoard의 BADUK_PAD) */
 const SIZE = 9;
@@ -231,6 +240,38 @@ test(
     });
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(page.getByText("단원 완료!")).toBeVisible();
+  },
+);
+
+test(
+  "바둑 배우기: 「위·아래·왼쪽·오른쪽」의 가운뎃점과 「활로(숨 쉴 곳)」의 여는 괄호는 앞 낱말과 다른 줄로 떨어지지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 배우기 글은 모든 게임이 공통 RichText로 그린다. 글 폭을 바꿔 가며 재므로 화면 크기 하나로 본다
+    await page.goto("/baduk");
+    await page.getByRole("button", { name: /바둑 배우기/ }).click();
+    await page.getByRole("button", { name: /바둑은 어떤 게임/ }).click();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    const line = page.locator("p", { hasText: "왼쪽·오른쪽의 빈 점을" });
+    await expect(line).toHaveCount(1);
+    const seen = await middotSplits(line, everyPixel(120, 400));
+    expect(seen.checked, "「·」 자리를 하나도 재지 않았다").toBeGreaterThan(0);
+    expect(seen.split).toEqual([]);
+    // 「·」 뒤는 줄바꿈 자리로 남아 「위·아래·왼쪽·오른쪽의」가 좁은 폭에서도 넘치지 않는다
+    expect(
+      seen.after,
+      "「·」 뒤에서 한 번도 줄이 바뀌지 않았다",
+    ).toBeGreaterThan(0);
+    // 「활로 / (숨 쉴 곳)라고」처럼 풀이 괄호가 앞 낱말과 갈리지 않는다
+    const open = await openBracketSplits(line, everyPixel(120, 400));
+    expect(open.checked, "여는 괄호 자리를 하나도 재지 않았다").toBeGreaterThan(
+      0,
+    );
+    expect(open.split).toEqual([]);
+    await line.evaluate((el) => {
+      (el as HTMLElement).style.maxWidth = "160px";
+    });
+    await page.screenshot({ path: info.outputPath("baduk-middot.png") });
   },
 );
 
@@ -467,7 +508,7 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
   await expect(
     page.getByRole("heading", { level: 1, name: "중반: 싸움" }),
   ).toBeVisible();
-  const race = page.getByRole("region", { name: "수상전" });
+  const race = page.getByRole("region", { name: "수상전", exact: true });
   await race.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText("수상전이에요. △ 백 무리를 먼저 따내세요.");
@@ -487,6 +528,318 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
     "data-unit-state",
     "open",
   );
+});
+
+/** 양단수 문제에서 백이 화면과 같이 한쪽을 살린 뒤 흑이 따낼 자리(남은 쪽의 하나뿐인 활로) */
+function doubleAtariFinish(id: string): string {
+  const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (q) => q.id === id,
+  ) as BadukPuzzle;
+  const mine = playStep(puzzleState(p), 0, {
+    type: "place",
+    at: pointAt(p.solution, SIZE),
+  });
+  if (!mine.ok) throw new Error(mine.error);
+  const theirs = playStep(mine.state, 1, defenseFor(p, mine.state, 0));
+  if (!theirs.ok) throw new Error(theirs.error);
+  const after = theirs.state.board;
+  for (const t of targetsOf(p)) {
+    const libs = after[t] === 2 ? groupOf(after, t).liberties : [];
+    if (libs.length === 1) return pointName(libs[0] as number, SIZE);
+  }
+  throw new Error("단수인 무리가 없다");
+}
+
+test("바둑 수 배우기 양단수(수읽기와 맥): 한쪽만 단수를 치면 틀리고, 두 백 무리 사이에 두면 백이 한쪽을 살린 뒤 남은 쪽을 따낸다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "tactics");
+  const set = page.getByRole("region", { name: "양단수" });
+  await expect(set.getByText(/양단수라고 해요/)).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("양단수로 △ 백 돌 가운데 하나를 따내세요.");
+  // △ 표시가 두 무리 모두에
+  await expect(board(page).locator("text", { hasText: "△" })).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("baduk-double-atari.png") });
+  // E4 한쪽만 단수(F4)
+  await placeAt(page, "F4", touch);
+  await expect(status).toHaveText("그 수로는 못 따내요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await placeAt(page, "E3", touch);
+  await expect(status).toHaveText("백이 한쪽을 살렸어요. 남은 쪽을 따내세요.");
+  await placeAt(page, doubleAtariFinish("double-atari-1"), touch);
+  await expect(status).toHaveText("따냈어요!");
+  await expect(page.getByText(/둘 다 단수가 돼요/)).toBeVisible();
+  await expect(page.getByText(/남은 쪽 .* 따냈어요/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-double-atari-solved.png"),
+    fullPage: true,
+  });
+});
+
+test("바둑 수 배우기 수상전 응용(중반): 길목 H2를 막은 뒤 공동 공배 E1을 먼저 메우면 틀리고, 바깥 공배 G1 뒤 E1로 끝까지 두어 따낸다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "middle");
+  const set = page.getByRole("region", { name: "수상전 응용" });
+  await expect(set.getByText(/수 늘리기라고 해요/)).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("수상전을 끝까지 두어 △ 백 무리를 따내세요.");
+  await page.screenshot({ path: info.outputPath("baduk-race-apply.png") });
+  const follow = "백이 흑 공배를 메웠어요. 계속 두어 △ 백 무리를 따내세요.";
+  // 길목 H2를 막으면 백이 흑 공배를 메운다. 그다음 공동 공배 E1을 먼저 메우면 진다
+  await placeAt(page, "H2", touch);
+  await expect(status).toHaveText(follow);
+  await placeAt(page, "E1", touch);
+  await expect(status).toHaveText("그 수로는 백이 먼저 흑 무리를 따내요.");
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  await placeAt(page, "H2", touch);
+  await expect(status).toHaveText(follow);
+  await placeAt(page, "G1", touch);
+  await expect(status).toHaveText(follow);
+  await placeAt(page, "E1", touch);
+  await expect(status).toHaveText("수상전을 끝까지 두어 이겼어요!");
+  await expect(
+    page.getByText(/H2는 백이 넓은 빈 곳으로 나갈 길목/),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-race-apply-solved.png"),
+    fullPage: true,
+  });
+});
+
+test("바둑 수 배우기 수상전 응용 8번: 메운 돌이 스스로 단수가 되는 바깥 공배를 먼저 메우면 그 까닭을 알린다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  // 1~7번을 푼 기록을 넣어 「이어 풀기」가 8번을 연다
+  await page.goto("/baduk");
+  await page.evaluate(
+    (value) => {
+      localStorage.setItem("baduk-study", value);
+    },
+    JSON.stringify({
+      state: {
+        records: Object.fromEntries(
+          [1, 2, 3, 4, 5, 6, 7].map((i) => [
+            `race-apply-${i}`,
+            { solvedAt: Date.now(), misses: 0 },
+          ]),
+        ),
+      },
+      version: 0,
+    }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "middle");
+  await page
+    .getByRole("region", { name: "수상전 응용" })
+    .getByRole("button", { name: "이어 풀기" })
+    .click();
+  await expect(page.getByText("수상전 응용 8/8")).toBeVisible();
+  const status = page.getByRole("status");
+  await placeAt(page, "G3", touch);
+  await expect(status).toHaveText(
+    "백이 흑 공배를 메웠어요. 계속 두어 △ 백 무리를 따내세요.",
+  );
+  // J3을 J2보다 먼저 메우면 J3 흑 돌이 단수가 된다(흑이 이기더라도 틀린 수)
+  await placeAt(page, "J3", touch);
+  await expect(status).toHaveText(
+    "그 자리를 지금 메우면 메운 흑 돌이 단수가 되어 백이 따낼 수 있어요.",
+  );
+  await page.screenshot({
+    path: info.outputPath("baduk-race-apply-self-atari.png"),
+  });
+});
+
+/** 유가무가·큰 눈 문제의 판단 물음 셋(묶음 차례로 보기를 만든다) */
+function raceEyesQuestions(id: string) {
+  const set = BADUK_PUZZLE_SETS.find((s) => s.id === "race-eyes");
+  const p = set?.puzzles.find((q) => q.id === id);
+  if (p?.kind !== "race" || !p.eyes)
+    throw new Error(`${id}: 판단 문제가 아니다`);
+  return eyesQuestions({ ...p, eyes: p.eyes }, set?.puzzles ?? []);
+}
+
+/**
+ * 유가무가·큰 눈 끝까지 두기: 판정이 맞다고 하는 수 가운데 정한 자리 차례로 첫 것을 두어 따낸 흑 수.
+ * `first`를 주면 첫 수는 그 수로 둔다(정답 보기가 두는 수)
+ */
+function raceEyesLine(id: string, first?: string): string[] {
+  const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
+    (q) => q.id === id,
+  );
+  if (p?.kind !== "race") throw new Error(`${id}: 수상전이 아니다`);
+  let state = puzzleState(p);
+  const line: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    const move =
+      i === 0 && first !== undefined
+        ? raceProblem(p).area.find((m) => pointName(m, SIZE) === first)
+        : raceProblem(p).area.find(
+            (m) =>
+              state.board[m] === 0 &&
+              judgeEyesMove(p, state, m, i).verdict !== "wrong",
+          );
+    if (move === undefined) throw new Error(`${id}: ${i + 1}수째 둘 수가 없다`);
+    line.push(pointName(move, SIZE));
+    if (judgeEyesMove(p, state, move, i).verdict === "solved") return line;
+    const mine = playStep(state, 0, { type: "place", at: move });
+    if (!mine.ok) throw new Error(mine.error);
+    const theirs = playStep(mine.state, 1, defenseFor(p, mine.state, i));
+    if (!theirs.ok) throw new Error(theirs.error);
+    state = theirs.state;
+  }
+  throw new Error(`${id}: 30수 안에 따내지 못했다`);
+}
+
+/** 판단 물음 하나의 보기 단추(같은 보기 글이 다른 물음에도 있어 물음 줄로 좁힌다) */
+const quizOption = (page: Page, question: string, option: string) =>
+  page
+    .locator("p", { hasText: question })
+    .locator("xpath=..")
+    .getByRole("button", { name: option, exact: true });
+
+test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단을 맞힌 뒤 흑이 따내는 판은 끝까지 두고, 백이 따내는 판은 판단으로 푼다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  await page.goto("/baduk");
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "middle");
+  const set = page.getByRole("region", { name: "유가무가·큰 눈" });
+  await expect(set.getByText(/유가무가라고 해요/)).toBeVisible();
+  await set.getByRole("button", { name: "풀기 시작" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "흑이 먼저 둘 때 □ 흑 무리와 △ 백 무리의 수를 세고, 누가 먼저 따낼지 골라요.",
+  );
+  await page.screenshot({ path: info.outputPath("baduk-race-eyes.png") });
+  // 1번: 물음은 차례로 열린다. 흑 수를 맞혀야 백 수가, 백 수를 맞혀야 누가 따내나가 보인다
+  const first = raceEyesQuestions("race-eyes-1");
+  const [blackQ, whiteQ, winnerQ] = first;
+  if (!blackQ || !whiteQ || !winnerQ) throw new Error("물음이 셋이 아니다");
+  await expect(page.locator("p", { hasText: whiteQ.q })).toHaveCount(0);
+  await quizOption(
+    page,
+    blackQ.q,
+    blackQ.options[blackQ.answer] as string,
+  ).click();
+  // 백 수를 유가무가를 모르고 센 값(공동 공배를 더한 4수)으로 고르면 틀리고, 틀림이 기록에 남는다
+  await quizOption(page, whiteQ.q, "4수").click();
+  await expect(page.getByText("다시 세어 봐요.")).toBeVisible();
+  await expect(page.locator("p", { hasText: winnerQ.q })).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("baduk-study") ?? "{}").state
+            ?.records?.["race-eyes-1"]?.misses,
+      ),
+    )
+    .toBe(1);
+  for (const q of [whiteQ, winnerQ])
+    await quizOption(page, q.q, q.options[q.answer] as string).click();
+  await expect(status).toHaveText(
+    "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
+  );
+  const line = raceEyesLine("race-eyes-1");
+  for (const [i, move] of line.entries()) {
+    await placeAt(page, move, touch);
+    await expect(status).toHaveText(
+      i === line.length - 1
+        ? "수상전을 끝까지 두어 이겼어요!"
+        : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+    );
+  }
+  await expect(page.getByText(/유가무가를 모르고 공동 공배/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-race-eyes-solved.png"),
+    fullPage: true,
+  });
+  // 2번: 백이 따내는 판은 판단을 맞히면 푼 것이다
+  await page.getByRole("button", { name: "다음 문제" }).click();
+  await expect(page.getByText("유가무가·큰 눈 2/8")).toBeVisible();
+  for (const q of raceEyesQuestions("race-eyes-2"))
+    await quizOption(page, q.q, q.options[q.answer] as string).click();
+  await expect(status).toHaveText("수를 바르게 세어 판단했어요!");
+  await expect(page.getByText(/흑이 먼저 두어도 흑 수가/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("baduk-race-eyes-judged.png"),
+    fullPage: true,
+  });
+});
+
+test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「정답 보기」가 두는 첫 수(백 큰 눈 안)로 끝까지 두어 따낸다", async ({
+  page,
+}, info) => {
+  const touch = info.project.name.startsWith("phone");
+  // 1~6번을 푼 기록을 넣어 「이어 풀기」가 7번을 연다
+  await page.goto("/baduk");
+  await page.evaluate(
+    (value) => {
+      localStorage.setItem("baduk-study", value);
+    },
+    JSON.stringify({
+      state: {
+        records: Object.fromEntries(
+          [1, 2, 3, 4, 5, 6].map((i) => [
+            `race-eyes-${i}`,
+            { solvedAt: Date.now(), misses: 0 },
+          ]),
+        ),
+      },
+      version: 0,
+    }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /바둑 배우기/ }).click();
+  await page.getByRole("button", { name: /수 배우기/ }).click();
+  await openStudyUnit(page, "middle");
+  await page
+    .getByRole("region", { name: "유가무가·큰 눈" })
+    .getByRole("button", { name: "이어 풀기" })
+    .click();
+  await expect(page.getByText("유가무가·큰 눈 7/8")).toBeVisible();
+  for (const q of raceEyesQuestions("race-eyes-7"))
+    await quizOption(page, q.q, q.options[q.answer] as string).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(
+    "판단대로 흑이 먼저 따내요. 끝까지 두어 △ 백 무리를 따내세요.",
+  );
+  // 정답 보기가 겨눈 수를 「여기 두기」로 그대로 둔다(지는 수를 가리키면 여기서 틀린다)
+  await page.getByRole("button", { name: "정답 보기" }).click();
+  await page.getByRole("button", { name: "여기 두기" }).click();
+  const line = raceEyesLine("race-eyes-7", "E8");
+  await expect(status).toHaveText(
+    "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+  );
+  for (const [i, move] of line.entries()) {
+    if (i === 0) continue;
+    await placeAt(page, move, touch);
+    await expect(status).toHaveText(
+      i === line.length - 1
+        ? "수상전을 끝까지 두어 이겼어요!"
+        : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+    );
+  }
+  await page.screenshot({
+    path: info.outputPath("baduk-race-eyes-7-solved.png"),
+    fullPage: true,
+  });
 });
 
 /** 수 배우기 단원 목록에서 단원 하나를 연다(docs/25 7절 단원 짜임) */
@@ -738,7 +1091,7 @@ test(
     await openStudyUnit(page, "endgame");
     const status = page.getByRole("status");
 
-    // 끝내기 단원: 설명 아홉 → 퀴즈 다섯 → 끝
+    // 끝내기 단원: 설명 열둘 → 퀴즈 다섯 → 끝
     const lessons = page.getByRole("region", { name: "단원 읽기" });
     await lessons.getByRole("button", { name: "끝내기 기초" }).click();
     await expect(page.getByRole("heading", { name: "끝내기란" })).toBeVisible();
@@ -750,6 +1103,9 @@ test(
       "상대의 선수 자리",
       "누가 두어도 선수인 곳",
       "역끝내기냐 큰 후수냐",
+      "백의 선수 자리를 후수로 세면",
+      "곳이 넷이면",
+      "선수를 두고 받으면",
       "어디부터 둘까",
     ]) {
       await page.getByRole("button", { name: "다음", exact: true }).click();
@@ -759,6 +1115,9 @@ test(
         title === "상대의 선수 자리" ||
         title === "누가 두어도 선수인 곳" ||
         title === "역끝내기냐 큰 후수냐" ||
+        title === "곳이 넷이면" ||
+        title === "선수를 두고 받으면" ||
+        title === "백의 선수 자리를 후수로 세면" ||
         title === "어디부터 둘까"
       )
         await page.screenshot({

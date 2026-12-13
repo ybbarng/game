@@ -19,7 +19,6 @@ import {
   pendingSeats,
   type RoundResult,
   replay,
-  score,
   step,
   viewOf,
 } from "@game/baseball-engine";
@@ -28,6 +27,7 @@ import type { Commentary, GameKit, KitStats, Verdict } from "@/game/kit";
 import { topic } from "@/lib/josa";
 import { anyRound, countRounds } from "@/stats/achievements";
 import type { RoundRecord } from "@/stats/records";
+import { averageLeftOf } from "./answer-groups";
 
 export type BaseballKit = GameKit<
   BaseballRules,
@@ -134,25 +134,6 @@ export const baseballStats: KitStats<BaseballView, GameEvent> = {
   },
 };
 
-/** 이 추측을 물으면 남는 후보 수의 평균(Σnᵢ²/N) */
-export function expectedLeft(
-  candidates: readonly string[],
-  guess: string,
-  digits: number,
-): number {
-  if (candidates.length === 0) return 0;
-  const buckets = new Map<string, number>();
-  for (const c of candidates) {
-    const s = score(c, guess);
-    if (s.strikes === digits) continue;
-    const key = `${s.strikes}-${s.balls}`;
-    buckets.set(key, (buckets.get(key) ?? 0) + 1);
-  }
-  let sum = 0;
-  for (const n of buckets.values()) sum += n * n;
-  return sum / candidates.length;
-}
-
 function verdictOf(mine: number, best: number, candidate: boolean): Verdict {
   if (mine <= best * 1.05 + 0.01) return "good";
   if (mine <= best * 1.6 + 0.5) return candidate ? "good" : "fine";
@@ -183,9 +164,9 @@ export function explainBaseball(
   const view = viewOf(state, next.seat);
   const suggested = baseballExpertBot.decide(view, { seed: 1 });
   const bestGuess = suggested.type === "guess" ? suggested.guess : action.guess;
-  const digits = state.rules.digits;
-  const mine = expectedLeft(candidates, action.guess, digits);
-  const best = expectedLeft(candidates, bestGuess, digits);
+  // 배우기 중급과 같은 셈(평균 남는 후보, 맞히는 3S도 1개짜리 묶음)
+  const mine = averageLeftOf(action.guess, candidates);
+  const best = averageLeftOf(bestGuess, candidates);
   const candidate = candidates.includes(action.guess);
   const reasons = [
     `${topic(action.guess)} ${candidate ? "남은 후보 가운데 하나예요" : "이미 빠진 수라 답일 수 없어요"}. 이 수를 물으면 후보가 평균 ${mine.toFixed(1)}개 남아요.`,

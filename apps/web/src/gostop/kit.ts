@@ -30,6 +30,8 @@ import { obj } from "@/lib/josa";
 import { anyRound } from "@/stats/achievements";
 import type { RoundRecord } from "@/stats/records";
 
+import { CHOOSE_VERDICT, GO_STOP_VERDICT, playVerdictOf } from "./verdict";
+
 export type GostopKit = GameKit<
   GostopRules,
   GostopState,
@@ -144,12 +146,12 @@ export function explainGostop(
       verdict: "good",
       reasons: [`고수도 같은 수(${mine})를 둬요.`],
     };
-  let verdict: Verdict = "slip";
+  let verdict: Verdict = GO_STOP_VERDICT;
   if (kind === "play") {
     const t = tableOf(view, true);
     const loss = greedyValue(view, t, suggested) - greedyValue(view, t, action);
-    verdict = loss <= 0.3 ? "fine" : loss <= 1.2 ? "slip" : "bad";
-  } else if (kind === "choose") verdict = "fine";
+    verdict = playVerdictOf(loss);
+  } else if (kind === "choose") verdict = CHOOSE_VERDICT;
   return {
     situation,
     verdict,

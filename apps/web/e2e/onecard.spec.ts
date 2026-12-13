@@ -175,17 +175,27 @@ async function breaksAtSpaces(locator: Locator, what: string) {
 
 test("원카드 규칙·옵션: 설명 글이 낱말 중간에서 줄이 바뀌지 않고, 규칙은 더미를 잠깐 누르고 있어야 한다고 알린다", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/onecard");
   await ready(page);
   await page.getByRole("button", { name: "원카드는?" }).click();
-  const rules = page.locator("dd");
+  const rules = page.locator("dd:not([data-rule-table])");
   await expect(rules).toHaveCount(11);
   await expect(
     page.getByText(/더미는 손을 떼기 전에 잠깐 누르고 있어야 쳐져요/),
   ).toBeVisible();
   for (const [i, dd] of (await rules.all()).entries())
     await breaksAtSpaces(dd, `규칙 ${i + 1}번`);
+  // 「공격」 아래 받아치기 표: 맨 위 2·A·조커 세 줄 × 받아칠 카드 2·A·조커·그 밖 네 칸(값은 단위 시험이 엔진과 맞춘다)
+  const table = page.getByRole("table", { name: "받아치기 표" });
+  await expect(table).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table.locator("td[data-verdict]")).toHaveCount(12);
+  await expect(
+    table.locator("tbody tr").first().locator("td").nth(1),
+  ).toHaveText("같은 무늬만");
+  await table.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("onecard-counter-table.png") });
   await noOverflow(page);
   await page.getByRole("button", { name: "처음으로" }).click();
 

@@ -128,6 +128,7 @@ export function YutBoard({
   preview,
   onHover,
   onPick,
+  marks,
   className,
 }: {
   view: YutView;
@@ -138,6 +139,8 @@ export function YutBoard({
   preview: MoveOption | null;
   onHover?: (from: number | null) => void;
   onPick?: (from: number, pointerType: string) => void;
+  /** 배우기 퀴즈: 점에 붙이는 표시 글자(말이 선 점이면 말 옆에 붙인다) */
+  marks?: readonly { point: number; label: string }[];
   className?: string;
 }) {
   const motion = useMotion(view, events);
@@ -372,6 +375,26 @@ export function YutBoard({
           >
             <PieceToken side={s.side} count={count} size={tokenSize()} />
           </button>
+        );
+      })}
+
+      {/* 퀴즈 표시: 빈 점은 점 위에, 말이 선 점은 말 오른쪽 위에 */}
+      {marks?.map((m) => {
+        const onPiece = stacks.some((s) => s.point === m.point);
+        return (
+          <span
+            key={m.point}
+            data-mark={m.point}
+            className={cn(
+              "pointer-events-none absolute z-30 grid size-6 place-items-center rounded-full border-2 border-white bg-sky-500 font-black text-white text-xs shadow-md",
+              onPiece
+                ? "translate-x-1/4 -translate-y-[125%]"
+                : "-translate-x-1/2 -translate-y-1/2",
+            )}
+            style={at(m.point)}
+          >
+            {m.label}
+          </span>
         );
       })}
 
