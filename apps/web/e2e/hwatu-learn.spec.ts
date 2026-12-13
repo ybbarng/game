@@ -155,6 +155,36 @@ test("화투 열두 달: 위쪽 막대는 지금 몇 번째 쪽인지만큼 찬�
   await expectLessonPage(page, 3);
 });
 
+test("화투 열두 달: 퀴즈 쪽에서 나갔다가 다시 열면(페이지를 새로 열어도) 그 퀴즈를 답하기 전 모습으로 잇는다", async ({
+  page,
+}, info) => {
+  await page.goto("/gostop");
+  await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+  await lessonButton(page, "화투 열두 달").click();
+  for (let i = 0; i < 4; i++) await next(page);
+  const [firstAnswer = "", secondAnswer = ""] = MONTH_ANSWERS;
+  const first = page.getByRole("button", { name: firstAnswer, exact: true });
+  await first.click();
+  await expect(page.getByText("정답이에요!")).toBeVisible();
+  await page.getByRole("button", { name: "단원 나가기" }).click();
+
+  await lessonButton(page, "화투 열두 달").click();
+  await expectLessonPage(page, 5);
+  await expect(first).toBeEnabled();
+  await expect(page.getByText("정답이에요!")).toHaveCount(0);
+
+  await first.click();
+  await next(page);
+  await page.goto("/gostop");
+  await page.getByRole("button", { name: /고스톱 배우기/ }).click();
+  await lessonButton(page, "화투 열두 달").click();
+  await expectLessonPage(page, 6);
+  await expect(
+    page.getByRole("button", { name: secondAnswer, exact: true }),
+  ).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("months-resume.png") });
+});
+
 test("화투패 익히기: 카드가 많은 쪽도 넘치지 않고 글은 낱말 경계에서 줄이 바뀐다", async ({
   page,
 }, info) => {
