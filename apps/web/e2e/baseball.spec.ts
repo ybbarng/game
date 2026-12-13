@@ -31,6 +31,9 @@ const SEED = 1;
  */
 const MY_SECRET = "586";
 
+/** 배우기 실전 단원 미션 판 씨앗(`?seed=`, 미션마다 이 씨앗으로 판을 연다). 고른 까닭은 그 시험의 주석 */
+const LEARN_SEED = 9;
+
 const status = (page: Page) => page.getByRole("status").first();
 /** 게임이 끝나면 혼자 하기·온라인 모두 「처음으로」가 뜬다(「다시 하기」는 혼자 하기만) */
 const over = (page: Page) => page.getByRole("button", { name: "처음으로" });
@@ -751,10 +754,13 @@ async function askCandidate(page: Page, touch: boolean): Promise<boolean> {
 }
 
 test(
-  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제와 평균과 최악 여섯 문제가 이어진다",
+  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제와 평균과 최악 여섯 문제, 6번 안에·고수와 한 판 미션이 이어지고 단원을 마친다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    await page.goto("/baseball");
+    // 미션 판 씨앗을 주소로 정한다(`Math.random`을 덮지 않는다, 고정 규칙 4절). 씨앗 9면 컴퓨터 비밀은 남은 후보 가운데 가장
+    // 작은 수를 차례로 물어 4번째에 맞고, 고수와 한 판은 내가 선공이라 내 비밀 586으로 같은 풀이를 하면 4번째에 맞혀 이긴다
+    // (2026-12-13 단위 시험과 같은 LocalMatch로 씨앗 1~60을 두어 고름)
+    await page.goto(`/baseball?seed=${LEARN_SEED}`);
     await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
     // 단원은 잠그지 않으니 실전부터 바로 연다
     await page.getByRole("button", { name: /실전/ }).click();
@@ -762,7 +768,7 @@ test(
       page.getByRole("button", { name: "다음", exact: true }).click();
     await next();
     await page.getByRole("button", { name: "미션 시작" }).click();
-    // 컴퓨터 비밀은 무작위다. 남은 후보 가운데 가장 작은 수를 차례로 물으면 어떤 비밀이든 8번 안에 맞힌다(1절 ①)
+    // 남은 후보 가운데 가장 작은 수를 차례로 물으면 어떤 비밀이든 8번 안에 맞힌다(1절 ①)
     const success = page.getByRole("dialog", { name: "미션 성공" });
     for (let i = 0; i < 10; i++) if (await askCandidate(page, false)) break;
     await expect(success).toBeVisible({ timeout: 10_000 });
@@ -816,8 +822,8 @@ test(
         });
       await next();
     }
-    // 남은 후보 화면 쓰기: 설명 한 쪽 → 여섯 번 안에 미션(컴퓨터 비밀은 무작위라 묻지 않는다. 첫 물음이 맞으면
-    // 후보 수 칸이 사라진다. 횟수 판정은 tutorial.test.ts가 ③으로 504개를 모두 풀어 본다). 미션 판에 후보 수와 메모 스위치가 있다
+    // 남은 후보 화면 쓰기: 설명 한 쪽 → 6번 안에 미션. 미션 판에 후보 수와 메모 스위치가 있다
+    // (횟수 판정은 tutorial.test.ts가 ③으로 504개를 모두 풀어 본다). 씨앗 9의 비밀은 4번째에 맞는다
     await expect(page.getByText("남은 후보 화면 쓰기")).toBeVisible();
     await page.screenshot({
       path: info.outputPath("baseball-learn-screen.png"),
@@ -835,6 +841,36 @@ test(
     await page.screenshot({
       path: info.outputPath("baseball-learn-screen-mission.png"),
     });
+    for (let i = 0; i < 6; i++) if (await askCandidate(page, false)) break;
+    await expect(success).toBeVisible({ timeout: 10_000 });
+    await next();
+    // 고수와 한 판: 서로 맞히기 미션. 상대는 컴퓨터 고수이고 먼저 내 비밀 수를 정한다. 판 끝까지 두어 성공 덮개를 본다
+    // (지지 않으면 성공·지면 실패는 tutorial.test.ts, ③대로 두었을 때 이김·비김·짐 수는 bench duel-expert.strength.ts)
+    await expect(
+      page.getByRole("heading", { name: "미션: 고수와 한 판" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    await expect(page.getByText("컴퓨터(고수)").first()).toBeVisible();
+    await expect(status(page)).toContainText("내 비밀 수를 정하세요");
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-expert-mission.png"),
+    });
+    await chooseSecret(page, MY_SECRET);
+    for (let i = 0; i < 10; i++) {
+      await expect(
+        status(page)
+          .filter({ hasText: /내 차례|마지막 기회/ })
+          .or(success),
+      ).toBeVisible({ timeout: 15_000 });
+      if (await success.isVisible()) break;
+      if (await askCandidate(page, false)) break;
+    }
+    await expect(success).toBeVisible({ timeout: 15_000 });
+    await page.screenshot({
+      path: info.outputPath("baseball-learn-expert-success.png"),
+    });
+    await next();
+    await expect(page.getByText("단원 완료!")).toBeVisible();
   },
 );
 
@@ -879,17 +915,7 @@ test(
         });
       await next();
     }
-    // 고수와 한 판: 서로 맞히기 미션. 상대는 컴퓨터 고수이고 먼저 내 비밀 수를 정한다
-    // (이기면 성공·지거나 비기면 실패는 tutorial.test.ts가 씨앗 여덟 판을 끝까지 두어 본다)
-    await expect(
-      page.getByRole("heading", { name: "미션: 고수와 한 판" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "미션 시작" }).click();
-    await expect(page.getByText("컴퓨터(고수)").first()).toBeVisible();
-    await expect(status(page)).toContainText("내 비밀 수를 정하세요");
-    await page.screenshot({
-      path: info.outputPath("baseball-learn-expert-mission.png"),
-    });
+    await expect(page.getByText("단원 완료!")).toBeVisible();
   },
 );
 

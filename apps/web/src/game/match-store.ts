@@ -145,13 +145,15 @@ export interface MatchStoreState<
   /**
    * 연습 대국: 이 장면에서 컴퓨터(기본 입문)와 둔다(나는 0번 자리). 튜토리얼 미션과 배우기 예시 이어 두기가 쓴다.
    * 장면이 없으면(`null`) 규칙의 처음부터. 저장(이어하기)·내 기록·복기 기록을 남기지 않아 하던 게임을 덮어쓰지 않는다.
-   * `step`: 엔진 한 걸음을 바꾼다(은하 미션의 정해 둔 굴림 눈)
+   * `step`: 엔진 한 걸음을 바꾼다(은하 미션의 정해 둔 굴림 눈). `seed`: 대국 씨앗(컴퓨터 수의 난수, 화면 시험이 주소 `?seed=`로
+   * 같은 판을 다시 할 때). 없으면 `practiceSeed`, 그것도 없으면 새로 뽑는다
    */
   startPractice(
     initialState: State | null,
     options?: {
       level?: number;
       rules?: Rules;
+      seed?: number;
       step?: LocalMatchOptions<
         Rules,
         State,
@@ -608,7 +610,10 @@ export function createMatchStore<
         const local: Local = new LocalMatch({
           kit,
           rules,
-          seed: config.practiceSeed ?? Math.floor(Math.random() * 2 ** 31),
+          seed:
+            options.seed ??
+            config.practiceSeed ??
+            Math.floor(Math.random() * 2 ** 31),
           humanSeat: 0,
           bot: config.botFor(level),
           pace,
