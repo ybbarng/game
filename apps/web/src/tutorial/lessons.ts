@@ -400,7 +400,7 @@ export const LESSONS: readonly Lesson[] = [
         body: [
           "마이티, 조커, 기루다는 남기세요.",
           "장수가 적은 무늬를 버려서 **비워 두면**, 그 무늬가 선으로 나올 때 기루다로 간을 칠 수 있어요.",
-          "이길 수 없는 낮은 카드를 **물패**라고 해요. 물패를 묻으면 좋아요.",
+          "이길 수 없는 낮은 카드를 **물패**라고 해요. 짧은 무늬의 물패를 묻어 그 무늬를 비우면 좋아요.",
           "이때 공약을 바꿀 수도 있어요. 같은 기루다면 숫자를 그대로 두거나 올릴 수 있고, 기루다를 바꾸면 **2 이상** 올려야 해요.",
         ],
       },
@@ -418,7 +418,7 @@ export const LESSONS: readonly Lesson[] = [
         title: "3장 버리기",
         objective:
           "♠14로 당선됐어요(마이티는 ◆A). **바닥 카드를 받은 13장 중 3장을 묻으세요.** 마이티·조커·기루다는 남기세요.",
-        hint: "♣와 ♥는 장수가 적어요. 그 무늬의 낮은 카드 3장을 버려 보세요.",
+        hint: "♣와 ♥는 장수가 적어요. 두 무늬를 모두 묻어 비워 보세요.",
         scenario: {
           phase: "exchange",
           declarer: 0,
@@ -485,38 +485,7 @@ export const LESSONS: readonly Lesson[] = [
         explain:
           "내 손이나 버린 카드는 프렌드로 고를 수 없어요. 내 손에 없는 강한 카드를 고르세요.",
       },
-      {
-        kind: "mission",
-        title: "프렌드 정하기",
-        objective:
-          "♥15 주공이에요. **내 손에 없는 강한 카드로 프렌드를 정하세요.**",
-        hint: "마이티(♠A)나 조커가 내 손에 없어요. 둘 중 하나를 골라 보세요.",
-        scenario: {
-          phase: "friend",
-          declarer: 0,
-          goal: { kiruda: "H", score: 15 },
-          hands: [
-            ["HA", "HK", "HQ", "H10", "H8", "H6", "D9", "C9", "D4", "C2"],
-            [],
-            [],
-            [],
-            [],
-          ],
-          discarded: ["D2", "C3", "S4"],
-        },
-        check: ({ events }) => {
-          const declared = events.find((e) => e.type === "friendDeclared");
-          if (declared?.type !== "friendDeclared") return null;
-          const f = declared.friend;
-          return f.kind === "card" && (f.card === "SA" || f.card === "JK")
-            ? "success"
-            : "fail";
-        },
-        success: "마이티나 조커를 가진 사람은 든든한 프렌드예요!",
-        fail: "그 카드도 정할 수는 있지만 약해서 프렌드가 큰 도움이 안 돼요. 마이티나 조커처럼 확실히 강한 카드를 골라 보세요.",
-        solution: [{ type: "friend", friend: { kind: "card", card: "SA" } }],
-        mistake: [{ type: "friend", friend: { kind: "card", card: "D10" } }],
-      },
+      // 프렌드 정하기 미션은 정석 설명 뒤에 둔다(정석과 같은 성공 조건, 고수 컴퓨터가 열 번 모두 정석과 같은 장면)
       FRIEND_EXPLAIN,
       ...FRIEND_QUIZZES,
       ...FRIEND_MISSIONS,
