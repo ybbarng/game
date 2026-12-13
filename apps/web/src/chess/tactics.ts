@@ -334,6 +334,22 @@ function intermezzoShapes(pos: Position, move: Move) {
 }
 
 /**
+ * 중간 수에서 「왜 체크부터 두는지」가 판에서 읽히는가: 체크하는 백 기물이 처음 판에서 흑에게 노려져 흑이 잡아 이득을 보고(흑의
+ * 잡기 손익이 0보다 큼), 그 기물이 남겨 둔 흑 기물을 스스로 잡아 이득을 볼 수는 없다(그러면 바로 잡아도 피하게 된다). 그래서
+ * 바로 잡으면 그 기물을 잃고, 체크하며 피하면 잃지 않는다. 해설이 이 까닭을 말한다(2026-12-13 HQ 리뷰)
+ */
+export function intermezzoWhy(pos: Position, move: Move): boolean {
+  const targets = intermezzoShapes(pos, move)[0]?.targets ?? [];
+  return (
+    bestCaptureSee(asTurn(pos, "b"), move.from) > 0 &&
+    !legalMoves(pos).some(
+      (m) =>
+        m.from === move.from && targets.includes(m.to) && see(pos.board, m) > 0,
+    )
+  );
+}
+
+/**
  * 그 판을 `turn` 편 차례로 본 판(앙파상 자리는 지운다). 상대가 한 수 쉬었다고 보고 그 편이 둘 수를 센다: 백 수 뒤 백이 무엇을
  * 잡을 수 있는지(`"w"`), 백 수 앞에 흑이 무엇을 잡을 수 있는지(`"b"`)
  */
@@ -732,10 +748,13 @@ const subjOf = (board: Board, at: number) => {
 };
 
 /**
- * 문제의 주된 수순 첫 두 수(기보): 정답 뒤 흑의 가장 좋은 받기와 그 뒤 백의 수. 기물 값만 센 탐색(`material-line.ts`
- * `materialLine`)이 고른 것을 문제 자료에 적어 두고, 시험이 그 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다)
+ * 문제의 주된 수순 첫 두 수(기보): 정답 뒤 흑의 가장 좋은 받기와 그 뒤 전술이 말하는 백의 수. 기물 값만 센 탐색으로 고른 것
+ * (`tactic-gain.ts` `tacticLine`)을 문제 자료에 적어 두고, 시험이 그 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다).
+ * 셋째 칸 "every"는 흑의 모든 받기가 같은 값이라는 뜻이다(해설이 「흑이 어떻게 받아도」라고 말한다)
  */
-export type MainLine = readonly [reply: string, follow: string];
+export type MainLine =
+  | readonly [reply: string, follow: string]
+  | readonly [reply: string, follow: string, every: "every"];
 
 /**
  * 주된 수순을 한 줄로: 「흑이 ○로 받으면 △: (비운 칸을 지나) 흑 □를 잡아요.」 백의 수가 잡는 수면 잡는 기물, 포크면 함께 노리는
@@ -745,6 +764,7 @@ function mainLineText(
   afterPos: Position,
   line: MainLine,
   cleared: number | null,
+  solved: { at: number; name: string } | null = null,
 ): string | null {
   const reply = sanToMove(afterPos, line[0]);
   if (!reply) return null;
@@ -767,16 +787,25 @@ function mainLineText(
       : fork
         ? `흑 ${obj(fork.targets.map((t) => named(forked, t)).join("·"))} 함께 노려요(포크).`
         : null;
-  if (!what) return null;
   const blackMover = named(afterPos.board, reply.from);
   const whiteMover = named(next.board, f.from);
-  // 흑의 받기가 잡는 수면 무엇을 잡았는지 말한다(「퀸(b8)으로 룩(c8)을 잡아도」)
+  // 정답으로 잡은 칸을 흑이 되잡지 않으면 백은 잡은 기물을 그대로 가진다(그다음 백의 수가 잡는 수가 아니어도 된다)
+  if (!what && solved && reply.to !== solved.at)
+    return `흑이 가장 좋게 받아 ${obj(blackMover)} ${ro(squareName(reply.to))} 옮겨도(${line[0]}), 되잡지 않았으니 백은 잡은 흑 ${obj(solved.name)} 그대로 가져요. 그다음 ${ro(line[1])} 백 ${obj(whiteMover)} 옮겨요.`;
+  if (!what) return null;
+  // 흑의 받기가 잡는 수면 무엇을 잡았는지 말한다(「퀸(b8)으로 룩(c8)을 잡아도」). 흑의 모든 받기가 같은 값이면 「가장 좋게」라고
+  // 하지 않고 「어떻게 받아도」라고 한 뒤 그 가운데 하나를 든다
+  const every = line[2] === "every";
   const taken = afterPos.board[reply.to] ?? "";
+  const ending = every ? ["잡으면", "옮기면"] : ["잡아도", "옮겨도"];
   const replyText =
     taken[0] === "w"
-      ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} 잡아도`
-      : `${obj(blackMover)} ${ro(squareName(reply.to))} 옮겨도`;
-  return `흑이 가장 좋게 받아 ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
+      ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} ${ending[0]}`
+      : `${obj(blackMover)} ${ro(squareName(reply.to))} ${ending[1]}`;
+  const lead = every
+    ? "흑이 어떻게 받아도 같아요. 예를 들어"
+    : "흑이 가장 좋게 받아";
+  return `${lead} ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 
 /**
@@ -795,6 +824,9 @@ export function explainTactic(
         applyMove(pos, move),
         line,
         tactic === "clearance" ? move.from : null,
+        pos.board[move.to]?.[0] === "b"
+          ? { at: move.to, name: named(pos.board, move.to) }
+          : null,
       )
     : null;
   return example && text.length > 1 ? [...text, example] : text;
@@ -867,8 +899,14 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
     case "intermezzo": {
       // 남겨 둔 기물이 여럿이면 모두 말한다(주된 수순이 그 가운데 어느 것을 잡아도 해설과 맞게)
       const left = shape.targets.map((t) => named(pos.board, t)).join("·");
+      const checker = named(pos.board, move.from);
       return [
         `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
+        ...(intermezzoWhy(pos, move)
+          ? [
+              `체크하는 백 ${topic(checker)} 지금 흑에게 노려져 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
+            ]
+          : []),
         `흑이 체크를 어떻게 풀어도 ${topic(left)} 그 자리에 남아 백이 잡을 수 있어요.`,
       ];
     }

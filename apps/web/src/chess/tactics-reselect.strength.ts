@@ -21,50 +21,54 @@ import {
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
 
+/** `start`부터 `count`개의 씨앗 */
+const seedsFrom = (start: number, count: number) =>
+  Array.from({ length: count }, (_, i) => start + i);
+
 /** 다시 고른 문제(바꾸기 전 번호)와 그때 쓴 씨앗·씨앗마다 판 수 */
 const USED: Partial<
   Record<Tactic, { replaced: string[]; seeds: number[]; boards: number }>
 > = {
-  fork: {
-    replaced: ["fork-2", "fork-6"],
-    seeds: [101, 102, 103],
+  fork: { replaced: ["fork-6"], seeds: seedsFrom(101, 10), boards: 30_000 },
+  pin: {
+    replaced: ["pin-5", "pin-7"],
+    seeds: seedsFrom(101, 10),
     boards: 30_000,
   },
-  pin: { replaced: ["pin-5", "pin-7"], seeds: [101, 102, 103], boards: 30_000 },
   skewer: {
-    replaced: ["skewer-1", "skewer-5", "skewer-6", "skewer-7"],
-    seeds: [101, 102, 103],
+    replaced: ["skewer-2", "skewer-5", "skewer-6", "skewer-7"],
+    seeds: seedsFrom(101, 10),
     boards: 30_000,
   },
   discovered: {
     replaced: ["discovered-2", "discovered-4", "discovered-6"],
-    seeds: [101, 102, 103],
+    seeds: seedsFrom(101, 10),
     boards: 30_000,
   },
   undermining: {
-    replaced: [
-      "undermining-1",
-      "undermining-2",
-      "undermining-4",
-      "undermining-7",
-    ],
-    seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109],
-    boards: 30_000,
+    replaced: ["undermining-7"],
+    seeds: seedsFrom(101, 30),
+    boards: 100_000,
   },
   overload: {
-    replaced: ["overload-4", "overload-6", "overload-8"],
-    seeds: Array.from({ length: 30 }, (_, i) => 101 + i),
+    replaced: ["overload-4", "overload-6"],
+    seeds: seedsFrom(101, 30),
     boards: 100_000,
   },
   interference: {
     replaced: ["interference-1", "interference-4"],
-    seeds: Array.from({ length: 30 }, (_, i) => 101 + i),
+    seeds: seedsFrom(101, 60),
     boards: 100_000,
   },
   intermezzo: {
     replaced: ["intermezzo-2", "intermezzo-4"],
-    seeds: [101, 102, 103],
+    seeds: seedsFrom(101, 10),
     boards: 30_000,
+  },
+  trapped: {
+    replaced: ["trapped-4"],
+    seeds: seedsFrom(71, 10),
+    boards: 300_000,
   },
 };
 

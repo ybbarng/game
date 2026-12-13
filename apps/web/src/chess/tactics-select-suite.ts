@@ -9,7 +9,8 @@
 // - 개념 짝: 정답은 제 전술의 틀린 생각에 걸리고 다른 다섯 전술의 틀린 생각과 다른 해석(승급, `OTHER_READINGS`)에는 걸리지 않는다
 // - 엔진: 세 수 앞과 잡기 끝까지 읽어 정답이 처음 판보다 폰 둘 이상 낫고, 메이트가 아니며, 다른 모든 수는 정답보다 폰 둘 이상 못하다.
 //   기물 값만 센 탐색(`material-line.ts`)으로도 넉 수 앞까지 흑의 모든 받기에서 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며, 그
-//   주된 수순에서 전술이 말하는 이득이 일어난다(`lineProblems`: 갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음)
+//   흑이 어떻게 받아도 전술이 말하는 백 수(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음 등)가 폰 둘 이상에 닿는다
+//   (`tacticLine`·`lineProblems`). 다시 고르는 판은 깔끔한 판 기준(`cleanProblems`)도 지킨다
 // 묶음 고르기는 수 겉모습 지름길(빼기 두 번까지) 가운데 가장 많이 맞히는 것의 기대값이 가장 작은 판들을 고른다. 사실상 같은 판
 // (폰이 없으면 돌리기·뒤집기 여덟 대칭, 폰이 있으면 좌우 뒤집기로 같은 놓임이나 같은 정답 수)은 한 묶음에 함께 넣지 않고, 한 갈래
 // (`branchOf`, 예: 킹이 나이트를 가둠)가 묶음 절반을 넘지 않는다.
@@ -20,7 +21,6 @@
 // 그 전술 판정에만 걸리고 열린 길이 없으며 이득이 판정 대상에서 나오고(`gainProblems`), 사이에 끼우기는 끼워 넣은 기물 자신만 체크한다.
 import { evaluate, MATE } from "@game/chess-ai";
 import {
-  applyMove,
   type Cell,
   inCheck,
   type Kind,
@@ -33,9 +33,10 @@ import {
   toFen,
 } from "@game/chess-engine";
 
-import { MATERIAL_MATE, materialGain, materialLine } from "./material-line";
+import { MATERIAL_MATE, materialGain } from "./material-line";
 import {
   atMost,
+  cleanProblems,
   explainFacts,
   exposedAfter,
   gainProblems,
@@ -43,6 +44,7 @@ import {
   lineProblems,
   scoreAfter,
   stalemateReplies,
+  tacticLine,
 } from "./tactic-gain";
 import {
   checkersAfter,
@@ -290,7 +292,8 @@ function olderCandidateOf(
       stage("4x 승급으로 풀림");
       continue;
     }
-    if (hangingAtStart(pos).length > 0) return null;
+    // 시험과 같이 중간 수는 공짜 기물 조건을 보지 않는다(지금 잡으면 이득인 기물을 두고 체크부터 하는 전술)
+    if (tactic !== "intermezzo" && hangingAtStart(pos).length > 0) return null;
     if (explainFacts(pos, move, tactic).length > 0) continue;
     if (stalemateReplies(pos, move).length > 0) continue;
     stage("5 공짜 기물·해설");
@@ -308,14 +311,12 @@ function olderCandidateOf(
     const gain = materialGain(pos, move);
     if (gain < 200 || gain >= MATERIAL_MATE / 2) continue;
     stage("8 기물로 얻음");
-    const main = materialLine(pos, move);
-    if (!main) continue;
-    const after = applyMove(pos, move);
-    const line: MainLine = [
-      moveToSan(after, main.reply),
-      moveToSan(applyMove(after, main.reply), main.follow),
-    ];
-    if (lineProblems(pos, move, tactic, line).length > 0) continue;
+    const { line } = tacticLine(pos, move, tactic);
+    if (!line || lineProblems(pos, move, tactic, line).length > 0) continue;
+    if (cleanProblems(pos, move, tactic, line).length > 0) {
+      stage("9x 깔끔하지 않은 판");
+      continue;
+    }
     stage("9 주된 수순");
     return {
       tactic,
@@ -381,16 +382,13 @@ export function candidateOf(
   const gain = materialGain(pos, move);
   if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;
   stage("8 기물로 얻음");
-  // 주된 수순에서 전술이 말하는 이득이 일어난다(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음)
-  const main = materialLine(pos, move);
-  if (!main) return null;
-  const after = applyMove(pos, move);
-  const line: MainLine = [
-    moveToSan(after, main.reply),
-    moveToSan(applyMove(after, main.reply), main.follow),
-  ];
-  if (lineProblems(pos, move, tactic, line).length > 0) return null;
+  // 흑의 모든 받기에서 전술이 말하는 이득이 폰 둘 이상에 닿고(갇힌 기물을 잡음, 비운 칸을 쓰는 그 기물이 얻음), 해설이 그 수순을 말한다
+  const { line } = tacticLine(pos, move, tactic);
+  if (!line || lineProblems(pos, move, tactic, line).length > 0) return null;
   stage("9 주된 수순");
+  // 깔끔한 판(2026-12-13 HQ 리뷰, 다시 고르는 판에 적용)
+  if (cleanProblems(pos, move, tactic, line).length > 0) return null;
+  stage("10 깔끔한 판");
   return {
     tactic,
     fen: toFen(pos),

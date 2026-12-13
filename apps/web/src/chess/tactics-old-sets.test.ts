@@ -10,6 +10,7 @@ import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { MORE_TACTIC_SET_IDS } from "./study-order";
+import { cleanProblems } from "./tactic-gain";
 import { moveProblem, worstMoveShortcut } from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
 
@@ -44,6 +45,47 @@ const SHORTCUT_OVER: Record<string, string> = {
   intermezzo:
     "6/8: 「체크가 아닌 수 빼기 → 노려지지 않은 기물을 옮기는 수 빼기 → 노려지지 않는 칸으로 가는 수」(정답이 모두 체크)",
 };
+
+/**
+ * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
+ * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4는 둘째 묶음 문제다
+ */
+const RESELECTED = [
+  "fork-6",
+  "pin-5",
+  "pin-7",
+  "skewer-2",
+  "skewer-5",
+  "skewer-6",
+  "skewer-7",
+  "discovered-2",
+  "discovered-4",
+  "discovered-6",
+  "undermining-7",
+  "overload-4",
+  "overload-6",
+  "interference-1",
+  "interference-4",
+  "intermezzo-2",
+  "intermezzo-4",
+  "trapped-4",
+];
+
+describe("다시 고른 문제: 깔끔한 판", () => {
+  const all = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
+    (p): p is TacticPuzzle => p.kind === "tactic",
+  );
+  it.each(RESELECTED.map((id) => [id] as const))(
+    "%s: 처음부터 공짜로 잡히는 백 기물·첫 받기의 공짜 잡기·승급 직전 폰이 없고, 전술과 상관없는 기물이 둘 이하이며, 중간 수는 체크부터 두는 까닭이 판에서 읽힌다",
+    (id) => {
+      const p = all.find((x) => x.id === id) as TacticPuzzle;
+      const { position } = puzzleState(p);
+      expect(
+        cleanProblems(position, solutionMove(p), p.tactic, p.line),
+      ).toEqual([]);
+    },
+  );
+});
 
 describe("기존 전술 묶음: 판", () => {
   it("대칭으로 같은 판(폰이 없으면 돌리기·뒤집기 여덟, 있으면 좌우)을 두 문제로 세지 않고, 한 묶음 안의 대칭으로 같은 정답 수도 없다", () => {

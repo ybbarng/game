@@ -1,6 +1,7 @@
 /*
- * 기물 값만 세는 탐색(자리 값 없음). 전술 문제의 이득이 자리 값이 아니라 기물에서 나오는지 보고(`materialGain`, 시험·문제 고르기
- * 도구), 그 주된 수순(`materialLine`)을 해설이 말한다(`tactics.ts` 갇힌 기물·길 비우기). 판 값(`@game/chess-ai` `evaluate`)은
+ * 기물 값만 세는 탐색(자리 값 없음). 기물을 얻는 전술 문제 모두(포크~중간 수, 전술 더하기 둘째 묶음, 74문제)의 이득이 자리 값이
+ * 아니라 기물에서 나오는지 보고(`materialGain`, 시험·문제 고르기 도구), 주된 수순을 고르는 값(`replyValue`·`followValue`)을 준다
+ * (수순 고르기는 `tactic-gain.ts` `tacticLine`, 해설은 `tactics.ts`). 판 값(`@game/chess-ai` `evaluate`)은
  * 자리 값까지 세어, 전술이 말하는 이득이 일어나지 않아도 자리 값만으로 폰 둘을 채울 수 있어 따로 둔다(docs/26 6절).
  */
 import { material } from "@game/chess-ai";
@@ -115,67 +116,25 @@ export const materialGain = (pos: Position, move: Move) =>
     1,
   ) - material(pos.board, "w");
 
-/** 둘 차례 편이 기물 값만 센 탐색으로 고르는 수와 그 값(값이 같으면 둘 수 있는 수 차례에서 먼저 나온 수) */
-function materialBest(
-  pos: Position,
-  depth: number,
-  ply: number,
-): { move: Move; score: number } | null {
-  let best: { move: Move; score: number } | null = null;
-  for (const m of legalMoves(pos)) {
-    const bound: number = best ? -best.score : Number.POSITIVE_INFINITY;
-    const score: number = -materialSearch(
-      applyMove(pos, m),
-      depth - 1,
-      Number.NEGATIVE_INFINITY,
-      bound,
-      ply + 1,
-    );
-    if (!best || score > best.score) best = { move: m, score };
-  }
-  return best;
-}
-
-/** 이 수의 값이 `value` 이상인가(좁은 창으로 판정한다. 같은 값의 다른 가장 좋은 수를 찾는 데 쓴다) */
-function reaches(
-  pos: Position,
-  m: Move,
-  depth: number,
-  ply: number,
-  value: number,
-): boolean {
-  return (
-    -materialSearch(
-      applyMove(pos, m),
-      depth - 1,
-      -value - 1,
-      -value + 1,
-      ply + 1,
-    ) >= value
-  );
-}
-
 /**
- * `materialGain`이 읽는 주된 수순의 첫 두 수: 정답 뒤 흑의 가장 좋은 받기(값이 같으면 둘 수 있는 수 차례에서 먼저 나온 수)와,
- * 그 뒤 백의 가장 좋은 수(같은 깊이의 기물 값만 센 탐색). 백의 가장 좋은 수가 여럿이면 `prefer`에 맞는 수를 먼저 고른다(갇힌
- * 기물을 잡는 수, 비운 칸을 쓰는 수처럼 해설이 말할 수). 해설의 「흑이 ○로 받으면 …」 줄이 이 수순을 말하고, 시험이 그 수순에서
- * 전술이 말하는 이득이 일어나는지 본다
+ * 정답 뒤 흑의 받기 하나의 값(백 쪽 절대 기물 값, `materialGain`과 같은 깊이: 받기 뒤 백·흑·백과 잡기 끝까지). 흑은 이 값이 가장
+ * 작은 받기를 고른다
  */
-export function materialLine(
-  pos: Position,
-  move: Move,
-  prefer: (reply: Move, follow: Move) => boolean = () => false,
-): { reply: Move; follow: Move } | null {
-  const after = applyMove(pos, move);
-  const reply = materialBest(after, MATERIAL_GAIN_PLIES, 1)?.move;
-  if (!reply) return null;
-  const next = applyMove(after, reply);
-  const best = materialBest(next, MATERIAL_GAIN_PLIES - 1, 2);
-  if (!best) return null;
-  const preferred = legalMoves(next).find(
-    (f) =>
-      prefer(reply, f) &&
-      reaches(next, f, MATERIAL_GAIN_PLIES - 1, 2, best.score),
+export const replyValue = (after: Position, reply: Move) =>
+  materialSearch(
+    applyMove(after, reply),
+    MATERIAL_GAIN_PLIES - 1,
+    Number.NEGATIVE_INFINITY,
+    Number.POSITIVE_INFINITY,
+    2,
   );
-  return { reply, follow: preferred ?? best.move };
-}
+
+/** 흑의 받기 뒤 백의 수 하나의 값(백 쪽 절대 기물 값, 그 뒤 흑·백과 잡기 끝까지) */
+export const followValue = (next: Position, follow: Move) =>
+  -materialSearch(
+    applyMove(next, follow),
+    MATERIAL_GAIN_PLIES - 2,
+    Number.NEGATIVE_INFINITY,
+    Number.POSITIVE_INFINITY,
+    3,
+  );

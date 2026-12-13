@@ -151,7 +151,7 @@ export function tacticSuite(
 
     if (material)
       it.each(rows)(
-        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞까지 모든 받기와 그 뒤 잡기 끝까지 읽어도 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며(기록), 그 주된 수순에서 전술이 말하는 이득이 일어난다`,
+        `%s: 기물 값만 세어 ${MATERIAL_GAIN_PLIES}수 앞까지 모든 받기와 그 뒤 잡기 끝까지 읽어도 정답이 기물을 폰 둘 이상 얻고 메이트로 끝나지 않으며, 흑이 어떻게 받아도 전술이 노린 기물을 잡는 백 수가 폰 둘 이상에 닿고(기록), 해설이 그 주된 수순을 말한다`,
         (id, p) => {
           const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
           expect(c?.gain).toBeGreaterThanOrEqual(200);
