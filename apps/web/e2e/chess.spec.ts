@@ -559,7 +559,7 @@ test(
     await tapSquare(page, "f3", touch);
     const regain = page.getByText(/그 뒤 흑이 Bxb6\+으로/);
     await expect(regain).toBeVisible();
-    await expect(page.getByText(/^다른 받기는 더 잃어요\./)).toBeVisible();
+    await expect(page.getByText(/^다른 받기를 보면 /)).toBeVisible();
     await regain.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: info.outputPath("chess-interference-regain.png"),
