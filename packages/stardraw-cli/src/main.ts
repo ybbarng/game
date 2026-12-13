@@ -21,6 +21,7 @@ import {
   HASHES_FILE,
   hashTree,
   parseBuildHashes,
+  SITE_SCOPE_LABEL,
   type SiteCheck,
   siteScope,
   type TreeDiff,
@@ -280,7 +281,7 @@ async function runSite(
   const hashes = await loadHashes(source, io);
   const selfOk = treeDigest(hashes.files) === hashes.digest;
   let build: TreeDiff | undefined;
-  // 기본은 하늘의 별 따기 화면 코드 범위만 본다(--all이면 그림까지 전부)
+  // 기본은 SITE_SCOPE_LABEL 범위만 본다(--all이면 그림까지 전부)
   const inScope = (files: Record<string, string>) =>
     Object.fromEntries(
       Object.entries(files).filter(([p]) => siteScope(p, cmd.all)),
@@ -340,7 +341,7 @@ async function runSite(
   );
   if (build) {
     out.push(
-      `${buildOk ? "통과  " : "실패  "}  내 빌드(${cmd.build}): 같은 파일 ${build.same}개${cmd.all ? "" : "(하늘의 별 따기 페이지·화면 코드·서비스 워커)"}`,
+      `${buildOk ? "통과  " : "실패  "}  내 빌드(${cmd.build}): 같은 파일 ${build.same}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
     );
     for (const p of list(build.changed)) out.push(`        다름: ${p}`);
     for (const p of list(build.missing))
@@ -350,7 +351,7 @@ async function runSite(
   }
   if (site) {
     out.push(
-      `${siteOk ? "통과  " : "실패  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : "(하늘의 별 따기 페이지·화면 코드·서비스 워커)"}`,
+      `${siteOk ? "통과  " : "실패  "}  사이트(${cmd.site})에서 받은 파일 ${site.checked}개${cmd.all ? "" : `(${SITE_SCOPE_LABEL})`}`,
     );
     for (const p of list(site.changed)) out.push(`        다름: ${p}`);
     for (const p of list(site.failed)) out.push(`        받지 못함: ${p}`);
