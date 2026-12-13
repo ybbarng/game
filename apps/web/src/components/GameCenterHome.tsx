@@ -36,10 +36,7 @@ type CardGame = {
   path: string;
 };
 
-/**
- * 게임 카드 하나. Next 라우터가 아닌 일반 링크(<a>)라 누르면 페이지를 통째로 새로 받는다.
- * 따로 빌드한 게임(`LINKED_GAMES`, 예: /bungeo/)도 이 덕분에 Next 화면 안에서 열리지 않는다.
- */
+/** 게임 카드 하나. Next 라우터가 아닌 일반 링크(<a>)라 누르면 페이지를 통째로 새로 받는다 */
 function GameCard({ game, art }: { game: CardGame; art: ReactNode }) {
   return (
     <a
@@ -121,8 +118,22 @@ export function GameCenterHome() {
           ))}
         </section>
 
-        <footer className="text-center text-white/75 text-xs">
-          <MadeWith />
+        <footer className="flex flex-col gap-1 text-center text-white/75 text-xs">
+          <p>
+            <MadeWith />
+          </p>
+          <p>
+            붕어빵 톡톡(Copyright (c) 2026 Bang Yongbae,{" "}
+            <a
+              href="/licenses/bungeo-toktok.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              MIT 라이선스 전문
+            </a>
+            )
+          </p>
         </footer>
       </div>
     </main>

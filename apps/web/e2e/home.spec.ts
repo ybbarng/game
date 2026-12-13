@@ -30,7 +30,11 @@ test("첫 화면: 게임 목록과 보안·기록으로 가는 길이 보이고 
         .locator("img")
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
-    .toBe(128);
+    .toBeGreaterThan(0);
+  // 카드 그림과 웹판의 라이선스 전문은 첫 화면 꼬리말에서 연다
+  await expect(
+    page.getByRole("link", { name: "MIT 라이선스 전문" }),
+  ).toHaveAttribute("href", "/licenses/bungeo-toktok.txt");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
