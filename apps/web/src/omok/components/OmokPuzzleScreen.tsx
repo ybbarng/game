@@ -202,7 +202,9 @@ function OmokPuzzleRun({
           ? "다섯!"
           : puzzle.kind === "pick"
             ? "좋은 수예요!"
-            : "막았어요!"
+            : puzzle.kind === "escape"
+              ? "빠져나왔어요!"
+              : "막았어요!"
       }
       wrongText={
         puzzle.kind === "attack"
@@ -215,7 +217,9 @@ function OmokPuzzleRun({
             ? puzzle.reason === "opening"
               ? "그 자리는 흑이 이긴다고 알려진 모양(화월·포월)이 아니에요."
               : "그 수는 백 열린 셋을 못 막거나, 막아도 흑 열린 셋이 생기지 않아요."
-            : "그 수로는 백의 공격을 못 막아요."
+            : puzzle.kind === "escape"
+              ? "그 수를 두면 백이 이겨요."
+              : "그 수로는 백의 공격을 못 막아요."
       }
       wrongHint={set.hint}
       shown={shown !== null}

@@ -1,0 +1,231 @@
+{
+  "source": "96fbd4a80825e4d4",
+  "puzzles": [
+    {
+      "key": "forbidden-escape-1|K13,M13,K12,H11,M11,E10,F10,K10,L10,M10,N10,C9,H9,I9,K9,L9,E8,F8,G8,J8,C7,H7,J7,L7,E6,H6,L6,M6,F5,G5,I5,J5,K5,M5,I4,L4,F3,I3,N3,H1|L12,M12,N12,F11,G11,I11,J11,K11,C10,H10,J10,O10,E9,F9,G9,J9,M9,C8,H8,I8,K8,L8,E7,F7,I7,K7,G6,I6,J6,K6,H5,L5,G4,J4,K4,M4,G3,H3,J3,I2|H15,I14,H13,I13,L13,N13,O13,J12,L11,N9,O8|4",
+      "legal": 143,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["J12"],
+      "renju": {
+        "wins": [],
+        "holds": [
+          "H15",
+          "I14",
+          "H13",
+          "I13",
+          "L13",
+          "N13",
+          "O13",
+          "J12",
+          "L11",
+          "N9",
+          "O8"
+        ],
+        "loses": 132,
+        "complete": true
+      },
+      "free": {
+        "wins": ["J13"],
+        "holds": [
+          "H15",
+          "I14",
+          "H13",
+          "I13",
+          "L13",
+          "N13",
+          "O13",
+          "J12",
+          "L11",
+          "N9",
+          "O8",
+          "A15"
+        ],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 1845782,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-2|E14,E13,B12,C12,D12,F12,H12,I12,J12,L12,C11,F11,G11,K11,B10,C10,E10,I10,C9,G9,I9,K9,D8,E8,F8,H8,K8,M8,C7,H7,J7,K7,N7,B6,C6,D6,E6,G6,H6,K6,A5,F5,H5,I5,N5,F4,G4,L4,M4,C3,D3,F3,I3,L3,E2,G2,I2,J2,G1|D14,F14,C13,H13,E12,G12,K12,D11,E11,H11,I11,J11,D10,G10,H10,J10,A9,D9,E9,F9,H9,M9,B8,C8,G8,I8,D7,E7,F7,G7,I7,M7,A6,F6,I6,J6,M6,C5,D5,E5,J5,K5,L5,M5,D4,E4,H4,I4,J4,K4,E3,G3,H3,J3,D2,F2,H2,K2,D1|N10,N9,J8,L8,O8,L6,N6,N4,N3|4",
+      "legal": 103,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["L6"],
+      "renju": {
+        "wins": [],
+        "holds": ["N10", "N9", "J8", "L8", "O8", "L6", "N6", "N4", "N3"],
+        "loses": 94,
+        "complete": true
+      },
+      "free": {
+        "wins": [
+          "L8",
+          "N6",
+          "N4",
+          "H14",
+          "J14",
+          "B13",
+          "D13",
+          "I13",
+          "B11",
+          "K10",
+          "N8"
+        ],
+        "holds": [
+          "N10",
+          "N9",
+          "J8",
+          "O8",
+          "L6",
+          "N3",
+          "A15",
+          "B15",
+          "C15",
+          "D15"
+        ],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 491306,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-3|E8,F8,H7,J7,C6,E6,J6,G5,L5,F4,I4,D3,I3,E2,G2,H2,J1|F7,G6,H6,I6,D5,E5,F5,H5,E4,G4,H4,F3,H3,J3,F2,I2,H1|G10,F9,D7,A6,C5,A4,C4,F1|4",
+      "legal": 190,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["C5"],
+      "renju": {
+        "wins": [],
+        "holds": ["G10", "F9", "D7", "A6", "C5", "A4", "C4", "F1"],
+        "loses": 182,
+        "complete": true
+      },
+      "free": {
+        "wins": ["B5"],
+        "holds": ["G10", "F9", "D7", "A6", "C5", "A4", "C4", "F1", "A15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 1948810,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-4|K10,I9,G8,J8,K8,L8,J7,E6,F6,H6,F5,I5|J10,J9,K9,I8,N8,G7,H7,I7,K7,G6,I6,J5|I10,F9,H9,E7,D5,C4,F4,F3|4",
+      "legal": 200,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["E7"],
+      "renju": {
+        "wins": [],
+        "holds": ["I10", "F9", "H9", "E7", "D5", "C4", "F4", "F3"],
+        "loses": 192,
+        "complete": true
+      },
+      "free": {
+        "wins": [],
+        "holds": ["I10", "F9", "H9", "E7", "D5", "C4", "F4", "F3", "A15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 559433,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-5|H12,C11,G11,I11,G10,I10,K10,L10,F9,J9,M9,H8,M8,E7,F7,H7,J7,H6,L6,G5,I5,K5|H11,D10,H10,J10,N10,E9,G9,H9,I9,K9,F8,I8,J8,K8,L8,G7,I7,K7,G6,I6,K6,H5|M11,M10,O9,M6,N6,M5,J4,I3|4",
+      "legal": 179,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["N6"],
+      "renju": {
+        "wins": [],
+        "holds": ["M11", "M10", "O9", "M6", "N6", "M5", "J4", "I3"],
+        "loses": 171,
+        "complete": true
+      },
+      "free": {
+        "wins": ["M7"],
+        "holds": ["M11", "M10", "O9", "M6", "N6", "M5", "J4", "I3", "A15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 528747,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-6|E13,E11,G10,E9,G9,G8,J8,G7,I7,E6,I6,H4|E12,G11,F10,H10,I9,K8,E7,F7,F6,G6,H6,G5|D11,D9,F8,J7,K7,K4|4",
+      "legal": 200,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["F8"],
+      "renju": {
+        "wins": [],
+        "holds": ["D11", "D9", "F8", "J7", "K7", "K4"],
+        "loses": 194,
+        "complete": true
+      },
+      "free": {
+        "wins": [],
+        "holds": ["D11", "D9", "F8", "J7", "K7", "K4", "A15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 2173173,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-7|D11,E11,H11,G10,D9,B8,E8,F8,H8,I8,F7,I7,E6,F6,G6,I6,M6,F5,J5,H4,J4,G3|F11,C10,E10,F10,I10,F9,J9,C8,G8,K8,G7,H7,J7,L7,D6,H6,E5,H5,I5,K5,F4,H3|G13,F12,B10,C9,A7|4",
+      "legal": 180,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["B10"],
+      "renju": {
+        "wins": [],
+        "holds": ["G13", "F12", "B10", "C9", "A7"],
+        "loses": 175,
+        "complete": true
+      },
+      "free": {
+        "wins": [],
+        "holds": ["G13", "F12", "B10", "C9", "A7", "A15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 3229914,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-8|G10,F9,G8,H8,E7,G7,H7,I7,G6,H6,I6,J6,G5,F4|E10,F10,H10,I10,J8,F7,J7,F6,K6,H5,J5,K5,G4,E3|E9|4",
+      "legal": 192,
+      "passWins": true,
+      "passWinsFree": false,
+      "whiteFirsts": ["L5"],
+      "renju": { "wins": [], "holds": ["E9"], "loses": 191, "complete": true },
+      "free": {
+        "wins": [
+          "E9",
+          "I12",
+          "H11",
+          "G9",
+          "J9",
+          "E8",
+          "F8",
+          "I8",
+          "D7",
+          "F5",
+          "I5",
+          "E4",
+          "I4",
+          "J4"
+        ],
+        "holds": ["A15", "B15"],
+        "loses": 0,
+        "complete": false
+      },
+      "nodes": 117202,
+      "problems": []
+    }
+  ]
+}

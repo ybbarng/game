@@ -33,6 +33,20 @@ export type OmokPuzzle = {
     }
   | { kind: "defend"; within: number; answers: readonly string[] }
   | {
+      /**
+       * 금지에서 빠져나오기(흑): 흑이 다른 수를 두면 백이 흑의 금지를 써서 `within`수 안에 이긴다. 지지 않는 수(백이
+       * `within`수 안에 이기지 못하는 수)가 `answers`뿐이다(양쪽 모든 수 읽기로 증명, escape-proof.json).
+       * 정답마다 빠져나오는 방법은 `escape.ts` `answersByWay`가 판에서 가른다
+       */
+      kind: "escape";
+      within: number;
+      answers: readonly string[];
+      /** 흑이 손을 빼면 백이 넷을 만들 자리 */
+      aim: string;
+      /** 그 넷의 다섯 자리(흑에게 금지라 막을 수 없다) */
+      target: string;
+    }
+  | {
       kind: "pick";
       reason: "opening" | "build";
       answers: readonly string[];
@@ -1704,6 +1718,109 @@ export const FORBIDDEN_PLAY_PUZZLES: readonly Extract<
   { kind: "attack" }
 >[] = forbiddenWin;
 
+// 금지에서 빠져나오기(흑). 흑이 다른 수를 두면 백이 흑의 금지 자리를 다섯 자리로 하는 넷을 만들어 `within`수 안에 이기는 판에서,
+// 지지 않는 흑 수(`answers`)를 찾는다. 장면은 컴퓨터끼리 둔 렌주 판에서 고르기 도구(escape-select.strength.ts)로 찾았고,
+// 증명 bench(escape.strength.ts)가 흑의 모든 첫 수를 양쪽 모든 수 읽기로 갈라 escape-proof.json에 남긴다.
+// `aim`은 백 차례라면 백이 넷을 만들 자리, `target`은 그 넷의 다섯 자리(흑에게 금지)다. 정답마다 빠져나오는 방법은
+// escape.ts `answersByWay`가 판에서 가른다. 주석은 장면이 나온 판(흑-백 컴퓨터 단계/흩어 둔 첫 수/씨앗/둔 수)이다.
+/** 빈칸으로 띄운 자리 이름들 */
+const points = (text: string) => text.split(" ");
+const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
+  // 1-2/6/125/80
+  {
+    black: points(
+      "K13 M13 K12 H11 M11 E10 F10 K10 L10 M10 N10 C9 H9 I9 K9 L9 E8 F8 G8 J8 C7 H7 J7 L7 E6 H6 L6 M6 F5 G5 I5 J5 K5 M5 I4 L4 F3 I3 N3 H1",
+    ),
+    white: points(
+      "L12 M12 N12 F11 G11 I11 J11 K11 C10 H10 J10 O10 E9 F9 G9 J9 M9 C8 H8 I8 K8 L8 E7 F7 I7 K7 G6 I6 J6 K6 H5 L5 G4 J4 K4 M4 G3 H3 J3 I2",
+    ),
+    answers: points("H15 I14 H13 I13 L13 N13 O13 J12 L11 N9 O8"),
+    aim: "J12",
+    target: "J13",
+  },
+  // 1-2/6/384/118
+  {
+    black: points(
+      "E14 E13 B12 C12 D12 F12 H12 I12 J12 L12 C11 F11 G11 K11 B10 C10 E10 I10 C9 G9 I9 K9 D8 E8 F8 H8 K8 M8 C7 H7 J7 K7 N7 B6 C6 D6 E6 G6 H6 K6 A5 F5 H5 I5 N5 F4 G4 L4 M4 C3 D3 F3 I3 L3 E2 G2 I2 J2 G1",
+    ),
+    white: points(
+      "D14 F14 C13 H13 E12 G12 K12 D11 E11 H11 I11 J11 D10 G10 H10 J10 A9 D9 E9 F9 H9 M9 B8 C8 G8 I8 D7 E7 F7 G7 I7 M7 A6 F6 I6 J6 M6 C5 D5 E5 J5 K5 L5 M5 D4 E4 H4 I4 J4 K4 E3 G3 H3 J3 D2 F2 H2 K2 D1",
+    ),
+    answers: points("N10 N9 J8 L8 O8 L6 N6 N4 N3"),
+    aim: "L6",
+    target: "N8",
+  },
+  // 1-2/3/489/34
+  {
+    black: points("E8 F8 H7 J7 C6 E6 J6 G5 L5 F4 I4 D3 I3 E2 G2 H2 J1"),
+    white: points("F7 G6 H6 I6 D5 E5 F5 H5 E4 G4 H4 F3 H3 J3 F2 I2 H1"),
+    answers: points("G10 F9 D7 A6 C5 A4 C4 F1"),
+    aim: "C5",
+    target: "B5",
+  },
+  // 1-2/6/35/24
+  {
+    black: points("K10 I9 G8 J8 K8 L8 J7 E6 F6 H6 F5 I5"),
+    white: points("J10 J9 K9 I8 N8 G7 H7 I7 K7 G6 I6 J5"),
+    answers: points("I10 F9 H9 E7 D5 C4 F4 F3"),
+    aim: "E7",
+    target: "F7",
+  },
+  // 1-2/3/859/44
+  {
+    black: points(
+      "H12 C11 G11 I11 G10 I10 K10 L10 F9 J9 M9 H8 M8 E7 F7 H7 J7 H6 L6 G5 I5 K5",
+    ),
+    white: points(
+      "H11 D10 H10 J10 N10 E9 G9 H9 I9 K9 F8 I8 J8 K8 L8 G7 I7 K7 G6 I6 K6 H5",
+    ),
+    answers: points("M11 M10 O9 M6 N6 M5 J4 I3"),
+    aim: "N6",
+    target: "M7",
+  },
+  // 1-2/6/406/24
+  {
+    black: points("E13 E11 G10 E9 G9 G8 J8 G7 I7 E6 I6 H4"),
+    white: points("E12 G11 F10 H10 I9 K8 E7 F7 F6 G6 H6 G5"),
+    answers: points("D11 D9 F8 J7 K7 K4"),
+    aim: "F8",
+    target: "F9",
+  },
+  // 2-2/6/173/44
+  {
+    black: points(
+      "D11 E11 H11 G10 D9 B8 E8 F8 H8 I8 F7 I7 E6 F6 G6 I6 M6 F5 J5 H4 J4 G3",
+    ),
+    white: points(
+      "F11 C10 E10 F10 I10 F9 J9 C8 G8 K8 G7 H7 J7 L7 D6 H6 E5 H5 I5 K5 F4 H3",
+    ),
+    answers: points("G13 F12 B10 C9 A7"),
+    aim: "B10",
+    target: "D10",
+  },
+  // 2-2/3/789/28
+  {
+    black: points("G10 F9 G8 H8 E7 G7 H7 I7 G6 H6 I6 J6 G5 F4"),
+    white: points("E10 F10 H10 I10 J8 F7 J7 F6 K6 H5 J5 K5 G4 E3"),
+    answers: points("E9"),
+    aim: "L5",
+    target: "I5",
+  },
+];
+
+/** 금지에서 빠져나오기 문제. 지는 수는 백이 네 수 안에 이기는 수다 */
+type Escape = Extract<OmokPuzzle, { kind: "escape" }>;
+export const ESCAPE_PUZZLES: readonly Escape[] = ESCAPE.map((s, i) => ({
+  id: `forbidden-escape-${i + 1}`,
+  kind: "escape",
+  within: 4,
+  black: s.black,
+  white: s.white,
+  answers: s.answers,
+  aim: s.aim,
+  target: s.target,
+}));
+
 /** 수 배우기 묶음. 쉬운 것부터 */
 export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
   {
@@ -1793,5 +1910,14 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     prompt: "백으로, 흑이 막아야 할 자리를 금지 자리로 만들어 이기세요.",
     hint: "넷을 만들면 흑이 막아야 할 다섯 자리(한 수 더 두면 다섯이 되는 자리)가 생겨요. 그 다섯 자리가 흑에게 3·3, 4·4, 장목 자리가 되는 넷을 찾아요. 바로 안 되면 먼저 넷이나 열린 셋으로 흑을 막게 해서 그런 넷을 만들어요.",
     puzzles: forbiddenWin,
+  },
+  {
+    id: "forbidden-escape",
+    title: "금지에서 빠져나오기(흑)",
+    summary:
+      "내가 흑이에요. 셋·넷은 한 줄에 같은 색 돌이 셋·넷 놓인 모양이에요. 열린 셋은 한 수 더 두면 넷이 되는데, 그 넷의 양쪽 끝이 다 비어 막을 수 없는(열린 넷) 셋이에요. 렌주에서 흑은 두면 열린 셋이 둘 생기는 자리(3·3)처럼 둘 수 없는 자리(금지 자리)가 있고, 판에 ×로 보여요. 「사」는 한 수 더 두면 다섯이 되는 넷이고, 그 한 수 자리가 다섯 자리예요. 백이 사를 만들면 흑은 다섯 자리를 막아야 하는데, 그 자리가 흑에게 금지 자리면 막을 수 없어요. 그래서 백은 다섯 자리가 흑의 금지 자리가 되는 사를 노려요. 흑은 그 사가 나오기 전에 판을 바꿔 빠져나와요. 빠져나오는 방법은 네 가지예요. 첫째, 백이 사를 만들 자리를 먼저 차지해요. 둘째, 금지 자리에 두면 사와 열린 셋이 함께 생기게(4·3) 바꿔요. 4·3은 금지가 아니에요. 셋째, 금지 자리에 두면 생기는 셋 하나가 열린 넷이 될 수 없게 바꿔요. 열린 셋이 하나뿐이면 3·3처럼 보여도 금지가 아니에요(거짓 금지). 넷째, 다른 곳에 셋을 만들어 백이 막는 사이 금지 자리가 금지가 아니게 되면, 막혀 있던 셋을 다시 써요(되살아나는 셋). 문제에는 앞의 세 방법이 나와요. 지지 않는 자리가 여럿이면 어느 것을 두어도 맞아요.",
+    prompt: "흑 차례예요. 지지 않는 자리에 두세요.",
+    hint: "백이 바로 둘 수 있다면 어디에 사를 만들 수 있는지, 그 사의 다섯 자리가 흑에게 금지 자리인지부터 봐요.",
+    puzzles: ESCAPE_PUZZLES,
   },
 ];
