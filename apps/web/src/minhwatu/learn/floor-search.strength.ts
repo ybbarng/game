@@ -280,9 +280,12 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
       at: 0,
       scene: c.scene,
     }));
+    // `FLOOR_SKIP_SAME=1`이면 단원 예외처럼 같은 달 빼고 고르기를 빼고 센다(이 셈이 묶음을 찾아내는지 보는 확인용:
+    // 그 조건에서는 지금 단원의 넷이 있으니 기준을 지나는 묶음이 0개면 셈이 틀린 것이다)
+    const skipSame = process.env.FLOOR_SKIP_SAME === "1";
     const shortcuts = [
       ...shortcutsFor<Move>(feed.flatMap((c) => c.options.map((o) => o.card))),
-      ...sameMonthShortcuts<Move, YakScene>(capturesOf),
+      ...(skipSame ? [] : sameMonthShortcuts<Move, YakScene>(capturesOf)),
       ...broughtShortcuts(problems, capturesOf),
       ...floorShortcuts(),
     ];
