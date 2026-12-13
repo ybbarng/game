@@ -1,5 +1,6 @@
 "use client";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import type { TutorialKit } from "@/components/tutorial/kit";
 import { LessonPlayer } from "@/components/tutorial/LessonPlayer";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
@@ -50,7 +51,7 @@ export function HwatuPictureView({ scenario }: { scenario: HwatuPicture }) {
           data-picture-caption
           className="text-center font-semibold text-amber-200 text-xs"
         >
-          {scenario.caption}
+          <KeepJosa text={scenario.caption} />
         </p>
       )}
       {scenario.rows.map((row, r) => (

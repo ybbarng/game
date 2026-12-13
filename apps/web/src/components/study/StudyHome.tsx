@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { SAFE_P4 } from "@/components/safe-area";
+import { RichText } from "@/components/tutorial/RichText";
 import { cn } from "@/lib/cn";
 import { copula } from "@/lib/josa";
 import { nextPuzzle, type StudyProgressStore } from "@/study/progress";
@@ -114,7 +115,9 @@ export function StudyHome({
               aria-labelledby={`study-unit-tab-${unit.id}`}
               className="flex flex-col gap-4"
             >
-              <p className="px-1 text-sm opacity-80">{unit.summary}</p>
+              <p className="px-1 text-sm opacity-80">
+                <RichText text={unit.summary} />
+              </p>
               {cards}
             </div>
           </>
@@ -204,7 +207,9 @@ function SetCard({
           {solved}/{set.puzzleIds.length}
         </span>
       </div>
-      <p className="text-sm opacity-70">{set.summary}</p>
+      <p className="text-sm opacity-70">
+        <RichText text={set.summary} />
+      </p>
       <div className="h-2 overflow-hidden rounded-full bg-white/10">
         <div
           className="h-full rounded-full bg-amber-400 transition-[width] duration-500"

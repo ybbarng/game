@@ -472,7 +472,9 @@ function EndgamePractice({
               data-testid="endgame-step"
               className="w-full rounded-xl bg-white/5 p-3 text-left text-sm text-white/85"
             >
-              {`${step + 1}. ${methodSteps(piece)[step]?.name}: ${shown?.note ?? methodSteps(piece)[step]?.text}`}
+              <RichText
+                text={`${step + 1}. ${methodSteps(piece)[step]?.name}: ${shown?.note ?? methodSteps(piece)[step]?.text}`}
+              />
             </p>
           )}
           <button

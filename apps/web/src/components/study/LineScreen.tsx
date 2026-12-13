@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BACK_BUTTON } from "@/components/hit-area";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
+import { RichText } from "@/components/tutorial/RichText";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
 import {
@@ -326,7 +327,9 @@ export function LineScreen({
       <div className="flex w-full max-w-xl flex-col items-center gap-3 split:col-start-2 split:row-start-2">
         <div className="w-full text-center">
           <h2 className="font-bold text-lg">{line.name}</h2>
-          <p className="text-sm text-white/70">{line.summary}</p>
+          <p className="text-sm text-white/70">
+            <RichText text={line.summary} />
+          </p>
         </div>
         <p
           role="status"
@@ -345,7 +348,8 @@ export function LineScreen({
           >
             {notes.map((n) => (
               <li key={`${n.ply}`}>
-                <span className="font-semibold">{n.label}</span> {n.note}
+                <span className="font-semibold">{n.label}</span>{" "}
+                <RichText text={n.note ?? ""} />
               </li>
             ))}
           </ul>
