@@ -1,97 +1,121 @@
 {
-  "source": "94f0b6327987defa",
-  "seeds": 4000,
-  "botSeed": 7,
+  "source": "ed08c2bc5f282346",
+  "seeds": 60000,
+  "surveyPerCell": 60,
+  "candidatesPerCell": 4,
+  "perCell": 2,
   "picks": [
     {
-      "seed": 3530,
-      "cell": "queenVoid",
-      "direction": "across",
-      "hand": [
-        "SK",
-        "D2",
-        "HQ",
-        "D8",
-        "S4",
-        "D5",
-        "C3",
-        "S5",
-        "D7",
-        "SQ",
-        "C2",
-        "C6",
-        "S6"
-      ],
-      "passed": ["SQ", "SK", "HQ"]
-    },
-    {
-      "seed": 589,
-      "cell": "queen",
-      "direction": "right",
-      "hand": [
-        "D3",
-        "C3",
-        "C9",
-        "SA",
-        "SQ",
-        "S2",
-        "C7",
-        "CK",
-        "S3",
-        "D7",
-        "C6",
-        "C5",
-        "D6"
-      ],
-      "passed": ["SQ", "SA", "CK"]
-    },
-    {
-      "seed": 49,
-      "cell": "void",
-      "direction": "right",
-      "hand": [
-        "S3",
-        "H8",
-        "H4",
-        "S8",
-        "D6",
-        "S2",
-        "D2",
-        "S4",
-        "DA",
-        "D5",
-        "D7",
-        "CK",
-        "DQ"
-      ],
-      "passed": ["CK", "DA", "DQ"]
-    },
-    {
-      "seed": 3,
-      "cell": "plain",
+      "seed": 4518,
+      "cell": "spadeAK",
       "direction": "left",
       "hand": [
-        "HK",
-        "H5",
-        "CQ",
-        "D3",
-        "S5",
-        "H6",
-        "C3",
-        "C7",
+        "SK",
+        "D9",
+        "S9",
+        "H4",
+        "H7",
+        "D5",
+        "S2",
+        "SQ",
+        "DA",
+        "D7",
+        "C6",
+        "C8",
+        "SA"
+      ]
+    },
+    {
+      "seed": 5411,
+      "cell": "spadeAK",
+      "direction": "across",
+      "hand": [
+        "D8",
+        "C6",
+        "C8",
+        "D5",
+        "SQ",
+        "DQ",
+        "C9",
+        "CA",
+        "C4",
+        "SK",
+        "D4",
+        "HA",
+        "S4"
+      ]
+    },
+    {
+      "seed": 3611,
+      "cell": "hearts",
+      "direction": "across",
+      "hand": [
+        "C6",
+        "S8",
+        "S9",
+        "D8",
         "C4",
         "D7",
+        "C3",
+        "C5",
+        "HQ",
+        "HK",
+        "HA",
+        "D5",
+        "CK"
+      ]
+    },
+    {
+      "seed": 5469,
+      "cell": "hearts",
+      "direction": "left",
+      "hand": [
+        "HQ",
+        "D3",
+        "D7",
+        "HK",
+        "S8",
+        "S2",
         "S3",
-        "H7",
-        "DA"
-      ],
-      "passed": ["HK", "DA", "CQ"]
+        "C2",
+        "C7",
+        "D8",
+        "C6",
+        "DK",
+        "HA"
+      ]
     }
   ],
-  "tally": {
-    "plain": { "closed": 1, "disagreed": 0 },
-    "void": { "closed": 1, "disagreed": 0 },
-    "queen": { "closed": 1, "disagreed": 0 },
-    "queenVoid": { "closed": 1, "disagreed": 0 }
+  "survey": {
+    "spadeAK": {
+      "scenes": 60,
+      "agree": 707,
+      "runs": 1260,
+      "stable": 5,
+      "separated": 4
+    },
+    "queen": {
+      "scenes": 60,
+      "agree": 511,
+      "runs": 1260,
+      "stable": 3,
+      "separated": 0
+    },
+    "hearts": {
+      "scenes": 60,
+      "agree": 623,
+      "runs": 1260,
+      "stable": 8,
+      "separated": 8
+    }
+  },
+  "shortcuts": {
+    "가장 높은 3장": 0,
+    "하트부터 높은 순": 2,
+    "♠부터 높은 순": 1,
+    "점수 카드(♠Q·하트)부터 높은 순": 2,
+    "♠Q·A·K부터, 나머지는 높은 순": 2,
+    "짧은 무늬의 카드부터 높은 순": 2,
+    "낮은 3장": 0
   }
 }

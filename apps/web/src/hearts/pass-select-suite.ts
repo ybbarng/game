@@ -77,6 +77,8 @@ export interface PassPick {
 export interface PassSurvey {
   scenes: number;
   agree: number;
+  /** 고수가 넘긴 3장의 종류별 횟수(`passKind`) */
+  dist: Record<string, number>;
   runs: number;
   stable: number;
   separated: number;
@@ -115,7 +117,20 @@ export function separates(scene: PassScene, cell: PassCell): boolean {
   });
 }
 
-function agreements(scene: PassScene): number {
+/**
+ * 고수가 넘긴 3장의 종류: 정석, 이름 붙은 틀린 생각 가운데 같은 것(그 이름), 그 밖. 정석과 같은 것이 먼저다
+ */
+export function passKind(scene: PassScene, cards: readonly Card[]): string {
+  if (isBookPass(scene, cards)) return "정석";
+  const same = (xs: readonly Card[]) =>
+    xs.length === cards.length && xs.every((c) => cards.includes(c));
+  const named = Object.entries(PASS_WRONG).find(([, w]) =>
+    same(w.solve(scene)),
+  );
+  return named ? named[0] : "그 밖";
+}
+
+function kindsOf(scene: PassScene): string[] {
   const state = createHeartsScenario({
     rules: WINDOWS_RULES,
     hands: [scene.hand, [], [], []],
@@ -123,10 +138,10 @@ function agreements(scene: PassScene): number {
     phase: "passing",
     direction: scene.direction,
   });
-  return BOT_SEEDS.filter((b) => {
+  return BOT_SEEDS.map((b) => {
     const action = heartsSearchBot.decide(viewOf(state, 0), createRng(b));
-    return action.type === "pass" && isBookPass(scene, action.cards);
-  }).length;
+    return action.type === "pass" ? passKind(scene, action.cards) : "그 밖";
+  });
 }
 
 /** 칸마다 `perCell`개씩 고른 조합 가운데 지름길이 묶음의 3분의 2를 넘지 않는 첫 조합 */
@@ -160,6 +175,7 @@ export function selectPass(log: (line: string) => void): PassRecord {
     const s = survey[cell] ?? {
       scenes: 0,
       agree: 0,
+      dist: {},
       runs: 0,
       stable: 0,
       separated: 0,
@@ -175,7 +191,9 @@ export function selectPass(log: (line: string) => void): PassRecord {
       continue;
     }
     s.scenes++;
-    const agree = agreements(scene);
+    const kinds = kindsOf(scene);
+    for (const k of kinds) s.dist[k] = (s.dist[k] ?? 0) + 1;
+    const agree = kinds.filter((k) => k === "정석").length;
     s.agree += agree;
     s.runs += BOT_SEEDS.length;
     log(`${cell} 씨앗 ${seed}: 고수 ${agree}/${BOT_SEEDS.length}`);
