@@ -560,7 +560,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 명령
   - `stardraw-verify [서버 주소]`(기본 `https://game.byb.kr/stardraw-api`, 장부는 기본으로 앵커 저장소 사본에서 받는다. `--source server|<폴더>`, `--compare`, 11-16): 회차별 한 줄(보이는 회차, 마감, 응모 수, 당첨 번호 또는 무효, 그 회차의 문제·건너뜀)과 항목별 통과·실패·건너뜀. `--pow-sample n`, `--pow-all`, `--anchor-repo`, `--no-anchor`, `--json`.
   - `--ticket <회차-일련번호>`(여러 번): 영수증 앞 12자리나 공유 주소를 그대로 받는다. 장부에서 찾아 머클 증명, 등수, 작업 증명(전부)을 본다.
-  - `stardraw-verify site [사이트]`(기본 `https://game.byb.kr`): 아래 해시 목록과 사이트 파일, `--build <out>`이면 직접 빌드한 파일을 비교한다. 기본 범위는 하늘의 별 따기 페이지(HTML·화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커. `--all`은 목록 전부(그림 포함).
+  - `stardraw-verify site [사이트]`(기본 `https://game.byb.kr`): 아래 해시 목록과 사이트 파일, `--build <out>`이면 직접 빌드한 파일을 비교한다. 기본 범위는 하늘의 별 따기 페이지(HTML·화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커, 붕어빵 톡톡 웹판(`bungeo/`)의 HTML·JS(2026-12-14, 같은 출처라 별 따기 자격에 닿는다). `--all`은 목록 전부(그림 포함).
   - 끝 상태: 0 통과(건너뜀 포함), 1 어긋남, 2 사용법·네트워크 오류.
 - 실행: 저장소를 받아 `pnpm install` 뒤 맨 위 폴더에서 `pnpm stardraw-verify [인자]`(묶고 바로 돈다). 묶은 파일 `dist/stardraw-verify.mjs` 하나만 있으면 Node 24로 저장소 없이도 돈다.
 - 시험은 2026-10-30 시험 서버에서 받아 둔 실제 장부·앵커 파일(`src/fixtures/`)로 네트워크 없이 돈다. 진짜 drand 서명과 DigiCert·Sectigo 토큰이라 실제 검사 경로 그대로다.
@@ -570,7 +570,8 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 흔들리던 것은 Next 빌드 id 하나였다(빌드마다 무작위, HTML·화면 전환 파일·`_next/static/<id>/`에 들어간다). `next.config.ts`의 `generateBuildId`를 빌드한 커밋으로 바꿨다(`SOURCE_COMMIT`, 없으면 `git rev-parse HEAD`). 커밋이 바뀌면 `_next/static/<id>/` 주소도 바뀌어 오래 두는 캐시와 섞이지 않는다.
 - 확인: 같은 폴더에서 두 번(캐시 지우고), 다른 경로(worktree)에서 한 번 빌드해 `out/` 전체가 같았다. 배포된 사이트(Linux Docker 빌드, c8ea466)를 이 맥에서 같은 빌드 id로 다시 빌드하니 295개 가운데 293개가 같았고, 다른 둘은 공유 미리보기 그림(`opengraph-image/share.png`, `gostop/opengraph-image/share.png`)이었다. 그림 그리기가 운영체제에 따라 조금 다른 것으로 보고, 코드가 아니어서 검사기 기본 범위에서는 뺀다(하늘의 별 따기 공유 그림은 같았다).
 - 같은 파일을 얻는 조건: 같은 커밋, 같은 빌드 변수(`NEXT_PUBLIC_*`, 해시 목록 `env`에 적힌다), 깨끗한 작업 트리(`apps/web/public/cards-local/`처럼 저장소에 없는 파일이 있으면 그만큼 더 생긴다), lockfile대로 설치. Node 판은 목록에 참고로 적는다.
-- 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 도는 코드라 목록에 싣는다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 정해 둔 커밋의 웹판을 빌드해 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). `--all`로 견주려면 직접 빌드할 때도 이 두 명령을 돌린다. 기본 범위(별 따기 페이지·`_next/`·서비스 워커)에는 들지 않는다.
+- 빌드 환경에 다른 `VITE_*` 변수가 없어야 한다. 붕어빵 톡톡 웹판(vite)이 그 값을 읽어 결과물에 넣는다(`add-bungeo.mjs`는 `VITE_GAME_SERVER`만 비운다).
+- 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 정해 둔 커밋의 웹판을 빌드해 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 웹판을 받는 스크립트는 `git fetch`로 그 커밋을 받아 git 객체 해시로 내용이 커밋과 맞는지 확인된다.
 
 **화면 코드 해시 목록**
 - 빌드 끝에 `apps/web/scripts/build-hashes.mjs`가 `out/`의 모든 파일 SHA-256을 `out/build-hashes.json`에 적는다: `commit`, `dirty`, `env`, `node`, `files`(경로 → 해시, 바이트 순), `digest`(files를 sha256sum 형식 `"<hex>  <경로>\n"`으로 적은 글의 SHA-256). 우리 도구 없이도 `out/` 안에서 `jq -r '.files|to_entries[]|"\(.value)  \(.key)"' build-hashes.json | sha256sum -c`로 확인할 수 있다.
@@ -580,7 +581,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
   3. **재현 확인 작업 `reproduce`**(켬): 배포마다 Docker 밖(러너의 Node + pnpm)에서 같은 커밋·같은 빌드 변수로 다시 빌드해 이미지의 목록과 `--all`로 비교한다. 배포는 막지 않고 어긋나면 이 작업만 실패로 남는다.
   4. **GitHub 릴리스 `site-<커밋 앞 12자리>`**(준비만, 꺼 둠): `publish-hashes` 작업이 목록을 릴리스 파일로 올린다. 사이트 밖에 배포 기록이 남아, 운영자가 잠깐 다른 코드를 내줬다가 되돌리는 것을 나중에도 비교할 수 있다. 저장소 변수 `STARDRAW_PUBLISH_HASHES=true`로 켠다. 릴리스는 지우면 그만이라 되돌리기 쉽다.
   - 버린 안: 앵커 저장소(`ybbarng/stardraw-ledger`)에 남기기. 장부 기록과 섞이고, Actions에 다른 저장소 쓰기 토큰을 새로 넣어야 한다.
-- 확인하는 순서: ① `stardraw-verify site`로 사이트 파일이 목록과 같은지 ② 목록의 커밋을 받아 같은 빌드 변수로 `pnpm --filter @game/web build` ③ `stardraw-verify site --build apps/web/out`. ①②③이 맞으면 사이트가 내준 하늘의 별 따기 화면 코드는 공개 저장소의 그 커밋에서 나온 것이다.
+- 확인하는 순서: ① `stardraw-verify site`로 사이트 파일이 목록과 같은지 ② 목록의 커밋을 받아 같은 빌드 변수로 `pnpm --filter @game/web build`, 이어 붕어빵 톡톡 웹판을 넣는 위 두 명령 ③ `stardraw-verify site --build apps/web/out`. ①②③이 맞으면 사이트가 내준 하늘의 별 따기 화면 코드는 공개 저장소의 그 커밋에서 나온 것이다.
 
 **아직 남는 한계**
 - 내 브라우저가 받은 파일이 검사기가 받은 파일과 같다는 보장은 없다. 운영자가 사람마다·때마다 다른 파일을 내주면 검사기로는 그때 받은 것만 비교된다. 서비스 워커가 저장해 둔 옛 파일을 쓰는 동안에도 마찬가지다.

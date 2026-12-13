@@ -107,7 +107,9 @@ export function diffTrees(
 }
 
 /**
- * 사이트에서 받아 볼 파일: 하늘의 별 따기 페이지(HTML과 화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커.
+ * 사이트에서 받아 볼 파일: 하늘의 별 따기 페이지(HTML과 화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커,
+ * 붕어빵 톡톡 웹판(`bungeo/`)의 HTML·JS. 붕어빵은 따로 빌드한 앱이지만 같은 출처에서 돌아 별 따기 자격(localStorage)에
+ * 닿으므로 함께 본다(docs/36 11-8). `bungeo/index.html`은 사이트가 `/bungeo/`로 301을 보내고, 받기는 그것을 따라간다.
  * `all`이면 목록 전부(그림·소리 포함).
  */
 export function siteScope(path: string, all = false): boolean {
@@ -115,7 +117,8 @@ export function siteScope(path: string, all = false): boolean {
   return (
     /^stardraw(\.|\/)/.test(path) ||
     path.startsWith("_next/") ||
-    path === "sw.js"
+    path === "sw.js" ||
+    /^bungeo\/.*\.(html|js)$/.test(path)
   );
 }
 

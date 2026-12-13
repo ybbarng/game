@@ -611,18 +611,20 @@ pnpm stardraw-verify --ticket "12-abcd ef01 2345"`}</Code>
           </p>
           <Code>{`# 1. 사이트 파일이 해시 목록과 같은지
 pnpm stardraw-verify site https://game.byb.kr
-# 2. 목록의 commit과 env(빌드 변수)로 직접 빌드
+# 2. 목록의 commit과 env(빌드 변수)로 직접 빌드하고 붕어빵 톡톡 웹판을 넣기
 git switch --detach <commit>
 NEXT_PUBLIC_SITE_URL=… NEXT_PUBLIC_STARDRAW_API=… NEXT_PUBLIC_UMAMI_WEBSITE_ID=… \\
   pnpm --filter @game/web build
+node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 # 3. 내 빌드가 목록과 같은지
 pnpm stardraw-verify site https://game.byb.kr --build apps/web/out`}</Code>
           <p className="text-white/80">
             비교 범위는 하늘의 별 따기 페이지, 모든 화면 코드(
-            <code>_next/</code>), 서비스 워커입니다(<code>--all</code>이면
-            그림까지 전부). 우리 도구 없이 <code>sha256sum -c</code>로도 확인할
-            수 있습니다. 배포할 때마다 GitHub Actions가 Docker 밖에서 한 번 더
-            빌드해 같은지 확인합니다.
+            <code>_next/</code>), 서비스 워커, 같은 주소에서 도는 붕어빵 톡톡(
+            <code>/bungeo/</code>)의 페이지와 코드입니다(<code>--all</code>
+            이면 그림까지 전부). 우리 도구 없이 <code>sha256sum -c</code>로도
+            확인할 수 있습니다. 배포할 때마다 GitHub Actions가 Docker 밖에서 한
+            번 더 빌드해 같은지 확인합니다.
           </p>
         </Section>
 

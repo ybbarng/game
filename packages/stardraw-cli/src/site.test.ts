@@ -101,6 +101,13 @@ describe("비교", () => {
     expect(siteScope("omok.html", true)).toBe(true);
   });
 
+  it("붕어빵 톡톡 웹판의 HTML·JS도 기본 범위다(같은 출처라 별 따기 자격에 닿는다), 그림은 아니다", () => {
+    expect(siteScope("bungeo/index.html")).toBe(true);
+    expect(siteScope("bungeo/assets/index-O1fdggw6.js")).toBe(true);
+    expect(siteScope("bungeo/assets/glint-DaAoa-qR.png")).toBe(false);
+    expect(siteScope("bungeoish/index.html")).toBe(false);
+  });
+
   it("사이트에서 받은 파일이 목록과 다르거나 받지 못하면 드러난다", async () => {
     const dir = fakeOut();
     const files = hashTree(dir);
