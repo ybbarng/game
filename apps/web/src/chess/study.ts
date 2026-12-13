@@ -23,7 +23,7 @@ import { obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import { chessAdvisor } from "./advisor";
 import type { ChessPuzzle } from "./puzzles";
-import { attacksFrom, checkersAfter } from "./tactics";
+import { attacksFrom, checkersAfter, moverName } from "./tactics";
 
 /** 문제 장면에서 시작하는 판. 늘 백(나, 0번 자리)이 둘 차례다 */
 export function puzzleState(puzzle: ChessPuzzle): ChessState {
@@ -98,9 +98,8 @@ export function explainMate(pos: Position, move: Move): string[] {
   const after = applyMove(pos, move);
   const board = after.board;
   const king = kingOf(board, "b");
-  const mover = board[move.to] as string;
   const lines = [
-    `${obj(KIND_NAMES[mover[1] as Kind])} ${ro(squareName(move.to))}(${moveToSan(pos, move)}): 체크!`,
+    `${obj(moverName(pos, move))} ${ro(squareName(move.to))}(${moveToSan(pos, move)}): 체크!`,
   ];
   const [kx, ky] = [king % 8, Math.floor(king / 8)];
   const blocked: string[] = [];
@@ -364,10 +363,8 @@ export function outsidePawnOf(board: Board): number | null {
 export function explainOutside(pos: Position, move: Move): string[] {
   const outside = outsidePawnOf(pos.board);
   const bk = kingOf(pos.board, "b");
-  const mover = pos.board[move.from] as string;
-  const kind = KIND_NAMES[mover[1] as Kind];
   const lines = [
-    `${obj(kind)} ${ro(squareName(move.to))}(${moveToSan(pos, move)}): 이 수만 이겨요.`,
+    `${obj(moverName(pos, move))} ${ro(squareName(move.to))}(${moveToSan(pos, move)}): 이 수만 이겨요.`,
   ];
   if (outside === null) return lines;
   const file = `${squareName(outside)[0]}폰`;

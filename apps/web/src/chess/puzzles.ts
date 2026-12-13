@@ -411,7 +411,13 @@ const TACTIC_SETS: readonly {
         fen: "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30",
         solution: "Rb8+",
         line: ["Kd7", "Rxe8"],
-        more: { regain: ["Kxe8"] },
+        more: {
+          regain: ["Kxe8"],
+          others: [
+            ["Ke7", "#"],
+            ["Kc7", "Rxe8"],
+          ],
+        },
       },
       {
         fen: "8/4Q3/K7/8/5k1P/8/3b4/8 w - - 0 30",
@@ -427,6 +433,7 @@ const TACTIC_SETS: readonly {
         fen: "5bq1/8/1B1k4/5Q2/8/P5p1/1n2K3/7R w - - 0 30",
         solution: "Bc5+",
         line: ["Kc6", "Bxf8", "every"],
+        more: { guard: ["Qxf8", "Qxf8"] },
       },
       {
         fen: "8/8/3b1p2/7Q/5k2/8/R5K1/8 w - - 0 30",
@@ -437,6 +444,7 @@ const TACTIC_SETS: readonly {
         fen: "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
         solution: "Rg2+",
         line: ["Kh7", "Rxg8", "every"],
+        more: { regain: ["Kxg8"], promote: ["c7", "c8=Q"] },
       },
       {
         fen: "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
@@ -485,7 +493,13 @@ const TACTIC_SETS: readonly {
         fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
         solution: "Rb5+",
         line: ["Ke7", "Rxf5"],
-        more: { regain: ["Kxe6"] },
+        more: {
+          regain: ["Kxe6"],
+          others: [
+            ["Ke8", "Rxf5"],
+            ["Kc8", "Rxf5"],
+          ],
+        },
       },
     ],
   },
@@ -575,7 +589,11 @@ const MORE_TACTIC_SETS: readonly {
         fen: "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
         solution: "Bxd5",
         line: ["Kh6", "Bxb7"],
-        more: { close: true },
+        more: {
+          close: true,
+          guard: ["Rxb7", "Qxb7"],
+          retake: ["Rxd5", "Qxb7+", "Kh6", "Qxd5"],
+        },
       },
       {
         fen: "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
@@ -648,7 +666,19 @@ const MORE_TACTIC_SETS: readonly {
         fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
         solution: "Rf3+",
         line: ["Kg5", "Qxg2"],
-        more: { regain: ["Qxg4+"] },
+        more: {
+          regain: ["Qxg4+", "Qxg4+", "Kxg4"],
+          others: [
+            ["Kg6", "Qxg2"],
+            ["Ke6", "Qxg2"],
+            ["Ke7", "Qxg2"],
+            ["Kg7", "Qxg2"],
+            ["Qf4", "Rxf4+"],
+            ["Qxf3", "Qxf3+"],
+            ["Qf5+", "gxf5"],
+            ["Nf4", "Rxf4+"],
+          ],
+        },
       },
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
@@ -666,7 +696,14 @@ const MORE_TACTIC_SETS: readonly {
         fen: "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30",
         solution: "Be3+",
         line: ["Kc4", "Kxc8"],
-        more: { regain: ["Kxc3"] },
+        more: {
+          regain: ["Kxc3"],
+          others: [
+            ["Kd5", "Kxc8"],
+            ["Kb5", "Kxc8"],
+            ["Kd6", "Kxc8"],
+          ],
+        },
       },
       {
         fen: "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
@@ -677,12 +714,13 @@ const MORE_TACTIC_SETS: readonly {
         fen: "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30",
         solution: "Bb4+",
         line: ["Kf1", "Rxb6", "every"],
+        more: { guard: ["Qxb6+", "Kxb6"] },
       },
       {
         fen: "8/q7/8/7B/5k1N/2K3n1/R3Q3/8 w - - 0 30",
         solution: "Qg4+",
         line: ["Ke5", "Rxa7"],
-        more: { regain: ["Nxh5", "Qxh5+"] },
+        more: { regain: ["Nxh5", "Qxh5+"], others: [["Ke3", "#"]] },
       },
       {
         fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",

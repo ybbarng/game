@@ -10,6 +10,7 @@ import {
 } from "@game/chess-ai";
 import {
   applyMove,
+  attacked,
   type Board,
   inCheck,
   type Kind,
@@ -263,6 +264,101 @@ function givesUp(after: Position, reply: Move, follow: Move): boolean {
   );
 }
 
+/**
+ * 흑이 체크하며 잡은 수(`b`, 판 `p` 다음) 뒤 백이 그 기물을 잡고 흑이 되잡아 같은 종류끼리 바꾸는 두 수. 둘 다 탐색 값 `v`를
+ * 지키는 수여야 한다. 없으면 null
+ */
+function queenSwap(p: Position, b: Move, v: number): [Move, Move] | null {
+  const n3 = applyMove(p, b);
+  const kind = p.board[b.from]?.[1];
+  if (!inCheck(n3.board, "w")) return null;
+  for (const w of legalMoves(n3)) {
+    if (w.to !== b.to || n3.board[w.from]?.[1] !== kind) continue;
+    const n4 = applyMove(n3, w);
+    if (-materialValue(n4, 0) !== v) continue;
+    const k = legalMoves(n4).find(
+      (m) => m.to === b.to && materialValue(applyMove(n4, m), 0) === v,
+    );
+    if (k) return [w, k];
+  }
+  return null;
+}
+
+/**
+ * 백 차례 판에서 흑이 막지 못하는 백 폰 승급: 폰 한 칸(승급까지 한 수면 그 수, 두 수면 한 칸 나아간 뒤 흑의 어떤 수에도 승급할 수
+ * 있고 새 퀸을 흑이 잡을 수 없음). 폰의 수들(체크 표시 없이)과 얻는 값(퀸 − 폰). 없으면 null
+ */
+function runaway(p: Position): { sans: string[]; gain: number } | null {
+  const gain = VALUE.Q - VALUE.P;
+  const plain = (s: string) => s.replace(/[+#]$/, "");
+  const promotes = (q: Position, from: number) =>
+    legalMoves(q).find(
+      (m) =>
+        m.from === from &&
+        m.promotion === "Q" &&
+        q.board[m.to] === "" &&
+        !attacked(applyMove(q, m).board, m.to, "b"),
+    );
+  for (const m of legalMoves(p)) {
+    if (p.board[m.from] !== "wP" || p.board[m.to] !== "") continue;
+    if (m.promotion) {
+      if (m.promotion === "Q" && promotes(p, m.from))
+        return { sans: [plain(moveToSan(p, m))], gain };
+      continue;
+    }
+    const q = applyMove(p, m);
+    const replies = legalMoves(q);
+    if (replies.length === 0) continue;
+    const ok = replies.every((r) => {
+      const n = applyMove(q, r);
+      return n.board[m.to] === "wP" && !!promotes(n, m.to);
+    });
+    if (!ok) continue;
+    const n = applyMove(q, replies[0] as Move);
+    return {
+      sans: [
+        plain(moveToSan(p, m)),
+        plain(moveToSan(n, promotes(n, m.to) as Move)),
+      ],
+      gain,
+    };
+  }
+  return null;
+}
+
+/**
+ * 정답 뒤 판 `after`에서 흑의 받기 `r`(탐색 값 `value`) 뒤 백·흑·백의 가장 좋은 수(백은 값이 같은 수 가운데 가장 비싼 기물을 잡는
+ * 수). 기보 넷(받기 포함). 이어지지 않으면 null
+ */
+function principal(after: Position, r: Move, value: number): string[] | null {
+  const n1 = applyMove(after, r);
+  const w1 = richestCapture(
+    n1,
+    legalMoves(n1).filter((f) => followValue(n1, f) === value),
+  );
+  if (!w1) return null;
+  const n2 = applyMove(n1, w1);
+  const k = legalMoves(n2).find(
+    (m) => materialValue(applyMove(n2, m), 1) === value,
+  );
+  if (!k) return null;
+  const n3 = applyMove(n2, k);
+  const w2 = richestCapture(
+    n3,
+    legalMoves(n3).filter(
+      (m) =>
+        n3.board[m.to] !== "" && -materialValue(applyMove(n3, m), 0) === value,
+    ),
+  );
+  if (!w2) return null;
+  return [
+    moveToSan(after, r),
+    moveToSan(n1, w1),
+    moveToSan(n2, k),
+    moveToSan(n3, w2),
+  ];
+}
+
 /** 값이 같은 수 가운데 잡는 기물이 가장 비싼 수(잡는 수가 없으면 첫 수) */
 function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
   const worth = (m: Move) => {
@@ -292,8 +388,11 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
   if (!follow) return {};
   const more: {
     regain?: string[];
+    promote?: string[];
     others?: [string, string][];
     close?: true;
+    retake?: string[];
+    guard?: [string, string];
   } = {};
   const n2 = applyMove(next, follow);
   const v = followValue(next, follow);
@@ -352,7 +451,22 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
         return t && t.got.length > 0 ? worth(t.got) - worth(t.gave) : null;
       };
       const pick = candidates.find((ms) => said(ms) === v - start);
-      if (pick) more.regain = sans(pick);
+      // 흑이 체크하며 잡았으면 백이 그 기물을 잡고 흑이 되잡아 같은 종류끼리 바꾸는 데까지 잇는다(값은 그대로). 흑의 체크에서
+      // 멈추면 백이 체크를 어떻게 푸는지 안 보였다(interference-7 Qxg4+ 뒤 Qxg4+ Kxg4, 2026-12-14 독자 점검)
+      const swap =
+        pick?.length === 1 ? queenSwap(n2, pick[0] as Move, v) : null;
+      if (swap && said([...(pick as Move[]), ...swap]) === v - start)
+        more.regain = sans([...(pick as Move[]), ...swap]);
+      else if (pick) more.regain = sans(pick);
+      else {
+        // 되찾은 뒤 흑이 막지 못하는 백 폰 승급까지 세면 탐색 값과 같은가(skewer-6 Kxg8 뒤 c7·c8=Q)
+        const promo = runaway(n3);
+        const s = said([b]);
+        if (promo && s !== null && s + promo.gain === v - start) {
+          more.regain = sans([b]);
+          more.promote = promo.sans;
+        }
+      }
     }
   }
   const replies = legalMoves(after);
@@ -366,8 +480,59 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
     );
     if (second - replyValue(after, reply) < 100) more.close = true;
   }
-  if (!line[2] && replies.length > 1 && givesUp(after, reply, follow))
-    more.others = replies
+  // 주된 수순 끝에 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 탐색 값이 더 나쁘면(흑이 더 잃으면), 그 잡기와 백의 되잡기
+  // (overload-4 Kh6 Bxb7 뒤 Rxb7 Qxb7). 흑이 되찾는 수(`regain`)가 있으면 그것이 말해 주므로 보지 않는다
+  if (!more.regain && v < MATERIAL_MATE / 2 && next.board[follow.to] !== "") {
+    const takes = legalMoves(n2)
+      .filter((m) => m.to === follow.to)
+      .map((m) => ({ m, value: materialValue(applyMove(n2, m), 1) }))
+      .filter((x) => x.value > v)
+      .sort((a, b) => a.value - b.value);
+    for (const { m } of takes) {
+      const n3 = applyMove(n2, m);
+      const back = legalMoves(n3)
+        .filter((x) => x.to === follow.to)
+        .sort(
+          (a, b) =>
+            VALUE[n3.board[a.from]?.[1] as Kind] -
+            VALUE[n3.board[b.from]?.[1] as Kind],
+        )[0];
+      if (back) {
+        more.guard = [moveToSan(n2, m), moveToSan(n3, back)];
+        break;
+      }
+    }
+  }
+  // 흑이 정답 칸을 되잡지 않는 받기가 하나뿐인 가장 좋은 받기면, 되잡았을 때의 수순(되잡기, 백·흑·백의 가장 좋은 수)을 든다.
+  // 해설이 말하는 주고받은 기물 값이 그 받기의 탐색 값과 같을 때만 든다(overload-4 Rxd5 Qxb7+ Kh6 Qxd5, 2026-12-14 독자 점검)
+  if (
+    !line[2] &&
+    replies.length > 1 &&
+    pos.board[move.to] !== "" &&
+    reply.to !== move.to
+  ) {
+    const start = material(pos.board, "w");
+    const best = replies
+      .filter((r) => r.to === move.to)
+      .map((r) => ({ r, value: replyValue(after, r) }))
+      .sort((a, b) => a.value - b.value)[0];
+    if (best) {
+      const seq = principal(after, best.r, best.value);
+      const t = seq ? tradeOf(pos, move, seq) : null;
+      if (seq && t && worth(t.got) - worth(t.gave) === best.value - start)
+        more.retake = seq;
+    }
+  }
+  // 다른 받기마다 흑이 무엇을 잃는지: 가장 좋은 받기가 하나뿐이고 그 받기가 기물을 내주거나 그 뒤 흑이 되찾을 때(왜 그 받기인지
+  // 다른 받기와 견주어야 보인다, skewer-1 Kd7은 e8을 되잡고 Kc7은 못 되잡음). 다른 받기마다 백의 가장 좋은 수가 흑 기물을 잡거나
+  // 메이트일 때만 든다(잡지 않는 수면 받기마다 잃는 기물을 말할 수 없고, 받기가 수십이면 한 줄로 읽을 수 없다. 2026-12-14
+  // 처음 넓혔을 때 overload-2는 32줄이었고 Ra7+ 같은 잡지 않는 수가 섞였다)
+  if (
+    !line[2] &&
+    replies.length > 1 &&
+    (givesUp(after, reply, follow) || more.regain)
+  ) {
+    const others = replies
       .filter((r) => r.from !== reply.from || r.to !== reply.to)
       .map((r) => {
         const nx = applyMove(after, r);
@@ -377,11 +542,17 @@ export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
           nx,
           rows.filter((x) => x.v === top).map((x) => x.f),
         ) as Move;
-        return [
-          moveToSan(after, r),
-          top >= MATERIAL_MATE / 2 ? "#" : moveToSan(nx, f),
-        ];
+        const mate = top >= MATERIAL_MATE / 2;
+        return {
+          pair: [moveToSan(after, r), mate ? "#" : moveToSan(nx, f)] as [
+            string,
+            string,
+          ],
+          told: mate || nx.board[f.to]?.[0] === "b",
+        };
       });
+    if (others.every((x) => x.told)) more.others = others.map((x) => x.pair);
+  }
   return more;
 }
 
@@ -398,28 +569,33 @@ export function moreProblems(
   if (!line) return [];
   const want = lineMore(pos, move, line);
   const got = more ?? {};
-  const out =
-    JSON.stringify(got.regain ?? null) ===
-      JSON.stringify(want.regain ?? null) &&
-    JSON.stringify(got.others ?? null) ===
-      JSON.stringify(want.others ?? null) &&
-    (got.close ?? false) === (want.close ?? false)
-      ? []
-      : [
-          `자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`,
-        ];
+  const same = (k: keyof LineMore) =>
+    JSON.stringify(got[k] ?? null) === JSON.stringify(want[k] ?? null);
+  const out = (
+    ["regain", "promote", "others", "close", "retake", "guard"] as const
+  ).every(same)
+    ? []
+    : [`자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`];
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]) as Move;
+  const next = applyMove(after, reply);
+  const v = followValue(next, sanToMove(next, line[1]) as Move);
+  const start = material(pos.board, "w");
+  const trade = tradeOf(pos, move, [line[0], line[1], ...(got.regain ?? [])]);
+  const said = trade
+    ? worth(trade.got) -
+      worth(trade.gave) +
+      (got.promote ? VALUE.Q - VALUE.P : 0)
+    : null;
   if (got.regain) {
     // 해설이 말하는 주고받은 기물 값이 탐색 값과 같다(되찾기를 빠뜨려 부풀리지도, 더 얻는 것을 빠뜨려 모자라지도 않는다)
-    const trade = tradeOf(pos, move, [line[0], line[1], ...got.regain]);
-    const after = applyMove(pos, move);
-    const reply = sanToMove(after, line[0]) as Move;
-    const next = applyMove(after, reply);
-    const v = followValue(next, sanToMove(next, line[1]) as Move);
-    const said = trade ? worth(trade.got) - worth(trade.gave) : null;
-    if (said !== v - material(pos.board, "w"))
-      out.push(
-        `해설이 말하는 주고받은 기물 값 ${said} · 탐색 값 ${v - material(pos.board, "w")}`,
-      );
+    if (said !== v - start)
+      out.push(`해설이 말하는 주고받은 기물 값 ${said} · 탐색 값 ${v - start}`);
+  } else if (trade && trade.gave.length > 0 && v < MATERIAL_MATE / 2) {
+    // 되찾는 수가 없어도 주된 수순에서 흑이 백 기물을 잡으면 해설이 「여기까지」 셈을 말한다. 그 셈이 탐색 값을 넘으면 흑이
+    // 그 뒤 되찾는 것을 빠뜨려 부풀린 것이다
+    if (said === null || said > v - start)
+      out.push(`해설이 말하는 여기까지 셈 ${said} · 탐색 값 ${v - start}`);
   }
   return out;
 }

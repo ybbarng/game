@@ -140,9 +140,12 @@ describe("기존 전술 묶음: 되잡지 않는 받기 해설", () => {
       p.line,
       p.more,
     ).at(-1);
-    // Kh6(640)과 Kg7(650)은 기물 점수로 같아 「가장 좋게」라고 하지 않는다(2026-12-14 HQ 리뷰, `LineMore.close`)
-    expect(text).toBe(
-      "흑은 d5에서 되잡으면 더 잃어요. 흑이 킹(h7)을 h6으로 옮기면(Kh6), 백은 잡은 흑 나이트(d5)를 그대로 가진 채 Bxb7로 백 비숍(d5)이 흑 나이트(b7)를 잡아요.",
+    // Kh6(640)과 Kg7(650)은 기물 점수로 같아 「가장 좋게」라고 하지 않는다(2026-12-14 HQ 리뷰, `LineMore.close`).
+    // 되잡기가 왜 더 나쁜지의 수순은 tactic-line-text.test.ts가 본다
+    expect(text).toMatch(/^흑은 d5에서 되잡으면 더 잃어요\. /);
+    expect(text).toContain(
+      "흑이 킹(h7)을 h6으로 옮기면(Kh6), 백은 잡은 흑 나이트(d5)를 그대로 가진 채 백 비숍(d5)이 흑 나이트(b7)를 잡아요(Bxb7).",
     );
+    expect(text).not.toContain("가장 좋게");
   });
 });
