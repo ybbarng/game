@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
+
 import { SITE } from "@/components/brand/brand";
-import { GAMES } from "@/games/registry";
+import { GAMES, LINKED_GAMES } from "@/games/registry";
 
 import { IconArt } from "./brand/icon-art";
 import { MadeWith } from "./brand/MadeWith";
@@ -26,8 +28,43 @@ const SHARED_LINKS = [
   },
 ] as const;
 
+type CardGame = {
+  name: string;
+  englishName: string;
+  tagline: string;
+  players: string;
+  path: string;
+};
+
 /**
- * 첫 화면: 게임 목록과 공용 화면. 게임은 등록부(`games/registry.ts`) 순서대로 보인다.
+ * 게임 카드 하나. Next 라우터가 아닌 일반 링크(<a>)라 누르면 페이지를 통째로 새로 받는다.
+ * 따로 빌드한 게임(`LINKED_GAMES`, 예: /bungeo/)도 이 덕분에 Next 화면 안에서 열리지 않는다.
+ */
+function GameCard({ game, art }: { game: CardGame; art: ReactNode }) {
+  return (
+    <a
+      href={game.path}
+      className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-white/25 hover:bg-white/10"
+    >
+      <span className="size-16 shrink-0 overflow-hidden rounded-2xl">
+        {art}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-bold text-lg">
+          {game.name}{" "}
+          <span className="font-normal text-sm text-white/50">
+            {game.englishName}
+          </span>
+        </span>
+        <span className="break-keep text-sm text-white/70">{game.tagline}</span>
+        <span className="text-white/75 text-xs">{game.players}</span>
+      </span>
+    </a>
+  );
+}
+
+/**
+ * 첫 화면: 게임 목록과 공용 화면. 게임은 등록부(`games/registry.ts`) 순서대로, 따로 빌드한 게임은 그 뒤에 보인다.
  * 휴대폰은 한 줄에 하나, 넓은 화면은 두 줄로 놓는다.
  */
 export function GameCenterHome() {
@@ -44,27 +81,27 @@ export function GameCenterHome() {
 
         <section aria-label="게임" className="grid gap-3 sm:grid-cols-2">
           {GAMES.map((game) => (
-            <a
+            <GameCard
               key={game.id}
-              href={game.path}
-              className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-white/25 hover:bg-white/10"
-            >
-              <span className="size-16 shrink-0 overflow-hidden rounded-2xl">
-                <IconArt game={game.id} />
-              </span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-bold text-lg">
-                  {game.name}{" "}
-                  <span className="font-normal text-sm text-white/50">
-                    {game.englishName}
-                  </span>
-                </span>
-                <span className="break-keep text-sm text-white/70">
-                  {game.tagline}
-                </span>
-                <span className="text-white/75 text-xs">{game.players}</span>
-              </span>
-            </a>
+              game={game}
+              art={<IconArt game={game.id} />}
+            />
+          ))}
+          {LINKED_GAMES.map((game) => (
+            <GameCard
+              key={game.id}
+              game={game}
+              art={
+                // biome-ignore lint/performance/noImgElement: 정적 내보내기라 next/image 최적화를 쓰지 않는다. 작은 그림 하나다
+                <img
+                  src={game.icon}
+                  alt=""
+                  width={64}
+                  height={64}
+                  className="size-full"
+                />
+              }
+            />
           ))}
         </section>
 
