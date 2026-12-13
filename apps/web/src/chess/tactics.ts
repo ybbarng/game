@@ -807,14 +807,22 @@ function mainLineText(
     taken[0] === "w"
       ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} ${ending[0]}`
       : `${obj(blackMover)} ${ro(squareName(reply.to))} ${ending[1]}`;
+  // 정답으로 잡은 칸을 흑이 되잡지 않는 받기면 그 뜻(백이 잡은 기물을 그대로 가짐)을 말한다. 가장 좋은 받기가 하나뿐인데 되잡기가
+  // 둘 수 있는 수였다면 되잡기는 흑에게 더 나쁜 수다(같은 값이면 `tacticLine`이 되잡기를 고르거나 「여럿」으로 적는다). 예전에는
+  // overload-4 Bxd5 뒤 Kh6을 까닭 없이 「가장 좋게 받아」로만 보였다(2026-12-13 HQ 리뷰)
+  const kept = solved && reply.to !== solved.at ? solved : null;
+  const recapture = kept && legalMoves(afterPos).some((m) => m.to === kept.at);
   const lead = only
     ? "흑이 둘 수 있는 수는 하나뿐이에요."
     : every
       ? "흑이 어떻게 받아도 백이 얻는 것은 같아요. 예를 들어"
       : some
         ? "흑의 가장 좋은 받기는 여럿이에요. 그 가운데"
-        : "흑이 가장 좋게 받아";
-  return `${lead} ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
+        : kept && recapture
+          ? `흑은 ${squareName(kept.at)}에서 되잡으면 더 잃어요. 가장 좋게 받아`
+          : "흑이 가장 좋게 받아";
+  const keep = kept ? `백은 잡은 흑 ${obj(kept.name)} 그대로 가진 채 ` : "";
+  return `${lead} ${replyText}(${line[0]}), ${keep}${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 
 /**

@@ -11,6 +11,7 @@ import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { MORE_TACTIC_SET_IDS } from "./study-order";
 import { cleanProblems } from "./tactic-gain";
+import { explainTactic } from "./tactics";
 import { moveProblem, worstMoveShortcut } from "./tactics-ideas-suite";
 import { answerKeys, boardKeys } from "./tactics-select-suite";
 
@@ -141,4 +142,21 @@ describe("기존 전술 묶음: 수 겉모습 지름길", () => {
       ).toBe(!(id in SHORTCUT_OVER));
     },
   );
+});
+
+describe("기존 전술 묶음: 되잡지 않는 받기 해설", () => {
+  it("overload-4: 가장 좋은 받기가 되잡지 않는 Kh6 하나뿐이면, 해설이 되잡기가 더 나쁘고 백이 잡은 나이트를 그대로 가진다고 말한다", () => {
+    const p = setOf("overload").find(
+      (x) => x.id === "overload-4",
+    ) as TacticPuzzle;
+    const text = explainTactic(
+      puzzleState(p).position,
+      solutionMove(p),
+      p.tactic,
+      p.line,
+    ).at(-1);
+    expect(text).toBe(
+      "흑은 d5에서 되잡으면 더 잃어요. 가장 좋게 받아 킹(h7)을 h6으로 옮겨도(Kh6), 백은 잡은 흑 나이트(d5)를 그대로 가진 채 Bxb7로 백 비숍(d5)이 흑 나이트(b7)를 잡아요.",
+    );
+  });
 });
