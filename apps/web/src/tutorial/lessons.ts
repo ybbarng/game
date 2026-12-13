@@ -8,6 +8,13 @@ import {
   type ScenarioOptions,
 } from "@game/mighty-engine";
 
+import {
+  BURY_EXPLAIN,
+  BURY_MISSIONS,
+  FRIEND_EXPLAIN,
+  FRIEND_MISSIONS,
+  FRIEND_QUIZZES,
+} from "./basics";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -450,6 +457,8 @@ export const LESSONS: readonly Lesson[] = [
           },
         ],
       },
+      BURY_EXPLAIN,
+      ...BURY_MISSIONS,
     ],
   },
   {
@@ -508,6 +517,9 @@ export const LESSONS: readonly Lesson[] = [
         solution: [{ type: "friend", friend: { kind: "card", card: "SA" } }],
         mistake: [{ type: "friend", friend: { kind: "card", card: "D10" } }],
       },
+      FRIEND_EXPLAIN,
+      ...FRIEND_QUIZZES,
+      ...FRIEND_MISSIONS,
     ],
   },
   {

@@ -45,11 +45,11 @@ const RULES = presetRules("standard5");
 
 export const BASICS_SELECT = {
   /** 묻기 장면을 찾아볼 씨앗 수 */
-  burySeeds: 120,
+  burySeeds: 2000,
   /** 프렌드 장면을 찾아볼 씨앗 수 */
   friendSeeds: 400,
-  /** 프렌드 칸마다 고를 장면 수(퀴즈 하나 + 미션 하나를 고를 수 있게) */
-  friendPerCell: 2,
+  /** 프렌드 칸마다 고를 장면 수(퀴즈 둘 + 미션 하나를 고를 수 있게) */
+  friendPerCell: 3,
   /** 고수에게 넘기는 난수 씨앗(장면 씨앗에 더한다) */
   botSeed: 7,
 };
@@ -111,8 +111,13 @@ function othersOf(rng: RngState, mine: readonly Card[]): Card[][] {
   return [0, 1, 2, 3].map((i) => rest.slice(i * 10, i * 10 + 10));
 }
 
-/** 기루다 밖 세 무늬를 2~4장 점수 카드로 채운 13장 */
-function buryHand(seed: number): BuryScene & { kitty: Card[]; score: number } {
+/**
+ * 기루다 밖 세 무늬를 2~4장 점수 카드로 채운 13장. 패 어림(`bestKiruda`, 중수·고수가 공약할 때 쓰는 셈)으로 가장 좋은
+ * 무늬가 그 기루다가 아니면 그 무늬로 공약하지 않으니 버린다(null)
+ */
+function buryHand(
+  seed: number,
+): (BuryScene & { kitty: Card[]; score: number }) | null {
   const rng = createRng(seed);
   const kiruda = SUITS[between(rng, 0, 3)] as Suit;
   const points = RANKS.slice(RANKS.indexOf("10"));
@@ -126,13 +131,15 @@ function buryHand(seed: number): BuryScene & { kitty: Card[]; score: number } {
   );
   const hand13 = shuffleInPlace(rng, [...others, ...joker, ...kirudaCards]);
   const estimate = bestKiruda(RULES, hand13);
+  if (estimate.kiruda !== kiruda) return null;
+  // docs/09 1절 공약 줄 「가장 많은 무늬를 기루다로」: 기루다가 다른 어느 무늬보다 길다
+  const length = (s: Suit) => hand13.filter((c) => c.startsWith(s)).length;
+  if (SUITS.some((s) => s !== kiruda && length(s) >= kirudaCount)) return null;
   return {
     kiruda,
     hand: hand13,
     kitty: hand13.slice(10),
-    score: scoreFor(
-      estimate.kiruda === kiruda ? estimate.estimate : kirudaCount,
-    ),
+    score: scoreFor(estimate.estimate),
   };
 }
 
@@ -158,10 +165,9 @@ export function selectBury(log: (line: string) => void): {
   const tally: BasicsRecord["tally"] = {};
   for (let seed = 1; seed <= BASICS_SELECT.burySeeds; seed++) {
     const made = buryHand(seed);
+    if (!made) continue;
     const scene: BuryScene = { kiruda: made.kiruda, hand: made.hand };
     if (!buryClosed(scene)) continue;
-    // 비울 무늬보다 기루다가 짧은 패는 그 무늬로 공약하지 않는다
-    if (made.hand.filter((c) => c.startsWith(made.kiruda)).length < 4) continue;
     const cell = buryCell(RULES, scene);
     if (picks.some((p) => p.cell === cell)) continue;
     if (

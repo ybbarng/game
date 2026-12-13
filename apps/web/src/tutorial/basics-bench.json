@@ -1,1 +1,100 @@
-{}
+{
+  "source": "36c1b42fd43329b1",
+  "burySeeds": 2000,
+  "friendSeeds": 400,
+  "friendPerCell": 2,
+  "botSeed": 7,
+  "bury": [
+    {
+      "seed": 214,
+      "cell": "one",
+      "kiruda": "D",
+      "score": 13,
+      "hand": ["D6", "D4", "CQ", "SJ", "HA", "CJ", "SQ", "DA", "D10", "HQ"],
+      "kitty": ["S10", "D5", "CA"],
+      "discard": ["HQ", "CJ", "SJ"]
+    },
+    {
+      "seed": 10,
+      "cell": "two",
+      "kiruda": "H",
+      "score": 13,
+      "hand": ["CQ", "DJ", "SA", "H7", "H2", "DK", "H4", "H10", "S10", "SJ"],
+      "kitty": ["H9", "SQ", "C10"],
+      "discard": ["C10", "DJ", "CQ"]
+    },
+    {
+      "seed": 333,
+      "cell": "none",
+      "kiruda": "S",
+      "score": 15,
+      "hand": ["C10", "DJ", "SA", "SK", "CQ", "S7", "DA", "HQ", "HJ", "DK"],
+      "kitty": ["S8", "HA", "CA"],
+      "discard": ["C10", "DJ", "CQ"]
+    }
+  ],
+  "friend": [
+    {
+      "seed": 5,
+      "cell": "mightyFirst",
+      "kiruda": "D",
+      "score": 13,
+      "hand": ["HK", "D9", "D4", "D5", "D3", "CJ", "HA", "DQ", "C10", "D6"],
+      "discarded": ["S4", "C4", "SJ"],
+      "friend": "SA"
+    },
+    {
+      "seed": 6,
+      "cell": "mightyFirst",
+      "kiruda": "C",
+      "score": 13,
+      "hand": ["CJ", "C8", "C10", "SK", "S3", "C4", "C2", "D8", "CQ", "S9"],
+      "discarded": ["D2", "D4", "HJ"],
+      "friend": "SA"
+    },
+    {
+      "seed": 1,
+      "cell": "jokerSecond",
+      "kiruda": "S",
+      "score": 14,
+      "hand": ["SK", "S10", "DQ", "S5", "CA", "C5", "SQ", "C4", "C8", "DA"],
+      "discarded": ["H7", "H6", "HQ"],
+      "friend": "JK"
+    },
+    {
+      "seed": 31,
+      "cell": "jokerSecond",
+      "kiruda": "S",
+      "score": 13,
+      "hand": ["D10", "CJ", "S9", "SK", "CQ", "C9", "SQ", "S10", "DA", "CK"],
+      "discarded": ["HK", "H9", "D3"],
+      "friend": "JK"
+    },
+    {
+      "seed": 13,
+      "cell": "aceThird",
+      "kiruda": "D",
+      "score": 15,
+      "hand": ["C7", "JK", "C8", "D8", "D6", "D4", "SJ", "SA", "CA", "DQ"],
+      "discarded": ["HK", "H5", "H2"],
+      "friend": "DA"
+    },
+    {
+      "seed": 26,
+      "cell": "aceThird",
+      "kiruda": "C",
+      "score": 15,
+      "hand": ["C5", "CQ", "CJ", "SA", "S8", "D6", "DQ", "CK", "JK", "C8"],
+      "discarded": ["H4", "H7", "D3"],
+      "friend": "CA"
+    }
+  ],
+  "tally": {
+    "bury:two": { "closed": 1, "disagreed": 0 },
+    "bury:one": { "closed": 4, "disagreed": 3 },
+    "bury:none": { "closed": 2, "disagreed": 1 },
+    "friend:jokerSecond": { "closed": 3, "disagreed": 1 },
+    "friend:mightyFirst": { "closed": 3, "disagreed": 1 },
+    "friend:aceThird": { "closed": 2, "disagreed": 0 }
+  }
+}
