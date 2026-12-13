@@ -622,7 +622,7 @@ test(
     });
     const loose = await closeBracketSplits(explain, everyPixel(160, 420));
     expect(loose.split.length).toBeGreaterThan(0);
-    await style.evaluate((el) => el.remove());
+    await style.evaluate((el) => (el as HTMLElement).remove());
     await explain.evaluate((el) => {
       (el as HTMLElement).style.maxWidth = "220px";
     });
@@ -1815,7 +1815,7 @@ test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 �
   await expect(status).toHaveText("과부하!");
   await expect(
     page.getByText(
-      "룩을 b2로(Rxb2): 잡은 흑 룩(b2)과 나이트(b6), 두 기물을 흑 나이트(c4)가 혼자서 지키고 있었어요(과부하).",
+      "룩(b5)을 b2로(Rxb2): 잡은 흑 룩(b2)과 나이트(b6), 두 기물을 흑 나이트(c4)가 혼자서 지키고 있었어요(과부하).",
     ),
   ).toBeVisible();
   await expect(
@@ -1850,7 +1850,7 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
   await expect(status).toHaveText("갇힌 기물!");
   await expect(
     page.getByText(
-      "룩을 c8로(Rc8): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
+      "룩(c4)을 c8로(Rc8): 흑 비숍(a8)을 노려요. 피할 곳이 없는 기물이에요(갇힌 기물).",
     ),
   ).toBeVisible();
   await expect(

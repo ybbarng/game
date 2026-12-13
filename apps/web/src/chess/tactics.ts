@@ -741,14 +741,15 @@ function named(board: Board, at: number): string {
 export function moverName(pos: Position, move: Move): string {
   const cell = pos.board[move.from] as string;
   const name = KIND_NAMES[cell[1] as Kind];
+  // 폰 말고는 판에 같은 종류가 하나 더 있기만 해도 붙인다. 그 칸에 못 가는 기물이어도, 해설 뒤에서 「백 룩(h3)」처럼 다른 룩이
+  // 나오면 어느 룩이었는지 다시 찾게 된다(2026-12-14 독자 점검 둘째, pin-4·overload-1)
   const twin = pos.board.some(
     (c, at) =>
       at !== move.from &&
       c === cell &&
-      (cell[1] === "P"
-        ? pos.board[move.to] !== "" &&
-          attacksFrom(pos.board, at).includes(move.to)
-        : attacksFrom(pos.board, at).includes(move.to)),
+      (cell[1] !== "P" ||
+        (pos.board[move.to] !== "" &&
+          attacksFrom(pos.board, at).includes(move.to))),
   );
   return twin ? `${name}(${squareName(move.from)})` : name;
 }
@@ -884,7 +885,7 @@ function mainLineText(
     );
     const why =
       chasers.length > 0 ? `흑 ${subj(chasers.join("·"))} 노리는 ` : "";
-    return `${head} ${obj(blackMover)} ${ro(squareName(reply.to))} ${plain ? "옮기면" : "옮겨도"}(${line[0]}), 되잡지 않았으니 백은 잡은 흑 ${obj(solved.name)} 그대로 가져요. 그다음 ${why}백 ${obj(whiteMover)} ${ro(dest)} 옮겨요(${line[1]}).`;
+    return `${head} ${obj(blackMover)} ${ro(squareName(reply.to))} ${plain ? "옮기면" : "옮겨도"}(${line[0]}), 되잡지 않았으니 백은 ${keptText(solved)} 그대로 가져요. 그다음 백은 ${why}${obj(whiteMover)} ${ro(dest)} 옮겨요(${line[1]}).`;
   }
   if (!what) return null;
   const taken = afterPos.board[reply.to] ?? "";
@@ -898,19 +899,31 @@ function mainLineText(
   // overload-4 Bxd5 뒤 Kh6을 까닭 없이 「가장 좋게 받아」로만 보였다(2026-12-13 HQ 리뷰)
   const kept = solved && reply.to !== solved.at ? solved : null;
   const recapture = kept && legalMoves(afterPos).some((m) => m.to === kept.at);
+  // 흑이 되찾는 받기가 있으면, 흑이 받기를 바꿔 되찾지 못하는 길이 있어 탐색 깊이 밖에서는 백이 더 얻을 수 있다(skewer-6 Kf6·Kh6
+  // 뒤 흑 킹은 g8에 닿지 못함, 2026-12-14 독자 점검 둘째). 탐색이 센 값은 받기마다 같으므로 「적어도」로 말한다
   const lead = only
     ? "흑이 둘 수 있는 수는 하나뿐이에요."
     : every
-      ? "흑이 어떻게 받아도 백이 얻는 것은 같아요. 예를 들어"
+      ? more.regain
+        ? "흑이 어떻게 받아도 백은 적어도 아래 수순만큼 얻어요. 예를 들어"
+        : "흑이 어떻게 받아도 백이 얻는 것은 같아요. 예를 들어"
       : some
         ? "흑의 가장 좋은 받기는 여럿이에요. 그 가운데"
-        : kept && recapture
-          ? `흑은 ${squareName(kept.at)}에서 되잡으면 더 잃어요. ${retake ? `${retake} ` : ""}${close ? "흑이" : "가장 좋게 받아"}`
+        : kept && recapture && !retake
+          ? `흑은 ${squareName(kept.at)}에서 되잡으면 더 잃어요. ${close ? "흑이" : "가장 좋게 받아"}`
           : close
             ? "흑이"
             : "흑이 가장 좋게 받아";
-  const keep = kept ? `백은 잡은 흑 ${obj(kept.name)} 그대로 가진 채 ` : "";
+  const keep = kept ? `백은 ${keptText(kept)} 그대로 가진 채 ` : "";
   return `${lead} ${replyText}(${line[0]}), ${keep}백 ${subj(whiteMover)} ${what}`;
+}
+
+/**
+ * 「d3에서 잡은 흑 나이트를」: 정답으로 잡은 흑 기물. 그 칸에는 이제 백 기물이 서 있어 「흑 나이트(d3)」라 하면 헷갈린다(2026-12-14
+ * 독자 점검 둘째, undermining-4)
+ */
+function keptText(solved: { at: number; name: string }): string {
+  return `${squareName(solved.at)}에서 잡은 흑 ${obj(solved.name.replace(/\(.*\)$/, ""))}`;
 }
 
 /** 정답부터 수들을 차례로 두며 백이 내준 기물과 얻은 기물(종류). 수를 읽지 못하면 null */
@@ -1143,7 +1156,7 @@ function promoteText(
   const squares = pushes.map((s) => s.replace(/[=+#].*$/, ""));
   const end = squares.at(-1) as string;
   const via = squares.slice(0, -1);
-  return `흑은 백 폰(${from})을 막지 못해요. 백 폰은 ${via.length > 0 ? `${obj(via.join("·"))} 지나 ` : ""}${end}에서 퀸이 돼요(${pushes.join("·")}). `;
+  return `흑은 백 폰(${from})을 막지 못해요. 백 폰은 ${via.length > 0 ? `${obj(via.join("·"))} 지나 ` : ""}${end}에서 퀸이 돼요(${pushes.join(", ")}). `;
 }
 
 /**
@@ -1231,12 +1244,13 @@ export function explainTactic(
 ): string[] {
   const text = shapeText(pos, move, tactic);
   const after = applyMove(pos, move);
-  // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 「되잡으면 더 잃어요」의 근거로 그 앞에 둔다
+  // 정답 칸을 흑이 되잡으면 어떻게 되는지(`retake`)는 주된 수순 다음 줄에 셈과 함께 둔다. 가장 좋은 받기를 먼저 보이고 견주게
+  // 한다(2026-12-14 독자 점검 둘째: 한 문단에 이어 쓰니 두 갈래 모두 Kh6이 나와 어느 것이 받기인지 안 보였다)
   const retakeSteps = more?.retake ? stepsFrom(after, more.retake) : null;
   const retakeTrade = more?.retake ? tradeOf(pos, move, more.retake) : null;
   const retake =
     retakeSteps && retakeTrade
-      ? `${narrate(retakeSteps)} ${sumText(retakeTrade)}`
+      ? `흑이 ${squareName(move.to)}에서 되잡으면 더 잃어요. ${narrate(retakeSteps)} ${sumText(retakeTrade)}`
       : null;
   const example = line
     ? mainLineText(
@@ -1254,9 +1268,10 @@ export function explainTactic(
   const then = more?.regain ? thenText(pos, move, line, more) : null;
   // 흑이 되찾지 않아도 주된 수순에서 흑이 백 기물을 잡았으면(되잡기·내주는 잡기) 주고받은 기물을 센다. 흑이 백 기물을 잡지 않는
   // 수순은 백이 잡은 기물이 곧 얻은 것이라 세지 않는다(2026-12-14 독자 점검: 셈 문장이 문제마다 있다 없다 했다)
+  // 되잡았을 때의 셈(`retake`)과 견주도록 그 문제는 주된 수순도 센다
   const lineTrade = tradeOf(pos, move, [line[0], line[1]]);
   const sum =
-    !then && lineTrade && lineTrade.gave.length > 0
+    !then && lineTrade && (lineTrade.gave.length > 0 || retake)
       ? ` ${sumText(lineTrade)}`
       : "";
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
@@ -1267,12 +1282,13 @@ export function explainTactic(
       ? stepsFrom(applyMove(last.p, last.m), more.guard)
       : null;
   const guard = guardSteps
-    ? ` ${sideOf(guardSteps[0] as Step)} ${subj(pieceOf(guardSteps[0] as Step))} 백 ${obj(targetOf(guardSteps[0] as Step))} 잡으면(${guardSteps[0]?.san}) 백 ${subj(pieceOf(guardSteps[1] as Step))} 되잡아요(${guardSteps[1]?.san}).`
+    ? ` ${sideOf(guardSteps[0] as Step)} ${subj(pieceOf(guardSteps[0] as Step))} 백 ${obj(targetOf(guardSteps[0] as Step))} 잡으면(${guardSteps[0]?.san}) 백 ${subj(pieceOf(guardSteps[1] as Step))} 되잡아(${guardSteps[1]?.san}) 흑이 더 잃어요.`
     : "";
   const others = more?.others ? othersText(pos, move, line, more) : null;
   return [
     ...text,
     then ? `${example} ${then}` : `${example}${guard}${sum}`,
+    ...(retake ? [retake] : []),
     ...(others ? [others] : []),
   ];
 }
@@ -1358,11 +1374,18 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       // 남겨 둔 기물이 여럿이면 모두 말한다(주된 수순이 그 가운데 어느 것을 잡아도 해설과 맞게)
       const left = shape.targets.map((t) => named(pos.board, t)).join("·");
       const checker = named(pos.board, move.from);
+      // 체크하기 전 판에서 그 기물을 노리는 흑 기물을 밝힌다(예전 「체크하는 백 비숍(g5)은 지금 흑에게 노려져」는 체크하기 전인데
+      // 「체크하는」이고 누가 노리는지 없었다, 2026-12-14 독자 점검 둘째)
+      const hunters = pos.board.flatMap((c, at) =>
+        isBlack(c) && attacksFrom(pos.board, at).includes(move.from)
+          ? [named(pos.board, at)]
+          : [],
+      );
       return [
         `${head}: 지금 잡으면 이득인 흑 ${obj(left)} 바로 잡지 않고 체크부터 해요(중간 수).`,
         ...(intermezzoWhy(pos, move)
           ? [
-              `체크하는 백 ${topic(checker)} 지금 흑에게 노려져 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
+              `체크할 백 ${topic(checker)} 지금 흑 ${subj(hunters.join("·"))} 노리고 있어, 그대로 두고 다른 수를 두면 잃어요. 그래서 먼저 체크하며 피해요.`,
             ]
           : []),
         // 흑의 수가 하나뿐이면 「어떻게 풀어도」라 하지 않는다(주된 수순 줄이 「흑이 둘 수 있는 수는 하나뿐이에요」라고 말한다,
