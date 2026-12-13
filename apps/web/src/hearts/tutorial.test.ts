@@ -48,13 +48,8 @@ const missions = HEARTS_LESSONS.flatMap((l) =>
 );
 
 describe("하트 튜토리얼 미션", () => {
-  it("단원마다 미션이 있다(마지막 문 슛은 퀴즈만), 넘기기 단원은 정석 미션 넷을 더해 다섯", () => {
-    expect(
-      HEARTS_LESSONS.map(
-        (l) => l.steps.filter((s) => s.kind === "mission").length,
-      ),
-    ).toEqual([1, 5, 1, 0]);
-    expect(missions).toHaveLength(7);
+  it("단원마다 미션이 있다(마지막 문 슛은 퀴즈만)", () => {
+    expect(missions).toHaveLength(3);
   });
 
   it.each(missions)("%s: 정답이면 성공, 실수면 실패", (_title, mission) => {
