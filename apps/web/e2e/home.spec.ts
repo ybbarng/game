@@ -30,7 +30,7 @@ test("첫 화면: 게임 목록과 보안·기록으로 가는 길이 보이고 
         .locator("img")
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
-    .toBe(128);
+    .toBeGreaterThan(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );

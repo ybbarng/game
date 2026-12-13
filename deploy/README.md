@@ -58,7 +58,7 @@ CODE=$(docker compose exec -T mighty wget -qO /dev/null -S http://127.0.0.1/heal
 - **새 판을 올리려면** `add-bungeo.mjs`의 `BUNGEO_COMMIT`을 그 저장소 main의 새 커밋 40자로 바꿔 PR을 낸다. PR 본문에 `https://github.com/ybbarng/bungeo-toktok/compare/<옛>...<새>` 링크를 적고 `web/` 변경을 함께 리뷰한다. 웹판은 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿기 때문이다. 머지되면 다음 배포에 실린다.
 - PR CI의 `bungeo` 작업(`ci.yml`)이 이 스크립트·`Dockerfile`·워크플로가 바뀐 PR에서 웹판을 한 번 받아 빌드해 보고, 고정 커밋이 바뀌었으면 같은 비교 링크를 실행 요약과 알림에 찍는다. `ci-ok`가 이 작업을 기다린다.
 - 주소: `/bungeo` → `/bungeo/` 301(자산을 `./assets/` 상대 주소로 불러 끝 빗금이 있어야 한다), 페이지는 no-cache, `assets/`는 해시 붙은 이름이라 1년 immutable(`nginx.conf`, 검사 표 `nginx-check/check.sh`). 서비스 워커는 `/bungeo/`를 Next 첫 화면으로 바꿔 내지 않는다(`public/sw.js`).
-- 첫 화면 카드는 `games/registry.ts`의 `LINKED_GAMES`, 그림 `public/icons/bungeo-toktok.png`, 라이선스 `public/licenses/bungeo-toktok.txt`(첫 화면 꼬리말에서 링크).
+- 첫 화면 카드는 `games/registry.ts`의 `LINKED_GAMES`, 그림 `public/icons/bungeo-toktok.png`, 라이선스 `public/licenses/bungeo-toktok.txt`(저작권자가 이 사이트와 같아 링크 없이 함께 낸다. 첫 화면에는 카드 하나만 둔다, 2026-12-14 사용자 정함).
 - 로컬·CI의 `pnpm --filter @game/web build`와 화면 시험 결과물에는 `/bungeo/`가 없다(첫 화면 카드의 주소만 본다).
 
 ## TURN 중계 (2026-10-27)

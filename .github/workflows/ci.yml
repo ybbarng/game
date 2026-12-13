@@ -129,7 +129,7 @@ jobs:
           BASE: ${{ steps.base.outputs.base }}
         run: |
           set -euo pipefail
-          pattern='^(apps/web/scripts/(add-bungeo|build-hashes)\.mjs|Dockerfile|\.github/workflows/(ci|image)\.yml)$'
+          pattern='^(apps/web/scripts/(add-bungeo|build-hashes)\.mjs|Dockerfile|package\.json|\.node-version|\.github/workflows/(ci|image)\.yml)$'
           if [ -z "$BASE" ]; then
             bungeo=true
           elif git diff --name-only "$BASE" HEAD | grep -qE "$pattern"; then

@@ -247,6 +247,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 바깥 저장소(붕어빵 톡톡)의 빌드 코드를 이 작업에서 돌리므로 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

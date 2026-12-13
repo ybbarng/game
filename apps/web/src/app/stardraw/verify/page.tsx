@@ -620,7 +620,7 @@ node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 pnpm stardraw-verify site https://game.byb.kr --build apps/web/out`}</Code>
           <p className="text-white/80">
             비교 범위는 하늘의 별 따기 페이지, 모든 화면 코드(
-            <code>_next/</code>), 서비스 워커, 같은 주소에서 도는 붕어빵 톡톡(
+            <code>_next/</code>), 서비스 워커, 같은 사이트에서 도는 붕어빵 톡톡(
             <code>/bungeo/</code>)의 페이지와 코드입니다(<code>--all</code>
             이면 그림까지 전부). 우리 도구 없이 <code>sha256sum -c</code>로도
             확인할 수 있습니다. 배포할 때마다 GitHub Actions가 Docker 밖에서 한
