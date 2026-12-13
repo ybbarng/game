@@ -371,10 +371,10 @@
     },
     {
       "id": "interference-1",
-      "fen": "K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30",
-      "solution": "Ne3+",
-      "line": ["Kb3", "Bxf4", "some"],
-      "gain": 220,
+      "fen": "3K4/8/1B3R2/7N/8/P2bb2q/8/3B3k w - - 0 30",
+      "solution": "Bf3+",
+      "line": ["Qxf3", "Rxf3"],
+      "gain": 240,
       "problems": []
     },
     {
@@ -587,10 +587,42 @@
     },
     {
       "id": "clearance-4",
-      "fen": "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
-      "solution": "Rf5+",
-      "line": ["Ke7", "Nd5+"],
+      "fen": "5K2/8/1N6/8/2Q4b/k7/3q4/7r w - - 0 30",
+      "solution": "Qa4+",
+      "line": ["Kb2", "Nc4+"],
       "gain": 580,
+      "problems": []
+    },
+    {
+      "id": "clearance-5",
+      "fen": "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+      "solution": "Rg3+",
+      "line": ["Bg2", "Nh3+"],
+      "gain": 500,
+      "problems": []
+    },
+    {
+      "id": "clearance-6",
+      "fen": "5nbk/8/8/8/6RB/5K2/7q/8 w - - 0 30",
+      "solution": "Bf6+",
+      "line": ["Kh7", "Rh4+"],
+      "gain": 400,
+      "problems": []
+    },
+    {
+      "id": "clearance-7",
+      "fen": "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
+      "solution": "Rh3+",
+      "line": ["Kg1", "Nf3+"],
+      "gain": 900,
+      "problems": []
+    },
+    {
+      "id": "clearance-8",
+      "fen": "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
+      "solution": "Rh4+",
+      "line": ["Bh7", "Bd4+", "every"],
+      "gain": 570,
       "problems": []
     }
   ]

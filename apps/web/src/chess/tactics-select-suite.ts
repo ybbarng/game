@@ -77,8 +77,8 @@ export function seeded(seed: number): () => number {
   };
 }
 
-/** 처음 판에서 나올 수 있는 기물 수(승급 없이) */
-const START: Record<Exclude<Kind, "K">, number> = {
+/** 처음 판에서 나올 수 있는 기물 수(승급 없이, 모양부터 짓는 판 `shaped-boards.ts`도 쓴다) */
+export const START: Record<Exclude<Kind, "K">, number> = {
   Q: 1,
   R: 2,
   B: 2,
@@ -148,12 +148,30 @@ export function randomBoard(
       board[at] = `${side}${kind}` as Cell;
       used[kind] = (used[kind] ?? 0) + 1;
     }
+    // 흰 편에서 멈추면 흑 기물 난수를 뽑지 않는다(씨앗마다 같은 판을 다시 내려고 차례를 그대로 둔다)
     const bishops = board.flatMap((c, i) =>
       c === `${side}B` ? [((i & 7) + (i >> 3)) % 2] : [],
     );
     if (bishops.length === 2 && bishops[0] === bishops[1]) return null;
   }
-  const fen = `${toFen({ board, turn: "w", castling: "", ep: null, halfmove: 0, fullmove: 30 } as Position).split(" ")[0]} w - - 0 30`;
+  return positionOf(board);
+}
+
+/**
+ * 칸 64개를 문제 판(백 차례)으로. 편마다 기물 수가 승급 없이 처음 판에서 나올 수 있는 만큼이 아니거나, 같은 편 비숍 둘이 같은 색
+ * 칸이거나, 규칙에 맞지 않거나, 어느 편이 체크면 null(무작위 판과 모양부터 짓는 판 `shaped-boards.ts`가 함께 쓴다)
+ */
+export function positionOf(board: readonly Cell[]): Position | null {
+  for (const side of ["w", "b"] as const) {
+    for (const kind of Object.keys(START) as Exclude<Kind, "K">[])
+      if (board.filter((c) => c === `${side}${kind}`).length > START[kind])
+        return null;
+    const bishops = board.flatMap((c, i) =>
+      c === `${side}B` ? [((i & 7) + (i >> 3)) % 2] : [],
+    );
+    if (bishops.length === 2 && bishops[0] === bishops[1]) return null;
+  }
+  const fen = `${toFen({ board: [...board], turn: "w", castling: "", ep: null, halfmove: 0, fullmove: 30 } as Position).split(" ")[0]} w - - 0 30`;
   const pos = parseFen(fen);
   // 문제는 어느 편도 체크가 아닌 판에서 시작한다(study.test.ts). 백이 체크면 체크를 푸는 수만 남아 전술 문제가 아니다
   if (
@@ -256,6 +274,9 @@ const MORE_TACTICS: readonly Tactic[] = [
   "interference",
   "intermezzo",
 ];
+
+/** 정의상 정답이 잡는 수인 정적 전술(시험 `tactics-suite.ts` `TAKING`과 같다). 나머지 정적 전술은 빈칸으로 가는 수다 */
+const TAKING_STATIC: readonly Tactic[] = ["xray", "desperado"];
 
 /** 정답이 잡는 수인 기존 전술(잡기 손익 조건은 모양 판정이 본다). 나머지 기존 전술은 빈칸으로 가는 수다 */
 const CAPTURING_OLD: readonly Tactic[] = ["undermining", "overload"];
@@ -377,6 +398,11 @@ export function candidateOf(
   stage("1 모양");
   if (shaped.length !== 1) return null;
   const move = shaped[0] as Move;
+  // 시험(`tactics-suite.ts`)과 같이, 정의상 잡는 수인 엑스레이·데스페라도 말고는 정답이 빈칸으로 가는 수다
+  if (!TAKING_STATIC.includes(tactic) && pos.board[move.to] !== "") {
+    stage("1x 잡는 수");
+    return null;
+  }
   const found = [...new Set(tacticsOf(pos, move).map((s) => s.tactic))];
   if (found.length !== 1 || found[0] !== tactic) return null;
   if (openedLines(pos, move).length > 0) return null;
@@ -433,7 +459,8 @@ export function candidateOf(
 
 /**
  * 씨앗에서 판 `boards`개를 만들어 전술마다 후보를 모은다. `deadline`(Date.now() 값)을 넘기면 거기서 멈춘다(다시 고르기 bench의
- * 시간 상한). 멈추면 끝까지 읽지 못해 같은 씨앗으로 다시 돌려도 같은 판을 고른다는 보장이 없다
+ * 시간 상한). 멈추면 끝까지 읽지 못해 같은 씨앗으로 다시 돌려도 같은 판을 고른다는 보장이 없다. `make`를 주면 무작위 판 대신 그
+ * 함수가 판을 만든다(모양부터 짓는 판 `shaped-boards.ts`)
  */
 export function findCandidates(
   tactic: Tactic,
@@ -442,6 +469,7 @@ export function findCandidates(
   stats?: Record<string, number>,
   deadline = Number.POSITIVE_INFINITY,
   opts: SelectOptions = {},
+  make?: (rand: () => number) => Position | null,
 ): TacticCandidate[] {
   const rand = seeded(seed);
   const out: TacticCandidate[] = [];
@@ -453,7 +481,7 @@ export function findCandidates(
       if (stats) stats[`${tactic} 시간 상한에 멈춤`] = i;
       break;
     }
-    const pos = randomBoard(rand, kit);
+    const pos = make ? make(rand) : randomBoard(rand, kit);
     if (!pos) continue;
     const c = candidateOf(tactic, pos, stats, opts);
     if (c) out.push(c);

@@ -289,10 +289,14 @@ const FEATURES: FeatureDef<Key>[] = [
   },
 ];
 
-/** 둘째·셋째로 큰 값 고르기(잡는 기물 값·노리는 흑 기물 수) */
+/** 둘째·셋째로 큰 값 고르기(잡는 기물 값·노리는 흑 기물 수). 이름은 보고·시험 글에 그대로 찍혀 사람이 읽는 말로 둔다 */
+const KTH_NAMES: Record<"capture" | "hits", (nth: string) => string> = {
+  capture: (nth) => `${nth}로 비싼 기물을 잡는 수`,
+  hits: (nth) => `흑 기물을 ${nth}로 많이 노리는 수`,
+};
 const KTHS: KthDef<Key>[] = (["capture", "hits"] as const).flatMap((key) =>
   [2, 3].map((k) => ({
-    name: `${key} ${k}번째로 큰 수`,
+    name: KTH_NAMES[key](k === 2 ? "두 번째" : "세 번째"),
     key,
     k,
     want: "large" as const,

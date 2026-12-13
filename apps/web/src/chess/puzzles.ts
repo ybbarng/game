@@ -574,9 +574,9 @@ const MORE_TACTIC_SETS: readonly {
       "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
     puzzles: [
       {
-        fen: "K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30",
-        solution: "Ne3+",
-        line: ["Kb3", "Bxf4", "some"],
+        fen: "3K4/8/1B3R2/7N/8/P2bb2q/8/3B3k w - - 0 30",
+        solution: "Bf3+",
+        line: ["Qxf3", "Rxf3"],
       },
       {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
@@ -743,9 +743,29 @@ const STATIC_TACTIC_SETS: readonly {
         line: ["Qxa2", "Qxa2+"],
       },
       {
-        fen: "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
-        solution: "Rf5+",
-        line: ["Ke7", "Nd5+"],
+        fen: "5K2/8/1N6/8/2Q4b/k7/3q4/7r w - - 0 30",
+        solution: "Qa4+",
+        line: ["Kb2", "Nc4+"],
+      },
+      {
+        fen: "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
+        solution: "Rg3+",
+        line: ["Bg2", "Nh3+"],
+      },
+      {
+        fen: "5nbk/8/8/8/6RB/5K2/7q/8 w - - 0 30",
+        solution: "Bf6+",
+        line: ["Kh7", "Rh4+"],
+      },
+      {
+        fen: "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
+        solution: "Rh3+",
+        line: ["Kg1", "Nf3+"],
+      },
+      {
+        fen: "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
+        solution: "Rh4+",
+        line: ["Bh7", "Bd4+", "every"],
       },
     ],
   },
