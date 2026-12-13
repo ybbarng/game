@@ -52,6 +52,8 @@ const ON = process.env.FLOOR_SEARCH === "1";
 /** 보기 꼴을 넓힌 찾기(`FLOOR_VARIANTS=1`). `FLOOR_POOL`에 경로를 주면 모은 후보를 그 파일에 두고, 있으면 다시 읽는다 */
 const VARIANTS = process.env.FLOOR_VARIANTS === "1";
 const POOL_FILE = process.env.FLOOR_POOL;
+/** 모은 후보 파일(`FLOOR_POOL`)로 보기 꼴을 더 넓혀 보는 셈(`FLOOR_ANALYZE=1`, 굴려 보기를 다시 하지 않는다) */
+const ANALYZE = process.env.FLOOR_ANALYZE === "1";
 const SEARCH = Number(process.env.FLOOR_LIMIT ?? 50_000_000);
 const GAMES = Number(process.env.FLOOR_GAMES ?? 300_000);
 const moved = GAMES > Math.max(...FLOOR_SELECT.tables.map((t) => t.games));
@@ -69,7 +71,113 @@ const yakCard = (id: string) =>
   Object.values(YAK_CARDS).some((cs) => cs.includes(id));
 const since = (t0: number) => `${Math.round((performance.now() - t0) / 1000)}s`;
 
+/**
+ * 모은 후보(`FLOOR_POOL`)의 정답·모르는 판정 수에, 바닥 카드를 먹는 수까지 넣어 다른 카드 수를 하나·둘 더한 보기 꼴 모두.
+ * 굴려 보기는 후보에 든 모든 수의 값을 다시 쓰고, 개념 짝(`splitting`)과 굴려 보기 기준을 저마다 다시 본다
+ */
+function widened(
+  pool: readonly FloorCandidate[],
+  params: FloorSelectParams,
+  captures: boolean,
+): FloorCandidate[] {
+  const sel = floorSelector(params);
+  const seen = new Set<string>();
+  const out: FloorCandidate[] = [];
+  for (const c of pool) {
+    if (c.concept !== FLOOR_TAUGHT || answerKeeps(c)) continue;
+    const [answer, naive] = c.options as [Move, Move];
+    const key = `${c.game}/${c.turn}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const rest = sel
+      .moves(c.scene)
+      .filter(
+        (m) =>
+          m.card !== answer.card &&
+          m.card !== naive.card &&
+          (captures || capturesOf(c.scene, m).length === 1),
+      );
+    const sets: Move[][] = [[]];
+    for (let i = 0; i < rest.length; i++) {
+      sets.push([rest[i] as Move]);
+      for (let j = i + 1; j < rest.length; j++)
+        if ((rest[i] as Move).card !== (rest[j] as Move).card)
+          sets.push([rest[i] as Move, rest[j] as Move]);
+    }
+    for (const extra of sets) {
+      const options = [answer, naive, ...extra];
+      const sp = sel.splitting(c.scene, options);
+      if (sp.length !== 1 || sp[0] !== FLOOR_TAUGHT) continue;
+      if (!sel.passes(c.comparison, options, FLOOR_TAUGHT)) continue;
+      out.push({ ...c, options });
+    }
+  }
+  return out;
+}
+
 describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일 때만)", () => {
+  it.runIf(ANALYZE)(
+    "모은 후보에 바닥 카드를 먹는 보기를 섞어 예외 없이 묶음 넷을 찾는다",
+    () => {
+      const t0 = performance.now();
+      const params: FloorSelectParams = { ...FLOOR_SELECT, tables: P.tables };
+      const pool: FloorCandidate[] = JSON.parse(
+        readFileSync(POOL_FILE as string, "utf8"),
+      );
+      for (const captures of [false, true]) {
+        const cands = widened(pool, params, captures);
+        const tally = new Map<string, number>();
+        for (const c of cands) {
+          const eats = c.options.filter(
+            (o) => capturesOf(c.scene, o).length > 1,
+          ).length;
+          const k = `보기 ${c.options.length}(먹는 수 ${eats})`;
+          tally.set(k, (tally.get(k) ?? 0) + 1);
+        }
+        console.log(
+          `먹는 수 ${captures ? "섞음" : "안 섞음"}: 후보 ${cands.length}개 ${JSON.stringify([...tally].sort())}`,
+        );
+        const ribbon = (c: FloorCandidate) =>
+          floorShortcutHits([
+            { options: c.options, at: 0, scene: c.scene },
+          ]).get("피한다 ribbon") ?? 1;
+        const half = cands.filter((c) => ribbon(c) <= 0.5);
+        console.log(
+          `  「피한다 ribbon」이 1/2 이하인 후보 ${half.length}개(판 ${new Set(half.map((c) => c.game)).size}개)`,
+        );
+        const order = cands
+          .map((c) => {
+            const h = floorShortcutHits([
+              { options: c.options, at: 0, scene: c.scene },
+            ]);
+            let s = 0;
+            for (const v of h.values()) s += v * v;
+            return { c, s };
+          })
+          .sort(
+            (a, b) => a.s - b.s || a.c.game - b.c.game || a.c.turn - b.c.turn,
+          )
+          .map(({ c }) => c);
+        const r = pickCombo(
+          floorSelector(params, [FLOOR_TAUGHT]),
+          order,
+          { searchLimit: SEARCH, more: floorShortcuts, brought: capturesOf },
+          (line) => {
+            if (!line.startsWith("찾는 중")) console.log(line);
+          },
+        );
+        console.log(
+          `  찾음 ${r.problems ? r.problems.map((x) => `${x.game}/${x.turn} ${x.options.map((o) => o.card).join(",")}`).join(" | ") : "없음"}, 본 수 ${r.checks}, ${since(t0)}`,
+        );
+        if (r.problems)
+          for (const [n, v] of [...floorShortcutHits(r.problems)]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6))
+            console.log(`    ${v.toFixed(3)} ${n}`);
+      }
+    },
+  );
+
   it.runIf(ON)("기준을 지키는 넷이 있는지 모든 넷을 본다", () => {
     const t0 = performance.now();
     let seen = 0;
