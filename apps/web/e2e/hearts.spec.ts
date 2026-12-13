@@ -1,3 +1,6 @@
+import { cardLabel } from "../src/game/terms";
+import { bookPass, PASS_WRONG } from "../src/hearts/pass-book";
+import { PASS_PICKS, passScene } from "../src/hearts/pass-lessons";
 import { prepareFast } from "./fast";
 import {
   expect,
@@ -376,23 +379,16 @@ test(
       await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByRole("button", { name: "넘기지 않는다" }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
-    await page.getByRole("button", { name: "미션 시작" }).click();
-    const pass = page.getByRole("button", { name: "넘기기", exact: true });
-    await expect(pass).toBeVisible({ timeout: 20_000 });
-    // 고르는 도중 새 화면이 늦게 와 고른 카드가 비워질 수 있다(느린 CI). 카드마다 골라졌는지 보고, 안 골라졌으면 다시 누른다.
-    await expect(async () => {
-      for (const card of ["♠Q", "♠K", "♠A"]) {
-        const button = page.getByRole("button", { name: card, exact: true });
-        if ((await button.getAttribute("aria-pressed")) !== "true")
-          await button.click({ position: { x: 8, y: 8 } });
-      }
-      await expect(pass).toBeEnabled({ timeout: 2_000 });
-    }).toPass({ intervals: [50], timeout: 20_000 });
-    await pass.click();
-    await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
-      timeout: 20_000,
-    });
+    await passMission(page, ["♠Q", "♠K", "♠A"]);
     await next();
+    // 정석 설명과 정석대로 넘기기 미션 넷(초급 1)
+    await expect(page.getByText("넘기기의 정석")).toBeVisible();
+    await next();
+    for (const p of PASS_PICKS) {
+      await passMission(page, bookPass(passScene(p)).map(cardLabel));
+      await next();
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
 
     // 3단원: 하트 깨기 퀴즈, 하트 턴 점수, 아래로 피하기 설명과 퀴즈 넷(미션 앞까지)
@@ -407,6 +403,85 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+/** 넘기기 미션: 카드 3장을 골라 넘기고 성공 상자를 기다린다 */
+async function passMission(page: Page, cards: readonly string[]) {
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  const pass = page.getByRole("button", { name: "넘기기", exact: true });
+  await expect(pass).toBeVisible({ timeout: 20_000 });
+  // 고르는 도중 새 화면이 늦게 와 고른 카드가 비워질 수 있다(느린 CI). 카드마다 골라졌는지 보고, 안 골라졌으면 다시 누른다.
+  await expect(async () => {
+    for (const card of cards) {
+      const button = page.getByRole("button", { name: card, exact: true });
+      if ((await button.getAttribute("aria-pressed")) !== "true")
+        await button.click({ position: { x: 8, y: 8 } });
+    }
+    await expect(pass).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ intervals: [50], timeout: 20_000 });
+  await pass.click();
+  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+test("하트 배우기 넘기기 정석: 설명과 정석 미션이 화면 크기마다 보이고, 정석과 다른 3장은 실패한다", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  await page.goto("/hearts");
+  await page.getByRole("button", { name: /하트 배우기/ }).click();
+  await page.getByRole("button", { name: /카드 넘기기/ }).click();
+  const next = () =>
+    page.getByRole("button", { name: "다음", exact: true }).click();
+  await next();
+  await next();
+  await page.getByRole("button", { name: "넘기지 않는다" }).click();
+  await next();
+  await passMission(page, ["♠Q", "♠K", "♠A"]);
+  await next();
+  await expect(page.getByText("넘기기의 정석")).toBeVisible();
+  await page.screenshot({
+    path: `test-results/hearts-pass-explain-${info.project.name}.png`,
+  });
+  await next();
+  // 첫 정석 미션: 「♠를 모두 센다」로 스페이드 Q를 지키면 실패하고, 다시 해서 정석대로 넘기면 성공한다
+  const first = PASS_PICKS[0];
+  if (!first) throw new Error("장면 없음");
+  const scene = passScene(first);
+  const wrong = PASS_WRONG["♠를 모두 센다"]?.solve(scene) ?? [];
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  const pass = page.getByRole("button", { name: "넘기기", exact: true });
+  await expect(pass).toBeVisible({ timeout: 20_000 });
+  await expect(async () => {
+    for (const card of wrong.map(cardLabel)) {
+      const button = page.getByRole("button", { name: card, exact: true });
+      if ((await button.getAttribute("aria-pressed")) !== "true")
+        await button.click({ position: { x: 8, y: 8 } });
+    }
+    await expect(pass).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ intervals: [50], timeout: 20_000 });
+  await pass.click();
+  await expect(page.getByRole("dialog", { name: "미션 실패" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "다시 하기" }).click();
+  const book = bookPass(scene).map(cardLabel);
+  await expect(async () => {
+    for (const card of book) {
+      const button = page.getByRole("button", { name: card, exact: true });
+      if ((await button.getAttribute("aria-pressed")) !== "true")
+        await button.click({ position: { x: 8, y: 8 } });
+    }
+    await expect(pass).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ intervals: [50], timeout: 20_000 });
+  await pass.click();
+  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.screenshot({
+    path: `test-results/hearts-pass-success-${info.project.name}.png`,
+  });
+});
 
 test("무늬 표기: 기본은 그림, 옵션에서 이름·첫 글자로 바꾼다", async ({
   page,
