@@ -6,6 +6,7 @@ import {
   MAP_METHODS,
   type MapEdge,
   type MapMethod,
+  type MapMethodId,
   methodSize,
 } from "./solve-map";
 import { teachingLessons } from "./solve-map-me";
@@ -195,6 +196,14 @@ export function courseCardsFor(size: number): Course[] {
     return !owner || methodSize(owner) !== size;
   });
 }
+
+/**
+ * 해법 카드 사이에 서는 강의 카드: 강의 id → 그 앞에 설 해법 카드. 「3×3 십자와 F2L」은 해법이 아니라 2단계 OLL·PLL과 CFOP의
+ * 아래 두 층이라, 3×3 큰 길 차례대로 2단계 OLL·PLL 카드 바로 앞에 둔다(docs/60 3절). 없는 강의는 해법 카드 다음에
+ */
+export const COURSE_CARD_BEFORE: Readonly<Record<string, MapMethodId>> = {
+  "333-cross-f2l": "two-look",
+};
 
 /** 강의를 여는 해법 카드(주인 해법), 없으면 강의 카드로 */
 export function homeCardOf(course: Course): HomeCard {

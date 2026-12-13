@@ -1,6 +1,7 @@
 // 해법 지도의 평균 수 재기(solve-map.ts MAP_MEASURE). 시험(solve-map.test.ts)만 부른다: 화면은 남긴 숫자를 읽는다.
 // 대회 섞기(cube-scramble "333") 씨앗마다 해법을 끝까지 돌려 길마다 친 수를 센다(ll-compare.ts turnCount:
-// x·y·z는 빼고 U2·M도 한 수). 초보자·2단계·ZZ는 단원 규칙, CFOP·루는 컴퓨터 해법(@game/cube-ai).
+// x·y·z는 빼고 U2·M도 한 수). 초보자·ZZ는 단원 규칙, CFOP·루는 컴퓨터 해법(@game/cube-ai), 2단계는 아래 두 층을 CFOP
+// 컴퓨터 해법의 십자·F2L로, 마지막 층을 단원 규칙으로.
 import { type HumanSolve, solveCfop, solveRoux } from "@game/cube-ai";
 import { isRotation, parseMoves, solvedCube } from "@game/cube-engine";
 import { scramble } from "@game/cube-scramble";
@@ -120,10 +121,20 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
     }
     return run;
   },
+  // 아래 두 층은 CFOP와 같은 십자 → F2L(docs/60 3절 2번)이라 CFOP 컴퓨터 해법의 십자·F2L로 재고, 마지막 층은 단원 규칙
   "two-look": (text) => {
-    const { s, run } = beginnerLower(play(solvedCube(3), text));
+    const start = play(solvedCube(3), text);
+    const lower = bySolver(solveCfop(start), [
+      ["cross", ["cross"]],
+      ["f2l", ["f2l-1", "f2l-2", "f2l-3", "f2l-4"]],
+    ]);
+    const s = play(start, join([lower.cross ?? "", lower.f2l ?? ""]));
     const cross = yellowCrossByFormula(s);
-    return { ...run, "two-look-cross": cross, ...twoLookFrom(play(s, cross)) };
+    return {
+      ...lower,
+      "two-look-cross": cross,
+      ...twoLookFrom(play(s, cross)),
+    };
   },
   cfop: (text) =>
     bySolver(solveCfop(play(solvedCube(3), text)), [

@@ -13,7 +13,7 @@ export interface PracticeLink {
 }
 
 /** 십자부터 맞추는 3×3 해법(십자 훈련을 잇는다) */
-const CROSS_COURSES = new Set(["333-beginner", "cfop", "zz"]);
+const CROSS_COURSES = new Set(["333-beginner", "333-cross-f2l", "cfop", "zz"]);
 /** 내 공식(`/cube/algs`)에서 상황별 공식을 고를 수 있는 묶음 */
 const MY_ALG_SETS = new Set<AlgSet>([
   "oll",
@@ -37,6 +37,12 @@ const practiceHref = (id: string) => `/cube/train?set=${id}`;
 const LL_STAGES = ["2look-oll", "2look-pll"];
 const ZZ_LL_STAGES = LL_STAGES;
 const TWO_LOOK_COURSE = "333-2look";
+/** 3×3 십자와 F2L 강의는 CFOP 연습 단계 가운데 F2L을 잇는다(docs/60 3절) */
+const STAGES_OF_COURSE: Readonly<Record<string, string[]>> = {
+  // 2단계 OLL·PLL 강의: CFOP 연습 단계 가운데 2단계 둘(docs/47 16-25)
+  [TWO_LOOK_COURSE]: LL_STAGES,
+  "333-cross-f2l": ["f2l"],
+};
 
 export function practiceLinks(
   course: Course,
@@ -44,12 +50,12 @@ export function practiceLinks(
 ): PracticeLink[] {
   const out: PracticeLink[] = [];
   const method = methodOfCourse(course.id);
+  const own = STAGES_OF_COURSE[course.id];
   const stageLinks =
     method === "beginner"
       ? BEGINNER_LINKS
-      : course.id === TWO_LOOK_COURSE
-        ? // 2단계 OLL·PLL 강의: CFOP 연습 단계 가운데 2단계 둘(docs/47 16-25)
-          LL_STAGES.flatMap((id) => {
+      : own
+        ? own.flatMap((id) => {
             const s = stageById(id);
             return s ? [{ id: s.id, title: s.title }] : [];
           })

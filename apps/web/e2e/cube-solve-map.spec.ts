@@ -99,19 +99,40 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
       .allInnerTexts(),
   ).toEqual([
     "다 섞임",
+    // 아래 두 층은 CFOP와 같은 십자 → F2L(docs/47 16-86)
+    "흰 십자",
     "아래 두 층",
     "노란 십자",
     "노란 면",
     "코너 자리",
     "다 맞음",
   ]);
+  // 해법이 아닌 「3×3 십자와 F2L」 강의 카드는 3×3 큰 길 차례대로 2단계 OLL·PLL 카드 바로 앞(docs/47 16-86)
+  const allCards = await page
+    .locator("[data-card], [data-card-course]")
+    .evaluateAll((els) =>
+      els.map(
+        (el) =>
+          el.getAttribute("data-card") ??
+          `강의 ${el.getAttribute("data-card-course")}`,
+      ),
+    );
+  expect(allCards.slice(2, 5)).toEqual([
+    "one-alg",
+    "강의 333-cross-f2l",
+    "two-look",
+  ]);
+  const crossF2l = page.locator('[data-card-course="333-cross-f2l"]');
+  await expect(crossF2l).toContainText("3×3 십자와 F2L");
+  await expect(crossF2l.locator("[data-card-progress]")).toHaveText("0/5강");
   // 시안 고르기 단추·견본 기록은 없다
   await expect(page.getByRole("button", { name: "견본 기록" })).toHaveCount(0);
   // 강의 목록은 따로 없고(2026-11-29 사용자), 진도 숫자는 카드에 값만(마친 강 / 강 수), 지도 자료가 없는 블라인드는
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/21강");
+  // 십자·F2L 강은 3×3 십자와 F2L 강의로 옮겨 21에서 19(docs/47 16-86)
+  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/19강");
   // 아직 한 강도 열지 않았으면 어느 해법부터 할지 한 줄(2026-12-05 처음 온 사람 점검)
   await expect(page.locator("[data-learn-start]")).toHaveText(
     "큐브를 처음 맞춰 본다면 처음 맞추기부터 해요.",
@@ -342,8 +363,15 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "cfop-oll-dot",
     "cfop-oll-recognize",
   ];
+  // 십자·F2L 걸음 아래는 3×3 십자와 F2L 강의의 강(docs/47 16-86)
+  const crossLessons = [
+    "cfop-cross",
+    "333-cross-last",
+    "333-cross-order",
+    "333-cross-eight",
+  ];
   expect(cfop.groups).toEqual([
-    ["cross", ["cfop-cross"]],
+    ["cross", crossLessons],
     ["f2l", ["cfop-f2l-pair"]],
     ["oll pll", pll],
   ]);
@@ -351,19 +379,19 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   expect(cfop.all).toEqual([
     "cfop-overview",
     "cfop-map",
-    "cfop-cross",
+    ...crossLessons,
     "cfop-f2l-pair",
     ...pll,
     "cfop-finale",
   ]);
-  // 강마다 진도: 마친 강은 ✓, 진도 숫자는 머리에도
+  // 강마다 진도: 마친 강은 ✓, 진도 숫자는 머리에도(머리 숫자는 이 강의의 강만이라 가져온 십자 강은 세지 않는다)
   await expect(page.locator('[data-lesson="cfop-cross"]')).toContainText("✓");
   await expect(page.locator('[data-lesson="cfop-f2l-pair"]')).not.toContainText(
     "✓",
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("1/21강");
+  ).toHaveText("0/19강");
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods/beginner");

@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { courseSizes, METHOD_COURSES } from "./courses";
 import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
 import {
+  COURSE_CARD_BEFORE,
   courseCardsFor,
   courseOwner,
   lessonNo,
@@ -39,13 +40,15 @@ describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
       const ns = numbers(m).flatMap(([, n]) => (n === undefined ? [] : [n]));
       expect(new Set(ns).size, m.id).toBe(ns.length);
     }
-    // 2단계 OLL·PLL: 아래 두 층 세 강(처음 맞추기 강의)은 번호 없음, 이 강의 강은 1~7
+    // 2단계 OLL·PLL: 십자·F2L 강(3×3 십자와 F2L 강의)은 번호 없음, 이 강의 강은 1~7
     expect(numbers(method("two-look"))).toEqual([
       ["333-2look-intro", 1],
       ["333-2look-map", 2],
-      ["333-white-cross", undefined],
-      ["333-first-corners-up", undefined],
-      ["333-second-layer", undefined],
+      ["cfop-cross", undefined],
+      ["333-cross-last", undefined],
+      ["333-cross-order", undefined],
+      ["333-cross-eight", undefined],
+      ["cfop-f2l-pair", undefined],
       ["333-2look-cross", 3],
       ["333-2look-face", 4],
       ["333-2look-corners", 5],
@@ -64,7 +67,11 @@ describe("해법 화면 강 번호(2026-11-29 HQ)", () => {
     });
     expect(broken).toEqual([]);
     // 다른 카드에만 보이는 강은 주인 화면 번호 뒤로 잇는다
-    expect(lessonNo("cfop-finale")).toBe(21);
+    // 십자·F2L 강 둘을 「3×3 십자와 F2L」 강의로 옮겨 21에서 19(docs/60 3절)
+    expect(lessonNo("cfop-finale")).toBe(19);
+    // 해법 카드가 없는 강의도 강의 차례로 1부터
+    expect(lessonNo("cfop-cross")).toBe(1);
+    expect(lessonNo("cfop-f2l-pair")).toBe(5);
     expect(lessonNo("222-beginner-finale")).toBe(6);
     expect(lessonNo("333-start")).toBeUndefined();
   });
@@ -99,7 +106,11 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
     const cfop = methodLessons(method("cfop"));
     expect(cfop.front).toEqual(["cfop-overview", "cfop-map"]);
     expect(shape("cfop")).toEqual([
-      [["cross"], ["cfop-cross"]],
+      // 십자·F2L은 「3×3 십자와 F2L」 강의의 강(docs/60 3절)
+      [
+        ["cross"],
+        ["cfop-cross", "333-cross-last", "333-cross-order", "333-cross-eight"],
+      ],
       [["f2l"], ["cfop-f2l-pair"]],
       [
         ["oll", "pll"],
@@ -145,13 +156,16 @@ describe("해법 화면: 단계 줄 아래 강(docs/47 16-42)", () => {
   });
 
   test("강의에 없는 단계는 그 단계를 가르치는 앞 강의의 강(진도 밝기와 같은 판정)", () => {
-    expect(shape("two-look").slice(0, 3)).toEqual([
-      [["cross"], ["333-white-cross"]],
-      [["first-corners"], ["333-first-corners-up"]],
-      [["second-layer"], ["333-second-layer"]],
+    // 아래 두 층은 「3×3 십자와 F2L」 강의의 강(docs/60 3절 2번)
+    expect(shape("two-look").slice(0, 2)).toEqual([
+      [
+        ["cross"],
+        ["cfop-cross", "333-cross-last", "333-cross-order", "333-cross-eight"],
+      ],
+      [["f2l"], ["cfop-f2l-pair"]],
     ]);
     // 마지막 층 네 걸음은 걸음마다 강 하나(docs/47 16-41)
-    expect(shape("two-look").slice(3)).toEqual([
+    expect(shape("two-look").slice(2)).toEqual([
       [["two-look-cross"], ["333-2look-cross"]],
       [["two-look-face"], ["333-2look-face"]],
       [["two-look-corners"], ["333-2look-corners"]],
@@ -235,8 +249,13 @@ describe("해법 배우기 첫 화면: 모든 강의에 카드가 있다", () =>
       }
   });
 
-  test("지도 자료가 없는 강의는 블라인드(3×3)와 6×6·7×7 축소법(6×6·7×7)뿐이다", () => {
-    expect(courseCardsFor(3).map((c) => c.id)).toEqual(["bld-op"]);
+  test("지도 자료가 없는 강의는 3×3 십자와 F2L·블라인드(3×3)와 6×6·7×7 축소법(6×6·7×7)뿐이다", () => {
+    expect(courseCardsFor(3).map((c) => c.id)).toEqual([
+      "333-cross-f2l",
+      "bld-op",
+    ]);
+    // 3×3 십자와 F2L 카드는 3×3 큰 길 차례대로 2단계 OLL·PLL 카드 바로 앞(docs/60 3절)
+    expect(COURSE_CARD_BEFORE).toEqual({ "333-cross-f2l": "two-look" });
     expect(courseCardsFor(6).map((c) => c.id)).toEqual(["big-666-777"]);
     expect(courseCardsFor(7).map((c) => c.id)).toEqual(["big-666-777"]);
     for (const n of [2, 4, 5]) expect(courseCardsFor(n)).toEqual([]);
