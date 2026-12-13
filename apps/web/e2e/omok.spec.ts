@@ -700,6 +700,90 @@ test(
   },
 );
 
+test(
+  "오목 수 배우기: 흑으로 백의 금지 노림에서 빠져나온다(지는 수는 틀리고, 노린 자리를 먼저 차지하면 풀며, 방법에 맞는데 지는 수는 백의 이기는 첫 수를 짚는다)",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 휴대폰 세로와 PC로 본다
+    const touch = info.project.name.startsWith("phone");
+    const play = (name: string) => placeAt(page, ...xyOfName(name), touch);
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+
+    // 첫 문제: 백 차례라면 백은 J12에 사를 만들고, 그 다섯 자리 J13은 흑에게 3·3 금지라 막을 수 없다.
+    const set = page.getByRole("region", { name: "금지에서 빠져나오기(흑)" });
+    await expect(set.getByText(/^0\/\d+$/)).toBeVisible();
+    await expect(
+      set.getByText(/그 수 뒤에 백이 어디에 둘지까지 읽어 봐요/),
+    ).toBeVisible();
+    await set.screenshot({
+      path: info.outputPath("omok-study-forbidden-escape-summary.png"),
+    });
+    await set.getByRole("button", { name: "풀기 시작" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "흑 차례예요. 백이 다섯 번 두는 동안 다섯을 만들지 못하게 하는 자리에 두세요.",
+    );
+    // 먼 곳(A15)에 두면 백이 이긴다
+    await play("A15");
+    await expect(page.getByRole("status")).toHaveText(
+      "그 수를 두면 백이 다섯 번 안에 다섯을 만들어요.",
+    );
+    await page.getByRole("button", { name: "다시 하기" }).click();
+    // 힌트는 노린 자리 J12를 겨눈다. 흑이 먼저 차지한다
+    await page.getByRole("button", { name: "힌트" }).click();
+    await page.getByRole("button", { name: "여기 두기" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "백이 다섯 번 안에 다섯을 못 만들어요!",
+    );
+    await expect(
+      page.getByText(
+        /백이 바로 둘 수 있다면 J12에 두어 사를 만들어요. 그 사가 다섯이 되는 J13은 흑에게 3·3 금지라 막을 수 없어요/,
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/J12: 백이 사를 만들 자리를 흑이 먼저 차지해요/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/사와 열린 셋이 함께 생겨요\(4·3\)/),
+    ).toBeVisible();
+    await expect(page.getByText(/거짓 금지/)).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-escape.png"),
+      fullPage: true,
+    });
+    // 2·3번은 힌트로 풀고 넘어간다
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("button", { name: "다음 문제" }).click();
+      await page.getByRole("button", { name: "힌트" }).click();
+      await page.getByRole("button", { name: "여기 두기" }).click();
+      await expect(page.getByRole("status")).toHaveText(
+        "백이 다섯 번 안에 다섯을 못 만들어요!",
+      );
+    }
+    // 4번: F8은 F7의 꼴을 4·3으로 바꾸는 방법에 맞지만, 백이 F7에 두면 네 번 안에 이긴다
+    await page.getByRole("button", { name: "다음 문제" }).click();
+    await play("F8");
+    await expect(page.getByRole("status")).toHaveText(
+      "빠져나오는 방법에 맞는 수지만, 백이 F7에 두면 네 번 안에 다섯을 만들어요.",
+    );
+    await page.getByRole("button", { name: "다시 하기" }).click();
+    await page.getByRole("button", { name: "힌트" }).click();
+    await page.getByRole("button", { name: "여기 두기" }).click();
+    await expect(
+      page.getByText(
+        /F8도 빠져나오는 방법에 맞지만 져요\. 흑이 F8에 두면 F7의 꼴이 4·3으로 바뀌지만, 백이 F7에 두면 새 사가 생겨 흑은 E7을 막아야 해요/,
+      ),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-escape-trap.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "← 목록" }).click();
+    await expect(set.getByText(/^4\/\d+$/)).toBeVisible();
+  },
+);
+
 test("오목 초고수: 옵션에서 고르면 상대 이름에 보이고 한 수를 받는다", async ({
   page,
 }, info) => {
