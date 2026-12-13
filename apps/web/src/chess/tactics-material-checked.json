@@ -1,5 +1,5 @@
 {
-  "source": "60cb603e12fbd8f2",
+  "source": "d2304d01472250ad",
   "cases": [
     {
       "id": "fork-1",
@@ -375,7 +375,7 @@
       "fen": "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
       "solution": "Bxd5",
       "line": ["Kh6", "Bxb7"],
-      "more": null,
+      "more": { "close": true },
       "gain": 640,
       "problems": []
     },
@@ -422,6 +422,7 @@
       "line": ["Qxf3", "Rxf3"],
       "more": {
         "regain": ["Bxb6+"],
+        "close": true,
         "others": [["Qg2", "Bxg2+"], ["Kg1", "Bxe3+"], ["Kh2", "Bxe3"]]
       },
       "gain": 240,
