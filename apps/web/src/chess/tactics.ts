@@ -968,16 +968,18 @@ function thenText(
       : reply;
   const takeX = `${side(x)} ${subj(piece(x))} ${other(x)} ${obj(target(x))} 잡아요(${x.san}).`;
   if (!again || !y) return `${first} ${check} ${replyText} ${takeX} ${sum}`;
+  // 이 흑의 수도 하나뿐이다(`lineMore`가 그럴 때만 잇는다). 「피하면」은 고를 수 있는 수처럼 읽혀 쓰지 않는다(2026-12-14 독자 점검)
+  const takeY = `${side(y)} ${subj(piece(y))} ${other(y)} ${target(y)}도 잡아요(${y.san}).`;
   const last = kingMove(again)
-    ? `흑 킹이 ${ro(squareName(again.m.to))} 피하면(${again.san}) ${side(y)} ${subj(piece(y))} ${other(y)} ${target(y)}도 잡아요(${y.san}).`
-    : `흑이 ${obj(piece(again))} ${ro(squareName(again.m.to))} 옮기면(${again.san}) ${side(y)} ${subj(piece(y))} ${other(y)} ${target(y)}도 잡아요(${y.san}).`;
+    ? `흑 킹이 갈 곳은 ${squareName(again.m.to)}뿐이고(${again.san}), ${takeY}`
+    : `흑이 둘 수 있는 수는 ${again.san} 하나뿐이고, ${takeY}`;
   return `${first} ${check} ${replyText} ${takeX} ${last} ${sum}`;
 }
 
 /**
  * 흑의 다른 받기(`LineMore.others`)마다 흑이 무엇을 잃는지: 「다른 받기는 더 잃어요. 킹(h1)을 g1·h2로 옮기면(Kg1·Kh2) 백
  * 비숍(b6)이 흑 비숍(e3)을 잡고, …」. 기물 점수(폰 1·나이트 3·비숍 3·룩 5·퀸 9)로 주된 수순과 다른 받기가 같을 수 있으면
- * (`close`) 「다른 받기를 보면 … 흑은 어떻게 받아도 기물 점수로 ○점 이상 잃어요」로 맺는다
+ * (`close`) 「다른 받기에서는 … 흑은 어떻게 받아도 기물 점수로 ○점 이상 잃어요」로 맺는다
  */
 function othersText(
   pos: Position,
@@ -1034,7 +1036,7 @@ function othersText(
   // 기물 점수로 다른 받기와 같을 수 있으면(`close`) 「다른 받기는 더 잃어요」라고 하지 않고, 어떻게 받아도 잃는 점수로 맺는다.
   // 엔진 안의 점수(나이트 320·비숍 330)는 학습 글에 쓰지 않는다(2026-12-14 HQ 리뷰)
   if (more.close || fewest <= chosenLoss)
-    return `다른 받기를 보면 ${clauses.join(" ")} 흑은 어떻게 받아도 기물 점수로 ${Math.min(fewest, chosenLoss)}점 이상 잃어요.`;
+    return `다른 받기에서는 ${clauses.join(" ")} 흑은 어떻게 받아도 기물 점수로 ${Math.min(fewest, chosenLoss)}점 이상 잃어요.`;
   return `다른 받기는 더 잃어요. ${clauses.join(" ")}`;
 }
 
