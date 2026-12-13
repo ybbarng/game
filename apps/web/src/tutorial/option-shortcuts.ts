@@ -50,7 +50,9 @@
  * 셈 지름길 둘 「평균 남는 후보가 가장 큰 보기」·「답 묶음이 가장 적은 보기」를 더한 4,139가지, 고르기 `worst-select-suite.ts`와
  * 같은 셈), 숫자야구 초급 「0을 쓰는 판과 네 자리」 `tutorial-options.test.ts`(화면 차례의 글 보기 `optionShortcutHits`, 퀴즈
  * 다섯이 기준을 못 지키는 이름 붙은 예외: 가능한 보기 차례 아흔여섯 가지 가운데 가장 덜 맞히는 값 4/5와 공용 셈이 낸 차례의 값이
- * 같은지 본다),
+ * 같은지 본다), 숫자야구 중급 「첫 질문은 무엇이든 같다」 `tutorial-first.test.ts`(화면 차례의 글 보기 `optionShortcutHits`,
+ * 퀴즈 둘이 기준을 못 지키는 이름 붙은 예외: 가능한 보기 차례 네 가지 가운데 가장 덜 맞히는 값 1.5/2를 공용 셈 `answerSlotsBest`로
+ * 골라 단원 글이 정하고(placed), 그 값이 맞는지 본다),
  * 바둑 `race-eyes.test.ts`. 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
