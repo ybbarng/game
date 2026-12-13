@@ -10,7 +10,7 @@ import {
   step,
 } from "@game/gostop-engine";
 import { cardOf } from "@game/hwatu";
-
+import { type FlipMove, type FlipScene, sameFlipMove } from "./flip-quiz";
 import {
   CAUTIOUS_HAND,
   GO_NEAR,
@@ -23,6 +23,7 @@ import {
   stopSettlement,
   threshold,
 } from "./go-quiz";
+import { cardLabel } from "./strategy-facts";
 import { gwangScoreAt, piScoreAt } from "./strategy-quiz";
 
 /** 조사에서 두 수를 견준 결과: 앞 수가 뚜렷하게 나음, 뒤 수가 뚜렷하게 나음, 차이가 기준 안(shake-survey-suite.ts가 센다) */
@@ -232,7 +233,59 @@ export type GoQuizFact =
   | { kind: "mean"; problem: number; move: GoMove; shown: string }
   | { kind: "gap"; problem: number; shown: string };
 
-export type GoFact = GoRuleFact | GoQuizFact;
+/**
+ * 「폭탄 뒤 더미만 뒤집을까」 문제 글의 숫자
+ * - flipCard: 카드 이름(「5월 열끗」) · flipsLeft: 남은 더미만 뒤집는 차례 수 · flipOppHand: 상대 손패 장수
+ * - flipGap: 정답과 그 보기의 굴려 보기 평균 차이(기록 보기 번호 `option`)
+ */
+export type FlipQuizFact =
+  | { kind: "flipCard"; id: string; shown: string }
+  | { kind: "flipsLeft" | "flipOppHand"; scene: FlipScene; shown: string }
+  | { kind: "flipGap"; problem: number; option: number; shown: string };
+
+export type GoFact = GoRuleFact | GoQuizFact | FlipQuizFact;
+
+/** 굴려 보기 기록 한 문제(「폭탄 뒤 더미만 뒤집을까」, 단원이 글에 쓰는 것만) */
+export interface RecordedFlip {
+  options: FlipMove[];
+  comparison: { stats: { move: FlipMove; mean: number }[] };
+}
+
+/** 기록에서 그 보기의 굴려 보기 평균 */
+export function flipMeanOf(rec: RecordedFlip, option: number): number {
+  const m = rec.options[option];
+  const s = m && rec.comparison.stats.find((x) => sameFlipMove(x.move, m));
+  if (!s) throw new Error(`기록에 그 보기가 없다: ${option}`);
+  return s.mean;
+}
+
+/** 정답(보기 0번)과 그 보기의 평균 차이 */
+export const flipGapOf = (rec: RecordedFlip, option: number) =>
+  flipMeanOf(rec, 0) - flipMeanOf(rec, option);
+
+export const flipQuizFact = {
+  card: (id: string): FlipQuizFact => ({
+    kind: "flipCard",
+    id,
+    shown: cardLabel(id),
+  }),
+  flipsLeft: (scene: FlipScene): FlipQuizFact => ({
+    kind: "flipsLeft",
+    scene,
+    shown: `${scene.flips}번`,
+  }),
+  oppHand: (scene: FlipScene): FlipQuizFact => ({
+    kind: "flipOppHand",
+    scene,
+    shown: `${scene.oppHand}장`,
+  }),
+  gap: (rec: RecordedFlip, problem: number, option: number): FlipQuizFact => ({
+    kind: "flipGap",
+    problem,
+    option,
+    shown: meanText(flipGapOf(rec, option)),
+  }),
+};
 
 export const toldGo = (fact: GoFact) => `**${fact.shown}**`;
 

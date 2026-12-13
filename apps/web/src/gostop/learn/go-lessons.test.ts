@@ -23,6 +23,7 @@ import { toneProblems } from "@/study/tone";
 
 import { DEFAULT_GUKJIN } from "../settings";
 import { GOSTOP_LESSONS } from "../tutorial";
+import { flipWorld } from "./flip-select-suite";
 import {
   type GoFact,
   gapOfGo,
@@ -33,6 +34,8 @@ import {
 import { goSourceCount, goSourceHash } from "./go-hash-suite";
 import {
   CAPTION,
+  FLIP_RECORD,
+  FLIP_STEP_QUIZ,
   GO_RECORD,
   GO_STEP_FACTS,
   GO_STEP_QUIZ,
@@ -70,9 +73,10 @@ import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
 
 const LESSONS = goLessons();
 const PROBLEMS = GO_RECORD.go.problems;
+// 고·스톱 문제(「폭탄 뒤 더미만 뒤집을까」 문제는 flip-lessons.test.ts가 본다)
 const QUIZZES = LESSONS.flatMap((lesson) =>
   lesson.steps.flatMap((s, i) => {
-    if (s.kind !== "quiz") return [];
+    if (s.kind !== "quiz" || FLIP_STEP_QUIZ.has(s)) return [];
     const data = GO_STEP_QUIZ.get(s);
     if (!data) throw new Error(`판정 자료가 없는 퀴즈: ${lesson.id} ${i}`);
     return [{ lesson, step: s, data, name: `${lesson.id} ${i + 1}쪽` }];
@@ -280,8 +284,15 @@ function computed(fact: GoFact): string {
     case "bombSteal":
     case "bombFlips":
       return engineShakeFact(fact.kind);
-    case "worlds":
-      return `${fact.shown === `${GO_RECORD.shake.worlds}번` ? GO_RECORD.shake.worlds : GO_RECORD.go.worlds}번`;
+    case "worlds": {
+      // 세 기록(흔들기 조사, 고·스톱, 더미만 뒤집을까) 가운데 하나의 세계 수
+      const all = [
+        GO_RECORD.shake.worlds,
+        GO_RECORD.go.worlds,
+        FLIP_RECORD.worlds,
+      ];
+      return `${all.find((n) => fact.shown === `${n}번`) ?? "기록에 없는 값"}번`;
+    }
     case "minGap":
       return `${MIN_GAP}점`;
     case "seTimes":
@@ -316,6 +327,32 @@ function computed(fact: GoFact): string {
         (m) => p.comparison.stats.find((x) => x.move === m)?.mean ?? 0,
       );
       return `${(Math.round(((a ?? 0) - (b ?? 0)) * 10) / 10).toFixed(1)}점`;
+    }
+    case "flipCard": {
+      const c = cardOf(fact.id);
+      const kind =
+        c.kind === "pi"
+          ? (c.piValue ?? 1) === 2
+            ? "쌍피"
+            : "피"
+          : { gwang: "광", animal: "열끗", ribbon: "띠" }[c.kind];
+      return `${c.month}월 ${kind}`;
+    }
+    case "flipsLeft":
+    case "flipOppHand": {
+      // 장면을 엔진 상태로 옮겨 내 자리 화면에서 읽는다
+      const view = viewOf(flipWorld(fact.scene, createRng(3)), ME);
+      return fact.kind === "flipsLeft"
+        ? `${view.flipOwed[ME]}번`
+        : `${view.handCounts[OPP]}장`;
+    }
+    case "flipGap": {
+      const p = FLIP_RECORD.problems[fact.problem];
+      if (!p) throw new Error("문제가 없다");
+      const mean = (i: number) =>
+        p.comparison.stats.find((x) => x.move.card === p.options[i]?.card)
+          ?.mean ?? Number.NaN;
+      return `${(Math.round((mean(0) - mean(fact.option)) * 10) / 10).toFixed(1)}점`;
     }
   }
 }

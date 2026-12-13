@@ -1,8 +1,9 @@
 /*
  * 고스톱 배우기 고급 판단 두 단원(docs/60-curriculum-gostop.md 4절 ⑦): G12 「흔들기·폭탄 할까」, G13 「고 할까 스톱할까」.
- * - 「흔들기·폭탄 할까」는 설명만 둔다. 컴퓨터로 쳐 본 장면에서 흔들지 않거나 폭탄을 하지 않는 쪽이 뚜렷하게 나은 곳이 없어
- *   (조사 기록 go-bench.json `shake`), 문제를 내면 정답이 늘 「한다」라 지름길로 풀린다. 더미만 뒤집는 차례를 언제 쓸지도
- *   조사 숫자로 설명한다(`flip`). 그 판단을 묻는 문제는 장면 꼴(폭탄 뒤 차례)이 없어 아직 없다(docs/map.json).
+ * - 「흔들기·폭탄 할까」의 흔들기·폭탄을 할지는 설명만 둔다. 컴퓨터로 쳐 본 장면에서 흔들지 않거나 폭탄을 하지 않는 쪽이
+ *   뚜렷하게 나은 곳이 없어(조사 기록 go-bench.json `shake`), 문제를 내면 정답이 늘 「한다」라 지름길로 풀린다. 더미만 뒤집는
+ *   차례를 언제 쓸지는 조사 숫자로 설명하고(`flip`), 「폭탄 뒤 더미만 뒤집을까」 문제를 둔다. 장면과 정답은 bench 기록
+ *   (flip-bench.json)에서 읽는다(장면 고르기 flip-select-suite.ts, 장면 꼴과 판정 flip-quiz.ts).
  * - 「고 할까 스톱할까」 문제의 장면과 정답은 bench 기록(go-bench.json `go`)에서 읽는다. 장면 고르기 도구(go-select-suite.ts)가
  *   컴퓨터끼리 둔 판에서 골랐고, 정답은 컴퓨터 비교(스톱 정산과 고를 부른 뒤 판 끝까지 쳐 본 평균)다.
  * - 물음은 「고를 부를까요, 스톱할까요?」만 묻는다. 무엇을 따질지(남은 차례·상대 점수·박)는 설명 쪽과 풀이에서만 말한다.
@@ -20,8 +21,21 @@ import type {
 } from "@/hwatu/learn/card-lessons";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
+import FLIP_BENCH from "./flip-bench.json";
+import {
+  ME as FLIP_ME,
+  OPP as FLIP_OPP,
+  type FlipConcept,
+  type FlipMove,
+  type FlipScene,
+  floorMatches,
+  isFlip,
+  moveLabel,
+  tagOf,
+} from "./flip-quiz";
 import BENCH from "./go-bench.json";
 import {
+  flipQuizFact,
   type GoFact,
   type GoTally,
   goQuizFact,
@@ -48,9 +62,10 @@ import {
   FLOW_WORDS,
   kindsTextOf,
   PLACES,
+  PPEOK_WORD,
   scoreTextOf,
 } from "./rule-texts";
-import { MIN_GAP, SE_TIMES } from "./strategy-quiz";
+import { MIN_GAP, problemKey, SE_TIMES, screenOrder } from "./strategy-quiz";
 
 /* ───────────────────────── 기록 ───────────────────────── */
 
@@ -221,13 +236,165 @@ const flipSurveyText = (say: Say) =>
 const surveyHowText = (say: Say) =>
   `쳐 본 방법: 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(GO_RECORD.shake.worlds))} 만들고, 견줄 두 가지(흔들기와 안 흔들기처럼)를 저마다 해 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐요. 섞는 방법을 바꿔 다시 쳐 보면 두 평균의 차이도 조금 오르내리는데, 그 오르내림의 흔한 크기를 **들쭉날쭉한 폭**이라고 할게요. 평균 차이가 ${say(goRuleFact.minGap(MIN_GAP))} 넘고 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘을 때만 뚜렷하게 낫다고 봤어요. 한 장만 내기·카드 내기처럼 고를 카드가 여럿이면, 섞어 채운 판의 절반으로 가장 나은 카드를 고르고 나머지 절반으로 견줬어요. 같은 판들로 고르고 견주면 우연히 잘 나온 카드가 뽑혀 그 쪽이 실제보다 좋아 보이기 때문이에요.`;
 
+/* ───────────────────────── 폭탄 뒤 더미만 뒤집을까 ───────────────────────── */
+
+/** bench 기록 한 문제(보기 0번이 정답, 1번이 개념을 모르는 판정의 수, 2번은 남은 수) */
+export interface FlipProblem {
+  game: number;
+  turn: number;
+  concept: FlipConcept;
+  scene: FlipScene;
+  options: FlipMove[];
+  /** 정답(0번 보기)을 둘 화면 자리(장면 고르기가 공용 셈으로 정했다) */
+  at: number;
+  comparison: {
+    worlds: number;
+    seed: number;
+    stats: {
+      move: FlipMove;
+      mean: number;
+      se: number;
+      win: number;
+      bak: number;
+    }[];
+    best: number;
+    gaps: { diff: number; se: number }[];
+  };
+}
+
+export interface FlipRecord {
+  source: string;
+  games: number;
+  seedStart: number;
+  worlds: number;
+  /** 고르려던 문제 수 */
+  target: number;
+  problems: FlipProblem[];
+}
+
+export const FLIP_RECORD = FLIP_BENCH as unknown as FlipRecord;
+
+/** 퀴즈 단계의 문제: 기록 번호와 보기 차례(화면 보기 k번 = 기록 보기 `order[k]`) */
+export const FLIP_STEP_QUIZ = new Map<
+  Quiz,
+  { index: number; problem: FlipProblem; order: number[] }
+>();
+
+/** 손패 카드에 가·나를 단 그림(내 손패, 바닥, 두 사람 먹은 패) */
+export function flipPicture(scene: FlipScene): HwatuPicture {
+  const rows: PictureRow[] = [
+    {
+      label: ROW_NAMES.hand,
+      cards: scene.hand.map((id) => ({
+        id,
+        tag: tagOf(scene, id),
+      })),
+    },
+    { label: ROW_NAMES.floor, cards: scene.floor.map((id) => ({ id })) },
+    {
+      label: ROW_NAMES.mine,
+      cards: scene.captured[FLIP_ME].map((id) => ({ id })),
+    },
+    {
+      label: ROW_NAMES.theirs,
+      cards: scene.captured[FLIP_OPP].map((id) => ({ id })),
+    },
+  ];
+  return { caption: CAPTION, rows };
+}
+
+/** 먹은 패에 국진이 있는 장면 */
+const flipHasGukjin = (scene: FlipScene) =>
+  scene.captured.some((c) => c.includes(GUKJIN));
+
+/** 물음: 판 흐름(폭탄을 한 달, 남은 뒤집기 차례, 상대 손패)을 밝히고 무엇을 할지만 묻는다(짝을 볼지는 말하지 않는다) */
+export const flipQuestion = (scene: FlipScene, say: Say) =>
+  [
+    `맞고에서 나는 앞서 ${say(goRuleFact.month(scene.bombMonth))} 카드로 폭탄을 했고, 더미만 뒤집는 차례가 ${say(flipQuizFact.flipsLeft(scene))} 남았어요.`,
+    `내 차례를 시작할 때 내 자리에서 보이는 카드예요. 상대 손패는 ${copula(say(flipQuizFact.oppHand(scene)))}.`,
+    "아직 아무도 고를 부르지 않았고, 이 폭탄 말고 흔들기·폭탄·뻑은 없었어요.",
+    ...(flipHasGukjin(scene)
+      ? ["먹은 패의 국진은 기본 설정 「국진은 유리하게」로 세요."]
+      : []),
+    "더미만 뒤집을까요, 손패의 가·나 카드 가운데 하나를 낼까요?",
+  ].join(" ");
+
+/** 보기 이름(「가 카드」, 「더미만 뒤집기」) */
+const flipName = (scene: FlipScene, m: FlipMove) =>
+  isFlip(m) ? "더미만 뒤집기" : `${tagOf(scene, m.card)} 카드`;
+/** 「더미만 뒤집을 때」, 「가 카드를 낼 때」 */
+const flipWhen = (scene: FlipScene, m: FlipMove) =>
+  isFlip(m) ? "더미만 뒤집을 때" : `${obj(flipName(scene, m))} 낼 때`;
+
+/** 보기마다 생기는 일 */
+function flipMoveLine(scene: FlipScene, m: FlipMove, say: Say): string {
+  if (isFlip(m))
+    return "더미만 뒤집으면 손패를 내지 않고 더미 맨 위 카드만 뒤집어요.";
+  const card = `${flipName(scene, m)}(${say(flipQuizFact.card(m.card))})`;
+  const got = floorMatches(scene, m.card);
+  if (got.length === 0)
+    return `${topic(card)} 바닥에 같은 달 카드가 없어 내면 바닥에 놓여요.`;
+  return `${obj(card)} 내면 바닥의 ${obj(got.map((id) => say(flipQuizFact.card(id))).join("·"))} 먹어요.`;
+}
+
+/** 개념을 짚는 문장(짝이 맞는 카드가 있는지와, 틀린 생각 둘이 놓치는 것) */
+function flipReason(p: FlipProblem): string {
+  const { scene } = p;
+  const answer = p.options[0] as FlipMove;
+  if (isFlip(answer))
+    return "손패의 가·나 카드 모두 바닥에 짝이 없어, 어느 카드를 내도 바닥에 놓여 상대가 먹어 갈 수 있어요. 이럴 때는 더미만 뒤집는 쪽이 나은 때가 많았어요.";
+  const junk = p.options.find((m) => !isFlip(m) && m !== answer) as FlipMove;
+  const a = flipName(scene, answer);
+  const j = flipName(scene, junk);
+  return `${topic(a)} 바닥과 짝이 맞아 이번 차례에 먹을 수 있어요. 짝이 맞는 카드가 있으면 그 카드로 먹는 쪽이 나은 때가 많았어요. 더미만 뒤집으면 ${ro(a)} 먹지 않고 넘어가고, 짝 없는 ${obj(j)} 먼저 내면 그 카드가 바닥에 놓여 상대가 먹어 갈 수 있어요.`;
+}
+
+/** 굴려 본 결과 문장(정답과 다른 두 보기의 평균 차이) */
+function flipRollout(p: FlipProblem, index: number, say: Say): string {
+  const { scene } = p;
+  const others = p.options
+    .slice(1)
+    .map(
+      (m, i) =>
+        `${flipWhen(scene, m)}보다 ${say(flipQuizFact.gap(p, index, i + 1))}`,
+    )
+    .join(", ");
+  return `나와 상대가 모두 보통 실력으로 판 끝까지 친다고 보고 쳐 보면, ${flipWhen(scene, p.options[0] as FlipMove)} 내 평균 점수가 ${others} 높아요.`;
+}
+
+function flipQuiz(index: number): Quiz {
+  const p = FLIP_RECORD.problems[index];
+  if (!p) throw new Error(`기록에 문제가 없다: ${index}`);
+  // 화면 보기 차례: 정답을 `at` 자리에, 나머지는 문제 열쇠로 섞는다(기본 전략 문제와 같은 셈)
+  const order = screenOrder(p.options.length, p.at, problemKey(p));
+  const shown = order.map((i) => p.options[i] as FlipMove);
+  const made = collect<Quiz>((say) => ({
+    kind: "quiz",
+    question: flipQuestion(p.scene, say),
+    scene: flipPicture(p.scene),
+    options: shown.map((m) => moveLabel(p.scene, m)),
+    answer: p.at,
+    explain: [
+      ...shown.map((m) => flipMoveLine(p.scene, m, say)),
+      flipReason(p),
+      flipRollout(p, index, say),
+    ].join(" "),
+    placed: "문제",
+  }));
+  FLIP_STEP_QUIZ.set(made, { index, problem: p, order });
+  return made;
+}
+
+const flipCriterionText = (say: Say) =>
+  `이 단원 문제는 폭탄을 한 뒤 더미만 뒤집는 차례가 남고 손패가 가·나 카드뿐일 때, 더미만 뒤집기와 가·나 카드 내기 가운데 무엇이 나은지 물어요. 정답은 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(FLIP_RECORD.worlds))} 만들고, 세 가지를 저마다 해 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐서 정했어요. 정답의 평균이 다른 두 가지보다 ${say(goRuleFact.minGap(MIN_GAP))} 넘게 높고 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면, 컴퓨터 「고수」도 같은 것을 고르는 장면만 골랐어요. 그래서 정답은 상대가 보통 실력으로 칠 때의 답이에요. 상대가 더 잘 치면 답이 달라질 수 있어요.`;
+
 function shakeLesson(): GoLesson {
   return {
     id: "judge-shake",
     title: "흔들기·폭탄 할까",
     summary: "흔들기·폭탄의 득실과 더미만 뒤집는 차례를 쓸 때를 안다",
     steps: [
-      rulesPage("판을 보는 법", false, () => []),
+      rulesPage("판을 보는 법", true, () => [PPEOK_WORD]),
       collect<Explain>((say) => ({
         kind: "explain",
         title: "흔들기와 폭탄",
@@ -241,8 +408,9 @@ function shakeLesson(): GoLesson {
       collect<Explain>((say) => ({
         kind: "explain",
         title: "더미만 뒤집는 차례",
-        body: [flipSurveyText(say)],
+        body: [flipSurveyText(say), flipCriterionText(say)],
       })),
+      ...FLIP_RECORD.problems.map((_, i) => flipQuiz(i)),
     ],
   };
 }
