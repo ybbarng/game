@@ -335,7 +335,9 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     const hits = problems.map((q) =>
       Float64Array.from(shortcuts, (s) => hitChance(s, q)),
     );
-    for (const n of [2, 3, 4]) {
+    // 볼 문제 수(`FLOOR_NS`, 쉼표로, 기본 2·3·4)
+    const counts = (process.env.FLOOR_NS ?? "2,3,4").split(",").map(Number);
+    for (const n of counts) {
       const limit = (n * 2) / 3 - 1e-9;
       const sel = floorSelector(
         { ...FLOOR_SELECT, tables: P.tables, problems: n },
