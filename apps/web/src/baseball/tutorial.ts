@@ -105,14 +105,19 @@ function solveWithin(limit: number) {
   };
 }
 
-/** 서로 맞히기 한 판을 이기면 성공, 지거나 비기면 실패(판이 끝나기 전에는 아직) */
-export function winDuel({ view, events }: Context): MissionStatus {
+/**
+ * 서로 맞히기 한 판을 지지 않으면(이기거나 비기면) 성공, 지면 실패(판이 끝나기 전에는 아직). 고수와 둘 때 ③대로 두면 이김 27.1%·
+ * 비김 43.0%·짐 29.9%(1,000판, `duel-expert.strength.ts`)라, 이기는 것은 대부분 운이고 지지 않음이 셈을 잘 쓰는지에 더 가깝다
+ * (2026-12-13 HQ 결정)
+ */
+export function notLoseDuel({ view, events }: Context): MissionStatus {
   const ended = events.find(
     (e): e is Extract<GameEvent, { type: "roundEnded" }> =>
       e.type === "roundEnded",
   );
   if (!ended) return null;
   const r = ended.result;
+  if (r.kind === "draw") return "success";
   return "seat" in r && r.seat === view.mySeat ? "success" : "fail";
 }
 
@@ -287,7 +292,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "fair",
     title: "비밀 수와 공정한 답",
     summary:
-      "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다. 기회가 한두 번 남았을 때 맞힐 확률이 가장 큰 수를 고르고, 컴퓨터 고수와 서로 맞히기 한 판을 겨룬다",
+      "내 수는 내 기기에만, 판 끝에 공개해 답이 정직했는지 확인한다. 기회가 한두 번 남았을 때 맞힐 확률이 가장 큰 수를 고른다",
     steps: [
       {
         kind: "explain",
@@ -330,25 +335,13 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       WIN_EXPLAIN,
       ...WIN_QUIZZES.map((q) => q.quiz),
-      {
-        kind: "mission",
-        title: "고수와 한 판",
-        objective:
-          "컴퓨터 **고수**와 서로 맞히기 한 판을 해요. 먼저 내 비밀 수를 정해요. 공정 규칙이 켜져 있고, 누가 먼저 물을지는 무작위로 정해져요. 이기면 성공이에요.",
-        hint: "후보가 많을 때는 답이 고르게 나뉘는 수를, 기회가 한두 번 남았을 때는 맞힐 확률이 가장 큰 수를 물어요.",
-        scenario: { duel: { level: EXPERT_LEVEL } },
-        check: winDuel,
-        success:
-          "고수를 이겼어요! 서로 맞히기에서는 남은 후보와 남은 기회를 함께 따져 물을 수를 골라요.",
-        fail: "아쉬워요. 고수도 운에 따라 빨리 맞힐 때가 있어요. 다시 해 봐요.",
-      },
     ],
   },
   {
     id: "real",
     title: "실전",
     summary:
-      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아보고, 화면의 후보 수와 메모로 셈을 던다",
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아보고, 화면의 후보 수와 메모로 셈을 덜고, 컴퓨터 고수와 서로 맞히기 한 판을 겨룬다",
     steps: [
       {
         kind: "explain",
@@ -386,6 +379,17 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
         success:
           "맞혔어요! 후보 수와 메모로 셈을 덜면 적은 횟수로 맞힐 수 있어요.",
         fail: "아쉬워요. 후보가 많을 때는 후보가 아닌 수라도 답이 고르게 나뉘는 수를 물어 다시 해 봐요.",
+      },
+      {
+        kind: "mission",
+        title: "고수와 한 판",
+        objective:
+          "컴퓨터 **고수**와 서로 맞히기 한 판을 해요. 먼저 내 비밀 수를 정해요. 공정 규칙이 켜져 있고, 누가 먼저 물을지는 무작위로 정해져요. 지지 않으면, 곧 이기거나 비기면 성공이에요.",
+        hint: "후보가 많을 때는 답이 고르게 나뉘는 수를, 기회가 한두 번 남았을 때는 맞힐 확률이 가장 큰 수를 물어요.",
+        scenario: { duel: { level: EXPERT_LEVEL } },
+        check: notLoseDuel,
+        success: "고수에게 지지 않았어요!",
+        fail: "고수에게 졌어요. 다시 해 봐요.",
       },
     ],
   },

@@ -6,10 +6,10 @@ import {
   type BaseballView,
   candidatesFor,
   cluesOf,
-  commitmentOf,
   createBaseballScenario,
   createMatch,
   type GameEvent,
+  type RoundResult,
   score,
   viewOf,
 } from "@game/baseball-engine";
@@ -17,9 +17,9 @@ import { describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
 
+import { playExpertDuel } from "./duel-expert-suite";
 import { baseballKit } from "./kit";
 import { solveAll, strategyGuess } from "./question-quality";
-import { autoAction, type SecretBook } from "./secret";
 import {
   BASEBALL_LESSONS,
   BASEBALL_TUTORIAL_RULES,
@@ -27,7 +27,7 @@ import {
   type BaseballScene,
   EXPERT_LEVEL,
   missionStart,
-  winDuel,
+  notLoseDuel,
 } from "./tutorial";
 import {
   HINT_SWITCH,
@@ -288,56 +288,26 @@ describe("「남은 후보 화면 쓰기」 미션", () => {
   });
 });
 
-/* ───────── 「고수와 한 판」 미션(비밀 수와 공정한 답 단원 끝) ───────── */
+/* ───────── 「고수와 한 판」 미션(실전 단원 끝, 「6번 안에」 뒤) ───────── */
 
 describe("「고수와 한 판」 미션", () => {
   const mission = missionTitled("고수와 한 판");
   const scene = mission.scenario as BaseballScene;
-  const SECRET = "847";
-  const SALT = "0".repeat(32);
+  const ended = (result: RoundResult): GameEvent => ({
+    type: "roundEnded",
+    result,
+    wins: [0, 0],
+  });
+  const view = { mySeat: 0 } as BaseballView;
 
-  /** 고수와 한 판: 나는 늘 남은 후보 가운데 가장 작은 수를 묻는다. 판 끝 판정과 엔진이 정한 이긴 자리를 함께 돌려준다 */
-  function playDuel(seed: number) {
-    const { state, level } = missionStart(scene, seed);
-    const match = new LocalMatch({
-      kit: baseballKit,
-      rules: state.rules,
-      seed,
-      humanSeat: 0,
-      bot: baseballBotFor(level),
-      initialState: state,
-    });
-    const events: GameEvent[] = [];
-    match.subscribe((s) => events.push(...s.events));
-    const book: SecretBook = {};
-    const before = mission.check({ view: match.current(), events: [] });
-    for (let i = 0; i < 40; i++) {
-      const view = match.current();
-      const d = view.decision;
-      if (!d || d.kind === "continue") break;
-      let action: Action | null;
-      if (d.kind === "commit") {
-        book[view.roundNumber] = { secret: SECRET, salt: SALT };
-        action = { type: "commit", hash: commitmentOf(SECRET, SALT) };
-      } else if (d.kind === "guess") {
-        const left = candidatesFor(view.rules, cluesOf(view, 0));
-        action = { type: "guess", guess: left[0] as string };
-      } else action = autoAction(view, book);
-      if (!action) throw new Error(`할 수 없는 차례: ${d.kind}`);
-      const result = match.submit(action);
-      if (!result.ok) throw new Error(result.error);
-    }
-    const ended = events.find(
-      (e): e is Extract<GameEvent, { type: "roundEnded" }> =>
-        e.type === "roundEnded",
+  it("실전 단원 맨 끝, 「6번 안에」 미션 뒤에 있다(배울 것이 「지금까지 전부」)", () => {
+    const steps = BASEBALL_LESSONS.find((l) => l.id === "real")?.steps ?? [];
+    expect(steps.at(-1)).toBe(mission);
+    const before = steps.at(-2);
+    expect(before?.kind === "mission" && before.title).toBe(
+      `${SCREEN_LIMIT}번 안에`,
     );
-    return {
-      before,
-      status: mission.check({ view: match.current(), events }),
-      ended,
-      starter: state.starter,
-    };
-  }
+  });
 
   it("서로 맞히기·세 자리·1~9·공정 규칙 켬·한 판, 컴퓨터는 고수, 선공은 엔진이 씨앗으로 정한다", () => {
     expect(scene.duel?.level).toBe(EXPERT_LEVEL);
@@ -359,30 +329,33 @@ describe("「고수와 한 판」 미션", () => {
     expect([...starters].sort()).toEqual([0, 1]);
   });
 
-  it("이기면 성공, 지거나 비기면 실패, 판이 끝나기 전에는 아직이다(씨앗 여덟 판을 끝까지)", () => {
-    const outcomes = new Set<string>();
-    for (let seed = 1; seed <= 8; seed++) {
-      const { before, status, ended, starter } = playDuel(seed);
-      expect(before).toBeNull();
-      if (!ended) throw new Error(`${seed}: 판이 끝나지 않았다`);
-      const r = ended.result;
-      const won = "seat" in r && r.seat === 0;
-      expect(status, `${seed}: ${r.kind}`).toBe(won ? "success" : "fail");
-      outcomes.add(`${r.kind}${"seat" in r ? r.seat : ""}·선공${starter}`);
-    }
-    // 여덟 판에 이긴 판과 진 판이 모두 있다(판정이 한쪽으로만 나오지 않는다)
-    expect([...outcomes].some((o) => o.startsWith("hit0"))).toBe(true);
-    expect([...outcomes].some((o) => !o.startsWith("hit0"))).toBe(true);
+  it("지지 않으면 성공: 이김·비김(공정 규칙에서 후공도 맞힘)은 성공, 짐은 실패, 판이 끝나기 전에는 아직이다", () => {
+    expect(
+      mission.check({ view, events: [ended({ kind: "hit", seat: 0 })] }),
+    ).toBe("success");
+    expect(mission.check({ view, events: [ended({ kind: "draw" })] })).toBe(
+      "success",
+    );
+    expect(
+      mission.check({ view, events: [ended({ kind: "hit", seat: 1 })] }),
+    ).toBe("fail");
+    expect(
+      mission.check({ view, events: [ended({ kind: "time", seat: 1 })] }),
+    ).toBe("fail");
+    expect(mission.check({ view, events: [] })).toBeNull();
+    expect(mission.check).toBe(notLoseDuel);
   });
 
-  it("비긴 판(공정 규칙에서 후공도 맞힘)은 실패다", () => {
-    const view = { mySeat: 0 } as BaseballView;
-    const draw: GameEvent = {
-      type: "roundEnded",
-      result: { kind: "draw" },
-      wins: [0, 0],
-    };
-    expect(mission.check({ view, events: [draw] })).toBe("fail");
-    expect(winDuel({ view, events: [] })).toBeNull();
+  it("③대로 끝까지 둔 씨앗 열두 판: 판정은 지지 않았는지와 같고, 이김·비김·짐이 모두 나온다(1,000판 값은 bench)", () => {
+    const results = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { before, result, status } = playExpertDuel(seed);
+      expect(before).toBeNull();
+      expect(status, `${seed}: ${result}`).toBe(
+        result === "lose" ? "fail" : "success",
+      );
+      results.add(result);
+    }
+    expect([...results].sort()).toEqual(["draw", "lose", "win"]);
   });
 });
