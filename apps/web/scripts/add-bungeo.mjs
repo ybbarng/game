@@ -33,12 +33,25 @@ function main() {
 
   const work = mkdtempSync(join(tmpdir(), "bungeo-"));
   try {
-    // 커밋을 git으로 받는다. git은 받은 객체마다 해시를 다시 계산하므로, 꺼낸 내용은 그 커밋 그대로다
+    // 커밋을 git으로 받는다. git은 받은 객체마다 해시를 다시 계산하므로, 꺼낸 내용은 그 커밋 그대로다.
+    // 커밋 하나만 받지 않고 main 이력을 받아, 고정 커밋이 main의 조상인지 먼저 본다. GitHub는 포크끼리 객체를
+    // 함께 써서 포크에만 있는 커밋도 원래 저장소 주소로 받아지기 때문이다(main을 받아서는 들어오지 않는다)
     const src = join(work, "src");
     const git = (...args) => run("git", ["-C", src, ...args]);
     run("git", ["init", "-q", src]);
-    git("fetch", "-q", "--depth", "1", BUNGEO_REPO, BUNGEO_COMMIT);
-    git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    git("fetch", "-q", BUNGEO_REPO, "main");
+    try {
+      execFileSync(
+        "git",
+        ["-C", src, "merge-base", "--is-ancestor", BUNGEO_COMMIT, "FETCH_HEAD"],
+        { stdio: "ignore" },
+      );
+    } catch {
+      throw new Error(
+        `BUNGEO_COMMIT ${BUNGEO_COMMIT} 이 ${BUNGEO_REPO} main 에 없다. 포크·다른 브랜치의 커밋은 넣지 않는다(main 에 머지된 커밋으로 바꾼다)`,
+      );
+    }
+    git("-c", "advice.detachedHead=false", "checkout", "-q", BUNGEO_COMMIT);
     const head = execFileSync("git", ["-C", src, "rev-parse", "HEAD"], {
       encoding: "utf8",
     }).trim();
