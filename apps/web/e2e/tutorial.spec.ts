@@ -1,10 +1,17 @@
+import { presetRules } from "@game/mighty-engine";
+
 import { cardLabel } from "../src/game/terms";
 import {
   answerLabel,
   BURY_PICKS,
+  buryScene,
+  FRIEND_MISSION_PICKS,
   FRIEND_QUIZ_PICKS,
 } from "../src/tutorial/basics";
+import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { expect, type Page, test } from "./test";
+
+const RULES = presetRules("standard5");
 
 /**
  * 단원 위쪽 막대가 「지금 몇 번째 쪽인지」만큼(전체 N쪽 가운데 pageNo/N) 찼는지 잰다. 폭 전환 연출이 있어
@@ -178,6 +185,21 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
   await next(page);
   for (const [i, p] of BURY_PICKS.entries()) {
     await page.getByRole("button", { name: "미션 시작" }).click();
+    if (i === 0) {
+      // 「숫자만 보기」로 묻으면 실패 글이 뜨고, 다시 하기로 같은 장면을 다시 묻는다
+      const wrong = BURY_WRONG["숫자만 보기"]?.(RULES, buryScene(p)) ?? [];
+      await bury(page, wrong.map(cardLabel));
+      await expect(page.getByRole("dialog", { name: "미션 실패" })).toBeVisible(
+        { timeout: 10_000 },
+      );
+      await expect(
+        page.getByText(/간 칠 자리가 생기지 않았거나/),
+      ).toBeVisible();
+      await page.screenshot({
+        path: `test-results/basics-bury-fail-${info.project.name}.png`,
+      });
+      await page.getByRole("button", { name: "다시 하기" }).click();
+    }
     await bury(page, p.discard.map(cardLabel));
     await missionSucceeds(page);
     if (i === 0)
@@ -189,16 +211,15 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
 
-  // 8단원: 설명, 퀴즈, 프렌드 정하기 미션, 정석 설명, 정석 퀴즈 여섯, 정석 미션
+  // 8단원: 설명, 퀴즈, 정석 설명, 정석 퀴즈 여섯, 정석 미션 둘
   await page.getByRole("button", { name: /같은 편을 카드로 고르기/ }).click();
   await next(page);
   await page.getByRole("button", { name: "없다", exact: true }).click();
   await next(page);
-  await page.getByRole("button", { name: "미션 시작" }).click();
-  await callFriend(page, "마이티");
-  await missionSucceeds(page);
-  await next(page);
   await expect(page.getByText("프렌드의 정석: 센 카드 차례로")).toBeVisible();
+  await page.screenshot({
+    path: `test-results/basics-friend-explain-${info.project.name}.png`,
+  });
   await next(page);
   for (const [i, p] of FRIEND_QUIZ_PICKS.entries()) {
     await page
@@ -211,8 +232,16 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
       });
     await next(page);
   }
+  // 미션 둘: ① 마이티, ③ 기루다 A(은어 보기(기본 켜짐)면 「기아」)
+  expect(FRIEND_MISSION_PICKS.map((p) => p.cell)).toEqual([
+    "mightyFirst",
+    "aceThird",
+  ]);
   await page.getByRole("button", { name: "미션 시작" }).click();
-  // 은어 보기(기본 켜짐)면 「기아」
+  await callFriend(page, "마이티");
+  await missionSucceeds(page);
+  await next(page);
+  await page.getByRole("button", { name: "미션 시작" }).click();
   await callFriend(page, /^(기루다 A|기아)$/);
   await missionSucceeds(page);
   await page.screenshot({
