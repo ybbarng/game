@@ -144,10 +144,16 @@ function cover(board: Cell[], rand: Rand) {
 
 /**
  * 모양 기물을 놓은 판에 킹(없으면)과 기물 몇 개를 무작위로 더한다: 백 킹은 흑 킹과 두 칸 넘게 떨어진 빈칸, 더하는 기물은 편마다
- * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). 그 뒤 지킴 없이 노려지는 기물에 지킴을 더한다(`cover`). 문제 판이 될 수 없으면
- * null(`positionOf`)
+ * 0~`extra`개(폰은 1·8번째 가로줄에 두지 않음). `ballast`개만큼 흑 룩·비숍·나이트를 더 놓는다: 처음 판 값은 깊이 4로 읽어 전술로
+ * 얻을 기물까지 세므로(`start-balance.ts`), 퀸·룩을 얻는 전술은 흑이 그만큼 기물이 많은 판이어야 기운 판이 되지 않는다(0이면 난수를
+ * 쓰지 않는다). 그 뒤 지킴 없이 노려지는 기물에 지킴을 더한다(`cover`). 문제 판이 될 수 없으면 null(`positionOf`)
  */
-function finish(board: Cell[], rand: Rand, extra = 1): Position | null {
+function finish(
+  board: Cell[],
+  rand: Rand,
+  extra = 1,
+  ballast = 0,
+): Position | null {
   if (!board.includes("bK")) {
     const at = pick(rand, empty(board));
     if (at === undefined) return null;
@@ -175,9 +181,22 @@ function finish(board: Cell[], rand: Rand, extra = 1): Position | null {
       board[at] = `${side}${kind}` as Cell;
     }
   }
+  for (let i = 0; i < ballast; i++) {
+    const kind = pieceKind(rand, board, "b", ["R", "B", "N"]);
+    const at = pick(rand, empty(board));
+    if (kind && at !== undefined) board[at] = `b${kind}` as Cell;
+  }
   cover(board, rand);
   return positionOf(board);
 }
+
+/** 얻을 기물 값에 맞춰 흑에게 더 줄 기물 수(퀸이면 하나나 둘, 룩이면 없거나 하나) */
+const ballastFor = (rand: Rand, gainKind: Piece) =>
+  gainKind === "Q"
+    ? 1 + Math.floor(rand() * 2)
+    : gainKind === "R"
+      ? Math.floor(rand() * 2)
+      : 0;
 
 /** 빈 판에 흑 킹 하나 */
 function withBlackKing(rand: Rand): { board: Cell[]; bk: number } {
@@ -292,7 +311,7 @@ function clearanceBoard(rand: Rand): Position | null {
     (s) => board[s] === "" && attacksAs(board, s, mover).includes(bk),
   );
   if (checks.length === 0) return null;
-  return finish(board, rand);
+  return finish(board, rand, 1, ballastFor(rand, victimKind));
 }
 
 /** 두 칸이 한 줄이면 그 사이 칸들 */
@@ -372,7 +391,8 @@ function decoyBoard(rand: Rand): Position | null {
   );
   if (baitFrom === undefined) return null;
   board[baitFrom] = `w${baitKind}` as Cell;
-  return finish(board, rand);
+  // 내준 기물을 빼고 얻는 값이라 룩만큼만 보탠다
+  return finish(board, rand, 1, ballastFor(rand, "R"));
 }
 
 /**
