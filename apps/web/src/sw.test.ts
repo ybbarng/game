@@ -157,6 +157,47 @@ describe("서비스 워커 저장 규칙", () => {
     ).toBe(`${ORIGIN}/ 1판`);
   });
 
+  it("붕어빵 톡톡 웹판의 해시 붙은 자산(/bungeo/assets/)도 저장본을 먼저 준다", async () => {
+    const sw = load(network);
+    const path = "/bungeo/assets/index-O1fdggw6.js";
+    await sw.request(path);
+    version = "2판";
+    expect(await (await sw.request(path))?.text()).toContain("1판");
+    expect(sw.fetched).toHaveLength(1);
+  });
+
+  it("붕어빵 톡톡 웹판 페이지는 네트워크 먼저, 끊기면 그 페이지 저장본만 주고 Next 첫 화면으로 바꿔 내지 않는다", async () => {
+    const sw = load(network);
+    await sw.request("/", { mode: "navigate" });
+    await sw.request("/bungeo/", { mode: "navigate" });
+    version = "2판";
+    expect(
+      await (await sw.request("/bungeo/", { mode: "navigate" }))?.text(),
+    ).toBe(`${ORIGIN}/bungeo/ 2판`);
+    offline = true;
+    expect(
+      await (await sw.request("/bungeo/", { mode: "navigate" }))?.text(),
+    ).toBe(`${ORIGIN}/bungeo/ 2판`);
+    // 저장본이 없는 붕어빵 주소: 첫 화면 저장본이 있어도 내지 않는다
+    expect(
+      (await sw.request("/bungeo/?from=home", { mode: "navigate" }))?.type,
+    ).toBe("error");
+  });
+
+  it("서버가 /bungeo/ 로 보내는 빗금 없는 주소도 끊겼을 때 Next 첫 화면으로 바꿔 내지 않는다", async () => {
+    const sw = load(network);
+    await sw.request("/", { mode: "navigate" });
+    offline = true;
+    for (const path of ["/bungeo", "/bungeo.html", "/bungeo?a=1"])
+      expect((await sw.request(path, { mode: "navigate" }))?.type).toBe(
+        "error",
+      );
+    // 이름만 비슷한 주소는 여느 페이지처럼 첫 화면 저장본
+    expect(
+      await (await sw.request("/bungeox", { mode: "navigate" }))?.text(),
+    ).toBe(`${ORIGIN}/ 1판`);
+  });
+
   it("워커 스크립트는 `#` 뒤를 뗀 키로 저장하고, 주소 없는 새 응답으로 감싸 준다", async () => {
     const sw = load(network);
     const entry = "/_next/static/chunks/turbopack-worker-1hrsqshz0gfey.js";

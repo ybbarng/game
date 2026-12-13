@@ -247,6 +247,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 바깥 저장소(붕어빵 톡톡)의 빌드 코드를 이 작업에서 돌리므로 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -262,6 +265,10 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ env.SHA }}
           NEXT_TELEMETRY_DISABLED: 1
+      # 이미지처럼 붕어빵 톡톡 웹판을 넣고 해시 목록을 다시 적는다(Dockerfile 과 같은 두 명령)
+      - run: node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
+        env:
+          SOURCE_COMMIT: ${{ env.SHA }}
       # 데모는 운영 결과물에 없어야 한다(NEXT_PUBLIC_STARDRAW_DEMO=0, 위 env). 아래 비교는 이미지와 같은지만 보므로
       # 둘 다 데모를 담아도 통과한다. 그래서 따로 본다(이 빌드에 없으면 같은 목록인 이미지에도 없다)
       - name: 데모 파일이 빠졌는지

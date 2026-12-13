@@ -43,6 +43,8 @@ jobs:
       shard_total: ${{ steps.pick.outputs.shard_total }}
       # Rust 큐브 코어 시험을 돌릴지(true/false)
       rust: ${{ steps.rust.outputs.rust }}
+      # 붕어빵 톡톡 웹판을 받아 빌드해 볼지(true/false)
+      bungeo: ${{ steps.bungeo.outputs.bungeo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -119,6 +121,24 @@ jobs:
           fi
           echo "Rust 코어 시험: $rust"
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
+      # 붕어빵 톡톡 웹판(add-bungeo.mjs)은 이미지를 만들 때만 돌아, 고정 커밋을 올린 PR이 머지 뒤에야 깨질 수 있다.
+      # 그 스크립트·이미지 빌드·이 워크플로가 바뀌면 PR에서 한 번 받아 빌드해 본다. 기준 커밋이 없으면(매일·손으로) 늘 돈다
+      - id: bungeo
+        name: 붕어빵 톡톡 빌드 고르기
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          set -euo pipefail
+          pattern='^(apps/web/scripts/(add-bungeo|build-hashes)\.mjs|Dockerfile|package\.json|\.node-version|\.github/workflows/(ci|image)\.yml)$'
+          if [ -z "$BASE" ]; then
+            bungeo=true
+          elif git diff --name-only "$BASE" HEAD | grep -qE "$pattern"; then
+            bungeo=true
+          else
+            bungeo=false
+          fi
+          echo "붕어빵 톡톡 빌드: $bungeo"
+          echo "bungeo=$bungeo" >> "$GITHUB_OUTPUT"
       # 느린 시험 워크플로가 고른 시험만 돈 실행을 "빨라졌다"로 읽지 않게, 무엇을 돌렸는지 남긴다
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         continue-on-error: true
@@ -205,6 +225,60 @@ jobs:
         working-directory: native/cubie-native
         run: cargo test --locked --test header_abi
 
+  # 붕어빵 톡톡 웹판을 정해 둔 커밋으로 받아 빌드해 본다(apps/web/scripts/add-bungeo.mjs, deploy/README.md 「붕어빵 톡톡 웹판」).
+  # 사이트 빌드는 하지 않고 index.html 하나만 둔 폴더에 넣어 본다(스크립트는 사이트 빌드가 있는지만 본다). 고정 커밋이 바뀌었으면
+  # 그 저장소의 비교 링크를 실행 요약에 찍는다: web/ 은 같은 출처에서 돌아 별 따기 자격에 닿으니 PR에서 함께 리뷰한다
+  bungeo:
+    needs: plan
+    if: needs.plan.outputs.bungeo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - name: 고정 커밋 비교 링크
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+        run: |
+          set -euo pipefail
+          script=apps/web/scripts/add-bungeo.mjs
+          pick() { grep -oE 'BUNGEO_COMMIT = "[0-9a-f]{40}"' | grep -oE '[0-9a-f]{40}' || true; }
+          new=$(pick < "$script")
+          old=""
+          # 기준 커밋에 스크립트가 없으면(처음 들인 PR) 비워 둔다
+          if [ -n "$BASE" ]; then old=$(git show "$BASE:$script" 2>/dev/null | pick) || old=""; fi
+          repo=https://github.com/ybbarng/bungeo-toktok
+          {
+            echo "### 붕어빵 톡톡 웹판"
+            if [ -z "$old" ]; then
+              echo "- 넣는 커밋: [${new:0:7}]($repo/tree/$new)"
+            elif [ "$old" = "$new" ]; then
+              echo "- 고정 커밋 그대로: [${new:0:7}]($repo/tree/$new)"
+            else
+              echo "- 고정 커밋이 바뀌었다. web/ 변경을 함께 리뷰한다: $repo/compare/$old...$new"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$old" ] && [ "$old" != "$new" ]; then
+            echo "::notice title=붕어빵 톡톡 고정 커밋::$repo/compare/$old...$new"
+          fi
+      - name: 받아 빌드해 넣기
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/site"
+          mkdir -p "$out"
+          echo '<!doctype html>' > "$out/index.html"
+          node apps/web/scripts/add-bungeo.mjs "$out"
+          for f in index.html assets; do
+            if [ ! -e "$out/bungeo/$f" ]; then echo "::error::붕어빵 결과물에 $f 가 없다"; exit 1; fi
+          done
+          ls -R "$out/bungeo"
+
   # 사이트 미니 큐브 화면과 Cubie 네이티브 큐브 창을 함께 고쳤는지(2026-11-12, docs/52 5-7). PR에서만 돈다.
   # 미니 화면이 쓰는 코드(scripts/native-parity.mjs WATCHED)가 바뀌었는데 apps/cubie/·native/가 그대로면 실패하고,
   # PR 본문에 「네이티브 해당 없음: <이유>」 줄이 있으면 통과한다. 본문은 셸 해석을 거치지 않게 환경 변수로만 넘긴다.
@@ -237,7 +311,7 @@ jobs:
   # 화면 시험. 전부면 여섯 조각으로 나눠 동시에 돌린다(2026-11-10 둘에서 여섯으로, docs/38 17절). plan이 지난 시험 시간
   # (scripts/e2e-times.json)으로 spec을 조각에 고르게 담아 조각마다 spec 목록을 넘긴다. 조각마다 설치·빌드를 따로 하므로
   # 고른 spec이 적으면 조각을 줄인다(scripts/affected-e2e.mjs shardCount). 고를 것이 없으면 이 작업을 건너뛴다(건너뜀은 CI 성공).
-  # 동시 작업은 한 실행에 많아야 10개(plan·check·rust·native-parity·화면 6·ci-ok, ci-ok는 맨 뒤)라 무료 공개 저장소 한도 20개 안이다
+  # 동시 작업은 한 실행에 많아야 11개(plan·check·rust·bungeo·native-parity·화면 6·ci-ok, ci-ok는 맨 뒤)라 무료 공개 저장소 한도 20개 안이다
   e2e:
     name: e2e (${{ matrix.shard }})
     needs: plan
@@ -351,7 +425,7 @@ jobs:
   # 앞 작업 가운데 실패·취소가 하나라도 있으면 실패, 모두 성공이거나 건너뜀이면 성공한다
   ci-ok:
     if: always()
-    needs: [plan, check, e2e, rust, native-parity]
+    needs: [plan, check, e2e, rust, bungeo, native-parity]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -361,14 +435,15 @@ jobs:
           CHECK: ${{ needs.check.result }}
           E2E: ${{ needs.e2e.result }}
           RUST: ${{ needs.rust.result }}
+          BUNGEO: ${{ needs.bungeo.result }}
           PARITY: ${{ needs.native-parity.result }}
         run: |
-          echo "plan=$PLAN check=$CHECK e2e=$E2E rust=$RUST native-parity=$PARITY"
-          for r in "$PLAN" "$CHECK" "$E2E" "$RUST" "$PARITY"; do
+          echo "plan=$PLAN check=$CHECK e2e=$E2E rust=$RUST bungeo=$BUNGEO native-parity=$PARITY"
+          for r in "$PLAN" "$CHECK" "$E2E" "$RUST" "$BUNGEO" "$PARITY"; do
             case "$r" in
               success | skipped) ;;
               *)
-                echo "::error::실패하거나 취소된 작업이 있다(plan=$PLAN check=$CHECK e2e=$E2E rust=$RUST native-parity=$PARITY)"
+                echo "::error::실패하거나 취소된 작업이 있다(plan=$PLAN check=$CHECK e2e=$E2E rust=$RUST bungeo=$BUNGEO native-parity=$PARITY)"
                 exit 1
                 ;;
             esac

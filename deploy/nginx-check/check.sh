@@ -48,6 +48,26 @@ TABLE='
 /lab/reaction                       200   -
 /nope                               404   -
 //evil.com/                         404   -
+/bungeo                             301   /bungeo/
+/bungeo?a=1                         301   /bungeo/?a=1
+/bungeo.html                        301   /bungeo/
+/bungeo/index.html                  301   /bungeo/
+/bungeo//                           301   /bungeo/
+/bungeo/                            200   -
+/bungeo/?a=1                        200   -
+/bungeo/assets/index-x.js           200   -
+/bungeo/assets/nope.js              404   -
+/bungeo/nope                        404   -
+/bungeox                            404   -
+'
+
+# 주소                              Cache-Control(없으면 -)
+CACHE_TABLE='
+/                                   no-cache
+/cube                               no-cache
+/_next/static/x.js                  public, max-age=31536000, immutable
+/bungeo/                            no-cache
+/bungeo/assets/index-x.js           public, max-age=31536000, immutable
 '
 
 fail=0
@@ -64,5 +84,17 @@ while read -r path want_code want_loc; do
     fail=1
   fi
 done <<<"$TABLE"
+
+while read -r path want; do
+  [ -z "$path" ] && continue
+  got=$(curl -s -o /dev/null --path-as-is -w '%header{cache-control}' "$BASE$path")
+  [ -z "$got" ] && got=-
+  if [ "$got" = "$want" ]; then
+    printf 'ok    %-36s Cache-Control %s\n' "$path" "$got"
+  else
+    printf 'FAIL  %-36s Cache-Control 기대 %s, 받음 %s\n' "$path" "$want" "$got"
+    fail=1
+  fi
+done <<<"$CACHE_TABLE"
 
 exit "$fail"
