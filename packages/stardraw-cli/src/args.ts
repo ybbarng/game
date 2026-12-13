@@ -2,6 +2,8 @@
 
 import { topic } from "@game/mighty-engine/josa";
 
+import { SITE_SCOPE_LABEL } from "./site";
+
 export const DEFAULT_API = "https://game.byb.kr/stardraw-api";
 export const DEFAULT_SITE = "https://game.byb.kr";
 
@@ -78,7 +80,7 @@ export const USAGE = `stardraw-verify — 하늘의 별 따기 독립 검사기
   stardraw-verify site [사이트 주소]         화면 코드 해시 비교(기본 ${DEFAULT_SITE})
       --hashes <파일|주소>      해시 목록(기본 <사이트>/build-hashes.json)
       --build <out 폴더>        같은 커밋으로 직접 빌드한 out/ 을 목록과 비교
-      --all                    하늘의 별 따기 화면 코드뿐 아니라 목록의 모든 파일(그림 포함)을 비교
+      --all                    기본 범위(${SITE_SCOPE_LABEL})뿐 아니라 목록의 모든 파일(그림 포함)을 비교
       --no-download            사이트에서 파일을 받지 않음(--build 비교만)
       --json                   결과를 JSON으로
 

@@ -55,7 +55,8 @@ CODE=$(docker compose exec -T mighty wget -qO /dev/null -S http://127.0.0.1/heal
 클리커 게임 [붕어빵 톡톡](https://github.com/ybbarng/bungeo-toktok)(MIT) 웹판을 `game.byb.kr/bungeo/`에 낸다. 빌드한 JS는 이 저장소에 커밋하지 않는다.
 
 - 이미지를 만들 때 `apps/web/scripts/add-bungeo.mjs`가 그 저장소를 **정해 둔 커밋**(`BUNGEO_COMMIT`)으로 `git fetch`해(git 객체 해시로 내용이 그 커밋인지 확인된다) `web/`을 `VITE_GAME_SERVER=`(비움, 웹판은 광고 보상 서버를 읽지 않는다)로 빌드하고 `out/bungeo/`에 넣는다. 이어 `build-hashes.mjs`를 다시 돌려 화면 코드 해시 목록에도 싣는다. Image 워크플로의 `reproduce` 작업도 같은 두 명령을 돌려 이미지와 견준다(docs/36 11-8).
-- **새 판을 올리려면** `add-bungeo.mjs`의 `BUNGEO_COMMIT`을 그 저장소 main의 새 커밋 40자로 바꿔 PR을 낸다. PR 본문에 `https://github.com/ybbarng/bungeo-toktok/compare/<옛>...<새>` 링크를 적고 `web/` 변경을 함께 리뷰한다. 웹판은 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿기 때문이다. 머지되면 다음 배포에 실린다.
+- **새 판을 올리려면** `add-bungeo.mjs`의 `BUNGEO_COMMIT`을 그 저장소 main의 새 커밋 40자로 바꿔 PR을 낸다. PR 본문에 `https://github.com/ybbarng/bungeo-toktok/compare/<옛>...<새>` 링크를 적고 `web/` 변경을 함께 리뷰한다. 웹판은 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿기 때문이다. 머지되면 다음 배포에 실린다. 그 저장소 main은 다시 쓰지 않는다(force push 금지): 고정 커밋이 main에서 빠지면 그 커밋을 담은 옛 game 커밋의 이미지 빌드와 재현 확인이 모두 실패한다.
+  - 커밋은 그 저장소 **main에 머지된 것**이어야 한다. 스크립트가 main 이력을 받아 `git merge-base --is-ancestor`로 확인하고, 아니면 실패한다(PR CI `bungeo`, 이미지 빌드, 재현 확인 모두). GitHub는 포크끼리 객체를 함께 써서 포크에만 있는 커밋도 원래 저장소 주소로 받아지기 때문이다.
 - PR CI의 `bungeo` 작업(`ci.yml`)이 이 스크립트·`Dockerfile`·워크플로가 바뀐 PR에서 웹판을 한 번 받아 빌드해 보고, 고정 커밋이 바뀌었으면 같은 비교 링크를 실행 요약과 알림에 찍는다. `ci-ok`가 이 작업을 기다린다.
 - 주소: `/bungeo` → `/bungeo/` 301(자산을 `./assets/` 상대 주소로 불러 끝 빗금이 있어야 한다), 페이지는 no-cache, `assets/`는 해시 붙은 이름이라 1년 immutable(`nginx.conf`, 검사 표 `nginx-check/check.sh`). 서비스 워커는 `/bungeo/`를 Next 첫 화면으로 바꿔 내지 않는다(`public/sw.js`).
 - 첫 화면 카드는 `games/registry.ts`의 `LINKED_GAMES`, 그림 `public/icons/bungeo-toktok.png`, 라이선스 `public/licenses/bungeo-toktok.txt`(저작권자가 이 사이트와 같아 링크 없이 함께 낸다. 첫 화면에는 카드 하나만 둔다, 2026-12-14 사용자 정함).
