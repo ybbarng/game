@@ -35,7 +35,7 @@
 | 수 배우기 | `fork`·`pin`·`skewer`·`discovered` | 포크·핀·스큐어·발견 공격 | 8·8·7·7 | 엔진 증명(`tactics.test.ts`) |
 | 수 배우기 | `back-rank`·`deflection` | 뒷줄 메이트·빗나가게 하기 | 8·8 | 엔진 증명(`puzzle-themes.test.ts`) |
 | 수 배우기 | `double-check`·`undermining`·`overload`·`interference`·`intermezzo` | 이중 체크·지키는 기물 없애기·과부하·사이에 끼우기·중간 수 | 8·8·8·8·8 | 엔진 증명(메이트 문제는 `study.test.ts`·`puzzle-themes.test.ts`, 기물을 얻는 문제는 `tactics-more-*.test.ts`) |
-| 수 배우기 | `trapped`·`clearance` | 갇힌 기물(소개에서 데스페라도도 설명)·길 비우기 | 8·4 | 엔진 증명(`tactics-more-c.test.ts`·`-d.test.ts`), 개념 짝과 수 겉모습 지름길(`tactics-ideas.test.ts`) |
+| 수 배우기 | `trapped`·`clearance` | 갇힌 기물(소개에서 데스페라도도 설명)·길 비우기 | 8·8 | 엔진 증명(`tactics-more-c.test.ts`·`-d.test.ts`), 개념 짝과 수 겉모습 지름길(`tactics-ideas.test.ts`) |
 | 수 배우기 | `read-pawns`·`read-files`·`read-outposts`·`read-bishops` | 판 읽기: 폰 구조 낱말·열린 줄과 룩·전초기지와 나이트·좋은 비숍과 나쁜 비숍(설명 + 퀴즈) | 퀴즈 10·8·8·8(설명 6·4·4·5쪽) | 정의로 자명(엔진 `structure.ts` 판정 함수, `reading.test.ts`) |
 | 수 배우기 | `end-queen`·`end-rook`·`end-rook-ladder`·`end-pawn` | 퀸·룩·룩 둘 메이트, 폰을 퀸으로 만들기(강의 + 연습) | 연습 3씩 | 엔진 증명. 퀸·룩·폰은 강의 방법대로 두면 정한 범위 안의 판 모두에서 이김을 표로 확인. 룩 둘은 표가 없어 짧은 깊이 탐색(`krrk.ts`)으로 버티는 흑에게 표본 8만여 판에서 확인 |
 | 수 배우기 | `king-pawn`·`outside-pawn` | 킹과 폰, 바깥 패스 폰 | 16·7 | 엔진 증명(`kpk.ts`, `pawn-ending.ts`·`queen-ending.ts`) |
