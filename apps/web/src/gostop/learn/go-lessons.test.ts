@@ -338,6 +338,13 @@ function computed(fact: GoFact): string {
           : { gwang: "광", animal: "열끗", ribbon: "띠" }[c.kind];
       return `${c.month}월 ${kind}`;
     }
+    case "flipHand": {
+      // 기록의 문제 장면 손패 장수(모두 같아야 한 값으로 말할 수 있다)
+      const sizes = new Set(
+        FLIP_RECORD.problems.map((p) => p.scene.hand.length),
+      );
+      return sizes.size === 1 ? `${[...sizes][0]}장` : "장면마다 다름";
+    }
     case "flipsLeft":
     case "flipOppHand": {
       // 장면을 엔진 상태로 옮겨 내 자리 화면에서 읽는다

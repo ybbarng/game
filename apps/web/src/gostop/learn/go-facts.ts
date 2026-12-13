@@ -10,7 +10,13 @@ import {
   step,
 } from "@game/gostop-engine";
 import { cardOf } from "@game/hwatu";
-import { type FlipMove, type FlipScene, sameFlipMove } from "./flip-quiz";
+
+import {
+  FLIP_HAND,
+  type FlipMove,
+  type FlipScene,
+  sameFlipMove,
+} from "./flip-quiz";
 import {
   CAUTIOUS_HAND,
   GO_NEAR,
@@ -240,6 +246,8 @@ export type GoQuizFact =
  */
 export type FlipQuizFact =
   | { kind: "flipCard"; id: string; shown: string }
+  /** flipHand: 문제 장면의 손패 장수(장면 고르기가 정한 값) */
+  | { kind: "flipHand"; shown: string }
   | { kind: "flipsLeft" | "flipOppHand"; scene: FlipScene; shown: string }
   | { kind: "flipGap"; problem: number; option: number; shown: string };
 
@@ -264,6 +272,7 @@ export const flipGapOf = (rec: RecordedFlip, option: number) =>
   flipMeanOf(rec, 0) - flipMeanOf(rec, option);
 
 export const flipQuizFact = {
+  hand: (): FlipQuizFact => ({ kind: "flipHand", shown: `${FLIP_HAND}장` }),
   card: (id: string): FlipQuizFact => ({
     kind: "flipCard",
     id,

@@ -1,6 +1,6 @@
 /*
- * 고스톱 「폭탄 뒤 더미만 뒤집을까」 장면 고르기(flip-select-suite.ts). 판을 수천 번 두고 장면마다 굴려 보느라 몇 분이 걸려
- * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/gostop/learn/flip.strength.ts`로
+ * 고스톱 「폭탄 뒤 더미만 뒤집을까」 장면 고르기(flip-select-suite.ts). 판을 수천 번 두고 장면마다 굴려 보느라 이 맥에서 약
+ * 6초 걸려 단위 시험 묶음(파일 하나 2초 안쪽)에 두지 않고 `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/gostop/learn/flip.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 flip-lessons.test.ts는 기록(flip-bench.json)이 지금 소스 지문에 맞는지, 기록의 장면과 굴려 보기
  * 결과가 기준을 넘는지, 단원 글 숫자가 기록에서 나온 것인지 본다.
  *

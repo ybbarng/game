@@ -386,7 +386,7 @@ function flipQuiz(index: number): Quiz {
 }
 
 const flipCriterionText = (say: Say) =>
-  `이 단원 문제는 폭탄을 한 뒤 더미만 뒤집는 차례가 남고 손패가 두 카드만 남았을 때, 더미만 뒤집을지 손패 카드를 낼지 물어요. 그림에서 손패 두 카드에는 왼쪽부터 「가」·「나」를 달아 「가 카드 내기」처럼 부르고, 판 흐름(폭탄을 한 달, 남은 뒤집기 차례, 상대 손패 장수)은 물음에 적어요. 정답은 조사보다 더 많이, 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(FLIP_RECORD.worlds))} 만들고, 세 가지를 저마다 해 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐서 정했어요. 정답의 평균이 다른 두 가지보다 ${say(goRuleFact.minGap(MIN_GAP))} 넘게 높고 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면, 컴퓨터 「고수」도 같은 것을 고르는 장면만 골랐어요. 그래서 정답은 상대가 보통 실력으로 칠 때의 답이에요. 상대가 더 잘 치면 답이 달라질 수 있어요.`;
+  `이 단원 문제는 폭탄을 한 뒤 더미만 뒤집는 차례가 남고 손패가 ${say(flipQuizFact.hand())} 남았을 때, 더미만 뒤집을지 손패 카드를 낼지 물어요. 그림에서 손패 카드에는 왼쪽부터 「가」·「나」를 달아 「가 카드 내기」처럼 부르고, 판 흐름(폭탄을 한 달, 남은 뒤집기 차례, 상대 손패 장수)은 물음에 적어요. 정답은 내 자리에서 못 본 카드를 상대 손패와 더미에 고르게 섞어 채운 판을 ${say(goRuleFact.worlds(FLIP_RECORD.worlds))} 만들고(위 조사의 ${say(goRuleFact.worlds(GO_RECORD.flip.worlds))}보다 많아요), 세 가지를 저마다 해 본 뒤 나와 상대가 모두 「중수」처럼 판 끝까지 쳐서 정했어요. 정답의 평균이 다른 두 가지보다 ${say(goRuleFact.minGap(MIN_GAP))} 넘게 높고 그 차이가 들쭉날쭉한 폭의 ${say(goRuleFact.seTimes(SE_TIMES))} 넘게 큰 장면, 컴퓨터 「고수」도 같은 것을 고르는 장면만 골랐어요. 그래서 정답은 상대가 보통 실력으로 칠 때의 답이에요. 상대가 더 잘 치면 답이 달라질 수 있어요.`;
 
 function shakeLesson(): GoLesson {
   return {
