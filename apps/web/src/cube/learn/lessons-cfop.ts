@@ -31,7 +31,7 @@ export const CFOP21 = {
 export const PAIR_RIGHT = "U R U' R'";
 /** 붙은 짝: 엣지가 위-앞, 코너 흰색이 오른쪽 */
 export const PAIR_FRONT = "U' F' U F";
-/** 가짜 짝: 코너(위-앞-오른쪽)와 엣지(위-앞)가 나란하지만 색이 어긋남(F2L 13) */
+/** 가짜 짝: 코너(위-앞-오른쪽)와 엣지(위-앞)가 나란하지만 색이 어긋남(F2L 6, 경우 id f2l-13) */
 export const FAKE_PAIR = "U F' U F U' F' U' F";
 /** 떨어진 짝인데 넣을 자리를 올리는 동안 붙는 모양(붙이며 넣기) */
 export const JOIN_RIGHT = "R U R'";

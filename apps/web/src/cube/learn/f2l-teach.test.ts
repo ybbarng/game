@@ -76,6 +76,31 @@ describe("41가지 경우", () => {
   });
 });
 
+// 공식 연습 이름은 표 번호 + 엔진이 잰 모양 한 줄(docs/47 16-88). 기억으로 옮긴 번호(자료의 F2L 5가 출처 16번)와 엔진 판정과
+// 다른 이름(「흰색 위·붙은 짝」은 엔진으로 가짜 짝)이 다시 들어오지 않게 묶는다
+describe("공식 연습 이름", () => {
+  const sourceNo = (id: string) => F2L_SOURCE.find((s) => s.id === id)?.no;
+
+  it("이름은 「F2L <출처 표 번호> <그 경우 시작 모양의 f2lCaption>」이다", () => {
+    for (const c of F2L_CASES)
+      expect(c.name, c.id).toBe(
+        `F2L ${sourceNo(c.id)} ${f2lCaption(f2lStart(f2lTeach(c.id)))}`,
+      );
+  });
+
+  it("자료 차례는 출처 표 번호 차례(1~41)다", () => {
+    expect(F2L_CASES.map((c) => sourceNo(c.id))).toEqual(
+      Array.from({ length: 41 }, (_, i) => i + 1),
+    );
+  });
+
+  it("출처 번호가 경우 id 번호와 다른 경우도 이름은 출처 번호를 쓴다: f2l-5는 F2L 16", () => {
+    expect(F2L_CASES.find((c) => c.id === "f2l-5")?.name).toBe(
+      "F2L 16 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 초록이 위",
+    );
+  });
+});
+
 describe("갈래", () => {
   it("다섯 갈래가 41가지를 한 번씩 나눈다(4·12·12·8·5)", () => {
     expect(F2L_TEACH_GROUPS.map((g) => g.ids.length)).toEqual([
