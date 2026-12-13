@@ -292,12 +292,12 @@ const TACTIC_SETS: readonly {
       {
         fen: "7k/8/8/Pp1Q4/8/1K1n4/3p4/5b2 w - - 0 30",
         solution: "Qh1+",
-        line: ["Kg7", "Qxf1"],
+        line: ["Kg7", "Qxf1", "some"],
       },
       {
         fen: "8/7k/7r/1N6/5b2/2K2B2/Q7/8 w - - 0 30",
         solution: "Qf7+",
-        line: ["Kh8", "Qxf4", "every"],
+        line: ["Kh8", "Qxf4"],
       },
       {
         fen: "5R2/8/B2nk1q1/8/8/5K2/6NR/8 w - - 0 30",
@@ -312,7 +312,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "4n3/5b2/2k5/8/6p1/1P1R1NK1/7P/8 w - - 0 30",
         solution: "Ne5+",
-        line: ["Kc5", "Nxf7"],
+        line: ["Kc5", "Nxf7", "some"],
       },
       {
         fen: "1KN1B3/5p2/2Q2R2/8/8/k6q/8/8 w - - 0 30",
@@ -339,12 +339,12 @@ const TACTIC_SETS: readonly {
       {
         fen: "8/2b4k/8/3b4/8/R4p2/5R2/2K5 w - - 0 30",
         solution: "Ra7",
-        line: ["Kh6", "Rxc7"],
+        line: ["Kh6", "Rxc7", "some"],
       },
       {
         fen: "3bk3/5b2/8/8/8/6K1/8/2RR4 w - - 0 30",
         solution: "Rc8",
-        line: ["Kf8", "Rcxd8+"],
+        line: ["Kf8", "Rcxd8+", "some"],
       },
       {
         fen: "8/8/2k2n2/4p3/6R1/6P1/7K/8 w - - 0 30",
@@ -354,7 +354,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "4kq2/8/8/p7/4P2R/7R/1K6/5n1B w - - 0 30",
         solution: "Rh8",
-        line: ["Qxh8+", "Rxh8+"],
+        line: ["Qxh8+", "Rxh8+", "some"],
       },
       {
         fen: "4n3/8/6k1/8/8/K7/4P1n1/2R5 w - - 0 30",
@@ -364,17 +364,17 @@ const TACTIC_SETS: readonly {
       {
         fen: "6k1/4p3/8/6nP/8/R7/2K5/8 w - - 0 30",
         solution: "Rg3",
-        line: ["Kh8", "Rxg5"],
+        line: ["Kh8", "Rxg5", "some"],
       },
       {
         fen: "2R5/1p3K2/8/3n3k/8/8/3P4/8 w - - 0 30",
         solution: "Rc5",
-        line: ["b6", "Rxd5+"],
+        line: ["b6", "Rxd5+", "some"],
       },
       {
         fen: "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30",
         solution: "Bb2",
-        line: ["Qxb2+", "Kxb2"],
+        line: ["Qxb2+", "Kxb2", "some"],
       },
     ],
   },
@@ -386,7 +386,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30",
         solution: "Rb8+",
-        line: ["Kc7", "Rxe8"],
+        line: ["Kd7", "Rxe8"],
       },
       {
         fen: "8/4Q3/K7/8/5k1P/8/3b4/8 w - - 0 30",
@@ -406,12 +406,12 @@ const TACTIC_SETS: readonly {
       {
         fen: "8/8/3b1p2/7Q/5k2/8/R5K1/8 w - - 0 30",
         solution: "Qh2+",
-        line: ["Kg4", "Qxd6"],
+        line: ["Kg4", "Qxd6", "some"],
       },
       {
         fen: "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
         solution: "Rg2+",
-        line: ["Kh7", "Rxg8"],
+        line: ["Kh7", "Rxg8", "every"],
       },
       {
         fen: "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
@@ -433,7 +433,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "6K1/3R4/8/1P6/1r1N4/3k4/n6q/3B4 w - - 0 30",
         solution: "Nf3+",
-        line: ["Ke3", "Nxh2"],
+        line: ["Ke3", "Nxh2", "some"],
       },
       {
         fen: "8/5k2/2R5/4p3/2N3nP/3R4/2q5/7K w - - 0 30",
@@ -453,7 +453,7 @@ const TACTIC_SETS: readonly {
       {
         fen: "8/q7/8/4Pk2/2N2r2/2K5/B7/R7 w - - 0 30",
         solution: "Bb1+",
-        line: ["Kg5", "Rxa7"],
+        line: ["Kg5", "Rxa7", "some"],
       },
       {
         fen: "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
@@ -482,12 +482,12 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30",
         solution: "Rxe2",
-        line: ["Bxe2", "Bxe1"],
+        line: ["Bxe2", "Bxe1", "some"],
       },
       {
         fen: "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30",
         solution: "Rxf6+",
-        line: ["Kxf6", "Kxh4"],
+        line: ["Kxf6", "Kxh4", "some"],
       },
       {
         fen: "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30",
@@ -497,7 +497,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
         solution: "Nxd3",
-        line: ["Rb5", "Nf2"],
+        line: ["Rb5", "Nf2", "some"],
       },
       {
         fen: "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
@@ -507,7 +507,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30",
         solution: "Bxd4+",
-        line: ["Kxd4", "Qxc2"],
+        line: ["Kxd4", "Qxc2", "some"],
       },
       {
         fen: "2R5/B7/3b4/1k6/8/3n4/2n5/2r2RK1 w - - 0 30",
@@ -517,7 +517,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
         solution: "Qxb3",
-        line: ["Rbxb3", "Kxf7"],
+        line: ["Rbxb3", "Kxf7", "some"],
       },
     ],
   },
@@ -559,12 +559,12 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30",
         solution: "Qxa8",
-        line: ["Rxa8", "Bxb6"],
+        line: ["Rxa8", "Bxb6", "some"],
       },
       {
         fen: "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
         solution: "Bxe1",
-        line: ["Rxe1", "Kxh7"],
+        line: ["Rxe1", "Kxh7", "some"],
       },
     ],
   },
@@ -574,9 +574,9 @@ const MORE_TACTIC_SETS: readonly {
       "룩·비숍·퀸은 가로·세로·대각선 한 줄로 멀리 떨어진 기물도 지켜요. 그 줄 사이 빈칸에 내 기물을 놓으면 줄이 끊겨 더는 지키지 못해요. 이렇게 지키는 줄 사이에 내 기물을 끼워 넣는 수를 사이에 끼우기라고 해요. 이 묶음은 끼워 넣는 기물이 체크도 해서, 흑은 체크부터 풀어야 해요.",
     puzzles: [
       {
-        fen: "4N3/1BB5/b6q/2P2k2/7r/b5p1/8/3K4 w - - 0 30",
-        solution: "Nd6+",
-        line: ["Kg4", "Bxa6"],
+        fen: "K2b4/7B/8/4B3/2k2n2/8/3q1P2/3N2r1 w - - 0 30",
+        solution: "Ne3+",
+        line: ["Kb3", "Bxf4", "some"],
       },
       {
         fen: "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
@@ -591,17 +591,17 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
         solution: "Nf7+",
-        line: ["Kh5", "Rxc7"],
+        line: ["Kh5", "Rxc7", "some"],
       },
       {
         fen: "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
         solution: "Nc4+",
-        line: ["Kb5", "Rxe6"],
+        line: ["Kb5", "Rxe6", "some"],
       },
       {
         fen: "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
         solution: "Ne4+",
-        line: ["Kc4", "Qxf3"],
+        line: ["Kc4", "Qxf3", "some"],
       },
       {
         fen: "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
@@ -611,7 +611,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
         solution: "Nc3+",
-        line: ["Kb2", "Kxe5"],
+        line: ["Kb2", "Kxe5", "some"],
       },
     ],
   },
@@ -643,12 +643,12 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
         solution: "Rf6+",
-        line: ["Kg3", "Bxh7"],
+        line: ["Kg3", "Bxh7", "some"],
       },
       {
         fen: "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
         solution: "Ng1+",
-        line: ["Kg3", "Kxh6", "every"],
+        line: ["Kg3", "Kxh6"],
       },
       {
         fen: "8/8/1N6/k5p1/6R1/3n4/4K3/8 w - - 0 30",
@@ -658,7 +658,7 @@ const MORE_TACTIC_SETS: readonly {
       {
         fen: "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
         solution: "Qa7+",
-        line: ["Kb4", "Bxe5"],
+        line: ["Kb4", "Bxe5", "some"],
       },
     ],
   },
@@ -683,17 +683,17 @@ const STATIC_TACTIC_SETS: readonly {
       {
         fen: "b2K4/8/1R6/1N1k4/2R5/4P1n1/8/1N6 w - - 0 30",
         solution: "Rc8",
-        line: ["Bc6", "Rcxc6"],
+        line: ["Bc6", "Rcxc6", "some"],
       },
       {
         fen: "8/8/1n6/3Q2n1/3K2k1/P1B5/8/8 w - - 0 30",
         solution: "Qc6",
-        line: ["Nc4", "Qxc4"],
+        line: ["Nc4", "Qxc4", "some"],
       },
       {
         fen: "3n4/2k3N1/8/3P4/2N5/6b1/2PB4/6K1 w - - 0 30",
         solution: "Nf5",
-        line: ["Nf7", "Nxg3"],
+        line: ["Nf7", "Nxg3", "some"],
       },
       {
         fen: "8/4R3/8/8/5k2/1Q6/6n1/3K4 w - - 0 30",
@@ -708,17 +708,17 @@ const STATIC_TACTIC_SETS: readonly {
       {
         fen: "3b4/8/5p2/1K6/1Q6/8/2k5/3n4 w - - 0 30",
         solution: "Qd6",
-        line: ["Be7", "Qxe7"],
+        line: ["Be7", "Qxe7", "some"],
       },
       {
         fen: "8/n7/P2K4/2P5/4Q3/k7/8/8 w - - 0 30",
         solution: "Qb7",
-        line: ["Nb5+", "Qxb5", "every"],
+        line: ["Ka2", "Qxa7", "some"],
       },
       {
         fen: "6n1/3k4/8/3K4/P7/8/5n2/7Q w - - 0 30",
         solution: "Qf3",
-        line: ["Nh6", "Qxf2"],
+        line: ["Nh6", "Qxf2", "some"],
       },
     ],
   },
@@ -730,12 +730,12 @@ const STATIC_TACTIC_SETS: readonly {
       {
         fen: "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
         solution: "Ra7+",
-        line: ["Kb6", "Qc7+", "every"],
+        line: ["Kb6", "Qc7+"],
       },
       {
         fen: "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
         solution: "Qc4+",
-        line: ["Ke3", "Re4+", "every"],
+        line: ["Ke3", "Re4+"],
       },
       {
         fen: "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",

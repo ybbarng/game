@@ -62,7 +62,11 @@ function materialQuiesce(
   if (moves.length === 0) return checked ? -MATERIAL_MATE + ply : 0;
   const stand = material(pos.board, pos.turn);
   if (depth === 0) return stand;
-  const forced = checked || promotionThreat(pos);
+  const threat = !checked && promotionThreat(pos);
+  const forced = checked || threat;
+  // 승급 위협으로 모든 수를 볼 때는 그 아래를 얕게(상대 승급과 새 퀸 되잡기까지) 본다. 끝 탐색 깊이 끝까지 모든 수를 보면
+  // 위협이 남는 판에서 수가 폭발한다(2026-12-13 다시 고르기에서 판 하나가 20분 넘게 걸림)
+  const childDepth = threat ? Math.min(depth - 1, 2) : depth - 1;
   let a = alpha;
   let best = Number.NEGATIVE_INFINITY;
   if (!forced) {
@@ -76,7 +80,7 @@ function materialQuiesce(
       applyMove(pos, m),
       -beta,
       -a,
-      depth - 1,
+      childDepth,
       ply + 1,
     );
     if (score > best) best = score;
