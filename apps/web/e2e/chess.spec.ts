@@ -612,6 +612,17 @@ test(
     ).toBeGreaterThan(0);
     // 「나이트(c1) / 를」처럼 괄호와 뒤 조사가 갈리지 않는다
     expect(seen.split).toEqual([]);
+    await explain.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath("chess-explain-wrap-full.png"),
+    });
+    // 대조: 묶음을 풀면 같은 폭에서 갈린다(이 재는 법이 실제로 갈림을 잡는다)
+    const style = await page.addStyleTag({
+      content: "[data-keep-josa]{white-space:normal !important}",
+    });
+    const loose = await closeBracketSplits(explain, everyPixel(160, 420));
+    expect(loose.split.length).toBeGreaterThan(0);
+    await style.evaluate((el) => el.remove());
     await explain.evaluate((el) => {
       (el as HTMLElement).style.maxWidth = "220px";
     });
