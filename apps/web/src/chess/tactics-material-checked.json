@@ -1,5 +1,5 @@
 {
-  "source": "c62b79522c960f48",
+  "source": "1d0c0ae5ff82bddb",
   "cases": [
     {
       "id": "fork-1",
@@ -587,10 +587,10 @@
     },
     {
       "id": "clearance-4",
-      "fen": "8/7r/7R/7r/KR1N4/3pq3/QB6/4k3 w - - 0 30",
-      "solution": "Bc3+",
-      "line": ["d2", "Qxd2+"],
-      "gain": 900,
+      "fen": "6R1/Q1q5/4nk2/3R4/8/1P2NK2/b6r/2r5 w - - 0 30",
+      "solution": "Rf5+",
+      "line": ["Ke7", "Nd5+"],
+      "gain": 580,
       "problems": []
     }
   ]
