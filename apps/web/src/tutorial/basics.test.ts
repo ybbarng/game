@@ -233,6 +233,7 @@ describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
         },
       ];
     });
+    for (const p of problems) console.log(p.options.join(" | "), p.answer);
     expect(problems).toHaveLength(6);
     const over = [...optionShortcutHits(problems)].filter(
       ([, hits]) => !guessMissesEnough(hits, problems.length),

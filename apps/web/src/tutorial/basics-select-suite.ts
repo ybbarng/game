@@ -48,8 +48,8 @@ export const BASICS_SELECT = {
   burySeeds: 2000,
   /** 프렌드 장면을 찾아볼 씨앗 수 */
   friendSeeds: 400,
-  /** 프렌드 칸마다 고를 장면 수(퀴즈 둘 + 미션 하나를 고를 수 있게) */
-  friendPerCell: 3,
+  /** 프렌드 칸마다 고를 후보 수(퀴즈 둘 + 미션 하나를 보기 겉모습 지름길 기준에 맞춰 고를 수 있게) */
+  friendPerCell: 4,
   /** 고수에게 넘기는 난수 씨앗(장면 씨앗에 더한다) */
   botSeed: 7,
 };

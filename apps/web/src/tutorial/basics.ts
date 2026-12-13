@@ -53,9 +53,15 @@ export function sortedHand(cards: readonly Card[], kiruda: Suit): Card[] {
 
 const names = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
 
-/** 프렌드 답의 보기 글: 카드 이름, 노프렌드는 「노프렌드」 */
+/**
+ * 프렌드 답의 보기 글: 카드 이름, 노프렌드는 「노프렌드」. 역할 이름(「마이티 프렌드」 등)으로 두면 늘 틀린 보기(「기루다가
+ * 아닌 A」·「노프렌드」)가 같은 글이 되어 「그 글 빼기」 지름길이 생긴다
+ */
 export const answerLabel = (a: FriendAnswer) =>
   a === NO_FRIEND ? "노프렌드" : cardLabel(a);
+
+/** 시험용: 장면을 퀴즈로 */
+export { friendQuiz };
 
 /* ───────────────────────── 바닥 카드 묻기 ───────────────────────── */
 
@@ -212,15 +218,20 @@ function friendMission(p: FriendPick): Step {
 }
 
 /**
- * 퀴즈는 칸마다 앞 두 장면(보기가 둘인 칸이 있어 셋만으로는 화면 자리 지름길이 늘 3분의 2에 닿는다), 미션은 기루다 A 칸의
- * 셋째 장면
+ * 퀴즈로 쓸 장면 씨앗(칸마다 둘). bench가 칸마다 고른 후보 가운데, 화면 차례에서 보기 겉모습 지름길이 3분의 2를 넘지 않는
+ * 조합이다(basics.test.ts 「보기 겉모습 지름길」이 본다). 칸마다 하나씩 셋만 두면 화면 자리 지름길이 늘 3분의 2에 닿는다
  */
-export const FRIEND_QUIZ_PICKS: FriendPick[] = (
-  ["mightyFirst", "jokerSecond", "aceThird"] as const
-).flatMap((cell) => FRIEND_PICKS.filter((p) => p.cell === cell).slice(0, 2));
-export const FRIEND_MISSION_PICK: FriendPick | undefined = FRIEND_PICKS.filter(
-  (p) => p.cell === "aceThird",
-)[2];
+export const FRIEND_QUIZ_SEEDS: readonly number[] = [5, 6, 1, 31, 13, 26];
+
+/** 미션으로 쓸 장면 씨앗: 퀴즈에 쓰지 않은 기루다 A 칸 장면 */
+export const FRIEND_MISSION_SEED = 0;
+
+export const FRIEND_QUIZ_PICKS: FriendPick[] = FRIEND_QUIZ_SEEDS.flatMap(
+  (seed) => FRIEND_PICKS.filter((p) => p.seed === seed),
+);
+export const FRIEND_MISSION_PICK: FriendPick | undefined = FRIEND_PICKS.find(
+  (p) => p.seed === FRIEND_MISSION_SEED,
+);
 
 export const FRIEND_QUIZZES: Step[] = FRIEND_QUIZ_PICKS.map(friendQuiz);
 export const FRIEND_MISSIONS: Step[] = FRIEND_MISSION_PICK
