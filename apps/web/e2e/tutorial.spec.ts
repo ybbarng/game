@@ -1,3 +1,9 @@
+import { cardLabel } from "../src/game/terms";
+import {
+  answerLabel,
+  BURY_PICKS,
+  FRIEND_QUIZ_PICKS,
+} from "../src/tutorial/basics";
 import { expect, type Page, test } from "./test";
 
 /**
@@ -119,4 +125,99 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
   await expect(page.getByText("2/10")).toBeVisible();
+});
+
+/** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */
+async function bury(page: Page, cards: readonly string[]) {
+  await expect(page.getByText(/버릴 카드/).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  for (const label of cards)
+    await page
+      .getByRole("button", { name: label, exact: true })
+      .click({ position: { x: 8, y: 8 } });
+  await expect(page.getByText("(3/3)")).toBeVisible();
+  await page.getByRole("button", { name: /로 확정$/ }).click();
+}
+
+/** 프렌드 차례: 빠른 단추 하나를 누르고 확정한다 */
+async function callFriend(page: Page, quick: string | RegExp) {
+  await expect(
+    page.getByRole("heading", { name: /프렌드를 정하세요/ }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: quick, exact: true }).click();
+  await page.getByRole("button", { name: "확정", exact: true }).click();
+}
+
+async function missionSucceeds(page: Page) {
+  await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
+test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여섯·미션을 정석대로 풀어 단원을 끝낸다", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+
+  // 7단원: 설명 둘, 퀴즈, 3장 버리기 미션, 정석 설명, 정석 묻기 미션 셋
+  await page.getByRole("button", { name: /바닥 카드 받기와 3장 묻기/ }).click();
+  await next(page, 2);
+  await page.getByRole("button", { name: "17", exact: true }).click();
+  await next(page);
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await bury(page, ["♣4", "♥3", "♣8"]);
+  await missionSucceeds(page);
+  await next(page);
+  await expect(page.getByText("묻기의 정석: 간 칠 자리 만들기")).toBeVisible();
+  await page.screenshot({
+    path: `test-results/basics-bury-explain-${info.project.name}.png`,
+  });
+  await next(page);
+  for (const [i, p] of BURY_PICKS.entries()) {
+    await page.getByRole("button", { name: "미션 시작" }).click();
+    await bury(page, p.discard.map(cardLabel));
+    await missionSucceeds(page);
+    if (i === 0)
+      await page.screenshot({
+        path: `test-results/basics-bury-success-${info.project.name}.png`,
+      });
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+  await page.getByRole("button", { name: "단원 목록으로" }).click();
+
+  // 8단원: 설명, 퀴즈, 프렌드 정하기 미션, 정석 설명, 정석 퀴즈 여섯, 정석 미션
+  await page.getByRole("button", { name: /같은 편을 카드로 고르기/ }).click();
+  await next(page);
+  await page.getByRole("button", { name: "없다", exact: true }).click();
+  await next(page);
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  await callFriend(page, "마이티");
+  await missionSucceeds(page);
+  await next(page);
+  await expect(page.getByText("프렌드의 정석: 센 카드 차례로")).toBeVisible();
+  await next(page);
+  for (const [i, p] of FRIEND_QUIZ_PICKS.entries()) {
+    await page
+      .getByRole("button", { name: answerLabel(p.friend), exact: true })
+      .click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    if (i === 4)
+      await page.screenshot({
+        path: `test-results/basics-friend-quiz-${info.project.name}.png`,
+      });
+    await next(page);
+  }
+  await page.getByRole("button", { name: "미션 시작" }).click();
+  // 은어 보기(기본 켜짐)면 「기아」
+  await callFriend(page, /^(기루다 A|기아)$/);
+  await missionSucceeds(page);
+  await page.screenshot({
+    path: `test-results/basics-friend-mission-${info.project.name}.png`,
+  });
+  await next(page);
+  await expect(page.getByText("단원 완료!")).toBeVisible();
 });
