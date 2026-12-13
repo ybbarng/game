@@ -5,14 +5,13 @@ import { solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { F2L_SOURCE } from "./__test__/f2l-source";
 import { F2L_CASES } from "./algs-f2l";
 import { BEGINNER_CASE_SHEETS } from "./beginner-cases";
 import {
-  AUFS,
   BASIC_INSERTS,
   basicAfter,
   demoOrder,
-  F2L_SOURCE,
   F2L_TEACH,
   F2L_TEACH_GROUPS,
   f2lCaption,
@@ -22,17 +21,20 @@ import {
   f2lTeach,
   insertMoves,
   mirrorAlg,
+  mirrorNeighbor,
   mirrorPartner,
   SELF_MIRRORED,
   sameShape,
+  sideStickersMatch,
 } from "./f2l-teach";
 import { goalMet } from "./judge";
 import { f2lPair } from "./lessons-cfop";
 import { CROSS_F2L } from "./lessons-cross-f2l";
-import { F2L_GROUP_LESSONS } from "./lessons-f2l";
+import { demoShapeWords, F2L_GROUP_LESSONS } from "./lessons-f2l";
 import { setupFor } from "./notation";
-import { play3 } from "./zz-path";
+import { play3 } from "./play3";
 
+const AUFS = ["", "U", "U2", "U'"] as const;
 const start = (id: string) => f2lStart(f2lTeach(id));
 const solves = (s: PuzzleState, alg: string) =>
   goalMet(3, play3(s, alg), "f2l");
@@ -227,6 +229,36 @@ describe("풀이", () => {
       });
   });
 
+  it("흰색이 위인 코너 블럭 옆에 붙은 엣지 블럭 넷은 옆면 스티커로 갈린다: 색이 같으면 코너 블럭을 먼저 자리에(23·24), 다르면 엣지 블럭을 숨긴다(17·18)", () => {
+    const touching = F2L_TEACH.filter((t) => {
+      const sh = f2lShape(f2lStart(t));
+      return (
+        sh.white === "U" &&
+        sh.corner === "UFR" &&
+        sh.edge.startsWith("U") &&
+        sh.kind !== "apart"
+      );
+    });
+    const byRule = (match: boolean) =>
+      touching
+        .filter((t) => sideStickersMatch(f2lStart(t)) === match)
+        .map((t) => t.id);
+    expect(byRule(true)).toEqual(["f2l-23", "f2l-24"]);
+    expect(byRule(false)).toEqual(["f2l-17", "f2l-18"]);
+    for (const t of touching) {
+      // 첫 덩어리 뒤 코너 블럭이 넣을 자리에 들어가는지가 글의 갈림과 같다
+      const after = play3(f2lStart(t), t.chunks[0]?.moves ?? "");
+      expect(f2lShape(after).corner === "DFR", t.id).toBe(
+        sideStickersMatch(f2lStart(t)),
+      );
+    }
+    // 시연 쪽 글과 덩어리 글도 같은 기준을 말한다
+    expect(demoShapeWords("f2l-17")).toContain("색이 달라요");
+    expect(demoShapeWords("f2l-23")).toContain("색이 같아요");
+    expect(f2lTeach("f2l-17").chunks[0]?.says).toContain("색이 달라요");
+    expect(f2lTeach("f2l-23").chunks[0]?.says).toContain("색이 같아요");
+  });
+
   it("맞바꾼 짝이 없는 시연 경우는 맞바꾸고 윗면을 돌리면 같은 갈래의 이웃 시연 경우가 된다(해 보기 글의 주장)", () => {
     for (const g of F2L_TEACH_GROUPS) {
       const order = demoOrder(g.key);
@@ -244,6 +276,11 @@ describe("풀이", () => {
           AUFS.some((a) => solves(start(n), `${a} ${m}`)),
         );
         expect(hit.length, id).toBe(1);
+        // 글이 대는 이웃과 「윗면을 먼저 돌려야」: 맞바꾼 수는 윗면 돌리기 없이는 그 모양을 풀지 못한다
+        const n = mirrorNeighbor(id);
+        expect(n?.id, id).toBe(hit[0]);
+        expect(n?.auf, id).not.toBe("");
+        expect(solves(start(n?.id ?? ""), m), id).toBe(false);
       });
     }
   });

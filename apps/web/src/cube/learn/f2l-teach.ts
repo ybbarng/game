@@ -6,8 +6,8 @@
 // 아래·엣지 블럭 위 / 코너 블럭 위·엣지 블럭 가운데 / 흰색이 옆 / 흰색이 위 / 둘 다 아래)을 따르되 자리에 박힌 블럭 하나인 두 갈래는
 // 한 강으로 묶었다. 경우는 공식 연습 자료 `algs-f2l.ts`(F2L_CASES, Cubie 앱과 같은 id)를 그대로 쓰고, 상황(시작 모양)도 그 공식의
 // 거꾸로다. 풀이는 solvethecube.com 41가지 표의 공식이 기본 넣기로 끝나고 R·U·F만 쓰면 그것을, 아니면(d·y를 쓰거나 R U2 R'처럼
-// 기본 넣기가 아닌 넣기로 끝나면) 손놀림 탐색으로 찾은 같은 꼴의 짧은 풀이를 쓴다. 출처 번호와 대조는 `F2L_SOURCE`,
-// f2l-teach.test.ts가 엔진으로 모든 풀이·덩어리 주장·출처 공식을 확인한다.
+// 기본 넣기가 아닌 넣기로 끝나면) 손놀림 탐색으로 찾은 같은 꼴의 짧은 풀이를 쓴다. 출처 번호와 대조는 시험 자료
+// `__test__/f2l-source.ts`(F2L_SOURCE), f2l-teach.test.ts가 엔진으로 모든 풀이·덩어리 주장·출처 공식을 확인한다.
 import {
   cubeTopology,
   faceColors,
@@ -20,14 +20,14 @@ import { copula, obj, ro, subj, wa } from "@/lib/josa";
 import { F2L_CASES } from "./algs-f2l";
 import { goalMet } from "./judge";
 import { setupFor } from "./notation";
+import { play3 } from "./play3";
 import type { AlgChunk } from "./types";
-import { play3 } from "./zz-path";
 
 // ── 짝 모양 알아보기(흰 면 아래 z2로 쥔 큐브, 넣을 자리는 앞-오른쪽) ──────────────────
 
 /** 엔진 색 번호(맞춘 큐브의 면): 흰0 빨1 초2 노3 주4 파5. z2로 쥐면 앞이 초록, 오른쪽이 주황 */
 const WHITE = 0;
-const GREEN = 2;
+export const GREEN = 2;
 const ORANGE = 4;
 const FACE_LETTERS = ["U", "R", "F", "D", "L", "B"] as const;
 const TOPO = cubeTopology(3);
@@ -93,6 +93,24 @@ export function f2lShape(s: PuzzleState): F2lShape {
     kind = joined ? "pair" : "fake";
   }
   return { corner: c.name, white, edge: e.name, edgeShown, kind };
+}
+
+/**
+ * 위 층에서 맞닿은 두 블럭의 옆면(위가 아닌 면) 스티커 색이 같은가. 맞닿지 않았으면 null. 흰색이 위인 코너 블럭 옆에
+ * 엣지 블럭이 붙은 넷(같으면 숨기기로, 다르면 코너 블럭을 먼저 자리에)을 가르는 기준이다(lessons-f2l.ts 「흰색이 위인
+ * 코너 블럭」, f2l-teach.test.ts)
+ */
+export function sideStickersMatch(s: PuzzleState): boolean | null {
+  const col = faceColors(3, s);
+  const c = locate(col, [WHITE, GREEN, ORANGE]);
+  const e = locate(col, [GREEN, ORANGE]);
+  const faces = e.stickers.map((st) => st.face);
+  if (!faces.every((f) => c.name.includes(f))) return null;
+  const side = faces.find((f) => f !== "U");
+  if (!side) return null;
+  const cs = c.stickers.find((st) => st.face === side);
+  const es = e.stickers.find((st) => st.face === side);
+  return col[cs?.index as number] === col[es?.index as number];
 }
 
 /** 두 상태의 짝 모양이 같은가(다른 위 층 조각은 보지 않는다) */
@@ -480,7 +498,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U2 R'",
-        says: "R을 치면 코너 블럭은 뒤-오른쪽 위로 비켜나고 엣지 블럭은 뒤-오른쪽 자리에 숨어요. U2로 코너 블럭을 앞-왼쪽 위로 보낸 뒤 R'로 엣지 블럭을 되돌리면, 코너 블럭의 흰색이 앞을 보고 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
+        says: "엣지 블럭이 코너 블럭 옆에 나란히 있지만 오른쪽 면에서 맞닿은 두 스티커 색이 달라요. 이때는 엣지 블럭을 숨겨요. R을 치면 엣지 블럭은 뒤-오른쪽 자리에 숨고, 코너 블럭은 R에 실려 뒤-오른쪽 위로 가며 흰색이 옆으로 돌아요. U2로 코너 블럭을 앞-왼쪽 위로 보낸 뒤 R'로 엣지 블럭을 되돌리면, 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -513,7 +531,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R' U2",
-        says: `엣지 블럭이 코너 블럭 옆에 가짜 짝으로 붙어 있으면 코너 블럭을 먼저 자리에 넣어요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-왼쪽으로 가요. U2로 엣지 블럭을 위-오른쪽으로 옮기면 「자리에 박힌 블럭 하나」 강에서 본 「${captionOfCase("f2l-30")}」 모양이에요.`,
+        says: `엣지 블럭이 코너 블럭 옆에 나란히 있고 앞면에서 맞닿은 두 스티커 색이 같아요(흰색이 위라 붙은 짝은 아니에요). 이때는 코너 블럭을 먼저 자리에 넣어요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-왼쪽으로 가요. U2로 엣지 블럭을 위-오른쪽으로 옮기면 「자리에 박힌 블럭 하나」 강에서 본 「${captionOfCase("f2l-30")}」 모양이에요.`,
         makes: "f2l-30",
       },
       {
@@ -698,79 +716,24 @@ export function f2lAction(c: F2lTeachCase): string {
   return `${ro(make)} 모양을 만들고 ${ro(last)} 넣어요.`;
 }
 
-// ── 출처 ─────────────────────────────────────────────
-
-/**
- * 출처 공식 41가지: https://solvethecube.com/algorithms 「F2L」 표(2026-12-14 열어 옮김, 괄호는 뺐다)의 번호와 공식, 그리고
- * 그 공식이 푸는 이 사이트 경우 id(공식 연습 자료 algs-f2l.ts의 번호는 이 표 번호와 다르다). 시험이 공식마다 그 경우를
- * 푸는지 엔진으로 본다. 강의 풀이가 이 공식과 같으면 `same`(앞 윗면 돌리기만 다른 것 포함)
- */
-export const F2L_SOURCE: readonly {
-  no: number;
-  alg: string;
-  id: string;
-  same: boolean;
-}[] = [
-  { no: 1, alg: "R U R'", id: "f2l-4", same: true },
-  { no: 2, alg: "F' U' F", id: "f2l-3", same: true },
-  { no: 3, alg: "U R U' R'", id: "f2l-1", same: true },
-  { no: 4, alg: "U' F' U F", id: "f2l-2", same: true },
-  { no: 5, alg: "U' R U' R' U R U R'", id: "f2l-14", same: true },
-  { no: 6, alg: "U F' U F U' F' U' F", id: "f2l-13", same: true },
-  { no: 7, alg: "U' R U R' U R U R'", id: "f2l-10", same: true },
-  { no: 8, alg: "U F' U' F U' F' U' F", id: "f2l-9", same: true },
-  { no: 9, alg: "d R' U2 R d' R U R'", id: "f2l-12", same: false },
-  { no: 10, alg: "U' R U2 R' d R' U' R", id: "f2l-11", same: false },
-  { no: 11, alg: "R U' R' U d R' U' R", id: "f2l-16", same: false },
-  { no: 12, alg: "F' U F U' d' F U F'", id: "f2l-15", same: false },
-  { no: 13, alg: "U F' U2 F U F' U2 F", id: "f2l-8", same: false },
-  { no: 14, alg: "U' R U2 R' U' R U2 R'", id: "f2l-7", same: false },
-  { no: 15, alg: "U F' U' F U F' U2 F", id: "f2l-6", same: false },
-  { no: 16, alg: "U' R U R' U' R U2 R'", id: "f2l-5", same: false },
-  { no: 17, alg: "R U2 R' U' R U R'", id: "f2l-17", same: true },
-  { no: 18, alg: "F' U2 F U F' U' F", id: "f2l-18", same: true },
-  { no: 19, alg: "U R U2 R' U R U' R'", id: "f2l-19", same: true },
-  { no: 20, alg: "U' F' U2 F U' F' U F", id: "f2l-20", same: true },
-  { no: 21, alg: "U2 R U R' U R U' R'", id: "f2l-21", same: true },
-  { no: 22, alg: "U2 F' U' F U' F' U F", id: "f2l-22", same: true },
-  { no: 23, alg: "R U R' U' U' R U R' U' R U R'", id: "f2l-23", same: true },
-  {
-    no: 24,
-    alg: "y' R' U' R U U R' U' R U R' U' R",
-    id: "f2l-24",
-    same: false,
-  },
-  { no: 25, alg: "U F' U F U F' U2 F", id: "f2l-34", same: false },
-  { no: 26, alg: "U' R U' R' U' R U2 R'", id: "f2l-33", same: false },
-  { no: 27, alg: "U F' U' F d' F U F'", id: "f2l-36", same: false },
-  { no: 28, alg: "U' R U R' d R' U' R", id: "f2l-35", same: false },
-  { no: 29, alg: "R U' R' d R' U R", id: "f2l-31", same: false },
-  { no: 30, alg: "R U R' U' R U R' U' R U R'", id: "f2l-32", same: true },
-  { no: 31, alg: "U R U' R' U' F' U F", id: "f2l-26", same: true },
-  { no: 32, alg: "U' F' U F U R U' R'", id: "f2l-25", same: true },
-  { no: 33, alg: "F' U F U' F' U F", id: "f2l-28", same: true },
-  { no: 34, alg: "R U' R' U R U' R'", id: "f2l-27", same: true },
-  { no: 35, alg: "R U R' U' R U R'", id: "f2l-30", same: true },
-  { no: 36, alg: "F' U' F U F' U' F", id: "f2l-29", same: false },
-  { no: 37, alg: "R U' R' U R U2 R' U R U' R'", id: "f2l-39", same: false },
-  { no: 38, alg: "R U' R' U' R U R' U' R U2 R'", id: "f2l-38", same: false },
-  {
-    no: 39,
-    alg: "R U R' U' R U' R' U d R' U' R",
-    id: "f2l-41",
-    same: false,
-  },
-  {
-    no: 40,
-    alg: "R U' R' d R' U' R U' R' U' R",
-    id: "f2l-40",
-    same: false,
-  },
-  { no: 41, alg: "R U' R' d R' U2 R U R' U2 R", id: "f2l-37", same: false },
-];
-
 /** 상황의 시작 상태 */
 export const f2lStart = (c: Pick<F2lTeachCase, "setup">): PuzzleState =>
   play3(solvedCube(3), c.setup);
 
-export { AUFS };
+/**
+ * 맞바꾼 짝이 없는 시연 경우(자리에 박힌 코너 블럭 흰색 앞·오른쪽): 풀이를 맞바꾸면 윗면을 먼저 돌려 푸는 같은 갈래의
+ * 이웃 시연 경우와 그 윗면 돌리기(해 보기 글이 이름을 대고 「윗면을 먼저 돌려야 해서」라고 말한다). 없으면 null
+ */
+export function mirrorNeighbor(id: string): { id: string; auf: string } | null {
+  const order = demoOrder(f2lGroupOf(id).key);
+  const i = order.indexOf(id);
+  const m = mirrorAlg(f2lSolution(f2lTeach(id)));
+  for (const n of [order[i - 1], order[i + 1]]) {
+    if (!n) continue;
+    const auf = AUFS.find((a) =>
+      goalMet(3, play3(f2lStart(f2lTeach(n)), `${a} ${m}`), "f2l"),
+    );
+    if (auf !== undefined) return { id: n, auf };
+  }
+  return null;
+}

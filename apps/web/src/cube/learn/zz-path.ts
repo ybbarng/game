@@ -1,16 +1,11 @@
 // ZZ EO라인의 경우별 정해진 길(docs/47 16-15): 엣지 방향(나쁜 엣지 고치기) → 아래-앞·아래-뒤 엣지 블럭 놓기.
 // 흰 면을 아래로 쥔(z2) 3×3에서 쓴다. 「될 때까지」가 없다: 나쁜 엣지는 F 한 번마다 둘 이상 줄거나(넷 이상일 때),
 // 둘에서 넷으로 바뀐 뒤 다음 F에서 없어진다. 단원 글(lessons-zz.ts)이 이 경우를 쓰고 zz-path.test.ts가 무작위 상태로 본다.
-import {
-  applyMoves,
-  cubeTopology,
-  faceColors,
-  parseMoves,
-  solvedCube,
-} from "@game/cube-engine";
+import { cubeTopology, faceColors, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
 import { TWO_LOOK_OLL, TWO_LOOK_PLL } from "./algs-2look";
+import { play3 } from "./play3";
 
 const U = 0;
 const R = 1;
@@ -22,8 +17,9 @@ const B = 5;
 const UD_COLORS = [0, 3];
 const FB_COLORS = [2, 5];
 
-export const play3 = (s: PuzzleState, alg: string) =>
-  alg.trim() ? applyMoves(3, s, parseMoves(3, alg)) : s;
+// 예전 자리(다른 파일이 여기서 가져간다). 본체는 공용 play3.ts
+export { play3 };
+
 const join = (...xs: string[]) => xs.filter(Boolean).join(" ");
 
 const TOPO = cubeTopology(3);

@@ -3,9 +3,10 @@
 // 「될 때까지」가 없다: 경우마다 정해진 수를 치면 그 단계가 끝나거나 다른 경우 하나로 넘어간다.
 // 단원 글(lessons-333.ts)·공식 연습(practice/beginner.ts)·시험(beginner-path.test.ts)이 이 자료를 함께 읽는다.
 // 시험은 무작위로 섞은 큐브를 이 규칙만으로 처음부터 끝까지 맞춘다.
-import { applyMoves, faceColors, parseMoves } from "@game/cube-engine";
+import { faceColors } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 
+import { play3 } from "./play3";
 import type { GoalName } from "./types";
 
 // ── 공식 ──────────────────────────────────────────────
@@ -438,8 +439,8 @@ const pieceOk = (v: View, colors: readonly number[]) => {
   return !!m && [...m].every(([c, f]) => v.centerOf(c) === f);
 };
 
-export const play = (s: PuzzleState, alg: string) =>
-  alg.trim() ? applyMoves(3, s, parseMoves(3, alg)) : s;
+/** 3×3에 수 치기(공용 play3.ts와 같은 것, 이 이름으로 가져가는 파일이 많아 남긴다) */
+export const play = play3;
 
 const Y4 = ["", "y", "y'", "y2"];
 const D4 = ["", "D", "D'", "D2"];

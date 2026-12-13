@@ -1,25 +1,28 @@
 // 「3×3 십자와 F2L」 강의의 F2L 갈래 강 넷(docs/47 16-87, docs/60 4절). 「F2L 짝」 강(lessons-cfop.ts `f2lPair`)이 기본 넣기
 // 넷과 41가지의 다섯 갈래를 보인 뒤, 남은 37가지를 갈래마다 한 강씩 가르친다: 흰색이 옆인 코너 블럭 → 자리에 박힌 블럭 하나 →
-// 흰색이 위인 코너 블럭 → 자리에 박힌 두 블럭. 앞 강의 모양을 뒤 강이 이어 쓰는 차례다(흰색이 위인 가짜 짝은 코너 블럭을 자리에
-// 넣어 「자리에 박힌 블럭 하나」 모양으로, 둘 다 박힌 다섯은 함께 꺼내 앞 갈래 모양으로).
+// 흰색이 위인 코너 블럭 → 자리에 박힌 두 블럭. 앞 강의 모양을 뒤 강이 이어 쓰는 차례다(흰색이 위인 코너 블럭 옆에 붙은 엣지
+// 블럭 넷 가운데 옆면에서 맞닿은 스티커 색이 같은 둘은 코너 블럭을 자리에 넣어 「자리에 박힌 블럭 하나」 모양으로, 둘 다 박힌
+// 다섯은 함께 꺼내 앞 갈래 모양으로).
 //
 // 강 하나의 쪽: 첫머리(그 갈래 경우 표와 짝 모양 문제) → 시연 경우마다 시연(덩어리)과, 좌우를 뒤바꾼 짝이 있으면 그 해 보기 →
 // 갈래 섞기 해 보기. 강 끝은 그 갈래 연습과 다 익혔는지 확인(`drillGroup`). 자료·풀이는 f2l-teach.ts, 시험은 f2l-teach.test.ts.
-import { topic } from "@/lib/josa";
-
 import {
   captionOfCase,
   demoOrder,
   F2L_TEACH_GROUPS,
   type F2lGroupKey,
   f2lCaption,
+  f2lGroupOf,
   f2lShape,
   f2lSolution,
   f2lStart,
   f2lTeach,
+  GREEN,
   mirrorAlg,
+  mirrorNeighbor,
   mirrorPartner,
   SELF_MIRRORED,
+  sideStickersMatch,
 } from "./f2l-teach";
 import type { Lesson, LessonStep, QuizSpec, SheetName } from "./types";
 
@@ -51,14 +54,33 @@ const KIND_WORDS = {
   apart: "코너 블럭과 엣지 블럭이 떨어져 있어요.",
 } as const;
 
+/**
+ * 흰색이 위인 코너 블럭 옆에 붙은 엣지 블럭: 「가짜 짝」 하나로 부르지 않고, 풀이를 가르는 옆면 스티커로 말한다
+ * (`sideStickersMatch`, 다르면 엣지 블럭을 숨기고 같으면 코너 블럭을 먼저 자리에)
+ */
+const WHITE_UP_SIDE = {
+  same: "엣지 블럭이 코너 블럭 옆에 나란히 있고, 옆면에서 맞닿은 두 스티커 색이 같아요. 흰색이 위라 붙은 짝은 아니에요.",
+  differ:
+    "엣지 블럭이 코너 블럭 옆에 나란히 있지만, 옆면에서 맞닿은 두 스티커 색이 달라요.",
+} as const;
+
+/** 시연 쪽 모양 문장(두 블럭이 다 위 층일 때만) */
+export function demoShapeWords(id: string): string {
+  const s = f2lStart(f2lTeach(id));
+  const sh = f2lShape(s);
+  if (!sh.corner.startsWith("U") || !sh.edge.startsWith("U")) return "";
+  if (sh.white === "U" && sh.kind !== "apart")
+    return WHITE_UP_SIDE[sideStickersMatch(s) ? "same" : "differ"];
+  return KIND_WORDS[sh.kind];
+}
+
 /** 시연 쪽: 모양 한 줄 + 덩어리 */
 function demoStep(id: string): LessonStep {
   const c = f2lTeach(id);
-  const sh = f2lShape(f2lStart(c));
-  const onTop = sh.corner.startsWith("U") && sh.edge.startsWith("U");
+  const words = demoShapeWords(id);
   return {
     kind: "demo",
-    body: `「${f2lCaption(f2lStart(c))}」 모양이에요.${onTop ? ` ${KIND_WORDS[sh.kind]}` : ""}`,
+    body: `「${f2lCaption(f2lStart(c))}」 모양이에요.${words ? ` ${words}` : ""}`,
     setup: { alg: c.setup },
     alg: f2lSolution(c),
     chunks: c.chunks.map(({ moves, says }) => ({ moves, says })),
@@ -88,26 +110,31 @@ function mirrorTry(id: string, first: boolean): LessonStep {
 /** 같은 모양을 뒤바꾼 손놀림으로(뒤바꾼 모양이 자기 자신인 경우) */
 function selfMirrorTry(id: string): LessonStep {
   const c = f2lTeach(id);
-  const mirrored = c.chunks.map((x) => x.moves).join(" ");
   return {
     kind: "try",
     body: `같은 모양이에요. 이 모양은 앞과 오른쪽을 맞바꿔도 같은 모양이라, 시연의 수를 맞바꾼 수로도 풀려요. ${MIRROR_WORDS}`,
     setup: { alg: c.setup },
-    alg: mirrorAlg(mirrored),
+    alg: mirrorAlg(f2lSolution(c)),
     goal: GOAL,
     mask: MASK,
   };
 }
 
 /**
- * 짝이 없는 시연 뒤 같은 경우 해 보기. 맞바꾼 모양이 윗면 돌리기만 다른 이 강의 다른 시연 경우인 것(자리에 박힌 코너 블럭
- * 흰색 앞·오른쪽 둘, f2l-teach.test.ts가 본다)
+ * 짝이 없는 시연 뒤 같은 경우 해 보기. 맞바꾼 수가 이웃 시연 경우를 윗면을 먼저 돌려야 푸는 것(자리에 박힌 코너 블럭
+ * 흰색 앞·오른쪽 둘, `mirrorNeighbor`, f2l-teach.test.ts가 본다)
  */
 function sameTry(id: string): LessonStep {
   const c = f2lTeach(id);
+  const n = mirrorNeighbor(id);
+  if (!n) throw new Error(`맞바꾼 이웃 시연이 없다: ${id}`);
+  const order = demoOrder(f2lGroupOf(id).key);
+  const where =
+    order.indexOf(n.id) > order.indexOf(id) ? "다음 시연에서" : "앞 시연에서";
+  const turn = n.auf === "U2" ? "반 바퀴" : "한 번";
   return {
     kind: "try",
-    body: "같은 모양을 직접 풀어 봐요. 이 모양의 앞과 오른쪽을 맞바꾸고 윗면을 돌리면 이 강의 이웃한 다른 시연 모양이 되는데, 그 모양은 자리 올렸다 내리기 한 번으로 바로 풀리는 다른 수가 있어 따로 시연해요. 시연처럼 모양을 만든 뒤 넣어 보세요.",
+    body: `같은 모양을 직접 풀어 봐요. 이 모양의 앞과 오른쪽을 맞바꾸면 「${captionOfCase(n.id)}」 모양에서 위 층만 ${turn} 돌아간 모양이 돼요. 그래서 그 모양은 맞바꾼 수 대신, 윗면을 먼저 돌리지 않고 바로 치는 수로 ${where} 따로 배워요. 시연처럼 모양을 만든 뒤 넣어 보세요.`,
     setup: { alg: c.setup },
     alg: f2lSolution(c),
     goal: GOAL,
@@ -227,7 +254,7 @@ const up: Lesson = {
   steps: [
     {
       kind: "quiz",
-      body: `코너 블럭의 흰색이 옆을 보는 모양과 자리에 박힌 모양을 모두 풀었어요. 남은 위 층 모양은 코너 블럭이 넣을 자리 바로 위에서 흰색이 위를 보는 여덟이에요. 흰색이 위면 엣지 블럭과 바로 짝을 지을 수 없어요. 자리 올렸다 내리기로 엣지 블럭을 숨긴 사이 윗면을 돌려 코너 블럭을 옮겨요. 코너 블럭은 R이나 R'(뒤바꾼 모양은 F'나 F)에 실려 위 층 다른 구석으로 갈 때 방향이 돌아 흰색이 옆을 봐요. 그렇게 붙은 짝이나 붙이며 넣기 모양을 만들어요. 다만 표의 마지막 두 모양 「${captionOfCase("f2l-23")}」·${topic(`「${captionOfCase("f2l-24")}」`)} 코너 블럭을 먼저 자리에 넣어 「자리에 박힌 블럭 하나」 강에서 본 모양으로 바꿔요.`,
+      body: `코너 블럭의 흰색이 옆을 보는 모양과 자리에 박힌 모양을 모두 풀었어요. 남은 위 층 모양은 코너 블럭이 넣을 자리 바로 위에서 흰색이 위를 보는 여덟이에요. 흰색이 위면 엣지 블럭과 바로 짝을 지을 수 없어요. 자리 올렸다 내리기로 엣지 블럭을 숨긴 사이 윗면을 돌려 코너 블럭을 옮겨요. 코너 블럭은 R이나 R'(앞과 오른쪽을 맞바꾼 모양은 F'나 F)에 실려 위 층 다른 구석으로 갈 때 방향이 돌아 흰색이 옆을 봐요. 그렇게 붙은 짝이나 붙이며 넣기 모양을 만들어요. 엣지 블럭이 코너 블럭 옆에 나란히 있으면, 엣지 블럭이 위-오른쪽이면 오른쪽 면, 위-앞이면 앞면에서 맞닿은 두 스티커를 봐요. 흰색이 위라 색이 같아도 붙은 짝은 아니에요. 색이 다르면 다른 모양처럼 엣지 블럭을 숨겨 풀어요. 색이 같으면(표의 마지막 두 모양) 코너 블럭을 먼저 자리에 넣어요. 그러면 「자리에 박힌 블럭 하나」 강에서 배운 모양이 되어 그 풀이로 바로 이어져요.`,
       setup: { alg: f2lTeach("f2l-17").setup },
       mask: MASK,
       sheet: sheetOf("f2l-up"),
@@ -296,7 +323,7 @@ const slotBoth: Lesson = {
 function answerOfBoth(id: string): number {
   const sh = f2lShape(f2lStart(f2lTeach(id)));
   const cornerOk = sh.corner === "DFR" && sh.white === "D";
-  const edgeOk = sh.edge === "FR" && sh.edgeShown === 2;
+  const edgeOk = sh.edge === "FR" && sh.edgeShown === GREEN;
   if (!cornerOk && edgeOk) return 0;
   if (cornerOk && !edgeOk) return 1;
   return 2;

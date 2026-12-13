@@ -3,10 +3,6 @@ import { describe, expect, test } from "vitest";
 import { courseSizes, METHOD_COURSES } from "./courses";
 import { F2L_GROUP_LESSONS } from "./lessons-f2l";
 import { ZZ_COLL_LESSONS } from "./lessons-zz-coll";
-
-/** 「F2L 짝」 뒤 F2L 갈래 강 넷(docs/47 16-87) */
-const F2L_GROUP_IDS = F2L_GROUP_LESSONS.map((l) => l.id);
-
 import {
   COURSE_CARD_BEFORE,
   courseCardsFor,
@@ -21,6 +17,9 @@ import {
   type MapMethodId,
   methodSize,
 } from "./solve-map";
+
+/** 「F2L 짝」 뒤 F2L 갈래 강 넷(docs/47 16-87) */
+const F2L_GROUP_IDS = F2L_GROUP_LESSONS.map((l) => l.id);
 
 const method = (id: MapMethodId) =>
   MAP_METHODS.find((m) => m.id === id) as (typeof MAP_METHODS)[number];

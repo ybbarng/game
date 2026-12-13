@@ -213,6 +213,27 @@ describe("CFOP F2L 짝", () => {
     expect(pairState(afterRU).edge).toBe("UR");
     expect(goalMet(3, play(3, "R'", afterRU), "f2l-pair:FR")).toBe(true);
   });
+  it("자리 올렸다 내리기 쪽: R U R'는 넣을 자리의 두 블럭을 위 층으로 꺼내고 다른 세 자리와 십자는 그대로 둔다", () => {
+    const st = lesson.steps.find(
+      (s) =>
+        s.kind === "turn" &&
+        s.alg === "R U R'" &&
+        s.body.includes("「자리 올렸다 내리기」"),
+    ) as LessonStep;
+    const s = play(3, st.alg as string, stateOf(st));
+    const p = pairState(s);
+    expect([p.corner[0], p.edge[0]]).toEqual(["U", "U"]);
+    for (const g of ["f2l-pair:FL", "f2l-pair:BR", "f2l-pair:BL"] as const)
+      expect(goalMet(3, s, g), g).toBe(true);
+  });
+
+  it("다른 자리 쪽: y'로 돌리면 둘러보기 목표(왼쪽 면이 앞으로)가 되고, 그때 앞-왼쪽 자리가 앞-오른쪽에 온다", () => {
+    const st = step(lesson, "look");
+    expect(st.look).toEqual({ color: "R", on: "F" });
+    const s = play(3, "y'", stateOf(st));
+    // 앞면 센터가 맞춘 큐브의 R 색, 곧 처음의 왼쪽 면이 앞에 왔다
+    expect(col(s, "F")).toBe("R");
+  });
   // 나머지 37가지와 갈래 강 글의 주장은 f2l-teach.test.ts가 본다
 });
 
