@@ -47,7 +47,7 @@ const SHORTCUT_OVER: Record<string, string> = {
 
 /**
  * 기물 셈·주된 수순 기준이나 판 조건에 걸려 2026-12-13 다시 고른 문제(docs/26 6절 「기존 전술 묶음 다시 고르기」, bench
- * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4는 둘째 묶음 문제다
+ * `tactics-reselect.strength.ts`). 이 문제들은 깔끔한 판 기준(`cleanProblems`)도 지킨다. trapped-4·clearance-4는 둘째 묶음 문제다
  */
 const RESELECTED = [
   "fork-6",
@@ -68,16 +68,19 @@ const RESELECTED = [
   "intermezzo-2",
   "intermezzo-4",
   "trapped-4",
+  "clearance-4",
 ];
 
 /**
- * 깔끔한 판 기준을 다 지키는 판을 못 찾아, 흠 하나(처음부터 공짜로 잡히는 백 기물)만 봐주고 고른 문제(이름 붙은 예외, docs/map.json
- * `board-chess-study` next). 기물 셈·주된 수순·승급 길 기준은 지킨다. 원래 판(Bd2+)은 기물 이득이 0이라 되돌릴 수 없다. 깔끔한 판을
- * 고르게 되면 시험이 예외를 지우라고 실패한다
+ * 깔끔한 판 기준을 다 지키는 판을 못 찾아, 흠 몇을 봐주고 흠이 가장 적은 후보를 고른 문제(이름 붙은 예외, docs/map.json
+ * `board-chess-study` next). 기물 셈·주된 수순·승급 길 기준과 메이트가 아닌 것은 지킨다. 원래 판은 되돌릴 수 없다(interference-1
+ * Bd2+는 기물 이득 0, clearance-4 Qa5+는 메이트). 깔끔한 판을 고르게 되면 시험이 예외를 지우라고 실패한다
  */
 const CLEAN_SKIPPED: Record<string, string> = {
   "interference-1":
     "판 600만 개(씨앗 101~160)에서 깔끔한 후보는 interference-4로 쓴 하나뿐. 「처음부터 공짜로 잡히는 백 기물」 흠만 봐주고 다시 고름: 백 나이트(d1)가 흑 퀸에게 공짜로 잡힐 수 있는데, 정답이 바로 그 나이트를 옮긴다(Ne3+)",
+  "clearance-4":
+    "판 60만 개(씨앗 59~60)의 후보 다섯이 모두 깔끔한 판 기준에 걸림(씨앗 51~58의 남은 후보는 갈래 상한에 걸림). 흠이 가장 적은 후보: 백 룩(h6)이 처음부터 흑에게 공짜로 잡힐 수 있고, 전술과 상관없는 기물이 넷(h7·h6·h5·d4)",
 };
 
 describe("다시 고른 문제: 깔끔한 판", () => {
