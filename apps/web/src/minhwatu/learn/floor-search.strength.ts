@@ -83,6 +83,8 @@ function widened(
   const sel = floorSelector(params);
   const seen = new Set<string>();
   const out: FloorCandidate[] = [];
+  const why = new Map<string, number>();
+  const note = (k: string) => why.set(k, (why.get(k) ?? 0) + 1);
   for (const c of pool) {
     if (c.concept !== FLOOR_TAUGHT || answerKeeps(c)) continue;
     const [answer, naive] = c.options as [Move, Move];
@@ -95,7 +97,7 @@ function widened(
         (m) =>
           m.card !== answer.card &&
           m.card !== naive.card &&
-          (captures || capturesOf(c.scene, m).length === 1),
+          (captures || capturesOf(c.scene, m).length === 0),
       );
     const sets: Move[][] = [[]];
     for (let i = 0; i < rest.length; i++) {
@@ -106,12 +108,23 @@ function widened(
     }
     for (const extra of sets) {
       const options = [answer, naive, ...extra];
+      const eats = extra.some((m) => capturesOf(c.scene, m).length > 0);
       const sp = sel.splitting(c.scene, options);
-      if (sp.length !== 1 || sp[0] !== FLOOR_TAUGHT) continue;
-      if (!sel.passes(c.comparison, options, FLOOR_TAUGHT)) continue;
+      if (sp.length !== 1 || sp[0] !== FLOOR_TAUGHT) {
+        if (eats) note(`먹는 수: 개념 짝 ${sp.join("+") || "없음"}`);
+        continue;
+      }
+      if (!sel.passes(c.comparison, options, FLOOR_TAUGHT)) {
+        if (eats) note("먹는 수: 굴려 보기 기준");
+        continue;
+      }
       out.push({ ...c, options });
     }
   }
+  if (captures)
+    console.log(
+      `  먹는 수를 더한 꼴이 빠진 까닭 ${JSON.stringify([...why].sort())}`,
+    );
   return out;
 }
 
