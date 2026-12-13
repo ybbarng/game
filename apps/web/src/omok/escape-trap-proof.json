@@ -1,0 +1,75 @@
+{
+  "source": "561ae2519961bcd7",
+  "puzzles": [
+    {
+      "key": "forbidden-escape-1|K13,M13,K12,H11,M11,E10,F10,K10,L10,M10,N10,C9,H9,I9,K9,L9,E8,F8,G8,J8,C7,H7,J7,L7,E6,H6,L6,M6,F5,G5,I5,J5,K5,M5,I4,L4,F3,I3,N3,H1|L12,M12,N12,F11,G11,I11,J11,K11,C10,H10,J10,O10,E9,F9,G9,J9,M9,C8,H8,I8,K8,L8,E7,F7,I7,K7,G6,I6,J6,K6,H5,L5,G4,J4,K4,M4,G3,H3,J3,I2||5",
+      "traps": [],
+      "nodes": 0,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-2|E14,E13,B12,C12,D12,F12,H12,I12,J12,L12,C11,F11,G11,K11,B10,C10,E10,I10,C9,G9,I9,K9,D8,E8,F8,H8,K8,M8,C7,H7,J7,K7,N7,B6,C6,D6,E6,G6,H6,K6,A5,F5,H5,I5,N5,F4,G4,L4,M4,C3,D3,F3,I3,L3,E2,G2,I2,J2,G1|D14,F14,C13,H13,E12,G12,K12,D11,E11,H11,I11,J11,D10,G10,H10,J10,A9,D9,E9,F9,H9,M9,B8,C8,G8,I8,D7,E7,F7,G7,I7,M7,A6,F6,I6,J6,M6,C5,D5,E5,J5,K5,L5,M5,D4,E4,H4,I4,J4,K4,E3,G3,H3,J3,D2,F2,H2,K2,D1||5",
+      "traps": [],
+      "nodes": 0,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-3|E8,F8,H7,J7,C6,E6,J6,G5,L5,F4,I4,D3,I3,E2,G2,H2,J1|F7,G6,H6,I6,D5,E5,F5,H5,E4,G4,H4,F3,H3,J3,F2,I2,H1||5",
+      "traps": [],
+      "nodes": 0,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-4|K10,I9,G8,J8,K8,L8,J7,E6,F6,H6,F5,I5|J10,J9,K9,I8,N8,G7,H7,I7,K7,G6,I6,J5|F8>F7|5",
+      "traps": [{ "at": "F8", "white": "F7", "within": 4 }],
+      "nodes": 417,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-5|H12,C11,G11,I11,G10,I10,K10,L10,F9,J9,M9,H8,M8,E7,F7,H7,J7,H6,L6,G5,I5,K5|H11,D10,H10,J10,N10,E9,G9,H9,I9,K9,F8,I8,J8,K8,L8,G7,I7,K7,G6,I6,K6,H5||5",
+      "traps": [],
+      "nodes": 0,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-6|E13,E11,G10,E9,G9,G8,J8,G7,I7,E6,I6,H4|E12,G11,F10,H10,I9,K8,E7,F7,F6,G6,H6,G5|E10>D8,H7>D8,J5>D8,C9>D9,B9>C9,H9>C9,D11>H5|5",
+      "traps": [
+        { "at": "E10", "white": "D8", "within": 3 },
+        { "at": "H7", "white": "D8", "within": 3 },
+        { "at": "J5", "white": "D8", "within": 3 },
+        { "at": "C9", "white": "D9", "within": 4 },
+        { "at": "B9", "white": "C9", "within": 5 },
+        { "at": "H9", "white": "C9", "within": 5 },
+        { "at": "D11", "white": "H5", "within": 5 }
+      ],
+      "nodes": 591696,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-7|D11,E11,H11,G10,D9,B8,E8,F8,H8,I8,F7,I7,E6,F6,G6,I6,M6,F5,J5,H4,J4,G3|F11,C10,E10,F10,I10,F9,J9,C8,G8,K8,G7,H7,J7,L7,D6,H6,E5,H5,I5,K5,F4,H3|D13>F13,D12>F13,D8>F13,D7>F13,A7>F13,G13>C11|5",
+      "traps": [
+        { "at": "D13", "white": "F13", "within": 3 },
+        { "at": "D12", "white": "F13", "within": 3 },
+        { "at": "D8", "white": "F13", "within": 3 },
+        { "at": "D7", "white": "F13", "within": 3 },
+        { "at": "A7", "white": "F13", "within": 5 },
+        { "at": "G13", "white": "C11", "within": 5 }
+      ],
+      "nodes": 25125,
+      "problems": []
+    },
+    {
+      "key": "forbidden-escape-8|G10,F9,G8,H8,E7,G7,H7,I7,G6,H6,I6,J6,G5,F4|E10,F10,H10,I10,J8,F7,J7,F6,K6,H5,J5,K5,G4,E3|L5>K7,I9>L5,I4>I5,J4>I5,I3>I5,K3>I5|5",
+      "traps": [
+        { "at": "L5", "white": "K7", "within": 3 },
+        { "at": "I9", "white": "L5", "within": 3 },
+        { "at": "I4", "white": "I5", "within": 4 },
+        { "at": "J4", "white": "I5", "within": 4 },
+        { "at": "I3", "white": "I5", "within": 4 },
+        { "at": "K3", "white": "I5", "within": 4 }
+      ],
+      "nodes": 3768,
+      "problems": []
+    }
+  ]
+}

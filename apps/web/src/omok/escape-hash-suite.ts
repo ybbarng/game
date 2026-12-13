@@ -20,3 +20,20 @@ export const escapeSourceHash = () => sourceHash(SOURCES);
 
 /** 지문에 든 소스 파일 수(경로를 잘못 적으면 줄어든다) */
 export const escapeSourceCount = () => Object.keys(SOURCES).length;
+
+/** 함정 기록(escape-trap-proof.json)의 결과를 정하는 소스: 엔진 판·금지 판정, 양쪽 모든 수 읽기, 함정 증명 */
+const TRAP_SOURCES: Record<string, string> = import.meta.glob(
+  [
+    "../../../../packages/omok-engine/src/board.ts",
+    "../../../../packages/omok-engine/src/rules.ts",
+    "./forced-win-suite.ts",
+    "./escape-trap-suite.ts",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
+
+/** 함정 기록 소스 지문 */
+export const trapSourceHash = () => sourceHash(TRAP_SOURCES);
+
+/** 함정 기록 지문에 든 소스 파일 수 */
+export const trapSourceCount = () => Object.keys(TRAP_SOURCES).length;

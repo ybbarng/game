@@ -45,6 +45,11 @@ export type OmokPuzzle = {
       aim: string;
       /** 그 넷의 다섯 자리(흑에게 금지라 막을 수 없다) */
       target: string;
+      /**
+       * 빠져나오는 방법에 맞는데 지는 흑 수(함정) 모두와, 그 뒤 백이 반드시 이기는 첫 수 하나, 그 첫 수를 포함해 백이 다섯을
+       * 만드는 수(`within`). 함정 증명 bench(escape-trap.strength.ts)가 escape-trap-proof.json에 남긴다
+       */
+      traps: readonly { at: string; white: string; within: number }[];
     }
   | {
       kind: "pick";
@@ -1725,7 +1730,22 @@ export const FORBIDDEN_PLAY_PUZZLES: readonly Extract<
 // escape.ts `answersByWay`가 판에서 가른다. 주석은 장면이 나온 판(흑-백 컴퓨터 단계/흩어 둔 첫 수/씨앗/둔 수)이다.
 /** 빈칸으로 띄운 자리 이름들 */
 const points = (text: string) => text.split(" ");
-const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
+/** 함정 「흑 수>백 첫 수/백 수」를 빈칸으로 띄운 것 */
+const traps = (text: string) =>
+  text
+    .split(" ")
+    .filter(Boolean)
+    .map((t) => {
+      const [at = "", rest = ""] = t.split(">");
+      const [white = "", within = ""] = rest.split("/");
+      return { at, white, within: Number(within) };
+    });
+const ESCAPE: (Scene & {
+  answers: string[];
+  aim: string;
+  target: string;
+  traps: ReturnType<typeof traps>;
+})[] = [
   // 1-2/6/125/80
   {
     black: points(
@@ -1737,6 +1757,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("J12 H15 I14 H13 I13 L13 N13 O13 L11 N9 O8"),
     aim: "J12",
     target: "J13",
+    traps: [],
   },
   // 1-2/6/384/118
   {
@@ -1749,6 +1770,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("L6 N10 N9 J8 L8 O8 N6 N4 N3"),
     aim: "L6",
     target: "N8",
+    traps: [],
   },
   // 1-2/3/489/34
   {
@@ -1757,6 +1779,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("C5 G10 F9 D7 A6 A4 C4 F1"),
     aim: "C5",
     target: "B5",
+    traps: [],
   },
   // 1-2/6/35/24
   {
@@ -1765,6 +1788,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("E7 I10 F9 H9 D5 C4 F4 F3"),
     aim: "E7",
     target: "F7",
+    traps: traps("F8>F7/4"),
   },
   // 1-2/3/859/44
   {
@@ -1777,6 +1801,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("N6 M11 M10 O9 M6 M5 J4 I3"),
     aim: "N6",
     target: "M7",
+    traps: [],
   },
   // 1-2/6/406/24
   {
@@ -1785,6 +1810,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("F8 D9 J7 K7 K4"),
     aim: "F8",
     target: "F9",
+    traps: traps("E10>D8/3 H7>D8/3 J5>D8/3 C9>D9/4 B9>C9/5 H9>C9/5 D11>H5/5"),
   },
   // 2-2/6/173/44
   {
@@ -1797,6 +1823,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("B10 F12 C9"),
     aim: "B10",
     target: "D10",
+    traps: traps("D13>F13/3 D12>F13/3 D8>F13/3 D7>F13/3 A7>F13/5 G13>C11/5"),
   },
   // 2-2/3/789/28
   {
@@ -1805,6 +1832,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     answers: points("E9"),
     aim: "L5",
     target: "I5",
+    traps: traps("L5>K7/3 I9>L5/3 I4>I5/4 J4>I5/4 I3>I5/4 K3>I5/4"),
   },
 ];
 
@@ -1819,6 +1847,7 @@ export const ESCAPE_PUZZLES: readonly Escape[] = ESCAPE.map((s, i) => ({
   answers: s.answers,
   aim: s.aim,
   target: s.target,
+  traps: s.traps,
 }));
 
 /** 수 배우기 묶음. 쉬운 것부터 */
@@ -1915,7 +1944,7 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     id: "forbidden-escape",
     title: "금지에서 빠져나오기(흑)",
     summary:
-      "내가 흑이에요. 셋·넷은 한 줄에 같은 색 돌이 셋·넷 놓인 모양이에요. 넷 가운데 한 수만 더 두면 다섯이 되는 넷을 「사」라고 하고, 그 한 수를 둘 자리를 다섯 자리라고 해요. 열린 셋은 한 수 더 두면 양쪽 끝이 다 빈 넷이 되는 셋이에요. 흑은 두면 열린 셋이 둘 생기는 자리(3·3)에 둘 수 없어요. 판에는 이런 금지 자리가 ×로 보여요. 그래서 백은 다섯 자리가 흑의 3·3 금지 자리가 되는 사를 노려요. 흑은 백이 그 사를 만들기 전에 판을 바꿔요. 방법은 셋이에요. 하나는 백이 사를 만들 자리를 흑이 먼저 차지하는 것이에요. 또 하나는 금지 자리에 흑이 둘 때 사와 열린 셋이 함께 생기게 바꾸는 것이에요. 이 모양을 4·3이라고 하고, 4·3은 금지가 아니에요. 마지막은 금지 자리의 셋 하나가 열린 넷이 될 수 없게 바꾸는 것이에요. 열린 셋이 하나뿐이면 3·3처럼 보여도 금지가 아니고, 이것을 거짓 금지라고 해요. 이 묶음은 3·3 노림만 다뤄요. 4·4·장목 노림은 바꾸는 꼴이 달라 넣지 않았어요. 다른 곳에 셋을 만들어 금지를 푸는 방법(되살아나는 셋)도 있지만 문제는 없어요. 정답이 여럿이면 어느 것을 두어도 맞아요.",
+      "내가 흑이에요. 한 줄에 같은 색 돌이 세 개 놓인 모양을 셋, 네 개 놓인 모양을 넷이라고 해요. 한 수만 더 두면 다섯이 되는 넷을 「사」라고 하고, 그 한 수를 둘 자리를 다섯 자리라고 해요. 열린 셋은 한 수 더 두면 양쪽 끝이 다 빈 넷이 되는 셋이에요. 흑은 두면 열린 셋이 두 개 생기는 자리(3·3)에 둘 수 없고, 이런 금지 자리는 판에 ×로 보여요. 그래서 백은 다섯 자리가 흑의 3·3 자리인 사를 노려요. 흑이 미리 막는 방법은 세 가지예요. 첫째, 백이 사를 만들 자리를 먼저 차지해요. 둘째, 그 3·3 자리에 흑이 둘 때 사와 열린 셋이 함께 생기게 바꿔요. 이 모양을 4·3이라고 하고, 4·3은 금지가 아니에요. 셋째, 그 자리의 열린 셋 하나가 열린 넷이 될 수 없게 바꿔요. 열린 셋이 하나뿐이면 금지가 아니고, 이것을 거짓 금지라고 해요. 방법에 맞는 수라도 백이 다른 곳에 새 사를 만들어 이길 수 있어요. 그 수 뒤에 백이 어디에 둘지까지 읽어 봐요. 「다섯 번 안에」처럼 셀 때는 백이 두는 수만 세요. 이 묶음에서 다루지 않는 것도 있어요. 흑은 두면 사가 두 개 생기는 자리(4·4)와 돌이 여섯 넘게 이어지는 자리(장목)에도 둘 수 없지만, 그런 자리를 노리는 판은 막는 꼴이 달라 이 묶음에 넣지 않았어요. 다른 곳에 열린 셋을 만들어 백이 그것을 막는 동안 금지를 풀어 막혔던 셋을 다시 쓰는 방법(되살아나는 셋)도 있지만, 이 묶음에는 그런 문제가 없어요. 정답이 여럿이면 어느 것을 두어도 맞아요.",
     prompt:
       "흑 차례예요. 백이 다섯 번 두는 동안 다섯을 만들지 못하게 하는 자리에 두세요.",
     hint: "백이 바로 두면 사를 만들 수 있는 자리가 어디인지, 그 사의 다섯 자리가 흑에게 금지 자리인지부터 봐요.",
