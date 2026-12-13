@@ -5,19 +5,24 @@
  * 판 수는 `FLOOR_GAMES`(기본 300000). 10만 판이면 기록과 같은 첫 시드, 그보다 많으면 셋이서·넷이서 첫 시드를 1,000,000·1,300,000으로
  * 옮겨 판 번호가 인원끼리 겹치지 않게 한다.
  *
- * 둘을 잰다.
+ * `FLOOR_SEARCH=1`로 둘을 잰다.
  * - 모든 넷: 후보(`collectFloor`)에서 문제로 내는 개념만, 정답이 내가 혼자 모으는 약의 카드인 장면을 빼고, 예외 없이 모든 지름길로
  *   기준(넷의 3분의 2 미만)을 지키는 넷이 있는지 모두 센다. 모든 후보에서 「피한다 ribbon」이 1/3 이상(보기가 넷까지)이라 넷은 그 값이 1 아래인
  *   후보를 셋 넘게 써야 하니, 그런 후보 셋에 아무 후보 하나를 더한 넷을 모두 본다. 가장 덜 맞히는 넷과 그 넷을 막는 지름길을 찍는다.
  * - 갈림 꼴: 굴려 보기 전에 이 개념이 갈리는 곳마다 정답과 모르는 판정의 카드 종류를 센다. 모르는 판정이 띠를 두지 않거나
  *   정답이 띠인 꼴만 굴려 보고, 정답이 내가 모으는 약의 카드인지 함께 찍는다.
+ *
+ * 장면 꼴을 바꿔 보는 셈 둘(2026-12-14).
+ * - `FLOOR_WIDE=1 FLOOR_POOL=<파일>`: 보기를 둘에서 넷까지, 손패의 다른 카드 수(바닥 카드를 먹는 수도)를 골라 더한 꼴마다 후보로 모아
+ *   파일에 둔다(`collectWide`, 30만 판이면 약 36분). 개념이 갈리는 장면 가운데 먹을 수 있는 수가 있는 장면 수와 keep 하한도 찍는다.
+ * - `FLOOR_ANALYZE=1 FLOOR_POOL=<파일> FLOOR_NS=2,3,4,5,6`: 그 후보로 문제 수마다 모든 묶음을 보아(한 판에 하나, 가지치기로 끝까지),
+ *   가장 센 지름길이 가장 작은 묶음과 기준을 지나는 묶음 수를 찍는다(수 초).
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 import { YAK_CARDS } from "@game/minhwatu-engine";
 import { describe, it } from "vitest";
 
-import { pickCombo } from "@/hwatu/learn/strategy-combo-suite";
 import {
   broughtShortcuts,
   cardKind,
@@ -38,23 +43,18 @@ import {
   floorSelector,
   keepBound,
 } from "./floor-select-suite";
-import {
-  FLOOR_LESSON_ID,
-  floorShortcutHits,
-  floorShortcuts,
-} from "./strategy-quiz";
+import { FLOOR_LESSON_ID, floorShortcuts } from "./strategy-quiz";
 import { capturesOf, type Move, type YakScene } from "./yak-quiz";
 
 declare const console: { log(...args: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
 
 const ON = process.env.FLOOR_SEARCH === "1";
-/** 보기 꼴을 넓힌 찾기(`FLOOR_VARIANTS=1`). `FLOOR_POOL`에 경로를 주면 모은 후보를 그 파일에 두고, 있으면 다시 읽는다 */
-const VARIANTS = process.env.FLOOR_VARIANTS === "1";
+/** 보기 꼴을 넓혀 후보를 모아 `FLOOR_POOL` 파일에 둔다(`FLOOR_WIDE=1`) */
+const WIDE = process.env.FLOOR_WIDE === "1";
 const POOL_FILE = process.env.FLOOR_POOL;
-/** 모은 후보 파일(`FLOOR_POOL`)로 보기 꼴을 더 넓혀 보는 셈(`FLOOR_ANALYZE=1`, 굴려 보기를 다시 하지 않는다) */
+/** `FLOOR_POOL` 파일의 후보로 문제 수(`FLOOR_NS`)마다 모든 묶음을 센다(`FLOOR_ANALYZE=1`, 굴려 보기를 다시 하지 않는다) */
 const ANALYZE = process.env.FLOOR_ANALYZE === "1";
-const SEARCH = Number(process.env.FLOOR_LIMIT ?? 50_000_000);
 const GAMES = Number(process.env.FLOOR_GAMES ?? 300_000);
 const moved = GAMES > Math.max(...FLOOR_SELECT.tables.map((t) => t.games));
 const P: FloorSelectParams = {
@@ -71,139 +71,88 @@ const yakCard = (id: string) =>
   Object.values(YAK_CARDS).some((cs) => cs.includes(id));
 const since = (t0: number) => `${Math.round((performance.now() - t0) / 1000)}s`;
 
+/** 넓힌 보기 수: 둘에서 넷 */
+const WIDE_OPTIONS = 4;
+
 /**
- * 모은 후보(`FLOOR_POOL`)의 정답·모르는 판정 수에, 바닥 카드를 먹는 수까지 넣어 다른 카드 수를 하나·둘 더한 보기 꼴 모두.
- * 굴려 보기는 후보에 든 모든 수의 값을 다시 쓰고, 개념 짝(`splitting`)과 굴려 보기 기준을 저마다 다시 본다
+ * 넓힌 보기 꼴 모두: 정답·모르는 판정의 수에, 손패의 다른 카드 수(바닥 카드를 먹는 수도 넣는다)를 하나도 안 더하거나 넷이 될
+ * 때까지 골라 더한 것. 단원의 보기 꼴(`floorOptionsOf`: 바닥에 두는 다른 수 가운데 아는 판정 값이 큰 하나)보다 넓다
  */
-function widened(
-  pool: readonly FloorCandidate[],
-  params: FloorSelectParams,
-  captures: boolean,
-): FloorCandidate[] {
-  const sel = floorSelector(params);
-  const seen = new Set<string>();
-  const out: FloorCandidate[] = [];
-  const why = new Map<string, number>();
-  const note = (k: string) => why.set(k, (why.get(k) ?? 0) + 1);
-  for (const c of pool) {
-    if (c.concept !== FLOOR_TAUGHT || answerKeeps(c)) continue;
-    const [answer, naive] = c.options as [Move, Move];
-    const key = `${c.game}/${c.turn}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const rest = sel
-      .moves(c.scene)
-      .filter(
-        (m) =>
-          m.card !== answer.card &&
-          m.card !== naive.card &&
-          (captures || capturesOf(c.scene, m).length === 0),
-      );
-    const sets: Move[][] = [[]];
-    for (let i = 0; i < rest.length; i++) {
-      sets.push([rest[i] as Move]);
-      for (let j = i + 1; j < rest.length; j++)
-        if ((rest[i] as Move).card !== (rest[j] as Move).card)
-          sets.push([rest[i] as Move, rest[j] as Move]);
+function wideOptions(
+  answer: Move,
+  naive: Move,
+  moves: readonly Move[],
+): Move[][] {
+  const rest = moves.filter(
+    (m) => m.card !== answer.card && m.card !== naive.card,
+  );
+  const out: Move[][] = [];
+  const grow = (from: number, picked: Move[]) => {
+    out.push([answer, naive, ...picked]);
+    if (picked.length === WIDE_OPTIONS - 2) return;
+    for (let i = from; i < rest.length; i++) {
+      const m = rest[i] as Move;
+      if (picked.some((p) => p.card === m.card)) continue;
+      grow(i + 1, [...picked, m]);
     }
-    for (const extra of sets) {
-      const options = [answer, naive, ...extra];
-      const eats = extra.some((m) => capturesOf(c.scene, m).length > 0);
-      const sp = sel.splitting(c.scene, options);
-      if (sp.length !== 1 || sp[0] !== FLOOR_TAUGHT) {
-        if (eats) note(`먹는 수: 개념 짝 ${sp.join("+") || "없음"}`);
-        continue;
-      }
-      if (!sel.passes(c.comparison, options, FLOOR_TAUGHT)) {
-        if (eats) note("먹는 수: 굴려 보기 기준");
-        continue;
-      }
-      out.push({ ...c, options });
-    }
-  }
-  if (captures)
-    console.log(
-      `  먹는 수를 더한 꼴이 빠진 까닭 ${JSON.stringify([...why].sort())}`,
-    );
+  };
+  grow(0, []);
   return out;
 }
 
-describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일 때만)", () => {
-  it.runIf(ANALYZE)(
-    "모은 후보에 바닥 카드를 먹는 보기를 섞어 예외 없이 묶음 넷을 찾는다",
-    () => {
-      const t0 = performance.now();
-      const params: FloorSelectParams = { ...FLOOR_SELECT, tables: P.tables };
-      const pool: FloorCandidate[] = JSON.parse(
-        readFileSync(POOL_FILE as string, "utf8"),
-      );
-      for (const captures of [false, true]) {
-        const cands = widened(pool, params, captures);
-        const tally = new Map<string, number>();
-        for (const c of cands) {
-          const eats = c.options.filter(
-            (o) => capturesOf(c.scene, o).length > 1,
-          ).length;
-          const k = `보기 ${c.options.length}(먹는 수 ${eats})`;
-          tally.set(k, (tally.get(k) ?? 0) + 1);
-        }
-        console.log(
-          `먹는 수 ${captures ? "섞음" : "안 섞음"}: 후보 ${cands.length}개 ${JSON.stringify([...tally].sort())}`,
-        );
-        const ribbon = (c: FloorCandidate) =>
-          floorShortcutHits([
-            { options: c.options, at: 0, scene: c.scene },
-          ]).get("피한다 ribbon") ?? 1;
-        const half = cands.filter((c) => ribbon(c) <= 0.5);
-        console.log(
-          `  「피한다 ribbon」이 1/2 이하인 후보 ${half.length}개(판 ${new Set(half.map((c) => c.game)).size}개)`,
-        );
-        const order = cands
-          .map((c) => {
-            const h = floorShortcutHits([
-              { options: c.options, at: 0, scene: c.scene },
-            ]);
-            let s = 0;
-            for (const v of h.values()) s += v * v;
-            return { c, s };
-          })
-          .sort(
-            (a, b) => a.s - b.s || a.c.game - b.c.game || a.c.turn - b.c.turn,
-          )
-          .map(({ c }) => c);
-        const r = pickCombo(
-          floorSelector(params, [FLOOR_TAUGHT]),
-          order,
-          { searchLimit: SEARCH, more: floorShortcuts, brought: capturesOf },
-          (line) => {
-            if (!line.startsWith("찾는 중")) console.log(line);
-          },
-        );
-        console.log(
-          `  찾음 ${r.problems ? r.problems.map((x) => `${x.game}/${x.turn} ${x.options.map((o) => o.card).join(",")}`).join(" | ") : "없음"}, 본 수 ${r.checks}, ${since(t0)}`,
-        );
-        if (r.problems)
-          for (const [n, v] of [...floorShortcutHits(r.problems)]
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 6))
-            console.log(`    ${v.toFixed(3)} ${n}`);
+/**
+ * 넓힌 후보 모으기: 단원의 후보 모으기(`collectFloor`)와 같은 장면·판정·개념 짝·굴려 보기 기준을, 넓힌 보기 꼴마다 따로 본다
+ * (한 장면의 모든 수를 굴리는 것은 한 번만). 보기는 정답·모르는 판정의 수가 바닥에 둘 때만 쓴다(단원 물음 「어느 카드를 바닥에
+ * 둘까」). 이 개념이 갈리는 장면 가운데 바닥 카드를 먹을 수 있는 수가 있는 장면 수도 센다
+ */
+function collectWide(
+  params: FloorSelectParams,
+  log: (line: string) => void,
+): { pool: FloorCandidate[]; splitScenes: number; eatScenes: number } {
+  const t0 = performance.now();
+  const sel = floorSelector(params);
+  const pool: FloorCandidate[] = [];
+  let splitScenes = 0;
+  let eatScenes = 0;
+  let rolled = 0;
+  for (const played of floorScenes(params.tables)) {
+    if (sel.sceneProblems(played.scene).length > 0) continue;
+    const splits = sel.splits(played.scene);
+    if (splits.length === 0) continue;
+    const moves = sel.moves(played.scene);
+    splitScenes++;
+    if (moves.some((m) => capturesOf(played.scene, m).length > 0)) eatScenes++;
+    let compared: FloorCandidate["comparison"] | null = null;
+    for (const split of splits) {
+      for (const options of wideOptions(split.answer, split.naive, moves)) {
+        const sp = sel.splitting(played.scene, options);
+        if (sp.length !== 1 || sp[0] !== split.concept) continue;
+        if (compared === null && ++rolled % 500 === 0)
+          log(`후보 모으는 중: 굴려 본 장면 ${rolled}개, ${since(t0)}`);
+        compared ??= sel.compare(played.scene, moves, played.game);
+        if (!sel.passes(compared, options, split.concept)) continue;
+        pool.push({
+          game: played.game,
+          turn: played.turn,
+          concept: split.concept,
+          scene: played.scene,
+          options,
+          comparison: compared,
+        });
       }
-    },
-  );
+    }
+  }
+  return { pool, splitScenes, eatScenes };
+}
 
+describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일 때만)", () => {
   it.runIf(ON)("기준을 지키는 넷이 있는지 모든 넷을 본다", () => {
     const t0 = performance.now();
     let seen = 0;
-    // `FLOOR_POOL`에 모은 후보가 있으면 다시 쓴다(보기 꼴 찾기가 같은 판 수로 모은 것)
-    const pool: FloorCandidate[] =
-      POOL_FILE && existsSync(POOL_FILE)
-        ? JSON.parse(readFileSync(POOL_FILE, "utf8"))
-        : collectFloor(P, () => {
-            if (++seen % 500 === 0)
-              console.log(
-                `후보 모으는 중: 굴려 본 장면 ${seen}개, ${since(t0)}`,
-              );
-          });
+    const pool = collectFloor(P, () => {
+      if (++seen % 500 === 0)
+        console.log(`후보 모으는 중: 굴려 본 장면 ${seen}개, ${since(t0)}`);
+    });
     const feed = pool.filter(
       (c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c),
     );
@@ -432,59 +381,26 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     }
   });
 
-  it.runIf(VARIANTS)("보기 꼴을 넓힌 후보로 예외 없이 묶음 넷을 찾는다", () => {
+  it.runIf(WIDE)("보기 꼴을 넓혀 후보를 모아 파일에 둔다", () => {
+    if (!POOL_FILE) throw new Error("FLOOR_POOL에 후보를 둘 경로를 준다");
     const t0 = performance.now();
-    const params: FloorSelectParams = { ...FLOOR_SELECT, tables: P.tables };
-    let seen = 0;
-    const pool: FloorCandidate[] =
-      POOL_FILE && existsSync(POOL_FILE)
-        ? JSON.parse(readFileSync(POOL_FILE, "utf8"))
-        : collectFloor(params, () => {
-            if (++seen % 2000 === 0)
-              console.log(`후보 모으는 중: ${seen}줄, ${since(t0)}`);
-          });
-    if (POOL_FILE && !existsSync(POOL_FILE))
-      writeFileSync(POOL_FILE, JSON.stringify(pool));
+    const { pool, splitScenes, eatScenes } = collectWide(P, (line) =>
+      console.log(line),
+    );
+    writeFileSync(POOL_FILE, JSON.stringify(pool));
     const sizes = new Map<string, number>();
     for (const c of pool) {
-      const k = `${c.concept} ${c.scene.captured.length}명 보기 ${c.options.length}`;
+      const eats = c.options.filter(
+        (o) => capturesOf(c.scene, o).length > 0,
+      ).length;
+      const k = `${c.concept} ${c.scene.captured.length}명 보기 ${c.options.length} 먹는 수 ${eats}`;
       sizes.set(k, (sizes.get(k) ?? 0) + 1);
     }
-    console.log(`후보 ${pool.length}개, ${since(t0)}`);
+    console.log(
+      `후보 ${pool.length}개, 개념이 갈리는 장면 ${splitScenes}개 가운데 바닥 카드를 먹을 수 있는 수가 있는 장면 ${eatScenes}개, ${since(t0)}`,
+    );
     for (const [k, v] of [...sizes].sort()) console.log(`  ${k}: ${v}`);
     console.log(`keep 하한 ${JSON.stringify(keepBound(pool))}`);
-    const sel = floorSelector(params, [FLOOR_TAUGHT]);
-    const cands = pool
-      .filter((c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c))
-      .map((c) => {
-        const h = floorShortcutHits([
-          { options: c.options, at: 0, scene: c.scene },
-        ]);
-        let top = 0;
-        for (const v of h.values()) top += v * v;
-        return { c, top };
-      })
-      .sort(
-        (a, b) => a.top - b.top || a.c.game - b.c.game || a.c.turn - b.c.turn,
-      )
-      .map(({ c }) => c);
-    console.log(
-      `문제 개념 후보 ${cands.length}개, 판 ${new Set(cands.map((c) => c.game)).size}개`,
-    );
-    const r = pickCombo(
-      sel,
-      cands,
-      { searchLimit: SEARCH, more: floorShortcuts, brought: capturesOf },
-      (line) => console.log(line),
-    );
-    console.log(
-      `찾음 ${r.problems ? r.problems.map((x) => `${x.game}/${x.turn} 보기 ${x.options.length}`).join(", ") : "없음"}, 본 수 ${r.checks}, 다 찬 조합 ${r.leaves}, 상한 멈춤 ${r.stopped}, ${since(t0)}`,
-    );
-    if (r.problems) {
-      const hits = floorShortcutHits(r.problems);
-      for (const [n, v] of [...hits].sort((a, b) => b[1] - a[1]).slice(0, 6))
-        console.log(`  ${v.toFixed(3)} ${n}`);
-    }
   });
 
   it.runIf(ON)("굴려 보기 전 갈림 꼴을 세고 드문 꼴만 굴려 본다", () => {
