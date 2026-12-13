@@ -142,10 +142,16 @@ export function tacticSuite(
       it("기물 셈 기록은 지금 소스 지문과 문제 판·정답·주된 수순으로 센 것이다", () => {
         expect(tacticsMaterialSourceCount()).toBe(4);
         expect(MATERIAL_CHECKED.source).toBe(tacticsMaterialSourceHash());
-        const now = rows.map(([, p]) => [p.id, p.fen, p.solution, p.line]);
+        const now = rows.map(([, p]) => [
+          p.id,
+          p.fen,
+          p.solution,
+          p.line,
+          p.more ?? null,
+        ]);
         const recorded = rows.map(([id]) => {
           const c = MATERIAL_CHECKED.cases.find((x) => x.id === id);
-          return [id, c?.fen, c?.solution, c?.line];
+          return [id, c?.fen, c?.solution, c?.line, c?.more];
         });
         expect(recorded).toEqual(now);
       });
@@ -160,13 +166,26 @@ export function tacticSuite(
           expect(c?.problems).toEqual([]);
           // 해설이 자료의 주된 수순을 한 줄로 말한다(탐색 없이 셀 수 있어 여기서 본다)
           const { position } = puzzleState(p);
+          const text = explainTactic(
+            position,
+            solutionMove(p),
+            p.tactic,
+            p.line,
+            p.more,
+          );
           expect(
-            explainTactic(position, solutionMove(p), p.tactic, p.line).some(
+            text.some(
               (t) =>
                 t.includes(`(${p.line?.[0]})`) &&
                 t.includes(p.line?.[1] ?? "?"),
             ),
           ).toBe(true);
+          // 흑이 되찾는 수와 다른 받기도 해설이 수로 말한다(자료가 탐색과 같은지는 기록의 `problems`가 본다)
+          const said = [
+            ...(p.more?.regain ?? []),
+            ...(p.more?.others ?? []).map(([r]) => r),
+          ].filter((san) => !text.join(" ").includes(san));
+          expect(said).toEqual([]);
         },
       );
 

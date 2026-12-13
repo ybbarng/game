@@ -1,11 +1,12 @@
 {
-  "source": "1d0c0ae5ff82bddb",
+  "source": "d2304d01472250ad",
   "cases": [
     {
       "id": "fork-1",
       "fen": "7k/8/8/Pp1Q4/8/1K1n4/3p4/5b2 w - - 0 30",
       "solution": "Qh1+",
       "line": ["Kg7", "Qxf1", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -14,6 +15,7 @@
       "fen": "8/7k/7r/1N6/5b2/2K2B2/Q7/8 w - - 0 30",
       "solution": "Qf7+",
       "line": ["Kh8", "Qxf4"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -22,6 +24,7 @@
       "fen": "5R2/8/B2nk1q1/8/8/5K2/6NR/8 w - - 0 30",
       "solution": "Nf4+",
       "line": ["Ke5", "Nxg6+", "every"],
+      "more": null,
       "gain": 900,
       "problems": []
     },
@@ -30,6 +33,7 @@
       "fen": "8/1k6/8/6p1/6rb/8/1P1Q4/5K2 w - - 0 30",
       "solution": "Qd7+",
       "line": ["Kb6", "Qxg4", "every"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -38,6 +42,7 @@
       "fen": "4n3/5b2/2k5/8/6p1/1P1R1NK1/7P/8 w - - 0 30",
       "solution": "Ne5+",
       "line": ["Kc5", "Nxf7", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -46,6 +51,7 @@
       "fen": "1KN1B3/5p2/2Q2R2/8/8/k6q/8/8 w - - 0 30",
       "solution": "Rf3+",
       "line": ["Qxf3", "Qxf3+"],
+      "more": { "others": [["Kb2", "Rxh3"], ["Ka2", "#"], ["Kb4", "#"]] },
       "gain": 500,
       "problems": []
     },
@@ -54,6 +60,7 @@
       "fen": "8/8/n5k1/8/1R1N4/8/Kp6/8 w - - 0 30",
       "solution": "Rb6+",
       "line": ["Kh5", "Rxa6", "every"],
+      "more": null,
       "gain": 420,
       "problems": []
     },
@@ -62,6 +69,7 @@
       "fen": "1q5k/8/1N5n/3B4/8/8/5K1N/2R5 w - - 0 30",
       "solution": "Rc8+",
       "line": ["Qxc8", "Nxc8"],
+      "more": { "others": [["Kh7", "Rxb8"], ["Kg7", "Rxb8"], ["Ng8", "Rxb8"]] },
       "gain": 400,
       "problems": []
     },
@@ -70,6 +78,7 @@
       "fen": "8/2b4k/8/3b4/8/R4p2/5R2/2K5 w - - 0 30",
       "solution": "Ra7",
       "line": ["Kh6", "Rxc7", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -78,6 +87,7 @@
       "fen": "3bk3/5b2/8/8/8/6K1/8/2RR4 w - - 0 30",
       "solution": "Rc8",
       "line": ["Kf8", "Rcxd8+", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -86,6 +96,7 @@
       "fen": "8/8/2k2n2/4p3/6R1/6P1/7K/8 w - - 0 30",
       "solution": "Rg6",
       "line": ["Kd6", "Rxf6+", "every"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -94,6 +105,7 @@
       "fen": "4kq2/8/8/p7/4P2R/7R/1K6/5n1B w - - 0 30",
       "solution": "Rh8",
       "line": ["Qxh8+", "Rxh8+", "some"],
+      "more": null,
       "gain": 400,
       "problems": []
     },
@@ -102,6 +114,7 @@
       "fen": "4n3/8/6k1/8/8/K7/4P1n1/2R5 w - - 0 30",
       "solution": "Rg1",
       "line": ["Nf6", "Rxg2+", "every"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -110,6 +123,7 @@
       "fen": "6k1/4p3/8/6nP/8/R7/2K5/8 w - - 0 30",
       "solution": "Rg3",
       "line": ["Kh8", "Rxg5", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -118,6 +132,7 @@
       "fen": "2R5/1p3K2/8/3n3k/8/8/3P4/8 w - - 0 30",
       "solution": "Rc5",
       "line": ["b6", "Rxd5+", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -126,6 +141,7 @@
       "fen": "8/6k1/8/8/8/2q5/8/1KBB4 w - - 0 30",
       "solution": "Bb2",
       "line": ["Qxb2+", "Kxb2", "some"],
+      "more": null,
       "gain": 570,
       "problems": []
     },
@@ -134,6 +150,7 @@
       "fen": "3kq3/8/3p2PQ/3P4/8/8/1R6/3K4 w - - 0 30",
       "solution": "Rb8+",
       "line": ["Kd7", "Rxe8"],
+      "more": { "regain": ["Kxe8"] },
       "gain": 900,
       "problems": []
     },
@@ -142,6 +159,7 @@
       "fen": "8/4Q3/K7/8/5k1P/8/3b4/8 w - - 0 30",
       "solution": "Qg5+",
       "line": ["Kf3", "Qxd2", "every"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -150,6 +168,7 @@
       "fen": "8/8/1B3k2/8/5p1r/2N5/4K1b1/1N6 w - - 0 30",
       "solution": "Bd8+",
       "line": ["Kg6", "Bxh4", "every"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -158,6 +177,7 @@
       "fen": "5bq1/8/1B1k4/5Q2/8/P5p1/1n2K3/7R w - - 0 30",
       "solution": "Bc5+",
       "line": ["Kc6", "Bxf8", "every"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -166,6 +186,7 @@
       "fen": "8/8/3b1p2/7Q/5k2/8/R5K1/8 w - - 0 30",
       "solution": "Qh2+",
       "line": ["Kg4", "Qxd6", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -174,6 +195,7 @@
       "fen": "6q1/6k1/2P5/8/3N4/7K/7R/5B2 w - - 0 30",
       "solution": "Rg2+",
       "line": ["Kh7", "Rxg8", "every"],
+      "more": null,
       "gain": 1200,
       "problems": []
     },
@@ -182,6 +204,7 @@
       "fen": "8/K7/5Q2/8/8/4k1P1/4r3/6q1 w - - 0 30",
       "solution": "Qb6+",
       "line": ["Kf3", "Qxg1"],
+      "more": null,
       "gain": 800,
       "problems": []
     },
@@ -190,6 +213,7 @@
       "fen": "8/k7/8/8/7p/r1B1RR2/8/3K4 w - - 0 30",
       "solution": "Bd4+",
       "line": ["Kb7", "Rxa3", "every"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -198,6 +222,7 @@
       "fen": "6K1/3R4/8/1P6/1r1N4/3k4/n6q/3B4 w - - 0 30",
       "solution": "Nf3+",
       "line": ["Ke3", "Nxh2", "some"],
+      "more": { "regain": ["Rxb5"] },
       "gain": 800,
       "problems": []
     },
@@ -206,6 +231,7 @@
       "fen": "8/5k2/2R5/4p3/2N3nP/3R4/2q5/7K w - - 0 30",
       "solution": "Nd6+",
       "line": ["Kg7", "Rxc2", "every"],
+      "more": null,
       "gain": 900,
       "problems": []
     },
@@ -214,6 +240,7 @@
       "fen": "7r/6k1/4KN2/q1BR4/8/1P4N1/3r4/8 w - - 0 30",
       "solution": "Bf8+",
       "line": ["Kxf8", "Rxa5", "every"],
+      "more": null,
       "gain": 570,
       "problems": []
     },
@@ -222,6 +249,7 @@
       "fen": "8/1R3Bk1/2p5/8/5P2/3q2p1/8/2K5 w - - 0 30",
       "solution": "Bc4+",
       "line": ["Kf6", "Bxd3"],
+      "more": null,
       "gain": 400,
       "problems": []
     },
@@ -230,6 +258,7 @@
       "fen": "8/q7/8/4Pk2/2N2r2/2K5/B7/R7 w - - 0 30",
       "solution": "Bb1+",
       "line": ["Kg5", "Rxa7", "some"],
+      "more": null,
       "gain": 900,
       "problems": []
     },
@@ -238,6 +267,7 @@
       "fen": "B2k4/8/1R2P3/B4r2/8/6r1/8/1K4n1 w - - 0 30",
       "solution": "Rb5+",
       "line": ["Ke7", "Rxf5"],
+      "more": { "regain": ["Kxe6"] },
       "gain": 400,
       "problems": []
     },
@@ -246,6 +276,7 @@
       "fen": "6K1/8/b5k1/8/8/4R3/4rB2/4n3 w - - 0 30",
       "solution": "Rxe2",
       "line": ["Bxe2", "Bxe1", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -254,6 +285,7 @@
       "fen": "8/8/5bk1/2n5/7r/6K1/5R2/N7 w - - 0 30",
       "solution": "Rxf6+",
       "line": ["Kxf6", "Kxh4", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -262,6 +294,7 @@
       "fen": "3KR3/8/p7/8/4r1nR/1kn5/8/8 w - - 0 30",
       "solution": "Rxe4",
       "line": ["Nxe4", "Rxg4"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -270,6 +303,7 @@
       "fen": "6k1/8/8/4rb2/1P3N2/K2n4/1Q6/4B3 w - - 0 30",
       "solution": "Nxd3",
       "line": ["Rb5", "Nf2", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -278,6 +312,7 @@
       "fen": "8/2N5/8/3K3P/3bB1k1/5n2/7r/8 w - - 0 30",
       "solution": "Bxf3+",
       "line": ["Kxf3", "Kxd4"],
+      "more": { "regain": ["Rxh5"] },
       "gain": 220,
       "problems": []
     },
@@ -286,6 +321,7 @@
       "fen": "r7/8/8/4kp1K/P2n4/4B3/2b5/2Q5 w - - 0 30",
       "solution": "Bxd4+",
       "line": ["Kxd4", "Qxc2", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -294,6 +330,7 @@
       "fen": "2R5/B7/3b4/1k6/8/3n4/2n5/2r2RK1 w - - 0 30",
       "solution": "Rxc1",
       "line": ["Nxc1", "Rxc2"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -302,6 +339,7 @@
       "fen": "1r6/2Nn1nK1/8/8/Q7/1q1r4/3k4/8 w - - 0 30",
       "solution": "Qxb3",
       "line": ["Rbxb3", "Kxf7", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -310,6 +348,7 @@
       "fen": "8/5N2/1n3R2/1R6/k1n5/6K1/1r6/8 w - - 0 30",
       "solution": "Rxb2",
       "line": ["Nxb2", "Rxb6"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -318,6 +357,7 @@
       "fen": "R7/7k/3R4/r4q2/8/2P5/8/5bK1 w - - 0 30",
       "solution": "Rxa5",
       "line": ["Qxa5", "Kxf1"],
+      "more": { "regain": ["Qxc3"] },
       "gain": 230,
       "problems": []
     },
@@ -326,6 +366,7 @@
       "fen": "3q4/1k6/2Rr3B/6n1/5K2/8/7P/8 w - - 0 30",
       "solution": "Rxd6",
       "line": ["Qxd6+", "Kxg5"],
+      "more": { "regain": ["Qxh2"] },
       "gain": 220,
       "problems": []
     },
@@ -334,6 +375,7 @@
       "fen": "1Q6/1n5k/6b1/pr1n4/8/K1P5/R5B1/8 w - - 0 30",
       "solution": "Bxd5",
       "line": ["Kh6", "Bxb7"],
+      "more": { "close": true },
       "gain": 640,
       "problems": []
     },
@@ -342,6 +384,7 @@
       "fen": "8/3B4/6n1/3rR1K1/1k1Bb3/8/8/8 w - - 0 30",
       "solution": "Rxd5",
       "line": ["Bxd5", "Kxg6"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -350,6 +393,7 @@
       "fen": "8/8/5b2/2K2Q2/1n6/r2R3B/1q1n4/k7 w - - 0 30",
       "solution": "Rxa3+",
       "line": ["Qxa3", "Qxf6+"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -358,6 +402,7 @@
       "fen": "qr1n3R/8/1r6/7P/1k1B4/8/Q4N2/4K3 w - - 0 30",
       "solution": "Qxa8",
       "line": ["Rxa8", "Bxb6", "some"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -366,6 +411,7 @@
       "fen": "5R1K/4r2b/1p6/6P1/B6B/7k/8/4n3 w - - 0 30",
       "solution": "Bxe1",
       "line": ["Rxe1", "Kxh7", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -374,6 +420,11 @@
       "fen": "3K4/8/1B3R2/7N/8/P2bb2q/8/3B3k w - - 0 30",
       "solution": "Bf3+",
       "line": ["Qxf3", "Rxf3"],
+      "more": {
+        "regain": ["Bxb6+"],
+        "close": true,
+        "others": [["Qg2", "Bxg2+"], ["Kg1", "Bxe3+"], ["Kh2", "Bxe3"]]
+      },
       "gain": 240,
       "problems": []
     },
@@ -382,6 +433,7 @@
       "fen": "6B1/7K/R7/Nk6/q4n2/6B1/1r6/8 w - - 0 30",
       "solution": "Bc4+",
       "line": ["Kc5", "Bxf4"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -390,6 +442,7 @@
       "fen": "8/8/8/5PR1/3k2n1/4p3/8/2Nq2NK w - - 0 30",
       "solution": "Ne2+",
       "line": ["Ke5", "Rxg4"],
+      "more": { "regain": ["Kxf5"] },
       "gain": 220,
       "problems": []
     },
@@ -398,6 +451,7 @@
       "fen": "4B3/2b4q/3N3k/2RKp3/8/2P5/8/7r w - - 0 30",
       "solution": "Nf7+",
       "line": ["Kh5", "Rxc7", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -406,6 +460,7 @@
       "fen": "8/4N3/3NnR2/k7/6R1/8/q3B1p1/4K3 w - - 0 30",
       "solution": "Nc4+",
       "line": ["Kb5", "Rxe6", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -414,6 +469,7 @@
       "fen": "q7/8/p7/2k2K2/8/5n2/P4N2/3Q4 w - - 0 30",
       "solution": "Ne4+",
       "line": ["Kc4", "Qxf3", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -422,6 +478,7 @@
       "fen": "2K4b/7p/5k2/8/4q1P1/1R4Q1/6n1/8 w - - 0 30",
       "solution": "Rf3+",
       "line": ["Kg5", "Qxg2"],
+      "more": { "regain": ["Qxg4+"] },
       "gain": 220,
       "problems": []
     },
@@ -430,6 +487,7 @@
       "fen": "7n/2R5/1B3K2/4r3/4N3/8/k7/q4b2 w - - 0 30",
       "solution": "Nc3+",
       "line": ["Kb2", "Kxe5", "some"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -438,6 +496,7 @@
       "fen": "2n5/1K6/8/2k3Br/8/2P5/8/8 w - - 0 30",
       "solution": "Be3+",
       "line": ["Kc4", "Kxc8"],
+      "more": { "regain": ["Kxc3"] },
       "gain": 220,
       "problems": []
     },
@@ -446,6 +505,7 @@
       "fen": "8/6k1/2KN4/1Q4B1/3b4/2n1R1q1/6P1/8 w - - 0 30",
       "solution": "Qb7+",
       "line": ["Kg6", "Rxg3"],
+      "more": null,
       "gain": 1230,
       "problems": []
     },
@@ -454,6 +514,7 @@
       "fen": "5B2/1R6/qnK5/8/8/8/8/4k3 w - - 0 30",
       "solution": "Bb4+",
       "line": ["Kf1", "Rxb6", "every"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -462,6 +523,7 @@
       "fen": "8/q7/8/7B/5k1N/2K3n1/R3Q3/8 w - - 0 30",
       "solution": "Qg4+",
       "line": ["Ke5", "Rxa7"],
+      "more": { "regain": ["Nxh5", "Qxh5+"] },
       "gain": 1220,
       "problems": []
     },
@@ -470,6 +532,7 @@
       "fen": "1n3K2/7r/R7/8/8/3B1k2/8/8 w - - 0 30",
       "solution": "Rf6+",
       "line": ["Kg3", "Bxh7", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -478,6 +541,7 @@
       "fen": "8/8/7b/7K/8/1r3N1k/3R4/8 w - - 0 30",
       "solution": "Ng1+",
       "line": ["Kg3", "Kxh6"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -486,6 +550,7 @@
       "fen": "8/8/1N6/k5p1/6R1/3n4/4K3/8 w - - 0 30",
       "solution": "Nc4+",
       "line": ["Kb5", "Kxd3", "every"],
+      "more": null,
       "gain": 420,
       "problems": []
     },
@@ -494,6 +559,7 @@
       "fen": "8/6B1/1Q1r4/4b2K/k7/8/8/8 w - - 0 30",
       "solution": "Qa7+",
       "line": ["Kb4", "Bxe5", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -502,6 +568,7 @@
       "fen": "b2K4/8/1R6/1N1k4/2R5/4P1n1/8/1N6 w - - 0 30",
       "solution": "Rc8",
       "line": ["Bc6", "Rcxc6", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -510,6 +577,7 @@
       "fen": "8/8/1n6/3Q2n1/3K2k1/P1B5/8/8 w - - 0 30",
       "solution": "Qc6",
       "line": ["Nc4", "Qxc4", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -518,6 +586,7 @@
       "fen": "3n4/2k3N1/8/3P4/2N5/6b1/2PB4/6K1 w - - 0 30",
       "solution": "Nf5",
       "line": ["Nf7", "Nxg3", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -526,6 +595,7 @@
       "fen": "8/4R3/8/8/5k2/1Q6/6n1/3K4 w - - 0 30",
       "solution": "Qh3",
       "line": ["Kg5", "Qxg2+", "every"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -534,6 +604,7 @@
       "fen": "n1K5/8/8/1p3P2/8/7k/8/1B6 w - - 0 30",
       "solution": "Kb7",
       "line": ["Nb6", "Kxb6", "every"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -542,6 +613,7 @@
       "fen": "3b4/8/5p2/1K6/1Q6/8/2k5/3n4 w - - 0 30",
       "solution": "Qd6",
       "line": ["Be7", "Qxe7", "some"],
+      "more": null,
       "gain": 330,
       "problems": []
     },
@@ -550,6 +622,7 @@
       "fen": "8/n7/P2K4/2P5/4Q3/k7/8/8 w - - 0 30",
       "solution": "Qb7",
       "line": ["Ka2", "Qxa7", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -558,6 +631,7 @@
       "fen": "6n1/3k4/8/3K4/P7/8/5n2/7Q w - - 0 30",
       "solution": "Qf3",
       "line": ["Nh6", "Qxf2", "some"],
+      "more": null,
       "gain": 320,
       "problems": []
     },
@@ -566,6 +640,7 @@
       "fen": "7N/2RQ1K2/k7/8/1q6/6r1/2Pr4/8 w - - 0 30",
       "solution": "Ra7+",
       "line": ["Kb6", "Qc7+"],
+      "more": null,
       "gain": 800,
       "problems": []
     },
@@ -574,6 +649,7 @@
       "fen": "2N1r3/1p6/8/8/6QR/3k2K1/3q3B/2n5 w - - 0 30",
       "solution": "Qc4+",
       "line": ["Ke3", "Re4+"],
+      "more": { "regain": ["Rxe4", "Bg1+", "Qf2+", "Bxf2+", "Kd2", "Qxe4"] },
       "gain": 900,
       "problems": []
     },
@@ -582,6 +658,7 @@
       "fen": "8/K7/8/B2q1p1N/k5r1/8/2R1Q3/7N w - - 0 30",
       "solution": "Ra2+",
       "line": ["Qxa2", "Qxa2+"],
+      "more": { "others": [["Kb3", "#"]] },
       "gain": 500,
       "problems": []
     },
@@ -590,6 +667,7 @@
       "fen": "5K2/8/1N6/8/2Q4b/k7/3q4/7r w - - 0 30",
       "solution": "Qa4+",
       "line": ["Kb2", "Nc4+"],
+      "more": null,
       "gain": 580,
       "problems": []
     },
@@ -598,6 +676,7 @@
       "fen": "8/8/8/5rr1/6NK/4pp1R/5N2/5bk1 w - - 0 30",
       "solution": "Rg3+",
       "line": ["Bg2", "Nh3+"],
+      "more": null,
       "gain": 500,
       "problems": []
     },
@@ -606,6 +685,7 @@
       "fen": "5nbk/8/8/8/6RB/5K2/7q/8 w - - 0 30",
       "solution": "Bf6+",
       "line": ["Kh7", "Rh4+"],
+      "more": { "regain": ["Qxh4", "Bxh4"] },
       "gain": 400,
       "problems": []
     },
@@ -614,6 +694,7 @@
       "fen": "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8 w - - 0 30",
       "solution": "Rh3+",
       "line": ["Kg1", "Nf3+"],
+      "more": null,
       "gain": 900,
       "problems": []
     },
@@ -622,6 +703,7 @@
       "fen": "6bk/8/8/8/3R4/7K/1q1n4/6B1 w - - 0 30",
       "solution": "Rh4+",
       "line": ["Bh7", "Bd4+", "every"],
+      "more": { "regain": ["Qxd4", "Rxd4"] },
       "gain": 570,
       "problems": []
     }

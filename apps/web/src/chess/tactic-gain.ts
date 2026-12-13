@@ -23,7 +23,12 @@ import {
 } from "@game/chess-engine";
 import { ro } from "@/lib/josa";
 
-import { followValue, MATERIAL_MATE, replyValue } from "./material-line";
+import {
+  followValue,
+  MATERIAL_MATE,
+  materialValue,
+  replyValue,
+} from "./material-line";
 import {
   asTurn,
   attacksFrom,
@@ -31,9 +36,11 @@ import {
   between,
   explainTactic,
   intermezzoWhy,
+  type LineMore,
   type MainLine,
   type Tactic,
   tacticsOf,
+  tradeOf,
   trappedEscapes,
 } from "./tactics";
 
@@ -245,6 +252,182 @@ export function tacticLine(
   };
 }
 
+/** 흑의 받기가 더 비싼 흑 기물로 백 기물을 잡고, 주된 수순의 백 수가 그 기물을 되잡는가(흑이 기물을 내주는 받기) */
+function givesUp(after: Position, reply: Move, follow: Move): boolean {
+  const taken = after.board[reply.to] ?? "";
+  const mover = after.board[reply.from] ?? "";
+  return (
+    taken[0] === "w" &&
+    follow.to === reply.to &&
+    VALUE[mover[1] as Kind] > VALUE[taken[1] as Kind]
+  );
+}
+
+/** 값이 같은 수 가운데 잡는 기물이 가장 비싼 수(잡는 수가 없으면 첫 수) */
+function richestCapture(pos: Position, moves: readonly Move[]): Move | null {
+  const worth = (m: Move) => {
+    const c = pos.board[m.to] ?? "";
+    return c === "" ? -1 : VALUE[c[1] as Kind];
+  };
+  return moves.reduce<Move | null>(
+    (b, m) => (!b || worth(m) > worth(b) ? m : b),
+    null,
+  );
+}
+
+/**
+ * 해설이 주된 수순 뒤에 더 말할 자료(`LineMore`)를 기물 값만 센 탐색으로 센다.
+ * - regain: 주된 수순 뒤 흑의 가장 좋은 수(백의 수 값 `followValue`에 닿는 수) 가운데 백 기물을 잡는 수가 있으면, 가장 비싼 백
+ *   기물을 잡는 수를 든다(흑이 되찾는 기물, 포크한 기물 잡기 등). 그 뒤 백이 잡는 수까지 이을지는 아래 후보 고르기가 정한다
+ * - others: 흑의 가장 좋은 받기가 하나뿐이고 그 받기가 기물을 내줄 때(`givesUp`), 다른 받기마다 백의 가장 좋은 수(가장 비싼 흑
+ *   기물을 잡는 수, 메이트할 수 있으면 "#")
+ * - close: 흑의 가장 좋은 받기가 하나뿐이고 다음 받기와 값(`replyValue`) 차가 100보다 작을 때
+ */
+export function lineMore(pos: Position, move: Move, line: MainLine): LineMore {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  if (!reply) return {};
+  const next = applyMove(after, reply);
+  const follow = sanToMove(next, line[1]);
+  if (!follow) return {};
+  const more: {
+    regain?: string[];
+    others?: [string, string][];
+    close?: true;
+  } = {};
+  const n2 = applyMove(next, follow);
+  const v = followValue(next, follow);
+  if (v < MATERIAL_MATE / 2) {
+    const blacks = legalMoves(n2).filter(
+      (b) => materialValue(applyMove(n2, b), 1) === v,
+    );
+    const b = richestCapture(n2, blacks);
+    if (b && n2.board[b.to] !== "") {
+      // 후보 수순: 흑의 잡기만, 그 뒤 백의 잡기까지, 백의 체크에 흑의 수가 하나뿐이면 그 뒤 백의 잡기까지(clearance-2 Rxe4 Bg1+
+      // Qf2 Bxf2+), 그 잡기 뒤에도 흑의 수가 하나뿐이면 백이 한 번 더 잡는 수까지(Kd2 Qxe4). 해설이 말하는 주고받은 기물 값이
+      // 탐색 값과 같은 후보 가운데 가장 짧은 것을 든다. 넘으면 그 뒤 흑이 되찾는 것을 빠뜨려 이득을 부풀리고(interference-7
+      // Qxg4+ Qxg4+ 뒤 Kxg4), 모자라면 해설이 말하는 셈과 「흑이 어떻게 받아도 얻는 것은 같아요」 같은 말이 어긋난다(skewer-6
+      // Kxg8 뒤 백 폰 승급, 2026-12-14 처음 보는 독자 점검). 같은 후보가 없으면 되찾는 수를 말하지 않는다
+      const n3 = applyMove(n2, b);
+      const bestOf = (p: Position, moves: readonly Move[]) =>
+        moves.filter((m) => -materialValue(applyMove(p, m), 0) === v);
+      const takes = (p: Position) =>
+        richestCapture(
+          p,
+          bestOf(
+            p,
+            legalMoves(p).filter((m) => p.board[m.to] !== ""),
+          ),
+        );
+      const candidates: Move[][] = [[b]];
+      const w = takes(n3);
+      if (w) candidates.push([b, w]);
+      for (const c of bestOf(n3, legalMoves(n3))) {
+        const n4 = applyMove(n3, c);
+        const forced = legalMoves(n4);
+        if (!inCheck(n4.board, "b") || forced.length !== 1) continue;
+        const n5 = applyMove(n4, forced[0] as Move);
+        const x = takes(n5);
+        if (!x) continue;
+        const seq = [b, c, forced[0] as Move, x];
+        candidates.push(seq);
+        const n6 = applyMove(n5, x);
+        const again = legalMoves(n6);
+        if (again.length !== 1) continue;
+        const n7 = applyMove(n6, again[0] as Move);
+        const y = takes(n7);
+        if (y) candidates.push([...seq, again[0] as Move, y]);
+      }
+      const start = material(pos.board, "w");
+      const sans = (ms: readonly Move[]) => {
+        let cur = n2;
+        return ms.map((m) => {
+          const s = moveToSan(cur, m);
+          cur = applyMove(cur, m);
+          return s;
+        });
+      };
+      const said = (ms: readonly Move[]) => {
+        const t = tradeOf(pos, move, [line[0], line[1], ...sans(ms)]);
+        return t && t.got.length > 0 ? worth(t.got) - worth(t.gave) : null;
+      };
+      const pick = candidates.find((ms) => said(ms) === v - start);
+      if (pick) more.regain = sans(pick);
+    }
+  }
+  const replies = legalMoves(after);
+  // 가장 좋은 받기가 하나뿐이어도 다음 받기와 기물 셈 차가 폰 하나(100)보다 작으면 기물 점수로는 같을 수 있다(나이트 320·
+  // 비숍 330처럼 엔진 값만 다르다). 해설은 「가장 좋게 받아」라고 단정하지 않는다(interference-1 Qxf3 240·Kh2 330,
+  // overload-4 Kh6 640·Kg7 650, 2026-12-14 HQ 리뷰)
+  const isChosen = (r: Move) => r.from === reply.from && r.to === reply.to;
+  if (!line[2] && replies.length > 1) {
+    const second = Math.min(
+      ...replies.filter((r) => !isChosen(r)).map((r) => replyValue(after, r)),
+    );
+    if (second - replyValue(after, reply) < 100) more.close = true;
+  }
+  if (!line[2] && replies.length > 1 && givesUp(after, reply, follow))
+    more.others = replies
+      .filter((r) => r.from !== reply.from || r.to !== reply.to)
+      .map((r) => {
+        const nx = applyMove(after, r);
+        const rows = legalMoves(nx).map((f) => ({ f, v: followValue(nx, f) }));
+        const top = Math.max(...rows.map((x) => x.v));
+        const f = richestCapture(
+          nx,
+          rows.filter((x) => x.v === top).map((x) => x.f),
+        ) as Move;
+        return [
+          moveToSan(after, r),
+          top >= MATERIAL_MATE / 2 ? "#" : moveToSan(nx, f),
+        ];
+      });
+  return more;
+}
+
+/**
+ * 자료의 `LineMore`가 탐색으로 센 것(`lineMore`)과 같은지, 해설이 말하는 주고받은 기물(정답부터 주된 수순과 `regain`까지, 기물
+ * 값)이 주된 수순의 탐색 값과 같은지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록)
+ */
+export function moreProblems(
+  pos: Position,
+  move: Move,
+  line: MainLine | undefined,
+  more: LineMore | undefined,
+): string[] {
+  if (!line) return [];
+  const want = lineMore(pos, move, line);
+  const got = more ?? {};
+  const out =
+    JSON.stringify(got.regain ?? null) ===
+      JSON.stringify(want.regain ?? null) &&
+    JSON.stringify(got.others ?? null) ===
+      JSON.stringify(want.others ?? null) &&
+    (got.close ?? false) === (want.close ?? false)
+      ? []
+      : [
+          `자료 more ${JSON.stringify(got)} · 탐색 more ${JSON.stringify(want)}`,
+        ];
+  if (got.regain) {
+    // 해설이 말하는 주고받은 기물 값이 탐색 값과 같다(되찾기를 빠뜨려 부풀리지도, 더 얻는 것을 빠뜨려 모자라지도 않는다)
+    const trade = tradeOf(pos, move, [line[0], line[1], ...got.regain]);
+    const after = applyMove(pos, move);
+    const reply = sanToMove(after, line[0]) as Move;
+    const next = applyMove(after, reply);
+    const v = followValue(next, sanToMove(next, line[1]) as Move);
+    const said = trade ? worth(trade.got) - worth(trade.gave) : null;
+    if (said !== v - material(pos.board, "w"))
+      out.push(
+        `해설이 말하는 주고받은 기물 값 ${said} · 탐색 값 ${v - material(pos.board, "w")}`,
+      );
+  }
+  return out;
+}
+
+/** 기물 종류들의 값 합(폰 100) */
+const worth = (kinds: readonly Kind[]) =>
+  kinds.reduce((s, k) => s + VALUE[k], 0);
+
 /**
  * 문제 자료에 적은 주된 수순(`line`)이 맞는지. 어긋난 곳을 글로 돌려준다(없으면 빈 목록).
  * - 흑의 모든 받기에서 전술이 말하는 백 수가 폰 둘 이상에 닿는다(`tacticLine`의 `missing`)
@@ -280,7 +463,7 @@ export function lineProblems(
  * 승급이 가까운 흑 폰(2·3번째 가로줄, 승급까지 한두 수)의 길을 막던 백 기물이 정답이나 주된 수순에서 떠나는지. 어긋난 곳을 글로
  * 돌려준다(없으면 빈 목록). 길은 폰 앞 칸부터 승급 칸까지이고, 백 기물이 그 칸에 서 있거나 그 칸을 노리면 막는다고 본다. 처음 판에서
  * 막혔는데 정답·주된 수순(흑 받기, 백 수) 뒤에는 막히지 않고 폰이 그대로 있으면 거른다(2026-12-13 HQ 리뷰: interference-1 후보는
- * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(74문제)에 적용한다
+ * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(78문제)에 적용한다
  */
 export function promotionGuardProblems(
   pos: Position,

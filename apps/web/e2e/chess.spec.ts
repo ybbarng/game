@@ -540,6 +540,52 @@ test(
 );
 
 test(
+  "체스 수 배우기: 전술 해설이 수순 뒤 흑이 되찾는 수와 다른 받기마다 잃는 기물을 말한다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    // 해설 글은 단위 시험(tactic-line-text.test.ts)이 보고, 여기서는 문제 화면에 그 글이 보이는지와 배치를 본다
+    const touch = info.project.name.startsWith("phone");
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "중반");
+
+    // 사이에 끼우기 1번: Bf3+ 뒤 Qxf3 Rxf3, 그 뒤 흑 Bxb6+
+    await page
+      .getByRole("region", { name: "사이에 끼우기" })
+      .getByRole("button", { name: "사이에 끼우기 1번" })
+      .click();
+    await tapSquare(page, "d1", touch);
+    await tapSquare(page, "f3", touch);
+    const regain = page.getByText(/그 뒤 흑 비숍\(e3\)이 백 비숍\(b6\)을/);
+    await expect(regain).toBeVisible();
+    await expect(page.getByText(/^다른 받기에서는 /)).toBeVisible();
+    await regain.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath("chess-interference-regain.png"),
+    });
+    await page.getByRole("button", { name: "← 목록" }).click();
+
+    // 길 비우기 2번: Qc4+ Ke3 Re4+ 포크, 흑 룩이 포크한 룩을 잡으면 백이 체크로 퀸과 룩을 얻는다(수마다 누가 두는지 밝힘)
+    await page
+      .getByRole("region", { name: "길 비우기" })
+      .getByRole("button", { name: "길 비우기 2번" })
+      .click();
+    await tapSquare(page, "g4", touch);
+    await tapSquare(page, "c4", touch);
+    const recapture = page.getByText(/백은 비숍\(h2\)을 g1로 옮겨 체크해요/);
+    await expect(recapture).toBeVisible();
+    await expect(
+      page.getByText("흑이 체크를 풀면", { exact: false }),
+    ).toBeVisible();
+    await recapture.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath("chess-clearance-recapture.png"),
+    });
+  },
+);
+
+test(
   "체스 개인 시간: 내 시계가 가고, 다 쓰면 시간패다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {

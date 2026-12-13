@@ -1,6 +1,7 @@
 /*
  * 기물을 얻는 전술 문제 모두(포크~중간 수와 전술 더하기 둘째 묶음): 문제마다 기물 값만 센 탐색(material-line.ts)으로 정답의 기물
- * 이득과 주된 수순을 세고, 그 수순에서 전술이 말하는 이득이 일어나는지 본다(tactic-gain.ts `lineProblems`). 문제 하나에 몇 초 걸려
+ * 이득과 주된 수순을 세고, 그 수순에서 전술이 말하는 이득이 일어나는지(tactic-gain.ts `lineProblems`), 해설이 수순 뒤에 더 말하는
+ * 자료(흑이 되찾는 수·다른 받기)가 탐색과 같은지(`moreProblems`) 본다. 문제 하나에 몇 초 걸려
  * 단위 시험 밖에서
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/chess/tactics-material.strength.ts`로
  * 돈다. 단위 시험(tactics-suite.ts `material`)은 기록(tactics-material-checked.json)이 지금 소스 지문·문제 판에 맞는지와 그 값을 본다.
@@ -15,7 +16,8 @@ import { describe, expect, it } from "vitest";
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
-import { lineProblems } from "./tactic-gain";
+import { lineProblems, moreProblems } from "./tactic-gain";
+import type { LineMore } from "./tactics";
 import CHECKED from "./tactics-material-checked.json";
 import { tacticsMaterialSourceHash } from "./tactics-material-hash-suite";
 
@@ -30,27 +32,31 @@ interface Case {
   fen: string;
   solution: string;
   line: readonly string[] | null;
+  more: LineMore | null;
   gain: number;
   problems: readonly string[];
 }
 
 /**
- * 다시 세지 않고 기록에서 가져올 문제: 소스 지문이 기록과 같을 때, 판·정답·자료 수순이 기록과 같은 문제(`FRESH=1`이면 모두 다시
- * 센다). 판정·탐색 소스가 그대로면 같은 판의 값은 같으므로, 문제 몇을 바꾸거나 더했을 때 그 문제만 센다(모두 세면 이 맥 20분쯤)
+ * 다시 세지 않고 기록에서 가져올 문제: 소스 지문이 기록과 같을 때, 판·정답·자료 수순·더 풀어 주는 자료가 기록과 같은 문제
+ * (`FRESH=1`이면 모두 다시 센다). 판정·탐색 소스가 그대로면 같은 판의 값은 같으므로, 문제 몇을 바꾸거나 더했을 때 그 문제만 센다
+ * (모두 세면 이 맥 20분쯤)
  */
 function reusable(p: {
   id: string;
   fen: string;
   solution: string;
   line?: readonly string[];
+  more?: LineMore;
 }): Case | null {
   if (process.env.FRESH === "1") return null;
   if (CHECKED.source !== tacticsMaterialSourceHash()) return null;
-  const old = CHECKED.cases.find((c) => c.id === p.id);
+  const old = CHECKED.cases.find((c) => c.id === p.id) as Case | undefined;
   return old &&
     old.fen === p.fen &&
     old.solution === p.solution &&
-    JSON.stringify(old.line) === JSON.stringify(p.line ?? null)
+    JSON.stringify(old.line) === JSON.stringify(p.line ?? null) &&
+    JSON.stringify(old.more) === JSON.stringify(p.more ?? null)
     ? old
     : null;
 }
@@ -66,7 +72,10 @@ function record() {
       const { position } = puzzleState(p);
       const move = solutionMove(p);
       const gain = materialGain(position, move);
-      const problems = lineProblems(position, move, p.tactic, p.line);
+      const problems = [
+        ...lineProblems(position, move, p.tactic, p.line),
+        ...moreProblems(position, move, p.line, p.more),
+      ];
       console.log(
         `${p.id} ${moveToSan(position, move)}: ${((performance.now() - t) / 1000).toFixed(1)}초 기물 ${gain} ${problems.join(" | ") || "주된 수순 맞음"}`,
       );
@@ -76,6 +85,7 @@ function record() {
           fen: p.fen,
           solution: p.solution,
           line: p.line ?? null,
+          more: p.more ?? null,
           gain,
           problems,
         },

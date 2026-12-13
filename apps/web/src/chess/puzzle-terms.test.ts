@@ -63,6 +63,7 @@ describe("전술 문제 묶음 용어 순서", () => {
               solutionMove(p),
               p.tactic,
               p.line,
+              p.more,
             ).map((text, i) => ({
               where: `${p.id} 해설 ${i + 1}줄`,
               group,
