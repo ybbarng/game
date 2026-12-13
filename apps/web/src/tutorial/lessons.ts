@@ -440,7 +440,7 @@ export const LESSONS: readonly Lesson[] = [
           );
           return kept ? "success" : "fail";
         },
-        success: "좋아요! 강한 카드는 지키고 약한 카드를 버렸어요.",
+        success: "좋아요! 마이티·조커·기루다를 남기고 3장을 묻었어요.",
         fail: "마이티·조커·기루다(♠)를 버리면 아까워요. 다시 해 볼까요?",
         solution: [
           {
@@ -485,7 +485,6 @@ export const LESSONS: readonly Lesson[] = [
         explain:
           "내 손이나 버린 카드는 프렌드로 고를 수 없어요. 내 손에 없는 강한 카드를 고르세요.",
       },
-      // 프렌드 정하기 미션은 정석 설명 뒤에 둔다(정석과 같은 성공 조건, 고수 컴퓨터가 열 번 모두 정석과 같은 장면)
       FRIEND_EXPLAIN,
       ...FRIEND_QUIZZES,
       ...FRIEND_MISSIONS,

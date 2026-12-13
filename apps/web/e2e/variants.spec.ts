@@ -79,6 +79,9 @@ for (const variant of VARIANTS) {
       } else if (await page.getByText("당선을 축하해요").isVisible()) {
         await shot("exchange");
         await expect(page.getByText(/버릴 카드/).first()).toBeVisible();
+        // 5마는 바닥에서 받은 3장이 처음부터 버릴 카드로 골라져 있다(선거 단계에서 기억한 손패와 견준다)
+        if (variant.name === "5ma")
+          await expect(page.getByText("(3/3)")).toBeVisible();
         // 버릴 카드가 다 골라질 때까지(2마 1장, 그 밖 3장) 하나씩 누른다.
         await expect(async () => {
           if (await page.getByText(/\((\d)\/\1\)/).isVisible()) return;

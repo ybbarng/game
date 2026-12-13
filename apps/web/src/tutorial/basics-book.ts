@@ -34,10 +34,16 @@ export interface BuryScene {
   hand: Card[];
 }
 
-/** 정석이 남기라는 카드: 마이티·조커·기루다 */
+/**
+ * 정석이 남기라는 카드: 마이티·조커·기루다와 기루다 밖 A. 바닥 카드 줄은 A를 「한 장만 남겨 간을 칠」 카드로 들고, 비울
+ * 무늬도 A가 없는 무늬로 가르친다. A를 묻어 무늬를 비우는 것은 정석이 아니다
+ */
 export function mustKeep(rules: RuleSet, kiruda: Suit, card: Card): boolean {
   return (
-    card === mightyOf(rules, kiruda) || isJoker(card) || suitOf(card) === kiruda
+    card === mightyOf(rules, kiruda) ||
+    isJoker(card) ||
+    suitOf(card) === kiruda ||
+    rankOf(card) === "A"
   );
 }
 
@@ -95,11 +101,32 @@ const byNumber = (a: Card, b: Card) =>
 export type BurySolver = (rules: RuleSet, scene: BuryScene) => Card[];
 
 /**
- * 이름 붙은 틀린 생각 둘(docs/09 1절 바닥 카드 줄 「숫자만 보고 버리지 않는다」를 모르는 풀이).
+ * 이름 붙은 틀린 생각 셋(docs/09 1절 바닥 카드 줄을 모르는 풀이).
  * - 숫자만 보기: 마이티·조커만 지키고 숫자가 낮은 3장(docs/09 2절이 적은 초보 실수 「바닥 카드를 숫자 순으로 버림」)
- * - 기루다 밖에서 숫자만 보기: 마이티·조커·기루다는 남기지만 무늬 비우기를 모르고 나머지에서 숫자가 낮은 3장
+ * - 기루다 밖에서 숫자만 보기: 마이티·조커·기루다·A는 남기지만 무늬 비우기를 모르고 나머지에서 숫자가 낮은 3장
+ * - A도 묻어 비우기: 비우기만 알고 A를 남기는 것은 몰라, A가 든 짧은 무늬(3장 이하, 마이티 없음)를 통째로 묻는다.
+ *   그런 무늬가 없으면 기루다 밖에서 숫자가 낮은 카드로 채운다
  */
 export const BURY_WRONG: Readonly<Record<string, BurySolver>> = {
+  "A도 묻어 비우기": (rules, scene) => {
+    const mighty = mightyOf(rules, scene.kiruda);
+    const free = (c: Card) =>
+      c !== mighty && !isJoker(c) && suitOf(c) !== scene.kiruda;
+    const target = otherSuits(scene.kiruda)
+      .map((s) => suitCards(scene.hand, s))
+      .filter(
+        (cs) =>
+          cs.length > 0 &&
+          cs.length <= 3 &&
+          cs.some((c) => rankOf(c) === "A") &&
+          cs.every(free),
+      )
+      .sort((a, b) => a.length - b.length)[0];
+    const rest = scene.hand
+      .filter((c) => free(c) && !target?.includes(c))
+      .sort(byNumber);
+    return [...(target ?? []), ...rest].slice(0, 3);
+  },
   "숫자만 보기": (rules, scene) =>
     scene.hand
       .filter((c) => c !== mightyOf(rules, scene.kiruda) && !isJoker(c))
@@ -256,7 +283,7 @@ export const FRIEND_WRONG: Readonly<
         kirudaAce(scene.kiruda),
       ]),
   },
-  "기루다가 아닌 A도 같다": {
+  "다른 무늬 A가 더 낫다": {
     concept: "aceThird",
     solve: (rules, scene) =>
       firstCallable(scene, [
