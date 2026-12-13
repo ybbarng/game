@@ -97,6 +97,10 @@ const files: Record<string, string> = import.meta.glob(
     "!./gostop/learn/go-facts.ts",
     "!./gostop/learn/go-*-suite.ts",
     "!./gostop/learn/shake-survey-suite.ts",
+    // 「폭탄 뒤 더미만 뒤집을까」 문제의 장면·판정(틀린 생각 이름은 화면에 나오지 않고, 보기 글 「더미만 뒤집기」·「가 카드
+    // 내기」는 단추라 말투 판정 예외)과 장면 고르기(-suite). 설명·물음·해설 글은 go-lessons.test.ts가 study/tone 판정으로 본다
+    "!./gostop/learn/flip-quiz.ts",
+    "!./gostop/learn/flip-*-suite.ts",
     // 셋이 하는 고스톱·복기 단원도 같다(요약은 꼬리표). 설명·물음·해설·미션 글은 three-lessons.test.ts·review-lessons.test.ts가 본다
     "!./gostop/learn/three-lessons.ts",
     "!./gostop/learn/review-lessons.ts",

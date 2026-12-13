@@ -1,9 +1,13 @@
 import {
   type Action,
   type BaseballScenarioOptions,
+  type BaseballState,
   type BaseballView,
+  createBaseballScenario,
+  createMatch,
   type GameEvent,
   PUZZLE_RULES,
+  STANDARD_RULES,
 } from "@game/baseball-engine";
 
 import { wa } from "@/lib/josa";
@@ -16,6 +20,7 @@ import {
   TWO_CLUE_EXPLAIN,
   TWO_CLUE_QUIZZES,
 } from "./tutorial-answers";
+import { FIRST_EXPLAIN, FIRST_QUIZZES } from "./tutorial-first";
 import { OPTIONS_EXPLAIN, OPTIONS_QUIZZES } from "./tutorial-options";
 import {
   EVEN_EXPLAIN,
@@ -23,14 +28,51 @@ import {
   OUTSIDE_EXPLAIN,
   OUTSIDE_QUIZZES,
 } from "./tutorial-questions";
+import { SCREEN_EXPLAIN, SCREEN_LIMIT } from "./tutorial-screen";
 import { WIN_EXPLAIN, WIN_QUIZZES } from "./tutorial-win";
 import { WORST_EXPLAIN, WORST_QUIZZES } from "./tutorial-worst";
 
-/** 튜토리얼 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
-export type BaseballScene = Omit<BaseballScenarioOptions, "rules"> & {
+/** 퍼즐 장면: 컴퓨터 비밀과 이미 물어본 수. 그림에서 비밀을 보일지 정한다 */
+export type BaseballPuzzleScene = Omit<BaseballScenarioOptions, "rules"> & {
   /** 설명 그림에서 비밀 수를 보인다(답이 어떻게 나오는지 보여 줄 때) */
   showSecret?: boolean;
+  duel?: undefined;
 };
+
+/** 서로 맞히기 미션: 정해 둔 장면 없이 이 단계 컴퓨터와 처음부터 한 판(공정 규칙 켬, 선공은 엔진이 씨앗으로 정한다) */
+export interface BaseballDuelScene {
+  duel: { level: 0 | 1 | 2 };
+  secret?: undefined;
+  guesses?: undefined;
+  showSecret?: undefined;
+}
+
+/** 튜토리얼 장면(설명·퀴즈 그림과 미션) */
+export type BaseballScene = BaseballPuzzleScene | BaseballDuelScene;
+
+/** 서로 맞히기 미션의 규칙: 세 자리·1~9, 공정 규칙 켬, 한 판 */
+export const BASEBALL_DUEL_RULES = STANDARD_RULES;
+
+/**
+ * 미션을 여는 판과 컴퓨터 단계. 퍼즐 장면은 그 장면, 장면이 없으면 퍼즐 처음부터(컴퓨터 입문), 서로 맞히기 미션은 그 단계
+ * 컴퓨터와 서로 맞히기 처음부터(선공은 `createMatch`가 `seed`로 정한다)
+ */
+export function missionStart(
+  scenario: BaseballScene | null,
+  seed: number,
+): { state: BaseballState; level: number } {
+  if (scenario?.duel)
+    return {
+      state: createMatch(BASEBALL_DUEL_RULES, seed).state,
+      level: scenario.duel.level,
+    };
+  return {
+    state: scenario
+      ? createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scenario })
+      : createMatch(BASEBALL_TUTORIAL_RULES, seed).state,
+    level: 0,
+  };
+}
 export type BaseballLesson = Lesson<
   BaseballView,
   GameEvent,
@@ -63,22 +105,41 @@ function solveWithin(limit: number) {
   };
 }
 
+/**
+ * 서로 맞히기 한 판을 지지 않으면(이기거나 비기면) 성공, 지면 실패(판이 끝나기 전에는 아직). 고수와 둘 때 ③대로 두면 이김 27.1%·
+ * 비김 43.0%·짐 29.9%(1,000판, `duel-expert.strength.ts`)라, 이기는 것은 대부분 운이고 지지 않음이 셈을 잘 쓰는지에 더 가깝다
+ * (2026-12-13 HQ 결정)
+ */
+export function notLoseDuel({ view, events }: Context): MissionStatus {
+  const ended = events.find(
+    (e): e is Extract<GameEvent, { type: "roundEnded" }> =>
+      e.type === "roundEnded",
+  );
+  if (!ended) return null;
+  const r = ended.result;
+  if (r.kind === "draw") return "success";
+  return "seat" in r && r.seat === view.mySeat ? "success" : "fail";
+}
+
+/** 「고수와 겨루기」 미션의 컴퓨터 단계(고수) */
+export const EXPERT_LEVEL = 2;
+
 const guess = (g: string): Action => ({ type: "guess", guess: g });
 
 /** 123에 1S, 456·789에 1B씩, 735는 세 숫자가 다 있다 → 573 하나만 남는다 */
-const ONE_LEFT: BaseballScene = {
+const ONE_LEFT: BaseballPuzzleScene = {
   secret: "573",
   guesses: ["123", "456", "789", "735"],
 };
 
 /** 234·678이 아웃이라 1·5·9만 남고, 자리를 두 번 다 틀려 915 하나만 남는다 */
-const OUTS: BaseballScene = {
+const OUTS: BaseballPuzzleScene = {
   secret: "915",
   guesses: ["234", "678", "159", "591"],
 };
 
 /** 1·2·4·5·7·9가 빠지고 3·6·8만 남는다. 638은 셋 다 자리가 틀려 386·863 둘이 남는다 */
-const TWO_LEFT: BaseballScene = {
+const TWO_LEFT: BaseballPuzzleScene = {
   secret: "386",
   guesses: ["124", "579", "638"],
 };
@@ -195,7 +256,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "narrow",
     title: "후보 좁히기",
     summary:
-      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 후보를 고르게 나누는 질문을 고른다",
+      "남은 후보를 세고, 두 답을 겹쳐 읽어 후보를 좁힌다. 첫 질문 뒤 답마다 남는 후보를 세고, 후보를 고르게 나누는 질문을 고른다",
     steps: [
       {
         kind: "explain",
@@ -221,6 +282,8 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       },
       TWO_CLUE_EXPLAIN,
       ...TWO_CLUE_QUIZZES,
+      FIRST_EXPLAIN,
+      ...FIRST_QUIZZES.map((q) => q.quiz),
       EVEN_EXPLAIN,
       ...EVEN_QUIZZES.map((q) => q.quiz),
     ],
@@ -278,7 +341,7 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
     id: "real",
     title: "실전",
     summary:
-      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아본다",
+      "컴퓨터의 비밀 수를 처음부터 맞힌다. 후보 밖의 수가 더 좋은 질문일 때와, 운 나쁠 때 가장 적게 남는 질문을 알아보고, 화면의 후보 수와 메모로 셈을 덜고, 컴퓨터 고수와 서로 맞히기 한 판을 겨룬다",
     steps: [
       {
         kind: "explain",
@@ -305,6 +368,29 @@ export const BASEBALL_LESSONS: readonly BaseballLesson[] = [
       ...OUTSIDE_QUIZZES.map((q) => q.quiz),
       WORST_EXPLAIN,
       ...WORST_QUIZZES.map((q) => q.quiz),
+      SCREEN_EXPLAIN,
+      {
+        kind: "mission",
+        title: `${SCREEN_LIMIT}번 안에`,
+        objective: `컴퓨터가 숨긴 세 자리 수를 **${SCREEN_LIMIT}번 안에** 맞히세요.`,
+        hint: "남은 후보 수를 보며 묻고, 아웃이 나온 숫자는 메모로 빨간 줄을 그어 두세요.",
+        scenario: null,
+        check: solveWithin(SCREEN_LIMIT),
+        success:
+          "맞혔어요! 후보 수와 메모로 셈을 덜면 적은 횟수로 맞힐 수 있어요.",
+        fail: "아쉬워요. 후보가 많을 때는 후보가 아닌 수라도 답이 고르게 나뉘는 수를 물어 다시 해 봐요.",
+      },
+      {
+        kind: "mission",
+        title: "고수와 한 판",
+        objective:
+          "컴퓨터 **고수**와 서로 맞히기 한 판을 해요. 먼저 내 비밀 수를 정해요. 공정 규칙이 켜져 있고, 누가 먼저 물을지는 무작위로 정해져요. 지지 않으면, 곧 이기거나 비기면 성공이에요.",
+        hint: "후보가 많을 때는 답이 고르게 나뉘는 수를, 기회가 한두 번 남았을 때는 맞힐 확률이 가장 큰 수를 물어요.",
+        scenario: { duel: { level: EXPERT_LEVEL } },
+        check: notLoseDuel,
+        success: "고수에게 지지 않았어요!",
+        fail: "고수에게 졌어요. 다시 해 봐요.",
+      },
     ],
   },
 ];

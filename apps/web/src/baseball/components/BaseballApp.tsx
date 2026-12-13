@@ -34,6 +34,7 @@ import {
   useBaseball,
 } from "../store";
 import { BASEBALL_LESSONS } from "../tutorial";
+import { seedFromUrl } from "../url-seed";
 import { BaseballGame } from "./BaseballGame";
 import { baseballTutorial } from "./baseball-tutorial";
 import { CountLamps, NumberBoxes } from "./parts";
@@ -284,13 +285,6 @@ type Screen =
   | { kind: "rules" }
   | { kind: "tutorial" }
   | { kind: "lesson"; lessonId: string };
-
-/** 주소의 `?seed=`(화면 시험이 같은 판을 다시 할 때, 민화투·고스톱과 같은 길) */
-function seedFromUrl(): number | undefined {
-  const raw = new URLSearchParams(window.location.search).get("seed");
-  const seed = raw === null ? Number.NaN : Number(raw);
-  return Number.isInteger(seed) && seed >= 0 ? seed : undefined;
-}
 
 /** 숫자야구(/baseball): 첫 화면, 옵션, 규칙, 배우기, 다함께 방, 대국 화면 */
 export function BaseballApp() {

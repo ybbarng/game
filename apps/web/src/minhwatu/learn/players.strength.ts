@@ -1,7 +1,7 @@
 /*
  * 민화투 「인원에 따라」 판단 조사와 장면 고르기(players-select-suite.ts). 둘이서·넷이서 판을 컴퓨터 중수끼리 두고 「인원」으로
  * 갈리는 장면마다 굴려 보고 고수 컴퓨터를 돌리고, 퀴즈를 다시 고르느라 몇 분 걸려(이 맥에서 기록 약 4분, 퀴즈 다시 고르기 약
- * 2분 반, 모두 약 6분 반)
+ * 12분(문제 수 차례마다 찾기 약 6분, 가장 적게 걸린 배치 찾기 약 6분), 모두 약 16분)
  * `pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/minhwatu/learn/players.strength.ts`로
  * 돈다(단위 시험 밖). 단위 시험 players-lessons.test.ts는 기록(players-bench.json)이 지금 소스 지문에 맞는지, 단원 글 숫자가
  * 기록에서 나온 것인지 본다.
@@ -18,7 +18,12 @@ import { describe, expect, it } from "vitest";
 
 import RECORD from "./players-bench.json";
 import { PLAYERS_QUIZZES, playersLessonWith } from "./players-lessons";
-import { pickQuizzes, quizBank } from "./players-quiz-suite";
+import {
+  leastFaultQuizzes,
+  PLAYERS_SLOT_EXCEPTION,
+  pickQuizzes,
+  quizBank,
+} from "./players-quiz-suite";
 import {
   candidateShapes,
   PLAYERS_SELECT,
@@ -73,10 +78,12 @@ describe("민화투 인원에 따라: 판정과 굴려 보기 대조, 판단 문
   });
 });
 
-describe("민화투 인원에 따라: 퀴즈 고르기(이 맥에서 약 2분 반)", () => {
-  it("고르기 도구로 다시 고르면 단원의 문제·차례·보기 화면 차례가 같다", () => {
-    const r = pickQuizzes(quizBank(), playersLessonWith);
-    console.log(`퀴즈 고르기 부분 검사 ${r?.checks}번`);
-    expect(r?.problems).toEqual(PLAYERS_QUIZZES);
+describe("민화투 인원에 따라: 퀴즈 고르기(이 맥에서 약 12분)", () => {
+  it("문제 수 차례 어디에서도 모든 검사를 지나는 조합이 없고, 화면 정답 자리 지름길이 가장 적게 걸린 배치가 단원의 문제·차례·보기 화면 차례와 같다(이름 붙은 예외)", () => {
+    const bank = quizBank();
+    expect(pickQuizzes(bank, playersLessonWith)).toBeNull();
+    const least = leastFaultQuizzes(bank, playersLessonWith);
+    expect(least?.problems).toEqual(PLAYERS_QUIZZES);
+    expect(least?.faults).toEqual(PLAYERS_SLOT_EXCEPTION);
   });
 });

@@ -1,12 +1,15 @@
 // @vitest-environment node
-import { baseballBeginnerBot } from "@game/baseball-ai";
+import { baseballBeginnerBot, baseballBotFor } from "@game/baseball-ai";
 import {
   type Action,
   allNumbers,
+  type BaseballView,
   candidatesFor,
   cluesOf,
   createBaseballScenario,
+  createMatch,
   type GameEvent,
+  type RoundResult,
   score,
   viewOf,
 } from "@game/baseball-engine";
@@ -14,18 +17,39 @@ import { describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
 
+import { playExpertDuel } from "./duel-expert-suite";
 import { baseballKit } from "./kit";
+import { solveAll, strategyGuess } from "./question-quality";
 import {
   BASEBALL_LESSONS,
   BASEBALL_TUTORIAL_RULES,
   type BaseballLesson,
   type BaseballScene,
+  EXPERT_LEVEL,
+  missionStart,
+  notLoseDuel,
 } from "./tutorial";
+import {
+  HINT_SWITCH,
+  MEMO_SWITCH,
+  SCREEN_EXPLAIN,
+  SCREEN_LIMIT,
+} from "./tutorial-screen";
 
 type Mission = Extract<BaseballLesson["steps"][number], { kind: "mission" }>;
 
-const sceneState = (scene: BaseballScene) =>
-  createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scene });
+/** 화면 기능 이름을 대 보는 화면 소스(옵션 화면과 숫자 패드) */
+const SCREEN_SOURCES = import.meta.glob<string>(
+  ["./components/BaseballApp.tsx", "./components/parts.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
+const appSource = SCREEN_SOURCES["./components/BaseballApp.tsx"] ?? "";
+const partsSource = SCREEN_SOURCES["./components/parts.tsx"] ?? "";
+
+const sceneState = (scene: BaseballScene) => {
+  if (scene.duel) throw new Error("서로 맞히기 미션은 장면이 없다");
+  return createBaseballScenario({ rules: BASEBALL_TUTORIAL_RULES, ...scene });
+};
 
 function runMission(mission: Mission, actions: Action[]) {
   if (!mission.scenario) throw new Error("장면이 없는 미션");
@@ -49,7 +73,10 @@ function runMission(mission: Mission, actions: Action[]) {
 
 const missions = BASEBALL_LESSONS.flatMap((l) =>
   l.steps
-    .filter((s): s is Mission => s.kind === "mission" && s.scenario !== null)
+    .filter(
+      (s): s is Mission =>
+        s.kind === "mission" && s.scenario !== null && !s.scenario.duel,
+    )
     .map((m) => [m.title, m] as const),
 );
 
@@ -103,7 +130,7 @@ describe("숫자야구 튜토리얼 장면", () => {
       for (const step of lesson.steps) {
         const scene =
           step.kind === "mission" ? step.scenario : (step.scene ?? null);
-        if (!scene) continue;
+        if (!scene || scene.duel) continue;
         const state = sceneState(scene);
         expect(viewOf(state, 0).decision).toEqual({ kind: "guess" });
         if (step.kind === "mission") {
@@ -153,5 +180,183 @@ describe("실전 「맞히는 순서」의 횟수", () => {
     const line = body?.find((b) => b.includes("123과 456을 먼저 묻고"));
     expect(line).toContain(`**${Math.max(...counts)}번** 안에 맞혀요`);
     expect(line).toContain(`평균은 ${mean.toFixed(1)}번이에요.`);
+  });
+});
+
+/* ───────── 「남은 후보 화면 쓰기」 미션(실전 단원 끝) ───────── */
+
+const missionTitled = (title: string) => {
+  const found = BASEBALL_LESSONS.flatMap((l) => l.steps).find(
+    (s): s is Mission => s.kind === "mission" && s.title === title,
+  );
+  if (!found) throw new Error(`미션 「${title}」이 없다`);
+  return found;
+};
+
+describe("「남은 후보 화면 쓰기」 미션", () => {
+  /**
+   * 1절 ③(모든 수 가운데 평균 남는 후보가 가장 작은 수)으로 504개 비밀 수를 모두 풀어(답 묶음을 따라 나무로), 비밀 수마다 맞힐
+   * 때까지 물은 수들. `solveAll`과 같은 고르는 법이지만 비밀 수마다의 물음을 남긴다
+   */
+  const all = allNumbers(BASEBALL_TUTORIAL_RULES);
+  /** 비밀 수마다 ③으로 맞힐 때까지 물은 수들(시험 안에서 처음 부를 때 센다) */
+  let solved: Map<string, string[]> | null = null;
+  const pathsOf = () => {
+    if (solved) return solved;
+    const paths = new Map<string, string[]>();
+    const walk = (candidates: readonly string[], asked: string[]) => {
+      const guess =
+        asked.length === 0
+          ? (all[0] as string)
+          : strategyGuess(3, candidates, all);
+      if (candidates.includes(guess)) paths.set(guess, [...asked, guess]);
+      const groups = new Map<string, string[]>();
+      for (const secret of candidates) {
+        if (secret === guess) continue;
+        const s = score(secret, guess);
+        const key = `${s.strikes}-${s.balls}`;
+        groups.set(key, [...(groups.get(key) ?? []), secret]);
+      }
+      for (const g of groups.values()) walk(g, [...asked, guess]);
+    };
+    walk(all, []);
+    solved = paths;
+    return paths;
+  };
+  const longestOf = (paths: Map<string, string[]>) =>
+    Math.max(...[...paths.values()].map((p) => p.length));
+  const mission = missionTitled(`${SCREEN_LIMIT}번 안에`);
+  const play = (secret: string, guesses: readonly string[]) => {
+    const match = new LocalMatch({
+      kit: baseballKit,
+      rules: BASEBALL_TUTORIAL_RULES,
+      seed: 1,
+      humanSeat: 0,
+      bot: baseballBeginnerBot,
+      initialState: createBaseballScenario({
+        rules: BASEBALL_TUTORIAL_RULES,
+        secret,
+      }),
+    });
+    const events: GameEvent[] = [];
+    match.subscribe((s) => events.push(...s.events));
+    for (const g of guesses) {
+      if (match.current().phase !== "play") break;
+      expect(match.submit({ type: "guess", guess: g }).ok).toBe(true);
+    }
+    return mission.check({ view: match.current(), events });
+  };
+
+  it("미션 횟수는 ③으로 504개 비밀 수를 모두 풀어 가장 많이 걸린 횟수다(1절 표 6번, `solveAll`과 같다)", () => {
+    const paths = pathsOf();
+    const longest = longestOf(paths);
+    expect(paths.size).toBe(all.length);
+    expect(longest).toBe(6);
+    expect(solveAll(3, BASEBALL_TUTORIAL_RULES).max).toBe(longest);
+    expect(SCREEN_LIMIT).toBe(longest);
+    expect(mission.objective).toContain(`**${longest}번 안에**`);
+    const body =
+      SCREEN_EXPLAIN.kind === "explain" ? SCREEN_EXPLAIN.body.join(" ") : "";
+    expect(body).toContain(
+      `비밀 수 ${all.length}개를 모두 **${longest}번** 안에 맞혀요`,
+    );
+  });
+
+  it("③대로 물으면 가장 오래 걸리는 비밀 수도 마지막 물음에서 성공하고, 한 번 더 걸리면 실패한다", () => {
+    const paths = pathsOf();
+    const longest = longestOf(paths);
+    const [secret, path] = [...paths].find(([, p]) => p.length === longest) as [
+      string,
+      string[],
+    ];
+    expect(play(secret, path)).toBe("success");
+    // 첫 물음 앞에 맞히지 못하는 물음 하나를 더하면 맞히는 물음이 7번째라 실패
+    const wasted = all.find((n) => !path.includes(n)) as string;
+    expect(play(secret, [wasted, ...path])).toBe("fail");
+    expect(play(secret, path.slice(0, -1))).toBeNull();
+  });
+
+  it("미션은 장면 없이 컴퓨터 수 맞히기 처음부터 한 판이다", () => {
+    expect(mission.scenario).toBeNull();
+    const { state, level } = missionStart(null, 3);
+    expect(state.rules).toEqual(BASEBALL_TUTORIAL_RULES);
+    expect(level).toBe(0);
+  });
+
+  it("화면 기능 이름은 화면 글과 같다(옵션 스위치·메모 스위치)", () => {
+    expect(appSource).toContain(HINT_SWITCH);
+    expect(partsSource).toContain(MEMO_SWITCH);
+  });
+});
+
+/* ───────── 「고수와 한 판」 미션(실전 단원 끝, 「6번 안에」 뒤) ───────── */
+
+describe("「고수와 한 판」 미션", () => {
+  const mission = missionTitled("고수와 한 판");
+  const scene = mission.scenario as BaseballScene;
+  const ended = (result: RoundResult): GameEvent => ({
+    type: "roundEnded",
+    result,
+    wins: [0, 0],
+  });
+  const view = { mySeat: 0 } as BaseballView;
+
+  it("실전 단원 맨 끝, 「6번 안에」 미션 뒤에 있다(배울 것이 「지금까지 전부」)", () => {
+    const steps = BASEBALL_LESSONS.find((l) => l.id === "real")?.steps ?? [];
+    expect(steps.at(-1)).toBe(mission);
+    const before = steps.at(-2);
+    expect(before?.kind === "mission" && before.title).toBe(
+      `${SCREEN_LIMIT}번 안에`,
+    );
+  });
+
+  it("서로 맞히기·세 자리·1~9·공정 규칙 켬·한 판, 컴퓨터는 고수, 선공은 엔진이 씨앗으로 정한다", () => {
+    expect(scene.duel?.level).toBe(EXPERT_LEVEL);
+    expect(baseballBotFor(EXPERT_LEVEL).name).toBe("고수");
+    const starters = new Set<number>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const { state, level } = missionStart(scene, seed);
+      expect(state.rules).toEqual({
+        digits: 3,
+        zero: false,
+        mode: "duel",
+        fair: true,
+        winsToFinish: 1,
+      });
+      expect(level).toBe(EXPERT_LEVEL);
+      expect(state.starter).toBe(createMatch(state.rules, seed).state.starter);
+      starters.add(state.starter);
+    }
+    expect([...starters].sort()).toEqual([0, 1]);
+  });
+
+  it("지지 않으면 성공: 이김·비김(공정 규칙에서 후공도 맞힘)은 성공, 짐은 실패, 판이 끝나기 전에는 아직이다", () => {
+    expect(
+      mission.check({ view, events: [ended({ kind: "hit", seat: 0 })] }),
+    ).toBe("success");
+    expect(mission.check({ view, events: [ended({ kind: "draw" })] })).toBe(
+      "success",
+    );
+    expect(
+      mission.check({ view, events: [ended({ kind: "hit", seat: 1 })] }),
+    ).toBe("fail");
+    expect(
+      mission.check({ view, events: [ended({ kind: "time", seat: 1 })] }),
+    ).toBe("fail");
+    expect(mission.check({ view, events: [] })).toBeNull();
+    expect(mission.check).toBe(notLoseDuel);
+  });
+
+  it("③대로 끝까지 둔 씨앗 열두 판: 판정은 지지 않았는지와 같고, 이김·비김·짐이 모두 나온다(1,000판 값은 bench)", () => {
+    const results = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { before, result, status } = playExpertDuel(seed);
+      expect(before).toBeNull();
+      expect(status, `${seed}: ${result}`).toBe(
+        result === "lose" ? "fail" : "success",
+      );
+      results.add(result);
+    }
+    expect([...results].sort()).toEqual(["draw", "lose", "win"]);
   });
 });

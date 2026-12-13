@@ -218,6 +218,7 @@ export function CardsView({
   onOpen,
   aside,
   id,
+  before,
 }: {
   ctx: MapCtx;
   onOpen: (m: MapMethod) => void;
@@ -225,10 +226,13 @@ export function CardsView({
   aside?: (m: MapMethod) => ReactNode;
   /** 「다른 해법」 단추가 가리키는 id(`aria-controls`) */
   id?: string;
+  /** 해법 카드 바로 앞에 둘 것(그 해법 앞에 서는 강의 카드, `method-lessons.ts` COURSE_CARD_BEFORE) */
+  before?: (m: MapMethod) => ReactNode;
 }) {
   return (
     <div id={id} className="flex flex-col gap-3" data-map-cards>
-      {ctx.methods.map((m) => (
+      {ctx.methods.map((m) => [
+        before?.(m),
         // 띠(목록)를 품으려고 단추 대신 링크로 둔다(주소는 해법 화면, 누르면 이 페이지 안에서 바꾼다)
         <a
           key={m.id}
@@ -256,8 +260,8 @@ export function CardsView({
             </span>
           </span>
           <Strip m={m} ctx={ctx} />
-        </a>
-      ))}
+        </a>,
+      ])}
     </div>
   );
 }

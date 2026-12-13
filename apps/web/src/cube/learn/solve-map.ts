@@ -61,6 +61,7 @@ import {
   WHITE_UP,
 } from "./lessons-cfop";
 import { LL1_INTRO, LL1_OLL_LESSONS, LL1_RECOG } from "./lessons-cfop-1lll";
+import { CROSS_LESSONS } from "./lessons-cross-f2l";
 import { ZZ_ZBLL_LESSONS } from "./lessons-zz-zbll";
 import { TWIST as ONE_TWIST } from "./one-alg-path";
 import { CENTER_FORMULAS } from "./picture-path";
@@ -367,13 +368,14 @@ const Y_PERM = "pll-y";
 const LOWER_BEGINNER = ["333-white-cross", "333-first-corners-up"];
 
 const BASE_EDGES: readonly MapEdge[] = [
-  // 초보자 아래 두 층·CFOP 십자
+  // 초보자 아래 두 층·2단계 OLL·PLL과 CFOP의 아래 십자. 「3×3 십자와 F2L」 강의의 십자 강을 앞에 둔다: 걸음의 강이 해법
+  // 강의에 없으면 첫 강의 강의를 가르치는 강으로 본다(solve-map-me.ts teachingLessons). 처음 맞추기는 제 강의의 강을 쓴다
   {
     id: "cross",
     from: "scrambled",
     to: "cross",
     title: "십자",
-    lessons: ["333-safe-turns", "333-white-cross", "cfop-cross"],
+    lessons: [...CROSS_LESSONS, "333-safe-turns", "333-white-cross"],
     formulas: [],
   },
   {
@@ -984,6 +986,7 @@ export interface MapMethod {
   stages?: readonly MapNodeId[];
 }
 
+/** 처음 맞추기의 아래 두 층(2단계 OLL·PLL은 2026-12-08부터 CFOP와 같은 십자 → F2L) */
 const BEGINNER_LOWER = ["cross", "first-corners", "second-layer"];
 const TWO_LOOK_LL = [
   "two-look-face",
@@ -1043,10 +1046,11 @@ const MAP_METHODS_3: readonly MapMethod[] = [
     // 이 해법만 공식이라는 뜻으로 읽혀 되돌림, docs/47 16-39)
     title: "2단계 OLL·PLL",
     course: "333-2look",
-    edges: [...BEGINNER_LOWER, "two-look-cross", ...TWO_LOOK_LL],
-    // 아래 두 층 → 2단계 OLL(노란 십자 → 노란 면) → 2단계 PLL(코너 자리 → 엣지 자리). 두 번에 나누는 것이 이
+    // 아래 두 층은 CFOP와 같은 십자 → F2L(3×3 큰 길, 2026-11-26 사용자 결정, docs/60 3절 2번)
+    edges: ["cross", "f2l", "two-look-cross", ...TWO_LOOK_LL],
+    // 십자 → F2L → 2단계 OLL(노란 십자 → 노란 면) → 2단계 PLL(코너 자리 → 엣지 자리). 두 번에 나누는 것이 이
     // 해법의 정체라 OLL·PLL 안의 걸음도 띠에 보인다(2026-11-26 사용자)
-    stages: ["f2l", "yellow-cross", "oll", "pll-corners", "solved"],
+    stages: ["cross", "f2l", "yellow-cross", "oll", "pll-corners", "solved"],
   },
   {
     id: "cfop",
@@ -1378,9 +1382,10 @@ export const methodSize = (m: MapMethod): CubeSize => m.size ?? 3;
 
 /**
  * 해법마다 잰 평균 수(큐브 전체 돌리기 x·y·z는 빼고 U2·M도 한 수, ll-compare.ts turnCount). 대회 섞기(cube-scramble
- * "333") 씨앗 1~seeds를 맞춘 평균의 반올림(solve-map-measure.ts measureMap). 초보자·코너 방향 먼저·2단계·ZZ는 단원
- * 규칙(beginner-path.ts·twist-first-path.ts·ll-compare.ts·zz-path.ts), CFOP·루는 컴퓨터 해법(@game/cube-ai
- * solveCfop·solveRoux, 탐색이라 사람보다 짧다). 페트루스는 끝까지 맞추는 규칙·해법이 없어 비운다. 루 컴퓨터 해법은
+ * "333") 씨앗 1~seeds를 맞춘 평균의 반올림(solve-map-measure.ts measureMap). 초보자·코너 방향 먼저·ZZ는 단원
+ * 규칙(beginner-path.ts·twist-first-path.ts·zz-path.ts), CFOP·루는 컴퓨터 해법(@game/cube-ai
+ * solveCfop·solveRoux, 탐색이라 사람보다 짧다). 2단계는 아래 두 층을 CFOP 컴퓨터 해법의 십자·F2L로, 마지막 층을 단원
+ * 규칙(ll-compare.ts)으로 잰다. 페트루스는 끝까지 맞추는 규칙·해법이 없어 비운다. 루 컴퓨터 해법은
  * CMLL을 한 번에 풀어 위 코너 방향·자리 두 길을 `cmll` 하나로 잰다. 2×2는 단원 규칙(beginner-path-222.ts, 오르테가는
  * 규칙이 없어 비움), 4×4·5×5는 앞부분 단원 규칙(big-path.ts·big-edges-555.ts·yau-solve.ts)과 3×3처럼 축소법 풀이
  * (big-solve.ts solveReduced, 초보자 마무리)로 잰다. CFOP 마무리는 큰 큐브 CFOP 풀이가 없어 뒤 묶음을 비운다.
@@ -1401,7 +1406,7 @@ export const MAP_MEASURE: {
     beginner: 125,
     "beginner-twist-first": 134,
     // 공식 하나로 맞추기는 평균 수를 카드·지도에 보이지 않는다(2026-12-01 사용자, docs/56 7절). 기록은 one-alg-path.test.ts
-    "two-look": 116,
+    "two-look": 65,
     cfop: 55,
     roux: 55,
     zz: 84,
@@ -1430,14 +1435,14 @@ export const MAP_MEASURE: {
       "twist-first": 15,
       "twist-first-place": 16,
     },
+    // 아래 두 층은 CFOP 컴퓨터 해법의 십자·F2L로 잰다(2026-12-08, 처음 맞추기 아래 두 층으로 재던 때는 116수)
     "two-look": {
-      cross: 16,
-      "first-corners": 29,
-      "second-layer": 36,
+      cross: 6,
+      f2l: 23,
       "two-look-cross": 6,
-      "two-look-face": 9,
+      "two-look-face": 8,
       "two-look-corners": 14,
-      "two-look-edges": 7,
+      "two-look-edges": 8,
     },
     cfop: {
       cross: 6,

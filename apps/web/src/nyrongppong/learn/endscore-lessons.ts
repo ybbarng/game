@@ -200,6 +200,8 @@ function endQuiz(
     question: `${endingText(scene, say)} ${ask === 0 ? "내" : `${SEAT_NAMES[ask]}의`} 이번 판 점수는 몇 점일까요?`,
     scene: endPicture(scene),
     options: options.map(points),
+    // 점수 보기는 장면마다 고른 후보라 차례가 없다(「27점」·「0점」·「−27점」·「−100점」처럼 우연히 큰 수부터여도 화면에서 섞는다)
+    ordered: false,
     answer,
     explain: explainOf(q, say),
   }));
