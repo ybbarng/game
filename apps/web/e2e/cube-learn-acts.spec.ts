@@ -623,17 +623,16 @@ test("강 화면 쪽 칸: 번호·종류·지금 쪽·마친 쪽을 칸 이름�
       "cube.learn.v1",
       JSON.stringify({
         lessons: {
-          "cfop-f2l-pair": { passed: [], done: false, acted: [0], step: 15 },
+          "cfop-f2l-pair": { passed: [], done: false, acted: [0], step: 8 },
         },
       }),
     );
   });
   await page.goto("/cube/learn/cfop-f2l-pair");
   const pages = page.getByRole("navigation", { name: "쪽" });
-  await expect(pages.locator("[data-page-now]")).toHaveText(
-    "16쪽 / 16쪽 · 문제",
-  );
-  await expect(pages.getByRole("button")).toHaveCount(16);
+  // 「F2L 짝」은 기본 넣기 넷과 다섯 갈래 표까지 아홉 쪽(갈래 강 넷이 뒤를 잇는다, docs/47 16-87)
+  await expect(pages.locator("[data-page-now]")).toHaveText("9쪽 / 9쪽 · 문제");
+  await expect(pages.getByRole("button")).toHaveCount(9);
   await expect(pages.getByRole("button").first()).toHaveAccessibleName(
     "1쪽 찾아보기, 마침",
   );
@@ -641,7 +640,7 @@ test("강 화면 쪽 칸: 번호·종류·지금 쪽·마친 쪽을 칸 이름�
     "2쪽 문제",
   );
   await expect(pages.getByRole("button").last()).toHaveAccessibleName(
-    "16쪽 문제, 지금 쪽",
+    "9쪽 문제, 지금 쪽",
   );
   await expect(pages.getByRole("button").last()).toHaveAttribute(
     "aria-current",
@@ -649,9 +648,70 @@ test("강 화면 쪽 칸: 번호·종류·지금 쪽·마친 쪽을 칸 이름�
   );
   // 아이콘 뜻을 따로 적은 줄은 없다(칸 자체가 말한다)
   await expect(page.locator("[data-step-legend]")).toHaveCount(0);
-  await pages.getByRole("button", { name: "9쪽 시연" }).click();
+  await pages.getByRole("button", { name: "4쪽 따라 하기" }).click();
   await expect(pages.locator("[data-page-now]")).toHaveText(
-    "9쪽 / 16쪽 · 시연",
+    "4쪽 / 9쪽 · 따라 하기",
+  );
+});
+
+test("F2L 갈래 강: 첫 쪽 표가 그 갈래 경우를 모두 보이고, 시연은 덩어리째, 강 끝은 그 갈래 연습과 다 익혔는지 확인으로 잇는다", async ({
+  page,
+}, info) => {
+  // docs/47 16-87: 「F2L 짝」 뒤 갈래 강 넷이 41가지를 모두 가르친다
+  await page.goto("/cube/learn/cfop-f2l-pair");
+  await goStep(page, 8);
+  await expect(
+    page.locator('[data-sheet="beginner-f2l-look"] [data-sheet-case]'),
+  ).toHaveCount(41);
+  await shot(page, "learn-f2l-look", info.project.name);
+
+  await page.goto("/cube/learn/333-f2l-side");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "6강 흰색이 옆인 코너 블럭",
+  );
+  await expect(
+    page.locator('[data-sheet="beginner-f2l-side"] [data-sheet-case]'),
+  ).toHaveCount(12);
+  await shot(page, "learn-f2l-side-sheet", info.project.name);
+  // 첫 시연: 모양 만들기 덩어리와 넣기 덩어리
+  await goStep(page, 1);
+  await expect(page.locator("[data-alg-chunk]")).toHaveCount(2);
+  await expect(page.locator("[data-alg-chunk]").first()).toHaveAttribute(
+    "data-alg-chunk",
+    "U' R U R'",
+  );
+  await shot(page, "learn-f2l-side-demo", info.project.name);
+  // 좌우를 뒤바꾼 해 보기
+  await goStep(page, 2);
+  await expect(page.locator("[data-step-kind]")).toHaveAttribute(
+    "data-step-kind",
+    "try",
+  );
+  await shot(page, "learn-f2l-side-try", info.project.name);
+
+  // 마지막 갈래 강의 마지막 쪽: 갈래 연습과 다 익혔는지 확인
+  await page.goto("/cube/learn/333-f2l-slot-both");
+  const steps = page.locator(`${PAGES} button`);
+  await goStep(page, (await steps.count()) - 1);
+  await expect(page.locator("[data-lesson-drill]")).toHaveAttribute(
+    "href",
+    "/cube/train?set=f2l&group=f2l-slot-both",
+  );
+  await expect(
+    page.locator('[data-lesson-check="f2l-slot-both"]'),
+  ).toHaveAttribute(
+    "href",
+    "/cube/train?set=f2l&group=f2l-slot-both&mode=check",
+  );
+  await shot(page, "learn-f2l-slot-both-end", info.project.name);
+
+  // 다 익혔는지 확인은 그 갈래 다섯만 낸다
+  await page.goto("/cube/train?set=f2l&group=f2l-slot-both&mode=check");
+  const check = page.locator("[data-check-set]");
+  await expect(check).toHaveAttribute("data-check-set", "f2l");
+  await expect(check).toHaveAttribute("data-check-scope", "5");
+  await expect(page.locator("[data-check-label]")).toHaveText(
+    "자리에 박힌 두 블럭",
   );
 });
 

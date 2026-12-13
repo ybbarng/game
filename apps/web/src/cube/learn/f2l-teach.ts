@@ -15,7 +15,7 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
-import { obj, ro } from "@/lib/josa";
+import { copula, obj, ro, subj, wa } from "@/lib/josa";
 
 import { F2L_CASES } from "./algs-f2l";
 import { goalMet } from "./judge";
@@ -98,6 +98,59 @@ export function f2lShape(s: PuzzleState): F2lShape {
 /** 두 상태의 짝 모양이 같은가(다른 위 층 조각은 보지 않는다) */
 export const sameShape = (a: PuzzleState, b: PuzzleState): boolean =>
   JSON.stringify(f2lShape(a)) === JSON.stringify(f2lShape(b));
+
+// ── 모양 한 줄(표 그림 아래·강 글) ──────────────────────
+
+const POS: Record<string, string> = {
+  UF: "위-앞",
+  UR: "위-오른쪽",
+  UB: "위-뒤",
+  UL: "위-왼쪽",
+  UFR: "앞-오른쪽 위",
+  UBR: "뒤-오른쪽 위",
+  UFL: "앞-왼쪽 위",
+  UBL: "뒤-왼쪽 위",
+};
+const DIR: Record<string, string> = {
+  U: "위",
+  D: "아래",
+  F: "앞",
+  R: "오른쪽",
+  B: "뒤",
+  L: "왼쪽",
+};
+const COLOR_NAME: Record<number, string> = {
+  [GREEN]: "초록",
+  [ORANGE]: "주황",
+};
+
+/**
+ * 모양 한 줄: 코너 블럭 흰색이 보는 쪽과 엣지 블럭 자리·위를 보는 스티커 색(자리에 있으면 맞게·뒤집혀). 색은 조각을
+ * 알아보는 표시로만 쓴다(고정 규칙 1절 서두 개념)
+ */
+export function f2lCaption(s: PuzzleState): string {
+  const sh = f2lShape(s);
+  const corner =
+    sh.corner === "DFR"
+      ? `코너 블럭이 자리에, 흰색 ${DIR[sh.white]}`
+      : sh.corner === "UFR"
+        ? `코너 블럭 흰색 ${DIR[sh.white]}`
+        : `코너 블럭 ${POS[sh.corner] ?? sh.corner}, 흰색 ${DIR[sh.white]}`;
+  const edge =
+    sh.edge === "FR"
+      ? `엣지 블럭이 자리에, ${sh.edgeShown === GREEN ? "맞게" : "뒤집혀"}`
+      : `엣지 블럭 ${POS[sh.edge] ?? sh.edge}, ${subj(COLOR_NAME[sh.edgeShown] as string)} 위`;
+  return `${corner} · ${edge}`;
+}
+
+/** 공식 연습 경우 id의 시작 모양 한 줄(강 글이 앞에서 본 모양을 이름으로 가리킬 때) */
+export function captionOfCase(id: string): string {
+  const base = F2L_CASES.find((c) => c.id === id);
+  if (!base) throw new Error(`F2L 경우 없음: ${id}`);
+  return f2lCaption(
+    play3(solvedCube(3), setupFor(base.algs[0] as string, "z2")),
+  );
+}
 
 // ── 기본 넣기 넷 ──────────────────────────────────────
 
@@ -193,7 +246,7 @@ const ids = (from: number, to: number) =>
 export const F2L_TEACH_GROUPS: readonly F2lGroup[] = [
   {
     key: "f2l-basic",
-    label: "기본 넣기 넷",
+    label: "기본 넣기",
     lesson: "cfop-f2l-pair",
     ids: ids(1, 4),
   },
@@ -250,12 +303,12 @@ const BASIC_NAME = (alg: string) =>
 /** 넣기 덩어리 글: 윗면 돌리기가 있으면 무엇을 옮기는지 먼저 말한다 */
 function insertSays(auf: string, basic: string): string {
   const name = BASIC_NAME(basic);
-  if (!auf) return `기본 넣기 「${name}」예요.`;
+  if (!auf) return `기본 넣기 ${copula(`「${name}」`)}.`;
   const pair = basic.startsWith("U");
   const turned = insertMoves(auf, basic);
   if (pair)
-    return `${ro(auf)} 짝을 앞-오른쪽 위로 옮기면 「${name}」 모양이에요. 넣기의 첫 수와 이어 ${obj(turned.split(" ")[0] as string)} 치고 ${ro(basic.split(" ").slice(1).join(" "))} 넣어요.`;
-  return `${ro(auf)} 코너 블럭을 넣을 자리 바로 위로 옮기면 「${name}」 모양이에요. ${ro(basic)} 넣어요.`;
+    return `${ro(auf)} 짝을 앞-오른쪽 위로 옮기면 ${obj(`「${name}」`)} 바로 칠 수 있어요. 짝을 옮기는 ${wa(auf)} 넣기의 첫 수 ${obj(basic.split(" ")[0] as string)} 합쳐 ${ro(turned.split(" ")[0] as string)} 치고, 이어 ${ro(basic.split(" ").slice(1).join(" "))} 넣어요.`;
+  return `${ro(auf)} 코너 블럭을 넣을 자리 바로 위로 옮기면 ${obj(`「${name}」`)} 바로 칠 수 있어요. ${ro(basic)} 넣어요.`;
 }
 
 // 시연 경우(갈래마다 차례대로). 좌우를 뒤바꾼 짝(`MIRRORED`)은 해 보기로 가르친다
@@ -288,7 +341,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "U F' U' F",
-        says: "U로 코너 블럭을 앞-왼쪽 위로 비켜 두면 엣지 블럭은 위-오른쪽으로 가요. F'로 코너 블럭을 앞-왼쪽 자리에 숨기고, U'로 엣지 블럭을 위-뒤로 옮긴 뒤, F로 꺼내면 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "U로 코너 블럭을 앞-왼쪽 위로 비켜 두면 엣지 블럭은 위-오른쪽으로 가요. F'로 코너 블럭을 앞-왼쪽 자리에 숨기고, U'로 엣지 블럭을 위-뒤로 옮긴 뒤, F로 꺼내면 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -299,7 +352,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "U' R U2 R'",
-        says: "가짜 짝은 떼어 놓아야 해요. U'로 짝째 뒤-오른쪽 위로 비켜 두고, R로 코너 블럭만 숨긴 사이 U2로 엣지 블럭을 위-앞으로 보낸 뒤, R'로 꺼내면 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "가짜 짝은 떼어 놓아야 해요. U'로 짝째 뒤-오른쪽 위로 비켜 두고, R로 코너 블럭만 숨긴 사이 U2로 엣지 블럭을 위-앞으로 보낸 뒤, R'로 꺼내면 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -310,7 +363,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "U F' U F",
-        says: "가짜 짝이에요. U로 짝째 앞-왼쪽 위로 비켜 두고, F'로 코너 블럭만 숨긴 사이 U로 엣지 블럭을 위-뒤로 보낸 뒤, F로 꺼내면 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "가짜 짝이에요. U로 짝째 앞-왼쪽 위로 비켜 두고, F'로 코너 블럭만 숨긴 사이 U로 엣지 블럭을 위-뒤로 보낸 뒤, F로 꺼내면 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -321,7 +374,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "F' U F",
-        says: "가짜 짝이 넣을 자리 바로 위에 있어요. F'로 자리를 올리면 코너 블럭은 앞-왼쪽 위로, 엣지 블럭은 앞-왼쪽 자리로 비켜나요. U로 코너 블럭을 뒤-왼쪽 위로 보내고 F로 엣지 블럭을 위-앞으로 되돌리면, 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "가짜 짝이 넣을 자리 바로 위에 있어요. F'로 자리를 올리면 코너 블럭은 앞-왼쪽 위로 비켜나고 엣지 블럭은 앞-왼쪽 자리에 숨어요. U로 코너 블럭을 뒤-왼쪽 위로 보내고 F로 엣지 블럭을 위-앞으로 되돌리면, 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -344,7 +397,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U' R'",
-        says: "R로 코너 블럭을 앞-오른쪽 위로 꺼내면 엣지 블럭은 뒤-오른쪽 자리로 비켜나요. U'로 코너 블럭을 뒤-오른쪽 위로 옮기고 R'를 치면, 코너 블럭은 앞-오른쪽 위로, 엣지 블럭은 위-오른쪽으로 돌아와 붙은 짝이 돼요.",
+        says: "R로 코너 블럭을 앞-오른쪽 위로 꺼내면 엣지 블럭은 뒤-오른쪽 자리에 숨어요. U'로 코너 블럭을 뒤-오른쪽 위로 옮기고 R'를 치면, 코너 블럭은 앞-오른쪽 위로, 엣지 블럭은 위-오른쪽으로 돌아와 붙은 짝이 돼요.",
         makes: "pair",
       },
     ],
@@ -366,7 +419,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R'",
-        says: "R로 코너 블럭을 앞-오른쪽 위로 꺼내면 엣지 블럭은 뒤-오른쪽 자리로 비켜나요. U로 코너 블럭을 앞-왼쪽 위로 옮기고 R'로 엣지 블럭을 위-오른쪽으로 되돌리면, 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "R로 코너 블럭을 앞-오른쪽 위로 꺼내면 엣지 블럭은 뒤-오른쪽 자리에 숨어요. U로 코너 블럭을 앞-왼쪽 위로 옮기고 R'로 엣지 블럭을 위-오른쪽으로 되돌리면, 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -388,7 +441,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R' U'",
-        says: "흰색이 위인 코너 블럭은 자리에 넣었다 꺼내며 흰색을 옆으로 돌려요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-앞으로 나와요. U'로 엣지 블럭을 위-오른쪽으로 옮기면 바로 앞 시연의 모양이에요.",
+        says: `흰색이 위인 코너 블럭은 자리에 넣었다 꺼내며 흰색을 옆으로 돌려요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-앞으로 나와요. U'로 엣지 블럭을 위-오른쪽으로 옮기면 이 강에서 본 「${captionOfCase("f2l-30")}」 모양이에요.`,
         makes: "f2l-30",
       },
       {
@@ -427,7 +480,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U2 R'",
-        says: "R로 코너 블럭은 뒤-오른쪽 위로, 엣지 블럭은 뒤-오른쪽 자리로 비켜 둬요. U2로 코너 블럭을 앞-왼쪽 위로 보낸 뒤 R'로 엣지 블럭을 되돌리면, 코너 블럭의 흰색이 앞을 보고 둘이 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "R을 치면 코너 블럭은 뒤-오른쪽 위로 비켜나고 엣지 블럭은 뒤-오른쪽 자리에 숨어요. U2로 코너 블럭을 앞-왼쪽 위로 보낸 뒤 R'로 엣지 블럭을 되돌리면, 코너 블럭의 흰색이 앞을 보고 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -460,7 +513,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R' U2",
-        says: "엣지 블럭과 가짜 짝이면 코너 블럭을 먼저 자리에 넣어요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-왼쪽으로 가요. U2로 엣지 블럭을 위-오른쪽으로 옮기면 「자리에 박힌 블럭 하나」 강에서 본 모양이에요.",
+        says: `엣지 블럭이 코너 블럭 옆에 가짜 짝으로 붙어 있으면 코너 블럭을 먼저 자리에 넣어요. R U R'로 코너 블럭을 넣을 자리에 내리면(흰색은 오른쪽을 봐요) 엣지 블럭은 위-왼쪽으로 가요. U2로 엣지 블럭을 위-오른쪽으로 옮기면 「자리에 박힌 블럭 하나」 강에서 본 「${captionOfCase("f2l-30")}」 모양이에요.`,
         makes: "f2l-30",
       },
       {
@@ -477,12 +530,12 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R'",
-        says: "R U R'로 둘을 함께 꺼내면 앞-왼쪽 위에서 가짜 짝이 돼요. 「흰색이 옆인 코너 블럭」 강에서 본 가짜 짝 모양이에요.",
+        says: `R U R'로 둘을 함께 꺼내면 앞-왼쪽 위에서 가짜 짝이 돼요. 앞-오른쪽 위로 옮겨 놓고 보면 「흰색이 옆인 코너 블럭」 강에서 본 「${captionOfCase("f2l-11")}」 모양과 같아요.`,
         makes: "f2l-11",
       },
       {
         moves: "U2 R U2 R'",
-        says: "그 모양의 풀이 그대로예요. 짝째 뒤-오른쪽 위로 옮기는 U2를 치고, R로 코너 블럭만 숨긴 사이 U2로 엣지 블럭을 위-앞으로 보낸 뒤, R'로 꺼내면 떨어져 붙이며 넣기 모양이 돼요.",
+        says: "그 모양 풀이는 U'로 짝째 뒤-오른쪽 위로 비켜 두는 데서 시작해요. 짝이 지금 앞-왼쪽 위라 U2 한 번으로 뒤-오른쪽 위에 보내요. 그다음은 그 풀이와 같아요. R로 코너 블럭만 숨긴 사이 U2로 엣지 블럭을 위-앞으로 보낸 뒤, R'로 꺼내면 둘이 떨어진 채 붙이며 넣기 모양이 돼요.",
         makes: "join",
       },
     ],
@@ -493,7 +546,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "R U R' U'",
-        says: "R U R'로 둘을 함께 꺼내면 코너 블럭의 흰색이 위를 봐요. U'로 짝을 앞-오른쪽 위로 옮기면 「흰색이 위인 코너 블럭」 강의 첫 시연 모양이에요.",
+        says: `R U R'로 둘을 함께 꺼내면 코너 블럭의 흰색이 위를 봐요. U'로 코너 블럭은 앞-오른쪽 위로, 엣지 블럭은 위-오른쪽으로 옮기면 「흰색이 위인 코너 블럭」 강에서 본 「${captionOfCase("f2l-17")}」 모양이에요.`,
         makes: "f2l-17",
       },
       {
@@ -509,7 +562,7 @@ const DEMOS: DemoSpec[] = [
     make: [
       {
         moves: "F' U F",
-        says: "F' U F로 둘을 함께 꺼내면 코너 블럭은 흰색이 위를 보며 앞-오른쪽 위에, 엣지 블럭은 위-왼쪽에 와요. 「흰색이 위인 코너 블럭」 강에서 본 모양이에요.",
+        says: `F' U F로 둘을 함께 꺼내면 코너 블럭은 흰색이 위를 보며 앞-오른쪽 위에, 엣지 블럭은 위-왼쪽에 와요. 「흰색이 위인 코너 블럭」 강에서 본 「${captionOfCase("f2l-21")}」 모양이에요.`,
         makes: "f2l-21",
       },
       {
@@ -584,7 +637,7 @@ const BASIC_CASES: F2lTeachCase[] = BASIC_INSERTS.map((b) => {
     id: base.id,
     group: "f2l-basic",
     setup: setupFor(b.alg, "z2"),
-    chunks: [{ moves: b.alg, says: `기본 넣기 「${b.name}」예요.` }],
+    chunks: [{ moves: b.alg, says: `기본 넣기 ${copula(`「${b.name}」`)}.` }],
     mirrorOf: null,
   };
 });
@@ -633,45 +686,6 @@ export const mirrorPartner = (id: string): string | null =>
   Object.entries(MIRRORED).find(([, from]) => from === id)?.[0] ?? null;
 
 // ── 표 글 ─────────────────────────────────────────────
-
-const POS: Record<string, string> = {
-  UF: "위-앞",
-  UR: "위-오른쪽",
-  UB: "위-뒤",
-  UL: "위-왼쪽",
-  UFR: "앞-오른쪽 위",
-  UBR: "뒤-오른쪽 위",
-  UFL: "앞-왼쪽 위",
-  UBL: "뒤-왼쪽 위",
-};
-const DIR: Record<string, string> = {
-  U: "위",
-  D: "아래",
-  F: "앞",
-  R: "오른쪽",
-  B: "뒤",
-  L: "왼쪽",
-};
-const COLOR_NAME: Record<number, string> = {
-  [GREEN]: "초록",
-  [ORANGE]: "주황",
-};
-
-/** 모양 한 줄(표 그림 아래): 코너 블럭 흰색이 보는 쪽과 엣지 블럭 자리·보이는 색 */
-export function f2lCaption(s: PuzzleState): string {
-  const sh = f2lShape(s);
-  const corner =
-    sh.corner === "DFR"
-      ? `코너 블럭이 자리에, 흰색 ${DIR[sh.white]}`
-      : sh.corner === "UFR"
-        ? `코너 블럭 흰색 ${DIR[sh.white]}`
-        : `코너 블럭 ${POS[sh.corner] ?? sh.corner}, 흰색 ${DIR[sh.white]}`;
-  const edge =
-    sh.edge === "FR"
-      ? `엣지 블럭이 자리에, ${sh.edgeShown === GREEN ? "맞게" : "뒤집혀"}`
-      : `엣지 블럭 ${POS[sh.edge] ?? sh.edge}, 위 ${COLOR_NAME[sh.edgeShown]}`;
-  return `${corner} · ${edge}`;
-}
 
 /** 할 일 한 줄(표): 모양을 만드는 수와 넣는 수 */
 export function f2lAction(c: F2lTeachCase): string {

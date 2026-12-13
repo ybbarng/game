@@ -11,6 +11,7 @@ import {
   AUFS,
   BASIC_INSERTS,
   basicAfter,
+  demoOrder,
   F2L_SOURCE,
   F2L_TEACH,
   F2L_TEACH_GROUPS,
@@ -22,6 +23,7 @@ import {
   insertMoves,
   mirrorAlg,
   mirrorPartner,
+  SELF_MIRRORED,
   sameShape,
 } from "./f2l-teach";
 import { goalMet } from "./judge";
@@ -223,6 +225,27 @@ describe("풀이", () => {
         const ok = AUFS.some((a) => joinTurns(`${a} ${ref}`) === rest);
         expect(ok, `${t.id}: ${rest} / ${ch.makes}: ${ref}`).toBe(true);
       });
+  });
+
+  it("맞바꾼 짝이 없는 시연 경우는 맞바꾸고 윗면을 돌리면 같은 갈래의 이웃 시연 경우가 된다(해 보기 글의 주장)", () => {
+    for (const g of F2L_TEACH_GROUPS) {
+      const order = demoOrder(g.key);
+      order.forEach((id, i) => {
+        if (
+          mirrorPartner(id) ||
+          (SELF_MIRRORED as readonly string[]).includes(id)
+        )
+          return;
+        const m = mirrorAlg(f2lSolution(f2lTeach(id)));
+        const near = [order[i - 1], order[i + 1]].filter(
+          (x): x is string => x !== undefined,
+        );
+        const hit = near.filter((n) =>
+          AUFS.some((a) => solves(start(n), `${a} ${m}`)),
+        );
+        expect(hit.length, id).toBe(1);
+      });
+    }
   });
 
   it("해 보기로 가르치는 경우는 시연 경우의 풀이를 좌우로 뒤바꾼 것이다", () => {
