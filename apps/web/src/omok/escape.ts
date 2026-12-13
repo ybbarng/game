@@ -80,8 +80,11 @@ export function answersByWay(
   return groups;
 }
 
-/** 수 세는 말(「네 수」) */
+/** 수 세는 말(「네 번」) */
 const COUNT = ["", "한", "두", "세", "네", "다섯", "여섯"];
+
+/** 백이 두는 횟수를 세는 말. 목표·결과·해설 글이 증명한 수(`within`)를 이것으로 말한다 */
+export const countWord = (n: number) => COUNT[n] ?? `${n}`;
 
 /** 해설. 판에서 엔진으로 다시 세는 사실과 증명 기록이 확인한 것만 말한다(study-escape.test.ts) */
 export function explainEscape(
@@ -92,7 +95,7 @@ export function explainEscape(
   const target = pointAt(puzzle.target);
   const reason = forbiddenReason(placed(board, aim, 2), target, 1, "renju");
   const groups = answersByWay(puzzle, board);
-  const n = COUNT[puzzle.within] ?? `${puzzle.within}`;
+  const n = countWord(puzzle.within);
   const lines = [
     `백이 바로 둘 수 있다면 ${puzzle.aim}에 두어 사를 만들어요. 그 사가 다섯이 되는 ${topic(puzzle.target)} 흑에게 ${reason} 금지라 막을 수 없어요.`,
   ];
@@ -114,7 +117,7 @@ export function explainEscape(
   // 노린 자리를 차지하는 수가 정답이 아니면(증명 기록에서 그 수도 진다) 그 사실을 짚는다
   if (!puzzle.answers.includes(puzzle.aim))
     lines.push(
-      `${obj(puzzle.aim)} 흑이 먼저 차지하는 첫째 방법은 이 판에서 통하지 않아요. 백은 다른 길로 많아야 ${n} 번 두어 다섯을 만들어요.`,
+      `흑이 ${obj(puzzle.aim)} 먼저 차지하는 방법은 이 판에서 통하지 않아요. 그래도 백은 많아야 ${n} 번 두어 다섯을 만들어요.`,
     );
   lines.push(
     `다른 자리에 두면 흑이 어떻게 받아도 백은 많아야 ${n} 번 두어 다섯을 만들어요. 정답을 두면 백이 무엇을 두어도 ${n} 번 안에는 다섯을 만들지 못해요.`,

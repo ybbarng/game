@@ -45,19 +45,26 @@ describe.runIf(!UPDATE)("금지에서 빠져나오기: 증명 확인", () => {
   );
 });
 
+// 문제 하나가 수십 분 걸릴 수 있어(다섯 수 증명) 문제마다 시험 하나로 나눠 기록 한 줄씩 찍는다(시험 하나 상한 1시간).
+// 기록 파일은 `{ source, puzzles: [찍은 줄을 문제 차례로] }`이다.
 describe.runIf(UPDATE)("금지에서 빠져나오기: 증명 기록 만들기", () => {
-  it("문제마다 증명해 기록 JSON을 찍는다", () => {
-    const puzzles: EscapeProof[] = ESCAPE_PUZZLES.map((p) => {
-      const started = performance.now();
-      const result = prove(p);
-      console.log(
-        `${p.id}: 판 ${result.nodes}, ${Math.round(performance.now() - started)}ms, 걸림 ${result.problems.join(" / ") || "없음"}`,
-      );
-      return result;
-    });
+  it("소스 지문을 찍는다", () => {
+    console.log(`PROOF-SOURCE ${escapeSourceHash()}`);
+  });
+
+  // `ONLY=forbidden-escape-6`처럼 주면 그 문제만 증명한다(한 문제의 정답만 바꿨을 때)
+  const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
+  it.each(
+    ESCAPE_PUZZLES.filter((p) => only.length === 0 || only.includes(p.id)).map(
+      (p) => [p.id, p] as const,
+    ),
+  )("%s: 증명해 기록 한 줄을 찍는다", (_id, p) => {
+    const started = performance.now();
+    const result: EscapeProof = prove(p);
     console.log(
-      `PROOF-JSON ${JSON.stringify({ source: escapeSourceHash(), puzzles })}`,
+      `${p.id}: 판 ${result.nodes}, ${Math.round(performance.now() - started)}ms, 걸림 ${result.problems.join(" / ") || "없음"}`,
     );
-    expect(puzzles.every((r) => r.problems.length === 0)).toBe(true);
+    console.log(`PROOF-PUZZLE ${JSON.stringify(result)}`);
+    expect(result.problems).toEqual([]);
   });
 });

@@ -1734,7 +1734,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     white: points(
       "L12 M12 N12 F11 G11 I11 J11 K11 C10 H10 J10 O10 E9 F9 G9 J9 M9 C8 H8 I8 K8 L8 E7 F7 I7 K7 G6 I6 J6 K6 H5 L5 G4 J4 K4 M4 G3 H3 J3 I2",
     ),
-    answers: points("H15 I14 H13 I13 L13 N13 O13 J12 L11 N9 O8"),
+    answers: points("J12 H15 I14 H13 I13 L13 N13 O13 L11 N9 O8"),
     aim: "J12",
     target: "J13",
   },
@@ -1746,7 +1746,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     white: points(
       "D14 F14 C13 H13 E12 G12 K12 D11 E11 H11 I11 J11 D10 G10 H10 J10 A9 D9 E9 F9 H9 M9 B8 C8 G8 I8 D7 E7 F7 G7 I7 M7 A6 F6 I6 J6 M6 C5 D5 E5 J5 K5 L5 M5 D4 E4 H4 I4 J4 K4 E3 G3 H3 J3 D2 F2 H2 K2 D1",
     ),
-    answers: points("N10 N9 J8 L8 O8 L6 N6 N4 N3"),
+    answers: points("L6 N10 N9 J8 L8 O8 N6 N4 N3"),
     aim: "L6",
     target: "N8",
   },
@@ -1754,7 +1754,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
   {
     black: points("E8 F8 H7 J7 C6 E6 J6 G5 L5 F4 I4 D3 I3 E2 G2 H2 J1"),
     white: points("F7 G6 H6 I6 D5 E5 F5 H5 E4 G4 H4 F3 H3 J3 F2 I2 H1"),
-    answers: points("G10 F9 D7 A6 C5 A4 C4 F1"),
+    answers: points("C5 G10 F9 D7 A6 A4 C4 F1"),
     aim: "C5",
     target: "B5",
   },
@@ -1762,7 +1762,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
   {
     black: points("K10 I9 G8 J8 K8 L8 J7 E6 F6 H6 F5 I5"),
     white: points("J10 J9 K9 I8 N8 G7 H7 I7 K7 G6 I6 J5"),
-    answers: points("I10 F9 H9 E7 D5 C4 F4 F3"),
+    answers: points("E7 I10 F9 H9 D5 C4 F4 F3"),
     aim: "E7",
     target: "F7",
   },
@@ -1774,7 +1774,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     white: points(
       "H11 D10 H10 J10 N10 E9 G9 H9 I9 K9 F8 I8 J8 K8 L8 G7 I7 K7 G6 I6 K6 H5",
     ),
-    answers: points("M11 M10 O9 M6 N6 M5 J4 I3"),
+    answers: points("N6 M11 M10 O9 M6 M5 J4 I3"),
     aim: "N6",
     target: "M7",
   },
@@ -1782,7 +1782,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
   {
     black: points("E13 E11 G10 E9 G9 G8 J8 G7 I7 E6 I6 H4"),
     white: points("E12 G11 F10 H10 I9 K8 E7 F7 F6 G6 H6 G5"),
-    answers: points("D11 D9 F8 J7 K7 K4"),
+    answers: points("F8 D9 J7 K7 K4"),
     aim: "F8",
     target: "F9",
   },
@@ -1794,7 +1794,7 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
     white: points(
       "F11 C10 E10 F10 I10 F9 J9 C8 G8 K8 G7 H7 J7 L7 D6 H6 E5 H5 I5 K5 F4 H3",
     ),
-    answers: points("G13 F12 B10 C9 A7"),
+    answers: points("B10 F12 C9"),
     aim: "B10",
     target: "D10",
   },
@@ -1808,12 +1808,12 @@ const ESCAPE: (Scene & { answers: string[]; aim: string; target: string })[] = [
   },
 ];
 
-/** 금지에서 빠져나오기 문제. 지는 수는 백이 네 수 안에 이기는 수다 */
+/** 금지에서 빠져나오기 문제. 지는 수는 백이 다섯 수 안에 이기는 수, 정답은 백이 다섯 수 안에 못 이기는 수다 */
 type Escape = Extract<OmokPuzzle, { kind: "escape" }>;
 export const ESCAPE_PUZZLES: readonly Escape[] = ESCAPE.map((s, i) => ({
   id: `forbidden-escape-${i + 1}`,
   kind: "escape",
-  within: 4,
+  within: 5,
   black: s.black,
   white: s.white,
   answers: s.answers,
@@ -1915,9 +1915,10 @@ export const OMOK_PUZZLE_SETS: readonly OmokPuzzleSet[] = [
     id: "forbidden-escape",
     title: "금지에서 빠져나오기(흑)",
     summary:
-      "내가 흑이에요. 셋·넷은 한 줄에 같은 색 돌이 셋·넷 놓인 모양이에요. 열린 셋은 한 수 더 두면 넷이 되는데, 그 넷의 양쪽 끝이 다 비어 막을 수 없는(열린 넷) 셋이에요. 렌주에서 흑은 두면 열린 셋이 둘 생기는 자리(3·3)처럼 둘 수 없는 자리(금지 자리)가 있고, 판에 ×로 보여요. 「사」는 한 수 더 두면 다섯이 되는 넷이고, 그 한 수 자리가 다섯 자리예요. 백이 사를 만들면 흑은 다섯 자리를 막아야 하는데, 그 자리가 흑에게 금지 자리면 막을 수 없어요. 그래서 백은 다섯 자리가 흑의 금지 자리가 되는 사를 노려요. 흑은 그 사가 나오기 전에 판을 바꿔 빠져나와요. 빠져나오는 방법은 네 가지예요. 첫째, 백이 사를 만들 자리를 먼저 차지해요. 둘째, 금지 자리에 두면 사와 열린 셋이 함께 생기게(4·3) 바꿔요. 4·3은 금지가 아니에요. 셋째, 금지 자리에 두면 생기는 셋 하나가 열린 넷이 될 수 없게 바꿔요. 열린 셋이 하나뿐이면 3·3처럼 보여도 금지가 아니에요(거짓 금지). 넷째, 다른 곳에 셋을 만들어 백이 막는 사이 금지 자리가 금지가 아니게 되면, 막혀 있던 셋을 다시 써요(되살아나는 셋). 문제에는 앞의 세 방법이 나와요. 지지 않는 자리가 여럿이면 어느 것을 두어도 맞아요.",
-    prompt: "흑 차례예요. 지지 않는 자리에 두세요.",
-    hint: "백이 바로 둘 수 있다면 어디에 사를 만들 수 있는지, 그 사의 다섯 자리가 흑에게 금지 자리인지부터 봐요.",
+      "내가 흑이에요. 셋·넷은 한 줄에 같은 색 돌이 셋·넷 놓인 모양이에요. 넷 가운데 한 수만 더 두면 다섯이 되는 넷을 「사」라고 하고, 그 한 수를 둘 자리를 다섯 자리라고 해요. 열린 셋은 한 수 더 두면 양쪽 끝이 다 빈 넷이 되는 셋이에요. 흑은 두면 열린 셋이 둘 생기는 자리(3·3)에 둘 수 없어요. 판에는 이런 금지 자리가 ×로 보여요. 그래서 백은 다섯 자리가 흑의 3·3 금지 자리가 되는 사를 노려요. 흑은 백이 그 사를 만들기 전에 판을 바꿔요. 방법은 셋이에요. 하나는 백이 사를 만들 자리를 흑이 먼저 차지하는 것이에요. 또 하나는 금지 자리에 흑이 둘 때 사와 열린 셋이 함께 생기게 바꾸는 것이에요. 이 모양을 4·3이라고 하고, 4·3은 금지가 아니에요. 마지막은 금지 자리의 셋 하나가 열린 넷이 될 수 없게 바꾸는 것이에요. 열린 셋이 하나뿐이면 3·3처럼 보여도 금지가 아니고, 이것을 거짓 금지라고 해요. 이 묶음은 3·3 노림만 다뤄요. 4·4·장목 노림은 바꾸는 꼴이 달라 넣지 않았어요. 다른 곳에 셋을 만들어 금지를 푸는 방법(되살아나는 셋)도 있지만 문제는 없어요. 정답이 여럿이면 어느 것을 두어도 맞아요.",
+    prompt:
+      "흑 차례예요. 백이 다섯 번 두는 동안 다섯을 만들지 못하게 하는 자리에 두세요.",
+    hint: "백이 바로 두면 사를 만들 수 있는 자리가 어디인지, 그 사의 다섯 자리가 흑에게 금지 자리인지부터 봐요.",
     puzzles: ESCAPE_PUZZLES,
   },
 ];

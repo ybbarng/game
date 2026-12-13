@@ -716,17 +716,20 @@ test(
     await expect(set.getByText(/^0\/\d+$/)).toBeVisible();
     await set.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
-      "흑 차례예요. 지지 않는 자리에 두세요.",
+      "흑 차례예요. 백이 다섯 번 두는 동안 다섯을 만들지 못하게 하는 자리에 두세요.",
     );
     // 먼 곳(A15)에 두면 백이 이긴다
     await play("A15");
     await expect(page.getByRole("status")).toHaveText(
-      "그 수를 두면 백이 이겨요.",
+      "그 수를 두면 백이 다섯 번 안에 다섯을 만들어요.",
     );
     await page.getByRole("button", { name: "다시 하기" }).click();
-    // 노린 자리 J12를 흑이 먼저 차지한다
-    await play("J12");
-    await expect(page.getByRole("status")).toHaveText("빠져나왔어요!");
+    // 힌트는 노린 자리 J12를 겨눈다. 흑이 먼저 차지한다
+    await page.getByRole("button", { name: "힌트" }).click();
+    await page.getByRole("button", { name: "여기 두기" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "백이 다섯 번 안에 다섯을 못 만들어요!",
+    );
     await expect(
       page.getByText(
         /백이 바로 둘 수 있다면 J12에 두어 사를 만들어요. 그 사가 다섯이 되는 J13은 흑에게 3·3 금지라 막을 수 없어요/,

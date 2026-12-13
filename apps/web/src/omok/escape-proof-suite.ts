@@ -9,15 +9,15 @@
 //   버틴다: 둘 다 아니다. 곧 백은 무엇을 두어도(조용한 수까지) `within`수 안에는 이기지 못한다. 그 뒤는 모른다.
 // - 렌주에서 지지 않는 수(버틴다·이긴다)는 정답들(`answers`)뿐이다.
 // - 백의 노림: 흑이 한 수 쉰다면(백이 바로 둔다면) 렌주에서는 백이 넷을 만들어 다음 수에 다섯을 만든다(`AIM_MOVES` 두 수).
-//   흑에게 금지가 없는 자유 규칙에서는 흑이 쉬어도 백이 `within`수 안에 못 이긴다. 그래서 백의 위협은 흑의 금지 때문에 생긴다.
-//   흑이 쉴 때 백이 두 수로 이기는 첫 수(넷을 만들 자리, `whiteFirsts`)도 모두 남긴다.
-// - 자유 규칙에서도 흑의 첫 수를 같은 셋으로 갈라, 금지를 모르는 풀이(자유 규칙으로 생각하는 풀이)가 고를 수를 남긴다.
+//   흑에게 금지가 없는 자유 규칙에서는 흑이 쉬어도 백이 `FREE_WITHIN`(네)수 안에 못 이긴다. 그래서 백의 위협은 흑의 금지 때문에
+//   생긴다. 흑이 쉴 때 백이 두 수로 이기는 첫 수(넷을 만들 자리, `whiteFirsts`)도 모두 남긴다.
+// - 자유 규칙에서도 흑의 첫 수를 같은 셋으로(`FREE_WITHIN`수로) 갈라, 금지를 모르는 풀이(자유 규칙으로 생각하는 풀이)가 고를 수를
+//   남긴다. 그 풀이가 고르는 수가 모두 정답이면(맞힐 확률 1) 걸림이다.
 //   자유 규칙에는 백의 위협이 없어 버티는 수가 많으니, 버티는 수는 정답들과 그 밖의 하나를 찾을 때까지만 센다
 //   (`complete`가 거짓). 이기는 수가 있으면 그 풀이는 이기는 수를 고르니 이기는 수는 모두 센다.
 import { type Cell, pointAt, pointName, type Variant } from "@game/omok-engine";
 
 import {
-  FORCED_WIN_LIMIT,
   ForcedWinLimit,
   forcedWin,
   forcedWinAfter,
@@ -27,8 +27,20 @@ import {
 /** 흑이 이기는지 보는 수(첫 수 포함). 4·3처럼 세 수로 끝나는 이기는 길까지 본다 */
 export const BLACK_WITHIN = 3;
 
+/**
+ * 흑 첫 수 하나를 가를 때 볼 수 있는 판 수. 다섯 수 증명은 정답 하나에 판 수백만 개를 본다(2026-12-13 1번 문제 거짓 금지
+ * 정답 넷이 95만~530만 개). 넘으면 틀린 답 대신 「상한을 넘었다」 걸림이 된다
+ */
+export const PROOF_LIMIT = 200_000_000;
+
 /** 백의 노림: 넷을 만들고 다음 수에 다섯(백 수 둘) */
 export const AIM_MOVES = 2;
+
+/**
+ * 자유 규칙(금지를 모르는 풀이) 쪽을 가르는 수. 렌주 쪽(`within`)과 따로 둔다: 자유 규칙에는 백의 위협이 없어 버티는 수가
+ * 많고, 그 증명이 깊이마다 수백 배 무거워진다. 금지를 모르는 풀이가 무엇을 고르는지 세는 데는 네 수로 가른다
+ */
+export const FREE_WITHIN = 4;
 
 export interface EscapeScene {
   id: string;
@@ -89,7 +101,7 @@ export function verdictOf(
   variant: Variant,
   within: number,
   count: { nodes: number },
-  limit = FORCED_WIN_LIMIT,
+  limit = PROOF_LIMIT,
 ): Verdict {
   const lose = forcedWin(placed(board, r, 1), 2, variant, within, limit);
   count.nodes += lose.nodes;
@@ -171,21 +183,21 @@ export function proveEscape(
   const legal = playable(board, 1, "renju").length;
   try {
     const pass = forcedWin(board, 2, "renju", AIM_MOVES);
-    const passFree = forcedWin(board, 2, "free", scene.within);
+    const passFree = forcedWin(board, 2, "free", FREE_WITHIN);
     count.nodes += pass.nodes + passFree.nodes;
     const whiteFirsts = whiteFirstMoves(board, AIM_MOVES, count).map(pointName);
     const renju = split(board, "renju", scene.within, answers, count);
     const free = split(
       board,
       "free",
-      scene.within,
+      FREE_WITHIN,
       answers,
       count,
       answers.length + 1,
     );
     if (!pass.wins) problems.push("흑이 쉬어도 백이 두 수 안에 이기지 못한다");
     if (passFree.wins)
-      problems.push("흑에게 금지가 없어도 백이 정한 수 안에 이긴다");
+      problems.push("흑에게 금지가 없어도 백이 네 수 안에 이긴다");
     const safe = sortedNames([...renju.wins, ...renju.holds]);
     if (safe.join() !== sortedNames(scene.answers).join())
       problems.push(
@@ -195,13 +207,12 @@ export function proveEscape(
       problems.push(
         `진다고 증명한 수가 모자란다: ${renju.loses}/${legal - answers.length}`,
       );
-    // 금지를 모르는 풀이(자유 규칙)가 고르는 수가 정답들과 같으면 금지를 몰라도 풀린다
+    // 금지를 모르는 풀이(자유 규칙): 이기는 수가 있으면 그 가운데, 없으면 버티는 수 가운데 아무거나 고른다.
+    // 맞힐 확률이 1이면(고르는 수가 모두 정답이면) 금지를 몰라도 풀린다. 단위 시험 `freeChance`와 같은 셈이다
     const freeBest = free.wins.length > 0 ? free.wins : free.holds;
-    if (
-      free.wins.length > 0 &&
-      sortedNames(freeBest).join() === sortedNames(scene.answers).join()
-    )
-      problems.push("흑에게 금지가 없는 규칙에서도 같은 수가 답이다");
+    const freeHits = freeBest.filter((n) => scene.answers.includes(n)).length;
+    if (freeBest.length > 0 && freeHits === freeBest.length)
+      problems.push("흑에게 금지가 없는 규칙에서도 정답만 고른다");
     return {
       key: escapeKey(scene),
       legal,

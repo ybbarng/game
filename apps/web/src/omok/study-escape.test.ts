@@ -14,11 +14,19 @@ import { describe, expect, it } from "vitest";
 import { obj, topic } from "@/lib/josa";
 import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 
-import { answersByWay, ESCAPE_WAYS, escapeScene, escapeWaysOf } from "./escape";
+import {
+  answersByWay,
+  countWord,
+  ESCAPE_WAYS,
+  type EscapeWay,
+  escapeScene,
+  escapeWaysOf,
+} from "./escape";
 import { escapeSourceCount, escapeSourceHash } from "./escape-hash-suite";
 import PROOF from "./escape-proof.json";
-import { escapeKey } from "./escape-proof-suite";
+import { AIM_MOVES, escapeKey, whiteFirstMoves } from "./escape-proof-suite";
 import { fourCount, shapeAt } from "./forbidden-shape-suite";
+import { playable } from "./forced-win-suite";
 import {
   POINT_SHORTCUTS,
   POINT_TABLE,
@@ -26,7 +34,7 @@ import {
   worstPointShortcut,
 } from "./point-shortcut-suite";
 import { ESCAPE_PUZZLES, OMOK_PUZZLE_SETS } from "./puzzles";
-import { explainSolved, judgeMove, puzzleState } from "./study";
+import { explainSolved, judgeMove, puzzleState, solutionOf } from "./study";
 
 type Escape = (typeof ESCAPE_PUZZLES)[number];
 
@@ -41,12 +49,12 @@ const placed = (board: readonly Cell[], at: number, s: 1 | 2): Cell[] => {
 };
 
 /**
- * 판에서 센 노림: 흑이 손을 빼면 백이 넷을 만들 자리(증명 기록의 `whiteFirsts`)와, 그 넷의 다섯 자리 가운데 백이 둔 판에서
+ * 판에서 센 노림: 흑이 손을 빼면 백이 넷을 만들 자리(두 수 읽기로 판에서 센다. 증명 기록의 `whiteFirsts`와 같은지 아래에서 본다)와, 그 넷의 다섯 자리 가운데 백이 둔 판에서
  * 흑에게 금지인 자리. 정답을 보지 않고 정한다
  */
 function aimsAndTargets(p: Escape): { aims: number[]; targets: number[] } {
   const board = boardOf(p);
-  const aims = (recordOf(p)?.whiteFirsts ?? []).map(pointAt);
+  const aims = whiteFirstMoves(board, AIM_MOVES);
   const targets = [
     ...new Set(
       aims.flatMap((m) => {
@@ -108,6 +116,14 @@ describe("문제 묶음", () => {
     }
   });
 
+  it("목표 글은 증명한 수(백이 두는 횟수)만큼만 말한다", () => {
+    const set = OMOK_PUZZLE_SETS.find((s) => s.id === "forbidden-escape");
+    for (const p of ESCAPE_PUZZLES)
+      expect(set?.prompt).toContain(
+        `백이 ${countWord(p.within)} 번 두는 동안 다섯을 만들지 못하게`,
+      );
+  });
+
   it("돌리기·뒤집기·옮기기로 같은 판은 묶음에 하나만 있다", () => {
     const keys = ESCAPE_PUZZLES.map((p) => shapeKey(p.black, p.white));
     expect(new Set(keys).size).toBe(keys.length);
@@ -154,6 +170,7 @@ describe("증명 기록(bench)", () => {
     (_id, p) => {
       const { aims, targets } = aimsAndTargets(p);
       expect(aims.map(pointName)).toEqual([p.aim]);
+      expect(recordOf(p)?.whiteFirsts).toEqual([p.aim]);
       expect(targets.map(pointName)).toEqual([p.target]);
     },
   );
@@ -218,7 +235,7 @@ describe("해설이 말하는 사실", () => {
     (_id, p) => {
       const text = explainSolved(p).join("\n");
       const said = text.includes(
-        `${obj(p.aim)} 흑이 먼저 차지하는 첫째 방법은 이 판에서 통하지 않아요.`,
+        `흑이 ${obj(p.aim)} 먼저 차지하는 방법은 이 판에서 통하지 않아요.`,
       );
       expect(said).toBe(!p.answers.includes(p.aim));
       if (said) expect(recordOf(p)?.renju.holds).not.toContain(p.aim);
@@ -248,20 +265,120 @@ describe("틀린 생각: 정답과 상관없이 정한 풀이는 정답을 고�
     expect(guessMissesEnough(hits, ESCAPE_PUZZLES.length)).toBe(true);
   });
 
-  // 빠져나오는 방법을 모르는 풀이: 백의 노림은 보지만 세 방법 어느 것도 모른다. 방법 술어(`escapeWaysOf`)에 걸리지 않는 수만
-  // 둔다. 정답은 모두 어느 한 방법에 걸리니, 이 풀이는 지는 수만 고른다.
-  it.each(rows)(
-    "%s: 정답은 모두 세 방법 가운데 하나 이상에 걸린다(방법을 모르면 못 푼다)",
-    (_id, p) => {
-      const { aims, targets } = aimsAndTargets(p);
-      for (const name of p.answers)
-        expect(
-          escapeWaysOf(boardOf(p), pointAt(name), aims, targets).length,
-          name,
-        ).toBeGreaterThan(0);
+  // 아래 풀이는 모두 무엇을 고르는지 정해져 있다. 판의 둘 수 있는 수 모두에 방법 술어(`escapeWaysOf`, 정답과 상관없음)를 붙이고,
+  // 풀이가 고르는 수 가운데 아무거나 둘 때 맞힐 확률을 센다.
+  const labelled = (p: Escape) => {
+    const board = boardOf(p);
+    const { aims, targets } = aimsAndTargets(p);
+    return playable(board, 1, "renju").map((at) => ({
+      at: pointName(at),
+      ways: escapeWaysOf(board, at, aims, targets),
+    }));
+  };
+  const chanceOf = (picks: readonly string[], p: Escape) =>
+    picks.length === 0
+      ? 0
+      : picks.filter((n) => p.answers.includes(n)).length / picks.length;
+  /** 방법을 다 아는 풀이: 세 방법 가운데 하나에 걸리는 수 가운데 아무거나 */
+  const knowsAll = (p: Escape) =>
+    chanceOf(
+      labelled(p)
+        .filter((m) => m.ways.length > 0)
+        .map((m) => m.at),
+      p,
+    );
+  /** 방법 `way`만 모르는 풀이: 다른 방법에 걸리는 수 가운데 아무거나(그런 수가 없으면 고를 것이 없어 못 맞힌다) */
+  const missesOnly = (p: Escape, way: EscapeWay) =>
+    chanceOf(
+      labelled(p)
+        .filter((m) => m.ways.some((w) => w !== way))
+        .map((m) => m.at),
+      p,
+    );
+  /**
+   * 「백 사의 줄을 미리 막는다」: 금지 자리를 막을 수 없으니, 백이 사를 만들 줄(노린 자리와 금지 자리를 지나는 줄에서 노린 자리
+   * 양쪽 네 칸)의 빈칸 가운데 노린 자리 말고 흑이 둘 수 있는 자리에 둔다
+   */
+  const blocksLine = (p: Escape) => {
+    const board = boardOf(p);
+    const [ax, ay] = [pointAt(p.aim) % 15, Math.floor(pointAt(p.aim) / 15)];
+    const [tx, ty] = [
+      pointAt(p.target) % 15,
+      Math.floor(pointAt(p.target) / 15),
+    ];
+    const [dx, dy] = [Math.sign(tx - ax), Math.sign(ty - ay)];
+    const legal = playable(board, 1, "renju");
+    const picks: string[] = [];
+    for (let k = -4; k <= 4; k++) {
+      const [x, y] = [ax + k * dx, ay + k * dy];
+      if (k === 0 || x < 0 || x > 14 || y < 0 || y > 14) continue;
+      if (legal.includes(y * 15 + x)) picks.push(pointName(y * 15 + x));
+    }
+    return chanceOf(picks, p);
+  };
+
+  it("방법을 다 아는 풀이도 정답을 늘 고르지는 못한다: 방법에 걸리는데 지는 수가 있다(8번의 노린 자리 L5 등)", () => {
+    const chances = ESCAPE_PUZZLES.map(knowsAll);
+    expect(chances.map((c) => Math.round(c * 1000) / 1000)).toEqual(
+      KNOWS_ALL_CHANCES,
+    );
+    const last = ESCAPE_PUZZLES.at(-1) as Escape;
+    expect(labelled(last).find((m) => m.at === last.aim)?.ways).toEqual([
+      "take",
+    ]);
+    expect(last.answers).not.toContain(last.aim);
+  });
+
+  it.each(
+    ESCAPE_WAYS.flatMap((way) => rows.map(([id, p]) => [id, way, p] as const)),
+  )(
+    "%s: %s 방법만 모르는 풀이는, 정답에 다른 방법이 있으면 맞힐 수 있고 정답이 모두 그 방법이면 못 맞힌다",
+    (_id, way, p) => {
+      const groups = answersByWay(p, boardOf(p));
+      const others = ESCAPE_WAYS.filter(
+        (w) => w !== way && groups[w].length > 0,
+      );
+      if (others.length > 0) expect(missesOnly(p, way)).toBeGreaterThan(0);
+      else expect(missesOnly(p, way)).toBe(0);
     },
   );
+
+  it("정답이 모두 한 방법뿐이라 그 방법만 모르면 못 푸는 문제가 있다(8번, 꼴 바꾸기)", () => {
+    const last = ESCAPE_PUZZLES.at(-1) as Escape;
+    expect(missesOnly(last, "reshape")).toBe(0);
+    expect(missesOnly(last, "take")).toBeGreaterThan(0);
+  });
+
+  it("「백 사의 줄을 미리 막는다」는 풀이는 어느 문제도 맞히지 못한다(그 줄의 자리는 모두 진다)", () => {
+    expect(ESCAPE_PUZZLES.map(blocksLine)).toEqual(ESCAPE_PUZZLES.map(() => 0));
+  });
 });
+
+/** 문제마다 방법별 정답 수(노린 자리 차지·꼴 바꾸기·거짓 금지). 판이나 술어가 바뀌면 다시 센다 */
+const WAY_COUNTS: [number, number, number][] = [
+  [1, 6, 4],
+  [1, 6, 2],
+  [1, 6, 1],
+  [1, 7, 0],
+  [1, 7, 0],
+  [1, 1, 3],
+  [1, 2, 0],
+  [0, 1, 0],
+];
+
+describe("갈래: 방법별 정답 수", () => {
+  it("문제마다 방법별 정답 수가 적어 둔 값과 같다(한 방법만 모르는 풀이가 무엇으로 푸는지 정해 둔다)", () => {
+    expect(
+      ESCAPE_PUZZLES.map((p) => {
+        const g = answersByWay(p, boardOf(p));
+        return [g.take.length, g.reshape.length, g.pseudo.length];
+      }),
+    ).toEqual(WAY_COUNTS);
+  });
+});
+
+/** 방법을 다 아는 풀이의 정답률(문제마다, 천분의 일까지). 판이나 술어가 바뀌면 다시 센다 */
+const KNOWS_ALL_CHANCES: number[] = [1, 1, 1, 0.889, 1, 0.417, 0.333, 0.143];
 
 describe("지름길", () => {
   it("정답 여럿을 세는 표는 공용 표와 이름이 같고, 정답이 하나면 공용 표와 같은 값을 낸다(두 정답이면 둘을 더한 값)", () => {
@@ -287,6 +404,19 @@ describe("지름길", () => {
       `${worst.name} ${worst.hits}`,
     ).toBe(true);
   });
+});
+
+describe("힌트·정답 보기 자리", () => {
+  it.each(rows)(
+    "%s: 노린 자리가 정답이면 그 자리, 아니면 꼴 바꾸기(없으면 거짓 금지) 첫 정답을 보인다",
+    (_id, p) => {
+      const g = answersByWay(p, boardOf(p));
+      const lead = p.answers.includes(p.aim)
+        ? p.aim
+        : (g.reshape[0] ?? g.pseudo[0]);
+      expect(pointName(solutionOf(p))).toBe(lead);
+    },
+  );
 });
 
 describe("연습 판정", () => {
