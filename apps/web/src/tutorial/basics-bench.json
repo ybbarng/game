@@ -1,0 +1,243 @@
+{
+  "source": "662dae559d73ae53",
+  "burySeeds": 4000,
+  "friendSeeds": 1500,
+  "surveyPerCell": 30,
+  "picksPerCell": 4,
+  "bury": [
+    {
+      "seed": 220,
+      "cell": "one",
+      "kiruda": "S",
+      "score": 15,
+      "hand": ["HQ", "S9", "HA", "CK", "S10", "DA", "SQ", "DK", "S2", "DJ"],
+      "kitty": ["CJ", "SA", "D10"],
+      "discard": ["CJ", "HQ", "D10"]
+    },
+    {
+      "seed": 329,
+      "cell": "one",
+      "kiruda": "C",
+      "score": 16,
+      "hand": ["HJ", "DA", "CQ", "DK", "SA", "DQ", "C10", "HQ", "SJ", "SK"],
+      "kitty": ["CK", "CA", "C3"],
+      "discard": ["HJ", "HQ", "SJ"]
+    },
+    {
+      "seed": 334,
+      "cell": "one",
+      "kiruda": "H",
+      "score": 14,
+      "hand": ["HJ", "SA", "HQ", "S10", "H9", "H8", "SK", "DQ", "SJ", "DA"],
+      "kitty": ["C10", "H10", "CK"],
+      "discard": ["SJ", "DQ", "S10"]
+    },
+    {
+      "seed": 371,
+      "cell": "one",
+      "kiruda": "C",
+      "score": 15,
+      "hand": ["CA", "SJ", "CK", "HA", "DQ", "C10", "C4", "D10", "S10", "HQ"],
+      "kitty": ["CQ", "SA", "H10"],
+      "discard": ["D10", "DQ", "S10"]
+    },
+    {
+      "seed": 32,
+      "cell": "two",
+      "kiruda": "D",
+      "score": 14,
+      "hand": ["DJ", "SA", "H10", "SQ", "SK", "CK", "D10", "C10", "D2", "HJ"],
+      "kitty": ["S10", "DK", "D4"],
+      "discard": ["H10", "S10", "HJ"]
+    },
+    {
+      "seed": 68,
+      "cell": "two",
+      "kiruda": "D",
+      "score": 13,
+      "hand": ["H10", "SJ", "D6", "HJ", "D3", "D7", "CJ", "HK", "C10", "SQ"],
+      "kitty": ["D9", "D4", "DA"],
+      "discard": ["C10", "SJ", "CJ"]
+    },
+    {
+      "seed": 70,
+      "cell": "two",
+      "kiruda": "C",
+      "score": 14,
+      "hand": ["HA", "CK", "CA", "C2", "DJ", "H10", "D10", "HK", "SK", "C4"],
+      "kitty": ["HQ", "C6", "S10"],
+      "discard": ["D10", "S10", "DJ"]
+    },
+    {
+      "seed": 151,
+      "cell": "two",
+      "kiruda": "D",
+      "score": 14,
+      "hand": ["D10", "CK", "JK", "HK", "HQ", "HA", "DK", "CQ", "D9", "D7"],
+      "kitty": ["S10", "SK", "D2"],
+      "discard": ["S10", "CQ", "CK"]
+    },
+    {
+      "seed": 333,
+      "cell": "none",
+      "kiruda": "S",
+      "score": 15,
+      "hand": ["C10", "DJ", "SA", "SK", "CQ", "S7", "DA", "HQ", "HJ", "DK"],
+      "kitty": ["S8", "HA", "CA"],
+      "discard": ["C10", "DJ", "CQ"]
+    },
+    {
+      "seed": 1869,
+      "cell": "none",
+      "kiruda": "S",
+      "score": 14,
+      "hand": ["DA", "S7", "S2", "C10", "S5", "SA", "HJ", "DQ", "HQ", "CA"],
+      "kitty": ["DJ", "HA", "CJ"],
+      "discard": ["C10", "HJ", "CJ"]
+    },
+    {
+      "seed": 3214,
+      "cell": "none",
+      "kiruda": "S",
+      "score": 14,
+      "hand": ["SJ", "DQ", "DA", "SK", "CQ", "H10", "CA", "S8", "HA", "S5"],
+      "kitty": ["HJ", "D10", "C10"],
+      "discard": ["H10", "HJ", "C10"]
+    }
+  ],
+  "friend": [
+    {
+      "seed": 5,
+      "cell": "mightyFirst",
+      "kiruda": "D",
+      "score": 13,
+      "hand": ["HK", "D9", "D4", "D5", "D3", "CJ", "HA", "DQ", "C10", "D6"],
+      "discarded": ["S4", "C4", "SJ"],
+      "friend": "SA"
+    },
+    {
+      "seed": 11,
+      "cell": "mightyFirst",
+      "kiruda": "C",
+      "score": 14,
+      "hand": ["SK", "HQ", "CK", "CQ", "C5", "C8", "C9", "CJ", "HA", "SQ"],
+      "discarded": ["D5", "S2", "H10"],
+      "friend": "SA"
+    },
+    {
+      "seed": 16,
+      "cell": "mightyFirst",
+      "kiruda": "D",
+      "score": 13,
+      "hand": ["H2", "DK", "D4", "HK", "DA", "D6", "D7", "CA", "C2", "H3"],
+      "discarded": ["S4", "S8", "S3"],
+      "friend": "SA"
+    },
+    {
+      "seed": 20,
+      "cell": "mightyFirst",
+      "kiruda": "D",
+      "score": 14,
+      "hand": ["DK", "H7", "H4", "D10", "D8", "D6", "HA", "D5", "D4", "D2"],
+      "discarded": ["C7", "CJ", "S2"],
+      "friend": "SA"
+    },
+    {
+      "seed": 13,
+      "cell": "aceThird",
+      "kiruda": "D",
+      "score": 15,
+      "hand": ["C7", "JK", "C8", "D8", "D6", "D4", "SJ", "SA", "CA", "DQ"],
+      "discarded": ["HK", "H5", "H2"],
+      "friend": "DA"
+    },
+    {
+      "seed": 124,
+      "cell": "aceThird",
+      "kiruda": "D",
+      "score": 15,
+      "hand": ["HK", "JK", "S4", "S6", "SQ", "DK", "D8", "DQ", "SA", "HA"],
+      "discarded": ["C7", "H2", "C8"],
+      "friend": "DA"
+    },
+    {
+      "seed": 204,
+      "cell": "aceThird",
+      "kiruda": "S",
+      "score": 13,
+      "hand": ["SJ", "DJ", "S8", "C6", "CA", "C2", "DA", "D2", "JK", "S5"],
+      "discarded": ["H8", "HQ", "H5"],
+      "friend": "SA"
+    },
+    {
+      "seed": 352,
+      "cell": "aceThird",
+      "kiruda": "H",
+      "score": 14,
+      "hand": ["JK", "H6", "C10", "SA", "HK", "H7", "S6", "S4", "H4", "C8"],
+      "discarded": ["D2", "D4", "C2"],
+      "friend": "HA"
+    }
+  ],
+  "survey": {
+    "bury:two": {
+      "scenes": 30,
+      "dist": { "간 칠 자리 없음": 68, "무늬를 비움": 227, "기루다를 바꿈": 5 },
+      "stable": 16
+    },
+    "bury:one": {
+      "scenes": 30,
+      "dist": {
+        "기루다를 바꿈": 36,
+        "A 한 장만 남김": 101,
+        "무늬를 비움": 86,
+        "간 칠 자리 없음": 77
+      },
+      "stable": 7
+    },
+    "bury:none": {
+      "scenes": 16,
+      "dist": {
+        "간 칠 자리 없음": 55,
+        "기루다를 바꿈": 8,
+        "A 한 장만 남김": 97
+      },
+      "stable": 3
+    },
+    "friend:jokerSecond": {
+      "scenes": 30,
+      "dist": {
+        "조커": 27,
+        "기루다 A": 256,
+        "초구 프렌드": 8,
+        "기루다가 아닌 A": 1,
+        "기루다 Q": 2,
+        "기루다 K": 6
+      },
+      "stable": 0
+    },
+    "friend:mightyFirst": {
+      "scenes": 30,
+      "dist": {
+        "마이티": 260,
+        "기루다 A": 29,
+        "기루다 K": 5,
+        "초구 프렌드": 4,
+        "기루다 Q": 1,
+        "조커": 1
+      },
+      "stable": 14
+    },
+    "friend:aceThird": {
+      "scenes": 30,
+      "dist": {
+        "기루다 A": 252,
+        "초구 프렌드": 19,
+        "기루다가 아닌 A": 8,
+        "기루다 K": 18,
+        "기루다 Q": 3
+      },
+      "stable": 12
+    }
+  }
+}
