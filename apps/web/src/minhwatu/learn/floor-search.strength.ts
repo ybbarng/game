@@ -7,7 +7,7 @@
  *
  * 둘을 잰다.
  * - 모든 넷: 후보(`collectFloor`)에서 문제로 내는 개념만, 정답이 내가 혼자 모으는 약의 카드인 장면을 빼고, 예외 없이 모든 지름길로
- *   기준(넷의 3분의 2 미만)을 지키는 넷이 있는지 모두 센다. 모든 후보에서 「피한다 ribbon」이 1/2 이상이라 넷은 그 값이 1/2인
+ *   기준(넷의 3분의 2 미만)을 지키는 넷이 있는지 모두 센다. 모든 후보에서 「피한다 ribbon」이 1/3 이상(보기가 넷까지)이라 넷은 그 값이 1 아래인
  *   후보를 셋 넘게 써야 하니, 그런 후보 셋에 아무 후보 하나를 더한 넷을 모두 본다. 가장 덜 맞히는 넷과 그 넷을 막는 지름길을 찍는다.
  * - 갈림 꼴: 굴려 보기 전에 이 개념이 갈리는 곳마다 정답과 모르는 판정의 카드 종류를 센다. 모르는 판정이 띠를 두지 않거나
  *   정답이 띠인 꼴만 굴려 보고, 정답이 내가 모으는 약의 카드인지 함께 찍는다.
@@ -194,10 +194,16 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
   it.runIf(ON)("기준을 지키는 넷이 있는지 모든 넷을 본다", () => {
     const t0 = performance.now();
     let seen = 0;
-    const pool = collectFloor(P, () => {
-      if (++seen % 500 === 0)
-        console.log(`후보 모으는 중: 굴려 본 장면 ${seen}개, ${since(t0)}`);
-    });
+    // `FLOOR_POOL`에 모은 후보가 있으면 다시 쓴다(보기 꼴 찾기가 같은 판 수로 모은 것)
+    const pool: FloorCandidate[] =
+      POOL_FILE && existsSync(POOL_FILE)
+        ? JSON.parse(readFileSync(POOL_FILE, "utf8"))
+        : collectFloor(P, () => {
+            if (++seen % 500 === 0)
+              console.log(
+                `후보 모으는 중: 굴려 본 장면 ${seen}개, ${since(t0)}`,
+              );
+          });
     const feed = pool.filter(
       (c) => c.concept === FLOOR_TAUGHT && !answerKeeps(c),
     );
@@ -220,12 +226,13 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
     const halfSet = new Set<number>();
     const half = hits.flatMap((h, i) => ((h[rib] as number) < 1 ? [i] : []));
     for (const i of half) halfSet.add(i);
-    if (hits.some((h) => (h[rib] as number) < 0.5))
+    // 1이 아닌 후보는 보기가 넷까지라 1/3 이상이다. 1인 후보를 둘 쓰면 2 + 1/3 × 2 = 8/3이라, 넷은 1 아래인 후보를 셋 넘게 쓴다
+    if (hits.some((h) => (h[rib] as number) < 1 / 3 - 1e-9))
       throw new Error(
-        "「피한다 ribbon」이 1/2 아래인 후보가 있어 셈의 전제가 깨졌다",
+        "「피한다 ribbon」이 1/3 아래인 후보가 있어 셈의 전제가 깨졌다",
       );
     console.log(
-      `후보 ${pool.length}개, 문제 개념 후보 ${feed.length}개, 지름길 ${shortcuts.length}가지, 「피한다 ribbon」이 1/2인 후보 ${half.length}개, ${since(t0)}`,
+      `후보 ${pool.length}개, 문제 개념 후보 ${feed.length}개, 지름길 ${shortcuts.length}가지, 「피한다 ribbon」이 1 아래인 후보 ${half.length}개, ${since(t0)}`,
     );
     const K = shortcuts.length;
     const s3 = new Float64Array(K);
@@ -250,7 +257,7 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
           if (m3 >= stop) continue;
           for (let d = 0; d < hits.length; d++) {
             if (three.includes(d)) continue;
-            // 넷째도 1/2인 후보면 차례가 뒤인 것만(같은 넷을 두 번 보지 않게)
+            // 넷째도 1 아래인 후보면 차례가 뒤인 것만(같은 넷을 두 번 보지 않게)
             if (halfSet.has(d) && d < (three[2] as number)) continue;
             const h = hits[d] as Float64Array;
             const cut = Math.max(best, LIMIT);
@@ -292,7 +299,7 @@ describe("민화투 바닥에 둘 때 같은 달 예외 탐색(FLOOR_SEARCH=1일
       .slice(0, 6);
     if (bestSet.length === 0)
       console.log(
-        "「피한다 ribbon」이 1/2인 후보가 셋보다 적거나, 모든 넷이 셋만으로 기준에 걸려 볼 넷이 없다",
+        "「피한다 ribbon」이 1 아래인 후보가 셋보다 적거나, 모든 넷이 셋만으로 기준에 걸려 볼 넷이 없다",
       );
     else {
       console.log(
