@@ -196,7 +196,14 @@ export function GameTable({
   const beforeKitty = useRef<{ round: number; hand: Card[] } | null>(null);
   // 바닥 카드를 고르는 동안 손패 카드 자리를 기억했다가, 버린 카드가 그 자리에서 빠져나가게 한다.
   const exchangeSlots = useRef(new Map<Card, Point>());
-  if (view && view.phase !== "exchange" && view.phase !== "play")
+  // 바닥 카드를 받기 전 단계(고르기·선거·죽이기)에서만 기억한다. 프렌드 단계까지 기억하면, 배우기 미션을 다시 할 때
+  // 같은 판 번호로 묻기부터 다시 시작해 앞 시도에서 묻은 카드가 바닥에서 온 카드처럼 골라져 있었다.
+  if (
+    view &&
+    (view.phase === "pick" ||
+      view.phase === "election" ||
+      view.phase === "kill")
+  )
     beforeKitty.current = { round: view.roundNumber, hand: view.hand };
 
   // 단계가 바뀌면 손패에서 고르던 것을 비운다.

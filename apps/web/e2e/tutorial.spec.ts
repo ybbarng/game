@@ -199,6 +199,8 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 여�
         path: `test-results/basics-bury-fail-${info.project.name}.png`,
       });
       await page.getByRole("button", { name: "다시 하기" }).click();
+      // 다시 하면 앞 시도에서 묻은 카드가 바닥 카드처럼 골라져 있지 않다
+      await expect(page.getByText("(0/3)")).toBeVisible({ timeout: 20_000 });
     }
     await bury(page, p.discard.map(cardLabel));
     await missionSucceeds(page);
