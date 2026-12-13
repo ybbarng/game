@@ -25,6 +25,7 @@ import {
 
 import { obj, ro, subj, topic } from "@/lib/josa";
 
+import { escapeMarks, explainEscape } from "./escape";
 import type { OmokPuzzle } from "./puzzles";
 
 /** 문제의 규칙. 모두 게임 기본값인 렌주(흑만 3·3·4·4·장목 금지, 2026-10-29 사용자)다 */
@@ -290,6 +291,7 @@ export function explainSolved(puzzle: OmokPuzzle): string[] {
     ];
   }
   if (puzzle.kind === "pick") return explainPick(puzzle, start, variant);
+  if (puzzle.kind === "escape") return explainEscape(puzzle, start);
   if (puzzle.asWhite) return explainForbiddenPlay(puzzle);
   const line = mainLine(puzzle);
   // 렌주: 금지가 없다면 이겼을 흑 자리(함정)를 먼저 짚는다.
@@ -793,6 +795,7 @@ export function explainMarks(puzzle: OmokPuzzle): {
     const { answer, others, next } = buildPoints(puzzle, start, variant);
     return { main: [answer], other: [...others, ...next] };
   }
+  if (puzzle.kind === "escape") return escapeMarks(puzzle);
   const main = pointAt(puzzle.solution);
   if (puzzle.asWhite) {
     // 정답 뒤 내 수와 해설이 짚는 금지 자리(겹치지 않게)

@@ -194,9 +194,16 @@ export function HwatuLessonPlayer<View, Event, Scenario, Action>({
   lessonId: string;
   onExit: () => void;
 }) {
+  const done = useCardLessonsDone(cards);
   if (cards.ids.includes(lessonId))
     return (
-      <LessonPlayer tutorial={cards} lessonId={lessonId} onExit={onExit} />
+      // 중간 쪽은 단원을 연 게임의 진행 기록에 남는다. 세 게임 어디에서든 마쳤으면 처음부터 연다
+      <LessonPlayer
+        tutorial={cards}
+        lessonId={lessonId}
+        onExit={onExit}
+        finishedAnywhere={done.includes(lessonId)}
+      />
     );
   return (
     <LessonPlayer tutorial={tutorial} lessonId={lessonId} onExit={onExit} />

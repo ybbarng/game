@@ -56,7 +56,11 @@
  * 같은지 본다), 숫자야구 중급 「첫 질문은 무엇이든 같다」 `tutorial-first.test.ts`(화면 차례의 글 보기 `optionShortcutHits`,
  * 퀴즈 둘이 기준을 못 지키는 이름 붙은 예외: 가능한 보기 차례 네 가지 가운데 가장 덜 맞히는 값 1.5/2를 공용 셈 `answerSlotsBest`로
  * 골라 단원 글이 정하고(placed), 그 값이 맞는지 본다),
- * 바둑 `race-eyes.test.ts`. 개념 짝은 윷
+ * 바둑 `race-eyes.test.ts`, 오목 금지에서 빠져나오기 `study-escape.test.ts`(판 자리 겉모습 지름길 `omok/point-shortcut-suite.ts`,
+ * 빼기 두 번까지. 정답 자리가 여럿이라 이 파일의 빼기·고르기로 `shortcutTable`과 같은 짜임의 표를 짜고, 고른 자리 가운데
+ * 정답의 몫으로 센다. 정답이 하나면 `shortcutTable`과 같은 값인지 시험이 본다. 고르기 도구 `escape-select.strength.ts`는 이 표만
+ * 세고, 단위 시험은 늘 같은 자리 이름을 고르는 풀이(`sameNameHits`)까지 센다).
+ * 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */
 
