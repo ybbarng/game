@@ -10,6 +10,7 @@ import type { Card } from "@game/mighty-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import { PASS_EXPLAIN, PASS_MISSIONS } from "./pass-lessons";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
@@ -239,6 +240,8 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         solution: [{ type: "pass", cards: ["SQ", "SK", "SA"] }],
         mistake: [{ type: "pass", cards: ["C3", "C5", "C8"] }],
       },
+      PASS_EXPLAIN,
+      ...PASS_MISSIONS,
     ],
   },
   {

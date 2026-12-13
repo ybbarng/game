@@ -1,1 +1,97 @@
-{}
+{
+  "source": "94f0b6327987defa",
+  "seeds": 4000,
+  "botSeed": 7,
+  "picks": [
+    {
+      "seed": 3530,
+      "cell": "queenVoid",
+      "direction": "across",
+      "hand": [
+        "SK",
+        "D2",
+        "HQ",
+        "D8",
+        "S4",
+        "D5",
+        "C3",
+        "S5",
+        "D7",
+        "SQ",
+        "C2",
+        "C6",
+        "S6"
+      ],
+      "passed": ["SQ", "SK", "HQ"]
+    },
+    {
+      "seed": 589,
+      "cell": "queen",
+      "direction": "right",
+      "hand": [
+        "D3",
+        "C3",
+        "C9",
+        "SA",
+        "SQ",
+        "S2",
+        "C7",
+        "CK",
+        "S3",
+        "D7",
+        "C6",
+        "C5",
+        "D6"
+      ],
+      "passed": ["SQ", "SA", "CK"]
+    },
+    {
+      "seed": 49,
+      "cell": "void",
+      "direction": "right",
+      "hand": [
+        "S3",
+        "H8",
+        "H4",
+        "S8",
+        "D6",
+        "S2",
+        "D2",
+        "S4",
+        "DA",
+        "D5",
+        "D7",
+        "CK",
+        "DQ"
+      ],
+      "passed": ["CK", "DA", "DQ"]
+    },
+    {
+      "seed": 3,
+      "cell": "plain",
+      "direction": "left",
+      "hand": [
+        "HK",
+        "H5",
+        "CQ",
+        "D3",
+        "S5",
+        "H6",
+        "C3",
+        "C7",
+        "C4",
+        "D7",
+        "S3",
+        "H7",
+        "DA"
+      ],
+      "passed": ["HK", "DA", "CQ"]
+    }
+  ],
+  "tally": {
+    "plain": { "closed": 1, "disagreed": 0 },
+    "void": { "closed": 1, "disagreed": 0 },
+    "queen": { "closed": 1, "disagreed": 0 },
+    "queenVoid": { "closed": 1, "disagreed": 0 }
+  }
+}

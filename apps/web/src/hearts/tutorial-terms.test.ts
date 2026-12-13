@@ -27,6 +27,8 @@ const TERMS: OrderedTerm[] = [
     define: /\*\*아래로 피하기\*\*라고/,
   },
   { term: "털어 내다", use: /털어/, define: /\*\*털어 낸다\*\*고/ },
+  { term: "정석", use: /정석/, define: /\*\*정석\*\*이라고/ },
+  { term: "고수 컴퓨터", use: /고수 컴퓨터/, define: /\*\*고수 컴퓨터\*\*/ },
 ];
 
 termOrderSuite("하트", HEARTS_LESSONS, TERMS);
