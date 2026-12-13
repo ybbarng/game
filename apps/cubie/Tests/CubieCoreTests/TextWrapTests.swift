@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 
 @testable import CubieCore
@@ -35,9 +36,65 @@ struct TextWrapTests {
     // F2L 공식 연습 이름(「위- / 뒤」로 갈리던 고르기 카드). 뒤 쉼표와 띄어 쓴 자리는 그대로 끊을 수 있다
     #expect(shown("엣지 블럭 위-뒤, 초록이 위") == "엣지 블럭 위+-+뒤, 초록이 위")
     #expect(shown("앞-왼쪽 위") == "앞+-+왼쪽 위")
-    // 한쪽이 한글이 아니면 그대로
+    // 한쪽이라도 한글이 아니면 그대로(사이트 `hyphenRanges`와 같은 기준)
     #expect(shown("R-U") == "R-U")
+    #expect(shown("R-위") == "R-위")
+    #expect(shown("위-R") == "위-R")
+    // 덩이가 12자를 넘으면 묶지 않는다(상자를 넘치지 않게, 사이트 `GLUE_MAX_CHARS`)
+    #expect(shown("가-" + String(repeating: "나", count: 10)) == "가+-+" + String(repeating: "나", count: 10))
+    #expect(shown("가-" + String(repeating: "나", count: 11)) == "가-" + String(repeating: "나", count: 11))
     #expect(TextWrap.keepNumberUnits(TextWrap.keepNumberUnits("위-앞")) == TextWrap.keepNumberUnits("위-앞"))
+  }
+
+  /// AppKit이 실제로 나눈 줄(고르기 카드 이름과 같은 글꼴·줄바꿈 설정)
+  private func laidOutLines(_ s: String, width: CGFloat) -> [String] {
+    let p = NSMutableParagraphStyle()
+    p.alignment = .center
+    p.lineBreakMode = .byWordWrapping
+    p.lineBreakStrategy = .hangulWordPriority
+    let storage = NSTextStorage(
+      string: s, attributes: [.font: NSFont.systemFont(ofSize: 12), .paragraphStyle: p])
+    let layout = NSLayoutManager()
+    let box = NSTextContainer(size: NSSize(width: width, height: 10_000))
+    box.lineFragmentPadding = 0
+    layout.addTextContainer(box)
+    storage.addLayoutManager(layout)
+    layout.ensureLayout(for: box)
+    var lines: [String] = []
+    let all = storage.string as NSString
+    layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) {
+      _, _, _, glyphs, _ in
+      let chars = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+      lines.append(
+        all.substring(with: chars).replacingOccurrences(of: String(TextWrap.joiner), with: "")
+          .trimmingCharacters(in: .whitespaces))
+    }
+    return lines
+  }
+
+  /// 붙임표 뒤에서 갈리거나 「·」가 줄 첫머리에 온 줄 바꿈(「폭: 앞 줄 / 뒷 줄」)
+  private func badBreaks(_ s: String) -> [String] {
+    var bad: [String] = []
+    for w in stride(from: 40, through: 220, by: 1) {
+      let lines = laidOutLines(s, width: CGFloat(w))
+      for (a, b) in zip(lines, lines.dropFirst()) where a.hasSuffix("-") || b.hasPrefix("·") {
+        bad.append("\(w): \(a) / \(b)")
+      }
+    }
+    return bad
+  }
+
+  @Test func appKitKeepsF2lNamePiecesTogether() {
+    // F2L 공식 연습 이름(사이트가 만든 글, 「·」 앞은 줄바꿈 없는 빈칸 U+00A0). 폭 40~220pt를 1pt씩 바꿔 가며 잰다
+    let names = [
+      "F2L 1 코너 블럭 흰색 오른쪽\u{00A0}· 엣지 블럭 위-뒤, 초록이 위",
+      "F2L 3 코너 블럭 흰색 앞\u{00A0}· 엣지 블럭 위-오른쪽, 초록이 위",
+      "F2L 35 코너 블럭이 자리에, 흰색 오른쪽\u{00A0}· 엣지 블럭 위-오른쪽, 초록이 위",
+    ]
+    for n in names { #expect(badBreaks(TextWrap.keepNumberUnits(n)) == [], "\(n)") }
+    // 묶지 않으면 AppKit은 붙임표 뒤에서 갈리고, 보통 빈칸이면 「·」가 줄 첫머리에 온다(이 시험이 실패할 수 있다는 확인)
+    #expect(!badBreaks(names[1]).isEmpty)
+    #expect(!badBreaks(TextWrap.keepNumberUnits("F2L 3 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위")).isEmpty)
   }
 
   @Test func joinerHasNoWidthAndIsNotDoubled() {
