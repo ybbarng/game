@@ -100,7 +100,7 @@ describe("화면 글(앱 말풍선 줄과 같다)", () => {
   it("고른 공식이 없으면 제목 「단계 · 상황」 한 줄", () => {
     const d = open("pll", "pll-t");
     expect(drillBubbleLines(d)).toEqual([
-      { text: `PLL · ${d.case.name}`, style: "title" },
+      { text: `PLL\xa0· ${d.case.name}`, style: "title" },
     ]);
   });
 

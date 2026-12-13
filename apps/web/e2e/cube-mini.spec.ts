@@ -17,7 +17,7 @@ import {
   SCENE_LIMIT,
   test,
 } from "./test";
-import { renderedLines } from "./word-wrap";
+import { everyPixel, nameBreaks, renderedLines } from "./word-wrap";
 
 /**
  * 큐브 미니 모드(/cube/mini, 맥 앱 Cubie의 화면, docs/47 15절). 3D 그림은 보지 않으므로 끈다(`no3d`).
@@ -1535,7 +1535,7 @@ test(
     // 말풍선 첫 줄은 「단계 · 상황」, 공식을 고르기 전에는 공식 줄이 없다
     await expect
       .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
-      .toBe("PLL · T 퍼뮤");
+      .toBe("PLL\xa0· T 퍼뮤");
     const lines = (await sentLast(page, "hint"))?.lines ?? [];
     expect(lines.map((l) => l.style)).toEqual(["title"]);
     await expect(page.locator("[data-mini-practice-card]")).toHaveCount(0);
@@ -1673,7 +1673,7 @@ test("공식 연습: 메뉴는 지금 큐브 크기의 단계만, 연습 큐브�
   await expect(main).toHaveAttribute("data-mini-practice-pick", "mixed");
   await expect
     .poll(async () => (await sentLast(page, "hint"))?.lines?.[0]?.text)
-    .toMatch(/^윗면 · \S/);
+    .toMatch(/^윗면\xa0· \S/);
   await page.keyboard.press("F2");
   await page.locator('[data-mini-alg="0"]').click();
   await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
@@ -1759,7 +1759,7 @@ test(
     const card = page.locator("[data-mini-practice-card]");
     await expect(card).toHaveAttribute("data-mini-practice-card", "full");
     await expect(card.locator("[data-mini-practice-name]")).toHaveText(
-      /^2층 · \S/,
+      /^2층\xa0· \S/,
     );
     await expect(card.locator("[data-mini-practice-tokens]")).toHaveCount(0);
     await shot(page, "mini-drill-start", info.project.name);
@@ -2026,18 +2026,23 @@ test(
         .locator('[data-mini-picker-grid="f2l"] [data-mini-picker-picture]')
         .last(),
     ).toHaveAttribute("data-mini-picker-picture", "cube");
-    // F2L 이름의 자리 이름(「위-오른쪽」)은 좁은 카드에서도 붙임표 앞뒤로 갈리지 않는다(고정 규칙 3절, docs/47 16-88)
+    // F2L 이름의 자리 이름(「위-오른쪽」)은 좁은 카드에서도 붙임표 앞뒤로 갈리지 않고, 「·」는 줄 첫머리에 오지 않는다
+    // (고정 규칙 3절, docs/47 16-88)
     const f2lNames = picker.locator(
       '[data-mini-picker-grid="f2l"] [data-mini-picker-card] > span:last-child',
     );
     await expect(f2lNames).toHaveCount(42);
-    const hyphenSplit: string[] = [];
+    const badSplit: string[] = [];
     for (const name of await f2lNames.all()) {
       const lines = await renderedLines(name);
-      if (lines.some((l) => l.endsWith("-") || l.startsWith("-")))
-        hyphenSplit.push(lines.join(" / "));
+      if (
+        lines.some(
+          (l) => l.endsWith("-") || l.startsWith("-") || l.startsWith("·"),
+        )
+      )
+        badSplit.push(lines.join(" / "));
     }
-    expect(hyphenSplit).toEqual([]);
+    expect(badSplit).toEqual([]);
     await shot(page, "mini-picker-f2l", info.project.name);
     // ZZ(COLL·EPLL) COLL: 42경우와 섞어서 카드, 코너 블럭만 보이는 가리기라 윗면 평면도(docs/47 16-60)
     await picker.locator('[data-mini-picker-stage="zzc-coll"]').click();
@@ -2049,6 +2054,42 @@ test(
       ),
     ).toHaveAttribute("data-mini-picker-picture", "top");
     await shot(page, "mini-picker-coll", info.project.name);
+  },
+);
+
+test(
+  "공식 연습 이름 카드와 공식 목록 머리: F2L 이름은 어느 폭에서도 「위- / 뒤」로 갈리거나 「·」로 줄을 시작하지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 360, height: 360 });
+    await installClock(page);
+    await page.goto("/cube/mini");
+    const main = page.locator("main[data-mini]");
+    await expect(main).toHaveAttribute("data-input-ready", "", {
+      timeout: SCRAMBLE_TIMEOUT,
+    });
+    await pauseClock(page);
+    // 붙임표 셋(「위-뒤」·「위-오른쪽」)과 긴 이름(「코너 블럭이 자리에, …」)
+    for (const id of ["f2l-4", "f2l-1", "f2l-30"]) {
+      await page.keyboard.press("F3");
+      const picker = page.locator("[data-mini-picker]");
+      await picker.locator('[data-mini-picker-stage="f2l"]').click();
+      await picker.locator(`[data-mini-picker-card="${id}"]`).click();
+      await expect(picker).toHaveCount(0);
+      await expect(main).toHaveAttribute("data-mini-practice-case", id);
+      const name = page.locator("[data-mini-practice-name]");
+      await expect(name).toContainText("F2L");
+      expect(await nameBreaks(name, everyPixel(120, 320))).toEqual([]);
+      // 공식 목록(F2) 머리도 같은 이름
+      await page.keyboard.press("F2");
+      const head = page.locator("[data-mini-algs] h2");
+      await expect(head).toContainText("F2L");
+      expect(await nameBreaks(head, everyPixel(120, 320))).toEqual([]);
+      if (id === "f2l-30")
+        await shot(page, "mini-drill-f2l-name", info.project.name);
+      await page.keyboard.press("F2");
+      await expect(page.locator("[data-mini-algs]")).toHaveCount(0);
+    }
   },
 );
 
@@ -2105,7 +2146,7 @@ test(
     await expect(main).toHaveAttribute("data-mini-phase", "free");
     const card = page.locator("[data-mini-place-card]");
     await expect(card.locator("[data-mini-place-name]")).toHaveText(
-      "PLL · T 퍼뮤",
+      "PLL\xa0· T 퍼뮤",
     );
     await expect(card.locator("[data-mini-place-tokens]")).toHaveCount(0);
 

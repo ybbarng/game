@@ -5,6 +5,7 @@ import { solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
+import { ZZ_PAIRS } from "../practice/zz";
 import { F2L_SOURCE } from "./__test__/f2l-source";
 import { F2L_CASES } from "./algs-f2l";
 import { BEGINNER_CASE_SHEETS } from "./beginner-cases";
@@ -96,8 +97,16 @@ describe("공식 연습 이름", () => {
 
   it("출처 번호가 경우 id 번호와 다른 경우도 이름은 출처 번호를 쓴다: f2l-5는 F2L 16", () => {
     expect(F2L_CASES.find((c) => c.id === "f2l-5")?.name).toBe(
-      "F2L 16 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 초록이 위",
+      "F2L 16 코너 블럭 흰색 앞\xa0· 엣지 블럭 위-뒤, 초록이 위",
     );
+  });
+
+  // 좁은 카드에서 「흰색 앞 / · 엣지 블럭」처럼 「·」가 줄 첫머리에 오지 않게(고정 규칙 3절)
+  it("「·」 앞은 줄바꿈 없는 빈칸이다: F2L 41가지 이름과 ZZ 짝 넣기 열두 이름", () => {
+    const names = [...F2L_CASES, ...ZZ_PAIRS].map((c) => c.name);
+    expect(names).toHaveLength(53);
+    expect(names.filter((n) => / ·/.test(n))).toEqual([]);
+    expect(names.filter((n) => !n.includes("\xa0· "))).toEqual([]);
   });
 });
 

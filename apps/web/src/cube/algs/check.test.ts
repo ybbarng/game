@@ -138,7 +138,7 @@ describe("역할 확인: 까닭", () => {
     const r3 = checkAlg(byId("f2l-2"), "U R U' R'");
     expect(r3.ok || r3.other).toEqual({
       id: "f2l-1",
-      name: "F2L 3 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위",
+      name: "F2L 3 코너 블럭 흰색 앞\xa0· 엣지 블럭 위-오른쪽, 초록이 위",
     });
   });
 

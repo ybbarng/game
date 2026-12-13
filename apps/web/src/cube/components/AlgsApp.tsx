@@ -411,8 +411,9 @@ function AlgsAppMain() {
                       colors={settings.colors}
                       className="h-16 w-auto"
                     />
-                    <span className="w-full truncate text-center font-semibold text-xs">
-                      {shortName(c)}
+                    {/* 경우를 이름으로 알아보니 자르지 않고 줄을 바꿔 다 보인다(docs/47 16-88) */}
+                    <span className="w-full break-keep text-center font-semibold text-xs wrap-anywhere">
+                      <KeepJosa text={shortName(c)} />
                     </span>
                     <span className="flex flex-wrap justify-center gap-1 text-[10px]">
                       {habit && (

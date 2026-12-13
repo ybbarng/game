@@ -6,6 +6,8 @@
 // 가리키는 열쇠라 바꾸지 않는다(docs/47 16-88). 이름은 갈래 강의 모양 한 줄(`f2l-teach.ts` `f2lCaption`)과 같은 말이고,
 // f2l-teach.test.ts가 엔진으로 잰 모양 한 줄·표 번호와 같은지 본다. 공식은 처음 옮긴 그대로이고 f2l.test.ts가 41 상황이 서로
 // 다르고 다른 칸을 지키는지 시뮬레이터로 확인한다.
+import { NAME_DOT } from "@/lib/bracket-josa";
+
 import type { AlgCase } from "./types";
 
 /** 묶음: 코너와 엣지가 위층에 있나, 넣을 자리에 있나(F2L 자리는 「칸」이 아니라 「자리」, docs/47 1-1) */
@@ -16,7 +18,10 @@ export const F2L_GROUPS = {
   "corner-slot/edge-slot": "둘 다 자리에 있지만 틀림",
 } as const;
 
-/** `no`: 출처 표 번호(이름 앞 번호), `id`: 경우 id 번호(`f2l-<id>`, 바꾸지 않는다) */
+/**
+ * `no`: 출처 표 번호(이름 앞 번호), `id`: 경우 id 번호(`f2l-<id>`, 바꾸지 않는다). `shape`은 읽기 쉽게 「 · 」로 적고, 이름에서는
+ * 「·」 앞을 줄바꿈 없는 빈칸으로 바꾼다(`NAME_DOT`, `f2lCaption`과 같은 글)
+ */
 const f2l = (
   no: number,
   id: number,
@@ -26,7 +31,7 @@ const f2l = (
 ): AlgCase => ({
   id: `f2l-${id}`,
   set: "f2l",
-  name: `F2L ${no} ${shape}`,
+  name: `F2L ${no} ${shape.replace(" · ", NAME_DOT)}`,
   group,
   algs,
 });

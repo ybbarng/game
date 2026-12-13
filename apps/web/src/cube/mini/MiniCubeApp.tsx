@@ -22,6 +22,7 @@ import {
 
 import { KeepJosa } from "@/components/KeepJosa";
 import { closeAudioWhenIdle } from "@/game/sound";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 
 import { loadAlgBook } from "../algs/store";
@@ -2723,7 +2724,7 @@ function hintBubbleLines(
   if (!hint) return [{ text: msg ?? "", style: "plain" }];
   const lines: BubbleLine[] = [
     {
-      text: hint.name ? `${hint.stage} · ${hint.name}` : hint.stage,
+      text: hint.name ? `${hint.stage}${NAME_DOT}${hint.name}` : hint.stage,
       style: "title",
     },
   ];
@@ -2793,7 +2794,7 @@ function HintCard({
             {hint.stage}
             {hint.name && (
               <span className="font-normal text-white/70">
-                {" · "}
+                {NAME_DOT}
                 <KeepJosa text={hint.name} />
               </span>
             )}
@@ -2921,6 +2922,7 @@ function PlaceMenu({
                   <span className="w-3 shrink-0">
                     {placed?.set === s.id && placed.id === c.id ? "✓" : ""}
                   </span>
+                  {/* 한 겹 감싼다: KeepJosa는 글 조각과 묶음 span을 나란히 내놓아, flex 단추에 바로 두면 조각마다 따로 flex 칸이 된다 */}
                   <span>
                     <KeepJosa text={c.name} />
                   </span>
@@ -2961,7 +2963,7 @@ function PlaceCard({
       )}
     >
       <span className="font-semibold" data-mini-place-name>
-        {placeTitle(placed.placed)}
+        <KeepJosa text={placeTitle(placed.placed)} />
       </span>
       {placed.revealed && (
         <ol
@@ -3016,7 +3018,7 @@ function DrillCard({
       )}
     >
       <span className="font-semibold" data-mini-practice-name>
-        {drillTitle(p)}
+        <KeepJosa text={drillTitle(p)} />
       </span>
       {states.length > 0 && (
         <ol
@@ -3088,7 +3090,7 @@ function AlgsList({
         title={drillTitle(p)}
         className="mx-3 my-2 line-clamp-2 shrink-0 break-keep font-semibold [@media(max-height:240px)]:my-1 [@media(max-height:240px)]:line-clamp-1"
       >
-        {drillTitle(p)}
+        <KeepJosa text={drillTitle(p)} />
       </h2>
       {/* min-h-0: 세로 flex 안에서 목록이 줄어들어 넘친 줄을 스크롤로 보이게 */}
       <ol className="flex min-h-0 flex-col overflow-y-auto pb-1">

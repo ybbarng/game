@@ -1,6 +1,8 @@
 // Cubie 공식 연습(상황 반복 연습, docs/47 16-52): 미니 모드는 Cubie 앱과 같은 방식이다. 상황 만들기·통과·공식 고르기는
 // `practice/drill.ts`(코어 drill.rs와 같은 결과)가 하고, 이 파일은 미니 모드에만 있는 것을 둔다: 고르기 창에 보일 단계,
 // 화면 글(앱 말풍선 줄과 같은 낱말), 작은 창일 때 앱 말풍선에 보낼 줄.
+import { NAME_DOT } from "@/lib/bracket-josa";
+
 import type { DrillSession } from "../practice/drill";
 import { MORE_METHOD_TITLE } from "../practice/method-stages";
 import { SIZE_METHOD_TITLE, stagesForSize } from "../practice/size-stages";
@@ -57,9 +59,9 @@ export const RANDOM_PLACE_TITLE = "익힌 뒤: 시작 위치를 무작위로";
 export const ALGS_TITLE = "공식 목록";
 export const ALGS_KEY = "F2";
 
-/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」 */
+/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」(「·」 앞은 줄바꿈 없는 빈칸 `NAME_DOT`, 앱 `drill.rs`와 같은 글) */
 export const drillTitle = (d: DrillSession): string =>
-  `${d.stage.title} · ${d.case.name}`;
+  `${d.stage.title}${NAME_DOT}${d.case.name}`;
 
 /** 통과 줄: 「통과 · 3.50초 · 15수」(1분 넘으면 「1:02.00」, 뒤에 「초」를 붙이지 않는다) */
 export function drillPassText(d: DrillSession): string | null {

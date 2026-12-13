@@ -1070,7 +1070,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         cases: &[
         DrillCase {
             id: "f2l-4",
-            name: "F2L 1 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤, 초록이 위",
+            name: "F2L 1 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["R U R'"],
             setup: None,
@@ -1080,7 +1080,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-3",
-            name: "F2L 2 코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽, 주황이 위",
+            name: "F2L 2 코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["F' U' F"],
             setup: None,
@@ -1090,7 +1090,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-1",
-            name: "F2L 3 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 3 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U R U' R'"],
             setup: None,
@@ -1100,7 +1100,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-2",
-            name: "F2L 4 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞, 주황이 위",
+            name: "F2L 4 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' F' U F"],
             setup: None,
@@ -1110,7 +1110,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-14",
-            name: "F2L 5 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 5 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U' R' U R U R'"],
             setup: None,
@@ -1120,7 +1120,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-13",
-            name: "F2L 6 코너 블럭 흰색 앞 · 엣지 블럭 위-앞, 주황이 위",
+            name: "F2L 6 코너 블럭 흰색 앞 · 엣지 블럭 위-앞, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U F' U F U' F' U' F"],
             setup: None,
@@ -1130,7 +1130,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-10",
-            name: "F2L 7 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽, 초록이 위",
+            name: "F2L 7 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U R' U R U R'"],
             setup: None,
@@ -1140,7 +1140,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-9",
-            name: "F2L 8 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 주황이 위",
+            name: "F2L 8 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U' R' U F' U' F"],
             setup: None,
@@ -1150,7 +1150,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-12",
-            name: "F2L 9 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞, 초록이 위",
+            name: "F2L 9 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["R U' R' U R U' R' U2 R U' R'"],
             setup: None,
@@ -1160,7 +1160,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-11",
-            name: "F2L 10 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 주황이 위",
+            name: "F2L 10 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U2 R' U F' U' F"],
             setup: None,
@@ -1170,7 +1170,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-16",
-            name: "F2L 11 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 주황이 위",
+            name: "F2L 11 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["R U' R' U2 F' U' F"],
             setup: None,
@@ -1180,7 +1180,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-15",
-            name: "F2L 12 코너 블럭 흰색 앞 · 엣지 블럭 위-앞, 초록이 위",
+            name: "F2L 12 코너 블럭 흰색 앞 · 엣지 블럭 위-앞, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["R' D' R U' R' D R U R U' R'"],
             setup: None,
@@ -1190,7 +1190,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-8",
-            name: "F2L 13 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤, 주황이 위",
+            name: "F2L 13 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U F' U2 F U2 F' U F"],
             setup: None,
@@ -1200,7 +1200,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-7",
-            name: "F2L 14 코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽, 초록이 위",
+            name: "F2L 14 코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U2 R' U2 R U' R'"],
             setup: None,
@@ -1210,7 +1210,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-6",
-            name: "F2L 15 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽, 주황이 위",
+            name: "F2L 15 코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U F' U' F U2 F' U F"],
             setup: None,
@@ -1220,7 +1220,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-5",
-            name: "F2L 16 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 초록이 위",
+            name: "F2L 16 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' R U R' U2 R U' R'"],
             setup: None,
@@ -1230,7 +1230,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-17",
-            name: "F2L 17 코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 17 코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["R U2 R' U' R U R'"],
             setup: None,
@@ -1240,7 +1240,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-18",
-            name: "F2L 18 코너 블럭 흰색 위 · 엣지 블럭 위-앞, 주황이 위",
+            name: "F2L 18 코너 블럭 흰색 위 · 엣지 블럭 위-앞, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["F' U2 F U F' U' F"],
             setup: None,
@@ -1250,7 +1250,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-19",
-            name: "F2L 19 코너 블럭 흰색 위 · 엣지 블럭 위-뒤, 초록이 위",
+            name: "F2L 19 코너 블럭 흰색 위 · 엣지 블럭 위-뒤, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U R U2 R' U R U' R'"],
             setup: None,
@@ -1260,7 +1260,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-20",
-            name: "F2L 20 코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽, 주황이 위",
+            name: "F2L 20 코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U' F' U2 F U' F' U F"],
             setup: None,
@@ -1270,7 +1270,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-21",
-            name: "F2L 21 코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽, 초록이 위",
+            name: "F2L 21 코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U2 R U R' U R U' R'"],
             setup: None,
@@ -1280,7 +1280,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-22",
-            name: "F2L 22 코너 블럭 흰색 위 · 엣지 블럭 위-뒤, 주황이 위",
+            name: "F2L 22 코너 블럭 흰색 위 · 엣지 블럭 위-뒤, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U2 F' U' F U' F' U F"],
             setup: None,
@@ -1290,7 +1290,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-23",
-            name: "F2L 23 코너 블럭 흰색 위 · 엣지 블럭 위-앞, 초록이 위",
+            name: "F2L 23 코너 블럭 흰색 위 · 엣지 블럭 위-앞, 초록이 위",
             group: Some("corner-top/edge-top"),
             algs: &["U R U' R' U' R U' R' U R U' R'"],
             setup: None,
@@ -1300,7 +1300,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-24",
-            name: "F2L 24 코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽, 주황이 위",
+            name: "F2L 24 코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽, 주황이 위",
             group: Some("corner-top/edge-top"),
             algs: &["F U R U' R' F' R U' R'"],
             setup: None,
@@ -1310,7 +1310,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-34",
-            name: "F2L 25 코너 블럭 흰색 오른쪽 · 엣지 블럭이 자리에, 맞게",
+            name: "F2L 25 코너 블럭 흰색 오른쪽 · 엣지 블럭이 자리에, 맞게",
             group: Some("corner-top/edge-slot"),
             algs: &["U R U R' U2 R U R'"],
             setup: None,
@@ -1320,7 +1320,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-33",
-            name: "F2L 26 코너 블럭 흰색 앞 · 엣지 블럭이 자리에, 맞게",
+            name: "F2L 26 코너 블럭 흰색 앞 · 엣지 블럭이 자리에, 맞게",
             group: Some("corner-top/edge-slot"),
             algs: &["U' R U' R' U2 R U' R'"],
             setup: None,
@@ -1330,7 +1330,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-36",
-            name: "F2L 27 코너 블럭 흰색 오른쪽 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 27 코너 블럭 흰색 오른쪽 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-top/edge-slot"),
             algs: &["U F' U' F U' R U R'"],
             setup: None,
@@ -1340,7 +1340,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-35",
-            name: "F2L 28 코너 블럭 흰색 앞 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 28 코너 블럭 흰색 앞 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-top/edge-slot"),
             algs: &["U2 R U' R' U' F' U' F"],
             setup: None,
@@ -1350,7 +1350,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-31",
-            name: "F2L 29 코너 블럭 흰색 위 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 29 코너 블럭 흰색 위 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-top/edge-slot"),
             algs: &["U' R' F R F' R U' R'"],
             setup: None,
@@ -1360,7 +1360,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-32",
-            name: "F2L 30 코너 블럭 흰색 위 · 엣지 블럭이 자리에, 맞게",
+            name: "F2L 30 코너 블럭 흰색 위 · 엣지 블럭이 자리에, 맞게",
             group: Some("corner-top/edge-slot"),
             algs: &["U R U' R' U R U' R' U R U' R'"],
             setup: None,
@@ -1370,7 +1370,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-26",
-            name: "F2L 31 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭 위-앞, 주황이 위",
+            name: "F2L 31 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭 위-앞, 주황이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["U R U' R' F R' F' R"],
             setup: None,
@@ -1380,7 +1380,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-25",
-            name: "F2L 32 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 32 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["U' R' F R F' R U R'"],
             setup: None,
@@ -1390,7 +1390,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-28",
-            name: "F2L 33 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭 위-앞, 주황이 위",
+            name: "F2L 33 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭 위-앞, 주황이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["F' U F U' F' U F"],
             setup: None,
@@ -1400,7 +1400,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-27",
-            name: "F2L 34 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 34 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["R U' R' U R U' R'"],
             setup: None,
@@ -1410,7 +1410,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-30",
-            name: "F2L 35 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 초록이 위",
+            name: "F2L 35 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭 위-오른쪽, 초록이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["R U R' U' R U R'"],
             setup: None,
@@ -1420,7 +1420,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-29",
-            name: "F2L 36 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭 위-뒤, 주황이 위",
+            name: "F2L 36 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭 위-뒤, 주황이 위",
             group: Some("corner-slot/edge-top"),
             algs: &["R U' R' F' U' F"],
             setup: None,
@@ -1430,7 +1430,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-39",
-            name: "F2L 37 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭이 자리에, 맞게",
+            name: "F2L 37 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭이 자리에, 맞게",
             group: Some("corner-slot/edge-slot"),
             algs: &["R U' R' U R U2 R' U R U' R'"],
             setup: None,
@@ -1440,7 +1440,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-38",
-            name: "F2L 38 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭이 자리에, 맞게",
+            name: "F2L 38 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭이 자리에, 맞게",
             group: Some("corner-slot/edge-slot"),
             algs: &["R U' R' U' R U R' U2 R U' R'"],
             setup: None,
@@ -1450,7 +1450,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-41",
-            name: "F2L 39 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 39 코너 블럭이 자리에, 흰색 오른쪽 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-slot/edge-slot"),
             algs: &["R U' R' r U' r' U2 r U r'"],
             setup: None,
@@ -1460,7 +1460,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-40",
-            name: "F2L 40 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 40 코너 블럭이 자리에, 흰색 앞 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-slot/edge-slot"),
             algs: &["r U' r' U2 r U r' R U R'"],
             setup: None,
@@ -1470,7 +1470,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "f2l-37",
-            name: "F2L 41 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭이 자리에, 뒤집혀",
+            name: "F2L 41 코너 블럭이 자리에, 흰색 아래 · 엣지 블럭이 자리에, 뒤집혀",
             group: Some("corner-slot/edge-slot"),
             algs: &["R2 U2 F R2 F' U2 R' U R'"],
             setup: None,
@@ -2746,7 +2746,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         cases: &[
         DrillCase {
             id: "zz-pair-fb-side",
-            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽",
+            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 앞"),
             algs: &["U R U' R'"],
             setup: None,
@@ -2756,7 +2756,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-fb-far",
-            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-뒤",
+            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-뒤",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 앞"),
             algs: &["U' R U R' U2 R U' R'"],
             setup: None,
@@ -2766,7 +2766,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-fb-across",
-            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽",
+            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-왼쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 앞"),
             algs: &["U' R U2 R' U2 R U' R'"],
             setup: None,
@@ -2776,7 +2776,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-fb-near",
-            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-앞",
+            name: "코너 블럭 흰색 앞 · 엣지 블럭 위-앞",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 앞"),
             algs: &["R U R' U2 R U' R' U R U' R'"],
             setup: None,
@@ -2786,7 +2786,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-side-far",
-            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤",
+            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-뒤",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 오른쪽"),
             algs: &["R U R'"],
             setup: None,
@@ -2796,7 +2796,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-side-side",
-            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽",
+            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-오른쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 오른쪽"),
             algs: &["U' R U' R' U R U R'"],
             setup: None,
@@ -2806,7 +2806,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-side-across",
-            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽",
+            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-왼쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 오른쪽"),
             algs: &["U2 R U' R' U' R U R'"],
             setup: None,
@@ -2816,7 +2816,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-side-near",
-            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞",
+            name: "코너 블럭 흰색 오른쪽 · 엣지 블럭 위-앞",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 오른쪽"),
             algs: &["R' U2 R2 U R2 U R"],
             setup: None,
@@ -2826,7 +2826,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-up-side",
-            name: "코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽",
+            name: "코너 블럭 흰색 위 · 엣지 블럭 위-오른쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 위"),
             algs: &["R U2 R' U' R U R'"],
             setup: None,
@@ -2836,7 +2836,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-up-across",
-            name: "코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽",
+            name: "코너 블럭 흰색 위 · 엣지 블럭 위-왼쪽",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 위"),
             algs: &["R U' R' U2 R U R'"],
             setup: None,
@@ -2846,7 +2846,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-up-far",
-            name: "코너 블럭 흰색 위 · 엣지 블럭 위-뒤",
+            name: "코너 블럭 흰색 위 · 엣지 블럭 위-뒤",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 위"),
             algs: &["U R U2 R' U R U' R'"],
             setup: None,
@@ -2856,7 +2856,7 @@ pub const PRACTICE_STAGES: &[PracticeStage] = &[
         },
         DrillCase {
             id: "zz-pair-up-near",
-            name: "코너 블럭 흰색 위 · 엣지 블럭 위-앞",
+            name: "코너 블럭 흰색 위 · 엣지 블럭 위-앞",
             group: Some("앞-오른쪽 자리 · 코너 블럭 흰색 위"),
             algs: &["U2 R2 U2 R' U' R U' R2"],
             setup: None,

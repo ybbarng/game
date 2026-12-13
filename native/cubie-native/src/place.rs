@@ -56,7 +56,8 @@ impl Game {
         self.placed = Some(Placed {
             stage: p.stage.id,
             case: p.case.id,
-            title: format!("{} · {}", p.stage.title, p.case.name),
+            // 「·」 앞은 줄바꿈 없는 빈칸: 「·」가 줄 첫머리에 오지 않게(사이트 `placeTitle`·`NAME_DOT`)
+            title: format!("{}\u{a0}· {}", p.stage.title, p.case.name),
             tokens: alg_tokens(&p.alg),
             revealed: false,
         });
@@ -130,7 +131,7 @@ mod tests {
             g.placed().map(|p| (p.stage, p.case)),
             Some(("pll", "pll-t"))
         );
-        assert_eq!(g.place_lines(), ["title\tPLL · T 퍼뮤"]);
+        assert_eq!(g.place_lines(), ["title\tPLL\u{a0}· T 퍼뮤"]);
     }
 
     #[test]

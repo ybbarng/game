@@ -15,6 +15,7 @@ import {
   solvedCube,
 } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { copula, obj, ro, subj, wa } from "@/lib/josa";
 
 import { F2L_CASES } from "./algs-f2l";
@@ -158,7 +159,7 @@ export function f2lCaption(s: PuzzleState): string {
     sh.edge === "FR"
       ? `엣지 블럭이 자리에, ${sh.edgeShown === GREEN ? "맞게" : "뒤집혀"}`
       : `엣지 블럭 ${POS[sh.edge] ?? sh.edge}, ${subj(COLOR_NAME[sh.edgeShown] as string)} 위`;
-  return `${corner} · ${edge}`;
+  return `${corner}${NAME_DOT}${edge}`;
 }
 
 /** 공식 연습 경우 id의 시작 모양 한 줄(강 글이 앞에서 본 모양을 이름으로 가리킬 때) */
