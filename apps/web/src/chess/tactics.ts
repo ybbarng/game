@@ -750,11 +750,12 @@ const subjOf = (board: Board, at: number) => {
 /**
  * 문제의 주된 수순 첫 두 수(기보): 정답 뒤 흑의 가장 좋은 받기와 그 뒤 전술이 말하는 백의 수. 기물 값만 센 탐색으로 고른 것
  * (`tactic-gain.ts` `tacticLine`)을 문제 자료에 적어 두고, 시험이 그 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다).
- * 셋째 칸 "every"는 흑의 모든 받기가 같은 값이라는 뜻이다(해설이 「흑이 어떻게 받아도」라고 말한다)
+ * 셋째 칸 "every"는 흑의 모든 받기가 같은 값이라는 뜻이고(해설이 「흑이 어떻게 받아도 백이 얻는 것은 같아요」라고 말한다), "some"은
+ * 흑의 가장 좋은 받기가 여럿이라 그 가운데 하나를 든다는 뜻이다
  */
 export type MainLine =
   | readonly [reply: string, follow: string]
-  | readonly [reply: string, follow: string, every: "every"];
+  | readonly [reply: string, follow: string, ties: "every" | "some"];
 
 /**
  * 주된 수순을 한 줄로: 「흑이 ○로 받으면 △: (비운 칸을 지나) 흑 □를 잡아요.」 백의 수가 잡는 수면 잡는 기물, 포크면 함께 노리는
@@ -796,10 +797,12 @@ function mainLineText(
   // 흑의 받기가 잡는 수면 무엇을 잡았는지 말한다(「퀸(b8)으로 룩(c8)을 잡아도」). 흑의 모든 받기가 같은 값이면 「가장 좋게」라고
   // 하지 않고 「어떻게 받아도」라고 한 뒤 그 가운데 하나를 든다
   const every = line[2] === "every";
-  // 흑이 둘 수 있는 수가 하나뿐이면 「어떻게 받아도」 대신 그렇게 말한다
+  const some = line[2] === "some";
+  // 흑이 둘 수 있는 수가 하나뿐이면 그렇게 말한다
   const only = legalMoves(afterPos).length === 1;
   const taken = afterPos.board[reply.to] ?? "";
-  const ending = every || only ? ["잡으면", "옮기면"] : ["잡아도", "옮겨도"];
+  const ending =
+    every || some || only ? ["잡으면", "옮기면"] : ["잡아도", "옮겨도"];
   const replyText =
     taken[0] === "w"
       ? `${ro(blackMover)} 백 ${obj(named(afterPos.board, reply.to))} ${ending[0]}`
@@ -807,8 +810,10 @@ function mainLineText(
   const lead = only
     ? "흑이 둘 수 있는 수는 하나뿐이에요."
     : every
-      ? "흑이 어떻게 받아도 같아요. 예를 들어"
-      : "흑이 가장 좋게 받아";
+      ? "흑이 어떻게 받아도 백이 얻는 것은 같아요. 예를 들어"
+      : some
+        ? "흑의 가장 좋은 받기는 여럿이에요. 그 가운데"
+        : "흑이 가장 좋게 받아";
   return `${lead} ${replyText}(${line[0]}), ${ro(line[1])} 백 ${subj(whiteMover)} ${via}${what}`;
 }
 

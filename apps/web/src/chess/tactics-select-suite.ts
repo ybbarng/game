@@ -43,6 +43,7 @@ import {
   gainProblems,
   hangingAtStart,
   lineProblems,
+  promotionGuardProblems,
   scoreAfter,
   stalemateReplies,
   tacticLine,
@@ -260,6 +261,20 @@ const MORE_TACTICS: readonly Tactic[] = [
 const CAPTURING_OLD: readonly Tactic[] = ["undermining", "overload"];
 
 /**
+ * 고르기 선택: `clean`이면 깔끔한 판 기준(`cleanProblems`)도 본다(다시 고르기 bench `tactics-reselect.strength.ts`). 둘째 묶음을 처음
+ * 고른 bench(`tactics-select.strength.ts`)는 이 기준 없이 고른 판이라 끈 채로 둔다. `allow`는 깔끔한 판 기준 가운데 봐주는 흠
+ * (깔끔한 판을 못 찾은 문제의 예외, 예: 처음부터 공짜로 잡히는 백 기물)
+ */
+export interface SelectOptions {
+  clean?: boolean;
+  allow?: (problem: string) => boolean;
+}
+
+/** 깔끔한 판 기준에 걸리는가(선택이 꺼졌으면 늘 아니다) */
+const unclean = (problems: readonly string[], opts: SelectOptions) =>
+  !!opts.clean && problems.some((p) => !opts.allow?.(p));
+
+/**
  * 기존 전술 여덟의 판에서 그 전술 문제가 되는 수(정답 하나). 조건은 머리 주석. 개념 짝 단계가 없는 것 말고는 정적 전술과 같은
  * 엔진·기물 셈·주된 수순 조건을 본다
  */
@@ -267,6 +282,7 @@ function olderCandidateOf(
   tactic: Tactic,
   pos: Position,
   stage: (name: string) => void,
+  opts: SelectOptions,
 ): TacticCandidate | null {
   const moves = legalMoves(pos);
   // 승급하는 수는 전술이 아니라 승급으로도 풀려(다른 해석) 뺀다
@@ -298,7 +314,7 @@ function olderCandidateOf(
     if (explainFacts(pos, move, tactic).length > 0) continue;
     if (stalemateReplies(pos, move).length > 0) continue;
     // 깔끔한 판 기준 가운데 가벼운 것은 탐색 앞에서 거른다
-    if (cleanStartProblems(pos, move, tactic).length > 0) {
+    if (unclean(cleanStartProblems(pos, move, tactic), opts)) {
       stage("5x 깔끔하지 않은 판");
       continue;
     }
@@ -321,7 +337,11 @@ function olderCandidateOf(
     const line = found.line;
     if (!line || lineProblems(pos, move, tactic, line, found).length > 0)
       continue;
-    if (cleanProblems(pos, move, tactic, line).length > 0) {
+    if (promotionGuardProblems(pos, move, line).length > 0) {
+      stage("9x 승급 길이 열림");
+      continue;
+    }
+    if (unclean(cleanProblems(pos, move, tactic, line), opts)) {
       stage("9x 깔끔하지 않은 판");
       continue;
     }
@@ -342,6 +362,7 @@ export function candidateOf(
   tactic: Tactic,
   pos: Position,
   stats?: Record<string, number>,
+  opts: SelectOptions = {},
 ): TacticCandidate | null {
   const stage = (name: string) => {
     if (stats)
@@ -349,7 +370,7 @@ export function candidateOf(
   };
   if (inCheck(pos.board, "w") || inCheck(pos.board, "b")) return null;
   if (!(STATIC_TACTICS as readonly Tactic[]).includes(tactic))
-    return olderCandidateOf(tactic, pos, stage);
+    return olderCandidateOf(tactic, pos, stage, opts);
   const moves = legalMoves(pos);
   const shaped = moves.filter((m) => shapesOf(tactic, pos, m).length > 0);
   if (shaped.length === 0) return null;
@@ -375,7 +396,7 @@ export function candidateOf(
   }
   stage("4 다른 틀린 생각");
   if (hangingAtStart(pos).length > 0) return null;
-  if (cleanStartProblems(pos, move, tactic).length > 0) return null;
+  if (unclean(cleanStartProblems(pos, move, tactic), opts)) return null;
   if (explainFacts(pos, move, tactic).length > 0) return null;
   // 갇힌 기물은 정답 뒤 흑이 다른 백 기물을 잡아 이득을 보는 판을 쓰지 않는다(갇힌 기물을 두고 그 기물을 잡는 수순이 생긴다)
   if (tactic === "trapped" && exposedAfter(pos, move).length > 0) return null;
@@ -397,8 +418,9 @@ export function candidateOf(
   if (!line || lineProblems(pos, move, tactic, line, main).length > 0)
     return null;
   stage("9 주된 수순");
-  // 깔끔한 판(2026-12-13 HQ 리뷰, 다시 고르는 판에 적용)
-  if (cleanProblems(pos, move, tactic, line).length > 0) return null;
+  if (promotionGuardProblems(pos, move, line).length > 0) return null;
+  // 깔끔한 판(2026-12-13 HQ 리뷰, 다시 고르는 판에만 켠다)
+  if (unclean(cleanProblems(pos, move, tactic, line), opts)) return null;
   stage("10 깔끔한 판");
   return {
     tactic,
@@ -419,6 +441,7 @@ export function findCandidates(
   boards: number,
   stats?: Record<string, number>,
   deadline = Number.POSITIVE_INFINITY,
+  opts: SelectOptions = {},
 ): TacticCandidate[] {
   const rand = seeded(seed);
   const out: TacticCandidate[] = [];
@@ -432,7 +455,7 @@ export function findCandidates(
     }
     const pos = randomBoard(rand, kit);
     if (!pos) continue;
-    const c = candidateOf(tactic, pos, stats);
+    const c = candidateOf(tactic, pos, stats, opts);
     if (c) out.push(c);
   }
   return out;

@@ -19,12 +19,34 @@ export const MATERIAL_GAIN_PLIES = 4;
 /** 메이트 값(어느 기물 차보다 크다). 이것의 절반을 넘으면 메이트로 끝나는 수순이다 */
 export const MATERIAL_MATE = 1_000_000;
 
+/**
+ * 둘 차례가 아닌 편의 폰이 다음 수에 승급할 수 있는가(그 편 기준 7번째 가로줄에 있고, 앞 칸이 비었거나 대각선 앞에 잡을 기물이
+ * 있다). 그러면 둘 차례 편은 그 자리에서 멈출 수 없다
+ */
+export function promotionThreat(pos: Position): boolean {
+  const them = pos.turn === "w" ? "b" : "w";
+  const rank = them === "w" ? 1 : 6;
+  const step = them === "w" ? -8 : 8;
+  return pos.board.some((c, at) => {
+    if (c !== `${them}P` || at >> 3 !== rank) return false;
+    const ahead = at + step;
+    if (pos.board[ahead] === "") return true;
+    return [-1, 1].some((dx) => {
+      const x = (at & 7) + dx;
+      return x >= 0 && x < 8 && pos.board[ahead + dx]?.[0] === pos.turn;
+    });
+  });
+}
+
 /** 잡기만 이어 보는 끝 탐색의 깊이 상한(잡기·체크 받기가 이만큼 이어지면 그 자리 기물 값으로 멈춘다) */
 const QUIESCE_PLIES = 8;
 
 /**
  * 잡는 수(와 승급)만 이어 기물 값만 센다. 둘 차례 편에서 본 값.
  * 체크를 받은 편은 그 자리에서 멈춰 기물 값을 받을 수 없고(stand-pat 없음) 모든 받기를 본다. 받을 수가 없으면 메이트다.
+ * 상대 폰이 다음 수에 승급할 수 있을 때(`promotionThreat`)도 체크처럼 멈출 수 없고 모든 수를 본다. 예전에는 넉 수 끝에서 백이
+ * 체크를 두면 흑은 체크만 풀고 백이 그 자리에서 멈춰, 흑 폰의 승급이 깊이 밖으로 밀렸다(2026-12-13 HQ 리뷰: interference-1 후보
+ * Nd6+ Kg4 Bxa6 뒤 흑 g3 폰이 승급).
  * 근사로 남는 곳: 잡기·체크 받기가 `QUIESCE_PLIES`번 넘게 이어지면 그 자리 기물 값으로 멈춘다. 체크를 거는 조용한 수는
  * 끝 탐색에서 보지 않는다(체크로 이어지는 메이트·이득은 넉 수 안에서만 본다)
  */
@@ -40,15 +62,16 @@ function materialQuiesce(
   if (moves.length === 0) return checked ? -MATERIAL_MATE + ply : 0;
   const stand = material(pos.board, pos.turn);
   if (depth === 0) return stand;
+  const forced = checked || promotionThreat(pos);
   let a = alpha;
   let best = Number.NEGATIVE_INFINITY;
-  if (!checked) {
+  if (!forced) {
     if (stand >= beta) return stand;
     a = Math.max(alpha, stand);
     best = stand;
   }
   for (const m of moves) {
-    if (!checked && pos.board[m.to] === "" && !m.promotion) continue;
+    if (!forced && pos.board[m.to] === "" && !m.promotion) continue;
     const score = -materialQuiesce(
       applyMove(pos, m),
       -beta,

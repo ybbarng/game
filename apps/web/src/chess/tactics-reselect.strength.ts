@@ -11,6 +11,7 @@ import { legalMoves, moveToSan, parseFen } from "@game/chess-engine";
 import { describe, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS } from "./puzzles";
+import { cleanProblems } from "./tactic-gain";
 import type { Tactic } from "./tactics";
 import {
   branchOf,
@@ -38,13 +39,19 @@ const seedsFrom = (start: number, count: number) =>
 
 /**
  * 다시 고른 문제(바꾸기 전 번호)와 그때 쓴 씨앗·씨앗마다 판 수. 시간 상한(전술마다 18분)에 멈춘 전술은 마지막 씨앗에서 읽은 판 수를
- * `last`에 적어 두어, 그대로 돌리면 같은 판을 읽고 같은 문제를 고른다(2026-12-13 실행). interference-1은 깔끔한 판을 못 찾아(판
- * 600만에서 후보 둘) 이전 판을 이름 붙은 예외로 둔다(`tactics-old-sets.test.ts` `CLEAN_SKIPPED`)
+ * `last`에 적어 두어, 그대로 돌리면 같은 판을 읽고 같은 문제를 고른다(2026-12-13 실행). `allow`는 깔끔한 판 기준 가운데 봐주는
+ * 흠(정규식 글)이고, 깔끔한 후보가 모자랄 때만 그런 후보를 쓴다(이름 붙은 예외는 `tactics-old-sets.test.ts` `CLEAN_SKIPPED`)
  */
 const USED: Partial<
   Record<
     Tactic,
-    { replaced: string[]; seeds: number[]; boards: number; last?: number }
+    {
+      replaced: string[];
+      seeds: number[];
+      boards: number;
+      last?: number;
+      allow?: string;
+    }
   >
 > = {
   fork: {
@@ -81,9 +88,12 @@ const USED: Partial<
     boards: 100_000,
   },
   interference: {
-    replaced: ["interference-1", "interference-4"],
+    // interference-4(Nf7+)는 2026-12-13 첫 실행(씨앗 101~160)에서 고른 판. interference-1은 깔끔한 판이 없어 「처음부터 공짜로
+    // 잡히는 백 기물」 흠만 봐주고 다시 고른다(HQ 둘째 리뷰). 깔끔한 후보가 있으면 그것을 먼저 쓴다
+    replaced: ["interference-1"],
     seeds: seedsFrom(101, 60),
     boards: 100_000,
+    allow: "공짜로 잡힘",
   },
   intermezzo: {
     replaced: ["intermezzo-2", "intermezzo-4"],
@@ -96,6 +106,13 @@ const USED: Partial<
     boards: 300_000,
   },
 };
+
+/** 후보가 깔끔한 판 기준을 흠 없이 지키는가 */
+function isClean(c: TacticCandidate): boolean {
+  const pos = parseFen(c.fen);
+  const move = legalMoves(pos).find((m) => moveToSan(pos, m) === c.solution);
+  return !!move && cleanProblems(pos, move, c.tactic, c.line).length === 0;
+}
 
 /** 문제 자료를 후보 꼴로(남기는 문제) */
 function asCandidate(
@@ -141,10 +158,20 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
       // 시간 상한(분, 전술마다). 넘기면 그때까지 모은 후보로 고르고 「시간 상한에 멈춤」을 찍는다
       const deadline =
         Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 18) * 60_000;
+      const allowRe = used?.allow ? new RegExp(used.allow) : null;
       for (const [i, seed] of seeds.entries()) {
         const last =
           !process.env.SELECT_SEEDS && i === seeds.length - 1 && used?.last;
-        const found = findCandidates(t, seed, last || boards, stats, deadline);
+        const found = findCandidates(
+          t,
+          seed,
+          last || boards,
+          stats,
+          deadline,
+          allowRe
+            ? { clean: true, allow: (p) => allowRe.test(p) }
+            : { clean: true },
+        );
         all.push(...found);
         progress(
           `${t} 씨앗 ${seed}: 후보 ${found.length} (모두 ${all.length})`,
@@ -162,7 +189,13 @@ describe("기존 전술 묶음: 걸린 문제 다시 고르기", () => {
         console.log(
           `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
         );
-      const r = replaceSome(kept, all, replaced.length, allFens);
+      // 봐주는 흠이 있으면 깔끔한 후보만으로 먼저 고르고, 모자랄 때만 흠 있는 후보까지 쓴다
+      const spotless = allowRe ? all.filter((c) => isClean(c)) : all;
+      const first = replaceSome(kept, spotless, replaced.length, allFens);
+      const r =
+        first.cases.length === replaced.length
+          ? first
+          : replaceSome(kept, all, replaced.length, allFens);
       console.log(
         `${t} 바꿀 ${replaced.length} 고름 ${r.cases.length} 묶음 지름길 ${r.worst.hits.toFixed(2)} (${r.worst.name})`,
       );

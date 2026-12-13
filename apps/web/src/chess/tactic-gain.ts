@@ -142,8 +142,10 @@ const TOLD: Partial<Record<Tactic, string>> = {
  *   흑이 체크로 받아 전술이 말하는 백 수를 둘 수 없으면 백의 가장 좋은 수로, 흑이 방금 옮긴 기물을 내주면 그 기물을 잡는 수로
  *   폰 둘에 닿으면 되고, 백이 메이트할 수 있는 받기도 된다
  * - 주된 수순: 흑은 백 값(`replyValue`)이 가장 작은 받기를 고른다. 값이 같은 받기가 여럿이면 ① 전술이 말하는 백 수가 그 뒤 가장 좋은
- *   수와 같은 값인 받기 ② 백 기물을 잡지 않는 받기 ③ 둘 수 있는 수 차례로 정한다. 백 수는 전술이 말하는 수 가운데 값이 가장 큰 수
- *   (없으면 백의 가장 좋은 수)다. 흑의 모든 받기가 같은 값이면 셋째 칸에 "every"를 적어 해설이 「흑이 어떻게 받아도」라고 말한다
+ *   수와 같은 값인 받기 ② 정답 칸을 되잡는 받기 ③ 백 기물을 잡지 않는 받기 ④ 둘 수 있는 수 차례로 정한다. 백 수는 전술이 말하는 수
+ *   가운데 값이 가장 큰 수(없으면 백의 가장 좋은 수 가운데 흑에게 노려진 기물을 피하는 수, 그것도 없으면 가장 좋은 수)다. 흑의 모든
+ *   받기가 같은 값이면 셋째 칸에 "every"를 적어 해설이 「흑이 어떻게 받아도 백이 얻는 것은 같아요」라고 말한다. 모두는 아니어도 가장
+ *   좋은 받기가 여럿이면 "some"을 적어 「흑의 가장 좋은 받기는 여럿이에요」라고 말한다(하나를 대표로 든다는 것이 보이게)
  */
 export function tacticLine(
   pos: Position,
@@ -207,12 +209,21 @@ export function tacticLine(
     chosen.others.find((x) => x.v === chosen.top?.v && threatened(x.f))?.f ??
     chosen.top?.f;
   if (!follow) return { line: null, missing };
-  const every = rows.every((r) => r.value === min);
+  const tied = rows.filter((r) => r.value === min).length;
+  const every = tied === rows.length;
   const pair: [string, string] = [
     moveToSan(after, chosen.reply),
     moveToSan(chosen.next, follow),
   ];
-  return { line: every ? [...pair, "every"] : pair, missing };
+  return {
+    line:
+      every && tied > 1
+        ? [...pair, "every"]
+        : tied > 1
+          ? [...pair, "some"]
+          : pair,
+    missing,
+  };
 }
 
 /**
@@ -240,6 +251,42 @@ export function lineProblems(
   if (!text.some((t) => t.includes(`(${line[0]})`) && t.includes(line[1])))
     out.push("해설에 주된 수순 줄 없음");
   return out;
+}
+
+/**
+ * 승급이 가까운 흑 폰(2·3번째 가로줄, 승급까지 한두 수)의 길을 막던 백 기물이 정답이나 주된 수순에서 떠나는지. 어긋난 곳을 글로
+ * 돌려준다(없으면 빈 목록). 길은 폰 앞 칸부터 승급 칸까지이고, 백 기물이 그 칸에 서 있거나 그 칸을 노리면 막는다고 본다. 처음 판에서
+ * 막혔는데 정답·주된 수순(흑 받기, 백 수) 뒤에는 막히지 않고 폰이 그대로 있으면 거른다(2026-12-13 HQ 리뷰: interference-1 후보는
+ * Bxa6로 g2를 노리던 비숍이 떠나 흑 g3 폰이 승급했다). 정답 판 모두(74문제)에 적용한다
+ */
+export function promotionGuardProblems(
+  pos: Position,
+  move: Move,
+  line: MainLine,
+): string[] {
+  const after = applyMove(pos, move);
+  const reply = sanToMove(after, line[0]);
+  const next = reply ? applyMove(after, reply) : after;
+  const follow = reply ? sanToMove(next, line[1]) : null;
+  const end = follow ? applyMove(next, follow).board : next.board;
+  const path = (at: number) => {
+    const out: number[] = [];
+    for (let s = at + 8; s < 64; s += 8) out.push(s);
+    return out;
+  };
+  const guarded = (board: Board, at: number) => {
+    const white = attacksFromSide(board, "w");
+    return path(at).some((s) => board[s]?.[0] === "w" || white.includes(s));
+  };
+  return pos.board.flatMap((c, at) =>
+    c === "bP" &&
+    (at >> 3 === 5 || at >> 3 === 6) &&
+    guarded(pos.board, at) &&
+    end[at] === "bP" &&
+    !guarded(end, at)
+      ? [`흑 ${squareName(at)} 폰 · 승급 길을 막던 백 기물이 떠남`]
+      : [],
+  );
 }
 
 /** 한 편 기물이 노리는 칸들(그 편 기물이 선 칸에서 지금 판의 줄 막힘대로) */
