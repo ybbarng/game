@@ -9,7 +9,7 @@
  * 판이 문제 판과 같다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은
  * SELECT_PROGRESS 파일에도 바로 적는다.
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import {
   applyMove,
   inCheck,
@@ -26,6 +26,7 @@ import { startBalance, tilted } from "./start-balance";
 import type { Tactic } from "./tactics";
 import {
   branchOf,
+  candidateOf,
   findCandidates,
   replaceSome,
   selectSet,
@@ -94,9 +95,10 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     const used = USED[t];
     const make = SHAPED[t];
     if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
-    const seeds = process.env.SHAPED_SEEDS
-      ? process.env.SHAPED_SEEDS.split(",").map(Number)
-      : used.seeds;
+    const seeds =
+      process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"
+        ? process.env.SHAPED_SEEDS.split(",").map(Number)
+        : used.seeds;
     const boards = Number(process.env.SHAPED_BOARDS ?? used.boards);
     const deadline =
       Date.now() + Number(process.env.SELECT_LIMIT_MIN ?? 20) * 60_000;
@@ -108,7 +110,42 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       if (pos) made++;
       return pos;
     };
-    for (const [i, seed] of seeds.entries()) {
+    /** 후보 하나를 처음 판 값·묶음 소개 조건으로 거르고 찍는다 */
+    const consider = (c: TacticCandidate) => {
+      if (all.some((x) => x.fen === c.fen)) return;
+      const value = startBalance(parseFen(c.fen));
+      const pos = parseFen(c.fen);
+      const move = legalMoves(pos).find(
+        (m) => moveToSan(pos, m) === c.solution,
+      );
+      const gain = move ? materialGain(pos, move) : 0;
+      // 길 비우기 묶음 소개는 비키는 기물이 체크한다고 말한다(`tactics-more-d.test.ts`)
+      const told =
+        t !== "clearance" ||
+        (!!move && inCheck(applyMove(pos, move).board, "b"));
+      const ok = !tilted(value) && told;
+      progress(
+        `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}`,
+      );
+      if (ok) all.push(c);
+    };
+    // SELECT_FROM: 앞서 찍은 「후보 …」 줄(진행 파일)의 판을 지금 고르기 도구로 다시 걸러 함께 쓴다(판 만들기를 고치기 전에 찾은
+    // 후보를 버리지 않으려고). 줄마다 `candidateOf`(깔끔한 판 기준 켬)를 다시 지나야 한다
+    if (process.env.SELECT_FROM)
+      for (const line of readFileSync(process.env.SELECT_FROM, "utf8").split(
+        "\n",
+      )) {
+        const m = line.match(/후보 (\S+) (\S+ w - - 0 30) /);
+        if (!m || m[1] !== t) continue;
+        const again = candidateOf(t, parseFen(m[2] as string), undefined, {
+          clean: true,
+        });
+        if (again) consider(again);
+      }
+    for (const [i, seed] of (process.env.SHAPED_SEEDS === "none"
+      ? []
+      : seeds
+    ).entries()) {
       const last =
         !process.env.SHAPED_SEEDS && i === seeds.length - 1 && used.last;
       const found = findCandidates(
@@ -120,23 +157,7 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         { clean: true },
         counting,
       );
-      for (const c of found) {
-        const value = startBalance(parseFen(c.fen));
-        const pos = parseFen(c.fen);
-        const move = legalMoves(pos).find(
-          (m) => moveToSan(pos, m) === c.solution,
-        );
-        const gain = move ? materialGain(pos, move) : 0;
-        // 길 비우기 묶음 소개는 비키는 기물이 체크한다고 말한다(`tactics-more-d.test.ts`)
-        const told =
-          t !== "clearance" ||
-          (!!move && inCheck(applyMove(pos, move).board, "b"));
-        const ok = !tilted(value) && told;
-        progress(
-          `후보 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch}) 판 값 ${value} 기물 이득 ${gain}${tilted(value) ? " 기운 판" : ""}${told ? "" : " 체크 아님"}`,
-        );
-        if (ok) all.push(c);
-      }
+      for (const c of found) consider(c);
       progress(`${t} 씨앗 ${seed}: 만든 판 ${made} 후보 ${all.length}`);
       if (Date.now() > deadline) {
         progress(`${t} 시간 상한에 멈춤`);
