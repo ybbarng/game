@@ -75,8 +75,14 @@ const USED: Partial<
   clearance: {
     seeds: [],
     boards: 0,
-    replace: ["clearance-4"],
-    add: 4,
+    // clearance-4는 깔끔한 판을 못 찾았던 이름 붙은 예외, clearance-5~8은 4문제였던 묶음에 더한 문제
+    replace: [
+      "clearance-4",
+      "clearance-5",
+      "clearance-6",
+      "clearance-7",
+      "clearance-8",
+    ],
     pool: [
       "8/8/1n6/3r4/3NK3/3Q1R2/3q2rk/8",
       "5b1N/5R2/3q2Pk/8/K7/8/8/8",
