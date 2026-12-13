@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { KeepJosa } from "@/components/KeepJosa";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { cn } from "@/lib/cn";
 
@@ -291,7 +292,7 @@ function PickCard({
           {children}
         </span>
         <span className="w-full break-keep text-center leading-tight wrap-anywhere">
-          {name}
+          <KeepJosa text={name} />
         </span>
       </button>
     </li>

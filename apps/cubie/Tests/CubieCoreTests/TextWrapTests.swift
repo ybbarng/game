@@ -31,6 +31,15 @@ struct TextWrapTests {
     #expect(shown("R U R'") == "R U R'")
   }
 
+  @Test func hangulHyphenWordsStayInOnePiece() {
+    // F2L 공식 연습 이름(「위- / 뒤」로 갈리던 고르기 카드). 뒤 쉼표와 띄어 쓴 자리는 그대로 끊을 수 있다
+    #expect(shown("엣지 블럭 위-뒤, 초록이 위") == "엣지 블럭 위+-+뒤, 초록이 위")
+    #expect(shown("앞-왼쪽 위") == "앞+-+왼쪽 위")
+    // 한쪽이 한글이 아니면 그대로
+    #expect(shown("R-U") == "R-U")
+    #expect(TextWrap.keepNumberUnits(TextWrap.keepNumberUnits("위-앞")) == TextWrap.keepNumberUnits("위-앞"))
+  }
+
   @Test func joinerHasNoWidthAndIsNotDoubled() {
     let once = TextWrap.keepNumberUnits("5판")
     #expect(TextWrap.keepNumberUnits(once) == once)

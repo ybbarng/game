@@ -4,6 +4,7 @@ import type { Clock } from "@game/fair-play";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
 import { type Candidate, candidatesOf, dataAlgTags } from "../algs/candidates";
@@ -553,7 +554,9 @@ function CaseDetail({
           className="h-24 w-auto shrink-0"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="font-bold">{c.name}</h2>
+          <h2 className="font-bold">
+            <KeepJosa text={c.name} />
+          </h2>
           {c.note && (
             <p className="break-keep text-white/60 text-xs">{c.note}</p>
           )}
@@ -698,7 +701,7 @@ function CaseDetail({
             <span data-alg-check-message>{result.message}</span>
             {!result.ok && result.other && (
               <span className="text-amber-200" data-alg-check-other>
-                이건 {result.other.name}
+                이건 <KeepJosa text={result.other.name} />
                 {result.other.slot && `(${result.other.slot} 자리)`}
               </span>
             )}

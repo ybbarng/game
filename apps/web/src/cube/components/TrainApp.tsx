@@ -4,6 +4,7 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { setOf } from "../algs/check";
 import {
@@ -448,8 +449,10 @@ function TrainAppMain() {
                   </span>
                 </div>
                 <p className="text-sm text-white/70">
-                  <b className="text-white">{cur.c.name}</b> · 목표:{" "}
-                  {GOALS[cur.t.goal]}
+                  <b className="text-white">
+                    <KeepJosa text={cur.c.name} />
+                  </b>{" "}
+                  · 목표: {GOALS[cur.t.goal]}
                 </p>
                 <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
                   {phase === "done" && result && (

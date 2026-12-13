@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { closeAudioWhenIdle } from "@/game/sound";
 import { cn } from "@/lib/cn";
 
@@ -2791,7 +2792,10 @@ function HintCard({
           <p className="font-semibold">
             {hint.stage}
             {hint.name && (
-              <span className="font-normal text-white/70"> · {hint.name}</span>
+              <span className="font-normal text-white/70">
+                {" · "}
+                <KeepJosa text={hint.name} />
+              </span>
             )}
           </p>
           {hint.before && (
@@ -2917,7 +2921,9 @@ function PlaceMenu({
                   <span className="w-3 shrink-0">
                     {placed?.set === s.id && placed.id === c.id ? "✓" : ""}
                   </span>
-                  {c.name}
+                  <span>
+                    <KeepJosa text={c.name} />
+                  </span>
                 </button>
               ))}
             </div>

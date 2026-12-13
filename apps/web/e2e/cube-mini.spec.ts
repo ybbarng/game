@@ -17,6 +17,7 @@ import {
   SCENE_LIMIT,
   test,
 } from "./test";
+import { renderedLines } from "./word-wrap";
 
 /**
  * 큐브 미니 모드(/cube/mini, 맥 앱 Cubie의 화면, docs/47 15절). 3D 그림은 보지 않으므로 끈다(`no3d`).
@@ -2025,6 +2026,18 @@ test(
         .locator('[data-mini-picker-grid="f2l"] [data-mini-picker-picture]')
         .last(),
     ).toHaveAttribute("data-mini-picker-picture", "cube");
+    // F2L 이름의 자리 이름(「위-오른쪽」)은 좁은 카드에서도 붙임표 앞뒤로 갈리지 않는다(고정 규칙 3절, docs/47 16-88)
+    const f2lNames = picker.locator(
+      '[data-mini-picker-grid="f2l"] [data-mini-picker-card] > span:last-child',
+    );
+    await expect(f2lNames).toHaveCount(42);
+    const hyphenSplit: string[] = [];
+    for (const name of await f2lNames.all()) {
+      const lines = await renderedLines(name);
+      if (lines.some((l) => l.endsWith("-") || l.startsWith("-")))
+        hyphenSplit.push(lines.join(" / "));
+    }
+    expect(hyphenSplit).toEqual([]);
     await shot(page, "mini-picker-f2l", info.project.name);
     // ZZ(COLL·EPLL) COLL: 42경우와 섞어서 카드, 코너 블럭만 보이는 가리기라 윗면 평면도(docs/47 16-60)
     await picker.locator('[data-mini-picker-stage="zzc-coll"]').click();
