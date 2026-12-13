@@ -384,6 +384,13 @@ export const SHEETS = {
     "흰 십자: 흰 엣지 블럭의 여섯 모양과 모양마다 할 일(제자리는 두고, 아래 층은 올리고, 가운데·위 층은 내린다)",
   "beginner-cross-down":
     "아래 십자: 다른 흰 엣지 블럭 셋이 제자리일 때 흰-초록 엣지 블럭의 여섯 모양과 할 일(cross-down.ts)",
+  // F2L 짝 41가지(f2l-teach.ts, docs/47 16-87): 다섯 갈래를 훑는 표(할 일 없이)와 갈래 강마다 그 갈래 표
+  "beginner-f2l-look": "F2L 짝: 41가지 모양을 다섯 갈래 차례로(할 일 없이)",
+  "beginner-f2l-basic": "F2L 짝: 기본 넣기 넷",
+  "beginner-f2l-side": "F2L 짝: 흰색이 옆인 코너 블럭 열둘",
+  "beginner-f2l-slot-one": "F2L 짝: 자리에 박힌 블럭 하나 열둘",
+  "beginner-f2l-up": "F2L 짝: 흰색이 위인 코너 블럭 여덟",
+  "beginner-f2l-slot-both": "F2L 짝: 자리에 박힌 두 블럭 다섯",
   "beginner-corners-look":
     "첫 층 코너: 흰 코너 블럭의 여섯 경우(첫머리, 공식을 배우기 전이라 횟수 없이)",
   "beginner-corners":

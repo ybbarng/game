@@ -18,6 +18,7 @@ import {
 import { pathStage, runStage } from "./beginner-path";
 import { cornersFirstStage, nextCornersFirstStep } from "./corners-first-path";
 import { CROSS_DOWN_CASES, crossDownCase } from "./cross-down";
+import { F2L_TEACH, f2lStart, sameShape } from "./f2l-teach";
 import { BEGINNER_333 } from "./lessons-333";
 import { CORNERS_FIRST_333 } from "./lessons-corners-first";
 import { CROSS_F2L } from "./lessons-cross-f2l";
@@ -38,6 +39,11 @@ const stateOf = (alg: string) =>
 /** 그 단계 규칙이 이 상황에서 고르는 첫 경우(끝났으면 "done") */
 function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
   if (stage.path === "cross-down") return crossDownCase(s);
+  // F2L: 짝 모양이 같은 공식 연습 경우(41가지 모두 서로 다른 모양, f2l-teach.test.ts)
+  if (stage.path === "f2l")
+    return (
+      F2L_TEACH.find((t) => sameShape(f2lStart(t), s))?.id ?? "모르는 모양"
+    );
   if (stage.path === "petrus") return nextPetrusF2l(s)?.caseId ?? "done";
   if (stage.path === "corners-first")
     return nextCornersFirstStep(stage.id, s)?.caseId ?? "done";
@@ -53,19 +59,23 @@ function firstCase(stage: CaseSheetStage, s: PuzzleState): string {
 }
 
 const casesOf = (stage: CaseSheetStage) =>
-  stage.path === "cross-down"
-    ? CROSS_DOWN_CASES
-    : stage.path === "beginner"
-      ? pathStage(stage.id).cases
-      : stage.path === "one-alg"
-        ? oneAlgStage(stage.id).cases
-        : stage.path === "petrus"
-          ? petrusF2lStage(stage.id).cases
-          : stage.path === "petrus-block"
-            ? petrusBlockStage(stage.id).cases
-            : stage.path === "corners-first"
-              ? cornersFirstStage(stage.id).cases
-              : twistFirstStage(stage.id).cases;
+  stage.path === "f2l"
+    ? F2L_TEACH.filter((t) => stage.id === "all" || t.group === stage.id).map(
+        (t) => ({ id: t.id, shape: t.id }),
+      )
+    : stage.path === "cross-down"
+      ? CROSS_DOWN_CASES
+      : stage.path === "beginner"
+        ? pathStage(stage.id).cases
+        : stage.path === "one-alg"
+          ? oneAlgStage(stage.id).cases
+          : stage.path === "petrus"
+            ? petrusF2lStage(stage.id).cases
+            : stage.path === "petrus-block"
+              ? petrusBlockStage(stage.id).cases
+              : stage.path === "corners-first"
+                ? cornersFirstStage(stage.id).cases
+                : twistFirstStage(stage.id).cases;
 
 describe("단계마다 모든 경우 그림", () => {
   for (const [name, sheet] of Object.entries(BEGINNER_CASE_SHEETS)) {

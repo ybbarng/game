@@ -1,6 +1,8 @@
 // 공식 연습 주소의 「무엇을 연습하나」 인자(docs/57 3절 5·6): `/cube/train?set=pll&case=pll-t`(경우 하나·여럿, 쉼표),
 // `&group=pll-adjacent`(전체 OLL·PLL 묶음 강 키 `ll-groups.ts`, 또는 자료의 모양 묶음 값 `adjacent`, 쉼표로 여럿),
 // `&mode=check`(다 익혔는지 확인). 묶음 열람 표가 링크를 만들고 공식 연습·자유 훈련·확인 화면이 읽는다.
+// F2L은 갈래 강 키(`f2l-side` 등, f2l-teach.ts F2L_TEACH_GROUPS)도 묶음으로 읽는다(docs/47 16-87).
+import { F2L_TEACH_GROUPS } from "./f2l-teach";
 import { groupLabelOf, llGroup } from "./ll-groups";
 import type { AlgCase } from "./types";
 
@@ -41,10 +43,14 @@ export function parseTrainTarget(
   const groups: string[] = [];
   for (const g of list(q.get("group"))) {
     const ll = llGroup(g);
+    const f2l =
+      set === "f2l" ? F2L_TEACH_GROUPS.find((x) => x.key === g) : undefined;
     const hit =
       ll && ll.set === set
         ? ll.caseIds
-        : setCases.filter((c) => c.group === g).map((c) => c.id);
+        : f2l
+          ? f2l.ids
+          : setCases.filter((c) => c.group === g).map((c) => c.id);
     if (hit.length === 0) continue;
     groups.push(g);
     for (const id of hit) ids.add(id);

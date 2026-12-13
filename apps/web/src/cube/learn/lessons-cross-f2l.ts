@@ -1,7 +1,7 @@
 // 3×3 십자와 F2L(docs/60 3절 1·2번, docs/standing-rules.md 1절 「3×3 배우기의 큰 길」). 처음 맞추기 해법 다음, 2단계 OLL·PLL
 // 앞에서 아래 두 층을 빠르게 맞추는 법을 따로 배운다: 흰 십자를 처음부터 아래에(「십자를 아래에서」) → 넣은 블럭을 지키며
 // 마지막 흰 엣지 블럭 넣기(셋이 제자리일 때 여섯 모양) → 아랫면을 돌려 차례 맞추기(차례가 어긋난 아래 층 블럭 포함) →
-// 8수 안에 → F2L 짝. 첫 강과 마지막 강은 예전 CFOP 강의의
+// 8수 안에 → F2L 짝 → F2L 갈래 강 넷(41가지 모두, lessons-f2l.ts). 「십자를 아래에서」와 「F2L 짝」은 예전 CFOP 강의의
 // 강을 id 그대로 옮겼다(lessons-cfop.ts). 십자 상황과 답은 모두 십자 최적 풀이기의 가장 짧은 수다(cross-down.ts,
 // cross-down.test.ts가 본다).
 import {
@@ -19,6 +19,7 @@ import {
 } from "./cross-down";
 import { flip } from "./lessons-2look";
 import { cross, f2lPair } from "./lessons-cfop";
+import { F2L_GROUP_LESSONS } from "./lessons-f2l";
 import type { Course, Lesson } from "./types";
 
 /** 위-앞에서 흰색이 앞: U'로 위-오른쪽에 옮기면 「위 층, 흰색이 옆」 */
@@ -358,5 +359,6 @@ export const CROSS_F2L: Course = {
   title: "3×3 십자와 F2L",
   summary:
     "흰 십자를 처음부터 아래에 만들고, 아래 두 층을 코너 블럭과 엣지 블럭 짝 넷으로 채워요.",
-  lessons: [cross, last, order, eight, f2lPair],
+  // F2L은 「F2L 짝」(기본 넣기 넷, 다섯 갈래) 뒤 갈래 강 넷(lessons-f2l.ts, docs/47 16-87)
+  lessons: [cross, last, order, eight, f2lPair, ...F2L_GROUP_LESSONS],
 };

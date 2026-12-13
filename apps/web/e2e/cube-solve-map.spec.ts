@@ -83,7 +83,7 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   await expect(cfop.locator("[data-strip-node]")).toHaveCount(5);
   await expect(cfop.locator('[data-strip-node="pair-1"]')).toHaveCount(0);
   await expect(cfop.locator("[data-card-total]")).toHaveText(
-    "공식 87개 · 평균 55번 돌림",
+    "공식 119개 · 평균 55번 돌림",
   );
   expect(
     await cfop
@@ -124,7 +124,8 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   ]);
   const crossF2l = page.locator('[data-card-course="333-cross-f2l"]');
   await expect(crossF2l).toContainText("3×3 십자와 F2L");
-  await expect(crossF2l.locator("[data-card-progress]")).toHaveText("0/5강");
+  // 십자 강 넷 + F2L 짝 + F2L 갈래 강 넷(docs/47 16-87)
+  await expect(crossF2l.locator("[data-card-progress]")).toHaveText("0/9강");
   // 시안 고르기 단추·견본 기록은 없다
   await expect(page.getByRole("button", { name: "견본 기록" })).toHaveCount(0);
   // 강의 목록은 따로 없고(2026-11-29 사용자), 진도 숫자는 카드에 값만(마친 강 / 강 수), 지도 자료가 없는 블라인드는
@@ -370,9 +371,17 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "333-cross-order",
     "333-cross-eight",
   ];
+  // F2L 걸음 아래는 「F2L 짝」과 갈래 강 넷(docs/47 16-87)
+  const f2lLessons = [
+    "cfop-f2l-pair",
+    "333-f2l-side",
+    "333-f2l-slot-one",
+    "333-f2l-up",
+    "333-f2l-slot-both",
+  ];
   expect(cfop.groups).toEqual([
     ["cross", crossLessons],
-    ["f2l", ["cfop-f2l-pair"]],
+    ["f2l", f2lLessons],
     ["oll pll", pll],
   ]);
   expect(cfop.tail).toEqual(["cfop-finale"]);
@@ -380,7 +389,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
     "cfop-overview",
     "cfop-map",
     ...crossLessons,
-    "cfop-f2l-pair",
+    ...f2lLessons,
     ...pll,
     "cfop-finale",
   ]);
@@ -654,9 +663,12 @@ test("전체 보기: 고르지 않은 해법의 걸음 꼬리표도 단계 이�
   // CFOP는 고르지 않았지만 F2L 걸음에 이름과 공식 수가 있다
   const f2l = page.locator('[data-edge="f2l"]');
   await expect(f2l).toContainText("F2L");
-  await expect(f2l).toContainText("공식 9개 · 23수");
+  // F2L 41가지 모두 강에서 가르친다(docs/47 16-87)
+  await expect(f2l).toContainText("공식 41개 · 23수");
   // 해법 칩의 공식 수도 개수로 읽힌다(「공식 87」은 87번 공식처럼 읽힌다)
-  await expect(page.locator('[data-method="cfop"]')).toContainText("공식 87개");
+  await expect(page.locator('[data-method="cfop"]')).toContainText(
+    "공식 119개",
+  );
   // 고른 길(초보자 흰 십자)과 같은 모습(포커스로 바꾸지 않는다)
   expect(await f2l.getAttribute("class")).toBe(
     await page.locator('[data-edge="cross"]').getAttribute("class"),
