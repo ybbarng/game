@@ -1,11 +1,13 @@
 /*
  * 시험 도우미(bench에서만 불러 쓴다): 하트 초급 1 「무엇을 넘길까」 장면 고르기. 정석(pass-book.ts)이 넘길 3장을 하나로 정하는
- * 패 가운데 고수 컴퓨터(`heartsSearchBot`)가 같은 3장을 넘기는 것만 고른다(2026-12-13 HQ 정함: 고수 평가가 정석과 다른 장면은
- * 문제로 내지 않는다). 고수는 추측 판을 돌려 무거워 bench(pass-select.strength.ts)로 돌리고 기록(pass-bench.json)에 남긴다.
+ * 패를 칸마다 조사해 고수 컴퓨터(`heartsSearchBot`)가 무엇을 넘기는지 센다. 고수는 추측 판을 돌려 무거워 bench
+ * (pass-select.strength.ts)로 돌리고 기록(pass-bench.json)에 남긴다. 고르는 기준은 docs/60-curriculum-hearts.md 초급 1.
  *
- * 씨앗마다 높은 카드(Q·K·A) 12장에서 3장, 낮은 카드(2~9) 32장에서 10장을 뽑아 13장을 만들고, 정석이 닫는 패(`passClosed`)만
- * 칸(`passCell`)으로 나눈다. 칸이 쓰는 정석 줄을 모르는 틀린 생각은 틀리고 다른 틀린 생각은 맞히는 패만 쓰고, 칸마다 첫 장면을
- * 고른다. 정석과 고수가 갈린 장면 수도 칸마다 센다.
+ * - 씨앗마다 10·J를 뺀 44장에서 13장을 뽑는다. 정석이 닫히고(`passClosed`) 「가장 높은 3장」과 답이 갈리는 패만 본다.
+ * - 칸마다 그런 패를 `surveyPerCell`개까지 조사하고, 장면마다 고수 난수 씨앗 `BOT_SEEDS`(1~21)로 21번 넘기게 해 정석과 같은
+ *   횟수를 센다(`survey`). 개념 짝(그 칸의 줄만 모르는 풀이는 틀리고 다른 줄만 모르는 풀이는 맞힌다)을 거르기 전에 센다.
+ * - 21번 모두 정석과 같고 개념 짝을 지나는 장면이 후보다. 칸마다 후보를 `candidatesPerCell`개까지 모은 뒤, 칸마다 `perCell`개씩
+ *   골라 미션 지름길(`passShortcutHits`)이 묶음의 3분의 2를 넘지 않는 첫 조합을 고른다.
  */
 
 import { heartsSearchBot } from "@game/hearts-ai";
@@ -18,12 +20,12 @@ import {
 import {
   type Card,
   createRng,
-  type RngState,
+  rankPower,
   shuffleInPlace,
 } from "@game/mighty-engine";
 
 import {
-  cellConcept,
+  highFirst,
   isBookPass,
   isHigh,
   isLow,
@@ -32,21 +34,32 @@ import {
   type PassScene,
   passCell,
   passClosed,
+  passShortcutHits,
 } from "./pass-book";
 
 export const PASS_SELECT = {
   /** 찾아볼 씨앗 수 */
-  seeds: 4000,
-  /** 고수에게 넘기는 난수 씨앗(장면 씨앗에 더한다) */
-  botSeed: 7,
+  seeds: 60000,
+  /** 칸마다 조사할 장면 수의 상한 */
+  surveyPerCell: 60,
+  /** 칸마다 모을 후보 수의 상한 */
+  candidatesPerCell: 4,
+  /** 칸마다 미션으로 고를 장면 수 */
+  perCell: 2,
 };
 
-export const PASS_CELLS: readonly PassCell[] = [
-  "queenVoid",
-  "queen",
-  "void",
-  "plain",
-];
+/** 고수에게 넘기는 난수 씨앗 21개 */
+export const BOT_SEEDS: readonly number[] = Array.from(
+  { length: 21 },
+  (_, i) => i + 1,
+);
+
+export const PASS_CELLS: readonly PassCell[] = ["queen", "spadeAK", "hearts"];
+/**
+ * 미션으로 쓸 수 있는 칸: 고수의 다수 의견이 정석과 같은 칸(docs/60-curriculum-hearts.md 초급 1의 조사). ♠Q만 칸은 고수가
+ * 정석과 같은 3장을 넘긴 것이 절반이 안 되어 뺀다. 기록의 `survey`로 시험이 다시 확인한다
+ */
+export const GRADED_CELLS: readonly PassCell[] = ["spadeAK", "hearts"];
 const DIRECTIONS: readonly PassScene["direction"][] = [
   "left",
   "right",
@@ -58,79 +71,127 @@ export interface PassPick {
   cell: PassCell;
   direction: PassScene["direction"];
   hand: Card[];
-  /** 고수가 넘긴 3장 */
-  passed: Card[];
+}
+
+/** 칸마다: 조사한 장면 수, 고수가 정석과 같은 3장을 넘긴 횟수(장면 × 21번), 21번 모두 같았던 장면 수, 그 가운데 개념 짝을 지난 수 */
+export interface PassSurvey {
+  scenes: number;
+  agree: number;
+  runs: number;
+  stable: number;
+  separated: number;
 }
 
 export interface PassRecord {
   picks: PassPick[];
-  /** 칸마다 정석으로 닫히는 장면 수와 그 가운데 고수가 정석과 다른 3장을 넘긴 수 */
-  tally: Record<string, { closed: number; disagreed: number }>;
+  survey: Record<string, PassSurvey>;
+  /** 고른 미션 묶음에서 지름길마다 맞힌 수 */
+  shortcuts: Record<string, number>;
 }
-
-const sample = (rng: RngState, items: readonly Card[], n: number) =>
-  shuffleInPlace(rng, [...items]).slice(0, n);
 
 function sceneOf(seed: number): PassScene {
   const rng = createRng(seed);
-  const deck = heartsDeck();
-  const hand = [
-    ...sample(rng, deck.filter(isHigh), 3),
-    ...sample(rng, deck.filter(isLow), 10),
-  ];
+  const deck = heartsDeck().filter((c) => isHigh(c) || isLow(c));
   return {
-    hand: shuffleInPlace(rng, hand),
+    hand: shuffleInPlace(rng, [...deck]).slice(0, 13),
     direction: DIRECTIONS[seed % DIRECTIONS.length] as PassScene["direction"],
   };
 }
 
-/** 칸이 쓰는 정석 줄을 모르는 틀린 생각만 틀리고, 다른 줄을 모르는 틀린 생각은 맞힌다 */
+/** 「가장 높은 3장」이 하나로 정해지고(셋째와 넷째 카드의 숫자가 다르다) 정석 답과 갈린다 */
+function differsFromTop(scene: PassScene): boolean {
+  const sorted = [...scene.hand].sort(highFirst);
+  if (rankPower(sorted[2] as Card) === rankPower(sorted[3] as Card))
+    return false;
+  return !isBookPass(scene, sorted.slice(0, 3));
+}
+
+/** 칸의 줄을 모르는 틀린 생각만 틀리고, 다른 줄을 모르는 틀린 생각은 맞힌다 */
 export function separates(scene: PassScene, cell: PassCell): boolean {
   return Object.values(PASS_WRONG).every((w) => {
+    if (w.concept === null) return true;
     const right = isBookPass(scene, w.solve(scene));
-    if (w.concept === null) return !right;
-    return w.concept === cellConcept(cell) ? !right : right;
+    return w.concept === cell ? !right : right;
   });
 }
 
+function agreements(scene: PassScene): number {
+  const state = createHeartsScenario({
+    rules: WINDOWS_RULES,
+    hands: [scene.hand, [], [], []],
+    fill: true,
+    phase: "passing",
+    direction: scene.direction,
+  });
+  return BOT_SEEDS.filter((b) => {
+    const action = heartsSearchBot.decide(viewOf(state, 0), createRng(b));
+    return action.type === "pass" && isBookPass(scene, action.cards);
+  }).length;
+}
+
+/** 칸마다 `perCell`개씩 고른 조합 가운데 지름길이 묶음의 3분의 2를 넘지 않는 첫 조합 */
+function chooseGroup(candidates: Map<PassCell, PassPick[]>): PassPick[] {
+  const choose = (xs: PassPick[], k: number): PassPick[][] =>
+    k === 0
+      ? [[]]
+      : xs.flatMap((x, i) =>
+          choose(xs.slice(i + 1), k - 1).map((rest) => [x, ...rest]),
+        );
+  let groups: PassPick[][] = [[]];
+  for (const cell of GRADED_CELLS) {
+    const xs = candidates.get(cell) ?? [];
+    const k = Math.min(PASS_SELECT.perCell, xs.length);
+    groups = groups.flatMap((g) => choose(xs, k).map((c) => [...g, ...c]));
+  }
+  const ok = (g: PassPick[]) =>
+    [...passShortcutHits(g).values()].every(
+      (h) => g.length - h > g.length / 3 + 1e-9,
+    );
+  return groups.find(ok) ?? [];
+}
+
 export function selectPass(log: (line: string) => void): PassRecord {
-  const picks: PassPick[] = [];
-  const tally: PassRecord["tally"] = {};
+  const survey: Record<string, PassSurvey> = {};
+  const candidates = new Map<PassCell, PassPick[]>();
   for (let seed = 1; seed <= PASS_SELECT.seeds; seed++) {
     const scene = sceneOf(seed);
-    if (!passClosed(scene)) continue;
+    if (!passClosed(scene) || !differsFromTop(scene)) continue;
     const cell = passCell(scene);
-    if (picks.some((p) => p.cell === cell)) continue;
-    if (!separates(scene, cell)) continue;
-    const t = tally[cell] ?? { closed: 0, disagreed: 0 };
-    tally[cell] = t;
-    t.closed++;
-    const state = createHeartsScenario({
-      rules: WINDOWS_RULES,
-      hands: [scene.hand, [], [], []],
-      fill: true,
-      phase: "passing",
-      direction: scene.direction,
-    });
-    const action = heartsSearchBot.decide(
-      viewOf(state, 0),
-      createRng(seed + PASS_SELECT.botSeed),
-    );
-    if (action.type !== "pass" || !isBookPass(scene, action.cards)) {
-      t.disagreed++;
-      log(`${cell} 씨앗 ${seed}: 고수가 정석과 다름`);
+    const s = survey[cell] ?? {
+      scenes: 0,
+      agree: 0,
+      runs: 0,
+      stable: 0,
+      separated: 0,
+    };
+    survey[cell] = s;
+    if (s.scenes >= PASS_SELECT.surveyPerCell) {
+      if (
+        PASS_CELLS.every(
+          (c) => (survey[c]?.scenes ?? 0) >= PASS_SELECT.surveyPerCell,
+        )
+      )
+        break;
       continue;
     }
-    picks.push({
-      seed,
-      cell,
-      direction: scene.direction,
-      hand: scene.hand,
-      passed: [...action.cards],
-    });
-    log(`${cell} 씨앗 ${seed}: 고름`);
-    if (PASS_CELLS.every((c) => picks.some((p) => p.cell === c))) break;
+    s.scenes++;
+    const agree = agreements(scene);
+    s.agree += agree;
+    s.runs += BOT_SEEDS.length;
+    log(`${cell} 씨앗 ${seed}: 고수 ${agree}/${BOT_SEEDS.length}`);
+    if (agree !== BOT_SEEDS.length) continue;
+    s.stable++;
+    if (!GRADED_CELLS.includes(cell) || !separates(scene, cell)) continue;
+    s.separated++;
+    const list = candidates.get(cell) ?? [];
+    if (list.length < PASS_SELECT.candidatesPerCell)
+      list.push({ seed, cell, direction: scene.direction, hand: scene.hand });
+    candidates.set(cell, list);
   }
-  picks.sort((a, b) => PASS_CELLS.indexOf(a.cell) - PASS_CELLS.indexOf(b.cell));
-  return { picks, tally };
+  const picks = chooseGroup(candidates);
+  return {
+    picks,
+    survey,
+    shortcuts: Object.fromEntries(passShortcutHits(picks)),
+  };
 }

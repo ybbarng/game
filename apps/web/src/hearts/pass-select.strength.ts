@@ -26,7 +26,8 @@ describe("하트 초급 1 장면 고르기", () => {
     console.log(
       `장면 ${picked.picks.length}개, ${Math.round(performance.now() - started)}ms`,
     );
-    console.log(JSON.stringify(picked.tally));
+    console.log(JSON.stringify(picked.survey));
+    console.log(JSON.stringify(picked.shortcuts));
     const record = JSON.parse(
       JSON.stringify({ source: passSourceHash(), ...PASS_SELECT, ...picked }),
     );
