@@ -203,7 +203,7 @@ jobs:
           docker rm -f nginx-check
           exit "$status"
 
-  # Rust 큐브 코어: 서식 검사와 cargo test(공통 시험 자료와 어긋남 0). 의존이 없어 러너에 있는 stable 툴체인만 쓴다
+  # Rust 큐브 코어와 Cubie 네이티브: 서식 검사와 cargo test(공통 시험 자료와 어긋남 0). 의존이 없어 러너에 있는 stable 툴체인만 쓴다
   # (내려받기·캐시 없음, 빌드와 시험 합쳐 1분 안쪽). 화면 시험과 동시에 돌아 CI 시간을 늘리지 않는다
   rust:
     needs: plan
@@ -220,6 +220,14 @@ jobs:
       - run: rustc --version && cargo --version
       - run: cargo fmt --check
       - run: cargo test --locked
+      # Cubie 네이티브(native/cubie-native)도 서식 검사와 단위 시험을 돈다. 기본 기능은 코어 하나에만 기대 리눅스에서도
+      # 빌드된다(wgpu·Metal 그리기는 기능 `wgpu`라 켜지 않는다). 경로 조건은 plan의 `^native/`가 함께 덮는다
+      - name: Cubie 네이티브 서식
+        working-directory: native/cubie-native
+        run: cargo fmt --check
+      - name: Cubie 네이티브 단위 시험
+        working-directory: native/cubie-native
+        run: cargo test --locked --lib
       # Cubie C 머리 파일(cubie_native.h)과 Rust C ABI(ffi_*.rs)가 어긋나지 않는지(docs/52 5-20). 머리 파일만 읽어 견준다
       - name: Cubie 머리 파일 ↔ Rust ABI
         working-directory: native/cubie-native
