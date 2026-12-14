@@ -17,7 +17,12 @@ import {
   SCENE_LIMIT,
   test,
 } from "./test";
-import { everyPixel, nameBreaks, renderedLines } from "./word-wrap";
+import {
+  clippedLines,
+  everyPixel,
+  nameBreaks,
+  renderedLines,
+} from "./word-wrap";
 
 /**
  * 큐브 미니 모드(/cube/mini, 맥 앱 Cubie의 화면, docs/47 15절). 3D 그림은 보지 않으므로 끈다(`no3d`).
@@ -1543,19 +1548,8 @@ test(
     // F2: 공식 목록. 줄을 누르면 그 공식을 고르고, 말풍선에 공식이 다음 수 밑줄(now)부터
     await page.keyboard.press("F2");
     await expect(main).toHaveAttribute("data-mini-practice-algs", "open");
-    // 96pt 창: 목록 머리는 한 줄로 잘리고, 잘린 다음 줄이 머리 상자 안에 비치지 않는다(상자 높이 = 줄 높이 한 줄)
-    const head = await page.locator("[data-mini-algs] h2").evaluate((h) => {
-      const cs = getComputedStyle(h);
-      return {
-        box: h.clientHeight,
-        line: Number.parseFloat(cs.lineHeight),
-        padding:
-          Number.parseFloat(cs.paddingTop) +
-          Number.parseFloat(cs.paddingBottom),
-      };
-    });
-    expect(head.padding).toBe(0);
-    expect(Math.abs(head.box - head.line)).toBeLessThan(1);
+    // 96pt 창: 목록 머리(상황 이름)는 자르지 않는다. 머리와 목록이 한 칸에서 함께 굴러간다(docs/47 16-88)
+    expect(await clippedLines(page.locator("[data-mini-algs] h2"))).toBe(false);
     await page.locator('[data-mini-alg="0"]').click();
     await expect(main).toHaveAttribute("data-mini-practice-follow", "0");
     await expect(main).toHaveAttribute("data-mini-practice-progress", "0:on");
@@ -2085,11 +2079,32 @@ test(
       const head = page.locator("[data-mini-algs] h2");
       await expect(head).toContainText("F2L");
       expect(await nameBreaks(head, everyPixel(120, 320))).toEqual([]);
+      // 이름 칸에 잘린 줄이 없다(경우 이름 칸은 자르지 않는다, docs/47 16-88)
+      expect(await clippedLines(name)).toBe(false);
+      expect(await clippedLines(head)).toBe(false);
       if (id === "f2l-30")
         await shot(page, "mini-drill-f2l-name", info.project.name);
       await page.keyboard.press("F2");
       await expect(page.locator("[data-mini-algs]")).toHaveCount(0);
     }
+    // 가장 작은 창(96pt)에서도 공식 목록 머리의 긴 이름을 자르지 않고, 머리와 목록이 함께 굴러간다
+    await page.setViewportSize({ width: 96, height: 96 });
+    await page.keyboard.press("F2");
+    const head = page.locator("[data-mini-algs] h2");
+    await expect(head).toContainText("F2L 35");
+    expect(await clippedLines(head)).toBe(false);
+    expect(await clippedLines(page.locator("[data-mini-practice-name]"))).toBe(
+      false,
+    );
+    const scroll = page.locator("[data-mini-algs-scroll]");
+    expect(
+      await scroll.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    await shot(page, "mini-algs-96-f2l", info.project.name);
+    await scroll.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await shot(page, "mini-algs-96-f2l-scrolled", info.project.name);
   },
 );
 

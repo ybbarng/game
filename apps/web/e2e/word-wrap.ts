@@ -256,6 +256,14 @@ export function nameBreaks(
   }, widths);
 }
 
+/**
+ * 글 칸이 줄을 잘라 숨겼나(`line-clamp`·높이 제한으로 내용 높이가 칸 높이보다 큼). 경우 이름 칸은 자르지 않는다(docs/47 16-88).
+ * 반올림 차이로 1px 넘을 때만 잘린 것으로 본다
+ */
+export function clippedLines(locator: Locator): Promise<boolean> {
+  return locator.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+}
+
 /** [from, to] 폭을 1px 간격으로 */
 export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);

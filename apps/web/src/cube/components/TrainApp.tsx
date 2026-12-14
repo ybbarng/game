@@ -5,6 +5,7 @@ import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { setOf } from "../algs/check";
 import {
@@ -451,8 +452,8 @@ function TrainAppMain() {
                 <p className="text-sm text-white/70">
                   <b className="text-white">
                     <KeepJosa text={cur.c.name} />
-                  </b>{" "}
-                  · 목표: {GOALS[cur.t.goal]}
+                  </b>
+                  {NAME_DOT}목표: {GOALS[cur.t.goal]}
                 </p>
                 <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
                   {phase === "done" && result && (

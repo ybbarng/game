@@ -3084,44 +3084,44 @@ function AlgsList({
       aria-label={ALGS_TITLE}
       className="absolute inset-x-1 bottom-1 z-20 flex max-h-[55%] flex-col overflow-hidden rounded-lg border border-white/15 bg-neutral-950/95 text-white text-xs shadow-xl [@media(max-height:240px)]:max-h-[calc(100%-0.5rem)]"
     >
-      {/* 상황 이름이 길면 줄을 덮지 않게 두 줄, 낮은 창에서는 한 줄로 자른다. 위아래 여백은 바깥 여백(margin)으로 둔다:
-          안쪽 여백(padding)이면 잘린 다음 줄의 윗부분이 그 여백 안에 비쳐 보인다(96pt 창) */}
-      <h2
-        title={drillTitle(p)}
-        className="mx-3 my-2 line-clamp-2 shrink-0 break-keep font-semibold [@media(max-height:240px)]:my-1 [@media(max-height:240px)]:line-clamp-1"
-      >
-        <KeepJosa text={drillTitle(p)} />
-      </h2>
-      {/* min-h-0: 세로 flex 안에서 목록이 줄어들어 넘친 줄을 스크롤로 보이게 */}
-      <ol className="flex min-h-0 flex-col overflow-y-auto pb-1">
-        {p.algs().map((a, i) => (
-          <li key={a.alg}>
-            <button
-              type="button"
-              data-mini-alg={i}
-              aria-pressed={sel === i}
-              onClick={(e) => {
-                onPick(i);
-                // Enter·Space가 이 단추를 다시 누르지 않고 큐브(섞기 등)로 가게
-                e.currentTarget.blur();
-              }}
-              className={cn(
-                "relative flex w-full items-baseline gap-2 py-1 pr-3 pl-4 text-left hover:bg-white/5",
-                sel === i && "bg-amber-400/20",
-              )}
-            >
-              {sel === i && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 bottom-1.5 left-1.5 w-[3px] rounded-full bg-amber-400"
-                />
-              )}
-              <span className="min-w-0 flex-1 truncate font-mono">{a.alg}</span>
-              <span className="shrink-0 text-white/55">{a.moves}수</span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      {/* 머리(상황 이름)와 목록을 한 스크롤 칸에: 경우를 이름으로 알아보니 머리를 자르지 않고, 낮은 창(96pt)에서는 머리까지
+          함께 굴려 본다(docs/47 16-88). min-h-0: 세로 flex 안에서 칸이 줄어들어 넘친 줄을 스크롤로 보이게 */}
+      <div data-mini-algs-scroll className="min-h-0 overflow-y-auto pb-1">
+        <h2 className="mx-3 my-2 break-keep font-semibold wrap-anywhere [@media(max-height:240px)]:my-1">
+          <KeepJosa text={drillTitle(p)} />
+        </h2>
+        <ol className="flex flex-col">
+          {p.algs().map((a, i) => (
+            <li key={a.alg}>
+              <button
+                type="button"
+                data-mini-alg={i}
+                aria-pressed={sel === i}
+                onClick={(e) => {
+                  onPick(i);
+                  // Enter·Space가 이 단추를 다시 누르지 않고 큐브(섞기 등)로 가게
+                  e.currentTarget.blur();
+                }}
+                className={cn(
+                  "relative flex w-full items-baseline gap-2 py-1 pr-3 pl-4 text-left hover:bg-white/5",
+                  sel === i && "bg-amber-400/20",
+                )}
+              >
+                {sel === i && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 bottom-1.5 left-1.5 w-[3px] rounded-full bg-amber-400"
+                  />
+                )}
+                <span className="min-w-0 flex-1 truncate font-mono">
+                  {a.alg}
+                </span>
+                <span className="shrink-0 text-white/55">{a.moves}수</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
