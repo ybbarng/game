@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const BUNGEO_REPO = "https://github.com/ybbarng/bungeo-toktok.git";
 /** 넣을 커밋(40자). 브랜치 이름이 아니라 커밋으로 고정해, 같은 game 커밋이면 언제 빌드해도 같은 파일이 나온다 */
-const BUNGEO_COMMIT = "b49fbbf515c68e662a959d5fad249ed90941d7fd";
+const BUNGEO_COMMIT = "f31107b96c062614c92b55db823769d81fe68133";
 /** 사이트 안 자리. nginx.conf 의 /bungeo/ 규칙과 같다 */
 const BUNGEO_DIR = "bungeo";
 
@@ -61,8 +61,15 @@ function main() {
     const web = join(src, "web");
 
     // pnpm 은 이 저장소 맨 위에서 부른다: corepack 이 package.json 의 packageManager 판을 고른다.
-    // 설치 스크립트는 돌리지 않는다. VITE_GAME_SERVER 는 비운다: 웹판은 광고 보상 서버를 읽지 않는다
-    const env = { ...process.env, VITE_GAME_SERVER: "" };
+    // 설치 스크립트는 돌리지 않는다. VITE_GAME_SERVER 는 비운다: 웹판은 광고 보상 서버를 읽지 않는다.
+    // VITE_SITE_URL 은 링크 미리보기(og:image·og:url)를 절대 주소로 만드는 데 쓴다. 사이트 주소는 해시 목록에 기록되는
+    // NEXT_PUBLIC_SITE_URL 에서 가져와, 재현 빌드도 같은 값으로 다시 만든다
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://game.byb.kr").replace(/\/$/, "");
+    const env = {
+      ...process.env,
+      VITE_GAME_SERVER: "",
+      VITE_SITE_URL: `${site}/${BUNGEO_DIR}/`,
+    };
     run(
       "pnpm",
       ["--dir", web, "install", "--frozen-lockfile", "--ignore-scripts"],
