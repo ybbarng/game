@@ -2073,11 +2073,18 @@ test(
       await expect(main).toHaveAttribute("data-mini-practice-case", id);
       const name = page.locator("[data-mini-practice-name]");
       await expect(name).toContainText("F2L");
+      // 상황 이름이 「F2L 35 …」라 단계 이름을 앞에 다시 붙이지 않는다(「F2L · F2L 35 …」 아님)
+      expect(((await name.textContent()) ?? "").split("F2L").length - 1).toBe(
+        1,
+      );
       expect(await nameBreaks(name, everyPixel(120, 320))).toEqual([]);
       // 공식 목록(F2) 머리도 같은 이름
       await page.keyboard.press("F2");
       const head = page.locator("[data-mini-algs] h2");
       await expect(head).toContainText("F2L");
+      expect(((await head.textContent()) ?? "").split("F2L").length - 1).toBe(
+        1,
+      );
       expect(await nameBreaks(head, everyPixel(120, 320))).toEqual([]);
       // 이름 칸에 잘린 줄이 없다(경우 이름 칸은 자르지 않는다, docs/47 16-88)
       expect(await clippedLines(name)).toBe(false);
