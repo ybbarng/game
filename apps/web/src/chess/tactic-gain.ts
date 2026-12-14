@@ -39,6 +39,7 @@ import {
   intermezzoWhy,
   type LineMore,
   lureFollows,
+  lureTargets,
   type MainLine,
   type Tactic,
   tacticsOf,
@@ -110,9 +111,9 @@ function toldSquares(pos: Position, move: Move, tactic: Tactic): number[] {
  * 주된 수순(흑의 받기 `reply`, 백의 수 `follow`)에서 전술이 말하는 이득이 일어나는가.
  * - 길 비우기: 백의 수가 비운 칸을 쓰는 그 기물(`helper`)의 수다
  * - 끌어들이기: 흑이 내준 칸에서 잡았고, 백의 수가 그 칸에 끌려온 흑 기물을 포크·핀·스큐어·발견 공격으로 노린다(`lureFollows`,
- *   판정과 같은 수). 끌어들이기가 말하는 이득은 끌려온 기물을 노리는 그 다음 전술에서 나온다. 예전에는 노린 기물을 끌어들인 칸의
- *   기물 하나로 세어, 그 칸을 바로 되잡는 수(판정이 끌어들이기로 치지 않는 수)만 말하는 수로 쳤다. 킹을 끌어들이는 판(위키백과
- *   「Decoy (chess)」의 Rf8+ Kxf8 Nd7+)은 그 칸의 킹을 잡을 수 없어 기준을 지킬 수 없었다(2026-12-14)
+ *   판정과 같은 수). 끌어들이기의 이득은 끌려온 기물을 노리는 그 다음 전술에서 나온다(그 칸을 바로 되잡는 수는 서로 잡고 되잡기일
+ *   뿐이고, 킹을 끌어들였으면 둘 수도 없다). 이득이 그 수의 대상에서 나는지는 `lureGainProblems`가 본다
+ * - 엑스레이: 흑이 정답 칸을 되잡았고, 흑 기물 너머 같은 줄의 그 백 기물(`by`)이 다시 잡는다(해설이 말하는 수)
  * - 그 밖: 백의 수가 전술이 노린다고 말한 흑 기물(`toldSquares`, 흑이 그 기물을 옮겼으면 옮긴 칸)을 잡는다. 핀·스큐어는 흑이
  *   줄 사이에 끼워 막은 기물도 노린 기물로 친다(막으러 온 기물이 대신 잡힌다)
  */
@@ -135,8 +136,6 @@ export function lineTells(
         f.from === shape?.helper &&
         (f.to === move.from || between(f.from, f.to).includes(move.from))
       );
-    // 엑스레이: 흑이 정답 칸을 되잡으면 흑 기물 너머 같은 줄의 그 백 기물(`by`)이 다시 잡는 수. 다른 백 기물이 되잡는 수는 치지
-    // 않는다(해설은 그 기물이 다시 잡는다고 말하는데, 예전에는 Rxe4+ Rxe4 뒤 퀸이 되잡는 Qxe4+를 주된 수순으로 보였다, 2026-12-14)
     if (tactic === "xray")
       return (
         !!shape &&
@@ -170,6 +169,7 @@ const TOLD: Partial<Record<Tactic, string>> = {
   trapped: "갇힌 기물을 잡는 수",
   clearance: "비운 칸을 쓰는 그 기물의 수",
   decoy: "끌려온 기물을 노리는 수",
+  xray: "줄 너머 그 백 기물이 다시 잡는 수",
 };
 
 /**
@@ -196,8 +196,7 @@ export function tacticLine(
   const after = applyMove(pos, move);
   // 정답이 흑 기물을 잡는 전술에서 흑이 정답 칸을 되잡지 않으면 백은 잡은 기물을 그대로 가져 이득이 이미 났다. 엑스레이는 잡은
   // 기물이 곧 노린 기물이라, 그 받기 직후 기물 셈이 처음 판보다 폰 둘 이상일 때만 센다(흑이 받기로 다른 백 기물을 잡아 되찾으면
-  // 이득이 잡은 기물에서 나지 않는다). 되잡지 않는 받기를 따로 세지 않으면 「노린 기물을 다시 잡는 수」가 없어 엑스레이는 기준을
-  // 지킬 수 없었다(2026-12-14 모양부터 짓는 판: Rxe4+ 뒤 흑이 Kd6·Kf6으로 비키면 백은 잡은 비숍을 그대로 갖는데도 걸림)
+  // 이득이 잡은 기물에서 나지 않는다). 이 받기 뒤에는 이미 잡은 노린 기물을 다시 잡는 수가 없어 따로 센다
   const exempt = (r: Move) =>
     r.to !== move.to &&
     (tactic === "undermining" ||
@@ -1126,4 +1125,61 @@ export function gainProblems(
       );
   }
   return problems;
+}
+
+/**
+ * 끌어들이기의 이득이 끌려온 기물을 노리는 다음 수의 대상에서 나오는지(엑스레이·지키는 기물 없애기의 `gainProblems`와 같은 역할).
+ * 어긋난 곳을 글로 돌려준다(없으면 빈 목록). 흑이 내준 칸을 잡는 받기마다, 끌려온 기물을 노리는 백의 다음 수(`lureFollows`) 가운데
+ * 하나가 다음을 지켜야 한다. 흑의 모든 받기 뒤 백이 그 수의 대상(`lureTargets`, 흑이 옮겼으면 옮긴 칸)을 잡아 기물 셈으로 처음 판보다
+ * 폰 둘 이상이거나 메이트하고, 흑의 가장 좋은 받기 뒤에는 그 잡기가 백의 가장 좋은 수와 같은 값이다(대상 아닌 기물을 잡아 더
+ * 얻는 판이면 이득이 끌어들이기에서 나오지 않는다)
+ */
+export function lureGainProblems(pos: Position, move: Move): string[] {
+  const start = material(pos.board, "w");
+  const after = applyMove(pos, move);
+  const bait = move.to;
+  // 백 차례 판에서 수 하나 뒤 잡기 끝까지 읽은 백 쪽 기물 값
+  const worthAfter = (p: Position, c: Move) =>
+    -materialValue(applyMove(p, c), 0);
+  const holds = (next: Position, f: Move) => {
+    const targets = lureTargets(next, f, bait);
+    const n2 = applyMove(next, f);
+    const replies = legalMoves(n2);
+    // 흑이 둘 수가 없으면 메이트일 때만 된다(스테일메이트는 비김)
+    if (replies.length === 0) return inCheck(n2.board, "b");
+    let blackBest: { best: number; told: number } | null = null;
+    for (const r2 of replies) {
+      const n3 = applyMove(n2, r2);
+      const moved = targets.map((t) => (r2.from === t ? r2.to : t));
+      let best = Number.NEGATIVE_INFINITY;
+      let told = Number.NEGATIVE_INFINITY;
+      for (const c of legalMoves(n3)) {
+        const v = worthAfter(n3, c);
+        if (v > best) best = v;
+        // 대상을 잡은 그 순간 기물 셈이 처음 판보다 폰 둘 이상이어야 한다(그 뒤 잡기 끝까지 읽은 값만 보면 대상 아닌 기물을
+        // 나중에 잡아 채운 값도 들어간다)
+        if (
+          moved.includes(c.to) &&
+          n3.board[c.to]?.[0] === "b" &&
+          material(applyMove(n3, c).board, "w") >= start + 200 &&
+          v > told
+        )
+          told = v;
+      }
+      if (best >= MATERIAL_MATE / 2) continue;
+      if (told < start + 200) return false;
+      if (!blackBest || best < blackBest.best) blackBest = { best, told };
+    }
+    return !blackBest || blackBest.told >= blackBest.best;
+  };
+  return legalMoves(after)
+    .filter((r) => r.to === bait)
+    .flatMap((r) => {
+      const next = applyMove(after, r);
+      return lureFollows(next, bait).some((f) => holds(next, f))
+        ? []
+        : [
+            `${moveToSan(after, r)} 뒤 끌려온 기물을 노리는 수가 그 대상을 잡아 폰 둘에 닿지 못함`,
+          ];
+    });
 }

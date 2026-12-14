@@ -6,10 +6,11 @@ import {
   moveToSan,
   type Position,
   parseFen,
+  squareName,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { lineTells, tacticLine } from "./tactic-gain";
+import { lineTells, lureGainProblems, tacticLine } from "./tactic-gain";
 import { type Tactic, tacticsOf } from "./tactics";
 
 const sanMove = (pos: Position, san: string) =>
@@ -50,5 +51,32 @@ describe("끌어들이기·엑스레이의 주된 수순 기준", () => {
   it("엑스레이: 잡은 기물이 폰이라 받기 직후 폰 둘에 못 미치면 되잡지 않는 받기도 따로 세지 않는다", () => {
     const found = lineOf("4R3/4r2k/8/R3p3/8/8/8/7K", "Rxe5", "xray");
     expect(found.missing).toContain("Kg6");
+  });
+
+  it("엑스레이: 줄이 둘이면 줄 너머 백 기물(by)과 사이에 낀 흑 기물(guard)은 같은 줄의 짝이다", () => {
+    const pos = parseFen("4R2B/4r1b1/7k/R3n3/8/8/8/7K w - - 0 30");
+    const move = sanMove(pos, "Rxe5");
+    const shape = tacticsOf(pos, move).find((s) => s.tactic === "xray");
+    expect([shape?.by, shape?.guard].map((s) => squareName(s ?? -1))).toEqual([
+      "e8",
+      "e7",
+    ]);
+  });
+});
+
+describe("끌어들이기의 이득은 끌려온 기물을 노리는 수의 대상에서 난다", () => {
+  it("Rf8+ Kxf8 Nd7+ 뒤 백은 노린 퀸(b6)을 잡아 폰 둘 넘게 얻는다", () => {
+    const pos = parseFen("6k1/6pp/1q6/4N3/8/8/8/5R1K w - - 0 30");
+    expect(lureGainProblems(pos, sanMove(pos, "Rf8+"))).toEqual([]);
+  });
+
+  it("Nd7+가 노린 룩(b6)은 c7 폰이 지켜 잡아도 모자라고, 이득이 대상 아닌 퀸(a2)을 잡는 데서 나면 걸린다", () => {
+    // c6 백 폰이 d7을 지켜 흑 킹이 Nd7을 되잡지 못한다. 그래서 대상 아닌 퀸(a2)을 잡는 Bxa2가 이득을 남긴다
+    const pos = parseFen("6k1/2p3pp/1rP5/4N3/8/8/q7/1B3R1K w - - 0 30");
+    const move = sanMove(pos, "Rf8+");
+    expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("decoy");
+    expect(lureGainProblems(pos, move)).toEqual([
+      "Kxf8 뒤 끌려온 기물을 노리는 수가 그 대상을 잡아 폰 둘에 닿지 못함",
+    ]);
   });
 });

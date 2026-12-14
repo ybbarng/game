@@ -5,9 +5,9 @@
  *
  * 후보는 고르기 도구(`candidateOf`)의 기준을 모두 지나고(깔끔한 판 기준 켬, 봐주는 흠 없음), 처음 판 값이 어느 쪽으로든 폰 셋을
  * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
- * 없는 전술은 새 묶음을 고른다(`selectSet`, 여덟부터 넷까지). 기본은 2026-12-14에 돌린 범위(`USED`)다. 사이에 끼우기·길 비우기는
- * 그대로 돌리면 고른 판이 문제 판과 같고, 묶음이 없는 끌어들이기·엑스레이·겹쳐 노리기는 문서에 적은 판 수·후보 수를 다시 낸다.
- * SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
+ * 없는 전술은 새 묶음을 고른다(`selectSet`으로 여덟부터 넷까지, 못 찾으면 모든 조합 `searchSet`). 기본은 2026-12-14에 돌린
+ * 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기는 고른 판이 문제 판과 같고, 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보
+ * 수를, 엑스레이는 남긴 후보(`pool`)로 문서에 적은 묶음 값을 다시 낸다(docs/26 6절). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
  * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
@@ -110,16 +110,9 @@ const USED: Partial<
       "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
     ],
   },
-  // 2026-12-14 실행 범위(묶음 없음의 근거 숫자, docs/26 6절): 끌어들이기는 판 169,960개에서 후보 0, 겹쳐 노리기는 판 43,752개에서
-  // 후보 1. 끌어들이기는 주된 수순 기준을 정의대로 고친 뒤(`lineTells`) 같은 범위를 다시 돌려도 후보 0(기물 셈까지 3판, 셋 다 흑이
-  // 잡지 않고 킹을 비켜도 같은 만큼 잃는 체크 내주기)
+  // 묶음 없음의 근거 숫자(docs/26 6절 「모양부터 짓는 판」·「끌어들이기·엑스레이의 주된 수순 기준」)를 낸 범위
   decoy: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
-  // 2026-12-14 주된 수순 기준을 엑스레이 정의대로 고친 뒤(`tacticLine` `exempt`·`lineTells`, 고르기 도구 `gainProblems`) 씨앗 1(13만
-  // 9천 번, 판 8,092개)·2(판 7,321개)·3(판 8,892개)·4(판 10,827개)를 22~23분 상한으로 돌려 찾은 기울지 않고 수순이 무너지지 않는
-  // 후보 25개와, 씨앗 5(판 7,632개, 지키는 기물과 노린 기물 사이 빈칸으로 갈 백 기물을 반쯤 두는 판 만들기로 한 번 돌려 본 뒤
-  // 되돌림)의 후보 7개, 모두 32개. 씨앗 2~5는 시간 상한에 멈췄거나 판 만들기가 달라 씨앗으로 다시 낼 수 없어 후보 판을 남긴다.
-  // 지름길만 보면 모든 조합(`searchSet`)으로 다섯 문제까지 기준을 지키지만(25개 기준 3.00/5, 여섯은 없음), 32개 모두 틀린
-  // 생각(흑 기물 너머 내 기물은 지킴으로 세지 않는다)이 정답에만 걸려 묶음 조건(`need`)을 지키는 묶음이 없다
+  // 씨앗 1~5로 찾은 후보 32개. 씨앗 2~5는 시간 상한에 멈췄거나 지금과 다른 판 만들기로 만들어 씨앗으로 다시 낼 수 없어 판을 남긴다
   xray: {
     seeds: [],
     boards: 0,
@@ -291,11 +284,11 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       return;
     }
     // 묶음 판들 가운데 하나라도 틀린 생각이 정답 아닌 수에 걸려야 한다(술어가 정답만 골라 내지 않음, `tactics-ideas.test.ts`)
+    const mistake = (TACTIC_MISTAKES as Partial<typeof TACTIC_MISTAKES>)[
+      t as keyof typeof TACTIC_MISTAKES
+    ];
     const elsewhere = new Set(
       all.flatMap((c) => {
-        const mistake = (TACTIC_MISTAKES as Partial<typeof TACTIC_MISTAKES>)[
-          t as keyof typeof TACTIC_MISTAKES
-        ];
         const pos = parseFen(c.fen);
         return mistake &&
           legalMoves(pos).some(
@@ -308,13 +301,14 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     progress(`${t} 틀린 생각이 정답 아닌 수에도 걸리는 후보 ${elsewhere.size}`);
     const need = (cases: readonly TacticCandidate[]) =>
       cases.some((c) => elsewhere.has(c.fen));
+    const needText = (cases: readonly TacticCandidate[]) =>
+      need(cases) ? "개념 짝 조건 지킴" : "개념 짝 조건 못 지킴";
     for (const n of [8, 7, 6, 5, 4]) {
       const r = selectSet(all, n);
-      const ok = !!r?.ok && need(r.cases);
       progress(
-        `${t} ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} ${ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "후보 모자람"}`,
+        `${t} ${n}문제: ${r ? `지름길 ${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name}) · ${needText(r.cases)}` : "후보 모자람"}`,
       );
-      if (r && ok) {
+      if (r?.ok && need(r.cases)) {
         for (const c of r.cases)
           progress(
             `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
@@ -322,12 +316,20 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         return;
       }
     }
-    // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 기준을 지키는 가장 큰 묶음을 고른다(`searchSet`)
+    // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 두 조건을 지키는 가장 큰 묶음을 고른다(`searchSet`).
+    // 지름길 기준만 지키는 가장 큰 묶음도 따로 찍는다(어느 조건에서 막히는지 보이게)
+    for (let n = 4; n <= 8; n++) {
+      const r = searchSet(all, n);
+      progress(
+        `${t} 모든 조합 ${n}문제(지름길만): ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "지름길 기준을 지키는 묶음 없음"}`,
+      );
+      if (!r) break;
+    }
     let found: ReturnType<typeof searchSet> = null;
     for (let n = 4; n <= 8; n++) {
       const r = searchSet(all, n, need);
       progress(
-        `${t} 모든 조합 ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "기준을 지키는 묶음 없음"}`,
+        `${t} 모든 조합 ${n}문제(지름길·개념 짝): ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "두 조건을 함께 지키는 묶음 없음"}`,
       );
       if (!r) break;
       found = r;
