@@ -240,7 +240,7 @@ describe("해설이 말하는 사실", () => {
       }
       expect(p.answers).toEqual([p.aim]);
       expect(explainSolved(p)[1]).toContain(
-        `흑이 어디에 두어도 ${p.target}의 금지는 풀리지 않아요.`,
+        `흑이 어디에 두어도 ${topic(p.target)} 흑의 다섯 자리가 되지 않아 금지가 풀리지 않아요.`,
       );
     },
   );
@@ -542,7 +542,7 @@ const KNOWS_ALL_CHANCES: number[] = [1, 1, 1, 0.889, 1, 0.417, 0.333, 0.143, 1];
 describe("지름길", () => {
   it("정답 여럿을 세는 표는 공용 표와 이름이 같고, 정답이 하나면 공용 표와 같은 값을 낸다(두 정답이면 둘을 더한 값)", () => {
     expect(POINT_TABLE.names).toEqual(POINT_SHORTCUTS.names);
-    const p = ESCAPE_PUZZLES[ESCAPE_PUZZLES.length - 1] as Escape;
+    const p = byId("forbidden-escape-8");
     const problem = pointProblem(boardOf(p), p.answers.map(pointAt));
     const [a, b] = [0, problem.facts.length - 1];
     const one = POINT_SHORTCUTS.chances(problem.facts, a);
@@ -585,17 +585,15 @@ describe("연습 판정", () => {
       const board = boardOf(p);
       for (const name of p.answers)
         expect(judgeMove(p, board, pointAt(name), 0)).toBe("solved");
-      const near = fivePoints(placed(board, pointAt(p.aim), 2), 2, "renju");
+      const fives = fivePoints(placed(board, pointAt(p.aim), 2), 2, "renju");
+      // 두 칸 안(9번 장목 판은 금지 자리 바로 둘레가 다 차 있다)
+      const offsets = [-2, -1, 0, 1, 2];
       const asked = [
-        ...near.flatMap((t) => {
+        ...fives.flatMap((t) => {
           const [x, y] = [t % 15, Math.floor(t / 15)];
-          // 두 칸 안(9번 장목 판은 금지 자리 바로 둘레가 다 차 있다)
-          const near = [-2, -1, 0, 1, 2];
-          return near.flatMap((dx) =>
-            near
-              .filter(() => x + dx >= 0 && x + dx < 15)
-              .map((dy) => (y + dy) * 15 + x + dx),
-          );
+          return offsets
+            .filter((dx) => x + dx >= 0 && x + dx < 15)
+            .flatMap((dx) => offsets.map((dy) => (y + dy) * 15 + x + dx));
         }),
       ].filter(
         (at) =>

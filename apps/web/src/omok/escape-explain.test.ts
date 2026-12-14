@@ -165,7 +165,7 @@ describe("장목·4·4 금지 자리의 해설", () => {
       }
       expect(targetStuck(puzzle, board)).toBe(true);
       expect(explainEscape(puzzle, board)[1]).toBe(
-        `${s.target}에 흑이 두면 흑 돌이 여섯 이상 이어져요. 이어진 줄은 돌을 더 놓아도 짧아지지 않아, 흑이 어디에 두어도 ${s.target}의 금지는 풀리지 않아요.`,
+        `${s.target}에 흑이 두면 흑 돌이 여섯 이상 이어져요. 장목 자리는 다섯을 함께 만들 때만 둘 수 있는데, 이 판에서는 흑이 어디에 두어도 ${topic(s.target)} 흑의 다섯 자리가 되지 않아 금지가 풀리지 않아요.`,
       );
       // 장목 판의 정답 갈래는 노린 자리 차지뿐이다
       expect(answerGroups(puzzle, board).map((g) => g.way)).toEqual(

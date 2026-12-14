@@ -883,7 +883,7 @@ test(
       page.getByText(/그 사가 다섯이 되는 M6은 흑에게 장목 금지라/),
     ).toBeVisible();
     await expect(
-      page.getByText(/흑이 어디에 두어도 M6의 금지는 풀리지 않아요/),
+      page.getByText(/흑이 어디에 두어도 M6은 흑의 다섯 자리가 되지 않아/),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("omok-study-forbidden-escape-overline.png"),

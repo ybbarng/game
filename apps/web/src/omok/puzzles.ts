@@ -1834,7 +1834,7 @@ const ESCAPE: (Scene & {
     target: "I5",
     traps: traps("L5>K7/3 I9>L5/3 I4>I5/4 J4>I5/4 I3>I5/4 K3>I5/4"),
   },
-  // 1-2/3/728/132. 금지 자리 M6이 장목이다. 흑 돌을 더해도 이어진 줄은 짧아지지 않아 풀리지 않고, 노린 자리 차지만 통한다
+  // 1-2/3/728/132. 금지 자리 M6이 장목이다. 어느 흑 수도 M6을 흑의 다섯 자리로 만들지 못해 풀리지 않고, 노린 자리 차지만 통한다
   {
     black: points(
       "E15 A14 D14 A13 C13 D13 E13 G13 H13 L13 A12 F12 J12 N12 A11 B11 D11 E11 G11 K11 D10 I10 J10 K10 M10 N10 A9 D9 F9 G9 I9 L9 M9 C8 E8 H8 I8 M8 D7 I7 K7 L7 M7 N7 B6 C6 F6 G6 H6 J6 C5 D5 H5 M5 N5 E4 F4 I4 K4 G3 H3 J3 N3 H2 J2 L2",

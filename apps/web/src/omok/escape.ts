@@ -129,8 +129,8 @@ export function answerGroups(
 }
 
 /**
- * 금지 자리가 흑 돌을 더 놓아도 풀리지 않나(흑이 둘 수 있는 어느 자리에 두어도 그대로 금지). 장목 자리가 이렇다:
- * 이어진 흑 줄은 돌을 더해도 짧아지지 않는다
+ * 금지 자리가 흑 돌을 더 놓아도 풀리지 않나(흑이 둘 수 있는 어느 자리에 두어도 그대로 금지). 장목 자리는 이어진
+ * 흑 줄이 돌을 더해도 짧아지지 않아 그 자리가 다섯 자리가 될 때만 풀리므로, 그런 흑 수가 없는 판에서 이렇다
  */
 export function targetStuck(puzzle: Escape, board: readonly Cell[]): boolean {
   const target = pointAt(puzzle.target);
@@ -252,10 +252,10 @@ export function explainEscape(
   const lines = [
     `백이 바로 둘 수 있다면 ${puzzle.aim}에 두어 사를 만들어요. 그 사가 다섯이 되는 ${topic(x)} 흑에게 ${reason} 금지라 막을 수 없어요.`,
   ];
-  // 장목 자리는 흑 돌을 더해도 풀리지 않는다(판의 모든 흑 수로 확인한 뒤에만 말한다)
+  // 장목 자리는 다섯 자리가 될 때만 풀린다. 판의 모든 흑 수로 그런 수가 없음을 확인한 뒤에만 말한다
   if (reason === "장목" && targetStuck(puzzle, board))
     lines.push(
-      `${x}에 흑이 두면 흑 돌이 여섯 이상 이어져요. 이어진 줄은 돌을 더 놓아도 짧아지지 않아, 흑이 어디에 두어도 ${x}의 금지는 풀리지 않아요.`,
+      `${x}에 흑이 두면 흑 돌이 여섯 이상 이어져요. 장목 자리는 다섯을 함께 만들 때만 둘 수 있는데, 이 판에서는 흑이 어디에 두어도 ${topic(x)} 흑의 다섯 자리가 되지 않아 금지가 풀리지 않아요.`,
     );
   /** 정답이 하나면 「여기에 두면」, 여럿이면 「이 가운데 하나를 두면」 */
   const put = (names: readonly string[]) =>
