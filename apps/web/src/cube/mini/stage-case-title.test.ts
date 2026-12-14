@@ -5,9 +5,14 @@ import { CUBIE_STAGES } from "../practice/size-stages";
 import { drillTitle } from "./practice";
 import { stageCaseTitle } from "./stage-case-title";
 
-/** 글 안에 낱말이 나온 횟수 */
+/** 글 안에 낱말이 낱말 하나로 나온 횟수(「OLLCP」 안의 「OLL」은 세지 않는다) */
 const count = (text: string, word: string): number =>
-  text.split(word).length - 1;
+  text.match(
+    new RegExp(
+      `(?<![^\\s(])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![^\\s,)])`,
+      "g",
+    ),
+  )?.length ?? 0;
 
 describe("공식 연습 머리 「단계 · 상황」", () => {
   it("모든 단계·상황에서 머리에 단계 이름이 한 번만 나온다(「F2L · F2L 35 …」 같은 되풀이가 없다)", () => {
@@ -30,6 +35,13 @@ describe("공식 연습 머리 「단계 · 상황」", () => {
     expect(
       stageCaseTitle("패리티", "토끼이빨(OLL 패리티, 엣지 하나 뒤집기)"),
     ).toBe("토끼이빨(OLL 패리티, 엣지 하나 뒤집기)");
+  });
+
+  it("괄호 바로 안에 단계 이름이 있어도 낱말로 본다(「(OLL)」, 「(OLL 패리티」)", () => {
+    expect(stageCaseTitle("OLL", "엣지 뒤집기(OLL)")).toBe("엣지 뒤집기(OLL)");
+    expect(stageCaseTitle("OLL", "토끼이빨(OLL 패리티)")).toBe(
+      "토끼이빨(OLL 패리티)",
+    );
   });
 
   it("상황 이름에 단계 이름이 없으면 「단계 · 상황」(「·」 앞은 줄바꿈 없는 빈칸)", () => {

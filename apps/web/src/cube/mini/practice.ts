@@ -58,7 +58,7 @@ export const RANDOM_PLACE_TITLE = "익힌 뒤: 시작 위치를 무작위로";
 export const ALGS_TITLE = "공식 목록";
 export const ALGS_KEY = "F2";
 
-/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」, 상황 이름이 단계 이름으로 시작하면 상황 이름만(`stageCaseTitle`, 앱 `drill.rs`와 같은 글) */
+/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」, 상황 이름에 단계 이름이 낱말로 들어 있으면 상황 이름만(`stageCaseTitle`, 앱 `drill.rs`와 같은 글) */
 export const drillTitle = (d: DrillSession): string =>
   stageCaseTitle(d.stage.title, d.case.name);
 

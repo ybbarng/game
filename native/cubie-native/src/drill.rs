@@ -31,8 +31,8 @@ pub fn names_stage(stage: &str, case_name: &str) -> bool {
     case_name.match_indices(stage).any(|(at, _)| {
         let before = case_name[..at].chars().next_back();
         let after = case_name[at + stage.len()..].chars().next();
-        before.map_or(true, |c| c == ' ' || c == '(')
-            && after.map_or(true, |c| c == ' ' || c == ',' || c == ')')
+        before.is_none_or(|c| c == ' ' || c == '(')
+            && after.is_none_or(|c| c == ' ' || c == ',' || c == ')')
     })
 }
 
@@ -354,6 +354,10 @@ mod tests {
         );
         assert_eq!(stage_case_title("PLL", "T 퍼뮤"), "PLL\u{a0}· T 퍼뮤");
         assert_eq!(stage_case_title("OLL", "OLLCP 1"), "OLL\u{a0}· OLLCP 1");
+        assert_eq!(
+            stage_case_title("OLL", "엣지 뒤집기(OLL)"),
+            "엣지 뒤집기(OLL)"
+        );
         let mut g = Game::new(3);
         g.set_now(0.0);
         g.scramble(42);

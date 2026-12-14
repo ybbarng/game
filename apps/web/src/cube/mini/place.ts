@@ -15,7 +15,7 @@ export interface MiniPlaced {
   revealed: boolean;
 }
 
-/** 말풍선 제목: 단계 이름 · 상황 이름, 상황 이름이 단계 이름으로 시작하면 상황 이름만(`stageCaseTitle`, 앱 `place.rs`와 같은 글) */
+/** 말풍선 제목: 단계 이름 · 상황 이름, 상황 이름에 단계 이름이 낱말로 들어 있으면 상황 이름만(`stageCaseTitle`, 앱 `place.rs`와 같은 글) */
 export function placeTitle(p: PlacedCase): string {
   return stageCaseTitle(p.stage.title, p.case.name);
 }
