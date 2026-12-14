@@ -47,6 +47,9 @@ const TEMP_ONLY = [
   "apps/stardraw-server/src/seal-rotate.test.ts",
   "apps/stardraw-server/src/testing.ts",
   "packages/stardraw-cli/src/evidence.test.ts",
+  // 워크플로·Dockerfile·스크립트 글은 ?raw import로 읽고, 파일은 시험이 만든 임시 폴더만 쓴다.
+  // 실행 파일(add-bungeo.mjs)을 한 번 돌리지만 그 글도 ?raw import 해 바뀌면 이 시험이 돈다
+  "scripts/add-bungeo.test.mjs",
 ];
 
 /** 단위 시험 파일과 시험 전용 도우미 */

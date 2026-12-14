@@ -129,7 +129,7 @@ jobs:
           BASE: ${{ steps.base.outputs.base }}
         run: |
           set -euo pipefail
-          pattern='^(apps/web/scripts/(add-bungeo|build-hashes)\.mjs|Dockerfile|package\.json|\.node-version|\.github/workflows/(ci|image)\.yml)$'
+          pattern='^(apps/web/scripts/(add-bungeo|add-bungeo-core|build-hashes)\.mjs|Dockerfile|package\.json|\.node-version|\.github/workflows/(ci|image)\.yml)$'
           if [ -z "$BASE" ]; then
             bungeo=true
           elif git diff --name-only "$BASE" HEAD | grep -qE "$pattern"; then
@@ -234,7 +234,7 @@ jobs:
         working-directory: native/cubie-native
         run: cargo test --locked --test header_abi
 
-  # 붕어빵 톡톡 웹판을 정해 둔 커밋으로 받아 빌드해 본다(apps/web/scripts/add-bungeo.mjs, deploy/README.md 「붕어빵 톡톡 웹판」).
+  # 붕어빵 톡톡 웹판을 정해 둔 커밋으로 받아 빌드해 본다(apps/web/scripts/add-bungeo.mjs, 고정 커밋은 add-bungeo-core.mjs, deploy/README.md 「붕어빵 톡톡 웹판」).
   # 사이트 빌드는 하지 않고 index.html 하나만 둔 폴더에 넣어 본다(스크립트는 사이트 빌드가 있는지만 본다). 고정 커밋이 바뀌었으면
   # 그 저장소의 비교 링크를 실행 요약에 찍는다: web/ 은 같은 출처에서 돌아 별 따기 자격에 닿으니 PR에서 함께 리뷰한다.
   # 고정 커밋이 그 저장소 main에 없으면(포크에만 있는 커밋 등) 스크립트가 실패한다. 매일 실행은 main이 다시 쓰였는지도 잡는다
@@ -257,7 +257,7 @@ jobs:
           BASE: ${{ needs.plan.outputs.base }}
         run: |
           set -euo pipefail
-          script=apps/web/scripts/add-bungeo.mjs
+          script=apps/web/scripts/add-bungeo-core.mjs
           pick() { grep -oE 'BUNGEO_COMMIT = "[0-9a-f]{40}"' | grep -oE '[0-9a-f]{40}' || true; }
           new=$(pick < "$script")
           old=""

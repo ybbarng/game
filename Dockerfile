@@ -79,7 +79,7 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @game/web build
 # 붕어빵 톡톡 웹판(ybbarng/bungeo-toktok)을 정해 둔 커밋으로 받아 빌드해 /bungeo/ 에 넣고, 화면 코드 해시 목록을 다시 적는다.
-# 커밋은 스크립트의 BUNGEO_COMMIT. Image 워크플로(.github/workflows/image.yml)의 reproduce 작업도 같은 두 명령을 돌린다(deploy/README.md 「붕어빵 톡톡 웹판」)
+# 커밋은 apps/web/scripts/add-bungeo-core.mjs 의 BUNGEO_COMMIT. Image 워크플로(.github/workflows/image.yml)의 reproduce 작업도 같은 두 명령을 돌린다(deploy/README.md 「붕어빵 톡톡 웹판」)
 RUN node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 
 # 화면 코드 해시 목록만 꺼내는 단계(Image 워크플로가 --output 으로 받아 기록에 남긴다)
