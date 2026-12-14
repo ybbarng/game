@@ -307,6 +307,9 @@ export function setEndgameTable(table: EndgameTable): void {
 export const hasEndgameTable = (m: EndgameMaterial, rule: TableRule) =>
   tables.has(tableKey(m, rule));
 
+/** 만들어 둔 표 모두(일꾼이 만든 표를 바뀐 짜임의 표까지 함께 넘길 때) */
+export const builtEndgameTables = (): EndgameTable[] => [...tables.values()];
+
 /** 만들어 둔 표를 모두 버린다(bench가 메모리를 돌려받을 때) */
 export const clearEndgameTables = () => tables.clear();
 

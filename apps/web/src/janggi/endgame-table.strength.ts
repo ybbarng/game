@@ -7,6 +7,7 @@
  *
  * 기록 새로 만들기: 표·확인 도구를 바꾸면 `UPDATE=1`을 주고 묶음마다 돌린다. 찍힌 「CHECKED <묶음>」 JSON으로
  * 기록 파일의 그 묶음과 `source`를 바꾼다. 그냥 돌리면 다시 만들어 기록과 같은지 본다.
+ * 한에 사 둘이 남은 큰 묶음(big-*)은 표 하나가 몇 분 걸려 `ONLY="R+C/2 score"`처럼 하나씩 돌려 이어 붙인다.
  */
 import { checkTable, summarize } from "@game/janggi-ai/endgame-check";
 import {
@@ -28,6 +29,8 @@ declare const process: { env: Record<string, string | undefined> };
 
 const UPDATE = process.env.UPDATE === "1";
 const GROUP = process.env.GROUP ?? "one";
+/** 묶음 안에서 이 짜임·규칙만(「R+C/2 score,R+C/2 forbidden」). 큰 표는 하나씩 돌린다 */
+const ONLY = process.env.ONLY?.split(",").map((s) => s.trim());
 
 /** 확인할 판 수의 대강(큰 표는 판 번호를 이 수만큼 고르게 고른다) */
 const CHECK_BUDGET = 300_000;
@@ -40,8 +43,11 @@ const describeBoard = (board: readonly string[]) =>
     .join(" ");
 
 function run() {
-  const entries = ENDGAME_GROUPS[GROUP];
-  if (!entries) throw new Error(`없는 묶음: ${GROUP}`);
+  const all = ENDGAME_GROUPS[GROUP];
+  if (!all) throw new Error(`없는 묶음: ${GROUP}`);
+  const entries = ONLY
+    ? all.filter((e) => ONLY.includes(`${materialKey(e.material)} ${e.rule}`))
+    : all;
   const out: Record<string, unknown>[] = [];
   for (const { material, rule } of entries) {
     clearEndgameTables();
@@ -79,7 +85,12 @@ describe.runIf(!UPDATE)("장기 끝내기 승패표: 만들기와 확인", () =>
   it(`묶음 ${GROUP}: 기록이 지금 소스로 만든 것이고, 다시 만든 값과 같으며 엔진과 어긋난 판이 없다`, () => {
     expect(CHECKED.source).toBe(endgameSourceHash());
     const now = run();
-    expect(now).toEqual((CHECKED.groups as Record<string, unknown>)[GROUP]);
+    const recorded = (
+      (CHECKED.groups as Record<string, { key: string; rule: string }[]>)[
+        GROUP
+      ] ?? []
+    ).filter((e) => !ONLY || ONLY.includes(`${e.key} ${e.rule}`));
+    expect(now).toEqual(recorded);
     for (const e of now) expect(e.mismatches, String(e.key)).toBe(0);
   });
 });
