@@ -30,6 +30,7 @@ import {
   judgeMove,
   judgeRaceApply,
   koPointOf,
+  nextMove,
   PUZZLE_SIZE,
   puzzleState,
   type RaceWrong,
@@ -291,6 +292,7 @@ function BadukPuzzleRun({
     },
     explain: (before, move) =>
       explainSolved(puzzle, before.board, move, placed + 1),
+    guide: (state, at) => nextMove(puzzle, state, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -301,6 +303,8 @@ function BadukPuzzleRun({
 
   const legal = status === "play" ? legalPoints(state) : [];
   const place = (at: number) => {
+    // 정답 보기 뒤에는 보인 자리 하나만 둔다(장기·체스와 같다)
+    if (shown !== null && at !== shown) return;
     setAim(null);
     run.play(at);
   };
@@ -388,7 +392,9 @@ function BadukPuzzleRun({
           size={PUZZLE_SIZE}
           myStone={1}
           canPlay={status === "play" && !judging && !judgeSolved}
-          legal={shown && status === "play" ? [shown] : legal}
+          legal={shown !== null ? [shown] : legal}
+          // 정답 보기 뒤에는 매 수 둘 자리에 초록 고리를 둘러, 백이 받은 뒤에도 둘 자리를 보인다
+          hint={shown}
           lastMove={run.lastMove}
           aim={aim}
           onAim={setAim}
@@ -483,7 +489,7 @@ function BadukPuzzleRun({
                           ? "눈 자리를 둘로 나누는 곳을 찾아요."
                           : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
       }
-      shown={shown !== null}
+      shown={run.revealed}
       explain={
         judgeSolved
           ? explainSolved(puzzle, puzzleState(puzzle).board, answer, 0)

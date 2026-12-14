@@ -57,6 +57,22 @@ async function placeAt(page: Page, name: string, touch: boolean) {
   } else await page.mouse.click(px, py);
 }
 
+/** 자리 이름("E5")을 둔다. 손가락은 그 자리를 이미 겨눴으면(정답 보기가 겨눠 둔 첫 수) 한 번, 아니면 겨누고 다시 눌러 둔다 */
+async function placeAimed(page: Page, name: string, touch: boolean) {
+  const x = COLUMNS.indexOf(name[0] as string);
+  const y = SIZE - Number(name.slice(1));
+  const aimed = await board(page).getAttribute("data-aim");
+  if (!touch || aimed !== String(y * SIZE + x))
+    return placeAt(page, name, touch);
+  const box = await board(page).boundingBox();
+  if (!box) throw new Error("판이 안 보인다");
+  const unit = box.width / VIEW;
+  await page.touchscreen.tap(
+    box.x + (x + PAD) * unit,
+    box.y + (y + PAD) * unit,
+  );
+}
+
 /** 빈 자리 하나에 내 돌을 둔다 */
 async function playOne(page: Page, touch: boolean, stone = "black") {
   for (const name of ["E5", "C3", "G7", "C7", "G3", "E3", "E7", "C5", "G5"]) {
@@ -673,11 +689,8 @@ function raceEyesQuestions(id: string) {
   return eyesQuestions({ ...p, eyes: p.eyes }, set?.puzzles ?? []);
 }
 
-/**
- * 유가무가·큰 눈 끝까지 두기: 판정이 맞다고 하는 수 가운데 정한 자리 차례로 첫 것을 두어 따낸 흑 수.
- * `first`를 주면 첫 수는 그 수로 둔다(정답 보기가 두는 수)
- */
-function raceEyesLine(id: string, first?: string): string[] {
+/** 유가무가·큰 눈 끝까지 두기: 판정이 맞다고 하는 수 가운데 정한 자리 차례로 첫 것을 두어 따낸 흑 수 */
+function raceEyesLine(id: string): string[] {
   const p = BADUK_PUZZLE_SETS.flatMap((s) => s.puzzles).find(
     (q) => q.id === id,
   );
@@ -685,14 +698,11 @@ function raceEyesLine(id: string, first?: string): string[] {
   let state = puzzleState(p);
   const line: string[] = [];
   for (let i = 0; i < 30; i++) {
-    const move =
-      i === 0 && first !== undefined
-        ? raceProblem(p).area.find((m) => pointName(m, SIZE) === first)
-        : raceProblem(p).area.find(
-            (m) =>
-              state.board[m] === 0 &&
-              judgeEyesMove(p, state, m, i).verdict !== "wrong",
-          );
+    const move = raceProblem(p).area.find(
+      (m) =>
+        state.board[m] === 0 &&
+        judgeEyesMove(p, state, m, i).verdict !== "wrong",
+    );
     if (move === undefined) throw new Error(`${id}: ${i + 1}수째 둘 수가 없다`);
     line.push(pointName(move, SIZE));
     if (judgeEyesMove(p, state, move, i).verdict === "solved") return line;
@@ -822,25 +832,70 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
   );
   // 정답 보기가 겨눈 수를 「여기 두기」로 그대로 둔다(지는 수를 가리키면 여기서 틀린다)
   await page.getByRole("button", { name: "정답 보기" }).click();
+  await expect(page.locator("[data-hint]")).toHaveAttribute("data-hint", "E8");
   await page.getByRole("button", { name: "여기 두기" }).click();
-  const line = raceEyesLine("race-eyes-7", "E8");
   await expect(status).toHaveText(
     "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
   );
-  for (const [i, move] of line.entries()) {
-    if (i === 0) continue;
-    await placeAt(page, move, touch);
+  // 그 뒤로는 화면이 매 수 고리를 두른 자리를 읽어 둔다
+  for (let i = 1; i < 30; i++) {
+    const ring = page.locator("[data-hint]");
+    await expect(ring).toHaveCount(1);
+    const name = (await ring.getAttribute("data-hint")) as string;
+    await placeAimed(page, name, touch);
     await expect(status).toHaveText(
-      i === line.length - 1
-        ? "수상전을 끝까지 두어 이겼어요!"
-        : "백이 받았어요. 계속 두어 △ 백 무리를 따내세요.",
+      /^(수상전을 끝까지 두어 이겼어요!|백이 받았어요\. 계속 두어 △ 백 무리를 따내세요\.)$/,
     );
+    if ((await status.textContent()) === "수상전을 끝까지 두어 이겼어요!")
+      break;
   }
+  await expect(status).toHaveText("수상전을 끝까지 두어 이겼어요!");
   await page.screenshot({
     path: info.outputPath("baduk-race-eyes-7-solved.png"),
     fullPage: true,
   });
 });
+
+test(
+  "바둑 수 배우기: 축에서 「정답 보기」를 누르면 백이 받은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 따낸다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    await page.goto("/baduk");
+    await page.getByRole("button", { name: /바둑 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await openStudyUnit(page, "tactics");
+    await page
+      .getByRole("region", { name: "축", exact: true })
+      .getByRole("button", { name: "풀기 시작" })
+      .click();
+    const status = page.getByRole("status");
+    await page.getByRole("button", { name: "정답 보기" }).click();
+    // 시험은 자리를 미리 알지 않고, 화면에 보인 고리(`data-hint`)를 읽어 둔다
+    for (let i = 0; i < 10; i++) {
+      const ring = page.locator("[data-hint]");
+      await expect(ring).toHaveCount(1, { timeout: 10_000 });
+      if (i === 1)
+        await page.screenshot({
+          path: info.outputPath("baduk-reveal-second.png"),
+        });
+      const name = (await ring.getAttribute("data-hint")) as string;
+      await placeAimed(page, name, touch);
+      await expect(page.locator(`[data-point="${name}"]`)).toHaveAttribute(
+        "data-stone",
+        "black",
+      );
+      await expect(status).toHaveText(
+        /^(백이 받는 중…|계속 몰아 따내세요\.|따냈어요!)$/,
+      );
+      if ((await status.textContent()) === "따냈어요!") break;
+    }
+    await expect(status).toHaveText("따냈어요!");
+    await expect(
+      page.getByText("정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요."),
+    ).toBeVisible();
+  },
+);
 
 /** 수 배우기 단원 목록에서 단원 하나를 연다(docs/25 7절 단원 짜임) */
 async function openStudyUnit(page: Page, unit: string) {
