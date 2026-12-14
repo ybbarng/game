@@ -22,6 +22,22 @@ async function phase(page: Page, value: string): Promise<void> {
   );
 }
 
+/**
+ * 섞기 씨앗을 정해 둔다(타이머 갈고리 `__cubeTimerSeeds`, 차례로 돌려 쓴다). 3×3 무작위 상태 섞기는 씨앗에 따라
+ * 몇 ms에서 1초 넘게 걸려(이 맥에서 씨앗 23은 1.2초), 무작위 씨앗이면 섞기를 기다리는 시험이 운에 따라 흔들렸다
+ * (2026-12-14 CI). 1~4는 3×3·블라인드 모두 이 맥에서 20ms 안쪽이다.
+ */
+async function fixTimerSeeds(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as {
+      __cubeTestHooks?: boolean;
+      __cubeTimerSeeds?: number[];
+    };
+    w.__cubeTestHooks = true;
+    w.__cubeTimerSeeds = [1, 2, 3, 4];
+  });
+}
+
 /** 섞기가 나온 섞인 모습 그림(기다리는 동안의 흐린 그림이 아니라) */
 function scramblePicture(page: Page) {
   return page.locator("[data-cube-scramble-picture]:not([data-waiting])");
@@ -36,6 +52,7 @@ test.describe("섞인 모습 3D", () => {
     async ({ page }, info) => {
       // 세로·데스크톱만 본다
       await page.emulateMedia({ reducedMotion: "no-preference" });
+      await fixTimerSeeds(page);
       await page.goto("/cube/timer");
       await expect(scramblePicture(page)).toHaveAttribute(
         "data-cube-scramble-picture",
@@ -54,7 +71,10 @@ test.describe("섞인 모습 3D", () => {
 
 test.describe("3D 없이", () => {
   // 3D 그림은 보지 않으므로 끈다(e2e/cube.ts `no3d`)
-  test.beforeEach(({ page }) => no3d(page));
+  test.beforeEach(async ({ page }) => {
+    await no3d(page);
+    await fixTimerSeeds(page);
+  });
 
   test(
     "한 번 재면 기록 한 줄이 생긴다",

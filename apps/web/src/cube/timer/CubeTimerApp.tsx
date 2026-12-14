@@ -39,6 +39,7 @@ import {
   type TimerEvent,
 } from "./events";
 import { type Scramble, scrambleProvider } from "./fallback-scramble";
+import { latestRequest } from "./latest-request";
 import {
   INSPECTION_MS,
   inspectionPenalty,
@@ -68,7 +69,26 @@ const screenClock: Clock = {
 
 const HOLD_CHOICES = [0, 100, 200, 300, 400, 500, 550, 800] as const;
 
+/** 화면 시험이 정해 둔 씨앗을 몇 번째까지 썼는지 */
+let testSeedIndex = 0;
+
+/**
+ * 섞기 씨앗. 화면 시험은 `window.__cubeTimerSeeds`(갈고리 `__cubeTestHooks`가 켜졌을 때만)로 씨앗을 차례로 정한다:
+ * 3×3 무작위 상태 섞기는 씨앗에 따라 몇 ms에서 1초 넘게 걸려, 무작위 씨앗이면 섞기를 기다리는 시험이 흔들린다
+ * (2026-12-14 cube-timer.spec.ts). `Math.random`은 덮지 않는다(docs/standing-rules.md 4절).
+ */
 function newSeed(): number {
+  if (typeof window !== "undefined") {
+    const w = window as {
+      __cubeTestHooks?: boolean;
+      __cubeTimerSeeds?: unknown;
+    };
+    const seeds = w.__cubeTimerSeeds;
+    if (w.__cubeTestHooks && Array.isArray(seeds) && seeds.length > 0) {
+      const seed = seeds[testSeedIndex++ % seeds.length];
+      if (typeof seed === "number") return seed >>> 0;
+    }
+  }
   return Math.floor(Math.random() * 2 ** 32);
 }
 
@@ -141,21 +161,19 @@ export function CubeTimerApp() {
     setSaveFailed(!saveBook(next));
   }, []);
 
-  const scrambleRequest = useRef(0);
-  const nextScramble = useCallback((ev: TimerEvent) => {
-    const req = ++scrambleRequest.current;
-    setScramble(null);
-    setScrambleFailed(false);
-    scrambleProvider(ev, newSeed()).then(
-      (s) => {
-        // 그 사이 다시 요청했으면(종목을 바꿨으면) 버린다
-        if (scrambleRequest.current === req) setScramble(s);
-      },
-      () => {
-        if (scrambleRequest.current === req) setScrambleFailed(true);
-      },
-    );
-  }, []);
+  // 섞기는 한 번에 하나만 만든다. 그 사이 다시 요청하면(다음 섞기를 거듭 누르거나 종목을 바꾸면) 마지막 요청만 남기고,
+  // 밀려난 섞기의 결과는 버린다(latest-request.ts)
+  const [askScramble] = useState(() =>
+    latestRequest((ev: TimerEvent) => scrambleProvider(ev, newSeed())),
+  );
+  const nextScramble = useCallback(
+    (ev: TimerEvent) => {
+      setScramble(null);
+      setScrambleFailed(false);
+      askScramble(ev, setScramble, () => setScrambleFailed(true));
+    },
+    [askScramble],
+  );
 
   /** 지금 도는 풀이의 섞기(시작할 때 붙잡아 둔다) */
   const runScramble = useRef<Scramble | null>(null);
