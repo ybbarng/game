@@ -13,6 +13,7 @@ import type {
 } from "../practice/types";
 import { formatSeconds } from "../records";
 import type { BubbleLine, BubbleSpan } from "./app-bridge";
+import { stageCaseTitle } from "./stage-case-title";
 
 /** 「연습할 상황 고르기」 왼쪽에 보일 단계(해법 차례대로) */
 export interface MenuStage {
@@ -57,9 +58,9 @@ export const RANDOM_PLACE_TITLE = "익힌 뒤: 시작 위치를 무작위로";
 export const ALGS_TITLE = "공식 목록";
 export const ALGS_KEY = "F2";
 
-/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」 */
+/** 말풍선·창 머리·공식 목록 머리: 「단계 · 상황」, 상황 이름에 단계 이름이 낱말로 들어 있으면 상황 이름만(`stageCaseTitle`, 앱 `drill.rs`와 같은 글) */
 export const drillTitle = (d: DrillSession): string =>
-  `${d.stage.title} · ${d.case.name}`;
+  stageCaseTitle(d.stage.title, d.case.name);
 
 /** 통과 줄: 「통과 · 3.50초 · 15수」(1분 넘으면 「1:02.00」, 뒤에 「초」를 붙이지 않는다) */
 export function drillPassText(d: DrillSession): string | null {

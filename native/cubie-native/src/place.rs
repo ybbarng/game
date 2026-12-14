@@ -5,6 +5,7 @@
 
 use cube_core::practice::{alg_tokens, place_case, place_stages, PRACTICE_N};
 
+use crate::drill::stage_case_title;
 use crate::game::Game;
 use crate::json;
 use crate::practice::{alg_key_spans, spans_fields};
@@ -56,7 +57,8 @@ impl Game {
         self.placed = Some(Placed {
             stage: p.stage.id,
             case: p.case.id,
-            title: format!("{} · {}", p.stage.title, p.case.name),
+            // 사이트 `placeTitle`과 같은 글
+            title: stage_case_title(p.stage.title, p.case.name),
             tokens: alg_tokens(&p.alg),
             revealed: false,
         });
@@ -130,7 +132,7 @@ mod tests {
             g.placed().map(|p| (p.stage, p.case)),
             Some(("pll", "pll-t"))
         );
-        assert_eq!(g.place_lines(), ["title\tPLL · T 퍼뮤"]);
+        assert_eq!(g.place_lines(), ["title\tPLL\u{a0}· T 퍼뮤"]);
     }
 
     #[test]

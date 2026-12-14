@@ -13,7 +13,7 @@ describe("상황 놓기 말풍선", () => {
 
   it("접혀 있으면 「단계 · 상황 이름」 한 줄만", () => {
     expect(placeBubbleLines({ placed: t, revealed: false }, km)).toEqual([
-      { text: "PLL · T 퍼뮤", style: "title" },
+      { text: "PLL\xa0· T 퍼뮤", style: "title" },
     ]);
   });
 

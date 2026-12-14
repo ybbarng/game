@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import type { RaceSnapshot } from "@/net/race/types";
 import { loadAlgBook } from "../algs/store";
@@ -326,8 +327,11 @@ export function PracticeRaceView({
               >
                 {track.index + 1} / {total}
               </span>
-              <span className="truncate font-semibold" data-practice-name>
-                {dc.name}
+              <span
+                className="min-w-0 break-keep text-center font-semibold wrap-anywhere"
+                data-practice-name
+              >
+                <KeepJosa text={dc.name} />
               </span>
               <span
                 className={cn(

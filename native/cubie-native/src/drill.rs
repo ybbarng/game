@@ -25,6 +25,28 @@ pub fn pass_text(ms: f64, moves: u32) -> String {
     format!("통과 · {t} · {moves}수")
 }
 
+/// 상황 이름에 단계 이름이 낱말 하나로 들어 있나(앞이 처음·빈칸·여는 괄호, 뒤가 끝·빈칸·쉼표·닫는 괄호). 「OLLCP」 안의
+/// 「OLL」, 「패리티를」 안의 「패리티」는 아니다(사이트 `namesStage`와 같다)
+pub fn names_stage(stage: &str, case_name: &str) -> bool {
+    case_name.match_indices(stage).any(|(at, _)| {
+        let before = case_name[..at].chars().next_back();
+        let after = case_name[at + stage.len()..].chars().next();
+        before.is_none_or(|c| c == ' ' || c == '(')
+            && after.is_none_or(|c| c == ' ' || c == ',' || c == ')')
+    })
+}
+
+/// 말풍선·공식 목록 창 머리 「단계 · 상황」. 「·」 앞은 줄바꿈 없는 빈칸: 「·」가 줄 첫머리에 오지 않게(사이트 `NAME_DOT`).
+/// 상황 이름에 단계 이름이 이미 들어 있으면(「F2L 35 …」·「OLL 1 …」·「토끼이빨(OLL 패리티, …)」) 상황 이름만 쓴다
+/// (「F2L · F2L 35 …」가 되지 않게, 사이트 `stageCaseTitle`과 같은 글)
+pub fn stage_case_title(stage: &str, case_name: &str) -> String {
+    if names_stage(stage, case_name) {
+        case_name.to_string()
+    } else {
+        format!("{stage}\u{a0}· {case_name}")
+    }
+}
+
 /// 단계의 상황들(메뉴): 줄마다 「상황 id\t상황 이름\t모양 묶음(없으면 빈칸)」. 모르는 단계면 빈 목록
 pub fn case_menu_lines(stage: &str) -> Vec<String> {
     stage_by_id(stage).map_or_else(Vec::new, |s| {
@@ -198,7 +220,11 @@ impl Game {
         let Some(d) = &self.drill else {
             return vec![];
         };
-        let mut lines = vec![format!("title\t{} · {}", d.stage.title, d.case.name)];
+        // 사이트 `drillTitle`과 같은 글
+        let mut lines = vec![format!(
+            "title\t{}",
+            stage_case_title(d.stage.title, d.case.name)
+        )];
         if let Some((at, on_track)) = d.follow_progress() {
             let tokens = d.follow_tokens();
             let passed = d.phase != DrillPhase::Play;
@@ -302,6 +328,46 @@ mod tests {
     }
 
     #[test]
+    fn title_names_the_stage_once_for_every_case() {
+        // 「F2L · F2L 35 …」·「패리티 · 토끼이빨(OLL 패리티, …)」처럼 같은 낱말을 되풀이하지 않는다(사이트 `stage-case-title.test.ts`)
+        let twice: Vec<String> = cube_core::practice_data::PRACTICE_STAGES
+            .iter()
+            .flat_map(|s| {
+                s.cases
+                    .iter()
+                    .map(move |c| stage_case_title(s.title, c.name))
+                    .filter(move |t| t.matches(s.title).count() != 1)
+            })
+            .collect();
+        assert_eq!(twice, Vec::<String>::new());
+    }
+
+    #[test]
+    fn title_is_the_case_name_when_it_already_names_the_stage() {
+        assert_eq!(
+            stage_case_title("OLL", "OLL 1 점·옆줄 둘"),
+            "OLL 1 점·옆줄 둘"
+        );
+        assert_eq!(
+            stage_case_title("패리티", "토끼이빨(OLL 패리티, 엣지 하나 뒤집기)"),
+            "토끼이빨(OLL 패리티, 엣지 하나 뒤집기)"
+        );
+        assert_eq!(stage_case_title("PLL", "T 퍼뮤"), "PLL\u{a0}· T 퍼뮤");
+        assert_eq!(stage_case_title("OLL", "OLLCP 1"), "OLL\u{a0}· OLLCP 1");
+        assert_eq!(
+            stage_case_title("OLL", "엣지 뒤집기(OLL)"),
+            "엣지 뒤집기(OLL)"
+        );
+        let mut g = Game::new(3);
+        g.set_now(0.0);
+        g.scramble(42);
+        assert!(g.drill_start("f2l", "f2l-1", 3));
+        let name = g.drill().unwrap().case.name;
+        assert!(name.starts_with("F2L "), "{name}");
+        assert_eq!(g.drill_lines()[0], format!("title\t{name}"));
+    }
+
+    #[test]
     fn drill_runs_inside_the_game_and_leaves_no_record() {
         let mut g = Game::new(3);
         g.set_now(0.0);
@@ -310,7 +376,7 @@ mod tests {
         assert!(g.drilling());
         assert_eq!(g.take_drill_events() & DRILL_EV_REPAINT, DRILL_EV_REPAINT);
         assert_eq!(g.state(), &g.drill().unwrap().state);
-        assert_eq!(g.drill_lines(), ["title\tPLL · T 퍼뮤"]);
+        assert_eq!(g.drill_lines(), ["title\tPLL\u{a0}· T 퍼뮤"]);
         // 고른 공식을 친다(키 해석 없이 진행기에 바로)
         assert_eq!(g.drill_follow(0), 0);
         let tokens = g.drill().unwrap().follow_tokens().to_vec();

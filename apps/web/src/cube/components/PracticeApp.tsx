@@ -4,6 +4,7 @@ import type { CubeMove } from "@game/cube-engine";
 import { realClock } from "@game/fair-play/clock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { type AlgBook, loadAlgBook, watchAlgBook } from "../algs/store";
 import type { Command } from "../input";
@@ -359,8 +360,11 @@ export function PracticeApp() {
                 <span className="font-mono text-white/70 tabular-nums">
                   {round.index + 1} / {round.problems.length}
                 </span>
-                <span className="truncate font-semibold" data-practice-name>
-                  {dc.name}
+                <span
+                  className="min-w-0 break-keep text-center font-semibold wrap-anywhere"
+                  data-practice-name
+                >
+                  <KeepJosa text={dc.name} />
                 </span>
                 <span
                   className={cn(
@@ -548,7 +552,9 @@ function Summary({
           <ol className="flex flex-col gap-1 text-sm" data-practice-slow>
             {summary.slow.map((s) => (
               <li key={s.caseId} className="flex justify-between gap-3">
-                <span className="truncate">{nameOf(s.caseId)}</span>
+                <span className="min-w-0 break-keep wrap-anywhere">
+                  <KeepJosa text={nameOf(s.caseId)} />
+                </span>
                 <span className="font-mono tabular-nums">{formatMs(s.ms)}</span>
               </li>
             ))}

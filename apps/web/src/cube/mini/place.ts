@@ -7,6 +7,7 @@ import type { PlacedCase } from "../practice/place";
 import { PRACTICE_N } from "../practice/problem";
 import type { BubbleLine } from "./app-bridge";
 import { algKeySpans, spansText } from "./key-spans";
+import { stageCaseTitle } from "./stage-case-title";
 
 /** 놓은 상황 하나와 공식을 펼쳤는지 */
 export interface MiniPlaced {
@@ -14,9 +15,9 @@ export interface MiniPlaced {
   revealed: boolean;
 }
 
-/** 말풍선 제목: 단계 이름 · 상황 이름 */
+/** 말풍선 제목: 단계 이름 · 상황 이름, 상황 이름에 단계 이름이 낱말로 들어 있으면 상황 이름만(`stageCaseTitle`, 앱 `place.rs`와 같은 글) */
 export function placeTitle(p: PlacedCase): string {
-  return `${p.stage.title} · ${p.case.name}`;
+  return stageCaseTitle(p.stage.title, p.case.name);
 }
 
 /** 보일 공식 낱말(괄호를 뺀 것) */
