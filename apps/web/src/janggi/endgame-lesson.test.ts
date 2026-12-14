@@ -13,7 +13,7 @@ import { JANGGI_PUZZLE_SETS } from "./puzzles";
 
 const set = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame");
 
-/** 기록에서 짜임·규칙의 요약 */
+/** 기록에서 조합·규칙의 요약 */
 const recorded = (key: string, rule: string) =>
   Object.values(
     CHECKED.groups as Record<
@@ -35,7 +35,7 @@ describe("끝내기 「남은 기물로 이길 수 있나」 소개 글", () => 
     "%s: 글이 말하는 승패가 승패표 기록과 같다",
     (_, claim) => {
       const r = recorded(claim.key, claim.rule);
-      expect(r, "기록에 없는 짜임").toBeDefined();
+      expect(r, "기록에 없는 조합").toBeDefined();
       if (!r) return;
       expect(
         verdictOf(r)(claim.verdict),
@@ -49,7 +49,7 @@ describe("끝내기 「남은 기물로 이길 수 있나」 소개 글", () => 
       expect(set?.summary, c.phrase).toContain(c.phrase);
   });
 
-  it("연습은 근거 줄이 연습을 둔다고 한 짜임에만, 그 짜임마다 있다", () => {
+  it("연습은 근거 줄이 연습을 둔다고 한 조합에만, 그 조합마다 있다", () => {
     const practiced = [
       ...new Set(
         ENDGAME_CLAIMS.filter((c) => c.practice).map(

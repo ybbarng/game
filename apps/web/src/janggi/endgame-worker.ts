@@ -1,4 +1,4 @@
-// 장기 끝내기 승패표를 화면 밖에서 만든다(짜임에 따라 몇 초 걸린다). 바뀐 짜임의 표까지 버퍼째 넘긴다(`endgame-load.ts`).
+// 장기 끝내기 승패표를 화면 밖에서 만든다(조합에 따라 몇 초 걸린다). 바뀐 조합의 표까지 버퍼째 넘긴다(`endgame-load.ts`).
 import {
   builtEndgameTables,
   type EndgameMaterial,

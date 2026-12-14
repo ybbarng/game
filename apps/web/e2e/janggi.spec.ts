@@ -1153,7 +1153,7 @@ function endgameLine(pieces: Readonly<Record<string, Piece>>) {
 }
 
 test(
-  "장기 수 배우기: 남은 기물로 이길 수 있나 — 이기는 길을 놓치는 수는 틀리고, 힌트와 남은 수를 보며 외통까지 둔다",
+  "장기 수 배우기: 남은 기물로 이길 수 있나 — 외통할 길을 놓치는 수는 틀리고, 힌트·수 보기와 남은 수를 보며 외통까지 두며, 같은 판 세 번이 되는 수는 판이 끝나기 전에 틀린다",
   { tag: NO_PHONE_LANDSCAPE },
   async ({ page }, info) => {
     const touch = info.project.name.startsWith("phone");
@@ -1176,7 +1176,7 @@ test(
     await set.getByRole("button", { name: "풀기 시작" }).click();
     // 승패표를 일꾼에서 만든 뒤에 둘 수 있다
     await expect(page.getByRole("status")).toHaveText(
-      `남은 기물로 한의 궁을 외통하세요. 가장 빠르면 내가 ${line.length}번 둬요.`,
+      `남은 기물로 한의 궁을 외통하세요. 내가 가장 빨리 두면 ${line.length}번 만에 외통해요.`,
       { timeout: 30_000 },
     );
     await shot("start");
@@ -1185,7 +1185,7 @@ test(
     await tapPoint(page, "38", touch);
     await tapPoint(page, "39", touch);
     await expect(page.getByRole("status")).toHaveText(
-      "그 수로는 이길 수 없어요.",
+      "그 수로는 외통할 수 없어요.",
     );
     await shot("wrong");
     await page.getByRole("button", { name: "다시 하기" }).click();
@@ -1200,14 +1200,62 @@ test(
       await tapPoint(page, m.to, touch);
       if (m.left === null) break;
       await expect(page.getByRole("status")).toHaveText(
-        `가장 빠르면 내가 ${m.left}번 더 두면 외통이에요.`,
+        `내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`,
         { timeout: 10_000 },
       );
     }
     await expect(page.getByRole("status")).toHaveText("외통!");
     await shot("solved");
+
+    // 둘째 연습: 「수 보기」를 누르면 그 뒤로도 매 수 그 배치의 가장 빠른 수 하나만 둘 수 있다
+    const second = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")
+      ?.puzzles[1] as JanggiPuzzle;
+    const line2 = endgameLine(second.pieces);
+    await page.getByRole("button", { name: "다음 문제" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      `남은 기물로 한의 궁을 외통하세요. 내가 가장 빨리 두면 ${line2.length}번 만에 외통해요.`,
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: "수 보기" }).click();
+    for (const [i, m] of line2.slice(0, 3).entries()) {
+      if (i > 0) await tapPoint(page, m.from, touch);
+      await expect(page.locator("[data-target]")).toHaveCount(1);
+      await expect(page.locator(`[data-target="${m.to}"]`)).toBeVisible();
+      if (i === 1) await shot("reveal");
+      await tapPoint(page, m.to, touch);
+      await expect(page.getByRole("status")).toHaveText(
+        `내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`,
+        { timeout: 10_000 },
+      );
+    }
+
+    // 열셋째 연습(마와 졸): 졸을 54↔53으로 오가면 여섯째 수는 한이 받으면 같은 판이 세 번이라 틀린 수다
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(set.getByText("1/21")).toBeVisible();
+    await set
+      .getByRole("button", { name: "남은 기물로 이길 수 있나 13번" })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      /^남은 기물로 한의 궁을 외통하세요\./,
+      { timeout: 30_000 },
+    );
+    for (let i = 0; i < 6; i++) {
+      const [from, to] = i % 2 === 0 ? ["54", "53"] : ["53", "54"];
+      await tapPoint(page, from, touch);
+      await tapPoint(page, to, touch);
+      if (i === 5) break;
+      // 한이 받는 동안(600ms 넘게)을 거쳐 다시 내 차례가 된 뒤에 다음 수를 둔다
+      await expect(page.getByRole("status")).toHaveText("한이 받는 중…");
+      await expect(page.getByRole("status")).toHaveText(
+        /^내가 가장 빨리 두면 \d+번 만에 외통해요\.$/,
+        { timeout: 10_000 },
+      );
+    }
+    await expect(page.getByRole("status")).toHaveText(
+      "그 수로는 판이 점수로 끝나요.",
+    );
+    await expect(page.getByRole("button", { name: "다시 하기" })).toBeVisible();
+    await shot("ended");
   },
 );
 

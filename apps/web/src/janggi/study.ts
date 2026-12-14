@@ -58,8 +58,8 @@ function hanMated(board: Board, rule: Bikjang): boolean {
 }
 
 /**
- * 끝내기 연습에서 이 수가 이기는 길을 지키나: 외통이거나, 둔 뒤 한이 어떻게 받아도 외통되는 판(승패표).
- * 빅장이 되는 수(점수 규칙)는 판이 끝나 지키지 못한다
+ * 끝내기 연습에서 이 수가 외통하는 길을 지키나: 외통이거나, 둔 뒤 한이 어떻게 받아도 외통되는 판(승패표).
+ * 빅장이 되는 수(점수 규칙)는 판이 점수로 끝나 지키지 못한다
  */
 export function keepsWin(board: Board, move: Move, rule: Bikjang): boolean {
   const after = applyMove(board, move);
@@ -68,7 +68,32 @@ export function keepsWin(board: Board, move: Move, rule: Bikjang): boolean {
   return endgameDistance(after, "h", rule) !== null;
 }
 
-/** 끝내기 연습에서 초 차례 판의 외통까지 가장 빠른 초의 수(이기지 못하면 null) */
+/**
+ * 끝내기 연습의 내 수 판정
+ * - solved: 외통했다
+ * - next: 외통하는 길을 지키고, 한이 받은 뒤에도 판이 이어진다
+ * - lost: 둔 뒤 한이 끝까지 외통을 피할 길이 생긴다(승패표)
+ * - ended: 외통하는 길은 지켜도, 내 수나 한의 받기(승패표에서 가장 오래 버티는 수)로 같은 판 세 번·200수가 되어
+ *   판이 점수로 끝난다(표 밖 규칙, docs/60 2-4절). 같은 판 세 번과 200수째는 대개 한의 받기에서 생기므로 받기까지 내다본다
+ */
+export type EndgameVerdict = "solved" | "next" | "lost" | "ended";
+
+export function endgameVerdict(
+  state: JanggiState,
+  move: Move,
+  rule: Bikjang,
+): EndgameVerdict {
+  if (!keepsWin(state.board, move, rule)) return "lost";
+  const mine = playMove(state, 0, { type: "move", ...move });
+  if (!mine.ok) return "lost";
+  if (mine.state.result?.kind === "checkmate") return "solved";
+  if (mine.state.phase !== "play") return "ended";
+  const reply = playMove(mine.state, 1, endgameDefense(mine.state, rule));
+  if (!reply.ok || reply.state.phase !== "play") return "ended";
+  return "next";
+}
+
+/** 끝내기 연습에서 초 차례 판의 외통까지 가장 빠른 초의 수(외통하지 못하면 null) */
 export function endgameMovesLeft(board: Board, rule: Bikjang): number | null {
   const plies = endgameDistance(board, "c", rule);
   return plies === null ? null : Math.ceil(plies / 2);
@@ -105,13 +130,8 @@ export function judgeMove(
   step: number,
 ): "solved" | "next" | "wrong" {
   if (puzzle.kind === "endgame") {
-    // 끝내기 연습: 승패표로 이기는 길을 지키는 수면 맞다. 외통이 되면 푼 것이다.
-    // 같은 판 세 번·200수로 판이 점수로 끝나는 수는 이기는 길을 지켜도 틀린 수다(표 밖 규칙, docs/60 2-4절)
-    if (!keepsWin(state.board, move, puzzle.rule)) return "wrong";
-    const after = playMove(state, 0, { type: "move", ...move });
-    if (!after.ok) return "wrong";
-    if (after.state.result?.kind === "checkmate") return "solved";
-    return after.state.phase === "play" ? "next" : "wrong";
+    const verdict = endgameVerdict(state, move, puzzle.rule);
+    return verdict === "solved" || verdict === "next" ? verdict : "wrong";
   }
   if (puzzle.kind === "rooks") {
     // 끝내기 「차 둘로 외통」: 방법이 고르는 수면 맞다(여럿이면 어느 것이든). 외통이 되면 푼 것이다

@@ -26,7 +26,7 @@ const place = (pieces: Record<string, Cell>): Cell[] => {
 };
 
 describe("장기 끝내기 승패표", () => {
-  it("짜임 이름은 공격 기물 차례와 상관없이 같다", () => {
+  it("조합 이름은 공격 기물 차례와 상관없이 같다", () => {
     expect(materialKey({ attack: ["A", "R"], guards: 1 })).toBe("R+A/1");
     expect(materialKey({ attack: ["R", "A"], guards: 1 })).toBe("R+A/1");
   });

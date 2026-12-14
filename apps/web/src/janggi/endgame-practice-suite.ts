@@ -1,5 +1,5 @@
 // 시험 틀(시험 파일에서만 불러 쓴다): 끝내기 「남은 기물로 이길 수 있나」 연습 판을 승패표로 확인한다.
-// 짜임마다 표를 만드느라 시간이 걸려 endgame-practice-{a,b,c}.test.ts가 짜임을 나눠 동시에 돈다.
+// 조합마다 표를 만드느라 시간이 걸려 endgame-practice-{a,b,c}.test.ts가 조합을 나눠 동시에 돈다.
 import {
   endgameDistance,
   fastestMoves,
@@ -31,7 +31,7 @@ export const ENDGAME_PRACTICES: readonly Endgame[] = (
   JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")?.puzzles ?? []
 ).filter((p): p is Endgame => p.kind === "endgame");
 
-/** 연습의 짜임·규칙(「R+C/0 score」) */
+/** 연습의 조합·규칙(「R+C/0 score」) */
 export const practiceKey = (p: Endgame) => {
   const m = materialOf(puzzleState(p).board);
   return `${m ? materialKey(m) : "?"} ${p.rule}`;
@@ -56,13 +56,13 @@ function playOut(p: Endgame): { plies: number; solved: boolean } {
   return { plies: state.played.length, solved: false };
 }
 
-/** 이 짜임들의 연습을 확인하는 시험을 둔다 */
+/** 이 조합들의 연습을 확인하는 시험을 둔다 */
 export function practiceTests(keys: readonly string[]): void {
   const practices = ENDGAME_PRACTICES.filter((p) =>
     keys.includes(practiceKey(p)),
   );
   describe(`끝내기 연습 ${keys.join(", ")}`, () => {
-    it("짜임마다 연습이 셋이다", () => {
+    it("조합마다 연습이 셋이다", () => {
       expect(
         keys.map((k) => practices.filter((p) => practiceKey(p) === k).length),
       ).toEqual(keys.map(() => 3));

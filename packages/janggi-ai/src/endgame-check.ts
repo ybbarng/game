@@ -61,7 +61,7 @@ export function referenceValue(
   return worst + 1;
 }
 
-/** 짜임 하나의 표를 판 번호 `step`마다 하나씩 엔진으로 다시 세어 어긋난 판 수를 센다 */
+/** 조합 하나의 표를 판 번호 `step`마다 하나씩 엔진으로 다시 세어 어긋난 판 수를 센다 */
 export function checkTable(
   m: EndgameMaterial,
   rule: TableRule,

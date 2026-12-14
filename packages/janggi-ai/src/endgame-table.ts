@@ -37,7 +37,7 @@ const { CELLS, WIDTH } = engine;
  * - 빅장: 기본 규칙(`score`)은 두 궁이 마주 보게 되는 수를 둘 수 있고 그 판은 점수로 끝난다(외통이 먼저다:
  *   마주 보게 되며 외통이면 외통). 「빅장 금지」(`forbidden`)는 그런 수를 둘 수 없다. 두 규칙마다 표를 따로 만든다.
  * - 같은 판 세 번·200수는 지나온 수에 달려 표 밖(쓰는 쪽)에서 다룬다(docs/60 2-4절).
- * - 기물이 잡혀 짜임이 바뀌는 수는 바뀐 짜임의 표를 먼저 만들어 값을 가져온다. 초가 공격 기물을 모두 잃으면 이기지 못한다.
+ * - 기물이 잡혀 조합이 바뀌는 수는 바뀐 조합의 표를 먼저 만들어 값을 가져온다. 초가 공격 기물을 모두 잃으면 이기지 못한다.
  * - 초 궁은 초 궁성에, 한 궁·사는 한 궁성에만 있어 한은 초 궁에 장군을 부를 수 없다.
  *   초 졸은 뒤로 가지 못하므로 처음 자리(7번 가로줄) 아래에는 없다고 본다.
  *
@@ -52,7 +52,7 @@ export type AttackKind = "R" | "C" | "N" | "E" | "P" | "A";
 /** 빅장 규칙: 점수로(기본) 또는 금지(엔진 `Bikjang`과 같은 값) */
 export type TableRule = "score" | "forbidden";
 
-/** 기물 짜임: 초의 공격 기물(궁 빼고)과 한의 사 수 */
+/** 기물 조합: 초의 공격 기물(궁 빼고)과 한의 사 수 */
 export interface EndgameMaterial {
   attack: readonly AttackKind[];
   guards: 0 | 1 | 2;
@@ -65,7 +65,7 @@ export interface EndgameTable {
   value: Uint8Array;
 }
 
-/** 공격 기물을 늘 같은 차례로 적는다(같은 짜임은 같은 열쇠) */
+/** 공격 기물을 늘 같은 차례로 적는다(같은 조합은 같은 열쇠) */
 const ATTACK_ORDER: readonly AttackKind[] = ["R", "C", "N", "E", "P", "A"];
 
 export function normalizeMaterial(m: EndgameMaterial): EndgameMaterial {
@@ -75,7 +75,7 @@ export function normalizeMaterial(m: EndgameMaterial): EndgameMaterial {
   return { attack, guards: m.guards };
 }
 
-/** 짜임 이름(열쇠): 「R+A/2」 = 초 차·사, 한 사 둘 */
+/** 조합 이름(열쇠): 「R+A/2」 = 초 차·사, 한 사 둘 */
 export const materialKey = (m: EndgameMaterial) =>
   `${normalizeMaterial(m).attack.join("+")}/${m.guards}`;
 
@@ -108,7 +108,7 @@ const CK = K;
 const HK = 8 | K;
 const HA = 8 | A;
 
-/* ───────────────────────── 짜임 하나의 판 배치 ───────────────────────── */
+/* ───────────────────────── 조합 하나의 판 배치 ───────────────────────── */
 
 /** 칸(자리) 하나의 범위: 0 판 전체 90칸, 1 한 궁성, 2 초 궁성 */
 const SPAN_CELL = 0;
@@ -281,7 +281,7 @@ const tables = new Map<string, EndgameTable>();
 const tableKey = (m: EndgameMaterial, rule: TableRule) =>
   `${materialKey(m)}|${rule}`;
 
-/** 만들어 둔 표(같은 짜임·규칙은 한 번만 만든다). 바뀐 짜임의 표도 필요하면 먼저 만든다 */
+/** 만들어 둔 표(같은 조합·규칙은 한 번만 만든다). 바뀐 조합의 표도 필요하면 먼저 만든다 */
 export function endgameTable(
   m: EndgameMaterial,
   rule: TableRule,
@@ -303,11 +303,11 @@ export function setEndgameTable(table: EndgameTable): void {
   tables.set(tableKey(table.material, table.rule), table);
 }
 
-/** 이 짜임·규칙의 표를 이미 만들었나 */
+/** 이 조합·규칙의 표를 이미 만들었나 */
 export const hasEndgameTable = (m: EndgameMaterial, rule: TableRule) =>
   tables.has(tableKey(m, rule));
 
-/** 만들어 둔 표 모두(일꾼이 만든 표를 바뀐 짜임의 표까지 함께 넘길 때) */
+/** 만들어 둔 표 모두(일꾼이 만든 표를 바뀐 조합의 표까지 함께 넘길 때) */
 export const builtEndgameTables = (): EndgameTable[] => [...tables.values()];
 
 /** 만들어 둔 표를 모두 버린다(bench가 메모리를 돌려받을 때) */
@@ -316,13 +316,13 @@ export const clearEndgameTables = () => tables.clear();
 /** 표의 판 수(놓일 수 없는 판 포함) */
 export const tableSize = (m: EndgameMaterial) => layoutOf(m).size;
 
-/** 공격 기물 하나를 뺀 짜임(한이 잡았을 때) */
+/** 공격 기물 하나를 뺀 조합(한이 잡았을 때) */
 const withoutAttack = (m: EndgameMaterial, i: number): EndgameMaterial => ({
   attack: m.attack.filter((_, j) => j !== i),
   guards: m.guards,
 });
 
-/** 한 사 하나를 뺀 짜임(초가 잡았을 때) */
+/** 한 사 하나를 뺀 조합(초가 잡았을 때) */
 const withoutGuard = (m: EndgameMaterial): EndgameMaterial => ({
   attack: m.attack,
   guards: (m.guards - 1) as 0 | 1,
@@ -358,7 +358,7 @@ function solve(L: Layout, rule: TableRule): Uint8Array {
   const g = m.guards;
   const firstAttack = 2 + g;
 
-  // 바뀐 짜임의 표: 한이 공격 기물 i를 잡은 뒤, 초가 사를 잡은 뒤
+  // 바뀐 조합의 표: 한이 공격 기물 i를 잡은 뒤, 초가 사를 잡은 뒤
   const lessAttack = m.attack.map((_, i) => {
     const sub = withoutAttack(m, i);
     return canMate(sub)
@@ -418,7 +418,7 @@ function solve(L: Layout, rule: TableRule): Uint8Array {
       // 초 차례: 빅장이거나 한이 장군을 받고 있으면 놓일 수 없는 판
       if (face || hanChecked) continue;
       if (g === 0) continue;
-      // 사를 잡는 수로 이길 수 있으면 그 값을 후보로 둔다(같은 짜임 수로 더 빨리 이기면 그쪽이 먼저 정해진다)
+      // 사를 잡는 수로 이길 수 있으면 그 값을 후보로 둔다(같은 조합 수로 더 빨리 이기면 그쪽이 먼저 정해진다)
       let best = 0;
       const n = generate(b, 0, moves, 0, true);
       for (let k = 0; k < n; k++) {
@@ -447,7 +447,9 @@ function solve(L: Layout, rule: TableRule): Uint8Array {
     }
     // 한 차례
     if (face) {
-      // 빅장 금지면 생길 수 없는 판. 점수 규칙이면 외통일 때만 판이 이어지는 것이 아니라 외통으로 끝난 판이다
+      // 두 궁이 마주 보는 한 차례 배치. 빅장 금지면 어느 편도 이렇게 둘 수 없어 생기지 않는다.
+      // 점수 규칙이면 초가 방금 두어 빅장이 된 배치다. 엔진은 외통을 빅장보다 먼저 보므로, 한이 외통이면
+      // 외통으로 끝난 배치(0수)로 남기고, 아니면 이미 점수로 끝난 배치라 뺀다
       if (forbidden || !hanChecked) continue;
     }
     let count = 0;
@@ -627,7 +629,7 @@ function solve(L: Layout, rule: TableRule): Uint8Array {
 const KIND_LETTER = ["", "K", "A", "R", "C", "N", "E", "P"] as const;
 const CODE_OF_KIND: Record<Kind, number> = { K, A, R, C, N, E, P };
 
-/** 엔진 판의 짜임. 표가 다루지 않는 판(한에 궁·사 밖의 기물, 초 궁이 없음 등)이면 null */
+/** 엔진 판의 조합. 표가 다루지 않는 판(한에 궁·사 밖의 기물, 초 궁이 없음 등)이면 null */
 export function materialOf(board: Board): EndgameMaterial | null {
   const attack: AttackKind[] = [];
   let guards = 0;
@@ -647,7 +649,7 @@ export function materialOf(board: Board): EndgameMaterial | null {
   return normalizeMaterial({ attack, guards: guards as 0 | 1 | 2 });
 }
 
-/** 엔진 판 → 칸 자리(짜임 차례). 놓일 수 없는 자리(궁성 밖 궁 등)면 null */
+/** 엔진 판 → 칸 자리(조합 차례). 놓일 수 없는 자리(궁성 밖 궁 등)면 null */
 function slotsOf(L: Layout, board: Board): Int8Array | null {
   const sq = new Int8Array(L.slots);
   const used = new Uint8Array(L.slots);

@@ -29,7 +29,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 const UPDATE = process.env.UPDATE === "1";
 const GROUP = process.env.GROUP ?? "one";
-/** 묶음 안에서 이 짜임·규칙만(「R+C/2 score,R+C/2 forbidden」). 큰 표는 하나씩 돌린다 */
+/** 묶음 안에서 이 조합·규칙만(「R+C/2 score,R+C/2 forbidden」). 큰 표는 하나씩 돌린다 */
 const ONLY = process.env.ONLY?.split(",").map((s) => s.trim());
 
 /** 확인할 판 수의 대강(큰 표는 판 번호를 이 수만큼 고르게 고른다) */
