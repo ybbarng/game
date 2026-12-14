@@ -39,15 +39,18 @@ export const ENDGAME_GROUPS: Record<string, EndgameEntry[]> = {
       ([0, 1, 2] as const).map((guards) => ({ attack: [k], guards })),
     ),
   ),
-  // 공격 기물 둘(사 포함) × 궁만·궁과 사 하나, 사가 든 둘 × 궁과 사 둘
-  pair: both([
-    ...pairs([...PIECES, "A"]).flatMap((attack) =>
-      ([0, 1] as const).map((guards) => ({ attack, guards })),
-    ),
-    ...pairs([...PIECES, "A"])
+  // 공격 기물 둘(사 포함) × 궁만, × 궁과 사 하나, 사가 든 둘 × 궁과 사 둘
+  pair0: both(
+    pairs([...PIECES, "A"]).map((attack) => ({ attack, guards: 0 as const })),
+  ),
+  pair1: both(
+    pairs([...PIECES, "A"]).map((attack) => ({ attack, guards: 1 as const })),
+  ),
+  "pair-a2": both(
+    pairs([...PIECES, "A"])
       .filter((a) => a.includes("A"))
       .map((attack) => ({ attack, guards: 2 as const })),
-  ]),
+  ),
   // 사가 아닌 둘 × 궁과 사 둘(표 하나가 1억 판이 넘어 셋으로 나눈다)
   "big-r": both(
     pairs(PIECES)

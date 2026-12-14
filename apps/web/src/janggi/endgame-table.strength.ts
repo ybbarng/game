@@ -1,7 +1,7 @@
 /*
  * 장기 끝내기 승패표(`@game/janggi-ai/endgame-table`) 만들기와 확인. 묶음 하나(endgame-groups.ts)씩
  * `GROUP=one pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/janggi/endgame-table.strength.ts`
- * 로 돈다(단위 시험 밖, 묶음마다 25분 안쪽). 묶음: one, pair, big-r, big-c, big-nep.
+ * 로 돈다(단위 시험 밖, 묶음마다 25분 안쪽). 묶음: one, pair0, pair1, pair-a2, big-r, big-c, big-nep.
  * 표마다 만든 시간·판 수를 찍고, 판 번호를 고르게 골라(작은 표는 모두) 엔진 규칙으로 다시 센 값과 견준다.
  * 단위 시험 endgame-record.test.ts는 기록(endgame-table-checked.json)이 지금 소스 지문에 맞는지 본다.
  *
