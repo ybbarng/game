@@ -30,6 +30,7 @@ import {
   explainMatePuzzle,
   explainOutside,
   judgeMove,
+  nextMove,
   puzzleState,
   solutionMove,
 } from "../study";
@@ -170,6 +171,7 @@ function ChessPuzzleRun({
           : puzzle.kind === "outside"
             ? explainOutside(before.position, move)
             : explainMatePuzzle(puzzle, before.position, move),
+    guide: (state, at) => nextMove(puzzle, state, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -217,7 +219,7 @@ function ChessPuzzleRun({
           board={state.position.board}
           flipped={false}
           legal={
-            shown && status === "play"
+            shown
               ? legal.filter((m) => m.from === shown.from && m.to === shown.to)
               : legal
           }
@@ -227,6 +229,8 @@ function ChessPuzzleRun({
             setSelected(null);
             play(m);
           }}
+          // 정답 보기 뒤에는 매 수 둘 기물과 갈 칸에 초록 고리를 둘러, 흑이 받은 뒤에도 둘 수를 보인다
+          hint={shown ? { from: shown.from, to: shown.to } : null}
           lastMove={run.lastMove}
           checkedKing={
             status === "solved" && !tactic && !endgame
@@ -264,7 +268,7 @@ function ChessPuzzleRun({
               ? "폰보다 킹이 먼저예요. 흑 킹과 한 칸 띄우고 마주 서거나, 폰 바로 앞 칸을 내 킹으로 차지해요."
               : "체크를 걸고, 킹이 피할 칸을 모두 막아야 해요."
       }
-      shown={shown !== null}
+      shown={run.revealed}
       explain={run.explain}
       canHint={run.step === 0}
       onHint={() => setSelected(answer.from)}
