@@ -29,6 +29,7 @@ import {
   explainSolved,
   judgeMove,
   meOf,
+  nextMove,
   puzzleState,
   replyFor,
   STONE_NAME,
@@ -108,6 +109,7 @@ function OmokPuzzleRun({
         }
       : {}),
     explain: () => explainSolved(puzzle),
+    guide: (state, at) => nextMove(puzzle, state.board, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -150,6 +152,8 @@ function OmokPuzzleRun({
   };
   const prompt = notice ?? goal;
   const place = (at: number) => {
+    // 정답 보기 뒤에는 보인 자리 하나만 둔다(장기·체스·바둑과 같다)
+    if (shown !== null && at !== shown) return;
     setAim(null);
     if (warnForbidden(at)) return;
     setNotice(null);
@@ -173,6 +177,8 @@ function OmokPuzzleRun({
           forbidden={status === "play" ? view.forbidden : []}
           coords
           marks={status === "solved" ? marks : null}
+          // 정답 보기 뒤에는 매 수 둘 자리에 초록 고리를 둘러, 상대가 막은 뒤에도 둘 자리를 보인다
+          hint={shown}
           aim={aim}
           onAim={(at) => {
             // 금지 자리를 겨누면(손가락 첫 누름·화살표) 바로 까닭을 알린다. 겨눔은 그대로 둬 화살표로 지나갈 수 있다.
@@ -223,7 +229,7 @@ function OmokPuzzleRun({
               : "그 수로는 백의 공격을 못 막아요."
       }
       wrongHint={set.hint}
-      shown={shown !== null}
+      shown={run.revealed}
       explain={run.explain}
       canHint={run.step === 0}
       onHint={() => {

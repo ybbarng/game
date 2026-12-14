@@ -110,6 +110,22 @@ export function judgeMove(
 }
 
 /**
+ * 정답 보기 뒤 보일 다음 수(`step`은 지금까지 둔 내 수). 첫 수는 정답 자리, 그 뒤(공격 문제)는 판정이 맞다고 하는 수
+ * (남은 수 안에 몰아 이기는 첫 수들) 가운데 다섯이 되는 수가 있으면 그 수, 없으면 첫 것
+ */
+export function nextMove(
+  puzzle: OmokPuzzle,
+  board: readonly Cell[],
+  step: number,
+): number | null {
+  if (step === 0) return solutionOf(puzzle);
+  if (puzzle.kind !== "attack") return null;
+  const wins = firstWins(puzzle, board, puzzle.moves - step);
+  const fives = fivePoints(board, meOf(puzzle), variantOf(puzzle));
+  return wins.find((at) => fives.includes(at)) ?? wins[0] ?? null;
+}
+
+/**
  * 상대가 받는 수: 공격하는 쪽(`attacker`, 기본 흑)의 다섯 자리를 막는다. 다섯 자리가 막는 쪽에게 금지라
  * 막을 수 없으면, 그 자리에서 가장 가까운 둘 수 있는 곳에 둔다(공격하는 쪽이 다음에 다섯). 다섯 자리가 없으면 null
  */

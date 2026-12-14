@@ -520,6 +520,53 @@ const xyOfName = (name: string): [number, number] => [
 ];
 
 test(
+  "오목 수 배우기: 넷으로 몰아붙이기에서 「정답 보기」를 누르면 백이 막은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 다섯을 만든다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    await page.goto("/omok");
+    await page.getByRole("button", { name: /오목 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await page
+      .getByRole("region", { name: "넷으로 몰아붙이기", exact: true })
+      .getByRole("button", { name: "풀기 시작" })
+      .click();
+    const status = page.getByRole("status");
+    await expect(status).toHaveText("넷으로 몰아붙여 세 수 안에 이기세요.");
+    await page.getByRole("button", { name: "정답 보기" }).click();
+    const here = page.getByRole("button", { name: "여기 두기" });
+    // 시험은 자리를 미리 알지 않고, 화면에 보인 고리(`data-hint`)를 읽어 둔다
+    for (let i = 0; i < 3; i++) {
+      const ring = page.locator("[data-hint]");
+      await expect(ring).toHaveCount(1, { timeout: 10_000 });
+      if (i === 1)
+        await page.screenshot({
+          path: info.outputPath("omok-reveal-second.png"),
+        });
+      const name = (await ring.getAttribute("data-hint")) as string;
+      const p = await pointXY(page, ...xyOfName(name));
+      if (touch) {
+        // 정답 보기가 겨눠 둔 첫 수는 한 번에 두고, 그 뒤 수는 겨눈 뒤 다시 눌러 둔다
+        await page.touchscreen.tap(p.x, p.y);
+        if (await here.isVisible()) await page.touchscreen.tap(p.x, p.y);
+      } else await page.mouse.click(p.x, p.y);
+      await expect(page.locator(`[data-point="${name}"]`)).toHaveAttribute(
+        "data-stone",
+        "black",
+      );
+      await expect(status).toHaveText(
+        /^(백이 막는 중…|계속 넷으로 몰아 다섯을 만드세요\.|다섯!)$/,
+      );
+      if ((await status.textContent()) === "다섯!") break;
+    }
+    await expect(status).toHaveText("다섯!");
+    await expect(
+      page.getByText("정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요."),
+    ).toBeVisible();
+  },
+);
+
+test(
   "오목 수 배우기: 다섯 자리를 틀렸다 다시 찾고, 열린 넷으로 이기고, 백의 몰아붙이기를 끊는다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
