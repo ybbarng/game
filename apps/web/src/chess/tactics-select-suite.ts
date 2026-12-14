@@ -553,6 +553,68 @@ export function selectSet(
 }
 
 /**
+ * 후보에서 `n`문제 묶음을 모든 조합으로 찾는다(`selectSet`은 하나씩 더하는 고르기라 기준을 지키는 묶음이 있어도 못 찾을 수 있다).
+ * 조건은 `selectSet`과 같다(대칭으로 같은 놓임·정답 수 없음, 한 갈래 절반 이하, 가장 센 지름길 기대값 n × 2/3 미만). 묶음에 문제를
+ * 더하면 지름길이 맞히는 수는 줄지 않으므로, 기준에 닿았거나 지금까지 찾은 것보다 나쁜 부분 묶음은 더 넓히지 않는다. 가장 센 지름길
+ * 기대값이 가장 작은 묶음(같으면 후보 차례로 먼저 찾은 것)을 돌려주고, 기준을 지키는 묶음이 없으면 null(2026-12-14 엑스레이)
+ */
+export function searchSet(
+  cands: readonly TacticCandidate[],
+  n: number,
+): { cases: TacticCandidate[]; worst: { name: string; hits: number } } | null {
+  const problems = cands.map(problemOf);
+  const keysOf = cands.map((c) => [
+    ...boardKeys(c.fen),
+    ...answerKeys(c.fen, c.solution),
+  ]);
+  let best: { idx: number[]; worst: { name: string; hits: number } } | null =
+    null;
+  const walk = (
+    start: number,
+    idx: number[],
+    keys: ReadonlySet<string>,
+    branches: ReadonlyMap<string, number>,
+  ) => {
+    const worst =
+      idx.length > 0
+        ? worstMoveShortcut(
+            idx.map((i) => problems[i] as ReturnType<typeof problemOf>),
+          )
+        : { name: "", hits: 0 };
+    if (worst.hits >= (n * 2) / 3 || (best && worst.hits >= best.worst.hits))
+      return;
+    if (idx.length === n) {
+      best = { idx, worst };
+      return;
+    }
+    for (let i = start; i < cands.length; i++) {
+      const c = cands[i] as TacticCandidate;
+      const ks = keysOf[i] as string[];
+      if (ks.some((k) => keys.has(k))) continue;
+      const count = (branches.get(c.branch) ?? 0) + 1;
+      if (count > n / 2) continue;
+      walk(
+        i + 1,
+        [...idx, i],
+        new Set([...keys, ...ks]),
+        new Map(branches).set(c.branch, count),
+      );
+    }
+  };
+  walk(0, [], new Set(), new Map());
+  const found = best as {
+    idx: number[];
+    worst: { name: string; hits: number };
+  } | null;
+  return found
+    ? {
+        cases: found.idx.map((i) => cands[i] as TacticCandidate),
+        worst: found.worst,
+      }
+    : null;
+}
+
+/**
  * 묶음의 문제 몇을 후보로 바꾼다(기존 전술 다시 고르기): 남기는 문제(`kept`)와 대칭으로 같은 놓임(`avoidBoards`, 다른 묶음 판까지)
  * ·같은 정답 수를 빼고, 한 갈래가 묶음(`kept` + 바꿀 수) 절반을 넘지 않게 하며, 묶음 전체의 가장 센 지름길 기대값이 가장 작아지게
  * 하나씩 고른다. 후보가 모자라면 고른 데까지만 돌려준다
