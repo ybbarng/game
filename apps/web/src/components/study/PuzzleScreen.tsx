@@ -155,9 +155,9 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     }
   };
 
-  /** 정답 보기: 처음 판으로 돌려 첫 정답 수를 보인다 */
-  const reveal = (answer: M) => {
-    restart();
+  /** 정답 보기: 처음 판으로 돌려 `answer`를 보인다. `fromHere`면 처음 판으로 돌리지 않고 지금 판에서 보인다 */
+  const reveal = (answer: M, fromHere = false) => {
+    if (!fromHere) restart();
     setShown(answer);
   };
 

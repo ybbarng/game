@@ -6,7 +6,9 @@
   "sideEffects": false,
   "description": "장기 컴퓨터 플레이어 — 입문·중수·고수",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./endgame-table": "./src/endgame-table.ts",
+    "./endgame-check": "./src/endgame-check.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
