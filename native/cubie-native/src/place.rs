@@ -5,6 +5,7 @@
 
 use cube_core::practice::{alg_tokens, place_case, place_stages, PRACTICE_N};
 
+use crate::drill::stage_case_title;
 use crate::game::Game;
 use crate::json;
 use crate::practice::{alg_key_spans, spans_fields};
@@ -56,8 +57,8 @@ impl Game {
         self.placed = Some(Placed {
             stage: p.stage.id,
             case: p.case.id,
-            // 「·」 앞은 줄바꿈 없는 빈칸: 「·」가 줄 첫머리에 오지 않게(사이트 `placeTitle`·`NAME_DOT`)
-            title: format!("{}\u{a0}· {}", p.stage.title, p.case.name),
+            // 사이트 `placeTitle`과 같은 글
+            title: stage_case_title(p.stage.title, p.case.name),
             tokens: alg_tokens(&p.alg),
             revealed: false,
         });
