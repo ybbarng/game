@@ -93,6 +93,7 @@ struct TextWrapTests {
     ]
     for n in names { #expect(badBreaks(TextWrap.keepNumberUnits(n)) == [], "\(n)") }
     // 묶지 않으면 AppKit은 붙임표 뒤에서 갈리고, 보통 빈칸이면 「·」가 줄 첫머리에 온다(이 시험이 실패할 수 있다는 확인)
+    // OS 글꼴·판이 바뀌어 아래 두 줄만 깨지면 제품이 아니라 이 대조 예시(글·폭 범위)를 고친다
     #expect(!badBreaks(names[1]).isEmpty)
     #expect(!badBreaks(TextWrap.keepNumberUnits("F2L 3 코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위")).isEmpty)
   }

@@ -14,7 +14,8 @@ public enum TextWrap {
   /// 숫자 사이에 붙어 한 값을 이루는 글자(소수점·분:초·범위·크기·백분율)
   static let numberGlue: Set<Character> = [".", ":", "~", "×", "%", ","]
 
-  /// 붙임표 덩이를 묶는 글자 수 상한(사이트 `GLUE_MAX_CHARS`와 같다. 더 길면 묶지 않아 상자를 넘치지 않는다)
+  /// 붙임표 덩이를 묶는 글자 수 상한(사이트 `GLUE_MAX_CHARS`와 같다. 더 길면 묶지 않아 상자를 넘치지 않는다).
+  /// 두 값이 같은지는 웹 시험 `cube/native/text-wrap-parity.test.ts`가 본다
   static let hyphenMaxChars = 12
 
   /// 숫자와 그 뒤에 붙은 한글 단위·숫자 사이 기호, 한글 사이 붙임표 둘레에 줄바꿈 막는 글자를 넣는다. 띄어 쓴 자리는 그대로 끊을 수 있다
