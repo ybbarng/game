@@ -8,7 +8,6 @@ import { RichText } from "@/components/tutorial/RichText";
 import type { Cue } from "@/game/sound";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
-import { obj } from "@/lib/josa";
 
 import { nextButton, type ReviewRun } from "./review-run";
 
@@ -201,13 +200,16 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
 }
 
 /**
- * 정답 보기를 누른 뒤 푼 문제의 요약 글. 단추 이름(「정답 보기」·「수 보기」)의 「보기」 앞 말로 쓴다:
- * 「정답을 본 뒤 풀었어요.」·「수를 본 뒤 풀었어요.」
+ * 정답 보기 단추 이름과, 그 단추를 누른 뒤 푼 문제의 요약 글. 단추 이름은 이 표에서만 고른다
+ * (엔드게임 연습은 「수 보기」)
  */
-export function revealedSummary(revealLabel: string): string {
-  const seen = revealLabel.replace(/\s*보기$/, "");
-  return `${obj(seen)} 본 뒤 풀었어요. 다음에 다시 풀어 보세요.`;
-}
+export const REVEAL_SUMMARY = {
+  "정답 보기": "정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요.",
+  "수 보기": "수를 본 뒤 풀었어요. 다음에 다시 풀어 보세요.",
+} as const;
+
+/** 정답 보기 단추 이름 */
+export type RevealLabel = keyof typeof REVEAL_SUMMARY;
 
 /** 문제 화면 틀: 머리줄, 판, 상태 줄, 해설, 단추 */
 export function PuzzleScreen({
@@ -267,7 +269,7 @@ export function PuzzleScreen({
   /** 「오늘 복습」으로 연 문제면 복습 줄(머리줄 차례, 푼 뒤 다음 문제) */
   review?: ReviewRun | undefined;
   /** 「정답 보기」 단추 이름(엔드게임 연습은 「수 보기」) */
-  revealLabel?: string;
+  revealLabel?: RevealLabel;
   /**
    * 수를 두기 전에 먼저 푸는 단계(바둑 유가무가·큰 눈의 판단 고르기). 있으면 상태 줄 밑에 보이고,
    * 그동안 힌트·정답 보기 단추는 숨긴다
@@ -317,7 +319,7 @@ export function PuzzleScreen({
           summary={
             status === "solved"
               ? shown
-                ? revealedSummary(revealLabel)
+                ? REVEAL_SUMMARY[revealLabel]
                 : "맞혔어요!"
               : status === "wrong"
                 ? wrongHint
