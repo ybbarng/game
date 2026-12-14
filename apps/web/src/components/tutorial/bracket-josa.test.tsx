@@ -9,6 +9,7 @@ import {
   glueRanges,
   hasBracketJosa,
   hasGlue,
+  hyphenRanges,
   middotRanges,
   openBracketRanges,
   unitJosaRanges,
@@ -165,7 +166,14 @@ describe("openBracketRanges: 낱말 바로 뒤 여는 괄호는 앞 낱말과 �
 
   it(`glueRanges에서 긴 괄호 낱말은 「·」 조각과 「)에」로 나뉘어 묶음마다 ${GLUE_MAX_CHARS}자 안이다`, () => {
     const parts = allGlued("자리(앞-오른쪽·앞-왼쪽·위-앞·아래-앞)에 모아요");
-    expect(parts).toEqual(["자리(앞-오른쪽·", "앞-왼쪽·", "위-앞·", ")에"]);
+    // 「·」 뒤 마지막 조각의 붙임표 덩이(「아래-앞」, hyphenRanges)도 따로 묶인다
+    expect(parts).toEqual([
+      "자리(앞-오른쪽·",
+      "앞-왼쪽·",
+      "위-앞·",
+      "아래-앞",
+      ")에",
+    ]);
   });
 
   it("glueRanges에서 「·」·괄호 뒤 조사 묶음과 겹쳐도 한 낱말을 넘지 않는다", () => {
@@ -219,6 +227,38 @@ describe("middotRanges: 가운뎃점은 앞 조각과 묶고, 뒤는 줄바꿈 �
     expect(allGlued("길(하늘·달)을 봐요")).toEqual(["길(하늘·달)을"]);
     expect(allGlued("1번·2번은 같아요")).toEqual(["1번·2번은"]);
     expect(allGlued("더블·소행성대를 봐요")).toEqual(["더블·"]);
+  });
+});
+
+// `break-keep`도 한글 사이 붙임표 뒤는 끊는다(F2L 공식 연습 고르기 카드 「엣지 블럭 위- / 오른쪽」, Chrome으로 잼, 2026-12-14)
+const hyphenGlued = (text: string) =>
+  hyphenRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("hyphenRanges: 붙임표로 이은 한글 자리 이름은 한 묶음이다", () => {
+  it("붙임표 양쪽 한글 덩이를 묶고 뒤 쉼표는 묶지 않는다", () => {
+    expect(
+      hyphenGlued("코너 블럭 흰색 앞 · 엣지 블럭 위-오른쪽, 초록이 위"),
+    ).toEqual(["위-오른쪽"]);
+    expect(hyphenGlued("앞-왼쪽 위에서 뒤-오른쪽 위로")).toEqual([
+      "앞-왼쪽",
+      "뒤-오른쪽",
+    ]);
+  });
+
+  it("한쪽이 한글이 아니면 묶지 않는다(「R-U」·「3-4」)", () => {
+    expect(hyphenGlued("R-U 다음 3-4판")).toEqual([]);
+  });
+
+  it(`붙임표 덩이가 ${GLUE_MAX_CHARS}자를 넘으면 묶지 않는다`, () => {
+    expect(hyphenGlued(`가-${"나".repeat(GLUE_MAX_CHARS - 2)}`)).toHaveLength(
+      1,
+    );
+    expect(hyphenGlued(`가-${"나".repeat(GLUE_MAX_CHARS - 1)}`)).toEqual([]);
+  });
+
+  it("glueRanges에서 가운뎃점·괄호 묶음과 겹치면 하나로 합친다", () => {
+    expect(allGlued("앞-오른쪽·앞-왼쪽")).toEqual(["앞-오른쪽·", "앞-왼쪽"]);
+    expect(allGlued("자리(위-앞)에")).toEqual(["자리(위-앞)에"]);
   });
 });
 

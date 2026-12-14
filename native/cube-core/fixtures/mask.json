@@ -127,7 +127,7 @@
 {"kind":"stage","stage":"oa-ep","mask":"ll-edges","case":"oa-ep-one-back","colors":"333333333454444444222222222000000000141111111515555555","slots":"gvgvvvgvggvgvvvvvvgvgvvvvvvvvvvvvvvvgvgvvvvvvgvgvvvvvv"},
 {"kind":"stage","stage":"oa-twist","mask":"ll-twist","case":"oa-twist-right","colors":"000000000111111355222222215131333333444444223555555444","slots":"vvvvvvvvvvvvvvvvvgvvvvvvgvggvgvvvvvvvvvvvvgvvvvvvvvgvg"},
 {"kind":"stage","stage":"oa-place","mask":"all","case":"oa-place-align","colors":"333333333151444444445222222000000000522111111214555555","slots":""},
-{"kind":"stage","stage":"f2l","mask":"f2l","case":"f2l-1","colors":"331332332443544344220223222004000000511111111544555555","slots":"hhhhvvhhvvvhhvvhvvhhvvvhvvhvvhvvvvvvhhhvvvvvvhhhvvvvvv"},
+{"kind":"stage","stage":"f2l","mask":"f2l","case":"f2l-4","colors":"223333334044244244112223223001000000355111111544555555","slots":"hvhhvhhhvvhhhvvhvvhhvvvhvvhvvhvvvvvvhhhvvvvvvhvhvvvvvv"},
 {"kind":"stage","stage":"2look-oll","mask":"oll","case":"2look-oll-line","colors":"423333443255444444231222222000000000313111111135555555","slots":"ggvvvvggvggggggggggvggggggggggggggggvgvgggggggvggggggg"},
 {"kind":"stage","stage":"2look-pll","mask":"pll","case":"2look-pll-headlights","colors":"333333333512444444224222222000000000141111111455555555","slots":"vvvvvvvvvvvvgvggggvvvgvggggggggvggggvvvgvggggvvvgvgggg"},
 {"kind":"stage","stage":"oll","mask":"oll","case":"oll-1","colors":"512532444333444444235222222000000000333111111131555555","slots":"ggggvggggvvvgggggggvggggggggggggggggvvvgggggggvggggggg"},

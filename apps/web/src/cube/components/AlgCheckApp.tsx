@@ -4,6 +4,7 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { loadAlgBook, usedAlg } from "../algs/store";
 import type { Command } from "../input";
@@ -377,7 +378,7 @@ export function AlgCheckApp() {
                   data-check-shown-alg
                 >
                   <span className="mr-1 font-sans text-white/70">
-                    {cur.c.name}
+                    <KeepJosa text={cur.c.name} />
                   </span>
                   <MoveText text={answer} n={3} />
                 </p>
@@ -478,7 +479,9 @@ function Summary({
           >
             <ResultPicture info={scope.info} c={c} colors={colors} />
             <span className="flex min-w-0 flex-col text-xs">
-              <span className="break-keep font-semibold">{c.name}</span>
+              <span className="break-keep font-semibold">
+                <KeepJosa text={c.name} />
+              </span>
               <span className="text-white/70">
                 {OUTCOME_TEXT[r.outcome]}
                 {r.ms !== null && ` ${formatMs(r.ms)}`}
