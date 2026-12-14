@@ -4,6 +4,8 @@ import { applyMove, type CubeMove, invertMove } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { KeepJosa } from "@/components/KeepJosa";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { cn } from "@/lib/cn";
 import { setOf } from "../algs/check";
 import {
@@ -448,8 +450,10 @@ function TrainAppMain() {
                   </span>
                 </div>
                 <p className="text-sm text-white/70">
-                  <b className="text-white">{cur.c.name}</b> · 목표:{" "}
-                  {GOALS[cur.t.goal]}
+                  <b className="text-white">
+                    <KeepJosa text={cur.c.name} />
+                  </b>
+                  {NAME_DOT}목표: {GOALS[cur.t.goal]}
                 </p>
                 <div className="flex min-h-9 flex-wrap items-center justify-center gap-2 text-sm">
                   {phase === "done" && result && (
@@ -614,11 +618,8 @@ function TrainAppMain() {
                             }
                           />
                         )}
-                        <span
-                          className="flex-1 truncate text-xs"
-                          title={c.name}
-                        >
-                          {c.name}
+                        <span className="min-w-0 flex-1 break-keep text-xs wrap-anywhere">
+                          <KeepJosa text={c.name} />
                         </span>
                         <span className="w-12 text-right font-mono text-xs tabular-nums">
                           {formatMs(s?.best ?? undefined)}
@@ -767,8 +768,8 @@ function MineList({
                   state === "known" ? "bg-emerald-400" : "bg-amber-400",
                 )}
               />
-              <span className="flex-1 truncate text-xs" title={c.name}>
-                {c.name}
+              <span className="min-w-0 flex-1 break-keep text-xs wrap-anywhere">
+                <KeepJosa text={c.name} />
               </span>
               <span className="w-8 text-right font-mono text-xs tabular-nums">
                 {s?.streak ?? 0}

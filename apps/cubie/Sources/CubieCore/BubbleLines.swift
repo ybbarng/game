@@ -11,7 +11,8 @@ public enum BubbleLines {
     let lines = raw.components(separatedBy: "\n")
     let field = { (i: Int) in i < lines.count ? lines[i] : "" }
     let (stage, name, before, alg, keys, beforeKeys) = (field(1), field(2), field(3), field(4), field(6), field(7))
-    var out: [Line] = [["text": name.isEmpty ? stage : "\(stage) · \(name)", "style": "title"]]
+    // 「·」 앞은 줄바꿈 없는 빈칸(U+00A0): 「·」가 줄 첫머리에 오지 않게(사이트 `NAME_DOT`)
+    var out: [Line] = [["text": name.isEmpty ? stage : "\(stage)\u{00A0}· \(name)", "style": "title"]]
     if !before.isEmpty {
       var s: [Line] = [["style": "move", "text": before], ["style": "plain", "text": " 뒤"]]
       if !beforeKeys.isEmpty { s += [["style": "plain", "text": "  "]] + spans(beforeKeys) }

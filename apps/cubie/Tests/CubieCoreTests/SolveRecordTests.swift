@@ -71,7 +71,7 @@ struct BubbleLinesTests {
     let (kind, lines) = BubbleLines.hint(raw)
     #expect(kind == "hint")
     #expect(lines.map { $0["style"] as? String } == ["title", "note", "alg", "keys"])
-    #expect(lines[0]["text"] as? String == "OLL · 물고기")
+    #expect(lines[0]["text"] as? String == "OLL\u{00A0}· 물고기")
     #expect(lines[1]["text"] as? String == "U 뒤  K")
     #expect(lines[2]["text"] as? String == "R U R' U'")
     #expect(lines[3]["text"] as? String == "J F")

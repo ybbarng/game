@@ -613,8 +613,8 @@ pnpm stardraw-verify --ticket "12-abcd ef01 2345"`}</Code>
 pnpm stardraw-verify site https://game.byb.kr
 # 2. 목록의 commit과 env(빌드 변수)로 직접 빌드하고 붕어빵 톡톡 웹판을 넣기
 git switch --detach <commit>
-NEXT_PUBLIC_SITE_URL=… NEXT_PUBLIC_STARDRAW_API=… NEXT_PUBLIC_UMAMI_WEBSITE_ID=… \\
-  pnpm --filter @game/web build
+export NEXT_PUBLIC_SITE_URL=… NEXT_PUBLIC_STARDRAW_API=… NEXT_PUBLIC_UMAMI_WEBSITE_ID=…
+pnpm --filter @game/web build
 node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 # 3. 내 빌드가 목록과 같은지
 pnpm stardraw-verify site https://game.byb.kr --build apps/web/out`}</Code>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { KeepJosa } from "@/components/KeepJosa";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { ll1OllInfo, ll1Parse } from "../learn/algs-1lll";
 import { LL_LESSONS } from "../learn/full-ll-picks";
 import type { LlGroup, LlSet } from "../learn/ll-groups";
@@ -355,7 +356,9 @@ function Ll1Form({
       <summary
         className={`cursor-pointer break-keep py-1 ${open ? `${STICKY_HEAD} rounded-t-lg` : ""}`}
       >
-        {form.name} · {form.rows.length}가지
+        {form.name}
+        {NAME_DOT}
+        {form.rows.length}가지
         {open && <HeadNote text={form.head} />}
       </summary>
       {open && (

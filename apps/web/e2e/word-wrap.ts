@@ -205,6 +205,65 @@ export function overflowingGlue(
   }, widths);
 }
 
+/**
+ * 경우 이름(「F2L 16 코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, 초록이 위」)이 붙임표 뒤(「위- / 뒤」)에서 갈리거나 「·」가 줄
+ * 첫머리에 온(「흰색 앞 / · 엣지」) 자리를 폭마다 찾는다(2026-12-14, docs/47 16-88). 요소의 최대 폭을 `widths`로 바꿔 가며
+ * 글자마다 줄을 잰다. 돌려주는 값은 「폭px: 앞 줄 / 뒷 줄」
+ */
+export function nameBreaks(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<string[]> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const bad: string[] = [];
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      const lines: string[] = [];
+      let line = "";
+      let top: number | null = null;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          const rect = r.getClientRects()[0];
+          if (!rect || rect.width === 0) {
+            line += text[i];
+            continue;
+          }
+          if (top !== null && rect.top > top + rect.height / 2) {
+            lines.push(line);
+            line = "";
+          }
+          top = rect.top;
+          line += text[i];
+        }
+      }
+      lines.push(line);
+      const shown = lines.map((l) => l.trim()).filter(Boolean);
+      for (let i = 1; i < shown.length; i++) {
+        const a = shown[i - 1] as string;
+        const b = shown[i] as string;
+        if (a.endsWith("-") || b.startsWith("·"))
+          bad.push(`${w}px: ${a} / ${b}`);
+      }
+    }
+    box.style.maxWidth = "";
+    return bad;
+  }, widths);
+}
+
+/**
+ * 글 칸이 줄을 잘라 숨겼나(`line-clamp`·높이 제한으로 내용 높이가 칸 높이보다 큼). 경우 이름 칸은 자르지 않는다(docs/47 16-88).
+ * 반올림 차이로 1px 넘을 때만 잘린 것으로 본다
+ */
+export function clippedLines(locator: Locator): Promise<boolean> {
+  return locator.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+}
+
 /** [from, to] 폭을 1px 간격으로 */
 export function everyPixel(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);

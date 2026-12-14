@@ -198,7 +198,8 @@ impl Game {
         let Some(d) = &self.drill else {
             return vec![];
         };
-        let mut lines = vec![format!("title\t{} · {}", d.stage.title, d.case.name)];
+        // 「·」 앞은 줄바꿈 없는 빈칸: 「·」가 줄 첫머리에 오지 않게(사이트 `drillTitle`·`NAME_DOT`)
+        let mut lines = vec![format!("title\t{}\u{a0}· {}", d.stage.title, d.case.name)];
         if let Some((at, on_track)) = d.follow_progress() {
             let tokens = d.follow_tokens();
             let passed = d.phase != DrillPhase::Play;
@@ -310,7 +311,7 @@ mod tests {
         assert!(g.drilling());
         assert_eq!(g.take_drill_events() & DRILL_EV_REPAINT, DRILL_EV_REPAINT);
         assert_eq!(g.state(), &g.drill().unwrap().state);
-        assert_eq!(g.drill_lines(), ["title\tPLL · T 퍼뮤"]);
+        assert_eq!(g.drill_lines(), ["title\tPLL\u{a0}· T 퍼뮤"]);
         // 고른 공식을 친다(키 해석 없이 진행기에 바로)
         assert_eq!(g.drill_follow(0), 0);
         let tokens = g.drill().unwrap().follow_tokens().to_vec();

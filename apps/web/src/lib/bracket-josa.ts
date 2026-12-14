@@ -5,10 +5,18 @@
  * - 숫자 뒤 %·° 같은 단위 기호 뒤 조사(「2.6% / 예요」, 2026-12-09): `unitJosaRanges`.
  * - 가운뎃점 앞(「하늘 / ·달」, 2026-12-09): `middotRanges`.
  * - 낱말 바로 뒤 여는 괄호 앞(「활로 / (숨 쉴 곳)」, 2026-12-09): `openBracketRanges`.
- * 넷을 합친 것이 `glueRanges`이고, 묶음은 모두 한 낱말(빈칸 사이) 안에서 보이는 글자 `GLUE_MAX_CHARS`까지다.
+ * - 한글 사이 붙임표 뒤(「위- / 오른쪽」, 2026-12-14 F2L 공식 연습 고르기 창): `hyphenRanges`.
+ * 다섯을 합친 것이 `glueRanges`이고, 묶음은 모두 한 낱말(빈칸 사이) 안에서 보이는 글자 `GLUE_MAX_CHARS`까지다.
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
+
+/**
+ * 두 덩이를 「 · 」로 잇는 이름(F2L 공식 연습 「코너 블럭 흰색 앞 · 엣지 블럭 위-뒤, …」)의 잇는 글. 「·」 앞 빈칸은 줄바꿈 없는
+ * 빈칸(U+00A0)이라 「·」가 줄 첫머리에 오지 않고, 뒤 빈칸에서 줄을 바꾼다(2026-12-14, 고정 규칙 3절 「·」는 앞 조각에 붙인다).
+ * 앱도 같은 글을 받아 AppKit이 같은 자리에서 줄을 바꾼다
+ */
+export const NAME_DOT = "\xa0· ";
 
 /** 닫는 괄호·낫표와 짝이 되는 여는 것 */
 const OPEN_OF: Record<string, string> = { ")": "(", "」": "「", "』": "『" };
@@ -118,8 +126,21 @@ export function middotRanges(text: string): [number, number][] {
 }
 
 /**
+ * 붙임표 「-」로 이은 한글 자리 이름(「위-오른쪽」·「앞-왼쪽 위」의 「앞-왼쪽」)을 묶을 자리 [시작, 끝)들(2026-12-14).
+ * `break-keep`도 한글 사이 붙임표 뒤는 줄바꿈 자리로 봐서(Chrome으로 잼) 좁은 카드에서 「엣지 블럭 위- / 오른쪽」처럼
+ * 자리 이름이 갈렸다. 붙임표 양쪽이 한글인 덩이만 묶고(뒤 쉼표·조사는 묶지 않는다), `GLUE_MAX_CHARS`자를 넘으면 묶지 않는다
+ */
+export function hyphenRanges(text: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of text.matchAll(/[가-힣]+(?:-[가-힣]+)+/g))
+    if (m[0].length <= GLUE_MAX_CHARS)
+      out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+
+/**
  * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
- * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`). 같은 낱말에 둘 다 있으면
+ * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`), 한글 사이 붙임표(`hyphenRanges`). 같은 낱말에 둘 다 있으면
  * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 묶음은 모두 한 낱말(빈칸 사이) 안이라 합쳐도 그 낱말보다
  * 길어지지 않는다
  */
@@ -129,6 +150,7 @@ export function glueRanges(text: string): [number, number][] {
     ...unitJosaRanges(text),
     ...middotRanges(text),
     ...openBracketRanges(text),
+    ...hyphenRanges(text),
   ]);
 }
 
@@ -187,7 +209,7 @@ export function hasBracketJosa(text: string): boolean {
   return bracketJosaRanges(text.replace(/\*\*/g, "")).length > 0;
 }
 
-/** 묶을 자리(괄호·낫표 뒤 조사, 숫자·단위 뒤 조사, 가운뎃점, 여는 괄호)가 하나라도 있는가. 굵은 글씨 표시는 걷어 내고 본다(시험에서 쓴다) */
+/** 묶을 자리(괄호·낫표 뒤 조사, 숫자·단위 뒤 조사, 가운뎃점, 여는 괄호, 한글 사이 붙임표)가 하나라도 있는가. 굵은 글씨 표시는 걷어 내고 본다(시험에서 쓴다) */
 export function hasGlue(text: string): boolean {
   return glueRanges(text.replace(/\*\*/g, "")).length > 0;
 }

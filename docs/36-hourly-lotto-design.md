@@ -570,7 +570,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 흔들리던 것은 Next 빌드 id 하나였다(빌드마다 무작위, HTML·화면 전환 파일·`_next/static/<id>/`에 들어간다). `next.config.ts`의 `generateBuildId`를 빌드한 커밋으로 바꿨다(`SOURCE_COMMIT`, 없으면 `git rev-parse HEAD`). 커밋이 바뀌면 `_next/static/<id>/` 주소도 바뀌어 오래 두는 캐시와 섞이지 않는다.
 - 확인: 같은 폴더에서 두 번(캐시 지우고), 다른 경로(worktree)에서 한 번 빌드해 `out/` 전체가 같았다. 배포된 사이트(Linux Docker 빌드, c8ea466)를 이 맥에서 같은 빌드 id로 다시 빌드하니 295개 가운데 293개가 같았고, 다른 둘은 공유 미리보기 그림(`opengraph-image/share.png`, `gostop/opengraph-image/share.png`)이었다. 그림 그리기가 운영체제에 따라 조금 다른 것으로 보고, 코드가 아니어서 검사기 기본 범위에서는 뺀다(하늘의 별 따기 공유 그림은 같았다).
 - 같은 파일을 얻는 조건: 같은 커밋, 같은 빌드 변수(`NEXT_PUBLIC_*`, 해시 목록 `env`에 적힌다), 깨끗한 작업 트리(`apps/web/public/cards-local/`처럼 저장소에 없는 파일이 있으면 그만큼 더 생긴다), lockfile대로 설치. Node 판은 목록에 참고로 적는다.
-- 빌드 환경에 다른 `VITE_*` 변수가 없어야 한다. 붕어빵 톡톡 웹판(vite)이 그 값을 읽어 결과물에 넣는다(`add-bungeo.mjs`는 `VITE_GAME_SERVER`만 비운다).
+- 빌드 환경에 다른 `VITE_*` 변수가 없어야 한다. 붕어빵 톡톡 웹판(vite)이 그 값을 읽어 결과물에 넣는다(`add-bungeo.mjs`는 `VITE_GAME_SERVER`를 비우고, 링크 미리보기 주소 `VITE_SITE_URL`은 기록되는 `NEXT_PUBLIC_SITE_URL` 뒤에 `/bungeo/`를 붙여 스스로 넣는다).
 - 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 정해 둔 커밋의 웹판을 빌드해 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 웹판을 받는 스크립트는 `git fetch`로 그 커밋을 받아 git 객체 해시로 내용이 커밋과 맞는지 확인된다. 그 커밋이 그 저장소 main의 조상인지도 확인해, 포크에만 있는 커밋(GitHub는 포크끼리 객체를 함께 써서 원래 저장소 주소로도 받아진다)이면 실패한다(2026-12-14).
 
 **화면 코드 해시 목록**
