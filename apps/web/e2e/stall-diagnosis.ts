@@ -47,10 +47,7 @@ export function watchCrash(page: Page, log: string[]): void {
         cdp.on("Inspector.targetCrashed", () =>
           note("CDP Inspector.targetCrashed"),
         );
-        await Promise.all([
-          cdp.send("Inspector.enable"),
-          cdp.send("Debugger.enable"),
-        ]);
+        await cdp.send("Inspector.enable");
         return cdp;
       })
       // 이미 닫힌 탭이면 볼 것이 없다
