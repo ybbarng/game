@@ -12,6 +12,11 @@
 //   (큐브 첫 화면 연출의 옛 단계 이름, 마이티·하트 컴퓨터 워커가 큐브 워커 코드를 받음). 그 저장본을 비운다
 const CACHE = "mighty-v3";
 /**
+ * 이 서비스 워커가 만든 저장소 이름 앞머리. 바꿀 때 지우는 옛 판은 이것으로 고른다: 같은 출처의 붕어빵 톡톡
+ * 웹판(/bungeo/)도 제 서비스 워커로 `bungeo-` 저장소를 쓰므로, 이것 밖의 저장소는 건드리지 않는다
+ */
+const CACHE_PREFIX = "mighty-";
+/**
  * 저장하면 안 되는 주소: 요청마다 새로 받는 시간 제한 TURN 계정, 배포된 판 번호(저장하면 새 배포를 영영 모른다,
  * 별 따기 「조용히 새 화면으로」)와 화면 코드 해시 목록(검증 페이지가 옛 목록을 보게 된다)
  */
@@ -50,7 +55,9 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
+          keys
+            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE)
+            .map((k) => caches.delete(k)),
         ),
       )
       .then(() => self.clients.claim()),

@@ -57,6 +57,8 @@ TABLE='
 /bungeo/?a=1                        200   -
 /bungeo/assets/index-x.js           200   -
 /bungeo/assets/nope.js              404   -
+/bungeo/sw.js                       200   -
+/bungeo/manifest.webmanifest        200   -
 /bungeo/nope                        404   -
 /bungeox                            404   -
 '
@@ -68,6 +70,14 @@ CACHE_TABLE='
 /_next/static/x.js                  public, max-age=31536000, immutable
 /bungeo/                            no-cache
 /bungeo/assets/index-x.js           public, max-age=31536000, immutable
+/bungeo/sw.js                       no-cache
+/bungeo/manifest.webmanifest        no-cache
+'
+
+# 주소                              Content-Type(앞부분)
+TYPE_TABLE='
+/bungeo/manifest.webmanifest        application/manifest+json
+/bungeo/sw.js                       application/javascript
 '
 
 fail=0
@@ -96,5 +106,16 @@ while read -r path want; do
     fail=1
   fi
 done <<<"$CACHE_TABLE"
+
+while read -r path want; do
+  [ -z "$path" ] && continue
+  got=$(curl -s -o /dev/null --path-as-is -w '%header{content-type}' "$BASE$path")
+  if [ "${got%%;*}" = "$want" ]; then
+    printf 'ok    %-36s Content-Type %s\n' "$path" "$got"
+  else
+    printf 'FAIL  %-36s Content-Type 기대 %s, 받음 %s\n' "$path" "$want" "${got:--}"
+    fail=1
+  fi
+done <<<"$TYPE_TABLE"
 
 exit "$fail"

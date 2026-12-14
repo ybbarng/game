@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 export const BUNGEO_REPO = "https://github.com/ybbarng/bungeo-toktok.git";
 /** 넣을 커밋(40자). 브랜치 이름이 아니라 커밋으로 고정해, 같은 game 커밋이면 언제 빌드해도 같은 파일이 나온다 */
-export const BUNGEO_COMMIT = "4dac3c0d22d93b14bb04bb2c3c762fb77d3138dc";
+export const BUNGEO_COMMIT = "0c4d784558ef43ae87c519e676f72c97c41860cc";
 /** 사이트 안 자리. nginx.conf 의 /bungeo/ 규칙과 같다 */
 const BUNGEO_DIR = "bungeo";
 /** NEXT_PUBLIC_SITE_URL 이 비었을 때의 사이트 주소 */

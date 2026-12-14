@@ -59,6 +59,7 @@ CODE=$(docker compose exec -T mighty wget -qO /dev/null -S http://127.0.0.1/heal
   - 커밋은 그 저장소 **main에 머지된 것**이어야 한다. 스크립트가 main 이력을 받아 `git merge-base --is-ancestor`로 확인하고, 아니면 실패한다(PR CI `bungeo`, 이미지 빌드, 재현 확인 모두). GitHub는 포크끼리 객체를 함께 써서 포크에만 있는 커밋도 원래 저장소 주소로 받아지기 때문이다.
 - PR CI의 `bungeo` 작업(`ci.yml`)이 이 스크립트·`Dockerfile`·워크플로가 바뀐 PR에서 웹판을 한 번 받아 빌드해 보고, 고정 커밋이 바뀌었으면 같은 비교 링크를 실행 요약과 알림에 찍는다. `ci-ok`가 이 작업을 기다린다.
 - 주소: `/bungeo` → `/bungeo/` 301(자산을 `./assets/` 상대 주소로 불러 끝 빗금이 있어야 한다), 페이지는 no-cache, `assets/`는 해시 붙은 이름이라 1년 immutable(`nginx.conf`, 검사 표 `nginx-check/check.sh`). 서비스 워커는 `/bungeo/`를 Next 첫 화면으로 바꿔 내지 않는다(`public/sw.js`).
+- 홈 화면 설치(2026-12-14, 웹판 0c4d784부터): 웹판이 제 서비스 워커 `/bungeo/sw.js`(범위 `/bungeo/`, 저장소 이름 `bungeo-…`)와 설치 목록 `/bungeo/manifest.webmanifest`를 낸다. 둘 다 no-cache이고 목록은 `application/manifest+json`이다(`nginx.conf`, 검사 표). 같은 출처라 저장소(Cache Storage)를 함께 쓰므로 사이트 서비스 워커는 판을 바꿀 때 제 앞머리 `mighty-` 저장소만 지운다(예전에는 제 것 밖을 모두 지워 웹판의 오프라인 저장본도 지웠다).
 - 첫 화면 카드는 `games/registry.ts`의 `LINKED_GAMES`, 그림 `public/icons/bungeo-toktok.png`, 라이선스 `public/licenses/bungeo-toktok.txt`(저작권자가 이 사이트와 같아 링크 없이 함께 낸다. 첫 화면에는 카드 하나만 둔다, 2026-12-14 사용자 정함).
 - 로컬·CI의 `pnpm --filter @game/web build`와 화면 시험 결과물에는 `/bungeo/`가 없다(첫 화면 카드의 주소만 본다).
 
