@@ -7,6 +7,20 @@
     <language>ko</language>
     <!-- release.sh: 새 판 -->
     <item>
+      <title>Cubie 0.12.26</title>
+      <pubDate>Mon, 14 Dec 2026 00:31:58 +0000</pubDate>
+      <sparkle:version>0.12.26</sparkle:version>
+      <sparkle:shortVersionString>0.12.26</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description>&lt;p&gt;공식 연습의 F2L 41가지 이름을 배우기 강 표와 같은 말과 출처 번호(F2L 1~41)로 바꾸고 그 차례로 늘어놓아요. 「위-오른쪽」처럼 붙임표가 든 말과 「·」 앞에서 줄이 바뀌지 않아요.&lt;/p&gt;</description>
+      <enclosure url="https://github.com/ybbarng/game/releases/download/cubie-v0.12.26/Cubie.zip" length="28431101" type="application/octet-stream" sparkle:edSignature="O7Jz2KBaLSBhE0MT6bqxcaX+SeHqZjkNqlq1Whm/a42ukTPtEVLLNiP1iG2QQBBpYX88QAArjdEqqUWj5aUtDA=="/>
+      <sparkle:deltas>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.25-0.12.26.delta" sparkle:deltaFrom="0.12.25" length="187730" type="application/octet-stream" sparkle:edSignature="wI4/CDnEkMfh2RvxG3SpPbnIjV4zwdCvgwL40+TYuQYNlDv3i6EvKeRUDXGwFZfl4KbM/ntha1ypPOXSxb4IDw=="/>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.24-0.12.26.delta" sparkle:deltaFrom="0.12.24" length="309306" type="application/octet-stream" sparkle:edSignature="MY4QJQnfpLfQ3vatJJenTG/gf73SdU9UuTiUWildwaaRfBmL6x75hqYlVJ6YbHr24L+gJFDUzI3CndQu0A4jAw=="/>
+        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.23-0.12.26.delta" sparkle:deltaFrom="0.12.23" length="344078" type="application/octet-stream" sparkle:edSignature="j2VEyXAJFSz1AJwgh+jrCGufqxEEnnYL7IDgSW57guyr2E6hWrKzm+Fnj9w9j3dwfsdQFcCQVVXcUHDT99NZDw=="/>
+      </sparkle:deltas>
+    </item>
+    <item>
       <title>Cubie 0.12.25</title>
       <pubDate>Tue, 08 Dec 2026 13:33:32 +0000</pubDate>
       <sparkle:version>0.12.25</sparkle:version>
@@ -14,11 +28,6 @@
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
       <description>&lt;p&gt;설정 창의 켜고 끄는 설정(스티커 없는 모양·큐브 소리·키 그림에 면 색·로그인할 때 열기, 키 배치의 마우스로 끌어 돌리기)을 사이트와 같은 스위치로 보여요.&lt;/p&gt;</description>
       <enclosure url="https://github.com/ybbarng/game/releases/download/cubie-v0.12.25/Cubie.zip" length="28428391" type="application/octet-stream" sparkle:edSignature="AaRQvRKhQHRSMoHPyuivk9RpNW02tNk1VhrFukRbguLtWaxhdZdg2loejC5C8/gBXffL5PHwFdsKllVOxDuPBg=="/>
-      <sparkle:deltas>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.24-0.12.25.delta" sparkle:deltaFrom="0.12.24" length="304398" type="application/octet-stream" sparkle:edSignature="rtTiBl/XOE5dmftypmc+V8bYkMpPN1u0UxR/At46AwAWtONozkN+bZ92ttgQGahySCIgjkABCcFmKSKzrhfwBQ=="/>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.23-0.12.25.delta" sparkle:deltaFrom="0.12.23" length="344526" type="application/octet-stream" sparkle:edSignature="N72tyDhmGDd+6vFFHHwpWiXsFYTnOmTCf+E5rhXWH7R+cfmrB7ViwPoiSgFQb347qhaEOz+HJE1UJWSiGyZOAg=="/>
-        <enclosure url="https://game.byb.kr/cubie/deltas/0.12.22-0.12.25.delta" sparkle:deltaFrom="0.12.22" length="406934" type="application/octet-stream" sparkle:edSignature="2gJ5BspGbRQEX6RgCzCGS2lnCvqhXH3AA49akTOUqSLFpG0cLwyf2yUjy6yaakt0QrX1ykoaKCSkL3KewHaxDg=="/>
-      </sparkle:deltas>
     </item>
     <item>
       <title>Cubie 0.12.24</title>
