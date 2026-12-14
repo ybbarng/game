@@ -51,7 +51,7 @@ TABLE='
 /bungeo                             301   /bungeo/
 /bungeo?a=1                         301   /bungeo/?a=1
 /bungeo.html                        301   /bungeo/
-/bungeo/index.html                  301   /bungeo/
+/bungeo/index.html                  200   -
 /bungeo//                           301   /bungeo/
 /bungeo/                            200   -
 /bungeo/?a=1                        200   -
@@ -69,6 +69,7 @@ CACHE_TABLE='
 /cube                               no-cache
 /_next/static/x.js                  public, max-age=31536000, immutable
 /bungeo/                            no-cache
+/bungeo/index.html                  no-cache
 /bungeo/assets/index-x.js           public, max-age=31536000, immutable
 /bungeo/sw.js                       no-cache
 /bungeo/manifest.webmanifest        no-cache
@@ -77,7 +78,6 @@ CACHE_TABLE='
 # 주소                              Content-Type(앞부분)
 TYPE_TABLE='
 /bungeo/manifest.webmanifest        application/manifest+json
-/bungeo/sw.js                       application/javascript
 '
 
 fail=0
