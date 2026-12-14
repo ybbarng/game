@@ -173,6 +173,8 @@ const files: Record<string, string> = import.meta.glob(
     "!./*/components/*-scenes.tsx",
     "!./*/*-suite.ts", // 시험 틀(시험 이름은 화면 글이 아님)
     "!./chess/endgame*.ts",
+    // 장기 끝내기 근거 줄: 수 배우기 소개 글에서 떼어 온 조각(글 전체는 study-text.test.ts가 본다)
+    "!./janggi/endgame-claims.ts",
     "!./galaxy/star-facts.ts", // 별 이야기(별 따기의 별 한 줄 이야기와 같은 말투, docs/48 「더 보기」)
     "!./galaxy/components/Sources.tsx", // 출처 목록(서지 표기)
     "!./galaxy/star-quiz.ts",

@@ -1,4 +1,10 @@
-import { type Cell, pointAt } from "@game/janggi-engine";
+import {
+  applyMove,
+  type Cell,
+  legalMoves,
+  type Move,
+  pointAt,
+} from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
 import { checkTable, referenceValue } from "./endgame-check";
@@ -6,6 +12,7 @@ import {
   endgameDistance,
   fastestMoves,
   indexOfBoard,
+  longestDefense,
   materialKey,
   winningMoves,
 } from "./endgame-table";
@@ -72,20 +79,25 @@ describe("장기 끝내기 승패표", () => {
     ]);
   });
 
-  it("이기는 수는 남은 수를 늘 줄이고, 한의 받기는 그중 가장 먼 것을 고른다", () => {
-    const board = place({
-      "95": "cK",
-      "85": "cA",
-      "25": "hK",
-      "71": "cR",
-      "79": "cR",
-    });
+  it("이기는 수는 남은 수를 늘 줄이고, 한은 가장 빠른 수 뒤에 외통까지 가장 먼 받기를 고른다", () => {
+    // 차와 포, 한 궁 16: 수 배우기 「남은 기물로 이길 수 있나」 첫 연습(외통까지 11수)
+    const board = place({ "16": "hK", "38": "cR", "47": "cC", "95": "cK" });
     const now = endgameDistance(board, "c", "score");
-    expect(now).not.toBeNull();
+    expect(now).toBe(11);
     const moves = winningMoves(board, "score");
     expect(moves.length).toBeGreaterThan(0);
-    for (const m of moves) expect(m.left).toBeLessThan(now as number);
-    const best = moves.find((m) => m.left === (now as number) - 1);
-    expect(best).toBeDefined();
+    for (const m of moves) expect(m.left).toBeLessThan(11);
+    const best = fastestMoves(board, "score")[0] as Move;
+    const after = applyMove(board, best);
+    const replies = [
+      ...legalMoves(after, "h").map((m) => applyMove(after, m)),
+      [...after],
+    ].map((b) => endgameDistance(b, "c", "score") ?? -1);
+    // 한의 받기 가운데 가장 먼 것은 9수이고, 고른 받기가 그 9수다
+    expect(Math.max(...replies)).toBe(9);
+    const { move, left } = longestDefense(after, "score");
+    expect(left).toBe(9);
+    const chosen = move ? applyMove(after, move) : after;
+    expect(endgameDistance(chosen, "c", "score")).toBe(9);
   });
 });
