@@ -230,4 +230,16 @@ describe("서비스 워커 저장 규칙", () => {
     await sw.activate();
     expect([...sw.store.keys()]).toEqual(["mighty-v3"]);
   });
+
+  it("새 판이 켜져도 같은 출처의 붕어빵 웹판 저장본(bungeo-…)은 지우지 않는다", async () => {
+    const sw = load(network);
+    sw.store.set("mighty-v2", new Map());
+    sw.store.set("bungeo-1a2b3c4d5e6f", new Map());
+    await sw.request("/_next/static/chunks/a.js");
+    await sw.activate();
+    expect([...sw.store.keys()].sort()).toEqual([
+      "bungeo-1a2b3c4d5e6f",
+      "mighty-v3",
+    ]);
+  });
 });
