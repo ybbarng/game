@@ -406,17 +406,39 @@ function decoyShapes(pos: Position, move: Move): TacticShape[] {
   const afterPos = applyMove(pos, move);
   const recaptures = legalMoves(afterPos).filter((r) => r.to === to);
   if (recaptures.length === 0) return [];
+  // 판정은 받기마다 그런 수가 하나 있는지만 본다(찾으면 멈춘다)
   const lured = recaptures.every((r) => {
     const next = applyMove(afterPos, r);
-    return legalMoves(next).some(
-      (f) =>
-        f.to !== to &&
-        basicShapes(next, f).some(
-          (s) => s.targets.includes(to) || s.back === to,
-        ),
-    );
+    return legalMoves(next).some((f) => lureTargets(next, f, to).length > 0);
   });
   return lured ? [{ tactic: "decoy", by: to, targets: [to] }] : [];
+}
+
+/**
+ * 끌어들이기에서 흑이 `bait` 칸으로 끌려온 판(`next`, 백 차례)의 백 다음 수 가운데, 그 칸에 끌려온 흑 기물을 포크·핀·스큐어·발견
+ * 공격으로 노리는 수. 그 칸을 바로 다시 잡는 수는 치지 않는다(서로 잡고 되잡기일 뿐 끌어들인 칸에서 노리는 것이 아니다). 판정
+ * (`decoyShapes`), 해설, 주된 수순 기준(`tactic-gain.ts` `lineTells`)이 함께 쓴다
+ */
+export function lureFollows(next: Position, bait: number): Move[] {
+  return legalMoves(next).filter((f) => lureTargets(next, f, bait).length > 0);
+}
+
+/**
+ * 끌어들이기의 다음 수 `f`가 노리는 흑 기물 칸들: `bait`에 끌려온 기물을 노리는 포크·핀·스큐어·발견 공격 모양의 대상과 줄 뒤
+ * 기물(`f` 뒤 판 기준). 그 칸을 바로 다시 잡는 수이거나 그런 모양이 없으면 빈 목록
+ */
+export function lureTargets(next: Position, f: Move, bait: number): number[] {
+  if (f.to === bait) return [];
+  const shapes = basicShapes(next, f).filter(
+    (s) => s.targets.includes(bait) || s.back === bait,
+  );
+  return [
+    ...new Set(
+      shapes.flatMap((s) =>
+        s.back === undefined ? s.targets : [...s.targets, s.back],
+      ),
+    ),
+  ];
 }
 
 /**
@@ -428,23 +450,22 @@ function xrayShapes(pos: Position, move: Move, after: Board): TacticShape[] {
   const to = move.to;
   if (!blackPiece(pos.board[to]) || move.promotion) return [];
   if (see(pos.board, move) < 0) return [];
-  const behindLine: number[] = [];
-  let guard = -1;
+  // 줄마다 [줄 너머 백 기물, 그 사이에 낀 흑 기물]. 모양의 `by`·`guard`는 같은 줄의 짝이다
+  const lines: [number, number][] = [];
   after.forEach((cell, w) => {
     if (cell[0] !== "w" || w === to || !slidesToward(after, w, to)) return;
     const mid = between(w, to).filter((s) => after[s] !== "");
     if (mid.length !== 1) return;
     const b = mid[0] as number;
     if (!isBlack(after[b]) || !attacksFrom(after, b).includes(to)) return;
-    behindLine.push(w);
-    guard = b;
+    lines.push([w, b]);
   });
-  if (behindLine.length === 0) return [];
-  const naive = pos.board.map((c, i) => (behindLine.includes(i) ? "" : c));
+  const first = lines[0];
+  if (!first) return [];
+  const behind = lines.map(([w]) => w);
+  const naive = pos.board.map((c, i) => (behind.includes(i) ? "" : c));
   if (see(naive, move) >= 0) return [];
-  return [
-    { tactic: "xray", by: behindLine[0] as number, targets: [to], guard },
-  ];
+  return [{ tactic: "xray", by: first[0], targets: [to], guard: first[1] }];
 }
 
 /**
@@ -1412,13 +1433,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
         .filter((r) => r.to === move.to)
         .map((r) => {
           const next = applyMove(afterPos, r);
-          const f = legalMoves(next).find(
-            (x) =>
-              x.to !== move.to &&
-              basicShapes(next, x).some(
-                (s) => s.targets.includes(move.to) || s.back === move.to,
-              ),
-          );
+          const f = lureFollows(next, move.to)[0];
           return f
             ? `${moveToSan(afterPos, r)} 뒤에는 ${ro(moveToSan(next, f))} 그 기물을 노려요.`
             : `${moveToSan(afterPos, r)} 뒤에 노리는 수가 없어요.`;
