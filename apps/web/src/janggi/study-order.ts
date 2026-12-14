@@ -22,6 +22,7 @@ export const JANGGI_STUDY_ORDER: readonly string[] = [
   "mate2",
   "mate3",
   "rooks",
+  "endgame",
 ];
 
 /** 배우는 차례대로 늘어놓은 문제 묶음 */

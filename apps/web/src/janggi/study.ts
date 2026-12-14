@@ -1,8 +1,14 @@
 import { janggiExpertBot } from "@game/janggi-ai";
 import {
+  endgameDistance,
+  fastestMoves,
+  longestDefense,
+} from "@game/janggi-ai/endgame-table";
+import {
   type Action,
   applyMove,
   attacked,
+  type Bikjang,
   type Board,
   createJanggiScenario,
   forcesMateAfter,
@@ -17,9 +23,11 @@ import {
   materialScore,
   PIECE_VALUE,
   palaceOf,
+  step as playMove,
   pointAt,
   pointName,
   pseudoTargets,
+  STANDARD_RULES,
   viewOf,
   xyOf,
 } from "@game/janggi-engine";
@@ -30,9 +38,51 @@ import { threatenedPieces } from "./danger";
 import type { JanggiPuzzle } from "./puzzles";
 import { ladderMoves } from "./rook-ladder";
 
-/** 문제 장면에서 시작하는 판. 늘 초(나, 0번 자리)가 둘 차례다 */
+/** 문제 장면에서 시작하는 판. 늘 초(나, 0번 자리)가 둘 차례다. 끝내기 연습은 그 연습의 빅장 규칙으로 둔다 */
 export function puzzleState(puzzle: JanggiPuzzle): JanggiState {
-  return createJanggiScenario({ pieces: puzzle.pieces, me: "c" });
+  return createJanggiScenario({
+    pieces: puzzle.pieces,
+    me: "c",
+    ...(puzzle.kind === "endgame"
+      ? { rules: { ...STANDARD_RULES, bikjang: puzzle.rule } }
+      : {}),
+  });
+}
+
+/** 한 궁이 외통인가(빅장 금지면 빅장이 되는 수는 피할 길이 아니다) */
+function hanMated(board: Board, rule: Bikjang): boolean {
+  return (
+    inCheck(board, "h") &&
+    legalMoves(board, "h", rule === "forbidden").length === 0
+  );
+}
+
+/**
+ * 끝내기 연습에서 이 수가 이기는 길을 지키나: 외통이거나, 둔 뒤 한이 어떻게 받아도 외통되는 판(승패표).
+ * 빅장이 되는 수(점수 규칙)는 판이 끝나 지키지 못한다
+ */
+export function keepsWin(board: Board, move: Move, rule: Bikjang): boolean {
+  const after = applyMove(board, move);
+  if (hanMated(after, rule)) return true;
+  if (rule === "score" && kingsFacing(after)) return false;
+  return endgameDistance(after, "h", rule) !== null;
+}
+
+/** 끝내기 연습에서 초 차례 판의 외통까지 가장 빠른 초의 수(이기지 못하면 null) */
+export function endgameMovesLeft(board: Board, rule: Bikjang): number | null {
+  const plies = endgameDistance(board, "c", rule);
+  return plies === null ? null : Math.ceil(plies / 2);
+}
+
+/** 끝내기 연습의 한 받기: 승패표에서 외통까지 가장 먼 수(쉬기 포함) */
+export function endgameDefense(state: JanggiState, rule: Bikjang): Action {
+  const { move } = longestDefense(state.board, rule);
+  return move ? { type: "move", ...move } : { type: "pass" };
+}
+
+/** 끝내기 연습에서 표가 고른 가장 빠른 수(힌트·수 보기) */
+export function endgameBest(board: Board, rule: Bikjang): Move | null {
+  return fastestMoves(board, rule)[0] ?? null;
 }
 
 /** "19-39" → 수 */
@@ -54,6 +104,15 @@ export function judgeMove(
   move: Move,
   step: number,
 ): "solved" | "next" | "wrong" {
+  if (puzzle.kind === "endgame") {
+    // 끝내기 연습: 승패표로 이기는 길을 지키는 수면 맞다. 외통이 되면 푼 것이다.
+    // 같은 판 세 번·200수로 판이 점수로 끝나는 수는 이기는 길을 지켜도 틀린 수다(표 밖 규칙, docs/60 2-4절)
+    if (!keepsWin(state.board, move, puzzle.rule)) return "wrong";
+    const after = playMove(state, 0, { type: "move", ...move });
+    if (!after.ok) return "wrong";
+    if (after.state.result?.kind === "checkmate") return "solved";
+    return after.state.phase === "play" ? "next" : "wrong";
+  }
   if (puzzle.kind === "rooks") {
     // 끝내기 「차 둘로 외통」: 방법이 고르는 수면 맞다(여럿이면 어느 것이든). 외통이 되면 푼 것이다
     if (!ladderMoves(state.board).moves.some((m) => sameMove(m, move)))
@@ -385,6 +444,7 @@ export function explainSolved(
       return explainBlock(board, move);
     case "mate":
     case "rooks":
+    case "endgame":
       return explainMate(board, move);
     case "pin":
       return explainPin(board, move);

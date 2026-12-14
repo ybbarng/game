@@ -1,8 +1,21 @@
 import { MASTER_PLAN_LABELS, type MasterPlanId } from "@game/janggi-ai";
+import {
+  endgameDistance,
+  fastestMoves,
+  longestDefense,
+} from "@game/janggi-ai/endgame-table";
+import {
+  createJanggiScenario,
+  type Piece,
+  pointName,
+  step,
+} from "@game/janggi-engine";
 import { OPENING_LINE_MOVES } from "../src/janggi/opening-line";
 import { planText } from "../src/janggi/plan-text";
+import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "../src/janggi/puzzles";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
+import { NO_PHONE_LANDSCAPE } from "./projects";
 import {
   expect,
   type Locator,
@@ -1100,6 +1113,101 @@ test(
     await page.screenshot({ path: info.outputPath("janggi-rooks.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(rooks.getByText("2/5")).toBeVisible();
+  },
+);
+
+/** 끝내기 연습의 표대로 둔 수순: 나는 가장 빠른 수, 한은 가장 오래 버티는 수(화면의 한과 같은 고르기) */
+function endgameLine(pieces: Readonly<Record<string, Piece>>) {
+  let state = createJanggiScenario({ pieces, me: "c" });
+  const mine: { from: string; to: string; left: number | null }[] = [];
+  for (let i = 0; i < 60; i++) {
+    const move = fastestMoves(state.board, "score")[0];
+    if (!move) break;
+    const done = step(state, 0, { type: "move", ...move });
+    if (!done.ok) break;
+    state = done.state;
+    if (state.result) {
+      mine.push({
+        from: pointName(move.from),
+        to: pointName(move.to),
+        left: null,
+      });
+      break;
+    }
+    const { move: reply } = longestDefense(state.board, "score");
+    const answered = step(
+      state,
+      1,
+      reply ? { type: "move", ...reply } : { type: "pass" },
+    );
+    if (!answered.ok) break;
+    state = answered.state;
+    const plies = endgameDistance(state.board, "c", "score");
+    mine.push({
+      from: pointName(move.from),
+      to: pointName(move.to),
+      left: plies === null ? null : Math.ceil(plies / 2),
+    });
+  }
+  return mine;
+}
+
+test(
+  "장기 수 배우기: 남은 기물로 이길 수 있나 — 이기는 길을 놓치는 수는 틀리고, 힌트와 남은 수를 보며 외통까지 둔다",
+  { tag: NO_PHONE_LANDSCAPE },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    const shot = (name: string) =>
+      page.screenshot({
+        path: info.outputPath(
+          `janggi-endgame-${name}-${info.project.name}.png`,
+        ),
+      });
+    const first = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")
+      ?.puzzles[0] as JanggiPuzzle;
+    const line = endgameLine(first.pieces);
+    await page.goto("/janggi");
+    await page.getByRole("button", { name: /장기 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    const set = page.getByRole("region", { name: "남은 기물로 이길 수 있나" });
+    await expect(set.getByText("0/21")).toBeVisible();
+    await set.scrollIntoViewIfNeeded();
+    await shot("list");
+    await set.getByRole("button", { name: "풀기 시작" }).click();
+    // 승패표를 일꾼에서 만든 뒤에 둘 수 있다
+    await expect(page.getByRole("status")).toHaveText(
+      `남은 기물로 한의 궁을 외통하세요. 가장 빠르면 내가 ${line.length}번 둬요.`,
+      { timeout: 30_000 },
+    );
+    await shot("start");
+
+    // 차 38을 옆(39)으로 비키면 두 궁 사이가 비어, 한의 궁이 15로 와서 빅장으로 피한다
+    await tapPoint(page, "38", touch);
+    await tapPoint(page, "39", touch);
+    await expect(page.getByRole("status")).toHaveText(
+      "그 수로는 이길 수 없어요.",
+    );
+    await shot("wrong");
+    await page.getByRole("button", { name: "다시 하기" }).click();
+
+    for (const [i, m] of line.entries()) {
+      if (i === 1) {
+        // 힌트는 지금 판에서 표가 고른 가장 빠른 수의 기물을 골라, 그 기물이 갈 곳을 보인다
+        await page.getByRole("button", { name: "힌트" }).click();
+        await expect(page.locator(`[data-target="${m.to}"]`)).toBeVisible();
+        await shot("hint");
+      } else await tapPoint(page, m.from, touch);
+      await tapPoint(page, m.to, touch);
+      if (m.left === null) break;
+      await expect(page.getByRole("status")).toHaveText(
+        `가장 빠르면 내가 ${m.left}번 더 두면 외통이에요.`,
+        { timeout: 10_000 },
+      );
+    }
+    await expect(page.getByRole("status")).toHaveText("외통!");
+    await shot("solved");
+    await page.getByRole("button", { name: "← 목록" }).click();
+    await expect(set.getByText("1/21")).toBeVisible();
   },
 );
 
