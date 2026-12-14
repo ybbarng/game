@@ -10,7 +10,12 @@ import {
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { lineTells, lureGainProblems, tacticLine } from "./tactic-gain";
+import {
+  lineProblems,
+  lineTells,
+  lureGainProblems,
+  tacticLine,
+} from "./tactic-gain";
 import { type Tactic, tacticsOf } from "./tactics";
 
 const sanMove = (pos: Position, san: string) =>
@@ -49,8 +54,21 @@ describe("끌어들이기·엑스레이의 주된 수순 기준", () => {
   });
 
   it("엑스레이: 잡은 기물이 폰이라 받기 직후 폰 둘에 못 미치면 되잡지 않는 받기도 따로 세지 않는다", () => {
-    const found = lineOf("4R3/4r2k/8/R3p3/8/8/8/7K", "Rxe5", "xray");
+    const fen = "4R3/4r2k/8/R3p3/8/8/8/7K";
+    const found = lineOf(fen, "Rxe5", "xray");
     expect(found.missing).toContain("Kg6");
+    // 어긋남 글은 되잡지 않는 받기에서 「줄 너머 백 기물의 되잡기」가 아니라 받기 직후 기물 셈을 가리킨다
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const problems = lineProblems(
+      pos,
+      sanMove(pos, "Rxe5"),
+      "xray",
+      found.line ?? undefined,
+      found,
+    );
+    expect(problems).toContain(
+      "Kg6 뒤 받기 직후 기물 셈이 처음 판보다 폰 둘에 못 미침",
+    );
   });
 
   it("엑스레이: 줄이 둘이면 줄 너머 백 기물(by)과 사이에 낀 흑 기물(guard)은 같은 줄의 짝이다", () => {
@@ -70,9 +88,19 @@ describe("끌어들이기의 이득은 끌려온 기물을 노리는 수의 대�
     expect(lureGainProblems(pos, sanMove(pos, "Rf8+"))).toEqual([]);
   });
 
-  it("Nd7+가 노린 룩(b6)은 c7 폰이 지켜 잡아도 모자라고, 이득이 대상 아닌 퀸(a2)을 잡는 데서 나면 걸린다", () => {
-    // c6 백 폰이 d7을 지켜 흑 킹이 Nd7을 되잡지 못한다. 그래서 대상 아닌 퀸(a2)을 잡는 Bxa2가 이득을 남긴다
+  it("대상 룩(b6)을 잡아서는 내준 룩만큼만 되찾고 이득이 대상 아닌 퀸(a2)을 잡는 데서만 나면 걸린다", () => {
+    // Nd7+ 뒤 Nxb6은 내준 룩만큼 되찾을 뿐이고, 흑 퀸(a2)이 Bb1을 잡을 수도 있다. 이득은 Bxa2로 대상 아닌 퀸을 잡아서만 난다.
+    // c6 백 폰은 d7을 지켜, 백이 Bxa2를 두는 사이 흑 킹이 Nd7을 잡아 그 값을 되찾지 못하게 한다
     const pos = parseFen("6k1/2p3pp/1rP5/4N3/8/8/q7/1B3R1K w - - 0 30");
+    const move = sanMove(pos, "Rf8+");
+    expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("decoy");
+    expect(lureGainProblems(pos, move)).toEqual([
+      "Kxf8 뒤 끌려온 기물을 노리는 수가 그 대상을 잡아 폰 둘에 닿지 못함",
+    ]);
+  });
+
+  it("대상 퀸(b6)을 잡은 순간은 폰 둘 넘게 앞서도, c7 폰이 되잡아 잡기 끝까지 읽으면 폰 둘에 못 미치면 걸린다", () => {
+    const pos = parseFen("6k1/2p3pp/1q6/4N3/8/8/8/5R1K w - - 0 30");
     const move = sanMove(pos, "Rf8+");
     expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain("decoy");
     expect(lureGainProblems(pos, move)).toEqual([

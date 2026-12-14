@@ -406,9 +406,11 @@ function decoyShapes(pos: Position, move: Move): TacticShape[] {
   const afterPos = applyMove(pos, move);
   const recaptures = legalMoves(afterPos).filter((r) => r.to === to);
   if (recaptures.length === 0) return [];
-  const lured = recaptures.every(
-    (r) => lureFollows(applyMove(afterPos, r), to).length > 0,
-  );
+  // 판정은 받기마다 그런 수가 하나 있는지만 본다(찾으면 멈춘다)
+  const lured = recaptures.every((r) => {
+    const next = applyMove(afterPos, r);
+    return legalMoves(next).some((f) => lureTargets(next, f, to).length > 0);
+  });
   return lured ? [{ tactic: "decoy", by: to, targets: [to] }] : [];
 }
 

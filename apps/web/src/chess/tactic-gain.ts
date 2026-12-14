@@ -1,5 +1,7 @@
 // 전술 문제의 이득이 어디서 나오는지, 해설에 쓴 사실이 판과 맞는지 엔진으로 본다(시험 tactics-suite.ts가 쓴다. 화면은 쓰지 않는다).
-// 지키는 기물 없애기·과부하는 이득이 잡은 기물이 아니라 판정이 짚은 대상(지킴이 무너진 기물)에서 나와야 한다.
+// 지키는 기물 없애기·과부하는 이득이 잡은 기물이 아니라 판정이 짚은 대상(지킴이 무너진 기물)에서 나와야 한다(`gainProblems`).
+// 엑스레이는 잡은 기물이 곧 노린 기물이라 같은 `gainProblems`로 보고, 흑이 되잡으면 줄 너머 그 백 기물의 되잡기만 전술이 말하는 수로
+// 센다. 끌어들이기는 끌려온 기물을 노리는 다음 수를 전술이 말하는 수로 세고, 이득이 그 수의 대상에서 나는지 `lureGainProblems`가 본다.
 import {
   evaluate,
   material,
@@ -656,9 +658,12 @@ export function lineProblems(
   found: ReturnType<typeof tacticLine> = tacticLine(pos, move, tactic),
 ): string[] {
   if (!line) return ["주된 수순이 자료에 없음"];
-  const out = found.missing.map(
-    (r) =>
-      `${r} 뒤 ${ro(TOLD[tactic] ?? "전술이 노린 기물을 잡는 수")} 폰 둘에 닿지 못함`,
+  const after = applyMove(pos, move);
+  const out = found.missing.map((r) =>
+    // 엑스레이에서 흑이 정답 칸을 되잡지 않은 받기는 따로 세는 조건(받기 직후 기물 셈)에서 걸린 것이다
+    tactic === "xray" && sanToMove(after, r)?.to !== move.to
+      ? `${r} 뒤 받기 직후 기물 셈이 처음 판보다 폰 둘에 못 미침`
+      : `${r} 뒤 ${ro(TOLD[tactic] ?? "전술이 노린 기물을 잡는 수")} 폰 둘에 닿지 못함`,
   );
   if (!found.line) return [...out, "주된 수순을 찾지 못함"];
   if (found.offTell)
@@ -1130,47 +1135,39 @@ export function gainProblems(
 /**
  * 끌어들이기의 이득이 끌려온 기물을 노리는 다음 수의 대상에서 나오는지(엑스레이·지키는 기물 없애기의 `gainProblems`와 같은 역할).
  * 어긋난 곳을 글로 돌려준다(없으면 빈 목록). 흑이 내준 칸을 잡는 받기마다, 끌려온 기물을 노리는 백의 다음 수(`lureFollows`) 가운데
- * 하나가 다음을 지켜야 한다. 흑의 모든 받기 뒤 백이 그 수의 대상(`lureTargets`, 흑이 옮겼으면 옮긴 칸)을 잡아 기물 셈으로 처음 판보다
- * 폰 둘 이상이거나 메이트하고, 흑의 가장 좋은 받기 뒤에는 그 잡기가 백의 가장 좋은 수와 같은 값이다(대상 아닌 기물을 잡아 더
- * 얻는 판이면 이득이 끌어들이기에서 나오지 않는다)
+ * 하나가 다음을 지켜야 한다: 흑의 모든 받기 뒤(백이 메이트할 수 있는 받기는 빼고) 백이 그 수의 대상(`lureTargets`, 흑이 옮겼으면
+ * 옮긴 칸)을 잡는 수가 있어, 그 뒤 잡기 끝까지 읽어도 처음 판보다 폰 둘 이상이다. 끝 탐색에서 흑은 체크나 승급 위협을 받지 않는
+ * 한 그 자리 값으로 멈출 수 있어, 이 값은 대상을 잡은 그 순간의 기물 셈보다 크지 않다(대상 아닌 기물을 나중에 잡아 채우지
+ * 못한다. 대상을 잡으며 체크하면 그 체크에서 이어진 잡기가 들어간다). 그 잡기가
+ * 백의 가장 좋은 수일 필요는 없다(주된 수순 기준 `tacticLine`과 같다: 개념이 말하는 수로 폰 둘이 보장되면, 다른 수로 더 얻을 수
+ * 있어도 이득은 그 개념에서 났다)
  */
 export function lureGainProblems(pos: Position, move: Move): string[] {
   const start = material(pos.board, "w");
   const after = applyMove(pos, move);
   const bait = move.to;
-  // 백 차례 판에서 수 하나 뒤 잡기 끝까지 읽은 백 쪽 기물 값
-  const worthAfter = (p: Position, c: Move) =>
-    -materialValue(applyMove(p, c), 0);
   const holds = (next: Position, f: Move) => {
     const targets = lureTargets(next, f, bait);
     const n2 = applyMove(next, f);
     const replies = legalMoves(n2);
     // 흑이 둘 수가 없으면 메이트일 때만 된다(스테일메이트는 비김)
     if (replies.length === 0) return inCheck(n2.board, "b");
-    let blackBest: { best: number; told: number } | null = null;
-    for (const r2 of replies) {
+    return replies.every((r2) => {
       const n3 = applyMove(n2, r2);
       const moved = targets.map((t) => (r2.from === t ? r2.to : t));
-      let best = Number.NEGATIVE_INFINITY;
-      let told = Number.NEGATIVE_INFINITY;
-      for (const c of legalMoves(n3)) {
-        const v = worthAfter(n3, c);
-        if (v > best) best = v;
-        // 대상을 잡은 그 순간 기물 셈이 처음 판보다 폰 둘 이상이어야 한다(그 뒤 잡기 끝까지 읽은 값만 보면 대상 아닌 기물을
-        // 나중에 잡아 채운 값도 들어간다)
-        if (
-          moved.includes(c.to) &&
-          n3.board[c.to]?.[0] === "b" &&
-          material(applyMove(n3, c).board, "w") >= start + 200 &&
-          v > told
+      const moves = legalMoves(n3);
+      // 백 차례 판에서 수 하나 뒤 잡기 끝까지 읽은 백 쪽 기물 값
+      const worth = (c: Move) => -materialValue(applyMove(n3, c), 0);
+      return (
+        moves.some((c) => worth(c) >= MATERIAL_MATE / 2) ||
+        moves.some(
+          (c) =>
+            moved.includes(c.to) &&
+            n3.board[c.to]?.[0] === "b" &&
+            worth(c) >= start + 200,
         )
-          told = v;
-      }
-      if (best >= MATERIAL_MATE / 2) continue;
-      if (told < start + 200) return false;
-      if (!blackBest || best < blackBest.best) blackBest = { best, told };
-    }
-    return !blackBest || blackBest.told >= blackBest.best;
+      );
+    });
   };
   return legalMoves(after)
     .filter((r) => r.to === bait)

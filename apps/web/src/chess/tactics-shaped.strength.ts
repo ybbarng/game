@@ -7,7 +7,8 @@
  * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
  * 없는 전술은 새 묶음을 고른다(`selectSet`으로 여덟부터 넷까지, 못 찾으면 모든 조합 `searchSet`). 기본은 2026-12-14에 돌린
  * 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기는 고른 판이 문제 판과 같고, 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보
- * 수를, 엑스레이는 남긴 후보(`pool`)로 문서에 적은 묶음 값을 다시 낸다(docs/26 6절). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
+ * 수를, 엑스레이는 남긴 후보(`pool`) 32개와 하나씩 더하는 고르기(`selectSet`) 값을 다시 낸다. 엑스레이는 개념 짝 조건을 지킬 후보가
+ * 없어 모든 조합은 찾지 않는다(docs/26 6절의 모든 조합 값은 bench 밖 진단으로 잰 것). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
  * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
@@ -30,7 +31,7 @@ import {
   tilted,
 } from "./start-balance";
 import type { Tactic } from "./tactics";
-import { TACTIC_MISTAKES } from "./tactics-ideas-suite";
+import { STATIC_TACTICS, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
   branchOf,
   candidateOf,
@@ -284,9 +285,8 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
       return;
     }
     // 묶음 판들 가운데 하나라도 틀린 생각이 정답 아닌 수에 걸려야 한다(술어가 정답만 골라 내지 않음, `tactics-ideas.test.ts`)
-    const mistake = (TACTIC_MISTAKES as Partial<typeof TACTIC_MISTAKES>)[
-      t as keyof typeof TACTIC_MISTAKES
-    ];
+    const staticTactic = STATIC_TACTICS.find((s) => s === t);
+    const mistake = staticTactic ? TACTIC_MISTAKES[staticTactic] : undefined;
     const elsewhere = new Set(
       all.flatMap((c) => {
         const pos = parseFen(c.fen);
