@@ -12,24 +12,25 @@ import type {
  * 제한 시간 90초를 넘겼다. trace는 클릭 「performing click action」에서 끊겼고 화면 기록도 그 순간 멈췄는데,
  * 남은 기록으로는 페이지 JS가 바빴는지, 그리기만 멈췄는지, 탭이 죽었는지 가를 수 없었다. 다시 나면 가르도록
  * 아래를 남긴다. 정상 시험에서는 탭마다 CDP 세션 하나(`Inspector.enable`)만 더하고, 무거운 일은 제한 시간에
- * 걸린 시험의 정리 단계에서만 한다
+ * 걸린 시험의 정리 단계에서만 한다.
+ *
+ * 바쁜 페이지의 JS 호출 스택은 남기지 않는다. 시도한 길 셋이 모두 막혔다(2026-12-14):
+ * - `Debugger.pause`는 바쁜 JS를 끊고 들어가지만 `Debugger.enable`이 먼저 돼 있어야 한다. 멈춘 뒤에 켜면
+ *   주 스레드가 비기를 기다려 처리되지 않았다(끝없는 고리로 잼).
+ * - 탭마다 `Debugger.enable`을 미리 켜 두자 CI에서 별 따기 화면 시험이 실패했다(PR #696, 두 번 돌려 두 번 모두,
+ *   빼자 모두 통과). 이 맥에서는 재현되지 않았다. 별 따기만 걸려 작업 증명의 WebAssembly(`hash-wasm`)가 디버거
+ *   아래에서 달리 도는 것으로 짐작하지만 확인하지 않았다.
+ * - 브라우저 추적의 V8 CPU 표본(`disabled-by-default-v8.cpu_profiler`)은 멈춘 렌더러에서 11초 뒤에야 끝났고
+ *   JS 표본이 없었다.
  */
 
 /** 진단 단계 하나가 답을 기다리는 상한. 멈춘 렌더러를 기다리다 정리 시간까지 다 쓰지 않게 짧게 둔다 */
 const STEP_LIMIT = 2_000;
 
-/** 탭마다 미리 열어 둔 감시 세션. 멈춘 뒤에는 `Debugger.enable`이 처리되지 않아, 멈춤 진단은 이 세션으로 한다 */
-const watchers = new WeakMap<Page, Promise<CDPSession | undefined>>();
-
 /** 죽은 탭. 진단에서 답을 기다리지 않는다 */
 const crashed = new WeakSet<Page>();
 
-/**
- * 탭이 죽으면(`page.on("crash")`, CDP `Inspector.targetCrashed`) 시각·주소를 `log`에 적고 바로 출력한다.
- * 같은 세션에서 `Debugger`도 미리 켠다. `Debugger.pause`는 실행 중인 JS를 끊고 들어가지만 `Debugger.enable`은
- * 주 스레드가 비어야 처리돼, 멈춘 뒤에 켜면 스택을 얻지 못했다(2026-12-14 끝없는 고리로 잼). 중단점이 없으면
- * 켜 두기만 해서는 V8이 코드를 느리게 돌리지 않는다
- */
+/** 탭이 죽으면(`page.on("crash")`, CDP `Inspector.targetCrashed`) 시각·주소를 `log`에 적고 바로 출력한다 */
 export function watchCrash(page: Page, log: string[]): void {
   const note = (how: string) => {
     crashed.add(page);
@@ -38,21 +39,17 @@ export function watchCrash(page: Page, log: string[]): void {
     console.error(`[e2e 진단] 탭이 죽었다: ${line}`);
   };
   page.on("crash", () => note("page.on(crash)"));
-  watchers.set(
-    page,
-    page
-      .context()
-      .newCDPSession(page)
-      .then(async (cdp) => {
-        cdp.on("Inspector.targetCrashed", () =>
-          note("CDP Inspector.targetCrashed"),
-        );
-        await cdp.send("Inspector.enable");
-        return cdp;
-      })
-      // 이미 닫힌 탭이면 볼 것이 없다
-      .catch(() => undefined),
-  );
+  page
+    .context()
+    .newCDPSession(page)
+    .then(async (cdp) => {
+      cdp.on("Inspector.targetCrashed", () =>
+        note("CDP Inspector.targetCrashed"),
+      );
+      await cdp.send("Inspector.enable");
+    })
+    // 이미 닫힌 탭이면 볼 것이 없다
+    .catch(() => undefined);
 }
 
 type Step = { ok: boolean; ms: number; value?: unknown; error?: string };
@@ -94,29 +91,7 @@ const ONE_FRAME = `new Promise((done) => {
   ro.observe(box);
 })`;
 
-/** 바쁜 페이지를 `Debugger.pause`로 세워 그때 JS 호출 스택을 글로 */
-async function pausedStack(cdp: CDPSession): Promise<Step> {
-  const paused = new Promise<string>((done) => {
-    cdp.once("Debugger.paused", (event) =>
-      done(
-        [
-          `reason=${event.reason}`,
-          ...event.callFrames.map(
-            (f) =>
-              `  at ${f.functionName || "(이름 없음)"} ${f.url}:${f.location.lineNumber + 1}:${(f.location.columnNumber ?? 0) + 1}`,
-          ),
-        ].join("\n"),
-      ),
-    );
-  });
-  // 감시 세션이 Debugger를 미리 켜 두었다. pause는 실행 중인 JS를 끊고 들어간다
-  cdp.send("Debugger.pause").catch(() => undefined);
-  const step = await timed(paused, STEP_LIMIT * 2);
-  cdp.send("Debugger.resume").catch(() => undefined);
-  return step;
-}
-
-/** 탭 하나: 브라우저 프로세스가 답하는지, 페이지 JS가 답하는지, 프레임이 그려지는지, 바쁘면 그때 호출 스택 */
+/** 탭 하나: 페이지 JS가 답하는지, 답하면 실제 프레임이 그려지는지 */
 async function diagnosePage(page: Page, index: number): Promise<string> {
   const state = page.isClosed()
     ? "(닫힘) "
@@ -148,18 +123,6 @@ async function diagnosePage(page: Page, index: number): Promise<string> {
     lines.push(
       `  프레임(ResizeObserver 한 번): ${frame.ok ? `${frame.ms}ms` : `없음(${frame.error})`}`,
     );
-  } else {
-    const watcher = await timed(
-      watchers.get(page) ?? Promise.resolve<CDPSession | undefined>(undefined),
-    );
-    const stack = watcher.value
-      ? await pausedStack(watcher.value as CDPSession)
-      : { ok: false, ms: 0, error: "감시 세션 없음" };
-    lines.push(
-      stack.ok
-        ? `  Debugger.pause 호출 스택(${stack.ms}ms):\n${String(stack.value)}`
-        : `  Debugger.pause: 멈추지 않음(${stack.error})`,
-    );
   }
   cdp.detach().catch(() => undefined);
   return lines.join("\n");
@@ -167,8 +130,9 @@ async function diagnosePage(page: Page, index: number): Promise<string> {
 
 /**
  * 제한 시간에 걸린 시험의 정리 단계에서 부른다. 브라우저 프로세스(`Browser.getVersion`)와 탭마다 JS·프레임이
- * 답하는지 재서 `stall-diagnosis` 첨부와 출력으로 남긴다. JS가 답하지 않으면 페이지 JS가 바쁜 것이고(스택을 남긴다),
- * JS는 답하는데 프레임이 없으면 그리기가 멈춘 것이고, 둘 다 답하면 Playwright 쪽(동작 대기·기록)에서 멈춘 것이다
+ * 답하는지 재서 `stall-diagnosis` 첨부와 출력으로 남긴다. JS가 답하지 않으면 페이지 JS가 바쁘거나 렌더러가 멈춘
+ * 것이고, JS는 답하는데 프레임이 없으면 그리기가 멈춘 것이고, 둘 다 답하면 Playwright 쪽(동작 대기·기록)에서
+ * 멈춘 것이다
  */
 export async function diagnoseStall(
   context: BrowserContext,
@@ -188,8 +152,7 @@ export async function diagnoseStall(
       `브라우저 프로세스(Browser.getVersion): ${version.ok ? `${version.ms}ms ${String(version.value)}` : `답 없음(${version.error})`}`,
     );
   }
-  const pages = context.pages();
-  for (const [i, page] of pages.entries())
+  for (const [i, page] of context.pages().entries())
     lines.push(await diagnosePage(page, i));
   const body = lines.join("\n");
   console.error(`[e2e 진단] ${testInfo.titlePath.join(" › ")}\n${body}`);
