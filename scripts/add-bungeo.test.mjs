@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -5,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,23 +17,26 @@ import { afterEach, describe, expect, it } from "vitest";
 // 워크플로·Dockerfile·스크립트 글은 import로 읽어, 바뀌면 `vitest --changed`가 이 시험을 고른다(docs/38 16절)
 import ciYml from "../.github/workflows/ci.yml?raw";
 import imageYml from "../.github/workflows/image.yml?raw";
+import entryText from "../apps/web/scripts/add-bungeo.mjs?raw";
 import {
   addBungeo,
   BUNGEO_COMMIT,
   BUNGEO_REPO,
   bungeoEnv,
   checkCommit,
-} from "../apps/web/scripts/add-bungeo.mjs";
-import scriptText from "../apps/web/scripts/add-bungeo.mjs?raw";
+} from "../apps/web/scripts/add-bungeo-core.mjs";
+import coreText from "../apps/web/scripts/add-bungeo-core.mjs?raw";
 import dockerfile from "../Dockerfile?raw";
 
 /**
- * 붕어빵 톡톡 웹판을 받아 넣는 스크립트(apps/web/scripts/add-bungeo.mjs)의 약속.
+ * 붕어빵 톡톡 웹판을 받아 넣는 스크립트(apps/web/scripts/add-bungeo.mjs → add-bungeo-core.mjs)의 약속.
  * git·pnpm 은 가짜 실행 함수로 바꿔 부른 차례·인자·환경 변수만 본다. 실제로 받아 빌드하는 것은 CI `bungeo` 작업이 맡는다.
- * 파일은 시험이 만든 임시 폴더만 쓴다(scripts/repo-reading-tests.test.mjs 「임시 폴더만」).
+ * 파일은 시험이 만든 임시 폴더만 쓴다(scripts/repo-reading-tests.test.mjs 「임시 폴더만」). 명령 실행 시험 하나만
+ * 실행 파일을 돌리는데, 사이트 빌드가 없는 폴더를 넘겨 git·pnpm 을 부르기 전에 끝난다(그 파일 글은 위에서 import 한다).
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ENTRY = path.join(ROOT, "apps/web/scripts/add-bungeo.mjs");
 const OTHER = "0123456789abcdef0123456789abcdef01234567";
 
 const temps = [];
@@ -55,6 +60,7 @@ function siteOut() {
 
 /**
  * 가짜 실행 함수. 부른 것을 적고, merge-base 는 `ancestor` 가 아니면 실패, rev-parse 는 `head` 를 돌려준다.
+ * rev-parse 는 execFileSync 처럼 stdio 가 inherit 이면 null, encoding 이 없으면 Buffer 를 돌려준다.
  * pnpm build 는 웹판 dist 에 파일 둘을 만든다
  */
 function fakeExec({ ancestor = true, head = BUNGEO_COMMIT } = {}) {
@@ -63,7 +69,12 @@ function fakeExec({ ancestor = true, head = BUNGEO_COMMIT } = {}) {
     calls.push({ cmd, args, options });
     if (cmd === "git" && args.includes("merge-base") && !ancestor)
       throw new Error("not ancestor");
-    if (cmd === "git" && args.includes("rev-parse")) return `${head}\n`;
+    if (cmd === "git" && args.includes("rev-parse")) {
+      if (options?.stdio === "inherit") return null;
+      return options?.encoding === "utf8"
+        ? `${head}\n`
+        : Buffer.from(`${head}\n`);
+    }
     if (cmd === "pnpm" && args.at(-1) === "build") {
       const dist = path.join(args[1], "dist");
       mkdirSync(path.join(dist, "assets"), { recursive: true });
@@ -167,6 +178,8 @@ describe("받아 빌드해 넣기", () => {
       ],
       ["-C", src, "rev-parse", "HEAD"],
     ]);
+    // HEAD 는 글로 받아 견준다(stdio 를 inherit 로 두면 받을 글이 없다)
+    expect(calls[4].options).toEqual({ encoding: "utf8" });
     expect(BUNGEO_REPO).toBe("https://github.com/ybbarng/bungeo-toktok.git");
   });
 
@@ -228,7 +241,7 @@ describe("받아 빌드해 넣기", () => {
     expect(calls).toEqual([]);
   });
 
-  it("고정 커밋이 main 조상이 아니면 checkout·pnpm 을 부르지 않고 실패하며, out/bungeo 와 받은 폴더를 남기지 않는다", () => {
+  it("고정 커밋이 main 조상이 아니면 checkout·pnpm 을 부르지 않고 실패하며, out/bungeo 는 그대로 두고 받은 폴더는 지운다", () => {
     const out = siteOut();
     const { exec, calls } = fakeExec({ ancestor: false });
     expect(() => addBungeo({ out, env: {}, exec, log: () => {} })).toThrow(
@@ -242,7 +255,7 @@ describe("받아 빌드해 넣기", () => {
     expect(existsSync(workDirOf(calls))).toBe(false);
   });
 
-  it("꺼낸 HEAD 가 고정 커밋과 다르면 pnpm 을 부르지 않고 실패한다", () => {
+  it("꺼낸 HEAD 가 고정 커밋과 다르면 pnpm 을 부르지 않고 실패하며, out/bungeo 는 그대로 두고 받은 폴더는 지운다", () => {
     const out = siteOut();
     const { exec, calls } = fakeExec({ head: OTHER });
     expect(() => addBungeo({ out, env: {}, exec, log: () => {} })).toThrow(
@@ -255,25 +268,42 @@ describe("받아 빌드해 넣기", () => {
 });
 
 describe("스크립트를 부르는 곳", () => {
-  it("CI bungeo 작업의 BUNGEO_COMMIT 줄 읽기(grep -oE)가 지금 스크립트에서 고정 커밋 하나를 읽는다", () => {
+  it("명령으로 부르면 실행 경로가 심볼릭 링크여도 늘 돌아, 사이트 빌드가 없는 폴더에서 오류 코드 1로 끝난다", () => {
+    expect(entryText).toContain('from "./add-bungeo-core.mjs"');
+    const link = path.join(tempDir(), "add-bungeo.mjs");
+    symlinkSync(ENTRY, link);
+    const empty = tempDir();
+    for (const p of [ENTRY, link]) {
+      const r = spawnSync(process.execPath, [p, empty], { encoding: "utf8" });
+      expect(r.status, p).toBe(1);
+      expect(r.stderr, p).toContain(
+        `${empty} 에 사이트 빌드가 없다. 먼저 @game/web 을 빌드한다`,
+      );
+    }
+  });
+
+  it("CI bungeo 작업의 BUNGEO_COMMIT 줄 읽기(grep -oE)가 고정 커밋을 둔 core 모듈에서 고정 커밋 하나를 읽는다", () => {
+    expect(ciYml).toContain("script=apps/web/scripts/add-bungeo-core.mjs");
     const pick = ciYml.match(/pick\(\) \{ grep -oE '([^']+)'/);
     expect(pick, "ci.yml pick()").not.toBeNull();
     const line = new RegExp(pick[1]);
-    const found = scriptText
+    const found = coreText
       .split("\n")
       .map((l) => l.match(line)?.[0].match(/[0-9a-f]{40}/)?.[0])
       .filter(Boolean);
     expect(found).toEqual([BUNGEO_COMMIT]);
-    expect(ciYml).toContain("script=apps/web/scripts/add-bungeo.mjs");
   });
 
-  it("CI는 이 스크립트가 바뀐 PR에서 bungeo 작업을 돌린다", () => {
+  it("CI는 실행 파일이나 core 모듈이 바뀐 PR에서 bungeo 작업을 돌린다", () => {
     const step = ciYml.split("- id: bungeo")[1] ?? "";
     const pattern = step.match(/pattern='([^']+)'/);
     expect(pattern, "ci.yml bungeo 단계의 pattern").not.toBeNull();
-    expect(new RegExp(pattern[1]).test("apps/web/scripts/add-bungeo.mjs")).toBe(
-      true,
-    );
+    const picks = new RegExp(pattern[1]);
+    for (const f of [
+      "apps/web/scripts/add-bungeo.mjs",
+      "apps/web/scripts/add-bungeo-core.mjs",
+    ])
+      expect(picks.test(f), f).toBe(true);
   });
 
   it("이미지 빌드(Dockerfile)와 재현 확인(image.yml)은 웹판을 넣은 뒤 해시 목록을 다시 적는다", () => {
