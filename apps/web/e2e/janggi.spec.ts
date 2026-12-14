@@ -1052,6 +1052,48 @@ test(
 );
 
 test(
+  "장기 수 배우기: 세 수 외통에서 「정답 보기」를 누르면 한이 받은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 외통한다",
+  { tag: NO_PHONE_LANDSCAPE },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    await page.goto("/janggi");
+    await page.getByRole("button", { name: /장기 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await page
+      .getByRole("region", { name: "세 수 외통", exact: true })
+      .getByRole("button", { name: "풀기 시작" })
+      .click();
+    const status = page.getByRole("status");
+    await expect(status).toHaveText("세 수 만에 외통: 첫 수를 두세요.");
+    await page.getByRole("button", { name: "정답 보기" }).click();
+    // 시험은 칸을 미리 알지 않고, 화면에 보인 고리(출발 `data-hint` 첫째, 도착 둘째)를 읽어 누른다
+    const waiting = "한이 받는 중…";
+    for (let i = 0; i < 3; i++) {
+      const rings = page.locator("[data-hint]");
+      await expect(rings).toHaveCount(2);
+      const from = (await rings.nth(0).getAttribute("data-hint")) as string;
+      const to = (await rings.nth(1).getAttribute("data-hint")) as string;
+      // 정답 보기는 첫 수의 기물을 골라 둔다. 그 뒤로는 고리를 두른 기물부터 누른다
+      if (i > 0) await tapPoint(page, from, touch);
+      // 고른 기물이 갈 곳은 고리를 두른 곳 하나뿐이다
+      await expect(page.locator("[data-target]")).toHaveCount(1);
+      if (i === 1)
+        await page.screenshot({
+          path: info.outputPath("janggi-reveal-second.png"),
+        });
+      await tapPoint(page, to, touch);
+      await expect(status).toHaveText(/^(한이 받는 중…|외통!)$/);
+      if ((await status.textContent()) === "외통!") break;
+      await expect(status).not.toHaveText(waiting, { timeout: 10_000 });
+    }
+    await expect(status).toHaveText("외통!");
+    await expect(
+      page.getByText("정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요."),
+    ).toBeVisible();
+  },
+);
+
+test(
   "장기 수 배우기: 묶인 기물·비켜 부르는 장군을 풀고, 차 둘로 외통을 방법대로 끝까지 둔다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {

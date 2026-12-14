@@ -32,6 +32,7 @@ import {
   endgameVerdict,
   explainSolved,
   judgeMove,
+  nextMove,
   parseMove,
   puzzleState,
 } from "../study";
@@ -223,6 +224,7 @@ function JanggiPuzzleRun({
       };
     },
     explain: (before, move) => explainSolved(puzzle, before.board, move),
+    guide: (state, at) => nextMove(puzzle, state, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -239,8 +241,6 @@ function JanggiPuzzleRun({
     puzzle.kind === "endgame" && ready
       ? endgameMovesLeft(state.board, puzzle.rule)
       : null;
-  // 수 보기를 누른 끝내기 연습은 매 수 그 배치의 가장 빠른 수를 보인다(정답이 하나가 아니다)
-  const showing = shown && puzzle.kind === "endgame" ? best : shown;
   const prompt = !ready
     ? "승패표를 만드는 중이에요."
     : puzzle.kind === "endgame"
@@ -271,10 +271,9 @@ function JanggiPuzzleRun({
           board={state.board}
           flipped={false}
           legal={
-            showing && status === "play"
-              ? legal.filter(
-                  (m) => m.from === showing.from && m.to === showing.to,
-                )
+            // 정답 보기(수 보기) 뒤에는 매 수 `nextMove`가 고른 그 수 하나만 둔다(끝내기 연습은 그 배치의 가장 빠른 수)
+            shown
+              ? legal.filter((m) => m.from === shown.from && m.to === shown.to)
               : legal
           }
           selected={selected}
@@ -287,7 +286,7 @@ function JanggiPuzzleRun({
             run.play(m);
           }}
           // 수 보기 뒤에는 매 수 둘 기물과 갈 곳에 초록 고리를 둘러, 한이 받은 뒤에도 둘 수를 보인다
-          hint={showing && status === "play" ? showing : null}
+          hint={shown}
           lastMove={run.lastMove}
           checkedKing={
             status === "solved" &&
@@ -314,14 +313,14 @@ function JanggiPuzzleRun({
           ? ENDGAME_ENDED.wrongHint
           : text.wrongHint
       }
-      shown={shown !== null}
+      shown={run.revealed}
       explain={run.explain}
       canHint={puzzle.kind === "endgame" ? best !== null : run.step === 0}
       onHint={() => setSelected(best ? best.from : answer.from)}
       revealLabel={puzzle.kind === "endgame" ? "수 보기" : "정답 보기"}
       onReveal={() => {
         // 끝내기 연습은 지금 판에서 둘 수를 보이고, 틀린 뒤라면(또는 둘 수가 없으면) 처음 판으로 돌려 보인다.
-        // 처음 판에서 보일 수도 판에 허락하는 수(`showing`)와 같은 `endgameBest`로 고른다
+        // 처음 판에서 보일 수도 뒤 수(`nextMove`)와 같은 `endgameBest`로 고른다
         if (puzzle.kind === "endgame") {
           const move =
             status === "play" && best
