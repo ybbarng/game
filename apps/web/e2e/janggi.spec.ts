@@ -1153,7 +1153,7 @@ function endgameLine(pieces: Readonly<Record<string, Piece>>) {
 }
 
 test(
-  "장기 수 배우기: 남은 기물로 이길 수 있나 — 외통할 길을 놓치는 수는 틀리고, 힌트·수 보기와 남은 수를 보며 외통까지 두며, 같은 판 세 번이 되는 수는 판이 끝나기 전에 틀린다",
+  "장기 수 배우기: 남은 기물로 외통할 수 있나 — 외통할 길을 놓치는 수는 틀리고, 힌트·수 보기와 남은 수를 보며 외통까지 두며, 같은 판 세 번이 되는 수는 판이 끝나기 전에 틀린다",
   { tag: NO_PHONE_LANDSCAPE },
   async ({ page }, info) => {
     const touch = info.project.name.startsWith("phone");
@@ -1169,7 +1169,9 @@ test(
     await page.goto("/janggi");
     await page.getByRole("button", { name: /장기 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
-    const set = page.getByRole("region", { name: "남은 기물로 이길 수 있나" });
+    const set = page.getByRole("region", {
+      name: "남은 기물로 외통할 수 있나",
+    });
     await expect(set.getByText("0/21")).toBeVisible();
     await set.scrollIntoViewIfNeeded();
     await shot("list");
@@ -1207,7 +1209,8 @@ test(
     await expect(page.getByRole("status")).toHaveText("외통!");
     await shot("solved");
 
-    // 둘째 연습: 「수 보기」를 누르면 그 뒤로도 매 수 그 배치의 가장 빠른 수 하나만 둘 수 있다
+    // 둘째 연습: 「수 보기」를 누르면 그 뒤로도 매 수 화면이 둘 기물과 갈 곳을 초록 고리로 보이고, 그 수 하나만 둘 수 있다.
+    // 시험은 화면에 보인 고리(출발 `data-hint` 첫째, 도착 둘째)를 읽어 누른다. 표가 고른 수와 같은지는 따로 견준다
     const second = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame")
       ?.puzzles[1] as JanggiPuzzle;
     const line2 = endgameLine(second.pieces);
@@ -1218,11 +1221,15 @@ test(
     );
     await page.getByRole("button", { name: "수 보기" }).click();
     for (const [i, m] of line2.slice(0, 3).entries()) {
-      if (i > 0) await tapPoint(page, m.from, touch);
+      const rings = page.locator("[data-hint]");
+      await expect(rings).toHaveCount(2);
+      const from = (await rings.nth(0).getAttribute("data-hint")) as string;
+      const to = (await rings.nth(1).getAttribute("data-hint")) as string;
+      expect(`${from}-${to}`).toBe(`${m.from}-${m.to}`);
+      if (i > 0) await tapPoint(page, from, touch);
       await expect(page.locator("[data-target]")).toHaveCount(1);
-      await expect(page.locator(`[data-target="${m.to}"]`)).toBeVisible();
       if (i === 1) await shot("reveal");
-      await tapPoint(page, m.to, touch);
+      await tapPoint(page, to, touch);
       await expect(page.getByRole("status")).toHaveText(
         `내가 가장 빨리 두면 ${m.left}번 만에 외통해요.`,
         { timeout: 10_000 },
@@ -1233,7 +1240,7 @@ test(
     await page.getByRole("button", { name: "← 목록" }).click();
     await expect(set.getByText("1/21")).toBeVisible();
     await set
-      .getByRole("button", { name: "남은 기물로 이길 수 있나 13번" })
+      .getByRole("button", { name: "남은 기물로 외통할 수 있나 13번" })
       .click();
     await expect(page.getByRole("status")).toHaveText(
       /^남은 기물로 한의 궁을 외통하세요\./,

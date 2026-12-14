@@ -155,10 +155,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     }
   };
 
-  /**
-   * 정답 보기: 처음 판으로 돌려 첫 정답 수를 보인다. `fromHere`면 지금 판에서 그 수를 보인다
-   * (정답이 하나가 아닌 연습의 「수 보기」, 그 뒤 수는 부르는 쪽이 매 수 바꿔 보인다)
-   */
+  /** 정답 보기: 처음 판으로 돌려 `answer`를 보인다. `fromHere`면 처음 판으로 돌리지 않고 지금 판에서 보인다 */
   const reveal = (answer: M, fromHere = false) => {
     if (!fromHere) restart();
     setShown(answer);

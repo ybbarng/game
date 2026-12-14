@@ -3,6 +3,7 @@ import {
   endgameDistance,
   fastestMoves,
   longestDefense,
+  winningMoves,
 } from "@game/janggi-ai/endgame-table";
 import {
   type Action,
@@ -72,7 +73,8 @@ export function keepsWin(board: Board, move: Move, rule: Bikjang): boolean {
  * 끝내기 연습의 내 수 판정
  * - solved: 외통했다
  * - next: 외통하는 길을 지키고, 한이 받은 뒤에도 판이 이어진다
- * - lost: 둔 뒤 한이 끝까지 외통을 피할 길이 생긴다(승패표)
+ * - lost: 둔 뒤 한이 끝까지 외통을 피할 길이 생긴다(승패표). 내 수로 두 궁 사이가 비어 빅장이 되는 수(점수 규칙,
+ *   판이 그 자리에서 점수로 끝남)와 엔진이 받지 않는 수(둘 수 없는 수)도 여기에 든다
  * - ended: 외통하는 길은 지켜도, 내 수나 한의 받기(승패표에서 가장 오래 버티는 수)로 같은 판 세 번·200수가 되어
  *   판이 점수로 끝난다(표 밖 규칙, docs/60 2-4절). 같은 판 세 번과 200수째는 대개 한의 받기에서 생기므로 받기까지 내다본다
  */
@@ -105,9 +107,28 @@ export function endgameDefense(state: JanggiState, rule: Bikjang): Action {
   return move ? { type: "move", ...move } : { type: "pass" };
 }
 
-/** 끝내기 연습에서 표가 고른 가장 빠른 수(힌트·수 보기) */
-export function endgameBest(board: Board, rule: Bikjang): Move | null {
-  return fastestMoves(board, rule)[0] ?? null;
+/**
+ * 끝내기 연습의 힌트·수 보기가 고르는 수. 표는 지나온 수를 몰라 표의 가장 빠른 수가 같은 판 세 번이 되기도 한다
+ * (endgame-practice-c.test.ts 상과 졸 17번). 그래서 판정(`endgameVerdict`)이 맞다고 하는 수 가운데
+ * ① 표의 가장 빠른 수 ② 외통까지 남은 수가 줄어드는 수(가까운 것부터) ③ 외통하는 길만 지키는 수 차례로 첫 수를 고른다.
+ * 그런 수가 하나도 없으면(모든 수가 길을 놓치거나 판이 점수로 끝나면) null이고, 화면은 힌트를 숨기고
+ * 수 보기는 처음 판에서 보인다
+ */
+export function endgameBest(state: JanggiState, rule: Bikjang): Move | null {
+  const fine = (m: Move) => {
+    const v = endgameVerdict(state, m, rule);
+    return v === "solved" || v === "next";
+  };
+  const closer = winningMoves(state.board, rule)
+    .sort((a, b) => a.left - b.left)
+    .map((m) => m.move);
+  const legal = legalMoves(state.board, "c", rule === "forbidden");
+  return (
+    fastestMoves(state.board, rule).find(fine) ??
+    closer.find(fine) ??
+    legal.find(fine) ??
+    null
+  );
 }
 
 /** "19-39" → 수 */

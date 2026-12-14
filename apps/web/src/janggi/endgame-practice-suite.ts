@@ -1,4 +1,4 @@
-// 시험 틀(시험 파일에서만 불러 쓴다): 끝내기 「남은 기물로 이길 수 있나」 연습 판을 승패표로 확인한다.
+// 시험 틀(시험 파일에서만 불러 쓴다): 끝내기 「남은 기물로 외통할 수 있나」 연습 판을 승패표로 확인한다.
 // 조합마다 표를 만드느라 시간이 걸려 endgame-practice-{a,b,c}.test.ts가 조합을 나눠 동시에 돈다.
 import {
   endgameDistance,
@@ -16,12 +16,12 @@ import { describe, expect, it } from "vitest";
 
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import {
+  endgameBest,
   endgameDefense,
   judgeMove,
   keepsWin,
   parseMove,
   puzzleState,
-  sameMove,
 } from "./study";
 
 export type Endgame = Extract<JanggiPuzzle, { kind: "endgame" }>;
@@ -69,16 +69,16 @@ export function practiceTests(keys: readonly string[]): void {
     });
 
     it.each(practices.map((p) => [p.id, p] as const))(
-      "%s: 표가 이기는 판이고, 수 보기는 가장 빠른 수이며, 표대로 두면 남은 수만큼 두어 외통된다(200수 안)",
+      "%s: 표가 외통하는 판이고, 처음 판의 수 보기(endgameBest)는 데이터의 solution이자 표의 가장 빠른 수 첫째이며, 표대로 두면 남은 수만큼 두어 외통된다(200수 안)",
       (_, p) => {
         const state = puzzleState(p);
         const plies = endgameDistance(state.board, "c", p.rule);
         expect(plies).not.toBeNull();
-        expect(
-          fastestMoves(state.board, p.rule).some((m) =>
-            sameMove(m, parseMove(p.solution)),
-          ),
-        ).toBe(true);
+        // 틀린 뒤 수 보기는 처음 판의 endgameBest를 보이므로, 데이터의 solution(해설·문서가 쓰는 첫 수)과 같아야 한다
+        expect(endgameBest(state, p.rule)).toEqual(parseMove(p.solution));
+        expect(fastestMoves(state.board, p.rule)[0]).toEqual(
+          parseMove(p.solution),
+        );
         const out = playOut(p);
         expect(out).toEqual({ plies, solved: true });
         expect(out.plies).toBeLessThanOrEqual(200);
@@ -86,7 +86,7 @@ export function practiceTests(keys: readonly string[]): void {
     );
 
     it.each(practices.map((p) => [p.id, p] as const))(
-      "%s: 첫 수에 이기는 길을 놓치는 수는 틀리고, 지키는 수는 가장 빠르지 않아도 맞다",
+      "%s: 첫 수에 외통할 길을 놓치는 수는 틀리고, 지키는 수는 가장 빠르지 않아도 맞다",
       (_, p) => {
         const state = puzzleState(p);
         const moves = legalMoves(state.board, "c", p.rule === "forbidden");
@@ -101,7 +101,7 @@ export function practiceTests(keys: readonly string[]): void {
     );
 
     it.each(practices.map((p) => [p.id, p] as const))(
-      "%s: 이기는 길을 지키는 수라도 같은 판을 세 번 만들면 틀린 수다",
+      "%s: 외통하는 길을 지키는 수라도 같은 판을 세 번 만들면 틀린 수다",
       (_, p) => {
         const state = puzzleState(p);
         const move = parseMove(p.solution);

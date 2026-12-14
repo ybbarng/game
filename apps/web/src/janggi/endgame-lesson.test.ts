@@ -6,7 +6,7 @@ import CHECKED from "./endgame-table-checked.json";
 import { JANGGI_PUZZLE_SETS } from "./puzzles";
 
 /*
- * 끝내기 「남은 기물로 이길 수 있나」(docs/60 2-4절). 소개 글이 말하는 승패를 승패표 기록과 견준다.
+ * 끝내기 「남은 기물로 외통할 수 있나」(docs/60 2-4절). 소개 글이 말하는 승패를 승패표 기록과 견준다.
  * 표 값 자체가 맞는지는 bench(endgame-table.strength.ts)가 엔진 규칙으로 다시 세어 보고 기록에 남겼다.
  * 연습 판은 endgame-practice-{a,b,c}.test.ts가 본다.
  */
@@ -30,7 +30,7 @@ const recorded = (key: string, rule: string) =>
     .flat()
     .find((e) => e.key === key && e.rule === rule);
 
-describe("끝내기 「남은 기물로 이길 수 있나」 소개 글", () => {
+describe("끝내기 「남은 기물로 외통할 수 있나」 소개 글", () => {
   it.each(ENDGAME_CLAIMS.map((c) => [`${c.key} ${c.rule}`, c] as const))(
     "%s: 글이 말하는 승패가 승패표 기록과 같다",
     (_, claim) => {

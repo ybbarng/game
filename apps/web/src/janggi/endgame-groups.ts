@@ -5,7 +5,7 @@ import type {
 } from "@game/janggi-ai/endgame-table";
 
 /*
- * 장기 끝내기 승패표가 다루는 조합(docs/60 2-4절 「남은 기물로 이길 수 있나」).
+ * 장기 끝내기 승패표가 다루는 조합(docs/60 2-4절 「남은 기물로 외통할 수 있나」).
  * 공격 쪽(초)은 궁 밖에 기물 하나나 둘(차·포·마·상·졸·사), 막는 쪽(한)은 궁만·궁과 사 하나·궁과 사 둘.
  * bench(endgame-table.strength.ts)는 묶음 하나씩 돈다(`GROUP=one` 등, 한 번에 25분 안쪽).
  */
