@@ -153,6 +153,8 @@ export function OmokBoard({
     <svg
       ref={svg}
       viewBox={`0 0 ${VIEW} ${VIEW}`}
+      // 겨눈 자리(화면 시험이 겨눔이 어디 있는지 본다)
+      data-aim={aim !== null && canPlay ? aim : undefined}
       role="img"
       aria-label={canPlay ? "오목 판, 내 차례" : "오목 판"}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: 판은 키보드로 겨누고 둔다

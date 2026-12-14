@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
+import { nextMove } from "./reveal";
 import { defenseFor, judgeMove, puzzleState, solutionMove } from "./study";
 
 /*
@@ -52,28 +53,24 @@ export function mateInThreeSuite(half: 0 | 1) {
     );
 
     it.each(rows)(
-      "%s: 고수가 받아도 화면 판정대로 두면 셋째 수에 메이트가 된다",
+      "%s: 고수가 받아도 정답 보기가 보이는 수(가운데 수는 바로 메이트가 있으면 그 수)를 따라 두면 셋째 수 안에 메이트가 된다",
       (_id, p) => {
         let state = puzzleState(p);
+        expect(nextMove(p, state, 0)).toEqual(solutionMove(p));
         expect(judgeMove(p, state, solutionMove(p), 0)).toBe("next");
         const first = step(state, 0, { type: "move", ...solutionMove(p) });
         if (!first.ok) throw new Error(first.error);
         state = blackReplies(first.state);
-        // 가운데 수: 바로 메이트가 되면 그것으로 끝, 아니면 판정이 「다음」이라고 하는 첫 수
-        const quick = mateInOneMoves(state.position)[0];
-        if (quick) {
-          expect(judgeMove(p, state, quick, 1)).toBe("solved");
-          return;
-        }
-        const middle = legalMoves(state.position).find(
-          (m) => judgeMove(p, state, m, 1) === "next",
-        ) as Move;
-        expect(middle).toBeDefined();
+        const middle = nextMove(p, state, 1) as Move;
+        expect(middle).not.toBeNull();
+        const quick = mateInOneMoves(state.position).length > 0;
+        expect(judgeMove(p, state, middle, 1)).toBe(quick ? "solved" : "next");
+        if (quick) return;
         const second = step(state, 0, { type: "move", ...middle });
         if (!second.ok) throw new Error(second.error);
         state = blackReplies(second.state);
-        const mate = mateInOneMoves(state.position)[0] as Move;
-        expect(mate).toBeDefined();
+        const mate = nextMove(p, state, 2) as Move;
+        expect(mate).not.toBeNull();
         expect(judgeMove(p, state, mate, 2)).toBe("solved");
       },
     );
