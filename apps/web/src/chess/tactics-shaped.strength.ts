@@ -316,15 +316,12 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         return;
       }
     }
-    // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 두 조건을 지키는 가장 큰 묶음을 고른다(`searchSet`).
-    // 지름길 기준만 지키는 가장 큰 묶음도 따로 찍는다(어느 조건에서 막히는지 보이게)
-    for (let n = 4; n <= 8; n++) {
-      const r = searchSet(all, n);
-      progress(
-        `${t} 모든 조합 ${n}문제(지름길만): ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "지름길 기준을 지키는 묶음 없음"}`,
-      );
-      if (!r) break;
+    // 개념 짝 조건을 지킬 후보가 하나도 없으면 어떤 묶음도 고를 수 없다(모든 조합을 찾지 않는다, 후보가 많으면 오래 걸린다)
+    if (elsewhere.size === 0) {
+      progress(`${t} 개념 짝 조건을 지킬 후보가 없어 묶음을 고를 수 없음`);
+      return;
     }
+    // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 두 조건을 지키는 가장 큰 묶음을 고른다(`searchSet`)
     let found: ReturnType<typeof searchSet> = null;
     for (let n = 4; n <= 8; n++) {
       const r = searchSet(all, n, need);
