@@ -151,8 +151,9 @@ function OmokPuzzleRun({
     return true;
   };
   const prompt = notice ?? goal;
+  // 정답 보기 뒤에는 보인 자리 하나만 겨누고 둔다: 겨눔은 늘 그 자리이고, 다른 자리 겨눔(손가락·화살표)은 받지 않는다
+  const aimAt = shown ?? aim;
   const place = (at: number) => {
-    // 정답 보기 뒤에는 보인 자리 하나만 둔다(장기·체스·바둑과 같다)
     if (shown !== null && at !== shown) return;
     setAim(null);
     if (warnForbidden(at)) return;
@@ -179,8 +180,9 @@ function OmokPuzzleRun({
           marks={status === "solved" ? marks : null}
           // 정답 보기 뒤에는 매 수 둘 자리에 초록 고리를 둘러, 상대가 막은 뒤에도 둘 자리를 보인다
           hint={shown}
-          aim={aim}
+          aim={aimAt}
           onAim={(at) => {
+            if (shown !== null) return;
             // 금지 자리를 겨누면(손가락 첫 누름·화살표) 바로 까닭을 알린다. 겨눔은 그대로 둬 화살표로 지나갈 수 있다.
             setAim(at);
             if (at === null || !warnForbidden(at)) setNotice(null);
@@ -190,11 +192,11 @@ function OmokPuzzleRun({
       }
       extraButtons={
         // 겨눈 자리(손가락 첫 누름·화살표·힌트)는 대국 화면처럼 확정 단추로도 둔다.
-        aim !== null &&
-        state.board[aim] === 0 && (
+        aimAt !== null &&
+        state.board[aimAt] === 0 && (
           <button
             type="button"
-            onClick={() => place(aim)}
+            onClick={() => place(aimAt)}
             className="rounded-xl bg-amber-300 px-4 py-2 font-semibold text-black"
           >
             여기 두기
