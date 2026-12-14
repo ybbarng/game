@@ -43,6 +43,7 @@ import {
   gainProblems,
   hangingAtStart,
   lineProblems,
+  lureGainProblems,
   promotionGuardProblems,
   scoreAfter,
   stalemateReplies,
@@ -434,6 +435,15 @@ export function candidateOf(
   for (const m of moves)
     if (m !== move && !atMost(pos, m, best - 200)) return null;
   stage("7 하나뿐");
+  // 이득이 전술이 노린 기물에서 나는지(묶음 시험 `tactics-suite.ts`와 같은 조건): 엑스레이는 지키는 기물 없애기·과부하처럼
+  // `gainProblems`, 끌어들이기는 끌려온 기물을 노리는 수의 대상을 잡아 나는지(`lureGainProblems`)
+  if (
+    (tactic === "xray" && gainProblems(pos, move, tactic).length > 0) ||
+    (tactic === "decoy" && lureGainProblems(pos, move).length > 0)
+  ) {
+    stage("7x 이득이 노린 기물 밖");
+    return null;
+  }
   // 자리 값이 아니라 기물로 얻는다: 기물 값만 센 탐색에서도 흑이 어떻게 받든 폰 둘 이상이고, 메이트로 끝나지 않는다
   const gain = materialGain(pos, move);
   if (gain < 200 || gain >= MATERIAL_MATE / 2) return null;
@@ -544,6 +554,70 @@ export function selectSet(
     chosen.map((x) => problems.get(x.fen) as ReturnType<typeof problemOf>),
   );
   return { cases: chosen, worst, ok: worst.hits < (n * 2) / 3 };
+}
+
+/**
+ * 후보에서 `n`문제 묶음을 모든 조합으로 찾는다(`selectSet`은 하나씩 더하는 고르기라 기준을 지키는 묶음이 있어도 못 찾을 수 있다).
+ * 조건은 `selectSet`과 같다(대칭으로 같은 놓임·정답 수 없음, 한 갈래 절반 이하, 가장 센 지름길 기대값 n × 2/3 미만). 묶음에 문제를
+ * 더하면 지름길이 맞히는 수는 줄지 않으므로, 기준에 닿았거나 지금까지 찾은 것보다 나쁜 부분 묶음은 더 넓히지 않는다. 가장 센 지름길
+ * 기대값이 가장 작은 묶음(같으면 후보 차례로 먼저 찾은 것)을 돌려주고, 기준을 지키는 묶음이 없으면 null.
+ * `need`는 묶음 전체가 지켜야 하는 다른 조건(예: 틀린 생각이 묶음 판들의 정답 아닌 수에도 걸림, `tactics-ideas.test.ts`)
+ */
+export function searchSet(
+  cands: readonly TacticCandidate[],
+  n: number,
+  need: (cases: readonly TacticCandidate[]) => boolean = () => true,
+): { cases: TacticCandidate[]; worst: { name: string; hits: number } } | null {
+  const problems = cands.map(problemOf);
+  const keysOf = cands.map((c) => [
+    ...boardKeys(c.fen),
+    ...answerKeys(c.fen, c.solution),
+  ]);
+  const found: {
+    best: { idx: number[]; worst: { name: string; hits: number } } | null;
+  } = { best: null };
+  const walk = (
+    start: number,
+    idx: number[],
+    keys: ReadonlySet<string>,
+    branches: ReadonlyMap<string, number>,
+  ) => {
+    const worst =
+      idx.length > 0
+        ? worstMoveShortcut(
+            idx.map((i) => problems[i] as ReturnType<typeof problemOf>),
+          )
+        : { name: "", hits: 0 };
+    const best = found.best;
+    if (worst.hits >= (n * 2) / 3 || (best && worst.hits >= best.worst.hits))
+      return;
+    if (idx.length === n) {
+      if (need(idx.map((i) => cands[i] as TacticCandidate)))
+        found.best = { idx, worst };
+      return;
+    }
+    for (let i = start; i < cands.length; i++) {
+      const c = cands[i] as TacticCandidate;
+      const ks = keysOf[i] as string[];
+      if (ks.some((k) => keys.has(k))) continue;
+      const count = (branches.get(c.branch) ?? 0) + 1;
+      if (count > n / 2) continue;
+      walk(
+        i + 1,
+        [...idx, i],
+        new Set([...keys, ...ks]),
+        new Map(branches).set(c.branch, count),
+      );
+    }
+  };
+  walk(0, [], new Set(), new Map());
+  const best = found.best;
+  return best
+    ? {
+        cases: best.idx.map((i) => cands[i] as TacticCandidate),
+        worst: best.worst,
+      }
+    : null;
 }
 
 /**

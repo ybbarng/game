@@ -17,6 +17,7 @@ import {
   exposedAfter,
   gainProblems,
   hangingAtStart,
+  lureGainProblems,
   promotionGuardProblems,
   scoreAfter,
   stalemateReplies,
@@ -102,13 +103,26 @@ export function tacticSuite(
         },
       );
 
+    // 고르기 도구(`tactics-select-suite.ts` `candidateOf`)와 같은 조건: 엑스레이도 흑이 되잡지 않는 받기를 따로 세므로
+    // 지키는 기물 없애기·과부하처럼 `gainProblems`를 본다
     if (only)
-      it.each(rows.filter(([, p]) => CAPTURING.includes(p.tactic)))(
+      it.each(
+        rows.filter(([, p]) => [...CAPTURING, "xray"].includes(p.tactic)),
+      )(
         "%s: 처음부터 공짜로 노려진 흑 기물이 없고, 흑이 어떻게 되잡아도 이득은 판정이 짚은 대상에서 나온다",
         (_id, p) => {
           const { position } = puzzleState(p);
           expect(hangingAtStart(position)).toEqual([]);
           expect(gainProblems(position, solutionMove(p), p.tactic)).toEqual([]);
+        },
+      );
+
+    if (only)
+      it.each(rows.filter(([, p]) => p.tactic === "decoy"))(
+        "%s: 이득은 끌려온 기물을 노리는 수의 대상을 잡아서 난다",
+        (_id, p) => {
+          const { position } = puzzleState(p);
+          expect(lureGainProblems(position, solutionMove(p))).toEqual([]);
         },
       );
 

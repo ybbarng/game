@@ -5,9 +5,10 @@
  *
  * 후보는 고르기 도구(`candidateOf`)의 기준을 모두 지나고(깔끔한 판 기준 켬, 봐주는 흠 없음), 처음 판 값이 어느 쪽으로든 폰 셋을
  * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
- * 없는 전술은 새 묶음을 고른다(`selectSet`, 여덟부터 넷까지). 기본은 2026-12-14에 돌린 범위(`USED`)다. 사이에 끼우기·길 비우기는
- * 그대로 돌리면 고른 판이 문제 판과 같고, 묶음이 없는 끌어들이기·엑스레이·겹쳐 노리기는 문서에 적은 판 수·후보 수를 다시 낸다
- * (엑스레이는 시간 상한에 멈춘 횟수까지만 읽으니 SELECT_LIMIT_MIN을 넉넉히 준다). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
+ * 없는 전술은 새 묶음을 고른다(`selectSet`으로 여덟부터 넷까지, 못 찾으면 모든 조합 `searchSet`). 기본은 2026-12-14에 돌린
+ * 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기는 고른 판이 문제 판과 같고, 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보
+ * 수를, 엑스레이는 남긴 후보(`pool`) 32개와 하나씩 더하는 고르기(`selectSet`) 값을 다시 낸다. 엑스레이는 개념 짝 조건을 지킬 후보가
+ * 없어 모든 조합은 찾지 않는다(docs/26 6절의 모든 조합 값은 bench 밖 진단으로 잰 것). SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
  * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
@@ -30,11 +31,13 @@ import {
   tilted,
 } from "./start-balance";
 import type { Tactic } from "./tactics";
+import { STATIC_TACTICS, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
   branchOf,
   candidateOf,
   findCandidates,
   replaceSome,
+  searchSet,
   selectSet,
   type TacticCandidate,
 } from "./tactics-select-suite";
@@ -108,10 +111,47 @@ const USED: Partial<
       "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
     ],
   },
-  // 2026-12-14 실행 범위(묶음 없음의 근거 숫자, docs/26 6절): 끌어들이기는 판 169,960개에서 후보 0, 엑스레이는 22분 상한에 멈춰
-  // 13만 9천 번(판 8,092개)에서 후보 0, 겹쳐 노리기는 판 43,752개에서 후보 1. 이 범위로 고친 뒤 다시 돌리지는 않았다
+  // 묶음 없음의 근거 숫자(docs/26 6절 「모양부터 짓는 판」·「끌어들이기·엑스레이의 주된 수순 기준」)를 낸 범위
   decoy: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
-  xray: { seeds: [1], boards: 200_000, last: 139_264 },
+  // 씨앗 1~5로 찾은 후보 32개. 씨앗 2~5는 시간 상한에 멈췄거나 지금과 다른 판 만들기로 만들어 씨앗으로 다시 낼 수 없어 판을 남긴다
+  xray: {
+    seeds: [],
+    boards: 0,
+    pool: [
+      "1k4K1/8/5R2/Rnr2Q2/8/b3q3/8/8",
+      "1n4R1/1rr3n1/1R6/B7/7P/8/8/1K4k1",
+      "1n6/N7/8/2K1n3/2B1RQ2/2bq4/4b3/1k6",
+      "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2",
+      "2n2r2/1nR5/1r6/4k3/2B5/1R5K/8/8",
+      "3K4/5B2/4R3/4r1r1/4bRp1/8/5bk1/8",
+      "3R1b2/5r1r/2K5/5R2/4B3/8/8/3nk3",
+      "3bQ3/8/2B1n1q1/3R3b/8/8/k4K2/8",
+      "4K3/7k/b7/2n3B1/8/3nQ3/5q2/R5b1",
+      "4b2R/7K/1r2r3/1k6/7n/4R3/3B4/8",
+      "4b3/2bqQ3/k7/8/4R3/n1R5/2n2K2/8",
+      "4k3/8/2Rb1rR1/2n5/7N/8/5r2/4K3",
+      "4k3/R7/8/r6r/8/n7/R4Bn1/K7",
+      "4nk2/8/4R3/R1r1b3/K3n3/8/8/8",
+      "5r2/1R2nrR1/4N3/1K2p3/8/8/1n5k/8",
+      "6b1/7k/5r2/6R1/8/K5n1/3B1q2/4Q3",
+      "7R/4r2r/k5Nb/8/8/1n3K1R/8/8",
+      "8/1R1rb3/3r4/N7/8/n7/k1n1R1K1/8",
+      "8/1Rnr2Q1/5K2/8/8/1n1r4/8/2k5",
+      "8/1n6/4r3/1K4k1/2B5/8/8/1Rn1rR2",
+      "8/3b2R1/4q3/3k4/4n3/6bQ/8/3K2N1",
+      "8/4Rb2/6k1/1R1rn3/1K6/8/8/8",
+      "8/4n1R1/1r2q1b1/8/1k3B2/4Q3/8/4K3",
+      "8/6R1/4r1r1/4BRb1/3K4/8/5n2/5k2",
+      "8/6R1/6rr/6n1/6R1/6b1/1B6/K2k3n",
+      "8/8/1bR5/6k1/1r6/3b4/2n5/1RK5",
+      "8/8/3K4/6Q1/3n3B/k3q2p/3b4/2nR4",
+      "8/K4k2/R2n4/8/3r4/8/1b3N2/n2R4",
+      "8/R1rb3K/2r5/3R4/4P3/3nB3/2k5/8",
+      "8/k2r4/8/p7/5R2/4K3/nR6/1b1q1Q2",
+      "R1n5/8/8/8/2r5/1k6/8/n1rRK3",
+      "bb6/8/2n1R1K1/8/2k1n3/8/r3r3/R3Q3",
+    ],
+  },
   battery: { seeds: [1, 2, 3, 4, 5, 6], boards: 200_000 },
 };
 
@@ -244,18 +284,56 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         );
       return;
     }
+    // 묶음 판들 가운데 하나라도 틀린 생각이 정답 아닌 수에 걸려야 한다(술어가 정답만 골라 내지 않음, `tactics-ideas.test.ts`)
+    const staticTactic = STATIC_TACTICS.find((s) => s === t);
+    const mistake = staticTactic ? TACTIC_MISTAKES[staticTactic] : undefined;
+    const elsewhere = new Set(
+      all.flatMap((c) => {
+        const pos = parseFen(c.fen);
+        return mistake &&
+          legalMoves(pos).some(
+            (m) => moveToSan(pos, m) !== c.solution && mistake.blind(pos, m),
+          )
+          ? [c.fen]
+          : [];
+      }),
+    );
+    progress(`${t} 틀린 생각이 정답 아닌 수에도 걸리는 후보 ${elsewhere.size}`);
+    const need = (cases: readonly TacticCandidate[]) =>
+      cases.some((c) => elsewhere.has(c.fen));
+    const needText = (cases: readonly TacticCandidate[]) =>
+      need(cases) ? "개념 짝 조건 지킴" : "개념 짝 조건 못 지킴";
     for (const n of [8, 7, 6, 5, 4]) {
       const r = selectSet(all, n);
       progress(
-        `${t} ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "후보 모자람"}`,
+        `${t} ${n}문제: ${r ? `지름길 ${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name}) · ${needText(r.cases)}` : "후보 모자람"}`,
       );
-      if (r?.ok) {
+      if (r?.ok && need(r.cases)) {
         for (const c of r.cases)
           progress(
             `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
           );
-        break;
+        return;
       }
     }
+    // 개념 짝 조건을 지킬 후보가 하나도 없으면 어떤 묶음도 고를 수 없다(모든 조합을 찾지 않는다, 후보가 많으면 오래 걸린다)
+    if (elsewhere.size === 0) {
+      progress(`${t} 개념 짝 조건을 지킬 후보가 없어 묶음을 고를 수 없음`);
+      return;
+    }
+    // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 두 조건을 지키는 가장 큰 묶음을 고른다(`searchSet`)
+    let found: ReturnType<typeof searchSet> = null;
+    for (let n = 4; n <= 8; n++) {
+      const r = searchSet(all, n, need);
+      progress(
+        `${t} 모든 조합 ${n}문제(지름길·개념 짝): ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "두 조건을 함께 지키는 묶음 없음"}`,
+      );
+      if (!r) break;
+      found = r;
+    }
+    for (const c of found?.cases ?? [])
+      progress(
+        `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+      );
   });
 });
