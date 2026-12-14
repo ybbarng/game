@@ -1,3 +1,4 @@
+import { TIMER_TEST_SEEDS } from "../src/cube/timer/test-seeds";
 import { installClock, no3d, pauseClock } from "./cube";
 import { expect, type Page, SAVE_SCREENSHOTS, test } from "./test";
 
@@ -24,18 +25,21 @@ async function phase(page: Page, value: string): Promise<void> {
 
 /**
  * 섞기 씨앗을 정해 둔다(타이머 갈고리 `__cubeTimerSeeds`, 차례로 돌려 쓴다). 3×3 무작위 상태 섞기는 씨앗에 따라
- * 몇 ms에서 1초 가까이 걸려(이 맥에서 씨앗 400개 가운데 가장 느린 것이 블라인드 1.08초), 무작위 씨앗이면 섞기를 기다리는 시험이 운에 따라 흔들렸다
- * (2026-12-14 CI). 1~4는 3×3·블라인드 모두 이 맥에서 20ms 안쪽이다.
+ * 몇 ms에서 1초 넘게 걸려(잰 값은 `src/cube/timer/test-seeds.test.ts`), 무작위 씨앗이면 섞기를 기다리는 시험이 운에 따라 흔들렸다
+ * (2026-12-14 CI). 씨앗 목록과 그 씨앗들이 짧게 끝나는지 지키는 단위 시험은 `src/cube/timer/test-seeds.ts`.
  */
 async function fixTimerSeeds(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as {
-      __cubeTestHooks?: boolean;
-      __cubeTimerSeeds?: number[];
-    };
-    w.__cubeTestHooks = true;
-    w.__cubeTimerSeeds = [1, 2, 3, 4];
-  });
+  await page.addInitScript(
+    (seeds) => {
+      const w = window as {
+        __cubeTestHooks?: boolean;
+        __cubeTimerSeeds?: number[];
+      };
+      w.__cubeTestHooks = true;
+      w.__cubeTimerSeeds = seeds;
+    },
+    [...TIMER_TEST_SEEDS],
+  );
 }
 
 /** 섞기가 나온 섞인 모습 그림(기다리는 동안의 흐린 그림이 아니라) */
