@@ -30,6 +30,7 @@ import {
   tilted,
 } from "./start-balance";
 import type { Tactic } from "./tactics";
+import { TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
   branchOf,
   candidateOf,
@@ -280,12 +281,31 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         );
       return;
     }
+    // 묶음 판들 가운데 하나라도 틀린 생각이 정답 아닌 수에 걸려야 한다(술어가 정답만 골라 내지 않음, `tactics-ideas.test.ts`)
+    const elsewhere = new Set(
+      all.flatMap((c) => {
+        const mistake = (TACTIC_MISTAKES as Partial<typeof TACTIC_MISTAKES>)[
+          t as keyof typeof TACTIC_MISTAKES
+        ];
+        const pos = parseFen(c.fen);
+        return mistake &&
+          legalMoves(pos).some(
+            (m) => moveToSan(pos, m) !== c.solution && mistake.blind(pos, m),
+          )
+          ? [c.fen]
+          : [];
+      }),
+    );
+    progress(`${t} 틀린 생각이 정답 아닌 수에도 걸리는 후보 ${elsewhere.size}`);
+    const need = (cases: readonly TacticCandidate[]) =>
+      cases.some((c) => elsewhere.has(c.fen));
     for (const n of [8, 7, 6, 5, 4]) {
       const r = selectSet(all, n);
+      const ok = !!r?.ok && need(r.cases);
       progress(
-        `${t} ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "후보 모자람"}`,
+        `${t} ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} ${ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "후보 모자람"}`,
       );
-      if (r?.ok) {
+      if (r && ok) {
         for (const c of r.cases)
           progress(
             `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
@@ -296,7 +316,7 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     // 하나씩 더하는 고르기가 못 찾으면 모든 조합으로 넷부터 늘려 가며 찾고, 기준을 지키는 가장 큰 묶음을 고른다(`searchSet`)
     let found: ReturnType<typeof searchSet> = null;
     for (let n = 4; n <= 8; n++) {
-      const r = searchSet(all, n);
+      const r = searchSet(all, n, need);
       progress(
         `${t} 모든 조합 ${n}문제: ${r ? `${r.worst.hits.toFixed(2)} 기준 안 (${r.worst.name})` : "기준을 지키는 묶음 없음"}`,
       );

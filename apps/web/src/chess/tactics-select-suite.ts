@@ -556,11 +556,13 @@ export function selectSet(
  * 후보에서 `n`문제 묶음을 모든 조합으로 찾는다(`selectSet`은 하나씩 더하는 고르기라 기준을 지키는 묶음이 있어도 못 찾을 수 있다).
  * 조건은 `selectSet`과 같다(대칭으로 같은 놓임·정답 수 없음, 한 갈래 절반 이하, 가장 센 지름길 기대값 n × 2/3 미만). 묶음에 문제를
  * 더하면 지름길이 맞히는 수는 줄지 않으므로, 기준에 닿았거나 지금까지 찾은 것보다 나쁜 부분 묶음은 더 넓히지 않는다. 가장 센 지름길
- * 기대값이 가장 작은 묶음(같으면 후보 차례로 먼저 찾은 것)을 돌려주고, 기준을 지키는 묶음이 없으면 null(2026-12-14 엑스레이)
+ * 기대값이 가장 작은 묶음(같으면 후보 차례로 먼저 찾은 것)을 돌려주고, 기준을 지키는 묶음이 없으면 null(2026-12-14 엑스레이).
+ * `need`는 묶음 전체가 지켜야 하는 다른 조건(예: 틀린 생각이 묶음 판들의 정답 아닌 수에도 걸림, `tactics-ideas.test.ts`)
  */
 export function searchSet(
   cands: readonly TacticCandidate[],
   n: number,
+  need: (cases: readonly TacticCandidate[]) => boolean = () => true,
 ): { cases: TacticCandidate[]; worst: { name: string; hits: number } } | null {
   const problems = cands.map(problemOf);
   const keysOf = cands.map((c) => [
@@ -584,7 +586,8 @@ export function searchSet(
     if (worst.hits >= (n * 2) / 3 || (best && worst.hits >= best.worst.hits))
       return;
     if (idx.length === n) {
-      best = { idx, worst };
+      if (need(idx.map((i) => cands[i] as TacticCandidate)))
+        best = { idx, worst };
       return;
     }
     for (let i = start; i < cands.length; i++) {

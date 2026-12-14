@@ -453,6 +453,30 @@ function xrayBoard(rand: Rand): Position | null {
   );
   if (twin === undefined) return null;
   board[twin] = `b${twinKind}` as Cell;
+  // 지키는 흑 기물과 노린 기물 사이가 한 칸 비었으면, 반쯤은 그 빈칸으로 갈 수 있는 백 기물(지키는 기물보다 싸고 노린 기물은 노리지
+  // 않음)을 둔다. 그 칸도 흑 기물 너머 백 기물이 지켜, 틀린 생각(흑 기물 너머 내 기물은 지킴으로 세지 않는다)이 정답 아닌 수에도
+  // 걸린다. 무작위로 둔 판 25개에서는 틀린 생각이 정답에만 걸려, 술어가 정답만 골라 내는지 시험(`tactics-ideas.test.ts`)할 수
+  // 없었다(2026-12-14)
+  const gap = step(target, dir, 1);
+  if (gap !== guardAt && board[gap] === "" && rand() < 0.5) {
+    const stepKind = pick(
+      rand,
+      (["R", "B", "N"] as const).filter(
+        (k) => WORTH[k] <= WORTH[guardKind as Piece] && roomFor(board, "w", k),
+      ),
+    );
+    if (stepKind) {
+      const from = pick(
+        rand,
+        squaresReaching(board, `w${stepKind}` as Cell, gap).filter(
+          (s) =>
+            !attacksAs(board, s, `w${stepKind}` as Cell).includes(target) &&
+            !betweenSquares(backAt, target).includes(s),
+        ),
+      );
+      if (from !== undefined) board[from] = `w${stepKind}` as Cell;
+    }
+  }
   return finish(board, rand, 1, WORTH[targetKind]);
 }
 
