@@ -865,8 +865,32 @@ test(
       path: info.outputPath("omok-study-forbidden-escape-trap.png"),
       fullPage: true,
     });
+    // 5~8번은 힌트로 풀고, 9번(금지 자리 M6이 장목)은 노린 자리 K6을 차지한다
+    for (let i = 0; i < 4; i++) {
+      await page.getByRole("button", { name: "다음 문제" }).click();
+      await page.getByRole("button", { name: "힌트" }).click();
+      await page.getByRole("button", { name: "여기 두기" }).click();
+      await expect(page.getByRole("status")).toHaveText(
+        "백이 다섯 번 안에 다섯을 못 만들어요!",
+      );
+    }
+    await page.getByRole("button", { name: "다음 문제" }).click();
+    await play("K6");
+    await expect(page.getByRole("status")).toHaveText(
+      "백이 다섯 번 안에 다섯을 못 만들어요!",
+    );
+    await expect(
+      page.getByText(/그 사가 다섯이 되는 M6은 흑에게 장목 금지라/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/흑이 어디에 두어도 M6은 흑의 다섯 자리가 되지 않아/),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("omok-study-forbidden-escape-overline.png"),
+      fullPage: true,
+    });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(set.getByText(/^4\/\d+$/)).toBeVisible();
+    await expect(set.getByText(/^9\/\d+$/)).toBeVisible();
   },
 );
 

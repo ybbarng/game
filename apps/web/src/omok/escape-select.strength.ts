@@ -116,7 +116,8 @@ describe.runIf(!env.SCENES && !env.PICKS)(
 
 describe.runIf(env.PICKS)("빠져나오기 장면 고르기: 묶음 고르기", () => {
   // 가르기 출력(`PICK`·`MIXED` 줄)에서 정답마다 방법 이름이 붙고(이기는 수·이름 없는 수가 없다), 노린 자리·금지 자리가 하나씩이며,
-  // 해설이 말하는 모양(꼴 바꾸기는 4·3, 거짓 금지는 사 없이 열린 셋 하나 이하)이 맞는 장면만 남긴다. 한 판에서는 장면 하나만.
+  // 금지 자리가 3·3이면 해설이 말하는 모양(꼴 바꾸기는 4·3, 거짓 금지는 사 없이 열린 셋 하나 이하)이 맞는 장면만 남긴다
+  // (장목·4·4도 남긴다. 2026-12-14부터 해설이 금지 이름에 맞게 말한다). 한 판에서는 장면 하나만.
   // 그 가운데 `SIZE`개 묶음마다 자리 겉모습 지름길(point-shortcut-suite.ts, 단위 시험과 같은 셈)의 가장 센 맞힘을 세어 작은 묶음을 찍는다.
   it("지름길 기준을 지키는 묶음을 찾는다", () => {
     const size = Number(env.SIZE ?? 8);
@@ -151,15 +152,20 @@ describe.runIf(env.PICKS)("빠져나오기 장면 고르기: 묶음 고르기", 
         return false;
       const board = boardFrom(r.black, r.white);
       const target = r.targets[0] as string;
-      if (shapeAt(board, target).openThrees.length < 2) return false;
-      for (const w of r.ways) {
-        const shape = shapeAt(placed(board, pointAt(w.at)), target);
-        if (w.ways.includes("reshape"))
-          if (fourCount(shape) !== 1 || shape.openThrees.length < 1)
-            return false;
-        if (w.ways.includes("pseudo"))
-          if (fourCount(shape) !== 0 || shape.openThrees.length > 1)
-            return false;
+      const afterAim = boardFrom(r.black, [...r.white, r.firsts[0] as string]);
+      // 해설(escape.ts)은 금지 이름(3·3·4·4·장목)과 바뀐 꼴(`releaseAt`)로 줄을 고른다. 3·3일 때만 4·3·거짓 금지 모양을
+      // 여기서 다시 센다(장목·4·4 판의 해설은 escape-explain.test.ts가 본다)
+      if (forbiddenReason(afterAim, pointAt(target), 1, "renju") === "3·3") {
+        if (shapeAt(board, target).openThrees.length < 2) return false;
+        for (const w of r.ways) {
+          const shape = shapeAt(placed(board, pointAt(w.at)), target);
+          if (w.ways.includes("reshape"))
+            if (fourCount(shape) !== 1 || shape.openThrees.length < 1)
+              return false;
+          if (w.ways.includes("pseudo"))
+            if (fourCount(shape) !== 0 || shape.openThrees.length > 1)
+              return false;
+        }
       }
       // 흑에게 금지가 없는 규칙(자유)이면 흑이 쉬어도 백이 정한 수 안에 못 이긴다(위협이 금지 때문이다)
       if (forcedWin(board, 2, "free", WITHIN).wins) return false;

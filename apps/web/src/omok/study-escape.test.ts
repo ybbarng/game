@@ -22,6 +22,7 @@ import {
   escapeScene,
   escapeWaysOf,
   escapeWrongText,
+  targetReason,
 } from "./escape";
 import {
   escapeSourceCount,
@@ -47,6 +48,11 @@ import { explainSolved, judgeMove, puzzleState, solutionOf } from "./study";
 type Escape = (typeof ESCAPE_PUZZLES)[number];
 
 const rows = ESCAPE_PUZZLES.map((p) => [p.id, p] as const);
+const byId = (id: string): Escape => {
+  const p = ESCAPE_PUZZLES.find((x) => x.id === id);
+  if (!p) throw new Error(`${id} 문제가 없다`);
+  return p;
+};
 const boardOf = (p: Escape): Cell[] => [...puzzleState(p).board];
 const recordOf = (p: Escape) =>
   PROOF.puzzles.find((r) => r.key === escapeKey(escapeScene(p)));
@@ -200,8 +206,8 @@ describe("해설이 말하는 사실", () => {
     },
   );
 
-  it.each(rows)(
-    "%s: 꼴 바꾸기 정답 뒤 금지 자리는 사 하나와 열린 셋(4·3), 거짓 금지 정답 뒤는 사 없이 열린 셋이 하나 이하다",
+  it.each(rows.filter(([, p]) => targetReason(p, boardOf(p)) === "3·3"))(
+    "%s: 금지 자리가 3·3이면 꼴 바꾸기 정답 뒤 그 자리는 사 하나와 열린 셋(4·3), 거짓 금지 정답 뒤는 사 없이 열린 셋이 하나 이하다",
     (_id, p) => {
       const board = boardOf(p);
       const groups = answersByWay(p, board);
@@ -221,6 +227,28 @@ describe("해설이 말하는 사실", () => {
       expect(groups.take).toEqual(p.answers.includes(p.aim) ? [p.aim] : []);
     },
   );
+
+  it.each(rows.filter(([, p]) => targetReason(p, boardOf(p)) === "장목"))(
+    "%s: 금지 자리가 장목이면 흑이 둘 수 있는 어느 수 뒤에도 흑 줄이 여섯 이상으로 남고, 정답은 노린 자리 차지뿐이며 해설이 그 까닭을 말한다",
+    (_id, p) => {
+      const board = boardOf(p);
+      for (const r of playable(board, 1, "renju")) {
+        if (r === pointAt(p.target)) continue;
+        const shape = shapeAt(placed(board, r, 1), p.target);
+        expect(shape.longest, pointName(r)).toBeGreaterThanOrEqual(6);
+        expect(shape.five, pointName(r)).toEqual([]);
+      }
+      expect(p.answers).toEqual([p.aim]);
+      expect(explainSolved(p)[1]).toContain(
+        `흑이 어디에 두어도 ${topic(p.target)} 흑의 다섯 자리가 되지 않아 금지가 풀리지 않아요.`,
+      );
+    },
+  );
+
+  it("묶음에 금지 자리가 3·3이 아닌 문제(장목)가 있다", () => {
+    const reasons = ESCAPE_PUZZLES.map((p) => targetReason(p, boardOf(p)));
+    expect(reasons).toContain("장목");
+  });
 
   it.each(rows)(
     "%s: 해설은 정답마다 그 방법 줄에 이름을 적고, 정답이 아닌 자리는 방법 줄에 적지 않는다",
@@ -430,11 +458,11 @@ describe("틀린 생각: 정답과 상관없이 정한 풀이는 정답을 고�
     expect(chances.map((c) => Math.round(c * 1000) / 1000)).toEqual(
       KNOWS_ALL_CHANCES,
     );
-    const last = ESCAPE_PUZZLES.at(-1) as Escape;
-    expect(labelled(last).find((m) => m.at === last.aim)?.ways).toEqual([
+    const eighth = byId("forbidden-escape-8");
+    expect(labelled(eighth).find((m) => m.at === eighth.aim)?.ways).toEqual([
       "take",
     ]);
-    expect(last.answers).not.toContain(last.aim);
+    expect(eighth.answers).not.toContain(eighth.aim);
   });
 
   it.each(
@@ -464,15 +492,16 @@ describe("틀린 생각: 정답과 상관없이 정한 풀이는 정답을 고�
   );
 
   it("정답이 모두 한 방법뿐이라 그 방법만 모르면 못 푸는 문제가 있다(8번, 꼴 바꾸기)", () => {
-    const last = ESCAPE_PUZZLES.at(-1) as Escape;
-    expect(missesOnly(last, "reshape")).toBe(0);
-    expect(missesOnly(last, "take")).toBeGreaterThan(0);
+    const eighth = byId("forbidden-escape-8");
+    expect(missesOnly(eighth, "reshape")).toBe(0);
+    expect(missesOnly(eighth, "take")).toBeGreaterThan(0);
   });
 
   it("「백 사의 줄을 미리 막는다」는 풀이(노린 자리 포함)는 묶음 문제의 3분의 2 넘게 맞히지 못한다", () => {
+    // 9번(장목)은 백 줄의 빈칸이 노린 자리뿐이라 이 풀이가 맞힌다
     const chances = ESCAPE_PUZZLES.map(blocksLine);
     expect(chances.map((c) => Math.round(c * 1000) / 1000)).toEqual([
-      0.333, 0.5, 0.5, 0.25, 0.5, 0.25, 0.5, 0,
+      0.333, 0.5, 0.5, 0.25, 0.5, 0.25, 0.5, 0, 1,
     ]);
     expect(
       guessMissesEnough(
@@ -493,6 +522,7 @@ const WAY_COUNTS: [number, number, number][] = [
   [1, 1, 3],
   [1, 2, 0],
   [0, 1, 0],
+  [1, 0, 0],
 ];
 
 describe("갈래: 방법별 정답 수", () => {
@@ -507,12 +537,12 @@ describe("갈래: 방법별 정답 수", () => {
 });
 
 /** 방법을 다 아는 풀이의 정답률(문제마다, 천분의 일까지). 판이나 술어가 바뀌면 다시 센다 */
-const KNOWS_ALL_CHANCES: number[] = [1, 1, 1, 0.889, 1, 0.417, 0.333, 0.143];
+const KNOWS_ALL_CHANCES: number[] = [1, 1, 1, 0.889, 1, 0.417, 0.333, 0.143, 1];
 
 describe("지름길", () => {
   it("정답 여럿을 세는 표는 공용 표와 이름이 같고, 정답이 하나면 공용 표와 같은 값을 낸다(두 정답이면 둘을 더한 값)", () => {
     expect(POINT_TABLE.names).toEqual(POINT_SHORTCUTS.names);
-    const p = ESCAPE_PUZZLES[ESCAPE_PUZZLES.length - 1] as Escape;
+    const p = byId("forbidden-escape-8");
     const problem = pointProblem(boardOf(p), p.answers.map(pointAt));
     const [a, b] = [0, problem.facts.length - 1];
     const one = POINT_SHORTCUTS.chances(problem.facts, a);
@@ -555,13 +585,15 @@ describe("연습 판정", () => {
       const board = boardOf(p);
       for (const name of p.answers)
         expect(judgeMove(p, board, pointAt(name), 0)).toBe("solved");
-      const near = fivePoints(placed(board, pointAt(p.aim), 2), 2, "renju");
+      const fives = fivePoints(placed(board, pointAt(p.aim), 2), 2, "renju");
+      // 두 칸 안(9번 장목 판은 금지 자리 바로 둘레가 다 차 있다)
+      const offsets = [-2, -1, 0, 1, 2];
       const asked = [
-        ...near.flatMap((t) => {
+        ...fives.flatMap((t) => {
           const [x, y] = [t % 15, Math.floor(t / 15)];
-          return [-1, 0, 1].flatMap((dx) =>
-            [-1, 0, 1].map((dy) => (y + dy) * 15 + x + dx),
-          );
+          return offsets
+            .filter((dx) => x + dx >= 0 && x + dx < 15)
+            .flatMap((dx) => offsets.map((dy) => (y + dy) * 15 + x + dx));
         }),
       ].filter(
         (at) =>
