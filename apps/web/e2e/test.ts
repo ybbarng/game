@@ -1,4 +1,10 @@
-import { test as base, type Locator, type Page } from "@playwright/test";
+import {
+  test as base,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
+import { diagnoseStall, watchCrash } from "./stall-diagnosis";
 
 export type { BrowserContext, Locator, Page } from "@playwright/test";
 export { expect } from "@playwright/test";
@@ -23,16 +29,43 @@ export const test = base.extend<{
     }
     await use(page);
   },
-  context: async ({ context, stardrawIntro }, use) => {
+  context: async ({ context, stardrawIntro, browserName }, use, testInfo) => {
     if (!stardrawIntro)
       await context.addInitScript(() => {
         (window as { __stardrawNoIntro?: boolean }).__stardrawNoIntro = true;
       });
-    for (const page of context.pages()) prepare(page);
-    context.on("page", prepare);
+    const chromium = browserName === "chromium";
+    const crashes: string[] = [];
+    const watch = (page: Page) => {
+      prepare(page);
+      if (chromium) watchCrash(page, crashes);
+    };
+    for (const page of context.pages()) watch(page);
+    context.on("page", watch);
     await use(context);
+    if (chromium && waitedOut(testInfo)) await diagnoseStall(context, testInfo);
+    if (crashes.length > 0)
+      await testInfo.attach("page-crash", {
+        body: crashes.join("\n"),
+        contentType: "text/plain",
+      });
   },
 });
+
+/**
+ * 기다리다 끝난 시험인지. 시험 제한 시간뿐 아니라 `expect`(기본 5초)·동작 제한 시간에 걸려 실패한 것도 넣는다:
+ * 렌더러가 `expect` 대기 중에 멈추면 시험 제한 시간 전에 「실패」로 끝난다. 문구는 Playwright 1.64의 것으로,
+ * `expect`는 제한 시간에 걸렸을 때만 「Timeout: 5000ms」 줄을, 동작은 「Timeout 5000ms exceeded」를 낸다
+ */
+function waitedOut(testInfo: TestInfo): boolean {
+  if (testInfo.status === "timedOut") return true;
+  return (
+    testInfo.status === "failed" &&
+    testInfo.errors.some((e) =>
+      /Timeout:\s+\d+ms|Timeout \d+ms exceeded/.test(e.message ?? ""),
+    )
+  );
+}
 
 /**
  * `E2E_CPU_SLOW=4`처럼 주면 기본 탭의 CPU를 그 배수만큼 느리게 한다(CDP, Chromium만). GPU 없는 느린 CI에서만

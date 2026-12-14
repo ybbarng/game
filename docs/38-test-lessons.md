@@ -29,6 +29,8 @@
 
 겉보기는 둘 다 시간 초과다. 단계마다 시각을 남기면 갈린다. 느리면 시험의 일을 줄이고, 멈추면 경합을 찾는다(처방이 정반대).
 
+- **멈춤·탭 죽음 진단이 남는 곳(2026-12-14)**: 제한 시간(시험 전체, 또는 `expect`·동작이 제한 시간에 걸려 낸 실패)에 걸린 화면 시험은 공용 틀(`e2e/stall-diagnosis.ts`)이 정리 전에 브라우저 프로세스·페이지 JS(`Runtime.evaluate("1")` 2초)·실제 프레임이 답하는지 잰다. 바쁜 페이지의 호출 스택은 남기지 않는다(`Debugger`를 탭마다 미리 켜 두면 CI 별 따기 시험이 실패했고, 멈춘 뒤에 켜면 처리되지 않는다. 그 파일 머리 주석). 탭이 죽으면 `page.on("crash")`·CDP `Inspector.targetCrashed` 시각을 남긴다. 둘 다 시험 출력의 `[e2e 진단]` 줄과 첨부 `stall-diagnosis`·`page-crash`(실패 산출물 `e2e-screenshots-<조각>`의 `test-results`, list 보고)에 있고, Chrome 로그(`DEBUG=pw:browser`)는 같은 산출물의 `browser-logs/stderr.log`에 있다(CI 화면 로그에서는 걸러 낸다. Playwright 작업자가 stderr를 시험 결과에 담아, 늘 올라가는 `test-times-e2e-*`의 e2e.json과 trace에도 실린다. 조각 하나에 약 100KB). 읽는 법: JS가 답하지 않으면 페이지 JS가 바쁘거나 렌더러가 멈춘 것, JS는 답하는데 프레임이 없으면 그리기가 멈춘 것, 둘 다 답하면 Playwright 쪽에서 멈춘 것이다. 계기는 PR #694 CI run 49215260649의 `stardraw-learn.spec.ts:11` 88초 멈춤(원인을 가리지 못함).
+
 ## 3. 부하 아래에서만 드러난다
 
 - 따로 240번 통과한 시험이 전체 시험과 함께 돌자 멈췄다. 고친 뒤에는 **전체 시험 두 벌을 동시에** 돌리며 반복한다.
