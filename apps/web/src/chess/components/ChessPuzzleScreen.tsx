@@ -23,6 +23,7 @@ import {
   type ChessPuzzle,
   type ChessPuzzleSet,
 } from "../puzzles";
+import { nextMove } from "../reveal";
 import { useChessSettings } from "../settings";
 import {
   defenseOffThread,
@@ -30,7 +31,6 @@ import {
   explainMatePuzzle,
   explainOutside,
   judgeMove,
-  nextMove,
   puzzleState,
   solutionMove,
 } from "../study";

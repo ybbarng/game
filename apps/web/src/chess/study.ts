@@ -10,11 +10,9 @@ import {
   KIND_NAMES,
   type Kind,
   kingOf,
-  legalFor,
   type Move,
   moveToSan,
   type Position,
-  PROMOTIONS,
   sameMove,
   sanToMove,
   squareName,
@@ -22,7 +20,6 @@ import {
 } from "@game/chess-engine";
 import { adviseWith } from "@/game/bot-runner";
 import { obj, ro, subj, topic, wa } from "@/lib/josa";
-import { nextAccepted } from "@/study/next-move";
 
 import { chessAdvisor } from "./advisor";
 import type { ChessPuzzle } from "./puzzles";
@@ -59,26 +56,6 @@ export function judgeMove(
     return sameMove(move, solutionMove(puzzle)) ? "next" : "wrong";
   // 세 수 문제의 가운데 수: 남은 수 안에 메이트가 되면 어느 수든 맞다.
   return forcesMateAfter(after, puzzle.mateIn - step - 1) ? "next" : "wrong";
-}
-
-/**
- * 정답 보기 뒤 보일 다음 수(`step`은 지금까지 둔 내 수). 첫 수는 문제의 정답 수, 그 뒤(메이트 문제)는 판정이 맞다고 하는 수 가운데
- * 바로 메이트하는 수가 있으면 그 수, 없으면 남은 수 안에 메이트가 되는 첫 수. 승급은 화면처럼 퀸만 본다
- */
-export function nextMove(
-  puzzle: ChessPuzzle,
-  state: ChessState,
-  step: number,
-): Move | null {
-  if (step === 0) return solutionMove(puzzle);
-  const moves = legalFor(state, 0).filter(
-    (m) => m.promotion === undefined || m.promotion === PROMOTIONS[0],
-  );
-  return nextAccepted(
-    moves,
-    (m) => judgeMove(puzzle, state, m, step),
-    (m) => isCheckmate(applyMove(state.position, m)),
-  );
 }
 
 /** 상대(흑)의 받는 수: 고수(화면용 `chessAdvisor`)가 가장 오래 버티는 수를 고른다. 같은 문제는 늘 같은 수 */

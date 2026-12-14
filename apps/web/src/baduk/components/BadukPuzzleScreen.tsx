@@ -23,6 +23,7 @@ import {
   LIFE_SHAPE_NAMES,
 } from "../puzzles";
 import { eyesJudgment, eyesQuestions } from "../race-eyes-quiz";
+import { nextMove } from "../reveal";
 import {
   defenseFor,
   isPlayOutRace,
@@ -30,7 +31,6 @@ import {
   judgeMove,
   judgeRaceApply,
   koPointOf,
-  nextMove,
   PUZZLE_SIZE,
   puzzleState,
   type RaceWrong,

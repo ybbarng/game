@@ -24,12 +24,12 @@ import {
   type OmokPuzzle,
   type OmokPuzzleSet,
 } from "../puzzles";
+import { nextMove } from "../reveal";
 import {
   explainMarks,
   explainSolved,
   judgeMove,
   meOf,
-  nextMove,
   puzzleState,
   replyFor,
   STONE_NAME,

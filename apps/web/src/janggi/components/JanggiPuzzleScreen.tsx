@@ -23,6 +23,7 @@ import {
   type JanggiPuzzle,
   type JanggiPuzzleSet,
 } from "../puzzles";
+import { nextMove } from "../reveal";
 import { useJanggiSettings } from "../settings";
 import {
   defenseOffThread,
@@ -32,7 +33,6 @@ import {
   endgameVerdict,
   explainSolved,
   judgeMove,
-  nextMove,
   parseMove,
   puzzleState,
 } from "../study";

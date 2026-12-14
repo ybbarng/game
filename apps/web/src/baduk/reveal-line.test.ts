@@ -3,13 +3,8 @@ import { type BadukState, step } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
 import { BADUK_PUZZLE_SETS } from "./puzzles";
-import {
-  defenseFor,
-  judgeMove,
-  nextMove,
-  puzzleState,
-  solutionOf,
-} from "./study";
+import { nextMove } from "./reveal";
+import { defenseFor, judgeMove, puzzleState, solutionOf } from "./study";
 
 /*
  * 「정답 보기」를 누른 뒤 화면이 매 수 보이는 수(`nextMove`)만 따라 두어도 여러 수 문제를 끝까지 푸는지 본다.

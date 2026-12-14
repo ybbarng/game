@@ -15,11 +15,11 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
+import { nextMove } from "./reveal";
 import {
   defenseFor,
   explainMate,
   judgeMove,
-  nextMove,
   puzzleState,
   solutionMove,
 } from "./study";

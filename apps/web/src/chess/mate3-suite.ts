@@ -13,13 +13,8 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
-import {
-  defenseFor,
-  judgeMove,
-  nextMove,
-  puzzleState,
-  solutionMove,
-} from "./study";
+import { nextMove } from "./reveal";
+import { defenseFor, judgeMove, puzzleState, solutionMove } from "./study";
 
 /*
  * 세 수 메이트 문제 확인(docs/23). 읽는 수가 많아 study.test.ts와 나누고, 문제를 둘로 갈라

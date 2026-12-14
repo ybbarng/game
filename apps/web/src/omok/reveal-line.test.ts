@@ -3,7 +3,8 @@ import { type OmokState, step } from "@game/omok-engine";
 import { describe, expect, it } from "vitest";
 
 import { OMOK_PUZZLE_SETS } from "./puzzles";
-import { judgeMove, nextMove, puzzleState, replyFor } from "./study";
+import { nextMove } from "./reveal";
+import { judgeMove, puzzleState, replyFor } from "./study";
 
 /*
  * 「정답 보기」를 누른 뒤 화면이 매 수 보이는 자리(`nextMove`)만 따라 두어도 여러 수 공격 문제를 끝까지 푸는지 본다.
