@@ -135,6 +135,15 @@ export function lineTells(
         f.from === shape?.helper &&
         (f.to === move.from || between(f.from, f.to).includes(move.from))
       );
+    // 엑스레이: 흑이 정답 칸을 되잡으면 흑 기물 너머 같은 줄의 그 백 기물(`by`)이 다시 잡는 수. 다른 백 기물이 되잡는 수는 치지
+    // 않는다(해설은 그 기물이 다시 잡는다고 말하는데, 예전에는 Rxe4+ Rxe4 뒤 퀸이 되잡는 Qxe4+를 주된 수순으로 보였다, 2026-12-14)
+    if (tactic === "xray")
+      return (
+        !!shape &&
+        reply.to === move.to &&
+        f.from === shape.by &&
+        f.to === move.to
+      );
     if (tactic === "decoy") {
       if (!shape || reply.to !== move.to) return false;
       // 받기마다 한 번만 센다(백의 수마다 부른다)

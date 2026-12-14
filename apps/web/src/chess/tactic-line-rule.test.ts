@@ -1,13 +1,23 @@
 // 주된 수순 기준(`tacticLine`)이 끌어들이기·엑스레이의 정의대로 세는지 본다(docs/26 6절 「끌어들이기·엑스레이의 주된 수순 기준」).
-import { legalMoves, type Move, moveToSan, parseFen } from "@game/chess-engine";
+import {
+  applyMove,
+  legalMoves,
+  type Move,
+  moveToSan,
+  type Position,
+  parseFen,
+} from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
-import { tacticLine } from "./tactic-gain";
+import { lineTells, tacticLine } from "./tactic-gain";
 import { type Tactic, tacticsOf } from "./tactics";
+
+const sanMove = (pos: Position, san: string) =>
+  legalMoves(pos).find((m) => moveToSan(pos, m) === san) as Move;
 
 function lineOf(fen: string, san: string, tactic: Tactic) {
   const pos = parseFen(`${fen} w - - 0 30`);
-  const move = legalMoves(pos).find((m) => moveToSan(pos, m) === san) as Move;
+  const move = sanMove(pos, san);
   expect(tacticsOf(pos, move).map((s) => s.tactic)).toContain(tactic);
   return tacticLine(pos, move, tactic);
 }
@@ -24,6 +34,17 @@ describe("끌어들이기·엑스레이의 주된 수순 기준", () => {
     const found = lineOf("4R3/4r2k/8/R3n3/8/8/8/7K", "Rxe5", "xray");
     expect(found.missing).toEqual([]);
     expect(found.line?.slice(0, 2)).toEqual(["Rxe5", "Rxe5"]);
+  });
+
+  it("엑스레이: 흑이 되잡으면 흑 룩 너머 e2의 백 룩이 다시 잡는 수만 전술이 말하는 수다(g4 퀸이 되잡는 수는 아니다)", () => {
+    const pos = parseFen("8/8/8/1K2k3/R3b1Q1/4r3/n1r1Rq2/6b1 w - - 0 30");
+    const move = sanMove(pos, "Rxe4+");
+    const after = applyMove(pos, move);
+    const reply = sanMove(after, "Rxe4");
+    const next = applyMove(after, reply);
+    const tells = lineTells(pos, move, "xray");
+    expect(tells(reply, sanMove(next, "Rxe4+"))).toBe(true);
+    expect(tells(reply, sanMove(next, "Qxe4+"))).toBe(false);
   });
 
   it("엑스레이: 잡은 기물이 폰이라 받기 직후 폰 둘에 못 미치면 되잡지 않는 받기도 따로 세지 않는다", () => {
