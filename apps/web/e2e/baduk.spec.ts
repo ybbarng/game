@@ -57,20 +57,27 @@ async function placeAt(page: Page, name: string, touch: boolean) {
   } else await page.mouse.click(px, py);
 }
 
-/** 자리 이름("E5")을 둔다. 손가락은 그 자리를 이미 겨눴으면(정답 보기가 겨눠 둔 첫 수) 한 번, 아니면 겨누고 다시 눌러 둔다 */
-async function placeAimed(page: Page, name: string, touch: boolean) {
-  const x = COLUMNS.indexOf(name[0] as string);
-  const y = SIZE - Number(name.slice(1));
-  const aimed = await board(page).getAttribute("data-aim");
-  if (!touch || aimed !== String(y * SIZE + x))
-    return placeAt(page, name, touch);
+/** 자리 이름("E5")의 판 자리 번호 */
+const indexOfName = (name: string) =>
+  (SIZE - Number(name.slice(1))) * SIZE + COLUMNS.indexOf(name[0] as string);
+
+/** 자리 이름("E5")을 한 번 누른다(마우스는 클릭, 손가락은 탭) */
+async function pressPoint(page: Page, name: string, touch: boolean) {
   const box = await board(page).boundingBox();
   if (!box) throw new Error("판이 안 보인다");
   const unit = box.width / VIEW;
-  await page.touchscreen.tap(
-    box.x + (x + PAD) * unit,
-    box.y + (y + PAD) * unit,
-  );
+  const px = box.x + (COLUMNS.indexOf(name[0] as string) + PAD) * unit;
+  const py = box.y + (SIZE - Number(name.slice(1)) + PAD) * unit;
+  if (touch) await page.touchscreen.tap(px, py);
+  else await page.mouse.click(px, py);
+}
+
+/** 자리 이름("E5")을 둔다. 손가락은 그 자리를 이미 겨눴으면(정답 보기가 보인 자리) 한 번, 아니면 겨누고 다시 눌러 둔다 */
+async function placeAimed(page: Page, name: string, touch: boolean) {
+  const aimed = await board(page).getAttribute("data-aim");
+  if (!touch || aimed !== String(indexOfName(name)))
+    return placeAt(page, name, touch);
+  await pressPoint(page, name, touch);
 }
 
 /** 빈 자리 하나에 내 돌을 둔다 */
@@ -857,7 +864,7 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
 });
 
 test(
-  "바둑 수 배우기: 축에서 「정답 보기」를 누르면 백이 받은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 따낸다",
+  "바둑 수 배우기: 축에서 「정답 보기」를 누르면 백이 받은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 따내고, 다른 자리는 겨누거나 두지 않는다",
   { tag: "@no-phone-landscape" },
   async ({ page }, info) => {
     const touch = info.project.name.startsWith("phone");
@@ -880,7 +887,31 @@ test(
           path: info.outputPath("baduk-reveal-second.png"),
         });
       const name = (await ring.getAttribute("data-hint")) as string;
-      await placeAimed(page, name, touch);
+      if (i === 1) {
+        // 보인 자리가 아닌 빈 자리를 누르거나 화살표로 옮겨도 그 자리를 겨누거나 두지 않는다.
+        // 겨눔은 보인 자리에 남고, 「여기 두기」는 보인 자리에 둔다
+        let other = "";
+        for (const p of ["J9", "A9", "J1", "A1"])
+          if (
+            p !== name &&
+            (await page.locator(`[data-point="${p}"]`).count()) === 0
+          ) {
+            other = p;
+            break;
+          }
+        await pressPoint(page, other, touch);
+        await expect(page.locator(`[data-point="${other}"]`)).toHaveCount(0);
+        await expect(board(page)).toHaveAttribute(
+          "data-aim",
+          String(indexOfName(name)),
+        );
+        await board(page).press("ArrowLeft");
+        await expect(board(page)).toHaveAttribute(
+          "data-aim",
+          String(indexOfName(name)),
+        );
+        await page.getByRole("button", { name: "여기 두기" }).click();
+      } else await placeAimed(page, name, touch);
       await expect(page.locator(`[data-point="${name}"]`)).toHaveAttribute(
         "data-stone",
         "black",

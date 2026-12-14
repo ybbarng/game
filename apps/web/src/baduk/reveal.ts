@@ -18,14 +18,15 @@ import {
 } from "./study";
 
 /*
- * 정답 보기 뒤 보일 다음 수. 판정 파일(study.ts)은 bench 기록이 소스 지문으로 묶어 두어,
- * 판정을 쓰기만 하는 이 함수는 따로 둔다.
+ * 판정 파일(study.ts)은 bench가 남긴 수상전 확인 기록과 함께 그 파일 내용의 해시로 확인된다.
+ * 판정을 쓰기만 하는 이 함수를 그 파일에 넣으면 판정이 그대로여도 기록 확인 시험이 실패해 따로 둔다.
  */
 
 /**
  * 정답 보기 뒤 보일 다음 수(`step`은 지금까지 둔 흑 수). 첫 수는 문제의 정답 자리, 그 뒤는 판정이 맞다고 하는 수 가운데
  * 노리는 무리를 바로 따내는 수가 있으면 그 수, 없으면 첫 수. 후보 차례는
- * 수상전은 정한 자리, 끝내기는 판정이 읽은 가장 좋은 수, 팻감 쓰기는 패 자리, 잡기는 노리는 무리의 활로부터 나머지 빈 자리까지다
+ * 수상전은 정한 자리, 팻감 쓰기는 패 자리, 잡기는 노리는 무리의 활로부터 나머지 빈 자리까지다.
+ * 끝내기는 판정이 읽은 가장 좋은 수다
  */
 export function nextMove(
   puzzle: BadukPuzzle,
@@ -34,25 +35,28 @@ export function nextMove(
 ): number | null {
   if (step === 0) return solutionOf(puzzle);
   const legal = legalPoints(state);
+  if (puzzle.kind === "endgame")
+    // 끝내기의 뒤 수는 판정이 이 읽기의 가장 좋은 수만 맞다고 한다(두 곳 밖의 잇는 수·따내는 수도 든다).
+    // 후보마다 판정하면 같은 읽기를 되풀이하므로 그 수를 바로 고른다
+    return (
+      solveEndgame(state.board, endgameArea(puzzle, state), 1).best.find(
+        (m): m is number => m !== null && legal.includes(m),
+      ) ?? null
+    );
   const targets = targetsOf(puzzle);
   const candidates =
     puzzle.kind === "race"
       ? raceProblem(puzzle).area.filter((p) => legal.includes(p))
-      : puzzle.kind === "endgame"
-        ? // 판정과 같은 읽기(두 곳 밖의 잇는 수·따내는 수도 든다)
-          solveEndgame(state.board, endgameArea(puzzle, state), 1)
-            .best.filter((m): m is number => m !== null)
-            .filter((p) => legal.includes(p))
-        : puzzle.kind === "kofight"
-          ? [koPointOf(puzzle)].filter((p) => legal.includes(p))
-          : [
-              ...new Set([
-                ...targets.flatMap((t) =>
-                  state.board[t] === 2 ? groupOf(state.board, t).liberties : [],
-                ),
-                ...legal,
-              ]),
-            ].filter((p) => legal.includes(p));
+      : puzzle.kind === "kofight"
+        ? [koPointOf(puzzle)].filter((p) => legal.includes(p))
+        : [
+            ...new Set([
+              ...targets.flatMap((t) =>
+                state.board[t] === 2 ? groupOf(state.board, t).liberties : [],
+              ),
+              ...legal,
+            ]),
+          ].filter((p) => legal.includes(p));
   return nextAccepted(
     candidates,
     (m) => judgeMove(puzzle, state, m, step),
