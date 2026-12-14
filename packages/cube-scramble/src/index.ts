@@ -90,19 +90,36 @@ export const RANDOM_MOVE_LENGTH: Record<4 | 5 | 6 | 7, number> = {
   7: 100,
 };
 
-export function scramble(event: ScrambleEvent, seed: number): Scramble {
+export interface ScrambleOptions {
+  /**
+   * 3×3·블라인드 해 탐색에 그대로 넘긴다(`solve3x3`의 `shouldStop`, 탐색 마디 1024개마다 불린다).
+   * 시험은 불린 횟수로 기기 속도와 무관하게 탐색량을 잰다. 넘기지 않으면 탐색은 세지도 묻지도 않는다.
+   */
+  shouldStop?: (() => boolean) | undefined;
+}
+
+export function scramble(
+  event: ScrambleEvent,
+  seed: number,
+  options: ScrambleOptions = {},
+): Scramble {
   const rng = createRng(seed);
+  const stop = options.shouldStop;
   switch (event) {
     case "222":
       return { event, text: scramble222(rng), official: true };
     case "333":
-      return { event, text: scramble333(rng), official: true };
+      return { event, text: scramble333(rng, undefined, stop), official: true };
     case "333bf": {
       // 대회 프로그램처럼 방향 돌리기를 먼저 고르고, 섞기 마지막 수가 그 첫 수와 같은 축이
       // 되지 않게 해를 찾는다(겹치면 방향 돌리기와 합쳐져 섞기가 헛돈다)
       const orientation = randomOrientation(rng);
       const first = orientation[0];
-      const text = scramble333(rng, first ? orientationAxis(first) : undefined);
+      const text = scramble333(
+        rng,
+        first ? orientationAxis(first) : undefined,
+        stop,
+      );
       return { event, text: [text, ...orientation].join(" "), official: true };
     }
     case "444":
@@ -249,7 +266,11 @@ export function solvableWithin(facelets: string, n: number): boolean {
  * 3×3 무작위 상태 섞기. `lastAxisNot`을 주면 섞기 마지막 수가 그 축(면과 맞은편 면)이 되지 않는다
  * (섞기 마지막 수 = 해 첫 수의 거꾸로라서 해 탐색에서 첫 수를 막는다).
  */
-function scramble333(rng: RngState, lastAxisNot?: "U" | "R" | "F"): string {
+function scramble333(
+  rng: RngState,
+  lastAxisNot?: "U" | "R" | "F",
+  shouldStop?: () => boolean,
+): string {
   for (;;) {
     const facelets = cubieToFacelets(randomCube333(rng));
     if (solvableWithin(facelets, MAX_333_TRIVIAL)) continue;
@@ -257,6 +278,7 @@ function scramble333(rng: RngState, lastAxisNot?: "U" | "R" | "F"): string {
       solve3x3(facelets, {
         maxLength: MAX_333_LENGTH,
         ...(lastAxisNot ? { firstAxisNot: lastAxisNot } : {}),
+        ...(shouldStop ? { shouldStop } : {}),
       }),
     );
   }
