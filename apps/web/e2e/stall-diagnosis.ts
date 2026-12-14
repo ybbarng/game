@@ -129,7 +129,7 @@ async function diagnosePage(page: Page, index: number): Promise<string> {
 }
 
 /**
- * 제한 시간에 걸린 시험의 정리 단계에서 부른다. 브라우저 프로세스(`Browser.getVersion`)와 탭마다 JS·프레임이
+ * 제한 시간(시험·`expect`·동작)에 걸린 시험의 정리 단계에서 부른다. 브라우저 프로세스(`Browser.getVersion`)와 탭마다 JS·프레임이
  * 답하는지 재서 `stall-diagnosis` 첨부와 출력으로 남긴다. JS가 답하지 않으면 페이지 JS가 바쁘거나 렌더러가 멈춘
  * 것이고, JS는 답하는데 프레임이 없으면 그리기가 멈춘 것이고, 둘 다 답하면 Playwright 쪽(동작 대기·기록)에서
  * 멈춘 것이다
@@ -138,7 +138,9 @@ export async function diagnoseStall(
   context: BrowserContext,
   testInfo: TestInfo,
 ): Promise<void> {
-  const lines = [`${new Date().toISOString()} 제한 시간에 걸린 시험 진단`];
+  const lines = [
+    `${new Date().toISOString()} 제한 시간에 걸린 시험 진단(${testInfo.status})`,
+  ];
   const browser = context.browser();
   if (browser) {
     const version = await timed(
