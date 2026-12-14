@@ -187,7 +187,7 @@ function ReadingQuizView({
   const solve = useChessStudyProgress((s) => s.solve);
   const miss = useChessStudyProgress((s) => s.miss);
   const answers = readingAnswers(quiz);
-  // 「정답 보기」를 누른 뒤 맞힌 것은 푼 것으로 치지 않는다. usePuzzleRun의 `shown`은 「다시 하기」(restart)에서 지워지므로,
+  // 「정답 보기」를 누른 뒤 맞힌 것은 푼 것으로 치지 않는다. usePuzzleRun의 `revealed`는 「다시 하기」(restart)에서 지워지므로,
   // 정답을 본 뒤 다시 하기를 눌러 맞혀도 푼 것으로 세지 않게 이 화면에서 따로 남긴다
 
   const helped = useRef(false);
@@ -206,7 +206,7 @@ function ReadingQuizView({
   const { status, state: picked } = run;
   const choices = quiz.choices ?? [];
   const nextId = set.quizzes[index + 1]?.id ?? null;
-  const revealed = run.shown !== null;
+  const revealed = run.revealed;
   const name = ASK_NAME[quiz.ask.kind];
   const solvedName = name || (picked ?? "");
 

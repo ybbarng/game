@@ -1,0 +1,1579 @@
+{
+  "source": "faf15413eeee4d53",
+  "groups": {
+    "one": [
+      {
+        "key": "R/0",
+        "rule": "score",
+        "positions": 3762,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "R/1",
+        "rule": "score",
+        "positions": 32829,
+        "wins": 438,
+        "longest": 1,
+        "longestBoard": "14hK 24hA 26cR 84cK",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "R/2",
+        "rule": "score",
+        "positions": 123558,
+        "wins": 3994,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 16cR 34hA 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "C/0",
+        "rule": "score",
+        "positions": 4914,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "C/1",
+        "rule": "score",
+        "positions": 40107,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "C/2",
+        "rule": "score",
+        "positions": 142728,
+        "wins": 43,
+        "longest": 1,
+        "longestBoard": "25hA 34hK 35hA 44cC 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "N/0",
+        "rule": "score",
+        "positions": 4590,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "N/1",
+        "rule": "score",
+        "positions": 38595,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "N/2",
+        "rule": "score",
+        "positions": 140817,
+        "wins": 210,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 15hA 24hA 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "E/0",
+        "rule": "score",
+        "positions": 4662,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "E/1",
+        "rule": "score",
+        "positions": 39081,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "E/2",
+        "rule": "score",
+        "positions": 142227,
+        "wins": 88,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 24hA 65cE 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "P/0",
+        "rule": "score",
+        "positions": 3270,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 10044,
+        "mismatches": 0
+      },
+      {
+        "key": "P/1",
+        "rule": "score",
+        "positions": 27300,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 79056,
+        "mismatches": 0
+      },
+      {
+        "key": "P/2",
+        "rule": "score",
+        "positions": 98943,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 69552,
+        "mismatches": 0
+      },
+      {
+        "key": "R/0",
+        "rule": "forbidden",
+        "positions": 3762,
+        "wins": 3762,
+        "longest": 7,
+        "longestBoard": "15hK 81cR 84cK",
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "R/1",
+        "rule": "forbidden",
+        "positions": 32829,
+        "wins": 32829,
+        "longest": 13,
+        "longestBoard": "15hK 24hA 84cK 94cR",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "R/2",
+        "rule": "forbidden",
+        "positions": 123558,
+        "wins": 59499,
+        "longest": 23,
+        "longestBoard": "16hA 24hK 34hA 41cR 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "C/0",
+        "rule": "forbidden",
+        "positions": 4914,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "C/1",
+        "rule": "forbidden",
+        "positions": 40107,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "C/2",
+        "rule": "forbidden",
+        "positions": 142728,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "N/0",
+        "rule": "forbidden",
+        "positions": 4590,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "N/1",
+        "rule": "forbidden",
+        "positions": 38595,
+        "wins": 156,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 24hA 85cK",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "N/2",
+        "rule": "forbidden",
+        "positions": 140817,
+        "wins": 1206,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 15hA 24hA 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "E/0",
+        "rule": "forbidden",
+        "positions": 4662,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 14256,
+        "mismatches": 0
+      },
+      {
+        "key": "E/1",
+        "rule": "forbidden",
+        "positions": 39081,
+        "wins": 100,
+        "longest": 1,
+        "longestBoard": "14hK 24hA 54cE 85cK",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "E/2",
+        "rule": "forbidden",
+        "positions": 142227,
+        "wins": 734,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 24hA 65cE 84cK",
+        "checked": 97776,
+        "mismatches": 0
+      },
+      {
+        "key": "P/0",
+        "rule": "forbidden",
+        "positions": 3270,
+        "wins": 66,
+        "longest": 5,
+        "longestBoard": "24hK 44cP 84cK",
+        "checked": 10044,
+        "mismatches": 0
+      },
+      {
+        "key": "P/1",
+        "rule": "forbidden",
+        "positions": 27300,
+        "wins": 186,
+        "longest": 5,
+        "longestBoard": "15hK 25hA 34cP 84cK",
+        "checked": 79056,
+        "mismatches": 0
+      },
+      {
+        "key": "P/2",
+        "rule": "forbidden",
+        "positions": 98943,
+        "wins": 486,
+        "longest": 5,
+        "longestBoard": "15hK 25hA 33cP 34hA 85cK",
+        "checked": 69552,
+        "mismatches": 0
+      }
+    ],
+    "pair0": [
+      {
+        "key": "R+R/0",
+        "rule": "score",
+        "positions": 129210,
+        "wins": 125380,
+        "longest": 9,
+        "longestBoard": "14hK 91cR 92cR 95cK",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/0",
+        "rule": "score",
+        "positions": 341565,
+        "wins": 291516,
+        "longest": 25,
+        "longestBoard": "26hK 36cC 86cR 04cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/0",
+        "rule": "score",
+        "positions": 319557,
+        "wins": 299061,
+        "longest": 17,
+        "longestBoard": "14hK 95cK 01cR 08cN",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/0",
+        "rule": "score",
+        "positions": 324669,
+        "wins": 308216,
+        "longest": 17,
+        "longestBoard": "14cE 34hK 81cR 85cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/0",
+        "rule": "score",
+        "positions": 227205,
+        "wins": 185895,
+        "longest": 25,
+        "longestBoard": "15hK 41cR 79cP 84cK",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "R+A/0",
+        "rule": "score",
+        "positions": 31914,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "C+C/0",
+        "rule": "score",
+        "positions": 220383,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/0",
+        "rule": "score",
+        "positions": 409287,
+        "wins": 1989,
+        "longest": 1,
+        "longestBoard": "11cC 15hK 21cN 84cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/0",
+        "rule": "score",
+        "positions": 415929,
+        "wins": 132,
+        "longest": 1,
+        "longestBoard": "24hK 34cC 42cE 84cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/0",
+        "rule": "score",
+        "positions": 291645,
+        "wins": 320,
+        "longest": 3,
+        "longestBoard": "14hK 34cP 84cK 95cC",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/0",
+        "rule": "score",
+        "positions": 40878,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "N+N/0",
+        "rule": "score",
+        "positions": 192465,
+        "wins": 318,
+        "longest": 1,
+        "longestBoard": "14hK 36cN 54cN 84cK",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/0",
+        "rule": "score",
+        "positions": 391392,
+        "wins": 374,
+        "longest": 1,
+        "longestBoard": "14hK 36cN 74cE 84cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/0",
+        "rule": "score",
+        "positions": 274296,
+        "wins": 150334,
+        "longest": 33,
+        "longestBoard": "14hK 71cP 95cK 08cN",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/0",
+        "rule": "score",
+        "positions": 38295,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/0",
+        "rule": "score",
+        "positions": 198711,
+        "wins": 106,
+        "longest": 1,
+        "longestBoard": "14hK 47cE 74cE 84cK",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/0",
+        "rule": "score",
+        "positions": 278754,
+        "wins": 161052,
+        "longest": 35,
+        "longestBoard": "16hK 35cE 79cP 84cK",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/0",
+        "rule": "score",
+        "positions": 38907,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/0",
+        "rule": "score",
+        "positions": 97047,
+        "wins": 34587,
+        "longest": 37,
+        "longestBoard": "16hK 72cP 79cP 84cK",
+        "checked": 61488,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/0",
+        "rule": "score",
+        "positions": 27633,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 80352,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/0",
+        "rule": "score",
+        "positions": 1692,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 4536,
+        "mismatches": 0
+      },
+      {
+        "key": "R+R/0",
+        "rule": "forbidden",
+        "positions": 129210,
+        "wins": 129210,
+        "longest": 5,
+        "longestBoard": "15hK 41cR 81cR 84cK",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/0",
+        "rule": "forbidden",
+        "positions": 341565,
+        "wins": 341565,
+        "longest": 9,
+        "longestBoard": "15hK 41cR 45cC 84cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/0",
+        "rule": "forbidden",
+        "positions": 319557,
+        "wins": 319557,
+        "longest": 9,
+        "longestBoard": "15hK 91cR 94cK 95cN",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/0",
+        "rule": "forbidden",
+        "positions": 324669,
+        "wins": 324669,
+        "longest": 9,
+        "longestBoard": "15hK 91cR 94cK 95cE",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/0",
+        "rule": "forbidden",
+        "positions": 227205,
+        "wins": 227205,
+        "longest": 9,
+        "longestBoard": "15hK 65cP 84cK 91cR",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "R+A/0",
+        "rule": "forbidden",
+        "positions": 31914,
+        "wins": 31914,
+        "longest": 9,
+        "longestBoard": "15hK 81cR 84cK 85cA",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "C+C/0",
+        "rule": "forbidden",
+        "positions": 220383,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/0",
+        "rule": "forbidden",
+        "positions": 409287,
+        "wins": 406731,
+        "longest": 33,
+        "longestBoard": "15hK 36cC 84cK 91cN",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/0",
+        "rule": "forbidden",
+        "positions": 415929,
+        "wins": 413011,
+        "longest": 47,
+        "longestBoard": "26hK 27cE 36cC 84cK",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/0",
+        "rule": "forbidden",
+        "positions": 291645,
+        "wins": 212321,
+        "longest": 45,
+        "longestBoard": "15hK 51cP 69cC 84cK",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/0",
+        "rule": "forbidden",
+        "positions": 40878,
+        "wins": 21654,
+        "longest": 33,
+        "longestBoard": "15hK 24cC 84cA 94cK",
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "N+N/0",
+        "rule": "forbidden",
+        "positions": 192465,
+        "wins": 192399,
+        "longest": 23,
+        "longestBoard": "15hK 84cK 94cN 01cN",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/0",
+        "rule": "forbidden",
+        "positions": 391392,
+        "wins": 391236,
+        "longest": 25,
+        "longestBoard": "15cE 25hK 84cK 01cN",
+        "checked": 248994,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/0",
+        "rule": "forbidden",
+        "positions": 274296,
+        "wins": 239079,
+        "longest": 25,
+        "longestBoard": "15hK 79cP 81cN 84cK",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/0",
+        "rule": "forbidden",
+        "positions": 38295,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/0",
+        "rule": "forbidden",
+        "positions": 198711,
+        "wins": 198585,
+        "longest": 29,
+        "longestBoard": "14hK 24cE 94cK 02cE",
+        "checked": 118242,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/0",
+        "rule": "forbidden",
+        "positions": 278754,
+        "wins": 242727,
+        "longest": 31,
+        "longestBoard": "12cE 25hK 29cP 84cK",
+        "checked": 181656,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/0",
+        "rule": "forbidden",
+        "positions": 38907,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 112752,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/0",
+        "rule": "forbidden",
+        "positions": 97047,
+        "wins": 72348,
+        "longest": 29,
+        "longestBoard": "15hK 61cP 71cP 84cK",
+        "checked": 61488,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/0",
+        "rule": "forbidden",
+        "positions": 27633,
+        "wins": 449,
+        "longest": 5,
+        "longestBoard": "24hK 44cP 84cK 86cA",
+        "checked": 80352,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/0",
+        "rule": "forbidden",
+        "positions": 1692,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 4536,
+        "mismatches": 0
+      }
+    ],
+    "pair1": [
+      {
+        "key": "R+R/1",
+        "rule": "score",
+        "positions": 1159995,
+        "wins": 1130317,
+        "longest": 17,
+        "longestBoard": "14hK 21cR 24hA 81cR 84cK",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/1",
+        "rule": "score",
+        "positions": 2854461,
+        "wins": 457793,
+        "longest": 29,
+        "longestBoard": "11cR 14hA 15hK 84cK 95cC",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/1",
+        "rule": "score",
+        "positions": 2751267,
+        "wins": 2555351,
+        "longest": 33,
+        "longestBoard": "15cR 24hK 34hA 84cK 01cN",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/1",
+        "rule": "score",
+        "positions": 2786829,
+        "wins": 2617885,
+        "longest": 39,
+        "longestBoard": "16hA 24hK 71cE 82cR 85cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/1",
+        "rule": "score",
+        "positions": 1942971,
+        "wins": 321707,
+        "longest": 31,
+        "longestBoard": "34hA 35hK 38cP 41cR 84cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "R+A/1",
+        "rule": "score",
+        "positions": 274839,
+        "wins": 3530,
+        "longest": 1,
+        "longestBoard": "14hK 24hA 26cR 84cK 85cA",
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "C+C/1",
+        "rule": "score",
+        "positions": 1730319,
+        "wins": 200,
+        "longest": 1,
+        "longestBoard": "15cC 25hA 34hK 44cC 84cK",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/1",
+        "rule": "score",
+        "positions": 3312552,
+        "wins": 12162,
+        "longest": 3,
+        "longestBoard": "12cN 14hK 15hA 44cC 84cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/1",
+        "rule": "score",
+        "positions": 3356130,
+        "wins": 1338,
+        "longest": 3,
+        "longestBoard": "14hK 15hA 25cE 44cC 84cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/1",
+        "rule": "score",
+        "positions": 2343630,
+        "wins": 1794,
+        "longest": 5,
+        "longestBoard": "15hK 25hA 33cP 85cK 95cC",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/1",
+        "rule": "score",
+        "positions": 331158,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "N+N/1",
+        "rule": "score",
+        "positions": 1601826,
+        "wins": 3363,
+        "longest": 3,
+        "longestBoard": "25hA 26hK 34cN 35cN 84cK",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/1",
+        "rule": "score",
+        "positions": 3247326,
+        "wins": 3906,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 15hA 74cE 84cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/1",
+        "rule": "score",
+        "positions": 2266422,
+        "wins": 35352,
+        "longest": 27,
+        "longestBoard": "14cN 15hK 35hA 79cP 84cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/1",
+        "rule": "score",
+        "positions": 319062,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/1",
+        "rule": "score",
+        "positions": 1643793,
+        "wins": 1060,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 47cE 74cE 84cK",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/1",
+        "rule": "score",
+        "positions": 2296338,
+        "wins": 28424,
+        "longest": 31,
+        "longestBoard": "13cE 16hK 36hA 71cP 84cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/1",
+        "rule": "score",
+        "positions": 323166,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/1",
+        "rule": "score",
+        "positions": 796182,
+        "wins": 9828,
+        "longest": 19,
+        "longestBoard": "14hK 33cP 34hA 71cP 84cK",
+        "checked": 64728,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/1",
+        "rule": "score",
+        "positions": 228594,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 158464,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/1",
+        "rule": "score",
+        "positions": 14112,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 36288,
+        "mismatches": 0
+      },
+      {
+        "key": "R+R/1",
+        "rule": "forbidden",
+        "positions": 1159995,
+        "wins": 1159995,
+        "longest": 7,
+        "longestBoard": "14hA 15hK 84cK 94cR 04cR",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/1",
+        "rule": "forbidden",
+        "positions": 2854461,
+        "wins": 2854461,
+        "longest": 17,
+        "longestBoard": "15cR 24hK 25hA 45cC 05cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/1",
+        "rule": "forbidden",
+        "positions": 2751267,
+        "wins": 2751267,
+        "longest": 13,
+        "longestBoard": "15hK 16hA 84cK 93cN 94cR",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/1",
+        "rule": "forbidden",
+        "positions": 2786829,
+        "wins": 2786829,
+        "longest": 13,
+        "longestBoard": "14hK 25hA 26cR 44cE 84cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/1",
+        "rule": "forbidden",
+        "positions": 1942971,
+        "wins": 1942971,
+        "longest": 15,
+        "longestBoard": "14hK 34hA 75cP 84cK 94cR",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "R+A/1",
+        "rule": "forbidden",
+        "positions": 274839,
+        "wins": 274839,
+        "longest": 15,
+        "longestBoard": "14hK 34hA 84cK 85cA 94cR",
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "C+C/1",
+        "rule": "forbidden",
+        "positions": 1730319,
+        "wins": 34,
+        "longest": 1,
+        "longestBoard": "14hK 24hA 36cC 84cK 94cC",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/1",
+        "rule": "forbidden",
+        "positions": 3312552,
+        "wins": 318565,
+        "longest": 41,
+        "longestBoard": "24hA 33cN 34hK 57cC 05cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/1",
+        "rule": "forbidden",
+        "positions": 3356130,
+        "wins": 200633,
+        "longest": 49,
+        "longestBoard": "15cE 24hK 31cC 34hA 04cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/1",
+        "rule": "forbidden",
+        "positions": 2343630,
+        "wins": 102437,
+        "longest": 37,
+        "longestBoard": "15hA 35hK 45cC 79cP 84cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/1",
+        "rule": "forbidden",
+        "positions": 331158,
+        "wins": 6697,
+        "longest": 33,
+        "longestBoard": "14hK 34hA 84cA 94cC 04cK",
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "N+N/1",
+        "rule": "forbidden",
+        "positions": 1601826,
+        "wins": 1591245,
+        "longest": 33,
+        "longestBoard": "14hA 15hK 81cN 84cK 02cN",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/1",
+        "rule": "forbidden",
+        "positions": 3247326,
+        "wins": 3224549,
+        "longest": 45,
+        "longestBoard": "14hA 16cE 25hK 35cN 84cK",
+        "checked": 250488,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/1",
+        "rule": "forbidden",
+        "positions": 2266422,
+        "wins": 351832,
+        "longest": 43,
+        "longestBoard": "16hA 27cN 36hK 71cP 84cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/1",
+        "rule": "forbidden",
+        "positions": 319062,
+        "wins": 1092,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 24hA 84cA 85cK",
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/1",
+        "rule": "forbidden",
+        "positions": 1643793,
+        "wins": 1631345,
+        "longest": 81,
+        "longestBoard": "14hA 15cE 25hK 84cK 09cE",
+        "checked": 111744,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/1",
+        "rule": "forbidden",
+        "positions": 2296338,
+        "wins": 263937,
+        "longest": 47,
+        "longestBoard": "13cE 14hA 24hK 79cP 85cK",
+        "checked": 194760,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/1",
+        "rule": "forbidden",
+        "positions": 323166,
+        "wins": 686,
+        "longest": 1,
+        "longestBoard": "14hK 24hA 54cE 84cA 85cK",
+        "checked": 220672,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/1",
+        "rule": "forbidden",
+        "positions": 796182,
+        "wins": 64476,
+        "longest": 29,
+        "longestBoard": "16hA 24hK 44cP 79cP 84cK",
+        "checked": 64728,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/1",
+        "rule": "forbidden",
+        "positions": 228594,
+        "wins": 1270,
+        "longest": 5,
+        "longestBoard": "15hK 25hA 34cP 84cK 86cA",
+        "checked": 158464,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/1",
+        "rule": "forbidden",
+        "positions": 14112,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 36288,
+        "mismatches": 0
+      }
+    ],
+    "pair-a2": [
+      {
+        "key": "R+A/2",
+        "rule": "score",
+        "positions": 1023618,
+        "wins": 31483,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 16cR 34hA 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/2",
+        "rule": "score",
+        "positions": 1171089,
+        "wins": 547,
+        "longest": 1,
+        "longestBoard": "25hA 34hK 35hA 44cC 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/2",
+        "rule": "score",
+        "positions": 1155291,
+        "wins": 1722,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 15hA 24hA 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/2",
+        "rule": "score",
+        "positions": 1167141,
+        "wins": 712,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 24hA 65cE 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/2",
+        "rule": "score",
+        "positions": 822255,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 61824,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/2",
+        "rule": "score",
+        "positions": 51216,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 31752,
+        "mismatches": 0
+      },
+      {
+        "key": "R+A/2",
+        "rule": "forbidden",
+        "positions": 1023618,
+        "wins": 432039,
+        "longest": 31,
+        "longestBoard": "14hK 24hA 36hA 47cR 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "C+A/2",
+        "rule": "forbidden",
+        "positions": 1171089,
+        "wins": 8925,
+        "longest": 3,
+        "longestBoard": "14hA 15hA 34hK 44cC 84cK 94cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "N+A/2",
+        "rule": "forbidden",
+        "positions": 1155291,
+        "wins": 8694,
+        "longest": 1,
+        "longestBoard": "12cN 14hK 15hA 24hA 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "E+A/2",
+        "rule": "forbidden",
+        "positions": 1167141,
+        "wins": 5124,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 24hA 65cE 84cK 85cA",
+        "checked": 85008,
+        "mismatches": 0
+      },
+      {
+        "key": "P+A/2",
+        "rule": "forbidden",
+        "positions": 822255,
+        "wins": 3402,
+        "longest": 5,
+        "longestBoard": "15hK 25hA 33cP 34hA 84cA 85cK",
+        "checked": 61824,
+        "mismatches": 0
+      },
+      {
+        "key": "A+A/2",
+        "rule": "forbidden",
+        "positions": 51216,
+        "wins": 0,
+        "longest": 0,
+        "longestBoard": null,
+        "checked": 31752,
+        "mismatches": 0
+      }
+    ],
+    "big-r": [
+      {
+        "key": "R+R/2",
+        "rule": "score",
+        "positions": 4462404,
+        "wins": 4354152,
+        "longest": 35,
+        "longestBoard": "14hK 21cR 24hA 34hA 85cK 91cR",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/2",
+        "rule": "score",
+        "positions": 10352505,
+        "wins": 606657,
+        "longest": 27,
+        "longestBoard": "14hA 15hK 21cR 26hA 84cK 95cC",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/2",
+        "rule": "score",
+        "positions": 10229217,
+        "wins": 3456794,
+        "longest": 69,
+        "longestBoard": "14hA 24hA 27cR 36hK 84cK 02cN",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/2",
+        "rule": "score",
+        "positions": 10335033,
+        "wins": 1703171,
+        "longest": 47,
+        "longestBoard": "25hA 35hK 36hA 41cR 54cE 84cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/2",
+        "rule": "score",
+        "positions": 7177362,
+        "wins": 509302,
+        "longest": 25,
+        "longestBoard": "25hK 34hA 36hA 37cP 46cR 84cK",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "R+R/2",
+        "rule": "forbidden",
+        "positions": 4462404,
+        "wins": 4462404,
+        "longest": 13,
+        "longestBoard": "16hK 24cR 25hA 34cR 35hA 84cK",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "R+C/2",
+        "rule": "forbidden",
+        "positions": 10352505,
+        "wins": 10339746,
+        "longest": 39,
+        "longestBoard": "14hK 24cC 25hA 27cR 36hA 85cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+N/2",
+        "rule": "forbidden",
+        "positions": 10229217,
+        "wins": 10220577,
+        "longest": 25,
+        "longestBoard": "14hK 24cN 25hA 26cR 36hA 84cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+E/2",
+        "rule": "forbidden",
+        "positions": 10335033,
+        "wins": 10324855,
+        "longest": 29,
+        "longestBoard": "14hK 24cE 25hA 26hA 84cK 85cR",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "R+P/2",
+        "rule": "forbidden",
+        "positions": 7177362,
+        "wins": 6819791,
+        "longest": 43,
+        "longestBoard": "14hA 15hA 16hK 19cP 84cK 85cR",
+        "checked": 68789,
+        "mismatches": 0
+      }
+    ],
+    "big-c": [
+      {
+        "key": "C+C/2",
+        "rule": "score",
+        "positions": 5951943,
+        "wins": 4873,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 25hA 34cC 84cK 94cC",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/2",
+        "rule": "score",
+        "positions": 11688954,
+        "wins": 71572,
+        "longest": 9,
+        "longestBoard": "24hK 25hA 34hA 61cC 62cN 84cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/2",
+        "rule": "score",
+        "positions": 11812698,
+        "wins": 22920,
+        "longest": 9,
+        "longestBoard": "24hK 25hA 34hA 42cE 84cK 94cC",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/2",
+        "rule": "score",
+        "positions": 8215962,
+        "wins": 10928,
+        "longest": 5,
+        "longestBoard": "24hK 25hA 33cP 34hA 84cK 94cC",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "C+C/2",
+        "rule": "forbidden",
+        "positions": 5951943,
+        "wins": 102,
+        "longest": 1,
+        "longestBoard": "14hK 15hA 24hA 36cC 84cK 94cC",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "C+N/2",
+        "rule": "forbidden",
+        "positions": 11688954,
+        "wins": 373336,
+        "longest": 37,
+        "longestBoard": "12cN 24hA 31cC 35hK 36hA 84cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "C+E/2",
+        "rule": "forbidden",
+        "positions": 11812698,
+        "wins": 185740,
+        "longest": 45,
+        "longestBoard": "14hK 19cE 34hA 36hA 84cK 94cC",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "C+P/2",
+        "rule": "forbidden",
+        "positions": 8215962,
+        "wins": 95422,
+        "longest": 33,
+        "longestBoard": "24hK 34hA 35hA 36cP 41cC 84cK",
+        "checked": 68789,
+        "mismatches": 0
+      }
+    ],
+    "big-nep": [
+      {
+        "key": "N+N/2",
+        "rule": "score",
+        "positions": 5786466,
+        "wins": 39789,
+        "longest": 9,
+        "longestBoard": "15hA 16hK 25hA 29cN 36cN 84cK",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/2",
+        "rule": "score",
+        "positions": 11700174,
+        "wins": 48278,
+        "longest": 9,
+        "longestBoard": "15hA 25hA 27cN 36hK 58cE 84cK",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/2",
+        "rule": "score",
+        "positions": 8132523,
+        "wins": 26613,
+        "longest": 17,
+        "longestBoard": "14hA 23cN 34hK 35hA 36cP 85cK",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/2",
+        "rule": "score",
+        "positions": 5907927,
+        "wins": 13364,
+        "longest": 3,
+        "longestBoard": "14hA 24hK 25hA 35cE 74cE 84cK",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/2",
+        "rule": "score",
+        "positions": 8219013,
+        "wins": 13162,
+        "longest": 17,
+        "longestBoard": "15hK 32cE 33cP 34hA 35hA 85cK",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/2",
+        "rule": "score",
+        "positions": 2837973,
+        "wins": 1662,
+        "longest": 5,
+        "longestBoard": "14hK 23cP 24hA 34cP 35hA 84cK",
+        "checked": 22936,
+        "mismatches": 0
+      },
+      {
+        "key": "N+N/2",
+        "rule": "forbidden",
+        "positions": 5786466,
+        "wins": 798812,
+        "longest": 53,
+        "longestBoard": "13cN 14cN 15hA 16hA 26hK 84cK",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "N+E/2",
+        "rule": "forbidden",
+        "positions": 11700174,
+        "wins": 1160708,
+        "longest": 67,
+        "longestBoard": "15hA 16hA 19cN 26hK 84cK 86cE",
+        "checked": 94714,
+        "mismatches": 0
+      },
+      {
+        "key": "N+P/2",
+        "rule": "forbidden",
+        "positions": 8132523,
+        "wins": 234506,
+        "longest": 43,
+        "longestBoard": "14hA 15cN 24hK 36hA 79cP 85cK",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "E+E/2",
+        "rule": "forbidden",
+        "positions": 5907927,
+        "wins": 437145,
+        "longest": 89,
+        "longestBoard": "14hA 23cE 24hA 34hK 35cE 05cK",
+        "checked": 44708,
+        "mismatches": 0
+      },
+      {
+        "key": "E+P/2",
+        "rule": "forbidden",
+        "positions": 8219013,
+        "wins": 176771,
+        "longest": 39,
+        "longestBoard": "14hK 16hA 34hA 45cP 48cE 84cK",
+        "checked": 68789,
+        "mismatches": 0
+      },
+      {
+        "key": "P+P/2",
+        "rule": "forbidden",
+        "positions": 2837973,
+        "wins": 56868,
+        "longest": 29,
+        "longestBoard": "16hA 24hK 33cP 34hA 79cP 84cK",
+        "checked": 22936,
+        "mismatches": 0
+      }
+    ]
+  }
+}

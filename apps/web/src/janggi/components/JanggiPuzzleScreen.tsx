@@ -1,5 +1,6 @@
 "use client";
 
+import { materialOf } from "@game/janggi-ai/endgame-table";
 import {
   type JanggiState,
   kingOf,
@@ -7,7 +8,7 @@ import {
   type Move,
   step,
 } from "@game/janggi-engine";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   findInSets,
@@ -16,15 +17,20 @@ import {
 } from "@/components/study/PuzzleScreen";
 import type { ReviewRun } from "@/components/study/review-run";
 import { useJanggiStudyProgress } from "@/study/progress";
-
+import { useEndgameReady } from "../endgame-load";
 import {
   JANGGI_PUZZLE_SETS,
   type JanggiPuzzle,
   type JanggiPuzzleSet,
 } from "../puzzles";
+import { nextMove } from "../reveal";
 import { useJanggiSettings } from "../settings";
 import {
   defenseOffThread,
+  endgameBest,
+  endgameDefense,
+  endgameMovesLeft,
+  endgameVerdict,
   explainSolved,
   judgeMove,
   parseMove,
@@ -111,12 +117,26 @@ const TEXT: Record<
     wrongHint:
       "한의 궁이 3번 가로줄에 있으면 어느 차든, 차 하나가 궁 바로 아래 가로줄에 있으면 다른 차로 궁이 있는 가로줄에 장군을 불러요. 아니면 차 하나를 궁 바로 아래 가로줄로 먼저 옮겨요.",
   },
+  endgame: {
+    prompt: "남은 기물로 한의 궁을 외통하세요.",
+    solved: "외통!",
+    wrong: "그 수로는 외통할 수 없어요.",
+    wrongHint:
+      "그 수 뒤에는 한이 끝까지 외통을 피할 길이 생겨요. 두 궁 사이를 비워 빅장이 되게 하는 수, 한의 궁이 빅장을 만들 수 있는 자리, 한의 궁이 내 기물을 잡을 수 있는 자리를 피해요.",
+  },
   block: {
     prompt: "멱을 막아 기물을 지키세요.",
     solved: "멱을 막았어요!",
     wrong: "그 수로는 기물을 잃어요.",
     wrongHint: "상대 마·상이 곧게 처음 가는 칸(멱)으로 기물을 옮기면 못 와요.",
   },
+};
+
+/** 끝내기 연습에서 외통하는 길은 지켰지만 같은 판 세 번·200수로 판이 점수로 끝나는 수의 글 */
+const ENDGAME_ENDED = {
+  wrong: "그 수로는 판이 점수로 끝나요.",
+  wrongHint:
+    "같은 판이 세 번 나오거나 두 편의 수가 200수가 되면 판이 점수로 끝나요. 같은 자리를 오가지 말고 한의 궁이 갈 곳을 줄여요.",
 };
 
 /** 수 세기 낱말 */
@@ -169,6 +189,16 @@ function JanggiPuzzleRun({
   const solve = useJanggiStudyProgress((s) => s.solve);
   const miss = useJanggiStudyProgress((s) => s.miss);
   const [selected, setSelected] = useState<number | null>(null);
+  // 끝내기 연습은 승패표가 판정하고 받는다. 표는 일꾼에서 만들고, 다 만들 때까지 두지 않는다
+  const endgame = useMemo(
+    () =>
+      puzzle.kind === "endgame" ? materialOf(puzzleState(puzzle).board) : null,
+    [puzzle],
+  );
+  const rule = puzzle.kind === "endgame" ? puzzle.rule : "score";
+  const ready = useEndgameReady(endgame, rule);
+  // 끝내기 연습에서 틀린 까닭(판이 점수로 끝나는 수인가). 판정은 늘 judgeMove로 하고, 까닭은 두는 순간 따로 센다
+  const [endedWrong, setEndedWrong] = useState(false);
   const run = usePuzzleRun<JanggiState, Move>({
     initial: () => puzzleState(puzzle),
     judge: (state, move, at) => judgeMove(puzzle, state, move, at),
@@ -178,8 +208,11 @@ function JanggiPuzzleRun({
       return { state: result.state, capture: Boolean(state.board[move.to]) };
     },
     reply: async (state) => {
-      // 고수가 받는 수를 워커에서 센다(화면이 멈추지 않게)
-      const answer = await defenseOffThread(state);
+      // 끝내기 연습은 표가 가장 오래 버티는 수를, 다른 문제는 고수가 받는 수를 워커에서 센다(화면이 멈추지 않게)
+      const answer =
+        puzzle.kind === "endgame"
+          ? endgameDefense(state, puzzle.rule)
+          : await defenseOffThread(state);
       const result = step(state, 1, answer);
       if (!result.ok) return null;
       const move =
@@ -191,6 +224,7 @@ function JanggiPuzzleRun({
       };
     },
     explain: (before, move) => explainSolved(puzzle, before.board, move),
+    guide: (state, at) => nextMove(puzzle, state, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -199,19 +233,31 @@ function JanggiPuzzleRun({
   const nextId = set.puzzles[index + 1]?.id ?? null;
   const answer = parseMove(puzzle.solution);
 
-  const legal = status === "play" ? legalFor(state, 0) : [];
-  const prompt =
-    puzzle.kind === "rooks"
+  const legal = status === "play" && ready ? legalFor(state, 0) : [];
+  // 힌트·수 보기: 끝내기 연습은 지금 판(지나온 수 포함)에서 판정이 맞다고 하는 가장 빠른 수, 다른 문제는 첫 정답 수
+  const best =
+    puzzle.kind === "endgame" && ready ? endgameBest(state, puzzle.rule) : null;
+  const left =
+    puzzle.kind === "endgame" && ready
+      ? endgameMovesLeft(state.board, puzzle.rule)
+      : null;
+  const prompt = !ready
+    ? "승패표를 만드는 중이에요."
+    : puzzle.kind === "endgame"
       ? run.step === 0
-        ? text.prompt
-        : "방법대로 이어 두세요."
-      : puzzle.kind !== "mate" || puzzle.mateIn === 1
-        ? text.prompt
-        : run.step === 0
-          ? `${COUNT[puzzle.mateIn]} 수 만에 외통: 첫 수를 두세요.`
-          : run.step < puzzle.mateIn - 1
-            ? `외통까지 ${COUNT[puzzle.mateIn - run.step]} 수 남았어요.`
-            : "이제 외통을 만드세요.";
+        ? `${text.prompt} 내가 가장 빨리 두면 ${left}번 만에 외통해요.`
+        : `내가 가장 빨리 두면 ${left}번 만에 외통해요.`
+      : puzzle.kind === "rooks"
+        ? run.step === 0
+          ? text.prompt
+          : "방법대로 이어 두세요."
+        : puzzle.kind !== "mate" || puzzle.mateIn === 1
+          ? text.prompt
+          : run.step === 0
+            ? `${COUNT[puzzle.mateIn]} 수 만에 외통: 첫 수를 두세요.`
+            : run.step < puzzle.mateIn - 1
+              ? `외통까지 ${COUNT[puzzle.mateIn - run.step]} 수 남았어요.`
+              : "이제 외통을 만드세요.";
 
   return (
     <PuzzleScreen
@@ -225,7 +271,8 @@ function JanggiPuzzleRun({
           board={state.board}
           flipped={false}
           legal={
-            shown && status === "play"
+            // 정답 보기(수 보기) 뒤에는 매 수 `nextMove`가 고른 그 수 하나만 둔다(끝내기 연습은 그 배치의 가장 빠른 수)
+            shown
               ? legal.filter((m) => m.from === shown.from && m.to === shown.to)
               : legal
           }
@@ -233,12 +280,19 @@ function JanggiPuzzleRun({
           onSelect={setSelected}
           onMove={(m) => {
             setSelected(null);
+            // 틀림 안내를 고르려고 끝내기 연습은 판정의 까닭을 둔 앞 판에서 센다(둔 뒤에는 앞 판이 없다)
+            if (puzzle.kind === "endgame")
+              setEndedWrong(endgameVerdict(state, m, puzzle.rule) === "ended");
             run.play(m);
           }}
+          // 수 보기 뒤에는 매 수 둘 기물과 갈 곳에 초록 고리를 둘러, 한이 받은 뒤에도 둘 수를 보인다
+          hint={shown}
           lastMove={run.lastMove}
           checkedKing={
             status === "solved" &&
-            (puzzle.kind === "mate" || puzzle.kind === "rooks")
+            (puzzle.kind === "mate" ||
+              puzzle.kind === "rooks" ||
+              puzzle.kind === "endgame")
               ? kingOf(state.board, "h")
               : null
           }
@@ -249,13 +303,34 @@ function JanggiPuzzleRun({
       prompt={prompt}
       waitingText="한이 받는 중…"
       solvedText={text.solved}
-      wrongText={text.wrong}
-      wrongHint={text.wrongHint}
-      shown={shown !== null}
+      wrongText={
+        puzzle.kind === "endgame" && endedWrong
+          ? ENDGAME_ENDED.wrong
+          : text.wrong
+      }
+      wrongHint={
+        puzzle.kind === "endgame" && endedWrong
+          ? ENDGAME_ENDED.wrongHint
+          : text.wrongHint
+      }
+      shown={run.revealed}
       explain={run.explain}
-      canHint={run.step === 0}
-      onHint={() => setSelected(answer.from)}
+      canHint={puzzle.kind === "endgame" ? best !== null : run.step === 0}
+      onHint={() => setSelected(best ? best.from : answer.from)}
+      revealLabel={puzzle.kind === "endgame" ? "수 보기" : "정답 보기"}
       onReveal={() => {
+        // 끝내기 연습은 지금 판에서 둘 수를 보이고, 틀린 뒤라면(또는 둘 수가 없으면) 처음 판으로 돌려 보인다.
+        // 처음 판에서 보일 수도 뒤 수(`nextMove`)와 같은 `endgameBest`로 고른다
+        if (puzzle.kind === "endgame") {
+          const move =
+            status === "play" && best
+              ? best
+              : endgameBest(puzzleState(puzzle), puzzle.rule);
+          if (!move) return;
+          run.reveal(move, status === "play" && best !== null);
+          setSelected(move.from);
+          return;
+        }
         run.reveal(answer);
         setSelected(answer.from);
       }}

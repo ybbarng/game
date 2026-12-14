@@ -23,6 +23,7 @@ import {
   LIFE_SHAPE_NAMES,
 } from "../puzzles";
 import { eyesJudgment, eyesQuestions } from "../race-eyes-quiz";
+import { nextMove } from "../reveal";
 import {
   defenseFor,
   isPlayOutRace,
@@ -291,6 +292,7 @@ function BadukPuzzleRun({
     },
     explain: (before, move) =>
       explainSolved(puzzle, before.board, move, placed + 1),
+    guide: (state, at) => nextMove(puzzle, state, at),
     solve: () => solve(puzzle.id),
     miss: () => miss(puzzle.id),
   });
@@ -300,7 +302,13 @@ function BadukPuzzleRun({
   const target = targetOf(puzzle);
 
   const legal = status === "play" ? legalPoints(state) : [];
+  // 정답 보기 뒤에는 보인 자리 하나만 겨누고 둔다: 겨눔은 늘 그 자리이고, 다른 자리 겨눔(손가락·화살표)은 받지 않는다
+  const aimAt = shown ?? aim;
+  const aimTo = (at: number | null) => {
+    if (shown === null) setAim(at);
+  };
   const place = (at: number) => {
+    if (shown !== null && at !== shown) return;
     setAim(null);
     run.play(at);
   };
@@ -388,21 +396,23 @@ function BadukPuzzleRun({
           size={PUZZLE_SIZE}
           myStone={1}
           canPlay={status === "play" && !judging && !judgeSolved}
-          legal={shown && status === "play" ? [shown] : legal}
+          legal={shown !== null ? [shown] : legal}
+          // 정답 보기 뒤에는 매 수 둘 자리에 초록 고리를 둘러, 백이 받은 뒤에도 둘 자리를 보인다
+          hint={shown}
           lastMove={run.lastMove}
-          aim={aim}
-          onAim={setAim}
+          aim={aimAt}
+          onAim={aimTo}
           onPlace={place}
           marks={marks}
         />
       }
       extraButtons={
         // 겨눈 자리(손가락 첫 누름·화살표·힌트)는 대국 화면처럼 확정 단추로도 둔다.
-        aim !== null &&
-        state.board[aim] === 0 && (
+        aimAt !== null &&
+        state.board[aimAt] === 0 && (
           <button
             type="button"
-            onClick={() => place(aim)}
+            onClick={() => place(aimAt)}
             className="rounded-xl bg-amber-300 px-4 py-2 font-semibold text-black"
           >
             여기 두기
@@ -483,7 +493,7 @@ function BadukPuzzleRun({
                           ? "눈 자리를 둘로 나누는 곳을 찾아요."
                           : "백이 두면 두 눈이 되는 자리(급소)를 먼저 차지해요."
       }
-      shown={shown !== null}
+      shown={run.revealed}
       explain={
         judgeSolved
           ? explainSolved(puzzle, puzzleState(puzzle).board, answer, 0)

@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
+import { nextMove } from "./reveal";
 import {
   defenseFor,
   explainMate,
@@ -65,18 +66,19 @@ describe("메이트 문제", () => {
   );
 
   it.each(rows(two))(
-    "%s: 정답 뒤 고수가 받아도 다음 수에 메이트가 있다",
+    "%s: 정답 보기가 보이는 수를 따라 두면 고수가 받아도 둘째 수에 메이트한다",
     (_id, p) => {
       const state = puzzleState(p);
+      expect(nextMove(p, state, 0)).toEqual(solutionMove(p));
       expect(judgeMove(p, state, solutionMove(p), 0)).toBe("next");
       const first = step(state, 0, { type: "move", ...solutionMove(p) });
       if (!first.ok) throw new Error(first.error);
       const reply = defenseFor(first.state);
       const second = step(first.state, 1, reply);
       if (!second.ok) throw new Error(second.error);
-      const mates = mateInOneMoves(second.state.position);
-      expect(mates.length).toBeGreaterThan(0);
-      expect(judgeMove(p, second.state, mates[0] as Move, 1)).toBe("solved");
+      const shown = nextMove(p, second.state, 1) as Move;
+      expect(isCheckmate(applyMove(second.state.position, shown))).toBe(true);
+      expect(judgeMove(p, second.state, shown, 1)).toBe("solved");
     },
   );
 

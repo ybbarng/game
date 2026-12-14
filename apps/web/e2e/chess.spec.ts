@@ -1221,6 +1221,50 @@ test(
 );
 
 test(
+  "체스 수 배우기: 두 수 메이트에서 「정답 보기」를 누르면 흑이 받은 뒤에도 매 수 고리를 둘러, 화면만 보고 따라 두어 메이트한다",
+  { tag: "@no-phone-landscape" },
+  async ({ page }, info) => {
+    const touch = info.project.name.startsWith("phone");
+    await page.goto("/chess");
+    await page.getByRole("button", { name: /체스 배우기/ }).click();
+    await page.getByRole("button", { name: /수 배우기/ }).click();
+    await studyUnit(page, "중반");
+    await page
+      .getByRole("region", { name: "두 수 메이트", exact: true })
+      .getByRole("button", { name: "풀기 시작" })
+      .click();
+    const status = page.getByRole("status");
+    await expect(status).toHaveText("두 수 만에 메이트: 첫 수를 두세요.");
+    await page.getByRole("button", { name: "정답 보기" }).click();
+    // 시험은 칸을 미리 알지 않고, 화면에 보인 고리(출발 `data-hint` 첫째, 도착 둘째)를 읽어 누른다
+    for (let i = 0; i < 2; i++) {
+      const rings = page.locator("[data-hint]");
+      await expect(rings).toHaveCount(2);
+      const from = (await rings.nth(0).getAttribute("data-hint")) as string;
+      const to = (await rings.nth(1).getAttribute("data-hint")) as string;
+      // 정답 보기는 첫 수의 기물을 골라 둔다. 그 뒤로는 고리를 두른 기물부터 누른다
+      if (i > 0) await tapSquare(page, from, touch);
+      // 고른 기물이 갈 칸은 고리를 두른 칸 하나뿐이다
+      await expect(page.locator("[data-target]")).toHaveCount(1);
+      if (i === 1)
+        await page.screenshot({
+          path: info.outputPath("chess-reveal-second.png"),
+        });
+      await tapSquare(page, to, touch);
+      await expect(status).toHaveText(oneOf("흑이 받는 중…", "체크메이트!"));
+      if ((await status.textContent()) === "체크메이트!") break;
+      await expect(status).toHaveText("이제 체크메이트하세요.", {
+        timeout: 10_000,
+      });
+    }
+    await expect(status).toHaveText("체크메이트!");
+    await expect(
+      page.getByText("정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요."),
+    ).toBeVisible();
+  },
+);
+
+test(
   "체스 수 배우기: 퀸 엔드게임은 방법을 먼저 읽고, 방법대로 두면 흑이 버텨도 정해진 수 안에 메이트한다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
@@ -1278,9 +1322,9 @@ test(
       await expect(status).toHaveText(next);
     }
     await expect(status).toHaveText("체크메이트!");
-    // 수를 보며 끝냈으니 푼 것으로 치지 않는다
+    // 수를 보며 끝냈으니 푼 것으로 치지 않는다. 요약 글은 단추 이름(「수 보기」)에 맞춘다
     await expect(
-      page.getByText("정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요"),
+      page.getByText("수를 본 뒤 풀었어요. 다음에 다시 풀어 보세요."),
     ).toBeVisible();
     await expect(page.getByText(/수 만에 메이트했어요\./)).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-endgame-mate.png") });
