@@ -63,7 +63,8 @@ function main() {
     // pnpm 은 이 저장소 맨 위에서 부른다: corepack 이 package.json 의 packageManager 판을 고른다.
     // 설치 스크립트는 돌리지 않는다. VITE_GAME_SERVER 는 비운다: 웹판은 광고 보상 서버를 읽지 않는다.
     // VITE_SITE_URL 은 링크 미리보기(og:image·og:url)를 절대 주소로 만드는 데 쓴다. 사이트 주소는 해시 목록에 기록되는
-    // NEXT_PUBLIC_SITE_URL 에서 가져와, 재현 빌드도 같은 값으로 다시 만든다
+    // NEXT_PUBLIC_SITE_URL 에서 가져와, 재현 빌드도 같은 값으로 다시 만든다. 비었을 때 기본값은 Next 쪽(localhost)과 달리
+    // 운영 주소다: 미리보기 태그는 운영에 올라가는 결과물에만 뜻이 있다
     const site = (
       process.env.NEXT_PUBLIC_SITE_URL || "https://game.byb.kr"
     ).replace(/\/$/, "");
