@@ -5,17 +5,20 @@
 // 만든 판은 고르기 도구(`tactics-select-suite.ts` `candidateOf`)의 기준을 그대로 지나야 문제가 된다. 여기서는 모양만 놓고 기준은
 // 보지 않는다. 난수는 넘겨받은 것만 쓰므로 같은 씨앗이면 같은 판이 나온다.
 import {
+  applyMove,
   attacked,
   type Cell,
   inBounds,
+  inCheck,
   indexOf,
   type Kind,
+  legalMoves,
   type Position,
   xyOf,
 } from "@game/chess-engine";
 
 import type { Tactic } from "./tactics";
-import { attacksFrom } from "./tactics";
+import { attacksFrom, shapesOf } from "./tactics";
 import { positionOf, START } from "./tactics-select-suite";
 
 type Piece = Exclude<Kind, "K">;
@@ -339,22 +342,102 @@ function betweenSquares(a: number, b: number): number[] {
   return out;
 }
 
+/** 가장자리 칸들 */
+const EDGE = Array.from({ length: 64 }, (_, i) => i).filter((i) => {
+  const [x, y] = xyOf(i);
+  return x === 0 || x === 7 || y === 0 || y === 7;
+});
+
+/** 그 칸의 킹 걸음 이웃 칸들 */
+const neighbors = (at: number) =>
+  ORTHOGONAL.concat(DIAGONAL)
+    .map((d) => step(at, d, 1))
+    .filter((s) => s >= 0);
+
 /**
- * 끌어들이기: 흑 킹이나 흑 퀸·룩(끌려올 기물)이 잡을 수 있는 빈칸(끌어들일 칸)을 정하고, 흑 기물이 그 칸에 오면 백 기물이 그 칸과
- * 다른 흑 기물(킹이면 퀸·룩, 아니면 킹)을 함께 노리는 칸(포크 칸)을 둔다. 백은 끌어들일 칸으로 갈 기물 하나와 포크 칸으로 갈 기물
- * 하나를 놓는다
+ * 흑 킹이 내준 기물을 잡지 않고는 체크를 풀 수 없게 킹 둘레를 막는다(2026-12-14, docs/26 6절 「끌어들이기 판 넓히기」). 백 기물이
+ * 끌어들일 칸에서 체크한 판(`checked`, 출발 칸은 비움)으로 보아, 킹이 갈 수 있는 이웃 빈칸(백이 노리지 않음)마다 흑 폰을(1·8번째
+ * 가로줄이면 나이트·비숍을) 놓는다. 이웃에 백 기물이 있거나 놓을 기물이 없으면 false(흑 킹은 가장자리라 이웃이 다섯을 넘지 않는다)
+ */
+function boxKing(
+  board: Cell[],
+  checked: readonly Cell[],
+  bk: number,
+  bait: number,
+  rand: Rand,
+): boolean {
+  // 킹을 빼고 노림을 본다(체크 줄을 따라 물러나는 칸도 노려진다)
+  const without = checked.map((c, i) => (i === bk ? "" : c)) as Cell[];
+  const open = neighbors(bk).filter((n) => {
+    if (n === bait) return false;
+    const c = checked[n] ?? "";
+    if (c[0] === "b") return false;
+    return c[0] === "w" || !attacked(without, n, "w");
+  });
+  if (open.some((n) => (checked[n] ?? "")[0] === "w")) return false;
+  for (const n of open) {
+    const pawnRow = n >= 8 && n < 56;
+    const kind =
+      pawnRow && roomFor(board, "b", "P")
+        ? "P"
+        : pieceKind(rand, board, "b", ["N", "B"]);
+    if (!kind) return false;
+    board[n] = `b${kind}` as Cell;
+  }
+  return true;
+}
+
+/**
+ * 끌어들이기: 흑 킹이나 흑 퀸(끌려올 기물)이 잡을 수 있는 빈칸(끌어들일 칸)을 정하고, 흑 기물이 그 칸에 오면 백 기물이 그 칸과
+ * 다른 흑 기물(킹이면 퀸·룩, 퀸이면 킹)을 함께 노리는 칸(포크 칸)을 둔다. 백은 끌어들일 칸으로 갈 기물 하나와 포크 칸으로 갈 기물
+ * 하나를 놓는다.
+ *
+ * 내주는 수는 체크이고, 흑은 내준 기물을 잡지 않고는 체크를 풀 수 없다(2026-12-14, docs/26 6절 「끌어들이기 판 넓히기」). 처음 판
+ * 만들기는 내줄 칸을 아무렇게나 골라, 기물 셈을 지난 판이 모두 흑이 잡지 않고 킹을 비켜도 같은 만큼 잃는 체크였다. 이제 흑 킹을
+ * 가장자리에 두고, 킹을 끌어들일 때는 킹 바로 옆에서 체크하는 기물을 내주며(위키백과 예 Rf8+ Kxf8 Nd7+ 꼴, 사이에 막을 칸이 없다),
+ * 퀸을 끌어들일 때는 두 칸 넘게 떨어진 곳에서 체크하는 룩·비숍을 내준다(킹은 잡지 못한다). 킹이 비킬 칸은 흑 기물로 막거나 백이
+ * 노리는 칸으로 두고(`boxKing`), 다 채운 판에서 흑의 받기가 모두 내준 칸을 잡는 수인지 확인한다(`forcedLure`)
  */
 function decoyBoard(rand: Rand): Position | null {
-  const { board, bk } = withBlackKing(rand);
-  const luredKind = pick(rand, ["K", "Q", "R"] as const);
+  // 흑 킹은 가장자리(막을 이웃이 적다)
+  const board: Cell[] = Array(64).fill("");
+  const bk = pick(rand, EDGE) as number;
+  board[bk] = "bK";
+  // 끌려올 기물: 킹이나 퀸. 퀸은 떨어진 곳에서 체크하는 룩·비숍을 잡으러 온다(킹이 잡을 수 없고, 사이에 막을 흑 기물이 없게 둔다).
+  // 룩은 끌어들여도 이득이 폰 둘에 못 미친다(체크로 내줄 수 있는 나이트·비숍 값을 빼면 170~180)
+  // 킹을 끌어들일 때 아래에서 고르는 내줄 기물·노릴 기물 가운데에도 폰 둘에 못 미치는 조합(퀸을 내줌, 룩을 내주고 룩을 노림,
+  // 비숍을 내주고 룩을 노림)이 있다. `lureGainProblems`가 걸러 잘못된 문제는 나오지 않지만 판을 버린다. 빼면 난수 흐름이 바뀌어
+  // docs/26 6절의 판 수·후보 수(USED 범위)를 다시 재야 해 남겨 둔다(2026-12-14 리뷰, 다시 잴 때 함께 뺀다)
+  const luredKind = pick(rand, ["K", "Q"] as const);
+  // 내줄 기물과 내줄 칸(그 칸에서 흑 킹을 체크한다. 킹을 끌어들이면 킹 바로 옆, 퀸이면 두 칸 넘게 떨어진 곳)
+  const baitKind = pieceKind(
+    rand,
+    board,
+    "w",
+    luredKind === "K" ? ["R", "B", "Q"] : ["R", "B"],
+  );
+  if (!baitKind) return null;
+  const bait = pick(
+    rand,
+    squaresHitting(board, "w", baitKind, bk).filter((s) =>
+      luredKind === "K" ? kingSteps(s, bk) === 1 : kingSteps(s, bk) > 1,
+    ),
+  );
+  if (bait === undefined) return null;
   let lured = bk;
   let other: number;
   if (luredKind === "K") {
     const otherKind = pick(rand, ["Q", "R"] as const) as Piece;
+    // 다른 흑 기물은 내준 칸을 노리지 않는다(노리면 킹 대신 그 기물이 잡는다)
     other =
       pick(
         rand,
-        empty(board).filter((s) => kingSteps(s, bk) > 1),
+        empty(board).filter(
+          (s) =>
+            kingSteps(s, bk) > 1 &&
+            s !== bait &&
+            !attacksAs(board, s, `b${otherKind}` as Cell).includes(bait),
+        ),
       ) ?? -1;
     if (other < 0) return null;
     board[other] = `b${otherKind}` as Cell;
@@ -363,46 +446,158 @@ function decoyBoard(rand: Rand): Position | null {
     lured =
       pick(
         rand,
-        empty(board).filter((s) => kingSteps(s, bk) > 1),
+        squaresHitting(board, "b", "Q", bait).filter(
+          (s) => kingSteps(s, bk) > 1 && !betweenSquares(bait, bk).includes(s),
+        ),
       ) ?? -1;
     if (lured < 0) return null;
-    board[lured] = `b${luredKind}` as Cell;
+    board[lured] = "bQ";
   }
-  const bait = pick(
-    rand,
-    attacksFrom(board, lured).filter((s) => board[s] === ""),
-  );
-  if (bait === undefined) return null;
-  // 포크 칸: 끌려온 기물이 끌어들일 칸에 섰을 때 그 칸과 다른 흑 기물을 함께 노리는 빈칸
-  const forkerKind = pick(rand, ["N", "N", "Q", "R", "B"] as const) as Piece;
-  const forker = `w${forkerKind}` as Cell;
+  // 포크 칸: 끌려온 기물이 끌어들일 칸에 섰을 때 그 칸과 다른 흑 기물을 함께 노리는 빈칸. 포크 기물은 그런 칸이 있는 종류에서 고른다
   const lureBoard = [...board];
   lureBoard[bait] = board[lured] as Cell;
   lureBoard[lured] = "";
-  const fork = pick(
-    rand,
+  const forkSquares = (kind: Piece) =>
     empty(lureBoard).filter((s) => {
-      const hits = attacksAs(lureBoard, s, forker);
-      return s !== bait && hits.includes(bait) && hits.includes(other);
-    }),
+      const hits = attacksAs(lureBoard, s, `w${kind}` as Cell);
+      return (
+        s !== bait &&
+        hits.includes(bait) &&
+        hits.includes(other) &&
+        !attacked(lureBoard, s, "b")
+      );
+    });
+  const forkerKind = pick(
+    rand,
+    (["N", "N", "Q", "R", "B"] as const).filter(
+      (k) => roomFor(board, "w", k) && forkSquares(k).length > 0,
+    ),
   );
-  if (fork === undefined) return null;
+  if (!forkerKind) return null;
+  const forker = `w${forkerKind}` as Cell;
+  const fork = pick(rand, forkSquares(forkerKind)) as number;
+  // 포크 기물은 처음 판에서 흑 킹을 체크하지 않고 내줄 칸을 지키지 않는다(지키면 흑이 잡을 수 없다)
   const forkFrom = pick(
     rand,
-    squaresReaching(board, forker, fork).filter((s) => s !== bait),
+    squaresReaching(board, forker, fork).filter((s) => {
+      const hits = attacksAs(board, s, forker);
+      return s !== bait && !hits.includes(bk) && !hits.includes(bait);
+    }),
   );
   if (forkFrom === undefined) return null;
   board[forkFrom] = forker;
-  const baitKind = pieceKind(rand, board, "w", ["Q", "R", "B", "N"]);
-  if (!baitKind) return null;
+  if (!roomFor(board, "w", baitKind)) return null;
+  const baitCell = `w${baitKind}` as Cell;
+  // 처음 판에서 이미 체크하는 칸은 뺀다
   const baitFrom = pick(
     rand,
-    squaresReaching(board, `w${baitKind}` as Cell, bait),
+    squaresReaching(board, baitCell, bait).filter(
+      (s) => !attacksAs(board, s, baitCell).includes(bk),
+    ),
   );
   if (baitFrom === undefined) return null;
-  board[baitFrom] = `w${baitKind}` as Cell;
+  board[baitFrom] = baitCell;
+  const checked = [...board];
+  checked[baitFrom] = "";
+  checked[bait] = baitCell;
+  // 내준 칸을 백이 지키면 흑이 잡을 수 없다
+  if (attacked(checked, bait, "w")) return null;
+  if (!boxKing(board, checked, bk, bait, rand)) return null;
+  const decoy = rand() < 0.5 ? falseCheck(board, bk, bait, rand) : null;
+  // 백 킹은 흑이 노리지 않는 칸에(흑 퀸·룩이 판을 넓게 노려 마무리가 아무 칸에 놓으면 백이 체크인 판이 많다)
+  const wk = pick(
+    rand,
+    empty(board).filter(
+      (s) => kingSteps(s, bk) > 2 && !attacked(board, s, "b"),
+    ),
+  );
+  if (wk === undefined) return null;
+  board[wk] = "wK";
   // 내준 기물을 빼고 얻는 값이라 룩만큼으로 어림한다
-  return finish(board, rand, 1, WORTH.R);
+  const pos = finish(board, rand, 1, WORTH.R);
+  if (!pos) return null;
+  // 헛체크는 끌어들이기 모양이 아니어야 한다(그 체크로 끌어들인 뒤 노릴 수가 있으면 정답이 둘이다)
+  if (decoy) {
+    const m = legalMoves(pos).find(
+      (x) => x.from === decoy[0] && x.to === decoy[1] && !x.promotion,
+    );
+    if (!m || shapesOf("decoy", pos, m).length > 0) return null;
+  }
+  return forcedLure(pos, baitFrom, bait, forkFrom, fork, other) ? pos : null;
+}
+
+/**
+ * 헛체크 하나를 더한다(되도록, 놓을 수 없으면 그대로 둔다): 백 기물 하나가 흑 킹을 체크할 수 있는 칸으로 갈 수 있는데, 그 칸은 내줄
+ * 칸만큼이나 킹에 가깝고 백이 지키지 않으며 흑이 잡을 수 있다(킹 바로 옆이면 킹이, 아니면 다른 흑 기물이). 그 체크는 기물을 잃기만
+ * 하는 수라(끌어들인 뒤 노릴 수가 없으면), 「킹에 가장 가까이 가는 체크」 같은 겉모습 지름길이 정답만 가리키지 않게 한다
+ * (2026-12-14, 처음 고른 후보 106개는 정답이 모두 킹 바로 옆 체크라 그 지름길이 다 맞혔다)
+ */
+function falseCheck(
+  board: Cell[],
+  bk: number,
+  bait: number,
+  rand: Rand,
+): [number, number] | null {
+  const kind = pieceKind(rand, board, "w", ["R", "B", "Q", "N"]);
+  if (!kind) return null;
+  const cell = `w${kind}` as Cell;
+  const noKing = board.map((c, i) => (i === bk ? "" : c)) as Cell[];
+  const spot = pick(
+    rand,
+    squaresHitting(board, "w", kind, bk).filter(
+      (c) =>
+        c !== bait &&
+        kingSteps(c, bk) <= kingSteps(bait, bk) &&
+        !attacked(board, c, "w") &&
+        (kingSteps(c, bk) === 1 || attacked(noKing, c, "b")),
+    ),
+  );
+  if (spot === undefined) return null;
+  const from = pick(
+    rand,
+    squaresReaching(board, cell, spot).filter(
+      (s) => !attacksAs(board, s, cell).includes(bk),
+    ),
+  );
+  if (from === undefined) return null;
+  board[from] = cell;
+  return [from, spot];
+}
+
+/**
+ * 다 채운 판에서도 끌어들이기가 그대로 서는가: 내주는 수 뒤 흑의 받기는 모두 내준 칸을 잡는 수이고(잡지 않고 비킬 길이 없다), 어느
+ * 받기 뒤에도 포크 기물이 포크 칸으로 가서 끌려온 기물과 다른 흑 기물을 함께 노리며, 그 칸은 흑에게 노려지지 않는다(덧붙인
+ * 기물이 길을 막거나 포크 기물을 잡을 수 있으면 버린다)
+ */
+function forcedLure(
+  pos: Position,
+  baitFrom: number,
+  bait: number,
+  forkFrom: number,
+  fork: number,
+  other: number,
+): boolean {
+  const sac = legalMoves(pos).find(
+    (m) => m.from === baitFrom && m.to === bait && !m.promotion,
+  );
+  // 마무리가 내줄 칸에 기물을 놓거나 체크 줄을 막았으면 버린다
+  if (!sac || pos.board[bait] !== "") return false;
+  const after = applyMove(pos, sac);
+  if (!inCheck(after.board, "b")) return false;
+  const replies = legalMoves(after);
+  if (replies.length === 0 || replies.some((r) => r.to !== bait)) return false;
+  return replies.every((r) => {
+    const next = applyMove(after, r);
+    const f = legalMoves(next).find(
+      (m) => m.from === forkFrom && m.to === fork && !m.promotion,
+    );
+    if (!f) return false;
+    const board = applyMove(next, f).board;
+    const hits = attacksFrom(board, fork);
+    return (
+      hits.includes(bait) && hits.includes(other) && !attacked(board, fork, "b")
+    );
+  });
 }
 
 /**

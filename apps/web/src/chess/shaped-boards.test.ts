@@ -3,10 +3,12 @@
 // `tactics-shaped.strength.ts`가 하고, 여기서는 만든 판이 씨앗대로 다시 나오고 문제 판 규칙을 지키며 모양이 실제로 생기는지, 모양
 // 판에서 고른 문제가 기울지 않고 깔끔하며 수순 끝 값이 처음 값과 어긋나지 않는지 본다
 import {
+  applyMove,
   inCheck,
   legalMoves,
   parseFen,
   setupProblems,
+  toFen,
 } from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
@@ -77,6 +79,26 @@ describe("모양부터 짓는 판", () => {
       }
     },
   );
+
+  it("끌어들이기: 만든 판마다 체크로 기물을 내주는 수가 있고, 흑의 받기는 모두 그 기물을 잡는 수다(잡지 않고 비킬 길이 없다)", () => {
+    const made = boards("decoy", 9, 400);
+    expect(made.length).toBeGreaterThan(0);
+    const forced = made.filter((pos) =>
+      legalMoves(pos).some((m) => {
+        if (pos.board[m.to] !== "") return false;
+        const after = applyMove(pos, m);
+        const replies = legalMoves(after);
+        return (
+          inCheck(after.board, "b") &&
+          replies.length > 0 &&
+          replies.every((r) => r.to === m.to)
+        );
+      }),
+    );
+    expect(
+      made.filter((p) => !forced.includes(p)).map((p) => toFen(p)),
+    ).toEqual([]);
+  });
 
   it.each(TACTICS)(
     "%s: 만든 판의 스물에 하나 넘게 그 전술 모양의 수가 있다(무작위 판은 수십만에 하나 꼴)",
