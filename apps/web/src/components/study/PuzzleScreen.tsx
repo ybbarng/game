@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BACK_BUTTON } from "@/components/hit-area";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SAFE_PY3_PX4 } from "@/components/safe-area";
@@ -8,6 +8,7 @@ import { RichText } from "@/components/tutorial/RichText";
 import type { Cue } from "@/game/sound";
 import { playUiCue } from "@/game/ui-sound";
 import { cn } from "@/lib/cn";
+import { obj } from "@/lib/josa";
 
 import { nextButton, type ReviewRun } from "./review-run";
 
@@ -67,6 +68,11 @@ export interface PuzzleRules<S, M> {
   explain: (before: S, move: M) => string[];
   /** 수 소리. 없으면 기물 소리(`piece`·`capture`) */
   sounds?: MoveSounds;
+  /**
+   * 정답 보기 뒤 보일 다음 수(`step`은 지금까지 둔 내 수). 정답 보기로 넘긴 수를 둔 뒤 매 수 이것으로 고른다.
+   * 없거나 null이면 보일 수가 없다
+   */
+  guide?: (state: S, step: number) => M | null;
   /** 진행 기록 */
   solve: () => void;
   miss: () => void;
@@ -79,7 +85,8 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
   const [status, setStatus] = useState<PuzzleStatus>("play");
   const [lastMove, setLastMove] = useState<M | null>(null);
   const [explain, setExplain] = useState<string[]>([]);
-  const [shown, setShown] = useState<M | null>(null);
+  // 정답 보기: 누른 판과 그 판에서 보인 수. 그 판을 지나면 `guide`가 매 수 다음 수를 고른다
+  const [revealed, setRevealed] = useState<{ at: S; move: M } | null>(null);
   const [missed, setMissed] = useState(false);
   // 상대 응수는 늘 마지막으로 받은 규칙으로 둔다(다시 그릴 때마다 기다림이 처음부터 시작하지 않게).
   const latest = useRef(rules);
@@ -115,13 +122,26 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     };
   }, [status, state]);
 
-  const restart = () => {
-    setState(rules.initial());
+  // 정답 보기 뒤 지금 둘 수: 누른 판에서는 넘긴 수, 그 뒤로는 내 차례마다 `guide`가 고른 수
+  const shown = useMemo(() => {
+    if (!revealed || status !== "play") return null;
+    if (state === revealed.at) return revealed.move;
+    return latest.current.guide?.(state, step) ?? null;
+  }, [revealed, status, state, step]);
+
+  /** 처음 판으로 돌린다. 돌린 판을 돌려준다 */
+  const reset = () => {
+    const first = rules.initial();
+    setState(first);
     setStep(0);
     setStatus("play");
     setLastMove(null);
     setExplain([]);
-    setShown(null);
+    setRevealed(null);
+    return first;
+  };
+  const restart = () => {
+    reset();
   };
 
   /** 틀림 기록: 한 번 풀 때 처음 틀린 것만 남긴다(판에 두기 전 고르기 단계의 틀림도 이것으로) */
@@ -144,7 +164,7 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
       setStatus("solved");
       playUiCue("win");
       // 정답 보기를 누른 뒤 푼 것은 푼 것으로 치지 않는다.
-      if (!shown) rules.solve();
+      if (!revealed) rules.solve();
     } else if (verdict === "next") {
       if (hasReply) setStatus("waiting");
       else setStep((i) => i + 1);
@@ -155,10 +175,12 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     }
   };
 
-  /** 정답 보기: 처음 판으로 돌려 `answer`를 보인다. `fromHere`면 처음 판으로 돌리지 않고 지금 판에서 보인다 */
+  /**
+   * 정답 보기: 처음 판으로 돌려 `answer`를 보인다. `fromHere`면 처음 판으로 돌리지 않고 지금 판에서 보인다.
+   * 그 수를 둔 뒤로는 `guide`가 매 수 다음 수를 고른다
+   */
   const reveal = (answer: M, fromHere = false) => {
-    if (!fromHere) restart();
-    setShown(answer);
+    setRevealed({ at: fromHere ? state : reset(), move: answer });
   };
 
   return {
@@ -167,12 +189,24 @@ export function usePuzzleRun<S, M>(rules: PuzzleRules<S, M>) {
     status,
     lastMove,
     explain,
+    /** 정답 보기 뒤 지금 둘 수(내 차례가 아니거나 보일 수가 없으면 null) */
     shown,
+    /** 정답 보기를 눌렀나(다시 하기 전까지) */
+    revealed: revealed !== null,
     play,
     restart,
     reveal,
     noteMiss,
   };
+}
+
+/**
+ * 정답 보기를 누른 뒤 푼 문제의 요약 글. 단추 이름(「정답 보기」·「수 보기」)의 「보기」 앞 말로 쓴다:
+ * 「정답을 본 뒤 풀었어요.」·「수를 본 뒤 풀었어요.」
+ */
+export function revealedSummary(revealLabel: string): string {
+  const seen = revealLabel.replace(/\s*보기$/, "");
+  return `${obj(seen)} 본 뒤 풀었어요. 다음에 다시 풀어 보세요.`;
 }
 
 /** 문제 화면 틀: 머리줄, 판, 상태 줄, 해설, 단추 */
@@ -283,7 +317,7 @@ export function PuzzleScreen({
           summary={
             status === "solved"
               ? shown
-                ? "정답을 본 뒤 풀었어요. 다음에 다시 풀어 보세요."
+                ? revealedSummary(revealLabel)
                 : "맞혔어요!"
               : status === "wrong"
                 ? wrongHint

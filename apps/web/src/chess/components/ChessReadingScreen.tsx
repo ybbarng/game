@@ -206,7 +206,7 @@ function ReadingQuizView({
   const { status, state: picked } = run;
   const choices = quiz.choices ?? [];
   const nextId = set.quizzes[index + 1]?.id ?? null;
-  const revealed = run.shown !== null;
+  const revealed = run.revealed;
   const name = ASK_NAME[quiz.ask.kind];
   const solvedName = name || (picked ?? "");
 
