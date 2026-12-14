@@ -1,4 +1,5 @@
 import { test as base, type Locator, type Page } from "@playwright/test";
+import { diagnoseStall, watchCrash } from "./stall-diagnosis";
 
 export type { BrowserContext, Locator, Page } from "@playwright/test";
 export { expect } from "@playwright/test";
@@ -23,14 +24,27 @@ export const test = base.extend<{
     }
     await use(page);
   },
-  context: async ({ context, stardrawIntro }, use) => {
+  context: async ({ context, stardrawIntro, browserName }, use, testInfo) => {
     if (!stardrawIntro)
       await context.addInitScript(() => {
         (window as { __stardrawNoIntro?: boolean }).__stardrawNoIntro = true;
       });
-    for (const page of context.pages()) prepare(page);
-    context.on("page", prepare);
+    const chromium = browserName === "chromium";
+    const crashes: string[] = [];
+    const watch = (page: Page) => {
+      prepare(page);
+      if (chromium) watchCrash(page, crashes);
+    };
+    for (const page of context.pages()) watch(page);
+    context.on("page", watch);
     await use(context);
+    if (chromium && testInfo.status === "timedOut")
+      await diagnoseStall(context, testInfo);
+    if (crashes.length > 0)
+      await testInfo.attach("page-crash", {
+        body: crashes.join("\n"),
+        contentType: "text/plain",
+      });
   },
 });
 
