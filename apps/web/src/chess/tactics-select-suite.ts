@@ -670,7 +670,7 @@ export function climbSet(
         ties = 1;
       } else if (Math.abs(sum - top) <= 1e-9) ties++;
     }
-    return { top, ties, s: top * 1000 + ties };
+    return { top, ties };
   };
   const fits = (idx: readonly number[], add: number) => {
     if (idx.some((i) => clash(i, add))) return false;
@@ -697,7 +697,12 @@ export function climbSet(
           if (idx.includes(i) || !fits(rest, i)) continue;
           const next = [...rest, i];
           const sc = score(next);
-          if (sc.s < cur.s - 1e-9) {
+          // 가장 센 지름길 값이 작으면 낫고, 같으면 그 값에 닿은 지름길 수가 적을수록 낫다(값을 한 수로 합치면 지름길이 1000개를
+          // 넘을 때 차례가 깨진다)
+          const better =
+            sc.top < cur.top - 1e-9 ||
+            (Math.abs(sc.top - cur.top) <= 1e-9 && sc.ties < cur.ties);
+          if (better) {
             idx.splice(0, idx.length, ...next);
             cur = sc;
             improved = true;

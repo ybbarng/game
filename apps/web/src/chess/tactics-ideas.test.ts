@@ -2,7 +2,13 @@
 // 전술 더하기 둘째 묶음이 이름 붙인 개념 하나로만 풀리는지(고정 규칙 1절, `tactics-ideas-suite.ts`): 정답은 제 전술의 틀린 생각에
 // 걸리고 다른 전술(데스페라도까지 여섯)의 틀린 생각에는 걸리지 않는다. 수 겉모습 지름길(빼기 두 번까지)은 묶음 문제의 3분의 2 넘게
 // 맞히지 못한다.
-import { legalMoves, moveToSan, type Position } from "@game/chess-engine";
+import {
+  legalMoves,
+  type Move,
+  moveToSan,
+  type Position,
+  parseFen,
+} from "@game/chess-engine";
 import { describe, expect, it } from "vitest";
 
 import { guessMissesEnough } from "@/tutorial/option-shortcuts";
@@ -11,6 +17,7 @@ import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
 import { puzzleState, solutionMove } from "./study";
 import { STATIC_TACTIC_SET_IDS } from "./study-order";
 import {
+  moveFacts,
   moveProblem,
   OTHER_READINGS,
   STATIC_TACTICS,
@@ -34,7 +41,7 @@ const WITH_SET = STATIC_TACTIC_SET_IDS as readonly StaticTactic[];
  */
 const NO_SET: Partial<Record<StaticTactic, string>> = {
   decoy:
-    "흑이 내준 기물을 잡을 수밖에 없는 체크 내주기로 판 만들기를 바꿔 후보 173개(개념 짝 조건은 지킴)가 나오지만, 정답이 모두 「기물을 내주는 체크」라 하나씩 더하는 고르기로 넷만 골라도 「체크가 아닌 수 빼기 → 노려지는 칸으로 가는 수」가 4/4를 맞힌다(숫자는 docs/26 6절 「끌어들이기 판 넓히기」)",
+    "정답이 모두 「흑이 그 기물을 잡을 수밖에 없는 체크」라, 그 단서를 지름길 표에 넣으면(2026-12-16 HQ) 후보 104개(개념 짝 조건은 지킴)에서 넷만 골라도 4/4를 맞힌다. 헛체크도 그런 체크로 두지만 그런 판은 「모양 수가 하나뿐」·깔끔한 판 단계에서 거의 떨어지고, 헛체크가 없는 판을 버리면 25분에 후보 둘뿐이다. 체크가 아닌 끌어들이기(뒷줄 메이트 위협)는 메이트 그물의 폰이 깔끔한 판 기준에 걸린다(숫자는 docs/26 6절 「끌어들이기 묶음 고르기」)",
   battery:
     "판 약 210만 개에서 후보 1개, 모양부터 짓는 판 4만 4천 개에서도 후보 1개. 겹쳐 노려 얻을 기물은 피할 칸이 없어야 해 갇힌 기물의 틀린 생각과 겹치거나 흑 킹 앞에 묶인 기물뿐이다",
   desperado:
@@ -97,6 +104,16 @@ describe("전술 더하기 둘째 묶음: 개념 짝", () => {
 });
 
 describe("전술 더하기 둘째 묶음: 수 겉모습 지름길", () => {
+  // 받기를 하나씩 세어 보면 아는 단서(2026-12-16 HQ가 지름길로 정함, 끌어들이기 후보의 정답이 모두 이 꼴이었다)
+  it("「흑이 그 기물을 잡을 수밖에 없는 체크」는 킹이 비킬 수 없는 체크만 센다", () => {
+    const pos = parseFen("2nkn3/7R/8/8/N3R3/1q6/8/2K5 w - - 0 30");
+    const san = (s: string) =>
+      legalMoves(pos).find((m) => moveToSan(pos, m) === s) as Move;
+    // Rd7+는 흑의 받기가 Kxd7 하나뿐이고, Rd4+(e4 룩)는 킹이 옆으로 비킬 수 있다
+    expect(moveFacts(pos, san("Rd7+")).forcedTake).toBe(1);
+    expect(moveFacts(pos, san("Rd4+")).forcedTake).toBe(0);
+  });
+
   it.each(WITH_SET)(
     "%s: 가장 많이 맞히는 지름길도 묶음 문제의 3분의 2 넘게 맞히지 못한다",
     (tactic) => {

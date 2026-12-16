@@ -1032,26 +1032,33 @@ const checks = (s: Step) =>
 /**
  * 주고받은 기물 셈 한 문장: 「여기까지 백은 ■를 주고 ▲를 얻어요.」 보인 수순까지 센 것이라 「여기까지」로 말한다(탐색 값을 넘지
  * 않는지는 bench가 본다, `tactic-gain.ts` `moreProblems`). 같은 종류를 서로 바꾼 것(`swapped`, 퀸 맞교환)은 빼고 세고, 승급한 폰
- * 수(`promoted`)는 따로 말한다
+ * 수(`promoted`)는 따로 말한다. 얻은 기물도 승급도 없으면 문장을 만들지 않는다(빈 이름에 조사가 붙어 「주고 을(를) 얻어요」로
+ * 깨졌다, 2026-12-16 끌어들이기 후보)
  */
 function sumText(
   trade: { gave: readonly Kind[]; got: readonly Kind[] },
   swapped: Kind | null = null,
   promoted = 0,
 ): string {
+  const lead = "여기까지 백은";
   const drop = (ks: readonly Kind[]) => {
     const i = swapped ? ks.indexOf(swapped) : -1;
     return i < 0 ? ks : [...ks.slice(0, i), ...ks.slice(i + 1)];
   };
   const gave = drop(trade.gave);
   const got = drop(trade.got);
+  if (got.length === 0 && promoted === 0) return "";
+  const pawns = `${obj(`폰 ${promoted > 1 ? (COUNT_WORDS[promoted] ?? promoted) : "하나"}`)} 퀸으로 바꿔요.`;
+  // 얻은 기물 없이 승급만 있으면 그것만 말한다
+  if (got.length === 0)
+    return gave.length > 0
+      ? `${lead} ${obj(kindsText(gave))} 주고, ${pawns}`
+      : `${lead} ${pawns}`;
   const head =
     gave.length > 0
-      ? `여기까지 백은 ${obj(kindsText(gave))} 주고 ${obj(kindsText(got))} 얻`
-      : `여기까지 백은 ${obj(kindsText(got))} 얻`;
-  return promoted > 0
-    ? `${head}고, ${obj(`폰 ${promoted > 1 ? (COUNT_WORDS[promoted] ?? promoted) : "하나"}`)} 퀸으로 바꿔요.`
-    : `${head}어요.`;
+      ? `${lead} ${obj(kindsText(gave))} 주고 ${obj(kindsText(got))} 얻`
+      : `${lead} ${obj(kindsText(got))} 얻`;
+  return promoted > 0 ? `${head}고, ${pawns}` : `${head}어요.`;
 }
 
 /**
@@ -1301,10 +1308,12 @@ export function explainTactic(
   // 수순은 백이 잡은 기물이 곧 얻은 것이라 세지 않는다(2026-12-14 독자 점검: 셈 문장이 문제마다 있다 없다 했다)
   // 되잡았을 때의 셈(`retake`)과 견주도록 그 문제는 주된 수순도 센다
   const lineTrade = tradeOf(pos, move, [line[0], line[1]]);
-  const sum =
+  // 얻은 기물이 없는 수순(예: 끌어들이기는 내준 기물을 흑이 잡고 백이 끌려온 기물을 노리는 데서 끝난다)은 셈 문장을 만들지 않는다
+  const sumLine =
     !then && lineTrade && (lineTrade.gave.length > 0 || retake)
-      ? ` ${sumText(lineTrade)}`
+      ? sumText(lineTrade)
       : "";
+  const sum = sumLine ? ` ${sumLine}` : "";
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
   const end = stepsFrom(after, [line[0], line[1]]);
   const last = end?.[1];

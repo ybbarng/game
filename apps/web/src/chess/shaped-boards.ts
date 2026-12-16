@@ -19,7 +19,7 @@ import {
 
 import type { Tactic } from "./tactics";
 import { attacksFrom, shapesOf } from "./tactics";
-import { TACTIC_MISTAKES } from "./tactics-ideas-suite";
+import { forcedTake, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import { positionOf, START } from "./tactics-select-suite";
 
 type Piece = Exclude<Kind, "K">;
@@ -504,7 +504,9 @@ function decoyBoard(rand: Rand): Position | null {
   // 내준 칸을 백이 지키면 흑이 잡을 수 없다
   if (attacked(checked, bait, "w")) return null;
   if (!boxKing(board, checked, bk, bait, rand)) return null;
-  const decoy = rand() < 0.75 ? falseCheck(board, bk, bait, rand) : null;
+  // 헛체크는 늘 놓아 본다(놓을 수 없으면 없이 둔다). 헛체크가 없는 판은 「흑이 잡을 수밖에 없는 체크」가 정답 하나뿐이라 그 단서가
+  // 맞힌다. 헛체크가 없는 판을 버리면 25분에 후보 둘뿐이었다(docs/26 6절 「끌어들이기 묶음 고르기」)
+  const decoy = falseCheck(board, bk, bait, rand);
   // 백 킹은 흑이 노리지 않는 칸에(흑 퀸·룩이 판을 넓게 노려 마무리가 아무 칸에 놓으면 백이 체크인 판이 많다)
   const wk = pick(
     rand,
@@ -522,7 +524,9 @@ function decoyBoard(rand: Rand): Position | null {
     const m = legalMoves(pos).find(
       (x) => x.from === decoy[0] && x.to === decoy[1] && !x.promotion,
     );
-    if (!m || shapesOf("decoy", pos, m).length > 0) return null;
+    // 헛체크도 흑이 그 기물을 잡을 수밖에 없는 체크여야 「흑이 잡을 수밖에 없는 체크」 단서로 정답이 갈리지 않는다(2026-12-16 HQ)
+    if (!m || shapesOf("decoy", pos, m).length > 0 || !forcedTake(pos, m))
+      return null;
   }
   return forcedLure(pos, baitFrom, bait, forkFrom, fork, other) ? pos : null;
 }

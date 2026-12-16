@@ -10,7 +10,8 @@
 // `shortcutTable`, 빼기 두 번까지)에 수 하나의 겉모습 값을 끼운다. 고를 수가 여럿 남으면 기대값으로 센다. 겉모습 값:
 // - 잡는 기물 값, 체크인지, 옮기는 기물 값, 흑 킹까지 킹 걸음, 옮긴 기물이 노리는 흑 기물(폰·킹 말고) 수,
 //   옮기는 기물이 흑에게 노려지고 있었는지, 옮겨 간 칸이 흑에게 노려지는지, 앞으로 나간 가로줄 수, 옮긴 기물이 노리는 가장자리·구석
-//   흑 기물 수(갇힌 기물은 가장자리·구석에 많다)
+//   흑 기물 수(갇힌 기물은 가장자리·구석에 많다), 흑이 그 기물을 잡을 수밖에 없는 체크인지(받기를 하나씩 세어 보면 아는 단서,
+//   2026-12-16 HQ가 정함)
 // 서로 잡고 되잡기를 끝까지 세는 잡기 손익은 겉모습이 아니라 수 읽기라 넣지 않는다
 import { see } from "@game/chess-ai";
 import {
@@ -201,7 +202,8 @@ type Key =
   | "toAttacked"
   | "forward"
   | "edgeHits"
-  | "cornerHits";
+  | "cornerHits"
+  | "forcedTake";
 
 type Facts = FeatureFacts<Key>;
 
@@ -241,7 +243,19 @@ export function moveFacts(pos: Position, m: Move): Facts {
     forward: xyOf(m.from)[1] - xyOf(m.to)[1],
     edgeHits: hit.filter(edge).length,
     cornerHits: hit.filter(corner).length,
+    forcedTake: forcedTake(pos, m) ? 1 : 0,
   };
+}
+
+/**
+ * 체크인데 흑의 받기가 모두 옮긴 기물을 잡는 수인가(받기를 하나씩 세어 보면 알 수 있는 겉모습, 2026-12-16 HQ가 지름길로 정함).
+ * 끌어들이기 묶음의 정답이 모두 이 꼴이고 묶음 소개가 이것을 알려 주어, 포크를 몰라도 이 단서로 맞힐 수 있었다
+ */
+export function forcedTake(pos: Position, m: Move): boolean {
+  const after = applyMove(pos, m);
+  if (!inCheck(after.board, "b")) return false;
+  const replies = legalMoves(after);
+  return replies.length > 0 && replies.every((r) => r.to === m.to);
 }
 
 const FEATURES: FeatureDef<Key>[] = [
@@ -286,6 +300,11 @@ const FEATURES: FeatureDef<Key>[] = [
     key: "cornerHits",
     min: "구석 흑 기물을 노리지 않는 수",
     max: "구석 흑 기물을 노리는 수",
+  },
+  {
+    key: "forcedTake",
+    min: "흑이 잡을 수밖에 없는 체크가 아닌 수",
+    max: "흑이 그 기물을 잡을 수밖에 없는 체크",
   },
 ];
 
