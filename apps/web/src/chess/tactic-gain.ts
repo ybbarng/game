@@ -728,7 +728,9 @@ export const UNRELATED_MAX = 2;
  * - 곁 위협이 없다: 처음 판에 승급 직전 폰(백 폰 7번째 가로줄, 흑 폰 2번째 가로줄)이 없다
  * - 전술과 상관없는 기물(킹 말고)이 `UNRELATED_MAX` 이하다. 상관있는 기물은 정답·주된 수순에서 움직이거나 잡히는 기물, 전술
  *   판정이 짚은 기물(노린 기물·줄 뒤 기물·지키는 기물·길을 쓰는 기물·전술을 거는 기물), 그리고 처음 판이나 정답 뒤 판에서 그 칸들
- *   가운데 하나를 노리는(지키는) 기물이다
+ *   가운데 하나를 노리는(지키는) 기물이다. 체크가 아닌 끌어들이기는 흑이 내준 기물을 잡지 않으면 백이 메이트하는 그물을 이루는
+ *   기물(메이트하는 기물, 흑 킹 이웃 칸을 막는 흑 기물, 그 이웃 빈칸을 노리는 백 기물)도 판정이 짚은 기물로 센다(2026-12-16 HQ
+ *   정함, `mateNet`). 이 그물은 끌어들이기 판정만 짚고, 다른 전술의 상관없는 기물 셈은 그대로다
  * - 중간 수는 「왜 체크부터 두는지」가 판에서 읽힌다(`intermezzoWhy`, 해설이 그 까닭을 말한다)
  */
 export function cleanProblems(
@@ -807,6 +809,8 @@ function cleanLineProblems(
     ...[shape?.back, shape?.guard, shape?.helper, shape?.by].filter(
       (x): x is number => x !== undefined,
     ),
+    // 체크가 아닌 끌어들이기의 메이트 그물(2026-12-16 HQ 정함, 끌어들이기 판정만 짚는다)
+    ...(shape?.net ?? []),
   ]);
   const touches = (board: Board, at: number) =>
     attacksFrom(board, at).some((t) => keys.has(t));

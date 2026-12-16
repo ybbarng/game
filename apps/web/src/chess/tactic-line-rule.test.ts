@@ -11,12 +11,13 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  cleanProblems,
   lineProblems,
   lineTells,
   lureGainProblems,
   tacticLine,
 } from "./tactic-gain";
-import { type Tactic, tacticsOf } from "./tactics";
+import { mateNet, type Tactic, tacticsOf } from "./tactics";
 
 const sanMove = (pos: Position, san: string) =>
   legalMoves(pos).find((m) => moveToSan(pos, m) === san) as Move;
@@ -106,5 +107,47 @@ describe("끌어들이기의 이득은 끌려온 기물을 노리는 수의 대�
     expect(lureGainProblems(pos, move)).toEqual([
       "Kxf8 뒤 끌려온 기물을 노리는 수가 그 대상을 잡아 폰 둘에 닿지 못함",
     ]);
+  });
+});
+
+// 체크가 아닌 끌어들이기의 메이트 그물은 깔끔한 판 기준에서 상관있는 기물로 센다(2026-12-16 HQ 정함, docs/26 6절 「체크가 아닌 끌어들이기」)
+describe("체크가 아닌 끌어들이기: 메이트 그물", () => {
+  // Rd5는 Rd8# 위협(체크 아님). 흑 퀸이 d5를 잡으면 Ne7+가 g8 킹과 d5 퀸을 함께 노린다
+  const fen = "6k1/5ppp/1K3ppP/1R3N2/8/3B4/5B2/7q";
+
+  it("메이트 그물은 메이트하는 룩(옮기기 전 d5)과 흑 킹 이웃을 막는 폰 셋이다", () => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const after = applyMove(pos, sanMove(pos, "Rd5"));
+    expect(mateNet(after).map(squareName).sort()).toEqual([
+      "d5",
+      "f7",
+      "g7",
+      "h7",
+    ]);
+    const shape = tacticsOf(pos, sanMove(pos, "Rd5")).find(
+      (s) => s.tactic === "decoy",
+    );
+    expect(shape?.net?.map(squareName).sort()).toEqual([
+      "d5",
+      "f7",
+      "g7",
+      "h7",
+    ]);
+  });
+
+  // 그물을 빼고 세면 f7·g7·h7·f6·h6·f2 여섯이 상관없는 기물이다(h6 폰은 그물의 g7만 노린다)
+  it("그물 기물(f7·g7·h7 폰)을 상관있는 기물로 세어 깔끔한 판 기준을 지킨다", () => {
+    const pos = parseFen(`${fen} w - - 0 30`);
+    const move = sanMove(pos, "Rd5");
+    expect(cleanProblems(pos, move, "decoy", ["Qxd5", "Ne7+"])).toEqual([]);
+  });
+
+  it("체크로 내주는 끌어들이기에는 그물이 없다(그물은 체크가 아닌 끌어들이기만 짚는다)", () => {
+    const pos = parseFen("6k1/6pp/1q6/4N3/8/8/8/5R1K w - - 0 30");
+    const shape = tacticsOf(pos, sanMove(pos, "Rf8+")).find(
+      (s) => s.tactic === "decoy",
+    );
+    expect(shape).toBeDefined();
+    expect(shape?.net).toBeUndefined();
   });
 });
