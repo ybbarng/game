@@ -407,7 +407,7 @@ function decoyBoard(rand: Rand): Position | null {
   // 룩은 끌어들여도 이득이 폰 둘에 못 미친다(체크로 내줄 수 있는 나이트·비숍 값을 빼면 170~180)
   // 킹을 끌어들일 때 아래에서 고르는 내줄 기물·노릴 기물 가운데에도 폰 둘에 못 미치는 조합(퀸을 내줌, 룩을 내주고 룩을 노림,
   // 비숍을 내주고 룩을 노림)이 있다. `lureGainProblems`가 걸러 잘못된 문제는 나오지 않지만 판을 버린다. 빼면 난수 흐름이 바뀌어
-  // docs/26 6절의 판 수·후보 수(USED 범위)를 다시 재야 해 남겨 둔다(2026-12-14 리뷰, 다시 잴 때 함께 뺀다)
+  // 끌어들이기 묶음(decoy-1~8, bench USED 범위에서 고름)을 다시 낼 수 없어 남겨 둔다(2026-12-14 리뷰, 2026-12-16 묶음을 넣으며 다시 봄)
   const luredKind = pick(rand, ["K", "Q"] as const);
   // 내줄 기물과 내줄 칸(그 칸에서 흑 킹을 체크한다. 킹을 끌어들이면 킹 바로 옆, 퀸이면 두 칸 넘게 떨어진 곳)
   const baitKind = pieceKind(
@@ -503,7 +503,7 @@ function decoyBoard(rand: Rand): Position | null {
   // 내준 칸을 백이 지키면 흑이 잡을 수 없다
   if (attacked(checked, bait, "w")) return null;
   if (!boxKing(board, checked, bk, bait, rand)) return null;
-  const decoy = rand() < 0.5 ? falseCheck(board, bk, bait, rand) : null;
+  const decoy = rand() < 0.75 ? falseCheck(board, bk, bait, rand) : null;
   // 백 킹은 흑이 노리지 않는 칸에(흑 퀸·룩이 판을 넓게 노려 마무리가 아무 칸에 놓으면 백이 체크인 판이 많다)
   const wk = pick(
     rand,
@@ -528,9 +528,11 @@ function decoyBoard(rand: Rand): Position | null {
 
 /**
  * 헛체크 하나를 더한다(되도록, 놓을 수 없으면 그대로 둔다): 백 기물 하나가 흑 킹을 체크할 수 있는 칸으로 갈 수 있는데, 그 칸은 내줄
- * 칸만큼이나 킹에 가깝고 백이 지키지 않으며 흑이 잡을 수 있다(킹 바로 옆이면 킹이, 아니면 다른 흑 기물이). 그 체크는 기물을 잃기만
- * 하는 수라(끌어들인 뒤 노릴 수가 없으면), 「킹에 가장 가까이 가는 체크」 같은 겉모습 지름길이 정답만 가리키지 않게 한다
- * (2026-12-14, 처음 고른 후보 106개는 정답이 모두 킹 바로 옆 체크라 그 지름길이 다 맞혔다)
+ * 칸과 킹 거리가 반은 같거나 가깝고 반은 같거나 멀며, 백이 지키지 않고 흑이 잡을 수 있다(킹 바로 옆이면 킹이, 아니면 다른 흑
+ * 기물이). 그 체크는 기물을 잃기만 하는 수라(끌어들인 뒤 노릴 수가 없으면), 「킹에 가장 가까이 가는 체크」 같은 겉모습 지름길이
+ * 정답만 가리키지 않게 한다(2026-12-14, 처음 고른 후보 106개는 정답이 모두 킹 바로 옆 체크라 그 지름길이 다 맞혔다). 거리는 처음에
+ * 같거나 가까운 쪽만 두었는데, 그러면 「흑 킹에서 가장 멀리 가는 체크」가 정답을 가리켜 묶음을 막았다(2026-12-16, docs/26 6절
+ * 「끌어들이기 묶음 고르기」)
  */
 function falseCheck(
   board: Cell[],
@@ -542,12 +544,15 @@ function falseCheck(
   if (!kind) return null;
   const cell = `w${kind}` as Cell;
   const noKing = board.map((c, i) => (i === bk ? "" : c)) as Cell[];
+  const nearer = rand() < 0.5;
   const spot = pick(
     rand,
     squaresHitting(board, "w", kind, bk).filter(
       (c) =>
         c !== bait &&
-        kingSteps(c, bk) <= kingSteps(bait, bk) &&
+        (nearer
+          ? kingSteps(c, bk) <= kingSteps(bait, bk)
+          : kingSteps(c, bk) >= kingSteps(bait, bk)) &&
         !attacked(board, c, "w") &&
         (kingSteps(c, bk) === 1 || attacked(noKing, c, "b")),
     ),
