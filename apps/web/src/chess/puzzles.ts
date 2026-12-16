@@ -855,6 +855,51 @@ const STATIC_TACTIC_SETS: readonly {
       },
     ],
   },
+  {
+    tactic: "xray",
+    summary:
+      "흑 기물을 잡으면 흑이 그 칸을 되잡을 수 있어 손해로 보일 때가 있어요. 그런데 되잡으러 올 흑 기물 뒤 같은 줄에 내 룩·비숍·퀸이 있으면, 그 흑 기물이 칸을 떠나는 순간 줄이 열려 내 기물이 다시 잡아요. 이렇게 사이에 낀 흑 기물 너머에서 줄로 칸을 지키는 것을 엑스레이라고 해요. 흑 기물이 사이에 끼어 있다고 그 줄의 내 기물을 지킴에서 빼고 세면, 이득인 잡기를 놓쳐요.",
+    puzzles: [
+      {
+        fen: "3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 w - - 0 30",
+        solution: "Rxd7+",
+        line: ["Ke2", "Rxe6", "some"],
+        more: { guard: ["Bxe6", "Qxe6"] },
+      },
+      {
+        fen: "1n4R1/1rr3n1/1R6/B7/7P/8/8/1K4k1 w - - 0 30",
+        solution: "Rxb8",
+        line: ["Rxb8", "Rxb8"],
+      },
+      {
+        fen: "2n2r2/1nR5/1r6/4k3/2B5/1R5K/8/8 w - - 0 30",
+        solution: "Rxb7",
+        line: ["Rxb7", "Rxb7", "some"],
+      },
+      {
+        fen: "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 w - - 0 30",
+        solution: "Rxg6",
+        line: ["Re8+", "Kd7", "some"],
+        more: { regain: ["Qxg3", "Bxg3"] },
+      },
+      {
+        fen: "R1n5/8/8/8/2r5/1k6/8/n1rRK3 w - - 0 30",
+        solution: "Rxa1",
+        line: ["Rxa1", "Rxa1", "some"],
+      },
+      {
+        fen: "4k3/8/2Rb1rR1/2n5/7N/8/5r2/4K3 w - - 0 30",
+        solution: "Rxd6",
+        line: ["Rxd6", "Rxd6", "some"],
+      },
+      {
+        fen: "3bQ3/8/2B1n1q1/3R3b/8/8/k4K2/8 w - - 0 30",
+        solution: "Rxh5",
+        line: ["Bb6+", "Kf1", "some"],
+        more: { regain: ["Qxe8", "Bxe8"] },
+      },
+    ],
+  },
 ];
 
 export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [

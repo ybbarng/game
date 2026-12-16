@@ -39,6 +39,7 @@ const SHAPED_PUZZLES = [
   "clearance-6",
   "clearance-7",
   "clearance-8",
+  ...Array.from({ length: 7 }, (_, i) => `xray-${i + 1}`),
 ];
 
 const puzzleOf = (id: string) =>
@@ -46,11 +47,15 @@ const puzzleOf = (id: string) =>
     (x): x is TacticPuzzle => x.id === id && x.kind === "tactic",
   );
 
-/** 씨앗 하나로 판을 `tries`번 만들어 나온 판들 */
+/**
+ * 씨앗 하나로 판을 `tries`번 만들어 나온 판들. 엑스레이는 2026-12-16 폰 칸을 늘 두며 판이 드물어 열 배 만든다(적게 만들면 판이
+ * 0개라 시험이 빈 목록을 견준다)
+ */
 function boards(tactic: Tactic, seed: number, tries: number) {
   const make = SHAPED[tactic];
   const rand = seeded(seed);
-  return Array.from({ length: tries }, () => make?.(rand) ?? null).filter(
+  const n = tactic === "xray" ? tries * 10 : tries;
+  return Array.from({ length: n }, () => make?.(rand) ?? null).filter(
     (p) => p !== null,
   );
 }
@@ -59,6 +64,7 @@ describe("모양부터 짓는 판", () => {
   it.each(TACTICS)("%s: 같은 씨앗이면 같은 판들을 만든다", (tactic) => {
     const fens = (seed: number) =>
       boards(tactic, seed, 60).map((p) => `${p.board.join(",")}`);
+    expect(fens(7).length).toBeGreaterThan(0);
     expect(fens(7)).toEqual(fens(7));
     expect(fens(7)).not.toEqual(fens(8));
   });
