@@ -48,7 +48,8 @@ const TEMP_ONLY = [
   "apps/stardraw-server/src/testing.ts",
   "packages/stardraw-cli/src/evidence.test.ts",
   // 워크플로·Dockerfile·스크립트 글은 ?raw import로 읽고, 파일은 시험이 만든 임시 폴더만 쓴다.
-  // 실행 파일(add-bungeo.mjs)을 한 번 돌리지만 그 글도 ?raw import 해 바뀌면 이 시험이 돈다
+  // 실행 파일(add-bungeo.mjs·vendor-bungeo.mjs)을 결과물·네트워크에 닿기 전에 끝나게 돌리고, 그 글도 ?raw import 해
+  // 바뀌면 이 시험이 돈다. 결과물 폴더의 build.json 도 import 한다
   "scripts/add-bungeo.test.mjs",
 ];
 

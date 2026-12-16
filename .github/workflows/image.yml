@@ -247,7 +247,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # 바깥 저장소(붕어빵 톡톡)의 빌드 코드를 이 작업에서 돌리므로 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
+    # 이미지를 올릴 일이 없는 작업이라 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
     permissions:
       contents: read
     steps:
@@ -265,7 +265,7 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ env.SHA }}
           NEXT_TELEMETRY_DISABLED: 1
-      # 이미지처럼 붕어빵 톡톡 웹판을 넣고 해시 목록을 다시 적는다(Dockerfile 과 같은 두 명령)
+      # 이미지처럼 커밋된 붕어빵 톡톡 웹판 결과물을 넣고 해시 목록을 다시 적는다(Dockerfile 과 같은 두 명령)
       - run: node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
         env:
           SOURCE_COMMIT: ${{ env.SHA }}

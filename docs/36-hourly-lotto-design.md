@@ -570,8 +570,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 흔들리던 것은 Next 빌드 id 하나였다(빌드마다 무작위, HTML·화면 전환 파일·`_next/static/<id>/`에 들어간다). `next.config.ts`의 `generateBuildId`를 빌드한 커밋으로 바꿨다(`SOURCE_COMMIT`, 없으면 `git rev-parse HEAD`). 커밋이 바뀌면 `_next/static/<id>/` 주소도 바뀌어 오래 두는 캐시와 섞이지 않는다.
 - 확인: 같은 폴더에서 두 번(캐시 지우고), 다른 경로(worktree)에서 한 번 빌드해 `out/` 전체가 같았다. 배포된 사이트(Linux Docker 빌드, c8ea466)를 이 맥에서 같은 빌드 id로 다시 빌드하니 295개 가운데 293개가 같았고, 다른 둘은 공유 미리보기 그림(`opengraph-image/share.png`, `gostop/opengraph-image/share.png`)이었다. 그림 그리기가 운영체제에 따라 조금 다른 것으로 보고, 코드가 아니어서 검사기 기본 범위에서는 뺀다(하늘의 별 따기 공유 그림은 같았다).
 - 같은 파일을 얻는 조건: 같은 커밋, 같은 빌드 변수(`NEXT_PUBLIC_*`, 해시 목록 `env`에 적힌다), 깨끗한 작업 트리(`apps/web/public/cards-local/`처럼 저장소에 없는 파일이 있으면 그만큼 더 생긴다), lockfile대로 설치. Node 판은 목록에 참고로 적는다.
-- 빌드 환경에 다른 `VITE_*` 변수가 없어야 한다. 붕어빵 톡톡 웹판(vite)이 그 값을 읽어 결과물에 넣는다(`add-bungeo.mjs`는 `VITE_GAME_SERVER`를 비우고, 링크 미리보기 주소 `VITE_SITE_URL`은 기록되는 `NEXT_PUBLIC_SITE_URL` 뒤에 `/bungeo/`를 붙여 스스로 넣는다).
-- 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 정해 둔 커밋의 웹판을 빌드해 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 웹판을 받는 스크립트는 `git fetch`로 그 커밋을 받아 git 객체 해시로 내용이 커밋과 맞는지 확인된다. 그 커밋이 그 저장소 main의 조상인지도 확인해, 포크에만 있는 커밋(GitHub는 포크끼리 객체를 함께 써서 원래 저장소 주소로도 받아진다)이면 실패한다(2026-12-14).
+- 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 웹판을 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 2026-12-16부터 그 저장소가 비공개라, 웹판은 이 맥에서 빌드한 결과물을 이 저장소(`apps/web/vendor/bungeo/`)에 커밋해 두고 위 명령은 그것을 복사만 한다. 그래서 사이트 빌드 환경의 `VITE_*` 변수는 결과물에 닿지 않는다(12-14~12-16에는 배포 때 받아 빌드해 닿았다).
 
 **화면 코드 해시 목록**
 - 빌드 끝에 `apps/web/scripts/build-hashes.mjs`가 `out/`의 모든 파일 SHA-256을 `out/build-hashes.json`에 적는다: `commit`, `dirty`, `env`, `node`, `files`(경로 → 해시, 바이트 순), `digest`(files를 sha256sum 형식 `"<hex>  <경로>\n"`으로 적은 글의 SHA-256). 우리 도구 없이도 `out/` 안에서 `jq -r '.files|to_entries[]|"\(.value)  \(.key)"' build-hashes.json | sha256sum -c`로 확인할 수 있다.
@@ -587,7 +586,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 내 브라우저가 받은 파일이 검사기가 받은 파일과 같다는 보장은 없다. 운영자가 사람마다·때마다 다른 파일을 내주면 검사기로는 그때 받은 것만 비교된다. 서비스 워커가 저장해 둔 옛 파일을 쓰는 동안에도 마찬가지다.
 - 패스키 서명은 여전히 브라우저 화면 코드가 시킨다. 응모·증명은 브라우저 패스키로만 하므로(11-10) 이 한계는 남는다.
 - 검사기도 이 저장소 코드다. 가장 독립적인 것은 4절 규칙대로 직접 짠 검사기다.
-- 붕어빵 톡톡 웹판(2026-12-14)은 다른 저장소(`ybbarng/bungeo-toktok`)의 다른 리뷰 흐름에서 온 코드가 같은 출처에서 돈다. 화면 코드 해시와 검사기 기본 범위에는 들지만, 믿는 범위가 그 저장소와 그 lockfile의 빌드 의존성까지 넓어진다. 새 판은 compare 링크로 `web/` 변경을 함께 리뷰한다(`deploy/README.md`). 재현 확인은 그 커밋이 github.com에 남아 있어야 하며, 그 저장소가 지워지거나 비공개가 되면 지난 배포를 다시 빌드해 확인할 수 없다.
+- 붕어빵 톡톡 웹판(2026-12-14)은 다른 저장소(`ybbarng/bungeo-toktok`)의 다른 리뷰 흐름에서 온 코드가 같은 출처에서 돈다. 화면 코드 해시와 검사기 기본 범위에는 들지만, 믿는 범위가 그 저장소와 그 lockfile의 빌드 의존성까지 넓어진다. 2026-12-16부터 그 저장소가 비공개라 결과물만 이 저장소에 커밋해 둔다(`deploy/README.md`). 재현 확인은 배포된 웹판 파일이 이 저장소에 커밋된 결과물과 같은지까지만 보이고, 바깥 사람은 그 결과물이 소스에서 나왔는지 확인할 수 없다. 새 판은 HQ가 그 저장소에서 `web/` 변경을 리뷰한 뒤 결과물을 올린다.
 
 
 ### 11-9. 우주인 등록과 우주인 등록증, 카노푸스 우주국(2026-10-30)
