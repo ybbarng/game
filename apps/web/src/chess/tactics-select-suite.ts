@@ -58,6 +58,7 @@ import {
   tacticsOf,
 } from "./tactics";
 import {
+  MOVE_SHORTCUTS,
   moveProblem,
   OTHER_READINGS,
   STATIC_TACTICS,
@@ -618,6 +619,96 @@ export function searchSet(
         worst: best.worst,
       }
     : null;
+}
+
+/**
+ * 후보에서 `n`문제 묶음을 바꿔 넣기로 찾는다(2026-12-16, docs/26 6절 「끌어들이기 묶음 고르기」). 하나씩 더하는 고르기(`selectSet`)는
+ * 첫 판을 고를 때 어느 판이든 그 판만 보면 다 맞히는 지름길이 있어 판을 가리지 못하고, 모든 조합(`searchSet`)은 후보가 마흔을
+ * 넘으면 끝나지 않는다. 지름길이 맞히는 수의 기대값은 문제마다 더해지므로(`tableHits`) 후보마다 지름길별 값을 미리 셈해 두고, 씨앗을
+ * 정한 무작위 묶음에서 시작해 한 문제를 다른 후보로 바꿔 가장 센 지름길 값이 줄면 받아들이기를 더 줄지 않을 때까지 한다. 이것을
+ * `restarts`번 되풀이해 가장 좋은 묶음을 고른다. 조건은 `searchSet`과 같다(대칭으로 같은 놓임·정답 수 없음, 한 갈래 절반 이하,
+ * `need`). 찾은 것 가운데 가장 좋은 묶음과 기준(n × 2/3 미만)을 지키는지(`ok`)를 돌려준다(조건에 맞는 묶음이 없으면 null). 모든
+ * 조합이 아니라 기준을 못 지켰다고 그런 묶음이 없는 것은 아니다
+ */
+export function climbSet(
+  cands: readonly TacticCandidate[],
+  n: number,
+  need: (cases: readonly TacticCandidate[]) => boolean = () => true,
+  restarts = 200,
+  seed = 1,
+): {
+  cases: TacticCandidate[];
+  worst: { name: string; hits: number };
+  ok: boolean;
+} | null {
+  if (cands.length < n) return null;
+  const rand = seeded(seed);
+  const table = MOVE_SHORTCUTS;
+  const vectors = cands.map((c) => {
+    const p = problemOf(c);
+    return table.chances(p.facts, p.answer);
+  });
+  const keysOf = cands.map(
+    (c) => new Set([...boardKeys(c.fen), ...answerKeys(c.fen, c.solution)]),
+  );
+  const clash = (i: number, j: number) =>
+    [...(keysOf[i] as Set<string>)].some((k) => keysOf[j]?.has(k));
+  /** 묶음의 가장 센 지름길 값과 그 값에 닿은 지름길 수(같은 값이면 적을수록 낫다) */
+  const score = (idx: readonly number[]) => {
+    let top = -1;
+    let ties = 0;
+    for (let s = 0; s < table.names.length; s++) {
+      let sum = 0;
+      for (const i of idx)
+        sum += (vectors[i] as ArrayLike<number>)[s] as number;
+      if (sum > top + 1e-9) {
+        top = sum;
+        ties = 1;
+      } else if (Math.abs(sum - top) <= 1e-9) ties++;
+    }
+    return { top, ties, s: top * 1000 + ties };
+  };
+  const fits = (idx: readonly number[], add: number) => {
+    if (idx.some((i) => clash(i, add))) return false;
+    const branch = cands[add]?.branch;
+    return idx.filter((i) => cands[i]?.branch === branch).length + 1 <= n / 2;
+  };
+  let best: { idx: number[]; top: number; ties: number } | null = null;
+  for (let r = 0; r < restarts; r++) {
+    // 무작위 차례로 조건에 맞게 채운다
+    const order = cands.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j] as number, order[i] as number];
+    }
+    const idx: number[] = [];
+    for (const i of order) if (idx.length < n && fits(idx, i)) idx.push(i);
+    if (idx.length < n) continue;
+    let cur = score(idx);
+    for (let improved = true; improved; ) {
+      improved = false;
+      for (let k = 0; k < n && !improved; k++) {
+        const rest = idx.filter((_, x) => x !== k);
+        for (const i of order) {
+          if (idx.includes(i) || !fits(rest, i)) continue;
+          const next = [...rest, i];
+          const sc = score(next);
+          if (sc.s < cur.s - 1e-9) {
+            idx.splice(0, idx.length, ...next);
+            cur = sc;
+            improved = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!need(idx.map((i) => cands[i] as TacticCandidate))) continue;
+    if (!best || cur.top < best.top - 1e-9) best = { idx: [...idx], ...cur };
+  }
+  if (!best) return null;
+  const cases = best.idx.map((i) => cands[i] as TacticCandidate);
+  const worst = worstMoveShortcut(cases.map(problemOf));
+  return { cases, worst, ok: worst.hits < (n * 2) / 3 };
 }
 
 /**
