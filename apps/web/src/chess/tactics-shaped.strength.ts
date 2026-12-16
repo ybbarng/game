@@ -5,11 +5,12 @@
  *
  * 후보는 고르기 도구(`candidateOf`)의 기준을 모두 지나고(깔끔한 판 기준 켬, 봐주는 흠 없음), 처음 판 값이 어느 쪽으로든 폰 셋을
  * 넘게 기울지 않은 판(`start-balance.ts`)이다. 기존 묶음은 바꿀 문제(`replace`)를 남는 문제와 함께 고르고(`replaceSome`), 묶음이
- * 없는 전술은 새 묶음을 고른다(`selectSet`으로 여덟부터 넷까지, 못 찾으면 후보가 SEARCH_MAX(기본 40)개 이하일 때만 모든 조합
- * `searchSet`. 더 많으면 끝나지 않아 건너뛰고 진행 기록에 남긴다). 기본은 2026-12-14·16에 돌린
- * 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기·엑스레이는 고른 판이 문제 판과 같고(엑스레이는 남긴 후보 `pool` 33개에서),
- * 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보 수와 하나씩 더하는 고르기 값을 다시 낸다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를,
- * SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을, SEARCH_MAX로 모든 조합을 찾을 후보 수 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
+ * 없는 전술은 새 묶음을 고른다(`selectSet`으로 여덟부터 넷까지, 못 찾으면 바꿔 넣기 `climbSet`으로 여덟부터 넷까지(다시 시작
+ * CLIMB_RESTARTS, 기본 200번), 그래도 못 찾으면 후보가 SEARCH_MAX(기본 40)개 이하일 때만 모든 조합 `searchSet`. 더 많으면 끝나지
+ * 않아 건너뛰고 진행 기록에 남긴다). 기본은 2026-12-14·16에 돌린 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기·엑스레이는
+ * 고른 판이 문제 판과 같고(엑스레이는 남긴 후보 `pool` 33개에서), 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보 수와 고르기 값을
+ * 다시 낸다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을, SEARCH_MAX로 모든 조합을 찾을 후보
+ * 수 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import {
@@ -35,6 +36,7 @@ import { STATIC_TACTICS, TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import {
   branchOf,
   candidateOf,
+  climbSet,
   findCandidates,
   replaceSome,
   searchSet,
@@ -111,8 +113,9 @@ const USED: Partial<
       "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
     ],
   },
-  // 묶음 없음의 근거 숫자(docs/26 6절 「끌어들이기 판 넓히기」)를 낸 범위. 판 만들기를 체크로 잡을 수밖에 없게 내주는 판으로 바꾼
-  // 2026-12-14 뒤의 범위다(그 앞 씨앗 1~6 × 20만 번은 후보 0)
+  // 끌어들이기 묶음 없음의 근거 숫자를 낸 범위(docs/26 6절 「끌어들이기 묶음 고르기」). 헛체크를 늘 놓아 보고 놓였으면 흑이 잡을
+  // 수밖에 없는 체크로 둔 2026-12-16 판 만들기로 판 8,461개·후보 104개, 「흑이 그 기물을 잡을 수밖에 없는 체크」 지름길이 모든
+  // 묶음을 n/n 맞혀 고르지 못한다
   decoy: { seeds: [101, 102, 103], boards: 200_000 },
   // 씨앗 1~5로 찾은 후보 32개와 폰 칸을 늘 두는 판 만들기(2026-12-16)의 씨앗 31·32에서 찾은 후보 하나(맨 끝, 틀린 생각이 정답
   // 아닌 폰 수에도 걸림). 씨앗 2~5·31·32는 시간 상한에 멈췄거나 지금과 다른 판 만들기로 만들어 씨앗으로 다시 낼 수 없어 판을
@@ -331,6 +334,25 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
     if (elsewhere.size === 0) {
       progress(`${t} 개념 짝 조건을 지킬 후보가 없어 묶음을 고를 수 없음`);
       return;
+    }
+    // 바꿔 넣기로 찾는다(`climbSet`, 여덟부터 넷까지 처음 찾은 가장 큰 묶음). 하나씩 더하는 고르기는 첫 판을 가리지 못한다(2026-12-16)
+    for (const n of [8, 7, 6, 5, 4]) {
+      const r = climbSet(
+        all,
+        n,
+        need,
+        Number(process.env.CLIMB_RESTARTS ?? 200),
+      );
+      progress(
+        `${t} 바꿔 넣기 ${n}문제(지름길·개념 짝): ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "못 찾음"}`,
+      );
+      if (r?.ok) {
+        for (const c of r.cases)
+          progress(
+            `  고름 ${t} ${c.fen} ${c.solution} ${c.line.join(" ")} (${c.branch})`,
+          );
+        return;
+      }
     }
     // 모든 조합은 후보가 많으면 끝나지 않는다(끌어들이기 후보 173개 가운데 58개로도 넷을 15분 안에 다 찾지 못함, 2026-12-14).
     // 후보가 SEARCH_MAX(기본 40)를 넘으면 찾지 않는다

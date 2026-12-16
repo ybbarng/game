@@ -1032,26 +1032,33 @@ const checks = (s: Step) =>
 /**
  * 주고받은 기물 셈 한 문장: 「여기까지 백은 ■를 주고 ▲를 얻어요.」 보인 수순까지 센 것이라 「여기까지」로 말한다(탐색 값을 넘지
  * 않는지는 bench가 본다, `tactic-gain.ts` `moreProblems`). 같은 종류를 서로 바꾼 것(`swapped`, 퀸 맞교환)은 빼고 세고, 승급한 폰
- * 수(`promoted`)는 따로 말한다
+ * 수(`promoted`)는 따로 말한다. 얻은 기물도 승급도 없으면 문장을 만들지 않는다(빈 이름에 조사가 붙어 「주고 을(를) 얻어요」로
+ * 깨졌다, 2026-12-16 끌어들이기 후보)
  */
 function sumText(
   trade: { gave: readonly Kind[]; got: readonly Kind[] },
   swapped: Kind | null = null,
   promoted = 0,
 ): string {
+  const lead = "여기까지 백은";
   const drop = (ks: readonly Kind[]) => {
     const i = swapped ? ks.indexOf(swapped) : -1;
     return i < 0 ? ks : [...ks.slice(0, i), ...ks.slice(i + 1)];
   };
   const gave = drop(trade.gave);
   const got = drop(trade.got);
+  if (got.length === 0 && promoted === 0) return "";
+  const pawns = `${obj(`폰 ${promoted > 1 ? (COUNT_WORDS[promoted] ?? promoted) : "하나"}`)} 퀸으로 바꿔요.`;
+  // 얻은 기물 없이 승급만 있으면 그것만 말한다
+  if (got.length === 0)
+    return gave.length > 0
+      ? `${lead} ${obj(kindsText(gave))} 주고, ${pawns}`
+      : `${lead} ${pawns}`;
   const head =
     gave.length > 0
-      ? `여기까지 백은 ${obj(kindsText(gave))} 주고 ${obj(kindsText(got))} 얻`
-      : `여기까지 백은 ${obj(kindsText(got))} 얻`;
-  return promoted > 0
-    ? `${head}고, ${obj(`폰 ${promoted > 1 ? (COUNT_WORDS[promoted] ?? promoted) : "하나"}`)} 퀸으로 바꿔요.`
-    : `${head}어요.`;
+      ? `${lead} ${obj(kindsText(gave))} 주고 ${obj(kindsText(got))} 얻`
+      : `${lead} ${obj(kindsText(got))} 얻`;
+  return promoted > 0 ? `${head}고, ${pawns}` : `${head}어요.`;
 }
 
 /**
@@ -1088,6 +1095,7 @@ function thenText(
   }
   const took = (s: Step, back: boolean) =>
     `${sideOf(s)} ${subj(pieceOf(s))} ${back ? "되잡아" : `${otherOf(s)} ${obj(targetOf(s))} 잡아`}(${s.san})`;
+  // 백이 바로 앞 수에서 흑 기물을 잡으므로(`took`) 얻은 기물이 있어 셈 문장이 비지 않는다
   if (!forced)
     return forcedFirst
       ? `그 뒤 ${takeB} 잡을 수밖에 없어요(${b.san}). ${took(w, w.m.to === b.m.to)}, ${sumText(trade)}`
@@ -1103,7 +1111,10 @@ function thenText(
       w.p.board[w.m.from]?.[1] !== swapped
     )
       return null;
-    return `그 뒤 ${takeB} 잡으며 체크해요(${b.san}). ${sideOf(w)} ${subj(pieceOf(w))} ${otherOf(w)} ${obj(targetOf(w))} 잡고(${w.san}) ${sideOf(forced)} ${subj(pieceOf(forced))} 되잡아(${forced.san}), ${KIND_NAMES[swapped]}끼리 바꿔요. ${sumText(trade, swapped)}`;
+    return withSum(
+      `그 뒤 ${takeB} 잡으며 체크해요(${b.san}). ${sideOf(w)} ${subj(pieceOf(w))} ${otherOf(w)} ${obj(targetOf(w))} 잡고(${w.san}) ${sideOf(forced)} ${subj(pieceOf(forced))} 되잡아(${forced.san}), ${KIND_NAMES[swapped]}끼리 바꿔요.`,
+      sumText(trade, swapped),
+    );
   }
   // 백의 체크에 흑의 수가 하나뿐이고 그 뒤 백이 잡는다. 그 뒤에도 흑의 수가 하나뿐이면 백이 한 번 더 잡는다.
   // 한 줄에 몰지 않고 수마다 문장을 나눈다
@@ -1123,14 +1134,20 @@ function thenText(
       : `흑은 ${obj(pieceOf(forced))} ${ro(squareName(forced.m.to))} 옮겨 막아야 ${checksBack ? "하는데, 이 수는 백 킹을 체크해요" : "해요"}(${forced.san}).`;
   const takeX = `${sideOf(x)} ${subj(pieceOf(x))} ${otherOf(x)} ${obj(targetOf(x))} 잡아요(${x.san}).`;
   if (!again || !y)
-    return `${first} ${check} ${replyText} ${takeX} ${sumText(trade)}`;
+    return withSum(`${first} ${check} ${replyText} ${takeX}`, sumText(trade));
   // 이 흑의 수도 하나뿐이다(`lineMore`가 그럴 때만 잇는다). 「피하면」은 고를 수 있는 수처럼 읽혀 쓰지 않는다(2026-12-14 독자 점검)
   const takeY = `${sideOf(y)} ${subj(pieceOf(y))} ${otherOf(y)} ${targetOf(y)}도 잡아요(${y.san}).`;
   const end = kingMove(again)
     ? `흑 킹이 갈 곳은 ${squareName(again.m.to)}뿐이고(${again.san}), ${takeY}`
     : `흑이 둘 수 있는 수는 ${again.san} 하나뿐이고, ${takeY}`;
-  return `${first} ${check} ${replyText} ${takeX} ${end} ${sumText(trade)}`;
+  return withSum(
+    `${first} ${check} ${replyText} ${takeX} ${end}`,
+    sumText(trade),
+  );
 }
+
+/** 문장 뒤에 셈 문장을 빈칸 하나로 잇는다(셈 문장이 비면 빈칸도 붙이지 않는다) */
+const withSum = (text: string, sum: string) => (sum ? `${text} ${sum}` : text);
 
 /** 동사 하나의 세 꼴: 흑의 수 뒤(「~면」), 백의 수 뒤(「~고」), 끝(「~요」의 앞, 「요」는 쓰는 자리에서 붙인다) */
 const VERBS = {
@@ -1281,7 +1298,10 @@ export function explainTactic(
   const retakeTrade = more?.retake ? tradeOf(pos, move, more.retake) : null;
   const retake =
     retakeSteps && retakeTrade
-      ? `흑이 ${squareName(move.to)}에서 되잡으면 더 잃어요. ${narrate(retakeSteps)} ${sumText(retakeTrade)}`
+      ? withSum(
+          `흑이 ${squareName(move.to)}에서 되잡으면 더 잃어요. ${narrate(retakeSteps)}`,
+          sumText(retakeTrade),
+        )
       : null;
   const example = line
     ? mainLineText(
@@ -1301,10 +1321,13 @@ export function explainTactic(
   // 수순은 백이 잡은 기물이 곧 얻은 것이라 세지 않는다(2026-12-14 독자 점검: 셈 문장이 문제마다 있다 없다 했다)
   // 되잡았을 때의 셈(`retake`)과 견주도록 그 문제는 주된 수순도 센다
   const lineTrade = tradeOf(pos, move, [line[0], line[1]]);
-  const sum =
+  // 얻은 기물이 없는 수순은 셈 문장을 만들지 않는다(문제 묶음에는 아직 없다. 끌어들이기 후보 해설에서 내준 기물을 흑이 잡고 백이
+  // 끌려온 기물을 노리는 데서 수순이 끝나 「주고 을(를) 얻어요」로 깨졌다, 2026-12-16)
+  const sumLine =
     !then && lineTrade && (lineTrade.gave.length > 0 || retake)
-      ? ` ${sumText(lineTrade)}`
+      ? sumText(lineTrade)
       : "";
+  const sum = sumLine ? ` ${sumLine}` : "";
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
   const end = stepsFrom(after, [line[0], line[1]]);
   const last = end?.[1];
