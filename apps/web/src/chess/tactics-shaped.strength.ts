@@ -10,7 +10,8 @@
  * 않아 건너뛰고 진행 기록에 남긴다). 기본은 2026-12-14·16에 돌린 범위(`USED`)다. 그대로 돌리면 사이에 끼우기·길 비우기·엑스레이는
  * 고른 판이 문제 판과 같고(엑스레이는 남긴 후보 `pool` 33개에서), 끌어들이기·겹쳐 노리기는 문서에 적은 판 수·후보 수와 고르기 값을
  * 다시 낸다. SHAPED_SEEDS·SHAPED_BOARDS로 범위를, SELECT_LIMIT_MIN(기본 20분)으로 시간 상한을, SEARCH_MAX로 모든 조합을 찾을 후보
- * 수 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다.
+ * 수 상한을 바꾼다. 진행은 SELECT_PROGRESS 파일에도 바로 적는다. 끌어들이기는 2026-12-16부터 체크가 아닌 끌어들이기 판 만들기로
+ * 돌고(씨앗 110개에 약 20분, SELECT_LIMIT_MIN을 넉넉히), DECOY_CHECK=1이면 예전 판 만들기(체크로 내주기)와 그때 범위로 돈다.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import {
@@ -24,7 +25,7 @@ import { describe, it } from "vitest";
 
 import { materialGain } from "./material-line";
 import { CHESS_PUZZLE_SETS } from "./puzzles";
-import { SHAPED } from "./shaped-boards";
+import { CHECK_DECOY, SHAPED } from "./shaped-boards";
 import {
   lineDrifts,
   lineEndBalance,
@@ -56,24 +57,40 @@ function progress(text: string) {
     );
 }
 
+/** 한 전술을 돌린 범위와 할 일(`USED` 주석) */
+interface Used {
+  seeds: number[];
+  boards: number;
+  last?: number;
+  replace?: string[];
+  add?: number;
+  /** 앞선 실행에서 찾은 후보 판(지금 고르기 도구로 다시 거른다) */
+  pool?: string[];
+}
+
+/**
+ * 앞서 쓴 끌어들이기 판 만들기(체크로 내주기, `CHECK_DECOY`)의 범위: 헛체크를 늘 놓아 보고 놓였으면 흑이 잡을 수밖에 없는 체크로 둔
+ * 2026-12-16 판 만들기로 판 8,461개·후보 104개, 「흑이 그 기물을 잡을 수밖에 없는 체크」 지름길이 모든 묶음을 n/n 맞혀 고르지 못한다
+ * (docs/26 6절 「끌어들이기 묶음 고르기」)
+ */
+const CHECK_DECOY_USED: Used = { seeds: [101, 102, 103], boards: 200_000 };
+
+/**
+ * 체크가 아닌 끌어들이기 판 만들기(`quietDecoyBoard`)로 돌린 범위(2026-12-16, docs/26 6절 「체크가 아닌 끌어들이기」): 씨앗 1~110 ×
+ * 2천 번. `pool`은 판 만들기를 고치기 전 진단(씨앗 1~60 × 2천 번)에서 찾은 후보 하나다(지금 판 만들기로는 씨앗으로 다시 낼 수 없어
+ * 판을 남긴다). 후보가 넷이 안 되어 묶음을 고르지 못한다
+ */
+const DECOY_USED: Used = {
+  seeds: Array.from({ length: 110 }, (_, i) => i + 1),
+  boards: 2_000,
+  pool: ["6k1/5ppp/1K3ppP/1R3N2/8/3B4/5B2/7q"],
+};
+
 /**
  * 전술마다 쓴 씨앗·씨앗마다 판 수(판을 만들어 보는 횟수)와 할 일. `replace`는 바꿀 문제, `add`는 묶음에 더할 문제 수. 둘 다 없으면
  * 새 묶음을 고른다. 시간 상한에 멈춘 실행은 마지막 씨앗에서 만들어 본 횟수를 `last`에 적어, 그대로 돌리면 같은 판을 읽는다
  */
-const USED: Partial<
-  Record<
-    Tactic,
-    {
-      seeds: number[];
-      boards: number;
-      last?: number;
-      replace?: string[];
-      add?: number;
-      /** 앞선 실행에서 찾은 후보 판(지금 고르기 도구로 다시 거른다) */
-      pool?: string[];
-    }
-  >
-> = {
+const USED: Partial<Record<Tactic, Used>> = {
   // 2026-12-14: 깔끔하고 기울지 않은 후보 19개, Bf3+를 고름
   interference: {
     seeds: [1, 2, 3],
@@ -113,10 +130,8 @@ const USED: Partial<
       "4rk2/3nN3/5pR1/3P1N2/5q2/3K4/8/8",
     ],
   },
-  // 끌어들이기 묶음 없음의 근거 숫자를 낸 범위(docs/26 6절 「끌어들이기 묶음 고르기」). 헛체크를 늘 놓아 보고 놓였으면 흑이 잡을
-  // 수밖에 없는 체크로 둔 2026-12-16 판 만들기로 판 8,461개·후보 104개, 「흑이 그 기물을 잡을 수밖에 없는 체크」 지름길이 모든
-  // 묶음을 n/n 맞혀 고르지 못한다
-  decoy: { seeds: [101, 102, 103], boards: 200_000 },
+  // 체크가 아닌 끌어들이기(2026-12-16, docs/26 6절 「체크가 아닌 끌어들이기」). 씨앗마다 판을 2천 번 만든다
+  decoy: DECOY_USED,
   // 씨앗 1~5로 찾은 후보 32개와 폰 칸을 늘 두는 판 만들기(2026-12-16)의 씨앗 31·32에서 찾은 후보 하나(맨 끝, 틀린 생각이 정답
   // 아닌 폰 수에도 걸림). 씨앗 2~5·31·32는 시간 상한에 멈췄거나 지금과 다른 판 만들기로 만들어 씨앗으로 다시 낼 수 없어 판을
   // 남긴다. 그대로 돌리면 하나씩 더하는 고르기가 개념 짝 조건을 지키는 후보로 시작해 엑스레이 묶음(xray-1~7)을 고른다(새 후보가
@@ -182,8 +197,10 @@ function asCandidate(
 describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
   it("한 전술의 후보를 모아 문제를 고른다", () => {
     const t = (process.env.SHAPED_TACTIC ?? "clearance") as Tactic;
-    const used = USED[t];
-    const make = SHAPED[t];
+    // DECOY_CHECK=1: 앞서 쓴 끌어들이기 판 만들기(체크로 내주기)와 그때 범위로 docs/26의 숫자를 다시 낸다
+    const checkDecoy = t === "decoy" && process.env.DECOY_CHECK === "1";
+    const used = checkDecoy ? CHECK_DECOY_USED : USED[t];
+    const make = checkDecoy ? CHECK_DECOY : SHAPED[t];
     if (!used || !make) throw new Error(`모양 판 만들기가 없는 전술: ${t}`);
     const seeds =
       process.env.SHAPED_SEEDS && process.env.SHAPED_SEEDS !== "none"

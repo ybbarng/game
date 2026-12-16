@@ -6,6 +6,7 @@ import {
   applyMove,
   inCheck,
   legalMoves,
+  type Move,
   parseFen,
   setupProblems,
   toFen,
@@ -24,10 +25,22 @@ import {
 } from "./start-balance";
 import { puzzleState, solutionMove } from "./study";
 import { cleanProblems } from "./tactic-gain";
-import { shapesOf, type Tactic } from "./tactics";
+import { mateNet, shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
 
-const TACTICS = Object.keys(SHAPED) as Tactic[];
+/**
+ * 판을 여러 번 만들어 보는 공통 시험의 전술. 끌어들이기(체크가 아닌 끌어들이기)는 판 만들기 2천 번에 판이 0~2개라(docs/26 6절
+ * 「체크가 아닌 끌어들이기」) 공통 시험 대신 판이 나오는 씨앗을 정해 아래 따로 본다
+ */
+const TACTICS = (Object.keys(SHAPED) as Tactic[]).filter((t) => t !== "decoy");
+
+/**
+ * 끌어들이기 판 하나: 씨앗 24의 1,199번째 판 만들기(앞의 1,198번이 난수 16,091개를 쓴다)가 짓는 판. 난수는 그만큼 미리 뽑아 두고 판
+ * 만들기는 한 번만 부른다(판 만들기 한 번이 수 ms라 1,199번을 다 돌리면 시험이 몇 초 걸린다)
+ */
+const DECOY_SEED = 24;
+const DECOY_SKIP = 16_091;
+const DECOY_FEN = "2nk3N/2ppp3/2ppp3/2q1R3/8/3K4/1B6/3N4 w - - 0 30";
 
 type TacticPuzzle = Extract<ChessPuzzle, { kind: "tactic" }>;
 
@@ -92,24 +105,21 @@ describe("모양부터 짓는 판", () => {
     },
   );
 
-  it("끌어들이기: 만든 판마다 체크로 기물을 내주는 수가 있고, 흑의 받기는 모두 그 기물을 잡는 수다(잡지 않고 비킬 길이 없다)", () => {
-    const made = boards("decoy", 9, 400);
-    expect(made.length).toBeGreaterThan(0);
-    const forced = made.filter((pos) =>
-      legalMoves(pos).some((m) => {
-        if (pos.board[m.to] !== "") return false;
-        const after = applyMove(pos, m);
-        const replies = legalMoves(after);
-        return (
-          inCheck(after.board, "b") &&
-          replies.length > 0 &&
-          replies.every((r) => r.to === m.to)
-        );
-      }),
+  it(`끌어들이기: 씨앗 ${DECOY_SEED}에서 난수 ${DECOY_SKIP}개 뒤 판 만들기는 늘 같은 판을 짓고, 그 판의 끌어들이기 모양 수는 체크가 아닌 룩 수 하나이며 흑이 한 수 쉬면 백이 메이트한다`, () => {
+    const rand = seeded(DECOY_SEED);
+    for (let i = 0; i < DECOY_SKIP; i++) rand();
+    const pos = SHAPED.decoy?.(rand);
+    expect(pos && toFen(pos)).toBe(DECOY_FEN);
+    if (!pos) return;
+    expect(setupProblems(pos)).toEqual([]);
+    const shaped = legalMoves(pos).filter(
+      (m) => shapesOf("decoy", pos, m).length > 0,
     );
-    expect(
-      made.filter((p) => !forced.includes(p)).map((p) => toFen(p)),
-    ).toEqual([]);
+    expect(shaped.map((m) => pos.board[m.from])).toEqual(["wR"]);
+    const after = applyMove(pos, shaped[0] as Move);
+    expect(inCheck(after.board, "b")).toBe(false);
+    // 흑이 한 수 쉬었다고 본 판에서 백의 한 수 메이트가 있다(메이트 그물)
+    expect(mateNet(after).length).toBeGreaterThan(0);
   });
 
   it.each(tries(300))(
