@@ -14,7 +14,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { CHESS_PUZZLE_SETS, type ChessPuzzle } from "./puzzles";
-import { SHAPED } from "./shaped-boards";
+import { CHECK_DECOY, SHAPED } from "./shaped-boards";
 import {
   BALANCE_MAX,
   LINE_DRIFT_MAX,
@@ -29,7 +29,7 @@ import { mateNet, shapesOf, type Tactic } from "./tactics";
 import { seeded } from "./tactics-select-suite";
 
 /**
- * 판을 여러 번 만들어 보는 공통 시험의 전술. 끌어들이기(체크가 아닌 끌어들이기)는 판 만들기 2천 번에 판이 0~2개라(docs/26 6절
+ * 판을 여러 번 만들어 보는 공통 시험의 전술. 끌어들이기(체크가 아닌 끌어들이기)는 판 만들기 2천 번에 판이 0~1개라(docs/26 6절
  * 「체크가 아닌 끌어들이기」) 공통 시험 대신 판이 나오는 씨앗을 정해 아래 따로 본다
  */
 const TACTICS = (Object.keys(SHAPED) as Tactic[]).filter((t) => t !== "decoy");
@@ -120,6 +120,29 @@ describe("모양부터 짓는 판", () => {
     expect(inCheck(after.board, "b")).toBe(false);
     // 흑이 한 수 쉬었다고 본 판에서 백의 한 수 메이트가 있다(메이트 그물)
     expect(mateNet(after).length).toBeGreaterThan(0);
+  });
+
+  it("예전 끌어들이기 판 만들기(CHECK_DECOY): 만든 판마다 체크로 기물을 내주는 수가 있고, 흑의 받기는 모두 그 기물을 잡는 수다(잡지 않고 비킬 길이 없다)", () => {
+    const rand = seeded(9);
+    const made = Array.from({ length: 400 }, () => CHECK_DECOY(rand)).filter(
+      (p) => p !== null,
+    );
+    expect(made.length).toBeGreaterThan(0);
+    const forced = made.filter((pos) =>
+      legalMoves(pos).some((m) => {
+        if (pos.board[m.to] !== "") return false;
+        const after = applyMove(pos, m);
+        const replies = legalMoves(after);
+        return (
+          inCheck(after.board, "b") &&
+          replies.length > 0 &&
+          replies.every((r) => r.to === m.to)
+        );
+      }),
+    );
+    expect(
+      made.filter((p) => !forced.includes(p)).map((p) => toFen(p)),
+    ).toEqual([]);
   });
 
   it.each(tries(300))(
