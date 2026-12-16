@@ -855,6 +855,53 @@ const STATIC_TACTIC_SETS: readonly {
       },
     ],
   },
+  {
+    tactic: "decoy",
+    summary:
+      "내 기물을 흑이 잡을 수 있는 칸에 일부러 내줄 때가 있어요. 흑 기물이 그 기물을 잡으면 그 칸으로 끌려오고, 다음 수에 그 칸에 선 흑 기물을 다른 흑 기물과 함께 포크로 노릴 수 있어요. 이 묶음의 문제에서는 내주는 기물이 체크도 해서, 흑은 그 기물을 잡아 체크를 풀 수밖에 없어요. 이렇게 흑 기물을 내가 노리기 좋은 칸으로 꾀어내는 수를 끌어들이기라고 해요. 내준 기물보다 포크로 얻는 기물이 비싸야 이득이에요.",
+    puzzles: [
+      {
+        fen: "2nkn3/7R/8/8/N3R3/1q6/8/2K5 w - - 0 30",
+        solution: "Rd7+",
+        line: ["Kxd7", "Nc5+"],
+      },
+      {
+        fen: "2B1k3/4pp2/4N3/8/8/1q4b1/8/7K w - - 0 30",
+        solution: "Bd7+",
+        line: ["Kxd7", "Nc5+"],
+      },
+      {
+        fen: "1b6/kp2q3/1p5K/7N/3N4/6R1/8/8 w - - 0 30",
+        solution: "Ra3+",
+        line: ["Qxa3", "Nb5+"],
+      },
+      {
+        fen: "8/2K5/8/8/7q/8/8/1B3Nbk w - - 0 30",
+        solution: "Be4+",
+        line: ["Qxe4", "Ng3+"],
+      },
+      {
+        fen: "4k2q/3pp3/4N3/8/4K1B1/8/8/8 w - - 0 30",
+        solution: "Bh5+",
+        line: ["Qxh5", "Ng7+"],
+      },
+      {
+        fen: "1q6/8/8/1B3Npk/2K3p1/8/8/8 w - - 0 30",
+        solution: "Be8+",
+        line: ["Qxe8", "Ng7+"],
+      },
+      {
+        fen: "5B1k/4N2p/8/8/8/4q3/8/3K4 w - - 0 30",
+        solution: "Bg7+",
+        line: ["Kxg7", "Nf5+"],
+      },
+      {
+        fen: "8/3N2pp/5B1k/7p/7N/8/7q/4K3 w - - 0 30",
+        solution: "Bg5+",
+        line: ["Kxg5", "Nf3+"],
+      },
+    ],
+  },
 ];
 
 export const CHESS_PUZZLE_SETS: readonly ChessPuzzleSet[] = [

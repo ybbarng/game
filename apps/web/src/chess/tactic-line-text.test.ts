@@ -162,12 +162,25 @@ describe("전술 해설: 주고받은 기물 셈", () => {
     const want = lined
       .filter((p) => blackTakes(p) || p.more?.regain || p.more?.retake)
       .map((p) => p.id);
+    // 끌어들이기는 수순이 포크에서 끝나 「그 뒤 백이 ○ 잡으면 백은 …」으로 센다(아래 decoy-1)
     const got = lined
-      .filter((p) => explain(p.id).some((t) => t.includes("여기까지 백은 ")))
+      .filter((p) =>
+        explain(p.id).some(
+          (t) =>
+            t.includes("여기까지 백은 ") ||
+            /그 뒤 백이 \S+ 잡으면 백은 /.test(t),
+        ),
+      )
       .map((p) => p.id);
     expect(got).toEqual(want);
     expect(want).toEqual(
-      expect.arrayContaining(["fork-6", "fork-8", "clearance-3"]),
+      expect.arrayContaining(["fork-6", "fork-8", "clearance-3", "decoy-1"]),
+    );
+  });
+
+  it("decoy-1: 수순이 포크에서 끝나도 포크가 노린 퀸을 잡았을 때의 셈을 말한다(빈 기물 이름에 「을(를)」을 붙이지 않는다)", () => {
+    expect(explain("decoy-1").at(-1)).toBe(
+      "흑이 둘 수 있는 수는 하나뿐이에요. 킹(d8)으로 백 룩(d7)을 잡으면(Kxd7), 백 나이트(a4)가 c5로 가서(Nc5+) 흑 킹(d7)·퀸(b3)을 함께 노려요(포크). 그 뒤 백이 퀸(b3)을 잡으면 백은 룩을 주고 퀸을 얻어요.",
     );
   });
 
@@ -259,7 +272,7 @@ describe("전술 해설: 흑의 수가 하나뿐인 문제", () => {
       1,
   );
 
-  it("흑의 수가 하나뿐인 문제가 있다(clearance-1·2·4·5·6·7, intermezzo-6, fork-2)", () => {
+  it("흑의 수가 하나뿐인 문제가 있다(clearance-1·2·4·5·6·7, decoy-1~8, intermezzo-6, fork-2)", () => {
     expect(only.map((p) => p.id).sort()).toEqual(
       [
         "clearance-1",
@@ -268,6 +281,7 @@ describe("전술 해설: 흑의 수가 하나뿐인 문제", () => {
         "clearance-5",
         "clearance-6",
         "clearance-7",
+        ...Array.from({ length: 8 }, (_, i) => `decoy-${i + 1}`),
         "fork-2",
         "intermezzo-6",
       ].sort(),

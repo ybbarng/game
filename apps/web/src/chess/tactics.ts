@@ -1301,8 +1301,15 @@ export function explainTactic(
   // 수순은 백이 잡은 기물이 곧 얻은 것이라 세지 않는다(2026-12-14 독자 점검: 셈 문장이 문제마다 있다 없다 했다)
   // 되잡았을 때의 셈(`retake`)과 견주도록 그 문제는 주된 수순도 센다
   const lineTrade = tradeOf(pos, move, [line[0], line[1]]);
-  const sum =
-    !then && lineTrade && (lineTrade.gave.length > 0 || retake)
+  // 끌어들이기는 내준 기물을 흑이 잡고 백이 끌려온 기물을 노리는 데서 수순이 끝나 아직 얻은 기물이 없다. 노린 기물 가운데 가장 비싼
+  // 흑 기물(킹 말고)을 잡았을 때의 셈을 말한다(2026-12-16, 예전에는 「주고 을(를) 얻어요」로 찍혔다)
+  const lure =
+    !then && lineTrade && lineTrade.got.length === 0 && tactic === "decoy"
+      ? decoyGain(after, line, move.to)
+      : null;
+  const sum = lure
+    ? ` 그 뒤 백이 ${obj(lure.name)} 잡으면 ${sumText({ gave: lineTrade?.gave ?? [], got: [lure.kind] }).replace("여기까지 백은", "백은")}`
+    : !then && lineTrade && (lineTrade.gave.length > 0 || retake)
       ? ` ${sumText(lineTrade)}`
       : "";
   // 백이 잡은 기물을 흑이 잡을 수 있지만 그러면 더 잃는다(`guard`): 왜 흑이 잡지 않는지
@@ -1324,6 +1331,31 @@ export function explainTactic(
     ...(retake ? [retake] : []),
     ...(others ? [others] : []),
   ];
+}
+
+/**
+ * 끌어들이기 주된 수순(흑이 내준 칸 `bait`에서 잡고, 백이 끌려온 기물을 노림) 끝에 백이 노린 흑 기물 가운데 가장 비싼 것(킹 말고)의
+ * 종류와 이름(「퀸(b3)」). 수순을 둘 수 없거나 그런 기물이 없으면 null
+ */
+function decoyGain(
+  after: Position,
+  line: MainLine,
+  bait: number,
+): { kind: Kind; name: string } | null {
+  const steps = stepsFrom(after, [line[0], line[1]]);
+  const last = steps?.[1];
+  if (!steps || !last) return null;
+  const board = applyMove(last.p, last.m).board;
+  const best = lureTargets(last.p, last.m, bait)
+    .filter((t) => board[t]?.[0] === "b" && board[t]?.[1] !== "K")
+    .sort(
+      (a, b) =>
+        VALUE[(board[b] as string)[1] as Kind] -
+        VALUE[(board[a] as string)[1] as Kind],
+    )[0];
+  return best === undefined
+    ? null
+    : { kind: (board[best] as string)[1] as Kind, name: named(board, best) };
 }
 
 /** 정답 뒤 흑이 둘 수 있는 수가 하나뿐인가 */

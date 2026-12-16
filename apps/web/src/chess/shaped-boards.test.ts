@@ -39,6 +39,7 @@ const SHAPED_PUZZLES = [
   "clearance-6",
   "clearance-7",
   "clearance-8",
+  ...Array.from({ length: 8 }, (_, i) => `decoy-${i + 1}`),
 ];
 
 const puzzleOf = (id: string) =>
@@ -57,8 +58,11 @@ function boards(tactic: Tactic, seed: number, tries: number) {
 
 describe("모양부터 짓는 판", () => {
   it.each(TACTICS)("%s: 같은 씨앗이면 같은 판들을 만든다", (tactic) => {
+    // 끌어들이기는 판이 백 번에 두 번 꼴이라(2026-12-16 헛체크를 늘린 뒤 60번이면 두 씨앗 모두 0개라 빈 목록끼리 견주었다) 더 만든다
+    const tries = tactic === "decoy" ? 400 : 60;
     const fens = (seed: number) =>
-      boards(tactic, seed, 60).map((p) => `${p.board.join(",")}`);
+      boards(tactic, seed, tries).map((p) => `${p.board.join(",")}`);
+    expect(fens(7).length).toBeGreaterThan(0);
     expect(fens(7)).toEqual(fens(7));
     expect(fens(7)).not.toEqual(fens(8));
   });
