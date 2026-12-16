@@ -510,11 +510,14 @@ const problemOf = (c: TacticCandidate) => {
 
 /**
  * 후보에서 `n`문제를 고른다: 대칭으로 같은 놓임(`boardKeys`)·같은 정답 수(`answerKeys`)를 빼고, 한 갈래가 절반을 넘지 않게 하며, 지름길 가운데 가장 많이 맞히는 것의 기대값이 가장 작아지게 하나씩 더한다.
- * 기준(n × 2/3 미만)을 지키는지는 `ok`. 후보가 모자라면 null
+ * 기준(n × 2/3 미만)을 지키는지는 `ok`. 후보가 모자라면 null.
+ * `start`가 있으면 첫 문제는 그 조건을 지키는 후보에서 고른다(예: 틀린 생각이 정답 아닌 수에도 걸리는 후보. 하나씩 더하는 고르기는
+ * 같은 값이면 먼저 본 후보를 골라, 그런 후보가 드물면 후보 차례에 따라 그 조건을 못 지키는 묶음을 고를 수 있다, 2026-12-16 엑스레이)
  */
 export function selectSet(
   cands: readonly TacticCandidate[],
   n: number,
+  start?: (c: TacticCandidate) => boolean,
 ): {
   cases: TacticCandidate[];
   worst: { name: string; hits: number };
@@ -528,6 +531,7 @@ export function selectSet(
     let pick: TacticCandidate | null = null;
     let pickWorst = Number.POSITIVE_INFINITY;
     for (const c of cands) {
+      if (chosen.length === 0 && start && !start(c)) continue;
       if (
         boardKeys(c.fen).some((k) => keys.has(k)) ||
         answerKeys(c.fen, c.solution).some((k) => keys.has(k)) ||
