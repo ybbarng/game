@@ -1,5 +1,5 @@
 // 붕어빵 톡톡 웹판 결과물을 사이트 빌드에 넣는 일(add-bungeo.mjs 가 부른다)과, 결과물 폴더의 약속(필수 파일·빌드 정보).
-// 결과물은 이 맥에서 vendor-bungeo.mjs 로 빌드해 apps/web/vendor/bungeo/ 에 커밋해 둔다(deploy/README.md 「붕어빵 톡톡 웹판」).
+// 결과물은 그 저장소를 받을 권한이 있는 기기에서 vendor-bungeo.mjs 로 빌드해 apps/web/vendor/bungeo/ 에 커밋해 둔다(deploy/README.md 「붕어빵 톡톡 웹판」).
 // 그 저장소가 비공개라(2026-12-16) 이미지 빌드·재현 확인·CI는 받지도 빌드하지도 않고 커밋된 결과물만 복사한다.
 // 약속은 시험(scripts/add-bungeo.test.mjs)이 본다.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";

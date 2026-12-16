@@ -41,7 +41,7 @@ import dockerfile from "../Dockerfile?raw";
 /**
  * 붕어빵 톡톡 웹판 결과물의 약속.
  * - 복사(apps/web/scripts/add-bungeo.mjs → add-bungeo-core.mjs): 이미지 빌드·재현 확인·CI가 커밋된 결과물을 out/bungeo/ 로 옮긴다
- * - 빌드(vendor-bungeo.mjs → vendor-bungeo-core.mjs): HQ가 이 맥에서 비공개 저장소를 받아 결과물 폴더를 바꾼다.
+ * - 빌드(vendor-bungeo.mjs → vendor-bungeo-core.mjs): 비공개 저장소를 받을 권한이 있는 기기에서 받아 결과물 폴더를 바꾼다.
  *   git·pnpm 은 가짜 실행 함수로 바꿔 부른 차례·인자·환경 변수만 본다(실제 네트워크 없음)
  * 파일은 시험이 만든 임시 폴더만 쓴다(scripts/repo-reading-tests.test.mjs 「임시 폴더만」). 실행 파일 시험은
  * 결과물·네트워크에 닿기 전에 끝나는 입력만 넘긴다(그 파일 글은 위에서 import 한다). 저장소의 실제 결과물 폴더는

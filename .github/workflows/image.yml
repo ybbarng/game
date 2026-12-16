@@ -247,7 +247,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # 비교만 하는 작업이라 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
+    # 이미지를 올릴 일이 없는 작업이라 워크플로의 packages: write 를 물려받지 않게 읽기만 준다
     permissions:
       contents: read
     steps:
