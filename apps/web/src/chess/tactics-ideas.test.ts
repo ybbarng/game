@@ -4,7 +4,6 @@
 // 맞히지 못한다.
 import {
   legalMoves,
-  type Move,
   moveToSan,
   type Position,
   parseFen,
@@ -105,13 +104,20 @@ describe("전술 더하기 둘째 묶음: 개념 짝", () => {
 
 describe("전술 더하기 둘째 묶음: 수 겉모습 지름길", () => {
   // 받기를 하나씩 세어 보면 아는 단서(2026-12-16 HQ가 지름길로 정함, 끌어들이기 후보의 정답이 모두 이 꼴이었다)
-  it("「흑이 그 기물을 잡을 수밖에 없는 체크」는 킹이 비킬 수 없는 체크만 센다", () => {
-    const pos = parseFen("2nkn3/7R/8/8/N3R3/1q6/8/2K5 w - - 0 30");
-    const san = (s: string) =>
-      legalMoves(pos).find((m) => moveToSan(pos, m) === s) as Move;
-    // Rd7+는 흑의 받기가 Kxd7 하나뿐이고, Rd4+(e4 룩)는 킹이 옆으로 비킬 수 있다
-    expect(moveFacts(pos, san("Rd7+")).forcedTake).toBe(1);
-    expect(moveFacts(pos, san("Rd4+")).forcedTake).toBe(0);
+  it("「흑이 그 기물을 잡을 수밖에 없는 체크」는 흑의 모든 받기가 그 칸을 잡는 체크만 센다", () => {
+    const forced = (fen: string, s: string) => {
+      const pos = parseFen(`${fen} w - - 0 30`);
+      const move = legalMoves(pos).find((m) => moveToSan(pos, m) === s);
+      if (!move) throw new Error(`둘 수 없는 수: ${s}`);
+      return moveFacts(pos, move).forcedTake;
+    };
+    // Rd7+는 흑의 받기가 Kxd7 하나뿐이다. Rd4+(e4 룩)는 킹이 비킬 칸이 없지만 사이에 막을 수 있다(Nd6·Qd5)
+    expect(forced("2nkn3/7R/8/8/N3R3/1q6/8/2K5", "Rd7+")).toBe(1);
+    expect(forced("2nkn3/7R/8/8/N3R3/1q6/8/2K5", "Rd4+")).toBe(0);
+    // 킹이 비킬 수 있는 체크
+    expect(forced("4k3/8/8/8/8/8/8/R3K3", "Ra8+")).toBe(0);
+    // 킹이 아닌 흑 기물이 잡을 수밖에 없는 체크(킹은 g8로 못 가고, 받기는 Qxe8뿐)
+    expect(forced("3q3k/6pp/8/8/8/8/8/4R1K1", "Re8+")).toBe(1);
   });
 
   it.each(WITH_SET)(

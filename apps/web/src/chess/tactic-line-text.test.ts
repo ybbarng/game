@@ -184,6 +184,16 @@ describe("전술 해설: 주고받은 기물 셈", () => {
     expect(broken).toEqual([]);
   });
 
+  // 셈 문장이 비면 앞 문장 뒤 빈칸도 붙이지 않는다(`withSum`)
+  it("어느 해설에도 끝 빈칸·앞 빈칸·겹 빈칸이 없다", () => {
+    const spaced = TACTICS.flatMap((p) =>
+      explain(p.id)
+        .filter((t) => /^\s|\s$|\s{2}/.test(t))
+        .map((t) => `${p.id}: ${JSON.stringify(t)}`),
+    );
+    expect(spaced).toEqual([]);
+  });
+
   it("overload-4: 주된 수순(Kh6 Bxb7)과 셈을 먼저 말하고(셈은 일어나지 않는 Rxb7 Qxb7 앞에), 다음 줄에 「d5에서 되잡으면 더 잃어요」의 근거 수순(Rxd5 Qxb7+ Kh6 Qxd5)과 셈을 말해 견주게 한다", () => {
     expect(explain("overload-4").slice(2)).toEqual([
       "흑이 킹(h7)을 h6으로 옮기면(Kh6), 백은 d5에서 잡은 흑 나이트를 그대로 가진 채 백 비숍(d5)이 흑 나이트(b7)를 잡아요(Bxb7). 여기까지 백은 나이트 둘을 얻어요. 흑 룩(b5)이 백 비숍(b7)을 잡으면(Rxb7) 백 퀸(b8)이 되잡아(Qxb7) 흑이 더 잃어요.",

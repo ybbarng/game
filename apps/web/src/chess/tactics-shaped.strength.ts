@@ -344,7 +344,7 @@ describe("모양부터 짓는 판: 전술 문제 판 찾기", () => {
         Number(process.env.CLIMB_RESTARTS ?? 200),
       );
       progress(
-        `${t} 바꿔 넣기 ${n}문제(지름길·개념 짝): ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "개념 짝 조건을 지키는 묶음 없음"}`,
+        `${t} 바꿔 넣기 ${n}문제(지름길·개념 짝): ${r ? `${r.worst.hits.toFixed(2)} ${r.ok ? "기준 안" : "기준 넘음"} (${r.worst.name})` : "못 찾음"}`,
       );
       if (r?.ok) {
         for (const c of r.cases)
