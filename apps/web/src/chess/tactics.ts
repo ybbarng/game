@@ -157,6 +157,11 @@ export interface TacticShape {
   guard?: number;
   /** 길 비우기: 비운 칸을 쓰는 백 기물 칸. 겹쳐 노리기: 앞에 선 백 기물 칸(`by`는 뒤에 선 기물) */
   helper?: number;
+  /**
+   * 체크가 아닌 끌어들이기: 흑이 내준 기물을 잡지 않으면 백이 메이트하는 그물을 이루는 기물 칸들(정답 뒤 판 기준, `mateNet`).
+   * 깔끔한 판 기준이 이 기물들을 전술과 상관있는 기물로 센다(2026-12-16 HQ 정함)
+   */
+  net?: number[];
 }
 
 /** 흑 기물(킹 말고)인가 */
@@ -411,7 +416,48 @@ function decoyShapes(pos: Position, move: Move): TacticShape[] {
     const next = applyMove(afterPos, r);
     return legalMoves(next).some((f) => lureTargets(next, f, to).length > 0);
   });
-  return lured ? [{ tactic: "decoy", by: to, targets: [to] }] : [];
+  if (!lured) return [];
+  // 체크가 아니면 흑이 잡지 않을 때 무엇을 잃는지가 전술의 한 부분이다(내주지 않으면 메이트당하는 그물)
+  const net = inCheck(afterPos.board, "b") ? [] : mateNet(afterPos);
+  return [
+    {
+      tactic: "decoy",
+      by: to,
+      targets: [to],
+      ...(net.length > 0 ? { net } : {}),
+    },
+  ];
+}
+
+/**
+ * 메이트 그물(2026-12-16 HQ 정함): 흑이 한 수 쉬었다고 본 판(`after`는 흑 차례 판)에서 백이 한 수로 메이트하는 수마다, 메이트하는
+ * 기물과 흑 킹 이웃 칸을 막는 흑 기물, 흑 킹 이웃 빈칸(메이트한 기물이 선 칸 포함)을 노리는 백 기물의 칸들(`after` 기준, 메이트한
+ * 기물은 옮기기 전 칸). 메이트하는 수가 없으면 빈 목록
+ */
+export function mateNet(after: Position): number[] {
+  const asWhite: Position = { ...after, turn: "w", ep: null };
+  const out = new Set<number>();
+  for (const f of legalMoves(asWhite)) {
+    const n = applyMove(asWhite, f);
+    if (!inCheck(n.board, "b") || legalMoves(n).length > 0) continue;
+    out.add(f.from);
+    const king = n.board.indexOf("bK");
+    const [kx, ky] = xyOf(king);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        if ((dx === 0 && dy === 0) || !inBounds(kx + dx, ky + dy)) continue;
+        const s = indexOf(kx + dx, ky + dy);
+        if (isBlack(n.board[s])) {
+          out.add(s);
+          continue;
+        }
+        n.board.forEach((c, w) => {
+          if (c[0] === "w" && w !== s && attacksFrom(n.board, w).includes(s))
+            out.add(w === f.to ? f.from : w);
+        });
+      }
+  }
+  return [...out];
 }
 
 /**
