@@ -39,6 +39,7 @@ const SHAPED_PUZZLES = [
   "clearance-6",
   "clearance-7",
   "clearance-8",
+  ...Array.from({ length: 7 }, (_, i) => `xray-${i + 1}`),
 ];
 
 const puzzleOf = (id: string) =>
@@ -55,18 +56,29 @@ function boards(tactic: Tactic, seed: number, tries: number) {
   );
 }
 
-describe("모양부터 짓는 판", () => {
-  it.each(TACTICS)("%s: 같은 씨앗이면 같은 판들을 만든다", (tactic) => {
-    const fens = (seed: number) =>
-      boards(tactic, seed, 60).map((p) => `${p.board.join(",")}`);
-    expect(fens(7)).toEqual(fens(7));
-    expect(fens(7)).not.toEqual(fens(8));
-  });
+/**
+ * 전술마다 판을 만들어 볼 횟수(시험 이름에 찍힌다). 엑스레이는 2026-12-16 폰 칸을 늘 두며 판이 드물어 열 배 만든다(적게 만들면
+ * 판이 0개라 시험이 빈 목록을 견준다)
+ */
+const tries = (base: number) =>
+  TACTICS.map((t) => [t, t === "xray" ? base * 10 : base] as const);
 
-  it.each(TACTICS)(
-    "%s: 만든 판은 규칙에 맞고, 어느 편도 체크가 아니며, 기물 수가 승급 없이 처음 판에서 나올 수 있는 만큼이다",
-    (tactic) => {
-      const made = boards(tactic, 3, 120);
+describe("모양부터 짓는 판", () => {
+  it.each(tries(60))(
+    "%s: 판을 %i번 만들면, 같은 씨앗이면 같은 판들을 만든다",
+    (tactic, n) => {
+      const fens = (seed: number) =>
+        boards(tactic, seed, n).map((p) => `${p.board.join(",")}`);
+      expect(fens(7).length).toBeGreaterThan(0);
+      expect(fens(7)).toEqual(fens(7));
+      expect(fens(7)).not.toEqual(fens(8));
+    },
+  );
+
+  it.each(tries(120))(
+    "%s: 판을 %i번 만들면, 만든 판은 규칙에 맞고, 어느 편도 체크가 아니며, 기물 수가 승급 없이 처음 판에서 나올 수 있는 만큼이다",
+    (tactic, n) => {
+      const made = boards(tactic, 3, n);
       expect(made.length).toBeGreaterThan(0);
       for (const pos of made) {
         expect(setupProblems(pos)).toEqual([]);
@@ -100,10 +112,10 @@ describe("모양부터 짓는 판", () => {
     ).toEqual([]);
   });
 
-  it.each(TACTICS)(
-    "%s: 만든 판의 스물에 하나 넘게 그 전술 모양의 수가 있다(무작위 판은 수십만에 하나 꼴)",
-    (tactic) => {
-      const made = boards(tactic, 5, 300);
+  it.each(tries(300))(
+    "%s: 판을 %i번 만들면, 만든 판의 스물에 하나 넘게 그 전술 모양의 수가 있다(무작위 판은 수십만에 하나 꼴)",
+    (tactic, n) => {
+      const made = boards(tactic, 5, n);
       const shaped = made.filter((pos) =>
         legalMoves(pos).some((m) => shapesOf(tactic, pos, m).length > 0),
       );

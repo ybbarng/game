@@ -731,6 +731,69 @@
       "more": { "regain": ["Qxd4", "Rxd4"] },
       "gain": 570,
       "problems": []
+    },
+    {
+      "id": "xray-1",
+      "fen": "1n4R1/1rr3n1/1R6/B7/7P/8/8/1K4k1 w - - 0 30",
+      "solution": "Rxb8",
+      "line": ["Rxb8", "Rxb8"],
+      "more": null,
+      "gain": 320,
+      "problems": []
+    },
+    {
+      "id": "xray-2",
+      "fen": "2n2r2/1nR5/1r6/4k3/2B5/1R5K/8/8 w - - 0 30",
+      "solution": "Rxb7",
+      "line": ["Rxb7", "Rxb7", "some"],
+      "more": null,
+      "gain": 320,
+      "problems": []
+    },
+    {
+      "id": "xray-3",
+      "fen": "R1n5/8/8/8/2r5/1k6/8/n1rRK3 w - - 0 30",
+      "solution": "Rxa1",
+      "line": ["Rxa1", "Rxa1", "some"],
+      "more": null,
+      "gain": 320,
+      "problems": []
+    },
+    {
+      "id": "xray-4",
+      "fen": "4k3/8/2Rb1rR1/2n5/7N/8/5r2/4K3 w - - 0 30",
+      "solution": "Rxd6",
+      "line": ["Rxd6", "Rxd6", "some"],
+      "more": null,
+      "gain": 330,
+      "problems": []
+    },
+    {
+      "id": "xray-5",
+      "fen": "2K5/8/R5b1/b3r1q1/8/6Q1/5B2/5k2 w - - 0 30",
+      "solution": "Rxg6",
+      "line": ["Re8+", "Kd7", "some"],
+      "more": { "regain": ["Qxg3", "Bxg3"] },
+      "gain": 330,
+      "problems": []
+    },
+    {
+      "id": "xray-6",
+      "fen": "3bQ3/8/2B1n1q1/3R3b/8/8/k4K2/8 w - - 0 30",
+      "solution": "Rxh5",
+      "line": ["Bb6+", "Kf1", "some"],
+      "more": { "regain": ["Qxe8", "Bxe8"] },
+      "gain": 330,
+      "problems": []
+    },
+    {
+      "id": "xray-7",
+      "fen": "3RR1n1/3n4/4q3/5Q1K/4Pr2/8/b2k1r2/8 w - - 0 30",
+      "solution": "Rxd7+",
+      "line": ["Ke2", "Rxe6", "some"],
+      "more": { "guard": ["Bxe6", "Qxe6"] },
+      "gain": 650,
+      "problems": []
     }
   ]
 }

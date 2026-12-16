@@ -19,6 +19,7 @@ import {
 
 import type { Tactic } from "./tactics";
 import { attacksFrom, shapesOf } from "./tactics";
+import { TACTIC_MISTAKES } from "./tactics-ideas-suite";
 import { positionOf, START } from "./tactics-select-suite";
 
 type Piece = Exclude<Kind, "K">;
@@ -648,7 +649,66 @@ function xrayBoard(rand: Rand): Position | null {
   );
   if (twin === undefined) return null;
   board[twin] = `b${twinKind}` as Cell;
-  return finish(board, rand, 1, WORTH[targetKind]);
+  if (!xrayPawnSquare(board, guardAt, dir, rand)) return null;
+  const pos = finish(board, rand, 1, WORTH[targetKind]);
+  // 다 채운 판에서도 폰 수에 틀린 생각이 걸려야 한다(덧붙인 기물이 줄을 막거나 S를 노리면 걸리지 않는다)
+  return pos &&
+    legalMoves(pos).some(
+      (m) => pos.board[m.from] === "wP" && TACTIC_MISTAKES.xray.blind(pos, m),
+    )
+    ? pos
+    : null;
+}
+
+/**
+ * 엑스레이 판에 정답 아닌 수가 틀린 생각에 걸리는 칸을 하나 더한다(2026-12-16, docs/26 6절 「엑스레이 판 넓히기 둘째 시도」). 틀린
+ * 생각 술어(「흑 기물 너머 같은 줄의 내 기물은 지킴으로 세지 않는다」)가 정답에만 걸리면 개념 짝 시험이 술어가 정답만 골라 내지
+ * 않음을 보일 수 없다. 지키는 흑 기물(`guard`)의 다른 줄 하나를 골라, 그 줄 한쪽 끝에 백 룩·비숍·퀸을 두고 반대쪽 빈칸(S) 바로
+ * 아래에 백 폰을 둔다. 폰이 S로 나가면 흑 기물이 잡아도 그 너머 백 기물이 되잡아 손해가 아니지만, 그 백 기물을 빼고 세면 손해로
+ * 보인다(술어가 걸린다). 지난 시도(새 흑 기물과 그 너머 빈칸으로 갈 더 싼 백 기물)와 달리 흑 기물을 새로 두지 않는다. 더한 백
+ * 룩·비숍·퀸은 그 줄의 첫 기물인 흑 기물을 늘 바로 노려, 흑 기물이 두 번 노려지는 판이 된다. 그래서 다른 좋은 수가 생길 수 있고
+ * 고르기 도구(「다른 모든 수는 폰 둘 이상 못함」)가 그런 판을 거른다. 남은 판에서도 더한 기물이 이득을 낼 수 있다: xray-7은 흑이
+ * 되잡지 않으면(Ke2) 더한 룩(e8)이 흑 퀸을 잡는 것이 주된 수순이다. 놓을 수 없으면 false
+ */
+function xrayPawnSquare(
+  board: Cell[],
+  guard: number,
+  mainDir: Dir,
+  rand: Rand,
+): boolean {
+  const guardKind = (board[guard] ?? "")[1] as Piece;
+  const dir = pick(
+    rand,
+    raysOf(guardKind).filter(
+      (d) =>
+        !(d[0] === mainDir[0] && d[1] === mainDir[1]) &&
+        !(d[0] === -mainDir[0] && d[1] === -mainDir[1]),
+    ),
+  );
+  if (!dir) return false;
+  const straight = ORTHOGONAL.some((d) => d[0] === dir[0] && d[1] === dir[1]);
+  const backKind = pieceKind(rand, board, "w", [straight ? "R" : "B", "Q"]);
+  if (!backKind) return false;
+  const back = step(guard, dir, -(1 + Math.floor(rand() * 2)));
+  const square = step(guard, dir, 1 + Math.floor(rand() * 2));
+  if (back < 0 || square < 0) return false;
+  const [sx, sy] = xyOf(square);
+  // 폰은 위(8번째 가로줄 쪽)로 한 칸 나간다. S가 8번째 가로줄이면 승급이라 뺀다
+  if (sy === 0 || sy >= 6) return false;
+  const pawn = indexOf(sx, sy + 1);
+  const path = [
+    ...betweenSquares(back, guard),
+    ...betweenSquares(guard, square),
+  ];
+  if (
+    [back, square, pawn, ...path].some((s) => board[s] !== "") ||
+    new Set([back, square, pawn]).size < 3
+  )
+    return false;
+  board[back] = `w${backKind}` as Cell;
+  board[pawn] = "wP";
+  // 흑 기물이 S를 노려야 한다(줄이 비어 있음)
+  return attacksFrom(board, guard).includes(square);
 }
 
 /**
