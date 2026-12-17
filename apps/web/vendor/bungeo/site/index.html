@@ -31,7 +31,7 @@
     <meta name="twitter:image" content="https://game.byb.kr/bungeo/og.png" />
     <meta name="twitter:title" content="붕어빵 톡톡" />
     <meta name="twitter:description" content="붕어빵을 눌러 굽고, 직원과 자동 붕어빵 틀을 들여 저절로 굽는 가게로 키워요. 설치 없이 바로 할 수 있어요." />
-    <script defer src="./assets/index-DDiUXjvK.js"></script>
+    <script defer src="./assets/index-FzsVeOjW.js"></script>
   </head>
   <body>
     <div id="app" class="app">
@@ -45,8 +45,15 @@
           <div class="chip gem-chip" id="gemChip" hidden></div>
         </header>
         <div class="score">
-          <div class="count" id="count">0</div>
+          <div class="count-line" id="countLine">
+            <div class="count" id="count">0</div>
+            <div class="count-rest" id="countRest" hidden></div>
+          </div>
           <div class="rate" id="rate"></div>
+        </div>
+        <div class="guest" id="guest" aria-hidden="true" hidden>
+          <div class="guest-body" id="guestBody"></div>
+          <div class="guest-hold" id="guestHold" hidden></div>
         </div>
         <div class="halo" aria-hidden="true"><div class="halo-rays" id="haloRays"></div></div>
         <div class="ring" id="ring" aria-hidden="true"></div>
@@ -56,16 +63,15 @@
         <div class="counter" aria-hidden="true">
           <div class="crew" id="crew"></div>
         </div>
+        <div class="phone" id="phone" aria-hidden="true" hidden></div>
+        <div class="phone-note" id="phoneNote" aria-hidden="true" hidden></div>
+        <div role="status"><div class="guest-say" id="guestSay" hidden></div></div>
+        <button class="guest-btn" id="guestBtn" type="button" hidden></button>
       </section>
       <section class="goal" id="goal" hidden>
         <div class="goal-ico" id="goalFrom"></div>
-        <div class="goal-bar"><i id="goalFill"></i><span id="goalLeft"></span></div>
-        <div class="goal-ico" id="goalIco"></div>
-        <button class="gift-btn" id="giftBtn" type="button" hidden>
-          <span class="gift-ico" id="giftIco"></span>
-          <span class="gift-gain" id="giftGain"></span>
-        </button>
-      </section>
+        <div class="goal-bar"><i id="goalFill"></i><span><b id="goalName"></b><span id="goalLeft"></span></span></div>
+        <div class="goal-to"><div class="goal-ico" id="goalIco"></div><b class="goal-shards" id="goalShards" role="img"></b></div>      </section>
       <section class="furnace" id="furnace" hidden>
         <div class="mouth" id="mouth"></div>
         <div class="fuel-main">
