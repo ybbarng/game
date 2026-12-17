@@ -34,11 +34,12 @@ const NO_STORE_PREFIXES = ["/signal/", "/stardraw-api/"];
 /** 이름에 내용 해시가 붙어 저장본을 먼저 줘도 되는 곳(Next 빌드 결과물) */
 const HASHED_PREFIXES = ["/_next/static/"];
 /**
- * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 끊겼을 때 그 페이지 저장본이 없으면
- * 첫 화면(Next 껍데기)으로 바꿔 내지 않는다: 그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다.
- * 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다.
- * 페이지 밖 파일(코드·소리·아이콘)은 맡지 않는다: 그 앱의 서비스 워커가 제 저장소(`bungeo-…`)에 담고 판이 바뀌면
- * 지운다. 이 워커가 담으면 판 이름이 고정이라 지워지지 않고, 웹판 판이 바뀔 때마다 소리(약 7MB)가 쌓였다(2026-12-17)
+ * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 페이지·코드·소리 모두 이 워커가 맡지 않고
+ * 그 앱의 서비스 워커(범위 /bungeo/, 저장소 `bungeo-…`)에 맡긴다. 그 워커가 아직 페이지를 맡기 전(첫 방문)에는
+ * 네트워크에서 바로 받는다. 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다.
+ * - 이 워커가 받으면 판 이름이 고정이라 지워지지 않는다: 첫 방문에 받은 소리 한 벌(약 7MB)이 남았다(2026-12-17).
+ * - 페이지만 맡으면 끊겼을 때 코드 없는 화면이 뜬다. 맡지 않으면 브라우저의 끊김 화면이 뜨고, 그 주소에 Next 첫 화면을
+ *   바꿔 내지도 않는다(그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다)
  */
 const SEPARATE_APPS = ["/bungeo"];
 const isSeparateApp = (pathname) =>
@@ -48,20 +49,13 @@ const isSeparateApp = (pathname) =>
       pathname === `${app}.html` ||
       pathname.startsWith(`${app}/`),
   );
-/** 따로 빌드한 앱의 페이지 주소(그 앱의 첫 화면). 이 밖의 그 앱 주소는 페이지 밖 파일이다 */
-const isSeparateAppPage = (pathname) =>
-  SEPARATE_APPS.some(
-    (app) => pathname === `${app}/` || pathname === `${app}/index.html`,
-  );
 
-/** 예전 판이 저장해 둔 따로 빌드한 앱의 페이지 밖 파일을 지운다 */
+/** 예전 판이 저장해 둔 따로 빌드한 앱의 파일(페이지 포함)을 지운다 */
 async function dropSeparateAppFiles() {
   const cache = await caches.open(CACHE);
-  for (const request of await cache.keys()) {
-    const { pathname } = new URL(request.url);
-    if (isSeparateApp(pathname) && !isSeparateAppPage(pathname))
+  for (const request of await cache.keys())
+    if (isSeparateApp(new URL(request.url).pathname))
       await cache.delete(request);
-  }
 }
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -141,25 +135,22 @@ self.addEventListener("fetch", (event) => {
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
     NO_STORE.has(url.pathname) ||
-    NO_STORE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+    NO_STORE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
+    isSeparateApp(url.pathname)
   )
     return;
   const key = keyOf(url);
 
   if (request.mode === "navigate") {
-    const separate = isSeparateApp(url.pathname);
     event.respondWith(
       networkFirst(request, key).catch(() =>
-        separate
-          ? Response.error()
-          : caches
-              .match(keyOf(new URL("/", url)))
-              .then((hit) => hit ?? Response.error()),
+        caches
+          .match(keyOf(new URL("/", url)))
+          .then((hit) => hit ?? Response.error()),
       ),
     );
     return;
   }
-  if (isSeparateApp(url.pathname)) return;
 
   const answer = HASHED_PREFIXES.some((prefix) =>
     url.pathname.startsWith(prefix),
