@@ -41,6 +41,10 @@ function load(network: (url: string) => Response | Error) {
         cache.set(key, res);
       },
       match: async (key: string) => cache.get(key)?.clone(),
+      // 실제 Cache.keys() 는 Request 를 돌려준다(url 만 쓴다)
+      keys: async () => [...cache.keys()].map((url) => ({ url })),
+      delete: async (key: { url: string } | string) =>
+        cache.delete(typeof key === "string" ? key : key.url),
     };
   };
   const caches = {
@@ -157,13 +161,45 @@ describe("서비스 워커 저장 규칙", () => {
     ).toBe(`${ORIGIN}/ 1판`);
   });
 
-  it("붕어빵 톡톡 웹판의 해시 붙은 자산(/bungeo/assets/)도 저장본을 먼저 준다", async () => {
+  it("붕어빵 톡톡 웹판의 페이지 밖 파일(코드·소리·아이콘)은 맡지 않고 저장하지 않는다(웹판 서비스 워커가 맡는다)", async () => {
     const sw = load(network);
-    const path = "/bungeo/assets/index-O1fdggw6.js";
-    await sw.request(path);
-    version = "2판";
-    expect(await (await sw.request(path))?.text()).toContain("1판");
-    expect(sw.fetched).toHaveLength(1);
+    for (const path of [
+      "/bungeo/assets/index-O1fdggw6.js",
+      "/bungeo/assets/01-N924zpty.m4a",
+      "/bungeo/icon-192.png",
+      "/bungeo/manifest.webmanifest",
+    ])
+      expect(await sw.request(path)).toBeNull();
+    expect(sw.store.get("mighty-v3")?.size ?? 0).toBe(0);
+  });
+
+  it("켜질 때 예전 판이 저장해 둔 붕어빵 페이지 밖 파일을 지우고, 붕어빵 페이지와 다른 저장본은 남긴다", async () => {
+    const sw = load(network);
+    sw.store.set(
+      "mighty-v3",
+      new Map(
+        [
+          "/bungeo/assets/index-O1fdggw6.js",
+          "/bungeo/assets/01-N924zpty.m4a",
+          "/bungeo/icon-192.png",
+          "/bungeo/",
+          "/bungeo/?from=home",
+          "/bungeo/index.html",
+          "/_next/static/chunks/a.js",
+          "/cube",
+        ].map((p) => [`${ORIGIN}${p}`, new Response(p)]),
+      ),
+    );
+    await sw.activate();
+    expect([...(sw.store.get("mighty-v3")?.keys() ?? [])]).toEqual(
+      [
+        "/bungeo/",
+        "/bungeo/?from=home",
+        "/bungeo/index.html",
+        "/_next/static/chunks/a.js",
+        "/cube",
+      ].map((p) => `${ORIGIN}${p}`),
+    );
   });
 
   it("붕어빵 톡톡 웹판 페이지는 네트워크 먼저, 끊기면 그 페이지 저장본만 주고 Next 첫 화면으로 바꿔 내지 않는다", async () => {
