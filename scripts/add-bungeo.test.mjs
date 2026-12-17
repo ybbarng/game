@@ -186,18 +186,33 @@ describe("결과물 검사", () => {
 
   it("코드가 new URL 로 부르는 자산(소리·그림)이 assets/ 에 없으면 알린다", () => {
     const code =
-      'x=new URL(`01-Ab.m4a`,document.currentScript.src);y=new URL("glint-Cd.png",import.meta.url)';
+      "x=new URL(`01-Ab.m4a`,document.currentScript.src);y=new URL(\"glint-Cd.png\",import.meta.url);z=new URL('tap-Ef.m4a',b)";
     const site = { ...GOOD_SITE, "assets/index-AbC12_-x.js": code };
     expect(
       problemsOf({
         ...site,
         "assets/01-Ab.m4a": "a",
         "assets/glint-Cd.png": "p",
+        "assets/tap-Ef.m4a": "t",
       }),
     ).toEqual([]);
     expect(problemsOf({ ...site, "assets/glint-Cd.png": "p" })).toEqual([
       "assets/index-AbC12_-x.js 가 부르는 assets/01-Ab.m4a 가 없다",
+      "assets/index-AbC12_-x.js 가 부르는 assets/tap-Ef.m4a 가 없다",
     ]);
+  });
+
+  it("서비스 워커가 미리 받는 목록(PRECACHE)의 파일이 없으면 알린다(하나라도 없으면 설치가 실패한다)", () => {
+    const sw = (list) => `const PRECACHE = ${JSON.stringify(list)};\nself.x=1`;
+    const site = {
+      ...GOOD_SITE,
+      "icon-192.png": "i",
+      "sw.js": sw(["./icon-192.png", "./assets/glint-Zz.png", "./index.html"]),
+    };
+    expect(problemsOf(site)).toEqual([]);
+    expect(
+      problemsOf({ ...site, "sw.js": sw(["./icon-512.png", "./index.html"]) }),
+    ).toEqual(["sw.js 가 미리 받는 icon-512.png 가 없다"]);
   });
 
   it("new URL 의 바깥 주소·경로·확장자 없는 이름은 자산으로 보지 않는다", () => {

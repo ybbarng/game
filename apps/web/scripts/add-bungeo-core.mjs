@@ -44,7 +44,8 @@ function listFiles(dir, prefix = "") {
 
 /**
  * 웹판 결과물 폴더에서 어긋난 것을 글로 돌려준다(없으면 빈 목록).
- * 필수 파일, 첫 화면 코드 `assets/index-*.js`, index.html 이 부르는 `assets/` 파일이 모두 있는지 보고,
+ * 필수 파일, 첫 화면 코드 `assets/index-*.js`, index.html 이 부르는 `assets/` 파일, 코드가 `new URL` 로 부르는
+ * `assets/` 파일(소리·그림), 서비스 워커가 미리 받는 목록(`PRECACHE`)의 파일이 모두 있는지 보고,
  * 소스 지도(`.map`·`sourceMappingURL`)가 없는지 본다: 소스 지도에는 붕어빵 소스가 통째로 들어갈 수 있다
  */
 export function siteProblems(site) {
@@ -71,6 +72,16 @@ export function siteProblems(site) {
     ))
       if (!have.has(`assets/${name}`))
         problems.push(`${f} 가 부르는 assets/${name} 가 없다`);
+  }
+  // 서비스 워커는 설치할 때 이 목록을 한꺼번에 받아(cache.addAll), 하나라도 없으면 설치가 조용히 실패한다
+  if (have.has("sw.js")) {
+    const list = readFileSync(join(site, "sw.js"), "utf8").match(
+      /PRECACHE\s*=\s*(\[[^\]]*\])/,
+    );
+    for (const url of list ? JSON.parse(list[1]) : []) {
+      const file = url.replace(/^\.\//, "");
+      if (!have.has(file)) problems.push(`sw.js 가 미리 받는 ${file} 가 없다`);
+    }
   }
   for (const f of files) {
     if (f.endsWith(".map")) problems.push(`소스 지도 ${f} 가 있다`);
