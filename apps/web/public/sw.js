@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // 게임은 모두 브라우저에서 돌기 때문에 한 번 받은 파일만 있으면 인터넷 없이 할 수 있다.
-// - 이름에 내용 해시가 붙은 빌드 결과물(/_next/static/, /bungeo/assets/): 저장해 둔 것 먼저, 없으면 받아서 저장.
+// - 이름에 내용 해시가 붙은 빌드 결과물(/_next/static/): 저장해 둔 것 먼저, 없으면 받아서 저장.
 //   내용이 바뀌면 이름도 바뀌므로 저장본이 옛 코드일 수 없다
 // - 그 밖의 같은 출처 파일(페이지 HTML, 화면 이동 때 받는 RSC 묶음 *.txt, 그림·아이콘·글꼴): 네트워크 먼저,
 //   안 되면 저장해 둔 것. 이름이 고정이라 저장본을 먼저 주면 새 배포를 영영 못 받는다
@@ -31,12 +31,15 @@ const NO_STORE = new Set([
  * - 하늘의 별 따기 서버(회차 상태·장부·확인 전달). 저장하면 지난 회차를 계속 보여 준다
  */
 const NO_STORE_PREFIXES = ["/signal/", "/stardraw-api/"];
-/** 이름에 내용 해시가 붙어 저장본을 먼저 줘도 되는 곳(Next 빌드 결과물, 붕어빵 톡톡 웹판의 vite 결과물) */
-const HASHED_PREFIXES = ["/_next/static/", "/bungeo/assets/"];
+/** 이름에 내용 해시가 붙어 저장본을 먼저 줘도 되는 곳(Next 빌드 결과물) */
+const HASHED_PREFIXES = ["/_next/static/"];
 /**
- * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 끊겼을 때 그 페이지 저장본이 없으면
- * 첫 화면(Next 껍데기)으로 바꿔 내지 않는다: 그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다.
- * 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다
+ * Next 화면이 아닌 따로 빌드한 앱(붕어빵 톡톡 웹판, nginx.conf /bungeo/). 페이지·코드·소리 모두 이 워커가 맡지 않고
+ * 그 앱의 서비스 워커(범위 /bungeo/, 저장소 `bungeo-…`)에 맡긴다. 그 워커가 아직 페이지를 맡기 전(첫 방문)에는
+ * 네트워크에서 바로 받는다. 서버가 /bungeo/ 로 보내는 빗금 없는 주소(/bungeo, /bungeo.html)도 같다.
+ * - 이 워커가 받으면 판 이름이 고정이라 지워지지 않는다: 첫 방문에 받은 소리 한 벌(약 7MB)이 남았다(2026-12-17).
+ * - 페이지만 맡으면 끊겼을 때 코드 없는 화면이 뜬다. 맡지 않으면 브라우저의 끊김 화면이 뜨고, 그 주소에 Next 첫 화면을
+ *   바꿔 내지도 않는다(그 주소에서 Next 첫 화면이 뜨면 엉뚱한 화면이 된다)
  */
 const SEPARATE_APPS = ["/bungeo"];
 const isSeparateApp = (pathname) =>
@@ -46,6 +49,14 @@ const isSeparateApp = (pathname) =>
       pathname === `${app}.html` ||
       pathname.startsWith(`${app}/`),
   );
+
+/** 예전 판이 저장해 둔 따로 빌드한 앱의 파일(페이지 포함)을 지운다 */
+async function dropSeparateAppFiles() {
+  const cache = await caches.open(CACHE);
+  for (const request of await cache.keys())
+    if (isSeparateApp(new URL(request.url).pathname))
+      await cache.delete(request);
+}
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -60,6 +71,7 @@ self.addEventListener("activate", (event) => {
             .map((k) => caches.delete(k)),
         ),
       )
+      .then(dropSeparateAppFiles)
       .then(() => self.clients.claim()),
   );
 });
@@ -123,20 +135,18 @@ self.addEventListener("fetch", (event) => {
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
     NO_STORE.has(url.pathname) ||
-    NO_STORE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+    NO_STORE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
+    isSeparateApp(url.pathname)
   )
     return;
   const key = keyOf(url);
 
   if (request.mode === "navigate") {
-    const separate = isSeparateApp(url.pathname);
     event.respondWith(
       networkFirst(request, key).catch(() =>
-        separate
-          ? Response.error()
-          : caches
-              .match(keyOf(new URL("/", url)))
-              .then((hit) => hit ?? Response.error()),
+        caches
+          .match(keyOf(new URL("/", url)))
+          .then((hit) => hit ?? Response.error()),
       ),
     );
     return;

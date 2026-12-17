@@ -41,6 +41,10 @@ function load(network: (url: string) => Response | Error) {
         cache.set(key, res);
       },
       match: async (key: string) => cache.get(key)?.clone(),
+      // 실제 Cache.keys() 는 Request 를 돌려준다(url 만 쓴다)
+      keys: async () => [...cache.keys()].map((url) => ({ url })),
+      delete: async (key: { url: string } | string) =>
+        cache.delete(typeof key === "string" ? key : key.url),
     };
   };
   const caches = {
@@ -157,45 +161,58 @@ describe("서비스 워커 저장 규칙", () => {
     ).toBe(`${ORIGIN}/ 1판`);
   });
 
-  it("붕어빵 톡톡 웹판의 해시 붙은 자산(/bungeo/assets/)도 저장본을 먼저 준다", async () => {
+  it("붕어빵 톡톡 웹판은 페이지·코드·소리·아이콘 모두 맡지 않고 저장하지 않는다(웹판 서비스 워커가 맡는다)", async () => {
     const sw = load(network);
-    const path = "/bungeo/assets/index-O1fdggw6.js";
-    await sw.request(path);
-    version = "2판";
-    expect(await (await sw.request(path))?.text()).toContain("1판");
-    expect(sw.fetched).toHaveLength(1);
+    for (const path of [
+      "/bungeo/assets/index-O1fdggw6.js",
+      "/bungeo/assets/01-N924zpty.m4a",
+      "/bungeo/icon-192.png",
+      "/bungeo/manifest.webmanifest",
+    ])
+      expect(await sw.request(path)).toBeNull();
+    // 서버가 /bungeo/ 로 보내는 빗금 없는 주소도 같다
+    for (const path of [
+      "/bungeo/",
+      "/bungeo/?from=home",
+      "/bungeo",
+      "/bungeo.html",
+    ])
+      expect(await sw.request(path, { mode: "navigate" })).toBeNull();
+    expect(sw.store.get("mighty-v3")?.size ?? 0).toBe(0);
   });
 
-  it("붕어빵 톡톡 웹판 페이지는 네트워크 먼저, 끊기면 그 페이지 저장본만 주고 Next 첫 화면으로 바꿔 내지 않는다", async () => {
-    const sw = load(network);
-    await sw.request("/", { mode: "navigate" });
-    await sw.request("/bungeo/", { mode: "navigate" });
-    version = "2판";
-    expect(
-      await (await sw.request("/bungeo/", { mode: "navigate" }))?.text(),
-    ).toBe(`${ORIGIN}/bungeo/ 2판`);
-    offline = true;
-    expect(
-      await (await sw.request("/bungeo/", { mode: "navigate" }))?.text(),
-    ).toBe(`${ORIGIN}/bungeo/ 2판`);
-    // 저장본이 없는 붕어빵 주소: 첫 화면 저장본이 있어도 내지 않는다
-    expect(
-      (await sw.request("/bungeo/?from=home", { mode: "navigate" }))?.type,
-    ).toBe("error");
-  });
-
-  it("서버가 /bungeo/ 로 보내는 빗금 없는 주소도 끊겼을 때 Next 첫 화면으로 바꿔 내지 않는다", async () => {
+  it("끊겼을 때 붕어빵 주소에 Next 첫 화면 저장본을 바꿔 내지 않고, 이름만 비슷한 주소는 여느 페이지처럼 첫 화면 저장본을 준다", async () => {
     const sw = load(network);
     await sw.request("/", { mode: "navigate" });
     offline = true;
-    for (const path of ["/bungeo", "/bungeo.html", "/bungeo?a=1"])
-      expect((await sw.request(path, { mode: "navigate" }))?.type).toBe(
-        "error",
-      );
-    // 이름만 비슷한 주소는 여느 페이지처럼 첫 화면 저장본
+    for (const path of ["/bungeo/", "/bungeo", "/bungeo.html", "/bungeo?a=1"])
+      expect(await sw.request(path, { mode: "navigate" })).toBeNull();
     expect(
       await (await sw.request("/bungeox", { mode: "navigate" }))?.text(),
     ).toBe(`${ORIGIN}/ 1판`);
+  });
+
+  it("켜질 때 예전 판이 저장해 둔 붕어빵 파일(페이지 포함)을 지우고, 다른 저장본은 남긴다", async () => {
+    const sw = load(network);
+    sw.store.set(
+      "mighty-v3",
+      new Map(
+        [
+          "/bungeo/assets/index-O1fdggw6.js",
+          "/bungeo/assets/01-N924zpty.m4a",
+          "/bungeo/icon-192.png",
+          "/bungeo/",
+          "/bungeo/?from=home",
+          "/bungeo/index.html",
+          "/_next/static/chunks/a.js",
+          "/cube",
+        ].map((p) => [`${ORIGIN}${p}`, new Response(p)]),
+      ),
+    );
+    await sw.activate();
+    expect([...(sw.store.get("mighty-v3")?.keys() ?? [])]).toEqual(
+      ["/_next/static/chunks/a.js", "/cube"].map((p) => `${ORIGIN}${p}`),
+    );
   });
 
   it("워커 스크립트는 `#` 뒤를 뗀 키로 저장하고, 주소 없는 새 응답으로 감싸 준다", async () => {
