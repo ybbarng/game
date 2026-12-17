@@ -57,6 +57,7 @@ TABLE='
 /bungeo/?a=1                        200   -
 /bungeo/assets/index-x.js           200   -
 /bungeo/assets/nope.js              404   -
+/bungeo/assets/sound-x.m4a          200   -
 /bungeo/sw.js                       200   -
 /bungeo/manifest.webmanifest        200   -
 /bungeo/nope                        404   -
@@ -71,6 +72,7 @@ CACHE_TABLE='
 /bungeo/                            no-cache
 /bungeo/index.html                  no-cache
 /bungeo/assets/index-x.js           public, max-age=31536000, immutable
+/bungeo/assets/sound-x.m4a          public, max-age=31536000, immutable
 /bungeo/sw.js                       no-cache
 /bungeo/manifest.webmanifest        no-cache
 '
@@ -78,6 +80,7 @@ CACHE_TABLE='
 # 주소                              Content-Type(앞부분)
 TYPE_TABLE='
 /bungeo/manifest.webmanifest        application/manifest+json
+/bungeo/assets/sound-x.m4a          audio/x-m4a
 '
 
 fail=0
