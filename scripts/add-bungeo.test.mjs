@@ -184,6 +184,30 @@ describe("결과물 검사", () => {
     ).toEqual(["index.html 이 부르는 assets/style-1.css 가 없다"]);
   });
 
+  it("코드가 new URL 로 부르는 자산(소리·그림)이 assets/ 에 없으면 알린다", () => {
+    const code =
+      'x=new URL(`01-Ab.m4a`,document.currentScript.src);y=new URL("glint-Cd.png",import.meta.url)';
+    const site = { ...GOOD_SITE, "assets/index-AbC12_-x.js": code };
+    expect(
+      problemsOf({
+        ...site,
+        "assets/01-Ab.m4a": "a",
+        "assets/glint-Cd.png": "p",
+      }),
+    ).toEqual([]);
+    expect(problemsOf({ ...site, "assets/glint-Cd.png": "p" })).toEqual([
+      "assets/index-AbC12_-x.js 가 부르는 assets/01-Ab.m4a 가 없다",
+    ]);
+  });
+
+  it("new URL 의 바깥 주소·경로·확장자 없는 이름은 자산으로 보지 않는다", () => {
+    const code =
+      'new URL("https://a.example/x.png");new URL("./sw.js",location.href);new URL(`bungeo`,b)';
+    expect(
+      problemsOf({ ...GOOD_SITE, "assets/index-AbC12_-x.js": code }),
+    ).toEqual([]);
+  });
+
   it("소스 지도 파일이 있거나 코드가 소스 지도를 가리키면 알린다(소스가 통째로 들어갈 수 있다)", () => {
     expect(
       problemsOf({

@@ -63,6 +63,15 @@ export function siteProblems(site) {
     ))
       if (!have.has(ref)) problems.push(`index.html 이 부르는 ${ref} 가 없다`);
   }
+  // 소리·그림은 index.html 이 아니라 코드가 `new URL("이름-해시.확장자", 스크립트 주소)` 로 불러, 빠져도 화면은 뜨고 소리만 조용히 안 난다
+  for (const f of files.filter((f) => /^assets\/[^/]+\.js$/.test(f))) {
+    const code = readFileSync(join(site, f), "utf8");
+    for (const [, name] of code.matchAll(
+      /new URL\(\s*[`"']([\w.-]+\.[a-z0-9]+)[`"']/g,
+    ))
+      if (!have.has(`assets/${name}`))
+        problems.push(`${f} 가 부르는 assets/${name} 가 없다`);
+  }
   for (const f of files) {
     if (f.endsWith(".map")) problems.push(`소스 지도 ${f} 가 있다`);
     else if (
