@@ -1,7 +1,7 @@
 // 빌드가 만든 파일이다. 고치려면 web/scripts/service-worker.ts를 고친다.
 const PREFIX = "bungeo-";
-const CACHE = PREFIX + "b229149fea6f";
-const PRECACHE = ["./apple-touch-icon.png","./assets/glint-DaAoa-qR.png","./assets/glint-hdr-H-Y7KFNq.avif","./assets/index-Be8WvR0V.js","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./index.html","./manifest.webmanifest"];
+const CACHE = PREFIX + "3b11ff01b600";
+const PRECACHE = ["./apple-touch-icon.png","./assets/glint-DaAoa-qR.png","./assets/glint-hdr-H-Y7KFNq.avif","./assets/index-C6G1qJIC.js","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./index.html","./manifest.webmanifest"];
 const PAGE = "./index.html";
 
 self.addEventListener("install", (event) => {
