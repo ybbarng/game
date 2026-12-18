@@ -1,4 +1,4 @@
-// 붕어빵 톡톡 웹판 결과물(apps/web/vendor/bungeo/site/, 그 저장소를 받을 권한이 있는 기기에서 vendor-bungeo.mjs 로 빌드해 커밋해 둔 것)을 out/bungeo/ 에 복사한다.
+// 무량 붕어빵 웹판 결과물(apps/web/vendor/bungeo/site/, 그 저장소를 받을 권한이 있는 기기에서 vendor-bungeo.mjs 로 빌드해 커밋해 둔 것)을 out/bungeo/ 에 복사한다.
 // 이미지를 만들 때(Dockerfile)와 재현 확인(image.yml reproduce), PR CI(ci.yml bungeo)에서 돈다. 받거나 빌드하지 않는다.
 // 넣은 뒤에는 build-hashes.mjs 를 다시 돌려 화면 코드 해시 목록에도 싣는다(같은 출처에서 돌아 별 따기 자격에 닿는 코드라 함께 확인한다, docs/36 11-8).
 //

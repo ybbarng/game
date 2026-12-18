@@ -74,8 +74,8 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     SOURCE_COMMIT=$SOURCE_COMMIT \
     NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @game/web build
-# 붕어빵 톡톡 웹판 결과물(apps/web/vendor/bungeo/site/, 위 COPY 로 들어온다)을 /bungeo/ 에 복사하고, 화면 코드 해시 목록을 다시 적는다.
-# 받거나 빌드하지 않는다(그 저장소는 비공개). Image 워크플로(.github/workflows/image.yml)의 reproduce 작업도 같은 두 명령을 돌린다(deploy/README.md 「붕어빵 톡톡 웹판」)
+# 무량 붕어빵 웹판 결과물(apps/web/vendor/bungeo/site/, 위 COPY 로 들어온다)을 /bungeo/ 에 복사하고, 화면 코드 해시 목록을 다시 적는다.
+# 받거나 빌드하지 않는다(그 저장소는 비공개). Image 워크플로(.github/workflows/image.yml)의 reproduce 작업도 같은 두 명령을 돌린다(deploy/README.md 「무량 붕어빵 웹판」)
 RUN node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
 
 # 화면 코드 해시 목록만 꺼내는 단계(Image 워크플로가 --output 으로 받아 기록에 남긴다)

@@ -175,8 +175,8 @@ export type LinkedGameEntry = Omit<GameEntry, "id"> & {
 export const LINKED_GAMES: readonly LinkedGameEntry[] = [
   {
     id: "bungeo",
-    name: "붕어빵 톡톡",
-    englishName: "Bungeo Toktok",
+    name: "무량 붕어빵",
+    englishName: "Infinite Bungeoppang",
     tagline:
       "붕어빵을 눌러 굽고, 직원과 기계를 들여 저절로 굽는 가게로 키워요.",
     players: "1명",

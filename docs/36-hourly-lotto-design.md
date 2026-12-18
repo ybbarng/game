@@ -263,7 +263,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 | I4 | **장부 DB 백업이 없어 서버를 잃으면 끝** | 높음 | 서버 저장소에 매시 백업(`apps/stardraw/backup.sh`, 48시간치)과 집 서버가 gpg로 암호화해 끌어가는 길(`dump.sh`, `home/scripts/pull-stardraw-backup.sh`, 30일치). 2026-11-01 집 서버 끌어가기 켜짐(servers bade966, 매시 12분, 30일치, 실패·2시간 무보고면 ntfy). 관인 따로 보관은 사용자 일(deploy/stardraw/README.md 「백업과 되살리기」). 앵커 사본으로 DB를 다시 세우는 도구는 11-26 `restore` |
 | I5 | **외부 PR 코드가 운영에 배포될 수 있음**: 이미지 워크플로가 실행된 CI의 브랜치 이름만 봐서, 포크의 `main` 브랜치 PR도 통과하면 배포로 이어졌다 | 높음 | 고침: 빌드 조건에 `workflow_run.event == 'push'`와 같은 저장소인지(`head_repository.full_name == github.repository`) |
 | I6 | CI 토큰이 쓰기 권한이고 .git에 남음, 써드파티 액션 태그 고정 | 중간 | 고침: CI `permissions: contents: read`, checkout `persist-credentials: false`, 액션 커밋 SHA 고정, pnpm `minimumReleaseAge` 7일, 배포 호스트 키를 비밀값 `SERVER_HOST_KEY`로 고정할 수 있게(넣는 것은 사용자). 저장소 설정(SHA 고정 강제, main 보호)은 사용자 |
-| I7 | **같은 출처의 바깥 통계 스크립트**: 화면 코드 해시 밖이라 바뀌어도 모르고, 복구 코드를 읽고 패스키 서명을 띄울 수 있다. 전체 CSP·HSTS 없음 | 중간 | 고침: 통계 스크립트를 저장소에 고정해 같은 출처에서 내보냄(화면 코드 해시 안, 2026-11-01. 그래서 2026-11-03부터 별 따기에도 다시 싣는다, docs/33 11절. 보내기만 `connect-src https://stats.byb.kr`), 별 따기 경로 CSP(보고 전용으로 먼저 → 막는 머리말로, 11-22), nosniff. HSTS는 서버 저장소 Traefik(재시작은 사용자). 2026-12-14 같은 출처에 붕어빵 톡톡 웹판이 들어와 그 HTML·JS도 해시 목록과 검사기 기본 범위에 넣음(11-8, 남는 한계는 11-8 「아직 남는 한계」) |
+| I7 | **같은 출처의 바깥 통계 스크립트**: 화면 코드 해시 밖이라 바뀌어도 모르고, 복구 코드를 읽고 패스키 서명을 띄울 수 있다. 전체 CSP·HSTS 없음 | 중간 | 고침: 통계 스크립트를 저장소에 고정해 같은 출처에서 내보냄(화면 코드 해시 안, 2026-11-01. 그래서 2026-11-03부터 별 따기에도 다시 싣는다, docs/33 11절. 보내기만 `connect-src https://stats.byb.kr`), 별 따기 경로 CSP(보고 전용으로 먼저 → 막는 머리말로, 11-22), nosniff. HSTS는 서버 저장소 Traefik(재시작은 사용자). 2026-12-14 같은 출처에 무량 붕어빵 웹판이 들어와 그 HTML·JS도 해시 목록과 검사기 기본 범위에 넣음(11-8, 남는 한계는 11-8 「아직 남는 한계」) |
 | I8 | 시각 인증 두 곳이 모두 3분 안에 와야 해서 한 기관 장애로 무효, 실패 때 매초 두 곳 모두에 다시 물음 | 중간 | 고침: 받은 토큰은 들고 모자란 기관에만 15초 간격, 기한 30초 전엔 받은 한 곳으로 봉인(검사는 한 곳 통과·「주의」). 시험 `outside.test.ts` 「받은 토큰은 들고」 |
 | I9 | 앵커 저장소 보호 없음, 국장 운영 기록이 서명 확인 전에 장부 전체를 훑음 | 중간·낮음 | 고침: 운영 기록은 실릴 회차의 국장 열쇠인지부터 본다. 앵커 저장소 룰셋(강제 push·삭제 금지)은 사용자 |
 | I10 | 감시 빈곳(무효 회차·앵커 밀림·응답 시간·디스크·발급 수) | 중간 | 고침: `/api/state`에 `voidRecent`·`anchorLag`·`earlySealLag`·`sealOverdueSeconds`·`qualIssued`, 서버 저장소 gatus에 조건. 디스크·백업 날짜는 호스트 스크립트(나중) |
@@ -560,7 +560,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 명령
   - `stardraw-verify [서버 주소]`(기본 `https://game.byb.kr/stardraw-api`, 장부는 기본으로 앵커 저장소 사본에서 받는다. `--source server|<폴더>`, `--compare`, 11-16): 회차별 한 줄(보이는 회차, 마감, 응모 수, 당첨 번호 또는 무효, 그 회차의 문제·건너뜀)과 항목별 통과·실패·건너뜀. `--pow-sample n`, `--pow-all`, `--anchor-repo`, `--no-anchor`, `--json`.
   - `--ticket <회차-일련번호>`(여러 번): 영수증 앞 12자리나 공유 주소를 그대로 받는다. 장부에서 찾아 머클 증명, 등수, 작업 증명(전부)을 본다.
-  - `stardraw-verify site [사이트]`(기본 `https://game.byb.kr`): 아래 해시 목록과 사이트 파일, `--build <out>`이면 직접 빌드한 파일을 비교한다. 기본 범위는 하늘의 별 따기 페이지(HTML·화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커, 붕어빵 톡톡 웹판(`bungeo/`)의 HTML·JS(2026-12-14, 같은 출처라 별 따기 자격에 닿는다). `--all`은 목록 전부(그림 포함).
+  - `stardraw-verify site [사이트]`(기본 `https://game.byb.kr`): 아래 해시 목록과 사이트 파일, `--build <out>`이면 직접 빌드한 파일을 비교한다. 기본 범위는 하늘의 별 따기 페이지(HTML·화면 전환용 .txt), 모든 화면 코드(`_next/`), 서비스 워커, 무량 붕어빵 웹판(`bungeo/`)의 HTML·JS(2026-12-14, 같은 출처라 별 따기 자격에 닿는다). `--all`은 목록 전부(그림 포함).
   - 끝 상태: 0 통과(건너뜀 포함), 1 어긋남, 2 사용법·네트워크 오류.
 - 실행: 저장소를 받아 `pnpm install` 뒤 맨 위 폴더에서 `pnpm stardraw-verify [인자]`(묶고 바로 돈다). 묶은 파일 `dist/stardraw-verify.mjs` 하나만 있으면 Node 24로 저장소 없이도 돈다.
 - 시험은 2026-10-30 시험 서버에서 받아 둔 실제 장부·앵커 파일(`src/fixtures/`)로 네트워크 없이 돈다. 진짜 drand 서명과 DigiCert·Sectigo 토큰이라 실제 검사 경로 그대로다.
@@ -570,7 +570,7 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
 - 흔들리던 것은 Next 빌드 id 하나였다(빌드마다 무작위, HTML·화면 전환 파일·`_next/static/<id>/`에 들어간다). `next.config.ts`의 `generateBuildId`를 빌드한 커밋으로 바꿨다(`SOURCE_COMMIT`, 없으면 `git rev-parse HEAD`). 커밋이 바뀌면 `_next/static/<id>/` 주소도 바뀌어 오래 두는 캐시와 섞이지 않는다.
 - 확인: 같은 폴더에서 두 번(캐시 지우고), 다른 경로(worktree)에서 한 번 빌드해 `out/` 전체가 같았다. 배포된 사이트(Linux Docker 빌드, c8ea466)를 이 맥에서 같은 빌드 id로 다시 빌드하니 295개 가운데 293개가 같았고, 다른 둘은 공유 미리보기 그림(`opengraph-image/share.png`, `gostop/opengraph-image/share.png`)이었다. 그림 그리기가 운영체제에 따라 조금 다른 것으로 보고, 코드가 아니어서 검사기 기본 범위에서는 뺀다(하늘의 별 따기 공유 그림은 같았다).
 - 같은 파일을 얻는 조건: 같은 커밋, 같은 빌드 변수(`NEXT_PUBLIC_*`, 해시 목록 `env`에 적힌다), 깨끗한 작업 트리(`apps/web/public/cards-local/`처럼 저장소에 없는 파일이 있으면 그만큼 더 생긴다), lockfile대로 설치. Node 판은 목록에 참고로 적는다.
-- 붕어빵 톡톡 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 웹판을 넣고 목록을 다시 적는다(deploy/README.md 「붕어빵 톡톡 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 2026-12-16부터 그 저장소가 비공개라, 웹판은 이 맥에서 빌드한 결과물을 이 저장소(`apps/web/vendor/bungeo/`)에 커밋해 두고 위 명령은 그것을 복사만 한다. 그래서 사이트 빌드 환경의 `VITE_*` 변수는 결과물에 닿지 않는다(12-14~12-16에는 배포 때 받아 빌드해 닿았다).
+- 무량 붕어빵 웹판(`/bungeo/`, 2026-12-14)도 같은 출처에서 돌아 별 따기 자격(localStorage)에 닿는 코드라 목록에 싣고, 그 HTML·JS는 검사기 기본 범위에도 든다. 이미지는 웹 빌드 뒤 `node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs`로 웹판을 넣고 목록을 다시 적는다(deploy/README.md 「무량 붕어빵 웹판」). 직접 빌드해 견줄 때도 이 두 명령을 돌린다. 2026-12-16부터 그 저장소가 비공개라, 웹판은 이 맥에서 빌드한 결과물을 이 저장소(`apps/web/vendor/bungeo/`)에 커밋해 두고 위 명령은 그것을 복사만 한다. 그래서 사이트 빌드 환경의 `VITE_*` 변수는 결과물에 닿지 않는다(12-14~12-16에는 배포 때 받아 빌드해 닿았다).
 
 **화면 코드 해시 목록**
 - 빌드 끝에 `apps/web/scripts/build-hashes.mjs`가 `out/`의 모든 파일 SHA-256을 `out/build-hashes.json`에 적는다: `commit`, `dirty`, `env`, `node`, `files`(경로 → 해시, 바이트 순), `digest`(files를 sha256sum 형식 `"<hex>  <경로>\n"`으로 적은 글의 SHA-256). 우리 도구 없이도 `out/` 안에서 `jq -r '.files|to_entries[]|"\(.value)  \(.key)"' build-hashes.json | sha256sum -c`로 확인할 수 있다.
@@ -580,13 +580,13 @@ v(u8) ‖ round(u32) ‖ prev(32) ‖ count(u32) ‖ merkleRoot(32)
   3. **재현 확인 작업 `reproduce`**(켬): 배포마다 Docker 밖(러너의 Node + pnpm)에서 같은 커밋·같은 빌드 변수로 다시 빌드해 이미지의 목록과 `--all`로 비교한다. 배포는 막지 않고 어긋나면 이 작업만 실패로 남는다.
   4. **GitHub 릴리스 `site-<커밋 앞 12자리>`**(준비만, 꺼 둠): `publish-hashes` 작업이 목록을 릴리스 파일로 올린다. 사이트 밖에 배포 기록이 남아, 운영자가 잠깐 다른 코드를 내줬다가 되돌리는 것을 나중에도 비교할 수 있다. 저장소 변수 `STARDRAW_PUBLISH_HASHES=true`로 켠다. 릴리스는 지우면 그만이라 되돌리기 쉽다.
   - 버린 안: 앵커 저장소(`ybbarng/stardraw-ledger`)에 남기기. 장부 기록과 섞이고, Actions에 다른 저장소 쓰기 토큰을 새로 넣어야 한다.
-- 확인하는 순서: ① `stardraw-verify site`로 사이트 파일이 목록과 같은지 ② 목록의 커밋을 받아 같은 빌드 변수로 `pnpm --filter @game/web build`, 이어 붕어빵 톡톡 웹판을 넣는 위 두 명령 ③ `stardraw-verify site --build apps/web/out`. ①②③이 맞으면 사이트가 내준 하늘의 별 따기 화면 코드는 공개 저장소의 그 커밋에서 나온 것이다.
+- 확인하는 순서: ① `stardraw-verify site`로 사이트 파일이 목록과 같은지 ② 목록의 커밋을 받아 같은 빌드 변수로 `pnpm --filter @game/web build`, 이어 무량 붕어빵 웹판을 넣는 위 두 명령 ③ `stardraw-verify site --build apps/web/out`. ①②③이 맞으면 사이트가 내준 하늘의 별 따기 화면 코드는 공개 저장소의 그 커밋에서 나온 것이다.
 
 **아직 남는 한계**
 - 내 브라우저가 받은 파일이 검사기가 받은 파일과 같다는 보장은 없다. 운영자가 사람마다·때마다 다른 파일을 내주면 검사기로는 그때 받은 것만 비교된다. 서비스 워커가 저장해 둔 옛 파일을 쓰는 동안에도 마찬가지다.
 - 패스키 서명은 여전히 브라우저 화면 코드가 시킨다. 응모·증명은 브라우저 패스키로만 하므로(11-10) 이 한계는 남는다.
 - 검사기도 이 저장소 코드다. 가장 독립적인 것은 4절 규칙대로 직접 짠 검사기다.
-- 붕어빵 톡톡 웹판(2026-12-14)은 다른 저장소(`ybbarng/bungeo-toktok`)의 다른 리뷰 흐름에서 온 코드가 같은 출처에서 돈다. 화면 코드 해시와 검사기 기본 범위에는 들지만, 믿는 범위가 그 저장소와 그 lockfile의 빌드 의존성까지 넓어진다. 2026-12-16부터 그 저장소가 비공개라 결과물만 이 저장소에 커밋해 둔다(`deploy/README.md`). 재현 확인은 배포된 웹판 파일이 이 저장소에 커밋된 결과물과 같은지까지만 보이고, 바깥 사람은 그 결과물이 소스에서 나왔는지 확인할 수 없다. 새 판은 HQ가 그 저장소에서 `web/` 변경을 리뷰한 뒤 결과물을 올린다.
+- 무량 붕어빵 웹판(2026-12-14)은 다른 저장소(`ybbarng/bungeo-toktok`)의 다른 리뷰 흐름에서 온 코드가 같은 출처에서 돈다. 화면 코드 해시와 검사기 기본 범위에는 들지만, 믿는 범위가 그 저장소와 그 lockfile의 빌드 의존성까지 넓어진다. 2026-12-16부터 그 저장소가 비공개라 결과물만 이 저장소에 커밋해 둔다(`deploy/README.md`). 재현 확인은 배포된 웹판 파일이 이 저장소에 커밋된 결과물과 같은지까지만 보이고, 바깥 사람은 그 결과물이 소스에서 나왔는지 확인할 수 없다. 새 판은 HQ가 그 저장소에서 `web/` 변경을 리뷰한 뒤 결과물을 올린다.
 
 
 ### 11-9. 우주인 등록과 우주인 등록증, 카노푸스 우주국(2026-10-30)

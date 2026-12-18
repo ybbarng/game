@@ -265,7 +265,7 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ env.SHA }}
           NEXT_TELEMETRY_DISABLED: 1
-      # 이미지처럼 커밋된 붕어빵 톡톡 웹판 결과물을 넣고 해시 목록을 다시 적는다(Dockerfile 과 같은 두 명령)
+      # 이미지처럼 커밋된 무량 붕어빵 웹판 결과물을 넣고 해시 목록을 다시 적는다(Dockerfile 과 같은 두 명령)
       - run: node apps/web/scripts/add-bungeo.mjs && node apps/web/scripts/build-hashes.mjs
         env:
           SOURCE_COMMIT: ${{ env.SHA }}

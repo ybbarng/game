@@ -43,7 +43,7 @@ jobs:
       shard_total: ${{ steps.pick.outputs.shard_total }}
       # Rust 큐브 코어 시험을 돌릴지(true/false)
       rust: ${{ steps.rust.outputs.rust }}
-      # 붕어빵 톡톡 웹판을 받아 빌드해 볼지(true/false)
+      # 무량 붕어빵 웹판을 받아 빌드해 볼지(true/false)
       bungeo: ${{ steps.bungeo.outputs.bungeo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -121,10 +121,10 @@ jobs:
           fi
           echo "Rust 코어 시험: $rust"
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
-      # 붕어빵 톡톡 웹판 복사(add-bungeo.mjs)는 이미지를 만들 때만 돌아, 결과물을 바꾼 PR이 머지 뒤에야 깨질 수 있다.
+      # 무량 붕어빵 웹판 복사(add-bungeo.mjs)는 이미지를 만들 때만 돌아, 결과물을 바꾼 PR이 머지 뒤에야 깨질 수 있다.
       # 결과물 폴더·그 스크립트·이미지 빌드·이 워크플로가 바뀌면 PR에서 한 번 복사해 본다. 기준 커밋이 없으면(매일·손으로) 늘 돈다
       - id: bungeo
-        name: 붕어빵 톡톡 결과물 검사 고르기
+        name: 무량 붕어빵 결과물 검사 고르기
         env:
           BASE: ${{ steps.base.outputs.base }}
         run: |
@@ -137,7 +137,7 @@ jobs:
           else
             bungeo=false
           fi
-          echo "붕어빵 톡톡 결과물 검사: $bungeo"
+          echo "무량 붕어빵 결과물 검사: $bungeo"
           echo "bungeo=$bungeo" >> "$GITHUB_OUTPUT"
       # 느린 시험 워크플로가 고른 시험만 돈 실행을 "빨라졌다"로 읽지 않게, 무엇을 돌렸는지 남긴다
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -234,7 +234,7 @@ jobs:
         working-directory: native/cubie-native
         run: cargo test --locked --test header_abi
 
-  # 커밋해 둔 붕어빵 톡톡 웹판 결과물(apps/web/vendor/bungeo/, deploy/README.md 「붕어빵 톡톡 웹판」)이 필수 파일을 갖췄는지,
+  # 커밋해 둔 무량 붕어빵 웹판 결과물(apps/web/vendor/bungeo/, deploy/README.md 「무량 붕어빵 웹판」)이 필수 파일을 갖췄는지,
   # 복사(apps/web/scripts/add-bungeo.mjs)가 되는지 본다. 받거나 빌드하지 않는다: 그 저장소는 비공개라(2026-12-16) CI가 받을 수 없다.
   # 사이트 빌드는 하지 않고 index.html 하나만 둔 폴더에 넣어 본다(스크립트는 사이트 빌드가 있는지만 본다).
   # 빌드한 커밋이 바뀌었으면 커밋 번호를 실행 요약에 찍는다(비공개라 비교 링크는 찍지 않는다)
@@ -263,7 +263,7 @@ jobs:
           # 기준 커밋에 결과물이 없으면(처음 들인 PR) 비워 둔다
           if [ -n "$BASE" ]; then old=$(git show "$BASE:$info" 2>/dev/null | pick 2>/dev/null | cut -d' ' -f1) || old=""; fi
           {
-            echo "### 붕어빵 톡톡 웹판"
+            echo "### 무량 붕어빵 웹판"
             if [ -z "$old" ]; then
               echo "- 넣는 결과물: 커밋 \`$new\`($built 빌드)"
             elif [ "$old" = "$new" ]; then
@@ -273,7 +273,7 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$old" ] && [ "$old" != "$new" ]; then
-            echo "::notice title=붕어빵 톡톡 결과물 커밋::$old → $new"
+            echo "::notice title=무량 붕어빵 결과물 커밋::$old → $new"
           fi
       - name: 결과물 복사해 보기
         run: |

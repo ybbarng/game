@@ -12,7 +12,7 @@ test("첫 화면: 게임 목록과 보안·기록으로 가는 길이 보이고 
     [/마이티/, "/mighty"],
     [/하트/, "/hearts"],
     // 따로 빌드한 웹판(nginx가 냄). 끝 빗금까지 그대로여야 자산 상대 주소가 맞는다
-    [/붕어빵 톡톡/, "/bungeo/"],
+    [/무량 붕어빵/, "/bungeo/"],
     [/어떻게 지켜지나요/, "/security"],
     [/보안 배우기/, "/learn"],
     [/내 기록/, "/profile"],
@@ -21,8 +21,8 @@ test("첫 화면: 게임 목록과 보안·기록으로 가는 길이 보이고 
       "href",
       path,
     );
-  // 붕어빵 톡톡 카드는 하나뿐이고, 그림을 받아 그린다
-  const bungeo = page.getByRole("link", { name: /붕어빵 톡톡/ });
+  // 무량 붕어빵 카드는 하나뿐이고, 그림을 받아 그린다
+  const bungeo = page.getByRole("link", { name: /무량 붕어빵/ });
   await expect(bungeo).toHaveCount(1);
   await expect
     .poll(() =>

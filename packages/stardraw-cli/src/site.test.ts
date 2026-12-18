@@ -84,7 +84,7 @@ describe("해시 목록 계산", () => {
     expect(await main(argv, quiet)).toBe(1);
   });
 
-  it("결과 글과 도움말은 기본 범위에 붕어빵 톡톡 웹판까지 든다고 말한다", async () => {
+  it("결과 글과 도움말은 기본 범위에 무량 붕어빵 웹판까지 든다고 말한다", async () => {
     const dir = fakeOut();
     mkdirSync(join(dir, "bungeo/assets"), { recursive: true });
     writeFileSync(join(dir, "bungeo/index.html"), "<html>붕어빵</html>");
@@ -99,10 +99,10 @@ describe("해시 목록 계산", () => {
     const file = join(dir, "build-hashes.json");
     await main(["site", "--hashes", file, "--build", dir, "--no-download"], io);
     expect(lines.join("\n")).toContain(
-      "같은 파일 6개(하늘의 별 따기 페이지·화면 코드·서비스 워커·붕어빵 톡톡 웹판)",
+      "같은 파일 6개(하늘의 별 따기 페이지·화면 코드·서비스 워커·무량 붕어빵 웹판)",
     );
     expect(USAGE).toContain(
-      "기본 범위(하늘의 별 따기 페이지·화면 코드·서비스 워커·붕어빵 톡톡 웹판)뿐 아니라",
+      "기본 범위(하늘의 별 따기 페이지·화면 코드·서비스 워커·무량 붕어빵 웹판)뿐 아니라",
     );
   });
 });
@@ -124,7 +124,7 @@ describe("비교", () => {
     expect(siteScope("omok.html", true)).toBe(true);
   });
 
-  it("붕어빵 톡톡 웹판의 HTML·JS도 기본 범위다(같은 출처라 별 따기 자격에 닿는다), 그림은 아니다", () => {
+  it("무량 붕어빵 웹판의 HTML·JS도 기본 범위다(같은 출처라 별 따기 자격에 닿는다), 그림은 아니다", () => {
     expect(siteScope("bungeo/index.html")).toBe(true);
     expect(siteScope("bungeo/assets/index-O1fdggw6.js")).toBe(true);
     expect(siteScope("bungeo/assets/glint-DaAoa-qR.png")).toBe(false);

@@ -50,9 +50,9 @@ networks:
 CODE=$(docker compose exec -T mighty wget -qO /dev/null -S http://127.0.0.1/healthz 2>&1 | awk '/HTTP\//{print $2; exit}' || echo 000)
 ```
 
-## 붕어빵 톡톡 웹판 (/bungeo/, 2026-12-14)
+## 무량 붕어빵 웹판 (/bungeo/, 2026-12-14)
 
-클리커 게임 붕어빵 톡톡(저장소 `ybbarng/bungeo-toktok`, MIT) 웹판을 `game.byb.kr/bungeo/`에 낸다. 그 저장소는 2026-12-16부터 비공개라, 이 맥에서 빌드한 **결과물만** 이 저장소 `apps/web/vendor/bungeo/`에 커밋해 두고 배포 때 복사한다(2026-12-16 사용자 정함). 붕어빵 소스(TypeScript·시험·설정)는 이 공개 저장소에 넣지 않는다.
+클리커 게임 무량 붕어빵(저장소 `ybbarng/bungeo-toktok`, MIT) 웹판을 `game.byb.kr/bungeo/`에 낸다. 그 저장소는 2026-12-16부터 비공개라, 이 맥에서 빌드한 **결과물만** 이 저장소 `apps/web/vendor/bungeo/`에 커밋해 두고 배포 때 복사한다(2026-12-16 사용자 정함). 붕어빵 소스(TypeScript·시험·설정)는 이 공개 저장소에 넣지 않는다.
 
 - 결과물 폴더: `site/`는 `/bungeo/`에 그대로 나가는 파일(index.html, `assets/`, sw.js, manifest.webmanifest, 아이콘, og.png), `build.json`은 빌드한 커밋 40자와 빌드 날짜다. 소스 지도(`.map`)는 넣지 않는다(소스가 통째로 들어갈 수 있다).
 - 이미지를 만들 때 `apps/web/scripts/add-bungeo.mjs`(하는 일은 `add-bungeo-core.mjs`)가 `site/`의 필수 파일을 확인하고 `out/bungeo/`로 복사한다. 받거나 빌드하지 않는다. 이어 `build-hashes.mjs`를 다시 돌려 화면 코드 해시 목록에도 싣는다. Image 워크플로의 `reproduce` 작업도 같은 두 명령을 돌려 이미지와 견준다(docs/36 11-8).
