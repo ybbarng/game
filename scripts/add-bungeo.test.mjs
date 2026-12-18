@@ -39,7 +39,7 @@ import biomeJson from "../biome.json";
 import dockerfile from "../Dockerfile?raw";
 
 /**
- * 붕어빵 톡톡 웹판 결과물의 약속.
+ * 무량 붕어빵 웹판 결과물의 약속.
  * - 복사(apps/web/scripts/add-bungeo.mjs → add-bungeo-core.mjs): 이미지 빌드·재현 확인·CI가 커밋된 결과물을 out/bungeo/ 로 옮긴다
  * - 빌드(vendor-bungeo.mjs → vendor-bungeo-core.mjs): 비공개 저장소를 받을 권한이 있는 기기에서 받아 결과물 폴더를 바꾼다.
  *   git·pnpm 은 가짜 실행 함수로 바꿔 부른 차례·인자·환경 변수만 본다(실제 네트워크 없음)
@@ -252,7 +252,7 @@ describe("결과물 복사(add-bungeo)", () => {
       ["assets", ...Object.keys(GOOD_SITE)].sort(),
     );
     expect(readFileSync(path.join(target, "sw.js"), "utf8")).toBe("sw");
-    expect(logs).toEqual([`붕어빵 톡톡 ${COMMIT.slice(0, 7)} → ${target}`]);
+    expect(logs).toEqual([`무량 붕어빵 ${COMMIT.slice(0, 7)} → ${target}`]);
   });
 
   it("out 에 사이트 빌드(index.html)가 없으면 실패한다", () => {
@@ -411,7 +411,7 @@ describe("결과물 빌드(vendor-bungeo)", () => {
       `{\n  "commit": "${COMMIT}",\n  "builtAt": "2026-12-17"\n}\n`,
     );
     expect(existsSync(workDirOf(calls))).toBe(false);
-    expect(logs).toEqual([`붕어빵 톡톡 ${COMMIT.slice(0, 7)} → ${site}`]);
+    expect(logs).toEqual([`무량 붕어빵 ${COMMIT.slice(0, 7)} → ${site}`]);
   });
 
   it("커밋이 40자 hex 가 아니면 아무것도 부르지 않고 실패한다", () => {

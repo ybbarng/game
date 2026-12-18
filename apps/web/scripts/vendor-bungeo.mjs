@@ -1,5 +1,5 @@
-// 붕어빵 톡톡 웹판(ybbarng/bungeo-toktok, 비공개)을 정한 커밋으로 받아 빌드하고, 결과물을 apps/web/vendor/bungeo/ 에 통째로 바꿔 넣는다.
-// 그 저장소를 받을 권한이 있는 기기에서 손으로 돌리고, 바뀐 결과물 폴더를 PR로 올린다(deploy/README.md 「붕어빵 톡톡 웹판」).
+// 무량 붕어빵 웹판(ybbarng/bungeo-toktok, 비공개)을 정한 커밋으로 받아 빌드하고, 결과물을 apps/web/vendor/bungeo/ 에 통째로 바꿔 넣는다.
+// 그 저장소를 받을 권한이 있는 기기에서 손으로 돌리고, 바뀐 결과물 폴더를 PR로 올린다(deploy/README.md 「무량 붕어빵 웹판」).
 //
 //   node apps/web/scripts/vendor-bungeo.mjs <커밋 40자>
 //

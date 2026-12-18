@@ -1,4 +1,4 @@
-// 붕어빵 톡톡 웹판을 정한 커밋으로 받아 빌드하고 결과물 폴더(apps/web/vendor/bungeo/)를 통째로 바꾸는 일(vendor-bungeo.mjs 가 부른다).
+// 무량 붕어빵 웹판을 정한 커밋으로 받아 빌드하고 결과물 폴더(apps/web/vendor/bungeo/)를 통째로 바꾸는 일(vendor-bungeo.mjs 가 부른다).
 // 그 저장소는 비공개라(2026-12-16) 받을 권한이 있는 기기에서 손으로 돌린다. 이미지 빌드·CI는 이것을 부르지 않는다.
 // 약속은 시험(scripts/add-bungeo.test.mjs)이 본다(git·pnpm 실행은 가짜로 바꿔 넣는다).
 import { execFileSync } from "node:child_process";
@@ -96,7 +96,7 @@ export function vendorBungeo({
       join(vendor, "build.json"),
       `${JSON.stringify(info, null, 2)}\n`,
     );
-    log(`붕어빵 톡톡 ${commit.slice(0, 7)} → ${site}`);
+    log(`무량 붕어빵 ${commit.slice(0, 7)} → ${site}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
