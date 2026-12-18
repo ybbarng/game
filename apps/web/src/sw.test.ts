@@ -161,7 +161,7 @@ describe("서비스 워커 저장 규칙", () => {
     ).toBe(`${ORIGIN}/ 1판`);
   });
 
-  it("붕어빵 톡톡 웹판은 페이지·코드·소리·아이콘 모두 맡지 않고 저장하지 않는다(웹판 서비스 워커가 맡는다)", async () => {
+  it("무량 붕어빵 웹판은 페이지·코드·소리·아이콘 모두 맡지 않고 저장하지 않는다(웹판 서비스 워커가 맡는다)", async () => {
     const sw = load(network);
     for (const path of [
       "/bungeo/assets/index-O1fdggw6.js",
