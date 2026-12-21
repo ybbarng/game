@@ -8,7 +8,7 @@ import { JANGGI_PUZZLE_SETS } from "./puzzles";
 /*
  * 끝내기 「남은 기물로 외통할 수 있나」(docs/60 2-4절). 소개 글이 말하는 승패를 승패표 기록과 견준다.
  * 표 값 자체가 맞는지는 bench(endgame-table.strength.ts)가 엔진 규칙으로 다시 세어 보고 기록에 남겼다.
- * 연습 판은 endgame-practice-{a,b,c}.test.ts가 본다.
+ * 연습 판은 endgame-practice-{a,a2,a3,b,c}.test.ts가 본다.
  */
 
 const set = JANGGI_PUZZLE_SETS.find((s) => s.id === "endgame");
