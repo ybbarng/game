@@ -1,5 +1,5 @@
 // 시험 틀(시험 파일에서만 불러 쓴다): 끝내기 「남은 기물로 외통할 수 있나」 연습 판을 승패표로 확인한다.
-// 조합마다 표를 만드느라 시간이 걸려 endgame-practice-{a,b,c}.test.ts가 조합을 나눠 동시에 돈다.
+// 조합마다 표를 만드느라 시간이 걸려 endgame-practice-{a,a2,a3,b,c}.test.ts가 조합을 나눠 동시에 돈다.
 import {
   endgameDistance,
   fastestMoves,

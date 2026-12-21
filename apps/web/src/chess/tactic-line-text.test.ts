@@ -22,15 +22,21 @@ const TACTICS = CHESS_PUZZLE_SETS.flatMap((s) => s.puzzles).filter(
 
 const byId = (id: string) => TACTICS.find((x) => x.id === id) as TacticPuzzle;
 
-const explain = (id: string) => {
+// 해설은 문제마다 한 번만 만든다(같은 입력이면 같은 글이고, 시험은 읽기만 한다)
+const explained = new Map<string, readonly string[]>();
+const explain = (id: string): readonly string[] => {
+  const cached = explained.get(id);
+  if (cached) return cached;
   const p = byId(id);
-  return explainTactic(
+  const text = explainTactic(
     puzzleState(p).position,
     solutionMove(p),
     p.tactic,
     p.line,
     p.more,
   );
+  explained.set(id, text);
+  return text;
 };
 
 describe("전술 해설: 주된 수순 뒤 흑이 되찾는 것", () => {
