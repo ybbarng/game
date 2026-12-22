@@ -11,7 +11,7 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { expect, type Page, test } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
 
 const RULES = presetRules("standard5");
 
@@ -169,6 +169,7 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
   await page.getByRole("button", { name: /남은 카드 세기/ }).click();
+  let suitsChecked = 0;
   for (const [i, step] of countLesson().steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
@@ -186,6 +187,13 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
             .map((w) => w.replace(/[♠◆♥♣]/g, ""))
             .filter(Boolean);
         expect(pieces(lineWords), what).toEqual(pieces(words));
+      }
+      // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬 조건이 나오는 쪽에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
+      if (step.title === "마이티·조커·조커콜 카드") {
+        const line = page.locator("main p", { hasText: "예요. 조커콜 카드는" });
+        const suits = await suitSplits(line, everyPixel(120, 320));
+        suitsChecked += suits.checked;
+        expect(suits.split).toEqual([]);
       }
     }
     await page.screenshot({
@@ -209,6 +217,7 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
     }
     await next(page);
   }
+  expect(suitsChecked, "무늬 줄바꿈을 잰 자리").toBeGreaterThan(0);
   await expect(page.getByText("단원 완료!")).toBeVisible();
 });
 
