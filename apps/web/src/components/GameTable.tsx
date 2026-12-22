@@ -72,6 +72,7 @@ import { SeatPlate } from "./SeatPlate";
 import { SettingsMenu } from "./SettingsMenu";
 import { SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
+import { TableBar } from "./TableBar";
 import { Term, TermProvider } from "./TermHint";
 import { MissionOverlay, type MissionProps } from "./tutorial/MissionOverlay";
 
@@ -510,6 +511,13 @@ export function GameTable({
     shownTrick === null &&
     trickPlays.length === 0;
   const waiting = waitingText(view, seatName);
+  /** 차례 안내 양옆 빈칸의 가장 좁은 폭. 내 이름표는 손패 위 왼쪽이나 오른쪽 구석에 있다 */
+  const turnGap = { left: 4, right: 4 };
+  if (layout) {
+    const { x, w } = layout.myPlate;
+    if (x + w / 2 < stage.width / 2) turnGap.left = x + w + 4;
+    else turnGap.right = stage.width - x + 4;
+  }
 
   return (
     <TermProvider>
@@ -526,75 +534,63 @@ export function GameTable({
         {layout && (
           <>
             {/* HUD */}
-            <div
-              className={cn(
-                // 단추의 넓힌 누르는 자리(44px)가 잘리지 않게 넘침을 자르지 않는다. 긴 글은 각 칸이 줄임표로 줄인다
-                "absolute flex items-center gap-x-2 whitespace-nowrap rounded-xl bg-black/35 px-3 text-sm",
-                // 세로 화면은 좁아 주공·프렌드를 둘째 줄로 내린다.
-                compactHud && "flex-wrap content-center gap-y-0.5",
-              )}
-              style={{
-                left: layout.hud.x,
-                top: layout.hud.y,
-                width: layout.hud.w,
-                height: layout.hud.h,
-              }}
-            >
-              {view.goal ? (
-                <Term
-                  id={view.goal.kiruda === "NT" ? "noKiruda" : "goal"}
-                  className={cn(
-                    "shrink-0 font-bold",
-                    compactHud ? "text-sm" : "text-base",
+            <TableBar
+              rect={layout.hud}
+              stacked={compactHud}
+              title={
+                view.goal ? (
+                  <Term
+                    id={view.goal.kiruda === "NT" ? "noKiruda" : "goal"}
+                    className={cn(
+                      "font-bold",
+                      compactHud ? "text-sm" : "text-base",
+                    )}
+                  >
+                    <SuitText text={goalLabel(view.goal, n)} />
+                  </Term>
+                ) : (
+                  <span className="opacity-70">공약 전</span>
+                )
+              }
+              info={
+                <>
+                  {view.declarer !== null && (
+                    <>
+                      <Term id="declarer">주공</Term> {seatName(view.declarer)}
+                    </>
                   )}
-                >
-                  <SuitText text={goalLabel(view.goal, n)} />
-                </Term>
-              ) : (
-                <span className="shrink-0 opacity-70">공약 전</span>
-              )}
-              <span
-                className={cn(
-                  "min-w-0 flex-1 opacity-80",
-                  // 세로 화면은 둘째 줄을 통째로 쓴다.
-                  compactHud
-                    ? "order-last basis-full truncate text-xs leading-tight"
-                    : "truncate",
-                )}
-              >
-                {view.declarer !== null && (
-                  <>
-                    <Term id="declarer">주공</Term> {seatName(view.declarer)}
-                  </>
-                )}
-                {view.friendDeclaration && (
-                  <>
-                    {" · "}
-                    <Term id="friend">
-                      <SuitText
-                        text={friendLabel(view.friendDeclaration, seatName, {
-                          rules,
-                          kiruda,
-                        })}
-                      />
-                    </Term>
-                    {view.friend !== null && view.friendRevealed
-                      ? ` → ${seatName(view.friend)}`
-                      : ""}
-                  </>
-                )}
-              </span>
-              {shuffling && !dealing && !incident ? (
-                <FairStatus shuffling={shuffling} />
-              ) : (
-                <span className="shrink-0 tabular-nums opacity-80">
-                  {view.phase === "play"
-                    ? compactHud
-                      ? `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1} · ${20 - pointsTaken}점`
-                      : `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1}턴 · 남은 점수 ${20 - pointsTaken}`
-                    : `${view.roundNumber}판`}
-                </span>
-              )}
+                  {view.friendDeclaration && (
+                    <>
+                      {" · "}
+                      <Term id="friend">
+                        <SuitText
+                          text={friendLabel(view.friendDeclaration, seatName, {
+                            rules,
+                            kiruda,
+                          })}
+                        />
+                      </Term>
+                      {view.friend !== null && view.friendRevealed
+                        ? ` → ${seatName(view.friend)}`
+                        : ""}
+                    </>
+                  )}
+                </>
+              }
+              count={
+                shuffling && !dealing && !incident ? (
+                  <FairStatus shuffling={shuffling} />
+                ) : (
+                  <span className="opacity-80">
+                    {view.phase === "play"
+                      ? compactHud
+                        ? `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1} · ${20 - pointsTaken}점`
+                        : `${view.trickIndex + 1}/${lastTrickIndex(rules) + 1}턴 · 남은 점수 ${20 - pointsTaken}`
+                      : `${view.roundNumber}판`}
+                  </span>
+                )
+              }
+            >
               {network && (
                 <button
                   type="button"
@@ -626,7 +622,7 @@ export function GameTable({
               <button type="button" onClick={onExit} className={BAR_BUTTON}>
                 나가기
               </button>
-            </div>
+            </TableBar>
 
             {/* 버린 카드: 주공 손패에서 빠져 주공 자리로 빨려 들어간다 */}
             {events.flatMap((e) => {
@@ -1114,13 +1110,18 @@ export function GameTable({
 
             {/* 트릭 중간에 내 차례가 오면 손패 위에 알린다 */}
             {acting && decision?.kind === "play" && !leadChoice && !notice && (
+              // 화면 가운데에 두되, 내 이름표가 있는 쪽 빈칸은 이름표보다 좁아지지 않아 좁은 화면에서는 옆으로 비켜난다
               <div
-                className="pointer-events-none absolute z-[240] -translate-x-1/2 animate-pulse rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow"
-                style={{ left: stage.width / 2, top: layout.hand.top - 30 }}
+                className="pointer-events-none absolute inset-x-0 z-[240] flex"
+                style={{ top: layout.hand.top - 30 }}
               >
-                {decision.leading
-                  ? "내가 선이에요 — 낼 카드를 고르세요."
-                  : "내 차례 — 낼 카드를 고르세요."}
+                <span className="flex-1" style={{ minWidth: turnGap.left }} />
+                <span className="animate-pulse whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow">
+                  {decision.leading
+                    ? "내가 선이에요 — 낼 카드를 고르세요."
+                    : "내 차례 — 낼 카드를 고르세요."}
+                </span>
+                <span className="flex-1" style={{ minWidth: turnGap.right }} />
               </div>
             )}
 

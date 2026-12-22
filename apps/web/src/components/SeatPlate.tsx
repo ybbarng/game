@@ -96,7 +96,13 @@ export function SeatPlate(props: SeatPlateProps) {
         : { seat: props.seat, turn: props.active })}
     >
       <div className={cn("flex items-center gap-1", slim && "h-full")}>
-        <span className="min-w-[3.5em] truncate font-semibold">
+        <span
+          // 한 줄로 줄인 내 자리(「나」)는 이름 칸을 좁혀 큰 돈도 판 밖으로 나가지 않게 한다
+          className={cn(
+            "truncate font-semibold",
+            slim ? "min-w-[1em]" : "min-w-[3.5em]",
+          )}
+        >
           {props.name}
         </span>
         {props.declarer && (
