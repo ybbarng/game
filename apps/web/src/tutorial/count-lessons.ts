@@ -4,7 +4,6 @@
  */
 import {
   type Card,
-  countPoints,
   fullDeck,
   isPointCard,
   type Suit,
@@ -77,6 +76,18 @@ function wonPoints({ view, record }: RecordScene) {
   });
 }
 
+/** 야당이 이긴 턴의 번호. 프렌드가 드러나지 않았으면 누가 야당인지 몰라 비운다 */
+const lostTurns = ({ view, record }: RecordScene): number[] =>
+  view.friend === null
+    ? []
+    : record.tricks.flatMap((t, i) =>
+        t.winner === null ||
+        t.winner === view.declarer ||
+        t.winner === view.friend
+          ? []
+          : [i + 1],
+      );
+
 /** 그 카드가 어디에 보이는가(안 보이면 null) */
 function placeOf({ record }: RecordScene, card: Card): string | null {
   const turn = record.tricks.findIndex((t) =>
@@ -126,7 +137,20 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
       });
       const numbers = [goal, ...won.map((w) => w.points.length)];
       if (buried > 0) numbers.push(buried);
-      return `${copula(turns.join(", "))}.${buried > 0 ? ` 묻은 점수 카드 ${buried}장도 여당 것이에요.` : ""} 그래서 ${numbers.join(" − ")} = ${countValue(scene, asked)}장이 더 필요해요.`;
+      const lost = lostTurns(scene);
+      return [
+        `${copula(turns.join(", "))}.`,
+        lost.length > 0
+          ? `${lost.join("·")}턴은 야당이 이겨서 세지 않아요.`
+          : "",
+        buried > 0 ? `묻은 점수 카드 ${buried}장도 여당 것이에요.` : "",
+        `그래서 ${numbers.join(" − ")} = ${countValue(scene, asked)}장이 더 필요해요.`,
+        scene.record.buried
+          ? ""
+          : "주공이 묻은 점수 카드가 있으면 그만큼 덜 필요해요.",
+      ]
+        .filter(Boolean)
+        .join(" ");
     }
     case "roles": {
       const cards = roleCards(kirudaOf(scene));
@@ -153,7 +177,10 @@ function questionOf(scene: RecordScene, asked: CountAsked): string {
     case "points":
       return "아직 못 본 **점수 카드**는 몇 장일까요?";
     case "gap":
-      return "여당이 공약을 채우려면 점수 카드가 **몇 장 더** 필요할까요?";
+      // 주공이 아니면 묻은 점수 카드를 몰라, 턴에서 가져온 것만으로 묻는다
+      return scene.record.buried
+        ? "여당이 공약을 채우려면 점수 카드가 **몇 장 더** 필요할까요?"
+        : "턴에서 가져온 것만 세면, 여당이 공약을 채우는 데 점수 카드가 **몇 장 더** 필요할까요?";
     case "roles":
       return "마이티, 조커, 조커콜 카드 가운데 **아직 못 본 것**은?";
     case "higher":
@@ -490,10 +517,11 @@ const EXAMPLE: RecordGame = {
   tricks: ["S5 S2 S9 S3 S8", "HA H6 H4 C3 H3", "CA C7 C2 D4 C6", "CK JK C4 S4"],
 };
 export const EXAMPLE_NOW = sceneOf(EXAMPLE);
-export const EXAMPLE_LATER = sceneOf({
+export const EXAMPLE_LATER_GAME: RecordGame = {
   ...EXAMPLE,
   tricks: [...EXAMPLE.tricks.slice(0, -1), "CK JK C4 S4 C9", "DA D3 D9"],
-});
+};
+export const EXAMPLE_LATER = sceneOf(EXAMPLE_LATER_GAME);
 
 export const countLesson = (): Lesson => ({
   id: "count",
@@ -504,19 +532,20 @@ export const countLesson = (): Lesson => ({
       kind: "explain",
       title: "지난 턴 기록 읽기",
       body: [
-        "한 줄이 한 턴이에요. 맨 처음 낸 카드 위에는 「선」이 있고, 턴을 이긴 카드에는 노란 테두리가 있어요. 칸이 다 차지 않은 마지막 줄은 지금 하고 있는 턴이에요.",
+        "한 줄이 한 턴이에요. 맨 처음 낸 카드 위에는 「선」이 있고, 턴을 이긴 카드에는 노란 테두리가 있어요. 마지막 줄이 다 차지 않았으면 지금 하고 있는 턴이고, 다 찼으면 다음 턴을 시작하기 전이에요.",
         "조커로 시작한 턴에는 「선 ♥」처럼 부른 무늬가 함께 있고, 조커콜을 외친 턴에는 「선」 대신 「조커콜」이 있어요.",
-        "나온 적도 없고 내 손에도 없는 카드를 **못 본 카드**라고 할게요. 못 본 카드를 세면 남이 아직 무엇을 낼 수 있는지 알 수 있어요.",
+        "나온 적도 없고, 내 손에도 없고, 내가 묻지도 않은 카드를 **못 본 카드**라고 할게요. 못 본 카드를 세면 남이 아직 무엇을 낼 수 있는지 알 수 있어요.",
         "못 본 카드가 모두 남의 손에 있는 것은 아니에요. 주공이 묻은 3장은 주공만 알아서, 주공이 아니면 그 3장도 못 본 카드에 섞여 있어요.",
       ],
       record: EXAMPLE_NOW.record,
     },
     {
       kind: "explain",
-      title: "기루다 세기",
+      title: "무늬 세기",
       body: [
-        "무늬마다 13장이 있어요. **13에서 나온 것과 내 손에 있는 것을 빼면** 못 본 장수예요.",
-        "다른 무늬로 시작한 턴도 살펴봐요. 간을 친 기루다나, 따라 낼 무늬가 없어 버린 카드가 섞여 있어요.",
+        "무늬마다 13장이 있어요. **13에서 나온 것과 내 손에 있는 것을 빼면** 못 본 장수예요. 조커는 어느 무늬에도 들지 않아요.",
+        "다른 무늬로 시작한 턴도 살펴봐요. 선 무늬가 없는 사람이 낸 카드가 섞여 있어요. 간을 치며 낸 기루다도 있고, 다른 무늬 카드도 있어요.",
+        "기루다부터 세어 볼게요. 못 본 기루다가 없으면 이제 아무도 내 카드를 기루다로 이기지 못해요. 남아 있으면 누군가 간을 칠 수 있어요.",
         `이 판의 기루다는 ♣예요. ${explainOf(EXAMPLE_NOW, { kind: "suit", suit: "C" })}`,
         "내가 주공이면 **내가 묻은 카드도** 빼요. 그 카드는 이제 누구도 내지 못해요.",
       ],
@@ -527,6 +556,7 @@ export const countLesson = (): Lesson => ({
       kind: "explain",
       title: "점수 카드 세기",
       body: [
+        "못 본 점수 카드가 많으면 남은 턴에서 오갈 점수가 아직 많다는 뜻이에요.",
         "점수 카드(10·J·Q·K·A)는 모두 20장이에요. 무늬를 셀 때처럼 **20에서 나온 것, 내 손, 내가 묻은 것을 빼요.**",
         `이 판에서도 세어 볼게요. ${explainOf(EXAMPLE_NOW, { kind: "points" })}`,
       ],
@@ -535,12 +565,13 @@ export const countLesson = (): Lesson => ({
     ...COUNT_PROBLEMS.points.map(quizStep),
     {
       kind: "explain",
-      title: "공약까지 몇 장 남았나",
+      title: "공약까지 몇 장 더 필요한가",
       body: [
-        "**주공과 프렌드가 이긴 턴**의 점수 카드를 더하면 여당이 지금까지 가져온 장수예요. 공약에서 그만큼 빼면 남은 장수예요.",
+        "몇 장이 더 필요한지 알면 이번 턴의 점수 카드를 꼭 가져와야 하는지 가늠할 수 있어요.",
+        "**주공과 프렌드가 이긴 턴**의 점수 카드를 더하면 여당이 지금까지 가져온 장수예요. 공약에서 그만큼 빼면 앞으로 더 가져와야 할 장수예요. 아직 끝나지 않은 턴은 세지 않아요.",
         "프렌드가 누구인지 밝혀지면, 밝혀지기 전에 그 사람이 이긴 턴도 여당 것으로 세요. 아직 모르면 주공이 이긴 턴만 확실해요.",
         "주공이 묻은 점수 카드도 여당 것이에요. 몇 장을 묻었는지는 주공만 알아요.",
-        `이 판의 공약은 14예요. ${explainOf(EXAMPLE_LATER, { kind: "gap" })} 묻은 점수 카드가 있으면 그만큼 덜 필요해요.`,
+        `이 판의 공약은 14예요. ${explainOf(EXAMPLE_LATER, { kind: "gap" })}`,
       ],
       record: EXAMPLE_LATER.record,
     },
@@ -562,10 +593,10 @@ export const countLesson = (): Lesson => ({
       title: "그 무늬에서 가장 센 카드",
       body: [
         "어떤 무늬에서 아직 나오지 않은 카드 가운데 가장 센 카드를 **탑**이라고 해요. A가 나오면 K가, K까지 나오면 Q가 탑이에요.",
-        "내 카드보다 높은 카드를 하나씩 짚어 봐요. 모두 나왔거나 내 손에 있거나 내가 묻었으면, 그 무늬에서는 내 카드를 이길 카드가 남에게 없어요.",
+        "내 카드보다 높은 카드를 하나씩 짚어 봐요. 모두 나왔거나 내 손에 있거나 내가 묻었으면, 그 무늬에서는 내 카드를 이길 카드가 남에게 없어요. 이런 카드는 탑이 아니어도 탑처럼 쓸 수 있어요.",
         `이 판의 ♥를 볼게요. ${explainOf(EXAMPLE_LATER, { kind: "higher", card: "HK" })}`,
-        "탑도 마이티, 조커, 기루다에는 질 수 있어요. 이 셋은 앞에서처럼 따로 세요.",
-        "혼자 할 때 내 카드에 마우스를 올리거나 카드를 한 번 누르면, 아직 나오지 않은 더 높은 카드가 보여요. 먼저 세어 보고 견줘 봐요. 그 안에는 내 손에 있는 카드도 들어 있어요.",
+        "탑도 마이티, 조커, 기루다에는 질 수 있어요. 이 셋이 남았는지는 앞에서 배운 대로 따로 확인해요.",
+        "혼자 할 때 내 카드에 마우스를 올리면, 아직 나오지 않은 더 높은 카드가 보여요. 휴대폰에서는 카드를 한 번 누르면 보여요. 먼저 세어 보고 견줘 봐요. 그 안에는 내 손에 있는 카드도 들어 있어요.",
       ],
       record: EXAMPLE_LATER.record,
       terms: ["top"],
@@ -573,7 +604,3 @@ export const countLesson = (): Lesson => ({
     ...COUNT_PROBLEMS.higher.map(quizStep),
   ],
 });
-
-/** 설명 글이 쓰는 여당 점수 카드 장수(시험이 엔진 득점과 견준다) */
-export const wonPointCount = (scene: RecordScene) =>
-  wonPoints(scene).reduce((n, w) => n + countPoints(w.points), 0);

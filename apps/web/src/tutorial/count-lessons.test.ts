@@ -18,7 +18,7 @@ import {
   COUNT_PROBLEMS,
   COUNT_STEP_DATA,
   EXAMPLE_LATER,
-  wonPointCount,
+  EXAMPLE_LATER_GAME,
 } from "./count-lessons";
 import {
   COUNT_CONCEPTS,
@@ -42,7 +42,6 @@ import {
   optionShortcutFaults,
   rankShortcutHits,
 } from "./option-shortcuts";
-import { playsOf } from "./trick-record";
 
 const LESSON = LESSONS.find((l) => l.id === "count");
 const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
@@ -62,7 +61,7 @@ function hiddenCards(game: RecordGame): Card[] {
   ];
 }
 
-/** 단원 코드의 셈을 쓰지 않고 엔진 상태로 구한 답 */
+/** 단원 코드의 셈을 쓰지 않고 엔진 상태로 구한 답. 공약 문제는 내가 주공일 때만 묻은 점수를 넣는다(아니면 턴만 묻는다) */
 function engineAnswer(game: RecordGame, asked: CountAsked): string {
   const { round } = replayGame(game);
   const hidden = hiddenCards(game);
@@ -248,10 +247,26 @@ describe("글", () => {
     }
   });
 
-  it("설명의 예시 판에서 여당이 가져온 장수는 엔진 득점과 같다", () => {
-    const scored = playsOf(EXAMPLE_LATER.record).filter(
-      (p, i) => i >= 5 && i < 20 && isPointCard(p.card),
-    ).length;
-    expect(wonPointCount(EXAMPLE_LATER)).toBe(scored);
+  it("설명의 예시 판에서 공약까지 더 필요한 장수는 엔진 득점으로 구한 것과 같다", () => {
+    expect(countOption(countValue(EXAMPLE_LATER, { kind: "gap" }))).toBe(
+      engineAnswer(EXAMPLE_LATER_GAME, { kind: "gap" }),
+    );
+  });
+
+  it("내가 주공이 아닌 공약 문제는 턴에서 가져온 것만 묻고, 풀이에 묻은 점수 카드를 밝힌다", () => {
+    const gaps = QUIZZES.filter((q) => q.data.asked.kind === "gap");
+    const [asDeclarer, asOther] = [true, false].map((mine) =>
+      gaps.filter(
+        (q) => (replayGame(q.data.game).round.declarer === ME) === mine,
+      ),
+    );
+    expect(asOther?.length).toBeGreaterThan(0);
+    for (const { step } of asOther ?? []) {
+      expect(step.question).toContain("턴에서 가져온 것만 세면");
+      expect(step.explain).toContain("주공이 묻은 점수 카드가 있으면");
+    }
+    expect(asDeclarer?.length).toBeGreaterThan(0);
+    for (const { step } of asDeclarer ?? [])
+      expect(step.question).not.toContain("턴에서 가져온 것만 세면");
   });
 });
