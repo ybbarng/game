@@ -80,12 +80,9 @@ async function budget120(page: Page): Promise<void> {
 }
 
 /**
- * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩 넘긴다. 흔들기는 화면을 갱신할 때마다 쉬지 않고 그려, GPU 없는
- * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐고, 그린 장을 GPU가
- * 끝낸 뒤에 다음으로 넘겨 볼 장만 그린다. 한 걸음은 48ms다. 10ms를 먼저 넘겨 무대가 그 장의 시간 재기를
- * 끝내게 하고, 38ms를 더 넘겨 다음 장을 그린다(한 번에 넘기면 재는 도중에 그린 장은 세지 않아 두 장에 한 장꼴로 버려진다).
- * 가짜 시계의 화면 갱신은 16ms 눈금에서 돌아, 합이 16의 배수라야 10ms 걸음에 장이 끼지 않는다. 시간 상한은 멈춘 시험을
- * 잡는 안전장치
+ * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩, GPU가 그 장을 끝낸 뒤에 넘긴다. 한 걸음(48ms)은 10ms와 38ms로
+ * 나눈다: 10ms에서 무대가 그린 장의 시간 재기를 끝내고, 38ms에서 다음 장을 그린다(한 번에 넘기면 재는 도중에 그린 장은 세지
+ * 않아 버려진다). 가짜 시계의 화면 갱신은 16ms 눈금에서 돌아, 합이 16의 배수라야 10ms 걸음에 장이 끼지 않는다
  */
 const stepUntil = (page: Page, ready: () => Promise<boolean>) =>
   fastForwardUntil(
@@ -318,17 +315,16 @@ test("휴대폰: 누르면 큰 칸이 그 티어로, 다시 누르면 내 티어
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   test.setTimeout(120_000);
-  // 떠 있던 3D가 다른 티어의 3D로 바뀌는 길을 본다. 내 티어는 빨리 지어지는 금속으로 두고, 돌아온 것은 앞 3D가 걷히고 내
-  // 티어 대기 그림이 뜨는 데까지 본다
+  // 떠 있던 3D가 다른 티어의 3D로 바뀌고, 내 티어로 돌아온 3D도 끝까지 뜨는 길을 본다(사다리 시험은 대기 그림까지만 본다).
+  // 내 티어는 빨리 지어지는 금속으로 둔다
   await seed(page, flat(50_000));
   await page.goto("/cube/tiers");
   await heroIs(page, "gold");
   await page.locator('[data-cube-ladder="emerald"]').tap();
   await heroIs(page, "emerald");
   await shot(page, "picked-phone");
-  await holdNext3d(page);
   await page.locator('[data-cube-ladder="emerald"]').tap();
-  await heroPicked(page, "gold");
+  await heroIs(page, "gold");
   await shot(page, "showcase-phone");
 });
 
