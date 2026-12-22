@@ -1057,7 +1057,7 @@ export function OnecardGame({
                     resign();
                   }}
                   onKeep={() => setConfirmResign(false)}
-                  className="pointer-events-auto w-fit rounded-2xl bg-black/75 px-3 py-1.5 shadow-xl"
+                  className="pointer-events-auto w-fit rounded-2xl border border-white/15 bg-black/70 px-3 py-2 shadow-2xl backdrop-blur"
                 />
               )}
               {myTurn && selected && (
