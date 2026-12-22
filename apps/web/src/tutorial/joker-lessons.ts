@@ -52,7 +52,9 @@ export type JokerConcept =
   /** 첫 턴에도 외칠 수 있다 */
   | "callFirst"
   /** 선만 외칠 수 있다 */
-  | "leadOnly";
+  | "leadOnly"
+  /** 주공이 버린 조커는 나온 것이 아니라서 외칠 수는 있지만 나올 조커가 없다 */
+  | "buried";
 
 export interface TrickScene {
   kiruda: Suit;
@@ -83,7 +85,7 @@ export type JokerProblem = {
   | {
       ask: "call";
       /** 조커가 있는 곳 */
-      joker: "played" | "mine" | "other";
+      joker: "played" | "mine" | "other" | "buried";
       right: CallOutcome;
     }
 );
@@ -136,7 +138,7 @@ export function choiceLabel(
 /* ---------- 문제 ---------- */
 
 export const JOKER_PROBLEMS: Record<
-  "lead" | "edge" | "first" | "called" | "fails",
+  "lead" | "edge" | "first" | "called" | "fails" | "buried",
   readonly JokerProblem[]
 > = {
   lead: [
@@ -211,10 +213,10 @@ export const JOKER_PROBLEMS: Record<
       scene: { kiruda: "H", turn: 9, played: ["CJ"] },
       setting:
         "아홉째 턴이에요. 기루다는 ♥예요. 선이 ♣J를 냈고, 내 손에는 두 장이 남았어요.",
-      hand: ["JK", "SA"],
-      choices: [["JK"], ["SA"], ["JK", "SA"]],
+      hand: ["JK", "C4"],
+      choices: [["JK"], ["C4"], ["JK", "C4"]],
       explain:
-        "마지막 턴에는 조커를 낼 수 없으니 이번 턴에 조커를 내야 해요. 마이티 ♠A는 마지막 턴에 내요.",
+        "마지막 턴에는 조커를 낼 수 없으니 이번 턴에 조커를 내야 해요. 선 무늬인 ♣4가 있어도 조커만 낼 수 있어요.",
     },
     {
       ask: "playable",
@@ -224,7 +226,7 @@ export const JOKER_PROBLEMS: Record<
       hand: ["JK", "S5", "D8"],
       choices: [["JK", "D8"], ["JK"], ["D8"]],
       explain:
-        "선 무늬인 ◆8을 내도 되고, 언제든 낼 수 있는 조커를 내도 돼요. 조커를 꼭 내야 하는 것은 다음인 아홉째 턴이에요.",
+        "선 무늬인 ◆8을 내도 되고, 선 무늬가 있어도 낼 수 있는 조커를 내도 돼요. 조커를 꼭 내야 하는 것은 다음인 아홉째 턴이에요.",
     },
     {
       ask: "winner",
@@ -254,7 +256,7 @@ export const JOKER_PROBLEMS: Record<
         ["HA", "H8", "H4"],
       ],
       explain:
-        "♣가 없으니 아무 카드나 낼 수 있어요. 첫 턴에 기루다를 낼 수 없는 사람은 선뿐이에요.",
+        "첫 턴이라서 기루다를 못 내는 사람은 선뿐이에요. 나는 선이 아니고 ♣도 없으니 ♥를 내도 돼요.",
     },
     {
       ask: "playable",
@@ -341,7 +343,7 @@ export const JOKER_PROBLEMS: Record<
       hand: ["JK", "S4", "H7", "DQ", "D6", "C10"],
       choices: [["JK", "C10"], ["JK"], ["C10"]],
       explain:
-        "외치지 않은 ♣3은 보통 카드예요. 선 무늬인 ♣10을 내도 되고, 언제든 낼 수 있는 조커를 내도 돼요.",
+        "외치지 않은 ♣3은 보통 카드예요. 선 무늬인 ♣10을 내도 되고, 선 무늬가 있어도 낼 수 있는 조커를 내도 돼요.",
     },
   ],
   fails: [
@@ -388,6 +390,19 @@ export const JOKER_PROBLEMS: Record<
       right: "cannot",
       explain:
         "조커콜은 선만 외칠 수 있어요. 나는 선이 아니라서 ♣3을 보통 카드로만 낼 수 있어요.",
+    },
+  ],
+  buried: [
+    {
+      ask: "call",
+      concept: "buried",
+      scene: { kiruda: "H", turn: 3, played: [] },
+      joker: "buried",
+      setting:
+        "셋째 턴이에요. 기루다는 ♥예요. 선인 내가 ♣3을 쥐고 있고, 조커는 주공이 바닥에 버렸어요.",
+      right: "nothing",
+      explain:
+        "조커가 턴에 나온 적은 없어서 외칠 수는 있어요. 하지만 버린 조커는 나오지 않아요.",
     },
   ],
 };
@@ -456,9 +471,10 @@ export const JOKER_STEPS: Step[] = [
     kind: "explain",
     title: "첫 턴의 기루다",
     body: [
-      "표준 규칙에서 **첫 턴의 선은 기루다를 낼 수 없어요**.",
+      "첫 턴은 주공이 선이에요. 표준 규칙에서 **첫 턴의 선은 기루다를 낼 수 없어요**.",
       "선이 아닌 사람은 첫 턴에도 선 무늬가 손에 없으면 기루다를 낼 수 있어요.",
       "선의 손이 모두 기루다면 낼 수 있는 카드가 하나도 없어요. 이럴 때는 **아무 카드나** 내요.",
+      "선의 손이 기루다와 조커뿐일 때도 낼 수 있는 카드가 없어요. 이때는 첫 턴이어도 조커까지 아무 카드나 낼 수 있어요.",
     ],
   },
   ...JOKER_PROBLEMS.first.map(quiz),
@@ -488,3 +504,6 @@ export const JOKER_CALL_STEPS: Step[] = [
   },
   ...JOKER_PROBLEMS.fails.map(quiz),
 ];
+
+/** 바닥에 카드를 버리는 것을 배운 뒤 「주공이 되면」 단원에 끼운다 */
+export const JOKER_BURIED_STEPS: Step[] = JOKER_PROBLEMS.buried.map(quiz);

@@ -1,6 +1,7 @@
 // 마이티 입문 4에 더한 쪽: 정답을 엔진으로 다시 구하고, 문제마다 가르치는 개념 하나로 풀리는지 본다.
 import {
   type Card,
+  createMatch,
   createScenario,
   decisionFor,
   isJoker,
@@ -70,7 +71,11 @@ function callOutcome(
     goal: { kiruda: p.scene.kiruda, score: 14 },
     trickIndex: p.scene.turn - 1,
     hands,
+    ...(joker === "buried" ? { discarded: ["JK", "D2", "D3"] } : {}),
   });
+  // 엔진이 이 판에서도 조커콜을 고르게 해 주는지 본다(버린 조커는 나온 것으로 치지 않는다)
+  if (joker !== "played")
+    expect(decisionFor(state, 0)).toMatchObject({ jokerCallCard: call });
   const out: Card[] = [];
   const play = (card: Card, jokerCall = false) => {
     const result = step(state, state.round.turn as number, {
@@ -205,6 +210,9 @@ const NAIVE_CALL: Partial<
 > = {
   gone: (p) => callOutcome(p, RULES, p.joker === "played" ? "other" : p.joker),
   own: (p) => callOutcome(p, RULES, p.joker === "mine" ? "other" : p.joker),
+  // 버린 조커도 나온 것으로 친다고 본다
+  buried: (p) =>
+    callOutcome(p, RULES, p.joker === "buried" ? "played" : p.joker),
   leadOnly: (p) =>
     callOutcome({ ...p, scene: { ...p.scene, played: [] } }, RULES, p.joker),
   callFirst: (p) =>
@@ -247,6 +255,40 @@ describe("정답", () => {
   });
 });
 
+describe("설명만 하고 묻지 않는 규칙", () => {
+  const first = JOKER_PROBLEMS.first.find((p) => p.concept === "noCard");
+  const hand: Card[] = [
+    ...(["JK", "HA", "HK", "HQ", "HJ"] as const),
+    ...(["H10", "H9", "H8", "H6", "H4"] as const),
+  ];
+
+  it("첫 턴 선의 손이 기루다와 조커뿐이면 조커까지 아무 카드나 낸다", () => {
+    expect(first && engineCards()(first, hand)).toEqual(hand);
+  });
+
+  it("그 손을 문제로 내면 앞에서 배운 첫 턴 조커·기루다 제한만 몰라도 틀려 개념 하나로 풀리지 않는다", () => {
+    const others = (["jokerFirst", "kirudaLead"] as const).map((c) =>
+      first ? NAIVE_CARDS[c]?.(first, hand) : [],
+    );
+    expect(others).toEqual([["JK"], hand.slice(1)]);
+  });
+
+  it("첫 턴은 주공이 선이다", () => {
+    let { state } = createMatch({ rules: RULES, seed: 1, firstBeginner: 2 });
+    const act = (seat: number, action: Parameters<typeof step>[2]) => {
+      const result = step(state, seat, action);
+      if (!result.ok) throw new Error(result.error);
+      state = result.state;
+    };
+    act(2, { type: "pass" });
+    act(3, { type: "bid", goal: { kiruda: "H", score: 20 } });
+    const discard = (state.round.hands[3] ?? []).slice(0, 3);
+    act(3, { type: "exchange", goal: { kiruda: "H", score: 20 }, discard });
+    act(3, { type: "friend", friend: { kind: "none" } });
+    expect([state.round.trickIndex, state.round.turn]).toEqual([0, 3]);
+  });
+});
+
 describe("개념", () => {
   it.each(EACH)("%s: 그 개념만 모르면 보기에 있는 오답을 고른다", (_, p) => {
     if (p.ask === "playable") {
@@ -260,8 +302,12 @@ describe("개념", () => {
   it.each(EACH)(
     "%s: 같은 단원의 다른 개념만 모르면 정답을 고른다",
     (concept, p) => {
-      const { called, fails, ...joker } = JOKER_PROBLEMS;
-      const units = [Object.values(joker).flat(), [...called, ...fails]];
+      const { called, fails, buried, ...joker } = JOKER_PROBLEMS;
+      // 버린 조커는 뒤 단원에서 묻지만, 조커콜 단원에서 배운 것과도 섞이지 않아야 한다
+      const units = [
+        Object.values(joker).flat(),
+        [...called, ...fails, ...buried],
+      ];
       const unit =
         units.find((u) => u.includes(p))?.map((q) => q.concept) ?? [];
       const others = <T>(table: Partial<Record<JokerConcept, T>>) =>

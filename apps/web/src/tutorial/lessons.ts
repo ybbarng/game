@@ -17,7 +17,11 @@ import {
 } from "./basics";
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
-import { JOKER_CALL_STEPS, JOKER_STEPS } from "./joker-lessons";
+import {
+  JOKER_BURIED_STEPS,
+  JOKER_CALL_STEPS,
+  JOKER_STEPS,
+} from "./joker-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
 import type {
@@ -370,12 +374,12 @@ export const LESSONS: readonly Lesson[] = [
       {
         kind: "quiz",
         question:
-          "이 패(♠A, 조커, ♥A·K·Q·9·5, ◆A, ♣2, ◆3)라면 어느 무늬를 기루다로 하면 좋을까요?",
-        cards: ["SA", "JK", "HA", "HK", "HQ", "H9", "H5", "DA", "C2", "D3"],
+          "이 패(♠A·5, ♥Q·8·2, ◆A·K·9·7·4)라면 어느 무늬를 기루다로 하면 좋을까요?",
+        cards: ["SA", "S5", "HQ", "H8", "H2", "DA", "DK", "D9", "D7", "D4"],
         options: ["♠", "♥", "◆"],
-        answer: 1,
+        answer: 2,
         explain:
-          "♥가 5장이고 A·K·Q까지 있어요. ♥를 기루다로 하면 ♠A가 마이티라서 조커와 함께 가장 센 두 장도 가져요.",
+          "◆가 5장으로 가장 많고 A와 K도 있어요. ◆를 기루다로 하면 ♠A가 마이티라서 가장 센 카드도 가져요.",
       },
       {
         kind: "quiz",
@@ -408,6 +412,7 @@ export const LESSONS: readonly Lesson[] = [
         title: "무엇을 버릴까",
         body: [
           "마이티, 조커, 기루다는 남기세요.",
+          "버린 카드는 그 판에 나오지 않아요. 주공이 조커를 버렸으면, 조커콜을 외칠 수는 있지만 나올 조커가 없어요.",
           "장수가 적은 무늬를 버려서 **비워 두면**, 그 무늬가 선으로 나올 때 기루다로 간을 칠 수 있어요.",
           "이길 수 없는 낮은 카드를 **물패**라고 해요. 짧은 무늬의 물패를 묻어 그 무늬를 비우면 좋아요.",
           "이때 공약을 바꿀 수도 있어요. 같은 기루다면 숫자를 그대로 두거나 올릴 수 있고, 기루다를 바꾸면 **2 이상** 올려야 해요.",
@@ -422,6 +427,7 @@ export const LESSONS: readonly Lesson[] = [
         answer: 2,
         explain: "기루다를 바꾸면 2 이상 올려야 해요. 15 + 2 = 17이에요.",
       },
+      ...JOKER_BURIED_STEPS,
       {
         kind: "mission",
         title: "3장 버리기",

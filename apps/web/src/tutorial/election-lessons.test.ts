@@ -220,6 +220,14 @@ describe("정답", () => {
       }
   });
 
+  it("모두 포기해 다시 나눌 때도 딜러는 그대로다", () => {
+    for (const p of ALL)
+      if (p.ask === "next" && p.concept === "allPass") {
+        const { round } = election(p.dealer, p.calls).state;
+        expect([round.beginner, round.turn]).toEqual([p.dealer, p.dealer]);
+      }
+  });
+
   it("옵션이라고 밝힌 규칙은 엔진에서 다르게 돈다", () => {
     const again = election(0, [null, { kiruda: "H", score: 14 }], {
       rules: { ...RULES, passAgain: true },
@@ -268,5 +276,7 @@ describe("선거 기록 글", () => {
       "하린이 **♠13**을 불렀어요. 나, 민준이 포기했어요.",
     );
     expect(callsText(0, [null])).toBe("내가 포기했어요.");
+    expect(nextLabel({ kind: "turn", seat: ME })).toBe("내 차례예요");
+    expect(nextLabel({ kind: "turn", seat: 1 })).toBe("민준의 차례예요");
   });
 });

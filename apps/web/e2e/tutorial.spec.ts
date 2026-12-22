@@ -266,7 +266,7 @@ for (const entry of RECORD_LESSONS)
 
 /** 글과 카드로만 푸는 단원. 미션이 있으면 미션 쪽까지 간다(미션은 다른 시험과 단위 시험이 본다) */
 const TEXT_LESSONS = LESSONS.filter((l) =>
-  ["mighty", "jokerCall", "election", "score"].includes(l.id),
+  ["mighty", "jokerCall", "election", "declarer", "score"].includes(l.id),
 );
 
 for (const lesson of TEXT_LESSONS)
@@ -355,10 +355,12 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 셋·
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
 
-  // 7단원: 설명 둘, 퀴즈, 3장 버리기 미션, 정석 설명, 정석 묻기 미션 셋
+  // 7단원: 설명 둘, 퀴즈 둘, 3장 버리기 미션, 정석 설명, 정석 묻기 미션 셋
   await page.getByRole("button", { name: /바닥 카드 받기와 3장 묻기/ }).click();
   await next(page, 2);
   await page.getByRole("button", { name: "17", exact: true }).click();
+  await next(page);
+  await optionButton(page, "외칠 수 있지만 조커가 나오지 않아요").click();
   await next(page);
   await page.getByRole("button", { name: "미션 시작" }).click();
   await bury(page, ["♣4", "♥3", "♣8"]);

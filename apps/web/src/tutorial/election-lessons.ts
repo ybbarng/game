@@ -140,7 +140,7 @@ export const ELECTION_PROBLEMS: Record<
       calls: [null, null, null, null, null],
       choices: [redeal, elected(2), turn(2)],
       explain:
-        "공약을 부른 사람이 없으니 당선될 사람도 없어요. 그래서 카드를 다시 나눠요.",
+        "공약을 부른 사람이 없으니 당선될 사람도 없어요. 그래서 카드를 다시 나눠요. 딜러는 그대로 서연이에요.",
     },
     {
       ask: "next",
@@ -173,16 +173,6 @@ export const ELECTION_PROBLEMS: Record<
     },
     {
       ask: "dealMiss",
-      concept: "twoTens",
-      dealer: 0,
-      calls: [],
-      hand: ["S10", "S6", "S3", "H9", "H7", "H2", "D8", "D5", "C10", "C6"],
-      can: false,
-      explain:
-        "점수 카드가 ♠10과 ♣10 두 장이에요. 10이어도 한 장뿐일 때만 선언할 수 있어요.",
-    },
-    {
-      ask: "dealMiss",
       concept: "jokerZero",
       dealer: 0,
       calls: [],
@@ -190,6 +180,16 @@ export const ELECTION_PROBLEMS: Record<
       can: true,
       explain:
         "조커는 세지만 점수 카드가 아니에요. 점수 카드가 한 장도 없으니 선언할 수 있어요.",
+    },
+    {
+      ask: "dealMiss",
+      concept: "twoTens",
+      dealer: 0,
+      calls: [],
+      hand: ["S10", "S6", "S3", "H9", "H7", "H2", "D8", "D5", "C10", "C6"],
+      can: false,
+      explain:
+        "점수 카드가 ♠10과 ♣10 두 장이에요. 10이어도 한 장뿐일 때만 선언할 수 있어요.",
     },
     {
       ask: "dealMiss",
@@ -211,16 +211,6 @@ export const ELECTION_PROBLEMS: Record<
     },
     {
       ask: "dealMiss",
-      concept: "mightyCounts",
-      dealer: 0,
-      calls: [],
-      hand: ["SA", "S7", "S4", "H10", "H5", "D8", "D6", "D3", "C9", "C2"],
-      can: false,
-      explain:
-        "♠A는 마이티로 쓰는 카드여도 점수 카드예요. ♥10까지 점수 카드가 두 장이라 선언할 수 없어요.",
-    },
-    {
-      ask: "dealMiss",
       concept: "afterBid",
       dealer: 3,
       calls: [D(14), null],
@@ -228,6 +218,16 @@ export const ELECTION_PROBLEMS: Record<
       can: true,
       explain:
         "지호가 공약을 불렀어도 아직 당선되지 않았고, 지금은 내 차례예요. 점수 카드가 한 장도 없으니 선언할 수 있어요.",
+    },
+    {
+      ask: "dealMiss",
+      concept: "mightyCounts",
+      dealer: 0,
+      calls: [],
+      hand: ["SA", "S7", "S4", "H10", "H5", "D8", "D6", "D3", "C9", "C2"],
+      can: false,
+      explain:
+        "♠A는 마이티로 쓰는 카드여도 점수 카드예요. ♥10까지 점수 카드가 두 장이라 선언할 수 없어요.",
     },
     {
       ask: "dealMiss",
@@ -267,9 +267,8 @@ export function callsText(dealer: number, calls: readonly Call[]): string {
 
 export function nextLabel(next: Next): string {
   if (next.kind === "redeal") return "카드를 다시 나눠요";
-  return next.kind === "turn"
-    ? `${name(next.seat)}의 차례예요`
-    : `${subj(name(next.seat))} 당선돼요`;
+  if (next.kind === "elected") return `${subj(name(next.seat))} 당선돼요`;
+  return next.seat === 0 ? "내 차례예요" : `${name(next.seat)}의 차례예요`;
 }
 
 function quiz(problem: ElectionProblem): Step {
@@ -343,7 +342,7 @@ export const ELECTION_STEPS: Step[] = [
     body: [
       "공약을 부른 사람 **하나만 남으면** 그 사람이 바로 당선돼요.",
       "누가 **20**을 부르면 더 큰 숫자가 없어요. 남은 사람에게 묻지 않고 바로 당선돼요.",
-      "아무도 부르지 않고 다섯 명이 모두 포기하면 **카드를 다시 나눠요**.",
+      "아무도 부르지 않고 다섯 명이 모두 포기하면 **카드를 다시 나눠요**. 딜러는 바뀌지 않아요.",
       "아무도 부르지 않은 채 네 명이 포기하면 아직 끝난 것이 아니에요. 남은 한 명이 부르거나 포기할 차례예요.",
     ],
   },
