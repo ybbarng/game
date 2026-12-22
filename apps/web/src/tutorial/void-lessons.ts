@@ -281,6 +281,20 @@ function explainMighty(scene: RecordScene): string {
   const mighty = mightyIn(scene);
   const suit = suitOf(mighty) as Suit;
   const s = symbol(suit);
+  const which =
+    scene.view.goal?.kiruda === "S"
+      ? "기루다가 ♠라서 마이티는 ♠A가 아니라 ◆A예요."
+      : `이 판의 마이티는 ${copula(cardLabel(mighty))}.`;
+  const shown = scene.record.tricks.flatMap((t, i) =>
+    t.plays.flatMap((p) =>
+      p.card === mighty ? [{ turn: i + 1, seat: p.seat }] : [],
+    ),
+  )[0];
+  if (shown) {
+    const text = wrongText(scene, { kind: "mighty" });
+    const wrong = OTHERS.filter((o) => text.includes(nameOf(o)));
+    return `${which} ${subj(nameOf(shown.seat))} ${shown.turn}턴에 이미 냈어요. 마이티는 한 장뿐이니, ${wrong.length > 0 ? `${names(wrong)}뿐 아니라 ` : ""}네 사람 모두에게 마이티가 없어요.`;
+  }
   const seats = voidValue(scene, { kind: "mighty" }) as number[];
   const all = missesIn(scene);
   const missed = all.filter((m) => m.suit === suit && seats.includes(m.seat));
@@ -304,9 +318,7 @@ function explainMighty(scene: RecordScene): string {
       : [];
   });
   return [
-    scene.view.goal?.kiruda === "S"
-      ? "기루다가 ♠라서 마이티는 ♠A가 아니라 ◆A예요."
-      : `이 판의 마이티는 ${copula(cardLabel(mighty))}.`,
+    which,
     callerLine(scene, mighty),
     ...missLines(scene, missed),
     missedSeats.length > 0
@@ -366,19 +378,21 @@ export interface VoidProblem {
 
 /**
  * 앞에서 배운 것을 알려 주는 문장. 볼 곳만 말하고, 거기서 없는 무늬를 알 수 있다고 하지는 않는다(예외인 마이티·조커 때문에 틀릴 수
- * 있고, 「확실한 사람이 없어요」가 표를 보지 않아도 지워진다)
+ * 있고, 「확실한 사람이 없어요」가 표를 보지 않아도 지워진다). 문장이 있고 없음이 답을 가리키지 않게, 같은 문장을 보이는 문제끼리 답이
+ * 섞이도록 문제를 둔다(aside-shortcuts-suite.ts)
  */
-function tellText(scene: RecordScene, tells: readonly VoidConcept[]): string {
-  const mighty = mightyIn(scene);
-  const card = `마이티 ${cardLabel(mighty)}`;
-  const suit = symbol(suitOf(mighty) as Suit);
+function tellText(
+  scene: RecordScene,
+  asked: VoidAsked,
+  tells: readonly VoidConcept[],
+): string {
+  const mighty = cardLabel(mightyIn(scene));
+  const suit = symbol(suitOf(mightyIn(scene)) as Suit);
   return [
-    // 마이티가 바뀐 판은 「남은 카드 세기」에서 배운 것이라 이 문제의 갈림이 되지 않게 알려 준다
-    mighty !== "SA" && tells.includes("keep")
-      ? `기루다가 ♠라서 마이티는 ${copula(cardLabel(mighty))}.`
-      : "",
+    // 어느 카드가 마이티인지는 「남은 카드 세기」에서 배운 것이라 이 문제의 갈림이 되지 않게 늘 알려 준다
+    asked.kind === "mighty" ? `이 판의 마이티는 ${copula(mighty)}.` : "",
     tells.includes("keep") ? "마이티는 내지 않고 아껴 둘 수 있어요." : "",
-    tells.includes("mightySuit") ? `${card}도 ${suit} 카드예요.` : "",
+    tells.includes("mightySuit") ? `마이티도 ${suit} 카드예요.` : "",
     tells.includes("follow")
       ? "없는 무늬가 있는지는 선 무늬를 따라 내지 않은 기록을 보고 판단해요."
       : "",
@@ -749,6 +763,7 @@ export const VOID_PROBLEMS: Record<
   mighty: [
     {
       concept: "keep",
+      tells: ["mightySuit", "follow"],
       asked: { kind: "mighty" },
       game: {
         hands: [
@@ -764,6 +779,27 @@ export const VOID_PROBLEMS: Record<
         buried: "H8 HK S4",
         friend: "CA",
         tricks: ["DA D10 D2 D6 DJ", "JK>C C5 C2 C4 CA", "CK S3"],
+      },
+    },
+    {
+      // 서연만 마이티 무늬를 따라 내지 않았다. 지호가 따라 내지 않은 무늬는 마이티와 상관없다
+      concept: "keep",
+      tells: ["mightySuit", "follow"],
+      asked: { kind: "mighty" },
+      game: {
+        hands: [
+          "D6 H3 H9 HK C6 SK D3 S2 H6 D10",
+          "DA S7 S5 D4 JK CA C3 S4 SQ H2",
+          "D8 S3 D2 D5 C9 CJ H5 D9 C4 HA",
+          "S8 CK CQ H4 S6 C10 H7 DK DQ SA",
+          "H8 C8 H10 SJ C5 D7 HJ C7 S9 DJ",
+        ],
+        kitty: "C2 S10 HQ",
+        declarer: 3,
+        goal: "C13",
+        buried: "H4 H7 HQ",
+        friend: "JK",
+        tricks: ["S6 S9 SK S4 S3", "S2 S5 C4 S8 SJ", "HA C2 H8"],
       },
     },
     {
@@ -794,6 +830,27 @@ export const VOID_PROBLEMS: Record<
       },
     },
     {
+      // 마이티가 이미 나왔다
+      concept: "counted",
+      tells: ["keep", "follow"],
+      asked: { kind: "mighty" },
+      game: {
+        hands: [
+          "H10 C8 S4 HA H8 D2 DJ D6 H6 S3",
+          "SA SQ S5 D10 H4 DQ DK D8 C5 HJ",
+          "H9 SJ H5 D5 CA D4 C2 HQ S8 D7",
+          "H2 H7 S7 SK CK C6 JK C10 H3 S2",
+          "S6 C7 CQ DA C9 S9 CJ HK C4 S10",
+        ],
+        kitty: "D9 C3 D3",
+        declarer: 1,
+        goal: "D13",
+        buried: "H4 HJ C5",
+        friend: "JK",
+        tricks: ["C3 CA C6 C4 C8", "S8 SK S6 S3 SA", "DK D4 H2 DA"],
+      },
+    },
+    {
       // 마이티 무늬 턴에 조커를 낸 사람은 마이티를 쥐고 있을 수 있다
       concept: "free",
       tells: ["keep", "mightySuit", "follow"],
@@ -812,6 +869,32 @@ export const VOID_PROBLEMS: Record<
         buried: "H2 D2 D5",
         friend: "JK",
         tricks: ["S7 S8 S6 SQ SK", "S2 S10 S3 C7 JK", "CQ CJ C3"],
+      },
+    },
+    {
+      // 마이티 무늬를 따라 내지 않은 사람이 조커를 낸 민준뿐이라 확실한 사람이 없다
+      concept: "free",
+      tells: ["keep", "mightySuit", "follow"],
+      asked: { kind: "mighty" },
+      game: {
+        hands: [
+          "S3 C9 SQ DK H8 D3 H9 H4 DQ S5",
+          "S9 H2 D10 CJ H3 JK S2 S4 C5 S8",
+          "D5 HA S7 H5 HK C4 H10 SA HJ C6",
+          "SK DA C10 D8 CA CQ SJ D4 S10 CK",
+          "C2 D7 D2 C7 D6 C3 S6 C8 H6 DJ",
+        ],
+        kitty: "HQ D9 H7",
+        declarer: 3,
+        goal: "S13",
+        buried: "H7 D4 HQ",
+        friend: "JK",
+        tricks: [
+          "CA C2 C9 CJ C4",
+          "SK S6 S3 S2 SA",
+          "D5 D8 DJ DQ JK",
+          "S9 S7 S10 D2",
+        ],
       },
     },
     {
@@ -844,7 +927,7 @@ function quizStep(problem: VoidProblem): Step {
   const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: [tellText(scene, tells), questionOf(scene, asked)]
+    question: [tellText(scene, asked, tells), questionOf(scene, asked)]
       .filter(Boolean)
       .join(" "),
     record: scene.record,

@@ -9,6 +9,10 @@ import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 import { lessonQuizOrders } from "@/tutorial/answer-slots";
 import {
+  asideGroups,
+  asideShortcutFaults,
+} from "@/tutorial/aside-shortcuts-suite";
+import {
   answerSpreadFaults,
   guessMissesEnough,
   optionShortcutFaults,
@@ -306,6 +310,14 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     expect(problems).toHaveLength(QUIZZES.length);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  it("물음 앞 도움 문장만 보고는 답을 좁히지 못한다", () => {
+    const groups = asideGroups(
+      LESSON?.steps ?? [],
+      (s) => COUNT_STEP_DATA.get(s)?.asked.kind,
+    );
+    expect(asideShortcutFaults(groups)).toEqual([]);
   });
 
   it("장수·점수 문제에서 순위만 보고 고르는 풀이는 3분의 1 넘게 틀린다", () => {
