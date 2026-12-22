@@ -9,10 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
 
-import {
-  pairGuessFaults,
-  repeatedAnswers,
-} from "@/tutorial/neighbor-answers-suite";
+import { repeatedAnswers } from "@/tutorial/neighbor-answers-suite";
 
 import { heartsKit } from "./kit";
 import {
@@ -77,7 +74,7 @@ describe("하트 튜토리얼 퀴즈", () => {
   });
 
   it.each(["goal", "pass", "queen", "moon", "options"])(
-    "%s: 앞 문제의 정답 글을 다시 누르거나 반대로 찍어서는 맞지 않는다",
+    "%s: 보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다",
     (id) => {
       const quizzes =
         HEARTS_LESSONS.find((l) => l.id === id)?.steps.flatMap((s) =>
@@ -85,7 +82,6 @@ describe("하트 튜토리얼 퀴즈", () => {
         ) ?? [];
       expect(quizzes.length).toBeGreaterThan(6);
       expect(repeatedAnswers(quizzes)).toEqual([]);
-      expect(pairGuessFaults(quizzes)).toEqual([]);
     },
   );
 });

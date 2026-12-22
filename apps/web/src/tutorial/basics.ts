@@ -173,7 +173,7 @@ export const BURY_MISSIONS: Step[] = BURY_PICKS.map(buryMission);
  * 퀴즈와 미션은 ③ 칸(마이티·조커가 있고 기루다 A가 없음)만 둔다. ① 칸(마이티 없음 → 마이티)은 보기 가운데 가장 센 카드가
  * 늘 답이라 내 손을 보지 않아도 풀리고 `mighty` 단원의 세기 퀴즈와 같은 사실을 물어, 설명으로만 둔다
  */
-export const FRIEND_QUIZ_SEEDS: readonly number[] = [13, 124, 352];
+export const FRIEND_QUIZ_SEEDS: readonly number[] = [13, 352, 124];
 export const FRIEND_MISSION_SEEDS: readonly number[] = [204];
 export const FRIEND_QUIZ_PICKS: FriendPick[] = bySeed(
   ALL_FRIEND,

@@ -539,26 +539,6 @@ export const RUFF_PROBLEMS: Record<
       },
     },
     {
-      concept: "alone",
-      tells: ["side"],
-      asked: { kind: "side", card: "D3" },
-      game: {
-        hands: [
-          "C4 D8 C2 SA H9 D3 DJ C7 C9 CK",
-          "H3 DA D9 S8 C6 DQ S7 S4 SQ S2",
-          "JK S5 HJ HK S6 D10 S3 H4 HA C8",
-          "H7 DK D6 SJ D7 H8 D4 H6 CJ C5",
-          "H5 CA H2 D2 C3 S9 C10 S10 H10 CQ",
-        ],
-        kitty: "D5 SK HQ",
-        declarer: 1,
-        goal: "S13",
-        buried: "H3 HQ C6",
-        friend: "none",
-        tricks: ["D5 D10 DK D2"],
-      },
-    },
-    {
       concept: "self",
       tells: ["side"],
       asked: { kind: "side", card: "D3" },
@@ -576,6 +556,26 @@ export const RUFF_PROBLEMS: Record<
         buried: "H6 H9 C9",
         friend: "HA",
         tricks: ["D5 D8 D10 D9"],
+      },
+    },
+    {
+      concept: "alone",
+      tells: ["side"],
+      asked: { kind: "side", card: "D3" },
+      game: {
+        hands: [
+          "C4 D8 C2 SA H9 D3 DJ C7 C9 CK",
+          "H3 DA D9 S8 C6 DQ S7 S4 SQ S2",
+          "JK S5 HJ HK S6 D10 S3 H4 HA C8",
+          "H7 DK D6 SJ D7 H8 D4 H6 CJ C5",
+          "H5 CA H2 D2 C3 S9 C10 S10 H10 CQ",
+        ],
+        kitty: "D5 SK HQ",
+        declarer: 1,
+        goal: "S13",
+        buried: "H3 HQ C6",
+        friend: "none",
+        tricks: ["D5 D10 DK D2"],
       },
     },
     {
@@ -685,26 +685,6 @@ export const RUFF_PROBLEMS: Record<
     {
       concept: "mates",
       tells: ["side", "behind"],
-      asked: { kind: "side", card: "D6" },
-      game: {
-        hands: [
-          "HQ H4 C9 CK S10 S5 D8 C8 D6 CJ",
-          "C3 H9 CQ C5 C2 SA H6 C7 SJ S4",
-          "SK D10 H3 C6 JK DA H8 D2 C10 D3",
-          "H7 CA S2 H2 S8 H5 DJ HJ DQ D5",
-          "S6 SQ D7 DK S9 S3 S7 H10 HA C4",
-        ],
-        kitty: "HK D9 D4",
-        declarer: 1,
-        goal: "C13",
-        buried: "D4 S4 D9",
-        friend: "JK",
-        tricks: ["H6 H3 H7 H10 HQ", "S5 SJ JK S2 S3", "DA D5 D7"],
-      },
-    },
-    {
-      concept: "mates",
-      tells: ["side", "behind"],
       asked: { kind: "side", card: "SQ" },
       game: {
         hands: [
@@ -720,6 +700,26 @@ export const RUFF_PROBLEMS: Record<
         buried: "H2 D3 C8",
         friend: "DA",
         tricks: ["D5 DQ D2 D6 DA", "S6 S4 S9"],
+      },
+    },
+    {
+      concept: "mates",
+      tells: ["side", "behind"],
+      asked: { kind: "side", card: "D6" },
+      game: {
+        hands: [
+          "HQ H4 C9 CK S10 S5 D8 C8 D6 CJ",
+          "C3 H9 CQ C5 C2 SA H6 C7 SJ S4",
+          "SK D10 H3 C6 JK DA H8 D2 C10 D3",
+          "H7 CA S2 H2 S8 H5 DJ HJ DQ D5",
+          "S6 SQ D7 DK S9 S3 S7 H10 HA C4",
+        ],
+        kitty: "HK D9 D4",
+        declarer: 1,
+        goal: "C13",
+        buried: "D4 S4 D9",
+        friend: "JK",
+        tricks: ["H6 H3 H7 H10 HQ", "S5 SJ JK S2 S3", "DA D5 D7"],
       },
     },
     {

@@ -2276,24 +2276,35 @@ const raceApplySet = (
   })),
 });
 
+/**
+ * 수상전 「유가무가·큰 눈」을 보이는 차례(문제 번호). 번호는 `RACE_EYES`에 적은 차례 그대로라 확인 기록과 푼 기록이 이어진다.
+ * 번호대로 보이면 흑·백이 번갈아 따내고 유가무가 넷의 백 수가 모두 3수라, 앞 문제 답만 보고 맞힌다(race-eyes.test.ts)
+ */
+const RACE_EYES_ORDER = [1, 2, 5, 3, 7, 4, 6, 8] as const;
+
 /** 수상전 「유가무가·큰 눈」(판단 문제, 흑이 따내는 판은 이어서 끝까지 두기). 판 둘레 벽을 돌에 더한다 */
 const raceEyesSet = (
   title: string,
   summary: string,
   raws: typeof RACE_EYES,
-): BadukPuzzleSet => ({
-  id: "race-eyes",
-  title,
-  summary,
-  puzzles: raws.map(({ concept, black, white, ...p }, i) => ({
-    id: `race-eyes-${i + 1}`,
-    kind: "race",
-    eyes: { concept },
-    black: [...black, ...(RACE_EYE_WALLS[i]?.black ?? [])],
-    white: [...white, ...(RACE_EYE_WALLS[i]?.white ?? [])],
-    ...p,
-  })),
-});
+): BadukPuzzleSet => {
+  const made = raws.map(
+    ({ concept, black, white, ...p }, i): BadukPuzzle => ({
+      id: `race-eyes-${i + 1}`,
+      kind: "race",
+      eyes: { concept },
+      black: [...black, ...(RACE_EYE_WALLS[i]?.black ?? [])],
+      white: [...white, ...(RACE_EYE_WALLS[i]?.white ?? [])],
+      ...p,
+    }),
+  );
+  return {
+    id: "race-eyes",
+    title,
+    summary,
+    puzzles: RACE_EYES_ORDER.flatMap((n) => made[n - 1] ?? []),
+  };
+};
 
 export const BADUK_PUZZLE_SETS: readonly BadukPuzzleSet[] = [
   captureSet(
