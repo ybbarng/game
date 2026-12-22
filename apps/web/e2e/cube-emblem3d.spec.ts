@@ -75,22 +75,39 @@ async function keepSway(page: Page): Promise<void> {
 /**
  * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩 넘긴다. 흔들기는 화면을 갱신할 때마다 쉬지 않고 그려, GPU 없는
  * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐고, 그린 장을 GPU가
- * 끝낸 뒤에 다음으로 넘겨(`finish`) 볼 장만 그린다. 시간 상한은 멈춘 시험을 잡는 안전장치
+ * 끝낸 뒤에 다음으로 넘겨 볼 장만 그린다. 한 걸음은 48ms다. 10ms를 먼저 넘겨 무대가 그 장의 시간 재기를
+ * 끝내게 하고, 38ms를 더 넘겨 다음 장을 그린다(한 번에 넘기면 재는 도중에 그린 장은 세지 않아 두 장에 한 장꼴로 버려진다).
+ * 가짜 시계의 화면 갱신은 16ms 눈금에서 돌아, 합이 16의 배수라야 10ms 걸음에 장이 끼지 않는다. 시간 상한은 멈춘 시험을
+ * 잡는 안전장치
  */
 const stepUntil = (page: Page, ready: () => Promise<boolean>) =>
   fastForwardUntil(
     page,
     async () => {
       if (await ready()) return true;
-      await page.evaluate(() => {
-        const c = document.querySelector<HTMLCanvasElement>(
-          "[data-cube-tier-hero] [data-emblem3d-frames] canvas",
-        );
-        c?.getContext("webgl2")?.finish();
+      await page.evaluate(async () => {
+        const gl = document
+          .querySelector<HTMLCanvasElement>(
+            "[data-cube-tier-hero] [data-emblem3d-frames] canvas",
+          )
+          ?.getContext("webgl2");
+        const sync = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (!gl || !sync) return;
+        gl.flush();
+        // 멈춘 시계는 setTimeout도 멈춰, 실제로 흐르는 MessageChannel로 작업 사이를 넘긴다
+        const { port1, port2 } = new MessageChannel();
+        while (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED)
+          await new Promise<void>((r) => {
+            port1.onmessage = () => r();
+            port2.postMessage(0);
+          });
+        port1.close();
+        gl.deleteSync(sync);
       });
+      await page.clock.fastForward(10);
       return false;
     },
-    { step: 50, timeout: 60_000 },
+    { step: 38, timeout: 60_000 },
   );
 const has = (l: Locator, name: string) =>
   l.getAttribute(name).then((v) => v !== null);
@@ -150,7 +167,7 @@ test("진열: 내 티어 3D는 천천히 흔들리고, 끌면 따라 돌다가 �
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await realFrames(page, 4);
   const away = await framesOf(stage);
-  for (let i = 0; i < 12; i++) await page.clock.fastForward(50);
+  for (let i = 0; i < 12; i++) await page.clock.fastForward(48);
   expect(await framesOf(stage)).toBe(away);
   // 다시 보이면 이어서 흔든다
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -378,8 +395,8 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
   const stage = box.locator("[data-emblem3d-stage]");
   await expect(stage).toHaveAttribute("data-emblem3d-budget", "7.1");
   const firstSharp = await sharpness(page, await box.screenshot());
-  // 흔드는 동안: 장이 예산을 넘는다고 판단해 그리는 횟수를 줄인 뒤에도 해상도 배율은 1이다(시계를 한 번에 50ms씩 넘겨 한
-  // 장이 늘 예산 7.1ms를 넘는다. 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다)
+  // 흔드는 동안: 장이 예산을 넘는다고 판단해 그리는 횟수를 줄인 뒤에도 해상도 배율은 1이다(한 장을 10ms로 재게 시계를 넘겨
+  // 늘 예산 7.1ms를 넘는다. 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다)
   await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
   await stepUntil(
     page,
@@ -392,7 +409,7 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
   const swaySharp = await sharpness(page, await box.screenshot());
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
   console.log(
-    `선명도 대기 그림 ${posterSharp.toFixed(2)} · 3D 첫 장 ${firstSharp.toFixed(2)} · 흔드는 중 ${swaySharp.toFixed(2)} · 그리는 간격 ${await stage.getAttribute("data-emblem3d-every")}`,
+    `선명도 대기 그림 ${posterSharp.toFixed(2)} · 3D 첫 장 ${firstSharp.toFixed(2)} · 흔드는 중 ${swaySharp.toFixed(2)} · 그리는 간격 ${await stage.getAttribute("data-emblem3d-every")} · 그린 장 ${await framesOf(stage)}`,
   );
   expect(firstSharp / posterSharp).toBeGreaterThan(0.85);
   expect(swaySharp / posterSharp).toBeGreaterThan(0.8);
