@@ -25,6 +25,8 @@ import {
   FRIEND_MISSIONS,
   FRIEND_QUIZ_PICKS,
   FRIEND_QUIZZES,
+  FRIEND_SLOTS,
+  friendQuizChoices,
   friendScene,
   JOKER_SECOND,
   majority,
@@ -321,25 +323,47 @@ describe("프렌드: 정석 술어와 틀린 생각", () => {
 });
 
 describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
-  /** 화면(LessonPlayer)과 같은 공용 셈으로 정한 화면 차례의 문제 */
-  function screenProblems(): FriendShortcutProblem[] {
-    const orders = lessonQuizOrders(LESSONS).get("friend") ?? [];
-    const lesson = LESSONS.find((l) => l.id === "friend");
-    return (lesson?.steps ?? []).flatMap((s, i) => {
-      const order = orders[i];
-      const p = FRIEND_QUIZ_PICKS[FRIEND_QUIZZES.indexOf(s)];
-      if (s.kind !== "quiz" || !order || !p) return [];
-      const choices = friendChoices(RULES, friendScene(p));
-      return [
-        {
-          choices: order.map((o) => choices[o] as FriendAnswer),
-          answer: order.indexOf(s.answer),
-          kiruda: p.kiruda,
-          hand: p.hand,
-        },
-      ];
+  /** 화면에 보이는 차례의 문제. 보기 자리는 단원 글이 정했다(`FRIEND_SLOTS`) */
+  function screenProblems(slots = FRIEND_SLOTS): FriendShortcutProblem[] {
+    return FRIEND_QUIZ_PICKS.map((p, i) => {
+      const choices = friendQuizChoices(p, i, slots[i]);
+      return {
+        choices,
+        answer: choices.indexOf(bookFriend(RULES, friendScene(p)) as Card),
+        kiruda: p.kiruda,
+        hand: p.hand,
+      };
     });
   }
+  const strongest = (problems: readonly FriendShortcutProblem[]) =>
+    Math.max(
+      ...optionShortcutHits(
+        problems.map((p) => ({
+          options: p.choices.map(answerLabel),
+          answer: p.answer,
+        })),
+      ).values(),
+    );
+
+  it("화면은 정해 둔 자리 그대로 보이고, 가능한 자리 가운데 글 보기 지름길이 가장 덜 맞히는 자리다", () => {
+    const orders = lessonQuizOrders(LESSONS).get("friend") ?? [];
+    const steps = LESSONS.find((l) => l.id === "friend")?.steps ?? [];
+    const problems = screenProblems();
+    FRIEND_QUIZZES.forEach((q, i) => {
+      if (q.kind !== "quiz") throw new Error("퀴즈가 아니다");
+      // 화면에서 다시 섞지 않는다
+      expect(orders[steps.indexOf(q)]).toBeNull();
+      expect(q.answer).toBe(FRIEND_SLOTS[i]);
+      expect(q.options).toEqual(problems[i]?.choices.map(answerLabel));
+    });
+    const four = [0, 1, 2, 3];
+    const all = four.flatMap((a) =>
+      four.flatMap((b) =>
+        four.map((c) => strongest(screenProblems([a, b, c]))),
+      ),
+    );
+    expect(strongest(problems)).toBe(Math.min(...all));
+  });
 
   /**
    * 이름 붙은 예외: 퀴즈가 ③ 칸 셋뿐이라 답이 늘 기루다 A다. 그래서 「기루다 무늬 카드」·「둘째로 센 보기」(내 손의 마이티
@@ -366,12 +390,10 @@ describe("프렌드 퀴즈: 보기 겉모습 지름길", () => {
       .map(([name]) => name);
     for (const name of NARROW_EXCEPTION)
       expect([name, narrow.get(name)]).toEqual([name, 3]);
-    // 넘치는 것은 예외 둘(한 번 빼기를 붙인 것 포함)과, 같은 「둘째로 센 보기」를 다르게 부르는 둘, 화면 자리가 우연히
-    // 맞은 하나뿐이다
+    // 넘치는 것은 예외 둘(한 번 빼기를 붙인 것 포함)과, 같은 「둘째로 센 보기」를 다르게 부르는 둘뿐이다
     expect(
       over.filter((name) => !NARROW_EXCEPTION.some((e) => name.endsWith(e))),
     ).toEqual([
-      "「노프렌드」 빼기 → 화면 마지막 보기",
       "♠ 카드 빼기 → 가장 센 보기",
       "가장 센 보기 빼기 → 가장 센 보기",
     ]);
