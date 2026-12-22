@@ -1,11 +1,11 @@
 /*
- * 하트 입문 4 「문 슛」 단원의 쪽들과 입문 1의 함께 이기는 문제(docs/60-curriculum-hearts.md 입문 1·4).
+ * 하트 입문 4 「점수 계산과 문 슛」 단원의 쪽들과 입문 1의 함께 이기는 문제(docs/60-curriculum-hearts.md 입문 1·4).
  * 판 끝 점수 → 문 슛 → 한 장이라도 놓치면 → 문 슛 막기 → 게임이 끝나는 때 차례다.
  *
  * 정답·보기·풀이 속 수는 `score-quiz.ts`의 셈에서 나오고, 시험이 엔진으로 실제 게임을 두어 다시 센다. 표에 적은 점수도 실제
  * 게임에서 나온 것이다(`score-lessons.test.ts` `ORIGINS`).
  */
-import { copula, obj, subj } from "@/lib/josa";
+import { copula, obj, subj, topic } from "@/lib/josa";
 
 import {
   END_SCORE,
@@ -112,7 +112,19 @@ export const SCORE_PROBLEMS: Record<ScoreGroup, readonly ScoreProblem[]> = {
       board: eaten([ate(0), ate(4), ate(1), ate(0)]),
       asked: { kind: "alive", seat: 1 },
       concept: "blocked",
-      also: "스페이드 Q만 먹으면 할 수 있어요",
+      also: "스페이드 Q까지 놓쳐야 막혀요",
+    },
+    {
+      board: eaten([ate(0), ate(6), ate(0), ate(0)]),
+      asked: { kind: "alive", seat: 1 },
+      concept: "open",
+      also: "남은 하트만 모두 먹으면 성공해요",
+    },
+    {
+      board: eaten([ate(0), ate(5), ate(0), ate(0, true)]),
+      asked: { kind: "alive", seat: 1 },
+      concept: "blockedQueen",
+      also: "하트까지 놓쳐야 막혀요",
     },
   ],
   end: [
@@ -156,7 +168,14 @@ const RULE_TEXT: Partial<Record<ScoreConcept, string>> = {
   lowest: "점수는 낮을수록 좋아요.",
 };
 
-function questionOf({ asked, tells = [] }: ScoreProblem): string {
+/** 판 도중에 지난 점수와 이 판에서 먹은 카드를 더한 점수 */
+const soFar = ({ before = 0, taken }: ScoreRow) =>
+  before + (taken?.hearts ?? 0) + (taken?.queen ? 13 : 0);
+/** 판 도중에 그 점수가 이미 100점 이상인 사람. 없으면 -1 */
+export const overInRound = (board: ScoreBoard) =>
+  board.findIndex((row) => soFar(row) >= END_SCORE);
+
+function questionOf({ board, asked, tells = [] }: ScoreProblem): string {
   const rules = tells.flatMap((t) => RULE_TEXT[t] ?? []);
   const over = "판이 끝났어요.";
   switch (asked.kind) {
@@ -169,9 +188,13 @@ function questionOf({ asked, tells = [] }: ScoreProblem): string {
     case "sum":
       return [over, ...rules, "내 점수는 이제 몇 점일까요?"].join(" ");
     case "alive":
-      return `판 도중이에요. ${subj(name(asked.seat))} 이 판에서 문 슛을 할 수 있을까요?`;
-    case "midEnd":
-      return "한 판의 여섯 턴을 마쳤어요. 게임은 어떻게 될까요?";
+      return `판 도중이에요. ${subj(name(asked.seat))} 노리는 문 슛은 어떻게 될까요?`;
+    case "midEnd": {
+      const seat = overInRound(board);
+      if (seat < 0)
+        throw new Error("판 도중 문제인데 100점 이상인 사람이 없다");
+      return `한 판의 여섯 턴을 마쳤어요. ${topic(name(seat))} 지난 점수에 이 판에서 먹은 하트를 더하면 ${copula(`${soFar(board[seat] as ScoreRow)}점`)}. 게임은 어떻게 될까요?`;
+    }
     case "end":
     case "tieEnd":
       return "판이 끝나고 점수를 더했어요. 게임은 어떻게 될까요?";
@@ -222,13 +245,17 @@ function explainScore({ board, asked, concept }: ScoreProblem): string {
     case "missQueen":
       return `하트 13장을 모두 먹었어도 스페이드 Q를 서연이 먹었으니 문 슛이 아니에요. 민준은 먹은 하트만큼 ${obj(right)} 받아요. 서연도 스페이드 Q 때문에 13점을 받아요.`;
     case "blocked":
-      return "서연이 이미 하트 한 장을 먹었어요. 민준이 남은 점수 카드를 모두 먹어도 하트 13장을 채울 수 없어서, 이 판에서는 문 슛을 할 수 없어요.";
+      return "서연이 이미 하트 한 장을 먹었어요. 민준이 남은 점수 카드를 모두 먹어도 하트 13장을 채울 수 없으니, 이 판의 문 슛은 막혔어요.";
+    case "open":
+      return `하트를 먹은 사람은 민준뿐이고, 스페이드 Q는 아직 아무도 먹지 않았어요. 그래서 문 슛은 아직 막히지 않았어요. 민준이 남은 하트 ${13 - taken(1).hearts}장과 스페이드 Q를 모두 먹으면 성공해요.`;
+    case "blockedQueen":
+      return "지호가 이미 스페이드 Q를 먹었어요. 민준이 하트 13장을 모두 먹어도 스페이드 Q가 없으니, 이 판의 문 슛은 막혔어요.";
     case "under":
       return `점수가 가장 높은 민준도 ${Math.max(...after)}점이라 100점에 못 미쳐요. 그래서 다음 판을 이어서 해요.`;
     case "exact":
       return "100점 이상에는 100점도 들어가요. 서연이 정확히 100점이 됐으니 이 판으로 게임이 끝나요.";
     case "midRound":
-      return `지호는 이 판에서 먹은 하트 ${taken(3).hearts}장을 더하면 ${before(3) + taken(3).hearts}점이에요. 그래도 게임이 끝나는지는 판이 끝난 다음에 정해요. 그래서 남은 턴을 모두 해요.`;
+      return "지금 더하면 지호가 100점을 넘지만, 게임이 끝나는지는 판이 끝나고 점수를 더한 다음에 정해요. 그래서 남은 턴을 모두 해요.";
     case "lowest":
       return `점수는 낮을수록 좋아요. 가장 낮은 ${Math.min(...after)}점을 받은 ${subj(right)} 이겨요. 100점을 넘지 않았다고 모두 이기는 것은 아니에요.`;
     case "share":
@@ -263,7 +290,7 @@ export const shareQuizzes = () => quizzes("share");
 
 export const moonLesson = (): HeartsLesson => ({
   id: "moon",
-  title: "문 슛",
+  title: "점수 계산과 문 슛",
   summary:
     "판이 끝난 뒤 점수 세기, 점수 카드를 몽땅 먹는 역전, 게임이 끝나는 때",
   steps: [
@@ -306,19 +333,6 @@ export const moonLesson = (): HeartsLesson => ({
         "꼭 내가 먹지 않아도 돼요. 그 사람 말고 누구든 하트나 스페이드 Q를 먹으면 그 판의 문 슛은 막혀요.",
       ],
     },
-    {
-      kind: "quiz",
-      question:
-        "한 사람이 하트를 모두 먹어 가고 있어요. 문 슛을 막으려면 어떻게 할까요?",
-      options: [
-        "하트 한 장이라도 내가 먹는다",
-        "하트를 끝까지 아껴 둔다",
-        "스페이드 Q를 그 사람에게 준다",
-      ],
-      answer: 0,
-      explain:
-        "하트 한 장이라도 내가 먹으면 문 슛은 실패예요. 1점을 먹고 26점을 막아요.",
-    },
     ...quizzes("block"),
     {
       kind: "explain",
@@ -326,7 +340,7 @@ export const moonLesson = (): HeartsLesson => ({
       body: [
         "판이 끝나고 점수를 더했을 때 누군가 **100점 이상**이면 게임이 끝나요. 모두 100점에 못 미치면 다음 판을 해요.",
         "판 도중에는 게임이 끝나지 않아요. 13턴을 모두 마치고 점수를 더한 다음에 정해요.",
-        "이기는 사람은 100점을 넘은 사람이 아니라 점수가 **가장 낮은** 사람이에요. 가장 낮은 사람이 여럿이어도 판을 더 하지 않아요.",
+        "이기는 사람은 100점을 넘은 사람이 아니라 점수가 **가장 낮은** 사람이에요. 가장 낮은 사람이 여럿이면 판을 더 하지 않고 함께 이겨요.",
       ],
     },
     ...quizzes("end"),

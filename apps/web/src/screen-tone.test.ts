@@ -111,8 +111,9 @@ const files: Record<string, string> = import.meta.glob(
     "!./hearts/count-quiz.ts",
     // 하트 없는 무늬 단원도 같다. 설명·물음·해설은 hearts/void-lessons.test.ts가 본다
     "!./hearts/void-quiz.ts",
-    // 하트 넘기기·점수 단원의 보기(해요 꼴 단추 글)와 틀린 생각 이름. 설명·물음·해설은 hearts/pass-quiz.test.ts·score-lessons.test.ts가 본다
+    // 하트 넘기기·선일 때·점수 단원의 보기(해요 꼴 단추 글)와 틀린 생각 이름. 설명·물음·해설은 hearts/pass-quiz.test.ts·score-lessons.test.ts가 본다
     "!./hearts/pass-quiz.ts",
+    "!./hearts/lead-quiz.ts",
     "!./hearts/score-quiz.ts",
     "!./hearts/score-lessons.ts",
     // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.

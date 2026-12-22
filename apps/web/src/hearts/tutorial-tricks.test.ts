@@ -17,13 +17,23 @@ import { describe, expect, it } from "vitest";
 
 import { cardLabel } from "@/game/terms";
 import { subj } from "@/lib/josa";
+import {
+  asideGroups,
+  asideShortcutFaults,
+} from "@/tutorial/aside-shortcuts-suite";
+import { guessMissesEnough } from "@/tutorial/option-shortcuts";
 
+import {
+  LEAD_QUIZZES,
+  type LeadConcept,
+  type LeadQuiz,
+  leadPlayableBy,
+} from "./lead-quiz";
 import { reach } from "./score-rounds-suite";
 import { HEARTS_LESSONS, HEARTS_TUTORIAL_RULES } from "./tutorial";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
-  LEAD_QUIZZES,
   PLAY_QUIZZES,
   POINTS_QUIZZES,
   playCaseOf,
@@ -112,8 +122,8 @@ const FOLLOW_QUIZZES = [...TRICK_QUIZZES, ...PLAY_QUIZZES, ...DUCK_QUIZZES];
 const ALL = [...FOLLOW_QUIZZES, ...LEAD_QUIZZES];
 
 describe("퀴즈 모양", () => {
-  it("퀴즈는 모두 21개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
-    expect(ALL).toHaveLength(21);
+  it("퀴즈는 모두 22개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
+    expect(ALL).toHaveLength(22);
     for (const { quiz } of ALL) {
       expect(quiz.answer, quiz.question).toBeGreaterThanOrEqual(0);
       expect(quiz.answer).toBeLessThan(quiz.options.length);
@@ -319,8 +329,9 @@ describe("선일 때 낼 수 있는 카드", () => {
   const LEAD_ORIGINS = [
     { seed: 898, tricks: 8, hearts: 0, queen: false },
     { seed: 666, tricks: 9, hearts: 2, queen: false },
-    { seed: 1445, tricks: 8, hearts: 0, queen: true },
     { seed: 428, tricks: 8, hearts: 0, queen: false },
+    { seed: 3175, tricks: 8, hearts: 0, queen: false },
+    { seed: 1445, tricks: 8, hearts: 0, queen: true },
   ];
   const CASES = LEAD_QUIZZES.map(
     (q, i) => [q.quiz.question, q, LEAD_ORIGINS[i]] as const,
@@ -366,17 +377,67 @@ describe("선일 때 낼 수 있는 카드", () => {
     expect(sorted(answerCards(q) ?? [])).toEqual(sorted(decision.cards));
   });
 
-  it("깨지기 전·깨진 뒤·스페이드 Q만 나온 뒤·하트뿐, 네 경우가 모두 있고 이웃한 답이 다르다", () => {
+  it("깨지기 전·깨진 뒤·하트뿐·하트와 스페이드 Q뿐·스페이드 Q만 나온 뒤, 다섯 경우가 모두 있다", () => {
     expect(LEAD_QUIZZES.map((q) => playCaseOf(q.scene))).toEqual([
       "leadClosed",
       "leadBroken",
-      "leadClosed",
       "leadOnlyHearts",
+      "leadHeartsAndQueen",
+      "leadClosed",
     ]);
+  });
+
+  it("「모두 낼 수 있다」는 답은 앞 문제와 같게도 반대로도 찍어 맞힐 수 없다", () => {
     const all = LEAD_QUIZZES.map(
       (q) => answerCards(q)?.length === q.scene.hand?.length,
     );
-    expect(all).toEqual([false, true, false, true]);
+    const same = all.filter((a, i) => i > 0 && a === all[i - 1]).length;
+    expect(guessMissesEnough(same, all.length - 1)).toBe(true);
+    expect(guessMissesEnough(all.length - 1 - same, all.length - 1)).toBe(true);
+  });
+
+  const lacking = (q: LeadQuiz, concept: LeadConcept) =>
+    sorted(leadPlayableBy(q.scene, (c) => c !== concept));
+  const LEADS = LEAD_QUIZZES.map((q) => [q.concept, q] as const);
+
+  it.each(LEADS)(
+    "%s: 그 개념만 모르면 틀리고, 물음이 알려 주지 않은 다른 개념은 몰라도 맞는다",
+    (concept, q) => {
+      const answer = sorted(enginePlayable(q.scene));
+      expect(sorted(leadPlayableBy(q.scene, () => true))).toEqual(answer);
+      expect(lacking(q, concept)).not.toEqual(answer);
+      const needed = LEAD_QUIZZES.map((other) => other.concept).filter(
+        (c) =>
+          c !== concept &&
+          !q.tells.includes(c) &&
+          String(lacking(q, c)) !== String(answer),
+      );
+      expect(needed).toEqual([]);
+    },
+  );
+
+  it.each(LEADS)(
+    "%s: 틀린 보기는 그 개념을 모르는 셈이거나 이름 붙은 틀린 생각이다",
+    (concept, q) => {
+      const wrong = (q.choices ?? [])
+        .filter((_, i) => i !== q.quiz.answer)
+        .map((c) => String(sorted(c)));
+      expect(new Set(wrong)).toEqual(
+        new Set([
+          String(lacking(q, concept)),
+          ...Object.values(q.wrongs).map((c) => String(sorted(c))),
+        ]),
+      );
+    },
+  );
+
+  it("다섯 문제가 서로 다른 개념을 하나씩 가르치고, 물음 앞 도움 문장은 답을 좁히지 않는다", () => {
+    expect(new Set(LEAD_QUIZZES.map((q) => q.concept)).size).toBe(5);
+    const groups = asideGroups(
+      LEAD_QUIZZES.map((q) => q.quiz),
+      () => "선일 때",
+    );
+    expect(asideShortcutFaults(groups)).toEqual([]);
   });
 });
 
