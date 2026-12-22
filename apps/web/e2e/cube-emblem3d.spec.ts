@@ -386,15 +386,29 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
       ),
     )
     .toBe(560);
+  const marks: string[] = [];
+  let since = Date.now();
+  const mark = (name: string) => {
+    marks.push(`${name} ${((Date.now() - since) / 1000).toFixed(1)}`);
+    since = Date.now();
+  };
   const posterSharp = await sharpness(page, await box.screenshot());
+  mark("대기 그림 찍기");
   await pauseClock(page);
   await release3d(page);
+  await stepUntil(
+    page,
+    async () => (await box.locator("[data-emblem3d-frames]").count()) > 0,
+  );
+  mark("셰이더 짓기");
   await stepUntil(page, () => has(box, "data-emblem3d-shown"));
+  mark("첫 장");
   const posters = box.locator("[data-emblem3d-poster]");
   await stepUntil(page, async () => (await posters.count()) === 0);
   const stage = box.locator("[data-emblem3d-stage]");
   await expect(stage).toHaveAttribute("data-emblem3d-budget", "7.1");
   const firstSharp = await sharpness(page, await box.screenshot());
+  mark("첫 장 찍기");
   // 흔드는 동안: 장이 예산을 넘는다고 판단해 그리는 횟수를 줄인 뒤에도 해상도 배율은 1이다(한 장을 10ms로 재게 시계를 넘겨
   // 늘 예산 7.1ms를 넘는다. 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다)
   await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
@@ -406,8 +420,11 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
   await stepUntil(page, async () => (await framesOf(stage)) > f0);
   await expect(stage).toHaveAttribute("data-emblem3d-sway", "");
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
+  mark("흔들기");
   const swaySharp = await sharpness(page, await box.screenshot());
+  mark("흔들 때 찍기");
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
+  console.log(`걸린 시간(초) ${marks.join(" · ")}`);
   console.log(
     `선명도 대기 그림 ${posterSharp.toFixed(2)} · 3D 첫 장 ${firstSharp.toFixed(2)} · 흔드는 중 ${swaySharp.toFixed(2)} · 그리는 간격 ${await stage.getAttribute("data-emblem3d-every")} · 그린 장 ${await framesOf(stage)}`,
   );
