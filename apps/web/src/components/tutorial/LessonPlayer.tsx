@@ -16,6 +16,7 @@ import { TermAside } from "../TermHint";
 import type { TutorialKit } from "./kit";
 import { lessonProgress } from "./lesson-progress";
 import { RichText } from "./RichText";
+import { TrickRecordTable } from "./TrickRecordTable";
 
 /**
  * 한 단원: 설명 → 퀴즈 → 미션을 차례로 진행한다. 안 마친 단원은 지금 쪽 번호를 진행 기록에 남겨, 도중에 나갔다
@@ -213,6 +214,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
               {step.scene !== undefined && Scene && (
                 <Scene scenario={step.scene} />
               )}
+              {step.record && <TrickRecordTable record={step.record} />}
               {step.terms && step.terms.length > 0 && (
                 <dl className="flex flex-col gap-1.5 rounded-2xl bg-white/5 p-3 text-sm">
                   {step.terms.map((id) => {
@@ -245,6 +247,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
               {step.scene !== undefined && Scene && (
                 <Scene scenario={step.scene} />
               )}
+              {step.record && <TrickRecordTable record={step.record} />}
               <div className="flex flex-col gap-2">
                 {shownOrder(step.options.length).map((i) => {
                   const option = step.options[i] as string;
