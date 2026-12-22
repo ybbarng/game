@@ -192,11 +192,7 @@ const SUIT_LINES: Record<string, string> = {
 };
 
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
-const NO_TABLE = [
-  "한눈에 정리",
-  "내 점수가 가장 낮을 때",
-  "내 점수가 가장 낮지 않을 때",
-];
+const NO_TABLE = ["한눈에 정리"];
 
 /**
  * 줄바꿈을 견줄 조각. 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고
@@ -246,10 +242,10 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    // 점수판으로 푸는 문제는 턴 기록 대신 점수판을 보인다
-    const board = step.kind === "quiz" && step.scene !== undefined;
+    // 점수로 따지는 설명과 문제는 턴 기록 대신 점수판을 보인다
+    const board = step.kind !== "mission" && step.scene !== undefined;
     if (board) await expect(page.locator("[data-scene]")).toBeVisible();
-    // 글로만 된 설명 쪽(NO_TABLE), 점수판 문제, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을
+    // 글로만 된 설명 쪽(NO_TABLE), 점수판을 보이는 쪽, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을
     // 다루는 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
     const table = !(
       board ||

@@ -254,7 +254,67 @@ export const RULES_OF_THUMB: Record<string, (state: HeartsEnd) => Card[]> = {
     const same = twins(cards);
     return same.length > 0 ? cards.filter((c) => !same.includes(c)) : [];
   },
+  // 여기부터 앞 단원이 가르친 차례와 요령
+  "무엇부터 버릴까의 차례로 버린다": (s) =>
+    isDiscard(s) ? byDumpOrder(s) : [],
+  "먹지 않는 카드 가운데 가장 높은 것으로 피한다": duckHigh,
+  "선이면 남이 먹을 수밖에 없는 카드로 선을 넘긴다": passLead,
+  "앞 단원에서 배운 대로만 둔다": (s) =>
+    isDiscard(s)
+      ? byDumpOrder(s)
+      : leadSuit(s.trick) === null
+        ? passLead(s)
+        : duckHigh(s),
+  "나를 선으로 만들 가장 높은 카드부터 없앤다": (s) => {
+    const others = s.hands.filter((_, seat) => seat !== ME).flat();
+    const risky = heartsEndMoves(s).filter((c) =>
+      others.some((o) => o[0] === c[0] && rankPower(o) < rankPower(c)),
+    );
+    return risky.length > 0 ? pickMost(risky, rankPower) : [];
+  },
 };
+
+/** 1단원 「무엇부터 버릴까」: ♠Q → ♠Q가 나오지 않았으면 ♠A·♠K → 가장 높은 하트 → 적게 든 무늬의 높은 카드 */
+function byDumpOrder(state: HeartsEnd): Card[] {
+  const cards = heartsEndMoves(state);
+  if (cards.includes("SQ")) return ["SQ"];
+  const out = [
+    ...state.taken.flat(),
+    ...state.trick.plays.map((p) => p.card),
+  ].includes("SQ");
+  const high = cards.filter((c) => c === "SA" || c === "SK");
+  if (!out && high.length > 0) return pickMost(high, rankPower);
+  const hearts = cards.filter(isHeart);
+  if (hearts.length > 0) return pickMost(hearts, rankPower);
+  const held = (card: Card) => cards.filter((c) => c[0] === card[0]).length;
+  return pickMost(
+    pickMost(cards, (c) => -held(c)),
+    rankPower,
+  );
+}
+
+/** 2단원 아래로 피하기: 피할 수 있으면 그 가운데 가장 높은 카드, 없으면 가장 높은 카드 */
+function duckHigh(state: HeartsEnd): Card[] {
+  if (state.trick.plays.length === 0 || isDiscard(state)) return [];
+  const cards = heartsEndMoves(state);
+  const under = cards.filter((c) => !canWin(state, c));
+  return pickMost(under.length > 0 ? under : cards, rankPower);
+}
+
+/** 판 끝 읽기: 그 무늬를 가진 사람에게 더 높은 카드만 있는 카드로 시작한다 */
+function passLead(state: HeartsEnd): Card[] {
+  if (state.trick.plays.length > 0) return [];
+  return heartsEndMoves(state).filter((c) =>
+    state.hands.some((hand, seat) => {
+      const same = hand.filter((o) => o[0] === c[0]);
+      return (
+        seat !== ME &&
+        same.length > 0 &&
+        same.every((o) => rankPower(o) > rankPower(c))
+      );
+    }),
+  );
+}
 
 /** 낼 수 있는 카드가 두 장 이상인 무늬의 카드. 낮은 카드부터 */
 const twins = (cards: Card[]) =>

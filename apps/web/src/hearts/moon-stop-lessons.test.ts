@@ -29,6 +29,7 @@ import {
   asideGroups,
   asideShortcutFaults,
 } from "@/tutorial/aside-shortcuts-suite";
+import { once } from "@/tutorial/lazy-lesson";
 import { repeatedAnswers } from "@/tutorial/neighbor-answers-suite";
 import {
   answerSpreadFaults,
@@ -57,8 +58,11 @@ import {
   STOP_STEP_DATA,
 } from "./moon-stop-lessons";
 import {
-  bestEater,
   EATERS,
+  outcomeOf,
+  RANK_EXAMPLES,
+  RANK_OUTCOMES,
+  type RankBoard,
   type RankConcept,
   type RankProblem,
   type RankResult,
@@ -321,36 +325,42 @@ const hits = <T>(picked: readonly T[], all: readonly T[], answer: T) => {
 };
 const sumOf = <Q>(quizzes: readonly Q[], score: (q: Q) => number) =>
   quizzes.reduce((sum, q) => sum + score(q), 0);
-const stopHits = (quizzes: typeof STOPS, rule: (state: HeartsEnd) => Card[]) =>
-  sumOf(quizzes, (q) =>
-    hits(
-      rule(q.state),
-      Object.keys(q.data.lines) as Card[],
-      q.data.answer as Card,
-    ),
+/**
+ * 묶음마다 견줄 요령과 틀린 생각이 막기 문제마다 고르는 카드. 묶음이 달라도 같은 셈이라 한 번만 한다.
+ * 개념 하나만 모르고 끝까지 읽는 풀이는 다른 개념의 문제를 맞히는 것이 옳아 뺀다(위 개념 짝 시험이 본다)
+ */
+const stopPicks = once(() => {
+  const picks = (rule: (state: HeartsEnd) => Card[]) =>
+    new Map(STOPS.map((q) => [q, rule(q.state)]));
+  const blind = CONCEPTS.map(
+    (c) => `${[...picks((s) => blindCards(c, s)).values()].join("|")}`,
   );
+  return [
+    ...Object.entries(RULES_OF_THUMB).map(
+      ([name, rule]) => [name, picks(rule)] as const,
+    ),
+    ...Object.entries(WRONG_IDEAS)
+      .map(([name, idea]) => [name, picks(idea)] as const)
+      .filter(([, p]) => !blind.includes([...p.values()].join("|"))),
+  ];
+});
 
 describe("막기의 지름길", () => {
   it.each([["모두", STOPS] as const, ...GROUPS])(
     "「%s」: 어느 요령이나 틀린 생각으로도 3분의 2를 맞히지 못한다",
     (_n, group) => {
-      // 개념 하나만 모르고 끝까지 읽는 풀이는 다른 개념의 문제를 맞히는 것이 옳다. 그 풀이는 위 개념 짝 시험이 본다
-      const ideas = Object.entries(WRONG_IDEAS).filter(
-        ([, idea]) =>
-          !CONCEPTS.some((c) =>
-            STOPS.every(
-              (q) => `${idea(q.state)}` === `${blindCards(c, q.state)}`,
-            ),
+      const passing = stopPicks().flatMap(([name, picks]) => {
+        const n = sumOf(group, (q) =>
+          hits(
+            picks.get(q) ?? [],
+            Object.keys(q.data.lines) as Card[],
+            q.data.answer as Card,
           ),
-      );
-      const passing = [...Object.entries(RULES_OF_THUMB), ...ideas].flatMap(
-        ([name, rule]) => {
-          const n = stopHits(group, rule);
-          return guessMissesEnough(n, group.length)
-            ? []
-            : [`${name}: ${n}/${group.length}`];
-        },
-      );
+        );
+        return guessMissesEnough(n, group.length)
+          ? []
+          : [`${name}: ${n}/${group.length}`];
+      });
       expect(passing).toEqual([]);
     },
   );
@@ -454,34 +464,123 @@ describe("알아채기", () => {
   });
 });
 
-/** 점수판이 나온 곳: 씨앗, 앞서 끝난 판 수, 이번 판에서 둔 턴 수 */
+/** 점수판이 나온 곳: 씨앗, 앞서 끝난 판 수, 이번 판에서 둔 턴 수. 설명 둘과 문제 다섯 차례 */
 const ORIGINS: readonly Origin[] = [
+  { seed: 654, before: 10, tricks: 9 },
+  { seed: 78, before: 10, tricks: 9 },
+  { seed: 22, before: 8, tricks: 10 },
   { seed: 617, before: 10, tricks: 9 },
-  { seed: 110, before: 10, tricks: 9 },
-  { seed: 118, before: 10, tricks: 10 },
+  { seed: 35, before: 9, tricks: 9 },
+  { seed: 538, before: 10, tricks: 9 },
   { seed: 36, before: 10, tricks: 9 },
 ];
+const BOARDS: [string, RankBoard][] = [
+  ["설명 가장 낮을 때", RANK_EXAMPLES.lowest],
+  ["설명 낮지 않을 때", RANK_EXAMPLES.behind],
+  ...RANKS.map((q) => [q.name, q.data] as [string, RankBoard]),
+];
 
-/** 순위 개념 하나를 모르는 풀이: 결과의 값을 매기는 눈 하나만 틀린다 */
-const RANK_BLIND: Record<
-  RankConcept,
-  (result: RankResult, problem: RankProblem) => number
-> = {
-  // 이기며 끝나는 것과 이어지는 것을 같게 본다
-  win: (r) => Math.min(worthOf(r), 1),
-  // 지며 끝나는 것과 이어지는 것을 같게 본다
-  delay: (r) => Math.max(worthOf(r), 1),
-  // 지금 가장 낮은 사람이 그대로 이긴다고 본다
-  pass: (r, p) =>
-    worthOf({
-      ...r,
-      first: totalsOf(p).indexOf(Math.min(...totalsOf(p))),
-    }),
-};
-const RANK_CONCEPTS = Object.keys(RANK_BLIND) as RankConcept[];
 const bestBy = (score: (seat: number) => number) => {
   const top = Math.max(...EATERS.map(score));
   return EATERS.filter((s) => score(s) === top);
+};
+const namesOf = (seats: readonly number[]) =>
+  seats.map((s) => SEAT_NAMES[s] as string);
+const lowestNow = (p: RankBoard) =>
+  totalsOf(p).indexOf(Math.min(...totalsOf(p)));
+const overNow = (p: RankBoard) => totalsOf(p).some((n) => n >= END_SCORE);
+
+/** 결과를 `see`로 보고 `worth`로 값을 매길 때 고르는 보기 */
+const rankPicks =
+  (
+    see: (
+      result: RankResult,
+      problem: RankProblem,
+      eater: number,
+    ) => RankResult,
+    worth: (result: RankResult) => number = worthOf,
+  ) =>
+  (p: RankProblem): string[] => {
+    const seen = (s: number) => see(resultFor(p, s), p, s);
+    return p.eater === undefined
+      ? namesOf(bestBy((s) => worth(seen(s))))
+      : [outcomeOf(seen(p.eater))];
+  };
+const asIs = (r: RankResult) => r;
+
+/** 100점에 가까워 보이는 점수 */
+const NEAR_END = 90;
+
+/** 순위 개념 하나를 모르는 풀이: 결과를 보는 눈이나 값을 매기는 눈 하나만 틀린다 */
+const RANK_BLIND: Record<RankConcept, (problem: RankProblem) => string[]> = {
+  // 이기며 끝나는 것과 이어지는 것을 같게 본다
+  win: rankPicks(asIs, (r) => Math.min(worthOf(r), 1)),
+  // 지며 끝나는 것과 이어지는 것을 같게 본다
+  delay: rankPicks(asIs, (r) => Math.max(worthOf(r), 1)),
+  // 남은 점수를 더하지 않고, 100점에 가까운 사람이 먹으면 끝난다고 본다
+  end: rankPicks((r, p, s) => ({
+    ...r,
+    ends: overNow(p) || (totalsOf(p)[s] as number) >= NEAR_END,
+  })),
+  // 지금 가장 낮은 사람이 그대로 이긴다고 본다
+  pass: rankPicks((r, p) => ({ ...r, first: lowestNow(p) })),
+};
+const RANK_CONCEPTS = Object.keys(RANK_BLIND) as RankConcept[];
+
+/** 「누가 먹는 것이 좋은가」에서 점수만 훑는 요령. 다른 물음에는 쓸 수 없어 아무거나 고른다 */
+const byScore =
+  (score: (p: RankProblem) => (s: number) => number) => (p: RankProblem) =>
+    p.eater === undefined ? namesOf(bestBy(score(p))) : [];
+const eatenNow = (p: RankBoard) =>
+  totalsOf(p).map((n, s) => n - (p.before[s] as number));
+const highOrLow = (p: RankProblem) => (s: number) =>
+  (totalsOf(p)[s] as number) * (lowestNow(p) === ME ? 1 : -1);
+/** 「어떻게 될까」에서 덜 셈하는 풀이. 다른 물음에는 쓸 수 없어 아무거나 고른다 */
+const byOutcome =
+  (see: (p: RankProblem, eater: number) => Partial<RankResult>) =>
+  (p: RankProblem) =>
+    p.eater === undefined
+      ? []
+      : [outcomeOf({ ...resultFor(p, p.eater), ...see(p, p.eater) })];
+const [WIN, ON, LOSE] = RANK_OUTCOMES;
+const RANK_RULES: Record<string, (p: RankProblem) => string[]> = {
+  "지난 판까지 가장 높은 사람": byScore((p) => (s) => p.before[s] as number),
+  "지금 가장 높은 사람": byScore((p) => (s) => totalsOf(p)[s] as number),
+  "지금 가장 높은 사람만 아니면 된다": byScore(
+    (p) => (s) => (totalsOf(p)[s] === Math.max(...totalsOf(p)) ? 0 : 1),
+  ),
+  "지금 가장 낮은 사람": byScore((p) => (s) => -(totalsOf(p)[s] as number)),
+  "이 판에서 가장 많이 먹은 사람": byScore(
+    (p) => (s) => eatenNow(p)[s] as number,
+  ),
+  "이 판에서 가장 적게 먹은 사람": byScore(
+    (p) => (s) => -(eatenNow(p)[s] as number),
+  ),
+  "내가 가장 낮으면 가장 높은 사람, 아니면 가장 낮은 사람": byScore(highOrLow),
+  // 위 요령을 다른 물음까지 이어 쓴 것: 내가 지금 가장 낮으면 이기며, 아니면 지며 끝난다고 본다
+  "지금 순위만 본다": (p) =>
+    p.eater === undefined
+      ? byScore(highOrLow)(p)
+      : [lowestNow(p) === ME ? WIN : LOSE],
+  "내가 가장 낮으면 이기며 끝나고, 아니면 이어진다": (p) =>
+    p.eater === undefined
+      ? byScore(highOrLow)(p)
+      : [lowestNow(p) === ME ? WIN : ON],
+  "먹는 사람이 100점에 못 미치면 이어진다": byOutcome((p, s) => ({
+    ends: (resultFor(p, s).after[s] as number) >= END_SCORE,
+  })),
+  "먹은 사람보다 내가 낮으면 이긴다": byOutcome((p, s) => {
+    const { after } = resultFor(p, s);
+    return { first: (after[ME] as number) < (after[s] as number) ? ME : s };
+  }),
+  "점수가 가장 높은 사람이 이긴다": byOutcome((p, s) => {
+    const { after } = resultFor(p, s);
+    return {
+      ends: overNow(p) || (totalsOf(p)[s] as number) >= NEAR_END,
+      first: after.indexOf(Math.max(...after)),
+    };
+  }),
+  "늘 이어진다": (p) => (p.eater === undefined ? [] : [ON]),
 };
 
 describe("순위", () => {
@@ -491,12 +590,12 @@ describe("순위", () => {
       return r && { before: r.before, taken: r.taken.map(takenOf) };
     });
     expect(reached).toEqual(
-      RANKS.map(({ data }) => ({ before: data.before, taken: data.taken })),
+      BOARDS.map(([, { before, taken }]) => ({ before, taken })),
     );
   });
 
   it("두 사람 이상이 점수 카드를 먹어 문 슛이 없고, 남은 점수를 누가 먹든 엔진이 센 점수와 같다", () => {
-    for (const { data, name } of RANKS) {
+    for (const [name, data] of BOARDS) {
       const ate = data.taken.filter((t) => t.hearts > 0 || t.queen);
       expect(ate.length, name).toBeGreaterThanOrEqual(2);
       const hearts = 13 - data.taken.reduce((n, t) => n + t.hearts, 0);
@@ -518,28 +617,22 @@ describe("순위", () => {
     }
   });
 
-  it("남은 점수를 누가 먹든 가장 낮은 사람은 하나이고, 나에게 가장 좋은 사람도 하나다", () => {
+  it("남은 점수를 누가 먹든 가장 낮은 사람은 하나이고, 정답도 하나다", () => {
     for (const { step: quiz, data, name } of RANKS) {
       for (const eater of EATERS) {
         const { after } = resultFor(data, eater);
         expect(after.filter((n) => n === Math.min(...after))).toHaveLength(1);
       }
-      expect(
-        bestBy((s) => worthOf(resultFor(data, s))),
-        name,
-      ).toEqual([bestEater(data)]);
-      expect(quiz.options[quiz.answer]).toBe(SEAT_NAMES[bestEater(data)]);
+      expect(rankPicks(asIs)(data), name).toEqual([quiz.options[quiz.answer]]);
       expect(quiz.question).toContain(`아직 ${restOf(data)}점이 남았어요.`);
     }
   });
 
   it("그 개념만 모르는 풀이는 답을 하나로 정하지 못하고, 다른 개념 하나만 모르는 풀이는 정답만 고른다", () => {
-    for (const { data, name } of RANKS)
+    for (const { step: quiz, data, name } of RANKS)
       expect(
         RANK_CONCEPTS.filter(
-          (c) =>
-            `${bestBy((s) => RANK_BLIND[c](resultFor(data, s), data))}` !==
-            `${bestEater(data)}`,
+          (c) => `${RANK_BLIND[c](data)}` !== quiz.options[quiz.answer],
         ),
         name,
       ).toEqual([data.concept]);
@@ -548,49 +641,52 @@ describe("순위", () => {
     );
   });
 
-  it("점수만 훑는 요령으로는 3분의 2를 맞히지 못하고, 틀린 보기마다 그것을 고르는 요령이 있다", () => {
-    const eatenNow = (p: RankProblem) =>
-      totalsOf(p).map((n, s) => n - (p.before[s] as number));
-    const rules: Record<string, (p: RankProblem) => (s: number) => number> = {
-      "지난 판까지 가장 높은 사람": (p) => (s) => p.before[s] as number,
-      "지금 가장 높은 사람": (p) => (s) => totalsOf(p)[s] as number,
-      "지금 가장 낮은 사람": (p) => (s) => -(totalsOf(p)[s] as number),
-      "이 판에서 가장 많이 먹은 사람": (p) => (s) => eatenNow(p)[s] as number,
-      "이 판에서 가장 적게 먹은 사람": (p) => (s) =>
-        -(eatenNow(p)[s] as number),
-    };
-    for (const [name, rule] of Object.entries(rules)) {
-      const n = sumOf(RANKS, ({ data }) =>
-        hits(bestBy(rule(data)), [...EATERS], bestEater(data) as 1),
+  it("점수나 지금 순위만 훑는 요령으로는 3분의 2를 맞히지 못한다", () => {
+    for (const [name, rule] of Object.entries(RANK_RULES)) {
+      const n = sumOf(RANKS, ({ step: quiz, data }) =>
+        hits(rule(data), quiz.options, quiz.options[quiz.answer] as string),
       );
       expect(guessMissesEnough(n, RANKS.length), `${name} ${n}`).toBe(true);
     }
-    for (const { data, name } of RANKS)
-      expect(
-        new Set([
-          bestEater(data),
-          ...Object.values(rules).flatMap((r) => bestBy(r(data))),
-        ]).size,
-        name,
-      ).toBe(EATERS.length);
   });
 
-  it("설명에 든 두 점수의 셈이 맞다", () => {
-    const eat = (now: number[], rest: number, eater: number) =>
-      now.map((n, s) => n + (s === eater ? rest : 0));
-    const ends = (list: number[]) => list.some((n) => n >= END_SCORE);
-    const mine = [49, 81, 54, 94];
-    expect(EATERS.map((s) => ends(eat(mine, 8, s)))).toEqual([
-      false,
-      false,
-      true,
-    ]);
-    const behind = [53, 91, 92, 39];
-    expect(EATERS.map((s) => ends(eat(behind, 11, s)))).toEqual([
-      true,
-      true,
-      false,
-    ]);
+  it("틀린 보기마다 그것을 고르는 이름 붙은 틀린 생각이 있다", () => {
+    for (const { step: quiz, data, name } of RANKS) {
+      const named = [
+        ...Object.values(RANK_RULES),
+        ...Object.values(RANK_BLIND),
+      ].flatMap((r) => r(data));
+      for (const option of quiz.options)
+        if (option !== quiz.options[quiz.answer])
+          expect(named, name).toContain(option);
+    }
+  });
+
+  it("설명은 함께 보이는 점수판의 점수와 결과를 말한다", () => {
+    const { lowest, behind } = RANK_EXAMPLES;
+    const facts = (board: RankBoard) => ({
+      now: totalsOf(board),
+      rest: restOf(board),
+      results: EATERS.map((s) => outcomeOf(resultFor(board, s))),
+    });
+    expect(facts(lowest)).toEqual({
+      now: [49, 81, 54, 94],
+      rest: 8,
+      results: [ON, ON, WIN],
+    });
+    expect(facts(behind)).toEqual({
+      now: [53, 91, 92, 39],
+      rest: 11,
+      results: [LOSE, LOSE, ON],
+    });
+    const text = (title: string) => {
+      const step = STEPS.find((s) => "title" in s && s.title === title);
+      return step?.kind === "explain" ? step.body.join(" ") : "";
+    };
+    for (const n of [8, 49, 78, 16, 94, 102])
+      expect(text("내 점수가 가장 낮을 때")).toContain(`${n}점`);
+    for (const n of [11, 53, 39, 91, 92, 50])
+      expect(text("내 점수가 가장 낮지 않을 때")).toContain(`${n}점`);
   });
 });
 
