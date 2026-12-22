@@ -42,6 +42,7 @@ import {
 import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
 import { countWorlds } from "./odds-exact-suite";
 import { about } from "./odds-lessons";
+import { nearestGap } from "./odds-options";
 import { layoutOf, nearestOption, shareOptionTexts } from "./odds-quiz";
 import { oppositeHit } from "./opposite-options-suite";
 import {
@@ -210,11 +211,11 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       if (asked.kind !== "share") return;
       for (const c of FRIEND_CONCEPTS) {
         const v = shareOf(scene, asked.seat, without(c, tells));
-        const [near, far] = values
-          .map((x) => Math.abs(x - v))
-          .sort((a, b) => a - b) as [number, number];
-        // 둘째로 가까운 보기는 두 배 넘게 멀다. 값의 차례를 뒤집어도 같은 보기를 고른다
-        expect(far, `${c} ${v}`).toBeGreaterThan(2 * near);
+        const near = Math.min(...values.map((x) => Math.abs(x - v)));
+        // 둘째로 가까운 보기는 2%p 넘게, 거리로는 두 배 넘게 더 멀다. 값의 차례를 뒤집어도 같은 보기를 고른다
+        expect(nearestGap(values, v), `${c} ${v}`).toBeGreaterThan(
+          Math.max(0.02, near),
+        );
       }
     },
   );

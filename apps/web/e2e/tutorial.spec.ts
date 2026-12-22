@@ -28,6 +28,7 @@ import { expect, type Page, test } from "./test";
 import {
   everyPixel,
   linesBreakAtSpaces,
+  overflowingGlue,
   renderedLines,
   suitSplits,
 } from "./word-wrap";
@@ -202,6 +203,8 @@ const SUIT_LINES: Record<string, string> = {
 /** 줄바꿈을 잴 짧은 셈식: 쪽 제목과 그 쪽의 한 문단에만 있는 식 */
 const FORMULA_LINES: Record<string, string> = {
   "남은 사람을 칸으로 셈하기": "8 ÷ 15,",
+  "넘긴 카드가 차지한 칸": "2 ÷ 10,",
+  "시작할 무늬가 없는 사람이 있을 때": "9 ÷ 19,",
 };
 
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
@@ -282,6 +285,12 @@ async function finishRecordLesson(
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
         expect(pieces(lineWords), what).toEqual(pieces(words));
+        // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
+        if (/\d [÷×+−=] \d/.test(words.join(" "))) {
+          const glue = await overflowingGlue(p, [160, 200, 240]);
+          expect(glue.checked, what).toBeGreaterThan(0);
+          expect(glue.over, what).toEqual([]);
+        }
       }
       // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
       const suitText = SUIT_LINES[step.title];

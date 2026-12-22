@@ -47,6 +47,7 @@ import {
   ODDS_STEP_DATA,
   type OddsProblem,
 } from "./odds-lessons";
+import { nearestGap } from "./odds-options";
 import {
   COMPARE_WRONG,
   compareAnswer,
@@ -169,10 +170,10 @@ describe("정답과 보기", () => {
       if (isCompare(data.asked)) return;
       for (const c of ODDS_CONCEPTS) {
         const v = shareValue(data.layout, data.asked, without(c, data.tells));
-        const [near, far] = data.values
-          .map((x) => Math.abs(x - v))
-          .sort((a, b) => a - b) as [number, number];
-        expect(far, `${c} ${v}`).toBeGreaterThan(2 * near);
+        const near = Math.min(...data.values.map((x) => Math.abs(x - v)));
+        expect(nearestGap(data.values, v), `${c} ${v}`).toBeGreaterThan(
+          Math.max(0.02, near),
+        );
       }
     },
   );
