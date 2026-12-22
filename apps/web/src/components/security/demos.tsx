@@ -1068,7 +1068,7 @@ export function KeyProofDemo() {
       const ok = await verifyKeys(g, st, proof);
       if (!ok) culprit = p.id;
       lines.push(
-        `${MP_PEOPLE[p.id]}: 열쇠 ${short(key)} 공개, 증명 a=${proof.a.slice(0, 6)}… z=${proof.z.slice(0, 6)}… → ${ok ? "맞음 ✓" : "맞지 않음 ✗"}`,
+        `${MP_PEOPLE[p.id]}: 열쇠 ${short(key)} 공개, 증명 a=${proof.a.slice(0, 6)}… z=${proof.z.slice(0, 6)}… → ${ok ? "맞음\u00a0✓" : "맞지 않음\u00a0✗"}`,
       );
     }
     const cheolsu = state.parties[1] as Party;
