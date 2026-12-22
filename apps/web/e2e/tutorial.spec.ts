@@ -198,8 +198,10 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    // 「한눈에 정리」 쪽에는 표가 없다
-    if ("record" in step && step.record) await recordFits(page, what);
+    // 「한눈에 정리」 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
+    if (step.kind === "explain" && step.title === "한눈에 정리")
+      await expect(page.locator("[data-trick-record]")).toHaveCount(0);
+    else await recordFits(page, what);
     if (step.kind === "explain") {
       await expect(
         page.getByRole("heading", { name: step.title }),
