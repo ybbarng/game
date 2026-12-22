@@ -81,25 +81,6 @@ export const VOID_GAMES = {
       "DA DQ DK D9",
     ],
   },
-  staysB: {
-    direction: "none",
-    hands: [
-      "CQ S4 D6 HJ CA S7 D4 S2 HQ S3 H10 DQ C3",
-      "SJ C8 H5 D9 H3 D5 H7 SK S8 H8 H6 H2 HK",
-      "C2 C10 S9 C9 S5 C6 SA DJ H9 SQ D10 S10 C4",
-      "C5 DA CJ CK C7 D8 D3 S6 D7 DK H4 HA D2",
-    ],
-    tricks: [
-      "C2 CK CA C8",
-      "S2 S8 S5 S6",
-      "SK SQ D2 S7",
-      "SJ S10 HA S4",
-      "HK H9 H4 HQ",
-      "H2 SA CJ HJ",
-      "C3 H3 C4 C7",
-      "D3 DQ D9 DJ",
-    ],
-  },
   moreA: {
     direction: "across",
     hands: [
@@ -117,15 +98,22 @@ export const VOID_GAMES = {
       "D6 D5 D4 DA",
     ],
   },
-  moreB: {
-    direction: "none",
+  later: {
+    direction: "across",
     hands: [
-      "HA S7 C4 S6 D9 SA H8 S9 DQ HJ H4 H7 D5",
-      "S5 D7 D10 D6 H5 D4 H3 C2 H10 C8 CA CQ S2",
-      "D2 DA HQ C5 DK S8 C10 H9 D3 DJ H2 H6 C3",
-      "CJ SJ SQ C6 C9 S10 S4 SK C7 D8 HK CK S3",
+      "H3 S10 DQ HJ H5 C10 D7 S3 S6 SK DA C4 HA",
+      "SQ D2 C8 CA C7 D10 D8 H4 DJ H9 SA D3 CK",
+      "DK C9 HQ S5 H6 C2 H2 SJ S9 CJ HK S2 C3",
+      "H7 D6 D4 C6 H10 S4 CQ S7 D5 S8 D9 C5 H8",
     ],
-    tricks: ["C2 C3 CK C4", "S3 SA S5 S8", "S6 S2 DA S4", "S7 H3 DK SK"],
+    passes: ["HA DA HJ", "D2 D3 H4", "HK DK HQ", "CQ H10 D9"],
+    tricks: [
+      "C2 C6 C4 C7",
+      "CA CJ C5 C10",
+      "C8 C3 D2 SK",
+      "D8 DA D6 DK",
+      "S2 S8 S6 SQ",
+    ],
   },
   choiceA: {
     direction: "across",

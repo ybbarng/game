@@ -57,7 +57,8 @@ export const without = (
 export type VoidAsked =
   | { kind: "who"; suit: Suit }
   | { kind: "what"; seat: number }
-  | { kind: "has"; seat: number; suit: Suit }
+  /** `won`: 그 사람이 그 무늬가 든 턴을 먹은 턴 번호. 물음이 이것을 말해 준다 */
+  | { kind: "has"; seat: number; suit: Suit; won?: number }
   | { kind: "card"; card: Card }
   | { kind: "dump"; seat: number; suit: Suit; card: Card };
 
@@ -219,6 +220,8 @@ export function voidValue(
     case "what":
       return SUIT_ORDER.filter((s) => lacks(scene, asked.seat, s, knows));
     case "has":
+      // 먹은 카드가 손에 들어온다고 여긴다
+      if (asked.won && !knows.has("stays")) return "yes";
       return hasSuit(scene, asked.seat, asked.suit, knows);
     case "card":
       return holders(scene, asked.card, knows);

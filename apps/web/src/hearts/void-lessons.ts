@@ -296,6 +296,11 @@ function hasLine(
   if (has === "no") {
     const misses = missesOf(scene, seat, suit);
     if (countedOut(scene, suit)) return countLine(scene, suit);
+    const before = scene.record.tricks.findIndex((t) =>
+      t.plays.some((p) => p.seat === seat && suitOf(p.card) === suit),
+    );
+    if (tells.length === 0 && before >= 0)
+      return `${topic(nameOf(seat))} ${before + 1}턴에는 ${suitObj(s)} 따라 냈어요. 하지만 ${missLines(misses)} 그때부터 ${nameOf(seat)}에게는 ${suitSubj(s)} 없어요.`;
     return join([
       `${missLines(misses)} ${nameOf(seat)}에게는 ${suitSubj(s)} 없어요.`,
       tells.includes("follow") ? staysLine(scene, misses) : "",
@@ -374,6 +379,11 @@ export function explainOf(
     case "what":
       return whatLine(scene, asked.seat, tells);
     case "has":
+      if (asked.won) {
+        const s = suitSubj(symbol(asked.suit));
+        const miss = missesOf(scene, asked.seat, asked.suit)[0] as Miss;
+        return `먹은 카드는 옆에 모아 두고 손에 넣지 않아요. ${miss.turn}턴에 ${s} 한 장도 없었으니, ${asked.won}턴에 ${suitObj(symbol(asked.suit))} 먹었어도 ${nameOf(asked.seat)}에게는 ${s} 없어요.`;
+      }
       return hasLine(scene, asked.seat, asked.suit, tells);
     case "card":
       return cardLine(scene, asked.card);
@@ -389,13 +399,28 @@ const TELL_TEXT: Partial<Record<VoidConcept, string>> = {
   counted: "13장이 모두 보인 무늬는 다른 세 사람에게 없어요.",
 };
 
-function questionOf(asked: VoidAsked): string {
+/** 없는 무늬가 든 턴을 먹은 사람을 묻는 물음. 따라 내지 않은 턴과 먹은 턴을 말해 주고, 먹은 카드가 손에 들어오는지만 남긴다 */
+function wonQuestion(
+  scene: HeartsScene,
+  { seat, suit }: { seat: number; suit: Suit },
+  won: number,
+): string {
+  const miss = missesOf(scene, seat, suit)[0] as Miss;
+  const cards = inSuit(
+    (scene.record.tricks[won - 1]?.plays ?? []).map((p) => p.card),
+    suit,
+  );
+  return `${topic(nameOf(seat))} ${miss.turn}턴에 ${suitSubj(symbol(suit))} 없어서 ${obj(cardLabel(miss.card))} 버렸고, ${won}턴에는 ${subj(cardList(cards))} 든 턴을 먹었어요. 지금 ${nameOf(seat)}에게 ${suitSubj(`**${symbol(suit)}**`)} 있을까요?`;
+}
+
+function questionOf(scene: HeartsScene, asked: VoidAsked): string {
   switch (asked.kind) {
     case "who":
       return `**${suitSubj(symbol(asked.suit))} 없는 것이 확실한 사람**은 누구일까요?`;
     case "what":
       return `${nameOf(asked.seat)}에게 **없는 것이 확실한 무늬**는 무엇일까요?`;
     case "has":
+      if (asked.won) return wonQuestion(scene, asked, asked.won);
       return `${nameOf(asked.seat)}에게 ${suitSubj(`**${symbol(asked.suit)}**`)} 있을까요?`;
     case "card":
       return `${topic(`**${cardLabel(asked.card)}**`)} 아직 나오지 않았어요. 누가 쥐고 있을 수 있을까요?`;
@@ -432,19 +457,26 @@ export const VOID_PROBLEMS = {
   follow: [
     problem("followA", 8, "follow", { kind: "who", suit: "S" }),
     problem("followB", 6, "follow", { kind: "what", seat: 3 }),
-    problem("staysA", 6, "stays", { kind: "who", suit: "S" }, "follow"),
-    problem("staysB", 8, "stays", { kind: "what", seat: 3 }, "follow"),
+    problem(
+      "staysA",
+      6,
+      "stays",
+      { kind: "has", seat: 2, suit: "S", won: 5 },
+      "follow",
+    ),
   ],
   unsure: [
     problem("moreA", 5, "more", { kind: "has", seat: 1, suit: "C" }),
-    problem("moreB", 4, "more", { kind: "has", seat: 2, suit: "D" }),
+    problem("later", 5, "follow", { kind: "has", seat: 3, suit: "C" }),
     problem("choiceB", 7, "choice", { kind: "what", seat: 3 }),
     problem("choiceA", 5, "choice", { kind: "card", card: "SQ" }),
     problem("firstTurn", 4, "choice", { kind: "has", seat: 1, suit: "H" }),
   ],
-  whole: [
+  counted: [
     problem("countedA", 6, "counted", { kind: "who", suit: "S" }),
     problem("countedB", 8, "counted", { kind: "what", seat: 2 }),
+  ],
+  hearts: [
     problem("unbrokenB", 7, "unbroken", { kind: "who", suit: "S" }),
     problem("broken", 5, "broken", { kind: "what", seat: 2 }),
     problem("unbrokenA", 9, "unbroken", { kind: "what", seat: 3 }),
@@ -511,8 +543,11 @@ function quizStep(problem: VoidProblem): Step {
   const step: Step = {
     kind: "quiz",
     question: join([
-      ...tells.map((c) => TELL_TEXT[c] ?? ""),
-      questionOf(asked),
+      // 먹은 턴을 묻는 물음은 규칙 대신 그 사람에게 있었던 일로 알려 준다
+      ...(asked.kind === "has" && asked.won
+        ? []
+        : tells.map((c) => TELL_TEXT[c] ?? "")),
+      questionOf(scene, asked),
     ]),
     record: scene.record,
     options,
@@ -551,7 +586,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "없다고 할 수 없는 때",
       body: [
-        "무늬를 따라 냈다고 해서 **그 무늬가 더 있다는 뜻은 아니에요.** 이 판의 4턴에 서연은 ♣5를 냈어요. 그 카드가 마지막이었을 수도 있고 더 있을 수도 있어요.",
+        "무늬를 따라 냈다고 해서 **그 무늬가 더 있다는 뜻은 아니에요.** 이 판의 4턴에 서연은 ♣5를 냈어요. 그 카드가 마지막이었을 수도 있고 더 있을 수도 있어요. 그 뒤에 따라 내지 않으면 그때 없다고 알게 돼요.",
         "다른 무늬 턴에 버린 카드도 같아요. 지호는 2턴에 ◆3을 버리고 3턴에 ◆A를 냈지만, ◆가 더 있는지는 이 표로 알 수 없어요.",
         "하트나 ♠Q를 **버리지 않았다고 해서 없다는 뜻도 아니에요.** 어떤 카드를 버릴지는 스스로 골라요. 지호는 2턴에 ◆3을 버렸지만, 하트가 있는데 아껴 두었을 수도 있어요.",
         "첫 턴에는 하트와 ♠Q를 버릴 수 없어요. 그래서 첫 턴에 다른 카드를 버린 것을 보고 하트가 없다고 하면 안 돼요.",
@@ -561,17 +596,25 @@ function buildSteps(): Step[] {
     ...VOID_PROBLEMS.unsure.map(quizStep),
     {
       kind: "explain",
-      title: "한꺼번에 알게 되는 때",
+      title: "13장이 모두 보인 무늬",
       body: [
-        "따라 내지 않은 기록이 없어도 알 수 있는 때가 있어요. 먼저 **13장이 모두 보인 무늬**예요. 나온 것과 내 손에 있는 것을 더해 13장이면 다른 세 사람에게는 없어요.",
+        "모두 따라 냈어도 없는 무늬를 알 수 있는 때가 있어요. 한 무늬는 13장이니, 나온 것과 내 손에 있는 것을 더해 **13장이면 다른 세 사람에게는 그 무늬가 없어요.**",
         `이 판을 볼게요. ${countLine(late, "C")}`,
-        "다음은 **하트가 깨지기 전에 하트로 시작한 사람**이에요. 하트가 깨지기 전에는 선일 때 하트를 낼 수 없지만, 손에 하트만 남았으면 낼 수 있어요. 그래서 이 사람에게는 ♣·◆·♠가 모두 없어요.",
-        "이 판의 7턴에 지호가 ♥3으로 시작했어요. 그 전에는 하트가 한 장도 나오지 않았으니, 지호 손에는 하트만 있어요.",
-        "하트가 이미 깨진 뒤에는 누구나 하트로 시작할 수 있어요. 그때 하트로 시작한 것으로는 없는 무늬를 알 수 없어요.",
       ],
       record: late.record,
     },
-    ...VOID_PROBLEMS.whole.map(quizStep),
+    ...VOID_PROBLEMS.counted.map(quizStep),
+    {
+      kind: "explain",
+      title: "하트로 시작한 사람",
+      body: [
+        "하트가 깨지기 전에는 선일 때 하트를 낼 수 없지만, 손에 하트만 남았으면 낼 수 있어요. 그래서 **하트가 깨지기 전에 하트로 시작한 사람에게는 ♣·◆·♠가 모두 없어요.**",
+        "이 판의 7턴에 지호가 ♥3으로 시작했어요. 그 전에는 하트가 한 장도 나오지 않았으니, 지호 손에는 하트만 있어요.",
+        "**하트가 이미 깨진 뒤에 하트로 시작한 것으로는 아무것도 알 수 없어요.** 그때는 다른 무늬가 있어도 하트로 시작할 수 있어요. 하트로 시작한 사람을 보면, 그 전에 하트가 나왔는지부터 봐요.",
+      ],
+      record: late.record,
+    },
+    ...VOID_PROBLEMS.hearts.map(quizStep),
     {
       kind: "explain",
       title: "못 본 카드를 쥔 사람",

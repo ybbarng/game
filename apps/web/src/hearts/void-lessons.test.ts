@@ -182,6 +182,58 @@ describe("문제가 가르치는 개념", () => {
     },
   );
 
+  it.each(
+    EACH.filter(
+      ([, { data }]) =>
+        data.tells.length > 0 && !(data.asked.kind === "has" && data.asked.won),
+    ),
+  )(
+    "%s: 물음이 알려 준 규칙만 따라 해서는 정답이 나오지 않는다",
+    (_n, { step: s, data: { scene, asked, tells } }) => {
+      // 틀린 생각은 하지 않지만(없다고 넘겨짚지 않는다) 가르치는 규칙은 물음의 것만 아는 사람
+      const told = new Set([
+        ...tells,
+        ...(["stays", "more", "choice", "broken"] as const),
+      ]);
+      expect(voidOption(asked, voidValue(scene, asked, told))).not.toBe(
+        s.options[s.answer],
+      );
+    },
+  );
+
+  it("먹은 카드가 손에 들어오는지 묻는 문제는 물음이 먹은 턴을 말한다", () => {
+    const stays = QUIZZES.filter((q) => q.data.concept === "stays");
+    expect(stays).toHaveLength(1);
+    for (const { step: s, data } of stays) {
+      if (data.asked.kind !== "has" || !data.asked.won)
+        throw new Error("먹은 턴을 말하지 않는 물음");
+      const { suit, seat, won } = data.asked;
+      const trick = data.scene.record.tricks[won - 1];
+      expect(trick?.winner).toBe(seat);
+      expect(trick?.plays.some((p) => p.card.startsWith(suit))).toBe(true);
+      expect(s.question).toMatch(
+        new RegExp(`${won}턴에는 .+ 든 턴을 먹었어요`),
+      );
+    }
+  });
+
+  it("있는지 묻는 문제의 정답에 있다·없다·모른다가 모두 두 번 넘게 나오고, 한 묶음이 같은 답만 되풀이하지 않는다", () => {
+    const has = QUIZZES.filter((q) => q.data.asked.kind === "has");
+    for (const answer of ["꼭 있어요", "꼭 없어요", "알 수 없어요"])
+      expect(
+        has.filter((q) => q.step.options[q.step.answer] === answer).length,
+        answer,
+      ).toBeGreaterThanOrEqual(2);
+    for (const [group, problems] of Object.entries(VOID_PROBLEMS))
+      for (const kind of ["has", "dump"]) {
+        const answers = problems
+          .filter((p) => p.asked.kind === kind)
+          .map((p) => exactAnswer(p.game, p.asked));
+        if (answers.length > 1)
+          expect(new Set(answers).size, `${group} ${kind}`).toBeGreaterThan(1);
+      }
+  });
+
   it("개념을 모두 묻고, 한 판은 한 문제에만 쓴다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
       new Set(VOID_CONCEPTS),
