@@ -139,21 +139,21 @@ function quizStep(problem: EndProblem): Step {
 /** 네 손이 보이는 판에서 첫 카드를 고르는 퀴즈 쪽. 고른 카드마다 판 끝까지의 표와 까닭을 보인다. 「문 슛 막기」도 쓴다 */
 export function openQuizStep<P extends EndScene & Pick<EndProblem, "why">>(
   problem: P,
-  questionOf: (problem: P) => string,
-  resultLine: (game: HeartsGame, end: MatchState) => string,
+  ask: (problem: P) => string,
+  tellResult: (game: HeartsGame, end: MatchState) => string,
 ): Step {
   const { game, lines, why, answer } = problem;
   const moves = Object.keys(lines) as Card[];
   const at = moves.indexOf(answer as Card);
   // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(tutorial/lazy-lesson.ts). 그때 판을 두지 않게, 판이
   // 있어야 하는 물음·표·풀이는 그 쪽을 그릴 때 만든다
-  const question = once(() => questionOf(problem));
+  const question = once(() => ask(problem));
   const record = once(() => openRecord(game));
   const outcomes = once(() =>
     moves.map((m) => {
       const end = playedOut(game, lines[m] as string);
       return {
-        text: `${why[m]} ${resultLine(game, end)}`,
+        text: `${why[m]} ${tellResult(game, end)}`,
         record: lineRecord(game, end),
       };
     }),
