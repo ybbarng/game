@@ -670,8 +670,9 @@ export function HeartsTable({
                     title={`${directionLabel(view.direction)}(${seatName(passTo)})에게 넘길 카드 ${decision.count}장`}
                   >
                     <p className="text-center text-xs opacity-70">
-                      <SuitText text="높은 카드, ♠Q·♠A·♠K, 높은 하트를 넘기면 좋아요." />{" "}
-                      ({passPick.length}/{decision.count})
+                      <RichText
+                        text={`높은 카드, ♠Q·♠A·♠K, 높은 하트를 넘기면 좋아요. (${passPick.length}/${decision.count})`}
+                      />
                     </p>
                     <ActionButton
                       disabled={passPick.length !== decision.count}
@@ -842,7 +843,7 @@ function RoundPanel({
           🌙 {seatName(view.moonShooter)}의 문 슛!
         </p>
       )}
-      <table className="w-full text-center text-sm tabular-nums">
+      <table className="wrap-normal w-full text-center text-sm tabular-nums">
         <thead>
           <tr className="text-xs opacity-60">
             <th />
@@ -856,7 +857,7 @@ function RoundPanel({
               key={seat}
               className={cn(seat === view.seat && "font-bold text-amber-200")}
             >
-              <td className="text-left">{seatName(seat)}</td>
+              <td className="wrap-anywhere text-left">{seatName(seat)}</td>
               {!retired && (
                 <td className={cn((points[seat] ?? 0) > 0 && "text-red-300")}>
                   +{points[seat] ?? 0}

@@ -8,6 +8,7 @@ import { goalLabel } from "@/game/terms";
 
 import { SuitText } from "../SuitText";
 import { TermQuestion } from "../TermHint";
+import { RichText } from "../tutorial/RichText";
 
 import { ActionButton, KirudaPicker, Panel, ScoreStepper } from "./common";
 
@@ -45,7 +46,7 @@ export function ElectionPanel({
   return (
     <Panel title="공약을 정하세요" term="goal">
       <p className="text-center text-sm opacity-80">
-        <SuitText
+        <RichText
           text={
             current && view.election.bidder !== null
               ? `지금 최고: ${seatName(view.election.bidder)} ${goalLabel(current, view.rules.playerCount)}`
@@ -53,7 +54,8 @@ export function ElectionPanel({
           }
         />
       </p>
-      <div className="panel-pair flex flex-col gap-3">
+      {/* 낮은 화면에서 나란히 놓일 때, 폭이 모자라면(320px) 무늬와 수를 두 줄로 나눈다 */}
+      <div className="panel-pair flex flex-col flex-wrap gap-3">
         <KirudaPicker
           value={kiruda}
           enabled={hasBid}
@@ -71,7 +73,7 @@ export function ElectionPanel({
         )}
       </div>
       <p className="panel-aside text-center text-xs opacity-60">
-        <SuitText
+        <RichText
           text={
             reachable
               ? `도움말: 지금 손에 든 카드라면 ${goalLabel(
