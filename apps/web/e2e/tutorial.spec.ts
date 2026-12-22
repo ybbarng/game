@@ -9,7 +9,9 @@ import {
   FRIEND_QUIZ_PICKS,
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
+import { countLesson } from "../src/tutorial/count-lessons";
 import { expect, type Page, test } from "./test";
+import { linesBreakAtSpaces } from "./word-wrap";
 
 const RULES = presetRules("standard5");
 
@@ -70,7 +72,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await page.clock.install();
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await expect(page.getByText("0/10")).toBeVisible();
+  await expect(page.getByText("0/11")).toBeVisible();
 
   // 1단원: 설명 세 쪽과 퀴즈 두 개. 위쪽 막대는 다섯 쪽 가운데 지금 쪽만큼 찬다
   await page.getByRole("button", { name: /마이티는 어떤 게임/ }).click();
@@ -88,7 +90,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("1/10")).toBeVisible();
+  await expect(page.getByText("1/11")).toBeVisible();
 
   // 2단원: 틀리면 다시 풀고, 미션은 실패하면 다시 한다.
   await page.getByRole("button", { name: /턴 이기기/ }).click();
@@ -131,7 +133,83 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("2/10")).toBeVisible();
+  await expect(page.getByText("2/11")).toBeVisible();
+});
+
+/** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
+async function recordFits(page: Page, what: string) {
+  const spilled = await page.locator("[data-trick-record]").evaluate((box) => {
+    const out: string[] = [];
+    for (const cell of box.querySelectorAll("td, th")) {
+      const c = cell.getBoundingClientRect();
+      // 글자마다 상자를 잰다. 화면 읽기용 글(sr-only)은 자리를 차지하지 않아 뺀다
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest(".sr-only")) continue;
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        const t = text.getBoundingClientRect();
+        if (t.left < c.left - 0.5 || t.right > c.right + 0.5)
+          out.push(node.textContent ?? "");
+      }
+    }
+    if (document.documentElement.scrollWidth > window.innerWidth)
+      out.push("화면 가로 넘침");
+    return out;
+  });
+  expect(spilled, what).toEqual([]);
+}
+
+test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 열네 문제를 풀어 단원을 마친다", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  if (info.project.name === "phone-portrait")
+    await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+  await page.getByRole("button", { name: /남은 카드 세기/ }).click();
+  for (const [i, step] of countLesson().steps.entries()) {
+    const what = `${i + 1}쪽`;
+    await expectLessonPage(page, i + 1);
+    await recordFits(page, what);
+    if (step.kind === "explain") {
+      await expect(
+        page.getByRole("heading", { name: step.title }),
+      ).toBeVisible();
+      for (const p of await page.locator("main p").all()) {
+        const { words, lineWords } = await linesBreakAtSpaces(p);
+        // 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고 견준다
+        const pieces = (ws: string[]) =>
+          ws
+            .flatMap((w) => w.split(/(?<=·)/))
+            .map((w) => w.replace(/[♠◆♥♣]/g, ""))
+            .filter(Boolean);
+        expect(pieces(lineWords), what).toEqual(pieces(words));
+      }
+    }
+    await page.screenshot({
+      path: `test-results/count-${String(i + 1).padStart(2, "0")}-${info.project.name}.png`,
+      fullPage: true,
+    });
+    if (step.kind === "quiz") {
+      await page
+        .getByRole("button", {
+          name: step.options[step.answer] as string,
+          exact: true,
+        })
+        .click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await recordFits(page, `${what} 풀이`);
+      if (i === 2)
+        await page.screenshot({
+          path: `test-results/count-solved-${info.project.name}.png`,
+          fullPage: true,
+        });
+    }
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
 });
 
 /** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */
