@@ -474,7 +474,18 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
   "남은 것보다 모두 낮다": [
     new RegExp(`${C}[은는] 남은 ${SUIT}보다 모두 낮은 카드`, "g"),
     ({ cards: [a], suit }, r) =>
-      suitOf(a as Card) === suit && isLow(r.state, a as Card),
+      suitOf(a as Card) === suit &&
+      r.state.hands[ME]?.includes(a as Card) === true &&
+      isLow(r.state, a as Card),
+  ],
+  "이어서 견준 내 카드가 낮다": [
+    new RegExp(`, 내 ${C}[은는] ${N}의 ${C}보다 낮은 카드`, "g"),
+    ({ cards: [a, b], seat }, r) =>
+      r.state.hands[ME]?.includes(a as Card) === true &&
+      r.state.hands[seat]?.includes(b as Card) === true &&
+      suitOf(a as Card) === suitOf(b as Card) &&
+      rankPower(a as Card) < rankPower(b as Card) &&
+      isLow(r.state, a as Card),
   ],
   "두 장이 모두 높다·낮다": [
     new RegExp(
@@ -482,6 +493,7 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
       "g",
     ),
     ({ text, cards }, r) =>
+      new Set(cards).size === 2 &&
       cards.every(
         (c) =>
           r.state.hands[ME]?.includes(c) === true &&
@@ -731,6 +743,12 @@ describe("풀이 글이 판과 맞다", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("보기의 풀이는 고른 그 카드 이야기로 시작한다", () => {
+    for (const { data, name } of QUIZZES)
+      for (const [card, text] of Object.entries(data.why))
+        expect(saidIn(text).cards[0], name).toBe(card);
+  });
+
   it("글에 나온 카드와 문장은 모두 위에서 견준다", () => {
     // 표를 읽는 법과 내가 선이라는 말은 수순과 견줄 것이 없다
     const plain = /\| (이 판은 내가 선이에요|왼쪽 숫자는 [^.]*)\.$/;
@@ -747,6 +765,15 @@ describe("설명", () => {
       expect(text.endsWith(` ${pointsLine(state, card)}`), name).toBe(true);
     for (const [title, [, cards]] of Object.entries(EXPLAINED))
       expect(toldOn(title), title).toHaveLength(cards.length);
+  });
+
+  it("1단원의 버리는 차례대로 ♠Q와, ♠Q가 나오기 전의 ♠A·♠K를 먼저 버리라고 한다", () => {
+    expect(bodyOf("낮은 카드는 남겨요").join(" ")).toContain(
+      "손에 ♠Q가 있거나, ♠Q가 아직 나오지 않았는데 ♠A나 ♠K가 있으면",
+    );
+    expect(bodyOf("한눈에 정리").join(" ")).toContain(
+      "♠Q와, ♠Q가 나오기 전의 ♠A·♠K는 이보다 먼저 버려요.",
+    );
   });
 });
 
