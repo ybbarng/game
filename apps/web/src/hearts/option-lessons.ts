@@ -10,8 +10,9 @@ import {
   optionChoices,
 } from "./option-quiz";
 import {
+  boardFrom,
+  type FourSeats,
   type ScoreBoard,
-  type ScoreRow,
   signedPoints,
   type Taken,
 } from "./score-quiz";
@@ -24,18 +25,12 @@ type Step = HeartsLesson["steps"][number];
 
 const NONE: Taken = { hearts: 0, queen: false };
 const ALL: Taken = { hearts: 13, queen: true };
-const eaten = (...taken: Taken[]) =>
-  taken.map((t) => ({ taken: t })) as unknown as ScoreBoard;
-const withBefore = (
-  board: readonly ScoreRow[],
-  before: readonly number[],
-): ScoreBoard =>
-  board.map((row, i) => ({
-    ...row,
-    before: before[i] as number,
-  })) as unknown as ScoreBoard;
-const totals = (after: readonly number[]) =>
-  after.map((score) => ({ after: score })) as unknown as ScoreBoard;
+const eaten = (...seats: FourSeats<Taken>) =>
+  boardFrom(seats, (taken) => ({ taken }));
+const withBefore = (board: ScoreBoard, before: FourSeats<number>) =>
+  boardFrom(board, (row, seat) => ({ ...row, before: before[seat] as number }));
+const totals = (seats: FourSeats<number>) =>
+  boardFrom(seats, (after) => ({ after }));
 
 export type OptionGroup =
   | "pass"
@@ -194,7 +189,7 @@ export const OPTION_PROBLEMS: Record<OptionGroup, readonly OptionProblem[]> = {
       asked: {
         kind: "sum",
         board: withBefore(
-          [-26, 0, 0, 0].map((points) => ({ points })),
+          boardFrom([-26, 0, 0, 0], (points) => ({ points })),
           [14, 22, 15, 27],
         ),
       },
@@ -392,7 +387,7 @@ function explainOption({ asked, concept }: OptionProblem, right: string) {
     case "jackMoonOther":
       return `민준이 하트 13장과 스페이드 Q를 모두 먹었으니 다이아몬드 J가 없어도 문 슛이에요. 나는 26점을 받고, 다이아몬드 J를 먹었으니 10점을 빼요. 26 − 10 = ${copula(right)}.`;
     case "jackMoonMine":
-      return `내가 문 슛을 했으니 하트와 스페이드 Q는 0점으로 세요. 다이아몬드 J도 먹었으니 거기서 10점을 빼요. 0 − 10 = ${copula(right)}.`;
+      return `내가 문 슛을 했으니 하트와 스페이드 Q로 받는 점수는 0점이에요. 다이아몬드 J도 먹었으니 거기서 10점을 빼요. 0 − 10 = ${copula(right)}.`;
     case "endShort": {
       const top = Math.max(...(board ?? []).map((row) => row.after ?? 0));
       return `내 점수가 ${ro(signedPoints(top))} 50점을 넘었어요. 100점에 못 미쳐도 이 게임은 여기서 끝나요. 점수가 가장 낮은 민준이 이겨요.`;
@@ -442,7 +437,7 @@ export const optionLesson = (): HeartsLesson => ({
       body: [
         "하트는 모이는 사람들마다 규칙이 조금씩 달라요. 이 사이트에서는 하트 첫 화면의 **옵션**에서 규칙을 바꿀 수 있어요.",
         "지금까지 배운 규칙은 윈도우에 들어 있던 하트의 규칙이에요. 이것을 **기본 규칙**이라고 할게요.",
-        "바꿀 수 있는 것은 카드 넘기기, 하트 깨기, 첫 턴에 낼 수 있는 카드, 문 슛, 다이아몬드 J, 게임이 끝나는 점수예요.",
+        "바꿀 수 있는 것은 카드 넘기기, 하트 깨기, 스페이드 Q가 나와도 하트가 깨지는지, 첫 턴에 낼 수 있는 카드, 문 슛, 다이아몬드 J, 게임이 끝나는 점수예요.",
         "하나를 바꿔도 나머지는 기본 규칙 그대로예요. 하나씩 볼게요.",
       ],
     },
@@ -472,7 +467,8 @@ export const optionLesson = (): HeartsLesson => ({
       body: [
         "기본 규칙에서는 스페이드 Q가 나와도 하트가 깨지지 않아요. 하트가 나와야 깨져요.",
         "이 옵션을 켜면 하트와 스페이드 Q 가운데 **하나만 나와도** 하트가 깨져요. 다음 턴부터는 하트로 시작할 수 있어요.",
-        "누군가 스페이드 Q를 손에 쥐고 있기만 하면 깨진 것이 아니에요. 판에 나와야 해요.",
+        "누군가 스페이드 Q를 손에 쥐고 있는 것만으로는 깨지지 않아요. 그 카드를 내야 깨져요.",
+        "하트 깨기를 끈 게임에서는 처음부터 하트로 시작할 수 있으니, 이 옵션을 켜도 달라지는 것이 없어요.",
       ],
     },
     ...quizzes("queen"),
@@ -500,7 +496,7 @@ export const optionLesson = (): HeartsLesson => ({
       kind: "explain",
       title: "문 슛: 없음",
       body: [
-        "**「없음」**으로 바꾸면 하트 13장과 스페이드 Q를 모두 먹어도 역전이 일어나지 않아요. 여느 판처럼 저마다 먹은 만큼 점수를 받아요.",
+        "**「없음」**으로 바꾸면 하트 13장과 스페이드 Q를 모두 먹어도 문 슛으로 치지 않아요. 여느 판처럼 저마다 먹은 만큼 점수를 받아요.",
       ],
     },
     ...quizzes("moonOff"),
@@ -530,6 +526,7 @@ export const optionLesson = (): HeartsLesson => ({
         "기본 규칙에서는 판이 끝났을 때 누군가 100점 이상이면 게임이 끝나요.",
         "이 점수를 **50점**이나 **150점**으로 바꿀 수 있어요. 50점이면 게임이 짧아지고, 150점이면 길어져요.",
         "점수가 가장 낮은 사람이 이기는 것은 그대로예요.",
+        "바꿀 수 있는 규칙은 여기까지예요. 다음 단원부터는 다시 기본 규칙으로 배워요.",
       ],
     },
     ...quizzes("end"),

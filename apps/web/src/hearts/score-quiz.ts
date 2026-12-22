@@ -33,7 +33,16 @@ export interface ScoreRow {
 }
 
 /** 자리 차례(나, 민준, 서연, 지호) */
-export type ScoreBoard = readonly [ScoreRow, ScoreRow, ScoreRow, ScoreRow];
+export type ScoreBoard = FourSeats<ScoreRow>;
+
+/** 자리마다 하나씩, 넷 */
+export type FourSeats<T> = readonly [T, T, T, T];
+
+/** 네 자리의 값으로 표를 만든다. 자리가 넷이 아니면 타입이 막는다 */
+export const boardFrom = <T>(
+  [me, left, across, right]: FourSeats<T>,
+  row: (value: T, seat: number) => ScoreRow,
+): ScoreBoard => [row(me, 0), row(left, 1), row(across, 2), row(right, 3)];
 
 export const END_SCORE = 100;
 const MOON = 26;

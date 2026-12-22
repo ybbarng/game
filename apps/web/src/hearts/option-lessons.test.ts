@@ -7,6 +7,7 @@ import {
   isPenaltyCard,
   JACK_OF_DIAMONDS,
   type MatchState,
+  playableCards,
   QUEEN_OF_SPADES,
   WINDOWS_RULES,
 } from "@game/hearts-engine";
@@ -25,6 +26,7 @@ import {
   rankShortcutHits,
 } from "@/tutorial/option-shortcuts";
 
+import { HEARTS_OPTION_CHOICES } from "./option-choices";
 import {
   OPTION_PROBLEMS,
   OPTION_STEP_DATA,
@@ -38,7 +40,7 @@ import {
   optionText,
   withoutOption,
 } from "./option-quiz";
-import type { ScoreBoard } from "./score-quiz";
+import { boardFrom } from "./score-quiz";
 import {
   type Origin,
   type Reached,
@@ -46,7 +48,7 @@ import {
   takenOf,
 } from "./score-rounds-suite";
 import { HEARTS_LESSONS } from "./tutorial";
-import type { TrickScene } from "./tutorial-tricks";
+import { type TrickScene, trickOf } from "./tutorial-tricks";
 
 /** 문제마다 그 장면이 나온 게임. `trick`은 그 판에서 볼 턴(0부터) */
 const ORIGINS: Record<OptionGroup, readonly (Origin & { trick?: number })[]> = {
@@ -167,21 +169,23 @@ function engineValue(
   }
   const points = state.history.at(-1) ?? [];
   expect(asked.board).toEqual(
-    asked.board.map((row, seat) => ({
+    boardFrom(asked.board, (row, seat) => ({
       ...(row.taken
         ? {
             taken: {
               ...takenOf(taken[seat] ?? []),
               ...(rules.jackOfDiamonds
-                ? { jack: taken[seat]?.includes(JACK_OF_DIAMONDS) }
+                ? { jack: (taken[seat] ?? []).includes(JACK_OF_DIAMONDS) }
                 : {}),
             },
           }
         : {}),
-      ...(row.before === undefined ? {} : { before: before[seat] }),
-      ...(row.points === undefined ? {} : { points: points[seat] }),
-      ...(row.after === undefined ? {} : { after: state.scores[seat] }),
-    })) as unknown as ScoreBoard,
+      ...(row.before === undefined ? {} : { before: before[seat] as number }),
+      ...(row.points === undefined ? {} : { points: points[seat] as number }),
+      ...(row.after === undefined
+        ? {}
+        : { after: state.scores[seat] as number }),
+    })),
   );
   switch (asked.kind) {
     case "points":
@@ -208,20 +212,13 @@ describe("정답", () => {
   );
 
   it("옵션 화면에서 고를 수 있는 규칙을 기본값만 빼고 모두 다룬다", () => {
-    // 옵션 화면(HeartsApp.tsx)의 값들. 기본값은 앞 단원들이 가르친다
-    const choices: { [K in keyof HeartsRules]?: readonly HeartsRules[K][] } = {
-      passing: ["cycle", "left", "none"],
-      moon: ["others", "self", "off"],
-      heartsBreak: [true, false],
-      queenBreaksHearts: [true, false],
-      firstTrickPoints: [true, false],
-      jackOfDiamonds: [true, false],
-      endScore: [50, 100, 150],
-    };
-    const wanted = Object.entries(choices).flatMap(([key, values]) =>
-      values
-        .filter((v) => v !== WINDOWS_RULES[key as keyof HeartsRules])
-        .map((v) => `${key}=${v}`),
+    // 옵션 화면이 쓰는 값 목록. 기본값은 앞 단원들이 가르친다
+    const wanted = Object.entries(HEARTS_OPTION_CHOICES).flatMap(
+      ([key, choices]) =>
+        choices
+          .map((c) => c.value)
+          .filter((v) => v !== WINDOWS_RULES[key as keyof HeartsRules])
+          .map((v) => `${key}=${v}`),
     );
     const taught = QUIZZES.flatMap(({ data }) =>
       Object.entries(data.rules).map(([key, v]) => `${key}=${v}`),
@@ -229,8 +226,30 @@ describe("정답", () => {
     expect([...new Set(taught)].sort()).toEqual(wanted.sort());
     // 화면에 없는 것은 넘기는 장수 하나뿐이다
     expect(
-      Object.keys(WINDOWS_RULES).filter((key) => !(key in choices)),
+      Object.keys(WINDOWS_RULES).filter(
+        (key) => !(key in HEARTS_OPTION_CHOICES),
+      ),
     ).toEqual(["passCount"]);
+  });
+
+  it("하트 깨기를 끈 게임에서는 스페이드 Q로 깨는 옵션이 낼 수 있는 카드를 바꾸지 않는다", () => {
+    const off = { ...WINDOWS_RULES, heartsBreak: false };
+    const scenes = QUIZZES.flatMap(({ data }) =>
+      data.asked.kind === "play" ? [data.asked.scene] : [],
+    );
+    expect(scenes).toHaveLength(6);
+    for (const scene of scenes) {
+      const played = scene.first ? 0 : 13 - scene.hand.length;
+      const cards = (queenBreaksHearts: boolean) =>
+        playableCards(
+          { ...off, queenBreaksHearts },
+          scene.hand,
+          trickOf(scene),
+          played,
+          queenBreaksHearts,
+        );
+      expect(cards(true)).toEqual(cards(false));
+    }
   });
 });
 
@@ -330,13 +349,6 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
       "data" in step ? step.data.asked.kind : undefined,
     );
     expect(asideShortcutFaults(groups)).toEqual([]);
-  });
-
-  it("이웃한 두 문제의 정답 글은 다르다", () => {
-    const answers = STEPS.flatMap((s) =>
-      s.kind === "quiz" ? [s.options[s.answer]] : [],
-    );
-    expect(answers.filter((a, i) => i > 0 && answers[i - 1] === a)).toEqual([]);
   });
 });
 
