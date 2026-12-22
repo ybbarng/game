@@ -496,6 +496,43 @@ describe("글과 표", () => {
       expect(text).toMatch(
         new RegExp(`(^|[^\\d−])${right(q)}(이에요|예요| 늘어요)`),
       );
+      const [now, up = now] = data.plans;
+      const paid = (p: Plan, o: Plan["outcomes"][number], who = data.who) =>
+        engineMoney(p.goal, o.points, who);
+      const [first, second = first] = now.outcomes as [
+        Plan["outcomes"][number],
+        Plan["outcomes"][number]?,
+      ];
+      const foe = (p: Plan) => Math.abs(paid(p, first, "foe"));
+      if (data.asked === "amount")
+        expect(text).toContain(
+          `공약이 ${up.goal.score - now.goal.score}장 높은 만큼 ${foe(now)}보다 ${foe(up) - foe(now)} 많아요`,
+        );
+      else if (data.asked === "growth" && data.who === "declarer")
+        expect(text).toMatch(
+          new RegExp(`프렌드가 (받는|내는) 돈은 ${foe(up) - foe(now)} 늘어요`),
+        );
+      else if (data.concept === "ev")
+        for (const o of [first, second]) {
+          const money = Math.abs(paid(now, o));
+          expect(text).toContain(
+            `${money}의 ${o.chance}%는 ${(money * o.chance) / 100}`,
+          );
+        }
+      else if (data.concept === "each")
+        expect(text).toContain(
+          `이길 확률 ${now.outcomes.reduce((n, o) => n + (paid(now, o) > 0 ? o.chance : 0), 0)}%`,
+        );
+      else if (data.asked === "value") {
+        for (const o of now.outcomes)
+          expect(text).toContain(
+            `${o.points}장이면 ${Math.abs(paid(now, o))}을 ${paid(now, o) > 0 ? "받" : "내"}`,
+          );
+        const missed = amountOf(data, without(data.concept, data.tells));
+        expect(text).toMatch(
+          new RegExp(`[^−\\d]${signed(missed)}(으로|로) 낮게 셈해요`),
+        );
+      }
       return;
     }
     const values = data.plans.map((p) => signed(engineValue(p, data.who)));
@@ -597,6 +634,93 @@ describe("글과 표", () => {
     );
     expect(run).toContain(
       `19장에서 멈추면 차이가 훨씬 커요. ♥18은 ${won(18, 19, "declarer")}을 받고, ♥20은 져서 ${won(20, 19, "declarer")}을`,
+    );
+  });
+
+  it("설명 글에 그대로 적은 수와 배수도 엔진 값이다", () => {
+    const money = body("공약을 올리면 달라지는 돈").replaceAll("\u00a0", " ");
+    // 공약 1장에 (공약 − 13) × 2는 2점 늘고 (득점 − 공약)은 1점 준다
+    const base = (score: number) => [(score - 13) * 2, 18 - score] as const;
+    const [head, tail] = [base(17)[0] - base(16)[0], base(16)[1] - base(17)[1]];
+    expect(Number(won(16, 18, "foe"))).toBe((base(16)[0] + base(16)[1]) * 10);
+    expect(money).toContain(
+      `앞은 ${head}점 늘고 뒤는 ${tail}점 줄어서, 야당 한 사람이 내는 돈이 ${(head - tail) * 10} 늘어요`,
+    );
+    expect(money).toContain(
+      `야당 한 사람이 받는 돈도 ${Number(won(17, 14, "foe")) - Number(won(16, 14, "foe"))} 늘어요`,
+    );
+
+    const value = body("한 판에 평균 얼마를 벌까");
+    const [, get = "", pay = "", win = ""] =
+      value.match(/이기면 (\d+)을 받고 지면 (\d+)을 .*?확률이 (\d+)%/) ?? [];
+    const times = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱"];
+    const [w, l] = [Number(win) / 10, 10 - Number(win) / 10];
+    expect(value).toContain(`${times[w]} 번쯤 이기고 ${times[l]} 번쯤 져요`);
+    const [plus, minus] = [(Number(get) * w) / 10, (Number(pay) * l) / 10];
+    expect(value).toContain(
+      `${get}의 ${w * 10}%는 ${plus}, ${pay}의 ${l * 10}%는 ${minus}라서 ${plus} − ${minus} = ${plus - minus}예요`,
+    );
+    expect(value).toContain(`이 판에서 ${plus - minus}를 받는다는`);
+    expect(value).toContain(`평균이 ${plus - minus}에 가까워져요`);
+
+    const chance = (p: Plan) =>
+      p.outcomes
+        .filter((o) => engineMoney(p.goal, o.points, "declarer") > 0)
+        .reduce((n, o) => n + o.chance, 0);
+    const [each] = BID_EXAMPLES.each;
+    const paid = each.outcomes.map((o) =>
+      engineMoney(each.goal, o.points, "declarer"),
+    );
+    const first = paid[0] as number;
+    expect(body("장수마다 돈이 다를 때")).toContain(
+      `이길 확률 ${chance(each)}%를 모아 ${first}에 곱하면 ${(chance(each) * first) / 100}가 나와요. ${each.outcomes[1]?.points}장일 때는 ${paid[1]}을 받는다`,
+    );
+
+    expect(
+      engineMoney(H(16), 18, "friend") / engineMoney(H(16), 18, "declarer"),
+    ).toBe(0.5);
+    expect(body("두 공약의 기댓값 견주기")).toContain("모두 주공의 절반이에요");
+
+    const tip = body("이기던 판이 지는 판으로");
+    const step = (points: number) =>
+      Math.abs(
+        engineMoney(H(16), points, "declarer") -
+          engineMoney(H(15), points, "declarer"),
+      );
+    expect(tip).toContain(`장수에서는 ${step(18)}을 더 받고`);
+    expect(tip).toContain(`장수에서는 ${step(13)}을 더 내요`);
+    expect(tip).toContain(`15장에서는 ${step(15)}이나 손해예요`);
+    const flipped = Array.from({ length: 21 }, (_, n) => n).filter(
+      (n) =>
+        engineMoney(H(15), n, "foe") > 0 && !(engineMoney(H(17), n, "foe") > 0),
+    );
+    expect(tip).toContain(
+      `${flipped.map((n) => `${n}장`).join("과 ")}이 지는 판이 돼요`,
+    );
+
+    const nt = body("노기루다로 바꾸면");
+    const raise = Array.from({ length: 6 }, (_, n) => n + 1).find((n) =>
+      isValidGoalChange(RULES, H(14), { kiruda: "NT", score: 14 + n }),
+    );
+    // 가장 높은 공약 20에는 덜 올려도 바꿀 수 있다
+    const exempt = [14, 15, 16, 17, 18, 19, 20].filter(
+      (n) =>
+        n + (raise as number) > 20 &&
+        isValidGoalChange(RULES, H(n), { kiruda: "NT", score: 20 }),
+    );
+    expect(nt).toContain(
+      `공약을 ${raise}장 이상 올려야 해요. ${exempt.join("장이나 ")}장이었다면 20장으로 바꿀 수 있어요`,
+    );
+    expect(nt).toContain(
+      `이길 확률이 ${chance(BID_EXAMPLES.noKiruda[0])}%이고`,
+    );
+    expect(nt).toContain(
+      `이길 확률만 ${chance(BID_EXAMPLES.noKirudaLow[0])}%라면`,
+    );
+
+    // 같은 공약과 장수에서 런·노기루다가 붙으면 몇 배인지: 기본 점수 (18 − 13) × 2 + 2 = 12점, 주공 240
+    expect(body("런을 할 것 같으면 20으로 올릴까")).toContain(
+      `다시 2배를 해서 ${engineMoney({ kiruda: "NT", score: 18 }, 20, "declarer") / 240}배`,
     );
   });
 

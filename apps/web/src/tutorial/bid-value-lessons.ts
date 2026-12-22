@@ -31,6 +31,7 @@ import {
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
 import { SAME } from "./odds-options";
+import { tie } from "./score-lessons";
 import type { StepTable } from "./types";
 
 export const BID_VALUE_LESSON_ID = "goal-value";
@@ -359,7 +360,7 @@ const moneyText = (goal: Goal, points: number, who: Who) =>
 
 /* ---------- 표 ---------- */
 
-const CAPTION = "주공이 받는 돈(−는 내는 돈)";
+const CAPTION = "프렌드가 있을 때 주공이 받는 돈(−는 내는 돈)";
 
 /** 장수마다의 확률과 공약마다의 돈. 셈해야 할 공약의 칸은 비워 물음표를 둔다 */
 function moneyTable(
@@ -484,7 +485,7 @@ export function explainBid(p: BidProblem): string {
       const step = up.score - now.score;
       return wins(p)
         ? `(${up.score} − 13) × 2 + (${points} − ${up.score}) = ${right.slice(0, -1)}점이라 돈은 ${copula(right)}. 두 공약을 모두 지켰으니 공약이 ${step}장 높은 만큼 ${before}보다 ${step * COIN} 많아요.`
-        : `모자란 장수가 ${up.score} − ${points} = ${up.score - points}장이라 돈은 ${copula(right)}. 공약이 ${step}장 높은 만큼 ${before}보다 ${step * COIN} 많아요. 진 판에는 2를 곱하지 않아요.`;
+        : `모자란 장수가 ${up.score} − ${points} = ${up.score - points}장이라 돈은 ${copula(right)}. 공약이 ${step}장 높은 만큼 ${before}보다 ${step * COIN} 많아요. 진 판의 기본 점수는 모자란 장수 그대로예요.`;
     }
     case "growth": {
       const foe = amountOf({ ...p, who: "foe" });
@@ -588,7 +589,9 @@ const pages = {
     title: "공약을 올리면 달라지는 돈",
     body: [
       "바닥 카드를 받은 주공은 공약을 그대로 두거나 올릴 수 있어요. 올린 뒤에도 이기고 지는 것이 그대로라면, 같은 장수를 가져와도 오가는 돈이 커져요.",
-      "여당이 이기면 기본 점수는 (공약 − 13) × 2 + (득점 − 공약)이에요. 1장 높은 공약도 지키면 앞은 2점 늘고 뒤는 1점 줄어서, 야당 한 사람이 내는 돈이 10 늘어요.",
+      tie(
+        "여당이 이기면 기본 점수는 (공약 − 13) × 2 + (득점 − 공약)이에요. 1장 높은 공약도 지키면 앞은 2점 늘고 뒤는 1점 줄어서, 야당 한 사람이 내는 돈이 10 늘어요.",
+      ),
       `18장을 가져왔을 때 ♥16이면 야당 한 사람이 ${obj(foe(16, 18))} 내고, ♥17이면 ${obj(foe(17, 18))} 내요.`,
       `여당이 지면 기본 점수는 공약 − 득점이라, 공약이 1장 높으면 야당 한 사람이 받는 돈도 10 늘어요. 14장을 가져왔을 때 ♥16이면 ${foe(16, 14)}, ♥17이면 ${copula(foe(17, 14))}.`,
       "2배가 되는 판은 뒤에서 봐요. 여기 나오는 사람은 모두 낼 돈이 넉넉하다고 봐요.",
@@ -609,7 +612,8 @@ const pages = {
     body: [
       "이길지 질지는 미리 알 수 없어요. 그래도 이길 확률과 그때 오갈 돈을 알면 한 판에 평균 얼마를 벌지 셈할 수 있어요. 이 평균을 **기댓값**이라고 해요.",
       "이기면 120을 받고 지면 40을 내는 판에서 이길 확률이 70%라고 해 볼게요. 이런 판을 열 번 하면 일곱 번쯤 이기고 세 번쯤 져요.",
-      "**기댓값 = 이길 확률 × 받는 돈 − 질 확률 × 내는 돈**이에요. 120의 70%는 84, 40의 30%는 12라서 84 − 12 = 72예요.",
+      // 곱하는 두 가지는 한 줄에 두고, 빼기 앞에서만 줄을 바꾼다
+      "**기댓값 = 이길\u00a0확률\u00a0×\u00a0받는\u00a0돈 −\u00a0질\u00a0확률\u00a0×\u00a0내는\u00a0돈**이에요. 120의 70%는 84, 40의 30%는 12라서 84 − 12 = 72예요.",
       "이 판에서 72를 받는다는 뜻은 아니에요. 한 판의 결과는 120을 받거나 40을 내는 것뿐이고, 여러 번 되풀이하면 평균이 72에 가까워져요.",
       "기댓값이 0보다 작으면 평균으로 돈을 잃는 판이에요.",
     ],
@@ -619,8 +623,8 @@ const pages = {
     title: "장수마다 돈이 다를 때",
     body: [
       "이겨도 몇 장을 가져왔는지에 따라 받는 돈이 달라요. 이럴 때는 **장수마다 확률과 돈을 곱해서** 모두 더하고, 내는 돈은 빼요.",
-      `아래 표는 ♥15 공약으로 여당이 가져올 장수와 그 확률이에요. 기댓값은 ${copula(valueFormula(EX.each[0]))}.`,
-      "이길 확률 80%에 140만 곱하면 112가 되어, 16장일 때 100만 받는 것을 놓쳐요.",
+      `아래 표는 ♥15 공약으로 여당이 가져올 장수와 그 확률, 그때 주공이 받는 돈이에요. 기댓값은 ${copula(valueFormula(EX.each[0]))}.`,
+      "이길 확률 80%를 모아 140에 곱하면 112가 나와요. 16장일 때는 100을 받는다는 것을 놓친 셈이에요.",
     ],
     table: moneyTable(EX.each[0].outcomes, [{ goal: EX.each[0].goal }]),
   }),
@@ -659,9 +663,9 @@ const pages = {
     title: "노기루다로 바꾸면",
     body: [
       "노기루다로 이기면 받는 돈이 2배예요. 지면 2배가 아니라 그대로 내요. 그래서 이길 확률이 낮아져도 기댓값은 높아질 수 있어요.",
-      "대신 기루다를 바꾸려면 공약을 2장 이상 올려야 해요. 기루다가 없어지니 여당이 가져올 장수의 확률도 달라져요.",
+      "대신 기루다를 바꾸려면 공약을 2장 이상 올려야 해요. 19장이나 20장이었다면 20장으로 바꿀 수 있어요. 기루다가 없어지니 여당이 가져올 장수의 확률도 달라져요.",
       `이길 확률이 70%이고 기댓값이 ${value(EX.noKiruda[0])}인 ♥14를 노기루다 16으로 바꾼다고 해 볼게요. 확률이 표와 같다면 기댓값은 ${copula(valueFormula(EX.noKiruda[1]))}. 바꾸는 쪽이 나아요.`,
-      `바꿨을 때 이길 확률이 ${winChance(EX.noKirudaLow[0])}%로 떨어진다면 ${copula(valueFormula(EX.noKirudaLow[0]))}. 이때는 2배가 되어도 그대로 두는 쪽이 나아요.`,
+      `표의 돈은 같고 이길 확률만 ${winChance(EX.noKirudaLow[0])}%라면 ${copula(valueFormula(EX.noKirudaLow[0]))}. 이때는 2배가 되어도 그대로 두는 쪽이 나아요.`,
     ],
     table: moneyTable(EX.noKiruda[1].outcomes, [{ goal: EX.noKiruda[1].goal }]),
   }),
