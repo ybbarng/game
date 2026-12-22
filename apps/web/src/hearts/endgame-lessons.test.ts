@@ -50,7 +50,7 @@ import { SEAT_NAMES } from "./tutorial-tricks";
 
 const LESSON = HEARTS_LESSONS.find((l) => l.id === "hearts-endgame");
 const STEPS = LESSON?.steps ?? [];
-const CONCEPTS: EndConcept[] = ["exit", "long", "last", "queen"];
+const CONCEPTS: EndConcept[] = ["exit", "long", "last", "safe", "lead", "hold"];
 
 const QUIZZES = STEPS.flatMap((s, i) => {
   if (s.kind !== "quiz") return [];
@@ -62,6 +62,17 @@ const QUIZZES = STEPS.flatMap((s, i) => {
   ];
 });
 const EACH = QUIZZES.map((q) => [q.name, q] as const);
+/** 배우는 것마다 묶은 문제. ♠Q를 버릴 때를 정하는 세 개념은 한 묶음이다 */
+const TOPICS: Record<string, readonly EndConcept[]> = {
+  "선 넘기기": ["exit"],
+  "나만 가진 무늬": ["long"],
+  "마지막 턴": ["last"],
+  "♠Q": ["safe", "lead", "hold"],
+};
+const GROUPS = Object.entries(TOPICS).map(
+  ([name, concepts]) =>
+    [name, QUIZZES.filter((q) => concepts.includes(q.data.concept))] as const,
+);
 const SCENES: [string, EndScene][] = [
   ...QUIZZES.map((q) => [q.name, q.data] as [string, EndScene]),
   ...Object.entries(ENDGAME_EXAMPLES).map(
@@ -187,7 +198,7 @@ describe("실제로 나올 수 있는 판", () => {
   );
 
   it.each(SCENES)(
-    "%s: 서너 턴이 남았고, 두 사람 넘게 점수 카드를 먹어 문 슛이 없다",
+    "%s: 서너 턴이 남았고, 두 사람 이상이 점수 카드를 먹어 문 슛이 없다",
     (_n, { game }) => {
       const state = heartsEndOf(startOf(game));
       expect([3, 4]).toContain(heartsTurnsLeft(state));
@@ -200,13 +211,12 @@ describe("실제로 나올 수 있는 판", () => {
 
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it.each(EACH)(
-    "%s: 그 개념만 모르는 풀이는 틀리고, 다른 개념 하나만 모르는 풀이는 정답만 고른다",
+    "%s: 그 개념만 모르는 풀이는 답을 하나로 정하지 못하고, 다른 개념 하나만 모르는 풀이는 정답만 고른다",
     (_n, { data, state }) => {
-      for (const c of CONCEPTS) {
-        const picks = blindCards(c, state);
-        if (c === data.concept) expect(picks, c).not.toContain(data.answer);
-        else expect(picks, c).toEqual([data.answer]);
-      }
+      const solvedWithout = CONCEPTS.filter(
+        (c) => `${blindCards(c, state)}` === data.answer,
+      );
+      expect(solvedWithout).toEqual(CONCEPTS.filter((c) => c !== data.concept));
     },
   );
 
@@ -229,15 +239,33 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 
   it("개념을 모두 묻고, 내가 선인 판과 남이 시작한 판, 네 턴 남은 판이 있다", () => {
     expect(QUIZZES).toHaveLength(Object.values(ENDGAME_PROBLEMS).flat().length);
-    for (const c of CONCEPTS)
-      expect(
-        QUIZZES.filter((q) => q.data.concept === c).length,
-        c,
-      ).toBeGreaterThanOrEqual(3);
+    for (const [name, group] of GROUPS)
+      expect(group.length, name).toBeGreaterThanOrEqual(3);
+    expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
+      new Set(CONCEPTS),
+    );
     const leads = QUIZZES.filter((q) => q.state.trick.plays.length === 0);
     expect(leads.length).toBeGreaterThanOrEqual(3);
     expect(QUIZZES.length - leads.length).toBeGreaterThanOrEqual(3);
     expect(QUIZZES.some((q) => heartsTurnsLeft(q.state) === 4)).toBe(true);
+  });
+
+  it("마지막 턴 문제는 따라 낼 때 일부러 먹는 판과 아래로 피하는 판을 모두 묻는다", () => {
+    // 설명이 「먼저 먹는 것이 늘 좋지는 않아요」라고 하므로 두 쪽을 모두 묻는다
+    const following = ENDGAME_PROBLEMS.last.filter(
+      ({ game, answer }) => game.tricks.at(-1)?.[0] === answer[0],
+    );
+    const eaters = following.map(({ game, answer, lines }) => [
+      answer,
+      playedOut(game, lines[answer] as string).round.tricks[
+        startOf(game).round.trickIndex
+      ]?.winner === ME,
+    ]);
+    expect(eaters).toEqual([
+      ["D2", false],
+      ["CK", true],
+      ["S10", false],
+    ]);
   });
 });
 
@@ -245,7 +273,16 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 const plain = (cards: Card[]) => cards.filter((c) => !isPenaltyCard(c));
 const top = (cards: Card[]) => Math.max(...cards.map(rankPower));
 const low = (cards: Card[]) => Math.min(...cards.map(rankPower));
+/** 낼 수 있는 카드가 두 장 이상인 무늬의 카드. 낮은 카드부터 */
+const twins = (cards: Card[]) =>
+  cards
+    .filter((c) => cards.filter((o) => o[0] === c[0]).length >= 2)
+    .sort((a, b) => rankPower(a) - rankPower(b));
 const RULES_OF_THUMB: Record<string, (cards: Card[]) => Card[]> = {
+  "같은 무늬가 두 장 이상이면 그 가운데 높은 것": (cs) => twins(cs).slice(-1),
+  "같은 무늬가 두 장 이상이면 그 가운데 낮은 것": (cs) => twins(cs).slice(0, 1),
+  "같은 무늬가 두 장 이상이면 나머지 한 장": (cs) =>
+    twins(cs).length > 0 ? cs.filter((c) => !twins(cs).includes(c)) : [],
   "가장 낮은 카드": (cs) => cs.filter((c) => rankPower(c) === low(cs)),
   "가장 높은 카드": (cs) => cs.filter((c) => rankPower(c) === top(cs)),
   "가운데 카드": (cs) =>
@@ -303,17 +340,16 @@ describe("지름길", () => {
     },
   );
 
-  it.each(CONCEPTS)(
-    "%s 문제들은 한 줄짜리 요령 하나로 모두 풀리지 않는다",
-    (concept) => {
-      const group = QUIZZES.filter((q) => q.data.concept === concept);
-      const solved = Object.entries(RULES_OF_THUMB)
-        .filter(
-          ([, rule]) =>
-            hitsOf(group, (q) => rule(optionsOf(q))) === group.length,
-        )
-        .map(([name]) => name);
-      expect(solved).toEqual([]);
+  it.each(GROUPS)(
+    "「%s」 문제만 모아도 어느 요령으로든 3분의 2를 맞히지 못한다",
+    (_n, group) => {
+      const passing = Object.entries(RULES_OF_THUMB).flatMap(([name, rule]) => {
+        const hits = hitsOf(group, (q) => rule(optionsOf(q)));
+        return guessMissesEnough(hits, group.length)
+          ? []
+          : [`${name}: ${hits}/${group.length}`];
+      });
+      expect(passing).toEqual([]);
     },
   );
 
@@ -344,17 +380,29 @@ describe("지름길", () => {
     expect(repeatedAnswers(QUIZZES.map((q) => q.step))).toEqual([]);
   });
 
-  it("바로 앞 설명이 권한 카드와 같은 끗수를 고르면 맞는 문제가 없다", () => {
-    const groups = [
-      [ENDGAME_EXAMPLES.back, ENDGAME_PROBLEMS.exit],
-      [ENDGAME_EXAMPLES.long, ENDGAME_PROBLEMS.long],
-      [ENDGAME_EXAMPLES.take, ENDGAME_PROBLEMS.last],
-      [ENDGAME_EXAMPLES.pass, ENDGAME_PROBLEMS.queen],
-      [ENDGAME_EXAMPLES.keep, ENDGAME_PROBLEMS.keep],
-    ] as const;
-    expect(groups).toHaveLength(Object.keys(ENDGAME_PROBLEMS).length);
-    for (const [example, [first]] of groups)
-      expect(first?.answer.slice(1)).not.toBe(example.answer.slice(1));
+  it("설명 바로 뒤 문제는 그 설명들이 권한 카드와 끗수도, 보기 무늬 구성과 답의 무늬도 다르다", () => {
+    const { back, long, last, take, dump, pass, keep } = ENDGAME_EXAMPLES;
+    const before: Record<keyof typeof ENDGAME_PROBLEMS, EndScene[]> = {
+      exit: [back],
+      long: [long],
+      last: [last, take],
+      queen: [dump, pass],
+      keep: [keep],
+    };
+    const suits = ({ lines, answer }: EndScene) =>
+      `${Object.keys(lines)
+        .map((c) => c[0])
+        .sort()
+        .join("")} → ${answer[0]}`;
+    for (const [part, examples] of Object.entries(before)) {
+      const [first] = ENDGAME_PROBLEMS[part as keyof typeof before];
+      if (!first) throw new Error(`문제가 없는 묶음: ${part}`);
+      expect(
+        examples.map((e) => e.answer.slice(1)),
+        part,
+      ).not.toContain(first.answer.slice(1));
+      expect(examples.map(suits), part).not.toContain(suits(first));
+    }
   });
 
   it("같은 판을 두 번 쓰지 않는다", () => {
