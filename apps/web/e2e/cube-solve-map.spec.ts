@@ -1,8 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import { METHOD_COURSES } from "../src/cube/learn/courses";
 import { ONLY_DESKTOP } from "./projects";
-import { expect, test } from "./test";
-import { lineSlack, renderedLines } from "./word-wrap";
+import { expect, realFrames, test } from "./test";
+import { lineSlack, renderedLines, renderedLinesAll } from "./word-wrap";
 
 /**
  * 해법 배우기(/cube/methods)의 해법 카드와 지도(docs/47 16-30). 첫 모습은 해법 카드 세로, 「전체 보기」는 지도,
@@ -539,10 +538,13 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   ).toHaveText("0/6강");
 });
 
-test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈 수 있다(크기 탭 → 카드 → 해법·강의 화면)", async ({
-  page,
-}) => {
-  const seen = new Set<string>();
+test("해법 배우기 첫 화면의 크기 탭마다 카드가 있고, 해법 카드의 주소는 모두 열리며, 강의 카드는 눌러 들어갔다 돌아온다", {
+  tag: ONLY_DESKTOP,
+}, async ({ page }) => {
+  // 화면 크기와 상관없는 확인이라 PC에서만 본다. 카드 누르기는 「해법 카드를 누르면…」이 세 크기에서 본다(두 카드는 같은 꼴).
+  // 카드로 연 화면들에 모든 강의의 모든 강이 있는지는 단위 시험 methods-reach.test.tsx가 같은 화면 부품으로 본다.
+  // 해법 카드를 눌러 들어갔다 돌아오는 길은 위 「해법 카드를 누르면…」
+  const hrefs = new Set<string>();
   await page.goto("/cube/methods");
   const tabs = await page
     .locator("[data-size-tab]")
@@ -550,31 +552,25 @@ test("해법 배우기 첫 화면에서 모든 강의의 모든 강에 들어갈
   for (const tab of tabs) {
     await page.locator(`[data-size-tab="${tab}"]`).click();
     await expect(page.locator(`[data-course-size="${tab}"]`)).toBeVisible();
-    const cards = await page
-      .locator("[data-card], [data-card-course]")
-      .evaluateAll((els) =>
-        els.map((el) =>
-          el.hasAttribute("data-card")
-            ? `[data-card="${el.getAttribute("data-card")}"]`
-            : `[data-card-course="${el.getAttribute("data-card-course")}"]`,
-        ),
-      );
-    expect(cards.length, `${tab} 카드`).toBeGreaterThan(0);
-    for (const card of cards) {
-      await page.locator(card).click();
-      const screen = page.locator("[data-method-screen], [data-course-screen]");
-      await expect(screen).toBeVisible();
-      for (const id of await screen
-        .locator("[data-lesson]")
-        .evaluateAll((els) => els.map((el) => el.getAttribute("data-lesson"))))
-        if (id) seen.add(id);
-      await screen.locator("[data-method-back]").click();
-      await expect(page.locator(card)).toBeVisible();
-    }
+    expect(
+      await page.locator("[data-card], [data-card-course]").count(),
+      `${tab} 카드`,
+    ).toBeGreaterThan(0);
+    for (const href of await page
+      .locator("[data-card]")
+      .evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href)))
+      hrefs.add(href);
   }
-  expect([...seen].sort()).toEqual(
-    METHOD_COURSES.flatMap((c) => c.lessons.map((l) => l.id)).sort(),
-  );
+  expect(hrefs.size).toBeGreaterThan(0);
+  for (const href of hrefs)
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  // 마지막 탭(7×7)의 축소법은 띠 없는 강의 카드라 같은 페이지에서 열린다
+  const course = page.locator("[data-card-course]").first();
+  await course.click();
+  const screen = page.locator("[data-course-screen]");
+  await expect(screen.locator("[data-lesson]").first()).toBeVisible();
+  await screen.locator("[data-method-back]").click();
+  await expect(course).toBeVisible();
 });
 
 test("해법 화면 머리: 이름과 둘째 이름은 휴대폰 360·390에서도 한 줄에, 360 아래(이름이 길면 400 아래)에서는 둘째 이름을 숨기고, 화면 밖으로 넘치지 않는다", {
@@ -1299,14 +1295,20 @@ async function clippedOut(page: Page, root: string, scroller?: string) {
 test("휴대폰 폭(320·375·390·430)과 PC에서 카드·지도는 넘치거나 잘리지 않고, 칸 이름은 낱말 중간에서 줄이 바뀌지 않고 두 줄을 넘지 않는다(2×2~5×5)", {
   tag: ONLY_DESKTOP,
 }, async ({ page }) => {
-  for (const w of [320, 375, 390, 430, 1280]) {
-    await page.setViewportSize({ width: w, height: 800 });
-    for (const n of [2, 3, 4, 5]) {
-      await page.addInitScript((size) => {
-        localStorage.setItem("cube.size.v1", JSON.stringify({ v: 1, n: size }));
-      }, n);
-      await page.goto("/cube/methods?more=1");
-      await expect(page.locator(`[data-method-cards="${n}"]`)).toBeVisible();
+  // 화면은 크기마다 한 번만 열고 창 폭을 바꿔 가며 잰다. 바꾼 폭으로 그린 뒤에 재려고 프레임을 기다린다
+  const widths = [320, 375, 390, 430, 1280];
+  const resize = async (width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await realFrames(page);
+  };
+  for (const n of [2, 3, 4, 5]) {
+    await page.addInitScript((size) => {
+      localStorage.setItem("cube.size.v1", JSON.stringify({ v: 1, n: size }));
+    }, n);
+    await page.goto("/cube/methods?more=1");
+    await expect(page.locator(`[data-method-cards="${n}"]`)).toBeVisible();
+    for (const w of widths) {
+      await resize(w);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
@@ -1317,20 +1319,24 @@ test("휴대폰 폭(320·375·390·430)과 PC에서 카드·지도는 넘치거�
         await clippedOut(page, "[data-method-cards]"),
         `${w} ${n}×${n} 카드 잘림`,
       ).toEqual([]);
+      const names = await renderedLinesAll(
+        page.locator("[data-card] [data-strip-name]"),
+      );
+      expect(names.length, `${w} ${n}×${n} 칸 이름`).toBeGreaterThan(0);
       const bad: string[] = [];
-      for (const el of await page
-        .locator("[data-card] [data-strip-name]")
-        .all()) {
-        const lines = await renderedLines(el);
-        const words = (await el.innerText()).split(/\s+/).filter(Boolean);
+      for (const { lines, text } of names) {
+        const words = text.split(/\s+/).filter(Boolean);
         const lineWords = lines.flatMap((l) => l.split(/\s+/).filter(Boolean));
         if (lines.length > 2 || lineWords.join("|") !== words.join("|"))
           bad.push(lines.join(" / "));
       }
       expect(bad, `${w} ${n}×${n} 칸 글 줄바꿈`).toEqual([]);
     }
-    await page.goto("/cube/methods?view=map&sel=beginner");
-    await expect(page.locator('[data-solve-map="map"]')).toBeVisible();
+  }
+  await page.goto("/cube/methods?view=map&sel=beginner");
+  await expect(page.locator('[data-solve-map="map"]')).toBeVisible();
+  for (const w of widths) {
+    await resize(w);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
