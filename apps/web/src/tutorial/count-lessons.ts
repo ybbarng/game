@@ -10,8 +10,8 @@ import {
   suitOf,
 } from "@game/mighty-engine";
 
-import { cardLabel, kirudaSymbol, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { cardLabel, kirudaSymbol } from "@/game/terms";
+import { copula, subj, topic } from "@/lib/josa";
 
 import {
   buriedPoints,
@@ -24,47 +24,31 @@ import {
   ROLES,
   roleCards,
 } from "./count-quiz";
+import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
+import { type RecordGame, type RecordScene, sceneOf } from "./mighty-record";
 import {
-  type RecordGame,
-  type RecordScene,
-  SEAT_NAMES,
-  sceneOf,
-} from "./mighty-record";
-import { higherThan, inSuit, mixedIn, playsOf } from "./trick-record";
+  cardList,
+  mixedText,
+  subtractionText,
+  suitCards,
+} from "./record-count";
+import { higherThan, inSuit, playsOf } from "./trick-record";
 
 /* ---------- 풀이: 화면에 보이는 사실만으로 셈을 따라간다 ---------- */
 
-const list = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
-const suitCards = (suit: Suit) => `${SUIT_SYMBOL[suit]} 카드`;
-
 /** 「모두 13장 − 나온 것 − 내 손 − 묻은 것」 */
-function subtraction(
+const subtraction = (
   { record }: RecordScene,
   what: string,
   all: readonly Card[],
   pick: (cards: readonly Card[]) => Card[],
-): string {
-  const parts = [
+): string =>
+  subtractionText(what, all.length, [
     { name: "나온 것", cards: pick(playsOf(record).map((p) => p.card)) },
     { name: "내 손", cards: pick(record.hand) },
     { name: "내가 묻은 것", cards: pick(record.buried ?? []) },
-  ].filter((p) => p.cards.length > 0);
-  const left = parts.reduce((n, p) => n - p.cards.length, all.length);
-  const named = parts.map(
-    (p) => `${p.name} ${p.cards.length}장(${list(p.cards)})`,
-  );
-  return `${topic(what)} 모두 ${all.length}장이에요. ${obj(named.join(", "))} 빼면 ${[all.length, ...parts.map((p) => p.cards.length)].join(" − ")} = ${left}장이에요.`;
-}
-
-function mixedNote(scene: RecordScene, suit: Suit): string {
-  const mixed = mixedIn(scene.record, suit);
-  if (mixed.length === 0) return "";
-  const plays = mixed.map(
-    (m) => `${m.turn}턴의 ${cardLabel(m.card)}(${SEAT_NAMES[m.seat]})`,
-  );
-  return ` ${plays.join(", ")}처럼 다른 무늬로 시작한 턴에 나온 카드도 세요.`;
-}
+  ]);
 
 /** 여당이 이긴 턴마다 이긴 사람과 점수 카드 */
 function wonPoints({ view, record }: RecordScene) {
@@ -110,11 +94,14 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
     case "suit": {
       const what =
         asked.suit === kirudaOf(scene) ? "기루다" : suitCards(asked.suit);
-      return (
+      return [
         subtraction(scene, what, inSuit(fullDeck(), asked.suit), (cards) =>
           inSuit(cards, asked.suit),
-        ) + mixedNote(scene, asked.suit)
-      );
+        ),
+        mixedText(scene.record, asked.suit),
+      ]
+        .filter(Boolean)
+        .join(" ");
     }
     case "points":
       return subtraction(
@@ -131,7 +118,7 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
         const role = w.winner === view.declarer ? "주공" : "프렌드";
         const cards =
           w.points.length > 0
-            ? `${w.points.length}장(${list(w.points)})`
+            ? `${w.points.length}장(${cardList(w.points)})`
             : "0장";
         return `${w.turn}턴은 ${subj(role)} 이겨 ${cards}`;
       });
@@ -163,7 +150,7 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
         countOption(countValue(scene, asked)) === "없어요"
           ? ` 그래서 ${subj(cardLabel(asked.card))} 탑이에요.`
           : "";
-      return `${cardLabel(asked.card)}보다 높은 카드는 ${copula(list(higher))}. ${higher.map((c) => placeLine(scene, c)).join(" ")}${end}`;
+      return `${cardLabel(asked.card)}보다 높은 카드는 ${copula(cardList(higher))}. ${higher.map((c) => placeLine(scene, c)).join(" ")}${end}`;
     }
   }
 }
@@ -516,18 +503,17 @@ const EXAMPLE: RecordGame = {
   friend: "JK",
   tricks: ["S5 S2 S9 S3 S8", "HA H6 H4 C3 H3", "CA C7 C2 D4 C6", "CK JK C4 S4"],
 };
-export const EXAMPLE_NOW = sceneOf(EXAMPLE);
+export const exampleNow = () => sceneOf(EXAMPLE);
 export const EXAMPLE_LATER_GAME: RecordGame = {
   ...EXAMPLE,
   tricks: [...EXAMPLE.tricks.slice(0, -1), "CK JK C4 S4 C9", "DA D3 D9"],
 };
-export const EXAMPLE_LATER = sceneOf(EXAMPLE_LATER_GAME);
+export const exampleLater = () => sceneOf(EXAMPLE_LATER_GAME);
 
-export const countLesson = (): Lesson => ({
-  id: "count",
-  title: "남은 카드 세기",
-  summary: "지난 턴 기록에서 아직 못 본 카드 세기",
-  steps: [
+function buildSteps(): Step[] {
+  const now = exampleNow();
+  const later = exampleLater();
+  return [
     {
       kind: "explain",
       title: "지난 턴 기록 읽기",
@@ -537,7 +523,7 @@ export const countLesson = (): Lesson => ({
         "나온 적도 없고, 내 손에도 없고, 내가 묻지도 않은 카드를 **못 본 카드**라고 할게요. 못 본 카드를 세면 남이 아직 무엇을 낼 수 있는지 알 수 있어요.",
         "못 본 카드가 모두 남의 손에 있는 것은 아니에요. 주공이 묻은 3장은 주공만 알아서, 주공이 아니면 그 3장도 못 본 카드에 섞여 있어요.",
       ],
-      record: EXAMPLE_NOW.record,
+      record: now.record,
     },
     {
       kind: "explain",
@@ -546,10 +532,10 @@ export const countLesson = (): Lesson => ({
         "무늬마다 13장이 있어요. **13에서 나온 것과 내 손에 있는 것을 빼면** 못 본 장수예요. 조커는 어느 무늬에도 들지 않아요.",
         "다른 무늬로 시작한 턴도 살펴봐요. 선 무늬가 없는 사람이 낸 카드가 섞여 있어요. 간을 치며 낸 기루다도 있고, 다른 무늬 카드도 있어요.",
         "기루다부터 세어 볼게요. 못 본 기루다가 없으면 이제 아무도 내 카드를 기루다로 이기지 못해요. 남아 있으면 누군가 간을 칠 수 있어요.",
-        `이 판의 기루다는 ♣예요. ${explainOf(EXAMPLE_NOW, { kind: "suit", suit: "C" })}`,
+        `이 판의 기루다는 ♣예요. ${explainOf(now, { kind: "suit", suit: "C" })}`,
         "내가 주공이면 **내가 묻은 카드도** 빼요. 그 카드는 이제 누구도 내지 못해요.",
       ],
-      record: EXAMPLE_NOW.record,
+      record: now.record,
     },
     ...COUNT_PROBLEMS.suit.map(quizStep),
     {
@@ -558,9 +544,9 @@ export const countLesson = (): Lesson => ({
       body: [
         "못 본 점수 카드가 많으면 남은 턴에서 오갈 점수가 아직 많다는 뜻이에요.",
         "점수 카드(10·J·Q·K·A)는 모두 20장이에요. 무늬를 셀 때처럼 **20에서 나온 것, 내 손, 내가 묻은 것을 빼요.**",
-        `이 판에서도 세어 볼게요. ${explainOf(EXAMPLE_NOW, { kind: "points" })}`,
+        `이 판에서도 세어 볼게요. ${explainOf(now, { kind: "points" })}`,
       ],
-      record: EXAMPLE_NOW.record,
+      record: now.record,
     },
     ...COUNT_PROBLEMS.points.map(quizStep),
     {
@@ -571,9 +557,9 @@ export const countLesson = (): Lesson => ({
         "**주공과 프렌드가 이긴 턴**의 점수 카드를 더하면 여당이 지금까지 가져온 장수예요. 공약에서 그만큼 빼면 앞으로 더 가져와야 할 장수예요. 아직 끝나지 않은 턴은 세지 않아요.",
         "프렌드가 누구인지 밝혀지면, 밝혀지기 전에 그 사람이 이긴 턴도 여당 것으로 세요. 아직 모르면 주공이 이긴 턴만 확실해요.",
         "주공이 묻은 점수 카드도 여당 것이에요. 몇 장을 묻었는지는 주공만 알아요.",
-        `이 판의 공약은 14예요. ${explainOf(EXAMPLE_LATER, { kind: "gap" })}`,
+        `이 판의 공약은 14예요. ${explainOf(later, { kind: "gap" })}`,
       ],
-      record: EXAMPLE_LATER.record,
+      record: later.record,
     },
     ...COUNT_PROBLEMS.gap.map(quizStep),
     {
@@ -583,9 +569,9 @@ export const countLesson = (): Lesson => ({
         "이 세 장은 나왔는지를 늘 기억해요. 마이티와 조커가 모두 나오면 그 뒤로는 기루다가 가장 세요.",
         "조커콜 카드는 조커가 나오기 전까지만 쓸모가 있어요. 조커가 이미 나왔으면 조커콜을 외쳐도 부를 조커가 없어요.",
         "마이티는 ♠A이고 **기루다가 ♠이면 ◆A**예요. 조커콜 카드는 ♣3이고 **기루다가 ♣이면 ♠3**이에요.",
-        explainOf(EXAMPLE_LATER, { kind: "roles" }),
+        explainOf(later, { kind: "roles" }),
       ],
-      record: EXAMPLE_LATER.record,
+      record: later.record,
     },
     ...COUNT_PROBLEMS.roles.map(quizStep),
     {
@@ -594,13 +580,23 @@ export const countLesson = (): Lesson => ({
       body: [
         "어떤 무늬에서 아직 나오지 않은 카드 가운데 가장 센 카드를 **탑**이라고 해요. A가 나오면 K가, K까지 나오면 Q가 탑이에요.",
         "내 카드보다 높은 카드를 하나씩 짚어 봐요. 모두 나왔거나 내 손에 있거나 내가 묻었으면, 그 무늬에서는 내 카드를 이길 카드가 남에게 없어요. 이런 카드는 탑이 아니어도 탑처럼 쓸 수 있어요.",
-        `이 판의 ♥를 볼게요. ${explainOf(EXAMPLE_LATER, { kind: "higher", card: "HK" })}`,
+        `이 판의 ♥를 볼게요. ${explainOf(later, { kind: "higher", card: "HK" })}`,
         "탑도 마이티, 조커, 기루다에는 질 수 있어요. 이 셋이 남았는지는 앞에서 배운 대로 따로 확인해요.",
         "혼자 할 때 내 카드에 마우스를 올리면, 아직 나오지 않은 더 높은 카드가 보여요. 휴대폰에서는 카드를 한 번 누르면 보여요. 먼저 세어 보고 견줘 봐요. 그 안에는 내 손에 있는 카드도 들어 있어요.",
       ],
-      record: EXAMPLE_LATER.record,
+      record: later.record,
       terms: ["top"],
     },
     ...COUNT_PROBLEMS.higher.map(quizStep),
-  ],
-});
+  ];
+}
+
+export const countLesson = (): Lesson =>
+  lazyLesson<Lesson>(
+    {
+      id: "count",
+      title: "남은 카드 세기",
+      summary: "지난 턴 기록에서 아직 못 본 카드 세기",
+    },
+    buildSteps,
+  );

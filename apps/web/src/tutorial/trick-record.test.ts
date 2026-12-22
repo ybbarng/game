@@ -4,7 +4,7 @@ import { inferFromPlays } from "@game/mighty-ai";
 import { isJoker, mightyOf, SUITS, suitOf } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { COUNT_PROBLEMS, EXAMPLE_LATER, EXAMPLE_NOW } from "./count-lessons";
+import { COUNT_PROBLEMS, exampleLater, exampleNow } from "./count-lessons";
 import {
   RECORD_RULES,
   type RecordGame,
@@ -78,10 +78,10 @@ describe("기록에서 세기", () => {
   });
 
   it("다른 무늬 턴에 섞여 나온 카드: 간과 버린 카드를 턴 번호와 함께 찾는다", () => {
-    expect(mixedIn(EXAMPLE_NOW.record, "C")).toEqual([
+    expect(mixedIn(exampleNow().record, "C")).toEqual([
       { turn: 2, seat: 1, card: "C3" },
     ]);
-    expect(mixedIn(EXAMPLE_LATER.record, "S")).toEqual([
+    expect(mixedIn(exampleLater().record, "S")).toEqual([
       { turn: 4, seat: 4, card: "S4" },
     ]);
   });
