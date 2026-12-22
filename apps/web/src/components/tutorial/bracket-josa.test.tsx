@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bracketJosaRanges,
+  formulaRanges,
   GLUE_MAX_CHARS,
   glueRanges,
   hasBracketJosa,
@@ -69,6 +70,47 @@ const unitGlued = (text: string) =>
   unitJosaRanges(text).map(([s, e]) => text.slice(s, e));
 const allGlued = (text: string) =>
   glueRanges(text).map(([s, e]) => text.slice(s, e));
+
+describe("formulaRanges: 숫자 셈식은 기호 뒤에서 줄이 바뀌지 않게 묶는다", () => {
+  const formulas = (text: string) =>
+    formulaRanges(text).map(([s, e]) => text.slice(s, e));
+
+  it("짧은 셈식은 뒤 쉼표·조사까지 통째로 묶는다", () => {
+    expect(formulas("서연이 프렌드일 확률은 8 ÷ 15, 약 53%예요.")).toEqual([
+      "8 ÷ 15,",
+    ]);
+    expect(formulas("나누면 3 ÷ 43과 같은 약 7%예요.")).toEqual(["3 ÷ 43과"]);
+    expect(formulas("5 × 4 × 3")).toEqual(["5 × 4 × 3"]);
+  });
+
+  it("12자를 넘는 셈식은 기호 앞에서만 나눈다", () => {
+    expect(formulas("못 본 카드는 53 − 10 = 43장이에요.")).toEqual([
+      "53 − 10",
+      "= 43장이에요.",
+    ]);
+    expect(formulas("(17 − 15) × 2 + (18 − 15) = 7점이에요.")).toEqual([
+      "(17 − 15)",
+      "× 2 + (18",
+      "− 15)",
+      "= 7점이에요.",
+    ]);
+  });
+
+  it("숫자가 아닌 말이 낀 식과 기호 없는 수는 묶지 않는다", () => {
+    expect(formulas("1 ÷ 남은 후보 수")).toEqual([]);
+    expect(formulas("그 사람이 든 장수 ÷ 못 본 카드 장수예요.")).toEqual([]);
+    expect(formulas("4 5 6 이어요")).toEqual([]);
+  });
+
+  it("glueRanges도 셈식을 묶고, 묶음은 모두 12자까지다", () => {
+    const text = "4/19 × 15/18 × 3이에요. 43 × 42 × 41 ÷ 6 = 12,341가지예요.";
+    const glued = allGlued(text);
+    expect(glued).toContain("4/19 × 15/18");
+    expect(Math.max(...glued.map((g) => g.length))).toBeLessThanOrEqual(
+      GLUE_MAX_CHARS,
+    );
+  });
+});
 
 describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음으로 찾는다", () => {
   it("% 뒤 조사는 숫자부터 낱말 끝까지 묶는다(윷 배우기 「모 2.6%예요.」)", () => {

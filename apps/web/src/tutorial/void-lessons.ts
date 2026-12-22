@@ -49,7 +49,7 @@ const played = (plays: readonly RecordedPlay[]) =>
   plays.map((p) => `${topic(nameOf(p.seat))} ${obj(cardLabel(p.card))}`);
 
 /** 따라 내지 않은 기록: 「2턴의 선 무늬는 ♥인데 하린은 ♠7을 냈어요.」 */
-function missLines(
+export function missLines(
   scene: RecordScene,
   misses: ReturnType<typeof missesIn>,
 ): string[] {
