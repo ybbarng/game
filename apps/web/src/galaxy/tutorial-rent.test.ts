@@ -17,15 +17,15 @@ import { describe, expect, it } from "vitest";
 import { money } from "./format";
 import { AMOUNT_NAMES, GALAXY_LESSONS } from "./tutorial";
 import {
-  ASSET_PROBLEMS,
-  ASSET_TIE_PROBLEM,
   type AssetProblem,
   afterAction,
   assetParts,
+  assetProblems,
+  assetTieProblem,
   moneyNamesOf,
   moneyOptions,
-  RENT_PROBLEMS,
   type RentProblem,
+  rentProblems,
   rentWork,
 } from "./tutorial-rent";
 import {
@@ -34,6 +34,10 @@ import {
   sceneState,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+
+const ASSET_PROBLEMS = assetProblems();
+const ASSET_TIE_PROBLEM = assetTieProblem();
+const RENT_PROBLEMS = rentProblems();
 
 /* ───────────── 손으로 세는 규칙(엔진 코드를 쓰지 않는다, docs/48 2-2·2-10) ───────────── */
 
@@ -632,6 +636,8 @@ describe("금액 보기의 오답은 이름 붙은 틀린 셈에서만 나온다
   );
 
   it("직접 쓴 금액 퀴즈(시리우스·리겔 이용료, 먼 별·1등성 공문)도 모든 오답에 틀린 셈 이름이 붙어 있다", () => {
+    // 이름은 단원의 쪽을 만들 때 채워진다
+    for (const l of GALAXY_LESSONS) expect(l.steps).not.toHaveLength(0);
     expect(AMOUNT_NAMES).toHaveLength(4);
     for (const { options, names } of AMOUNT_NAMES) {
       expect(names).toHaveLength(options.length);

@@ -69,7 +69,8 @@ const heavyPaths = (start: string): string[] => {
 it.each([
   ["첫 화면", "cube/components/CubeHome.tsx"],
   ["사이트 쓰는 법", "cube/components/CubeGuideApp.tsx"],
-])("%s은 강 글을 불러오지 않는다(부르면 열 때 멈춘다)", (_, start) => {
+  ["큐브의 기초", "cube/components/BasicsApp.tsx"],
+])("%s: 강 글을 불러오지 않는다(부르면 열 때 멈춘다)", (_, start) => {
   expect(heavyPaths(start)).toEqual([]);
 });
 

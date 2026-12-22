@@ -29,6 +29,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, subj, topic } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { lyText, magText, money, SEASON_NAMES, squareName } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -677,7 +678,9 @@ function problem(spec: Spec): CardProblem {
   };
 }
 
-export const CARD_PROBLEMS: readonly CardProblem[] = SPECS.map(problem);
+export const cardProblems = once((): readonly CardProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -721,15 +724,17 @@ function explains(): CardExplain[] {
   ];
 }
 
-export const CARD_EXPLAINS: readonly CardExplain[] = explains();
+export const cardExplains = once((): readonly CardExplain[] => explains());
 
 /** 고급 「공문과 관측 의뢰」 */
-export const CARDS_LESSON: GalaxyLesson = {
-  id: "cards",
-  title: "공문과 관측 의뢰",
-  summary: "가진 별로 공문에서 받을 값과 의뢰 덤을 셈한다",
-  steps: [
-    ...CARD_EXPLAINS.map((e) => e.step),
-    ...CARD_PROBLEMS.map((p) => p.quiz),
+export const CARDS_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "cards",
+    title: "공문과 관측 의뢰",
+    summary: "가진 별로 공문에서 받을 값과 의뢰 덤을 셈한다",
+  },
+  () => [
+    ...cardExplains().map((e) => e.step),
+    ...cardProblems().map((p) => p.quiz),
   ],
-};
+);

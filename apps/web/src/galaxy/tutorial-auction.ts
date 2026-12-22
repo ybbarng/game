@@ -28,6 +28,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import BENCH from "./completion-bench.json";
 import { money, seatLabel } from "./format";
@@ -47,8 +48,8 @@ import {
   outlookOf as buyOutlookOf,
   rentPermille,
   STRATEGY_PLAYERS,
-  STRATEGY_RATE,
   type Variant as StrategyVariant,
+  strategyRate,
   turnsOf,
 } from "./tutorial-strategy";
 
@@ -303,7 +304,7 @@ export function breakEvenOf(
   scene: BoardScene,
   star: string,
   variant?: BidVariant,
-  rate: readonly number[] = STRATEGY_RATE,
+  rate: readonly number[] = strategyRate(),
 ): number {
   const value = boardStar(star).value;
   if (!variant)
@@ -322,7 +323,7 @@ export function rivalOutlook(
   scene: BoardScene,
   seat: number,
   star: string,
-  rate: readonly number[] = STRATEGY_RATE,
+  rate: readonly number[] = strategyRate(),
 ): Outlook {
   return buyOutlook(
     sceneFacts(scene),
@@ -352,7 +353,7 @@ function rivalGain(
 export function shieldOutlook(
   scene: BoardScene,
   star: string,
-  rate: readonly number[] = STRATEGY_RATE,
+  rate: readonly number[] = strategyRate(),
 ): Outlook {
   return mortgageOutlook(
     sceneFacts(scene),
@@ -768,7 +769,7 @@ function rentLines(
   });
   return [
     `얻으면 달라지는 이용료는 ${copula(texts.join(", "))}.`,
-    `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, STRATEGY_RATE[c.square] ?? 0)).join(", "))}.`,
+    `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, strategyRate()[c.square] ?? 0)).join(", "))}.`,
   ];
 }
 
@@ -797,7 +798,7 @@ function givenText(f: Facts, scene: BoardScene, ask: Ask): string {
     };
     return [
       `${copula(f.add("rentLost", ask.star, rentOf(facts, sq)))}.`,
-      `상대 한 사람이 한 차례에 ${copula(f.add("rate", ask.star, STRATEGY_RATE[sq] ?? 0))}.`,
+      `상대 한 사람이 한 차례에 ${copula(f.add("rate", ask.star, strategyRate()[sq] ?? 0))}.`,
     ].join(" ");
   }
   if (ask.kind !== "breakEven" && ask.kind !== "rivalGain") return "";
@@ -806,7 +807,7 @@ function givenText(f: Facts, scene: BoardScene, ask: Ask): string {
     sceneFacts(scene),
     seat,
     squareOfStar(ask.star),
-    STRATEGY_RATE,
+    strategyRate(),
     turnsOf(scene),
   );
   const sq = squareOfStar(ask.star);
@@ -825,7 +826,13 @@ function givenText(f: Facts, scene: BoardScene, ask: Ask): string {
 /** 본전 값 해설: 자산에 잡히는 값 → (완성 덤) → 이용료 → 멈추는 평균 → 남은 상대 차례 → 받을 이용료 → 본전 값 */
 function breakEvenExplain(f: Facts, scene: BoardScene, star: string): string {
   const sq = squareOfStar(star);
-  const o = buyOutlook(sceneFacts(scene), 0, sq, STRATEGY_RATE, turnsOf(scene));
+  const o = buyOutlook(
+    sceneFacts(scene),
+    0,
+    sq,
+    strategyRate(),
+    turnsOf(scene),
+  );
   const kept = starAssetOf(TUTORIAL_BOARD, sq);
   const bonus = o.assets + boardStar(star).value - kept;
   const lines = [`${f.add("kept", star, kept)}.`];
@@ -872,7 +879,7 @@ function shieldExplain(f: Facts, scene: BoardScene, star: string): string {
   return [
     `${f.add("mortgage", star, cash, before, after, before - cash - after)}.`,
     `맡긴 별은 이용료를 받지 못해요. 맡기기 전 ${copula(f.add("rentLost", star, rentOf({ ...facts, season: null, meteor: false, moon: null }, sq)))}.`,
-    `상대 한 사람이 한 차례에 ${copula(f.add("rate", star, STRATEGY_RATE[sq] ?? 0))}.`,
+    `상대 한 사람이 한 차례에 ${copula(f.add("rate", star, strategyRate()[sq] ?? 0))}.`,
     `${copula(turnsText(f, scene))}.`,
     `이 이용료에 ${ko(star)}에 멈추는 평균과 남은 상대 차례를 곱하면 ${copula(f.add("lostIncome", star, -o.income))}.`,
     `그래서 ${f.add("shieldNet", star, -o.net)}.`,
@@ -1188,7 +1195,9 @@ const SPECS: Spec[] = [
   },
 ];
 
-export const AUCTION_PROBLEMS: readonly AuctionProblem[] = SPECS.map(problem);
+export const auctionProblems = once((): readonly AuctionProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -1203,7 +1212,7 @@ const rule = (f: Facts, name: AuctionRule, permille: number) =>
 
 function rateRange(f: Facts): string {
   const stars = TUTORIAL_BOARD.squares.flatMap((s) =>
-    s.star ? [STRATEGY_RATE[s.index] ?? 0] : [],
+    s.star ? [strategyRate()[s.index] ?? 0] : [],
   );
   const mean = stars.reduce((a, b) => a + b, 0) / stars.length;
   return f.add(
@@ -1298,23 +1307,29 @@ function blockExplains(): AuctionExplain[] {
   ];
 }
 
-export const AUCTION_EXPLAINS: readonly AuctionExplain[] = [
+export const auctionExplains = once((): readonly AuctionExplain[] => [
   ...bidExplains(),
   ...blockExplains(),
-];
+]);
 
 const stepsOf = (lesson: AuctionLessonId): Step[] => [
-  ...AUCTION_EXPLAINS.filter((e) => e.lesson === lesson).map((e) => e.step),
-  ...AUCTION_PROBLEMS.filter((p) => p.lesson === lesson).map((p) => p.quiz),
+  ...auctionExplains()
+    .filter((e) => e.lesson === lesson)
+    .map((e) => e.step),
+  ...auctionProblems()
+    .filter((p) => p.lesson === lesson)
+    .map((p) => p.quiz),
 ];
 
 /** 고급 「봉투 입찰 값 매기기」 */
-export const BID_LESSON: GalaxyLesson = {
-  id: "bid",
-  title: "봉투 입찰 값 매기기",
-  summary: "본전 값과 남이 적을 수 있는 값으로 봉투에 적을 값을 정한다",
-  steps: stepsOf("bid"),
-};
+export const BID_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "bid",
+    title: "봉투 입찰 값 매기기",
+    summary: "본전 값과 남이 적을 수 있는 값으로 봉투에 적을 값을 정한다",
+  },
+  () => stepsOf("bid"),
+);
 
 /** 고급 「막기」(미션은 `tutorial.ts`가 단원 끝에 붙인다) */
-export const BLOCK_STEPS: readonly Step[] = stepsOf("block");
+export const blockSteps = (): Step[] => stepsOf("block");

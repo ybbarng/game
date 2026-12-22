@@ -36,6 +36,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, topic } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -1140,7 +1141,9 @@ function problem(spec: Spec): ReserveProblem {
   };
 }
 
-export const RESERVE_PROBLEMS: readonly ReserveProblem[] = SPECS.map(problem);
+export const reserveProblems = once((): readonly ReserveProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -1194,15 +1197,19 @@ function explains(): ReserveExplain[] {
   ];
 }
 
-export const RESERVE_EXPLAINS: readonly ReserveExplain[] = explains();
+export const reserveExplains = once((): readonly ReserveExplain[] =>
+  explains(),
+);
 
 /** 중급 「별빛 얼마나 남길까」 */
-export const RESERVE_LESSON: GalaxyLesson = {
-  id: "reserve",
-  title: "별빛 얼마나 남길까",
-  summary: "다음 굴림에 낼 수 있는 가장 큰 이용료를 셈해 별빛을 남긴다",
-  steps: [
-    ...RESERVE_EXPLAINS.map((e) => e.step),
-    ...RESERVE_PROBLEMS.map((p) => p.quiz),
+export const RESERVE_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "reserve",
+    title: "별빛 얼마나 남길까",
+    summary: "다음 굴림에 낼 수 있는 가장 큰 이용료를 셈해 별빛을 남긴다",
+  },
+  () => [
+    ...reserveExplains().map((e) => e.step),
+    ...reserveProblems().map((p) => p.quiz),
   ],
-};
+);
