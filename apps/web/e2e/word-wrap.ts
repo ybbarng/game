@@ -19,7 +19,12 @@ function measureLines(target: Element | Element[]): RenderedText[] {
         const range = document.createRange();
         range.setStart(node, i);
         range.setEnd(node, i + 1);
-        const rect = range.getClientRects()[0];
+        // 카드 무늬는 그림이고 옆 글자는 크기가 0이라(`SuitIcon`) 그림 자리로 잰다
+        const icon = node.parentElement?.previousElementSibling;
+        const rect =
+          text.length === 1 && icon?.tagName === "svg"
+            ? icon.getBoundingClientRect()
+            : range.getClientRects()[0];
         // 줄 끝 띄어쓰기는 너비 없는 상자가 되거나 사라진다. 자리 없는 글자는 지금 줄에 붙인다
         if (!rect || rect.width === 0) {
           line += text[i];
@@ -53,6 +58,50 @@ export async function renderedLines(locator: Locator): Promise<string[]> {
 /** `renderedLines`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
 export function renderedLinesAll(locator: Locator): Promise<RenderedText[]> {
   return locator.evaluateAll(measureLines);
+}
+
+/**
+ * 맞는 요소 가운데 낱말 중간에서 줄이 바뀐 것을 「앞 줄 / 뒷 줄」 꼴로 모은다. 가운뎃점 「·」 뒤는 일부러 남긴 줄바꿈 자리라
+ * 낱말 끝으로 본다. `checked`는 잰 요소 수(0이면 아무것도 지키지 않은 것)
+ */
+export async function brokenWords(
+  locator: Locator,
+): Promise<{ checked: number; broken: string[] }> {
+  const split = (text: string) =>
+    text.replaceAll("·", "· ").split(/\s+/).filter(Boolean);
+  const all = await renderedLinesAll(locator);
+  return {
+    checked: all.length,
+    broken: all
+      .filter(
+        ({ lines, text }) =>
+          lines.flatMap(split).join(" ") !== split(text).join(" "),
+      )
+      .map(({ lines }) => lines.join(" / ")),
+  };
+}
+
+/** 표의 글이 제 칸 밖으로 나갔거나 말줄임으로 잘린 것, 표가 상자보다 넓은 것을 모은다 */
+export function tableSpills(table: Locator): Promise<string[]> {
+  return table.evaluate((el) => {
+    const out: string[] = [];
+    for (const cell of el.querySelectorAll<HTMLElement>("th, td")) {
+      const c = cell.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const t = range.getBoundingClientRect();
+      if (
+        t.left < c.left - 0.5 ||
+        t.right > c.right + 0.5 ||
+        cell.scrollWidth > cell.clientWidth + 1
+      )
+        out.push(cell.innerText);
+    }
+    const box = el.parentElement as HTMLElement;
+    if (box.scrollWidth > box.clientWidth)
+      out.push(`표가 상자보다 넓음 ${box.scrollWidth} > ${box.clientWidth}`);
+    return out;
+  });
 }
 
 /**

@@ -30,6 +30,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
  * - Esc로 닫기, Tab은 상자 안에서만 돈다
  * - 닫히면 연 단추로 초점을 되돌린다
  * - 바깥(겹침)을 누르면 닫는다
+ * - 글은 낱말 단위로 줄을 바꾼다(고정 규칙 3절). 화면 틀 밖에 뜨는 일이 많아 틀의 줄바꿈을 이어받지 못한다
  * - 겹침 순서는 판·알림(화투 판 230·알림 350·채팅 380)보다 위, 온라인 나가기 확인(LeaveConfirm 900)보다 아래
  */
 export function Dialog({
@@ -132,7 +133,7 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={cn("outline-none", className)}
+        className={cn("wrap-anywhere break-keep outline-none", className)}
         style={style}
         {...data}
       >

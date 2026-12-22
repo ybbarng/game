@@ -33,6 +33,7 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
+import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
@@ -726,7 +727,7 @@ export function HeartsTable({
 
           {acting && decision?.kind === "play" && !notice && (
             <div
-              className="pointer-events-none absolute z-[240] -translate-x-1/2 animate-pulse rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow"
+              className="wrap-anywhere pointer-events-none absolute z-[240] w-max max-w-[92%] -translate-x-1/2 animate-pulse break-keep rounded-full bg-amber-400 px-3 py-1 text-center font-bold text-black text-xs shadow"
               style={{ left: stage.width / 2, top: layout.hand.top - 30 }}
             >
               {(decision as PlayDecision).leading
@@ -737,10 +738,10 @@ export function HeartsTable({
 
           {notice && (
             <div
-              className="absolute z-[300] -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-sm shadow"
+              className="wrap-anywhere absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
               style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
             >
-              <SuitText text={notice} />
+              <RichText text={notice} />
             </div>
           )}
 

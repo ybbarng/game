@@ -234,7 +234,7 @@ export function ReplayView({
         />
       )}
       {replayed.error && (
-        <p className="fixed inset-x-0 bottom-2 z-[400] mx-auto w-fit rounded-lg bg-rose-800 px-3 py-1 text-xs">
+        <p className="wrap-anywhere fixed inset-x-0 bottom-2 z-[400] mx-auto w-fit max-w-[92%] break-keep rounded-lg bg-rose-800 px-3 py-1 text-xs">
           {replayed.error}
         </p>
       )}

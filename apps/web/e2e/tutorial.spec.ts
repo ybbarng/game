@@ -26,8 +26,10 @@ import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import {
+  brokenWords,
   everyPixel,
   linesBreakAtSpaces,
+  openBracketSplits,
   overflowingGlue,
   renderedLines,
   suitSplits,
@@ -154,6 +156,26 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
   await expect(page.getByText(`2/${LESSONS.length}`)).toBeVisible();
+});
+
+test("용어 사전: 가장 좁은 휴대폰에서도 뜻풀이가 낱말 중간이나 여는 괄호 앞에서 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepare(page);
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+  await page.getByRole("button", { name: "용어 사전" }).click();
+  const dialog = page.getByRole("dialog", { name: "용어 사전" });
+  await expect(dialog).toBeVisible();
+  const { checked, broken } = await brokenWords(dialog.locator("dt, dd"));
+  expect(checked).toBeGreaterThan(30);
+  expect(broken).toEqual([]);
+  // 「다른 말」 줄(「프(마프는 …」, 「둘노(노기루다 …」)도 앞 낱말과 괄호를 묶는다
+  const aside = dialog.getByText(/^다른 말:.*\(/).first();
+  const splits = await openBracketSplits(aside, everyPixel(180, 270));
+  expect(splits.checked).toBeGreaterThan(0);
+  expect(splits.split).toEqual([]);
 });
 
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */

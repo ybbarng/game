@@ -2,6 +2,12 @@ import { bestSaid } from "../src/review/commentary";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
 import { expect, type Page, test } from "./test";
+import {
+  brokenWords,
+  closeBracketSplits,
+  everyPixel,
+  tableSpills,
+} from "./word-wrap";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -305,4 +311,59 @@ test("규칙 고치기: 켜고 끄는 규칙은 스위치, 이름은 규칙 이�
   await page.screenshot({
     path: `test-results/screens/toggle-switch-mighty-rules-${testInfo.project.name}.png`,
   });
+});
+
+test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이나 닫는 괄호 뒤에서 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepareFast(page);
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: "옵션" }).click();
+  await page.getByRole("button", { name: "규칙 자세히 보기·고치기" }).click();
+  const dialog = page.getByRole("dialog", { name: "규칙 자세히" });
+  await expect(dialog).toBeVisible();
+  const { checked, broken } = await brokenWords(
+    dialog.locator("h3, p, label, [role='switch']"),
+  );
+  expect(checked).toBeGreaterThan(30);
+  expect(broken).toEqual([]);
+  const formula = dialog.getByText("식으로 나온 값에 따라 돈이 오가요.");
+  const splits = await closeBracketSplits(formula, everyPixel(200, 290));
+  expect(splits.checked).toBeGreaterThan(0);
+  expect(splits.split).toEqual([]);
+});
+
+test("점수판: 가장 좁은 휴대폰에서 이름이 한 줄이고, 가장 긴 이름과 큰 돈도 칸 안에 다 보인다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepareFast(page);
+  await page.goto("/mighty");
+  await startSolo(page);
+  await page.getByRole("button", { name: "점수판" }).click();
+  const table = page.getByRole("dialog", { name: /^점수판/ }).locator("table");
+  await expect(table).toBeVisible();
+  const names = await brokenWords(table.locator("th, td:nth-child(2)"));
+  expect(names.checked).toBe(7 + 5);
+  expect(names.broken).toEqual([]);
+  // 방 이름은 12자까지다. 첫 판에는 큰 값이 없어 칸 글만 바꿔 잰다
+  await table.evaluate((el) => {
+    const long = [
+      "가나다라마바사아자차카타",
+      "WWWWWWWWWWWW",
+      "하늘 보는 별지기 하나",
+      "서연이네고양이두마리째",
+      "민준",
+    ];
+    const money = ["123450", "-102400", "-21050", "880", "0"];
+    const row = (i: number) => el.querySelectorAll("tbody tr")[i] as Element;
+    for (let i = 0; i < 5; i++) {
+      (row(i).children[1] as Element).textContent = long[i] as string;
+      (row(i).children[2] as Element).textContent = money[i] as string;
+      for (let c = 3; c < 7; c++)
+        (row(i).children[c] as Element).textContent = "15/16 (48%)";
+    }
+  });
+  expect(await tableSpills(table)).toEqual([]);
 });

@@ -74,6 +74,7 @@ import { SuitText } from "./SuitText";
 import { SAFE_STAGE } from "./safe-area";
 import { Term, TermProvider } from "./TermHint";
 import { MissionOverlay, type MissionProps } from "./tutorial/MissionOverlay";
+import { RichText } from "./tutorial/RichText";
 
 /** 카드 id로 정한 작은 기울기. 같은 판을 다시 그려도 같은 각도다 */
 function tilt(card: Card): number {
@@ -1115,7 +1116,7 @@ export function GameTable({
             {/* 트릭 중간에 내 차례가 오면 손패 위에 알린다 */}
             {acting && decision?.kind === "play" && !leadChoice && !notice && (
               <div
-                className="pointer-events-none absolute z-[240] -translate-x-1/2 animate-pulse rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow"
+                className="wrap-anywhere pointer-events-none absolute z-[240] w-max max-w-[92%] -translate-x-1/2 animate-pulse break-keep rounded-full bg-amber-400 px-3 py-1 text-center font-bold text-black text-xs shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 30 }}
               >
                 {decision.leading
@@ -1181,12 +1182,10 @@ export function GameTable({
             {/* 알림 */}
             {notice && (
               <div
-                className={cn(
-                  "absolute z-[300] -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-sm shadow",
-                )}
+                className="wrap-anywhere absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
               >
-                <SuitText text={notice} />
+                <RichText text={notice} />
               </div>
             )}
           </>

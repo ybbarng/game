@@ -31,7 +31,7 @@ export function ChatBox({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="wrap-anywhere flex flex-col gap-2 break-keep">
       <div
         ref={listRef}
         className="flex h-32 flex-col gap-1 overflow-y-auto rounded-xl bg-black/30 p-2 text-sm"

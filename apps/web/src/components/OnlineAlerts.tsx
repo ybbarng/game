@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 
+import { KeepJosa } from "./KeepJosa";
+
 /**
  * 공정성 검증 실패 띠(모든 게임이 같은 글). 내 기기의 검증이 실패하면 게임이 끝날 때까지 남는다.
  * `top`을 주면 판 위 그 높이에 띄우고, 없으면 그 자리에 그린다
@@ -23,12 +25,12 @@ export function InvalidBanner({
       role="alert"
       data-invalid-banner
       className={cn(
-        "mx-auto w-fit max-w-[92%] rounded-xl bg-rose-700/95 px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
+        "wrap-anywhere mx-auto w-fit max-w-[92%] break-keep rounded-xl bg-rose-700/95 px-3 py-1.5 text-center font-semibold text-sm shadow-xl",
         top !== undefined && "absolute inset-x-0 z-[340]",
       )}
       style={style}
     >
-      ⚠ 공정성 검증 실패 — 이 게임은 무효예요 ({invalid})
+      <KeepJosa text={`⚠ 공정성 검증 실패 — 이 게임은 무효예요 (${invalid})`} />
     </div>
   );
 }
@@ -46,7 +48,7 @@ export function HostLeftNotice({
       role="alert"
       data-host-left
       className={cn(
-        "mx-auto flex w-fit max-w-[92%] items-center gap-3 rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl",
+        "wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-3 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl",
         floating && "absolute inset-x-0 top-16 z-[350]",
       )}
     >
@@ -73,7 +75,7 @@ export function ReconnectingNotice({
     <div
       role="status"
       className={cn(
-        "mx-auto flex w-fit max-w-[92%] items-center gap-2 rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl",
+        "wrap-anywhere mx-auto flex w-fit max-w-[92%] items-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-3 text-sm shadow-2xl",
         floating && "absolute inset-x-0 top-16 z-[350]",
       )}
     >

@@ -7,6 +7,11 @@ import { cn } from "@/lib/cn";
 import { Dialog } from "./Dialog";
 import { HIT_AREA } from "./hit-area";
 
+/** 수 칸: 오른쪽에 맞추고 앞 칸과 붙지 않게 띄운다 */
+const NUMBER = "pl-1 text-right";
+/** 가장 좁은 휴대폰(320px)에서도 큰 수가 넘치지 않게 글자를 한 단계 줄인다 */
+const SMALL = "text-xs max-[359px]:text-[11px]";
+
 function rate(wins: number, losses: number): string {
   const total = wins + losses;
   return total === 0
@@ -56,16 +61,17 @@ export function Scoreboard({
           닫기
         </button>
       </div>
-      <table className="w-full text-sm tabular-nums">
-        <thead className="text-left text-xs opacity-60">
+      {/* 수 칸과 제목은 빈칸에서만 줄을 바꾸고(`wrap-normal`), 좁으면 이름만 줄을 바꾼다 */}
+      <table className="wrap-normal w-full text-sm tabular-nums">
+        <thead className={cn(SMALL, "text-left opacity-60")}>
           <tr>
             <th className="py-1">등수</th>
-            <th>이름</th>
-            <th className="text-right">돈</th>
-            <th className="text-right">주공</th>
-            <th className="text-right">프렌드</th>
-            <th className="text-right">야당</th>
-            <th className="text-right">전체</th>
+            <th className="pl-1">이름</th>
+            <th className={NUMBER}>돈</th>
+            <th className={NUMBER}>주공</th>
+            <th className={NUMBER}>프렌드</th>
+            <th className={NUMBER}>야당</th>
+            <th className={NUMBER}>전체</th>
           </tr>
         </thead>
         <tbody>
@@ -81,18 +87,22 @@ export function Scoreboard({
                 )}
               >
                 <td className="py-1.5">{rankOf(seat)}</td>
-                <td>{seatName(seat)}</td>
-                <td className="text-right">{(view.money[seat] ?? 0) * 10}</td>
-                <td className="text-right text-xs">
+                <td className="wrap-anywhere min-w-12 pl-1">
+                  {seatName(seat)}
+                </td>
+                <td className={cn(NUMBER, "max-[359px]:text-xs")}>
+                  {(view.money[seat] ?? 0) * 10}
+                </td>
+                <td className={cn(NUMBER, SMALL)}>
                   {rate(r.declarerWins, r.declarerLosses)}
                 </td>
-                <td className="text-right text-xs">
+                <td className={cn(NUMBER, SMALL)}>
                   {rate(r.friendWins, r.friendLosses)}
                 </td>
-                <td className="text-right text-xs">
+                <td className={cn(NUMBER, SMALL)}>
                   {rate(r.oppositionWins, r.oppositionLosses)}
                 </td>
-                <td className="text-right text-xs">{rate(w, l)}</td>
+                <td className={cn(NUMBER, SMALL)}>{rate(w, l)}</td>
               </tr>
             );
           })}
