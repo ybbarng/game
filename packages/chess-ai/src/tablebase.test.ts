@@ -54,6 +54,26 @@ function samples(m: TbMaterial, count: number): TbBoard[] {
   return out;
 }
 
+describe("이길 수 없는 짜임", () => {
+  it.each([
+    ["비숍", { white: "B", black: null }],
+    ["나이트", { white: "N", black: null }],
+  ] as const)(
+    "%s 하나로는 킹 하나를 메이트한 판이 없고, 표도 모두 이기지 못함이다",
+    (_, m) => {
+      // 메이트된 판이 하나도 없으면 거꾸로 넓힐 시작이 없다. 표 만들기가 이 짜임을 계산하지 않고 비우는 근거다
+      const mates: string[] = [];
+      for (let i = 0; i < tbSize(m); i++) {
+        const s = tbBoard(m, i);
+        if (s.stm === "b" && tbValid(m, s) && tbInCheck(m, s))
+          if (tbMoves(m, s).length === 0) mates.push(fenOf(m, s));
+      }
+      expect(mates).toEqual([]);
+      expect(tbTable(m, "w").value.some((v) => v !== 0)).toBe(false);
+    },
+  );
+});
+
 const moveKey = (m: { from: number; to: number; promotion?: string }) =>
   `${m.from}-${m.to}${m.promotion ?? ""}`;
 
