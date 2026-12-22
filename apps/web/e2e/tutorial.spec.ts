@@ -142,13 +142,16 @@ async function recordFits(page: Page, what: string) {
     const out: string[] = [];
     for (const cell of box.querySelectorAll("td, th")) {
       const c = cell.getBoundingClientRect();
-      const text = document.createRange();
-      text.selectNodeContents(cell);
-      // 화면 읽기용 글(sr-only)은 자리를 차지하지 않는다
-      if (cell.querySelector(":scope > .sr-only")) continue;
-      const t = text.getBoundingClientRect();
-      if (t.left < c.left - 0.5 || t.right > c.right + 0.5)
-        out.push(cell.textContent ?? "");
+      // 글자마다 상자를 잰다. 화면 읽기용 글(sr-only)은 자리를 차지하지 않아 뺀다
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest(".sr-only")) continue;
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        const t = text.getBoundingClientRect();
+        if (t.left < c.left - 0.5 || t.right > c.right + 0.5)
+          out.push(node.textContent ?? "");
+      }
     }
     if (document.documentElement.scrollWidth > window.innerWidth)
       out.push("화면 가로 넘침");
@@ -176,7 +179,12 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
       ).toBeVisible();
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
-        const pieces = (ws: string[]) => ws.flatMap((w) => w.split(/(?<=·)/));
+        // 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고 견준다
+        const pieces = (ws: string[]) =>
+          ws
+            .flatMap((w) => w.split(/(?<=·)/))
+            .map((w) => w.replace(/[♠◆♥♣]/g, ""))
+            .filter(Boolean);
         expect(pieces(lineWords), what).toEqual(pieces(words));
       }
     }

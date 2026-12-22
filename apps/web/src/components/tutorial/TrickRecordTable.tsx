@@ -77,7 +77,7 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
                   <td key={name} className="py-1 align-bottom">
                     {play && (
                       <span className="flex flex-col items-center">
-                        <span className="h-3.5 whitespace-nowrap text-[10px] text-white/70 leading-[14px]">
+                        <span className="mb-0.5 h-3.5 whitespace-nowrap text-[10px] text-white/70 leading-[14px]">
                           <SuitText text={playNote(trick, seat, play.card)} />
                         </span>
                         <CardChip card={play.card} strong={won} />
