@@ -116,14 +116,16 @@ export function isRedSuit(kiruda: Kiruda | null): boolean {
   return kiruda === "D" || kiruda === "H";
 }
 
-/**
- * 공약: "♠13", 노기루다는 "노기루다 13". 은어를 켰으면 "♠13 (셋삽)"처럼 은어를 함께 적는다
- */
+/** 은어를 뺀 공약: "♠13", 노기루다는 "노기루다 13" */
+export function goalName(goal: Goal): string {
+  return goal.kiruda === "NT"
+    ? `노기루다 ${goal.score}`
+    : `${SUIT_SYMBOL[goal.kiruda]}${goal.score}`;
+}
+
+/** 공약(`goalName`). 은어를 켰으면 "♠13 (셋삽)"처럼 은어를 함께 적는다 */
 export function goalLabel(goal: Goal, playerCount?: number): string {
-  const base =
-    goal.kiruda === "NT"
-      ? `노기루다 ${goal.score}`
-      : `${SUIT_SYMBOL[goal.kiruda]}${goal.score}`;
+  const base = goalName(goal);
   return slang ? `${base} (${goalSlang(goal, playerCount)})` : base;
 }
 

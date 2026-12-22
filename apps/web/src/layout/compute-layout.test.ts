@@ -5,6 +5,7 @@ import {
   computeLayout,
   fanCardSize,
   fanSlot,
+  MY_PLATE_MIN_W,
   type Rect,
   rectsOverlap,
 } from "./compute-layout";
@@ -162,8 +163,32 @@ describe.each(cases)(
   },
 );
 
+it.each([
+  [320, 568],
+  [320, 640],
+  [320, 720],
+  [360, 740],
+  [390, 844],
+  [568, 320],
+  [740, 360],
+])(
+  "내 자리 판은 %i×%i에서 인원과 남은 손패 수가 바뀌어도 이름·표시와 점수·돈이 들어갈 폭을 지킨다",
+  (width, height) => {
+    const narrow = [2, 3, 4, 5, 6, 7].flatMap((playerCount) =>
+      Array.from({ length: 13 }, (_, i) => i + 1)
+        .filter(
+          (handCount) =>
+            computeLayout({ width, height, playerCount, handCount }).myPlate.w <
+            MY_PLATE_MIN_W,
+        )
+        .map((handCount) => `${playerCount}명 ${handCount}장`),
+    );
+    expect(narrow).toEqual([]);
+  },
+);
+
 /**
- * 뒷면 부채 높이(`fanHeight`): 위쪽 자리 판 아래로 나온 부채가 바닥과 겹치지 않는다. 낮은 가로 화면 2인
+ * 뒷면 부채 높이(`fanHeight`):위쪽 자리 판 아래로 나온 부채가 바닥과 겹치지 않는다. 낮은 가로 화면 2인
  * (원카드)에서 겹치던 것. 마이티·하트처럼 손패 13장·10장, 2~4인
  */
 const fanCases = [
