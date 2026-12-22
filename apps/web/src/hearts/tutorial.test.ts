@@ -79,6 +79,7 @@ describe("하트 튜토리얼 퀴즈", () => {
     "queen",
     "moon",
     "options",
+    "hearts-odds",
     "hearts-endgame",
     "hearts-moon-stop",
   ])("%s: 보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다", (id) => {

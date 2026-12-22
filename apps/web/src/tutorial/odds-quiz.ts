@@ -23,15 +23,17 @@ import {
   type Odds,
   odds,
   oddsValue,
-  percentText,
   plus,
   splitAs,
   splitShape,
   times,
 } from "./card-odds";
 import { ME, type RecordScene } from "./mighty-record";
+import { bestCard, SAME, separateValues } from "./odds-options";
 import { inSuit } from "./trick-record";
 import { missesIn, seenIn } from "./void-quiz";
+
+export { nearestOption, SAME, shareOptionTexts } from "./odds-options";
 
 /**
  * 가르치는 개념
@@ -292,19 +294,6 @@ export function compareValues(
   });
 }
 
-export const SAME = "어느 쪽이나 같아요";
-
-/** 값이 가장 좋은 카드. 가장 좋은 것이 둘이면 같다고 답한다 */
-function bestCard(
-  cards: readonly Card[],
-  values: readonly number[],
-  lowest: boolean,
-): string {
-  const best = lowest ? Math.min(...values) : Math.max(...values);
-  const at = values.flatMap((v, i) => (Math.abs(v - best) < 1e-9 ? [i] : []));
-  return at.length === 1 ? cardLabel(cards[at[0] as number] as Card) : SAME;
-}
-
 export const compareAnswer = (
   l: Layout,
   asked: CompareAsked,
@@ -397,12 +386,6 @@ export const COMPARE_WRONG: readonly {
 
 /* ---------- 보기 ---------- */
 
-/** 정답과 이만큼 떨어지지 않은 값은 어림으로 가를 수 없어 보기로 쓰지 않는다 */
-const APART = 0.055;
-const apartEnough = (a: number, b: number, gap: number) =>
-  Math.abs(a - b) >= gap || Math.max(a, b) >= 1.5 * Math.min(a, b);
-const MAX_OPTIONS = 5;
-
 /** 보기에 넣을 값, 작은 것부터. 가르치는 개념을 모르는 셈이 먼저 자리를 얻는다. `leave`는 뺄 틀린 셈의 이름 */
 export function shareOptions(
   l: Layout,
@@ -419,36 +402,6 @@ export function shareOptions(
     ...ODDS_CONCEPTS.map((c) => shareValue(l, asked, without(c, tells))),
   ]);
 }
-
-/** 정답과 틀린 셈의 값 가운데 서로 어림으로 가를 수 있는 것, 작은 것부터. 앞에 적은 틀린 셈이 먼저 자리를 얻는다 */
-export function separateValues(
-  right: number,
-  wrong: readonly (number | null)[],
-): { values: number[]; answer: number } {
-  const values = [right];
-  for (const v of wrong)
-    if (
-      v !== null &&
-      v > 0 &&
-      v < 1 &&
-      values.length < MAX_OPTIONS &&
-      values.every((x, i) => apartEnough(x, v, i === 0 ? APART : APART / 2))
-    )
-      values.push(v);
-  values.sort((a, b) => a - b);
-  return { values, answer: values.indexOf(right) };
-}
-
-/** 셈한 값과 가장 가까운 보기. 조금 다르게 어림한 사람도 이것을 고른다 */
-export const nearestOption = (values: readonly number[], v: number): number =>
-  values.reduce(
-    (best, x, i) =>
-      Math.abs(x - v) < Math.abs((values[best] as number) - v) ? i : best,
-    0,
-  );
-
-export const shareOptionTexts = (values: readonly number[]) =>
-  values.map(percentText);
 
 export const compareOptions = ({ cards }: CompareAsked): string[] => [
   ...cards.map(cardLabel),

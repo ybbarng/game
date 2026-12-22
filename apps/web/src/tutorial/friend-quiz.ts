@@ -9,7 +9,8 @@
 import { type Card, isJoker, isPointCard, suitOf } from "@game/mighty-engine";
 
 import { ME, type RecordScene, SEAT_NAMES } from "./mighty-record";
-import { type Layout, layoutOf, separateValues } from "./odds-quiz";
+import { separateValues } from "./odds-options";
+import { type Layout, layoutOf } from "./odds-quiz";
 import { inSuit } from "./trick-record";
 import {
   jokerDenials,

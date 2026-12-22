@@ -10,7 +10,6 @@ import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { copula, ro, subj, topic } from "@/lib/josa";
 
-import { percentText } from "./card-odds";
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
 import {
@@ -20,6 +19,7 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
+import { about } from "./odds-options";
 import {
   type CompareAsked,
   compareAnswer,
@@ -42,6 +42,8 @@ import {
 import { suitObj, suitSubj, suitTopic } from "./record-count";
 import { inSuit } from "./trick-record";
 import { missesIn } from "./void-quiz";
+
+export { about } from "./odds-options";
 
 /* ---------- 문제 ---------- */
 
@@ -487,11 +489,6 @@ export const ODDS_PROBLEMS = {
 
 const nameOf = (seat: number) => SEAT_NAMES[seat] as string;
 const total = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0);
-/** 퍼센트 글. 딱 떨어지지 않을 때만 「약」을 붙인다 */
-export const about = (value: number) =>
-  Math.abs(value * 100 - Math.round(value * 100)) < 1e-9
-    ? percentText(value)
-    : `약 ${percentText(value)}`;
 const cardsText = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
 const COUNT_WORDS = ["", "한", "두", "세"];
 

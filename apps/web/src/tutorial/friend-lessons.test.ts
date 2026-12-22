@@ -43,12 +43,12 @@ import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
 import { countWorlds } from "./odds-exact-suite";
 import { about } from "./odds-lessons";
 import { layoutOf, nearestOption, shareOptionTexts } from "./odds-quiz";
+import { oppositeHit } from "./opposite-options-suite";
 import {
   answerSpreadFaults,
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
-import { percentPairPicks } from "./percent-pairs-suite";
 import { missedFollows } from "./trick-record";
 import { jokerDenials, OTHERS } from "./void-quiz";
 
@@ -292,8 +292,6 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     q.step.ordered
       ? [q.step.options[index(q.step.options.length)] as string]
       : null;
-  const pair = (side: "small" | "large") => (q: Quiz) =>
-    q.step.ordered ? percentPairPicks(q.step.options, side) : null;
   /** 점수 카드를 주공에게 가장 많이 낸 사람 */
   const giver = (q: Quiz) => {
     const n = OTHERS.map(
@@ -333,8 +331,6 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     "가운데 값": at((n) => Math.floor((n - 1) / 2)),
     "둘째로 큰 값": at((n) => n - 2),
     "가장 큰 값": at((n) => n - 1),
-    "더해서 100%가 되는 짝의 작은 쪽": pair("small"),
-    "더해서 100%가 되는 짝의 큰 쪽": pair("large"),
     "점수 카드를 가장 많이 낸 사람": person(giver),
     "주공 바로 뒤에 앉은 사람": person(next),
     "알 수 없다고 답한다": always(VERDICT_TEXT.unsure),
@@ -369,6 +365,20 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
         if (total >= 2)
           expect(guessMissesEnough(hits, total), `${group} ${hits}`).toBe(true);
       }
+    },
+  );
+
+  it.each(["작은 쪽", "큰 쪽"] as const)(
+    "확률 문제에서 「더해서 100%인 두 보기 가운데 %s」을 고르면 3분의 1 넘게 틀린다",
+    (side) => {
+      const percent = QUIZZES.filter((q) => asks("share")(q));
+      const hits = percent.reduce(
+        (n, q) =>
+          n +
+          oppositeHit({ values: q.data.values, answer: q.step.answer }, side),
+        0,
+      );
+      expect(guessMissesEnough(hits, percent.length), `${hits}`).toBe(true);
     },
   );
 

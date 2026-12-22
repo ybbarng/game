@@ -4,6 +4,10 @@ import { cardLabel } from "../src/game/terms";
 import { heartsCountLesson } from "../src/hearts/count-lessons";
 import { heartsEndgameLesson } from "../src/hearts/endgame-lessons";
 import { heartsMoonStopLesson } from "../src/hearts/moon-stop-lessons";
+import {
+  ODDS_LESSON_ID as HEARTS_ODDS_LESSON_ID,
+  heartsOddsLesson,
+} from "../src/hearts/odds-lessons";
 import { heartsVoidLesson } from "../src/hearts/void-lessons";
 import {
   answerLabel,
@@ -190,6 +194,8 @@ const SUIT_LINES: Record<string, string> = {
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
+  "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
+  "♠Q가 버려지지 않을 카드 고르기": "이 판에서 못 본",
   "내가 먹어서 막기": "앞에서 본 판이에요. 지호가",
 };
 
@@ -233,6 +239,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsOddsLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsEndgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsMoonStopLesson() },
 ];
@@ -262,7 +269,8 @@ async function finishRecordLesson(
     const table = !(
       board ||
       (step.kind === "explain" && NO_TABLE.includes(step.title)) ||
-      (lesson.id === ODDS_LESSON_ID && !("record" in step))
+      ([ODDS_LESSON_ID, HEARTS_ODDS_LESSON_ID].includes(lesson.id) &&
+        !("record" in step))
     );
     if (!table)
       await expect(page.locator("[data-trick-record]")).toHaveCount(0);
