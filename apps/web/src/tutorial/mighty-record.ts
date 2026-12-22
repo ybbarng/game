@@ -134,7 +134,12 @@ export interface RecordScene {
   record: TrickRecord;
 }
 
+/** 표를 만든 판(시험이 표에서 판을 되찾아, 글이 표를 두고 한 말을 확인한다) */
+export const RECORD_GAMES = new WeakMap<TrickRecord, RecordGame>();
+
 export function sceneOf(game: RecordGame): RecordScene {
   const view = viewOf(replayGame(game), ME);
-  return { view, record: recordOf(view) };
+  const record = recordOf(view);
+  RECORD_GAMES.set(record, game);
+  return { view, record };
 }

@@ -117,8 +117,6 @@ function unsureLine(
   );
   if (free) {
     const mighty = isJoker(free.card) ? "" : " 마이티라";
-    if (own && own.turn > free.turn)
-      return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${suitSubj(s)} 있어도 낼 수 있어요. ${own.turn}턴에 ${obj(cardLabel(own.card))} 냈으니 그때도 ${suitSubj(s)} 있었어요. ${suitSubj(s)} 더 있는지는 알 수 없어요.`;
     return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${suitSubj(s)} 있어도 낼 수 있어서, ${suitSubj(s)} 없는지 알 수 없어요.`;
   }
   if (!own)
@@ -360,8 +358,33 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
 
 export interface VoidProblem {
   concept: VoidConcept;
+  /** 물음 앞 문장이 알려 주는 앞 개념. 이 문제는 `concept` 하나로만 갈린다 */
+  tells?: readonly VoidConcept[];
   asked: VoidAsked;
   game: RecordGame;
+}
+
+/**
+ * 앞에서 배운 것을 알려 주는 문장. 볼 곳만 말하고, 거기서 없는 무늬를 알 수 있다고 하지는 않는다(예외인 마이티·조커 때문에 틀릴 수
+ * 있고, 「확실한 사람이 없어요」가 표를 보지 않아도 지워진다)
+ */
+function tellText(scene: RecordScene, tells: readonly VoidConcept[]): string {
+  const mighty = mightyIn(scene);
+  const card = `마이티 ${cardLabel(mighty)}`;
+  const suit = symbol(suitOf(mighty) as Suit);
+  return [
+    // 마이티가 바뀐 판은 「남은 카드 세기」에서 배운 것이라 이 문제의 갈림이 되지 않게 알려 준다
+    mighty !== "SA" && tells.includes("keep")
+      ? `기루다가 ♠라서 마이티는 ${copula(cardLabel(mighty))}.`
+      : "",
+    tells.includes("keep") ? "마이티는 내지 않고 아껴 둘 수 있어요." : "",
+    tells.includes("mightySuit") ? `${card}도 ${suit} 카드예요.` : "",
+    tells.includes("follow")
+      ? "없는 무늬가 있는지는 선 무늬를 따라 내지 않은 기록을 보고 판단해요."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const G38: RecordGame = {
@@ -480,6 +503,7 @@ export const VOID_PROBLEMS: Record<
   free: [
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 1 },
       game: {
         hands: [
@@ -499,6 +523,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "C" },
       game: {
         hands: [
@@ -513,11 +538,13 @@ export const VOID_PROBLEMS: Record<
         goal: "H13",
         buried: "D8 S9 SQ",
         friend: "SA",
-        tricks: ["DA D6 D2 D3 D5", "CA C3 C6 H5 JK", "C2 H2"],
+        // 조커를 낸 지호가 뒤에 ♣를 내면 조커 예외를 몰라도 지호를 뺄 수 있어, ♣를 다시 내지 않은 판을 쓴다
+        tricks: ["DA D6 D2 D3 D5", "CA C3 C6 H5 JK", "D7 DK"],
       },
     },
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 2 },
       game: {
         hands: [
@@ -539,6 +566,7 @@ export const VOID_PROBLEMS: Record<
   named: [
     {
       concept: "named",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 1 },
       game: {
         hands: [
@@ -558,6 +586,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "named",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "S" },
       game: {
         hands: [
@@ -582,6 +611,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightyLead",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "S" },
       game: {
         hands: [
@@ -738,23 +768,25 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightySuit",
+      tells: ["keep", "follow"],
       asked: { kind: "mighty" },
       game: {
         hands: [
           "S10 D10 C7 HQ D7 SA C6 H2 HJ C8",
-          "H8 HA S5 DA D3 SJ CA SK CJ S2",
+          "H8 HA S5 DA D3 SJ CA SK CJ C2",
           "D4 SQ DQ C4 C3 D2 C9 H5 CK C5",
-          "H10 DJ JK S6 H6 C2 H7 C10 D8 S9",
+          "H10 DJ JK S6 H6 S2 H7 D5 D8 S9",
           "H4 S4 S8 S3 H9 H3 D6 CQ S7 HK",
         ],
-        kitty: "DK D5 D9",
+        kitty: "DK C10 D9",
         declarer: 1,
         goal: "S13",
-        buried: "H8 D3 D5",
+        buried: "H8 D3 C10",
         friend: "JK",
+        // 지호는 2턴에 ♣를 따라 내지 않았지만 마이티 무늬 ◆와는 상관없다
         tricks: [
           "HA H5 H10 H3 H2",
-          "CA C3 C2 CQ C6",
+          "CA C3 H6 CQ C6",
           "SK SQ S6 S3 SA",
           "D7 D9 DQ D8 D6",
           "D2 DJ S4",
@@ -764,6 +796,7 @@ export const VOID_PROBLEMS: Record<
     {
       // 마이티 무늬 턴에 조커를 낸 사람은 마이티를 쥐고 있을 수 있다
       concept: "free",
+      tells: ["keep", "mightySuit", "follow"],
       asked: { kind: "mighty" },
       game: {
         hands: [
@@ -783,6 +816,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightySuit",
+      tells: ["keep", "follow"],
       asked: { kind: "mighty" },
       game: {
         ...G38,
@@ -806,11 +840,13 @@ export const VOID_STEP_DATA = new Map<
 
 function quizStep(problem: VoidProblem): Step {
   const scene = sceneOf(problem.game);
-  const { asked } = problem;
-  const options = voidOptions(scene, asked);
+  const { asked, tells = [] } = problem;
+  const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: questionOf(scene, asked),
+    question: [tellText(scene, tells), questionOf(scene, asked)]
+      .filter(Boolean)
+      .join(" "),
     record: scene.record,
     options,
     answer: options.indexOf(voidOption(asked, voidValue(scene, asked))),
