@@ -62,6 +62,22 @@ export async function no3d(
   });
 }
 
+/**
+ * 큐브 그림 품질을 「낮음」으로 둔다(설정 화면에서 고를 수 있는 값, 그림자·매끈한 가장자리 없음). 페이지를 열기 전에 부른다.
+ * 3D 장면이 있어야 하지만 생김새는 보지 않는 시험(끌기, 보는 각 등)이 쓴다. GPU 없는 CI에서 첫 장과 장마다 그리는
+ * 시간이 크게 준다
+ */
+export async function lowQuality(
+  target: Pick<Page | BrowserContext, "addInitScript">,
+): Promise<void> {
+  await target.addInitScript(() => {
+    localStorage.setItem(
+      "cube.settings.v1",
+      JSON.stringify({ version: 1, quality: "low" }),
+    );
+  });
+}
+
 /** 가짜 시계의 시작 시각(2026-01-01 00:00 UTC). 멈출 시각을 이것에서 정해, 페이지에서 시각을 다시 읽지 않는다 */
 export const CLOCK_START = Date.UTC(2026, 0, 1);
 /** 시작에서 멈출 때까지 넉넉한 틈. 느린 CI에서 화면을 띄우고 섞기를 받는 데 걸리는 시간보다 훨씬 길다 */

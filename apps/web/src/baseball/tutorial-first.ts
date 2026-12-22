@@ -300,10 +300,19 @@ export const FIRST_QUIZZES: readonly FirstQuiz[] = (() => {
     quizzes.map((q, i) =>
       placeAnswer(q, slots[i] as number, `${FIRST_SLOT_SEED}#${i}`),
     );
+  // 섞기는 4,000개지만 서로 다른 배치는 네 가지(문제마다 원래 차례·거꾸로)뿐이다. 채점은 배치마다 한 번만 한다:
+  // 이 자료는 숫자야구 페이지를 열 때 만들어져, 섞기마다 채점하면 첫 화면이 2초 넘게 멈춘다
+  const scores = new Map<string, number>();
+  const scoreOf = (s: readonly number[]) => {
+    const key = s.join();
+    const score = scores.get(key) ?? strongestShortcut(place(s));
+    scores.set(key, score);
+    return score;
+  };
   const slots = answerSlotsBest(
     FIRST_SLOT_SEED,
     quizzes.map((q) => q.options.length),
-    (s) => strongestShortcut(place(s)),
+    scoreOf,
     undefined,
     (p, slot) => slotChoices(quizzes[p] as ChoiceQuiz).includes(slot),
   );

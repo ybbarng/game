@@ -1,12 +1,14 @@
 import type { Locator } from "@playwright/test";
 
-/**
- * 요소의 글이 화면에서 어떻게 줄 바뀌었는지 줄마다 글로 돌려준다.
- * 글자마다 Range로 자리(getClientRects)를 재서, 윗변이 앞 글자보다 아래로 내려간 글자에서 새 줄로 본다.
- * 한국어는 CSS 기본이 글자 단위 줄바꿈이라 「끝내기를 잘 골랐어 / 요!」처럼 낱말 중간에서 끊길 수 있다.
- */
-export function renderedLines(locator: Locator): Promise<string[]> {
-  return locator.evaluate((el) => {
+/** 글이 화면에서 바뀐 줄과 요소의 글(`innerText`) */
+interface RenderedText {
+  lines: string[];
+  text: string;
+}
+
+/** 브라우저 안에서 도는 재기(`evaluate`·`evaluateAll`이 함께 쓴다). 바깥 값을 쓰지 않는다 */
+function measureLines(target: Element | Element[]): RenderedText[] {
+  return (Array.isArray(target) ? target : [target]).map((el) => {
     const lines: string[] = [];
     let line = "";
     let top: number | null = null;
@@ -32,8 +34,25 @@ export function renderedLines(locator: Locator): Promise<string[]> {
       }
     }
     lines.push(line);
-    return lines.map((l) => l.trim()).filter((l) => l.length > 0);
+    return {
+      lines: lines.map((l) => l.trim()).filter((l) => l.length > 0),
+      text: (el as HTMLElement).innerText,
+    };
   });
+}
+
+/**
+ * 요소의 글이 화면에서 어떻게 줄 바뀌었는지 줄마다 글로 돌려준다.
+ * 글자마다 Range로 자리(getClientRects)를 재서, 윗변이 앞 글자보다 아래로 내려간 글자에서 새 줄로 본다.
+ * 한국어는 CSS 기본이 글자 단위 줄바꿈이라 「끝내기를 잘 골랐어 / 요!」처럼 낱말 중간에서 끊길 수 있다.
+ */
+export async function renderedLines(locator: Locator): Promise<string[]> {
+  return (await locator.evaluate(measureLines))[0]?.lines ?? [];
+}
+
+/** `renderedLines`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
+export function renderedLinesAll(locator: Locator): Promise<RenderedText[]> {
+  return locator.evaluateAll(measureLines);
 }
 
 /**
@@ -81,6 +100,44 @@ export function openBracketSplits(
   widths: readonly number[],
 ): Promise<{ checked: number; split: string[]; after: number }> {
   return splitsBefore(locator, widths, "(「『");
+}
+
+/**
+ * 카드 무늬 그림과 바로 뒤에 붙은 글자(끗수·조사)가 다른 줄로 떨어진 자리를 찾는다(「◆ / A예요」, 2026-12-22).
+ * 무늬는 svg이고 무늬 글자는 폭 없이 숨어 있어(`SuitIcon`) 글자만 재는 다른 도우미로는 보이지 않는다.
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 자리 수(0이면 아무것도 지키지 않은 것)
+ */
+export function suitSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const split: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      for (const svg of el.querySelectorAll("svg")) {
+        const hidden = svg.nextElementSibling?.firstChild;
+        if (!hidden) continue;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        walker.currentNode = hidden;
+        const next = walker.nextNode();
+        const ch = next?.textContent?.[0] ?? "";
+        if (!next || !ch || /\s/.test(ch)) continue;
+        const r = document.createRange();
+        r.setStart(next, 0);
+        r.setEnd(next, 1);
+        const rect = r.getClientRects()[0];
+        if (!rect || rect.width === 0) continue;
+        checked++;
+        if (rect.top >= svg.getBoundingClientRect().bottom)
+          split.push(`${w}px: ${hidden.textContent} / ${ch}`);
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, split };
+  }, widths);
 }
 
 /** `marks`의 글자마다 바로 앞에 보이는 글자(빈칸이 아닌 것)와 같은 줄인지 폭마다 잰다 */

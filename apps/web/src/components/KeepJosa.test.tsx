@@ -58,9 +58,7 @@ describe("keepJosaTree: JSX 글 마디마다 묶음을 넣는다", () => {
 
 describe("보안 배우기 본문", () => {
   it("단원 본문의 괄호 풀이 뒤 조사를 묶어 그린다(수십 곳)", () => {
-    const html = LESSONS.map((l) => renderToStaticMarkup(<>{l.body}</>)).join(
-      "",
-    );
+    const html = LESSONS.map((l) => renderToStaticMarkup(l.body)).join("");
     expect(kept(html)).toContain("프로그램(엔진)을");
     expect(kept(html).length).toBeGreaterThan(20);
   });

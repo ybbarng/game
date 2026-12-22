@@ -69,7 +69,8 @@ describe("멘탈 포커 온라인 대전: 끊김과 기록", () => {
       secret,
       fairStore: store,
       clock,
-      testRandom: guestRandom(random, 0),
+      // 같은 난수면 남겨 둔 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
+      testRandom: guestRandom(random.child("reloaded"), 0),
     });
     fresh.on("incident", (n) => incidents.push(n));
     await until(
@@ -120,7 +121,7 @@ describe("멘탈 포커 온라인 대전: 끊김과 기록", () => {
         guests[0] as unknown as { fairStore: ReturnType<typeof memoryStore> }
       ).fairStore,
       clock,
-      testRandom: guestRandom(random, 0),
+      testRandom: guestRandom(random.child("reloaded"), 0),
     });
     await until(() => back.seat !== null && g1.lobby?.endVote === undefined);
     // 다시 끊기면 기다렸다 다시 연다. 한 사람(3명 중 1명)의 끝내기로는 끝나지 않는다.
