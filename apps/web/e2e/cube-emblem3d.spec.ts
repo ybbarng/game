@@ -1,7 +1,10 @@
+import { installClock, pauseClock } from "./cube";
 import {
   expect,
+  fastForwardUntil,
   type Locator,
   type Page,
+  realFrames,
   SAVE_SCREENSHOTS,
   test,
 } from "./test";
@@ -69,8 +72,15 @@ async function keepSway(page: Page): Promise<void> {
   });
 }
 
-/** 장이 새로 그려지길 기다리는 시간 상한(ms): 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치 */
-const SLOW_DEVICE_CAP = 30_000;
+/**
+ * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩 넘긴다. 흔들기는 화면을 갱신할 때마다 쉬지 않고 그려, GPU 없는
+ * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐면 볼 장만 그린다.
+ * 시간 상한은 멈춘 시험을 잡는 안전장치
+ */
+const stepUntil = (page: Page, ready: () => Promise<boolean>) =>
+  fastForwardUntil(page, ready, { step: 50, timeout: 60_000 });
+const has = (l: Locator, name: string) =>
+  l.getAttribute(name).then((v) => v !== null);
 
 const framesOf = (s: Locator) =>
   s.getAttribute("data-emblem3d-frames").then(Number);
@@ -86,25 +96,22 @@ test("진열: 내 티어 3D는 천천히 흔들리고, 끌면 따라 돌다가 �
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await keepSway(page);
+  await installClock(page);
+  await hold3d(page);
   await seed(page);
   await page.goto("/cube/tiers");
   const box = hero(page);
   await expect(box).toHaveAttribute("data-emblem3d", "diamond");
-  await expect(box).toHaveAttribute("data-emblem3d-path", "bloom", {
-    timeout: 60_000,
-  });
+  await pauseClock(page);
+  await release3d(page);
   const stage = box.locator("[data-emblem3d-stage]");
-  await expect(stage).toHaveAttribute("data-emblem3d-sway", "", {
-    timeout: 10_000,
-  });
-  // 흔드는 동안은 장 수와 각이 바뀐다(장 몇 장이 새로 그려질 때까지, 시간 상한은 멈춘 시험을 잡는 안전장치)
+  await stepUntil(page, () => has(box, "data-emblem3d-shown"));
+  await expect(box).toHaveAttribute("data-emblem3d-path", "bloom");
+  await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
+  // 흔드는 동안은 장 수와 각이 바뀐다
   const f0 = await framesOf(stage);
-  await expect
-    .poll(() => framesOf(stage), { timeout: SLOW_DEVICE_CAP })
-    .toBeGreaterThan(f0 + 2);
-  await expect
-    .poll(() => yawOf(stage).then(Math.abs), { timeout: SLOW_DEVICE_CAP })
-    .toBeGreaterThan(0.01);
+  await stepUntil(page, async () => (await framesOf(stage)) > f0 + 2);
+  await stepUntil(page, async () => Math.abs(await yawOf(stage)) > 0.01);
   // 흔드는 동안 「처음 각도로」 단추는 없다
   await expect(box.locator("[data-cube-view-home]")).toHaveCount(0);
   await shot(page, "showcase-desktop");
@@ -119,26 +126,22 @@ test("진열: 내 티어 3D는 천천히 흔들리고, 끌면 따라 돌다가 �
   await expect(stage).not.toHaveAttribute("data-emblem3d-sway");
   await page.mouse.move(x - 120, y, { steps: 8 });
   // 멈췄다가 놓아 미끄러지지 않게 한다
-  await expect.poll(() => yawOf(stage)).toBeLessThan(-0.6);
+  await stepUntil(page, async () => (await yawOf(stage)) < -0.6);
   await page.mouse.up();
   // 놓은 뒤 잠시 그 각에 있다가 다시 흔든다
-  await expect(stage).toHaveAttribute("data-emblem3d-sway", "", {
-    timeout: 10_000,
-  });
+  await expect(stage).not.toHaveAttribute("data-emblem3d-sway");
+  await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
 
-  // 화면 밖으로 굴리면 그리지 않는다(장 수가 늘지 않는다)
+  // 화면 밖으로 굴리면 그리지 않는다(시계가 흘러도 장 수가 늘지 않는다)
   await page.locator("footer").scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await someFrames(page);
+  await realFrames(page, 4);
   const away = await framesOf(stage);
-  await someFrames(page);
-  await someFrames(page);
+  for (let i = 0; i < 12; i++) await page.clock.fastForward(50);
   expect(await framesOf(stage)).toBe(away);
   // 다시 보이면 이어서 흔든다
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect
-    .poll(() => framesOf(stage), { timeout: SLOW_DEVICE_CAP })
-    .toBeGreaterThan(away);
+  await stepUntil(page, async () => (await framesOf(stage)) > away);
 });
 
 test("동작 줄이기 설정이면 내 티어 3D와 사다리 칸 모두 멈춰 있고, 끌어 돌린 각에 남으며 처음 각도로 단추가 뜬다", {
@@ -268,14 +271,18 @@ test("휴대폰: 누르면 큰 칸이 그 티어로, 다시 누르면 내 티어
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   test.setTimeout(120_000);
-  await seed(page);
+  // 떠 있던 3D가 다른 티어의 3D로 바뀌는 길을 본다. 내 티어는 빨리 지어지는 금속으로 두고, 돌아온 것은 대기 그림까지 본다
+  await seed(page, flat(50_000));
   await page.goto("/cube/tiers");
-  await heroIs(page, "diamond");
+  await heroIs(page, "gold");
   await page.locator('[data-cube-ladder="challenger"]').tap();
   await heroIs(page, "challenger");
   await shot(page, "picked-phone");
+  await holdNext3d(page);
   await page.locator('[data-cube-ladder="challenger"]').tap();
-  await heroIs(page, "diamond");
+  await heroPicked(page, "gold");
+  await release3d(page);
+  await heroIs(page, "gold");
   await shot(page, "showcase-phone");
 });
 
@@ -332,13 +339,13 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
     (window as { __emblem3dBudget?: number }).__emblem3dBudget = 7.1;
   });
   await keepSway(page);
-  // 앞에 떠서 흔들리던 3D(앞 무대의 단계가 다음 무대로 옮지 않아야 한다)는 가벼운 금속 티어로 둔다. 보석은 GPU 없는 CI에서
-  // 배율 2로 흔들리는 동안 다른 일까지 늦춘다
-  await seed(page, flat(50_000));
+  // 3D를 붙잡아 두고 사다리에서 마스터를 고른다: 큰 칸에 마스터 대기 그림. 앞 무대가 낮춘 단계를 새 무대가 물려받지 않는
+  // 것은 단위 시험 `quality.test.ts` 「무대마다 따로 잰다」가 본다
+  await installClock(page);
+  await hold3d(page);
+  await seed(page);
   await page.goto("/cube/tiers");
-  await heroIs(page, "gold");
-  // 3D를 붙잡아 두고 사다리에서 마스터를 고른다: 큰 칸에 마스터 대기 그림
-  await holdNext3d(page);
+  await heroPicked(page, "diamond");
   await page.locator('[data-cube-ladder="master"]').click();
   const box = hero(page);
   await expect(box).toHaveAttribute("data-emblem3d", "master");
@@ -351,23 +358,23 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
     )
     .toBe(560);
   const posterSharp = await sharpness(page, await box.screenshot());
+  await pauseClock(page);
   await release3d(page);
-  await expect(box).toHaveAttribute("data-emblem3d-shown", "", {
-    timeout: 60_000,
-  });
-  await expect(box.locator("[data-emblem3d-poster]")).toHaveCount(0);
+  await stepUntil(page, () => has(box, "data-emblem3d-shown"));
+  const posters = box.locator("[data-emblem3d-poster]");
+  await stepUntil(page, async () => (await posters.count()) === 0);
   const stage = box.locator("[data-emblem3d-stage]");
   await expect(stage).toHaveAttribute("data-emblem3d-budget", "7.1");
   const firstSharp = await sharpness(page, await box.screenshot());
-  // 흔드는 동안: 흔드는 상태로 그린 장이 몇 장 생겨도 해상도 배율은 1(흔들기는 해상도 대신 그리는 횟수를 줄인다.
-  // 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다). 장 수·실제 시간에 기대지 않는다
-  await expect(stage).toHaveAttribute("data-emblem3d-sway", "", {
-    timeout: 10_000,
-  });
+  // 흔드는 동안: 장이 예산을 넘는다고 판단해 그리는 횟수를 줄인 뒤에도 해상도 배율은 1이다(시계를 한 번에 50ms씩 넘겨 한
+  // 장이 늘 예산 7.1ms를 넘는다. 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다)
+  await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
+  await stepUntil(
+    page,
+    async () => Number(await stage.getAttribute("data-emblem3d-every")) > 1,
+  );
   const f0 = await framesOf(stage);
-  await expect
-    .poll(() => framesOf(stage), { timeout: SLOW_DEVICE_CAP })
-    .toBeGreaterThan(f0 + 3);
+  await stepUntil(page, async () => (await framesOf(stage)) > f0);
   await expect(stage).toHaveAttribute("data-emblem3d-sway", "");
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
   const swaySharp = await sharpness(page, await box.screenshot());
