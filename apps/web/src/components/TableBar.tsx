@@ -40,11 +40,11 @@ export function TableBar({
       <div
         data-table-bar
         // 가장 긴 공약 이름(무늬 표기 「이름」의 「다이아몬드 20」)과 온라인의 「채팅」 단추까지 320px 한 줄에 들도록
-        // 여백을 좁힌다
+        // 막대와 단추의 여백을 좁힌다
         className={cn(box, "flex-col justify-center gap-0.5 px-2")}
         style={style}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-[359px]:[&>button]:px-1">
           <span className="min-w-0 flex-1 truncate">{title}</span>
           {children}
         </div>

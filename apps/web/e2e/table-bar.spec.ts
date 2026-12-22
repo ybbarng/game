@@ -194,9 +194,11 @@ test(
     const cell = title.locator("xpath=..");
     const room = await cell.evaluate((el) => el.clientWidth);
     const slack = await lineSlack(title, cell);
-    expect((room - chat - room * (1 - slack)) / (room - chat)).toBeGreaterThan(
-      0.15,
-    );
+    const used = room * (1 - slack);
+    expect(
+      (room - chat - used) / (room - chat),
+      `제목 ${used.toFixed(1)}px, 자리 ${(room - chat).toFixed(1)}px`,
+    ).toBeGreaterThan(0.15);
   },
 );
 
