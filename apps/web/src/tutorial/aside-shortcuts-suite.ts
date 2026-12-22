@@ -2,7 +2,10 @@
  * 시험 도우미: 물음 앞 도움 문장만 보는 풀이. 물음은 앞에서 배운 것을 문장으로 알려 주기도 하는데, 그 문장이 있는지 없는지가 답을
  * 가리키면 표를 보지 않고도 답을 좁힐 수 있다(「도움 문장이 없는 문제만 알 수 없어요」). 판 기록으로 푸는 단원들이 함께 쓴다.
  */
-import type { Step } from "./types";
+/** 단원의 한 단계 가운데 여기서 읽는 것. 게임마다 단계 형식이 달라 이만큼만 본다 */
+type AnyStep =
+  | { kind: "explain" | "mission" }
+  | { kind: "quiz"; question: string; options: string[]; answer: number };
 
 export interface AsideQuiz {
   question: string;
@@ -33,9 +36,9 @@ export function outcomeOf(right: string): string {
 }
 
 /** 설명 쪽 사이에 이어지는 문제를 한 묶음으로 보고, 그 안에서 묻는 꼴이 같은 문제끼리 모은다 */
-export function asideGroups(
-  steps: readonly Step[],
-  kindOf: (step: Step) => string | undefined,
+export function asideGroups<S extends AnyStep>(
+  steps: readonly S[],
+  kindOf: (step: S) => string | undefined,
 ): Record<string, AsideQuiz[]> {
   const groups: Record<string, AsideQuiz[]> = {};
   let page = 0;

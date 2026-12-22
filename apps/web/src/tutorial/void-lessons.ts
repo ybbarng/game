@@ -302,6 +302,9 @@ function explainMighty(scene: RecordScene): string {
   const suitTurns = scene.record.tricks.flatMap((t, i) =>
     t.leadSuit === suit ? [{ turn: i + 1, plays: t.plays }] : [],
   );
+  const jokered = suitTurns.some((t) =>
+    t.plays.slice(1).some((p) => isJoker(p.card)),
+  );
   const others = wrongSeats(scene, { kind: "mighty" }).flatMap((seat) => {
     const joker = suitTurns.find((t) =>
       t.plays.slice(1).some((p) => p.seat === seat && isJoker(p.card)),
@@ -328,7 +331,7 @@ function explainMighty(scene: RecordScene): string {
       ? "나머지 사람은 마이티를 아껴 두었을 수 있어서 알 수 없어요."
       : `마이티는 아껴 둘 수 있어서, 내지 않은 것으로는 알 수 없어요. ${
           suitTurns.length > 0
-            ? `${suitSubj(s)} 선 무늬인 턴에 ${suitObj(s)} 따라 내지 않은 사람도 아직 없어요.`
+            ? `${suitSubj(s)} 선 무늬인 턴에 ${suitObj(s)} 따라 내지 않은 사람도 ${jokered ? "조커를 낸 사람 말고는 " : ""}아직 없어요.`
             : `아직 ${suitSubj(s)} 선 무늬인 턴이 없어서, ${suitSubj(s)} 없는 사람도 알 수 없어요.`
         }`,
     ...others,

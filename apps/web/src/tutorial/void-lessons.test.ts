@@ -498,6 +498,15 @@ describe("글", () => {
     }
   });
 
+  it("조커를 내서 마이티 무늬를 따라 내지 않은 사람이 있으면, 따라 내지 않은 사람이 없다고 하지 않는다", () => {
+    const said = QUIZZES.filter((q) =>
+      q.step.explain.includes("따라 내지 않았지만 조커를 냈어요"),
+    );
+    expect(said.length).toBeGreaterThan(0);
+    for (const { step, name } of said)
+      expect(step.explain, name).not.toContain("내지 않은 사람도 아직 없어요");
+  });
+
   it.each(EACH)(
     "%s: 풀이는 틀린 보기에 든 사람과 무늬가 왜 아닌지까지 말한다",
     (_n, { step }) => {
