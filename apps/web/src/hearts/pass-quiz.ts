@@ -23,7 +23,7 @@ export const DIRECTION_NAME: Record<PassDirection, string> = {
   none: "넘기지 않는다",
 };
 
-const roundName = (round: number) =>
+export const roundName = (round: number) =>
   round === 1
     ? "첫 판"
     : `${["두", "세", "네", "다섯", "여섯", "일곱", "여덟"][round - 2]} 번째 판`;

@@ -13,7 +13,13 @@ import { SEAT_NAMES } from "./tutorial-tricks";
 export interface Taken {
   hearts: number;
   queen: boolean;
+  /** ◆J(옵션을 켠 게임의 표에만 적는다) */
+  jack?: boolean;
 }
+
+/** 점수 글. 0점 아래는 빼기 기호로 적는다(「−10점」) */
+export const signedPoints = (points: number) =>
+  `${points < 0 ? "−" : ""}${Math.abs(points)}점`;
 
 /** 표 한 줄(한 사람). 표에는 적은 칸만 보인다 */
 export interface ScoreRow {

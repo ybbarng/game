@@ -21,6 +21,8 @@ const TERMS: OrderedTerm[] = [
   },
   { term: "하트 깨기", use: /깨지|깨기|깨졌/, define: /\*\*하트가 깨졌다\*\*/ },
   { term: "문 슛", use: /문 슛|문을/, define: /\*\*문 슛\*\*이라고/ },
+  { term: "옵션", use: /옵션/, define: /\*\*옵션\*\*/ },
+  { term: "기본 규칙", use: /기본 규칙/, define: /\*\*기본 규칙\*\*이라고/ },
   {
     term: "아래로 피하기",
     use: /아래로 피하기/,

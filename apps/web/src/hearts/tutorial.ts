@@ -11,6 +11,7 @@ import type { Card } from "@game/mighty-engine";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
+import { optionLesson } from "./option-lessons";
 import { GIVER_QUIZ, RECEIVED_QUIZ, ROUND_QUIZZES } from "./pass-quiz";
 import { moonLesson, shareQuizzes } from "./score-lessons";
 import type { ScoreBoard } from "./score-quiz";
@@ -324,6 +325,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
     ],
   },
   moonLesson(),
+  optionLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
 ];

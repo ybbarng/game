@@ -5,7 +5,7 @@ import { prepareFast } from "./fast";
 import { expect, test } from "./test";
 import { linesBreakAtSpaces, renderedLinesAll } from "./word-wrap";
 
-for (const id of ["goal", "pass", "queen", "moon"]) {
+for (const id of ["goal", "pass", "queen", "moon", "options"]) {
   const lesson = HEARTS_LESSONS.find((l) => l.id === id);
   if (!lesson) throw new Error(`없는 단원: ${id}`);
   test(`하트 배우기 「${lesson.title}」: 글은 낱말 경계에서만 줄이 바뀌고, 점수 표는 상자 안에 들고, 퀴즈를 모두 푼다`, async ({
