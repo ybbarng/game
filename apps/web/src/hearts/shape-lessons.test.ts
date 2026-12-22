@@ -678,6 +678,28 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
       );
     },
   ],
+  "남이 시작한 턴에 버린다": [
+    new RegExp(`${N}[이가] ${C}${RO} 시작한 턴에 ${C}[을를] 버리`, "g"),
+    ({ cards: [a, b], seat }, { turns }) =>
+      turns.some(
+        (t) =>
+          t.plays[0]?.seat === seat &&
+          t.plays[0].card === a &&
+          dropped(t, ME, b),
+      ),
+  ],
+  "마지막 턴도 피한다": [
+    new RegExp(`마지막 턴도 ${C}${RO} 피해요`, "g"),
+    ({ cards: [a] }, { turns }) => {
+      const last = turns.at(-1);
+      return (
+        last?.winner !== ME &&
+        cardBy(last, ME) === a &&
+        !dropped(last, ME, a) &&
+        last?.plays[0]?.seat !== ME
+      );
+    },
+  ],
   "피했다면 더 많이 먹는다": [
     new RegExp(`그 턴을 ${C}${RO} 피했다면 모두 \\d+점이에요`, "g"),
     ({ text, cards: [a] }, r) => {
@@ -881,9 +903,21 @@ describe("설명", () => {
     expect(bodyOf("낮은 카드는 남겨요").join(" ")).toContain(
       "손에 ♠Q가 있거나, ♠Q가 아직 나오지 않았는데 ♠A나 ♠K가 있으면",
     );
-    expect(bodyOf("한눈에 정리").join(" ")).toContain(
-      "♠Q와, ♠Q가 나오기 전의 ♠A·♠K는 이보다 먼저 버려요.",
-    );
+  });
+
+  it("정리 쪽은 버리는 차례를 한 문단에 처음부터 끝까지 보인다", () => {
+    const steps = [
+      "맨 먼저 ♠Q",
+      "♠A와 ♠K도",
+      "한 장뿐인 높은 카드,",
+      "높은 하트,",
+      "섞인 무늬의 높은 카드,",
+      "가장 높은 카드 차례",
+    ];
+    const order = bodyOf("한눈에 정리").find((p) => p.includes(steps[0] ?? ""));
+    const places = steps.map((s) => order?.indexOf(s) ?? -1);
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });
 

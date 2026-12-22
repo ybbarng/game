@@ -20,6 +20,7 @@ export const SHAPE_IDEAS: ShapeIdea[] = [
   "low",
   "heart",
   "empty",
+  "first",
   "lead",
   "mixed",
 ];
@@ -40,9 +41,10 @@ export function isLow(state: HeartsEnd, card: Card): boolean {
  * 버릴 카드. `without`이면 그 개념 하나만 모른다. 차례는 무작위 판에서 재어 정했다(docs/60 초급 5 「버리는 차례를 잰 값」).
  * 1. 낮은 카드는 남긴다(`low`를 모르면 하트가 아닌 낮은 카드도 버릴 것으로 치고, `heart`를 모르면 하트가 모두 낮아도 점수 카드라고
  *    하트부터 버린다). 낮은 카드뿐이면 무엇을 버려도 더 먹지 않는다
- * 2. 높은 카드 가운데 그 무늬가 한 장뿐인 것부터 버린다(`empty`). 그런 카드가 여럿이면 하트부터
+ * 2. 높은 카드 가운데 그 무늬가 한 장뿐인 것부터 버린다(`empty`). 그런 카드가 여럿이면 하트부터, 하트가
+ *    없으면 남에게 더 높은 카드가 적게 남은 것부터(`first`)
  * 3. 없으면 1단원의 차례대로 높은 하트부터
- * 4. 없으면 낮은 카드와 섞인 무늬의 높은 카드(`mixed`). 그 아래에 남의 카드가 두 장 이상일 때만
+ * 4. 없으면 낮은 카드와 섞인 무늬의 높은 카드(`mixed`)
  * 5. 없으면 가장 높은 카드
  */
 function ruleDiscards(state: HeartsEnd, without?: ShapeIdea): Card[] {
@@ -58,32 +60,36 @@ function ruleDiscards(state: HeartsEnd, without?: ShapeIdea): Card[] {
   const heartsFirst = (cards: Card[]) =>
     cards.some(isHeart) ? cards.filter(isHeart) : cards;
   const alone = drop.filter((c) => countIn(hand, c) === 1);
-  if (without !== "empty" && alone.length > 0) return heartsFirst(alone);
+  if (without !== "empty" && alone.length > 0) {
+    if (without === "first") return alone;
+    const above = (card: Card) =>
+      sameSuit(othersOf(state), card).filter(
+        (c) => rankPower(c) > rankPower(card),
+      ).length;
+    if (alone.some(isHeart)) return alone.filter(isHeart);
+    // 남에게 남은 카드와 견줘 낮은 카드를 알아보지 못하면 더 높은 카드가 몇 장 남았는지도 견주지 못한다
+    return without === "low" ? alone : pickMost(alone, (c) => -above(c));
+  }
   if (drop.some(isHeart)) return highest(heartsFirst(drop));
-  const under = (card: Card) =>
-    sameSuit(othersOf(state), card).filter(
-      (c) => rankPower(c) < rankPower(card),
-    );
-  const mixed = drop.filter(
-    (c) =>
-      under(c).length > 1 && sameSuit(hand, c).some((x) => isLow(state, x)),
+  const mixed = drop.filter((c) =>
+    sameSuit(hand, c).some((x) => isLow(state, x)),
   );
   if (without !== "mixed" && mixed.length > 0) return highest(mixed);
   return highest(drop);
 }
 
 /**
- * 시작할 카드. 남이 먹을 낮은 카드로 시작하고 하트는 뒤로 미루는 것은 앞 단원 「선을 잡을 때」가 가르쳤고, 그런 카드가 여러 무늬에
- * 있으면 한 장뿐인 무늬로 시작한다(`lead`)
+ * 시작할 카드. 남이 먹을 낮은 카드로 시작하는 것은 앞 단원 「선을 잡을 때」가 가르쳤고, 그런 카드가 여러 무늬에 있으면 하트여도 한 장뿐인
+ * 무늬로 시작한다(`lead`). 한 장뿐인 무늬가 없으면 하트는 뒤로 미룬다
  */
 function ruleStarts(state: HeartsEnd, without?: ShapeIdea): Card[] {
   const open = heartsEndMoves(state);
   const low = open.filter((c) => isLow(state, c));
   if (low.length === 0) return open;
+  const alone = low.filter((c) => countIn(handOf(state), c) === 1);
+  if (without !== "lead" && alone.length > 0) return alone;
   const plain = low.filter((c) => !isHeart(c));
-  const from = plain.length > 0 ? plain : low;
-  const alone = from.filter((c) => countIn(handOf(state), c) === 1);
-  return without !== "lead" && alone.length > 0 ? alone : from;
+  return plain.length > 0 ? plain : low;
 }
 
 /** 단원의 규칙만으로 고르는 카드들. `without`이면 그 개념 하나만 모르고 고른다 */
@@ -153,6 +159,8 @@ export const SHAPE_WRONGS: Record<string, (state: HeartsEnd) => Card[]> = {
   "낮은 카드를 남길 줄 모른다": (s) => ruleShapes(s, "low"),
   "낮은 하트도 점수 카드라고 먼저 버린다": (s) => ruleShapes(s, "heart"),
   "빈 무늬를 만들 줄 모른다": (s) => ruleShapes(s, "empty"),
+  "한 장뿐인 높은 카드면 어느 것이든 같다고 여긴다": (s) =>
+    ruleShapes(s, "first"),
   "선일 때 무늬를 비울 줄 모른다": (s) => ruleShapes(s, "lead"),
   "섞인 무늬를 가려 보지 않는다": (s) => ruleShapes(s, "mixed"),
   "가장 높은 카드부터 버린다": (s) => highest(heartsEndMoves(s)),

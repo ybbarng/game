@@ -8,11 +8,11 @@ import { dealt, type EndScene } from "./endgame-scenes";
 
 /**
  * 가르치는 개념. 문제마다 하나이고, 그 개념만 모르면 단원의 규칙으로 정답 하나를 고르지 못한다(shape-ideas-suite.ts). 낮은 카드는
- * 남긴다(`low`), 낮은 하트는 점수 카드라도 남긴다(`heart`), 한 장뿐인 높은 카드부터 버려 무늬를 비운다(`empty`), 선일 때 낮은 카드가
- * 여러 무늬에 있으면 한 장뿐인 무늬로 시작한다(`lead`), 한 장뿐인 높은 카드도 높은 하트도 없으면 높은 카드와 낮은 카드가 섞인 무늬에서
- * 높은 카드를 버린다(`mixed`)
+ * 남긴다(`low`), 낮은 하트는 점수 카드라도 남긴다(`heart`), 한 장뿐인 높은 카드부터 버려 무늬를 비운다(`empty`), 그런 카드가 여럿이면
+ * 하트부터 버린다(`first`), 선일 때 낮은 카드가 여러 무늬에 있으면 한 장뿐인 무늬로 시작한다(`lead`), 한 장뿐인 높은 카드도 높은 하트도
+ * 없으면 높은 카드와 낮은 카드가 섞인 무늬에서 높은 카드를 버린다(`mixed`)
  */
-export type ShapeIdea = "low" | "heart" | "empty" | "lead" | "mixed";
+export type ShapeIdea = "low" | "heart" | "empty" | "first" | "lead" | "mixed";
 
 export interface ShapeProblem extends EndScene {
   concept: ShapeIdea;
@@ -909,39 +909,39 @@ export const SHAPE_PROBLEMS: Record<
       },
     },
     {
-      concept: "mixed",
-      answer: "SJ",
+      concept: "first",
+      answer: "H3",
       game: dealt(
         [
-          "SJ D6 H5 D9 C10 DJ SK S8 S5 DA DK H4 SA",
-          "D8 H8 D7 H10 H6 S7 S4 C9 D5 CA D2 C8 H2",
-          "HJ C2 H7 HA HQ C3 C4 D10 S6 DQ C7 HK D4",
-          "H9 SQ S3 S9 H3 D3 S10 CK CQ CJ C6 C5 S2",
+          "DJ HK D2 C7 S6 D3 DQ S7 CK SQ HJ H9 H3",
+          "D9 C8 S9 H6 D5 S5 DA D10 CQ H5 SK H7 C2",
+          "C10 D6 S8 SA CJ H4 H8 D4 H2 C5 C3 CA H10",
+          "DK S3 S4 C9 SJ HA HQ D7 D8 C6 S10 C4 S2",
         ],
         [
-          "C2 CK C10 C9",
-          "S2 SA S7 S6",
-          "DA D8 DQ D3",
-          "S5 S4 HA S3",
-          "D6 D5 D4 H3",
-          "SK CA HK SQ",
-          "H4 H2 H7 H9",
-          "C5 DK C8 C7",
-          "H10 HJ C6 H5",
-          "C3 CQ",
+          "C2 CA C9 CK",
+          "C3 C6 C7 CQ",
+          "DA D6 DK DQ",
+          "SK SA SJ SQ",
+          "CJ C4 HK C8",
+          "D4 D8 D3 D5",
+          "HA HJ H7 H10",
+          "HQ H9 H6 H8",
+          "S2 S7 S5 S8",
+          "C10 S3",
         ],
       ),
       lines: {
-        SJ: "SJ H8 / S9 S8 D7 HQ / S10 DJ H6 C4 / CJ D9 D2 D10",
-        D9: "D9 H8 / S9 S8 D7 C4 / S10 SJ H6 HQ / DJ D2 D10 CJ",
-        DJ: "DJ H8 / S9 S8 D7 C4 / S10 SJ H6 HQ / D9 D2 D10 CJ",
-        S8: "S8 D7 / S9 SJ H8 D10 / D9 D2 HQ S10 / DJ H6 C4 CJ",
+        DJ: "DJ H5 / H2 S4 H3 D9 / D2 D10 H4 D7 / S9 C5 S10 S6",
+        D2: "D2 H5 / H2 S4 H3 D9 / DJ D10 H4 D7 / S6 S9 C5 S10",
+        S6: "S6 H5 / H2 S4 H3 S9 / DJ D9 H4 D7 / D2 D10 C5 S10",
+        H3: "H3 D9 / H4 S4 DJ H5 / S9 H2 S10 S6 / D7 D2 D10 C5",
       },
       why: {
-        SJ: "♠J는 지호의 ♠9와 ♠10보다 높은 카드예요. 버리면 ♠에는 낮은 ♠8만 남아요. 지호가 ♠9로 시작한 턴을 ♠8로 피하고, 그 뒤 두 턴에 ◆J와 ◆9를 버려요.",
-        D9: "◆9를 버려도 높은 ◆J가 남고, ♠에도 높은 ♠J가 남아요. 지호가 ♠9로 시작한 턴은 ♠8로 피해도, 지호가 ♠10으로 시작한 턴을 ♠J로 먹어요.",
-        DJ: "◆J를 버려도 높은 ◆9가 남고, ♠에도 높은 ♠J가 남아요. 지호가 ♠9로 시작한 턴은 ♠8로 피해도, 지호가 ♠10으로 시작한 턴을 ♠J로 먹어요.",
-        S8: "♠8을 버리면 높은 카드만 남아요. 지호가 ♠9로 시작한 턴을 ♠J로 먹고, 뒤 두 턴도 내가 시작해서 모두 먹어요.",
+        DJ: "◆J를 버려도 높은 ♥3이 남아요. 서연이 ♥2로 시작한 턴을 ♥3으로 먹어요.",
+        D2: "◆2를 버리면 높은 카드만 남아요. 서연이 ♥2로 시작한 턴을 ♥3으로 먹고, 그다음 턴도 ◆J로 먹어요.",
+        S6: "♠6을 버리면 ♠가 빈 무늬가 되지만 높은 ♥3이 남아요. 서연이 ♥2로 시작한 턴을 ♥3으로 먹고, 그다음 턴도 ◆J로 먹어요.",
+        H3: "♥3은 서연의 ♥2보다 높은 카드예요. 버리면 하트가 빈 무늬가 돼요. 서연이 ♥4로 시작한 턴에 ◆J를 버리고, 민준이 ♠9로 시작한 턴을 ♠6으로 피해요. 마지막 턴도 ◆2로 피해요.",
       },
     },
     {
