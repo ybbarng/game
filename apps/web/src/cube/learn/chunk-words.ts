@@ -700,7 +700,7 @@ export function teachChunks(
 /** 짝 시연: 원 공식 덩어리를 하나씩 바꾼 것의 말. 같은 수 덩어리가 둘 넘으면 몇째인지 붙여 가른다 */
 export function turnedSays(
   name: string,
-  src: AlgChunk[],
+  src: readonly AlgChunk[],
   how: string,
 ): string[] {
   return src.map((c, i) => {

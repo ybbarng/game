@@ -34,10 +34,12 @@ export function lessonQuizOrders(lesson: {
   const quizzes = lesson.steps.flatMap((s) =>
     s.quiz ? [asChoice(s.quiz)] : [],
   );
+  // 둘 수 있는 자리는 문제마다 한 번만 센다(섞기를 많게는 수천 번 견주며 되풀이해 묻는다)
+  const choices = quizzes.map(slotChoices);
   const slots = answerSlots(
     lesson.id,
     quizzes.map((q) => q.options.length),
-    { allowed: (i, s) => slotChoices(quizzes[i] as ChoiceQuiz).includes(s) },
+    { allowed: (i, s) => (choices[i] as number[]).includes(s) },
   );
   let k = 0;
   const out = lesson.steps.map((s, i) =>

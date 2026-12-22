@@ -38,13 +38,11 @@ const asChoice = (q: IntroQuiz): ChoiceQuiz => ({
   answer: q.answer,
 });
 
+const slotsOf = INTRO_QUIZZES.map((q) => slotChoices(asChoice(q)));
 const slots = answerSlots(
   "cube-intro",
   INTRO_QUIZZES.map((q) => q.choices.length),
-  {
-    allowed: (i, s) =>
-      slotChoices(asChoice(INTRO_QUIZZES[i] as IntroQuiz)).includes(s),
-  },
+  { allowed: (i, s) => (slotsOf[i] as number[]).includes(s) },
 );
 
 /** 그 문제의 보기 차례(화면 i번 = 원래 보기 `order[i]`) */

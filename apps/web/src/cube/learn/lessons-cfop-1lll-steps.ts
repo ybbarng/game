@@ -127,8 +127,18 @@ const refWords = (refs: string, moves = false): string[] =>
     return moves && far ? `${refName(r)}: ${refAlg(r)}` : refName(r);
   });
 
-/** 시연 덩어리의 몸통(공식 앞 윗면 돌리기 빼고) */
-function bodyChunks(id: string): AlgChunk[] {
+const bodies = new Map<string, readonly AlgChunk[]>();
+/** 시연 덩어리의 몸통(공식 앞 윗면 돌리기 빼고). 쪽의 공식·덩어리와 짝 공식이 되풀이해 물어 경우마다 한 번만 만든다 */
+function bodyChunks(id: string): readonly AlgChunk[] {
+  let body = bodies.get(id);
+  if (!body) {
+    body = makeBodyChunks(id);
+    bodies.set(id, body);
+  }
+  return body;
+}
+
+function makeBodyChunks(id: string): AlgChunk[] {
   const r = ll1Role(id);
   if (r.role === "combo")
     return ll1PickChunks(pickOf(id)).map((c, i, all) => ({
