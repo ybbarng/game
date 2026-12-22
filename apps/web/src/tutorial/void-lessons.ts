@@ -220,23 +220,32 @@ function callerLine(scene: RecordScene, card: Card): string {
 
 function explainJoker(scene: RecordScene): string {
   const { tricks } = scene.record;
-  const denials = jokerDenials(scene);
+  // 나는 묻는 대상이 아니다
+  const denials = jokerDenials(scene).filter((d) => OTHERS.includes(d.seat));
+  const known = voidValue(scene, { kind: "joker" }) as readonly number[];
   const lines = byTurn(denials).map((group) => {
-    const [first] = group;
-    if (!first) return "";
-    const plays = tricks[first.turn - 1]?.plays ?? [];
-    const seats = group.map((d) => d.seat);
-    const waiting = OTHERS.filter((s) => !plays.some((p) => p.seat === s));
-    const mighty = group.find((d) => d.card === mightyIn(scene));
+    const turn = group[0]?.turn ?? 1;
+    const plays = tricks[turn - 1]?.plays ?? [];
+    const waiting = OTHERS.filter(
+      (s) => !plays.some((p) => p.seat === s) && !known.includes(s),
+    );
+    const called = group.filter((d) => d.why === "called");
+    const ninth = group.filter((d) => d.why === "ninth");
+    const mighty = called.find((d) => d.card === mightyIn(scene));
     const leader = plays[0]?.seat ?? 0;
+    const none = (ds: typeof group) =>
+      `${played(ds).join(", ")} 냈으니 ${names(ds.map((d) => d.seat))}에게는 조커가 없어요.`;
     return [
-      first.why === "called"
-        ? `${first.turn}턴에 ${subj(nameOf(leader))} 조커콜을 외쳤어요. 조커가 있으면 반드시 내야 하는데 ${played(group).join(", ")} 냈으니 ${names(seats)}에게는 조커가 없어요.`
-        : `마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 그 바로 앞인 ${first.turn}턴에 반드시 내야 해요. ${played(group).join(", ")} 냈으니 ${names(seats)}에게는 조커가 없어요.`,
+      called.length > 0
+        ? `${turn}턴에 ${subj(nameOf(leader))} 조커콜을 외쳤어요. 조커가 있으면 반드시 내야 하는데 ${none(called)}`
+        : "",
       mighty
         ? `${subj(nameOf(mighty.seat))} 낸 ${topic(cardLabel(mighty.card))} 마이티지만, 조커콜을 당하면 조커 대신 마이티를 낼 수도 없어요.`
         : "",
-      first.why === "called"
+      ninth.length > 0
+        ? `마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 그 바로 앞인 ${turn}턴에 반드시 내야 해요. ${none(ninth)}`
+        : "",
+      called.length > 0 && OTHERS.includes(leader) && !known.includes(leader)
         ? `조커콜을 외친 ${topic(nameOf(leader))} 조커를 내지 않아도 되니 알 수 없어요.`
         : "",
       waiting.length > 0
@@ -375,7 +384,7 @@ const G38: RecordGame = {
 };
 
 export const VOID_PROBLEMS: Record<
-  "follow" | "kiruda" | "free" | "named" | "joker" | "mighty",
+  "follow" | "kiruda" | "free" | "named" | "called" | "uncalled" | "mighty",
   readonly VoidProblem[]
 > = {
   follow: [
@@ -594,7 +603,7 @@ export const VOID_PROBLEMS: Record<
       },
     },
   ],
-  joker: [
+  called: [
     {
       concept: "answer",
       asked: { kind: "joker" },
@@ -659,6 +668,8 @@ export const VOID_PROBLEMS: Record<
         tricks: ["DA D2 D3 DJ D4", "CK C5 C3 C2 CA", "S3! SA S8"],
       },
     },
+  ],
+  uncalled: [
     {
       concept: "ninth",
       asked: { kind: "joker" },
@@ -918,6 +929,32 @@ export const VOID_EXAMPLES = {
       "C3! C10 CK",
     ],
   },
+  /** 조커콜 없이 9턴까지 온 판. 주공이 조커를 프렌드로 불렀다 */
+  ninth: {
+    hands: [
+      "H8 H4 D9 D8 H3 H5 C8 H10 D5 DQ",
+      "CJ C7 HA S7 S10 DA HK SK SQ H9",
+      "D7 S4 D3 H7 D10 C6 CK H6 DK CQ",
+      "CA DJ C3 D4 D6 C10 D2 S5 S2 JK",
+      "S3 C4 H2 C9 SA C5 SJ HJ S6 C2",
+    ],
+    kitty: "HQ S8 S9",
+    declarer: 1,
+    goal: "S13",
+    buried: "C7 CJ H9",
+    friend: "JK",
+    tricks: [
+      "HA H6 D2 H2 H3",
+      "SK S4 S2 SA H4",
+      "C2 C8 S7 C6 C10",
+      "SQ D3 S5 S3 H5",
+      "S10 D7 C3 SJ D5",
+      "C4 H8 S8 CQ CA",
+      "HQ H7 D4 HJ H10",
+      "HK D10 D6 S6 D8",
+      "C5",
+    ],
+  },
   /** 마이티 무늬를 따라 내지 않은 사람 */
   mighty: {
     hands: [
@@ -949,16 +986,16 @@ function buildSteps(): Step[] {
   const free = sceneOf(VOID_EXAMPLES.free);
   const lead = sceneOf(VOID_EXAMPLES.lead);
   const joker = sceneOf(VOID_EXAMPLES.joker);
+  const ninth = sceneOf(VOID_EXAMPLES.ninth);
   const mighty = sceneOf(VOID_EXAMPLES.mighty);
   return [
     {
       kind: "explain",
       title: "따라 내지 않은 무늬",
       body: [
-        "선 무늬가 있으면 반드시 따라 내야 해요. 그래서 **선 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.** 다른 무늬 카드를 냈든 간을 쳤든 같아요.",
+        "선 무늬가 있으면 반드시 따라 내야 해요. 그래서 **선 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.** 다른 무늬 카드를 냈든 간을 쳤든 같아요. 마이티와 조커는 선 무늬가 있어도 낼 수 있어서 빼고 봐요. 이 두 장은 뒤에서 따로 볼게요.",
         `이 판의 2턴과 3턴을 볼게요. ${sureOf(follow, 2)} ${sureOf(follow, 4)} 두 사람이 낸 카드는 ◆지만, 없는 무늬는 그 턴의 선 무늬예요.`,
-        "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요.",
-        "앞 단원에서 배운 세기로도 알 수 있어요. 나온 것과 내 손, 내가 묻은 것을 더해 13장이면 **다른 사람에게는 그 무늬가 없어요.**",
+        "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요. 앞 단원에서 배운 세기로도 알 수 있어요. 나온 것과 내 손, 내가 묻은 것을 더해 13장이면 **다른 사람에게는 그 무늬가 없어요.**",
         "없는 무늬를 알면 그 무늬로 시작할지 정할 수 있어요. 상대에게 없는 무늬로 시작하면 그 사람이 간을 칠 수 있고, 같은 편에게 없는 무늬로 시작하면 같은 편이 간을 쳐서 턴을 가져올 수 있어요.",
         "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요.",
       ],
@@ -969,7 +1006,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "기루다가 없는 사람",
       body: [
-        "선이 기루다로 시작한 턴도 똑같아요. 기루다를 따라 내지 않은 사람은 기루다가 없어요.",
+        "선이 기루다로 시작한 턴도 똑같아요. 기루다를 따라 내지 않은 사람은 마이티나 조커를 낸 사람만 빼고 기루다가 없어요.",
         "기루다가 없는 사람은 이제 간을 칠 수 없어요. 상대에게 모두 기루다가 없으면 내 높은 카드를 기루다로 이길 상대가 없어요.",
         `이 판의 기루다는 ♣예요. ${explainVoid(kiruda, { kind: "suit", suit: "C" })}`,
         "드물지만 첫 턴을 기루다로 시작한 사람이 있으면 반대로 알 수 있어요. 첫 턴은 다른 무늬가 하나라도 있으면 기루다로 시작할 수 없으니, 그 사람 손에는 기루다와 조커 말고는 없어요.",
@@ -992,9 +1029,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커나 마이티로 시작한 턴",
       body: [
-        "조커로 시작한 턴은 **부른 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ◆」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.",
-        `이 판의 4턴을 볼게요. ${explainVoid(lead, { kind: "suit", suit: "D" })}`,
-        "조커를 낸 선은 아무 무늬나 부를 수 있어요. 그 사람에게 부른 무늬가 있는지는 알 수 없어요.",
+        "조커로 시작한 턴은 **부른 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ◆」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 마이티를 낸 사람만 빼고 그 무늬가 없어요.",
+        `이 판의 4턴을 볼게요. ${explainVoid(lead, { kind: "suit", suit: "D" })} 조커를 낸 지호는 아무 무늬나 부를 수 있어서, ◆가 있는지 알 수 없어요.`,
         "마이티로 시작한 턴은 **마이티의 무늬가 선 무늬**예요. 마이티 ♠A로 시작한 턴에 ♠를 따라 내지 않은 사람은 조커를 낸 사람만 빼고 ♠가 없어요.",
         `이 판의 2턴이 그래요. ${sureOf(lead, 3)}`,
         "조커로 기루다를 부른 턴을 보면 누가 이제 간을 칠 수 없는지 알 수 있어요.",
@@ -1004,20 +1040,30 @@ function buildSteps(): Step[] {
     ...VOID_PROBLEMS.named.map(quizStep),
     {
       kind: "explain",
-      title: "조커가 없는 사람",
+      title: "조커콜로 알기",
       body: [
         "조커콜을 당하면 조커가 있는 사람은 반드시 조커를 내야 해요. 마이티는 보통 언제든 낼 수 있지만, 조커콜을 당했을 때 조커가 있으면 마이티도 낼 수 없고 조커만 내야 해요. 그래서 **조커콜에 조커를 내지 않은 사람은 조커가 없어요.**",
         "첫 턴에는 원래 조커를 낼 수 없지만, 조커콜을 당하면 첫 턴이라도 내야 해요.",
         `이 판의 4턴을 볼게요. ${explainVoid(joker, { kind: "joker" })}`,
         "「조커콜」을 외치지 않고 낸 조커콜 카드는 보통 카드와 같아서 알려 주는 것이 없어요. 표에는 「조커콜」 대신 「선」이 있어요.",
-        "조커콜이 없어도 한 번은 알 수 있어요. 마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 바로 앞인 **9턴에는 반드시 조커를 내야 해요.** 9턴에 다른 카드를 낸 사람은 선이라도 조커가 없어요.",
-        "주공이 프렌드로 부른 카드도 봐요. **주공은 자기에게 없는 카드만 부를 수 있어요.** 조커를 불렀으면 주공에게는 조커가 없어요. 조커가 이미 나왔거나 내 손에 있어도 다른 사람에게는 없어요.",
-        "그 밖의 턴에는 조커를 아껴 두었을 수 있어서, 내지 않은 것으로는 알 수 없어요.",
         "조커가 없는 사람을 알면 내 높은 카드를 누가 조커로 이길 수 있는지 좁힐 수 있어요.",
       ],
       record: joker.record,
     },
-    ...VOID_PROBLEMS.joker.map(quizStep),
+    ...VOID_PROBLEMS.called.map(quizStep),
+    {
+      kind: "explain",
+      title: "조커콜 없이 알기",
+      body: [
+        "조커콜이 없어도 알 수 있는 턴이 하나 있어요. 마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 바로 앞인 **9턴에는 반드시 조커를 내야 해요.** 9턴에 다른 카드를 낸 사람은 선이라도 조커가 없어요.",
+        "주공이 프렌드로 부른 카드도 봐요. **주공은 자기에게 없는 카드만 부를 수 있어요.** 조커를 불렀으면 주공에게는 조커가 없어요.",
+        `이 판에서 둘 다 볼 수 있어요. ${explainVoid(ninth, { kind: "joker" })}`,
+        "조커가 이미 나왔거나 내 손에 있으면 다른 사람에게는 없어요.",
+        "그 밖의 턴에는 조커를 아껴 두었을 수 있어서, 내지 않은 것으로는 알 수 없어요. 그래도 조커가 없는 사람을 하나씩 지워 가면 누가 조커로 턴을 가져갈 수 있는지 좁혀져요.",
+      ],
+      record: ninth.record,
+    },
+    ...VOID_PROBLEMS.uncalled.map(quizStep),
     {
       kind: "explain",
       title: "마이티가 없는 사람",

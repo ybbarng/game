@@ -26,7 +26,12 @@ import {
   sceneOf,
 } from "./mighty-record";
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
-import { VOID_EXAMPLES, VOID_PROBLEMS, VOID_STEP_DATA } from "./void-lessons";
+import {
+  explainVoid,
+  VOID_EXAMPLES,
+  VOID_PROBLEMS,
+  VOID_STEP_DATA,
+} from "./void-lessons";
 import {
   buildsOn,
   callCardIn,
@@ -227,6 +232,7 @@ describe("정답과 보기", () => {
       [VOID_EXAMPLES.kiruda, { kind: "suit", suit: "C" }],
       [VOID_EXAMPLES.free, { kind: "suit", suit: "D" }],
       [VOID_EXAMPLES.joker, { kind: "joker" }],
+      [VOID_EXAMPLES.ninth, { kind: "joker" }],
       [VOID_EXAMPLES.mighty, { kind: "mighty" }],
     ];
     for (const [game, asked] of shown)
@@ -260,6 +266,26 @@ describe("정답과 보기", () => {
       const card = kind === "joker" ? "JK" : new Worlds(data.game).mighty;
       expect(data.game.friend === card).toBe(data.concept === "friendCard");
     }
+  });
+
+  it("9턴에 조커콜을 외친 선에게도 조커가 없다(조커가 있으면 9턴에는 조커를 내야 한다)", () => {
+    // 9턴 예시 판에서 ♣3과 ♣5의 자리를 바꿔, 하린이 9턴에 조커콜을 외치게 한다
+    const swap = (text: string) =>
+      text.replace(/\bC[35]\b/g, (c) => (c === "C3" ? "C5" : "C3"));
+    const { ninth } = VOID_EXAMPLES;
+    const game: RecordGame = {
+      ...ninth,
+      hands: ninth.hands.map(swap),
+      tricks: ninth.tricks.map((t, i) => (i === 8 ? "C3!" : swap(t))),
+    };
+    const scene = sceneOf(game);
+    expect(scene.record.tricks[8]).toMatchObject({ leader: 4, called: true });
+    const asked: VoidAsked = { kind: "joker" };
+    // 민준은 조커를 프렌드로 부른 주공이다
+    expect(voidOption(asked, voidValue(scene, asked))).toBe("민준·하린");
+    expect(engineAnswer(game, asked)).toBe("민준·하린");
+    expect(explainVoid(scene, asked)).toContain("하린에게는 조커가 없어요.");
+    expect(explainVoid(scene, asked)).not.toContain("외친 하린은");
   });
 
   it("이미 나왔거나 내 손에 있는 조커와 마이티는 다른 네 사람 모두에게 없다", () => {
@@ -380,6 +406,12 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
 });
 
 describe("글", () => {
+  it("설명은 한 쪽에 다섯 문단을 넘지 않는다", () => {
+    for (const step of LESSON?.steps ?? [])
+      if (step.kind === "explain")
+        expect(step.body.length, step.title).toBeLessThanOrEqual(5);
+  });
+
   it("설명·물음·풀이는 해요체 마침표 문장이다", () => {
     expect(LESSON).toBeDefined();
     // 단원 요약은 목록의 이름표라 문장이 아니다

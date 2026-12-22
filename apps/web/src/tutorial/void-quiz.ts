@@ -128,21 +128,26 @@ export function callerOf({ view }: RecordScene, card: Card): number[] {
     : [];
 }
 
-/** 조커를 내야만 하는 턴에 조커를 내지 않은 기록. `why`는 조커콜을 당했거나, 막구 바로 앞 턴이거나 */
+/**
+ * 조커를 내야만 하는 턴에 조커를 내지 않은 기록. `why`는 조커콜을 당했거나, 막구 바로 앞 턴이거나. 막구 바로 앞 턴에
+ * 조커콜이 나오면 당한 사람은 조커콜로, 외친 선은 막구 규칙으로 안다
+ */
 export function jokerDenials(scene: RecordScene, knows: Knows = FULL) {
   return scene.record.tricks.flatMap((t, i) => {
     const called =
       t.called ||
       (!knows.has("declared") && t.plays[0]?.card === callCardIn(scene));
-    const denied = (why: "called" | "ninth", from: number) =>
-      t.plays
-        .slice(from)
-        .filter((p) => !isJoker(p.card))
-        .map((p) => ({ turn: i + 1, seat: p.seat, card: p.card, why }));
-    if (called && knows.has("answer")) return denied("called", 1);
-    if (i === lastTrickIndex(RECORD_RULES) - 1 && knows.has("ninth"))
-      return denied("ninth", 0);
-    return [];
+    const ninth = i === lastTrickIndex(RECORD_RULES) - 1 && knows.has("ninth");
+    return t.plays.flatMap((p, at) => {
+      if (isJoker(p.card)) return [];
+      const why =
+        called && knows.has("answer") && at > 0
+          ? ("called" as const)
+          : ninth
+            ? ("ninth" as const)
+            : null;
+      return why ? [{ turn: i + 1, seat: p.seat, card: p.card, why }] : [];
+    });
   });
 }
 
