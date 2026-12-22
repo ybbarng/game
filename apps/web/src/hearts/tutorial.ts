@@ -12,6 +12,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
 import { heartsEndgameLesson } from "./endgame-lessons";
+import { heartsLeadLesson } from "./lead-lessons";
 import { LEAD_QUIZZES } from "./lead-quiz";
 import { heartsMoonStopLesson } from "./moon-stop-lessons";
 import { heartsOddsLesson } from "./odds-lessons";
@@ -344,6 +345,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
   },
   moonLesson(),
   optionLesson(),
+  heartsLeadLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
   heartsOddsLesson(),
