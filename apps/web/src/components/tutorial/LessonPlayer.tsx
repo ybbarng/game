@@ -295,7 +295,14 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                   <p className="mb-1 font-bold">
                     {chosen === step.answer ? "정답이에요!" : "아쉬워요"}
                   </p>
-                  <RichText text={step.explain} />
+                  <RichText
+                    text={step.outcomes?.[chosen]?.text ?? step.explain}
+                  />
+                  {step.outcomes?.[chosen] && (
+                    <div className="mt-3">
+                      <TrickRecordTable record={step.outcomes[chosen].record} />
+                    </div>
+                  )}
                 </div>
               )}
               {chosen !== null &&

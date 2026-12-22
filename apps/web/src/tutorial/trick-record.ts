@@ -36,8 +36,12 @@ export interface TrickRecord {
   /** 표 위에 보이는 판 정보(「기루다 ♥」·「공약 15」) */
   facts: string[];
   tricks: RecordedTrick[];
+  /** 표의 첫 턴이 판의 몇째 턴인가(1부터). 없으면 첫 턴부터 */
+  from?: number;
   /** 지금 내 손 */
   hand: Card[];
+  /** 모든 손이 보이는 판: 자리마다 지금 손. 표의 맨 위 줄에 자리 칸마다 세로로 보이고, 「내 손」 줄은 두지 않는다 */
+  open?: Card[][];
   /** 내가 묻은 카드(마이티 주공만) */
   buried?: Card[];
   /** 하트: 내가 넘긴 카드(넘기지 않은 판에는 없다) */

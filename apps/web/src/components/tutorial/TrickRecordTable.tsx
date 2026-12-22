@@ -39,7 +39,8 @@ function CardLine({
 
 /**
  * 지난 턴 기록 표: 한 줄이 한 턴, 칸은 자리 순서대로 모든 사람(나부터), 이긴(하트는 먹은) 카드는 노란 테두리, 하트의 점수 카드는
- * 분홍 바탕. 아래에 내 손과 묻은 카드(마이티 주공)·넘긴 카드(하트). 320px 화면에서도 다섯 칸이 한 화면에 들어온다
+ * 분홍 바탕. 아래에 내 손과 묻은 카드(마이티 주공)·넘긴 카드(하트). 모든 손이 보이는 판(`open`)은 손을 맨 위 줄에 자리마다 세로로
+ * 보인다. 320px 화면에서도 다섯 칸이 한 화면에 들어온다
  */
 export function TrickRecordTable({ record }: { record: TrickRecord }) {
   const penalties = record.penalties ?? [];
@@ -70,6 +71,25 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
           </tr>
         </thead>
         <tbody>
+          {record.open && (
+            <tr className="border-white/10 border-t" data-open-hands>
+              <th
+                scope="row"
+                className="pt-1.5 align-top font-normal text-[11px] text-white/60"
+              >
+                손
+              </th>
+              {record.seats.map(({ name }, seat) => (
+                <td key={name} className="py-1.5 align-top">
+                  <span className="flex flex-col items-center gap-1">
+                    {record.open?.[seat]?.map((card) => (
+                      <CardChip key={card} card={card} />
+                    ))}
+                  </span>
+                </td>
+              ))}
+            </tr>
+          )}
           {record.tricks.map((trick, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 턴은 차례가 곧 이름이다
             <tr key={i} className="border-white/10 border-t">
@@ -77,7 +97,7 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
                 scope="row"
                 className="font-normal text-[11px] text-white/60 tabular-nums"
               >
-                {i + 1}
+                {(record.from ?? 1) + i}
               </th>
               {record.seats.map(({ name }, seat) => {
                 const play = trick.plays.find((p) => p.seat === seat);
@@ -108,7 +128,9 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
           ))}
         </tbody>
       </table>
-      <CardLine label="내 손" cards={record.hand} penalties={penalties} />
+      {!record.open && record.hand.length > 0 && (
+        <CardLine label="내 손" cards={record.hand} penalties={penalties} />
+      )}
       {record.buried && (
         <CardLine
           label="묻은 카드"
