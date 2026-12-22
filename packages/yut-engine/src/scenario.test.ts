@@ -14,12 +14,13 @@ beforeEach(() => {
   vi.mocked(sha256Hex).mockClear();
 });
 
-// 배우기 장면은 윷놀이 페이지를 열 때 모두 만들어진다. 장면마다 약속을 다시 세던 때는 빠른 맥에서도 0.5초 멈췄다
 it("같은 씨앗의 장면을 더 만들 때는 약속 해시를 다시 세지 않는다", () => {
-  createYutScenario({ seed: 77, pieces: [] });
+  // 기억은 모듈에 남는다. 처음 세는 것부터 보려고 이 시험만 쓰는 씨앗을 둔다
+  const seed = 1234;
+  createYutScenario({ seed, pieces: [] });
   const first = hashes();
   expect(first).toBeGreaterThanOrEqual(CHAIN_LENGTH);
-  createYutScenario({ seed: 77, pieces: [{ side: 0, point: 3 }] });
+  createYutScenario({ seed, pieces: [{ side: 0, point: 3 }] });
   expect(hashes() - first).toBeLessThan(CHAIN_LENGTH);
 });
 
