@@ -18,12 +18,15 @@ import { describe, expect, it } from "vitest";
 import { cardLabel } from "@/game/terms";
 import { subj } from "@/lib/josa";
 
+import { reach } from "./score-rounds-suite";
 import { HEARTS_LESSONS, HEARTS_TUTORIAL_RULES } from "./tutorial";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
+  LEAD_QUIZZES,
   PLAY_QUIZZES,
   POINTS_QUIZZES,
+  playCaseOf,
   type SceneQuiz,
   SEAT_NAMES,
   type TrickScene,
@@ -105,11 +108,12 @@ const sorted = (cards: readonly Card[]) => [...cards].sort();
 const answerCards = (q: SceneQuiz) => q.choices?.[q.quiz.answer] ?? null;
 
 const TRICK_QUIZZES = [...WINNER_QUIZZES, ...POINTS_QUIZZES, HEART_LEAD_QUIZ];
-const ALL = [...TRICK_QUIZZES, ...PLAY_QUIZZES, ...DUCK_QUIZZES];
+const FOLLOW_QUIZZES = [...TRICK_QUIZZES, ...PLAY_QUIZZES, ...DUCK_QUIZZES];
+const ALL = [...FOLLOW_QUIZZES, ...LEAD_QUIZZES];
 
 describe("퀴즈 모양", () => {
-  it("퀴즈는 모두 17개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
-    expect(ALL).toHaveLength(17);
+  it("퀴즈는 모두 21개이고, 답은 보기 안에 하나, 보기 글은 서로 다르다", () => {
+    expect(ALL).toHaveLength(21);
     for (const { quiz } of ALL) {
       expect(quiz.answer, quiz.question).toBeGreaterThanOrEqual(0);
       expect(quiz.answer).toBeLessThan(quiz.options.length);
@@ -132,7 +136,7 @@ describe("퀴즈 모양", () => {
     for (const q of [...WINNER_QUIZZES, ...POINTS_QUIZZES, ...PLAY_QUIZZES])
       expect(goal).toContain(q.quiz);
     const queen = quizzesOf("queen");
-    for (const q of [HEART_LEAD_QUIZ, ...DUCK_QUIZZES])
+    for (const q of [...LEAD_QUIZZES, HEART_LEAD_QUIZ, ...DUCK_QUIZZES])
       expect(queen).toContain(q.quiz);
   });
 });
@@ -179,19 +183,20 @@ describe("답과 해설의 사실을 엔진으로 다시 센다", () => {
     expect(quiz.explain).toContain(`${won.points}점이에요.`);
   });
 
-  it.each(PLAY_QUIZZES.map((q) => [q.quiz.question, q] as const))(
-    "낼 수 있는 카드: %s",
-    (_q, q) => {
-      const playable = enginePlayable(q.scene);
-      expect(sorted(answerCards(q) ?? [])).toEqual(sorted(playable));
-      const hand = q.scene.hand ?? [];
-      expect(q.quiz.explain).toContain(
-        playable.length === hand.length
-          ? `${hand.length}장 모두 낼 수 있어요.`
-          : `${playable.map(cardLabel).join("·")}`,
-      );
-    },
-  );
+  it.each(
+    [...PLAY_QUIZZES, ...LEAD_QUIZZES].map(
+      (q) => [q.quiz.question, q] as const,
+    ),
+  )("낼 수 있는 카드: %s", (_q, q) => {
+    const playable = enginePlayable(q.scene);
+    expect(sorted(answerCards(q) ?? [])).toEqual(sorted(playable));
+    const hand = q.scene.hand ?? [];
+    expect(q.quiz.explain).toContain(
+      playable.length === hand.length
+        ? `${hand.length}장 모두 낼 수 있어요.`
+        : `${playable.map(cardLabel).join("·")}`,
+    );
+  });
 
   const lastSeat = DUCK_QUIZZES.filter((q) => q.scene.plays.length === 3);
 
@@ -286,7 +291,7 @@ function impossibilities(scene: TrickScene): string[] {
 }
 
 describe("장면이 실제 판에서 나올 수 있다", () => {
-  it.each(ALL.map((q) => [q.quiz.question, q] as const))(
+  it.each(FOLLOW_QUIZZES.map((q) => [q.quiz.question, q] as const))(
     "%s",
     (_q, { scene }) => {
       expect(impossibilities(scene)).toEqual([]);
@@ -306,6 +311,72 @@ describe("장면이 실제 판에서 나올 수 있다", () => {
     expect(
       impossibilities({ leader: 1, plays: ["D2"], hand: ["D2", "D3"] }),
     ).toEqual(["카드가 겹친다"]);
+  });
+});
+
+describe("선일 때 낼 수 있는 카드", () => {
+  /** 장면마다 그 손패가 나온 첫 판: 씨앗과 끝낸 턴 수, 물음에 적은 앞 턴까지의 점수 카드 */
+  const LEAD_ORIGINS = [
+    { seed: 898, tricks: 8, hearts: 0, queen: false },
+    { seed: 666, tricks: 9, hearts: 2, queen: false },
+    { seed: 1445, tricks: 8, hearts: 0, queen: true },
+    { seed: 428, tricks: 8, hearts: 0, queen: false },
+  ];
+  const CASES = LEAD_QUIZZES.map(
+    (q, i) => [q.quiz.question, q, LEAD_ORIGINS[i]] as const,
+  );
+  const saidPenalty = ({
+    hearts,
+    queen,
+  }: {
+    hearts: number;
+    queen: boolean;
+  }) =>
+    queen
+      ? "스페이드 Q만 나왔어요"
+      : hearts > 0
+        ? "하트 두 장만 나왔어요"
+        : "한 장도 나오지 않았어요";
+
+  it.each(CASES)("%s: 엔진으로 둔 판에서 나온 장면이다", (_q, q, origin) => {
+    if (!origin) throw new Error("출처가 없는 장면");
+    const { seed, tricks } = origin;
+    const reached = reach(RULES, { seed, before: 0, tricks });
+    if (!reached) throw new Error("판이 먼저 끝났다");
+    const { round } = reached.state;
+    const played = round.tricks.flatMap((t) => t.plays.map((p) => p.card));
+    expect({
+      turn: round.turn,
+      hand: sorted(round.hands[0] ?? []),
+      broken: round.heartsBroken,
+      hearts: played.filter(isHeart).length,
+      queen: played.includes(QUEEN_OF_SPADES),
+    }).toEqual({
+      turn: 0,
+      hand: sorted(q.scene.hand ?? []),
+      broken: q.scene.heartsBroken ?? false,
+      hearts: origin.hearts,
+      queen: q.scene.queenOut ?? false,
+    });
+    expect(origin.queen).toBe(q.scene.queenOut ?? false);
+    expect(q.quiz.question).toContain(saidPenalty(origin));
+    // 그 판의 엔진이 허락한 카드가 답이다
+    const decision = decisionFor(reached.state, 0);
+    if (decision?.kind !== "play") throw new Error("내 차례가 아니다");
+    expect(sorted(answerCards(q) ?? [])).toEqual(sorted(decision.cards));
+  });
+
+  it("깨지기 전·깨진 뒤·스페이드 Q만 나온 뒤·하트뿐, 네 경우가 모두 있고 이웃한 답이 다르다", () => {
+    expect(LEAD_QUIZZES.map((q) => playCaseOf(q.scene))).toEqual([
+      "leadClosed",
+      "leadBroken",
+      "leadClosed",
+      "leadOnlyHearts",
+    ]);
+    const all = LEAD_QUIZZES.map(
+      (q) => answerCards(q)?.length === q.scene.hand?.length,
+    );
+    expect(all).toEqual([false, true, false, true]);
   });
 });
 

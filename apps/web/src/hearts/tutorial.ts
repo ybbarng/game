@@ -11,16 +11,23 @@ import type { Card } from "@game/mighty-engine";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
+import { GIVER_QUIZ, RECEIVED_QUIZ, ROUND_QUIZZES } from "./pass-quiz";
+import { moonLesson, shareQuizzes } from "./score-lessons";
+import type { ScoreBoard } from "./score-quiz";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
+  LEAD_QUIZZES,
   PLAY_QUIZZES,
   POINTS_QUIZZES,
   WINNER_QUIZZES,
 } from "./tutorial-tricks";
 import { heartsVoidLesson } from "./void-lessons";
 
-export type HeartsScenario = Omit<HeartsScenarioOptions, "rules">;
+export type HeartsScenario = Omit<HeartsScenarioOptions, "rules"> & {
+  /** 점수 문제의 표(네 사람이 먹은 카드와 점수). 그림에만 쓴다 */
+  board?: ScoreBoard;
+};
 export type HeartsLesson = Lesson<
   PlayerView,
   GameEvent,
@@ -68,11 +75,12 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         title: "점수는 낮을수록 좋아요",
         body: [
           "먹은 카드 중 **하트는 한 장에 1점**, **스페이드 Q(♠Q)는 혼자 13점**이에요. 나머지 카드는 0점이에요. 점수가 붙은 하트와 스페이드 Q를 **점수 카드**라고 해요.",
-          "판마다 점수를 더해 가다가 누군가 **100점 이상**이 되면 게임이 끝나요. 그때 점수가 **가장 낮은** 사람이 이겨요.",
+          "판마다 점수를 더해 가다가 누군가 **100점 이상**이 되면 게임이 끝나요. 그때 점수가 **가장 낮은** 사람이 이겨요. 가장 낮은 점수가 같은 사람이 여럿이면 함께 이겨요.",
           "그래서 하트는 카드를 먹는 게임이 아니라 **피하는** 게임이에요.",
         ],
         cards: ["H2", "H10", "HA", "SQ"],
       },
+      ...shareQuizzes(),
       {
         kind: "explain",
         title: "무늬를 따라 내요",
@@ -175,10 +183,22 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         kind: "explain",
         title: "3장씩 넘겨요",
         body: [
-          "카드를 받으면 내기 전에 **3장을 골라 다른 사람에게 넘겨요.** 모두 동시에 넘기고, 나도 3장을 받아요.",
-          "넘기는 방향은 판마다 **왼쪽 → 오른쪽 → 맞은편 → 안 넘김** 차례로 돌아요.",
+          "카드를 받으면 내기 전에 **3장을 골라 다른 사람에게 넘겨요.**",
+          "넘기는 방향은 판마다 **왼쪽 → 오른쪽 → 맞은편 → 안 넘김** 차례로 바뀌어요. 네 판이 지나면 다시 왼쪽부터 되풀이해요.",
         ],
       },
+      ...ROUND_QUIZZES,
+      {
+        kind: "explain",
+        title: "모두 한꺼번에 넘겨요",
+        body: [
+          "네 사람이 모두 고른 뒤에 한꺼번에 넘겨요. 그래서 무엇을 받을지 모르는 채로 골라야 하고, 받은 카드를 그 판에 다시 넘길 수는 없어요.",
+          "네 사람이 같은 방향으로 넘겨요. 모두 왼쪽 사람에게 넘기는 판이면 나는 오른쪽 사람이 넘긴 3장을 받아요.",
+          "새로 받은 카드에는 첫 턴 동안 「받음」 표시가 붙어요.",
+        ],
+      },
+      GIVER_QUIZ,
+      RECEIVED_QUIZ,
       {
         kind: "explain",
         title: "무엇을 넘길까",
@@ -191,14 +211,6 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
           "넘길 만한 카드가 3장보다 많을 때 무엇부터 넘길지는 정석이 정해 두지 않았어요. 이 사이트에서 가장 센 **고수 컴퓨터**도 이 네 가지에 맞는 카드로 3장을 채운 답과 같은 3장을 넘긴 것이 절반 안팎이었고, 높은 하트나 스페이드 Q만 든 손에서는 절반이 안 됐어요.",
         ],
         cards: ["SQ", "SK", "SA", "HA"],
-      },
-      {
-        kind: "quiz",
-        question: "네 번째 판에는 카드를 어떻게 넘길까요?",
-        options: ["왼쪽", "맞은편", "넘기지 않는다"],
-        answer: 2,
-        explain:
-          "왼쪽 → 오른쪽 → 맞은편 다음 네 번째 판은 넘기지 않고 바로 해요.",
       },
       {
         kind: "mission",
@@ -256,9 +268,12 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         title: "하트 깨기",
         body: [
           "누군가 하트를 버리기 전까지는 **선일 때 하트를 낼 수 없어요.** 처음 하트가 나오는 것을 **하트가 깨졌다**고 해요.",
-          "손에 하트밖에 없으면 예외로 하트를 내도 돼요.",
+          "하트가 깨진 뒤에는 선일 때도 하트를 내도 돼요. 스페이드 Q가 나온 것은 하트가 깨진 것이 아니에요.",
+          "아직 깨지지 않았어도 손에 하트밖에 없으면 예외로 하트를 내도 돼요.",
         ],
       },
+      ...LEAD_QUIZZES.map((q) => q.quiz),
+      HEART_LEAD_QUIZ.quiz,
       {
         kind: "explain",
         title: "스페이드 Q 피하기",
@@ -268,16 +283,6 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         ],
         cards: ["SQ", "SK", "S3"],
       },
-      {
-        kind: "quiz",
-        question:
-          "아직 하트가 깨지지 않았고 내가 선이에요. 손에 하트와 다이아몬드가 있다면 무엇을 낼 수 있을까요?",
-        options: ["하트만", "다이아몬드만", "아무거나"],
-        answer: 1,
-        explain:
-          "하트가 깨지기 전에는 선일 때 하트를 낼 수 없어요. 다이아몬드를 내야 해요.",
-      },
-      HEART_LEAD_QUIZ.quiz,
       {
         kind: "explain",
         title: "아래로 피하기",
@@ -318,55 +323,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
       },
     ],
   },
-  {
-    id: "moon",
-    title: "문 슛",
-    summary: "점수 카드를 몽땅 먹는 역전, 그리고 막기",
-    steps: [
-      {
-        kind: "explain",
-        title: "문 슛",
-        body: [
-          "한 판에 **하트 13장과 스페이드 Q를 모두** 먹는 것을 **문 슛**이라고 해요. 영어 이름 Shooting the Moon을 줄인 말이에요.",
-          "그러면 나는 0점이고, **다른 세 사람이 26점씩**(하트 13점과 스페이드 Q 13점을 더한 점수) 받아요. 크게 뒤지고 있을 때 노리는 한 방이에요.",
-          "한 장이라도 놓치면 고스란히 점수를 떠안아요. 처음에는 노리기보다 다음 단계의 막는 법부터 익혀요.",
-        ],
-      },
-      {
-        kind: "explain",
-        title: "문 슛 막기",
-        body: [
-          "누군가 하트를 계속 먹고 있다면 문 슛을 노리는 걸 수도 있어요.",
-          "그럴 땐 **하트 한 장만 내가 먹어도** 문 슛은 막혀요. 1점을 먹고 26점을 피하는 셈이에요.",
-        ],
-      },
-      {
-        kind: "quiz",
-        question: "한 사람이 하트 13장과 스페이드 Q를 모두 먹으면?",
-        options: [
-          "그 사람이 26점",
-          "나머지 세 사람이 26점씩",
-          "아무도 점수를 받지 않는다",
-        ],
-        answer: 1,
-        explain:
-          "문 슛을 한 사람은 0점, 다른 세 사람이 26점씩 받아요. 윈도우에 들어 있던 하트 게임과 같은 규칙이에요.",
-      },
-      {
-        kind: "quiz",
-        question:
-          "한 사람이 하트를 모두 먹어 가고 있어요. 문 슛을 막으려면 어떻게 할까요?",
-        options: [
-          "하트 한 장이라도 내가 먹는다",
-          "하트를 끝까지 아껴 둔다",
-          "스페이드 Q를 그 사람에게 준다",
-        ],
-        answer: 0,
-        explain:
-          "하트 한 장이라도 내가 먹으면 문 슛은 실패예요. 1점을 먹고 26점을 막아요.",
-      },
-    ],
-  },
+  moonLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
 ];

@@ -5,6 +5,7 @@
  */
 import {
   heartsDeck,
+  isHeart,
   isPenaltyCard,
   playableCards,
   pointsOf,
@@ -35,6 +36,8 @@ export interface TrickScene {
   /** 한 판의 첫 턴인가 */
   first?: boolean;
   heartsBroken?: boolean;
+  /** 앞 턴에서 ♠Q가 나왔나(내가 선인 장면) */
+  queenOut?: boolean;
 }
 
 type Quiz = Extract<HeartsLesson["steps"][number], { kind: "quiz" }>;
@@ -159,6 +162,9 @@ export function playableIn(scene: TrickScene): Card[] {
 
 /** 낼 수 있는 카드를 정하는 규칙 갈래(해설 첫 문장과 「모든 경우」 시험이 쓴다) */
 export type PlayCase =
+  | "leadBroken"
+  | "leadClosed"
+  | "leadOnlyHearts"
   | "follow"
   | "void"
   | "firstVoidSafe"
@@ -166,7 +172,13 @@ export type PlayCase =
 
 export function playCaseOf(scene: TrickScene): PlayCase {
   const hand = scene.hand ?? [];
-  const suit = suitOf(scene.plays[0] as Card);
+  const lead = scene.plays[0];
+  // 아직 아무도 내지 않았으면 내가 선이다
+  if (lead === undefined) {
+    if (scene.heartsBroken) return "leadBroken";
+    return hand.every(isHeart) ? "leadOnlyHearts" : "leadClosed";
+  }
+  const suit = suitOf(lead);
   if (hand.some((c) => suitOf(c) === suit)) return "follow";
   if (!scene.first) return "void";
   return hand.some((c) => !isPenaltyCard(c))
@@ -175,8 +187,17 @@ export function playCaseOf(scene: TrickScene): PlayCase {
 }
 
 function playRule(scene: TrickScene): string {
-  const suit = suitWord(suitOf(scene.plays[0] as Card) as Suit);
+  const lead = scene.plays[0];
+  const suit = lead ? suitWord(suitOf(lead) as Suit) : "";
   switch (playCaseOf(scene)) {
+    case "leadBroken":
+      return "앞에서 하트가 나와 이미 깨졌어요. 하트가 깨진 뒤에는 선일 때도 아무 카드나 낼 수 있어요.";
+    case "leadClosed":
+      return scene.queenOut
+        ? "스페이드 Q가 나온 것은 하트가 깨진 것이 아니에요. 아직 하트로 턴을 시작할 수 없어요."
+        : "아직 하트가 깨지지 않아서 하트로 턴을 시작할 수 없어요.";
+    case "leadOnlyHearts":
+      return "아직 하트가 깨지지 않았지만, 손에 하트밖에 없으면 예외로 하트를 낼 수 있어요.";
     case "follow":
       return `손에 ${subj(suit)} 있으면 ${suit}만 낼 수 있어요. 다른 무늬는 버릴 수 없어요.`;
     case "void":
@@ -484,7 +505,63 @@ export const PLAY_QUIZZES: readonly SceneQuiz[] = [
   ),
 ];
 
-// ── 3단원 「스페이드 Q와 하트 깨기」: 하트 턴 점수·아래로 피하기 ───────────────
+// ── 3단원 「스페이드 Q와 하트 깨기」: 선일 때 낼 수 있는 카드·하트 턴 점수·아래로 피하기 ──
+
+/** 내가 선인 장면: 앞 턴까지 나온 점수 카드만 알려 주고 하트가 깨졌는지는 말하지 않는다 */
+function leadQuiz(
+  scene: Omit<TrickScene, "leader" | "plays"> & { hand: Card[] },
+  before: string,
+  options: readonly { label: string; cards: Card[] }[],
+): SceneQuiz {
+  return playQuiz(
+    { ...scene, leader: 0, plays: [] },
+    `내가 선이에요. ${before} 낼 수 있는 카드는?`,
+    options,
+  );
+}
+
+/**
+ * 선일 때 낼 수 있는 카드 넷: 하트가 깨지기 전·깨진 뒤·♠Q만 나온 뒤·손에 하트뿐일 때.
+ * 장면은 엔진으로 둔 판에서 골랐다(`tutorial-tricks.test.ts` `LEAD_ORIGINS`)
+ */
+export const LEAD_QUIZZES: readonly SceneQuiz[] = [
+  leadQuiz(
+    { hand: ["D4", "D6", "H4", "HQ", "HA"] },
+    "앞 턴까지 점수 카드는 한 장도 나오지 않았어요.",
+    [
+      set("D4", "D6"),
+      set("H4", "HQ", "HA"),
+      { label: "5장 모두", cards: ["D4", "D6", "H4", "HQ", "HA"] },
+    ],
+  ),
+  leadQuiz(
+    { hand: ["S4", "SQ", "H3", "H9"], heartsBroken: true },
+    "앞 턴까지 점수 카드는 하트 두 장만 나왔어요.",
+    [
+      set("S4", "SQ"),
+      set("H3", "H9"),
+      { label: "4장 모두", cards: ["S4", "SQ", "H3", "H9"] },
+    ],
+  ),
+  leadQuiz(
+    { hand: ["D6", "DJ", "H5", "H6", "HK"], queenOut: true },
+    "앞 턴까지 점수 카드는 스페이드 Q만 나왔어요.",
+    [
+      set("D6", "DJ"),
+      set("H5", "H6", "HK"),
+      { label: "5장 모두", cards: ["D6", "DJ", "H5", "H6", "HK"] },
+    ],
+  ),
+  leadQuiz(
+    { hand: ["H4", "H7", "H8", "H10", "HK"] },
+    "앞 턴까지 점수 카드는 한 장도 나오지 않았어요.",
+    [
+      { label: "가장 낮은 ♥4만", cards: ["H4"] },
+      { label: "5장 모두", cards: ["H4", "H7", "H8", "H10", "HK"] },
+      { label: "낼 카드가 없어요", cards: [] },
+    ],
+  ),
+];
 
 /** 하트가 깨진 뒤 하트 턴: 네 장이 모두 점수 */
 export const HEART_LEAD_QUIZ: SceneQuiz = pointsQuiz(
