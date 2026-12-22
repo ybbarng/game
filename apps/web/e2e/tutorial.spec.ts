@@ -12,8 +12,8 @@ import {
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
+import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
-import { scoreLesson } from "../src/tutorial/score-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
@@ -174,6 +174,24 @@ const SUIT_LINES: Record<string, string> = {
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
 };
 
+/**
+ * 줄바꿈을 견줄 조각. 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고
+ * 견준다. 「·」 뒤는 줄이 바뀌어도 되는 자리다
+ */
+const pieces = (words: string[]) =>
+  words
+    .flatMap((w) => w.split(/(?<=·)/))
+    .map((w) => w.replace(/[♠◆♥♣]/g, ""))
+    .filter(Boolean);
+
+/** 보기 단추. 무늬 기호는 그림으로 그려져 읽는 이름에서 「·」 뒤에 빈칸이 붙는다 */
+const optionButton = (page: Page, option: string) =>
+  page.getByRole("button", {
+    name: new RegExp(
+      `^${option.replace(/[()]/g, "\\$&").replaceAll("·", "· ?")}$`,
+    ),
+  });
+
 /** 판 기록 표로 푸는 단원과 그 게임의 주소·배우기 단추 */
 const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: ruffLesson() },
@@ -209,12 +227,6 @@ async function finishRecordLesson(
       ).toBeVisible();
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
-        // 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고 견준다
-        const pieces = (ws: string[]) =>
-          ws
-            .flatMap((w) => w.split(/(?<=·)/))
-            .map((w) => w.replace(/[♠◆♥♣]/g, ""))
-            .filter(Boolean);
         expect(pieces(lineWords), what).toEqual(pieces(words));
       }
       // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
@@ -231,13 +243,7 @@ async function finishRecordLesson(
       fullPage: true,
     });
     if (step.kind === "quiz") {
-      // 무늬 기호는 그림으로 그려져 읽는 이름에서 「·」 뒤에 빈칸이 붙는다
-      const option = (step.options[step.answer] as string)
-        .replace(/[()]/g, "\\$&")
-        .replaceAll("·", "· ?");
-      await page
-        .getByRole("button", { name: new RegExp(`^${option}$`) })
-        .click();
+      await optionButton(page, step.options[step.answer] as string).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await recordFits(page, `${what} 풀이`);
       await page.screenshot({
@@ -258,47 +264,61 @@ for (const entry of RECORD_LESSONS)
     await finishRecordLesson(page, info.project.name, entry);
   });
 
-test("「점수 계산」: 문제를 모두 풀어 단원을 마치고, 글은 좁은 휴대폰에서도 낱말 경계에서만 줄이 바뀐다", async ({
-  page,
-}, info) => {
-  const lesson = scoreLesson();
+/** 글과 카드로만 푸는 단원. 미션이 있으면 미션 쪽까지 간다(미션은 다른 시험과 단위 시험이 본다) */
+const TEXT_LESSONS = LESSONS.filter((l) =>
+  ["mighty", "jokerCall", "election", "declarer", "score"].includes(l.id),
+);
+
+for (const lesson of TEXT_LESSONS)
+  test(`「${lesson.title}」: 문제를 모두 풀고, 글은 좁은 휴대폰에서도 낱말 경계에서만 줄이 바뀐다`, async ({
+    page,
+  }, info) => {
+    await finishTextLesson(page, info.project.name, lesson);
+  });
+
+async function finishTextLesson(page: Page, project: string, lesson: Lesson) {
   await prepare(page);
-  if (info.project.name === "phone-portrait")
+  if (project === "phone-portrait")
     await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
+  // 단추에는 「4. 조커콜 조커콜로 …」처럼 제목과 요약이 함께 든다. 제목 글자로 고른다
+  await page
+    .getByRole("button")
+    .filter({ has: page.getByText(lesson.title, { exact: true }) })
+    .click();
   for (const [i, step] of lesson.steps.entries()) {
     const shot = (solved = "") =>
       page.screenshot({
-        path: `test-results/score-${String(i + 1).padStart(2, "0")}${solved}-${info.project.name}.png`,
+        path: `test-results/${lesson.id}-${String(i + 1).padStart(2, "0")}${solved}-${project}.png`,
         fullPage: true,
       });
     await expectLessonPage(page, i + 1);
+    if (step.kind === "mission") {
+      await expect(
+        page.getByRole("button", { name: "미션 시작" }),
+      ).toBeVisible();
+      return;
+    }
     if (step.kind === "explain") {
       await expect(
         page.getByRole("heading", { name: step.title }),
       ).toBeVisible();
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
-        expect(lineWords, `${i + 1}쪽`).toEqual(words);
+        expect(pieces(lineWords), `${i + 1}쪽`).toEqual(pieces(words));
       }
       await shot();
-    } else if (step.kind === "quiz") {
+    } else {
       await shot();
-      await page
-        .getByRole("button", {
-          name: step.options[step.answer] as string,
-          exact: true,
-        })
-        .click();
+      await optionButton(page, step.options[step.answer] as string).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await shot("-solved");
     }
     await next(page);
   }
   await expect(page.getByText("단원 완료!")).toBeVisible();
-});
+}
 
 /** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */
 async function bury(page: Page, cards: readonly string[]) {
@@ -335,10 +355,12 @@ test("초급 정석: 7단원 묻기 미션 셋과 8단원 프렌드 퀴즈 셋·
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
 
-  // 7단원: 설명 둘, 퀴즈, 3장 버리기 미션, 정석 설명, 정석 묻기 미션 셋
+  // 7단원: 설명 둘, 퀴즈 둘, 3장 버리기 미션, 정석 설명, 정석 묻기 미션 셋
   await page.getByRole("button", { name: /바닥 카드 받기와 3장 묻기/ }).click();
   await next(page, 2);
   await page.getByRole("button", { name: "17", exact: true }).click();
+  await next(page);
+  await optionButton(page, "외칠 수 있지만 조커가 나오지 않아요").click();
   await next(page);
   await page.getByRole("button", { name: "미션 시작" }).click();
   await bury(page, ["♣4", "♥3", "♣8"]);

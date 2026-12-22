@@ -34,6 +34,7 @@ const TERMS: OrderedTerm[] = [
   { term: "표준 규칙", use: /표준 규칙/, define: /\*\*표준 규칙\*\*/ },
   { term: "딜러", use: /딜러/, define: /\*\*딜러\*\*/ },
   { term: "선거·출마·당선", use: /선거|출마|당선/, define: /\*\*선거\*\*/ },
+  { term: "딜미스", use: /딜미스/, define: /선언하는 것을 \*\*딜미스\*\*/ },
   { term: "노기루다", use: /노기루다|노기/, define: /\*\*노기루다\*\*/ },
   {
     term: "바닥 카드",
