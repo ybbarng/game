@@ -1,6 +1,10 @@
 // 배우기 과정 목록(docs/47 8절). 단원 글(lessons-*.ts)을 모으는 곳은 여기 하나다.
 // 단원 글을 고치면 이 파일을 부르는 화면만 다시 시험한다: 과정이 필요 없는 화면은 notation·types·alg-sets를 바로 부른다.
-import { lessonPath } from "../nav/learn-paths";
+import {
+  BASICS_IDS_BY_SIZE,
+  BASICS_SIZES,
+  basicsLessonLines,
+} from "../nav/basics";
 import { BEGINNER_STAGE_WORDS } from "./beginner-words";
 import { withFinale } from "./finale";
 import { TWO_LOOK_LL } from "./lessons-2look";
@@ -70,29 +74,9 @@ const staged = (c: Course): Course => {
 /** 큐브의 기초(`/cube/basics`, docs/47 16-27) 3×3: 해법 배우기 목록에 넣지 않고 따로 보이는 과정 */
 export const BASICS: Course = BASICS_333;
 
-/** 큐브의 기초 크기 탭(docs/47 16-35) */
-export const BASICS_SIZES = [2, 3, 4, 5] as const;
-
-/**
- * 크기 탭마다 보일 기초 과정(차례대로). 2×2는 두 독자의 조각 강 둘을 나란히 둔다(2026-11-27 사용자): 2×2부터 하는
- * 사람의 「2×2의 조각」, 3×3을 아는 사람의 「3×3에서 2×2로」. 고르기 화면은 두지 않는다
- */
-export const BASICS_BY_SIZE: Record<number, Course[]> = {
-  2: [BASICS_222, BASICS_222_FROM333],
-  3: [BASICS_333],
-  4: [BASICS_444],
-  5: [BASICS_555],
-};
-
-/** 크기와 상관없어 어느 탭에서나 보이는 기초 강(표기 읽기) */
-const BASICS_EVERY_SIZE = BASICS_333.lessons.filter(
-  (l) => l.id === "333-notation",
-);
-
-/** 크기 탭에 보일 강(차례대로): 그 크기의 기초 강, 그다음 크기와 상관없는 강 */
+/** 크기 탭에 보일 강(차례와 고르기는 `nav/basics.ts`) */
 export function basicsLessons(n: number): Lesson[] {
-  const own = (BASICS_BY_SIZE[n] ?? []).flatMap((c) => c.lessons);
-  return [...own, ...BASICS_EVERY_SIZE.filter((l) => !own.includes(l))];
+  return basicsLessonLines(n).flatMap((l) => findLesson(l.id)?.lesson ?? []);
 }
 
 /**
@@ -116,15 +100,6 @@ export function basicsLessonNo(lessonId: string, tab: number): number {
   return basicsLessons(tab).findIndex((l) => l.id === lessonId) + 1;
 }
 
-/** 크기 탭에서 강을 여는 주소: 그 강의 기초 과정 탭이 아니면 탭 크기를 붙인다 */
-export function basicsLessonHref(lessonId: string, tab: number): string {
-  const found = findLesson(lessonId);
-  const path = lessonPath(lessonId);
-  return found && basicsSizeOf(found.course) !== tab
-    ? `${path}?n=${tab}`
-    : path;
-}
-
 /**
  * 기초 강의 「다음 강」: 그 강을 연 크기 탭의 강의 탭이면 강의 차례대로(`nextLesson`), 다른 탭에서 연 크기와 상관없는 강
  * (표기 읽기)이면 그 탭의 첫 기초 과정이 이어지는 해법 강의의 첫 강
@@ -135,7 +110,8 @@ export function basicsNext(
   tab: number,
 ): Lesson | null {
   if (basicsSizeOf(course) === tab) return nextLesson(course, lessonId);
-  const then = BASICS_BY_SIZE[tab]?.[0]?.continues;
+  const first = BASICS_IDS_BY_SIZE[tab]?.[0];
+  const then = first && courseById(first)?.continues;
   return (then && courseById(then)?.lessons[0]) || null;
 }
 
@@ -154,25 +130,7 @@ export const isBasicsCourse = (c: Course): boolean =>
 
 /** 이 기초 과정이 보이는 크기 탭 */
 export const basicsSizeOf = (c: Course): number =>
-  (BASICS_SIZES as readonly number[]).find((n) =>
-    BASICS_BY_SIZE[n]?.some((b) => b.id === c.id),
-  ) ?? 3;
-
-/**
- * 큐브의 기초를 열 크기 탭(보는 화면, docs/47 16-28·16-35): 주소 `?n=`가 탭에 있으면 그것, 아니면 지금 크기.
- * 지금 크기가 6×6·7×7이면 5×5(2026-11-27 사용자: 6×6·7×7 강의가 5×5 축소법을 먼저 배우게 되어 있고 조각 종류가
- * 가장 가깝다), 그 밖에 탭에 없으면 3×3
- */
-export function basicsSizeFor(
-  current: number,
-  fromUrl?: number | null,
-): number {
-  const sizes = BASICS_SIZES as readonly number[];
-  if (fromUrl != null && sizes.includes(fromUrl)) return fromUrl;
-  if (sizes.includes(current)) return current;
-  if (current >= 6) return 5;
-  return 3;
-}
+  BASICS_SIZES.find((n) => BASICS_IDS_BY_SIZE[n]?.includes(c.id)) ?? 3;
 
 /**
  * 해법 배우기(`/cube/methods`) 과정(차례대로 보여 줄 순서). 끝에 섞인 큐브를 처음부터 맞추는 마무리가 없는 과정에는 붙인다.

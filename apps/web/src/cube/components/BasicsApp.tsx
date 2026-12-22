@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { useCurrentSize } from "../current-size";
+import { type LearnProgress, loadLearn } from "../learn/progress";
 import {
   BASICS_SIZES,
   basicsLessonHref,
-  basicsLessons,
+  basicsLessonLines,
   basicsSizeFor,
-} from "../learn/courses";
-import { type LearnProgress, loadLearn } from "../learn/progress";
+} from "../nav/basics";
 import {
   BASICS_TITLE,
   METHODS_HREF,
@@ -77,7 +77,7 @@ export function BasicsApp() {
     setViewing(sizeFromUrl());
   }, []);
   const n = basicsSizeFor(current, viewing);
-  const lessons = basicsLessons(n);
+  const lessons = basicsLessonLines(n);
   const pick = (next: number) => {
     setViewing(next);
     try {
