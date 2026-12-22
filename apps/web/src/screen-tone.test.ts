@@ -111,6 +111,8 @@ const files: Record<string, string> = import.meta.glob(
     "!./hearts/count-quiz.ts",
     // 하트 없는 무늬 단원도 같다. 설명·물음·해설은 hearts/void-lessons.test.ts가 본다
     "!./hearts/void-quiz.ts",
+    // 하트 확률 단원도 같다(틀린 셈 이름은 화면에 나오지 않는다). 설명·물음·해설은 hearts/odds-lessons.test.ts가 본다
+    "!./hearts/odds-quiz.ts",
     // 하트 넘기기·선일 때·점수 단원의 보기(해요 꼴 단추 글)와 틀린 생각 이름. 설명·물음·해설은 hearts/pass-quiz.test.ts·score-lessons.test.ts가 본다
     "!./hearts/pass-quiz.ts",
     "!./hearts/lead-quiz.ts",
