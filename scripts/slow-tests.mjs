@@ -18,8 +18,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const LABEL = "slow-test";
 const STATE_OPEN = "<!-- slow-tests-state";
 const STATE_CLOSE = "-->";
-/** 이슈 본문 상한은 65,536자. 숨긴 기록이 이보다 크면 옛 실행부터 버린다 */
-const STATE_MAX_CHARS = 50_000;
+/** 숨긴 기록이 이보다 크면 옛 실행부터 버린다 */
+const STATE_MAX_CHARS = 45_000;
+/** GitHub 이슈 본문 상한은 65,536자이고 넘으면 고치기가 통째로 실패한다. 이보다 길면 혼자 돌려 보는 명령을 뺀다 */
+const BODY_MAX_CHARS = 65_000;
 
 const KIND_LABEL = {
   "unit-file": "단위 파일",
@@ -144,6 +146,8 @@ const fileId = (file) =>
   createHash("sha1").update(file).digest("hex").slice(0, 8);
 
 const KIND_GROUP = { "unit-file": "unit", "unit-test": "unit", e2e: "e2e" };
+const GROUPS = ["unit", "e2e"];
+const GROUP_LABEL = { unit: "단위 시험", e2e: "화면 시험" };
 
 /**
  * 그 실행에서 이 시험을 쟀는가. CI가 바뀐 것만 시험하게 된 뒤(2026-11-04) 실행마다 돈 파일이 다르다.
@@ -154,12 +158,57 @@ function measured(run, item) {
   return ran == null || ran.includes(fileId(item.file));
 }
 
+/** 그 종류를 전부 쟀는가(고른 것만 잰 실행은 아니다) */
+const isFull = (run, group) => run.ran?.[group] == null;
+
+/**
+ * 판단에 필요한 실행만 남긴다(2026-12-22). 최근 keep번만 남기면, 하루에 그보다 많이 머지한 날 매일 전체 실행이
+ * 밀려나 거기서만 재는 화면 시험과 잘 안 바뀌는 단위 시험의 기록이 사라진다. 그래서 다음을 함께 남긴다.
+ *   ① 최근 keep번 ② 종류마다 전부 잰 최근 window번 ③ 기록에 있는 시험마다 그것을 잰 최근 window번
+ * ③이 있어야 고친 뒤 빨라진 일부 실행이 먼저 사라져 옛 전체 실행만 보고 다시 느리다고 하지 않는다.
+ * 돈 파일 목록은 기록에 있는 시험의 파일만 남기고 개수를 따로 적는다. 목록에 없던 시험이 나중에 느려져도, 빠진 것은
+ * 기준의 80% 아래였던 실행뿐이라 넘은 횟수는 그대로다
+ */
+function retain(runs, items, { keep, window }) {
+  const seen = new Set(runs.flatMap((r) => Object.keys(r.times)));
+  const tracked = Object.entries(items).filter(([id]) => seen.has(id));
+  const needed = new Set(runs.slice(-keep));
+  const need = (list) => {
+    for (const r of list.slice(-window)) needed.add(r);
+  };
+  for (const g of GROUPS) need(runs.filter((r) => isFull(r, g)));
+  for (const [, item] of tracked) need(runs.filter((r) => measured(r, item)));
+  const files = new Set(tracked.map(([, item]) => fileId(item.file)));
+  return runs
+    .filter((r) => needed.has(r))
+    .map((r) => {
+      if (!r.ran) return r;
+      const ran = {};
+      const ranCount = {};
+      for (const g of GROUPS) {
+        ran[g] = r.ran[g]?.filter((id) => files.has(id)) ?? null;
+        ranCount[g] = r.ranCount?.[g] ?? r.ran[g]?.length ?? null;
+      }
+      return { ...r, ran, ranCount };
+    });
+}
+
+/**
+ * 느린 시험이 없다고 말하기에 기록이 모자란 종류. 모든 시험을 minHits번은 재 봐야 자꾸 느린 것이 있는지 안다
+ */
+export function lackingGroups(state, { minHits }) {
+  return GROUPS.map((group) => ({
+    group,
+    full: state.runs.filter((r) => isFull(r, group)).length,
+  })).filter(({ full }) => full < minHits);
+}
+
 /**
  * 이번 실행을 기록에 더하고 이슈에 올릴 시험을 고른다.
  * current: { items, unitMs, e2eMs: number[], ran?: { unit, e2e } }(ran은 종류별로 null=전부 또는 돈 파일 경로 배열),
  * meta: { at: "YYYY-MM-DD", sha }.
  * 시험마다 "그 시험을 잰" 최근 window번 실행으로 판단한다. 고른 시험만 돈 실행에서 빠진 시험을 "빨라졌다"로 읽지
- * 않게(빠진 실행은 세지 않는다). 그래서 실행 기록은 window보다 넉넉히(config.keep) 둔다
+ * 않게(빠진 실행은 세지 않는다). 어떤 실행을 남기는지는 retain에 있다
  */
 export function update(prev, current, config, meta) {
   const { limits, window, minHits, watchRatio } = config;
@@ -182,24 +231,28 @@ export function update(prev, current, config, meta) {
   }
   const ranIds = (files) => (files == null ? null : files.map(fileId).sort());
   const partial = current.ran?.unit != null || current.ran?.e2e != null;
-  let runs = [
-    ...prev.runs,
-    {
-      at: meta.at,
-      sha: meta.sha,
-      unitMs: current.unitMs ?? null,
-      e2eMs: current.e2eMs ?? [],
-      times,
-      ...(partial
-        ? {
-            ran: {
-              unit: ranIds(current.ran.unit),
-              e2e: ranIds(current.ran.e2e),
-            },
-          }
-        : {}),
-    },
-  ].slice(-keep);
+  let runs = retain(
+    [
+      ...prev.runs,
+      {
+        at: meta.at,
+        sha: meta.sha,
+        unitMs: current.unitMs ?? null,
+        e2eMs: current.e2eMs ?? [],
+        times,
+        ...(partial
+          ? {
+              ran: {
+                unit: ranIds(current.ran.unit),
+                e2e: ranIds(current.ran.e2e),
+              },
+            }
+          : {}),
+      },
+    ],
+    items,
+    { keep, window },
+  );
 
   // 그 시험을 잰 최근 window번
   const recent = (id, rs = runs) =>
@@ -214,6 +267,8 @@ export function update(prev, current, config, meta) {
     firstSeen[id] = prev.firstSeen[id] ?? overIn(id)[0].at;
   }
 
+  // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
+  // lackingGroups가 모자란다고 알린다
   let state;
   for (;;) {
     const used = new Set(runs.flatMap((r) => Object.keys(r.times)));
@@ -263,6 +318,14 @@ export function soloCommand(item) {
 
 /** 이슈 본문(한국어). 끝에 다음 실행이 읽을 기록을 숨겨 둔다 */
 export function renderBody(state, slow, config, meta = {}) {
+  const body = bodyText(state, slow, config, meta, slow);
+  return body.length <= BODY_MAX_CHARS
+    ? body
+    : bodyText(state, slow, config, meta, []);
+}
+
+/** solo: 혼자 돌려 보는 명령을 적을 시험 */
+function bodyText(state, slow, config, meta, solo) {
   const { limits, window, minHits } = config;
   const last = state.runs.at(-1);
   const lines = [];
@@ -273,8 +336,17 @@ export function renderBody(state, slow, config, meta = {}) {
     `마지막 갱신: ${last?.at ?? "-"} ${shortSha(last?.sha)}${meta.runUrl ? ` ([CI 실행](${meta.runUrl}))` : ""}`,
     "",
   );
+  const lacking = lackingGroups(state, config);
+  for (const { group, full } of lacking) {
+    lines.push(
+      `${GROUP_LABEL[group]}은 전체를 잰 기록이 ${full}번뿐이라 느린 시험이 있는지 아직 모른다(${minHits}번부터 판단한다).`,
+      "",
+    );
+  }
   if (slow.length === 0) {
-    lines.push("지금은 기준을 넘는 시험이 없다.", "");
+    if (lacking.length === 0) {
+      lines.push("지금은 기준을 넘는 시험이 없다.", "");
+    }
   } else {
     lines.push(
       `### 기준을 넘는 시험 ${slow.length}개`,
@@ -293,12 +365,16 @@ export function renderBody(state, slow, config, meta = {}) {
       "",
       "`—`는 그 실행에서 기준의 80% 아래였다는 뜻이다(기록을 줄이려고 적지 않는다). 그 시험이 돌지 않은 실행은 칸에 넣지 않는다.",
       "",
-      "#### 혼자 돌려 보기(저장소 맨 위에서. 화면 시험은 먼저 `pnpm --filter @game/web build`)",
-      "",
-      "```sh",
-      ...slow.map(soloCommand),
-      "```",
-      "",
+      ...(solo.length
+        ? [
+            "#### 혼자 돌려 보기(저장소 맨 위에서. 화면 시험은 먼저 `pnpm --filter @game/web build`)",
+            "",
+            "```sh",
+            ...solo.map(soloCommand),
+            "```",
+            "",
+          ]
+        : []),
       "고칠 때는 CLAUDE.md 시험 규칙을 따른다: 확인할 지점까지만 두고, 덱·판 수·참가자 수는 역할에 필요한 만큼, 운은 결정적으로, 시간 상한을 늘려 덮지 않는다. 이 감시가 재지 않는 곳(모듈 맨 위·beforeAll 등)으로 일을 옮겨 숫자만 줄이지 않는다. 고쳐서 main에 올리면 다음 실행들에서 기준 안으로 들어와 표에서 빠지고, 모두 빠지면 이 이슈가 닫힌다.",
       "",
     );
@@ -310,10 +386,13 @@ export function renderBody(state, slow, config, meta = {}) {
     "|---|---|---|",
   );
   // 고른 시험만 돈 실행은 「일부」를 붙인다(전체 시간이 줄어도 빨라진 것이 아니다)
-  const part = (ran) => (ran == null ? "" : ` (일부 ${ran.length}파일)`);
+  const part = (r, group) =>
+    isFull(r, group)
+      ? ""
+      : ` (일부 ${r.ranCount?.[group] ?? r.ran[group].length}파일)`;
   for (const r of state.runs) {
     lines.push(
-      `| ${r.at} ${shortSha(r.sha)} | ${r.unitMs == null ? "—" : `${sec(r.unitMs)}${part(r.ran?.unit)}`} | ${r.e2eMs.length ? `${r.e2eMs.map(sec).join(" · ")}${part(r.ran?.e2e)}` : "—"} |`,
+      `| ${r.at} ${shortSha(r.sha)} | ${r.unitMs == null ? "—" : `${sec(r.unitMs)}${part(r, "unit")}`} | ${r.e2eMs.length ? `${r.e2eMs.map(sec).join(" · ")}${part(r, "e2e")}` : "—"} |`,
     );
   }
   lines.push("", stateBlock(state), "");
@@ -321,10 +400,17 @@ export function renderBody(state, slow, config, meta = {}) {
 }
 
 /** 이슈 제목: 남은 개수가 목록에서 바로 보이게 */
-export function issueTitle(slow) {
-  return slow.length
-    ? `느린 시험 ${slow.length}개: 기준을 넘는 시험 고치기`
+export function issueTitle(slow, lacking = []) {
+  if (slow.length) return `느린 시험 ${slow.length}개: 기준을 넘는 시험 고치기`;
+  return lacking.length
+    ? "느린 시험: 기록이 모자라 아직 모름"
     : "느린 시험: 지금은 없음";
+}
+
+/** 이슈를 열지 닫을지. 기록이 모자라 모르면 지금 상태(current)를 그대로 두고, 새로 만드는 이슈면 닫아 둔다 */
+export function issueStateOf(slow, lacking, current) {
+  if (slow.length) return "open";
+  return lacking.length ? (current ?? "closed") : "closed";
 }
 
 async function github(method, url, body) {
@@ -359,12 +445,22 @@ async function findIssue() {
 
 /**
  * CI 고르기 기록(scripts/affected-e2e.mjs --selection-out)과 결과에 나온 파일로, 종류마다 전부 돌았는지(null)
- * 돈 파일 목록인지 정한다. 기록이 없으면 결과에 나온 파일만 잰 것으로 본다(전부 돈 실행이어도 결과는 같다)
+ * 돈 파일 목록인지 정한다. 기록이 없으면 결과에 나온 파일만 잰 것으로 본다. 전부 돌았어도 결과 파일을 다 받지 못했으면
+ * (e2eParts: 받은 조각 수) 받은 것만 잰 것으로 본다. 받지 못한 시험을 빨라졌다고 읽지 않게
  */
-export function ranOf(selection, ranFiles) {
+export function ranOf(
+  selection,
+  ranFiles,
+  e2eParts = selection?.shards ?? null,
+) {
+  const e2eWhole =
+    ranFiles.e2e.length > 0 && e2eParts === (selection?.shards ?? e2eParts);
   return {
-    unit: selection?.unit === "all" ? null : ranFiles.unit,
-    e2e: selection?.e2e === "all" ? null : ranFiles.e2e,
+    unit:
+      selection?.unit === "all" && ranFiles.unit.length > 0
+        ? null
+        : ranFiles.unit,
+    e2e: selection?.e2e === "all" && e2eWhole ? null : ranFiles.e2e,
   };
 }
 
@@ -418,6 +514,7 @@ async function main() {
   current.ran = ranOf(
     args.selection ? readJson(args.selection) : null,
     ranFiles,
+    current.e2eMs.length,
   );
   if (current.items.length === 0) {
     console.log("::warning::시험 시간이 하나도 없어 이슈를 건드리지 않는다");
@@ -434,8 +531,9 @@ async function main() {
   const body = renderBody(state, slow, config, {
     runUrl: process.env.RUN_URL,
   });
-  const title = issueTitle(slow);
-  console.log(`기준을 넘는 시험 ${slow.length}개`);
+  const lacking = lackingGroups(state, config);
+  const title = issueTitle(slow, lacking);
+  console.log(title);
   for (const s of slow) console.log(`  ${KIND_LABEL[s.kind]} ${s.name}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
@@ -449,7 +547,7 @@ async function main() {
   }
 
   // 첫 실행에서 나중을 위해 기록만 남길 때도 이슈가 있어야 한다(기록은 닫힌 이슈 본문에도 이어 둔다)
-  const state_ = slow.length ? "open" : "closed";
+  const state_ = issueStateOf(slow, lacking, issue?.state);
   if (!issue) {
     try {
       await github("POST", "/labels", {
