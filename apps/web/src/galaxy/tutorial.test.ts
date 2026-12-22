@@ -31,7 +31,7 @@ import {
   TUTORIAL_BOARD,
   winnerOf,
 } from "./tutorial";
-import { CARD_PROBLEMS } from "./tutorial-cards";
+import { cardProblems } from "./tutorial-cards";
 
 type Mission = Extract<GalaxyLesson["steps"][number], { kind: "mission" }>;
 type Quiz = Extract<GalaxyLesson["steps"][number], { kind: "quiz" }>;
@@ -272,7 +272,7 @@ describe("퀴즈 글의 숫자가 엔진 계산과 같다", () => {
       if (scene?.kind !== "board" || scene.card === undefined) continue;
       if (cardById(scene.card).kind !== "gain") continue;
       // 「공문과 관측 의뢰」는 「내 별빛이 컴퓨터보다 얼마나 더」도 묻는다. 그 단원 시험(tutorial-cards.test.ts)이 두 자리 모두 펴 본다
-      if (CARD_PROBLEMS.some((p) => p.quiz === quiz)) continue;
+      if (cardProblems().some((p) => p.quiz === quiz)) continue;
       // 컴퓨터가 공문 칸(4)에 와서 펴는 대신, 내가 가진 별로 계산하도록 내 차례로 둔다
       const state = createGalaxyScenario({
         board: TUTORIAL_BOARD,

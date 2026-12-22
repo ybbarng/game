@@ -27,6 +27,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -619,7 +620,9 @@ function problem(spec: Spec): EndProblem {
   };
 }
 
-export const END_PROBLEMS: readonly EndProblem[] = SPECS.map(problem);
+export const endProblems = once((): readonly EndProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -658,15 +661,17 @@ function explains(): EndExplain[] {
   ];
 }
 
-export const END_EXPLAINS: readonly EndExplain[] = explains();
+export const endExplains = once((): readonly EndExplain[] => explains());
 
 /** 고급 「판 끝 셈」 */
-export const ENDGAME_LESSON: GalaxyLesson = {
-  id: "endgame",
-  title: "판 끝 셈",
-  summary: "마지막 차례에 자산을 줄이는 일을 가려낸다",
-  steps: [
-    ...END_EXPLAINS.map((e) => e.step),
-    ...END_PROBLEMS.map((p) => p.quiz),
+export const ENDGAME_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "endgame",
+    title: "판 끝 셈",
+    summary: "마지막 차례에 자산을 줄이는 일을 가려낸다",
+  },
+  () => [
+    ...endExplains().map((e) => e.step),
+    ...endProblems().map((p) => p.quiz),
   ],
-};
+);

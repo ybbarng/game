@@ -29,6 +29,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money, seatLabel } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -54,8 +55,8 @@ const RATE_DIGITS = 3;
  * 셈에 쓰는 칸 밟힘(판 전체 평균: 상대 한 사람의 한 차례에 그 칸에 멈추는 평균 횟수). 글에 보이는 값
  * (소수 셋째 자리로 반올림)으로 셈해, 배우는 사람이 해설의 숫자로 다시 셈하면 같은 값이 나온다
  */
-export const STRATEGY_RATE: readonly number[] = landingRate(TUTORIAL_BOARD).map(
-  (r) => Number(r.toFixed(RATE_DIGITS)),
+export const strategyRate = once((): readonly number[] =>
+  landingRate(TUTORIAL_BOARD).map((r) => Number(r.toFixed(RATE_DIGITS))),
 );
 
 /** 전략 단원 장면은 넷이서(나와 컴퓨터 셋) 기본 판 */
@@ -331,7 +332,7 @@ export function outlookOf(
   act: Act,
   variant?: Variant,
   /** 칸 밟힘을 바꿔 셈한다(시험이 설명 글의 범위 끝값으로 셈해 볼 때) */
-  landing: readonly number[] = STRATEGY_RATE,
+  landing: readonly number[] = strategyRate(),
 ): Outlook {
   if (act.type === "none") return ZERO;
   const players = sceneRules(scene).players;
@@ -450,7 +451,7 @@ export function judge(
   scene: BoardScene,
   ask: Ask,
   variant?: Variant,
-  landing: readonly number[] = STRATEGY_RATE,
+  landing: readonly number[] = strategyRate(),
 ): { answer: number; values: number[] } {
   switch (ask.kind) {
     case "sign": {
@@ -584,7 +585,7 @@ function rentLines(f: Facts, scene: BoardScene, act: Act): string[] {
   const changed = changesOf(scene, act);
   return [
     `${act.type === "buy" ? "사면" : "올리면"} 달라지는 이용료는 ${copula(changed.map((c) => changeText(f, scene, act, c)).join(", "))}.`,
-    `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, STRATEGY_RATE[c.square] ?? 0)).join(", "))}.`,
+    `상대 한 사람이 한 차례에 ${copula(changed.map((c) => f.add("rate", c.id, strategyRate()[c.square] ?? 0)).join(", "))}.`,
   ];
 }
 
@@ -686,7 +687,7 @@ function problem(spec: Spec): StrategyProblem {
       explain = [
         dropText(f, scene, act),
         ...rentLines(f, scene, act),
-        `${copula(f.add("breakEven", "", breakEvenTurns(o), -o.assets, c.to - c.from, STRATEGY_RATE[c.square] ?? 0))}.`,
+        `${copula(f.add("breakEven", "", breakEvenTurns(o), -o.assets, c.to - c.from, strategyRate()[c.square] ?? 0))}.`,
       ].join(" ");
       break;
     }
@@ -929,7 +930,9 @@ const SPECS: Spec[] = [
   },
 ];
 
-export const STRATEGY_PROBLEMS: readonly StrategyProblem[] = SPECS.map(problem);
+export const strategyProblems = once((): readonly StrategyProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -942,7 +945,7 @@ export interface StrategyExplain {
 
 function rateRange(f: Facts): string {
   const stars = TUTORIAL_BOARD.squares.flatMap((s) =>
-    s.star ? [STRATEGY_RATE[s.index] ?? 0] : [],
+    s.star ? [strategyRate()[s.index] ?? 0] : [],
   );
   const min = Math.min(...stars);
   const max = Math.max(...stars);
@@ -1028,28 +1031,36 @@ function whenExplains(): StrategyExplain[] {
   ];
 }
 
-export const STRATEGY_EXPLAINS: readonly StrategyExplain[] = [
+export const strategyExplains = once((): readonly StrategyExplain[] => [
   ...whatExplains(),
   ...whenExplains(),
-];
+]);
 
 const stepsOf = (lesson: "what" | "when"): Step[] => [
-  ...STRATEGY_EXPLAINS.filter((e) => e.lesson === lesson).map((e) => e.step),
-  ...STRATEGY_PROBLEMS.filter((p) => p.lesson === lesson).map((p) => p.quiz),
+  ...strategyExplains()
+    .filter((e) => e.lesson === lesson)
+    .map((e) => e.step),
+  ...strategyProblems()
+    .filter((p) => p.lesson === lesson)
+    .map((p) => p.quiz),
 ];
 
 /** 중급 「무엇을 살까」 */
-export const WHAT_TO_BUY_LESSON: GalaxyLesson = {
-  id: "what",
-  title: "무엇을 살까",
-  summary: "남은 판에 사서 이득인 별과 손해인 별을 가른다",
-  steps: stepsOf("what"),
-};
+export const WHAT_TO_BUY_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "what",
+    title: "무엇을 살까",
+    summary: "남은 판에 사서 이득인 별과 손해인 별을 가른다",
+  },
+  () => stepsOf("what"),
+);
 
 /** 중급 「언제 올릴까」 */
-export const WHEN_TO_RAISE_LESSON: GalaxyLesson = {
-  id: "when",
-  title: "언제 올릴까",
-  summary: "남은 차례로 정거장 올리기의 득실을 가른다",
-  steps: stepsOf("when"),
-};
+export const WHEN_TO_RAISE_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "when",
+    title: "언제 올릴까",
+    summary: "남은 차례로 정거장 올리기의 득실을 가른다",
+  },
+  () => stepsOf("when"),
+);

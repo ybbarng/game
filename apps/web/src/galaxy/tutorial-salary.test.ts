@@ -20,14 +20,17 @@ import {
   CONCEPT_VARIANT,
   type Concept,
   judge,
-  SALARY_EXPLAINS,
   SALARY_LESSON,
-  SALARY_PROBLEMS,
   type SalaryFact,
   type SalaryProblem,
+  salaryExplains,
   salaryFactText,
+  salaryProblems,
 } from "./tutorial-salary";
 import { sceneState, squareOfStar, TUTORIAL_BOARD } from "./tutorial-scene";
+
+const SALARY_EXPLAINS = salaryExplains();
+const SALARY_PROBLEMS = salaryProblems();
 
 /* ───────────── 손으로 세는 규칙(docs/48 2-5 g5, 2-6 공문 13) ───────────── */
 
