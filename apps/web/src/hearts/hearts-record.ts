@@ -121,7 +121,12 @@ export interface HeartsScene {
   record: TrickRecord;
 }
 
+/** 표가 어느 판인지. 시험이 글이 한 말을 그 판으로 확인할 때 읽는다 */
+export const RECORD_GAMES = new WeakMap<TrickRecord, HeartsGame>();
+
 export function sceneOf(game: HeartsGame): HeartsScene {
   const view = viewOf(replayGame(game), ME);
-  return { view, record: recordOf(view) };
+  const record = recordOf(view);
+  RECORD_GAMES.set(record, game);
+  return { view, record };
 }

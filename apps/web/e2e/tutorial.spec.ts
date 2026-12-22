@@ -2,6 +2,7 @@ import { presetRules } from "@game/mighty-engine";
 
 import { cardLabel } from "../src/game/terms";
 import { heartsCountLesson } from "../src/hearts/count-lessons";
+import { heartsVoidLesson } from "../src/hearts/void-lessons";
 import {
   answerLabel,
   BURY_PICKS,
@@ -167,6 +168,7 @@ const SUIT_LINES: Record<string, string> = {
   "마이티·조커·조커콜 카드": "예요. 조커콜 카드는",
   "마이티가 없는 사람": "이 판을 볼게요.",
   "내가 넘긴 카드": "이 판을 볼게요.",
+  "따라 내지 않으면 없는 무늬": "지호에게 없는 것은",
 };
 
 /** 판 기록 표로 푸는 단원과 그 게임의 주소·배우기 단추 */
@@ -174,6 +176,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
 ];
 
 /** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다. 휴대폰은 가장 좁은 폭(320px)으로 본다 */
