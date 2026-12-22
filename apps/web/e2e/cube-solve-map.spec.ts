@@ -4,12 +4,15 @@ import { ONLY_DESKTOP } from "./projects";
 import { expect, realFrames, test } from "./test";
 import { lineSlack, renderedLines, renderedLinesAll } from "./word-wrap";
 
-/** 강의 하나의 강 수(카드 진도 「마친 강/강 수」의 뒤쪽) */
-function lessonCount(courseId: string): number {
+/** 강의 하나의 강 id */
+function lessonIds(courseId: string): string[] {
   const course = COURSE_LINES.find((c) => c.id === courseId);
   if (!course) throw new Error(`없는 강의: ${courseId}`);
-  return course.lessons.length;
+  return course.lessons.map((l) => l.id);
 }
+
+/** 강의 하나의 강 수(카드 진도 「마친 강/강 수」의 뒤쪽) */
+const lessonCount = (courseId: string) => lessonIds(courseId).length;
 
 /**
  * 해법 배우기(/cube/methods)의 해법 카드와 지도(docs/47 16-30). 첫 모습은 해법 카드 세로, 「전체 보기」는 지도,
@@ -140,9 +143,12 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  // 십자·F2L 강은 3×3 십자와 F2L 강의에 있어 세지 않는다(docs/47 16-86)
+  // 십자·F2L 강은 3×3 십자와 F2L 강의에 있어 세지 않는다(docs/47 16-86). 같은 강의의 1LLL 강은 1LLL 카드가 센다
+  const cfopLessons = lessonIds("cfop").filter(
+    (id) => !id.startsWith("cfop-1lll-"),
+  );
   await expect(cfop.locator("[data-card-progress]")).toHaveText(
-    `0/${lessonCount("cfop")}강`,
+    `0/${cfopLessons.length}강`,
   );
   // 아직 한 강도 열지 않았으면 어느 해법부터 할지 한 줄(2026-12-05 처음 온 사람 점검)
   await expect(page.locator("[data-learn-start]")).toHaveText(
