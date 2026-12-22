@@ -16,6 +16,12 @@ import {
   FRIEND_QUIZZES,
 } from "./basics";
 import { countLesson } from "./count-lessons";
+import { ELECTION_STEPS } from "./election-lessons";
+import {
+  JOKER_BURIED_STEPS,
+  JOKER_CALL_STEPS,
+  JOKER_STEPS,
+} from "./joker-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
 import type {
@@ -240,8 +246,7 @@ export const LESSONS: readonly Lesson[] = [
         title: "조커",
         body: [
           "**조커**는 마이티 다음으로 세요. 마이티처럼 무늬를 따라 내야 할 때도 낼 수 있어요.",
-          "다만 이 게임이 기본으로 쓰는 **표준 규칙**(다른 규칙은 설정에서 고를 수 있어요)에서는 첫 턴인 초구와 마지막 턴인 막구에 조커를 낼 수 없어요. 그래서 마지막 턴 전에 써야 해요.",
-          "조커를 선으로 낸 사람은 다른 사람이 따라 낼 무늬를 직접 정해요.",
+          "다만 이 게임이 기본으로 쓰는 **표준 규칙**(다른 규칙은 옵션에서 고를 수 있어요)에서는 첫 턴인 초구와 마지막 턴인 막구에 조커를 낼 수 없어요.",
         ],
         cards: ["JK"],
         terms: ["joker", "follow"],
@@ -256,12 +261,14 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         kind: "quiz",
-        question: "기루다가 ♥예요. ♥A, 조커, ♠A, ♥K가 나왔어요. 누가 이길까요?",
-        cards: ["HA", "JK", "SA", "HK"],
+        question:
+          "기루다가 ♥예요. ♥A, 조커, ♠A, ♥K, ♥4가 나왔어요. 누가 이길까요?",
+        cards: ["HA", "JK", "SA", "HK", "H4"],
         options: ["♥A", "조커", "♠A"],
         answer: 2,
         explain: "♠A가 마이티라서 조커와 기루다 A를 모두 이겨요.",
       },
+      ...JOKER_STEPS,
       {
         kind: "mission",
         title: "마이티로 이기기",
@@ -294,7 +301,7 @@ export const LESSONS: readonly Lesson[] = [
         body: [
           '선이 **♣3**을 내며 "조커콜!"을 외치면, 조커를 가진 사람은 조커를 내야 해요.',
           "이렇게 끌려 나온 조커는 힘을 잃어서 가장 약한 카드가 돼요.",
-          "기루다가 ♣일 때는 **♠3**이 조커콜 카드예요. 조커가 이미 나왔으면 조커콜은 의미가 없어요.",
+          "기루다가 ♣일 때는 **♠3**이 조커콜 카드예요.",
           "줄여서 **쪼콜**이라고 해요.",
         ],
         cards: ["C3", "S3"],
@@ -307,6 +314,7 @@ export const LESSONS: readonly Lesson[] = [
         answer: 1,
         explain: "♣3은 기루다 카드가 되어 버리니까, 대신 ♠3이 조커콜 카드예요.",
       },
+      ...JOKER_CALL_STEPS,
       {
         kind: "mission",
         title: "조커 끌어내기",
@@ -346,7 +354,7 @@ export const LESSONS: readonly Lesson[] = [
         body: [
           "판이 시작되면 카드를 나눠 준 사람(**딜러**)부터 돌아가며 공약을 걸어요. 이 단계를 **선거**, 공약을 거는 걸 **출마**라고 해요.",
           "**숫자**는 여당이 가져올 점수 카드 장수예요(13~20). 앞사람보다 **숫자가 커야** 해요. 부르기 싫으면 **포기**해요.",
-          "다른 사람이 모두 포기하면 마지막으로 부른 사람이 **당선**돼요.",
+          "다른 사람이 모두 포기하면 마지막으로 부른 사람이 **당선**돼서 주공이 돼요.",
           "다른 카드 게임에서는 이런 단계를 비딩(경매)이라고 해요.",
         ],
         terms: ["election", "goal"],
@@ -357,8 +365,8 @@ export const LESSONS: readonly Lesson[] = [
         body: [
           "손에 든 카드를 **패**라고 해요. 내 패에서 장수가 가장 많고, 높은 카드(A·K·Q)가 들어 있는 무늬를 기루다로 고르세요. 마이티와 조커가 있으면 숫자를 더 크게 불러도 좋아요.",
           '게임 화면의 공약을 거는 칸에 "이 패라면 어디까지 노려볼 만한지" 도움말이 나와요.',
-          "기루다 없이 하는 **노기루다**(노기)도 있어요. 어렵지만 이기면 판이 끝난 뒤 주고받는 점수가 2배예요(9단원).",
-          "공약은 줄여 부르기도 해요: 13은 셋, 15는 닷, 20은 풀. ♥13은 **셋트**, 노기루다 20은 **풀노**예요.",
+          "기루다 없이 하는 **노기루다**(노기)도 있어요. 어렵지만 이기면 판이 끝난 뒤 주고받는 돈이 2배예요(9단원).",
+          "공약은 줄여 부르기도 해요. 13은 셋, 15는 닷, 20은 풀이라고 해요. ♥13은 **셋트**, 노기루다 20은 **풀노**예요.",
         ],
         cards: ["SA", "JK", "HA", "HK", "HQ", "H9", "H5", "DA", "C2", "D3"],
         terms: ["noKiruda"],
@@ -366,12 +374,12 @@ export const LESSONS: readonly Lesson[] = [
       {
         kind: "quiz",
         question:
-          "이 패(♠A, 조커, ♥A·K·Q·9·5, ◆A, ♣2, ◆3)라면 어느 무늬를 기루다로 하면 좋을까요?",
-        cards: ["SA", "JK", "HA", "HK", "HQ", "H9", "H5", "DA", "C2", "D3"],
+          "이 패(♠A·5, ♥Q·8·2, ◆A·K·9·7·4)라면 어느 무늬를 기루다로 하면 좋을까요?",
+        cards: ["SA", "S5", "HQ", "H8", "H2", "DA", "DK", "D9", "D7", "D4"],
         options: ["♠", "♥", "◆"],
-        answer: 1,
+        answer: 2,
         explain:
-          "♥가 5장이고 A·K·Q까지 있어요. 마이티(♠A)와 조커는 기루다와 상관없이 강하니 덤이에요.",
+          "◆가 5장으로 가장 많고 A와 K도 있어요. ◆를 기루다로 하면 ♠A가 마이티라서 가장 센 카드도 가져요.",
       },
       {
         kind: "quiz",
@@ -381,6 +389,7 @@ export const LESSONS: readonly Lesson[] = [
         explain:
           "표준 규칙에서는 무늬와 상관없이 숫자가 커야 해요. 14보다 큰 15부터 부를 수 있어요.",
       },
+      ...ELECTION_STEPS,
     ],
   },
   {
@@ -403,6 +412,7 @@ export const LESSONS: readonly Lesson[] = [
         title: "무엇을 버릴까",
         body: [
           "마이티, 조커, 기루다는 남기세요.",
+          "버린 카드는 그 판에 나오지 않아요. 주공이 조커를 버렸으면, 조커콜을 외칠 수는 있지만 나올 조커가 없어요.",
           "장수가 적은 무늬를 버려서 **비워 두면**, 그 무늬가 선으로 나올 때 기루다로 간을 칠 수 있어요.",
           "이길 수 없는 낮은 카드를 **물패**라고 해요. 짧은 무늬의 물패를 묻어 그 무늬를 비우면 좋아요.",
           "이때 공약을 바꿀 수도 있어요. 같은 기루다면 숫자를 그대로 두거나 올릴 수 있고, 기루다를 바꾸면 **2 이상** 올려야 해요.",
@@ -417,6 +427,7 @@ export const LESSONS: readonly Lesson[] = [
         answer: 2,
         explain: "기루다를 바꾸면 2 이상 올려야 해요. 15 + 2 = 17이에요.",
       },
+      ...JOKER_BURIED_STEPS,
       {
         kind: "mission",
         title: "3장 버리기",
