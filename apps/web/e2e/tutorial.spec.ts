@@ -19,6 +19,7 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
+import { friendWhoLesson } from "../src/tutorial/friend-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
@@ -27,6 +28,7 @@ import { expect, type Page, test } from "./test";
 import {
   everyPixel,
   linesBreakAtSpaces,
+  overflowingGlue,
   renderedLines,
   suitSplits,
 } from "./word-wrap";
@@ -192,13 +194,25 @@ const SUIT_LINES: Record<string, string> = {
   "지는 턴에 버릴 카드": "이 판의 기루다는",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
+  "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
   "♠Q가 버려지지 않을 카드 고르기": "이 판에서 못 본",
   "내가 먹어서 막기": "앞에서 본 판이에요. 지호가",
 };
 
+/** 줄바꿈을 잴 짧은 셈식: 쪽 제목과 그 쪽의 한 문단에만 있는 식 */
+const FORMULA_LINES: Record<string, string> = {
+  "남은 사람을 칸으로 셈하기": "8 ÷ 15,",
+  "넘긴 카드가 차지한 칸": "2 ÷ 10,",
+  "시작할 무늬가 없는 사람이 있을 때": "9 ÷ 19,",
+};
+
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
-const NO_TABLE = ["한눈에 정리"];
+const NO_TABLE = [
+  "한눈에 정리",
+  "프렌드 카드가 있을 수 있는 사람",
+  "확실한 것과 짐작",
+];
 
 /**
  * 줄바꿈을 견줄 조각. 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고
@@ -224,6 +238,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
@@ -270,6 +285,12 @@ async function finishRecordLesson(
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
         expect(pieces(lineWords), what).toEqual(pieces(words));
+        // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
+        if (/\d [÷×+−=] \d/.test(words.join(" "))) {
+          const glue = await overflowingGlue(p, [160, 200, 240]);
+          expect(glue.checked, what).toBeGreaterThan(0);
+          expect(glue.over, what).toEqual([]);
+        }
       }
       // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
       const suitText = SUIT_LINES[step.title];
@@ -278,6 +299,21 @@ async function finishRecordLesson(
         const suits = await suitSplits(line, everyPixel(120, 320));
         suitsChecked += suits.checked;
         expect(suits.split).toEqual([]);
+      }
+      // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
+      const formula = FORMULA_LINES[step.title];
+      if (formula) {
+        const line = page.locator("main p", { hasText: formula });
+        for (let width = 120; width <= 320; width += 8) {
+          await line.evaluate((el, px) => {
+            el.style.maxWidth = `${px}px`;
+          }, width);
+          const lines = await renderedLines(line);
+          expect(lines.join("|"), `${width}px`).toContain(formula);
+        }
+        await line.evaluate((el) => {
+          el.style.maxWidth = "";
+        });
       }
     }
     await page.screenshot({

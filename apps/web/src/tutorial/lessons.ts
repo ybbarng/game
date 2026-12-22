@@ -18,6 +18,7 @@ import {
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
 import { endgameLesson } from "./endgame-lessons";
+import { friendWhoLesson } from "./friend-lessons";
 import {
   JOKER_BURIED_STEPS,
   JOKER_CALL_STEPS,
@@ -541,6 +542,7 @@ export const LESSONS: readonly Lesson[] = [
   countLesson(),
   voidLesson(),
   oddsLesson(),
+  friendWhoLesson(),
   // 여기부터 고급
   endgameLesson(),
 ];
