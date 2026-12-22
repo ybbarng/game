@@ -194,16 +194,18 @@ describe("문제가 가르치는 개념", () => {
   it.each(
     EACH.filter(
       ([, { data }]) =>
-        data.tells.length > 0 && !(data.asked.kind === "has" && data.asked.won),
+        (data.tells.length > 0 || data.asked.kind === "dump") &&
+        !(data.asked.kind === "has" && data.asked.won),
     ),
   )(
     "%s: 물음이 알려 준 규칙만 따라 해서는 정답이 나오지 않는다",
-    (_n, { step: s, data: { scene, asked, tells } }) => {
-      // 틀린 생각은 하지 않지만(없다고 넘겨짚지 않는다) 가르치는 규칙은 물음의 것만 아는 사람
+    (_n, { step: s, data: { scene, asked, tells, concept } }) => {
+      // 틀린 생각은 하지 않지만(없다고 넘겨짚지 않는다) 가르치는 규칙은 물음의 것만 아는 사람. 이 문제가 가르치는 개념은 모른다
       const told = new Set([
         ...(asked.kind === "dump" ? DUMP_TELLS : tells),
         ...(["stays", "more", "choice", "broken"] as const),
       ]);
+      told.delete(concept);
       expect(voidOption(asked, voidValue(scene, asked, told))).not.toBe(
         s.options[s.answer],
       );

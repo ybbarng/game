@@ -63,6 +63,8 @@ const PHRASES: readonly [pattern: string, what: What | null, says: Says][] = [
     "unsure",
   ],
   [`${PEOPLE}[이가] [^.]*마이티와 상관없어요`, "마이티", "unsure"],
+  // 마이티가 없는 것은 맞지만 다른 까닭 때문이라는 말
+  [`${PEOPLE}[이가] [^.]*마이티가 없는 까닭이 아니에요`, "마이티", "none"],
   [
     `${PEOPLE}[이가은는] [^.]*${SUIT}가 (?:없는지|있는지) 알 수 없어요`,
     null,
