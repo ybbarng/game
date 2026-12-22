@@ -104,8 +104,19 @@ const pairFrom = (id: string): [string, keyof typeof REL] | null => {
     : null;
 };
 
-/** 시연 덩어리의 몸통(공식 앞뒤 윗면 돌리기 빼고). 짝은 원 공식의 덩어리를 하나씩 바꾼 것(거꾸로는 덩어리 차례도 뒤집힌다) */
-function bodyChunks(id: string): AlgChunk[] {
+const bodies = new Map<string, readonly AlgChunk[]>();
+/** 시연 덩어리의 몸통(공식 앞뒤 윗면 돌리기 빼고). 쪽의 시작 모양·공식·덩어리와 짝 공식이 되풀이해 물어 경우마다 한 번만 만든다 */
+function bodyChunks(id: string): readonly AlgChunk[] {
+  let body = bodies.get(id);
+  if (!body) {
+    body = makeBodyChunks(id);
+    bodies.set(id, body);
+  }
+  return body;
+}
+
+/** 짝은 원 공식의 덩어리를 하나씩 바꾼 것(거꾸로는 덩어리 차례도 뒤집힌다) */
+function makeBodyChunks(id: string): AlgChunk[] {
   const from = pairFrom(id);
   if (!from) return ownChunks(id);
   const [src, rel] = from;

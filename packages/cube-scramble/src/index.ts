@@ -262,6 +262,21 @@ export function solvableWithin(facelets: string, n: number): boolean {
   );
 }
 
+/** 3×3 섞기가 만드는 무작위 상태(스티커 문자열). 너무 쉬운 상태는 다시 뽑는다 */
+function randomFacelets333(rng: RngState): string {
+  for (;;) {
+    const facelets = cubieToFacelets(randomCube333(rng));
+    if (!solvableWithin(facelets, MAX_333_TRIVIAL)) return facelets;
+  }
+}
+
+/**
+ * `scramble("333", seed)`을 맞춘 큐브에 친 상태(스티커 문자열)를 섞기 글 없이 바로 낸다. 섞기 글은 이 상태를 푸는 해를
+ * 탐색해 만들어 한 판에 수십 ms가 들지만, 상태만 쓰는 곳(해법 지도의 평균 수 재기)에는 필요 없다
+ */
+export const scrambleState333 = (seed: number): string =>
+  randomFacelets333(createRng(seed));
+
 /**
  * 3×3 무작위 상태 섞기. `lastAxisNot`을 주면 섞기 마지막 수가 그 축(면과 맞은편 면)이 되지 않는다
  * (섞기 마지막 수 = 해 첫 수의 거꾸로라서 해 탐색에서 첫 수를 막는다).
@@ -271,17 +286,13 @@ function scramble333(
   lastAxisNot?: "U" | "R" | "F",
   shouldStop?: () => boolean,
 ): string {
-  for (;;) {
-    const facelets = cubieToFacelets(randomCube333(rng));
-    if (solvableWithin(facelets, MAX_333_TRIVIAL)) continue;
-    return invertAlgorithm(
-      solve3x3(facelets, {
-        maxLength: MAX_333_LENGTH,
-        ...(lastAxisNot ? { firstAxisNot: lastAxisNot } : {}),
-        ...(shouldStop ? { shouldStop } : {}),
-      }),
-    );
-  }
+  return invertAlgorithm(
+    solve3x3(randomFacelets333(rng), {
+      maxLength: MAX_333_LENGTH,
+      ...(lastAxisNot ? { firstAxisNot: lastAxisNot } : {}),
+      ...(shouldStop ? { shouldStop } : {}),
+    }),
+  );
 }
 
 /**

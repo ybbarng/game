@@ -23,10 +23,11 @@ export const countChoice = (s: CountPlan["steps"][number]): ChoiceQuiz => ({
 export function countQuizOrders(plan: CountPlan): number[][] {
   const seed = `cube-math/count-${plan.n}`;
   const quizzes = plan.steps.map(countChoice);
+  const choices = quizzes.map(slotChoices);
   const slots = answerSlots(
     seed,
     quizzes.map((q) => q.options.length),
-    { allowed: (i, s) => slotChoices(quizzes[i] as ChoiceQuiz).includes(s) },
+    { allowed: (i, s) => (choices[i] as number[]).includes(s) },
   );
   return quizzes.map((q, i) =>
     screenOrderOf(q, slots[i] as number, `${seed}#${i}`),

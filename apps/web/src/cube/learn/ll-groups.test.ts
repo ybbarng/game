@@ -1,4 +1,4 @@
-import { applyMoves, parseMoves } from "@game/cube-engine";
+import { applyMoves, type CubeMove, parseMoves } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 
@@ -23,24 +23,32 @@ const TURNS = ["", "U", "U2", "U'"];
 const ALL = [...OLL_CASES, ...PLL_CASES];
 const WITH_COLL = [...ALL, ...COLL_CASES, ...ZBLL_CASES, ...ll1AlgCases()];
 
-/** 이 상태를 그 묶음의 어느 경우 공식(앞 윗면 돌리기 포함)이 끝내나. 끝내는 경우 id들 */
-function solvedBy(
-  state: PuzzleState,
-  ids: readonly string[],
-  goal: "oll" | "ll" | "yellow-corners",
-) {
-  const ALL = WITH_COLL;
-  return ids.filter((id) => {
-    const c = ALL.find((x) => x.id === id);
-    return TURNS.some((t) =>
-      goalMet(
-        n,
-        applyMoves(n, state, parseMoves(n, `${t} ${c?.algs[0]}`.trim())),
-        goal,
-      ),
-    );
-  });
+type Goal = "oll" | "ll" | "yellow-corners";
+
+const FIRST_ALG = new Map(WITH_COLL.map((c) => [c.id, c.algs[0]]));
+/** 경우 공식의 수(경우마다 한 번만 읽는다) */
+const movesOf = new Map<string, CubeMove[]>();
+function algMoves(id: string): CubeMove[] {
+  let m = movesOf.get(id);
+  if (!m) {
+    const alg = FIRST_ALG.get(id);
+    if (alg === undefined) throw new Error(`공식이 없는 경우: ${id}`);
+    m = parseMoves(n, alg);
+    movesOf.set(id, m);
+  }
+  return m;
 }
+
+/** 이 상태를 경우 공식 하나(앞 윗면 돌리기 포함)가 끝내나 */
+function solves(state: PuzzleState, goal: Goal) {
+  const turned = TURNS.map((t) => applyMoves(n, state, parseMoves(n, t)));
+  return (id: string) =>
+    turned.some((s) => goalMet(n, applyMoves(n, s, algMoves(id)), goal));
+}
+
+/** 이 상태를 그 묶음의 어느 경우 공식이 끝내나. 끝내는 경우 id들 */
+const solvedBy = (state: PuzzleState, ids: readonly string[], goal: Goal) =>
+  ids.filter(solves(state, goal));
 
 describe("전체 OLL·PLL 묶음", () => {
   it("묶음을 합치면 OLL 57·PLL 21이 빠짐없이 한 번씩", () => {
@@ -144,10 +152,8 @@ describe("묶음 섞기(해 보기 쪽의 cases)", () => {
         const s = stateForCases(g.set, g.caseIds, seed);
         expect(goalMet(n, s, "f2l"), `${g.key} ${seed}`).toBe(true);
         expect(goalMet(n, s, goal), `${g.key} ${seed}`).toBe(false);
-        expect(
-          solvedBy(s, g.caseIds, goal).length,
-          `${g.key} ${seed}`,
-        ).toBeGreaterThan(0);
+        // 끝내는 공식이 하나라도 있으면 된다(찾으면 나머지 공식은 쳐 보지 않는다)
+        expect(g.caseIds.some(solves(s, goal)), `${g.key} ${seed}`).toBe(true);
       }
     }
   });
