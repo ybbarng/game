@@ -36,6 +36,7 @@ const suitOfSymbol = (symbol: string) =>
 const PHRASES: readonly [pattern: string, what: What | null, says: Says][] = [
   [`${PEOPLE}에게는 조커가 없어요`, "조커", "none"],
   [`${PEOPLE}에게는 마이티가 없어요`, "마이티", "none"],
+  ["네 사람 모두에게 마이티가 없어요", "마이티", "none"],
   [
     `외친 ${PEOPLE}[은는] 조커를 내지 않아도 되니 알 수 없어요`,
     "조커",
@@ -62,6 +63,8 @@ const PHRASES: readonly [pattern: string, what: What | null, says: Says][] = [
     "unsure",
   ],
   [`${PEOPLE}[이가] [^.]*마이티와 상관없어요`, "마이티", "unsure"],
+  // 마이티가 없는 것은 맞지만 다른 까닭 때문이라는 말
+  [`${PEOPLE}[이가] [^.]*마이티가 없는 까닭이 아니에요`, "마이티", "none"],
   [
     `${PEOPLE}[이가은는] [^.]*${SUIT}가 (?:없는지|있는지) 알 수 없어요`,
     null,

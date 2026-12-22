@@ -661,6 +661,28 @@ export const RUFF_PROBLEMS: Record<
       },
     },
     {
+      // 내가 마지막이라 뒤에 사람이 없다. 이 문제와 아래 `hidden`·`self`는 「뒤에 낼 사람이 …」 문장이 있든 없든 세 답이 모두
+      // 나오게 한다(aside-shortcuts-suite.ts)
+      concept: "chief",
+      tells: ["side"],
+      asked: { kind: "side", card: "S3" },
+      game: {
+        hands: [
+          "S4 C9 C4 SK S3 SJ S6 D3 HK DQ",
+          "D4 H10 C6 D6 H4 D9 H3 HA DA H5",
+          "D2 H9 CK C7 SA S7 H7 C2 HQ HJ",
+          "D5 C5 DJ S2 H6 S5 CQ SQ D10 S8",
+          "JK CA C3 C10 D8 S9 CJ DK H2 H8",
+        ],
+        kitty: "C8 D7 S10",
+        declarer: 1,
+        goal: "H13",
+        buried: "S10 C6 C8",
+        friend: "SA",
+        tricks: ["DA D2 D5 D8 D3", "HA H7 H6 H2 HK", "H10 H9 S2 H8"],
+      },
+    },
+    {
       concept: "mates",
       tells: ["side", "behind"],
       asked: { kind: "side", card: "D6" },
@@ -701,7 +723,28 @@ export const RUFF_PROBLEMS: Record<
       },
     },
     {
+      concept: "hidden",
+      tells: ["side", "behind"],
+      asked: { kind: "side", card: "S2" },
+      game: {
+        hands: [
+          "S9 C10 S2 C3 S10 HJ H10 SQ C4 HQ",
+          "D4 D3 DA C6 D6 CK D2 S7 C7 DQ",
+          "SA JK H5 H8 S4 S8 D10 CQ H6 H2",
+          "D7 S3 HK H4 H7 H9 C9 CA C5 SJ",
+          "SK D5 H3 CJ DK C2 S5 D9 HA C8",
+        ],
+        kitty: "D8 DJ S6",
+        declarer: 1,
+        goal: "D13",
+        buried: "S6 S7 C6",
+        friend: "SA",
+        tricks: ["C7 CQ CA C2 C3", "S3 S5 S9 D2 S4", "DA JK D7 DK"],
+      },
+    },
+    {
       concept: "top",
+      tells: ["side", "behind"],
       asked: { kind: "side", card: "S8" },
       game: {
         hands: [
@@ -717,6 +760,26 @@ export const RUFF_PROBLEMS: Record<
         buried: "H5 HQ C4",
         friend: "SA",
         tricks: ["S5 SA"],
+      },
+    },
+    {
+      concept: "self",
+      tells: ["side"],
+      asked: { kind: "side", card: "H9" },
+      game: {
+        hands: [
+          "JK H10 C7 D8 SA C10 H9 CA S3 S6",
+          "DK DQ D9 D10 DA H7 HK D6 S8 D2",
+          "SJ H5 DJ S10 C2 D5 S7 C6 H4 C5",
+          "S2 C3 SK HQ HJ H8 S5 C8 D3 CK",
+          "H2 CQ SQ D7 H6 C9 C4 H3 CJ S4",
+        ],
+        kitty: "HA D4 S9",
+        declarer: 1,
+        goal: "D14",
+        buried: "S8 S9 H7",
+        friend: "SA",
+        tricks: ["HA H4 H8 H2 H10", "DA D5 D3 D7 D8", "DK DJ S2 H3"],
       },
     },
   ],
@@ -743,6 +806,7 @@ export const RUFF_PROBLEMS: Record<
     },
     {
       concept: "behind",
+      tells: ["side"],
       asked: { kind: "side", card: "DJ" },
       game: {
         hands: [

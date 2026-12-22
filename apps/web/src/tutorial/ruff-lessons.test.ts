@@ -18,6 +18,7 @@ import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
+import { asideShortcutFaults, asidesOf } from "./aside-shortcuts-suite";
 import { LESSONS } from "./lessons";
 import {
   ME,
@@ -468,8 +469,6 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     }
   });
 
-  /** 물음 앞 도움 문장. 물음 문장(「내가 …」, 「이 턴에 …」)은 뺀다 */
-  const asides = (question: string) => question.split(/(?<=\.) /).slice(0, -1);
   const inGroups = (...groups: (keyof typeof RUFF_PROBLEMS)[]) =>
     QUIZZES.filter((q) =>
       groups.some((g) => RUFF_PROBLEMS[g].some((p) => p.game === q.data.game)),
@@ -485,31 +484,27 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
       "뒤에 남은 사람": inGroups("behind", "ten").filter(isSide),
     };
     for (const [name, group] of Object.entries(groups)) {
-      const sentences = new Set(group.flatMap((q) => asides(q.step.question)));
-      expect(sentences.size, name).toBeGreaterThan(0);
-      for (const sentence of sentences) {
-        const halves = [true, false].map((shown) =>
-          group
-            .filter((q) => asides(q.step.question).includes(sentence) === shown)
-            .map(rightOf),
-        );
-        let hits = 0;
-        for (const answers of halves) {
-          if (answers.length === 0) continue;
-          // 「있으면 우리 편」처럼 있고 없음이 답 하나를 가리키지 않는다
-          expect(new Set(answers).size, `${name}: ${sentence}`).toBeGreaterThan(
-            1,
-          );
-          hits += Math.max(
-            ...answers.map((a) => answers.filter((b) => b === a).length),
-          );
-        }
-        // 있을 때와 없을 때 가장 잦은 답을 고르는 풀이
-        expect(hits, `${name}: ${sentence}`).toBeLessThanOrEqual(
-          group.length * (2 / 3),
-        );
-      }
+      // 도움 문장이 없는 묶음은 아래 확인을 빈손으로 지나간다
+      expect(
+        group.flatMap((q) => asidesOf(q.step.question)).length,
+        name,
+      ).toBeGreaterThan(0);
+      // 문장을 보지 않고 가장 잦은 답만 골라도 3분의 2 넘게 맞히지 못한다
+      const answers = group.map(rightOf);
+      expect(
+        Math.max(...answers.map((a) => answers.filter((b) => b === a).length)),
+        name,
+      ).toBeLessThanOrEqual(group.length * (2 / 3));
     }
+    const asked = Object.entries(groups).map(([name, group]) => [
+      name,
+      group.map((q) => ({
+        question: q.step.question,
+        right: rightOf(q),
+        options: q.step.options,
+      })),
+    ]);
+    expect(asideShortcutFaults(Object.fromEntries(asked))).toEqual([]);
   });
 
   it("편을 아는지 묻는 문제와 가장 좋은 카드를 묻는 문제는 묶음 안에서 도움 문장이 모두 같다", () => {
@@ -519,7 +514,7 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     ];
     for (const group of same)
       expect(
-        new Set(group.map((q) => asides(q.step.question).join(" "))).size,
+        new Set(group.map((q) => asidesOf(q.step.question).join(" "))).size,
       ).toBe(1);
   });
 

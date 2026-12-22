@@ -392,12 +392,28 @@ export function explainOf(
   }
 }
 
-/** 물음 앞에서 알려 주는 앞 개념 */
+/** 물음 앞에서 알려 주는 앞 개념. 볼 곳만 말하고, 거기서 무엇을 알 수 있는지는 말하지 않는다 */
 const TELL_TEXT: Partial<Record<VoidConcept, string>> = {
-  follow: "선 무늬를 따라 내지 않은 사람에게는 그 무늬가 없어요.",
-  passed: "내가 넘긴 카드는 받은 사람이 낼 때까지 그 사람 손에 있어요.",
-  counted: "13장이 모두 보인 무늬는 다른 세 사람에게 없어요.",
+  follow: "없는 무늬가 있는지는 선 무늬를 따라 내지 않은 기록을 보고 판단해요.",
+  passed: "내가 넘긴 카드도 함께 보고 판단해요.",
 };
+
+/** 버릴 수 있는지 묻는 문제가 모두 알려 주는 앞 개념. 문제마다 다른 문장을 보이면 어느 문장인지가 답을 가리킨다 */
+export const DUMP_TELLS = ["follow", "passed", "counted"] as const;
+const DUMP_TELL_TEXT =
+  "누구에게 어느 무늬가 있는지는 선 무늬를 따라 내지 않은 기록, 내가 넘긴 카드, 13장이 모두 보였는지를 보고 판단해요.";
+
+/** 물음 앞 도움 문장 */
+function tellTexts({ asked, tells }: VoidProblem): string[] {
+  if (asked.kind === "dump") return [DUMP_TELL_TEXT];
+  // 먹은 턴을 묻는 물음은 규칙 대신 그 사람에게 있었던 일로 알려 준다
+  if (asked.kind === "has" && asked.won) return [];
+  return tells.map((c) => {
+    const text = TELL_TEXT[c];
+    if (!text) throw new Error(`알려 줄 문장이 없는 개념: ${c}`);
+    return text;
+  });
+}
 
 /** 없는 무늬가 든 턴을 먹은 사람을 묻는 물음. 따라 내지 않은 턴과 먹은 턴을 말해 주고, 먹은 카드가 손에 들어오는지만 남긴다 */
 function wonQuestion(
@@ -433,7 +449,7 @@ function questionOf(scene: HeartsScene, asked: VoidAsked): string {
 
 export interface VoidProblem {
   concept: VoidConcept;
-  /** 이 문제가 가르치지 않는 앞 개념. 물음이 문장으로 알려 주므로 몰라도 막히지 않는다 */
+  /** 이 문제를 푸는 데 필요하지만 가르치지는 않는 앞 개념. 물음이 문장으로 알려 주므로 몰라도 막히지 않는다 */
   tells: readonly VoidConcept[];
   asked: VoidAsked;
   game: HeartsGame;
@@ -542,13 +558,7 @@ function quizStep(problem: VoidProblem): Step {
   const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: join([
-      // 먹은 턴을 묻는 물음은 규칙 대신 그 사람에게 있었던 일로 알려 준다
-      ...(asked.kind === "has" && asked.won
-        ? []
-        : tells.map((c) => TELL_TEXT[c] ?? "")),
-      questionOf(scene, asked),
-    ]),
+    question: join([...tellTexts(problem), questionOf(scene, asked)]),
     record: scene.record,
     options,
     answer: options.indexOf(voidOption(asked, voidValue(scene, asked))),

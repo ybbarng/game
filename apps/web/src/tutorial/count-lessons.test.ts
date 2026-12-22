@@ -14,6 +14,7 @@ import { cardTipText } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
+import { asidesOf } from "./aside-shortcuts-suite";
 import {
   COUNT_PROBLEMS,
   COUNT_STEP_DATA,
@@ -210,6 +211,12 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     expect(problems).toHaveLength(QUIZZES.length);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  // 도움 문장을 붙이게 되면 이 확인을 다른 단원처럼 `asideShortcutFaults`로 바꾼다
+  it("물음 앞에 도움 문장이 없어, 그 문장으로 답을 좁힐 수 없다", () => {
+    for (const { step } of QUIZZES)
+      expect(asidesOf(step.question), step.question).toEqual([]);
   });
 
   it("장수 문제에서 순위만 보고 고르는 풀이는 3분의 1 넘게 틀린다", () => {

@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
+import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import { LESSONS } from "./lessons";
 import {
   RECORD_RULES,
@@ -407,12 +408,23 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     }
   });
 
-  it("마이티 무늬 턴에 조커를 낸 사람이 마이티를 쥐고 있을 수 있는 문제가 있다", () => {
-    expect(
-      QUIZZES.filter(
-        (q) => q.data.concept === "free" && q.data.asked.kind === "mighty",
-      ),
-    ).toHaveLength(1);
+  it("마이티 무늬 턴에 조커를 낸 사람이 있는 문제는 확실한 사람이 있는 판과 없는 판을 모두 묻는다", () => {
+    const free = QUIZZES.filter(
+      (q) => q.data.concept === "free" && q.data.asked.kind === "mighty",
+    );
+    expect(free.map((q) => q.step.options[q.step.answer])).toEqual([
+      "민준",
+      "확실한 사람이 없어요",
+    ]);
+  });
+
+  it("마이티가 이미 나온 판에서 모두에게 없는 것을 묻는다", () => {
+    const shown = QUIZZES.filter(
+      (q) => q.data.concept === "counted" && q.data.asked.kind === "mighty",
+    );
+    expect(shown.map((q) => q.step.options[q.step.answer])).toEqual([
+      "네 사람 모두",
+    ]);
   });
 });
 
@@ -435,6 +447,14 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     expect(problems).toHaveLength(QUIZZES.length);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  it("물음 앞 도움 문장만 보고는 답을 좁히지 못한다", () => {
+    const groups = asideGroups(
+      LESSON?.steps ?? [],
+      (step) => VOID_STEP_DATA.get(step)?.asked.kind,
+    );
+    expect(asideShortcutFaults(groups)).toEqual([]);
   });
 
   it("「알 수 없다」가 정답인 문제와 아닌 문제가 섞여 있다", () => {
@@ -476,6 +496,15 @@ describe("글", () => {
       const led = data.scene.record.tricks.some((t) => t.leadSuit === suit);
       expect(step.explain.includes("선 무늬인 턴이 없어서")).toBe(!led);
     }
+  });
+
+  it("조커를 내서 마이티 무늬를 따라 내지 않은 사람이 있으면, 따라 내지 않은 사람이 없다고 하지 않는다", () => {
+    const said = QUIZZES.filter((q) =>
+      q.step.explain.includes("따라 내지 않았지만 조커를 냈어요"),
+    );
+    expect(said.length).toBeGreaterThan(0);
+    for (const { step, name } of said)
+      expect(step.explain, name).not.toContain("내지 않은 사람도 아직 없어요");
   });
 
   it.each(EACH)(
