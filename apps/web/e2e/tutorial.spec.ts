@@ -18,7 +18,12 @@ import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
-import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  renderedLines,
+  suitSplits,
+} from "./word-wrap";
 
 const RULES = presetRules("standard5");
 
@@ -179,7 +184,7 @@ const SUIT_LINES: Record<string, string> = {
   "따라 내지 않으면 없는 무늬": "지호에게 없는 것은",
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
   "지는 턴에 버릴 카드": "이 판의 기루다는",
-  "확률로 카드 고르기": "이 판의 기루다는",
+  "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
 };
 
 /**
@@ -259,6 +264,11 @@ async function finishRecordLesson(
       fullPage: true,
     });
     if (step.kind === "quiz") {
+      // 「몇 %일까요?」가 「% / 일까요?」로도 「몇 / %일까요?」로도 갈리지 않는다
+      if (step.question.includes("몇 %")) {
+        const lines = await renderedLines(page.locator("main h2"));
+        expect(lines.join("|"), what).toContain("몇 %일까요?");
+      }
       const tables = page.locator("[data-trick-record]");
       if (step.outcomes && !wrongTried) {
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다

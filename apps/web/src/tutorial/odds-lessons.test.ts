@@ -6,6 +6,7 @@ import {
   isDealMiss,
   isPointCard,
   rankPower,
+  type Suit,
   suitOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
@@ -25,16 +26,26 @@ import {
   times,
 } from "./card-odds";
 import { LESSONS } from "./lessons";
-import { ME, RECORD_RULES, replayGame, sceneOf } from "./mighty-record";
+import {
+  ME,
+  RECORD_RULES,
+  type RecordGame,
+  replayGame,
+  sceneOf,
+} from "./mighty-record";
 import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
 import { countWorlds, type Found } from "./odds-exact-suite";
 import {
+  about,
+  COMBO_CHOICES,
+  COMBO_QUESTION,
   DEAL_MISS,
   DEAL_MISS_CHOICES,
   ODDS_EXAMPLES,
   ODDS_LESSON_ID,
   ODDS_PROBLEMS,
   ODDS_STEP_DATA,
+  type OddsProblem,
 } from "./odds-lessons";
 import {
   COMPARE_WRONG,
@@ -46,7 +57,6 @@ import {
   ODDS_CONCEPTS,
   type OddsConcept,
   SHARE_WRONG,
-  type ShareAsked,
   shareOptionTexts,
   shareValue,
   topUnseen,
@@ -99,31 +109,35 @@ function counted({ data }: Quiz): number {
   return Number(hits) / Number(all);
 }
 
+/** 그 무늬로 시작했을 때 누군가 간을 칠 수 있을 확률을 판을 모두 세어: 기루다가 있고 그 무늬가 없는 사람이 있는 판 */
+function ruffShare(game: RecordGame, suit: Suit): number {
+  const kiruda = sceneOf(game).view.goal?.kiruda;
+  const { hits, all } = countWorlds(
+    game,
+    (c) => suitOf(c) === suit || suitOf(c) === kiruda,
+    (f) =>
+      f.some(
+        (held) =>
+          held.some((c) => suitOf(c) === kiruda) &&
+          !held.some((c) => suitOf(c) === suit),
+      ),
+  );
+  return Number(hits) / Number(all);
+}
+
 /** 그 카드로 시작했을 때의 확률을 판을 모두 세어 */
 function countedCompare({ data }: Quiz): number[] {
   const { asked, game, layout, scene } = data;
   if (!game || !scene || !isCompare(asked))
     throw new Error("견주는 문제가 아니다");
-  const kiruda = scene.view.goal?.kiruda;
   return asked.cards.map((card) => {
-    const suit = suitOf(card);
-    const { hits, all } =
-      asked.kind === "pass"
-        ? countWorlds(
-            game,
-            (c) => c === topUnseen(layout, suit as "S"),
-            (f) => f[asked.seat]?.length === 1,
-          )
-        : countWorlds(
-            game,
-            (c) => suitOf(c) === suit || suitOf(c) === kiruda,
-            (f) =>
-              f.some(
-                (held) =>
-                  held.some((c) => suitOf(c) === kiruda) &&
-                  !held.some((c) => suitOf(c) === suit),
-              ),
-          );
+    const suit = suitOf(card) as Suit;
+    if (asked.kind === "ruff") return ruffShare(game, suit);
+    const { hits, all } = countWorlds(
+      game,
+      (c) => c === topUnseen(layout, suit),
+      (f) => f[asked.seat]?.length === 1,
+    );
     return Number(hits) / Number(all);
   });
 }
@@ -274,7 +288,8 @@ describe("지름길: 셈하지 않는 풀이", () => {
   });
 
   it("보기 글로 고르거나 빼는 풀이와 정답 쏠림이 기준 안이다", () => {
-    expect(problems).toHaveLength(QUIZZES.length + 1);
+    // 판정 자료가 없는 퀴즈는 조합 문제와 딜미스 문제 둘이다
+    expect(problems).toHaveLength(QUIZZES.length + 2);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
   });
@@ -282,14 +297,21 @@ describe("지름길: 셈하지 않는 풀이", () => {
   it("물음 앞 도움 문장이나 앞 문제의 정답 글로는 답을 좁히지 못한다", () => {
     const groups = asideGroups(
       STEPS,
-      // 판정 자료가 없는 퀴즈는 마지막 딜미스 문제 하나다
-      (step) => ODDS_STEP_DATA.get(step)?.asked.kind ?? "dealMiss",
+      (step) => ODDS_STEP_DATA.get(step)?.asked.kind ?? "세기",
     );
     expect(asideShortcutFaults(groups)).toEqual([]);
     expect(neighborGuessFaults(problems)).toEqual([]);
     expect(repeatedAnswers(problems)).toEqual([]);
   });
 
+  const P = ODDS_PROBLEMS;
+  /** 개념이 이어지는 쪽끼리 묶은 퍼센트 문제 */
+  const GROUPS: Record<string, readonly OddsProblem[]> = {
+    칸: [...P.size, ...P.buried],
+    바닥: [...P.three, ...P.any],
+    갈림: [...P.two, ...P.gather, ...P.apart, ...P.pair],
+    "없는 무늬": [...P.void, ...P.voidSplit, ...P.filled],
+  };
   const percent = QUIZZES.filter((q) => q.step.ordered);
   /** 못 본 카드를 셈하지 않고 고르는 요령. 모두 보기 번호를 돌려준다 */
   const TRICKS: Record<string, (q: Quiz) => number> = {
@@ -311,8 +333,7 @@ describe("지름길: 셈하지 않는 풀이", () => {
       const hits = (qs: readonly Quiz[]) =>
         qs.filter((q) => trick(q) === q.step.answer).length;
       expect(guessMissesEnough(hits(percent), percent.length)).toBe(true);
-      for (const [group, list] of Object.entries(ODDS_PROBLEMS)) {
-        if (group === "compare") continue;
+      for (const [group, list] of Object.entries(GROUPS)) {
         const own = percent.filter((q) =>
           list.some((p) => p.asked === q.data.asked),
         );
@@ -369,7 +390,7 @@ describe("지름길: 셈하지 않는 풀이", () => {
       if (step.kind !== "quiz" || !step.ordered) continue;
       const answer = step.options[step.answer] as string;
       expect(
-        [...body.matchAll(/\d+(?:\.\d+)?(?:%|판)/g)].map((m) => m[0]),
+        [...body.matchAll(/\d+(?:\.\d+)?(?:%|판|가지)/g)].map((m) => m[0]),
         step.question,
       ).not.toContain(answer);
     }
@@ -381,67 +402,187 @@ describe("설명 글의 수", () => {
     const step = STEPS.find((s) => s.kind === "explain" && s.title === title);
     return step?.kind === "explain" ? step.body.join(" ") : "";
   };
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-
-  it("첫 쪽: 8턴 앞 판에서 ♥K가 민준에게 있을 확률은 판을 모두 세어도 25%다", () => {
+  /** 그 카드가 그 사람에게 있을 확률을 판을 모두 세어 */
+  const share = (game: RecordGame, card: Card, seat: number) => {
     const { hits, all } = countWorlds(
-      ODDS_EXAMPLES.cells,
-      (c) => c === "HK",
-      (f) => f[1]?.length === 1,
+      game,
+      (c) => c === card,
+      (f) => f[seat]?.length === 1,
     );
-    expect(Number(hits) / Number(all)).toBe(0.25);
-    expect(body("못 본 카드가 있을 칸")).toContain("3 ÷ 12, 25%");
+    return Number(hits) / Number(all);
+  };
+  /** 네 사람이 `h`장씩 들었을 때 찾는 카드가 그 모양으로 갈릴 확률 */
+  const shape = (h: number, s: number[]) =>
+    oddsValue(splitShape([h, h, h, h], s));
+  /** 바닥 3장에 찾는 `n`장 가운데 하나라도 있을 확률 */
+  const inKitty = (n: number) => oddsValue(anyIn(3, 43, n));
+  /** 바닥 첫 쪽의 5장짜리 예를 글자로 늘어놓은 것 */
+  const letters = [..."가나다라마"];
+  const triples = letters.flatMap((a, i) =>
+    letters
+      .slice(i + 1)
+      .flatMap((b, j) => letters.slice(i + j + 2).map((c) => `${a}${b}${c}`)),
+  );
+  const { cells, void: empty, ruff } = ODDS_EXAMPLES;
+
+  /** 설명 쪽마다 글에 나오는 차례대로, 글과 따로 구한 퍼센트. 「0%에서 100%까지」·「100%에서 빼요」의 끝값만 그대로 적는다 */
+  const PERCENTS: Record<string, () => string[]> = {
+    "못 본 카드가 있을 칸": () => ["0%", "100%", about(share(cells, "HK", 1))],
+    "주공이 아닐 때의 칸": () => [about(5 / 23)],
+    "경우를 세는 법": () => [],
+    "바닥 3장에 있을 확률": () => [
+      about(triples.filter((t) => t.includes("가")).length / triples.length),
+      about(inKitty(1)),
+      "7%",
+      `${3 * 7}%`,
+      about(inKitty(3)),
+    ],
+    "여러 장 가운데 하나라도 있을 확률": () => [
+      "7%",
+      `${10 * 7}%`,
+      about(inKitty(10)),
+      "100%",
+      about(1 - inKitty(10)),
+      "100%",
+      about(inKitty(10)),
+    ],
+    "두 장이 몰릴까, 갈릴까": () => [
+      about(shape(5, [2])),
+      about(1 / 4),
+      about(shape(10, [2])),
+      about(shape(3, [2])),
+    ],
+    "세 장이 몰릴까, 갈릴까": () => [about(shape(5, [1, 1, 1]))],
+    "두 장과 한 장으로 갈릴 때": () => [],
+    "없는 무늬를 알 때": () => [about(share(empty, "DJ", 1))],
+    "손이 다른 무늬로 찬 사람": () => [
+      about(share(empty, "H10", 2)),
+      about(6 / 24),
+      about(share(empty, "H10", 1)),
+    ],
+    "간을 맞지 않을 카드 고르기": () =>
+      (["S", "D"] as const).map((suit) => about(ruffShare(ruff, suit))),
+    "프렌드에게 선 넘기기": () => [],
+    "딜미스는 얼마나 자주 나올까": () => [`약 ${DEAL_MISS.one * 100}%`],
+  };
+
+  it("설명 쪽의 퍼센트는 모두 판을 세거나 공식으로 따로 구한 값이다", () => {
+    const pages = STEPS.filter((s) => s.kind === "explain");
+    expect(pages.map((s) => s.title)).toEqual(Object.keys(PERCENTS));
+    for (const { title } of pages) {
+      const said = [...body(title).matchAll(/(?:약 )?\d+(?:\.\d+)?%/g)];
+      expect(
+        said.map((m) => m[0]),
+        title,
+      ).toEqual(PERCENTS[title]?.());
+    }
   });
 
-  it("바닥 쪽: 조합과 어림이 정확한 값과 맞는다", () => {
-    const text = body("바닥 3장에 있을 확률");
-    expect([choose(5, 2), choose(4, 1), choose(43, 3), choose(42, 2)]).toEqual([
-      10n,
-      4n,
-      12341n,
-      861n,
-    ]);
-    expect(pct(oddsValue(anyIn(3, 43, 1)))).toBe("7%");
-    expect(Math.round(1 / oddsValue(anyIn(3, 43, 1)))).toBe(14);
-    expect(text).toContain(
-      `네 장이면 28%인데, 하나라도 있을 정확한 확률은 ${pct(oddsValue(anyIn(3, 43, 4)))}`,
+  it("칸 쪽: 남은 장수와 못 본 카드 장수가 판과 같다", () => {
+    const l = layoutOf(sceneOf(cells));
+    expect(l.seats.map((s) => s.size)).toEqual([3, 3, 3, 3]);
+    expect(l.unseen).toHaveLength(12);
+    expect(l.unseen).toContain("HK");
+    expect(l.voids).toEqual([]);
+  });
+
+  it("경우 쪽과 바닥 쪽: 늘어놓은 바닥과 조합 수가 맞는다", () => {
+    const count = body("경우를 세는 법");
+    expect(count).toContain(`${triples.join("·")} ${triples.length}가지`);
+    expect(choose(5, 3)).toBe(BigInt(triples.length));
+    expect(count).toContain("5 × 4 × 3 = 60가지");
+    expect(count).toContain("60 ÷ 6 = 10가지");
+    const kitty = body("바닥 3장에 있을 확률");
+    const withFirst = triples.filter((t) => t.includes("가"));
+    expect(kitty).toContain(`${withFirst.join("·")} ${withFirst.length}가지`);
+    expect((43 * 42 * 41) / 6).toBe(12341);
+    expect([choose(43, 3), choose(42, 2)]).toEqual([12341n, 861n]);
+    expect(kitty).toContain("43 × 42 × 41 ÷ 6 = 12,341가지");
+    expect(kitty).toContain("42 × 41 ÷ 2 = 861가지");
+    expect(kitty).toContain("열네 번에 한 번");
+    expect(Math.round(1 / inKitty(1))).toBe(14);
+  });
+
+  it("곱하는 식은 정확한 확률과 같다", () => {
+    const same = (
+      title: string,
+      text: string,
+      parts: [number, number][],
+      exact: number,
+      by = 1,
+    ) => {
+      expect(body(title)).toContain(text);
+      expect(
+        oddsValue(times(...parts.map(([n, d]) => odds(n, d)))) * by,
+      ).toBeCloseTo(exact, 12);
+    };
+    same(
+      "여러 장 가운데 하나라도 있을 확률",
+      "33/43 × 32/42 × 31/41",
+      [
+        [33, 43],
+        [32, 42],
+        [31, 41],
+      ],
+      oddsValue(noneIn(3, 43, 10)),
     );
-    expect(text).toContain(
-      `열 장이면 70%인데 정확히는 ${pct(oddsValue(anyIn(3, 43, 10)))}`,
+    const two = "두 장이 몰릴까, 갈릴까";
+    same(two, "4/19", [[4, 19]], shape(5, [2]));
+    same(two, "9/39", [[9, 39]], shape(10, [2]));
+    same(two, "2/11", [[2, 11]], shape(3, [2]));
+    same(
+      "세 장이 몰릴까, 갈릴까",
+      "15/19 × 10/18",
+      [
+        [15, 19],
+        [10, 18],
+      ],
+      shape(5, [1, 1, 1]),
+    );
+    same(
+      "두 장과 한 장으로 갈릴 때",
+      "4/19 × 15/18 × 3",
+      [
+        [4, 19],
+        [15, 18],
+      ],
+      shape(5, [2, 1]),
+      3,
+    );
+  });
+
+  it("없는 무늬 두 쪽: 남은 장수와 ◆ 장수가 판과 같다", () => {
+    const l = layoutOf(sceneOf(empty));
+    expect(l.seats.map((s) => s.size)).toEqual([6, 6, 6, 6]);
+    expect(l.unseen).toHaveLength(24);
+    expect(inSuit(l.unseen, "D")).toHaveLength(2);
+    expect(l.voids.map((v) => `${v.seat}${v.suit}`).sort()).toEqual([
+      "2D",
+      "3D",
+    ]);
+  });
+
+  it("간 쪽: 못 본 기루다 한 장, ♠ 8장, ◆ 3장이 판과 같다", () => {
+    const l = layoutOf(sceneOf(ruff));
+    expect(body("간을 맞지 않을 카드 고르기")).toContain(
+      "기루다는 ♣이고 못 본 기루다는 한 장뿐이에요. 못 본 ♠는 8장, ◆는 3장",
     );
     expect(
-      oddsValue(times(odds(33, 43), odds(32, 42), odds(31, 41))),
-    ).toBeCloseTo(oddsValue(noneIn(3, 43, 10)), 12);
-    expect(text).toContain(`곱하면 ${pct(oddsValue(noneIn(3, 43, 10)))}`);
+      (["C", "S", "D"] as const).map((s) => inSuit(l.unseen, s).length),
+    ).toEqual([1, 8, 3]);
+    expect(sceneOf(ruff).view.goal?.kiruda).toBe("C");
+    expect(l.unseen).not.toContain("JK");
   });
 
-  it("갈림 쪽: 두 장이 몰릴 확률과 세 장이 모두 갈릴 확률", () => {
-    const text = body("한 사람에게 몰릴까, 고루 갈릴까");
-    /** 네 사람이 `h`장씩 들었을 때 */
-    const shape = (h: number, s: number[]) =>
-      pct(oddsValue(splitShape([h, h, h, h], s)));
-    expect(text).toContain(`4/19, 약 ${shape(5, [2])}`);
-    expect(text).toContain(`15/19 × 10/18, 약 ${shape(5, [1, 1, 1])}`);
-    expect(text).toContain(`9/39로 ${shape(10, [2])}`);
-    expect(text).toContain(`2/11로 ${shape(3, [2])}`);
-  });
-
-  it("없는 무늬 쪽: 판을 모두 세어도 50%와 27%다", () => {
-    const share = (card: Card, seat: number) => {
-      const { hits, all } = countWorlds(
-        ODDS_EXAMPLES.void,
-        (c) => c === card,
-        (f) => f[seat]?.length === 1,
-      );
-      return Number(hits) / Number(all);
-    };
-    expect(share("DJ", 1)).toBe(0.5);
-    const heart: ShareAsked = { kind: "seat", card: "H10", seat: 2 };
-    const l = layoutOf(sceneOf(ODDS_EXAMPLES.void));
-    expect(shareValue(l, heart)).toBeCloseTo(share("H10", 2), 12);
-    expect(body("없는 무늬를 알 때")).toContain(
-      `6 ÷ 22, 약 ${pct(share("H10", 2))}`,
+  it("조합 문제: 정답은 여덟 장의 짝을 모두 늘어놓은 수다", () => {
+    const step = STEPS.find(
+      (s) => s.kind === "quiz" && s.question === COMBO_QUESTION,
     );
+    if (step?.kind !== "quiz") throw new Error("조합 문제가 없다");
+    let pairs = 0;
+    for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) pairs++;
+    expect(COMBO_CHOICES[step.answer]?.ways).toBe(pairs);
+    expect(COMBO_CHOICES.map((c) => c.ways)).toEqual([7, 8 * 2, pairs, 8 * 7]);
   });
 
   it("딜미스: 정확한 한 사람 비율이 인용한 값과 맞고, 답은 그 값을 뒤집은 판 수다", () => {
@@ -484,9 +625,28 @@ describe("글", () => {
       if (s.kind === "explain") expect(s.body.length).toBeLessThanOrEqual(5);
   });
 
-  it("풀이는 정답 값을 말한다", () => {
-    for (const q of QUIZZES)
-      if (q.step.ordered) expect(q.step.explain).toContain(`약 ${right(q)}`);
+  it("풀이는 정답 값을 말하고, 딱 떨어지는 값에는 「약」을 붙이지 않는다", () => {
+    for (const q of QUIZZES) {
+      if (!q.step.ordered) continue;
+      const value = q.data.values[q.step.answer] as number;
+      expect(q.step.explain, q.name).toContain(about(value));
+      if (about(value) === right(q))
+        expect(q.step.explain, q.name).not.toContain(`약 ${right(q)}`);
+    }
+    expect([about(2 / 5), about(1 / 4), about(3 / 8)]).toEqual([
+      "40%",
+      "25%",
+      "약 38%",
+    ]);
+  });
+
+  it("탑이 프렌드에게 있을 확률을 견주는 풀이는 없는 무늬를 몰랐을 때의 값에서 오르내린 것을 잇는다", () => {
+    const q = QUIZZES.find(
+      ({ data }) => data.asked.kind === "pass" && data.concept === "void",
+    );
+    expect(q?.step.explain).toMatch(
+      /5 ÷ 20, 25%예요\. ♥K는 지호의 칸을 빼고 세니 약 33%로 올라가요\. .+ ◆K는 약 21%로 내려가요\.$/,
+    );
   });
 
   it("판을 다시 두면 표와 같은 턴에 멈춘다", () => {

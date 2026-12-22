@@ -8,7 +8,7 @@
 import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, subj, topic } from "@/lib/josa";
+import { copula, ro, subj, topic } from "@/lib/josa";
 
 import { percentText } from "./card-odds";
 import { lazyLesson } from "./lazy-lesson";
@@ -57,12 +57,9 @@ export interface OddsProblem {
   leave?: readonly string[];
 }
 
-/** 이 문제들의 장면. 주석의 번호는 고를 때 쓴 판 번호 */
-export const ODDS_PROBLEMS: Record<
-  "cells" | "kitty" | "split" | "void" | "compare",
-  readonly OddsProblem[]
-> = {
-  cells: [
+/** 설명 쪽마다 바로 뒤에 두는 문제. 주석의 번호는 고를 때 쓴 판 번호 */
+export const ODDS_PROBLEMS = {
+  size: [
     {
       concept: "size",
       asked: { kind: "seat", card: "DK", seat: 1 },
@@ -93,6 +90,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  buried: [
     {
       concept: "buried",
       asked: { kind: "seat", card: "HK", seat: 3 },
@@ -123,7 +122,7 @@ export const ODDS_PROBLEMS: Record<
       },
     },
   ],
-  kitty: [
+  three: [
     {
       concept: "three",
       asked: { kind: "kitty", cards: ["JK", "SA"] },
@@ -133,6 +132,8 @@ export const ODDS_PROBLEMS: Record<
         "물은 것의 반대쪽 확률을 답한다",
       ],
     },
+  ],
+  any: [
     {
       concept: "any",
       tells: ["three"],
@@ -143,7 +144,7 @@ export const ODDS_PROBLEMS: Record<
       hand: "SA C10 CQ D3 C6 HJ H9 H3 H7 H6",
     },
   ],
-  split: [
+  gather: [
     {
       concept: "who",
       asked: { kind: "together", cards: ["S4", "S9", "SK"] },
@@ -164,6 +165,8 @@ export const ODDS_PROBLEMS: Record<
         tricks: ["HA H5 H2 H8 H6", "SA S7 S3 S6 S8"],
       },
     },
+  ],
+  two: [
     {
       concept: "next",
       asked: { kind: "apart", cards: ["CK", "CA"] },
@@ -193,6 +196,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  pair: [
     {
       concept: "which",
       asked: { kind: "pair", cards: ["H4", "H6", "H9"] },
@@ -218,6 +223,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  apart: [
     {
       concept: "next",
       asked: { kind: "apart", cards: ["D7", "D8", "D10"] },
@@ -276,6 +283,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  filled: [
     {
       concept: "filled",
       tells: ["void"],
@@ -306,6 +315,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  voidSplit: [
     {
       concept: "void",
       tells: ["next"],
@@ -361,7 +372,7 @@ export const ODDS_PROBLEMS: Record<
       },
     },
   ],
-  compare: [
+  ruff: [
     {
       concept: "void",
       tells: ["ruff"],
@@ -415,6 +426,8 @@ export const ODDS_PROBLEMS: Record<
         ],
       },
     },
+  ],
+  pass: [
     {
       concept: "void",
       asked: { kind: "pass", cards: ["D5", "H5"], seat: 2 },
@@ -468,13 +481,17 @@ export const ODDS_PROBLEMS: Record<
       },
     },
   ],
-};
+} satisfies Record<string, readonly OddsProblem[]>;
 
 /* ---------- 물음과 풀이 ---------- */
 
 const nameOf = (seat: number) => SEAT_NAMES[seat] as string;
 const total = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0);
-const about = (value: number) => `약 ${percentText(value)}`;
+/** 퍼센트 글. 딱 떨어지지 않을 때만 「약」을 붙인다 */
+export const about = (value: number) =>
+  Math.abs(value * 100 - Math.round(value * 100)) < 1e-9
+    ? percentText(value)
+    : `약 ${percentText(value)}`;
 const cardsText = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
 const COUNT_WORDS = ["", "한", "두", "세"];
 
@@ -593,11 +610,11 @@ function explainCompare(
   if (asked.kind === "ruff") {
     const parts = suits.map(
       (suit, i) =>
-        `${suitTopic(SUIT_SYMBOL[suit])} 못 본 카드가 ${inSuit(l.unseen, suit).length}장이고 누군가 간을 칠 확률이 ${about(values[i] as number)}`,
+        `${suitTopic(SUIT_SYMBOL[suit])} 못 본 카드가 ${inSuit(l.unseen, suit).length}장이고 누군가 간을 칠 수 있을 확률이 ${about(values[i] as number)}`,
     );
     const why = known.length
       ? `${nameOf(known[0]?.seat as number)}에게 남은 기루다가 있으면 그 무늬에 언제든 간을 칠 수 있어요.`
-      : "많이 남은 무늬일수록 기루다를 쥔 사람도 그 무늬를 따라 내야 하기 쉬워요.";
+      : "많이 남은 무늬일수록 기루다를 쥔 사람도 그 무늬를 들고 있어서 따라 내야 할 때가 많아요.";
     return [...reasons, `${copula(parts.join(", "))}.`, why].join(" ");
   }
   const friend = nameOf(asked.seat);
@@ -605,9 +622,17 @@ function explainCompare(
     const top = cardLabel(topUnseen(l, suit));
     return `${subj(top)} ${friend}에게 있을 확률은 ${about(values[i] as number)}`;
   });
-  const why = known.length
-    ? `${nameOf(known[0]?.seat as number)}의 칸을 빼고 세는 무늬는 확률이 올라가요. ${nameOf(known[0]?.seat as number)}의 손은 다른 무늬로 차 있어서, 다른 무늬의 탑은 ${friend}에게 있을 확률이 내려가요.`
-    : "두 무늬 다 누구에게 없는지 아직 몰라요. 탑은 한 장이라, 그 무늬가 몇 장 남았는지는 상관없이 네 사람의 칸 수만 봐요.";
+  const empty = known[0];
+  if (empty) {
+    const who = nameOf(empty.seat);
+    const mine = l.seats.find((p) => p.seat === asked.seat)?.size ?? 0;
+    const at = suits.indexOf(empty.suit);
+    const top = (i: number) => topic(cardLabel(topUnseen(l, suits[i] as Suit)));
+    const to = (i: number) => ro(about(values[i] as number));
+    return `${reasons.join(" ")} 없는 무늬를 몰랐다면 두 탑 모두 ${friend}에게 있을 확률이 ${mine} ÷ ${l.unseen.length}, ${copula(about(mine / l.unseen.length))}. ${top(at)} ${who}의 칸을 빼고 세니 ${to(at)} 올라가요. ${who}의 손은 다른 무늬로 차 있으니 ${top(1 - at)} ${to(1 - at)} 내려가요.`;
+  }
+  const why =
+    "두 무늬 다 누구에게 없는지 아직 몰라요. 탑은 한 장이라, 그 무늬가 몇 장 남았는지는 상관없이 네 사람의 칸 수만 봐요.";
   return [...reasons, `${copula(parts.join(", "))}.`, why].join(" ");
 }
 
@@ -624,11 +649,14 @@ function explainOf(
   return explainSplit(l, scene, asked);
 }
 
-/** 앞 쪽에서 배운 셈을 물음이 알려 줄 때 */
-const NEXT_TOLD =
-  "카드 한 장이 한 칸을 차지하니, 다음 카드는 남은 칸만 놓고 세요. ";
+/** 앞 쪽에서 배운 셈이 필요할 때 볼 곳. 셈하는 법은 말하지 않는다 */
+const NEXT_TOLD = "첫 장이 차지한 칸도 보세요. ";
 
-function questionOf(l: Layout, problem: OddsProblem): string {
+function questionOf(
+  l: Layout,
+  scene: RecordScene | null,
+  problem: OddsProblem,
+): string {
   const { asked, tells = [] } = problem;
   const next = tells.includes("next") ? NEXT_TOLD : "";
   switch (asked.kind) {
@@ -636,8 +664,14 @@ function questionOf(l: Layout, problem: OddsProblem): string {
       const empty = tells.includes("void")
         ? l.voids.find((v) => v.seat === asked.seat)
         : undefined;
-      const known = empty
-        ? `${nameOf(asked.seat)}에게는 ${suitSubj(SUIT_SYMBOL[empty.suit])} 없어요. `
+      const miss =
+        empty && scene
+          ? missesIn(scene).find(
+              (m) => m.seat === empty.seat && m.suit === empty.suit,
+            )
+          : undefined;
+      const known = miss
+        ? `${miss.turn}턴에 ${subj(nameOf(asked.seat))} 낸 카드를 보세요. `
         : "";
       return `${known}못 본 ${subj(`**${cardLabel(asked.card)}**`)} **${nameOf(asked.seat)}**에게 있을 확률은 약 몇 %일까요?`;
     }
@@ -653,8 +687,8 @@ function questionOf(l: Layout, problem: OddsProblem): string {
       return `못 본 ${cardsText(asked.cards)} 세 장이 **한 사람에게 두 장, 다른 사람에게 한 장** 있을 확률은 약 몇 %일까요?`;
     case "ruff":
       return tells.includes("ruff")
-        ? "기루다가 있어도 선 무늬가 있으면 간을 치지 못해요. 어느 카드로 시작해야 누군가 간을 칠 확률이 **더 낮을까요?**"
-        : "어느 카드로 시작해야 누군가 간을 칠 확률이 **더 낮을까요?**";
+        ? "사람마다 어떤 무늬가 없는지 보세요. 어느 카드로 시작해야 누군가 간을 칠 수 있을 확률이 **더 낮을까요?**"
+        : "어느 카드로 시작해야 누군가 간을 칠 수 있을 확률이 **더 낮을까요?**";
     case "pass":
       return `프렌드 ${nameOf(asked.seat)}에게 선을 넘기려고 해요. 그 무늬의 탑이 ${nameOf(asked.seat)}에게 있을 확률이 **더 높은** 카드는?`;
   }
@@ -678,7 +712,7 @@ function quizStep(problem: OddsProblem): Step {
     : shareOptionTexts(share?.values ?? []);
   const step: Step = {
     kind: "quiz",
-    question: questionOf(layout, problem),
+    question: questionOf(layout, scene, problem),
     ...(scene ? { record: scene.record } : { cards: hand ?? [] }),
     options,
     answer: isCompare(asked)
@@ -797,6 +831,28 @@ function dealMissStep(): Step {
   };
 }
 
+export const COMBO_QUESTION =
+  "내가 주공이고 네 사람이 2장씩 들고 있어서, 못 본 카드는 8장이에요. 민준이 든 2장의 조합은 **모두 몇 가지**일까요?";
+/** 조합 문제의 보기마다 그 값을 낸 셈 */
+export const COMBO_CHOICES: readonly { ways: number; from: string }[] = [
+  { ways: 7, from: "한 장을 정해 두고 나머지 한 장만 센다" },
+  { ways: 16, from: "카드 장수에 칸 수를 곱한다" },
+  { ways: 28, from: "정답" },
+  { ways: 56, from: "뽑은 차례가 다르면 따로 센다" },
+];
+
+function comboStep(): Step {
+  return {
+    kind: "quiz",
+    question: COMBO_QUESTION,
+    options: COMBO_CHOICES.map((c) => `${c.ways}가지`),
+    ordered: true,
+    answer: COMBO_CHOICES.findIndex((c) => c.from === "정답"),
+    explain:
+      "한 장씩 뽑으면 8 × 7 = 56가지예요. 두 장은 뽑은 차례만 바꾼 것이 2가지씩 있으니 56 ÷ 2 = 28가지예요. 7 + 6 + 5 + 4 + 3 + 2 + 1로 짝을 하나씩 세어도 같아요.",
+  };
+}
+
 function buildSteps(): Step[] {
   const cells = sceneOf(ODDS_EXAMPLES.cells);
   const empty = sceneOf(ODDS_EXAMPLES.void);
@@ -816,62 +872,133 @@ function buildSteps(): Step[] {
         "못 본 카드를 세면 무엇이 남았는지는 알지만 누가 들었는지는 몰라요. 그래도 얼마나 그럴 법한지는 셈할 수 있어요. 그럴 법한 정도를 0%에서 100%까지의 수로 나타낸 것이 **확률**이에요.",
         "이 판은 8턴을 시작하기 전이고 내가 주공이에요. 네 사람이 3장씩 들고 있으니, 못 본 카드 12장이 들어갈 곳도 12칸이에요. ♥K는 이 12칸 가운데 어디에나 똑같이 있을 수 있어요. 민준의 칸은 3칸이니 ♥K가 민준에게 있을 확률은 3 ÷ 12, 25%예요.",
         "그래서 **그 사람이 든 장수 ÷ 못 본 카드 장수**예요. 턴 중간에 이미 카드를 낸 사람은 한 장 적게 들고 있어요.",
-        "주공은 자기가 묻은 카드를 알아요. 주공이 아니면 묻은 3장도 못 본 카드라, **네 사람의 손에 묻은 3칸을 더해** 세요.",
         "이 단원에서는 규칙으로 확실한 것만 셈에 넣어요. 누가 어떤 카드를 내거나 묻기로 골랐는지에서 짐작한 것은 넣지 않아요. 짐작까지 하면 실제 판에서는 확률이 조금 달라져요.",
       ],
       record: cells.record,
     },
-    ...ODDS_PROBLEMS.cells.map(quizStep),
+    ...ODDS_PROBLEMS.size.map(quizStep),
+    {
+      kind: "explain",
+      title: "주공이 아닐 때의 칸",
+      body: [
+        "주공은 자기가 묻은 3장을 알아요. 주공이 아니면 그 3장도 못 본 카드예요.",
+        "그래서 **네 사람의 손에 묻은 3칸을 더해** 세요. 네 사람이 5장씩 들고 있으면 20 + 3 = 23칸이에요. 어떤 카드가 그 가운데 한 사람에게 있을 확률은 5 ÷ 23, 약 22%예요.",
+        "찾는 카드가 이미 묻혔을 수도 있으니, 묻은 카드를 아는 주공이 셈할 때보다 낮아요.",
+      ],
+    },
+    ...ODDS_PROBLEMS.buried.map(quizStep),
+    {
+      kind: "explain",
+      title: "경우를 세는 법",
+      body: [
+        "바닥 카드의 확률은 있을 수 있는 경우를 모두 세어 셈해요. 작은 수부터 해 볼게요. 못 본 카드가 가·나·다·라·마 5장이고 그 가운데 3장이 바닥이면, 바닥은 가나다·가나라·가나마·가다라·가다마·가라마·나다라·나다마·나라마·다라마 10가지예요.",
+        "늘어놓지 않고 곱셈으로도 셀 수 있어요. 한 장씩 뽑으면 첫 장은 5가지, 둘째 장은 남은 4가지, 셋째 장은 남은 3가지라 5 × 4 × 3 = 60가지예요.",
+        "그런데 가나다와 나다가는 뽑은 차례만 다르고 같은 바닥이에요. 세 장을 뽑는 차례는 3 × 2 × 1 = 6가지라 같은 바닥을 여섯 번씩 센 거예요. **그래서 60 ÷ 6 = 10가지**예요. 나누는 수는 몇 장을 고르느냐에 따라 달라져요.",
+        "이렇게 차례를 가리지 않고 몇 장을 고르는 가짓수를 **조합**이라고 해요.",
+      ],
+    },
+    comboStep(),
     {
       kind: "explain",
       title: "바닥 3장에 있을 확률",
       body: [
-        "작은 경우부터 세어 볼게요. 못 본 카드가 가·나·다·라·마 5장이고 바닥이 2장이면, 바닥은 가나·가다·가라·가마·나다·나라·나마·다라·다마·라마 10가지예요. 가가 든 것은 4가지라 40%예요. 2칸 ÷ 5장과 같아요. 이렇게 차례를 가리지 않고 몇 장을 고르는 가짓수를 **조합**이라고 해요.",
-        "진짜 판도 같아요. 내 패 10장을 빼면 못 본 카드는 53 − 10 = 43장이에요. 바닥 3장을 고르는 조합은 12,341가지이고, 그 가운데 조커가 든 것은 861가지예요. 나누면 3 ÷ 43과 같은 약 7%예요.",
-        "찾는 카드가 여러 장이면 **장수 × 7%**로 어림해요. 네 장이면 28%인데, 하나라도 있을 정확한 확률은 26%예요. 열 장이면 70%인데 정확히는 56%예요. 장수가 많을수록 두 장이 함께 있는 경우를 겹쳐 세어 크게 틀려요.",
-        "그럴 때는 **하나도 없을 확률을 100%에서 빼요.** 열 장을 찾으면 바닥 첫 장이 다른 카드일 확률은 33/43, 둘째 장은 32/42, 셋째 장은 31/41이에요. 셋을 곱하면 44%이고, 빼면 56%예요.",
-        "바닥을 믿고 공약을 더 크게 걸지 정할 때 써요. 조커 한 장이 오기를 믿고 크게 걸면 거의 늘 어긋나요. 찾는 카드가 여러 장일수록 기대할 만해져요.",
+        "앞의 바닥 10가지 가운데 가가 든 것은 가나다·가나라·가나마·가다라·가다마·가라마 6가지예요. 6 ÷ 10, 60%이고 바닥 3칸 ÷ 못 본 카드 5장과 같아요.",
+        "진짜 판도 같아요. 내 패 10장을 빼면 못 본 카드는 53 − 10 = 43장이에요. 바닥 3장의 조합은 43 × 42 × 41 ÷ 6 = 12,341가지예요. 조커가 든 것은 나머지 2장을 고르는 42 × 41 ÷ 2 = 861가지예요. 나누면 **3 ÷ 43과 같은 약 7%**예요.",
+        "찾는 카드가 두세 장이면 **장수 × 7%**로 어림해요. 세 장이면 21%인데, 하나라도 있을 정확한 확률은 약 20%예요.",
+        "바닥을 믿고 공약을 더 크게 걸지 정할 때 써요. 조커 한 장이 바닥에 있기를 믿고 크게 걸면 열네 번에 한 번쯤만 맞아요.",
       ],
       cards: KITTY_EXAMPLE_HAND.split(" ") as Card[],
     },
-    ...ODDS_PROBLEMS.kitty.map(quizStep),
+    ...ODDS_PROBLEMS.three.map(quizStep),
     {
       kind: "explain",
-      title: "한 사람에게 몰릴까, 고루 갈릴까",
+      title: "여러 장 가운데 하나라도 있을 확률",
       body: [
-        "내가 기루다로 턴을 시작할 때, 못 본 기루다가 모두 다른 사람에게 있으면 한 번에 다 나와요. 한 사람에게 몰려 있으면 여러 번 시작해야 해요.",
-        "내가 주공이고 네 사람이 5장씩 들고 있으면 모두 20칸이에요. 두 장을 차례로 넣어 봐요. 첫 장이 누구에게 있든 남은 칸은 19칸이고, 같은 사람의 칸은 4칸이에요. **한 사람에게 몰릴 확률은 4/19, 약 21%**예요. 넷 가운데 하나인 25%보다 조금 낮아요.",
-        "세 장도 한 장씩 넣으며 곱해요. 모두 다른 사람에게 있으려면 둘째 장은 19칸 가운데 15칸, 셋째 장은 18칸 가운데 10칸에 있어야 해요. 15/19 × 10/18, 약 44%예요.",
-        "두 장과 한 장으로 갈리는 모양은 **따로 떨어지는 카드가 셋 가운데 어느 것이든** 되니, 한 가지를 셈해 3을 곱해요.",
-        "손에 든 장수가 줄수록 몰리기 어려워요. 두 장이 몰릴 확률은 10장씩 들었을 때 9/39로 23%이고, 3장씩이면 2/11로 18%예요.",
+        "찾는 카드가 많으면 장수 × 7%는 크게 틀려요. 열 장이면 70%인데 정확히는 약 56%예요. 바닥에 두 장이나 세 장이 함께 있는 경우를 겹쳐 세기 때문이에요.",
+        "그럴 때는 **하나도 없을 확률을 100%에서 빼요.** 열 장을 찾으면 못 본 43장 가운데 다른 카드는 33장이에요. 바닥 첫 장이 다른 카드일 확률은 33 ÷ 43이에요. 앞으로는 이것을 33/43으로도 써요.",
+        "첫 장으로 다른 카드가 한 장 빠졌으니, 둘째 장은 남은 42장 가운데 다른 카드 32장에서 나와야 해요. 셋째 장은 41장 가운데 31장이에요.",
+        "하나도 없으려면 세 장이 모두 다른 카드여야 해요. 첫 장이 맞은 경우 가운데서 둘째 장까지 맞는 것은 32/42뿐이니, **이어서 일어나야 하는 일은 곱해요.** 33/43 × 32/42 × 31/41은 약 44%이고, 100%에서 빼면 약 56%예요.",
       ],
     },
-    ...ODDS_PROBLEMS.split.map(quizStep),
+    ...ODDS_PROBLEMS.any.map(quizStep),
+    {
+      kind: "explain",
+      title: "두 장이 몰릴까, 갈릴까",
+      body: [
+        "내가 기루다로 턴을 시작할 때, 못 본 기루다가 모두 다른 사람에게 있으면 한 번에 다 나와요. 누가 마이티나 조커를 대신 내지 않는 한 그래요. 한 사람에게 몰려 있으면 여러 번 시작해야 해요.",
+        "내가 주공이고 네 사람이 5장씩 들고 있으면 모두 20칸이에요. 두 장을 차례로 넣어 봐요. 첫 장이 한 칸을 차지하면 누구에게 있든 남은 칸은 19칸이고, 그 사람의 칸은 4칸이 남아요. **한 사람에게 몰릴 확률은 4/19, 약 21%**예요. 넷 가운데 하나인 25%보다 조금 낮아요.",
+        "손에 든 장수가 줄수록 몰리기 어려워요. 두 장이 몰릴 확률은 10장씩 들었을 때 9/39로 약 23%이고, 3장씩이면 2/11로 약 18%예요.",
+      ],
+    },
+    ...ODDS_PROBLEMS.two.map(quizStep),
+    {
+      kind: "explain",
+      title: "세 장이 몰릴까, 갈릴까",
+      body: [
+        "세 장도 한 장씩 넣어 봐요. 네 사람이 5장씩 든 20칸에서 세 장이 모두 다른 사람에게 있을 확률이에요.",
+        "첫 장은 어디에 있어도 괜찮아요. 둘째 장은 남은 19칸 가운데 다른 세 사람의 15칸에 있어야 해요. 셋째 장은 남은 18칸 가운데 나머지 두 사람의 10칸에 있어야 해요.",
+        "둘째 장이 맞은 경우 가운데서 셋째 장까지 맞아야 하니 **차례로 곱해요.** 15/19 × 10/18, 약 44%예요.",
+        "모두 한 사람에게 몰릴 확률도 같은 차례로 셈해요. 둘째 장과 셋째 장이 있어야 할 칸만 첫 장과 같은 사람의 칸으로 바뀌어요.",
+      ],
+    },
+    ...ODDS_PROBLEMS.gather.map(quizStep),
+    ...ODDS_PROBLEMS.apart.map(quizStep),
+    {
+      kind: "explain",
+      title: "두 장과 한 장으로 갈릴 때",
+      body: [
+        "♠2·♠3·♠4가 한 사람에게 두 장, 다른 사람에게 한 장 있는 모양이에요. 이번에도 네 사람이 5장씩 든 20칸이에요.",
+        "먼저 ♠2와 ♠3이 한 사람에게 있고 ♠4만 따로 있는 경우를 셈해요. ♠3은 남은 19칸 가운데 ♠2와 같은 사람의 4칸에, ♠4는 남은 18칸 가운데 다른 사람의 15칸에 있어야 하니 4/19 × 15/18이에요.",
+        "그런데 **따로 떨어지는 카드는 셋 가운데 어느 것이든** 돼요. 세 경우의 확률이 모두 같으니 3을 곱해서 4/19 × 15/18 × 3이에요.",
+      ],
+    },
+    ...ODDS_PROBLEMS.pair.map(quizStep),
     {
       kind: "explain",
       title: "없는 무늬를 알 때",
       body: [
         "누구에게 어떤 무늬가 없는지 알면 확률이 바뀌어요. **그 무늬 카드를 찾을 때는 없는 사람의 칸을 빼요.**",
         `이 판은 5턴을 시작하기 전이에요. 네 사람이 6장씩, 모두 24칸이에요. ${voidReason(empty, "D")} ◆J는 민준과 하린의 12칸 가운데 하나에 있으니, 민준에게 있을 확률은 6 ÷ 12, 50%예요.`,
-        "반대로 **없는 사람의 손은 다른 무늬로 차 있어요.** 못 본 카드 24장에서 ◆ 2장을 빼면 22장이고, 서연의 6칸은 이 22장 가운데서 채워져요.",
-        `그래서 ♥10이 서연에게 있을 확률은 6 ÷ 24가 아니라 6 ÷ 22, ${copula(about(shareValue(emptyLayout, heart)))}. 없는 무늬가 많이 남아 있을수록 더 크게 올라가요.`,
-        "몇 장이 몰리거나 갈릴 확률도 그 무늬가 있을 수 있는 사람만 놓고 앞 쪽처럼 셈해요.",
+        "몇 장이 몰리거나 갈릴 확률도, 나머지 사람에게 없는 다른 무늬를 모르면 그 무늬가 있을 수 있는 사람만 놓고 앞에서처럼 셈해요.",
       ],
       record: empty.record,
     },
     ...ODDS_PROBLEMS.void.map(quizStep),
+    ...ODDS_PROBLEMS.voidSplit.map(quizStep),
     {
       kind: "explain",
-      title: "확률로 카드 고르기",
+      title: "손이 다른 무늬로 찬 사람",
+      body: [
+        "앞에서 본 판이에요. ◆가 없는 서연의 손은 **다른 무늬로 차 있어요.** 그래서 다른 무늬 카드가 서연에게 있을 확률은 올라가요.",
+        `못 본 카드 24장에서 ◆ 2장을 빼면 22장이고, 서연의 6칸은 이 22장 가운데서 채워져요. ♥10이 서연에게 있을 확률은 6 ÷ 24가 아니라 6 ÷ 22, ${copula(about(shareValue(emptyLayout, heart)))}.`,
+        `◆가 없는 지호도 똑같이 올라가요. 두 사람에게 있을 확률이 올라간 만큼, ◆가 있을 수 있는 민준과 하린에게 ♥10이 있을 확률은 내려가요. 6 ÷ 24, 25%가 아니라 ${copula(about(shareValue(emptyLayout, { ...heart, seat: 1 })))}.`,
+        "없는 무늬가 많이 남아 있을수록 더 크게 바뀌어요.",
+      ],
+      record: empty.record,
+    },
+    ...ODDS_PROBLEMS.filled.map(quizStep),
+    {
+      kind: "explain",
+      title: "간을 맞지 않을 카드 고르기",
       body: [
         "내가 시작한 턴에 아무도 간을 치지 못하게 하려면, 기루다를 쥔 사람에게 그 무늬가 있어야 해요. 없는 무늬를 아직 모르면 **못 본 카드가 많은 무늬가 더 안전해요.**",
-        `이 판의 기루다는 ♣이고 못 본 기루다는 한 장뿐이에요. 못 본 ♠는 8장, ◆는 3장이에요. 누군가 간을 칠 확률은 ♠가 ${about(spade)}, ◆가 ${copula(about(diamond))}.`,
+        `이 판의 기루다는 ♣이고 못 본 기루다는 한 장뿐이에요. 못 본 ♠는 8장, ◆는 3장이에요. 셈이 길어 값만 적으면, 누군가 간을 칠 수 있을 확률은 ♠가 ${about(spade)}, ◆가 ${copula(about(diamond))}.`,
         "없는 사람을 알면 먼저 그것부터 봐요. 그 사람에게 기루다가 남았을 수 있으면, 많이 남은 무늬라도 위험해요.",
-        "프렌드에게 선을 넘길 때는 그 무늬의 탑이 프렌드에게 있을 확률을 견줘요. 없는 무늬를 아는 사람이 없으면, **탑은 한 장이라 그 무늬가 몇 장 남았는지와 상관없이** 프렌드의 칸이 몇 칸인지만 세면 돼요. 없는 무늬를 알면 앞 쪽처럼 칸을 빼고 세요.",
       ],
       record: ruff.record,
     },
-    ...ODDS_PROBLEMS.compare.map(quizStep),
+    ...ODDS_PROBLEMS.ruff.map(quizStep),
+    {
+      kind: "explain",
+      title: "프렌드에게 선 넘기기",
+      body: [
+        "턴을 이긴 사람이 다음 선이에요. 내가 낮은 카드로 시작하고 프렌드가 이기면 프렌드가 다음 선이 돼요. 이것을 **선 넘기기**라고 해요.",
+        "그러려면 내가 시작한 무늬의 탑이 프렌드에게 있어야 해요. 못 본 카드에 기루다도 조커도 마이티도 없으면, 그 탑이 확실히 이겨요.",
+        "그래서 무늬마다 탑이 프렌드에게 있을 확률을 견줘요. 없는 무늬를 아는 사람이 없으면, **탑은 한 장이라 그 무늬가 몇 장 남았는지와 상관없이** 프렌드의 칸이 몇 칸인지만 세면 돼요.",
+        "프렌드가 아닌 사람에게 없는 무늬를 알면, 그 무늬의 탑은 프렌드에게 있을 확률이 **올라가고** 다른 무늬의 탑은 **내려가요.**",
+      ],
+    },
+    ...ODDS_PROBLEMS.pass.map(quizStep),
     {
       kind: "explain",
       title: "딜미스는 얼마나 자주 나올까",

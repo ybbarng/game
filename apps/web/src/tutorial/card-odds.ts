@@ -1,5 +1,5 @@
 /*
- * 카드 확률 도우미: 못 본 카드가 어느 자리에 있을지를 정확한 분수로 셈한다. 확률 단원(마이티 `odds-quiz.ts`, 앞으로 하트)이 함께 쓴다.
+ * 카드 확률 도우미: 못 본 카드가 어느 자리에 있을지를 정확한 분수로 셈한다. 마이티 확률 단원(`odds-quiz.ts`)이 쓴다.
  *
  * 카드가 놓일 자리를 묶음으로 본다. 묶음은 한 사람의 손이나 엎어 둔 카드이고, `piles`는 묶음마다 남은 장수다. 못 본 카드는 모든
  * 자리에 똑같이 놓일 수 있다고 본다. 그 무늬가 없는 사람의 손처럼 그 카드가 갈 수 없는 묶음은 부르는 쪽이 미리 뺀다.
@@ -30,7 +30,6 @@ export const plus = (...all: readonly Odds[]): Odds =>
   all.reduce((a, b) => odds(a.n * b.d + b.n * a.d, a.d * b.d), NEVER);
 /** 그렇게 되지 않을 확률 */
 export const not = (o: Odds): Odds => odds(o.d - o.n, o.d);
-export const sameOdds = (a: Odds, b: Odds) => a.n === b.n && a.d === b.d;
 export const oddsValue = (o: Odds): number => Number(o.n) / Number(o.d);
 
 /** `all`장에서 `k`장을 고르는 가짓수(차례는 가리지 않는다) */
