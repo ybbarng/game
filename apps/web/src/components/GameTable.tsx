@@ -514,9 +514,10 @@ export function GameTable({
     shownTrick === null &&
     trickPlays.length === 0;
   const waiting = waitingText(view, seatName);
-  /** 차례 안내 양옆 빈칸의 가장 좁은 폭. 내 이름표는 손패 위 왼쪽이나 오른쪽 구석에 있다 */
+  /** 차례 안내와 기다림 안내 양옆 빈칸의 가장 좁은 폭. 내 이름표는 손패 위 왼쪽이나 오른쪽 구석에 있다.
+   * 손패가 비면 안내가 이름표보다 아래에 떠서 비켜날 일이 없다 */
   const turnGap = { left: 4, right: 4 };
-  if (layout) {
+  if (layout && hand.length > 0) {
     const { x, w } = layout.myPlate;
     if (x + w / 2 < stage.width / 2) turnGap.left = x + w + 4;
     else turnGap.right = stage.width - x + 4;
@@ -1017,7 +1018,27 @@ export function GameTable({
                       onRestart={network ? undefined : onRestart}
                     />
                   ) : waiting ? (
-                    <p className="text-center text-sm opacity-80">{waiting}</p>
+                    <div className="flex">
+                      <span
+                        className="flex-1"
+                        style={{
+                          minWidth: Math.max(0, turnGap.left - panelArea.left),
+                        }}
+                      />
+                      <p className="wrap-anywhere break-keep text-center text-sm opacity-80">
+                        {waiting}
+                      </p>
+                      <span
+                        className="flex-1"
+                        style={{
+                          minWidth: Math.max(
+                            0,
+                            turnGap.right -
+                              (stage.width - panelArea.left - panelArea.width),
+                          ),
+                        }}
+                      />
+                    </div>
                   ) : null}
                 </div>
               </div>

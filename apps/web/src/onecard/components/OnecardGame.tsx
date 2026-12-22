@@ -191,7 +191,7 @@ function OnecardSeatPlate({
       offlineLabel="연결 끊김"
       {...(broke ? { className: "opacity-50" } : {})}
       extra={
-        <div className="flex min-h-4 items-center gap-1 text-[11px]">
+        <div className="flex items-center gap-1">
           {turn && <span className="font-semibold text-amber-200">차례</span>}
           {place >= 0 && (
             <span className="shrink-0 rounded bg-amber-400 px-1 text-[10px] text-black">
@@ -258,7 +258,7 @@ function RankTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="wrap-anywhere py-0.5">
+            <td className="wrap-anywhere py-0.5 max-[359px]:py-0">
               {result.ranks[seat]}등 {name(seat)}
               {view.bankrupt.includes(seat) ? " (파산)" : ""}
             </td>
@@ -984,6 +984,8 @@ export function OnecardGame({
                   <RoundOutcome
                     outcome={outcome}
                     status={status}
+                    // 가장 좁고 낮은 휴대폰(320×568)에서 다섯 명 순위표와 단추까지 굴리지 않고 다 보이게 줄인다
+                    className="max-[359px]:px-2 max-[359px]:[&>p:first-child]:text-xl"
                     summary={
                       result
                         ? `남은 카드 ${result.scores[me]}장 · ${n}명 중 ${result.ranks[me]}등`
@@ -1055,7 +1057,7 @@ export function OnecardGame({
                     resign();
                   }}
                   onKeep={() => setConfirmResign(false)}
-                  className="pointer-events-auto w-fit rounded-2xl bg-black/75 px-3 py-1.5 shadow-xl"
+                  className="pointer-events-auto w-fit rounded-2xl border border-white/15 bg-black/70 px-3 py-2 shadow-2xl backdrop-blur"
                 />
               )}
               {myTurn && selected && (

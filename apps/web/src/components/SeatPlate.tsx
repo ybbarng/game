@@ -1,13 +1,9 @@
 "use client";
 
 import type { Card } from "@game/mighty-engine";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cardLabel } from "@/game/terms";
-import {
-  MY_PLATE_LOW_H,
-  PLATE_COMPACT_H,
-  type Rect,
-} from "@/layout/compute-layout";
+import { plateRows, type Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
 import { SuitText } from "./SuitText";
 
@@ -47,9 +43,11 @@ interface SeatPlateProps {
   mine?: boolean;
   /** 이름 옆에 더 붙일 표(예: 하트 넘기기를 골랐다는 ✓) */
   badges?: ReactNode;
+  /** 장수 줄 오른쪽 끝에 보일 셈(하트 합 점수). 마이티는 이 자리에 돈이 온다 */
+  total?: string;
   /**
-   * 아래 줄에 게임마다 보일 것(하트 이번 판·합 점수, 화투 먹은 패 요약 등). 주면 마이티 점수 카드·돈 줄 대신
-   * 이것을 그린다
+   * 점수 카드 자리에 게임마다 보일 것(하트 이번 판 점수, 원카드 차례·등수). 주면 마이티 점수 카드 대신 이것을
+   * 그린다. 글자 크기는 판이 정한다
    */
   extra?: ReactNode;
   /** 화면 읽기·시험용 이름표(예: 「민준 자리」) */
@@ -67,17 +65,58 @@ function isRed(card: Card): boolean {
 }
 
 /**
- * 자리 판(마이티·하트 공통, 원카드·화투도 쓸 수 있다). 이름·장수·표와 아래 줄(마이티는 딴 점수 카드·돈,
- * 다른 게임은 `extra`)을 보여 준다. 다른 사람 손패 뒷면은 판 쪽이 자리 판 뒤에 펼친다(`fanSlot`)
+ * 자리 판(마이티·하트·원카드 공통). 어느 게임이든 같은 자리에 같은 것을 둔다: 첫 줄 이름·선(✓), 둘째 줄 장수와
+ * 오른쪽 끝 돈(하트는 합), 그 아래 주공·프렌드(넓은 판은 이름 옆)와 딴 점수 카드(다른 게임은 `extra`).
+ * 다른 사람 손패 뒷면은 판 쪽이 자리 판 뒤에 펼친다(`fanSlot`)
  */
 export function SeatPlate(props: SeatPlateProps) {
   const { rect } = props;
   const pointCount = props.pointCount ?? 0;
   const money = props.money ?? null;
-  // 낮은 화면에서는 점수 카드 줄을 접어 한 줄로 보여 준다.
-  const compact = rect.h < PLATE_COMPACT_H;
-  // 더 낮춘 내 자리 판은 두 줄(이름·표시 / 점수 장수·돈)의 줄 사이와 위아래 여백을 없앤다.
-  const low = rect.h <= MY_PLATE_LOW_H;
+  const mine = props.mine ?? false;
+  const { stacked, cards, density } = plateRows(rect, mine);
+  const tight = density === "tight";
+  // 줄 높이를 글자에 맞춘 남의 자리 판
+  const dense = !mine && density !== "roomy";
+  // 낮은 내 자리 판은 장수가 없으니 점수를 돈과 한 줄에 둔다(두 줄).
+  const inline = mine && !cards;
+  const shortName = [...props.name].length <= 3;
+  const total = props.total ?? (money !== null ? String(money * 10) : null);
+  const tagClass = cn(
+    "shrink-0 whitespace-nowrap rounded px-1 text-[10px] text-black no-underline",
+    dense && "leading-3",
+    tight && "leading-none",
+  );
+  const side = (
+    <>
+      {props.declarer && (
+        <Term id="declarer" className={cn(tagClass, "bg-amber-400")}>
+          주공
+        </Term>
+      )}
+      {props.friend && (
+        <Term id="friend" className={cn(tagClass, "bg-sky-300")}>
+          프렌드
+        </Term>
+      )}
+    </>
+  );
+  const detail =
+    props.extra !== undefined ? (
+      props.extra
+    ) : props.points == null || props.compact || !cards ? (
+      <span className={inline ? "opacity-70" : "opacity-80"}>
+        {pointCount > 0 ? `점수 ${pointCount}장` : ""}
+      </span>
+    ) : (
+      <PointCards cards={props.points} />
+    );
+  const lineClass = cn(
+    "flex items-center justify-between gap-1 whitespace-nowrap text-[11px] tabular-nums",
+    dense && "leading-3",
+    inline && "text-[10px]",
+    tight && "text-[10px] leading-none",
+  );
   return (
     <SeatPlateFrame
       rect={rect}
@@ -92,8 +131,13 @@ export function SeatPlate(props: SeatPlateProps) {
       {...(props.label ? { label: props.label } : {})}
       {...(props.offlineLabel ? { offlineLabel: props.offlineLabel } : {})}
       className={cn(
-        props.mine && "px-1.5",
-        low && "justify-center gap-px py-0 leading-none",
+        // 줄이 늘어도 이름·장수 줄이 움직이지 않게 위부터 쌓는다. 두 줄뿐인 낮은 판만 위아래로 벌린다
+        !inline && "justify-start",
+        mine && "px-1.5",
+        mine && tight && "justify-center gap-px py-0 leading-none",
+        dense && "gap-px px-1.5 py-0",
+        dense && cards && "pt-0.5",
+        dense && tight && "gap-0",
         props.className,
       )}
       {...(props.seat === undefined
@@ -102,84 +146,123 @@ export function SeatPlate(props: SeatPlateProps) {
     >
       <div className="flex items-center gap-1">
         <span
-          // 내 자리 이름은 「나」 한 글자라 이름 칸을 넓게 잡지 않는다
           className={cn(
             "font-semibold",
             // 줄 높이를 줄인 판에서 넘침을 자르면 글자 위아래가 깎인다
-            low ? "shrink-0" : "truncate",
-            props.mine ? "min-w-[1em]" : "min-w-[3.5em]",
+            mine && tight ? "shrink-0" : "truncate",
+            dense && (tight ? "leading-3" : "leading-[15px]"),
+            // 세 글자까지는 자르지 않는다. 내 자리 이름은 「나」 한 글자다
+            mine || shortName ? "shrink-0" : "min-w-[3.5em]",
           )}
         >
           {props.name}
         </span>
-        {props.declarer && (
-          <Term
-            id="declarer"
-            className="shrink-0 whitespace-nowrap rounded bg-amber-400 px-1 text-[10px] text-black no-underline"
-          >
-            주공
-          </Term>
-        )}
-        {props.friend && (
-          <Term
-            id="friend"
-            className="shrink-0 whitespace-nowrap rounded bg-sky-300 px-1 text-[10px] text-black no-underline"
-          >
-            프렌드
-          </Term>
-        )}
+        {!stacked && side}
         {props.leader && (
           <Term
             id="lead"
-            className="shrink-0 whitespace-nowrap rounded bg-white/20 px-1 text-[10px] no-underline"
+            className={cn(
+              "shrink-0 whitespace-nowrap rounded bg-white/20 px-1 text-[10px] no-underline",
+              dense && "leading-3",
+              stacked && "px-0.5",
+            )}
           >
             선
           </Term>
         )}
         {props.badges}
-        {!props.mine && (
-          <span
-            className="ml-auto shrink-0 whitespace-nowrap tabular-nums opacity-80"
-            data-count={props.seat}
-          >
+      </div>
+      <div className={lineClass}>
+        {!mine && (
+          <span className="opacity-80" data-count={props.seat}>
             {props.dead ? "탈락" : `${props.handCount}장`}
           </span>
         )}
+        {inline ? detail : mine && <span />}
+        {total !== null && <span className="opacity-70">{total}</span>}
       </div>
-      {props.extra !== undefined ? (
-        props.extra
-      ) : compact ? (
-        <div className="flex items-center justify-between whitespace-nowrap text-[10px] tabular-nums opacity-70">
-          <span>{pointCount > 0 ? `점수 ${pointCount}장` : ""}</span>
-          {money !== null && <span>{money * 10}</span>}
-        </div>
-      ) : (
-        <>
-          <div className="flex h-4 flex-nowrap items-center gap-0.5 overflow-hidden">
-            {props.points == null || props.compact
-              ? pointCount > 0 && (
-                  <span className="opacity-80">점수 {pointCount}장</span>
-                )
-              : props.points.map((card) => (
-                  <span
-                    key={card}
-                    className={cn(
-                      "rounded bg-white px-0.5 text-[10px] leading-4 font-semibold",
-                      isRed(card) ? "text-red-600" : "text-black",
-                    )}
-                  >
-                    <SuitText text={cardLabel(card)} />
-                  </span>
-                ))}
-          </div>
-          {money !== null && (
-            <div className="text-[10px] tabular-nums opacity-60">
-              {money * 10}
-            </div>
-          )}
-        </>
+      {stacked && (props.declarer || props.friend) && (
+        <div className="flex items-center">{side}</div>
       )}
+      {!inline && <div className={lineClass}>{detail}</div>}
     </SeatPlateFrame>
+  );
+}
+
+/**
+ * 딴 점수 카드 한 줄. 줄에 다 들어가지 않으면 뒤쪽 카드를 말없이 자르는 대신 「점수 N장」으로 바꿔 몇 장인지 늘 보인다.
+ * 카드 폭은 무늬 표기 설정과 글꼴마다 달라 그려서 잰다
+ */
+function PointCards({ cards }: { cards: Card[] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (el) setFits(el.scrollWidth <= el.clientWidth);
+  });
+  return (
+    <div
+      ref={row}
+      className="relative flex h-4 min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-hidden"
+    >
+      {cards.map((card) => (
+        <span
+          key={card}
+          aria-hidden={!fits}
+          className={cn(
+            "shrink-0 whitespace-nowrap rounded bg-white px-0.5 text-[10px] leading-4 font-semibold",
+            isRed(card) ? "text-red-600" : "text-black",
+            !fits && "invisible",
+          )}
+        >
+          <SuitText text={cardLabel(card)} />
+        </span>
+      ))}
+      {!fits && (
+        <span className="absolute left-0 opacity-80">
+          점수 {cards.length}장
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 자리 판 위아래에 뜨는 표(연결 끊김·부정 감지·말풍선). 판 가운데에 두되, 화면 끝 자리에서 화면 밖으로 나가면
+ * 나간 만큼 안쪽으로 옮긴다. 긴 채팅은 화면 폭 안에서 줄을 바꾼다
+ */
+function PlateTag({
+  rect,
+  className,
+  title,
+  children,
+}: {
+  rect: Rect;
+  className: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  const tag = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = tag.current;
+    const stage = el?.parentElement?.offsetParent;
+    if (!el || !stage) return;
+    const half = el.offsetWidth / 2 + 4;
+    const middle = rect.x + rect.w / 2;
+    const inside = Math.max(half, Math.min(stage.clientWidth - half, middle));
+    el.style.marginLeft = `${inside - middle}px`;
+  });
+  return (
+    <div
+      ref={tag}
+      title={title}
+      className={cn(
+        "absolute left-1/2 w-max max-w-[min(14rem,calc(100vw-1rem))] -translate-x-1/2 wrap-anywhere break-keep text-center shadow",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -230,27 +313,30 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
           "border-rose-400 shadow-[0_0_0_2px_#fb7185,0_0_22px_4px_rgba(244,63,94,0.6)]",
         props.className,
       )}
-      // 손패 뒷면(z 1~13)보다 위, 카드 무대(손패 10~, 바닥 100~)와는 겹치지 않는다.
+      // 손패 뒷면(z 1~13)보다 위, 바닥 카드(z 100~)보다 아래에 둔다.
       style={{
         left: rect.x,
         top: rect.y,
         width: rect.w,
         height: rect.h,
-        zIndex: 20,
+        // 말풍선이 있는 동안만 바닥 카드 위로 올려 글이 카드에 가리지 않게 한다(행동 패널 200보다는 아래).
+        zIndex: props.bubble ? 150 : 20,
       }}
     >
       {props.children}
       {props.accused ? (
-        <div
-          className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full bg-rose-600 px-2 py-0.5 font-bold text-[10px] shadow"
+        <PlateTag
+          rect={rect}
+          className="-top-2 -translate-y-full rounded-full bg-rose-600 px-2 py-0.5 font-bold text-[10px]"
           title="이 자리에서 규칙 위반이나 조작을 찾았어요"
         >
           ⚠ 부정 감지
-        </div>
+        </PlateTag>
       ) : (
         props.offline && (
-          <div
-            className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px] shadow"
+          <PlateTag
+            rect={rect}
+            className="-top-2 -translate-y-full rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px]"
             title={
               props.waiting
                 ? "연결이 끊겼어요. 이 사람 카드는 이 사람만 열 수 있어 돌아오기를 기다려요."
@@ -261,20 +347,22 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
               (props.waiting
                 ? "연결 끊김 · 기다리는 중"
                 : "연결 끊김 · 컴퓨터가 대신")}
-          </div>
+          </PlateTag>
         )
       )}
       {props.bubble && (
-        <div
+        <PlateTag
+          rect={rect}
           className={cn(
-            "absolute -bottom-3 left-1/2 -translate-x-1/2 translate-y-full whitespace-nowrap rounded-full px-2 py-0.5 font-bold text-xs shadow transition-opacity",
+            // 말풍선은 읽기만 하는 글이라 그 아래 카드를 누를 수 있게 둔다
+            "pointer-events-none -bottom-3 translate-y-full rounded-xl px-2 py-0.5 font-bold text-xs transition-opacity",
             props.bubbleDim
               ? "bg-white/60 text-black/60"
               : "bg-white text-black",
           )}
         >
           <SuitText text={props.bubble} />
-        </div>
+        </PlateTag>
       )}
     </div>
   );
