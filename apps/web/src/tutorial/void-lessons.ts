@@ -60,7 +60,7 @@ function missLines(
     const suit = symbol(first.suit);
     const what =
       lead && isJoker(lead)
-        ? `${first.turn}턴은 조커로 시작했고 부른 무늬가 ${suit}`
+        ? `${first.turn}턴은 조커로 시작했고 정한 무늬가 ${suit}`
         : lead === mightyIn(scene)
           ? `${first.turn}턴은 마이티 ${ro(cardLabel(lead))} 시작해서 선 무늬가 ${suit}`
           : `${first.turn}턴의 선 무늬는 ${suit}`;
@@ -1062,11 +1062,11 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커나 마이티로 시작한 턴",
       body: [
-        "조커로 시작한 턴은 **부른 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ◆」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 마이티를 낸 사람만 빼고 그 무늬가 없어요.",
-        `이 판의 4턴을 볼게요. ${explainVoid(lead, { kind: "suit", suit: "D" })} 조커를 낸 지호는 아무 무늬나 부를 수 있어서, ◆가 있는지 알 수 없어요.`,
+        "조커로 시작한 턴은 **조커를 낸 사람이 정한 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ◆」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 마이티를 낸 사람만 빼고 그 무늬가 없어요.",
+        `이 판의 4턴을 볼게요. ${explainVoid(lead, { kind: "suit", suit: "D" })} 조커를 낸 지호는 아무 무늬로나 정할 수 있어서, ◆가 있는지 알 수 없어요.`,
         "마이티로 시작한 턴은 **마이티의 무늬가 선 무늬**예요. 마이티 ♠A로 시작한 턴에 ♠를 따라 내지 않은 사람은 조커를 낸 사람만 빼고 ♠가 없어요.",
         `이 판의 2턴이 그래요. ${sureOf(lead, 3)}`,
-        "조커로 기루다를 부른 턴을 보면 누가 이제 간을 칠 수 없는지 알 수 있어요.",
+        "조커로 시작하며 무늬를 기루다로 정한 턴을 보면 누가 이제 간을 칠 수 없는지 알 수 있어요.",
       ],
       record: lead.record,
     },
