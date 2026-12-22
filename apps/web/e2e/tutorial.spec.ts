@@ -3,6 +3,7 @@ import { presetRules } from "@game/mighty-engine";
 import { cardLabel } from "../src/game/terms";
 import { heartsCountLesson } from "../src/hearts/count-lessons";
 import { heartsEndgameLesson } from "../src/hearts/endgame-lessons";
+import { heartsLeadLesson } from "../src/hearts/lead-lessons";
 import { heartsMoonStopLesson } from "../src/hearts/moon-stop-lessons";
 import {
   ODDS_LESSON_ID as HEARTS_ODDS_LESSON_ID,
@@ -26,8 +27,10 @@ import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import {
+  brokenWords,
   everyPixel,
   linesBreakAtSpaces,
+  openBracketSplits,
   overflowingGlue,
   renderedLines,
   suitSplits,
@@ -156,6 +159,26 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText(`2/${LESSONS.length}`)).toBeVisible();
 });
 
+test("용어 사전: 가장 좁은 휴대폰에서도 뜻풀이가 낱말 중간이나 여는 괄호 앞에서 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepare(page);
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+  await page.getByRole("button", { name: "용어 사전" }).click();
+  const dialog = page.getByRole("dialog", { name: "용어 사전" });
+  await expect(dialog).toBeVisible();
+  const { checked, broken } = await brokenWords(dialog.locator("dt, dd"));
+  expect(checked).toBeGreaterThan(30);
+  expect(broken).toEqual([]);
+  // 「다른 말」 줄(「프(마프는 …」, 「둘노(노기루다 …」)도 앞 낱말과 괄호를 묶는다
+  const aside = dialog.getByText(/^다른 말:.*\(/).first();
+  const splits = await openBracketSplits(aside, everyPixel(180, 270));
+  expect(splits.checked).toBeGreaterThan(0);
+  expect(splits.split).toEqual([]);
+});
+
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
 async function recordFits(page: Page, what: string) {
   await expect(page.locator("[data-trick-record]")).not.toHaveCount(0);
@@ -193,6 +216,7 @@ const SUIT_LINES: Record<string, string> = {
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
   "지는 턴에 버릴 카드": "이 판의 기루다는",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
+  "남에게 없는 무늬": "지호만 더 가지고",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
@@ -240,6 +264,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsOddsLesson() },

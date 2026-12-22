@@ -242,7 +242,10 @@ function RankTable({
   const result = view.result;
   if (!result) return null;
   return (
-    <table aria-label="순위표" className="w-full text-sm tabular-nums">
+    <table
+      aria-label="순위표"
+      className="wrap-normal w-full text-sm tabular-nums"
+    >
       <thead className="text-white/60 text-xs">
         <tr>
           <th className="text-left font-normal">순위</th>
@@ -255,7 +258,7 @@ function RankTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="py-0.5">
+            <td className="wrap-anywhere py-0.5">
               {result.ranks[seat]}등 {name(seat)}
               {view.bankrupt.includes(seat) ? " (파산)" : ""}
             </td>
@@ -1005,7 +1008,7 @@ export function OnecardGame({
           {/* 손패 바로 위: 차례 안내, 7 무늬 고르기, 터치로 겨눈 카드 내기, 기권 묻기 */}
           {!over && (
             <div
-              className="pointer-events-none absolute z-[240] flex flex-col items-center justify-end gap-1.5"
+              className="wrap-anywhere pointer-events-none absolute z-[240] flex flex-col items-center justify-end gap-1.5 break-keep"
               style={{
                 left: layout.gutter,
                 width: stage.width - 2 * layout.gutter,

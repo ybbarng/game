@@ -75,6 +75,7 @@ import { SAFE_STAGE } from "./safe-area";
 import { TableBar } from "./TableBar";
 import { Term, TermProvider } from "./TermHint";
 import { MissionOverlay, type MissionProps } from "./tutorial/MissionOverlay";
+import { RichText } from "./tutorial/RichText";
 
 /** 카드 id로 정한 작은 기울기. 같은 판을 다시 그려도 같은 각도다 */
 function tilt(card: Card): number {
@@ -1182,12 +1183,10 @@ export function GameTable({
             {/* 알림 */}
             {notice && (
               <div
-                className={cn(
-                  "absolute z-[300] -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-sm shadow",
-                )}
+                className="wrap-anywhere absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
               >
-                <SuitText text={notice} />
+                <RichText text={notice} />
               </div>
             )}
           </>

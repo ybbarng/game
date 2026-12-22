@@ -34,6 +34,7 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
+import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
@@ -667,8 +668,9 @@ export function HeartsTable({
                     title={`${directionLabel(view.direction)}(${seatName(passTo)})에게 넘길 카드 ${decision.count}장`}
                   >
                     <p className="text-center text-xs opacity-70">
-                      <SuitText text="높은 카드, ♠Q·♠A·♠K, 높은 하트를 넘기면 좋아요." />{" "}
-                      ({passPick.length}/{decision.count})
+                      <RichText
+                        text={`높은 카드, ♠Q·♠A·♠K, 높은 하트를 넘기면 좋아요. (${passPick.length}/${decision.count})`}
+                      />
                     </p>
                     <ActionButton
                       disabled={passPick.length !== decision.count}
@@ -724,7 +726,7 @@ export function HeartsTable({
 
           {acting && decision?.kind === "play" && !notice && (
             <div
-              className="pointer-events-none absolute z-[240] -translate-x-1/2 animate-pulse rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow"
+              className="wrap-anywhere pointer-events-none absolute z-[240] w-max max-w-[92%] -translate-x-1/2 animate-pulse break-keep rounded-full bg-amber-400 px-3 py-1 text-center font-bold text-black text-xs shadow"
               style={{ left: stage.width / 2, top: layout.hand.top - 30 }}
             >
               {(decision as PlayDecision).leading
@@ -735,10 +737,10 @@ export function HeartsTable({
 
           {notice && (
             <div
-              className="absolute z-[300] -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-sm shadow"
+              className="wrap-anywhere absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
               style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
             >
-              <SuitText text={notice} />
+              <RichText text={notice} />
             </div>
           )}
 
@@ -839,7 +841,7 @@ function RoundPanel({
           🌙 {seatName(view.moonShooter)}의 문 슛!
         </p>
       )}
-      <table className="w-full text-center text-sm tabular-nums">
+      <table className="wrap-normal w-full text-center text-sm tabular-nums">
         <thead>
           <tr className="text-xs opacity-60">
             <th />
@@ -853,7 +855,7 @@ function RoundPanel({
               key={seat}
               className={cn(seat === view.seat && "font-bold text-amber-200")}
             >
-              <td className="text-left">{seatName(seat)}</td>
+              <td className="wrap-anywhere text-left">{seatName(seat)}</td>
               {!retired && (
                 <td className={cn((points[seat] ?? 0) > 0 && "text-red-300")}>
                   +{points[seat] ?? 0}

@@ -7,6 +7,7 @@ import { goalLabel } from "@/game/terms";
 import { ro } from "@/lib/josa";
 
 import { SuitText } from "../SuitText";
+import { RichText } from "../tutorial/RichText";
 
 import { ActionButton, KirudaPicker, Panel, ScoreStepper } from "./common";
 
@@ -53,8 +54,7 @@ export function ExchangePanel({
             onChange={(score) => setGoal({ ...goal, score })}
           />
           <p className="text-center text-xs opacity-60">
-            기루다를 바꾸려면 공약을 더 올려야 해요. 같은 기루다면 올리기만 할
-            수 있어요.
+            <RichText text="기루다를 바꾸려면 공약을 더 올려야 해요. 같은 기루다면 올리기만 할 수 있어요." />
           </p>
         </div>
       ) : (

@@ -10,6 +10,7 @@ import { Dialog } from "../Dialog";
 import { HIT_AREA } from "../hit-area";
 import { ActionButton, CardPicker } from "../panels/common";
 import { ToggleSwitch } from "../ToggleSwitch";
+import { RichText } from "../tutorial/RichText";
 import {
   BOOL_GROUPS,
   DEAL_MISS_FIELDS,
@@ -36,8 +37,12 @@ function Toggle({
       className="-mx-2 flex w-[calc(100%+1rem)] justify-between gap-3 py-1.5 text-left"
     >
       <span className="text-sm">
-        {label}
-        {hint && <span className="block text-xs opacity-55">{hint}</span>}
+        <RichText text={label} />
+        {hint && (
+          <span className="block text-xs opacity-55">
+            <RichText text={hint} />
+          </span>
+        )}
       </span>
     </ToggleSwitch>
   );
@@ -74,7 +79,9 @@ function Choice<T extends string>({
             onChange={() => onChange(o.value)}
             className="accent-amber-400"
           />
-          {o.label}
+          <span>
+            <RichText text={o.label} />
+          </span>
         </label>
       ))}
     </div>
@@ -231,9 +238,7 @@ export function RuleEditor({
 
       <Section title="여당이 이겼을 때 점수">
         <p className="pb-1 text-xs opacity-60">
-          식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 건 장수,
-          최소는 선거에서 부를 수 있는 가장 낮은 장수(최소 공약), 득점은 여당이
-          딴 점수 카드 장수예요.
+          <RichText text="식으로 나온 값에 따라 돈이 오가요. 식에서 공약은 주공이 건 장수, 최소는 선거에서 부를 수 있는 가장 낮은 장수(최소 공약), 득점은 여당이 딴 점수 카드 장수예요." />
         </p>
         <Choice
           value={rules.winScoring}

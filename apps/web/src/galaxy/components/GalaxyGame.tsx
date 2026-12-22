@@ -919,7 +919,7 @@ export function GalaxyGame({
         <div
           role="alert"
           data-waiting-offline
-          className="flex w-full max-w-xl flex-wrap items-center justify-center gap-2 rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm"
+          className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm"
         >
           <span>연결이 끊긴 사람의 공개를 기다리고 있어요.</span>
           {hostRoom && (

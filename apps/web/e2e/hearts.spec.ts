@@ -10,6 +10,7 @@ import {
   speedUpAnimations,
   test,
 } from "./test";
+import { tableSpills } from "./word-wrap";
 
 /** 하트: 숨은 입구, 혼자 한 판, 친구와 한 판 */
 async function prepare(page: Page) {
@@ -74,6 +75,32 @@ test("게임 목록에서 하트를 고르면 하트로 간다", async ({ page }
   await expect
     .poll(colors)
     .toEqual({ theme: "#0a3622", html: "rgb(10, 54, 34)" });
+});
+
+test("하트 점수판: 가장 좁은 휴대폰에서 가장 긴 이름도 잘리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepare(page);
+  await page.goto("/hearts");
+  await page.getByRole("button", { name: /나홀로 하트/ }).click();
+  await page.getByRole("button", { name: "점수판" }).click();
+  const table = page.getByRole("dialog", { name: "점수판" }).locator("table");
+  await expect(table).toBeVisible();
+  // 방 이름은 12자까지다. 컴퓨터 이름은 짧아 칸 글만 바꿔 잰다
+  await table.evaluate((el) => {
+    const long = [
+      "가나다라마바사아자차카타",
+      "WWWWWWWWWWWW",
+      "하늘 보는 별지기 하나",
+      "서연이네고양이두마리째",
+    ];
+    const heads = el.querySelectorAll("thead th");
+    long.forEach((name, i) => {
+      (heads[i + 1] as Element).textContent = name;
+    });
+  });
+  expect(await tableSpills(table)).toEqual([]);
 });
 
 test("하트: 카드를 넘기고 한 판을 끝까지 둔다", async ({ page }, info) => {
