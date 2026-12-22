@@ -10,8 +10,10 @@ import {
   splitSuits,
   suitText,
 } from "@/game/suit-style";
+import { glueParts, suitRanges } from "@/lib/bracket-josa";
 
 import { HOLLOW_CLUB, SUIT_PATHS } from "./card-art/suits";
+import { glueGroups } from "./KeepJosa";
 
 /** ◆·♣를 테두리로 그리는가(그림 방식) */
 const HOLLOW: Record<Suit, boolean> = { S: false, H: false, D: true, C: true };
@@ -69,7 +71,8 @@ export function useSuitStyle(): SuitStyle {
 
 /**
  * 무늬 기호(♠◆♥♣)가 든 문구를 설정한 방식으로 그린다.
- * 그림 방식이면 기호를 그림으로, 글자 방식이면 이름·첫 글자·기호 글자로 바꾼다
+ * 그림 방식이면 기호를 그림으로, 글자 방식이면 이름·첫 글자·기호 글자로 바꾼다.
+ * 무늬와 뒤에 붙은 끗수·조사는 줄바꿈 없는 묶음으로 감싼다(「◆ / A예요」, `suitRanges`)
  */
 export function SuitText({
   text,
@@ -81,6 +84,19 @@ export function SuitText({
 }) {
   const setting = useSuitStyle();
   const style = forced ?? setting;
+  return (
+    <>
+      {glueGroups(
+        glueParts(text, suitRanges(text)).map((part) => ({
+          glue: part.glue,
+          node: <SuitPart text={part.text} style={style} />,
+        })),
+      )}
+    </>
+  );
+}
+
+function SuitPart({ text, style }: { text: string; style: SuitStyle }) {
   if (style !== "outline" && style !== "filled")
     return <>{suitText(text, style)}</>;
   return (

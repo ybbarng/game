@@ -179,6 +179,52 @@ describe("숫자야구 온라인 방", () => {
     expect(room.audits).toEqual([{ ok: true }]);
   });
 
+  it("같은 회에 둘 다 맞혀 비기면 다음 판에서 비밀을 새로 정하고, 두 판 모두 판 끝 검증을 통과한다", async () => {
+    const room = await setup();
+    const seat = room.guest.seat as number;
+    const NEW_SECRET = "789";
+    // 첫 판은 두 사람 모두 첫 물음에 맞힌다. 둘째 판은 방장만 맞힌다
+    room.hostDevice.lie = (view) =>
+      view.decision?.kind === "guess"
+        ? { type: "guess", guess: view.roundNumber === 1 ? "456" : NEW_SECRET }
+        : null;
+    room.guestDevice.lie = (view) => {
+      if (view.decision?.kind === "guess")
+        return {
+          type: "guess",
+          guess: view.roundNumber === 1 ? "123" : "567",
+        };
+      if (view.decision?.kind !== "commit" || view.roundNumber === 1)
+        return null;
+      room.guestDevice.book[view.roundNumber] = {
+        secret: NEW_SECRET,
+        salt: GUEST_SALT,
+      };
+      return { type: "commit", hash: commitmentOf(NEW_SECRET, GUEST_SALT) };
+    };
+
+    const view = () => room.guest.match?.current();
+    await play(room, () => view()?.phase === "roundEnd");
+    expect(view()?.result).toEqual({ kind: "draw" });
+    expect(view()?.wins).toEqual([0, 0]);
+
+    // 새 판은 앞 판의 약속·물음·공개를 비우고 비밀부터 다시 정한다
+    await play(room, () => view()?.roundNumber === 2);
+    expect(view()).toMatchObject({ phase: "setup", guesses: [] });
+    expect(view()?.reveals[seat]).toBeNull();
+
+    await play(room, () => over(room));
+    expect(view()?.reveals[seat]).toMatchObject({
+      secret: NEW_SECRET,
+      matches: true,
+      wrongAt: null,
+    });
+    expect(view()?.wins).toEqual([1, 0]);
+    room.host.finish();
+    await until(() => room.audits.length === 1);
+    expect(room.audits).toEqual([{ ok: true }]);
+  });
+
   it("방장이 거짓으로 답하면 판 끝 공개에서 드러나 방장이 지고, 참가자 화면도 같다", async () => {
     const room = await setup();
     const seat = room.guest.seat as number;
