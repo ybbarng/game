@@ -79,10 +79,23 @@ describe("엔진으로 모든 수를 둔 값과 같다", () => {
     for (const game of games) expectSame(replayGame(game));
   });
 
-  it("세 턴 남은 판 가운데 셋", () => {
-    const games = GAMES.filter((g) => left(g) === 3).slice(0, 3);
-    expect(games).toHaveLength(3);
-    for (const game of games) expectSame(replayGame(game));
+  // 따로 다루는 규칙이 있는 카드(조커, 마이티 ♠A)가 손에 남은 판과 둘 다 없는 판을 하나씩 본다
+  it.each([
+    ["조커가 남은", (held: Card[]) => held.includes("JK")],
+    [
+      "마이티가 남은",
+      (held: Card[]) => held.includes("SA") && !held.includes("JK"),
+    ],
+    [
+      "둘 다 나간",
+      (held: Card[]) => !held.includes("SA") && !held.includes("JK"),
+    ],
+  ])("세 턴 남은 판: %s 판", (_n, fits) => {
+    const game = GAMES.find(
+      (g) => left(g) === 3 && fits(replayGame(g).round.hands.flat()),
+    );
+    expect(game).toBeDefined();
+    expectSame(replayGame(game as RecordGame));
   });
 
   // 조커를 쥔 사람은 아홉째 턴에 조커만 낼 수 있고, 선이면 부르는 무늬마다 다른 수가 된다
