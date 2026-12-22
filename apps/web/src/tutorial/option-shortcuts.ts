@@ -18,7 +18,8 @@
  *   숫자야구 물을 수 고르기는 수의 크기·후보인지·앞 질문과 겹치는 숫자·같은 자리 숫자·지운 숫자·화면 자리(`question-quality.ts`),
  *   고급 「맞힐 확률 키우기」는 거기에 문제 글에 그대로 나온 수(앞서 물은 수·늘어놓은 남은 후보)를 더한다(`win-chance.ts`)
  * - 차례 지름길: 앞 문제 정답 자리만 보고 「같은 자리」나 일정한 칸만큼 옮긴 자리(「다음」·「바로 앞」·「2칸 뒤」…, 보기 c개면
- *   1~c−1칸)로 찍는다(`SEQUENCE_SHORTCUTS`)
+ *   1~c−1칸)로 찍는다(`SEQUENCE_SHORTCUTS`). 앞 문제 정답 글을 다시 고르거나 빼는 찍기와 두 보기에서 같은 쪽·반대쪽을 고르는
+ *   찍기는 시험 도우미 `neighbor-answers-suite.ts`가 센다
  * - 화면 보기 지름길: 수 보기에서 혼자 차례가 어긋난 보기·그 옆 보기, 가장 좁게 붙은 무리(정답 둘레를 채운 값),
  *   같은 간격 사슬의 가운데, k번째로 작은·큰 수(`SCREEN_SHORTCUTS`). 정답만 옮기거나 정답 둘레를 지어 채운 보기를 잡는다
  * - 순위 지름길: 차례 있는 보기(`ordered`)만 모아 가장 작은·큰 값, 가운데, k번째(`RANK_SHORTCUTS`). 오답은 이름 붙은
@@ -62,6 +63,9 @@
  * 빼기 두 번까지. 정답 자리가 여럿이라 이 파일의 빼기·고르기로 `shortcutTable`과 같은 짜임의 표를 짜고, 고른 자리 가운데
  * 정답의 몫으로 센다. 정답이 하나면 `shortcutTable`과 같은 값인지 시험이 본다. 고르기 도구 `escape-select.strength.ts`는 이 표만
  * 세고, 단위 시험은 늘 같은 자리 이름을 고르는 풀이(`sameNameHits`)까지 센다).
+ * 앞 정답 글 찍기(`neighborGuessFaults`)는 `lesson-answer-slots-suite.ts`를 부르는 시험 모두와 큐브 `quiz-order.test.ts` 둘·
+ * `interact.test.ts`, 체스 `reading.test.ts`(판 읽기 묶음 모두), 바둑 `race-eyes.test.ts`가 보고, 도우미 자신은
+ * `neighbor-answers.test.ts`가 본다.
  * 개념 짝은 윷
  * `tutorial-risk.test.ts`처럼 게임마다 둔다
  */

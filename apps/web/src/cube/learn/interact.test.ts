@@ -2,6 +2,7 @@ import { applyMoves, parseMoves, solvedCube } from "@game/cube-engine";
 import type { PuzzleState } from "@game/puzzle-core";
 import { describe, expect, it } from "vitest";
 import { slotFaults } from "@/tutorial/answer-slots";
+import { neighborGuessFaults } from "@/tutorial/neighbor-answers-suite";
 import { FINGER_DRILLS } from "./fingers";
 import { COURSES } from "./index";
 import {
@@ -214,6 +215,26 @@ describe("핑거 트릭 손가락 고르기", () => {
           at.map(() => 3),
         ),
       ).toEqual([]);
+    },
+  );
+
+  // 이름 붙은 예외: 「손목 돌리기」는 손목 하나만 되풀이해 익히는 공식이라 답이 모두 손목이고, 물음 차례가 공식 차례라 바꿀 수 없다
+  const SAME_FINGER: Record<string, string[]> = {
+    wrist: ["앞 정답 글을 다시 고른다 5.00/5"],
+  };
+  it.each(FINGER_DRILLS.map((d) => [d.id, d] as const))(
+    "%s: 앞 수의 답만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다(손목 돌리기만 예외)",
+    (id, drill) => {
+      const moves = drill.alg.split(" ");
+      const hands = drill.fingers.split(" ");
+      expect(
+        neighborGuessFaults(
+          moves.map((_, r) => {
+            const q = fingerQuiz(moves, hands, r);
+            return { options: q.choices, answer: q.choices.indexOf(q.answer) };
+          }),
+        ),
+      ).toEqual(SAME_FINGER[id] ?? []);
     },
   );
 });

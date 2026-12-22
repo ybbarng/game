@@ -19,7 +19,6 @@ import { lessonTexts, toneProblems } from "@/study/tone";
 import { lessonQuizOrders } from "./answer-slots";
 import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import { LESSONS } from "./lessons";
-import { repeatedAnswers } from "./neighbor-answers-suite";
 import {
   answerSpreadFaults,
   optionShortcutFaults,
@@ -483,10 +482,6 @@ describe("물음과 설명의 수", () => {
       expect(engine(scene).moved).toBe(engine(scene).base);
       expect(engine(scene, rules).moved).toBe(engine(scene).base * 2);
     }
-  });
-
-  it("보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다", () => {
-    expect(repeatedAnswers(QUIZZES.map((q) => q.step))).toEqual([]);
   });
 
   it("바로 앞 설명 예의 답을 베껴서는 맞지 않는다", () => {

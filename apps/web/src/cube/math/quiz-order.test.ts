@@ -2,10 +2,12 @@
 import { describe, expect, it } from "vitest";
 
 import { slotFaults } from "@/tutorial/answer-slots";
+import { neighborGuessFaults } from "@/tutorial/neighbor-answers-suite";
 
 import { INTRO_QUIZZES, introQuizOrder } from "../learn/intro-quiz";
 import { COUNT_PLANS } from "./counts";
 import {
+  countChoice,
   countQuizOrders,
   SIZE_CHOICES,
   SIZE_QUIZ_SIZES,
@@ -34,6 +36,17 @@ describe("큐브 문제의 화면 정답 자리는 고르고 차례 규칙이 �
       ).toEqual([]);
     },
   );
+
+  it("세기 단계와 크기 카드: 앞 문제의 정답 글만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다", () => {
+    const groups = [
+      ...Object.values(COUNT_PLANS).map((p) => p.steps.map(countChoice)),
+      SIZE_QUIZ_SIZES.map((n) => ({
+        options: SIZE_CHOICES,
+        answer: sizeAnswer(sizeFacts(n)),
+      })),
+    ];
+    expect(groups.flatMap(neighborGuessFaults)).toEqual([]);
+  });
 
   it("크기 카드 물음: 원래 정답은 크기의 짝·홀로 번갈지만 화면 자리는 번갈지 않는다", () => {
     const answers = SIZE_QUIZ_SIZES.map((n) => sizeAnswer(sizeFacts(n)));

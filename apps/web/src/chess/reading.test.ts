@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { orderFlagFaults } from "@/tutorial/answer-slots";
+import { neighborGuessFaults } from "@/tutorial/neighbor-answers-suite";
 
 import { explainReading, READING_SETS, readingAnswers } from "./reading";
 
@@ -87,6 +88,23 @@ describe("판 읽기 묶음", () => {
       ),
     ).toEqual([]);
   });
+
+  it.each(READING_SETS.map((s) => [s.id, s] as const))(
+    "%s: 앞 문제의 정답 글(칸 이름)만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다",
+    (_, set) => {
+      expect(
+        neighborGuessFaults(
+          set.quizzes.map((q) => {
+            const options = q.options ?? q.choices ?? [];
+            return {
+              options,
+              answer: options.findIndex((o) => q.answer.includes(o)),
+            };
+          }),
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it("기물을 옮길 칸을 고르는 퀴즈는 고를 칸이 모두 그 기물이 둘 수 있는 칸이다", () => {
     for (const q of quizzes.filter((q) => q.piece)) {
