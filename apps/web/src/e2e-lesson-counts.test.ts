@@ -24,11 +24,16 @@ const FILES = import.meta.glob<string>("../e2e/*.ts", {
 const NOT_LESSON_COUNTS: Readonly<Record<string, readonly string[]>> = {
   // 예측 한 장에서 고른 별 수(규칙이 정한 여섯)
   "stardraw.spec.ts": ["6/6"],
+  // 별자리 퀴즈를 아직 하나도 풀지 않은 점수
+  "galaxy.spec.ts": ["0/0"],
 };
 
-/** `getByText`·`toHaveText`에 글자 그대로 적은 「n/전체」. 앞에 묶음 이름이 붙은 것과 뒤에 「강」·「단원」이 붙은 것도 본다 */
+/**
+ * 화면 글을 찾거나 견주는 자리(`getByText`·`toHaveText`·`toContainText`·`name:`·`hasText:`)에 글자 그대로 적은 「n/전체」.
+ * 앞에 묶음 이름이 붙은 것과 뒤에 「강」·「단원」이 붙은 것도 본다
+ */
 const COUNT_TEXT =
-  /(?:getByText|toHaveText)\(\s*(["'`])((?:[^"'`\n]*[가-힣)] )?\d+\/\d+(?:강| ?단원(?: 마침)?)?)\1/g;
+  /(?:(?:getByText|toHaveText|toContainText)\(|\b(?:name|hasText):)\s*(["'`])((?:[^"'`\n]*[가-힣A-Za-z)] )?\d+\/\d+(?:강| ?단원(?: 마침)?)?)\1/g;
 
 /** 한 단원의 쪽 번호(「방법 1/9」·「설명 1/6」)는 그 쪽들을 하나씩 넘겨 보는 시험이라, 「오늘 복습」은 시험이 넣은 기록 수라 뺀다 */
 const OTHER_COUNT = /(?:방법|설명|오늘 복습) \d+\/\d+$/;
@@ -47,7 +52,10 @@ describe("화면 시험의 단원 수·문제 수", () => {
         .filter((text) => !NOT_LESSON_COUNTS[file]?.includes(text))
         .map((text) => `${file}: ${text}`);
     });
-    expect(found).toEqual([]);
+    expect(
+      found,
+      "전체 수는 단원 목록이나 문제 묶음의 길이에서 읽는다. 단원·문제 수가 아니면 NOT_LESSON_COUNTS에 까닭과 함께 적는다",
+    ).toEqual([]);
   });
 
   it("e2e 파일을 실제로 읽는다(검사가 빈 목록을 보지 않는다)", () => {
@@ -65,6 +73,9 @@ describe("화면 시험의 단원 수·문제 수", () => {
           'page.getByText("0/14단원")',
           'page.getByText("한 수 외통 2/13")',
           'locator.toHaveText("0/19강")',
+          'locator.toContainText("OLL 2/9")',
+          'page.getByRole("heading", { name: "업적 4/9" })',
+          'page.locator("a", { hasText: "3/7" })',
         ].join(";\n"),
       ),
     ).toEqual([
@@ -73,6 +84,9 @@ describe("화면 시험의 단원 수·문제 수", () => {
       "0/14단원",
       "한 수 외통 2/13",
       "0/19강",
+      "OLL 2/9",
+      "업적 4/9",
+      "3/7",
     ]);
     expect(
       lessonCounts(

@@ -1,3 +1,5 @@
+import { omokStats } from "../src/omok/kit";
+import { achievementsOf } from "../src/stats/achievements";
 import { NO_PHONE_LANDSCAPE } from "./projects";
 import { expect, type Page, test } from "./test";
 
@@ -146,9 +148,10 @@ test(
     await expect(page.getByText("5승 2패 0무")).toBeVisible();
 
     // 업적은 기간과 상관없이 모든 기록으로: 첫 승·3연승·5연승·친구와 첫 승
-    const total = await page.locator("[data-achievement]").count();
+    const total = achievementsOf(omokStats, { rounds: [], games: [] }).length;
     const earned = page.getByRole("heading", { name: `업적 4/${total}` });
     await expect(earned).toBeVisible();
+    await expect(page.locator("[data-achievement]")).toHaveCount(total);
     for (const id of ["first-win", "streak-3", "streak-5", "online-win"])
       await expect(page.locator(`[data-achievement="${id}"]`)).toHaveAttribute(
         "data-earned",
