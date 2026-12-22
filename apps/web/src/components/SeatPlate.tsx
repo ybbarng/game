@@ -3,12 +3,7 @@
 import type { Card } from "@game/mighty-engine";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cardLabel } from "@/game/terms";
-import {
-  MY_PLATE_LOW_H,
-  PLATE_COMPACT_H,
-  PLATE_INLINE_TAG_W,
-  type Rect,
-} from "@/layout/compute-layout";
+import { plateRows, type Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
 import { SuitText } from "./SuitText";
 
@@ -78,17 +73,13 @@ export function SeatPlate(props: SeatPlateProps) {
   const { rect } = props;
   const pointCount = props.pointCount ?? 0;
   const money = props.money ?? null;
-  // 낮은 판에서는 점수 카드 그림 대신 「점수 N장」을 보여 준다.
-  const compact = rect.h < PLATE_COMPACT_H;
-  // 더 낮춘 내 자리 판은 두 줄(이름·표시 / 점수 장수·돈)의 줄 사이와 위아래 여백을 없앤다.
-  const low = rect.h <= MY_PLATE_LOW_H;
-  // 좁은 남의 자리 판은 「주공」·「프렌드」를 이름 옆 대신 제 줄에 둔다(네 줄). `tight`는 그 네 줄을 붙여야 드는 높이다.
-  const stacked = !props.mine && rect.w < PLATE_INLINE_TAG_W;
-  const tight = stacked && rect.h < 55;
-  // 좁거나 낮은 남의 자리 판은 줄 높이를 글자에 맞춘다(낮은 판도 이름·장수·점수 세 줄이 든다).
-  const dense = !props.mine && (stacked || compact);
+  const mine = props.mine ?? false;
+  const { stacked, cards, density } = plateRows(rect, mine);
+  const tight = density === "tight";
+  // 줄 높이를 글자에 맞춘 남의 자리 판
+  const dense = !mine && density !== "roomy";
   // 낮은 내 자리 판은 장수가 없으니 점수를 돈과 한 줄에 둔다(두 줄).
-  const inline = compact && props.mine;
+  const inline = mine && !cards;
   const shortName = [...props.name].length <= 3;
   const total = props.total ?? (money !== null ? String(money * 10) : null);
   const tagClass = cn(
@@ -113,7 +104,7 @@ export function SeatPlate(props: SeatPlateProps) {
   const detail =
     props.extra !== undefined ? (
       props.extra
-    ) : props.points == null || props.compact || compact ? (
+    ) : props.points == null || props.compact || !cards ? (
       <span className={inline ? "opacity-70" : "opacity-80"}>
         {pointCount > 0 ? `점수 ${pointCount}장` : ""}
       </span>
@@ -124,7 +115,7 @@ export function SeatPlate(props: SeatPlateProps) {
     "flex items-center justify-between gap-1 whitespace-nowrap text-[11px] tabular-nums",
     dense && "leading-3",
     inline && "text-[10px]",
-    (low || tight) && "text-[10px] leading-none",
+    tight && "text-[10px] leading-none",
   );
   return (
     <SeatPlateFrame
@@ -142,11 +133,11 @@ export function SeatPlate(props: SeatPlateProps) {
       className={cn(
         // 줄이 늘어도 이름·장수 줄이 움직이지 않게 위부터 쌓는다. 두 줄뿐인 낮은 판만 위아래로 벌린다
         !inline && "justify-start",
-        props.mine && "px-1.5",
-        dense && "gap-px px-1.5 pt-0.5 pb-0",
-        dense && rect.h < 60 && "pt-0",
-        low && "justify-center gap-px py-0 leading-none",
-        tight && "gap-0",
+        mine && "px-1.5",
+        mine && tight && "justify-center gap-px py-0 leading-none",
+        dense && "gap-px px-1.5 py-0",
+        dense && cards && "pt-0.5",
+        dense && tight && "gap-0",
         props.className,
       )}
       {...(props.seat === undefined
@@ -158,10 +149,10 @@ export function SeatPlate(props: SeatPlateProps) {
           className={cn(
             "font-semibold",
             // 줄 높이를 줄인 판에서 넘침을 자르면 글자 위아래가 깎인다
-            low ? "shrink-0" : "truncate",
-            dense && (tight ? "leading-[13px]" : "leading-[15px]"),
+            mine && tight ? "shrink-0" : "truncate",
+            dense && (tight ? "leading-3" : "leading-[15px]"),
             // 세 글자까지는 자르지 않는다. 내 자리 이름은 「나」 한 글자다
-            props.mine || shortName ? "shrink-0" : "min-w-[3.5em]",
+            mine || shortName ? "shrink-0" : "min-w-[3.5em]",
           )}
         >
           {props.name}
@@ -182,12 +173,12 @@ export function SeatPlate(props: SeatPlateProps) {
         {props.badges}
       </div>
       <div className={lineClass}>
-        {!props.mine && (
+        {!mine && (
           <span className="opacity-80" data-count={props.seat}>
             {props.dead ? "탈락" : `${props.handCount}장`}
           </span>
         )}
-        {inline ? detail : props.mine && <span />}
+        {inline ? detail : mine && <span />}
         {total !== null && <span className="opacity-70">{total}</span>}
       </div>
       {stacked && (props.declarer || props.friend) && (
@@ -212,7 +203,6 @@ function PointCards({ cards }: { cards: Card[] }) {
   return (
     <div
       ref={row}
-      data-point-cards={fits ? "cards" : "count"}
       className="relative flex h-4 min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-hidden"
     >
       {cards.map((card) => (
@@ -364,7 +354,8 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
         <PlateTag
           rect={rect}
           className={cn(
-            "-bottom-3 translate-y-full rounded-xl px-2 py-0.5 font-bold text-xs transition-opacity",
+            // 말풍선은 읽기만 하는 글이라 그 아래 카드를 누를 수 있게 둔다
+            "pointer-events-none -bottom-3 translate-y-full rounded-xl px-2 py-0.5 font-bold text-xs transition-opacity",
             props.bubbleDim
               ? "bg-white/60 text-black/60"
               : "bg-white text-black",
