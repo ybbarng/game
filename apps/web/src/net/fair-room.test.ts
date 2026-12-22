@@ -9,8 +9,7 @@ import type { AuditResult } from "./guest-room";
 describe("멘탈 포커 온라인 대전", () => {
   // 판이 바뀌어도 이어 가는지(두 판)는 가장 가벼운 2마로 보고, 6마(죽이기·다시 나누기)는 한 판으로 본다
   // (fair-room-six.test.ts, 오래 걸려 파일을 나눠 동시에 돈다).
-  // 5마 끝까지 두기는 같은 확인(사고 없음·판마다 검증·게임 끝 검증)을 방장 새로고침 시험이 두 판으로 하고
-  // (fair-room-host-reload.test.ts "5마(두 판)"), 참가자 새로고침·복기 시험도 5마 한 판을 끝까지 둔다(fair-room-reconnect.test.ts)
+  // 5마 한 판을 끝까지 둔 뒤의 게임 끝 검증은 한 판 더 시험이 본다(fair-room-rematch.test.ts)
   it(wholeTitle("2마", 2), () => wholeRoundsCase("standard2", 1, 2));
 
   it("마지막 판 카드가 아직 다 열리지 않은 참가자에게 판 끝 기록이 먼저 와도, 다 열리길 기다려 검증을 통과한다", async () => {

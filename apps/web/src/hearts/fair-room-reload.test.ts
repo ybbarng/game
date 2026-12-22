@@ -48,7 +48,7 @@ describe("하트 멘탈 포커 온라인 대전: 새로고침·끊김·부정", 
       const restore = store.load();
       current = new HostRoom({
         transport: net.join(`host${k + 1}`),
-        ...hostOptions(clock, tab.store, undefined, random),
+        ...hostOptions(clock, tab.store, undefined, random.child("reloaded")),
         ...(restore ? { restore } : {}),
       }) as never;
       current.onIncident((n) => incidents.push(n));
