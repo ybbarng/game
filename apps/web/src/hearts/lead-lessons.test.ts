@@ -43,6 +43,7 @@ import {
   LEAD_IDEAS,
   LEAD_THUMBS,
   LEAD_WRONGS,
+  ruleLeads,
 } from "./lead-ideas-suite";
 import { LEAD_STEP_DATA } from "./lead-lessons";
 import { LEAD_EXAMPLES, LEAD_PROBLEMS } from "./lead-scenes";
@@ -177,6 +178,15 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       expect(solvedWithout).toEqual(
         LEAD_IDEAS.filter((c) => c !== data.concept),
       );
+    },
+  );
+
+  it.each(SCENES)(
+    "%s: 뒤 턴을 읽지 않고 단원의 규칙만 써도 답이 하나로 정해진다",
+    (_n, scene) => {
+      expect(ruleLeads(heartsEndOf(startOf(scene.game)))).toEqual([
+        scene.answer,
+      ]);
     },
   );
 
@@ -315,7 +325,7 @@ const EXPLAINED: Record<string, [keyof typeof LEAD_EXAMPLES, string[]]> = {
   "남에게 없는 무늬": ["void", ["D3", "C3"]],
   "하트는 늦게": ["hearts", ["C4", "HQ"]],
   "낮은 스페이드로 ♠Q 끌어내기": ["hunt", ["S3", "D8"]],
-  "♠Q를 쥔 사람이 버틸 때": ["keep", ["S6", "H10"]],
+  "♠Q를 쥔 사람이 버틸 때": ["keep", ["S6", "CQ"]],
   "♠A나 ♠K가 있을 때": ["high", ["SA", "D4"]],
 };
 /** 설명 쪽에서 「모두 몇 점이에요」로 끝나는 문단 */
@@ -402,6 +412,24 @@ describe("풀이 글이 판과 맞다", () => {
         expect(played, `${name}: ${said}`).toContain(cardOf(symbol, rank));
       }
     expect(checked).toBeGreaterThan(15);
+  });
+
+  it("「○○가 이 카드 대신 저 카드를」은 이번 턴에 그 사람이 둘 다 쥐고 뒤 카드를 냈다", () => {
+    let checked = 0;
+    for (const { name, text, turns, state } of REASONS)
+      for (const [said, who, a, b, c, d] of text.matchAll(
+        new RegExp(`${NAME}[이가] ${CARD} 대신 ${CARD}[을를]`, "g"),
+      )) {
+        checked += 1;
+        const seat = SEAT_NAMES.indexOf(who as string);
+        expect(state.hands[seat], `${name}: ${said}`).toContain(cardOf(a, b));
+        expect(
+          turns[0]?.plays.find((p) => p.seat === seat)?.card,
+          `${name}: ${said}`,
+        ).toBe(cardOf(c, d));
+        expect(cardOf(a, b), `${name}: ${said}`).not.toBe(cardOf(c, d));
+      }
+    expect(checked).toBeGreaterThan(5);
   });
 
   it("첫머리의 「카드는」과 「카드보다 높은·높아서」의 카드는 시작한 카드다", () => {

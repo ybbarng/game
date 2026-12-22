@@ -113,6 +113,44 @@ export function blindLeads(idea: LeadIdea, state: HeartsEnd): Card[] {
   });
 }
 
+/* ---------- 단원이 가르친 규칙만 쓰는 풀이 ---------- */
+
+/**
+ * 뒤 턴을 읽지 않고 단원의 규칙만으로 고르는 카드들. 뒤 턴을 읽어 견주는 법은 뒤 단원 「판 끝 읽기」가 가르치므로, 이 풀이로 답이
+ * 하나로 정해지지 않는 판은 문제로 쓰지 않는다.
+ * 1. 그 무늬가 있는 남 가운데 한 명이라도 더 높은 카드만 있으면 내가 먹지 않는다. 그런 카드를 고르고, 하트는 뒤로 미룬다
+ * 2. ♠Q를 쥔 사람에게 다른 ♠가 있으면 낮은 ♠로 시작하지 않는다. 1에서 고를 것이 없으면 그 사람에게 있는 다른 무늬로 시작한다
+ * 3. 어느 것도 아니면 이번 턴에 가장 적게 먹는 카드를 고른다
+ */
+export function ruleLeads(state: HeartsEnd): Card[] {
+  const others = state.hands.filter((_, seat) => seat !== ME);
+  const suited = (hand: readonly Card[], card: Card) =>
+    hand.filter((c) => suitOf(c) === suitOf(card));
+  const holder = others.find((hand) => hand.includes(QUEEN_OF_SPADES)) ?? [];
+  const stalls = suited(holder, QUEEN_OF_SPADES).length > 1;
+
+  const open = heartsEndMoves(state).filter(
+    (c) => !(stalls && suitOf(c) === "S"),
+  );
+  const passed = open.filter((card) =>
+    others.some((hand) => {
+      const follow = suited(hand, card);
+      return (
+        follow.length > 0 && follow.every((c) => rankPower(c) > rankPower(card))
+      );
+    }),
+  );
+  if (passed.length > 0) {
+    const early = plain(passed);
+    return early.length > 0 ? early : passed;
+  }
+  const tied = stalls ? open.filter((c) => suited(holder, c).length > 0) : [];
+  return pickMost(
+    tied.length > 0 ? tied : heartsEndMoves(state),
+    (c) => -turnPoints(state, c),
+  );
+}
+
 /* ---------- 요령 ---------- */
 
 const pickMost = (cards: readonly Card[], score: (c: Card) => number) => {
