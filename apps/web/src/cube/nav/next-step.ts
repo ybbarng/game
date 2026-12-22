@@ -1,9 +1,9 @@
 // 첫 화면 맨 위 「다음에 할 것」(docs/47 16-5). 이미 있는 진도·기록만 읽고 저장 형식을 새로 만들지 않는다.
 // 권하는 차례: 사이트 쓰는 법 → 처음 맞추기(큐브의 기초 단원 → 3×3 초보자 단원) → 초보자 해법 연습 → (처음 완성 뒤) 혼자 맞추기 기록 재기 → 다음 해법.
+// 첫 화면이 바로 쓰므로 강 글(`learn/courses`)이 아니라 가벼운 목록만 읽는다(light-screens.test.ts가 본다).
 
-import { courseMethod } from "../learn/course-method";
 import type { LearnProgress } from "../learn/progress";
-import type { Course, Lesson } from "../learn/types";
+import { COURSE_LINES, type LessonLine } from "./course-lines";
 import { lessonPath } from "./learn-paths";
 
 export type NextKind =
@@ -55,9 +55,9 @@ export const SOLO_GOAL = 5;
 const lessonHref = lessonPath;
 
 function firstUndone(
-  lessons: readonly Lesson[],
+  lessons: readonly LessonLine[],
   learn: LearnProgress,
-): Lesson | undefined {
+): LessonLine | undefined {
   return lessons.find((l) => !learn.lessons[l.id]?.done);
 }
 
@@ -65,14 +65,14 @@ function firstUndone(
  * 처음 맞추기의 단원 차례: 초보자 과정 앞에 이어 읽는 과정(큐브의 기초, `continues`)의 단원, 그다음 초보자 과정 단원.
  * 기초 단원을 초보자 과정에서 떼어 냈어도(docs/47 16-27) 처음 맞추기는 예전처럼 「큐브와 만나기」부터다
  */
-export function firstSolveLessons(courses: readonly Course[]): Lesson[] {
-  const beginner = courses.find((c) => c.id === BEGINNER);
+export function firstSolveLessons(): LessonLine[] {
+  const beginner = COURSE_LINES.find((c) => c.id === BEGINNER);
   if (!beginner) return [];
-  const lead = courses.filter((c) => c.continues === BEGINNER);
+  const lead = COURSE_LINES.filter((c) => c.continues === BEGINNER);
   return [...lead.flatMap((c) => c.lessons), ...beginner.lessons];
 }
 
-export function nextStep(input: NextInput, courses: Course[]): NextStep {
+export function nextStep(input: NextInput): NextStep {
   const { learn } = input;
   const touched = Object.keys(learn.lessons).length > 0;
   // 키보드가 없는 기기(휴대폰)는 사이트 쓰는 법이 단축키·키 배치·키보드 그림부터라, 처음 온 사람에게 처음 맞추기(1강)를
@@ -85,7 +85,7 @@ export function nextStep(input: NextInput, courses: Course[]): NextStep {
       href: "/cube/intro",
     };
 
-  const path = firstSolveLessons(courses);
+  const path = firstSolveLessons();
   if (input.solo3 === 0 && path.length > 0) {
     const undone = firstUndone(path, learn);
     if (undone) {
@@ -119,17 +119,16 @@ export function nextStep(input: NextInput, courses: Course[]): NextStep {
   };
   if (input.solo3 < SOLO_GOAL) return solo;
   for (const id of NEXT_COURSES) {
-    const course = courses.find((c) => c.id === id);
+    const course = COURSE_LINES.find((c) => c.id === id);
     const undone = course && firstUndone(course.lessons, learn);
     if (course && undone) {
       // 해법을 말하는 곳이라 해법 카드 이름(강의 이름이 아니라, docs/47 16-38). 해법 카드가 없는 강의(3×3 십자와 F2L)는
       // 해법이 아니라 강의 이름으로
-      const method = courseMethod(course);
       return {
         kind: "method",
         icon: "🎓",
-        title: method
-          ? `다음 해법: ${method.name}`
+        title: course.method
+          ? `다음 해법: ${course.method}`
           : `다음 강의: ${course.title}`,
         href: lessonHref(undone.id),
       };

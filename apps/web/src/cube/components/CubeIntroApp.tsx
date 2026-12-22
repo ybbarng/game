@@ -22,7 +22,6 @@ import {
   saveKeymap,
 } from "../input";
 import { TWO_HAND_RULE, TWO_HAND_RULES } from "../keys/two-hand";
-import { BASICS } from "../learn/courses";
 import {
   FACE_WORDS,
   INTRO_TRIES,
@@ -37,6 +36,7 @@ import {
   STEP_MARK_QUIZ,
 } from "../learn/intro-quiz";
 import type { Lesson, LessonStep } from "../learn/types";
+import { firstSolveLessons } from "../nav/next-step";
 import { useCubeSettings } from "../settings";
 import type { MarkTone } from "../view/types";
 import { CubePlay } from "./CubePlay";
@@ -90,7 +90,7 @@ export const READ_STEPS = [
 export const MORE_STEPS = ["rotate", "slices", "wide", "keys"] as const;
 
 /** 배우기 첫 단원: 큐브의 기초 맨 앞(처음 맞추기의 첫걸음, docs/47 16-27). 과정이 바뀌어도 따라간다 */
-export const FIRST_LESSON = BASICS.lessons[0];
+export const FIRST_LESSON = firstSolveLessons()[0];
 
 const FACE_NAME = ["위", "오른쪽", "앞", "아래", "왼쪽", "뒤"];
 

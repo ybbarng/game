@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  issueStateOf,
   issueTitle,
+  lackingGroups,
   parseState,
   ranOf,
   readPlaywright,
@@ -269,6 +271,114 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(r2.slow).toEqual([]);
   });
 
+  const slowE2e = [["slow.spec.ts", 1, "느린 화면", "desktop", 20_000]];
+  /** 느린 단위 시험·화면 시험이 든 전체 실행을 날마다 한 번 돌린 뒤의 본문 */
+  const fullRuns = (days) =>
+    days.reduce(
+      (body, at) =>
+        run(
+          body,
+          {
+            unit: slowFile,
+            e2e: slowE2e,
+            selection: { unit: "all", e2e: "all" },
+          },
+          at,
+          KEEP,
+        ).body,
+      null,
+    );
+  /** 다른 단위 시험만 돈 실행을 times번 잇는다(main push CI처럼 화면 시험은 없다) */
+  const partialRuns = (body, times, unit = otherFile) => {
+    let r;
+    for (let i = 0; i < times; i++) {
+      r = run(
+        r?.body ?? body,
+        { unit, selection: partial },
+        "2026-11-04",
+        KEEP,
+      );
+    }
+    return r;
+  };
+
+  it("전체 실행 뒤 일부만 도는 실행이 10번 넘게 이어져도 느린 화면 시험과 단위 시험이 남는다", () => {
+    const r = partialRuns(fullRuns(["2026-11-01", "2026-11-02"]), 25);
+    expect(r.slow.map((s) => [s.kind, s.times, s.firstSeen])).toEqual([
+      ["unit-file", [6000, 6000], "2026-11-01"],
+      ["unit-test", [6000, 6000], "2026-11-01"],
+      ["e2e", [20_000, 20_000], "2026-11-01"],
+    ]);
+    // 판단에 쓰지 않는 옛 일부 실행은 버린다(전체 2번 + 최근 10번)
+    expect(r.state.runs).toHaveLength(12);
+  });
+
+  it("고친 뒤 빨라진 일부 실행도 남아, 옛 전체 실행만 보고 느리다고 되돌아가지 않는다", () => {
+    const fast = { "apps/web/src/slow.test.ts": [["느림", 100]] };
+    const fixed = partialRuns(
+      fullRuns(["2026-11-01", "2026-11-02", "2026-11-03"]),
+      2,
+      fast,
+    );
+    const r = partialRuns(fixed.body, 25);
+    expect(r.slow.map((s) => s.kind)).toEqual(["e2e"]);
+    // 최근 세 번이 모두 빨라져도 그 기록이 남아야 옛 전체 실행 둘만 보고 느리다고 하지 않는다
+    const full = run(
+      r.body,
+      { unit: fast, e2e: slowE2e, selection: { unit: "all", e2e: "all" } },
+      "2026-11-05",
+      KEEP,
+    );
+    expect(full.slow.map((s) => s.kind)).toEqual(["e2e"]);
+  });
+
+  it("일부 실행이 파일을 많이 재도 본문 크기 때문에 느린 화면 시험 기록을 버리지 않는다", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 700 }, (_, i) => [
+        `packages/x/src/fast-${i}.test.ts`,
+        [["빠름", 1]],
+      ]),
+    );
+    const r = partialRuns(fullRuns(["2026-11-01", "2026-11-02"]), 12, many);
+    expect(r.slow.map((s) => s.kind)).toEqual([
+      "unit-file",
+      "unit-test",
+      "e2e",
+    ]);
+    expect(r.body).toContain("(일부 700파일)");
+  });
+
+  it("전체를 잰 기록이 모자라면 느린 시험이 없다고 말하지 않고, 열린 이슈를 닫지 않는다", () => {
+    const r = partialRuns(null, 3);
+    const lacking = lackingGroups(r.state, KEEP);
+    expect(lacking).toEqual([
+      { group: "unit", full: 0 },
+      { group: "e2e", full: 0 },
+    ]);
+    expect(r.body).not.toContain("기준을 넘는 시험이 없다");
+    expect(r.body).toContain(
+      "화면 시험은 전체를 잰 기록이 0번뿐이라 느린 시험이 있는지 아직 모른다(2번부터 판단한다).",
+    );
+    expect(issueTitle(r.slow, lacking)).toBe(
+      "느린 시험: 기록이 모자라 아직 모름",
+    );
+    expect(issueStateOf(r.slow, lacking, "open")).toBe("open");
+    expect(issueStateOf(r.slow, lacking, "closed")).toBe("closed");
+    expect(issueStateOf(r.slow, lacking, undefined)).toBe("closed");
+  });
+
+  it("전체 실행을 두 번 쟀고 넘은 것이 없으면 없다고 말하고 이슈를 닫는다", () => {
+    const all = { unit: otherFile, selection: { unit: "all", e2e: "all" } };
+    const e2e = [["fast.spec.ts", 1, "빠름", "desktop", 100]];
+    const a = run(null, { ...all, e2e }, "2026-11-01", KEEP);
+    const b = run(a.body, { ...all, e2e }, "2026-11-02", KEEP);
+    const r = partialRuns(b.body, 25);
+    const lacking = lackingGroups(r.state, KEEP);
+    expect(lacking).toEqual([]);
+    expect(r.body).toContain("지금은 기준을 넘는 시험이 없다.");
+    expect(issueStateOf(r.slow, lacking, "open")).toBe("closed");
+  });
+
   it("전체 시간 표에 일부 실행을 표시한다", () => {
     const r = run(
       null,
@@ -287,6 +397,13 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     });
     expect(ranOf({ unit: "changed", e2e: "some" }, files)).toEqual(files);
     expect(ranOf(null, files)).toEqual(files);
+  });
+
+  it("전부 돈 실행이어도 결과를 받지 못한 종류나 조각이 있으면 전부 쟀다고 보지 않는다", () => {
+    const all = { unit: "all", e2e: "all", shards: 6 };
+    const files = { unit: [], e2e: ["e2e/x.spec.ts"] };
+    expect(ranOf(all, files, 5)).toEqual(files);
+    expect(ranOf(all, files, 6)).toEqual({ unit: [], e2e: null });
   });
 });
 
@@ -343,14 +460,24 @@ describe("이슈 본문", () => {
   });
 
   it("넘은 것이 없으면 「지금은 없음」으로 쓴다", () => {
-    const r = run(
-      null,
-      { unit: { "a/b.test.ts": [["빠름", 10]] } },
-      "2026-11-03",
-    );
+    const r = twice({ unit: { "a/b.test.ts": [["빠름", 10]] } });
     expect(issueTitle(r.slow)).toBe("느린 시험: 지금은 없음");
     expect(r.body).toContain("지금은 기준을 넘는 시험이 없다.");
     expect(r.body).not.toContain("혼자 돌려 보기");
+  });
+
+  it("느린 시험이 많아도 GitHub 본문 상한(65,536자)을 넘지 않고, 표와 기록에는 모두 남는다", () => {
+    const e2e = Array.from({ length: 120 }, (_, i) => [
+      `cube-screen-${i}.spec.ts`,
+      100,
+      `${i}번째 화면 시험 ${"긴 이름 ".repeat(20)}`,
+      "desktop",
+      20_000,
+    ]);
+    const r = twice({ e2e });
+    expect(r.body.length).toBeLessThan(65_536);
+    expect(r.body.match(/^\| 화면 시험 \|/gm)).toHaveLength(120);
+    expect(parseState(r.body)).toEqual(r.state);
   });
 
   it("이름에 --> 가 있어도 숨긴 기록이 깨지지 않는다", () => {

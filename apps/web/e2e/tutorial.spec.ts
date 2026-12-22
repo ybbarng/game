@@ -12,6 +12,7 @@ import {
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
+import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
@@ -75,7 +76,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await page.clock.install();
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await expect(page.getByText("0/12")).toBeVisible();
+  await expect(page.getByText("0/13")).toBeVisible();
 
   // 1단원: 설명 세 쪽과 퀴즈 두 개. 위쪽 막대는 다섯 쪽 가운데 지금 쪽만큼 찬다
   await page.getByRole("button", { name: /마이티는 어떤 게임/ }).click();
@@ -93,7 +94,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("1/12")).toBeVisible();
+  await expect(page.getByText("1/13")).toBeVisible();
 
   // 2단원: 틀리면 다시 풀고, 미션은 실패하면 다시 한다.
   await page.getByRole("button", { name: /턴 이기기/ }).click();
@@ -136,7 +137,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("2/12")).toBeVisible();
+  await expect(page.getByText("2/13")).toBeVisible();
 });
 
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
@@ -169,10 +170,12 @@ const SUIT_LINES: Record<string, string> = {
   "마이티가 없는 사람": "이 판을 볼게요.",
   "내가 넘긴 카드": "이 판을 볼게요.",
   "따라 내지 않으면 없는 무늬": "지호에게 없는 것은",
+  "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
 };
 
 /** 판 기록 표로 푸는 단원과 그 게임의 주소·배우기 단추 */
 const RECORD_LESSONS = [
+  { path: "/mighty", learn: /마이티 배우기/, lesson: ruffLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
@@ -195,7 +198,10 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    await recordFits(page, what);
+    // 「한눈에 정리」 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
+    if (step.kind === "explain" && step.title === "한눈에 정리")
+      await expect(page.locator("[data-trick-record]")).toHaveCount(0);
+    else await recordFits(page, what);
     if (step.kind === "explain") {
       await expect(
         page.getByRole("heading", { name: step.title }),
@@ -245,7 +251,7 @@ async function finishRecordLesson(
 }
 
 for (const entry of RECORD_LESSONS)
-  test(`${entry.path} 중급 「${entry.lesson.title}」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 문제를 모두 풀어 단원을 마친다`, async ({
+  test(`${entry.path} 「${entry.lesson.title}」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 문제를 모두 풀어 단원을 마친다`, async ({
     page,
   }, info) => {
     await finishRecordLesson(page, info.project.name, entry);

@@ -14,7 +14,6 @@ import {
 import { withFlowPick } from "../learn/beginner-cases";
 import { courseMethod } from "../learn/course-method";
 import {
-  BASICS_SIZES,
   basicsLessonNo,
   basicsNext,
   basicsTabOf,
@@ -47,6 +46,7 @@ import {
 } from "../learn/progress";
 import { lessonStepStart as stepStart } from "../learn/step-start";
 import type { BesideCube, Course, Lesson, LessonStep } from "../learn/types";
+import { BASICS_SIZES } from "../nav/basics";
 import {
   BASICS_HREF,
   BASICS_TITLE,
