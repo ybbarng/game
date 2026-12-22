@@ -8,6 +8,7 @@ import { lessonQuizOrders } from "@/tutorial/answer-slots";
 import { termOf } from "@/tutorial/glossary";
 import { resumeStep } from "@/tutorial/progress";
 import type { MissionStatus } from "@/tutorial/types";
+import { warmLessons } from "@/tutorial/warm-lessons";
 
 import { CardArt } from "../card-art/CardArt";
 import { ActionButton } from "../panels/common";
@@ -61,6 +62,9 @@ export function LessonPlayer<View, Event, Scenario, Action>({
   const step = lesson?.steps[index];
   const { Scene } = tutorial;
   const Cards = tutorial.CardRow ?? CardRow;
+
+  // 목록에서 다 만들지 못하고 단원을 열었으면 설명 쪽을 읽는 동안 이어 만든다
+  useEffect(() => warmLessons(tutorial.lessons), [tutorial.lessons]);
 
   // 미션 중에는 화면이 재생하는 진행을 따라가며 성공·실패를 판단한다.
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt가 바뀌면 다시 건다

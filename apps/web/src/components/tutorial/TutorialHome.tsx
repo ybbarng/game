@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { track } from "@/stats/track";
 
 import { lessonStates } from "@/tutorial/progress";
+import { warmLessons } from "@/tutorial/warm-lessons";
 import { SAFE_P4 } from "../safe-area";
 import { GlossarySheet } from "./GlossarySheet";
 import type { TutorialKit } from "./kit";
@@ -41,6 +42,7 @@ export function TutorialHome<View, Event, Scenario, Action>({
   useEffect(() => {
     track("learn-open", { game });
   }, [game]);
+  useEffect(() => warmLessons(tutorial.lessons), [tutorial.lessons]);
   const own = tutorial.progress((s) => s.completed);
   const completed = lead ? [...own, ...lead.completed] : own;
   const states = lessonStates(lessons, completed);
