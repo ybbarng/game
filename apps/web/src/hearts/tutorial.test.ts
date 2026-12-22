@@ -76,7 +76,7 @@ describe("하트 튜토리얼 퀴즈", () => {
       }
   });
 
-  it.each(["goal", "pass", "queen", "moon"])(
+  it.each(["goal", "pass", "queen", "moon", "options"])(
     "%s: 앞 문제의 정답 글을 다시 누르거나 반대로 찍어서는 맞지 않는다",
     (id) => {
       const quizzes =

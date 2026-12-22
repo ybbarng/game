@@ -12,6 +12,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
 import { LEAD_QUIZZES } from "./lead-quiz";
+import { optionLesson } from "./option-lessons";
 import { GIVER_PROBLEM, RECEIVED_PROBLEM, ROUND_PROBLEMS } from "./pass-quiz";
 import { moonLesson, shareQuizzes } from "./score-lessons";
 import type { ScoreBoard } from "./score-quiz";
@@ -339,6 +340,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
     ],
   },
   moonLesson(),
+  optionLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
 ];
