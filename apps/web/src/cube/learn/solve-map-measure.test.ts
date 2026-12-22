@@ -1,4 +1,4 @@
-// 해법 지도의 평균 수(solve-map.ts MAP_MEASURE)를 다시 잰다. 해법을 끝까지 돌려 무거워서 지도 시험과 나눠 함께 돈다.
+// 해법 지도의 평균 수(solve-map.ts MAP_MEASURE)를 다시 잰다. 해법마다 시험 하나라 실패한 해법이 이름에 보인다.
 import { solveCfop, solveRoux } from "@game/cube-ai";
 import { FACE_NAMES, faceColors } from "@game/cube-engine";
 import { scrambleState333 } from "@game/cube-scramble";
@@ -28,7 +28,7 @@ describe("평균 수", () => {
       ).toBe(scrambleState333(seed));
   });
 
-  // 해법마다 나눠 잰다(한 시험에 모두 두면 혼자 3초 넘게 걸린다). measureMap은 measureMethod·parityOf를 모은 것이다
+  // 해법마다 나눠 잰다(실패하면 어느 해법인지 시험 이름에 보인다). measureMap은 measureMethod·parityOf를 모은 것이다
   it("MAP_MEASURE에 든 해법은 잴 수 있는 해법 전부이고, 패리티를 세는 해법도 그 안에 있다", () => {
     expect(MEASURED_IDS).toContain(PARITY_METHOD);
     expect(Object.keys(MAP_MEASURE.turns).sort()).toEqual(

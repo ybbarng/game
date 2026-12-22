@@ -353,11 +353,12 @@ function stateOfFacelets333(facelets: string): PuzzleState {
   return state;
 }
 
+const starts = new Map<string, PuzzleState>();
+
 /**
  * 대회 섞기(cube-scramble) 씨앗 하나를 친 상태. 종목·씨앗마다 한 번만 만든다. 3×3은 섞기 글을 찾는 탐색(서른 판에 약 2초)
- * 없이 같은 상태를 바로 만든다: 해법은 상태만 본다
+ * 없이 칸마다 같은 색인 상태를 바로 만든다. 스티커 방향(`twist`)은 담지 않는다: 해법은 칸의 색만 본다
  */
-const starts = new Map<string, PuzzleState>();
 export function startOf(
   event: "222" | "333" | "444" | "555",
   seed: number,
