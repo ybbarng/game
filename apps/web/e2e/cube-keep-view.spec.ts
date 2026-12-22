@@ -1,4 +1,11 @@
-import { cubeDrawn, goToStep, installClock, pauseClock, shot } from "./cube";
+import {
+  cubeDrawn,
+  goToStep,
+  installClock,
+  lowQuality,
+  pauseClock,
+  shot,
+} from "./cube";
 import { expect, type Locator, type Page, test } from "./test";
 
 /**
@@ -15,11 +22,14 @@ const HOME = "0,0";
 
 const turnOf = (canvas: Locator) => canvas.getAttribute("data-cube-view-turn");
 
-/** 조건이 맞을 때까지 장면 시계를 조금씩 넘긴다(장이 그려져야 값이 바뀐다) */
+/**
+ * 조건이 맞을 때까지 장면 시계를 넘긴다(장이 그려져야 값이 바뀐다). 넘길 때마다 한 장을 그리고, 처음 각으로 돌아가는
+ * 움직임(0.7초)은 지난 시각으로 셈하니 크게 넘겨도 끝 각은 같다
+ */
 async function frameUntil(page: Page, ok: () => Promise<boolean>) {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 40; i++) {
     if (await ok()) return;
-    await page.clock.fastForward(50);
+    await page.clock.fastForward(250);
   }
   throw new Error("장면 시계를 넘기며 기다렸지만 조건이 맞지 않았다");
 }
@@ -66,7 +76,8 @@ async function touchDrag(page: Page, canvas: Locator, dx: number, dy: number) {
 async function expectKept(page: Page, canvas: Locator, home: Locator) {
   await frameUntil(page, async () => (await turnOf(canvas)) !== HOME);
   const kept = await turnOf(canvas);
-  for (let i = 0; i < 8; i++) await page.clock.fastForward(500);
+  // 되돌아온다면 시작하는 장과 다 돌아온 장이 그려진다
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(1_000);
   expect(await turnOf(canvas), "손을 떼고 4초 뒤에도 그 각").toBe(kept);
   await expect(home).toBeVisible();
   return kept;
@@ -86,6 +97,7 @@ test(
     await page.addInitScript(() =>
       sessionStorage.setItem("mighty-splash-seen", "1"),
     );
+    await lowQuality(page);
     await installClock(page);
     await page.goto("/cube/solo");
     const stage = page.locator("[data-cube-stage]");
@@ -125,6 +137,7 @@ test(
     await page.addInitScript(() =>
       sessionStorage.setItem("mighty-splash-seen", "1"),
     );
+    await lowQuality(page);
     await installClock(page);
     await page.goto("/cube/learn/333-start");
     await goToStep(page, "quiz");
