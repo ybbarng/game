@@ -31,7 +31,14 @@ import {
   without,
 } from "./friend-quiz";
 import { LESSONS } from "./lessons";
-import { ME, type RecordGame, replayGame, sceneOf } from "./mighty-record";
+import {
+  ME,
+  type RecordGame,
+  type RecordScene,
+  replayGame,
+  SEAT_NAMES,
+  sceneOf,
+} from "./mighty-record";
 import { neighborGuessFaults, repeatedAnswers } from "./neighbor-answers-suite";
 import { countWorlds } from "./odds-exact-suite";
 import { about } from "./odds-lessons";
@@ -41,7 +48,8 @@ import {
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
-import { OTHERS } from "./void-quiz";
+import { missedFollows } from "./trick-record";
+import { jokerDenials, OTHERS } from "./void-quiz";
 
 const LESSON = LESSONS.find((l) => l.id === FRIEND_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -194,6 +202,22 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  it.each(EACH.filter(([, q]) => q.data.asked.kind === "share"))(
+    "%s: 개념 하나를 모르고 셈한 값마다 가장 가까운 보기가 하나로 뚜렷하다",
+    (_n, q) => {
+      const { asked, scene, tells, values } = q.data;
+      if (asked.kind !== "share") return;
+      for (const c of FRIEND_CONCEPTS) {
+        const v = shareOf(scene, asked.seat, without(c, tells));
+        const [near, far] = values
+          .map((x) => Math.abs(x - v))
+          .sort((a, b) => a - b) as [number, number];
+        // 둘째로 가까운 보기는 두 배 넘게 멀다. 값의 차례를 뒤집어도 같은 보기를 고른다
+        expect(far, `${c} ${v}`).toBeGreaterThan(2 * near);
+      }
+    },
+  );
+
   it("개념마다 문제가 있다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
       new Set<FriendConcept>(FRIEND_CONCEPTS),
@@ -241,6 +265,28 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     const best = Math.max(...q.step.options.map((o) => sign * people(o)));
     return q.step.options.filter((o) => sign * people(o) === best);
   };
+  /** 사람을 둘째로 많이 담은 보기 */
+  const secondMost = (q: Quiz) => {
+    if (!asks("who")(q)) return null;
+    const sizes = [...new Set(q.step.options.map(people))].sort(
+      (a, b) => b - a,
+    );
+    return q.step.options.filter((o) => people(o) === sizes[1]);
+  };
+  /** 앞 단원 요령: 선 무늬를 내지 않은 사람을 까닭(조커·마이티)도 보지 않고 모두 뺀다(주공도 뺀다) */
+  const dropMissers = (q: Quiz) => {
+    const { asked, scene, tells } = q.data;
+    // 물음이 「◆를 따라 내지 않은 사람을 빼고 보면」이라고 알려 주면 요령이 아니다
+    if (tells?.includes("follow")) return null;
+    const missed = missedFollows(scene.record).map((m) => m.seat);
+    const left = OTHERS.filter(
+      (s) => !missed.includes(s) && s !== scene.view.declarer,
+    );
+    if (asked.kind === "who") return [peopleText(left)];
+    if (asked.kind !== "sure") return null;
+    if (!left.includes(asked.seat)) return [VERDICT_TEXT.not];
+    return [left.length === 1 ? VERDICT_TEXT.friend : VERDICT_TEXT.unsure];
+  };
   const at = (index: (n: number) => number) => (q: Quiz) =>
     q.step.ordered
       ? [q.step.options[index(q.step.options.length)] as string]
@@ -274,7 +320,11 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
   /** 고를 보기를 돌려준다. 여럿이면 기대값으로 세고, 쓸 수 없는 문제면 null */
   const TRICKS: Record<string, (q: Quiz) => string[] | null> = {
     "가장 많은 사람을 담은 보기": bySize(1),
+    "둘째로 많은 사람을 담은 보기": secondMost,
     "가장 적은 사람을 담은 보기": bySize(-1),
+    "「나」가 보이면 나를 고른다": always("나"),
+    "「네 사람 모두」가 보이면 고른다": always("네 사람 모두"),
+    "따라 내지 않은 사람을 모두 뺀다": dropMissers,
     "가장 작은 값": at(() => 0),
     "둘째로 작은 값": at(() => 1),
     "가운데 값": at((n) => Math.floor((n - 1) / 2)),
@@ -317,20 +367,52 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     },
   );
 
-  it("설명 바로 뒤 문제는 그 설명의 판과 답이 다르다", () => {
-    let example: string | null = null;
+  it("「나」와 「네 사람 모두」는 정답일 때도, 오답일 때도 보기에 나온다", () => {
+    for (const text of ["나", "네 사람 모두"]) {
+      const shown = QUIZZES.filter((q) => q.step.options.includes(text));
+      expect(new Set(shown.map((q) => right(q) === text)), text).toEqual(
+        new Set([true, false]),
+      );
+    }
+  });
+
+  it("설명에 딸린 문제는 모두 그 설명의 판과 답이 다르고, 조커콜을 외친 사람도 다르다", () => {
+    const callers = (scene: RecordScene) =>
+      scene.record.tricks.filter((t) => t.called).map((t) => t.leader);
+    let compared = 0;
+    let example: { answers: string[]; callers: number[] } | null = null;
     for (const step of STEPS) {
       if (step.kind === "explain") {
         const game = Object.values(FRIEND_EXAMPLES).find(
           (g) =>
             JSON.stringify(sceneOf(g).record) === JSON.stringify(step.record),
         );
-        example = game ? peopleText(candidatesOf(sceneOf(game))) : null;
-      } else if (step.kind === "quiz") {
-        if (example) expect(step.options[step.answer]).not.toBe(example);
-        example = null;
+        const shares = game ? sharesIn(game) : [];
+        example = game
+          ? {
+              answers: [
+                peopleText(candidatesOf(sceneOf(game))),
+                SEAT_NAMES[shares.indexOf(Math.max(...shares))] as string,
+                ...shares.map((v) => shareOptionTexts([v])[0] as string),
+              ],
+              callers: callers(sceneOf(game)),
+            }
+          : null;
+      } else if (step.kind === "quiz" && example) {
+        const { scene, asked } = FRIEND_STEP_DATA.get(step) ?? {};
+        compared++;
+        expect(example.answers).not.toContain(step.options[step.answer]);
+        if (scene && asked?.kind === "who")
+          for (const s of callers(scene))
+            expect(example.callers).not.toContain(s);
       }
     }
+    const without = ["rule", "certain"];
+    expect(compared).toBe(
+      Object.entries(FRIEND_PROBLEMS)
+        .filter(([group]) => !without.includes(group))
+        .reduce((n, [, list]) => n + list.length, 0),
+    );
   });
 });
 
@@ -394,15 +476,34 @@ describe("설명 글", () => {
     expect(body("남은 사람에게 없는 무늬가 보일 때")).toContain("못 본 ♥ 8장");
   });
 
-  it("칸만 세는 문제에는 남은 사람에게 없는 무늬가 보이지 않는다", () => {
-    for (const q of QUIZZES) {
-      if (q.data.asked.kind !== "share") continue;
-      const all = candidatesOf(q.data.scene);
-      expect(
-        layoutOf(q.data.scene).voids.filter((v) => all.includes(v.seat)),
-        q.name,
-      ).toEqual([]);
+  it("칸만 세는 설명과 문제에는 남은 사람의 없는 무늬도, 남은 조커의 단서도 보이지 않는다", () => {
+    const scenes = [
+      sceneOf(E.share),
+      ...QUIZZES.filter((q) => q.data.asked.kind === "share").map(
+        (q) => q.data.scene,
+      ),
+    ];
+    for (const scene of scenes) {
+      const all = candidatesOf(scene);
+      const { unseen, voids } = layoutOf(scene);
+      expect(voids.filter((v) => all.includes(v.seat))).toEqual([]);
+      if (unseen.includes("JK"))
+        expect(jokerDenials(scene).filter((d) => all.includes(d.seat))).toEqual(
+          [],
+        );
     }
+  });
+
+  it("조커콜 문제의 풀이는 남은 사람마다 왜 남는지 말한다", () => {
+    const q = QUIZZES.find((x) => x.data.concept === "answer");
+    const text = q?.step.explain ?? "";
+    expect(text).toContain("지호는 조커콜을 외친 사람이라");
+    expect(text).toContain("민준은 아직 내지 않아서");
+  });
+
+  it("조커콜을 당해 낸 조커는 낼 수 있어서가 아니라 내야 해서 낸 것으로 풀이한다", () => {
+    const q = QUIZZES.find((x) => x.data.concept === "free");
+    expect(q?.step.explain).toContain("서연은 조커만 낼 수 있었어요");
   });
 
   it("설명·물음·풀이는 해요체 마침표 문장이고, 한 쪽은 다섯 문단까지다", () => {

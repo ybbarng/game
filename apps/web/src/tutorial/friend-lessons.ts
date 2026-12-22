@@ -17,6 +17,7 @@ import {
   friendShareOptions,
   gifts,
   moreOf,
+  myGift,
   peopleText,
   SAME,
   shareOf,
@@ -46,30 +47,32 @@ export interface FriendProblem {
   /** 물음이 미리 알려 준 앞 개념 */
   tells?: readonly FriendConcept[];
   asked: FriendAsked;
+  /** 확률 보기에서 뺄 틀린 생각의 이름(`SHARE_WRONG`) */
+  leave?: readonly string[];
   game: RecordGame;
 }
 
 /** 설명 쪽마다 바로 뒤에 두는 문제. 주석의 번호는 고를 때 쓴 판 번호 */
 export const FRIEND_PROBLEMS = {
   rule: [
-    /** 168번 판 3턴 */
+    /** 23번 판 2턴. 나도 주공에게 점수 카드를 냈다 */
     {
       concept: "called",
       asked: { kind: "who" },
       game: {
         hands: [
-          "SQ C10 C6 CQ DJ H6 C9 D7 CA DQ",
-          "H8 SJ H2 H4 C3 S2 C8 H5 S8 D4",
-          "H9 S4 S10 HA CK S3 S6 HK C7 D9",
-          "H3 S9 D2 S7 H7 D3 H10 DA SA D6",
-          "DK C5 D5 D8 D10 CJ HQ S5 HJ SK",
+          "H5 S4 DQ CQ DJ C10 H7 S9 H9 H4",
+          "H2 CA HK D8 DA D4 SK S3 SA JK",
+          "HQ S10 C5 SQ D9 S7 D7 C9 H6 H8",
+          "C4 D6 H3 S8 C8 C7 SJ HA DK D3",
+          "S2 D2 S5 C2 HJ S6 C3 H10 C6 CK",
         ],
-        kitty: "C2 C4 JK",
-        declarer: 3,
-        goal: "D13",
-        buried: "C2 C4 H3",
-        friend: "DK",
-        tricks: ["S7 S5 SQ S2 S3", "CA C3 C7 D2 CJ", "JK>D D10"],
+        kitty: "CJ D5 D10",
+        declarer: 1,
+        goal: "S13",
+        buried: "H2 HK D4",
+        friend: "HA",
+        tricks: ["CA C5 C4 C2 C10", "JK>S S7 SJ S2"],
       },
     },
     /** 7번 판 3턴 */
@@ -121,30 +124,25 @@ export const FRIEND_PROBLEMS = {
         ],
       },
     },
-    /** 238번 판 4턴 */
+    /** 101번 판 3턴 */
     {
       concept: "suit",
       tells: ["called"],
       asked: { kind: "who" },
       game: {
         hands: [
-          "H9 S6 C2 SQ S2 DQ C10 HQ D9 S3",
-          "H5 D4 S9 C7 DK S4 D10 D7 DJ SJ",
-          "C9 D3 CA H8 HA H7 D8 D5 S10 S5",
-          "JK HK H6 C5 C3 HJ S7 SA H3 H10",
-          "DA D6 C6 S8 CQ C4 H4 CK H2 C8",
+          "D7 S5 CJ S8 H6 C8 C6 H5 DK S7",
+          "S9 H9 D5 S6 DA C3 D6 HQ DJ C4",
+          "C2 CK C10 S4 S10 H4 D9 H7 CA SA",
+          "H3 C7 C5 D4 H10 SK D2 S2 DQ D3",
+          "H8 SQ HJ S3 D8 D10 H2 SJ HK C9",
         ],
-        kitty: "CJ SK D2",
-        declarer: 3,
-        goal: "H13",
-        buried: "D2 C3 C5",
-        friend: "HA",
-        tricks: [
-          "S7 S8 SQ S4 S5",
-          "S2 S9 S10 SK H2",
-          "DA D9 D4 D3 H10",
-          "JK>H H4",
-        ],
+        kitty: "HA CQ JK",
+        declarer: 2,
+        goal: "C13",
+        buried: "S4 H4 D9",
+        friend: "DA",
+        tricks: ["HA H3 H2 H5 HQ", "JK>C C5 C9 C6 C3", "CA C7 S3"],
       },
     },
   ],
@@ -199,51 +197,46 @@ export const FRIEND_PROBLEMS = {
     },
   ],
   joker: [
-    /** 217번 판 4턴 */
+    /** 20번 판 3턴 */
     {
       concept: "jokerSuit",
       tells: ["called"],
       asked: { kind: "who" },
       game: {
         hands: [
-          "S10 HJ S4 H7 H8 D6 CA H6 S3 D3",
-          "DA C10 DJ H2 D8 SJ D9 SA D2 C8",
-          "DK JK S9 HA H4 C2 C7 C5 D5 H9",
-          "D10 SQ CK CQ HQ CJ H3 H5 S5 C6",
-          "HK DQ D7 H10 D4 S7 S6 C3 S8 C9",
+          "D9 H10 S8 HJ C10 H5 C8 CQ D4 D8",
+          "H6 JK SK C3 H9 HK DQ C4 D5 CJ",
+          "D3 D7 DJ S7 H3 S6 S4 SA HA D10",
+          "CA C5 S10 HQ H2 C6 H8 CK D6 H4",
+          "C2 SJ SQ S9 S5 DA C9 S3 D2 S2",
         ],
-        kitty: "C4 SK S2",
-        declarer: 1,
-        goal: "D13",
-        buried: "H2 S2 C4",
+        kitty: "DK H7 C7",
+        declarer: 4,
+        goal: "S13",
+        buried: "C2 D2 H7",
         friend: "JK",
-        tricks: [
-          "C8 C2 CJ C3 CA",
-          "S3 SJ S9 SQ S6",
-          "S5 S7 S10 SK HA",
-          "DA D5 D10 D4",
-        ],
+        tricks: ["C7 C8 CJ S4 C5", "D3 D6 DK D4 DQ", "SQ"],
       },
     },
-    /** 1112번 판 3턴 */
+    /** 85번 판 2턴 */
     {
       concept: "answer",
       tells: ["called"],
       asked: { kind: "who" },
       game: {
         hands: [
-          "S10 SJ CA C8 H7 SK S3 D4 C2 DK",
-          "H3 H10 S7 SQ C7 JK DJ D10 H6 H4",
-          "D3 H2 CJ S9 HA C9 H9 C3 D9 S2",
-          "S4 C5 SA H5 H8 DQ HK D7 HJ DA",
-          "CQ S6 CK D8 C6 D6 C10 HQ C4 S8",
+          "DQ D7 HA CK D10 S2 SJ D8 H5 D2",
+          "D9 D6 H6 S8 H8 H10 C10 DJ JK H9",
+          "HQ S5 C4 CJ SA C5 C6 CA DK HK",
+          "SQ H4 D4 H2 C2 S3 DA CQ S4 D5",
+          "H7 HJ C9 H3 S6 S9 C3 S10 D3 C8",
         ],
-        kitty: "D5 D2 S5",
-        declarer: 3,
-        goal: "H13",
-        buried: "C5 D2 S4",
+        kitty: "C7 S7 SK",
+        declarer: 2,
+        goal: "C13",
+        buried: "DK S5 HQ",
         friend: "JK",
-        tricks: ["DA D6 D4 D10 D3", "HK HQ H7 H3 HA", "C3! H5 C4"],
+        tricks: ["S7 SQ S6 S2 S8", "S3! S9"],
       },
     },
     /** 769번 판 9턴 */
@@ -384,25 +377,30 @@ export const FRIEND_PROBLEMS = {
         ],
       },
     },
-    /** 203번 판 3턴 */
+    /** 48번 판 4턴 */
     {
       concept: "follow",
-      tells: ["called"],
-      asked: { kind: "share", seat: 3 },
+      asked: { kind: "share", seat: 2 },
+      leave: ["프렌드가 아닐 확률을 답한다"],
       game: {
         hands: [
-          "C4 C9 C8 H6 HQ HA D6 CQ D4 S3",
-          "D2 HJ H10 HK H2 H7 C10 D3 S8 S5",
-          "D7 JK SK SQ S6 SJ DJ DK C5 DA",
-          "S4 C7 S10 C2 S7 CA D8 SA H5 S9",
-          "H9 H8 C6 S2 H4 H3 CK D5 CJ C3",
+          "SA D9 DQ H5 S4 HQ S7 DK JK D2",
+          "S5 HJ D10 S9 C3 S10 H7 S2 C2 HK",
+          "DJ H9 D5 H10 DA C9 D6 SJ H8 C10",
+          "C7 HA SK C4 D7 S6 D3 C5 S3 H4",
+          "H3 S8 CQ H6 C6 C8 D4 D8 H2 CK",
         ],
-        kitty: "D10 DQ D9",
-        declarer: 2,
-        goal: "S13",
-        buried: "C5 D7 D9",
-        friend: "SA",
-        tricks: ["D10 D8 D5 D4 D2", "JK>S S10 S2 S3 S5", "S6 S4 H3"],
+        kitty: "CA SQ CJ",
+        declarer: 0,
+        goal: "D13",
+        buried: "H5 HQ S4",
+        friend: "DA",
+        tricks: [
+          "CA C2 C10 C4 C6",
+          "JK>D D10 DJ D3 D4",
+          "D2 S2 D5 D7 D8",
+          "S8",
+        ],
       },
     },
   ],
@@ -503,6 +501,19 @@ function keptLines(scene: RecordScene): string[] {
         : `${topic(name)} ${other.turn}턴에 ${suitObj(s)} 따라 내지 않았지만, ${topic(label)} ${SUIT_SYMBOL[own as Suit]} 카드라서 있을 수도 있어요.`,
     );
   }
+  // 조커콜에 조커를 내지 않아도 되는 사람과 아직 내지 않은 사람
+  if (isJoker(card))
+    for (const t of scene.record.tricks.filter((x) => x.called)) {
+      if (all.includes(t.leader))
+        lines.push(
+          `${topic(nameOf(t.leader))} 조커콜을 외친 사람이라 조커를 내지 않아도 돼요. 그래서 조커가 있을 수도 있어요.`,
+        );
+      const waiting = all.filter((s) => !t.plays.some((p) => p.seat === s));
+      if (waiting.length > 0)
+        lines.push(
+          `${topic(peopleText(waiting))} 아직 내지 않아서 조커가 있는지 알 수 없어요.`,
+        );
+    }
   for (const [i, t] of scene.record.tricks.entries())
     for (const p of t.plays.slice(1))
       if (
@@ -513,7 +524,9 @@ function keptLines(scene: RecordScene): string[] {
         p.card !== card
       )
         lines.push(
-          `${topic(nameOf(p.seat))} ${i + 1}턴에 ${suitObj(SUIT_SYMBOL[own])} 따라 내지 않고 ${obj(cardLabel(p.card))} 냈어요. ${topic(cardLabel(p.card))} ${suitSubj(SUIT_SYMBOL[own])} 있어도 낼 수 있으니, ${label}도 있을 수 있어요.`,
+          t.called && isJoker(p.card)
+            ? `${i + 1}턴은 조커콜이라 조커가 있던 ${topic(nameOf(p.seat))} 조커만 낼 수 있었어요. ${suitSubj(SUIT_SYMBOL[own])} 있어도 조커를 내야 하니, ${label}도 있을 수 있어요.`
+            : `${topic(nameOf(p.seat))} ${i + 1}턴에 ${suitObj(SUIT_SYMBOL[own])} 따라 내지 않고 ${obj(cardLabel(p.card))} 냈어요. ${topic(cardLabel(p.card))} ${suitSubj(SUIT_SYMBOL[own])} 있어도 낼 수 있으니, ${label}도 있을 수 있어요.`,
         );
   return lines;
 }
@@ -530,8 +543,16 @@ function explainWho(scene: RecordScene, tells: readonly FriendConcept[]) {
       : [
           `${RULE} 그래서 주공 ${topic(nameOf(declarer as number))} 프렌드가 아니에요.`,
         ];
+  // 「나」가 보기에 있는 문제에서만 짚는다
+  const gift = tells.includes("called") ? undefined : myGift(scene);
+  const me = gift
+    ? [
+        `내가 ${gift.turn}턴에 주공에게 ${obj(cardLabel(gift.card))} 냈어도 ${subj(label)} 내 손에 없으니 나도 프렌드가 아니에요.`,
+      ]
+    : [];
   return [
     ...rule,
+    ...me,
     ...ruledOutLines(scene),
     ...keptLines(scene),
     `프렌드일 수 있는 사람은 ${copula(peopleText(all))}.`,
@@ -571,9 +592,10 @@ function explainShare(
   const l = layoutOf(scene);
   const sizeOf = (s: number) => l.seats.find((p) => p.seat === s)?.size ?? 0;
   const sum = all.reduce((n, s) => n + sizeOf(s), 0);
-  const rule = tells.includes("called")
-    ? []
-    : [`${RULE} 그래서 주공의 칸과 묻은 3칸은 넣지 않아요.`];
+  const rule =
+    scene.view.declarer === ME || tells.includes("called")
+      ? []
+      : [`${RULE} 그래서 주공의 칸과 묻은 3칸은 넣지 않아요.`];
   return [
     ...rule,
     ...ruledOutLines(scene),
@@ -624,10 +646,14 @@ function questionOf(scene: RecordScene, { asked, tells = [] }: FriendProblem) {
         ? `${suitObj(s)} 따라 내지 않은 사람을 빼고 보면 **${topic(nameOf(asked.seat))}** 프렌드일까요?`
         : `**${topic(nameOf(asked.seat))}** 프렌드일까요?`;
     }
-    case "share":
+    case "share": {
+      // 딱 떨어지는 값은 「약」 없이 묻는다
+      const exact = !about(shareOf(scene, asked.seat)).startsWith("약");
+      const ask = `**${subj(nameOf(asked.seat))}** 프렌드일 확률은 ${exact ? "" : "약 "}몇 %일까요?`;
       return tells.includes("called")
-        ? `나와 주공 ${obj(declarer)} 뺀 세 사람 가운데 **${subj(nameOf(asked.seat))}** 프렌드일 확률은 약 몇 %일까요?`
-        : `**${subj(nameOf(asked.seat))}** 프렌드일 확률은 약 몇 %일까요?`;
+        ? `나와 주공 ${obj(declarer)} 뺀 세 사람 가운데 ${ask}`
+        : ask;
+    }
     case "more": {
       const [a, b] = asked.seats.map(nameOf) as [string, string];
       return `${wa(a)} ${topic(b)} 둘 다 프렌드일 수 있어요. 누가 프렌드일 확률이 **더 높을까요?**`;
@@ -641,11 +667,11 @@ export const FRIEND_STEP_DATA = new Map<
 >();
 
 function quizStep(problem: FriendProblem): Step {
-  const { asked, concept, tells } = problem;
+  const { asked, concept, tells, leave } = problem;
   const scene = sceneOf(problem.game);
   const share =
     asked.kind === "share"
-      ? friendShareOptions(scene, asked.seat, concept, tells)
+      ? friendShareOptions(scene, asked.seat, concept, tells, leave)
       : null;
   const optionsAndRight = (): [string[], string] => {
     switch (asked.kind) {
@@ -723,7 +749,7 @@ export const FRIEND_EXAMPLES = {
     friend: "SA",
     tricks: ["S10 C5 S2 SJ S3", "H2 HJ H6 HA JK"],
   },
-  /** 1753번 판 2턴. 지호와 하린이 조커콜을 받고 조커를 내지 않았다 */
+  /** 1753번 판 2턴. 지호와 하린이 조커콜을 당하고 조커를 내지 않았다 */
   joker: {
     hands: [
       "S3 SJ C5 S4 H6 H9 SA HK SK SQ",
@@ -820,7 +846,7 @@ function buildSteps(): Step[] {
       title: "조커를 프렌드로 불렀을 때",
       body: [
         "조커는 어느 무늬도 아니에요. 그래서 **무늬를 따라 내지 않은 것은 조커가 있는지와 상관없어요.** 조커가 있으면 꼭 내야 하는 때를 봐요.",
-        "하나는 조커콜이에요. **조커콜을 받고 조커를 내지 않은 사람에게는 조커가 없어요.** 조커콜을 외친 사람과 아직 내지 않은 사람은 그대로 남아요.",
+        "하나는 조커콜이에요. **조커콜을 당하고 조커를 내지 않은 사람에게는 조커가 없어요.** 조커콜을 외친 사람과 아직 내지 않은 사람은 그대로 남아요.",
         "이 판은 내가 주공이고 프렌드 카드는 조커예요. 2턴에 서연이 조커콜을 외쳤고 지호와 하린은 조커를 내지 않았어요. 민준과 서연이 남아요.",
         "또 하나는 9턴이에요. 마지막 턴에는 조커를 낼 수 없어서, **9턴에 조커를 내지 않은 사람에게도 조커가 없어요.**",
         "첫 턴에 조커를 내지 않은 것으로는 알 수 없어요. 조커콜이 없으면 첫 턴에는 원래 조커를 낼 수 없어요.",
@@ -833,7 +859,8 @@ function buildSteps(): Step[] {
       title: "확실한 것과 짐작",
       body: [
         "프렌드는 주공이 이기는 턴에 점수 카드를 내 주려고 해요. 그래서 점수 카드를 낸 사람이 프렌드 같아 보여요. 하지만 **이것은 짐작이지 증거가 아니에요.** 따라 낼 카드가 점수 카드뿐이었거나, 주공이 이길 줄 모르고 냈을 수도 있어요.",
-        "규칙 때문에 그 카드를 가질 수 없는 것만 확실해요. 한 명씩 빼다가 **한 사람만 남으면, 프렌드 카드가 아직 나오지 않았어도 그 사람이 프렌드예요.** 둘 넘게 남으면 아직 알 수 없어요.",
+        "거꾸로 점수 카드를 내지 않은 사람도 프렌드일 수 있어요. 누구인지 숨기려고 일부러 아낄 때도 있어요.",
+        "규칙 때문에 그 카드를 가질 수 없는 것만 확실해요. 한 명씩 빼다가 **한 사람만 남으면, 프렌드 카드가 아직 나오지 않았어도 그 사람이 프렌드예요.** 두 사람 이상 남으면 아직 알 수 없어요.",
         "짐작도 쓸모는 있어요. 다만 틀릴 수 있으니, 확실한 것부터 보고 나서 써요.",
       ],
     },
@@ -845,7 +872,7 @@ function buildSteps(): Step[] {
         "여러 사람이 남으면 확률을 셈해요. 카드가 있을 수 있는 곳 하나하나가 칸이었어요. 프렌드 카드는 프렌드일 수 있는 사람의 칸에만 있으니, **주공의 칸과 묻은 3칸, 이미 뺀 사람의 칸은 넣지 않아요.**",
         "프렌드 카드가 어떤 사람에게 있을 확률은 **그 사람의 칸 ÷ 프렌드일 수 있는 사람들의 칸**이에요. 이번 턴에 이미 낸 사람은 한 칸 적어요.",
         `이 판의 주공은 지호이고 프렌드 카드는 ♠A예요. 2턴에 ♠를 따라 내지 않은 민준을 빼면 서연 8칸과 하린 7칸, 모두 15칸이 남아요. 서연이 프렌드일 확률은 8 ÷ 15, ${copula(about(shareOf(share, 2)))}.`,
-        "이 셈은 남은 사람들에게 없는 무늬가 보이지 않을 때 맞아요. 보일 때는 다음 설명에서 다뤄요.",
+        "이 셈은 남은 사람들의 손에 대해 더 아는 것이 없을 때 맞아요. 없는 무늬가 보이거나 조커가 있는지 없는지 드러난 사람이 있으면 칸 수대로 나뉘지 않아요. 없는 무늬가 보일 때는 다음 설명에서 다뤄요.",
       ],
       record: share.record,
     },
@@ -854,7 +881,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "남은 사람에게 없는 무늬가 보일 때",
       body: [
-        "어떤 무늬가 없는 사람의 손은 다른 무늬로 차 있어요. 그래서 **든 장수가 같으면, 프렌드 카드와 다른 무늬 하나가 없는 사람이 없는 무늬가 보이지 않는 사람보다 프렌드일 확률이 높아요.** 그 무늬 카드가 아직 남아 있을 때 그래요.",
+        "어떤 무늬가 없는 사람의 손은 다른 무늬로 차 있어요. 그래서 **든 장수가 같으면, 프렌드 카드와 다른 무늬 하나가 없는 사람이 없는 무늬가 보이지 않는 사람보다 프렌드일 확률이 높아요.** 그 무늬 카드가 아직 남아 있고, 두 사람의 손에 대해 더 아는 것이 없을 때 그래요.",
         `이 판은 내가 주공이고 프렌드 카드는 ♠A예요. 네 사람이 7장씩 들고 있으니 칸만 세면 25%씩이에요. 그런데 서연은 2턴에 ♥를 따라 내지 않았어요. 못 본 ♥ ${layoutOf(filled).unseen.filter((c) => suitOf(c) === "H").length}장이 서연에게는 없으니, 서연은 ${ro(about(shareOf(filled, 2)))} 올라가고 나머지 세 사람은 ${ro(about(shareOf(filled, 1)))} 내려가요.`,
         "판에서는 이렇게 정확히 셈하지 않아도 돼요. 누가 더 높은지만 알면 충분해요.",
         "점수 카드를 냈는지 같은 짐작은 이 셈에 넣지 않아요.",

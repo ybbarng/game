@@ -124,16 +124,22 @@ export function candidatesOf(
 }
 
 /** 주공이 이긴 턴에 점수 카드를 낸 기록(주공은 뺀다). 끝나지 않은 턴은 보지 않는다 */
-export const gifts = ({ record, view }: RecordScene) =>
+const allGifts = ({ record, view }: RecordScene) =>
   record.tricks.flatMap((t, i) =>
     t.winner === view.declarer
       ? t.plays.flatMap((p) =>
-          p.seat !== view.declarer && p.seat !== ME && isPointCard(p.card)
+          p.seat !== view.declarer && isPointCard(p.card)
             ? [{ turn: i + 1, ...p }]
             : [],
         )
       : [],
   );
+/** 나 말고 다른 사람이 주공에게 점수 카드를 낸 기록 */
+export const gifts = (scene: RecordScene) =>
+  allGifts(scene).filter((g) => g.seat !== ME);
+/** 내가 주공에게 점수 카드를 낸 첫 기록 */
+export const myGift = (scene: RecordScene) =>
+  allGifts(scene).find((g) => g.seat === ME);
 const gave = (scene: RecordScene, seat: number) =>
   gifts(scene).filter((g) => g.seat === seat).length;
 
@@ -271,6 +277,10 @@ export const WHO_WRONG: readonly {
     },
   },
   {
+    name: "내가 주공이 이긴 턴에 점수 카드를 냈으니 내가 프렌드라고 본다",
+    value: (scene) => (myGift(scene) ? [ME] : []),
+  },
+  {
     name: "조커콜을 외친 사람은 조커가 없다고 본다",
     value: (scene) => {
       const callers = scene.record.tricks
@@ -319,7 +329,7 @@ export const SHARE_WRONG: readonly {
 
 /* ---------- 보기 ---------- */
 
-/** 정답과 틀린 생각이 낸 답. 아무도 남지 않는 답은 보기로 쓰지 않는다 */
+/** 정답과 틀린 생각이 낸 답. 아무도 남지 않는 답과, 물음이 나를 뺐을 때(`called`를 알려 줌) 내가 든 답은 보기로 쓰지 않는다 */
 export function whoOptions(
   scene: RecordScene,
   tells: readonly FriendConcept[] = [],
@@ -328,11 +338,13 @@ export function whoOptions(
     candidatesOf(scene),
     ...FRIEND_CONCEPTS.map((c) => candidatesOf(scene, without(c, tells))),
     ...WHO_WRONG.map((w) => w.value(scene)),
-  ].filter((v) => v.length > 0);
+  ].filter(
+    (v) => v.length > 0 && !(tells.includes("called") && v.includes(ME)),
+  );
   return [...new Set(values.map(peopleText))];
 }
 
-/** 확률 보기, 작은 것부터. `leave`는 뺄 틀린 생각의 이름(정답이 늘 같은 순위가 되지 않게) */
+/** 확률 보기, 작은 것부터. `leave`는 뺄 틀린 생각의 이름(보기에 없는 값을 셈한 사람이 가장 가까운 보기를 고를 수 있게) */
 export function friendShareOptions(
   scene: RecordScene,
   seat: number,
