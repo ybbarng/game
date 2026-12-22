@@ -72,6 +72,13 @@ async function keepSway(page: Page): Promise<void> {
   });
 }
 
+/** 120Hz 화면의 한 장 예산(7.1ms)으로 고정한다(시험 고리, 제품에서는 없다) */
+async function budget120(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as { __emblem3dBudget?: number }).__emblem3dBudget = 7.1;
+  });
+}
+
 /**
  * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩 넘긴다. 흔들기는 화면을 갱신할 때마다 쉬지 않고 그려, GPU 없는
  * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐고, 그린 장을 GPU가
@@ -125,22 +132,32 @@ test("진열: 내 티어 3D는 천천히 흔들리고, 끌면 따라 돌다가 �
 }, async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await budget120(page);
   await keepSway(page);
   await installClock(page);
   await hold3d(page);
-  await seed(page);
+  // 보석(번짐 길) 가운데 가장 가벼운 에메랄드
+  await seed(page, flat(20_000));
   await page.goto("/cube/tiers");
   const box = hero(page);
-  await expect(box).toHaveAttribute("data-emblem3d", "diamond");
+  await expect(box).toHaveAttribute("data-emblem3d", "emerald");
   await pauseClock(page);
   await release3d(page);
   const stage = box.locator("[data-emblem3d-stage]");
   await stepUntil(page, () => has(box, "data-emblem3d-shown"));
   await expect(box).toHaveAttribute("data-emblem3d-path", "bloom");
   await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
-  // 흔드는 동안은 장 수와 각이 바뀐다
+  // 흔드는 동안은 장 수와 각이 바뀐다. 장이 예산을 넘는다고 판단하면(한 장을 10ms로 재게 시계를 넘겨 늘 7.1ms를 넘는다)
+  // 그리는 횟수를 줄이고, 해상도 배율은 1 그대로다(판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」)
   const f0 = await framesOf(stage);
-  await stepUntil(page, async () => (await framesOf(stage)) > f0 + 2);
+  await stepUntil(
+    page,
+    async () => Number(await stage.getAttribute("data-emblem3d-every")) > 1,
+  );
+  const slowed = await framesOf(stage);
+  expect(slowed).toBeGreaterThan(f0 + 2);
+  await stepUntil(page, async () => (await framesOf(stage)) > slowed);
+  await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
   await stepUntil(page, async () => Math.abs(await yawOf(stage)) > 0.01);
   // 흔드는 동안 「처음 각도로」 단추는 없다
   await expect(box.locator("[data-cube-view-home]")).toHaveCount(0);
@@ -363,10 +380,7 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
     reducedMotion: "no-preference",
   });
   const page = await context.newPage();
-  // 120Hz 화면의 한 장 예산으로 고정(화면 시험 고리, 제품에서는 없다). GPU 없는 CI에서도 흔들기를 그만두지 않게
-  await page.addInitScript(() => {
-    (window as { __emblem3dBudget?: number }).__emblem3dBudget = 7.1;
-  });
+  await budget120(page);
   await keepSway(page);
   // 3D를 붙잡아 두고 사다리에서 마스터를 고른다: 큰 칸에 마스터 대기 그림. 앞 무대가 낮춘 단계를 새 무대가 물려받지 않는
   // 것은 단위 시험 `quality.test.ts` 「무대마다 따로 잰다」가 본다
@@ -386,45 +400,24 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
       ),
     )
     .toBe(560);
-  const marks: string[] = [];
-  let since = Date.now();
-  const mark = (name: string) => {
-    marks.push(`${name} ${((Date.now() - since) / 1000).toFixed(1)}`);
-    since = Date.now();
-  };
   const posterSharp = await sharpness(page, await box.screenshot());
-  mark("대기 그림 찍기");
   await pauseClock(page);
   await release3d(page);
-  await stepUntil(
-    page,
-    async () => (await box.locator("[data-emblem3d-frames]").count()) > 0,
-  );
-  mark("셰이더 짓기");
   await stepUntil(page, () => has(box, "data-emblem3d-shown"));
-  mark("첫 장");
   const posters = box.locator("[data-emblem3d-poster]");
   await stepUntil(page, async () => (await posters.count()) === 0);
   const stage = box.locator("[data-emblem3d-stage]");
   await expect(stage).toHaveAttribute("data-emblem3d-budget", "7.1");
   const firstSharp = await sharpness(page, await box.screenshot());
-  mark("첫 장 찍기");
-  // 흔드는 동안: 장이 예산을 넘는다고 판단해 그리는 횟수를 줄인 뒤에도 해상도 배율은 1이다(한 장을 10ms로 재게 시계를 넘겨
-  // 늘 예산 7.1ms를 넘는다. 판단 자체는 단위 시험 `quality.test.ts` 「그릴 해상도 배율」이 본다)
+  // 흔드는 장도 해상도 배율 1로 선명하다. 느리다고 판단한 뒤에도 배율이 그대로인 것은 위 「진열」 시험이 본다(배율 2의 보석은
+  // GPU 없는 CI에서 한 장에 1초 가까이 걸려, 여기서는 흔드는 장 하나만 그린다)
   await stepUntil(page, () => has(stage, "data-emblem3d-sway"));
-  await stepUntil(
-    page,
-    async () => Number(await stage.getAttribute("data-emblem3d-every")) > 1,
-  );
   const f0 = await framesOf(stage);
   await stepUntil(page, async () => (await framesOf(stage)) > f0);
   await expect(stage).toHaveAttribute("data-emblem3d-sway", "");
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
-  mark("흔들기");
   const swaySharp = await sharpness(page, await box.screenshot());
-  mark("흔들 때 찍기");
   await expect(stage).toHaveAttribute("data-emblem3d-scale", "1");
-  console.log(`걸린 시간(초) ${marks.join(" · ")}`);
   console.log(
     `선명도 대기 그림 ${posterSharp.toFixed(2)} · 3D 첫 장 ${firstSharp.toFixed(2)} · 흔드는 중 ${swaySharp.toFixed(2)} · 그리는 간격 ${await stage.getAttribute("data-emblem3d-every")} · 그린 장 ${await framesOf(stage)}`,
   );
