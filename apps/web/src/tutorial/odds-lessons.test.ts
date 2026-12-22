@@ -70,6 +70,7 @@ import {
   rankShortcutHits,
 } from "./option-shortcuts";
 import { inSuit } from "./trick-record";
+import { callerOf, jokerDenials } from "./void-quiz";
 
 const LESSON = LESSONS.find((l) => l.id === ODDS_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -499,6 +500,36 @@ describe("설명 글의 수", () => {
     expect(l.unseen).toHaveLength(12);
     expect(l.unseen).toContain("HK");
     expect(l.voids).toEqual([]);
+  });
+
+  it("설명과 문제의 판에는 남은 조커가 누구에게 없는지 드러난 것이 없다", () => {
+    const scenes = [
+      ...Object.values(ODDS_EXAMPLES).map((game) => sceneOf(game)),
+      ...QUIZZES.flatMap((q) => q.data.scene ?? []),
+    ];
+    const held = scenes.filter((s) => layoutOf(s).unseen.includes("JK"));
+    expect(held.length).toBeGreaterThan(0);
+    for (const scene of held) {
+      expect(jokerDenials(scene).filter((d) => d.seat !== ME)).toEqual([]);
+      expect(callerOf(scene, "JK")).toEqual([]);
+    }
+  });
+
+  it("칸 수만 본다고 풀이한 문제의 판에는 없는 무늬가 보이지 않고 조커도 이미 나왔다", () => {
+    const own = QUIZZES.filter((q) =>
+      q.step.explain.includes("네 사람의 칸 수만 봐요"),
+    );
+    expect(own.map((q) => q.data.concept)).toEqual(["one"]);
+    for (const { data, step } of own) {
+      expect(step.explain).toContain(
+        "누구에게 어떤 무늬가 없는지 아직 모르고, 조커도 이미 나왔어요.",
+      );
+      expect(data.layout.voids).toEqual([]);
+      const played = data.scene?.record.tricks.flatMap((t) =>
+        t.plays.map((p) => p.card),
+      );
+      expect(played).toContain("JK");
+    }
   });
 
   it("경우 쪽과 바닥 쪽: 늘어놓은 바닥과 조합 수가 맞는다", () => {
