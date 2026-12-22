@@ -13,11 +13,16 @@ import {
 import { describe, expect, it } from "vitest";
 import { notationToMove } from "../input/actions";
 import {
+  BASICS_IDS_BY_SIZE,
   basicsLessonHref,
+  basicsLessonLines,
+  basicsSizeFor,
+} from "../nav/basics";
+import {
+  BASICS_COURSES,
   basicsLessonNo,
   basicsLessons,
   basicsNext,
-  basicsSizeFor,
   basicsSizeOf,
   basicsTabOf,
   COURSES,
@@ -57,7 +62,15 @@ describe("큐브의 기초를 열 크기(보는 화면)", () => {
 });
 
 describe("크기 탭마다 보일 강", () => {
-  const ids = (n: number) => basicsLessons(n).map((l) => l.id);
+  const ids = (n: number) => basicsLessonLines(n).map((l) => l.id);
+
+  it("탭에 적은 강의 id는 큐브의 기초 강의 모두이고, 탭 목록의 강마다 강 글이 있다", () => {
+    expect(Object.values(BASICS_IDS_BY_SIZE).flat().sort()).toEqual(
+      BASICS_COURSES.map((c) => c.id).sort(),
+    );
+    for (const n of [2, 3, 4, 5])
+      expect(basicsLessons(n).map((l) => l.id)).toEqual(ids(n));
+  });
 
   it("2×2는 두 독자의 조각 강 둘을 나란히, 그다음 표기 읽기", () => {
     expect(ids(2)).toEqual([
