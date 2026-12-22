@@ -1,11 +1,18 @@
 import { prepareFast, TEST_SPEED } from "./fast";
-import { expect, type Locator, type Page, test } from "./test";
+import {
+  expect,
+  fastForwardUntil,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
 import { lineSlack } from "./word-wrap";
 
 /*
  * 카드 판 위 상태 막대(`components/TableBar`)와 내 이름표(`components/SeatPlate`의 `mine`)의 글이 가장 좁은 휴대폰에서도
  * 제 상자 안에 다 들어간다. 마이티는 「나가기」가 다음 줄로 넘어가 주공·프렌드 줄이 막대 밖으로 밀렸고, 하트·원카드는 판 정보가
- * 「1판 · …」로 잘렸다. 내 이름표는 점수 카드를 따거나 「프렌드」·「선」이 붙으면 글이 밖으로 나갔다
+ * 「1판 · …」로 잘렸다. 내 이름표는 점수 카드를 따거나 「프렌드」·「선」이 붙으면 글이 밖으로 나갔다.
+ * 남의 이름표는 표시와 장수를 한 줄에 두어 「13장」·「주공 선 10장」이 밖으로 나갔다
  */
 
 const barOf = (page: Page): Locator => page.locator("[data-table-bar]");
@@ -199,6 +206,157 @@ test(
       (room - chat - used) / (room - chat),
       `제목 ${used.toFixed(1)}px, 자리 ${(room - chat).toFixed(1)}px`,
     ).toBeGreaterThan(0.15);
+  },
+);
+
+/** 이름이 `name`인 남의 이름표 */
+const plateOf = (page: Page, name: string): Locator =>
+  page
+    .getByText(name, { exact: true })
+    .locator("xpath=ancestor::div[contains(@class,'absolute')][1]");
+
+/**
+ * 남의 이름표를 복사해 세 글자 이름·13장·가장 긴 돈(하트는 합 125·이번 판 26)으로 바꾸고 이름 줄에 `tag`를 더했을 때,
+ * 이름표 밖으로 나가거나 서로 겹치거나 이름이 잘린 글. 「주공」이 있으면 더 긴 「프렌드」로 바꾼다
+ */
+function seatSpills(plate: Locator, name: string, tag: string) {
+  return plate.evaluate(
+    (seat, { name, tag }) => {
+      const el = seat.cloneNode(true) as HTMLElement;
+      seat.after(el);
+      const leaves = () =>
+        [...el.querySelectorAll<HTMLElement>("span, button, div")].filter(
+          (e) => e.children.length === 0 && e.innerText.trim() !== "",
+        );
+      const longest: [RegExp, string][] = [
+        [/^\d+장$/, "13장"],
+        [/^-?\d{3,}$/, "-6400"],
+        [/^합 /, "합 125"],
+        [/^이번 판 /, "이번 판 26"],
+        [/^주공$/, "프렌드"],
+      ];
+      for (const leaf of leaves())
+        for (const [from, to] of longest)
+          if (from.test(leaf.innerText)) leaf.innerText = to;
+      const title = leaves().find((e) => e.innerText === name) as HTMLElement;
+      title.innerText = "하늘빛";
+      if (!leaves().some((e) => e.innerText === tag)) {
+        const mark = document.createElement("span");
+        mark.className = "shrink-0 rounded px-1 text-[10px]";
+        mark.innerText = tag;
+        title.after(mark);
+      }
+      const out: string[] = [];
+      if (title.scrollWidth > title.clientWidth) out.push("이름 잘림");
+      const box = el.getBoundingClientRect();
+      const cells = leaves().map((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return { text: e.innerText, r: range.getBoundingClientRect() };
+      });
+      for (const [i, { text, r }] of cells.entries()) {
+        if (
+          r.left < box.left ||
+          r.right > box.right ||
+          r.top < box.top - 1 ||
+          r.bottom > box.bottom + 1
+        )
+          out.push(`밖: ${text}`);
+        for (const other of cells.slice(i + 1))
+          if (
+            r.left < other.r.right &&
+            other.r.left < r.right &&
+            Math.min(r.bottom, other.r.bottom) - Math.max(r.top, other.r.top) >
+              6
+          )
+            out.push(`겹침: ${text}·${other.text}`);
+      }
+      el.remove();
+      return out;
+    },
+    { name, tag },
+  );
+}
+
+for (const [path, game, start, tag] of [
+  ["/mighty", "마이티", /나홀로 마이티/, "선"],
+  ["/hearts", "하트", /나홀로 하트/, "✓"],
+  ["/onecard", "원카드", /나홀로 원카드/, ""],
+] as const)
+  test(
+    `${game}: 좁은 휴대폰과 눕힌 휴대폰에서 남의 이름표 글이 이름표 밖으로 나가거나 겹치지 않는다`,
+    {
+      tag: "@only-phone-portrait",
+    },
+    async ({ page }, info) => {
+      await open(page, path, start);
+      if (game === "마이티") await toMyTurn(page);
+      const names = ["민준", "서연", "지호"];
+      for (const [width, height] of [
+        [320, 568],
+        [320, 640],
+        [740, 360],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        // 새 크기로 놓고, 놓는 동안 가린 판이 다시 다 보일 때까지 기다린다(`useRelayoutFade`)
+        await expect
+          .poll(() =>
+            barOf(page).evaluate((el) => {
+              let shown = 1;
+              for (let e: Element | null = el; e; e = e.parentElement)
+                shown = Math.min(shown, Number(getComputedStyle(e).opacity));
+              return [el.getBoundingClientRect().width, shown];
+            }),
+          )
+          .toEqual([width - 16, 1]);
+        for (const name of names) {
+          const plate = plateOf(page, name);
+          await expect(plate).toContainText(/\d+장/);
+          expect(
+            await seatSpills(plate, name, tag),
+            `${width}×${height} ${name}`,
+          ).toEqual([]);
+        }
+        await page.screenshot({
+          path: info.outputPath(`plates-${width}x${height}.png`),
+        });
+      }
+    },
+  );
+
+test(
+  "원카드: 가장 좁은 휴대폰에서 기권을 묻는 단추 글이 끊기지 않고, 다섯 명 판 끝 상자가 굴리지 않아도 다 보인다",
+  {
+    tag: "@only-phone-portrait",
+  },
+  async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await prepareFast(page);
+    await page.goto("/onecard?seed=10");
+    await page.getByRole("button", { name: "옵션" }).click();
+    await page.getByRole("button", { name: "5명", exact: true }).click();
+    await page.getByRole("button", { name: "처음으로" }).click();
+    await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+    await expect(page.getByText(/낼 카드를 누르세요/)).toBeVisible();
+    await page.getByRole("button", { name: "기권", exact: true }).click();
+    for (const name of ["기권하기", "계속하기"])
+      expect(
+        await page.getByRole("button", { name }).evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set([...range.getClientRects()].map((r) => r.top)).size;
+        }),
+        `「${name}」 글의 줄 수`,
+      ).toBe(1);
+    await page.screenshot({ path: info.outputPath("resign.png") });
+    await page.getByRole("button", { name: "기권하기" }).click();
+    const table = page.getByRole("table", { name: "순위표" });
+    await fastForwardUntil(page, async () => (await table.count()) > 0);
+    const panel = page.locator(".panel").filter({ has: table });
+    await page.screenshot({ path: info.outputPath("onecard-end.png") });
+    expect(
+      await panel.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBe(0);
   },
 );
 
