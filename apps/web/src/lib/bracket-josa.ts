@@ -216,7 +216,7 @@ export function formulaRanges(text: string): [number, number][] {
 }
 
 /**
- * 줄바꿈 없이 묶을 자리 전부:닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
+ * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
  * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`), 한글 사이 붙임표(`hyphenRanges`),
  * 카드 무늬와 뒤 끗수·조사(`suitRanges`), 숫자 셈식(`formulaRanges`). 같은 낱말에 둘 다 있으면
  * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 셈식 말고는 모두 한 낱말(빈칸 사이) 안이고 셈식 묶음은 낱말
