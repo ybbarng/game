@@ -188,7 +188,6 @@ async function finishRecordLesson(
   await page.goto(path);
   await page.getByRole("button", { name: learn }).click();
   await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
-  const firstQuiz = lesson.steps.findIndex((s) => s.kind === "quiz");
   let suitsChecked = 0;
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
@@ -231,11 +230,10 @@ async function finishRecordLesson(
         .click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await recordFits(page, `${what} 풀이`);
-      if (i === firstQuiz)
-        await page.screenshot({
-          path: `test-results/${lesson.id}-solved-${project}.png`,
-          fullPage: true,
-        });
+      await page.screenshot({
+        path: `test-results/${lesson.id}-${String(i + 1).padStart(2, "0")}-solved-${project}.png`,
+        fullPage: true,
+      });
     }
     await next(page);
   }
