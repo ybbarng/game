@@ -14,8 +14,8 @@ export function auditChatText(
 ): string {
   if (ok)
     return unchecked
-      ? `${who} — 문제없음 ✓ (확인 못 함: ${unchecked})`
-      : `${who} — 문제없음 ✓`;
+      ? `${who} — 문제없음\u00a0✓ (확인 못 함: ${unchecked})`
+      : `${who} — 문제없음\u00a0✓`;
   return own
     ? `${who} — 실패 ⚠ ${reason ?? ""}`
     : `${who}의 주장 — 실패 ⚠ ${reason ?? ""} (내 검증과 따로 봐요)`;

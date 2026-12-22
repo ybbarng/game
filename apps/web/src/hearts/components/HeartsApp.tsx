@@ -26,6 +26,7 @@ import { useHeartsTutorialProgress } from "@/tutorial/progress";
 
 import { HEARTS_LEVELS } from "../bots";
 import { heartsRoom } from "../online";
+import { HEARTS_OPTION_CHOICES } from "../option-choices";
 import { endHeartsSession } from "../session";
 import { heartsRules, useHeartsSettings } from "../settings";
 import { clearHearts, type HeartsSaved, loadHearts, useHearts } from "../store";
@@ -203,10 +204,6 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
   const rules = heartsRules(ruleCode);
   const update = (patch: Partial<HeartsRules>) =>
     setRuleCode(encodeHeartsRules({ ...rules, ...patch }));
-  const onOff = [
-    { value: true, label: "켜기" },
-    { value: false, label: "끄기" },
-  ] as const;
 
   return (
     <SubScreen title="하트 옵션" onBack={onBack} bg={HEARTS_BG}>
@@ -235,11 +232,7 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         <span className="text-xs opacity-70">카드 넘기기</span>
         <Chips
           value={rules.passing}
-          options={[
-            { value: "cycle", label: "왼·오른·맞은편·안 넘김" },
-            { value: "left", label: "늘 왼쪽" },
-            { value: "none", label: "안 넘김" },
-          ]}
+          options={HEARTS_OPTION_CHOICES.passing}
           onChange={(passing) => update({ passing })}
         />
         <span className="text-xs opacity-70">
@@ -247,11 +240,7 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         </span>
         <Chips
           value={rules.moon}
-          options={[
-            { value: "others", label: "다른 사람 +26" },
-            { value: "self", label: "내 점수 −26" },
-            { value: "off", label: "없음" },
-          ]}
+          options={HEARTS_OPTION_CHOICES.moon}
           onChange={(moon) => update({ moon })}
         />
         <span className="text-xs opacity-70">
@@ -259,7 +248,7 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         </span>
         <Chips
           value={rules.heartsBreak}
-          options={onOff}
+          options={HEARTS_OPTION_CHOICES.heartsBreak}
           onChange={(heartsBreak) => update({ heartsBreak })}
         />
         <span className="text-xs opacity-70">
@@ -267,7 +256,7 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         </span>
         <Chips
           value={rules.queenBreaksHearts}
-          options={onOff}
+          options={HEARTS_OPTION_CHOICES.queenBreaksHearts}
           onChange={(queenBreaksHearts) => update({ queenBreaksHearts })}
         />
         <span className="text-xs opacity-70">
@@ -275,7 +264,7 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         </span>
         <Chips
           value={rules.firstTrickPoints}
-          options={onOff}
+          options={HEARTS_OPTION_CHOICES.firstTrickPoints}
           onChange={(firstTrickPoints) => update({ firstTrickPoints })}
         />
         <span className="text-xs opacity-70">
@@ -283,16 +272,13 @@ function HeartsOptions({ onBack }: { onBack: () => void }) {
         </span>
         <Chips
           value={rules.jackOfDiamonds}
-          options={onOff}
+          options={HEARTS_OPTION_CHOICES.jackOfDiamonds}
           onChange={(jackOfDiamonds) => update({ jackOfDiamonds })}
         />
         <span className="text-xs opacity-70">게임이 끝나는 점수</span>
         <Chips
           value={rules.endScore}
-          options={[50, 100, 150].map((v) => ({
-            value: v,
-            label: `${v}점`,
-          }))}
+          options={HEARTS_OPTION_CHOICES.endScore}
           onChange={(endScore) => update({ endScore })}
         />
       </Section>

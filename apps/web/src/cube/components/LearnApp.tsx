@@ -705,7 +705,9 @@ function LessonView({
               onClick={() => setProgress(markLessonDone(lesson.id))}
               className="min-h-11 rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-black text-sm"
             >
-              {progress.lessons[lesson.id]?.done ? "끝낸 강 ✓" : "강 끝내기"}
+              {progress.lessons[lesson.id]?.done
+                ? "끝낸 강\u00a0✓"
+                : "강 끝내기"}
             </button>
             {lesson.drill && (
               <a

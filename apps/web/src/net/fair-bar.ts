@@ -168,6 +168,6 @@ export function announceRoundVerified(): void {
     id: randomId(8),
     seat: -1,
     name: "검증",
-    text: "이번 판을 진짜 카드로 다시 계산했어요 — 문제없음 ✓",
+    text: "이번 판을 진짜 카드로 다시 계산했어요 — 문제없음\u00a0✓",
   });
 }

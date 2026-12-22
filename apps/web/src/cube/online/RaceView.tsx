@@ -1261,7 +1261,7 @@ function ResultBox({
                 botChecks[id] === null
                   ? "컴퓨터 계획 확인 못 함(다른 버전)"
                   : botChecks[id]
-                    ? "컴퓨터 계획 확인 ✓"
+                    ? "컴퓨터 계획 확인\u00a0✓"
                     : "컴퓨터 계획과 다름 ⚠",
               );
             return (
