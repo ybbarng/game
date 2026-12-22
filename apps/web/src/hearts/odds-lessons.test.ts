@@ -545,6 +545,36 @@ describe("설명 글의 수", () => {
       (["C", "D"] as const).map((s) => inSuit(e.l.unseen, s).length),
     ).toEqual([4, 2]);
     expect([e.l.voids, e.l.kept]).toEqual([[], []]);
+    // 위에서 확인한 수가 글에도 그대로 적혀 있다
+    const said: [string, string[]][] = [
+      [
+        "못 본 카드가 누구에게 있을까",
+        [
+          "11턴이고 지호가 ♥10으로",
+          "민준과 서연은 3장씩, 지호는 2장",
+          "못 본 카드 8장이 있을 곳은 모두 8칸",
+        ],
+      ],
+      [
+        "넘긴 카드가 차지한 칸",
+        [
+          "세 사람이 4장씩, 모두 12장",
+          "◆K와 ◆Q는 지호 손",
+          "지호의 남은 칸은 2칸",
+          "모르는 카드는 10장",
+        ],
+      ],
+      ["없는 무늬를 알 때", ["8턴을 시작하기 전", "세 사람이 6장씩"]],
+      ["손이 다른 무늬로 찬 사람", ["못 본 카드 18장에서 ◆ 4장을 빼면 14장"]],
+      [
+        "♠Q를 낼 수밖에 없을 때",
+        ["세 사람이 9장씩, 모두 27칸", "못 본 ♠는 ♠J와 ♠K"],
+      ],
+      ["♠Q가 버려지지 않을 카드 고르기", ["못 본 ♣는 4장, ◆는 2장"]],
+    ];
+    expect(sceneOf(empty).record.tricks).toHaveLength(7);
+    for (const [title, parts] of said)
+      for (const part of parts) expect(body(title)).toContain(part);
   });
 
   it("경우 쪽: 조합 수가 늘어놓은 것과 같다", () => {
