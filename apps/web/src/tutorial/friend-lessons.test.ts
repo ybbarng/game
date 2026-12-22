@@ -48,6 +48,7 @@ import {
   guessMissesEnough,
   optionShortcutFaults,
 } from "./option-shortcuts";
+import { percentPairPicks } from "./percent-pairs-suite";
 import { missedFollows } from "./trick-record";
 import { jokerDenials, OTHERS } from "./void-quiz";
 
@@ -291,6 +292,8 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     q.step.ordered
       ? [q.step.options[index(q.step.options.length)] as string]
       : null;
+  const pair = (side: "small" | "large") => (q: Quiz) =>
+    q.step.ordered ? percentPairPicks(q.step.options, side) : null;
   /** 점수 카드를 주공에게 가장 많이 낸 사람 */
   const giver = (q: Quiz) => {
     const n = OTHERS.map(
@@ -330,6 +333,8 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
     "가운데 값": at((n) => Math.floor((n - 1) / 2)),
     "둘째로 큰 값": at((n) => n - 2),
     "가장 큰 값": at((n) => n - 1),
+    "더해서 100%가 되는 짝의 작은 쪽": pair("small"),
+    "더해서 100%가 되는 짝의 큰 쪽": pair("large"),
     "점수 카드를 가장 많이 낸 사람": person(giver),
     "주공 바로 뒤에 앉은 사람": person(next),
     "알 수 없다고 답한다": always(VERDICT_TEXT.unsure),

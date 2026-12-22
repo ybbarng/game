@@ -353,6 +353,12 @@ export const FRIEND_PROBLEMS = {
       concept: "size",
       tells: ["called"],
       asked: { kind: "share", seat: 4 },
+      // 더해서 100%가 되는 짝이 없고, 정답 순위가 다른 두 확률 문제와 다르게 한다
+      leave: [
+        "프렌드가 아닐 확률을 답한다",
+        "한 장을 못 본 카드 장수로 나눈다",
+        "묻은 3장의 칸도 넣는다",
+      ],
       game: {
         hands: [
           "C9 H5 C3 C10 S7 H9 S9 H2 C2 CK",
