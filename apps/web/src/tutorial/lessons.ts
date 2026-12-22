@@ -16,6 +16,7 @@ import {
   FRIEND_QUIZZES,
 } from "./basics";
 import { countLesson } from "./count-lessons";
+import { ruffLesson } from "./ruff-lessons";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -558,7 +559,9 @@ export const LESSONS: readonly Lesson[] = [
       },
     ],
   },
-  // 여기부터 중급(docs/60-curriculum-mighty.md)
+  // 초급 5(docs/60-curriculum-mighty.md)
+  ruffLesson(),
+  // 여기부터 중급
   countLesson(),
   voidLesson(),
 ];
