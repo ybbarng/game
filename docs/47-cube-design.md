@@ -1796,7 +1796,7 @@ apps/cubie/build.sh && CUBIE_DEBUG=1 apps/cubie/Cubie.app/Contents/MacOS/Cubie  
 
 첫 화면 맨 위의 칸 하나. 저장 형식을 새로 만들지 않고 이미 있는 저장소를 읽는다(`cube/nav/next-step.ts`, 순수 함수 + 시험).
 
-강의·강 이름은 가벼운 목록 `cube/nav/course-lines.json`에서 읽는다(2026-12-22). 강 글을 모두 만드는 `learn/courses.ts`를 부르면 첫 화면이 열릴 때 멈춘다. 목록은 강의 자료에서 만든 것이라, 강의를 고쳐 `course-lines.test.ts`가 실패하면 그 시험이 알려 주는 명령으로 다시 쓴다.
+강의·강 이름은 가벼운 목록 `cube/nav/course-lines.json`에서 읽는다(2026-12-22). 강 글을 모두 만드는 `learn/courses.ts`를 부르면 첫 화면이 열릴 때 멈춘다. 이름만 쓰는 큐브의 기초 화면도 같은 목록을 쓴다(`cube/nav/basics.ts`). 목록은 강의 자료에서 만든 것이라, 강의를 고쳐 `course-lines.test.ts`가 실패하면 그 시험이 알려 주는 명령으로 다시 쓴다.
 
 | 차례 | 조건(앞 것이 아니면 다음) | 권하는 칸 |
 |---|---|---|
@@ -2811,7 +2811,7 @@ HQ가 정함. 3×3 지도에서 루를 뺀 해법이 모두 「아래 두 층」
 
 **옮긴 강과 진도.** 해법 강의의 첫 조각 강 넷을 강 id 그대로 큐브의 기초 과정으로 옮겼다(16-27에서 3×3 기초를 뗄 때와 같은 방식, 저장 키·진도 그대로).
 
-| 크기 탭 | 기초 과정 id(`courses.ts` `BASICS_BY_SIZE`) | 강 | 이어 읽는 해법 강의(`continues`) | 다음 강 |
+| 크기 탭 | 기초 과정 id(`nav/basics.ts` `BASICS_IDS_BY_SIZE`) | 강 | 이어 읽는 해법 강의(`continues`) | 다음 강 |
 |---|---|---|---|---|
 | 2×2 | `cube-basics-222` | `222-pieces` 「2×2의 조각」 | `222-beginner` | `222-intro` |
 | 2×2 | `cube-basics-222-from333` | `222-from333-corners` 「3×3에서 2×2로」 | `222-from333` | 그 강의 단계 지도 강 |
