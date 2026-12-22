@@ -1,10 +1,11 @@
+import { LESSONS } from "../src/components/learn/LearnPage";
 import { expect, test } from "./test";
 
 test("보안 배우기: 장난감 체험과 퀴즈가 돌아간다", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/learn");
-  await expect(page.getByText("0/14단원")).toBeVisible();
+  await expect(page.getByText(`0/${LESSONS.length}단원`)).toBeVisible();
   // 교환 가능한 자물쇠: 잠근 순서와 상관없이 같다.
   await expect(page.getByText(/✓ 지수끼리 곱해지므로/)).toBeVisible();
   // 이차잉여 누출: 잘못된 방식은 판정으로 빨강을 다 맞힌다.
@@ -35,7 +36,7 @@ test("보안 배우기: 장난감 체험과 퀴즈가 돌아간다", async ({ pa
   await page
     .getByRole("button", { name: "자기 자리에서 보이는 정보만 있습니다" })
     .click();
-  await expect(page.getByText("1/14단원")).toBeVisible();
+  await expect(page.getByText(`1/${LESSONS.length}단원`)).toBeVisible();
   // 심화: ElGamal 다시 감싸기 뒤에도 둘 다 풀면 원래 카드(♠A = 4)가 나온다.
   await page.getByRole("button", { name: /다시 감싸기/ }).click();
   await page.getByRole("button", { name: /다시 감싸기/ }).click();

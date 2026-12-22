@@ -16,6 +16,7 @@ import legacy from "../../../packages/yut-engine/src/legacy-y1.fixture.json" wit
   type: "json",
 };
 import { FLAT_ROLL_MS } from "../src/yut/components/toss-timing";
+import { YUT_LESSONS } from "../src/yut/tutorial";
 import { DISTANCE_QUIZZES } from "../src/yut/tutorial-odds";
 import { RISK_QUIZZES } from "../src/yut/tutorial-risk";
 import { useTestSpeed } from "./fast";
@@ -426,7 +427,7 @@ test(
     };
     await page.goto("/yut");
     await page.getByRole("button", { name: /윷놀이 배우기/ }).click();
-    await expect(page.getByText("0/7")).toBeVisible();
+    await expect(page.getByText(`0/${YUT_LESSONS.length}`)).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 → 새 말 내보내기 미션
     await page.getByRole("button", { name: /윷놀이는 어떤 게임/ }).click();
@@ -448,7 +449,7 @@ test(
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/7")).toBeVisible();
+    await expect(page.getByText(`1/${YUT_LESSONS.length}`)).toBeVisible();
 
     // 2단원: 걸을 먼저 쓰면 모를 지나쳐 실패, 개 → 걸 순서로 다시 하면 성공
     await page.getByRole("button", { name: /지름길/ }).click();
@@ -473,7 +474,9 @@ test(
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/yut");
-    await expect(page.getByText("1/7 단원 마침")).toBeVisible();
+    await expect(
+      page.getByText(`1/${YUT_LESSONS.length} 단원 마침`),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );

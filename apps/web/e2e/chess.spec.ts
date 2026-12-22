@@ -1,7 +1,23 @@
+import { ENDGAME_SETS } from "../src/chess/endgame";
+import { CHESS_OPENING_SETS } from "../src/chess/openings";
+import { CHESS_PUZZLE_SETS } from "../src/chess/puzzles";
+import { READING_SETS } from "../src/chess/reading";
+import { CHESS_LESSONS } from "../src/chess/tutorial";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
+import { setSize } from "./set-size";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
+
+/** 이름이 `title`인 문제 묶음의 문제 수 */
+const puzzleCount = (title: string) =>
+  setSize(CHESS_PUZZLE_SETS, title, (s) => s.puzzles);
+/** 이름이 `title`인 오프닝 묶음의 수순 수 */
+const openingCount = (title: string) =>
+  setSize(CHESS_OPENING_SETS, title, (s) => s.lines);
+/** 이름이 `title`인 끝내기 연습 묶음의 연습 수 */
+const drillCount = (title: string) =>
+  setSize(ENDGAME_SETS, title, (s) => s.drills);
 
 const board = (page: Page) => page.getByRole("img", { name: /체스판/ });
 const pieces = (page: Page) => page.locator("[data-piece]");
@@ -168,7 +184,7 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/chess");
     await page.getByRole("button", { name: /체스 배우기/ }).click();
-    await expect(page.getByText("0/9")).toBeVisible();
+    await expect(page.getByText(`0/${CHESS_LESSONS.length}`)).toBeVisible();
     // 첫 단원: 설명 둘 → 퀴즈 → 미션(룩으로 폰 잡기)
     await page.getByRole("button", { name: /체스는 어떤 게임/ }).click();
     await expect(board(page)).toBeVisible();
@@ -468,7 +484,8 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "중반");
     const mate1 = page.getByRole("region", { name: "한 수 메이트" });
-    await expect(mate1.getByText("0/12")).toBeVisible();
+    const mate1Count = puzzleCount("한 수 메이트");
+    await expect(mate1.getByText(`0/${mate1Count}`)).toBeVisible();
     await mate1.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "한 수로 체크메이트하세요.",
@@ -491,9 +508,9 @@ test(
     await expect(page.getByText("룩을 b8로(Rb8#): 체크!")).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-puzzle.png") });
     await page.getByRole("button", { name: "다음 문제" }).click();
-    await expect(page.getByText("한 수 메이트 2/12")).toBeVisible();
+    await expect(page.getByText(`한 수 메이트 2/${mate1Count}`)).toBeVisible();
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(mate1.getByText("1/12")).toBeVisible();
+    await expect(mate1.getByText(`1/${mate1Count}`)).toBeVisible();
     await expect(
       mate1.getByRole("button", { name: "한 수 메이트 1번 (풂)" }),
     ).toBeVisible();
@@ -511,7 +528,8 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "중반");
     const fork = page.getByRole("region", { name: "포크" });
-    await expect(fork.getByText("0/8")).toBeVisible();
+    const forkCount = puzzleCount("포크");
+    await expect(fork.getByText(`0/${forkCount}`)).toBeVisible();
     await fork.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "한 기물로 두 곳을 함께 노려 기물을 얻으세요(포크).",
@@ -536,7 +554,7 @@ test(
     await expect(page.getByText(/함께 노려요\(포크\)/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("chess-fork.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(fork.getByText("1/8")).toBeVisible();
+    await expect(fork.getByText(`1/${forkCount}`)).toBeVisible();
   },
 );
 
@@ -812,7 +830,8 @@ test("체스 판 읽기: 처음 연 묶음은 설명부터 보이고, 퀴즈는 
   await page.getByRole("button", { name: "다음 문제" }).click();
   await expect(status).toHaveText("흑 폰 가운데 외톨이 폰을 누르세요.");
   await expect(page.getByRole("region", { name: "설명" })).toHaveCount(0);
-  await expect(page.getByText("폰 구조 낱말 2/10")).toBeVisible();
+  const total = setSize(READING_SETS, "폰 구조 낱말", (s) => s.quizzes);
+  await expect(page.getByText(`폰 구조 낱말 2/${total}`)).toBeVisible();
 });
 
 test("체스 끝내기 연습: 묶음에서 연습 하나라도 해 봤으면 다음 연습은 방법 읽기 없이 바로 연다", async ({
@@ -840,7 +859,9 @@ test("체스 끝내기 연습: 묶음에서 연습 하나라도 해 봤으면 �
   await expect(page.getByRole("status")).toHaveText(
     "흑 킹을 25수 안에 메이트하세요. 지금 1수째예요.",
   );
-  await expect(page.getByText("퀸으로 메이트 2/3")).toBeVisible();
+  await expect(
+    page.getByText(`퀸으로 메이트 2/${drillCount("퀸으로 메이트")}`),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "방법" })).toHaveCount(0);
 });
 
@@ -852,7 +873,8 @@ test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하�
   await page.getByRole("button", { name: /체스 배우기/ }).click();
   await page.getByRole("button", { name: /수 배우기/ }).click();
   const set = page.getByRole("region", { name: "입문 오프닝" });
-  await expect(set.getByText("0/6")).toBeVisible();
+  const total = openingCount("입문 오프닝");
+  await expect(set.getByText(`0/${total}`)).toBeVisible();
   await set
     .getByRole("button", { name: "런던 시스템 · 백", exact: true })
     .click();
@@ -887,7 +909,7 @@ test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하�
   await expect(page.getByTestId("line-moves")).toContainText("5. c3 Nc6");
   await page.screenshot({ path: info.outputPath("chess-line.png") });
   await page.getByRole("button", { name: "← 목록" }).click();
-  await expect(set.getByText("1/6")).toBeVisible();
+  await expect(set.getByText(`1/${total}`)).toBeVisible();
   await expect(
     set.getByRole("button", { name: "런던 시스템 · 백 (끝냄)", exact: true }),
   ).toBeVisible();
@@ -897,7 +919,9 @@ test("체스 오프닝 수순: 수순에 없는 수는 두지 않고 안내하�
     .getByRole("region", { name: "초급 오프닝" })
     .getByRole("button", { name: "카로칸 디펜스 · 흑", exact: true })
     .click();
-  await expect(page.getByText("초급 오프닝 3/12")).toBeVisible();
+  await expect(
+    page.getByText(`초급 오프닝 3/${openingCount("초급 오프닝")}`),
+  ).toBeVisible();
   await expect(board(page)).toHaveAttribute("data-flipped", /.*/);
   await expect(page.locator('[data-square="e4"][data-piece="wP"]')).toHaveCount(
     1,
@@ -1206,7 +1230,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "중반");
     const mate3 = page.getByRole("region", { name: "세 수 메이트" });
-    await expect(mate3.getByText("0/14")).toBeVisible();
+    await expect(
+      mate3.getByText(`0/${puzzleCount("세 수 메이트")}`),
+    ).toBeVisible();
     await mate3.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "세 수 만에 메이트: 첫 수를 두세요.",
@@ -1276,7 +1302,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const queen = page.getByRole("region", { name: "퀸으로 메이트" });
-    await expect(queen.getByText("0/3")).toBeVisible();
+    await expect(
+      queen.getByText(`0/${drillCount("퀸으로 메이트")}`),
+    ).toBeVisible();
     await queen.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 낱말 → 늘 지킬 것 → 방법 → 그림
@@ -1343,7 +1371,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const ladder = page.getByRole("region", { name: "룩 둘로 사다리 메이트" });
-    await expect(ladder.getByText("0/3")).toBeVisible();
+    await expect(
+      ladder.getByText(`0/${drillCount("룩 둘로 사다리 메이트")}`),
+    ).toBeVisible();
     await ladder.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 줄 이름 → 밀기(그림의 초록 고리) → … → 연습
@@ -1410,7 +1440,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const bn = page.getByRole("region", { name: "비숍과 나이트로 메이트" });
-    await expect(bn.getByText("0/5")).toBeVisible();
+    await expect(
+      bn.getByText(`0/${drillCount("비숍과 나이트로 메이트")}`),
+    ).toBeVisible();
     await bn.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 비숍 색 구석 → 늘 지킬 것 → 가운데에서 구석 둘레로(다섯 쪽) → W 기동 → 세 단계 → …
@@ -1622,7 +1654,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const pawn = page.getByRole("region", { name: "폰을 퀸으로 만들기" });
-    await expect(pawn.getByText("0/3")).toBeVisible();
+    await expect(
+      pawn.getByText(`0/${drillCount("폰을 퀸으로 만들기")}`),
+    ).toBeVisible();
     await pawn.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 폰의 사각형(그림의 초록 고리) → … → 연습
@@ -1682,7 +1716,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const rook = page.getByRole("region", { name: "루세나 자리에서 이기기" });
-    await expect(rook.getByText("0/3")).toBeVisible();
+    await expect(
+      rook.getByText(`0/${drillCount("루세나 자리에서 이기기")}`),
+    ).toBeVisible();
     await rook.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 루세나 자리 → 자르는 세로줄 → 다리 놓기 → 늘 지킬 것 → 방법 → 그림 다섯(둘째 킹 나가기, 초록 고리) → 연습
@@ -1755,7 +1791,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const rook = page.getByRole("region", { name: "필리도르 자리에서 비기기" });
-    await expect(rook.getByText("0/3")).toBeVisible();
+    await expect(
+      rook.getByText(`0/${drillCount("필리도르 자리에서 비기기")}`),
+    ).toBeVisible();
     await rook.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 타라시 규칙 → 필리도르 자리 → 셋째 줄에서 기다리기(그림의 초록 고리) → … → 연습
@@ -1823,7 +1861,9 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "중반");
     const set = page.getByRole("region", { name: "빗나가게 하기" });
-    await expect(set.getByText("0/8")).toBeVisible();
+    await expect(
+      set.getByText(`0/${puzzleCount("빗나가게 하기")}`),
+    ).toBeVisible();
     await set.getByRole("button", { name: "풀기 시작" }).click();
     const status = page.getByRole("status");
     await expect(status).toHaveText("두 수 만에 메이트: 첫 수를 두세요.");
@@ -1851,7 +1891,7 @@ test("체스 수 배우기: 과부하는 혼자서 두 기물을 지키는 흑 �
   await page.getByRole("button", { name: /수 배우기/ }).click();
   await studyUnit(page, "중반");
   const set = page.getByRole("region", { name: "과부하" });
-  await expect(set.getByText("0/8")).toBeVisible();
+  await expect(set.getByText(`0/${puzzleCount("과부하")}`)).toBeVisible();
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
@@ -1886,7 +1926,7 @@ test("체스 수 배우기: 갇힌 기물은 도망칠 곳이 없는 흑 기물�
   await page.getByRole("button", { name: /수 배우기/ }).click();
   await studyUnit(page, "중반");
   const set = page.getByRole("region", { name: "갇힌 기물" });
-  await expect(set.getByText("0/8")).toBeVisible();
+  await expect(set.getByText(`0/${puzzleCount("갇힌 기물")}`)).toBeVisible();
   await set.getByRole("button", { name: "풀기 시작" }).click();
   const status = page.getByRole("status");
   await expect(status).toHaveText(
@@ -1930,7 +1970,7 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const qp = page.getByRole("region", { name: "퀸 대 폰", exact: true });
-    await expect(qp.getByText("0/4")).toBeVisible();
+    await expect(qp.getByText(`0/${drillCount("퀸 대 폰")}`)).toBeVisible();
     await qp.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 폰 세로줄 넷 → 방법 → 가운데 폰 수순(세 쪽) → …
@@ -2023,7 +2063,7 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await studyUnit(page, "종반");
     const rp = page.getByRole("region", { name: "룩 대 폰", exact: true });
-    await expect(rp.getByText("0/3")).toBeVisible();
+    await expect(rp.getByText(`0/${drillCount("룩 대 폰")}`)).toBeVisible();
     await rp.getByRole("button", { name: "풀기 시작" }).click();
 
     // 처음 여는 연습은 단원부터: 맥락 → 네 갈래 → 방법 → 경주 둘 → 자르기 → 비기는 판 → 나이트 승급

@@ -146,7 +146,9 @@ test(
     await expect(page.getByText("5승 2패 0무")).toBeVisible();
 
     // 업적은 기간과 상관없이 모든 기록으로: 첫 승·3연승·5연승·친구와 첫 승
-    await expect(page.getByRole("heading", { name: "업적 4/9" })).toBeVisible();
+    const total = await page.locator("[data-achievement]").count();
+    const earned = page.getByRole("heading", { name: `업적 4/${total}` });
+    await expect(earned).toBeVisible();
     for (const id of ["first-win", "streak-3", "streak-5", "online-win"])
       await expect(page.locator(`[data-achievement="${id}"]`)).toHaveAttribute(
         "data-earned",
@@ -167,7 +169,7 @@ test(
       period.getByRole("button", { name: "최근 7일" }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("5승 0패 0무")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "업적 4/9" })).toBeVisible();
+    await expect(earned).toBeVisible();
     await page.screenshot({
       path: info.outputPath("profile-week.png"),
       fullPage: true,

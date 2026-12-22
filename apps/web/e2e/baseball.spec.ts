@@ -1,3 +1,4 @@
+import { BASEBALL_LESSONS } from "../src/baseball/tutorial";
 import { useTestSpeed } from "./fast";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
@@ -587,7 +588,7 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/baseball");
     await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
-    await expect(page.getByText("0/5")).toBeVisible();
+    await expect(page.getByText(`0/${BASEBALL_LESSONS.length}`)).toBeVisible();
 
     // 1단원: 설명 둘 → 퀴즈 → 하나 남은 수 미션
     await page.getByRole("button", { name: /숫자야구는 어떤 게임/ }).click();
@@ -606,7 +607,7 @@ test(
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/5")).toBeVisible();
+    await expect(page.getByText(`1/${BASEBALL_LESSONS.length}`)).toBeVisible();
 
     // 2단원: 자리를 틀리면 실패, 다시 해서 맞히면 성공
     await page.getByRole("button", { name: /아웃으로 숫자 지우기/ }).click();
@@ -636,7 +637,9 @@ test(
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/baseball");
-    await expect(page.getByText("1/5 단원 마침")).toBeVisible();
+    await expect(
+      page.getByText(`1/${BASEBALL_LESSONS.length} 단원 마침`),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
