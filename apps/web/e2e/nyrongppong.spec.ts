@@ -1,11 +1,29 @@
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import {
+  expect,
+  fastForwardUntil,
+  leaveOnline,
+  type Page,
+  ready,
+  test,
+} from "./test";
 
 /*
  * 나이롱뽕 화면 시험(docs/30 8절). 혼자 하기는 `?seed=`로 패를 정한다.
  * 뽕 응답 창 시간은 Playwright `page.clock`으로 옮겨, 기기 속도와 상관없이 같은 순간에 끝나게 한다.
  */
 
+/** 컴퓨터가 한 번 행동하기 전에 쉬는 시간(`src/nyrongppong/store.ts`) */
+const BOT_PACE_MS = 450;
+/** 온라인에서 버릴 때마다 모두 기다리는 뽕 응답 창(`src/nyrongppong/settings.ts` `ONLINE_CALL_SECONDS`) */
+const CALL_WINDOW_MS = 3_000;
+
 const status = (page: Page) => page.getByRole("status").first();
+/**
+ * 지금 상태 줄 글(없으면 빈 글). 판이 끝나면 가운데 결과 띠가 사라질 때까지 상태 줄이 없는데, `textContent()`는 생길 때까지
+ * 실제 시간으로 기다려 시계를 감을 수 없다
+ */
+const statusText = async (page: Page) =>
+  (await status(page).allTextContents())[0] ?? "";
 const hand = (page: Page) => page.getByRole("region", { name: "내 손패" });
 const ppong = (page: Page) =>
   page.getByRole("button", { name: "뽕!", exact: true });
@@ -30,12 +48,11 @@ async function choose(
 /** 지금 내가 할 수 있는 일이 있나(단추나 버릴 차례) */
 async function actionable(page: Page): Promise<boolean> {
   // 암호화방은 뽕한 적이 있으면 스톱할 수 없어도 "한 장 가져오기"를 묻는다.
-  for (const name of ["뽕!", "스톱", "다음 판", "한 장 가져오기"])
-    if (await page.getByRole("button", { name, exact: true }).isVisible())
-      return true;
-  if (await page.getByRole("button", { name: /^약 내기/ }).isVisible())
-    return true;
-  const text = (await status(page).textContent()) ?? "";
+  const button = page.getByRole("button", {
+    name: /^(뽕!|스톱|다음 판|한 장 가져오기)$|^약 내기/,
+  });
+  if (await button.first().isVisible()) return true;
+  const text = await statusText(page);
   return /버릴 카드|한 장 더 버리세요|약이 됐어요/.test(text);
 }
 
@@ -77,19 +94,21 @@ async function actOnce(page: Page, touch: boolean): Promise<void> {
   });
 }
 
-/** `done`이 참이 될 때까지 내 차례마다 한다 */
+/**
+ * `done`이 참이 될 때까지 내 차례마다 한다. 컴퓨터가 한 번 행동하기 전에 쉬는 시간(`BOT_PACE_MS`)은 실제로 기다리지 않고
+ * 가짜 시계로 건너뛴다(페이지를 열기 전에 `page.clock.install()`을 부른다)
+ */
 async function playUntil(
   page: Page,
   touch: boolean,
   done: () => Promise<boolean>,
 ): Promise<void> {
   for (let i = 0; i < 400; i++) {
-    await expect
-      .poll(async () => (await done()) || (await actionable(page)), {
-        timeout: 30_000,
-        intervals: [50],
-      })
-      .toBe(true);
+    await fastForwardUntil(
+      page,
+      async () => (await done()) || (await actionable(page)),
+      { step: BOT_PACE_MS },
+    );
     if (await done()) return;
     await actOnce(page, touch);
   }
@@ -97,7 +116,7 @@ async function playUntil(
 }
 
 const gameOver = (page: Page) => async () =>
-  ((await status(page).textContent()) ?? "").includes("게임 끝");
+  (await statusText(page)).includes("게임 끝");
 
 async function noOverflow(page: Page) {
   const overflow = await page.evaluate(
@@ -123,6 +142,7 @@ test("나이롱뽕: 목록에서 들어가 정해진 패로 컴퓨터와 끝까�
   const touch = info.project.name.startsWith("phone");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install();
   await page.goto("/");
   await page
     .getByRole("link", { name: /나이롱뽕/ })
@@ -142,7 +162,7 @@ test("나이롱뽕: 목록에서 들어가 정해진 패로 컴퓨터와 끝까�
 
   // 내 차례가 한 번 올 때까지 하고 새로고침하면 이어하기가 있다.
   await playUntil(page, touch, async () =>
-    /버릴 카드|약이 됐어요/.test((await status(page).textContent()) ?? ""),
+    /버릴 카드|약이 됐어요/.test(await statusText(page)),
   );
   const before = await hand(page).getByRole("button").count();
   await page.reload();
@@ -150,7 +170,7 @@ test("나이롱뽕: 목록에서 들어가 정해진 패로 컴퓨터와 끝까�
   await expect(hand(page).getByRole("button")).toHaveCount(before);
 
   // 무르기: 한 장 버린 뒤 되돌리면 그 카드가 손에 돌아온다.
-  if (/버릴 카드/.test((await status(page).textContent()) ?? "")) {
+  if (/버릴 카드/.test(await statusText(page))) {
     const first = await hand(page)
       .getByRole("button")
       .first()
@@ -250,9 +270,10 @@ test(
     for (const p of [host, guest])
       p.on("pageerror", (e) => errors.push(e.message));
 
-    // 온라인은 버릴 때마다 모두 3초씩 뽕 창을 기다린다. 대국을 돌리는 방장 화면 시계를 가짜로 두고,
+    // 온라인은 버릴 때마다 모두 3초씩 뽕 창을 기다린다. 두 화면 시계를 가짜로 두고,
     // 아무도 할 일이 없을 때만 앞으로 당겨 창 기다림을 건너뛴다(정해진 시간 기다리기 없음).
     await host.clock.install();
+    await guest.clock.install();
     await host.goto("/nyrongppong?net=local");
     await choose(host, { players: 2, rounds: 1, level: "입문" });
     await host.getByRole("button", { name: /다함께 나이롱뽕/ }).click();
@@ -270,23 +291,25 @@ test(
     await expect(hand(host)).toBeVisible();
 
     // 두 화면이 번갈아 제 할 일을 한다. 게임이 끝날 때까지.
+    const over = async () =>
+      (await gameOver(host)()) && (await gameOver(guest)());
     for (let i = 0; i < 400; i++) {
-      if ((await gameOver(host)()) && (await gameOver(guest)())) break;
-      await expect
-        .poll(
-          async () => {
-            if (
-              (await actionable(host)) ||
-              (await actionable(guest)) ||
-              ((await gameOver(host)()) && (await gameOver(guest)()))
-            )
-              return true;
-            await host.clock.runFor(1_000);
-            return false;
-          },
-          { timeout: 30_000, intervals: [50] },
-        )
-        .toBe(true);
+      await fastForwardUntil(
+        host,
+        async () => {
+          if (
+            (await actionable(host)) ||
+            (await actionable(guest)) ||
+            (await over())
+          )
+            return true;
+          // 판 끝 결과 띠는 참가자 화면 시계로 사라진다
+          await guest.clock.fastForward(CALL_WINDOW_MS);
+          return false;
+        },
+        { step: CALL_WINDOW_MS },
+      );
+      if (await over()) break;
       for (const p of [host, guest])
         if (await actionable(p)) await actOnce(p, false);
     }
@@ -307,6 +330,7 @@ test(
   { tag: "@only-desktop" },
   async ({ page }, info) => {
     // 기록은 화면 크기와 상관없다
+    await page.clock.install();
     await page.goto("/nyrongppong");
     await choose(page, { players: 2, rounds: 1, level: "중수" });
     await page.goto("/nyrongppong?seed=3");
