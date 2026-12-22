@@ -18,6 +18,7 @@ import {
 
 import { cardLabel } from "@/game/terms";
 import { ME, RECORD_RULES, type RecordScene } from "./mighty-record";
+import { notIn, valueOptions } from "./record-count";
 import { higherThan, inSuit, mixedIn, playsOf } from "./trick-record";
 
 /**
@@ -79,9 +80,6 @@ function seenCards(
     ...(knows.has("buried") ? (record.buried ?? []) : []),
   ]);
 }
-
-const notIn = (cards: readonly Card[], seen: ReadonlySet<Card>) =>
-  cards.filter((c) => !seen.has(c));
 
 /** 여당이 턴에서 가져온 점수 카드 장수. 드러나지 않은 프렌드는 세지 않는다 */
 function rulingPoints({ view, record }: RecordScene, friend: boolean): number {
@@ -229,16 +227,12 @@ export function countOptions(
   scene: RecordScene,
   asked: CountAsked,
 ): { options: string[]; answer: number; ordered: boolean } {
-  const right = countValue(scene, asked);
-  const values = [
-    right,
-    ...COUNT_CONCEPTS.map((c) => countValue(scene, asked, without(c))),
-    ...COUNT_WRONG.map((w) => w.value(scene, asked)),
-  ].filter(
-    (v): v is CountValue => v !== null && (typeof v !== "number" || v >= 0),
+  return valueOptions(
+    countValue(scene, asked),
+    [
+      ...COUNT_CONCEPTS.map((c) => countValue(scene, asked, without(c))),
+      ...COUNT_WRONG.map((w) => w.value(scene, asked)),
+    ],
+    countOption,
   );
-  const ordered = typeof right === "number";
-  if (ordered) values.sort((a, b) => Number(a) - Number(b));
-  const options = [...new Set(values.map(countOption))];
-  return { options, answer: options.indexOf(countOption(right)), ordered };
 }

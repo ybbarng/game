@@ -16,13 +16,21 @@ function playNote(trick: RecordedTrick, seat: number, card: Card): string {
   return "선";
 }
 
-function CardLine({ label, cards }: { label: string; cards: readonly Card[] }) {
+function CardLine({
+  label,
+  cards,
+  penalties,
+}: {
+  label: string;
+  cards: readonly Card[];
+  penalties: readonly Card[];
+}) {
   return (
     <div className="flex items-start gap-2 text-xs" data-record-cards={label}>
       <span className="w-12 shrink-0 pt-0.5 text-white/70">{label}</span>
       <span className="flex flex-wrap gap-1">
         {cards.map((card) => (
-          <CardChip key={card} card={card} />
+          <CardChip key={card} card={card} penalty={penalties.includes(card)} />
         ))}
       </span>
     </div>
@@ -30,10 +38,11 @@ function CardLine({ label, cards }: { label: string; cards: readonly Card[] }) {
 }
 
 /**
- * 지난 턴 기록 표: 한 줄이 한 턴, 칸은 자리 순서대로 다섯 사람(나부터), 이긴 카드는 노란 테두리. 아래에 내 손과(주공이면) 묻은 카드.
- * 320px 화면에서도 다섯 칸이 한 화면에 들어온다
+ * 지난 턴 기록 표: 한 줄이 한 턴, 칸은 자리 순서대로 모든 사람(나부터), 이긴(하트는 먹은) 카드는 노란 테두리, 하트의 점수 카드는
+ * 분홍 바탕. 아래에 내 손과 묻은 카드(마이티 주공)·넘긴 카드(하트). 320px 화면에서도 다섯 칸이 한 화면에 들어온다
  */
 export function TrickRecordTable({ record }: { record: TrickRecord }) {
+  const penalties = record.penalties ?? [];
   return (
     <div
       data-trick-record
@@ -80,8 +89,16 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
                         <span className="mb-0.5 h-3.5 whitespace-nowrap text-[10px] text-white/70 leading-[14px]">
                           <SuitText text={playNote(trick, seat, play.card)} />
                         </span>
-                        <CardChip card={play.card} strong={won} />
-                        {won && <span className="sr-only">이김</span>}
+                        <CardChip
+                          card={play.card}
+                          strong={won}
+                          penalty={penalties.includes(play.card)}
+                        />
+                        {won && (
+                          <span className="sr-only">
+                            {record.wonWord ?? "이김"}
+                          </span>
+                        )}
                       </span>
                     )}
                   </td>
@@ -91,8 +108,21 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
           ))}
         </tbody>
       </table>
-      <CardLine label="내 손" cards={record.hand} />
-      {record.buried && <CardLine label="묻은 카드" cards={record.buried} />}
+      <CardLine label="내 손" cards={record.hand} penalties={penalties} />
+      {record.buried && (
+        <CardLine
+          label="묻은 카드"
+          cards={record.buried}
+          penalties={penalties}
+        />
+      )}
+      {record.passed && (
+        <CardLine
+          label="넘긴 카드"
+          cards={record.passed}
+          penalties={penalties}
+        />
+      )}
     </div>
   );
 }

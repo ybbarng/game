@@ -1,12 +1,14 @@
 import type { Locator } from "@playwright/test";
 
-/**
- * 요소의 글이 화면에서 어떻게 줄 바뀌었는지 줄마다 글로 돌려준다.
- * 글자마다 Range로 자리(getClientRects)를 재서, 윗변이 앞 글자보다 아래로 내려간 글자에서 새 줄로 본다.
- * 한국어는 CSS 기본이 글자 단위 줄바꿈이라 「끝내기를 잘 골랐어 / 요!」처럼 낱말 중간에서 끊길 수 있다.
- */
-export function renderedLines(locator: Locator): Promise<string[]> {
-  return locator.evaluate((el) => {
+/** 글이 화면에서 바뀐 줄과 요소의 글(`innerText`) */
+interface RenderedText {
+  lines: string[];
+  text: string;
+}
+
+/** 브라우저 안에서 도는 재기(`evaluate`·`evaluateAll`이 함께 쓴다). 바깥 값을 쓰지 않는다 */
+function measureLines(target: Element | Element[]): RenderedText[] {
+  return (Array.isArray(target) ? target : [target]).map((el) => {
     const lines: string[] = [];
     let line = "";
     let top: number | null = null;
@@ -32,8 +34,25 @@ export function renderedLines(locator: Locator): Promise<string[]> {
       }
     }
     lines.push(line);
-    return lines.map((l) => l.trim()).filter((l) => l.length > 0);
+    return {
+      lines: lines.map((l) => l.trim()).filter((l) => l.length > 0),
+      text: (el as HTMLElement).innerText,
+    };
   });
+}
+
+/**
+ * 요소의 글이 화면에서 어떻게 줄 바뀌었는지 줄마다 글로 돌려준다.
+ * 글자마다 Range로 자리(getClientRects)를 재서, 윗변이 앞 글자보다 아래로 내려간 글자에서 새 줄로 본다.
+ * 한국어는 CSS 기본이 글자 단위 줄바꿈이라 「끝내기를 잘 골랐어 / 요!」처럼 낱말 중간에서 끊길 수 있다.
+ */
+export async function renderedLines(locator: Locator): Promise<string[]> {
+  return (await locator.evaluate(measureLines))[0]?.lines ?? [];
+}
+
+/** `renderedLines`를 맞는 요소 모두에 한 번에(요소마다 브라우저를 오가지 않는다). 기다리지 않으니 뜬 뒤에 부른다 */
+export function renderedLinesAll(locator: Locator): Promise<RenderedText[]> {
+  return locator.evaluateAll(measureLines);
 }
 
 /**

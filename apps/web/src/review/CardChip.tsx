@@ -11,12 +11,15 @@ export function CardChip({
   card,
   dim = false,
   strong = false,
+  penalty = false,
   label,
   red,
 }: {
   card: string;
   dim?: boolean;
   strong?: boolean;
+  /** 하트의 점수 카드처럼 눈에 띄게: 분홍 바탕 */
+  penalty?: boolean;
   /** 보일 글자. 없으면 마이티 카드 이름(`cardLabel`) */
   label?: string;
   /** 빨간 글자로. 없으면 ♥·♦면 빨강 */
@@ -26,8 +29,9 @@ export function CardChip({
   return (
     <span
       className={cn(
-        "inline-block whitespace-nowrap rounded bg-white px-1 font-semibold text-[11px] leading-5 tabular-nums",
-        isRed ? "text-red-600" : "text-black",
+        "inline-block whitespace-nowrap rounded px-1 font-semibold text-[11px] leading-5 tabular-nums",
+        penalty ? "bg-pink-300" : "bg-white",
+        isRed ? (penalty ? "text-red-800" : "text-red-600") : "text-black",
         dim && "opacity-40",
         strong && "ring-2 ring-amber-300",
       )}

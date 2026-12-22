@@ -12,6 +12,19 @@ export interface ScenarioPiece {
 }
 
 /**
+ * 장면 자리 재료의 약속. 해시를 600번 돌려 얻는데, 배우기는 페이지를 열 때 같은 씨앗으로 장면을 수십 개 만들어 그때마다
+ * 다시 세면 0.5초 멈춘다. 장면만 쓴다(실제 판의 씨앗은 여기에 남기지 않는다)
+ */
+const commits = new Map<string, string>();
+function commitOf(key: string): string {
+  const known = commits.get(key);
+  if (known !== undefined) return known;
+  const commit = chainCommit(derivedSeed(key, 0));
+  commits.set(key, commit);
+  return commit;
+}
+
+/**
  * 튜토리얼 장면: 정해진 말 자리와 모아 둔 결과에서 시작하는 상태를 만든다.
  * 사슬은 모든 자리가 재료(시드)로 약속해 둔 상태라, 장면 뒤에도 던지기가 이어진다(내 자리도 재료로 공개한다).
  * `pieces`에 적지 않은 말은 처음(HOME)에 있다
@@ -49,7 +62,7 @@ export function createYutScenario(options: {
     pending: [...pending],
     throwsLeft,
     chains: state.keys.map((key) => {
-      const commit = chainCommit(derivedSeed(key, 0));
+      const commit = commitOf(key);
       return { commit, last: commit, used: 0 };
     }),
   };

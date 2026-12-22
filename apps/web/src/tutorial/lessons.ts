@@ -22,6 +22,7 @@ import type {
   Lesson as TutorialLesson,
   Step as TutorialStep,
 } from "./types";
+import { voidLesson } from "./void-lessons";
 
 const rules = presetRules("standard5");
 
@@ -559,6 +560,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   // 여기부터 중급(docs/60-curriculum-mighty.md)
   countLesson(),
+  voidLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };

@@ -416,7 +416,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
         sceneOf(step).map((r) => [r.label, r.cards.map((c) => c.id)]),
       );
       if (data.ask.kind === "pick" && data.ask.what.kind === "pair") {
-        const hand = rows["손패"] ?? rows["고른 카드"];
+        const hand = rows.손패 ?? rows["고른 카드"];
         expect(hand).toEqual([data.ask.what.hand]);
       }
       if (data.ask.kind === "call") {
@@ -424,7 +424,7 @@ describe("질문이 말하는 장면은 그림과 맞는다", () => {
         expect(rows["내 손패"]).toEqual([...data.ask.hand]);
       }
       if (data.ask.kind === "bundle")
-        expect(rows["손패"]).toEqual([...data.ask.hand]);
+        expect(rows.손패).toEqual([...data.ask.hand]);
     }
   });
 });
