@@ -57,7 +57,7 @@ export const ENDGAME_EXAMPLES = {
     lines: {
       H5: "H5 H4 SQ C3 / H3 H7 DQ CK / H8 DA CA S3",
       H3: "H3 H7 DQ C3 / H4 SQ CK H5 / S3 H8 DA CA",
-      S3: "S3 H4 SQ C3 / DQ CK H3 H7 / DA CA H5 H8",
+      S3: "S3 H4 SQ C3 / DQ CK H5 H7 / DA CA H3 H8",
     },
   },
   back: {
@@ -198,7 +198,7 @@ export const ENDGAME_EXAMPLES = {
     ),
     lines: {
       CK: "CK C8 / SJ S6 SQ HK / H3 HA HJ S7",
-      SQ: "SQ C8 / SJ S6 H3 HK / HJ S7 CK HA",
+      SQ: "SQ C8 / SJ S6 CK HK / HJ S7 H3 HA",
       H3: "H3 C8 / SJ S6 SQ HK / CK HA HJ S7",
     },
   },
@@ -608,11 +608,11 @@ export const ENDGAME_PROBLEMS: Record<
         ],
       ),
       lines: {
-        S10: "S10 D6 SJ / H5 S9 C3 D8 / D7 CJ SK DA",
+        S10: "S10 D6 SJ / H5 S9 SK D8 / D7 CJ C3 DA",
         SK: "SK D6 SJ / C3 D8 D7 CJ / S9 S10 DA H5",
       },
       why: {
-        S10: "서연에게 하나 남은 ♠가 ♠J라서, ♠10은 그 아래로 피해요. 뒤 두 턴에 선이 되는 서연과 민준에게는 ♠도 ♣도 없어서, ♣3과 ♠K를 버려요.",
+        S10: "서연에게 하나 남은 ♠가 ♠J라서, ♠10은 그 아래로 피해요. 뒤 두 턴에 선이 되는 서연과 민준에게는 ♠도 ♣도 없어서, ♠K와 ♣3을 버려요.",
         SK: "이번 턴은 0점이지만 선이 나에게 와요. ♣3으로 선을 넘기면 지호가 ♣J로 먹고 ♠9로 시작해요. 남은 ♠10으로 마지막 턴의 하트를 먹어요.",
       },
     },
@@ -677,12 +677,12 @@ export const ENDGAME_PROBLEMS: Record<
       ),
       lines: {
         H9: "H9 DQ H8 H6 / H2 DK C5 H10 / HJ SQ SK SJ",
-        SQ: "SQ SK SJ H6 / DQ C5 H10 H2 / DK H8 HJ H9",
+        SQ: "SQ SK SJ H6 / DQ C5 H10 H9 / DK H8 HJ H2",
         H2: "H2 DQ H8 H10 / H6 H9 SK C5 / SQ DK SJ HJ",
       },
       why: {
         H9: "서연과 지호가 더 낮은 ♥를 낼 수 있어서 내가 3점을 먹어요. 다음에 ♥2로 선을 넘기고 마지막 턴에 ♠Q를 버려도, 이미 먹은 뒤예요.",
-        SQ: "민준에게 하나 남은 ♠가 ♠K라서, 민준은 그것을 내고 먹을 수밖에 없어요. 민준에게 남은 ◆는 다른 사람에게 없어서 뒤 두 턴도 민준이 먹어요. ♥2와 ♥9는 그때 버려요.",
+        SQ: "민준에게 하나 남은 ♠가 ♠K라서, 민준은 그것을 내고 먹을 수밖에 없어요. 민준에게 남은 ◆는 다른 사람에게 없어서 뒤 두 턴도 민준이 먹어요. ♥9와 ♥2는 그때 버려요.",
         H2: "선은 지호에게 넘어가지만 ♥9가 손에 남아요. 지호가 ♥6으로 시작하면 ♥9로 먹고 다시 선이 돼요. 그 턴에 민준이 ♠K를 버려서, 마지막 턴에 ♠Q로 시작하면 내가 먹어요.",
       },
     },
