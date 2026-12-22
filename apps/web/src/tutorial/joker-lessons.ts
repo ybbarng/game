@@ -92,7 +92,7 @@ export type CallOutcome = "cannot" | "pulls" | "nothing";
 
 const CALL_OPTIONS: Record<CallOutcome, string> = {
   cannot: "조커콜을 외칠 수 없어요",
-  pulls: "조커를 가진 사람이 조커를 내야 해요",
+  pulls: "다른 사람이 조커를 내야 해요",
   nothing: "외칠 수 있지만 조커가 나오지 않아요",
 };
 
@@ -101,7 +101,7 @@ export function choiceLabel(
   hand: readonly Card[],
   chosen: readonly Card[],
 ): string {
-  if (chosen.length === 0) return "낼 수 있는 카드가 없어요";
+  if (chosen.length === 0) return "카드를 내지 않고 건너뛰어요";
   if (chosen.length === hand.length) return "모든 카드";
   if (chosen.length <= 2) return chosen.map(cardLabel).join("·");
   const kindOf = (c: Card) =>
@@ -209,11 +209,12 @@ export const JOKER_PROBLEMS: Record<
       ask: "playable",
       concept: "jokerStuck",
       scene: { kiruda: "H", turn: 9, played: ["CJ"] },
-      setting: "아홉째 턴이에요. 선이 ♣J를 냈고, 내 손에는 두 장이 남았어요.",
-      hand: ["JK", "C6"],
-      choices: [["JK"], ["C6"], ["JK", "C6"]],
+      setting:
+        "아홉째 턴이에요. 기루다는 ♥예요. 선이 ♣J를 냈고, 내 손에는 두 장이 남았어요.",
+      hand: ["JK", "SA"],
+      choices: [["JK"], ["SA"], ["JK", "SA"]],
       explain:
-        "마지막 턴에는 조커를 낼 수 없으니 이번 턴에 조커를 내야 해요. 선 무늬인 ♣6이 있어도 조커만 낼 수 있어요.",
+        "마지막 턴에는 조커를 낼 수 없으니 이번 턴에 조커를 내야 해요. 마이티 ♠A는 마지막 턴에 내요.",
     },
     {
       ask: "playable",
@@ -282,7 +283,7 @@ export const JOKER_PROBLEMS: Record<
         ["H2"],
       ],
       explain:
-        "첫 턴의 선은 기루다를 낼 수 없는데 손에 다른 무늬가 없어요. 낼 수 있는 카드가 하나도 없을 때는 아무 카드나 내요. 이때는 조커가 섞여 있으면 조커를 내도 돼요.",
+        "첫 턴의 선은 기루다를 낼 수 없는데 손에 다른 무늬가 없어요. 낼 수 있는 카드가 하나도 없을 때는 건너뛰지 않고 아무 카드나 내요.",
     },
   ],
   called: [
@@ -335,7 +336,8 @@ export const JOKER_PROBLEMS: Record<
       ask: "playable",
       concept: "notCalled",
       scene: { kiruda: "H", turn: 5, played: ["C3"] },
-      setting: "기루다는 ♥예요. 선이 조커콜을 외치지 않고 ♣3을 냈어요.",
+      setting:
+        "다섯째 턴이에요. 기루다는 ♥예요. 선이 조커콜을 외치지 않고 ♣3을 냈어요.",
       hand: ["JK", "S4", "H7", "DQ", "D6", "C10"],
       choices: [["JK", "C10"], ["JK"], ["C10"]],
       explain:
@@ -434,7 +436,7 @@ export const JOKER_STEPS: Step[] = [
     title: "조커를 선으로 내면",
     body: [
       "조커에는 무늬가 없어요. 그래서 조커를 선으로 내는 사람은 무늬 하나를 불러요. **부른 무늬가 그 턴의 선 무늬**예요.",
-      "다른 사람은 부른 무늬가 손에 있으면 그 무늬를 내야 해요. 없으면 아무 카드나 내요.",
+      "다른 사람은 부른 무늬가 손에 있으면 그 무늬를 내야 해요. 없으면 아무 카드나 내요. 마이티는 이때도 언제든 낼 수 있어요.",
       "선으로 나온 조커도 **마이티 다음으로** 세요.",
     ],
   },
@@ -445,8 +447,8 @@ export const JOKER_STEPS: Step[] = [
     body: [
       "표준 규칙에서는 첫 턴과 마지막 턴에 조커를 낼 수 없어요. 선 무늬가 손에 없을 때도 조커는 안 돼요.",
       "**마이티는 두 턴에도 낼 수 있고**, 힘도 그대로예요.",
-      "조커를 아홉째 턴까지 쥐고 있으면 아홉째 턴에는 **조커만** 낼 수 있어요. 마지막인 열째 턴에는 낼 수 없어서예요.",
-      "둘째 턴부터 여덟째 턴까지는 조커를 낼지 아껴 둘지 골라요.",
+      "조커를 아홉째 턴까지 쥐고 있으면, 남은 다른 카드가 마이티여도 아홉째 턴에는 **조커만** 낼 수 있어요. 마지막인 열째 턴에는 낼 수 없어서예요.",
+      "둘째 턴부터 여덟째 턴까지는 조커를 낼지 아껴 둘지 골라요. 예외 하나는 다음 단원에서 배워요.",
     ],
   },
   ...JOKER_PROBLEMS.edge.map(quiz),
@@ -456,7 +458,7 @@ export const JOKER_STEPS: Step[] = [
     body: [
       "표준 규칙에서 **첫 턴의 선은 기루다를 낼 수 없어요**. 둘째 턴부터는 선도 기루다를 낼 수 있어요.",
       "선이 아닌 사람은 첫 턴에도 선 무늬가 손에 없으면 기루다를 낼 수 있어요.",
-      "선의 손이 모두 기루다면 낼 수 있는 카드가 하나도 없어요. 이럴 때는 **아무 카드나** 내요.",
+      "선의 손이 모두 기루다면 낼 수 있는 카드가 하나도 없어요. 이럴 때는 **아무 카드나** 내요. 기루다에 조커가 섞여 있으면 조커를 내도 돼요.",
     ],
   },
   ...JOKER_PROBLEMS.first.map(quiz),
@@ -467,7 +469,7 @@ export const JOKER_CALL_STEPS: Step[] = [
     kind: "explain",
     title: "조커콜을 당하면",
     body: [
-      "조커를 가진 사람은 **조커만** 낼 수 있어요. 마이티를 대신 내게 하는 규칙도 있지만, 표준 규칙에서는 안 돼요.",
+      "조커를 가진 사람은 **조커만** 낼 수 있어요. 조커 대신 마이티를 내도 되는 규칙도 있지만, 표준 규칙에서는 안 돼요.",
       "조커를 낼 수 없는 첫 턴에도, 조커콜을 당하면 조커를 내야 해요.",
       "조커가 없는 사람은 평소처럼 선 무늬를 따라 내요.",
       "조커콜 카드를 내면서 외치지 않을 수도 있어요. 그러면 보통 카드를 낸 것과 같아요.",
@@ -476,7 +478,7 @@ export const JOKER_CALL_STEPS: Step[] = [
   ...JOKER_PROBLEMS.called.map(quiz),
   {
     kind: "explain",
-    title: "조커콜이 통하지 않을 때",
+    title: "조커콜을 외칠 수 있는 때",
     body: [
       "조커콜은 **선만** 외칠 수 있어요. 선이 아닌 사람이 내는 ♣3은 보통 카드예요.",
       "조커가 **이미 나왔으면** 선도 조커콜을 외칠 수 없어요.",

@@ -140,7 +140,7 @@ export const ELECTION_PROBLEMS: Record<
       calls: [null, null, null, null, null],
       choices: [redeal, elected(2), turn(2)],
       explain:
-        "공약을 부른 사람이 없으니 당선될 사람도 없어요. 딜러가 억지로 주공을 맡지 않고, 카드를 다시 나눠요.",
+        "공약을 부른 사람이 없으니 당선될 사람도 없어요. 그래서 카드를 다시 나눠요.",
     },
     {
       ask: "next",
@@ -217,7 +217,7 @@ export const ELECTION_PROBLEMS: Record<
       hand: ["SA", "S7", "S4", "H10", "H5", "D8", "D6", "D3", "C9", "C2"],
       can: false,
       explain:
-        "♠A는 마이티이면서 점수 카드예요. ♥10까지 점수 카드가 두 장이라 선언할 수 없어요.",
+        "♠A는 마이티로 쓰는 카드여도 점수 카드예요. ♥10까지 점수 카드가 두 장이라 선언할 수 없어요.",
     },
     {
       ask: "dealMiss",
@@ -280,7 +280,7 @@ function quiz(problem: ElectionProblem): Step {
       case "bid":
         return {
           kind: "quiz",
-          question: `${callsText(dealer, problem.calls)} 내가 ${obj(`**${plainGoal(problem.goal)}**`)} 부를 수 있을까요?`,
+          question: `${callsText(dealer, problem.calls)} 이 선거에서 내가 ${obj(`**${plainGoal(problem.goal)}**`)} 부를 수 있을까요?`,
           options: ["부를 수 있어요", "부를 수 없어요"],
           answer: problem.can ? 0 : 1,
           explain,
@@ -332,7 +332,7 @@ export const ELECTION_STEPS: Step[] = [
     body: [
       "차례는 나, 민준, 서연, 지호, 하린 순서로 돌아요. 공약을 부른 사람은 차례가 돌아올 때마다 **더 큰 숫자를 부르거나 포기**해요.",
       "포기한 사람은 그 선거에서 **다시 부를 수 없어요**. 차례도 건너뛰어요.",
-      "딜러도 가장 먼저 부를 차례에 포기할 수 있어요.",
+      "가장 먼저 부르는 딜러도 포기할 수 있어요.",
       "포기한 사람도 다시 부를 수 있게 하거나, 딜러는 꼭 부르게 하는 규칙도 있어요. 옵션에서 고를 수 있어요.",
     ],
   },
@@ -344,7 +344,7 @@ export const ELECTION_STEPS: Step[] = [
       "공약을 부른 사람 **하나만 남으면** 그 사람이 바로 당선돼요.",
       "누가 **20**을 부르면 더 큰 숫자가 없어요. 남은 사람에게 묻지 않고 바로 당선돼요.",
       "아무도 부르지 않고 다섯 명이 모두 포기하면 **카드를 다시 나눠요**.",
-      "네 명이 포기했어도 남은 한 명이 아직 부르지 않았으면 선거는 끝나지 않아요. 그 사람이 부르거나 포기해요.",
+      "아무도 부르지 않은 채 네 명이 포기하면 아직 끝난 것이 아니에요. 남은 한 명이 부르거나 포기할 차례예요.",
     ],
   },
   ...ELECTION_PROBLEMS.end.map(quiz),
@@ -354,7 +354,7 @@ export const ELECTION_STEPS: Step[] = [
     body: [
       "패가 너무 나쁠 때 카드를 다시 나누자고 선언하는 것을 **딜미스**라고 해요. 딜러는 바뀌지 않아요.",
       "표준 규칙에서는 점수 카드가 **한 장도 없을 때**와 **10 한 장뿐일 때** 선언할 수 있어요. 조건은 옵션에서 바꿀 수 있어요.",
-      "조커는 점수 카드가 아니에요. 마이티인 ♠A는 A라서 점수 카드예요.",
+      "조커는 점수 카드가 아니에요. ♠A는 마이티로 쓰는 카드여도 점수 카드로 세요.",
       "선거에서 **내 차례일 때만** 선언할 수 있어요. 앞에서 누가 공약을 불렀어도 괜찮아요.",
     ],
     terms: ["dealMiss"],
