@@ -45,6 +45,11 @@ export type Step<View, Event, Scenario, Action> =
       ordered?: boolean;
       explain: Text;
       /**
+       * 보기마다(원래 차례) 그것을 골랐을 때 이어지는 판. 있으면 고른 보기의 글과 표를 풀이 자리에 보인다. 정답 보기의 글은
+       * `explain`과 같다
+       */
+      outcomes?: { text: Text; record: TrickRecord }[];
+      /**
        * 보기 차례를 단원 글이 이미 `answerSlots`로 정했다(그 묶음 이름). 보기 글이 그림 글자(가·나·다)처럼 자리에 묶인 문제.
        * 화면에서 다시 섞지 않는다
        */

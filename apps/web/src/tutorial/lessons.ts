@@ -17,6 +17,7 @@ import {
 } from "./basics";
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
+import { endgameLesson } from "./endgame-lessons";
 import {
   JOKER_BURIED_STEPS,
   JOKER_CALL_STEPS,
@@ -538,6 +539,8 @@ export const LESSONS: readonly Lesson[] = [
   // 여기부터 중급
   countLesson(),
   voidLesson(),
+  // 여기부터 고급
+  endgameLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };

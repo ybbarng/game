@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import { exampleAt } from "@/hearts/count-lessons";
 import { exampleNow } from "@/tutorial/count-lessons";
+import {
+  ENDGAME_EXAMPLES,
+  lineRecord,
+  openRecord,
+} from "@/tutorial/endgame-lessons";
 import type { TrickRecord } from "@/tutorial/trick-record";
 
 import { TrickRecordTable } from "./TrickRecordTable";
@@ -44,5 +49,25 @@ describe("마이티 판 기록", () => {
     expect(html).not.toContain("bg-pink-300");
     expect(html).not.toContain("넘긴 카드");
     expect(html).toContain(">이김<");
+  });
+});
+
+describe("모든 손이 보이는 마이티 판", () => {
+  const { game, lines, answer } = ENDGAME_EXAMPLES.first;
+
+  it("「손」 줄에 다섯 사람의 남은 카드가 모두 있고 「내 손」은 따로 두지 않는다", () => {
+    const record = openRecord(game);
+    const html = htmlOf(record);
+    const row = html.split("data-open-hands")[1]?.split("</tr>")[0] ?? "";
+    expect(count(row, "<td")).toBe(5);
+    expect(count(row, "rounded")).toBe(record.open?.flat().length);
+    expect(html).not.toContain("내 손");
+  });
+
+  it("뒤 턴만 보이는 표는 판의 턴 번호로 세고, 손이 비면 「내 손」 줄이 없다", () => {
+    const html = htmlOf(lineRecord(game, lines[answer] as string));
+    const turns = [...html.matchAll(/<th scope="row"[^>]*>(\d+)</g)];
+    expect(turns.map((m) => m[1])).toEqual(["9", "10"]);
+    expect(html).not.toContain("내 손");
   });
 });
