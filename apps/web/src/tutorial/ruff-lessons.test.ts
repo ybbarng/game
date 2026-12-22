@@ -267,7 +267,7 @@ describe("정답과 보기", () => {
   });
 
   it.each(cut.map((c) => [c.name, c] as const))(
-    "%s: 풀이가 말하는 이기는 카드는 뒤에 남은 사람이 실제로 내서 이길 수 있는 카드와 같다",
+    "%s: 풀이가 말하는 카드는 뒤에 남은 사람이 내면 가져가는 편이 바뀌는 카드와 같다",
     (_n, { game, scene, card }) => {
       const { round } = replayGame(game);
       const kiruda = round.goal?.kiruda;
@@ -276,32 +276,66 @@ describe("정답과 보기", () => {
         round.trick?.jokerSuit ?? suitOf(round.trick?.plays[0]?.card as Card);
       const holder = outcomeWithout(game, card);
       const kinds = new Set<string>();
+      const kept = new Set<string>();
       for (const world of worldsOf(game)) {
         const before = replayGame(world);
         const turn = before.round.tricks.length;
+        const rule = ruling(world);
         for (const end of endings(play(before, card), turn)) {
           const trick = end.round.tricks[turn];
           const won = trick?.plays.find((p) => p.seat === trick.winner)?.card;
-          if (!won || won === holder) continue;
-          if (won === mighty) kinds.add("마이티");
-          else if (won === "JK") kinds.add("조커");
+          const held = trick?.plays.find((p) => p.card === holder)?.seat;
+          if (!trick || !won || held === undefined) throw new Error("없는 턴");
+          if (won === holder) continue;
+          // 이긴 사람이 바뀌어도 같은 편이면 가져가는 편은 그대로다
+          const same = rule.has(trick.winner) === rule.has(held);
+          const into = same ? kept : kinds;
+          if (won === mighty) into.add("마이티");
+          else if (won === "JK") into.add("조커");
           else if (suitOf(won) === kiruda)
-            kinds.add(suitOf(holder) === kiruda ? "더 높은 기루다" : "기루다");
+            into.add(suitOf(holder) === kiruda ? "더 높은 기루다" : "기루다");
           else {
             expect(suitOf(won)).toBe(lead);
-            kinds.add(`더 높은 ${SUIT_SYMBOL[lead as Suit]}`);
+            into.add(`더 높은 ${SUIT_SYMBOL[lead as Suit]}`);
           }
         }
       }
-      const said = beaterText(scene, card)
-        .replace(/ 가운데 하나를$|[을를]$/, "")
-        .split("·");
-      expect(new Set(said)).toEqual(kinds);
-      expect(explainRuff(scene, { kind: "side", card })).toContain(
-        beaterText(scene, card),
-      );
+      for (const kind of kinds) kept.delete(kind);
+      const names = (which: "turn" | "keep") =>
+        new Set(
+          beaterText(scene, card, which)
+            .replace(/ 가운데 하나를$|[을를]$/, "")
+            .split("·")
+            .filter(Boolean),
+        );
+      expect(names("turn")).toEqual(kinds);
+      // 이겨도 편이 그대로인 카드는 「그대로」라고 따로 말한다
+      expect(names("keep")).toEqual(kept);
+      const text = explainRuff(scene, { kind: "side", card });
+      expect(text).toContain(`${beaterText(scene, card, "turn")} 내`);
+      if (kept.size > 0)
+        expect(text).toContain(
+          `${beaterText(scene, card, "keep")} 내면 프렌드라서 그대로`,
+        );
     },
   );
+
+  it("풀이가 말하는 편은 답과 같다: 이기는 사람이 상대편이면 「상대편이에요」, 우리 편이면 「같은 편이에요」", () => {
+    const last = QUIZZES.filter(
+      ({ data: { asked, game }, step: { options, answer } }) =>
+        asked.kind === "side" &&
+        options[answer] !== "아직 알 수 없어요" &&
+        replayGame(game).round.trick?.plays.length === 4,
+    );
+    expect(last.length).toBeGreaterThanOrEqual(5);
+    for (const { step: quiz, name } of last) {
+      const right = quiz.options[quiz.answer] as string;
+      const text = quiz.explain ?? "";
+      expect(text.endsWith(`그래서 ${right}이 가져가요.`), name).toBe(true);
+      const said = /(상대편|같은 편)이에요\. 그래서/.exec(text)?.[1];
+      expect(said, name).toBe(right === "우리 편" ? "같은 편" : "상대편");
+    }
+  });
 
   it("흘리기 설명의 판은 무엇을 내도 우리 편이 가져가고 ♣K만 내가 이긴다", () => {
     const game = RUFF_EXAMPLES.mate;
@@ -432,6 +466,85 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
       expect(n).toBeGreaterThanOrEqual(2);
       expect(n).toBeLessThanOrEqual(sides.length / 2);
     }
+  });
+
+  /** 물음 앞 도움 문장. 물음 문장(「내가 …」, 「이 턴에 …」)은 뺀다 */
+  const asides = (question: string) => question.split(/(?<=\.) /).slice(0, -1);
+  const inGroups = (...groups: (keyof typeof RUFF_PROBLEMS)[]) =>
+    QUIZZES.filter((q) =>
+      groups.some((g) => RUFF_PROBLEMS[g].some((p) => p.game === q.data.game)),
+    );
+  const rightOf = (q: (typeof QUIZZES)[number]) =>
+    q.step.options[q.step.answer] as string;
+  const isSide = (q: (typeof QUIZZES)[number]) => q.data.asked.kind === "side";
+
+  it("도움 문장이 있는지만 보고는 어느 편인지 맞히지 못한다", () => {
+    const groups = {
+      모두: QUIZZES.filter(isSide),
+      "편을 아는지": inGroups("hidden"),
+      "뒤에 남은 사람": inGroups("behind", "ten").filter(isSide),
+    };
+    for (const [name, group] of Object.entries(groups)) {
+      const sentences = new Set(group.flatMap((q) => asides(q.step.question)));
+      expect(sentences.size, name).toBeGreaterThan(0);
+      for (const sentence of sentences) {
+        const halves = [true, false].map((shown) =>
+          group
+            .filter((q) => asides(q.step.question).includes(sentence) === shown)
+            .map(rightOf),
+        );
+        let hits = 0;
+        for (const answers of halves) {
+          if (answers.length === 0) continue;
+          // 「있으면 우리 편」처럼 있고 없음이 답 하나를 가리키지 않는다
+          expect(new Set(answers).size, `${name}: ${sentence}`).toBeGreaterThan(
+            1,
+          );
+          hits += Math.max(
+            ...answers.map((a) => answers.filter((b) => b === a).length),
+          );
+        }
+        // 있을 때와 없을 때 가장 잦은 답을 고르는 풀이
+        expect(hits, `${name}: ${sentence}`).toBeLessThanOrEqual(
+          group.length * (2 / 3),
+        );
+      }
+    }
+  });
+
+  it("편을 아는지 묻는 문제와 가장 좋은 카드를 묻는 문제는 묶음 안에서 도움 문장이 모두 같다", () => {
+    const same = [
+      inGroups("hidden"),
+      QUIZZES.filter((q) => q.data.asked.kind === "best"),
+    ];
+    for (const group of same)
+      expect(
+        new Set(group.map((q) => asides(q.step.question).join(" "))).size,
+      ).toBe(1);
+  });
+
+  it("바로 앞 설명의 답을 그대로 베껴서는 맞지 않는다", () => {
+    // 무늬가 달라도 끗수가 같으면 베낀 것으로 본다(「J로 치면 된다」)
+    const plain = (answer: string) => answer.replace(/[♠◆♥♣]/g, "");
+    const steps = LESSON?.steps ?? [];
+    const shown = Object.entries(RUFF_SHOWN).map(([key, asked]) => {
+      const scene = sceneOf(RUFF_EXAMPLES[key as keyof typeof RUFF_SHOWN]);
+      return {
+        record: JSON.stringify(scene.record),
+        kind: asked.kind,
+        answer: plain(ruffOption(ruffValue(scene, asked))),
+      };
+    });
+    const pairs = QUIZZES.flatMap((q) => {
+      const before = steps[steps.indexOf(q.step) - 1];
+      if (before?.kind !== "explain") return [];
+      const record = JSON.stringify(before.record);
+      return shown
+        .filter((s) => s.record === record && s.kind === q.data.asked.kind)
+        .map((s) => ({ name: q.name, copied: s.answer === plain(rightOf(q)) }));
+    });
+    expect(pairs).toHaveLength(6);
+    expect(pairs.filter((p) => p.copied)).toEqual([]);
   });
 
   it("프렌드가 드러나기 전과 뒤에 사람이 남은 문제는 묶음마다 답이 섞여 있다", () => {

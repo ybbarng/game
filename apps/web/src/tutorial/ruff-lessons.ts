@@ -67,8 +67,13 @@ function sideLine(scene: RecordScene, seat: number): string {
   const chief = view.declarer as number;
   const mine = amRuling(scene) ? "여당" : "야당";
   const card = friendCard(scene);
-  if (isAlone(scene))
-    return `노프렌드라 주공인 ${nameOf(chief)} 말고는 모두 야당이에요. ${wa(who)} 나는 같은 편이에요.`;
+  if (isAlone(scene)) {
+    if (chief === ME)
+      return `노프렌드라 주공인 나 혼자 여당이에요. ${topic(who)} 야당이라 상대편이에요.`;
+    return seat === chief
+      ? `노프렌드라 주공인 ${who} 혼자 여당이에요. 나는 야당이라 ${topic(who)} 상대편이에요.`
+      : `노프렌드라 주공인 ${nameOf(chief)} 말고는 모두 야당이에요. ${wa(who)} 나는 같은 편이에요.`;
+  }
   if (view.friendRevealed) {
     const role =
       seat === chief ? "주공" : seat === view.friend ? "프렌드" : "야당";
@@ -132,15 +137,44 @@ function explainSide(scene: RecordScene, card: Card): string {
         : `${SIDE_NAME[sideOf(scene, s) as "ours"]} ${nameOf(s)}`,
     );
     if (seat !== ME) lines.push(sideLine(scene, seat));
-    lines.push(
-      `그런데 뒤에 ${subj(who.join(", "))} 남았어요. ${beaterText(scene, card)} 내면 이기는 사람이 바뀌어서 아직 알 수 없어요.`,
-    );
+    lines.push(`그런데 뒤에 ${subj(who.join(", "))} 남았어요.`);
+    lines.push(turnLine(scene, card, behind));
   }
   return lines.join(" ");
 }
 
+/** 뒤에 낼 사람이 무엇을 내면 가져가는 편이 바뀌고, 무엇을 내면 이겨도 그대로인지 */
+function turnLine(
+  scene: RecordScene,
+  card: Card,
+  behind: readonly number[],
+): string {
+  const now = sideOf(scene, holderAfter(scene, card).seat);
+  const flipped = SIDE_NAME[now === "ours" ? "theirs" : "ours"];
+  const unknown = behind.filter((s) => sideOf(scene, s) === "unsure");
+  const role = amRuling(scene) ? "야당이고" : "프렌드이고";
+  const [only] = unknown;
+  const turn = beaterText(scene, card, "turn");
+  if (only === undefined || behind.length > 1)
+    return `${subj(behind.map(nameOf).join("·"))} ${turn} 내면 ${subj(flipped)} 가져가니, 아직 알 수 없어요.`;
+  const keep = beatersIn(scene, card).keep;
+  return [
+    `${subj(nameOf(only))} ${role} ${turn} 내면 ${subj(flipped)} 가져가요.`,
+    keep.length > 0
+      ? `${beaterText(scene, card, "keep")} 내면 프렌드라서 그대로 ${subj(SIDE_NAME[now as "ours"])} 가져가요.`
+      : "",
+    "그래서 아직 알 수 없어요.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** 뒤에 낼 사람이 내면 이기는 카드. 여럿이면 「마이티·더 높은 기루다 가운데 하나를」 */
-export function beaterText(scene: RecordScene, card: Card): string {
+export function beaterText(
+  scene: RecordScene,
+  card: Card,
+  which: "turn" | "keep",
+): string {
   const top = holderAfter(scene, card).card;
   const lead = leadSuitIn(scene);
   const nameOfKind: Record<BeaterKind, string> = {
@@ -149,7 +183,8 @@ export function beaterText(scene: RecordScene, card: Card): string {
     kiruda: suitOf(top) === kirudaIn(scene) ? "더 높은 기루다" : "기루다",
     lead: `더 높은 ${lead ? SUIT_SYMBOL[lead] : ""}`,
   };
-  const names = beatersIn(scene, card).map((kind) => nameOfKind[kind]);
+  const names = beatersIn(scene, card)[which].map((kind) => nameOfKind[kind]);
+  if (names.length === 0) return "";
   return names.length > 1
     ? `${names.join("·")} 가운데 하나를`
     : obj(names.join());
@@ -299,10 +334,15 @@ export interface RuffProblem {
   game: RecordGame;
 }
 
-const tellText = (tells: readonly RuffConcept[]): string =>
+/** 어느 편이 이기고 있는지는 말하지 않는다. 답이 다른 문제에도 같은 문장을 붙인다(시험이 문장만 보고 맞힐 수 있는지 본다) */
+const tellText = (
+  tells: readonly RuffConcept[],
+  kind: RuffAsked["kind"],
+): string =>
   [
-    tells.includes("side")
-      ? "내가 이기지 않아도 같은 편이 이기면 우리 편이 가져가요."
+    tells.includes("side") ? "턴은 이긴 사람의 편이 가져가요." : "",
+    tells.includes("side") && kind === "best"
+      ? "지금 누가 이기고 있는지 보세요."
       : "",
     tells.includes("behind")
       ? "뒤에 낼 사람이 더 센 카드를 내면 이기는 사람이 바뀔 수 있어요."
@@ -318,21 +358,21 @@ export const RUFF_PROBLEMS: Record<
   cut: [
     {
       concept: "pot",
-      asked: { kind: "points", card: "D2" },
+      asked: { kind: "points", card: "D5" },
       game: {
         hands: [
-          "D2 HQ C10 H8 C4 S3 C2 CA D8 D10",
-          "C6 JK SK H7 D5 S8 S5 H4 S4 H3",
-          "HA DK C7 D4 H9 SJ D9 CJ D7 HJ",
-          "C8 DA S6 H6 S7 DQ H2 SA D3 DJ",
-          "H5 C9 C5 CQ S10 C3 CK SQ S9 S2",
+          "D5 DA SQ DK HQ D6 CA CJ D10 CQ",
+          "DQ S6 HA CK D2 SJ S9 JK C10 S2",
+          "H4 C4 H6 C6 S10 SK C8 S4 HJ C5",
+          "HK D3 H9 C9 D7 H8 H5 H3 S3 D8",
+          "S8 SA D9 H2 C7 C2 DJ H7 S5 H10",
         ],
-        kitty: "HK D6 H10",
-        declarer: 3,
+        kitty: "C3 S7 D4",
+        declarer: 0,
         goal: "D13",
-        buried: "H2 C8 S6",
-        friend: "JK",
-        tricks: ["H6 H5 H8 H3 H9", "HA H10 S2 HQ JK", "H4 HJ HK C3"],
+        buried: "S7 SQ HQ",
+        friend: "SA",
+        tricks: ["C3! JK C4 C9 SA", "DJ D4 DQ S10 D3", "HA HJ HK H2"],
       },
     },
   ],
@@ -379,6 +419,7 @@ export const RUFF_PROBLEMS: Record<
   mate: [
     {
       concept: "own",
+      tells: ["side"],
       asked: { kind: "best" },
       game: {
         hands: [
@@ -438,26 +479,8 @@ export const RUFF_PROBLEMS: Record<
   ],
   hidden: [
     {
-      concept: "chief",
-      asked: { kind: "side", card: "C6" },
-      game: {
-        hands: [
-          "C6 HJ H4 C10 CJ DK H10 C9 H5 S5",
-          "H3 HK JK HA C8 D7 D6 H7 D2 D4",
-          "D9 DJ CK SK C5 S8 DQ CQ D10 D8",
-          "C4 S2 S6 SJ D5 S9 S4 D3 H6 H2",
-          "SA DA S10 HQ S7 H8 C7 C2 C3 H9",
-        ],
-        kitty: "CA SQ S3",
-        declarer: 1,
-        goal: "H13",
-        buried: "SQ S3 D2",
-        friend: "SA",
-        tricks: ["CA C5 C4 C2"],
-      },
-    },
-    {
       concept: "hidden",
+      tells: ["side"],
       asked: { kind: "side", card: "C3" },
       game: {
         hands: [
@@ -473,6 +496,26 @@ export const RUFF_PROBLEMS: Record<
         buried: "S6 S7 C6",
         friend: "SA",
         tricks: ["C7 CQ CA C2"],
+      },
+    },
+    {
+      concept: "chief",
+      tells: ["side"],
+      asked: { kind: "side", card: "C6" },
+      game: {
+        hands: [
+          "C6 HJ H4 C10 CJ DK H10 C9 H5 S5",
+          "H3 HK JK HA C8 D7 D6 H7 D2 D4",
+          "D9 DJ CK SK C5 S8 DQ CQ D10 D8",
+          "C4 S2 S6 SJ D5 S9 S4 D3 H6 H2",
+          "SA DA S10 HQ S7 H8 C7 C2 C3 H9",
+        ],
+        kitty: "CA SQ S3",
+        declarer: 1,
+        goal: "H13",
+        buried: "SQ S3 D2",
+        friend: "SA",
+        tricks: ["CA C5 C4 C2"],
       },
     },
     {
@@ -517,6 +560,7 @@ export const RUFF_PROBLEMS: Record<
     },
     {
       concept: "self",
+      tells: ["side"],
       asked: { kind: "side", card: "D3" },
       game: {
         hands: [
@@ -536,6 +580,7 @@ export const RUFF_PROBLEMS: Record<
     },
     {
       concept: "hidden",
+      tells: ["side"],
       asked: { kind: "side", card: "D4" },
       game: {
         hands: [
@@ -553,25 +598,46 @@ export const RUFF_PROBLEMS: Record<
         tricks: ["C4 CA C3 C6 C2", "HA S4 H3 HJ"],
       },
     },
+    {
+      concept: "alone",
+      tells: ["side"],
+      asked: { kind: "side", card: "D6" },
+      game: {
+        hands: [
+          "HK D10 HJ H8 S10 HA S8 H6 C3 CK",
+          "S2 D2 SJ C10 CA HQ S6 DQ CJ DA",
+          "D8 H7 SA C4 D3 H5 C2 SK S5 DJ",
+          "D4 S7 C5 D5 C9 H2 SQ H9 D7 C6",
+          "D9 CQ H10 JK H3 S4 H4 C8 C7 S9",
+        ],
+        kitty: "S3 DK D6",
+        declarer: 0,
+        goal: "H13",
+        buried: "S10 S8 S3",
+        friend: "none",
+        tricks: ["C3! C10 C2 C5 JK", "S2 S5 S7 S9"],
+      },
+    },
   ],
   behind: [
     {
       concept: "top",
+      tells: ["side", "behind"],
       asked: { kind: "side", card: "S8" },
       game: {
         hands: [
-          "C10 C6 S8 HA H2 D7 S9 CQ SQ H9",
-          "D3 DQ C2 S10 H3 SJ C9 DJ S2 HK",
-          "H6 S4 S3 S6 D6 D5 CA C8 HJ C3",
-          "S7 DK D4 SK CK D9 DA H5 D8 C4",
-          "H10 D2 SA H7 CJ H8 C5 H4 D10 C7",
+          "S8 HJ D8 JK D3 H6 S4 HA D6 H9",
+          "S3 H7 DA S6 S10 C7 C6 DJ D5 D9",
+          "SK C9 C10 C8 S2 CA DQ C5 H2 D2",
+          "D7 S5 HK H10 CQ SA H5 C2 CJ H8",
+          "S7 S9 H4 C3 D4 HQ DK C4 SQ D10",
         ],
-        kitty: "S5 HQ JK",
-        declarer: 3,
-        goal: "D13",
-        buried: "H5 HQ C4",
+        kitty: "SJ H3 CK",
+        declarer: 0,
+        goal: "H13",
+        buried: "D8 D3 D6",
         friend: "SA",
-        tricks: ["S5 SA"],
+        tricks: ["S4 S6 SK S5 S7", "S2 SA S9"],
       },
     },
     {
@@ -597,6 +663,26 @@ export const RUFF_PROBLEMS: Record<
     {
       concept: "mates",
       tells: ["side", "behind"],
+      asked: { kind: "side", card: "D6" },
+      game: {
+        hands: [
+          "HQ H4 C9 CK S10 S5 D8 C8 D6 CJ",
+          "C3 H9 CQ C5 C2 SA H6 C7 SJ S4",
+          "SK D10 H3 C6 JK DA H8 D2 C10 D3",
+          "H7 CA S2 H2 S8 H5 DJ HJ DQ D5",
+          "S6 SQ D7 DK S9 S3 S7 H10 HA C4",
+        ],
+        kitty: "HK D9 D4",
+        declarer: 1,
+        goal: "C13",
+        buried: "D4 S4 D9",
+        friend: "JK",
+        tricks: ["H6 H3 H7 H10 HQ", "S5 SJ JK S2 S3", "DA D5 D7"],
+      },
+    },
+    {
+      concept: "mates",
+      tells: ["side", "behind"],
       asked: { kind: "side", card: "SQ" },
       game: {
         hands: [
@@ -614,25 +700,45 @@ export const RUFF_PROBLEMS: Record<
         tricks: ["D5 DQ D2 D6 DA", "S6 S4 S9"],
       },
     },
+    {
+      concept: "top",
+      asked: { kind: "side", card: "S8" },
+      game: {
+        hands: [
+          "C10 C6 S8 HA H2 D7 S9 CQ SQ H9",
+          "D3 DQ C2 S10 H3 SJ C9 DJ S2 HK",
+          "H6 S4 S3 S6 D6 D5 CA C8 HJ C3",
+          "S7 DK D4 SK CK D9 DA H5 D8 C4",
+          "H10 D2 SA H7 CJ H8 C5 H4 D10 C7",
+        ],
+        kitty: "S5 HQ JK",
+        declarer: 3,
+        goal: "D13",
+        buried: "H5 HQ C4",
+        friend: "SA",
+        tricks: ["S5 SA"],
+      },
+    },
   ],
   ten: [
     {
       concept: "own",
+      tells: ["side"],
       asked: { kind: "best" },
       game: {
         hands: [
-          "C10 S3 D8 C5 S9 SJ S4 D6 D7 D9",
-          "DA H9 DQ S2 S8 CA D3 SQ H4 HA",
-          "CQ SA C6 H3 H6 D4 C3 C2 DJ C8",
-          "S10 SK C7 DK D5 CK H2 S6 HQ H5",
-          "CJ D2 HJ H8 D10 S7 C9 HK C4 S5",
+          "S6 H10 S2 H6 C5 S10 CJ SQ CA S4",
+          "C9 C2 HQ C4 HA D3 DA SA DJ HJ",
+          "DQ C7 H3 S8 D4 H9 H7 DK D8 CK",
+          "D9 SJ CQ S5 HK S3 D2 H4 SK S9",
+          "D10 H8 D5 C6 S7 D6 H5 H2 C8 C10",
         ],
-        kitty: "H10 JK H7",
+        kitty: "C3 JK D7",
         declarer: 1,
-        goal: "S13",
-        buried: "D3 H4 H7",
-        friend: "SA",
-        tricks: ["CA CQ C7 C4 C5", "HA H3 H2 H8"],
+        goal: "H13",
+        buried: "C2 D3 C3",
+        friend: "HK",
+        tricks: ["DA D4 D2 D5"],
       },
     },
     {
@@ -668,7 +774,9 @@ function quizStep(problem: RuffProblem): Step {
   const { options, answer, ordered } = ruffOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: [tellText(tells), questionOf(asked)].filter(Boolean).join(" "),
+    question: [tellText(tells, asked.kind), questionOf(asked)]
+      .filter(Boolean)
+      .join(" "),
     record: scene.record,
     options,
     answer,
@@ -747,21 +855,21 @@ export const RUFF_EXAMPLES = {
     friend: "JK",
     tricks: ["C4 C6 C7 CA C10", "JK>H H5 H6 H4 H2", "C2 CQ C8 C3"],
   },
-  /** 물패: 상대편 민준이 조커로 이기고 있다 */
+  /** 물패: ♥로 시작한 턴에 상대편 하린이 기루다로 이기고 있고, 나는 ♥를 따라 내야 해 이길 수 없다 */
   dump: {
     hands: [
-      "D9 C3 D10 D4 S9 CJ S6 H5 C6 SQ",
-      "H4 D3 CQ H10 JK S3 DJ SK DQ C4",
-      "CK D5 SJ HA C7 H3 D2 D7 CA S4",
-      "C9 H2 C2 HK S7 HQ S2 H6 S10 HJ",
-      "DK SA H7 S5 C8 DA C5 S8 D8 D6",
+      "H5 HK CJ HQ D4 D10 CQ S8 HJ JK",
+      "H7 H3 D3 S3 C10 SQ D8 S9 DJ HA",
+      "C8 S4 CA C9 C4 D9 S10 C2 S7 S2",
+      "C5 D6 H4 H9 S5 H6 S6 C7 SA C3",
+      "SJ DK SK DQ D2 H2 C6 CK D5 DA",
     ],
-    kitty: "H9 H8 C10",
+    kitty: "H10 D7 H8",
     declarer: 4,
     goal: "D13",
-    buried: "C8 C5 C10",
-    friend: "JK",
-    tricks: ["S5 S6 SK S4 S2", "JK>D D2 H2 D6"],
+    buried: "H2 H10 H8",
+    friend: "SA",
+    tricks: ["C6 CJ C10 CA SA", "C3! CK JK DJ C2", "HA S2 H4 D2"],
   },
   /** 프렌드가 드러나기 전: 주공이 아닌 서연이 이기고 있다 */
   hidden: {
@@ -869,7 +977,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "내기 전에 볼 것 셋",
       body: [
-        "아래 표는 한 줄이 한 턴이고, 마지막 줄이 지금 하고 있는 턴이에요. 「선」이 붙은 카드부터 오른쪽으로 차례가 돌고, 하린 다음은 나예요.",
+        "아래 표는 한 줄이 한 턴이고, 마지막 줄이 지금 하고 있는 턴이에요. 맨 처음 낸 카드 위에는 「선」이 있어요. 거기서 오른쪽으로 차례가 돌고, 하린 다음은 나예요.",
+        "턴을 이긴 카드에는 노란 테두리가 있어요. 조커로 시작한 턴에는 「선 ♥」처럼 조커를 낸 사람이 정한 무늬가 함께 있고, 조커콜을 외친 턴에는 「선」 대신 「조커콜」이 있어요.",
         "내 차례가 되면 세 가지를 봐요. **내 뒤에 낼 사람이 남았는지, 지금 누가 이기고 있는지, 점수 카드가 나왔는지**예요.",
         "나와 같은 편을 **우리 편**, 나머지를 **상대편**이라고 할게요. 내가 여당이면 여당이, 야당이면 야당이 우리 편이에요.",
         `이 판을 볼게요. 네 사람이 모두 내서 내가 마지막이에요. 지금은 서연이 ♠10으로 이기고 있어요. ${sideLine(scenes.look, 2)} 나온 점수 카드는 ♠10 1장이에요.`,
@@ -926,8 +1035,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "이길 수 없으면 물패 버리기",
       body: [
-        "상대편이 이기고 있고 나는 이길 수 없으면, 내가 낸 점수 카드도 상대편이 가져가요. 이럴 때는 **점수 카드가 아닌 낮은 카드, 곧 물패를 버려요.**",
-        `이 판의 2턴에서 민준은 조커로 ◆를 불렀어요. ${shown("dump")}`,
+        "상대편이 이기고 있고 나는 이길 수 없으면, 내가 낸 점수 카드도 상대편이 가져가요. 이럴 때는 **점수 카드가 아니고 이길 수도 없는 낮은 카드, 곧 물패를 버려요.**",
+        `이 판의 기루다는 ◆예요. ♥로 시작한 턴이라 나는 ♥를 따라 내야 해요. ${shown("dump")}`,
         "선 무늬가 없어서 아무 카드나 낼 수 있을 때도 점수 카드는 아껴요. 이때 장수가 적은 무늬의 물패를 버려 그 무늬를 비우면, 나중에 그 무늬로 시작한 턴에 간을 칠 수 있어요.",
       ],
       record: scenes.dump.record,
@@ -938,7 +1047,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "프렌드가 드러나기 전",
       body: [
-        "프렌드 카드가 나오기 전에는 이기고 있는 사람이 우리 편인지 모를 때가 있어요.",
+        "주공이 카드로 프렌드를 정한 판의 이야기예요. 프렌드 카드가 나오기 전에는 이기고 있는 사람이 우리 편인지 모를 때가 있어요.",
         "**주공은 처음부터 여당이에요.** 내가 주공이 아니고 프렌드 카드도 내 손에 없으면 나는 야당이에요. 그래서 주공이 이기면 상대편이 가져가요.",
         "**주공이 아닌 사람이 이기고 있으면 그 사람은 프렌드일 수도 있고 야당일 수도 있어요.** 내가 주공일 때도 누가 프렌드인지 아직 몰라요.",
         `이 판을 볼게요. ${shown("hidden")}`,
@@ -986,10 +1095,11 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "10·J로 간 치기",
       body: [
-        "기루다 10과 J도 점수 카드예요. 내가 마지막이고 앞에 기루다·마이티·조커가 나오지 않았으면, **낮은 기루다 대신 10이나 J로 간을 쳐서 점수를 한 장 더 가져올 수 있어요.**",
+        "선 무늬가 없어서 간을 칠 때의 이야기예요. 기루다 10과 J도 점수 카드예요. 내가 마지막이고 앞에 기루다·마이티·조커가 나오지 않았으면, **낮은 기루다 대신 10이나 J로 간을 쳐서 점수를 한 장 더 가져올 수 있어요.**",
         `이 판의 기루다는 ♣예요. ${shown("ten")}`,
         "뒤에 낼 사람이 남았으면 더 높은 기루다로 다시 간을 치는 사람이 있을 수 있어요. 그러면 내가 낸 10이나 J까지 빼앗겨요. 그래서 주공은 이럴 때 가장 낮은 기루다로 간을 치는 것이 정석이에요.",
         "야당은 기루다가 한두 장뿐이면 뒤에 사람이 남아도 10이나 J로 간을 치는 것이 정석이에요. 아껴 두어도 나중에 여당의 높은 기루다에 빼앗기기 쉬워요.",
+        "프렌드는 뒤에 상대편이 남았고 점수 카드가 2장 이상 나왔으면, 다른 사람이 더 높은 기루다를 낼 수 없는 기루다로 간을 치는 것이 정석이에요. 그런 기루다가 여럿이면 가장 낮은 것을 내요.",
       ],
       record: scenes.ten.record,
     },
@@ -999,7 +1109,7 @@ function buildSteps(): Step[] {
       title: "한눈에 정리",
       body: [
         "**같은 편이 가져갈 것이 확실하면** 흘리면서 점수를 실어요.",
-        "**상대편이 이기고 있고 내가 이길 수 있으면** 점수가 많이 실린 턴을 이겨서 가져와요. 이기는 카드 가운데 가장 낮은 것을 내고, 뒤에 낼 사람이 없으면 10이나 J로 간을 쳐요.",
+        "**상대편이 이기고 있고 내가 이길 수 있으면** 점수가 많이 실린 턴을 이겨서 가져와요. 이기는 카드 가운데 가장 낮은 것을 내요. 간을 칠 때 뒤에 낼 사람이 없으면 기루다 10이나 J로 쳐요.",
         "**이길 수 없으면** 물패를 버리고 점수 카드는 아껴요.",
         "**누가 이길지, 이기는 사람이 우리 편인지 모르면** 실은 점수를 상대편이 가져갈 수도 있다는 것까지 생각하고 내요.",
       ],

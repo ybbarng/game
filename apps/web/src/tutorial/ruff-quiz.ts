@@ -169,10 +169,14 @@ const BEATER_KINDS: readonly BeaterKind[] = [
 ];
 
 /**
- * 내가 그 카드를 낸 뒤 뒤에 낼 사람이 무엇을 내면 이기나. 내가 본 카드(내 손, 이미 나온 카드, 내가 묻은 카드)는 뺀다.
- * 첫 턴과 끝 턴의 조커는 낼 수 없으니 뺀다
+ * 내가 그 카드를 낸 뒤 뒤에 낼 사람이 내면 이기는 카드를, 그래서 가져가는 편이 바뀔 수 있는 것(`turn`)과 이겨도 가져가는 편은
+ * 그대로인 것(`keep`)으로 나눈다. 프렌드 카드를 내면 그 사람이 프렌드인 것이 드러난다. 내가 본 카드(내 손, 이미 나온 카드,
+ * 내가 묻은 카드)와 첫 턴·끝 턴에 낼 수 없는 조커는 뺀다
  */
-export function beatersIn(scene: RecordScene, card: Card): BeaterKind[] {
+export function beatersIn(
+  scene: RecordScene,
+  card: Card,
+): { turn: BeaterKind[]; keep: BeaterKind[] } {
   const { view, record } = scene;
   const kiruda = kirudaIn(scene);
   const seen = new Set<Card>([
@@ -181,19 +185,35 @@ export function beatersIn(scene: RecordScene, card: Card): BeaterKind[] {
     ...playsOf(record).map((p) => p.card),
   ]);
   const edge = view.trickIndex === 0 || view.trickIndex === 9;
-  const kinds = fullDeck()
+  const kindOf = (c: Card): BeaterKind => {
+    if (c === mightyIn(scene)) return "mighty";
+    if (isJoker(c)) return "joker";
+    return suitOf(c) === kiruda ? "kiruda" : "lead";
+  };
+  const friend = view.friendDeclaration;
+  const friendSide: Side = amRuling(scene) ? "ours" : "theirs";
+  const sideWith = (c: Card, seat: number): Side =>
+    friend?.kind === "card" && friend.card === c
+      ? friendSide
+      : sideOf(scene, seat);
+  const now = sideOf(scene, holderAfter(scene, card).seat);
+  const beaters = fullDeck()
     .filter((c) => !seen.has(c) && !(edge && isJoker(c)))
     .filter(
       (c) =>
         trickWinnerIndex(ctxOf(scene), trickOf(scene, [card, c])) ===
         playsNow(scene).length + 1,
-    )
-    .map((c): BeaterKind => {
-      if (c === mightyIn(scene)) return "mighty";
-      if (isJoker(c)) return "joker";
-      return suitOf(c) === kiruda ? "kiruda" : "lead";
-    });
-  return BEATER_KINDS.filter((k) => kinds.includes(k));
+    );
+  const turn = new Set(
+    beaters
+      .filter((c) => behindIn(scene).some((s) => sideWith(c, s) !== now))
+      .map(kindOf),
+  );
+  const all = new Set(beaters.map(kindOf));
+  return {
+    turn: BEATER_KINDS.filter((k) => turn.has(k)),
+    keep: BEATER_KINDS.filter((k) => all.has(k) && !turn.has(k)),
+  };
 }
 
 /* ---------- 편 ---------- */
