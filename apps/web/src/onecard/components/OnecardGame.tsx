@@ -985,7 +985,7 @@ export function OnecardGame({
                     outcome={outcome}
                     status={status}
                     // 가장 좁고 낮은 휴대폰(320×568)에서 다섯 명 순위표와 단추까지 굴리지 않고 다 보이게 줄인다
-                    className="max-[359px]:px-2 max-[359px]:[&>p:first-child]:text-2xl"
+                    className="max-[359px]:px-2 max-[359px]:[&>p:first-child]:text-xl"
                     summary={
                       result
                         ? `남은 카드 ${result.scores[me]}장 · ${n}명 중 ${result.ranks[me]}등`
