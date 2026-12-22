@@ -103,6 +103,45 @@ export function openBracketSplits(
 }
 
 /**
+ * 정답 표시 「✓」만 다음 줄로 떨어진 폭을 찾는다(「두 번째 판 안 넘김 / ✓」, 2026-12-22). 그리는 쪽이 ✓ 앞을 줄바꿈 없는
+ * 빈칸으로 잇는다. 요소의 폭을 `widths`로 바꿔 가며 ✓와 바로 앞 글자(빈칸은 건너뜀)가 같은 줄인지 잰다.
+ * ✓ 하나만 안 들어가는 폭은 몇 px뿐이라 `widths`는 1px 간격으로 넘긴다
+ */
+export function checkMarkSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const split: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.width = `${w}px`;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let prev: DOMRect | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          if (/\s/.test(text[i] ?? "")) continue;
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          const rect = r.getClientRects()[0];
+          if (!rect || rect.width === 0) continue;
+          if (text[i] === "✓" && prev) {
+            checked++;
+            if (rect.top >= prev.bottom) split.push(`${w}px`);
+          }
+          prev = rect;
+        }
+      }
+    }
+    box.style.width = "";
+    return { checked, split };
+  }, widths);
+}
+
+/**
  * 카드 무늬 그림과 바로 뒤에 붙은 글자(끗수·조사)가 다른 줄로 떨어진 자리를 찾는다(「◆ / A예요」, 2026-12-22).
  * 무늬는 svg이고 무늬 글자는 폭 없이 숨어 있어(`SuitIcon`) 글자만 재는 다른 도우미로는 보이지 않는다.
  * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 자리 수(0이면 아무것도 지키지 않은 것)

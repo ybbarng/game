@@ -9,6 +9,11 @@ import { describe, expect, it } from "vitest";
 
 import { LocalMatch } from "@/game/local-match";
 
+import {
+  pairGuessFaults,
+  repeatedAnswers,
+} from "@/tutorial/neighbor-answers-suite";
+
 import { heartsKit } from "./kit";
 import {
   HEARTS_LESSONS,
@@ -48,7 +53,7 @@ const missions = HEARTS_LESSONS.flatMap((l) =>
 );
 
 describe("하트 튜토리얼 미션", () => {
-  it("규칙 단원마다 미션이 있다(문 슛과 남은 카드 세기는 퀴즈만)", () => {
+  it("규칙 단원마다 미션이 있다(점수 계산과 문 슛, 남은 카드 세기는 퀴즈만)", () => {
     expect(missions).toHaveLength(3);
   });
 
@@ -69,5 +74,30 @@ describe("하트 튜토리얼 퀴즈", () => {
         expect(step.answer).toBeGreaterThanOrEqual(0);
         expect(step.answer).toBeLessThan(step.options.length);
       }
+  });
+
+  it.each(["goal", "pass", "queen", "moon"])(
+    "%s: 앞 문제의 정답 글을 다시 누르거나 반대로 찍어서는 맞지 않는다",
+    (id) => {
+      const quizzes =
+        HEARTS_LESSONS.find((l) => l.id === id)?.steps.flatMap((s) =>
+          s.kind === "quiz" ? [s] : [],
+        ) ?? [];
+      expect(quizzes.length).toBeGreaterThan(6);
+      expect(repeatedAnswers(quizzes)).toEqual([]);
+      expect(pairGuessFaults(quizzes)).toEqual([]);
+    },
+  );
+});
+
+describe("하트 튜토리얼 설명", () => {
+  const pages = HEARTS_LESSONS.flatMap((l) =>
+    l.steps.flatMap((s) =>
+      s.kind === "explain" ? [[l.title, s.title, s] as const] : [],
+    ),
+  );
+
+  it.each(pages)("%s 「%s」: 한 쪽은 다섯 문단까지다", (_l, _t, page) => {
+    expect(page.body.length).toBeLessThanOrEqual(5);
   });
 });

@@ -278,7 +278,8 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                       )}
                     >
                       <RichText text={option} />
-                      {chosen !== null && correct && " ✓"}
+                      {/* 줄바꿈 없는 빈칸: ✓만 다음 줄로 떨어지지 않게 */}
+                      {chosen !== null && correct && "\u00a0✓"}
                     </button>
                   );
                 })}
