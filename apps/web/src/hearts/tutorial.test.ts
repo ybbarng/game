@@ -73,7 +73,7 @@ describe("하트 튜토리얼 퀴즈", () => {
       }
   });
 
-  it.each(["goal", "pass", "queen", "moon", "options"])(
+  it.each(["goal", "pass", "queen", "moon", "options", "hearts-endgame"])(
     "%s: 보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다",
     (id) => {
       const quizzes =
