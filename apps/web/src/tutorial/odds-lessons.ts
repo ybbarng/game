@@ -607,7 +607,7 @@ function explainCompare(
   });
   const why = known.length
     ? `${nameOf(known[0]?.seat as number)}의 칸을 빼고 세는 무늬는 확률이 올라가요. ${nameOf(known[0]?.seat as number)}의 손은 다른 무늬로 차 있어서, 다른 무늬의 탑은 ${friend}에게 있을 확률이 내려가요.`
-    : "두 무늬 모두 없는 사람을 몰라요. 탑은 한 장이라, 그 무늬가 몇 장 남았는지는 상관없이 네 사람의 칸 수만 봐요.";
+    : "두 무늬 다 누구에게 없는지 아직 몰라요. 탑은 한 장이라, 그 무늬가 몇 장 남았는지는 상관없이 네 사람의 칸 수만 봐요.";
   return [...reasons, `${copula(parts.join(", "))}.`, why].join(" ");
 }
 
