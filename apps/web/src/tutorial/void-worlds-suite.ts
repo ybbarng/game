@@ -24,7 +24,7 @@ export type Wanted = (card: Card) => boolean;
 const SEATS = [0, 1, 2, 3, 4] as const;
 const OTHERS = SEATS.filter((s) => s !== ME);
 /** 묻은 카드를 두는 자리(사람 자리 다음 번호) */
-const BURIED = 5;
+export const BURIED = 5;
 
 export class Worlds {
   readonly state: MatchState;
@@ -88,6 +88,20 @@ export class Worlds {
     return true;
   }
 
+  /** 못 본 카드마다 갈 수 있는 자리(사람 자리 번호, 묻은 카드는 `BURIED`) */
+  get places(): ReadonlyMap<Card, readonly number[]> {
+    return this.homes;
+  }
+
+  /** 자리마다 못 본 카드가 몇 장 있나: 사람 자리 차례대로(나는 0), 맨 끝은 묻은 카드(내가 묻었으면 0) */
+  get sizes(): number[] {
+    const { round } = this.state;
+    return [
+      ...SEATS.map((s) => (s === ME ? 0 : (round.hands[s]?.length ?? 0))),
+      round.declarer === ME ? 0 : round.discarded.length,
+    ];
+  }
+
   /** 내가 못 본 카드 */
   private get hidden(): Card[] {
     const { round } = this.state;
@@ -106,11 +120,7 @@ export class Worlds {
   find(
     not: (card: Card, seat: number) => boolean = () => false,
   ): RecordGame | null {
-    const { round } = this.state;
-    const sizes = [
-      ...SEATS.map((s) => (s === ME ? 0 : (round.hands[s]?.length ?? 0))),
-      round.declarer === ME ? 0 : round.discarded.length,
-    ];
+    const { sizes } = this;
     const held: Card[][] = sizes.map(() => []);
     const place = (card: Card, tried: Set<number>): boolean => {
       for (const to of this.homes.get(card) ?? []) {
