@@ -48,7 +48,12 @@ export function lessonTexts(
     summary: string;
     steps: readonly (
       | { kind: "explain"; body: readonly string[] }
-      | { kind: "quiz"; question: string; explain: string }
+      | {
+          kind: "quiz";
+          question: string;
+          explain: string;
+          outcomes?: readonly { text: string }[];
+        }
       | {
           kind: "mission";
           objective: string;
@@ -64,7 +69,12 @@ export function lessonTexts(
     texts.push(lesson.summary);
     for (const step of lesson.steps) {
       if (step.kind === "explain") texts.push(...step.body);
-      if (step.kind === "quiz") texts.push(step.question, step.explain);
+      if (step.kind === "quiz")
+        texts.push(
+          step.question,
+          step.explain,
+          ...(step.outcomes ?? []).map((o) => o.text),
+        );
       if (step.kind === "mission")
         texts.push(step.objective, step.hint, step.success, step.fail);
     }

@@ -102,6 +102,16 @@ export function earlySummaryUses(
 // biome-ignore lint/suspicious/noExplicitAny: 게임마다 다른 판·행동 형식을 모두 받는다
 type AnyLesson = Lesson<any, any, any, any>;
 
+/** 퀴즈 글: 물음, 보기, 풀이, 보기마다 이어지는 판의 글 */
+const quizTexts = (
+  s: Extract<AnyLesson["steps"][number], { kind: "quiz" }>,
+): string[] => [
+  s.question,
+  ...s.options,
+  s.explain,
+  ...(s.outcomes ?? []).map((o) => o.text),
+];
+
 /**
  * 게임 튜토리얼 단원을 읽는 차례대로 자리로 펼친다. 설명 단계 아래 용어 칸(terms)의 글은 termText로 받아 그 단계 글 뒤에 둔다.
  * 단원 제목·요약은 단원 목록에 먼저 보이므로 lessonSummaries로 따로 본다.
@@ -118,7 +128,7 @@ export function lessonPlaces(
         s.kind === "explain"
           ? [s.title, ...s.body, ...(s.terms ?? []).map(termText)]
           : s.kind === "quiz"
-            ? [s.question, ...s.options, s.explain]
+            ? quizTexts(s)
             : [s.title, s.objective, s.hint, s.success, s.fail];
       return {
         where: `${l.title} ${si + 1}번`,
@@ -162,7 +172,7 @@ export function sentencePlaces(
         s.kind === "explain"
           ? [...s.body, ...(s.terms ?? []).map(termText)]
           : s.kind === "quiz"
-            ? [s.question, ...s.options, s.explain]
+            ? quizTexts(s)
             : [s.objective, s.hint, s.success, s.fail];
       const sentences = rest.flatMap(splitSentences);
       return [
