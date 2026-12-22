@@ -7,8 +7,9 @@
  * - 낱말 바로 뒤 여는 괄호 앞(「활로 / (숨 쉴 곳)」, 2026-12-09): `openBracketRanges`.
  * - 한글 사이 붙임표 뒤(「위- / 오른쪽」, 2026-12-14 F2L 공식 연습 고르기 창): `hyphenRanges`.
  * - 카드 무늬 뒤(「◆ / A예요」, 2026-12-22): `suitRanges`. 카드 이름을 그리는 `SuitText`는 `RichText` 밖에서도 이것을 쓴다.
- * 여섯을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」 꼴만 빼고 모두 한 낱말(빈칸 사이) 안에서 보이는 글자
- * `GLUE_MAX_CHARS`까지다.
+ * - 숫자 셈식의 기호 앞뒤 빈칸(「8 / ÷ 15」, 2026-12-23): `formulaRanges`.
+ * 일곱을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」 꼴과 셈식만 빼고 모두 한 낱말(빈칸 사이) 안이며, 어느 것이나 보이는
+ * 글자 `GLUE_MAX_CHARS`까지다.
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
@@ -169,12 +170,57 @@ export function suitRanges(text: string): [number, number][] {
   return out;
 }
 
+const OPERATOR = /^[÷×+−=]$/;
+const OPERAND = /^\(*\d/;
+
 /**
- * 줄바꿈 없이 묶을 자리 전부: 닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
+ * 숫자 셈식(「8 ÷ 15,」·「53 − 10 = 43장이고」)을 묶을 자리 [시작, 끝)들(2026-12-23 마이티 프렌드 단원 「8 / ÷ 15」).
+ * 숫자로 시작하는 낱말 사이에 셈 기호가 홀로 선 것만 셈식으로 본다(「1 ÷ 묶음 크기」는 아니다). 셈식이 `GLUE_MAX_CHARS`자를
+ * 넘으면 기호 앞에서만 나눈다: 앞에서부터 「기호 숫자」를 상한까지 이어 붙이고, 넘치면 새 묶음을 시작한다(「53 − 10」과
+ * 「= 43장이고」). 그래서 기호가 줄 끝에 남지 않는다. 「기호 숫자」 하나가 상한을 넘으면 묶지 않는다
+ */
+export function formulaRanges(text: string): [number, number][] {
+  const words = [...text.matchAll(/\S+/g)].map((m) => ({
+    text: m[0],
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  const out: [number, number][] = [];
+  let i = 0;
+  while (i < words.length) {
+    const first = words[i];
+    i++;
+    if (!first || !OPERAND.test(first.text)) continue;
+    let from = first.start;
+    let to = first.end;
+    let joined = false;
+    const close = () => {
+      if (joined && to - from <= GLUE_MAX_CHARS) out.push([from, to]);
+    };
+    for (;;) {
+      const sign = words[i];
+      const next = words[i + 1];
+      if (!sign || !next) break;
+      if (!OPERATOR.test(sign.text) || !OPERAND.test(next.text)) break;
+      if (next.end - from > GLUE_MAX_CHARS) {
+        close();
+        from = sign.start;
+      }
+      to = next.end;
+      joined = true;
+      i += 2;
+    }
+    close();
+  }
+  return out;
+}
+
+/**
+ * 줄바꿈 없이 묶을 자리 전부:닫는 괄호·낫표 뒤 조사(`bracketJosaRanges`), 숫자·단위 뒤 조사(`unitJosaRanges`),
  * 가운뎃점과 앞 조각(`middotRanges`), 낱말 바로 뒤 여는 괄호(`openBracketRanges`), 한글 사이 붙임표(`hyphenRanges`),
- * 카드 무늬와 뒤 끗수·조사(`suitRanges`). 같은 낱말에 둘 다 있으면
- * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 묶음은 모두 한 낱말(빈칸 사이) 안이라 합쳐도 그 낱말보다
- * 길어지지 않는다
+ * 카드 무늬와 뒤 끗수·조사(`suitRanges`), 숫자 셈식(`formulaRanges`). 같은 낱말에 둘 다 있으면
+ * (「빽도(뒤로 1칸)를」의 「)를」과 「1칸)를」) 하나로 합친다. 셈식 말고는 모두 한 낱말(빈칸 사이) 안이고 셈식 묶음은 낱말
+ * 경계에서 끝나, 합쳐도 그 낱말이나 셈식 묶음보다 길어지지 않는다
  */
 export function glueRanges(text: string): [number, number][] {
   return mergeRanges([
@@ -184,6 +230,7 @@ export function glueRanges(text: string): [number, number][] {
     ...openBracketRanges(text),
     ...hyphenRanges(text),
     ...suitRanges(text),
+    ...formulaRanges(text),
   ]);
 }
 
@@ -242,7 +289,7 @@ export function hasBracketJosa(text: string): boolean {
   return bracketJosaRanges(text.replace(/\*\*/g, "")).length > 0;
 }
 
-/** 묶을 자리(괄호·낫표 뒤 조사, 숫자·단위 뒤 조사, 가운뎃점, 여는 괄호, 한글 사이 붙임표)가 하나라도 있는가. 굵은 글씨 표시는 걷어 내고 본다(시험에서 쓴다) */
+/** 묶을 자리(괄호·낫표 뒤 조사, 숫자·단위 뒤 조사, 가운뎃점, 여는 괄호, 한글 사이 붙임표, 카드 무늬, 숫자 셈식)가 하나라도 있는가. 굵은 글씨 표시는 걷어 내고 본다(시험에서 쓴다) */
 export function hasGlue(text: string): boolean {
   return glueRanges(text.replace(/\*\*/g, "")).length > 0;
 }

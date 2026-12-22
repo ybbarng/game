@@ -193,6 +193,11 @@ const SUIT_LINES: Record<string, string> = {
   "내가 먹어서 막기": "앞에서 본 판이에요. 지호가",
 };
 
+/** 줄바꿈을 잴 짧은 셈식: 쪽 제목과 그 쪽의 한 문단에만 있는 식 */
+const FORMULA_LINES: Record<string, string> = {
+  "남은 사람을 칸으로 셈하기": "8 ÷ 15,",
+};
+
 /** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
 const NO_TABLE = [
   "한눈에 정리",
@@ -277,6 +282,21 @@ async function finishRecordLesson(
         const suits = await suitSplits(line, everyPixel(120, 320));
         suitsChecked += suits.checked;
         expect(suits.split).toEqual([]);
+      }
+      // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
+      const formula = FORMULA_LINES[step.title];
+      if (formula) {
+        const line = page.locator("main p", { hasText: formula });
+        for (let width = 120; width <= 320; width += 8) {
+          await line.evaluate((el, px) => {
+            el.style.maxWidth = `${px}px`;
+          }, width);
+          const lines = await renderedLines(line);
+          expect(lines.join("|"), `${width}px`).toContain(formula);
+        }
+        await line.evaluate((el) => {
+          el.style.maxWidth = "";
+        });
       }
     }
     await page.screenshot({
