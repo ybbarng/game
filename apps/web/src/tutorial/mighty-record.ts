@@ -61,10 +61,24 @@ export function playAction(text: string): Extract<Action, { type: "play" }> {
   };
 }
 
+function act(state: MatchState, action: Action): MatchState {
+  const seat = state.round.turn as number;
+  const result = step(state, seat, action);
+  if (!result.ok)
+    throw new Error(`${seat} ${JSON.stringify(action)}: ${result.error}`);
+  return result.state;
+}
+
+/** 그 판에 이어서 턴마다 적은 카드를 낸다 */
+export const playOn = (state: MatchState, tricks: readonly string[]) =>
+  tricks
+    .flatMap((trick) => trick.split(" "))
+    .reduce((now, text) => act(now, playAction(text)), state);
+
 /** 적어 둔 판을 엔진으로 처음부터 두어 지금 상태까지 간다 */
 export function replayGame(game: RecordGame): MatchState {
   const goal = goalOf(game.goal);
-  let state = createScenario({
+  const dealt = createScenario({
     rules: RECORD_RULES,
     phase: "exchange",
     declarer: game.declarer,
@@ -72,22 +86,13 @@ export function replayGame(game: RecordGame): MatchState {
     hands: game.hands.map(cards),
     kitty: cards(game.kitty),
   });
-  const act = (action: Action) => {
-    const seat = state.round.turn as number;
-    const result = step(state, seat, action);
-    if (!result.ok)
-      throw new Error(`${seat} ${JSON.stringify(action)}: ${result.error}`);
-    state = result.state;
-  };
-  act({ type: "exchange", goal, discard: cards(game.buried) });
   const friend: FriendDeclaration =
     game.friend === "none"
       ? { kind: "none" }
       : { kind: "card", card: game.friend as Card };
-  act({ type: "friend", friend });
-  for (const trick of game.tricks)
-    for (const text of trick.split(" ")) act(playAction(text));
-  return state;
+  const discard = cards(game.buried);
+  const ready = act(dealt, { type: "exchange", goal, discard });
+  return playOn(act(ready, { type: "friend", friend }), game.tricks);
 }
 
 /** 내 자리에서 본 판을 화면 형식으로 */

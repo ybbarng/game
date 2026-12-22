@@ -93,11 +93,24 @@ export function bestMoves(state: EndState): Move[] {
   );
 }
 
+/** 같은 편이 없는 듯 내가 이기는 턴만 세어 끝까지 읽은 수들 */
+const aloneMoves = (s: EndState): Move[] =>
+  bestMoves({ ...s, ruling: s.ruling.map((_, seat) => seat === s.turn) });
+
+/** 이길 수 없는 턴에 「기루다도 점수 카드도 아닌 카드를 버린다」만 아는 풀이. 그런 자리가 아니면 null */
+export const plainDumps = (s: EndState): Move[] | null =>
+  leading(s) || winsNow(s).length > 0
+    ? null
+    : movesOf(s).filter(
+        ({ card }) =>
+          !isJoker(card) && card[0] !== s.kiruda && countPoints([card]) === 0,
+      );
+
 /** 그 개념만 모르는 풀이가 고르는 수. 그 개념이 필요 없는 자리면 null(바르게 읽는다) */
 const BLIND: Record<EndConcept, (state: EndState) => Move[] | null> = {
-  // 남은 카드를 보지 않고 끗수가 높은 카드가 세다고 본다
+  // 남은 카드를 보지 않고 끗수가 높은 카드가 세다고 본다. 꼭 이길 카드가 없는 손이면 가장 센 카드를 가릴 일이 없다
   top: (s) =>
-    leading(s) && !onlyCalls(s)
+    leading(s) && !onlyCalls(s) && sureWins(s).length > 0
       ? pickMost(movesOf(s), (m) => rank(m.card))
       : null,
   // 이기는 카드부터 낸다. 마지막 턴에 물패가 남는 것을 보지 않는다
@@ -106,11 +119,12 @@ const BLIND: Record<EndConcept, (state: EndState) => Move[] | null> = {
     return sure.length > 0 ? sure : null;
   },
   // 같은 편이 이겨도 우리 것이 되는 줄 모르고 내가 이기는 턴만 센다
-  mate: (s) =>
-    bestMoves({
-      ...s,
-      ruling: s.ruling.map((_, seat) => seat === s.turn),
-    }),
+  mate: (s) => (leading(s) ? null : aloneMoves(s)),
+  // 내가 선일 때 같은 편이 이기게 할 수 있는 줄 모르고 내가 이기는 턴만 센다. 어느 것이나 같으면 이기려고 높은 카드를 낸다
+  pass: (s) =>
+    leading(s) && !onlyCalls(s)
+      ? pickMost(aloneMoves(s), (m) => rank(m.card))
+      : null,
   // 이길 수 없으면 아무 물패나 같다고 보고 가장 낮은 카드를 버린다
   dump: (s) =>
     leading(s) || winsNow(s).length > 0
@@ -177,7 +191,8 @@ export const WRONG_IDEAS: Record<string, (state: EndState) => Move[]> = {
     const mine = s.ruling[s.turn] === true;
     return pickMost(movesOf(s), (m) => turnGain(s, m, mine));
   },
-  "내가 이기는 턴만 센다": (s) => blindMoves("mate", s),
+  "내가 이기는 턴만 센다": aloneMoves,
+  "기루다도 점수 카드도 아닌 카드를 버린다": (s) => plainDumps(s) ?? [],
   "점수 카드는 늘 아낀다": (s) =>
     movesOf(s).filter((m) => countPoints([m.card]) === 0),
   "조커를 마지막까지 아낀다": (s) =>

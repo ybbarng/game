@@ -18,7 +18,12 @@ import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
 import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
-import { blindMoves, WRONG_CALLS, WRONG_IDEAS } from "./endgame-ideas-suite";
+import {
+  blindMoves,
+  plainDumps,
+  WRONG_CALLS,
+  WRONG_IDEAS,
+} from "./endgame-ideas-suite";
 import {
   ENDGAME_EXAMPLES,
   ENDGAME_PROBLEMS,
@@ -42,6 +47,7 @@ const LESSON = LESSONS.find((l) => l.id === "endgame-open");
 const CONCEPTS: EndConcept[] = [
   "top",
   "mate",
+  "pass",
   "last",
   "dump",
   "win",
@@ -251,6 +257,43 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     }
   });
 
+  it("「기루다도 점수 카드도 아닌 카드를 버린다」만으로는 버릴 카드 문제의 절반만 맞는다", () => {
+    const dumps = QUIZZES.filter((q) => q.data.concept === "dump");
+    const right = dumps.filter((q) => {
+      const picks = plainDumps(q.state)?.map(key) ?? [];
+      return picks.length === 1 && picks[0] === q.data.answer;
+    });
+    expect(right.map((q) => q.data.answer)).toEqual(["S4", "C7"]);
+    expect(dumps).toHaveLength(4);
+  });
+
+  it("선 넘기기 문제는 여당인 판과 야당인 판이 하나씩이고, 정답을 내면 이긴 같은 편이 선이 된다", () => {
+    const passes = QUIZZES.filter((q) => q.data.concept === "pass");
+    expect(passes.map((q) => q.state.ruling[ME])).toEqual([false, true]);
+    for (const { data, state } of passes) {
+      const line = data.lines[data.answer] as string;
+      let now = state;
+      for (const card of (line.split(" / ")[0] as string).split(" "))
+        now = playMove(now, playAction(card));
+      expect(now.turn).not.toBe(ME);
+      expect(now.ruling[now.turn]).toBe(state.ruling[ME]);
+      // 나나 상대편이 선이었다면 목표를 이루지 못한다
+      const goal = goalOf(data);
+      for (const [seat, ruling] of state.ruling.entries())
+        if (seat === ME || ruling !== state.ruling[ME]) {
+          const other = {
+            ...now,
+            turn: seat,
+            trick: { ...now.trick, leader: seat },
+          };
+          const kept = new EndReader().value(other) >= goal;
+          expect(kept, `${data.answer} 뒤 ${seat}번 선`).not.toBe(
+            state.ruling[ME],
+          );
+        }
+    }
+  });
+
   it("개념을 모두 묻고, 여당인 판과 야당인 판이 모두 셋 이상이다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
       new Set(CONCEPTS),
@@ -317,7 +360,7 @@ describe("지름길", () => {
       if (!example) throw new Error(`설명 판이 없음: ${open}`);
       return [{ name: q.name, same: look(example) === look(q.data) }];
     });
-    expect(copied).toHaveLength(7);
+    expect(copied).toHaveLength(9);
     expect(copied.filter((c) => c.same)).toEqual([]);
   });
 

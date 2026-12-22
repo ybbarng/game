@@ -11,11 +11,12 @@ import { countPoints, type MatchState, viewOf } from "@game/mighty-engine";
 import { cardLabel, SUIT_SYMBOL, sortHand } from "@/game/terms";
 import { obj } from "@/lib/josa";
 
-import { lazyLesson } from "./lazy-lesson";
+import { lazyLesson, once } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
 import {
   ME,
   playAction,
+  playOn,
   type RecordGame,
   recordOf,
   replayGame,
@@ -26,6 +27,7 @@ import type { TrickRecord } from "./trick-record";
 export type EndConcept =
   | "top"
   | "mate"
+  | "pass"
   | "last"
   | "dump"
   | "win"
@@ -49,7 +51,16 @@ export interface EndProblem extends EndScene {
 export interface EndExample extends EndScene {
   answer: string;
 }
-type ExampleKey = "first" | "mate" | "last" | "dump" | "win" | "joker" | "call";
+type ExampleKey =
+  | "first"
+  | "mate"
+  | "pass"
+  | "last"
+  | "dump"
+  | "points"
+  | "win"
+  | "joker"
+  | "call";
 
 /* ---------- 판 ---------- */
 
@@ -67,16 +78,28 @@ export function rulingTaken(state: MatchState): number {
   );
 }
 
+/** 같은 판을 여러 번 묻는다(보기마다 셈과 표). 처음부터 두는 일은 판마다, 끝까지 두는 일은 수순마다 한 번만 한다 */
+const PLAYED = new WeakMap<
+  RecordGame,
+  { start: MatchState; ends: Map<string, MatchState> }
+>();
+function playedOf(game: RecordGame) {
+  const known = PLAYED.get(game);
+  if (known) return known;
+  const made = { start: replayGame(game), ends: new Map() };
+  PLAYED.set(game, made);
+  return made;
+}
+
+/** 묻는 자리까지 둔 판 */
+const startOf = (game: RecordGame) => playedOf(game).start;
+
 /** 그 수순까지 둔 판 */
 export function playedOut(game: RecordGame, line: string): MatchState {
-  const { trick } = replayGame(game).round;
-  const turns = line.split(" / ");
-  const done = trick?.plays.length ? game.tricks.slice(0, -1) : game.tricks;
-  const now = trick?.plays.length ? `${game.tricks.at(-1)} ` : "";
-  return replayGame({
-    ...game,
-    tricks: [...done, `${now}${turns[0]}`, ...turns.slice(1)],
-  });
+  const { start, ends } = playedOf(game);
+  const end = ends.get(line) ?? playOn(start, line.split(" / "));
+  ends.set(line, end);
+  return end;
 }
 
 function baseRecord(state: MatchState, from: number): TrickRecord {
@@ -95,8 +118,8 @@ function baseRecord(state: MatchState, from: number): TrickRecord {
 
 /** 묻는 판: 다섯 손과 지금 턴 */
 export function openRecord(game: RecordGame): TrickRecord {
-  const state = replayGame(game);
-  const { round, rules } = { round: state.round, rules: state.rules };
+  const state = startOf(game);
+  const { round, rules } = state;
   const kiruda = round.goal?.kiruda ?? "NT";
   const record = baseRecord(state, round.trickIndex);
   return {
@@ -111,7 +134,7 @@ export function openRecord(game: RecordGame): TrickRecord {
 
 /** 풀이 표: 고른 카드부터 판 끝까지 */
 export function lineRecord(game: RecordGame, line: string): TrickRecord {
-  const from = replayGame(game).round.trickIndex;
+  const from = startOf(game).round.trickIndex;
   const end = playedOut(game, line);
   const ruling = rulingSeats(end);
   return {
@@ -136,7 +159,7 @@ export const moveLabel = (move: string): string => {
 };
 
 export function questionOf({ game, lines }: EndScene): string {
-  const state = replayGame(game);
+  const state = startOf(game);
   const { round } = state;
   const goal = round.goal?.score as number;
   const need = goal - rulingTaken(state);
@@ -156,7 +179,7 @@ export function questionOf({ game, lines }: EndScene): string {
 
 /** 까닭 뒤에 붙이는 셈: 여당이 모두 몇 장이고 공약을 지키는지 */
 export function resultLine(game: RecordGame, line: string): string {
-  const taken = rulingTaken(replayGame(game));
+  const taken = rulingTaken(startOf(game));
   const end = playedOut(game, line);
   const total = rulingTaken(end);
   const goal = end.round.goal?.score as number;
@@ -170,7 +193,10 @@ export function resultLine(game: RecordGame, line: string): string {
 /* ---------- 문제 ---------- */
 
 /** 설명 쪽마다 뒤따르는 문제들. 이름은 그 쪽의 주제이고, 문제의 개념은 문제마다 적는다 */
-export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
+export const ENDGAME_PROBLEMS: Record<
+  Exclude<ExampleKey, "first"> | "top",
+  readonly EndProblem[]
+> = {
   top: [
     {
       concept: "top",
@@ -204,7 +230,7 @@ export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
         DQ: "DQ DK DJ D4 D9 / C10 H8 S5 CQ H7 / H5 CA H9 CJ SQ",
       },
       why: {
-        H9: "♥9보다 높은 ♥는 남아 있지 않고, ♥가 없는 사람에게는 기루다도 없어서 ♥9가 이겨요. 서연의 ♥8과 지호의 ♥5도 함께 나와서, 다음에는 ♥7이 가장 높은 ♥가 돼요. 마지막 턴은 서연의 기루다 ♠Q에 지지만, 앞의 두 턴으로 충분해요. 서연이 ♠Q를 ♥7에 먼저 쓰면 마지막 턴을 지호의 ♠5가 이겨서, 여당이 한 장을 더 얻어요.",
+        H9: "♥9보다 높은 ♥는 남아 있지 않고, ♥가 없는 사람에게는 기루다도 없어서 ♥9가 이겨요. 서연의 ♥8과 지호의 ♥5도 함께 나와서, 다음에는 ♥7이 가장 높은 ♥가 돼요. 서연이 기루다 ♠Q로 그 ♥7에 간을 치면 마지막 턴을 여당인 지호의 ♠5가 이겨서, 서연은 ♠Q를 마지막까지 남겨요. 마지막 턴은 그 ♠Q에 지지만, 앞의 두 턴으로 충분해요.",
         H7: "서연에게 더 높은 ♥8이 남아 있어서 져요. 선이 서연에게 넘어가고, 마지막에 남은 ♥9는 힘을 쓰지 못해요.",
         DQ: "◆Q는 높아 보이지만 민준에게 ◆K가 남아 있어서 져요. 점수가 많이 실린 턴을 야당에게 주고 선까지 넘겨요.",
       },
@@ -246,7 +272,7 @@ export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
       why: {
         CA: "하린이 이기고 있던 턴을 내가 다시 이겨서 ♣A를 써 버렸어요. 뒤 두 턴은 지호가 ♣Q와 기루다 ♠4로 모두 가져가요.",
         C9: "♣10이 손에 남아요. 다음 턴에 지호가 간을 칠 때 그 ♣10까지 빼앗겨요.",
-        C10: "하린이 ♣J로 이기고 있고, 하린은 나와 같은 야당이에요. 뒤에 낼 민준과 서연에게는 ♣도 기루다도 없어요. 그래서 ♣10을 하린에게 실어요. 다음 턴은 지호가 ♠4로 간을 쳐서 두 장을 가져가지만, 마지막 턴은 남긴 ♣A로 지호의 ♣Q를 이겨요. 다음 턴에 민준이 ◆Q를 아끼면, 지호는 ♠4를 남겼다가 마지막 턴에 세 장을 가져가요.",
+        C10: "하린이 ♣J로 이기고 있고, 하린은 나와 같은 야당이에요. 뒤에 낼 민준과 서연에게는 ♣도 기루다도 없어요. 그래서 ♣10을 하린에게 실어요. 다음 턴에 민준은 ◆Q를 아끼지 말고 내야 해요. 아끼면 지호가 ♠4를 남겼다가 마지막 턴에 세 장을 가져갈 수 있어요. 민준이 ◆Q를 내면 지호는 ♠4로 간을 쳐서 두 장을 가져가지만, 마지막 턴은 남긴 ♣A로 지호의 ♣Q를 이겨요.",
       },
     },
     {
@@ -288,6 +314,82 @@ export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
       },
     },
   ],
+  pass: [
+    {
+      concept: "pass",
+      answer: "D8",
+      game: {
+        hands: [
+          "S9 CJ C5 S5 D8 DK H2 S8 S4 HA",
+          "C7 S3 D6 D10 C10 S7 H6 DA DJ SK",
+          "H7 H4 H8 D5 H3 H9 S10 C2 SJ C4",
+          "CA SA D9 HQ C8 DQ S2 HK H5 D2",
+          "JK H10 D3 S6 CQ C3 C9 HJ C6 D4",
+        ],
+        kitty: "SQ D7 CK",
+        declarer: 3,
+        goal: "H13",
+        buried: "S2 D2 D7",
+        friend: "JK",
+        tricks: [
+          "CA CQ C5 C7 C2",
+          "HK JK H2 H6 H3",
+          "HJ HA D10 H4 SA",
+          "HQ H10 S4 S3 H7",
+          "C8 C3 CJ C10 C4",
+          "S5 S7 S10 SQ S6",
+          "D9 D3 DK D6 D5",
+        ],
+      },
+      lines: {
+        S9: "S9 SK SJ H5 D4 / DQ C6 D8 DJ H8 / H9 CK C9 S8 DA",
+        D8: "D8 DJ H8 DQ D4 / H9 H5 C6 S8 SK / SJ CK C9 S9 DA",
+        S8: "S8 SK SJ H5 D4 / DQ C6 D8 DJ H8 / H9 CK C9 S9 DA",
+      },
+      why: {
+        S9: "민준과 서연은 ♠K와 ♠J를 따라 내야 하고, ♠가 없는 지호가 ♥5로 간을 쳐서 그 두 장을 가져가요.",
+        D8: "◆가 없는 서연이 ♥8로 간을 쳐서 이겨요. 지호는 ◆Q를 따라 내야 해서 간을 치지 못해요. 서연은 나와 같은 야당이고, 이제 서연이 선이에요. 서연이 ♥9를 내면 지호의 하나 남은 기루다 ♥5가 나와요. 여당에게는 ♠도 없어서, 마지막 턴은 서연의 ♠J가 이겨요.",
+        S8: "♠9를 낼 때와 같아요. 서연은 ♠J를 따라 내야 해서 간을 치지 못하고, 지호가 ♥5로 간을 쳐서 ♠K와 ♠J를 가져가요.",
+      },
+    },
+    {
+      concept: "pass",
+      answer: "C5",
+      game: {
+        hands: [
+          "CA SQ S8 H9 S4 C5 D5 S7 D6 DA",
+          "H2 CQ H5 D8 D3 DK C3 SK C4 SA",
+          "CK C9 C10 C8 C7 S2 HQ S3 HK JK",
+          "D7 C6 DJ S9 D4 HA H8 CJ S5 H6",
+          "S6 H4 SJ D10 H3 C2 DQ H7 S10 D2",
+        ],
+        kitty: "HJ H10 D9",
+        declarer: 0,
+        goal: "S13",
+        buried: "H9 HJ H10",
+        friend: "JK",
+        tricks: [
+          "CA C3 C10 C6 C2",
+          "SQ SK JK S5 S6",
+          "S3 S9 S10 S4 SA",
+          "D3 S2 D4 D2 D5",
+          "C7 CJ H3 DA C4",
+          "S8 H2 HQ H6 SJ",
+          "H4 S7 H5 HK H8",
+        ],
+      },
+      lines: {
+        C5: "C5 CQ CK D7 H7 / C8 DJ D10 D6 D8 / C9 HA DQ D9 DK",
+        D6: "D6 D8 C8 D7 D10 / H7 C5 CQ C9 HA / DJ DQ D9 DK CK",
+        D9: "D9 D8 C8 D7 D10 / H7 C5 CQ C9 HA / DJ DQ D6 DK CK",
+      },
+      why: {
+        C5: "같은 여당인 서연이 ♣K로 이겨서 선이 돼요. 민준의 ♣Q도 함께 나와서, 남은 ♣는 서연의 ♣9와 ♣8뿐이에요. 간을 칠 기루다도 남지 않아서 서연이 뒤 두 턴까지 이겨요.",
+        D6: "하린의 ◆10에 져서 선이 야당에게 넘어가요. 야당은 ♣가 아닌 무늬를 내면 되니, 서연의 ♣는 이길 기회가 없어요.",
+        D9: "◆9도 하린의 ◆10보다 낮아서 져요. 선이 야당에게 넘어가고, 서연의 ♣는 이길 기회가 없어요.",
+      },
+    },
+  ],
   last: [
     {
       concept: "last",
@@ -322,7 +424,7 @@ export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
       },
       why: {
         S6: "이번 턴은 이기지만 마지막 턴에 ♥Q가 남아요. ♥Q는 하린의 ♥A에 져서, 점수 카드 다섯 장이 모인 마지막 턴을 야당이 쓸어 가요.",
-        HQ: "♥Q는 언제 내도 하린의 ♥A나 ♥K에 져요. 지금 내면 이번 턴의 네 장은 내주지만, 하나 남은 기루다 ♠6으로 마지막 턴의 네 장을 얻어요. ♠6부터 내면 세 장만 얻고 마지막에 다섯 장을 내줘요.",
+        HQ: "♥Q는 언제 내도 하린의 ♥A나 ♥K에 져요. 그래서 지금 내요. 이번 턴의 네 장은 내주지만, 하나 남은 기루다 ♠6으로 마지막 턴의 네 장을 얻어요.",
       },
     },
     {
@@ -475,6 +577,83 @@ export const ENDGAME_PROBLEMS: Record<EndConcept, readonly EndProblem[]> = {
         C7: "하린이 ♠7로 이기고 있고, 내 ♠4는 그보다 낮아요. 지는 턴이니 쓸 데가 없는 ♣7을 버려요. ♠4는 하나 남은 기루다가 되고 ♣K는 남은 ♣ 가운데 가장 높아서, 뒤 두 턴을 모두 이겨요.",
         CK: "점수 카드를 여당에게 주고, ♣의 가장 높은 카드도 잃어요. 다음 턴에 하린의 ♣J가 이겨요.",
         S4: "♠4는 숫자가 낮아도 다음 턴부터 하나 남은 기루다예요. 버리고 나면 하린이 ◆7을 낼 때 간을 칠 수 없어서, 여당인 민준이 ◆K로 이겨요.",
+      },
+    },
+  ],
+  points: [
+    {
+      concept: "dump",
+      answer: "S10",
+      game: {
+        hands: [
+          "D8 C3 H3 C7 C4 CJ D2 S2 S10 S9",
+          "HQ DJ H9 S5 JK H2 D10 H4 S7 H7",
+          "D6 D7 C9 S3 S4 HA C8 HJ H6 CQ",
+          "DQ CK S8 SA DA C10 C2 H10 C6 C5",
+          "H5 D9 SQ HK D3 D4 D5 CA S6 DK",
+        ],
+        kitty: "H8 SJ SK",
+        declarer: 3,
+        goal: "C14",
+        buried: "H8 H10 DQ",
+        friend: "JK",
+        tricks: [
+          "DA D3 D2 D10 D6",
+          "CK CA C3 JK C8",
+          "H2 H6 C2 H5 H3",
+          "C10 D4 CJ H4 C9",
+          "S2 S5 S3 S8 SQ",
+          "S6 S9 S7 S4 SJ",
+          "C6 D5 C7 H7 CQ",
+          "HA C5 HK",
+        ],
+      },
+      lines: {
+        D8: "D8 H9 / SK D9 S10 DJ D7 / SA DK C4 HQ HJ",
+        C4: "C4 H9 / SK D9 S10 DJ D7 / SA DK D8 HQ HJ",
+        S10: "S10 HQ / SK DK C4 H9 HJ / D8 DJ D7 SA D9",
+      },
+      why: {
+        D8: "♠10이 손에 남아요. 다음 턴에 지호가 ♠K를 내면 ♠10을 따라 내야 해서 ♣4로 간을 칠 수 없어요. 마지막 턴은 지호가 마이티 ♠A로 이겨요.",
+        C4: "하나 남은 기루다를 버려서 이길 카드가 없어요. 지호가 ♠K와 마이티 ♠A로 뒤 두 턴을 모두 이겨요.",
+        S10: "지호가 ♣5로 간을 쳐서 이기고 있고, 내 ♣4는 그보다 낮아서 져요. ♠10을 버리면 나에게 ♠가 없어져요. 그러면 지호가 ♠K를 낼 때 ♣4로 간을 쳐서 이길 수 있어요. ♠10 한 장을 내주고 점수 카드 세 장이 나오는 턴을 얻어요. 마지막 턴은 지호가 마이티 ♠A로 두 장을 가져가요.",
+      },
+    },
+    {
+      concept: "dump",
+      answer: "SK",
+      game: {
+        hands: [
+          "H4 H8 S4 DQ JK H2 DK C8 H3 DA",
+          "D6 H6 DJ C7 D10 HJ S5 H7 CA C6",
+          "C10 D7 D4 HQ HA S2 CJ D3 D2 CQ",
+          "SJ D5 S6 C5 D8 D9 CK S9 HK SA",
+          "H5 C3 S8 H10 S10 C4 S7 H9 C9 SQ",
+        ],
+        kitty: "S3 C2 SK",
+        declarer: 0,
+        goal: "D13",
+        buried: "C2 H2 C8",
+        friend: "SA",
+        tricks: [
+          "H3 H6 HQ HK H5",
+          "D9 C3 DQ D6 D2",
+          "JK>D D10 D3 D5 C4",
+          "DA DJ D4 D8 S7",
+          "S3 S5 S2 S6 S8",
+          "H9 H4 HJ HA SA",
+          "C5 C9 DK C6 C10",
+          "S4 C7 D7 S9 S10",
+          "CJ CK H10",
+        ],
+      },
+      lines: {
+        H8: "H8 CA / H7 CQ SJ SQ SK",
+        SK: "SK CA / H7 CQ SJ SQ H8",
+      },
+      why: {
+        H8: "마지막 턴에 민준이 ♥7을 내면 ♠K로는 이길 수 없어요. 아껴 둔 ♠K까지 네 장을 내줘요.",
+        SK: "뒤에 낼 민준은 ♣A를 따라 내야 해서 이 턴을 이겨요. 그러면 민준에게는 ♥7만 남아요. ♠K는 남은 ♠ 가운데 가장 높아도 ♥7을 이기지 못하지만, ♥8은 이겨요. 그래서 ♠K를 버리고 ♥8로 마지막 턴의 세 장을 얻어요.",
       },
     },
   ],
@@ -767,19 +946,33 @@ export const ENDGAME_STEP_DATA = new Map<Step, EndProblem>();
 function quizStep(problem: EndProblem): Step {
   const { game, lines, why, answer } = problem;
   const moves = Object.keys(lines);
-  const outcomes = moves.map((m) => ({
-    text: `${why[m]} ${resultLine(game, lines[m] as string)}`,
-    record: lineRecord(game, lines[m] as string),
-  }));
   const at = moves.indexOf(answer);
+  // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(lazy-lesson.ts). 그때 판을 두지 않게, 판이 있어야 하는
+  // 물음·표·풀이는 그 쪽을 그릴 때 만든다
+  const question = once(() => questionOf(problem));
+  const record = once(() => openRecord(game));
+  const outcomes = once(() =>
+    moves.map((m) => ({
+      text: `${why[m]} ${resultLine(game, lines[m] as string)}`,
+      record: lineRecord(game, lines[m] as string),
+    })),
+  );
   const step: Step = {
     kind: "quiz",
-    question: questionOf(problem),
-    record: openRecord(game),
     options: moves.map(moveLabel),
     answer: at,
-    explain: outcomes[at]?.text as string,
-    outcomes,
+    get question() {
+      return question();
+    },
+    get record() {
+      return record();
+    },
+    get explain() {
+      return outcomes()[at]?.text as string;
+    },
+    get outcomes() {
+      return outcomes();
+    },
   };
   ENDGAME_STEP_DATA.set(step, problem);
   return step;
@@ -848,6 +1041,37 @@ export const ENDGAME_EXAMPLES: Record<ExampleKey, EndExample> = {
     },
     lines: { DQ: "DQ / HA S3 S10 H9 HQ", S3: "S3 / DQ S10 H9 HQ HA" },
   },
+  pass: {
+    answer: "C7",
+    game: {
+      hands: [
+        "CA C2 HQ S10 D3 C4 HK DJ DA JK",
+        "D10 H2 CJ S3 H5 H7 SK C8 D9 CQ",
+        "HJ H3 DK D8 H4 S2 D7 S6 HA S7",
+        "S9 H9 CK C6 C10 S4 H10 D2 C9 SA",
+        "SJ DQ C3 D5 S8 S5 SQ H8 H6 D4",
+      ],
+      kitty: "C5 D6 C7",
+      declarer: 0,
+      goal: "D13",
+      buried: "C2 C4 S10",
+      friend: "SA",
+      tricks: [
+        "CA C8 D7 C6 C3",
+        "S2 S4 S5 D3 S3",
+        "JK>D D9 D8 D2 D4",
+        "DA D10 DK S9 D5",
+        "DJ H2 H3 H9 DQ",
+        "S8 D6 SK S6 SA",
+        "C9 H6 C5 CJ HJ",
+        "H5 H4 H10 H8 HQ",
+      ],
+    },
+    lines: {
+      HK: "HK H7 HA C10 SJ / S7 CK SQ C7 CQ",
+      C7: "C7 CQ S7 CK SJ / C10 SQ HK H7 HA",
+    },
+  },
   last: {
     answer: "D7",
     game: {
@@ -907,6 +1131,39 @@ export const ENDGAME_EXAMPLES: Record<ExampleKey, EndExample> = {
       ],
     },
     lines: { S4: "S4 / CA H8 DQ CQ H7", H8: "H8 / CA S4 DQ CQ H7" },
+  },
+  // 고른 판에서 끝까지 손에 남던 ♠K와 ♠Q를 서로 바꿨다. 뒤 문제의 정답 ♠K를 그대로 베낄 수 없게 하려는 것이다
+  points: {
+    answer: "SQ",
+    game: {
+      hands: [
+        "H6 C2 C9 DA H8 HQ SQ S9 S6 C4",
+        "D7 C10 S10 SK D3 JK S2 C7 C5 D4",
+        "H7 CA S7 HK H2 H4 SA C8 C3 S8",
+        "S3 H5 HJ CJ DK C6 DJ HA SJ D8",
+        "DQ H9 H3 D10 D2 D5 S5 CQ CK S4",
+      ],
+      kitty: "D9 H10 D6",
+      declarer: 2,
+      goal: "H13",
+      buried: "D6 D9 S7",
+      friend: "JK",
+      tricks: [
+        "CA C6 CQ C2 C10",
+        "HK HA H3 H6 JK",
+        "S2 S8 SJ S4 S6",
+        "S3 S5 S9 S10 SA",
+        "H10 HJ H9 H8 D3",
+        "D8 D2 DA D4 H2",
+        "H7 H5 D5 HQ C5",
+        "C4 C7 C3 CJ CK",
+        "D10",
+      ],
+    },
+    lines: {
+      C9: "C9 D7 H4 DJ / C8 DK DQ SQ SK",
+      SQ: "SQ D7 H4 DJ / C8 DK DQ C9 SK",
+    },
   },
   win: {
     answer: "H7",
@@ -1022,7 +1279,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "다섯 손이 모두 보일 때",
       body: [
-        "두세 턴만 남으면, 지금까지 나온 카드를 세어서 누가 무엇을 들었는지 거의 알아낼 수 있어요. 그때부터는 짐작하지 않고 판 끝까지 따져서 가장 좋은 카드를 고를 수 있어요. 따지는 연습을 하도록 다섯 사람의 손을 모두 보여 줄게요.",
+        "두세 턴만 남으면 남은 카드가 몇 장 되지 않아서, 판 끝까지 따져 볼 수 있어요. 누가 무엇을 들었는지까지는 다 알 수 없을 때가 많으니, 먼저 다섯 사람의 손을 모두 보고 따지는 연습을 해요.",
         "표 맨 위 「손」 줄이 다섯 사람에게 남은 카드예요. 이름 아래에는 주공·프렌드·야당이 적혀 있어요. 주공과 프렌드가 한편인 여당이에요.",
         "표 위의 「여당 9장」은 여당이 지금까지 얻은 점수 카드예요. 주공이 묻은 점수 카드도 들어 있어요.",
         "카드는 선부터 표의 오른쪽으로 차례로 내고, 하린 다음은 나예요. 이번 턴에 이미 나온 카드는 「손」 줄 아래에 따로 보여 줄게요. 그 줄의 빈칸은 아직 내지 않은 사람이에요.",
@@ -1045,8 +1302,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "남은 카드 가운데 가장 센 카드",
       body: [
-        "카드가 센지는 숫자가 아니라 **누구 손에 무엇이 남았는지**로 정해져요. 더 높은 카드가 모두 나갔으면 9나 8도 이겨요. 같은 무늬에 더 높은 카드가 남았으면 Q나 K도 져요.",
-        "하나를 더 봐요. 그 무늬가 없는 사람에게 기루다가 남았으면, 그 사람이 간을 쳐서 이길 수 있어요.",
+        "카드가 센지는 숫자가 아니라 **누구 손에 무엇이 남았는지**로 정해져요. 더 높은 카드가 모두 나갔으면 9나 8도 이겨요. 같은 무늬에 더 높은 카드가 남았으면 Q나 K도 져요. 한 무늬에 남은 카드 가운데 가장 센 카드가 앞에서 배운 **탑**이에요.",
+        "기루다도 봐야 해요. 그 무늬가 없는 사람에게 기루다가 남았으면, 그 사람이 간을 쳐서 이길 수 있어요.",
         "앞에서 본 판에서 ♠8은 남은 기루다 가운데 가장 높아요. ♠8을 내면 민준의 ♠3과 지호의 ♠7도 함께 나와서, 다음에 낼 ♥K에 간을 칠 사람이 없어져요.",
         "이렇게 가장 센 카드로 이기면서, 다음에 낼 카드를 이길 수 있는 카드까지 나오게 할 수 있어요. 그래서 **이번 턴에 이기는지와 함께, 다음에 낼 카드가 이기게 되는지**를 봐요.",
         "문제에서 카드를 고르면 이어지는 판을 표로 보여 줄게요. 그 표의 맨 위에는 턴마다 이긴 편과, 그 편이 얻은 점수 카드 수를 적어요.",
@@ -1066,6 +1323,18 @@ function buildSteps(): Step[] {
       record: shownRecord("mate"),
     },
     ...ENDGAME_PROBLEMS.mate.map(quizStep),
+    {
+      kind: "explain",
+      title: "같은 편에게 선 넘기기",
+      body: [
+        "턴을 이긴 사람이 다음 선이 돼요. **같은 편이 이기면 그 사람이 다음 선이에요.** 그래서 내가 선일 때 낮은 카드를 내고 같은 편이 이기게 하면, 선을 같은 편에게 넘길 수 있어요.",
+        "**내 카드로는 이기기 어렵고 같은 편에게 이어서 이길 카드가 있을 때** 넘겨요. 같은 편이 상대편보다 높은 카드를 가진 무늬나, 같은 편만 간을 칠 수 있는 무늬를 내요.",
+        `이 판에서 나는 여당이고 내가 선이에요. ♣7을 내면 같은 여당인 지호가 ♣K로 이겨서 선이 돼요. 남은 ♣는 지호의 ♣10뿐이고 남은 기루다도 없어서, 지호가 마지막 턴까지 이겨요. ${endOf("pass", "C7")}`,
+        `♥K를 내면 서연의 ♥A에 져요. 선이 야당에게 넘어가서 지호의 ♣K와 ♣10은 이길 기회가 없어요. ${endOf("pass", "HK")}`,
+      ],
+      record: shownRecord("pass"),
+    },
+    ...ENDGAME_PROBLEMS.pass.map(quizStep),
     {
       kind: "explain",
       title: "막판에 남는 물패",
@@ -1091,6 +1360,18 @@ function buildSteps(): Step[] {
       record: shownRecord("dump"),
     },
     ...ENDGAME_PROBLEMS.dump.map(quizStep),
+    {
+      kind: "explain",
+      title: "점수 카드를 버릴 때",
+      body: [
+        "쓸 데가 없는 카드가 점수 카드일 때도 있어요. 그때는 **점수 카드를 버리고 낮은 카드를 남겨요.** 한 장을 내주는 대신 뒤 턴의 점수를 얻어요.",
+        `이 판의 기루다는 ♥이고 나는 야당이에요. 뒤에 낼 서연이 ♥4로 간을 쳐서 이 턴은 여당이 이겨요. 그러면 서연에게는 ♣8만 남아요. ♠Q를 버리고 ♣9를 남기면 마지막 턴에 그 ♣8을 이겨요. ${endOf("points", "SQ")}`,
+        `♣9를 버리면 ♠Q로는 ♣8을 이길 수 없어요. ♠Q까지 네 장을 여당에게 내줘요. ${endOf("points", "C9")}`,
+        "**점수 카드를 버려서 그 무늬를 손에서 없앨 수도 있어요.** 다음에 그 무늬가 나와도 따라 낼 카드가 없으니, 낮은 기루다로 간을 칠 수 있어요.",
+      ],
+      record: shownRecord("points"),
+    },
+    ...ENDGAME_PROBLEMS.points.map(quizStep),
     {
       kind: "explain",
       title: "이길 카드와 남길 카드",
@@ -1134,9 +1415,9 @@ function buildSteps(): Step[] {
       title: "한눈에 정리",
       body: [
         "**더 필요한 점수부터 세요.** 그다음 내 카드마다 누가 이기고 누가 다음 선이 되는지 판 끝까지 따라가요.",
-        "**내가 선이면** 남은 카드 가운데 가장 센 카드를 먼저 내서 다음 카드까지 이기게 할지, 질 카드를 먼저 내고 이기는 카드를 마지막에 남길지 비교해요.",
-        "**같은 편이 이기고 있고 뒤에 뒤집을 사람이 없으면** 점수를 싣고 이기는 카드를 남겨요. **이길 수 없으면** 남은 턴에 쓸 데가 없는 카드를 버려요.",
-        "**이기는 카드가 여럿이면** 무엇을 남겨야 뒤 턴까지 이기는지 보고, 실린 점수가 적으면 이기지 않는 것도 생각해요.",
+        "**내가 선이면** 남은 카드 가운데 가장 센 카드를 먼저 내서 다음 카드까지 이기게 할지, 질 카드를 먼저 내고 이기는 카드를 마지막에 남길지 비교해요. 내 카드로는 이기기 어렵고 같은 편에게 이어서 이길 카드가 있으면 선을 넘겨요.",
+        "**같은 편이 이기고 있고 뒤에 뒤집을 사람이 없으면** 점수를 싣고 이기는 카드를 남겨요. **이길 수 없으면** 남은 턴에 쓸 데가 없는 카드를 버려요. 점수 카드라도 쓸 데가 없으면 버려요.",
+        "**이길 카드가 있으면** 무엇을 남겨야 뒤 턴까지 이기는지 봐요. 실린 점수가 적고 뒤 턴에 점수가 많으면, 이기지 않고 그 카드를 남겨요.",
         "**조커는 늦어도 9턴에 써요.** 점수가 많이 모이는 턴인지, 쓴 뒤 남는 카드로 더 이길 수 있는지 봐요. 무늬를 부를 때는 내 마지막 카드를 이길 수 있는 카드를 나오게 하고, 그래도 마지막 턴을 이길 수 없으면 점수 카드가 가장 많이 나오는 무늬를 불러요.",
       ],
     },
