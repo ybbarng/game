@@ -22,8 +22,8 @@ import {
   type ScoreGroup,
 } from "./score-lessons";
 import {
+  boardFrom,
   END_SCORE,
-  type ScoreBoard,
   type ScoreConcept,
   type ScoreProblem,
   type ScoreValue,
@@ -170,10 +170,10 @@ describe("정답", () => {
       expect(step.question).toContain(over[0]);
     }
     // 100점에 못 미치는 표는 그런 사람이 없다고 나온다
-    const under = [28, 52, 83, 95].map((before, seat) => ({
+    const under = boardFrom([28, 52, 83, 95], (before, seat) => ({
       before,
       taken: { hearts: seat, queen: false },
-    })) as unknown as ScoreBoard;
+    }));
     expect(overInRound(under)).toBe(-1);
   });
 
@@ -189,14 +189,11 @@ describe("정답", () => {
       for (let b = 0; a + b <= 13; b++)
         for (let c = 0; a + b + c <= 13; c++)
           for (const queen of SEAT_NUMBERS) {
-            const hearts = [a, b, c, 13 - a - b - c];
-            const taken = SEAT_NUMBERS.map((s) => ({
-              hearts: hearts[s] as number,
-              queen: s === queen,
-            }));
-            const board = taken.map((t) => ({
-              taken: t,
-            })) as unknown as ScoreBoard;
+            const board = boardFrom(
+              [a, b, c, 13 - a - b - c],
+              (hearts, seat) => ({ taken: { hearts, queen: seat === queen } }),
+            );
+            const taken = board.map((row) => row.taken as Taken);
             const got = scoreValue(board, { kind: "points" });
             const right = settle(RULES, taken).points;
             if (String(got) !== String(right))

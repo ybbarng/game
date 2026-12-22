@@ -17,7 +17,7 @@ import { useFairBar } from "@/net/fair-bar";
 import { useHeartsTutorialProgress } from "@/tutorial/progress";
 
 import { heartsKit } from "../kit";
-import type { ScoreBoard, ScoreRow } from "../score-quiz";
+import { type ScoreBoard, type ScoreRow, signedPoints } from "../score-quiz";
 import { useHearts } from "../store";
 import { sortHearts } from "../terms";
 import {
@@ -50,13 +50,22 @@ const BOARD_COLUMNS: {
     cell: ({ taken }) => taken && (taken.queen ? "1장" : "0장"),
   },
   {
+    title: "먹은 다이아몬드\u00a0J",
+    cell: ({ taken }) =>
+      taken?.jack === undefined ? undefined : taken.jack ? "1장" : "0장",
+  },
+  {
     title: "지난 판까지",
     cell: ({ before }) => (before === undefined ? undefined : `${before}점`),
   },
   {
     title: "이 판 점수",
     cell: ({ points }) =>
-      points === undefined ? undefined : points === null ? "?" : `${points}점`,
+      points === undefined
+        ? undefined
+        : points === null
+          ? "?"
+          : signedPoints(points),
   },
   {
     title: "이 판까지 점수",
