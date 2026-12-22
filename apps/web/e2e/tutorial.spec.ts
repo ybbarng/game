@@ -9,6 +9,7 @@ import {
   ODDS_LESSON_ID as HEARTS_ODDS_LESSON_ID,
   heartsOddsLesson,
 } from "../src/hearts/odds-lessons";
+import { heartsShapeLesson } from "../src/hearts/shape-lessons";
 import { heartsVoidLesson } from "../src/hearts/void-lessons";
 import {
   answerLabel,
@@ -243,6 +244,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsShapeLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsOddsLesson() },

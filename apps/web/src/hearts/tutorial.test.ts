@@ -80,6 +80,7 @@ describe("하트 튜토리얼 퀴즈", () => {
     "moon",
     "options",
     "hearts-lead",
+    "hearts-shape",
     "hearts-odds",
     "hearts-endgame",
     "hearts-moon-stop",

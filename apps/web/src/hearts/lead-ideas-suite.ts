@@ -153,20 +153,23 @@ export function ruleLeads(state: HeartsEnd): Card[] {
 
 /* ---------- 요령 ---------- */
 
-const pickMost = (cards: readonly Card[], score: (c: Card) => number) => {
+export const pickMost = (
+  cards: readonly Card[],
+  score: (c: Card) => number,
+) => {
   if (cards.length === 0) return [];
   const top = Math.max(...cards.map(score));
   return cards.filter((c) => score(c) === top);
 };
-const lowest = (cards: readonly Card[]) =>
+export const lowest = (cards: readonly Card[]) =>
   pickMost(cards, (c) => -rankPower(c));
-const highest = (cards: readonly Card[]) => pickMost(cards, rankPower);
-const countIn = (cards: readonly Card[], card: Card) =>
+export const highest = (cards: readonly Card[]) => pickMost(cards, rankPower);
+export const countIn = (cards: readonly Card[], card: Card) =>
   cards.filter((c) => suitOf(c) === suitOf(card)).length;
 const spades = (cards: readonly Card[]) =>
   cards.filter((c) => suitOf(c) === "S");
 const plain = (cards: readonly Card[]) => cards.filter((c) => !isHeart(c));
-const othersOf = ({ hands }: HeartsEnd) =>
+export const othersOf = ({ hands }: HeartsEnd) =>
   hands.flatMap((hand, seat) => (seat === ME ? [] : hand));
 const queenOut = (s: HeartsEnd) => s.taken.flat().includes(QUEEN_OF_SPADES);
 
