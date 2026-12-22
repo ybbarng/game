@@ -13,9 +13,12 @@ import {
   positionKey,
   step,
 } from "@game/janggi-engine";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { usePracticeTables } from "./endgame-practice-tables-suite";
+import {
+  rejectUnrecordedTables,
+  usePracticeTables,
+} from "./endgame-practice-tables-suite";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import {
   endgameBest,
@@ -61,6 +64,7 @@ function playOut(p: Endgame): { plies: number; solved: boolean } {
 /** 이 조합들의 연습을 확인하는 시험을 둔다. 부른 파일의 모든 시험이 기록의 표를 읽는다 */
 export function practiceTests(keys: readonly string[]): void {
   beforeEach(usePracticeTables);
+  afterEach(rejectUnrecordedTables);
   const practices = ENDGAME_PRACTICES.filter((p) =>
     keys.includes(practiceKey(p)),
   );

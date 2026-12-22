@@ -3,6 +3,7 @@
 // 기록은 bench endgame-practice.strength.ts가 같은 시험을 진짜 표로 돌리며 읽은 칸을 모아 쓴다.
 // - 표를 만드는 소스가 바뀌면 지문이 달라져 모든 연습 시험이 bench를 다시 돌리라고 실패한다.
 // - 연습이나 판정이 바뀌어 기록에 없는 칸을 읽으면 0(외통하지 못함)으로 보지 않고 실패한다.
+// - 기록에 없는 조합을 읽으면 승패표 코드가 진짜 표를 만들어 버리므로, 시험마다 끝난 뒤 그런 표가 있으면 실패한다.
 
 import {
   type AttackKind,
@@ -122,4 +123,16 @@ export function usePracticeTables(): void {
   if (installed) return;
   installRecorded(RECORDED);
   installed = true;
+}
+
+/** 시험마다 끝난 뒤 부른다: 기록에 없는 조합의 표를 새로 만들었으면 실패한다(bench는 진짜 표를 만들므로 보지 않는다) */
+export function rejectUnrecordedTables(): void {
+  if (reads) return;
+  const unrecorded = builtEndgameTables()
+    .map((table) => `${materialKey(table.material)} ${table.rule}`)
+    .filter((key) => !(key in RECORDED.tables));
+  if (unrecorded.length > 0)
+    throw new Error(
+      `연습 기록에 없는 조합의 표를 만들었다(${unrecorded.join(", ")}). 연습이나 판정을 바꿨으면 다시 만든다: ${REDO}`,
+    );
 }
