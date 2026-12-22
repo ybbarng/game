@@ -28,12 +28,12 @@ import {
   engineLiquid,
   judge,
   liquidOf,
-  RESERVE_EXPLAINS,
   RESERVE_LESSON,
-  RESERVE_PROBLEMS,
   type ReserveFact,
   type ReserveProblem,
+  reserveExplains,
   reserveFactText,
+  reserveProblems,
   turnWorst,
 } from "./tutorial-reserve";
 import {
@@ -43,6 +43,9 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+
+const RESERVE_EXPLAINS = reserveExplains();
+const RESERVE_PROBLEMS = reserveProblems();
 
 /* ───────────── 손으로 세는 규칙(docs/48 2-2 이용료, 2-6 공문, 2-9 정리) ───────────── */
 

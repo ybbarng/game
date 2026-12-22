@@ -9,6 +9,7 @@
 import { NUMBERS, permille, salaryOf } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -444,7 +445,9 @@ const SPECS: Spec[] = [
   },
 ];
 
-export const SALARY_PROBLEMS: readonly SalaryProblem[] = SPECS.map(problem);
+export const salaryProblems = once((): readonly SalaryProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -484,15 +487,17 @@ function explains(): SalaryExplain[] {
   ];
 }
 
-export const SALARY_EXPLAINS: readonly SalaryExplain[] = explains();
+export const salaryExplains = once((): readonly SalaryExplain[] => explains());
 
 /** 초급 「지원금과 별빛 쌓임」 */
-export const SALARY_LESSON: GalaxyLesson = {
-  id: "salary",
-  title: "지원금과 별빛 쌓임",
-  summary: "별빛을 많이 쥐고 있으면 우주국 지원금이 줄어든다",
-  steps: [
-    ...SALARY_EXPLAINS.map((e) => e.step),
-    ...SALARY_PROBLEMS.map((p) => p.quiz),
+export const SALARY_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "salary",
+    title: "지원금과 별빛 쌓임",
+    summary: "별빛을 많이 쥐고 있으면 우주국 지원금이 줄어든다",
+  },
+  () => [
+    ...salaryExplains().map((e) => e.step),
+    ...salaryProblems().map((p) => p.quiz),
   ],
-};
+);

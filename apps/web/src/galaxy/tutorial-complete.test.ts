@@ -23,14 +23,14 @@ import {
 import { GALAXY_LESSONS } from "./tutorial";
 import {
   benchPercents,
-  COMPLETE_EXPLAINS,
   COMPLETE_LESSON,
-  COMPLETE_PROBLEMS,
   CONCEPT_VARIANT,
   type CompleteFact,
   type CompleteProblem,
   type Concept,
+  completeExplains,
   completeFactText,
+  completeProblems,
   judge,
   TAKE_OPTIONS,
   takeDetail,
@@ -43,6 +43,9 @@ import {
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
 import { targetName } from "./tutorial-strategy";
+
+const COMPLETE_EXPLAINS = completeExplains();
+const COMPLETE_PROBLEMS = completeProblems();
 
 /* ───────────── 손으로 세는 규칙(엔진 셈 코드를 쓰지 않는다, docs/48 2-2·2-8·2-10) ───────────── */
 
