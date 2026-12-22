@@ -9,6 +9,7 @@ import type { Point, Size } from "@/layout/compute-layout";
 import type { EndVoteState, IncidentState } from "@/net/fair-bar";
 
 import { PLAYING_CARD, ShuffleLoop } from "./card-fx";
+import { KeepJosa } from "./KeepJosa";
 
 /**
  * 멘탈 포커 판의 화면 위 표시. 마이티와 하트가 함께 쓴다.
@@ -53,7 +54,7 @@ export function FairOverlays({
       {incident && (
         <div
           role="alert"
-          className="absolute inset-x-0 z-[345] mx-auto flex w-fit max-w-[94%] items-center gap-3 rounded-xl border border-rose-300/60 bg-rose-800/95 px-4 py-2 text-sm shadow-2xl"
+          className="absolute inset-x-0 wrap-anywhere z-[345] mx-auto flex w-fit max-w-[94%] items-center gap-3 break-keep rounded-xl border border-rose-300/60 bg-rose-800/95 px-4 py-2 text-sm shadow-2xl"
           style={{ top }}
         >
           <Police searching={incident.pending === true} />
@@ -66,11 +67,17 @@ export function FairOverlays({
                   ? "누군지는 가릴 수 없어요."
                   : whoName(incident.seat)}
             </div>
-            <div className="mt-0.5 text-xs opacity-90">{incident.reason}</div>
+            <div className="mt-0.5 text-xs opacity-90">
+              <KeepJosa text={incident.reason} />
+            </div>
             <div className="mt-1 text-[11px] opacity-75">
-              {incident.own
-                ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
-                : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."}
+              <KeepJosa
+                text={
+                  incident.own
+                    ? "내 기기가 직접 확인한 거예요. 이 판을 멈췄어요."
+                    : "판을 진행하는 방장 기기가 찾아 판을 멈췄어요(내 기기는 따로 확인하지 못했어요)."
+                }
+              />
             </div>
           </div>
         </div>
@@ -89,7 +96,7 @@ export function FairOverlays({
       {fair && offlineNames.length > 0 && !incident && (
         <div
           role="status"
-          className="absolute inset-x-0 bottom-28 z-[340] mx-auto flex w-fit max-w-[92%] flex-wrap items-center justify-center gap-2 rounded-2xl bg-black/85 px-4 py-2 text-center text-sm shadow-2xl"
+          className="absolute inset-x-0 wrap-anywhere bottom-28 z-[340] mx-auto flex w-fit max-w-[92%] flex-wrap items-center justify-center gap-2 break-keep rounded-2xl bg-black/85 px-4 py-2 text-center text-sm shadow-2xl"
         >
           {offlineNames.join(", ")}님 연결이 끊겼어요. 그 사람 카드는 그 사람만
           열 수 있어 돌아오기를 기다려요.

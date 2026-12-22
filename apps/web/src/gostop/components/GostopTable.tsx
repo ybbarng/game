@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { FairBar } from "@/components/FairBar";
 import { BoardSettingsButton } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
+import { KeepJosa } from "@/components/KeepJosa";
 import { ResultBanner } from "@/components/ResultBanner";
 import { RoundEndButtons } from "@/components/RoundEndButtons";
 import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
@@ -251,7 +252,7 @@ function Prompt({
       <div
         role="dialog"
         aria-label={label}
-        className="pop-in flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl border border-amber-300/50 bg-[#0a3622] p-4 text-center shadow-2xl"
+        className="pop-in wrap-anywhere flex w-full max-w-xs flex-col items-center gap-3 break-keep rounded-2xl border border-amber-300/50 bg-[#0a3622] p-4 text-center shadow-2xl"
       >
         {children}
       </div>
@@ -747,8 +748,7 @@ export function GostopTable({
           <p className="font-black text-3xl text-amber-300">{d.score}점</p>
           <p className="text-sm text-white/80">
             {d.goCount > 0 ? `지금 ${d.goCount}고를 불렀어요. ` : ""}
-            고를 부르면 더 하고(점수 덤·두 배), 지면 고박이에요. 스톱하면 지금
-            점수로 이겨요.
+            <KeepJosa text="고를 부르면 더 하고(점수 덤·두 배), 지면 고박이에요. 스톱하면 지금 점수로 이겨요." />
           </p>
           <div className="flex w-full gap-2">
             <button

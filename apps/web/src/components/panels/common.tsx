@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { SuitMark } from "../SuitText";
 
 import { TermQuestion } from "../TermHint";
+import { RichText } from "../tutorial/RichText";
 
 export function Panel({
   title,
@@ -28,9 +29,10 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className="panel flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-black/70 p-4 shadow-2xl backdrop-blur">
+    // 판 위에 떠서 화면 틀의 줄바꿈을 이어받지 못하니 뿌리에 둔다(고정 규칙 3절)
+    <div className="panel wrap-anywhere flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto overscroll-contain break-keep rounded-2xl border border-white/15 bg-black/70 p-4 shadow-2xl backdrop-blur">
       <h2 className="text-center font-bold text-base">
-        {title}
+        {typeof title === "string" ? <RichText text={title} /> : title}
         {term && <TermQuestion id={term} />}
       </h2>
       {children}

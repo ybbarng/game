@@ -40,13 +40,13 @@ export function ScoreSheet({
         <table className="w-full table-fixed text-center font-[family-name:var(--font-card-serif)] tabular-nums">
           <thead>
             <tr className="border-stone-500 border-b-2">
-              <th className="w-8 text-xs font-normal">판</th>
+              <th className="w-8 py-1 align-bottom text-xs font-normal">판</th>
               {names.map((name, seat) => (
                 <th
                   // biome-ignore lint/suspicious/noArrayIndexKey: 자리 순서가 곧 정체다
                   key={seat}
                   className={cn(
-                    "truncate px-1 py-1 text-sm",
+                    "px-0.5 py-1 align-bottom text-sm leading-tight",
                     seat === mySeat && "text-red-700",
                   )}
                 >
