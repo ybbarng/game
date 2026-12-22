@@ -395,7 +395,7 @@ test("선거·공약 바꾸기: 가장 좁은 휴대폰에서 단추가 패널 �
   while (await up.isEnabled()) await up.click();
   await panel.getByRole("button", { name: /^출마/ }).click();
   await panel.getByRole("button", { name: /^공약 바꾸기/ }).click();
-  await expect(panel).toContainText("기루다를 바꾸려면");
+  await expect(panel).toContainText("기루다만 바꿀 수 있어요");
   expect(await outside()).toEqual([]);
   expect((await brokenWords(texts)).broken).toEqual([]);
 });

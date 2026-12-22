@@ -18,6 +18,7 @@ import {
   FRIEND_QUIZ_PICKS,
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
+import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
 import { friendWhoLesson } from "../src/tutorial/friend-lessons";
@@ -34,6 +35,7 @@ import {
   overflowingGlue,
   renderedLines,
   suitSplits,
+  tableSpills,
 } from "./word-wrap";
 
 const RULES = presetRules("standard5");
@@ -394,7 +396,14 @@ for (const entry of RECORD_LESSONS)
 
 /** 글과 카드로만 푸는 단원. 미션이 있으면 미션 쪽까지 간다(미션은 다른 시험과 단위 시험이 본다) */
 const TEXT_LESSONS = LESSONS.filter((l) =>
-  ["mighty", "jokerCall", "election", "declarer", "score"].includes(l.id),
+  [
+    "mighty",
+    "jokerCall",
+    "election",
+    "declarer",
+    "score",
+    BID_VALUE_LESSON_ID,
+  ].includes(l.id),
 );
 
 for (const lesson of TEXT_LESSONS)
@@ -428,6 +437,10 @@ async function finishTextLesson(page: Page, project: string, lesson: Lesson) {
       ).toBeVisible();
       return;
     }
+    const table = page.locator("[data-number-table] table");
+    await expect(table).toHaveCount(step.table ? 1 : 0);
+    if (step.table)
+      expect(await tableSpills(table), `${i + 1}쪽 표`).toEqual([]);
     if (step.kind === "explain") {
       await expect(
         page.getByRole("heading", { name: step.title }),
@@ -435,6 +448,8 @@ async function finishTextLesson(page: Page, project: string, lesson: Lesson) {
       for (const p of await page.locator("main p").all()) {
         const { words, lineWords } = await linesBreakAtSpaces(p);
         expect(pieces(lineWords), `${i + 1}쪽`).toEqual(pieces(words));
+        const { over } = await overflowingGlue(p, [160, 200, 240]);
+        expect(over, `${i + 1}쪽`).toEqual([]);
       }
       await shot();
     } else {

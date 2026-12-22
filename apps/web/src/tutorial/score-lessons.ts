@@ -26,7 +26,8 @@ import {
 } from "./score-quiz";
 
 /** 식의 빼기와 곱하기는 앞뒤 수와 갈라 줄을 바꾸지 않는다(「(15 / − 13)」). 더하기와 등호 앞뒤에서는 바뀐다 */
-const tie = (text: string) => text.replace(/ ([−×]) /g, "\u00a0$1\u00a0");
+export const tie = (text: string) =>
+  text.replace(/ ([−×]) /g, "\u00a0$1\u00a0");
 
 const num = (scene: ScoreScene, asked: ScoreAsked) =>
   scoreValue(scene, asked) as number;
