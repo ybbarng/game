@@ -761,15 +761,6 @@ const SPECS: Spec[] = [
       `${roundLead(f, 4)} 아무도 별을 갖지 않은 ${groupKo("CMa")}의 ${price(f, "Sirius")}에 멈췄어요. 사면 기대 자산은?`,
   },
   {
-    id: "lone-late",
-    lesson: "what",
-    concept: "remaining",
-    round: 14,
-    ask: { kind: "sign", act: buy("Regulus") },
-    question: (f) =>
-      `${roundLead(f, 14)} 아무도 별을 갖지 않은 ${groupKo("Leo")}의 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
-  },
-  {
     id: "link",
     lesson: "what",
     concept: "link",
@@ -778,6 +769,15 @@ const SPECS: Spec[] = [
     ask: { kind: "sign", act: buy("Regulus") },
     question: (f) =>
       `${roundLead(f, 14)} 내가 ${groupKo("Leo")}의 ${obj(ko("Algieba"))} 가졌고, 같은 별자리의 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
+  },
+  {
+    id: "lone-late",
+    lesson: "what",
+    concept: "remaining",
+    round: 14,
+    ask: { kind: "sign", act: buy("Regulus") },
+    question: (f) =>
+      `${roundLead(f, 14)} 아무도 별을 갖지 않은 ${groupKo("Leo")}의 ${price(f, "Regulus")}에 멈췄어요. 사면 기대 자산은?`,
   },
   {
     id: "not-linked",
@@ -820,6 +820,15 @@ const SPECS: Spec[] = [
       `${roundLead(f, 14)} 내가 ${groupKo("Peg")}의 ${obj(ko("Markab"))} 가졌어요. 아무도 갖지 않은 ${price(f, "Sirius")}에 멈춘 경우와 ${groupKo("Peg")}의 ${price(f, "Algenib")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
   },
   {
+    id: "pick-none",
+    lesson: "what",
+    concept: "remaining",
+    round: 14,
+    ask: { kind: "pick", acts: [buy("Markab"), buy("Sirius"), NONE] },
+    question: (f) =>
+      `${roundLead(f, 14)} 아무도 별을 갖지 않은 별자리의 ${price(f, "Markab")}에 멈춘 경우와 ${price(f, "Sirius")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
+  },
+  {
     id: "pick-complete",
     lesson: "what",
     concept: "bonus",
@@ -828,15 +837,6 @@ const SPECS: Spec[] = [
     ask: { kind: "pick", acts: [buy("Sirius"), buy("Algenib"), NONE] },
     question: (f) =>
       `${roundLead(f, 20)} 마지막 차례예요. 내가 ${groupKo("Peg")}의 ${wa(ko("Markab"))} ${obj(ko("Scheat"))} 가졌어요. 아무도 갖지 않은 ${price(f, "Sirius")}에 멈춘 경우와 ${groupKo("Peg")}의 셋째 별 ${price(f, "Algenib")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
-  },
-  {
-    id: "pick-none",
-    lesson: "what",
-    concept: "remaining",
-    round: 14,
-    ask: { kind: "pick", acts: [buy("Markab"), buy("Sirius"), NONE] },
-    question: (f) =>
-      `${roundLead(f, 14)} 아무도 별을 갖지 않은 별자리의 ${price(f, "Markab")}에 멈춘 경우와 ${price(f, "Sirius")}에 멈춘 경우를 견줘요. 기대 자산이 가장 많이 느는 것은?`,
   },
   /* 언제 올릴까 */
   {
@@ -878,16 +878,6 @@ const SPECS: Spec[] = [
       `${roundLead(f, 12)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${ko("Algieba")} 정거장을 2단으로 올리면 기대 자산은?`,
   },
   {
-    id: "raise-late",
-    lesson: "when",
-    concept: "remaining",
-    round: 18,
-    stars: levelOf(1, ...LEO),
-    ask: { kind: "sign", act: raise("Algieba") },
-    question: (f) =>
-      `${roundLead(f, 18)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${ko("Algieba")} 정거장을 2단으로 올리면 기대 자산은?`,
-  },
-  {
     id: "raise-half",
     lesson: "when",
     concept: "half",
@@ -897,6 +887,16 @@ const SPECS: Spec[] = [
     at: "Denebola",
     question: (f) =>
       `${roundLead(f, 18)} 내가 완성한 ${groupKo("Leo")}의 ${ko("Denebola")}에 다시 멈췄어요. 이 차례에 ${ko("Algieba")} 정거장을 2단으로 올리면 기대 자산은?`,
+  },
+  {
+    id: "raise-late",
+    lesson: "when",
+    concept: "remaining",
+    round: 18,
+    stars: levelOf(1, ...LEO),
+    ask: { kind: "sign", act: raise("Algieba") },
+    question: (f) =>
+      `${roundLead(f, 18)} 내가 ${obj(groupKo("Leo"))} 완성했어요. ${ko("Algieba")} 정거장을 2단으로 올리면 기대 자산은?`,
   },
   {
     id: "pick-steps",

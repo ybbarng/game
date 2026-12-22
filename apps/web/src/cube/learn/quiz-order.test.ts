@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { slotFaults } from "@/tutorial/answer-slots";
+import { neighborGuessFaults } from "@/tutorial/neighbor-answers-suite";
 
 import { COURSES } from "./courses";
 import { lessonQuizOrders, quizOrder, relabeled } from "./quiz-order";
@@ -32,7 +33,15 @@ describe("큐브 강 고르기 문제의 화면 정답 자리", () => {
         slots.push(orders[i]?.indexOf(s.quiz.answer) ?? -1);
         counts.push(s.quiz.choices.length);
       });
-      faults.push(...slotFaults(lesson.id, slots, counts));
+      faults.push(
+        ...slotFaults(lesson.id, slots, counts),
+        // 앞 문제의 정답 글만 보고 찍는 풀이
+        ...neighborGuessFaults(
+          steps.flatMap(({ quiz }) =>
+            quiz ? [{ options: quiz.choices, answer: quiz.answer }] : [],
+          ),
+        ).map((f) => `${lesson.id}: ${f}`),
+      );
     }
     expect(faults).toEqual([]);
   });

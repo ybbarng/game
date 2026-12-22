@@ -909,6 +909,21 @@ export const VOID_PROBLEMS: Record<
       },
     },
     {
+      concept: "mightySuit",
+      tells: ["keep", "follow"],
+      asked: { kind: "mighty" },
+      game: {
+        ...G38,
+        tricks: [
+          "S3 S4 S2 C3 S8",
+          "D3 D4 C7 DK DA",
+          "CA H2 C2 C4 C10",
+          "CK H3 C5 C8 D2",
+          "S6 S9 C6 C9",
+        ],
+      },
+    },
+    {
       // 「마이티도 □ 카드예요」가 없는 문제에도 확실한 사람이 없는 판을 둔다. 서연과 지호가 따라 내지 않은 무늬는 ♥다
       concept: "keep",
       tells: ["follow"],
@@ -927,21 +942,6 @@ export const VOID_PROBLEMS: Record<
         buried: "DK D7 H9",
         friend: "JK",
         tricks: ["S3 S2 SK S4 S5", "HA H2 H8 HK H6", "H3 H5 C5 C9"],
-      },
-    },
-    {
-      concept: "mightySuit",
-      tells: ["keep", "follow"],
-      asked: { kind: "mighty" },
-      game: {
-        ...G38,
-        tricks: [
-          "S3 S4 S2 C3 S8",
-          "D3 D4 C7 DK DA",
-          "CA H2 C2 C4 C10",
-          "CK H3 C5 C8 D2",
-          "S6 S9 C6 C9",
-        ],
       },
     },
   ],
