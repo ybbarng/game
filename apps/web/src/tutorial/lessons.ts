@@ -17,6 +17,7 @@ import {
 } from "./basics";
 import { countLesson } from "./count-lessons";
 import { ruffLesson } from "./ruff-lessons";
+import { scoreLesson } from "./score-lessons";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -493,45 +494,7 @@ export const LESSONS: readonly Lesson[] = [
       ...FRIEND_MISSIONS,
     ],
   },
-  {
-    id: "score",
-    title: "점수 계산",
-    summary: "공약이 높을수록 많이 번다",
-    steps: [
-      {
-        kind: "explain",
-        title: "얼마나 주고받나",
-        body: [
-          "여당이 실제로 가져온 점수 카드 장수를 **득점**이라고 해요.",
-          "여당이 이기면 기본 점수는 **(공약 − 13) × 2 + (득점 − 공약)**이에요. 높게 걸수록 많이 벌어요.",
-          "여당이 지면 **공약 − 득점**만큼 내요.",
-          "여당이 이기면 야당 한 사람마다 그만큼씩 내고, 주공은 그 2배, 프렌드는 1배를 받아요.",
-          "여당이 지면 거꾸로 주공이 2배, 프렌드가 1배를 내고, 야당 한 사람마다 그만큼씩 받아요.",
-          "**런**(20장 다 가져오기)과 **노기루다** 승리는 2배예요. 노프렌드로 이기면 야당 네 사람이 낸 것을 주공 혼자 받아요. 거꾸로 야당이 크게 이기는 **백런**은 규칙에 따라 2배로 치기도 해요.",
-        ],
-        terms: ["run"],
-      },
-      {
-        kind: "quiz",
-        question: "♥15 공약에 여당이 17장을 가져왔어요. 기본 점수는?",
-        options: ["2", "4", "6", "8"],
-        ordered: true,
-        answer: 2,
-        explain: "(15 − 13) × 2 + (17 − 15) = 4 + 2 = 6이에요.",
-      },
-      {
-        kind: "quiz",
-        question:
-          "♥15 공약에 여당이 12장만 가져왔어요. 야당 한 사람이 받는 기본 점수는?",
-        // 오답: 이긴 쪽 공식을 그대로 씀((15 − 13) × 2 + (12 − 15) = 1), 진 쪽 점수를 두 배로 셈(6)
-        options: ["1", "3", "6"],
-        ordered: true,
-        answer: 1,
-        explain:
-          "지면 공약 − 득점 = 15 − 12 = 3이에요. 이긴 쪽 공식을 쓰거나 두 배로 하지 않아요.",
-      },
-    ],
-  },
+  scoreLesson(),
   {
     id: "practice",
     title: "실전 한 판",

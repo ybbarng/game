@@ -13,6 +13,7 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
+import { scoreLesson } from "../src/tutorial/score-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
@@ -256,6 +257,48 @@ for (const entry of RECORD_LESSONS)
   }, info) => {
     await finishRecordLesson(page, info.project.name, entry);
   });
+
+test("「점수 계산」: 문제를 모두 풀어 단원을 마치고, 글은 좁은 휴대폰에서도 낱말 경계에서만 줄이 바뀐다", async ({
+  page,
+}, info) => {
+  const lesson = scoreLesson();
+  await prepare(page);
+  if (info.project.name === "phone-portrait")
+    await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/mighty");
+  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+  await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
+  for (const [i, step] of lesson.steps.entries()) {
+    const shot = (solved = "") =>
+      page.screenshot({
+        path: `test-results/score-${String(i + 1).padStart(2, "0")}${solved}-${info.project.name}.png`,
+        fullPage: true,
+      });
+    await expectLessonPage(page, i + 1);
+    if (step.kind === "explain") {
+      await expect(
+        page.getByRole("heading", { name: step.title }),
+      ).toBeVisible();
+      for (const p of await page.locator("main p").all()) {
+        const { words, lineWords } = await linesBreakAtSpaces(p);
+        expect(lineWords, `${i + 1}쪽`).toEqual(words);
+      }
+      await shot();
+    } else if (step.kind === "quiz") {
+      await shot();
+      await page
+        .getByRole("button", {
+          name: step.options[step.answer] as string,
+          exact: true,
+        })
+        .click();
+      await expect(page.getByText("정답이에요!")).toBeVisible();
+      await shot("-solved");
+    }
+    await next(page);
+  }
+  await expect(page.getByText("단원 완료!")).toBeVisible();
+});
 
 /** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */
 async function bury(page: Page, cards: readonly string[]) {

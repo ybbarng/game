@@ -1,0 +1,401 @@
+// 마이티 입문 8 「점수 계산」(score-lessons.ts). 정답은 단원 셈(score-quiz.ts)을 쓰지 않고 엔진 `scoreRound`로 구해 견주고,
+// 문제마다 가르치는 개념 하나로 풀리는지, 물음과 설명에 적은 수가 엔진 값인지, 겉모습 지름길이 없는지 본다.
+import {
+  isValidBid,
+  presetRules,
+  STARTING_MONEY,
+  scoreRound,
+} from "@game/mighty-engine";
+import { describe, expect, it } from "vitest";
+
+import { lessonTexts, toneProblems } from "@/study/tone";
+
+import { lessonQuizOrders } from "./answer-slots";
+import { LESSONS } from "./lessons";
+import {
+  answerSpreadFaults,
+  optionShortcutFaults,
+  rankShortcutHits,
+} from "./option-shortcuts";
+import {
+  SCORE_EXAMPLES,
+  SCORE_PROBLEMS,
+  SCORE_STEP_DATA,
+} from "./score-lessons";
+import {
+  COIN,
+  type ScoreAsked,
+  type ScoreConcept,
+  type ScoreScene,
+  type ScoreValue,
+  SEATS,
+  START,
+  scoreOption,
+  scoreValue,
+  without,
+} from "./score-quiz";
+
+const RULES = presetRules("standard5");
+const LESSON = LESSONS.find((l) => l.id === "score");
+const QUIZZES = (LESSON?.steps ?? []).flatMap((step, i) => {
+  if (step.kind !== "quiz") return [];
+  const data = SCORE_STEP_DATA.get(step);
+  if (!data) throw new Error(`판정 자료가 없는 퀴즈: ${i + 1}쪽`);
+  return [
+    { step, data, name: `${i + 1}쪽 ${data.asked.kind} ${data.concept}` },
+  ];
+});
+const EACH = QUIZZES.map((q) => [q.name, q] as const);
+const CONCEPTS = [...new Set(QUIZZES.map((q) => q.data.concept))];
+
+/* ---------- 엔진으로 따로 구하는 답 ---------- */
+
+const moneyOf = (scene: ScoreScene) => scene.money ?? SEATS.map(() => 100);
+/** 같은 판을 아무도 돈이 모자라지 않게 */
+const rich = (scene: ScoreScene): ScoreScene => ({
+  ...scene,
+  money: SEATS.map(() => 10_000),
+});
+/** 모자라지 않을 때 그 자리가 내거나 받는 점수 */
+const dueOf = (scene: ScoreScene, seat: number) =>
+  Math.abs((engine(rich(scene)).money[seat] as number) - 10_000);
+
+function engine(scene: ScoreScene) {
+  // 여당이 딴 점수 카드는 모두 주공이, 나머지는 야당 한 사람이 딴 것으로 둔다(편마다 더한 값만 쓴다)
+  const other = SEATS.findIndex(
+    (_, s) => s !== scene.declarer && s !== scene.friend,
+  );
+  return scoreRound({
+    rules: RULES,
+    goal: scene.goal,
+    players: SEATS.map((_, s) => s),
+    declarer: scene.declarer,
+    friend: scene.friend,
+    noFriendDeclared: scene.friend === null,
+    scoredBySeat: SEATS.map((_, s) =>
+      s === scene.declarer ? scene.points : s === other ? 20 - scene.points : 0,
+    ),
+    discardedPoints: 0,
+    money: moneyOf(scene),
+  });
+}
+
+function engineValue(scene: ScoreScene, asked: ScoreAsked): ScoreValue {
+  const result = engine(scene);
+  const change = (seat: number, from: ScoreScene) =>
+    (engine(from).money[seat] as number) - (moneyOf(from)[seat] as number);
+  switch (asked.kind) {
+    case "winner":
+      return result.rulingWon;
+    case "base":
+      return result.base;
+    case "each":
+      return result.moved;
+    case "pay":
+      return dueOf(scene, asked.seat);
+    case "coin":
+      return result.moved * 10;
+    case "over":
+      return result.money.some((m) => m <= 0);
+    case "left":
+      return (result.money[asked.seat] as number) * 10;
+    case "gain":
+      return change(asked.seat, scene) * 10;
+  }
+}
+
+describe("정답", () => {
+  it("시작 돈은 엔진과 같다", () => {
+    expect(START).toBe(STARTING_MONEY);
+  });
+
+  it.each(EACH)("%s: 엔진 점수 셈과 같다", (_, { step, data }) => {
+    expect(step.options[step.answer]).toBe(
+      scoreOption(data.asked, engineValue(data.scene, data.asked)),
+    );
+    expect(new Set(step.options).size).toBe(step.options.length);
+    expect(step.options.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("단원 셈은 공약·득점·노프렌드·모자란 돈을 바꿔도 엔진과 같다", () => {
+    const monies = [
+      undefined,
+      [120, 4, 156, 130, 90],
+      [1, 1, 5, 492, 1],
+      [160, 145, 6, 4, 185],
+      [166, 166, 1, 1, 166],
+    ];
+    let checked = 0;
+    for (const kiruda of ["H", "NT"] as const)
+      for (let score = 13; score <= 20; score++)
+        for (let points = 0; points <= 20; points++)
+          for (const friend of [3, null])
+            for (const money of monies) {
+              const scene: ScoreScene = {
+                goal: { kiruda, score },
+                points,
+                declarer: 2,
+                friend,
+                ...(money ? { money } : {}),
+              };
+              const got = SEATS.map(
+                (_, seat) =>
+                  (scoreValue(scene, { kind: "left", seat }) as number) / COIN,
+              );
+              expect(got, JSON.stringify(scene)).toEqual(engine(scene).money);
+              checked++;
+            }
+    expect(checked).toBe(2 * 8 * 21 * 2 * 5);
+  });
+
+  it("이긴 야당의 돈은 프렌드가 있는 판에서는 줄지 않고, 노프렌드 판에서는 맨 뒤 야당이 줄기도 한다", () => {
+    // docs/60 5절에 적은 값. 판을 시작할 때 돈은 저마다 1 이상이다(0이 된 사람이 있으면 앞 판에서 게임이 끝난다)
+    let least = Number.POSITIVE_INFINITY;
+    for (let short = 1; short <= 20; short++)
+      for (const [mine, friends] of [
+        [1, 1],
+        [1, 2],
+        [2, 1],
+        [3, 5],
+      ] as const) {
+        const money = [496 - mine - friends, 1, mine, friends, 3];
+        const after = engine({
+          goal: { kiruda: "S", score: 20 },
+          points: 20 - short,
+          declarer: 2,
+          friend: 3,
+          money,
+        }).money;
+        for (const s of [0, 1, 4])
+          least = Math.min(least, (after[s] as number) - (money[s] as number));
+      }
+    expect(least).toBe(0);
+    expect(
+      engine({
+        goal: { kiruda: "S", score: 20 },
+        points: 10,
+        declarer: 2,
+        friend: null,
+        money: [200, 200, 1, 98, 1],
+      }).money,
+    ).toEqual([201, 201, 0, 99, -1]);
+  });
+
+  it("판은 실제 게임에서 나올 수 있다: 부를 수 있는 공약이고, 다섯 사람의 돈은 모두 0보다 크고 더하면 처음과 같다", () => {
+    const scenes = [
+      ...QUIZZES.map((q) => q.data.scene),
+      ...Object.values(SCORE_EXAMPLES),
+    ];
+    for (const scene of scenes) {
+      expect(isValidBid(RULES, null, scene.goal)).toBe(true);
+      const money = moneyOf(scene);
+      expect(Math.min(...money)).toBeGreaterThan(0);
+      expect(money.reduce((a, b) => a + b, 0)).toBe(START * SEATS.length);
+    }
+  });
+});
+
+describe("개념", () => {
+  it.each(EACH)(
+    "%s: 그 개념만 모르면 틀리고, 그 오답이 보기에 있다",
+    (_, { step, data }) => {
+      const wrong = scoreOption(
+        data.asked,
+        without(data.concept)(data.scene, data.asked),
+      );
+      expect(wrong).not.toBe(step.options[step.answer]);
+      expect(step.options).toContain(wrong);
+    },
+  );
+
+  it.each(EACH)(
+    "%s: 물음이 알려 주지 않은 다른 개념은 몰라도 맞는다",
+    (_, { step, data }) => {
+      const needed = CONCEPTS.filter(
+        (c) =>
+          c !== data.concept &&
+          !data.tells.includes(c) &&
+          scoreOption(data.asked, without(c)(data.scene, data.asked)) !==
+            step.options[step.answer],
+      );
+      expect(needed).toEqual([]);
+    },
+  );
+
+  it("가르치는 개념마다 문제가 있다", () => {
+    const all: Record<ScoreConcept, true> = {
+      even: true,
+      win: true,
+      lose: true,
+      declarer: true,
+      friend: true,
+      alone: true,
+      run: true,
+      noKiruda: true,
+      both: true,
+      plainLoss: true,
+      reverse: true,
+      coin: true,
+      over: true,
+      stop: true,
+      absorb: true,
+      friendKeeps: true,
+      below: true,
+      split: true,
+      remainder: true,
+    };
+    expect(new Set(CONCEPTS)).toEqual(new Set(Object.keys(all)));
+  });
+});
+
+/* ---------- 글에 적은 수 ---------- */
+
+const numbersIn = (text: string) =>
+  (text.replace(/−/g, "-").match(/-?\d+/g) ?? []).map(Number);
+
+describe("물음과 설명의 수", () => {
+  it.each(EACH)(
+    "%s: 물음에 적은 수는 판과 엔진 값이다",
+    (_, { step, data }) => {
+      const { scene } = data;
+      const r = engine(scene);
+      const due = SEATS.map((_, s) => dueOf(scene, s));
+      const losers = SEATS.map((_, s) => s).filter(
+        (s) => (s === scene.declarer || s === scene.friend) !== r.rulingWon,
+      );
+      const short = losers.reduce(
+        (n, s) =>
+          n + Math.max(0, (due[s] as number) - (moneyOf(scene)[s] as number)),
+        0,
+      );
+      const known = new Set([
+        scene.goal.score,
+        scene.points,
+        r.base,
+        r.moved,
+        r.moved * 10,
+        short * 10,
+        2, // 「2배」
+        0, // 「돈이 0이 됐어요」
+        // 물은 자리가 받을 차례인 돈과 판을 시작할 때 가진 돈
+        ...("seat" in data.asked
+          ? [
+              (due[data.asked.seat] as number) * 10,
+              (moneyOf(scene)[data.asked.seat] as number) * 10,
+            ]
+          : []),
+      ]);
+      // 공약 글(「♥15」)의 무늬는 수가 아니다
+      const unknown = numbersIn(step.question).filter((n) => !known.has(n));
+      expect(unknown).toEqual([]);
+    },
+  );
+
+  it("설명 예의 점수와 돈은 엔진 값이다", () => {
+    const { low, high, lost, poor, poorRuling } = SCORE_EXAMPLES;
+    expect([low, high, lost].map((s) => engine(s).base)).toEqual([7, 10, 2]);
+    const gain = (scene: ScoreScene, seat: number) =>
+      engineValue(scene, { kind: "gain", seat });
+    expect(gain(poor, 2)).toBe(100);
+    expect(gain(poor, 3)).toBe(70);
+    expect([0, 1, 4].map((s) => gain(poorRuling, s))).toEqual([30, 30, 30]);
+    const alone = { ...low, friend: null };
+    expect(engineValue(alone, { kind: "pay", seat: 2 })).toBe(28);
+    const text = (LESSON?.steps ?? [])
+      .flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .join(" ");
+    for (const said of [
+      "= 7점",
+      "= 10점",
+      "= 2점",
+      "140이 아니라 100을 받고 프렌드는 70을",
+      "40씩 덜 받아서 30을",
+      "28점을 받고, 지면 28점을",
+    ])
+      expect(text).toContain(said);
+  });
+
+  it("바로 앞 설명 예의 답을 베껴서는 맞지 않는다", () => {
+    const steps = LESSON?.steps ?? [];
+    let said: string[] = [];
+    const copied: string[] = [];
+    for (const step of steps) {
+      if (step.kind === "explain") {
+        const before = steps[steps.indexOf(step) - 1];
+        if (before?.kind === "quiz") said = [];
+        // 예의 결과: 「= 7점」, 「100을 받고」, 「14점을 내고」처럼 셈이 끝난 값
+        said.push(
+          ...step.body.flatMap((b) =>
+            [
+              ...b.matchAll(
+                /= (\d+점)|(\d+점?)[을를] (?:받|내)|돈이 (\d+) 줄/g,
+              ),
+            ].map((m) => (m[1] ?? m[2] ?? m[3]) as string),
+          ),
+        );
+      } else if (step.kind === "quiz") {
+        const right = step.options[step.answer] as string;
+        if (said.includes(right)) copied.push(`${step.question} → ${right}`);
+      }
+    }
+    expect(said.length).toBeGreaterThan(0);
+    expect(copied).toEqual([]);
+  });
+});
+
+/* ---------- 지름길과 글 ---------- */
+
+describe("지름길: 보기 겉모습만 보는 풀이", () => {
+  const orders = lessonQuizOrders(LESSONS).get("score") ?? [];
+  const problems = (LESSON?.steps ?? []).flatMap((step, i) => {
+    const order = orders[i];
+    return step.kind === "quiz" && order
+      ? [
+          {
+            options: order.map((o) => step.options[o] as string),
+            answer: order.indexOf(step.answer),
+          },
+        ]
+      : [];
+  });
+
+  it("보기 글로 고르거나 빼는 풀이와 정답 쏠림이 기준 안이다", () => {
+    expect(problems).toHaveLength(QUIZZES.length);
+    expect(optionShortcutFaults(problems)).toEqual([]);
+    expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  it("셋 넘는 묶음마다 정답 순위(가장 작은 수·가운데·가장 큰 수)만으로 3분의 2 넘게 맞히지 못한다", () => {
+    for (const [group, list] of Object.entries(SCORE_PROBLEMS)) {
+      const ranked = QUIZZES.filter(
+        (q) => list.includes(q.data) && q.step.ordered,
+      ).map((q) => ({ rank: q.step.answer, count: q.step.options.length }));
+      if (ranked.length < 3) continue;
+      for (const s of rankShortcutHits(ranked))
+        expect(s.hits, `${group} ${s.name}`).toBeLessThan(
+          ranked.length * (2 / 3),
+        );
+    }
+  });
+
+  it("2배 묶음은 2배인 판과 아닌 판이 섞여, 쪽 제목만 보고 고를 수 없다", () => {
+    const times = SCORE_PROBLEMS.double.map(
+      (p) => engine(p.scene).moved / engine(p.scene).base,
+    );
+    expect(times).toEqual([2, 1, 2, 1, 4]);
+  });
+});
+
+describe("글", () => {
+  it("설명은 한 쪽에 다섯 문단을 넘지 않는다", () => {
+    for (const step of LESSON?.steps ?? [])
+      if (step.kind === "explain")
+        expect(step.body.length, step.title).toBeLessThanOrEqual(5);
+  });
+
+  it("설명·물음·풀이는 해요체 마침표 문장이다", () => {
+    expect(LESSON).toBeDefined();
+    const texts = lessonTexts(LESSON ? [LESSON] : []).slice(1);
+    expect(toneProblems(texts)).toEqual([]);
+  });
+});
