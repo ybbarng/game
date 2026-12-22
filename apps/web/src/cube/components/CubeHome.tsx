@@ -138,7 +138,7 @@ function noKeyboardDevice(): boolean {
 
 /**
  * 「다음에 할 것」(docs/47 16-5): 이 기기의 키 익히기·배우기 진도와 혼자 맞추기 기록으로 고른다.
- * 과정 자료는 첫 화면 꾸러미에 싣지 않게 불러온다
+ * 고르는 코드와 강 이름 목록은 첫 화면 꾸러미에 싣지 않게 불러온다. 강 글(`learn/courses`)은 부르지 않는다
  */
 function useNextStep(): NextStep | null {
   const [step, setStep] = useState<NextStep | null>(null);
@@ -152,11 +152,9 @@ function useNextStep(): NextStep | null {
       anySolo: SIZES.some((n) => loadRecords("solo", n).length > 0),
       touch: noKeyboardDevice(),
     };
-    Promise.all([import("../learn/courses"), import("../nav/next-step")]).then(
-      ([{ COURSES }, { nextStep }]) => {
-        if (live) setStep(nextStep(input, COURSES));
-      },
-    );
+    import("../nav/next-step").then(({ nextStep }) => {
+      if (live) setStep(nextStep(input));
+    });
     return () => {
       live = false;
     };
