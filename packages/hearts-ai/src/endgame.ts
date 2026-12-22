@@ -56,7 +56,9 @@ export const heartsEndMoves = (state: HeartsEnd): Card[] =>
 /** 읽는 사람이 판을 보는 눈. 배우기 시험이 하나씩 바꿔 끼워, 무엇을 모르면 문제를 틀리는지 본다 */
 export interface HeartsEndEyes {
   /** 턴을 먹은 자리 */
-  winnerOf: (trick: Trick) => number;
+  winnerOf: (trick: Trick, trickIndex: number) => number;
+  /** 그 턴 다음에 선이 되는 자리 */
+  leaderAfter: (trick: Trick, winner: number) => number;
   /** 그 턴에서 먹었다고 치는 카드 */
   counted: (cards: readonly Card[], trickIndex: number) => readonly Card[];
   /** 나머지 셋이 내 점수를 늘리려 하는가. 아니면 줄여 준다고 본다 */
@@ -65,6 +67,7 @@ export interface HeartsEndEyes {
 
 const TRUE_EYES: HeartsEndEyes = {
   winnerOf: trickWinner,
+  leaderAfter: (_, winner) => winner,
   counted: (cards) => cards,
   against: true,
 };
@@ -93,7 +96,8 @@ export function playHeartsEnd(
       (rules.queenBreaksHearts && card === QUEEN_OF_SPADES),
   };
   if (trick.plays.length < PLAYER_COUNT) return next;
-  const winner = eyes.winnerOf(trick);
+  const winner = eyes.winnerOf(trick, trickIndex);
+  const leader = eyes.leaderAfter(trick, winner);
   const won = eyes.counted(
     trick.plays.map((p) => p.card),
     trickIndex,
@@ -102,8 +106,8 @@ export function playHeartsEnd(
     ...next,
     taken: state.taken.map((t, s) => (s === winner ? [...t, ...won] : t)),
     trickIndex: trickIndex + 1,
-    trick: { leader: winner, plays: [] },
-    turn: winner,
+    trick: { leader, plays: [] },
+    turn: leader,
   };
 }
 
