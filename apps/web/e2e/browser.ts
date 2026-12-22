@@ -8,11 +8,18 @@ export const BROWSER = {
   channel: "chrome",
   launchOptions: {
     chromiumSandbox: true,
-    // `E2E_SOFT_GL=1`: GPU 없이 소프트웨어로 그린다(SwiftShader). GPU 없는 CI에서만 느린 3D 화면을 이 맥에서
-    // 재현할 때 쓴다(2026-11-04 #90). `E2E_CPU_SLOW`(e2e/test.ts)와 함께 쓰면 CI에 더 가깝다
-    ...(process.env.E2E_SOFT_GL
-      ? { args: ["--use-angle=swiftshader", "--use-gl=angle", "--disable-gpu"] }
-      : {}),
+    args: [
+      // Chrome이 GPU 없이 그릴 때 드물게 영영 멈추는 결함을 피한다(Chrome 159, 2026-12-22, 숫자·근거는 docs/38 2절).
+      // 화면 밖 타일을 미리 그리는 뒤쪽(BEST_EFFORT) 작업이 마지막 타일을 끝내면서 「다 그렸다」를 이어 돌릴 작업자를
+      // 깨우지 않으면, 다음 화면을 넘기려던 페이지의 주 스레드가 끝없이 기다린다. 뒤쪽 작업을 끄면 그 길이 없다.
+      // Chrome이 고치면 뺀다. spec에서 `args`를 바꿀 때는 `...BROWSER.launchOptions.args`를 먼저 펼친다
+      "--disable-best-effort-tasks",
+      // `E2E_SOFT_GL=1`: GPU 없이 소프트웨어로 그린다(SwiftShader). GPU 없는 CI에서만 느린 3D 화면을 이 맥에서
+      // 재현할 때 쓴다(2026-11-04 #90). `E2E_CPU_SLOW`(e2e/test.ts)와 함께 쓰면 CI에 더 가깝다
+      ...(process.env.E2E_SOFT_GL
+        ? ["--use-angle=swiftshader", "--use-gl=angle", "--disable-gpu"]
+        : []),
+    ] as string[],
   },
 } as const;
 
