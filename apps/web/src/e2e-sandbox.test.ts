@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BROWSER } from "../e2e/browser";
 
 /**
  * 화면 시험은 샌드박스를 끄지 않는다(e2e/browser.ts, 2026-11-04 사내 보안 공지). spec 파일이 `test.use({ launchOptions: … })`로
@@ -27,6 +28,20 @@ describe("화면 시험의 브라우저 샌드박스", () => {
     const found = Object.entries(FILES)
       .filter(([, source]) => overridesLaunchOptions(source) > 0)
       .map(([path]) => path.replace("../e2e/", ""));
+    expect(found).toEqual([]);
+  });
+
+  it("spec 파일이 args를 바꾸면 BROWSER.launchOptions.args를 먼저 펼친다(그리기 멈춤을 피하는 스위치가 빠지지 않게)", () => {
+    const found = Object.entries(FILES)
+      .filter(([, source]) => /\bargs\s*:\s*\[/.test(source))
+      .filter(
+        ([, source]) =>
+          !/\bargs\s*:\s*\[\s*\.\.\.BROWSER\.launchOptions\.args\b/.test(
+            source,
+          ),
+      )
+      .map(([path]) => path.replace("../e2e/", ""));
+    expect(BROWSER.launchOptions.args).toContain("--disable-best-effort-tasks");
     expect(found).toEqual([]);
   });
 
