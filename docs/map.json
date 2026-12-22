@@ -3,7 +3,7 @@
   "title": "게임 센터 (game.byb.kr)",
   "goal": "누구나 game.byb.kr에서 서버 없이 친구와, 혼자라면 컴퓨터와 여러 카드·판 게임을 공정하게 즐긴다. 게임마다 PC·휴대폰 화면, 컴퓨터 세 단계, 효과음, 온라인 대전, 배우기를 갖춘다",
   "baselineAt": "2026-10-20",
-  "updatedAt": "2026-12-22T03:12:00Z",
+  "updatedAt": "2026-12-22T12:28:00Z",
   "here": "fairness-realtime",
   "regions": [
     {
@@ -179,6 +179,7 @@
       "status": "done",
       "size": 2,
       "summary": "제한 시간을 Clock 주입으로 재고 시험은 ManualClock으로 정확한 순간을 만든다. 부하를 걸어도 늘 같은 결과",
+      "next": "① Chrome이 오르면 화면 시험의 --disable-best-effort-tasks(e2e/browser.ts, Chrome 159가 GPU 없이 그릴 때 멈추는 결함을 피함)를 빼고 되풀이해 본다. 되풀이하는 법과 볼 숫자는 docs/38 2절. ② GPU 없이 그리는 사용자 기기에서도 같은 멈춤이 나는지 잰다(시험이 아닌 보통 Chrome에서 하드웨어 가속을 끄고 같은 화면을 되풀이)",
       "since": "2026-10-29",
       "found": "2026-10-29",
       "links": [
