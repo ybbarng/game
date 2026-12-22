@@ -360,8 +360,26 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
 
 export interface VoidProblem {
   concept: VoidConcept;
+  /** 물음 앞 문장이 알려 주는 앞 개념. 이 문제는 `concept` 하나로만 갈린다 */
+  tells?: readonly VoidConcept[];
   asked: VoidAsked;
   game: RecordGame;
+}
+
+/** 앞에서 배운 것을 알려 주는 문장. 예외(마이티·조커)나 선 무늬가 무엇인지는 말하지 않는다 */
+function tellText(scene: RecordScene, tells: readonly VoidConcept[]): string {
+  const mighty = mightyIn(scene);
+  const card = `마이티 ${cardLabel(mighty)}`;
+  const suit = symbol(suitOf(mighty) as Suit);
+  return [
+    tells.includes("keep") ? "마이티는 내지 않고 아껴 둘 수 있어요." : "",
+    tells.includes("mightySuit") ? `${card}도 ${suit} 카드예요.` : "",
+    tells.includes("follow")
+      ? "선 무늬를 따라 내지 않은 기록을 보면 없는 무늬를 알 수 있어요."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const G38: RecordGame = {
@@ -480,6 +498,7 @@ export const VOID_PROBLEMS: Record<
   free: [
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 1 },
       game: {
         hands: [
@@ -499,6 +518,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "C" },
       game: {
         hands: [
@@ -518,6 +538,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "free",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 2 },
       game: {
         hands: [
@@ -539,6 +560,7 @@ export const VOID_PROBLEMS: Record<
   named: [
     {
       concept: "named",
+      tells: ["follow"],
       asked: { kind: "seat", seat: 1 },
       game: {
         hands: [
@@ -558,6 +580,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "named",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "S" },
       game: {
         hands: [
@@ -582,6 +605,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightyLead",
+      tells: ["follow"],
       asked: { kind: "suit", suit: "S" },
       game: {
         hands: [
@@ -738,6 +762,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightySuit",
+      tells: ["keep", "follow"],
       asked: { kind: "mighty" },
       game: {
         hands: [
@@ -764,6 +789,7 @@ export const VOID_PROBLEMS: Record<
     {
       // 마이티 무늬 턴에 조커를 낸 사람은 마이티를 쥐고 있을 수 있다
       concept: "free",
+      tells: ["keep", "mightySuit", "follow"],
       asked: { kind: "mighty" },
       game: {
         hands: [
@@ -783,6 +809,7 @@ export const VOID_PROBLEMS: Record<
     },
     {
       concept: "mightySuit",
+      tells: ["keep", "follow"],
       asked: { kind: "mighty" },
       game: {
         ...G38,
@@ -806,11 +833,13 @@ export const VOID_STEP_DATA = new Map<
 
 function quizStep(problem: VoidProblem): Step {
   const scene = sceneOf(problem.game);
-  const { asked } = problem;
-  const options = voidOptions(scene, asked);
+  const { asked, tells = [] } = problem;
+  const options = voidOptions(scene, asked, tells);
   const step: Step = {
     kind: "quiz",
-    question: questionOf(scene, asked),
+    question: [tellText(scene, tells), questionOf(scene, asked)]
+      .filter(Boolean)
+      .join(" "),
     record: scene.record,
     options,
     answer: options.indexOf(voidOption(asked, voidValue(scene, asked))),

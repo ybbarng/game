@@ -54,8 +54,11 @@ export const VOID_CONCEPTS = [
 export type VoidConcept = (typeof VOID_CONCEPTS)[number];
 export type Knows = ReadonlySet<VoidConcept>;
 export const FULL: Knows = new Set(VOID_CONCEPTS);
-export const without = (c: VoidConcept): Knows =>
-  new Set(VOID_CONCEPTS.filter((x) => x !== c));
+/** 그 개념만 모르는 앎. 물음이 알려 준 앞 개념(`tells`)은 누구나 안다 */
+export const without = (
+  c: VoidConcept,
+  tells: readonly VoidConcept[] = [],
+): Knows => new Set(VOID_CONCEPTS.filter((x) => x !== c || tells.includes(x)));
 
 /** 묻는 것: 그 무늬가 없는 사람, 그 사람에게 없는 무늬, 조커가 없는 사람, 마이티가 없는 사람 */
 export type VoidAsked =
@@ -63,22 +66,6 @@ export type VoidAsked =
   | { kind: "seat"; seat: number }
   | { kind: "joker" }
   | { kind: "mighty" };
-
-/** 문제의 개념이 딛고 서는 앞 개념. 이것을 모르면 그 문제도 풀 수 없다 */
-export function buildsOn(
-  concept: VoidConcept,
-  asked: VoidAsked,
-): readonly VoidConcept[] {
-  const lead: readonly VoidConcept[] = ["free", "named", "mightyLead"];
-  // 마이티를 물으면 「아껴 둘 수 있다」부터 알아야 하고, 선 무늬에서 찾는 문제는 마이티 무늬를 봐야 한다
-  if (asked.kind === "mighty" && concept !== "keep")
-    return lead.includes(concept)
-      ? ["keep", "follow", "mightySuit"]
-      : concept === "mightySuit"
-        ? ["keep", "follow"]
-        : ["keep"];
-  return lead.includes(concept) ? ["follow"] : [];
-}
 
 /** 답: 자리 번호들이나 무늬들(차례대로) */
 export type VoidValue = readonly number[] | readonly Suit[];
@@ -278,10 +265,14 @@ export const VOID_WRONG: readonly WrongIdea[] = [
 ];
 
 /** 보기: 정답과 틀린 생각이 낸 답. 같은 글은 합치고 정답이 먼저다(화면에서 섞는다) */
-export function voidOptions(scene: RecordScene, asked: VoidAsked): string[] {
+export function voidOptions(
+  scene: RecordScene,
+  asked: VoidAsked,
+  tells: readonly VoidConcept[] = [],
+): string[] {
   const values = [
     voidValue(scene, asked),
-    ...VOID_CONCEPTS.map((c) => voidValue(scene, asked, without(c))),
+    ...VOID_CONCEPTS.map((c) => voidValue(scene, asked, without(c, tells))),
     ...VOID_WRONG.map((w) => w.value(scene, asked)),
   ].filter((v): v is VoidValue => v !== null);
   return [...new Set(values.map((v) => voidOption(asked, v)))];
