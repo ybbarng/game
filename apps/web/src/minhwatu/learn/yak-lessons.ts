@@ -27,7 +27,7 @@ import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { answerSlots } from "@/tutorial/answer-slots";
 
 import { PLAYERS_LABEL, seatName } from "./turn-quiz";
-import BENCH from "./yak-bench.json";
+import BENCH from "./yak-bench.json" with { type: "json" };
 import { quizFact, ruleFact, toldYak, type YakFact } from "./yak-facts";
 import {
   canMake,

@@ -1,4 +1,7 @@
+import { OMOK_PUZZLE_SETS } from "../src/omok/puzzles";
+import { OMOK_LESSONS } from "../src/omok/tutorial";
 import { useTestSpeed } from "./fast";
+import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 
@@ -9,6 +12,10 @@ async function expectSwitchFlips(page: Page, name: string | RegExp) {
   await sw.click();
   await expect(sw).toBeChecked({ checked: !was });
 }
+
+/** 이름이 `title`인 문제 묶음의 문제 수 */
+const puzzleCount = (title: string) =>
+  setSize(OMOK_PUZZLE_SETS, title, (s) => s.puzzles);
 
 /** 판 한 변 줄 수와 가장자리 여백(OmokBoard의 PAD) */
 const SIZE = 15;
@@ -428,7 +435,7 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/omok");
     await page.getByRole("button", { name: /오목 배우기/ }).click();
-    await expect(page.getByText("0/8")).toBeVisible();
+    await expect(page.getByText(`0/${OMOK_LESSONS.length}`)).toBeVisible();
 
     // 1단원: 설명(판 그림) → 퀴즈 → 다섯 잇기 미션
     await page.getByRole("button", { name: /오목은 어떤 게임/ }).click();
@@ -447,7 +454,7 @@ test(
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/8")).toBeVisible();
+    await expect(page.getByText(`1/${OMOK_LESSONS.length}`)).toBeVisible();
 
     // 2단원: 넷을 막지 않으면 실패, 다시 해서 막으면 성공
     // 「수 배우기」 단추 설명에도 「막기」가 있어 그 단추는 뺀다.
@@ -473,7 +480,9 @@ test(
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/omok");
-    await expect(page.getByText("1/8 단원 마침")).toBeVisible();
+    await expect(
+      page.getByText(`1/${OMOK_LESSONS.length} 단원 마침`),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
@@ -615,7 +624,8 @@ test(
     await page.getByRole("button", { name: /오목 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const five = page.getByRole("region", { name: "다섯 만들기" });
-    await expect(five.getByText("0/8")).toBeVisible();
+    const total = puzzleCount("다섯 만들기");
+    await expect(five.getByText(`0/${total}`)).toBeVisible();
     await five.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "한 수로 다섯을 만드세요.",
@@ -636,7 +646,7 @@ test(
     await expect(page.getByRole("status")).toHaveText("다섯!");
     await expect(page.getByText("H4: 다섯!")).toBeVisible();
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(five.getByText("1/8")).toBeVisible();
+    await expect(five.getByText(`1/${total}`)).toBeVisible();
 
     // 열린 넷: G9로 가로 넷을 열면 백은 한쪽만 막는다. 남은 쪽에 두어 다섯.
     await page
@@ -714,7 +724,8 @@ test(
     await page.getByRole("button", { name: /오목 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const set = page.getByRole("region", { name: "3·3 함정 피하기" });
-    await expect(set.getByText("0/6")).toBeVisible();
+    const total = puzzleCount("3·3 함정 피하기");
+    await expect(set.getByText(`0/${total}`)).toBeVisible();
     await set.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "넷과 열린 셋으로 몰아붙여 네 수 안에 이기세요.",
@@ -746,7 +757,7 @@ test(
     ).toBeVisible();
     await page.screenshot({ path: info.outputPath("omok-study-threes.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(set.getByText("1/6")).toBeVisible();
+    await expect(set.getByText(`1/${total}`)).toBeVisible();
   },
 );
 
@@ -1012,7 +1023,7 @@ test(
     await afterRuleLessons(page);
     await page.goto("/omok");
     await page.getByRole("button", { name: /오목 배우기/ }).click();
-    await expect(page.getByText("5/8")).toBeVisible();
+    await expect(page.getByText(`5/${OMOK_LESSONS.length}`)).toBeVisible();
 
     // 첫 세 수: 설명 여섯 → 퀴즈(화월 자리) → 포월 미션
     await page.getByRole("button", { name: /첫 세 수/ }).click();
@@ -1037,7 +1048,7 @@ test(
     await next();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("6/8")).toBeVisible();
+    await expect(page.getByText(`6/${OMOK_LESSONS.length}`)).toBeVisible();
 
     // 흑과 백: 내가 백으로 흑을 3·3 금지 자리로 몬다.
     await page.getByRole("button", { name: /흑과 백/ }).click();
@@ -1052,7 +1063,7 @@ test(
     });
     await next();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("7/8")).toBeVisible();
+    await expect(page.getByText(`7/${OMOK_LESSONS.length}`)).toBeVisible();
 
     // 중반 원칙: 4·3 설명과 미션
     await page.getByRole("button", { name: /중반 원칙/ }).click();
@@ -1080,7 +1091,8 @@ test(
     await page.getByRole("button", { name: /오목 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const good = page.getByRole("region", { name: "좋은 수 고르기" });
-    await expect(good.getByText("0/10")).toBeVisible();
+    const total = puzzleCount("좋은 수 고르기");
+    await expect(good.getByText(`0/${total}`)).toBeVisible();
     await good.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "흑 셋째 수예요. 흑이 이긴다고 알려진 모양(화월·포월)을 만드세요.",
@@ -1104,7 +1116,7 @@ test(
     );
     await page.screenshot({ path: info.outputPath("omok-good-opening.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(good.getByText("1/10")).toBeVisible();
+    await expect(good.getByText(`1/${total}`)).toBeVisible();
 
     // 다섯째 문제(막으며 키우기): F6으로 백 셋을 막으면서 흑 셋을 만든다.
     await good.getByRole("button", { name: "좋은 수 고르기 5번" }).click();

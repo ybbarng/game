@@ -26,7 +26,7 @@ import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { MinhwatuBoardScene, MinhwatuLesson } from "../tutorial";
-import BENCH from "./players-bench.json";
+import BENCH from "./players-bench.json" with { type: "json" };
 import { PICK_MARGIN, PLAYERS_LESSON_ID } from "./players-judge";
 import {
   answerText,

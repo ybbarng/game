@@ -1,3 +1,5 @@
+import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
+import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -84,8 +86,9 @@ test("나이롱뽕 약일까?: 내 손패(뽕한 뒤라면 내 뽕)를 보이고
 }, info) => {
   await page.goto("/nyrongppong");
   await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
-  // 화투패 익히기 2단원 + 나이롱뽕 7단원(약일까?·판 끝 점수 포함)
-  await expect(page.getByText("0/9")).toBeVisible();
+  // 화투패 익히기 단원까지 센다
+  const total = NYRONGPPONG_CARD_IDS.length + NYRONGPPONG_LESSONS.length;
+  await expect(page.getByText(`0/${total}`)).toBeVisible();
   await page.getByRole("button", { name: /약일까/ }).click();
 
   // 설명 셋: 약이 되는 손패(그림: 줄) · 모양과 합 · 약을 낼 수 있는 때(그림: 뽕한 뒤)

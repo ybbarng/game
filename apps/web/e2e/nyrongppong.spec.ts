@@ -1,3 +1,5 @@
+import { NYRONGPPONG_CARD_IDS } from "../src/hwatu/learn/ids";
+import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { CLOCK_START, pauseClock } from "./cube";
 import {
   expect,
@@ -237,8 +239,9 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/nyrongppong");
     await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
-    // 화투패 익히기 2단원 + 나이롱뽕 7단원(약일까?·판 끝 점수 포함)
-    await expect(page.getByText("0/9")).toBeVisible();
+    // 화투패 익히기 단원까지 센다
+    const total = NYRONGPPONG_CARD_IDS.length + NYRONGPPONG_LESSONS.length;
+    await expect(page.getByText(`0/${total}`)).toBeVisible();
     await page.getByRole("button", { name: /나이롱뽕은 어떤 게임/ }).click();
     for (let i = 0; i < 2; i++)
       await page.getByRole("button", { name: "다음", exact: true }).click();

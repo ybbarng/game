@@ -34,7 +34,7 @@ import {
 import { obj, ro, subj, topic } from "@/lib/josa";
 
 import type { EndgamePage, MethodStep } from "./endgame";
-import CHECKED from "./kbnk-checked.json";
+import CHECKED from "./kbnk-checked.json" with { type: "json" };
 
 /** 단계 이름(수 보기가 보이는 단계 글) */
 export type KbnkRule =
