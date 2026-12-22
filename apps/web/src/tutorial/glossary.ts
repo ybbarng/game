@@ -187,7 +187,6 @@ export const GLOSSARY: readonly Term[] = [
     term: "런",
     meaning:
       "여당이 점수 카드 20장을 다 가져오는 것. 거꾸로 야당이 많이 가져가 크게 지는 것은 백런이다. 규칙에 따라 주고받는 돈을 2배로 친다.",
-    aka: "백런",
     general: "슬램(slam)",
     group: "play",
   },

@@ -25,6 +25,9 @@ import {
   shortOf,
 } from "./score-quiz";
 
+/** 식의 빼기와 곱하기는 앞뒤 수와 갈라 줄을 바꾸지 않는다(「(15 / − 13)」). 더하기와 등호 앞뒤에서는 바뀐다 */
+const tie = (text: string) => text.replace(/ ([−×]) /g, "\u00a0$1\u00a0");
+
 const num = (scene: ScoreScene, asked: ScoreAsked) =>
   scoreValue(scene, asked) as number;
 const base = (scene: ScoreScene) => num(scene, { kind: "base" });
@@ -405,7 +408,7 @@ function quizStep(problem: ScoreProblem): Step {
     kind: "quiz",
     question: questionOf(problem),
     ...scoreOptions(problem),
-    explain: explainScore(problem),
+    explain: tie(explainScore(problem)),
   };
   SCORE_STEP_DATA.set(step, problem);
   return step;
@@ -507,7 +510,7 @@ const EXPLAIN: Record<string, Step> = {
   },
   short: {
     kind: "explain",
-    title: "낼 돈이 모자라면: 여당이 이긴 판",
+    title: "야당의 돈이 모자라면",
     body: [
       "진 사람은 가진 돈까지만 내요. 그래서 진 사람의 돈은 0 밑으로 내려가지 않아요.",
       "여당이 이겼는데 야당이 다 내지 못하면, 못 낸 만큼 **주공 혼자** 덜 받아요. 프렌드는 다 받아요.",
@@ -517,9 +520,9 @@ const EXPLAIN: Record<string, Step> = {
   },
   shortRuling: {
     kind: "explain",
-    title: "낼 돈이 모자라면: 야당이 이긴 판",
+    title: "여당의 돈이 모자라면",
     body: [
-      "주공과 프렌드가 다 내지 못하면, 못 낸 돈을 **야당이 똑같이 나눠** 덜 받아요.",
+      "여당이 졌는데 주공과 프렌드가 다 내지 못하면, 못 낸 돈을 **야당이 똑같이 나눠** 덜 받아요.",
       `야당이 ${each(EX.poorRuling) * COIN}씩 받을 차례인데 못 낸 돈이 모두 ${shortOf(EX.poorRuling) * COIN}이면, 한 사람마다 ${(shortOf(EX.poorRuling) * COIN) / 3}씩 덜 받아서 ${obj(`${num(EX.poorRuling, { kind: "gain", seat: 0 })}`)} 받아요.`,
       "돈은 10보다 잘게 나누지 않아요. 못 낸 돈이 100이라 셋으로 똑같이 나뉘지 않으면, 두 사람이 30씩 덜 받고 나머지 40은 마지막 야당이 덜 받아요. 마지막 야당은 나, 민준, 서연, 지호, 하린 차례로 셌을 때 맨 뒤에 있는 야당이에요.",
       "노프렌드로 진 주공이 다 내지 못할 때도 같아요. 이때는 야당이 넷이라 넷이 나눠 덜 받아요.",
@@ -527,7 +530,10 @@ const EXPLAIN: Record<string, Step> = {
   },
 };
 
-const page = (id: keyof typeof EXPLAIN) => EXPLAIN[id] as Step;
+const page = (id: keyof typeof EXPLAIN): Step => {
+  const step = EXPLAIN[id] as Extract<Step, { kind: "explain" }>;
+  return { ...step, body: step.body.map(tie) };
+};
 const quizzes = (group: keyof typeof SCORE_PROBLEMS) =>
   SCORE_PROBLEMS[group].map(quizStep);
 
