@@ -78,7 +78,7 @@ export function SeatPlate(props: SeatPlateProps) {
   const { rect } = props;
   const pointCount = props.pointCount ?? 0;
   const money = props.money ?? null;
-  // 낮은 화면에서는 점수 카드 줄을 접어 한 줄로 보여 준다.
+  // 낮은 판에서는 점수 카드 그림 대신 「점수 N장」을 보여 준다.
   const compact = rect.h < PLATE_COMPACT_H;
   // 더 낮춘 내 자리 판은 두 줄(이름·표시 / 점수 장수·돈)의 줄 사이와 위아래 여백을 없앤다.
   const low = rect.h <= MY_PLATE_LOW_H;
@@ -323,7 +323,7 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
           "border-rose-400 shadow-[0_0_0_2px_#fb7185,0_0_22px_4px_rgba(244,63,94,0.6)]",
         props.className,
       )}
-      // 손패 뒷면(z 1~13)보다 위, 카드 무대(손패 10~, 바닥 100~)와는 겹치지 않는다.
+      // 손패 뒷면(z 1~13)보다 위, 바닥 카드(z 100~)보다 아래에 둔다.
       style={{
         left: rect.x,
         top: rect.y,
