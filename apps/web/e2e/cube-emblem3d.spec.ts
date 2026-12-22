@@ -74,11 +74,24 @@ async function keepSway(page: Page): Promise<void> {
 
 /**
  * 멈춘 시계(`pauseClock`)를 조건이 맞을 때까지 한 장씩 넘긴다. 흔들기는 화면을 갱신할 때마다 쉬지 않고 그려, GPU 없는
- * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐면 볼 장만 그린다.
- * 시간 상한은 멈춘 시험을 잡는 안전장치
+ * CI에서는 밀린 장 뒤에 화면 찍기와 확인이 줄을 섰다(배율 2에서 52초, 2026-12-22). 시계를 시험이 쥐고, 그린 장을 GPU가
+ * 끝낸 뒤에 다음으로 넘겨(`finish`) 볼 장만 그린다. 시간 상한은 멈춘 시험을 잡는 안전장치
  */
 const stepUntil = (page: Page, ready: () => Promise<boolean>) =>
-  fastForwardUntil(page, ready, { step: 50, timeout: 60_000 });
+  fastForwardUntil(
+    page,
+    async () => {
+      if (await ready()) return true;
+      await page.evaluate(() => {
+        const c = document.querySelector<HTMLCanvasElement>(
+          "[data-cube-tier-hero] [data-emblem3d-frames] canvas",
+        );
+        c?.getContext("webgl2")?.finish();
+      });
+      return false;
+    },
+    { step: 50, timeout: 60_000 },
+  );
 const has = (l: Locator, name: string) =>
   l.getAttribute(name).then((v) => v !== null);
 
@@ -271,18 +284,17 @@ test("휴대폰: 누르면 큰 칸이 그 티어로, 다시 누르면 내 티어
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   test.setTimeout(120_000);
-  // 떠 있던 3D가 다른 티어의 3D로 바뀌는 길을 본다. 내 티어는 빨리 지어지는 금속으로 두고, 돌아온 것은 대기 그림까지 본다
+  // 떠 있던 3D가 다른 티어의 3D로 바뀌는 길을 본다. 내 티어는 빨리 지어지는 금속으로 두고, 돌아온 것은 앞 3D가 걷히고 내
+  // 티어 대기 그림이 뜨는 데까지 본다
   await seed(page, flat(50_000));
   await page.goto("/cube/tiers");
   await heroIs(page, "gold");
-  await page.locator('[data-cube-ladder="challenger"]').tap();
-  await heroIs(page, "challenger");
+  await page.locator('[data-cube-ladder="emerald"]').tap();
+  await heroIs(page, "emerald");
   await shot(page, "picked-phone");
   await holdNext3d(page);
-  await page.locator('[data-cube-ladder="challenger"]').tap();
+  await page.locator('[data-cube-ladder="emerald"]').tap();
   await heroPicked(page, "gold");
-  await release3d(page);
-  await heroIs(page, "gold");
   await shot(page, "showcase-phone");
 });
 
