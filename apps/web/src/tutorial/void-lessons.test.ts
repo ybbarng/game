@@ -1,5 +1,5 @@
 // 마이티 중급 2 「없는 무늬 알아내기」(void-lessons.ts). 단원이 가르치는 규칙을 엔진으로 하나씩 확인하고, 정답은 단원 셈을 쓰지
-// 않고 구한다: 「없다」는 실제 손에 없고 있다고 보면 지난 턴이 규칙에 어긋나는지, 「알 수 없다」는 있는 판과 없는 판이 모두 있을 수
+// 않고 구한다: 「없다」는 그것을 쥔 판이 하나도 없는지, 「알 수 없다」는 쥔 판과 쥐지 않은 판이 모두 있을 수
 // 있는지(void-worlds-suite.ts). 문제마다 가르치는 개념 때문에 풀리는지와 겉모습 지름길도 본다.
 import {
   type Card,
@@ -33,7 +33,6 @@ import {
   VOID_STEP_DATA,
 } from "./void-lessons";
 import {
-  buildsOn,
   callCardIn,
   VOID_CONCEPTS,
   VOID_WRONG,
@@ -194,21 +193,19 @@ function claims(asked: VoidAsked, mighty: Card) {
 }
 
 /**
- * 단원 셈 없이 구한 답. 없는 것이 확실하지 않으면 있는 판과 없는 판을 하나씩 찾고, 그 판이 내게 똑같이 보이는지 본다.
- * 확실히 있는 사람(없는 판이 없음)도 문제로 내지 않으므로 여기서 실패한다
+ * 단원 셈 없이 구한 답. 손 장수까지 맞춰 될 수 있는 판을 빠짐없이 따져, 있는 판이 하나도 없으면 없는 것이 확실하다. 찾은 판은 내게
+ * 똑같이 보이는지 본다. 확실히 있는 사람(없는 판이 없음)도 문제로 내지 않으므로 여기서 실패한다
  */
 function engineAnswer(game: RecordGame, asked: VoidAsked): string {
   const worlds = new Worlds(game);
   const { record } = sceneOf(game);
   const sure = claims(asked, worlds.mighty).filter(({ seat, suit, has }) => {
-    if (worlds.impossible(seat, has)) return true;
-    for (const holds of [true, false]) {
-      const world = worlds.find(seat, has, holds);
-      const what = `${SEAT_NAMES[seat]} ${suit ?? asked.kind} ${holds}`;
-      expect(world, what).not.toBeNull();
-      expect(sceneOf(world as RecordGame).record, what).toEqual(record);
-    }
-    return false;
+    const found = worlds.either(seat, has);
+    const what = `${SEAT_NAMES[seat]} ${suit ?? asked.kind}`;
+    expect(found.none, `${what} 없는 판`).not.toBeNull();
+    for (const world of [found.has, found.none])
+      if (world) expect(sceneOf(world).record, what).toEqual(record);
+    return found.has === null;
   });
   if (asked.kind !== "seat") return names(sure.map((c) => c.seat));
   return sure.length === 0
@@ -307,26 +304,70 @@ describe("정답과 보기", () => {
 });
 
 function optionWithout(
-  { scene, asked }: Pick<(typeof QUIZZES)[number]["data"], "scene" | "asked">,
+  {
+    scene,
+    asked,
+    tells,
+  }: Pick<(typeof QUIZZES)[number]["data"], "scene" | "asked" | "tells">,
   concept: VoidConcept,
 ) {
-  return voidOption(asked, voidValue(scene, asked, without(concept)));
+  return voidOption(asked, voidValue(scene, asked, without(concept, tells)));
 }
 
 describe("문제는 가르치는 개념 때문에 풀린다", () => {
   it.each(EACH)(
-    "%s: 그 개념만 모르는 셈은 틀린 보기를, 바탕 개념이 아닌 다른 개념만 모르는 셈은 정답을 고른다",
+    "%s: 그 개념만 모르는 셈은 틀린 보기를, 다른 개념 하나만 모르는 셈은 정답을 고른다",
     (_n, { step, data }) => {
       const right = step.options[step.answer];
-      for (const c of VOID_CONCEPTS) {
-        const picked = optionWithout(data, c);
-        expect(step.options).toContain(picked);
-        if (c === data.concept) expect(picked, c).not.toBe(right);
-        else if (!buildsOn(data.concept, data.asked).includes(c))
-          expect(picked, c).toBe(right);
-      }
+      for (const c of VOID_CONCEPTS)
+        expect(step.options).toContain(optionWithout(data, c));
+      expect(
+        VOID_CONCEPTS.filter((c) => optionWithout(data, c) !== right),
+      ).toEqual([data.concept]);
     },
   );
+
+  it.each(EACH.filter(([, q]) => q.data.tells?.length))(
+    "%s: 물음이 알려 준 것만 따라 해서는 정답이 나오지 않는다",
+    (_n, { step, data: { scene, asked, tells } }) => {
+      expect(
+        voidOption(asked, voidValue(scene, asked, new Set(tells))),
+      ).not.toBe(step.options[step.answer]);
+    },
+  );
+
+  it("마이티 무늬를 묻는 문제는 「아무 무늬나 따라 내지 않았으면 마이티도 없다」는 생각으로 맞지 않는다", () => {
+    const wrong = VOID_WRONG.find((w) =>
+      w.name.startsWith("선 무늬를 한 번이라도"),
+    );
+    const asked = QUIZZES.filter((q) => q.data.concept === "mightySuit");
+    expect(asked.length).toBeGreaterThan(0);
+    for (const { step, data, name } of asked) {
+      const value = wrong?.value(data.scene, data.asked);
+      if (!value) throw new Error("틀린 생각을 찾지 못함");
+      expect(voidOption(data.asked, value), name).not.toBe(
+        step.options[step.answer],
+      );
+    }
+  });
+
+  it("조커를 낸 사람이 그 무늬를 뒤에 다시 내서 저절로 드러나는 문제가 없다", () => {
+    for (const { data, name } of QUIZZES) {
+      if (data.concept !== "free" || data.asked.kind !== "suit") continue;
+      const { suit } = data.asked;
+      const { tricks } = data.scene.record;
+      for (const [i, t] of tricks.entries())
+        for (const { seat, card } of t.plays)
+          if (card === "JK")
+            expect(
+              tricks
+                .slice(i + 1)
+                .flatMap((later) => later.plays)
+                .filter((p) => p.seat === seat && suitOf(p.card) === suit),
+              name,
+            ).toEqual([]);
+    }
+  });
 
   it("개념을 모두 묻고, 기루다·부른 무늬·마이티가 ♠A와 ◆A인 경우를 모두 묻는다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
@@ -419,15 +460,11 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("풀이는 그 무늬를 마지막으로 낸 턴과, 무늬가 있었다는 뒤 기록을 말한다", () => {
+  it("풀이는 그 무늬를 마지막으로 낸 턴을 말한다", () => {
     const explains = QUIZZES.map((q) => q.step.explain).join("\n");
     // 처음 낸 1턴 ♥2가 아니라 다른 무늬를 따라 내지 않은 2턴
     expect(explains).toContain(
       "민준은 2턴에 ♣를 따라 내지 않고 ♥4를 냈어요. 없는 무늬는 ♣이고, ♥가 더 있는지는 알 수 없어요.",
-    );
-    // 조커로 넘긴 뒤 그 무늬를 냈다
-    expect(explains).toContain(
-      "지호가 2턴에 낸 조커는 ♣가 있어도 낼 수 있어요. 3턴에 ♣2를 냈으니 그때도 ♣가 있었어요.",
     );
   });
 

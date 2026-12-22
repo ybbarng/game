@@ -18,6 +18,7 @@ import {
   POINTS_QUIZZES,
   WINNER_QUIZZES,
 } from "./tutorial-tricks";
+import { heartsVoidLesson } from "./void-lessons";
 
 export type HeartsScenario = Omit<HeartsScenarioOptions, "rules">;
 export type HeartsLesson = Lesson<
@@ -367,4 +368,5 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
     ],
   },
   heartsCountLesson(),
+  heartsVoidLesson(),
 ];

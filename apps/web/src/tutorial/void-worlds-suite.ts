@@ -1,18 +1,19 @@
 /*
- * 마이티 중급 2 문제의 정답을 단원 셈(void-quiz.ts) 없이 엔진 규칙(`playableCards`)만으로 따로 구하는 도우미. 시험에서만 쓴다.
- * 내가 못 본 카드를 남의 손과 묻은 카드에 다시 나눠 보고, 지난 턴에 낸 카드가 모두 규칙에 맞는 나눔만 「있을 수 있는 판」으로 본다.
+ * 시험 도우미: 마이티 판 기록에서 내 화면이 똑같은 판을 단원 셈(void-quiz.ts) 없이 엔진 규칙(`playableCards`)만으로 **빠짐없이**
+ * 따진다. 내가 못 본 카드를 남의 손과 묻은 카드에 다시 나눠 보고, 지난 턴에 낸 카드가 모두 규칙에 맞는 나눔만 될 수 있는 판이다.
+ *
+ * 못 본 카드마다 갈 수 있는 자리를 한 장씩 정하고(`fits`), 손 장수와 묻은 장수를 맞춰 나눠 줄 수 있는지 본다. 규칙이 막는 것은 모두
+ * 「손에 무엇이 하나라도 있으면」 꼴이라(선 무늬가 있으면 따라 낸다, 조커콜과 9턴에는 조커가 있으면 낸다, 첫 턴에 다른 무늬가 있으면
+ * 기루다로 시작하지 못한다) 카드를 더 쥐었다고 막히던 수가 풀리지 않는다. 그래서 한 장씩 따진 것을 모으면 전부다.
  */
 import {
   type Card,
-  createRng,
   fullDeck,
   isJoker,
   type MatchState,
   mightyOf,
-  nextInt,
   playableCards,
   type Suit,
-  shuffleInPlace,
   suitOf,
 } from "@game/mighty-engine";
 
@@ -21,40 +22,52 @@ import { ME, RECORD_RULES, type RecordGame, replayGame } from "./mighty-record";
 export type Wanted = (card: Card) => boolean;
 
 const SEATS = [0, 1, 2, 3, 4] as const;
+const OTHERS = SEATS.filter((s) => s !== ME);
+/** 묻은 카드를 두는 자리(사람 자리 다음 번호) */
+const BURIED = 5;
 
 export class Worlds {
   readonly state: MatchState;
   private readonly tricks;
   private readonly kiruda;
+  /** 못 본 카드마다 갈 수 있는 자리 */
+  private readonly homes: ReadonlyMap<Card, readonly number[]>;
 
   constructor(private readonly game: RecordGame) {
     this.state = replayGame(game);
     const { round } = this.state;
     this.kiruda = round.goal?.kiruda ?? "NT";
     this.tricks = [...round.tricks, ...(round.trick ? [round.trick] : [])];
+    const friend = round.friendDeclaration;
+    this.homes = new Map(
+      this.hidden.map((card) => [
+        card,
+        [
+          ...OTHERS.filter((s) => this.fits(s, card)),
+          // 주공은 묻은 카드를 프렌드로 부를 수 없다
+          ...(friend?.kind === "card" && friend.card === card ? [] : [BURIED]),
+        ],
+      ]),
+    );
   }
 
   get mighty(): Card {
     return mightyOf(RECORD_RULES, this.kiruda);
   }
 
-  hand(seat: number): readonly Card[] {
-    return this.state.round.hands[seat] ?? [];
-  }
-
   /**
-   * 그 사람 손에 지금 이 카드들이 남아 있다면, 지금까지 낸 카드가 모두 낼 수 있는 카드였나(엔진 `playableCards`).
+   * 그 사람 손에 지금 이 카드가 남아 있다면, 지금까지 낸 카드가 모두 낼 수 있는 카드였나(엔진 `playableCards`).
    * 주공은 자기에게 없는 카드만 프렌드로 부를 수 있다(엔진 `decisionFor`의 프렌드 선택지, void-lessons.test.ts가 확인)
    */
-  fits(seat: number, now: readonly Card[]): boolean {
+  private fits(seat: number, now: Card): boolean {
     const { declarer, friendDeclaration } = this.state.round;
     if (
       seat === declarer &&
       friendDeclaration?.kind === "card" &&
-      now.includes(friendDeclaration.card)
+      friendDeclaration.card === now
     )
       return false;
-    let hand = [...now];
+    let hand = [now];
     for (let i = this.tricks.length - 1; i >= 0; i--) {
       const trick = this.tricks[i];
       const at = trick?.plays.findIndex((p) => p.seat === seat) ?? -1;
@@ -76,120 +89,82 @@ export class Worlds {
   }
 
   /** 내가 못 본 카드 */
-  get hidden(): Card[] {
+  private get hidden(): Card[] {
     const { round } = this.state;
     const seen = new Set<Card>([
       ...this.tricks.flatMap((t) => t.plays.map((p) => p.card)),
-      ...this.hand(ME),
+      ...(round.hands[ME] ?? []),
       ...(round.declarer === ME ? round.discarded : []),
     ]);
     return fullDeck().filter((c) => !seen.has(c));
   }
 
   /**
-   * 규칙이 막는가: 못 본 카드 가운데 물은 카드를, 그 사람 손의 어느 카드와 바꿔 넣어도 지난 턴에 낸 카드나 주공이 부른 프렌드
-   * 카드가 규칙에 어긋난다. 물은 카드가 이미 다 보였으면 바꿔 넣을 카드가 없으니 참이다. 정말 없는 사람이어야 하므로 실제 손에 하나라도 있으면 false
-   */
-  impossible(seat: number, wanted: Wanted): boolean {
-    const hand = this.hand(seat);
-    if (hand.some(wanted)) return false;
-    const cards = this.hidden.filter(wanted);
-    return (
-      hand.length > 0 &&
-      cards.every((c) =>
-        hand.every(
-          (out) => !this.fits(seat, [...hand.filter((h) => h !== out), c]),
-        ),
-      )
-    );
-  }
-
-  /**
-   * 있을 수 있는 다른 판 하나: 못 본 카드를 다시 나눠 그 사람에게 물은 카드가 있게(`has`) 또는 없게 한다.
-   * 찾으면 엔진으로 처음부터 다시 두어 확인하고 그 판을 돌려준다. 내게 보이는 것(내 손, 낸 카드, 공약)은 그대로다
+   * 조건에 맞는 판 하나. null이면 그런 판이 없다. `not`이 참인 자리에는 그 카드를 두지 않는다. 찾은 판은 엔진으로 처음부터 다시
+   * 둔다(규칙에 어긋나면 그대로 실패한다)
    */
   find(
-    seat: number,
-    wanted: Wanted,
-    has: boolean,
-    tries = 400,
+    not: (card: Card, seat: number) => boolean = () => false,
   ): RecordGame | null {
     const { round } = this.state;
-    const mine = round.declarer === ME;
-    const rng = createRng(1);
-    const others = SEATS.filter((s) => s !== ME);
-    for (let n = 0; n < tries; n++) {
-      const hands = new Map<number, Card[]>(others.map((s) => [s, []]));
-      const buried: Card[] = [];
-      const deck = shuffleInPlace(rng, this.hidden);
-      if (has) {
-        const at = deck.findIndex(wanted);
-        if (at < 0) return null;
-        hands.get(seat)?.push(...deck.splice(at, 1));
+    const sizes = [
+      ...SEATS.map((s) => (s === ME ? 0 : (round.hands[s]?.length ?? 0))),
+      round.declarer === ME ? 0 : round.discarded.length,
+    ];
+    const held: Card[][] = sizes.map(() => []);
+    const place = (card: Card, tried: Set<number>): boolean => {
+      for (const to of this.homes.get(card) ?? []) {
+        if (tried.has(to) || not(card, to)) continue;
+        tried.add(to);
+        const cards = held[to] as Card[];
+        if (cards.length < (sizes[to] ?? 0)) {
+          cards.push(card);
+          return true;
+        }
+        for (const [i, other] of cards.entries())
+          if (place(other, tried)) {
+            cards[i] = card;
+            return true;
+          }
       }
-      // 갈 수 있는 손이 적은 카드부터 놓는다. 한 장만 더 쥐었다고 봐도 지난 턴이 규칙에 어긋나면 그 손에는 갈 수 없다
-      const homes = deck
-        .map((card) => ({
-          card,
-          seats: others.filter(
-            (s) =>
-              !(s === seat && !has && wanted(card)) && this.fits(s, [card]),
-          ),
-        }))
-        .sort((a, b) => a.seats.length - b.seats.length);
-      let stuck = false;
-      for (const { card, seats } of homes) {
-        const open = seats.filter(
-          (s) => (hands.get(s)?.length ?? 0) < this.hand(s).length,
-        );
-        const room = !mine && buried.length < round.discarded.length;
-        const at = nextInt(rng, open.length + (room ? 1 : 0));
-        const to = open[at];
-        if (to !== undefined) hands.get(to)?.push(card);
-        else if (room) buried.push(card);
-        else stuck = true;
-        if (stuck) break;
-      }
-      if (stuck) continue;
-      const world = this.dealt(hands, mine ? round.discarded : buried);
-      try {
-        const after = replayGame(world).round.hands[seat] ?? [];
-        if (after.some(wanted) === has) return world;
-      } catch {
-        // 규칙에 어긋나는 나눔
-      }
-    }
-    return null;
+      return false;
+    };
+    for (const card of this.homes.keys())
+      if (!place(card, new Set())) return null;
+    const world = this.dealt(held);
+    replayGame(world);
+    return world;
+  }
+
+  /** 그 사람에게 물은 카드가 있는 판과 없는 판(없으면 null) */
+  either(seat: number, wanted: Wanted) {
+    const has = [...this.homes.keys()]
+      .filter(wanted)
+      .map((card) => this.find((c, s) => c === card && s !== seat))
+      .find((world) => world !== null);
+    return {
+      has: has ?? null,
+      none: this.find((c, s) => s === seat && wanted(c)),
+    };
   }
 
   /** 지금 손과 묻은 카드로 처음 받은 패를 되돌려 적는다. 주공이 남이면 묻은 카드가 바닥에서 온 것으로 둔다 */
-  private dealt(
-    hands: ReadonlyMap<number, readonly Card[]>,
-    buried: readonly Card[],
-  ): RecordGame {
+  private dealt(held: readonly (readonly Card[])[]): RecordGame {
+    const { round } = this.state;
+    const mine = round.declarer === ME;
     const played = (seat: number) =>
       this.tricks.flatMap((t) =>
         t.plays.filter((p) => p.seat === seat).map((p) => p.card),
       );
-    if (this.state.round.declarer === ME)
-      return {
-        ...this.game,
-        hands: SEATS.map((s) =>
-          s === ME
-            ? (this.game.hands[ME] as string)
-            : [...played(s), ...(hands.get(s) ?? [])].join(" "),
-        ),
-      };
+    const buried = (held[BURIED] ?? []).join(" ");
     return {
       ...this.game,
-      hands: SEATS.map((s) =>
-        [
-          ...played(s),
-          ...(s === ME ? this.hand(ME) : (hands.get(s) ?? [])),
-        ].join(" "),
-      ),
-      kitty: buried.join(" "),
-      buried: buried.join(" "),
+      hands: SEATS.map((s) => {
+        if (s === ME && mine) return this.game.hands[ME] as string;
+        const now = s === ME ? (round.hands[ME] ?? []) : (held[s] ?? []);
+        return [...played(s), ...now].join(" ");
+      }),
+      ...(mine ? {} : { kitty: buried, buried }),
     };
   }
 }

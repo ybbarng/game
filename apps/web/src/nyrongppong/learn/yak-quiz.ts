@@ -25,6 +25,7 @@ import {
   step,
   YAK_INFO,
   YAK_NAMES,
+  type Yak,
   type YakKind,
 } from "@game/nyrongppong-engine";
 
@@ -169,8 +170,11 @@ export function engineVerdict(scene: YakScene): Verdict {
 
 /* ───────────────────────── 기준 값(엔진으로 잰다) ───────────────────────── */
 
-const monthCards = (m: number) =>
-  HWATU_DECK.filter((c) => c.month === m).map((c) => c.id);
+/** 달마다 그 달 카드(덱 차례). 아래에서 손패 만여 가지마다 여러 번 찾아 미리 나눠 둔다 */
+const MONTH_CARDS = new Map<number, string[]>();
+for (const c of HWATU_DECK)
+  MONTH_CARDS.set(c.month, [...(MONTH_CARDS.get(c.month) ?? []), c.id]);
+const monthCards = (m: number): readonly string[] => MONTH_CARDS.get(m) ?? [];
 
 /** 같은 달 넉 장까지 받는 달 숫자 묶음을 모두 늘어놓는다(n장) */
 function monthMultisets(n: number): Month[][] {
@@ -213,27 +217,36 @@ export function yakSize(): number {
   throw new Error("엔진이 약을 받지 않는다");
 }
 
+/**
+ * 엔진이 약으로 보는 모든 손패(달 숫자)와 그 약. 나이롱뽕 페이지를 열 때 도는 셈이라 한 번만 훑고
+ * 기준 값과 줄이 함께 쓴다
+ */
+let everyYak: { months: Month[]; yak: Yak }[] | undefined;
+function everyYakHand(): readonly { months: Month[]; yak: Yak }[] {
+  everyYak ??= monthMultisets(yakSize()).flatMap((months) => {
+    const yak = findYak(idsOf(months));
+    return yak ? [{ months, yak }] : [];
+  });
+  return everyYak;
+}
+
 /** 10 부족·60 이상의 기준 값: 엔진이 그 약으로 보는 여섯 장 합의 가장 큰 값·가장 작은 값 */
 export function yakLines(): { under: number; over: number } {
   let under = -1;
   let over = Number.POSITIVE_INFINITY;
-  for (const months of monthMultisets(yakSize())) {
-    const yak = findYak(idsOf(months));
+  for (const { months, yak } of everyYakHand()) {
     const sum = months.reduce((a, b) => a + b, 0);
-    if (yak?.kind === "under10") under = Math.max(under, sum);
-    if (yak?.kind === "over60") over = Math.min(over, sum);
+    if (yak.kind === "under10") under = Math.max(under, sum);
+    if (yak.kind === "over60") over = Math.min(over, sum);
   }
   return { under, over };
 }
 
 /** 엔진이 줄로 보는 여섯 달(시작 달 차례) */
 export function straightRuns(): { months: Month[]; value: number }[] {
-  return monthMultisets(yakSize())
-    .filter((ms) => new Set(ms).size === ms.length)
-    .flatMap((months) => {
-      const yak = findYak(idsOf(months));
-      return yak?.kind === "straight" ? [{ months, value: yak.value }] : [];
-    });
+  return everyYakHand().flatMap(({ months, yak }) =>
+    yak.kind === "straight" ? [{ months: [...months], value: yak.value }] : [],
+  );
 }
 
 /**
