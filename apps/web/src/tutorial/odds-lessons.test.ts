@@ -163,6 +163,20 @@ describe("정답과 보기", () => {
     },
   );
 
+  it.each(EACH.filter(([, q]) => !isCompare(q.data.asked)))(
+    "%s: 개념 하나를 모르고 셈한 값마다 가장 가까운 보기가 하나로 뚜렷하다",
+    (_n, { data }) => {
+      if (isCompare(data.asked)) return;
+      for (const c of ODDS_CONCEPTS) {
+        const v = shareValue(data.layout, data.asked, without(c, data.tells));
+        const [near, far] = data.values
+          .map((x) => Math.abs(x - v))
+          .sort((a, b) => a - b) as [number, number];
+        expect(far, `${c} ${v}`).toBeGreaterThan(2 * near);
+      }
+    },
+  );
+
   it.each(EACH.filter(([, q]) => isCompare(q.data.asked)))(
     "%s: 견주는 확률은 될 수 있는 판을 모두 세어 구한 것과 같다",
     (_n, q) => {
