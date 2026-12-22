@@ -376,8 +376,9 @@ export function RoundResultPanel({
         </div>
       ) : (
         view.decision?.kind === "continue" && (
-          // 낮은 화면에서 표가 길어 스크롤되어도 단추는 패널 아래에 붙어 늘 보인다.
-          <div className="sticky -bottom-4 -mx-4 -mb-4 flex justify-center bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-3 pb-4">
+          // 낮은 화면에서 표가 길어 스크롤되어도 단추는 패널 아래에 붙어 늘 보인다. 낮은 패널은 안쪽 여백이 좁아
+          // (globals.css `.panel`) 바깥으로 나가는 만큼도 줄인다. 그대로 두면 패널이 옆으로 밀린다
+          <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex justify-center bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-3 pb-4">
             <ActionButton onClick={() => onSubmit({ type: "continue" })}>
               다음 판
             </ActionButton>
