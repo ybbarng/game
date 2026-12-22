@@ -15,6 +15,7 @@ import {
   FRIEND_MISSIONS,
   FRIEND_QUIZZES,
 } from "./basics";
+import { countLesson } from "./count-lessons";
 import type {
   MissionStatus,
   MissionContext as TutorialContext,
@@ -556,6 +557,8 @@ export const LESSONS: readonly Lesson[] = [
       },
     ],
   },
+  // 여기부터 중급(docs/60-curriculum-mighty.md)
+  countLesson(),
 ];
 
 export { rules as TUTORIAL_RULES };
