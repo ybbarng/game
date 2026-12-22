@@ -375,7 +375,7 @@ function tellText(scene: RecordScene, tells: readonly VoidConcept[]): string {
   return [
     // 마이티가 바뀐 판은 「남은 카드 세기」에서 배운 것이라 이 문제의 갈림이 되지 않게 알려 준다
     mighty !== "SA" && tells.includes("keep")
-      ? `기루다가 ♠라서 마이티는 ${cardLabel(mighty)}예요.`
+      ? `기루다가 ♠라서 마이티는 ${copula(cardLabel(mighty))}.`
       : "",
     tells.includes("keep") ? "마이티는 내지 않고 아껴 둘 수 있어요." : "",
     tells.includes("mightySuit") ? `${card}도 ${suit} 카드예요.` : "",
