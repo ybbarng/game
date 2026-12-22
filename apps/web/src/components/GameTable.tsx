@@ -22,6 +22,8 @@ import {
   cardTipText,
   friendLabel,
   goalLabel,
+  goalName,
+  goalSlang,
   jokerCallLabel,
   jokerSuitLabel,
   slangTerms,
@@ -547,7 +549,14 @@ export function GameTable({
                       compactHud ? "text-sm" : "text-base",
                     )}
                   >
-                    <SuitText text={goalLabel(view.goal, n)} />
+                    {/* 두 줄 막대는 은어를 둘째 줄로 보낸다. 「다이아몬드 14 (넷다리)」는 단추 옆에 들지 않는다 */}
+                    <SuitText
+                      text={
+                        compactHud
+                          ? goalName(view.goal)
+                          : goalLabel(view.goal, n)
+                      }
+                    />
                   </Term>
                 ) : (
                   <span className="opacity-70">공약 전</span>
@@ -555,6 +564,10 @@ export function GameTable({
               }
               info={
                 <>
+                  {compactHud &&
+                    view.goal &&
+                    slangTerms() &&
+                    `${goalSlang(view.goal, n)}${view.declarer !== null ? " · " : ""}`}
                   {view.declarer !== null && (
                     <>
                       <Term id="declarer">주공</Term> {seatName(view.declarer)}
@@ -1111,13 +1124,14 @@ export function GameTable({
 
             {/* 트릭 중간에 내 차례가 오면 손패 위에 알린다 */}
             {acting && decision?.kind === "play" && !leadChoice && !notice && (
-              // 화면 가운데에 두되, 내 이름표가 있는 쪽 빈칸은 이름표보다 좁아지지 않아 좁은 화면에서는 옆으로 비켜난다
+              // 화면 가운데에 두되, 내 이름표가 있는 쪽 빈칸은 이름표보다 좁아지지 않아 좁은 화면에서는 옆으로 비켜난다.
+              // 그래도 자리가 모자라면 손패를 가리지 않게 위로 두 줄이 된다
               <div
-                className="pointer-events-none absolute inset-x-0 z-[240] flex"
-                style={{ top: layout.hand.top - 30 }}
+                className="pointer-events-none absolute inset-x-0 z-[240] flex -translate-y-full"
+                style={{ top: layout.hand.top - 6 }}
               >
                 <span className="flex-1" style={{ minWidth: turnGap.left }} />
-                <span className="animate-pulse whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 font-bold text-black text-xs shadow">
+                <span className="wrap-anywhere animate-pulse break-keep rounded-2xl bg-amber-400 px-3 py-1 text-center font-bold text-black text-xs shadow">
                   {decision.leading
                     ? "내가 선이에요 — 낼 카드를 고르세요."
                     : "내 차례 — 낼 카드를 고르세요."}

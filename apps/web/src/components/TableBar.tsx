@@ -21,7 +21,7 @@ export function TableBar({
   stacked: boolean;
   /** 공약이나 게임 이름 */
   title: ReactNode;
-  /** 판 정보. 자리가 모자라면 줄임표로 줄인다 */
+  /** 판 정보. 자리가 모자라면 한 줄 막대는 줄임표로 줄이고, 두 줄 막대는 한 줄 더 쓴다 */
   info: ReactNode;
   /** 줄이지 않는 수(남은 점수, 내 점수, 내 장수) */
   count: ReactNode;
@@ -39,7 +39,8 @@ export function TableBar({
     return (
       <div
         data-table-bar
-        // 가장 긴 공약(「노기루다 14 (넷노)」)과 온라인의 「채팅」 단추까지 320px 한 줄에 들도록 여백을 좁힌다
+        // 가장 긴 공약 이름(무늬 표기 「이름」의 「다이아몬드 20」)과 온라인의 「채팅」 단추까지 320px 한 줄에 들도록
+        // 여백을 좁힌다
         className={cn(box, "flex-col justify-center gap-0.5 px-2")}
         style={style}
       >
@@ -47,9 +48,15 @@ export function TableBar({
           <span className="min-w-0 flex-1 truncate">{title}</span>
           {children}
         </div>
-        <div className="flex items-center gap-2 text-xs leading-tight">
-          <span className="min-w-0 flex-1 truncate opacity-80">{info}</span>
-          <span className="shrink-0 tabular-nums">{count}</span>
+        {/* 이름이 길면 정보가 수 아래로 한 줄 더 이어진다. 막대 높이에는 그 두 줄까지 들어간다 */}
+        <div
+          data-table-bar-info
+          className="wrap-anywhere max-h-[2lh] overflow-hidden whitespace-normal break-keep text-xs leading-tight max-[359px]:text-[11px]"
+        >
+          <span className="float-right ml-2 whitespace-nowrap tabular-nums">
+            {count}
+          </span>
+          <span className="opacity-80">{info}</span>
         </div>
       </div>
     );
