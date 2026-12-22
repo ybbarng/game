@@ -15,6 +15,14 @@ export interface MissionContext<View, Event> {
 /** 화면에 보여 줄 짧은 글. `**굵게**`만 쓴다 */
 export type Text = string;
 
+/** 수를 견주는 작은 표. 줄의 첫 칸은 그 줄의 이름이다 */
+export interface StepTable {
+  /** 표 위에 적는, 칸 속 수의 뜻 */
+  caption: string;
+  columns: string[];
+  rows: string[][];
+}
+
 export type Step<View, Event, Scenario, Action> =
   | {
       kind: "explain";
@@ -25,6 +33,7 @@ export type Step<View, Event, Scenario, Action> =
       scene?: Scenario;
       /** 한 장씩 내는 게임: 지난 턴 기록과 내 손을 표로 보인다(`trick-record.ts`) */
       record?: TrickRecord;
+      table?: StepTable;
       terms?: string[];
     }
   | {
@@ -33,6 +42,7 @@ export type Step<View, Event, Scenario, Action> =
       cards?: Card[];
       scene?: Scenario;
       record?: TrickRecord;
+      table?: StepTable;
       /** 원래 차례의 보기. 화면은 `tutorial/answer-slots.ts`가 정한 차례로 섞어 보인다(정답 자리를 고르게) */
       options: string[];
       /** 원래 차례에서 정답 보기 */

@@ -15,6 +15,7 @@ import {
   FRIEND_MISSIONS,
   FRIEND_QUIZZES,
 } from "./basics";
+import { bidValueLesson } from "./bid-value-lessons";
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
 import { endgameLesson } from "./endgame-lessons";
@@ -543,6 +544,7 @@ export const LESSONS: readonly Lesson[] = [
   voidLesson(),
   oddsLesson(),
   friendWhoLesson(),
+  bidValueLesson(),
   // 여기부터 고급
   endgameLesson(),
 ];
