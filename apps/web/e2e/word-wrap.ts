@@ -83,6 +83,44 @@ export function openBracketSplits(
   return splitsBefore(locator, widths, "(「『");
 }
 
+/**
+ * 카드 무늬 그림과 바로 뒤에 붙은 글자(끗수·조사)가 다른 줄로 떨어진 자리를 찾는다(「◆ / A예요」, 2026-12-22).
+ * 무늬는 svg이고 무늬 글자는 폭 없이 숨어 있어(`SuitIcon`) 글자만 재는 다른 도우미로는 보이지 않는다.
+ * 요소의 최대 폭을 `widths`로 바꿔 가며 잰다. `checked`는 잰 자리 수(0이면 아무것도 지키지 않은 것)
+ */
+export function suitSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate((el, ws) => {
+    const box = el as HTMLElement;
+    const split: string[] = [];
+    let checked = 0;
+    for (const w of ws) {
+      box.style.maxWidth = `${w}px`;
+      for (const svg of el.querySelectorAll("svg")) {
+        const hidden = svg.nextElementSibling?.firstChild;
+        if (!hidden) continue;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        walker.currentNode = hidden;
+        const next = walker.nextNode();
+        const ch = next?.textContent?.[0] ?? "";
+        if (!next || !ch || /\s/.test(ch)) continue;
+        const r = document.createRange();
+        r.setStart(next, 0);
+        r.setEnd(next, 1);
+        const rect = r.getClientRects()[0];
+        if (!rect || rect.width === 0) continue;
+        checked++;
+        if (rect.top >= svg.getBoundingClientRect().bottom)
+          split.push(`${w}px: ${hidden.textContent} / ${ch}`);
+      }
+    }
+    box.style.maxWidth = "";
+    return { checked, split };
+  }, widths);
+}
+
 /** `marks`의 글자마다 바로 앞에 보이는 글자(빈칸이 아닌 것)와 같은 줄인지 폭마다 잰다 */
 function splitsBefore(
   locator: Locator,

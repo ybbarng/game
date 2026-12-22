@@ -10,8 +10,10 @@ import {
   splitSuits,
   suitText,
 } from "@/game/suit-style";
+import { glueParts, suitRanges } from "@/lib/bracket-josa";
 
 import { HOLLOW_CLUB, SUIT_PATHS } from "./card-art/suits";
+import { glueGroups } from "./KeepJosa";
 
 /** ◆·♣를 테두리로 그리는가(그림 방식) */
 const HOLLOW: Record<Suit, boolean> = { S: false, H: false, D: true, C: true };
@@ -69,7 +71,8 @@ export function useSuitStyle(): SuitStyle {
 
 /**
  * 무늬 기호(♠◆♥♣)가 든 문구를 설정한 방식으로 그린다.
- * 그림 방식이면 기호를 그림으로, 글자 방식이면 이름·첫 글자·기호 글자로 바꾼다
+ * 그림 방식이면 기호를 그림으로, 글자 방식이면 이름·첫 글자·기호 글자로 바꾼다.
+ * 무늬와 뒤에 붙은 끗수·조사는 줄바꿈 없는 묶음으로 감싼다(「◆ / A예요」, `suitRanges`)
  */
 export function SuitText({
   text,
@@ -81,58 +84,39 @@ export function SuitText({
 }) {
   const setting = useSuitStyle();
   const style = forced ?? setting;
-  if (style !== "outline" && style !== "filled")
-    return <>{suitText(text, style)}</>;
-  const pieces = splitSuits(text);
   return (
     <>
-      {pieces.map((piece, i) => {
-        if (typeof piece === "string") {
-          const rank = i > 0 ? leadingRank(piece) : "";
-          // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
-          return <Fragment key={i}>{piece.slice(rank.length)}</Fragment>;
-        }
-        const next = pieces[i + 1];
-        return (
-          <RankedSuit
-            // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
-            key={i}
-            suit={piece.suit}
-            hollow={style === "outline" && HOLLOW[piece.suit]}
-            rank={typeof next === "string" ? leadingRank(next) : ""}
-          />
-        );
-      })}
+      {glueGroups(
+        glueParts(text, suitRanges(text)).map((part) => ({
+          glue: part.glue,
+          node: <SuitPart text={part.text} style={style} />,
+        })),
+      )}
     </>
   );
 }
 
-/** 무늬 그림과, 있으면 바로 뒤 끗수를 줄바꿈 없는 한 묶음으로 */
-function RankedSuit({
-  suit,
-  hollow,
-  rank,
-}: {
-  suit: Suit;
-  hollow: boolean;
-  rank: string;
-}) {
-  const icon = <SuitIcon suit={suit} hollow={hollow} />;
-  if (!rank) return icon;
+function SuitPart({ text, style }: { text: string; style: SuitStyle }) {
+  if (style !== "outline" && style !== "filled")
+    return <>{suitText(text, style)}</>;
   return (
-    <span className="whitespace-nowrap">
-      {icon}
-      {rank}
-    </span>
+    <>
+      {splitSuits(text).map((piece, i) =>
+        typeof piece === "string" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
+          <Fragment key={i}>{piece}</Fragment>
+        ) : (
+          <SuitIcon
+            // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
+            key={i}
+            suit={piece.suit}
+            hollow={style === "outline" && HOLLOW[piece.suit]}
+          />
+        ),
+      )}
+    </>
   );
 }
-
-/**
- * 무늬 바로 뒤에 붙은 끗수나 공약 숫자(「♠A」의 A, 「♥13」의 13). 없으면 빈 글.
- * 무늬는 그림이라 그 뒤에서 줄이 바뀔 수 있어, 「◆ / A」로 갈리지 않게 무늬와 묶는다
- */
-const leadingRank = (text: string) =>
-  /^(?:\d+|[JQKA](?![A-Za-z]))/.exec(text)?.[0] ?? "";
 
 /** 무늬 하나만 그린다(기루다 고르기 단추처럼). 좁은 단추라 이름 방식은 첫 글자로 줄인다 */
 export function SuitMark({ suit, style }: { suit: Suit; style?: SuitStyle }) {

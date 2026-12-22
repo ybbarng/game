@@ -11,7 +11,7 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { expect, type Page, test } from "./test";
-import { linesBreakAtSpaces } from "./word-wrap";
+import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
 
 const RULES = presetRules("standard5");
 
@@ -186,6 +186,13 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
             .map((w) => w.replace(/[♠◆♥♣]/g, ""))
             .filter(Boolean);
         expect(pieces(lineWords), what).toEqual(pieces(words));
+      }
+      // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬 조건이 나오는 쪽에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
+      if (step.title === "마이티·조커·조커콜 카드") {
+        const line = page.locator("main p", { hasText: "예요. 조커콜 카드는" });
+        const suits = await suitSplits(line, everyPixel(120, 320));
+        expect(suits.checked).toBeGreaterThan(0);
+        expect(suits.split).toEqual([]);
       }
     }
     await page.screenshot({
