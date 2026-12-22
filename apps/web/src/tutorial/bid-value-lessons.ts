@@ -7,7 +7,7 @@
  */
 import type { Goal, Suit } from "@game/mighty-engine";
 
-import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import { plainGoal } from "./basics";
 import {
@@ -335,7 +335,7 @@ export function questionOf(p: BidProblem): string {
       return `이기면 주공이 ${obj(moneyText(now, win.points, "declarer"))} 받고, 지면 ${obj(moneyText(now, lose.points, "declarer"))} 내요. 이길 확률은 ${win.chance}%예요. ${ask}`;
     }
     case "better": {
-      const ask = "**기댓값이 더 높은 쪽**은 어느 쪽일까요?";
+      const ask = "어느 공약의 **기댓값**이 더 높을까요?";
       if (!p.given)
         return `여당이 가져올 장수와 그 확률, 주공이 받거나 내는 돈이 표와 같아요. ${ask}`;
       const value = copula(signed(planValues(p)[0] as number));
@@ -412,11 +412,26 @@ function valueFormula(target: Plan): string {
   return `${sum} = ${signed(planValue(target, "declarer"))}`;
 }
 
-/** 「17장이면 140을 받고, 15장이면 20을 내고, 12장이면 80을 내요」 */
+/** 이기는 칸 하나의 돈을 구하는 걸음. 「(16 − 13) × 2 + (17 − 16) = 7점이에요. 주공 2배로 7 × 2 = 14점이라 140을 받아요」 */
+function winSteps(goal: Goal, points: number): string {
+  const base = (goal.score - 13) * 2 + (points - goal.score);
+  const doubles = [
+    ...(goal.kiruda === "NT" ? ["노기루다 2배"] : []),
+    ...(points === 20 ? ["런 2배"] : []),
+    "주공 2배",
+  ];
+  const money = moneyOf(goal, points, "declarer");
+  return tie(
+    `${points}장이면 (${goal.score} − 13) × 2 + (${points} − ${goal.score}) = ${base}점이에요. ${ro(doubles.join(", "))} ${base}${" × 2".repeat(doubles.length)} = ${money / COIN}점이라 ${obj(`${money}`)} 받아요`,
+  );
+}
+
+/** 표의 「?」를 채우는 법: 맨 윗줄(이기는 장수)은 걸음마다, 나머지 줄은 결과만 */
 function rowsText({ goal, outcomes }: Plan): string {
-  return outcomes
+  const [top, ...rest] = outcomes as readonly [Outcome, ...Outcome[]];
+  const others = rest
     .map((o, i) => {
-      const last = i === outcomes.length - 1;
+      const last = i === rest.length - 1;
       const verb =
         moneyOf(goal, o.points, "declarer") > 0
           ? last
@@ -428,6 +443,7 @@ function rowsText({ goal, outcomes }: Plan): string {
       return `${o.points}장이면 ${obj(moneyText(goal, o.points, "declarer"))} ${verb}`;
     })
     .join(", ");
+  return `${winSteps(goal, top.points)}. ${others}`;
 }
 
 /** 두 공약의 기댓값을 견준 결론 */
@@ -454,20 +470,26 @@ const missedValue = (p: BidProblem) =>
 function missedText(p: BidProblem): string {
   const [now, up] = p.plans as readonly [Plan, Plan];
   const wrong = missedValue(p);
+  /** 그 장수들에서 지금 공약으로 주고받는 돈. 「20과 80」 */
+  const before = (of: (o: Outcome) => boolean) =>
+    up.outcomes
+      .filter(of)
+      .map((o) => moneyText(now.goal, o.points, "declarer"))
+      .reduce((a, b) => `${wa(a)} ${b}`);
+  const was = plainGoal(now.goal);
   switch (p.concept) {
     case "gain":
-      return `이겼을 때 받는 돈이 ${plainGoal(now.goal)} 때 그대로라고 보면 ${ro(wrong)} 낮게 셈해요.`;
+      return `이겼을 때 받는 돈이 ${was} 때의 ${before((o) => o.points >= up.goal.score)} 그대로라고 보면 ${ro(wrong)} 낮게 셈해요.`;
     case "risk":
-      return `졌을 때 내는 돈이 ${plainGoal(now.goal)} 때 그대로라고 보면 ${ro(wrong)} 높게 셈해요.`;
+      return `졌을 때 내는 돈이 ${was} 때의 ${before((o) => o.points < now.goal.score)} 그대로라고 보면 ${ro(wrong)} 높게 셈해요.`;
     case "tip": {
-      const lost = up.outcomes
-        .filter((o) => o.points >= now.goal.score && o.points < up.goal.score)
-        .map((o) => `${o.points}장`)
-        .join("·");
-      return `${topic(lost)} ${plainGoal(now.goal)} 공약에서는 이기지만 ${plainGoal(up.goal)} 공약에서는 져요. 이 판도 이긴다고 보면 ${ro(wrong)} 높게 셈해요.`;
+      const flipped = (o: Outcome) =>
+        o.points >= now.goal.score && o.points < up.goal.score;
+      const [lost] = up.outcomes.filter(flipped) as [Outcome];
+      return `${lost.points}장이면 이제 지는데, ${was} 때처럼 ${obj(before(flipped))} 받는다고 보면 ${ro(wrong)} 높게 셈해요.`;
     }
     case "noKiruda":
-      return `노기루다로 이기면 받는 돈이 2배예요. 2배를 빼먹으면 ${ro(wrong)} 낮게 셈해요.`;
+      return `노기루다의 2배를 빼먹으면 ${ro(wrong)} 낮게 셈해요.`;
     case "plain":
       return `졌을 때는 2배가 아니에요. 내는 돈까지 2배로 하면 ${ro(wrong)} 낮게 셈해요.`;
     default:
@@ -502,7 +524,7 @@ export function explainBid(p: BidProblem): string {
       const right = signed(amountOf(p));
       const missed = ro(signed(amountOf(p, without(p.concept, p.tells))));
       if (p.concept === "run")
-        return `공약이 20이 아니어도 20장을 가져오면 2배예요. ${rowsText(target)}. 확률을 곱해 더하면 ${copula(valueFormula(target))}. 2배를 빼먹으면 ${missed} 낮게 셈해요.`;
+        return `공약이 20이 아니어도 20장을 가져오면 2배예요. ${rowsText(target)}. 확률을 곱해 더하면 ${copula(valueFormula(target))}. 런의 2배를 빼먹으면 ${missed} 낮게 셈해요.`;
       if (p.concept === "both")
         return `노기루다로 런을 하면 4배예요. ${rowsText(target)}. 확률을 곱해 더하면 ${copula(valueFormula(target))}. 2배에 다시 2배를 하지 않고 3배로 보면 ${missed} 낮게 셈해요.`;
       if (p.concept === "each")
@@ -590,10 +612,12 @@ const pages = {
     body: [
       "바닥 카드를 받은 주공은 공약을 그대로 두거나 올릴 수 있어요. 올린 뒤에도 이기고 지는 것이 그대로라면, 같은 장수를 가져와도 오가는 돈이 커져요.",
       tie(
-        "여당이 이기면 기본 점수는 (공약 − 13) × 2 + (득점 − 공약)이에요. 1장 높은 공약도 지키면 앞은 2점 늘고 뒤는 1점 줄어서, 야당 한 사람이 내는 돈이 10 늘어요.",
+        "여당이 이기면 기본 점수는 (공약 − 13) × 2 + (득점 − 공약)이고, 화면의 돈은 점수의 10배예요. 1장 높은 공약도 지키면 앞은 2점 늘고 뒤는 1점 줄어서, 야당 한 사람이 내는 돈이 10 늘어요.",
       ),
       `18장을 가져왔을 때 ♥16이면 야당 한 사람이 ${obj(foe(16, 18))} 내고, ♥17이면 ${obj(foe(17, 18))} 내요.`,
-      `여당이 지면 기본 점수는 공약 − 득점이라, 공약이 1장 높으면 야당 한 사람이 받는 돈도 10 늘어요. 14장을 가져왔을 때 ♥16이면 ${foe(16, 14)}, ♥17이면 ${copula(foe(17, 14))}.`,
+      tie(
+        `여당이 지면 기본 점수는 공약 − 득점이라, 공약이 1장 높으면 야당 한 사람이 받는 돈도 10 늘어요. 14장을 가져왔을 때 ♥16이면 ${foe(16, 14)}, ♥17이면 ${copula(foe(17, 14))}.`,
+      ),
       "2배가 되는 판은 뒤에서 봐요. 여기 나오는 사람은 모두 낼 돈이 넉넉하다고 봐요.",
     ],
   }),
@@ -624,7 +648,7 @@ const pages = {
     body: [
       "이겨도 몇 장을 가져왔는지에 따라 받는 돈이 달라요. 이럴 때는 **장수마다 확률과 돈을 곱해서** 모두 더하고, 내는 돈은 빼요.",
       `아래 표는 ♥15 공약으로 여당이 가져올 장수와 그 확률, 그때 주공이 받는 돈이에요. 기댓값은 ${copula(valueFormula(EX.each[0]))}.`,
-      "이길 확률 80%를 모아 140에 곱하면 112가 나와요. 16장일 때는 100을 받는다는 것을 놓친 셈이에요.",
+      "이길 확률 80%를 모아 140에 곱하면 112가 나와요. 16장일 때는 100을 받으니, 이겼을 때의 몫은 56 + 40 = 96이 맞아요.",
     ],
     table: moneyTable(EX.each[0].outcomes, [{ goal: EX.each[0].goal }]),
   }),
@@ -648,9 +672,9 @@ const pages = {
     title: "이기던 판이 지는 판으로",
     body: [
       `공약을 올리면 이길 확률이 줄 수 있어요. 15장을 가져온 판은 ♥15면 이겨서 주공이 ${obj(mine(15, 15))} 받지만, ♥16이면 져서 ${obj(mine(16, 15))} 내요.`,
-      "표의 18장처럼 두 공약 모두 이기는 장수에서는 20을 더 받고, 13장처럼 모두 지는 장수에서는 20을 더 내요. 그런데 15장에서는 100이나 손해예요.",
-      `기댓값은 ♥15가 ${value(EX.tip[0])}, ♥16이 ${copula(value(EX.tip[1]))}. 이 판에서는 그대로 두는 쪽이 나아요.`,
-      "15장을 가져올 확률이 아주 낮다면 올리는 쪽이 나을 수도 있어요. 그래서 장수마다 셈해 봐요.",
+      `올린 뒤의 돈도 점수부터 셈해요. ♥16에서 ${winSteps(EX.tip[1].goal, 18)}.`,
+      "이렇게 두 공약 모두 이기는 장수에서는 런이 아니면 20을 더 받고, 13장처럼 모두 지는 장수에서는 20을 더 내요. 그런데 15장에서는 100이나 손해예요.",
+      `기댓값은 ♥15가 ${value(EX.tip[0])}, ♥16이 ${copula(value(EX.tip[1]))}. 이 판에서는 그대로 두는 쪽이 나아요. 15장을 가져올 확률이 아주 낮다면 올리는 쪽이 나을 수도 있어요.`,
       "공약을 2장 올리면 지는 판으로 바뀌는 장수도 둘이에요. ♥15를 ♥17로 올리면 15장과 16장이 지는 판이 돼요.",
     ],
     table: moneyTable(
@@ -663,7 +687,8 @@ const pages = {
     title: "노기루다로 바꾸면",
     body: [
       "노기루다로 이기면 받는 돈이 2배예요. 지면 2배가 아니라 그대로 내요. 그래서 이길 확률이 낮아져도 기댓값은 높아질 수 있어요.",
-      "대신 기루다를 바꾸려면 공약을 2장 이상 올려야 해요. 19장이나 20장이었다면 20장으로 바꿀 수 있어요. 기루다가 없어지니 여당이 가져올 장수의 확률도 달라져요.",
+      "대신 기루다를 바꾸려면 공약을 2장 이상 올려야 해요. 공약이 19나 20이었다면 20으로 바꿀 수 있어요. 기루다가 없어지니 여당이 가져올 장수의 확률도 달라져요.",
+      `돈은 이렇게 셈해요. 노기루다 16에서 ${winSteps(EX.noKiruda[1].goal, 18)}.`,
       `이길 확률이 70%이고 기댓값이 ${value(EX.noKiruda[0])}인 ♥14를 노기루다 16으로 바꾼다고 해 볼게요. 확률이 표와 같다면 기댓값은 ${copula(valueFormula(EX.noKiruda[1]))}. 바꾸는 쪽이 나아요.`,
       `표의 돈은 같고 이길 확률만 ${winChance(EX.noKirudaLow[0])}%라면 ${copula(valueFormula(EX.noKirudaLow[0]))}. 이때는 2배가 되어도 그대로 두는 쪽이 나아요.`,
     ],
@@ -690,7 +715,7 @@ export const bidValueLesson = (): Lesson =>
     {
       id: BID_VALUE_LESSON_ID,
       title: "공약 높이기의 기댓값",
-      summary: "공약을 올릴지 평균으로 버는 돈으로 정하기",
+      summary: "공약을 올리면 평균으로 더 버는지 셈해 보기",
     },
     () =>
       (Object.keys(pages) as (keyof typeof pages)[]).flatMap((id) => [

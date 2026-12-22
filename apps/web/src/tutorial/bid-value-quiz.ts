@@ -66,6 +66,9 @@ export function moneyOf(
   knows: Knows = FULL,
   before: Goal = goal,
 ): number {
+  // 올린 공약에 못 미쳐 지는 장수인데, 지금 공약으로 이길 때의 돈을 그대로 받는다고 본다
+  if (!knows.has("tip") && points < goal.score && points >= before.score)
+    return moneyOf(before, points, who, knows);
   const share =
     who === "foe"
       ? 1
@@ -75,7 +78,7 @@ export function moneyOf(
           ? SHARE.friend
           : SHARE.declarer;
   const noKiruda = goal.kiruda === "NT";
-  if (points >= (knows.has("tip") ? goal : before).score) {
+  if (points >= goal.score) {
     const m = (knows.has("gain") ? goal : before).score;
     const run = points === 20 && (knows.has("run") || goal.score === 20);
     const doubles = [run, noKiruda && knows.has("noKiruda")].filter(
