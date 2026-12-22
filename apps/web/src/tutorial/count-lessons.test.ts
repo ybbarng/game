@@ -17,8 +17,8 @@ import { lessonQuizOrders } from "./answer-slots";
 import {
   COUNT_PROBLEMS,
   COUNT_STEP_DATA,
-  EXAMPLE_LATER,
   EXAMPLE_LATER_GAME,
+  exampleLater,
 } from "./count-lessons";
 import {
   COUNT_CONCEPTS,
@@ -248,7 +248,7 @@ describe("글", () => {
   });
 
   it("설명의 예시 판에서 공약까지 더 필요한 장수는 엔진 득점으로 구한 것과 같다", () => {
-    expect(countOption(countValue(EXAMPLE_LATER, { kind: "gap" }))).toBe(
+    expect(countOption(countValue(exampleLater(), { kind: "gap" }))).toBe(
       engineAnswer(EXAMPLE_LATER_GAME, { kind: "gap" }),
     );
   });
