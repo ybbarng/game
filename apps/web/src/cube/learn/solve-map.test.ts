@@ -637,8 +637,8 @@ describe("지점 정의", () => {
       const nodes = methodNodes(m);
       for (const seed of SEEDS.slice(0, 2)) {
         const text = scramble(n === 4 ? "444" : "555", seed).text;
-        const run = methodRun(id, text);
         let s = playN(n, solvedCube(n), text);
+        const run = methodRun(id, s);
         const missed: string[] = [];
         m.edges.forEach((e, i) => {
           // 3×3 맞추기 칸은 패리티 고리의 수도 풀이 차례대로 섞여 있어 축소법 풀이를 그대로 친다
