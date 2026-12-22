@@ -21,11 +21,9 @@ const INVALID = 3;
 type Side = 0 | 1;
 
 const xy = (i: number) => [i % 8, i >> 3] as const;
-const near = (a: number, b: number) => {
-  const [ax, ay] = xy(a);
-  const [bx, by] = xy(b);
-  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= 1;
-};
+// near·pawnAttacks는 표를 채우며 수천만 번 불려 좌표 묶음(`xy`)을 만들지 않고 센다
+const near = (a: number, b: number) =>
+  Math.abs((a & 7) - (b & 7)) <= 1 && Math.abs((a >> 3) - (b >> 3)) <= 1;
 
 /** 킹이 한 칸 갈 수 있는 곳 */
 const KING_STEPS: number[][] = Array.from({ length: 64 }, (_, i) => {
@@ -42,11 +40,8 @@ const KING_STEPS: number[][] = Array.from({ length: 64 }, (_, i) => {
 });
 
 /** 백 폰(p)이 이 칸을 노리나 */
-function pawnAttacks(p: number, at: number): boolean {
-  const [px, py] = xy(p);
-  const [ax, ay] = xy(at);
-  return ay === py - 1 && Math.abs(ax - px) === 1;
-}
+const pawnAttacks = (p: number, at: number): boolean =>
+  at >> 3 === (p >> 3) - 1 && Math.abs((at & 7) - (p & 7)) === 1;
 
 const index = (stm: Side, wk: number, bk: number, p: number) =>
   ((stm * 64 + wk) * 64 + bk) * 64 + p;

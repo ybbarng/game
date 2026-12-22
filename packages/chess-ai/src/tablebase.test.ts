@@ -11,6 +11,7 @@ import {
   tbInCheck,
   tbMoves,
   tbSize,
+  tbSolve,
   tbTable,
   tbValid,
 } from "./tablebase";
@@ -53,6 +54,36 @@ function samples(m: TbMaterial, count: number): TbBoard[] {
   }
   return out;
 }
+
+describe("비숍이나 나이트 하나로 메이트할 수 있나", () => {
+  it.each([
+    ["비숍", { white: "B", black: null }],
+    ["나이트", { white: "N", black: null }],
+  ] as const)("%s 하나로는 킹 하나를 메이트한 판이 없다", (_, m) => {
+    // 메이트된 판이 하나도 없으면 거꾸로 넓힐 시작이 없다. 표 만들기가 이 짜임을 계산하지 않고 비우는 근거다
+    const mates: string[] = [];
+    for (let i = 0; i < tbSize(m); i++) {
+      const s = tbBoard(m, i);
+      if (s.stm === "b" && tbValid(m, s) && tbInCheck(m, s))
+        if (tbMoves(m, s).length === 0) mates.push(fenOf(m, s));
+    }
+    expect(mates).toEqual([]);
+  });
+
+  it("상대에게 기물이 있으면 나이트 하나로도 메이트가 난다(이 짜임까지 비우지 않는다)", () => {
+    // 백 킹 a1이 제 룩 b1에 막히고 흑 킹 a3·나이트 c2. 기물 넷 표는 무거워 이 판 하나만 든 범위로 본다
+    const mated: TbBoard = { wk: 56, a: 57, bk: 40, b: 50, stm: "w" };
+    const value = tbSolve({
+      material: { white: "R", black: "N" },
+      winner: "b",
+      size: 1,
+      board: () => mated,
+      index: () => -1,
+      conv: () => 0,
+    });
+    expect([...value]).toEqual([1]); // 0플라이(메이트) + 1
+  });
+});
 
 const moveKey = (m: { from: number; to: number; promotion?: string }) =>
   `${m.from}-${m.to}${m.promotion ?? ""}`;
