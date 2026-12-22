@@ -31,6 +31,11 @@ const TERMS: OrderedTerm[] = [
   { term: "털어 내다", use: /털어/, define: /\*\*털어 낸다\*\*고/ },
   { term: "정석", use: /정석/, define: /\*\*정석\*\*이라고/ },
   { term: "못 본 카드", use: /못 본/, define: /\*\*못 본 카드\*\*라고/ },
+  {
+    term: "선을 넘기다",
+    use: /선을 (다시 |바로 )?넘|선부터 넘|선이 (다시 |바로 )?넘/,
+    define: /\*\*선을 넘긴다\*\*고/,
+  },
 ];
 
 termOrderSuite("하트", HEARTS_LESSONS, TERMS);

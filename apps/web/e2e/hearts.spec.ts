@@ -1,3 +1,4 @@
+import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { prepareFast } from "./fast";
 import {
   expect,
@@ -311,7 +312,7 @@ test(
     await prepare(page);
     await page.goto("/hearts");
     await page.getByRole("button", { name: /하트 배우기/ }).click();
-    await expect(page.getByText("0/7")).toBeVisible();
+    await expect(page.getByText(`0/${HEARTS_LESSONS.length}`)).toBeVisible();
     await page.screenshot({ path: info.outputPath("hearts-learn-1-home.png") });
 
     const next = () =>
@@ -370,7 +371,7 @@ test(
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await expect(page.getByText("단원 완료!")).toBeVisible();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("1/7")).toBeVisible();
+    await expect(page.getByText(`1/${HEARTS_LESSONS.length}`)).toBeVisible();
 
     // 2단원: 넘기기 미션
     await page.getByRole("button", { name: /카드 넘기기/ }).click();
