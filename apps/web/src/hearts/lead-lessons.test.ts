@@ -537,6 +537,10 @@ describe("설명", () => {
 describe("글", () => {
   it("설명·물음·풀이는 해요체 마침표 문장이다", () => {
     expect(LESSON).toBeDefined();
+    const glued = STEPS.flatMap((s) =>
+      s.kind === "explain" ? s.body : s.kind === "quiz" ? [s.explain] : [],
+    ).filter((t) => /[.?](\*\*)?[가-힣♠◆♥♣]/.test(t));
+    expect(glued, "마침표 뒤 빈칸").toEqual([]);
     // 단원 요약은 목록의 이름표라 문장이 아니다
     expect(toneProblems(lessonTexts(LESSON ? [LESSON] : []).slice(1))).toEqual(
       [],
