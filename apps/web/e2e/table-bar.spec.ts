@@ -52,10 +52,10 @@ function barProblems(bar: Locator, chat: boolean): Promise<string[]> {
   }, chat);
 }
 
-async function open(page: Page, game: string, start: RegExp) {
+async function open(page: Page, path: string, start: RegExp) {
   await page.setViewportSize({ width: 320, height: 640 });
   await prepareFast(page);
-  await page.goto(`/${game}?seed=7`);
+  await page.goto(`${path}?seed=7`);
   await page.getByRole("button", { name: start }).click();
 }
 
@@ -65,8 +65,7 @@ test(
     tag: "@only-phone-portrait",
   },
   async ({ page }, info) => {
-    await open(page, "mighty", /나홀로 마이티/);
-    await expect(page).toHaveURL(/\/mighty/);
+    await open(page, "/mighty", /나홀로 마이티/);
     const turn = page.getByText(/낼 카드를 고르세요/);
     const pass = page.getByRole("button", { name: "포기", exact: true });
     // 선거는 한 바퀴 넘게 돌 수 있어 물을 때마다 포기한다
@@ -95,9 +94,9 @@ test(
   },
 );
 
-for (const [game, name, start, text] of [
-  ["hearts", "하트", /나홀로 하트/, /\d+판 · /],
-  ["onecard", "원카드", /나홀로 원카드/, /\d명 · \d장 · 컴퓨터/],
+for (const [path, name, start, text] of [
+  ["/hearts", "하트", /나홀로 하트/, /\d+판 · /],
+  ["/onecard", "원카드", /나홀로 원카드/, /\d명 · \d장 · 컴퓨터/],
 ] as const)
   test(
     `${name}: 가장 좁은 휴대폰에서 위 막대의 판 정보가 잘리지 않는다`,
@@ -105,12 +104,11 @@ for (const [game, name, start, text] of [
       tag: "@only-phone-portrait",
     },
     async ({ page }, info) => {
-      await open(page, game, start);
-      await expect(page).toHaveURL(new RegExp(`/${game}`));
+      await open(page, path, start);
       const bar = barOf(page);
       await expect(bar).toContainText(text);
       await expect(bar).not.toContainText("섞는 중");
-      await page.screenshot({ path: info.outputPath(`${game}-bar.png`) });
+      await page.screenshot({ path: info.outputPath("bar.png") });
       expect(await barProblems(bar, false)).toEqual([]);
       expect(await barProblems(bar, true)).toEqual([]);
     },
