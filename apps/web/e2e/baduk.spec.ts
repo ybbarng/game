@@ -21,8 +21,10 @@ import {
   targetOf,
   targetsOf,
 } from "../src/baduk/study";
+import { BADUK_LESSONS } from "../src/baduk/tutorial";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
+import { setSize } from "./set-size";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
 import {
   everyPixel,
@@ -30,6 +32,10 @@ import {
   middotSplits,
   openBracketSplits,
 } from "./word-wrap";
+
+/** 이름이 `title`인 문제 묶음의 문제 수 */
+const puzzleCount = (title: string) =>
+  setSize(BADUK_PUZZLE_SETS, title, (s) => s.puzzles);
 
 /** 9줄 판과 가장자리 여백(BadukBoard의 BADUK_PAD) */
 const SIZE = 9;
@@ -235,7 +241,7 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/baduk");
     await page.getByRole("button", { name: /바둑 배우기/ }).click();
-    await expect(page.getByText("0/8")).toBeVisible();
+    await expect(page.getByText(`0/${BADUK_LESSONS.length}`)).toBeVisible();
     await page.getByRole("button", { name: /바둑은 어떤 게임/ }).click();
     await page.getByRole("button", { name: "다음", exact: true }).click();
     // 둘째 설명(활로와 따내기)에는 판 그림이 있다.
@@ -451,7 +457,8 @@ test(
     await page.getByRole("button", { name: /수 배우기/ }).click();
     await openStudyUnit(page, "basics");
     const atari = page.getByRole("region", { name: "단수 방향" });
-    await expect(atari.getByText("0/8")).toBeVisible();
+    const total = puzzleCount("단수 방향");
+    await expect(atari.getByText(`0/${total}`)).toBeVisible();
     await atari.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText("△ 백 돌을 따내세요.");
 
@@ -472,7 +479,7 @@ test(
     await expect(page.getByText(/수 만에 백 돌/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("baduk-atari.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(atari.getByText("1/8")).toBeVisible();
+    await expect(atari.getByText(`1/${total}`)).toBeVisible();
 
     // 축: 계속 단수로 몰아 따낸다(백은 늘 같은 수로 버틴다).
     await switchStudyUnit(page, "tactics");
@@ -545,7 +552,7 @@ test("바둑 수 배우기 단원 목록: 여섯 단원이 배우는 차례로 �
   await expect(page.getByText(/공동 공배라, 메우면 흑 공배도/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("baduk-race.png") });
   await page.getByRole("button", { name: "← 목록" }).click();
-  await expect(race.getByText("1/8")).toBeVisible();
+  await expect(race.getByText(`1/${puzzleCount("수상전")}`)).toBeVisible();
   await page.getByRole("button", { name: "처음으로" }).click();
   await expect(page.locator('[data-unit="middle"]')).toHaveAttribute(
     "data-unit-state",
@@ -671,7 +678,9 @@ test("바둑 수 배우기 수상전 응용 8번: 메운 돌이 스스로 단수
     .getByRole("region", { name: "수상전 응용" })
     .getByRole("button", { name: "이어 풀기" })
     .click();
-  await expect(page.getByText("수상전 응용 8/8")).toBeVisible();
+  await expect(
+    page.getByText(`수상전 응용 8/${puzzleCount("수상전 응용")}`),
+  ).toBeVisible();
   const status = page.getByRole("status");
   await placeAt(page, "G3", touch);
   await expect(status).toHaveText(
@@ -789,7 +798,9 @@ test("바둑 수 배우기 유가무가·큰 눈(중반): 수를 세어 판단�
   });
   // 2번: 백이 따내는 판은 판단을 맞히면 푼 것이다
   await page.getByRole("button", { name: "다음 문제" }).click();
-  await expect(page.getByText("유가무가·큰 눈 2/8")).toBeVisible();
+  await expect(
+    page.getByText(`유가무가·큰 눈 2/${puzzleCount("유가무가·큰 눈")}`),
+  ).toBeVisible();
   for (const q of raceEyesQuestions("race-eyes-2"))
     await quizOption(page, q.q, q.options[q.answer] as string).click();
   await expect(status).toHaveText("수를 바르게 세어 판단했어요!");
@@ -830,7 +841,9 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
     .getByRole("region", { name: "유가무가·큰 눈" })
     .getByRole("button", { name: "이어 풀기" })
     .click();
-  await expect(page.getByText("유가무가·큰 눈 5/8")).toBeVisible();
+  await expect(
+    page.getByText(`유가무가·큰 눈 5/${puzzleCount("유가무가·큰 눈")}`),
+  ).toBeVisible();
   for (const q of raceEyesQuestions("race-eyes-7"))
     await quizOption(page, q.q, q.options[q.answer] as string).click();
   const status = page.getByRole("status");

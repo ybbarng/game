@@ -17,7 +17,7 @@ import type {
 } from "@/hwatu/learn/card-lessons";
 import { copula, hasBatchim, obj, ro, subj, topic, wa } from "@/lib/josa";
 
-import RECORD from "./edge-problems.json";
+import RECORD from "./edge-problems.json" with { type: "json" };
 import {
   type DealPart,
   engineTurn,

@@ -20,8 +20,8 @@ import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
-import FLOOR_BENCH from "./floor-bench.json";
-import BENCH from "./strategy-bench.json";
+import FLOOR_BENCH from "./floor-bench.json" with { type: "json" };
+import BENCH from "./strategy-bench.json" with { type: "json" };
 import {
   type StrategyFact,
   strategyFact,

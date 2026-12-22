@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 
+import { ONECARD_LESSONS } from "../src/onecard/tutorial/lessons";
 import { expect, fastForwardUntil, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -91,7 +92,7 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
 
   await page.goto("/onecard");
   await page.getByRole("button", { name: /원카드 배우기/ }).click();
-  await expect(page.getByText("0/5")).toBeVisible();
+  await expect(page.getByText(`0/${ONECARD_LESSONS.length}`)).toBeVisible();
   await noOverflow(page);
   // 단원 목록·설명·미션 띠는 낱말 경계에서만 줄이 바뀐다(공통 배우기 틀, 「이긴 / 다」가 아니게)
   for (const summary of await page
@@ -135,12 +136,12 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("1/5")).toBeVisible();
+  await expect(page.getByText(`1/${ONECARD_LESSONS.length}`)).toBeVisible();
 
   // 단원은 잠그지 않는다: 2·3단원을 건너뛰고 이 사이트만의 규칙(「원카드!」 겨루기) 단원으로 바로 간다.
   // 다음에 할 단원은 안 마친 맨 앞 단원(특수 카드) 하나만 눈에 띈다.
   const lessons = page.getByRole("listitem").getByRole("button");
-  await expect(lessons).toHaveCount(5);
+  await expect(lessons).toHaveCount(ONECARD_LESSONS.length);
   for (const lesson of await lessons.all()) await expect(lesson).toBeEnabled();
   expect(
     await lessons.evaluateAll((els) =>

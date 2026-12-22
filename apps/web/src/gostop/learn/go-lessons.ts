@@ -21,7 +21,7 @@ import type {
 } from "@/hwatu/learn/card-lessons";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
-import FLIP_BENCH from "./flip-bench.json";
+import FLIP_BENCH from "./flip-bench.json" with { type: "json" };
 import {
   ME as FLIP_ME,
   OPP as FLIP_OPP,
@@ -33,7 +33,7 @@ import {
   moveLabel,
   tagOf,
 } from "./flip-quiz";
-import BENCH from "./go-bench.json";
+import BENCH from "./go-bench.json" with { type: "json" };
 import {
   flipQuizFact,
   type GoFact,

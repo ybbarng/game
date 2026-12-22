@@ -25,7 +25,7 @@ import {
   groupsText,
   WHY_SQUARE,
 } from "./tutorial-questions";
-import WORST_RECORD from "./worst-bench.json";
+import WORST_RECORD from "./worst-bench.json" with { type: "json" };
 import {
   bestWorst,
   groupCountOf,
