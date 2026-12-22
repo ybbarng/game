@@ -169,6 +169,7 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
   await page.getByRole("button", { name: /남은 카드 세기/ }).click();
+  let suitsChecked = 0;
   for (const [i, step] of countLesson().steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
@@ -191,7 +192,7 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
       if (step.title === "마이티·조커·조커콜 카드") {
         const line = page.locator("main p", { hasText: "예요. 조커콜 카드는" });
         const suits = await suitSplits(line, everyPixel(120, 320));
-        expect(suits.checked).toBeGreaterThan(0);
+        suitsChecked += suits.checked;
         expect(suits.split).toEqual([]);
       }
     }
@@ -216,6 +217,7 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
     }
     await next(page);
   }
+  expect(suitsChecked, "무늬 줄바꿈을 잰 자리").toBeGreaterThan(0);
   await expect(page.getByText("단원 완료!")).toBeVisible();
 });
 

@@ -4,9 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { SUIT_STYLES } from "@/game/suit-style";
-import { glueRanges, suitRanges } from "@/lib/bracket-josa";
+import { suitRanges } from "@/lib/bracket-josa";
 
 import { SuitText } from "./SuitText";
+import { RichText } from "./tutorial/RichText";
+
+/** 줄바꿈 없는 묶음의 여는 태그 */
+const GROUP = '<span class="whitespace-nowrap" data-keep-josa="true">';
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
 
@@ -40,8 +44,13 @@ describe("suitRanges: 무늬와 뒤에 붙은 글을 한 묶음으로 찾는다"
     expect(glued("♣ 10장과 A♠")).toEqual([]);
   });
 
-  it("배우기 글의 공용 묶음에도 든다(굵은 글씨 경계를 넘는 「**♣**예요」를 `RichText`가 묶는다)", () => {
-    expect(glueRanges("기루다는 ♣예요.")).toEqual([[5, 9]]);
+  it("배우기 글은 무늬만 굵게 쓴 「**♣**예요」도 한 묶음으로 그린다", () => {
+    const html = renderToStaticMarkup(
+      <RichText text="기루다는 **♣**예요. 끝" />,
+    );
+    const group = html.split(GROUP)[1] ?? "";
+    expect(textOf(group)).toBe("♣예요. 끝");
+    expect(group).toMatch(/예요\.<\/span> 끝$/);
   });
 });
 
@@ -60,10 +69,7 @@ describe("SuitText: 어느 무늬 표기 방식에서도 묶음을 감싸고 보
       const html = renderToStaticMarkup(<SuitText text={text} style={value} />);
       const [first, second] = shown[value] as [string, string];
       expect(textOf(html)).toBe(`기루다가 ${first} ${second}`);
-      const groups = html
-        .split('<span class="whitespace-nowrap" data-keep-josa="true">')
-        .slice(1)
-        .map(textOf);
+      const groups = html.split(GROUP).slice(1).map(textOf);
       expect(groups).toEqual([`${first} `, second]);
     });
 });
