@@ -83,7 +83,7 @@ export function GalaxyStarQuiz({ onBack }: { onBack: () => void }) {
                   )}
                 >
                   {option}
-                  {chosen !== null && correct && " ✓"}
+                  {chosen !== null && correct && "\u00a0✓"}
                 </button>
               );
             })}

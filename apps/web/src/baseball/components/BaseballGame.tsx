@@ -149,7 +149,7 @@ function RevealPanel({
               row.ok ? "text-emerald-300" : "text-rose-300",
             )}
           >
-            {row.ok ? "약속·답 모두 맞음 ✓" : row.problem}
+            {row.ok ? "약속·답 모두 맞음\u00a0✓" : row.problem}
           </span>
         </div>
       ))}
