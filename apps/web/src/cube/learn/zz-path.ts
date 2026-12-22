@@ -688,14 +688,21 @@ export function runZzLl(s: PuzzleState): {
   }
 }
 
-/** 섞인 3×3을 ZZ 단원 규칙으로 끝까지: z2 → EO라인(엣지 방향 → 줄) → 왼쪽 블록 → 오른쪽 블록 → 마지막 층. 단계마다 수 */
-export function solveZzByRules(scramble: string): {
+/** ZZ 단원 규칙으로 푼 단계마다의 수 */
+export interface ZzRuleSolve {
   eoline: string;
   left: string;
   right: string;
   ll: string;
-} {
-  let s = play3(solvedCube(3), `${scramble} z2`);
+}
+
+/** 섞기 글을 친 3×3을 ZZ 단원 규칙으로 끝까지(`solveZzFrom`) */
+export const solveZzByRules = (scramble: string): ZzRuleSolve =>
+  solveZzFrom(play3(solvedCube(3), scramble));
+
+/** 섞인 3×3을 ZZ 단원 규칙으로 끝까지: z2 → EO라인(엣지 방향 → 줄) → 왼쪽 블록 → 오른쪽 블록 → 마지막 층 */
+export function solveZzFrom(start: PuzzleState): ZzRuleSolve {
+  let s = play3(start, "z2");
   const eo = runZz(s, nextEo);
   const line = runZz(eo.state, nextLine);
   s = line.state;

@@ -3,15 +3,20 @@
 // x·y·z는 빼고 U2·M도 한 수). 초보자·ZZ는 단원 규칙, CFOP·루는 컴퓨터 해법(@game/cube-ai), 2단계는 아래 두 층을 CFOP
 // 컴퓨터 해법의 십자·F2L로, 마지막 층을 단원 규칙으로.
 import { type HumanSolve, solveCfop, solveRoux } from "@game/cube-ai";
-import { isRotation, parseMoves, solvedCube } from "@game/cube-engine";
-import { scramble } from "@game/cube-scramble";
+import {
+  cubeTopology,
+  FACE_INDEX,
+  isRotation,
+  parseMoves,
+  solvedCube,
+} from "@game/cube-engine";
+import { scramble, scrambleState333 } from "@game/cube-scramble";
 import type { PuzzleState } from "@game/puzzle-core";
 
 import { type PathStageId, play, runStage, stepMoves } from "./beginner-path";
 import {
   BEGINNER_222_STAGES,
   FROM333_222_STAGES,
-  play as play222,
   solve222,
 } from "./beginner-path-222";
 import { type Edge5Step, runEdges555, stepMoves5 } from "./big-edges-555";
@@ -32,7 +37,7 @@ import {
   twistFirstMoves,
 } from "./twist-first-path";
 import { solveYau, type YauStageId } from "./yau-solve";
-import { runZzLl, solveZzByRules, stepMovesLl } from "./zz-path";
+import { runZzLl, solveZzFrom, stepMovesLl } from "./zz-path";
 
 /** 한 판: 길 id → 그 길에서 친 수(공백으로 이은 표기) */
 type Run = Record<string, string>;
@@ -82,10 +87,11 @@ function bySolver(sol: HumanSolve, legs: [string, string[]][]): Run {
   );
 }
 
-const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
-  beginner: (text) => {
-    const { s: start, run } = beginnerLower(play(solvedCube(3), text));
-    let s = start;
+/** 3×3 해법마다 섞인 상태에서 한 판 */
+const RUNS: Partial<Record<MapMethodId, (start: PuzzleState) => Run>> = {
+  beginner: (start) => {
+    const { s: lower, run } = beginnerLower(start);
+    let s = lower;
     const legs: [string, PathStageId][] = [
       ["beginner-yellow-cross", "yellow-cross"],
       ["beginner-edges", "edges"],
@@ -99,9 +105,9 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
     }
     return run;
   },
-  "beginner-twist-first": (text) => {
+  "beginner-twist-first": (start) => {
     // 일곱 단계 모두 신광사 설명서 공식(twist-first-path.ts), 둘째 층 앞에서 흰 면을 아래로 뒤집는다
-    let s = play(solvedCube(3), text);
+    let s = start;
     const run: Run = {};
     const legs: [string, TwistFirstStageId][] = [
       ["twist-first-cross", "cross"],
@@ -122,8 +128,7 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
     return run;
   },
   // 아래 두 층은 CFOP와 같은 십자 → F2L(docs/60 3절 2번)이라 CFOP 컴퓨터 해법의 십자·F2L로 재고, 마지막 층은 단원 규칙
-  "two-look": (text) => {
-    const start = play(solvedCube(3), text);
+  "two-look": (start) => {
     const lower = bySolver(solveCfop(start), [
       ["cross", ["cross"]],
       ["f2l", ["f2l-1", "f2l-2", "f2l-3", "f2l-4"]],
@@ -136,8 +141,8 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
       ...twoLookFrom(play(s, cross)),
     };
   },
-  cfop: (text) =>
-    bySolver(solveCfop(play(solvedCube(3), text)), [
+  cfop: (start) =>
+    bySolver(solveCfop(start), [
       ["cross", ["cross"]],
       // 짝 넷을 한 걸음으로(컴퓨터 해법의 짝 단계 넷을 이어 센다)
       ["f2l", ["f2l-1", "f2l-2", "f2l-3", "f2l-4"]],
@@ -145,8 +150,8 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
       ["pll", ["pll"]],
     ]),
   // 루 컴퓨터 해법은 CMLL을 한 번에 푼다(두 걸음으로 나누지 않음): 위 코너 방향·자리 두 길은 따로 재지 못해 함께 둔다
-  roux: (text) =>
-    bySolver(solveRoux(play(solvedCube(3), text)), [
+  roux: (start) =>
+    bySolver(solveRoux(start), [
       ["roux-fb", ["fb"]],
       ["roux-sb", ["sb"]],
       ["cmll", ["cmll"]],
@@ -154,13 +159,10 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
       ["lse-ulur", ["lse-ulur"]],
       ["lse-ep", ["lse-ep"]],
     ]),
-  zz: (text) => {
-    const z = solveZzByRules(text);
+  zz: (start) => {
+    const z = solveZzFrom(start);
     // z.eoline은 흰 면 아래로 쥐는 z2부터다
-    const s = play(
-      play(solvedCube(3), text),
-      join([z.eoline, z.left, z.right]),
-    );
+    const s = play(start, join([z.eoline, z.left, z.right]));
     return {
       eoline: z.eoline,
       "zz-blocks": join([z.left, z.right]),
@@ -173,11 +175,11 @@ const RUNS: Partial<Record<MapMethodId, (text: string) => Run>> = {
 
 /** 2×2 단원 규칙(beginner-path-222.ts)으로 단계마다 친 수 */
 function run222(
-  text: string,
+  start: PuzzleState,
   stages: typeof BEGINNER_222_STAGES,
   edges: string[],
 ): Run {
-  const r = solve222(play222(solvedCube(2), text), stages);
+  const r = solve222(start, stages);
   return Object.fromEntries(edges.map((e, i) => [e, r.moves[i] ?? ""]));
 }
 
@@ -206,8 +208,8 @@ function tailRun(n: 4 | 5, start: PuzzleState, edge333: string): Run {
   return run;
 }
 
-const reduction = (n: 4 | 5, lowerEdge: string) => (text: string) => {
-  let s = playN(n, solvedCube(n), text);
+const reduction = (n: 4 | 5, lowerEdge: string) => (start: PuzzleState) => {
+  let s = start;
   const centers = runCenters(n, s);
   s = centers.state;
   const edges = n === 4 ? runEdges444(s) : runEdges555(s);
@@ -231,8 +233,7 @@ const YAU_EDGES: [string, YauStageId][] = [
   ["yau-edges", "edges"],
 ];
 
-const yau = (lowerEdge: string) => (text: string) => {
-  const start = playN(4, solvedCube(4), text);
+const yau = (lowerEdge: string) => (start: PuzzleState) => {
   const sol = solveYau(start);
   const run: Run = {};
   let s = start;
@@ -251,7 +252,7 @@ const RUNS_BY: Partial<
     {
       n: number;
       event: "222" | "333" | "444" | "555";
-      f: (text: string) => Run;
+      f: (start: PuzzleState) => Run;
     }
   >
 > = {
@@ -300,10 +301,9 @@ function turnCountN(n: number, steps: string[]): number {
   );
 }
 
-/** 섞기 하나를 해법으로 끝까지: 길 id → 친 수. 잴 길이 없는 해법은 빈 것 */
-export function methodRun(id: MapMethodId, text: string): Run {
-  return RUNS_BY[id]?.f(text) ?? {};
-}
+/** 섞인 상태 하나를 해법으로 끝까지: 길 id → 친 수. 잴 길이 없는 해법은 빈 것 */
+export const methodRun = (id: MapMethodId, start: PuzzleState): Run =>
+  RUNS_BY[id]?.f(start) ?? {};
 
 export interface MapMeasure {
   seeds: number;
@@ -330,23 +330,56 @@ export const MEASURED_IDS = Object.keys(RUNS_BY) as MapMethodId[];
 /** 4×4 패리티를 세는 해법 */
 export const PARITY_METHOD: MapMethodId = "444-reduction";
 
-/** 대회 섞기는 만드는 데 무거워(333 서른 판에 2초) 종목·씨앗마다 한 번만 만든다 */
-const scrambleTexts = new Map<string, string>();
-function scrambleText(event: "222" | "333" | "444" | "555", seed: number) {
-  const key = `${event}:${seed}`;
-  let t = scrambleTexts.get(key);
-  if (t === undefined) {
-    t = scramble(event, seed).text;
-    scrambleTexts.set(key, t);
+/** 3×3 스티커 문자열(cube-scramble) → 엔진 상태. 두 표현은 스티커 자리 번호가 같다 */
+function stateOfFacelets333(facelets: string): PuzzleState {
+  const { pieces, stickers } = cubeTopology(3);
+  const faceOf = (sticker: number) => stickers[sticker]?.face as number;
+  const key = (faces: number[]) => [...faces].sort().join();
+  const home = new Map(
+    pieces.map((p) => [key(p.stickers.map(faceOf)), p.stickers]),
+  );
+  const state = solvedCube(3);
+  for (const p of pieces) {
+    const colors = p.stickers.map(
+      (s) => FACE_INDEX[facelets[s] as string] as number,
+    );
+    const from = home.get(key(colors));
+    p.stickers.forEach((s, k) => {
+      const sticker = from?.find((x) => faceOf(x) === colors[k]);
+      if (sticker === undefined) throw new Error(`없는 조각: ${colors}`);
+      state.perm[s] = sticker;
+    });
   }
-  return t;
+  return state;
+}
+
+/**
+ * 대회 섞기(cube-scramble) 씨앗 하나를 친 상태. 종목·씨앗마다 한 번만 만든다. 3×3은 섞기 글을 찾는 탐색(서른 판에 약 2초)
+ * 없이 같은 상태를 바로 만든다: 해법은 상태만 본다
+ */
+const starts = new Map<string, PuzzleState>();
+export function startOf(
+  event: "222" | "333" | "444" | "555",
+  seed: number,
+): PuzzleState {
+  const key = `${event}:${seed}`;
+  let s = starts.get(key);
+  if (s === undefined) {
+    const n = Number(event[0]);
+    s =
+      event === "333"
+        ? stateOfFacelets333(scrambleState333(seed))
+        : playN(n, solvedCube(n), scramble(event, seed).text);
+    starts.set(key, s);
+  }
+  return s;
 }
 
 /** 해법 하나를 씨앗 1~seeds로 잰다: 평균 수·길별 평균과, 4×4 패리티를 세는 데 쓰는 판마다의 기록 */
 export function measureMethod(id: MapMethodId, seeds: number) {
   const r = RUNS_BY[id] as NonNullable<(typeof RUNS_BY)[MapMethodId]>;
   const runs = Array.from({ length: seeds }, (_, i) =>
-    r.f(scrambleText(r.event, i + 1)),
+    r.f(startOf(r.event, i + 1)),
   );
   const turns = mean(runs.map((x) => turnCountN(r.n, Object.values(x))));
   // 패리티 고리는 길이 아니라 따로 센다(parityOf)
