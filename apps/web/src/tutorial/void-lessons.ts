@@ -1113,10 +1113,7 @@ function buildSteps(): Step[] {
   ];
 }
 
-/**
- * id는 정답 화면 자리를 정하는 씨앗이기도 하다(answer-slots.ts). 바꾸면 다른 단원의 자리도 함께 움직여, 프렌드 퀴즈 셋의
- * 지름길 시험(basics.test.ts)이 깨질 수 있다
- */
+/** id는 정답 화면 자리를 정하는 씨앗이기도 하다(answer-slots.ts) */
 export const voidLesson = (): Lesson =>
   lazyLesson<Lesson>(
     {

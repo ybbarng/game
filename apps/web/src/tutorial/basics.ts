@@ -21,6 +21,7 @@ import {
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { copula, obj, ro, topic } from "@/lib/josa";
+import { placeAnswer } from "./answer-slots";
 // 화면 시험(Playwright, Node ESM)도 이 파일을 불러 써서 JSON 불러오기 표시를 단다
 import RECORD from "./basics-bench.json" with { type: "json" };
 import {
@@ -232,9 +233,33 @@ const FRIEND_REASON: Record<FriendCell, (s: FriendScene) => string> = {
   },
 };
 
-function friendQuiz(p: FriendPick): Step {
+/**
+ * 퀴즈 셋의 정답 화면 자리. 답이 늘 기루다 A인 묶음이라(basics.test.ts 이름 붙은 예외) 자리까지 겹치면 더 쉽게 맞힌다. 단원 전체
+ * 섞기에 맡기면 다른 단원을 더할 때마다 자리가 바뀌어 그런 배치가 나오므로, 가장 센 글 보기 지름길이 가장 덜 맞히는 자리로
+ * 정해 둔다(숫자야구 「첫 질문은 무엇이든 같다」와 같은 방법). 가능한 자리 가운데 가장 덜 맞히는지 시험이 본다
+ */
+export const FRIEND_SLOTS: readonly number[] = [0, 2, 3];
+
+/** 정답을 그 화면 자리에 둔 보기 */
+export function friendQuizChoices(
+  p: FriendPick,
+  index: number,
+  slot = FRIEND_SLOTS[index] as number,
+): FriendAnswer[] {
+  const choices = friendChoices(RULES, friendScene(p));
+  const { options } = placeAnswer(
+    { options: choices.map(answerLabel), answer: 0 },
+    slot,
+    `mighty/friend#${index}`,
+  );
+  return options.map(
+    (o) => choices.find((c) => answerLabel(c) === o) as FriendAnswer,
+  );
+}
+
+function friendQuiz(p: FriendPick, index: number): Step {
   const scene = friendScene(p);
-  const choices = friendChoices(RULES, scene);
+  const choices = friendQuizChoices(p, index);
   const book = bookFriend(RULES, scene) as Card;
   const goal = { kiruda: p.kiruda, score: p.score };
   return {
@@ -243,6 +268,7 @@ function friendQuiz(p: FriendPick): Step {
     cards: sortedHand(scene.hand, p.kiruda),
     options: choices.map(answerLabel),
     answer: choices.indexOf(book),
+    placed: "book",
     explain: `정석은 마이티 → 조커 → 기루다 A 차례로 내 손에 없는 첫 카드를 불러요. ${FRIEND_REASON[p.cell](scene)} 그래서 ${copula(cardLabel(book))}. 고수 컴퓨터도 이 패에서 열 번 모두 ${obj(cardLabel(p.friend as Card))} 불렀어요.`,
   };
 }
