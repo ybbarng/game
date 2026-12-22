@@ -1,5 +1,6 @@
-// 마이티 중급 1·2(남은 카드 세기, 없는 무늬 알아내기)의 설명·풀이가 표를 두고 「없다」·「알 수 없다」고 한 말을 글에서 모두 뽑아,
+// 마이티 중급 2(없는 무늬 알아내기)의 설명·풀이가 표를 두고 「없다」·「알 수 없다」고 한 말을 글에서 모두 뽑아,
 // 손 장수와 묻은 3장까지 맞춰 될 수 있는 판을 빠짐없이 따진 결과와 견준다. 단원의 셈은 손 장수를 보지 않아 이것으로만 잡힌다.
+// 중급 1(남은 카드 세기)은 몇 장 남았는지만 말하고 누구에게 있는지는 말하지 않는지 본다.
 import { type Card, fullDeck, SUITS, type Suit } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -128,14 +129,11 @@ const PAGES = LESSONS.filter((l) =>
   }),
 );
 
-/** 표를 두고 하는 말이 아닌 규칙 문장 */
-const RULES: readonly RegExp[] = [];
-
 describe("표를 두고 하는 말", () => {
   it.each(PAGES.map((p) => [p.name, p] as const))(
     "%s: 없다·알 수 없다고 한 것이 될 수 있는 모든 판과 맞는다",
     (_n, { game, suits, mighty, unread }) => {
-      expect(unread.filter((s) => !RULES.some((r) => r.test(s)))).toEqual([]);
+      expect(unread).toEqual([]);
       if (suits.length + mighty.length === 0) return;
       const worlds = new Worlds(game);
       const real = (seat: number, wanted: Wanted): Says => {
@@ -164,11 +162,12 @@ describe("표를 두고 하는 말", () => {
     },
   );
 
-  it("없는 무늬 단원은 모든 쪽에서 말을 읽어 냈다", () => {
-    const silent = PAGES.filter(
-      (p) => p.lesson === "void-read" && p.suits.length + p.mighty.length === 0,
-    );
-    expect(silent.map((p) => p.name)).toEqual([]);
-    expect(PAGES.some((p) => p.lesson === "count")).toBe(true);
+  it("없는 무늬 단원은 모든 쪽에 누구에게 있는지 하는 말이 있고, 남은 카드 세기에는 없다", () => {
+    const talks = (lesson: string) =>
+      PAGES.filter((p) => p.lesson === lesson).map(
+        (p) => p.suits.length + p.mighty.length > 0,
+      );
+    expect(new Set(talks("void-read"))).toEqual(new Set([true]));
+    expect(new Set(talks("count"))).toEqual(new Set([false]));
   });
 });

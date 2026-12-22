@@ -1,5 +1,5 @@
 // 마이티 중급 2 「없는 무늬 알아내기」(void-lessons.ts). 단원이 가르치는 규칙을 엔진으로 하나씩 확인하고, 정답은 단원 셈을 쓰지
-// 않고 구한다: 「없다」는 실제 손에 없고 있다고 보면 지난 턴이 규칙에 어긋나는지, 「알 수 없다」는 있는 판과 없는 판이 모두 있을 수
+// 않고 구한다: 「없다」는 그것을 쥔 판이 하나도 없는지, 「알 수 없다」는 쥔 판과 쥐지 않은 판이 모두 있을 수
 // 있는지(void-worlds-suite.ts). 문제마다 가르치는 개념 때문에 풀리는지와 겉모습 지름길도 본다.
 import {
   type Card,
@@ -336,6 +336,39 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  it("마이티 무늬를 묻는 문제는 「아무 무늬나 따라 내지 않았으면 마이티도 없다」는 생각으로 맞지 않는다", () => {
+    const wrong = VOID_WRONG.find((w) =>
+      w.name.startsWith("선 무늬를 한 번이라도"),
+    );
+    const asked = QUIZZES.filter((q) => q.data.concept === "mightySuit");
+    expect(asked.length).toBeGreaterThan(0);
+    for (const { step, data, name } of asked) {
+      const value = wrong?.value(data.scene, data.asked);
+      if (!value) throw new Error("틀린 생각을 찾지 못함");
+      expect(voidOption(data.asked, value), name).not.toBe(
+        step.options[step.answer],
+      );
+    }
+  });
+
+  it("조커를 낸 사람이 그 무늬를 뒤에 다시 내서 저절로 드러나는 문제가 없다", () => {
+    for (const { data, name } of QUIZZES) {
+      if (data.concept !== "free" || data.asked.kind !== "suit") continue;
+      const { suit } = data.asked;
+      const { tricks } = data.scene.record;
+      for (const [i, t] of tricks.entries())
+        for (const { seat, card } of t.plays)
+          if (card === "JK")
+            expect(
+              tricks
+                .slice(i + 1)
+                .flatMap((later) => later.plays)
+                .filter((p) => p.seat === seat && suitOf(p.card) === suit),
+              name,
+            ).toEqual([]);
+    }
+  });
+
   it("개념을 모두 묻고, 기루다·부른 무늬·마이티가 ♠A와 ◆A인 경우를 모두 묻는다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
       new Set(VOID_CONCEPTS),
@@ -427,15 +460,11 @@ describe("글", () => {
     expect(toneProblems(texts)).toEqual([]);
   });
 
-  it("풀이는 그 무늬를 마지막으로 낸 턴과, 무늬가 있었다는 뒤 기록을 말한다", () => {
+  it("풀이는 그 무늬를 마지막으로 낸 턴을 말한다", () => {
     const explains = QUIZZES.map((q) => q.step.explain).join("\n");
     // 처음 낸 1턴 ♥2가 아니라 다른 무늬를 따라 내지 않은 2턴
     expect(explains).toContain(
       "민준은 2턴에 ♣를 따라 내지 않고 ♥4를 냈어요. 없는 무늬는 ♣이고, ♥가 더 있는지는 알 수 없어요.",
-    );
-    // 조커로 넘긴 뒤 그 무늬를 냈다
-    expect(explains).toContain(
-      "지호가 2턴에 낸 조커는 ♣가 있어도 낼 수 있어요. 3턴에 ♣2를 냈으니 그때도 ♣가 있었어요.",
     );
   });
 
