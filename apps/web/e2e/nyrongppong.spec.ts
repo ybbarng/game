@@ -1,3 +1,4 @@
+import { CLOCK_START, pauseClock } from "./cube";
 import {
   expect,
   fastForwardUntil,
@@ -58,9 +59,14 @@ async function actionable(page: Page): Promise<boolean> {
 
 /**
  * 내가 할 일을 하나 한다: 뽕은 부르고, 스톱·약·다음 판은 누르고, 버릴 차례면 첫 카드를 버린다.
- * 휴대폰은 한 번 겨누고 다시 눌러 버린다
+ * 휴대폰은 한 번 겨누고 다시 눌러 버린다. `high`면 마지막(점수가 가장 높은) 카드를 버린다. 손패는 낮은 점수부터 놓여, 첫 카드만
+ * 버리면 스톱할 수 있는 점수로 내려가지 않아 씨앗이 없는 판의 길이가 운에 따라 몇 배로 달라진다
  */
-async function actOnce(page: Page, touch: boolean): Promise<void> {
+async function actOnce(
+  page: Page,
+  touch: boolean,
+  high = false,
+): Promise<void> {
   if (await ppong(page).isVisible()) {
     await expect(status(page)).toContainText("뽕할 수 있어요");
     await ppong(page).click();
@@ -78,7 +84,8 @@ async function actOnce(page: Page, touch: boolean): Promise<void> {
     await yak.click();
     return;
   }
-  const card = hand(page).getByRole("button").first();
+  const cards = hand(page).getByRole("button");
+  const card = high ? cards.last() : cards.first();
   if (!(await card.isVisible())) return;
   const id = await card.getAttribute("data-card");
   if (touch) {
@@ -113,6 +120,35 @@ async function playUntil(
     await actOnce(page, touch);
   }
   throw new Error("게임이 끝나지 않았다");
+}
+
+/** 가운데 버린 더미(장 수와 맨 위 카드). 두 화면이 같은 버림을 보고 있는지 견준다 */
+const pile = async (page: Page) =>
+  JSON.stringify([
+    await page.getByText(/^버린 패 \d+장$/).allTextContents(),
+    await page
+      .locator(".pile-top")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-card"))),
+  ]);
+/** 뽕 응답 창이 열려 있고 이 화면은 뽕할 수 없다 */
+const CALL_WAIT = "뽕 응답을 기다리는 중";
+
+/**
+ * 온라인에서 아무도 할 일이 없을 때 멈춰 둔 시계를 한 걸음 넘긴다(시계는 context에 하나라 두 화면이 함께 간다). 뽕 응답 창은
+ * 두 화면이 같은 버림을 받아 둘 다 뽕할 수 없다고 할 때만 통째로 넘긴다. 창이 열렸는데 참가자가 아직 그 버림을 받지 못했으면
+ * 시계를 세워 둔다. 그래야 「뽕!」이 늦게 떠도 창이 먼저 닫히지 않는다
+ */
+async function stepOnline(host: Page, guest: Page): Promise<void> {
+  const [mine, theirs] = [await statusText(host), await statusText(guest)];
+  // 판 끝 결과 띠가 떠 있는 동안은 상태 줄이 없다
+  const banner = mine === "" || theirs === "";
+  const calling = mine.includes(CALL_WAIT);
+  if (
+    calling &&
+    !(theirs.includes(CALL_WAIT) && (await pile(host)) === (await pile(guest)))
+  )
+    return;
+  await host.clock.fastForward(banner || calling ? CALL_WINDOW_MS : 50);
 }
 
 const gameOver = (page: Page) => async () =>
@@ -270,10 +306,9 @@ test(
     for (const p of [host, guest])
       p.on("pageerror", (e) => errors.push(e.message));
 
-    // 온라인은 버릴 때마다 모두 3초씩 뽕 창을 기다린다. 두 화면 시계를 가짜로 두고,
-    // 아무도 할 일이 없을 때만 앞으로 당겨 창 기다림을 건너뛴다(정해진 시간 기다리기 없음).
-    await host.clock.install();
-    await guest.clock.install();
+    // 온라인은 버릴 때마다 모두 3초씩 뽕 창을 기다린다. 시계를 가짜로 두고, 아무도 할 일이 없을 때만 앞으로
+    // 당겨 창 기다림을 건너뛴다(`stepOnline`).
+    await context.clock.install({ time: CLOCK_START });
     await host.goto("/nyrongppong?net=local");
     await choose(host, { players: 2, rounds: 1, level: "입문" });
     await host.getByRole("button", { name: /다함께 나이롱뽕/ }).click();
@@ -289,30 +324,24 @@ test(
     await host.getByRole("button", { name: "시작하기" }).click();
     await expect(hand(guest)).toBeVisible();
     await expect(hand(host)).toBeVisible();
+    await pauseClock(host);
 
     // 두 화면이 번갈아 제 할 일을 한다. 게임이 끝날 때까지.
     const over = async () =>
       (await gameOver(host)()) && (await gameOver(guest)());
-    for (let i = 0; i < 400; i++) {
-      await fastForwardUntil(
-        host,
-        async () => {
-          if (
-            (await actionable(host)) ||
-            (await actionable(guest)) ||
-            (await over())
-          )
-            return true;
-          // 판 끝 결과 띠는 참가자 화면 시계로 사라진다
-          await guest.clock.fastForward(CALL_WINDOW_MS);
-          return false;
-        },
-        { step: CALL_WINDOW_MS },
-      );
-      if (await over()) break;
+    // 상한은 멈춘 시험을 잡는 안전장치다
+    const until = Date.now() + 60_000;
+    while (!(await over())) {
+      if (Date.now() > until) throw new Error("게임이 끝나지 않았다");
+      let acted = false;
       for (const p of [host, guest])
-        if (await actionable(p)) await actOnce(p, false);
+        if (await actionable(p)) {
+          await actOnce(p, false, true);
+          acted = true;
+        }
+      if (!acted) await stepOnline(host, guest);
     }
+    await host.clock.resume();
     await expect(status(guest)).toContainText("게임 끝");
     await guest.screenshot({ path: info.outputPath("nyrongppong-online.png") });
 
