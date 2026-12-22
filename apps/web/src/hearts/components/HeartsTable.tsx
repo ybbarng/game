@@ -29,6 +29,7 @@ import { useRelayoutFade } from "@/components/relayout";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SuitText } from "@/components/SuitText";
 import { SAFE_STAGE } from "@/components/safe-area";
+import { TableBar } from "@/components/TableBar";
 import {
   MissionOverlay,
   type MissionProps,
@@ -358,41 +359,38 @@ export function HeartsTable({
       {layout && (
         <>
           {/* HUD */}
-          <div
-            className="absolute flex items-center gap-2 whitespace-nowrap rounded-xl bg-black/35 px-3 text-sm"
-            style={{
-              left: layout.hud.x,
-              top: layout.hud.y,
-              width: layout.hud.w,
-              height: layout.hud.h,
-            }}
-          >
-            <span className="shrink-0 font-bold text-red-300">♥ 하트</span>
-            {shuffling && !dealing && !incident ? (
-              <span className="min-w-0 flex-1">
+          <TableBar
+            rect={layout.hud}
+            stacked={layout.orientation === "portrait"}
+            title={<span className="font-bold text-red-300">♥ 하트</span>}
+            info={
+              shuffling && !dealing && !incident ? (
                 <FairStatus shuffling={shuffling} />
+              ) : (
+                <>
+                  {view.roundNumber}판 ·{" "}
+                  {view.phase === "passing"
+                    ? `넘기기: ${directionLabel(view.direction)}`
+                    : view.phase === "play"
+                      ? `${view.trickIndex + 1}/13턴${view.heartsBroken ? " · 하트 깨짐" : ""}`
+                      : "판 끝"}
+                </>
+              )
+            }
+            count={
+              <span className="opacity-90">
+                나{" "}
+                <span
+                  className={cn(
+                    (plateView.takenPoints[me] ?? 0) > 0 && "text-red-300",
+                  )}
+                >
+                  {plateView.takenPoints[me] ?? 0}
+                </span>
+                /{plateView.scores[me] ?? 0}
               </span>
-            ) : (
-              <span className="min-w-0 flex-1 truncate opacity-80">
-                {view.roundNumber}판 ·{" "}
-                {view.phase === "passing"
-                  ? `넘기기: ${directionLabel(view.direction)}`
-                  : view.phase === "play"
-                    ? `${view.trickIndex + 1}/13턴${view.heartsBroken ? " · 하트 깨짐" : ""}`
-                    : "판 끝"}
-              </span>
-            )}
-            <span className="shrink-0 tabular-nums opacity-90">
-              나{" "}
-              <span
-                className={cn(
-                  (plateView.takenPoints[me] ?? 0) > 0 && "text-red-300",
-                )}
-              >
-                {plateView.takenPoints[me] ?? 0}
-              </span>
-              /{plateView.scores[me] ?? 0}
-            </span>
+            }
+          >
             {network && (
               <button
                 type="button"
@@ -424,7 +422,7 @@ export function HeartsTable({
             <button type="button" onClick={onExit} className={BAR_BUTTON}>
               나가기
             </button>
-          </div>
+          </TableBar>
 
           {/* 다른 사람 손패(뒷면). 다시 보기에서 펼치면 자리 판 아래에 칩으로 보인다 */}
           {openHands &&

@@ -72,8 +72,16 @@ export const EXTRA_AREAS = {
 
 /** spec 이름이 게임 id로 시작하지 않는 것(마이티는 처음부터 있던 게임이라 이름이 제각각이다) */
 export const EXTRA_SPECS = {
-  mighty: ["play-round", "online", "tutorial", "variants", "fair-multi"],
-  hearts: ["fair-multi"],
+  mighty: [
+    "play-round",
+    "online",
+    "tutorial",
+    "variants",
+    "fair-multi",
+    "table-bar",
+  ],
+  hearts: ["fair-multi", "table-bar"],
+  onecard: ["table-bar"],
   minhwatu: ["fair-multi-hwatu"],
 };
 
