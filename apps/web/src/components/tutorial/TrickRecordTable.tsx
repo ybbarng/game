@@ -4,6 +4,7 @@ import { type Card, isJoker } from "@game/mighty-engine";
 
 import { SuitText } from "@/components/SuitText";
 import { SUIT_SYMBOL } from "@/game/terms";
+import { NAME_DOT } from "@/lib/bracket-josa";
 import { CardChip } from "@/review/CardChip";
 import type { RecordedTrick, TrickRecord } from "@/tutorial/trick-record";
 
@@ -50,7 +51,7 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
       className="flex flex-col gap-3 rounded-2xl bg-black/25 p-2 sm:p-3"
     >
       <p className="px-1 font-bold text-amber-200 text-xs">
-        <SuitText text={record.facts.join(" · ")} />
+        <SuitText text={record.facts.join(NAME_DOT)} />
       </p>
       <table className="w-full table-fixed border-collapse text-center">
         <thead>
