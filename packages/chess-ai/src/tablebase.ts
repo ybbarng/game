@@ -421,9 +421,15 @@ export function setTbTable(table: TbTable): void {
 /** 만들어 둔 표를 모두 버린다(bench가 메모리를 돌려받을 때) */
 export const clearTbTables = () => tables.clear();
 
-/** 이 짜임에서 이기는 편이 메이트할 기물이 있나(없으면 표를 만들지 않고 모두 0) */
-const canWin = (m: TbMaterial, winner: TbSide) =>
-  (winner === "w" ? m.white : m.black) !== null;
+/**
+ * 이 짜임에서 이기는 편이 메이트할 수 있나(없으면 표를 만들지 않고 모두 0). 비숍이나 나이트 하나로는 킹 하나를 메이트할 수 없다
+ * (상대에게 기물이 있으면 그 기물이 제 킹의 길을 막아 메이트가 나올 수 있어 표를 만든다)
+ */
+const canWin = (m: TbMaterial, winner: TbSide) => {
+  const [own, other] = winner === "w" ? [m.white, m.black] : [m.black, m.white];
+  if (other === null && (own === "B" || own === "N")) return false;
+  return own !== null;
+};
 
 /** 판의 값(플라이 + 1, 0이면 이기지 못함). 기물 짜임이 다른 판은 그 표를 만들어 찾는다 */
 export function tbValue(m: TbMaterial, winner: TbSide, s: TbBoard): number {
@@ -500,9 +506,14 @@ export function tbSolve(space: TbSpace): Uint8Array {
     return buckets[p] as Int32List;
   };
   const DEAD = 255;
+  // 이기는 편이 기물 짜임을 바꾸는 수(잡기·승급)를 둘 수 있는 판인가. 아니면 그 편의 수를 만들어 볼 까닭이 없다
+  const prey = winner === "w" ? m.black : m.white;
+  const converts = (s: TbBoard) =>
+    prey !== null || (winner === "b" && m.black === "P" && fy(s.b) === 6);
   for (let i = 0; i < N; i++) {
     const s = space.board(i);
     if (!s) continue;
+    if (s.stm === winner && !converts(s)) continue;
     const moves = tbMoves(m, s);
     if (s.stm === winner) {
       let best = 0;
