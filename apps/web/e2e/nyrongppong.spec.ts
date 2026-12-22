@@ -59,13 +59,14 @@ async function actionable(page: Page): Promise<boolean> {
 
 /**
  * 내가 할 일을 하나 한다: 뽕은 부르고, 스톱·약·다음 판은 누르고, 버릴 차례면 첫 카드를 버린다.
- * 휴대폰은 한 번 겨누고 다시 눌러 버린다. `high`면 마지막(점수가 가장 높은) 카드를 버린다. 손패는 낮은 점수부터 놓여, 첫 카드만
- * 버리면 스톱할 수 있는 점수로 내려가지 않아 씨앗이 없는 판의 길이가 운에 따라 몇 배로 달라진다
+ * 휴대폰은 한 번 겨누고 다시 눌러 버린다. `toStop`이면 뽕한 뒤(손패가 다섯 장보다 적다)에는 점수가 가장 높은 마지막 카드를
+ * 버려 스톱으로 끝낸다. 씨앗이 없는 온라인 판은 늘 첫 카드만 버리면 뽕한 뒤 더미가 바닥날 때까지 가서, 길이가 운에 따라 크게
+ * 달라진다(엔진으로 2,000판: 누르는 횟수의 99%가 74번 안 → 31번 안)
  */
 async function actOnce(
   page: Page,
   touch: boolean,
-  high = false,
+  toStop = false,
 ): Promise<void> {
   if (await ppong(page).isVisible()) {
     await expect(status(page)).toContainText("뽕할 수 있어요");
@@ -85,7 +86,8 @@ async function actOnce(
     return;
   }
   const cards = hand(page).getByRole("button");
-  const card = high ? cards.last() : cards.first();
+  const card =
+    toStop && (await cards.count()) < 5 ? cards.last() : cards.first();
   if (!(await card.isVisible())) return;
   const id = await card.getAttribute("data-card");
   if (touch) {
