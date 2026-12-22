@@ -69,7 +69,8 @@ describe("멘탈 포커 온라인 대전: 끊김과 기록", () => {
       secret,
       fairStore: store,
       clock,
-      testRandom: guestRandom(random, 0),
+      // 같은 난수면 남겨 둔 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
+      testRandom: guestRandom(random.child("reloaded"), 0),
     });
     fresh.on("incident", (n) => incidents.push(n));
     await until(
