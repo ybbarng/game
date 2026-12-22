@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COURSES, courseById } from "../learn";
+import { courseById } from "../learn";
 import type { LearnProgress } from "../learn/progress";
 import { firstSolveLessons, type NextInput, nextStep } from "./next-step";
 
@@ -32,14 +32,14 @@ const input = (over: Partial<NextInput> = {}): NextInput => ({
 
 describe("다음에 할 것", () => {
   it("처음 온 사람은 사이트 쓰는 법", () => {
-    expect(nextStep(input(), COURSES)).toMatchObject({
+    expect(nextStep(input())).toMatchObject({
       kind: "intro",
       href: "/cube/intro",
     });
   });
 
   it("키보드가 없는 기기(휴대폰)에서 처음 온 사람은 사이트 쓰는 법 대신 처음 맞추기 1강(2026-12-05 점검)", () => {
-    expect(nextStep(input({ touch: true }), COURSES)).toMatchObject({
+    expect(nextStep(input({ touch: true }))).toMatchObject({
       kind: "first-solve",
       title: "처음 맞추기",
       href: "/cube/learn/333-start",
@@ -47,7 +47,7 @@ describe("다음에 할 것", () => {
   });
 
   it("키 익히기를 했으면 처음 맞추기 첫 단원(큐브의 기초 「큐브와 만나기」)", () => {
-    expect(nextStep(input({ keysDone: 3 }), COURSES)).toMatchObject({
+    expect(nextStep(input({ keysDone: 3 }))).toMatchObject({
       kind: "first-solve",
       title: "처음 맞추기",
       href: "/cube/learn/333-start",
@@ -55,7 +55,7 @@ describe("다음에 할 것", () => {
   });
 
   it("처음 맞추기는 기초 단원 셋 다음에 초보자 과정 단원 차례", () => {
-    expect(firstSolveLessons(COURSES).map((l) => l.id)).toEqual([
+    expect(firstSolveLessons().map((l) => l.id)).toEqual([
       "333-start",
       "333-piece-moves",
       "333-notation",
@@ -63,7 +63,7 @@ describe("다음에 할 것", () => {
     ]);
     // 기초를 다 끝냈으면 초보자 과정 첫 단원으로 이어진다
     expect(
-      nextStep(input({ learn: { lessons: doneAll("cube-basics") } }), COURSES),
+      nextStep(input({ learn: { lessons: doneAll("cube-basics") } })),
     ).toMatchObject({
       kind: "first-solve",
       title: `처음 맞추기 이어서: ${beginner.lessons[0]?.title}`,
@@ -81,7 +81,6 @@ describe("다음에 할 것", () => {
           last: l.id,
         },
       }),
-      COURSES,
     );
     expect(step).toMatchObject({
       kind: "first-solve",
@@ -94,7 +93,6 @@ describe("다음에 할 것", () => {
     expect(
       nextStep(
         input({ learn: { lessons: doneAll("cube-basics", "333-beginner") } }),
-        COURSES,
       ),
     ).toMatchObject({
       kind: "beginner-practice",
@@ -104,9 +102,10 @@ describe("다음에 할 것", () => {
   });
 
   it("맞출 줄 아는 사람(혼자 맞추기 기록이 있음)은 안내를 건너뛰고 기록 재기", () => {
-    expect(nextStep(input({ anySolo: true, solo3: 2 }), COURSES)).toMatchObject(
-      { kind: "solo", href: "/cube/solo" },
-    );
+    expect(nextStep(input({ anySolo: true, solo3: 2 }))).toMatchObject({
+      kind: "solo",
+      href: "/cube/solo",
+    });
   });
 
   it("5번 평균이 나오면 3×3 큰 길의 다음 강의(3×3 십자와 F2L) 첫 강, 해법이 아니라 강의 이름으로", () => {
@@ -117,7 +116,6 @@ describe("다음에 할 것", () => {
           solo3: 5,
           learn: { lessons: doneAll("cube-basics", "333-beginner") },
         }),
-        COURSES,
       ),
     ).toMatchObject({
       kind: "method",
@@ -136,7 +134,6 @@ describe("다음에 할 것", () => {
             lessons: doneAll("cube-basics", "333-beginner", "333-cross-f2l"),
           },
         }),
-        COURSES,
       ),
     ).toMatchObject({
       kind: "method",
@@ -161,7 +158,6 @@ describe("다음에 할 것", () => {
             ),
           },
         }),
-        COURSES,
       ),
     ).toMatchObject({
       kind: "method",
@@ -189,7 +185,6 @@ describe("다음에 할 것", () => {
             ),
           },
         }),
-        COURSES,
       ),
     ).toMatchObject({ kind: "solo" });
   });
