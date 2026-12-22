@@ -6,7 +6,7 @@
 import { isJoker, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 
 import {
   candidatesOf,
@@ -861,7 +861,7 @@ function buildSteps(): Step[] {
       title: "남은 사람에게 없는 무늬가 보일 때",
       body: [
         "어떤 무늬가 없는 사람의 손은 다른 무늬로 차 있어요. 그래서 **든 장수가 같으면, 프렌드 카드와 다른 무늬 하나가 없는 사람이 없는 무늬가 보이지 않는 사람보다 프렌드일 확률이 높아요.** 그 무늬 카드가 아직 남아 있을 때 그래요.",
-        `이 판은 내가 주공이고 프렌드 카드는 ♠A예요. 네 사람이 7장씩 들고 있으니 칸만 세면 25%씩이에요. 그런데 서연은 2턴에 ♥를 따라 내지 않았어요. 못 본 ♥ ${layoutOf(filled).unseen.filter((c) => suitOf(c) === "H").length}장이 서연에게는 없으니, 서연은 ${about(shareOf(filled, 2))}로 올라가고 나머지 세 사람은 ${about(shareOf(filled, 1))}로 내려가요.`,
+        `이 판은 내가 주공이고 프렌드 카드는 ♠A예요. 네 사람이 7장씩 들고 있으니 칸만 세면 25%씩이에요. 그런데 서연은 2턴에 ♥를 따라 내지 않았어요. 못 본 ♥ ${layoutOf(filled).unseen.filter((c) => suitOf(c) === "H").length}장이 서연에게는 없으니, 서연은 ${ro(about(shareOf(filled, 2)))} 올라가고 나머지 세 사람은 ${ro(about(shareOf(filled, 1)))} 내려가요.`,
         "판에서는 이렇게 정확히 셈하지 않아도 돼요. 누가 더 높은지만 알면 충분해요.",
         "점수 카드를 냈는지 같은 짐작은 이 셈에 넣지 않아요.",
       ],
