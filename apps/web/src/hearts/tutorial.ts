@@ -10,6 +10,7 @@ import type { Card } from "@game/mighty-engine";
 
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
+import { heartsCountLesson } from "./count-lessons";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
@@ -365,4 +366,5 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
       },
     ],
   },
+  heartsCountLesson(),
 ];

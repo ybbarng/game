@@ -1,6 +1,7 @@
 import { presetRules } from "@game/mighty-engine";
 
 import { cardLabel } from "../src/game/terms";
+import { heartsCountLesson } from "../src/hearts/count-lessons";
 import {
   answerLabel,
   BURY_PICKS,
@@ -10,7 +11,6 @@ import {
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
-import type { Lesson } from "../src/tutorial/lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
@@ -166,17 +166,28 @@ async function recordFits(page: Page, what: string) {
 const SUIT_LINES: Record<string, string> = {
   "마이티·조커·조커콜 카드": "예요. 조커콜 카드는",
   "마이티가 없는 사람": "이 판을 볼게요.",
+  "내가 넘긴 카드": "이 판을 볼게요.",
 };
 
+/** 판 기록 표로 푸는 단원과 그 게임의 주소·배우기 단추 */
+const RECORD_LESSONS = [
+  { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
+];
+
 /** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다. 휴대폰은 가장 좁은 폭(320px)으로 본다 */
-async function finishRecordLesson(page: Page, project: string, lesson: Lesson) {
+async function finishRecordLesson(
+  page: Page,
+  project: string,
+  { path, learn, lesson }: (typeof RECORD_LESSONS)[number],
+) {
   await prepare(page);
   if (project === "phone-portrait")
     await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/mighty");
-  await page.getByRole("button", { name: /마이티 배우기/ }).click();
+  await page.goto(path);
+  await page.getByRole("button", { name: learn }).click();
   await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
-  const firstQuiz = lesson.steps.findIndex((s) => s.kind === "quiz");
   let suitsChecked = 0;
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
@@ -210,19 +221,19 @@ async function finishRecordLesson(page: Page, project: string, lesson: Lesson) {
       fullPage: true,
     });
     if (step.kind === "quiz") {
+      // 무늬 기호는 그림으로 그려져 읽는 이름에서 「·」 뒤에 빈칸이 붙는다
+      const option = (step.options[step.answer] as string)
+        .replace(/[()]/g, "\\$&")
+        .replaceAll("·", "· ?");
       await page
-        .getByRole("button", {
-          name: step.options[step.answer] as string,
-          exact: true,
-        })
+        .getByRole("button", { name: new RegExp(`^${option}$`) })
         .click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await recordFits(page, `${what} 풀이`);
-      if (i === firstQuiz)
-        await page.screenshot({
-          path: `test-results/${lesson.id}-solved-${project}.png`,
-          fullPage: true,
-        });
+      await page.screenshot({
+        path: `test-results/${lesson.id}-${String(i + 1).padStart(2, "0")}-solved-${project}.png`,
+        fullPage: true,
+      });
     }
     await next(page);
   }
@@ -230,11 +241,11 @@ async function finishRecordLesson(page: Page, project: string, lesson: Lesson) {
   await expect(page.getByText("단원 완료!")).toBeVisible();
 }
 
-for (const lesson of [countLesson(), voidLesson()])
-  test(`중급 「${lesson.title}」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 문제를 모두 풀어 단원을 마친다`, async ({
+for (const entry of RECORD_LESSONS)
+  test(`${entry.path} 중급 「${entry.lesson.title}」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 문제를 모두 풀어 단원을 마친다`, async ({
     page,
   }, info) => {
-    await finishRecordLesson(page, info.project.name, lesson);
+    await finishRecordLesson(page, info.project.name, entry);
   });
 
 /** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */

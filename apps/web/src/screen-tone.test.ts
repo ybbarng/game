@@ -106,6 +106,9 @@ const files: Record<string, string> = import.meta.glob(
     "!./gostop/learn/review-lessons.ts",
     "!./gostop/learn/review-quiz.ts",
     "!./gostop/learn/review-*-suite.ts",
+    // 하트 남은 카드 세기 단원: 보기는 단추 글(「이미 나왔어요」), 틀린 셈 이름은 화면에 나오지 않는다.
+    // 설명·물음·해설은 hearts/count-lessons.test.ts가 study/tone 판정으로 본다
+    "!./hearts/count-quiz.ts",
     // 나이롱뽕 판 끝 점수 단원: 요약은 마침표 없는 꼬리표이고, 근거 항목 글(「스톱 바가지는 ○점」)은 문장 조각이다.
     // 설명·질문·해설은 nyrongppong/learn/endscore-lessons.test.ts가 study/tone 판정으로 본다
     "!./nyrongppong/learn/endscore-lessons.ts",

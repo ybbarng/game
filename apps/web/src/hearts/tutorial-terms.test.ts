@@ -28,6 +28,7 @@ const TERMS: OrderedTerm[] = [
   },
   { term: "털어 내다", use: /털어/, define: /\*\*털어 낸다\*\*고/ },
   { term: "정석", use: /정석/, define: /\*\*정석\*\*이라고/ },
+  { term: "못 본 카드", use: /못 본/, define: /\*\*못 본 카드\*\*라고/ },
   { term: "고수 컴퓨터", use: /고수 컴퓨터/, define: /\*\*고수 컴퓨터\*\*/ },
 ];
 
