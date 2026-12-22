@@ -4,7 +4,7 @@
  * 정답은 손으로 쓰지 않고 장면을 엔진 `rentOf`·`assetsOf`·`standingsOf`에 넣어 정한다.
  * 해설의 셈 식은 같은 규칙 표(NUMBERS)로 한 걸음씩 펼친 것이고, 엔진 값과 같은지는 시험(`tutorial-rent.test.ts`)이 본다.
  * 장면은 배우기 장면(`BoardScene`)을 그대로 쓰고, 공문 퀴즈는 굴림 눈 고정(`practice.ts`)과 같은 길로 시험이 실제로 굴려 본다.
- * 셈에는 가벼운 판 사실(`sceneFacts`)을 써서 은하 화면을 열 때 늦어지지 않게 한다.
+ * 문제는 단원의 쪽을 처음 읽을 때 만든다(`once`). 그때 오래 걸리지 않게 셈에는 가벼운 판 사실(`sceneFacts`)을 쓴다.
  */
 import {
   assetsOf,
