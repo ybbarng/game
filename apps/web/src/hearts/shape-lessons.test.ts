@@ -908,16 +908,23 @@ describe("설명", () => {
   it("정리 쪽은 버리는 차례를 한 문단에 처음부터 끝까지 보인다", () => {
     const steps = [
       "맨 먼저 ♠Q",
-      "♠A와 ♠K도",
+      "♠Q가 아직 나오지 않았으면 ♠A와 ♠K도",
       "한 장뿐인 높은 카드,",
       "높은 하트,",
       "섞인 무늬의 높은 카드,",
       "가장 높은 카드 차례",
+      "한 장뿐인 높은 카드가 여럿이면 하트부터",
+      "하트가 없으면 남에게 더 높은 카드가 적게 남은 것부터",
+      "손에 낮은 카드만 있으면 아무거나",
     ];
     const order = bodyOf("한눈에 정리").find((p) => p.includes(steps[0] ?? ""));
     const places = steps.map((s) => order?.indexOf(s) ?? -1);
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
+    // 한 장뿐인 높은 카드끼리의 차례는 가르치는 쪽과 말이 같다
+    expect(bodyOf("빈 무늬는 버릴 기회").join(" ")).toContain(
+      steps.slice(-3, -1).join(", "),
+    );
   });
 });
 
