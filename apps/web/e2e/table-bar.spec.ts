@@ -354,6 +354,16 @@ test(
     await fastForwardUntil(page, async () => (await table.count()) > 0);
     const panel = page.locator(".panel").filter({ has: table });
     await page.screenshot({ path: info.outputPath("onecard-end.png") });
+    const again = panel.getByRole("button", { name: "다시 하기" });
+    const buttons = again.locator("xpath=..");
+    const result = panel.locator("[data-outcome]");
+    for (const [what, text, box] of [
+      ["단추 셋", buttons, buttons],
+      ["결과 제목", result.getByRole("status"), result],
+    ] as const)
+      expect(await lineSlack(text, box), `${what} 줄의 여유`).toBeGreaterThan(
+        0.15,
+      );
     expect(
       await panel.evaluate((el) => el.scrollHeight - el.clientHeight),
     ).toBe(0);
