@@ -18,6 +18,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -344,13 +345,13 @@ export function ratesUnder(variant?: WhereVariant): readonly number[] {
     case "firstRoll":
       return TUTORIAL_BOARD.squares.map((_, sq) => waysOf(distance(BASE, sq)));
     default:
-      return WHERE_RATE;
+      return whereRate();
   }
 }
 
 /** 판 전체 멈추는 평균 × 1000(엔진 규칙, 글에 보이는 값) */
-export const WHERE_RATE: readonly number[] = rounded(
-  landingRate(TUTORIAL_BOARD),
+export const whereRate = once((): readonly number[] =>
+  rounded(landingRate(TUTORIAL_BOARD)),
 );
 
 export type WhereAsk =
@@ -669,14 +670,15 @@ const SUMS_SPECS: SumsSpec[] = [
   },
 ];
 
-export const SUMS_PROBLEMS: readonly SumsProblem[] =
-  SUMS_SPECS.map(sumsProblem);
+export const sumsProblems = once((): readonly SumsProblem[] =>
+  SUMS_SPECS.map(sumsProblem),
+);
 
 /** 「거의 같아요」 보기 */
 export const NEAR_SAME_OPTION = "거의 같아요";
 
 const rateFact = (f: Facts, sq: number) =>
-  f.add("rate", String(sq), WHERE_RATE[sq] ?? 0);
+  f.add("rate", String(sq), whereRate()[sq] ?? 0);
 
 /** 두 값의 차이(작은 쪽 기준 퍼센트, 반올림) */
 export const morePercent = (x: number, y: number) =>
@@ -699,14 +701,14 @@ function whereQuestion(f: Facts, ask: WhereAsk): string {
     const corner = (sq: number) => sq in CORNER_NAMES;
     const named = (sq: number, other: number) =>
       !corner(sq) && corner(other)
-        ? `${squareName(sq)}(${f.add("rateShort", String(sq), WHERE_RATE[sq] ?? 0)})`
+        ? `${squareName(sq)}(${f.add("rateShort", String(sq), whereRate()[sq] ?? 0)})`
         : squareName(sq);
     return `${wa(named(ask.a, ask.b))} ${named(ask.b, ask.a)} 가운데, 한 사람이 한 차례에 작은 쪽보다 ${same} 넘게 더 자주 멈추는 칸은 어디일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
   }
   const sa = squareOfStar(ask.a);
   const sb = squareOfStar(ask.b);
   const star = (id: string, sq: number) =>
-    `${boardStar(id).star.ko}(${f.add("value", id, boardStar(id).value)}, ${f.add("rateShort", String(sq), WHERE_RATE[sq] ?? 0)})`;
+    `${boardStar(id).star.ko}(${f.add("value", id, boardStar(id).value)}, ${f.add("rateShort", String(sq), whereRate()[sq] ?? 0)})`;
   return `내 별 ${wa(star(ask.a, sa))} ${star(ask.b, sb)} 가운데, 상대 한 사람이 한 차례에 내게 내는 1단 이용료의 평균이 작은 쪽보다 ${same} 넘게 큰 별은 어느 쪽일까요? 차이가 ${same} 안쪽이면 ${pickSame} 골라요.`;
 }
 
@@ -746,7 +748,7 @@ function whereExplain(
   const income = (id: string) => {
     const sq = squareOfStar(id);
     const rent = singleRent(id, scene);
-    const rate = WHERE_RATE[sq] ?? 0;
+    const rate = whereRate()[sq] ?? 0;
     return f.add("income", id, rent, rate, rent * rate);
   };
   const rentText = (id: string) =>
@@ -838,8 +840,9 @@ const WHERE_SPECS: WhereSpec[] = [
   },
 ];
 
-export const WHERE_PROBLEMS: readonly WhereProblem[] =
-  WHERE_SPECS.map(whereProblem);
+export const whereProblems = once((): readonly WhereProblem[] =>
+  WHERE_SPECS.map(whereProblem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -887,7 +890,7 @@ function sumsExplains(): OddsExplain[] {
 function whereExplains(): OddsExplain[] {
   const a = new Facts();
   const stars = TUTORIAL_BOARD.squares.flatMap((s) =>
-    s.star ? [WHERE_RATE[s.index] ?? 0] : [],
+    s.star ? [whereRate()[s.index] ?? 0] : [],
   );
   const lo = Math.min(...stars);
   const hi = Math.max(...stars);
@@ -899,7 +902,7 @@ function whereExplains(): OddsExplain[] {
       "**멈추는 평균**은 한 사람이 한 차례에 그 칸에 멈추는 평균 횟수예요.",
       `주사위 둘의 합은 ${subj(a.add("sum", "", FACES + 1))} 가장 자주 나와서, 우주국에서 출발한 첫 굴림만 보면 ${a.add("ahead", "", FACES + 1)} 칸에 가장 많이 멈춰요. 그런데 판을 여러 바퀴 돌면 처음 어디서 출발했는지는 잊혀, 멈추는 평균은 판 전체에서 고르게 셈한 값이에요.`,
       `별 칸은 ${copula(a.add("rateRange", "", lo, hi))}. 가장 많이 멈추는 별 칸도 가장 적은 별 칸보다 ${a.add("more", "", morePercent(lo, hi))} 멈출 뿐이에요.`,
-      `네 모퉁이 가운데 셋은 더 많이 멈춰요. ${a.add("rateName", String(ASTEROID), WHERE_RATE[ASTEROID] ?? 0)}, ${a.add("rateName", String(OBSERVATORY), WHERE_RATE[OBSERVATORY] ?? 0)}, ${copula(a.add("rateName", String(COMET), WHERE_RATE[COMET] ?? 0))}. ${ro(a.add("rateName", String(BASE), WHERE_RATE[BASE] ?? 0))} 별 칸과 비슷해요.`,
+      `네 모퉁이 가운데 셋은 더 많이 멈춰요. ${a.add("rateName", String(ASTEROID), whereRate()[ASTEROID] ?? 0)}, ${a.add("rateName", String(OBSERVATORY), whereRate()[OBSERVATORY] ?? 0)}, ${copula(a.add("rateName", String(COMET), whereRate()[COMET] ?? 0))}. ${ro(a.add("rateName", String(BASE), whereRate()[BASE] ?? 0))} 별 칸과 비슷해요.`,
       "공문 칸에 멈추면 공문 한 장을 펴서 따라요. 공문 「궤도 이탈」과, 한 차례에 더블(주사위 두 개가 같은 숫자)이 세 번 연달아 나오는 것이 우주선을 소행성대로 보내요. 공문 「관측지 초청」은 관측지로, 공문 「혜성 꼬리」는 혜성으로 보내요.",
       "이 값은 더블, 소행성대, 혜성, 공문 이동을 이 게임 규칙대로 따라가 셈했어요. 공문은 어느 장이든 같은 확률로 나온다고 보고, 소행성대에 걸린 사람은 돈을 내지 않고 주사위를 굴려 나간다고 봐요. 값은 소수 셋째 자리까지 반올림해 나타냈어요.",
     ],
@@ -921,29 +924,37 @@ function whereExplains(): OddsExplain[] {
   ];
 }
 
-export const ODDS_EXPLAINS: readonly OddsExplain[] = [
+export const oddsExplains = once((): readonly OddsExplain[] => [
   ...sumsExplains(),
   ...whereExplains(),
-];
+]);
 
 /** 초급 「주사위 합」 */
-export const SUMS_LESSON: GalaxyLesson = {
-  id: "sums",
-  title: "주사위 합",
-  summary: "이번 차례에 어느 칸에 멈출지 확률을 센다",
-  steps: [
-    ...ODDS_EXPLAINS.filter((e) => e.lesson === "sums").map((e) => e.step),
-    ...SUMS_PROBLEMS.map((p) => p.quiz),
+export const SUMS_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "sums",
+    title: "주사위 합",
+    summary: "이번 차례에 어느 칸에 멈출지 확률을 센다",
+  },
+  () => [
+    ...oddsExplains()
+      .filter((e) => e.lesson === "sums")
+      .map((e) => e.step),
+    ...sumsProblems().map((p) => p.quiz),
   ],
-};
+);
 
 /** 중급 「어디에 많이 멈추나」 */
-export const WHERE_LESSON: GalaxyLesson = {
-  id: "where",
-  title: "어디에 많이 멈추나",
-  summary: "별 칸끼리는 거의 같고 모퉁이 셋에만 많이 멈춘다",
-  steps: [
-    ...ODDS_EXPLAINS.filter((e) => e.lesson === "where").map((e) => e.step),
-    ...WHERE_PROBLEMS.map((p) => p.quiz),
+export const WHERE_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "where",
+    title: "어디에 많이 멈추나",
+    summary: "별 칸끼리는 거의 같고 모퉁이 셋에만 많이 멈춘다",
+  },
+  () => [
+    ...oddsExplains()
+      .filter((e) => e.lesson === "where")
+      .map((e) => e.step),
+    ...whereProblems().map((p) => p.quiz),
   ],
-};
+);

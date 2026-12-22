@@ -36,12 +36,16 @@ import {
   outlookOf,
   type RuleName,
   SIGN_OPTIONS,
-  STRATEGY_EXPLAINS,
-  STRATEGY_PROBLEMS,
-  STRATEGY_RATE,
   type StrategyProblem,
+  strategyExplains,
+  strategyProblems,
+  strategyRate,
   targetName,
 } from "./tutorial-strategy";
+
+const STRATEGY_EXPLAINS = strategyExplains();
+const STRATEGY_PROBLEMS = strategyProblems();
+const STRATEGY_RATE = strategyRate();
 
 /* ───────────── 손으로 세는 규칙(엔진 셈 코드를 쓰지 않는다, docs/48 2-2·2-10) ───────────── */
 

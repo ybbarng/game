@@ -28,12 +28,12 @@ import { GALAXY_LESSONS } from "./tutorial";
 import {
   AFTER_TAKE_OPTIONS,
   type Ask,
-  AUCTION_EXPLAINS,
-  AUCTION_PROBLEMS,
   type AuctionFact,
   type AuctionProblem,
   type AuctionRule,
+  auctionExplains,
   auctionFactText,
+  auctionProblems,
   auctionTargetName,
   BID_LESSON,
   breakEvenOf,
@@ -52,7 +52,11 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
-import { outlookOf, STRATEGY_RATE } from "./tutorial-strategy";
+import { outlookOf, strategyRate } from "./tutorial-strategy";
+
+const AUCTION_EXPLAINS = auctionExplains();
+const AUCTION_PROBLEMS = auctionProblems();
+const STRATEGY_RATE = strategyRate();
 
 /* ───────────── 손으로 세는 규칙(엔진 셈 코드를 쓰지 않는다, docs/48 2-2·2-7·2-8·2-10) ───────────── */
 

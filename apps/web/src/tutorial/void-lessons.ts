@@ -292,8 +292,16 @@ function explainMighty(scene: RecordScene): string {
   )[0];
   if (shown) {
     const text = wrongText(scene, { kind: "mighty" });
-    const wrong = OTHERS.filter((o) => text.includes(nameOf(o)));
-    return `${which} ${subj(nameOf(shown.seat))} ${shown.turn}턴에 이미 냈어요. 마이티는 한 장뿐이니, ${wrong.length > 0 ? `${names(wrong)}뿐 아니라 ` : ""}네 사람 모두에게 마이티가 없어요.`;
+    const others = missesIn(scene).filter(
+      (m) => m.suit !== suit && text.includes(nameOf(m.seat)),
+    );
+    return [
+      `${which} ${subj(nameOf(shown.seat))} ${shown.turn}턴에 이미 냈어요. 마이티는 한 장뿐이니 네 사람 모두에게 마이티가 없어요.`,
+      ...others.map(
+        (m) =>
+          `${subj(nameOf(m.seat))} ${m.turn}턴에 ${suitObj(symbol(m.suit))} 따라 내지 않은 것은 마이티가 없는 까닭이 아니에요. 마이티는 ${symbol(m.suit)} 카드가 아니라 ${s} 카드예요.`,
+      ),
+    ].join(" ");
   }
   const seats = voidValue(scene, { kind: "mighty" }) as number[];
   const all = missesIn(scene);
@@ -898,6 +906,27 @@ export const VOID_PROBLEMS: Record<
           "D5 D8 DJ DQ JK",
           "S9 S7 S10 D2",
         ],
+      },
+    },
+    {
+      // 「마이티도 □ 카드예요」가 없는 문제에도 확실한 사람이 없는 판을 둔다. 서연과 지호가 따라 내지 않은 무늬는 ♥다
+      concept: "keep",
+      tells: ["follow"],
+      asked: { kind: "mighty" },
+      game: {
+        hands: [
+          "H4 HA HJ C6 H3 DQ SK D4 H10 HQ",
+          "S9 D3 S4 S6 DA H2 D5 H5 H7 C3",
+          "C5 CJ JK S5 S10 H8 DJ S8 D6 C7",
+          "SQ CA S7 DK C4 SA C9 H9 CK SJ",
+          "D2 D10 H6 C2 D8 C8 C10 S2 D9 CQ",
+        ],
+        kitty: "D7 HK S3",
+        declarer: 3,
+        goal: "C13",
+        buried: "DK D7 H9",
+        friend: "JK",
+        tricks: ["S3 S2 SK S4 S5", "HA H2 H8 HK H6", "H3 H5 C5 C9"],
       },
     },
     {

@@ -21,14 +21,14 @@ import { toneProblems } from "@/study/tone";
 import { squareName } from "./format";
 import { GALAXY_LESSONS } from "./tutorial";
 import {
-  CARD_EXPLAINS,
-  CARD_PROBLEMS,
   CARDS_LESSON,
   type CardFact,
   type CardProblem,
   CONCEPT_VARIANT,
   type Concept,
+  cardExplains,
   cardFactText,
+  cardProblems,
   judge,
   REQUEST_OPTIONS,
 } from "./tutorial-cards";
@@ -38,6 +38,9 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+
+const CARD_EXPLAINS = cardExplains();
+const CARD_PROBLEMS = cardProblems();
 
 /* ───────────── 손으로 세는 규칙(docs/48 2-6·2-10·15-5, 엔진 코드를 쓰지 않는다) ───────────── */
 
@@ -172,7 +175,7 @@ function handAmount(p: CardProblem): number {
 const each = (list: readonly CardProblem[]) =>
   list.map((p) => [p.id, p] as const);
 const amountProblems = CARD_PROBLEMS.filter((p) => p.ask.kind !== "request");
-const cardProblems = CARD_PROBLEMS.filter(
+const drawProblems = CARD_PROBLEMS.filter(
   (p) => p.ask.kind === "card" || p.ask.kind === "gap",
 );
 const endProblems = CARD_PROBLEMS.filter(
@@ -258,7 +261,7 @@ describe("판정과 셈", () => {
     },
   );
 
-  it.each(each(cardProblems))(
+  it.each(each(drawProblems))(
     "%s: 실제 판에서 공문 칸에 멈춰 그 공문을 펴면 나와 컴퓨터가 판정만큼 받는다",
     (_id, p) => {
       if (p.ask.kind !== "card" && p.ask.kind !== "gap") return;
@@ -414,7 +417,7 @@ describe("가름 폭과 그림", () => {
     },
   );
 
-  it.each(each(cardProblems))(
+  it.each(each(drawProblems))(
     "%s: 그림 아래 공문 글에 정답 보기가 그대로 보이지 않는다",
     (_id, p) => {
       if (p.ask.kind !== "card" && p.ask.kind !== "gap") return;
@@ -593,7 +596,7 @@ describe("글 속 숫자는 대상 이름과 묶인 사실이다", () => {
 });
 
 describe("배우는 사람이 글에 보인 값으로 셈해도 같은 답이 나온다", () => {
-  it.each(each(cardProblems))(
+  it.each(each(drawProblems))(
     "%s: 해설에 보인 금액과 맞는 별 수(질문의 별 사실로 고름)를 곱하면 정답이다",
     (_id, p) => {
       if (p.ask.kind !== "card" && p.ask.kind !== "gap") return;

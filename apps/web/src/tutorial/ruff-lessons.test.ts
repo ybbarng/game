@@ -483,9 +483,26 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
       "편을 아는지": inGroups("hidden"),
       "뒤에 남은 사람": inGroups("behind", "ten").filter(isSide),
     };
+    for (const [name, group] of Object.entries(groups)) {
+      // 도움 문장이 없는 묶음은 아래 확인을 빈손으로 지나간다
+      expect(
+        group.flatMap((q) => asidesOf(q.step.question)).length,
+        name,
+      ).toBeGreaterThan(0);
+      // 문장을 보지 않고 가장 잦은 답만 골라도 3분의 2 넘게 맞히지 못한다
+      const answers = group.map(rightOf);
+      expect(
+        Math.max(...answers.map((a) => answers.filter((b) => b === a).length)),
+        name,
+      ).toBeLessThanOrEqual(group.length * (2 / 3));
+    }
     const asked = Object.entries(groups).map(([name, group]) => [
       name,
-      group.map((q) => ({ question: q.step.question, right: rightOf(q) })),
+      group.map((q) => ({
+        question: q.step.question,
+        right: rightOf(q),
+        options: q.step.options,
+      })),
     ]);
     expect(asideShortcutFaults(Object.fromEntries(asked))).toEqual([]);
   });

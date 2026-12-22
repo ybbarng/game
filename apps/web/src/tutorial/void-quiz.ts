@@ -256,6 +256,10 @@ export const VOID_WRONG: readonly WrongIdea[] = [
       asked.kind === "joker" || asked.kind === "mighty" ? OTHERS : null,
   },
   {
+    name: "마이티는 아껴 둘 수 있으니 기록으로는 누구도 알 수 없다고 본다",
+    value: (_scene, asked) => (asked.kind === "mighty" ? [] : null),
+  },
+  {
     name: "선 무늬를 한 번이라도 따라 내지 않은 사람은 조커나 마이티도 없다고 본다",
     value: (scene, asked) =>
       asked.kind === "joker" || asked.kind === "mighty"

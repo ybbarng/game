@@ -19,23 +19,21 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { lazyLesson } from "@/tutorial/lazy-lesson";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { lyText, magText, money } from "./format";
-import { BID_LESSON, BLOCK_STEPS } from "./tutorial-auction";
+import { BID_LESSON, blockSteps } from "./tutorial-auction";
 import { CARDS_LESSON } from "./tutorial-cards";
 import { COMPLETE_LESSON } from "./tutorial-complete";
 import { ENDGAME_LESSON } from "./tutorial-endgame";
 import { SUMS_LESSON, WHERE_LESSON } from "./tutorial-odds";
 import {
-  ASSET_TIE_QUIZ,
-  AUCTION_RENT_QUIZZES,
-  BUY_RENT_QUIZZES,
-  LINK_RENT_QUIZZES,
+  assetTieProblem,
   type MoneyWrong,
   moneyOptions,
   REAL_RENT_EXPLAIN,
-  REAL_RENT_QUIZZES,
+  rentQuizzes,
 } from "./tutorial-rent";
 import { RESERVE_LESSON } from "./tutorial-reserve";
 import { SALARY_LESSON } from "./tutorial-salary";
@@ -244,7 +242,7 @@ function amountOptions(answer: number, wrongs: readonly MoneyWrong[]) {
   return choice;
 }
 
-/** 직접 쓴 금액 퀴즈의 보기마다 틀린 셈 이름(시험이 본다) */
+/** 직접 쓴 금액 퀴즈의 보기마다 틀린 셈 이름(시험이 본다). 그 단원의 쪽을 만들 때 채워진다 */
 export const AMOUNT_NAMES: { options: string[]; names: (string | null)[] }[] =
   [];
 
@@ -469,7 +467,8 @@ const completeMission: Mission = {
   mistake: [{ type: "roll" }, { type: "buy" }, { type: "end" }],
 };
 
-const auctionMission: Mission = {
+/** 봉투 약속값을 셈하느라 무거워 단원 쪽을 만들 때 만든다 */
+const auctionMission = (): Mission => ({
   kind: "mission",
   title: "입찰로 사기",
   objective: `컴퓨터의 별빛은 ${money(AUCTION_BOT_CASH)}뿐이에요. **${ko("Regulus")}**에 멈추면 사지 말고 **넘긴** 뒤, 봉투에 컴퓨터보다 높은 값을 적어 사세요.`,
@@ -493,7 +492,7 @@ const auctionMission: Mission = {
     ...myBid(AUCTION_BOT_CASH + 10),
   ],
   mistake: [{ type: "roll" }, { type: "pass" }, ...myBid(AUCTION_BOT_CASH)],
-};
+});
 
 /** 「막기」 미션 컴퓨터 단계(고수) */
 const SHIELD_BOT_LEVEL = 2;
@@ -567,12 +566,18 @@ const startFunds = NUMBERS.startFunds.standard;
 const turns2 = NUMBERS.turns.standard[2];
 const grants = NUMBERS.observatory[4];
 
-export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
+/** 쪽을 만드는 함수로 적은 단원 */
+type LessonSource = Omit<GalaxyLesson, "steps"> & {
+  steps: () => GalaxyLesson["steps"];
+};
+
+/** 입문 단원 아홉 */
+const BASIC_LESSONS: readonly LessonSource[] = [
   {
     id: "goal",
     title: "은하 한 바퀴는 어떤 게임?",
     summary: "계절 하늘을 돌며 별을 사고, 자산이 가장 많으면 1등",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "계절 하늘을 한 바퀴씩",
@@ -618,14 +623,14 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         explain:
           "**자산**으로 정해요. 별빛을 아껴도, 별을 사 두어도 자산이 돼요.",
       },
-      ASSET_TIE_QUIZ,
+      assetTieProblem().quiz,
     ],
   },
   {
     id: "dice",
     title: "주사위와 한 바퀴",
     summary: "두 눈의 합만큼 가고, 우주국을 지나면 지원금",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "두 눈의 합만큼",
@@ -663,7 +668,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "buy",
     title: "별 사기와 이용료",
     summary: "밝은 별자리일수록 비싸고, 이용료도 크다",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "밝은 별자리가 비싸요",
@@ -697,7 +702,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         ]),
         explain: `별 값의 ${obj(pct(NUMBERS.rent.single))} 10 단위로 반올림해 ${copula(`**${money(SIRIUS_RENT)}**`)}.`,
       },
-      ...BUY_RENT_QUIZZES,
+      ...rentQuizzes("buy"),
       buyMission,
     ],
   },
@@ -705,7 +710,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "link",
     title: "별자리 잇기와 정거장",
     summary: "같은 별자리를 모으면 이용료가 오르고, 완성하면 정거장을 올린다",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "별자리 선이 이어져요",
@@ -741,7 +746,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         ]),
         explain: `2단은 별 값의 ${pct(NUMBERS.rent.level2)}라 ${copula(`**${money(RIGEL_LEVEL2_RENT)}**`)}.`,
       },
-      ...LINK_RENT_QUIZZES,
+      ...rentQuizzes("link"),
       completeMission,
     ],
   },
@@ -749,7 +754,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "notice",
     title: "우주국 공문과 소행성대",
     summary: "공문 여러 장이 별의 밝기·온도·거리로 계산한다",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "우주국 공문",
@@ -819,7 +824,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "auction",
     title: "봉투 입찰과 사들이기",
     summary: "사지 않은 별은 모두가 몰래 값을 적어 낸다",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "봉투 입찰",
@@ -850,15 +855,15 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
           "별자리를 완성하려면 사들이기가 지름길이에요.",
         ],
       },
-      ...AUCTION_RENT_QUIZZES,
-      auctionMission,
+      ...rentQuizzes("auction"),
+      auctionMission(),
     ],
   },
   {
     id: "shapes",
     title: "별자리 익히기 ①",
     summary: "선 그림을 보고 여덟 별자리 이름 맞히기",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "판 위 여덟 별자리",
@@ -881,7 +886,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "stars",
     title: "별자리 익히기 ②",
     summary: "밝은 별 이름과 밝기·온도·거리 견주기",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "등급·온도·거리",
@@ -908,7 +913,7 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
     id: "real",
     title: "실전",
     summary: "입문 컴퓨터와 짧은 판 한 판",
-    steps: [
+    steps: () => [
       {
         kind: "explain",
         title: "이기는 요령",
@@ -923,10 +928,20 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
         ],
       },
       REAL_RENT_EXPLAIN,
-      ...REAL_RENT_QUIZZES,
+      ...rentQuizzes("real"),
       realMission,
     ],
   },
+];
+
+/**
+ * 배우기 단원 모두. 쪽(장면·정답 셈)은 처음 읽을 때 만든다: 은하 첫 화면은 단원 수만, 단원 목록은 제목만 읽는데, 불러올 때
+ * 모두 만들면 화면이 멈춘다(tutorial-first-load.test.ts)
+ */
+export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
+  ...BASIC_LESSONS.map(({ steps, ...head }) =>
+    lazyLesson<GalaxyLesson>(head, steps),
+  ),
   SALARY_LESSON,
   SUMS_LESSON,
   WHERE_LESSON,
@@ -937,11 +952,13 @@ export const GALAXY_LESSONS: readonly GalaxyLesson[] = [
   SEASONS_LESSON,
   CARDS_LESSON,
   BID_LESSON,
-  {
-    id: "block",
-    title: "막기",
-    summary: "남의 별자리 완성을 별 사기·입찰·맡기기로 막는다",
-    steps: [...BLOCK_STEPS, shieldMission],
-  },
+  lazyLesson<GalaxyLesson>(
+    {
+      id: "block",
+      title: "막기",
+      summary: "남의 별자리 완성을 별 사기·입찰·맡기기로 막는다",
+    },
+    () => [...blockSteps(), shieldMission],
+  ),
   ENDGAME_LESSON,
 ];
