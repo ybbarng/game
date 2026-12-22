@@ -1,7 +1,7 @@
 /*
  * 판 기록 장면: 지금까지 나온 턴들(누가 무엇을 냈나)과 내 손을 배우기 설명·퀴즈에 보이는 형식과, 그 기록에서 세는 셈.
  * 한 턴에 한 장씩 내고 선 무늬를 따라 내는 게임(마이티·하트)이 함께 쓴다. 게임마다 다른 것은 게임 쪽에 둔다:
- * 엔진 기록을 이 형식으로 옮기는 것(마이티 `mighty-record.ts`), 무늬와 상관없이 낼 수 있는 카드(마이티의 마이티·조커).
+ * 엔진 기록을 이 형식으로 옮기는 것(마이티 `mighty-record.ts`, 하트 `hearts/hearts-record.ts`), 무늬와 상관없이 낼 수 있는 카드(마이티의 마이티·조커).
  * 화면은 `components/tutorial/TrickRecordTable.tsx`가 그린다.
  */
 import {
@@ -40,6 +40,12 @@ export interface TrickRecord {
   hand: Card[];
   /** 내가 묻은 카드(마이티 주공만) */
   buried?: Card[];
+  /** 하트: 내가 넘긴 카드(넘기지 않은 판에는 없다) */
+  passed?: Card[];
+  /** 하트: 표에서 바탕색으로 눈에 띄게 할 점수 카드 */
+  penalties?: Card[];
+  /** 턴을 가져간 카드를 화면 읽기로 부르는 말. 없으면 「이김」 */
+  wonWord?: string;
 }
 
 export const playsOf = (record: TrickRecord): RecordedPlay[] =>
@@ -67,6 +73,14 @@ export function higherThan(card: Card): Card[] {
   if (isJoker(card)) return [];
   return RANKS.map((r) => `${suitOf(card) as Suit}${r}` as Card)
     .filter((c) => rankPower(c) > rankPower(card))
+    .reverse();
+}
+
+/** 같은 무늬에서 그 카드보다 낮은 카드, 높은 것부터 */
+export function lowerThan(card: Card): Card[] {
+  if (isJoker(card)) return [];
+  return RANKS.map((r) => `${suitOf(card) as Suit}${r}` as Card)
+    .filter((c) => rankPower(c) < rankPower(card))
     .reverse();
 }
 

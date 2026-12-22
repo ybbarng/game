@@ -6,7 +6,7 @@
 import { type Card, isJoker, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, josaOf, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -16,6 +16,7 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
+import { suitObj, suitSubj, suitTopic } from "./record-count";
 import { playsOf, type RecordedPlay } from "./trick-record";
 import {
   callCardIn,
@@ -37,10 +38,6 @@ import {
 const nameOf = (seat: number) => SEAT_NAMES[seat] as string;
 const names = (seats: readonly number[]) => seats.map(nameOf).join("·");
 const symbol = (suit: Suit) => SUIT_SYMBOL[suit];
-/** 무늬 그림 뒤 조사. 스페이드·다이아몬드·하트·클로버 모두 받침이 없어 하트로 고른다 */
-const suitSubj = (symbols: string) => symbols + josaOf("하트", subj);
-const suitObj = (symbols: string) => symbols + josaOf("하트", obj);
-const suitTopic = (symbols: string) => symbols + josaOf("하트", topic);
 
 /** 같은 턴의 기록끼리 묶는다 */
 function byTurn<T extends { turn: number }>(items: readonly T[]): T[][] {

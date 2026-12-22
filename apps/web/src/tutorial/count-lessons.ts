@@ -10,8 +10,8 @@ import {
   suitOf,
 } from "@game/mighty-engine";
 
-import { cardLabel, kirudaSymbol, SUIT_SYMBOL } from "@/game/terms";
-import { copula, obj, subj, topic } from "@/lib/josa";
+import { cardLabel, kirudaSymbol } from "@/game/terms";
+import { copula, subj, topic } from "@/lib/josa";
 
 import {
   buriedPoints,
@@ -26,46 +26,29 @@ import {
 } from "./count-quiz";
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
+import { type RecordGame, type RecordScene, sceneOf } from "./mighty-record";
 import {
-  type RecordGame,
-  type RecordScene,
-  SEAT_NAMES,
-  sceneOf,
-} from "./mighty-record";
-import { higherThan, inSuit, mixedIn, playsOf } from "./trick-record";
+  cardList,
+  mixedText,
+  subtractionText,
+  suitCards,
+} from "./record-count";
+import { higherThan, inSuit, playsOf } from "./trick-record";
 
 /* ---------- 풀이: 화면에 보이는 사실만으로 셈을 따라간다 ---------- */
 
-const list = (cards: readonly Card[]) => cards.map(cardLabel).join("·");
-const suitCards = (suit: Suit) => `${SUIT_SYMBOL[suit]} 카드`;
-
 /** 「모두 13장 − 나온 것 − 내 손 − 묻은 것」 */
-function subtraction(
+const subtraction = (
   { record }: RecordScene,
   what: string,
   all: readonly Card[],
   pick: (cards: readonly Card[]) => Card[],
-): string {
-  const parts = [
+): string =>
+  subtractionText(what, all.length, [
     { name: "나온 것", cards: pick(playsOf(record).map((p) => p.card)) },
     { name: "내 손", cards: pick(record.hand) },
     { name: "내가 묻은 것", cards: pick(record.buried ?? []) },
-  ].filter((p) => p.cards.length > 0);
-  const left = parts.reduce((n, p) => n - p.cards.length, all.length);
-  const named = parts.map(
-    (p) => `${p.name} ${p.cards.length}장(${list(p.cards)})`,
-  );
-  return `${topic(what)} 모두 ${all.length}장이에요. ${obj(named.join(", "))} 빼면 ${[all.length, ...parts.map((p) => p.cards.length)].join(" − ")} = ${left}장이에요.`;
-}
-
-function mixedNote(scene: RecordScene, suit: Suit): string {
-  const mixed = mixedIn(scene.record, suit);
-  if (mixed.length === 0) return "";
-  const plays = mixed.map(
-    (m) => `${m.turn}턴의 ${cardLabel(m.card)}(${SEAT_NAMES[m.seat]})`,
-  );
-  return ` ${plays.join(", ")}처럼 다른 무늬로 시작한 턴에 나온 카드도 세요.`;
-}
+  ]);
 
 /** 여당이 이긴 턴마다 이긴 사람과 점수 카드 */
 function wonPoints({ view, record }: RecordScene) {
@@ -111,11 +94,14 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
     case "suit": {
       const what =
         asked.suit === kirudaOf(scene) ? "기루다" : suitCards(asked.suit);
-      return (
+      return [
         subtraction(scene, what, inSuit(fullDeck(), asked.suit), (cards) =>
           inSuit(cards, asked.suit),
-        ) + mixedNote(scene, asked.suit)
-      );
+        ),
+        mixedText(scene.record, asked.suit),
+      ]
+        .filter(Boolean)
+        .join(" ");
     }
     case "points":
       return subtraction(
@@ -132,7 +118,7 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
         const role = w.winner === view.declarer ? "주공" : "프렌드";
         const cards =
           w.points.length > 0
-            ? `${w.points.length}장(${list(w.points)})`
+            ? `${w.points.length}장(${cardList(w.points)})`
             : "0장";
         return `${w.turn}턴은 ${subj(role)} 이겨 ${cards}`;
       });
@@ -164,7 +150,7 @@ function explainOf(scene: RecordScene, asked: CountAsked): string {
         countOption(countValue(scene, asked)) === "없어요"
           ? ` 그래서 ${subj(cardLabel(asked.card))} 탑이에요.`
           : "";
-      return `${cardLabel(asked.card)}보다 높은 카드는 ${copula(list(higher))}. ${higher.map((c) => placeLine(scene, c)).join(" ")}${end}`;
+      return `${cardLabel(asked.card)}보다 높은 카드는 ${copula(cardList(higher))}. ${higher.map((c) => placeLine(scene, c)).join(" ")}${end}`;
     }
   }
 }
