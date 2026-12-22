@@ -42,8 +42,10 @@ export type ScoreConcept =
   | "run"
   /** 노기루다 승리는 2배 */
   | "noKiruda"
-  /** 2배가 둘이면 4배 */
+  /** 2배가 둘이면 4배. 모르면 2배마다 기본 점수를 한 번씩만 더한다(12 + 12 + 12 = 36) */
   | "both"
+  /** 초구 프렌드를 골랐는데 주공이 첫 턴을 이기면 프렌드가 없다 */
+  | "firstTrick"
   /** 노기루다로 지면 2배가 아니다 */
   | "plainLoss"
   /** 백런은 표준 규칙에서 2배가 아니다 */
@@ -63,13 +65,21 @@ export type ScoreConcept =
   /** 야당이 이기면 못 낸 돈만큼 야당이 나눠 덜 받는다 */
   | "split"
   /** 나누고 남은 돈은 맨 뒤 야당이 떠안는다 */
-  | "remainder";
+  | "remainder"
+  /** 맨 뒤 야당은 여당을 빼고 센다. 모르면 맨 뒤 사람(하린)이 여당이어도 하린을 고른다 */
+  | "last"
+  /** 이긴 야당의 돈도 줄 수 있다. 모르면 덜 받아도 줄지는 않는다고 본다 */
+  | "lastDown";
 
 export type ScoreAsked =
   /** 누가 이겼나 */
   | { kind: "winner" }
   /** 기본 점수 */
   | { kind: "base" }
+  /** 초구 프렌드를 골랐는데 주공이 첫 턴을 이기면 누가 프렌드인가 */
+  | { kind: "friend" }
+  /** 똑같이 나누고 남은 돈을 떠안는 야당 */
+  | { kind: "last" }
   /** 야당 한 사람이 내거나 받는 점수 */
   | { kind: "each" }
   /** 그 자리가 내거나 받는 점수 */
@@ -157,11 +167,15 @@ function leftBy(scene: ScoreScene, seat: number, knows: Knows): number {
   if (!knows("split")) return full;
   const opposition = oppositionOf(scene);
   const share = Math.trunc(short / opposition.length);
-  const last = seat === opposition.at(-1) && knows("remainder");
-  return full - (last ? short - share * (opposition.length - 1) : share);
+  const last = seat === lastBy(scene, knows) && knows("remainder");
+  const rest = full - (last ? short - share * (opposition.length - 1) : share);
+  return knows("lastDown") ? rest : Math.max(have(seat), rest);
 }
 
-/** 답: 누가 이겼는지·게임이 끝나는지는 참거짓, 나머지는 화면에 보이는 수(점수 또는 10배 한 돈) */
+const lastBy = (scene: ScoreScene, knows: Knows) =>
+  knows("last") ? (oppositionOf(scene).at(-1) as number) : SEATS.length - 1;
+
+/** 답: 누가 이겼는지·게임이 끝나는지·프렌드가 없는지는 참거짓, 맨 뒤 야당은 자리, 나머지는 화면에 보이는 수(점수 또는 10배 한 돈) */
 export type ScoreValue = boolean | number;
 
 function valueBy(
@@ -174,6 +188,10 @@ function valueBy(
       return wonBy(scene, knows);
     case "base":
       return baseBy(scene, knows);
+    case "friend":
+      return scene.friend === null && knows("firstTrick");
+    case "last":
+      return lastBy(scene, knows);
     case "each":
       return baseBy(scene, knows) * timesBy(scene, knows);
     case "pay":
@@ -248,6 +266,7 @@ export const SCORE_WRONG = {
     (each(s) * 2 - shortOf(s) / 2) * COIN,
   "못 낸 돈을 야당 셋이 나눈다": (s) => (each(s) - shortOf(s) / 3) * COIN,
   "못 낸 돈을 묻는 사람이 다 떠안는다": (s) => (each(s) - shortOf(s)) * COIN,
+  "나머지를 맨 앞 야당이 떠안는다": (s) => oppositionOf(s)[0] as number,
 } as const satisfies Record<
   string,
   (scene: ScoreScene, asked: ScoreAsked) => number
@@ -259,7 +278,10 @@ export function scoreOption(asked: ScoreAsked, value: ScoreValue): string {
   if (asked.kind === "winner") return value ? "여당" : "야당";
   if (asked.kind === "over")
     return value ? "게임이 끝나요" : "다음 판을 이어서 해요";
+  if (asked.kind === "friend")
+    return value ? "프렌드가 없어요" : "둘째 턴을 이긴 사람이에요";
   const n = value as number;
+  if (asked.kind === "last") return SEATS[n] as string;
   const text = n < 0 ? `−${-n}` : `${n}`;
   return ["base", "each", "pay"].includes(asked.kind) ? `${text}점` : text;
 }
@@ -293,7 +315,7 @@ export function scoreOptions(p: ScoreProblem): {
     ...(p.wrongs ?? []).map((w) => SCORE_WRONG[w](p.scene, p.asked)),
   ];
   const text = (v: ScoreValue) => scoreOption(p.asked, v);
-  if (typeof right === "boolean")
+  if (typeof right === "boolean" || p.asked.kind === "last")
     return {
       options: [...values.map(text), ...(p.also ? [p.also] : [])],
       answer: 0,

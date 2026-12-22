@@ -47,7 +47,7 @@ const scene = (
 
 /** 설명 쪽 사이에 놓는 묶음 */
 export const SCORE_PROBLEMS: Record<
-  "base" | "share" | "double" | "coin" | "short",
+  "base" | "share" | "double" | "coin" | "short" | "uneven",
   readonly ScoreProblem[]
 > = {
   base: [
@@ -106,11 +106,18 @@ export const SCORE_PROBLEMS: Record<
       wrongs: ["주공과 프렌드가 반씩 나눈다"],
     },
     {
-      scene: scene({ kiruda: "S", score: 16 }, 13, { friend: null }),
+      scene: scene({ kiruda: "S", score: 17 }, 13, { friend: null }),
       asked: { kind: "pay", seat: 2 },
       concept: "alone",
       tells: ["lose"],
       wrongs: ["노프렌드인데 야당을 셋으로 센다"],
+    },
+    {
+      scene: scene({ kiruda: "D", score: 16 }, 14, { friend: null }),
+      asked: { kind: "friend" },
+      concept: "firstTrick",
+      tells: [],
+      also: "첫 턴에서 둘째로 센 카드를 낸 사람이에요",
     },
   ],
   double: [
@@ -122,7 +129,7 @@ export const SCORE_PROBLEMS: Record<
       wrongs: ["2배 한 판을 한 번 더 2배로 센다"],
     },
     {
-      scene: scene({ kiruda: "S", score: 16 }, 4),
+      scene: scene({ kiruda: "S", score: 16 }, 3),
       asked: { kind: "each" },
       concept: "reverse",
       tells: ["lose"],
@@ -224,14 +231,36 @@ export const SCORE_PROBLEMS: Record<
       tells: ["even", "win", "run", "declarer", "coin", "stop", "absorb"],
       missed: "absorb",
     },
+  ],
+  uneven: [
+    {
+      scene: scene({ kiruda: "D", score: 17 }, 11, {
+        friend: 4,
+        money: [150, 141, 6, 199, 4],
+      }),
+      asked: { kind: "last" },
+      concept: "last",
+      tells: [],
+      wrongs: ["나머지를 맨 앞 야당이 떠안는다"],
+    },
     {
       scene: scene({ kiruda: "H", score: 17 }, 11, {
         money: [160, 145, 6, 4, 185],
       }),
       asked: { kind: "gain", seat: 4 },
       concept: "remainder",
-      tells: ["lose", "declarer", "friend", "coin", "stop", "split"],
+      tells: ["lose", "declarer", "friend", "coin", "stop", "split", "last"],
       missed: "split",
+    },
+    {
+      scene: scene({ kiruda: "S", score: 16 }, 6, {
+        friend: null,
+        money: [150, 143, 1, 200, 6],
+      }),
+      asked: { kind: "left", seat: 4 },
+      concept: "lastDown",
+      tells: ["lose", "alone", "coin", "stop", "split", "remainder", "last"],
+      missed: "remainder",
     },
   ],
 };
@@ -241,7 +270,8 @@ export const SCORE_PROBLEMS: Record<
 /** 물음이 다시 알려 주는 규칙(셈을 대신 해 주는 것은 물음 문장이 말한다) */
 const RULE_TEXT: Partial<Record<ScoreConcept, string>> = {
   absorb: "못 낸 돈만큼 주공이 덜 받아요.",
-  split: "못 낸 돈은 야당이 똑같이 나눠 덜 받아요.",
+  split: "못 낸 돈은 야당이 나눠 덜 받아요.",
+  remainder: `나눌 때 10보다 작은 돈은 버리고, 남은 돈은 마지막 야당인 ${subj(name(4))} 덜 받아요.`,
 };
 
 const taken = (s: ScoreScene) =>
@@ -261,7 +291,7 @@ function shortText(
     );
     const has = (o: number) => (s.money?.[o] as number) * COIN;
     if (asked.kind === "left" && asked.seat !== s.declarer)
-      return `여당이 이겨서 야당은 한 사람마다 돈 ${obj(`${due}`)} 내야 해요. 그런데 ${name(asked.seat)}에게는 ${has(asked.seat)}밖에 없어요.`;
+      return `여당이 이겨서 야당은 한 사람마다 돈 ${obj(`${due}`)} 내야 해요. 그런데 야당 ${name(asked.seat)}에게는 ${has(asked.seat)}밖에 없어요.`;
     const who = asked.seat === s.declarer ? "주공은" : "프렌드는";
     const take = num(s, { kind: "pay", seat: asked.seat }) * COIN;
     const start = `여당이 이겨서 ${who} 돈 ${obj(`${take}`)} 받을 차례예요. 그런데`;
@@ -278,7 +308,6 @@ function shortText(
 export function questionOf(p: ScoreProblem): string {
   const { scene: s, asked, tells } = p;
   const rules = tells.flatMap((t) => RULE_TEXT[t] ?? []);
-  const side = won(s) ? "이겼어요" : "졌어요";
   const goal = `${plainGoal(s.goal)} 공약에`;
   switch (asked.kind) {
     case "winner":
@@ -287,12 +316,13 @@ export function questionOf(p: ScoreProblem): string {
       return `${goal} ${taken(s)} **기본 점수**는 몇 점일까요?`;
     case "pay": {
       const who = asked.seat === s.declarer ? "주공" : "프렌드";
-      const how =
-        s.friend === null
-          ? `노프렌드로 한 주공이 기본 점수 ${base(s)}점으로 ${side}.`
-          : `여당이 기본 점수 ${base(s)}점으로 ${side}.`;
+      const how = `${s.friend === null ? "노프렌드로 한 주공이" : "여당이"} ${won(s) ? "이겨서" : "져서"} 야당은 한 사람마다 ${each(s)}점을 ${won(s) ? "내요" : "받아요"}.`;
       return `${how} **${subj(who)} ${won(s) ? "받는" : "내는"} 점수**는 몇 점일까요?`;
     }
+    case "friend":
+      return "주공이 초구 프렌드를 골랐는데, 첫 턴을 주공이 이겼어요. **프렌드는 누구일까요?**";
+    case "last":
+      return `주공은 ${name(s.declarer)}, 프렌드는 ${copula(name(s.friend as number))}. 여당이 졌는데 못 낸 돈이 셋으로 똑같이 나뉘지 않아요. **남은 돈을 덜 받는 사람**은 누구일까요?`;
     case "each":
       return [
         `${goal} ${taken(s)} 기본 점수는 ${base(s)}점이에요.`,
@@ -312,10 +342,13 @@ export function questionOf(p: ScoreProblem): string {
     case "left":
       return [
         shortText(s, asked),
-        ...rules,
-        asked.seat === s.declarer
-          ? `주공은 돈 ${obj(`${(s.money?.[asked.seat] as number) * COIN}`)} 가지고 이 판을 시작했어요. 판이 끝나면 **주공의 돈**은 얼마일까요?`
-          : `판이 끝나면 **${name(asked.seat)}의 돈**은 얼마일까요?`,
+        ...(p.concept === "lastDown" ? [RULE_TEXT.remainder] : rules),
+        ...(p.concept === "stop"
+          ? []
+          : [
+              `${topic(asked.seat === s.declarer ? "주공" : name(asked.seat))} 돈 ${obj(`${(s.money?.[asked.seat] as number) * COIN}`)} 가지고 이 판을 시작했어요.`,
+            ]),
+        `판이 끝나면 **${asked.seat === s.declarer ? "주공" : name(asked.seat)}의 돈**은 얼마일까요?`,
       ].join(" ");
     case "gain": {
       const who =
@@ -370,7 +403,16 @@ export function explainScore({
     case "run":
       return `20장을 모두 가져왔으니 런이에요. 공약이 20이 아니어도 런으로 이기면 2배예요. 기본 점수 전체를 2배로 해서 ${base(s)} × 2 = ${copula(right)}.`;
     case "both":
-      return `2배에 다시 2배를 해서 4배예요. ${base(s)} × 2 × 2 = ${copula(right)}. 2배 둘을 더해 3배로 세지 않아요.`;
+      return `런이라서 ${base(s)}점의 2배인 ${base(s) * 2}점이 되고, 노기루다로 이겨서 그 ${base(s) * 2}점이 다시 2배가 돼요. ${base(s)} × 2 × 2 = ${copula(right)}. 2배마다 ${base(s)}점씩만 더하면 ${base(s) * 3}점으로 잘못 세요.`;
+    case "firstTrick":
+      return "초구 프렌드는 첫 턴을 이긴 사람인데, 그 사람이 주공이라 프렌드가 없어요. 그래서 노프렌드처럼 나머지 네 사람이 모두 야당이에요.";
+    case "last":
+      return `${topic(name(s.friend as number))} 맨 뒤에 있지만 프렌드라서 야당이 아니에요. 야당은 ${oppositionOf(s).map(name).join(", ")}이고, 그 가운데 맨 뒤는 ${copula(right)}.`;
+    case "lastDown": {
+      const share = Math.trunc(short / COIN / 4) * COIN;
+      const start = (s.money?.[4] as number) * COIN;
+      return `${obj(`${short}`)} 넷으로 나누면 ${subj(`${Math.trunc(short / 4)}`)} 조금 넘어요. 10보다 작은 돈은 버려서 앞의 세 야당은 ${share}씩 덜 받고, ${topic(name(4))} 남은 ${obj(`${short - share * 3}`)} 덜 받아요. ${start} + ${due} − ${short - share * 3} = ${copula(right)}. 받을 돈보다 덜 받는 돈이 많아서 이기고도 돈이 줄었어요.`;
+    }
     case "plainLoss":
       return `노기루다가 2배인 것은 여당이 이겼을 때뿐이에요. 졌으니 기본 점수 그대로 ${copula(right)}.`;
     case "reverse":
@@ -396,7 +438,7 @@ export function explainScore({
     case "remainder": {
       const share = Math.trunc(short / COIN / 3) * COIN;
       const last = short - share * 2;
-      return `${topic(`${short}`)} 10 단위로 셋이 똑같이 나눌 수 없어요. 앞의 두 야당이 ${share}씩 덜 받고, 마지막 야당인 ${subj(name(4))} 나머지 ${obj(`${last}`)} 덜 받아요. ${due} − ${last} = ${copula(right)}.`;
+      return `${obj(`${short}`)} 셋으로 나누면 ${subj(`${Math.trunc(short / 3)}`)} 조금 넘어요. 10보다 작은 돈은 버려서 앞의 두 야당은 ${share}씩 덜 받고, 마지막 야당인 ${subj(name(4))} 남은 ${obj(`${last}`)} 덜 받아요. ${due} − ${last} = ${copula(right)}.`;
     }
   }
 }
@@ -429,9 +471,12 @@ export const SCORE_EXAMPLES = {
   poorRuling: scene({ kiruda: "H", score: 17 }, 10, {
     money: [180, 140, 5, 4, 171],
   }),
-  /** 주공과 프렌드가 못 낸 100: 셋으로 똑같이 나뉘지 않는다 */
+  /**
+   * 주공과 프렌드가 못 낸 110: 셋으로 똑같이 나뉘지 않는다. 한 사람 몫 36은 버리면 30, 가까운 10으로 맞추면 40이라
+   * 어느 쪽으로 읽어야 하는지 예가 보인다
+   */
   uneven: scene({ kiruda: "H", score: 17 }, 10, {
-    money: [180, 140, 7, 4, 169],
+    money: [180, 140, 6, 4, 170],
   }),
   /** 백런: 공약 14에 야당이 15장 */
   reverse: scene({ kiruda: "H", score: 14 }, 5),
@@ -463,8 +508,8 @@ const EXPLAIN: Record<string, Step> = {
     kind: "explain",
     title: "누가 얼마씩 주고받나",
     body: [
-      "기본 점수는 **야당 한 사람**이 내거나 받는 점수예요. 야당이 셋이면 세 사람이 각각 그만큼 내거나 받아요.",
-      "여당은 야당 셋의 몫을 둘이 나눠요. **주공이 2배, 프렌드가 1배**예요.",
+      "야당은 한 사람마다 **기본 점수**만큼 내거나 받아요. 이 점수가 2배가 되는 판도 있는데, 그런 판은 뒤에서 배워요.",
+      "여당은 야당 셋의 몫을 둘이 나눠요. **주공은 야당 한 사람의 2배, 프렌드는 야당 한 사람과 같은 만큼**이에요.",
       `기본 점수 ${exEach}점으로 여당이 이기면 야당 셋이 ${exEach}점씩 내고, 주공이 ${exEach * 2}점, 프렌드가 ${exEach}점을 받아요.`,
       `여당이 지면 거꾸로예요. 주공이 ${exEach * 2}점, 프렌드가 ${exEach}점을 내고 야당 셋이 ${exEach}점씩 받아요.`,
     ],
@@ -474,8 +519,9 @@ const EXPLAIN: Record<string, Step> = {
     title: "노프렌드로 한 판",
     body: [
       "주공이 혼자 하는 노프렌드에서는 나머지 네 사람이 모두 야당이에요. 네 사람 몫을 주공 혼자 받거나 내요.",
-      `기본 점수 ${exEach}점으로 이기면 주공이 ${exEach * 4}점을 받고, 지면 ${exEach * 4}점을 내요.`,
-      "노프렌드로 이겼을 때 이 점수를 다시 2배로 하는 규칙도 있어요. 표준 규칙에서는 그대로 받아요.",
+      `야당이 한 사람마다 ${exEach}점을 내면 주공이 ${exEach * 4}점을 받고, 한 사람마다 ${exEach}점을 받으면 주공이 ${exEach * 4}점을 내요.`,
+      "초구 프렌드를 골랐는데 주공이 첫 턴을 이기면 프렌드가 없어요. 이 판도 노프렌드처럼 네 사람이 모두 야당이에요.",
+      "처음부터 노프렌드로 정하고 이겼을 때 이 점수를 다시 2배로 하는 규칙도 있어요. 표준 규칙에서는 그대로 받아요.",
     ],
   },
   double: {
@@ -496,7 +542,7 @@ const EXPLAIN: Record<string, Step> = {
       "표준 규칙에서 2배는 여당이 이겼을 때만 붙어요. 노기루다로 지면 기본 점수 그대로예요.",
       "야당이 점수 카드를 공약 장수만큼 또는 그보다 많이 가져가면 **백런**이라고 해요. 공약이 14인데 여당이 5장만 가져왔다면, 야당이 15장을 가져갔으니 백런이에요.",
       "표준 규칙에서는 백런도 2배로 하지 않아요. 기본 점수 그대로예요.",
-      "백런도 2배로 하거나, 공약을 20으로 걸고 런을 했을 때만 2배로 하는 규칙도 있어요. 규칙은 옵션에서 고를 수 있어요.",
+      "백런도 2배로 하거나, 공약을 20으로 걸고 런을 했을 때만 2배로 하는 규칙도 있어요. 야당이 몇 장부터 가져가야 백런인지도 규칙마다 달라요. 모두 옵션에서 고를 수 있어요.",
     ],
   },
   coin: {
@@ -524,8 +570,17 @@ const EXPLAIN: Record<string, Step> = {
     body: [
       "여당이 졌는데 주공과 프렌드가 다 내지 못하면, 못 낸 돈을 **야당이 똑같이 나눠** 덜 받아요.",
       `야당이 ${each(EX.poorRuling) * COIN}씩 받을 차례인데 못 낸 돈이 모두 ${shortOf(EX.poorRuling) * COIN}이면, 한 사람마다 ${(shortOf(EX.poorRuling) * COIN) / 3}씩 덜 받아서 ${obj(`${num(EX.poorRuling, { kind: "gain", seat: 0 })}`)} 받아요.`,
-      "돈은 10보다 잘게 나누지 않아요. 못 낸 돈이 100이라 셋으로 똑같이 나뉘지 않으면, 두 사람이 30씩 덜 받고 나머지 40은 마지막 야당이 덜 받아요. 마지막 야당은 나, 민준, 서연, 지호, 하린 차례로 셌을 때 맨 뒤에 있는 야당이에요.",
       "노프렌드로 진 주공이 다 내지 못할 때도 같아요. 이때는 야당이 넷이라 넷이 나눠 덜 받아요.",
+    ],
+  },
+  uneven: {
+    kind: "explain",
+    title: "똑같이 나뉘지 않으면",
+    body: [
+      "못 낸 돈을 야당 수로 나눈 몫에서 **10보다 작은 돈은 버려요**. 그렇게 나누고 남은 돈은 **마지막 야당**이 덜 받아요.",
+      `못 낸 돈이 ${shortOf(EX.uneven) * COIN}이면 셋으로 나눈 몫은 36이 조금 넘어요. 10보다 작은 돈을 버려서 두 사람은 30씩 덜 받고, 마지막 야당은 남은 50을 덜 받아요.`,
+      "마지막 야당은 나, 민준, 서연, 지호, 하린 차례로 셌을 때 맨 뒤에 있는 야당이에요. 주공과 프렌드는 빼고 세요.",
+      "노프렌드 판에서는 마지막 야당이 덜 받는 돈이 받을 돈보다 많을 때도 있어요. 그러면 이기고도 돈이 줄어요.",
     ],
   },
 };
@@ -555,5 +610,7 @@ export const scoreLesson = (): Lesson =>
       page("short"),
       page("shortRuling"),
       ...quizzes("short"),
+      page("uneven"),
+      ...quizzes("uneven"),
     ],
   );

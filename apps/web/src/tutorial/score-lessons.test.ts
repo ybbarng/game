@@ -1,10 +1,16 @@
 // 마이티 입문 8 「점수 계산」(score-lessons.ts). 정답은 단원 셈(score-quiz.ts)을 쓰지 않고 엔진 `scoreRound`로 구해 견주고,
 // 문제마다 가르치는 개념 하나로 풀리는지, 물음과 설명에 적은 수가 엔진 값인지, 겉모습 지름길이 없는지 본다.
 import {
+  type Card,
+  createScenario,
+  decisionFor,
+  deckFor,
+  isJoker,
   isValidBid,
   presetRules,
   STARTING_MONEY,
   scoreRound,
+  step,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -102,7 +108,78 @@ function engineValue(scene: ScoreScene, asked: ScoreAsked): ScoreValue {
       return (result.money[asked.seat] as number) * 10;
     case "gain":
       return change(asked.seat, scene) * 10;
+    case "friend":
+      return declarerTakesFirstTrick().friend === null;
+    case "last": {
+      const foes = SEATS.map((_, s) => s).filter(
+        (s) => s !== scene.declarer && s !== scene.friend,
+      );
+      const least = Math.min(...foes.map((s) => change(s, scene)));
+      const lowest = foes.filter((s) => change(s, scene) === least);
+      if (lowest.length !== 1) throw new Error("가장 덜 받는 야당이 여럿");
+      return lowest[0] as number;
+    }
   }
+}
+
+/** 초구 프렌드를 고른 주공(서연)이 ♣A로 첫 턴을 이기는 판을 엔진으로 끝까지 둔다 */
+function declarerTakesFirstTrick() {
+  const declarer = 2;
+  const rest = deckFor(RULES).filter((c) => c !== "CA");
+  const hands = SEATS.map((_, s) =>
+    s === declarer ? (["CA"] as Card[]) : ([] as Card[]),
+  );
+  const discarded: Card[] = [];
+  let at = 0;
+  for (const card of rest) {
+    let tries = 0;
+    while (tries < 5 && (hands[at % 5] as Card[]).length === 10) {
+      at++;
+      tries++;
+    }
+    (tries === 5 ? discarded : (hands[at % 5] as Card[])).push(card);
+    at++;
+  }
+  let state = createScenario({
+    rules: RULES,
+    phase: "play",
+    declarer,
+    goal: { kiruda: "D", score: 16 },
+    friend: { kind: "firstTrick" },
+    trickIndex: 0,
+    hands,
+    discarded,
+  });
+  const played = (card: Card) => {
+    const seat = state.round.turn as number;
+    const result = step(state, seat, {
+      type: "play",
+      card,
+      ...(isJoker(card) ? { jokerSuit: "S" as const } : {}),
+    });
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+  };
+  played("CA");
+  let first: { winner: number; friend: number | null } | null = null;
+  while (state.round.phase === "play") {
+    const decision = decisionFor(state, state.round.turn as number);
+    if (decision?.kind !== "play") throw new Error("낼 차례가 아니다");
+    // 첫 턴은 ♣A가 이기게 마이티와 기루다를 뺀 카드를 낸다
+    const plain = decision.cards.filter(
+      (c) => c !== "SA" && !c.startsWith("D") && !isJoker(c),
+    );
+    played((plain[0] ?? decision.cards[0]) as Card);
+    const trick = state.round.tricks[0];
+    if (trick && !first)
+      first = { winner: trick.winner, friend: state.round.friend };
+  }
+  return {
+    winner: first?.winner,
+    friend: first ? first.friend : undefined,
+    round: state.round,
+    money: state.money,
+  };
 }
 
 describe("정답", () => {
@@ -187,19 +264,77 @@ describe("정답", () => {
     ).toEqual([201, 201, 0, 99, -1]);
   });
 
-  it("판은 실제 게임에서 나올 수 있다: 부를 수 있는 공약이고, 다섯 사람의 돈은 모두 0보다 크고 더하면 처음과 같다", () => {
+  it("초구 프렌드를 골랐는데 주공이 첫 턴을 이기면 프렌드가 없고, 돈은 노프렌드처럼 센다", () => {
+    const { winner, friend, round, money } = declarerTakesFirstTrick();
+    expect(winner).toBe(2);
+    expect(friend).toBeNull();
+    const result = round.result;
+    if (!result) throw new Error("판이 끝나지 않았다");
+    const scene: ScoreScene = {
+      goal: { kiruda: "D", score: 16 },
+      points: result.rulingPoints,
+      declarer: 2,
+      friend: null,
+    };
+    expect(result.moved).toBeGreaterThan(0);
+    expect(
+      SEATS.map(
+        (_, seat) =>
+          (scoreValue(scene, { kind: "left", seat }) as number) / COIN,
+      ),
+    ).toEqual(money);
+  });
+
+  it("부를 수 있는 공약이고, 판을 시작할 때의 돈은 모두 100점에서 판을 이어 실제로 될 수 있다", () => {
     const scenes = [
       ...QUIZZES.map((q) => q.data.scene),
       ...Object.values(SCORE_EXAMPLES),
     ];
     for (const scene of scenes) {
       expect(isValidBid(RULES, null, scene.goal)).toBe(true);
-      const money = moneyOf(scene);
-      expect(Math.min(...money)).toBeGreaterThan(0);
-      expect(money.reduce((a, b) => a + b, 0)).toBe(START * SEATS.length);
+      const money = [...moneyOf(scene)];
+      expect(moneyAfterRounds(money)).toEqual(money);
     }
   });
 });
+
+/** 모두 100점에서 시작해 `target`에 닿을 때까지 엔진으로 판을 잇는다. 사이에 0이 된 사람이 나오면 게임이 끝나므로 실패다 */
+function moneyAfterRounds(target: number[]): number[] {
+  let money = SEATS.map(() => START);
+  const play = (win: boolean, declarer: number, friend: number) => {
+    // 이긴 판(공약 13에 14장)과 진 판(공약 14에 13장) 모두 기본 점수가 1이다
+    money = engine({
+      goal: { kiruda: "S", score: win ? 13 : 14 },
+      points: win ? 14 : 13,
+      declarer,
+      friend,
+      money,
+    }).money;
+    if (money.some((m) => m <= 0)) throw new Error(`게임이 끝남: ${money}`);
+  };
+  // 1점이 둘 이상이면 그 바로 앞 판(주공 +2, 프렌드 +1, 나머지 −1)까지 간 뒤 마지막 판을 둔다
+  const [rich, next] = SEATS.map((_, s) => s).sort(
+    (a, b) => (target[b] as number) - (target[a] as number),
+  ) as [number, number];
+  const crowded = target.filter((m) => m === 1).length > 1;
+  const goal = crowded
+    ? target.map((m, s) => m - (s === rich ? 2 : s === next ? 1 : -1))
+    : target;
+  // 두 판에 한 사람에게서 다른 사람으로 1점씩 옮긴다: 받을 사람이 주공으로 이기고, 줄 사람이 주공으로 진다
+  for (;;) {
+    const gap = (s: number) => (goal[s] as number) - (money[s] as number);
+    const to = SEATS.findIndex((_, s) => gap(s) > 0);
+    // 돈이 가장 적게 남을 사람은 맨 나중에 줄인다. 먼저 줄이면 그 뒤 판에서 1점을 내다가 0이 된다
+    const from = SEATS.map((_, s) => s)
+      .filter((s) => gap(s) < 0)
+      .sort((a, b) => (goal[b] as number) - (goal[a] as number))[0];
+    if (to < 0 || from === undefined) break;
+    play(true, to, from);
+    play(false, from, to);
+  }
+  if (crowded) play(true, rich, next);
+  return money;
+}
 
 describe("개념", () => {
   it.each(EACH)(
@@ -249,6 +384,9 @@ describe("개념", () => {
       below: true,
       split: true,
       remainder: true,
+      firstTrick: true,
+      last: true,
+      lastDown: true,
     };
     expect(new Set(CONCEPTS)).toEqual(new Set(Object.keys(all)));
   });
@@ -283,6 +421,7 @@ describe("물음과 설명의 수", () => {
         short * 10,
         2, // 「2배」
         0, // 「돈이 0이 됐어요」
+        ...(data.concept === "lastDown" ? [10] : []), // 「10보다 작은 돈은 버리고」
         // 물은 자리가 받을 차례인 돈과 판을 시작할 때 가진 돈
         ...("seat" in data.asked
           ? [
@@ -299,13 +438,13 @@ describe("물음과 설명의 수", () => {
 
   it("설명 예의 점수와 돈은 엔진 값이다", () => {
     const { low, high, lost, poor, poorRuling, uneven } = SCORE_EXAMPLES;
-    // 100을 셋이 나누면 앞의 둘이 30씩, 마지막이 40을 덜 받는다
+    // 110을 셋이 나누면 앞의 둘이 30씩, 마지막이 50을 덜 받는다. 가까운 10으로 맞추면 40·40·30이라 예가 규칙을 가른다
     const due = dueOf(uneven, 0) * 10;
     expect(
       [0, 1, 4].map(
         (s) => due - (engineValue(uneven, { kind: "gain", seat: s }) as number),
       ),
-    ).toEqual([30, 30, 40]);
+    ).toEqual([30, 30, 50]);
     expect([low, high, lost].map((s) => engine(s).base)).toEqual([7, 10, 2]);
     const gain = (scene: ScoreScene, seat: number) =>
       engineValue(scene, { kind: "gain", seat });
@@ -323,9 +462,9 @@ describe("물음과 설명의 수", () => {
       "= 2점",
       "140이 아니라 100을 받고 프렌드는 70을",
       "40씩 덜 받아서 30을",
-      "못 낸 돈이 100이라",
-      "두 사람이 30씩 덜 받고 나머지 40은 마지막 야당이",
-      "28점을 받고, 지면 28점을",
+      "못 낸 돈이 110이면 셋으로 나눈 몫은 36이 조금",
+      "두 사람은 30씩 덜 받고, 마지막 야당은 남은 50을",
+      "7점을 내면 주공이 28점을 받고, 한 사람마다 7점을 받으면 주공이 28점을",
     ])
       expect(text).toContain(said);
   });
@@ -345,6 +484,14 @@ describe("물음과 설명의 수", () => {
     }
   });
 
+  it("이웃한 두 문제의 정답 글은 다르다", () => {
+    const answers = QUIZZES.map((q) => q.step.options[q.step.answer] as string);
+    const same = answers.flatMap((a, i) =>
+      i > 0 && answers[i - 1] === a ? [`${QUIZZES[i]?.name}: ${a}`] : [],
+    );
+    expect(same).toEqual([]);
+  });
+
   it("바로 앞 설명 예의 답을 베껴서는 맞지 않는다", () => {
     const steps = LESSON?.steps ?? [];
     let said: string[] = [];
@@ -358,7 +505,7 @@ describe("물음과 설명의 수", () => {
           ...step.body.flatMap((b) =>
             [
               ...b.matchAll(
-                /= (\d+점)|(\d+점?)[을를] (?:받|내)|돈이 (\d+) 줄/g,
+                /= (\d+점)|(\d+점?)(?:씩|[을를]) (?:덜 )?(?:받|내)|돈이 (\d+) 줄/g,
               ),
             ].map((m) => (m[1] ?? m[2] ?? m[3]) as string),
           ),
