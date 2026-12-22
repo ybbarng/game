@@ -12,6 +12,7 @@ import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
 import { heartsEndgameLesson } from "./endgame-lessons";
+import { heartsLeadLesson } from "./lead-lessons";
 import { LEAD_QUIZZES } from "./lead-quiz";
 import { heartsMoonStopLesson } from "./moon-stop-lessons";
 import { heartsOddsLesson } from "./odds-lessons";
@@ -292,7 +293,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         title: "스페이드 Q 피하기",
         body: [
           "스페이드 턴에서 스페이드 Q가 나왔다면, **그보다 낮은 스페이드**를 내서 피하세요. K나 A를 내면 13점을 떠안아요.",
-          "스페이드 Q가 아직 안 나왔다면, 내가 선일 때 낮은 스페이드를 내 보세요. 스페이드 Q를 가진 사람도 스페이드를 따라 내야 해서, 스페이드가 Q만 남은 사람은 Q를 낼 수밖에 없어요.",
+          "스페이드 Q가 아직 안 나왔고 스페이드 Q·K·A가 내 손에 없다면, 내가 선일 때 낮은 스페이드를 내 보세요. 스페이드 Q를 가진 사람도 스페이드를 따라 내야 해서, 스페이드가 Q만 남은 사람은 Q를 낼 수밖에 없어요.",
         ],
         cards: ["SQ", "SK", "S3"],
       },
@@ -344,6 +345,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
   },
   moonLesson(),
   optionLesson(),
+  heartsLeadLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
   heartsOddsLesson(),
