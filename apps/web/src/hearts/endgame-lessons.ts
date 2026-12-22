@@ -13,7 +13,7 @@ import {
 import { type Card, suitOf } from "@game/mighty-engine";
 
 import { cardLabel } from "@/game/terms";
-import { lazyLesson } from "@/tutorial/lazy-lesson";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 import type { TrickRecord } from "@/tutorial/trick-record";
 
 import {
@@ -128,24 +128,38 @@ export const ENDGAME_STEP_DATA = new Map<Step, EndProblem>();
 function quizStep(problem: EndProblem): Step {
   const { game, lines, why, answer } = problem;
   const moves = Object.keys(lines) as Card[];
-  const outcomes = moves.map((m) => {
-    const end = playedOut(game, lines[m] as string);
-    return {
-      text: `${why[m]} ${resultLine(game, end)}`,
-      record: lineRecord(game, end),
-    };
-  });
   const at = moves.indexOf(answer as Card);
+  // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(tutorial/lazy-lesson.ts). 그때 판을 두지 않게, 판이
+  // 있어야 하는 물음·표·풀이는 그 쪽을 그릴 때 만든다
+  const question = once(() => questionOf(problem));
+  const record = once(() => openRecord(game));
+  const outcomes = once(() =>
+    moves.map((m) => {
+      const end = playedOut(game, lines[m] as string);
+      return {
+        text: `${why[m]} ${resultLine(game, end)}`,
+        record: lineRecord(game, end),
+      };
+    }),
+  );
   const step: Step = {
     kind: "quiz",
-    question: questionOf(problem),
-    record: openRecord(game),
     options: moves.map(cardLabel),
     // 모두 같은 무늬면 끗수 차례가 보이므로 그 차례를 깨지 않는다
     ...(new Set(moves.map(suitOf)).size === 1 ? { ordered: true } : {}),
     answer: at,
-    explain: outcomes[at]?.text as string,
-    outcomes,
+    get question() {
+      return question();
+    },
+    get record() {
+      return record();
+    },
+    get explain() {
+      return outcomes()[at]?.text as string;
+    },
+    get outcomes() {
+      return outcomes();
+    },
   };
   ENDGAME_STEP_DATA.set(step, problem);
   return step;
