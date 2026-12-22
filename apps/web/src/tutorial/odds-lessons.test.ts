@@ -52,7 +52,9 @@ import {
   COMPARE_WRONG,
   compareAnswer,
   compareValues,
+  holdersOf,
   isCompare,
+  type Layout,
   layoutOf,
   nearestOption,
   ODDS_CONCEPTS,
@@ -70,6 +72,7 @@ import {
   rankShortcutHits,
 } from "./option-shortcuts";
 import { inSuit } from "./trick-record";
+import { callerOf, jokerDenials } from "./void-quiz";
 
 const LESSON = LESSONS.find((l) => l.id === ODDS_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
@@ -499,6 +502,61 @@ describe("설명 글의 수", () => {
     expect(l.unseen).toHaveLength(12);
     expect(l.unseen).toContain("HK");
     expect(l.voids).toEqual([]);
+  });
+
+  it("설명과 문제의 판에는 남은 조커가 누구에게 없는지 드러난 것이 없다", () => {
+    const scenes = [
+      ...Object.values(ODDS_EXAMPLES).map((game) => sceneOf(game)),
+      ...QUIZZES.flatMap((q) => q.data.scene ?? []),
+    ];
+    const held = scenes.filter((s) => layoutOf(s).unseen.includes("JK"));
+    expect(held.length).toBeGreaterThan(0);
+    for (const scene of held) {
+      expect(jokerDenials(scene).filter((d) => d.seat !== ME)).toEqual([]);
+      expect(callerOf(scene, "JK")).toEqual([]);
+    }
+  });
+
+  it("칸 수만 본다고 풀이한 문제의 판: 못 본 카드에 기루다와 조커가 없고, 못 본 카드가 남은 무늬는 누구에게 없는지 드러나지 않았다", () => {
+    const own = QUIZZES.filter((q) =>
+      q.step.explain.includes("네 사람의 칸 수만 봐요"),
+    );
+    expect(own.map((q) => q.data.concept)).toEqual(["one"]);
+    for (const { data, step } of own) {
+      expect(step.explain).toContain(
+        "못 본 카드에 기루다도 조커도 없고, 남은 무늬가 누구에게 없는지는 아직 몰라요.",
+      );
+      const { unseen, voids } = data.layout;
+      const kiruda = data.scene?.view.goal?.kiruda as Suit;
+      expect(inSuit(unseen, kiruda)).toEqual([]);
+      expect(unseen).not.toContain("JK");
+      // `voids`는 못 본 카드가 남은 무늬만 담는다
+      expect(voids).toEqual([]);
+    }
+  });
+
+  it("없는 무늬 쪽의 판과 문제: 그 무늬가 있을 수 있는 사람에게 못 본 카드가 남은 다른 무늬가 없는지는 드러나지 않았다", () => {
+    // 두 무늬를 견주는 문제는 사람을 빼고 세지 않아 이 조건과 상관없다
+    const own = QUIZZES.filter(
+      ({ data }) => data.concept === "void" && !isCompare(data.asked),
+    );
+    expect(own.length).toBeGreaterThan(0);
+    const boards: [string, Layout, Suit][] = [
+      ["설명", layoutOf(sceneOf(empty)), "D"],
+      ...own.map(({ name, data }): [string, Layout, Suit] => {
+        const { asked } = data;
+        const card = "card" in asked ? asked.card : asked.cards[0];
+        return [name, data.layout, suitOf(card as Card) as Suit];
+      }),
+    ];
+    for (const [name, l, suit] of boards) {
+      const holders = holdersOf(l, suit).map((p) => p.seat);
+      expect(holders.length, name).toBeLessThan(l.seats.length);
+      expect(
+        l.voids.filter((v) => holders.includes(v.seat)),
+        name,
+      ).toEqual([]);
+    }
   });
 
   it("경우 쪽과 바닥 쪽: 늘어놓은 바닥과 조합 수가 맞는다", () => {
