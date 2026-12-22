@@ -485,21 +485,17 @@ export function HeartsTable({
                     </span>
                   )
                 }
+                total={`합 ${plateView.scores[seat] ?? 0}`}
                 extra={
-                  <div className="flex items-center justify-between text-[11px] tabular-nums">
-                    <span
-                      className={cn(
-                        (plateView.takenPoints[seat] ?? 0) > 0
-                          ? "text-red-300"
-                          : "opacity-50",
-                      )}
-                    >
-                      이번 판 {plateView.takenPoints[seat] ?? 0}
-                    </span>
-                    <span className="opacity-70">
-                      합 {plateView.scores[seat] ?? 0}
-                    </span>
-                  </div>
+                  <span
+                    className={cn(
+                      (plateView.takenPoints[seat] ?? 0) > 0
+                        ? "text-red-300"
+                        : "opacity-50",
+                    )}
+                  >
+                    이번 판 {plateView.takenPoints[seat] ?? 0}
+                  </span>
                 }
               />
             );

@@ -92,8 +92,12 @@ export const MY_PLATE_MIN_W = 100;
 export const MY_PLATE_LOW_H = 30;
 /** 7명이 좁은 화면에서 할 때처럼 그 높이도 없을 때. 두 줄이 간신히 들어가는 높이다 */
 const MY_PLATE_LOWEST_H = 26;
-/** 이 높이보다 낮으면 자리 판을 한 줄로 줄여 그린다 */
+/** 이 높이보다 낮으면 자리 판의 점수 카드 줄을 접어 「점수 N장」으로 그린다 */
 export const PLATE_COMPACT_H = 58;
+/** 이 폭보다 좁으면 이름 옆에 「프렌드」·「선」이 함께 들지 않아 자리 판이 「주공」·「프렌드」를 제 줄에 둔다 */
+export const PLATE_INLINE_TAG_W = 118;
+/** 자리 판끼리 겹칠 때 폭보다 먼저 낮춰 보는 높이. 좁은 판의 네 줄(이름·장수·표시·점수)이 들어간다 */
+const PLATE_LOWER_H = [60, 56, 51, 46];
 
 /** 뒷면 부채가 자리 판 끝에서 판 쪽으로 나오는 길이(카드 높이 배): 가운데 0.22 + 반 장 */
 export const FAN_PEEK = 0.72;
@@ -203,8 +207,14 @@ export function computeLayout(input: LayoutInput): Layout {
     ? { x: table.x + table.w / 2, y: table.y + table.h * 0.27 }
     : { x: table.x + table.w / 2, y: table.y + table.h / 2 };
 
+  // 겹치면 글이 들어가는 폭을 지키려고 높이부터 낮춘다(320px 화면의 7명). 그래도 겹치면 폭도 줄인다.
+  const lower =
+    input.plate || floorBoard
+      ? []
+      : PLATE_LOWER_H.filter((h) => h < plate.h).map((h) => ({ ...plate, h }));
+
   let seats: SeatLayout[] = [];
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 4 + lower.length; attempt++) {
     const Rx = table.w / 2 - plate.w / 2;
     const Ry = portrait ? table.h * 0.23 : table.h / 2 - plate.h / 2;
     seats = angles.map((angle, offset) => {
@@ -238,7 +248,10 @@ export function computeLayout(input: LayoutInput): Layout {
       others.some((b, j) => i < j && rectsOverlap(a, b)),
     );
     if (!overlapping) break;
-    plate = { w: plate.w * 0.85, h: Math.max(PLATE_MIN_H, plate.h * 0.9) };
+    plate = lower[attempt] ?? {
+      w: plate.w * 0.85,
+      h: Math.max(PLATE_MIN_H, plate.h * 0.9),
+    };
   }
 
   // 위쪽 자리 판 아래로 나온 뒷면 부채(fanSlot: 카드 가운데가 판 끝에서 0.22장 아래)
