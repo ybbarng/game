@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
+import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import { LESSONS } from "./lessons";
 import {
   answerSpreadFaults,
@@ -60,13 +61,13 @@ const rich = (scene: ScoreScene): ScoreScene => ({
 const dueOf = (scene: ScoreScene, seat: number) =>
   Math.abs((engine(rich(scene)).money[seat] as number) - 10_000);
 
-function engine(scene: ScoreScene) {
+function engine(scene: ScoreScene, rules = RULES) {
   // 여당이 딴 점수 카드는 모두 주공이, 나머지는 야당 한 사람이 딴 것으로 둔다(편마다 더한 값만 쓴다)
   const other = SEATS.findIndex(
     (_, s) => s !== scene.declarer && s !== scene.friend,
   );
   return scoreRound({
-    rules: RULES,
+    rules,
     goal: scene.goal,
     players: SEATS.map((_, s) => s),
     declarer: scene.declarer,
@@ -126,6 +127,8 @@ describe("정답", () => {
       [166, 166, 1, 1, 166],
     ];
     let checked = 0;
+    // 판이 3천 개가 넘어 하나씩 `expect`하지 않고 어긋난 판만 모아 견준다
+    const wrong: { scene: ScoreScene; got: number[]; right: unknown }[] = [];
     for (const kiruda of ["H", "NT"] as const)
       for (let score = 13; score <= 20; score++)
         for (let points = 0; points <= 20; points++)
@@ -142,9 +145,12 @@ describe("정답", () => {
                 (_, seat) =>
                   (scoreValue(scene, { kind: "left", seat }) as number) / COIN,
               );
-              expect(got, JSON.stringify(scene)).toEqual(engine(scene).money);
+              const right = engine(scene).money;
+              if (got.some((m, s) => m !== right[s]))
+                wrong.push({ scene, got, right });
               checked++;
             }
+    expect(wrong.slice(0, 3)).toEqual([]);
     expect(checked).toBe(2 * 8 * 21 * 2 * 5);
   });
 
@@ -292,7 +298,14 @@ describe("물음과 설명의 수", () => {
   );
 
   it("설명 예의 점수와 돈은 엔진 값이다", () => {
-    const { low, high, lost, poor, poorRuling } = SCORE_EXAMPLES;
+    const { low, high, lost, poor, poorRuling, uneven } = SCORE_EXAMPLES;
+    // 100을 셋이 나누면 앞의 둘이 30씩, 마지막이 40을 덜 받는다
+    const due = dueOf(uneven, 0) * 10;
+    expect(
+      [0, 1, 4].map(
+        (s) => due - (engineValue(uneven, { kind: "gain", seat: s }) as number),
+      ),
+    ).toEqual([30, 30, 40]);
     expect([low, high, lost].map((s) => engine(s).base)).toEqual([7, 10, 2]);
     const gain = (scene: ScoreScene, seat: number) =>
       engineValue(scene, { kind: "gain", seat });
@@ -310,9 +323,26 @@ describe("물음과 설명의 수", () => {
       "= 2점",
       "140이 아니라 100을 받고 프렌드는 70을",
       "40씩 덜 받아서 30을",
+      "못 낸 돈이 100이라",
+      "두 사람이 30씩 덜 받고 나머지 40은 마지막 야당이",
       "28점을 받고, 지면 28점을",
     ])
       expect(text).toContain(said);
+  });
+
+  it("백런이라고 부른 예와 문제는 백런을 2배로 하는 옵션에서 2배가 되는 판이다", () => {
+    const rules = { ...RULES, doubleForReverseRun: true };
+    const scenes = [
+      SCORE_EXAMPLES.reverse,
+      ...QUIZZES.filter((q) => q.data.concept === "reverse").map(
+        (q) => q.data.scene,
+      ),
+    ];
+    expect(scenes).toHaveLength(2);
+    for (const scene of scenes) {
+      expect(engine(scene).moved).toBe(engine(scene).base);
+      expect(engine(scene, rules).moved).toBe(engine(scene).base * 2);
+    }
   });
 
   it("바로 앞 설명 예의 답을 베껴서는 맞지 않는다", () => {
@@ -363,6 +393,14 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     expect(problems).toHaveLength(QUIZZES.length);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  it("물음 앞 도움 문장만 보고는 답을 좁히지 못한다", () => {
+    const groups = asideGroups(
+      LESSON?.steps ?? [],
+      (step) => SCORE_STEP_DATA.get(step)?.asked.kind,
+    );
+    expect(asideShortcutFaults(groups)).toEqual([]);
   });
 
   it("셋 넘는 묶음마다 정답 순위(가장 작은 수·가운데·가장 큰 수)만으로 3분의 2 넘게 맞히지 못한다", () => {

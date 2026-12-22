@@ -246,6 +246,7 @@ export const SCORE_WRONG = {
   "모자라면 내지 않는다": (s, a) => (s.money?.[seatOf(a)] ?? START) * COIN,
   "못 낸 돈을 주공과 프렌드가 반씩 떠안는다": (s) =>
     (each(s) * 2 - shortOf(s) / 2) * COIN,
+  "못 낸 돈을 야당 셋이 나눈다": (s) => (each(s) - shortOf(s) / 3) * COIN,
   "못 낸 돈을 묻는 사람이 다 떠안는다": (s) => (each(s) - shortOf(s)) * COIN,
 } as const satisfies Record<
   string,
