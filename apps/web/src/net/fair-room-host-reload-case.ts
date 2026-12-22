@@ -1,5 +1,5 @@
 /**
- * 방장 새로고침 시험 본문(5마·6마). 두 경우가 각각 오래 걸려 파일을 나눠 동시에 돈다
+ * 방장 새로고침 시험 본문(3마·6마). 두 경우가 각각 오래 걸려 파일을 나눠 동시에 돈다
  * (fair-room-host-reload.test.ts, fair-room-host-reload-six.test.ts)
  */
 import { heuristicBot } from "@game/mighty-ai";
@@ -48,7 +48,7 @@ export const HOST_RELOAD_TITLE =
  * 섞기 증명을 내고 서로 확인하는 일만 늘어난다(참가자 여럿이 서로 확인하는 것은 5마 참가자 새로고침의 셋, 부정의 둘)
  */
 export async function hostReloadCase(
-  preset: "standard5" | "standard6",
+  preset: "standard3" | "standard6",
   guestCount: number,
   points: readonly number[],
   rounds: number,
@@ -80,9 +80,10 @@ export async function hostReloadCase(
     await new Promise((resolve) => setTimeout(resolve, 0));
     const restore = store.load();
     expect(restore?.saved.match).not.toBeNull();
+    // 새 방장에는 다른 시험 난수를 준다. 같은 난수면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
     current = new HostRoom({
       transport: net.join(`host${k + 1}`),
-      ...hostOptions(rules, clock, tab.store, random),
+      ...hostOptions(rules, clock, tab.store, random.child("reloaded")),
       ...(restore ? { restore } : {}),
     });
     current.onIncident((n) => incidents.push(n));

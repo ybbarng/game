@@ -156,7 +156,8 @@ async function nyrongppongReloadScenario(): Promise<void> {
     secret: old.secret,
     fairStore: (old as unknown as { fairStore: never }).fairStore,
     clock,
-    testRandom: guestRandom(random, 0),
+    // 다른 시험 난수를 준다. 같은 난수면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다(방장도 같다)
+    testRandom: guestRandom(random.child("reloaded"), 0),
   });
   fresh.on("incident", (n) => incidents.push(n as never));
   // 새로고침 전 참가자 객체의 알림(방장이 기록 없이 나갔다)은 보지 않는다.
@@ -211,7 +212,7 @@ async function nyrongppongReloadScenario(): Promise<void> {
       ...options,
       clock,
       store: reloadTab(store).store,
-      random,
+      random: random.child("reloaded"),
     }),
     ...(restore ? { restore } : {}),
   } as never) as AnyHost;

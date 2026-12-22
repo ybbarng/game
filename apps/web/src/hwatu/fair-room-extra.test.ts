@@ -79,7 +79,8 @@ describe("화투 암호화방: 새로고침과 끊긴 사람", () => {
           botLevel: 1,
           clock,
           store: currentTab.store,
-          random,
+          // 같은 난수면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 통과한다
+          random: random.child("reloaded"),
         }),
         ...(restore ? { restore } : {}),
       } as never) as AnyHost;
