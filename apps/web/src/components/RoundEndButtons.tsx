@@ -9,8 +9,8 @@ const PRIMARY = "rounded-xl bg-amber-300 px-4 py-2 font-semibold text-black";
 const SECONDARY = "rounded-xl border border-white/10 bg-black/35 px-4 py-2";
 
 /**
- * 결과 패널(`Panel`) 안에 둘 때: 패널 단추(`ActionButton`)와 같은 모양.
- * 폭 320px 패널에서는 단추 셋이 줄을 꽉 채워 글꼴이 넓은 기기에서 두 줄로 갈리므로 여백과 글자를 줄인다
+ * 결과 패널(`Panel`) 안에 둘 때(마이티·하트·원카드). 폭 360px부터는 패널 단추(`ActionButton`)와 같은 크기다.
+ * 그보다 좁으면 단추 셋이 줄을 꽉 채워 글꼴이 넓은 기기에서 두 줄로 갈리므로 여백과 글자를 줄인다
  */
 export const PANEL_BUTTONS = {
   primaryClass:
