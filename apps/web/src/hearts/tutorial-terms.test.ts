@@ -36,6 +36,11 @@ const TERMS: OrderedTerm[] = [
     use: /선을 (다시 |바로 )?넘|선부터 넘|선이 (다시 |바로 )?넘/,
     define: /\*\*선을 넘긴다\*\*고/,
   },
+  // 확률 단원(odds-lessons.ts)
+  { term: "확률", use: /확률/, define: /나타낸 것이 \*\*확률\*\*이에요/ },
+  { term: "칸", use: /\d칸|칸(이|은|에|을|의|도)/, define: /\*\*칸\*\*이라고/ },
+  { term: "조합", use: /조합/, define: /\*\*조합\*\*이라고/ },
+  { term: "퀸 사냥", use: /퀸 사냥/, define: /\*\*퀸 사냥\*\*이라고/ },
 ];
 
 termOrderSuite("하트", HEARTS_LESSONS, TERMS);

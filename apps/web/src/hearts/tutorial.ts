@@ -14,6 +14,7 @@ import { heartsCountLesson } from "./count-lessons";
 import { heartsEndgameLesson } from "./endgame-lessons";
 import { LEAD_QUIZZES } from "./lead-quiz";
 import { heartsMoonStopLesson } from "./moon-stop-lessons";
+import { heartsOddsLesson } from "./odds-lessons";
 import { optionLesson } from "./option-lessons";
 import { GIVER_PROBLEM, RECEIVED_PROBLEM, ROUND_PROBLEMS } from "./pass-quiz";
 import { moonLesson, shareQuizzes } from "./score-lessons";
@@ -345,6 +346,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
   optionLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
+  heartsOddsLesson(),
   heartsEndgameLesson(),
   heartsMoonStopLesson(),
 ];
