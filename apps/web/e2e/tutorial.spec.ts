@@ -10,6 +10,8 @@ import {
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
+import type { Lesson } from "../src/tutorial/lessons";
+import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
 import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
 
@@ -72,7 +74,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await page.clock.install();
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await expect(page.getByText("0/11")).toBeVisible();
+  await expect(page.getByText("0/12")).toBeVisible();
 
   // 1단원: 설명 세 쪽과 퀴즈 두 개. 위쪽 막대는 다섯 쪽 가운데 지금 쪽만큼 찬다
   await page.getByRole("button", { name: /마이티는 어떤 게임/ }).click();
@@ -90,7 +92,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("1/11")).toBeVisible();
+  await expect(page.getByText("1/12")).toBeVisible();
 
   // 2단원: 틀리면 다시 풀고, 미션은 실패하면 다시 한다.
   await page.getByRole("button", { name: /턴 이기기/ }).click();
@@ -133,7 +135,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("2/11")).toBeVisible();
+  await expect(page.getByText("2/12")).toBeVisible();
 });
 
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
@@ -160,17 +162,23 @@ async function recordFits(page: Page, what: string) {
   expect(spilled, what).toEqual([]);
 }
 
-test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 열네 문제를 풀어 단원을 마친다", async ({
-  page,
-}, info) => {
+/** 무늬 뒤 줄바꿈을 잴 문단: 쪽 제목과 그 문단에만 있는 글(단원마다 하나씩) */
+const SUIT_LINES: Record<string, string> = {
+  "마이티·조커·조커콜 카드": "예요. 조커콜 카드는",
+  "마이티가 없는 사람": "이 판을 볼게요.",
+};
+
+/** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다. 휴대폰은 가장 좁은 폭(320px)으로 본다 */
+async function finishRecordLesson(page: Page, project: string, lesson: Lesson) {
   await prepare(page);
-  if (info.project.name === "phone-portrait")
+  if (project === "phone-portrait")
     await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await page.getByRole("button", { name: /남은 카드 세기/ }).click();
+  await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
+  const firstQuiz = lesson.steps.findIndex((s) => s.kind === "quiz");
   let suitsChecked = 0;
-  for (const [i, step] of countLesson().steps.entries()) {
+  for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
     await recordFits(page, what);
@@ -188,16 +196,17 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
             .filter(Boolean);
         expect(pieces(lineWords), what).toEqual(pieces(words));
       }
-      // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬 조건이 나오는 쪽에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
-      if (step.title === "마이티·조커·조커콜 카드") {
-        const line = page.locator("main p", { hasText: "예요. 조커콜 카드는" });
+      // 무늬 그림과 뒤 끗수·조사가 갈리는지는 무늬가 많은 문단에서 폭을 1px씩 바꿔 잰다(「◆ / A예요」)
+      const suitText = SUIT_LINES[step.title];
+      if (suitText) {
+        const line = page.locator("main p", { hasText: suitText });
         const suits = await suitSplits(line, everyPixel(120, 320));
         suitsChecked += suits.checked;
         expect(suits.split).toEqual([]);
       }
     }
     await page.screenshot({
-      path: `test-results/count-${String(i + 1).padStart(2, "0")}-${info.project.name}.png`,
+      path: `test-results/${lesson.id}-${String(i + 1).padStart(2, "0")}-${project}.png`,
       fullPage: true,
     });
     if (step.kind === "quiz") {
@@ -209,9 +218,9 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
         .click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
       await recordFits(page, `${what} 풀이`);
-      if (i === 2)
+      if (i === firstQuiz)
         await page.screenshot({
-          path: `test-results/count-solved-${info.project.name}.png`,
+          path: `test-results/${lesson.id}-solved-${project}.png`,
           fullPage: true,
         });
     }
@@ -219,7 +228,14 @@ test("중급 「남은 카드 세기」: 지난 턴 기록 표가 좁은 휴대�
   }
   expect(suitsChecked, "무늬 줄바꿈을 잰 자리").toBeGreaterThan(0);
   await expect(page.getByText("단원 완료!")).toBeVisible();
-});
+}
+
+for (const lesson of [countLesson(), voidLesson()])
+  test(`중급 「${lesson.title}」: 지난 턴 기록 표가 좁은 휴대폰에서도 칸 안에 들고, 문제를 모두 풀어 단원을 마친다`, async ({
+    page,
+  }, info) => {
+    await finishRecordLesson(page, info.project.name, lesson);
+  });
 
 /** 묻기 차례: 고른 카드 3장을 누르고 확정한다 */
 async function bury(page: Page, cards: readonly string[]) {
