@@ -16,6 +16,7 @@ import { SAFE_P4 } from "../safe-area";
 import { TermAside } from "../TermHint";
 import type { TutorialKit } from "./kit";
 import { lessonProgress } from "./lesson-progress";
+import { NumberTable } from "./NumberTable";
 import { RichText } from "./RichText";
 import { TrickRecordTable } from "./TrickRecordTable";
 
@@ -219,6 +220,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 <Scene scenario={step.scene} />
               )}
               {step.record && <TrickRecordTable record={step.record} />}
+              {step.table && <NumberTable table={step.table} />}
               {step.terms && step.terms.length > 0 && (
                 <dl className="flex flex-col gap-1.5 rounded-2xl bg-white/5 p-3 text-sm">
                   {step.terms.map((id) => {
@@ -252,6 +254,7 @@ export function LessonPlayer<View, Event, Scenario, Action>({
                 <Scene scenario={step.scene} />
               )}
               {step.record && <TrickRecordTable record={step.record} />}
+              {step.table && <NumberTable table={step.table} />}
               <div className="flex flex-col gap-2">
                 {shownOrder(step.options.length).map((i) => {
                   const option = step.options[i] as string;
