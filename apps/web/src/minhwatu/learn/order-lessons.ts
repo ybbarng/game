@@ -14,7 +14,7 @@ import { TAGS } from "@/hwatu/learn/card-quiz";
 import { about } from "@/hwatu/learn/count-core";
 import { copula, obj, ro, topic, wa } from "@/lib/josa";
 
-import BENCH from "./order-bench.json";
+import BENCH from "./order-bench.json" with { type: "json" };
 import { type OrderFact, orderFact, toldOrder } from "./order-facts";
 import {
   FULL,

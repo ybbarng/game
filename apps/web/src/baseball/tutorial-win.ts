@@ -21,7 +21,7 @@ import {
   GROUP_DEFINITION,
   groupsText,
 } from "./tutorial-questions";
-import WIN_RECORD from "./win-bench.json";
+import WIN_RECORD from "./win-bench.json" with { type: "json" };
 import {
   CHANCES_OF,
   solveWin,

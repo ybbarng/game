@@ -24,7 +24,7 @@ import {
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
-import BENCH from "./completion-bench.json";
+import BENCH from "./completion-bench.json" with { type: "json" };
 import { money, seatLabel } from "./format";
 import type { GalaxyLesson } from "./tutorial";
 import {

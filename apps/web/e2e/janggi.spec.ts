@@ -13,9 +13,11 @@ import {
 import { OPENING_LINE_MOVES } from "../src/janggi/opening-line";
 import { planText } from "../src/janggi/plan-text";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "../src/janggi/puzzles";
+import { JANGGI_LESSONS } from "../src/janggi/tutorial";
 import { useTestSpeed } from "./fast";
 import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { NO_PHONE_LANDSCAPE } from "./projects";
+import { setSize } from "./set-size";
 import {
   expect,
   type Locator,
@@ -25,6 +27,10 @@ import {
   test,
 } from "./test";
 import { closeBracketSplits, everyPixel, overflowingGlue } from "./word-wrap";
+
+/** 이름이 `title`인 문제 묶음의 문제 수 */
+const puzzleCount = (title: string) =>
+  setSize(JANGGI_PUZZLE_SETS, title, (s) => s.puzzles);
 
 /** 판 크기와 가장자리 여백(JanggiBoard의 PAD) */
 const PAD = 0.62;
@@ -165,7 +171,7 @@ test(
     const touch = info.project.name.startsWith("phone");
     await page.goto("/janggi");
     await page.getByRole("button", { name: /장기 배우기/ }).click();
-    await expect(page.getByText("0/13")).toBeVisible();
+    await expect(page.getByText(`0/${JANGGI_LESSONS.length}`)).toBeVisible();
     await page.getByRole("button", { name: /장기는 어떤 게임/ }).click();
     await expect(board(page)).toBeVisible();
     for (let i = 0; i < 2; i++)
@@ -899,7 +905,8 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
   await page.getByRole("button", { name: /장기 배우기/ }).click();
   await page.getByRole("button", { name: /수 배우기/ }).click();
   const mate1 = page.getByRole("region", { name: "한 수 외통" });
-  await expect(mate1.getByText("0/13")).toBeVisible();
+  const total = puzzleCount("한 수 외통");
+  await expect(mate1.getByText(`0/${total}`)).toBeVisible();
   await mate1.getByRole("button", { name: "풀기 시작" }).click();
   await expect(page.getByRole("status")).toHaveText("한 수로 외통을 만드세요.");
 
@@ -920,9 +927,9 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
   await expect(page.getByText(/차를 44로: 장군!/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("janggi-puzzle.png") });
   await page.getByRole("button", { name: "다음 문제" }).click();
-  await expect(page.getByText("한 수 외통 2/13")).toBeVisible();
+  await expect(page.getByText(`한 수 외통 2/${total}`)).toBeVisible();
   await page.getByRole("button", { name: "← 목록" }).click();
-  await expect(mate1.getByText("1/13")).toBeVisible();
+  await expect(mate1.getByText(`1/${total}`)).toBeVisible();
   await expect(
     mate1.getByRole("button", { name: "한 수 외통 1번 (풂)" }),
   ).toBeVisible();
@@ -944,7 +951,8 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
 
   // 막으며 장군 되받기: 궁을 비키는 풀기는 틀리고, 마 66 → 54로 포가 넘을 기물을 둘로 만들며 한의 궁에 장군을 부른다.
   const counter = page.getByRole("region", { name: "막으며 장군 되받기" });
-  await expect(counter.getByText("0/10")).toBeVisible();
+  const counterTotal = puzzleCount("막으며 장군 되받기");
+  await expect(counter.getByText(`0/${counterTotal}`)).toBeVisible();
   await counter.getByRole("button", { name: "풀기 시작" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "장군을 막으면서 한의 궁에 장군을 부르세요.",
@@ -968,7 +976,7 @@ test("장기 수 배우기: 외통 문제를 틀렸다 다시 풀고, 진행이 
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("janggi-counter-solved.png") });
   await page.getByRole("button", { name: "← 목록" }).click();
-  await expect(counter.getByText("1/10")).toBeVisible();
+  await expect(counter.getByText(`1/${counterTotal}`)).toBeVisible();
 
   // 두 수 외통: 첫 수 뒤 한이 받고, 다시 내 차례가 온다.
   const mate2 = page.getByRole("region", { name: "두 수 외통" });
@@ -993,7 +1001,8 @@ test(
     await page.getByRole("button", { name: /장기 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const cannon = page.getByRole("region", { name: "포 길 열기" });
-    await expect(cannon.getByText("0/10")).toBeVisible();
+    const total = puzzleCount("포 길 열기");
+    await expect(cannon.getByText(`0/${total}`)).toBeVisible();
     await cannon.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "포 길을 열어 큰 기물을 노리세요.",
@@ -1018,7 +1027,7 @@ test(
     await expect(page.getByText(/졸이 다리가 되어/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("janggi-cannon.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(cannon.getByText("1/10")).toBeVisible();
+    await expect(cannon.getByText(`1/${total}`)).toBeVisible();
 
     // 멱 막기: 포를 23으로 옮겨 상의 멱을 막는다.
     await page
@@ -1129,7 +1138,8 @@ test(
 
     // 차 둘로 외통 1번: 방법과 다른 수(2번 가로줄을 막던 차를 옮김)는 틀리고, 다른 차를 1번 가로줄로 올리면 외통이다.
     const rooks = page.getByRole("region", { name: "차 둘로 외통" });
-    await expect(rooks.getByText("0/5")).toBeVisible();
+    const total = puzzleCount("차 둘로 외통");
+    await expect(rooks.getByText(`0/${total}`)).toBeVisible();
     await rooks.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "차 둘로 외통을 만드세요.",
@@ -1154,7 +1164,7 @@ test(
     await expect(page.getByRole("status")).toHaveText("외통!");
     await page.screenshot({ path: info.outputPath("janggi-rooks.png") });
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(rooks.getByText("2/5")).toBeVisible();
+    await expect(rooks.getByText(`2/${total}`)).toBeVisible();
   },
 );
 
@@ -1214,7 +1224,8 @@ test(
     const set = page.getByRole("region", {
       name: "남은 기물로 외통할 수 있나",
     });
-    await expect(set.getByText("0/21")).toBeVisible();
+    const total = puzzleCount("남은 기물로 외통할 수 있나");
+    await expect(set.getByText(`0/${total}`)).toBeVisible();
     await set.scrollIntoViewIfNeeded();
     await shot("list");
     await set.getByRole("button", { name: "풀기 시작" }).click();
@@ -1280,7 +1291,7 @@ test(
 
     // 열셋째 연습(마와 졸): 졸을 54↔53으로 오가면 여섯째 수는 한이 받으면 같은 판이 세 번이라 틀린 수다
     await page.getByRole("button", { name: "← 목록" }).click();
-    await expect(set.getByText("1/21")).toBeVisible();
+    await expect(set.getByText(`1/${total}`)).toBeVisible();
     await set
       .getByRole("button", { name: "남은 기물로 외통할 수 있나 13번" })
       .click();
@@ -1342,7 +1353,9 @@ test(
     await page.getByRole("button", { name: /장기 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const escapeSet = page.getByRole("region", { name: "장군 풀기" });
-    await expect(escapeSet.getByText("0/15")).toBeVisible();
+    await expect(
+      escapeSet.getByText(`0/${puzzleCount("장군 풀기")}`),
+    ).toBeVisible();
     await escapeSet.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "장군을 손해 없이 푸세요.",
@@ -1377,7 +1390,9 @@ test(
     await page.getByRole("button", { name: /장기 배우기/ }).click();
     await page.getByRole("button", { name: /수 배우기/ }).click();
     const defendSet = page.getByRole("region", { name: "잡힐 기물 지키기" });
-    await expect(defendSet.getByText("0/10")).toBeVisible();
+    await expect(
+      defendSet.getByText(`0/${puzzleCount("잡힐 기물 지키기")}`),
+    ).toBeVisible();
     await defendSet.getByRole("button", { name: "풀기 시작" }).click();
     await expect(page.getByRole("status")).toHaveText(
       "노림을 받는 기물을 지키세요.",

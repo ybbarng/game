@@ -1,7 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
+import { COURSE_LINES } from "../src/cube/nav/course-lines";
 import { ONLY_DESKTOP } from "./projects";
 import { expect, realFrames, test } from "./test";
 import { lineSlack, renderedLines, renderedLinesAll } from "./word-wrap";
+
+/** 강의 하나의 강 id */
+function lessonIds(courseId: string): string[] {
+  const course = COURSE_LINES.find((c) => c.id === courseId);
+  if (!course) throw new Error(`없는 강의: ${courseId}`);
+  return course.lessons.map((l) => l.id);
+}
+
+/** 강의 하나의 강 수(카드 진도 「마친 강/강 수」의 뒤쪽) */
+const lessonCount = (courseId: string) => lessonIds(courseId).length;
 
 /**
  * 해법 배우기(/cube/methods)의 해법 카드와 지도(docs/47 16-30). 첫 모습은 해법 카드 세로, 「전체 보기」는 지도,
@@ -123,23 +134,31 @@ test("해법 배우기 첫 모습: 해법 카드가 초보자 → 고급 차례�
   ]);
   const crossF2l = page.locator('[data-card-course="333-cross-f2l"]');
   await expect(crossF2l).toContainText("3×3 십자와 F2L");
-  // 십자 강 넷 + F2L 짝 + F2L 갈래 강 넷(docs/47 16-87)
-  await expect(crossF2l.locator("[data-card-progress]")).toHaveText("0/9강");
+  await expect(crossF2l.locator("[data-card-progress]")).toHaveText(
+    `0/${lessonCount("333-cross-f2l")}강`,
+  );
   // 시안 고르기 단추·견본 기록은 없다
   await expect(page.getByRole("button", { name: "견본 기록" })).toHaveCount(0);
   // 강의 목록은 따로 없고(2026-11-29 사용자), 진도 숫자는 카드에 값만(마친 강 / 강 수), 지도 자료가 없는 블라인드는
   // 띠 없는 카드로 해법 카드 다음에
   await expect(page.locator("[data-course]")).toHaveCount(0);
   await expect(page.locator("[data-lesson]")).toHaveCount(0);
-  // 십자·F2L 강은 3×3 십자와 F2L 강의로 옮겨 21에서 19(docs/47 16-86)
-  await expect(cfop.locator("[data-card-progress]")).toHaveText("0/19강");
+  // 십자·F2L 강은 3×3 십자와 F2L 강의에 있어 세지 않는다(docs/47 16-86). 같은 강의의 1LLL 강은 1LLL 카드가 센다
+  const cfopLessons = lessonIds("cfop").filter(
+    (id) => !id.startsWith("cfop-1lll-"),
+  );
+  await expect(cfop.locator("[data-card-progress]")).toHaveText(
+    `0/${cfopLessons.length}강`,
+  );
   // 아직 한 강도 열지 않았으면 어느 해법부터 할지 한 줄(2026-12-05 처음 온 사람 점검)
   await expect(page.locator("[data-learn-start]")).toHaveText(
     "큐브를 처음 맞춰 본다면 처음 맞추기부터 해요.",
   );
   const bld = page.locator('[data-card-course="bld-op"]');
   await expect(bld).toContainText("블라인드(올드 포흐만)");
-  await expect(bld.locator("[data-card-progress]")).toHaveText("0/6강");
+  await expect(bld.locator("[data-card-progress]")).toHaveText(
+    `0/${lessonCount("bld-op")}강`,
+  );
   await expect(bld.locator("[data-card-strip]")).toHaveCount(0);
   // 3×3 카드에는 접은 해법이 없다(2026-12-03 마지막 접은 해법 CFOP(1LLL)에 강이 생겨 보통 카드, docs/47 16-73).
   // 그래서 카드 목록의 「다른 해법」 단추도 없다
@@ -399,7 +418,9 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   );
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("0/19강");
+  ).toHaveText(
+    `0/${cfop.all.length - crossLessons.length - f2lLessons.length}강`,
+  );
 
   // 걸음 하나에 강 하나, 「안전한 회전」은 흰 십자가 아니라 맨 앞
   await page.goto("/cube/methods/beginner");
@@ -535,7 +556,7 @@ test("해법 화면: 걸음 줄마다 바로 아래 그 걸음을 배우는 강,
   await expect(page.locator('[data-lesson="222-ortega"]')).toHaveCount(0);
   await expect(
     page.locator("[data-method-screen] [data-card-progress]"),
-  ).toHaveText("0/6강");
+  ).toHaveText(`0/${small.all.length}강`);
 });
 
 test("해법 배우기 첫 화면의 크기 탭마다 카드가 있고, 해법 카드의 주소는 모두 열리며, 강의 카드는 눌러 들어갔다 돌아온다", {

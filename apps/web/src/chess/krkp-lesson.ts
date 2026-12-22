@@ -33,7 +33,7 @@ import { obj, ro, subj } from "@/lib/josa";
 
 import type { EndgamePage, MethodStep } from "./endgame";
 import { rpKingSteps, rpPawnMoves, rpPromotionSquare } from "./krkp-cases";
-import CHECKED from "./krkp-checked.json";
+import CHECKED from "./krkp-checked.json" with { type: "json" };
 import { RP_DRILL_TEXTS, RP_SOURCE } from "./krkp-drills";
 
 /** 단계 이름(수 보기가 보이는 단계 글) */
