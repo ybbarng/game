@@ -311,9 +311,8 @@ describe("지름길: 개념을 쓰지 않는 풀이", () => {
       expect(guessMissesEnough(all.hits, all.total), `${all.hits}`).toBe(true);
       for (const [group, own] of Object.entries(GROUPS)) {
         const { hits, total } = score(own);
-        if (total >= 2) expect(hits, group).toBeLessThan(total);
-        if (total >= 3)
-          expect(guessMissesEnough(hits, total), group).toBe(true);
+        if (total >= 2)
+          expect(guessMissesEnough(hits, total), `${group} ${hits}`).toBe(true);
       }
     },
   );
