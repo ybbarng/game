@@ -31,7 +31,18 @@ const SEED = 1;
  */
 const MY_SECRET = "586";
 
-/** 배우기 실전 단원 미션 판 씨앗(`?seed=`, 미션마다 이 씨앗으로 판을 연다). 고른 까닭은 그 시험의 주석 */
+/**
+ * 온라인 대국의 두 비밀 수. 두 사람 모두 `askFitting`으로 물으면 방장은 참가자 수를 세 번째(123 → 134 → 135), 참가자는
+ * 방장 수를 다섯 번째에 맞힌다. 무작위로 두면 한 판이 한 번에서 여덟 번까지 달라지고, 비기면 한 판을 더 해야 했다
+ */
+const HOST_SECRET = "172";
+const GUEST_SECRET = "135";
+
+/**
+ * 배우기 실전 단원 미션 판 씨앗(`?seed=`, 미션마다 이 씨앗으로 판을 연다. `Math.random`을 덮지 않는다, 고정 규칙 4절).
+ * 씨앗 9면 컴퓨터 비밀은 남은 후보 가운데 가장 작은 수를 차례로 물어 4번째에 맞고, 고수와 한 판은 내가 선공이라 내 비밀
+ * 586으로 같은 풀이를 하면 4번째에 맞혀 이긴다(2026-12-13 단위 시험과 같은 LocalMatch로 씨앗 1~60을 두어 고름)
+ */
 const LEARN_SEED = 9;
 
 const status = (page: Page) => page.getByRole("status").first();
@@ -166,18 +177,6 @@ async function chooseSecret(page: Page, secret: string): Promise<void> {
     page.getByRole("img", { name: `넣은 수 ${secret}` }),
   ).toBeVisible();
   await page.getByRole("button", { name: "이 수로 정하기" }).click();
-}
-
-/** 비밀 수 정하기: 무작위를 눌러 정한다. 정한 수를 돌려준다 */
-async function chooseRandomSecret(page: Page): Promise<string> {
-  await expect(status(page)).toContainText("내 비밀 수를 정하세요");
-  await page.getByRole("button", { name: "무작위" }).click();
-  const label =
-    (await page
-      .getByRole("img", { name: /^넣은 수 \d{3}$/ })
-      .getAttribute("aria-label")) ?? "";
-  await page.getByRole("button", { name: "이 수로 정하기" }).click();
-  return label.replace("넣은 수 ", "");
 }
 
 test.beforeEach(async ({ page, context }) => {
@@ -477,15 +476,28 @@ test(
     await expect(host.getByText("철수")).toBeVisible();
     await host.getByRole("button", { name: "시작하기" }).click();
 
-    await chooseRandomSecret(host);
-    let guestSecret = await chooseRandomSecret(guest);
+    await chooseSecret(host, HOST_SECRET);
+    await chooseSecret(guest, GUEST_SECRET);
     await guest.screenshot({
       path: info.outputPath("baseball-online-guest-start.png"),
     });
 
-    for (let i = 0; i < 400; i++) {
-      if ((await over(host).isVisible()) && (await over(guest).isVisible()))
-        break;
+    /** 물을 차례인가(판이 끝나지 않았고) */
+    const myTurn = async (p: Page) =>
+      /내 차례|마지막 기회/.test((await status(p).textContent()) ?? "") &&
+      !(await over(p).isVisible());
+    const ended = async () =>
+      (await over(host).isVisible()) && (await over(guest).isVisible());
+    // 방장이 세 번째 물음에서 맞히므로 두 사람 물음은 많아야 여섯이다
+    for (let i = 0; i < 6; i++) {
+      await expect
+        .poll(
+          async () =>
+            (await ended()) || (await myTurn(host)) || (await myTurn(guest)),
+          { intervals: [50], timeout: 15_000 },
+        )
+        .toBe(true);
+      if (await ended()) break;
       // 판 끝 전에는 방장 화면에 공개 결과가 없다(참가자 비밀이 보이지 않는다).
       // 판 끝(결과 상자)과 공개 줄을 한 번에 읽어, 그 사이에 판이 끝나도 틀리지 않게 한다.
       const leaked = await host.evaluate(
@@ -494,21 +506,7 @@ test(
           document.querySelector("[data-outcome]") === null,
       );
       expect(leaked).toBe(false);
-      for (const p of [host, guest]) {
-        // 같은 회에 둘 다 맞혀 비기면 판 수에 들지 않아 다음 판을 한다(비밀도 새로 정한다).
-        const next = p.getByRole("button", { name: "다음 판" });
-        if (await next.isVisible()) await next.click();
-        const text = (await status(p).textContent()) ?? "";
-        if (/내 비밀 수를 정하세요/.test(text)) {
-          const secret = await chooseRandomSecret(p);
-          if (p === guest) guestSecret = secret;
-        } else if (
-          /내 차례|마지막 기회/.test(text) &&
-          !(await over(p).isVisible())
-        )
-          await askFitting(p);
-      }
-      await host.waitForTimeout(50);
+      for (const p of [host, guest]) if (await myTurn(p)) await askFitting(p);
     }
     await expect(over(host)).toBeVisible();
     await expect(over(guest)).toBeVisible();
@@ -517,7 +515,7 @@ test(
     await expect(guestSeatReveal).toContainText("약속·답 모두 맞음");
     await expect(
       guestSeatReveal.getByRole("img", {
-        name: guestSecret.split("").join(" "),
+        name: GUEST_SECRET.split("").join(" "),
       }),
     ).toBeVisible();
     await host.screenshot({
@@ -626,93 +624,19 @@ test(
     await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
       timeout: 10_000,
     });
+    // 미션 다음 쪽으로 이어진다. 모든 단원의 모든 쪽과 정답은 lessons-walk.test.tsx가 같은 화면으로 끝까지 넘긴다
     const next = () =>
       page.getByRole("button", { name: "다음", exact: true }).click();
-    /** 퀴즈마다 정답 보기를 누르고 다음으로(답은 tutorial-answers.test.ts가 엔진과 따로 센다) */
-    const answer = async (options: string[], shot?: string) => {
-      for (const [i, option] of options.entries()) {
-        await page.getByRole("button", { name: option, exact: true }).click();
-        await expect(page.getByText("정답이에요!")).toBeVisible();
-        if (shot && i === 0)
-          await page.screenshot({ path: info.outputPath(shot) });
-        await next();
-      }
-    };
-    // 답 아홉 가지: 설명 한 쪽, 답마다 퀴즈(123을 물었을 때 그 답이 나오는 수)
     await next();
     await expect(page.getByText("답은 아홉 가지")).toBeVisible();
     await next();
-    await answer(
-      ["768", "591", "362", "312", "156", "135", "132", "124", "123"],
-      "baseball-learn-nine.png",
-    );
-    // 0을 쓰는 판과 네 자리: 설명 한 쪽, 퀴즈 다섯(답은 tutorial-options.test.ts가 수를 늘어놓아 따로 센다)
-    await expect(page.getByText("0을 쓰는 판과 네 자리")).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath("baseball-learn-options.png"),
-    });
-    await next();
-    await answer(
-      ["720개", "72개", "3,024개", "336개", "3S 1B"],
-      "baseball-learn-options-quiz.png",
-    );
-    await expect(page.getByText("단원 완료!")).toBeVisible();
-    await page.getByRole("button", { name: "단원 목록으로" }).click();
-    await expect(page.getByText("2/5")).toBeVisible();
-
-    // 3단원: 후보 세기 → 둘 중 하나 미션 → 답 두 개 겹쳐 읽기 열두 문제
-    await page.getByRole("button", { name: /후보 좁히기/ }).click();
-    await next();
-    await answer(["2개"]);
-    await page.getByRole("button", { name: "미션 시작" }).click();
-    await enter(page, "386", "물어보기", touch);
-    await expect(page.getByRole("dialog", { name: "미션 성공" })).toBeVisible({
-      timeout: 10_000,
-    });
-    await next();
-    await expect(page.getByText("답 두 개 겹쳐 읽기")).toBeVisible();
-    await next();
-    await answer(
-      ["2개", "2개", "3개", "9개", "6개", "9개"].concat([
-        "1개",
-        "7개",
-        "1개",
-        "4개",
-        "10개",
-        "6개",
-      ]),
-      "baseball-learn-two.png",
-    );
-    // 첫 질문은 무엇이든 같다: 설명 한 쪽, 규칙을 바꾼 첫 질문 뒤 남은 후보 수 퀴즈 둘
-    // (답은 tutorial-first.test.ts가 수를 늘어놓아 엔진 score로 따로 센다)
-    await expect(page.getByText("첫 질문은 무엇이든 같다")).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath("baseball-learn-first.png"),
-    });
-    await next();
-    await answer(["252개", "480개"], "baseball-learn-first-quiz.png");
-    // 좋은 질문은 고르게 나눈다: 설명 한 쪽, 보기 셋 가운데 평균 남는 후보가 가장 작은 수 열다섯
-    // (정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다)
-    await expect(page.getByText("좋은 질문은 고르게 나눈다")).toBeVisible();
-    await page.screenshot({ path: info.outputPath("baseball-learn-even.png") });
-    await next();
-    await answer(
-      ["915", "236", "132", "695", "867", "842", "218", "468"].concat([
-        "584",
-        "945",
-        "317",
-        "185",
-        "461",
-        "985",
-        "352",
-      ]),
-      "baseball-learn-even-quiz.png",
-    );
-    await expect(page.getByText("단원 완료!")).toBeVisible();
+    await page.getByRole("button", { name: "768", exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("baseball-learn-nine.png") });
 
     // 튜토리얼 대국은 이어하기에 남지 않는다.
     await page.goto("/baseball");
-    await expect(page.getByText("3/5 단원 마침")).toBeVisible();
+    await expect(page.getByText("1/5 단원 마침")).toBeVisible();
     await expect(page.getByRole("button", { name: /이어하기/ })).toHaveCount(0);
   },
 );
@@ -754,12 +678,9 @@ async function askCandidate(page: Page, touch: boolean): Promise<boolean> {
 }
 
 test(
-  "숫자야구 배우기 실전: 미션을 마치면 후보 밖의 수 묻기 열 문제와 평균과 최악 여섯 문제, 6번 안에·고수와 한 판 미션이 이어지고 단원을 마친다",
+  "숫자야구 배우기 실전: 처음부터 맞히는 미션을 마치면 후보 밖의 수 묻기로 이어진다",
   { tag: "@only-desktop" },
   async ({ page }, info) => {
-    // 미션 판 씨앗을 주소로 정한다(`Math.random`을 덮지 않는다, 고정 규칙 4절). 씨앗 9면 컴퓨터 비밀은 남은 후보 가운데 가장
-    // 작은 수를 차례로 물어 4번째에 맞고, 고수와 한 판은 내가 선공이라 내 비밀 586으로 같은 풀이를 하면 4번째에 맞혀 이긴다
-    // (2026-12-13 단위 시험과 같은 LocalMatch로 씨앗 1~60을 두어 고름)
     await page.goto(`/baseball?seed=${LEARN_SEED}`);
     await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
     // 단원은 잠그지 않으니 실전부터 바로 연다
@@ -778,50 +699,35 @@ test(
       path: info.outputPath("baseball-learn-outside.png"),
     });
     await next();
-    // 정답은 question-lessons.test.ts가 엔진 답 묶음으로 센다
-    for (const [i, option] of [
-      "741",
-      "721",
-      "517",
-      "946",
-      "486",
-      "857",
-      "162",
-      "254",
-      "621",
-      "285",
-    ].entries()) {
-      await page.getByRole("button", { name: option, exact: true }).click();
-      await expect(page.getByText("정답이에요!")).toBeVisible();
-      if (i === 0)
-        await page.screenshot({
-          path: info.outputPath("baseball-learn-outside-quiz.png"),
-        });
-      await next();
-    }
-    // 평균과 최악: 설명 한 쪽, 보기 셋 가운데 가장 큰 묶음이 가장 작은 수 여섯
-    // (정답은 worst-lessons.test.ts가 비밀 수마다 답을 세어 다시 본다)
-    await expect(page.getByText("평균과 최악")).toBeVisible();
+    await page.getByRole("button", { name: "741", exact: true }).click();
+    await expect(page.getByText("정답이에요!")).toBeVisible();
     await page.screenshot({
-      path: info.outputPath("baseball-learn-worst.png"),
+      path: info.outputPath("baseball-learn-outside-quiz.png"),
     });
-    await next();
-    for (const [i, option] of [
-      "452",
-      "548",
-      "342",
-      "943",
-      "528",
-      "273",
-    ].entries()) {
-      await page.getByRole("button", { name: option, exact: true }).click();
-      await expect(page.getByText("정답이에요!")).toBeVisible();
-      if (i === 0)
-        await page.screenshot({
-          path: info.outputPath("baseball-learn-worst-quiz.png"),
-        });
-      await next();
-    }
+  },
+);
+
+test(
+  "숫자야구 배우기 실전 뒷부분: 남긴 쪽부터 이어 6번 안에·고수와 한 판 미션을 마치면 단원을 마친다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    // 앞의 퀴즈 열여섯은 lessons-walk.test.tsx가 넘긴다. 여기서는 「남은 후보 화면 쓰기」 쪽까지 보다 나간 진행 기록을 두고
+    // 잇는다. 단원에 쪽이 늘거나 줄면 아래 「남은 후보 화면 쓰기」 확인이 실패하니 이 번호를 고친다
+    const SCREEN_PAGE = 20;
+    await page.addInitScript(
+      (resume) =>
+        localStorage.setItem(
+          "baseball-tutorial",
+          JSON.stringify({ state: { completed: [], resume }, version: 0 }),
+        ),
+      { real: SCREEN_PAGE },
+    );
+    await page.goto(`/baseball?seed=${LEARN_SEED}`);
+    await page.getByRole("button", { name: /숫자야구 배우기/ }).click();
+    await page.getByRole("button", { name: /실전/ }).click();
+    const next = () =>
+      page.getByRole("button", { name: "다음", exact: true }).click();
+    const success = page.getByRole("dialog", { name: "미션 성공" });
     // 남은 후보 화면 쓰기: 설명 한 쪽 → 6번 안에 미션. 미션 판에 후보 수와 메모 스위치가 있다
     // (횟수 판정은 tutorial.test.ts가 ③으로 504개를 모두 풀어 본다). 씨앗 9의 비밀은 4번째에 맞는다
     await expect(page.getByText("남은 후보 화면 쓰기")).toBeVisible();
