@@ -90,63 +90,59 @@ function segment(t: string[], scope: KnownScope): AlgChunk[] {
   ];
   for (let j = 1; j <= n; j++) {
     let cur: { cost: number; chunks: AlgChunk[] } | null = null;
-    const offer = (cost: number, chunks: AlgChunk[]) => {
+    // 이기는 후보만 만든다(이름·조사를 고르는 말 만들기가 견주기보다 무겁다). `count`는 만들 덩어리 수
+    const offer = (cost: number, count: number, make: () => AlgChunk[]) => {
       if (
         !cur ||
         cost < cur.cost ||
-        (cost === cur.cost && chunks.length < cur.chunks.length)
+        (cost === cur.cost && count < cur.chunks.length)
       )
-        cur = { cost, chunks };
+        cur = { cost, chunks: make() };
     };
     for (let i = 0; i < j; i++) {
       const prev = best[i];
       if (!prev) continue;
       const s = t.slice(i, j).join(" ");
       const p = j - i >= 3 ? P.get(s) : undefined;
-      if (p) {
-        const name = refName(p.ref);
-        offer(prev.cost + (p.where === "whole" ? 0 : 1), [
-          ...prev.chunks,
-          p.where === "whole"
-            ? {
-                moves: s,
-                kind: "known",
-                ref: p.ref,
-                say: `앞에서 배운 ${copula(name)}.`,
-              }
-            : {
-                moves: s,
-                kind: "part",
-                ref: p.ref,
-                say: `${name}의 ${wa(WHERE[p.where])} 같아요.`,
-              },
-        ]);
-      }
+      const next = prev.chunks.length + 1;
+      if (p)
+        offer(prev.cost + (p.where === "whole" ? 0 : 1), next, () => {
+          const name = refName(p.ref);
+          return [
+            ...prev.chunks,
+            p.where === "whole"
+              ? {
+                  moves: s,
+                  kind: "known",
+                  ref: p.ref,
+                  say: `앞에서 배운 ${copula(name)}.`,
+                }
+              : {
+                  moves: s,
+                  kind: "part",
+                  ref: p.ref,
+                  say: `${name}의 ${wa(WHERE[p.where])} 같아요.`,
+                },
+          ];
+        });
       if (j - i === 1) {
         const m = t[i] as string;
+        const last = prev.chunks[prev.chunks.length - 1];
         if (AUF.has(m))
-          offer(prev.cost + 1, [
+          offer(prev.cost + 1, next, () => [
             ...prev.chunks,
             { moves: m, kind: "auf", say: "윗면을 돌려요." },
           ]);
-        else {
-          const last = prev.chunks[prev.chunks.length - 1];
-          const chunks =
-            last?.kind === "rest"
-              ? [
-                  ...prev.chunks.slice(0, -1),
-                  { ...last, moves: `${last.moves} ${m}` },
-                ]
-              : [
-                  ...prev.chunks,
-                  {
-                    moves: m,
-                    kind: "rest" as const,
-                    say: "앞뒤 덩어리를 잇는 수예요.",
-                  },
-                ];
-          offer(prev.cost + 2, chunks);
-        }
+        else if (last?.kind === "rest")
+          offer(prev.cost + 2, next - 1, () => [
+            ...prev.chunks.slice(0, -1),
+            { ...last, moves: `${last.moves} ${m}` },
+          ]);
+        else
+          offer(prev.cost + 2, next, () => [
+            ...prev.chunks,
+            { moves: m, kind: "rest", say: "앞뒤 덩어리를 잇는 수예요." },
+          ]);
       }
     }
     best[j] = cur as unknown as { cost: number; chunks: AlgChunk[] };
