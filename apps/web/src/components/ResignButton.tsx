@@ -76,19 +76,27 @@ export function ResignConfirm({
 }) {
   return (
     <span
-      className={cn("flex w-full items-center justify-center gap-2", className)}
+      // 좁은 화면에서는 묻는 글이 단추 윗줄로 간다. 단추를 줄이면 「기권하 / 기」로 끊긴다
+      className={cn(
+        "flex w-full flex-wrap items-center justify-center gap-2",
+        className,
+      )}
     >
-      <span className="text-sm text-white/80">정말 기권할까요?</span>
-      <button
-        type="button"
-        onClick={onResign}
-        className="rounded-xl bg-rose-600 px-4 py-2 font-semibold"
-      >
-        기권하기
-      </button>
-      <button type="button" onClick={onKeep} className={keepClassName}>
-        계속하기
-      </button>
+      <span className="whitespace-nowrap text-sm text-white/80">
+        정말 기권할까요?
+      </span>
+      <span className="flex shrink-0 gap-2 whitespace-nowrap">
+        <button
+          type="button"
+          onClick={onResign}
+          className="rounded-xl bg-rose-600 px-4 py-2 font-semibold"
+        >
+          기권하기
+        </button>
+        <button type="button" onClick={onKeep} className={keepClassName}>
+          계속하기
+        </button>
+      </span>
     </span>
   );
 }
