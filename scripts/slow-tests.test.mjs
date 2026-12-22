@@ -322,6 +322,14 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     );
     const r = partialRuns(fixed.body, 25);
     expect(r.slow.map((s) => s.kind)).toEqual(["e2e"]);
+    // 최근 세 번이 모두 빨라져도 그 기록이 남아야 옛 전체 실행 둘만 보고 느리다고 하지 않는다
+    const full = run(
+      r.body,
+      { unit: fast, e2e: slowE2e, selection: { unit: "all", e2e: "all" } },
+      "2026-11-05",
+      KEEP,
+    );
+    expect(full.slow.map((s) => s.kind)).toEqual(["e2e"]);
   });
 
   it("일부 실행이 파일을 많이 재도 본문 크기 때문에 느린 화면 시험 기록을 버리지 않는다", () => {

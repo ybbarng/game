@@ -177,10 +177,7 @@ function retain(runs, items, { keep, window }) {
     for (const r of list.slice(-window)) needed.add(r);
   };
   for (const g of GROUPS) need(runs.filter((r) => isFull(r, g)));
-  for (const [id, item] of tracked) {
-    const recent = runs.filter((r) => measured(r, item)).slice(-window);
-    if (recent.some((r) => r.times[id] != null)) need(recent);
-  }
+  for (const [, item] of tracked) need(runs.filter((r) => measured(r, item)));
   const files = new Set(tracked.map(([, item]) => fileId(item.file)));
   return runs
     .filter((r) => needed.has(r))
