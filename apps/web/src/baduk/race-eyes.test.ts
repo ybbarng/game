@@ -207,7 +207,7 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
   });
 
   it.each(["black", "white", "winner"] as const)(
-    "%s 물음: 앞 문제의 같은 물음 정답만 보고 찍는 풀이가 3분의 2를 넘게 맞히지 못한다",
+    "%s 물음: 앞 문제의 같은 물음 정답만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다",
     (kind) => {
       const asked = eyes
         .flatMap((p) => eyesQuestions(p, list))

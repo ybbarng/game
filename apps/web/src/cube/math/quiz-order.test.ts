@@ -37,7 +37,7 @@ describe("큐브 문제의 화면 정답 자리는 고르고 차례 규칙이 �
     },
   );
 
-  it("세기 단계와 크기 카드: 앞 문제의 정답 글만 보고 찍는 풀이가 3분의 2를 넘게 맞히지 못한다", () => {
+  it("세기 단계와 크기 카드: 앞 문제의 정답 글만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다", () => {
     const groups = [
       ...Object.values(COUNT_PLANS).map((p) => p.steps.map(countChoice)),
       SIZE_QUIZ_SIZES.map((n) => ({

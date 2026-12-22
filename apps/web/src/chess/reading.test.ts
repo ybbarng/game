@@ -90,7 +90,7 @@ describe("판 읽기 묶음", () => {
   });
 
   it.each(READING_SETS.map((s) => [s.id, s] as const))(
-    "%s: 앞 문제의 정답 글(칸 이름)만 보고 찍는 풀이가 3분의 2를 넘게 맞히지 못한다",
+    "%s: 앞 문제의 정답 글(칸 이름)만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다",
     (_, set) => {
       expect(
         neighborGuessFaults(

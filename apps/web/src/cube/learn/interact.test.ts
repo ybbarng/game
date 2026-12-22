@@ -223,7 +223,7 @@ describe("핑거 트릭 손가락 고르기", () => {
     wrist: ["앞 정답 글을 다시 고른다 5.00/5"],
   };
   it.each(FINGER_DRILLS.map((d) => [d.id, d] as const))(
-    "%s: 앞 수의 답만 보고 찍는 풀이가 3분의 2를 넘게 맞히지 못한다(손목 돌리기만 예외)",
+    "%s: 앞 수의 답만 보고 찍는 풀이가 3분의 2 이상 맞히지 못한다(손목 돌리기만 예외)",
     (id, drill) => {
       const moves = drill.alg.split(" ");
       const hands = drill.fingers.split(" ");

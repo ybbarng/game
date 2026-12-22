@@ -77,7 +77,7 @@ export function lessonAnswerSlotSuite(
     });
   });
 
-  describe("앞 문제의 정답 글만 보고 찍는 풀이는 단원마다 3분의 2를 넘게 맞히지 못한다", () => {
+  describe("앞 문제의 정답 글만 보고 찍는 풀이는 단원마다 3분의 2 이상 맞히지 못한다", () => {
     it.each(Object.keys(lists))("%s", (name) => {
       const faults = (lists[name]?.() ?? []).flatMap((l) =>
         neighborGuessFaults(
