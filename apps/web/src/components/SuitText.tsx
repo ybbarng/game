@@ -83,24 +83,56 @@ export function SuitText({
   const style = forced ?? setting;
   if (style !== "outline" && style !== "filled")
     return <>{suitText(text, style)}</>;
+  const pieces = splitSuits(text);
   return (
     <>
-      {splitSuits(text).map((piece, i) =>
-        typeof piece === "string" ? (
+      {pieces.map((piece, i) => {
+        if (typeof piece === "string") {
+          const rank = i > 0 ? leadingRank(piece) : "";
           // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
-          <Fragment key={i}>{piece}</Fragment>
-        ) : (
-          <SuitIcon
+          return <Fragment key={i}>{piece.slice(rank.length)}</Fragment>;
+        }
+        const next = pieces[i + 1];
+        return (
+          <RankedSuit
             // biome-ignore lint/suspicious/noArrayIndexKey: 문구 조각은 순서가 곧 정체다
             key={i}
             suit={piece.suit}
             hollow={style === "outline" && HOLLOW[piece.suit]}
+            rank={typeof next === "string" ? leadingRank(next) : ""}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
+
+/** 무늬 그림과, 있으면 바로 뒤 끗수를 줄바꿈 없는 한 묶음으로 */
+function RankedSuit({
+  suit,
+  hollow,
+  rank,
+}: {
+  suit: Suit;
+  hollow: boolean;
+  rank: string;
+}) {
+  const icon = <SuitIcon suit={suit} hollow={hollow} />;
+  if (!rank) return icon;
+  return (
+    <span className="whitespace-nowrap">
+      {icon}
+      {rank}
+    </span>
+  );
+}
+
+/**
+ * 무늬 바로 뒤에 붙은 끗수나 공약 숫자(「♠A」의 A, 「♥13」의 13). 없으면 빈 글.
+ * 무늬는 그림이라 그 뒤에서 줄이 바뀔 수 있어, 「◆ / A」로 갈리지 않게 무늬와 묶는다
+ */
+const leadingRank = (text: string) =>
+  /^(?:\d+|[JQKA](?![A-Za-z]))/.exec(text)?.[0] ?? "";
 
 /** 무늬 하나만 그린다(기루다 고르기 단추처럼). 좁은 단추라 이름 방식은 첫 글자로 줄인다 */
 export function SuitMark({ suit, style }: { suit: Suit; style?: SuitStyle }) {
