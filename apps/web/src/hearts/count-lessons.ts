@@ -155,9 +155,14 @@ function whereLine(scene: HeartsScene, card: Card): string {
       ? `${led.join("·")}에 ${suitRo(suit)} 시작했지만 ${topic(name)} 나오지 않았어요.`
       : "",
     record.passed
-      ? `내가 ${receiverName(scene)}에게 넘긴 카드는 ${cardList(record.passed)}뿐이라, ${topic(name)} 세 사람 가운데 누구 손에 있는지 알 수 없어요.`
-      : "이번 판은 카드를 넘기지 않아서, 세 사람 가운데 누구 손에 있는지 알 수 없어요.",
+      ? `내가 넘긴 카드는 ${cardList(record.passed)}뿐이에요.`
+      : "이번 판은 카드를 넘기지 않아서 넘긴 기록도 없어요.",
+    "이 표로는 누구 손에 있는지 알 수 없어요.",
   );
+}
+
+function receiverLine(scene: HeartsScene, card: Card): string {
+  return `이번 판은 ${ro(directionLabel(scene.view.direction))} 넘겼어요. 내 왼쪽은 바로 다음 차례인 민준, 맞은편은 서연, 오른쪽은 지호예요. 그래서 ${topic(cardLabel(card))} ${receiverName(scene)} 손에 있어요.`;
 }
 
 function keptLine(scene: HeartsScene): string {
@@ -238,6 +243,8 @@ export function explainOf(scene: HeartsScene, asked: CountAsked): string {
       return keptLine(scene);
     case "where":
       return whereLine(scene, asked.card);
+    case "receiver":
+      return receiverLine(scene, asked.card);
     case "higher":
     case "lower":
       return rankLine(scene, asked.card, asked.kind);
@@ -256,6 +263,8 @@ function questionOf(scene: HeartsScene, asked: CountAsked): string {
       return `내가 넘긴 3장 가운데 아직 ${receiverName(scene)} 손에 있는 것은?`;
     case "where":
       return `${topic(`**${cardLabel(asked.card)}**`)} 어디에 있을까요?`;
+    case "receiver":
+      return `내가 넘긴 ${topic(`**${cardLabel(asked.card)}**`)} 아직 받은 사람 손에 있어요. 누구일까요?`;
     case "higher":
     case "lower":
       return `내 손의 **${cardLabel(asked.card)}**보다 ${asked.kind === "higher" ? "높은" : "낮은"} ${suitCards(suitOf(asked.card) as Suit)} 가운데 아직 못 본 것은?`;
@@ -293,15 +302,16 @@ export const COUNT_PROBLEMS = {
   ],
   passed: [
     problem("leftB", 5, "passed", { kind: "where", card: "DA" }),
-    problem("rightB", 5, "direction", { kind: "where", card: "HA" }),
-    problem("acrossA", 4, "direction", { kind: "where", card: "DQ" }),
+    problem("rightB", 5, "direction", { kind: "receiver", card: "HA" }),
+    problem("acrossA", 4, "direction", { kind: "receiver", card: "DQ" }),
     problem("rightA", 6, "gone", { kind: "where", card: "SK" }),
     problem("leftB", 8, "gone", { kind: "kept" }),
     problem("leftC", 3, "unknown", { kind: "where", card: "CA" }),
     problem("leftA", 5, "passed", { kind: "suit", suit: "S" }),
   ],
   queen: [
-    problem("acrossC", 5, "direction", { kind: "where", card: "SQ" }),
+    problem("acrossC", 5, "direction", { kind: "receiver", card: "SQ" }),
+    problem("leftA", 4, "passed", { kind: "where", card: "SQ" }),
     problem("noneB", 5, "unknown", { kind: "where", card: "SQ" }),
     problem("noneA", 5, "hand", { kind: "where", card: "SQ" }),
     problem("acrossD", 5, "unknown", { kind: "where", card: "SQ" }),
@@ -363,10 +373,11 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "지난 턴 기록 읽기",
       body: [
-        "한 줄이 한 턴이에요. 맨 처음 낸 카드 위에는 「선」이 있고, 그 턴을 먹은 카드에는 노란 테두리가 있어요. 마지막 줄이 다 차지 않았으면 지금 하고 있는 턴이에요.",
+        "한 줄이 한 턴이에요. 맨 처음 낸 카드 위에는 「선」이 있고, 그 턴을 먹은 사람의 카드에는 노란 테두리가 있어요. 마지막 줄이 다 차지 않았으면 지금 하고 있는 턴이에요.",
         "점수 카드인 하트와 ♠Q는 분홍 바탕이에요. 표 아래에는 내 손과 내가 넘긴 카드가, 표 위에는 넘긴 방향이 있어요.",
-        "먹은 카드는 손에 들어가지 않고 옆에 따로 모아 둬요. 그래서 **한 번 나온 카드는 다시 나오지 않아요.**",
-        "나온 적도 없고 내 손에도 없는 카드를 **못 본 카드**라고 할게요. 카드 52장을 네 사람이 모두 나눠 가지니, 못 본 카드는 **모두 다른 세 사람 손에** 있어요.",
+        "네 사람이 둘러앉아 나 → 민준 → 서연 → 지호 차례로 내요. 내 왼쪽은 바로 다음 차례인 **민준**, 맞은편은 **서연**, 오른쪽은 **지호**예요. 이 판은 오른쪽으로 넘겼으니 내가 넘긴 카드는 지호가 받았어요.",
+        "턴을 먹은 사람은 그 턴의 네 장을 손에 넣지 않고 옆에 따로 모아 둬요. 그래서 **한 번 나온 카드는 다시 나오지 않아요.**",
+        "나온 적도 없고 내 손에도 없는 카드를 **못 본 카드**라고 할게요. 내가 넘긴 카드도 아직 나오지 않았으면 못 본 카드예요. 카드 52장을 네 사람이 모두 나눠 가지니, 못 본 카드는 **모두 다른 세 사람 손에** 있어요.",
       ],
       record: early.record,
     },
@@ -385,10 +396,10 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "내가 넘긴 카드",
       body: [
-        "내가 넘긴 3장도 못 본 카드예요. 그런데 다른 못 본 카드와 달리 **누구 손에 있는지 알아요.** 받은 사람이 낼 때까지 그 사람 손에 있어요.",
-        "받은 사람은 넘긴 방향으로 알아요. 표에서 **왼쪽은 민준, 오른쪽은 지호, 맞은편은 서연**이에요.",
+        "내가 넘긴 3장은 아직 나오지 않았으면 **누구 손에 있는지 알아요.** 받은 사람이 낼 때까지 그 사람 손에 있어요.",
+        "받은 사람은 넘긴 방향으로 알아요. 둘러앉은 자리로 봐서 **왼쪽이면 민준, 맞은편이면 서연, 오른쪽이면 지호**예요.",
         `받은 사람이 낸 카드는 빼요. 이 판을 볼게요. ${keptLine(late)}`,
-        "내가 넘기지 않은 카드는 못 봤어도 누구 손에 있는지 몰라요. 넘기지 않는 판에서는 못 본 카드가 모두 그래요.",
+        "내가 넘기지 않은 카드는 넘긴 기록만으로는 누구 손에 있는지 몰라요. 넘기지 않는 판에서는 못 본 카드가 모두 그래요. 누가 어느 무늬를 따라 내지 않았는지 보면 알아낼 때도 있지만, 여기서는 넘긴 기록으로 아는 것만 찾아요.",
       ],
       record: late.record,
     },
@@ -399,7 +410,7 @@ function buildSteps(): Step[] {
       body: [
         "♠Q는 한 장이 13점이라, 나왔는지부터 살펴봐요. 다른 무늬로 시작한 턴에 누가 버렸을 수도 있으니, 스페이드 턴만 보지 않아요.",
         `이 판이 그래요. ${whereLine(late, "SQ")}`,
-        "아직 나오지 않았으면 셋 중 하나예요. 내 손에 있거나, 내가 넘겨서 받은 사람 손에 있거나, 누구 손에 있는지 몰라요.",
+        "아직 나오지 않았으면 내 손과 내가 넘긴 카드를 봐요. 내가 넘겼으면 받은 사람 손에 있어요. 내 손에도 넘긴 카드에도 없으면, 넘긴 기록만으로는 누구 손에 있는지 몰라요.",
         "♠Q가 이미 나왔으면 스페이드 턴을 먹어도 13점을 떠안을 걱정이 없어요. 아직 나오지 않았으면 ♠K와 ♠A를 조심해요.",
       ],
       record: late.record,
@@ -410,8 +421,7 @@ function buildSteps(): Step[] {
       title: "남은 점수",
       body: [
         "한 판의 점수는 하트 13장이 13점, ♠Q가 13점이라 모두 26점이에요. **26에서 나온 점수를 빼면** 남은 점수예요.",
-        "♠Q는 1점이 아니라 13점으로 세요. 지금 하고 있는 턴에 나온 점수 카드도 나온 것이에요.",
-        "내 손에 있는 점수 카드는 빼지 않아요. 아직 나오지 않았으니 누군가 먹을 점수예요.",
+        "지금 하고 있는 턴에 나온 점수도 빼요. 내 손에 있는 점수 카드는 앞으로 누군가 먹을 점수라 빼지 않아요.",
         `이 판을 볼게요. ${pointsLine(early)}`,
         "남은 점수가 0점이면 이제 무엇을 먹어도 괜찮아요. 많이 남았으면 아직 조심해야 해요.",
       ],
@@ -422,7 +432,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "더 높은 카드, 더 낮은 카드",
       body: [
-        "내 카드 한 장을 놓고, 같은 무늬에서 그보다 **높은 카드와 낮은 카드** 가운데 못 본 것을 찾아요. 나온 것과 내 손에 있는 것은 빼요. 내가 넘긴 것은 받은 사람이 쥐고 있으니 빼지 않아요.",
+        "내 카드 한 장을 놓고, 같은 무늬에서 그보다 **높은 카드와 낮은 카드** 가운데 못 본 것을 찾아요. 나온 것과 내 손에 있는 것은 빼요. 내가 넘긴 것은 아직 나오지 않았으면 받은 사람이 쥐고 있으니 빼지 않아요.",
         `이 판에서 내 손의 ◆9를 볼게요. ${rankLine(late, "D9", "higher")}`,
         rankLine(late, "D9", "lower"),
       ],

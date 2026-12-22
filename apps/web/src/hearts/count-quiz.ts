@@ -6,6 +6,7 @@
 import {
   heartsDeck,
   isHeart,
+  type PassDirection,
   passTarget,
   QUEEN_OF_SPADES,
 } from "@game/hearts-engine";
@@ -27,7 +28,7 @@ import { SEAT_NAMES } from "./tutorial-tricks";
  * 가르치는 개념
  * - hand: 내 손에 있는 카드도 뺀다(남의 손에 없다) · mixed: 다른 무늬로 시작한 턴에 버린 카드도 나온 것이다
  * - passed: 내가 넘긴 카드는 없어지지 않고 받은 사람이 쥐고 있다 · gone: 받은 사람이 이미 낸 것은 뺀다
- * - direction: 받은 사람은 넘긴 방향으로 정해진다 · unknown: 내가 넘기지 않은 카드는 남의 손 어디에 있는지 모른다
+ * - direction: 받은 사람은 넘긴 방향으로 정해진다 · unknown: 내가 넘기지 않은 카드는 넘긴 기록만으로는 남의 손 어디에 있는지 모른다
  * - queen: ♠Q는 한 장에 13점이다 · own: 내 손의 점수 카드는 아직 나오지 않은 점수다 · current: 지금 하고 있는 턴의 점수도 나온 것이다
  * - both: 내 카드보다 높은 카드와 낮은 카드를 함께 봐야 먹을지 안다
  */
@@ -48,19 +49,18 @@ export type Knows = ReadonlySet<CountConcept>;
 export const FULL: Knows = new Set(COUNT_CONCEPTS);
 export const without = (c: CountConcept): Knows =>
   new Set(COUNT_CONCEPTS.filter((x) => x !== c));
-/** 문제의 개념이 딛고 서는 앞 개념. 받은 사람이 쥐고 있다는 것을 알아야 넘긴 방향으로 그 사람을 찾는다 */
-export const BUILDS_ON: Partial<Record<CountConcept, readonly CountConcept[]>> =
-  { direction: ["passed"] };
 
 /**
  * 묻는 것: 남의 손에 있는 무늬 장수, 아직 나오지 않은 점수, 내가 넘긴 3장 가운데 받은 사람이 쥔 것, 카드 한 장이 있는 곳,
- * 남의 손에 있는 더 높은·낮은 카드, 내가 선으로 그 카드를 내면 먹을지
+ * 받은 사람이 아직 쥐고 있는 카드의 그 사람(쥐고 있다는 것은 물음이 알려 줘 방향 하나로 풀린다), 남의 손에 있는 더
+ * 높은·낮은 카드, 내가 선으로 그 카드를 내면 먹을지
  */
 export type CountAsked =
   | { kind: "suit"; suit: Suit }
   | { kind: "points" }
   | { kind: "kept" }
   | { kind: "where"; card: Card }
+  | { kind: "receiver"; card: Card }
   | { kind: "higher"; card: Card }
   | { kind: "lower"; card: Card }
   | { kind: "lead"; card: Card };
@@ -132,10 +132,15 @@ export function pointsOut(scene: HeartsScene, knows: Knows = FULL): number {
     );
 }
 
+/** 그 앎으로 본 받은 자리. 방향을 모르면 늘 왼쪽 사람에게 넘긴다고 안다 */
+function receiverBy(scene: HeartsScene, knows: Knows): number | null {
+  const receiver = receiverOf(scene);
+  return knows.has("direction") || receiver === null ? receiver : ME + 1;
+}
+
 function placeOf(scene: HeartsScene, card: Card, knows: Knows): Place {
   const { record } = scene;
-  const receiver = receiverOf(scene);
-  const known = knows.has("direction") || receiver === null ? receiver : ME + 1;
+  const known = receiverBy(scene, knows);
   const passed = record.passed?.includes(card) ?? false;
   const missesPlay = passed && !knows.has("gone");
   if (playedCards(scene, knows).includes(card) && !missesPlay)
@@ -177,6 +182,8 @@ export function countValue(
     }
     case "where":
       return placeOf(scene, asked.card, knows);
+    case "receiver":
+      return { at: receiverBy(scene, knows) ?? "unknown" };
     case "higher":
       return heldByOthers(scene, higherThan(asked.card), knows);
     case "lower":
@@ -195,6 +202,7 @@ export function countOption(asked: CountAsked, value: CountValue): string {
   if (!isPlace(value)) return value.length === 0 ? "없어요" : cardList(value);
   if (value.at === "out") return "이미 나왔어요";
   if (value.at === "unknown") return "누구 손에 있는지 몰라요";
+  if (asked.kind === "receiver") return SEAT_NAMES[value.at] ?? "";
   return `${value.at === ME ? "내" : SEAT_NAMES[value.at]} 손에 있어요`;
 }
 
@@ -204,6 +212,20 @@ const isPlace = (value: readonly Card[] | Place): value is Place =>
 interface WrongCalc {
   name: string;
   value: (scene: HeartsScene, asked: CountAsked) => CountValue | null;
+}
+
+/** 판마다 도는 넘기는 방향 */
+const TURNS: readonly PassDirection[] = ["left", "right", "across", "none"];
+
+/** 한 판 앞이나 뒤의 방향으로 넘겼다고 볼 때 받은 자리. 그 판이 안 넘기는 판이면 null */
+function turnedReceiver(
+  { view }: HeartsScene,
+  asked: CountAsked,
+  by: 1 | -1,
+): Place | null {
+  if (asked.kind !== "receiver") return null;
+  const other = TURNS[TURNS.indexOf(view.direction) + by] ?? "none";
+  return other === "none" ? null : { at: passTarget(ME, other) };
 }
 
 /** 개념은 알지만 셈이나 물음을 틀리는, 이름 붙은 틀린 셈 */
@@ -260,12 +282,20 @@ export const COUNT_WRONG: readonly WrongCalc[] = [
     name: "왼쪽과 오른쪽을 거꾸로 안다",
     value: (scene, asked) => {
       const receiver = receiverOf(scene);
-      return asked.kind === "where" &&
+      return (asked.kind === "where" || asked.kind === "receiver") &&
         receiver !== null &&
         scene.record.passed?.includes(asked.card)
         ? { at: (SEAT_NAMES.length - receiver) % SEAT_NAMES.length }
         : null;
     },
+  },
+  {
+    name: "지난 판에 넘긴 방향으로 안다",
+    value: (scene, asked) => turnedReceiver(scene, asked, -1),
+  },
+  {
+    name: "다음 판에 넘길 방향으로 안다",
+    value: (scene, asked) => turnedReceiver(scene, asked, 1),
   },
   {
     name: "먹은 사람이 그 카드를 손에 쥔다고 안다",

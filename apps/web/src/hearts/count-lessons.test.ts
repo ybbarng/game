@@ -17,7 +17,6 @@ import {
 
 import { COUNT_PROBLEMS, COUNT_STEP_DATA } from "./count-lessons";
 import {
-  BUILDS_ON,
   COUNT_CONCEPTS,
   COUNT_WRONG,
   type CountAsked,
@@ -52,6 +51,15 @@ const HOLDER = [
   "민준 손에 있어요",
   "서연 손에 있어요",
   "지호 손에 있어요",
+];
+
+/** 내 화면이 똑같은 판들에서 그 카드를 쥔 자리(-1은 이미 나옴) */
+const holdersOf = (game: HeartsGame, card: Card): number[] => [
+  ...new Set(
+    sameRecordWorlds(game, 60).map((w) =>
+      w.round.hands.findIndex((h) => h.includes(card)),
+    ),
+  ),
 ];
 
 /** 엔진 상태에서 바로 구한 답. 단원의 셈(count-quiz.ts)을 부르지 않는다 */
@@ -89,13 +97,16 @@ function engineAnswer(game: HeartsGame, asked: CountAsked): string {
       );
     }
     case "where": {
-      const holders = new Set(
-        sameRecordWorlds(game, 60).map((w) =>
-          w.round.hands.findIndex((h) => h.includes(asked.card)),
-        ),
-      );
-      if (holders.size > 1) return "누구 손에 있는지 몰라요";
-      return HOLDER[[...holders][0] ?? -1] ?? "이미 나왔어요";
+      const holders = holdersOf(game, asked.card);
+      if (holders.length > 1) return "누구 손에 있는지 몰라요";
+      return HOLDER[holders[0] ?? -1] ?? "이미 나왔어요";
+    }
+    case "receiver": {
+      // 물음이 「내가 넘긴 카드」라고 하니 정말 넘긴 카드여야 한다
+      if (!passes[0]?.includes(asked.card)) return "넘기지 않은 카드";
+      return holdersOf(game, asked.card)
+        .map((seat) => ["나", "민준", "서연", "지호"][seat] ?? "이미 나옴")
+        .join("·");
     }
     case "lead": {
       const outcomes = new Set(
@@ -179,15 +190,32 @@ describe("정답과 보기", () => {
 
 describe("문제가 가르치는 개념", () => {
   it.each(EACH)(
-    "%s: 그 개념만 모르면 틀리고, 다른 개념만 모르면(딛고 서는 앞 개념은 빼고) 맞는다",
+    "%s: 그 개념만 모르면 틀리고, 다른 개념만 모르면 맞는다",
     (_n, { step: s, data }) => {
       const right = s.options[s.answer];
-      const needed = [data.concept, ...(BUILDS_ON[data.concept] ?? [])];
       expect(
         COUNT_CONCEPTS.filter(
           (c) => optionWithout(data.scene, data.asked, c) !== right,
-        ).sort(),
-      ).toEqual([...needed].sort());
+        ),
+      ).toEqual([data.concept]);
+    },
+  );
+
+  it.each(EACH.filter(([, q]) => q.data.concept === "unknown"))(
+    "%s: 따라 내지 않은 기록까지 봐도 쥐었을 수 있는 사람이 둘 넘게 남는다",
+    (_n, { data }) => {
+      const { asked, game, scene } = data;
+      if (asked.kind !== "where") throw new Error("카드 한 장을 묻지 않는다");
+      const suit = suitOf(asked.card);
+      const missed = new Set(
+        scene.record.tricks
+          .filter((t) => t.leadSuit === suit)
+          .flatMap((t) => t.plays.filter((p) => suitOf(p.card) !== suit))
+          .map((p) => p.seat),
+      );
+      const holders = holdersOf(game, asked.card);
+      expect(holders.length).toBeGreaterThanOrEqual(2);
+      expect(holders.filter((seat) => missed.has(seat))).toEqual([]);
     },
   );
 
@@ -204,8 +232,8 @@ describe("문제가 가르치는 개념", () => {
     );
     const receivers = QUIZZES.filter(
       (q) =>
-        q.data.asked.kind === "where" &&
-        ["passed", "direction"].includes(q.data.concept),
+        q.data.asked.kind === "receiver" ||
+        (q.data.asked.kind === "where" && q.data.concept === "passed"),
     ).map((q) => q.data.game.direction);
     expect(new Set(receivers)).toEqual(new Set(["left", "right", "across"]));
   });
@@ -218,7 +246,7 @@ describe("문제가 가르치는 개념", () => {
       new Set([
         "이미 나왔어요",
         "내 손에 있어요",
-        "서연 손에 있어요",
+        "민준 손에 있어요",
         "누구 손에 있는지 몰라요",
       ]),
     );
