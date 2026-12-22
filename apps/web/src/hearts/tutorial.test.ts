@@ -73,17 +73,22 @@ describe("하트 튜토리얼 퀴즈", () => {
       }
   });
 
-  it.each(["goal", "pass", "queen", "moon", "options", "hearts-endgame"])(
-    "%s: 보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다",
-    (id) => {
-      const quizzes =
-        HEARTS_LESSONS.find((l) => l.id === id)?.steps.flatMap((s) =>
-          s.kind === "quiz" ? [s] : [],
-        ) ?? [];
-      expect(quizzes.length).toBeGreaterThan(6);
-      expect(repeatedAnswers(quizzes)).toEqual([]);
-    },
-  );
+  it.each([
+    "goal",
+    "pass",
+    "queen",
+    "moon",
+    "options",
+    "hearts-endgame",
+    "hearts-moon-stop",
+  ])("%s: 보기가 셋 이상인 이웃한 두 문제의 정답 글은 다르다", (id) => {
+    const quizzes =
+      HEARTS_LESSONS.find((l) => l.id === id)?.steps.flatMap((s) =>
+        s.kind === "quiz" ? [s] : [],
+      ) ?? [];
+    expect(quizzes.length).toBeGreaterThan(6);
+    expect(repeatedAnswers(quizzes)).toEqual([]);
+  });
 });
 
 describe("하트 튜토리얼 설명", () => {

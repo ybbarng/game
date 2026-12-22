@@ -3,6 +3,7 @@ import { presetRules } from "@game/mighty-engine";
 import { cardLabel } from "../src/game/terms";
 import { heartsCountLesson } from "../src/hearts/count-lessons";
 import { heartsEndgameLesson } from "../src/hearts/endgame-lessons";
+import { heartsMoonStopLesson } from "../src/hearts/moon-stop-lessons";
 import { heartsVoidLesson } from "../src/hearts/void-lessons";
 import {
   answerLabel,
@@ -14,10 +15,7 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
-import {
-  FRIEND_LESSON_ID,
-  friendWhoLesson,
-} from "../src/tutorial/friend-lessons";
+import { friendWhoLesson } from "../src/tutorial/friend-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
@@ -192,7 +190,15 @@ const SUIT_LINES: Record<string, string> = {
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
+  "내가 먹어서 막기": "앞에서 본 판이에요. 지호가",
 };
+
+/** 표 없이 글로만 된 설명 쪽. 여기 없는 쪽에서 표가 빠지면 실패한다 */
+const NO_TABLE = [
+  "한눈에 정리",
+  "프렌드 카드가 있을 수 있는 사람",
+  "확실한 것과 짐작",
+];
 
 /**
  * 줄바꿈을 견줄 조각. 무늬는 그림이고 글자는 너비 없이 숨어 있어(SuitIcon) 앞줄 끝에 붙은 것으로 잰다. 무늬 글자는 빼고
@@ -223,6 +229,7 @@ const RECORD_LESSONS = [
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsEndgameLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsMoonStopLesson() },
 ];
 
 /** 지난 턴 기록 표로 푸는 단원을 쪽마다 보며 끝까지 푼다. 휴대폰은 가장 좁은 폭(320px)으로 본다 */
@@ -242,14 +249,15 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    // 「한눈에 정리」 쪽과, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을 다루는 쪽, 프렌드 단원의
-    // 규칙만 말하는 설명 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
+    // 점수로 따지는 설명과 문제는 턴 기록 대신 점수판을 보인다
+    const board = step.kind !== "mission" && step.scene !== undefined;
+    if (board) await expect(page.locator("[data-scene]")).toBeVisible();
+    // 글로만 된 설명 쪽(NO_TABLE), 점수판을 보이는 쪽, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을
+    // 다루는 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
     const table = !(
-      (step.kind === "explain" && step.title === "한눈에 정리") ||
-      (lesson.id === ODDS_LESSON_ID && !("record" in step)) ||
-      (lesson.id === FRIEND_LESSON_ID &&
-        step.kind === "explain" &&
-        !("record" in step))
+      board ||
+      (step.kind === "explain" && NO_TABLE.includes(step.title)) ||
+      (lesson.id === ODDS_LESSON_ID && !("record" in step))
     );
     if (!table)
       await expect(page.locator("[data-trick-record]")).toHaveCount(0);

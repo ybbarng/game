@@ -25,7 +25,7 @@ export interface EndProblem extends EndScene {
 }
 
 /** 카드를 넘기지 않는 판 */
-const dealt = (hands: string[], tricks: string[]): HeartsGame => ({
+export const dealt = (hands: string[], tricks: string[]): HeartsGame => ({
   direction: "none",
   hands,
   tricks,
