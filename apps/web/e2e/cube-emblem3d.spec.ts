@@ -192,13 +192,32 @@ async function heroIs(page: Page, tier: string) {
   ).toHaveCount(0);
 }
 
+/**
+ * 3D를 붙잡아 둔 채(`hold3d`·`holdNext3d`) 위쪽 큰 칸이 그 티어로 바뀌었다: 그 티어의 대기 그림이 떠 있고, 앞 티어의 3D
+ * 캔버스는 남지 않는다
+ */
+async function heroPicked(page: Page, tier: string) {
+  const box = hero(page);
+  await expect(box).toHaveAttribute("data-emblem3d", tier);
+  await expect(box).toHaveAttribute("data-emblem3d-path", "loading");
+  await expect(box.locator("[data-emblem3d-poster]")).toBeVisible();
+  await expect(page.locator("[data-emblem3d]")).toHaveCount(1);
+  await expect(page.locator("[data-emblem3d-stage] canvas")).toHaveCount(0);
+  await expect(
+    page.locator("[data-cube-ladder-list] [data-emblem3d]"),
+  ).toHaveCount(0);
+}
+
 test("사다리: 누르면 위쪽 큰 칸이 그 티어로, 같은 칸·내 티어 칸을 누르면 내 티어로. 키보드로도 고르고, 마우스를 올리기만 해서는 바뀌지 않는다", {
   tag: "@only-desktop",
 }, async ({ page }) => {
   test.setTimeout(120_000);
+  // 3D 하나를 짓는 데 GPU 없는 CI는 몇 초씩 쓴다. 고르는 동안은 3D를 붙잡아 두고, 챌린저 하나만 3D까지 그린다.
+  // 그려진 3D가 다음 3D로 바뀌는 길은 아래 휴대폰 시험이 본다
+  await hold3d(page);
   await seed(page);
   await page.goto("/cube/tiers");
-  await heroIs(page, "diamond");
+  await heroPicked(page, "diamond");
   const box = page.locator("[data-cube-tier-mine-box]");
   await expect(box).toHaveAttribute("data-cube-tier-view", "mine");
   const cell = (t: string) => page.locator(`[data-cube-ladder="${t}"]`);
@@ -206,10 +225,12 @@ test("사다리: 누르면 위쪽 큰 칸이 그 티어로, 같은 칸·내 티�
   // 마우스를 올리기만 하면 칸이 떠오를 뿐 큰 칸은 그대로다
   await cell("challenger").hover();
   await expect(box).toHaveAttribute("data-cube-tier-view", "mine");
-  await heroIs(page, "diamond");
+  await heroPicked(page, "diamond");
 
   // 누르면 큰 칸이 그 티어로: 이름·기준 시간, 내 기록과 거기까지 줄일 시간
   await cell("challenger").click();
+  await heroPicked(page, "challenger");
+  await release3d(page);
   await heroIs(page, "challenger");
   await expect(box).toHaveAttribute("data-cube-tier-view", "pick");
   await expect(box.locator("[data-cube-tier-picked]")).toHaveText("챌린저");
@@ -221,25 +242,26 @@ test("사다리: 누르면 위쪽 큰 칸이 그 티어로, 같은 칸·내 티�
   await expect(cell("challenger")).toHaveAttribute("aria-pressed", "true");
   await shot(page, "picked-desktop");
   // 같은 칸을 다시 누르면 내 티어로
+  await holdNext3d(page);
   await cell("challenger").click();
-  await heroIs(page, "diamond");
+  await heroPicked(page, "diamond");
   await expect(box).toHaveAttribute("data-cube-tier-view", "mine");
 
   // 내 티어보다 아래 티어: 기준 시간은 보이고, 줄일 시간은 없다
   await cell("gold").click();
-  await heroIs(page, "gold");
+  await heroPicked(page, "gold");
   await expect(box).toContainText("IV 1:00 · III 52초 · II 46초 · I 40초");
   await expect(box.locator("[data-cube-picked-gap]")).toHaveCount(0);
   // 사다리의 내 칸을 누르면 내 티어로
   await cell("diamond").click();
-  await heroIs(page, "diamond");
+  await heroPicked(page, "diamond");
 
   // 키보드: Enter로 고르고 Space로 되돌린다
   await cell("master").focus();
   await page.keyboard.press("Enter");
-  await heroIs(page, "master");
+  await heroPicked(page, "master");
   await page.keyboard.press("Space");
-  await heroIs(page, "diamond");
+  await heroPicked(page, "diamond");
 });
 
 test("휴대폰: 누르면 큰 칸이 그 티어로, 다시 누르면 내 티어로, 3D는 하나", {
@@ -310,19 +332,13 @@ test("고른 티어의 3D는 미리 찍은 그림만큼 선명하다: 첫 장도
     (window as { __emblem3dBudget?: number }).__emblem3dBudget = 7.1;
   });
   await keepSway(page);
-  await seed(page);
+  // 앞에 떠서 흔들리던 3D(앞 무대의 단계가 다음 무대로 옮지 않아야 한다)는 가벼운 금속 티어로 둔다. 보석은 GPU 없는 CI에서
+  // 배율 2로 흔들리는 동안 다른 일까지 늦춘다
+  await seed(page, flat(50_000));
   await page.goto("/cube/tiers");
-  await heroIs(page, "diamond");
+  await heroIs(page, "gold");
   // 3D를 붙잡아 두고 사다리에서 마스터를 고른다: 큰 칸에 마스터 대기 그림
-  await page.evaluate(() => {
-    const w = window as unknown as {
-      __emblem3dHold: Promise<void>;
-      __emblem3dRelease: () => void;
-    };
-    w.__emblem3dHold = new Promise<void>((r) => {
-      w.__emblem3dRelease = r;
-    });
-  });
+  await holdNext3d(page);
   await page.locator('[data-cube-ladder="master"]').click();
   const box = hero(page);
   await expect(box).toHaveAttribute("data-emblem3d", "master");
@@ -393,18 +409,20 @@ async function pngRmse(page: Page, a: Buffer, b: Buffer): Promise<number> {
   );
 }
 
-/** 3D를 붙잡아 둔다(화면 시험의 고리, 제품에서는 없다). 놓을 때는 `release3d` */
-async function hold3d(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __emblem3dHold: Promise<void>;
-      __emblem3dRelease: () => void;
-    };
-    w.__emblem3dHold = new Promise<void>((r) => {
-      w.__emblem3dRelease = r;
-    });
+/** 브라우저 안에서: 이제부터 짓는 3D를 `__emblem3dRelease`를 부를 때까지 붙잡는다 */
+function holdInPage(): void {
+  const w = window as unknown as {
+    __emblem3dHold: Promise<void>;
+    __emblem3dRelease: () => void;
+  };
+  w.__emblem3dHold = new Promise<void>((r) => {
+    w.__emblem3dRelease = r;
   });
 }
+/** 페이지를 열 때부터 3D를 붙잡아 둔다(화면 시험의 고리, 제품에서는 없다). 놓을 때는 `release3d` */
+const hold3d = (page: Page) => page.addInitScript(holdInPage);
+/** 열려 있는 페이지에서 다음에 고르는 티어부터 3D를 붙잡아 둔다 */
+const holdNext3d = (page: Page) => page.evaluate(holdInPage);
 async function release3d(page: Page): Promise<void> {
   await page.evaluate(() =>
     (
@@ -413,23 +431,18 @@ async function release3d(page: Page): Promise<void> {
   );
 }
 
-test("대기 그림과 3D는 같은 자리·같은 크기·같은 생김새: 3D 첫 장이 뜨기 전에는 미리 찍은 그림이 덮고, 바뀔 때 1px도 움직이지 않는다", {
-  tag: "@only-desktop",
-}, async ({ browser }) => {
-  test.setTimeout(150_000);
-  // 금속(기록 없음 = 아이언, 잠김), 보석 셋(에메랄드·그랜드마스터·챌린저)
-  for (const [tier, ms] of [
-    ["iron", null],
-    ["emerald", 20_000],
-    ["grandmaster", 7_000],
-    ["challenger", 6_000],
-  ] as const) {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
-      deviceScaleFactor: 1,
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
+// 금속(기록 없음 = 아이언, 잠김), 보석 셋(에메랄드·그랜드마스터·챌린저). 티어마다 다른 그림과 장면이라 따로 본다
+for (const [tier, name, ms] of [
+  ["iron", "아이언", null],
+  ["emerald", "에메랄드", 20_000],
+  ["grandmaster", "그랜드마스터", 7_000],
+  ["challenger", "챌린저", 6_000],
+] as const)
+  test(`대기 그림과 3D는 같은 자리·같은 크기·같은 생김새(${name}): 3D 첫 장이 뜨기 전에는 미리 찍은 그림이 덮고, 바뀔 때 1px도 움직이지 않는다`, {
+    tag: "@only-desktop",
+  }, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
     await hold3d(page);
     if (ms) await seed(page, flat(ms));
     await page.goto("/cube/tiers");
@@ -467,9 +480,7 @@ test("대기 그림과 3D는 같은 자리·같은 크기·같은 생김새: 3D 
     // GPU 없는 CI(소프트웨어 그리기)는 번짐·정밀도가 조금 달라 넉넉히 둔다. 생김새가 바뀌었는데 다시 찍지 않으면 넘는다
     const diff = await pngRmse(page, posterPng, await box.screenshot());
     expect(diff, `${tier} 대기 그림과 3D 첫 장의 화소 차`).toBeLessThan(0.07);
-    await context.close();
-  }
-});
+  });
 
 test("HDR 길: 보석 티어는 HDR 대기 그림을 두되 SDR 화면에서는 숨기고 받지 않으며, HDR 길을 켜면 SDR 대기 그림과 같은 생김새로 그린다(WebGPU가 없으면 SDR 길)", {
   tag: "@only-desktop",
