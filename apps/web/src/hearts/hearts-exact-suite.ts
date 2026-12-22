@@ -73,6 +73,21 @@ export class ExactWorlds {
     }
   }
 
+  /** 못 본 카드마다 쥘 수 있는 자리(손 장수는 맞춰 보지 않은 것) */
+  get places(): ReadonlyMap<Card, readonly number[]> {
+    return new Map(
+      this.unseen.map((c) => [
+        c,
+        OTHERS.filter((s) => !this.barred.get(c)?.has(s)),
+      ]),
+    );
+  }
+
+  /** 자리마다 못 본 카드가 몇 장 있나(나는 0) */
+  get sizes(): number[] {
+    return this.counts.map((n, seat) => (seat === ME ? 0 : n));
+  }
+
   /** 조건에 맞는 판 하나(없으면 null, 없다는 것은 어떤 판도 맞지 않는다는 뜻). `not`이 참인 자리에는 그 카드를 두지 않는다 */
   find(not: (card: Card, seat: number) => boolean = () => false) {
     const allowed = (card: Card) =>
