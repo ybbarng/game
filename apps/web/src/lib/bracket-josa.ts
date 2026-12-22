@@ -7,7 +7,8 @@
  * - 낱말 바로 뒤 여는 괄호 앞(「활로 / (숨 쉴 곳)」, 2026-12-09): `openBracketRanges`.
  * - 한글 사이 붙임표 뒤(「위- / 오른쪽」, 2026-12-14 F2L 공식 연습 고르기 창): `hyphenRanges`.
  * - 카드 무늬 뒤(「◆ / A예요」, 2026-12-22): `suitRanges`. 카드 이름을 그리는 `SuitText`는 `RichText` 밖에서도 이것을 쓴다.
- * 여섯을 합친 것이 `glueRanges`이고, 묶음은 모두 한 낱말(빈칸 사이) 안에서 보이는 글자 `GLUE_MAX_CHARS`까지다.
+ * 여섯을 합친 것이 `glueRanges`이고, 묶음은 「몇 %일까요?」 꼴만 빼고 모두 한 낱말(빈칸 사이) 안에서 보이는 글자
+ * `GLUE_MAX_CHARS`까지다.
  * 글은 그대로 두고 그리는 쪽(`RichText`·`KeepJosa`·큐브 `MoveText`)이 이 자리를 묶음으로 감싼다. 글자를 더 넣지 않으므로
  * (폭 없는 글자 대신 묶음) 복사·찾기·화면 읽기 글이 그대로다.
  */
@@ -59,10 +60,15 @@ export function bracketJosaRanges(text: string): [number, number][] {
  * 숫자 뒤 단위 기호와 조사가 붙은 낱말(「2.6%예요.」·「30°는」)을 찾는다(2026-12-09 윷 배우기 「모 2.6% / 예요」).
  * `break-keep`은 숫자·한글 사이는 끊지 않지만 %·°·℃ 같은 뒤붙이 기호 뒤는 끊을 수 있는 자리로 본다(Chrome으로 잼).
  * 숫자와 한글 단위(「1가지」·「5판은」)는 지금 Chrome이 끊지 않아도 같은 낱말로 보고 묶는다(숫자와 단위는 갈라
- * 줄을 바꾸지 않는다, 고정 규칙 3절). 앞 빈칸으로 숫자와 떨어진 단위(「몇 %일까요?」)도 「% / 일까요?」로 끊겨 함께 묶는다
- * (2026-12-23 마이티 확률 단원). 묶음은 낱말 첫머리부터 빈칸 앞까지다.
+ * 줄을 바꾸지 않는다, 고정 규칙 3절). 묶음은 낱말 첫머리부터 빈칸 앞까지다.
  */
-const NUMBER_UNIT = /(?:\d[%％‰°℃℉]*|^[%％‰°℃℉]+)[가-힣]/;
+const NUMBER_UNIT = /\d[%％‰°℃℉]*[가-힣]/;
+
+/**
+ * 「몇 %일까요?」·「그 %와」. 단위 기호가 낱말 첫머리라 「% / 일까요?」로 끊기고, 기호부터만 묶으면 「몇 / %일까요?」로 줄이
+ * 「%」에서 시작한다(2026-12-23 마이티 확률 단원, Chrome에서 폭 200~360px을 1px씩 잼). 그래서 빈칸을 넘어 앞 낱말부터 묶는다
+ */
+const SPACED_UNIT = /(?<!\S)\S+ [%％‰°℃℉]+[가-힣]\S*/g;
 
 /**
  * 묶는 낱말의 보이는 글자 수 상한. 묶음은 줄을 바꾸지 못해, 상자보다 길면 밖으로 넘친다. 360px 휴대폰의 글 상자(여백 빼고
@@ -71,13 +77,19 @@ const NUMBER_UNIT = /(?:\d[%％‰°℃℉]*|^[%％‰°℃℉]+)[가-힣]/;
  */
 export const GLUE_MAX_CHARS = 12;
 
-/** 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지, `GLUE_MAX_CHARS`자 넘는 낱말은 묶지 않는다 */
+/**
+ * 숫자·단위와 뒤 조사를 묶을 자리 [시작, 끝)들. 낱말 첫머리부터 빈칸 앞까지이고 「몇 %일까요?」처럼 단위로 시작하는 낱말만 앞 낱말부터다.
+ * `GLUE_MAX_CHARS`자를 넘으면 묶지 않는다
+ */
 export function unitJosaRanges(text: string): [number, number][] {
   const out: [number, number][] = [];
   for (const m of text.matchAll(/\S+/g))
     if (m[0].length <= GLUE_MAX_CHARS && NUMBER_UNIT.test(m[0]))
       out.push([m.index, m.index + m[0].length]);
-  return out;
+  for (const m of text.matchAll(SPACED_UNIT))
+    if (m[0].length <= GLUE_MAX_CHARS)
+      out.push([m.index, m.index + m[0].length]);
+  return out.sort((a, b) => a[0] - b[0]);
 }
 
 /** 여는 괄호·낫표 */

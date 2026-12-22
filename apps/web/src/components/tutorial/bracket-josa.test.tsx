@@ -79,9 +79,17 @@ describe("unitJosaRanges: 숫자·단위와 뒤에 붙은 조사를 한 묶음�
     expect(unitGlued("30°는 기울기예요")).toEqual(["30°는"]);
   });
 
-  it("숫자 없이 단위 기호로 시작하는 낱말도 묶는다(「몇 % / 일까요?」)", () => {
-    expect(unitGlued("확률은 약 몇 %일까요?")).toEqual(["%일까요?"]);
-    expect(unitGlued("별 값의 몇 %를 낼지 정해요.")).toEqual(["%를"]);
+  it("「몇 %일까요?」·「그 %와」는 앞 낱말부터 묶어 「% / 일까요?」로도 「몇 / %일까요?」로도 갈리지 않는다", () => {
+    expect(unitGlued("확률은 약 몇 %일까요?")).toEqual(["몇 %일까요?"]);
+    expect(unitGlued("별 값의 몇 %를 낼지 정하고 5판을 둬요.")).toEqual([
+      "몇 %를",
+      "5판을",
+    ]);
+    expect(unitGlued("별 값에 그 %와 1.5배를 함께 곱해요.")).toEqual([
+      "그 %와",
+      "1.5배를",
+    ]);
+    expect(unitGlued("몇 장인지 세요")).toEqual([]);
   });
 
   it("숫자와 한글 단위(번·칸·점·가지)와 뒤 조사도 한 묶음이다", () => {
