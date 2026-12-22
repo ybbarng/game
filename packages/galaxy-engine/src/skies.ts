@@ -1,5 +1,5 @@
 import { buildBoard, type GalaxyBoard } from "./board";
-import seasons from "./sky/seasons.json";
+import seasons from "./sky/seasons.json" with { type: "json" };
 import { SKY_IDS } from "./sky-ids";
 import type { GalaxyConstellation, GalaxySky } from "./sky-types";
 

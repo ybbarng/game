@@ -16,7 +16,7 @@ import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
-import BENCH from "./review-bench.json";
+import BENCH from "./review-bench.json" with { type: "json" };
 import { type ReviewFact, reviewFact, toldReview } from "./review-facts";
 import { REVIEW_LESSON_ID, type ReviewConcept, takenBy } from "./review-quiz";
 import {

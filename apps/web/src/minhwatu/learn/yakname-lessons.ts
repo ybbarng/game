@@ -22,7 +22,7 @@ import type {
 } from "@/hwatu/learn/card-lessons";
 import { copula, obj, topic } from "@/lib/josa";
 
-import RECORD from "./edge-problems.json";
+import RECORD from "./edge-problems.json" with { type: "json" };
 import { PLAYERS_LABEL } from "./turn-quiz";
 import {
   deckOrder,

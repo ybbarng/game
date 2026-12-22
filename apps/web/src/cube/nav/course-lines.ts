@@ -2,7 +2,7 @@
 // 약 70ms) 첫 화면처럼 이름만 필요한 곳은 이것을 쓴다.
 // 자료(course-lines.json)는 `COURSES`에서 만든 것이라 손으로 고치지 않는다. 강의를 바꾸면 course-lines.test.ts가 실패하고,
 // 그때 다시 쓰는 명령을 알려 준다.
-import lines from "./course-lines.json";
+import lines from "./course-lines.json" with { type: "json" };
 
 export interface LessonLine {
   id: string;

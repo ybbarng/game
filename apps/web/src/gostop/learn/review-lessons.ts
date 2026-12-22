@@ -17,7 +17,7 @@ import { obj, subj, topic } from "@/lib/josa";
 
 import { VERDICT_STEPS } from "../verdict";
 import type { CountScene } from "./count-quiz";
-import BENCH from "./review-bench.json";
+import BENCH from "./review-bench.json" with { type: "json" };
 import { REVIEW_LESSON_ID, type ReviewConcept, takenBy } from "./review-quiz";
 import { EAT, FLOOR_RISK, FLOW_WORDS, PLACES, scoreTextOf } from "./rule-texts";
 import {

@@ -21,7 +21,7 @@ import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import type { CountScene } from "./count-quiz";
 import { EAT, FLOOR_RISK, kindsTextOf, PLACES } from "./rule-texts";
-import BENCH from "./strategy-bench.json";
+import BENCH from "./strategy-bench.json" with { type: "json" };
 import {
   quizFact,
   ruleFact,
