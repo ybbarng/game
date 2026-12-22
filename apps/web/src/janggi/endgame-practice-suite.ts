@@ -1,5 +1,6 @@
 // 시험 틀(시험 파일에서만 불러 쓴다): 끝내기 「남은 기물로 외통할 수 있나」 연습 판을 승패표로 확인한다.
-// 조합마다 표를 만드느라 시간이 걸려 endgame-practice-{a,a2,a3,b,c}.test.ts가 조합을 나눠 동시에 돈다.
+// 시험 파일 endgame-practice-{a,a2,a3,b,c}.test.ts가 조합을 나눠 맡는다. 표는 만들지 않고 읽을 칸만 기록에서 가져온다
+// (endgame-practice-tables-suite.ts. 진짜 표로 같은 시험을 돌리는 것은 bench endgame-practice.strength.ts).
 import {
   endgameDistance,
   fastestMoves,
@@ -12,8 +13,12 @@ import {
   positionKey,
   step,
 } from "@game/janggi-engine";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import {
+  rejectUnrecordedTables,
+  usePracticeTables,
+} from "./endgame-practice-tables-suite";
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import {
   endgameBest,
@@ -56,8 +61,10 @@ function playOut(p: Endgame): { plies: number; solved: boolean } {
   return { plies: state.played.length, solved: false };
 }
 
-/** 이 조합들의 연습을 확인하는 시험을 둔다 */
+/** 이 조합들의 연습을 확인하는 시험을 둔다. 부른 파일의 모든 시험이 기록의 표를 읽는다 */
 export function practiceTests(keys: readonly string[]): void {
+  beforeEach(usePracticeTables);
+  afterEach(rejectUnrecordedTables);
   const practices = ENDGAME_PRACTICES.filter((p) =>
     keys.includes(practiceKey(p)),
   );

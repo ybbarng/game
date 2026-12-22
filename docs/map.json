@@ -3,7 +3,7 @@
   "title": "게임 센터 (game.byb.kr)",
   "goal": "누구나 game.byb.kr에서 서버 없이 친구와, 혼자라면 컴퓨터와 여러 카드·판 게임을 공정하게 즐긴다. 게임마다 PC·휴대폰 화면, 컴퓨터 세 단계, 효과음, 온라인 대전, 배우기를 갖춘다",
   "baselineAt": "2026-10-20",
-  "updatedAt": "2026-12-21T03:00:00Z",
+  "updatedAt": "2026-12-22T02:15:00Z",
   "here": "fairness-realtime",
   "regions": [
     {
@@ -195,7 +195,7 @@
       "status": "building",
       "size": 1,
       "summary": "main CI가 성공하면 Slow tests 워크플로가 시험 시간을 scripts/slow-tests.json 기준과 비교해, 최근 3번 가운데 2번 이상 넘은 시험을 라벨 slow-test 이슈 하나에 모은다. 모두 기준 안이면 이슈를 닫는다. 열린 이슈는 다음 세션의 남은 일",
-      "next": "#727(2026-12-21)은 파일을 나눠 파일 시간만 줄였다. 시험 하나 기준(CI 2.5초)을 넘는 6건의 일 자체를 줄인다: 체스 엑스레이 받기 세기 둘(tactic-line-rule-xray·xray-pawn), 장기 승패표 「이기는 수는 남은 수를 늘 줄이고…」(endgame-table-rule), 장기 끝내기 연습 첫 시험 셋(endgame-practice-a·a2·a3). 표를 고정 자료로 읽거나 탐색 범위를 줄인다. 이름이 바뀌어 감시 id가 새로 쌓이는 동안 이슈에서 빠져 보인다",
+      "next": "느린 시험 이슈 #1에 남은 것(2026-12-22 기준 47개)의 일 자체를 줄인다. 단위는 여덟 줄이다: 큐브 배우기 solve-map-measure(파일·시험 하나 둘 다)·lessons·quiz-order·ll-groups, 나이롱뽕 새로고침 nyrongppong-reload, 체스 끝내기 표로 닫기 tablebase-probe, 멘탈 포커 방장 새로고침 5마 fair-room-host-reload. 나머지 39개는 화면 시험이다. 장기·체스 여섯은 2026-12-22에 줄였다(docs/38 18-2절). main CI에서 기준 아래인지 본다",
       "since": "2026-11-03",
       "found": "2026-11-03",
       "links": [
