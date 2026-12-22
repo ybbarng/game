@@ -104,15 +104,20 @@ function lineRecord(game: HeartsGame, end: MatchState): TrickRecord {
 
 const TURNS = ["", "마지막 한", "두", "세", "네"];
 
-export function questionOf({ game }: EndScene): string {
+/** 물음 앞에 알려 주는 것: 남은 턴, 내가 먹은 점수, 내가 선인지 */
+export function situationOf(game: HeartsGame): string {
   const state = startOf(game);
   const { trick, trickIndex } = state.round;
   const lead = trick?.plays.length ? "" : " 내가 선이에요.";
-  return `${TURNS[13 - trickIndex]} 턴이 남았고, 나는 ${eatenPoints(state)[ME]}점을 먹었어요.${lead} 다른 세 사람이 나에게 가장 많이 먹이려고 낸다면, **무엇을 내야 가장 적게 먹을까요?**`;
+  return `${TURNS[13 - trickIndex]} 턴이 남았고, 나는 ${eatenPoints(state)[ME]}점을 먹었어요.${lead}`;
+}
+
+export function questionOf({ game }: EndScene): string {
+  return `${situationOf(game)} 다른 세 사람이 나에게 가장 많이 먹이려고 낸다면, **무엇을 내야 가장 적게 먹을까요?**`;
 }
 
 /** 까닭 뒤에 붙이는 셈: 몇 점을 더 먹어 모두 몇 점인지 */
-function resultLine(game: HeartsGame, end: MatchState): string {
+export function resultLine(game: HeartsGame, end: MatchState): string {
   const before = eatenPoints(startOf(game))[ME] as number;
   const total = end.round.roundPoints?.[ME] as number;
   return total > before
@@ -126,23 +131,34 @@ function resultLine(game: HeartsGame, end: MatchState): string {
 export const ENDGAME_STEP_DATA = new Map<Step, EndProblem>();
 
 function quizStep(problem: EndProblem): Step {
+  const step = openQuizStep(problem, questionOf, resultLine);
+  ENDGAME_STEP_DATA.set(step, problem);
+  return step;
+}
+
+/** 네 손이 보이는 판에서 첫 카드를 고르는 퀴즈 쪽. 고른 카드마다 판 끝까지의 표와 까닭을 보인다. 「문 슛 막기」도 쓴다 */
+export function openQuizStep<P extends EndScene & Pick<EndProblem, "why">>(
+  problem: P,
+  ask: (problem: P) => string,
+  tellResult: (game: HeartsGame, end: MatchState) => string,
+): Step {
   const { game, lines, why, answer } = problem;
   const moves = Object.keys(lines) as Card[];
   const at = moves.indexOf(answer as Card);
   // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(tutorial/lazy-lesson.ts). 그때 판을 두지 않게, 판이
   // 있어야 하는 물음·표·풀이는 그 쪽을 그릴 때 만든다
-  const question = once(() => questionOf(problem));
+  const question = once(() => ask(problem));
   const record = once(() => openRecord(game));
   const outcomes = once(() =>
     moves.map((m) => {
       const end = playedOut(game, lines[m] as string);
       return {
-        text: `${why[m]} ${resultLine(game, end)}`,
+        text: `${why[m]} ${tellResult(game, end)}`,
         record: lineRecord(game, end),
       };
     }),
   );
-  const step: Step = {
+  return {
     kind: "quiz",
     options: moves.map(cardLabel),
     // 모두 같은 무늬면 끗수 차례가 보이므로 그 차례를 깨지 않는다
@@ -161,8 +177,6 @@ function quizStep(problem: EndProblem): Step {
       return outcomes();
     },
   };
-  ENDGAME_STEP_DATA.set(step, problem);
-  return step;
 }
 
 /* ---------- 설명 ---------- */
@@ -171,11 +185,11 @@ type ExampleKey = keyof typeof ENDGAME_EXAMPLES;
 const exampleOf = (key: ExampleKey): EndScene => ENDGAME_EXAMPLES[key];
 
 /** 설명 쪽의 표: 네 손과, 설명이 권하는 카드부터 판 끝까지를 함께 보인다 */
-function shownRecord(key: ExampleKey): TrickRecord {
-  const { game, lines, answer } = exampleOf(key);
+export function answerRecord({ game, lines, answer }: EndScene): TrickRecord {
   const end = playedOut(game, lines[answer] as string);
   return { ...openRecord(game), tricks: lineRecord(game, end).tricks };
 }
+const shownRecord = (key: ExampleKey) => answerRecord(exampleOf(key));
 
 const endOf = (key: ExampleKey, card: string) => {
   const { game, lines } = exampleOf(key);
