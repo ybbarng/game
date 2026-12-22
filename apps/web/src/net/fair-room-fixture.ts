@@ -72,7 +72,8 @@ export function memoryStore() {
 
 /**
  * 시험의 멘탈 포커 난수원 씨앗. 섞기·열쇠·비밀 값을 씨앗으로 정해 판의 패가 실행마다 같다(docs/13 8절 「시험」).
- * 방장은 `host`, 참가자는 `guest<i>` 아래 경로를 쓴다. 새로고침한 방장·참가자도 같은 경로를 넘긴다
+ * 방장은 `host`, 참가자는 `guest<i>` 아래 경로를 쓴다. 새로고침한 방장·참가자에는 그 경로 아래
+ * `child("reloaded")`를 넘긴다. 같은 경로면 남긴 열쇠를 되살리지 않아도 똑같은 열쇠를 다시 만들어 시험이 통과한다
  */
 export const DEFAULT_FAIR_SEED = "mighty";
 
