@@ -1,4 +1,5 @@
 import { prepareFast, TEST_SPEED } from "./fast";
+import { startSolo } from "./start";
 import {
   expect,
   fastForwardUntil,
@@ -216,14 +217,17 @@ const plateOf = (page: Page, name: string): Locator =>
     .locator("xpath=ancestor::div[contains(@class,'absolute')][1]");
 
 /**
- * 남의 이름표를 복사해 세 글자 이름·13장·가장 긴 돈(하트는 합 125·이번 판 26)으로 바꾸고 이름 줄에 `tag`를 더했을 때,
- * 이름표 밖으로 나가거나 서로 겹치거나 이름이 잘린 글. 「주공」이 있으면 더 긴 「프렌드」로 바꾼다
+ * 남의 이름표를 복사해 세 글자 이름·13장·점수 12장·가장 긴 돈(하트는 합 125·이번 판 26)으로 바꾸고 이름 줄에 `tag`를
+ * 더했을 때, 이름표 밖으로 나가거나 서로 겹치거나 이름이 잘린 글. 「주공」이 있으면 더 긴 「프렌드」로 바꾼다.
+ * 글꼴마다 글 상자 높이가 달라 위아래는 글자 크기만큼의 칸으로 잰다
  */
 function seatSpills(plate: Locator, name: string, tag: string) {
   return plate.evaluate(
     (seat, { name, tag }) => {
       const el = seat.cloneNode(true) as HTMLElement;
       seat.after(el);
+      // 말풍선과 「연결 끊김」은 이름표 밖에 뜨는 글이다
+      for (const tag of el.querySelectorAll(":scope > .absolute")) tag.remove();
       const leaves = () =>
         [...el.querySelectorAll<HTMLElement>("span, button, div")].filter(
           (e) => e.children.length === 0 && e.innerText.trim() !== "",
@@ -238,6 +242,13 @@ function seatSpills(plate: Locator, name: string, tag: string) {
       for (const leaf of leaves())
         for (const [from, to] of longest)
           if (from.test(leaf.innerText)) leaf.innerText = to;
+      // 마이티만 돈이 있다. 마지막 줄이 점수 카드 자리다
+      const last = el.lastElementChild;
+      if (last && leaves().some((e) => e.innerText === "-6400")) {
+        const points = document.createElement("span");
+        points.innerText = "점수 12장";
+        last.replaceChildren(points);
+      }
       const title = leaves().find((e) => e.innerText === name) as HTMLElement;
       title.innerText = "하늘빛";
       if (!leaves().some((e) => e.innerText === tag)) {
@@ -252,24 +263,32 @@ function seatSpills(plate: Locator, name: string, tag: string) {
       const cells = leaves().map((e) => {
         const range = document.createRange();
         range.selectNodeContents(e);
-        return { text: e.innerText, r: range.getBoundingClientRect() };
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        const half = Number.parseFloat(getComputedStyle(e).fontSize) / 2;
+        const middle = (top + bottom) / 2;
+        return {
+          text: e.innerText,
+          left,
+          right,
+          top: middle - half,
+          bottom: middle + half,
+        };
       });
-      for (const [i, { text, r }] of cells.entries()) {
+      for (const [i, a] of cells.entries()) {
         if (
-          r.left < box.left ||
-          r.right > box.right ||
-          r.top < box.top - 1 ||
-          r.bottom > box.bottom + 1
+          a.left < box.left ||
+          a.right > box.right ||
+          a.top < box.top ||
+          a.bottom > box.bottom
         )
-          out.push(`밖: ${text}`);
-        for (const other of cells.slice(i + 1))
+          out.push(`밖: ${a.text}`);
+        for (const b of cells.slice(i + 1))
           if (
-            r.left < other.r.right &&
-            other.r.left < r.right &&
-            Math.min(r.bottom, other.r.bottom) - Math.max(r.top, other.r.top) >
-              6
+            a.left < b.right &&
+            b.left < a.right &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
           )
-            out.push(`겹침: ${text}·${other.text}`);
+            out.push(`겹침: ${a.text}·${b.text}`);
       }
       el.remove();
       return out;
@@ -278,10 +297,71 @@ function seatSpills(plate: Locator, name: string, tag: string) {
   );
 }
 
-for (const [path, game, start, tag] of [
-  ["/mighty", "마이티", /나홀로 마이티/, "선"],
-  ["/hearts", "하트", /나홀로 하트/, "✓"],
-  ["/onecard", "원카드", /나홀로 원카드/, ""],
+/** 첫 화면에서 일곱 명 마이티를 시작하고, 물을 때마다 포기하며 남의 이름표에 「주공」이 붙을 때까지 간다 */
+async function openSeven(page: Page, names: readonly string[]) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await prepareFast(page);
+  await page.goto("/mighty?seed=7");
+  await startSolo(page, "표준 7마");
+  const waits = await watchWaits(page);
+  const pass = page.getByRole("button", { name: "포기", exact: true });
+  await expect(async () => {
+    if (await pass.isVisible()) await pass.click();
+    expect((await plateTexts(page, names)).join()).toContain("주공");
+  }).toPass({ timeout: 60_000, intervals: [50] });
+  const { seen, over } = await waits.evaluate((w) => w);
+  expect(seen, "기다림 안내를 한 번은 봐야 한다").toBeGreaterThan(0);
+  expect(over, "내 이름표와 겹친 기다림 안내").toEqual([]);
+}
+
+/** 지금부터 화면을 그릴 때마다 「○○ 공약 생각 중…」 같은 기다림 안내가 내 이름표와 겹치는지 적는다 */
+const watchWaits = (page: Page) =>
+  page.evaluateHandle(() => {
+    const log = { seen: 0, over: [] as string[] };
+    const look = () => {
+      const wait = [...document.querySelectorAll("p")].find((p) =>
+        / 중…$/.test(p.innerText),
+      );
+      const me = [...document.querySelectorAll("span")]
+        .find((e) => e.innerText === "나")
+        ?.closest("div.absolute");
+      if (wait && me) {
+        const range = document.createRange();
+        range.selectNodeContents(wait);
+        const a = range.getBoundingClientRect();
+        const b = me.getBoundingClientRect();
+        log.seen += 1;
+        if (
+          a.left < b.right &&
+          b.left < a.right &&
+          a.top < b.bottom &&
+          b.top < a.bottom &&
+          !log.over.includes(wait.innerText)
+        )
+          log.over.push(wait.innerText);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return log;
+  });
+
+const plateTexts = (page: Page, names: readonly string[]) =>
+  Promise.all(names.map((name) => plateOf(page, name).innerText()));
+
+const THREE = ["민준", "서연", "지호"];
+const FOUR = [...THREE, "하린"];
+const SEVEN = [...FOUR, "도윤", "수아"];
+const NARROW = [
+  [320, 568],
+  [320, 640],
+] as const;
+// 일곱 명은 이름표가 가장 낮아(46·56px) 네 줄을 가장 촘촘하게 그린다
+for (const [game, start, tag, names, sizes] of [
+  ["마이티", /나홀로 마이티/, "선", FOUR, [...NARROW, [740, 360]]],
+  ["마이티 일곱 명", null, "선", SEVEN, NARROW],
+  ["하트", /나홀로 하트/, "✓", THREE, [...NARROW, [740, 360]]],
+  ["원카드", /나홀로 원카드/, "", THREE, [...NARROW, [740, 360]]],
 ] as const)
   test(
     `${game}: 좁은 휴대폰과 눕힌 휴대폰에서 남의 이름표 글이 이름표 밖으로 나가거나 겹치지 않는다`,
@@ -289,14 +369,16 @@ for (const [path, game, start, tag] of [
       tag: "@only-phone-portrait",
     },
     async ({ page }, info) => {
-      await open(page, path, start);
-      if (game === "마이티") await toMyTurn(page);
-      const names = ["민준", "서연", "지호"];
-      for (const [width, height] of [
-        [320, 568],
-        [320, 640],
-        [740, 360],
-      ] as const) {
+      if (start === null) await openSeven(page, names);
+      else {
+        const path = { 마이티: "mighty", 하트: "hearts", 원카드: "onecard" };
+        await open(page, `/${path[game]}`, start);
+        if (game === "마이티") await toMyTurn(page);
+      }
+      // 마이티는 표시 줄까지 네 줄인 이름표를 하나는 재야 한다
+      if (tag === "선")
+        expect((await plateTexts(page, names)).join()).toContain("주공");
+      for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         // 새 크기로 놓고, 놓는 동안 가린 판이 다시 다 보일 때까지 기다린다(`useRelayoutFade`)
         await expect
@@ -311,7 +393,7 @@ for (const [path, game, start, tag] of [
           .toEqual([width - 16, 1]);
         for (const name of names) {
           const plate = plateOf(page, name);
-          await expect(plate).toContainText(/\d+장/);
+          await expect(plate).toContainText(/\d+장|탈락/);
           expect(
             await seatSpills(plate, name, tag),
             `${width}×${height} ${name}`,

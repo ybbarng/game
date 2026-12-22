@@ -176,6 +176,20 @@ test("체스: 게임 목록에서 들어가 두다가 이어하고, 무르고 �
   expect(errors).toEqual([]);
 });
 
+test("체스: 낮은 휴대폰에서 기권을 물으면 묻는 줄이 화면 안에 보인다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 이 크기에서는 묻는 줄이 판 단추 아래, 첫 화면 밖에 놓인다(판 게임 모두 같은 `ResignButton`)
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/chess");
+  await startSolo(page);
+  await page.getByRole("button", { name: "기권" }).click();
+  for (const name of ["기권하기", "계속하기"])
+    await expect(page.getByRole("button", { name })).toBeInViewport({
+      ratio: 1,
+    });
+});
+
 test(
   "체스 배우기: 첫 단원 미션을 틀렸다가 다시 해 룩으로 폰을 잡는다",
   { tag: "@only-desktop" },
