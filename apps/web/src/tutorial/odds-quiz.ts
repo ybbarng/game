@@ -411,14 +411,20 @@ export function shareOptions(
   tells: readonly OddsConcept[] = [],
   leave: readonly string[] = [],
 ): { values: number[]; answer: number } {
-  const right = shareValue(l, asked);
-  const wrong = [
+  return separateValues(shareValue(l, asked), [
     shareValue(l, asked, without(concept, tells)),
     ...SHARE_WRONG.filter((w) => !leave.includes(w.name)).map((w) =>
       w.value(l, asked),
     ),
     ...ODDS_CONCEPTS.map((c) => shareValue(l, asked, without(c, tells))),
-  ];
+  ]);
+}
+
+/** 정답과 틀린 셈의 값 가운데 서로 어림으로 가를 수 있는 것, 작은 것부터. 앞에 적은 틀린 셈이 먼저 자리를 얻는다 */
+export function separateValues(
+  right: number,
+  wrong: readonly (number | null)[],
+): { values: number[]; answer: number } {
   const values = [right];
   for (const v of wrong)
     if (

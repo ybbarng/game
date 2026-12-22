@@ -14,6 +14,10 @@ import {
 import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
+import {
+  FRIEND_LESSON_ID,
+  friendWhoLesson,
+} from "../src/tutorial/friend-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
@@ -187,6 +191,7 @@ const SUIT_LINES: Record<string, string> = {
   "지는 턴에 버릴 카드": "이 판의 기루다는",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
+  "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
 };
 
 /**
@@ -213,6 +218,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
@@ -236,11 +242,14 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    // 「한눈에 정리」 쪽과, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을 다루는 쪽만 표가 없다.
-    // 다른 쪽에서 표가 빠지면 실패한다
+    // 「한눈에 정리」 쪽과, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을 다루는 쪽, 프렌드 단원의
+    // 규칙만 말하는 설명 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
     const table = !(
       (step.kind === "explain" && step.title === "한눈에 정리") ||
-      (lesson.id === ODDS_LESSON_ID && !("record" in step))
+      (lesson.id === ODDS_LESSON_ID && !("record" in step)) ||
+      (lesson.id === FRIEND_LESSON_ID &&
+        step.kind === "explain" &&
+        !("record" in step))
     );
     if (!table)
       await expect(page.locator("[data-trick-record]")).toHaveCount(0);
