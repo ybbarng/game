@@ -21,6 +21,7 @@ import {
   SCRAMBLE_EVENTS,
   scramble,
   scrambledFacelets,
+  scrambleState333,
   solvableWithin,
 } from "./index";
 
@@ -110,6 +111,13 @@ describe("3×3", () => {
         isSolvedFacelets(scrambledFacelets({ ...s, text: `${s.text} ${sol}` })),
       ).toBe(true);
     }
+  });
+
+  it("scrambleState333은 같은 씨앗의 섞기를 맞춘 큐브에 친 상태다(섞기 글을 찾지 않고 상태만 낸다)", () => {
+    for (let seed = 1; seed <= 4; seed++)
+      expect(scrambleState333(seed), `씨앗 ${seed}`).toBe(
+        scrambledFacelets(scramble("333", seed)),
+      );
   });
 
   it("1수 이하로 풀리는 상태만 거른다(2수 상태는 섞기가 된다)", () => {

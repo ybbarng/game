@@ -42,6 +42,8 @@ describe("배우기 과정", () => {
   });
 
   it("모든 공식이 그 크기 큐브에서 읽힌다", () => {
+    // 읽히는지는 크기와 수 글자만으로 정해진다. 강 글의 수십만 수를 되풀이해 읽지 않고 크기마다 다른 글자만 한 번씩 읽는다
+    const first = new Map<string, { size: number; t: string; where: string }>();
     for (const { lesson, step } of steps) {
       const algs = [
         step.alg,
@@ -51,13 +53,16 @@ describe("배우기 과정", () => {
       ];
       for (const a of algs) {
         if (a === undefined) continue;
-        for (const t of tokens(a))
-          expect(
-            () => parseMove(t, lesson.size),
-            `${lesson.id}: ${t}`,
-          ).not.toThrow();
+        for (const t of tokens(a)) {
+          const key = `${lesson.size} ${t}`;
+          if (!first.has(key))
+            first.set(key, { size: lesson.size, t, where: lesson.id });
+        }
       }
     }
+    expect(first.size).toBeGreaterThan(0);
+    for (const { size, t, where } of first.values())
+      expect(() => parseMove(t, size), `${where}: ${t}`).not.toThrow();
   });
 
   // 2×2·3×3 해보기: 상황에서는 목표가 아직 안 됐고, 모범 답을 하면 된다
