@@ -129,7 +129,7 @@ export const BOOL_GROUPS: RuleGroup[] = [
       },
       {
         key: "mightyOverridesJokerCall",
-        label: "조커콜을 받으면 마이티로 대신 내기",
+        label: "조커콜을 당하면 마이티로 대신 내기",
         hint: "조커콜에 조커를 내야 할 때 조커 대신 마이티를 내도 돼요.",
       },
       {
