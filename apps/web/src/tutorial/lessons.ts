@@ -16,6 +16,8 @@ import {
   FRIEND_QUIZZES,
 } from "./basics";
 import { countLesson } from "./count-lessons";
+import { ELECTION_STEPS } from "./election-lessons";
+import { JOKER_CALL_STEPS, JOKER_STEPS } from "./joker-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
 import type {
@@ -240,8 +242,7 @@ export const LESSONS: readonly Lesson[] = [
         title: "조커",
         body: [
           "**조커**는 마이티 다음으로 세요. 마이티처럼 무늬를 따라 내야 할 때도 낼 수 있어요.",
-          "다만 이 게임이 기본으로 쓰는 **표준 규칙**(다른 규칙은 설정에서 고를 수 있어요)에서는 첫 턴인 초구와 마지막 턴인 막구에 조커를 낼 수 없어요. 그래서 마지막 턴 전에 써야 해요.",
-          "조커를 선으로 낸 사람은 다른 사람이 따라 낼 무늬를 직접 정해요.",
+          "다만 이 게임이 기본으로 쓰는 **표준 규칙**(다른 규칙은 옵션에서 고를 수 있어요)에서는 첫 턴인 초구와 마지막 턴인 막구에 조커를 낼 수 없어요.",
         ],
         cards: ["JK"],
         terms: ["joker", "follow"],
@@ -262,6 +263,7 @@ export const LESSONS: readonly Lesson[] = [
         answer: 2,
         explain: "♠A가 마이티라서 조커와 기루다 A를 모두 이겨요.",
       },
+      ...JOKER_STEPS,
       {
         kind: "mission",
         title: "마이티로 이기기",
@@ -294,7 +296,7 @@ export const LESSONS: readonly Lesson[] = [
         body: [
           '선이 **♣3**을 내며 "조커콜!"을 외치면, 조커를 가진 사람은 조커를 내야 해요.',
           "이렇게 끌려 나온 조커는 힘을 잃어서 가장 약한 카드가 돼요.",
-          "기루다가 ♣일 때는 **♠3**이 조커콜 카드예요. 조커가 이미 나왔으면 조커콜은 의미가 없어요.",
+          "기루다가 ♣일 때는 **♠3**이 조커콜 카드예요.",
           "줄여서 **쪼콜**이라고 해요.",
         ],
         cards: ["C3", "S3"],
@@ -307,6 +309,7 @@ export const LESSONS: readonly Lesson[] = [
         answer: 1,
         explain: "♣3은 기루다 카드가 되어 버리니까, 대신 ♠3이 조커콜 카드예요.",
       },
+      ...JOKER_CALL_STEPS,
       {
         kind: "mission",
         title: "조커 끌어내기",
@@ -358,7 +361,7 @@ export const LESSONS: readonly Lesson[] = [
           "손에 든 카드를 **패**라고 해요. 내 패에서 장수가 가장 많고, 높은 카드(A·K·Q)가 들어 있는 무늬를 기루다로 고르세요. 마이티와 조커가 있으면 숫자를 더 크게 불러도 좋아요.",
           '게임 화면의 공약을 거는 칸에 "이 패라면 어디까지 노려볼 만한지" 도움말이 나와요.',
           "기루다 없이 하는 **노기루다**(노기)도 있어요. 어렵지만 이기면 판이 끝난 뒤 주고받는 점수가 2배예요(9단원).",
-          "공약은 줄여 부르기도 해요: 13은 셋, 15는 닷, 20은 풀. ♥13은 **셋트**, 노기루다 20은 **풀노**예요.",
+          "공약은 줄여 부르기도 해요. 13은 셋, 15는 닷, 20은 풀이라고 해요. ♥13은 **셋트**, 노기루다 20은 **풀노**예요.",
         ],
         cards: ["SA", "JK", "HA", "HK", "HQ", "H9", "H5", "DA", "C2", "D3"],
         terms: ["noKiruda"],
@@ -381,6 +384,7 @@ export const LESSONS: readonly Lesson[] = [
         explain:
           "표준 규칙에서는 무늬와 상관없이 숫자가 커야 해요. 14보다 큰 15부터 부를 수 있어요.",
       },
+      ...ELECTION_STEPS,
     ],
   },
   {

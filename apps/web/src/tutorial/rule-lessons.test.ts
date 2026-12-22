@@ -1,0 +1,62 @@
+// 마이티 입문 4·5(마이티와 조커, 조커콜, 공약 걸기): 보기 겉모습만 보는 풀이와 글을 본다. 정답과 개념은 단원마다 따로 본다.
+import { describe, expect, it } from "vitest";
+
+import { lessonTexts, toneProblems } from "@/study/tone";
+
+import { lessonQuizOrders } from "./answer-slots";
+import { asidesOf } from "./aside-shortcuts-suite";
+import { ELECTION_STEP_DATA } from "./election-lessons";
+import { JOKER_STEP_DATA } from "./joker-lessons";
+import { LESSONS, type Step } from "./lessons";
+import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
+
+type Quiz = Extract<Step, { kind: "quiz" }>;
+const IDS = ["mighty", "jokerCall", "election"] as const;
+const lessonOf = (id: string) => LESSONS.filter((l) => l.id === id);
+const quizzesOf = (id: string) =>
+  lessonOf(id).flatMap((l) =>
+    l.steps.filter((s): s is Quiz => s.kind === "quiz"),
+  );
+
+describe.each(IDS)("%s", (id) => {
+  it("보기 글로 고르거나 빼는 풀이와 정답 쏠림이 기준 안이다", () => {
+    const orders = lessonQuizOrders(LESSONS).get(id) ?? [];
+    const problems = lessonOf(id).flatMap((l) =>
+      l.steps.flatMap((step, i) => {
+        const order = orders[i];
+        return step.kind === "quiz" && order
+          ? [
+              {
+                options: order.map((o) => step.options[o] as string),
+                answer: order.indexOf(step.answer),
+              },
+            ]
+          : [];
+      }),
+    );
+    expect(problems).toHaveLength(quizzesOf(id).length);
+    expect(optionShortcutFaults(problems)).toEqual([]);
+    expect(answerSpreadFaults(problems)).toEqual([]);
+  });
+
+  it("이웃한 두 문제의 정답 글은 다르다", () => {
+    const answers = quizzesOf(id).map((q) => q.options[q.answer]);
+    const same = answers.filter((a, i) => i > 0 && a === answers[i - 1]);
+    expect(same).toEqual([]);
+  });
+
+  it("물음 앞 문장은 판 상황만 말하고, 규칙을 알려 주지 않는다", () => {
+    const hints = quizzesOf(id)
+      .filter((q) => JOKER_STEP_DATA.has(q) || ELECTION_STEP_DATA.has(q))
+      .flatMap((q) => asidesOf(q.question))
+      .filter((s) => /규칙|수 있어요|수 없어요|야 해요|때문/.test(s));
+    expect(hints).toEqual([]);
+  });
+
+  it("설명은 한 쪽에 다섯 문단을 넘지 않고, 글은 해요체 마침표 문장이다", () => {
+    for (const step of lessonOf(id).flatMap((l) => l.steps))
+      if (step.kind === "explain")
+        expect(step.body.length, step.title).toBeLessThanOrEqual(5);
+    expect(toneProblems(lessonTexts(lessonOf(id)).slice(1))).toEqual([]);
+  });
+});
