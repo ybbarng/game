@@ -15,6 +15,7 @@ import {
   FRIEND_MISSIONS,
   FRIEND_QUIZZES,
 } from "./basics";
+import { bidValueLesson } from "./bid-value-lessons";
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
 import { endgameLesson } from "./endgame-lessons";
@@ -418,7 +419,7 @@ export const LESSONS: readonly Lesson[] = [
           "버린 카드는 그 판에 나오지 않아요. 주공이 조커를 버렸으면, 조커콜을 외칠 수는 있지만 나올 조커가 없어요.",
           "장수가 적은 무늬를 버려서 **비워 두면**, 그 무늬가 선으로 나올 때 기루다로 간을 칠 수 있어요.",
           "이길 수 없는 낮은 카드를 **물패**라고 해요. 짧은 무늬의 물패를 묻어 그 무늬를 비우면 좋아요.",
-          "이때 공약을 바꿀 수도 있어요. 같은 기루다면 숫자를 그대로 두거나 올릴 수 있고, 기루다를 바꾸면 **2 이상** 올려야 해요.",
+          "이때 공약을 바꿀 수도 있어요. 같은 기루다면 숫자를 그대로 두거나 올릴 수 있고, 기루다를 바꾸면 **2 이상** 올려야 해요. 19나 20이었다면 20으로 바꿀 수 있어요.",
         ],
       },
       {
@@ -543,6 +544,7 @@ export const LESSONS: readonly Lesson[] = [
   voidLesson(),
   oddsLesson(),
   friendWhoLesson(),
+  bidValueLesson(),
   // 여기부터 고급
   endgameLesson(),
 ];

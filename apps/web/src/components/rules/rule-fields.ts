@@ -82,7 +82,7 @@ export const BOOL_GROUPS: RuleGroup[] = [
       {
         key: "raise2ForKirudaChange",
         label: "당선 뒤 기루다를 바꾸면 공약 +2",
-        hint: "당선된 뒤 기루다를 바꾸려면 공약 장수를 2 올려야 해요. 끄면 1만 올려요.",
+        hint: "당선된 뒤 기루다를 바꾸려면 공약 장수를 2 올려야 해요. 끄면 1만 올려요. 가장 높은 공약으로 바꿀 때는 덜 올려도 돼요.",
       },
       {
         key: "noKirudaAdvantage",
