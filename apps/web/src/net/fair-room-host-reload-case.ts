@@ -48,7 +48,7 @@ export const HOST_RELOAD_TITLE =
  * 섞기 증명을 내고 서로 확인하는 일만 늘어난다(참가자 여럿이 서로 확인하는 것은 5마 참가자 새로고침의 셋, 부정의 둘)
  */
 export async function hostReloadCase(
-  preset: "standard3" | "standard5" | "standard6",
+  preset: "standard3" | "standard6",
   guestCount: number,
   points: readonly number[],
   rounds: number,
