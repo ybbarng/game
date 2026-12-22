@@ -107,6 +107,38 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
   await expect(page.getByText("여당", { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("6-analysis.png") });
 
+  // 가장 좁은 휴대폰(화면 320px)의 패널 폭에서 가장 긴 이름과 큰 돈도 두 표 안에 다 보이고, 편 표시가 갈리지 않는다.
+  // 방 이름은 12자까지다. 컴퓨터 이름은 짧아 칸 글만 바꿔 잰다
+  const panel = page.locator(".panel");
+  await panel.evaluate((el) => {
+    el.style.width = "304px";
+    const long = [
+      "가나다라마바사아자차카타",
+      "WWWWWWWWWWWW",
+      "하늘 보는 별지기 하나",
+      "서연이네고양이두마리째",
+      "민준",
+    ];
+    el.querySelectorAll("table").forEach((table, t) => {
+      table.querySelectorAll("tbody tr").forEach((row, i) => {
+        const name = row.children[1] as Element;
+        const role = name.textContent?.match(/ \((주공|프렌드)\)$/)?.[0] ?? "";
+        name.textContent = `${long[i]}${role}`;
+        if (t === 0) (row.children[2] as Element).textContent = "-102400";
+      });
+    });
+  });
+  const tables = await panel.locator("table").all();
+  expect(tables).toHaveLength(2);
+  for (const table of tables) {
+    expect(await tableSpills(table)).toEqual([]);
+    const cells = table.locator("th, td:not(:nth-child(2))");
+    expect((await brokenWords(cells)).broken).toEqual([]);
+  }
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
+
   // 손패 카드는 화면 안에 있어야 한다.
   const viewport = page.viewportSize();
   for (const box of await Promise.all(
@@ -332,6 +364,40 @@ test("규칙 고치기: 가장 좁은 휴대폰에서도 글이 낱말 중간이
   const splits = await closeBracketSplits(formula, everyPixel(200, 290));
   expect(splits.checked).toBeGreaterThan(0);
   expect(splits.split).toEqual([]);
+});
+
+test("선거·공약 바꾸기: 가장 좁은 휴대폰에서 단추가 패널 안에 다 보이고, 글이 낱말 중간에서 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepareFast(page);
+  // 내가 가장 높이 부르면 바로 당선된다
+  await page.goto("/mighty?seed=7");
+  await startSolo(page);
+  const panel = page.locator(".panel");
+  const texts = panel.locator("h2, p, button");
+  const outside = () =>
+    panel.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll("button")]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.left < box.left || r.right > box.right;
+        })
+        .map((b) => b.title || b.ariaLabel || b.innerText);
+    });
+
+  await expect(panel).toContainText("공약을 정하세요", { timeout: 15_000 });
+  expect(await outside()).toEqual([]);
+  expect((await brokenWords(texts)).broken).toEqual([]);
+
+  const up = panel.getByRole("button", { name: "올리기" });
+  while (await up.isEnabled()) await up.click();
+  await panel.getByRole("button", { name: /^출마/ }).click();
+  await panel.getByRole("button", { name: /^공약 바꾸기/ }).click();
+  await expect(panel).toContainText("기루다를 바꾸려면");
+  expect(await outside()).toEqual([]);
+  expect((await brokenWords(texts)).broken).toEqual([]);
 });
 
 test("점수판: 가장 좁은 휴대폰에서 이름이 한 줄이고, 가장 긴 이름과 큰 돈도 칸 안에 다 보인다", {

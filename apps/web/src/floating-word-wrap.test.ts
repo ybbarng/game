@@ -1,5 +1,5 @@
-// 판 위에 뜨는 상자(대화 상자·알림·채팅)의 글은 낱말 단위로 줄이 바뀐다(고정 규칙 3절). 화면 틀(`RoomScreen` 등) 밖에 떠서
-// 틀의 `break-keep`을 이어받지 못하므로 상자마다 `break-keep`과 `wrap-anywhere`를 함께 둔다.
+// 판 위에 뜨는 상자(대화 상자·알림·채팅·행동 패널)의 글은 낱말 단위로 줄이 바뀐다(고정 규칙 3절). 화면 틀(`RoomScreen` 등)
+// 밖에 떠서 틀의 `break-keep`을 이어받지 못하므로 상자마다 `break-keep`과 `wrap-anywhere`를 함께 둔다.
 import { describe, expect, it } from "vitest";
 
 const sources: Record<string, string> = import.meta.glob(
@@ -7,7 +7,7 @@ const sources: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** 화면 틀 안에 그려 틀의 줄바꿈을 이어받는 곳 */
+/** 화면 틀 안에 그려 틀의 줄바꿈을 이어받는 곳(방 오류 글은 `RoomScreen` 안에 그린다) */
 const INHERITS = ["./components/online-room.tsx"];
 
 /** 상태를 알리는 상자(`role="status"`) 가운데 판 위에 뜨는 것이 든 파일 */
@@ -17,30 +17,62 @@ const STATUS_FILES = [
   "./components/OnlineAlerts.tsx",
 ];
 
-/** 그 역할을 단 여는 태그(화살표 함수의 `>`를 태그 끝으로 보지 않게 줄 끝의 `>`까지 읽는다) */
+/** 그 역할을 단 여는 태그. 한 줄로 쓴 것과 여러 줄로 쓴 것 모두 찾고, 화살표 함수의 `>`는 태그 끝으로 보지 않는다 */
 function tags(src: string, roles: string): string[] {
-  return [
-    ...src.matchAll(
-      new RegExp(
-        `<\\w+\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*role="(?:${roles})"\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*>$`,
-        "gm",
-      ),
-    ),
-  ].map((m) => m[0]);
+  const role = `role="(?:${roles})"`;
+  const oneLine = `<\\w+ (?:=>|[^>\\n])*?${role}(?:=>|[^>\\n])*>`;
+  const manyLines = `<\\w+\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*${role}\\n(?:(?!^\\s*>$)[^\\n]*\\n)*?\\s*>$`;
+  return [...src.matchAll(new RegExp(`${oneLine}|${manyLines}`, "gm"))].map(
+    (m) => m[0],
+  );
 }
 
 const keeps = (tag: string) =>
   tag.includes("break-keep") && tag.includes("wrap-anywhere");
 
+const boxesOf = (files: string[]) =>
+  files.flatMap((file) =>
+    tags(sources[file] ?? "", "alert|alertdialog|dialog").map((tag) => ({
+      file,
+      tag,
+    })),
+  );
+
+describe("여는 태그를 찾는 도우미", () => {
+  it("한 줄로 쓴 태그와 여러 줄로 쓴 태그를 모두 찾는다", () => {
+    const src = [
+      `  <p role="alert" className="text-sm">`,
+      `  <button onClick={() => close()} role="alert" className="b">닫기</button>`,
+      `  <div`,
+      `    onClick={(e) => e.stopPropagation()}`,
+      `    role="alert"`,
+      `    className="break-keep"`,
+      `  >`,
+      `  <p role="note" className="c">`,
+      `  <div`,
+      `    className="d"`,
+      `  >`,
+    ].join("\n");
+    expect(tags(src, "alert")).toEqual([
+      `<p role="alert" className="text-sm">`,
+      `<button onClick={() => close()} role="alert" className="b">`,
+      `<div\n    onClick={(e) => e.stopPropagation()}\n    role="alert"\n    className="break-keep"\n  >`,
+    ]);
+  });
+});
+
 describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다", () => {
   it("알림과 대화 상자마다 break-keep과 wrap-anywhere를 함께 둔다", () => {
-    const boxes = Object.entries(sources)
-      .filter(([file]) => !INHERITS.includes(file))
-      .flatMap(([file, src]) =>
-        tags(src, "alert|alertdialog|dialog").map((tag) => ({ file, tag })),
-      );
+    const boxes = boxesOf(
+      Object.keys(sources).filter((file) => !INHERITS.includes(file)),
+    );
     expect(boxes.length).toBeGreaterThanOrEqual(10);
     expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
+  });
+
+  it("예외로 둔 파일에는 스스로 줄바꿈을 두지 않은 상자가 실제로 있다", () => {
+    const loose = boxesOf(INHERITS).filter((b) => !keeps(b.tag));
+    expect([...new Set(loose.map((b) => b.file))]).toEqual(INHERITS);
   });
 
   it("온라인 연결·섞기 상태 상자도 같다", () => {
@@ -54,11 +86,37 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
     expect(boxes.filter((b) => !keeps(b.tag)).map((b) => b.file)).toEqual([]);
   });
 
-  it("채팅 상자는 뿌리에 둔다", () => {
-    const root = (sources["./components/ChatBox.tsx"] ?? "").match(
+  it.each([
+    [
+      "채팅 상자",
+      "./components/ChatBox.tsx",
       /return \(\n\s*<div className="([^"]*)"/,
-    )?.[1];
-    expect(root).toContain("break-keep");
-    expect(root).toContain("wrap-anywhere");
+    ],
+    [
+      "행동 패널",
+      "./components/panels/common.tsx",
+      /<div className="(panel [^"]*)"/,
+    ],
+  ])("뿌리에 줄바꿈을 두는 상자: %s", (_, file, root) => {
+    const names = (sources[file] ?? "").match(root)?.[1];
+    expect(names).toContain("break-keep");
+    expect(names).toContain("wrap-anywhere");
+  });
+
+  it("패널 안 결과 표는 수 칸을 가르지 않고 이름 칸만 줄을 바꾼다", () => {
+    const tables = [
+      "./components/panels/OtherPanels.tsx",
+      "./hearts/components/HeartsTable.tsx",
+      "./onecard/components/OnecardGame.tsx",
+    ].flatMap((file) =>
+      [...(sources[file] ?? "").matchAll(/<table[\s\S]*?<\/table>/g)].map(
+        (m) => m[0],
+      ),
+    );
+    expect(tables).toHaveLength(4);
+    for (const table of tables) {
+      expect(table).toMatch(/^<table[^>]*wrap-normal/);
+      expect(table.match(/<td className="[^"]*wrap-anywhere/g)).toHaveLength(1);
+    }
   });
 });

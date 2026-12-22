@@ -86,6 +86,8 @@ export function tableSpills(table: Locator): Promise<string[]> {
   return table.evaluate((el) => {
     const out: string[] = [];
     for (const cell of el.querySelectorAll<HTMLElement>("th, td")) {
+      // 빈 칸은 글 자리가 (0, 0)으로 나와 칸 밖으로 잘못 잡힌다
+      if (!cell.innerText.trim()) continue;
       const c = cell.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(cell);
