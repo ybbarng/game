@@ -12,6 +12,7 @@ import {
   hasGlue,
   hyphenRanges,
   middotRanges,
+  minusRanges,
   openBracketRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
@@ -314,6 +315,53 @@ describe("hyphenRanges: 붙임표로 이은 한글 자리 이름은 한 묶음�
   it("glueRanges에서 가운뎃점·괄호 묶음과 겹치면 하나로 합친다", () => {
     expect(allGlued("앞-오른쪽·앞-왼쪽")).toEqual(["앞-오른쪽·", "앞-왼쪽"]);
     expect(allGlued("자리(위-앞)에")).toEqual(["자리(위-앞)에"]);
+  });
+});
+
+// 한글과 빼기 기호(−) 사이도 끊는다(마이티 규칙 고치기 점수 식 「(공약 / −최소)×2」, Chrome으로 잼, 2026-12-23)
+describe("minusRanges: 빈칸 없이 쓴 빼기는 한 묶음이다", () => {
+  const minusGlued = (text: string) =>
+    minusRanges(text).map(([s, e]) => text.slice(s, e));
+
+  it("기호 양쪽 한글·숫자까지 묶는다", () => {
+    expect(minusGlued("부르는 게 값 — (공약−최소+1)×2")).toEqual(["공약−최소"]);
+    expect(minusGlued("(공약−최소)+(최소−득점)×2")).toEqual([
+      "공약−최소",
+      "최소−득점",
+    ]);
+    expect(minusGlued("득점−10")).toEqual(["득점−10"]);
+  });
+
+  it("앞이 한글이 아니거나 빈칸으로 띄운 빼기는 묶지 않는다", () => {
+    expect(minusGlued("점수 카드 −1장, 공약 − 최소, 53−10")).toEqual([]);
+  });
+
+  it("glueRanges에도 들어 규칙 고치기 화면의 식에 걸린다", () => {
+    expect(
+      glueRanges("눈에는 눈 — 득점−공약").map(([s, e]) =>
+        "눈에는 눈 — 득점−공약".slice(s, e),
+      ),
+    ).toEqual(["득점−공약"]);
+  });
+});
+
+/** 규칙 고치기와 용어 사전·용어 풀이 화면 소스 */
+const mightySheets: Record<string, string> = import.meta.glob(
+  ["../rules/RuleEditor.tsx", "./GlossarySheet.tsx", "../TermHint.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+describe("규칙 고치기·용어 사전·용어 풀이: 설명 칸은 묶음을 거쳐 그린다", () => {
+  it("화면 셋을 읽는다", () => {
+    expect(Object.keys(mightySheets)).toHaveLength(3);
+  });
+
+  it("설명 칸(`{hint}`, `{o.label}`, `<SuitText text={t.meaning} />`, `{term.aka}` 등)을 날글로 그리지 않는다", () => {
+    const raw =
+      /(?<![=$])\{\s*(?:hint|label|o\.label|\w+\.(?:meaning|aka|general))\s*\}|<SuitText text=\{/g;
+    expect(
+      Object.values(mightySheets).flatMap((src) => src.match(raw) ?? []),
+    ).toEqual([]);
   });
 });
 

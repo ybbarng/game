@@ -388,7 +388,7 @@ export function ChessGame({
           {theirOffer && myMove && (
             <div
               role="alert"
-              className="flex w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-sky-900/70 px-3 py-2 text-sm"
+              className="wrap-anywhere flex w-full flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-sky-900/70 px-3 py-2 text-sm"
             >
               <span>{subj(opponent)} 무승부를 제안했어요.</span>
               <button

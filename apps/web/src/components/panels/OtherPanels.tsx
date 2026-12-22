@@ -25,6 +25,7 @@ import { ro } from "@/lib/josa";
 import { CardArt } from "../card-art/CardArt";
 import { PANEL_BUTTONS, RoundEndButtons } from "../RoundEndButtons";
 import { SuitMark, SuitText } from "../SuitText";
+import { RichText } from "../tutorial/RichText";
 
 import { ActionButton, CardPicker, Panel } from "./common";
 
@@ -43,15 +44,13 @@ export function KillPanel({
   return (
     <Panel title="이번 판에서 뺄 사람을 카드로 지목하세요">
       <p className="panel-aside text-center text-xs opacity-70">
-        6·7명 규칙은 한 판에 다섯 명만 하므로, 주공이 카드 한 장을 말해 남는
-        사람을 빼요. 고른 카드를 가진 사람이 이번 판에서 빠져요. 그 카드가 바닥
-        카드에 있어 아무도 빠지지 않으면 다시 골라요. 내 손에 있거나 이미 고른
-        카드는 고를 수 없어요.
+        <RichText text="6·7명 규칙은 한 판에 다섯 명만 하므로, 주공이 카드 한 장을 말해 남는 사람을 빼요. 고른 카드를 가진 사람이 이번 판에서 빠져요. 그 카드가 바닥 카드에 있어 아무도 빠지지 않으면 다시 골라요. 내 손에 있거나 이미 고른 카드는 고를 수 없어요." />
       </p>
       {decision.failed.length > 0 && (
         <p className="text-center text-xs">
-          빗나간 카드:{" "}
-          <SuitText text={decision.failed.map(cardLabel).join(", ")} />
+          <RichText
+            text={`빗나간 카드: ${decision.failed.map(cardLabel).join(", ")}`}
+          />
         </p>
       )}
       <CardPicker
@@ -252,16 +251,17 @@ export function RoundResultPanel({
   return (
     <Panel title={won ? "승리!" : "패배"}>
       <p className="text-center text-sm">
-        {seatName(view.declarer ?? 0)}의 공약{" "}
-        <SuitText text={goalLabel(view.goal, view.rules.playerCount)} /> — 여당{" "}
-        {result.rulingPoints}장 {result.rulingWon ? "달성" : "실패"}
+        <RichText
+          text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
+        />
       </p>
       <p className="text-center text-xs opacity-70">
-        기본 {Math.max(0, result.base)}
-        {result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")}
-        {result.staticRun ? " (런 고정 20)" : ""} = 한 사람당 {result.moved}
+        <RichText
+          text={`기본 ${Math.max(0, result.base)}${result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")}${result.staticRun ? " (런 고정 20)" : ""} = 한 사람당 ${result.moved}`}
+        />
       </p>
-      <table className="mx-auto text-sm tabular-nums">
+      {/* 점수판처럼 수 칸은 빈칸에서만 줄을 바꾸고, 좁으면 이름만 줄을 바꾼다 */}
+      <table className="wrap-normal mx-auto text-sm tabular-nums">
         <tbody>
           {view.order.map((seat) => {
             const before = startMoney[seat] ?? view.money[seat] ?? 0;
@@ -272,7 +272,7 @@ export function RoundResultPanel({
                 <td className="py-0.5 pr-2 pl-1">
                   <SideTag ruling={isRuling(seat)} />
                 </td>
-                <td className="pr-3">
+                <td className="wrap-anywhere min-w-12 pr-3">
                   {seatName(seat)}
                   {seat === view.declarer && " (주공)"}
                   {seat === view.friend && " (프렌드)"}
@@ -301,7 +301,7 @@ export function RoundResultPanel({
           <summary className="cursor-pointer text-center opacity-70">
             이번 판 분석
           </summary>
-          <table className="mx-auto mt-2 tabular-nums">
+          <table className="wrap-normal mx-auto mt-2 tabular-nums">
             <thead className="opacity-60">
               <tr>
                 <th />
@@ -330,7 +330,9 @@ export function RoundResultPanel({
                   <td className="py-0.5 pr-2 pl-1">
                     <SideTag ruling={isRuling(seat)} />
                   </td>
-                  <td className="pr-3">{seatName(seat)}</td>
+                  <td className="wrap-anywhere min-w-12 pr-3">
+                    {seatName(seat)}
+                  </td>
                   <td className="px-1 text-center">
                     {view.history?.scored[seat] ?? 0}
                   </td>
@@ -374,8 +376,9 @@ export function RoundResultPanel({
         </div>
       ) : (
         view.decision?.kind === "continue" && (
-          // 낮은 화면에서 표가 길어 스크롤되어도 단추는 패널 아래에 붙어 늘 보인다.
-          <div className="sticky -bottom-4 -mx-4 -mb-4 flex justify-center bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-3 pb-4">
+          // 낮은 화면에서 표가 길어 스크롤되어도 단추는 패널 아래에 붙어 늘 보인다. 낮은 패널은 안쪽 여백이 좁아
+          // (globals.css `.panel`) 바깥으로 나가는 만큼도 줄인다. 그대로 두면 패널이 옆으로 밀린다
+          <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex justify-center bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-3 pb-4">
             <ActionButton onClick={() => onSubmit({ type: "continue" })}>
               다음 판
             </ActionButton>

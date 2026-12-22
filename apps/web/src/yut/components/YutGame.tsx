@@ -339,7 +339,7 @@ export function YutGame({
       {waitingOffline && (
         <div
           role="alert"
-          className="flex w-full max-w-xl flex-wrap items-center justify-center gap-2 rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:col-span-2 split:max-w-none"
+          className="wrap-anywhere flex w-full max-w-xl flex-wrap items-center justify-center gap-2 break-keep rounded-xl bg-rose-800/80 px-3 py-2 text-center text-sm split:col-span-2 split:max-w-none"
         >
           <span>
             연결이 끊긴 사람이 있어요. 던지기 고리는 그 기기에만 있어 컴퓨터가

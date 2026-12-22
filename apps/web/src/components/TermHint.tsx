@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/cn";
 import { type Term as GlossaryTerm, termOf } from "@/tutorial/glossary";
 
-import { SuitText } from "./SuitText";
+import { RichText } from "./tutorial/RichText";
 
 const TermContext = createContext<(id: string) => void>(() => {});
 
@@ -32,11 +32,11 @@ export function TermProvider({ children }: { children: ReactNode }) {
           type="button"
           aria-live="polite"
           onClick={() => setId(null)}
-          className="pop-in fixed inset-x-0 top-14 z-[500] mx-auto flex w-[min(92%,26rem)] flex-col gap-0.5 rounded-2xl border border-amber-300/50 bg-black/90 px-4 py-2.5 text-left shadow-2xl"
+          className="pop-in fixed inset-x-0 top-14 z-[500] mx-auto flex w-[min(92%,26rem)] wrap-anywhere flex-col gap-0.5 break-keep rounded-2xl border border-amber-300/50 bg-black/90 px-4 py-2.5 text-left shadow-2xl"
         >
           <span className="font-bold text-amber-200 text-sm">{term.term}</span>
           <span className="text-sm leading-snug">
-            <SuitText text={term.meaning} />
+            <RichText text={term.meaning} />
             <TermAside term={term} />
           </span>
         </button>
@@ -50,9 +50,15 @@ export function TermAside({ term }: { term: GlossaryTerm }) {
   if (!term.aka && !term.general) return null;
   return (
     <span className="mt-1 block text-xs leading-snug opacity-70">
-      {term.aka && <span className="block">다른 말: {term.aka}</span>}
+      {term.aka && (
+        <span className="block">
+          <RichText text={`다른 말: ${term.aka}`} />
+        </span>
+      )}
       {term.general && (
-        <span className="block">보드게임에서는: {term.general}</span>
+        <span className="block">
+          <RichText text={`보드게임에서는: ${term.general}`} />
+        </span>
       )}
     </span>
   );
