@@ -804,7 +804,7 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
   page,
 }, info) => {
   const touch = info.project.name.startsWith("phone");
-  // 1~6번을 푼 기록을 넣어 「이어 풀기」가 7번을 연다
+  // 1~6번을 푼 기록을 넣어 「이어 풀기」가 다섯째로 보이는 7번을 연다
   await page.goto("/baduk");
   await page.evaluate(
     (value) => {
@@ -830,7 +830,7 @@ test("바둑 수 배우기 유가무가·큰 눈 7번: 판단을 맞힌 뒤 「�
     .getByRole("region", { name: "유가무가·큰 눈" })
     .getByRole("button", { name: "이어 풀기" })
     .click();
-  await expect(page.getByText("유가무가·큰 눈 7/8")).toBeVisible();
+  await expect(page.getByText("유가무가·큰 눈 5/8")).toBeVisible();
   for (const q of raceEyesQuestions("race-eyes-7"))
     await quizOption(page, q.q, q.options[q.answer] as string).click();
   const status = page.getByRole("status");

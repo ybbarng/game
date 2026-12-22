@@ -12,6 +12,7 @@ import { pointAt } from "@game/baduk-engine";
 import { describe, expect, it } from "vitest";
 
 import { groupFaultsOf } from "@/tutorial/answer-slots";
+import { neighborGuessFaults } from "@/tutorial/neighbor-answers-suite";
 
 import { BADUK_PUZZLE_SETS, type BadukPuzzle } from "./puzzles";
 import { FULL_RULES, judgeByCount, rawLiberties } from "./race-eyes";
@@ -56,12 +57,15 @@ describe("유가무가·큰 눈: 묶음", () => {
     ).toEqual([
       "yugamuga:흑",
       "yugamuga:백",
+      "bigEye:흑",
       "yugamuga:흑",
+      "bigEye:흑",
       "yugamuga:백",
-      "bigEye:흑",
       "bigEye:백",
-      "bigEye:흑",
       "bigEye:백",
+    ]);
+    expect(eyes.map((p) => p.id.replace("race-eyes-", "")).sort()).toEqual([
+      ..."12345678",
     ]);
   });
 
@@ -202,6 +206,28 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
     ).toEqual([]);
   });
 
+  it.each(["black", "white", "winner"] as const)(
+    "%s 물음: 앞 문제의 같은 물음 정답만 보고 찍는 풀이가 3분의 2를 넘게 맞히지 못한다",
+    (kind) => {
+      const asked = eyes
+        .flatMap((p) => eyesQuestions(p, list))
+        .filter((q) => q.kind === kind);
+      expect(asked.length).toBe(eyes.length);
+      expect(neighborGuessFaults(asked)).toEqual([]);
+    },
+  );
+
+  // 이름 붙은 예외: 흑이 따내는 판은 흑 수와 백 수가 같아, 바로 앞 흑 수 답을 백 수에 다시 고르면 여섯 번 가운데 네 번 맞는다.
+  // 같은 문제 안의 물음이라 문제 차례를 바꿔도 그대로이고, 판을 바꿔야 없어진다(docs/map.json 「바둑 수 배우기」)
+  it("물음을 나오는 차례로 이으면 앞 답을 다시 고르는 찍기가 4/6으로 기준에 걸리는 예외다", () => {
+    expect(
+      neighborGuessFaults(eyes.flatMap((p) => eyesQuestions(p, list))),
+    ).toEqual([
+      "앞 정답 글을 다시 고른다 4.00/6",
+      "두 보기: 앞과 같은 쪽 4.00/6",
+    ]);
+  });
+
   it("수 보기는 정답과 이름 붙은 틀린 셈 값(그 개념만 모르는 셈·공배 칸 그대로)만 작은 것부터 둔다(둘레 값을 지어 채우지 않는다)", () => {
     expect(countOptions(3, [4, 6])).toEqual({ values: [3, 4, 6], answer: 0 });
     // 두 틀린 셈이 같으면 보기가 둘로 줄어든다
@@ -239,6 +265,8 @@ describe("유가무가·큰 눈: 지름길 풀이", () => {
 });
 
 describe("유가무가·큰 눈: 엔진 확인 기록(race-eyes.strength.ts)", () => {
+  const numbered = (n: number) =>
+    eyes.find((p) => p.id === `race-eyes-${n}`) as Eyes;
   const recorded = (p: Eyes) =>
     CHECKED.puzzles.find((r) => r.key === raceEyesKey(p));
 
@@ -248,7 +276,10 @@ describe("유가무가·큰 눈: 엔진 확인 기록(race-eyes.strength.ts)", (
       "결과를 정하는 소스가 바뀌었어요. `UPDATE=1 pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/baduk/race-eyes.strength.ts`로 기록을 다시 만들어요";
     expect(CHECKED.source, hint).toBe(eyesSourceHash());
     expect(PLAY.source, hint).toBe(eyesSourceHash());
-    expect(CHECKED.puzzles.map((r) => r.key)).toEqual(eyes.map(raceEyesKey));
+    // 기록은 문제 번호 차례, 화면은 보이는 차례라 모아 견준다
+    expect(CHECKED.puzzles.map((r) => r.key).sort()).toEqual(
+      eyes.map(raceEyesKey).sort(),
+    );
     for (const r of CHECKED.puzzles) expect(r.problems).toEqual([]);
   });
 
@@ -275,7 +306,7 @@ describe("유가무가·큰 눈: 엔진 확인 기록(race-eyes.strength.ts)", (
   );
 
   it("가벼운 2·4번은 직접 다시 확인해 기록과 같다", () => {
-    for (const p of [eyes[1], eyes[3]] as Eyes[]) {
+    for (const p of [numbered(2), numbered(4)]) {
       const { check, play } = checkRaceEyes(p);
       expect(check).toEqual(recorded(p));
       expect(play).toBeNull();
@@ -283,7 +314,7 @@ describe("유가무가·큰 눈: 엔진 확인 기록(race-eyes.strength.ts)", (
   });
 
   it("3번의 끝까지 두기 길은 직접 다시 만들어도 기록과 같고, 화면 판정은 그 길에서 읽은 판정과 같다", () => {
-    const p = eyes[2] as Eyes;
+    const p = numbered(3);
     const built = buildPlay(p);
     expect(built.problems).toEqual([]);
     expect(built.play).toEqual((PLAY.puzzles as Record<string, unknown>)[p.id]);

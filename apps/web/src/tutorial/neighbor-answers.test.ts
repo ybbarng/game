@@ -34,6 +34,23 @@ describe("앞 정답 글로 찍는 풀이", () => {
     expect(neighborGuessFaults(pairs("OOXXOX"))).toEqual([]);
   });
 
+  it("쓸 수 있는 자리가 셋이면 모두 맞혀도 보지 않고, 넷이면 본다", () => {
+    expect(neighborGuessFaults(pairs("OXOX"))).toEqual([]);
+    expect(neighborGuessFaults(pairs("OXOXO"))).toEqual([
+      "두 보기: 앞과 반대쪽 4.00/4",
+    ]);
+  });
+
+  it("딱 3분의 2를 맞히면 잡고, 그보다 적으면 두어도 된다", () => {
+    expect(neighborGuessFaults(pairs("OXOXOOO"))).toEqual([
+      "두 보기: 앞과 반대쪽 4.00/6",
+    ]);
+    expect(neighborGuessFaults(pairs("OXOXXXO"))).toEqual([
+      "두 보기: 앞과 반대쪽 4.00/6",
+    ]);
+    expect(neighborGuessFaults(pairs("OXOOOXX"))).toEqual([]);
+  });
+
   it("사이에 보기 셋 문제가 끼어도 두 보기 문제끼리 이어서 센다", () => {
     const [a, b, c, d, e] = pairs("OXOXO");
     const three = pick("가 나 다", "가");
