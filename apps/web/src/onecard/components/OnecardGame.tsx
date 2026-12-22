@@ -48,6 +48,7 @@ import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { useRelayoutFade } from "@/components/relayout";
 import { SeatPlate } from "@/components/SeatPlate";
 import { SAFE_STAGE } from "@/components/safe-area";
+import { TableBar } from "@/components/TableBar";
 import {
   MissionOverlay,
   type MissionProps,
@@ -769,24 +770,18 @@ export function OnecardGame({
       {layout && (
         <>
           {/* 위쪽 막대(하트와 같은 자리·모양) */}
-          <div
-            className="absolute z-[30] flex items-center gap-2 whitespace-nowrap rounded-xl bg-black/35 px-3 text-sm"
-            style={{
-              left: layout.hud.x,
-              top: layout.hud.y,
-              width: layout.hud.w,
-              height: layout.hud.h,
-            }}
-          >
-            <span className="shrink-0 font-bold text-sky-300">♣ 원카드</span>
-            <span className="min-w-0 flex-1 truncate opacity-80">
-              {mission
+          <TableBar
+            className="z-[30]"
+            rect={layout.hud}
+            stacked={layout.orientation === "portrait"}
+            title={<span className="font-bold text-sky-300">♣ 원카드</span>}
+            info={
+              mission
                 ? `배우기 · ${mission.title}`
-                : `${n}명 · ${view.rules.handSize}장 · ${replay ? "다시 보기" : online ? "친구와" : `컴퓨터(${levelName})`}`}
-            </span>
-            <span className="shrink-0 tabular-nums opacity-90">
-              나 {hand.length}장
-            </span>
+                : `${n}명 · ${view.rules.handSize}장 · ${replay ? "다시 보기" : online ? "친구와" : `컴퓨터(${levelName})`}`
+            }
+            count={<span className="opacity-90">나 {hand.length}장</span>}
+          >
             {online && (
               <button
                 type="button"
@@ -825,7 +820,7 @@ export function OnecardGame({
             >
               나가기
             </button>
-          </div>
+          </TableBar>
 
           {/* 남의 손패: 판 동안은 뒷면 부채, 판이 끝나면 펼친 앞면 */}
           {offsets.flatMap((offset) => {

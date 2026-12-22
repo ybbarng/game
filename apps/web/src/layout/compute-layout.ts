@@ -83,8 +83,15 @@ export interface Layout {
 
 /** 자리 판의 가장 낮은 높이. 이보다 낮아지면 한 줄짜리 간단한 판(이름·장수·점수)으로 그린다 */
 export const PLATE_MIN_H = 44;
-/** 자리가 모자랄 때 줄인 내 자리 판 높이(이름·돈 한 줄) */
-export const MY_PLATE_SLIM_H = 26;
+/**
+ * 내 자리 판의 가장 좁은 폭. 「나 프렌드 선」과 「점수 20장 … -6400」이 두 줄에 들어간다(320px 화면에서 옆에 「내 차례」 안내가
+ * 들 자리는 남긴다)
+ */
+export const MY_PLATE_MIN_W = 100;
+/** 자리가 모자랄 때 줄인 내 자리 판 높이. 이름·표시 한 줄과 점수·돈 한 줄을 붙여 놓는다 */
+export const MY_PLATE_LOW_H = 30;
+/** 7명이 좁은 화면에서 할 때처럼 그 높이도 없을 때. 두 줄이 간신히 들어가는 높이다 */
+const MY_PLATE_LOWEST_H = 26;
 /** 이 높이보다 낮으면 자리 판을 한 줄로 줄여 그린다 */
 export const PLATE_COMPACT_H = 58;
 
@@ -312,7 +319,7 @@ export function computeLayout(input: LayoutInput): Layout {
   }));
 
   // 내 자리 판: 손패 바로 위 왼쪽 구석. 다른 자리 판이나 바닥 카드와 겹치면 오른쪽 구석,
-  // 그래도 겹치면(7인, 좁은 세로 화면) 판을 줄여 본다. 줄인 판은 이름·돈 한 줄만 보인다.
+  // 그래도 겹치면(좁은 세로 화면) 판을 낮춰 본다. 폭은 글이 들어가는 만큼 지킨다.
   const taken = [
     ...seats.slice(1).map((s) => s.plate),
     ...trickSlots.map((s) => ({
@@ -329,17 +336,20 @@ export function computeLayout(input: LayoutInput): Layout {
       { x: table.x + table.w - w, y, w, h },
     ];
   };
+  const myW = Math.max(plate.w, MY_PLATE_MIN_W);
   const sizes: Size[] = [
-    plate,
-    { w: plate.w, h: MY_PLATE_SLIM_H },
-    { w: plate.w * 0.8, h: MY_PLATE_SLIM_H },
-    { w: plate.w * 0.65, h: MY_PLATE_SLIM_H },
+    { w: myW, h: plate.h },
+    { w: myW, h: PLATE_MIN_H },
+    { w: myW, h: MY_PLATE_LOW_H },
+    { w: myW, h: MY_PLATE_LOWEST_H },
+    // 아주 낮은 화면(320×560 아래)에 7명일 때만 폭도 줄인다
+    { w: myW * 0.75, h: MY_PLATE_LOWEST_H },
   ];
   const myPlate =
     sizes
       .flatMap((s) => cornersOf(s.w, s.h))
       .find((r) => !taken.some((t) => rectsOverlap(r, t))) ??
-    (cornersOf(plate.w * 0.65, MY_PLATE_SLIM_H)[0] as Rect);
+    (cornersOf(myW * 0.75, MY_PLATE_LOWEST_H)[0] as Rect);
 
   return {
     orientation: portrait ? "portrait" : "landscape",

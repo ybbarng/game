@@ -3,7 +3,11 @@
 import type { Card } from "@game/mighty-engine";
 import type { ReactNode } from "react";
 import { cardLabel } from "@/game/terms";
-import { PLATE_COMPACT_H, type Rect } from "@/layout/compute-layout";
+import {
+  MY_PLATE_LOW_H,
+  PLATE_COMPACT_H,
+  type Rect,
+} from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
 import { SuitText } from "./SuitText";
 
@@ -39,7 +43,7 @@ interface SeatPlateProps {
   bubbleDim?: boolean;
   /** 점수 카드를 글자 대신 장수로만 보인다 */
   compact?: boolean;
-  /** 내 자리: 손패가 보이므로 장수를 빼고, 자리가 모자라면 한 줄로 줄인다 */
+  /** 내 자리: 손패가 보이므로 장수를 뺀다 */
   mine?: boolean;
   /** 이름 옆에 더 붙일 표(예: 하트 넘기기를 골랐다는 ✓) */
   badges?: ReactNode;
@@ -58,9 +62,6 @@ interface SeatPlateProps {
   className?: string;
 }
 
-/** 이보다 낮으면 한 줄로 줄인 판 */
-const SLIM_H = 36;
-
 function isRed(card: Card): boolean {
   return card.startsWith("H") || card.startsWith("D");
 }
@@ -75,8 +76,8 @@ export function SeatPlate(props: SeatPlateProps) {
   const money = props.money ?? null;
   // 낮은 화면에서는 점수 카드 줄을 접어 한 줄로 보여 준다.
   const compact = rect.h < PLATE_COMPACT_H;
-  // 내 자리 판을 줄였을 때는 이름·표시·점수 장수·돈을 한 줄에 놓는다.
-  const slim = rect.h < SLIM_H;
+  // 더 낮춘 내 자리 판은 두 줄(이름·표시 / 점수 장수·돈)의 줄 사이와 위아래 여백을 없앤다.
+  const low = rect.h <= MY_PLATE_LOW_H;
   return (
     <SeatPlateFrame
       rect={rect}
@@ -90,13 +91,25 @@ export function SeatPlate(props: SeatPlateProps) {
       bubbleDim={props.bubbleDim ?? false}
       {...(props.label ? { label: props.label } : {})}
       {...(props.offlineLabel ? { offlineLabel: props.offlineLabel } : {})}
-      {...(props.className ? { className: props.className } : {})}
+      className={cn(
+        props.mine && "px-1.5",
+        low && "justify-center gap-px py-0 leading-none",
+        props.className,
+      )}
       {...(props.seat === undefined
         ? {}
         : { seat: props.seat, turn: props.active })}
     >
-      <div className={cn("flex items-center gap-1", slim && "h-full")}>
-        <span className="min-w-[3.5em] truncate font-semibold">
+      <div className="flex items-center gap-1">
+        <span
+          // 내 자리 이름은 「나」 한 글자라 이름 칸을 넓게 잡지 않는다
+          className={cn(
+            "font-semibold",
+            // 줄 높이를 줄인 판에서 넘침을 자르면 글자 위아래가 깎인다
+            low ? "shrink-0" : "truncate",
+            props.mine ? "min-w-[1em]" : "min-w-[3.5em]",
+          )}
+        >
           {props.name}
         </span>
         {props.declarer && (
@@ -124,28 +137,19 @@ export function SeatPlate(props: SeatPlateProps) {
           </Term>
         )}
         {props.badges}
-        {slim
-          ? (pointCount > 0 || money !== null) && (
-              <span className="ml-auto shrink-0 whitespace-nowrap text-[10px] tabular-nums opacity-70">
-                {pointCount > 0
-                  ? `점수 ${pointCount}장${money !== null ? " · " : ""}`
-                  : ""}
-                {money !== null ? money * 10 : ""}
-              </span>
-            )
-          : !props.mine && (
-              <span
-                className="ml-auto shrink-0 whitespace-nowrap tabular-nums opacity-80"
-                data-count={props.seat}
-              >
-                {props.dead ? "탈락" : `${props.handCount}장`}
-              </span>
-            )}
+        {!props.mine && (
+          <span
+            className="ml-auto shrink-0 whitespace-nowrap tabular-nums opacity-80"
+            data-count={props.seat}
+          >
+            {props.dead ? "탈락" : `${props.handCount}장`}
+          </span>
+        )}
       </div>
-      {slim ? null : props.extra !== undefined ? (
+      {props.extra !== undefined ? (
         props.extra
       ) : compact ? (
-        <div className="flex items-center justify-between text-[10px] tabular-nums opacity-70">
+        <div className="flex items-center justify-between whitespace-nowrap text-[10px] tabular-nums opacity-70">
           <span>{pointCount > 0 ? `점수 ${pointCount}장` : ""}</span>
           {money !== null && <span>{money * 10}</span>}
         </div>
