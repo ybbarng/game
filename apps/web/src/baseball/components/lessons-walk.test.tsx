@@ -122,6 +122,7 @@ it.each(Object.entries(PAGES))(
       } else {
         expect(heading()).toBe(`미션: ${page.mission}`);
         expect(screen.queryByText("미션 시작")).not.toBeNull();
+        // 미션으로 끝나는 단원(goal·real)의 「단원 완료!」는 화면 시험이 본다
         if (i === pages.length - 1) return;
         cleanup();
         progress().saveStep(id, i + 1);
