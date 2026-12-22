@@ -1189,6 +1189,8 @@ function main() {
         unit: args.base ? "changed" : "all",
         e2e: result.mode,
         specs: specPaths,
+        // 느린 시험 감시가 조각 결과를 다 받았는지 센다
+        shards,
         files: files.length,
       })}\n`,
     );
