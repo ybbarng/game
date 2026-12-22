@@ -1,6 +1,6 @@
 /*
- * 하트 중급 3 「♠Q와 남은 카드의 확률」(docs/60-curriculum-hearts.md 중급 3). 못 본 카드가 누구 손에 있을지를 칸으로 셈하고, 셈한 확률로
- * 시작할 카드를 고른다. 셈하는 법과 낱말(칸·확률·조합·몰리다·갈리다)은 마이티 「바닥 카드와 남은 카드의 확률」과 같다. 정답·보기·풀이
+ * 하트 중급 3 「♠Q와 남은 카드의 확률」(docs/60-curriculum-hearts.md 중급 3). 못 본 카드가 누구 손에 있을지를 칸으로 셈하고, 무늬마다 못
+ * 본 장수와 쥘 수 있는 사람을 견줘 시작할 카드를 고른다. 셈하는 법과 낱말(칸·확률·조합·몰리다·갈리다)은 마이티 「바닥 카드와 남은 카드의 확률」과 같다. 정답·보기·풀이
  * 속 수는 odds-quiz.ts의 셈이고, 시험이 될 수 있는 판을 모두 세어(hearts-exact-suite.ts) 같은지 본다.
  */
 import { type Card, type Suit, suitOf } from "@game/mighty-engine";
@@ -20,6 +20,7 @@ import { inSuit } from "@/tutorial/trick-record";
 
 import { type HeartsGame, type HeartsScene, sceneOf } from "./hearts-record";
 import {
+  COMBO_CHOICES,
   type CompareAsked,
   compareAnswer,
   compareOptions,
@@ -31,6 +32,7 @@ import {
   looseIn,
   type OddsAsked,
   type OddsConcept,
+  OPPOSITE,
   pilesOf,
   type ShareAsked,
   shareOptions,
@@ -75,13 +77,15 @@ export const ODDS_PROBLEMS = {
   passed: [
     {
       concept: "kept",
-      asked: { kind: "seat", card: "SQ", seat: 3 },
+      // 받지 않은 사람을 묻는다. 넘긴 카드를 못 본 카드 장수에서 빼지 않으면 33%로 틀린다
+      asked: { kind: "seat", card: "SQ", seat: 1 },
       game: G.kept,
     },
     {
       concept: "gone",
-      asked: { kind: "seat", card: "SQ", seat: 2 },
+      asked: { kind: "seat", card: "SQ", seat: 1 },
       game: G.gone,
+      leave: [OPPOSITE],
     },
   ],
   void: [
@@ -89,6 +93,7 @@ export const ODDS_PROBLEMS = {
       concept: "void",
       asked: { kind: "seat", card: "SQ", seat: 3 },
       game: G.void,
+      leave: [OPPOSITE],
     },
   ],
   filled: [
@@ -107,8 +112,9 @@ export const ODDS_PROBLEMS = {
     },
     {
       concept: "next",
-      asked: { kind: "none", cards: ["H2", "H3", "H4"], seat: 3 },
+      asked: { kind: "none", cards: ["H2", "H4", "H5"], seat: 2 },
       game: G.noneB,
+      leave: [OPPOSITE],
     },
   ],
   two: [
@@ -154,28 +160,36 @@ export const ODDS_PROBLEMS = {
   dump: [
     {
       concept: "left",
-      asked: { kind: "dump", cards: ["C5", "D6"] },
+      asked: { kind: "dump", cards: ["CA", "DK"] },
       game: G.dumpA,
     },
     {
       concept: "left",
-      asked: { kind: "dump", cards: ["C4", "DQ"] },
+      asked: { kind: "dump", cards: ["C9", "DA"] },
       game: G.dumpB,
     },
+  ],
+  dumpVoid: [
     {
       concept: "void",
       tells: ["left"],
-      asked: { kind: "dump", cards: ["C8", "D6"] },
+      asked: { kind: "dump", cards: ["CA", "DQ"] },
       game: G.dumpVoid,
     },
+  ],
+  dumpKept: [
     {
       concept: "kept",
       tells: ["left"],
-      asked: { kind: "dump", cards: ["CA", "D5"] },
+      asked: { kind: "dump", cards: ["CK", "DK"] },
       game: G.dumpKept,
     },
   ],
 } satisfies Record<string, readonly OddsProblem[]>;
+
+/** 조합의 가짓수를 묻는 문제. 판 없이 칸 수만으로 묻는다 */
+export const COMBO_QUESTION =
+  "세 사람이 3장씩 들고 있어서 모두 9칸이고, 못 본 ◆가 2장이에요. ◆ 2장이 들어갈 칸의 조합은 **모두 몇 가지**일까요?";
 
 /* ---------- 풀이 ---------- */
 
@@ -318,7 +332,10 @@ function explainDump(
     const s = SUIT_SYMBOL[suit];
     const kept = inSuit(l.kept, suit);
     const to = nameOf(l.receiver as number);
-    return `${left} 그런데 내가 넘긴 ${topic(cardList(kept))} ${to} 손에 있어요. ${topic(to)} ${suitObj(s)} 따라 내야 해서 ♠Q를 버리지 못하지만, 나머지 두 사람에게 있을 수 있는 ${suitTopic(s)} ${looseIn(l, suit).length}장뿐이에요. ${result}`;
+    const loose = looseIn(l, suit).length;
+    const other = suits.find((x) => x !== suit) as Suit;
+    const many = inSuit(l.unseen, other).length;
+    return `${left} 그런데 내가 넘긴 ${topic(cardList(kept))} ${to} 손에 있어요. ${topic(to)} ${suitObj(s)} 따라 내야 해서 ♠Q를 버리지 못하지만, 누가 들었는지 모르는 ${suitTopic(s)} ${loose}장뿐이에요. 한 장을 더해 ${loose + 1}장으로 봐도 ${SUIT_SYMBOL[other]} ${many}장보다 적어요. ${result}`;
   }
   return `${left} 두 무늬 다 누구에게 없는지 아직 몰라요. 못 본 카드가 많은 무늬일수록 ♠Q를 쥔 사람도 그 무늬를 들고 있어서, 따라 내야 할 때가 많아요. ${result}`;
 }
@@ -341,9 +358,9 @@ function explainOf(l: Layout, scene: HeartsScene, p: OddsProblem): string {
 
 /* ---------- 물음 ---------- */
 
-/** 견주는 문제가 모두 알려 주는 볼 곳. 문제마다 다른 문장을 보이면 어느 문장인지가 답을 가리킨다 */
+/** 견주는 문제가 모두 알려 주는 조건과 볼 곳. 문제마다 다른 문장을 보이면 어느 문장인지가 답을 가리킨다 */
 const DUMP_LOOK =
-  "무늬마다 못 본 카드가 몇 장인지, 누가 들고 있을 수 있는지 보세요.";
+  "어느 카드로 시작해도 이 턴은 내가 먹어요. 무늬마다 못 본 카드가 몇 장인지, 누가 들고 있을 수 있는지 보세요.";
 
 function questionOf(scene: HeartsScene, problem: OddsProblem): string {
   const { asked } = problem;
@@ -371,7 +388,7 @@ function questionOf(scene: HeartsScene, problem: OddsProblem): string {
     case "forced":
       return `내가 ${ro(cardLabel(problem.lead as Card))} 시작해요. ♠Q를 쥔 사람이 이번 턴에 **♠Q를 낼 수밖에 없을** 확률은 약 몇 %일까요?`;
     case "dump":
-      return `${DUMP_LOOK} 어느 카드로 시작해야 누군가 ♠Q를 버릴 수 있을 확률이 **더 낮을까요?**`;
+      return `${DUMP_LOOK} 누군가 ♠Q를 버릴 수 있을 확률이 **더 낮은** 카드는 무엇일까요?`;
   }
 }
 
@@ -411,6 +428,18 @@ function quizStep(problem: OddsProblem): Step {
   return step;
 }
 
+function comboStep(): Step {
+  return {
+    kind: "quiz",
+    question: COMBO_QUESTION,
+    options: COMBO_CHOICES.map((c) => `${c.ways}가지`),
+    ordered: true,
+    answer: COMBO_CHOICES.findIndex((c) => c.from === "정답"),
+    explain:
+      "칸을 하나씩 고르면 9 × 8 = 72가지예요. 고른 차례만 바꾼 것이 2가지씩 있으니 72 ÷ 2 = 36가지예요.",
+  };
+}
+
 /* ---------- 설명 ---------- */
 
 function buildSteps(): Step[] {
@@ -419,10 +448,16 @@ function buildSteps(): Step[] {
   const empty = sceneOf(ODDS_EXAMPLES.empty);
   const alone = sceneOf(ODDS_EXAMPLES.alone);
   const compare = sceneOf(ODDS_EXAMPLES.compare);
-  const [club, diamond] = compareValues(layoutOf(compare), {
-    kind: "dump",
-    cards: ["C4", "D2"],
-  }) as [number, number];
+  const compareVoid = sceneOf(ODDS_EXAMPLES.compareVoid);
+  const compareKept = sceneOf(ODDS_EXAMPLES.compareKept);
+  /** ♣와 ◆로 시작했을 때 누군가 ♠Q를 버릴 수 있을 확률 */
+  const dumps = (scene: HeartsScene) => {
+    const [club, diamond] = compareValues(layoutOf(scene), {
+      kind: "dump",
+      cards: ["CA", "DA"],
+    }).map(about);
+    return `누군가 ♠Q를 버릴 수 있을 확률은 ♣가 ${club}, ◆가 ${copula(diamond as string)}.`;
+  };
   return [
     {
       kind: "explain",
@@ -480,6 +515,7 @@ function buildSteps(): Step[] {
         "한 장씩 넣어도 같은 값이 나와요. 첫 장이 두 사람의 칸에 있을 확률은 4 ÷ 6이에요. 앞으로는 이것을 4/6으로도 써요. 첫 장이 한 칸을 차지했으니 둘째 장은 남은 5칸 가운데 3칸에 있어야 해요. **이어서 일어나야 하는 일은 곱해요.** 4/6 × 3/5도 40%예요.",
       ],
     },
+    comboStep(),
     ...ODDS_PROBLEMS.none.map(quizStep),
     {
       kind: "explain",
@@ -506,9 +542,9 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "두 장과 한 장으로 갈릴 때",
       body: [
-        "◆2·◆3·◆4가 한 사람에게 두 장, 다른 사람에게 한 장 있는 모양이에요. 이번에도 세 사람이 5장씩 든 15칸이에요.",
-        "먼저 ◆2와 ◆3이 한 사람에게 있고 ◆4만 따로 있는 경우를 셈해요. ◆3은 남은 14칸 가운데 ◆2와 같은 사람의 4칸에, ◆4는 남은 13칸 가운데 다른 사람의 10칸에 있어야 하니 4/14 × 10/13이에요.",
-        "그런데 **따로 떨어지는 카드는 셋 가운데 어느 것이든** 돼요. 세 경우의 확률이 모두 같으니 3을 곱해서 4/14 × 10/13 × 3이에요.",
+        "◆2·◆3·◆4가 한 사람에게 두 장, 다른 사람에게 한 장 있는 모양이에요. 이번에는 세 사람이 3장씩 든 9칸이에요.",
+        "먼저 ◆2와 ◆3이 한 사람에게 있고 ◆4만 따로 있는 경우를 셈해요. ◆3은 남은 8칸 가운데 ◆2와 같은 사람의 2칸에, ◆4는 남은 7칸 가운데 다른 두 사람의 6칸에 있어야 하니 2/8 × 6/7이에요.",
+        "그런데 **따로 떨어지는 카드는 셋 가운데 어느 것이든** 돼요. 세 경우의 확률이 모두 같으니 3을 곱해서 2/8 × 6/7 × 3, 약 64%예요.",
       ],
     },
     ...ODDS_PROBLEMS.pair.map(quizStep),
@@ -516,7 +552,7 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "♠Q를 낼 수밖에 없을 때",
       body: [
-        "♠Q가 내 손에 없을 때, ♠Q보다 낮은 ♠로 시작해 ♠Q를 쥔 사람이 내게 만드는 것을 **퀸 사냥**이라고 해요. 내 카드가 ♠Q보다 낮으니 나온 ♠Q는 다른 사람이 먹어요.",
+        "♠Q가 내 손에 없을 때, ♠Q보다 낮은 ♠로 시작해 ♠Q를 쥔 사람이 ♠Q를 낼 수밖에 없게 만드는 것을 **퀸 사냥**이라고 해요. 내 카드가 ♠Q보다 낮으니 나온 ♠Q는 다른 사람이 먹어요.",
         "♠Q를 쥔 사람에게 다른 ♠가 있으면 그것을 대신 낼 수 있어요. **다른 ♠가 하나도 없어야** ♠Q를 낼 수밖에 없어요.",
         "이 판은 세 사람이 9장씩, 모두 27칸이고 ♠Q 말고 못 본 ♠는 ♠J와 ♠K예요. ♠Q가 한 칸을 차지하면 남은 26칸 가운데 다른 두 사람의 칸은 18칸이에요. ♠J와 ♠K가 모두 그 칸에 있을 확률은 18/26 × 17/25, 약 47%예요.",
         "누구에게 ♠가 없는지 모를 때는, 못 본 다른 ♠가 적을수록 퀸 사냥이 잘 통해요.",
@@ -528,14 +564,37 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "♠Q가 버려지지 않을 카드 고르기",
       body: [
-        "내가 시작한 턴을 내가 먹게 되면 버려진 ♠Q까지 먹어요. ♠Q를 쥔 사람에게 그 무늬가 있으면 따라 내야 해서 ♠Q를 버리지 못해요. 없는 무늬나 넘긴 카드를 모르면 **못 본 카드가 많은 무늬가 더 안전해요.**",
-        `이 판에서 못 본 ♣는 4장, ◆는 2장이에요. 셈이 길어 값만 적으면, 누군가 ♠Q를 버릴 수 있을 확률은 ♣가 ${about(club)}, ◆가 ${copula(about(diamond))}.`,
-        "**그 무늬가 없는 사람**은 ♠Q를 쥐고 있기만 하면 버릴 수 있어요. 세 사람이 든 장수가 같으면 그 사람에게 ♠Q가 있을 확률만 3분의 1이 넘어요. 그래서 못 본 카드가 많은 무늬라도 위험해요.",
-        "**내가 넘긴 카드**가 남아 있으면 받은 사람은 그 무늬를 따라 내야 해요. 대신 나머지 두 사람에게는 그 무늬가 그만큼 적으니, 넘긴 카드를 빼고 몇 장이 남는지 견줘요. 빼고 남은 장수가 같으면 넘긴 카드가 있는 무늬가 더 안전해요.",
+        "그 무늬에 내 카드보다 높은 못 본 카드가 없으면, 그 카드로 시작한 턴은 꼭 내가 먹어요. 누가 ♠Q를 버리면 그것까지 먹어요. **이렇게 내가 먹을 카드로 시작할 때**는 누군가 ♠Q를 버릴 수 있을 확률이 낮은 무늬를 골라요.",
+        "♠Q를 쥔 사람에게 그 무늬가 있으면 따라 내야 해서 ♠Q를 버리지 못해요. 누구에게 그 무늬가 없는지 모르고, 내가 넘긴 카드도 남아 있지 않으면 **못 본 카드가 많은 무늬가 더 안전해요.**",
+        `이 판에서 못 본 ♣는 6장, ◆는 4장이고 내게는 ♣A와 ◆A가 있어요. 셈이 길어 값만 적으면, ${dumps(compare)}`,
+        "그 무늬의 못 본 카드가 모두 내 카드보다 높으면 내가 먹지 않아요. 그때는 ♠Q가 버려져도 다른 사람이 먹어요.",
       ],
       record: compare.record,
     },
     ...ODDS_PROBLEMS.dump.map(quizStep),
+    {
+      kind: "explain",
+      title: "시작할 무늬가 없는 사람이 있을 때",
+      body: [
+        `이 판도 ♣A와 ◆K 가운데 무엇으로 시작하든 내가 먹어요. 못 본 ♣는 8장, ◆는 5장이에요. 그런데 ${voidReason(compareVoid, 3, "C")}`,
+        "**그 무늬가 없는 사람은 ♠Q를 쥐고 있기만 하면 버릴 수 있어요.** 지호의 9칸은 못 본 카드 27장에서 ♣ 8장을 뺀 19장 가운데서 채워져요. 지호에게 ♠Q가 있을 확률만 9 ÷ 19, 약 47%예요.",
+        `${dumps(compareVoid)} 못 본 카드가 더 많아도, 없는 사람이 있는 무늬는 이렇게 더 위험할 수 있어요.`,
+      ],
+      record: compareVoid.record,
+    },
+    ...ODDS_PROBLEMS.dumpVoid.map(quizStep),
+    {
+      kind: "explain",
+      title: "시작할 무늬에 넘긴 카드가 남아 있을 때",
+      body: [
+        "내가 넘긴 카드를 아직 쥐고 있는 사람은 그 무늬를 따라 내야 해서 ♠Q를 버리지 못해요. 대신 나머지 두 사람에게는 그 무늬가 그만큼 적어요.",
+        `이 판도 ♣K와 ◆A 가운데 무엇으로 시작하든 내가 먹어요. 못 본 ♣와 ◆는 4장씩이에요. 그런데 ♣6·♣7·♣8은 내가 넘겨서 민준 손에 있으니, 누가 들었는지 모르는 ♣는 1장뿐이에요. ${dumps(compareKept)}`,
+        "셈하지 않고 견줄 때는 **넘긴 카드를 뺀 장수에 한 장을 더하면** 대강 맞아요. 받은 사람이 ♠Q를 버리지 못하는 만큼 더 안전해서예요. 여기서는 ♣를 1 + 1 = 2장으로 보고 ◆ 4장과 견줘요.",
+        "더한 장수가 다른 무늬와 같으면, 장수만으로는 어느 쪽이 안전한지 알 수 없어요.",
+      ],
+      record: compareKept.record,
+    },
+    ...ODDS_PROBLEMS.dumpKept.map(quizStep),
     {
       kind: "explain",
       title: "한눈에 정리",
@@ -544,7 +603,7 @@ function buildSteps(): Step[] {
         "다른 무늬가 없는 사람은 그 무늬를 뺀 나머지 카드로 손이 차 있어서, 찾는 카드가 있을 확률이 올라가요.",
         "여러 장은 한 장씩 칸에 넣으며 곱해요. 한 장을 넣을 때마다 칸이 하나 줄어요.",
         "퀸 사냥은 ♠Q를 쥔 사람에게 다른 ♠가 없을 때 꼭 통해요. 누구에게 ♠가 없는지 모를 때는, 못 본 다른 ♠가 적을수록 그럴 확률이 높아요.",
-        "♠Q를 버리지 못하게 하려면 못 본 카드가 많은 무늬로 시작해요. 그 무늬가 없는 사람을 알거나 내가 넘긴 카드가 남아 있으면 그것까지 넣어 다시 견줘요.",
+        "내가 먹을 카드로 시작할 때는 못 본 카드가 많은 무늬일수록 ♠Q가 버려질 확률이 낮아요. 그 무늬가 없는 사람을 알거나 내가 넘긴 카드가 남아 있으면 그것까지 넣어 다시 견줘요.",
       ],
     },
   ];

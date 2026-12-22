@@ -1,6 +1,7 @@
 /*
  * 하트 중급 3 「♠Q와 남은 카드의 확률」의 판. 중수 컴퓨터끼리 처음부터 둔 판에서 골라 묻는 턴의 내 차례까지 적었다. 한 판은 한 문제에만
- * 쓴다. 주석은 고를 때 쓴 게임 번호(시드)와 몇째 판인지다.
+ * 쓴다. 주석은 고를 때 쓴 게임 번호(시드)와 몇째 판인지다. 「내가 넘긴 석 장만 따로 골랐다」는 판은 내가 가장 높은 카드를 남기고 그 무늬의
+ * 다음 석 장을 넘겼고, 나머지는 모두 컴퓨터가 두었다.
  */
 import type { HeartsGame } from "./hearts-record";
 
@@ -81,22 +82,44 @@ export const ODDS_EXAMPLES = {
     ],
     tricks: ["C2 CA C8 CQ", "S6 S4 S2 S5", "S10 S7 S9 S8", "D4 DJ D8 D9"],
   },
-  /** 94번 게임 4판. 못 본 ♣는 4장, ◆는 2장 */
+  /** 2634번 게임 4판. 내 ♣A와 ◆A보다 높은 못 본 카드가 없고, 못 본 ♣는 6장, ◆는 4장 */
   compare: {
     direction: "none",
     hands: [
-      "C2 C4 C5 D2 D3 D7 D9 DQ S6 SA H3 H6 H9",
-      "C7 C8 C10 CK D4 D6 D10 S7 SK H4 H10 HJ HQ",
-      "C9 CJ CA D5 DJ DK S2 S4 S9 H2 H8 HK HA",
-      "C3 C6 CQ D8 DA S3 S5 S8 S10 SJ SQ H5 H7",
+      "C2 C8 CQ CA D5 D8 DA S6 S10 H4 H5 H8 HA",
+      "C9 CJ D2 D6 D7 D9 DQ S4 S5 SQ H7 H9 HJ",
+      "C5 C6 D3 D4 DK S7 S8 SJ SA H3 H6 H10 HQ",
+      "C3 C4 C7 C10 CK D10 DJ S2 S3 S9 SK H2 HK",
     ],
+    tricks: ["C2 CJ C6 C10", "D2 DK DJ D8", "D3 D10 D5 D9", "S2 S10 S5 S8"],
+  },
+  /** 9096번 게임 4판. 지호에게 ♣가 없다. 못 본 ♣는 8장, ◆는 5장 */
+  compareVoid: {
+    direction: "none",
+    hands: [
+      "C7 CJ CA D3 D4 D5 DQ DK S6 SJ SA H8 H9",
+      "C2 C4 C5 C6 C8 CK DJ DA S2 S5 S7 H2 H6",
+      "C3 C9 C10 CQ D7 D10 S9 S10 SQ H7 H10 HJ HK",
+      "D2 D6 D8 D9 S3 S4 S8 SK H3 H4 H5 HQ HA",
+    ],
+    tricks: ["C2 CQ SK CJ", "D7 D6 D5 DA", "S2 S10 S8 S6", "S9 S4 SA S7"],
+  },
+  /** 1624번 게임 1판. 내가 넘긴 석 장만 따로 골랐다. 못 본 ♣와 ◆가 4장씩이고, 그중 ♣ 3장은 내가 넘긴 것 */
+  compareKept: {
+    direction: "left",
+    hands: [
+      "C6 C7 C8 CK D9 D10 DA S8 SA H7 H10 HJ HQ",
+      "C4 C9 CJ D2 D4 DJ S2 S5 SJ SQ SK H4 HK",
+      "C2 C10 D5 D6 DQ DK S3 S6 S9 S10 H2 H9 HA",
+      "C3 C5 CQ CA D3 D7 D8 S4 S7 H3 H5 H6 H8",
+    ],
+    passes: ["C8 C7 C6", "SQ SK HK", "HA DK DQ", "CA CQ H8"],
     tricks: [
-      "C2 CK CJ CQ",
-      "D4 DK D8 DQ",
-      "S2 SJ S6 S7",
-      "C3 C5 C10 C9",
-      "D6 D5 DA D9",
-      "S3 SA SK S9",
+      "C2 C5 CA CJ",
+      "S8 S5 S6 S7",
+      "D9 D4 D6 D8",
+      "D10 D2 D5 D7",
+      "CQ C9 C10 C3",
     ],
   },
 } satisfies Record<string, HeartsGame>;
@@ -149,37 +172,44 @@ export const ODDS_GAMES = {
       "H2",
     ],
   },
-  // 1번 게임 2판 5턴
+  // 266번 게임 3판 8턴
   kept: {
-    direction: "right",
+    direction: "across",
     hands: [
-      "CJ CQ D2 D6 D8 DK DA S2 S8 S10 SJ H10 HA",
-      "C4 C8 C9 D4 D5 DJ S4 S9 SA H2 H3 H6 HK",
-      "C6 C10 CK D7 D10 DQ S5 S7 SQ SK H4 H5 H9",
-      "C2 C3 C5 C7 CA D3 D9 S3 S6 H7 H8 HJ HQ",
+      "C4 C7 CK D2 D9 S6 S10 H3 H4 H7 H10 HQ HK",
+      "C6 CJ D6 DQ DK DA S5 S8 SQ H2 H8 HJ HA",
+      "C2 C3 C5 CQ CA D3 D5 D7 D10 S3 S4 S7 H5",
+      "C8 C9 C10 D4 D8 DJ S2 S9 SJ SK SA H6 H9",
     ],
-    passes: ["HA DA CQ", "SA HK DJ", "SQ SK CK", "HQ CA HJ"],
-    tricks: ["C2 CJ C9 C10", "D2 D5 DQ D9", "S5 S3 S2 S4", "S7 S6 SA SK"],
+    passes: ["HK HQ CK", "SQ HA DA", "CA CQ D10", "SJ DJ C10"],
+    tricks: [
+      "C2 C9 C7 C6",
+      "S2 S10 S8 S7",
+      "S6 S5 S4 SA",
+      "D4 D2 DK D7",
+      "SJ S3 S9 H10",
+      "D6 D5 DA D10",
+      "D8 D9 DQ D3",
+      "C10 C5 C8",
+    ],
   },
-  // 74번 게임 1판 8턴
+  // 22번 게임 1판 6턴
   gone: {
     direction: "left",
     hands: [
-      "C7 CJ CA D3 D7 DJ S3 S6 SA H2 H3 H6 H9",
-      "C4 C9 D2 D6 D8 DQ DA S2 S8 SQ H8 H10 HK",
-      "C2 C5 C8 C10 D9 D10 S4 S7 S10 SJ SK H7 HA",
-      "C3 C6 CQ CK D4 D5 DK S5 S9 H4 H5 HJ HQ",
+      "C2 C7 CJ D2 D3 D4 D7 DJ SJ H4 H7 H9 HJ",
+      "C4 C6 C10 CQ D5 DQ DA S4 S8 H3 H5 HQ HK",
+      "C3 C8 C9 CK D8 D10 DK S3 S5 S10 H2 H10 HA",
+      "C5 CA D6 D9 S2 S6 S7 S9 SQ SK SA H6 H8",
     ],
-    passes: ["SA CA CJ", "SQ HK DA", "HA D10 SJ", "HQ CK HJ"],
+    passes: ["HJ SJ DJ", "HK DA HQ", "HA CK DK", "SK SA CA"],
     tricks: [
-      "C2 CQ C7 CJ",
-      "S5 S3 S2 S4",
-      "S9 S6 S8 S7",
-      "SJ HQ SA SK",
-      "D2 DA DK DJ",
-      "C5 C3 CK C9",
-      "D3 DQ D9 D10",
-      "C4 C10 C6",
+      "C2 CQ C9 C5",
+      "S4 S3 S2 SA",
+      "D2 DQ D10 D9",
+      "S8 S5 S7 SK",
+      "D3 DJ D8 D6",
+      "SJ S10 S9",
     ],
   },
   // 44번 게임 4판 7턴
@@ -234,26 +264,27 @@ export const ODDS_GAMES = {
     ],
     tricks: ["C2 CA CK CJ", "S2 SK S8 SQ", "C3 C10 C5 C4"],
   },
-  // 95번 게임 1판 10턴
+  // 1번 게임 2판 11턴
   noneB: {
-    direction: "left",
+    direction: "right",
     hands: [
-      "CK D5 D6 D9 DQ DK DA S2 S6 S9 S10 SQ HK",
-      "C3 C9 D7 DJ S4 S7 S8 SJ SK H2 H3 H4 H5",
-      "C4 C5 C6 C7 CQ D8 D10 S3 S5 SA H6 H9 HQ",
-      "C2 C8 C10 CJ CA D2 D3 D4 H7 H8 H10 HJ HA",
+      "CJ CQ D2 D6 D8 DK DA S2 S8 S10 SJ H10 HA",
+      "C4 C8 C9 D4 D5 DJ S4 S9 SA H2 H3 H6 HK",
+      "C6 C10 CK D7 D10 DQ S5 S7 SQ SK H4 H5 H9",
+      "C2 C3 C5 C7 CA D3 D9 S3 S6 H7 H8 HJ HQ",
     ],
-    passes: ["HK CK DA", "DJ SJ C9", "SA HQ CQ", "HA CA HJ"],
+    passes: ["HA DA CQ", "SA HK DJ", "SQ SK CK", "HQ CA HJ"],
     tricks: [
-      "C2 CA CK C9",
-      "S2 SK SJ SA",
-      "D2 DK D7 DJ",
-      "D5 DA D10 D4",
-      "S4 S3 HQ S10",
-      "D6 HK D8 D3",
-      "S5 H10 S6 S8",
-      "S7 H9 H8 S9",
-      "HJ H5 H6 H7",
+      "C2 CJ C9 C10",
+      "D2 D5 DQ D9",
+      "S5 S3 S2 S4",
+      "S7 S6 SA SK",
+      "S8 S9 HQ HA",
+      "C4 CA CQ HK",
+      "D7 D3 D6 D4",
+      "D10 DA DK SQ",
+      "H7 H10 H6 H9",
+      "D8 H3 HJ H8",
     ],
   },
   // 60번 게임 4판 10턴
@@ -354,61 +385,75 @@ export const ODDS_GAMES = {
     ],
     tricks: ["C2 CK CQ C6", "S3 SJ S9 S5", "D2 DA DQ DK"],
   },
-  // 231번 게임 4판 5턴
+  // 카드를 견주는 네 판은 견주는 두 카드 모두 그 무늬의 못 본 카드보다 높다(그 턴은 꼭 내가 먹는다)
+  // 741번 게임 4판 6턴
   dumpA: {
     direction: "none",
     hands: [
-      "C5 C6 D6 D8 D10 DQ DA S5 S6 S10 H4 HJ HK",
-      "C4 CQ D3 D9 DK S3 S4 S7 S8 S9 H3 H5 H8",
-      "C2 C3 C7 C10 D2 D7 SA H6 H7 H9 H10 HQ HA",
-      "C8 C9 CJ CK CA D4 D5 DJ S2 SJ SQ SK H2",
+      "C3 C8 C9 CQ CA D10 DQ DK DA S6 S7 H4 H8",
+      "C2 CJ D5 D7 D8 S9 SQ SK SA H9 HJ HK HA",
+      "C6 C7 C10 D2 D3 D4 S3 S5 S8 S10 H6 H7 HQ",
+      "C4 C5 CK D6 D9 DJ S2 S4 SJ H2 H3 H5 H10",
     ],
-    tricks: ["C2 CA C6 CQ", "S2 S10 S9 SA", "D2 DJ D10 D9", "D4 DA DK D7"],
+    tricks: [
+      "C2 C10 C5 C9",
+      "S3 S2 S7 SA",
+      "D5 D4 DJ D10",
+      "S4 S6 SK S10",
+      "D7 D3 D6 DA",
+    ],
   },
-  // 331번 게임 4판 6턴
+  // 2284번 게임 4판 6턴
   dumpB: {
     direction: "none",
     hands: [
-      "C4 C8 CJ DQ DA S7 S9 H2 H3 H5 H8 H9 HJ",
-      "C3 C5 C6 C7 CQ CK D4 S10 SQ SA H7 H10 HK",
-      "C10 CA D3 D7 D9 D10 DJ S4 S8 SJ SK H4 HA",
-      "C2 C9 D2 D5 D6 D8 DK S2 S3 S5 S6 H6 HQ",
+      "C9 CQ CK CA D2 D8 D10 DA S8 S9 SK H5 H6",
+      "C3 C6 C8 C10 DJ DK S3 SJ SQ SA H3 H7 H10",
+      "C4 C5 CJ D9 DQ S2 S4 S10 H2 H9 HJ HQ HK",
+      "C2 C7 D3 D4 D5 D6 D7 S5 S6 S7 H4 H8 HA",
     ],
     tricks: [
-      "C2 CJ C7 C10",
-      "S7 SA SK S6",
-      "C3 CA C9 C8",
-      "S4 S3 S9 S10",
-      "D4 D3 D2 DA",
+      "C2 CA C10 CJ",
+      "D2 DK DQ D7",
+      "S3 S2 S7 SK",
+      "S8 SA S10 S6",
+      "C3 C5 C7 CK",
     ],
   },
-  // 643번 게임 4판 6턴
+  // 8777번 게임 4판 6턴
   dumpVoid: {
     direction: "none",
     hands: [
-      "C8 C10 CJ CK D2 D6 D9 D10 DJ S5 S9 SK HJ",
-      "D4 D5 DK S2 S4 S8 SJ H2 H4 H5 H8 HQ HA",
-      "C2 C4 C9 CQ D8 S3 S10 SQ H6 H7 H9 H10 HK",
-      "C3 C5 C6 C7 CA D3 D7 DQ DA S6 S7 SA H3",
+      "C4 CK CA DQ DK DA S3 S8 SJ SA H7 H8 H10",
+      "D3 D8 DJ S4 S5 SK H2 H3 H4 H5 H9 HQ HK",
+      "C2 C3 C5 C6 C9 C10 CJ D2 D6 S2 S7 S9 HJ",
+      "C7 C8 CQ D4 D5 D7 D9 D10 S6 S10 SQ H6 HA",
     ],
     tricks: [
-      "C2 CA CK DK",
-      "D3 D2 D5 D8",
-      "S3 SA SK SJ",
-      "S6 S5 S4 S10",
-      "C4 C3 CJ HA",
+      "C2 CQ C4 SK",
+      "D4 DA DJ D6",
+      "S3 S5 S2 S10",
+      "D5 DK D8 D2",
+      "S8 S4 S7 S6",
     ],
   },
-  // 2314번 게임 1판 5턴
+  // 4283번 게임 1판 7턴. 내가 넘긴 석 장만 따로 골랐다
   dumpKept: {
     direction: "left",
     hands: [
-      "C5 C9 D5 D6 D9 D10 DJ DK DA H2 H3 H7 HA",
-      "C4 C8 CQ D7 S6 S8 S9 SJ SQ H5 H8 H10 HK",
-      "C2 C7 CK D4 S3 S4 S5 S7 SK SA H4 H9 HQ",
-      "C3 C6 C10 CJ CA D2 D3 D8 DQ S2 S10 H6 HJ",
+      "C3 D4 D6 D7 D10 DJ DQ DA SJ SA H4 H7 HJ",
+      "C2 C7 C9 D3 D5 D9 S6 S7 S8 S9 S10 H5 HK",
+      "C4 C5 C8 C10 CQ D2 S5 SQ H2 H9 H10 HQ HA",
+      "C6 CJ CK CA D8 DK S2 S3 S4 SK H3 H6 H8",
     ],
-    passes: ["HA DA DK", "HK CQ SJ", "HQ CK H9", "HJ CA DQ"],
-    tricks: ["C2 CK C9 C8", "S2 HJ S6 S5", "C4 CQ CJ C5", "D4 D3 DQ D7"],
+    passes: ["DQ DJ D10", "HK S10 S9", "SQ HA HQ", "DK CA CK"],
+    tricks: [
+      "C2 CQ CJ C3",
+      "S5 S4 SA S8",
+      "SJ S7 S10 S3",
+      "D4 D3 D2 D8",
+      "S2 HJ S6 S9",
+      "C4 C6 CA C9",
+    ],
   },
 } satisfies Record<string, HeartsGame>;

@@ -41,6 +41,14 @@ export const nearestOption = (values: readonly number[], v: number): number =>
     0,
   );
 
+/** 그 값에서 둘째로 가까운 보기가 가장 가까운 보기보다 얼마나 더 먼지. 0에 가까우면 값이 두 보기의 한가운데라 고를 수 없다 */
+export function nearestGap(values: readonly number[], v: number): number {
+  const [first = 0, second = Number.POSITIVE_INFINITY] = values
+    .map((x) => Math.abs(x - v))
+    .sort((a, b) => a - b);
+  return second - first;
+}
+
 export const shareOptionTexts = (values: readonly number[]) =>
   values.map(percentText);
 

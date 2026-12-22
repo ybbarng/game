@@ -18,10 +18,12 @@ import {
 } from "@/tutorial/neighbor-answers-suite";
 import {
   about,
+  nearestGap,
   nearestOption,
   SAME,
   shareOptionTexts,
 } from "@/tutorial/odds-options";
+import { oppositeHit } from "@/tutorial/opposite-options-suite";
 import {
   answerSpreadFaults,
   guessMissesEnough,
@@ -33,17 +35,23 @@ import { inSuit } from "@/tutorial/trick-record";
 import { ExactWorlds } from "./hearts-exact-suite";
 import { type HeartsGame, ME, replayGame, sceneOf } from "./hearts-record";
 import {
+  COMBO_QUESTION,
   ODDS_LESSON_ID,
   ODDS_PROBLEMS,
   ODDS_STEP_DATA,
   type OddsProblem,
 } from "./odds-lessons";
 import {
+  COMBO_CHOICES,
   COMPARE_WRONG,
   compareAnswer,
   compareValues,
+  dumpShare,
   isCompare,
+  KEPT_COUNTED,
+  type Layout,
   layoutOf,
+  looseIn,
   ODDS_CONCEPTS,
   type OddsConcept,
   otherSpades,
@@ -57,7 +65,8 @@ import { HEARTS_LESSONS } from "./tutorial";
 const LESSON = HEARTS_LESSONS.find((l) => l.id === ODDS_LESSON_ID);
 const STEPS = LESSON?.steps ?? [];
 const QUIZZES = STEPS.flatMap((step, i) => {
-  if (step.kind !== "quiz") return [];
+  // 판이 없는 조합 문제는 아래 「조합 문제」 시험이 따로 본다
+  if (step.kind !== "quiz" || step.question === COMBO_QUESTION) return [];
   const data = ODDS_STEP_DATA.get(step);
   if (!data) throw new Error(`자료가 없는 문제: ${i + 1}쪽`);
   return [{ step, data, name: `${i + 1}쪽 ${data.asked.kind}` }];
@@ -161,6 +170,33 @@ describe("정답과 보기", () => {
       expect(Math.abs((exact[0] ?? 0) - (exact[1] ?? 0))).toBeGreaterThan(0.1);
     },
   );
+
+  it("견주는 두 카드는 모두 그 무늬의 못 본 카드보다 높아서, 그 턴은 꼭 내가 먹는다. 견주는 설명 판도 같다", () => {
+    const boards: [HeartsGame, readonly Card[]][] = [
+      ...COMPARE.map(([, { data }]): [HeartsGame, readonly Card[]] => [
+        data.game,
+        isCompare(data.asked) ? data.asked.cards : [],
+      ]),
+      [ODDS_EXAMPLES.compare, ["CA", "DA"]],
+      [ODDS_EXAMPLES.compareVoid, ["CA", "DK"]],
+      [ODDS_EXAMPLES.compareKept, ["CK", "DA"]],
+    ];
+    expect(boards).toHaveLength(7);
+    for (const [game, cards] of boards) {
+      const { unseen } = new ExactWorlds(game);
+      const { hand } = sceneOf(game).record;
+      expect(cards).toHaveLength(2);
+      for (const card of cards) {
+        expect(hand).toContain(card);
+        const rivals = unseen.filter((c) => suitOf(c) === suitOf(card));
+        expect(rivals.length, card).toBeGreaterThan(0);
+        expect(
+          rivals.filter((c) => rankPower(c) > rankPower(card)),
+          card,
+        ).toEqual([]);
+      }
+    }
+  });
 
   it("물은 카드는 그 무늬의 못 본 카드 모두이고, 시작하는 문제는 내가 선이며 그 카드를 쥐었다", () => {
     for (const { data, name } of QUIZZES) {
@@ -287,6 +323,31 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  it("개념 하나를 모르는 셈의 값은 보기 하나에 뚜렷이 가깝다(두 보기의 한가운데가 아니다)", () => {
+    for (const { data, name } of QUIZZES) {
+      const { asked, layout, values, tells } = data;
+      if (isCompare(asked)) continue;
+      for (const c of ODDS_CONCEPTS) {
+        const value = shareValue(layout, asked, without(c, tells));
+        expect(nearestGap(values, value), `${name} ${c}`).toBeGreaterThan(0.02);
+      }
+    }
+    // 46%와 54%의 한가운데인 50%는 고를 수 없다
+    expect(nearestGap([0.33, 6 / 13, 7 / 13], 1 / 2)).toBeCloseTo(0, 12);
+  });
+
+  it("넘긴 카드를 못 본 카드 장수에서 빼지 않은 셈으로 틀리는 문제가 있다", () => {
+    const wrong = SHARE_WRONG.find((w) => w.name === KEPT_COUNTED);
+    const missed = QUIZZES.filter(({ step, data }) => {
+      if (isCompare(data.asked)) return false;
+      const value = wrong?.value(data.layout, data.asked) ?? null;
+      return (
+        value !== null && nearestOption(data.values, value) !== step.answer
+      );
+    });
+    expect(missed.map((q) => q.data.concept)).toEqual(["kept"]);
+  });
+
   it("이름 붙인 개념마다 문제가 있다", () => {
     expect(new Set(QUIZZES.map((q) => q.data.concept))).toEqual(
       new Set(ODDS_CONCEPTS),
@@ -309,15 +370,16 @@ describe("지름길: 셈하지 않는 풀이", () => {
   });
 
   it("보기 글로 고르거나 빼는 풀이와 정답 쏠림이 기준 안이다", () => {
-    expect(problems).toHaveLength(QUIZZES.length);
+    expect(problems).toHaveLength(QUIZZES.length + 1);
     expect(optionShortcutFaults(problems)).toEqual([]);
     expect(answerSpreadFaults(problems)).toEqual([]);
   });
 
   it("물음 앞 도움 문장이나 앞 문제의 정답 글로는 답을 좁히지 못한다", () => {
-    const groups = asideGroups(
-      STEPS,
-      (step) => ODDS_STEP_DATA.get(step)?.asked.kind,
+    const groups = asideGroups(STEPS, (step) =>
+      step.kind === "quiz" && step.question === COMBO_QUESTION
+        ? "combo"
+        : ODDS_STEP_DATA.get(step)?.asked.kind,
     );
     expect(asideShortcutFaults(groups)).toEqual([]);
     expect(neighborGuessFaults(problems)).toEqual([]);
@@ -332,25 +394,31 @@ describe("지름길: 셈하지 않는 풀이", () => {
     "퀸 사냥": P.forced,
   };
   const percent = QUIZZES.filter((q) => q.step.ordered);
-  /** 못 본 카드를 셈하지 않고 고르는 요령. 모두 보기 번호를 돌려준다 */
+  const pickAt = (index: (values: readonly number[]) => number) => (q: Quiz) =>
+    index(q.data.values) === q.step.answer ? 1 : 0;
+  const opposite = (side: "작은 쪽" | "큰 쪽") => (q: Quiz) =>
+    oppositeHit({ values: q.data.values, answer: q.step.answer }, side);
+  /** 못 본 카드를 셈하지 않고 고르는 요령. 맞힐 기대값을 돌려준다 */
   const TRICKS: Record<string, (q: Quiz) => number> = {
-    "가장 작은 값": () => 0,
-    "둘째로 작은 값": () => 1,
-    "가운데 값": (q) => Math.floor((q.data.values.length - 1) / 2),
-    "둘째로 큰 값": (q) => q.data.values.length - 2,
-    "가장 큰 값": (q) => q.data.values.length - 1,
-    "33%에 가장 가까운 값": (q) => nearestOption(q.data.values, 1 / 3),
-    "50%에 가장 가까운 값": (q) => nearestOption(q.data.values, 0.5),
+    "가장 작은 값": pickAt(() => 0),
+    "둘째로 작은 값": pickAt(() => 1),
+    "가운데 값": pickAt((v) => Math.floor((v.length - 1) / 2)),
+    "둘째로 큰 값": pickAt((v) => v.length - 2),
+    "가장 큰 값": pickAt((v) => v.length - 1),
+    "33%에 가장 가까운 값": pickAt((v) => nearestOption(v, 1 / 3)),
+    "50%에 가장 가까운 값": pickAt((v) => nearestOption(v, 0.5)),
     // 그런 값이 없으면 고르지 못한다
-    "33%보다 바로 위": (q) => q.data.values.findIndex((v) => v > 0.34),
-    "33%보다 바로 아래": (q) => q.data.values.findLastIndex((v) => v < 0.326),
+    "33%보다 바로 위": pickAt((v) => v.findIndex((x) => x > 0.34)),
+    "33%보다 바로 아래": pickAt((v) => v.findLastIndex((x) => x < 0.326)),
+    "더해서 100%인 두 보기 가운데 작은 쪽": opposite("작은 쪽"),
+    "더해서 100%인 두 보기 가운데 큰 쪽": opposite("큰 쪽"),
   };
 
   it.each(Object.entries(TRICKS))(
     "퍼센트 문제에서 「%s」을 고르면 단원과 묶음마다 3분의 1 넘게 틀린다",
     (_n, trick) => {
       const hits = (qs: readonly Quiz[]) =>
-        qs.filter((q) => trick(q) === q.step.answer).length;
+        qs.reduce((n, q) => n + trick(q), 0);
       expect(guessMissesEnough(hits(percent), percent.length)).toBe(true);
       let grouped = 0;
       for (const [group, list] of Object.entries(GROUPS)) {
@@ -417,13 +485,13 @@ describe("지름길: 셈하지 않는 풀이", () => {
       ).toBeLessThanOrEqual(2);
   });
 
-  it("바로 앞 설명의 퍼센트를 그대로 고르면 맞는 문제가 없다", () => {
+  it("바로 앞 설명의 퍼센트와 가짓수를 그대로 고르면 맞는 문제가 없다", () => {
     let body = "";
     for (const step of STEPS) {
       if (step.kind === "explain") body = step.body.join(" ");
       if (step.kind !== "quiz" || !step.ordered) continue;
       expect(
-        [...body.matchAll(/\d+(?:\.\d+)?%/g)].map((m) => m[0]),
+        [...body.matchAll(/\d+(?:\.\d+)?(?:%|가지)/g)].map((m) => m[0]),
         step.question,
       ).not.toContain(step.options[step.answer]);
     }
@@ -444,9 +512,10 @@ describe("설명 글의 수", () => {
         (f) => f[seat]?.length === 1,
       ),
     );
-  /** 세 사람이 5장씩 들었을 때 찾는 카드가 그 모양으로 갈릴 확률 */
-  const shape = (s: number[]) => oddsValue(splitShape([5, 5, 5], s));
-  const { cells, passed, empty, alone, compare } = ODDS_EXAMPLES;
+  /** 세 사람이 `h`장씩 들었을 때 찾는 카드가 그 모양으로 갈릴 확률 */
+  const shape = (s: number[], h = 5) => oddsValue(splitShape([h, h, h], s));
+  const { cells, passed, empty, alone, compare, compareVoid, compareKept } =
+    ODDS_EXAMPLES;
 
   /** 여섯 칸에서 두 칸을 고르는 짝을 모두 늘어놓은 것. 앞 두 칸이 민준의 칸이다 */
   const pairs = [0, 1, 2, 3, 4, 5].flatMap((a) =>
@@ -478,7 +547,7 @@ describe("설명 글의 수", () => {
     ],
     "두 장이 몰릴까, 갈릴까": () => [about(shape([2])), about(1 / 3)],
     "세 장이 몰릴까, 갈릴까": () => [about(shape([1, 1, 1]))],
-    "두 장과 한 장으로 갈릴 때": () => [],
+    "두 장과 한 장으로 갈릴 때": () => [about(shape([2, 1], 3))],
     "♠Q를 낼 수밖에 없을 때": () => [
       about(
         ratio(
@@ -493,6 +562,15 @@ describe("설명 글의 수", () => {
     "♠Q가 버려지지 않을 카드 고르기": () => [
       about(dumpCounted(compare, "C")),
       about(dumpCounted(compare, "D")),
+    ],
+    "시작할 무늬가 없는 사람이 있을 때": () => [
+      about(share(compareVoid, "SQ", 3)),
+      about(dumpCounted(compareVoid, "C")),
+      about(dumpCounted(compareVoid, "D")),
+    ],
+    "시작할 무늬에 넘긴 카드가 남아 있을 때": () => [
+      about(dumpCounted(compareKept, "C")),
+      about(dumpCounted(compareKept, "D")),
     ],
     "한눈에 정리": () => [],
   };
@@ -543,38 +621,80 @@ describe("설명 글의 수", () => {
     const e = of(compare);
     expect(
       (["C", "D"] as const).map((s) => inSuit(e.l.unseen, s).length),
-    ).toEqual([4, 2]);
+    ).toEqual([6, 4]);
     expect([e.l.voids, e.l.kept]).toEqual([[], []]);
-    // 위에서 확인한 수가 글에도 그대로 적혀 있다
-    const said: [string, string[]][] = [
-      [
-        "못 본 카드가 누구에게 있을까",
-        [
-          "11턴이고 지호가 ♥10으로",
-          "민준과 서연은 3장씩, 지호는 2장",
-          "못 본 카드 8장이 있을 곳은 모두 8칸",
-        ],
-      ],
-      [
-        "넘긴 카드가 차지한 칸",
-        [
-          "세 사람이 4장씩, 모두 12장",
-          "◆K와 ◆Q는 지호 손",
-          "지호의 남은 칸은 2칸",
-          "모르는 카드는 10장",
-        ],
-      ],
-      ["없는 무늬를 알 때", ["8턴을 시작하기 전", "세 사람이 6장씩"]],
-      ["손이 다른 무늬로 찬 사람", ["못 본 카드 18장에서 ◆ 4장을 빼면 14장"]],
-      [
-        "♠Q를 낼 수밖에 없을 때",
-        ["세 사람이 9장씩, 모두 27칸", "못 본 ♠는 ♠J와 ♠K"],
-      ],
-      ["♠Q가 버려지지 않을 카드 고르기", ["못 본 ♣는 4장, ◆는 2장"]],
-    ];
+    const f = of(compareVoid);
+    expect([f.sizes, f.unseen, f.l.kept]).toEqual([[9, 9, 9], 27, []]);
+    expect(f.l.voids).toEqual([{ seat: 3, suit: "C" }]);
+    expect(
+      (["C", "D"] as const).map((s) => inSuit(f.l.unseen, s).length),
+    ).toEqual([8, 5]);
+    const g = of(compareKept);
+    expect([g.l.voids, g.l.receiver]).toEqual([[], 1]);
+    expect([...g.l.kept].sort()).toEqual(["C6", "C7", "C8"]);
+    expect(
+      (["C", "D"] as const).map((s) => [
+        inSuit(g.l.unseen, s).length,
+        looseIn(g.l, s).length,
+      ]),
+    ).toEqual([
+      [4, 1],
+      [4, 4],
+    ]);
     expect(sceneOf(empty).record.tricks).toHaveLength(7);
-    for (const [title, parts] of said)
-      for (const part of parts) expect(body(title)).toContain(part);
+  });
+
+  /** 위에서 판과 맞춰 본 수를 적은 글 */
+  const SAID: [string, string[]][] = [
+    [
+      "못 본 카드가 누구에게 있을까",
+      [
+        "11턴이고 지호가 ♥10으로",
+        "민준과 서연은 3장씩, 지호는 2장",
+        "못 본 카드 8장이 있을 곳은 모두 8칸",
+      ],
+    ],
+    [
+      "넘긴 카드가 차지한 칸",
+      [
+        "세 사람이 4장씩, 모두 12장",
+        "◆K와 ◆Q는 지호 손",
+        "지호의 남은 칸은 2칸",
+        "모르는 카드는 10장",
+      ],
+    ],
+    ["없는 무늬를 알 때", ["8턴을 시작하기 전", "세 사람이 6장씩"]],
+    ["손이 다른 무늬로 찬 사람", ["못 본 카드 18장에서 ◆ 4장을 빼면 14장"]],
+    [
+      "♠Q를 낼 수밖에 없을 때",
+      ["세 사람이 9장씩, 모두 27칸", "못 본 ♠는 ♠J와 ♠K"],
+    ],
+    [
+      "♠Q가 버려지지 않을 카드 고르기",
+      ["못 본 ♣는 6장, ◆는 4장", "내게는 ♣A와 ◆A가"],
+    ],
+    [
+      "시작할 무늬가 없는 사람이 있을 때",
+      [
+        "♣A와 ◆K 가운데",
+        "못 본 ♣는 8장, ◆는 5장",
+        "지호의 9칸은 못 본 카드 27장에서 ♣ 8장을 뺀 19장",
+        "9 ÷ 19",
+      ],
+    ],
+    [
+      "시작할 무늬에 넘긴 카드가 남아 있을 때",
+      [
+        "♣K와 ◆A 가운데",
+        "못 본 ♣와 ◆는 4장씩",
+        "♣6·♣7·♣8은 내가 넘겨서 민준 손에",
+        "모르는 ♣는 1장뿐",
+        "♣를 1 + 1 = 2장으로 보고 ◆ 4장과",
+      ],
+    ],
+  ];
+  it.each(SAID)("「%s」 글의 장수와 턴이 판과 같다", (title, parts) => {
+    for (const part of parts) expect(body(title)).toContain(part);
   });
 
   it("경우 쪽: 조합 수가 늘어놓은 것과 같다", () => {
@@ -582,6 +702,49 @@ describe("설명 글의 수", () => {
     expect(text).toContain(`30 ÷ 2 = ${pairs.length}가지`);
     expect(text).toContain(`4 × 3 ÷ 2 = ${free.length}가지`);
     expect((4 / 6) * (3 / 5)).toBeCloseTo(free.length / pairs.length, 12);
+  });
+
+  it("조합 문제: 정답은 아홉 칸에서 두 칸을 고르는 짝을 모두 늘어놓은 수다", () => {
+    const step = STEPS.find(
+      (s) => s.kind === "quiz" && s.question === COMBO_QUESTION,
+    );
+    if (step?.kind !== "quiz") throw new Error("조합 문제가 없다");
+    let pairs = 0;
+    for (let a = 0; a < 9; a++) for (let b = a + 1; b < 9; b++) pairs++;
+    expect(step.options[step.answer]).toBe(`${pairs}가지`);
+    expect(COMBO_CHOICES.map((c) => c.ways)).toEqual([8, 9 * 2, pairs, 9 * 8]);
+  });
+
+  it("넘긴 카드를 뺀 장수에 한 장을 더해 견주는 법은, 받은 사람이 몇 장을 받았고 몇 장씩 들었든 대강 맞는다", () => {
+    const cards = (suit: Suit, n: number) =>
+      ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+        .slice(0, n)
+        .map((r) => `${suit}${r}` as Card);
+    const same: number[] = [];
+    for (let hand = 3; hand <= 11; hand++)
+      for (let kept = 1; kept <= 3; kept++)
+        for (let loose = 0; loose + kept <= 9; loose++)
+          for (let other = 1; other <= 9; other++) {
+            if (loose + other + 1 > 3 * hand - kept) continue;
+            const clubs = cards("C", loose + kept);
+            const layout: Layout = {
+              seats: [1, 2, 3].map((seat) => ({ seat, size: hand })),
+              unseen: [...clubs, ...cards("D", other), QUEEN_OF_SPADES],
+              receiver: 1,
+              passed: clubs.slice(0, kept),
+              kept: clubs.slice(0, kept),
+              voids: [],
+            };
+            const more = dumpShare(layout, "C") - dumpShare(layout, "D");
+            const at = `${hand}장씩, 넘긴 ${kept}, 나머지 ${loose}, 다른 무늬 ${other}`;
+            if (loose + 1 > other) expect(more, at).toBeLessThan(1e-9);
+            // 못 본 카드가 많아 둘 다 드물 때만 2%포인트 안쪽으로 뒤집힌다
+            else if (loose + 1 < other) expect(more, at).toBeGreaterThan(-0.02);
+            else same.push(more);
+          }
+    // 더한 장수가 같으면 어느 쪽이 안전한지 갈리므로 글은 알 수 없다고 말한다
+    expect(Math.min(...same)).toBeLessThan(-0.01);
+    expect(Math.max(...same)).toBeGreaterThan(0.01);
   });
 
   it("곱하는 식은 정확한 확률과 같다", () => {
@@ -609,12 +772,12 @@ describe("설명 글의 수", () => {
     );
     same(
       "두 장과 한 장으로 갈릴 때",
-      "4/14 × 10/13 × 3",
+      "2/8 × 6/7 × 3",
       [
-        [4, 14],
-        [10, 13],
+        [2, 8],
+        [6, 7],
       ],
-      shape([2, 1]),
+      shape([2, 1], 3),
       3,
     );
     expect(body("♠Q를 낼 수밖에 없을 때")).toContain("18/26 × 17/25");

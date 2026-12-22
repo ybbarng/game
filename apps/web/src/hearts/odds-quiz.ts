@@ -347,13 +347,19 @@ export const compareAnswer = (
 
 /* ---------- 이름 붙은 틀린 셈 ---------- */
 
+/** 문제마다 뺄 수 있게 이름을 따로 둔다. 많이 두면 더해서 100%가 되는 두 보기 가운데 하나로 좁혀진다 */
+export const OPPOSITE = "물은 것의 반대쪽 확률을 답한다";
+/** 넘긴 카드를 받지 않은 사람을 물으면 이 셈이 정답과 멀어진다. 시험이 그런 문제가 있는지 본다 */
+export const KEPT_COUNTED =
+  "넘긴 카드를 그 사람 칸에서만 빼고, 못 본 카드에서는 빼지 않는다";
+
 /** 개념은 알지만 셈이나 물음을 틀리는 값 */
 export const SHARE_WRONG: readonly {
   name: string;
   value: (l: Layout, asked: ShareAsked) => number | null;
 }[] = [
   {
-    name: "넘긴 카드를 그 사람 칸에서만 빼고, 못 본 카드에서는 빼지 않는다",
+    name: KEPT_COUNTED,
     value: (l, asked) =>
       asked.kind === "seat" && l.kept.length > 0
         ? (pilesOf(l).find((p) => p.seat === asked.seat)?.cells ?? 0) /
@@ -373,7 +379,7 @@ export const SHARE_WRONG: readonly {
     value: (l, asked) => (asked.kind === "seat" ? 1 / l.unseen.length : null),
   },
   {
-    name: "물은 것의 반대쪽 확률을 답한다",
+    name: OPPOSITE,
     value: (l, asked) => 1 - shareValue(l, asked),
   },
   {
@@ -392,6 +398,14 @@ export const SHARE_WRONG: readonly {
         ? shareValue(l, { ...asked, cards: asked.cards.slice(1) })
         : null,
   },
+];
+
+/** 아홉 칸에서 두 칸을 고르는 조합 문제의 보기마다 그 값을 낸 셈 */
+export const COMBO_CHOICES: readonly { ways: number; from: string }[] = [
+  { ways: 8, from: "한 장의 칸을 정해 두고 나머지 한 장의 칸만 센다" },
+  { ways: 18, from: "칸 수에 찾는 카드 장수를 곱한다" },
+  { ways: 36, from: "정답" },
+  { ways: 72, from: "고른 차례가 다르면 따로 센다" },
 ];
 
 /** 견주는 문제의 틀린 생각이 고르는 답 */
