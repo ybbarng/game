@@ -36,16 +36,14 @@ export function isLow(state: HeartsEnd, card: Card): boolean {
   );
 }
 
-/** 무늬마다 가장 높은 카드만 */
-const tops = (cards: readonly Card[]) =>
-  cards.filter((c) => highest(sameSuit(cards, c)).includes(c));
-
 /**
- * 버릴 카드. `without`이면 그 개념 하나만 모른다.
+ * 버릴 카드. `without`이면 그 개념 하나만 모른다. 차례는 무작위 판에서 재어 정했다(docs/60 초급 5 「버리는 차례를 잰 값」).
  * 1. 낮은 카드는 남긴다(`low`를 모르면 하트가 아닌 낮은 카드도 버릴 것으로 치고, `heart`를 모르면 하트가 모두 낮아도 점수 카드라고
- *    하트부터 버린다)
- * 2. 높은 카드 가운데 그 무늬가 한 장뿐인 것부터 버린다(`empty`)
- * 3. 없으면 버렸을 때 그 무늬에 낮은 카드만 남는 것을 버린다(`mixed`)
+ *    하트부터 버린다). 낮은 카드뿐이면 무엇을 버려도 더 먹지 않는다
+ * 2. 높은 카드 가운데 그 무늬가 한 장뿐인 것부터 버린다(`empty`). 그런 카드가 여럿이면 하트부터
+ * 3. 없으면 1단원의 차례대로 높은 하트부터
+ * 4. 없으면 낮은 카드와 섞인 무늬의 높은 카드(`mixed`). 그 아래에 남의 카드가 두 장 이상일 때만
+ * 5. 없으면 가장 높은 카드
  */
 function ruleDiscards(state: HeartsEnd, without?: ShapeIdea): Card[] {
   const hand = handOf(state);
@@ -57,14 +55,21 @@ function ruleDiscards(state: HeartsEnd, without?: ShapeIdea): Card[] {
     (c) => !isLow(state, c) || (without === "low" && !isHeart(c)),
   );
   if (drop.length === 0) return [...hand];
-  const rest = (card: Card) => sameSuit(hand, card).filter((c) => c !== card);
-  const alone = drop.filter((c) => rest(c).length === 0);
-  if (without !== "empty" && alone.length > 0) return alone;
-  const leavesLow = drop.filter(
-    (c) => rest(c).length > 0 && rest(c).every((x) => isLow(state, x)),
+  const heartsFirst = (cards: Card[]) =>
+    cards.some(isHeart) ? cards.filter(isHeart) : cards;
+  const alone = drop.filter((c) => countIn(hand, c) === 1);
+  if (without !== "empty" && alone.length > 0) return heartsFirst(alone);
+  if (drop.some(isHeart)) return highest(heartsFirst(drop));
+  const under = (card: Card) =>
+    sameSuit(othersOf(state), card).filter(
+      (c) => rankPower(c) < rankPower(card),
+    );
+  const mixed = drop.filter(
+    (c) =>
+      under(c).length > 1 && sameSuit(hand, c).some((x) => isLow(state, x)),
   );
-  if (without !== "mixed" && leavesLow.length > 0) return leavesLow;
-  return tops(drop);
+  if (without !== "mixed" && mixed.length > 0) return highest(mixed);
+  return highest(drop);
 }
 
 /**
@@ -152,6 +157,8 @@ export const SHAPE_WRONGS: Record<string, (state: HeartsEnd) => Card[]> = {
   "섞인 무늬를 가려 보지 않는다": (s) => ruleShapes(s, "mixed"),
   "가장 높은 카드부터 버린다": (s) => highest(heartsEndMoves(s)),
   "가장 낮은 카드부터 버린다": (s) => lowest(heartsEndMoves(s)),
+  "높은 카드 가운데 낮은 것부터 버린다": (s) =>
+    lowest(heartsEndMoves(s).filter((c) => !isLow(s, c))),
   "높은 하트부터 버린다": (s) => highest(heartsEndMoves(s).filter(isHeart)),
   "낮은 하트부터 버린다": (s) => lowest(heartsEndMoves(s).filter(isHeart)),
   "많이 든 무늬의 높은 카드부터 줄인다": (s) =>

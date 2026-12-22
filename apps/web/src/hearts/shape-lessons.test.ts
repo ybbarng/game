@@ -37,9 +37,14 @@ import {
 } from "@/tutorial/option-shortcuts";
 
 import { playedOut, startOf } from "./endgame-lessons";
-import type { EndScene } from "./endgame-scenes";
+import {
+  ENDGAME_EXAMPLES,
+  ENDGAME_PROBLEMS,
+  type EndScene,
+} from "./endgame-scenes";
 import { cardsOf, ME } from "./hearts-record";
 import { ruleLeads } from "./lead-ideas-suite";
+import { LEAD_EXAMPLES, LEAD_PROBLEMS } from "./lead-scenes";
 import {
   isLow,
   ruleShapes,
@@ -77,6 +82,17 @@ const SCENES: [string, EndScene][] = [
     ([k, g]) => [`설명 ${k}`, g] as [string, EndScene],
   ),
 ];
+/** 적게 먹는 수순을 끝까지 둔 다른 단원의 판. 문 슛 막기는 하트를 일부러 남기는 단원이라 뺀다 */
+const OTHER_SCENES: [string, EndScene][] = [
+  ...Object.entries<EndScene>(ENDGAME_EXAMPLES),
+  ...Object.entries<EndScene>(LEAD_EXAMPLES),
+  ...[
+    ...Object.entries<readonly EndScene[]>(ENDGAME_PROBLEMS),
+    ...Object.entries<readonly EndScene[]>(LEAD_PROBLEMS),
+  ].flatMap(([group, list]) =>
+    list.map((g, i) => [`${group} ${i + 1}`, g] as [string, EndScene]),
+  ),
+].map(([name, g], i) => [`다른 단원 판 ${i + 1}(${name})`, g]);
 const eaten = (state: HeartsEnd) =>
   state.taken.map((cards) => pointsOf(cards, state.rules));
 /** 그 카드를 냈을 때 풀이 끝에 붙어야 하는 점수 문장 */
@@ -132,7 +148,9 @@ describe("정답", () => {
     for (const { step: quiz, data, state } of QUIZZES) {
       for (const [i, card] of Object.keys(data.lines).entries())
         expect(quiz.outcomes?.[i]?.text, card).toBe(
-          `${data.why[card]} ${pointsLine(state, card)}`,
+          [data.why[card], pointsLine(state, card), data.ducked?.[card]]
+            .filter(Boolean)
+            .join(" "),
         );
       expect(quiz.explain).toBe(quiz.outcomes?.[quiz.answer]?.text);
       const turns = heartsTurnsLeft(state) === 3 ? "세" : "네";
@@ -200,6 +218,54 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       }
     },
   );
+
+  // 앞뒤 단원의 풀이가 거꾸로 버리면 여기서 배운 것과 어긋나 읽히니 함께 본다
+  it.each([...SCENES, ...OTHER_SCENES])(
+    "%s: 정답 풀이는 처음에 높았던 카드를 모두 버린 뒤에 낮은 카드를 버린다",
+    (_n, scene) => {
+      const start = heartsEndOf(startOf(scene.game));
+      let now = start;
+      const line = scene.lines[scene.answer] as string;
+      for (const card of cardsOf(line.replaceAll(" / ", " "))) {
+        const led = now.trick.plays[0]?.card;
+        if (now.turn === ME && led && suitOf(led) !== suitOf(card))
+          if (isLow(start, card))
+            expect(
+              (now.hands[ME] ?? []).filter((c) => !isLow(start, c)),
+              `${card}를 버릴 때 남은 높은 카드`,
+            ).toEqual([]);
+        now = playHeartsEnd(now, card);
+      }
+    },
+  );
+
+  it("낮은 카드만 쥐고 버릴 때는 무엇을 버려도 더 먹지 않는다", () => {
+    const reader = new HeartsEndReader(ME);
+    let checked = 0;
+    for (const [name, scene] of SCENES)
+      for (const line of Object.values(scene.lines)) {
+        let now = heartsEndOf(startOf(scene.game));
+        for (const card of cardsOf(line.replaceAll(" / ", " "))) {
+          const mine = now.hands[ME] ?? [];
+          const led = now.trick.plays[0]?.card;
+          if (
+            now.turn === ME &&
+            led &&
+            mine.length > 1 &&
+            mine.every((c) => suitOf(c) !== suitOf(led) && isLow(now, c))
+          ) {
+            checked += 1;
+            expect(ruleShapes(now).sort(), name).toEqual([...mine].sort());
+            for (const c of mine)
+              expect(reader.value(playHeartsEnd(now, c)), name).toBe(
+                eaten(now)[ME],
+              );
+          }
+          now = playHeartsEnd(now, card);
+        }
+      }
+    expect(checked).toBeGreaterThan(5);
+  });
 
   it.each(EACH)(
     "%s: 그 개념만 모르면 정답 하나를 고르지 못하고, 다른 개념 하나만 모르면 정답만 고른다",
@@ -351,7 +417,7 @@ const EXPLAINED: Record<string, [keyof typeof SHAPE_EXAMPLES, string[]]> = {
   "낮은 하트도 남겨요": ["heart", ["D9", "H5"]],
   "빈 무늬는 버릴 기회": ["empty", ["D8", "H9"]],
   "선일 때 무늬 비우기": ["lead", ["D3", "C4"]],
-  "긴 무늬의 위험": ["long", ["D8", "DK"]],
+  "긴 무늬의 위험": ["long", ["D2", "CK"]],
   "긴 무늬에 낮은 카드만 남기기": ["mixed", ["C8", "SJ"]],
 };
 const bodyOf = (title: string) =>
@@ -375,13 +441,18 @@ const EXPLAINED_REASONS = Object.entries(EXPLAINED).flatMap(
 const REASONS: Reason[] = [
   ...QUIZZES.flatMap((q) =>
     Object.entries(q.data.why).map(([card, text]) =>
-      reasonOf(q.name, q.data, card, text),
+      reasonOf(
+        q.name,
+        q.data,
+        card,
+        [text, q.data.ducked?.[card]].filter(Boolean).join(" "),
+      ),
     ),
   ),
   // 끝 문장(더 먹은 점수와 모두 몇 점)은 「설명」 시험이 끝까지 읽은 값과 견준다
   ...EXPLAINED_REASONS.map((r) => ({
     ...r,
-    text: r.text.replace(/ 나는 [^.]*점이에요\.$/, ""),
+    text: r.text.replace(/ 나는 [^.]*점이에요\.(?=$| 그 턴을)/, ""),
   })),
   reasonOf(
     "설명 첫 쪽",
@@ -447,6 +518,19 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
         isLow(r.state, a as Card) === low
       );
     },
+  ],
+  "남의 카드 두 장보다 높다": [
+    new RegExp(`${C}[은는] ${N}의 ${C}[와과] ${C}보다 높은 카드`, "g"),
+    ({ cards: [a, ...under], seat }, r) =>
+      r.state.hands[ME]?.includes(a as Card) === true &&
+      // 말한 두 장이 그 아래에 있는 남의 카드 전부다
+      same(
+        under,
+        inSuit(theirsOf(r), suitOf(a as Card) as string).filter(
+          (c) => rankPower(c) < rankPower(a as Card),
+        ),
+      ) &&
+      under.every((c) => r.state.hands[seat]?.includes(c)),
   ],
   "하트 두 장이 모두 낮다": [
     new RegExp(`하트 두 장은 모두 ${N}의 ${C}보다 낮`, "g"),
@@ -542,9 +626,9 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
     new RegExp(`${SUIT}[은는] ${C} 한 장뿐`, "g"),
     ({ cards, suit }, r) => same(cards, inSuit(r.state.hands[ME] ?? [], suit)),
   ],
-  "손에 ◆만 세 장이다": [
-    /손에 ◆만 세 장 있어요/g,
-    (_, r) => inSuit(r.state.hands[ME] ?? [], "D").length === 3,
+  "무늬에 높은 두 장만 있다": [
+    new RegExp(`${SUIT}에는 높은 ${C}[와과] 높은 ${C}만 있어요`, "g"),
+    ({ cards, suit }, r) => same(cards, inSuit(r.state.hands[ME] ?? [], suit)),
   ],
   "빈 무늬가 된다": [
     new RegExp(`${SUIT}[이가은는] 빈 무늬가 (?:돼|되지만)`, "g"),
@@ -594,8 +678,8 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
       );
     },
   ],
-  "피하면 더 많이 먹는다": [
-    new RegExp(`${C}${RO} 피하면 모두 \\d+점으로 더 많아져요`, "g"),
+  "피했다면 더 많이 먹는다": [
+    new RegExp(`그 턴을 ${C}${RO} 피했다면 모두 \\d+점이에요`, "g"),
     ({ text, cards: [a] }, r) => {
       const reader = new HeartsEndReader(ME);
       const mine = cardBy(firstMine(r), ME) as Card;
@@ -617,19 +701,14 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
         (r.state.hands[ME] ?? []).filter((c) => isLow(r.state, c)),
       ),
   ],
-  "바로 다음 턴·그다음 턴에 버린다": [
-    new RegExp(`(?:바로 다음|그다음) 턴에 ${C}[을를] 버려요`, "g"),
-    ({ text, cards: [a] }, { turns }) =>
-      dropped(turns[text.startsWith("바로") ? 1 : 2], ME, a),
+  "그다음 턴에 버린다": [
+    new RegExp(`그다음 턴에 ${C}[을를] 버려요`, "g"),
+    ({ cards: [a] }, { turns }) => dropped(turns[2], ME, a),
   ],
-  "남에게 그 무늬가 없다": [
-    new RegExp(`이제 남에게 ${SUIT}[이가] 없어서`, "g"),
-    ({ suit }, { turns }) =>
-      turns
-        .slice(1)
-        .every((t) =>
-          t.plays.every((p) => p.seat === ME || suitOf(p.card) !== suit),
-        ),
+  "그다음 턴도 먹는다": [
+    new RegExp(`그다음 턴도 ${C}${RO} 먹`, "g"),
+    ({ cards: [a] }, { turns }) =>
+      turns[2]?.winner === ME && cardBy(turns[2], ME) === a,
   ],
   "마지막 턴을 먹는다": [
     new RegExp(`마지막 턴(?:[도만] ${C}${RO}|의 ${C}까지) 먹`, "g"),
@@ -743,6 +822,32 @@ describe("풀이 글이 판과 맞다", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("더 낮은 카드로 피할 수 있는데 먹은 턴이 있으면, 피했을 때의 점수를 말한다", () => {
+    const reader = new HeartsEndReader(ME);
+    const silent = REASONS.filter(({ state, line, text }) => {
+      let now = state;
+      return line.some((card, i) => {
+        const before = now;
+        now = playHeartsEnd(now, card);
+        const led = before.trick.plays[0]?.card;
+        return (
+          i > 0 &&
+          before.turn === ME &&
+          led !== undefined &&
+          suitOf(led) === suitOf(card) &&
+          rankPower(card) > rankPower(led) &&
+          inSuit(before.hands[ME] ?? [], suitOf(card) as string).some(
+            (c) =>
+              rankPower(c) < rankPower(led) &&
+              reader.value(playHeartsEnd(before, c)) > reader.value(now),
+          ) &&
+          !text.includes("피했다면")
+        );
+      });
+    });
+    expect(silent.map((r) => r.name)).toEqual([]);
+  });
+
   it("보기의 풀이는 고른 그 카드 이야기로 시작한다", () => {
     for (const { data, name } of QUIZZES)
       for (const [card, text] of Object.entries(data.why))
@@ -762,7 +867,12 @@ describe("설명", () => {
   it("설명 판에서 말한 카드의 점수는 끝까지 읽은 값이다", () => {
     expect(EXPLAINED_REASONS).toHaveLength(14);
     for (const { name, text, card, state } of EXPLAINED_REASONS)
-      expect(text.endsWith(` ${pointsLine(state, card)}`), name).toBe(true);
+      expect(
+        text
+          .replace(/ 그 턴을 [^.]*점이에요\.$/, "")
+          .endsWith(` ${pointsLine(state, card)}`),
+        name,
+      ).toBe(true);
     for (const [title, [, cards]] of Object.entries(EXPLAINED))
       expect(toldOn(title), title).toHaveLength(cards.length);
   });
