@@ -187,6 +187,20 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
+  it.each(SCENES)(
+    "%s: 정답 풀이는 뒤 턴에 버릴 때도 단원의 규칙이 고르는 카드를 버린다",
+    (_n, scene) => {
+      let now = heartsEndOf(startOf(scene.game));
+      const line = scene.lines[scene.answer] as string;
+      for (const card of cardsOf(line.replaceAll(" / ", " "))) {
+        const led = now.trick.plays[0]?.card;
+        if (now.turn === ME && led && suitOf(led) !== suitOf(card))
+          expect(ruleShapes(now)).toContain(card);
+        now = playHeartsEnd(now, card);
+      }
+    },
+  );
+
   it.each(EACH)(
     "%s: 그 개념만 모르면 정답 하나를 고르지 못하고, 다른 개념 하나만 모르면 정답만 고른다",
     (_n, { data, state }) => {
@@ -333,7 +347,7 @@ type Turn = Reason["turns"][number];
 /** 설명 쪽마다: 판과, 문단 차례로 내 보는 카드 */
 const EXPLAINED: Record<string, [keyof typeof SHAPE_EXAMPLES, string[]]> = {
   "낮은 카드는 남겨요": ["low", ["D9", "C3"]],
-  "낮은 카드로 선 넘기기": ["exit", ["H3", "CK"]],
+  "마지막까지 남길 낮은 카드": ["exit", ["H3", "CK"]],
   "낮은 하트도 남겨요": ["heart", ["D9", "H5"]],
   "빈 무늬는 버릴 기회": ["empty", ["D8", "H9"]],
   "선일 때 무늬 비우기": ["lead", ["D3", "C4"]],
@@ -569,18 +583,41 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
     },
   ],
   "피하면 더 많이 먹는다": [
-    new RegExp(`${C}${RO} 피하면 나중에 더 많이 먹어요`, "g"),
-    ({ cards: [a] }, r) => {
+    new RegExp(`${C}${RO} 피하면 모두 \\d+점으로 더 많아져요`, "g"),
+    ({ text, cards: [a] }, r) => {
       const reader = new HeartsEndReader(ME);
       const mine = cardBy(firstMine(r), ME) as Card;
       let now = r.state;
       for (const card of r.line.slice(0, r.line.indexOf(mine)))
         now = playHeartsEnd(now, card);
+      const ducked = reader.value(playHeartsEnd(now, a as Card));
       return (
-        reader.value(playHeartsEnd(now, a as Card)) >
-        reader.value(playHeartsEnd(now, mine))
+        text.includes(` ${ducked}점`) &&
+        ducked > reader.value(playHeartsEnd(now, mine))
       );
     },
+  ],
+  "낮은 카드는 하나뿐이다": [
+    new RegExp(`낮은 카드는 ${C}뿐`, "g"),
+    ({ cards }, r) =>
+      same(
+        cards,
+        (r.state.hands[ME] ?? []).filter((c) => isLow(r.state, c)),
+      ),
+  ],
+  "바로 다음 턴·그다음 턴에 버린다": [
+    new RegExp(`(?:바로 다음|그다음) 턴에 ${C}[을를] 버려요`, "g"),
+    ({ text, cards: [a] }, { turns }) =>
+      dropped(turns[text.startsWith("바로") ? 1 : 2], ME, a),
+  ],
+  "남에게 그 무늬가 없다": [
+    new RegExp(`이제 남에게 ${SUIT}[이가] 없어서`, "g"),
+    ({ suit }, { turns }) =>
+      turns
+        .slice(1)
+        .every((t) =>
+          t.plays.every((p) => p.seat === ME || suitOf(p.card) !== suit),
+        ),
   ],
   "마지막 턴을 먹는다": [
     new RegExp(`마지막 턴(?:[도만] ${C}${RO}|의 ${C}까지) 먹`, "g"),
@@ -635,7 +672,7 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
     ({ cards: [a], seat }, r) => dropped(firstMine(r), seat, a),
   ],
   "남이 이번 턴에 버린다": [
-    new RegExp(`${N}[이가] 이번 턴에 ${C}[을를] 버려`, "g"),
+    new RegExp(`지금 턴에 ${N}도 ${C}[을를] 버려`, "g"),
     ({ cards: [a], seat }, { turns }) => dropped(turns[0], seat, a),
   ],
   "그때까지 그 무늬를 모두 버린다": [
@@ -655,7 +692,7 @@ const CLAIMS: Record<string, [RegExp, (s: Said, r: Reason) => boolean]> = {
       turns.at(-1)?.plays.some((p) => p.card === QUEEN_OF_SPADES) === true,
   ],
   "♠Q를 먹는 사람": [
-    new RegExp(`♠Q는 (?:내|${N}[이가]|내가) 먹어요`, "g"),
+    new RegExp(`♠Q는 (?:${N}[이가]|내가) 먹어요`, "g"),
     ({ text, seat }, { turns }) =>
       turns.find((t) => t.plays.some((p) => p.card === QUEEN_OF_SPADES))
         ?.winner === (text.includes("내가") ? ME : seat),
