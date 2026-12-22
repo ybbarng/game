@@ -378,14 +378,15 @@ test(
     // 두·네·일곱·다섯·여덟 번째 판의 방향
     await answer([
       "오른쪽",
-      "넘기지 않는다",
+      "넘기지 않아요",
       "맞은편",
       "왼쪽",
-      "넘기지 않는다",
+      "넘기지 않아요",
     ]);
     await next();
-    await answer(["왼쪽 사람", "넘길 수 없어요"]);
-    await next();
+    await answer(["왼쪽 사람", "내 손에 들고 판을 시작해요"]);
+    // 정석 설명 두 쪽
+    for (let i = 0; i < 2; i++) await next();
     await page.getByRole("button", { name: "미션 시작" }).click();
     const pass = page.getByRole("button", { name: "넘기기", exact: true });
     await expect(pass).toBeVisible({ timeout: 20_000 });
@@ -405,11 +406,11 @@ test(
     await next();
     await page.getByRole("button", { name: "단원 목록으로" }).click();
 
-    // 3단원: 선일 때 낼 수 있는 카드 넷, 하트 턴 점수, 아래로 피하기 설명과 퀴즈 다섯(미션 앞까지)
+    // 3단원: 선일 때 낼 수 있는 카드 다섯, 하트 턴 점수, 아래로 피하기 설명과 퀴즈 다섯(미션 앞까지)
     await page.getByRole("button", { name: /스페이드 Q와 하트 깨기/ }).click();
     await next();
-    await answer(["◆4·◆6", "4장 모두", "◆6·◆J", "5장 모두", "4점"]);
-    for (let i = 0; i < 2; i++) await next();
+    await answer(["◆4·◆6", "4장 모두", "5장 모두", "♠Q", "◆6·◆J", "4점"]);
+    for (let i = 0; i < 3; i++) await next();
     // 마지막 자리 퀴즈: 내 손패도 그림에 보인다
     await expect(page.getByText("내 손패 4장")).toBeVisible();
     await answer(["◆2·◆6", "♥9", "없어요", "0점", "◆4·◆7"]);
@@ -430,13 +431,13 @@ test("하트 배우기 넘기기 설명: 정석 네 가지(♠Q를 쥐었거나 
   for (const option of [
     null,
     "오른쪽",
-    "넘기지 않는다",
+    "넘기지 않아요",
     "맞은편",
     "왼쪽",
-    "넘기지 않는다",
+    "넘기지 않아요",
     null,
     "왼쪽 사람",
-    "넘길 수 없어요",
+    "내 손에 들고 판을 시작해요",
   ]) {
     if (option)
       await page.getByRole("button", { name: option, exact: true }).click();

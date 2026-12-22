@@ -53,8 +53,12 @@ export type ScoreConcept =
   | "missHeart"
   /** ♠Q를 놓치면 문 슛이 아니다 */
   | "missQueen"
-  /** 남이 점수 카드를 먹으면 그 판의 문 슛은 끝났다 */
+  /** 남이 하트를 한 장이라도 먹으면 문 슛은 막힌다 */
   | "blocked"
+  /** 남이 ♠Q를 먹어도 문 슛은 막힌다 */
+  | "blockedQueen"
+  /** 남이 먹은 점수 카드가 없으면 아직 할 수 있다 */
+  | "open"
   /** 100점에 못 미치면 이어서 한다 */
   | "under"
   /** 정확히 100점이어도 끝난다 */
@@ -144,14 +148,19 @@ function valueBy(
         ? (board[asked.seat]?.before as number) + points
         : points;
     }
-    case "alive":
-      return !(
-        knows("blocked") &&
-        board.some((_, seat) => {
-          const { hearts, queen } = takenIn(board, seat);
-          return seat !== asked.seat && (hearts > 0 || queen);
-        })
-      );
+    case "alive": {
+      const others = board
+        .map((_, seat) => takenIn(board, seat))
+        .filter((_, seat) => seat !== asked.seat);
+      const hearts = others.some((t) => t.hearts > 0);
+      const queen = others.some((t) => t.queen);
+      if (hearts || queen)
+        return !(
+          (hearts && knows("blocked")) ||
+          (queen && knows("blockedQueen"))
+        );
+      return knows("open");
+    }
     case "end": {
       const top = Math.max(...afterIn(board));
       if (top === END_SCORE) return knows("exact");
@@ -225,9 +234,7 @@ export function scoreOption(
     case "winner":
       return seatList(value as readonly number[]);
     case "alive":
-      return value
-        ? "남은 점수 카드를 모두 먹으면 할 수 있어요"
-        : "이제 할 수 없어요";
+      return value ? "남은 점수 카드를 모두 먹으면 성공해요" : "이미 막혔어요";
     case "end":
       return value ? "게임이 끝나요" : "다음 판을 이어서 해요";
     case "midEnd":

@@ -3,7 +3,12 @@
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { prepareFast } from "./fast";
 import { expect, test } from "./test";
-import { linesBreakAtSpaces, renderedLinesAll } from "./word-wrap";
+import {
+  checkMarkSplits,
+  everyPixel,
+  linesBreakAtSpaces,
+  renderedLinesAll,
+} from "./word-wrap";
 
 for (const id of ["goal", "pass", "queen", "moon", "options"]) {
   const lesson = HEARTS_LESSONS.find((l) => l.id === id);
@@ -79,3 +84,29 @@ for (const id of ["goal", "pass", "queen", "moon", "options"]) {
     await expect(page.getByText("단원 완료!")).toBeVisible();
   });
 }
+
+test("배우기 정답 표시 ✓는 어느 폭에서도 마지막 낱말과 같은 줄에 있다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await prepareFast(page, {});
+  await page.goto("/hearts");
+  await page.getByRole("button", { name: /하트 배우기/ }).click();
+  await page.getByRole("button", { name: /하트는 어떤 게임/ }).click();
+  for (let i = 0; i < 2; i++)
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  await page.getByRole("button", { name: "나와 서연", exact: true }).click();
+  const option = page.getByRole("button", { name: /^나와 서연\s✓$/ });
+  // 「서연 ✓」 한 덩이가 들어가는 폭부터 잰다(더 좁으면 넘침을 막으려고 낱말 안도 끊는다)
+  const widths = everyPixel(90, 240);
+  const glued = await checkMarkSplits(option, widths);
+  expect(glued.checked).toBe(widths.length);
+  expect(glued.split).toEqual([]);
+  // 대조: 보통 빈칸이면 ✓만 떨어지는 폭이 있다(이 재는 법이 실제로 잡는다)
+  await option.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode())
+      n.textContent = (n.textContent ?? "").replace("\u00a0✓", " ✓");
+  });
+  const loose = await checkMarkSplits(option, widths);
+  expect(loose.split.length).toBeGreaterThan(0);
+});

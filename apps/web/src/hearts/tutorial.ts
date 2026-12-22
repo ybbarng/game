@@ -11,14 +11,14 @@ import type { Card } from "@game/mighty-engine";
 import type { Lesson, MissionContext, MissionStatus } from "@/tutorial/types";
 
 import { heartsCountLesson } from "./count-lessons";
+import { LEAD_QUIZZES } from "./lead-quiz";
 import { optionLesson } from "./option-lessons";
-import { GIVER_QUIZ, RECEIVED_QUIZ, ROUND_QUIZZES } from "./pass-quiz";
+import { GIVER_PROBLEM, RECEIVED_PROBLEM, ROUND_PROBLEMS } from "./pass-quiz";
 import { moonLesson, shareQuizzes } from "./score-lessons";
 import type { ScoreBoard } from "./score-quiz";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
-  LEAD_QUIZZES,
   PLAY_QUIZZES,
   POINTS_QUIZZES,
   WINNER_QUIZZES,
@@ -188,7 +188,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
           "넘기는 방향은 판마다 **왼쪽 → 오른쪽 → 맞은편 → 안 넘김** 차례로 바뀌어요. 네 판이 지나면 다시 왼쪽부터 되풀이해요.",
         ],
       },
-      ...ROUND_QUIZZES,
+      ...ROUND_PROBLEMS.map((p) => p.quiz),
       {
         kind: "explain",
         title: "모두 한꺼번에 넘겨요",
@@ -198,8 +198,8 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
           "새로 받은 카드에는 첫 턴 동안 「받음」 표시가 붙어요.",
         ],
       },
-      GIVER_QUIZ,
-      RECEIVED_QUIZ,
+      GIVER_PROBLEM.quiz,
+      RECEIVED_PROBLEM.quiz,
       {
         kind: "explain",
         title: "무엇을 넘길까",
@@ -207,11 +207,18 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
           "많이 해 본 사람들이 좋다고 정리한 요령을 **정석**이라고 해요. 카드를 넘길 때의 정석은 네 가지예요. 정석은 요령이라 늘 같은 답을 주지는 않아요.",
           "첫째, **스페이드 Q**는 스페이드가 짧으면 넘겨요. 스페이드 Q보다 낮은 스페이드가 3장 이하면 짧은 거예요. 낮은 스페이드가 넉넉하면 스페이드 턴마다 낮은 스페이드를 내며 스페이드 Q를 끝까지 손에 둘 수도 있어요.",
           "둘째, **스페이드 A·K**는 스페이드 Q를 먹게 만드는 카드예요. 스페이드 턴에 A나 K를 낼 수밖에 없으면 남이 버린 스페이드 Q까지 먹게 되거든요. 그래서 스페이드 A·K는 스페이드 Q를 쥐었거나 낮은 스페이드가 적으면 넘겨요.",
+        ],
+        cards: ["SQ", "SK", "SA"],
+      },
+      {
+        kind: "explain",
+        title: "높은 카드와 비울 무늬",
+        body: [
           "셋째, Q·K·A 같은 **높은 카드**, 특히 높은 하트를 넘기고 낮은 카드는 남겨요. 낮은 하트는 나중에 하트 턴에서 먹지 않으려고 낼 때 꼭 필요해요.",
           "넷째, 카드가 적은 무늬의 높은 카드를 넘겨 그 무늬를 **비우면**, 그 무늬가 나올 때 점수 카드를 버릴 수 있어요.",
-          "넘길 만한 카드가 3장보다 많을 때 무엇부터 넘길지는 정석이 정해 두지 않았어요. 이 사이트에서 가장 센 **고수 컴퓨터**도 이 네 가지에 맞는 카드로 3장을 채운 답과 같은 3장을 넘긴 것이 절반 안팎이었고, 높은 하트나 스페이드 Q만 든 손에서는 절반이 안 됐어요.",
+          "넘길 만한 카드가 3장보다 많을 때 무엇부터 넘길지는 정석이 정해 두지 않았어요.",
         ],
-        cards: ["SQ", "SK", "SA", "HA"],
+        cards: ["HQ", "HK", "HA"],
       },
       {
         kind: "mission",
@@ -271,6 +278,8 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
           "누군가 하트를 버리기 전까지는 **선일 때 하트를 낼 수 없어요.** 처음 하트가 나오는 것을 **하트가 깨졌다**고 해요.",
           "하트가 깨진 뒤에는 선일 때도 하트를 내도 돼요. 스페이드 Q가 나온 것은 하트가 깨진 것이 아니에요.",
           "아직 깨지지 않았어도 손에 하트밖에 없으면 예외로 하트를 내도 돼요.",
+          "손에 하트와 스페이드 Q만 남았을 때는 이 예외가 아니에요. 하트가 아닌 카드가 있으니, 하트가 깨지기 전이면 스페이드 Q를 내야 해요.",
+          "하트와 스페이드 Q밖에 없으면 무엇이든 낼 수 있다는 1단원의 예외는, 남이 먼저 낸 첫 턴에만 쓰는 규칙이에요.",
         ],
       },
       ...LEAD_QUIZZES.map((q) => q.quiz),
@@ -290,6 +299,12 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
         body: [
           "따라 낼 때 지금 이기고 있는 카드보다 낮은 카드를 내서 턴을 먹지 않는 것을 **아래로 피하기**라고 해요.",
           "높은 카드를 미리 내서 손에서 없애는 것을 **털어 낸다**고 해요. 높은 카드를 털어 내면 나중에 먹을 걱정이 줄어요. 그래서 많이 해 본 사람들은 낮은 카드가 여럿이면 그 가운데 가장 높은 카드로 피하라고 권해요.",
+        ],
+      },
+      {
+        kind: "explain",
+        title: "피할 수 있는지 네 경우로 봐요",
+        body: [
           "내가 마지막으로 내는지, 이기고 있는 카드보다 낮은 카드가 있는지로 네 경우가 나뉘어요.",
           "첫째, 마지막이고 낮은 카드가 있으면 그 카드로 피해요. 여럿이면 가장 높은 카드를 내는 것이 권하는 요령이에요.",
           "둘째, 마지막인데 낮은 카드가 없으면 어차피 먹어요. 이때는 가장 높은 카드로 먹어서 털어 내라고 권해요. 점수 카드가 없는 턴이면 먹어도 0점이라 털어 낼 좋은 기회예요.",

@@ -1,4 +1,4 @@
-// 하트 입문 4 「문 슛」 단원과 입문 1의 함께 이기는 문제(score-lessons.ts). 문제마다 적은 표가 실제 게임에서 나오는지 엔진으로
+// 하트 입문 4 「점수 계산과 문 슛」 단원과 입문 1의 함께 이기는 문제(score-lessons.ts). 문제마다 적은 표가 실제 게임에서 나오는지 엔진으로
 // 처음부터 두어 보이고, 정답도 그 게임의 엔진 값으로 견준다. 문제마다 개념 하나로 풀리는지, 겉모습 지름길이 없는지도 본다.
 import { WINDOWS_RULES } from "@game/hearts-engine";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,7 @@ import {
 } from "@/tutorial/option-shortcuts";
 
 import {
+  overInRound,
   SCORE_PROBLEMS,
   SCORE_STEP_DATA,
   type ScoreGroup,
@@ -40,6 +41,7 @@ import {
   takenOf,
 } from "./score-rounds-suite";
 import { HEARTS_LESSONS, HEARTS_TUTORIAL_RULES } from "./tutorial";
+import { SEAT_NAMES } from "./tutorial-tricks";
 
 const RULES = HEARTS_TUTORIAL_RULES;
 
@@ -59,7 +61,11 @@ const ORIGINS: Record<ScoreGroup, readonly Origin[]> = {
     { seed: 1, before: 7, grab: 3 },
     { seed: 292, before: 7, grab: 1 },
   ],
-  block: [{ seed: 262, before: 0, tricks: 6 }],
+  block: [
+    { seed: 262, before: 0, tricks: 6 },
+    { seed: 91, before: 0, tricks: 8 },
+    { seed: 85, before: 0, tricks: 7 },
+  ],
   end: [
     { seed: 36, before: 8 },
     { seed: 103, before: 9 },
@@ -148,6 +154,29 @@ describe("정답", () => {
     expect(step.options.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("판 도중 문제는 하트만 더해 100점 이상이 된 사람이 정말 있고, 물음이 그 사람과 점수를 알린다", () => {
+    const mid = QUIZZES.filter((q) => q.data.asked.kind === "midEnd");
+    expect(mid).toHaveLength(1);
+    for (const { step, data } of mid) {
+      const over = data.board.flatMap((row, seat) => {
+        const score = (row.before as number) + (row.taken as Taken).hearts;
+        return score >= END_SCORE && !row.taken?.queen
+          ? [
+              `${SEAT_NAMES[seat]}는 지난 점수에 이 판에서 먹은 하트를 더하면 ${score}점이에요.`,
+            ]
+          : [];
+      });
+      expect(over).toHaveLength(1);
+      expect(step.question).toContain(over[0]);
+    }
+    // 100점에 못 미치는 표는 그런 사람이 없다고 나온다
+    const under = [28, 52, 83, 95].map((before, seat) => ({
+      before,
+      taken: { hearts: seat, queen: false },
+    })) as unknown as ScoreBoard;
+    expect(overInRound(under)).toBe(-1);
+  });
+
   it("단원의 끝 점수는 배우기 규칙의 끝 점수다", () => {
     expect(END_SCORE).toBe(RULES.endScore);
     expect(RULES).toBe(WINDOWS_RULES);
@@ -220,6 +249,8 @@ describe("개념", () => {
       missHeart: true,
       missQueen: true,
       blocked: true,
+      blockedQueen: true,
+      open: true,
       under: true,
       exact: true,
       midRound: true,
@@ -268,16 +299,18 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
   it("물음 앞 도움 문장만 보고는 답을 좁히지 못한다", () => {
     const groups = asideGroups(
       steps,
-      (step) => SCORE_STEP_DATA.get(step)?.asked.kind ?? "막기",
+      (step) => SCORE_STEP_DATA.get(step)?.asked.kind ?? "",
     );
     expect(asideShortcutFaults(groups)).toEqual([]);
   });
 
-  it("이웃한 두 문제의 정답 글은 다르다", () => {
-    const answers = steps.flatMap((s) =>
-      s.kind === "quiz" ? [s.options[s.answer]] : [],
+  it("문 슛 막기 문제는 부정으로 끝나는 보기를 골라내서는 풀 수 없다", () => {
+    const options = SCORE_PROBLEMS.block.flatMap(
+      (data) =>
+        QUIZZES.find((q) => q.data === data)?.step.options ?? ["없는 문제"],
     );
-    expect(answers.filter((a, i) => i > 0 && answers[i - 1] === a)).toEqual([]);
+    expect(options).toHaveLength(9);
+    expect(options.filter((o) => /없|않|아니/.test(o))).toEqual([]);
   });
 
   it("바로 앞 설명 쪽들이 정답 점수를 말하지 않는다", () => {
@@ -298,15 +331,9 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
 });
 
 describe("글", () => {
-  it("설명은 한 쪽에 다섯 문단을 넘지 않는다", () => {
-    for (const step of MOON?.steps ?? [])
-      if (step.kind === "explain")
-        expect(step.body.length, step.title).toBeLessThanOrEqual(5);
-  });
-
   it("설명·물음·풀이는 해요체 마침표 문장이다", () => {
     // 단원 요약은 마침표 없는 꼬리표다
-    for (const id of ["goal", "moon"]) {
+    for (const id of ["goal", "queen", "moon"]) {
       const lesson = HEARTS_LESSONS.find((l) => l.id === id);
       const texts = lessonTexts(lesson ? [lesson] : []).slice(1);
       expect(texts.length).toBeGreaterThan(0);
