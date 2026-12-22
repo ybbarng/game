@@ -15,10 +15,16 @@ import { BURY_WRONG } from "../src/tutorial/basics-book";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
 import { LESSONS, type Lesson } from "../src/tutorial/lessons";
+import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
 import { expect, type Page, test } from "./test";
-import { everyPixel, linesBreakAtSpaces, suitSplits } from "./word-wrap";
+import {
+  everyPixel,
+  linesBreakAtSpaces,
+  renderedLines,
+  suitSplits,
+} from "./word-wrap";
 
 const RULES = presetRules("standard5");
 
@@ -79,7 +85,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await page.clock.install();
   await page.goto("/mighty");
   await page.getByRole("button", { name: /마이티 배우기/ }).click();
-  await expect(page.getByText("0/14")).toBeVisible();
+  await expect(page.getByText(`0/${LESSONS.length}`)).toBeVisible();
 
   // 1단원: 설명 세 쪽과 퀴즈 두 개. 위쪽 막대는 다섯 쪽 가운데 지금 쪽만큼 찬다
   await page.getByRole("button", { name: /마이티는 어떤 게임/ }).click();
@@ -97,7 +103,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await expectLessonPage(page, 5);
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("1/14")).toBeVisible();
+  await expect(page.getByText(`1/${LESSONS.length}`)).toBeVisible();
 
   // 2단원: 틀리면 다시 풀고, 미션은 실패하면 다시 한다.
   await page.getByRole("button", { name: /턴 이기기/ }).click();
@@ -140,7 +146,7 @@ test("튜토리얼: 설명·퀴즈·미션을 거쳐 단원을 끝낸다", async
   await next(page);
   await expect(page.getByText("단원 완료!")).toBeVisible();
   await page.getByRole("button", { name: "단원 목록으로" }).click();
-  await expect(page.getByText("2/14")).toBeVisible();
+  await expect(page.getByText(`2/${LESSONS.length}`)).toBeVisible();
 });
 
 /** 판 기록 표: 모든 카드가 제 칸 안에 있고, 화면이 옆으로 넘치지 않는다 */
@@ -179,6 +185,7 @@ const SUIT_LINES: Record<string, string> = {
   "따라 내지 않으면 없는 무늬": "지호에게 없는 것은",
   "같은 편이 이기면 점수 싣기": "앞에서 본 판이에요.",
   "지는 턴에 버릴 카드": "이 판의 기루다는",
+  "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
 };
 
@@ -205,6 +212,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: ruffLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: countLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: voidLesson() },
+  { path: "/mighty", learn: /마이티 배우기/, lesson: oddsLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
@@ -228,8 +236,13 @@ async function finishRecordLesson(
   for (const [i, step] of lesson.steps.entries()) {
     const what = `${i + 1}쪽`;
     await expectLessonPage(page, i + 1);
-    // 「한눈에 정리」 쪽만 표가 없다. 다른 쪽에서 표가 빠지면 실패한다
-    if (step.kind === "explain" && step.title === "한눈에 정리")
+    // 「한눈에 정리」 쪽과, 확률 단원에서 두던 판이 아닌 것(나눠 받은 패, 셈하는 법, 딜미스)을 다루는 쪽만 표가 없다.
+    // 다른 쪽에서 표가 빠지면 실패한다
+    const table = !(
+      (step.kind === "explain" && step.title === "한눈에 정리") ||
+      (lesson.id === ODDS_LESSON_ID && !("record" in step))
+    );
+    if (!table)
       await expect(page.locator("[data-trick-record]")).toHaveCount(0);
     else await recordFits(page, what);
     if (step.kind === "explain") {
@@ -254,6 +267,11 @@ async function finishRecordLesson(
       fullPage: true,
     });
     if (step.kind === "quiz") {
+      // 「몇 %일까요?」가 「% / 일까요?」로도 「몇 / %일까요?」로도 갈리지 않는다
+      if (step.question.includes("몇 %")) {
+        const lines = await renderedLines(page.locator("main h2"));
+        expect(lines.join("|"), what).toContain("몇 %일까요?");
+      }
       const tables = page.locator("[data-trick-record]");
       if (step.outcomes && !wrongTried) {
         // 틀린 카드를 고르면 그 카드 뒤로 판이 어떻게 무너지는지 표로 보이고, 다시 풀 수 있다
@@ -275,8 +293,8 @@ async function finishRecordLesson(
       }
       await optionButton(page, step.options[step.answer] as string).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
-      await expect(tables).toHaveCount(step.outcomes ? 2 : 1);
-      await recordFits(page, `${what} 풀이`);
+      await expect(tables).toHaveCount(!table ? 0 : step.outcomes ? 2 : 1);
+      if (table) await recordFits(page, `${what} 풀이`);
       await page.screenshot({
         path: `test-results/${lesson.id}-${String(i + 1).padStart(2, "0")}-solved-${project}.png`,
         fullPage: true,
