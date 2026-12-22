@@ -42,8 +42,18 @@ export class Worlds {
     return this.state.round.hands[seat] ?? [];
   }
 
-  /** 그 사람 손에 지금 이 카드들이 남아 있다면, 지금까지 낸 카드가 모두 낼 수 있는 카드였나(엔진 `playableCards`) */
+  /**
+   * 그 사람 손에 지금 이 카드들이 남아 있다면, 지금까지 낸 카드가 모두 낼 수 있는 카드였나(엔진 `playableCards`).
+   * 주공은 자기에게 없는 카드만 프렌드로 부를 수 있다(엔진 `decisionFor`의 프렌드 선택지, void-lessons.test.ts가 확인)
+   */
   fits(seat: number, now: readonly Card[]): boolean {
+    const { declarer, friendDeclaration } = this.state.round;
+    if (
+      seat === declarer &&
+      friendDeclaration?.kind === "card" &&
+      now.includes(friendDeclaration.card)
+    )
+      return false;
     let hand = [...now];
     for (let i = this.tricks.length - 1; i >= 0; i--) {
       const trick = this.tricks[i];
@@ -77,15 +87,14 @@ export class Worlds {
   }
 
   /**
-   * 규칙이 막는가: 못 본 카드 가운데 물은 카드를, 그 사람 손의 어느 카드와 바꿔 넣어도 지난 턴에 낸 카드가 규칙에 어긋난다.
-   * 정말 없는 사람이어야 하므로 실제 손에 하나라도 있으면 false
+   * 규칙이 막는가: 못 본 카드 가운데 물은 카드를, 그 사람 손의 어느 카드와 바꿔 넣어도 지난 턴에 낸 카드나 주공이 부른 프렌드
+   * 카드가 규칙에 어긋난다. 물은 카드가 이미 다 보였으면 바꿔 넣을 카드가 없으니 참이다. 정말 없는 사람이어야 하므로 실제 손에 하나라도 있으면 false
    */
   impossible(seat: number, wanted: Wanted): boolean {
     const hand = this.hand(seat);
     if (hand.some(wanted)) return false;
     const cards = this.hidden.filter(wanted);
     return (
-      cards.length > 0 &&
       hand.length > 0 &&
       cards.every((c) =>
         hand.every(

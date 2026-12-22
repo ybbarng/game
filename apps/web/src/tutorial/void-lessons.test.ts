@@ -3,10 +3,15 @@
 // 있는지(void-worlds-suite.ts). 문제마다 가르치는 개념 때문에 풀리는지와 겉모습 지름길도 본다.
 import {
   type Card,
+  createScenario,
+  decisionFor,
+  fullDeck,
   type Kiruda,
   playableCards,
   SUITS,
   type Suit,
+  step,
+  suitOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -23,7 +28,8 @@ import {
 import { answerSpreadFaults, optionShortcutFaults } from "./option-shortcuts";
 import { VOID_EXAMPLES, VOID_PROBLEMS, VOID_STEP_DATA } from "./void-lessons";
 import {
-  BUILDS_ON,
+  buildsOn,
+  callCardIn,
   VOID_CONCEPTS,
   VOID_WRONG,
   type VoidAsked,
@@ -107,9 +113,57 @@ describe("가르치는 규칙(엔진 `playableCards`, 표준 5마)", () => {
     expect(playable("C5 SA", { lead: "C7", turn: 9 })).toBe("C5 SA");
   });
 
-  it("첫 턴은 다른 카드가 있으면 기루다로 시작할 수 없다(커리큘럼에만 적은 드문 경우)", () => {
+  it("첫 턴은 마이티까지 다른 무늬가 하나라도 있으면 기루다로 시작할 수 없고, 기루다와 조커뿐이면 할 수 있다", () => {
     expect(playable("H2 D9", { turn: 1 })).toBe("D9");
+    expect(playable("H2 SA", { turn: 1 })).toBe("SA");
+    expect(playable("S2 DA", { turn: 1, kiruda: "S" })).toBe("DA");
     expect(playable("H2 H9 JK", { turn: 1 })).toBe("H2 H9 JK");
+    expect(playable("H2 D9", { turn: 2 })).toBe("H2 D9");
+  });
+
+  it("마이티로 시작한 턴은 마이티의 무늬를 따라 내거나 조커를 낸다", () => {
+    expect(playable("S5 H2 D9", { lead: "SA" })).toBe("S5");
+    expect(playable("S5 JK D9", { lead: "SA" })).toBe("S5 JK");
+    expect(playable("D5 H2 C9", { lead: "DA", kiruda: "S" })).toBe("D5");
+  });
+
+  it("주공은 자기 손에 있거나 묻은 카드를 프렌드로 부를 수 없고, 그 밖의 카드는 조커와 마이티까지 부를 수 있다", () => {
+    const callable = (hand: string, buried: string) => {
+      const cards = hand.split(" ") as Card[];
+      const taken = new Set<Card>([...cards, ...(buried.split(" ") as Card[])]);
+      const rest = fullDeck().filter((c) => !taken.has(c));
+      const goal = { kiruda: "H" as const, score: 13 };
+      const scenario = createScenario({
+        rules: RECORD_RULES,
+        phase: "exchange",
+        declarer: 0,
+        goal,
+        hands: [
+          cards,
+          ...[0, 1, 2, 3].map((i) => rest.slice(i * 10, i * 10 + 10)),
+        ],
+        kitty: buried.split(" ") as Card[],
+      });
+      const next = step(scenario, 0, {
+        type: "exchange",
+        goal,
+        discard: buried.split(" ") as Card[],
+      });
+      if (!next.ok) throw new Error(next.error);
+      const decision = decisionFor(next.state, 0);
+      if (decision?.kind !== "friend") throw new Error("프렌드 차례가 아님");
+      const options = decision.options.flatMap((o) =>
+        o.kind === "card" ? [o.card] : [],
+      );
+      expect(new Set(options)).toEqual(new Set(rest));
+      return options;
+    };
+    const rest = "H2 H3 H4 H5 H6 H7 H8 H9 H10";
+    expect(callable(`JK ${rest}`, "C2 D2 S2")).not.toContain("JK");
+    expect(callable(`SA ${rest}`, "C2 D2 S2")).not.toContain("SA");
+    expect(callable(`HA ${rest}`, "C2 D2 S2")).toEqual(
+      expect.arrayContaining(["JK", "SA"]),
+    );
   });
 });
 
@@ -167,8 +221,9 @@ describe("정답과 보기", () => {
   it("설명에서 짚는 판도 엔진 규칙으로 구한 답과 같다", () => {
     const shown: [RecordGame, VoidAsked][] = [
       [VOID_EXAMPLES.follow, { kind: "seat", seat: 2 }],
-      [VOID_EXAMPLES.follow, { kind: "seat", seat: 3 }],
       [VOID_EXAMPLES.follow, { kind: "seat", seat: 4 }],
+      [VOID_EXAMPLES.lead, { kind: "suit", suit: "D" }],
+      [VOID_EXAMPLES.lead, { kind: "seat", seat: 3 }],
       [VOID_EXAMPLES.kiruda, { kind: "suit", suit: "C" }],
       [VOID_EXAMPLES.free, { kind: "suit", suit: "D" }],
       [VOID_EXAMPLES.joker, { kind: "joker" }],
@@ -198,12 +253,29 @@ describe("정답과 보기", () => {
     },
   );
 
-  it("조커·마이티 문제에서 그 카드는 프렌드 카드가 아니다(주공에게 없는 까닭이 둘이 되지 않는다)", () => {
+  it("조커·마이티 문제에서 그 카드는, 부른 카드로 푸는 문제가 아니면 프렌드 카드가 아니다(주공에게 없는 까닭이 둘이 되지 않는다)", () => {
     for (const { data } of QUIZZES) {
-      const mighty = new Worlds(data.game).mighty;
-      if (data.asked.kind === "joker") expect(data.game.friend).not.toBe("JK");
-      if (data.asked.kind === "mighty")
-        expect(data.game.friend).not.toBe(mighty);
+      const { kind } = data.asked;
+      if (kind !== "joker" && kind !== "mighty") continue;
+      const card = kind === "joker" ? "JK" : new Worlds(data.game).mighty;
+      expect(data.game.friend === card).toBe(data.concept === "friendCard");
+    }
+  });
+
+  it("이미 나왔거나 내 손에 있는 조커와 마이티는 다른 네 사람 모두에게 없다", () => {
+    const seen: [RecordGame, VoidAsked][] = [
+      // 조커가 나왔고 마이티는 내 손에 있다
+      [VOID_EXAMPLES.follow, { kind: "joker" }],
+      [VOID_EXAMPLES.lead, { kind: "joker" }],
+      // 마이티가 나왔다
+      [VOID_EXAMPLES.free, { kind: "mighty" }],
+      [VOID_EXAMPLES.lead, { kind: "mighty" }],
+    ];
+    for (const [game, asked] of seen) {
+      expect(voidOption(asked, voidValue(sceneOf(game), asked))).toBe(
+        "네 사람 모두",
+      );
+      expect(engineAnswer(game, asked)).toBe("네 사람 모두");
     }
   });
 });
@@ -224,7 +296,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
         const picked = optionWithout(data, c);
         expect(step.options).toContain(picked);
         if (c === data.concept) expect(picked, c).not.toBe(right);
-        else if (!BUILDS_ON[data.concept]?.includes(c))
+        else if (!buildsOn(data.concept, data.asked).includes(c))
           expect(picked, c).toBe(right);
       }
     },
@@ -251,6 +323,27 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     expect(
       QUIZZES.filter((q) =>
         q.step.explain.includes("조커 대신 마이티를 낼 수도 없어요"),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("외치지 않은 조커콜 카드는 조커를 낼 수 있는 턴(2~8턴)에 나온다(첫 턴 규칙으로 풀리지 않게)", () => {
+    const quiet = QUIZZES.filter((q) => q.data.concept === "declared");
+    expect(quiet.length).toBeGreaterThan(0);
+    for (const { data } of quiet) {
+      const turns = data.scene.record.tricks.flatMap((t, i) =>
+        t.plays[0]?.card === callCardIn(data.scene) && !t.called ? [i + 1] : [],
+      );
+      expect(turns).toHaveLength(1);
+      expect(turns[0]).toBeGreaterThanOrEqual(2);
+      expect(turns[0]).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it("마이티 무늬 턴에 조커를 낸 사람이 마이티를 쥐고 있을 수 있는 문제가 있다", () => {
+    expect(
+      QUIZZES.filter(
+        (q) => q.data.concept === "free" && q.data.asked.kind === "mighty",
       ),
     ).toHaveLength(1);
   });
@@ -292,6 +385,28 @@ describe("글", () => {
     // 단원 요약은 목록의 이름표라 문장이 아니다
     const texts = lessonTexts(LESSON ? [LESSON] : []).slice(1);
     expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it("풀이는 그 무늬를 마지막으로 낸 턴과, 무늬가 있었다는 뒤 기록을 말한다", () => {
+    const explains = QUIZZES.map((q) => q.step.explain).join("\n");
+    // 처음 낸 1턴 ♥2가 아니라 다른 무늬를 따라 내지 않은 2턴
+    expect(explains).toContain(
+      "민준은 2턴에 ♣를 따라 내지 않고 ♥4를 냈어요. 없는 무늬는 ♣이고, ♥가 더 있는지는 알 수 없어요.",
+    );
+    // 조커로 넘긴 뒤 그 무늬를 냈다
+    expect(explains).toContain(
+      "지호가 2턴에 낸 조커는 ♣가 있어도 낼 수 있어요. 3턴에 ♣2를 냈으니 그때도 ♣가 있었어요.",
+    );
+  });
+
+  it("마이티 풀이는 마이티 무늬가 선인 턴이 아예 없을 때와 모두 따라 냈을 때를 갈라 말한다", () => {
+    const keep = QUIZZES.filter((q) => q.data.concept === "keep");
+    expect(keep.length).toBeGreaterThan(0);
+    for (const { step, data } of keep) {
+      const suit = suitOf(new Worlds(data.game).mighty);
+      const led = data.scene.record.tricks.some((t) => t.leadSuit === suit);
+      expect(step.explain.includes("선 무늬인 턴이 없어서")).toBe(!led);
+    }
   });
 
   it.each(EACH)(

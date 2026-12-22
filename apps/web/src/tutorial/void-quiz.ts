@@ -27,34 +27,35 @@ import { missedFollows, playsOf } from "./trick-record";
  * 가르치는 개념
  * - follow: 선 무늬를 따라 내지 않은 사람은 그 무늬가 없다(기루다가 선일 때도 같다)
  * - free: 마이티·조커는 무늬가 있어도 낼 수 있어, 낸 사람의 무늬를 알려 주지 않는다
- * - named: 조커가 선이면 부른 무늬가 선 무늬다
+ * - named: 조커가 선이면 부른 무늬가 선 무늬다 · mightyLead: 마이티가 선이면 마이티의 무늬가 선 무늬다
+ * - counted: 나온 것과 내 손, 내가 묻은 것을 더해 다 보인 무늬(나 조커·마이티)는 다른 사람에게 없다
  * - answer: 조커콜에는 조커가 있으면 반드시 내야 한다 · declared: 외치지 않은 조커콜 카드는 조커콜이 아니다
  * - ninth: 막구에는 조커를 낼 수 없어, 그 바로 앞 턴에는 조커가 있으면 반드시 내야 한다
  * - keep: 마이티를 내지 않은 것은 마이티가 없다는 뜻이 아니다
  * - mightySuit: 마이티도 제 무늬 카드라, 그 무늬를 따라 내지 않은 사람은 마이티도 없다
+ * - friendCard: 주공은 자기에게 없는 카드만 프렌드로 부르니, 조커나 마이티를 불렀으면 주공에게는 그 카드가 없다
+ *
+ * 첫 턴을 기루다로 시작한 사람에게 다른 무늬가 없는 것은 드물어 설명만 하고 여기서는 셈하지 않는다. 그런 판을 문제로 쓰면
+ * 정답을 따로 구하는 시험이 다르다고 알린다
  */
 export const VOID_CONCEPTS = [
   "follow",
+  "counted",
   "free",
   "named",
+  "mightyLead",
   "answer",
   "declared",
   "ninth",
   "keep",
   "mightySuit",
+  "friendCard",
 ] as const;
 export type VoidConcept = (typeof VOID_CONCEPTS)[number];
 export type Knows = ReadonlySet<VoidConcept>;
 export const FULL: Knows = new Set(VOID_CONCEPTS);
 export const without = (c: VoidConcept): Knows =>
   new Set(VOID_CONCEPTS.filter((x) => x !== c));
-
-/** 앞 개념 위에 서는 개념. 그 앞 개념을 모르면 이 개념의 문제도 풀 수 없다 */
-export const BUILDS_ON: Partial<Record<VoidConcept, readonly VoidConcept[]>> = {
-  free: ["follow"],
-  named: ["follow"],
-  mightySuit: ["follow", "keep"],
-};
 
 /** 묻는 것: 그 무늬가 없는 사람, 그 사람에게 없는 무늬, 조커가 없는 사람, 마이티가 없는 사람 */
 export type VoidAsked =
@@ -63,6 +64,22 @@ export type VoidAsked =
   | { kind: "joker" }
   | { kind: "mighty" };
 
+/** 문제의 개념이 딛고 서는 앞 개념. 이것을 모르면 그 문제도 풀 수 없다 */
+export function buildsOn(
+  concept: VoidConcept,
+  asked: VoidAsked,
+): readonly VoidConcept[] {
+  const lead: readonly VoidConcept[] = ["free", "named", "mightyLead"];
+  // 마이티를 물으면 「아껴 둘 수 있다」부터 알아야 하고, 선 무늬에서 찾는 문제는 마이티 무늬를 봐야 한다
+  if (asked.kind === "mighty" && concept !== "keep")
+    return lead.includes(concept)
+      ? ["keep", "follow", "mightySuit"]
+      : concept === "mightySuit"
+        ? ["keep", "follow"]
+        : ["keep"];
+  return lead.includes(concept) ? ["follow"] : [];
+}
+
 /** 답: 자리 번호들이나 무늬들(차례대로) */
 export type VoidValue = readonly number[] | readonly Suit[];
 
@@ -70,7 +87,7 @@ export const OTHERS = SEAT_NAMES.map((_, i) => i).filter((s) => s !== ME);
 
 export const mightyIn = ({ view }: RecordScene): Card =>
   mightyOf(RECORD_RULES, view.goal?.kiruda ?? "NT");
-const callCardIn = ({ view }: RecordScene): Card =>
+export const callCardIn = ({ view }: RecordScene): Card =>
   jokerCallOf(RECORD_RULES, view.goal?.kiruda ?? "NT");
 
 /** 그 앎으로 찾은, 선 무늬를 따라 내지 않은 기록 */
@@ -80,8 +97,35 @@ export function missesIn(scene: RecordScene, knows: Knows = FULL) {
     knows.has("free") && (isJoker(c) || c === mightyIn(scene));
   return missedFollows(scene.record, free).filter((m) => {
     const lead = scene.record.tricks[m.turn - 1]?.plays[0]?.card;
-    return knows.has("named") || lead === undefined || !isJoker(lead);
+    if (lead === undefined) return true;
+    if (isJoker(lead)) return knows.has("named");
+    return lead !== mightyIn(scene) || knows.has("mightyLead");
   });
+}
+
+/** 내가 볼 수 있는 카드: 나온 것, 내 손, 내가 묻은 것 */
+export const seenIn = ({ record }: RecordScene): Card[] => [
+  ...playsOf(record).map((p) => p.card),
+  ...record.hand,
+  ...(record.buried ?? []),
+];
+
+const SUIT_SIZE = 13;
+/** 다 보여서 다른 사람에게 없는 무늬 */
+export const countedOut = (scene: RecordScene): Suit[] =>
+  SUITS.filter(
+    (s) => seenIn(scene).filter((c) => suitOf(c) === s).length === SUIT_SIZE,
+  );
+
+/** 주공이 프렌드로 부른 카드가 이것이면 그 주공(내가 주공이면 물을 것이 없다) */
+export function callerOf({ view }: RecordScene, card: Card): number[] {
+  const friend = view.friendDeclaration;
+  return friend?.kind === "card" &&
+    friend.card === card &&
+    view.declarer !== null &&
+    view.declarer !== ME
+    ? [view.declarer]
+    : [];
 }
 
 /** 조커를 내야만 하는 턴에 조커를 내지 않은 기록. `why`는 조커콜을 당했거나, 막구 바로 앞 턴이거나 */
@@ -114,19 +158,36 @@ export function voidValue(
 ): VoidValue {
   const misses = missesIn(scene, knows);
   const missedSuit = (suit: Suit | null) =>
-    seatsIn(misses.filter((m) => m.suit === suit).map((m) => m.seat));
+    misses.filter((m) => m.suit === suit).map((m) => m.seat);
+  const counted = knows.has("counted") ? countedOut(scene) : [];
+  const seen = (card: Card) =>
+    knows.has("counted") && seenIn(scene).includes(card);
+  const caller = (card: Card) =>
+    knows.has("friendCard") ? callerOf(scene, card) : [];
   switch (asked.kind) {
     case "suit":
-      return missedSuit(asked.suit);
+      return counted.includes(asked.suit)
+        ? OTHERS
+        : seatsIn(missedSuit(asked.suit));
     case "seat":
-      return suitsIn(
-        misses.filter((m) => m.seat === asked.seat).map((m) => m.suit),
-      );
+      return suitsIn([
+        ...misses.filter((m) => m.seat === asked.seat).map((m) => m.suit),
+        ...counted,
+      ]);
     case "joker":
-      return seatsIn(jokerDenials(scene, knows).map((d) => d.seat));
-    case "mighty":
-      if (!knows.has("keep")) return OTHERS;
-      return knows.has("mightySuit") ? missedSuit(suitOf(mightyIn(scene))) : [];
+      if (seen("JK")) return OTHERS;
+      return seatsIn([
+        ...jokerDenials(scene, knows).map((d) => d.seat),
+        ...caller("JK"),
+      ]);
+    case "mighty": {
+      const mighty = mightyIn(scene);
+      if (!knows.has("keep") || seen(mighty)) return OTHERS;
+      return seatsIn([
+        ...(knows.has("mightySuit") ? missedSuit(suitOf(mighty)) : []),
+        ...caller(mighty),
+      ]);
+    }
   }
 }
 

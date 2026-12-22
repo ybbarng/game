@@ -3,10 +3,10 @@
  * 나눠 준 패와 낸 카드만 적었고, 엔진이 다시 두어 만든다(mighty-record.ts). 정답·보기는 void-quiz.ts의 셈이고, 풀이는 화면에
  * 보이는 기록만으로 정답과 틀린 보기의 까닭을 말한다.
  */
-import { isJoker, type Suit, suitOf } from "@game/mighty-engine";
+import { type Card, isJoker, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, josaOf, obj, subj, topic } from "@/lib/josa";
+import { copula, josaOf, obj, ro, subj, topic } from "@/lib/josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -16,8 +16,11 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
-import type { RecordedPlay } from "./trick-record";
+import { playsOf, type RecordedPlay } from "./trick-record";
 import {
+  callCardIn,
+  callerOf,
+  countedOut,
   jokerDenials,
   mightyIn,
   missesIn,
@@ -37,6 +40,7 @@ const symbol = (suit: Suit) => SUIT_SYMBOL[suit];
 /** 무늬 그림 뒤 조사. 스페이드·다이아몬드·하트·클로버 모두 받침이 없어 하트로 고른다 */
 const suitSubj = (symbols: string) => symbols + josaOf("하트", subj);
 const suitObj = (symbols: string) => symbols + josaOf("하트", obj);
+const suitTopic = (symbols: string) => symbols + josaOf("하트", topic);
 
 /** 같은 턴의 기록끼리 묶는다 */
 function byTurn<T extends { turn: number }>(items: readonly T[]): T[][] {
@@ -49,24 +53,50 @@ const played = (plays: readonly RecordedPlay[]) =>
 
 /** 따라 내지 않은 기록: 「2턴의 선 무늬는 ♥인데 하린은 ♠7을 냈어요.」 */
 function missLines(
-  { record }: RecordScene,
+  scene: RecordScene,
   misses: ReturnType<typeof missesIn>,
 ): string[] {
   return byTurn(misses).map((group) => {
     const [first] = group;
     if (!first) return "";
-    const lead = record.tricks[first.turn - 1]?.plays[0]?.card;
+    const lead = scene.record.tricks[first.turn - 1]?.plays[0]?.card;
     const suit = symbol(first.suit);
     const what =
       lead && isJoker(lead)
         ? `${first.turn}턴은 조커로 시작했고 부른 무늬가 ${suit}`
-        : `${first.turn}턴의 선 무늬는 ${suit}`;
+        : lead === mightyIn(scene)
+          ? `${first.turn}턴은 마이티 ${ro(cardLabel(lead))} 시작해서 선 무늬가 ${suit}`
+          : `${first.turn}턴의 선 무늬는 ${suit}`;
     return `${what}인데 ${played(group).join(", ")} 냈어요.`;
   });
 }
 
-/** 그 사람에게 그 무늬가 없다고 말할 수 없는 까닭 */
-function unsureLine(scene: RecordScene, seat: number, suit: Suit): string {
+/** 세어서 아는 무늬: 13장이 어디에 보이는지 */
+function countLine({ record }: RecordScene, suit: Suit): string {
+  const s = symbol(suit);
+  const of = (cards: readonly Card[]) =>
+    cards.filter((c) => suitOf(c) === suit).length;
+  const places: [string, number][] = [
+    ["나온 것이", of(playsOf(record).map((p) => p.card))],
+    ["내 손에", of(record.hand)],
+    ["내가 묻은 것이", of(record.buried ?? [])],
+  ];
+  const parts = places
+    .filter(([, n]) => n > 0)
+    .map(([where, n]) => `${where} ${n}장`);
+  return `${suitTopic(s)} ${parts.join(", ")}이라 더하면 13장이에요. 모두 보였으니 다른 사람에게는 ${suitSubj(s)} 없어요.`;
+}
+
+/**
+ * 그 사람에게 그 무늬가 없다고 말할 수 없는 까닭. 그 무늬를 마지막으로 낸 턴을 말한다. `told`는 그 사람이 따라 내지 않은 턴을
+ * 앞에서 이미 말했을 때
+ */
+function unsureLine(
+  scene: RecordScene,
+  seat: number,
+  suit: Suit,
+  told = false,
+): string {
   const { tricks } = scene.record;
   const plays = tricks.flatMap((t, i) =>
     t.plays
@@ -80,7 +110,8 @@ function unsureLine(scene: RecordScene, seat: number, suit: Suit): string {
   );
   const who = nameOf(seat);
   const s = symbol(suit);
-  const free = plays.find(
+  const own = plays.findLast((p) => suitOf(p.card) === suit);
+  const free = plays.findLast(
     (p) =>
       !p.first &&
       p.lead === suit &&
@@ -89,14 +120,21 @@ function unsureLine(scene: RecordScene, seat: number, suit: Suit): string {
   );
   if (free) {
     const mighty = isJoker(free.card) ? "" : " 마이티라";
+    if (own && own.turn > free.turn)
+      return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${suitSubj(s)} 있어도 낼 수 있어요. ${own.turn}턴에 ${obj(cardLabel(own.card))} 냈으니 그때도 ${suitSubj(s)} 있었어요. ${suitSubj(s)} 더 있는지는 알 수 없어요.`;
     return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${suitSubj(s)} 있어도 낼 수 있어서, ${suitSubj(s)} 없는지 알 수 없어요.`;
   }
-  const own = plays.find((p) => suitOf(p.card) === suit);
   if (!own)
-    return `${topic(who)} 아직 ${suitObj(s)} 낸 적이 없을 뿐, 따라 내지 않은 적도 없어서 알 수 없어요.`;
-  if (own.lead !== suit)
-    return `${subj(who)} ${own.turn}턴에 낸 ${topic(cardLabel(own.card))} ${suitObj(s)} 가지고 있었다는 뜻이에요. ${suitSubj(s)} 더 있는지는 알 수 없어요.`;
-  return `${topic(who)} ${own.turn}턴에 ${suitObj(s)} 냈고, 더 있는지는 알 수 없어요.`;
+    return `${topic(who)} 아직 ${suitObj(s)} 낸 적은 없지만, ${suitSubj(s)} 선 무늬인 턴에 다른 무늬를 낸 적도 없어요. 그래서 알 수 없어요.`;
+  const card = cardLabel(own.card);
+  const more = `${suitSubj(s)} 더 있는지는 알 수 없어요.`;
+  if (own.first || own.lead === suit || own.lead === null)
+    return `${topic(who)} ${own.turn}턴에 ${obj(card)} 냈어요. ${more}`;
+  const missed = symbol(own.lead);
+  if (own.card === mightyIn(scene))
+    return `${subj(who)} ${own.turn}턴에 낸 ${topic(card)} 마이티라 ${suitSubj(missed)} 있어도 낼 수 있어요. ${more}`;
+  if (told) return `${own.turn}턴에 ${obj(card)} 냈지만 ${more}`;
+  return `${topic(who)} ${own.turn}턴에 ${suitObj(missed)} 따라 내지 않고 ${obj(card)} 냈어요. 없는 무늬는 ${missed}이고, ${more}`;
 }
 
 /** 정답이 아닌 보기의 글(정답이 맨 앞) */
@@ -115,6 +153,18 @@ function explainSuit(scene: RecordScene, suit: Suit): string {
   const seats = voidValue(scene, { kind: "suit", suit }) as number[];
   const s = symbol(suit);
   const shown = misses.filter((m) => seats.includes(m.seat));
+  if (countedOut(scene).includes(suit)) {
+    const missed = OTHERS.filter((o) => shown.some((m) => m.seat === o));
+    const rest = OTHERS.filter((o) => !missed.includes(o));
+    return [
+      countLine(scene, suit),
+      missed.length > 0 && rest.length > 0
+        ? `${suitObj(s)} 따라 내지 않은 ${names(missed)}만이 아니라 ${names(rest)}에게도 없어요.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   return [
     ...missLines(scene, shown),
     seats.length > 0
@@ -132,12 +182,17 @@ function explainSuit(scene: RecordScene, suit: Suit): string {
 function sureOf(scene: RecordScene, seat: number): string {
   const misses = missesIn(scene).filter((m) => m.seat === seat);
   const suits = voidValue(scene, { kind: "seat", seat }) as Suit[];
-  if (suits.length === 0) return "";
-  const list = suitSubj(suits.map(symbol).join("·"));
+  const missed = suits.filter((s) => misses.some((m) => m.suit === s));
+  const list = suitSubj(missed.map(symbol).join("·"));
   return [
     ...missLines(scene, misses),
-    `${list} 있으면 따라 내야 하니 ${nameOf(seat)}에게는 ${list} 없어요.`,
-  ].join(" ");
+    missed.length > 0
+      ? `${list} 있으면 따라 내야 하니 ${nameOf(seat)}에게는 ${list} 없어요.`
+      : "",
+    ...suits.filter((s) => !missed.includes(s)).map((s) => countLine(scene, s)),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function explainSeat(scene: RecordScene, seat: number): string {
@@ -149,10 +204,18 @@ function explainSeat(scene: RecordScene, seat: number): string {
   );
   return [
     sureOf(scene, seat),
-    ...wrong.map((suit) => unsureLine(scene, seat, suit)),
+    ...wrong.map((suit) => unsureLine(scene, seat, suit, true)),
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** 주공이 그 카드를 프렌드로 불렀으면 주공에게 없다는 말 */
+function callerLine(scene: RecordScene, card: Card): string {
+  const [caller] = callerOf(scene, card);
+  if (caller === undefined) return "";
+  const what = isJoker(card) ? "조커" : `마이티 ${cardLabel(card)}`;
+  return `주공인 ${subj(nameOf(caller))} ${obj(what)} 프렌드로 불렀어요. 주공은 자기에게 없는 카드만 부를 수 있으니 ${nameOf(caller)}에게는 ${subj(isJoker(card) ? "조커" : "마이티")} 없어요.`;
 }
 
 function explainJoker(scene: RecordScene): string {
@@ -183,17 +246,28 @@ function explainJoker(scene: RecordScene): string {
       .filter(Boolean)
       .join(" ");
   });
-  if (lines.length > 0) return lines.join(" ");
-  const quiet = tricks.findIndex((t) =>
-    ["C3", "S3"].includes(t.plays[0]?.card ?? ""),
+  const caller = callerLine(scene, "JK");
+  if (lines.length > 0) return [caller, ...lines].filter(Boolean).join(" ");
+  const quiet = tricks.findIndex(
+    (t) => t.plays[0]?.card === callCardIn(scene) && !t.called,
   );
   const lead = tricks[quiet]?.plays[0];
   const others = OTHERS.filter((s) => s !== lead?.seat);
+  const all = missesIn(scene);
+  const missed = wrongSeats(scene, { kind: "joker" }).filter((s) =>
+    all.some((m) => m.seat === s),
+  );
   return [
+    caller,
     lead
       ? `${quiet + 1}턴의 ${topic(cardLabel(lead.card))} 조커콜 카드지만 「조커콜」을 외치지 않고 냈어요. 외치지 않았으면 조커가 있어도 내지 않아도 되니, ${names(others)}에게 조커가 있을 수도 있어요.`
       : "",
-    "다른 턴에서도 조커는 아껴 둘 수 있으니, 내지 않은 것으로는 누구에게 없는지 알 수 없어요.",
+    missed.length > 0
+      ? `${topic(names(missed))} 선 무늬를 따라 내지 않은 적이 있지만, 조커는 어느 무늬도 아니라서 조커가 없다는 뜻이 아니에요.`
+      : "",
+    caller
+      ? "다른 사람은 조커를 아껴 두었을 수 있어서 알 수 없어요."
+      : "다른 턴에서도 조커는 아껴 둘 수 있으니, 내지 않은 것으로는 누구에게 없는지 알 수 없어요.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -205,24 +279,46 @@ function explainMighty(scene: RecordScene): string {
   const s = symbol(suit);
   const seats = voidValue(scene, { kind: "mighty" }) as number[];
   const all = missesIn(scene);
+  const missed = all.filter((m) => m.suit === suit && seats.includes(m.seat));
+  const missedSeats = seats.filter((o) => missed.some((m) => m.seat === o));
+  const suitTurns = scene.record.tricks.flatMap((t, i) =>
+    t.leadSuit === suit ? [{ turn: i + 1, plays: t.plays }] : [],
+  );
   const others = wrongSeats(scene, { kind: "mighty" }).flatMap((seat) => {
+    const joker = suitTurns.find((t) =>
+      t.plays.slice(1).some((p) => p.seat === seat && isJoker(p.card)),
+    );
+    if (joker)
+      return [
+        `${topic(nameOf(seat))} ${joker.turn}턴에 ${suitObj(s)} 따라 내지 않았지만 조커를 냈어요. 조커는 ${suitSubj(s)} 있어도 낼 수 있으니, 마이티를 가지고 있을 수도 있어요.`,
+      ];
     const miss = all.find((m) => m.seat === seat);
-    return miss ? [miss] : [];
+    return miss
+      ? [
+          `${subj(nameOf(seat))} ${miss.turn}턴에 따라 내지 않은 무늬는 ${symbol(miss.suit)}라서 마이티와 상관없어요.`,
+        ]
+      : [];
   });
   return [
-    `이 판의 마이티는 ${copula(cardLabel(mighty))}.`,
-    ...missLines(
-      scene,
-      all.filter((m) => m.suit === suit && seats.includes(m.seat)),
-    ),
+    scene.view.goal?.kiruda === "S"
+      ? "기루다가 ♠라서 마이티는 ♠A가 아니라 ◆A예요."
+      : `이 판의 마이티는 ${copula(cardLabel(mighty))}.`,
+    callerLine(scene, mighty),
+    ...missLines(scene, missed),
+    missedSeats.length > 0
+      ? `마이티도 ${s} 카드라 있으면 따라 내야 했어요. 그래서 ${names(missedSeats)}에게는 마이티가 없어요.`
+      : "",
     seats.length > 0
-      ? `마이티도 ${s} 카드라 있으면 따라 내야 했어요. 그래서 ${names(seats)}에게는 마이티가 없어요. 나머지 사람은 마이티를 아껴 두었을 수 있어서 알 수 없어요.`
-      : `마이티는 아껴 둘 수 있어서, 내지 않은 것으로는 알 수 없어요. ${suitObj(s)} 따라 내지 않은 사람이 있으면 알 수 있는데, 아직 없어요.`,
-    ...others.map(
-      (m) =>
-        `${subj(nameOf(m.seat))} ${m.turn}턴에 따라 내지 않은 무늬는 ${symbol(m.suit)}라서 마이티와 상관없어요.`,
-    ),
-  ].join(" ");
+      ? "나머지 사람은 마이티를 아껴 두었을 수 있어서 알 수 없어요."
+      : `마이티는 아껴 둘 수 있어서, 내지 않은 것으로는 알 수 없어요. ${
+          suitTurns.length > 0
+            ? `${suitSubj(s)} 선 무늬인 턴에 ${suitObj(s)} 따라 내지 않은 사람도 아직 없어요.`
+            : `아직 ${suitSubj(s)} 선 무늬인 턴이 없어서, ${suitSubj(s)} 없는 사람도 알 수 없어요.`
+        }`,
+    ...others,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function explainVoid(scene: RecordScene, asked: VoidAsked): string {
@@ -349,6 +445,31 @@ export const VOID_PROBLEMS: Record<
       },
     },
     { concept: "follow", asked: { kind: "suit", suit: "C" }, game: G38 },
+    {
+      concept: "counted",
+      asked: { kind: "suit", suit: "S" },
+      game: {
+        hands: [
+          "D4 S2 S3 C7 SQ CA DQ SJ S4 SK",
+          "S5 H8 HA D8 HJ C6 H3 D7 CQ S6",
+          "H5 CK D2 H4 SA C5 C4 D10 HK HQ",
+          "C10 DK D9 H10 H6 H7 C2 D5 D3 DJ",
+          "S9 C9 C8 S10 S8 CJ S7 H2 DA H9",
+        ],
+        kitty: "C3 D6 JK",
+        declarer: 0,
+        goal: "S13",
+        buried: "C3 D4 D6",
+        friend: "DA",
+        tricks: [
+          "CA C6 C4 C2 CJ",
+          "JK>S S5 SA D3 S10",
+          "SK S6 D2 D5 S7",
+          "SQ H3 H4 H6 S8",
+          "SJ D7 H5 H7 S9",
+        ],
+      },
+    },
   ],
   free: [
     {
@@ -453,6 +574,25 @@ export const VOID_PROBLEMS: Record<
         ],
       },
     },
+    {
+      concept: "mightyLead",
+      asked: { kind: "suit", suit: "S" },
+      game: {
+        hands: [
+          "S8 S6 S9 C6 S5 C9 D10 SK D8 HQ",
+          "C4 C3 SJ CA H4 S4 D2 D4 SQ D5",
+          "HJ DA SA S2 HK H8 H3 H6 H2 HA",
+          "S10 S3 JK H9 CK D3 S7 D7 C10 CQ",
+          "CJ DK C2 C8 C7 D6 D9 DQ C5 H5",
+        ],
+        kitty: "H10 DJ H7",
+        declarer: 2,
+        goal: "H13",
+        buried: "S2 DJ DA",
+        friend: "JK",
+        tricks: ["SA S10 C2 S5 S4", "HA H9 H5 HQ H4", "HK S3 C5"],
+      },
+    },
   ],
   joker: [
     {
@@ -479,18 +619,24 @@ export const VOID_PROBLEMS: Record<
       asked: { kind: "joker" },
       game: {
         hands: [
-          "S4 C5 SK C8 H10 D6 HQ D4 CQ H3",
-          "C4 S9 S10 DJ D9 H9 H2 C10 HJ DA",
-          "SJ S2 C9 D2 S8 H5 H8 S5 SA CA",
-          "H7 JK D7 DQ S3 D8 DK D3 SQ S6",
-          "D5 C7 H6 CK CJ HK H4 C6 HA S7",
+          "H4 C5 SJ H3 C7 DA S8 C10 C8 D2",
+          "D8 DK D7 D10 HJ HA H2 H6 HK S7",
+          "DJ S2 H7 SA D6 H10 JK C3 C4 C2",
+          "S5 C6 S3 CJ S10 D3 C9 S9 SK SQ",
+          "H5 H9 CQ H8 CA DQ D4 D5 S4 CK",
         ],
-        kitty: "D10 C2 C3",
+        kitty: "HQ D9 S6",
         declarer: 3,
-        goal: "D14",
-        buried: "C2 S3 D3",
-        friend: "SA",
-        tricks: ["C3 C6 C8 C10 CA", "S2 S6 S7 SK S9"],
+        goal: "S14",
+        buried: "S3 D3 S5",
+        friend: "DA",
+        tricks: [
+          "C6 CQ C5 S7 C2",
+          "HA H7 HQ H5 DA",
+          "SJ H2 SA S6 S4",
+          "C3 C9 CK C7 D10",
+          "CA",
+        ],
       },
     },
     {
@@ -542,6 +688,25 @@ export const VOID_PROBLEMS: Record<
         ],
       },
     },
+    {
+      concept: "friendCard",
+      asked: { kind: "joker" },
+      game: {
+        hands: [
+          "S4 C10 S7 SJ C4 CQ C7 CJ S2 D6",
+          "C9 HA C2 S3 D4 S5 D5 H7 H2 H9",
+          "C8 D8 JK D3 C6 DQ DJ DK H10 SQ",
+          "CA C3 SA D10 H4 C5 H3 HK D7 HQ",
+          "D2 H6 S8 D9 H5 S6 DA S9 SK HJ",
+        ],
+        kitty: "CK H8 S10",
+        declarer: 3,
+        goal: "H14",
+        buried: "C3 H3 H4",
+        friend: "JK",
+        tricks: ["CA H5 C4 C2 C6", "S6 S7 S3 SQ SA", "HK H6"],
+      },
+    },
   ],
   mighty: [
     {
@@ -589,6 +754,26 @@ export const VOID_PROBLEMS: Record<
       },
     },
     {
+      // 마이티 무늬 턴에 조커를 낸 사람은 마이티를 쥐고 있을 수 있다
+      concept: "free",
+      asked: { kind: "mighty" },
+      game: {
+        hands: [
+          "S3 D7 C5 DJ DQ D6 C2 S8 HJ DK",
+          "H4 HQ HA CK S6 C7 DA D9 D4 H8",
+          "H5 HK S4 S5 H6 CQ JK SQ H9 C9",
+          "H7 S2 H10 CJ D8 D3 S9 SJ H3 SK",
+          "C10 CA D10 C4 C3 S10 SA D2 H2 C8",
+        ],
+        kitty: "S7 D5 C6",
+        declarer: 4,
+        goal: "C13",
+        buried: "H2 D2 D5",
+        friend: "JK",
+        tricks: ["S7 S8 S6 SQ SK", "S2 S10 S3 C7 JK", "CQ CJ C3"],
+      },
+    },
+    {
       concept: "mightySuit",
       asked: { kind: "mighty" },
       game: {
@@ -631,7 +816,7 @@ function quizStep(problem: VoidProblem): Step {
 
 /** 설명에 쓰는 판과 그 판에서 짚는 것 */
 export const VOID_EXAMPLES = {
-  /** 따라 내지 않은 무늬, 조커로 시작한 턴 */
+  /** 따라 내지 않은 무늬 */
   follow: {
     hands: [
       "DQ DK D9 C5 S6 SA C9 DJ D6 CQ",
@@ -678,18 +863,39 @@ export const VOID_EXAMPLES = {
   /** 마이티나 조커를 내서 따라 내지 않은 사람 */
   free: {
     hands: [
-      "D9 DJ CK SK C5 S8 DQ CQ D10 D8",
-      "C4 S2 S6 SJ D5 S9 S4 D3 H6 H2",
-      "SA DA S10 HQ S7 H8 C7 C2 C3 H9",
-      "C6 HJ H4 C10 CJ DK H10 C9 H5 S5",
-      "H3 HK JK HA C8 D7 D6 H7 D2 D4",
+      "SQ C10 C6 CQ DJ H6 C9 D7 CA DQ",
+      "H8 SJ H2 H4 C3 S2 C8 H5 S8 D4",
+      "H9 S4 S10 HA CK S3 S6 HK C7 D9",
+      "H3 S9 D2 S7 H7 D3 H10 DA SA D6",
+      "DK C5 D5 D8 D10 CJ HQ S5 HJ SK",
     ],
-    kitty: "CA SQ S3",
+    kitty: "C2 C4 JK",
     declarer: 0,
-    goal: "D13",
-    buried: "S3 C5 S8",
+    goal: "C13",
+    buried: "H6 SQ D7",
     friend: "SA",
-    tricks: ["CA C4 C2 C6 C8", "DQ D3 DA DK JK"],
+    tricks: ["DJ D4 D9 D2 DK", "D5 DQ C3 C7 SA"],
+  },
+  /** 마이티로 시작한 턴(2턴)과 조커로 시작한 턴(4턴) */
+  lead: {
+    hands: [
+      "S6 S7 SK D10 D3 SA CJ D2 S10 S4",
+      "D8 CA HJ C5 S8 HA C2 C10 C8 SQ",
+      "D4 S3 C4 S2 D9 H5 H4 D7 DJ CQ",
+      "H9 JK S5 HK DA DQ H3 D5 DK HQ",
+      "C6 SJ D6 S9 H7 H6 C7 C3 H10 H8",
+    ],
+    kitty: "CK H2 C9",
+    declarer: 3,
+    goal: "D14",
+    buried: "CK C9 S5",
+    friend: "SA",
+    tricks: [
+      "H2 H6 D2 HJ H4",
+      "SA S8 S2 HQ S9",
+      "D10 D8 DJ DQ D6",
+      "JK>D C3 D3 C2 D4",
+    ],
   },
   /** 조커콜 */
   joker: {
@@ -741,6 +947,7 @@ function buildSteps(): Step[] {
   const follow = sceneOf(VOID_EXAMPLES.follow);
   const kiruda = sceneOf(VOID_EXAMPLES.kiruda);
   const free = sceneOf(VOID_EXAMPLES.free);
+  const lead = sceneOf(VOID_EXAMPLES.lead);
   const joker = sceneOf(VOID_EXAMPLES.joker);
   const mighty = sceneOf(VOID_EXAMPLES.mighty);
   return [
@@ -750,9 +957,10 @@ function buildSteps(): Step[] {
       body: [
         "선 무늬가 있으면 반드시 따라 내야 해요. 그래서 **선 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.** 다른 무늬 카드를 냈든 간을 쳤든 같아요.",
         `이 판의 2턴과 3턴을 볼게요. ${sureOf(follow, 2)} ${sureOf(follow, 4)} 두 사람이 낸 카드는 ◆지만, 없는 무늬는 그 턴의 선 무늬예요.`,
-        "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요. 앞 단원처럼 세어서 13장이 모두 보인 무늬도 누구에게나 없어요.",
+        "판 도중에 카드를 새로 받지 않으니, 한 번 없으면 판이 끝날 때까지 없어요.",
+        "앞 단원에서 배운 세기로도 알 수 있어요. 나온 것과 내 손, 내가 묻은 것을 더해 13장이면 **다른 사람에게는 그 무늬가 없어요.**",
         "없는 무늬를 알면 그 무늬로 시작할지 정할 수 있어요. 상대에게 없는 무늬로 시작하면 그 사람이 간을 칠 수 있고, 같은 편에게 없는 무늬로 시작하면 같은 편이 간을 쳐서 턴을 가져올 수 있어요.",
-        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요.",
+        "이 단원에서는 이어서 기루다가 없는 사람, 마이티나 조커를 낸 사람, 조커나 마이티로 시작한 턴, 조커가 없는 사람, 마이티가 없는 사람을 차례로 알아내요.",
       ],
       record: follow.record,
     },
@@ -764,6 +972,7 @@ function buildSteps(): Step[] {
         "선이 기루다로 시작한 턴도 똑같아요. 기루다를 따라 내지 않은 사람은 기루다가 없어요.",
         "기루다가 없는 사람은 이제 간을 칠 수 없어요. 상대에게 모두 기루다가 없으면 내 높은 카드를 기루다로 이길 상대가 없어요.",
         `이 판의 기루다는 ♣예요. ${explainVoid(kiruda, { kind: "suit", suit: "C" })}`,
+        "드물지만 첫 턴을 기루다로 시작한 사람이 있으면 반대로 알 수 있어요. 첫 턴은 다른 무늬가 하나라도 있으면 기루다로 시작할 수 없으니, 그 사람 손에는 기루다와 조커 말고는 없어요.",
       ],
       record: kiruda.record,
     },
@@ -773,7 +982,7 @@ function buildSteps(): Step[] {
       title: "마이티나 조커를 냈을 때",
       body: [
         "마이티와 조커는 선 무늬가 손에 있어도 낼 수 있어요. 그래서 마이티나 조커를 내서 따라 내지 않은 사람은 **그 무늬가 없는지 알 수 없어요.**",
-        `이 판의 2턴은 선 무늬가 ◆예요. ${explainVoid(free, { kind: "suit", suit: "D" })}`,
+        `이 판의 2턴을 볼게요. ${explainVoid(free, { kind: "suit", suit: "D" })}`,
         "이것을 없다고 잘못 알면, 그 사람이 따라 낼 수 있는데도 간을 칠 거라고 보고 엉뚱한 무늬로 시작하게 돼요.",
       ],
       record: free.record,
@@ -783,24 +992,27 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "조커나 마이티로 시작한 턴",
       body: [
-        "조커로 시작한 턴은 **부른 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ♥」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.",
-        `이 판의 4턴을 볼게요. ${sureOf(follow, 3)}`,
+        "조커로 시작한 턴은 **부른 무늬가 선 무늬**예요. 표에서 조커 위에 「선 ◆」처럼 보이는 무늬예요. 그 무늬를 따라 내지 않은 사람은 그 무늬가 없어요.",
+        `이 판의 4턴을 볼게요. ${explainVoid(lead, { kind: "suit", suit: "D" })}`,
         "조커를 낸 선은 아무 무늬나 부를 수 있어요. 그 사람에게 부른 무늬가 있는지는 알 수 없어요.",
-        "마이티로 시작한 턴은 마이티의 무늬가 선 무늬예요. 마이티 ♠A로 시작했으면 ♠가 있는 사람은 ♠를 따라 내야 해요.",
+        "마이티로 시작한 턴은 **마이티의 무늬가 선 무늬**예요. 마이티 ♠A로 시작한 턴에 ♠를 따라 내지 않은 사람은 조커를 낸 사람만 빼고 ♠가 없어요.",
+        `이 판의 2턴이 그래요. ${sureOf(lead, 3)}`,
         "조커로 기루다를 부른 턴을 보면 누가 이제 간을 칠 수 없는지 알 수 있어요.",
       ],
-      record: follow.record,
+      record: lead.record,
     },
     ...VOID_PROBLEMS.named.map(quizStep),
     {
       kind: "explain",
       title: "조커가 없는 사람",
       body: [
-        "조커콜을 당하면 조커가 있는 사람은 반드시 조커를 내야 해요. 그래서 **조커콜에 조커를 내지 않은 사람은 조커가 없어요.** 첫 턴의 조커콜도 같아요.",
+        "조커콜을 당하면 조커가 있는 사람은 반드시 조커를 내야 해요. 마이티는 보통 언제든 낼 수 있지만, 조커콜을 당했을 때 조커가 있으면 마이티도 낼 수 없고 조커만 내야 해요. 그래서 **조커콜에 조커를 내지 않은 사람은 조커가 없어요.**",
+        "첫 턴에는 원래 조커를 낼 수 없지만, 조커콜을 당하면 첫 턴이라도 내야 해요.",
         `이 판의 4턴을 볼게요. ${explainVoid(joker, { kind: "joker" })}`,
         "「조커콜」을 외치지 않고 낸 조커콜 카드는 보통 카드와 같아서 알려 주는 것이 없어요. 표에는 「조커콜」 대신 「선」이 있어요.",
         "조커콜이 없어도 한 번은 알 수 있어요. 마지막인 10턴에는 조커를 낼 수 없어서, 조커가 있으면 바로 앞인 **9턴에는 반드시 조커를 내야 해요.** 9턴에 다른 카드를 낸 사람은 선이라도 조커가 없어요.",
-        "그 밖의 턴에 조커를 내지 않은 것으로는 알 수 없어요. 아껴 두었을 수도 있고, 첫 턴에는 조커콜을 당했을 때 말고는 낼 수도 없어요.",
+        "주공이 프렌드로 부른 카드도 봐요. **주공은 자기에게 없는 카드만 부를 수 있어요.** 조커를 불렀으면 주공에게는 조커가 없어요. 조커가 이미 나왔거나 내 손에 있어도 다른 사람에게는 없어요.",
+        "그 밖의 턴에는 조커를 아껴 두었을 수 있어서, 내지 않은 것으로는 알 수 없어요.",
         "조커가 없는 사람을 알면 내 높은 카드를 누가 조커로 이길 수 있는지 좁힐 수 있어요.",
       ],
       record: joker.record,
@@ -811,9 +1023,9 @@ function buildSteps(): Step[] {
       title: "마이티가 없는 사람",
       body: [
         "마이티는 꼭 내야 하는 때가 거의 없어서 끝까지 아껴 둘 수 있어요. **마이티를 내지 않았다고 마이티가 없는 것은 아니에요.**",
-        "그래도 알 수 있는 때가 있어요. 마이티 ♠A도 ♠ 카드예요. ♠가 마이티 한 장뿐이어도 ♠로 시작한 턴에는 마이티나 조커를 내야 해요. 그래서 **마이티 무늬를 따라 내지 않은 사람은 마이티도 없어요.**",
-        `기루다가 ♠면 마이티는 ◆A라서 ◆로 시작한 턴을 봐요. ${explainVoid(mighty, { kind: "mighty" })}`,
-        "프렌드로 부른 카드는 주공에게 없어요. 주공은 자기에게 없는 카드만 부를 수 있어서, 마이티나 조커를 프렌드로 불렀다면 주공에게는 그 카드가 없어요.",
+        "그래도 알 수 있는 때가 있어요. 마이티 ♠A도 ♠ 카드예요. ♠가 마이티 한 장뿐이어도 ♠로 시작한 턴에는 마이티나 조커를 내야 해요. 그래서 **마이티 무늬를 따라 내지 않은 사람은 조커를 낸 사람만 빼고 마이티도 없어요.** 조커를 낸 사람은 마이티를 쥐고 있을 수 있어요.",
+        `이 판을 볼게요. ${explainVoid(mighty, { kind: "mighty" })}`,
+        "조커와 마찬가지로 주공이 마이티를 프렌드로 불렀으면 주공에게는 마이티가 없어요. 마이티가 이미 나왔거나 내 손에 있어도 다른 사람에게는 없어요.",
         "마이티가 없는 사람이 늘수록 누가 마이티를 쥐었는지 좁혀져요. 내 조커와 기루다를 이길 사람이 누구인지 알 수 있어요.",
       ],
       record: mighty.record,
