@@ -4,7 +4,7 @@
  * 정답은 손으로 쓰지 않고 장면을 엔진 `rentOf`·`assetsOf`·`standingsOf`에 넣어 정한다.
  * 해설의 셈 식은 같은 규칙 표(NUMBERS)로 한 걸음씩 펼친 것이고, 엔진 값과 같은지는 시험(`tutorial-rent.test.ts`)이 본다.
  * 장면은 배우기 장면(`BoardScene`)을 그대로 쓰고, 공문 퀴즈는 굴림 눈 고정(`practice.ts`)과 같은 길로 시험이 실제로 굴려 본다.
- * 셈에는 가벼운 판 사실(`sceneFacts`)을 써서 은하 화면을 열 때 늦어지지 않게 한다.
+ * 문제는 단원의 쪽을 처음 읽을 때 만든다(`once`). 그때 오래 걸리지 않게 셈에는 가벼운 판 사실(`sceneFacts`)을 쓴다.
  */
 import {
   assetsOf,
@@ -25,6 +25,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, subj, topic, wa } from "@/lib/josa";
+import { once } from "@/tutorial/lazy-lesson";
 import { type RankedQuiz, rankShortcutHits } from "@/tutorial/option-shortcuts";
 
 import { money, SEASON_NAMES } from "./format";
@@ -653,8 +654,6 @@ const RENT_SPECS: RentSpec[] = [
   },
 ];
 
-const RAW_RENT_PROBLEMS: readonly RentProblem[] = RENT_SPECS.map(rentProblem);
-
 /* ───────────── 자산 ───────────── */
 
 /** 자산을 이룬 몫 하나 */
@@ -894,10 +893,8 @@ function buildAssetQuiz(): AssetProblem {
   };
 }
 
-export const ASSET_TIE_PROBLEM = tieQuiz();
-
-const RAW_ASSET_PROBLEMS: readonly AssetProblem[] = [
-  ASSET_TIE_PROBLEM,
+/** 금액 보기 자산 문제(보기를 함께 고르기 전, 동점 문제는 뺀다) */
+const rawAssetProblems = (): AssetProblem[] => [
   plainAssetQuiz(
     "stars",
     "buy",
@@ -986,39 +983,39 @@ const RAW_ASSET_PROBLEMS: readonly AssetProblem[] = [
   ),
 ];
 
+/** 1단원 동점 문제 */
+export const assetTieProblem = once(tieQuiz);
+
 /** 이용료·자산 금액 보기에 둘 틀린 셈을 단원마다 함께 고른다(`spreadMoneyRanks`, 같은 꼴 문제인 동점 퀴즈는 그대로) */
-const SPREAD = spreadMoneyRanks<RentProblem | AssetProblem>([
-  ...RAW_RENT_PROBLEMS,
-  ...RAW_ASSET_PROBLEMS.filter((p) => p !== ASSET_TIE_PROBLEM),
+const moneyProblems = once(() => {
+  const rent = RENT_SPECS.map(rentProblem);
+  const spread = spreadMoneyRanks<RentProblem | AssetProblem>([
+    ...rent,
+    ...rawAssetProblems(),
+  ]);
+  return {
+    rent: spread.slice(0, rent.length) as RentProblem[],
+    asset: spread.slice(rent.length) as AssetProblem[],
+  };
+});
+export const rentProblems = (): readonly RentProblem[] => moneyProblems().rent;
+export const assetProblems = once((): readonly AssetProblem[] => [
+  assetTieProblem(),
+  ...moneyProblems().asset,
 ]);
-export const RENT_PROBLEMS: readonly RentProblem[] = SPREAD.slice(
-  0,
-  RAW_RENT_PROBLEMS.length,
-) as RentProblem[];
-export const ASSET_PROBLEMS: readonly AssetProblem[] = [
-  ASSET_TIE_PROBLEM,
-  ...(SPREAD.slice(RAW_RENT_PROBLEMS.length) as AssetProblem[]),
-];
 
 /* ───────────── 단원에 넣을 단계 ───────────── */
 
-const quizzesOf = (lesson: string): Quiz[] => [
-  ...RENT_PROBLEMS.filter((p) => p.lesson === lesson).map((p) => p.quiz),
-  ...ASSET_PROBLEMS.filter(
-    (p) => p.lesson === lesson && p !== ASSET_TIE_PROBLEM,
-  ).map((p) => p.quiz),
-];
-
-/** 1단원 「은하 한 바퀴는 어떤 게임?」 */
-export const ASSET_TIE_QUIZ: Quiz = ASSET_TIE_PROBLEM.quiz;
-/** 3단원 「별 사기와 이용료」 */
-export const BUY_RENT_QUIZZES = quizzesOf("buy");
-/** 4단원 「별자리 잇기와 정거장」 */
-export const LINK_RENT_QUIZZES = quizzesOf("link");
-/** 6단원 「봉투 입찰과 사들이기」 */
-export const AUCTION_RENT_QUIZZES = quizzesOf("auction");
-/** 9단원 「실전」 */
-export const REAL_RENT_QUIZZES = quizzesOf("real");
+/**
+ * 단원에 넣을 금액 퀴즈: 3단원 「별 사기와 이용료」(buy), 4단원 「별자리 잇기와 정거장」(link),
+ * 6단원 「봉투 입찰과 사들이기」(auction), 9단원 「실전」(real)
+ */
+export const rentQuizzes = (
+  lesson: "buy" | "link" | "auction" | "real",
+): Quiz[] =>
+  [...moneyProblems().rent, ...moneyProblems().asset]
+    .filter((p) => p.lesson === lesson)
+    .map((p) => p.quiz);
 
 /** 9단원: 이용료가 달라지는 모든 경우를 셈하는 차례대로 */
 export const REAL_RENT_EXPLAIN: Extract<Step, { kind: "explain" }> = {

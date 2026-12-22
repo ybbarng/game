@@ -20,23 +20,23 @@ import {
   judgeSums,
   judgeWhere,
   NEAR_SAME_OPTION,
-  ODDS_EXPLAINS,
   type OddsFact,
+  oddsExplains,
   oddsFactText,
   SAME_OPTION,
   SUMS_CONCEPT_VARIANT,
   SUMS_LESSON,
-  SUMS_PROBLEMS,
   type SumsConcept,
   type SumsProblem,
   squareName,
+  sumsProblems,
   sumsValue,
   WHERE_CONCEPT_VARIANT,
   WHERE_LESSON,
-  WHERE_PROBLEMS,
-  WHERE_RATE,
   type WhereConcept,
   type WhereProblem,
+  whereProblems,
+  whereRate,
   whereValues,
 } from "./tutorial-odds";
 import {
@@ -45,6 +45,11 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+
+const ODDS_EXPLAINS = oddsExplains();
+const SUMS_PROBLEMS = sumsProblems();
+const WHERE_PROBLEMS = whereProblems();
+const WHERE_RATE = whereRate();
 
 /* ───────────── 손으로 세는 두 주사위(엔진 코드를 쓰지 않는다) ───────────── */
 

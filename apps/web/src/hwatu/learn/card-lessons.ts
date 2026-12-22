@@ -9,6 +9,7 @@
 import { cardOf, HWATU_DECK, type Month } from "@game/hwatu";
 
 import { copula, josaOf, subj, topic, wa } from "@/lib/josa";
+import { once } from "@/tutorial/lazy-lesson";
 import type { Lesson } from "@/tutorial/types";
 
 import {
@@ -64,14 +65,7 @@ export type Step = CardLesson["steps"][number];
 export type Explain = Extract<Step, { kind: "explain" }>;
 export type Quiz = Extract<Step, { kind: "quiz" }>;
 
-/** 한 번만 만들고 다시 쓴다(단원을 처음 쓸 때 만든다) */
-export function once<T>(make: () => T): () => T {
-  let made: { value: T } | null = null;
-  return () => {
-    made ??= { value: make() };
-    return made.value;
-  };
-}
+export { once };
 
 /* ───────────────────────── 근거 항목 ───────────────────────── */
 

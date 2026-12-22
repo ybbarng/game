@@ -21,12 +21,12 @@ import {
   CONCEPT_VARIANT,
   type Concept,
   changeOf,
-  END_EXPLAINS,
-  END_PROBLEMS,
   ENDGAME_LESSON,
   type EndFact,
   type EndProblem,
+  endExplains,
   endFactText,
+  endProblems,
   judge,
   RANK_PLACES,
   rankOf,
@@ -38,6 +38,9 @@ import {
   squareOfStar,
   TUTORIAL_BOARD,
 } from "./tutorial-scene";
+
+const END_EXPLAINS = endExplains();
+const END_PROBLEMS = endProblems();
 
 /* ───────────── 손으로 세는 자산(docs/48 2-10 g5) ───────────── */
 

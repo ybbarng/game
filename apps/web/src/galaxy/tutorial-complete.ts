@@ -22,6 +22,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import BENCH from "./completion-bench.json";
 import { money, seatLabel } from "./format";
@@ -719,7 +720,9 @@ const SPECS: Spec[] = [
   },
 ];
 
-export const COMPLETE_PROBLEMS: readonly CompleteProblem[] = SPECS.map(problem);
+export const completeProblems = once((): readonly CompleteProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -786,15 +789,19 @@ function explains(): CompleteExplain[] {
   ];
 }
 
-export const COMPLETE_EXPLAINS: readonly CompleteExplain[] = explains();
+export const completeExplains = once((): readonly CompleteExplain[] =>
+  explains(),
+);
 
 /** 중급 「별자리 완성이 승부」 */
-export const COMPLETE_LESSON: GalaxyLesson = {
-  id: "complete",
-  title: "별자리 완성이 승부",
-  summary: "남의 별을 사 와서 별자리를 완성할 수 있는지 가른다",
-  steps: [
-    ...COMPLETE_EXPLAINS.map((e) => e.step),
-    ...COMPLETE_PROBLEMS.map((p) => p.quiz),
+export const COMPLETE_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "complete",
+    title: "별자리 완성이 승부",
+    summary: "남의 별을 사 와서 별자리를 완성할 수 있는지 가른다",
+  },
+  () => [
+    ...completeExplains().map((e) => e.step),
+    ...completeProblems().map((p) => p.quiz),
   ],
-};
+);

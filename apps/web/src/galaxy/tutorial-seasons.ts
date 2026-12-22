@@ -25,6 +25,7 @@ import {
 } from "@game/galaxy-engine";
 
 import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { lazyLesson, once } from "@/tutorial/lazy-lesson";
 
 import { money, SEASON_NAMES, squareName } from "./format";
 import type { GalaxyLesson } from "./tutorial";
@@ -665,7 +666,9 @@ function problem(spec: Spec): SkyProblem {
   };
 }
 
-export const SKY_PROBLEMS: readonly SkyProblem[] = SPECS.map(problem);
+export const skyProblems = once((): readonly SkyProblem[] =>
+  SPECS.map(problem),
+);
 
 /* ───────────── 설명 ───────────── */
 
@@ -711,15 +714,17 @@ function explains(): SkyExplain[] {
   ];
 }
 
-export const SKY_EXPLAINS: readonly SkyExplain[] = explains();
+export const skyExplains = once((): readonly SkyExplain[] => explains());
 
 /** 고급 「제철·달의 길·유성우」 */
-export const SEASONS_LESSON: GalaxyLesson = {
-  id: "seasons",
-  title: "제철·달의 길·유성우",
-  summary: "남이 멈출 차례의 계절과 달로 올릴 별을 고른다",
-  steps: [
-    ...SKY_EXPLAINS.map((e) => e.step),
-    ...SKY_PROBLEMS.map((p) => p.quiz),
+export const SEASONS_LESSON = lazyLesson<GalaxyLesson>(
+  {
+    id: "seasons",
+    title: "제철·달의 길·유성우",
+    summary: "남이 멈출 차례의 계절과 달로 올릴 별을 고른다",
+  },
+  () => [
+    ...skyExplains().map((e) => e.step),
+    ...skyProblems().map((p) => p.quiz),
   ],
-};
+);

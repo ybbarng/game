@@ -33,12 +33,15 @@ import {
   momentFacts,
   nextRoundOf,
   SEASONS_LESSON,
-  SKY_EXPLAINS,
-  SKY_PROBLEMS,
   type SkyFact,
   type SkyProblem,
+  skyExplains,
   skyFactText,
+  skyProblems,
 } from "./tutorial-seasons";
+
+const SKY_EXPLAINS = skyExplains();
+const SKY_PROBLEMS = skyProblems();
 
 /* ───────────── 손으로 세는 규칙(docs/48 2-2·2-12·15-5, 엔진 코드를 쓰지 않는다) ───────────── */
 
