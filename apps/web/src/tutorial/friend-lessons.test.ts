@@ -492,7 +492,7 @@ describe("설명 글", () => {
     expect(body("남은 사람에게 없는 무늬가 보일 때")).toContain("못 본 ♥ 8장");
   });
 
-  it("칸만 세는 설명과 문제에는 남은 사람의 없는 무늬도, 남은 조커의 단서도 보이지 않는다", () => {
+  it("칸만 세는 설명과 문제에는 남은 사람에게 못 본 카드가 남은 무늬가 없다는 기록도, 남은 조커의 단서도 보이지 않는다", () => {
     const scenes = [
       sceneOf(E.share),
       ...QUIZZES.filter((q) => q.data.asked.kind === "share").map(
