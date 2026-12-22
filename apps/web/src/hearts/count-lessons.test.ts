@@ -206,7 +206,7 @@ describe("문제가 가르치는 개념", () => {
   );
 
   it.each(EACH.filter(([, q]) => q.data.concept === "unknown"))(
-    "%s: 따라 내지 않은 기록까지 봐도 쥐었을 수 있는 사람이 둘 넘게 남는다",
+    "%s: 따라 내지 않은 기록까지 봐도 쥐었을 수 있는 사람이 둘 이상 남는다",
     (_n, { data }) => {
       const { asked, game, scene } = data;
       if (asked.kind !== "where") throw new Error("카드 한 장을 묻지 않는다");
