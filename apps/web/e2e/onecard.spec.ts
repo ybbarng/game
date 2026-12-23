@@ -3,6 +3,7 @@ import type { Locator } from "@playwright/test";
 import {
   expect,
   fastForwardUntil,
+  holdClock,
   type Page,
   ready,
   speedUpAnimations,
@@ -139,13 +140,26 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
     .toBeGreaterThan(before);
 
   // 아무도 한 장이 아닐 때 더미를 치면 헛외침: 말풍선이 잠깐 뜨고 한 장 먹는다.
+  // 말풍선은 1.5초뿐이라, 볼 때까지는 시계를 멈추고 감을 때만 가게 한다
+  await waitTurn(page);
   const count = await hand(page).getByRole("button").count();
+  await holdClock(page);
   await slap(page);
-  await expect(hand(page).locator('[data-bubble="false"]')).toBeVisible();
+  const bubble = hand(page).locator('[data-bubble="false"]');
+  await fastForwardUntil(page, async () => (await bubble.count()) > 0, {
+    step: 50,
+  });
+  await expect(bubble).toBeVisible();
   await expect(hand(page).getByRole("button")).toHaveCount(count + 1);
   await page.screenshot({ path: info.outputPath("onecard-bubble.png") });
+  // 말풍선이 떠 있는 동안 다음 걸음이 와도 제때 사라진다
+  await drawButton(page).click();
+  await expect(hand(page).getByRole("button")).toHaveCount(count + 2);
+  await expect(bubble).toBeVisible();
+  await page.clock.fastForward(1_500);
+  await expect(bubble).toHaveCount(0);
 
-  // 판 끝 화면은 기권으로(docs/21 10절). 판을 끝까지 두지 않는다.
+  // 판 끝 화면은 기권으로(docs/21 10절). 판을 끝까지 두지 않는다. 결과 띠도 2.6초뿐이라 시계를 멈춘 채 본다
   await page.getByRole("button", { name: "기권", exact: true }).click();
   await expect(page.getByText("정말 기권할까요?")).toBeVisible();
   await page.getByRole("button", { name: "기권하기" }).click();
@@ -156,6 +170,7 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
     page,
     async () => (await page.locator("[data-result-banner]").count()) === 0,
   );
+  await page.clock.resume();
   await expect(page.locator("[data-outcome]")).toBeVisible();
   // 기권하면 남은 장수와 상관없이 꼴찌다. 이겼다고 읽히는 글을 쓰지 않는다
   await expect(page.locator("[data-outcome]")).toContainText("기권했어요.");

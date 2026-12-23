@@ -46,8 +46,8 @@ export interface FairReplayGame {
     entry: { seat: number; action: unknown },
     index: number,
   ): string | null;
-  /** 기록을 끝까지 본 뒤 한 번(`GameKit.verifyUnsignedDone`) */
-  unsignedDone?(): string | null;
+  /** 기록을 끝까지 본 뒤 마지막 상태로 한 번(`GameKit.verifyUnsignedDone`) */
+  unsignedDone?(last: unknown): string | null;
   /**
    * 화면에서 판을 넘어 쌓이고 기록·내 기록에 남는 값(누적 점수·판별 결과)만 뽑는다. 그만둔 게임의 끝 화면이
    * 이 기기가 다시 계산한 마지막 상태와 같은지 본다(`standingProblem`). 없으면(원카드: 한 게임이 한 판이라 쌓이는
@@ -366,7 +366,7 @@ export async function verifyFairLog(
         };
     }
   if (!partial) {
-    const problem = game.unsignedDone?.() ?? null;
+    const problem = game.unsignedDone?.(states[log.length]) ?? null;
     if (problem) return { ok: false, seat: 0, reason: problem };
   }
 
