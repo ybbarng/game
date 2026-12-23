@@ -461,10 +461,15 @@ export function RoomScreen<
           syncLobby(l);
           setPhase("lobby");
         });
+        // 새 게임을 준비하며 지운 앞 게임의 검증 결과와 부정 알림
+        let cleared: (() => void) | null = null;
         guest.on("full", () => {
           setPhase("full");
-          // 앉아 있던 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알린다.
-          if (guest.seat !== null) useRematch.setState({ role: "left" });
+          if (guest.seat === null) return;
+          // 앉아 있던 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알리고, 지운 결과를 되살린다.
+          useRematch.setState({ role: "left" });
+          cleared?.();
+          cleared = null;
         });
         guest.on("kicked", () => setPhase("kicked"));
         useRematch.setState({ role: "guest", busy: false, start: null });
@@ -476,6 +481,12 @@ export function RoomScreen<
         // 한 판 더: 앞 게임 검증을 마치고 새 게임을 기다린다. 다음 첫 화면을 새 대국으로 붙인다.
         guest.on("rematch", () => {
           started.current = false;
+          const { invalid, notice } = useStore.getState();
+          const { incident } = useFairBar.getState();
+          cleared = () => {
+            useStore.setState({ invalid, notice });
+            useFairBar.setState({ incident });
+          };
           useStore.setState({ invalid: null, notice: null });
           useFairBar.getState().clearRound();
         });
@@ -539,6 +550,7 @@ export function RoomScreen<
         guest.on("match", (match) => {
           if (started.current) return;
           started.current = true;
+          cleared = null;
           game.attach(match, {
             seatNames: seatNamesOf(guest.lobby ?? EMPTY_LOBBY),
             // 참가자의 내 기록은 이 기기의 게임 끝 검증을 통과한 뒤에 넣는다.

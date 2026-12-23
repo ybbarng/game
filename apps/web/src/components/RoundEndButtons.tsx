@@ -1,5 +1,6 @@
 "use client";
 
+import { leaveQuietly } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
 import { useRematch } from "@/net/rematch-store";
 
@@ -79,13 +80,16 @@ export function RoundEndButtons({
           {...(role === "guest" ? { "data-rematch-wait": "" } : {})}
           className="self-center break-keep text-white/70 text-xs"
         >
-          {role === "guest" ? "방장이 고르는 중" : "새 게임이 먼저 시작됐어요."}
+          {role === "guest"
+            ? "방장이 고르는 중"
+            : "연결이 늦어 새 게임이 먼저 시작됐어요."}
         </span>
       )}
       <button
         type="button"
         {...(homePrimary ? { "data-primary": "" } : {})}
-        onClick={onHome}
+        // 두고 시작된 사람은 이미 자리가 없으니 나갈지 묻지 않는다
+        onClick={() => (role === "left" ? leaveQuietly(onHome) : onHome())}
         className={homePrimary ? primaryClass : secondaryClass}
       >
         처음으로

@@ -14,7 +14,7 @@ afterEach(() => {
 
 it.each([
   ["guest", "방장이 고르는 중처음으로게임 목록"],
-  ["left", "새 게임이 먼저 시작됐어요.처음으로게임 목록"],
+  ["left", "연결이 늦어 새 게임이 먼저 시작됐어요.처음으로게임 목록"],
 ] as const)("온라인 참가자(%s)의 판 끝 단추", (role, text) => {
   useRematch.setState({ role });
   const { container } = render(<RoundEndButtons onHome={() => {}} />);
