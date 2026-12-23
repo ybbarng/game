@@ -7,8 +7,8 @@
  */
 import { type Card, isJoker, type Suit, suitOf } from "@game/mighty-engine";
 
-import { cardLabel, SUIT_NAME, SUIT_SYMBOL } from "@/game/terms";
-import { josaOf, wa } from "@/lib/josa";
+import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
+import { wa } from "@/lib/josa";
 
 import type { Step } from "./lessons";
 
@@ -121,9 +121,8 @@ export function choiceLabel(
   const suit = chosen
     .map(suitOf)
     .find((s) => s && full.includes(SUIT_SYMBOL[s]));
-  // 무늬 기호는 받침을 알 수 없어 읽는 이름으로 조사를 고른다
   const withSuit = (other: string) =>
-    suit && `${SUIT_SYMBOL[suit]}${josaOf(SUIT_NAME[suit], wa)} ${other}`;
+    suit && `${wa(SUIT_SYMBOL[suit])} ${other}`;
   const other =
     full.length === 1 && single.length === 1
       ? cardLabel(single[0] as Card)

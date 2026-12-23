@@ -8,14 +8,7 @@ import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import { lazyLesson } from "@/tutorial/lazy-lesson";
-import {
-  cardList,
-  suitCards,
-  suitObj,
-  suitRo,
-  suitSubj,
-  suitTopic,
-} from "@/tutorial/record-count";
+import { cardList, suitCards } from "@/tutorial/record-count";
 import { inSuit, playsOf } from "@/tutorial/trick-record";
 
 import { receiverOf } from "./count-quiz";
@@ -73,7 +66,7 @@ function missLines(misses: readonly Miss[]): string {
         (m) => `${topic(nameOf(m.seat))} ${cardLabel(m.card)}`,
       );
       const suit = symbol(group[0]?.suit as Suit);
-      return `${turn}턴은 ${suitRo(suit)} 시작했는데 ${obj(played.join(", "))} 냈어요.`;
+      return `${turn}턴은 ${ro(suit)} 시작했는데 ${obj(played.join(", "))} 냈어요.`;
     }),
   );
 }
@@ -105,7 +98,7 @@ function countLine({ record }: HeartsScene, suit: Suit): string {
     mine > 0
       ? `나온 것이 ${out}장, 내 손에 ${mine}장이라 더하면 13장이에요.`
       : "13장이 모두 나왔어요.";
-  return `${suitTopic(symbol(suit))} ${where} 그러니 다른 세 사람에게는 ${suitSubj(symbol(suit))} 없어요.`;
+  return `${topic(symbol(suit))} ${where} 그러니 다른 세 사람에게는 ${subj(symbol(suit))} 없어요.`;
 }
 
 /** 하트가 깨지기 전에 하트로 시작한 사람 */
@@ -138,7 +131,7 @@ function lastLine(scene: HeartsScene, suit: Suit): string {
   const out = 13 - left.length - mine;
   const rest = OTHERS.filter((s) => s !== to);
   const s = symbol(suit);
-  return `${suitTopic(s)} 나온 것이 ${out}장${mine > 0 ? `, 내 손에 ${mine}장` : ""}이라 못 본 것은 ${left.length}장이에요. 내가 ${nameOf(to)}에게 넘긴 ${subj(cardList(left))} 아직 나오지 않았으니, 바로 그 카드예요. 남은 ${suitSubj(s)} 모두 ${nameOf(to)} 손에 있으니 ${names(rest)}에게는 ${suitSubj(s)} 없어요.`;
+  return `${topic(s)} 나온 것이 ${out}장${mine > 0 ? `, 내 손에 ${mine}장` : ""}이라 못 본 것은 ${left.length}장이에요. 내가 ${nameOf(to)}에게 넘긴 ${subj(cardList(left))} 아직 나오지 않았으니, 바로 그 카드예요. 남은 ${subj(s)} 모두 ${nameOf(to)} 손에 있으니 ${names(rest)}에게는 ${subj(s)} 없어요.`;
 }
 
 /** 그 사람이 그 무늬를 마지막으로 낸 기록 */
@@ -151,7 +144,7 @@ const lastOwn = (scene: HeartsScene, seat: number, suit: Suit) =>
 
 /** 하트나 ♠Q를 버릴 수 있었는데 다른 카드를 버린 것으로는 모른다는 말 */
 function sparedLine(m: Miss, what: string): string {
-  const did = `${topic(nameOf(m.seat))} ${m.turn}턴에 ${suitObj(symbol(m.suit))} 따라 내지 않고 ${obj(cardLabel(m.card))} 버렸어요.`;
+  const did = `${topic(nameOf(m.seat))} ${m.turn}턴에 ${obj(symbol(m.suit))} 따라 내지 않고 ${obj(cardLabel(m.card))} 버렸어요.`;
   return m.turn === 1
     ? `${did} 첫 턴에는 하트와 ♠Q가 있어도 버릴 수 없으니, ${what} 없다는 뜻이 아니에요.`
     : `${did} 어떤 카드를 버릴지는 스스로 고르니, ${what} 없다는 뜻이 아니에요.`;
@@ -174,9 +167,9 @@ function unsureLine(
   if (suit === "H" && last && own)
     return `그때 하트를 버리지 않았지만, 어떤 카드를 버릴지는 스스로 골라요. ${topic(nameOf(seat))} ${own.turn}턴에 ${obj(cardLabel(own.card))} 냈고, 하트가 더 있는지는 알 수 없어요.`;
   if (told && own)
-    return `${own.turn}턴에 ${obj(cardLabel(own.card))} ${own.lead === suit ? "냈" : "버렸"}지만, ${suitSubj(s)} 더 있는지는 알 수 없어요.`;
+    return `${own.turn}턴에 ${obj(cardLabel(own.card))} ${own.lead === suit ? "냈" : "버렸"}지만, ${subj(s)} 더 있는지는 알 수 없어요.`;
   if (!own)
-    return `${topic(nameOf(seat))} 아직 ${suitObj(s)} 낸 적이 없지만, ${suitRo(s)} 시작한 턴에 다른 무늬를 낸 적도 없어요. 그래서 없다고 할 수 없어요.`;
+    return `${topic(nameOf(seat))} 아직 ${obj(s)} 낸 적이 없지만, ${ro(s)} 시작한 턴에 다른 무늬를 낸 적도 없어요. 그래서 없다고 할 수 없어요.`;
   const card = cardLabel(own.card);
   const gone = inSuit(scene.record.passed ?? [], suit);
   if (receiverOf(scene) === seat && gone.length > 0) {
@@ -184,10 +177,10 @@ function unsureLine(
       (c) =>
         `${topic(cardLabel(c))} ${scene.record.tricks.findIndex((t) => t.plays.some((p) => p.card === c)) + 1}턴`,
     );
-    return `내가 ${nameOf(seat)}에게 넘긴 ${turns.join(", ")}에 이미 나왔어요. 넘긴 카드 말고도 ${suitSubj(s)} 있을 수 있으니, 더 있는지는 알 수 없어요.`;
+    return `내가 ${nameOf(seat)}에게 넘긴 ${turns.join(", ")}에 이미 나왔어요. 넘긴 카드 말고도 ${subj(s)} 있을 수 있으니, 더 있는지는 알 수 없어요.`;
   }
   if (own.lead !== suit && own.lead)
-    return `${topic(nameOf(seat))} ${own.turn}턴에 ${suitObj(symbol(own.lead))} 따라 내지 않고 ${obj(card)} 버렸어요. 없는 무늬는 ${symbol(own.lead)}이고, ${suitSubj(s)} 더 있는지는 알 수 없어요.`;
+    return `${topic(nameOf(seat))} ${own.turn}턴에 ${obj(symbol(own.lead))} 따라 내지 않고 ${obj(card)} 버렸어요. 없는 무늬는 ${symbol(own.lead)}이고, ${subj(s)} 더 있는지는 알 수 없어요.`;
   return `${topic(nameOf(seat))} ${own.turn}턴에 ${obj(card)} 냈어요. 그 카드가 마지막이었을 수도 있고 더 있을 수도 있어요.`;
 }
 
@@ -228,7 +221,7 @@ function whoLine(
     return join([
       countLine(scene, suit),
       missed.length > 0 && rest.length > 0
-        ? `${suitObj(s)} 따라 내지 않은 ${names(missed)}만이 아니라 ${names(rest)}에게도 없어요.`
+        ? `${obj(s)} 따라 내지 않은 ${names(missed)}만이 아니라 ${names(rest)}에게도 없어요.`
         : "",
     ]);
   const text = wrongOptions(scene, asked, tells)
@@ -240,7 +233,7 @@ function whoLine(
   return join([
     onlyKept(scene, suit) ? lastLine(scene, suit) : "",
     misses.length > 0 && !onlyKept(scene, suit)
-      ? `${missLines(misses)} 선 무늬가 있으면 따라 내야 하니 ${names(missed)}에게는 ${suitSubj(s)} 없어요.`
+      ? `${missLines(misses)} 선 무늬가 있으면 따라 내야 하니 ${names(missed)}에게는 ${subj(s)} 없어요.`
       : "",
     tells.includes("follow") ? staysLine(scene, misses) : "",
     ...rest.map((o) => unbrokenLine(scene, o)),
@@ -262,7 +255,7 @@ function whatLine(
   const lead = unbrokenLine(scene, seat);
   const misses = lastMisses(missesIn(scene)).filter((m) => m.seat === seat);
   const missed = right.filter((s) => misses.some((m) => m.suit === s));
-  const list = suitSubj(missed.map(symbol).join("·"));
+  const list = subj(missed.map(symbol).join("·"));
   const text = wrongOptions(scene, asked, tells).join("·");
   const wrong = (["C", "D", "S", "H"] as const).filter(
     (s) => !right.includes(s) && text.includes(symbol(s)),
@@ -300,9 +293,9 @@ function hasLine(
       t.plays.some((p) => p.seat === seat && suitOf(p.card) === suit),
     );
     if (tells.length === 0 && before >= 0)
-      return `${topic(nameOf(seat))} ${before + 1}턴에는 ${suitObj(s)} 따라 냈어요. 하지만 ${missLines(misses)} 그때부터 ${nameOf(seat)}에게는 ${suitSubj(s)} 없어요.`;
+      return `${topic(nameOf(seat))} ${before + 1}턴에는 ${obj(s)} 따라 냈어요. 하지만 ${missLines(misses)} 그때부터 ${nameOf(seat)}에게는 ${subj(s)} 없어요.`;
     return join([
-      `${missLines(misses)} ${nameOf(seat)}에게는 ${suitSubj(s)} 없어요.`,
+      `${missLines(misses)} ${nameOf(seat)}에게는 ${subj(s)} 없어요.`,
       tells.includes("follow") ? staysLine(scene, misses) : "",
     ]);
   }
@@ -310,7 +303,7 @@ function hasLine(
   if (kept.length > 0) return keptLine(seat, kept);
   const rest = OTHERS.filter((o) => o !== seat);
   const left = inSuit(unseenIn(scene), suit).length;
-  return `${missLines(rest.flatMap((o) => missesOf(scene, o, suit)))} ${names(rest)}에게 ${suitSubj(s)} 없으니, 못 본 ${suitCards(suit)} ${left}장은 모두 ${nameOf(seat)} 손에 있어요.`;
+  return `${missLines(rest.flatMap((o) => missesOf(scene, o, suit)))} ${names(rest)}에게 ${subj(s)} 없으니, 못 본 ${suitCards(suit)} ${left}장은 모두 ${nameOf(seat)} 손에 있어요.`;
 }
 
 function cardLine(scene: HeartsScene, card: Card): string {
@@ -330,13 +323,13 @@ function cardLine(scene: HeartsScene, card: Card): string {
         (o) =>
           `내가 ${nameOf(o)}에게 넘긴 ${topic(suitCards(suit))} ${copula(cardList(mine))}. ${topic(name)} 넘기지 않았어요.`,
       ),
-      `${suitObj(symbol(suit))} 따라 내지 않은 사람이 없으니 세 사람 모두 쥐고 있을 수 있어요.`,
+      `${obj(symbol(suit))} 따라 내지 않은 사람이 없으니 세 사람 모두 쥐고 있을 수 있어요.`,
     ]);
   }
   return join([
     missLines(misses),
     // 두 사람이면 「민준이나 지호」, 「서연이나 지호」, 「민준이나 서연」이라 앞 이름은 늘 받침이 있다
-    `${names([...new Set(misses.map((m) => m.seat))])}에게는 ${suitSubj(symbol(suit))} 없으니, ${topic(name)} ${right.map(nameOf).join("이나 ")} 손에 있어요.`,
+    `${names([...new Set(misses.map((m) => m.seat))])}에게는 ${subj(symbol(suit))} 없으니, ${topic(name)} ${right.map(nameOf).join("이나 ")} 손에 있어요.`,
     mine.length > 0 && to !== null
       ? `내가 ${nameOf(to)}에게 넘긴 ${topic(suitCards(suit))} ${copula(cardList(mine))}. ${topic(name)} 넘기지 않았어요.`
       : "",
@@ -362,9 +355,9 @@ function dumpLine(
           : "",
       ]);
     case "yes":
-      return `${why} ${suitSubj(s)} 있으면 따라 내야 하니 ${topic(name)} 버릴 수 없어요.`;
+      return `${why} ${subj(s)} 있으면 따라 내야 하니 ${topic(name)} 버릴 수 없어요.`;
     case "unsure":
-      return `${why} ${suitSubj(s)} 있으면 따라 내야 하고, 없으면 ${obj(name)} 버릴 수 있어요.`;
+      return `${why} ${subj(s)} 있으면 따라 내야 하고, 없으면 ${obj(name)} 버릴 수 있어요.`;
   }
 }
 
@@ -380,9 +373,9 @@ export function explainOf(
       return whatLine(scene, asked.seat, tells);
     case "has":
       if (asked.won) {
-        const s = suitSubj(symbol(asked.suit));
+        const s = subj(symbol(asked.suit));
         const miss = missesOf(scene, asked.seat, asked.suit)[0] as Miss;
-        return `먹은 카드는 옆에 모아 두고 손에 넣지 않아요. ${miss.turn}턴에 ${s} 한 장도 없었으니, ${asked.won}턴에 ${suitObj(symbol(asked.suit))} 먹었어도 ${nameOf(asked.seat)}에게는 ${s} 없어요.`;
+        return `먹은 카드는 옆에 모아 두고 손에 넣지 않아요. ${miss.turn}턴에 ${s} 한 장도 없었으니, ${asked.won}턴에 ${obj(symbol(asked.suit))} 먹었어도 ${nameOf(asked.seat)}에게는 ${s} 없어요.`;
       }
       return hasLine(scene, asked.seat, asked.suit, tells);
     case "card":
@@ -426,22 +419,22 @@ function wonQuestion(
     (scene.record.tricks[won - 1]?.plays ?? []).map((p) => p.card),
     suit,
   );
-  return `${topic(nameOf(seat))} ${miss.turn}턴에 ${suitSubj(symbol(suit))} 없어서 ${obj(cardLabel(miss.card))} 버렸고, ${won}턴에는 ${subj(cardList(cards))} 든 턴을 먹었어요. 지금 ${nameOf(seat)}에게 ${suitSubj(`**${symbol(suit)}**`)} 있을까요?`;
+  return `${topic(nameOf(seat))} ${miss.turn}턴에 ${subj(symbol(suit))} 없어서 ${obj(cardLabel(miss.card))} 버렸고, ${won}턴에는 ${subj(cardList(cards))} 든 턴을 먹었어요. 지금 ${nameOf(seat)}에게 ${subj(`**${symbol(suit)}**`)} 있을까요?`;
 }
 
 function questionOf(scene: HeartsScene, asked: VoidAsked): string {
   switch (asked.kind) {
     case "who":
-      return `**${suitSubj(symbol(asked.suit))} 없는 것이 확실한 사람**은 누구일까요?`;
+      return `**${subj(symbol(asked.suit))} 없는 것이 확실한 사람**은 누구일까요?`;
     case "what":
       return `${nameOf(asked.seat)}에게 **없는 것이 확실한 무늬**는 무엇일까요?`;
     case "has":
       if (asked.won) return wonQuestion(scene, asked, asked.won);
-      return `${nameOf(asked.seat)}에게 ${suitSubj(`**${symbol(asked.suit)}**`)} 있을까요?`;
+      return `${nameOf(asked.seat)}에게 ${subj(`**${symbol(asked.suit)}**`)} 있을까요?`;
     case "card":
       return `${topic(`**${cardLabel(asked.card)}**`)} 아직 나오지 않았어요. 누가 쥐고 있을 수 있을까요?`;
     case "dump":
-      return `${topic(cardLabel(asked.card))} 내가 넘겨서 ${nameOf(asked.seat)} 손에 있어요. 내가 **${suitRo(symbol(asked.suit))} 시작하면** ${topic(nameOf(asked.seat))} ${obj(cardLabel(asked.card))} 버릴 수 있을까요?`;
+      return `${topic(cardLabel(asked.card))} 내가 넘겨서 ${nameOf(asked.seat)} 손에 있어요. 내가 **${ro(symbol(asked.suit))} 시작하면** ${topic(nameOf(asked.seat))} ${obj(cardLabel(asked.card))} 버릴 수 있을까요?`;
   }
 }
 

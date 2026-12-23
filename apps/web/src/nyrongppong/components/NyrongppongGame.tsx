@@ -61,6 +61,7 @@ import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
+import { useBrief } from "@/lib/use-brief";
 import {
   NYRONGPPONG_DEAL_PATTERN,
   NYRONGPPONG_STEP_MS,
@@ -305,7 +306,13 @@ export function NyrongppongGame({
   const pointer = useRef<string>("mouse");
   const callLeft = useCallLeft(view, viewAt);
   // 방금 뽕한 자리(잠깐 "뽕!"을 띄운다)
-  const [shout, setShout] = useState<number | null>(null);
+  const shouts = useBrief(
+    new Map(
+      events.flatMap((e) => (e.type === "ppong" ? [[e.seat, true]] : [])),
+    ),
+    events,
+    1600,
+  );
   /** 보낸 행동의 결과(다음 장면이나 거절)를 기다리는 동안은 결정을 다시 보이지 않는다 */
   const sent = useSentLock(view, notice);
   /** 판 끝 결과 띠가 떠 있는 동안은 점수표 상자를 띄우지 않는다(띠가 사라진 뒤 차례로) */
@@ -337,16 +344,6 @@ export function NyrongppongGame({
   });
 
   useAutoClear(notice, clearNotice);
-
-  useEffect(() => {
-    const ppong = events.find(
-      (e): e is Extract<GameEvent, { type: "ppong" }> => e.type === "ppong",
-    );
-    if (!ppong) return;
-    setShout(ppong.seat);
-    const id = setTimeout(() => setShout(null), 1600);
-    return () => clearTimeout(id);
-  }, [events]);
 
   // 손패가 바뀌면 고른 카드를 놓는다.
   const handKey = view?.hand.join(",");
@@ -556,7 +553,7 @@ export function NyrongppongGame({
             seat={seat}
             name={name(seat)}
             rect={rect}
-            shout={shout === seat}
+            shout={shouts.has(seat)}
           />
         ) : null;
       })}
