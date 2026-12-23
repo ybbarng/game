@@ -11,6 +11,7 @@ import {
   type SavedMatch,
 } from "./local-match";
 import { browserPace } from "./pace";
+import { isRepeatedScene } from "./repeated-scene";
 import type { SavedSlot } from "./saved-slot";
 import { paced } from "./settings";
 import type { Cue } from "./sound";
@@ -479,6 +480,13 @@ export function createMatchStore<
         persist();
         recorder?.observe(snapshot);
         archiver?.observe(snapshot);
+        if (isRepeatedScene(snapshot, get())) {
+          // 새로고침한 방장은 이 차례의 시간을 처음부터 다시 잰다. 장면은 그대로 두고 세는 기준만 옮긴다(줄에 남은
+          // 화면이면 보일 때 적는다).
+          if (get().queue.length === 0)
+            set({ viewAt: Date.now() } as Partial<Store>);
+          return;
+        }
         set({ queue: [...get().queue, snapshot] } as Partial<Store>);
         advance();
       });
