@@ -137,10 +137,23 @@ function heartsScenes(): unknown[] {
     }
     return state;
   };
-  return [
-    at({ ...WINDOWS_RULES, moon: "off" }, 16, 24),
-    at({ ...WINDOWS_RULES, jackOfDiamonds: true }, 27, 35),
+  const offRules: HeartsRules = { ...WINDOWS_RULES, moon: "off" };
+  const jackRules: HeartsRules = { ...WINDOWS_RULES, jackOfDiamonds: true };
+  const scenes = [
+    { state: at(offRules, 16, 24), points: [0, 0, 0, 14] },
+    { state: at(jackRules, 27, 35), points: [-8, 0, 0, 17] },
   ];
+  // 중수나 난수가 바뀌면 같은 씨앗·걸음이 다른 국면이 된다. 그때 새 지문만 적고 넘어가지 않게 멈춘다
+  for (const [i, { state, points }] of scenes.entries()) {
+    const seat = heartsKit.pendingSeats(state)[0] as number;
+    const view = heartsKit.viewOf(state, seat);
+    const taken = [...view.takenPoints].sort((a, b) => a - b);
+    if (view.decision?.kind !== "play" || taken.join() !== points.join())
+      throw new Error(
+        `하트 장면 ${i + 1}: 먹은 점수가 ${taken.join()}이다. ${points.join()}인 국면의 씨앗과 걸음을 새로 찾는다`,
+      );
+  }
+  return scenes.map(({ state }) => state);
 }
 
 /** 카드 게임(온라인 방이 고른 단계를 쓰는 마이티·하트는 세 단계 모두) */
