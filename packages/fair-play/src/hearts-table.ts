@@ -15,7 +15,7 @@ import {
 import type { Card } from "@game/mighty-engine";
 
 import { isToken, slotOfToken, tokenOf } from "./blind";
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import {
   type BusyReason,
   type Incident,
@@ -318,7 +318,9 @@ function slotInHand(
   return null;
 }
 
-type Prepared = { ok: true; action: Action } | { ok: false; error: string };
+type Prepared =
+  | { ok: true; action: Action }
+  | { ok: false; error: string; why?: "keys" };
 
 export interface HeartsHostHooks {
   patch(fn: (state: MatchState) => MatchState): void;
@@ -633,8 +635,7 @@ export class HeartsHostTable {
     const opened = await this.waitFor(
       () => this.device.open(deal, slot) ?? undefined,
     );
-    if (opened === undefined)
-      return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+    if (opened === undefined) return keysLate();
     if (opened !== action.card) {
       const reason = `낸다고 한 카드와 열쇠로 연 카드가 달라요.`;
       this.coordinator.incident({ seat, reason });
@@ -653,7 +654,7 @@ export class HeartsHostTable {
 
   private waitFor<T>(
     probe: () => T | undefined,
-    ms = 15_000,
+    ms = KEY_WAIT_MS,
   ): Promise<T | undefined> {
     return new Promise((resolve) => {
       const tryNow = () => {
@@ -832,6 +833,18 @@ export class HeartsGuestSeat {
       return { ...action, deckSlot: slot } as Action;
     }
     return action;
+  }
+
+  /** `outgoing`이 지금 열쇠를 공개할 섞기의 번호 */
+  keyDeal(): number {
+    return this.coordinator.deal;
+  }
+
+  /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
+  revealAgain(action: Action): void {
+    const slot = (action as { deckSlot?: number }).deckSlot;
+    if (action.type === "play" && slot !== undefined)
+      this.device.reveal(this.coordinator.deal, [slot], "play");
   }
 
   receive(message: FairWire | FairControl, from: number): void {

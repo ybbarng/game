@@ -366,6 +366,19 @@ export interface KitTiming<State, Action> {
   keepsTurn?(action: Action): boolean;
 }
 
+/** 사람이 보낸 수가 아닌 기록인가: 방장 시계가 넣은 시간패(`timing.strip`이 null)와 방장 기기가 넣은 행동(`hostAction`) */
+export function isUnsigned<Action>(
+  kit: {
+    readonly timing?: { strip(action: Action): Action | null };
+    hostAction?(action: Action): boolean;
+  },
+  action: Action,
+): boolean {
+  return (
+    kit.timing?.strip(action) === null || kit.hostAction?.(action) === true
+  );
+}
+
 /** 이 게임 컴퓨터의 계획 판 번호(`GameKit.botPlan`, 없으면 1) */
 export function botPlanOf(kit: { readonly botPlan?: number }): number {
   return kit.botPlan ?? 1;

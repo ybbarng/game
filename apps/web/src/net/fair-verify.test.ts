@@ -302,6 +302,36 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     });
   });
 
+  it("끝까지 다시 계산한 게임 끝에서는 끝 화면 뒤에 받은 다른 화면을 짚고, 게임 중 검증은 그 뒤의 진행으로 본다", async () => {
+    const views = ["시작", "끝"];
+    const after = {
+      ...input(
+        [play],
+        [...views, "꾸민 끝"].map((v) => JSON.stringify(v)),
+        {
+          sent: [JSON.stringify(play.action)],
+        },
+      ),
+      game: {
+        ...stoppedAtStart,
+        check: () => ({
+          ok: true as const,
+          states: views.map((view) => ({ roundNumber: 1, view })),
+          upTo: 1,
+        }),
+        viewOf: (state: unknown) => (state as { view: string }).view,
+      },
+    };
+    expect(await verifyFairLog(after)).toEqual({
+      ok: false,
+      seat: 0,
+      reason: "게임 중 받은 3번째 화면이 진짜 카드로 다시 계산한 것과 달라요.",
+    });
+    expect(await verifyFairLog({ ...after, inFlight: true })).toEqual({
+      ok: true,
+    });
+  });
+
   describe("그만둔 판이 다 열려 기록을 끝까지 다시 계산했을 때", () => {
     /** 상태는 앞에 둔 행동 수. `open`이면 그 상태에서 내 행동을 받아들인다 */
     const opened = (

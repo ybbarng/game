@@ -15,9 +15,11 @@ import type {
 } from "@game/mighty-engine";
 import { botName } from "@/game/bot-names";
 import type { BotRunner } from "@/game/bot-runner";
+import type { RejectWhy } from "@/game/host";
 import {
   botPlanOf,
   type GameKit,
+  isUnsigned,
   type KitBot,
   type KitLoggedAction,
 } from "@/game/kit";
@@ -124,6 +126,15 @@ export interface IncidentNotice {
   pending?: boolean;
 }
 
+/** 입장 요청 하나: 보낸 연결과 `join` 메시지의 값 */
+type JoinRequest = [
+  peerId: string,
+  name: string,
+  proof: string | null,
+  commitHash: string,
+  nonce: string | null,
+];
+
 interface GuestSeat {
   peerId: string | null;
   token: string;
@@ -131,6 +142,18 @@ interface GuestSeat {
   secret: string | null;
   /** 컴퓨터가 대신 두기를 거는 타이머를 끄는 함수 */
   standInTimer: (() => void) | null;
+  /** 마지막으로 받은 행동(늦게 거절할 때 싣는다) */
+  acting?: ActionTag;
+  /** 마지막으로 거절한 행동과 그 답. 끊겨 답을 못 받은 참가자가 다시 보내면 새로 처리하지 않고 같은 답을 준다 */
+  refused?: { id: string; answer: HostMessage<never, never, never> };
+  /** 이 사람에게만 보낼 것(하트에서 넘긴 카드 열쇠) 가운데 끊긴 사이 못 보낸 것. 돌아오면 보낸다 */
+  unsent?: FairMessage[];
+}
+
+/** 참가자 행동의 차례와 이름(`GuestMessage`의 `action`) */
+interface ActionTag {
+  nth?: number;
+  id?: string;
 }
 
 /**
@@ -170,6 +193,10 @@ export class HostRoom<
   private readonly store: HostStore | null;
   /** 이 판 시드 */
   private seed: number | null = null;
+  /** 한 판 더로 치운 앞 게임의 끝 기록 길이. 그 게임의 행동이 늦게 닿으면 이 상태에서 거절한다 */
+  private endedAt: number | null = null;
+  /** 부정을 찾아 판을 멈췄다고 알린 것. 그때 끊겨 있던 참가자가 돌아오면 화면과 함께 다시 알린다 */
+  private stopReport: IncidentReport | null = null;
   private hostCommit: string | null = null;
   private readonly standInDelayMs: number;
   private readonly revealTimeoutMs: number;
@@ -481,7 +508,7 @@ export class HostRoom<
         if (this.match !== match) return;
         if (guest.peerId)
           this.send(
-            { t: "snapshot", ...snapshot, mine: mineOf(match, seat) },
+            { t: "snapshot", ...snapshot, mine: this.mineOf(match, seat) },
             guest.peerId,
           );
         if (this.kit.isOver(snapshot.view)) void this.sendAudit();
@@ -655,6 +682,8 @@ export class HostRoom<
   > {
     // 앞 게임 판 끝 기록을 다 공개한 뒤에만 지운다(참가자에게 닿기 전에 상태를 지우지 않는다).
     await this.sendAudit();
+    this.endedAt = this.match?.actionLog().length ?? null;
+    this.stopReport = null;
     this.match?.dispose();
     this.match = null;
     this.fair = null;
@@ -818,6 +847,7 @@ export class HostRoom<
       reason: incident.reason,
       ...(incident.pending ? { pending: true } : {}),
     };
+    this.stopReport = report;
     this.send(report);
     for (const l of this.incidentListeners)
       l({
@@ -968,7 +998,7 @@ export class HostRoom<
             t: "snapshot",
             view: match.viewFor(seat),
             events: startEvents,
-            mine: mineOf(match, seat),
+            mine: this.mineOf(match, seat),
           },
           guest.peerId,
         );
@@ -1041,8 +1071,11 @@ export class HostRoom<
         // 넘긴 카드 열쇠(하트): 받는 참가자에게만. 다시 보내기 기록(fpLog)에도 남기지 않는다.
         sendTo: (message, device) => {
           if (!out.live()) return;
-          const peerId = this.guests.get(device)?.peerId;
-          if (peerId) this.send(tagFair(message, this.gameNo), peerId);
+          const guest = this.guests.get(device);
+          if (!guest) return;
+          const tagged = tagFair(message, this.gameNo);
+          if (guest.peerId) this.send(tagged, guest.peerId);
+          else guest.unsent = [...(guest.unsent ?? []), tagged];
         },
         onIncident: out.incident,
       },
@@ -1091,15 +1124,72 @@ export class HostRoom<
         table.after(state, events);
         this.persist();
       },
-      onLateError: (seat, error) => {
+      onLateError: (seat, error, why) => {
         if (seat === 0) for (const l of this.errorListeners) l(error);
-        const peerId = this.guests.get(seat)?.peerId;
-        if (peerId) this.send({ t: "rejected", error }, peerId);
+        const guest = this.guests.get(seat);
+        if (guest) this.reject(guest, error, guest.acting, why);
       },
       ...(start.resume ? { resume: start.resume } : {}),
     });
     bind(match);
     return match;
+  }
+
+  /** 거절에 그 순간의 기록 길이와 엔진이 아닌 까닭을 싣는다. 참가자는 게임 끝에 그 상태를 다시 계산해 거절이 맞는지 본다 */
+  private reject(
+    guest: GuestSeat,
+    error: string,
+    tag: ActionTag = {},
+    why?: RejectWhy,
+  ): void {
+    const { match } = this;
+    // 멈춘 대국은 준비하던 행동도 열쇠를 더 기다리지 않고 바로 거절한다. 한 판 더로 치운 앞 게임은 끝난 상태의 엔진이
+    // 거절한 것과 같다(까닭 없이 끝 기록 길이만 싣는다). 대국도 앞 게임도 없으면 새로고침해 이어 가는 중이다.
+    const reason = match
+      ? match.halted
+        ? "stopped"
+        : why
+      : this.endedAt === null
+        ? "resuming"
+        : undefined;
+    const answer: HostMessage<never, never, never> = {
+      t: "rejected",
+      error,
+      ...(tag.nth === undefined ? {} : { nth: tag.nth }),
+      ...(tag.id === undefined ? {} : { id: tag.id }),
+      at: match?.actionLog().length ?? this.endedAt ?? 0,
+      ...(reason ? { why: reason } : {}),
+    };
+    if (match && tag.id !== undefined) guest.refused = { id: tag.id, answer };
+    if (guest.peerId) this.send(answer, guest.peerId);
+  }
+
+  /**
+   * 기록 속 이 사람이 보낸 행동 수. 방장 시계가 넣은 것(시간패 등)과 끊긴 사이 컴퓨터가 대신 둔 수는 그 사람이 보낸 것이
+   * 아니라 뺀다(세면 참가자가 닿지 않은 자기 행동을 기록에 든 것으로 본다)
+   */
+  private mineOf(
+    match: { actionLog(): readonly KitLoggedAction<ActionT>[] },
+    seat: number,
+  ): number {
+    return match
+      .actionLog()
+      .filter(
+        (e) => e.seat === seat && !e.bot && !isUnsigned(this.kit, e.action),
+      ).length;
+  }
+
+  /** 이 사람이 마지막으로 둔 뒤에 컴퓨터가 그 자리를 대신 뒀는가 */
+  private stoodInSince(
+    match: { actionLog(): readonly KitLoggedAction<ActionT>[] },
+    seat: number,
+  ): boolean {
+    return (
+      match
+        .actionLog()
+        .findLast((e) => e.seat === seat && !isUnsigned(this.kit, e.action))
+        ?.bot === true
+    );
   }
 
   /**
@@ -1308,22 +1398,51 @@ export class HostRoom<
       }
       case "action": {
         const seat = this.seatOf(from);
-        if (seat === null) return;
-        // 새로고침한 방장이 판을 아직 이어 가지 못했다. 말없이 버리면 참가자 화면이 결과를 영영 기다리니
-        // 거절로 알려 기다림을 푼다(참가자 화면에 다시 내 차례가 보인다)
+        const guest = seat === null ? undefined : this.guests.get(seat);
+        if (seat === null || !guest) return;
+        const { nth, id } = message;
+        const tag: ActionTag = {
+          ...(typeof nth === "number" ? { nth } : {}),
+          ...(typeof id === "string" ? { id } : {}),
+        };
+        // 새로고침한 방장이 판을 아직 이어 가지 못했거나, 한 판 더로 앞 게임을 치운 뒤에 닿았다. 말없이 버리면 참가자
+        // 화면이 결과를 영영 기다리니 거절로 알려 기다림을 푼다(참가자 화면에 다시 내 차례가 보인다)
         if (!this.match) {
-          this.send(
-            { t: "rejected", error: "방장이 판을 이어 가는 중이에요." },
-            from,
+          this.reject(
+            guest,
+            this.endedAt === null
+              ? "방장이 판을 이어 가는 중이에요."
+              : "게임이 끝났어요.",
+            tag,
           );
           return;
         }
+        // 끊겼다 이어진 참가자가 한 번 더 보낸 행동이다. 준비하는 중이면 그 결과가 곧 가고, 기록에 들었으면 결과가 이미
+        // 갔다. 거절하면 참가자가 보낸 목록에서 빼 판 끝에 기록과 어긋난다. 거절했던 것이면 그 답을 다시 준다
+        if (tag.nth !== undefined) {
+          if (this.match.isPreparing(seat, message.action)) {
+            // 늦은 거절은 지금 참가자가 아는 이름으로 보낸다(예전 판이 남긴 행동을 되살리면 이름을 새로 짓는다)
+            guest.acting = tag;
+            return;
+          }
+          if (tag.nth <= this.mineOf(this.match, seat)) return;
+        }
+        if (tag.id !== undefined && guest.refused?.id === tag.id) {
+          this.send(guest.refused.answer, from);
+          return;
+        }
+        guest.acting = tag;
+        // 닿지 않은 행동을 다시 보냈는데 그 차례는 컴퓨터가 이미 뒀다. 지난 화면을 보고 고른 것이라 지금 차례에 넣지 않는다
+        if (message.again === true && this.stoodInSince(this.match, seat)) {
+          this.reject(guest, "끊긴 사이 컴퓨터가 대신 뒀어요.", tag);
+          return;
+        }
         if (this.kit.guestMayAct && !this.kit.guestMayAct(message.action)) {
-          this.send({ t: "rejected", error: "할 수 없는 행동" }, from);
+          this.reject(guest, "할 수 없는 행동", tag);
           return;
         }
         const result = this.match.submitAs(seat, message.action);
-        if (!result.ok) this.send({ t: "rejected", error: result.error }, from);
+        if (!result.ok) this.reject(guest, result.error, tag, result.why);
         break;
       }
       case "chat": {
@@ -1373,18 +1492,15 @@ export class HostRoom<
     }
   }
 
-  /** 들어온 사람에게 자리와 토큰을 알린다. 서명을 붙여 방장임을 증명한다 */
+  /** 들어온 사람에게 자리와 토큰을 알리는 말. 서명을 붙여 방장임을 증명한다 */
   private async welcome(
     peerId: string,
     seat: number,
     token: string,
     nonce: string | null,
-  ): Promise<void> {
+  ): Promise<HostMessage<View, Event, ActionT>> {
     const game = this.gameNo > 1 ? { gameNo: this.gameNo } : {};
-    if (nonce === null) {
-      this.send({ t: "welcome", seat, token, ...game }, peerId);
-      return;
-    }
+    if (nonce === null) return { t: "welcome", seat, token, ...game };
     const identity = await this.identity;
     const dtls = await connectionFingerprints(this.transport, peerId);
     const sig = await identity.sign(
@@ -1397,25 +1513,31 @@ export class HostRoom<
         dtls: dtls ? { host: dtls.local, guest: dtls.remote } : null,
       }),
     );
-    this.send(
-      {
-        t: "welcome",
-        seat,
-        token,
-        proof: { key: identity.publicKey, sig },
-        ...game,
-      },
-      peerId,
-    );
+    return {
+      t: "welcome",
+      seat,
+      token,
+      proof: { key: identity.publicKey, sig },
+      ...game,
+    };
   }
 
-  private async onJoin(
-    peerId: string,
-    name: string,
-    proof: string | null,
-    commitHash: string,
-    nonce: string | null,
-  ): Promise<void> {
+  /**
+   * 입장 요청. 토큰을 견주거나 서명하는 사이 자리가 바뀌면(한 판 더, 내보내기) 처음부터 다시 본다. 입장은 하나씩
+   * 처리해 그사이 자리가 늘지 않고, 한 판 더는 게임이 끝나야 다시 누를 수 있어 되풀이는 끝난다
+   */
+  private async onJoin(...request: JoinRequest): Promise<void> {
+    while (!(await this.answerJoin(...request)));
+  }
+
+  /** 입장 요청에 답한다. 기다리는 사이 자리가 바뀌어 다시 봐야 하면 false */
+  private async answerJoin(
+    ...[peerId, name, proof, commitHash, nonce]: JoinRequest
+  ): Promise<boolean> {
+    const game = this.gameNo;
+    const kicks = this.kickedTokens.size;
+    const changed = () =>
+      this.gameNo !== game || this.kickedTokens.size !== kicks;
     const me = this.transport.selfId;
     const matches = async (token: string) =>
       proof !== null && (await tokenProof(token, me)) === proof;
@@ -1424,26 +1546,33 @@ export class HostRoom<
       if (await matches(token)) kickedToken = true;
     if (this.kickedPeers.has(peerId) || kickedToken) {
       this.send({ t: "kicked" }, peerId);
-      return;
+      return true;
     }
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않는다(gone 설명)
-    if (this.gone.has(peerId)) return;
+    if (this.gone.has(peerId)) return true;
     // 이미 앉은 연결이 다시 요청하면 새 자리를 주지 않고 같은 자리를 다시 알린다(한 연결로 여러 자리).
     const already = this.seatOf(peerId);
     if (already !== null) {
       const guest = this.guests.get(already);
-      if (guest) await this.welcome(peerId, already, guest.token, nonce);
-      return;
+      if (!guest) return true;
+      const welcome = await this.welcome(peerId, already, guest.token, nonce);
+      if (changed()) return false;
+      if (this.guests.get(already) === guest) this.send(welcome, peerId);
+      return true;
     }
     // 재접속: 토큰 증명이 맞으면 같은 자리로 돌려보낸다.
     for (const [seat, guest] of this.guests) {
       if (await matches(guest.token)) {
-        if (this.gone.has(peerId)) return;
-        const token = guest.token;
+        const welcome = await this.welcome(peerId, seat, guest.token, nonce);
+        if (this.gone.has(peerId)) return true;
+        // 서명하는 사이 지워진 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다.
+        if (changed() || this.guests.get(seat) !== guest) return false;
+        // 여기부터 지금 화면까지 기다리지 않고 한 번에 보낸다. 자리의 연결을 먼저 채우면, 서명하는 사이에 생긴 더미
+        // 요청이나 화면이 끊긴 동안 놓친 카드 열쇠보다 먼저 닿아 정직한 방장이 미리 보기로 짚인다.
         guest.peerId = peerId;
         guest.standInTimer?.();
         guest.standInTimer = null;
-        await this.welcome(peerId, seat, token, nonce);
+        this.send(welcome, peerId);
         if (this.match) {
           this.match.setStandIn(seat, false);
           this.send({ t: "started", commitments: this.commitments }, peerId);
@@ -1470,6 +1599,10 @@ export class HostRoom<
               { t: "fpHistory", items: [...this.fair.history] as never },
               peerId,
             );
+            for (const message of guest.unsent ?? [])
+              if (fairGameOf(message) === this.gameNo)
+                this.send(message, peerId);
+            guest.unsent = [];
           }
           this.send(
             {
@@ -1477,19 +1610,22 @@ export class HostRoom<
               view: this.match.viewFor(seat),
               events: [],
               resync: true,
-              mine: mineOf(this.match, seat),
+              mine: this.mineOf(this.match, seat),
+              ...(this.stopReport ? { stopped: this.stopReport } : {}),
             },
             peerId,
           );
         }
         this.updateVote();
         this.broadcastLobby();
-        return;
+        return true;
       }
     }
+    // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
+    if (changed()) return false;
     if (this.match) {
       this.send({ t: "full" }, peerId);
-      return;
+      return true;
     }
     const free = Array.from(
       { length: this.kit.playerCount(this.rules) },
@@ -1497,20 +1633,24 @@ export class HostRoom<
     ).find((s) => s !== 0 && !this.guests.has(s));
     if (free === undefined) {
       this.send({ t: "full" }, peerId);
-      return;
+      return true;
     }
-    if (this.gone.has(peerId)) return;
+    if (this.gone.has(peerId)) return true;
     const newToken = randomId(24);
-    this.guests.set(free, {
+    const guest: GuestSeat = {
       peerId,
       token: newToken,
       commit: commitHash,
       secret: null,
       standInTimer: null,
-    });
+    };
+    this.guests.set(free, guest);
     this.names.set(free, name.trim().slice(0, 12) || "손님");
-    await this.welcome(peerId, free, newToken, nonce);
+    const welcome = await this.welcome(peerId, free, newToken, nonce);
+    // 서명하는 사이 내보냈거나 나갔으면 환영하지 않는다(내보냈다는 말은 이미 했다).
+    if (this.guests.get(free) === guest) this.send(welcome, peerId);
     this.broadcastLobby();
+    return true;
   }
 
   private onPeerLeave(peerId: string): void {
@@ -1532,14 +1672,6 @@ export class HostRoom<
     this.updateVote();
     this.broadcastLobby();
   }
-}
-
-/** 그 자리 행동이 기록에 몇 개인가(참가자가 보낸 행동이 들어갔는지 알려 주는 수) */
-function mineOf(
-  match: { actionLog(): readonly { seat: number }[] },
-  seat: number,
-): number {
-  return match.actionLog().filter((e) => e.seat === seat).length;
 }
 
 /** 멘탈 포커 메시지가 속한 판(원카드 다시 섞기 알림도 `deal`을 싣는다) */
