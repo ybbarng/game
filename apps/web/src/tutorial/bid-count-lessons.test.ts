@@ -369,7 +369,9 @@ function explainNeeds(asked: BidAsked): string[] {
       ];
     case "cell": {
       const { hand, kiruda } = asked;
-      const strong = strongIn(hand, kiruda);
+      const strong = strongIn(hand, kiruda).sort(
+        (a, b) => Number(isJoker(a)) - Number(isJoker(b)),
+      );
       const mighty = mightyOf(RULES, kiruda);
       const own = hold(hand, kiruda, mighty);
       const high = own.filter((c) => /[AK]$/.test(c));
@@ -801,6 +803,9 @@ describe("득점 표", () => {
       expect(goodLine).toContain("큰 수까지 따라 올라갈 만해요");
       expect(badLine).toContain("작은 수까지만 따라 올라가요");
       expect(ADVICE).toContain("이렇게 가르는 것은 숫자가 둘인 칸에서만이에요");
+      expect(bodyOf("정리: 공약을 부르기 전에")).toContain(
+        "숫자가 둘이면 좋은 패는 큰 수까지, 나쁜 패는 작은 수까지 가요. 「포기」 칸과 「13」만 적힌 칸의 나쁜 패는 포기해요.",
+      );
     });
 
     it("「13」만 적힌 칸의 나쁜 패는 두 묶음 모두 13에 두 판에 한 판꼴로 못 미친다", () => {
