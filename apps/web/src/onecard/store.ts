@@ -226,7 +226,7 @@ interface OnecardStore {
   submit(action: Action): SubmitResult;
   /** 가운데 더미 치기. 혼자 하기는 바로 행동으로, 온라인은 청구로. `rtMs`: 그 판을 그린 뒤 누르기까지(o2 겨루기) */
   shout(seen: number, rtMs?: number): void;
-  /** 혼자 하기를 그만두고 지금 순위로 끝낸다 */
+  /** 혼자 하기에서 기권한다. 꼴찌로 끝나고, 이미 다 냈거나 파산했으면 정해진 순위로 끝난다 */
   resign(): void;
   leave(): void;
   clearNotice(): void;
@@ -550,12 +550,7 @@ export const useOnecard = create<OnecardStore>((set, get) => {
     },
 
     resign() {
-      const { local, view } = get();
-      if (!local || !view) return;
-      // 이미 다 냈거나 파산했으면 내 순위는 그대로 두고 남은 판만 끝낸다
-      const decided = [...view.finished, ...view.bankrupt].includes(local.seat);
-      if (decided) local.end();
-      else local.submit({ type: "resign" });
+      if (get().local) get().submit({ type: "resign" });
     },
 
     leave() {

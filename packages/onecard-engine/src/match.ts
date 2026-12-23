@@ -802,16 +802,15 @@ function stepCore(
     const resign = action.type === "resign";
     // 암호화방은 아직 열지 않은 카드가 있어 판 끝 확인을 할 수 없다. 끝내기 투표(`retire`)로만 그만둔다
     if (resign && state.fair) return fail("이 방에서는 기권할 수 없어요.");
-    if (resign && !activeSeats(state).includes(seat))
-      return fail("이미 순위가 정해졌어요.");
     const next = clone(state);
     next.phase = "over";
     next.windows = [];
     next.queue = [];
     delete next.racePending;
     delete next.raceSince;
-    if (resign) next.resigned = seat;
-    else next.retired = true;
+    if (!resign) next.retired = true;
+    // 이미 다 냈거나 파산한 사람은 정해진 순위를 지키고 남은 판만 끝낸다
+    else if (activeSeats(state).includes(seat)) next.resigned = seat;
     next.result = resultOf(next);
     return done(
       next,

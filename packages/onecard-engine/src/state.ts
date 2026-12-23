@@ -124,7 +124,7 @@ export interface OnecardState {
   result: OnecardResult | null;
   /** 끊긴 사람을 기다리지 않기로 해 중간에 끝났다 */
   retired?: boolean;
-  /** 기권한 자리(`resign`). 없으면 아무도 기권하지 않았다 */
+  /** 기권해서 꼴찌가 된 자리(`resign`) */
   resigned?: number;
   /**
    * 멘탈 포커 판(암호화방, `createFairMatch`). 방장 엔진은 아직 열리지 않은 카드를 자리 표(`?_12`)로 든다.
@@ -178,7 +178,10 @@ export type Action =
   | { type: "claims"; batch: number; shouts: ClaimedShout[] }
   /** 게임을 중간에 끝낸다(끊긴 사람을 더 기다리지 않을 때). 진 사람이 없어 순위는 남은 장수로 매긴다 */
   | { type: "retire" }
-  /** 기권(혼자 하기). 판을 끝내고 기권한 자리를 꼴찌로 한다. 나머지 순위는 남은 장수로 매긴다 */
+  /**
+   * 기권(혼자 하기). 판을 끝내고 기권한 자리를 꼴찌로 한다. 나머지 순위는 남은 장수로 매긴다. 이미 다 냈거나 파산한
+   * 자리면 정해진 순위를 지킨다(`resigned`를 남기지 않는다)
+   */
   | { type: "resign" };
 
 /** 청구 묶음 속 외침 하나(청구 원문) */

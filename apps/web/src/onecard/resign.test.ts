@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
+import {
+  createOnecardScenario,
+  type OnecardState,
+  STANDARD_ONECARD_RULES,
+} from "@game/onecard-engine";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { LocalMatch } from "@/game/local-match";
 import { resultsOf } from "@/stats/outcome";
 import { loadStats } from "@/stats/records";
 
+import { onecardBotFor, toKitBot } from "./bots";
 import { onecardKit, summarizeOnecard } from "./kit";
-import { useOnecard } from "./store";
+import { type OnecardLocalMatch, useOnecard } from "./store";
 
 const RULES = { ...STANDARD_ONECARD_RULES, players: 3 };
 
@@ -16,7 +22,69 @@ describe("원카드 혼자 하기 기권", () => {
     useOnecard.getState().leave();
   });
 
-  it("장수가 같거나 적어도 꼴찌로 끝나고, 내 기록에 진 판으로 남는다", () => {
+  /** 셋이 하는 판의 한 장면(0번이 나)에 저장·기록까지 붙은 혼자 하기 */
+  function openScene(change: (state: OnecardState) => void) {
+    const state = createOnecardScenario({
+      hands: [[], ["H9", "H8"], ["S9"]],
+      pile: ["H5"],
+      turn: 1,
+    });
+    change(state);
+    const local: OnecardLocalMatch = new LocalMatch({
+      kit: onecardKit,
+      rules: state.rules,
+      seed: 7,
+      humanSeats: [0, 1, 2],
+      bot: toKitBot(onecardBotFor(0)),
+      initialState: state,
+    });
+    useOnecard
+      .getState()
+      .attachOnline(
+        local,
+        ["나", "민준", "서연"],
+        { game: "onecard", mode: "solo", key: "solo:7" },
+        () => true,
+      );
+    useOnecard.setState({ local });
+  }
+
+  it.each([
+    [
+      "1등으로 다 낸",
+      "finished",
+      { rank: 1, out: true, bankrupt: false },
+      true,
+    ],
+    ["파산한", "bankrupt", { rank: 3, out: false, bankrupt: true }, false],
+  ] as const)(
+    "이미 %s 뒤에 기권하면 정해진 순위로 끝나고 그 순위가 내 기록에 남는다",
+    (_, how, round, won) => {
+      openScene((s) => s[how].push(0));
+      useOnecard.getState().resign();
+
+      const view = useOnecard.getState().view;
+      expect(view?.phase).toBe("over");
+      expect(view?.resigned).toBeUndefined();
+      expect(view?.result?.ranks[0]).toBe(round.rank);
+      const { rounds, games } = loadStats();
+      expect(rounds.map((r) => r.data)).toMatchObject([round]);
+      expect(games.map((g) => g.data)).toMatchObject([
+        { rank: round.rank, won, retired: false },
+      ]);
+    },
+  );
+
+  it("기권을 받지 않으면 까닭을 알린다", () => {
+    openScene((s) => {
+      s.fair = true;
+    });
+    useOnecard.getState().resign();
+    expect(useOnecard.getState().view?.phase).not.toBe("over");
+    expect(useOnecard.getState().notice).toBe("이 방에서는 기권할 수 없어요.");
+  });
+
+  it("장수가 모두 같아도 꼴찌로 끝나고, 내 기록에 진 판으로 남는다", () => {
     useOnecard.getState().newGame({ rules: RULES, level: 0, seed: 7 });
     useOnecard.getState().resign();
 

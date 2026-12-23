@@ -520,14 +520,32 @@ describe("기타", () => {
     expect(end.result?.ranks).toEqual([3, 1, 2]);
   });
 
-  it("기권: 이미 다 낸 사람과 암호화방에서는 받지 않는다", () => {
+  it.each([
+    ["다 낸", "finished", [1, 3, 2]],
+    ["파산한", "bankrupt", [3, 2, 1]],
+  ] as const)(
+    "기권: 이미 %s 사람은 정해진 순위 그대로 판만 끝난다",
+    (_, how, ranks) => {
+      const s = createOnecardScenario({
+        hands: [[], ["H9", "H8"], ["S9"]],
+        pile: ["H5"],
+        turn: 1,
+      });
+      s[how].push(0);
+      const [end, events] = okEvents(step(s, 0, { type: "resign" }));
+      expect(end.phase).toBe("over");
+      expect(end.resigned).toBeUndefined();
+      expect(end.retired).toBeUndefined();
+      expect(end.result?.ranks).toEqual(ranks);
+      expect(events).toEqual([{ type: "ended", result: end.result }]);
+    },
+  );
+
+  it("기권: 암호화방에서는 받지 않는다", () => {
     const s = createOnecardScenario({
-      hands: [[], ["H9", "H8"], ["S9"]],
+      hands: [["H9", "H8"], ["S9"]],
       pile: ["H5"],
-      turn: 1,
     });
-    s.finished.push(0);
-    expect(step(s, 0, { type: "resign" }).ok).toBe(false);
-    expect(step({ ...s, fair: true }, 1, { type: "resign" }).ok).toBe(false);
+    expect(step({ ...s, fair: true }, 0, { type: "resign" }).ok).toBe(false);
   });
 });
