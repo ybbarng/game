@@ -14,6 +14,7 @@ import {
   middotRanges,
   minusRanges,
   openBracketRanges,
+  symbolRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
 
@@ -315,6 +316,55 @@ describe("hyphenRanges: 붙임표로 이은 한글 자리 이름은 한 묶음�
   it("glueRanges에서 가운뎃점·괄호 묶음과 겹치면 하나로 합친다", () => {
     expect(allGlued("앞-오른쪽·앞-왼쪽")).toEqual(["앞-오른쪽·", "앞-왼쪽"]);
     expect(allGlued("자리(위-앞)에")).toEqual(["자리(위-앞)에"]);
+  });
+});
+
+// `break-keep`도 「✓ / 예요」·「× / 로」·「흰 / ↔노랑」처럼 기호와 한글 사이는 끊는다(Chrome으로 잼, 2026-12-23)
+describe("symbolRanges: 기호 뒤에 한글이 붙은 낱말은 한 묶음이다", () => {
+  const symbolGlued = (text: string) =>
+    symbolRanges(text).map(([s, e]) => text.slice(s, e));
+
+  it("표시·화살표·도형·곱셈 기호와 뒤 조사·어미를 묶는다", () => {
+    expect(symbolGlued("마친 쪽은 ✓예요. ▶로 넘기고 ←로 돌아가요.")).toEqual([
+      "✓예요.",
+      "▶로",
+      "←로",
+    ]);
+    expect(symbolGlued("금지 자리를 ×로 보이고 □와 이어져요. ★는 나")).toEqual([
+      "×로",
+      "□와",
+      "★는",
+    ]);
+    expect(symbolGlued("돌 ●●●가 놓이면")).toEqual(["●●●가"]);
+  });
+
+  it("기호 앞에 한글이 붙어 있으면 앞 글까지 낱말 통째로 묶는다", () => {
+    expect(symbolGlued("흰↔노랑, 초록↔파랑, 빨강↔주황이 맞은편")).toEqual([
+      "흰↔노랑,",
+      "초록↔파랑,",
+      "빨강↔주황이",
+    ]);
+  });
+
+  it("뒤가 빈칸·숫자·영문이거나, 끊지 않는 기호(①·+)이거나, 카드 무늬면 묶지 않는다", () => {
+    expect(symbolGlued("정답 ✓ 다음 → 끝, 2×2, ×A")).toEqual([]);
+    expect(symbolGlued("①은 +가 붙어요")).toEqual([]);
+    expect(symbolGlued("♠는 ◆가 ♥를 ♣이")).toEqual([]);
+  });
+
+  it(`낱말이 ${GLUE_MAX_CHARS}자를 넘으면 기호부터 묶고, 그것도 넘으면 묶지 않는다`, () => {
+    const front = "가".repeat(GLUE_MAX_CHARS);
+    expect(symbolGlued(`${front}×로`)).toEqual(["×로"]);
+    expect(symbolGlued(`×${"가".repeat(GLUE_MAX_CHARS - 1)}`)).toHaveLength(1);
+    expect(symbolGlued(`×${front}`)).toEqual([]);
+  });
+
+  it("glueRanges에도 들어 괄호·낫표 묶음과 겹치면 하나로 합친다", () => {
+    expect(allGlued("표시(✓)는 「×로」라고 적어요")).toEqual([
+      "표시(✓)는",
+      "「×로」라고",
+    ]);
+    expect(allGlued("마친 쪽은 ✓예요.")).toEqual(["✓예요."]);
   });
 });
 

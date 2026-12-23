@@ -6,12 +6,15 @@ import { describe, expect, it } from "vitest";
 import { glueGroups, KeepJosa } from "@/components/KeepJosa";
 import { glueParts, hasGlue } from "@/lib/bracket-josa";
 import { COURSES } from "../learn/courses";
+import { CubeIntroSteps, MORE_STEPS, READ_STEPS } from "./CubeIntroApp";
 import { moveTextItems } from "./MoveChip";
 
 /** 그린 HTML에서 태그를 걷어 낸 글 */
 const plain = (html: string) =>
   html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 const KEEP = '<span class="whitespace-nowrap" data-keep-josa="true">';
+/** 안에 다른 태그가 없는 묶음 */
+const KEPT_SPAN = new RegExp(`${KEEP}[^<]*</span>`, "g");
 /** 줄바꿈 없는 묶음 안의 글(묶음 안에 칩 span이 있어도 짝을 세어 자른다) */
 function kept(html: string): string[] {
   const out: string[] = [];
@@ -152,6 +155,22 @@ describe("큐브 강 자료", () => {
   it("쪽 글 수백 곳에 괄호·낫표나 숫자·단위 뒤 조사가 있다", () => {
     const n = steps.flatMap((s) => s.body.split("\n")).filter(hasGlue).length;
     expect(n).toBeGreaterThan(300);
+  });
+});
+
+// 사이트 쓰는 법은 글이 자료가 아니라 화면 안에 있어, 그린 HTML에서 묶음 밖에 묶을 글이 남았는지 본다(2026-12-23 「✓ / 예요」)
+describe("사이트 쓰는 법(CubeIntroSteps): 문단·목록 글은 묶음을 거쳐 그린다", () => {
+  it.each([...READ_STEPS, ...MORE_STEPS])("%s", (id) => {
+    const html = renderToStaticMarkup(<CubeIntroSteps only={[id]} />);
+    let left = html;
+    for (const block of html.match(KEPT_SPAN) ?? [])
+      left = left.replace(block, "<br>");
+    const texts = [...left.matchAll(/<(p|li)[ >].*?<\/\1>/g)]
+      // 단축키 모음의 할 일 칩은 글이 flex 상자의 바로 아래라 나누면 사이가 벌어진다. 짧은 이름이라 줄을 바꾸지 않는다
+      .filter((m) => !m[0].includes("data-intro-task="))
+      .flatMap((m) => m[0].split(/<[^>]+>/));
+    expect(texts.join("").length).toBeGreaterThan(20);
+    expect(texts.filter(hasGlue)).toEqual([]);
   });
 });
 

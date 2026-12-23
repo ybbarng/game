@@ -9,7 +9,7 @@ import {
 import { glueParts } from "@/lib/bracket-josa";
 
 /**
- * 닫는 괄호·낫표 뒤 조사와 숫자·단위 뒤 조사(「2.6%예요」), 가운뎃점·여는 괄호 앞, 한글 사이 붙임표 뒤(「위-오른쪽」), 카드 무늬 뒤(「◆A예요」)에서 줄이
+ * 닫는 괄호·낫표 뒤 조사와 숫자·단위 뒤 조사(「2.6%예요」), 가운뎃점·여는 괄호 앞, 한글 사이 붙임표 뒤(「위-오른쪽」), 카드 무늬 뒤(「◆A예요」), 기호 뒤(「✓예요」)에서 줄이
  * 바뀌지 않게 그리는 도우미(고정 규칙 3절 줄바꿈, `lib/bracket-josa.ts` `glueRanges`).
  * 배우기 글(`RichText`)과 같은 묶음을 큐브 강·보안 배우기처럼 `RichText`를 쓰지 않는 글과 큐브 경우·공식 이름 칸에도 붙인다.
  * 글자는 그대로다.
@@ -63,6 +63,11 @@ export function keepJosaTree(children: ReactNode): ReactNode {
       return cloneElement(child, undefined, keepJosaTree(child.props.children));
     return child;
   });
+}
+
+/** 문단·목록을 감싸 안의 글 마디마다 묶음을 넣는다(`keepJosaTree`) */
+export function KeepJosaTree({ children }: { children: ReactNode }) {
+  return <>{keepJosaTree(children)}</>;
 }
 
 /** 날글 하나를 묶음을 넣어 그린다 */

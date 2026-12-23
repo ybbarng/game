@@ -131,7 +131,9 @@ function OmokOptions({ onBack }: { onBack: () => void }) {
         onChange={(showForbidden) => s.set({ showForbidden })}
         className="-mx-2 self-start text-sm"
       >
-        내 차례에 금지 자리를 ×로 보이기
+        <span>
+          <RichText text="내 차례에 금지 자리를 ×로 보이기" />
+        </span>
       </ToggleSwitch>
     </SubScreen>
   );

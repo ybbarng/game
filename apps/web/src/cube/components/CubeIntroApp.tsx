@@ -8,6 +8,7 @@ import {
 } from "@game/cube-engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { KeepJosa, KeepJosaTree } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { copula, topic } from "@/lib/josa";
 import type { StickerMarks } from "../bridge";
@@ -102,7 +103,9 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
       className="flex flex-col gap-2 rounded-xl bg-black/25 p-3"
       data-intro-quiz
     >
-      <p className="font-semibold text-sm">{question}</p>
+      <p className="break-keep font-semibold text-sm">
+        <KeepJosa text={question} />
+      </p>
       {introQuizOrder(quiz)
         .map((i) => [i, choices[i] as string] as const)
         .map(([i, c]) => (
@@ -127,8 +130,10 @@ function Quiz({ quiz, onRight }: { quiz: IntroQuiz; onRight: () => void }) {
           </button>
         ))}
       {pick !== null && (
-        <p role="status" className="text-white/80 text-xs">
-          {pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
+        <p role="status" className="break-keep text-white/80 text-xs">
+          <KeepJosa
+            text={pick === answer ? `맞아요! ${why}` : "다시 골라 보세요."}
+          />
         </p>
       )}
     </div>
@@ -241,7 +246,7 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
   switch (id) {
     case "words":
       return (
-        <>
+        <KeepJosaTree>
           <ul className="flex flex-col gap-1.5 break-keep text-sm text-white/85">
             <li>
               <b>표기</b>: 돌리기 하나를 적는 글자예요. 예: <code>R</code>,{" "}
@@ -257,13 +262,13 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
             </li>
           </ul>
           <Quiz quiz={NOTATION_QUIZ} onRight={onDone} />
-        </>
+        </KeepJosaTree>
       );
     case "faces":
       return <FacesStep onDone={onDone} />;
     case "turns":
       return (
-        <>
+        <KeepJosaTree>
           <p className="break-keep text-sm text-white/85">
             글자만 쓰면 그 면을 <b>마주 보고</b> 시계 방향으로 90° 돌려요.{" "}
             <b>'</b>(프라임)는 반대 방향, <b>2</b>는 반 바퀴예요. 마주 본다는 게
@@ -278,11 +283,11 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
             settings={settings}
             onPassed={onDone}
           />
-        </>
+        </KeepJosaTree>
       );
     case "rotate":
       return (
-        <>
+        <KeepJosaTree>
           <p className="break-keep text-sm text-white/85">
             x·y·z는 큐브 전체를 돌려 쥐는 것이에요. 수학의 세 축 이름이에요.
             빨간 화살표가 x, 초록이 y, 파랑이 z예요.
@@ -303,11 +308,11 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
             onPassed={onDone}
             axes
           />
-        </>
+        </KeepJosaTree>
       );
     case "slices":
       return (
-        <>
+        <KeepJosaTree>
           <ul className="flex flex-col gap-1 break-keep text-sm text-white/80">
             {SLICE_WORDS.map((w) => (
               <li key={w.move}>
@@ -327,7 +332,7 @@ function StepBody({ id, onDone }: { id: string; onDone: () => void }) {
             settings={settings}
             onPassed={onDone}
           />
-        </>
+        </KeepJosaTree>
       );
     case "wide":
       return <WideStep onDone={onDone} />;
@@ -362,7 +367,7 @@ function FacesStep({ onDone }: { onDone: () => void }) {
     ASK.slice(0, at).includes(w.letter),
   ).map((w) => w.face);
   return (
-    <>
+    <KeepJosaTree>
       <ul className="grid grid-cols-3 gap-1 text-sm sm:grid-cols-6">
         {FACE_WORDS.map((w) => (
           <li
@@ -409,7 +414,7 @@ function FacesStep({ onDone }: { onDone: () => void }) {
             );
         }}
       />
-    </>
+    </KeepJosaTree>
   );
 }
 
@@ -421,7 +426,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
   const [at, setAt] = useState(0);
   const t = tries[at];
   return (
-    <>
+    <KeepJosaTree>
       <ul className="flex flex-col gap-1 break-keep text-sm text-white/80">
         {WIDE_WORDS.map((w) => (
           <li key={`${w.n}-${w.move}`}>
@@ -467,7 +472,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
           세 크기 모두 해 봤어요.
         </p>
       )}
-    </>
+    </KeepJosaTree>
   );
 }
 
@@ -476,7 +481,7 @@ function WideStep({ onDone }: { onDone: () => void }) {
 function ScreenStep({ onDone }: { onDone: () => void }) {
   const { keysOf } = useMoveKeys(3);
   return (
-    <>
+    <KeepJosaTree>
       <ul className="flex flex-col gap-2 break-keep text-sm text-white/85">
         <li>
           수(돌리기 한 번) 옆에 키보드 키 모양으로 붙은 작은 표시(키캡)가{" "}
@@ -496,15 +501,12 @@ function ScreenStep({ onDone }: { onDone: () => void }) {
           해 보기가 막히면 「힌트」를 눌러요. 다음 수와 내 키를 알려 줘요.
         </li>
         <li>
-          배우는 강 하나는 여러 쪽으로 나뉘어요. 위에 지금 쪽이 「5쪽 / 16쪽{" "}
-          {KIND_LABEL.quiz}」처럼 번호와 하는 일(
-          {KIND_LABEL.demo}·{KIND_LABEL.turn}·{KIND_LABEL.try}·{KIND_LABEL.quiz}{" "}
-          등)로 보여요. 그 아래 칸은 쪽마다 하나씩이고, 마친 쪽은 ✓예요. 아무
-          쪽이나 눌러 옮겨 가요.
+          {/* 한 글로 두어야 이름 사이 「·」와 괄호도 앞 글과 묶인다 */}
+          {`배우는 강 하나는 여러 쪽으로 나뉘어요. 위에 지금 쪽이 「5쪽 / 16쪽 ${KIND_LABEL.quiz}」처럼 번호와 하는 일(${KIND_LABEL.demo}·${KIND_LABEL.turn}·${KIND_LABEL.try}·${KIND_LABEL.quiz} 등)로 보여요. 그 아래 칸은 쪽마다 하나씩이고, 마친 쪽은 ✓예요. 아무 쪽이나 눌러 옮겨 가요.`}
         </li>
       </ul>
       <Quiz quiz={STEP_MARK_QUIZ} onRight={onDone} />
-    </>
+    </KeepJosaTree>
   );
 }
 
@@ -533,7 +535,7 @@ function LayoutStep({ onDone }: { onDone: () => void }) {
     onDone();
   };
   return (
-    <>
+    <KeepJosaTree>
       <p className="break-keep text-sm text-white/85">
         키 배치를 골라요. 고르면 설정에 남고, 언제든 설정에서 바꿀 수 있어요.
       </p>
@@ -596,13 +598,13 @@ function LayoutStep({ onDone }: { onDone: () => void }) {
                 key={r.move}
                 className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1"
               >
-                <b className="w-8 font-mono text-sm">{r.move}</b>
+                <b className="w-8 shrink-0 font-mono text-sm">{r.move}</b>
                 <KeyCaps
                   keys={chordsFor(TWO_HAND, r.move).filter(
                     (c) => c.code === r.code,
                   )}
                 />
-                <span className="text-white/50">
+                <span className="shrink-0 whitespace-nowrap text-white/50">
                   {r.hand === "right" ? "오른손" : "왼손"}{" "}
                   {r.row === "up" ? "↑" : r.row === "down" ? "↓" : "·"}
                 </span>
@@ -624,7 +626,7 @@ function LayoutStep({ onDone }: { onDone: () => void }) {
       <div className="hidden sm:block">
         <KeyGuide n={3} keymap={keymap} lit={null} />
       </div>
-    </>
+    </KeepJosaTree>
   );
 }
 
@@ -728,16 +730,18 @@ function KeysStep({ onDone }: { onDone: () => void }) {
           return null;
         }}
       />
-      <p className="break-keep text-white/60 text-xs">
-        {noKeyboard
-          ? "휴대폰은 큐브를 밀어서 돌려요. 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요. 아래 단추 줄도 있어요."
-          : "키보드 그림은 지금 배치의 키예요. 굵은 글은 그냥 칠 때의 수예요. 배치는 설정에서 바꿔요."}{" "}
-        더 익히려면{" "}
-        <a href="/cube/intro?part=keys" className="underline" data-intro-keys>
-          키 익히기
-        </a>
-        .
-      </p>
+      <KeepJosaTree>
+        <p className="break-keep text-white/60 text-xs">
+          {noKeyboard
+            ? "휴대폰은 큐브를 밀어서 돌려요. 스티커 위를 밀면 그 층이, 빈 곳을 밀면 큐브 전체가 돌아요. 아래 단추 줄도 있어요."
+            : "키보드 그림은 지금 배치의 키예요. 굵은 글은 그냥 칠 때의 수예요. 배치는 설정에서 바꿔요."}{" "}
+          더 익히려면{" "}
+          <a href="/cube/intro?part=keys" className="underline" data-intro-keys>
+            키 익히기
+          </a>
+          .
+        </p>
+      </KeepJosaTree>
     </>
   );
 }
@@ -771,7 +775,7 @@ function ViewStep({ onDone }: { onDone: () => void }) {
   const backDone = back === "off" || seen.length >= BACK_FACES.length;
   const ask = BACK_FACES.find((f) => !seen.includes(f));
   return (
-    <>
+    <KeepJosaTree>
       {/* 휴대폰과 컴퓨터를 나눠 쓴다: 직접 돌리는 큐브는 휴대폰에서 밀면 층이 돌고, 마우스로 끌면 보는 각도만 바뀐다
           (view/cube-view.ts onPointerDown). 예전엔 「끌면 보는 각만」과 「휴대폰은 밀면 층이」가 한 목록에 섞여
           어긋나 보였다(2026-12-05 처음 온 사람 점검) */}
@@ -846,6 +850,6 @@ function ViewStep({ onDone }: { onDone: () => void }) {
           />
         </>
       )}
-    </>
+    </KeepJosaTree>
   );
 }
