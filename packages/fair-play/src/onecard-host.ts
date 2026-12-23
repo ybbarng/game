@@ -782,7 +782,7 @@ export class OnecardGuestSeat<
     return this.control;
   }
 
-  /** `outgoing`이 열쇠를 공개할 판.원카드는 한 판뿐이고, 다시 섞은 더미의 자리도 번호가 겹치지 않는다 */
+  /** `outgoing`이 열쇠를 공개할 판. 원카드는 한 판뿐이고, 다시 섞은 더미의 자리도 번호가 겹치지 않는다 */
   keyDeal(): number {
     return ROUND;
   }
