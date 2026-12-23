@@ -1,9 +1,11 @@
 "use client";
 
 import { groupByMonth, sortCards, splitCaptured } from "@game/hwatu";
+import type { ReactNode } from "react";
 
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 import { capturedFit } from "@/hwatu/plate-plan";
+import { type HwatuLayout, pilesBeside } from "@/hwatu/table-layout";
 import { cn } from "@/lib/cn";
 
 import { HwatuCardView } from "./HwatuCard";
@@ -161,18 +163,73 @@ export function HwatuFloor({
   );
 }
 
+/**
+ * 가운데 판 왼쪽: 더미와, 먹을 바닥 카드를 고르는 동안 그 짝이 되는 카드(뒤집은 패·낸 카드). 판이 낮으면(`pilesBeside`)
+ * 둘을 나란히 놓고 카드 이름은 화면 읽기에만 남긴다
+ */
+export function HwatuPiles({
+  layout,
+  count,
+  pending,
+  note,
+  hidden = false,
+}: {
+  layout: HwatuLayout;
+  count: number;
+  /** `flip`은 더미에서 날아와 이 자리에 앉는 연출의 이름(`HwatuCardView`) */
+  pending?: { id: string; label: string; flip?: string } | null | undefined;
+  /** 더미 아래 한 줄(고스톱의 뻑) */
+  note?: ReactNode;
+  /** 나눠 주는 연출 동안 자리만 지킨다 */
+  hidden?: boolean;
+}) {
+  const beside = pilesBeside(layout);
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 flex-col items-center gap-1",
+        hidden && "invisible",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center",
+          beside ? "gap-1.5" : "flex-col gap-2",
+        )}
+      >
+        <HwatuDeck count={count} width={layout.deck} countOnCard={beside} />
+        {pending && (
+          <div className="flex flex-col items-center gap-0.5 text-[10px] text-amber-200">
+            <HwatuCardView
+              id={pending.id}
+              {...(pending.flip ? { flip: pending.flip } : {})}
+              width={layout.deck}
+              highlight
+            />
+            <span className={cn(beside && "sr-only")}>{pending.label}</span>
+          </div>
+        )}
+      </div>
+      {note}
+    </div>
+  );
+}
+
 /** 더미: 뒷면 한 장과 남은 장수 */
 export function HwatuDeck({
   count,
   width = 44,
+  countOnCard = false,
 }: {
   count: number;
   width?: number;
+  /** 남은 장수를 카드 아래 대신 카드 위에 적는다 */
+  countOnCard?: boolean;
 }) {
   return (
     <div
       role="img"
-      className="flex flex-col items-center gap-1"
+      className="relative flex flex-col items-center gap-1"
       aria-label={`더미 ${count}장`}
     >
       {count > 0 ? (
@@ -183,7 +240,16 @@ export function HwatuDeck({
           style={{ width, height: cardHeight(HWATU_SHAPE, width) }}
         />
       )}
-      <span className="text-white/70 text-xs tabular-nums">{count}장</span>
+      <span
+        className={cn(
+          "tabular-nums",
+          countOnCard
+            ? "absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 text-center text-[10px] text-white leading-3.5"
+            : "text-white/70 text-xs",
+        )}
+      >
+        {count}장
+      </span>
     </div>
   );
 }

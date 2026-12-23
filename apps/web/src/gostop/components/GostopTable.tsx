@@ -35,9 +35,9 @@ import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
   HwatuCaptured,
-  HwatuDeck,
   HwatuFloor,
   HwatuHand,
+  HwatuPiles,
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
@@ -590,39 +590,32 @@ export function GostopTable({
           <ResultBanner banner={banner} seq={seq} onShowChange={setBannerUp} />
         }
       >
-        <div
-          className={cn(
-            "flex shrink-0 flex-col items-center gap-1",
-            dealing && "invisible",
-          )}
-        >
-          <HwatuDeck count={view.deckCount} width={layout.deck} />
-          {view.stacks.length > 0 && (
-            <p className="max-w-24 text-center text-[10px] text-white/60">
-              뻑:{" "}
-              {view.stacks
-                .map(
-                  (x) =>
-                    `${MONTH_NAMES[x.month]}${x.owner === null ? "" : `(${name(x.owner)})`}`,
-                )
-                .join(", ")}
-            </p>
-          )}
-          {pendingCard && d?.kind === "choose" && (
-            <div className="flex flex-col items-center text-[10px] text-white/70">
-              {pendingFlip ? "뒤집은 카드" : "낸 카드"}
-              <HwatuCardView
-                id={
-                  pendingFlip
-                    ? (view.pending?.flipped ?? pendingCard)
-                    : pendingCard
+        <HwatuPiles
+          layout={layout}
+          count={view.deckCount}
+          pending={
+            pendingCard && d?.kind === "choose"
+              ? {
+                  id: pendingFlip || pendingCard,
+                  label: pendingFlip ? "뒤집은 카드" : "낸 카드",
                 }
-                width={layout.deck}
-                selected
-              />
-            </div>
-          )}
-        </div>
+              : null
+          }
+          note={
+            view.stacks.length > 0 && (
+              <p className="max-w-24 text-center text-[10px] text-white/60">
+                뻑:{" "}
+                {view.stacks
+                  .map(
+                    (x) =>
+                      `${MONTH_NAMES[x.month]}${x.owner === null ? "" : `(${name(x.owner)})`}`,
+                  )
+                  .join(", ")}
+              </p>
+            )
+          }
+          hidden={dealing}
+        />
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col items-center justify-center gap-1",

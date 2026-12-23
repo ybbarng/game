@@ -69,6 +69,28 @@ function inside(inner: Rect, outer: Rect): boolean {
   );
 }
 
+describe("작은 휴대폰의 민화투 네 명 판", () => {
+  it.each([
+    [320, 568, 150],
+    [360, 640, 180],
+  ])(
+    "%i×%i: 양옆 자리를 올려 바닥이 %ipx 이상이고 자리끼리 겹치지 않는다",
+    (w, h, floorH) => {
+      const layout = hwatuLayout(w, h, 4, 5);
+      expect(layout.center.h).toBeGreaterThanOrEqual(floorH);
+      const plates = layout.seats.slice(1).map((s) => s.plate);
+      for (const [i, a] of plates.entries())
+        for (const b of [...plates.slice(i + 1), layout.center, layout.hud])
+          expect(rectsOverlap(a, b)).toBe(false);
+    },
+  );
+
+  it("바닥이 넉넉한 휴대폰에서는 양옆 자리를 올리지 않는다", () => {
+    const layout = hwatuLayout(390, 844, 4, 5);
+    expect(layout.seats[1]?.plate.y).toBeGreaterThan(layout.table.y + 50);
+  });
+});
+
 describe.each(cases)(
   "$width×$height / 인원 $players / 낮은 판 $compact",
   ({ width, height, players, handMax, compact }) => {

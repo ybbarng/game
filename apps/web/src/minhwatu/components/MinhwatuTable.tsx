@@ -35,8 +35,8 @@ import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
   HwatuCaptured,
-  HwatuDeck,
   HwatuFloor,
+  HwatuPiles,
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
@@ -656,25 +656,18 @@ export function MinhwatuTable({
           />
         }
       >
-        <div
-          className={cn(
-            "flex shrink-0 flex-col items-center gap-2",
-            dealing && "invisible",
-          )}
-        >
-          <HwatuDeck count={view.deckCount} width={layout.deck} />
-          {view.pending && (
-            <div className="flex flex-col items-center gap-0.5 text-[10px] text-amber-200">
-              <HwatuCardView
-                id={view.pending.flipped}
-                flip={view.pending.flipped}
-                width={layout.deck}
-                highlight
-              />
-              뒤집은 패
-            </div>
-          )}
-        </div>
+        <HwatuPiles
+          layout={layout}
+          count={view.deckCount}
+          pending={
+            view.pending && {
+              id: view.pending.flipped,
+              label: "뒤집은 패",
+              flip: view.pending.flipped,
+            }
+          }
+          hidden={dealing}
+        />
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col items-center justify-center",

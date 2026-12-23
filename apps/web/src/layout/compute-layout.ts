@@ -54,6 +54,11 @@ export interface LayoutInput {
    * 부채 높이는 자리 판 높이로 정해지므로, 한 번 계산한 배치로 `fanCardSize`를 구해 다시 부른다
    */
   fanHeight?: number;
+  /**
+   * `floor` 판의 바닥이 세로 화면에서 이보다 낮으면, 맞은편보다 내려앉은 양옆 자리 판을 모자란 만큼(많아야 맞은편과
+   * 나란해질 때까지) 올려 바닥을 넓힌다. 자리 판끼리 겹치게 되면 올리지 않는다
+   */
+  minFloorH?: number;
 }
 
 export interface SeatLayout {
@@ -280,19 +285,36 @@ export function computeLayout(input: LayoutInput): Layout {
 
   // 위쪽 자리 판 아래로 나온 뒷면 부채(fanSlot: 카드 가운데가 판 끝에서 0.22장 아래)
   const peek = (input.fanHeight ?? 0) * FAN_PEEK;
-  if (floorBoard)
-    return floorLayout({
-      W,
-      H,
-      g,
-      portrait,
-      hud,
-      table,
-      hand,
-      seats,
-      plate,
-      peek,
+  if (floorBoard) {
+    const place = (seats: SeatLayout[]) =>
+      floorLayout({
+        W,
+        H,
+        g,
+        portrait,
+        hud,
+        table,
+        hand,
+        seats,
+        plate,
+        peek,
+      });
+    const placed = place(seats);
+    const short = (input.minFloorH ?? 0) - placed.center.h;
+    if (!portrait || short <= 0) return placed;
+    const raised = seats.map((s) => {
+      const up = s.offset === 0 ? 0 : Math.min(short, s.plate.y - table.y);
+      return {
+        ...s,
+        anchor: { ...s.anchor, y: s.anchor.y - up },
+        plate: { ...s.plate, y: s.plate.y - up },
+      };
     });
+    const clash = raised.some((a, i) =>
+      raised.some((b, j) => i > 0 && i < j && rectsOverlap(a.plate, b.plate)),
+    );
+    return clash ? placed : place(raised);
+  }
 
   // 바닥
   let center: Rect;

@@ -1,4 +1,4 @@
-import { cardWidth, HWATU_SHAPE } from "@/components/card-fx/kind";
+import { cardHeight, cardWidth, HWATU_SHAPE } from "@/components/card-fx/kind";
 import {
   computeLayout,
   type Layout,
@@ -58,6 +58,19 @@ function plateSize(
   };
 }
 
+/** 바닥 카드 두 줄과 판 아래 두 줄 글이 겹치지 않는 판 높이 */
+const MIN_FLOOR_H = 180;
+
+/** 가운데 판에서 카드를 놓을 수 있는 높이(위 여백과 아래 두 줄 글을 뺀 것, `HwatuBoard`) */
+const boardRoom = (center: Rect) => center.h - 56;
+
+/**
+ * 더미 아래에 고를 카드를 쌓을 높이가 없으면 참. 남은 장수를 더미 위에 적고, 고를 카드는 더미 옆에 놓는다(`HwatuPiles`).
+ * 쌓는 높이는 카드 둘과 남은 장수 줄·카드 이름 줄·둘 사이 틈, 고스톱의 뻑 줄이다
+ */
+export const pilesBeside = (layout: HwatuLayout): boolean =>
+  2 * cardHeight(HWATU_SHAPE, layout.deck) + 64 > boardRoom(layout.center);
+
 /**
  * 화투 둘러앉은 판(docs/05 4.11, `computeLayout`의 `board: "floor"`). 다른 사람은 판 위 끝(넷 넘으면 양옆도)
  * 자리 판에 앉고 그 아래로 손패 뒷면 부채를 펼친다. 가운데 넓은 바닥, 아래 내 손패와 그 양옆에 내 자리 판·
@@ -91,7 +104,11 @@ export function hwatuLayout(
   const plateH = first.seats[1]?.plate.h ?? 60;
   const fanH = Math.round(clamp(plateH * 0.4, 28, 46));
   const fan = { w: cardWidth(HWATU_SHAPE, fanH), h: fanH };
-  const layout = computeLayout({ ...input, fanHeight: fanH });
+  const layout = computeLayout({
+    ...input,
+    fanHeight: fanH,
+    ...(compact ? {} : { minFloorH: MIN_FLOOR_H }),
+  });
 
   const plates = [...layout.seats.slice(1).map((s) => s.plate), layout.myPlate];
   const platH = Math.min(...plates.map((p) => p.h));
