@@ -749,6 +749,7 @@ export function GameTable({
                   dead={view.dead.includes(seat)}
                   offline={offlineSeats.includes(seat)}
                   waiting={fair}
+                  ended={view.phase === "gameOver"}
                   accused={incident?.seat === seat}
                   bubble={chatBubble(seat) ?? lastBid(seat)}
                   bubbleDim={
@@ -1219,7 +1220,7 @@ export function GameTable({
             {/* 알림 */}
             {notice && (
               <div
-                className="wrap-anywhere absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
+                className="wrap-anywhere pointer-events-none absolute z-[300] w-max max-w-[92%] -translate-x-1/2 break-keep rounded-full bg-black/80 px-4 py-1.5 text-center text-sm shadow"
                 style={{ left: stage.width / 2, top: layout.hand.top - 36 }}
               >
                 <RichText text={notice} />
