@@ -544,6 +544,11 @@ export class GuestRoom<
     string,
     HostMessage<View, Event, ActionT>[]
   >();
+  /**
+   * 환영의 서명을 확인하는 중인 연결(확인하는 환영 수). 방장은 환영 바로 뒤에 놓친 메시지와 지금 화면을 보내므로,
+   * 처음 들어가거나 새로고침한 참가자도 확인이 끝날 때까지 모아 둔다
+   */
+  private readonly greeting = new Map<string, number>();
   /** 새로고침한 방장이 보낼 지금 화면에서 받지 못한 내 행동을 확인한다 */
   private checkLost = false;
   /** 이어져 있다고 알던 방장이 다시 보여, 다시 들어가겠다고 했다 */
@@ -1312,23 +1317,34 @@ export class GuestRoom<
 
   /**
    * 방장과 끊긴 뒤 아직 환영을 확인하지 않은 연결이 보낸 방장 메시지면 모아 두고 true(heldFromHost 설명).
-   * 처음 들어갈 때(방장을 한 번도 정하지 않음)와 다른 참가자가 보낸 것(부정 알림, 검증 결과, 자리를 아는 사람의
+   * 환영을 확인하는 중인 연결이 보낸 것은 모두 모은다(greeting 설명). 그 밖에 처음 들어갈 때(방장을 한 번도 정하지 않음)와 다른 참가자가 보낸 것(부정 알림, 검증 결과, 자리를 아는 사람의
    * 멘탈 포커 메시지)은 모으지 않는다
    */
   private holdUntilWelcome(
     message: HostMessage<View, Event, ActionT>,
     from: string,
   ): boolean {
-    if (this.hostId !== null || this.lastHostId === null) return false;
-    const hostOnly = isFairMessage(message)
-      ? this.seatOfPeer(from) === null
-      : HELD_UNTIL_WELCOME.has(message.t);
-    if (!hostOnly) return false;
+    if (this.greeting.has(from)) {
+      if (!isFairMessage(message) && message.t === "welcome") return false;
+    } else {
+      if (this.hostId !== null || this.lastHostId === null) return false;
+      const hostOnly = isFairMessage(message)
+        ? this.seatOfPeer(from) === null
+        : HELD_UNTIL_WELCOME.has(message.t);
+      if (!hostOnly) return false;
+    }
     const held = this.heldFromHost.get(from) ?? [];
     // 방장이 아닌 연결이 쏟아 내도 끝없이 쌓이지 않게 한 연결에 일정 수까지만
     if (held.length < 500) held.push(message);
     this.heldFromHost.set(from, held);
     return true;
+  }
+
+  /** 모아 둔 방장 메시지를 받은 차례대로 처리한다. 다른 연결의 것은 버린다 */
+  private releaseHeld(from: string): void {
+    const held = this.heldFromHost.get(from) ?? [];
+    this.heldFromHost.clear();
+    for (const m of held) void this.onMessage(m, from);
   }
 
   private async onMessage(
@@ -1385,8 +1401,17 @@ export class GuestRoom<
       case "welcome": {
         // 이미 방장을 정했으면 다른 연결의 "어서 와"는 무시한다(방장 사칭).
         if (this.hostId !== null && from !== this.hostId) return;
-        if (!(await this.isGenuineHost(from, message))) {
+        this.greeting.set(from, (this.greeting.get(from) ?? 0) + 1);
+        const genuine = await this.isGenuineHost(from, message).catch(
+          () => false,
+        );
+        const greetings = (this.greeting.get(from) ?? 1) - 1;
+        if (greetings > 0) this.greeting.set(from, greetings);
+        else this.greeting.delete(from);
+        if (!genuine) {
           this.impostors++;
+          // 이미 방장으로 확인한 연결이면 그사이 모은 것은 방장의 말이다
+          if (from === this.hostId) this.releaseHeld(from);
           return;
         }
         const reconnected = this.reconnectTimer !== null;
@@ -1423,9 +1448,7 @@ export class GuestRoom<
         this.unverifiedLobby.clear();
         if (early) void this.onMessage({ t: "lobby", lobby: early }, from);
         // 환영보다 먼저 온 이 방장의 메시지를 받은 차례대로(다른 연결의 것은 버린다)
-        const held = this.heldFromHost.get(from) ?? [];
-        this.heldFromHost.clear();
-        for (const m of held) void this.onMessage(m, from);
+        this.releaseHeld(from);
         if (reconnected)
           for (const l of this.listeners.connection) l("connected");
         break;
