@@ -1,0 +1,50 @@
+// @vitest-environment node
+/**
+ * 암호화방: 게임 중간에 방장이 「나가기」로 방을 떠난다(`endRoomSession` → `HostRoom.finish` → `close`). 끝내기를 기록에
+ * 남기고 떠나, 참가자는 카드를 다 열지 않은 판을 그만둔 게임으로 보고 정직한 방장을 짚지 않는다. 원카드에서 외침이 줄에 선
+ * 채 나가는 것은 onecard/fair-room-reload-audit.test.ts가 본다
+ */
+import { presetRules } from "@game/mighty-engine";
+import { expect, it } from "vitest";
+
+import { setup as setupHearts } from "@/hearts/fair-room-fixture";
+import { setupHwatu, until } from "@/hwatu/fair-room-fixture";
+import { onecardBotFor, toKitBot } from "@/onecard/bots";
+import { SHORT_RULES, shortKit } from "@/onecard/short-game-fixture";
+
+import { setup as setupMighty } from "./fair-room-fixture";
+import { type AuditResult, GuestRoom } from "./guest-room";
+import { HostRoom } from "./host-room";
+
+const ROOMS = {
+  마이티: () => setupMighty(presetRules("standard2"), 1),
+  하트: () => setupHearts(1),
+  원카드: () =>
+    setupHwatu({
+      kit: shortKit,
+      rules: SHORT_RULES,
+      bot: toKitBot(onecardBotFor(1)),
+      botLevel: 1,
+      guests: 1,
+      HostRoom: HostRoom as never,
+      GuestRoom: GuestRoom as never,
+    }),
+};
+
+it.each(Object.entries(ROOMS))(
+  "%s: 게임 중간에 나간 방장은 의심받지 않는다",
+  async (_, open) => {
+    const { host, guests, incidents } = await open();
+    const [guest] = guests;
+    if (!guest) throw new Error("참가자가 없다");
+    const audits: AuditResult[] = [];
+    guest.on("audit", (r) => audits.push(r));
+    await host.start();
+    await until(() => guest.match !== null, "첫 화면");
+    await host.finish();
+    host.close();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(audits).toEqual([{ ok: true }]);
+    expect(incidents).toEqual([]);
+  },
+);

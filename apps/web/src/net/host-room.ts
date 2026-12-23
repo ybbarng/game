@@ -516,11 +516,9 @@ export class HostRoom<
     this.watchEnd(match);
     this.watchClaims(match);
     match.refresh();
-    // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다. 이미 끝난 게임이면 뒤따르는 걸음이 없으니 여기서
-    // 공개한다. 아직 이어진 사람은 없고, 돌아온 사람은 화면 다음에 기록을 받는다(`missedBy`)
+    // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다
     for (const action of resumed.resume.waiting ?? [])
       this.landClaims(action as ActionT);
-    this.auditIfOver(match);
     // 멘탈 포커 판에서 돌아오지 않는 사람이 있으면 전처럼 투표로 끝낼 수 있게 한다.
     this.updateVote();
   }
@@ -554,13 +552,18 @@ export class HostRoom<
     match.onApplied(() => this.auditIfOver(match));
   }
 
-  /** 끝난 게임이면 판 끝 기록을 공개한다. 암호화방에서 방장 화면은 카드를 열 때까지 미뤄질 수 있어 엔진 상태로 본다 */
+  /** 끝난 게임이면 판 끝 기록을 공개한다 */
   private auditIfOver(
     match: LocalMatch<Rules, State, View, ActionT, Event, Extra>,
   ): void {
-    if (this.match !== match) return;
-    if (this.kit.isOver(this.kit.viewOf(match.rawState(), match.seat)))
-      void this.sendAudit();
+    if (this.match === match && this.engineOver(match)) void this.sendAudit();
+  }
+
+  /** 끝난 게임인가. 암호화방에서 방장 화면은 카드를 열 때까지 미뤄질 수 있어 엔진 상태로 본다 */
+  private engineOver(
+    match: LocalMatch<Rules, State, View, ActionT, Event, Extra>,
+  ): boolean {
+    return this.kit.isOver(this.kit.viewOf(match.rawState(), match.seat));
   }
 
   /**
@@ -1339,7 +1342,18 @@ export class HostRoom<
    * 그때 풀린다(방을 닫기 전에 기다린다)
    */
   finish(): Promise<void> {
+    this.endUnfinished();
     return this.sendAudit();
+  }
+
+  /**
+   * 암호화방 게임을 중간에 두고 나가면 끝내기를 기록에 남긴다. 남기지 않으면 참가자는 카드를 다 열지 않은 판이나 줄에 선 채
+   * 빠진 외침을 방장이 숨긴 것으로 본다. 다시 계산하는 데 카드가 필요 없는 방은 어디서 멈춰도 확인할 수 있어 그대로 둔다
+   */
+  private endUnfinished(): void {
+    const { match } = this;
+    if (!match || !this.fair || this.audited || this.engineOver(match)) return;
+    match.end();
   }
 
   close(): void {

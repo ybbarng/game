@@ -82,7 +82,8 @@ async function stuckShout(when: "last" | "middle" = "last") {
   await host.start();
   await until(() => guest.match !== null && guest.claims !== null, "첫 화면");
   const keys = last ?? losesUntilBack(guest, (m) => m.k === "keys");
-  void playToEnd(host, guest, incidents);
+  let reloaded = false;
+  const playing = playToEnd(host, guest, incidents, undefined, () => reloaded);
   await until(() => keys.count() > 0, "막힌 열쇠");
   let announced = 0;
   guest.claims?.onResolved(() => announced++);
@@ -101,6 +102,7 @@ async function stuckShout(when: "last" | "middle" = "last") {
       tamper?: (resume: { waiting?: unknown[] }) => void,
     ): Promise<AnyHost> {
       net.disconnect("host");
+      reloaded = true;
       if (!t.store || !t.tab) throw new Error("방장 저장소가 없다");
       t.tab.reload(host);
       const restore = t.store.load();
@@ -125,26 +127,46 @@ async function stuckShout(when: "last" | "middle" = "last") {
       return second;
     },
     guest,
-    verified: () =>
-      until(() => {
+    async verified() {
+      await until(() => {
         if (audits.length > 0) return true;
         clock.advance(500);
         return false;
-      }, "게임 끝 검증"),
+      }, "게임 끝 검증");
+      // 두던 진행이 끝나지 않은 채 다음 시험으로 새지 않게 한다
+      await playing;
+    },
   };
 }
 
+const quits = (host: AnyHost) => host.abandon();
+const leaves = (host: AnyHost) =>
+  void Promise.resolve(host.finish()).then(() => host.close());
+
 it.each([
-  ["마지막 카드 뒤에", "last"],
-  ["게임 중간에", "middle"],
+  ["마지막 카드 뒤에", "게임을 끝내면", "last", quits],
+  ["마지막 카드 뒤에", "방을 나가면", "last", leaves],
+  ["게임 중간에", "게임을 끝내면", "middle", quits],
+  ["게임 중간에", "방을 나가면", "middle", leaves],
 ] as const)(
-  "%s 줄에 선 외침도 방장이 게임을 끝내면 기록에 남아 검증을 통과한다",
-  async (_, when) => {
+  "%s 줄에 선 외침도 방장이 %s 기록에 남아 검증을 통과하고, 참가자는 게임 끝을 한 번 본다",
+  async (_when, _how, when, stop) => {
     const r = await stuckShout(when);
-    r.host.abandon();
+    const ended: boolean[] = [];
+    r.guest.match?.subscribe(({ events }) => {
+      for (const e of events as { type: string; retired?: boolean }[])
+        if (e.type === "ended") ended.push(e.retired === true);
+    });
+    stop(r.host);
     await r.verified();
     expect(r.audits).toEqual([{ ok: true }]);
     expect(r.incidents).toEqual([]);
+    // 끝내기와 외침으로 끝 화면이 두 번 와도, 연출과 내 기록이 보는 끝 사건은 한 번이다
+    expect(ended).toEqual([true]);
+    expect(r.guest.match?.current()).toMatchObject({
+      phase: "over",
+      retired: true,
+    });
   },
 );
 
