@@ -23,8 +23,8 @@ interface Peek {
   iWon: boolean;
   /** 지금까지 내 합계(고스톱 둘째 판 장면을 고를 때만 본다) */
   myTotal?: number | undefined;
-  /** 이번 트릭에 낸 카드가 판에 놓여 있고 내 차례인가(하트·마이티) */
-  midTrick?: boolean;
+  /** 내 차례에 판에 놓여 있는 이번 트릭의 카드(하트·마이티) */
+  played?: string[];
 }
 
 type AnyKit = GameKit<unknown, unknown, unknown, unknown, unknown, unknown>;
@@ -37,6 +37,9 @@ interface Case {
 }
 
 const least = (scores: readonly number[]) => scores[0] === Math.min(...scores);
+
+const playedIn = (trick: { plays: readonly { card: string }[] } | null) =>
+  trick?.plays.map((p) => p.card) ?? [];
 
 const GAMES: Case[] = [
   {
@@ -75,7 +78,7 @@ const GAMES: Case[] = [
       return {
         ...v,
         iWon: v.roundPoints !== null && least(v.scores),
-        midTrick: v.turn === 0 && (v.trick?.plays.length ?? 0) > 0,
+        played: v.turn === 0 ? playedIn(v.trick) : [],
       };
     },
   },
@@ -89,7 +92,7 @@ const GAMES: Case[] = [
       return {
         ...v,
         iWon: v.result?.rulingWon === ruling,
-        midTrick: v.turn === 0 && (v.trick?.plays.length ?? 0) > 0,
+        played: v.turn === 0 ? playedIn(v.trick) : [],
       };
     },
   },
@@ -275,13 +278,16 @@ for (const c of GAMES) {
       { tag: "@only-phone-portrait" },
       async ({ page }, info) => {
         await open(page);
-        await resumeAt(page, c, (p) => p.midTrick === true);
-        await expect(
-          page.getByRole("button", { name: "설정", exact: true }),
-        ).toBeVisible();
+        let played: string[] = [];
+        await resumeAt(page, c, (p) => {
+          played = p.played ?? [];
+          return played.length > 0;
+        });
+        for (const card of played)
+          await expect(page.locator(`[data-card="${card}"]`)).toBeVisible();
         await quitFromSettings(page);
-        await page.screenshot({ path: info.outputPath(`${c.game}-trick.png`) });
         await expectQuit(page, c.game);
+        await page.screenshot({ path: info.outputPath(`${c.game}-trick.png`) });
         await expectButtonsInView(page, END_BUTTONS, `${c.game}-trick`);
       },
     );
