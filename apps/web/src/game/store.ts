@@ -25,6 +25,7 @@ import { mightyKit } from "./mighty-kit";
 import { MightyLocalMatch } from "./mighty-local-match";
 import { browserPace } from "./pace";
 import { saveGame } from "./persistence";
+import { roundStartMoney, type StartMoney } from "./round-start-money";
 import { useSettings } from "./settings";
 import { play as playCue } from "./sound";
 import { dealPlan, prefersReducedMotion, SHUFFLE_MS } from "./timing";
@@ -96,7 +97,7 @@ interface GameStore {
     shuffleMs: number;
   } | null;
   /** 판 시작 때의 돈. 결과 화면에서 변화를 보여 준다 */
-  roundStartMoney: number[];
+  roundStartMoney: StartMoney;
   busy: boolean;
   notice: string | null;
   /** 온라인 대전이 끝난 뒤 공정성 확인 결과(참가자) */
@@ -128,7 +129,12 @@ interface GameStore {
   ): void;
   setSeatNames(seatNames: string[]): void;
   /** 다시 보기: 남긴 기록을 화면에 붙인다(저장·기록하지 않는다) */
-  attachReplay(host: AttachableHost, seatNames: string[] | null): void;
+  attachReplay(
+    host: AttachableHost,
+    seatNames: string[] | null,
+    /** 보이는 판을 시작할 때의 돈 */
+    startMoney: StartMoney,
+  ): void;
   submit(action: Action): SubmitResult;
   clearNotice(): void;
   /**
@@ -171,7 +177,8 @@ export const useGame = create<GameStore>((set, get) => {
       return;
     }
     const before = get().view;
-    const started = next.events.some((e) => e.type === "roundStarted");
+    // 온라인에서 끊긴 사이 시작된 판은 사건 없이 화면만 온다. 그래서 사건이 아니라 판 번호로 본다
+    const newRound = before?.roundNumber !== next.view.roundNumber;
     set({
       queue: rest,
       view: next.view,
@@ -179,8 +186,8 @@ export const useGame = create<GameStore>((set, get) => {
       seq: get().seq + 1,
       // 보일 사건이 없는 장면(다른 자리가 「다음 판」을 누름)은 판 끝 결과 상자를 떼었다 다시 붙이지 않는다
       busy: get().busy || next.events.length > 0,
-      ...(started
-        ? { roundStartMoney: [...next.view.money], roundResult: null }
+      ...(newRound
+        ? { roundStartMoney: roundStartMoney(next.view), roundResult: null }
         : {}),
     });
     const scored = next.events.some((e) => e.type === "roundScored");
@@ -296,6 +303,8 @@ export const useGame = create<GameStore>((set, get) => {
       save: boolean;
       seatNames: string[] | null;
       network?: boolean;
+      /** 지금 판을 시작할 때의 돈(다시 보기). 없으면 화면에서 구한다 */
+      startMoney?: StartMoney;
       /** 내 기록에 남길 대국(배우기는 남기지 않는다) */
       stats?: StatsTarget;
       /** 복기용으로 남길 대국(시작 조건과 행동 기록은 이 기기의 대국에서 꺼낸다) */
@@ -322,7 +331,7 @@ export const useGame = create<GameStore>((set, get) => {
       roundResult: null,
       dealing: null,
       busy: false,
-      roundStartMoney: [...current.money],
+      roundStartMoney: options.startMoney ?? roundStartMoney(current),
       seatNames: options.seatNames,
       network: options.network ?? false,
       invalid: null,
@@ -444,8 +453,8 @@ export const useGame = create<GameStore>((set, get) => {
       });
     },
 
-    attachReplay(host, seatNames) {
-      attach(host, { save: false, seatNames });
+    attachReplay(host, seatNames, startMoney) {
+      attach(host, { save: false, seatNames, startMoney });
       useFairBar.getState().reset();
     },
 

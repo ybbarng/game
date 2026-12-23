@@ -10,6 +10,7 @@ import {
 } from "@game/mighty-engine";
 import { useState } from "react";
 import { QUIT_TITLE } from "@/game/quit-end";
+import type { StartMoney } from "@/game/round-start-money";
 import { useCardTheme } from "@/game/settings";
 import {
   cardLabel,
@@ -216,7 +217,7 @@ export function RoundResultPanel({
   onRestart,
 }: {
   view: PlayerView;
-  startMoney: number[];
+  startMoney: StartMoney;
   seatName: (seat: number) => string;
   onSubmit: (action: Action) => void;
   /** 게임 첫 화면으로 */
@@ -373,8 +374,9 @@ export function RoundResultPanel({
                         : "opacity-50",
                   )}
                 >
-                  {delta > 0 ? "+" : ""}
-                  {delta * 10}
+                  {/* 판 앞의 돈을 모르면 0으로 적지 않고 비운다 */}
+                  {startMoney[seat] !== undefined &&
+                    `${delta > 0 ? "+" : ""}${delta * 10}`}
                 </td>
               </tr>
             );

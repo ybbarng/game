@@ -1,7 +1,7 @@
 "use client";
 
 import type { MatchState as HeartsState } from "@game/hearts-engine";
-import type { Card, MatchState } from "@game/mighty-engine";
+import type { Card, MatchState, PlayerView } from "@game/mighty-engine";
 
 import { GameTable } from "@/components/GameTable";
 import { mightyKit } from "@/game/mighty-kit";
@@ -92,7 +92,11 @@ const mightyReplayTable: ReplayTable = {
   attach: (host, seatNames) =>
     useGame
       .getState()
-      .attachReplay(host as unknown as AttachableHost, seatNames),
+      .attachReplay(
+        host as unknown as AttachableHost,
+        seatNames,
+        (host.roundStart() as PlayerView).money,
+      ),
   useIdle: () => useGame(trickIdle),
   isIdle: () => trickIdle(useGame.getState()),
   pauseMs: 120,
