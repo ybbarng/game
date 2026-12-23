@@ -9,6 +9,7 @@ import {
   ODDS_LESSON_ID as HEARTS_ODDS_LESSON_ID,
   heartsOddsLesson,
 } from "../src/hearts/odds-lessons";
+import { heartsShapeLesson } from "../src/hearts/shape-lessons";
 import { heartsVoidLesson } from "../src/hearts/void-lessons";
 import {
   answerLabel,
@@ -219,6 +220,7 @@ const SUIT_LINES: Record<string, string> = {
   "지는 턴에 버릴 카드": "이 판의 기루다는",
   "간을 맞지 않을 카드 고르기": "이 판의 기루다는",
   "남에게 없는 무늬": "지호만 더 가지고",
+  "마지막까지 남길 낮은 카드": "이 판은 내가 선이고",
   "낮은 카드로 선 넘기기": "뒤 두 턴에는",
   "마이티를 프렌드로 불렀을 때": "이 판의 프렌드 카드는",
   "♠Q를 낼 수밖에 없을 때": "낼 수밖에 없게 만드는 것을",
@@ -267,6 +269,7 @@ const RECORD_LESSONS = [
   { path: "/mighty", learn: /마이티 배우기/, lesson: friendWhoLesson() },
   { path: "/mighty", learn: /마이티 배우기/, lesson: endgameLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsLeadLesson() },
+  { path: "/hearts", learn: /하트 배우기/, lesson: heartsShapeLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsCountLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsVoidLesson() },
   { path: "/hearts", learn: /하트 배우기/, lesson: heartsOddsLesson() },

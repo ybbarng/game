@@ -20,6 +20,7 @@ import { optionLesson } from "./option-lessons";
 import { GIVER_PROBLEM, RECEIVED_PROBLEM, ROUND_PROBLEMS } from "./pass-quiz";
 import { moonLesson, shareQuizzes } from "./score-lessons";
 import type { ScoreBoard } from "./score-quiz";
+import { heartsShapeLesson } from "./shape-lessons";
 import {
   DUCK_QUIZZES,
   HEART_LEAD_QUIZ,
@@ -346,6 +347,7 @@ export const HEARTS_LESSONS: readonly HeartsLesson[] = [
   moonLesson(),
   optionLesson(),
   heartsLeadLesson(),
+  heartsShapeLesson(),
   heartsCountLesson(),
   heartsVoidLesson(),
   heartsOddsLesson(),
