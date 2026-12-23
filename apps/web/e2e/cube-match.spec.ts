@@ -1,4 +1,4 @@
-import { no3d, pickSize } from "./cube";
+import { firstBotPlanned, installClock, no3d, pickSize } from "./cube";
 import {
   expect,
   fastForwardUntil,
@@ -33,9 +33,7 @@ async function playRound(page: Page, project: string) {
     "inspect",
     { timeout: SCRAMBLE_TIMEOUT },
   );
-  await expect(
-    page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-  ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+  await firstBotPlanned(page);
   // 앞 판 결과 상자는 새 판에서 닫히고, 1280×720에서 큐브가 잘리지 않는다
   await expect(page.locator("[data-cube-result]")).toHaveCount(0);
   if (project === "desktop") {
@@ -59,7 +57,7 @@ test(
   async ({ page }, info) => {
     // 데스크톱·휴대폰 세로로 본다
     test.setTimeout(150_000);
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await pickSize(page, "[data-cube-vs-size]", 2);
     await page.getByRole("button", { name: "초고수", exact: true }).click();

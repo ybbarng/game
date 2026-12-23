@@ -2,7 +2,7 @@ import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { endHeld, expect, leaveOnline, type Page, ready, test } from "./test";
 
 /*
  * 민화투 화면 시험. 시드(`?seed=`)로 같은 판을 다시 쳐 결과가 기기 속도와 상관없게 한다.
@@ -123,6 +123,7 @@ test("민화투: 목록에서 들어가 컴퓨터와 한 판을 끝까지 치고
   const touch = info.project.name.startsWith("phone");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install();
   await page.goto("/");
   await page
     .getByRole("link", { name: /민화투/ })
@@ -155,13 +156,16 @@ test("민화투: 목록에서 들어가 컴퓨터와 한 판을 끝까지 치고
   await page.getByRole("button", { name: "무르기" }).click();
   await expect(handCards(page)).toHaveCount(left + 1);
 
-  for (let guard = 0; guard < 12; guard++) {
-    if (!(await playTurn(page, touch))) break;
-    await noOverflow(page);
-  }
+  await endHeld(page, async () => {
+    for (let guard = 0; guard < 12; guard++) {
+      if (!(await playTurn(page, touch))) break;
+      await noOverflow(page);
+    }
+  });
   // 결과 띠가 먼저 뜨고, 띠가 사라진 뒤에야 점수표 상자가 뜬다(한꺼번에 뜨지 않는다)
   await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(page.locator("[data-outcome]")).toHaveCount(0);
+  await page.clock.resume();
   await expect(page.locator("[data-result-banner]")).toHaveCount(0);
   await expect(page.locator("[data-outcome]")).toBeVisible();
   await expect(page.locator("[data-seat-score]")).toHaveCount(3);
