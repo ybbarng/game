@@ -244,25 +244,108 @@ export function RoundResultPanel({
   const ruling = view.seat === view.declarer || view.seat === view.friend;
   const won = ruling === result.rulingWon;
   const gameOver = view.phase === "gameOver";
+  const myMoney = view.money[view.seat] ?? 0;
+  const rank =
+    view.order.filter((s) => (view.money[s] ?? 0) > myMoney).length + 1;
   const isRuling = (seat: number) =>
     seat === view.declarer || seat === view.friend;
   // 우리 편 줄은 굵게, 배경을 살짝 밝게
   const teamRow = (seat: number) =>
     cn(isRuling(seat) === ruling && "bg-white/10 font-bold");
   return (
-    <Panel title={gameOver && !bankrupt ? QUIT_TITLE : won ? "승리!" : "패배"}>
-      <p className="text-center text-sm">
-        <RichText
-          text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
-        />
-      </p>
-      <p className="text-center text-xs opacity-70">
-        <RichText
-          text={`기본 ${Math.max(0, result.base)}${result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")}${result.staticRun ? " (런 고정 20)" : ""} = 한 사람당 ${result.moved}`}
-        />
-      </p>
+    <Panel
+      title={
+        <>
+          <span>
+            {gameOver && !bankrupt ? QUIT_TITLE : won ? "승리!" : "패배"}
+          </span>
+          {gameOver && ` · ${view.order.length}명 중 ${rank}등`}
+        </>
+      }
+    >
+      {bankrupt && (
+        <p className="panel-aside text-center text-sm">
+          돈이 0이 된 사람이 생겨 게임이 끝났어요.
+        </p>
+      )}
+      {/* 낮은 패널에서는 공약·점수 셈·분석을 한 줄에 잇고, 넘치면 줄을 바꾼다. 보통 모양에서는 분석이 표 아래에 온다 */}
+      <div className="contents [@container_panel_(max-height:300px)]:flex [@container_panel_(max-height:300px)]:flex-wrap [@container_panel_(max-height:300px)]:justify-center [@container_panel_(max-height:300px)]:gap-x-3">
+        <p className="text-center text-sm [@container_panel_(max-height:300px)]:text-xs">
+          <RichText
+            text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
+          />
+        </p>
+        <p className="text-center text-xs opacity-70">
+          <RichText
+            text={`기본 ${Math.max(0, result.base)}${result.multipliers.map((m) => ` × 2(${MULTIPLIER_LABEL[m]})`).join("")}${result.staticRun ? " (런 고정 20)" : ""} = 한 사람당 ${result.moved}`}
+          />
+        </p>
+        {view.history && (
+          // 펴면 표가 한 줄을 다 쓴다
+          <details className="order-1 text-xs open:w-full">
+            <summary className="cursor-pointer text-center opacity-70">
+              이번 판 분석
+            </summary>
+            <table className="wrap-normal mx-auto mt-2 tabular-nums">
+              <thead className="opacity-60">
+                <tr>
+                  <th />
+                  <th className="pr-3 text-left">이름</th>
+                  <th className="px-1">득점</th>
+                  <th
+                    className="px-1"
+                    title="같은 편이 이긴 턴에 점수 카드를 낸 수"
+                  >
+                    도움
+                  </th>
+                  <th
+                    className="px-1"
+                    title="상대 편이 이긴 턴에 점수 카드를 낸 수"
+                  >
+                    실점
+                  </th>
+                  <th className="px-1" title="선을 잡은 턴의 비율">
+                    점유율
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.players.map((seat) => (
+                  <tr key={seat} className={teamRow(seat)}>
+                    <td className="py-0.5 pr-2 pl-1">
+                      <SideTag ruling={isRuling(seat)} />
+                    </td>
+                    <td className="wrap-anywhere min-w-12 pr-3">
+                      {seatName(seat)}
+                    </td>
+                    <td className="px-1 text-center">
+                      {view.history?.scored[seat] ?? 0}
+                    </td>
+                    <td className="px-1 text-center">
+                      {view.history?.assist[seat] ?? 0}
+                    </td>
+                    <td className="px-1 text-center">
+                      {view.history?.lost[seat] ?? 0}
+                    </td>
+                    <td className="px-1 text-center">
+                      {view.history?.share[seat] ?? 0}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </div>
       {/* 점수판처럼 수 칸은 빈칸에서만 줄을 바꾸고, 좁으면 이름만 줄을 바꾼다 */}
-      <table className="wrap-normal mx-auto text-sm tabular-nums">
+      <table
+        className={cn(
+          "wrap-normal mx-auto text-sm tabular-nums",
+          // 여섯 명부터는 낮은 패널에 다 들게 글자도 줄인다
+          view.order.length > 5 &&
+            "[@container_panel_(max-height:300px)]:text-xs",
+        )}
+      >
         <tbody>
           {view.order.map((seat) => {
             const before = startMoney[seat] ?? view.money[seat] ?? 0;
@@ -277,6 +360,7 @@ export function RoundResultPanel({
                   {seatName(seat)}
                   {seat === view.declarer && " (주공)"}
                   {seat === view.friend && " (프렌드)"}
+                  {after <= 0 && " (파산)"}
                 </td>
                 <td className="pr-3 text-right">{after * 10}</td>
                 <td
@@ -297,81 +381,14 @@ export function RoundResultPanel({
           })}
         </tbody>
       </table>
-      {view.history && (
-        <details className="text-xs">
-          <summary className="cursor-pointer text-center opacity-70">
-            이번 판 분석
-          </summary>
-          <table className="wrap-normal mx-auto mt-2 tabular-nums">
-            <thead className="opacity-60">
-              <tr>
-                <th />
-                <th className="pr-3 text-left">이름</th>
-                <th className="px-1">득점</th>
-                <th
-                  className="px-1"
-                  title="같은 편이 이긴 턴에 점수 카드를 낸 수"
-                >
-                  도움
-                </th>
-                <th
-                  className="px-1"
-                  title="상대 편이 이긴 턴에 점수 카드를 낸 수"
-                >
-                  실점
-                </th>
-                <th className="px-1" title="선을 잡은 턴의 비율">
-                  점유율
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.players.map((seat) => (
-                <tr key={seat} className={teamRow(seat)}>
-                  <td className="py-0.5 pr-2 pl-1">
-                    <SideTag ruling={isRuling(seat)} />
-                  </td>
-                  <td className="wrap-anywhere min-w-12 pr-3">
-                    {seatName(seat)}
-                  </td>
-                  <td className="px-1 text-center">
-                    {view.history?.scored[seat] ?? 0}
-                  </td>
-                  <td className="px-1 text-center">
-                    {view.history?.assist[seat] ?? 0}
-                  </td>
-                  <td className="px-1 text-center">
-                    {view.history?.lost[seat] ?? 0}
-                  </td>
-                  <td className="px-1 text-center">
-                    {view.history?.share[seat] ?? 0}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
       {gameOver ? (
-        <>
-          <p className="text-center text-sm">
-            {bankrupt && "돈이 0이 된 사람이 생겨 게임이 끝났어요. "}내 등수는{" "}
-            <b>
-              {view.order.filter(
-                (s) => (view.money[s] ?? 0) > (view.money[view.seat] ?? 0),
-              ).length + 1}
-              등
-            </b>
-            이에요.
-          </p>
-          <PanelButtons>
-            <RoundEndButtons
-              onRestart={onRestart}
-              onHome={onHome}
-              {...PANEL_BUTTONS}
-            />
-          </PanelButtons>
-        </>
+        <PanelButtons>
+          <RoundEndButtons
+            onRestart={onRestart}
+            onHome={onHome}
+            {...PANEL_BUTTONS}
+          />
+        </PanelButtons>
       ) : (
         view.decision?.kind === "continue" && (
           <PanelButtons>

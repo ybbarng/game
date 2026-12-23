@@ -13,7 +13,6 @@ import {
   suitOf,
 } from "@game/onecard-engine";
 import {
-  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -70,7 +69,7 @@ import {
   type Point,
   type Rect,
 } from "@/layout/compute-layout";
-import { endPanelCoversHand, LOW_PANEL } from "@/layout/end-panel";
+import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -232,23 +231,6 @@ function SuitChip({ suit }: { suit: Suit | null }) {
       {SUIT_SYMBOLS[suit]} {SUIT_NAMES[suit]}
     </span>
   );
-}
-
-/** 판 끝 패널의 위 끝: 위 막대 바로 아래 */
-const endPanelTop = (layout: Layout) =>
-  layout.hud.y + layout.hud.h + layout.gutter;
-
-/** 판 끝 패널의 세로 자리. 손패까지 덮을 때는 낮은 패널의 촘촘한 모양(`panel` 컨테이너)으로 그린다 */
-function endPanelY(layout: Layout, height: number): CSSProperties {
-  const top = endPanelTop(layout);
-  if (!endPanelCoversHand(layout, top))
-    return { top, height: layout.hand.top - layout.gutter - top };
-  const h = Math.min(LOW_PANEL, height - layout.gutter - top);
-  return {
-    top: height - layout.gutter - h,
-    height: h,
-    container: "panel / size",
-  };
 }
 
 /** 판 끝 순위표 */
@@ -726,6 +708,16 @@ export function OnecardGame({
         y: layout.center.y + layout.center.h / 2,
       }
     : { x: 0, y: 0 };
+  /** 판 끝 패널의 자리(위 막대 바로 아래부터). 결과 띠가 사라진 뒤에 띄운다. 그 전에는 null */
+  const endPanel =
+    layout && over && !bannerUp
+      ? endPanelPlace(layout, {
+          top: layout.hud.y + layout.hud.h + layout.gutter,
+          stageHeight: stage.height,
+          handEmpty: hand.length === 0,
+          need: onecardEnd(n),
+        })
+      : null;
   const canResign = !over && !online && !mission && !replay;
   // 판 가운데 칸: computeLayout의 바닥(center, 위쪽 자리 판 아래 뒷면 부채는 `fanHeight`로 이미 피했다)에서
   // 손패 위 차례 안내를 피한다(낮은 가로 화면에서 겹치지 않게). 카드 크기는 남은 높이에 맞춘다.
@@ -981,16 +973,17 @@ export function OnecardGame({
             </div>
           </section>
 
-          {/* 판 끝: 결과·순위표·다시 하기(하트 판 결과 패널 자리). 결과 띠가 사라진 뒤에 띄운다 */}
-          {over && !bannerUp && (
+          {/* 판 끝: 결과·순위표·다시 하기 */}
+          {endPanel && (
             <div
-              className="absolute z-[200] flex items-end justify-center"
+              className="panel-area absolute z-[200] flex items-end justify-center"
               style={{
                 left:
                   tableCenter.x -
                   Math.min(170, stage.width / 2 - layout.gutter),
                 width: Math.min(340, stage.width - 2 * layout.gutter),
-                ...endPanelY(layout, stage.height),
+                top: endPanel.top,
+                height: endPanel.height,
               }}
             >
               <div className="flex max-h-full w-full flex-col justify-end">
@@ -1124,13 +1117,7 @@ export function OnecardGame({
                 className="top-0 left-1/2 -translate-x-1/2"
               />
             )}
-            {(dealing ||
-            (over &&
-              !bannerUp &&
-              endPanelCoversHand(layout, endPanelTop(layout)))
-              ? []
-              : hand
-            ).map((card, i) => {
+            {(dealing || endPanel?.onHand ? [] : hand).map((card, i) => {
               const slot = layout.hand.slots[i];
               if (!slot) return null;
               const { w, h } = layout.hand.card;
