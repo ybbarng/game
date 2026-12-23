@@ -2,6 +2,7 @@ import { createRng } from "@game/core";
 import type {
   FairLogged,
   Incident,
+  KeyRelease,
   LateView,
   PartySnapshot,
   SeededTestRandom,
@@ -412,6 +413,13 @@ export interface GuestRoomOptions<
   };
 }
 
+/** 진행을 만들 때까지 모아 두는 멘탈 포커 메시지. `relayed`면 방장이 다시 보낸 지난 메시지다 */
+interface HeldFair {
+  message: FairMessage;
+  from: number;
+  relayed: boolean;
+}
+
 /** 새로고침에 대비해 남기는 멘탈 포커 정보 */
 export interface FairSaved {
   snapshots: Record<number, PartySnapshot>;
@@ -425,6 +433,8 @@ export interface FairSaved {
   lastPeers?: [number, string][];
   /** 이 게임에서 내 기기가 찾은 부정(없었거나 예전 판이 남긴 것에는 없다) */
   foundIncident?: Incident;
+  /** 방장 화면을 믿고 낸 열쇠와 그때의 화면(없었거나 예전 판이 남긴 것에는 없다) */
+  released?: readonly KeyRelease[];
 }
 
 /**
@@ -523,7 +533,7 @@ export class GuestRoom<
    */
   private endLog: FairLogged[] | null = null;
   /** 내가 아직 시작하지 않은 다음 게임의 멘탈 포커 메시지(다른 참가자가 먼저 시작했다). 시작하면 넣는다 */
-  private readonly futureFair: { message: FairMessage; from: number }[] = [];
+  private readonly futureFair: HeldFair[] = [];
   seat: number | null = null;
   token: string | null;
   lobby: LobbyState | null = null;
@@ -705,7 +715,7 @@ export class GuestRoom<
     for (const l of this.listeners.archive) l(source);
   }
   /** 진행을 만들기 전에 온 멘탈 포커 메시지 */
-  private readonly fairEarly: { message: FairMessage; from: number }[] = [];
+  private readonly fairEarly: HeldFair[] = [];
   /**
    * 실시간 청구 통로(`kit.claims`가 있는 게임). 청구를 모두에게 직접 보내고, 방장 발표를
    * 내가 받은 청구와 내 화면의 판으로 다시 계산해 맞춰 본다. 다르면 부정 알림을 낸다
@@ -942,21 +952,22 @@ export class GuestRoom<
     return seat ? seat.seat : null;
   }
 
-  private onFair(tagged: FairMessage, from: number): void {
+  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  private onFair(tagged: FairMessage, from: number, relayed = false): void {
     // 한 판 더: 앞 게임 메시지는 버리고, 내가 아직 시작하지 않은 다음 게임 것은 시작할 때까지 둔다.
     const g = fairGameOf(tagged);
     if (g < this.gameNo) return;
     if (g > this.gameNo) {
       if (this.futureFair.length < 2000)
-        this.futureFair.push({ message: tagged, from });
+        this.futureFair.push({ message: tagged, from, relayed });
       return;
     }
     const message = untagFair(tagged);
     if (!this.fair) {
-      this.fairEarly.push({ message, from });
+      this.fairEarly.push({ message, from, relayed });
       return;
     }
-    this.fair.receive(message, from);
+    this.fair.receive(message, from, relayed);
   }
 
   /** 첫 화면을 받으면 멘탈 포커 진행을 만든다 */
@@ -1005,6 +1016,10 @@ export class GuestRoom<
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
+      ...(saved?.released ? { released: saved.released } : {}),
+      onRelease: () => {
+        if (live()) this.persistFair();
+      },
       ...(this.testRandom
         ? { testRandom: this.testRandom.child(`g${gen}`) }
         : {}),
@@ -1052,8 +1067,8 @@ export class GuestRoom<
     watchFairDevice(fair.device);
     const lastSent = this.restoredSent.at(-1);
     if (lastSent) fair.restoreSent?.(cardsOf(lastSent));
-    for (const { message, from } of this.fairEarly.splice(0))
-      fair.receive(message, from);
+    for (const { message, from, relayed } of this.fairEarly.splice(0))
+      fair.receive(message, from, relayed);
     if (fairTable.seeded) {
       // 시드가 공개됐으니 첫 판 섞기에 끼고, 시드를 확인하기 전에 온 걸음별 사건·화면을 넘긴다.
       fair.start?.();
@@ -1190,6 +1205,9 @@ export class GuestRoom<
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
       lastPeers: [...this.lastPeers],
       ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
+      ...(this.fair.releases.items.length > 0
+        ? { released: this.fair.releases.items }
+        : {}),
     });
   }
 
@@ -1378,6 +1396,10 @@ export class GuestRoom<
             ? this.firstRound + 1
             : this.firstRound,
       hostRounds: this.hostRounds,
+      released: {
+        releases: fair.releases.items,
+        openView: (view: unknown) => fair.openView(view),
+      },
       ...(this.lastHostView !== undefined
         ? { finalView: this.lastHostView }
         : {}),
@@ -1476,6 +1498,7 @@ export class GuestRoom<
     // 계산하는 사이 한 판 더로 새 게임이 시작했으면 앞 게임 결과로 새 게임을 건드리지 않는다.
     if (gen !== this.gameNo) return;
     if (verdict.ok) {
+      this.fair?.releases.settle(deal);
       for (const l of this.listeners.roundVerified) l(deal);
       this.emitArchive(input.rules, input.seed, log);
       return;
@@ -1581,7 +1604,7 @@ export class GuestRoom<
           if (isFairMessage(item.message) && typeof item.from === "number") {
             // 내가 새로고침했으면 내가 보냈던 것도 여기서 다시 안다.
             if (item.from === this.seat) this.rememberOwn(item.message, null);
-            this.onFair(item.message, item.from);
+            this.onFair(item.message, item.from, true);
           }
         break;
       }
@@ -1919,8 +1942,8 @@ export class GuestRoom<
     if (this.hostId)
       this.send({ t: "recommit", gameNo, commit: hash }, this.hostId);
     // 먼저 새 게임을 시작한 다른 참가자의 멘탈 포커 메시지
-    for (const { message, from } of this.futureFair.splice(0))
-      this.onFair(message, from);
+    for (const { message, from, relayed } of this.futureFair.splice(0))
+      this.onFair(message, from, relayed);
   }
 
   /** 멘탈 포커 판 끝: 다 열린 판까지 기록 전체를 다시 계산한다 */

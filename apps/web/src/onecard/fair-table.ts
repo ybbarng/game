@@ -87,6 +87,8 @@ export function onecardFairTableOf<Rules, State, View, Action, Event, Extra>(
             { retired: endsWithRetire(log) },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
+        mayGiveAll: (state) =>
+          spec.gameOver(state as State) || spec.endsNext.state(state as State),
         accepts: (state, s, action) => {
           try {
             return spec.step(

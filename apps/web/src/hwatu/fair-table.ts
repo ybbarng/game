@@ -30,6 +30,7 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
   // biome-ignore lint/suspicious/noExplicitAny: 화면 모양은 게임마다 다르다(손패·결정·판 번호만 쓴다)
   spec: HwatuFairSpec<Rules, State, any, Action, Event>,
 ): KitFairTable<Rules, State, View, Action, Event, PresetDeal> {
+  const early = spec.revealBeforeEnd;
   return {
     seeded: true,
     host: ({ hooks, ...options }) => {
@@ -74,6 +75,19 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
             },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
+        ...(early
+          ? {
+              mayGiveAll: (s: unknown, round: number) => {
+                const state = s as State;
+                const now = spec.roundOf(state);
+                return (
+                  now > round ||
+                  (now === round &&
+                    (spec.roundOver(state) || early.state(state)))
+                );
+              },
+            }
+          : {}),
         ...(STANDING_KEYS[kit.id]
           ? {
               standing: pickStanding(STANDING_KEYS[kit.id] ?? []),

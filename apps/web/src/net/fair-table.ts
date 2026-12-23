@@ -5,6 +5,8 @@ import type {
   FairWire,
   GroupName,
   Incident,
+  KeyRelease,
+  KeyReleases,
   LateView,
   PartySnapshot,
   SeededTestRandom,
@@ -164,6 +166,10 @@ export interface FairGuestContext<Rules, View, Event> {
   onSnapshot(view: View, events: Event[], late?: LateView<View>): void;
   /** 판의 모든 카드가 열리고 기록이 왔다: 다시 계산해 검증할 때 */
   onVerify(deal: number, log: readonly unknown[]): void;
+  /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KitFairSeat.releases`) */
+  released?: readonly KeyRelease[];
+  /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+  onRelease(): void;
 }
 
 /** 방이 쓰는 참가자 자리 진행(fair-play 자리 그대로) */
@@ -173,7 +179,16 @@ export interface KitFairSeat {
     incident(incident: Incident): void;
   };
   readonly deals: ReadonlyMap<number, KitRoundDeal>;
-  receive(message: FairWire | FairControl, from: number): void;
+  /** 방장 화면을 믿고 낸 열쇠와 그때의 화면. 게임 끝에 정말 있던 화면인지 본다(`release-check.ts`) */
+  readonly releases: KeyReleases;
+  /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 못 여는 카드가 있으면 null */
+  openView(view: unknown): unknown;
+  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed?: boolean,
+  ): void;
   history(items: readonly unknown[]): void;
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */

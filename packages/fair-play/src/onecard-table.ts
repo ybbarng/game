@@ -372,6 +372,9 @@ export class OnecardDeck {
       this.incident({ seat: 0, reason: bad });
       return onecardDealId(round, segment);
     }
+    // 다 연 뒤에 게임이 이어져 다시 섞었다(다른 사람 열쇠가 늦어 끝내는 걸음을 물렸다). 새 조각은 아직 열지 않았다.
+    ctx.allRevealed = false;
+    ctx.opened = null;
     const seg = this.startSegment(
       ctx,
       ordered,

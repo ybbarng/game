@@ -3,6 +3,7 @@ import type { FairLogged } from "@game/fair-play";
 
 import type { KitBot } from "@/game/kit";
 import { type Rejection, rejectionProblem } from "./rejection";
+import { type ReleaseCheck, releaseProblem, roundAt } from "./release-check";
 
 export type FairVerdict =
   | { ok: true }
@@ -54,6 +55,11 @@ export interface FairReplayGame {
    * 값이 없다) 보지 않는다
    */
   standing?(view: unknown): unknown;
+  /**
+   * 이 상태에서 참가자가 이 판의 열쇠를 모두 내도 되나: 판이 끝났거나 다음 한 걸음으로 끝날 수 있다. 판이 끝나는 걸음 전에
+   * 여는 게임(나이롱뽕·원카드)만 둔다(`release-check.ts`)
+   */
+  mayGiveAll?(state: unknown, round: number): boolean;
   /** 패 없이 만든 게임 첫 상태(첫 판도 열리지 않았을 때 견줄 쌓인 값. 시작할 때 점수는 패와 상관없다) */
   initial?(rules: unknown, seed: number): unknown;
 }
@@ -147,6 +153,8 @@ export interface FairVerifyInput {
   hostRounds?: HostRounds;
   /** 방장이 보낸 마지막 원본 화면. 그만둔 게임이면 끝 화면의 쌓인 값을 견준다(`standingProblem`) */
   finalView?: unknown;
+  /** 방장 화면을 믿고 낸 열쇠와, 그 화면을 내 카드로 바꾸는 법(`releaseProblem`) */
+  released?: Pick<ReleaseCheck, "releases" | "openView">;
 }
 
 /**
@@ -449,6 +457,25 @@ export async function verifyFairLog(
       };
     }
     where[i] = cursor;
+  }
+
+  if (input.released) {
+    // 패를 모르는 판에서 멈췄으면 그 앞 판까지, 게임 중이면 지금 판의 앞 판까지는 끝까지 다시 계산했다.
+    const reached = states.length === 0 ? 0 : roundAt(states.at(-1));
+    const problem = releaseProblem({
+      ...input.released,
+      states,
+      replayed,
+      complete: partial
+        ? reached
+        : input.inFlight
+          ? reached - 1
+          : Number.POSITIVE_INFINITY,
+      ...(game.mayGiveAll
+        ? { mayGiveAll: (s, round) => game.mayGiveAll?.(s, round) === true }
+        : {}),
+    });
+    if (problem) return { ok: false, seat: 0, reason: problem };
   }
 
   if (!input.inFlight)

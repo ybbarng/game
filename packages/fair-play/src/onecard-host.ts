@@ -3,6 +3,13 @@ import type { Card } from "@game/mighty-engine";
 import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
+import {
+  ASKED_TOO_EARLY,
+  EndRequests,
+  type EndsNext,
+  type KeyRelease,
+  KeyReleases,
+} from "./key-release";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import {
@@ -69,6 +76,8 @@ export interface OnecardTableSpec<
   isReshuffle(action: Action): boolean;
   /** 진짜 카드 화면을 다시 계산한다(손패 정렬, 낼 수 있는 수) */
   refreshView(view: View): View;
+  /** 다음 한 걸음으로 게임이 끝날 수 있나(그 걸음 전에 방장이 열쇠를 모두 달라고 한다) */
+  readonly endsNext: EndsNext<View, State>;
   /** 덱(없으면 54장). 시험이 짧은 덱으로 다시 섞기를 일으킬 때 */
   readonly deckCards?: readonly Card[];
 }
@@ -260,6 +269,16 @@ abstract class OnecardSide<
 
   /** 판이 다 열리고 조각별 확인을 지났다 */
   protected abstract opened(round: number): void;
+
+  /** 다시 섞은 조각을 연다. 판을 이미 다 열었어도 새 조각까지 열어야 판의 진짜 패를 안다 */
+  protected reshuffle(
+    segment: number,
+    cards: readonly Card[],
+    trusted: boolean,
+  ): void {
+    this.deck.reshuffle(ROUND, segment, cards, { trusted });
+    if (!this.deck.roundDeal(ROUND)) this.deals.delete(ROUND);
+  }
 
   /** 조건이 맞을 때까지 기다린다. 판을 멈추면 false. `ms`가 있으면 그만큼만 */
   protected until(cond: () => boolean, ms: number | null): Promise<boolean> {
@@ -537,7 +556,9 @@ export class OnecardHostTable<
           cards as Card[],
         );
         this.hooks.broadcast(message);
-        this.deck.reshuffle(ROUND, segment, cards as Card[], { trusted: true });
+        this.reshuffle(segment, cards as Card[], true);
+        // 끝내는 걸음을 물리고 이어 온 게임이면, 끝날 때 새 조각의 열쇠를 다시 달라고 한다.
+        this.ended = false;
       }
       out = {
         ...(action as object),
@@ -649,6 +670,10 @@ export class OnecardHostTable<
 const isRetired = (view: unknown): boolean =>
   (view as { retired?: unknown }).retired === true;
 
+/** 게임이 끝난 화면인가 */
+const isOver = (view: unknown): boolean =>
+  (view as { phase?: unknown }).phase === "over";
+
 /** 엔진이 처음 카드를 다시 편 횟수(`flipAgain` 사건) */
 export function flipCount(events: readonly unknown[]): number {
   return events.filter((e) => (e as { type?: string }).type === "flipAgain")
@@ -672,8 +697,23 @@ export class OnecardGuestSeat<
   private started = false;
   /** 받은 차례대로, 앞서 온 열쇠를 다 처리한 뒤에 보는 방장 알림(더미 열기·다시 섞기) */
   private control: Promise<void> = Promise.resolve();
-  /** 방장이 판 끝 열쇠를 모두 공개하라고 했다(`all`). 앞서 온 열쇠를 처리하느라 공개가 조금 늦어도 여기서 안다 */
+  /** 열쇠를 모두 공개하기로 했다. 앞서 온 열쇠를 처리하느라 공개가 조금 늦어도 여기서 안다 */
   private opening = false;
+  /** 지금까지 받은 덱 조각 수(처음 덱이 1). 다시 섞으면 새 조각의 열쇠는 그 조각에서 다시 판단해 낸다 */
+  private piece = 1;
+  /** 방장 화면을 믿고 낸 열쇠. 한 게임이 한 판이라 판 번호 자리에 덱 조각 수(`piece`)를 적는다 */
+  readonly releases: KeyReleases;
+  /** 판이 끝나는 걸음 전에 열쇠를 모두 달라는 방장의 요청 */
+  private readonly requests = new EndRequests<View>({
+    judge: (view, piece) => {
+      if (this.opening || piece < this.piece || isRetired(view)) return "drop";
+      return this.releases.gaveAll(piece) || this.spec.endsNext.view(view)
+        ? "open"
+        : "wait";
+    },
+    open: (_round, past) => this.openAll(past),
+    refuse: () => this.deck.incident({ seat: 0, reason: ASKED_TOO_EARLY }),
+  });
   private readonly quit = new QuitViews({
     revealed: (round) =>
       (this.opening || this.deck.rounds.get(round)?.allRevealed === true) &&
@@ -695,6 +735,10 @@ export class OnecardGuestSeat<
       onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: OnecardLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
+      /** 새로고침 전에 방장 화면을 믿고 낸 열쇠(`KeyReleases`) */
+      released?: readonly KeyRelease[];
+      /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
+      onRelease?: () => void;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
       testRandom?: SeededTestRandom;
       clock?: Clock;
@@ -707,6 +751,9 @@ export class OnecardGuestSeat<
       send: (m) => options.broadcast(m),
     });
     this.seat = options.seat;
+    this.releases = new KeyReleases(options.released, () =>
+      options.onRelease?.(),
+    );
     this.deck.watch(() => this.flush());
     this.device.on("cards", () => this.flush());
   }
@@ -733,8 +780,26 @@ export class OnecardGuestSeat<
     this.start();
   }
 
+  /** 이 판의 열쇠를 모두 낸다 */
+  private openAll(past = false): void {
+    if (this.opening) return;
+    this.releases.add(this.piece, true, past);
+    this.opening = true;
+    this.later(() => this.deck.revealAll(ROUND));
+  }
+
+  /** 방장 원본 화면을 내가 아는 카드로 바꾼다. 아직 못 열었으면 null */
+  openView(view: View): View | null {
+    return this.reveal(view, this.seat, false);
+  }
+
   snapshot(view: View, events: Event[], resync = false): void {
+    const back = this.releases.receive(view);
+    if (back) this.deck.incident({ seat: 0, reason: back });
     this.last = view;
+    // 끝까지 친 게임은 방장이 달라고 하지 않아도(그 요청을 놓쳤어도) 모두 연다.
+    if (isOver(view) && !isRetired(view)) this.openAll();
+    this.requests.seen(view, resync);
     this.queue.push({ view, events: resync ? [] : events });
     // 끝까지 친 게임은 덱을 모두 여니 기다린다. 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도
     // `quit`이 정하는 때에 못 연 카드를 빼고 넘긴다.
@@ -795,10 +860,13 @@ export class OnecardGuestSeat<
     if (reveals.length === 0) return action;
     const slots: number[] = [];
     for (const card of reveals) {
+      // 열쇠를 모두 낸 뒤에도 게임이 이어질 수 있다(다른 사람 열쇠가 늦어 끝내는 걸음을 물렸다). 손패가 이미 진짜 카드다.
+      if (this.last.hand.includes(card)) continue;
       const slot = this.slotOf(this.last.hand, card);
       if (slot === null) return null;
       slots.push(slot);
     }
+    if (slots.length === 0) return action;
     this.revealSlots(slots);
     return { ...(action as object), fairSlots: slots } as Action;
   }
@@ -819,7 +887,12 @@ export class OnecardGuestSeat<
     if (slots.length > 0) this.revealSlots(slots);
   }
 
-  receive(message: FairWire | FairControl, from: number): void {
+  /** `relayed`면 다시 연결하며 방장이 다시 보낸 지난 메시지 */
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed = false,
+  ): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
       case "chain":
@@ -854,17 +927,16 @@ export class OnecardGuestSeat<
             });
             break;
           }
-          const { round, segment, cards } = message;
-          this.later(() => {
-            this.deck.reshuffle(round, segment, cards);
-          });
+          const { segment, cards } = message;
+          if (segment >= this.piece) {
+            this.piece = segment + 1;
+            this.opening = false;
+          }
+          this.later(() => this.reshuffle(segment, cards, false));
         }
         break;
       case "all":
-        if (from === 0) {
-          this.opening = true;
-          this.later(() => this.deck.revealAll(ROUND));
-        }
+        if (from === 0) this.requests.ask(this.piece, relayed, this.last);
         break;
       case "log":
         if (from === 0) {

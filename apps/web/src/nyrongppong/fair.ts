@@ -2,9 +2,11 @@ import type { HwatuFairSpec } from "@game/fair-play";
 import { sortCards } from "@game/hwatu";
 import {
   type Action,
+  canStop,
   createMatch,
   dealerOf,
   decisionFor,
+  findYak,
   type GameEvent,
   HAND_SIZE,
   type NyrongppongRules,
@@ -43,7 +45,53 @@ export const nyrongppongFair: HwatuFairSpec<
     };
   },
   redealOnFour: false,
-  revealBeforeEnd: true,
+  revealBeforeEnd: {
+    // 남의 손패는 몇 장인지만 보인다: 여섯 장이면 약, 뽕한 적이 있으면 스톱, 두 장이면 뽕으로 끝낼 수도 있다고 본다.
+    view: (view) => {
+      const cards = view.handCounts[view.turn] ?? 0;
+      switch (view.phase) {
+        case "discard":
+          return cards === HAND_SIZE + 1;
+        case "draw":
+          return (
+            view.rules.stopLimit > 0 &&
+            (view.melds[view.turn]?.length ?? 0) > 0 &&
+            cards > 0
+          );
+        case "call":
+          return (
+            view.deckCount === 0 ||
+            view.handCounts.some((n, s) => n === 2 && s !== view.call?.from)
+          );
+        default:
+          return false;
+      }
+    },
+    state: (state) => {
+      switch (state.phase) {
+        case "discard":
+          return findYak(state.hands[state.turn] ?? []) !== null;
+        case "draw":
+          return canStop(state, state.turn);
+        case "call": {
+          const { call } = state;
+          return (
+            state.deck.length === 0 ||
+            call?.responses.some(({ seat, answer }) => {
+              const hand = state.hands[seat] ?? [];
+              return (
+                answer === null &&
+                hand.length === 2 &&
+                sameMonthIn(hand, call.card).length === 2
+              );
+            }) === true
+          );
+        }
+        default:
+          return false;
+      }
+    },
+  },
   createMatch: (rules, seed, preset) => createMatch(rules, seed, preset),
   step,
   viewOf,
