@@ -38,16 +38,33 @@ async function until(condition: () => boolean, what: string) {
   }
 }
 
-/** 방장이 발표하는 철수의 반응 시간을 `inflate.ms`만큼 늘리거나, `mute`면 발표하지 않는다(고친 방장) */
-async function setup(inflate: { ms: number; mute?: boolean } = { ms: 0 }) {
+/** 고친 방장이 하는 일. 시험 도중에 바꿀 수 있다 */
+interface Cheat {
+  /** 발표하는 철수의 반응 시간을 이만큼 늘린다 */
+  ms: number;
+  /** 청구를 발표하지 않는다 */
+  mute?: boolean;
+  /** 이 종류의 방 메시지를 철수에게 보내지 않는다 */
+  drop?: "snapshot" | "welcome";
+  /** 방장은 끊긴 것을 모른다(정직한 방장도 이럴 수 있다). 그러면 환영만 하고 지금 화면은 보내지 않는다 */
+  unaware?: boolean;
+}
+
+async function setup(inflate: Cheat = { ms: 0 }) {
   const clock = new ManualClock();
   const net = new MemoryNetwork();
   const wire = net.join("host");
   const hostTransport: Transport = {
     ...wire,
+    onPeerLeave: (handler) =>
+      wire.onPeerLeave((id) => {
+        if (!inflate.unaware) handler(id);
+      }),
     send: (message, to) => {
       const m = message as Partial<ClaimsResolved>;
       if (inflate.mute && m.kind === "claims-resolved") return;
+      if (inflate.drop && (message as { t?: string }).t === inflate.drop)
+        return;
       wire.send(
         m.kind === "claims-resolved" && m.race
           ? { ...m, race: { rt: m.race.rt.map((rt) => rt + inflate.ms) } }
@@ -81,6 +98,8 @@ async function setup(inflate: { ms: number; mute?: boolean } = { ms: 0 }) {
   await until(() => a.claims?.latestSeen() === 0, "첫 판");
   const troubles: string[] = [];
   a.on("incident", (n) => troubles.push(n.reason));
+  const states: string[] = [];
+  a.on("connection", (s) => states.push(s));
   const resolved: ClaimsResolved[] = [];
   a.claims?.onResolved((r) => resolved.push(r));
   // 앱 핑이 몇 번 오가 왕복을 안다
@@ -125,7 +144,27 @@ async function setup(inflate: { ms: number; mute?: boolean } = { ms: 0 }) {
     again.claims?.onResolved((r) => seen.resolved.push(r));
     return seen;
   };
-  return { clock, net, host, a, troubles, next, sees, shout, reload };
+  /** 핑이 오가게 두면서 `ms`를 보낸다 */
+  const pass = async (ms: number) => {
+    for (let left = ms; left > 0; left -= 2_000) {
+      clock.advance(Math.min(left, 2_000));
+      await flush();
+      await flush();
+    }
+  };
+  return {
+    clock,
+    net,
+    host,
+    a,
+    troubles,
+    states,
+    next,
+    sees,
+    shout,
+    reload,
+    pass,
+  };
 }
 
 describe("끊겼다 돌아온 참가자의 외침", () => {
@@ -228,6 +267,77 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     expect(t.troubles).toEqual([
       "방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.",
     ]);
+  });
+
+  it("끊었다 이은 방장이 지금 화면을 보내지 않아도, 그 뒤 외침을 빼면 짚는다", async () => {
+    const cheat: Cheat = { ms: 0 };
+    const t = await setup(cheat);
+    Object.assign(cheat, { mute: true, drop: "snapshot" });
+    t.net.disconnect("a");
+    await flush();
+    t.net.reconnect("a");
+    await until(() => t.states.at(-1) === "connected", "재입장");
+    t.a.claims?.claim({ button: targetOf(0) }, { rtMs: 250 });
+    await t.pass(6_000);
+    expect(t.troubles).toEqual([
+      "방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.",
+    ]);
+  });
+
+  it("끊었다 이은 방장이 지금 화면을 보내지 않아도, 그 뒤 시간까지 봐주지는 않는다", async () => {
+    const cheat: Cheat = { ms: 0 };
+    const t = await setup(cheat);
+    cheat.drop = "snapshot";
+    t.net.disconnect("a");
+    await flush();
+    t.net.reconnect("a");
+    await until(() => t.states.at(-1) === "connected", "재입장");
+    await t.pass(20_000);
+    Object.assign(cheat, { drop: undefined, ms: 3_000 });
+    t.next();
+    await t.sees(1);
+
+    await t.shout(1, 250);
+    expect(t.troubles).toEqual([INFLATED]);
+  });
+
+  it("끊긴 것을 모르는 정직한 방장이 지금 화면 없이 맞아 줘도, 앞 판과 다음 판의 외침에서 짚지 않는다", async () => {
+    const t = await setup({ ms: 0, unaware: true });
+    t.net.disconnect("a");
+    await flush();
+    // 이 판은 철수에게 끝내 오지 않는다
+    t.next();
+    t.clock.advance(3_000);
+    t.net.reconnect("a");
+    await until(() => t.states.at(-1) === "connected", "재입장");
+    // 첫 판을 본 지 9초(핑 셋 6초 + 끊긴 3초)
+    t.a.claims?.claim({ button: targetOf(0) }, { rtMs: 9_000 });
+    await t.pass(6_000);
+    t.next();
+    await t.sees(2);
+
+    expect(await t.shout(2, 250)).toBe(250);
+    expect(t.troubles).toEqual([]);
+  });
+
+  it("방장이 다시 맞아 주지 않으면 다시 연결하는 중으로 알리고, 외침을 보내지 않는다", async () => {
+    const cheat: Cheat = { ms: 0 };
+    const t = await setup(cheat);
+    cheat.drop = "welcome";
+    t.net.disconnect("a", true);
+    await flush();
+    t.net.reconnect("a");
+    await flush();
+    expect(t.states).toEqual(["reconnecting"]);
+    expect(
+      t.a.claims?.claim({ button: targetOf(0) }, { rtMs: 250 }),
+    ).toBeNull();
+    let left = false;
+    t.a.on("hostLeft", () => {
+      left = true;
+    });
+    t.clock.advance(60_000);
+    expect(left).toBe(true);
   });
 
   it("한 판을 오래 생각한 뒤 잠깐 끊겼으면 끊긴 만큼만 봐준다", async () => {

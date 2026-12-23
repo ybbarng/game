@@ -60,6 +60,19 @@ export interface ScreenArrival {
   losses: number;
 }
 
+/**
+ * 참가자가 본 방장과의 연결. 끊김(`lost`) → 방장이 다시 맞아 줌(`back`) → 첫 화면이 옴(`catching`) → 이어짐(`steady`)
+ *
+ * - `lost`: 청구를 보내지 않는다. 새로고침한 기기도 여기서 시작한다.
+ * - `back`: `at`부터 청구와 발표가 오간다. 끊긴 사이 나온 판은 아직 못 받았을 수 있다.
+ * - `catching`: `until`까지 오는 판은 놓친 것 묶음 뒤에서 기다렸을 수 있다.
+ */
+type HostLine =
+  | { state: "steady" }
+  | { state: "lost" }
+  | { state: "back"; at: number }
+  | { state: "catching"; back: number; until: number };
+
 /** 넣은 순서가 오래된 것부터 지워 크기를 맞춘다 */
 function trim<K>(items: Map<K, unknown> | Set<K>, max: number): void {
   while (items.size > max) {
@@ -96,11 +109,6 @@ export interface ClaimHubOptions<View> {
    * 이 통로가 처음 본 판까지의 "내 자리 청구"는 모름으로 보고 가짜 청구 이의를 내지 않는다
    */
   resumed?: boolean;
-  /**
-   * 참가자: 지금 방장과 이어져 있나(없으면 늘 이어진 것으로 본다). 끊긴 동안의 청구는 방장에게 가지 못하는데 다른
-   * 참가자에게만 닿으면 방장이 빠뜨린 것처럼 보이므로 아예 보내지 않는다
-   */
-  hostReachable?(): boolean;
   /** 청구 아이디 만들기(시험이 정한 값으로) */
   newId?(): string;
 }
@@ -149,13 +157,8 @@ export class ClaimHub<View = unknown> {
   private answeredAt: number | null = null;
   /** 참가자: 방장과 끊긴 횟수 */
   private losses = 0;
-  /**
-   * 참가자: 방장과 끊긴 뒤 아직 화면을 다시 받지 못했다. `from` 뒤에 나온 판만 놓쳤다(모르면 null). `back`은 방장이
-   * 다시 맞아 준 시각
-   */
-  private gap: { from: number | null; back: number | null } | null;
-  /** 참가자: 다시 이어진 뒤 첫 화면을 받았고, 그 뒤에 밀려 있던 판이 이어 온다 */
-  private catchUp: { back: number; until: number } | null = null;
+  /** 참가자: 방장과의 연결 */
+  private line: HostLine;
   private latest: number | null = null;
   /** 이 통로가 처음 본 판 번호(새로고침 뒤 "모름"의 경계) */
   private first: number | null = null;
@@ -199,7 +202,7 @@ export class ClaimHub<View = unknown> {
   constructor(options: ClaimHubOptions<View>) {
     this.options = options;
     this.resumed = options.resumed === true;
-    this.gap = this.resumed ? { from: null, back: null } : null;
+    this.line = { state: this.resumed ? "lost" : "steady" };
     this.rules = { ...CLAIM_RULES, ...(options.spec.rules ?? {}) };
     this.race = options.spec.race ?? null;
     options.transport.onMessage((message, from) => {
@@ -260,8 +263,7 @@ export class ClaimHub<View = unknown> {
    */
   hostLost(): void {
     this.losses++;
-    this.gap = { from: this.gap ? this.gap.from : this.caughtUpAt, back: null };
-    this.catchUp = null;
+    this.line = { state: "lost" };
     const me = this.options.mySeat();
     for (const entry of this.received.values())
       entry.excused ||=
@@ -272,7 +274,13 @@ export class ClaimHub<View = unknown> {
 
   /** 참가자: 끊겼던 방장이 나를 다시 맞았다. 이 뒤로 나온 판은 놓치지 않지만 놓친 것 묶음 뒤에서 기다린다 */
   hostBack(): void {
-    if (this.gap) this.gap.back ??= this.options.clock.now();
+    if (this.line.state === "lost")
+      this.line = { state: "back", at: this.options.clock.now() };
+  }
+
+  /** 참가자: 끊긴 뒤 방장의 지금 화면을 아직 받지 못했다 */
+  private get behind(): boolean {
+    return this.line.state === "lost" || this.line.state === "back";
   }
 
   /**
@@ -283,14 +291,18 @@ export class ClaimHub<View = unknown> {
     const at = this.options.clock.now();
     const seen = this.options.spec.stimulusOf(view);
     let late = 0;
-    if (this.gap) {
-      late = this.gap.from === null ? LATE_UNKNOWN : at - this.gap.from;
-      if (this.gap.back !== null) {
-        this.catchUp = { back: this.gap.back, until: at + CATCH_UP_MS };
-        this.gap = null;
-      }
-    } else if (this.catchUp && at <= this.catchUp.until)
-      late = at - this.catchUp.back;
+    if (this.behind)
+      late = this.caughtUpAt === null ? LATE_UNKNOWN : at - this.caughtUpAt;
+    else if (this.line.state === "catching") {
+      if (at <= this.line.until) late = at - this.line.back;
+      else this.line = { state: "steady" };
+    }
+    if (this.line.state === "back")
+      this.line = {
+        state: "catching",
+        back: this.line.at,
+        until: at + CATCH_UP_MS,
+      };
     this.arrivedSeen = Math.max(this.arrivedSeen ?? seen, seen);
     // 이 화면을 낸 때는 가장 이르면 `at - late`다. 그 뒤에 나온 판은 아직 오는 중일 수 있다.
     if (late !== LATE_UNKNOWN)
@@ -397,7 +409,8 @@ export class ClaimHub<View = unknown> {
     const seat = this.options.mySeat();
     const seen = extra.seen ?? this.latest;
     if (this.closed || seat === null || seen === null) return null;
-    if (this.options.hostReachable?.() === false) return null;
+    // 끊긴 동안의 청구는 방장에게 가지 못하는데 다른 참가자에게만 닿으면 방장이 빠뜨린 것처럼 보인다.
+    if (this.line.state === "lost") return null;
     if (!this.options.spec.isBody(body)) return null;
     const message: ClaimMessage = {
       v: 1,
@@ -450,7 +463,7 @@ export class ClaimHub<View = unknown> {
     this.shownAt.clear();
     this.lateBy.clear();
     this.arrivedSeen = null;
-    this.catchUp = null;
+    if (this.line.state === "catching") this.line = { state: "steady" };
     this.latest = null;
     this.first = null;
     this.seenIds.clear();
@@ -499,8 +512,9 @@ export class ClaimHub<View = unknown> {
       if (sent === undefined) return;
       if (this.options.role === "guest" && sender === 0) {
         this.answeredAt = Math.max(this.answeredAt ?? 0, sent);
-        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 판 번호가 맞을 때만 모두 받은 것으로 본다.
-        if (this.gap === null && m.at === this.arrivedSeen)
+        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 판 번호가 맞을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
+        // 지금 화면이 오지 않아도 마찬가지라, 방장이 화면을 미뤄 봐주는 시간을 늘리지 못한다.
+        if (m.at === this.arrivedSeen)
           this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, sent);
       }
       const list = this.rtts.get(from) ?? [];
@@ -561,7 +575,8 @@ export class ClaimHub<View = unknown> {
       claim,
       at: this.options.clock.now(),
       announced: false,
-      excused: this.gap !== null,
+      // 내 청구는 방장이 나를 다시 맞은 뒤에만 나가므로 방장이 발표해야 한다. 남의 청구는 끊긴 사이에 발표됐을 수 있다.
+      excused: from !== null && this.behind,
       cancel: null,
     };
     entry.cancel = this.options.clock.after(this.rules.graceMs, () => {
@@ -684,7 +699,7 @@ export class ClaimHub<View = unknown> {
     // 판 번호: 방장 화면은 내 화면보다 늦을 수 없다. 줄여 말하면 옛 판 청구를 받아 주려는 것이다.
     if (this.latest !== null) {
       // 끊긴 뒤 화면을 다시 받기 전이면 발표가 그 화면보다 먼저 올 수 있다
-      const strict = this.gap === null && (this.options.strictAt?.() ?? true);
+      const strict = !this.behind && (this.options.strictAt?.() ?? true);
       if (resolved.at < this.latest || (strict && resolved.at !== this.latest))
         this.raise(
           `${tag}:at`,
