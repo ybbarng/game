@@ -19,6 +19,13 @@ describe("방장이 싣는 번호", () => {
     expect(lobbyBotFields(kitOf(2), null)).toEqual({});
   });
 
+  it("두 번호의 수가 섞인 게임이면 단계를 빼고 섞였다고 싣는다(이 칸을 모르는 옛 화면도 맞춰 보지 않게)", () => {
+    expect(lobbyBotFields(kitOf(2), 1, true)).toEqual({
+      botPlan: 2,
+      botPlanMixed: true,
+    });
+  });
+
   it("번호가 없거나 모양이 틀리면 1로 읽는다(번호를 싣기 전 화면)", () => {
     expect(lobbyBotPlan({})).toBe(1);
     expect(lobbyBotPlan({ botPlan: 3 })).toBe(3);
@@ -57,6 +64,22 @@ describe("참가자가 컴퓨터 수를 맞춰 볼지", () => {
       "방장 화면의 컴퓨터가 내 화면보다 새 판(3, 내 화면 2)이라 컴퓨터 수는 확인하지 못했어요. 새로고침하면 다음 게임부터 확인해요.",
     );
   });
+
+  it.each([
+    [2, "다음 게임부터 확인해요."],
+    [3, "내 화면도 새로고침하면 다음 게임부터 확인해요."],
+    [1, "방장이 다시 새로고침하면 다음 게임부터 확인해요."],
+  ])(
+    "두 번호가 섞인 게임은 맞춰 보지 않고, 다음 게임에 필요한 새로고침을 알린다(방장 %i, 나 2)",
+    (botPlan, next) => {
+      const lobby = { botPlan, botPlanMixed: true } as const;
+      expect(botCheckFor(kitOf(2), lobby, true)).toEqual({
+        bot: null,
+        unchecked: `게임 중에 방장 화면의 컴퓨터가 다른 판으로 바뀌어 컴퓨터 수는 확인하지 못했어요. ${next}`,
+      });
+      expect(botCheckFor(kitOf(2), lobby, false).unchecked).toBeNull();
+    },
+  );
 
   it("컴퓨터가 한 수도 두지 않았으면 번호가 달라도 알릴 것이 없다", () => {
     expect(botCheckFor(kitOf(2), { botLevel: 1, botPlan: 3 }, false)).toEqual({

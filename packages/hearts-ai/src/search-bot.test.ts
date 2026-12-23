@@ -13,7 +13,8 @@ import {
 import { type Card, createRng } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import type { HeartsBot } from "./knowledge";
+import { type HeartsBot, moonThreat } from "./knowledge";
+import { heartsGuardBot, moonHopeful } from "./moon";
 import type { HeartsPersona } from "./persona";
 import { heartsNormalBot } from "./rule-bot";
 import {
@@ -328,8 +329,8 @@ describe("하트 고수: 문 슛", () => {
    * 끝에서 셋째 턴. 1번이 지금까지 ♠Q와 하트 8장을 혼자 먹었고 ♥9로 선을 잡았다.
    * 2·3번은 하트가 떨어졌으니 남은 ♥A·♥Q는 1번에게 있다. 내가 ♥2로 피하면 1번이 문 슛을 한다.
    */
-  it("남이 문 슛을 노리면 하트를 먹어 막는다", () => {
-    const view = playView({
+  const chased = () =>
+    playView({
       hand: ["HJ", "H2", "D2"],
       tricks: [
         [0, ["C2", "CA", "C3", "C4"]],
@@ -346,17 +347,100 @@ describe("하트 고수: 문 슛", () => {
       trick: [1, ["H9", "CJ", "S7"]],
       scores: [0, 0, 0, 0],
     });
-    const plan = planHeartsPlay(view, createRng(3), {
-      budget: frozen(8),
-      persona: EXACT,
-      moon: true,
-    });
-    expect(plan?.threat).toBe(1);
+
+  it.each([
+    ["다른 사람이 26점씩 받는 규칙", "others"],
+    ["문 슛 한 사람이 26점을 빼는 규칙", "self"],
+  ] as const)("%s: 남이 문 슛을 노리면 하트를 먹어 막는다", (_, moon) => {
+    const view = { ...chased(), rules: { ...rules, moon } };
+    expect(moonThreat(view)).toBe(1);
     const action = createHeartsSearchBot({
       worlds: 8,
       persona: EXACT,
     }).decide(view, createRng(3));
     expect(action).toMatchObject({ type: "play", card: "HJ" });
+    expect(heartsGuardBot.decide(view, createRng(3))).toMatchObject({
+      card: "HJ",
+    });
+  });
+
+  it("문 슛이 없는 규칙에서는 한 사람이 점수를 다 먹고 있어도 막지 않고 ♥2로 피한다", () => {
+    const view = {
+      ...chased(),
+      rules: { ...rules, moon: "off" } satisfies HeartsRules,
+    };
+    const action = createHeartsSearchBot({
+      worlds: 8,
+      persona: EXACT,
+    }).decide(view, createRng(3));
+    expect(action).toMatchObject({ type: "play", card: "H2" });
+    expect(heartsGuardBot.decide(view, createRng(3))).toMatchObject({
+      card: "H2",
+    });
+    expect(moonThreat(view)).toBeNull();
+  });
+
+  // ◆J(−10점) 옵션: 점수를 더한 값이 아니라 하트와 ♠Q를 누가 먹었는지로 본다.
+  const withJack = (tricks: [number, Card[]][], hand: Card[]) => {
+    const view = playView({
+      hand,
+      tricks,
+      trick: [1, ["D5", "D6", "D7"]],
+      scores: [0, 0, 0, 0],
+    });
+    const jack = { ...rules, jackOfDiamonds: true };
+    return {
+      ...view,
+      rules: jack,
+      takenPoints: [0, 1, 2, 3].map((s) =>
+        pointsOf(
+          view.tricks
+            .filter((t) => t.winner === s)
+            .flatMap((t) => t.plays.map((p) => p.card)),
+          jack,
+        ),
+      ),
+    };
+  };
+  const LOW: Card[] = ["C7", "C8", "C9", "D8", "D9", "S2", "S3", "S4"];
+
+  it("◆J 옵션: 다른 사람이 ◆J와 하트 하나를 먹었으면(−9점) 문 슛이 깨졌으니 막지 않는다", () => {
+    const view = withJack(
+      [
+        [0, ["C2", "CA", "C3", "C4"]],
+        [1, ["CK", "SQ", "C5", "C6"]],
+        [1, ["D3", "DJ", "H3", "D4"]],
+      ],
+      [...LOW, "S5", "S6"],
+    );
+    expect(view.takenPoints).toEqual([0, 13, -9, 0]);
+    expect(moonThreat(view)).toBeNull();
+  });
+
+  it("◆J 옵션: ♠Q를 먹은 사람이 ◆J까지 먹어 3점이어도 막는다", () => {
+    const view = withJack(
+      [
+        [0, ["C2", "CA", "C3", "C4"]],
+        [1, ["CK", "SQ", "C5", "C6"]],
+        [1, ["DA", "DJ", "D3", "D4"]],
+      ],
+      [...LOW, "S5", "S6"],
+    );
+    expect(view.takenPoints).toEqual([0, 3, 0, 0]);
+    expect(moonThreat(view)).toBe(1);
+  });
+
+  it("◆J 옵션: 남이 ◆J와 하트 하나를 먹었으면 내 패가 좋아도 문 슛을 노리지 않는다", () => {
+    const hand: Card[] = ["HA", "HK", "HQ", "HJ", "H5", "SA", "SK", "DA"];
+    const view = withJack(
+      [
+        [1, ["C2", "C3", "C4", "CA"]],
+        [0, ["D2", "DJ", "H3", "D3"]],
+      ],
+      [...hand, "S2", "S3", "S8"],
+    );
+    expect(view.takenPoints).toEqual([0, -9, 0, 0]);
+    expect(moonHopeful(view)).toBe(false);
   });
 });
 

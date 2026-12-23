@@ -30,6 +30,11 @@ export interface HostSaved {
   commitments: Commitment[];
   /** 이 방에서 몇 번째 게임인가(한 판 더). 첫 게임이면 없다 */
   gameNo?: number;
+  /**
+   * 이 게임의 컴퓨터 수를 둔 계획 판 번호(net/bot-plan.ts). 새로고침 사이에 번호가 바뀌어 두 번호의 수가 섞인
+   * 게임이면 null. 없으면 1(2026-12-23 전에 남긴 것)
+   */
+  botPlan?: number | null;
   match: {
     seed: number;
     resume: ResumeState<unknown, unknown>;
