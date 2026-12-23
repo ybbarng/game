@@ -163,10 +163,13 @@ test("원카드 배우기: 첫 단원을 끝내고, 깜빡한 컴퓨터를 잡�
   await holdClock(page);
   await page.getByRole("button", { name: "미션 시작" }).click();
   // 컴퓨터가 낼 때까지 시계를 감는다(`data-count`는 장수가 아니라 자리 번호다. 1번 자리가 컴퓨터).
-  const oneLeft = page.locator('[data-count="1"]', { hasText: /^1장$/ });
-  await fastForwardUntil(page, async () => (await oneLeft.count()) > 0, {
-    step: 50,
-  });
+  // 끝내 한 장이 되지 않으면 그때의 장수가 실패 글에 남는다
+  const botCount = page.locator('[data-count="1"]');
+  await expect(async () => {
+    const count = (await botCount.textContent())?.trim();
+    if (count !== "1장") await page.clock.fastForward(50);
+    expect(count).toBe("1장");
+  }).toPass({ intervals: [0], timeout: 30_000 });
   await slap(page);
   // 누름은 모으는 시간(150ms) 뒤 반응 시간 순으로 처리된다
   await fastForwardUntil(

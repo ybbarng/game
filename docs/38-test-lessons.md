@@ -376,6 +376,7 @@ CI 실패 기록(최근 실패 40번)에서 이 원인으로 볼 수 있는 것�
 - 멈추면 `requestAnimationFrame`도 멈춘다. 3D 첫 장은 멈추기 전에 기다린다(22절).
 - 같은 꼴 셋도 멈춤을 넣어 실패하는 것을 보고 고쳤다: 원카드 배우기의 잡힘 말풍선(`onecard-tutorial.spec.ts`), 체력바 대결에서 한 수에 이정표 둘을 지난 직후(`cube-party.spec.ts`), 대결 상대 칸의 톡(`cube-online.spec.ts`).
 - 멈춘 뒤에는 시간이 지나야 바뀌는 것을 `expect`만으로 기다리지 못한다. 대결이 시작되는 것이나 상대가 카드를 내는 것도 `fastForwardUntil`로 감아서 기다린다.
+- 큐브 화면 시험은 `page.clock.install()` 대신 `e2e/cube.ts` `installClock`을 쓴다. 섞기와 컴퓨터 계획은 워커가 실제 시간으로 만드는데, 기다리며 시계를 감으면 워커의 시간 상한(섞기 10초)이 먼저 지나 멀쩡한 워커를 버린다. `installClock`이 이 상한을 끈다. 컴퓨터와 대결을 멈춘 시계로 시작할 때는 `startRacePaused`를 쓴다.
 
 ## 남은 것
 
