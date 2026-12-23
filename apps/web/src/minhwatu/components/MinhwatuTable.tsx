@@ -26,12 +26,14 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useBarMission } from "@/hwatu/bar-mission";
 import {
   HwatuDeal,
   hwatuDealMs,
   useHwatuDealing,
   useHwatuFlights,
 } from "@/hwatu/card-fx";
+import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
@@ -41,7 +43,6 @@ import {
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
-  at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
   HwatuBoard,
@@ -64,6 +65,7 @@ import {
   type HwatuLayout,
   handStepFor,
   hwatuLayout,
+  pilesBeside,
 } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
@@ -314,6 +316,7 @@ export function MinhwatuTable({
   const clearNotice = useMinhwatu((s) => s.clearNotice);
   const name = useSeatName(view);
   const stage = useStageSize();
+  const barMission = useBarMission(mission);
   /** 터치로 겨눈 카드, 또는 같은 달 둘 중 고르기를 기다리는 카드 */
   const [selected, setSelected] = useState<string | null>(null);
   const [needTarget, setNeedTarget] = useState(false);
@@ -358,7 +361,7 @@ export function MinhwatuTable({
     <HwatuStage
       game="minhwatu"
       background={MINHWATU_BG}
-      mission={mission}
+      mission={barMission ? undefined : mission}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -376,6 +379,7 @@ export function MinhwatuTable({
     stage.height,
     n,
     Math.max(DEAL_SIZES[n as PlayerCount]?.hand ?? 7, view.hand.length),
+    { missionBar: barMission !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·바닥 고르기를 닫는다(두 번 내기 방지)
   const decision = sent.waiting ? null : view.decision;
@@ -577,6 +581,7 @@ export function MinhwatuTable({
         stacked={layout.orientation === "portrait"}
         title="← 민화투"
         onExit={onExit}
+        mission={barMission}
         online={online}
         mySeat={me}
         settings={
@@ -637,6 +642,7 @@ export function MinhwatuTable({
 
       <HwatuBoard
         rect={center}
+        oneLine={layout.oneLine}
         dim={over}
         footer={
           !over && (
@@ -661,6 +667,7 @@ export function MinhwatuTable({
       >
         <HwatuPiles
           layout={layout}
+          beside={pilesBeside(layout)}
           count={view.deckCount}
           pending={
             view.pending && {
@@ -680,6 +687,7 @@ export function MinhwatuTable({
           <HwatuFloor
             ids={view.floor}
             width={layout.floor}
+            gap={layout.floorGap}
             highlight={(id) => targets.includes(id)}
             {...(myPick || needTarget ? { onPick: onFloorPick } : {})}
           />
@@ -739,40 +747,39 @@ export function MinhwatuTable({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <div
-          className="absolute flex flex-wrap content-center items-center justify-center gap-2"
-          style={at(layout.actions)}
-        >
+        <HwatuActions rect={layout.actions}>
           {hint && (
-            <p className="w-full text-center text-amber-200 text-xs">
-              추천: {cardOf(hint).name}(바닥에 짝이 있어요)
+            <p className="w-full break-keep text-center text-amber-200 text-xs">
+              추천: {cardOf(hint).name}
+              <span className="group-data-narrow/act:hidden">
+                (바닥에 짝이 있어요)
+              </span>
             </p>
           )}
           {/* 겨눈 패를 내는 확정 단추(오목 「여기 두기」와 같은 꼴) */}
           {myPlay && selected && !needTarget && (
-            <button
-              type="button"
+            <HwatuAct
+              cell="confirm"
+              primary
               onClick={() => onAct(selected, false)}
-              className={HWATU_PRIMARY}
             >
               내기
-            </button>
+            </HwatuAct>
           )}
           {/* 그만하기는 다른 게임처럼 위쪽 막대 「설정」 메뉴 맨 아래에 둔다 */}
           {!over && !online && !mission && (
-            <button
-              type="button"
+            <HwatuAct
+              cell="undo"
               disabled={!canUndo}
               onClick={() => {
                 setSelected(null);
                 undo();
               }}
-              className={HWATU_SECONDARY}
             >
               무르기
-            </button>
+            </HwatuAct>
           )}
-        </div>
+        </HwatuActions>
       )}
 
       {/* 내 손패 */}

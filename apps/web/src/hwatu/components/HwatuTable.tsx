@@ -49,6 +49,7 @@ export function HwatuStage({
   /** `data-game` 값 */
   game: string;
   background: string;
+  /** 무대 위에 띠를 둘 미션. 띠를 위 막대에 두면(`useBarMission`) 주지 않는다 */
   mission?: MissionProps | undefined;
   stageRef: Ref<HTMLDivElement>;
   /** 손패 조작(`useHandControls`)처럼 무대에 붙일 이벤트 */
@@ -97,6 +98,7 @@ export function HwatuHud({
   title,
   onExit,
   info,
+  mission,
   online,
   mySeat,
   settings,
@@ -107,6 +109,8 @@ export function HwatuHud({
   title: string;
   onExit: () => void;
   info: ReactNode;
+  /** 판 정보 대신 막대에 둘 배우기 미션(`useBarMission`) */
+  mission?: MissionProps | undefined;
   online: boolean;
   mySeat: number;
   /** 오른쪽 끝 「설정」 단추(공통 `BoardSettingsButton`) */
@@ -141,17 +145,21 @@ export function HwatuHud({
           >
             {title}
           </button>
-          <span
-            data-hud-info
-            className={cn(
-              "truncate text-white/60 text-xs",
-              stacked
-                ? "max-w-full leading-[14px] max-[359px]:text-[11px] max-[359px]:leading-[14px] max-[359px]:tracking-tighter"
-                : "ml-auto min-w-0 text-right",
-            )}
-          >
-            {info}
-          </span>
+          {mission ? (
+            <MissionOverlay mission={mission} top={8} inline />
+          ) : (
+            <span
+              data-hud-info
+              className={cn(
+                "truncate text-white/60 text-xs",
+                stacked
+                  ? "max-w-full leading-[14px] max-[359px]:text-[11px] max-[359px]:leading-[14px] max-[359px]:tracking-tighter"
+                  : "ml-auto min-w-0 text-right",
+              )}
+            >
+              {info}
+            </span>
+          )}
         </div>
         {online && (
           <button
@@ -197,6 +205,7 @@ export function HwatuHud({
  */
 export function HwatuBoard({
   rect,
+  oneLine,
   dim,
   children,
   footer,
@@ -204,6 +213,8 @@ export function HwatuBoard({
   label = "판",
 }: {
   rect: Rect;
+  /** 판 아래쪽 글을 한 줄에 나란히 둔다(`HwatuLayout.oneLine`). 상태 줄은 다 보이고 지난 걸음이 줄어든다 */
+  oneLine: boolean;
   dim: boolean;
   children: ReactNode;
   footer?: ReactNode;
@@ -218,14 +229,22 @@ export function HwatuBoard({
     >
       <div
         className={cn(
-          "flex h-full items-center gap-3 px-3 pt-2 pb-12 transition-opacity",
+          "flex h-full items-center gap-3 px-3 transition-opacity",
+          oneLine ? "pt-1 pb-6" : "pt-2 pb-12",
           dim && "opacity-25",
         )}
       >
         {children}
       </div>
       {footer && (
-        <div className="absolute inset-x-2 bottom-1 flex flex-col items-center text-sm">
+        <div
+          className={cn(
+            "absolute flex items-center text-sm",
+            oneLine
+              ? "inset-x-4 bottom-0.5 justify-center gap-3 [&>div]:shrink-0 [&_[role=status]]:min-h-5"
+              : "inset-x-2 bottom-1 flex-col",
+          )}
+        >
           {footer}
         </div>
       )}

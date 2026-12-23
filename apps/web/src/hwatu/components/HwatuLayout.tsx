@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 import { capturedFit } from "@/hwatu/plate-plan";
-import { type HwatuLayout, pilesBeside } from "@/hwatu/table-layout";
+import type { HwatuLayout } from "@/hwatu/table-layout";
 import { cn } from "@/lib/cn";
 
 import { HwatuCardView } from "./HwatuCard";
@@ -115,6 +115,7 @@ export function HwatuFloor({
   highlight,
   onPick,
   width = 48,
+  gap = 8,
 }: {
   ids: readonly string[];
   /** 강조할 카드(짝이 맞는 바닥 카드) */
@@ -122,6 +123,8 @@ export function HwatuFloor({
   /** 바닥 카드를 고른다(같은 달이 둘일 때 어느 것을 먹을지) */
   onPick?: (id: string) => void;
   width?: number;
+  /** 묶음 사이(판은 `HwatuLayout.floorGap`) */
+  gap?: number;
 }) {
   const groups = [...groupByMonth(ids).entries()];
   const overlap = Math.round(width * 0.45);
@@ -130,8 +133,7 @@ export function HwatuFloor({
       aria-label="바닥"
       data-flip-zone="floor"
       className="flex flex-wrap items-start justify-center"
-      // 눕힌 휴대폰의 작은 카드는 묶음 사이도 좁혀야 열두 묶음이 한 줄에 든다
-      style={{ gap: Math.max(4, Math.min(8, width * 0.1)) }}
+      style={{ gap }}
     >
       {groups.length === 0 && (
         <p className="py-6 text-sm text-white/50">바닥이 비었어요.</p>
@@ -171,12 +173,15 @@ export function HwatuFloor({
  */
 export function HwatuPiles({
   layout,
+  beside,
   count,
   pending,
   note,
   hidden = false,
 }: {
   layout: HwatuLayout;
+  /** 둘을 나란히 놓는다(`pilesBeside`) */
+  beside: boolean;
   count: number;
   /** `flip`은 더미에서 날아와 이 자리에 앉는 연출의 이름(`HwatuCardView`) */
   pending?: { id: string; label: string; flip?: string } | null | undefined;
@@ -185,7 +190,6 @@ export function HwatuPiles({
   /** 나눠 주는 연출 동안 자리만 지킨다 */
   hidden?: boolean;
 }) {
-  const beside = pilesBeside(layout);
   return (
     <div
       className={cn(
@@ -242,19 +246,36 @@ export function HwatuDeck({
           style={{ width, height: cardHeight(HWATU_SHAPE, width) }}
         />
       )}
-      <span
-        className={cn(
-          "tabular-nums",
-          countOnCard
-            ? "absolute inset-x-0 bottom-0 whitespace-nowrap rounded-b-md bg-black/75 text-center text-white leading-3.5"
-            : "text-white/70 text-xs",
-        )}
-        // 폭 24px 카드에서도 「20장」 옆이 15% 넘게 남는다
-        style={countOnCard ? { fontSize: width < 27 ? 9 : 10 } : undefined}
-      >
-        {count}장
-      </span>
+      {countOnCard ? (
+        <CountOnCard count={count} width={width} />
+      ) : (
+        <span className="text-white/70 text-xs tabular-nums">{count}장</span>
+      )}
     </div>
+  );
+}
+
+/** 낮은 판에서 장수를 더미 카드 아래쪽에 겹쳐 적는다. `relative`인 카드 자리 안에 둔다 */
+export function CountOnCard({
+  count,
+  width,
+  label,
+}: {
+  count: number;
+  /** 카드 폭 */
+  width: number;
+  /** 화면 읽기에만 남기는 더미 이름 */
+  label?: string;
+}) {
+  return (
+    <span
+      className="absolute inset-x-0 bottom-0 whitespace-nowrap rounded-b-md bg-black/75 text-center text-white tabular-nums leading-3.5"
+      // 폭 24px 카드에서도 「20장」 옆이 15% 넘게 남는다
+      style={{ fontSize: width < 27 ? 9 : 10 }}
+    >
+      {label && <span className="sr-only">{label}</span>}
+      {count}장
+    </span>
   );
 }
 

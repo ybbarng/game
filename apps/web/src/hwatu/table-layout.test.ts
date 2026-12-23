@@ -8,6 +8,8 @@ import {
   endBoxRect,
   handStepFor,
   hwatuLayout,
+  PILE_MIN_W,
+  PPUK_ROOM,
   pilesBeside,
   rowStep,
 } from "./table-layout";
@@ -36,22 +38,25 @@ describe("나이롱뽕 자리 판의 카드 줄", () => {
 });
 
 describe("작은 휴대폰의 판 끝 결과 상자", () => {
-  // 나이롱뽕 넷(320×568 판 높이 157px), 맞고(740×360 판 높이 113px)
+  // 나이롱뽕 넷(320×568 판 높이 157px)
   const nyrong = hwatuLayout(320, 568, 4, 6, { compact: true });
-  const matgo = hwatuLayout(740, 360, 2, 10, { compact: false });
 
   it("판이 결과와 단추를 담지 못할 만큼 낮으면 내 자리 판을 덮고, 손패는 남긴다", () => {
-    for (const [layout, height, needs] of [
-      [nyrong, 568, 160],
-      [matgo, 360, 110],
-    ] as const) {
-      const box = endBoxRect(layout, height);
-      const handTop = Math.min(
-        ...layout.hand.slots.map((s) => s.y - layout.hand.card.h / 2),
-      );
-      expect(box.h).toBeGreaterThanOrEqual(needs);
-      expect(box.y + box.h).toBeLessThanOrEqual(handTop);
-    }
+    const box = endBoxRect(nyrong, 568);
+    const handTop = Math.min(
+      ...nyrong.hand.slots.map((s) => s.y - nyrong.hand.card.h / 2),
+    );
+    expect(box.h).toBeGreaterThanOrEqual(160);
+    expect(box.y + box.h).toBeLessThanOrEqual(handTop);
+  });
+
+  it("눕힌 568×320 맞고는 판(80px)에 들지 않아, 자리 판과 단추 칸 사이로 손패 줄까지 넓힌다", () => {
+    const matgo = hwatuLayout(568, 320, 2, 10);
+    const box = endBoxRect(matgo, 320);
+    expect(matgo.center.h).toBeLessThan(110);
+    expect(box.h).toBeGreaterThanOrEqual(160);
+    for (const r of [matgo.myPlate, matgo.actions as Rect])
+      expect(rectsOverlap(box, r)).toBe(false);
   });
 
   it("중간에 끝낸 판은 손패까지 덮는다", () => {
@@ -141,9 +146,9 @@ describe("눕힌 휴대폰의 고스톱·민화투 판", () => {
     (w, h, players, hand) => {
       const layout = hwatuLayout(w, h, players, hand);
       expect(layout.center.w).toBe(layout.table.w);
-      // 아래 52px는 글 두 줄 자리(`hwatuLayout`의 바닥 카드 크기 셈과 같다)
-      expect(layout.center.h).toBeGreaterThanOrEqual(
-        cardHeight(HWATU_SHAPE, layout.floor) + 52,
+      expect(layout.oneLine).toBe(false);
+      expect(layout.cardRoom + 4).toBeGreaterThanOrEqual(
+        cardHeight(HWATU_SHAPE, layout.floor),
       );
       const plates = layout.seats.slice(1).map((s) => s.plate);
       for (const [i, a] of plates.entries())
@@ -165,7 +170,85 @@ describe("더미와 고를 카드", () => {
     [390, 844, false],
     [1280, 720, false],
   ])("고스톱 세 명 %i×%i: 나란히 놓기 %s", (w, h, beside) => {
-    expect(pilesBeside(hwatuLayout(w, h, 3, 7))).toBe(beside);
+    expect(pilesBeside(hwatuLayout(w, h, 3, 7), PPUK_ROOM)).toBe(beside);
+  });
+
+  // 뻑 글이 없는 민화투는 그 몫을 빼지 않는다
+  it.each([
+    [412, 839, 4, 5],
+    [360, 640, 2, 10],
+    [360, 640, 3, 7],
+    [375, 667, 2, 10],
+    [375, 667, 3, 7],
+  ])(
+    "민화투 %i×%i %i명(손패 %i장): 더미 아래에 쌓는다",
+    (w, h, players, hand) => {
+      expect(pilesBeside(hwatuLayout(w, h, players, hand))).toBe(false);
+    },
+  );
+});
+
+describe("바닥 묶음 사이", () => {
+  it.each([
+    [667, 375, 4],
+    [844, 390, 4.7],
+    [320, 568, 4],
+    // 8px씩 띄우면 다섯 묶음씩 세 줄이 되어 글을 덮는다
+    [375, 667, 4.2],
+    [390, 844, 8],
+    [1280, 720, 8],
+  ])("맞고 %i×%i: %fpx", (w, h, gap) => {
+    expect(hwatuLayout(w, h, 2, 10).floorGap).toBeCloseTo(gap, 1);
+  });
+});
+
+describe("눕힌 휴대폰의 배우기 미션 판", () => {
+  it.each([
+    [568, 320],
+    [667, 375],
+    [740, 360],
+  ])("%i×%i: 막대에 띠를 두어도 바닥 카드 한 줄과 글이 든다", (w, h) => {
+    for (const [players, hand] of [
+      [2, 10],
+      [3, 7],
+    ] as const) {
+      const layout = hwatuLayout(w, h, players, hand, { missionBar: true });
+      expect(layout.hud.h).toBe(42);
+      expect(layout.cardRoom + 4).toBeGreaterThanOrEqual(
+        cardHeight(HWATU_SHAPE, layout.floor),
+      );
+    }
+  });
+});
+
+describe("눕힌 휴대폰의 나이롱뽕 판", () => {
+  it.each([
+    [568, 320, 4, 101],
+    [640, 360, 2, 134],
+    [640, 360, 4, 134],
+    [667, 375, 2, 143],
+  ])("%i×%i %i명: 바닥 높이 %ipx", (w, h, players, floorH) => {
+    const layout = hwatuLayout(w, h, players, 6, { compact: true });
+    expect(Math.round(layout.center.h)).toBe(floorH);
+    // 버린 패 한 장이 가장 작은 폭으로 든다
+    expect(layout.cardRoom).toBeGreaterThanOrEqual(
+      cardHeight(HWATU_SHAPE, PILE_MIN_W),
+    );
+  });
+});
+
+describe("단추 칸", () => {
+  it("모든 휴대폰에서 40px 단추 두 줄이 든다", () => {
+    for (const [w, h] of [
+      [320, 568],
+      [360, 640],
+      [568, 320],
+      [667, 375],
+    ] as const)
+      for (const compact of [false, true]) {
+        const layout = hwatuLayout(w, h, 2, compact ? 6 : 10, { compact });
+        expect(layout.actions?.h, `${w}×${h}`).toBeGreaterThanOrEqual(84);
+      }
   });
 });
 

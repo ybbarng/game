@@ -100,6 +100,8 @@ export const MY_PLATE_LOW_H = 30;
 const MY_PLATE_LOWEST_H = 26;
 /** 눕힌 휴대폰의 화투 판에서 손패 옆에 두는 내 자리 판의 가장 좁은 폭. 320px 화면의 네 명 자리 판(96px)과 같다 */
 const BESIDE_MIN_W = 96;
+/** 단추 칸의 가장 낮은 높이. 좁은 칸에서 40px 단추 두 줄과 사이 4px(`HwatuActions`)이 든다 */
+const ACTIONS_MIN_H = 84;
 /** 이 폭보다 좁으면 이름 옆에 「프렌드」·「선」이 함께 들지 않아 자리 판이 「주공」·「프렌드」를 제 줄에 둔다 */
 const PLATE_INLINE_TAG_W = 118;
 /** 점수 카드 그림(16px)까지 드는 높이: 세 줄인 넓은 판(내 판 포함) */
@@ -148,6 +150,11 @@ const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
+/** 눕힌 휴대폰처럼 낮은 가로 화면인가. 화면이 낮아 바닥·단추 자리를 따로 셈한다(화투 판) */
+export function lowLandscape(width: number, height: number): boolean {
+  return width >= height && height <= 600;
+}
+
 export function rectsOverlap(a: Rect, b: Rect): boolean {
   return (
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -164,7 +171,7 @@ function handLayout(
   portrait: boolean,
   ratio: number,
   share: { landscape: number; portrait: number },
-  /** 좁아도 두 줄로 나누지 않는다(`HwatuHand`는 늘 한 줄로 그린다) */
+  /** 좁아도 두 줄로 나누지 않는다(화투 판은 손패를 한 줄로 그린다, `handStepFor`) */
   oneRow: boolean,
 ) {
   const usableW = W - 2 * g;
@@ -459,19 +466,27 @@ function floorLayout(p: {
   let actions: Rect;
   let bottom = table.y + table.h;
   // 눕힌 휴대폰은 낮아서, 손패 위에 두면 바닥이 남지 않는다. 좁은 자리 판의 글이 드는 폭까지는 손패 옆에 둔다
-  const low = !p.portrait && H <= 600;
+  const low = lowLandscape(W, H);
   if (side >= Math.min(plate.w, low ? BESIDE_MIN_W : 200)) {
     const w = Math.min(side, plate.w);
     const h = Math.min(handH, Math.max(plate.h, handH * 0.8));
     myPlate = { x: g, y: H - g - h, w, h };
-    actions = { x: W - g - w, y: H - g - h, w, h };
+    // 폭이 좁아 단추가 두 줄이 되므로 손패 줄 높이를 다 쓴다
+    const actionsH = low ? handH : h;
+    actions = { x: W - g - w, y: H - g - actionsH, w, h: actionsH };
   } else {
     const h = plate.h;
-    const y = table.y + table.h - h;
+    const actionsH = Math.max(h, ACTIONS_MIN_H);
+    const end = table.y + table.h;
     const w = Math.round((table.w - g) * 0.62);
-    myPlate = { x: table.x, y, w, h };
-    actions = { x: table.x + w + g, y, w: table.w - w - g, h };
-    bottom = y - g / 2;
+    myPlate = { x: table.x, y: end - h, w, h };
+    actions = {
+      x: table.x + w + g,
+      y: end - actionsH,
+      w: table.w - w - g,
+      h: actionsH,
+    };
+    bottom = actions.y - g / 2;
   }
 
   const others = seats.slice(1).map((s) => s.plate);
