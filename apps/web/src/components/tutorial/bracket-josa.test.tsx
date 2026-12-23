@@ -548,7 +548,10 @@ const allScreens: Record<string, string> = import.meta.glob(
 function rawSymbolTexts(src: string): string[] {
   const rest = src.replace(/<KeepJosaTree>[\s\S]*?<\/KeepJosaTree>/g, "");
   return sourceTexts(rest)
-    .filter(({ start }) => /[>}?:]\s*["`]?$/.test(rest.slice(0, start)))
+    .filter(({ start }) =>
+      // JSX 글, `{"…"}`, `{a ? "…" : "…"}`, `{a && "…"}`, `{a || "…"}`, `{a ?? "…"}`(괄호로 감싼 것까지)
+      /(?:[>}?:{]|&&|\|\|)\s*\(?\s*["'`]?$/.test(rest.slice(0, start)),
+    )
     .filter(
       // `sourceTexts`는 템플릿의 `${…}` 자리를 「○」로 바꾼다. 값이 올 자리라 기호로 보지 않는다
       ({ text, key }) =>
@@ -564,6 +567,11 @@ describe("화면에 바로 적은 글: 기호 뒤에 한글이 붙으면 묶음�
         '<p><span>금지 자리를 ×로 보이기</span>{me ? "★는 내 등록증" : ""}</p>',
       ),
     ).toEqual(["금지 자리를 ×로 보이기", "★는 내 등록증"]);
+    expect(
+      rawSymbolTexts(
+        `<p>{me && "★는 등록증"}{"×로 보이기"}{me && ("✓예요")}{name ?? '△는 이름'}</p>`,
+      ),
+    ).toEqual(["★는 등록증", "×로 보이기", "✓예요", "△는 이름"]);
     expect(
       rawSymbolTexts(
         '<p><RichText text="×로" /><KeepJosaTree>{me ? "★는" : ""}</KeepJosaTree></p>',

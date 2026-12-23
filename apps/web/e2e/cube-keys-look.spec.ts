@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { goStep, inputReady, no3d, PAGES, presetCurrentSize } from "./cube";
 import { expect, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 키 그림 모양(2026-11-05, docs/47 4-5). 면 돌리기는 칸 바탕에 면 색을 옅게(선 없음), x·y·z는 무채색 칸에 축 면 색
@@ -168,7 +169,8 @@ for (const scheme of ["highContrast", "colorblind"] as const) {
 
 /**
  * 칸 글(수 이름·낱말)이 칸 밖으로 나가거나 왼쪽 위 키 글자와 겹치는 칸. `checked`는 글이 있는 칸 수.
- * 글자 상자는 글자보다 위아래로 넓어, 겹침은 3px 넘게 들어간 것만 센다
+ * 글자 상자는 글자보다 위아래로 넓어, 겹침은 1px 넘게 들어간 것만 센다. 한글 낱말은 글꼴이 넓은 기기에서도 갈리지 않게
+ * 칸 안쪽 폭의 15% 넘게 남아야 한다
  */
 function keyLabelProblems(
   keys: Locator,
@@ -201,11 +203,20 @@ function keyLabelProblems(
             (c) =>
               r.left < c.right - 1 &&
               c.left < r.right - 1 &&
-              r.top < c.bottom - 3 &&
-              c.top < r.bottom - 3,
+              r.top < c.bottom - 1 &&
+              c.top < r.bottom - 1,
           )
         )
           bad.push(`${label.textContent}: 키 글자와 겹침`);
+      }
+      const text = label.firstChild as Text;
+      for (const m of text.data.matchAll(/\S*[가-힣]\S*/g)) {
+        const r = document.createRange();
+        r.setStart(text, m.index);
+        r.setEnd(text, m.index + m[0].length);
+        const slack = 1 - r.getBoundingClientRect().width / cell.clientWidth;
+        if (slack < 0.15)
+          bad.push(`${m[0]}: 남는 폭 ${Math.round(slack * 100)}%`);
       }
     }
     return { checked, bad };
@@ -217,6 +228,9 @@ async function expectLabelsFit(keys: Locator): Promise<void> {
   const { checked, bad } = await keyLabelProblems(keys);
   expect(checked).toBeGreaterThan(10);
   expect(bad).toEqual([]);
+  const words = await brokenWords(keys.locator("[data-key-label]"));
+  expect(words.checked).toBe(checked);
+  expect(words.broken).toEqual([]);
 }
 
 test("좁은 휴대폰의 키 그림: 칸 글이 칸 밖으로 나가거나 키 글자와 겹치지 않는다", {
@@ -233,6 +247,10 @@ test("좁은 휴대폰의 키 그림: 칸 글이 칸 밖으로 나가거나 키 
     const keys = page.locator("[data-cube-keys]");
     // 고른 치는 방법은 남아서, 두 번째 폭에서는 이미 키 그림이다
     if (width === 320) await page.locator("[data-cube-input-toggle]").click();
+    // 7×7에만 있는 키
+    await expect(
+      keys.locator('[data-key="Digit6"] [data-key-label]'),
+    ).toHaveText("6번째 층");
     await expectLabelsFit(keys);
     // Shift 층은 「Rw'」처럼 긴 이름이 줄마다 있다
     await page.locator('[data-key-mod="shift"]').click();

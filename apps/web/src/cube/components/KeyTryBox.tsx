@@ -44,7 +44,8 @@ export function KeyTryBox() {
   const target = TARGETS[at];
   return (
     <div
-      className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 max-[359px]:px-1.5"
+      // 좁은 휴대폰에서는 감싼 쪽 상자의 안쪽 여백까지 써서 키를 넓힌다(「2번째」가 글꼴이 넓은 기기에서도 한 줄에 들게)
+      className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 max-[359px]:-mx-3 max-[359px]:px-1"
       data-intro-try={target ?? "done"}
     >
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
