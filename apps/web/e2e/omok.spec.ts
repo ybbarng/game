@@ -516,8 +516,9 @@ test(
 
     // 남은 2분 40초 + 초읽기 30초×3을 넘기면 시간패
     await page.clock.runFor(250_001);
-    await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
+    // 결과 띠는 2.6초만 떠 먼저 본다
     await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
     await page.screenshot({ path: info.outputPath("omok-time.png") });
   },
 );

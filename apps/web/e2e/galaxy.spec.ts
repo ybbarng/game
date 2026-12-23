@@ -169,9 +169,10 @@ test("은하 한 바퀴: 게임 목록에서 들어가 굴리고 사다가 기�
     await untilMyRoll(page);
     await resign(page);
   }
+  // 결과 띠는 2.6초만 떠 먼저 본다
+  await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(over(page)).toBeVisible();
   await expect(status(page)).toHaveText(/기권|등/);
-  await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(page.locator("[data-standings]")).toBeVisible();
   expect(await noOverflow(page)).toBe(false);
   await page.screenshot({ path: info.outputPath("galaxy-end.png") });

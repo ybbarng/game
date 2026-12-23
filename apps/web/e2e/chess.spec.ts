@@ -170,8 +170,9 @@ test("체스: 게임 목록에서 들어가 두다가 이어하고, 무르고 �
   await expect(page.getByRole("status")).toContainText("내 차례");
   await page.getByRole("button", { name: "기권" }).click();
   await page.getByRole("button", { name: "기권하기" }).click();
-  await expect(page.getByRole("status")).toHaveText("기권했어요.");
+  // 결과 띠는 2.6초만 떠 먼저 본다
   await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("기권했어요.");
   await page.screenshot({ path: info.outputPath("chess-end.png") });
   expect(errors).toEqual([]);
 });

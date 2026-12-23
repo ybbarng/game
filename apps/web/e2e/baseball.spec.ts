@@ -364,8 +364,9 @@ test(
         status(page).filter({ hasText: /내 차례|맞혔어요/ }),
       ).toBeVisible({ timeout: 10_000 });
     }
-    await expect(status(page)).toContainText("번 만에 맞혔어요!");
+    // 결과 띠는 2.6초만 떠 먼저 본다
     await expect(page.locator('[data-result-banner="win"]')).toBeVisible();
+    await expect(status(page)).toContainText("번 만에 맞혔어요!");
     await page.screenshot({ path: info.outputPath("baseball-puzzle.png") });
   },
 );

@@ -230,9 +230,10 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
     }
     await pickTarget(page, touch);
   }
+  // 결과 띠는 2.6초만 떠 먼저 본다
+  await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(over(page)).toBeVisible();
   await expect(status(page)).toHaveText(/이겼|먼저 말을 모두|기권/);
-  await expect(page.locator("[data-result-banner]")).toBeVisible();
   await page.screenshot({ path: info.outputPath("yut-end.png") });
 
   // 다 끝난 게임은 이어하기에 남지 않는다.
