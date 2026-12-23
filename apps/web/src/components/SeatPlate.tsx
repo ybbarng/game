@@ -32,6 +32,8 @@ interface SeatPlateProps {
   offline?: boolean;
   /** 멘탈 포커 판: 컴퓨터가 대신할 수 없어 돌아오기를 기다린다 */
   waiting?: boolean;
+  /** 게임이 끝났다: 연결이 끊긴 사람을 기다리지도 대신하지도 않는다 */
+  ended?: boolean;
   /** 내 기기가 이 자리의 부정을 찾았다 */
   accused?: boolean;
   bubble?: string | null;
@@ -126,6 +128,7 @@ export function SeatPlate(props: SeatPlateProps) {
       accused={props.accused ?? false}
       offline={props.offline ?? false}
       waiting={props.waiting ?? false}
+      ended={props.ended ?? false}
       bubble={props.bubble ?? null}
       bubbleDim={props.bubbleDim ?? false}
       {...(props.label ? { label: props.label } : {})}
@@ -276,6 +279,7 @@ interface SeatPlateFrameProps {
   accused?: boolean;
   offline?: boolean;
   waiting?: boolean;
+  ended?: boolean;
   bubble?: string | null;
   bubbleDim?: boolean;
   children: ReactNode;
@@ -338,15 +342,19 @@ export function SeatPlateFrame(props: SeatPlateFrameProps) {
             rect={rect}
             className="-top-2 -translate-y-full rounded-full bg-rose-600 px-2 py-0.5 font-semibold text-[10px]"
             title={
-              props.waiting
-                ? "연결이 끊겼어요. 이 사람 카드는 이 사람만 열 수 있어 돌아오기를 기다려요."
-                : "연결이 끊겨 컴퓨터가 대신 둬요."
+              props.ended
+                ? "연결이 끊겼어요."
+                : props.waiting
+                  ? "연결이 끊겼어요. 이 사람 카드는 이 사람만 열 수 있어 돌아오기를 기다려요."
+                  : "연결이 끊겨 컴퓨터가 대신 둬요."
             }
           >
             {props.offlineLabel ??
-              (props.waiting
-                ? "연결 끊김 · 기다리는 중"
-                : "연결 끊김 · 컴퓨터가 대신")}
+              (props.ended
+                ? "연결 끊김"
+                : props.waiting
+                  ? "연결 끊김 · 기다리는 중"
+                  : "연결 끊김 · 컴퓨터가 대신")}
           </PlateTag>
         )
       )}

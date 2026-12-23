@@ -154,6 +154,7 @@ export class FairCoordinator {
 
   /** 엔진 사건을 받는다. `view`는 사건 뒤의 공개 정보 */
   handle(events: readonly GameEvent[], view: PublicView): void {
+    if (events.some((e) => e.type === "gameOver")) this.gameOver();
     if (this.halted) return;
     const redealt = events.some((e) => e.type === "redealtForDead");
     for (const event of events) {
@@ -254,7 +255,21 @@ export class FairCoordinator {
     return () => this.busyListeners.delete(listener);
   }
 
+  private over = false;
+  /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
+  private gameOver(): void {
+    this.over = true;
+    this.updateBusy();
+  }
+
   private updateBusy(): void {
+    const reason = this.over ? null : this.busyReason();
+    if (reason === this.busy) return;
+    this.busy = reason;
+    for (const l of this.busyListeners) l(reason);
+  }
+
+  private busyReason(): BusyReason | null {
     const me = this.device.id;
     const mine = this.device.myCards(this.deal);
     const initial = this.tokenDeals.get(this.deal)?.owners;
@@ -285,9 +300,7 @@ export class FairCoordinator {
           ? "redeal"
           : "wait";
     }
-    if (reason === this.busy) return;
-    this.busy = reason;
-    for (const l of this.busyListeners) l(reason);
+    return reason;
   }
 
   private giveSlots(slots: readonly number[], seat: number): void {
@@ -483,6 +496,22 @@ export function whenRevealedOpened(
       resolve(ok);
     };
   });
+}
+
+/**
+ * 화면의 자리 표를 바꿀 카드: 내가 연 카드, 판이 다 열렸으면 모든 자리의 카드. 마이티 끝 화면에는 주공이 버린 카드도
+ * 실려(엔진 `viewOf`), 다른 자리는 판이 열려야 그 카드를 안다
+ */
+export function seatCards(
+  coordinator: {
+    readonly openedDeals: ReadonlyMap<number, ReadonlyMap<number, Card>>;
+  },
+  device: FairDevice,
+  deal: number,
+): ReadonlyMap<number, Card> {
+  const mine = device.myCards(deal);
+  const opened = coordinator.openedDeals.get(deal);
+  return opened ? new Map([...mine, ...opened]) : mine;
 }
 
 /** 판 하나의 실제 패(진짜 카드로 다시 계산할 때). 아직 다 열지 못했으면 null */

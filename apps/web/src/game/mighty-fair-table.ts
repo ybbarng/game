@@ -4,6 +4,7 @@ import {
   FairHostTable,
   hiddenFriend,
   type OwnAnswers,
+  quitMidRoundView,
   type RoundDeal,
   realAction,
   type SeenFriendView,
@@ -17,6 +18,7 @@ import {
   type PlayerView,
   type PresetDeal,
   type RuleSet,
+  step,
   viewOf,
 } from "@game/mighty-engine";
 
@@ -58,9 +60,16 @@ export function mightyReplay(own?: OwnAnswers): FairReplayGame {
       );
       return hidden ? { ok: false, ...hidden } : checked;
     },
-    viewOf: (state, seat) => viewOf(state as MatchState, seat),
+    viewOf: (state, seat) =>
+      quitMidRoundView(viewOf(state as MatchState, seat)),
     realAction: (action, cards) =>
       realAction(action as Action, cards as ReadonlyMap<number, Card>),
+    accepts: (state, seat, action, cards) =>
+      step(
+        state as MatchState,
+        seat,
+        realAction(action as Action, cards as ReadonlyMap<number, Card>),
+      ).ok,
     annotate: (view, action) =>
       mightyKit.annotateBotAction
         ? mightyKit.annotateBotAction(view as PlayerView, action as Action)

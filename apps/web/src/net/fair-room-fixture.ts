@@ -151,11 +151,54 @@ export type Cheat = (view: PlayerView, key: string) => Action | null;
  * 방장이 주공이 된다. 판의 패는 시험 난수원으로 정해져 운은 없지만, 모두 포기·딜미스로 다시 나누는 판은 멘탈 포커로
  * 다시 섞어 비싸고 공약 걸음도 길어 진행 논리 시험에는 필요 없다
  */
-export const hostBidsTop: Cheat = (view, key) => {
-  if (key !== "host" || view.decision?.kind !== "election") return null;
-  const top = view.decision.bids.at(-1);
-  return top ? { type: "bid", goal: top } : null;
-};
+export const hostBidsTop: Cheat = bidsTop("host");
+
+/** 이 자리(`host`, `g0` …)가 공약을 가장 높게 걸어 주공이 된다 */
+export function bidsTop(who: string): Cheat {
+  return (view, key) => {
+    if (key !== who || view.decision?.kind !== "election") return null;
+    const top = view.decision.bids.at(-1);
+    return top ? { type: "bid", goal: top } : null;
+  };
+}
+
+/**
+ * 사람 자리(방장·참가자)를 컴퓨터처럼 `done`까지 둔다. 판 끝의 「다음 판」(continue)은 누르지 않는다(판 끝에서
+ * 멈춰 그만두는 시험). `declarer`가 공약을 가장 높게 걸어 모두 포기로 다시 섞는 판이 없게 한다
+ */
+export async function playUntil(
+  host: HostRoom,
+  guests: GuestRoom[],
+  done: () => boolean,
+  /** 판 끝의 「다음 판」도 눌러 다음 판으로 간다 */
+  continueRounds = false,
+  declarer = "host",
+): Promise<void> {
+  const match = host.match;
+  const cheat = bidsTop(declarer);
+  await until(() => {
+    if (done()) return true;
+    const views: [string, PlayerView | undefined, (a: never) => void][] = [
+      ["host", match?.current(), (a) => match?.submit(a)],
+      ...guests.map(
+        (g, k) =>
+          [`g${k}`, g.match?.current(), (a: never) => g.match?.submit(a)] as [
+            string,
+            PlayerView | undefined,
+            (a: never) => void,
+          ],
+      ),
+    ];
+    for (const [key, view, submit] of views) {
+      if (!view?.decision) continue;
+      if (view.decision.kind === "continue" && !continueRounds) continue;
+      submit(
+        (cheat(view, key) ?? heuristicBot.decide(view, { seed: 3 })) as never,
+      );
+    }
+    return false;
+  });
+}
 
 /** 사람 자리(방장과 참가자)도 봇처럼 둔다. `cheat`가 행동을 돌려주면 0번 참가자는 그것을 낸다 */
 export async function playRounds(

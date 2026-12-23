@@ -1,50 +1,12 @@
 // @vitest-environment node
 
-import { heuristicBot } from "@game/mighty-ai";
-import { type PlayerView, presetRules } from "@game/mighty-engine";
+import { presetRules } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
-import { hostBidsTop, setup, until } from "./fair-room-fixture";
+import { playUntil, setup, until } from "./fair-room-fixture";
 import { STANDING_MISMATCH } from "./fair-verify";
 import type { AuditResult, GuestRoom } from "./guest-room";
-import type { HostRoom } from "./host-room";
 import { forgeHostViews, neverOpens } from "./unopened-round-fixture";
-
-/**
- * 사람 자리(방장·참가자)를 컴퓨터처럼 `done`까지 둔다. 판 끝의 「다음 판」(continue)은 누르지 않는다(판 끝에서
- * 멈춰 그만두는 시험). 방장은 공약을 가장 높게 걸어 모두 포기로 다시 섞는 판이 없게 한다
- */
-async function playUntil(
-  host: HostRoom,
-  guests: GuestRoom[],
-  done: () => boolean,
-  /** 판 끝의 「다음 판」도 눌러 다음 판으로 간다 */
-  continueRounds = false,
-): Promise<void> {
-  const match = host.match;
-  for (let i = 0; i < 2_000 && !done(); i++) {
-    const views: [string, PlayerView | undefined, (a: never) => void][] = [
-      ["host", match?.current(), (a) => match?.submit(a)],
-      ...guests.map(
-        (g, k) =>
-          [`g${k}`, g.match?.current(), (a: never) => g.match?.submit(a)] as [
-            string,
-            PlayerView | undefined,
-            (a: never) => void,
-          ],
-      ),
-    ];
-    for (const [key, view, submit] of views) {
-      if (!view?.decision) continue;
-      if (view.decision.kind === "continue" && !continueRounds) continue;
-      submit(
-        (hostBidsTop(view, key) ??
-          heuristicBot.decide(view, { seed: 3 })) as never,
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
 
 /** 멘탈 포커 온라인 방: 도중에 그만하기(fair-room.test에서 나눠 동시에 돈다) */
 describe("멘탈 포커 온라인 대전: 도중에 그만하기", () => {
