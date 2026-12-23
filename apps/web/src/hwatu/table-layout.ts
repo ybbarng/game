@@ -138,6 +138,43 @@ export function handStepFor(layout: HwatuLayout, count: number): number {
   );
 }
 
+/**
+ * 먹은 패 네 묶음을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 카드가 많으면 더 겹치고, 그래도 넘치면
+ * 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 카드 `count`장이 네 묶음에 모두 있다고 본다
+ */
+export function capturedFit(fit: number, width: number, count: number) {
+  const extra = Math.max(1, count - 4);
+  const step = (fit - 4 * width - 3 * 8) / extra;
+  if (fit >= 100 && step >= 2)
+    return { tight: false, gap: 8, width, step: Math.min(width * 0.4, step) };
+  // 「열끗」 글이 카드 한 장보다 넓어 6px을 남긴다
+  const room = fit - 3 * 4 - 6;
+  const w = Math.max(10, Math.min(width, Math.floor((room - extra) / 4)));
+  const left = (room - 4 * w) / extra;
+  return {
+    tight: true,
+    gap: 4,
+    width: w,
+    step: Math.max(0.5, Math.min(w * 0.4, left)),
+  };
+}
+
+/**
+ * 카드 묶음 여럿(장수 `sizes`)을 폭 `fit` 안 한 줄에 놓을 때 묶음 안 카드 사이 간격. 보통은 8px씩 겹치고, 넘치면 더
+ * 겹친다. 나이롱뽕 자리 판의 뽕 묶음과 판 끝에 펴 보인 손패가 쓴다
+ */
+export function rowStep(
+  fit: number,
+  width: number,
+  gap: number,
+  sizes: readonly number[],
+): number {
+  const groups = sizes.filter((n) => n > 0);
+  const hidden = groups.reduce((sum, n) => sum + n - 1, 0);
+  const left = fit - groups.length * width - (groups.length - 1) * gap;
+  return Math.max(2, Math.min(width - 8, left / Math.max(1, hidden)));
+}
+
 /** 판 끝 결과 상자를 판에만 두기에 이보다 낮으면 아래(손패 줄)까지 넓힌다 */
 const END_BOX_MIN_H = 220;
 

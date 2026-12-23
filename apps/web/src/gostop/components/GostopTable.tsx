@@ -40,6 +40,11 @@ import {
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
 import {
+  HwatuPlateHead,
+  hwatuPlateClass,
+  PlateMark,
+} from "@/hwatu/components/HwatuPlate";
+import {
   at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
@@ -93,59 +98,52 @@ function SeatPlate({
   mine?: boolean;
 }) {
   const turn = view.phase === "play" && view.turn === seat;
-  const tags = [
-    view.dealer === seat ? "선" : null,
-    view.goCount[seat] ? `${view.goCount[seat]}고` : null,
+  const go = view.goCount[seat] ?? 0;
+  const marks = [
     view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
     view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
-  ].filter(Boolean);
+  ].flatMap((t) => (t ? [<PlateMark key={t}>{t}</PlateMark>] : []));
   const revealed = mine ? [] : (view.revealed[seat] ?? []);
+  // 이름·선·3고·흔들·뻑·장수·흔든 패·점수가 한 줄에 드는 폭
+  const narrow = rect.w < 400;
+  // 셋이 하는 320px 휴대폰(126px)은 흔들기와 뻑이 함께 붙으면 장수 줄에 들지 않는다. 셋째 줄만큼 먹은 패를 줄인다
+  const third = rect.w < 140 && marks.length > 1;
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={`${name} 자리`}
-      className="justify-start gap-1 py-1.5"
+      className={hwatuPlateClass(narrow)}
     >
-      <div
-        data-seat={seat}
-        data-turn={turn || undefined}
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        <span className="min-w-0 truncate font-semibold text-sm">{name}</span>
-        {tags.map((t) => (
-          <span
-            key={t}
-            className="shrink-0 rounded bg-white/15 px-1 text-[10px] text-white/90"
-          >
-            {t}
-          </span>
-        ))}
-        {!mine && (
-          <span
-            className="shrink-0 tabular-nums text-white/70"
-            data-hand-count={seat}
-          >
-            {view.handCounts[seat] ?? 0}장
-          </span>
-        )}
-        {revealed.length > 0 && (
-          <span className="flex shrink-0 -space-x-1" data-revealed={seat}>
-            {revealed.map((id) => (
-              <HwatuCardView key={id} id={id} width={14} />
-            ))}
-          </span>
-        )}
-        <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-white/80">
+      <HwatuPlateHead
+        narrow={narrow}
+        seat={seat}
+        turn={turn}
+        name={name}
+        dealer={view.dealer === seat}
+        marks={go > 0 && <PlateMark>{go}고</PlateMark>}
+        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
+        countMarks={third ? null : marks}
+        extraMarks={third && marks}
+        revealed={
+          revealed.length > 0 && (
+            <span className="flex shrink-0 -space-x-1" data-revealed={seat}>
+              {revealed.map((id) => (
+                <HwatuCardView key={id} id={id} width={14} />
+              ))}
+            </span>
+          )
+        }
+        lead={
           <b data-live-score={seat} className="text-amber-200">
             {view.liveScores[seat] ?? 0}점
-          </b>{" "}
-          · 합 {view.scores[seat] ?? 0}
-        </span>
-      </div>
+          </b>
+        }
+        score={<>합 {view.scores[seat] ?? 0}</>}
+      />
       <HwatuCaptured
         ids={view.captured[seat] ?? []}
-        width={layout.captured}
+        width={third ? Math.max(12, layout.captured - 8) : layout.captured}
         label={name}
         fitWidth={rect.w - 16}
       />
@@ -493,6 +491,7 @@ export function GostopTable({
     <>
       <HwatuHud
         rect={hud}
+        stacked={layout.orientation === "portrait"}
         title="← 고스톱"
         onExit={onExit}
         online={online}

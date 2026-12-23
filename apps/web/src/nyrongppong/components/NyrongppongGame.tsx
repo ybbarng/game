@@ -29,6 +29,11 @@ import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import { HwatuDeck } from "@/hwatu/components/HwatuLayout";
 import {
+  HwatuPlateHead,
+  hwatuPlateClass,
+  hwatuPlateHeadH,
+} from "@/hwatu/components/HwatuPlate";
+import {
   at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
@@ -40,7 +45,12 @@ import {
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
 import { useSentLock } from "@/hwatu/sent-lock";
-import { endBoxRect, handStepFor, hwatuLayout } from "@/hwatu/table-layout";
+import {
+  endBoxRect,
+  handStepFor,
+  hwatuLayout,
+  rowStep,
+} from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
@@ -138,17 +148,26 @@ function Melds({
   melds,
   seat,
   width,
+  step,
 }: {
   melds: readonly (readonly string[])[];
   seat: number;
   width: number;
+  /** 겹친 카드 사이 간격(`rowStep`) */
+  step: number;
 }) {
   return (
     <>
       {melds.map((meld) => (
-        <div key={meld[0]} className="flex -space-x-2" data-meld={seat}>
-          {meld.map((id) => (
-            <HwatuCardView key={id} id={id} flip={id} width={width} />
+        <div key={meld[0]} className="flex" data-meld={seat}>
+          {meld.map((id, i) => (
+            <HwatuCardView
+              key={id}
+              id={id}
+              flip={id}
+              width={width}
+              {...(i > 0 ? { style: { marginLeft: step - width } } : {})}
+            />
           ))}
         </div>
       ))}
@@ -179,49 +198,54 @@ function SeatPlate({
   const turn =
     (view.phase === "draw" || view.phase === "discard") && view.turn === seat;
   const revealed = mine ? undefined : view.result?.hands[seat];
-  // 뽕 묶음 카드: 이름 줄(약 20px)과 위아래 여백을 뺀 높이에 맞춘다
+  // 이름·선·장수·합계가 한 줄에 드는 폭
+  const narrow = rect.w < 170;
+  // 뽕 묶음 카드: 이름·장수 글과 위아래 여백을 뺀 높이에 맞춘다
   const card = Math.floor(
-    Math.max(14, Math.min(30, cardWidth(HWATU_SHAPE, rect.h - 30))),
+    Math.max(
+      13,
+      Math.min(30, cardWidth(HWATU_SHAPE, rect.h - hwatuPlateHeadH(narrow))),
+    ),
   );
+  const melds = view.melds[seat] ?? [];
+  const gap = narrow ? 4 : 6;
+  // 테두리와 좌우 여백을 뺀 안쪽 폭
+  const step = rowStep(rect.w - (narrow ? 14 : 18), card, gap, [
+    revealed?.length ?? 0,
+    ...melds.map((m) => m.length),
+  ]);
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={mine ? "내 자리" : `${name} 자리`}
-      className="justify-start gap-1 py-1.5"
+      className={hwatuPlateClass(narrow)}
     >
-      <div
-        {...(mine ? {} : { "data-seat": seat })}
-        data-turn={turn || undefined}
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        <span className="min-w-0 truncate font-semibold text-sm">{name}</span>
-        {view.dealer === seat && (
-          <span className="shrink-0 rounded bg-rose-600 px-1 text-[10px]">
-            선
-          </span>
-        )}
-        {!mine && (
-          <span
-            className="shrink-0 tabular-nums text-white/70"
-            data-hand-count={seat}
-          >
-            {view.handCounts[seat] ?? 0}장
-          </span>
-        )}
-        <span className="ml-auto shrink-0 tabular-nums text-white/80">
-          {view.totals[seat] ?? 0}점
-        </span>
-      </div>
-      <div className="flex min-h-0 flex-wrap items-end gap-1.5">
-        {revealed && (
-          <div className="flex -space-x-2" data-revealed={seat}>
-            {revealed.map((id) => (
-              <HwatuCardView key={id} id={id} width={card + 4} />
+      <HwatuPlateHead
+        narrow={narrow}
+        seat={seat}
+        dataSeat={!mine}
+        turn={turn}
+        name={name}
+        dealer={view.dealer === seat}
+        dealerClass="bg-rose-600"
+        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
+        score={`${view.totals[seat] ?? 0}점`}
+      />
+      <div className="flex min-h-0 items-end" style={{ gap }}>
+        {revealed && revealed.length > 0 && (
+          <div className="flex" data-revealed={seat}>
+            {revealed.map((id, i) => (
+              <HwatuCardView
+                key={id}
+                id={id}
+                width={card}
+                {...(i > 0 ? { style: { marginLeft: step - card } } : {})}
+              />
             ))}
           </div>
         )}
-        <Melds melds={view.melds[seat] ?? []} seat={seat} width={card} />
+        <Melds melds={melds} seat={seat} width={card} step={step} />
       </div>
       {shout && (
         <span className="pop-in absolute -top-3 right-1 rounded-full bg-rose-600 px-2 py-0.5 font-black text-sm shadow-lg">
@@ -470,6 +494,7 @@ export function NyrongppongGame({
     <>
       <HwatuHud
         rect={hud}
+        stacked={layout.orientation === "portrait"}
         title="← 나이롱뽕"
         onExit={onExit}
         online={online}

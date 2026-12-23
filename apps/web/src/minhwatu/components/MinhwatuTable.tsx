@@ -39,6 +39,11 @@ import {
   HwatuFloor,
 } from "@/hwatu/components/HwatuLayout";
 import {
+  HwatuPlateHead,
+  hwatuPlateClass,
+  PlateMark,
+} from "@/hwatu/components/HwatuPlate";
+import {
   at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
@@ -93,27 +98,6 @@ function turnText(turn: TurnRecord, name: (seat: number) => string): string {
       parts.push(`→ ${turn.flipTook.length}장 먹음`);
   }
   return parts.join(" ");
-}
-
-/** 먹은 패 요약: 카드 점수와 이룬 약 */
-function CapturedSummary({ view, seat }: { view: MinhwatuView; seat: number }) {
-  const ids = view.captured[seat] ?? [];
-  const yaks = yaksOf(ids, view.rules);
-  return (
-    <span className="flex flex-wrap items-center gap-1 text-xs">
-      <span className="tabular-nums" data-points={sumPoints(ids)}>
-        {sumPoints(ids)}점
-      </span>
-      {yaks.map((y) => (
-        <span
-          key={y.id}
-          className="rounded bg-amber-300 px-1 font-bold text-[10px] text-black"
-        >
-          {YAK_NAMES[y.id]}
-        </span>
-      ))}
-    </span>
-  );
 }
 
 /** 판 점수표: 자리마다 광·열끗·띠, 약 주고받기, 본, 판 점수, 합계 */
@@ -192,37 +176,38 @@ function SeatPlate({
 }) {
   const turn =
     (view.phase === "play" || view.phase === "pick") && view.turn === seat;
+  const ids = view.captured[seat] ?? [];
+  const yaks = yaksOf(ids, view.rules).map((y) => (
+    <PlateMark key={y.id} className="bg-amber-300 font-bold text-black">
+      {YAK_NAMES[y.id]}
+    </PlateMark>
+  ));
+  // 이름·선·장수·약 셋·점수가 한 줄에 드는 폭
+  const narrow = rect.w < 240;
+  // 넷이 하는 휴대폰의 판은 이름 줄에 약이 들 자리가 없다. 먹은 패가 작아 셋째 줄이 남는다
+  const third = rect.w < 124;
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={mine ? "내 먹은 패" : `${name} 자리`}
-      className="justify-start gap-1 py-1.5"
+      className={hwatuPlateClass(narrow)}
     >
-      <div
-        data-seat={seat}
-        data-turn={turn || undefined}
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        <span className="min-w-0 truncate font-semibold text-sm">{name}</span>
-        {view.dealer === seat && (
-          <span className="shrink-0 rounded bg-white/15 px-1 text-[10px]">
-            선
-          </span>
-        )}
-        <CapturedSummary view={view} seat={seat} />
-        {!mine && (
-          <span
-            className="ml-auto shrink-0 tabular-nums text-white/70"
-            data-hand-count={seat}
-          >
-            {view.handCounts[seat] ?? 0}장
-          </span>
-        )}
-      </div>
+      <HwatuPlateHead
+        narrow={narrow}
+        seat={seat}
+        turn={turn}
+        name={name}
+        dealer={view.dealer === seat}
+        marks={third ? null : yaks.slice(0, 2)}
+        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
+        countMarks={third ? null : yaks.slice(2)}
+        extraMarks={third && yaks.length > 0 && yaks}
+        score={<span data-points={sumPoints(ids)}>{sumPoints(ids)}점</span>}
+      />
       <HwatuCaptured
         piCount="cards"
-        ids={view.captured[seat] ?? []}
+        ids={ids}
         width={layout.captured}
         label={name}
         fitWidth={rect.w - 16}
@@ -588,6 +573,7 @@ export function MinhwatuTable({
     <>
       <HwatuHud
         rect={hud}
+        stacked={layout.orientation === "portrait"}
         title="← 민화투"
         onExit={onExit}
         online={online}

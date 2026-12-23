@@ -3,6 +3,7 @@
 import { groupByMonth, sortCards, splitCaptured } from "@game/hwatu";
 
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
+import { capturedFit } from "@/hwatu/table-layout";
 import { cn } from "@/lib/cn";
 
 import { HwatuCardView } from "./HwatuCard";
@@ -193,7 +194,7 @@ export function HwatuDeck({
  */
 export function HwatuCaptured({
   ids,
-  width = 30,
+  width: maxWidth = 30,
   label,
   piCount = "value",
   fitWidth,
@@ -211,17 +212,11 @@ export function HwatuCaptured({
   fitWidth?: number;
 }) {
   const split = splitCaptured(ids);
-  const extra = Math.max(0, ids.length - 4);
-  const step =
-    fitWidth === undefined
-      ? null
-      : Math.max(
-          2,
-          Math.min(
-            width * 0.4,
-            (fitWidth - 4 * width - 3 * 8) / Math.max(1, extra),
-          ),
-        );
+  const fit =
+    fitWidth === undefined ? null : capturedFit(fitWidth, maxWidth, ids.length);
+  const tight = fit?.tight ?? false;
+  const width = fit?.width ?? maxWidth;
+  const step = fit?.step ?? null;
   const groups = [
     { key: "광", cards: split.gwang, count: split.gwang.length },
     { key: "열끗", cards: split.animal, count: split.animal.length },
@@ -237,7 +232,8 @@ export function HwatuCaptured({
       aria-label={`${label} 먹은 패`}
       data-flip-zone="captured"
       className={cn(
-        "flex items-end gap-2",
+        "flex items-end",
+        tight ? "gap-1" : "gap-2",
         step === null ? "flex-wrap" : "flex-nowrap",
       )}
     >
@@ -247,8 +243,15 @@ export function HwatuCaptured({
           data-captured={g.key}
           className="flex flex-col items-start gap-0.5"
         >
-          <span className="whitespace-nowrap text-[10px] text-white/70">
-            {g.key} {g.count}
+          <span
+            className={cn(
+              "whitespace-nowrap text-white/70",
+              tight ? "text-[9px] tracking-tight" : "text-[10px]",
+            )}
+          >
+            {g.key}
+            {!tight && " "}
+            {g.count}
           </span>
           <div className={cn("flex", step === null && "-space-x-5")}>
             {g.cards.length === 0 ? (

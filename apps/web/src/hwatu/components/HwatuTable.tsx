@@ -10,7 +10,7 @@ import {
   HWATU_CARD,
 } from "@/components/card-fx";
 import { BAR_BUTTON } from "@/components/GameSettingsMenu";
-import { HIT_AREA } from "@/components/hit-area";
+import { BACK_BUTTON } from "@/components/hit-area";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { SAFE_STAGE } from "@/components/safe-area";
 import {
@@ -87,10 +87,12 @@ export function HwatuStage({
 }
 
 /**
- * 위 막대: 나가기 단추, 판 정보, 온라인이면 채팅 단추(하트처럼 눌러 연다). 채팅 창은 막대 바로 아래 오른쪽에 뜬다
+ * 위 막대: 나가기 단추, 판 정보, 온라인이면 채팅 단추(하트처럼 눌러 연다). 채팅 창은 막대 바로 아래 오른쪽에 뜬다.
+ * 세로 화면(`stacked`)은 판 정보를 나가기 단추 아래에 둔다. 한 줄에 두면 320px에서 「3점부터 …」로 잘렸다(2026-12-23)
  */
 export function HwatuHud({
   rect,
+  stacked,
   title,
   onExit,
   info,
@@ -99,6 +101,7 @@ export function HwatuHud({
   settings,
 }: {
   rect: Rect;
+  stacked: boolean;
   /** 나가기 단추 글(「← 민화투」) */
   title: string;
   onExit: () => void;
@@ -115,19 +118,40 @@ export function HwatuHud({
     <>
       <header
         // 단추의 넓힌 누르는 자리(44px)가 잘리지 않게 넘침을 자르지 않는다. 긴 판 정보는 줄임표로 줄인다
-        className="absolute flex items-center gap-2 whitespace-nowrap rounded-xl bg-black/30 px-3 text-sm"
+        className={cn(
+          "absolute flex items-center whitespace-nowrap rounded-xl bg-black/30 text-sm",
+          stacked ? "gap-1.5 px-2" : "gap-2 px-3",
+        )}
         style={at(rect)}
       >
-        <button
-          type="button"
-          onClick={onExit}
-          className={cn(HIT_AREA, "shrink-0 text-white/70 hover:text-white")}
+        <div
+          className={
+            stacked ? "flex min-w-0 flex-1 flex-col items-start" : "contents"
+          }
         >
-          {title}
-        </button>
-        <span className="ml-auto min-w-0 truncate text-right text-white/60 text-xs">
-          {info}
-        </span>
+          <button
+            type="button"
+            onClick={onExit}
+            className={cn(
+              BACK_BUTTON,
+              // 누르는 자리(44px)는 두 줄의 가운데에 맞춘다
+              stacked && "leading-4 after:top-[calc(50%+7px)]",
+            )}
+          >
+            {title}
+          </button>
+          <span
+            data-hud-info
+            className={cn(
+              "truncate text-white/60 text-xs",
+              stacked
+                ? "max-w-full leading-[14px] max-[359px]:text-[11px] max-[359px]:leading-[14px] max-[359px]:tracking-tight"
+                : "ml-auto min-w-0 text-right",
+            )}
+          >
+            {info}
+          </span>
+        </div>
         {online && (
           <button
             type="button"
