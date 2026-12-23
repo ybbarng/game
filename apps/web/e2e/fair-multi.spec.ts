@@ -464,6 +464,74 @@ for (const [preset, players] of [
   );
 }
 
+/** 이 탭은 둘째 판부터 섞기 차례에 답하지 않는다(섞는 중에 끊긴 것과 같다). 모두 섞는 중에 멈춘다 */
+async function stopsAtSecondShuffle(page: Page) {
+  await page.addInitScript(() => {
+    const post = BroadcastChannel.prototype.postMessage;
+    let first: number | null = null;
+    BroadcastChannel.prototype.postMessage = function (wire) {
+      const m = (wire as { message?: { k?: string; deal?: number } }).message;
+      if (m?.k === "chain" && m.deal !== undefined) {
+        first ??= m.deal;
+        if (m.deal !== first) return;
+      }
+      post.call(this, wire);
+    };
+  });
+}
+
+for (const preset of ["표준 5마", null]) {
+  test(
+    `${preset ?? "하트"}: 둘째 판을 섞는 중에 참가자가 탭을 닫아 게임을 끝내도 방장과 남은 참가자에게 판 끝 단추가 보인다`,
+    { tag: "@only-desktop" },
+    async ({ context }, info) => {
+      test.setTimeout(3 * 60_000);
+      const { pages, host } = await openTable(
+        context,
+        3,
+        preset,
+        async (i, p) => {
+          if (i === 1) await stopsAtSecondShuffle(p);
+        },
+      );
+      const [, gone, stays] = pages as [Page, Page, Page];
+      await host.getByRole("button", { name: "시작하기" }).click();
+      for (const p of pages)
+        await expect(p.getByRole("button", { name: "점수판" })).toBeVisible({
+          timeout: 60_000,
+        });
+      // 첫 판을 끝까지 두고 「다음 판」을 누르면 둘째 판 섞기에서 멈춘다
+      const next = new Set<Page>();
+      await expect
+        .poll(
+          async () => {
+            for (const p of pages)
+              if ((await step(p, p === host)) === "next") next.add(p);
+            return next.size;
+          },
+          { timeout: 120_000, intervals: [20] },
+        )
+        .toBe(pages.length);
+      for (const p of [host, stays])
+        await expect(p.locator('[data-shuffling="deal"]')).toBeVisible();
+      await gone.close();
+      await host.getByRole("button", { name: "그만하기", exact: true }).click();
+      for (const p of [host, stays]) {
+        await expect(p.getByText("게임을 중간에 끝냈어요")).toBeVisible();
+        await expect(p.getByRole("button", { name: "처음으로" })).toBeVisible();
+        await expect(p.locator("[data-shuffling]")).toHaveCount(0);
+        await expect(
+          p.getByText("연결 끊김", { exact: true }),
+          "끝난 게임에서는 끊긴 사람을 기다린다고 하지 않는다",
+        ).toBeVisible();
+      }
+      const name = preset ? "mighty" : "hearts";
+      await host.screenshot({ path: info.outputPath(`${name}-host.png`) });
+      await stays.screenshot({ path: info.outputPath(`${name}-guest.png`) });
+    },
+  );
+}
+
 for (const [preset, players] of [
   ["표준 5마", 4],
   [null, 4],

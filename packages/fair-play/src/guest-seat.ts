@@ -16,12 +16,14 @@ import {
   type Incident,
   type PublicView,
   roundDealOf,
+  seatCards,
   whenRevealedOpened,
 } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
-import { revealSeatView } from "./host-table";
+import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
+import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
 
 /*
@@ -41,7 +43,11 @@ export interface GuestSeatOptions {
   broadcast: (message: FairWire | FairControl) => void;
   onIncident: (incident: Incident) => void;
   /** 화면을 내 카드로 바꿔 넘긴다 */
-  onSnapshot: (view: PlayerView, events: GameEvent[]) => void;
+  onSnapshot: (
+    view: PlayerView,
+    events: GameEvent[],
+    late?: LateView<PlayerView>,
+  ) => void;
   /** 판의 모든 카드가 열리고 기록이 왔다: 다시 계산해 검증할 때 */
   onVerify: (deal: number, log: FairLogged[]) => void;
   /** 새로고침 전에 남겨 둔 열쇠 */
@@ -88,6 +94,11 @@ export class FairGuestSeat {
   private readonly logs = new Map<number, FairLogged[]>();
   readonly deals = new Map<number, RoundDeal>();
   private readonly clock: Clock;
+  private readonly quit = new QuitViews({
+    revealed: (deal) => this.coordinator.revealedDeals.has(deal),
+    whenOpened: () => this.whenRevealedOpened(),
+    flush: () => this.flush(),
+  });
 
   constructor(options: GuestSeatOptions) {
     this.options = options;
@@ -156,6 +167,7 @@ export class FairGuestSeat {
     if (resync) {
       this.last = view;
       this.queue.push({ view, events: [] });
+      if (view.phase === "gameOver") this.quit.end(view.roundNumber);
       this.flush();
       return;
     }
@@ -172,20 +184,26 @@ export class FairGuestSeat {
     this.last = view;
     this.coordinator.handle(events, view);
     this.queue.push({ view, events });
+    if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
   }
 
-  /** 열 수 있는 화면부터 차례대로 넘긴다 */
+  /** 열 수 있는 화면부터 차례대로 넘긴다. 그만둔 게임이면 못 여는 카드를 빼고 넘긴다 */
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
-      const real = revealSeatView(
-        next.view,
-        this.device.myCards(next.view.roundNumber),
-      );
+      const round = next.view.roundNumber;
+      const cards = () => seatCards(this.coordinator, this.device, round);
+      const open = () => revealSeatView(next.view, cards());
+      const opened = open();
+      const real =
+        opened ??
+        (this.quit.mayHide(round)
+          ? hideUnopenedSeat(next.view, cards())
+          : null);
       if (!real) return;
       this.queue.shift();
-      this.options.onSnapshot(real, next.events);
+      this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }
 

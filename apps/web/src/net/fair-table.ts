@@ -5,6 +5,7 @@ import type {
   FairWire,
   GroupName,
   Incident,
+  LateView,
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
@@ -157,8 +158,8 @@ export interface FairGuestContext<Rules, View, Event> {
   /** 한 기기에게만(하트: 넘긴 카드 열쇠는 받는 기기에게만 직접, 방장을 거치지 않는다) */
   sendTo(message: FairWire, device: number): void;
   onIncident(incident: Incident): void;
-  /** 화면을 내 카드로 바꿔 넘긴다 */
-  onSnapshot(view: View, events: Event[]): void;
+  /** 화면을 내 카드로 바꿔 넘긴다. 못 연 카드를 빼고 넘겼으면 `late`도 준다(`LateView`) */
+  onSnapshot(view: View, events: Event[], late?: LateView<View>): void;
   /** 판의 모든 카드가 열리고 기록이 왔다: 다시 계산해 검증할 때 */
   onVerify(deal: number, log: readonly unknown[]): void;
 }

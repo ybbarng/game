@@ -1,5 +1,7 @@
 /** 시험 도우미: 고친 방장 기기·열리지 않는 판을 흉내 낸다(게임 끝 검증 시험, docs/13 4절) */
 
+import type { BusyCoordinator } from "./fair-bar";
+
 /**
  * 고친 방장 기기. 참가자에게 나가는 화면(`snapshot`)을 `rewrite`로 바꾼다. null을 돌려주면 그 화면을 보내지 않는다
  * (판 끝 화면 숨기기). 방장 메시지는 서명 없이 통로로 나가므로 통로의 `send`를 감싼다
@@ -16,6 +18,146 @@ export function forgeHostViews(
     const view = rewrite(m.view);
     if (view) send({ ...m, view }, to);
   };
+}
+
+/**
+ * 참가자 기기가 멘탈 포커 메시지 한 가지를 보내지 않는다(그 순간에 끊긴 것과 같다). `chain`은 섞기 차례의 답이라
+ * 그 판이 섞는 중에 멈추고, `keys`는 카드 열쇠라 남이 먹은 카드가 열리지 않는다. `when`이 있으면 맞는 것만 버린다
+ */
+export function neverSends(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  kind: "chain" | "keys" | "handover",
+  when: (deal: number) => boolean = () => true,
+): void {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; deal?: unknown };
+    if (m.k === kind && when(Number(m.deal))) return;
+    send(message, to);
+  };
+}
+
+/**
+ * 고친 방장 기기가 이 참가자의 `kind` 행동을 기록에 넣지도 거절하지도 않는다(받지 못한 척한다). 정직한 방장이 그
+ * 행동을 처리하기 전에 게임이 끝난 것도 참가자에게는 똑같이 보인다. `count`는 삼킨 수
+ */
+export function hostSwallows(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  kind: string,
+): { count(): number } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; action?: { type?: unknown } };
+    if (m.t === "action" && m.action?.type === kind) count++;
+    else send(message, to);
+  };
+  return { count: () => count };
+}
+
+/**
+ * 참가자 기기가 판을 다 열려고 공개한 열쇠(`audit`)가 늦게 닿는다(마지막 턴에 잠깐 끊겼다 돌아온 것과 같다).
+ * `count`는 붙잡아 둔 열쇠 메시지 수, `release`를 부르면 그때 모두 보낸다
+ */
+export function delaysOpeningKeys(guest: {
+  transport: { send(message: unknown, to?: string): void };
+}): { count(): number; release(): void } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  const held: [unknown, string | undefined][] = [];
+  let open = false;
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; reason?: unknown };
+    if (!open && m.k === "keys" && m.reason === "audit")
+      held.push([message, to]);
+    else send(message, to);
+  };
+  return {
+    count: () => held.length,
+    release: () => {
+      open = true;
+      for (const [message, to] of held.splice(0)) send(message, to);
+    },
+  };
+}
+
+/**
+ * 참가자가 보내는 것 가운데 `when`에 맞는 것이 사라진다(끊기는 순간 보낸 것과 같다). `back`을 부르면 그 뒤로는 모두 닿는다.
+ * `count`는 사라진 수
+ */
+export function losesUntilBack(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number; back(): void } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let lost = 0;
+  let away = true;
+  transport.send = (message, to) => {
+    if (away && when(message as Record<string, unknown>)) lost++;
+    else send(message, to);
+  };
+  return {
+    count: () => lost,
+    back: () => {
+      away = false;
+    },
+  };
+}
+
+/** 방장이 보내는 것 가운데 `when`에 맞는 것이 늦게 닿는다(보낸 차례와 닿는 차례를 바꾼다). `release`를 부르면 그때 닿는다 */
+export function holdsFromHost(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number; release(): void } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  const held: [unknown, string | undefined][] = [];
+  let open = false;
+  transport.send = (message, to) => {
+    if (!open && when(message as Record<string, unknown>))
+      held.push([message, to]);
+    else send(message, to);
+  };
+  return {
+    count: () => held.length,
+    release: () => {
+      open = true;
+      for (const [message, to] of held.splice(0)) send(message, to);
+    },
+  };
+}
+
+/** 이 기기에 지금 보이는 화면: 단계, 섞는 중 표시, 자리 표(못 연 카드)가 남았는지 */
+export function shownScreen(room: {
+  match: { current(): unknown } | null;
+  fair: { coordinator: BusyCoordinator } | null;
+}) {
+  const view = room.match?.current() as { phase?: string } | undefined;
+  let busy: unknown;
+  room.fair?.coordinator.onBusy((b) => {
+    busy = b;
+  })();
+  return {
+    phase: view?.phase,
+    busy,
+    unopened: JSON.stringify(view ?? null).includes('"?_'),
+  };
+}
+
+/**
+ * 이 기기에 지금 보이는 화면 어디엔가 실린 카드(남의 손패·버린 카드가 새로 드러나지 않았는지 볼 때).
+ * 방 규칙에 적힌 카드(마이티 조커콜 ♣3·♠3)는 패가 아니라 뺀다
+ */
+export function shownCards(
+  room: { match: { current(): unknown } | null },
+  cards: readonly string[],
+): string[] {
+  const view = room.match?.current() as Record<string, unknown> | undefined;
+  const text = JSON.stringify({ ...view, rules: null });
+  return cards.filter((c) => text.includes(`"${c}"`));
 }
 
 /**
