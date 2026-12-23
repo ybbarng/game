@@ -73,6 +73,7 @@ import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
+import { useBrief } from "@/lib/use-brief";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
 
@@ -112,28 +113,6 @@ export function bubblesOf(events: readonly GameEvent[]): Map<number, Bubble> {
       out.set(e.target, { text: "잡혔다!", tone: "caught" });
   }
   return out;
-}
-
-function useBubbles(events: readonly GameEvent[], seq: number) {
-  const [bubbles, setBubbles] = useState<Map<number, Bubble>>(new Map());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 사건 묶음이 올 때만(seq) 새로 띄운다
-  useEffect(() => {
-    const next = bubblesOf(events);
-    if (next.size === 0) return;
-    setBubbles((old) => new Map([...old, ...next]));
-    const id = setTimeout(
-      () =>
-        setBubbles((old) => {
-          const left = new Map(old);
-          for (const seat of next.keys())
-            if (left.get(seat) === next.get(seat)) left.delete(seat);
-          return left;
-        }),
-      BUBBLE_MS,
-    );
-    return () => clearTimeout(id);
-  }, [seq]);
-  return bubbles;
 }
 
 function BubbleTag({
@@ -504,7 +483,7 @@ export function OnecardGame({
   const pointer = useRef<string>("mouse");
   // 손패를 훑거나 끌어 낸 손은 카드 누르기로 치지 않는다(useHandControls가 손을 뗄 때 처리한다)
   const gestured = useRef(false);
-  const liveBubbles = useBubbles(events, eventSeq);
+  const liveBubbles = useBrief(bubblesOf(events), eventSeq, BUBBLE_MS);
   // 다시 보기는 앞뒤로 넘기며 보므로 그 걸음의 말풍선을 사라지지 않게 둔다
   const bubbles = replay ? bubblesOf(events) : liveBubbles;
   const fx = useCardFlights<OnecardCard>();

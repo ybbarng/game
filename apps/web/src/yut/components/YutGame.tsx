@@ -32,7 +32,7 @@ import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
-import { useChat } from "@/net/chat";
+import { useChatBubbles } from "@/net/use-chat-bubbles";
 import { outcomeFor, yutKit } from "../kit";
 import { sceneOf } from "../scene";
 import { yutSession } from "../session";
@@ -140,15 +140,7 @@ export function YutGame({
   const tossing = useYut((s) => s.tossing);
   const landed = useYut((s) => s.landed);
   const split = useSplit();
-  const chatMessages = useChat((s) => s.messages);
-  // 말풍선이 4초 뒤 사라지도록 다시 그린다
-  const [, setChatTick] = useState(0);
-  const lastChatAt = chatMessages.at(-1)?.at ?? 0;
-  useEffect(() => {
-    if (!lastChatAt) return;
-    const id = setTimeout(() => setChatTick((t) => t + 1), 4100);
-    return () => clearTimeout(id);
-  }, [lastChatAt]);
+  const recentChat = useChatBubbles();
   const [selected, setSelected] = useState<ThrowValue | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
@@ -239,13 +231,8 @@ export function YutGame({
   const players = view.rules.players;
   const name = (seat: number) => seatLabel(seat, me, seatNames, players - 1);
   /** 4초 안에 그 자리에서 한 말(온라인만) */
-  const chatBubble = (seat: number): string | null => {
-    if (!online) return null;
-    const recent = [...chatMessages]
-      .reverse()
-      .find((m) => m.seat === seat && Date.now() - m.at < 4000);
-    return recent ? recent.text : null;
-  };
+  const chatBubble = (seat: number): string | null =>
+    online ? recentChat(seat) : null;
   const levelName = YUT_LEVELS.find((l) => l.value === level)?.label ?? "";
   const result = view.result;
   const gameOver = view.phase === "gameOver";
