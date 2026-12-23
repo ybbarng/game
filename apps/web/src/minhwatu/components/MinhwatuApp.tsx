@@ -15,7 +15,7 @@ import {
   HwatuTutorialHome,
   useHwatuLearned,
 } from "@/hwatu/learn/kit";
-import { takeLessonFromUrl } from "@/lib/url-lesson";
+import { useLessonFromUrl } from "@/lib/url-lesson";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { minhwatuRoom } from "../online";
@@ -262,6 +262,7 @@ export function MinhwatuApp() {
   );
   const view = useMinhwatu((s) => s.view);
   const settings = useMinhwatuSettings();
+  const lessonFromUrl = useLessonFromUrl();
 
   // 다 끝난 게임은 이어하기에 남기지 않는다.
   useEffect(() => {
@@ -276,14 +277,14 @@ export function MinhwatuApp() {
       setScreen({ kind: "online", room });
       return;
     }
-    const lessonId = takeLessonFromUrl(minhwatuTutorial.lessons);
+    const lessonId = lessonFromUrl(minhwatuTutorial.lessons);
     if (lessonId) {
       setScreen({ kind: "lesson", lessonId });
       return;
     }
     const hosted = hostedRoom("minhwatu");
     if (hosted) setScreen({ kind: "online", room: null, resume: hosted });
-  }, [setScreen]);
+  }, [setScreen, lessonFromUrl]);
 
   const backToStart = () => setScreen({ kind: "start" });
   /**
