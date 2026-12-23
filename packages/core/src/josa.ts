@@ -34,7 +34,8 @@ function lastSound(word: string): { batchim: boolean; rieul: boolean } | null {
     const up = ch.toUpperCase();
     return { batchim: "LMNR".includes(up), rieul: up === "L" || up === "R" };
   }
-  if (ch === "%") return { batchim: false, rieul: false };
+  // 카드 무늬는 이름으로 읽는다: 스페이드·하트·다이아몬드·클로버
+  if ("%♠♥◆♣".includes(ch)) return { batchim: false, rieul: false };
   return null;
 }
 
