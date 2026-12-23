@@ -83,7 +83,7 @@ describe("하트 다시 보기 해설: 문 슛", () => {
     expect(plainLoss(view, "SA")).toBeGreaterThan(1.5);
     expect(commentary.verdict).toBe("good");
     expect(text).toContain(
-      "지금까지 나온 점수는 모두 P1이 먹었어요. 그래서 P1이 문 슛을 노린다고 보고 셈했어요.",
+      "지금까지 하트나 ♠Q를 먹은 사람은 P1뿐이에요. 그래서 P1이 문 슛을 노린다고 보고 셈했어요.",
     );
     expect(text).toContain("30가지로 추측해");
   });
