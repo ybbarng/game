@@ -79,6 +79,12 @@ describe("혼자 하기 그만하기", () => {
       expect(games[0]?.data).toMatchObject({ retired: true, won: false });
       expect(resultsOf(kit.stats.result, { rounds, games })).toEqual([]);
     });
+
+    it(`${name}: 복기는 그만둔 것을 「그만하기」로 적는다`, () => {
+      expect(kit.review.describe(kit.quitAction ?? kit.retireAction)).toBe(
+        "그만하기",
+      );
+    });
   }
 
   it("윷놀이: 예전에 비김으로 남은 그만둔 판도 판·승패로 세지 않는다", () => {
