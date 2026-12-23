@@ -101,7 +101,12 @@ describe("엔진이 아닌 까닭", () => {
 });
 
 describe("refutes: 까닭이 내 기기가 아는 사실과 맞지 않는가", () => {
-  const facts = { waitedMs: 0, hostPlaying: true, hostStopped: false };
+  const facts = {
+    waitedMs: 0,
+    hostPlaying: true,
+    sentHere: true,
+    hostStopped: false,
+  };
 
   it("열쇠는 기다리는 시간(15초)이 다 됐을 때만 믿는다", () => {
     expect(refutes("keys", { ...facts, waitedMs: 9_999 })).toBe(true);
@@ -111,6 +116,12 @@ describe("refutes: 까닭이 내 기기가 아는 사실과 맞지 않는가", (
   it("이어 가는 중이라는 말은 이어진 뒤 화면을 받기 전에만 믿는다", () => {
     expect(refutes("resuming", facts)).toBe(true);
     expect(refutes("resuming", { ...facts, hostPlaying: false })).toBe(false);
+  });
+
+  it("이어 가는 중이라는 말은 이번 연결에서 보낸 행동에만 믿는다", () => {
+    expect(
+      refutes("resuming", { ...facts, hostPlaying: false, sentHere: false }),
+    ).toBe(true);
   });
 
   it("앞 행동을 준비하는 중이라는 말은 끊겼다 이어진 뒤에도 믿지 않는다", () => {

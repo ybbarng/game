@@ -35,6 +35,8 @@ export interface RejectionFacts {
   waitedMs: number;
   /** 방장이 대국을 가지고 있다: 마지막으로 이어진 뒤에 화면을 받았다 */
   hostPlaying: boolean;
+  /** 마지막으로 이어진 뒤에 행동을 보냈다. 끊기기 전에 보낸 것은 새로고침한 방장이 받은 적이 없다 */
+  sentHere: boolean;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   hostStopped: boolean;
 }
@@ -51,9 +53,9 @@ export function refutes(
     // 있어도 준비하는 앞 행동은 있을 수 없다.
     case "busy":
       return true;
-    // 새로고침한 방장은 판을 이어 가기 전에만 이렇게 답하고, 이어 가면 화면부터 보낸다.
+    // 새로고침한 방장은 이번 연결로 받은 행동에, 판을 이어 가기 전에만 이렇게 답한다. 이어 가면 화면부터 보낸다.
     case "resuming":
-      return facts.hostPlaying;
+      return facts.hostPlaying || !facts.sentHere;
     // 방장은 멈추면서 모두에게 알리고, 그때 끊겨 있던 사람에게는 돌아왔을 때 알린다.
     case "stopped":
       return !facts.hostStopped;

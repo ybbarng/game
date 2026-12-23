@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { closeWhenDone } from "./close-when-done";
 import { bidsTop, guestRandom, setup, until } from "./fair-room-fixture";
 import { GuestRoom } from "./guest-room";
+import { hostRejects } from "./unopened-round-fixture";
 
 /** 이 씨앗이면 첫 판에서 참가자가 딜미스를 부를 수 있다(점수 카드가 ♥10 하나) */
 const GUEST_DEAL_MISS = "mighty-guest-deal-miss-27";
@@ -48,6 +49,8 @@ function shownBy(guest: GuestRoom): Set<string> {
 async function reloadsBeforeLiar(
   kind: "dealMiss" | "play",
   ready: (view: PlayerView) => boolean,
+  /** 새로고침하기 전에 참가자의 다음 선거 행동을 한 번 거절한다(보낸 목록의 끝이 다시 `kind` 행동이 된다) */
+  refusesNext = false,
 ) {
   const { net, host, guests, clock, random } = await setup(
     presetRules("standard5"),
@@ -90,6 +93,16 @@ async function reloadsBeforeLiar(
     }
     return false;
   });
+  if (refusesNext) {
+    const lies = hostRejects(host, old, "pass");
+    await until(() => {
+      const mine = old.match?.current().decision?.kind === "election";
+      if (mine && lies.count() === 0) old.match?.submit({ type: "pass" });
+      else if (host.match?.current().decision)
+        host.match.submit({ type: "pass" });
+      return lies.count() === 1 && old.match?.awaiting() === false;
+    });
+  }
   onSend(host as never, (m) =>
     m.t === "snapshot" && m.resync ? { ...m, mine: Number(m.mine) - 1 } : m,
   );
@@ -119,6 +132,15 @@ describe("마이티 암호화방: 새로고침한 참가자가 다시 공개하�
       (view) => view.roundNumber === 2 && view.hand.length === 10,
     );
     expect(before).toHaveLength(10);
+    expect(after).toEqual([]);
+  });
+
+  it("다음 판의 행동을 거절해 보낸 목록의 끝을 딜미스로 되돌려도 새 손패를 열지 않는다", async () => {
+    const { after } = await reloadsBeforeLiar(
+      "dealMiss",
+      (view) => view.roundNumber === 2 && view.hand.length === 10,
+      true,
+    );
     expect(after).toEqual([]);
   });
 
