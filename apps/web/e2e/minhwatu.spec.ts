@@ -20,6 +20,11 @@ const status = (page: Page) => page.getByRole("status");
  */
 const statusNow = async (page: Page) =>
   (await status(page).allTextContents()).join("");
+/** 내가 손패를 내거나 뒤집은 패로 먹을 패를 고를 차례인가. 남이 고르는 중이면 아니다 */
+const myTurn = async (page: Page) => {
+  const text = await statusNow(page);
+  return text.includes("내 차례") || text.includes(PICK_FOR_FLIPPED);
+};
 
 /** 옵션에서 판 수·컴퓨터를 고른다 */
 async function chooseOptions(page: Page, rounds: string, level?: string) {
@@ -42,7 +47,7 @@ async function playTurn(page: Page, touch: boolean): Promise<boolean> {
       async () =>
         (await ended.count()) > 0 ||
         // 띠가 떠 있는 동안 상태 줄이 없다. 기다리지 않고 읽는다
-        /내 차례|먹을/.test(await statusNow(page)),
+        (await myTurn(page)),
       { timeout: 20_000, intervals: [50] },
     )
     .toBe(true);
@@ -242,10 +247,6 @@ test(
     await expect(handCards(host)).toHaveCount(7);
 
     // 차례인 쪽이 낸다. 둘 다 끝 상자가 뜰 때까지
-    const myTurn = async (p: Page) => {
-      const text = await statusNow(p);
-      return text.includes("내 차례") || text.includes(PICK_FOR_FLIPPED);
-    };
     for (let guard = 0; guard < 60; guard++) {
       const done =
         (await host.locator("[data-outcome]").count()) > 0 &&
