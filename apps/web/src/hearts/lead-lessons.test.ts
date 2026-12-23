@@ -47,7 +47,7 @@ import {
 } from "./lead-ideas-suite";
 import { LEAD_STEP_DATA } from "./lead-lessons";
 import { LEAD_EXAMPLES, LEAD_PROBLEMS } from "./lead-scenes";
-import { isLow, ruleShapes } from "./shape-ideas-suite";
+import { ruleShapes } from "./shape-ideas-suite";
 import { startClaims } from "./start-claims-suite";
 import { HEARTS_LESSONS } from "./tutorial";
 import { SEAT_NAMES } from "./tutorial-tricks";
@@ -192,11 +192,7 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
     },
   );
 
-  // 뒤 단원은 남에게 남은 것이 모두 더 높은 카드만 낮은 카드라고 부르고, ♠Q를 쥔 사람이 버티는 판은 다루지 않는다
-  const shared = SCENES.filter(([, scene]) =>
-    isLow(heartsEndOf(startOf(scene.game)), scene.answer as Card),
-  );
-  it.each(shared)(
+  it.each(SCENES)(
     "%s: 뒤 단원 「낮은 카드와 긴 무늬·빈 무늬」의 시작하는 규칙도 이 답을 고른다",
     (_n, scene) => {
       expect(ruleShapes(heartsEndOf(startOf(scene.game)))).toContain(
@@ -207,19 +203,45 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
 
   it.each([
     // 내 손, 이 단원이 고르는 카드, 뒤 단원이 고르는 카드
-    ["하트도 다른 무늬도 한 장", "H3 C4 DQ DK", "H3", "H3 C4"],
-    ["하트만 한 장", "H3 C4 C5 DK", "H3", "H3"],
-    ["하트만 여러 장", "H3 H4 C4 DK", "C4", "C4"],
-    ["하트도 다른 무늬도 여러 장", "H3 H4 C4 C5", "C4 C5", "C4 C5"],
-    ["하트 없이 한 장과 여러 장", "C4 D3 D4 SK", "C4 D3 D4", "C4"],
+    ["하트도 다른 무늬도 한 장이다", "H3 C4 DQ DK", "H3", "H3"],
+    ["하트만 한 장이다", "H3 C4 C5 DK", "H3", "H3"],
+    ["하트만 여러 장이다", "H3 H4 C4 DK", "C4", "C4"],
+    ["하트도 다른 무늬도 여러 장이다", "H3 H4 C4 C5", "C4 C5", "C4 C5"],
+    ["하트 없이 한 장과 여러 장이다", "C4 D3 D4 SK", "C4 D3 D4", "C4"],
+    [
+      "한 장뿐인 하트가 서연의 하트보다는 높고 지호의 하트보다는 낮다",
+      "H6 C4 DK",
+      "H6",
+      "H6",
+      "D8 C8 D9 / H3 C9 D10 / H10 CJ DJ",
+    ],
+    [
+      "♠Q를 쥔 사람의 ♠가 ♠Q뿐이다",
+      "H3 S4 DK",
+      "S4",
+      "S4",
+      "SQ D8 H8 / S9 D9 H9 / S10 D10 H10",
+    ],
+    [
+      "♠Q를 쥔 사람이 버틸 수 있고 내 ♠가 한 장이다",
+      "C4 S4 DK",
+      "S4",
+      "S4",
+      "SQ S8 C8 / S9 D9 C9 / S10 D10 C10",
+    ],
+    [
+      "♠Q를 쥔 사람이 버틸 수 있고 내 ♠가 여러 장이다",
+      "C4 S4 S5",
+      "C4",
+      "C4",
+      "SQ S8 C8 / S9 D9 C9 / S10 D10 C10",
+    ],
   ])(
-    "남이 먹을 카드가 여럿이고 %s이면, 두 단원이 하트로 시작할지를 같게 말한다",
-    (_n, mine, here, later) => {
+    "%s: 두 단원이 같은 무늬로 시작하라고 한다",
+    (_n, mine, here, later, rest = "H8 H9 C8 D9 / H10 C9 C10 D10 / HJ CJ DJ S9") => {
       const state = {
         ...heartsEndOf(startOf(LEAD_EXAMPLES.hearts.game)),
-        hands: [mine, "H8 H9 C8 D9", "H10 C9 C10 D10", "HJ CJ DJ S9"].map(
-          cardsOf,
-        ),
+        hands: [mine, ...rest.split(" / ")].map(cardsOf),
       };
       expect(ruleLeads(state)).toEqual(cardsOf(here));
       expect(ruleShapes(state)).toEqual(cardsOf(later));
@@ -582,18 +604,63 @@ describe("풀이 글이 판과 맞다", () => {
     expect(checked).toBeGreaterThan(2);
   });
 
-  it("「카드보다 높은 카드밖에 없어서」는 수의 높낮이가 맞다", () => {
+  it("「○○는 카드보다 높은 카드밖에 없어서」는 그 사람의 그 무늬가 그 카드 한 장뿐이고 수의 높낮이가 맞다", () => {
     let checked = 0;
-    for (const { name, text } of REASONS)
-      for (const [said, , mine, way, , theirs] of text.matchAll(
-        new RegExp(`${CARD}보다 (높은|낮은) ${CARD}밖에 없어서`, "g"),
+    // 이름이 바로 앞에 없는 문장도 찾아, 누구 말인지 확인하지 못하면 실패하게 한다
+    for (const { name, text, state } of REASONS)
+      for (const [
+        said,
+        who,
+        symbol,
+        mine,
+        way,
+        theirSymbol,
+        theirs,
+      ] of text.matchAll(
+        new RegExp(
+          `(?:${NAME}[은는] )?${CARD}보다 (높은|낮은) ${CARD}밖에 없어서`,
+          "g",
+        ),
       )) {
         checked += 1;
+        const suit = SUIT_OF[symbol ?? ""];
+        expect(
+          state.hands[SEAT_NAMES.indexOf(who as string)]?.filter(
+            (c) => c[0] === suit,
+          ),
+          `${name}: ${said}`,
+        ).toEqual([cardOf(theirSymbol, theirs)]);
         const higher =
           rankPower(`C${theirs}` as Card) > rankPower(`C${mine}` as Card);
         expect(way, `${name}: ${said}`).toBe(higher ? "높은" : "낮은");
       }
     expect(checked).toBeGreaterThan(5);
+  });
+
+  it("「카드보다 높은 카드밖에 없어서」는 앞에 적은 사람 모두 그 무늬가 있고 그보다 높은 카드뿐이다", () => {
+    let checked = 0;
+    for (const { name, text, state } of REASONS)
+      for (const [said, first, second, symbol, rank] of text.matchAll(
+        new RegExp(
+          `(?:${NAME}[와과] )?${NAME}[은는] ${CARD}보다 높은 카드밖에 없어서`,
+          "g",
+        ),
+      ))
+        for (const who of [first, second]) {
+          if (!who) continue;
+          checked += 1;
+          const card = cardOf(symbol, rank) as Card;
+          const follow =
+            state.hands[SEAT_NAMES.indexOf(who)]?.filter(
+              (c) => c[0] === card[0],
+            ) ?? [];
+          expect(follow.length, `${name}: ${said}`).toBeGreaterThan(0);
+          expect(
+            follow.filter((c) => rankPower(c) < rankPower(card)),
+            `${name}: ${said}`,
+          ).toEqual([]);
+        }
+    expect(checked).toBeGreaterThan(1);
   });
 
   it("글에 적은 점수는 그 수순의 어느 턴에 나온 점수다", () => {
