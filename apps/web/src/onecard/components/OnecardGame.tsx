@@ -54,6 +54,7 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { useStimulusShown } from "@/game/stimulus-shown";
@@ -663,7 +664,7 @@ export function OnecardGame({
   if (result) {
     const rank = result.ranks[me] ?? n;
     if (view.resigned === me) status = "기권했어요.";
-    else if (view.retired) status = `게임을 끝냈어요 — ${rank}등`;
+    else if (view.retired) status = QUIT_STATUS;
     else status = rank === 1 ? "1등!" : `${rank}등`;
   } else if (view.phase === "reshuffle") status = "버린 더미를 섞는 중…";
   else if (view.finished.includes(me))
@@ -683,17 +684,16 @@ export function OnecardGame({
   const ended = events.find(
     (e): e is Extract<GameEvent, { type: "ended" }> => e.type === "ended",
   );
-  const banner: Banner | null = ended
-    ? {
-        won: ended.result.ranks[me] === 1,
-        detail: `${view.resigned === me ? "기권" : `${ended.result.ranks[me]}등`} · 남은 카드 ${ended.result.scores[me]}장`,
-      }
-    : null;
-  const outcome: Outcome | null = result
-    ? result.ranks[me] === 1
-      ? "win"
-      : "loss"
-    : null;
+  // 중간에 끝낸 게임(온라인 방 끝내기)은 이긴 사람이 없어 배너와 승패를 보이지 않는다
+  const banner: Banner | null =
+    ended && !ended.retired
+      ? {
+          won: ended.result.ranks[me] === 1,
+          detail: `${view.resigned === me ? "기권" : `${ended.result.ranks[me]}등`} · 남은 카드 ${ended.result.scores[me]}장`,
+        }
+      : null;
+  const outcome: Outcome | null =
+    result && !view.retired ? (result.ranks[me] === 1 ? "win" : "loss") : null;
 
   const top = view.pile.at(-1) ?? null;
   const changedSuit =

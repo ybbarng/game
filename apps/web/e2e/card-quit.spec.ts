@@ -110,13 +110,16 @@ function playUntil(
   throw new Error("맞는 판을 찾지 못했다");
 }
 
-/** 지금 저장된 대국을 `done`이 되는 곳까지 둔 것으로 바꾸고 이어서 연다 */
-async function resumeAt(page: Page, c: Case, done: (p: Peek) => boolean) {
-  const key = `${c.game}-save`;
+/** 지금 저장된 대국을 `scene`이 돌려준 씨앗·기록으로 바꾸고 이어서 연다 */
+async function resumeWith(
+  page: Page,
+  game: string,
+  scene: (rules: unknown) => { seed?: number; log: unknown[] },
+) {
+  const key = `${game}-save`;
   const saved = JSON.parse(
     (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
   );
-  const at = playUntil(c, saved.rules, done);
   // 떠 있는 판이 컴퓨터 차례마다 저장하므로, 새로 뜨는 페이지가 읽기 직전에 한 번 넣는다
   await page.addInitScript(
     ([k, v]) => {
@@ -124,14 +127,18 @@ async function resumeAt(page: Page, c: Case, done: (p: Peek) => boolean) {
       sessionStorage.setItem("scene-set", "1");
       localStorage.setItem(k, v);
     },
-    [key, JSON.stringify({ ...saved, ...at })] as const,
+    [key, JSON.stringify({ ...saved, ...scene(saved.rules) })] as const,
   );
   await page.reload();
   await page.getByRole("button", { name: /하던 게임 이어하기/ }).click();
 }
 
-/** 끝 화면: 중간에 끝냈다는 글과 합계, 판 끝 단추가 있고 이기고 졌다는 글이 없다. 기록은 그만둔 게임 하나 */
-async function expectQuit(page: Page, game: string) {
+/** `done`이 되는 곳까지 둔 대국을 이어서 연다 */
+const resumeAt = (page: Page, c: Case, done: (p: Peek) => boolean) =>
+  resumeWith(page, c.game, (rules) => playUntil(c, rules, done));
+
+/** 끝 화면: 중간에 끝냈다는 글과 판 끝 단추가 있고 이기고 졌다는 글이 없다 */
+async function expectQuitScreen(page: Page) {
   await expect(page.getByText(/^게임을 중간에 끝냈어요\.?$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "다시 하기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "처음으로" })).toBeVisible();
@@ -139,6 +146,11 @@ async function expectQuit(page: Page, game: string) {
     page.getByText(/승리|패배|이겼어요|나가리$|차례…|판 1등!/),
   ).toHaveCount(0);
   await expect(page.locator("[data-outcome]")).toHaveCount(0);
+}
+
+/** 끝 화면과 함께, 내 기록에 이기지 않은 「그만둔 게임」으로 남았는지 본다 */
+async function expectQuit(page: Page, game: string) {
+  await expectQuitScreen(page);
   const games = await page.evaluate(
     (id) =>
       (
@@ -210,5 +222,22 @@ test(
     expect(totals[0]).not.toBe(0);
     expect(totals.reduce((a, b) => a + b, 0)).toBe(0);
     await page.screenshot({ path: info.outputPath("gostop-second.png") });
+  },
+);
+
+test(
+  "onecard: 온라인 방 끝내기로 끝난 게임은 카드가 적어도 이긴 것으로 보이지 않는다",
+  { tag: "@only-phone-portrait" },
+  async ({ page }, info) => {
+    await prepareFast(page);
+    await page.goto("/onecard?seed=7");
+    await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+    await expect(page.locator("[data-seat]").first()).toBeVisible();
+    // 혼자 하기에는 기권만 있어, 방 끝내기가 기록에 남기는 행동을 넣어 연다. 모두 카드 수가 같아 내가 1등으로 매겨진다
+    await resumeWith(page, "onecard", () => ({
+      log: [{ seat: 0, action: { type: "retire" } }],
+    }));
+    await expectQuitScreen(page);
+    await page.screenshot({ path: info.outputPath("onecard-end.png") });
   },
 );
