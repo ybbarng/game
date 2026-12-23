@@ -14,6 +14,7 @@ import { copula, ro, subj, topic } from "@/lib/josa";
 import { BEST_WORDS, signed, verdictOf } from "@/review/commentary";
 
 import { directionLabel } from "./terms";
+import { HEARTS_VERDICT_STEPS } from "./verdict-steps";
 
 /** 해설에 쓰는 추측 판 수. 고수가 두는 것과 같다 */
 const PLAY_WORLDS = 30;
@@ -22,8 +23,6 @@ const PLAY_WORLDS = 30;
  * (고수의 388수에서 480가지로 낸 평가와 두 단계 이상 어긋난 수: 60가지 5.7%, 120가지 4.1%)
  */
 const MOON_WORLDS = 120;
-/** 점수 손해로 평가하는 경계(다른 사람 평균 − 내 점수): 좋은·괜찮은·아쉬운 수 */
-const STEPS = [0.5, 1.5, 4] as const;
 
 interface CardValue {
   card: Card;
@@ -38,7 +37,7 @@ interface CardValue {
  * `moonCard`) 카드마다 문 슛을 노릴 때와 평소처럼 둘 때 가운데 나은 쪽을 쓰고, 아니면 평소처럼 둘 때만 쓴다.
  * 남이 노리는 것 같으면(`threat`) 그 사람이 문 슛을 노린다고 보고 둔다
  */
-function cardValues(
+export function cardValues(
   view: PlayerView,
   seed: number,
 ): {
@@ -118,7 +117,10 @@ export function explainHearts(
       const chosen = values.find((v) => v.card === action.card);
       if (best && chosen) {
         expert = { type: "play", card: best.card };
-        verdict = verdictOf(Math.max(0, best.mean - chosen.mean), STEPS);
+        verdict = verdictOf(
+          Math.max(0, best.mean - chosen.mean),
+          HEARTS_VERDICT_STEPS,
+        );
         const average = (v: CardValue) =>
           `${v.moon ? "문 슛을 노리면 " : ""}평균 ${signed(v.mean)}점`;
         if (values.some((v) => v.moon))

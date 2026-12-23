@@ -84,5 +84,7 @@ export interface Lesson<View, Event, Scenario, Action> {
   id: string;
   title: string;
   summary: string;
+  /** 단원을 마친 화면에서 바로 갈 곳(배운 것을 쓰는 화면) */
+  after?: { label: string; href: string };
   steps: Step<View, Event, Scenario, Action>[];
 }
