@@ -55,7 +55,7 @@ const GROUP_LABEL_H = 16;
 /** 글을 뺀 높이에 드는 먹은 패 한 장의 폭 */
 export const plateCardWidth = (plateH: number, plan: PlatePlan) =>
   Math.max(
-    12,
+    11,
     Math.floor(
       cardWidth(HWATU_SHAPE, plateH - plateHeadH(plan) - GROUP_LABEL_H),
     ),

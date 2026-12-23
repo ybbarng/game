@@ -17,6 +17,23 @@ export interface MissionProps {
   failText: string;
   onNext: () => void;
   onRetry: () => void;
+  /** 띠를 다른 자리로 옮겨 다시 만드는 게임(화투)이 띠 밖에 두는 상태(`useBarMission`). 없으면 띠가 갖는다 */
+  strip?: MissionStripState;
+}
+
+/** 띠의 상태: 힌트를 펼쳤는지, 결과 창을 접고 판을 보는지 */
+export interface MissionStripState {
+  showHint: boolean;
+  setShowHint: (show: boolean) => void;
+  peek: boolean;
+  setPeek: (peek: boolean) => void;
+}
+
+export function useMissionStrip(): MissionStripState {
+  const [showHint, setShowHint] = useState(false);
+  // 성공 안내를 잠시 접고 뒤에 깔린 판 결과를 볼 수 있다.
+  const [peek, setPeek] = useState(false);
+  return { showHint, setShowHint, peek, setPeek };
 }
 
 /** 띠 자리로 비울 높이를 알리는 CSS 변수(띠를 둔 부모에 붙는다) */
@@ -35,15 +52,17 @@ export function MissionOverlay({
   mission,
   top,
   span,
+  inline = false,
 }: {
   mission: MissionProps;
   top: number;
   /** 가로 자리(왼쪽, 너비). 없으면 가운데에 둔다 */
   span?: { left: number; width: number };
+  /** 띠를 띄우지 않고 위 막대 안에 줄지어 둔다(화투의 낮은 가로 화면). 작은 글 두 줄까지 든다 */
+  inline?: boolean;
 }) {
-  const [showHint, setShowHint] = useState(false);
-  // 성공 안내를 잠시 접고 뒤에 깔린 판 결과를 볼 수 있다.
-  const [peek, setPeek] = useState(false);
+  const own = useMissionStrip();
+  const { showHint, setShowHint, peek, setPeek } = mission.strip ?? own;
   const { status } = mission;
   const strip = useRef<HTMLDivElement>(null);
   // 띠를 화면 위에 띄우는 게임은 띠 자리를 비워 둔다. 목표 글이 길어 띠가 높아지면 그만큼 더 비우게
@@ -51,7 +70,7 @@ export function MissionOverlay({
   useLayoutEffect(() => {
     const el = strip.current;
     const host = el?.parentElement;
-    if (!el || !host || span) return;
+    if (!el || !host || span || inline) return;
     const set = () =>
       host.style.setProperty(
         MISSION_PAD,
@@ -64,7 +83,7 @@ export function MissionOverlay({
       observer.disconnect();
       host.style.removeProperty(MISSION_PAD);
     };
-  }, [top, span]);
+  }, [top, span, inline]);
 
   return (
     <>
@@ -73,20 +92,28 @@ export function MissionOverlay({
         data-mission-strip
         className={cn(
           // 낱말 중간에서 줄이 바뀌지 않게(미션 띠가 「내 / 가」로 끊겼다)
-          "absolute z-[260] flex items-start gap-2 break-keep rounded-2xl border border-amber-300/40 bg-black/75 px-3 py-2 text-sm shadow-xl backdrop-blur wrap-anywhere",
-          !span && "inset-x-0 mx-auto w-[min(92%,30rem)]",
+          "flex gap-2 whitespace-normal break-keep wrap-anywhere",
+          inline
+            ? "min-w-0 flex-1 items-center text-xs"
+            : "absolute z-[260] items-start rounded-2xl border border-amber-300/40 bg-black/75 px-3 py-2 text-sm shadow-xl backdrop-blur",
+          !inline && !span && "inset-x-0 mx-auto w-[min(92%,30rem)]",
         )}
-        style={{ top, ...span }}
+        style={inline ? undefined : { top, ...span }}
       >
         <span className="shrink-0 rounded-md bg-amber-400 px-1.5 py-0.5 font-bold text-black text-xs">
           미션
         </span>
-        <p className="min-w-0 flex-1 leading-snug">
+        <p
+          className={cn(
+            "min-w-0 flex-1",
+            inline ? "leading-[15px]" : "leading-snug",
+          )}
+        >
           <RichText text={showHint ? mission.hint : mission.objective} />
         </p>
         <button
           type="button"
-          onClick={() => setShowHint((v) => !v)}
+          onClick={() => setShowHint(!showHint)}
           className="shrink-0 rounded-lg bg-white/10 px-2 py-0.5 text-xs hover:bg-white/20"
         >
           {showHint ? "목표" : "힌트"}
@@ -97,7 +124,10 @@ export function MissionOverlay({
         <button
           type="button"
           onClick={() => setPeek(false)}
-          className="pop-in absolute inset-x-0 z-[400] mx-auto w-fit rounded-full bg-amber-400 px-4 py-2 font-bold text-black text-sm shadow-xl"
+          className={cn(
+            "pop-in inset-x-0 z-[400] mx-auto w-fit rounded-full bg-amber-400 px-4 py-2 font-bold text-black text-sm shadow-xl",
+            inline ? "fixed" : "absolute",
+          )}
           style={{ top: top + 52 }}
         >
           미션 결과로 돌아가기
@@ -105,7 +135,12 @@ export function MissionOverlay({
       )}
 
       {status && !peek && (
-        <div className="absolute inset-0 z-[400] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <div
+          className={cn(
+            "inset-0 z-[400] flex items-center justify-center whitespace-normal bg-black/50 p-4 backdrop-blur-sm",
+            inline ? "fixed" : "absolute",
+          )}
+        >
           <div
             role="dialog"
             aria-label={status === "success" ? "미션 성공" : "미션 실패"}

@@ -21,7 +21,7 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { cn } from "@/lib/cn";
 import { useChat } from "@/net/chat";
-import { endBoxWide } from "../table-layout";
+import { type BoardNotes, endBoxWide } from "../table-layout";
 
 /*
  * 화투 둘러앉은 판(고스톱·민화투·나이롱뽕)이 함께 쓰는 틀(docs/05 4.11): 무대, 위 막대(채팅 단추·채팅 창),
@@ -49,6 +49,7 @@ export function HwatuStage({
   /** `data-game` 값 */
   game: string;
   background: string;
+  /** 무대 위에 띠를 둘 미션. 띠를 위 막대에 두면(`useBarMission`) 주지 않는다 */
   mission?: MissionProps | undefined;
   stageRef: Ref<HTMLDivElement>;
   /** 손패 조작(`useHandControls`)처럼 무대에 붙일 이벤트 */
@@ -97,6 +98,7 @@ export function HwatuHud({
   title,
   onExit,
   info,
+  mission,
   online,
   mySeat,
   settings,
@@ -107,6 +109,8 @@ export function HwatuHud({
   title: string;
   onExit: () => void;
   info: ReactNode;
+  /** 판 정보 대신 막대에 둘 배우기 미션(`useBarMission`) */
+  mission?: MissionProps | undefined;
   online: boolean;
   mySeat: number;
   /** 오른쪽 끝 「설정」 단추(공통 `BoardSettingsButton`) */
@@ -141,17 +145,21 @@ export function HwatuHud({
           >
             {title}
           </button>
-          <span
-            data-hud-info
-            className={cn(
-              "truncate text-white/60 text-xs",
-              stacked
-                ? "max-w-full leading-[14px] max-[359px]:text-[11px] max-[359px]:leading-[14px] max-[359px]:tracking-tighter"
-                : "ml-auto min-w-0 text-right",
-            )}
-          >
-            {info}
-          </span>
+          {mission ? (
+            <MissionOverlay mission={mission} top={8} inline />
+          ) : (
+            <span
+              data-hud-info
+              className={cn(
+                "truncate text-white/60 text-xs",
+                stacked
+                  ? "max-w-full leading-[14px] max-[359px]:text-[11px] max-[359px]:leading-[14px] max-[359px]:tracking-tighter"
+                  : "ml-auto min-w-0 text-right",
+              )}
+            >
+              {info}
+            </span>
+          )}
         </div>
         {online && (
           <button
@@ -197,6 +205,7 @@ export function HwatuHud({
  */
 export function HwatuBoard({
   rect,
+  notes,
   dim,
   children,
   footer,
@@ -204,6 +213,8 @@ export function HwatuBoard({
   label = "판",
 }: {
   rect: Rect;
+  /** `footer`를 놓는 꼴(`HwatuLayout.notes`). 한 줄에 나란히 두면 상태 줄은 다 보이고 지난 걸음이 줄어든다 */
+  notes: BoardNotes;
   dim: boolean;
   children: ReactNode;
   footer?: ReactNode;
@@ -218,14 +229,32 @@ export function HwatuBoard({
     >
       <div
         className={cn(
-          "flex h-full items-center gap-3 px-3 pt-2 pb-12 transition-opacity",
+          "flex h-full items-center gap-3 px-3 transition-opacity",
+          {
+            under: "pt-2 pb-12",
+            line: "pt-1 pb-6",
+            tall: "pt-2 pb-[4.5rem]",
+            beside: "py-1.5",
+          }[notes],
           dim && "opacity-25",
         )}
       >
         {children}
+        {notes === "beside" && footer && (
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-sm leading-tight">
+            {footer}
+          </div>
+        )}
       </div>
-      {footer && (
-        <div className="absolute inset-x-2 bottom-1 flex flex-col items-center text-sm">
+      {notes !== "beside" && footer && (
+        <div
+          className={cn(
+            "absolute flex items-center text-sm",
+            notes === "line"
+              ? "inset-x-4 bottom-0.5 justify-center gap-3 [&>div]:shrink-0 [&_[role=status]]:min-h-5"
+              : "inset-x-2 bottom-1 flex-col",
+          )}
+        >
           {footer}
         </div>
       )}

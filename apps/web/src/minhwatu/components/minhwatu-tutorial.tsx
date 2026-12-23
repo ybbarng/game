@@ -18,6 +18,7 @@ import { hwatuCardLessons } from "@/hwatu/learn/card-lessons";
 import { HWATU_CARD_IDS } from "@/hwatu/learn/ids";
 import { cardTutorial, HwatuPictureView } from "@/hwatu/learn/kit";
 import { HWATU_TUTORIAL_PROGRESS } from "@/hwatu/progress-group";
+import { seedFromUrl } from "@/lib/url-seed";
 
 import { useMinhwatuTutorialProgress } from "../progress";
 import { useMinhwatu } from "../store";
@@ -78,7 +79,10 @@ export const minhwatuTutorial: TutorialKit<
           ...scenario,
         })
       : {
-          ...createMatch(MINHWATU_TUTORIAL_RULES, Date.now() % 2 ** 31).state,
+          ...createMatch(
+            MINHWATU_TUTORIAL_RULES,
+            seedFromUrl() ?? Date.now() % 2 ** 31,
+          ).state,
         };
     // 처음부터 한 판도 내가 선으로 시작한다(바로 내 차례).
     if (!scenario) {
