@@ -165,3 +165,43 @@ test("원카드 암호화방: 섞고 나눈 뒤 둘이 카드를 낸다", {
   expect(await guest.locator('[data-card^="?_"]').count()).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("원카드 암호화방: 끊긴 사람의 열쇠가 없어 먹은 카드를 못 연 채 끝내도, 끝 화면에 내 손패가 그대로 보인다", {
+  tag: "@only-desktop",
+}, async ({ context }) => {
+  test.skip(!process.env.FAIR_MULTI, "FAIR_MULTI=1 일 때만 돌린다");
+  test.setTimeout(180_000);
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  for (const p of [host, guest]) await prepare(p);
+  await openRoom(host, guest, true, "onecard-online-quit");
+  // 방장 차례까지 참가자만 둔다
+  while (!(await myTurn(host))) {
+    if (await myTurn(guest)) await playMoves([guest], 1);
+    await expect
+      .poll(async () => (await myTurn(host)) || (await myTurn(guest)))
+      .toBe(true);
+  }
+  const cards = () =>
+    hand(host)
+      .locator("[data-card]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-card")));
+  const before = await cards();
+  expect(before.length).toBeGreaterThan(0);
+  await guest.close();
+  const quit = host.getByRole("button", { name: "그만하기", exact: true });
+  await expect(quit).toBeVisible();
+  await host.getByRole("button", { name: /먹기$/ }).click();
+  await quit.click();
+  await expect(host.getByRole("button", { name: "처음으로" })).toBeVisible();
+  await host.screenshot({
+    path: test.info().outputPath("onecard-online-quit-end.png"),
+  });
+  expect(await cards()).toEqual(before);
+  // 장 수는 못 연 카드까지 센다(결과 표와 같다). 먹은 장 수는 쌓인 공격에 따라 다르다
+  const total = await host
+    .locator('[data-game="onecard"]')
+    .getByText(/^나 \d+장$/)
+    .innerText();
+  expect(Number(total.replace(/\D/g, ""))).toBeGreaterThan(before.length);
+});

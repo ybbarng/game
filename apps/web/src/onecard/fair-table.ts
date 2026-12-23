@@ -86,6 +86,17 @@ export function onecardFairTableOf<Rules, State, View, Action, Event, Extra>(
             { retired: endsWithRetire(log) },
           ) as never,
         viewOf: (state, s) => spec.refreshView(spec.viewOf(state as State, s)),
+        accepts: (state, s, action) => {
+          try {
+            return spec.step(
+              state as State,
+              s,
+              realOnecardAction(action) as Action,
+            ).ok;
+          } catch {
+            return true; // 받아들였고, 다시 섞은 더미가 있어야 나아간다
+          }
+        },
         realAction: (action) => realOnecardAction(action),
         byClock: (action) => kit.hostAction?.(action as Action) === true,
         annotate: (view, action) =>
