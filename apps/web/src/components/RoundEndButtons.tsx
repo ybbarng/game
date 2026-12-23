@@ -10,13 +10,14 @@ const SECONDARY = "rounded-xl border border-white/10 bg-black/35 px-4 py-2";
 
 /**
  * 결과 패널(`Panel`) 안에 둘 때(마이티·하트·원카드). 폭 360px부터는 패널 단추(`ActionButton`)와 같은 크기다.
- * 그보다 좁으면 단추 셋이 줄을 꽉 채워 글꼴이 넓은 기기에서 두 줄로 갈리므로 여백과 글자를 줄인다
+ * 그보다 좁으면 단추 셋이 줄을 꽉 채워 글꼴이 넓은 기기에서 두 줄로 갈리므로 여백과 글자를 줄인다. 낮은 패널에서는
+ * 높이도 `ActionButton`과 같게 줄인다(globals.css `.panel .action-button`)
  */
 export const PANEL_BUTTONS = {
   primaryClass:
-    "rounded-xl bg-amber-400 px-4 py-2 font-semibold text-black text-sm hover:bg-amber-300 max-[359px]:px-2 max-[359px]:text-[13px]",
+    "rounded-xl bg-amber-400 px-4 py-2 font-semibold text-black text-sm hover:bg-amber-300 max-[359px]:px-2 max-[359px]:text-[13px] [@container_panel_(max-height:300px)]:py-[0.3rem]",
   secondaryClass:
-    "rounded-xl bg-white/15 px-4 py-2 font-semibold text-sm hover:bg-white/25 max-[359px]:px-2 max-[359px]:text-[13px]",
+    "rounded-xl bg-white/15 px-4 py-2 font-semibold text-sm hover:bg-white/25 max-[359px]:px-2 max-[359px]:text-[13px] [@container_panel_(max-height:300px)]:py-[0.3rem]",
 };
 
 /**

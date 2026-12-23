@@ -1,7 +1,7 @@
 import type { MatchHost, Snapshot, SubmitResult } from "@/game/host";
 import type { GameKit } from "@/game/kit";
 
-import type { Replayed } from "./replay";
+import { type Replayed, roundOf } from "./replay";
 
 /**
  * 다시 보기: 남긴 기록을 다시 돌린 상태들을 게임 화면에 한 걸음씩 흘려보낸다.
@@ -27,8 +27,20 @@ export class ReplayHost<Rules, State, View, Action, Event, Extra>
   }
 
   current(): View {
+    return this.viewAt(this.index);
+  }
+
+  /** 지금 보이는 판을 시작한 걸음의 화면 */
+  roundStart(): View {
+    const round = roundOf(this.replayed.states[this.index]);
+    return this.viewAt(
+      this.replayed.states.findIndex((s) => roundOf(s) === round),
+    );
+  }
+
+  private viewAt(index: number): View {
     const view = this.kit.viewOf(
-      this.replayed.states[this.index] as State,
+      this.replayed.states[index] as State,
       this.seat,
     );
     return { ...view, decision: null } as View;

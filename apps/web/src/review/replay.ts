@@ -10,7 +10,8 @@ export interface Replayed<State, Event> {
   error: string | null;
 }
 
-function roundOf(state: unknown): number {
+/** 그 걸음이 몇째 판인가 */
+export function roundOf(state: unknown): number {
   return (state as { roundNumber: number }).roundNumber;
 }
 

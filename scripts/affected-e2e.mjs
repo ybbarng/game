@@ -80,12 +80,13 @@ export const EXTRA_SPECS = {
     "fair-multi",
     "table-bar",
     "card-quit",
+    "round-end",
   ],
-  hearts: ["fair-multi", "table-bar", "card-quit"],
-  onecard: ["table-bar", "card-quit"],
+  hearts: ["fair-multi", "table-bar", "card-quit", "round-end"],
+  onecard: ["table-bar", "card-quit", "round-end"],
   gostop: ["card-quit", "hwatu-bar", "hwatu-plate"],
   minhwatu: ["fair-multi-hwatu", "card-quit", "hwatu-bar", "hwatu-plate"],
-  nyrongppong: ["card-quit", "hwatu-bar", "hwatu-plate"],
+  nyrongppong: ["card-quit", "hwatu-bar", "hwatu-plate", "round-end"],
 };
 
 /** 화면 시험과 상관없는 파일(문서, 단위 시험, 배포·저장소 도구, 별 따기 서버와 CLI) */
