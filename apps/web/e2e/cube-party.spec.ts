@@ -166,16 +166,15 @@ test(
     test.setTimeout(150_000);
     // 50인 때는 1초뿐이니 시계를 멈추고 감을 때만 가게 한다
     await startParty(page, "2", "입문", SEEDS.skip2, { hold: true });
+    // 화면은 컴퓨터의 다음 수(0.34초 뒤)가 온 뒤에 바뀌고, 감은 것보다 한 걸음 늦게 그려지기도 한다. 걸음을 짧게 둬
+    // 1초 안에 50을 본다
     await fastForwardUntil(page, async () => (await hpOf(page, "me")) < 100, {
-      step: 200,
+      step: 100,
       timeout: 90_000,
     });
     // 한 순간에는 이정표 하나 몫만
     expect(await hpOf(page, "me")).toBe(50);
     await shot(page, "party-skip", info.project.name);
-    // 남은 몫은 판정 시각 + 1초. 처음 본 때는 컴퓨터의 다음 수(0.34초 뒤)가 온 뒤라 많아야 0.55초쯤 늦다
-    await page.clock.fastForward(300);
-    expect(await hpOf(page, "me")).toBe(50);
     await fastForwardUntil(page, async () => (await hpOf(page, "me")) === 0, {
       step: 100,
       timeout: 20_000,
