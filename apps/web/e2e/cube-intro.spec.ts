@@ -59,6 +59,11 @@ test(
         text: step.locator("p", { hasText: "✓는 무엇일까요?" }),
         widths: everyPixel(60, 280),
       },
+      // 답 풀이는 ✓가 글 앞쪽에 있어 아주 좁은 폭에서만 갈린다
+      {
+        text: step.getByRole("status"),
+        widths: everyPixel(40, 280),
+      },
     ];
     for (const { text, widths } of texts) {
       const symbols = await symbolSplits(text, widths);
