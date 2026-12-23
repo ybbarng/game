@@ -6,7 +6,7 @@ import {
   shot,
   useNotationKeys,
 } from "./cube";
-import { expect, fastForwardUntil, type Page, test } from "./test";
+import { expect, fastForwardUntil, holdClock, type Page, test } from "./test";
 
 /**
  * 큐브 대결 핸디캡(docs/51 4절, docs/47 9-5): 컴퓨터와 대결에서 내 핸디캡을 고르고 한 판 한다.
@@ -71,8 +71,7 @@ async function solveFirst(page: Page, scramble: string) {
 
 /** 시계를 멈추고 대결을 시작해, 판이 열릴 때까지 조금씩 감는다(그동안 컴퓨터는 계획 시각이 지난 수만 둔다) */
 async function startPaused(page: Page) {
-  // 페이지에서 읽은 뒤에도 시계가 흐르므로 넉넉히 앞(1초 뒤)에서 멈춘다(바로 뒤면 「지난 시각」이 될 수 있다)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await holdClock(page);
   await page.locator("[data-cube-vs-start]").click();
   const racing = page.locator('[data-cube-race-phase="race"]');
   const ready = page.locator("[data-cube-stage][data-input-ready]");

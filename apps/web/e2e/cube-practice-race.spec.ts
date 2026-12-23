@@ -1,5 +1,5 @@
 import { inputReady, keysFor, no3d, shot, useNotationKeys } from "./cube";
-import { expect, fastForwardUntil, type Page, test } from "./test";
+import { expect, fastForwardUntil, holdClock, type Page, test } from "./test";
 
 /**
  * 같이 하기의 공식 연습 대결(docs/47 16-14). 같은 문제·기록으로 다시 계산·위조 기록 무효·컴퓨터 계획은 단위 시험
@@ -83,8 +83,7 @@ test("컴퓨터와 대결: 공식 연습 한 판(2층, 입문 컴퓨터)", async
   await page.getByRole("button", { name: "입문", exact: true }).click();
   await shot(page, "practice-vs-setup", info.project.name);
   // 시계를 멈추고 시작한다. 그 뒤로는 감는 만큼만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다
-  // (페이지에서 읽은 뒤에도 시계가 흐르므로 넉넉히 1초 뒤에서 멈춘다)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await holdClock(page);
   await page.locator("[data-cube-vs-start]").click();
 
   // 준비 3초 뒤 친다
