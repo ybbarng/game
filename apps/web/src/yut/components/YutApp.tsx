@@ -14,6 +14,7 @@ import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { soloStarter } from "@/game/solo-start";
+import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 import { canVibrate } from "../haptics";
 import { YutIconArt } from "../icon-art";
@@ -390,7 +391,7 @@ export function YutApp() {
       onRules={() => setScreen({ kind: "rules" })}
       onStart={(saved) => {
         if (saved) useYut.getState().resume(saved);
-        else startSolo();
+        else startSolo(seedFromUrl());
         setScreen({ kind: "playing" });
       }}
     />

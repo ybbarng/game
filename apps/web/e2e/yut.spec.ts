@@ -101,7 +101,7 @@ async function playStep(page: Page, touch: boolean): Promise<boolean> {
  * 내 던지기 차례가 될 때까지 움직이기를 마저 한다. 그때는 컴퓨터 수가 모두 화면에 보인 뒤라
  * 판이 멈춰 있다(수를 세거나 기권해도 대기열에 걸리지 않는다)
  */
-async function untilMyThrow(page: Page): Promise<void> {
+async function untilMyThrow(page: Page, touch = false): Promise<void> {
   for (let i = 0; i < 40; i++) {
     await expect(
       throwButton(page)
@@ -112,7 +112,7 @@ async function untilMyThrow(page: Page): Promise<void> {
     ).toBeVisible({ timeout: 20_000 });
     if (await throwButton(page).isVisible()) return;
     if (await over(page).isVisible()) throw new Error("게임이 먼저 끝났다");
-    await pickTarget(page, false);
+    await pickTarget(page, touch);
   }
   throw new Error("던지기 차례가 오지 않는다");
 }
@@ -174,6 +174,8 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
   await expect(page).toHaveURL(/\/yut$/);
   await expect(page.getByRole("heading", { name: "윷놀이" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("yut-home.png") });
+  // 씨앗을 정한다: 짧은 판은 운에 따라 아래에서 기권하기 전에 끝날 수 있다
+  await page.goto("/yut?seed=1");
   await startSolo(page);
   await expect(page.locator("[data-yut-board]")).toBeVisible();
 
@@ -212,32 +214,17 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
     await expect(newPiece(page)).toBeVisible({ timeout: 20_000 });
   }
 
-  // 몇 수 더 둔 뒤 기권해 판 끝 화면(가운데 띠·결과·다시 하기)을 본다. 끝까지 두는 진행은
+  // 몇 수 더 둔 뒤 내 던지기 차례에 기권해 판 끝 화면(가운데 띠·결과·다시 하기)을 본다. 끝까지 두는 진행은
   // 엔진 단위 시험과 아래 온라인 시험이 본다. 판 끝 화면은 이기든 기권하든 같은 모양이다.
-  for (let i = 0; i < 4; i++) if (!(await playStep(page, touch))) break;
-  // 내 던지기 차례가 오면 기권한다. 그 전에 판이 끝났으면(짧은 판이라 컴퓨터가 먼저 날 수 있다) 그대로 본다.
-  const banner = page.locator("[data-result-banner]");
+  for (let i = 0; i < 4; i++) await playStep(page, touch);
+  await untilMyThrow(page, touch);
   await endHeld(page, async () => {
-    for (let i = 0; i < 40; i++) {
-      await expect(
-        throwButton(page)
-          .or(movableStacks(page))
-          .or(newPiece(page))
-          .or(banner)
-          .first(),
-      ).toBeVisible({ timeout: 20_000 });
-      if (await banner.isVisible()) break;
-      if (await throwButton(page).isVisible()) {
-        await page.getByRole("button", { name: "기권" }).click();
-        await page.getByRole("button", { name: "기권하기" }).click();
-        break;
-      }
-      await pickTarget(page, touch);
-    }
+    await page.getByRole("button", { name: "기권" }).click();
+    await page.getByRole("button", { name: "기권하기" }).click();
   });
-  await expect(banner).toBeVisible();
+  await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(over(page)).toBeVisible();
-  await expect(status(page)).toHaveText(/이겼|먼저 말을 모두|기권/);
+  await expect(status(page)).toHaveText(/기권/);
   await page.screenshot({ path: info.outputPath("yut-end.png") });
 
   // 다 끝난 게임은 이어하기에 남지 않는다.

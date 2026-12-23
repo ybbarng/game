@@ -514,8 +514,17 @@ test(
       timeout: 10_000,
     });
 
-    // 남은 2분 40초 + 초읽기 30초×3을 넘기면 시간패
+    // 남은 기본 시간(약 2분 40초) + 초읽기 30초×3을 넘기면 시간패. 느린 기기에서는 여기까지 오는 사이에도 시계가 가므로
+    // 남은 시간을 화면에서 읽는다(초는 올림이라 1초까지 적을 수 있다)
+    const { main, at } = await myClock.evaluate((el) => {
+      const [m, s] = (el.textContent ?? "").split(":").map(Number);
+      return { main: ((m ?? 0) * 60 + (s ?? 0)) * 1_000, at: Date.now() };
+    });
     await endHeld(page, async () => {}, 1_000);
+    const took = (await page.evaluate(() => Date.now())) - at - main;
+    expect(took).toBeGreaterThanOrEqual(89_000);
+    // 띠가 떠 있는 2.6초 안에 봤으니 늦어도 세 걸음 뒤다
+    expect(took).toBeLessThanOrEqual(93_000);
     await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
     await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
     await page.screenshot({ path: info.outputPath("omok-time.png") });
