@@ -5,6 +5,7 @@ import { minhwatuKit } from "../src/minhwatu/kit";
 import { nyrongppongKit } from "../src/nyrongppong/kit";
 import { prepareFast } from "./fast";
 import { type AnyKit, playUntil, resumeWith } from "./kit-scene";
+import { resizeTable } from "./resize";
 import { quitFromSettings } from "./solo-quit";
 import { expect, type Page, test } from "./test";
 
@@ -140,14 +141,11 @@ const SMALL = [
 /** 작은 휴대폰에서도 판 끝 단추가 결과 상자를 굴리지 않고 위아래 끝까지 다 보인다 */
 async function expectButtonsInView(page: Page, names: string[], shot: string) {
   for (const size of SMALL) {
-    await page.setViewportSize(size);
-    // 크기가 바뀌면 다음 그리기에서 배치를 다시 하고, 판을 잠깐 가렸다 다시 보인다(`useRelayoutFade`)
+    await resizeTable(page, size.width, size.height);
     await expect
       .poll(
         () =>
-          page.evaluate(async (wanted) => {
-            for (let i = 0; i < 2; i++)
-              await new Promise((done) => requestAnimationFrame(done));
+          page.evaluate((wanted) => {
             const shown = (e: Element | null): boolean =>
               e === null ||
               (getComputedStyle(e).opacity === "1" && shown(e.parentElement));
