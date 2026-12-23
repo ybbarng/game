@@ -4,6 +4,7 @@
 import {
   type Card,
   countPoints,
+  createMatch,
   fullDeck,
   isJoker,
   type Kiruda,
@@ -13,8 +14,10 @@ import {
   SUITS,
   type Suit,
   scoreRound,
+  step,
   suitOf,
   trickWinnerIndex,
+  viewOf,
 } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
@@ -22,18 +25,26 @@ import { cardLabel } from "@/game/terms";
 import { lessonTexts, toneProblems } from "@/study/tone";
 
 import { lessonQuizOrders } from "./answer-slots";
+import type { LengthRow } from "./bid-cells";
 import RECORD_A from "./bid-cells-a.json";
 import RECORD_B from "./bid-cells-b.json";
 import {
   bidCellsSourceCount,
   bidCellsSourceHash,
 } from "./bid-cells-hash-suite";
-import { BID_CELLS } from "./bid-cells-suite";
+import {
+  BID_CELLS,
+  type BidRounds,
+  dealtHand,
+  HIGHER,
+  summarize,
+} from "./bid-cells-suite";
 import {
   BID_COUNT_LESSON_ID,
   BID_EXAMPLES,
   BID_PROBLEMS,
   BID_STEP_DATA,
+  WITHIN,
 } from "./bid-count-lessons";
 import {
   BID_CONCEPTS,
@@ -42,6 +53,8 @@ import {
   bidAnswer,
   without,
 } from "./bid-count-quiz";
+import ROUNDS_A from "./bid-rounds-a.json";
+import ROUNDS_B from "./bid-rounds-b.json";
 import { CELLS, cellAt, statsOf, winShare } from "./bid-table";
 import { LESSONS } from "./lessons";
 import {
@@ -175,7 +188,7 @@ function engineAnswer(asked: BidAsked): string {
         (c) =>
           suitOf(c) === asked.kiruda && c !== mightyOf(RULES, asked.kiruda),
       ).length;
-      const row = n >= 6 ? "6장 이상" : n === 5 ? "5장" : "3~4장";
+      const row = n >= 6 ? "6장 이상" : `${n}장`;
       return `기루다 ${row}, 센 카드 ${strongIn(asked.hand, asked.kiruda).length}장`;
     }
   }
@@ -280,7 +293,12 @@ function explainNeeds(asked: BidAsked): string[] {
         ...(same.length > 0
           ? [`${same.map(cardLabel).join("·")} ${same.length}장`]
           : []),
-        ...(ruffs > 0 ? [`내 패에 없는 기루다 ${ruffs}장`] : []),
+        ...(ruffs > 0
+          ? [
+              `기루다 ${fullDeck().filter((c) => suitOf(c) === kiruda).length}장 가운데 ${hold(hand, kiruda as Suit, mighty).length}장이 내 패에 있어요`,
+              `내 패에 없는 기루다 ${ruffs}장`,
+            ]
+          : []),
         ...(strong.length > 0
           ? [`${strong.length}장이`, ...strong.map((c) => nameOf(kiruda, c))]
           : []),
@@ -300,13 +318,15 @@ function explainNeeds(asked: BidAsked): string[] {
         : ["한 장도 없어서 기루다를 낼 수 있어요"];
     }
     case "seats": {
-      const at = (n: number) =>
+      const from = (n: number) =>
         SUITS.filter(
-          (s) => s !== asked.kiruda && hold(asked.hand, s, "JK").length === n,
-        ).map((s) => cardLabel(`${s}A` as Card)[0]);
+          (s) =>
+            s !== asked.kiruda && firstRuff(asked.hand, asked.kiruda, s) === n,
+        )
+          .map((s) => cardLabel(`${s}A` as Card)[0])
+          .join("·");
       return [
-        `${at(0).join("·")}는 한 장도 없고 ${at(1).join("·")}는 한 장뿐이라 모두 ${engineAnswer(asked)}예요`,
-        `${at(2).join("·")}는 2장이라`,
+        `${from(1)}는 한 장도 없어서 처음 나올 때부터, ${from(2)}는 한 장뿐이라 두 번째로 나올 때부터 간을 칠 수 있어요. 모두 ${engineAnswer(asked)}예요. ${from(3)}는 2장이라 세 번째부터예요.`,
       ];
     }
     case "when": {
@@ -324,10 +344,15 @@ function explainNeeds(asked: BidAsked): string[] {
     case "cell": {
       const { hand, kiruda } = asked;
       const strong = strongIn(hand, kiruda);
-      const n = hold(hand, kiruda, mightyOf(RULES, kiruda)).length;
+      const mighty = mightyOf(RULES, kiruda);
+      const own = hold(hand, kiruda, mighty);
+      const high = own.filter((c) => /[AK]$/.test(c));
       return [
-        `${cardLabel(`${kiruda}A` as Card)[0]}는 ${n}장이고`,
-        `${strong.map((c) => (isJoker(c) ? "조커" : `마이티인 ${cardLabel(c)}`)).join("·")} ${strong.length}장이에요`,
+        `${cardLabel(`${kiruda}A` as Card)[0]}는 ${own.length}장이고`,
+        strong.length > 0
+          ? `센 카드는 ${strong.map((c) => (isJoker(c) ? "조커" : `마이티인 ${cardLabel(c)}`)).join("·")} ${strong.length}장이에요`
+          : `마이티인 ${cardLabel(mighty)}는 조커와 마찬가지로 내 패에 없어서 센 카드는 0장이에요`,
+        `${high.map(cardLabel).join("·")}는 기루다 장수에 이미 들어 있으니`,
       ];
     }
   }
@@ -370,6 +395,38 @@ describe("지름길: 보기 겉모습만 보는 풀이", () => {
     expect(ordered.length).toBeGreaterThan(5);
     for (const { name, hits } of rankShortcutHits(ordered))
       expect(hits, name).toBeLessThan(ordered.length * (2 / 3));
+  });
+
+  it("칸 찾기: 다른 보기와 조각이 많이 겹치는 보기나 센 카드 장수의 순위로 3분의 2를 맞히지 못한다", () => {
+    const cells = QUIZZES.filter((q) => q.data.asked.kind === "cell").map(
+      ({ step }) => ({ options: step.options, answer: step.answer }),
+    );
+    /** 점수가 가장 높은 보기 가운데 아무거나 고를 때 맞힐 확률 */
+    const chance = (score: (o: string, all: string[]) => number) =>
+      cells.reduce((sum, { options, answer }) => {
+        const scores = options.map((o) => score(o, options));
+        const best = Math.max(...scores);
+        return scores[answer] === best
+          ? sum + 1 / scores.filter((x) => x === best).length
+          : sum;
+      }, 0);
+    const shared = (o: string, all: string[]) =>
+      o
+        .split(", ")
+        .reduce((n, part) => n + all.filter((x) => x.includes(part)).length, 0);
+    const strong = (o: string) => Number(/(\d)장$/.exec(o)?.[1]);
+    const limit = cells.length * (2 / 3) - 1e-9;
+    expect(chance(shared), "겹치는 조각").toBeLessThan(limit);
+    expect(chance(strong), "센 카드가 가장 많은 보기").toBeLessThan(limit);
+    expect(
+      chance((o) => -strong(o)),
+      "센 카드가 가장 적은 보기",
+    ).toBeLessThan(limit);
+    for (const n of [0, 1, 2])
+      expect(
+        chance((o) => (strong(o) === n ? 1 : 0)),
+        `늘 ${n}장`,
+      ).toBeLessThan(limit);
   });
 });
 
@@ -516,7 +573,24 @@ describe("설명의 수", () => {
       `${cardLabel(ace)}는 내 패에 없는 기루다 ${held(beaters(h, k, ace), k).length}장에도 져요.`,
       `간 칠 자리: ${s(none)}가 없어서 ${s(none)}가 나오면`,
       `표의 칸: ${engineAnswer({ kind: "cell", hand: h, kiruda: k })}이에요.`,
-      `이 패는 ${s(k)}A·K가 이어지고`,
+    );
+  });
+
+  it("부르기: 처음 부를 수 있는 숫자와 앞사람 다음에 부를 수 있는 숫자가 엔진과 같다", () => {
+    const { state } = createMatch({ rules: RULES, seed: 1 });
+    const lowest = (s: typeof state) => {
+      const { decision } = viewOf(s, s.round.turn as number);
+      if (decision?.kind !== "election") throw new Error("선거가 아니다");
+      return Math.min(...decision.bids.map((b) => b.score));
+    };
+    const first = lowest(state);
+    const goal = { kiruda: "S", score: 16 } as const;
+    const bid = step(state, state.round.turn as number, { type: "bid", goal });
+    if (!bid.ok) throw new Error(bid.error);
+    has(
+      "정리: 공약을 부르기 전에",
+      `아무도 부르지 않았으면 ${first}부터, 누가 불렀으면 그보다 1만 크게`,
+      `남이 ♠${goal.score}을 불렀는데 내 범위가 ${goal.score}까지라면, ${lowest(bid.state)}부터 부를 수 있으니 포기해요.`,
     );
   });
 });
@@ -528,6 +602,145 @@ describe("득점 표", () => {
       expect(record.source).toBe(bidCellsSourceHash());
       expect(record.rounds).toBe(BID_CELLS.rounds);
     }
+  });
+
+  it("화면이 쓰는 득점 분포는 판마다 남긴 기록을 센 것이고, 판의 패는 그 칸의 패다", () => {
+    for (const [cells, rounds] of [
+      [RECORD_A, ROUNDS_A],
+      [RECORD_B, ROUNDS_B],
+    ] as const) {
+      const record = rounds as unknown as BidRounds & { source: string };
+      expect(record.source).toBe(cells.source);
+      expect(summarize(record)).toEqual({
+        cells: cells.cells,
+        higher: cells.higher,
+      });
+      for (const [key, list] of Object.entries(record.rounds))
+        for (const [seed] of list.slice(0, 20))
+          expect(dealtHand(seed).key, `씨앗 ${seed}`).toBe(key);
+    }
+  });
+
+  describe("같은 칸 안에서 나눠 보기", () => {
+    /** 판마다 득점에서 그 칸의 평균을 뺀 값과 부른 사람의 패 */
+    const rounds = [ROUNDS_A, ROUNDS_B].map((record) =>
+      Object.entries((record as unknown as BidRounds).rounds).flatMap(
+        ([key, list]) => {
+          const [row, strong] = key.split("/") as [LengthRow, string];
+          const { average } = cellAt(row, Number(strong));
+          return list.map(([seed, points]) => {
+            const { hand, kiruda } = dealtHand(seed);
+            return {
+              key,
+              points,
+              over: points - average,
+              ace: hand.includes(`${kiruda}A` as Card),
+              sideAce: SUITS.some((s) => {
+                const card = `${s}A` as Card;
+                return (
+                  s !== kiruda &&
+                  card !== mightyOf(RULES, kiruda) &&
+                  hand.includes(card)
+                );
+              }),
+              held: countPoints(hand),
+              empty: SUITS.some(
+                (s) => s !== kiruda && !hand.some((c) => suitOf(c) === s),
+              ),
+            };
+          });
+        },
+      ),
+    );
+    type Round = (typeof rounds)[number][number];
+    const summary = (values: number[]) => {
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const square = values.reduce((a, v) => a + (v - mean) ** 2, 0);
+      return { mean, vary: square / (values.length - 1) / values.length };
+    };
+    /** 칸마다 두 무리의 평균 차를 구해, 믿을 만한 칸일수록 무겁게(오차 제곱의 역수) 모은다 */
+    const gap = (
+      all: Round[],
+      yes: (r: Round) => boolean,
+      no: (r: Round) => boolean,
+    ) => {
+      let weight = 0;
+      let sum = 0;
+      for (const key of new Set(all.map((r) => r.key))) {
+        const of = (is: (r: Round) => boolean) =>
+          all.filter((r) => r.key === key && is(r)).map((r) => r.points);
+        const [a, b] = [of(yes), of(no)];
+        // 몇 판뿐이면 흩어짐을 믿을 수 없다
+        if (a.length < 8 || b.length < 8) continue;
+        const [x, y] = [summary(a), summary(b)];
+        const w = 1 / (x.vary + y.vary);
+        weight += w;
+        sum += w * (x.mean - y.mean);
+      }
+      return { mean: sum / weight, error: 1 / Math.sqrt(weight) };
+    };
+    const MANY = 5;
+    const FEW = 3;
+    const many = (r: Round) => r.held >= MANY;
+    const few = (r: Round) => r.held <= FEW;
+
+    it("글이 나누는 점수 카드 장수는 잰 것과 같다", () => {
+      const step = STEPS.find(
+        (s) => s.kind === "explain" && s.title === "같은 칸에서 더 좋은 패",
+      );
+      const text = step?.kind === "explain" ? step.body.join("\n") : "";
+      expect(text).toContain(
+        `점수 카드가 ${MANY}장 이상이면 ${FEW}장 이하일 때보다`,
+      );
+      expect(text).toContain(
+        `기루다 A가 있고 점수 카드도 ${MANY}장 이상인 패는`,
+      );
+      expect(text).toContain(
+        `기루다 A가 없고 점수 카드도 ${FEW}장 이하인 패는`,
+      );
+    });
+
+    it.each([
+      ["기루다 A", WITHIN.ace, (r: Round) => r.ace, (r: Round) => !r.ace],
+      [
+        "다른 무늬의 A",
+        WITHIN.sideAce,
+        (r: Round) => r.sideAce,
+        (r: Round) => !r.sideAce,
+      ],
+      ["점수 카드", WITHIN.points, many, few],
+    ] as const)(
+      "%s: 두 묶음에서 따로 재도 표준 오차의 세 배 넘게 더 가져오고, 글의 장수와 같다",
+      (_name, sheets, yes, no) => {
+        for (const group of rounds) {
+          const { mean, error } = gap(group, yes, no);
+          expect(mean).toBeGreaterThan(3 * error);
+        }
+        expect(gap(rounds.flat(), yes, no).mean.toFixed(1)).toBe(`${sheets}`);
+      },
+    );
+
+    it("둘 다 좋은 패와 둘 다 아닌 패가 칸의 평균과 다른 장수가 글과 같다", () => {
+      const over = (is: (r: Round) => boolean) =>
+        summary(
+          rounds
+            .flat()
+            .filter(is)
+            .map((r) => r.over),
+        ).mean;
+      expect(over((r) => r.ace && many(r)).toFixed(1)).toBe(`${WITHIN.good}`);
+      expect((-over((r) => !r.ace && few(r))).toFixed(1)).toBe(`${WITHIN.bad}`);
+    });
+
+    it("빈 무늬가 있는 패와 없는 패는 뚜렷하게 다르지 않다(차이가 표준 오차의 세 배 안이고 반 장이 안 된다)", () => {
+      const { mean, error } = gap(
+        rounds.flat(),
+        (r) => r.empty,
+        (r) => !r.empty,
+      );
+      expect(Math.abs(mean)).toBeLessThan(3 * error);
+      expect(Math.abs(mean) + 2 * error).toBeLessThan(0.5);
+    });
   });
 
   it("칸마다 두 묶음이 같은 수의 판을 두었고, 다른 패로 재도 평균이 같다(차이가 표준 오차의 세 배 안)", () => {
@@ -596,13 +809,13 @@ describe("표를 풀어 쓴 글", () => {
     );
   });
 
-  it("득점은 평균에서 3장쯤 흩어지고, 평균만큼 부르면 열 판에 서너 판에서 다섯 판 가까이 진다", () => {
+  it("득점은 평균에서 3장쯤 흩어지고, 부를 만한 칸에서 평균(내림)만큼 부르면 열 판에 서너 판 진다", () => {
     for (const { spread, points, average } of cells) {
-      expect(Math.round(spread)).toBeGreaterThanOrEqual(2);
+      expect(spread).toBeGreaterThan(2);
       expect(spread).toBeLessThan(4);
-      const loses = 1 - winShare(points, Math.round(average));
-      expect(loses).toBeGreaterThan(0.3);
-      expect(loses).toBeLessThan(0.5);
+      if (average < 13) continue;
+      const loses = 1 - winShare(points, Math.floor(average));
+      expect([3, 4]).toContain(Math.round(loses * 10));
     }
     const mean = cells.reduce((s, { spread }) => s + spread, 0) / cells.length;
     expect(bodies).toContain(`위아래로 ${Math.round(mean)}장쯤 흩어져요`);
@@ -614,31 +827,36 @@ describe("표를 풀어 쓴 글", () => {
       const at13 = 1 - winShare(points, 13);
       if (text === "포기") {
         expect(average).toBeLessThan(13);
-        expect(at13).toBeGreaterThan(0.5);
+        // 「두 판에 한 판꼴이나 그보다 자주」
+        expect(Math.round(at13 * 10)).toBeGreaterThanOrEqual(5);
         return;
       }
       const [from, to] = text.split("~").map(Number) as [number, number?];
       expect(to ?? from).toBe(Math.floor(average));
-      if (text === "13") expect(Math.round(at13 * 10)).toBe(4);
+      if (text === "13") expect([3, 4]).toContain(Math.round(at13 * 10));
       else expect(winShare(points, from)).toBeGreaterThanOrEqual(0.75);
     });
+    expect(bodies).toContain(
+      `「포기」는 평균이 ${RULES.minGoal}장에 못 미치는 칸이에요. ${RULES.minGoal}을 불러도`,
+    );
     expect(range).toContain("포기");
     expect(range).toContain("13");
   });
 
   it("보기로 든 칸(기루다 5장·센 카드 1장)의 숫자가 기록과 같다", () => {
     const { points, average } = cellAt("5", 1);
-    const near = Math.round(average);
-    const lost = points.slice(0, near).reduce((a, b) => a + b, 0);
     const all = points.reduce((a, b) => a + b, 0);
+    const higher = [ROUNDS_A, ROUNDS_B].flatMap((r) => r.higher);
+    const lost = higher.filter((p) => p < HIGHER.goal).length;
+    expect(HIGHER.cell).toBe("5/1");
     const body = STEPS.flatMap((s) =>
       s.kind === "explain" ? s.body : [],
     ).join("\n");
     expect(body).toContain(
-      `기루다 5장에 센 카드 1장인 칸에서 ${near}를 불렀다면 100판 가운데 ${Math.round((lost / all) * 100)}판을 졌어요.`,
+      `기루다 5장에 센 카드 1장인 칸에서 공약을 ${HIGHER.goal}로 두고 ${higher.length}판을 따로 재니, 100판 가운데 ${Math.round((lost / higher.length) * 100)}판꼴로 졌어요.`,
     );
     expect(body).toContain(`평균은 ${average.toFixed(1)}장이에요.`);
-    expect(body).toContain(`**부를 만한 범위**: 표에서 ${range[4]}예요.`);
+    expect(body).toContain(`**부를 만한 범위**: 표에서 ${range[7]}예요.`);
     expect(body).toContain(`칸마다 ${all}판씩`);
   });
 });

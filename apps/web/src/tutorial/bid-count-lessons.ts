@@ -6,7 +6,15 @@
  * 퀴즈의 답과 보기는 모두 `bid-count-quiz.ts`의 셈에서 나오고 시험이 엔진으로 다시 센다. 공약 숫자는 정답이 하나가 아니라서 묻지
  * 않는다. 표의 수는 bench 기록(`bid-cells-a.json`·`bid-cells-b.json`)에서 `bid-table.ts`가 셈한다.
  */
-import { type Card, type Kiruda, type Suit, suitOf } from "@game/mighty-engine";
+import {
+  type Card,
+  countPoints,
+  type Kiruda,
+  mightyOf,
+  RANKS,
+  type Suit,
+  suitOf,
+} from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
@@ -31,6 +39,7 @@ import {
   averageText,
   CELL_ROUNDS,
   cellAt,
+  HIGHER_BID,
   rangeTable,
   rangeText,
 } from "./bid-table";
@@ -207,7 +216,7 @@ export const BID_PROBLEMS = {
       asked: {
         kind: "cell",
         kiruda: "S",
-        hand: hand("S", "SK SQ SJ S6 S4 DA D7 H10 H5 C3"),
+        hand: hand("S", "JK SK SQ S8 S6 S4 DA D7 H10 C3"),
       },
     },
     {
@@ -215,7 +224,15 @@ export const BID_PROBLEMS = {
       asked: {
         kind: "cell",
         kiruda: "H",
-        hand: hand("H", "JK HA HK HJ H7 H5 H2 D9 S8 C4"),
+        hand: hand("H", "JK HA HJ H8 H7 H5 H2 D9 S8 C4"),
+      },
+    },
+    {
+      concept: "cell",
+      asked: {
+        kind: "cell",
+        kiruda: "C",
+        hand: hand("C", "CA CK C8 C4 HQ H7 H3 D9 D5 SJ"),
       },
     },
   ],
@@ -246,14 +263,14 @@ function questionOf(asked: BidAsked): string {
     case "beat": {
       const left =
         asked.kiruda !== "NT" && suitOf(asked.card) !== asked.kiruda
-          ? ` 내 패에 없는 기루다는 ${copula(sheets(beatersOf(asked.hand, asked.kiruda, asked.card).ruffs.length))}.`
+          ? ` 기루다는 모두 ${copula(sheets(RANKS.length))}.`
           : "";
       return `${planLine(asked.kiruda)}${left} 내가 둘째 턴에 선으로 ${obj(cardLabel(asked.card))} 낸다면, 내 패에 없는 카드 가운데 **${obj(cardLabel(asked.card))} 이길 수 있는 카드**는 모두 몇 장일까요?`;
     }
     case "can":
       return `${asked.kiruda === "NT" ? "노기루다 판이에요." : `기루다는 ${copula(symbol(asked.kiruda))}.`} 내가 선으로 ${obj(cardLabel(asked.lead))} 냈어요. 서연의 손에는 아래 세 장이 남았어요. 서연이 **${ro(cardLabel(asked.card))} 이 턴을 이길 수 있을까요?**`;
     case "seats":
-      return `${planLine(asked.kiruda)} 기루다가 아닌 세 무늬 가운데 **비었거나 한 장뿐인 무늬**는 몇 개일까요?`;
+      return `${planLine(asked.kiruda)} 이 패 그대로 판을 시작하고 나온 무늬를 그때마다 따라 낸다면, 기루다가 아닌 세 무늬 가운데 **선 무늬로 두 번째 나왔을 때 간을 칠 수 있는 무늬**는 몇 개일까요? 처음 나올 때부터 칠 수 있는 무늬도 넣어서 세요.`;
     case "when":
       return `${planLine(asked.kiruda)} 이 패 그대로 판을 시작하고 ${subj(symbol(asked.suit))} 나올 때마다 따라 낸다면, 나는 ${subj(symbol(asked.suit))} **몇 번째로 선 무늬가 될 때부터** 간을 칠 수 있을까요?`;
     case "opponents": {
@@ -321,7 +338,7 @@ function explainOf(asked: BidAsked): string {
           ? "노기루다에는 간이 없어요. "
           : suit === kiruda
             ? ""
-            : `${topic(cardLabel(card))} 기루다가 아니라서 기루다에도 져요. `;
+            : `${topic(cardLabel(card))} 기루다가 아니라서 기루다에도 져요. 기루다 ${sheets(RANKS.length)} 가운데 ${subj(sheets(ofSuit(h, kiruda).length))} 내 패에 있어요. `;
       return `${lead}${has}${countLine(h, kiruda, card)}`;
     }
     case "can": {
@@ -337,7 +354,11 @@ function explainOf(asked: BidAsked): string {
       const { hand: h, kiruda } = asked;
       const empty = shortSuits(h, kiruda, 0);
       const single = shortSuits(h, kiruda, 1).filter((s) => !empty.includes(s));
-      return `${topic(empty.map(symbol).join("·"))} 한 장도 없고 ${topic(single.map(symbol).join("·"))} 한 장뿐이라 모두 ${empty.length + single.length}개예요. ♠는 2장이라 두 번 따라 낸 뒤에야 비어요.`;
+      const two = shortSuits(h, kiruda, 2).filter(
+        (s) => !empty.includes(s) && !single.includes(s),
+      );
+      const names = (suits: Suit[]) => topic(suits.map(symbol).join("·"));
+      return `${names(empty)} 한 장도 없어서 처음 나올 때부터, ${names(single)} 한 장뿐이라 두 번째로 나올 때부터 간을 칠 수 있어요. 모두 ${empty.length + single.length}개예요. ${names(two)} 2장이라 세 번째부터예요.`;
     }
     case "when": {
       const s = symbol(asked.suit);
@@ -356,8 +377,12 @@ function explainOf(asked: BidAsked): string {
         .filter((c) => c === "JK" || cardName(kiruda, c) === "마이티")
         .map((c) => (c === "JK" ? "조커" : `마이티인 ${cardLabel(c)}`));
       const count = kirudaCount(BID_RULES, h, kiruda);
-      const ace = ofSuit(h, kiruda).find((c) => c.endsWith("A"));
-      return `기루다 ${topic(s)} ${sheets(count)}이고, 센 카드는 ${strong.join("·")} ${copula(sheets(strongCount(BID_RULES, h, kiruda)))}.${ace ? ` ${topic(cardLabel(ace))} 기루다 장수에 이미 들어 있으니 센 카드로 또 세지 않아요.` : ""}`;
+      const high = ofSuit(h, kiruda).filter((c) => /[AK]$/.test(c));
+      const has =
+        strong.length > 0
+          ? `센 카드는 ${strong.join("·")} ${copula(sheets(strongCount(BID_RULES, h, kiruda)))}.`
+          : `마이티인 ${topic(cardLabel(mightyOf(BID_RULES, kiruda)))} 조커와 마찬가지로 내 패에 없어서 센 카드는 0장이에요.`;
+      return `기루다 ${topic(s)} ${sheets(count)}이고, ${has}${high.length > 0 ? ` ${topic(high.map(cardLabel).join("·"))} 기루다 장수에 이미 들어 있으니 센 카드로 또 세지 않아요.` : ""}`;
     }
   }
 }
@@ -395,10 +420,22 @@ export const BID_EXAMPLES = {
   side: hand("S", "SK SJ S8 S6 S5 HA H4 D10 D9 C7"),
   seats: hand("H", "HA HQ H8 H6 H5 S9 D10 D8 D7 D3"),
   friend: hand("H", "HA HK H8 H7 H2 SJ S4 D9 D5 C10"),
-  whole: hand("H", "JK HA HK H9 H6 H3 DA D8 S7 S4"),
+  whole: hand("H", "JK HA HK H9 H6 H3 DA DJ SJ S4"),
 } as const;
 
 const EX = BID_EXAMPLES;
+/**
+ * 같은 칸 안에서 나눠 본 평균 차(장). 판마다 남긴 기록(`bid-rounds-<묶음>.json`)이 커서 화면은 읽지 않고, 시험이 다시 센다.
+ * - ace: 기루다 A 있음 − 없음 · sideAce: 마이티가 아닌 다른 무늬 A 있음 − 없음 · points: 점수 카드 5장 이상 − 3장 이하
+ * - good·bad: 기루다 A가 있고 점수 카드 5장 이상인 패, A가 없고 3장 이하인 패가 칸의 평균보다 많은·적은 장수
+ */
+export const WITHIN = {
+  ace: 1.2,
+  sideAce: 1.4,
+  points: 1.3,
+  good: 1.2,
+  bad: 0.9,
+} as const;
 /** 끝까지 어림하는 패의 칸 */
 const EXAMPLE = cellAt("5", 1);
 const percent = (share: number) => Math.round(share * 100);
@@ -427,7 +464,7 @@ const pages: Record<string, () => Explain[]> = {
         "기루다는 장수가 가장 많은 무늬로 하는 것이 정석이에요. 이때 마이티가 무엇이 되는지도 함께 봐요.",
         "기루다가 ♥·◆·♣면 마이티는 **♠A**예요. 기루다가 **♠면 마이티는 ◆A**예요.",
         "이 패는 ♠가 5장으로 가장 많아요. 그런데 기루다를 ♠로 하면 ♠A는 가장 높은 기루다가 되고, 마이티인 ◆A는 내 패에 없어요. 기루다를 ♥로 하면 4장이지만 ♠A가 마이티예요.",
-        "그래서 무늬마다 **기루다 장수**와 **마이티·조커가 몇 장 있는지**를 따로 세어 견줘요. 장수가 비슷하면 마이티를 갖게 되는 무늬도 생각해 볼 만해요.",
+        "그래서 무늬마다 **기루다 장수**와 **마이티·조커가 몇 장 있는지**를 따로 세요. 기루다를 무엇으로 하느냐에 따라 두 숫자가 모두 달라질 수 있어요.",
       ],
       cards: [...EX.mighty],
     },
@@ -516,9 +553,10 @@ const pages: Record<string, () => Explain[]> = {
       title: "세어 본 것을 두 숫자로 줄이기",
       body: [
         "지금까지 센 것을 공약 숫자로 바꾸려면 **기루다 장수**와 **센 카드 장수**, 두 숫자만 있으면 돼요. 여기서 센 카드는 **마이티와 조커**예요.",
-        "기루다 A와 K는 기루다 장수에 넣고, 센 카드로 또 세지 않아요.",
+        "기루다 A와 K는 기루다 장수에 넣고 센 카드로 또 세지 않아요. 마이티와 조커는 센 카드로만 세고 기루다 장수에 넣지 않아요.",
         `아래 표는 내 패의 두 숫자로 칸을 찾으면 여당이 **평균 몇 장**을 가져왔는지 보여 줘요. 고수 컴퓨터 다섯이 칸마다 ${CELL_ROUNDS}판씩 둔 결과예요.`,
         "잴 때는 **가장 많은 무늬를 기루다로, 공약은 13으로** 하고 다른 사람은 모두 포기하게 했어요. 바닥 카드 3장을 받고 프렌드를 부른 뒤의 득점이라, 바닥 카드와 프렌드의 몫도 들어 있어요.",
+        "그래서 이 표는 **가장 많은 무늬를 기루다로 할 때만** 쓸 수 있어요. 더 적은 무늬를 기루다로 하면 얼마나 가져올지는 이 표로 알 수 없어요.",
       ],
       table: averageTable(),
     },
@@ -529,11 +567,22 @@ const pages: Record<string, () => Explain[]> = {
       title: "평균만큼 부르면 자주 져요",
       body: [
         "표의 수는 평균이라 **실제 득점은 위아래로 3장쯤 흩어져요.** 같은 칸의 패라도 남의 패와 바닥 카드가 판마다 다르니까요.",
-        `그래서 평균에 가까운 숫자를 부르면 **열 판 가운데 서너 판, 많으면 다섯 판 가까이** 져요. 기루다 5장에 센 카드 1장인 칸에서 ${obj(`${EXAMPLE.near}`)} 불렀다면 100판 가운데 ${percent(EXAMPLE.loses)}판을 졌어요.`,
-        "아래 표는 칸마다 부를 만한 범위예요. **작은 수**는 네 판 가운데 세 판에서 그 장수 이상을 가져온 숫자이고, **큰 수**는 평균이에요. 작은 쪽일수록 안전해요.",
-        "공약은 13부터라서 작은 수가 13보다 작으면 13으로 적었어요. 「13」만 적힌 칸은 13을 불러도 열 판 가운데 네 판쯤 져요. 「포기」는 13을 불러도 절반 넘게 지는 칸이에요.",
+        `그래서 평균만큼 부르면 **열 판 가운데 서너 판**은 져요. 기루다 5장에 센 카드 1장인 칸에서 공약을 ${ro(`${HIGHER_BID.goal}`)} 두고 ${HIGHER_BID.rounds}판을 따로 재니, 100판 가운데 ${percent(HIGHER_BID.loses)}판꼴로 졌어요.`,
+        "아래 표는 칸마다 부를 만한 범위예요. **작은 수**는 네 판 가운데 세 판에서 그 장수 이상을 가져온 숫자이고, **큰 수**는 평균에서 소수점 아래를 버린 숫자예요. 작은 쪽일수록 안전해요.",
+        "공약은 13부터라서 작은 수가 13보다 작으면 13으로 적었어요. 「13」만 적힌 칸은 13을 불러도 열 판 가운데 서너 판은 져요. 「포기」는 평균이 13장에 못 미치는 칸이에요. 13을 불러도 두 판에 한 판꼴이나 그보다 자주 져요.",
       ],
       table: rangeTable(),
+    },
+    {
+      kind: "explain",
+      title: "같은 칸에서 더 좋은 패",
+      body: [
+        "같은 칸의 패도 더 가져오는 패와 덜 가져오는 패가 있어요. 표를 잰 판을 칸마다 나눠 견주니 A와 점수 카드에서 뚜렷하게 갈렸어요.",
+        `**A**: 기루다 A가 있는 패는 없는 패보다 평균 ${sheets(WITHIN.ace)}, 마이티가 아닌 다른 무늬의 A가 있는 패는 없는 패보다 평균 ${sheets(WITHIN.sideAce)} 더 가져왔어요.`,
+        `**점수 카드 장수**: 내 패에 점수 카드가 5장 이상이면 3장 이하일 때보다 평균 ${sheets(WITHIN.points)} 더 가져왔어요.`,
+        `기루다 A가 있고 점수 카드도 5장 이상인 패는 칸의 평균보다 ${sheets(WITHIN.good)} 많았고, 기루다 A가 없고 점수 카드도 3장 이하인 패는 ${sheets(WITHIN.bad)} 적었어요. 그래서 앞의 패는 범위의 **큰 수**까지, 뒤의 패는 **작은 수**까지만 따라 올라가요.`,
+        "빈 무늬가 있는 패와 없는 패는 같은 칸에서 뚜렷하게 다르지 않았어요. 빈 무늬만 보고 더 크게 부르지는 않아요.",
+      ],
     },
   ],
   whole: () => [
@@ -545,7 +594,7 @@ const pages: Record<string, () => Explain[]> = {
         `**이길 수 있는 카드 세기**: ♥A를 이길 수 있는 카드는 마이티 1장이고, 이어진 ♥K도 같아요. 마이티 프렌드를 부르면 야당은 이 둘을 이길 수 없어요. ◆A는 내 패에 없는 기루다 ${sheets(beatersOf(EX.whole, "H", "DA").ruffs.length)}에도 져요.`,
         "**간 칠 자리**: ♣가 없어서 ♣가 나오면 바로 간을 칠 수 있어요.",
         `**표의 칸**: 기루다 5장, 센 카드 1장이에요. 평균은 ${copula(averageText(EXAMPLE))}.`,
-        `**부를 만한 범위**: 표에서 ${copula(rangeText(EXAMPLE))}. 이 패는 ♥A·K가 이어지고 빈 무늬도 있어서 같은 칸에서도 좋은 편이에요. 높은 카드가 없거나 간 칠 자리가 없으면 작은 쪽을 불러요.`,
+        `**부를 만한 범위**: 표에서 ${copula(rangeText(EXAMPLE))}. 이 패는 기루다 A가 있고 점수 카드도 ${sheets(countPoints(EX.whole))}이라 큰 수인 ${EXAMPLE.top}까지 따라 올라갈 만해요. 처음부터 ${obj(`${EXAMPLE.top}`)} 부르지는 않아요.`,
       ],
       cards: [...EX.whole],
     },
@@ -554,9 +603,9 @@ const pages: Record<string, () => Explain[]> = {
       title: "정리: 공약을 부르기 전에",
       body: [
         "**무늬 고르기**: 장수가 가장 많은 무늬를 고르고, 그때 마이티가 무엇인지 확인해요.",
-        "**세기**: 높은 카드마다 이길 수 있는 카드가 몇 장 남았는지, 간 칠 자리가 있는지 봐요.",
-        "**어림하기**: 기루다 장수와 센 카드 장수로 표의 칸을 찾고, 범위 안에서 패가 좋으면 큰 쪽, 나쁘면 작은 쪽을 불러요.",
-        `남이 먼저 범위보다 큰 숫자를 불렀으면 포기하는 것도 좋은 수예요. 예를 들어 ${obj(plainGoal({ kiruda: "S", score: 18 }))} 누가 불렀는데 내 범위가 16까지라면 포기해요.`,
+        "**세기**: 높은 카드마다 이길 수 있는 카드가 몇 장 남았는지, 간 칠 자리가 어디인지 세어 두면 판을 둘 때도 써요.",
+        "**어림하기**: 기루다 장수와 센 카드 장수로 표의 칸을 찾아요. 범위는 처음부터 부를 숫자가 아니라 **어디까지 따라 올라갈지** 정하는 숫자예요. 기루다 A가 있고 점수 카드가 많을수록 큰 수에 가깝게 잡아요.",
+        `**부르기**: 아무도 부르지 않았으면 ${BID_RULES.minGoal}부터, 누가 불렀으면 그보다 1만 크게 불러요. 남이 ${obj(plainGoal({ kiruda: "S", score: 16 }))} 불렀는데 내 범위가 16까지라면, 17부터 부를 수 있으니 포기해요.`,
         "당선된 뒤에 공약을 더 올릴지는 뒤에 나오는 「공약 높이기」 단원에서 돈으로 셈해 봐요.",
       ],
     },

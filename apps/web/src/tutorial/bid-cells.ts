@@ -41,11 +41,11 @@ export function longestSuits(rules: RuleSet, hand: readonly Card[]): Suit[] {
   return SUITS.filter((_, i) => counts[i] === most);
 }
 
-/** 표의 줄: 기루다 3~4장 · 5장 · 6장 이상. 가장 많은 무늬가 2장뿐인 패는 표에 없다 */
-export const LENGTH_ROWS = ["3~4", "5", "6+"] as const;
+/** 표의 줄: 기루다 3장 · 4장 · 5장 · 6장 이상. 열 장을 네 무늬로 나누니 가장 많은 무늬는 3장보다 적을 수 없다 */
+export const LENGTH_ROWS = ["3", "4", "5", "6+"] as const;
 export type LengthRow = (typeof LENGTH_ROWS)[number];
 
-export function lengthRow(count: number): LengthRow | null {
-  if (count < 3) return null;
-  return count <= 4 ? "3~4" : count === 5 ? "5" : "6+";
+export function lengthRow(count: number): LengthRow {
+  if (count < 3) throw new Error(`가장 많은 무늬가 아니다: ${count}장`);
+  return count >= 6 ? "6+" : (`${count}` as LengthRow);
 }

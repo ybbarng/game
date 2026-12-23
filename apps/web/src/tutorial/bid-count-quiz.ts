@@ -64,7 +64,7 @@ export const without = (c: BidConcept): Knows =>
  * - strong: 내 손의 카드 가운데 마이티나 조커인 것 · holds: 어느 무늬를 기루다로 할 때 마이티가 내 손에 있나
  * - beat: 내가 선으로 그 카드를 내면 이길 수 있는, 내 손에 없는 카드의 장수
  * - can: 서연이 그 카드로 선 카드를 이길 수 있나(서연의 남은 손은 `hand`)
- * - seats: 비었거나 한 장뿐인, 기루다가 아닌 무늬의 수 · when: 그 무늬가 몇 번째로 나올 때부터 간을 칠 수 있나
+ * - seats: 두 번째로 나올 때 간을 칠 수 있는(비었거나 한 장뿐인) 무늬의 수 · when: 그 무늬가 몇 번째로 나올 때부터 간을 칠 수 있나
  * - opponents: 내 카드를 이길 수 있는 카드(`beaters`) 가운데 야당이 가질 수 있는 것
  * - cell: 표의 어느 칸인가
  */
@@ -157,14 +157,16 @@ export const shortSuits = (
   SUITS.filter((s) => s !== kiruda && ofSuit(hand, s).length <= most);
 
 export const CELL_COLUMNS = ["0장", "1장", "2장"] as const;
-const ROW_LABEL = { "3~4": "3~4장", "5": "5장", "6+": "6장 이상" } as const;
+const ROW_LABEL = {
+  "3": "3장",
+  "4": "4장",
+  "5": "5장",
+  "6+": "6장 이상",
+} as const;
 export const ROW_LABELS = LENGTH_ROWS.map((r) => ROW_LABEL[r]);
 
-export const cellText = (count: number, strong: number) => {
-  const row = lengthRow(count);
-  if (!row) throw new Error(`표에 없는 기루다 장수: ${count}`);
-  return `기루다 ${ROW_LABEL[row]}, 센 카드 ${sheets(strong)}`;
-};
+export const cellText = (count: number, strong: number) =>
+  `기루다 ${ROW_LABEL[lengthRow(count)]}, 센 카드 ${sheets(strong)}`;
 
 const kirudaAceOf = (kiruda: Suit) => makeCard(kiruda, "A");
 
@@ -250,6 +252,15 @@ function holdsText(
     : "둘 다 아니에요";
 }
 
+/** 센 카드 장수만 다르게 센 칸. 표에 없는 장수(3장부터)면 null */
+const strongText = (
+  { hand, kiruda }: Extract<BidAsked, { kind: "cell" }>,
+  strong: number,
+) =>
+  strong < CELL_COLUMNS.length
+    ? cellText(kirudaCount(BID_RULES, hand, kiruda), strong)
+    : null;
+
 /** 개념 하나로는 나오지 않는 이름 붙은 틀린 생각. 그 물음에 해당하지 않으면 null */
 export const BID_WRONG: readonly {
   name: string;
@@ -315,6 +326,48 @@ export const BID_WRONG: readonly {
       return high.length < 3
         ? null
         : cellText(high.length, strongCount(BID_RULES, a.hand, a.kiruda));
+    },
+  },
+  {
+    name: "내 패에 있는 기루다까지 센다",
+    answer: (a) => {
+      if (a.kind !== "beat") return null;
+      const { higher, ruffs, strong } = beatersOf(a.hand, a.kiruda, a.card);
+      return ruffs.length === 0
+        ? null
+        : sheets(higher.length + RANKS.length + strong.length);
+    },
+  },
+  {
+    name: "기루다 A와 K를 센 카드로 센다",
+    answer: (a) =>
+      a.kind === "cell"
+        ? strongText(
+            a,
+            strongCount(BID_RULES, a.hand, a.kiruda) +
+              ofSuit(a.hand, a.kiruda).filter((c) => rankPower(c) >= 11).length,
+          )
+        : null,
+  },
+  {
+    name: "마이티만 센 카드로 센다",
+    answer: (a) =>
+      a.kind === "cell"
+        ? strongText(
+            a,
+            a.hand.filter((c) => c === mightyOf(BID_RULES, a.kiruda)).length,
+          )
+        : null,
+  },
+  {
+    name: "마이티와 조커를 기루다 장수에도 넣는다",
+    answer: (a) => {
+      if (a.kind !== "cell") return null;
+      const strong = strongCount(BID_RULES, a.hand, a.kiruda);
+      return cellText(
+        kirudaCount(BID_RULES, a.hand, a.kiruda) + strong,
+        strong,
+      );
     },
   },
 ];
