@@ -20,7 +20,7 @@ import {
   step,
   WINDOWS_RULES,
 } from "@game/hearts-engine";
-import { type Card, rankPower } from "@game/mighty-engine";
+import { type Card, rankPower, suitOf } from "@game/mighty-engine";
 import { describe, expect, it } from "vitest";
 
 import { lessonTexts, toneProblems } from "@/study/tone";
@@ -320,6 +320,39 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       expect(lures.length, name).toBeGreaterThan(0);
       expect(lures, name).not.toContain(data.answer);
     }
+  });
+
+  it("「져도 되는 턴」의 굵은 글만 따르면 그 개념의 문제는 모두 풀고 다른 문 슛 문제에서는 낼 카드가 없다. 둘째 조건(진 뒤에도 모두 먹을 수 있다)을 빼면 다섯 문제에서 틀린 카드를 낸다", () => {
+    /** 질 수 있고, 뒤에 낼 사람 가운데 점수 카드를 가진 사람 모두에게 그 턴을 시작한 무늬가 있는 카드(첫째 조건) */
+    const followed = (state: HeartsEnd): Card[] => {
+      const led = state.trick.plays[0]?.card;
+      const acted = state.trick.plays.map((p) => p.seat);
+      const holders = state.hands.filter(
+        (hand, seat) =>
+          seat !== ME && !acted.includes(seat) && hand.some(isPenaltyCard),
+      );
+      return Object.values(readerOf(state).values(state))
+        .map((v) => v.card)
+        .filter(
+          (c) =>
+            !isPenaltyCard(c) &&
+            turnEnds(state, c).some((end) => end.winner !== ME) &&
+            holders.every((hand) =>
+              hand.some((h) => suitOf(h) === suitOf(led ?? c)),
+            ),
+        );
+    };
+    const stillAll = (state: HeartsEnd) => (c: Card) =>
+      turnEnds(state, c).every((end) => readerOf(state).value(end.after) === 0);
+    const missed: number[] = [];
+    for (const [i, { name, state, data }] of QUIZZES.entries()) {
+      if (data.concept === "stop") continue;
+      const told = followed(state).filter(stillAll(state));
+      if (data.concept === "lose") expect(told, name).toEqual([data.answer]);
+      else expect(told, name).toEqual([]);
+      if (followed(state).some((c) => c !== data.answer)) missed.push(i + 1);
+    }
+    expect(missed).toEqual([3, 5, 7, 11, 13]);
   });
 
   it("설명 바로 뒤에는 그 개념의 문제가 오고, 끗수도 보기 무늬 구성과 답의 무늬도 다르다", () => {
