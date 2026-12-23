@@ -1,4 +1,5 @@
 import {
+  firstBotPlanned,
   inputReady,
   installClock,
   no3d,
@@ -102,9 +103,7 @@ test.describe("화면 시험(3D 없음)", () => {
       expect(stage.y + stage.height).toBeLessThanOrEqual(view.height + 1);
 
     // 컴퓨터 1의 계획이 오면 감는다. 그 자리 그림은 컴퓨터가 돌릴 때마다 바뀐다
-    await expect(
-      page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-    ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+    await firstBotPlanned(page);
     const art = page.locator('[data-cube-peer="bot1"] [data-cube-posters]');
     const before = await art.innerHTML();
     const until = Date.now() + 30_000;

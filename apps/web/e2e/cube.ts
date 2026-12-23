@@ -110,35 +110,42 @@ export async function pauseClock(page: Page): Promise<void> {
   await page.clock.pauseAt(CLOCK_START + CLOCK_PAUSE_AFTER);
 }
 
-/** 컴퓨터 계획(워커)이 올 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다 */
-const PLAN_LIMIT = 60_000;
+/** 워커가 섞기와 컴퓨터 계획을 만들 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다 */
+const WORKER_LIMIT = 60_000;
 
 /**
- * 컴퓨터 1의 계획이 올 때까지 기다린다. 시계를 감기 전에 부른다: 먼저 감으면 계획이 늦게 온 만큼 컴퓨터가 늦게 시작해
- * 밀린 수를 한꺼번에 둔다
+ * 컴퓨터 1의 계획이 올 때까지 기다린다(다른 컴퓨터는 보지 않는다). 컴퓨터가 두는 것을 보려고 시계를 길게 감기 전에 부른다:
+ * 계획은 워커가 실제 시간으로 세우므로, 오기 전에 감으면 컴퓨터가 한 수도 두지 못한 채 판 제한 시간(2×2는 3분)이 지난다
  */
-export async function botPlanned(page: Page): Promise<void> {
+export async function firstBotPlanned(page: Page): Promise<void> {
   await expect(
     page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-  ).toBeAttached({ timeout: PLAN_LIMIT });
+  ).toBeAttached({ timeout: WORKER_LIMIT });
 }
 
 /**
- * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력과 컴퓨터 계획이 준비될 때까지 조금씩 감는다. 그
- * 뒤로도 감을 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다
+ * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 키 입력과 컴퓨터 계획이 준비되고 판이 열릴 때까지 조금씩 감는다. 그
+ * 뒤로도 감을 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다.
+ * 섞기와 계획은 워커가 실제 시간으로 만드므로 그동안은 감지 않는다. 판이 풀리는 시각은 섞기 전에 정해져, 섞는 동안 감으면
+ * 판이 열렸을 때 이미 그만큼 지나 있고 컴퓨터가 밀린 수를 감을 때마다 하나씩 둔다
  */
 export async function startRacePaused(page: Page): Promise<void> {
   await holdClock(page);
   await page.locator("[data-cube-vs-start]").click();
   const racing = page.locator('[data-cube-race-phase="race"]');
-  const ready = page.locator("[data-cube-stage][data-input-ready]");
+  const scrambled = page.locator('[data-cube-race-phase="inspect"]').or(racing);
+  const scrambling = page.getByText("섞는 중…");
   await fastForwardUntil(
     page,
-    async () => (await racing.count()) > 0 && (await ready.count()) > 0,
-    { step: 50, timeout: 60_000 },
+    async () => (await scrambling.or(scrambled).count()) > 0,
+    { step: 50 },
   );
+  await expect(scrambled).toBeAttached({ timeout: WORKER_LIMIT });
+  await firstBotPlanned(page);
+  await fastForwardUntil(page, async () => (await racing.count()) > 0, {
+    step: 50,
+  });
   await inputReady(page);
-  await botPlanned(page);
 }
 
 /**

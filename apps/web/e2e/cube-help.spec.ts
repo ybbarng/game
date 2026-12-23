@@ -1,5 +1,5 @@
 import {
-  botPlanned,
+  firstBotPlanned,
   inputReady,
   installClock,
   keysFor,
@@ -113,7 +113,7 @@ async function solve(page: Page, scramble: string) {
 
 async function finalResult(page: Page) {
   const result = page.locator("[data-cube-result]");
-  await botPlanned(page);
+  await firstBotPlanned(page);
   await fastForwardUntil(
     page,
     async () => (await result.getAttribute("data-cube-result")) === "final",

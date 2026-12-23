@@ -128,7 +128,9 @@ test.describe("화면 시험(3D 없음)", () => {
       await shot(page, "items-got", info.project.name);
       // 맞추는 중인 컴퓨터에게 쓴다
       await slot.click();
-      await fastForwardUntil(page, async () => (await slot.count()) === 0, {
+      // 아이템 줄은 그대로 있고 칸만 빈다
+      const empty = page.locator('[data-cube-item-slot=""]');
+      await fastForwardUntil(page, async () => (await empty.count()) === 1, {
         step: 50,
       });
 
