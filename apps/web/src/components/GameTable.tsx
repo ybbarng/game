@@ -44,6 +44,7 @@ import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { useChat } from "@/net/chat";
 import { useFairBar } from "@/net/fair-bar";
+import { useChatBubbles } from "@/net/use-chat-bubbles";
 import { ChatBox } from "./ChatBox";
 import { CardArt } from "./card-art/CardArt";
 import {
@@ -173,18 +174,10 @@ export function GameTable({
   const endGame = useFairBar((s) => s.endGame);
   const endVote = useFairBar((s) => s.endVote);
   const voteEnd = useFairBar((s) => s.voteEnd);
-  const chatMessages = useChat((s) => s.messages);
   const chatUnread = useChat((s) => s.unread);
   const chatOpen = useChat((s) => s.open);
   const setChatOpen = useChat((s) => s.setOpen);
-  // 말풍선이 4초 뒤 사라지도록 화면을 다시 그린다.
-  const [, setChatTick] = useState(0);
-  const lastChatAt = chatMessages.at(-1)?.at ?? 0;
-  useEffect(() => {
-    if (!lastChatAt) return;
-    const timer = setTimeout(() => setChatTick((t) => t + 1), 4100);
-    return () => clearTimeout(timer);
-  }, [lastChatAt]);
+  const recentChat = useChatBubbles();
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [leadChoice, setLeadChoice] = useState<{
@@ -419,11 +412,8 @@ export function GameTable({
 
   /** 4초 안에 그 자리에서 한 말 */
   const chatBubble = (seat: number): string | null => {
-    if (!network) return null;
-    const recent = [...chatMessages]
-      .reverse()
-      .find((m) => m.seat === seat && Date.now() - m.at < 4000);
-    return recent ? `💬 ${recent.text}` : null;
+    const text = network ? recentChat(seat) : null;
+    return text === null ? null : `💬 ${text}`;
   };
 
   const lastBid = (seat: number): string | null => {
