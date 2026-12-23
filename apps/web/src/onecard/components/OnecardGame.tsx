@@ -779,7 +779,11 @@ export function OnecardGame({
                 ? `배우기 · ${mission.title}`
                 : `${n}명 · ${view.rules.handSize}장 · ${replay ? "다시 보기" : online ? "친구와" : `컴퓨터(${levelName})`}`
             }
-            count={<span className="opacity-90">나 {hand.length}장</span>}
+            count={
+              <span className="opacity-90">
+                나 {view.handCounts[me] ?? 0}장
+              </span>
+            }
           >
             {online && (
               <button
