@@ -230,6 +230,113 @@ describe("정답과 보기", () => {
   });
 });
 
+/** 풀이에 있어야 할 말. 카드와 수는 엔진으로 따로 센다 */
+function explainNeeds(asked: BidAsked): string[] {
+  const hold = (h: readonly Card[], s: Suit, m: Card) =>
+    h.filter((c) => c !== m && suitOf(c) === s);
+  switch (asked.kind) {
+    case "room": {
+      const spare = 20 - asked.goal;
+      return [
+        `20 − ${asked.goal} = ${spare}장까지`,
+        `${spare + 1}장을 가져가`,
+        ...(asked.side === "max"
+          ? [`여당은 ${asked.goal - 1}장이라 져요`]
+          : []),
+      ];
+    }
+    case "strong":
+      return [
+        `마이티는 ${cardLabel(mightyOf(RULES, asked.kiruda))}예요`,
+        `마이티와 조커는 ${engineAnswer(asked)}예요`,
+      ];
+    case "holds":
+      return asked.suits.flatMap((s) => {
+        const m = mightyOf(RULES, s);
+        const name = cardLabel(m);
+        return asked.hand.includes(m)
+          ? [`마이티는 ${name}이고, 내 패에 있어요`]
+          : [`마이티는 ${name}로 바뀌는데 내 패에 ${name}가 없어요`];
+      });
+    case "beat": {
+      const { hand, kiruda, card } = asked;
+      const all = beaters(hand, kiruda, card);
+      const mighty = mightyOf(RULES, kiruda);
+      const strong = all.filter((c) => c === mighty || isJoker(c));
+      const same = all.filter(
+        (c) => suitOf(c) === suitOf(card) && !strong.includes(c),
+      );
+      const ruffs = all.length - strong.length - same.length;
+      const mine = hand
+        .filter((c) => c !== card && beats(kiruda, card, c))
+        .filter((c) => suitOf(c) === suitOf(card) || strongOf(kiruda, c));
+      return [
+        ...(all.length === 0 ? ["이길 수 있는 카드가 남아 있지 않아요."] : []),
+        ...(same.length > 0
+          ? [`${same.map(cardLabel).join("·")} ${same.length}장`]
+          : []),
+        ...(ruffs > 0 ? [`내 패에 없는 기루다 ${ruffs}장`] : []),
+        ...(strong.length > 0
+          ? [`${strong.length}장이`, ...strong.map((c) => nameOf(kiruda, c))]
+          : []),
+        ...(mine.length > 0
+          ? [
+              "내 패에 있어 남이 낼 수 없어요",
+              ...mine.map((c) => nameOf(kiruda, c)),
+            ]
+          : []),
+      ];
+    }
+    case "can": {
+      const own = asked.hand.find((c) => suitOf(c) === suitOf(asked.lead));
+      if (asked.kiruda === "NT") return ["간을 칠 수 없어요"];
+      return own
+        ? [`선 무늬인 ${cardLabel(own)}`, `기루다인 ${cardLabel(asked.card)}`]
+        : ["한 장도 없어서 기루다를 낼 수 있어요"];
+    }
+    case "seats": {
+      const at = (n: number) =>
+        SUITS.filter(
+          (s) => s !== asked.kiruda && hold(asked.hand, s, "JK").length === n,
+        ).map((s) => cardLabel(`${s}A` as Card)[0]);
+      return [
+        `${at(0).join("·")}는 한 장도 없고 ${at(1).join("·")}는 한 장뿐이라 모두 ${engineAnswer(asked)}예요`,
+        `${at(2).join("·")}는 2장이라`,
+      ];
+    }
+    case "when": {
+      const s = cardLabel(`${asked.suit}A` as Card)[0];
+      return [
+        `내 ${s}는 ${hold(asked.hand, asked.suit, "JK").length}장이라`,
+        engineAnswer(asked),
+      ];
+    }
+    case "opponents":
+      return [
+        `부른 ${nameOf(asked.kiruda, asked.friend)}`,
+        `야당이 가질 수 있는 것은 ${engineAnswer(asked)}뿐`,
+      ];
+    case "cell": {
+      const { hand, kiruda } = asked;
+      const strong = strongIn(hand, kiruda);
+      const n = hold(hand, kiruda, mightyOf(RULES, kiruda)).length;
+      return [
+        `${cardLabel(`${kiruda}A` as Card)[0]}는 ${n}장이고`,
+        `${strong.map((c) => (isJoker(c) ? "조커" : `마이티인 ${cardLabel(c)}`)).join("·")} ${strong.length}장이에요`,
+      ];
+    }
+  }
+}
+const strongOf = (kiruda: Kiruda, c: Card) =>
+  isJoker(c) || c === mightyOf(RULES, kiruda);
+
+describe("풀이", () => {
+  it.each(EACH)("%s: 풀이의 카드와 셈은 엔진으로 센 것과 같다", (_n, q) => {
+    for (const need of explainNeeds(q.data.asked))
+      expect(q.step.explain).toContain(need);
+  });
+});
+
 describe("지름길: 보기 겉모습만 보는 풀이", () => {
   const orders = lessonQuizOrders(LESSONS).get(BID_COUNT_LESSON_ID) ?? [];
   const problems = STEPS.flatMap((step, i) => {
@@ -290,8 +397,10 @@ describe("설명의 수", () => {
   });
 
   it("노기루다에서 다른 무늬의 A를 이길 수 있는 카드는 마이티와 조커뿐이다", () => {
-    for (const s of SUITS.filter((x) => x !== "S"))
-      expect(beaters([], "NT", `${s}A` as Card).sort()).toEqual(["JK", "SA"]);
+    for (const s of SUITS.filter((x) => x !== "S")) {
+      const ace = `${s}A` as Card;
+      expect(beaters([ace], "NT", ace).sort()).toEqual(["JK", "SA"]);
+    }
   });
 
   it("간 칠 자리 설명: ♣는 첫 번째, ♠는 두 번째부터 간을 칠 수 있다", () => {
