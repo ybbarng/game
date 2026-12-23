@@ -88,6 +88,7 @@ it("방장이 핑과 내 행동을 받고 답하기 전에 새로고침해도, �
     await until(() => hostTurn(host) > before, "영희 행동이 기록에 듦");
   };
 
+  // 두 번 이어 답이 없으면 짚는다. 첫 행동은 화면으로 받은 것을 알려 한 번을 세게 하고, 둘째에서 새로고침한다.
   unsent.pongs = true;
   guest.claims?.claim({});
   await guestDraws(first);

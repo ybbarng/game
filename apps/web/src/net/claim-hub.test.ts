@@ -673,6 +673,22 @@ describe("ClaimHub", () => {
       expect(t.objections).toEqual([]);
     });
 
+    it("다른 참가자에게만 보내지 못한 외침을 방장이 빼면 외친 사람이 이의", () => {
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+      });
+      const wire = t.raws.g1 as Transport;
+      const send = wire.send.bind(wire);
+      wire.send = (m, to, onLost) => {
+        if ((m as { kind?: string }).kind !== "claim") return send(m, to);
+        send(m, "host");
+        t.clock.after(1, () => onLost?.("g2"));
+      };
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([omitted("g1")]);
+    });
+
     it("외친 사람이 아닌 사람이 받았다고 하면 믿지 않는다", () => {
       const t = lost();
       const claim = t.g1.claim({ button: targetOf(0) });
