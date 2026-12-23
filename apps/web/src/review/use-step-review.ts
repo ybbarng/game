@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { GameKit } from "@/game/kit";
-import { createJobWorker, isAbort } from "@/lib/job-worker";
+import { createJobWorker } from "@/lib/job-worker";
 
 import type { AnyKit } from "./replay-table";
 import { reviewStep, type StepReview, type StepReviewJob } from "./step-review";
@@ -11,17 +11,24 @@ import { reviewStep, type StepReview, type StepReviewJob } from "./step-review";
 /** 번들러가 알아보는 모양 그대로 둔다(`new Worker(new URL(…, import.meta.url))`) */
 const reviews = createJobWorker<StepReviewJob, StepReview>(
   () => new Worker(new URL("./step-review-worker", import.meta.url)),
+  { retryMs: 30_000 },
 );
 
-/** 이만큼 머문 걸음만 셈한다. 화살표 키를 누르고 있을 때 지나치는 걸음마다 워커를 새로 띄우지 않는다 */
+/** 걸음을 옮기고 이만큼 머물면 셈한다 */
 const SETTLE_MS = 30;
+/**
+ * 앞 걸음에서 이 시간 안에 또 옮겼으면 지나치는 중으로 보고, 이만큼 머문 뒤에 셈한다. 화살표 키를 누르고 있으면 걸음이
+ * 30~90ms마다 바뀐다. 그때마다 셈을 맡겼다 버리면 워커를 새로 띄우고 게임 코드를 다시 불러온다
+ */
+const PASSING_MS = 200;
 /** 자리가 가장 많은 게임(마이티 7마) */
 const MAX_SEATS = 7;
 
 /**
  * 다시 보기에서 지금 걸음의 해설(모든 게임이 함께 쓴다). 고수의 셈이 무거워 워커에 맡기고, 셈하는 동안은 null이다.
  * 걸음을 옮기면 하던 셈을 버리므로 밀리지 않고, 앞 걸음의 답이 새 걸음에 뜨지 않는다.
- * 워커를 못 쓰거나 워커가 실패하면(새 배포 뒤 열어 둔 탭이 옛 파일을 못 받는 등) 화면 스레드에서 같은 셈을 한다.
+ * 워커를 못 쓰거나 워커가 실패하면(새 배포 뒤 열어 둔 탭이 옛 파일을 못 받는 등) 화면 스레드에서 같은 셈을 하고,
+ * 얼마 뒤 워커를 다시 써 본다.
  * `next`가 null이면 셈하지 않는다. `board`면 상황판에 보일 고수의 수도 고른다
  */
 export function useStepReview<Rules, State, View, ActionT, Event, Extra>(
@@ -48,7 +55,13 @@ export function useStepReview<Rules, State, View, ActionT, Event, Extra>(
     next: unknown;
     review: StepReview;
   } | null>(null);
+  // 다시 보기(상황판)를 닫으면 쓰던 워커를 끝낸다
+  useEffect(() => () => reviews.close(), []);
+  const movedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
+    const now = performance.now();
+    const passing = now - movedAt.current < PASSING_MS;
+    movedAt.current = now;
     if (!next) return;
     const job: StepReviewJob = {
       game: kit.id,
@@ -60,14 +73,9 @@ export function useStepReview<Rules, State, View, ActionT, Event, Extra>(
       board,
     };
     const abort = new AbortController();
-    const timer = setTimeout(() => {
+    const start = () =>
       reviews
         .run(job, async () => reviewStep(kit, job), abort.signal)
-        .catch((err: unknown) => {
-          if (isAbort(err)) throw err;
-          console.error("해설 계산 실패, 화면 스레드에서 이어서 센다", err);
-          return reviewStep(kit, job);
-        })
         .then(
           (review) => {
             if (!abort.signal.aborted) setDone({ state, next, review });
@@ -76,7 +84,7 @@ export function useStepReview<Rules, State, View, ActionT, Event, Extra>(
             // 걸음을 옮겨 버린 셈이다
           },
         );
-    }, SETTLE_MS);
+    const timer = setTimeout(start, passing ? PASSING_MS : SETTLE_MS);
     return () => {
       clearTimeout(timer);
       abort.abort();

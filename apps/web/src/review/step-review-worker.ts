@@ -1,11 +1,10 @@
-/// <reference lib="webworker" />
-import type { JobMessage, JobReply } from "@/lib/job-worker";
+import { serveJobs } from "@/lib/job-worker";
 
 import type { AnyKit } from "./replay-table";
 import { reviewStep, type StepReview, type StepReviewJob } from "./step-review";
 
 /**
- * 다시 보기 해설을 화면 밖 스레드에서 셈한다(`use-step-review.ts`가 부른다). 컴퓨터 수를 세는 워커
+ * 다시 보기 해설을 화면 밖 스레드에서 셈한다(`use-step-review.ts`가 부른다). 컴퓨터 수를 셈하는 워커
  * (`game/bot-worker.ts`)와 따로 두어 대국 중 컴퓨터의 생각과 줄을 서지 않는다
  */
 const as = (kit: unknown) => kit as AnyKit;
@@ -27,16 +26,8 @@ const kits: Record<string, () => Promise<AnyKit>> = {
   yut: async () => as((await import("../yut/kit")).yutKit),
 };
 
-const scope = self as unknown as DedicatedWorkerGlobalScope;
-scope.onmessage = async (event: MessageEvent<JobMessage<StepReviewJob>>) => {
-  const { id, ...job } = event.data;
-  let reply: JobReply<StepReview>;
-  try {
-    const load = kits[job.game];
-    if (!load) throw new Error(`모르는 게임: ${job.game}`);
-    reply = { id, ...reviewStep(await load(), job) };
-  } catch (err) {
-    reply = { id, error: String(err) };
-  }
-  scope.postMessage(reply);
-};
+serveJobs<StepReviewJob, StepReview>(async (job) => {
+  const load = kits[job.game];
+  if (!load) throw new Error(`모르는 게임: ${job.game}`);
+  return reviewStep(await load(), job);
+});

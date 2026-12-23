@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,7 +10,7 @@ import {
 
 import { SuitMark, SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
-import type { Verdict } from "@/game/kit";
+import type { Commentary, Verdict } from "@/game/kit";
 import { cn } from "@/lib/cn";
 
 import { CardChip } from "./CardChip";
@@ -364,9 +363,7 @@ function Board({
               </span>
             )}
           </div>
-          <KeepHeight busy={review === null}>
-            <Explanation review={review} compact={compact} />
-          </KeepHeight>
+          <Explanation review={review} compact={compact} />
         </section>
       )}
       {compact && situation.tally.length > 0 && (
@@ -493,34 +490,10 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 };
 
 /**
- * 셈하는 동안(`busy`) 앞 걸음 해설의 높이를 지킨다. 해설이 한 줄로 줄었다 다시 늘면 그 아래 점수와 패가 걸음마다
- * 위아래로 튄다
+ * 걸음 해설 칸. 셈하는 동안과 해설이 없는 걸음(「다음 판」)에는 앞 해설의 높이를 지킨다. 칸이 한 줄로 줄었다 다시 늘면
+ * 그 아래 점수와 패가 걸음마다 위아래로 튄다. 휴대폰에서 근거를 펼쳤으면 다음 걸음에서도 펼쳐 둔다
  */
-export function KeepHeight({
-  busy,
-  children,
-}: {
-  busy: boolean;
-  children: ReactNode;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  useLayoutEffect(() => {
-    if (!busy) setHeight(box.current?.offsetHeight ?? 0);
-  });
-  return (
-    <div
-      ref={box}
-      className="flow-root"
-      style={busy ? { minHeight: height } : undefined}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** 걸음 해설: 평가, 상황, 판단과 근거. 좁은 화면에서는 근거를 접어 둔다 */
-function Explanation({
+export function Explanation({
   review,
   compact,
 }: {
@@ -528,15 +501,58 @@ function Explanation({
   review: StepReview | null;
   compact: boolean;
 }) {
-  if (review === null)
-    return <p className="mt-2 text-white/75 text-xs">해설을 계산하는 중…</p>;
-  // 셈하지 못한 걸음은 해설 없이 둔다(계산하는 중에 멈춘 것처럼 보이지 않게)
-  if (review.commentary === null) return null;
-  const { situation, verdict, reasons } = review.commentary;
-  if (situation.length === 0 && reasons.length === 0) return null;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const text = review?.commentary;
+  const filled =
+    text && (text.situation.length > 0 || text.reasons.length > 0)
+      ? text
+      : null;
+  // 그릴 때마다 잰다. 근거를 펴고 접어도(`open`) 다시 그린다
+  useLayoutEffect(() => {
+    if (filled) setHeight(box.current?.offsetHeight ?? 0);
+  });
+  return (
+    <div
+      ref={box}
+      className="flow-root"
+      style={filled ? undefined : { minHeight: height }}
+    >
+      {review === null && (
+        <p className="mt-2 text-white/75 text-xs">해설을 계산하는 중…</p>
+      )}
+      {filled && (
+        <ExplanationText
+          text={filled}
+          compact={compact}
+          open={open}
+          onOpen={setOpen}
+        />
+      )}
+    </div>
+  );
+}
+
+/** 평가, 상황, 판단과 근거. 좁은 화면에서는 근거를 접어 둔다 */
+function ExplanationText({
+  text: { situation, verdict, reasons },
+  compact,
+  open,
+  onOpen,
+}: {
+  text: Commentary;
+  compact: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
   if (compact)
     return (
-      <details className="mt-1 rounded-xl bg-white/5 p-2 text-xs">
+      <details
+        open={open}
+        onToggle={(e) => onOpen(e.currentTarget.open)}
+        className="mt-1 rounded-xl bg-white/5 p-2 text-xs"
+      >
         <summary className="cursor-pointer">
           {verdict && (
             <span
@@ -592,7 +608,6 @@ function Explanation({
   );
 }
 
-/** 세로로 든 좁은 화면(휴대폰)인가 */
 /**
  * 다시 보기 막대의 아래 끝(px). 게임 화면은 그 아래에만 그려 막대가 자리 판이나 상태 줄을
  * 가리지 않게 한다(좁은 화면에서는 막대가 두 줄로 접힌다)
@@ -613,6 +628,7 @@ function useBarBottom() {
   return { ref, bottom };
 }
 
+/** 세로로 든 좁은 화면(휴대폰)인가 */
 function useNarrowPortrait(): boolean {
   const query = "(max-width: 639px) and (orientation: portrait)";
   const [narrow, setNarrow] = useState(false);
