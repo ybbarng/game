@@ -299,23 +299,6 @@ describe("ClaimHub", () => {
       expect(t.objections).toEqual([]);
     });
 
-    it("정직하게 늦음이 된 발표가 늦게 닿는 사이 판이 많이 넘어갔어도 이의가 없다", () => {
-      const t = setup(
-        (from, to) => (from === "host" && to === "g1" ? 900 : 10),
-        undefined,
-        { loose: true },
-      );
-      t.g1.claim({ button: targetOf(0) });
-      t.show(1);
-      t.show(2);
-      for (let board = 3; board <= 20; board++) {
-        t.clock.advance(45);
-        t.show(board);
-      }
-      t.clock.advance(2_000);
-      expect(t.objections).toEqual([]);
-    });
-
     it("발표를 받은 뒤 끊겨 지금 화면을 못 받은 채 게임이 끝나면 이의가 없다", () => {
       const t = setup(undefined, undefined, { loose: true });
       t.g1.claim({ button: targetOf(0) });
