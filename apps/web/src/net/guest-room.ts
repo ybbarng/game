@@ -421,6 +421,8 @@ export interface FairSaved {
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
   direct?: [number, DirectSent[]][];
+  /** 자리마다 마지막으로 이어져 있던 연결(예전 판이 남긴 것에는 없다) */
+  lastPeers?: [number, string][];
 }
 
 /**
@@ -1034,6 +1036,11 @@ export class GuestRoom<
     }));
     // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
     this.direct = new Map(saved?.direct ?? []);
+    for (const [seat, peer] of saved?.lastPeers ?? []) {
+      const now = this.lobby?.seats.find((s) => s.seat === seat);
+      if (now && now.kind !== "guest") continue;
+      if (!this.lastPeers.has(seat)) this.lastPeers.set(seat, peer);
+    }
     for (const device of this.direct.keys()) this.resendDirect(device);
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
@@ -1082,18 +1089,20 @@ export class GuestRoom<
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
     );
     this.lobby = lobby;
+    const known = [...this.lastPeers].join();
     for (const s of lobby.seats)
       if (s.kind !== "guest") this.lastPeers.delete(s.seat);
       else if (s.peerId) this.lastPeers.set(s.seat, s.peerId);
+    if ([...this.lastPeers].join() !== known) this.persistFair();
     for (const l of this.listeners.lobby) l(lobby);
     // 받을 사람이 돌아왔다.
     for (const [device, peer] of before)
       if (this.peerOfDevice(device) !== peer) this.resendDirect(device);
     for (const [from, messages] of [...this.strangerHandovers]) {
       const seat = this.seatOfPeer(from);
+      if (seat === null) continue;
       this.strangerHandovers.delete(from);
-      if (seat !== null)
-        for (const message of messages) this.onFair(message, seat);
+      for (const message of messages) this.onFair(message, seat);
     }
   }
 
@@ -1173,6 +1182,7 @@ export class GuestRoom<
         ? [...this.match.rejections]
         : this.restoredRejections,
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
+      lastPeers: [...this.lastPeers],
     });
   }
 

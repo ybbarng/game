@@ -13,7 +13,7 @@ import { HostRoom } from "./host-room";
 import { memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
-import { startRematch } from "./start-rematch";
+import { startRematch } from "./start-rematch-fixture";
 import { MemoryNetwork } from "./transport";
 
 const random = roomRandom("rejoin-seat-changed");

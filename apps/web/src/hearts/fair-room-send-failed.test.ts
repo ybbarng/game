@@ -5,7 +5,7 @@ import type { PlayerView } from "@game/hearts-engine";
 import { describe, expect, it } from "vitest";
 
 import type { AuditResult } from "@/net/guest-room";
-import { startRematch } from "@/net/start-rematch";
+import { startRematch } from "@/net/start-rematch-fixture";
 import { WireNetwork } from "@/net/wire-network";
 import { setup, until } from "./fair-room-fixture";
 

@@ -783,8 +783,8 @@ export class HostRoom<
   }
 
   /**
-   * 새 게임에 함께하지 못한 사람(자리 토큰마다). 앞 게임의 끝을 아직 받지 못했을 수 있어, 받을 때까지 챙겨 두었다가
-   * 돌아오면 보내고 새 게임이 먼저 시작됐다고 알린다
+   * 새 게임에 함께하지 못한 사람(자리 토큰마다). 앞 게임의 끝을 아직 받지 못했을 수 있어 챙겨 두었다가, 약속이 앞 게임
+   * 것인 채 돌아오면 보내고 새 게임이 먼저 시작됐다고 알린다. 다 보냈어도 닿았는지는 몰라 비우지 않는다
    */
   private readonly leftBehind = new Map<
     string,
@@ -809,9 +809,6 @@ export class HostRoom<
     if (!left) return;
     left.peerId = peerId;
     this.send({ t: "full" }, peerId);
-    this.onceSent(peerId, () => {
-      left.ending.messages = [];
-    });
   }
 
   /** 이 연결에 지금까지 부른 것을 다 보내면 부른다. 도중에 끊기면 부르지 않는다 */

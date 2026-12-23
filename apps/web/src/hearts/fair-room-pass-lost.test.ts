@@ -112,8 +112,8 @@ describe("방장이 넘긴 카드의 열쇠를 받을 참가자가 놓쳤다", (
 });
 
 describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤다", () => {
-  /** 둘째 참가자가 끊긴 사이 첫째가 그 사람에게 넘긴다 */
-  async function passedWhileAway(keeps = false) {
+  /** 둘째 참가자가 끊긴 사이 첫째가 그 사람에게 넘긴다(`passes`가 거짓이면 첫째는 아직 넘기지 않는다) */
+  async function passedWhileAway(keeps = false, passes = true) {
     const room = await openRoom(2);
     const { net, host } = room;
     const [from, to] = room.guests as unknown as [Seat, Seat];
@@ -130,8 +130,15 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
       };
     });
     if (keeps)
-      for (const [i, g] of room.guests.entries())
-        (g as unknown as { fairStore: unknown }).fairStore = stores[i];
+      for (const [i, g] of room.guests.entries()) {
+        const kept = g as unknown as {
+          fairStore: unknown;
+          persistFair(): void;
+        };
+        kept.fairStore = stores[i];
+        // 처음부터 두었으면 섞는 동안 이미 남겼을 것
+        kept.persistFair();
+      }
     pass(to);
     await until(
       () => host.match?.actionLog().some((e) => e.seat === 2) === true,
@@ -139,8 +146,10 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
     net.disconnect("g1");
     await until(() => host.lobby().seats[2]?.connected === false);
     pass(host as never);
-    pass(from);
-    await until(() => viewOf(from)?.phase === "play");
+    if (passes) {
+      pass(from);
+      await until(() => viewOf(from)?.phase === "play");
+    }
     await idle(room.guests[0] as never);
     return { ...room, from, to, stores };
   }
@@ -197,6 +206,56 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
     const from = reload(room, 0);
     await until(() => viewOf(from)?.phase === "play", 5_000);
     room.net.reconnect("g1");
+    await received(room.to);
+    expect(cards(viewOf(room.to)?.received)).toEqual(passed);
+    expect(room.incidents).toEqual([]);
+  });
+
+  it("받을 참가자가 끊긴 뒤 넘기는 참가자가 새로고침하고 넘겨도, 돌아오면 받는다", async () => {
+    const room = await passedWhileAway(true, false);
+    const from = reload(room, 0);
+    await until(() => viewOf(from)?.phase === "passing", 5_000);
+    pass(from);
+    await until(() => viewOf(from)?.phase === "play", 5_000);
+    const passed = cards(viewOf(from)?.myPass);
+    room.net.reconnect("g1");
+    await received(room.to);
+    expect(cards(viewOf(room.to)?.received)).toEqual(passed);
+    expect(room.incidents).toEqual([]);
+  });
+
+  it("새로고침한 참가자가 넘긴 열쇠가 먼저 오고 그 자리의 새 연결을 모르는 대기실 정보가 이어 와도 받는다", async () => {
+    const room = await passedWhileAway(true);
+    const passed = cards(viewOf(room.from)?.myPass);
+    const from = reload(room, 0);
+    await until(() => viewOf(from)?.phase === "play", 5_000);
+    const { transport } = room.host;
+    const send = transport.send.bind(transport);
+    let late = true;
+    transport.send = (message, to) => {
+      const m = message as { t?: string; lobby?: { seats: object[] } };
+      if (!late || m.t !== "lobby" || to !== "g1") return send(message, to);
+      const seats = m.lobby?.seats.map((s) => {
+        if ((s as { seat: number }).seat !== 1) return s;
+        const { peerId: _, ...rest } = s as { peerId?: string };
+        return { ...rest, connected: false };
+      });
+      send({ ...m, lobby: { ...m.lobby, seats } }, to);
+    };
+    let keys = 0;
+    room.guests[1]?.transport.onMessage((m) => {
+      if ((m as { k?: string }).k === "handover") keys++;
+    });
+    room.net.reconnect("g1");
+    await until(() => keys > 0);
+    const tell = () =>
+      transport.send({ t: "lobby", lobby: room.host.lobby() } as never, "g1");
+    let told = 0;
+    room.guests[1]?.on("lobby", () => told++);
+    tell();
+    await until(() => told > 0);
+    late = false;
+    tell();
     await received(room.to);
     expect(cards(viewOf(room.to)?.received)).toEqual(passed);
     expect(room.incidents).toEqual([]);

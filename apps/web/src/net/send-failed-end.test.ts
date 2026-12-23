@@ -14,7 +14,8 @@ import { memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
 import { CUT_GAP_MS } from "./room-transport";
-import { startRematch } from "./start-rematch";
+import { startRematch } from "./start-rematch-fixture";
+import { losesUntilBack } from "./unopened-round-fixture";
 import { WireNetwork } from "./wire-network";
 
 const random = roomRandom("send-failed-end");
@@ -283,6 +284,37 @@ describe("한 판 더를 준비할 때", () => {
     t.net.reconnect("g");
     await until(() => t.seen.length > 3, "방장의 답");
     expect(t.seen[3]).toBe("새 게임이 먼저 시작됐다");
+    expect(t.audits).toEqual([{ ok: true }]);
+  });
+
+  it("판 끝 기록부터 새 게임이 시작됐다는 말까지 죽은 연결로 조용히 사라져도, 돌아오면 앞 게임을 검증한다", async () => {
+    const t = await playing();
+    const seen: unknown[] = [];
+    t.guest.on("audit", (r) => seen.push(r));
+    t.guest.on("full", () => seen.push("새 게임이 먼저 시작됐다"));
+    // 방장은 다 보낸 줄 안다
+    const line = losesUntilBack(t.host, () => true);
+    t.host.match?.submit({ type: "resign" });
+    await until(() => t.host.isOver(), "게임 끝");
+    const { next } = await startRematch(t.host);
+    t.clock.advance(30_001);
+    await next;
+    expect(t.host.lobby().seats[1]?.kind).toBe("bot");
+    expect(seen).toEqual([]);
+
+    let dropped = false;
+    t.guest.on("connection", () => {
+      dropped = true;
+    });
+    t.net.disconnect("g");
+    await until(() => dropped, "끊김");
+    line.back();
+    t.net.reconnect("g");
+    await until(() => seen.includes("새 게임이 먼저 시작됐다"), "방장의 답");
+    expect(seen).toEqual([{ ok: true }, "새 게임이 먼저 시작됐다"]);
+
+    t.host.close();
+    await until(() => t.hostLeft() > 0, "방장이 나감");
     expect(t.audits).toEqual([{ ok: true }]);
   });
 
