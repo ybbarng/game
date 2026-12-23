@@ -34,7 +34,11 @@ const resolved = (batch: number, empty = false): ClaimsResolved =>
   }) as unknown as ClaimsResolved;
 
 /** 기록을 차례로 맞춰 보고 처음 나온 문제(없으면 끝 확인 결과) */
-function run(log: number[], context: VerifyContext): string | null {
+function run(
+  log: number[],
+  context: VerifyContext,
+  lastBoard = 0,
+): string | null {
   const v = claimsVerifier<A>(spec);
   for (const [index, batch] of log.entries()) {
     const problem = v.verifyUnsigned({
@@ -45,8 +49,27 @@ function run(log: number[], context: VerifyContext): string | null {
     });
     if (problem) return problem;
   }
-  return v.verifyUnsignedDone(context);
+  return v.verifyUnsignedDone(context, lastBoard);
 }
+
+describe("claimsVerifier: 발표의 판 번호와 게임의 마지막 판", () => {
+  const told = (at: number) => ({
+    claimsResolved: [{ ...resolved(0, true), at }],
+    partial: true,
+    gaps: [0, 1],
+    complete: true,
+  });
+
+  it("마지막 판의 발표까지는 통과한다", () => {
+    expect(run([], told(12), 12)).toBeNull();
+  });
+
+  it("마지막 판보다 큰 번호로 발표했으면 끊긴 적이 있어도 짚는다", () => {
+    expect(run([], told(13), 12)).toBe(
+      "방장 발표의 판 번호(13)가 게임의 마지막 판(12)보다 커요(없는 판을 댔어요).",
+    );
+  });
+});
 
 describe("claimsVerifier: 끊긴 구간", () => {
   const got = [resolved(0), resolved(3)];

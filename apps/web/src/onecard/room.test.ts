@@ -11,6 +11,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import type { ClaimsResolved } from "@/net/claim";
+import { inflateBoards } from "@/net/claim-cheat-fixture";
 import { RACE_GATHER } from "@/net/claim-race";
 import { type AuditResult, GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
@@ -424,6 +425,22 @@ describe("원카드 일반방: 방장이 기록 속 외침을 고치면 판 끝 
     });
     expect(result).toMatchObject({ ok: false });
     expect(result.ok ? "" : result.reason).toContain("끊긴 구간 밖");
+  });
+
+  it("다시 이어진 참가자에게 화면을 주지 않은 채 나오지 않은 판 번호를 대고 외침을 버리면 짚는다", async () => {
+    const result = await audited(async (ctx) => {
+      const { clock, host, guests } = ctx;
+      await dropAndReturn(ctx, async () => {});
+      // 고친 방장이 화면만 빼고 다시 맞은 것과 같다(참가자는 발표의 판 번호를 바로 견주지 못한다)
+      const guest = (guests[0] as Guest).claims;
+      guest?.hostLost();
+      guest?.hostBack();
+      inflateBoards(host.claims, 3);
+      guest?.claim({});
+      await settleClaims(clock);
+      expect(ctx.troubles).toEqual([]);
+    });
+    expect(result.ok ? "" : result.reason).toContain("없는 판을 댔어요");
   });
 
   it("발표는 바르게 하고 기록에서 청구를 빼면 짚는다", async () => {
