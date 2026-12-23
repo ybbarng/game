@@ -21,6 +21,8 @@ interface Peek {
   roundNumber: number;
   /** 지난 판 결과로 내(0번)가 이겼나 */
   iWon: boolean;
+  /** 지금까지 내 합계(고스톱 둘째 판 장면을 고를 때만 본다) */
+  myTotal?: number | undefined;
 }
 
 type AnyKit = GameKit<unknown, unknown, unknown, unknown, unknown, unknown>;
@@ -41,7 +43,7 @@ const GAMES: Case[] = [
     kit: gostopKit as unknown as AnyKit,
     peek: (view) => {
       const v = view as ReturnType<typeof gostopKit.viewOf>;
-      return { ...v, iWon: v.result?.winner === 0 };
+      return { ...v, iWon: v.result?.winner === 0, myTotal: v.scores[0] };
     },
   },
   {
@@ -166,6 +168,51 @@ async function expectQuit(page: Page, game: string) {
   expect(games.at(-1)).toEqual({ retired: true, won: false });
 }
 
+/** 작은 휴대폰의 세로·가로 */
+const SMALL = [
+  { width: 320, height: 568 },
+  { width: 740, height: 360 },
+];
+
+/** 작은 휴대폰에서도 판 끝 단추가 결과 상자를 굴리지 않고 위아래 끝까지 다 보인다 */
+async function expectButtonsInView(page: Page, names: string[], shot: string) {
+  for (const size of SMALL) {
+    await page.setViewportSize(size);
+    // 크기가 바뀌면 다음 그리기에서 배치를 다시 하고, 판을 잠깐 가렸다 다시 보인다(`useRelayoutFade`)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async (wanted) => {
+            for (let i = 0; i < 2; i++)
+              await new Promise((done) => requestAnimationFrame(done));
+            const shown = (e: Element | null): boolean =>
+              e === null ||
+              (getComputedStyle(e).opacity === "1" && shown(e.parentElement));
+            const seen = [...document.querySelectorAll("button, a")].filter(
+              (e) => {
+                if (!shown(e)) return false;
+                const r = e.getBoundingClientRect();
+                return [r.top + 1, r.bottom - 1].every((y) => {
+                  const hit = document.elementFromPoint(r.x + r.width / 2, y);
+                  return hit !== null && e.contains(hit);
+                });
+              },
+            );
+            return wanted.filter(
+              (name) => !seen.some((e) => e.textContent?.trim() === name),
+            );
+          }, names),
+        { message: `${size.width}×${size.height}에서 가려진 단추` },
+      )
+      .toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`${shot}-${size.width}.png`),
+    });
+  }
+}
+
+const END_BUTTONS = ["다시 하기", "처음으로", "게임 목록"];
+
 for (const c of GAMES) {
   const open = async (page: Page) => {
     await prepareFast(page);
@@ -199,6 +246,18 @@ for (const c of GAMES) {
       await page.screenshot({ path: info.outputPath(`${c.game}-end.png`) });
     },
   );
+
+  test(`${c.game}: 작은 휴대폰에서도 「다음 판」과 그만둔 뒤 끝 단추가 굴리지 않고 다 보인다`, {
+    tag: "@only-phone-portrait",
+  }, async ({ page }) => {
+    await open(page);
+    await resumeAt(page, c, (p) => p.phase === "roundEnd" && p.iWon);
+    await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
+    await expectButtonsInView(page, ["다음 판"], `${c.game}-round`);
+    await quitFromSettings(page);
+    await expectQuitScreen(page);
+    await expectButtonsInView(page, END_BUTTONS, `${c.game}-quit`);
+  });
 }
 
 test(
@@ -209,7 +268,12 @@ test(
     await prepareFast(page);
     await page.goto("/gostop?seed=7");
     await page.getByRole("button", { name: c.start }).click();
-    await resumeAt(page, c, (p) => p.phase === "play" && p.roundNumber === 2);
+    // 첫 판이 나가리면 합계가 모두 0이라 앞 판 합계를 보이는지 알 수 없다
+    await resumeAt(
+      page,
+      c,
+      (p) => p.phase === "play" && p.roundNumber === 2 && p.myTotal !== 0,
+    );
     await expect(page.locator("main header")).toContainText("2/3판");
     await quitFromSettings(page);
     await expectQuit(page, "gostop");
@@ -218,7 +282,7 @@ test(
       .locator("tbody td:last-child")
       .allInnerTexts();
     const totals = cells.map((t) => Number.parseInt(t, 10));
-    // 점수는 주고받아 더하면 0이고, 첫 판에서 이긴 사람이 있어 0이 아니다
+    // 점수는 주고받아 더하면 0이다
     expect(totals[0]).not.toBe(0);
     expect(totals.reduce((a, b) => a + b, 0)).toBe(0);
     await page.screenshot({ path: info.outputPath("gostop-second.png") });
@@ -239,5 +303,6 @@ test(
     }));
     await expectQuitScreen(page);
     await page.screenshot({ path: info.outputPath("onecard-end.png") });
+    await expectButtonsInView(page, END_BUTTONS, "onecard-quit");
   },
 );

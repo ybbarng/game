@@ -40,7 +40,7 @@ import { BAR_BUTTON, GameSettingsMenu } from "@/components/GameSettingsMenu";
 import { useHandControls } from "@/components/hand-controls";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { OpenHand } from "@/components/OpenHand";
-import { Panel } from "@/components/panels/common";
+import { Panel, PanelButtons } from "@/components/panels/common";
 import { ResignConfirm } from "@/components/ResignButton";
 import { ResultBanner } from "@/components/ResultBanner";
 import { PANEL_BUTTONS, RoundEndButtons } from "@/components/RoundEndButtons";
@@ -684,7 +684,7 @@ export function OnecardGame({
   const ended = events.find(
     (e): e is Extract<GameEvent, { type: "ended" }> => e.type === "ended",
   );
-  // 중간에 끝낸 게임(온라인 방 끝내기)은 이긴 사람이 없어 배너와 승패를 보이지 않는다
+  // 중간에 끝낸 게임(온라인 방 끝내기)은 끝까지 하지 않아 승패로 세지 않는다. 배너는 띄우지 않고 순위는 순위표에 보인다
   const banner: Banner | null =
     ended && !ended.retired
       ? {
@@ -993,13 +993,13 @@ export function OnecardGame({
                   />
                   <RankTable view={view} name={name} />
                   {!mission && !replay && (
-                    <div className="flex flex-wrap justify-center gap-2">
+                    <PanelButtons>
                       <RoundEndButtons
                         onRestart={online ? undefined : onRestart}
                         onHome={onExit}
                         {...PANEL_BUTTONS}
                       />
-                    </div>
+                    </PanelButtons>
                   )}
                 </Panel>
               </div>

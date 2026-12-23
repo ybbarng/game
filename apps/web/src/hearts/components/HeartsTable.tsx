@@ -23,7 +23,7 @@ import { useHandControls } from "@/components/hand-controls";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { OpenHand } from "@/components/OpenHand";
 import { PlayingCard } from "@/components/PlayingCard";
-import { ActionButton, Panel } from "@/components/panels/common";
+import { ActionButton, Panel, PanelButtons } from "@/components/panels/common";
 import { ResultBanner } from "@/components/ResultBanner";
 import { PANEL_BUTTONS, RoundEndButtons } from "@/components/RoundEndButtons";
 import { useRelayoutFade } from "@/components/relayout";
@@ -864,15 +864,19 @@ function RoundPanel({
         </tbody>
       </table>
       {over ? (
-        <div className="flex flex-wrap justify-center gap-2">
+        <PanelButtons>
           <RoundEndButtons
             onRestart={onRestart}
             onHome={onExit}
             {...PANEL_BUTTONS}
           />
-        </div>
+        </PanelButtons>
       ) : view.decision?.kind === "continue" ? (
-        <ActionButton onClick={onContinue}>다음 판</ActionButton>
+        <PanelButtons>
+          <ActionButton className="w-full" onClick={onContinue}>
+            다음 판
+          </ActionButton>
+        </PanelButtons>
       ) : (
         <p className="text-center text-xs opacity-70">
           다른 사람을 기다리는 중…

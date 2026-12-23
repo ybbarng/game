@@ -40,6 +40,19 @@ export function Panel({
   );
 }
 
+/**
+ * 패널 맨 아래 단추 줄. 낮은 화면에서 표가 길어 패널이 굴러가도 아래에 붙어 늘 보인다. 뒤로 지나가는
+ * 표 글자가 단추와 겹쳐 읽히지 않게 바탕은 불투명하고 위 끝만 흐리다. 낮은 패널은 안쪽 여백이 좁아
+ * (globals.css `.panel`) 바깥으로 나가는 만큼도 줄인다. 그대로 두면 패널이 옆으로 밀린다
+ */
+export function PanelButtons({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-80% from-black to-transparent px-4 pt-4 pb-4">
+      {children}
+    </div>
+  );
+}
+
 export function ActionButton({
   variant = "primary",
   className,

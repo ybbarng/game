@@ -695,7 +695,7 @@ export function MinhwatuTable({
       {/* 판 끝 결과 상자(판이 낮으면 비는 손패 줄까지 넓힌다) */}
       {over && !bannerUp && (
         <HwatuEndBox
-          rect={endBoxRect(layout, stage.height)}
+          rect={endBoxRect(layout, stage.height, view.retired)}
           main={
             <>
               {outcomeView}
