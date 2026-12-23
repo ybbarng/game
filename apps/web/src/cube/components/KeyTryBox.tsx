@@ -44,7 +44,7 @@ export function KeyTryBox() {
   const target = TARGETS[at];
   return (
     <div
-      className="flex flex-col gap-2 rounded-xl bg-black/25 p-3"
+      className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 max-[359px]:px-1.5"
       data-intro-try={target ?? "done"}
     >
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

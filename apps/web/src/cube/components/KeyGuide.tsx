@@ -15,6 +15,7 @@ import {
 import { handLayersText } from "../keys/hand-layers";
 import { capRepeats, type Orient } from "../keys/key-colors";
 import { FINGER_HOMES } from "../keys/key-pairs";
+import { fitFontSize } from "../keys/label-fit";
 import { keyLayers } from "../keys/layout";
 import type { HandLayers } from "../keys/reach";
 import { useCubeSettings } from "../settings";
@@ -143,6 +144,7 @@ export function KeyGuide({
     const w = want?.find((c) => c.code === code);
     const usable = !!plain?.usable;
     const label = usable && !hideActions ? plain?.label : undefined;
+    const isWord = !!label && /[가-힣\s]/.test(label);
     // 층 수를 잡고 바뀐 칸 글(5 = 2L → 2R')이면 그 수의 면 색으로
     const paint = look(
       usable && plain
@@ -171,7 +173,7 @@ export function KeyGuide({
         data-key-paint={paintAttr(paint)}
         data-key-stripe={paint?.striped ? "" : undefined}
         style={state ? undefined : paint?.cell}
-        className={`relative flex h-12 min-w-0 flex-1 items-center justify-center rounded border leading-none transition-colors ${pressable ? PRESS_CLASS : ""} ${
+        className={`@container relative flex h-12 min-w-0 flex-1 items-center justify-center rounded border leading-none transition-colors ${pressable ? PRESS_CLASS : ""} ${
           state === "pressed"
             ? "border-amber-300 bg-amber-300/30"
             : state === "want"
@@ -198,9 +200,10 @@ export function KeyGuide({
         {label && (
           <span
             data-key-label
-            // 수는 크게, 낱말(깊이 2·왼손 층 +)은 칸에 들어가게 작게. 휴대폰 폭의 좁은 칸(Esc 「처음으로」)에서 낱말이 칸보다
-            // 길면 잘리지 않고 줄을 바꾼다(2026-12-05 처음 온 사람 점검, 3절 낱말 단위 줄바꿈)
-            className={`max-w-full text-center font-semibold ${/[가-힣\s]/.test(label) ? "break-keep px-0.5 text-[10px] leading-tight wrap-anywhere" : "text-sm"} ${labelTone(paint)}`}
+            // 수는 크게, 낱말(2번째 층·왼손 층 +1)은 작게. 칸이 좁으면 글자를 줄여 칸 안에 두고(`fitFontSize`), 두 줄이 된
+            // 낱말은 왼쪽 위 키 글자를 피해 아래로 내린다. 가장 작은 글자로도 긴 낱말은 잘리지 않고 줄을 바꾼다
+            style={{ fontSize: fitFontSize(label, isWord ? 10 : 14) }}
+            className={`max-w-full text-center font-semibold ${isWord ? "@max-[44px]:pt-3 break-keep leading-tight wrap-anywhere" : ""} ${labelTone(paint)}`}
           >
             {label}
           </span>
@@ -215,7 +218,7 @@ export function KeyGuide({
         {KEY_ROWS.map((row, i) => (
           <div
             key={row[0]}
-            className="flex gap-1"
+            className="flex gap-1 max-[359px]:gap-0.5"
             style={{ paddingLeft: `${i * 2}%` }}
           >
             {row.map(cell)}
