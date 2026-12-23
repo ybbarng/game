@@ -22,3 +22,12 @@ export async function startRematch<T>(host: {
   // 약속 자체를 돌려주면 `await`가 새 게임까지 기다리므로 감싼다.
   return { next };
 }
+
+/**
+ * 이 자리 사람의 새 약속이 방장에게 닿았는가. 시계를 30초 감아 다른 사람을 두고 시작하게 할 때, 남을 사람마다 먼저 본다.
+ * 앞 게임 검증을 마쳐야 약속을 내므로, 느린 기기에서는 이 사람까지 자리를 잃을 수 있다
+ */
+export function recommitted(host: unknown, seat: number): boolean {
+  const { guests } = host as { guests: Map<number, { commit: string }> };
+  return (guests.get(seat)?.commit ?? "") !== "";
+}
