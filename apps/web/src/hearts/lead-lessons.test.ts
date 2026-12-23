@@ -47,6 +47,7 @@ import {
 } from "./lead-ideas-suite";
 import { LEAD_STEP_DATA } from "./lead-lessons";
 import { LEAD_EXAMPLES, LEAD_PROBLEMS } from "./lead-scenes";
+import { startClaims } from "./start-claims-suite";
 import { HEARTS_LESSONS } from "./tutorial";
 import { SEAT_NAMES } from "./tutorial-tricks";
 
@@ -461,6 +462,16 @@ describe("풀이 글이 판과 맞다", () => {
         ).toBe(true);
       }
     expect(checked).toBeGreaterThan(20);
+  });
+
+  it("풀이가 말하는 선은 수순에서 그 카드로 시작한 사람이다", () => {
+    const told = QUIZZES.flatMap(({ data }) =>
+      Object.entries(data.why).map(([first, text]) =>
+        startClaims(data, first, text),
+      ),
+    );
+    expect(told.flatMap((t) => t.wrong)).toEqual([]);
+    expect(told.filter((t) => t.said > 0).length).toBeGreaterThan(20);
   });
 
   it("「뒤 두 턴에 …를 버려요」는 내가 그 차례로 버린다", () => {

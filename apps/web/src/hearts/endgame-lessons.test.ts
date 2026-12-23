@@ -45,6 +45,7 @@ import {
   type EndScene,
 } from "./endgame-scenes";
 import { cardsOf, ME } from "./hearts-record";
+import { startClaims } from "./start-claims-suite";
 import { HEARTS_LESSONS } from "./tutorial";
 import { SEAT_NAMES } from "./tutorial-tricks";
 
@@ -417,6 +418,32 @@ describe("글", () => {
     // 단원 요약은 목록의 이름표라 문장이 아니다
     const texts = lessonTexts(LESSON ? [LESSON] : []).slice(1);
     expect(toneProblems(texts)).toEqual([]);
+  });
+
+  it("풀이가 말하는 선은 수순에서 그 카드로 시작한 사람이다", () => {
+    const told = QUIZZES.flatMap(({ data }) =>
+      Object.entries(data.why).map(([first, text]) =>
+        startClaims(data, first, text),
+      ),
+    );
+    expect(told.flatMap((t) => t.wrong)).toEqual([]);
+    expect(told.filter((t) => t.said > 0).length).toBeGreaterThan(20);
+  });
+
+  it("설명이 말하는 선도 설명 판의 어느 수순과 같다", () => {
+    const lines = Object.values<EndScene>(ENDGAME_EXAMPLES).flatMap((scene) =>
+      Object.keys(scene.lines).map((first) => ({ scene, first })),
+    );
+    const wrong = STEPS.flatMap((s) => (s.kind === "explain" ? s.body : []))
+      .filter((text) => /^(이 판|[♠◆♥♣가])/.test(text))
+      .filter(
+        (text) =>
+          !lines.some(
+            ({ scene, first }) =>
+              startClaims(scene, first, text).wrong.length === 0,
+          ),
+      );
+    expect(wrong).toEqual([]);
   });
 
   it("「나만 가진 무늬」라고 말한 카드는 정말 남에게 그 무늬가 없다", () => {

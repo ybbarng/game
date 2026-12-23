@@ -466,7 +466,7 @@ export const STOP_PROBLEMS: Record<"turn" | "discard", readonly StopProblem[]> =
           S7: "S7 DQ / H2 H4 H9 H5 / C10 C5 DK H6 / D5 SA HK H8",
           SA: "SA DQ / H2 H4 H9 H5 / C10 C5 DK H6 / D5 S7 HK H8",
           C5: "C5 DQ / H2 H4 H9 H5 / C10 S7 DK H6 / D5 SA HK H8",
-          H5: "H5 DQ / H2 H4 H9 C5 / D5 S7 DK H6 / HK H8 C10 SA",
+          H5: "H5 DQ / H2 H4 H9 SA / D5 S7 DK H6 / HK H8 C10 C5",
         },
         why: {
           S7: "이번 턴은 0점이에요. 민준이 ♥2로 시작하면 나는 ♥5를 낼 수밖에 없고, 지호가 ♥9로 하트 네 장을 먹어요. 뒤 두 턴에 나오는 하트도 지호에게 가요.",
