@@ -1,5 +1,13 @@
-import { inputReady, keysFor, no3d, shot, useNotationKeys } from "./cube";
-import { expect, fastForwardUntil, holdClock, type Page, test } from "./test";
+import {
+  inputReady,
+  installClock,
+  keysFor,
+  no3d,
+  shot,
+  startRacePaused,
+  useNotationKeys,
+} from "./cube";
+import { expect, fastForwardUntil, type Page, test } from "./test";
 
 /**
  * 같이 하기의 공식 연습 대결(docs/47 16-14). 같은 문제·기록으로 다시 계산·위조 기록 무효·컴퓨터 계획은 단위 시험
@@ -21,7 +29,7 @@ async function atProblem(page: Page, i: number): Promise<string> {
 }
 
 /**
- * 시계를 멈춰 둔 채(`startPaused`) 지금 문제가 i번째일 때까지 수 하나 길이(`TICK_MS`)씩 감아 공식을 돌려준다
+ * 시계를 멈춰 둔 채(`startRacePaused`) 지금 문제가 i번째일 때까지 수 하나 길이(`TICK_MS`)씩 감아 공식을 돌려준다
  */
 async function atProblemPaused(page: Page, i: number): Promise<string> {
   await fastForwardUntil(
@@ -69,7 +77,7 @@ async function typeRound(page: Page, missAt = -1, paused = false) {
 test("컴퓨터와 대결: 공식 연습 한 판(2층, 입문 컴퓨터)", async ({
   page,
 }, info) => {
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await page.locator('[data-cube-vs-party="practice"]').click();
   await expect(
@@ -83,20 +91,9 @@ test("컴퓨터와 대결: 공식 연습 한 판(2층, 입문 컴퓨터)", async
   await page.getByRole("button", { name: "입문", exact: true }).click();
   await shot(page, "practice-vs-setup", info.project.name);
   // 시계를 멈추고 시작한다. 그 뒤로는 감는 만큼만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다
-  await holdClock(page);
-  await page.locator("[data-cube-vs-start]").click();
-
-  // 준비 3초 뒤 친다
-  const racing = page.locator(
-    '[data-cube-practice-race][data-cube-race-phase="race"]',
-  );
-  const ready = page.locator("[data-cube-stage][data-input-ready]");
-  await fastForwardUntil(
-    page,
-    async () => (await racing.count()) > 0 && (await ready.count()) > 0,
-    { step: 50, timeout: 30_000 },
-  );
-  await inputReady(page);
+  // (준비 3초 뒤 친다)
+  await startRacePaused(page);
+  await expect(view(page)).toBeVisible();
   await expect(page.locator("[data-practice-count]")).toHaveText("1 / 10");
   const peer = page.locator('[data-cube-peer="bot1"]');
   await expect(peer).toContainText("1 / 10");
