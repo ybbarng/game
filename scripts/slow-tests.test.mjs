@@ -9,6 +9,7 @@ import {
   readVitest,
   renderBody,
   soloCommand,
+  steadyDrift,
   timesDrift,
   update,
 } from "./slow-tests.mjs";
@@ -380,7 +381,7 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(issueStateOf(r.slow, lacking, "open")).toBe("closed");
   });
 
-  it("조각 나누기 기준이 실제와 크게 다르면 이슈를 열고, 전부 다시 잴 때까지 일부 실행이 지우지 않는다", () => {
+  it("조각 나누기 기준이 실제와 두 번 이어서 크게 다르면 이슈를 열고, 전부 다시 잴 때까지 일부 실행이 지우지 않는다", () => {
     const times = { seconds: { a: 30, b: 100, c: 300 } };
     // 자료에 없는 spec은 나눌 때처럼 평균(143초)으로 친다. 조각 하나 몫의 절반(120초)까지는 두고 본다
     const drift = timesDrift({ a: 1160, b: 220, c: 100, d: 200 }, times);
@@ -389,6 +390,7 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
       { spec: "c", was: 300, now: 100 },
     ]);
 
+    const [a, c] = drift;
     const step = (prevBody, more) => {
       const r = update(
         parseState(prevBody),
@@ -396,23 +398,35 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
         CONFIG,
         { at: "2026-12-24", sha: "abcdef0" },
       );
-      return { ...r, body: renderBody(r.state, r.slow, CONFIG) };
+      const steady = steadyDrift(r.state, CONFIG);
+      return {
+        body: renderBody(r.state, r.slow, CONFIG),
+        specs: steady.map((d) => d.spec),
+        issue: issueStateOf(r.slow, [], "closed", steady),
+        title: issueTitle(r.slow, [], steady),
+      };
     };
-    const full = step(null, { drift });
-    expect(full.body).toContain("| `a` | 30초 | 1160초 |");
-    expect(issueStateOf(full.slow, [], "closed", full.state.drift)).toBe(
-      "open",
-    );
-    expect(issueTitle(full.slow, [], full.state.drift)).toBe(
-      "느린 시험: 화면 시험 조각 기준 새로 쓰기",
-    );
-    const partial = step(full.body, {});
-    expect(partial.state.drift).toEqual(drift);
-    const fixed = step(partial.body, { drift: [] });
-    expect(fixed.body).not.toContain("조각 나누기 기준이");
-    expect(issueStateOf(fixed.slow, [], "open", fixed.state.drift)).toBe(
-      "closed",
-    );
+    // 한 번 어긋난 것은 적어 두기만 한다
+    const once = step(null, { drift: [a, c] });
+    expect(once).toMatchObject({ specs: [], issue: "closed" });
+    expect(once.body).not.toContain("조각 나누기 기준이");
+    // 일부만 잰 실행은 세지 않는다. 두 번째에도 어긋난 a만 올리고, 이번에 맞은 c는 뺀다
+    const partial = step(once.body, {});
+    expect(partial.specs).toEqual([]);
+    const twiceOff = step(partial.body, { drift: [a] });
+    expect(twiceOff).toMatchObject({
+      specs: ["a"],
+      issue: "open",
+      title: "느린 시험: 화면 시험 조각 기준 새로 쓰기",
+    });
+    expect(twiceOff.body).toContain("| `a` | 30초 | 1160초 |");
+    expect(step(twiceOff.body, {}).specs).toEqual(["a"]);
+    // c는 다시 어긋나도 처음부터 센다
+    expect(step(twiceOff.body, { drift: [a, c] }).specs).toEqual(["a"]);
+    expect(step(twiceOff.body, { drift: [] })).toMatchObject({
+      specs: [],
+      issue: "closed",
+    });
   });
 
   it("전체 시간 표에 일부 실행을 표시한다", () => {

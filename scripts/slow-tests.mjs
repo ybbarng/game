@@ -225,6 +225,10 @@ export function timesDrift(actual, times) {
     .sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was));
 }
 
+/** 이슈에 올릴 어긋난 기준: 화면 시험을 전부 잰 실행에서 minHits번 이어서 어긋난 것(한 번 우연히 느린 것은 뺀다) */
+export const steadyDrift = (state, { minHits }) =>
+  (state.drift ?? []).filter(({ hits }) => hits >= minHits);
+
 /**
  * 이번 실행을 기록에 더하고 이슈에 올릴 시험을 고른다. 화면 시험을 전부 잰 실행이면 current.drift(timesDrift)로
  * 어긋난 기준을 새로 적고, 일부만 잰 실행이면 앞에서 적은 것을 그대로 둔다.
@@ -290,7 +294,12 @@ export function update(prev, current, config, meta) {
     firstSeen[id] = prev.firstSeen[id] ?? overIn(id)[0].at;
   }
 
-  const drift = current.drift ?? prev.drift;
+  // 이어서 몇 번 어긋났는지 함께 적는다. 한 번이라도 맞으면 처음부터 센다
+  const drift =
+    current.drift?.map((d) => ({
+      ...d,
+      hits: 1 + (prev.drift?.find((p) => p.spec === d.spec)?.hits ?? 0),
+    })) ?? prev.drift;
   // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
   // lackingGroups가 모자란다고 알린다
   let state;
@@ -409,7 +418,8 @@ function bodyText(state, slow, config, meta, solo) {
       "",
     );
   }
-  if (state.drift) {
+  const drift = steadyDrift(state, config);
+  if (drift.length) {
     lines.push(
       "### 조각 나누기 기준이 실제와 다르다",
       "",
@@ -417,7 +427,7 @@ function bodyText(state, slow, config, meta, solo) {
       "",
       "| spec | 기준 | 실제 |",
       "|---|---|---|",
-      ...state.drift.map(
+      ...drift.map(
         ({ spec, was, now }) => `| \`${cell(spec)}\` | ${was}초 | ${now}초 |`,
       ),
       "",
@@ -582,7 +592,8 @@ async function main() {
     runUrl: process.env.RUN_URL,
   });
   const lacking = lackingGroups(state, config);
-  const title = issueTitle(slow, lacking, state.drift);
+  const drift = steadyDrift(state, config);
+  const title = issueTitle(slow, lacking, drift);
   console.log(title);
   for (const s of slow) console.log(`  ${KIND_LABEL[s.kind]} ${s.name}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -597,7 +608,7 @@ async function main() {
   }
 
   // 첫 실행에서 나중을 위해 기록만 남길 때도 이슈가 있어야 한다(기록은 닫힌 이슈 본문에도 이어 둔다)
-  const state_ = issueStateOf(slow, lacking, issue?.state, state.drift);
+  const state_ = issueStateOf(slow, lacking, issue?.state, drift);
   if (!issue) {
     try {
       await github("POST", "/labels", {
