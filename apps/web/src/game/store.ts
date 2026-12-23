@@ -6,7 +6,7 @@ import type {
   PresetDeal,
   RuleSet,
 } from "@game/mighty-engine";
-import { isJoker, mightyOf, moneyBeforeRound } from "@game/mighty-engine";
+import { isJoker, mightyOf } from "@game/mighty-engine";
 import { create } from "zustand";
 import { useFairBar } from "@/net/fair-bar";
 import {
@@ -25,6 +25,7 @@ import { mightyKit } from "./mighty-kit";
 import { MightyLocalMatch } from "./mighty-local-match";
 import { browserPace } from "./pace";
 import { saveGame } from "./persistence";
+import { roundStartMoney } from "./round-start-money";
 import { useSettings } from "./settings";
 import { play as playCue } from "./sound";
 import { dealPlan, prefersReducedMotion, SHUFFLE_MS } from "./timing";
@@ -146,13 +147,6 @@ let solo: LocalMatch | null = null;
 function clearTimer(): void {
   if (timer !== null) clearTimeout(timer);
   timer = null;
-}
-
-/** 붙인 화면의 판이 시작할 때 돈. 이미 끝난 판이면 결과에서 거꾸로 센다 */
-function startMoneyOf(view: PlayerView): number[] {
-  const { result, declarer } = view;
-  if (!result || declarer === null) return [...view.money];
-  return moneyBeforeRound({ ...view, result, declarer }) ?? [];
 }
 
 export const useGame = create<GameStore>((set, get) => {
@@ -328,7 +322,7 @@ export const useGame = create<GameStore>((set, get) => {
       roundResult: null,
       dealing: null,
       busy: false,
-      roundStartMoney: startMoneyOf(current),
+      roundStartMoney: roundStartMoney(current),
       seatNames: options.seatNames,
       network: options.network ?? false,
       invalid: null,

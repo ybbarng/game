@@ -85,58 +85,6 @@ function baseAmount(
   }
 }
 
-type RoundSides = Pick<ScoreInput, "rules" | "players" | "declarer" | "friend">;
-
-/** 자리별로 이번 판에 오가는 돈. 0 밑으로 내려간 돈을 메우기 전이다 */
-function moneyChanges(
-  { rules, players, declarer, friend }: RoundSides,
-  { rulingWon, moved }: Pick<ScoreResult, "rulingWon" | "moved">,
-): number[] {
-  const seatCount = players.length;
-  const partner = rules.friend ? friend : null;
-  const changes: number[] = [];
-  let pool = 0;
-  for (const seat of players) {
-    if (seat === declarer || seat === partner) continue;
-    changes[seat] = rulingWon ? -moved : moved;
-    pool += rulingWon ? moved : -moved;
-  }
-
-  // 야당 몫을 주공과 프렌드가 나눈다. 5마면 주공 2 : 프렌드 1.
-  let declarerShare: number;
-  let friendShare: number;
-  if (partner === null) {
-    declarerShare = seatCount - 1;
-    friendShare = 0;
-  } else if (seatCount - 2 < 2) {
-    declarerShare = 1;
-    friendShare = 1;
-  } else {
-    declarerShare = seatCount - 3;
-    friendShare = 1;
-  }
-  const declarerGain = idiv(pool * declarerShare, declarerShare + friendShare);
-  changes[declarer] = declarerGain;
-  if (partner !== null) changes[partner] = pool - declarerGain;
-  return changes;
-}
-
-/**
- * 끝난 판이 시작할 때의 자리별 돈. 판 중간을 보지 못한 화면(이어하기, 다시 들어온 방, 다시 보기)이 결과에서 거꾸로 센다.
- * 돈이 0이 된 사람이 있으면 누가 얼마를 덜 냈는지 결과에 없어 null이다
- */
-export function moneyBeforeRound(
-  round: RoundSides & {
-    /** 자리별 판이 끝난 뒤의 돈 */
-    money: readonly number[];
-    result: Pick<ScoreResult, "rulingWon" | "moved">;
-  },
-): number[] | null {
-  if (round.players.some((seat) => (round.money[seat] ?? 0) <= 0)) return null;
-  const changes = moneyChanges(round, round.result);
-  return round.money.map((m, seat) => m - (changes[seat] ?? 0));
-}
-
 /** 판의 점수 계산과 돈 분배 (MFSM.cpp). */
 export function scoreRound(input: ScoreInput): ScoreResult {
   const { rules, goal, players, declarer, friend } = input;
@@ -203,8 +151,34 @@ export function scoreRound(input: ScoreInput): ScoreResult {
     multipliers.push("noFriend");
   }
 
-  const changes = moneyChanges(input, { rulingWon, moved });
-  const money = input.money.map((m, seat) => m + (changes[seat] ?? 0));
+  const money = [...input.money];
+  let pool = 0;
+  for (const seat of players) {
+    if (isRuling(seat)) continue;
+    money[seat] = (money[seat] ?? 0) + (rulingWon ? -moved : moved);
+    pool += rulingWon ? moved : -moved;
+  }
+
+  // 야당 몫을 주공과 프렌드가 나눈다. 5마면 주공 2 : 프렌드 1.
+  let declarerShare: number;
+  let friendShare: number;
+  if (!hasFriend) {
+    declarerShare = seatCount - 1;
+    friendShare = 0;
+  } else if (seatCount - 2 < 2) {
+    declarerShare = 1;
+    friendShare = 1;
+  } else {
+    declarerShare = seatCount - 3;
+    friendShare = 1;
+  }
+  const declarerGain = idiv(pool * declarerShare, declarerShare + friendShare);
+  money[declarer] = (money[declarer] ?? 0) + declarerGain;
+  pool -= declarerGain;
+  if (hasFriend && friend !== null) {
+    money[friend] = (money[friend] ?? 0) + pool;
+    pool = 0;
+  }
 
   // 0 밑으로 내려간 돈을 메운다. 여당 승이면 주공이 덜 받고, 야당 승이면 야당이 나눠 덜 받는다.
   let shortfall = 0;
