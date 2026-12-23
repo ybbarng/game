@@ -203,11 +203,14 @@ export function finishedRoundOf(
 
 /**
  * 그만둔 게임인가: 기록 끝이 끝내기(`GameKit.retireAction`, 멘탈 포커 카드 게임은 모두 `{ type: "retire" }`)다.
- * 「그만하기」 단추와 끝내기 투표 모두 `LocalMatch.end()`로 이 행동을 기록에 넣는다
+ * 「그만하기」 단추와 끝내기 투표 모두 `LocalMatch.end()`로 이 행동을 기록에 넣는다. 발표했지만 아직 넣지 못한 청구
+ * 묶음(원카드 `claims`)은 그 뒤에 들어가므로 넘기고 본다. 끝난 게임이라 아무 효과가 없다
  */
 export function endsWithRetire(log: readonly { action: unknown }[]): boolean {
-  const action = log.at(-1)?.action as { type?: unknown } | undefined;
-  return action?.type === "retire";
+  const typeOf = (e: { action: unknown }) =>
+    (e.action as { type?: unknown } | null)?.type;
+  const last = log.findLast((e) => typeOf(e) !== "claims");
+  return last !== undefined && typeOf(last) === "retire";
 }
 
 /** 받은 화면(JSON)의 판 번호. 판 번호가 없는 게임(원카드)이면 null */
@@ -272,7 +275,8 @@ export function unopenedRoundProblem(input: {
 
 /**
  * 보냈는데 기록에 없는 내 행동(`missing`)이 그만두기에 밀린 것인가. 방장이 처리하기 전에 게임이 끝나면 거절도 없이
- * 버려진다. 둘 다 맞아야 한다:
+ * 버려진다. 끝낸 뒤에 청구 묶음이 더 들어간 기록은 봐주지 않는다: 그 방장은 버린 행동에 바로 답한다(`LocalMatch.end`).
+ * 둘 다 맞아야 한다:
  * - 하나뿐이다. 보낸 행동의 결과가 오기 전에는 다음 행동을 보내지 않는다(`RemoteMatch.submit`)
  * - 끝내기 바로 앞 상태에서 엔진이 받아들인다. 방장이 내 응답(나이롱뽕 「뽕」)을 삼키고 판을 이어 가 끝낸 뒤 그만두면
  *   그때는 받아들이지 않는다
@@ -285,7 +289,8 @@ function cutOffByRetire(
   const { log, game, seat, deals } = input;
   const [action, ...more] = missing;
   const before = states[log.length - 1];
-  if (!endsWithRetire(log) || action === undefined || more.length > 0)
+  const last = log.at(-1)?.action as { type?: unknown } | undefined;
+  if (last?.type !== "retire" || action === undefined || more.length > 0)
     return false;
   if (!before) return false;
   return game.accepts(before, seat, JSON.parse(action), cardsOf(deals, before));

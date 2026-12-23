@@ -107,6 +107,10 @@ export interface ResumeState<State = MatchState, ActionT = Action> {
   rng: number;
   /** 컴퓨터 차례 밖 반응 난수(원카드 외침). 옛 저장에는 없다 */
   reactRng?: number;
+  /** 중간에 끝낸 게임(`end`). 되살린 뒤 늦게 닿은 행동을 다시 준비하지 않는다. 아니면 없다 */
+  ended?: true;
+  /** 준비 줄에서 기록에 들어가기를 기다리던 `submitHost` 행동(발표한 청구 묶음). 없으면 두지 않는다 */
+  waiting?: ActionT[];
 }
 
 /** 브라우저에 남기는 저장 내용. 상태 대신 시작 조건과 행동 기록만 남기고 `replay`로 되살린다 */
@@ -236,6 +240,10 @@ export class LocalMatch<
       this.appliedRng = options.resume.rng;
       if (options.resume.reactRng !== undefined)
         this.reactRng.seed = options.resume.reactRng;
+      if (options.resume.ended) {
+        this.ended = true;
+        this.haltedReason = QUIT_STATUS;
+      }
       this.hold(this.seat, {
         view: this.kit.viewOf(this.state, this.seat),
         events: [],
@@ -432,10 +440,34 @@ export class LocalMatch<
    * 줄에 세웠으면 그 행동을 처리한 뒤 풀리는 약속을 돌려준다(판 끝 기록을 공개하기 전에 기다린다). 바로 넣었으면 null
    */
   submitHost(seat: number, action: ActionT): Promise<void> | null {
-    // 게임을 끝낸 뒤(`end`)에 닿은 발표도 기록에 남긴다(엔진은 끝난 판의 청구 묶음을 아무 일 없이 받는다)
-    if (this.disposed || this.haltedReason) return null;
-    return this.insert(seat, action, "host");
+    if (this.disposed || (this.haltedReason && !this.ended)) return null;
+    if (this.ended || !this.options.prepare) {
+      // 게임을 끝낸 뒤(`end`)에 닿은 발표도 기록에 남긴다(엔진은 끝난 판의 청구 묶음을 아무 일 없이 받는다)
+      if (this.apply(seat, action).ok) this.runBots();
+      return null;
+    }
+    return new Promise((resolve) => {
+      const waiting = { seat, action, landed: resolve };
+      this.hostWaiting.add(waiting);
+      const settle = () => {
+        this.hostWaiting.delete(waiting);
+        resolve();
+      };
+      void this.enqueue(seat, action, "host", () =>
+        this.hostWaiting.delete(waiting),
+      ).then(settle, settle);
+    });
   }
+
+  /**
+   * 준비 줄에서 기다리는 `submitHost` 행동(차례대로). 기록에 넣기 바로 전에 뺀다: 저장본이 같은 행동을 여기와 기록 둘 다에
+   * 담으면 되살릴 때 두 번 들어간다
+   */
+  private readonly hostWaiting = new Set<{
+    seat: number;
+    action: ActionT;
+    landed: () => void;
+  }>();
 
   /** 대국을 돌리는 기기가 바로 넣는 행동(`kit.autoAction`, 원카드 다시 섞기) */
   private runAuto(): void {
@@ -520,6 +552,16 @@ export class LocalMatch<
     this.stopThinking();
     this.clearTimers();
     for (const seat of [...this.held.keys()]) this.deliver(seat);
+    // 이미 발표한 것은 기록에 남긴다. 줄과 함께 버리면 참가자가 「발표한 청구 묶음이 기록에서 빠졌다」로 방장을 짚는다
+    for (const waiting of [...this.hostWaiting]) {
+      this.hostWaiting.delete(waiting);
+      this.apply(waiting.seat, waiting.action);
+      waiting.landed();
+    }
+    // 준비하던 다른 사람의 행동은 버렸다고 바로 답한다. 답이 없으면 그 사람 기기는 방장이 행동을 삼켰다고 본다
+    const dropped = [...this.preparing.keys()].filter((s) => s !== this.seat);
+    this.preparing.clear();
+    for (const seat of dropped) this.options.onLateError?.(seat, QUIT_STATUS);
     return result;
   }
 
@@ -603,6 +645,7 @@ export class LocalMatch<
     seat: number,
     action: ActionT,
     who: boolean | "clock" | "react" | "auto" | "host",
+    beforeApply?: () => void,
   ): Promise<void> {
     // 시간패·창 시간 끝(`clock`)과 다시 섞기(`auto`)는 사람 자리 행동도 컴퓨터 수도 아니다(기록에 bot 표시 없이 남긴다).
     // 컴퓨터 차례 밖 반응(`react`)은 bot 표시로 남기지만 차례 수 진행(`botBusy`)과는 상관없다.
@@ -633,10 +676,11 @@ export class LocalMatch<
       const prepared = await prepare(this.state, seat, action);
       debug("준비 끝", seat, JSON.stringify(prepared).slice(0, 200));
       if (auto) this.autoQueued = false;
-      if (this.ended && who !== "host") {
+      if (this.ended) {
         if (!byClock) this.preparing.delete(seat);
         return;
       }
+      beforeApply?.();
       const result = prepared.ok
         ? this.apply(seat, prepared.action, bot || react)
         : prepared;
@@ -702,6 +746,10 @@ export class LocalMatch<
       log: [...this.log],
       rng: this.appliedRng,
       reactRng: this.reactRng.seed,
+      ...(this.ended ? { ended: true as const } : {}),
+      ...(this.hostWaiting.size > 0
+        ? { waiting: [...this.hostWaiting].map((w) => w.action) }
+        : {}),
     };
   }
 
