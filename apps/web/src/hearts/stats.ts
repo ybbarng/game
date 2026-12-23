@@ -102,7 +102,7 @@ export const heartsStats: KitStats<PlayerView, GameEvent> = {
       score,
       rank:
         view.players.filter((s) => (view.scores[s] ?? 0) < score).length + 1,
-      won: over?.winners.includes(me) ?? false,
+      won: !over?.retired && (over?.winners.includes(me) ?? false),
       retired: over?.retired === true,
     };
   },

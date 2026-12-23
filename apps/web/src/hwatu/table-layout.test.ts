@@ -29,6 +29,32 @@ describe("나이롱뽕 자리 판의 카드 줄", () => {
   });
 });
 
+describe("작은 휴대폰의 판 끝 결과 상자", () => {
+  // 나이롱뽕 넷(320×568 판 높이 157px), 맞고(740×360 판 높이 30px)
+  const nyrong = hwatuLayout(320, 568, 4, 6, { compact: true });
+  const matgo = hwatuLayout(740, 360, 2, 10, { compact: false });
+
+  it("판이 결과와 단추를 담지 못할 만큼 낮으면 내 자리 판을 덮고, 손패는 남긴다", () => {
+    for (const [layout, height, needs] of [
+      [nyrong, 568, 160],
+      [matgo, 360, 110],
+    ] as const) {
+      const box = endBoxRect(layout, height);
+      const handTop = Math.min(
+        ...layout.hand.slots.map((s) => s.y - layout.hand.card.h / 2),
+      );
+      expect(box.h).toBeGreaterThanOrEqual(needs);
+      expect(box.y + box.h).toBeLessThanOrEqual(handTop);
+    }
+  });
+
+  it("중간에 끝낸 판은 손패까지 덮는다", () => {
+    const box = endBoxRect(nyrong, 568, true);
+    expect(box.y).toBe(nyrong.center.y);
+    expect(box.y + box.h).toBe(568 - nyrong.gutter);
+  });
+});
+
 /** 화면 시험 세 크기(PC 1280×720, Pixel 7 세로·가로)와 큰 PC, 작은 휴대폰 */
 const SCREENS = [
   [1280, 720],

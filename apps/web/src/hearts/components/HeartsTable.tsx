@@ -5,6 +5,7 @@ import {
   type PlayerView,
   passTarget,
   QUEEN_OF_SPADES,
+  quitMidway,
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
@@ -22,7 +23,7 @@ import { useHandControls } from "@/components/hand-controls";
 import { ConnectionNotices, InvalidBanner } from "@/components/OnlineAlerts";
 import { OpenHand } from "@/components/OpenHand";
 import { PlayingCard } from "@/components/PlayingCard";
-import { ActionButton, Panel } from "@/components/panels/common";
+import { ActionButton, Panel, PanelButtons } from "@/components/panels/common";
 import { ResultBanner } from "@/components/ResultBanner";
 import { PANEL_BUTTONS, RoundEndButtons } from "@/components/RoundEndButtons";
 import { useRelayoutFade } from "@/components/relayout";
@@ -36,6 +37,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
+import { QUIT_TITLE } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -815,8 +817,7 @@ function RoundPanel({
   onRestart: (() => void) | undefined;
 }) {
   const over = view.phase === "gameOver";
-  // 판 점수 없이 끝났다: 끊긴 사람을 더 기다리지 않고 중간에 끝냈다.
-  const retired = over && view.roundPoints === null;
+  const retired = quitMidway(view);
   const low = Math.min(...view.scores);
   const winners = view.players.filter((s) => view.scores[s] === low);
   const points = view.roundPoints ?? view.history.at(-1) ?? [];
@@ -824,7 +825,7 @@ function RoundPanel({
     <Panel
       title={
         retired
-          ? "게임을 중간에 끝냈어요."
+          ? QUIT_TITLE
           : over
             ? winners.includes(view.seat)
               ? "🏆 이겼어요!"
@@ -863,15 +864,19 @@ function RoundPanel({
         </tbody>
       </table>
       {over ? (
-        <div className="flex flex-wrap justify-center gap-2">
+        <PanelButtons>
           <RoundEndButtons
             onRestart={onRestart}
             onHome={onExit}
             {...PANEL_BUTTONS}
           />
-        </div>
+        </PanelButtons>
       ) : view.decision?.kind === "continue" ? (
-        <ActionButton onClick={onContinue}>다음 판</ActionButton>
+        <PanelButtons>
+          <ActionButton className="w-full" onClick={onContinue}>
+            다음 판
+          </ActionButton>
+        </PanelButtons>
       ) : (
         <p className="text-center text-xs opacity-70">
           다른 사람을 기다리는 중…

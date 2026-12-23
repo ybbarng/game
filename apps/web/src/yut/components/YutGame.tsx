@@ -27,6 +27,7 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
@@ -63,7 +64,7 @@ function resultText(
   name: (seat: number) => string,
 ): string {
   const mySide = sideOf(view.rules, view.mySeat);
-  if (!result) return "게임을 끝냈어요.";
+  if (!result) return QUIT_STATUS;
   const won = result.side === mySide;
   const winner =
     result.side === null ? null : sideLabel(view, result.side, name);
