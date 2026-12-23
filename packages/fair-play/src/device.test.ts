@@ -77,7 +77,7 @@ describe("메시지로 하는 멘탈 포커", () => {
     const whenOpened: { opened: boolean; sent: number[] }[] = [];
     ledger.publish = (slot, by, key) => {
       publish(slot, by, key);
-      queueMicrotask(() =>
+      void Promise.resolve().then(() =>
         whenOpened.push({ opened: host.open(1, 0) !== null, sent: [...sent] }),
       );
     };
