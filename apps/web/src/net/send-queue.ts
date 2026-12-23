@@ -1,8 +1,9 @@
 import type { Clock } from "@game/fair-play";
 
 /**
- * 보내던 메시지가 이만큼 조금도 나아가지 않으면 포기하고 다음 것을 보낸다. trystero도 120초를 기다리다 스스로
- * 그만두므로 그보다 길게 둔다(그것마저 끝나지 않을 때 줄이 영영 막히지 않게 하는 안전장치다)
+ * 보내던 메시지가 이만큼 조금도 나아가지 않으면 포기하고 다음 것을 보낸다. trystero도 스스로 그만둔다: 큰 메시지의
+ * 승낙이 120초 동안 없거나(`transferTimeoutMs`), 채널 버퍼가 10초 동안 빠지지 않으면(`backpressureWaitTimeoutMs`)
+ * 실패로 끝난다. 둘보다 길게 둬, 그것마저 끝나지 않을 때 줄이 영영 막히지 않게 하는 안전장치로만 쓴다
  */
 export const SEND_STALL_MS = 130_000;
 
@@ -51,7 +52,10 @@ export class SendQueue {
     }
   }
 
-  /** 방을 떠나기 직전: 남은 것을 기다리지 않고 차례대로 모두 내보낸다 */
+  /**
+   * 방을 떠나기 직전: 남은 것을 기다리지 않고 차례대로 모두 보내기 시작한다. 작은 메시지는 바로 나가지만, 승낙을 받아야
+   * 하는 큰 메시지는 다 보내기 전에 연결이 닫혀 닿지 못할 수 있다
+   */
   flush(): void {
     for (const [peerId, lanes] of this.peers)
       for (const line of lanes.values())

@@ -1,6 +1,9 @@
 // @vitest-environment node
+import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
+import { roomTransport, type WireRoom } from "./room-transport";
+import { SEND_STALL_MS } from "./send-queue";
 import { INLINE_LIMIT, WireNetwork } from "./wire-network";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -20,6 +23,29 @@ async function setup() {
   });
   await flush();
   return { net, host, guests, heard };
+}
+
+/** 보내기가 끝나지도 실패하지도 않는 trystero 방. `sent`는 보내기 시작한 메시지와 그때 넘겨받은 것 */
+function stuckRoom() {
+  const sent: {
+    name: string;
+    signal?: AbortSignal;
+    onProgress?: (percent: number, peerId: string) => void;
+  }[] = [];
+  const room = {
+    makeAction: () => ({
+      send: (data: string, options: object) => {
+        sent.push({ ...options, name: JSON.parse(data).name });
+        return new Promise<void>(() => {});
+      },
+    }),
+    getPeers: () => ({}),
+    leave: async () => {},
+    onPeerJoin: null,
+    onPeerLeave: null,
+  } as unknown as WireRoom;
+  const clock = new ManualClock();
+  return { room, clock, sent, host: roomTransport(room, "host", clock) };
 }
 
 describe("보낸 차례대로 닿는다", () => {
@@ -54,18 +80,35 @@ describe("보낸 차례대로 닿는다", () => {
   });
 });
 
+describe("오래 걸리는 메시지", () => {
+  it("조금씩이라도 가고 있으면 130초를 넘겨도 끊지 않고, 멈추면 그만두고 다음 것을 보낸다", async () => {
+    const { host, clock, sent } = stuckRoom();
+    host.send({ name: "큰 것" }, "g0");
+    host.send({ name: "다음 것" }, "g0");
+    clock.advance(SEND_STALL_MS - 1);
+    sent[0]?.onProgress?.(0.5, "g0");
+    clock.advance(SEND_STALL_MS - 1);
+    await flush();
+    expect(sent.map((s) => s.name)).toEqual(["큰 것"]);
+    expect(sent[0]?.signal?.aborted).toBe(false);
+
+    clock.advance(1);
+    await flush();
+    expect(sent[0]?.signal?.aborted).toBe(true);
+    expect(sent.map((s) => s.name)).toEqual(["큰 것", "다음 것"]);
+  });
+});
+
 describe("상대가 떠나거나 내가 떠날 때", () => {
-  it("큰 메시지를 받다 끊긴 상대가 다시 오면, 끊기기 전에 줄 선 것은 보내지 않는다", async () => {
-    const { net, host, heard } = await setup();
-    host.send({ name: "큰 것", body: BIG }, "g0");
+  it("큰 메시지를 받다 끊긴 상대가 다시 오면, 끝나지 않은 그 메시지를 기다리지 않고 끊기기 전에 줄 선 것은 버린다", async () => {
+    const { host, room, sent } = stuckRoom();
+    host.send({ name: "큰 것" }, "g0");
     host.send({ name: "끊기기 전에 줄 선 것" }, "g0");
-    net.disconnect("g0");
-    await flush();
-    net.reconnect("g0");
-    await flush();
+    room.onPeerLeave?.("g0");
+    room.onPeerJoin?.("g0");
     host.send({ name: "돌아온 뒤" }, "g0");
     await flush();
-    expect(heard.g0).toEqual(["돌아온 뒤"]);
+    expect(sent.map((s) => s.name)).toEqual(["큰 것", "돌아온 뒤"]);
   });
 
   it("큰 메시지를 보내는 중에 방을 닫아도, 닫는다는 말은 닿는다", async () => {
