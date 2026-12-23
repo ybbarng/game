@@ -306,16 +306,7 @@ export class HostRoom<
           seatOfPeer: (peerId) => this.seatOf(peerId),
           apply: (resolved) => {
             const action = claimSpec.action(resolved) as ActionT | null;
-            if (action === null || !this.match) return;
-            // 암호화방은 준비 줄에 선다: 판 끝 기록은 발표한 묶음이 기록에 들어간 뒤에 공개한다(`sendAudit`).
-            const landing = this.match.submitHost(this.match.seat, action);
-            if (landing) {
-              const settled: Promise<void> = landing.then(
-                () => this.claimLanded(settled),
-                () => this.claimLanded(settled),
-              );
-              this.claimsLanding = settled;
-            }
+            if (action !== null) this.landClaims(action);
           },
           object: (seat, reason) => this.raiseIncident({ seat, reason }),
         })
@@ -525,6 +516,11 @@ export class HostRoom<
     this.watchEnd(match);
     this.watchClaims(match);
     match.refresh();
+    // 발표했지만 기록에 들어가기 전에 새로고침한 청구 묶음을 다시 세운다. 이미 끝난 게임이면 뒤따르는 걸음이 없으니 여기서
+    // 공개한다. 아직 이어진 사람은 없고, 돌아온 사람은 화면 다음에 기록을 받는다(`missedBy`)
+    for (const action of resumed.resume.waiting ?? [])
+      this.landClaims(action as ActionT);
+    this.auditIfOver(match);
     // 멘탈 포커 판에서 돌아오지 않는 사람이 있으면 전처럼 투표로 끝낼 수 있게 한다.
     this.updateVote();
   }
@@ -1365,8 +1361,16 @@ export class HostRoom<
   /** 발표했지만 아직 준비 줄에 있는 청구 묶음 중 마지막 것(줄은 차례대로라 이것만 기다리면 된다) */
   private claimsLanding: Promise<void> | null = null;
 
-  private claimLanded(which: Promise<void>): void {
-    if (this.claimsLanding === which) this.claimsLanding = null;
+  /** 발표한 청구 묶음을 기록에 넣는다. 암호화방은 준비 줄에 서서, 판 끝 기록은 다 들어간 뒤에 공개한다(`sendAudit`) */
+  private landClaims(action: ActionT): void {
+    const landing = this.match?.submitHost(this.match.seat, action);
+    if (!landing) return;
+    this.claimsLanding = landing;
+    void landing.then(() => {
+      if (this.claimsLanding === landing) this.claimsLanding = null;
+    });
+    // 줄에 선 채 새로고침해도 기록에서 빠지지 않게 남긴다(`ResumeState.waiting`)
+    this.persist();
   }
 
   /**
