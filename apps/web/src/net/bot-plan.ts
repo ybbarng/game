@@ -26,12 +26,26 @@ export function lobbyBotPlan(lobby: Pick<LobbyState, "botPlan">): number {
     : 1;
 }
 
-/** 방장이 방 상태에 실을 컴퓨터 단계와 계획 판 번호 */
+/**
+ * 방장이 방 상태에 실을 컴퓨터 단계와 계획 판 번호. `mixed`(두 번호의 수가 섞인 게임)면 어느 번호로 다시 계산해도
+ * 틀리므로 단계를 싣지 않는다
+ */
 export function lobbyBotFields(
   kit: { readonly botPlan?: number },
   botLevel: number | null,
-): Pick<LobbyState, "botLevel" | "botPlan"> {
-  return botLevel === null ? {} : { botLevel, botPlan: botPlanOf(kit) };
+  mixed = false,
+): Pick<LobbyState, "botLevel" | "botPlan" | "botPlanMixed"> {
+  if (botLevel === null) return {};
+  const botPlan = botPlanOf(kit);
+  return mixed ? { botPlan, botPlanMixed: true } : { botLevel, botPlan };
+}
+
+/** 남긴 게임(`HostSaved.botPlan`)의 컴퓨터 수가 지금 화면과 다른 번호로 둔 것인가(이미 섞였으면 null) */
+export function savedPlanDiffers(
+  kit: { readonly botPlan?: number },
+  saved: number | null | undefined,
+): boolean {
+  return (saved === undefined ? 1 : saved) !== botPlanOf(kit);
 }
 
 /**
@@ -42,10 +56,25 @@ export function botCheckFor<View, Action>(
     botFor?(level: number): KitBot<View, Action>;
     readonly botPlan?: number;
   },
-  lobby: Pick<LobbyState, "botLevel" | "botPlan">,
+  lobby: Pick<LobbyState, "botLevel" | "botPlan" | "botPlanMixed">,
   botMoved: boolean,
 ): BotCheck<View, Action> {
   if (!kit.botFor) return { bot: null, unchecked: null };
+  if (lobby.botPlanMixed) {
+    const ahead = lobbyBotPlan(lobby) - botPlanOf(kit);
+    const refresh =
+      ahead > 0
+        ? "내 화면도 새로고침하면 "
+        : ahead < 0
+          ? "방장이 다시 새로고침하면 "
+          : "";
+    return {
+      bot: null,
+      unchecked: botMoved
+        ? `게임 중에 방장 화면의 컴퓨터가 다른 판으로 바뀌어 컴퓨터 수는 확인하지 못했어요. ${refresh}다음 게임부터 확인해요.`
+        : null,
+    };
+  }
   const level = lobby.botLevel;
   if (level === undefined)
     return {

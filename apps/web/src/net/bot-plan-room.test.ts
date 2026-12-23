@@ -10,7 +10,9 @@ import { type MightyKit, mightyKit } from "@/game/mighty-kit";
 
 import { type AuditResult, GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
+import { memoryHostStore } from "./host-store";
 import type { AuditReport, HostMessage } from "./protocol";
+import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
 import { MemoryNetwork } from "./transport";
 
@@ -98,10 +100,18 @@ async function botRoom(options: {
 }
 
 /** 첫 판이 끝날 때까지 둔다(모두 포기해 다시 나누면 그 판도 센다) */
-async function playRound(host: HostRoom, guest: GuestRoom) {
+const playRound = (host: HostRoom, guest: GuestRoom) =>
+  playUntil(host, guest, () => (host.match?.current().roundNumber ?? 0) > 1);
+
+/** 조건이 맞을 때까지 둔다 */
+async function playUntil(
+  host: HostRoom,
+  guest: GuestRoom,
+  done: () => boolean,
+) {
   const match = host.match;
   if (!match) throw new Error("시작하지 않았다");
-  for (let i = 0; i < 4000 && match.current().roundNumber <= 1; i++) {
+  for (let i = 0; i < 4000 && !done(); i++) {
     const hv = match.current();
     if (hv.decision) match.submit(heuristicBot.decide(hv, { seed: i }));
     const gv = guest.match?.current();
@@ -245,5 +255,149 @@ describe("컴퓨터 계획 판 번호가 다르면", () => {
     await playRound(swap.host, swap.a);
     expect(swapped).toBe(true);
     expect((await finish(swap.host, swap.audits))?.ok).toBe(false);
+  });
+});
+
+/**
+ * 배포를 사이에 두고 방장이 게임 중에 새로고침한다: 앞쪽 컴퓨터 수는 옛 화면이, 뒤쪽은 새 화면이 둔다.
+ * 어느 번호를 알려도 한쪽은 틀리므로 이 게임은 누구도 맞춰 보지 않는다. 시험은 옛 화면의 중수를 늘 다른 카드를 내는 컴퓨터(`rigBots`)로 흉내 낸다
+ */
+describe("방장이 게임 중에 새로고침해 컴퓨터가 새 판으로 바뀌면", () => {
+  /** 번호 `from` 화면의 방장으로 두다가 새로고침한다. `reopen`이 지금 화면으로 되살린다 */
+  async function reloadedRoom(guestKit: MightyKit, from = 1) {
+    const net = new MemoryNetwork();
+    const store = memoryHostStore();
+    const tab = reloadTab(store);
+    const options = {
+      clock,
+      hostName: "방장",
+      rules,
+      revealTimeoutMs: 300,
+      botLevel: 1,
+      testRandom: random.host,
+    };
+    const old = new HostRoom({
+      kit: kitWithPlan(from),
+      transport: net.join("host"),
+      bot: intermediateBot,
+      store: tab.store,
+      ...options,
+    });
+    const hostFingerprint = await old.fingerprint();
+    const a = new GuestRoom({
+      kit: guestKit,
+      transport: net.join("a"),
+      clock,
+      name: "철수",
+      token: null,
+      hostFingerprint,
+      testRandom: random.guest(0),
+    });
+    await until(() => a.seat !== null);
+    const audits: AuditResult[] = [];
+    a.on("audit", (r) => audits.push(r));
+    await old.start();
+    await until(() => a.match !== null);
+    // 옛 판이면 지금 중수와 다르게 둔 수가 생길 때까지, 같은 판이면 스무 걸음까지 둔다
+    const moved = from === MIGHTY_BOT_PLAN ? null : rigBots(old);
+    await playUntil(old, a, () =>
+      moved ? moved.count > 0 : (old.match?.actionLog().length ?? 0) >= 20,
+    );
+    // 새로고침은 「방을 닫는다」고 알리지 못하고 연결부터 끊긴다
+    net.disconnect("host");
+    tab.reload(old);
+    await flush();
+    /** 남긴 것으로 지금 화면의 방장을 연다. `peer`는 새 연결 이름 */
+    const reopen = async (peer: string) => {
+      const next = reloadTab(store);
+      const restore = store.load();
+      if (!restore) throw new Error("남긴 방이 없다");
+      const host = new HostRoom({
+        kit: mightyKit,
+        transport: net.join(peer),
+        bot: intermediateBot,
+        store: next.store,
+        restore,
+        ...options,
+      });
+      await until(() => host.lobby().seats.every((s) => s.connected));
+      const reload = async () => {
+        net.disconnect(peer);
+        next.reload(host);
+        await flush();
+      };
+      return { host, reload };
+    };
+    return { store, a, audits, reopen };
+  }
+
+  it.each([
+    ["새 화면", mightyKit, "다음 게임부터 확인해요."],
+    [
+      "옛 화면",
+      kitWithPlan(1),
+      "내 화면도 새로고침하면 다음 게임부터 확인해요.",
+    ],
+  ])(
+    "%s 참가자는 정직한 방장을 의심하지 않고 까닭과 함께 확인 못 함으로 알린다",
+    async (_name, guestKit, next) => {
+      const { a, audits, reopen } = await reloadedRoom(guestKit);
+      const { host } = await reopen("host-2");
+      await playRound(host, a);
+      expect(await finish(host, audits)).toEqual({
+        ok: true,
+        unchecked: `게임 중에 방장 화면의 컴퓨터가 다른 판으로 바뀌어 컴퓨터 수는 확인하지 못했어요. ${next}`,
+      });
+    },
+  );
+
+  it("다시 새로고침해도 그 게임은 확인 못 함이고, 한 판 더를 하면 다시 맞춰 본다", async () => {
+    const { a, audits, reopen } = await reloadedRoom(mightyKit);
+    const first = await reopen("host-2");
+    await playRound(first.host, a);
+    await first.reload();
+    const { host } = await reopen("host-3");
+    // 한 판 더는 끝난 게임에서만 되니 그만둬 끝낸다
+    host.abandon();
+    await until(() => audits.length === 1);
+    expect(audits[0]).toEqual({
+      ok: true,
+      unchecked: expect.stringContaining("다른 판으로 바뀌어"),
+    });
+
+    await host.rematch();
+    await until(() => a.gameNo === 2 && a.match !== null);
+    const rigs = rigBots(host);
+    await playUntil(host, a, () => rigs.count > 0);
+    expect(rigs.count).toBeGreaterThan(0);
+    host.finish();
+    await until(() => audits.length === 2);
+    expect(audits[1]).toEqual({
+      ok: false,
+      reason: expect.stringContaining("컴퓨터가 둘 수와 달라요"),
+    });
+  });
+
+  it("같은 판에서 새로고침하면 그 게임도 그대로 맞춰 본다", async () => {
+    const { a, audits, reopen } = await reloadedRoom(
+      mightyKit,
+      MIGHTY_BOT_PLAN,
+    );
+    const { host } = await reopen("host-2");
+    const rigs = rigBots(host);
+    await playRound(host, a);
+    expect(rigs.count).toBeGreaterThan(0);
+    expect((await finish(host, audits))?.ok).toBe(false);
+  });
+
+  it("번호 없이 남긴 옛 방은 1로 읽는다", async () => {
+    const { store, a, audits, reopen } = await reloadedRoom(mightyKit);
+    delete store.data.saved?.botPlan;
+    const { host } = await reopen("host-2");
+    await playRound(host, a);
+    expect(await finish(host, audits)).toEqual({
+      ok: true,
+      unchecked: expect.stringContaining("다른 판으로 바뀌어"),
+    });
   });
 });

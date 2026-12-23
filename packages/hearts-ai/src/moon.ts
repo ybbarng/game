@@ -7,7 +7,7 @@ import {
 } from "@game/hearts-engine";
 import { type Card, rankPower, type Suit, suitOf } from "@game/mighty-engine";
 
-import { bySuit, type HeartsBot } from "./knowledge";
+import { bySuit, type HeartsBot, penaltyTaken } from "./knowledge";
 import { createHeartsRuleBot, HEARTS_NORMAL_BOOK } from "./rule-bot";
 
 /*
@@ -77,11 +77,11 @@ export const heartsGuardBot: HeartsBot = createHeartsRuleBot({
 
 /**
  * 문 슛을 노려 볼 만한 패인가. 계산을 아끼려는 문턱일 뿐이고, 실제로 노릴지는 시뮬레이션이 정한다.
- * 남이 점수를 하나라도 먹었으면 이미 늦었다. 높은 카드(Q 이상)가 손패의 40% 이상이어야 한다.
+ * 남이 벌점 카드를 한 장이라도 먹었으면 이미 늦었다. 높은 카드(Q 이상)가 손패의 40% 이상이어야 한다.
  */
 export function moonHopeful(view: PlayerView): boolean {
   if (view.rules.moon === "off") return false;
-  if (view.takenPoints.some((p, s) => s !== view.seat && p > 0)) return false;
+  if (penaltyTaken(view).some((p, s) => s !== view.seat && p > 0)) return false;
   return handLooksMoony(view.hand);
 }
 

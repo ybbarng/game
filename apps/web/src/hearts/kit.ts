@@ -125,6 +125,12 @@ export const heartsKit: HeartsKit = {
     },
   },
   botFor: (level) => heartsBotFor(level as HeartsLevel),
+  /**
+   * 컴퓨터 계획 판 번호(docs/07 「컴퓨터 계획 판 번호」). 같은 화면·같은 난수에서 고르는 수가 바뀌면 올리고
+   * `bot-plan-fixture.ts` `PRINTS`에 새 지문을 더한다.
+   * 1: 처음 · 2: 고수가 문 슛이 없는 규칙에서는 막지 않고, ◆J 옵션에서는 벌점 카드만 보고 막는다
+   */
+  botPlan: 2,
   annotateBotAction: (view, action) =>
     action.type === "play" && action.slot === undefined
       ? { ...action, slot: sortHearts(view.hand).indexOf(action.card) }
