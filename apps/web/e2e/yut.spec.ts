@@ -142,6 +142,12 @@ async function finishedYutGames(): Promise<number> {
   });
 }
 
+/**
+ * 몇 수 두는 사이 끝나면 안 되는 시험의 말 수. 두 개면 컴퓨터가 운 좋게 먼저 날 수 있다. 주소의 씨앗으로는 막지 못한다:
+ * 내 윷 결과에는 튕긴 빠르기도 들어가 기기마다 다르다
+ */
+const LONG_GAME = "4개";
+
 /** 옵션에서 컴퓨터 단계와 말 수를 고르고 → 나홀로 윷놀이 */
 async function startSolo(page: Page, pieces = "2개") {
   await ready(page);
@@ -174,9 +180,7 @@ test("윷놀이: 게임 목록에서 들어가 입문 컴퓨터와 두다가 판
   await expect(page).toHaveURL(/\/yut$/);
   await expect(page.getByRole("heading", { name: "윷놀이" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("yut-home.png") });
-  // 씨앗을 정한다: 짧은 판은 운에 따라 아래에서 기권하기 전에 끝날 수 있다
-  await page.goto("/yut?seed=1");
-  await startSolo(page);
+  await startSolo(page, LONG_GAME);
   await expect(page.locator("[data-yut-board]")).toBeVisible();
 
   // 내 차례가 올 때까지 기다려 한 번 던지고, 첫 움직임 뒤 무르기로 되돌린다.
@@ -270,7 +274,7 @@ test("윷놀이: 하던 게임은 새로고침해도 이어 한다", {
 }, async ({ page }) => {
   // 저장은 화면 크기와 상관없다
   await page.goto("/yut");
-  await startSolo(page, "4개");
+  await startSolo(page, LONG_GAME);
   for (let i = 0; i < 6; i++) await playStep(page, false);
   await untilMyThrow(page);
   // 말이 움직이는 연출 중에는 도착 점의 말을 잠깐 숨긴다. 연출이 끝난 뒤에 센다.
@@ -368,7 +372,7 @@ test(
   async ({ page }, info) => {
     // 기록은 화면 크기와 상관없다
     await page.goto("/yut");
-    await startSolo(page);
+    await startSolo(page, LONG_GAME);
     for (let i = 0; i < 4; i++) await playStep(page, false);
     await untilMyThrow(page);
     // 기권은 한 번 더 묻는다. 「계속하기」면 판이 그대로다.
@@ -1199,7 +1203,7 @@ for (const [label, prepare] of [
     async ({ page }, info) => {
       await prepare(page);
       await page.goto("/yut");
-      await startSolo(page);
+      await startSolo(page, LONG_GAME);
       await expect(mat(page)).toHaveAttribute("data-toss", "2d");
       await watchShownResults(page);
       await untilMyThrow(page);

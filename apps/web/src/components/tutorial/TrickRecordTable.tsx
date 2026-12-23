@@ -4,7 +4,6 @@ import { type Card, isJoker } from "@game/mighty-engine";
 
 import { SuitText } from "@/components/SuitText";
 import { SUIT_SYMBOL } from "@/game/terms";
-import { NAME_DOT } from "@/lib/bracket-josa";
 import { CardChip } from "@/review/CardChip";
 import type { RecordedTrick, TrickRecord } from "@/tutorial/trick-record";
 
@@ -50,9 +49,19 @@ export function TrickRecordTable({ record }: { record: TrickRecord }) {
       data-trick-record
       className="flex flex-col gap-3 rounded-2xl bg-black/25 p-2 sm:p-3"
     >
-      <p className="px-1 font-bold text-amber-200 text-xs">
-        <SuitText text={record.facts.join(NAME_DOT)} />
-      </p>
+      {/* 「·」는 항목마다 앞에 두고, 줄 첫머리에 온 것은 왼쪽 밖으로 잘린다. 그래서 줄이 바뀌어도 「·」가 줄 끝이나 첫머리에 남지 않는다 */}
+      <div className="mx-1 overflow-hidden font-bold text-amber-200 text-xs">
+        <ul className="-ml-3 flex flex-wrap" data-record-facts>
+          {record.facts.map((fact) => (
+            <li
+              key={fact}
+              className="relative pl-3 before:absolute before:left-0 before:w-3 before:text-center before:content-['·']"
+            >
+              <SuitText text={fact} />
+            </li>
+          ))}
+        </ul>
+      </div>
       <table className="w-full table-fixed border-collapse text-center">
         <thead>
           <tr className="align-top text-[11px] leading-tight">

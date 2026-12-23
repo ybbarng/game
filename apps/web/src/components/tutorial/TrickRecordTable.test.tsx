@@ -55,11 +55,12 @@ describe("마이티 판 기록", () => {
 describe("모든 손이 보이는 마이티 판", () => {
   const { game, lines, answer } = ENDGAME_EXAMPLES.first;
 
-  it("표 위 글을 잇는 「·」 앞은 줄바꿈 없는 빈칸이라 「·」가 줄 첫머리에 오지 않는다", () => {
+  it("표 위 글은 항목마다 따로 두고 「·」를 글에 섞지 않는다(줄 끝에 「·」만 남지 않게)", () => {
     const record = openRecord(game);
-    const html = htmlOf(record);
-    expect(count(html, "\u00a0· ")).toBe(record.facts.length - 1);
-    expect(html).not.toContain(" · ");
+    const facts = htmlOf(record).split("data-record-facts")[1] ?? "";
+    const list = facts.split("</ul>")[0] ?? "";
+    expect(count(list, "<li")).toBe(record.facts.length);
+    expect(list.replaceAll("content-[&#x27;·&#x27;]", "")).not.toContain("·");
   });
 
   it("「손」 줄에 다섯 사람의 남은 카드가 모두 있고 「내 손」은 따로 두지 않는다", () => {
