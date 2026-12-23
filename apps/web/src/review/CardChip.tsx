@@ -28,6 +28,7 @@ export function CardChip({
   const isRed = red ?? (card.startsWith("H") || card.startsWith("D"));
   return (
     <span
+      data-card-chip
       className={cn(
         "inline-block whitespace-nowrap rounded px-1 font-semibold text-[11px] leading-5 tabular-nums",
         penalty ? "bg-pink-300" : "bg-white",

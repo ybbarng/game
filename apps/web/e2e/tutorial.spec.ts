@@ -206,6 +206,23 @@ async function recordFits(page: Page, what: string) {
           out.push(node.textContent ?? "");
       }
     }
+    // 「조커」 칩과 무늬가 든 칩의 높이가 다르면 한 사람의 손만 줄이 어긋난다
+    const heights = [
+      ...document.querySelectorAll("[data-trick-record] [data-card-chip]"),
+    ].map((chip) => Math.round(chip.getBoundingClientRect().height));
+    if (new Set(heights).size > 1)
+      out.push(`카드 높이 ${[...new Set(heights)].join("·")}px`);
+    // 표 위 글에서 줄 첫머리에 온 항목의 「·」(앞 12px)는 상자 왼쪽 밖이라 보이지 않는다
+    for (const list of document.querySelectorAll("[data-record-facts]")) {
+      const edge = list.parentElement?.getBoundingClientRect().left ?? 0;
+      let top = Number.NEGATIVE_INFINITY;
+      for (const item of list.children) {
+        const box = item.getBoundingClientRect();
+        if (box.top > top + 1 && Math.abs(box.left + 12 - edge) > 0.5)
+          out.push(`줄 첫머리 「·」: ${item.textContent}`);
+        top = box.top;
+      }
+    }
     if (document.documentElement.scrollWidth > window.innerWidth)
       out.push("화면 가로 넘침");
     return out;

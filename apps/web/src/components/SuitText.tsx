@@ -59,7 +59,8 @@ export function SuitIcon({
           <path d={SUIT_PATHS[suit]} fill="currentColor" />
         )}
       </svg>
-      <span style={{ fontSize: 0 }}>{SUIT_GLYPH[suit]}</span>
+      {/* 줄 높이를 물려받으면 안 보이는 글자가 줄을 키운다(카드 칩이 「조커」 칩보다 커진다) */}
+      <span style={{ fontSize: 0, lineHeight: 0 }}>{SUIT_GLYPH[suit]}</span>
     </>
   );
 }
