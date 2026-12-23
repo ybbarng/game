@@ -427,6 +427,8 @@ test("좁은 창의 단축키 표는 키보드로 골라 방향키로 굴린다"
   await page.goto("/cube/keys");
   await expect(page.locator("[data-keys-ready]")).toBeVisible();
   const table = page.getByRole("region", { name: "단축키 표" });
+  // Chrome은 굴림 상자를 스스로 고를 수 있게 하지만 모든 브라우저가 그렇지는 않다
+  await expect(table).toHaveAttribute("tabindex", "0");
   await table.focus();
   await page.keyboard.press("ArrowRight");
   await expect
