@@ -58,8 +58,7 @@ function cardValues(
         now: () => 0,
       },
       moon: true,
-      // 문 슛이 없는 규칙이면 막을 것도 없다
-      block: view.rules.moon !== "off",
+      block: true,
     },
   );
   if (!plan) return null;
