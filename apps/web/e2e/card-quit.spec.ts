@@ -1,12 +1,11 @@
-import { createRng } from "@game/core";
-
-import type { GameKit } from "../src/game/kit";
 import { mightyKit } from "../src/game/mighty-kit";
 import { gostopKit } from "../src/gostop/kit";
 import { heartsKit } from "../src/hearts/kit";
 import { minhwatuKit } from "../src/minhwatu/kit";
 import { nyrongppongKit } from "../src/nyrongppong/kit";
 import { prepareFast } from "./fast";
+import { type AnyKit, playUntil, resumeWith } from "./kit-scene";
+import { resizeTable } from "./resize";
 import { quitFromSettings } from "./solo-quit";
 import { expect, type Page, test } from "./test";
 
@@ -26,8 +25,6 @@ interface Peek {
   /** 내 차례에 판에 놓여 있는 이번 트릭의 카드(하트·마이티) */
   played?: string[];
 }
-
-type AnyKit = GameKit<unknown, unknown, unknown, unknown, unknown, unknown>;
 
 interface Case {
   game: string;
@@ -98,59 +95,16 @@ const GAMES: Case[] = [
   },
 ];
 
-/** 입문 컴퓨터끼리 두어 `done`이 되는 가장 이른 씨앗과 그때까지의 기록 */
-function playUntil(
-  { kit, peek }: Case,
-  rules: unknown,
-  done: (p: Peek) => boolean,
-): { seed: number; log: unknown[] } {
-  const bot = kit.botFor?.(0);
-  if (!bot) throw new Error("컴퓨터가 없는 게임");
-  for (let seed = 1; seed <= 200; seed++) {
-    let { state } = kit.createMatch(rules, seed);
-    const rng = createRng(seed);
-    const log: unknown[] = [];
-    // 판이 끝난 뒤에는 둘째 판을 볼 때만 이어 간다. 셋째 판까지는 가지 않는다
-    while (peek(kit.viewOf(state, 0)).roundNumber < 3) {
-      if (done(peek(kit.viewOf(state, 0)))) return { seed, log };
-      const seat = kit.pendingSeats(state)[0];
-      if (seat === undefined) break;
-      const action = bot.decide(kit.viewOf(state, seat), rng);
-      const next = kit.step(state, seat, action);
-      if (!next.ok) throw new Error(next.error);
-      log.push({ seat, action });
-      state = next.state;
-    }
-  }
-  throw new Error("맞는 판을 찾지 못했다");
-}
-
-/** 지금 저장된 대국을 `scene`이 돌려준 씨앗·기록으로 바꾸고 이어서 연다 */
-async function resumeWith(
-  page: Page,
-  game: string,
-  scene: (rules: unknown) => { seed?: number; log: unknown[] },
-) {
-  const key = `${game}-save`;
-  const saved = JSON.parse(
-    (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
-  );
-  // 떠 있는 판이 컴퓨터 차례마다 저장하므로, 새로 뜨는 페이지가 읽기 직전에 한 번 넣는다
-  await page.addInitScript(
-    ([k, v]) => {
-      if (sessionStorage.getItem("scene-set")) return;
-      sessionStorage.setItem("scene-set", "1");
-      localStorage.setItem(k, v);
-    },
-    [key, JSON.stringify({ ...saved, ...scene(saved.rules) })] as const,
-  );
-  await page.reload();
-  await page.getByRole("button", { name: /하던 게임 이어하기/ }).click();
-}
-
-/** `done`이 되는 곳까지 둔 대국을 이어서 연다 */
+/** `done`이 되는 곳까지 둔 대국을 이어서 연다. 둘째 판까지만 본다 */
 const resumeAt = (page: Page, c: Case, done: (p: Peek) => boolean) =>
-  resumeWith(page, c.game, (rules) => playUntil(c, rules, done));
+  resumeWith(page, c.game, (rules) =>
+    playUntil(
+      c.kit,
+      rules,
+      (view) => done(c.peek(view)),
+      (view) => c.peek(view).roundNumber >= 3,
+    ),
+  );
 
 /** 끝 화면: 중간에 끝냈다는 글과 판 끝 단추가 있고 이기고 졌다는 글이 없다 */
 async function expectQuitScreen(page: Page) {
@@ -190,14 +144,11 @@ const SMALL = [
 /** 작은 휴대폰에서도 판 끝 단추가 결과 상자를 굴리지 않고 위아래 끝까지 다 보인다 */
 async function expectButtonsInView(page: Page, names: string[], shot: string) {
   for (const size of SMALL) {
-    await page.setViewportSize(size);
-    // 크기가 바뀌면 다음 그리기에서 배치를 다시 하고, 판을 잠깐 가렸다 다시 보인다(`useRelayoutFade`)
+    await resizeTable(page, size.width, size.height);
     await expect
       .poll(
         () =>
-          page.evaluate(async (wanted) => {
-            for (let i = 0; i < 2; i++)
-              await new Promise((done) => requestAnimationFrame(done));
+          page.evaluate((wanted) => {
             const shown = (e: Element | null): boolean =>
               e === null ||
               (getComputedStyle(e).opacity === "1" && shown(e.parentElement));

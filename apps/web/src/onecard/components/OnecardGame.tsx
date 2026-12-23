@@ -69,6 +69,7 @@ import {
   type Point,
   type Rect,
 } from "@/layout/compute-layout";
+import { endPanelPlace, onecardEnd } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -259,7 +260,7 @@ function RankTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="wrap-anywhere py-0.5 max-[359px]:py-0">
+            <td className="wrap-anywhere py-0.5 [@container_panel_(max-height:300px)]:py-0 max-[359px]:py-0">
               {result.ranks[seat]}등 {name(seat)}
               {view.bankrupt.includes(seat) ? " (파산)" : ""}
               {view.resigned === seat ? " (기권)" : ""}
@@ -323,7 +324,8 @@ function Pile({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || e.repeat) return;
+      // 판이 끝난 뒤와 다시 보기의 Space는 초점을 둔 단추(「다시 하기」·「자동 재생」 등)의 것이다
+      if (e.code !== "Space" || e.repeat || overRef.current) return;
       e.preventDefault();
       press.current?.key(...seenAt(e.timeStamp));
     };
@@ -707,6 +709,16 @@ export function OnecardGame({
         y: layout.center.y + layout.center.h / 2,
       }
     : { x: 0, y: 0 };
+  /** 판 끝 패널의 자리(위 막대 바로 아래부터). 결과 띠가 사라진 뒤에 띄운다. 그 전에는 null */
+  const endPanel =
+    layout && over && !bannerUp
+      ? endPanelPlace(layout, {
+          top: layout.hud.y + layout.hud.h + layout.gutter,
+          stageHeight: stage.height,
+          handEmpty: hand.length === 0,
+          need: onecardEnd(n),
+        })
+      : null;
   const canResign = !over && !online && !mission && !replay;
   // 판 가운데 칸: computeLayout의 바닥(center, 위쪽 자리 판 아래 뒷면 부채는 `fanHeight`로 이미 피했다)에서
   // 손패 위 차례 안내를 피한다(낮은 가로 화면에서 겹치지 않게). 카드 크기는 남은 높이에 맞춘다.
@@ -966,20 +978,17 @@ export function OnecardGame({
             </div>
           </section>
 
-          {/* 판 끝: 결과·순위표·다시 하기(하트 판 결과 패널 자리). 결과 띠가 사라진 뒤에 띄운다 */}
-          {over && !bannerUp && (
+          {/* 판 끝: 결과·순위표·다시 하기 */}
+          {endPanel && (
             <div
-              className="absolute z-[200] flex items-end justify-center"
+              className="panel-area absolute z-[200] flex items-end justify-center"
               style={{
                 left:
                   tableCenter.x -
                   Math.min(170, stage.width / 2 - layout.gutter),
                 width: Math.min(340, stage.width - 2 * layout.gutter),
-                top: layout.hud.y + layout.hud.h + layout.gutter,
-                height:
-                  layout.hand.top -
-                  layout.gutter -
-                  (layout.hud.y + layout.hud.h + layout.gutter),
+                top: endPanel.top,
+                height: endPanel.height,
               }}
             >
               <div className="flex max-h-full w-full flex-col justify-end">
@@ -988,7 +997,7 @@ export function OnecardGame({
                     outcome={outcome}
                     status={status}
                     // 가장 좁고 낮은 휴대폰(320×568)에서 다섯 명 순위표와 단추까지 굴리지 않고 다 보이게 줄인다
-                    className="max-[359px]:px-2 max-[359px]:[&>p:first-child]:text-xl"
+                    className="[@container_panel_(max-height:300px)]:py-1.5 max-[359px]:px-2 [@container_panel_(max-height:300px)]:[&>p:first-child]:text-xl max-[359px]:[&>p:first-child]:text-xl"
                     summary={
                       result
                         ? `남은 카드 ${result.scores[me]}장 · ${n}명 중 ${result.ranks[me]}등`
@@ -1113,7 +1122,7 @@ export function OnecardGame({
                 className="top-0 left-1/2 -translate-x-1/2"
               />
             )}
-            {(dealing ? [] : hand).map((card, i) => {
+            {(dealing || endPanel?.onHand ? [] : hand).map((card, i) => {
               const slot = layout.hand.slots[i];
               if (!slot) return null;
               const { w, h } = layout.hand.card;
