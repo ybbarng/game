@@ -537,6 +537,8 @@ export class GuestRoom<
   >();
   /** 새로고침한 방장이 보낼 지금 화면에서 받지 못한 내 행동을 확인한다 */
   private checkLost = false;
+  /** 이어져 있다고 알던 방장이 다시 보여, 다시 들어가겠다고 했다 */
+  private hostRejoined = false;
   /** 내 기기가 보낸 멘탈 포커 메시지. 새로고침한 방장에게 다시 보낸다 */
   private readonly ownFair: { message: FairMessage; to: number | null }[] = [];
   private readonly ownFairSeen = new Set<string>();
@@ -699,6 +701,11 @@ export class GuestRoom<
 
     this.transport.onPeerJoin((peerId) => {
       this.peers.add(peerId);
+      // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.
+      if (this.hostId === peerId) {
+        this.hostRejoined = true;
+        this.everDisconnected = true;
+      }
       // 누가 방장인지 모르므로 새로 보이는 상대에게 들어가겠다고 알린다. 방장만 답한다.
       // 방장과 끊긴 뒤라면 다시 보이는 상대에게 토큰으로 들어가 같은 자리를 받는다.
       if (this.seat === null || this.hostId === null || this.hostId === peerId)
@@ -1385,7 +1392,9 @@ export class GuestRoom<
           this.rematching === null
         )
           this.gameNo = message.gameNo;
-        if (restarted || reconnected) {
+        const rejoined = this.hostRejoined;
+        this.hostRejoined = false;
+        if (restarted || reconnected || rejoined) {
           // 방장이 새로고침했거나 잠깐 끊겼다: 끊긴 동안 보낸 것은 방장에게 가지 못했다(새로고침이면 그 전 것도 없다).
           // 내가 보낸 멘탈 포커 메시지를 다시 보내고(방장은 같은 것을 한 번만 받는다),
           // 받지 못한 행동이 있는지 지금 화면에서 확인한다.
