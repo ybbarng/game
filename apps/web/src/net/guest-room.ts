@@ -423,6 +423,8 @@ export interface FairSaved {
   direct?: [number, DirectSent[]][];
   /** 자리마다 마지막으로 이어져 있던 연결(예전 판이 남긴 것에는 없다) */
   lastPeers?: [number, string][];
+  /** 이 게임에서 내 기기가 찾은 부정(없었거나 예전 판이 남긴 것에는 없다) */
+  foundIncident?: Incident;
 }
 
 /**
@@ -996,7 +998,10 @@ export class GuestRoom<
         this.transport.send(tagged);
       },
       onIncident: (incident: Incident) => {
-        if (live()) this.raiseIncident(incident);
+        if (!live()) return;
+        this.foundIncident = incident;
+        this.persistFair();
+        this.raiseIncident(incident);
       },
       clock: this.clock,
       ...(saved ? { restore: saved.snapshots } : {}),
@@ -1025,6 +1030,7 @@ export class GuestRoom<
       onVerify: verify,
     });
     this.fair = fair;
+    this.foundIncident ??= saved?.foundIncident ?? null;
     this.restoredSent = (saved?.sent ?? []).map((s) =>
       typeof s === "string"
         ? { action: s, id: randomId(), screen: null, saw: null }
@@ -1183,11 +1189,18 @@ export class GuestRoom<
         : this.restoredRejections,
       ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
       lastPeers: [...this.lastPeers],
+      ...(this.foundIncident ? { foundIncident: this.foundIncident } : {}),
     });
   }
 
   /** 이 게임에서 내가 알린 부정과 검증 결과. 끊기며 방장에게 가지 못했을 수 있어 다시 이어지면 또 보낸다 */
   private readonly notices: (IncidentReport | AuditReport)[] = [];
+
+  /**
+   * 이 게임에서 내 기기의 멘탈 포커 진행이 찾은 마지막 부정(열쇠·카드·기록을 맞춰 본 것). 청구 통로의 이의(발표하지 않은
+   * 외침, 다른 판정, 중복, 차례, 반응 시간)는 정직한 방장에게도 나올 수 있어 알리기만 하고 넣지 않는다(docs/42 16-4)
+   */
+  private foundIncident: Incident | null = null;
 
   /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
   private raiseIncident(incident: Incident): void {
@@ -1338,13 +1351,14 @@ export class GuestRoom<
     );
     const fairTable = this.kit.fairTable;
     if (!fairTable) return null;
-    const game = fairTable.replay({
-      kit: this.kit,
-      seat: this.fair,
-      verifyContext: this.verifyContext(complete),
-    });
+    const { kit, fair } = this;
+    const context = this.verifyContext(complete);
+    // 게임은 `context`를 열쇠로 어디까지 봤는지 든다(`GameKit.verifyUnsigned`). 다시 볼 때는 새것이어야 처음부터 센다.
+    const newGame = () =>
+      fairTable.replay({ kit, seat: fair, verifyContext: { ...context } });
     return {
-      game,
+      game: newGame(),
+      newGame,
       rules: rules.rules,
       seed: this.fairSeed,
       seat: this.seat,
@@ -1374,7 +1388,9 @@ export class GuestRoom<
    * 기록을 검증한다. 보낸 행동의 결과를 기다리던 중에 내 행동이 다르다고 나오면, 방장의 답이 온 뒤에 다시 본다. 끊긴 사이
    * 그만둔 게임에 돌아오면 다시 보낸 행동의 거절보다 판 기록이 먼저 올 수 있다. 답이 끝내 없으면 다르다고 한다(삼킨 행동)
    */
-  private async verdictOf(input: FairVerifyInput): Promise<FairVerdict> {
+  private async verdictOf(
+    input: FairVerifyInput & { newGame: () => FairVerifyInput["game"] },
+  ): Promise<FairVerdict> {
     const { match } = this;
     const waiting = match?.awaiting() ?? false;
     const verdict = await verifyFairLog(input);
@@ -1382,7 +1398,11 @@ export class GuestRoom<
       return verdict;
     await this.whenAnswered();
     // 거절된 행동은 이제 보낸 목록에서 빠져 있다.
-    return verifyFairLog({ ...input, sent: match.sent });
+    return verifyFairLog({
+      ...input,
+      game: input.newGame(),
+      sent: match.sent,
+    });
   }
 
   /**
@@ -1807,9 +1827,13 @@ export class GuestRoom<
   private async finishAudit(
     message: Extract<HostMessage<View, Event, ActionT>, { t: "audit" }>,
   ): Promise<void> {
-    const result = this.fair
+    const checked = this.fair
       ? await this.verifyFairEnd(message.log as unknown as FairLogged[])
       : await this.verify(message.reveals, message.log, message.commitments);
+    // 게임 중에 내 기기가 부정을 찾았으면, 그 뒤에 끝낸 기록이 맞아떨어져도 통과가 아니다.
+    const found = this.foundIncident;
+    const result: AuditResult =
+      checked.ok && found ? { ok: false, reason: found.reason } : checked;
     for (const l of this.listeners.audit) l(result);
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
@@ -1881,6 +1905,7 @@ export class GuestRoom<
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
     this.notices.length = 0;
+    this.foundIncident = null;
     this.direct.clear();
     this.checkLost = false;
     this.arrivals = new ArrivalBook(this.clock);

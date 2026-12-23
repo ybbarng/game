@@ -91,8 +91,21 @@ export async function loadArchive(id: string): Promise<GameArchive | null> {
   return ((await run("readonly", (s) => s.get(id))) as GameArchive) ?? null;
 }
 
+let writing: Promise<unknown> = Promise.resolve();
+
+/** 읽고 고쳐 쓰는 일을 부른 차례대로 하나씩 한다. 겹치면 저장이 무효 표시를 놓치거나 지운다 */
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const done = writing.then(work);
+  writing = done.catch(() => {});
+  return done;
+}
+
 /** 같은 대국이면 덮어쓴다(무효 표시는 지우지 않는다). 많아지면 오래된 것부터 지운다 */
-export async function saveArchive(archive: GameArchive): Promise<void> {
+export function saveArchive(archive: GameArchive): Promise<void> {
+  return inTurn(() => write(archive));
+}
+
+async function write(archive: GameArchive): Promise<void> {
   const before = await loadArchive(archive.id);
   const invalid = archive.invalid ?? before?.invalid;
   await run("readwrite", (s) =>
@@ -133,14 +146,13 @@ export async function importArchives(text: string): Promise<number | null> {
   return count;
 }
 
-/** 그 대국의 복기 기록에 무효 표시를 단다(기록이 없으면 아무것도 하지 않는다) */
-export async function markArchiveInvalid(
-  id: string,
-  reason: string,
-): Promise<void> {
-  const before = await loadArchive(id);
-  if (!before || before.invalid) return;
-  await run("readwrite", (s) => s.put({ ...before, invalid: reason }));
+/** 그 대국의 복기 기록에 무효 표시를 단다. 저장하는 중이면 기다린다(기록이 없으면 아무것도 하지 않는다) */
+export function markArchiveInvalid(id: string, reason: string): Promise<void> {
+  return inTurn(async () => {
+    const before = await loadArchive(id);
+    if (!before || before.invalid) return;
+    await run("readwrite", (s) => s.put({ ...before, invalid: reason }));
+  });
 }
 
 export async function deleteArchive(id: string): Promise<void> {
