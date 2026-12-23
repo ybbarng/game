@@ -392,7 +392,7 @@ export class OnecardHostTable<
         slot: drawn.slot,
         to: PUBLIC,
       });
-      if (!(await this.until(() => this.isOpen(drawn.global), 15_000)))
+      if (!(await this.until(() => this.isOpen(drawn.global), KEY_WAIT_MS)))
         return null;
     }
     return null;
@@ -775,6 +775,16 @@ export class OnecardGuestSeat<
     }
     this.revealSlots(slots);
     return { ...(action as object), fairSlots: slots } as Action;
+  }
+
+  /** 지금까지 온 더미 요청과 다시 섞기를 모두 처리했다 */
+  settled(): Promise<void> {
+    return this.control;
+  }
+
+  /** `outgoing`이 열쇠를 공개할 판.원카드는 한 판뿐이고, 다시 섞은 더미의 자리도 번호가 겹치지 않는다 */
+  keyDeal(): number {
+    return ROUND;
   }
 
   /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */

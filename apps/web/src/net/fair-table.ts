@@ -178,9 +178,12 @@ export interface KitFairSeat {
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */
   outgoing(action: unknown): unknown;
+  /** `outgoing`이 지금 열쇠를 공개할 섞기의 번호. 아직 없으면 null */
+  keyDeal(): number | null;
   /**
    * 새로고침 전에 `outgoing`으로 바꿔 보낸 행동을 다시 보낸다: 그때 공개하던 열쇠도 다시 공개한다(보내기 전에 새로고침하면
-   * 방장이 그 열쇠를 영영 기다린다)
+   * 방장이 그 열쇠를 영영 기다린다). 보낼 때와 `keyDeal`이 같을 때만 부른다: 행동에는 자리 번호만 있어, 다른 섞기에서
+   * 부르면 아직 내지 않은 카드가 열린다
    */
   revealAgain(action: unknown): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
@@ -191,10 +194,15 @@ export interface KitFairSeat {
  * 판마다 열쇠를 판 끝에 공개하는 게임(화투 셋·원카드)의 `whenEndOpened`: 내 화면의 마지막 판 카드가 다 열릴 때까지
  * 기다린다. 그만둔 게임에서 마지막 판이 판 끝까지 가지 않았으면 열리지 않으니 바로 앞 판(끝낸 판)이 열린 뒤에 본다.
  * 판 끝까지 간 판(정산 직후 그만둠)은 판 끝 열쇠가 다 닿아 열린 뒤에 본다. 열리지 않은 끝낸 판은 게임 끝 검증이
- * 잡는다(`unopenedRoundProblem`). 화면에 판 번호가 없으면 `noRound`판으로 본다(원카드는 한 게임이 한 판이라 1)
+ * 잡는다(`unopenedRoundProblem`). 화면에 판 번호가 없으면 `noRound`판으로 본다(원카드는 한 게임이 한 판이라 1).
+ * 새로고침한 기기는 지난 더미 요청을 다시 받아 차례대로 처리한다. 다 처리하기 전에 보면 방장이 열지 않은 것으로 보여
+ * 정직한 방장을 짚으니, 앞서 온 요청을 마친 뒤에 본다
  */
 export async function whenEndRoundOpened(
-  seat: { whenOpened(round: number): Promise<boolean> },
+  seat: {
+    whenOpened(round: number): Promise<boolean>;
+    settled(): Promise<void>;
+  },
   end: { view: unknown; finished: ReadonlySet<number> },
   noRound: number | null,
 ): Promise<void> {
@@ -203,9 +211,11 @@ export async function whenEndRoundOpened(
     | undefined;
   const round =
     typeof view?.roundNumber === "number" ? view.roundNumber : noRound;
-  if (round === null) return;
-  if (!view?.retired || end.finished.has(round)) await seat.whenOpened(round);
-  else if (round > 1) await seat.whenOpened(round - 1);
+  if (round !== null) {
+    if (!view?.retired || end.finished.has(round)) await seat.whenOpened(round);
+    else if (round > 1) await seat.whenOpened(round - 1);
+  }
+  await seat.settled();
 }
 
 /** 암호화방을 열려는데 킷의 멘탈 포커 판을 불러오지 않았다(`withFairTable`을 거치지 않은 킷) */

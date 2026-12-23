@@ -1325,10 +1325,20 @@ export class HwatuGuestSeat<
     return { ...action, fairSlots: slots } as Action;
   }
 
+  /** 지금까지 온 더미 요청을 모두 처리했다 */
+  settled(): Promise<void> {
+    return this.deckQueue;
+  }
+
+  /** `outgoing`이 지금 열쇠를 공개할 섞기의 번호. 아직 없으면 null */
+  keyDeal(): number | null {
+    return this.last && this.coordinator.dealOf(this.last.roundNumber);
+  }
+
   /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
   revealAgain(action: Action): void {
     const slots = (action as { fairSlots?: number[] }).fairSlots ?? [];
-    const deal = this.last && this.coordinator.dealOf(this.last.roundNumber);
+    const deal = this.keyDeal();
     if (slots.length > 0 && deal !== null)
       this.device.reveal(deal, slots, "play");
   }
@@ -1393,7 +1403,9 @@ export class HwatuGuestSeat<
     if (slot !== ctx.layout.deck[ctx.deckNext]) return true;
     const turn = (view as { turn?: unknown }).turn;
     if (typeof turn !== "number") return true;
-    const text = JSON.stringify(view);
+    // 내 손패는 화면에 나온 카드로 치지 않는다: 열쇠가 늦어 거절된 카드는 모두에게 열린 채 내 손에 남아, 방장이 보내는 내
+    // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다.
+    const text = JSON.stringify({ ...view, hand: [] });
     const fresh: string[] = [];
     for (const s of ctx.layout.hands[turn] ?? []) {
       const card = this.device.open(deal, s);

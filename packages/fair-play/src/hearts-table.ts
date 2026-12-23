@@ -835,6 +835,11 @@ export class HeartsGuestSeat {
     return action;
   }
 
+  /** `outgoing`이 지금 열쇠를 공개할 섞기의 번호 */
+  keyDeal(): number {
+    return this.coordinator.deal;
+  }
+
   /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
   revealAgain(action: Action): void {
     const slot = (action as { deckSlot?: number }).deckSlot;
