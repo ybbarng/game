@@ -432,8 +432,9 @@ export const useHearts = create<HeartsStore>((set, get) => {
       clearTimer();
       unsubscribe?.();
       unsubscribe = null;
-      const { host } = get();
-      if (host instanceof LocalMatch) {
+      const { host, network } = get();
+      // 온라인 방장의 대국은 방이 끝내기를 기록하고 버린다(`HostRoom.close`).
+      if (host instanceof LocalMatch && !network) {
         host.dispose();
         if (solo === (host as unknown)) solo = null;
       }

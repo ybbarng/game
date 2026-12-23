@@ -2,6 +2,7 @@
 
 import type { RuleSet } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
+import { leaveMighty } from "@/game/leave-play";
 import type { SavedMatch } from "@/game/local-match";
 import { clearGame, loadGame } from "@/game/persistence";
 import { useScreenHistory } from "@/game/screen-history";
@@ -9,7 +10,6 @@ import { chosenRules, useSettings } from "@/game/settings";
 import { useGame } from "@/game/store";
 import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
-import { endOnlineSession } from "@/net/session";
 
 import { AboutScreen } from "./AboutScreen";
 import { GameTable } from "./GameTable";
@@ -37,21 +37,13 @@ type Screen =
   | { kind: "about" };
 
 export function MightyApp() {
-  // 판·방을 떠날 때(나가기 단추든 뒤로가기든) 하는 정리
-  function leavePlay() {
-    endOnlineSession();
-    useGame.setState({
-      seatNames: null,
-      audit: null,
-      hostLeft: false,
-      reconnecting: false,
-      offlineSeats: [],
-    });
-  }
   // 화면마다 브라우저 기록에 남겨 뒤로가기가 바로 전 화면으로 간다(game/screen-history)
   const [screen, setScreen] = useScreenHistory<Screen>(
     { kind: "start" },
-    { leavePlay, restorable: ["options", "about", "tutorial"] },
+    {
+      leavePlay: leaveMighty,
+      restorable: ["options", "about", "tutorial"],
+    },
   );
   const [saved, setSaved] = useState<SavedMatch | null>(null);
   const newGame = useGame((s) => s.newGame);
