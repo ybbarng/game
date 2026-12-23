@@ -29,6 +29,8 @@ export const FILE_ONLY: Record<string, readonly ProjectName[]> = {
   "cube-keys-polish.spec.ts": ["desktop"],
   // 웹뷰 띠의 판단은 기기 크기와 상관없어 휴대폰 세로로만 본다
   "stardraw-webview.spec.ts": ["phone-portrait"],
+  // 단원을 한 번 풀면서 쪽마다 창 폭을 바꿔 휴대폰과 PC 배치를 모두 잰다(docs/38 24절)
+  "tutorial-lessons.spec.ts": ["phone-portrait"],
 };
 
 const EXCLUDED_TAGS: Record<ProjectName, readonly string[]> = {
