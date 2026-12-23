@@ -154,6 +154,7 @@ export class FairCoordinator {
 
   /** 엔진 사건을 받는다. `view`는 사건 뒤의 공개 정보 */
   handle(events: readonly GameEvent[], view: PublicView): void {
+    if (events.some((e) => e.type === "gameOver")) this.gameOver();
     if (this.halted) return;
     const redealt = events.some((e) => e.type === "redealtForDead");
     for (const event of events) {
@@ -254,7 +255,21 @@ export class FairCoordinator {
     return () => this.busyListeners.delete(listener);
   }
 
+  private over = false;
+  /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
+  private gameOver(): void {
+    this.over = true;
+    this.updateBusy();
+  }
+
   private updateBusy(): void {
+    const reason = this.over ? null : this.busyReason();
+    if (reason === this.busy) return;
+    this.busy = reason;
+    for (const l of this.busyListeners) l(reason);
+  }
+
+  private busyReason(): BusyReason | null {
     const me = this.device.id;
     const mine = this.device.myCards(this.deal);
     const initial = this.tokenDeals.get(this.deal)?.owners;
@@ -285,9 +300,7 @@ export class FairCoordinator {
           ? "redeal"
           : "wait";
     }
-    if (reason === this.busy) return;
-    this.busy = reason;
-    for (const l of this.busyListeners) l(reason);
+    return reason;
   }
 
   private giveSlots(slots: readonly number[], seat: number): void {

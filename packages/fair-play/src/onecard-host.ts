@@ -20,6 +20,7 @@ import {
   onecardReshuffleMessage,
 } from "./onecard-table";
 import type { PartySnapshot } from "./protocol";
+import { hideUnopenedHands } from "./quit-views";
 import { slotOfToken, swapTokens } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
 
@@ -42,24 +43,6 @@ import type { SeededTestRandom } from "./test-random";
 export interface OnecardViewLike {
   hand: string[];
   decision: unknown;
-}
-
-/**
- * 그만둔 게임의 끝 화면: 결과 손패(`result.hands`) 가운데 열지 못한 카드(자리 표)가 든 손패를 null로 가린다
- * (화면은 그 자리를 뒷면 부채로 그린다). 그러고도 자리 표가 남으면(결과 손패 밖) null
- */
-export function hideUnopenedHands<View>(view: View): View | null {
-  const result = (view as { result?: { hands?: unknown } }).result;
-  const hands = Array.isArray(result?.hands)
-    ? (result.hands as unknown[]).map((h) =>
-        Array.isArray(h) &&
-        h.some((c) => typeof c === "string" && slotOfToken(c) !== null)
-          ? null
-          : h,
-      )
-    : result?.hands;
-  const next = result ? { ...view, result: { ...result, hands } } : view;
-  return JSON.stringify(next).includes('"?_') ? null : (next as View);
 }
 
 /** 원카드 멘탈 포커에 필요한 엔진 모양(판 끝 검증 모양 + 진행에 쓰는 것) */
@@ -254,11 +237,20 @@ abstract class OnecardSide<
     return () => this.busyListeners.delete(listener);
   }
 
+  /** 게임이 끝났다(그만두기 포함) */
+  protected over = false;
+  /** 더 열 카드를 기다리지 않는다: 다시 섞던 중이어도 섞는 중 표시를 끈다 */
+  protected gameOver(): void {
+    this.over = true;
+    this.updateBusy();
+  }
+
   private updateBusy(): void {
     const reason: BusyReason | null =
-      !this.deck.segmentReady(ROUND, 0) ||
-      this.deck.reshuffling(ROUND) ||
-      !this.deck.dealtHere(ROUND)
+      !this.over &&
+      (!this.deck.segmentReady(ROUND, 0) ||
+        this.deck.reshuffling(ROUND) ||
+        !this.deck.dealtHere(ROUND))
         ? "deal"
         : null;
     if (reason === this.busy) return;
@@ -300,13 +292,17 @@ abstract class OnecardSide<
     });
   }
 
-  /** 화면 속 자리 표를 이 기기가 아는 카드로. 못 연 카드가 있으면 null */
-  protected reveal(view: View): View | null {
+  /**
+   * 화면 속 자리 표를 이 기기가 아는 카드로. 못 연 카드가 있으면 null. 그만둔 게임(`quit`, 끝 화면은 `retired`)은 덱을
+   * 열지 않으니 못 연 카드를 빼고 돌려준다(quit-views.ts)
+   */
+  protected reveal(
+    view: View,
+    quit = (view as { retired?: unknown }).retired === true,
+  ): View | null {
     const swapped = swapTokens(view, this.deck.knownCards(ROUND));
     if (swapped.missing === 0) return this.spec.refreshView(swapped.value);
-    // 그만둔 게임은 덱을 열지 않아 남의 손패가 끝 화면 결과에도 자리 표로 남는다. 그 손패는 가린 채(뒷면) 끝 화면을
-    // 보인다. 예전에는 열리길 기다리다 끝 화면이 영영 오지 않았다.
-    if ((view as { retired?: unknown }).retired !== true) return null;
+    if (!quit) return null;
     const hidden = hideUnopenedHands(swapped.value);
     return hidden ? this.spec.refreshView(hidden) : null;
   }
@@ -437,7 +433,7 @@ export class OnecardHostTable<
   after(state: State, events: readonly Event[]): void {
     this.history.push({ events: [...events] });
     if (!this.spec.gameOver(state)) return;
-    this.over = true;
+    this.gameOver();
     // 끝내기(retire)로 끝난 게임은 열지 않는다(끊긴 사람 열쇠가 없다).
     const retired = (state as { retired?: boolean }).retired === true;
     if (!retired && !this.ended) {
@@ -447,9 +443,6 @@ export class OnecardHostTable<
     }
     this.verify();
   }
-
-  /** 엔진 상태가 게임 끝이다(기록에 끝나는 걸음이 들어갔다) */
-  private over = false;
 
   protected opened(_round: number): void {
     this.verify();
@@ -723,13 +716,16 @@ export class OnecardGuestSeat<
   snapshot(view: View, events: Event[], resync = false): void {
     this.last = view;
     this.queue.push({ view, events: resync ? [] : events });
+    // 그만둔 게임이면 앞에 붙잡아 둔 화면(방금 먹은 카드를 기다리던 것)도 못 연 카드를 빼고 넘긴다. 끝까지 친 게임은
+    // 덱을 모두 여니 기다린다.
+    if ((view as { retired?: unknown }).retired === true) this.gameOver();
     this.flush();
   }
 
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
-      const real = this.reveal(next.view);
+      const real = this.reveal(next.view, this.over);
       if (!real) return;
       this.queue.shift();
       this.lastReal = real;

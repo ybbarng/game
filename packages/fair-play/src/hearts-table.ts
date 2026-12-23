@@ -31,10 +31,12 @@ import {
   type HeartsRoundDeal,
   heartsBlindStep,
   heartsTokenDeal,
+  hideUnopenedHearts,
   revealHeartsView,
 } from "./hearts";
 import type { FairControl } from "./messages";
 import type { PartySnapshot } from "./protocol";
+import { QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
 
 /*
@@ -108,6 +110,7 @@ export class HeartsCoordinator {
   private pendingIncident = false;
 
   handle(events: readonly GameEvent[], pub: HeartsPublic): void {
+    if (events.some((e) => e.type === "gameOver")) this.gameOver();
     if (this.halted) return;
     for (const event of events) {
       switch (event.type) {
@@ -264,22 +267,30 @@ export class HeartsCoordinator {
     return () => this.busyListeners.delete(listener);
   }
 
+  private over = false;
+  /** 게임이 끝났다(그만두기 포함): 더 열 카드를 기다리지 않는다. 섞는 중에 끝나면 섞는 중 표시가 결과를 가린다 */
+  private gameOver(): void {
+    this.over = true;
+    this.updateBusy();
+  }
+
   private updateBusy(): void {
-    const me = this.device.id;
-    const ledger = this.device.ledger(this.deal);
-    let reason: BusyReason | null = null;
-    if ((ledger?.deck.length ?? 0) < HEARTS_DECK.length) reason = "deal";
-    else {
-      const mine = this.device.myCards(this.deal);
-      const expected = heartsTokenDeal().owners.filter(
-        (seat) => this.deviceOf(seat) === me,
-      ).length;
-      if (mine.size < expected && this.trickIndex === 0) reason = "deal";
-      else if (this.awaitingHandover > 0) reason = "wait";
-    }
+    const reason = this.over ? null : this.busyReason();
     if (reason === this.busy) return;
     this.busy = reason;
     for (const l of this.busyListeners) l(reason);
+  }
+
+  private busyReason(): BusyReason | null {
+    const me = this.device.id;
+    const ledger = this.device.ledger(this.deal);
+    if ((ledger?.deck.length ?? 0) < HEARTS_DECK.length) return "deal";
+    const mine = this.device.myCards(this.deal);
+    const expected = heartsTokenDeal().owners.filter(
+      (seat) => this.deviceOf(seat) === me,
+    ).length;
+    if (mine.size < expected && this.trickIndex === 0) return "deal";
+    return this.awaitingHandover > 0 ? "wait" : null;
   }
 
   /** 판 하나의 실제 패 */
@@ -668,6 +679,11 @@ export class HeartsGuestSeat {
   private readonly logs = new Map<number, HeartsLogged[]>();
   private steps = 0;
   private readonly verified = new Set<number>();
+  private readonly quit = new QuitViews({
+    revealed: (deal) => this.coordinator.revealedDeals.has(deal),
+    whenOpened: () => this.whenRevealedOpened(),
+    flush: () => this.flush(),
+  });
 
   constructor(
     private readonly options: {
@@ -761,16 +777,20 @@ export class HeartsGuestSeat {
       this.coordinator.handle(events, this.publicOf(view));
     }
     this.queue.push({ view, events: resync ? [] : events });
+    if (view.phase === "gameOver") this.quit.end(view.roundNumber);
     this.flush();
   }
 
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
-      const real = revealHeartsView(
-        next.view,
-        this.device.myCards(next.view.roundNumber),
-      );
+      const round = next.view.roundNumber;
+      const cards = this.device.myCards(round);
+      const real =
+        revealHeartsView(next.view, cards) ??
+        (this.quit.mayHide(round)
+          ? hideUnopenedHearts(next.view, cards)
+          : null);
       if (!real) return;
       this.queue.shift();
       if (real.phase === "play") this.coordinator.handoverDone();

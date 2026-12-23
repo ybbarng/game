@@ -7,6 +7,7 @@ import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import type { PartySnapshot } from "./protocol";
+import { hideUnopenedHands, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, tokenOf } from "./slot-token";
 import { reportShuffleTamper } from "./tamper";
 import type { SeededTestRandom } from "./test-random";
@@ -553,9 +554,16 @@ export class HwatuCoordinator<
     return () => this.busyListeners.delete(listener);
   }
 
+  private over = false;
+  /** 게임이 끝났다(그만두기 포함): 다음 판을 섞던 중이어도 섞는 중 표시를 끈다 */
+  gameOver(): void {
+    this.over = true;
+    this.updateBusy();
+  }
+
   /** 섞고 나누는 중이면 "deal"(화면이 섞는 모습을 보인다) */
   private updateBusy(): void {
-    const ctx = this.rounds.get(this.latest);
+    const ctx = this.over ? undefined : this.rounds.get(this.latest);
     const reason: BusyReason | null =
       ctx && !ctx.readySent ? (ctx.attempt > 0 ? "redeal" : "deal") : null;
     if (reason === this.busy) return;
@@ -807,6 +815,7 @@ export class HwatuHostTable<
         this.coordinator.roundEnded(round, this.spec.gameOver(state));
       if (this.awaitingEnd.delete(round)) this.verifyRound(round);
     }
+    if (this.spec.gameOver(state)) this.coordinator.gameOver();
   }
 
   /** 새로고침에 대비해 남길 것 */
@@ -1104,6 +1113,13 @@ export class HwatuGuestSeat<
   private readonly verified = new Set<number>();
   private steps = 0;
   private readonly ended = new Set<number>();
+  private readonly quit = new QuitViews({
+    revealed: (round) =>
+      this.coordinator.ctxOf(round)?.allRevealed === true &&
+      !this.deals.has(round),
+    whenOpened: (round) => this.whenOpened(round),
+    flush: () => this.flush(),
+  });
 
   constructor(
     private readonly options: {
@@ -1249,19 +1265,27 @@ export class HwatuGuestSeat<
         );
     }
     this.queue.push({ view, events: resync ? [] : events });
+    if (this.spec.viewGameOver(view)) {
+      this.coordinator.gameOver();
+      this.quit.end(view.roundNumber);
+    }
     this.flush();
   }
 
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
-      const swapped = swapTokens(
-        next.view,
-        this.coordinator.knownCards(next.view.roundNumber),
-      );
-      if (swapped.missing > 0) return;
+      const round = next.view.roundNumber;
+      const swapped = swapTokens(next.view, this.coordinator.knownCards(round));
+      const view =
+        swapped.missing === 0
+          ? swapped.value
+          : this.quit.mayHide(round)
+            ? hideUnopenedHands(swapped.value)
+            : null;
+      if (!view) return;
       this.queue.shift();
-      const real = this.spec.refreshView(swapped.value);
+      const real = this.spec.refreshView(view);
       this.lastReal = real;
       this.options.onSnapshot(real, next.events);
     }

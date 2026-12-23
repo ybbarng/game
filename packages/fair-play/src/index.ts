@@ -15,6 +15,7 @@ export * from "./onecard-host";
 export * from "./onecard-table";
 export * from "./proof";
 export * from "./protocol";
+export * from "./quit-views";
 export * from "./renege";
 export * from "./ristretto";
 export * from "./shuffle-proof";

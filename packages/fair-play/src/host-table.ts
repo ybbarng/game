@@ -601,4 +601,29 @@ export function revealSeatView(
   return real;
 }
 
+/**
+ * 그만둔 게임의 화면(quit-views.ts): 못 연 카드를 빼고 나머지를 내 카드로 바꾼다. 끝 화면에는 주공이 버린 카드도
+ * 실리는데, 그 카드는 주공만 열 수 있어 다른 사람에게는 통째로 뺀다(진행 중 화면과 같다)
+ */
+export function hideUnopenedSeat(
+  view: PlayerView,
+  cards: ReadonlyMap<number, Card>,
+): PlayerView | null {
+  const known = (c: Card) => {
+    const slot = slotOfToken(c);
+    return slot === null || cards.has(slot);
+  };
+  const { discarded, pickFaceUp } = view;
+  return revealSeatView(
+    {
+      ...view,
+      hand: view.hand.filter(known),
+      discarded: discarded?.every(known) ? discarded : null,
+      pickFaceUp: pickFaceUp !== null && known(pickFaceUp) ? pickFaceUp : null,
+      decision: null,
+    },
+    cards,
+  );
+}
+
 export { countPoints };

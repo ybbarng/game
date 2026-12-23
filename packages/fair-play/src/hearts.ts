@@ -99,6 +99,27 @@ export function revealHeartsView(
   return real;
 }
 
+/** 그만둔 게임의 화면(quit-views.ts): 못 연 카드를 빼고 나머지를 내 카드로 바꾼다. 더 낼 카드가 없으니 결정도 뺀다 */
+export function hideUnopenedHearts(
+  view: PlayerView,
+  cards: ReadonlyMap<number, Card>,
+): PlayerView | null {
+  const known = (c: Card) => {
+    const slot = slotOfToken(c);
+    return slot === null || cards.has(slot);
+  };
+  return revealHeartsView(
+    {
+      ...view,
+      hand: view.hand.filter(known),
+      myPass: view.myPass?.filter(known) ?? null,
+      received: view.received.filter(known),
+      decision: null,
+    },
+    cards,
+  );
+}
+
 /** 화면 정보로 이 자리의 결정을 다시 계산한다(엔진 `decisionFor`와 같은 판단) */
 export function heartsDecisionFromView(
   view: PlayerView,
