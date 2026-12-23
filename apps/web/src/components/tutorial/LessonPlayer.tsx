@@ -204,6 +204,14 @@ export function LessonPlayer<View, Event, Scenario, Action>({
               <ActionButton className="py-3 text-base" onClick={onExit}>
                 단원 목록으로
               </ActionButton>
+              {lesson.after && (
+                <a
+                  href={lesson.after.href}
+                  className="rounded-xl bg-white/15 px-4 py-3 text-center font-semibold text-base hover:bg-white/25"
+                >
+                  {lesson.after.label}
+                </a>
+              )}
             </>
           ) : step.kind === "explain" ? (
             <>
