@@ -13,6 +13,7 @@ import { HostRoom } from "./host-room";
 import { memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
+import { startRematch } from "./start-rematch";
 import { MemoryNetwork } from "./transport";
 
 const random = roomRandom("rejoin-seat-changed");
@@ -145,8 +146,7 @@ it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작�
 
 it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 눌렀어도 자리가 남았으면, 그 자리에서 새 게임을 한다", async () => {
   const { host, guest, signing } = await rejoiningAfterEnd(1_000);
-  const next = host.rematch();
-  await until(() => host.match === null, "새 게임 준비");
+  const { next } = await startRematch(host);
   signing.release();
   await next;
   await until(() => guest.gameNo === 2 && guest.match !== null, "새 게임");

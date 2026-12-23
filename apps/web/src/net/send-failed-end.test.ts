@@ -14,6 +14,7 @@ import { memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
 import { CUT_GAP_MS } from "./room-transport";
+import { startRematch } from "./start-rematch";
 import { WireNetwork } from "./wire-network";
 
 const random = roomRandom("send-failed-end");
@@ -204,8 +205,7 @@ describe("한 판 더를 준비할 때", () => {
       () => t.host.lobby().seats[1]?.connected === false,
       "참가자가 끊김",
     );
-    const next = t.host.rematch();
-    await until(() => t.host.match === null, "준비");
+    const { next } = await startRematch(t.host);
     t.net.reconnect("g");
     await next;
     await until(
@@ -238,8 +238,7 @@ describe("한 판 더를 준비할 때", () => {
     const held = t.net.holdBig<{ t?: string }>((m) => m.t === "audit");
     t.host.match?.submit({ type: "resign" });
     await until(() => held.count() > 0, "기록이 막힘");
-    const next = t.host.rematch();
-    await until(() => t.host.match === null, "새 게임 준비");
+    const { next } = await startRematch(t.host);
     return { ...t, seen, held, next };
   }
 
