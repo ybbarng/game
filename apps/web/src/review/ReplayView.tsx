@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SuitMark, SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { RichText } from "@/components/tutorial/RichText";
 import type { Commentary, Verdict } from "@/game/kit";
 import { cn } from "@/lib/cn";
 
@@ -378,7 +379,7 @@ function Board({
     // 세로 휴대폰은 다른 사람 패와 가운데 턴 카드를 가리지 않게 아래(내 손패 자리)에 낮게 붙인다.
     <aside
       className={cn(
-        "fixed z-[400] flex flex-col overflow-y-auto rounded-2xl bg-black/90 text-sm shadow-2xl",
+        "wrap-anywhere fixed z-[400] flex flex-col overflow-y-auto break-keep rounded-2xl bg-black/90 text-sm shadow-2xl",
         compact
           ? "inset-x-2 bottom-2 max-h-[40dvh] gap-2 bg-black/95 p-2"
           : "top-28 left-2 max-h-[calc(100dvh-8rem)] w-80 max-w-[calc(100vw-1rem)] gap-3 p-3",
@@ -570,18 +571,18 @@ function Explanation({
             </span>
           )}
           <span className="text-white/70">
-            <SuitText text={situation[0] ?? ""} />
+            <RichText text={situation[0] ?? ""} />
           </span>
         </summary>
         <div className="mt-1 flex flex-col gap-1">
           {situation.slice(1).map((line) => (
             <p key={line} className="text-white/70">
-              <SuitText text={line} />
+              <RichText text={line} />
             </p>
           ))}
           {reasons.map((line) => (
             <p key={line} className="leading-snug">
-              · <SuitText text={line} />
+              · <RichText text={line} />
             </p>
           ))}
         </div>
@@ -601,12 +602,12 @@ function Explanation({
       )}
       {situation.map((line) => (
         <p key={line} className="text-white/70">
-          <SuitText text={line} />
+          <RichText text={line} />
         </p>
       ))}
       {reasons.map((line) => (
         <p key={line} className="leading-snug">
-          · <SuitText text={line} />
+          · <RichText text={line} />
         </p>
       ))}
     </div>
