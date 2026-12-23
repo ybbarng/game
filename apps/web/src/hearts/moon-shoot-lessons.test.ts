@@ -82,6 +82,9 @@ const QUIZZES = STEPS.flatMap((s, i) => {
       ]
     : [];
 });
+/** 첫 쪽이 보기 패(`GOOD_HAND`)를 두고 하는 말 */
+const GOOD_HAND_TEXT =
+  "이 패는 ♠A, ♥A, ♥K, ◆K, ◆Q, ♣A, ♣K로 일곱 장이에요. 처음에는 여섯 장이었는데, ♠3, ♥2, ◆2를 넘기고 ♣A를 받아 일곱 장이 됐어요.";
 const CONCEPTS: ShootConcept[] = ["top", "bare", "lose", "stop"];
 const GROUPS = Object.entries(SHOOT_PROBLEMS).map(
   ([name, problems]) =>
@@ -260,15 +263,25 @@ describe("실제로 나올 수 있는 판", () => {
     expect(new Set(used).size).toBe(used.length);
   });
 
-  it("노릴 패 보기는 넘긴 뒤 A·K·Q가 일곱 장이고, 글이 그 일곱 장을 말한다", () => {
-    const hand = replayGame(GOOD_HAND).round.hands[ME] as Card[];
-    const high = hand.filter((c) => rankPower(c) >= rankPower("SQ" as Card));
-    expect(high.sort()).toEqual(
-      cardsOf("CA CK DK DQ HA HK SA" as string).sort(),
+  it("노릴 패 보기는 처음에 A·K·Q가 여섯 장이고, 가장 낮은 세 장을 넘긴 뒤 일곱 장이며, 글이 그 카드를 그대로 말한다", () => {
+    const highOf = (hand: readonly Card[]) =>
+      hand.filter((c) => rankPower(c) >= rankPower("SQ" as Card)).sort();
+    const dealt = cardsOf(GOOD_HAND.hands[ME] as string);
+    const before = highOf(dealt);
+    expect(before).toHaveLength(6);
+    expect(before).toContain("HA");
+    const passed = cardsOf(GOOD_HAND.passes?.[ME] as string);
+    const kept = dealt.filter((c) => !passed.includes(c));
+    expect(Math.max(...passed.map(rankPower))).toBeLessThan(
+      Math.min(...kept.map(rankPower)),
     );
+    expect([...passed].sort()).toEqual(cardsOf("D2 H2 S3").sort());
+    const after = highOf(replayGame(GOOD_HAND).round.hands[ME] as Card[]);
+    expect(after).toEqual(cardsOf("CA CK DK DQ HA HK SA").sort());
+    expect(after.filter((c) => !before.includes(c))).toEqual(["CA"]);
     const page = STEPS[0];
     expect(page?.kind === "explain" && page.body.join(" ")).toContain(
-      "이 패는 ♠A, ♥A, ♥K, ◆K, ◆Q, ♣A, ♣K로 일곱 장이에요.",
+      GOOD_HAND_TEXT,
     );
   });
 });
@@ -478,7 +491,6 @@ describe("글이 판과 맞다", () => {
   });
 
   it("판 없이 규칙을 말하는 쪽이 짚는 카드는 잰 조건에 있는 ♥A뿐이다", () => {
-    const hand = "이 패는 ♠A, ♥A, ♥K, ◆K, ◆Q, ♣A, ♣K로 일곱 장이에요.";
     for (const title of [
       "문 슛을 노릴 패",
       "실패해도 노리는 까닭",
@@ -488,7 +500,8 @@ describe("글이 판과 맞다", () => {
     ]) {
       const page = STEPS.find((s) => "title" in s && s.title === title);
       const told = page?.kind === "explain" ? page.body.join(" ") : "";
-      const cards = told.replace(hand, "").match(/[♠♥◆♣](\d+|[AKQJ])/g) ?? [];
+      const cards =
+        told.replace(GOOD_HAND_TEXT, "").match(/[♠♥◆♣](\d+|[AKQJ])/g) ?? [];
       expect(new Set(cards), title).toEqual(new Set(["♥A"]));
     }
   });
