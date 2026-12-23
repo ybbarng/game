@@ -70,10 +70,17 @@ export interface ClaimsResolved<Body = unknown, Verdict = unknown> {
   race?: { rt: number[] };
 }
 
-/** 2층 왕복 재기(방 안 앱 핑). 판정 경계의 왕복 최소를 여기서만 잰다(`getStats`는 쓰지 않는다) */
-export type ClaimPing =
-  | { v: 1; kind: "claim-ping"; game: string; n: number }
-  | { v: 1; kind: "claim-pong"; game: string; n: number };
+/**
+ * 2층 왕복 재기(방 안 앱 핑). 판정 경계의 왕복 최소를 여기서만 잰다(`getStats`는 쓰지 않는다).
+ * `ordered`는 방 메시지와 같은 줄에 서는 핑과 그 답이다(`ClaimHub.beforeAct`)
+ */
+export interface ClaimPing {
+  v: 1;
+  kind: "claim-ping" | "claim-pong";
+  game: string;
+  n: number;
+  ordered?: true;
+}
 
 export type ClaimWire = ClaimMessage | ClaimsResolved | ClaimPing;
 

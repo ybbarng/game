@@ -51,6 +51,8 @@ function setup(
     unseen?: string[];
     /** 방장 탭이 첫 핑에 답한 뒤 이 시각까지 잠든다: 그사이 핑의 답은 깨어나는 때 나간다 */
     asleepUntil?: number;
+    /** 방장이 보내지 않는 핑 답 */
+    mutes?: (pong: { ordered?: boolean }) => boolean;
   } = {},
 ) {
   const clock = new ManualClock();
@@ -84,6 +86,7 @@ function setup(
     send: (m, to) => {
       const { kind, at } = m as { kind?: unknown; at?: number };
       const wakesIn = (extra.asleepUntil ?? 0) - clock.now();
+      if (kind === "claim-pong" && extra.mutes?.(m as object)) return;
       if (kind === "claims-resolved") t.send(tamper(m as ClaimsResolved), to);
       else if (kind === "claim-pong" && clock.now() > 100 && wakesIn > 0)
         clock.after(wakesIn, () => t.send(m, to));
@@ -442,6 +445,138 @@ describe("ClaimHub", () => {
           (o) => o.startsWith("g1:"),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe("외침을 받았는지 묻는 핑에 답하지 않는 방장", () => {
+    const DEAF =
+      "g1:0:방장이 내 행동은 받으면서, 내 외침을 받았는지 묻는 말에는 답하지 않아요.";
+    const omitted = (id: string) =>
+      `${id}:0:방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.`;
+    const isPing = (m: unknown) =>
+      (m as { kind?: string }).kind === "claim-ping";
+
+    /** 철수(g1)가 외친 뒤 `acts`번 둔다. 둘 때마다 0.1초 뒤 그 행동이 든 화면이 온다 */
+    function shoutAndAct(t: ReturnType<typeof setup>, acts: number, from = 1) {
+      t.g1.claim({ button: targetOf(0) });
+      for (let nth = from; nth < from + acts; nth++) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(nth);
+      }
+    }
+
+    it("발표했더라도, 외친 뒤 둔 두 수가 반영됐는데 답이 없으면 한 게임에 한 번 이의", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      const got: ClaimsResolved[] = [];
+      t.g1.onResolved((r) => got.push(r));
+      shoutAndAct(t, 1);
+      expect(got).toHaveLength(1);
+      expect(t.objections).toEqual([]);
+      shoutAndAct(t, 4, 2);
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("화면에서 내 행동 수를 빼고 보내도 짚는다", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      t.g1.claim({ button: targetOf(0) });
+      for (const nth of [1, 2]) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(undefined);
+      }
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("외침은 숨기고 행동 앞의 핑에만 답하면, 외침을 받은 것이 드러나 빠뜨림으로 이의", () => {
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+        mutes: (pong) => !pong.ordered,
+      });
+      for (let nth = 1; nth <= 5; nth++) {
+        if (nth === 1) t.g1.claim({ button: targetOf(0) });
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(3_000);
+        t.g1.acted(nth);
+      }
+      expect(t.objections).toEqual([omitted("g1")]);
+    });
+
+    it("외침을 받았다고 답한 뒤 입을 다물고 발표하지 않아도 이의", () => {
+      let answers = 1;
+      const t = setup(undefined, undefined, {
+        hostRules: { windowMs: 60_000 },
+        mutes: () => answers-- <= 0,
+      });
+      shoutAndAct(t, 0);
+      t.clock.advance(3_000);
+      for (const nth of [1, 2]) {
+        t.g1.beforeAct("host", nth);
+        t.clock.advance(100);
+        t.g1.acted(nth);
+      }
+      expect(t.objections).toEqual([DEAF]);
+    });
+
+    it("내 행동이 아직 반영되지 않았으면(대신 둔 수는 세지 않는다) 이의가 없다", () => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      t.g1.claim({ button: targetOf(0) });
+      for (let i = 0; i < 4; i++) {
+        t.g1.beforeAct("host", 1);
+        t.clock.advance(100);
+        t.g1.acted(0);
+      }
+      expect(t.objections).toEqual([]);
+    });
+
+    it("답 하나가 화면보다 늦게 닿는 옛 방장에게는 이의가 없다", () => {
+      const t = setup();
+      t.g1.claim({ button: targetOf(0) });
+      for (const nth of [1, 2, 3]) {
+        t.g1.beforeAct("host", nth);
+        // 답(왕복 20ms)보다 화면이 먼저
+        t.g1.acted(nth);
+        t.clock.advance(30);
+      }
+      expect(t.objections).toEqual([]);
+    });
+
+    it.each([
+      [
+        "끊겼다 이어지면",
+        (g1: ClaimHub<number>) => {
+          g1.hostLost();
+          g1.hostBack();
+        },
+      ],
+      ["한 판 더를 시작하면", (g1: ClaimHub<number>) => g1.reopen()],
+    ])("%s 그 전에 물은 것은 세지 않는다", (_, again) => {
+      const t = setup(undefined, undefined, { mutes: () => true });
+      shoutAndAct(t, 1);
+      t.g1.beforeAct("host", 2);
+      again(t.g1);
+      t.g1.acted(2);
+      t.g1.beforeAct("host", 3);
+      t.clock.advance(100);
+      t.g1.acted(3);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("행동 앞의 핑은 외침의 확인이 끝나기 전까지만 보낸다", () => {
+      const pings: unknown[] = [];
+      const t = setup((from, _to, _n, m) => {
+        if (from === "g1" && (m as { ordered?: true }).ordered && isPing(m))
+          pings.push(m);
+        return 10;
+      });
+      t.g1.beforeAct("host", 1);
+      expect(pings).toHaveLength(0);
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.beforeAct("host", 2);
+      expect(pings).toHaveLength(1);
+      t.clock.advance(200);
+      t.g1.beforeAct("host", 3);
+      expect(pings).toHaveLength(1);
     });
   });
 

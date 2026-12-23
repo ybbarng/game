@@ -4,6 +4,7 @@ import type { KitClaims } from "@/game/kit";
 import {
   CLAIM_RULES,
   type ClaimMessage,
+  type ClaimPing,
   type ClaimRules,
   type ClaimsResolved,
   compareClaims,
@@ -130,6 +131,12 @@ export interface ClaimHubOptions<View> {
   newId?(): string;
 }
 
+/** 내 행동 바로 앞에 보낸 핑. `nth`는 그 행동이 기록에 들면 내 몇 번째인가 */
+interface Asked {
+  n: number;
+  nth: number | undefined;
+}
+
 /** 받은 청구 하나(참가자가 이의 판단에 쓴다) */
 interface Received {
   claim: ClaimMessage;
@@ -214,10 +221,19 @@ export class ClaimHub<View = unknown> {
   private readonly race: ClaimRaceSpec | null;
   /** 연결 → 앱 핑 왕복 표본(뒤가 최근) */
   private readonly rtts = new Map<string, number[]>();
-  /** 보낸 핑 번호 → 보낸 시각 */
-  private readonly pings = new Map<number, number>();
+  /** 보낸 핑 번호 → 보낸 시각과, 방 메시지 줄에 세웠나 */
+  private readonly pings = new Map<
+    number,
+    { sent: number; ordered: boolean }
+  >();
   private pingSeq = 0;
   private pingTimer: (() => void) | null = null;
+  /** 참가자: 내 행동 바로 앞에 보낸 핑 가운데 답도, 그 행동이 든 화면도 아직인 것(보낸 차례대로) */
+  private asked: Asked[] = [];
+  /** 참가자: 바로 앞 행동의 핑이 답 없이 지나갔으면 그 번호 */
+  private unanswered: number | null = null;
+  /** 참가자: 내 마지막 외침 뒤에 보낸 핑. 이것이나 그 뒤 핑에 방장이 답하면 null(발표가 먼저 와도 남는다) */
+  private shoutPing: number | null = null;
   /** 방장: 청구 아이디 → 받은 시각과 보낸 연결(내 것은 null) */
   private readonly arrivals = new Map<
     string,
@@ -248,15 +264,69 @@ export class ClaimHub<View = unknown> {
   }
 
   private ping(): void {
+    this.options.transport.send(this.nextPing());
+  }
+
+  private nextPing(ordered = false) {
     const n = this.pingSeq++;
-    this.pings.set(n, this.options.clock.now());
+    this.pings.set(n, { sent: this.options.clock.now(), ordered });
     trim(this.pings, 64);
-    this.options.transport.send({
+    return {
       v: 1,
       kind: "claim-ping",
       game: this.options.game,
       n,
-    });
+      ...(ordered ? { ordered } : {}),
+    } satisfies ClaimPing;
+  }
+
+  /** 참가자: 방장이 핑에 답해야 알 수 있는 것이 남았다(외침을 받았나, 발표를 미루나, 말한 판이 있나) */
+  private get checking(): boolean {
+    if (this.objected.has("deaf")) return false;
+    if (this.shoutPing !== null || this.ahead.length > 0) return true;
+    return [...this.received.values()].some(
+      (r) => r.ping !== null || r.heldAt !== null,
+    );
+  }
+
+  /**
+   * 참가자: 내 행동(기록에 들면 내 `nth`번째)을 방장에게 보내기 바로 전에 부른다. 방장에게 확인할 것이 남았으면 행동과 같은
+   * 줄에 서는 핑을 먼저 보낸다. 방장은 받은 차례대로 답하므로, 행동이 반영된 화면이 왔는데 이 핑의 답이 없으면 일부러
+   * 답하지 않은 것이다(`acted`)
+   */
+  beforeAct(host: string, nth: number | undefined): void {
+    if (this.closed || !this.checking) return;
+    const ping = this.nextPing(true);
+    this.asked.push({ n: ping.n, nth });
+    if (this.asked.length > MAX_REMEMBERED) this.asked.shift();
+    this.options.transport.send(ping, host);
+  }
+
+  /**
+   * 참가자: 방장의 화면이 닿았다. `mine`은 기록에 든 내 행동 수(대신 둔 수와 시간패는 뺀 것). 외침 통로가 있는 판의
+   * 방장은 모두 싣는다. 빼고 보내면 내 행동이 든 것으로 본다. 옛 방장은 답을 줄 세우지 않아 드물게 답 하나가 화면보다
+   * 늦을 수 있어, 두 행동에 거푸 답이 없을 때 짚는다
+   */
+  acted(mine: number | undefined): void {
+    const done = (a: Asked) =>
+      mine === undefined || (a.nth !== undefined && a.nth <= mine);
+    const last = this.asked.findLast(done);
+    if (this.closed || !last) return;
+    this.asked = this.asked.filter((a) => !done(a));
+    if (this.unanswered !== null)
+      this.raise(
+        "deaf",
+        0,
+        "방장이 내 행동은 받으면서, 내 외침을 받았는지 묻는 말에는 답하지 않아요.",
+      );
+    this.unanswered = last.n;
+  }
+
+  /** 방장과 새로 이어졌거나 새 게임이다: 앞에 물은 것의 답은 기다리지 않는다 */
+  private forgetAsked(): void {
+    this.asked = [];
+    this.unanswered = null;
+    this.shoutPing = null;
   }
 
   /** 2층: 그 연결과의 앱 핑 왕복(가장 짧은 값과 최근 최대). 표본이 없으면 null */
@@ -291,6 +361,7 @@ export class ClaimHub<View = unknown> {
   hostLost(): void {
     this.losses++;
     this.line = { state: "lost" };
+    this.forgetAsked();
     const me = this.options.mySeat();
     for (const [id, entry] of this.received) {
       // 유예가 지나 기다리던 것은 답을 받기 전에 끊겨 더 알 수 없다
@@ -602,6 +673,7 @@ export class ClaimHub<View = unknown> {
     this.ahead = [];
     // 앞 게임에서 보낸 핑의 답에는 앞 게임의 판 번호가 실려 온다
     this.pings.clear();
+    this.forgetAsked();
     if (this.line.state === "catching") this.line = { state: "steady" };
     this.latest = null;
     this.first = null;
@@ -628,7 +700,12 @@ export class ClaimHub<View = unknown> {
     if (sender === null) return;
     const kind = (message as { kind?: unknown }).kind;
     if (kind === "claim-ping" || kind === "claim-pong") {
-      const m = message as { game?: unknown; n?: unknown; at?: unknown };
+      const m = message as {
+        game?: unknown;
+        n?: unknown;
+        at?: unknown;
+        ordered?: unknown;
+      };
       if (m.game !== this.options.game) return;
       if (!Number.isSafeInteger(m.n)) return;
       const n = m.n as number;
@@ -642,17 +719,25 @@ export class ClaimHub<View = unknown> {
             game: this.options.game,
             n,
             ...(at === null ? {} : { at }),
+            // 줄을 선 핑은 답도 줄을 세운다: 바로 뒤에 온 행동의 화면보다 먼저 나가야 한다.
+            ...(m.ordered === true ? { ordered: true } : {}),
           },
           from,
         );
         return;
       }
-      const sent = this.pings.get(n);
-      if (sent === undefined) return;
+      const asked = this.pings.get(n);
+      if (!asked) return;
+      const { sent, ordered } = asked;
       if (this.options.role === "guest" && sender === 0) {
         const board = Number.isSafeInteger(m.at) ? (m.at as number) : null;
+        this.asked = this.asked.filter((a) => a.n > n);
+        if (this.unanswered !== null && n >= this.unanswered)
+          this.unanswered = null;
+        if (this.shoutPing !== null && n >= this.shoutPing)
+          this.shoutPing = null;
         this.answered(n, sent, board);
-        this.heard();
+        if (!ordered) this.heard();
         if (board !== null) this.noteAhead(board);
         // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 그 판까지 받았을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
         // 지금 화면이 오지 않아도 마찬가지라, 방장이 화면을 미뤄 봐주는 시간을 늘리지 못한다.
@@ -663,6 +748,8 @@ export class ClaimHub<View = unknown> {
         )
           this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, sent);
       }
+      // 줄에서 기다린 시간은 왕복이 아니다.
+      if (ordered) return;
       const list = this.rtts.get(from) ?? [];
       list.push(this.options.clock.now() - sent);
       if (list.length > RTT_SAMPLES) list.shift();
@@ -743,6 +830,7 @@ export class ClaimHub<View = unknown> {
       }
     });
     this.received.set(claim.claimId, entry);
+    this.shoutPing = entry.ping ?? this.shoutPing;
     // 내 청구는 방장이 받았는지, 발표했어야 할 때가 지났는지 핑으로 묻는다(`answered`)
     if (from === null) this.ping();
   }

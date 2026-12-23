@@ -31,10 +31,12 @@ function laneOf(message: unknown): string {
 /**
  * 줄을 서지 않고 바로 보내는 작은 메시지. 지연을 재는 것은 줄에서 기다린 시간까지 지연으로 잰다. 외침과 그 발표
  * (`ClaimHub`)는 늦으면 정직한 사람을 짚는다: 참가자는 남의 외침을 직접 받고 몇 초 안에 발표가 없으면 방장이
- * 빠뜨렸다고 본다. 둘 다 방 메시지보다 먼저 닿아도 된다
+ * 빠뜨렸다고 본다. 둘 다 방 메시지보다 먼저 닿아도 된다. 행동 바로 앞에 보내는 핑과 그 답(`ordered`)만 방 메시지와
+ * 차례를 지킨다
  */
 function isUrgent(message: unknown): boolean {
-  return isLatencyMessage(message) || isClaimWire(message);
+  if (isLatencyMessage(message)) return true;
+  return isClaimWire(message) && !("ordered" in (message as object));
 }
 
 export function roomTransport(
