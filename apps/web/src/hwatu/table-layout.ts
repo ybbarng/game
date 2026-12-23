@@ -11,6 +11,15 @@ import {
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 
+/**
+ * 가운데 판의 글을 놓는 꼴(`HwatuBoard`).
+ * - `under`: 카드 아래 두 줄(지난 걸음, 상태 줄)
+ * - `line`: 아주 낮은 판. 카드 아래 한 줄에 나란히
+ * - `tall`: 좁은 판. 상태 글이 두 줄로 바뀔 자리까지 카드 아래에 비운다
+ * - `beside`: 좁고 낮은 판. 카드 옆에
+ */
+export type BoardNotes = "under" | "line" | "tall" | "beside";
+
 export interface HwatuLayout extends Layout {
   /** 자리 판 안 먹은 패 한 장 폭 */
   captured: number;
@@ -22,8 +31,8 @@ export interface HwatuLayout extends Layout {
   fan: Size;
   /** 바닥 묶음 사이. 낮은 판의 작은 카드는 좁혀야 열두 묶음이 셈한 줄 수에 든다 */
   floorGap: number;
-  /** 가운데 판이 아주 낮아 판 아래 글 두 줄(지난 걸음·상태 줄)을 한 줄에 나란히 적는다(`HwatuBoard`) */
-  oneLine: boolean;
+  /** 가운데 판의 글(지난 걸음·상태 줄)을 놓는 꼴 */
+  notes: BoardNotes;
   /** 가운데 판에서 카드를 놓을 수 있는 높이. 판 아래 글과 위아래 여백을 뺀 것이다 */
   cardRoom: number;
 }
@@ -82,10 +91,20 @@ const LOW_FLOOR_H = 200;
 const FLOOR_MIN_W = 24;
 /** 나이롱뽕의 버린 패 한 장의 가장 작은 폭 */
 export const PILE_MIN_W = 32;
-/** 판 아래 글 자리의 높이: 두 줄일 때와 한 줄일 때(`oneLine`) */
-const notesH = (oneLine: boolean) => (oneLine ? 28 : 52);
+/** 카드 위아래에서 글과 여백이 쓰는 높이 */
+const NOTES_H: Record<BoardNotes, number> = {
+  under: 52,
+  line: 28,
+  tall: 76,
+  beside: 12,
+};
 /** 판 아래 글을 한 줄에 나란히 적을 수 있는 판의 폭 */
 const ONE_LINE_MIN_W = 300;
+/**
+ * 나이롱뽕의 가장 긴 상태 글(「스톱할 수 있어요(벌점 10). 스톱하거나 한 장 가져오세요.」)이 한 줄에 드는 판의 폭.
+ * 글꼴이 넓은 기기에서도 들게 폭의 15%를 남긴다
+ */
+const LONG_STATUS_W = 440;
 
 /** 낮은 가로 화면에서 배우기 미션 띠를 담은 위 막대의 높이(12px 글 두 줄) */
 export const MISSION_BAR_H = 42;
@@ -157,17 +176,22 @@ export function hwatuLayout(
     ),
   );
   const { center, hand } = layout;
-  const oneLine =
-    center.w >= ONE_LINE_MIN_W &&
-    center.h - notesH(false) <
-      cardHeight(HWATU_SHAPE, compact ? PILE_MIN_W : FLOOR_MIN_W);
+  const minCard = cardHeight(HWATU_SHAPE, compact ? PILE_MIN_W : FLOOR_MIN_W);
+  const notes: BoardNotes =
+    compact && center.w < LONG_STATUS_W
+      ? center.h - NOTES_H.tall - 4 >= minCard
+        ? "tall"
+        : "beside"
+      : center.h - NOTES_H.under >= minCard || center.w < ONE_LINE_MIN_W
+        ? "under"
+        : "line";
   // 바닥: 같은 달끼리 겹친 묶음이 여남은 개(넉넉히 12묶음, 묶음 하나는 카드 1.3장 폭). 한 줄~세 줄 중 카드가
-  // 가장 커지는 줄 수로 잡고, 손패보다 크게 하지 않는다. 판 아래 글 자리(`notesH`)를 뺀다
+  // 가장 커지는 줄 수로 잡고, 손패보다 크게 하지 않는다. 판 아래 글 자리(`NOTES_H`)를 뺀다
   const bySide = (w: number) =>
     Math.max(
       ...[1, 2, 3].map((rows) =>
         Math.min(
-          (center.h - notesH(oneLine)) /
+          (center.h - NOTES_H[notes]) /
             (rows * HWATU_SHAPE.ratio + (rows - 1) * 0.12),
           (center.w - w - 40) / (Math.ceil(12 / rows) * 1.3),
         ),
@@ -177,7 +201,7 @@ export function hwatuLayout(
     clamp(bySide(hand.card.w * 0.8), FLOOR_MIN_W, hand.card.w),
   );
   const deck = Math.floor(Math.min(floor, hand.card.w * 0.8));
-  const cardRoom = center.h - notesH(oneLine) - (oneLine ? 0 : 4);
+  const cardRoom = center.h - NOTES_H[notes] - (notes === "line" ? 0 : 4);
   /** 열두 묶음을 `gap`씩 띄워 놓은 높이가 글 위에 드는지. 36px은 판 여백과 더미 옆 틈(`HwatuBoard`) */
   const fits = (gap: number) => {
     const row = Math.floor((center.w - 36 - deck + gap) / (floor + gap));
@@ -193,7 +217,7 @@ export function hwatuLayout(
     deck,
     fan,
     floorGap,
-    oneLine,
+    notes,
     cardRoom,
   };
 }

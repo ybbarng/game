@@ -642,7 +642,7 @@ export function MinhwatuTable({
 
       <HwatuBoard
         rect={center}
-        oneLine={layout.oneLine}
+        notes={layout.notes}
         dim={over}
         footer={
           !over && (

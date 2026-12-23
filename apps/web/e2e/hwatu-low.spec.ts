@@ -1,11 +1,13 @@
 import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { minhwatuLessons } from "../src/minhwatu/tutorial";
+import { drawStatus, yakStatus } from "../src/nyrongppong/penalty-text";
 import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
 import { prepareFast } from "./fast";
 import { actionProblems, pileProblems } from "./hwatu-boxes";
 import { openScene } from "./hwatu-scene";
 import { resizeTable } from "./resize";
-import { expect, type Page, test } from "./test";
+import { expect, type Locator, type Page, test } from "./test";
 
 /*
  * 낮거나 좁은 휴대폰의 화투 판: 단추 셋이 함께 뜬 내 단추 칸과, 미션 띠가 자리를 쓰는 배우기 판에서 카드·글·단추가 서로 겹치거나
@@ -106,6 +108,31 @@ const longTexts = (page: Page, texts: readonly string[]) =>
     return out;
   }, texts);
 
+/**
+ * 가운데 판의 상태 줄에 긴 글을 넣어 보고 겹치는 것을 찾는다. 글자 사이를 0.1em 벌려 글꼴이 넓은 기기를 흉내 낸다
+ * (같은 글이 어떤 기기에서는 한 줄, 어떤 기기에서는 두 줄이다)
+ */
+async function longStatus(board: Locator, texts: readonly string[]) {
+  const status = board.getByRole("status");
+  const out: string[] = [];
+  for (const text of texts) {
+    // 잠깐 바꿔 놓았다가 같은 요소를 되돌린다(React가 잡고 있는 요소라 안을 바꾸지 않는다)
+    const shown = await status.evaluateHandle((el, text) => {
+      const probe = el.cloneNode() as HTMLElement;
+      probe.style.letterSpacing = "0.1em";
+      probe.textContent = text;
+      el.replaceWith(probe);
+      return el;
+    }, text);
+    out.push(...(await pileProblems(board)));
+    await status.evaluate((probe, el) => probe.replaceWith(el), shown);
+  }
+  return out;
+}
+
+/** 낼 수 없을 때 상태 줄에 뜨는 가장 긴 알림(`RemoteMatch.submit`) */
+const NOTICE = "지금은 할 수 없어요(섞고 나누는 중).";
+
 const last = <T>(list: readonly T[], find: (x: T) => boolean) =>
   list.filter(find).at(-1) as T;
 
@@ -117,6 +144,8 @@ const MISSIONS: {
   lessons: readonly LessonLike[];
   /** 판을 재는 단원 */
   open: readonly LessonLike[];
+  /** 상태 줄에 뜨는 긴 글 */
+  statuses: readonly string[];
 }[] = [
   {
     game: "고스톱",
@@ -128,6 +157,7 @@ const MISSIONS: {
       last(GOSTOP_LESSONS, (l) => l.id === "real"),
       last(GOSTOP_LESSONS, (l) => l.id === "judge-three"),
     ],
+    statuses: ["내 차례 — 낼 카드를 고르세요.", NOTICE],
   },
   {
     game: "민화투",
@@ -135,6 +165,7 @@ const MISSIONS: {
     seed: 2,
     lessons: minhwatuLessons(),
     open: [last(minhwatuLessons(), (l) => l.id === "real")],
+    statuses: [PICK_FOR_HAND, PICK_FOR_FLIPPED, NOTICE],
   },
   {
     game: "나이롱뽕",
@@ -146,10 +177,16 @@ const MISSIONS: {
       last(NYRONGPPONG_LESSONS, (l) => l.id === "yak"),
       last(NYRONGPPONG_LESSONS, (l) => l.id === "play"),
     ],
+    statuses: [
+      drawStatus(true, 10),
+      drawStatus(false, 60),
+      yakStatus("fourPair"),
+      NOTICE,
+    ],
   },
 ];
 
-for (const { game, path, seed, lessons, open } of MISSIONS)
+for (const { game, path, seed, lessons, open, statuses } of MISSIONS)
   for (const lesson of open)
     test(
       `${game} 배우기 미션 「${lesson.title}」: 낮은 화면에서도 띠·카드·글·단추가 서로 겹치지 않는다`,
@@ -180,6 +217,7 @@ for (const { game, path, seed, lessons, open } of MISSIONS)
           await resizeTable(page, width, height);
           await expect.poll(() => pileProblems(board), at).toEqual([]);
           await expect.poll(() => actionProblems(actions), at).toEqual([]);
+          expect.soft(await longStatus(board, statuses), at).toEqual([]);
           if (width > height)
             expect(await longTexts(page, texts), at).toEqual([]);
           await page.screenshot({

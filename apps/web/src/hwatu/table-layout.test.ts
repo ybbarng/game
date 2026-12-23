@@ -146,7 +146,7 @@ describe("눕힌 휴대폰의 고스톱·민화투 판", () => {
     (w, h, players, hand) => {
       const layout = hwatuLayout(w, h, players, hand);
       expect(layout.center.w).toBe(layout.table.w);
-      expect(layout.oneLine).toBe(false);
+      expect(layout.notes).toBe("under");
       expect(layout.cardRoom + 4).toBeGreaterThanOrEqual(
         cardHeight(HWATU_SHAPE, layout.floor),
       );
@@ -231,6 +231,25 @@ describe("눕힌 휴대폰의 나이롱뽕 판", () => {
     const layout = hwatuLayout(w, h, players, 6, { compact: true });
     expect(Math.round(layout.center.h)).toBe(floorH);
     // 버린 패 한 장이 가장 작은 폭으로 든다
+    expect(layout.cardRoom).toBeGreaterThanOrEqual(
+      cardHeight(HWATU_SHAPE, PILE_MIN_W),
+    );
+  });
+});
+
+describe("나이롱뽕의 긴 상태 글 자리", () => {
+  it.each([
+    [1280, 720, 4, "under"],
+    [667, 375, 2, "under"],
+    [568, 320, 2, "line"],
+    [390, 844, 4, "tall"],
+    [320, 568, 2, "tall"],
+    [320, 496, 4, "beside"],
+    [640, 360, 4, "tall"],
+    [568, 320, 4, "line"],
+  ] as const)("%i×%i %i명: %s", (w, h, players, notes) => {
+    const layout = hwatuLayout(w, h, players, 6, { compact: true });
+    expect(layout.notes).toBe(notes);
     expect(layout.cardRoom).toBeGreaterThanOrEqual(
       cardHeight(HWATU_SHAPE, PILE_MIN_W),
     );

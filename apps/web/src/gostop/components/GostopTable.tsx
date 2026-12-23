@@ -583,7 +583,7 @@ export function GostopTable({
       {/* 가운데 판: 더미와 바닥. 판 끝 결과·정산도 여기에 띄운다 */}
       <HwatuBoard
         rect={center}
-        oneLine={layout.oneLine}
+        notes={layout.notes}
         dim={ended}
         footer={
           !ended && (

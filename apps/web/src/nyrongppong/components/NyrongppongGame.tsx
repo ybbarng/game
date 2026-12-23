@@ -67,7 +67,7 @@ import {
   nyrongppongDealMs,
   nyrongppongMoves,
 } from "../card-fx";
-import { drawStatus, penaltyLabel } from "../penalty-text";
+import { drawStatus, penaltyLabel, yakStatus } from "../penalty-text";
 import { NYRONGPPONG_LEVELS, useNyrongppongSettings } from "../settings";
 import { useNyrongppong } from "../store";
 
@@ -444,7 +444,7 @@ export function NyrongppongGame({
     status = drawStatus(d.canStop, handValue(view.hand));
   else if (myDiscard)
     status = d.yak
-      ? `약이 됐어요: ${YAK_NAMES[d.yak.kind]}! 내거나 한 장 버리세요.`
+      ? yakStatus(d.yak.kind)
       : view.hand.length % 3 === 0 &&
           view.drawn === null &&
           view.melds[me]?.length
@@ -572,14 +572,21 @@ export function NyrongppongGame({
 
       <HwatuBoard
         rect={center}
-        oneLine={layout.oneLine}
+        notes={layout.notes}
         label="가운데"
         dim={roundOver}
         footer={
           !roundOver && (
             <>
               {outcomeView}
-              <p className="max-w-full truncate text-white/60 text-xs">
+              <p
+                className={cn(
+                  "max-w-full text-white/60 text-xs",
+                  layout.notes === "beside"
+                    ? "break-keep text-center"
+                    : "truncate",
+                )}
+              >
                 {penaltyLabel(handValue(view.hand))}
                 {view.drawn ? ` · 가져온 카드: ${cardOf(view.drawn).name}` : ""}
               </p>
@@ -596,7 +603,10 @@ export function NyrongppongGame({
       >
         <div
           className={cn(
-            "flex w-full items-center justify-center gap-8",
+            "flex items-center justify-center",
+            layout.notes === "beside" && !roundOver
+              ? "shrink-0 gap-3 pl-2"
+              : "w-full gap-8",
             dealing && "invisible",
           )}
         >
