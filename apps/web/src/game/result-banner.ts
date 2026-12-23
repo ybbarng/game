@@ -1,4 +1,5 @@
 import type { GameEvent, PlayerView } from "@game/mighty-engine";
+import type { StartMoney } from "./round-start-money";
 
 /** 판이 끝났을 때 화면 가운데에 크게 띄우는 승패 문구 */
 export interface ResultBanner {
@@ -16,7 +17,7 @@ export interface ResultBanner {
 export function mightyResultBanner(
   view: PlayerView,
   events: readonly GameEvent[],
-  startMoney: readonly number[],
+  startMoney: StartMoney,
 ): ResultBanner | null {
   const scored = events.find((e) => e.type === "roundScored");
   if (!scored) return null;
