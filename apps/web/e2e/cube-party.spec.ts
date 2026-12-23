@@ -6,7 +6,7 @@ import {
   shot,
   useNotationKeys,
 } from "./cube";
-import { expect, fastForwardUntil, type Page, test } from "./test";
+import { expect, fastForwardUntil, holdClock, type Page, test } from "./test";
 
 /**
  * 파티 모드 체력바 대결(docs/51 3-2, docs/47 9-6): 컴퓨터와 대결에서 「파티: 체력바」로 한 판 한다.
@@ -46,6 +46,8 @@ async function startParty(
   size: string,
   level: string,
   seed: string,
+  /** 시작하기 전에 시계를 멈춘다. 그 뒤에는 시험이 감을 때만 간다 */
+  { hold = false } = {},
 ) {
   await page.addInitScript((s) => {
     const w = window as unknown as Record<string, unknown>;
@@ -60,7 +62,15 @@ async function startParty(
   // 체력바는 시간 순위 「평균 대비」와 함께 쓰지 않는다
   await expect(page.locator("[data-cube-vs-score]")).toBeHidden();
   await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
+  if (hold) await holdClock(page);
   await page.locator("[data-cube-vs-start]").click();
+  if (hold)
+    await fastForwardUntil(
+      page,
+      async () =>
+        (await page.locator('[data-cube-race-phase="race"]').count()) > 0,
+      { step: 50, timeout: SCRAMBLE_TIMEOUT },
+    );
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",
     "race",
@@ -156,7 +166,8 @@ test(
   async ({ page }, info) => {
     // 데스크톱·휴대폰 세로로 본다
     test.setTimeout(150_000);
-    await startParty(page, "2", "입문", SEEDS.skip2);
+    // 50인 때는 1초뿐이니 시계를 멈추고 감을 때만 가게 한다
+    await startParty(page, "2", "입문", SEEDS.skip2, { hold: true });
     await fastForwardUntil(page, async () => (await hpOf(page, "me")) < 100, {
       step: 200,
       timeout: 90_000,
