@@ -22,6 +22,16 @@ export interface FairReplayGame {
   viewOf(state: unknown, seat: number): unknown;
   realAction(action: unknown, cards: ReadonlyMap<number, unknown>): unknown;
   annotate?(view: unknown, action: unknown): unknown;
+  /**
+   * 진짜 카드 상태에서 이 자리의 행동(보낸 모양, `cards`는 그 판의 카드)을 엔진이 받아들이는가. 받아들이는데 다음 판
+   * 패를 몰라 더 나아가지 못하는 것도 받아들인 것이다. 보냈는데 기록에 없는 내 행동이 그만두기에 밀린 것인지 본다
+   */
+  accepts(
+    state: unknown,
+    seat: number,
+    action: unknown,
+    cards: ReadonlyMap<number, unknown>,
+  ): boolean;
   /** 방장 시계가 남긴 기록(응답 창 시간 끝)인가. 누가 둔 수가 아니라 컴퓨터 자리 확인에서 뺀다 */
   byClock?(action: unknown): boolean;
   /** 기록 속 내 행동을 내가 보낸 모양으로(방장이 실은 쓴 시간을 뗀다) */
@@ -249,6 +259,29 @@ export function unopenedRoundProblem(input: {
   return null;
 }
 
+/**
+ * 보냈는데 기록에 없는 내 행동(`missing`)이 그만두기에 밀린 것인가. 방장이 처리하기 전에 게임이 끝나면 거절도 없이
+ * 버려진다. 둘 다 맞아야 한다:
+ * - 하나뿐이다. 보낸 행동의 결과가 오기 전에는 다음 행동을 보내지 않는다(`RemoteMatch.submit`)
+ * - 끝내기 바로 앞 상태에서 엔진이 받아들인다. 방장이 내 응답(나이롱뽕 「뽕」)을 삼키고 판을 이어 가 끝낸 뒤 그만두면
+ *   그때는 받아들이지 않는다
+ */
+function cutOffByRetire(
+  input: FairVerifyInput,
+  states: readonly { roundNumber: number }[],
+  missing: readonly string[],
+): boolean {
+  const { log, game, seat, deals } = input;
+  const [action, ...more] = missing;
+  const before = states[log.length - 1];
+  if (!endsWithRetire(log) || action === undefined || more.length > 0)
+    return false;
+  if (!before) return false;
+  // 판 번호가 없는 게임(원카드)은 판 1
+  const cards = deals.get(before.roundNumber ?? 1)?.cards ?? new Map();
+  return game.accepts(before, seat, JSON.parse(action), cards);
+}
+
 function idle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -351,8 +384,8 @@ export async function verifyFairLog(
   }
 
   // 다시 계산하지 못한 뒤쪽(끝까지 치지 않은 판)의 내 행동도 내가 보낸 차례 그대로여야 한다. 방장이 내 수를
-  // 지어내 판을 끝까지 친 것처럼 꾸미지 못한다. 보냈는데 그만두기에 밀려 빠진 끝쪽 행동은 괜찮다. 그만둔 판도 열쇠가
-  // 늦게 와 다 열리면 끝까지 다시 계산하므로, 다시 계산한 길이가 아니라 그만뒀는지로 본다.
+  // 지어내 판을 끝까지 친 것처럼 꾸미지 못한다. 끝까지 다시 계산했으면 빠진 내 행동도 없어야 한다(그만두기에 밀린 것만
+  // 괜찮다, `cutOffByRetire`).
   const mine = log
     .filter((e) => e.seat === seat && !game.byClock?.(e.action))
     .map((e) =>
@@ -363,9 +396,9 @@ export async function verifyFairLog(
   if (
     JSON.stringify(prefix) !== JSON.stringify(mine) ||
     (!partial &&
-      !input.inFlight &&
-      !endsWithRetire(log) &&
-      sent.length !== mine.length)
+      (!input.inFlight || endsWithRetire(log)) &&
+      sent.length !== mine.length &&
+      !cutOffByRetire(input, states, sent.slice(mine.length)))
   )
     return {
       ok: false,

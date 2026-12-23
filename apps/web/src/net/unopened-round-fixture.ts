@@ -39,6 +39,25 @@ export function neverSends(
 }
 
 /**
+ * 고친 방장 기기가 이 참가자의 `kind` 행동을 기록에 넣지도 거절하지도 않는다(받지 못한 척한다). 정직한 방장이 그
+ * 행동을 처리하기 전에 게임이 끝난 것도 참가자에게는 똑같이 보인다. `count`는 삼킨 수
+ */
+export function hostSwallows(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  kind: string,
+): { count(): number } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    const m = message as { t?: unknown; action?: { type?: unknown } };
+    if (m.t === "action" && m.action?.type === kind) count++;
+    else send(message, to);
+  };
+  return { count: () => count };
+}
+
+/**
  * 참가자 기기가 판을 다 열려고 공개한 열쇠(`audit`)가 늦게 닿는다(마지막 턴에 잠깐 끊겼다 돌아온 것과 같다).
  * `count`는 붙잡아 둔 열쇠 메시지 수, `release`를 부르면 그때 모두 보낸다
  */

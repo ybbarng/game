@@ -83,6 +83,17 @@ export function hwatuFairTable<Rules, State, View, Action, Event>(
                   .state,
             }
           : {}),
+        accepts: (state, s, action) => {
+          try {
+            return spec.step(
+              state as State,
+              s,
+              realHwatuAction(action) as Action,
+            ).ok;
+          } catch {
+            return true; // 받아들였고, 다음 판을 나누려는데 그 패를 모른다
+          }
+        },
         // 방장이 실은 쓴 시간(응답 창)도 떼고 견준다.
         realAction: (action) => {
           const bare = realHwatuAction(action) as Action;

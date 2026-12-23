@@ -171,6 +171,7 @@ describe("그만둔 끝 화면의 쌓인 값(standingProblem)", () => {
     check: () => ({ ok: true, states: [], upTo: 0 }),
     viewOf: (state) => state,
     realAction: (a) => a,
+    accepts: () => false,
     standing: pickStanding(["totals"]),
     initial: () => ({ totals: [0, 0], hand: ["H3"] }),
   };
@@ -250,6 +251,7 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
     check: () => ({ ok: true, states: [], upTo: 0 }),
     viewOf: () => null,
     realAction: (action) => action,
+    accepts: () => false,
   };
   const input = (
     log: (typeof play)[],
@@ -301,7 +303,12 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
   });
 
   describe("그만둔 판이 다 열려 기록을 끝까지 다시 계산했을 때", () => {
-    const opened = (log: (typeof play)[], sent: number) => ({
+    /** 상태는 앞에 둔 행동 수. `open`이면 그 상태에서 내 행동을 받아들인다 */
+    const opened = (
+      log: (typeof play)[],
+      sent: number,
+      open: (played: number) => boolean = () => true,
+    ) => ({
       ...input(log, [], {
         sent: Array.from({ length: sent }, () => JSON.stringify(play.action)),
       }),
@@ -309,9 +316,13 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
         ...stoppedAtStart,
         check: () => ({
           ok: true as const,
-          states: [{ roundNumber: 1 }],
+          states: Array.from({ length: log.length + 1 }, (_, played) => ({
+            roundNumber: 1,
+            played,
+          })),
           upTo: log.length,
         }),
+        accepts: (state: unknown) => open((state as { played: number }).played),
       },
     });
     const forged = {
@@ -320,10 +331,33 @@ describe("verifyFairLog: 다시 계산이 판 도중에 멈췄을 때", () => {
       reason: "기록 속 내 행동이 내가 보낸 것과 달라요.",
     };
 
-    it("보냈는데 그만두기에 밀려 빠진 내 마지막 행동은 짚지 않는다", async () => {
-      expect(await verifyFairLog(opened([play, retire], 2))).toEqual({
-        ok: true,
-      });
+    it("끝내기 바로 앞 상태가 받아들이는 내 행동 하나가 빠졌으면 그만두기에 밀린 것이라 짚지 않는다", async () => {
+      expect(
+        await verifyFairLog(
+          opened([play, retire], 2, (played) => played === 1),
+        ),
+      ).toEqual({ ok: true });
+    });
+
+    it("끝내기 바로 앞 상태가 받아들이지 않는 행동이 빠졌으면 짚는다(방장이 삼키고 판을 이어 갔다)", async () => {
+      expect(
+        await verifyFairLog(
+          opened([play, retire], 2, (played) => played === 0),
+        ),
+      ).toEqual(forged);
+    });
+
+    it("둘 이상 빠졌으면 짚는다(결과가 오기 전에는 다음 행동을 보내지 않는다)", async () => {
+      expect(await verifyFairLog(opened([play, retire], 3))).toEqual(forged);
+    });
+
+    it("열쇠가 늦게 와 나중에 하는 판 검증(inFlight)에서도 그만둔 기록이면 똑같이 본다", async () => {
+      expect(
+        await verifyFairLog({
+          ...opened([play, retire], 2, () => false),
+          inFlight: true,
+        }),
+      ).toEqual(forged);
     });
 
     it("그만두지 않은 게임에서 내 행동이 빠졌거나, 그만둔 게임에 내가 보내지 않은 수가 있으면 짚는다", async () => {

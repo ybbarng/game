@@ -18,6 +18,7 @@ import {
   type PlayerView,
   type PresetDeal,
   type RuleSet,
+  step,
   viewOf,
 } from "@game/mighty-engine";
 
@@ -63,6 +64,12 @@ export function mightyReplay(own?: OwnAnswers): FairReplayGame {
       quitMidRoundView(viewOf(state as MatchState, seat)),
     realAction: (action, cards) =>
       realAction(action as Action, cards as ReadonlyMap<number, Card>),
+    accepts: (state, seat, action, cards) =>
+      step(
+        state as MatchState,
+        seat,
+        realAction(action as Action, cards as ReadonlyMap<number, Card>),
+      ).ok,
     annotate: (view, action) =>
       mightyKit.annotateBotAction
         ? mightyKit.annotateBotAction(view as PlayerView, action as Action)

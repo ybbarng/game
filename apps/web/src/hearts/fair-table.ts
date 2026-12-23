@@ -11,6 +11,7 @@ import {
   type HeartsRules,
   type MatchState,
   type PlayerView,
+  step,
   viewOf,
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
@@ -34,6 +35,12 @@ const HEARTS_REPLAY: FairReplayGame = {
     createMatch({ rules: rules as HeartsRules, seed }).state,
   realAction: (action, cards) =>
     realHeartsAction(action as never, cards as never),
+  accepts: (state, seat, action, cards) =>
+    step(
+      state as MatchState,
+      seat,
+      realHeartsAction(action as never, cards as never),
+    ).ok,
   annotate: (view, action) =>
     heartsKit.annotateBotAction
       ? heartsKit.annotateBotAction(view as PlayerView, action as Action)
