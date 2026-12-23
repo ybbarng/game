@@ -23,6 +23,8 @@ interface Peek {
   iWon: boolean;
   /** 지금까지 내 합계(고스톱 둘째 판 장면을 고를 때만 본다) */
   myTotal?: number | undefined;
+  /** 이번 트릭에 낸 카드가 판에 놓여 있고 내 차례인가(하트·마이티) */
+  midTrick?: boolean;
 }
 
 type AnyKit = GameKit<unknown, unknown, unknown, unknown, unknown, unknown>;
@@ -70,7 +72,11 @@ const GAMES: Case[] = [
     kit: heartsKit as unknown as AnyKit,
     peek: (view) => {
       const v = view as ReturnType<typeof heartsKit.viewOf>;
-      return { ...v, iWon: v.roundPoints !== null && least(v.scores) };
+      return {
+        ...v,
+        iWon: v.roundPoints !== null && least(v.scores),
+        midTrick: v.turn === 0 && (v.trick?.plays.length ?? 0) > 0,
+      };
     },
   },
   {
@@ -80,7 +86,11 @@ const GAMES: Case[] = [
     peek: (view) => {
       const v = view as ReturnType<typeof mightyKit.viewOf>;
       const ruling = v.declarer === 0 || v.friend === 0;
-      return { ...v, iWon: v.result?.rulingWon === ruling };
+      return {
+        ...v,
+        iWon: v.result?.rulingWon === ruling,
+        midTrick: v.turn === 0 && (v.trick?.plays.length ?? 0) > 0,
+      };
     },
   },
 ];
@@ -258,6 +268,23 @@ for (const c of GAMES) {
     await expectQuitScreen(page);
     await expectButtonsInView(page, END_BUTTONS, `${c.game}-quit`);
   });
+
+  if (c.game === "hearts" || c.game === "mighty")
+    test(
+      `${c.game}: 다른 사람이 낸 카드가 판에 놓인 채 그만두어도 판 끝 단추를 보인다`,
+      { tag: "@only-phone-portrait" },
+      async ({ page }, info) => {
+        await open(page);
+        await resumeAt(page, c, (p) => p.midTrick === true);
+        await expect(
+          page.getByRole("button", { name: "설정", exact: true }),
+        ).toBeVisible();
+        await quitFromSettings(page);
+        await page.screenshot({ path: info.outputPath(`${c.game}-trick.png`) });
+        await expectQuit(page, c.game);
+        await expectButtonsInView(page, END_BUTTONS, `${c.game}-trick`);
+      },
+    );
 }
 
 test(
