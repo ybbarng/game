@@ -157,7 +157,11 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
     async () => (await page.locator("[data-result-banner]").count()) === 0,
   );
   await expect(page.locator("[data-outcome]")).toBeVisible();
-  await expect(page.getByRole("table", { name: "순위표" })).toBeVisible();
+  // 기권하면 남은 장수와 상관없이 꼴찌다. 이겼다고 읽히는 글을 쓰지 않는다
+  await expect(page.locator("[data-outcome]")).toContainText("기권했어요.");
+  await expect(
+    page.getByRole("table", { name: "순위표" }).getByRole("row").last(),
+  ).toContainText("2등 나 (기권)");
   await expect(page.getByRole("button", { name: "다시 하기" })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("onecard-end.png") });

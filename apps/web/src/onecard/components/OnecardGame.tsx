@@ -261,6 +261,7 @@ function RankTable({
             <td className="wrap-anywhere py-0.5 max-[359px]:py-0">
               {result.ranks[seat]}등 {name(seat)}
               {view.bankrupt.includes(seat) ? " (파산)" : ""}
+              {view.resigned === seat ? " (기권)" : ""}
             </td>
             <td className="text-right">{result.scores[seat]}</td>
           </tr>
@@ -661,11 +662,9 @@ export function OnecardGame({
   let status: string;
   if (result) {
     const rank = result.ranks[me] ?? n;
-    status = view.retired
-      ? `게임을 끝냈어요 — ${rank}등`
-      : rank === 1
-        ? "1등!"
-        : `${rank}등`;
+    if (view.resigned === me) status = "기권했어요.";
+    else if (view.retired) status = `게임을 끝냈어요 — ${rank}등`;
+    else status = rank === 1 ? "1등!" : `${rank}등`;
   } else if (view.phase === "reshuffle") status = "버린 더미를 섞는 중…";
   else if (view.finished.includes(me))
     status = `다 냈어요! ${view.finished.indexOf(me) + 1}등 · 남은 사람을 기다려요.`;
@@ -687,7 +686,7 @@ export function OnecardGame({
   const banner: Banner | null = ended
     ? {
         won: ended.result.ranks[me] === 1,
-        detail: `${ended.result.ranks[me]}등 · 남은 카드 ${ended.result.scores[me]}장`,
+        detail: `${view.resigned === me ? "기권" : `${ended.result.ranks[me]}등`} · 남은 카드 ${ended.result.scores[me]}장`,
       }
     : null;
   const outcome: Outcome | null = result

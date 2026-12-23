@@ -174,6 +174,8 @@ export function describeAction(action: Action): string {
       return `원카드! 청구 ${action.shouts.length}개`;
     case "retire":
       return "그만하기";
+    case "resign":
+      return "기권";
   }
 }
 
