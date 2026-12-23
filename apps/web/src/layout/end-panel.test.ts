@@ -27,18 +27,19 @@ const hearts = (width: number, height: number, left: boolean) => {
   });
 };
 
-/** 원카드 판 끝. 손패 일곱 장이 남은 채 졌거나(`left`), 다 낸 뒤 */
+/** 원카드 판 끝. 손패가 남은 채 졌거나(`left`), 다 낸 뒤 */
 const onecard = (
   width: number,
   height: number,
   players: number,
   left: boolean,
+  handCount = 7,
 ) => {
   const layout = computeLayout({
     width,
     height,
     playerCount: players,
-    handCount: 7,
+    handCount,
   });
   return endPanelPlace(layout, {
     top: layout.hud.y + layout.hud.h + layout.gutter,
@@ -82,6 +83,7 @@ describe("하트 판 끝 패널", () => {
 
 describe("원카드 판 끝 패널", () => {
   it.each([
+    [667, 375, 2, true],
     [740, 360, 2, true],
     [844, 390, 2, true],
     [932, 430, 2, false],
@@ -93,6 +95,15 @@ describe("원카드 판 끝 패널", () => {
   ])("%i×%i %i명: 남은 손패를 덮는가 %s", (width, height, players, onHand) => {
     expect(onecard(width, height, players, true).onHand).toBe(onHand);
   });
+
+  it.each([7, 14, 20])(
+    "가장 작은 세로 휴대폰에서 다섯 명이 %i장을 남기고 끝나도 손패 위에 순위표가 다 든다",
+    (hand) => {
+      const box = onecard(320, 568, 5, true, hand);
+      expect(box.onHand).toBe(false);
+      expect(box.height).toBeGreaterThanOrEqual(onecardEnd(5).low);
+    },
+  );
 
   it("보통 모양이 다 들지 않으면 손패 위에 촘촘한 모양으로 놓는다", () => {
     // 1024×600의 손패 위 자리는 339px. 보통 모양이 세 명은 들고 다섯 명은 들지 않는다

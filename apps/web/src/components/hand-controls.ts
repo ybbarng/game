@@ -147,6 +147,11 @@ export function useHandControls<C extends string = Card>() {
   };
 }
 
+/** 초점을 두고 Enter를 누르면 스스로 눌리는 것(단추, 링크, 펴고 접는 줄)인가 */
+const pressesItself = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  target.closest("button, a[href], summary") !== null;
+
 function handleKey<C extends string>(
   e: KeyboardEvent,
   s: HandControlsState<C>,
@@ -156,7 +161,7 @@ function handleKey<C extends string>(
     return;
   }
   const panel = s.stage?.querySelector(".panel-area");
-  if (panel && !(e.target instanceof HTMLButtonElement)) {
+  if (panel && !pressesItself(e.target)) {
     const press = (selector: string, index = 0) => {
       const button = panel.querySelectorAll<HTMLButtonElement>(
         `${selector}:not([disabled])`,

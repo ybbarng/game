@@ -324,7 +324,8 @@ function Pile({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || e.repeat) return;
+      // 판이 끝난 뒤의 Space는 초점을 둔 단추(「다시 하기」 등)의 것이다
+      if (e.code !== "Space" || e.repeat || overRef.current) return;
       e.preventDefault();
       press.current?.key(...seenAt(e.timeStamp));
     };

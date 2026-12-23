@@ -19,7 +19,7 @@ const settings = (game: string, players: number) => ({
 
 for (const players of [2, 3, 4, 5])
   test(
-    `나이롱뽕 ${players}명: 판 끝에 펴 보인 상대 손패와 뽕이 자리 판 밖으로 나가지 않는다`,
+    `나이롱뽕 ${players}명: 판 끝에 펴 보인 상대 손패와 뽕이 자리 판 옆으로 나가지 않는다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
       await prepareFast(page, settings("nyrongppong", players));
@@ -164,30 +164,34 @@ test(
   },
 );
 
-for (const players of [2, 3, 4, 5, 6, 7]) {
-  const openMighty = async (page: Page, phase: "roundEnd" | "gameOver") => {
-    await prepareFast(page);
-    await page.goto("/mighty?seed=7");
-    await page.getByRole("button", { name: /나홀로 마이티/ }).click();
-    await expect(
-      page.getByRole("button", { name: "설정", exact: true }),
-    ).toBeVisible();
-    const rules = presetRules(`standard${players}` as RulePresetId);
-    await resumeWith(page, "mighty", () => ({
+const openMighty = async (
+  page: Page,
+  players: number,
+  phase: "roundEnd" | "gameOver",
+) => {
+  await prepareFast(page);
+  await page.goto("/mighty?seed=7");
+  await page.getByRole("button", { name: /나홀로 마이티/ }).click();
+  await expect(
+    page.getByRole("button", { name: "설정", exact: true }),
+  ).toBeVisible();
+  const rules = presetRules(`standard${players}` as RulePresetId);
+  await resumeWith(page, "mighty", () => ({
+    rules,
+    ...playUntil(
+      mightyKit as unknown as AnyKit,
       rules,
-      ...playUntil(
-        mightyKit as unknown as AnyKit,
-        rules,
-        (view) => (view as { phase: string }).phase === phase,
-      ),
-    }));
-  };
+      (view) => (view as { phase: string }).phase === phase,
+    ),
+  }));
+};
 
+for (const players of [2, 3, 4, 5, 6, 7]) {
   test(
     `마이티 ${players}명: 작은 휴대폰에서 판 결과와 그만둔 뒤 결과가 굴리지 않고 다 보인다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
-      await openMighty(page, "roundEnd");
+      await openMighty(page, players, "roundEnd");
       const table = scoreTable(page);
       await expectAllLines(page, table, players, LOW_AND_SMALL, (size) =>
         info.outputPath(`mighty-${players}-round-${size}.png`),
@@ -206,7 +210,7 @@ for (const players of [2, 3, 4, 5, 6, 7]) {
     `마이티 ${players}명: 돈이 0이 된 사람이 생겨 끝난 결과도 작은 휴대폰에서 다 보인다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
-      await openMighty(page, "gameOver");
+      await openMighty(page, players, "gameOver");
       const table = scoreTable(page);
       await expect(table.getByText("(파산)").first()).toBeVisible();
       await expectAllLines(page, table, players, LOW_AND_SMALL, (size) =>
@@ -216,25 +220,86 @@ for (const players of [2, 3, 4, 5, 6, 7]) {
   );
 }
 
+const ranking = (page: Page) => page.getByRole("table", { name: "순위표" });
+
+/** 기권하면 바로 끝나고 모두의 순위가 나온다. 결과 띠가 사라진 뒤 순위표가 뜬다 */
+const openResignedOnecard = async (page: Page, players: number) => {
+  await prepareFast(page, settings("onecard", players));
+  await page.goto("/onecard?seed=7");
+  await page.getByRole("button", { name: /나홀로 원카드/ }).click();
+  await expect(page.locator("[data-seat]").first()).toBeVisible();
+  await resumeWith(page, "onecard", () => ({
+    log: [{ seat: 0, action: { type: "resign" } }],
+  }));
+  await expect(ranking(page)).toBeVisible();
+};
+
 for (const players of [2, 5])
   test(
-    `원카드 ${players}명: 눕힌 휴대폰과 낮은 PC 창에서 순위표가 굴리지 않고 다 보인다`,
+    `원카드 ${players}명: 작은 휴대폰과 낮은 PC 창에서 순위표가 굴리지 않고 다 보인다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
-      await prepareFast(page, settings("onecard", players));
-      await page.goto("/onecard?seed=7");
-      await page.getByRole("button", { name: /나홀로 원카드/ }).click();
-      await expect(page.locator("[data-seat]").first()).toBeVisible();
-      // 기권하면 바로 끝나고 모두의 순위가 나온다. 결과 띠가 사라진 뒤 순위표가 뜬다
-      await resumeWith(page, "onecard", () => ({
-        log: [{ seat: 0, action: { type: "resign" } }],
-      }));
+      await openResignedOnecard(page, players);
       await expectAllLines(
         page,
-        page.getByRole("table", { name: "순위표" }),
+        ranking(page),
         players,
-        [...LOW, [1024, 600]],
+        [...LOW_AND_SMALL, [1024, 600]],
         (size) => info.outputPath(`onecard-${players}-${size}.png`),
       );
     },
   );
+
+/** 그만둔 끝 화면을 연다 */
+const QUIT: Record<string, (page: Page) => Promise<void>> = {
+  하트: async (page) => {
+    await openHearts(page);
+    await quitFromSettings(page);
+  },
+  마이티: async (page) => {
+    await prepareFast(page);
+    await page.goto("/mighty?seed=7");
+    await page.getByRole("button", { name: /나홀로 마이티/ }).click();
+    await quitFromSettings(page);
+  },
+  원카드: (page) => openResignedOnecard(page, 2),
+};
+
+for (const [name, open] of Object.entries(QUIT))
+  test(`${name}: 끝 화면의 「게임 목록」에 초점을 두고 Enter를 누르면 게임 목록으로 간다`, {
+    tag: "@only-phone-portrait",
+  }, async ({ page }) => {
+    await open(page);
+    await page.getByRole("link", { name: "게임 목록" }).press("Enter");
+    await expect(page).toHaveURL("/");
+  });
+
+test("마이티: 「이번 판 분석」에 초점을 두고 Enter나 Space를 누르면 펴지고 접힌다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await openMighty(page, 5, "roundEnd");
+  const summary = page.getByText("이번 판 분석");
+  const analysis = page.getByRole("columnheader", { name: "점유율" });
+  await summary.press("Enter");
+  await expect(analysis).toBeVisible();
+  await summary.press("Space");
+  await expect(analysis).toBeHidden();
+  await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
+});
+
+test("원카드: 끝 화면에서 초점 없이 Enter를 누르면 새 판을 시작한다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await openResignedOnecard(page, 2);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press("Enter");
+  await expect(ranking(page)).toHaveCount(0);
+});
+
+test("원카드: 끝 화면의 「다시 하기」에 초점을 두고 Space를 누르면 새 판을 시작한다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await openResignedOnecard(page, 2);
+  await page.getByRole("button", { name: "다시 하기" }).press("Space");
+  await expect(ranking(page)).toHaveCount(0);
+});

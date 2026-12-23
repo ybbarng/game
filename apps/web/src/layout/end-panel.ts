@@ -14,7 +14,10 @@ export interface EndPanelNeed {
   low: number;
 }
 
-/** 하트. 손패가 남은 채 끝나는 것은 그만뒀을 때뿐이라 `low`에는 문 슛 줄을 넣지 않는다 */
+/**
+ * 하트. 손패가 남은 채 끝나는 것은 그만뒀을 때뿐이라 `low`에는 문 슛 줄을 넣지 않는다.
+ * `full`은 `LOW_PANEL`보다 작아, 모양은 300px 경계에서 먼저 바뀐다
+ */
 export const HEARTS_END: EndPanelNeed = { full: 265, low: 205 };
 
 export const onecardEnd = (players: number): EndPanelNeed => ({
@@ -22,7 +25,10 @@ export const onecardEnd = (players: number): EndPanelNeed => ({
   low: 185 + 20 * players,
 });
 
-/** 마이티 보통 모양. 점수가 나온 판 끝에는 손패가 늘 비어 촘촘한 높이는 따지지 않는다 */
+/**
+ * 마이티 보통 모양. 점수가 나온 판 끝에는 손패가 늘 비어 촘촘한 높이는 따지지 않는다.
+ * 파산이 없는 두 명은 `LOW_PANEL`보다 작아, 모양은 300px 경계에서 먼저 바뀐다
+ */
 export const mightyEndFull = (players: number, bankrupt: boolean): number =>
   244 + 24 * players + (bankrupt ? 32 : 0);
 
