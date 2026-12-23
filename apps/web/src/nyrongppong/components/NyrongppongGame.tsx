@@ -28,11 +28,7 @@ import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import { HwatuDeck } from "@/hwatu/components/HwatuLayout";
-import {
-  HwatuPlateHead,
-  hwatuPlateClass,
-  hwatuPlateHeadH,
-} from "@/hwatu/components/HwatuPlate";
+import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   at,
   HWATU_PRIMARY,
@@ -44,6 +40,12 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import {
+  type PlateText,
+  plateHeadH,
+  plateInset,
+  platePlan,
+} from "@/hwatu/plate-plan";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
@@ -198,19 +200,24 @@ function SeatPlate({
   const turn =
     (view.phase === "draw" || view.phase === "discard") && view.turn === seat;
   const revealed = mine ? undefined : view.result?.hands[seat];
-  // 이름·선·장수·합계가 한 줄에 드는 폭
-  const narrow = rect.w < 170;
+  const text: PlateText = {
+    name,
+    dealer: view.dealer === seat,
+    marks: [],
+    count: mine ? undefined : (view.handCounts[seat] ?? 0),
+    score: `${view.totals[seat] ?? 0}점`,
+  };
+  const plan = platePlan(rect.w, text);
   // 뽕 묶음 카드: 이름·장수 글과 위아래 여백을 뺀 높이에 맞춘다
   const card = Math.floor(
     Math.max(
       13,
-      Math.min(30, cardWidth(HWATU_SHAPE, rect.h - hwatuPlateHeadH(narrow))),
+      Math.min(30, cardWidth(HWATU_SHAPE, rect.h - plateHeadH(plan))),
     ),
   );
   const melds = view.melds[seat] ?? [];
-  const gap = narrow ? 4 : 6;
-  // 테두리와 좌우 여백을 뺀 안쪽 폭
-  const step = rowStep(rect.w - (narrow ? 14 : 18), card, gap, [
+  const gap = plan.rows === 1 ? 6 : 4;
+  const step = rowStep(rect.w - plateInset(plan.rows), card, gap, [
     revealed?.length ?? 0,
     ...melds.map((m) => m.length),
   ]);
@@ -219,18 +226,16 @@ function SeatPlate({
       rect={rect}
       active={turn}
       label={mine ? "내 자리" : `${name} 자리`}
-      className={hwatuPlateClass(narrow)}
+      className={hwatuPlateClass(plan)}
     >
       <HwatuPlateHead
-        narrow={narrow}
+        plan={plan}
+        text={text}
         seat={seat}
         dataSeat={!mine}
         turn={turn}
-        name={name}
-        dealer={view.dealer === seat}
         dealerClass="bg-rose-600"
-        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
-        score={`${view.totals[seat] ?? 0}점`}
+        score={text.score}
       />
       <div className="flex min-h-0 items-end" style={{ gap }}>
         {revealed && revealed.length > 0 && (

@@ -96,7 +96,7 @@ export function hwatuLayout(
   const plates = [...layout.seats.slice(1).map((s) => s.plate), layout.myPlate];
   const platH = Math.min(...plates.map((p) => p.h));
   const platW = Math.min(...plates.map((p) => p.w));
-  // 자리 판: 이름 줄(약 20px)·묶음 이름(14px)·위아래 여백을 빼고 남는 높이에, 네 묶음이 한 줄로 들어가게
+  // 자리 판: 글과 여백(38px, `plateHeadH`)·묶음 이름(16px)을 빼고 남는 높이에, 네 묶음이 한 줄로 들어가게
   const captured = Math.floor(
     clamp(
       Math.min(cardWidth(HWATU_SHAPE, platH - 54), (platW - 40) / 4),
@@ -136,27 +136,6 @@ export function handStepFor(layout: HwatuLayout, count: number): number {
     hand.card.w * 0.3,
     Math.min(hand.card.w * 1.06, (avail - hand.card.w) / (count - 1)),
   );
-}
-
-/**
- * 먹은 패 네 묶음을 폭 `fit` 안 한 줄에 놓는 카드 폭·겹침 간격·묶음 사이. 카드가 많으면 더 겹치고, 그래도 넘치면
- * 묶음 글과 사이를 좁히고(`tight`), 마지막으로 카드를 줄인다. 카드 `count`장이 네 묶음에 모두 있다고 본다
- */
-export function capturedFit(fit: number, width: number, count: number) {
-  const extra = Math.max(1, count - 4);
-  const step = (fit - 4 * width - 3 * 8) / extra;
-  if (fit >= 100 && step >= 2)
-    return { tight: false, gap: 8, width, step: Math.min(width * 0.4, step) };
-  // 「열끗」 글이 카드 한 장보다 넓어 6px을 남긴다
-  const room = fit - 3 * 4 - 6;
-  const w = Math.max(10, Math.min(width, Math.floor((room - extra) / 4)));
-  const left = (room - 4 * w) / extra;
-  return {
-    tight: true,
-    gap: 4,
-    width: w,
-    step: Math.max(0.5, Math.min(w * 0.4, left)),
-  };
 }
 
 /**

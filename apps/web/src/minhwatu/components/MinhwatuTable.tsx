@@ -38,11 +38,7 @@ import {
   HwatuDeck,
   HwatuFloor,
 } from "@/hwatu/components/HwatuLayout";
-import {
-  HwatuPlateHead,
-  hwatuPlateClass,
-  PlateMark,
-} from "@/hwatu/components/HwatuPlate";
+import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   at,
   HWATU_PRIMARY,
@@ -54,6 +50,12 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import {
+  type PlateText,
+  plateCardWidth,
+  plateInset,
+  platePlan,
+} from "@/hwatu/plate-plan";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
@@ -177,40 +179,36 @@ function SeatPlate({
   const turn =
     (view.phase === "play" || view.phase === "pick") && view.turn === seat;
   const ids = view.captured[seat] ?? [];
-  const yaks = yaksOf(ids, view.rules).map((y) => (
-    <PlateMark key={y.id} className="bg-amber-300 font-bold text-black">
-      {YAK_NAMES[y.id]}
-    </PlateMark>
-  ));
-  // 이름·선·장수·약 셋·점수가 한 줄에 드는 폭
-  const narrow = rect.w < 240;
-  // 넷이 하는 휴대폰의 판은 이름 줄에 약이 들 자리가 없다. 먹은 패가 작아 셋째 줄이 남는다
-  const third = rect.w < 124;
+  const points = sumPoints(ids);
+  const text: PlateText = {
+    name,
+    dealer: view.dealer === seat,
+    marks: yaksOf(ids, view.rules).map((y) => YAK_NAMES[y.id]),
+    count: mine ? undefined : (view.handCounts[seat] ?? 0),
+    score: `${points}점`,
+  };
+  const plan = platePlan(rect.w, text);
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={mine ? "내 먹은 패" : `${name} 자리`}
-      className={hwatuPlateClass(narrow)}
+      className={hwatuPlateClass(plan)}
     >
       <HwatuPlateHead
-        narrow={narrow}
+        plan={plan}
+        text={text}
         seat={seat}
         turn={turn}
-        name={name}
-        dealer={view.dealer === seat}
-        marks={third ? null : yaks.slice(0, 2)}
-        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
-        countMarks={third ? null : yaks.slice(2)}
-        extraMarks={third && yaks.length > 0 && yaks}
-        score={<span data-points={sumPoints(ids)}>{sumPoints(ids)}점</span>}
+        markClass="bg-amber-300 font-bold text-black"
+        score={<span data-points={points}>{text.score}</span>}
       />
       <HwatuCaptured
         piCount="cards"
         ids={ids}
-        width={layout.captured}
+        width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
-        fitWidth={rect.w - 16}
+        fitWidth={rect.w - plateInset(plan.rows)}
       />
     </SeatPlateFrame>
   );

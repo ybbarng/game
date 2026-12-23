@@ -4,13 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 import { fanSlot, type Rect, rectsOverlap } from "@/layout/compute-layout";
 
-import {
-  capturedFit,
-  endBoxRect,
-  handStepFor,
-  hwatuLayout,
-  rowStep,
-} from "./table-layout";
+import { endBoxRect, handStepFor, hwatuLayout, rowStep } from "./table-layout";
 
 describe("나이롱뽕 자리 판의 카드 줄", () => {
   // 안쪽 폭과 카드 폭: 넷이 하는 320px·390px·412px 휴대폰
@@ -32,26 +26,6 @@ describe("나이롱뽕 자리 판의 카드 줄", () => {
 
   it("넉넉하면 8px씩만 겹친다", () => {
     expect(rowStep(280, 20, 6, [3, 3])).toBe(12);
-  });
-});
-
-describe("먹은 패 네 묶음", () => {
-  // 안쪽 폭: 넷이 하는 320px 휴대폰 80, 셋이 하는 320px 110, 둘이 하는 휴대폰 288
-  it.each([80, 103, 110, 288])("%ipx 안에 스물네 장까지 들어간다", (fit) => {
-    for (let count = 4; count <= 24; count++) {
-      const c = capturedFit(fit, 20, count);
-      const used = 4 * c.width + 3 * c.gap + (count - 4) * c.step;
-      expect(used, `${count}장`).toBeLessThanOrEqual(fit);
-    }
-  });
-
-  it("넉넉하면 카드를 줄이지 않고 폭의 40%씩 겹쳐 놓는다", () => {
-    expect(capturedFit(288, 20, 8)).toEqual({
-      tight: false,
-      gap: 8,
-      width: 20,
-      step: 8,
-    });
   });
 });
 

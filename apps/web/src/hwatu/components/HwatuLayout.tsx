@@ -3,7 +3,7 @@
 import { groupByMonth, sortCards, splitCaptured } from "@game/hwatu";
 
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
-import { capturedFit } from "@/hwatu/table-layout";
+import { capturedFit } from "@/hwatu/plate-plan";
 import { cn } from "@/lib/cn";
 
 import { HwatuCardView } from "./HwatuCard";
@@ -212,11 +212,6 @@ export function HwatuCaptured({
   fitWidth?: number;
 }) {
   const split = splitCaptured(ids);
-  const fit =
-    fitWidth === undefined ? null : capturedFit(fitWidth, maxWidth, ids.length);
-  const tight = fit?.tight ?? false;
-  const width = fit?.width ?? maxWidth;
-  const step = fit?.step ?? null;
   const groups = [
     { key: "광", cards: split.gwang, count: split.gwang.length },
     { key: "열끗", cards: split.animal, count: split.animal.length },
@@ -227,15 +222,29 @@ export function HwatuCaptured({
       count: piCount === "value" ? split.piCount : split.pi.length,
     },
   ];
+  const fit =
+    fitWidth === undefined
+      ? null
+      : capturedFit(
+          fitWidth,
+          maxWidth,
+          groups.map((g) => ({
+            cards: g.cards.length,
+            label: `${g.key} ${g.count}`,
+          })),
+        );
+  const tight = fit?.tight ?? false;
+  const width = fit?.width ?? maxWidth;
+  const step = fit?.step ?? null;
   return (
     <section
       aria-label={`${label} 먹은 패`}
       data-flip-zone="captured"
       className={cn(
         "flex items-end",
-        tight ? "gap-1" : "gap-2",
         step === null ? "flex-wrap" : "flex-nowrap",
       )}
+      style={{ gap: fit?.gap ?? 8 }}
     >
       {groups.map((g) => (
         <div

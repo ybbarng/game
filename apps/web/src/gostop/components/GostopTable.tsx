@@ -39,11 +39,7 @@ import {
   HwatuFloor,
   HwatuHand,
 } from "@/hwatu/components/HwatuLayout";
-import {
-  HwatuPlateHead,
-  hwatuPlateClass,
-  PlateMark,
-} from "@/hwatu/components/HwatuPlate";
+import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
   at,
   HWATU_PRIMARY,
@@ -55,6 +51,13 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import {
+  type PlateText,
+  plateCardWidth,
+  plateInset,
+  platePlan,
+  REVEALED,
+} from "@/hwatu/plate-plan";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
@@ -99,53 +102,62 @@ function SeatPlate({
 }) {
   const turn = view.phase === "play" && view.turn === seat;
   const go = view.goCount[seat] ?? 0;
-  const marks = [
-    view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
-    view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
-  ].flatMap((t) => (t ? [<PlateMark key={t}>{t}</PlateMark>] : []));
   const revealed = mine ? [] : (view.revealed[seat] ?? []);
-  // 이름·선·3고·흔들·뻑·장수·흔든 패·점수가 한 줄에 드는 폭
-  const narrow = rect.w < 400;
-  // 셋이 하는 320px 휴대폰(126px)은 흔들기와 뻑이 함께 붙으면 장수 줄에 들지 않는다. 셋째 줄만큼 먹은 패를 줄인다
-  const third = rect.w < 140 && marks.length > 1;
+  const lead = `${view.liveScores[seat] ?? 0}점`;
+  const text: PlateText = {
+    name,
+    dealer: view.dealer === seat,
+    marks: [
+      go > 0 ? `${go}고` : null,
+      view.shakes[seat] ? `흔들 ${view.shakes[seat]}` : null,
+      view.ppeok[seat] ? `뻑 ${view.ppeok[seat]}` : null,
+    ].filter((t) => t !== null),
+    count: mine ? undefined : (view.handCounts[seat] ?? 0),
+    lead,
+    score: `합 ${view.scores[seat] ?? 0}`,
+    revealed: revealed.length,
+  };
+  const plan = platePlan(rect.w, text);
   return (
     <SeatPlateFrame
       rect={rect}
       active={turn}
       label={`${name} 자리`}
-      className={hwatuPlateClass(narrow)}
+      className={hwatuPlateClass(plan)}
     >
       <HwatuPlateHead
-        narrow={narrow}
+        plan={plan}
+        text={text}
         seat={seat}
         turn={turn}
-        name={name}
-        dealer={view.dealer === seat}
-        marks={go > 0 && <PlateMark>{go}고</PlateMark>}
-        count={mine ? undefined : (view.handCounts[seat] ?? 0)}
-        countMarks={third ? null : marks}
-        extraMarks={third && marks}
         revealed={
           revealed.length > 0 && (
-            <span className="flex shrink-0 -space-x-1" data-revealed={seat}>
-              {revealed.map((id) => (
-                <HwatuCardView key={id} id={id} width={14} />
+            <span className="flex shrink-0" data-revealed={seat}>
+              {revealed.map((id, i) => (
+                <HwatuCardView
+                  key={id}
+                  id={id}
+                  width={REVEALED.width}
+                  {...(i > 0
+                    ? { style: { marginLeft: REVEALED.step - REVEALED.width } }
+                    : {})}
+                />
               ))}
             </span>
           )
         }
         lead={
           <b data-live-score={seat} className="text-amber-200">
-            {view.liveScores[seat] ?? 0}점
+            {lead}
           </b>
         }
-        score={<>합 {view.scores[seat] ?? 0}</>}
+        score={text.score}
       />
       <HwatuCaptured
         ids={view.captured[seat] ?? []}
-        width={third ? Math.max(12, layout.captured - 8) : layout.captured}
+        width={Math.min(layout.captured, plateCardWidth(rect.h, plan))}
         label={name}
-        fitWidth={rect.w - 16}
+        fitWidth={rect.w - plateInset(plan.rows)}
       />
     </SeatPlateFrame>
   );
