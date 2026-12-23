@@ -44,7 +44,8 @@ export interface PlayerView {
 
 /**
  * 게임을 중간에 끝냈나(`retire`). 끝낼 점수에 닿은 사람이 없는데 게임이 끝났으면 그렇다.
- * 화면에 칸을 새로 두면 옛 판과 새 판이 한 방에서 만날 때 판 끝 검증이 어긋나, 있는 값에서 셈한다
+ * 있는 값으로 알 수 있어 화면에 칸을 더하지 않는다. 늘 싣는 칸을 더하면 배포 직후 예전 탭과 새 탭이 한 방에서 만날 때
+ * 판 끝 검증(받은 화면과 다시 계산한 화면이 글자까지 같은지)이 어긋난다
  */
 export function quitMidway(view: PlayerView): boolean {
   return (

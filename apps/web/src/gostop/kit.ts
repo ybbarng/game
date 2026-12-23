@@ -199,7 +199,8 @@ export const gostopKit: GostopKit = {
         value: `${score}점`,
       })),
     }),
-    // 엔진의 이름은 「그만두기」다. 화면 단추·다른 게임과 같은 말로 적는다(엔진 소스는 컴퓨터 세기 기록과 묶여 있어 두고)
+    // 엔진은 「그만두기」라고 적는다. 엔진 소스를 고치면 컴퓨터 세기 기록을 다시 재야 해서, 여기서 화면 단추·다른 게임과
+    // 같은 「그만하기」로 바꾼다
     describe: (action) =>
       (action as Action).type === "retire"
         ? "그만하기"
