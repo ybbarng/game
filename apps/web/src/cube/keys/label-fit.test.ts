@@ -22,7 +22,7 @@ describe("키 그림 칸 글의 크기", () => {
     expect(cqw("R")).toBeGreaterThan(cqw("Rw"));
     expect(cqw("Rw")).toBeGreaterThan(cqw("Rw'"));
     expect(fitFontSize(shortLabel("undo"), 10)).toBe(
-      "clamp(8px, 25.0cqw, 10px)",
+      "clamp(8px, 22.5cqw, 10px)",
     );
   });
 });

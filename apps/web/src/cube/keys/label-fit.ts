@@ -22,9 +22,9 @@ export function widestWord(label: string): number {
 }
 
 /**
- * 칸(`container-type: inline-size`) 안 글자 크기. `max`(px)에서 시작해 가장 긴 낱말이 칸에 들어가게 줄이고,
- * 읽을 수 있게 8px 아래로는 줄이지 않는다
+ * 칸(`container-type: inline-size`) 안 글자 크기. `max`(px)에서 시작해 가장 긴 낱말이 칸 너비의 90%에 들어가게 줄이고
+ * (글꼴이 더 넓은 기기의 몫을 남긴다), 읽을 수 있게 8px 아래로는 줄이지 않는다
  */
 export function fitFontSize(label: string, max: number): string {
-  return `clamp(8px, ${(100 / widestWord(label)).toFixed(1)}cqw, ${max}px)`;
+  return `clamp(8px, ${(90 / widestWord(label)).toFixed(1)}cqw, ${max}px)`;
 }
