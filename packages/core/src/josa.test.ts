@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { copula, josaOf, obj, ro, subj, topic, wa } from "./josa";
+import {
+  copula,
+  josaOf,
+  na,
+  obj,
+  pastCopula,
+  ra,
+  ro,
+  subj,
+  topic,
+  wa,
+} from "./josa";
 
 describe("조사 고르기", () => {
   it("한글은 끝 글자 받침으로 고른다", () => {
@@ -12,6 +23,19 @@ describe("조사 고르기", () => {
     expect(copula("윷")).toBe("윷이에요");
     expect(wa("퀸")).toBe("퀸과");
     expect(wa("D4")).toBe("D4와");
+  });
+
+  it("「이나」·「이라」·「이었어요」도 받침으로 고른다", () => {
+    expect([na("민준"), na("지호"), na("C9")]).toEqual([
+      "민준이나",
+      "지호나",
+      "C9나",
+    ]);
+    expect([ra("벌점 3"), ra("벌점 12")]).toEqual(["벌점 3이라", "벌점 12라"]);
+    expect([pastCopula("하준"), pastCopula("지우")]).toEqual([
+      "하준이었어요",
+      "지우였어요",
+    ]);
   });
 
   it("「나」는 「내가」로 쓴다", () => {

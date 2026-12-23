@@ -66,6 +66,6 @@ it("단원 21개 모두, 불러오고 제목을 읽는 동안에는 쪽을 만�
   work.loading = true;
   for (const l of GALAXY_LESSONS) expect(l.steps.length).toBeGreaterThan(0);
   expect(work.built).toEqual(ids);
-  // 위의 「만든 함수」 검사가 문제·설명을 따로 둔 단원 파일 열 개를 모두 보는지
-  expect(new Set([...work.writers].map((w) => w.split(" ")[0])).size).toBe(10);
+  // 위의 「만든 함수」 검사가 문제·설명을 따로 둔 단원 파일 열 개와 별 견주기 풀이가 있는 `tutorial.ts`를 모두 보는지
+  expect(new Set([...work.writers].map((w) => w.split(" ")[0])).size).toBe(11);
 });
