@@ -364,7 +364,8 @@ export function GameTable({
     playCard(card);
   };
 
-  const trick = shownTrick ?? view.trick;
+  // 트릭 도중에 그만둔 게임은 엔진에 낸 카드가 남아 있다. 결과 패널 자리이니 판에서 치운다
+  const trick = shownTrick ?? (view.phase === "gameOver" ? null : view.trick);
   // 카드 툴팁은 카드를 낼 때만, 혼자 할 때만 보여 준다(원작도 네트워크 게임에서는 끈다).
   const tipCard =
     cardTipOn && !network && view.phase === "play"
