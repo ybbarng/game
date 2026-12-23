@@ -126,6 +126,15 @@ export interface IncidentNotice {
   pending?: boolean;
 }
 
+/** 입장 요청 하나: 보낸 연결과 `join` 메시지의 값 */
+type JoinRequest = [
+  peerId: string,
+  name: string,
+  proof: string | null,
+  commitHash: string,
+  nonce: string | null,
+];
+
 interface GuestSeat {
   peerId: string | null;
   token: string;
@@ -1513,13 +1522,22 @@ export class HostRoom<
     };
   }
 
-  private async onJoin(
-    peerId: string,
-    name: string,
-    proof: string | null,
-    commitHash: string,
-    nonce: string | null,
-  ): Promise<void> {
+  /**
+   * 입장 요청. 토큰을 견주거나 서명하는 사이 자리가 바뀌면(한 판 더, 내보내기) 처음부터 다시 본다. 입장은 하나씩
+   * 처리해 그사이 자리가 늘지 않고, 한 판 더는 게임이 끝나야 다시 누를 수 있어 되풀이는 끝난다
+   */
+  private async onJoin(...request: JoinRequest): Promise<void> {
+    while (!(await this.answerJoin(...request)));
+  }
+
+  /** 입장 요청에 답한다. 기다리는 사이 자리가 바뀌어 다시 봐야 하면 false */
+  private async answerJoin(
+    ...[peerId, name, proof, commitHash, nonce]: JoinRequest
+  ): Promise<boolean> {
+    const game = this.gameNo;
+    const kicks = this.kickedTokens.size;
+    const changed = () =>
+      this.gameNo !== game || this.kickedTokens.size !== kicks;
     const me = this.transport.selfId;
     const matches = async (token: string) =>
       proof !== null && (await tokenProof(token, me)) === proof;
@@ -1528,26 +1546,27 @@ export class HostRoom<
       if (await matches(token)) kickedToken = true;
     if (this.kickedPeers.has(peerId) || kickedToken) {
       this.send({ t: "kicked" }, peerId);
-      return;
+      return true;
     }
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않는다(gone 설명)
-    if (this.gone.has(peerId)) return;
+    if (this.gone.has(peerId)) return true;
     // 이미 앉은 연결이 다시 요청하면 새 자리를 주지 않고 같은 자리를 다시 알린다(한 연결로 여러 자리).
     const already = this.seatOf(peerId);
     if (already !== null) {
       const guest = this.guests.get(already);
-      if (guest)
-        this.send(
-          await this.welcome(peerId, already, guest.token, nonce),
-          peerId,
-        );
-      return;
+      if (!guest) return true;
+      const welcome = await this.welcome(peerId, already, guest.token, nonce);
+      if (changed()) return false;
+      if (this.guests.get(already) === guest) this.send(welcome, peerId);
+      return true;
     }
     // 재접속: 토큰 증명이 맞으면 같은 자리로 돌려보낸다.
     for (const [seat, guest] of this.guests) {
       if (await matches(guest.token)) {
         const welcome = await this.welcome(peerId, seat, guest.token, nonce);
-        if (this.gone.has(peerId)) return;
+        if (this.gone.has(peerId)) return true;
+        // 서명하는 사이 지워진 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다.
+        if (changed() || this.guests.get(seat) !== guest) return false;
         // 여기부터 지금 화면까지 기다리지 않고 한 번에 보낸다. 자리의 연결을 먼저 채우면, 서명하는 사이에 생긴 더미
         // 요청이나 화면이 끊긴 동안 놓친 카드 열쇠보다 먼저 닿아 정직한 방장이 미리 보기로 짚인다.
         guest.peerId = peerId;
@@ -1599,12 +1618,14 @@ export class HostRoom<
         }
         this.updateVote();
         this.broadcastLobby();
-        return;
+        return true;
       }
     }
+    // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
+    if (changed()) return false;
     if (this.match) {
       this.send({ t: "full" }, peerId);
-      return;
+      return true;
     }
     const free = Array.from(
       { length: this.kit.playerCount(this.rules) },
@@ -1612,20 +1633,24 @@ export class HostRoom<
     ).find((s) => s !== 0 && !this.guests.has(s));
     if (free === undefined) {
       this.send({ t: "full" }, peerId);
-      return;
+      return true;
     }
-    if (this.gone.has(peerId)) return;
+    if (this.gone.has(peerId)) return true;
     const newToken = randomId(24);
-    this.guests.set(free, {
+    const guest: GuestSeat = {
       peerId,
       token: newToken,
       commit: commitHash,
       secret: null,
       standInTimer: null,
-    });
+    };
+    this.guests.set(free, guest);
     this.names.set(free, name.trim().slice(0, 12) || "손님");
-    this.send(await this.welcome(peerId, free, newToken, nonce), peerId);
+    const welcome = await this.welcome(peerId, free, newToken, nonce);
+    // 서명하는 사이 내보냈거나 나갔으면 환영하지 않는다(내보냈다는 말은 이미 했다).
+    if (this.guests.get(free) === guest) this.send(welcome, peerId);
     this.broadcastLobby();
+    return true;
   }
 
   private onPeerLeave(peerId: string): void {
