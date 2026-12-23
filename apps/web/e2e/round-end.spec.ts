@@ -1,4 +1,5 @@
 import { presetRules, type RulePresetId } from "@game/mighty-engine";
+import { STANDARD_ONECARD_RULES } from "@game/onecard-engine";
 
 import { mightyKit } from "../src/game/mighty-kit";
 import { heartsKit } from "../src/hearts/kit";
@@ -287,13 +288,21 @@ test("마이티: 「이번 판 분석」에 초점을 두고 Enter나 Space를 �
   await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
 });
 
+/** 새 판이 떴다: 순위표가 없고 새로 받은 손패가 있다(「처음으로」로 나가면 손패가 없다) */
+const expectNewOnecard = async (page: Page) => {
+  await expect(ranking(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "내 손패" }).locator("[data-card]"),
+  ).toHaveCount(STANDARD_ONECARD_RULES.handSize);
+};
+
 test("원카드: 끝 화면에서 초점 없이 Enter를 누르면 새 판을 시작한다", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
   await openResignedOnecard(page, 2);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("Enter");
-  await expect(ranking(page)).toHaveCount(0);
+  await expectNewOnecard(page);
 });
 
 test("원카드: 끝 화면의 「다시 하기」에 초점을 두고 Space를 누르면 새 판을 시작한다", {
@@ -301,5 +310,5 @@ test("원카드: 끝 화면의 「다시 하기」에 초점을 두고 Space를 
 }, async ({ page }) => {
   await openResignedOnecard(page, 2);
   await page.getByRole("button", { name: "다시 하기" }).press("Space");
-  await expect(ranking(page)).toHaveCount(0);
+  await expectNewOnecard(page);
 });

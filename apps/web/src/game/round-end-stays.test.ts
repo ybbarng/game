@@ -23,9 +23,12 @@ type AnyBot = KitBot<any, any>;
 /** 첫 판이 끝난 화면 */
 function roundEndView(kit: AnyKit, rules: unknown, bot: AnyBot) {
   const match = new LocalMatch({ kit, rules, seed: 41, bot });
-  for (let i = 0; match.current().phase !== "roundEnd"; i++)
+  // 내가 하는 행동은 한 판에 많아야 스무 번 남짓이다. 판이 끝나지 않으면 끝없이 도는 대신 실패한다
+  for (let i = 0; i < 60; i++) {
+    if (match.current().phase === "roundEnd") return match.current();
     match.submit(bot.decide(match.current(), { seed: i }));
-  return match.current();
+  }
+  throw new Error("첫 판이 끝나지 않았다");
 }
 
 /** 화면만 보내 주는 온라인 대국. `send`로 다음 장면을 보낸다 */
