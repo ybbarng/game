@@ -111,7 +111,7 @@ export async function pauseClock(page: Page): Promise<void> {
 }
 
 /**
- * 컴퓨터와 대결(`/cube/vs`): 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력이 준비될 때까지 조금씩 감는다. 그 뒤로도 감을
+ * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력이 준비될 때까지 조금씩 감는다. 그 뒤로도 감을
  * 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다
  */
 export async function startRacePaused(page: Page): Promise<void> {
