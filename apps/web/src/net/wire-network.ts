@@ -10,6 +10,7 @@ type Frame =
   | { w: "inline"; data: string }
   | { w: "offer"; id: number }
   | { w: "accept"; id: number }
+  | { w: "reject"; id: number }
   | { w: "bulk"; data: string };
 
 /**
@@ -20,20 +21,46 @@ type Frame =
 export class WireNetwork extends MemoryNetwork {
   private accepting = true;
   private readonly offered: (() => void)[] = [];
+  private failing = 0;
+  /** 실패시킨 큰 메시지 수 */
+  failed = 0;
+  /** 살아 있는 연결을 닫은 횟수 */
+  cuts = 0;
+  /** 보내기 줄이 쓰는 시계 */
+  readonly clock = new ManualClock();
 
   override join(selfId?: string): Transport {
     const wire = super.join(selfId);
-    const room = wireRoom(wire, (accept) => {
-      if (this.accepting) accept();
-      else this.offered.push(accept);
-    });
+    const room = wireRoom(
+      wire,
+      (accept, reject) => {
+        if (this.failing > 0) {
+          this.failing--;
+          this.failed++;
+          reject();
+        } else if (this.accepting) accept();
+        else this.offered.push(accept);
+      },
+      (peerId) => {
+        // 한 쌍만 끊는 길은 없어, 참가자 쪽을 방에서 끊었다 잇는다
+        const guest = wire.selfId === "host" ? peerId : wire.selfId;
+        this.cuts++;
+        this.disconnect(guest);
+        queueMicrotask(() => queueMicrotask(() => this.reconnect(guest)));
+      },
+    );
     // 메모리 망에는 연결 인증서가 없다
     const { fingerprints: _, ...transport } = roomTransport(
       room,
       wire.selfId,
-      new ManualClock(),
+      this.clock,
     );
     return transport;
+  }
+
+  /** 앞으로 보내는 큰 메시지 `count`개가 닿지 못하고 실패한다(연결은 살아 있다) */
+  failBig(count: number): void {
+    this.failing = count;
   }
 
   /** 큰 메시지의 승낙을 늦춘다(느린 연결). `count`는 기다리는 큰 메시지 수, `release`를 부르면 승낙한다 */
@@ -51,8 +78,10 @@ export class WireNetwork extends MemoryNetwork {
 
 function wireRoom(
   wire: Transport,
-  onOffer: (accept: () => void) => void,
+  onOffer: (accept: () => void, reject: () => void) => void,
+  onClose: (peerId: string) => void,
 ): WireRoom {
+  const present = new Set<string>();
   let nextId = 0;
   const offers = new Map<
     number,
@@ -87,7 +116,13 @@ function wireRoom(
   };
   const room = {
     makeAction: () => action,
-    getPeers: () => ({}),
+    getPeers: () =>
+      Object.fromEntries(
+        [...present].map((id) => [
+          id,
+          { connectionState: "connected", close: () => onClose(id) },
+        ]),
+      ),
     leave: async () => wire.leave(),
     onPeerJoin: null,
     onPeerLeave: null,
@@ -95,16 +130,25 @@ function wireRoom(
   wire.onMessage((message, from) => {
     const frame = message as Frame;
     if (frame.w === "offer")
-      onOffer(() => wire.send({ w: "accept", id: frame.id }, from));
+      onOffer(
+        () => wire.send({ w: "accept", id: frame.id }, from),
+        () => wire.send({ w: "reject", id: frame.id }, from),
+      );
     else if (frame.w === "accept") offers.get(frame.id)?.accept();
+    else if (frame.w === "reject")
+      offers.get(frame.id)?.fail(new Error("보내지 못함"));
     else {
       const { data } = frame;
       // trystero는 받은 것을 한 박자 뒤에 넘긴다
       queueMicrotask(() => action.onMessage?.(data, { peerId: from }));
     }
   });
-  wire.onPeerJoin((id) => room.onPeerJoin?.(id));
+  wire.onPeerJoin((id) => {
+    present.add(id);
+    room.onPeerJoin?.(id);
+  });
   wire.onPeerLeave((id) => {
+    present.delete(id);
     for (const offer of offers.values())
       if (offer.target === id) offer.fail(new Error("상대가 떠남"));
     room.onPeerLeave?.(id);

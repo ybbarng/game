@@ -15,6 +15,8 @@ export interface SendQueueOptions {
     peerId: string,
     options: { signal: AbortSignal; onProgress: () => void },
   ): Promise<void>;
+  /** 한 통을 보내지 못했다. 여기서 `drop`을 부르면 그 상대의 남은 것도 버리고, 부르지 않으면 다음 것을 보낸다 */
+  onFail?(peerId: string): void;
 }
 
 interface Lane {
@@ -67,29 +69,32 @@ export class SendQueue {
     for (;;) {
       const data = line.waiting.shift();
       if (data === undefined) break;
-      await this.deliver(peerId, data, (stop) => {
+      const sent = await this.deliver(peerId, data, (stop) => {
         line.stop = stop;
       });
+      // 떠난 상대의 버린 줄에서 끝난 것은 실패로 알리지 않는다
+      const current = [...(this.peers.get(peerId)?.values() ?? [])];
+      if (!sent && current.includes(line)) this.options.onFail?.(peerId);
     }
     line.stop = null;
   }
 
-  /** 다 보냈거나, 보내지 못했거나, 나아가지 않아 포기하면 풀린다 */
+  /** 다 보냈으면 true로, 보내지 못했거나 나아가지 않아 포기하면 false로 풀린다 */
   private deliver(
     peerId: string,
     data: string,
     onStart: (stop: () => void) => void,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       const controller = new AbortController();
       const { clock } = this.options;
       let cancel = () => {};
-      const finish = () => {
+      const finish = (sent: boolean) => {
         cancel();
-        resolve();
+        resolve(sent);
       };
       const stop = () => {
-        finish();
+        finish(false);
         controller.abort();
       };
       const watch = () => {
@@ -103,7 +108,10 @@ export class SendQueue {
           signal: controller.signal,
           onProgress: watch,
         })
-        .then(finish, finish);
+        .then(
+          () => finish(true),
+          () => finish(false),
+        );
     });
   }
 }

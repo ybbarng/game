@@ -518,6 +518,8 @@ export function withLatency(
       meter.stop();
       inner.leave();
     },
+    onSendFailed: (handler) => inner.onSendFailed?.(handler),
+    cut: (peerId) => inner.cut?.(peerId),
     ...(inner.fingerprints
       ? {
           fingerprints: (peer: string) =>

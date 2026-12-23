@@ -22,7 +22,8 @@ interface View {
   decision: unknown;
 }
 
-it("놓친 메시지 묶음이 늦게 가도, 그 뒤에 연 더미 요청이 앞지르지 않아 정직한 방장을 짚지 않는다", async () => {
+/** 참가자가 끊긴 사이 방장이 카드 열쇠를 보내고, 더미를 열기 바로 앞에서 멈춘 방 */
+async function pausedBeforeDeck() {
   const net = new WireNetwork();
   const { host, guests, incidents } = await setupHwatu({
     net,
@@ -77,23 +78,47 @@ it("놓친 메시지 묶음이 늦게 가도, 그 뒤에 연 더미 요청이 �
   );
   await until(() => keysSent, "카드 열쇠를 보냄");
 
+  const requests = () => table.coordinator.ctxOf(1).requests.length;
+  const before = requests();
+  return {
+    net,
+    incidents,
+    openDeck: async () => {
+      openDeck();
+      await until(() => requests() > before, "더미를 엶");
+      await (guest.fair as unknown as { settled(): Promise<void> }).settled();
+    },
+    /** 방장이 낸 카드의 결과가 참가자 화면까지 간다. 누가 짚이면 거기서 멈춘다 */
+    finished: async () => {
+      await until(
+        () => incidents.length > 0 || match.actionLog().length > steps,
+        "방장이 낸 카드의 결과",
+      );
+      expect(incidents).toEqual([]);
+      await until(
+        () => (guest.match?.current() as View | undefined)?.turn === 1,
+        "참가자 화면에 내 차례",
+      );
+    },
+  };
+}
+
+it("놓친 메시지 묶음이 늦게 가도, 그 뒤에 연 더미 요청이 앞지르지 않아 정직한 방장을 짚지 않는다", async () => {
+  const { net, openDeck, finished } = await pausedBeforeDeck();
   const bundle = net.holdBig();
   net.reconnect("g0");
   await until(() => bundle.count() > 0, "놓친 메시지 묶음");
-  const requests = () => table.coordinator.ctxOf(1).requests.length;
-  const before = requests();
-  openDeck();
-  await until(() => requests() > before, "더미를 엶");
-  await (guest.fair as unknown as { settled(): Promise<void> }).settled();
+  await openDeck();
   bundle.release();
+  await finished();
+});
 
-  await until(
-    () => incidents.length > 0 || match.actionLog().length > steps,
-    "방장이 낸 카드의 결과",
-  );
-  expect(incidents).toEqual([]);
-  await until(
-    () => (guest.match?.current() as View | undefined)?.turn === 1,
-    "참가자 화면에 내 차례",
-  );
+it("놓친 메시지 묶음을 보내지 못하면 연결을 닫고 다시 이어 처음부터 보내, 정직한 방장을 짚지 않는다", async () => {
+  const { net, openDeck, finished } = await pausedBeforeDeck();
+  net.failBig(1);
+  net.reconnect("g0");
+  await until(() => net.failed === 1, "묶음을 보내지 못함");
+  await openDeck();
+  await finished();
+  expect(net.cuts).toBe(1);
 });

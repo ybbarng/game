@@ -313,6 +313,9 @@ export class HostRoom<
       this.gone.add(peerId);
       this.onPeerLeave(peerId);
     });
+    // 하나라도 빠진 채 다음 것이 닿으면 참가자는 내가 숨겼다고 안다(놓친 카드 열쇠 묶음 없이 더미 요청만). 연결을 닫아
+    // 다시 들어오게 하면 환영·놓친 묶음·지금 화면을 처음부터 다시 보낸다.
+    this.transport.onSendFailed?.((peerId) => this.transport.cut?.(peerId));
     this.transport.onMessage((message, from) => {
       if (isGuestMessage<ActionT>(message)) this.onMessage(message, from);
     });

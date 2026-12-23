@@ -740,6 +740,11 @@ export class GuestRoom<
       }
       this.waitForHost();
     });
+    // 방장에게 보낸 것이 빠졌으면 연결을 닫고 다시 들어가, 빠진 행동과 멘탈 포커 메시지를 다시 보낸다. 다른 참가자와의
+    // 연결은 다시 이어도 놓친 것을 다시 보내는 길이 없어 닫지 않는다.
+    this.transport.onSendFailed?.((peerId) => {
+      if (peerId === this.hostId) this.transport.cut?.(peerId);
+    });
     this.transport.onMessage((message, from) => {
       if (isHostMessage<View, Event, ActionT>(message))
         void this.onMessage(message, from);

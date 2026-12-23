@@ -15,6 +15,16 @@ export interface Transport {
   onPeerLeave(handler: (peerId: string) => void): void;
   leave(): void;
   /**
+   * 그 상대에게 보내던 메시지 하나가 닿지 못하고 사라졌다(연결이 살아 있는데 보내지 못했을 때도). 그대로 두면 다음
+   * 것부터 이어 보낸다. 빠진 것이 있으면 안 되는 상대면 여기서 `cut`을 부른다
+   */
+  onSendFailed?(handler: (peerId: string) => void): void;
+  /**
+   * 그 상대와의 연결을 닫는다. 양쪽 모두 끊김을 알아채고(`onPeerLeave`) 곧 다시 이어진다. 되풀이해 닫게 되면 다시
+   * 잇지 않는다
+   */
+  cut?(peerId: string): void;
+  /**
    * 그 상대와의 연결을 암호화하는 인증서(DTLS)의 지문. 내 것과 상대 것.
    * 신호 릴레이가 연결 정보를 바꿔치기해 가운데 끼면 상대 지문이 진짜 상대의 것과 달라진다(identity.ts).
    * WebRTC가 아닌 연결(같은 브라우저 탭)은 없다. 연결이 아직이면 null

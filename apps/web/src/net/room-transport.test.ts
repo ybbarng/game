@@ -2,7 +2,12 @@
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
-import { roomTransport, type WireRoom } from "./room-transport";
+import {
+  CUT_LIMIT,
+  CUT_WINDOW_MS,
+  roomTransport,
+  type WireRoom,
+} from "./room-transport";
 import { SEND_STALL_MS } from "./send-queue";
 import { INLINE_LIMIT, WireNetwork } from "./wire-network";
 
@@ -130,6 +135,81 @@ describe("오래 걸리는 메시지", () => {
     await flush();
     expect(sent[0]?.signal?.aborted).toBe(true);
     expect(sent.map((s) => s.name)).toEqual(["큰 것", "다음 것"]);
+  });
+});
+
+/** 보내기를 시험이 실패시키는 trystero 방 하나와 상대 g0. 방은 보내지 못하면 연결을 닫는다 */
+function failingRoom() {
+  const fails: (() => void)[] = [];
+  const connection = {
+    connectionState: "connected",
+    closed: 0,
+    close() {
+      connection.closed++;
+      room.onPeerLeave?.("g0");
+    },
+  };
+  const sent: string[] = [];
+  const room = {
+    makeAction: () => ({
+      send: (data: string) => {
+        sent.push(JSON.parse(data).name);
+        return new Promise<void>((_, reject) =>
+          fails.push(() => reject(new Error("보내지 못함"))),
+        );
+      },
+    }),
+    getPeers: () => ({ g0: connection }),
+    leave: async () => {},
+    onPeerJoin: null,
+    onPeerLeave: null,
+  } as unknown as WireRoom;
+  const clock = new ManualClock();
+  const host = roomTransport(room, "host", clock);
+  const seen: string[] = [];
+  host.onPeerJoin(() => seen.push("들어옴"));
+  host.onPeerLeave(() => seen.push("나감"));
+  host.onSendFailed?.((peerId) => host.cut?.(peerId));
+  /** g0이 들어와 받은 것을 보내지 못한다 */
+  const joinAndFail = async () => {
+    room.onPeerJoin?.("g0");
+    host.send({ name: "큰 것" }, "g0");
+    host.send({ name: "다음 것" }, "g0");
+    fails.pop()?.();
+    await flush();
+  };
+  return { room, clock, host, connection, sent, seen, joinAndFail };
+}
+
+describe("연결은 살아 있는데 보내지 못할 때", () => {
+  it("연결을 닫고, 빠진 것 뒤에 줄 선 것은 보내지 않는다", async () => {
+    const { connection, sent, seen, joinAndFail } = failingRoom();
+    await joinAndFail();
+    expect(connection.closed).toBe(1);
+    expect(sent).toEqual(["큰 것"]);
+    expect(seen).toEqual(["들어옴", "나감"]);
+  });
+
+  it(`10분 안에 ${CUT_LIMIT}번 닫으면 그 상대를 다시 받지 않는다`, async () => {
+    const { room, seen, joinAndFail } = failingRoom();
+    for (let i = 0; i < CUT_LIMIT; i++) await joinAndFail();
+    const before = seen.length;
+    room.onPeerJoin?.("g0");
+    expect(before).toBe(CUT_LIMIT * 2);
+    expect(seen).toHaveLength(before);
+  });
+
+  it("띄엄띄엄 막히거나 망이 끊겨 보내지 못한 것은 몇 번이든 다시 받는다", async () => {
+    const { clock, connection, seen, joinAndFail } = failingRoom();
+    for (let i = 0; i < CUT_LIMIT + 1; i++) {
+      await joinAndFail();
+      clock.advance(CUT_WINDOW_MS / 2);
+    }
+    connection.connectionState = "disconnected";
+    for (let i = 0; i < CUT_LIMIT + 1; i++) await joinAndFail();
+    expect(seen.filter((s) => s === "들어옴")).toHaveLength(
+      (CUT_LIMIT + 1) * 2,
+    );
   });
 });
 
