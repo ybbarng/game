@@ -8,7 +8,7 @@
 import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 
 import { lazyLesson } from "./lazy-lesson";
 import type { Lesson, Step } from "./lessons";
@@ -39,7 +39,6 @@ import {
   shareValue,
   topUnseen,
 } from "./odds-quiz";
-import { suitObj, suitSubj, suitTopic } from "./record-count";
 import { inSuit } from "./trick-record";
 import { missesIn } from "./void-quiz";
 
@@ -514,7 +513,7 @@ export function voidReason(
     ? `${topic(names.join("·"))} ${[...turns.values()][0]}턴에`
     : [...turns].map(([s, t]) => `${topic(nameOf(s))} ${t}턴에`).join(", ");
   const s = SUIT_SYMBOL[suit];
-  return `${who} ${suitObj(s)} 따라 내지 않아서 ${suitSubj(s)} 없어요.`;
+  return `${who} ${obj(s)} 따라 내지 않아서 ${subj(s)} 없어요.`;
 }
 
 const down = (l: Layout) =>
@@ -540,7 +539,7 @@ function explainSeat(
     const s = SUIT_SYMBOL[empty.suit];
     const gone = inSuit(l.unseen, empty.suit).length;
     const fits = l.unseen.length - gone;
-    return `못 본 카드 ${l.unseen.length}장 가운데 ${suitTopic(s)} ${gone}장이에요. ${name}의 ${mine}칸에는 ${suitSubj(s)} 들어갈 수 없으니, 나머지 ${l.unseen.length} − ${gone} = ${fits}장 가운데 ${mine}장이 있어요. ${topic(card)} 그 ${fits}장 가운데 하나예요. ${end(fits)}`;
+    return `못 본 카드 ${l.unseen.length}장 가운데 ${topic(s)} ${gone}장이에요. ${name}의 ${mine}칸에는 ${subj(s)} 들어갈 수 없으니, 나머지 ${l.unseen.length} − ${gone} = ${fits}장 가운데 ${mine}장이 있어요. ${topic(card)} 그 ${fits}장 가운데 하나예요. ${end(fits)}`;
   }
   const hands = l.seats.map((p) => `${nameOf(p.seat)} ${p.size}칸`).join(", ");
   return `못 본 카드가 있을 칸은 ${hands}${down(l)}, 모두 ${cells}칸이에요. ${name}의 칸은 ${mine}칸이니 ${end(cells)}`;
@@ -552,7 +551,7 @@ function explainKitty(l: Layout, cards: readonly Card[], value: number) {
   if (n === 2)
     return `못 본 카드는 53 − ${HAND} = ${all}장이고 바닥은 3칸이에요. 한 장이 바닥에 있을 확률은 3 ÷ ${all}, 약 7%예요. 두 장이니 두 배로 어림하면 약 14%예요. 둘 다 바닥에 있을 확률은 아주 작아서 정확한 값도 ${copula(about(value))}.`;
   const steps = [0, 1, 2].map((i) => `${all - n - i}/${all - i}`).join(" × ");
-  return `${suitTopic(SUIT_SYMBOL[suitOf(cards[0] as Card) as Suit])} 13장 가운데 내 손에 ${13 - n}장이 있으니 못 본 것은 ${n}장이에요. 바닥 3장이 모두 다른 카드일 확률은 ${steps}, ${copula(about(1 - value))}. 100%에서 빼면 ${copula(about(value))}. ${n}장에 7%를 곱하면 ${n * 7}%지만, 바닥에 두 장이나 세 장이 함께 있는 경우를 겹쳐 더한 값이에요.`;
+  return `${topic(SUIT_SYMBOL[suitOf(cards[0] as Card) as Suit])} 13장 가운데 내 손에 ${13 - n}장이 있으니 못 본 것은 ${n}장이에요. 바닥 3장이 모두 다른 카드일 확률은 ${steps}, ${copula(about(1 - value))}. 100%에서 빼면 ${copula(about(value))}. ${n}장에 7%를 곱하면 ${n * 7}%지만, 바닥에 두 장이나 세 장이 함께 있는 경우를 겹쳐 더한 값이에요.`;
 }
 
 function explainSplit(
@@ -607,7 +606,7 @@ function explainCompare(
   if (asked.kind === "ruff") {
     const parts = suits.map(
       (suit, i) =>
-        `${suitTopic(SUIT_SYMBOL[suit])} 못 본 카드가 ${inSuit(l.unseen, suit).length}장이고 누군가 간을 칠 수 있을 확률이 ${about(values[i] as number)}`,
+        `${topic(SUIT_SYMBOL[suit])} 못 본 카드가 ${inSuit(l.unseen, suit).length}장이고 누군가 간을 칠 수 있을 확률이 ${about(values[i] as number)}`,
     );
     const why = known.length
       ? `${nameOf(known[0]?.seat as number)}에게 남은 기루다가 있으면 그 무늬에 언제든 간을 칠 수 있어요.`

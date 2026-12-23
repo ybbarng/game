@@ -16,7 +16,6 @@ import {
   SEAT_NAMES,
   sceneOf,
 } from "./mighty-record";
-import { suitObj, suitSubj, suitTopic } from "./record-count";
 import { playsOf, type RecordedPlay } from "./trick-record";
 import {
   callCardIn,
@@ -81,7 +80,7 @@ function countLine({ record }: RecordScene, suit: Suit): string {
   const parts = places
     .filter(([, n]) => n > 0)
     .map(([where, n]) => `${where} ${n}장`);
-  return `${suitTopic(s)} ${parts.join(", ")}이라 더하면 13장이에요. 모두 보였으니 다른 사람에게는 ${suitSubj(s)} 없어요.`;
+  return `${topic(s)} ${parts.join(", ")}이라 더하면 13장이에요. 모두 보였으니 다른 사람에게는 ${subj(s)} 없어요.`;
 }
 
 /**
@@ -117,19 +116,19 @@ function unsureLine(
   );
   if (free) {
     const mighty = isJoker(free.card) ? "" : " 마이티라";
-    return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${suitSubj(s)} 있어도 낼 수 있어서, ${suitSubj(s)} 없는지 알 수 없어요.`;
+    return `${subj(who)} ${free.turn}턴에 낸 ${topic(cardLabel(free.card))}${mighty} ${subj(s)} 있어도 낼 수 있어서, ${subj(s)} 없는지 알 수 없어요.`;
   }
   if (!own)
-    return `${topic(who)} 아직 ${suitObj(s)} 낸 적은 없지만, ${suitSubj(s)} 선 무늬인 턴에 다른 무늬를 낸 적도 없어요. 그래서 알 수 없어요.`;
+    return `${topic(who)} 아직 ${obj(s)} 낸 적은 없지만, ${subj(s)} 선 무늬인 턴에 다른 무늬를 낸 적도 없어요. 그래서 알 수 없어요.`;
   const card = cardLabel(own.card);
-  const more = `${suitSubj(s)} 더 있는지는 알 수 없어요.`;
+  const more = `${subj(s)} 더 있는지는 알 수 없어요.`;
   if (own.first || own.lead === suit || own.lead === null)
     return `${topic(who)} ${own.turn}턴에 ${obj(card)} 냈어요. ${more}`;
   const missed = symbol(own.lead);
   if (own.card === mightyIn(scene))
-    return `${subj(who)} ${own.turn}턴에 낸 ${topic(card)} 마이티라 ${suitSubj(missed)} 있어도 낼 수 있어요. ${more}`;
+    return `${subj(who)} ${own.turn}턴에 낸 ${topic(card)} 마이티라 ${subj(missed)} 있어도 낼 수 있어요. ${more}`;
   if (told) return `${own.turn}턴에 ${obj(card)} 냈지만 ${more}`;
-  return `${topic(who)} ${own.turn}턴에 ${suitObj(missed)} 따라 내지 않고 ${obj(card)} 냈어요. 없는 무늬는 ${missed}이고, ${more}`;
+  return `${topic(who)} ${own.turn}턴에 ${obj(missed)} 따라 내지 않고 ${obj(card)} 냈어요. 없는 무늬는 ${missed}이고, ${more}`;
 }
 
 /** 정답이 아닌 보기의 글(정답이 맨 앞) */
@@ -154,7 +153,7 @@ function explainSuit(scene: RecordScene, suit: Suit): string {
     return [
       countLine(scene, suit),
       missed.length > 0 && rest.length > 0
-        ? `${suitObj(s)} 따라 내지 않은 ${names(missed)}만이 아니라 ${names(rest)}에게도 없어요.`
+        ? `${obj(s)} 따라 내지 않은 ${names(missed)}만이 아니라 ${names(rest)}에게도 없어요.`
         : "",
     ]
       .filter(Boolean)
@@ -163,7 +162,7 @@ function explainSuit(scene: RecordScene, suit: Suit): string {
   return [
     ...missLines(scene, shown),
     seats.length > 0
-      ? `${suitSubj(s)} 있으면 따라 내야 하니 ${names(seats)}에게는 ${suitSubj(s)} 없어요.`
+      ? `${subj(s)} 있으면 따라 내야 하니 ${names(seats)}에게는 ${subj(s)} 없어요.`
       : "",
     ...wrongSeats(scene, { kind: "suit", suit }).map((seat) =>
       unsureLine(scene, seat, suit),
@@ -178,7 +177,7 @@ function sureOf(scene: RecordScene, seat: number): string {
   const misses = missesIn(scene).filter((m) => m.seat === seat);
   const suits = voidValue(scene, { kind: "seat", seat }) as Suit[];
   const missed = suits.filter((s) => misses.some((m) => m.suit === s));
-  const list = suitSubj(missed.map(symbol).join("·"));
+  const list = subj(missed.map(symbol).join("·"));
   return [
     ...missLines(scene, misses),
     missed.length > 0
@@ -299,7 +298,7 @@ function explainMighty(scene: RecordScene): string {
       `${which} ${subj(nameOf(shown.seat))} ${shown.turn}턴에 이미 냈어요. 마이티는 한 장뿐이니 네 사람 모두에게 마이티가 없어요.`,
       ...others.map(
         (m) =>
-          `${subj(nameOf(m.seat))} ${m.turn}턴에 ${suitObj(symbol(m.suit))} 따라 내지 않은 것은 마이티가 없는 까닭이 아니에요. 마이티는 ${symbol(m.suit)} 카드가 아니라 ${s} 카드예요.`,
+          `${subj(nameOf(m.seat))} ${m.turn}턴에 ${obj(symbol(m.suit))} 따라 내지 않은 것은 마이티가 없는 까닭이 아니에요. 마이티는 ${symbol(m.suit)} 카드가 아니라 ${s} 카드예요.`,
       ),
     ].join(" ");
   }
@@ -319,7 +318,7 @@ function explainMighty(scene: RecordScene): string {
     );
     if (joker)
       return [
-        `${topic(nameOf(seat))} ${joker.turn}턴에 ${suitObj(s)} 따라 내지 않았지만 조커를 냈어요. 조커는 ${suitSubj(s)} 있어도 낼 수 있으니, 마이티를 가지고 있을 수도 있어요.`,
+        `${topic(nameOf(seat))} ${joker.turn}턴에 ${obj(s)} 따라 내지 않았지만 조커를 냈어요. 조커는 ${subj(s)} 있어도 낼 수 있으니, 마이티를 가지고 있을 수도 있어요.`,
       ];
     const miss = all.find((m) => m.seat === seat);
     return miss
@@ -339,8 +338,8 @@ function explainMighty(scene: RecordScene): string {
       ? "나머지 사람은 마이티를 아껴 두었을 수 있어서 알 수 없어요."
       : `마이티는 아껴 둘 수 있어서, 내지 않은 것으로는 알 수 없어요. ${
           suitTurns.length > 0
-            ? `${suitSubj(s)} 선 무늬인 턴에 ${suitObj(s)} 따라 내지 않은 사람도 ${jokered ? "조커를 낸 사람 말고는 " : ""}아직 없어요.`
-            : `아직 ${suitSubj(s)} 선 무늬인 턴이 없어서, ${suitSubj(s)} 없는 사람도 알 수 없어요.`
+            ? `${subj(s)} 선 무늬인 턴에 ${obj(s)} 따라 내지 않은 사람도 ${jokered ? "조커를 낸 사람 말고는 " : ""}아직 없어요.`
+            : `아직 ${subj(s)} 선 무늬인 턴이 없어서, ${subj(s)} 없는 사람도 알 수 없어요.`
         }`,
     ...others,
   ]
@@ -366,7 +365,7 @@ function questionOf({ view }: RecordScene, asked: VoidAsked): string {
     case "suit": {
       const s = symbol(asked.suit);
       const what = asked.suit === view.goal?.kiruda ? `기루다 ${s}` : s;
-      return `다른 네 사람 가운데 **${suitSubj(what)} 없는 것이 확실한 사람**은 누구일까요?`;
+      return `다른 네 사람 가운데 **${subj(what)} 없는 것이 확실한 사람**은 누구일까요?`;
     }
     case "seat":
       return `${nameOf(asked.seat)}에게 **없는 것이 확실한 무늬**는 무엇일까요?`;
