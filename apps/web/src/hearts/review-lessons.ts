@@ -83,12 +83,12 @@ function moveTable(move: ReviewMove): StepTable {
   };
 }
 
-/** 한 판의 내 수 여럿 */
+/** 한 판의 내 수 여럿. 폭 320px에서 칸이 붙지 않게 턴은 수만 적는다 */
 const turnsTable = (moves: readonly ReviewMove[]): StepTable => ({
   caption: "내가 낸 수마다의 평균과 먹은 점수",
   columns: ["턴", "낸 카드", "가장 좋은 카드", "먹은 점수"],
   rows: moves.map((m) => [
-    `${m.turn}턴`,
+    `${m.turn}`,
     `${label(m.card)} ${signed(meanOf(m))}`,
     `${label(bestOf(m)[0])} ${signed(bestOf(m)[1])}`,
     `${m.ate}점`,
