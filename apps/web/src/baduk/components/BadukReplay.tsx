@@ -6,13 +6,14 @@ import {
   STONE_NAMES,
   stoneOfSeat,
 } from "@game/baduk-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { badukKit, countText, explainBaduk } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { badukKit, countText } from "../kit";
 import { BadukBoard } from "./BadukBoard";
 import { StoneDot } from "./BadukGame";
 
@@ -38,9 +39,6 @@ export function BadukReplay({
   const state = states[index] as BadukState;
   const next = archive.log[index] ?? null;
   const go = (i: number) => setIndex(Math.max(0, Math.min(last, i)));
-  // 이름 함수는 그릴 때마다 새로 오므로 해설 계산을 다시 부르지 않게 참조로 둔다.
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   useEffect(() => {
     if (!playing) return;
@@ -61,31 +59,11 @@ export function BadukReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  // 고수 계산이 조금 걸려 그린 뒤에 한다.
-  // 어느 걸음의 해설인지 함께 두어, 걸음을 옮긴 직후 앞 걸음 해설이 비치지 않게 한다.
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainBaduk>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next || state.phase !== "play") return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainBaduk(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const played = state.phase === "play" ? next : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(badukKit, { state, next: played, after, index }, name)
+      ?.commentary ?? null;
 
   const lastPlayed = state.played.at(-1);
   const result = state.result;
