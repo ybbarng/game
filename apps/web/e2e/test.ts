@@ -237,6 +237,27 @@ export async function holdClock(page: Page): Promise<void> {
 }
 
 /**
+ * 시계를 멈추고 판을 끝내는 동작(`end`)을 하면서, 결과 띠(`data-result-banner`)가 뜰 때까지만 시계를 감는다. 띠는 2.6초만
+ * 떠 있어(`ResultBanner`), 시계가 흐르면 느린 기기에서는 보기 전에 사라진다. 돌아온 뒤에도 시계는 멈춰 있다.
+ * `step`은 띠가 떠 있는 시간보다 짧게 둔다. 페이지를 열기 전에 `page.clock.install()`을 부른다
+ */
+export async function endHeld(
+  page: Page,
+  end: () => Promise<unknown>,
+  step = 100,
+): Promise<void> {
+  await holdClock(page);
+  const banner = page.locator("[data-result-banner]");
+  await Promise.all([
+    end(),
+    fastForwardUntil(page, async () => (await banner.count()) > 0, {
+      step,
+      timeout: 60_000,
+    }),
+  ]);
+}
+
+/**
  * 3D 장면이 뜰 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다(GPU 없는 CI는 첫 장면에 5초 넘게 걸린다)
  */
 export const SCENE_LIMIT = 30_000;

@@ -1,4 +1,12 @@
-import { inputReady, keysFor, no3d, pickSize, useNotationKeys } from "./cube";
+import {
+  firstBotPlanned,
+  inputReady,
+  installClock,
+  keysFor,
+  no3d,
+  pickSize,
+  useNotationKeys,
+} from "./cube";
 import {
   expect,
   fastForwardUntil,
@@ -31,7 +39,7 @@ test.beforeEach(({ page }) => no3d(page));
 test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상자가 뜬다", async ({
   page,
 }, info) => {
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await speedUpAnimations(page);
   // 지금 크기(처음이면 3×3)로 열린다. 2×2를 고른다
@@ -61,10 +69,7 @@ test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상�
   // 상대 자리의 작은 큐브(비스듬한 SVG). 둘러앉은 판이라 모든 화면에서 보인다(docs/47 9-9)
   const botCube = page.locator('[data-cube-peer="bot1"] [data-cube-posters]');
   await expect(botCube).toBeVisible();
-  // 계획(워커)이 온 뒤에 감는다. 먼저 감으면 계획이 늦게 온 만큼 컴퓨터가 늦게 시작한다
-  await expect(
-    page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-  ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+  await firstBotPlanned(page);
 
   // 상대 자리: 상대가 하나면 휴대폰 세로·데스크톱은 맞은편(위), 휴대폰 가로는 옆(docs/47 9-9).
   // 1280×720에서 큐브가 잘리지 않는다
@@ -160,15 +165,13 @@ test(
   async ({ page }, info) => {
     // 알림 규칙은 화면 크기와 상관없다
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await speedUpAnimations(page);
     await pickSize(page, "[data-cube-vs-size]", 2);
     await page.getByRole("button", { name: "입문", exact: true }).click();
     await page.locator("[data-cube-vs-start]").click();
-    await expect(
-      page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-    ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+    await firstBotPlanned(page);
     const peers = page.locator("[data-cube-peers]");
     await expect(peers).toHaveAttribute("data-cube-race-alerts", "on");
     // 톡은 1초 안쪽으로 사라지니 시계를 멈추고 감을 때만 가게 한다
@@ -203,7 +206,7 @@ test(
   async ({ page }, info) => {
     // 크기만 다른 같은 길
     test.setTimeout(150_000);
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await pickSize(page, "[data-cube-vs-size]", 4);
     await page.getByRole("button", { name: "입문", exact: true }).click();
@@ -213,10 +216,7 @@ test(
     await expect(view).toHaveAttribute("data-cube-race-phase", "inspect", {
       timeout: SCRAMBLE_TIMEOUT,
     });
-    // 계획(워커)이 온 뒤에 감는다. 먼저 감으면 계획이 늦게 온 만큼 컴퓨터가 늦게 시작한다
-    await expect(
-      page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-    ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+    await firstBotPlanned(page);
     const result = page.locator("[data-cube-result]");
     await fastForwardUntil(page, () => result.isVisible(), {
       step: 2_000,
