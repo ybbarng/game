@@ -1,6 +1,6 @@
 /*
  * 마이티 초급 4 「주공의 첫 턴과 기루다 빼기」의 두 갈래 비교 재기(lead-pairs-suite.ts). 고수 다섯이 판을 끝까지 둬 자리 하나에
- * 5분쯤, 한 묶음에 30분쯤 걸린다. 묶음 둘을 따로 돌린다:
+ * 5분쯤(맞는 패가 드문 자리는 훨씬 더), 한 묶음에 75분쯤 걸린다. 묶음 둘을 따로 돌린다:
  * `GROUP=a pnpm --filter @game/web exec vitest run --config vitest.config.strength.ts --silent=false src/tutorial/lead-pairs.strength.ts`
  * (`GROUP=b`도). 그냥 돌리면 다시 재서 기록과 같은지 보고, `UPDATE=1`을 주면 기록 파일 `lead-pairs-<묶음>.json`(시험만 읽는다)을
  * 새로 쓴다. `ONLY=firstMightyAce`처럼 주면 그 자리만 재서 요약을 찍고 기록과 견주지 않는다.
