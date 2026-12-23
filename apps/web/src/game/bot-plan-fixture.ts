@@ -5,7 +5,8 @@ import { STANDARD_RULES as BASEBALL_RULES } from "@game/baseball-engine";
 import { STANDARD_RULES as CHESS_RULES } from "@game/chess-engine";
 import { STANDARD_RULES as GALAXY_RULES } from "@game/galaxy-engine";
 import { MATGO_RULES } from "@game/gostop-engine";
-import { WINDOWS_RULES } from "@game/hearts-engine";
+import { heartsIntermediateBot } from "@game/hearts-ai";
+import { type HeartsRules, WINDOWS_RULES } from "@game/hearts-engine";
 import { STANDARD_RULES as JANGGI_RULES } from "@game/janggi-engine";
 import { createRng, presetRules } from "@game/mighty-engine";
 import { STANDARD_RULES as MINHWATU_RULES } from "@game/minhwatu-engine";
@@ -54,7 +55,9 @@ export const PRINTS: Readonly<
 > = {
   // 2: 조커콜 가리기(PR #321, 2026-11-17)
   mighty: { 1: "0dac799a1d6e1907", 2: "b95fc6345c0bdcd9" },
-  hearts: { 1: "ec73feddd42ca178" },
+  // 2: 고수가 문 슛이 없는 규칙에서는 막지 않고, ◆J 옵션에서는 벌점 카드만 보고 막음(2026-12-23). 기본 규칙만 두면
+  // 1과 2가 같아(ec73feddd42ca178) 장면(`scenes`)을 더하고 1도 새로 쟀다
+  hearts: { 1: "0cb0be9ff8383753", 2: "cb0d13accce10626" },
   chess: { 1: "e92c3bbdf283ff79" },
   janggi: { 1: "11865a0ffd88dfbd" },
   omok: { 1: "e2719c82992f851d" },
@@ -113,6 +116,33 @@ function yutScenes(): unknown[] {
   ];
 }
 
+/**
+ * 하트: 기본 규칙 판에서는 나오지 않는 옵션 규칙 두 국면. 고수가 카드를 낼 차례다.
+ * - 문 슛이 없는 규칙에서 한 사람이 혼자 14점을 먹었다(막을 것이 없다)
+ * - ◆J 규칙에서 한 사람이 ◆J와 하트 두 장(−8점), 다른 사람이 17점을 먹었다(문 슛은 이미 깨졌다)
+ */
+function heartsScenes(): unknown[] {
+  const at = (rules: HeartsRules, seed: number, steps: number) => {
+    let { state } = heartsKit.createMatch(rules, seed);
+    for (let i = 0; i < steps; i++) {
+      const seat = heartsKit.pendingSeats(state)[0] as number;
+      const view = heartsKit.viewOf(state, seat);
+      const result = heartsKit.step(
+        state,
+        seat,
+        heartsIntermediateBot.decide(view, createRng(i)),
+      );
+      if (!result.ok) throw new Error(`하트 장면: ${i}번째 수가 틀렸다`);
+      state = result.state;
+    }
+    return state;
+  };
+  return [
+    at({ ...WINDOWS_RULES, moon: "off" }, 16, 24),
+    at({ ...WINDOWS_RULES, jackOfDiamonds: true }, 27, 35),
+  ];
+}
+
 /** 카드 게임(온라인 방이 고른 단계를 쓰는 마이티·하트는 세 단계 모두) */
 export const CARD_CASES: PlanCase[] = [
   {
@@ -128,6 +158,7 @@ export const CARD_CASES: PlanCase[] = [
     levels: [0, 1, 2],
     every: { 2: 40 },
     steps: 1000,
+    scenes: heartsScenes,
   },
   { kit: gostopKit, rules: MATGO_RULES, levels: [1] },
   { kit: minhwatuKit, rules: MINHWATU_RULES, levels: [1] },
