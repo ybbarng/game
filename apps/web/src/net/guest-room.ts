@@ -386,6 +386,12 @@ export class GuestRoom<
   private kicked = false;
   /** 방장이 방을 닫는다고 알렸다 */
   private hostClosed = false;
+  /** 방장이 나간 것으로 봤다(`hostLeft`). 그 뒤에 돌아와 환영하면 푼다 */
+  private hostGone = false;
+  /** 내가 방을 나갔다(내보내진 것도) */
+  private left = false;
+  /** 방장의 답을 기다리는 일(`whenAnswered`)의 시계와 듣기를 걷는 함수 */
+  private readonly answerWaits = new Set<() => void>();
   private readonly reconnectTimeoutMs: number;
   /** 시험 전용 난수원(`GuestRoomOptions.testRandom`). 제품은 null */
   private readonly testRandom: SeededTestRandom | null;
@@ -636,10 +642,17 @@ export class GuestRoom<
     if (this.hostId) this.send({ t: "leave" }, this.hostId);
     this.claims?.close();
     this.unwatchVisibility();
+    this.leaveTransport();
+  }
+
+  private leaveTransport(): void {
+    this.left = true;
+    for (const stop of [...this.answerWaits]) stop();
     this.transport.leave();
   }
 
   private emitHostLeft(): void {
+    this.hostGone = true;
     this.reconnectTimer?.();
     this.reconnectTimer = null;
     // 게임을 했는데 방장이 판 끝 기록을 공개하지 않고 나갔다(모의 침투 A2).
@@ -1020,25 +1033,35 @@ export class GuestRoom<
     return verifyFairLog(input);
   }
 
-  /** 보낸 행동의 결과가 올 때까지. 방장과 이어진 채로 `ms`가 지나도 없으면 그만 기다린다 */
+  /**
+   * 보낸 행동의 결과가 올 때까지. 방장과 이어진 채로 `ms`가 지나도 없거나 방장이 나갔으면 그만 기다린다. 내가 나가면 끝내
+   * 풀리지 않는다(답을 받을 수 없게 된 것이 내 탓이라 판정하지 않는다)
+   */
   private whenAnswered(ms = 30_000): Promise<void> {
     const { match } = this;
-    if (!match?.awaiting()) return Promise.resolve();
+    if (!match?.awaiting() || this.hostGone) return Promise.resolve();
     return new Promise((resolve) => {
+      if (this.left) return;
       let cancel = () => {};
       const offs: (() => void)[] = [];
-      const done = () => {
+      const stop = () => {
         cancel();
         for (const off of offs) off();
+      };
+      const done = () => {
+        stop();
         resolve();
       };
       const arm = () => {
         cancel();
         cancel = this.clock.after(ms, () => {
-          if (this.hostId !== null) done();
+          // 한 판 더가 이 기다림을 기다리는 동안에는 방장의 환영도 밀려 있어, 끊겼다 이어진 것을 알 수 없다.
+          if (this.hostId !== null || this.rematching !== null) done();
         });
       };
+      this.answerWaits.add(stop);
       offs.push(
+        () => this.answerWaits.delete(stop),
         match.onceAnswered(done),
         // 끊긴 동안은 답을 받을 수 없다. 다시 이어지면 처음부터 잰다.
         this.on("connection", (state) => {
@@ -1118,8 +1141,13 @@ export class GuestRoom<
   ): Promise<void> {
     if (this.kicked) return;
     if (this.holdUntilWelcome(message, from)) return;
-    // 한 판 더: 앞 게임 상태를 지우는 동안 온 메시지는 다 지운 뒤에 받은 차례대로 처리한다.
-    if (this.rematching) await this.rematching;
+    // 한 판 더: 앞 게임 상태를 지우는 동안 온 메시지는 다 지운 뒤에 받은 차례대로 처리한다. 다만 앞 게임 검증이 기다리는
+    // 거절은 바로 받는다(미루면 답이 왔는데도 검증이 시간이 다 될 때까지 기다린다).
+    const awaited =
+      this.answerWaits.size > 0 &&
+      !isFairMessage(message) &&
+      message.t === "rejected";
+    if (this.rematching && !awaited) await this.rematching;
     if (isFairMessage(message)) {
       const seat = this.seatOfPeer(from);
       if (seat !== null) this.onFair(message, seat);
@@ -1178,6 +1206,7 @@ export class GuestRoom<
         this.reconnectTimer = null;
         const restarted = this.lastHostId !== null && this.lastHostId !== from;
         this.hostId = from;
+        this.hostGone = false;
         this.lastHostId = from;
         // 새로고침해 다시 들어왔는데 방은 한 판 더로 뒤 게임을 하고 있다(기록 열쇠·멘탈 포커 꼬리표가 그 게임 것).
         if (
@@ -1222,7 +1251,7 @@ export class GuestRoom<
       case "kicked":
         if (!this.fromHost(from)) return;
         this.kicked = true;
-        this.transport.leave();
+        this.leaveTransport();
         for (const l of this.listeners.kicked) l();
         break;
       case "lobby":
@@ -1234,7 +1263,7 @@ export class GuestRoom<
         // 다른 게임(마이티 방에 하트로 들어오는 등)의 방이면 나간다.
         if (message.lobby.game && message.lobby.game !== this.kit.id) {
           this.kicked = true;
-          this.transport.leave();
+          this.leaveTransport();
           for (const l of this.listeners.rejected) l(OTHER_GAME_ROOM);
           return;
         }
