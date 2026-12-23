@@ -59,6 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -66,8 +67,9 @@ jobs:
           case "$EVENT" in
             pull_request)
               # 받은 것은 GitHub이 PR을 그때의 main과 합친 커밋이고, 첫째 부모가 그 main이다. 이벤트에 적힌 base는 그보다
-              # 옛 커밋일 수 있어, 그것을 쓰면 그사이 main에 들어온 남의 변경까지 이 PR 것으로 센다
-              if git rev-parse --verify --quiet 'HEAD^2' >/dev/null; then
+              # 옛 커밋일 수 있어, 그것을 쓰면 그사이 main에 들어온 남의 변경까지 이 PR 것으로 센다.
+              # 둘째 부모가 PR의 끝 커밋인지 본다: PR 안에서 main을 합친 커밋을 받았다면 첫째 부모는 PR의 앞 커밋이다
+              if [ "$(git rev-parse --verify --quiet 'HEAD^2' || true)" = "$PR_HEAD" ]; then
                 base=$(git rev-parse 'HEAD^1')
               else
                 base=$(git merge-base "$PR_BASE" HEAD 2>/dev/null || true)
