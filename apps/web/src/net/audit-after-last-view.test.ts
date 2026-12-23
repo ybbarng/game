@@ -217,9 +217,9 @@ describe("일반방에서 게임이 끝나면 모두 마지막 화면 뒤에 판
     });
     const host = r.host();
     const seats = [host, ...r.guests].flatMap((room) => room.match ?? []);
-    const over = () =>
-      r.guests.every((g) => g.match?.current().phase === "over");
-    while (!over()) {
+    await until(() => {
+      if (r.guests.every((g) => g.match?.current().phase === "over"))
+        return true;
       const turn = seats.find(
         (m) => (m.current() as OnecardView).decision === "turn",
       );
@@ -228,8 +228,8 @@ describe("일반방에서 게임이 끝나면 모두 마지막 화면 뒤에 판
         r.mark();
         turn.submit(moves.find((a) => a.type === "play") ?? { type: "draw" });
       }
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+      return false;
+    }, "누군가 카드를 다 냄");
     await r.verified();
     expect(host.match?.actionLog().at(-1)).toMatchObject({
       seat: 1,
@@ -254,6 +254,9 @@ describe("일반방에서 게임이 끝나면 모두 마지막 화면 뒤에 판
       "chongtong",
     ]);
     await r.verified();
+    expect(r.sent).toEqual({ g0: LAST, g1: LAST });
+    // 방장이 나갈 때 기록을 또 보내지 않는다
+    await r.host().finish();
     expect(r.sent).toEqual({ g0: LAST, g1: LAST });
     expect(r.audits).toEqual({ g0: [OK], g1: [OK] });
   });
