@@ -33,6 +33,13 @@ describe("조사 고르기", () => {
     expect(copula("Nf3")).toBe("Nf3이에요");
     expect(copula("Qxe7+")).toBe("Qxe7+이에요");
     expect(obj("♠K")).toBe("♠K를");
+    expect(["♠", "♥", "◆", "♣"].map(topic)).toEqual([
+      "♠는",
+      "♥는",
+      "◆는",
+      "♣는",
+    ]);
+    expect(ro("**♠**")).toBe("**♠**로");
     expect(obj("D4")).toBe("D4를");
     expect(subj("차(59)")).toBe("차(59)가");
     expect(ro("걸")).toBe("걸로");

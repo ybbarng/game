@@ -15,6 +15,7 @@ import {
   FRIEND_MISSIONS,
   FRIEND_QUIZZES,
 } from "./basics";
+import { bidCountLesson } from "./bid-count-lessons";
 import { bidValueLesson } from "./bid-value-lessons";
 import { countLesson } from "./count-lessons";
 import { ELECTION_STEPS } from "./election-lessons";
@@ -537,7 +538,8 @@ export const LESSONS: readonly Lesson[] = [
       },
     ],
   },
-  // 초급 5(docs/60-curriculum-mighty.md)
+  // 초급 1, 초급 5(docs/60-curriculum-mighty.md)
+  bidCountLesson(),
   ruffLesson(),
   // 여기부터 중급
   countLesson(),

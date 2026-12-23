@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
+import {
+  bind,
+  type Keymap,
+  notationKeymap,
+  twoHandKeymap,
+} from "../src/cube/input/keymaps";
 import { goStep, inputReady, no3d, PAGES, presetCurrentSize } from "./cube";
 import { expect, test } from "./test";
 import { brokenWords } from "./word-wrap";
@@ -276,6 +282,235 @@ test("폭을 줄인 PC 창의 단축키 모음: 칸 글이 칸 밖으로 나가�
   );
   await expectLabelsFit(keys);
   await page.keyboard.up("Shift");
+});
+
+/** 이 키 배치를 쓰는 기기로 연다 */
+async function useKeymap(page: Page, keymap: Keymap): Promise<void> {
+  await page.addInitScript(
+    (value) => localStorage.setItem("cube.keymap.v1", value),
+    JSON.stringify(keymap),
+  );
+}
+
+test("좁은 휴대폰의 키 그림: 글자 키에 둔 「되돌리기」가 두 줄로 갈리지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  await useKeymap(page, bind(twoHandKeymap(), { code: "KeyG" }, "undo"));
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/cube/solo");
+  await inputReady(page);
+  await page.locator("[data-cube-input-toggle]").click();
+  const keys = page.locator("[data-cube-keys]");
+  await expect(keys.locator('[data-key="KeyG"] [data-key-label]')).toHaveText(
+    "되돌리기",
+  );
+  const words = await brokenWords(keys.locator("[data-key-label]"));
+  expect(words.checked).toBeGreaterThan(10);
+  expect(words.broken).toEqual([]);
+});
+
+/** 키보드 그림에서 `min`px보다 작거나 칸을 벗어난 글, 그림과 화면이 가로로 굴러가는지 */
+const mapText = (table: Locator, min: number) =>
+  table.evaluate((root, min) => {
+    const bad: string[] = [];
+    let checked = 0;
+    for (const cell of root.querySelectorAll("[data-key]")) {
+      const box = cell.getBoundingClientRect();
+      for (const el of cell.querySelectorAll("span")) {
+        const text = [...el.childNodes].find(
+          (c) => c.nodeType === Node.TEXT_NODE,
+        );
+        if (!text) continue;
+        checked++;
+        const size = Number.parseFloat(getComputedStyle(el).fontSize);
+        if (size < min) bad.push(`${el.textContent}: ${size}px`);
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const t = r.getBoundingClientRect();
+        if (
+          el.scrollWidth > el.clientWidth + 1 ||
+          t.right > box.right ||
+          t.bottom > box.bottom
+        )
+          bad.push(`${el.textContent}: 잘림`);
+      }
+    }
+    const page = document.documentElement;
+    return {
+      bad,
+      checked,
+      scrolls: root.scrollWidth > root.clientWidth,
+      pageScrolls: page.scrollWidth > page.clientWidth,
+    };
+  }, min);
+
+/** 폭 650px 종이에 인쇄하는 단축키 표 */
+async function printedTable(page: Page): Promise<Locator> {
+  await presetCurrentSize(page, 7);
+  await page.setViewportSize({ width: 650, height: 900 });
+  await page.goto("/cube/keys");
+  await expect(page.locator("[data-keys-ready]")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  return page.locator("[data-keyboard-map]");
+}
+
+test("단축키 표를 인쇄하면 그림 전체가 종이 폭에 들어가고 글이 칸에서 잘리지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  const seen = await mapText(await printedTable(page), 5);
+  expect(seen.checked).toBeGreaterThan(60);
+  expect(seen.bad).toEqual([]);
+  expect(seen.scrolls).toBe(false);
+});
+
+test("단축키 표를 배경까지 인쇄해도 면 색 칸은 흰 바탕이라 검은 글자가 읽힌다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  const table = await printedTable(page);
+  await expect(table.locator('[data-key="KeyJ"]')).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
+/** 글자 키 G의 네 층에 모두 낱말을 둔 「표기」 바탕 사용자 배치(키 글자까지 다섯 줄) */
+function fourWordsKeymap(): Keymap {
+  let keymap = notationKeymap();
+  keymap = bind(keymap, { code: "KeyG" }, "reset");
+  keymap = bind(keymap, { code: "KeyG", shift: true }, "undo");
+  keymap = bind(keymap, { code: "KeyG", alt: true }, "peekDown");
+  return bind(keymap, { code: "KeyG", alt: true, shift: true }, "viewHome");
+}
+
+for (const [name, keymap, code, lines] of [
+  [
+    "되돌리기를 글자 키에 둔 「두 손」",
+    bind(twoHandKeymap(), { code: "KeyG" }, "undo"),
+    "KeyG",
+    ["되돌리기", "Fw'"],
+  ],
+  ["네 줄을 적는 「표기」", notationKeymap(), "KeyR", ["R", "R'", "Rw", "Rw'"]],
+  [
+    "네 층에 낱말을 둔 사용자 배치",
+    fourWordsKeymap(),
+    "KeyG",
+    ["처음으로", "되돌리기", "아래 보기", "처음 각도"],
+  ],
+] as const)
+  test(`좁은 휴대폰의 단축키 표(${name}): 글자는 8px 이상이고 칸에서 잘리지 않으며, 표만 가로로 굴린다`, {
+    tag: "@only-phone-portrait",
+  }, async ({ page }) => {
+    await presetCurrentSize(page, 7);
+    await useKeymap(page, keymap);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/cube/keys");
+      await expect(page.locator("[data-keys-ready]")).toBeVisible();
+      const table = page.locator("[data-keyboard-map]");
+      await expect(
+        table.locator(`[data-key="${code}"] [data-layer-line]`),
+      ).toHaveText([...lines]);
+      const seen = await mapText(table, 8);
+      expect(seen.checked).toBeGreaterThan(40);
+      expect(seen.bad).toEqual([]);
+      expect(seen.scrolls).toBe(true);
+      expect(seen.pageScrolls).toBe(false);
+      const words = await brokenWords(table.locator("[data-layer-line]"));
+      expect(words.broken).toEqual([]);
+    }
+  });
+
+test("좁은 창의 단축키 표는 키보드로 골라 방향키로 굴린다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/cube/keys");
+  await expect(page.locator("[data-keys-ready]")).toBeVisible();
+  const table = page.getByRole("region", { name: "단축키 표" });
+  // Chrome은 굴림 상자를 스스로 고를 수 있게 하지만 모든 브라우저가 그렇지는 않다
+  await expect(table).toHaveAttribute("tabindex", "0");
+  await table.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => table.evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(0);
+});
+
+/** 조작 훈련 「공식 따라 치기」의 키보드 그림. 동작 줄이기를 끈 기기로 연다(부드러운 굴림이 있으면 드러난다) */
+async function formulaMap(page: Page, width: number): Promise<Locator> {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width, height: 700 });
+  await page.goto("/cube/keys/drill");
+  await expect(page.locator("[data-keys-ready]")).toBeVisible();
+  await page.locator('[data-drill-tab="formula"]').click();
+  return page.locator("[data-keyboard-map]");
+}
+
+/** 다음 두 프레임 안에 그 키가 굴림 상자 안에 있는지(굴리는 도중이면 아직 밖이다) */
+const keyInside = (map: Locator, code: string) =>
+  map.evaluate(async (root, key) => {
+    for (let i = 0; i < 2; i++)
+      await new Promise((done) => requestAnimationFrame(done));
+    const b = root.getBoundingClientRect();
+    const k = root
+      .querySelector(`[data-key="${key}"]`)
+      ?.getBoundingClientRect();
+    return !!k && k.left >= b.left && k.right <= b.right;
+  }, code);
+
+const doneTokens = (page: Page) =>
+  page.locator("[data-formula-tokens] [data-target-state=done]");
+
+test("좁은 휴대폰의 공식 따라 치기: 빠르게 이어 쳐도 다음에 칠 키가 바로 굴림 상자 안에 보인다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  const map = await formulaMap(page, 320);
+  // 섹시 무브: 오른손 셋(R·U·R')과 왼손 하나(U'). 굴리지 않으면 한쪽은 보이지 않는다
+  const codes = ["KeyI", "KeyJ", "KeyK", "KeyF"];
+  for (const [i, code] of [...codes, ...codes].entries()) {
+    await expect(map.locator(`[data-key="${code}"]`)).toHaveAttribute(
+      "data-key-state",
+      "lit",
+    );
+    expect(await keyInside(map, code), `${i + 1}번째 ${code}`).toBe(true);
+    await page.keyboard.press(code);
+    // 넷째 수를 치면 다음 반복이 처음부터 시작한다
+    await expect(doneTokens(page)).toHaveCount((i + 1) % 4);
+  }
+});
+
+test("좁은 휴대폰의 공식 따라 치기: 같은 키가 이어져도 다음 차례에 그 키를 다시 데려온다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  const map = await formulaMap(page, 320);
+  // U U U U
+  await page.locator('[data-formula="u-flick"]').click();
+  await expect(map.locator('[data-key="KeyJ"]')).toHaveAttribute(
+    "data-key-state",
+    "lit",
+  );
+  await map.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  expect(await keyInside(map, "KeyJ")).toBe(false);
+  await page.keyboard.press("KeyJ");
+  await expect(doneTokens(page)).toHaveCount(1);
+  expect(await keyInside(map, "KeyJ")).toBe(true);
+});
+
+test("공식 따라 치기: 창을 좁혀 칠 키가 밖으로 나가면 다시 데려온다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  const map = await formulaMap(page, 900);
+  await expect(map.locator('[data-key="KeyI"]')).toHaveAttribute(
+    "data-key-state",
+    "lit",
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect
+    .poll(() => map.evaluate((el) => el.clientWidth))
+    .toBeLessThan(320);
+  expect(await keyInside(map, "KeyI")).toBe(true);
 });
 
 test(
