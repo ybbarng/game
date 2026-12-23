@@ -2,6 +2,7 @@ import { useTestSpeed } from "./fast";
 import {
   expect,
   fastForwardUntil,
+  holdClock,
   type Page,
   ready,
   SAVE_SCREENSHOTS,
@@ -302,7 +303,7 @@ test.describe("우주선 말", () => {
 
     // 굴리면 모퉁이(8)를 돌아 위를 보고 미끄러지는 도중에 꽁무니 빛이 난다.
     // 시계를 멈춰 두고 시험이 감을 때만 흐르게 한다(실제 시간으로 흘러 도중을 놓치지 않게)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await holdClock(page);
     await page.locator("[data-roll]").click();
     await fastForwardUntil(
       page,

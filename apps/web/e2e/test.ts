@@ -220,13 +220,20 @@ export async function fastForwardUntil(
 }
 
 /**
+ * 멈출 시각을 지금보다 얼마나 앞에 두나. 페이지에서 시각을 읽고 멈추기까지도 시계가 흘러, 느린 기기가 그 사이 이만큼 넘게
+ * 멈추면 「Cannot fast-forward to the past」로 실패한다
+ */
+const HOLD_AHEAD = 10_000;
+
+/**
  * 가짜 시계를 멈춘다. `page.clock.install()`만 하면 시계가 실제 시간으로도 흘러, 느린 기기에서는 잠깐 보이는 장면이 확인
  * 사이에 지나간다. 멈춘 뒤에는 `fastForward`·`fastForwardUntil`로 감을 때만 간다. `requestAnimationFrame`도 멈추니
- * 프레임을 기다리는 일(3D 첫 장)은 그 앞에서 마친다
+ * 프레임을 기다리는 일(3D 첫 장)은 그 앞에서 마친다. 멈출 때 `HOLD_AHEAD`만큼 건너뛰어 그 사이에 걸린 타이머가 돌므로,
+ * 잠깐 뜨는 것을 볼 시험은 그것이 뜨기 전에 멈춘다
  */
 export async function holdClock(page: Page): Promise<void> {
-  // 페이지에서 읽은 뒤에도 시계가 흐르므로 넉넉히 앞에서 멈춘다(바로 뒤면 지난 시각이 될 수 있다)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const at = await page.evaluate((ahead) => Date.now() + ahead, HOLD_AHEAD);
+  await page.clock.pauseAt(at);
 }
 
 /**
