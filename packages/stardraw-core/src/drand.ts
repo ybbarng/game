@@ -73,8 +73,8 @@ export function randomnessMatches(
 }
 
 /**
- * drand HTTP 중계. api2·api3은 api와 다른 서버다. 2026-12-23에 api가 멈추고 cloudflare는 빈 200 응답을 저장해 둔 채
- * 7일 동안 되풀이해, 둘만 묻던 회차 서버가 관측을 하지 못했다.
+ * drand HTTP 중계. 2026-12-23에 api가 응답하지 않고 cloudflare는 빈 200 응답(최대 7일 저장)만 되풀이해,
+ * 둘만 묻던 회차 서버가 관측을 하지 못했다. 그때 api2·api3은 값을 주었다.
  */
 export const DRAND_RELAYS = [
   "https://api.drand.sh",
