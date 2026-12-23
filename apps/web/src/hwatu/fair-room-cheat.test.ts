@@ -7,6 +7,8 @@
  * 이어 붙인 한 판은 `nyrongppong-reload.test.ts`와 `gostop/fair-room.test.ts`(총통)가 본다
  */
 import { type HwatuGuestSeat, Party } from "@game/fair-play";
+import { gostopBeginnerBot } from "@game/gostop-ai";
+import { GOSTOP3_RULES } from "@game/gostop-engine";
 import {
   minhwatuBeginnerBot,
   minhwatuIntermediateBot,
@@ -14,9 +16,11 @@ import {
 import { type MinhwatuView, STANDARD_RULES } from "@game/minhwatu-engine";
 import { describe, expect, it } from "vitest";
 
+import { gostopRoomKit } from "@/gostop/fair-table";
 import { minhwatuRoomKit } from "@/minhwatu/fair-table";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
+import { hostRejects } from "@/net/unopened-round-fixture";
 
 import {
   type AnyGuest,
@@ -179,6 +183,62 @@ describe("화투 암호화방: 고친 프로그램(부정)", () => {
     expect(own?.seat).toBe(0);
     expect(own?.reason).toMatch(/미리 보기/);
   });
+
+  it.each([
+    {
+      game: "민화투",
+      kit: minhwatuRoomKit,
+      rules: RULES,
+      bot: minhwatuBeginnerBot,
+    },
+    {
+      game: "고스톱",
+      kit: gostopRoomKit,
+      rules: GOSTOP3_RULES,
+      bot: gostopBeginnerBot,
+    },
+  ])(
+    "$game: 거절된 카드가 손에 열린 채 남은 참가자의 차례에 뒤집을 카드를 열라고 하면 참가자가 방장을 짚는다",
+    async ({ kit, rules, bot }) => {
+      const { host, guests, incidents } = await setupHwatu({
+        kit,
+        rules,
+        guests: 1,
+        bot,
+        botLevel: 0,
+        HostRoom: HostRoom as never,
+        GuestRoom: GuestRoom as never,
+      });
+      const guest = guests[0] as AnyGuest;
+      const lies = hostRejects(host, guest, "play");
+      await host.start();
+      await playHwatu({
+        host,
+        guests,
+        bot,
+        incidents,
+        done: () => lies.count() === 1,
+      });
+      await until(() => guest.match?.awaiting() === false, "거절");
+      const seat = guest.fair as Seat;
+      await seat.device.settled();
+      const ctx = seat.coordinator.ctxOf(1);
+      if (!ctx) throw new Error("판이 없다");
+      const before = ctx.requests.length;
+      (host as unknown as { send(m: unknown): void }).send({
+        t: "fp",
+        k: "deck",
+        deal: ctx.dealId,
+        slot: ctx.layout.deck[ctx.deckNext],
+        to: -1,
+      });
+      await until(
+        () => ctx.requests.length > before || incidents.length > 0,
+        "참가자의 답",
+      );
+      expect(incidents.find((i) => i.own)?.reason).toMatch(/미리 보기/);
+    },
+  );
 
   // 방장 엔진 상태에 참가자 손패의 진짜 카드가 없는지는 진짜 암호 한 판(nyrongppong-reload.test.ts)이 걸음마다,
   // 약속 쪽은 게임마다 암호 없이(card-table-sim.ts) 본다

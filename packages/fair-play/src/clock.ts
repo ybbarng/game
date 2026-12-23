@@ -13,6 +13,21 @@ export interface Clock {
   after(ms: number, fn: () => void): () => void;
 }
 
+/**
+ * 방장이 카드 열쇠를 기다리는 시간. 이만큼 기다린 뒤에만 「열쇠가 오지 않았다」며 행동을 거절하므로(`why: "keys"`),
+ * 참가자는 그보다 훨씬 일찍 온 거절을 거짓으로 본다
+ */
+export const KEY_WAIT_MS = 15_000;
+
+/** 카드 열쇠를 `KEY_WAIT_MS`만큼 기다렸지만 오지 않아 행동을 거절한다. 엔진이 거절한 것이 아니다 */
+export function keysLate(error = "카드 열쇠가 오지 않았어요."): {
+  ok: false;
+  error: string;
+  why: "keys";
+} {
+  return { ok: false, error, why: "keys" };
+}
+
 export const realClock: Clock = {
   now: () => Date.now(),
   after(ms, fn) {

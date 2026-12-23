@@ -14,7 +14,7 @@ export const SWALLOWED = {
 
 /** 첫 판이 끝날 때까지 둔다. 삼킨 것은 `kind` 행동이다. `order`는 일어난 차례 */
 export async function firstRoundOver(kind: "call" | "continue" = "call") {
-  let swallowed = { count: () => 0 };
+  let swallowed = { count: () => 0, release: () => {} };
   const room = await playLatePpong(
     (guest) => {
       swallowed = hostSwallows(guest, kind);
@@ -30,7 +30,14 @@ export async function firstRoundOver(kind: "call" | "continue" = "call") {
   const order: string[] = [];
   guest.on("hostLeft", () => order.push("방장 나감"));
   guest.on("audit", () => order.push("검증 결과"));
-  return { ...room, match, order, waits: vi.spyOn(match, "onceAnswered") };
+  return {
+    ...room,
+    match,
+    order,
+    /** 삼킨 행동이 이제 방장에게 닿는다 */
+    arrives: () => swallowed.release(),
+    waits: vi.spyOn(match, "onceAnswered"),
+  };
 }
 
 /** 방장이 그만두고, 참가자가 삼킨 「뽕」의 답을 기다리기 시작한 데까지 */
