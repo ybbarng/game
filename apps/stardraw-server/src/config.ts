@@ -4,6 +4,7 @@ import {
   DEFAULT_GATE_TRIES,
   DEFAULT_TSA_NAMES,
   DEFAULT_WEBAUTHN_POLICY,
+  DRAND_RELAYS,
   type Phase,
   POW_PARAMS,
   type PowParams,
@@ -224,12 +225,16 @@ export function loadConfig(): ServerConfig {
     qualAffiliations: parseQualAffiliations(
       env("STARDRAW_QUAL_AFFILIATIONS") ?? "",
     ),
-    drandUrls: (
-      env("STARDRAW_DRAND_URLS") ??
-      "https://api.drand.sh,https://drand.cloudflare.com"
-    ).split(","),
+    drandUrls: drandUrlsConfig(env),
     ...outside,
   };
+}
+
+/** 난수를 묻는 중계(`STARDRAW_DRAND_URLS`, 쉼표로 이음). 없으면 브라우저 검사와 같은 목록 */
+export function drandUrlsConfig(
+  get: (name: string) => string | undefined,
+): string[] {
+  return get("STARDRAW_DRAND_URLS")?.split(",") ?? [...DRAND_RELAYS];
 }
 
 /** 패스키 정책(rpId·받는 출처)과 개발용 CORS 출처 */
