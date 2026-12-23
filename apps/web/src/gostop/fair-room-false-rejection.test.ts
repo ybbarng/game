@@ -11,7 +11,7 @@ import { playHwatu, setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { FALSE_REJECTION } from "@/net/rejection";
-import { hostRejects } from "@/net/unopened-round-fixture";
+import { hostRejects, losesUntilBack } from "@/net/unopened-round-fixture";
 
 import { gostopRoomKit } from "./fair-table";
 
@@ -19,8 +19,11 @@ import { gostopRoomKit } from "./fair-table";
 const GUEST_SCORES_FIRST = "gostop-guest-scores-2";
 
 /** 참가자의 첫 「스톱」이 거절돼 「고」를 부르고, 첫 판이 끝난 뒤 방장이 그만둔 게임의 검증 결과 */
-async function rejectedStop(claim?: (at: number) => Record<string, unknown>) {
-  const { host, guests, incidents, audits } = await setupHwatu({
+async function rejectedStop(
+  claim?: (at: number) => Record<string, unknown>,
+  cut?: "first" | "stop",
+) {
+  const { net, host, guests, incidents, audits } = await setupHwatu({
     kit: gostopRoomKit,
     rules: { ...GOSTOP3_RULES, rounds: 2 },
     guests: 1,
@@ -33,21 +36,42 @@ async function rejectedStop(claim?: (at: number) => Record<string, unknown>) {
   const [guest] = guests;
   if (!guest) throw new Error("참가자가 없다");
   const lies = hostRejects(host, guest, "stop", claim);
+  // 첫 「스톱」이 닿기 전에 방장이 연결을 끊는다. 다시 이어지면 참가자 기기가 한 번 더 보낸다
+  const line = losesUntilBack(
+    guest,
+    (m) => cut === "stop" && (m.action as { type?: string })?.type === "stop",
+  );
+  /** 방장이 참가자와의 연결을 끊었다 잇는다 */
+  const cutAndBack = async () => {
+    const states: string[] = [];
+    const off = guest.on("connection", (s) => states.push(s));
+    net.disconnect("g0");
+    await until(() => states.includes("reconnecting"), "끊김");
+    line.back();
+    net.reconnect("g0");
+    await until(() => states.includes("connected"), "다시 이어짐");
+    off();
+  };
   await host.start();
   const view = () => guest.match?.current() as GostopView | undefined;
-  await playHwatu({
-    host,
-    guests,
-    bot: {
-      name: "gostop-stops",
-      decide: (v: GostopView, rng) =>
-        v.decision?.kind === "goStop"
-          ? { type: lies.count() > 0 ? "go" : "stop" }
-          : gostopBeginnerBot.decide(v, rng),
-    },
-    incidents,
-    done: () => view()?.phase === "roundEnd",
-  });
+  const play = (done: () => boolean) =>
+    playHwatu({
+      host,
+      guests,
+      bot: {
+        name: "gostop-stops",
+        decide: (v: GostopView, rng) =>
+          v.decision?.kind === "goStop"
+            ? { type: lies.count() > 0 ? "go" : "stop" }
+            : gostopBeginnerBot.decide(v, rng),
+      },
+      incidents,
+      done,
+    });
+  if (cut === "first") await until(() => guest.match !== null, "첫 화면");
+  if (cut === "stop") await play(() => line.count() > 0);
+  if (cut) await cutAndBack();
+  await play(() => view()?.phase === "roundEnd");
   expect(lies.count()).toBe(1);
   host.abandon();
   await until(() => audits.length === 1, "게임 끝 검증");
@@ -63,6 +87,19 @@ describe("고스톱 암호화방: 고친 방장이 「스톱」을 거짓으로 
 
   it("다른 행동이 먼저 들어갔다고 하면 짚는다", async () => {
     expect(await rejectedStop((at) => ({ at: at + 1 }))).toEqual([
+      { ok: false, reason: FALSE_REJECTION },
+    ]);
+  });
+
+  for (const why of ["busy", "resuming", "stopped"])
+    it(`앞서 한 번 끊었다 이은 뒤 ${why}라고 하면 짚는다`, async () => {
+      expect(await rejectedStop(() => ({ why }), "first")).toEqual([
+        { ok: false, reason: FALSE_REJECTION },
+      ]);
+    });
+
+  it("「스톱」을 받는 순간 끊고, 이어진 뒤 다시 온 것을 거절하면 짚는다", async () => {
+    expect(await rejectedStop(undefined, "stop")).toEqual([
       { ok: false, reason: FALSE_REJECTION },
     ]);
   });

@@ -7,8 +7,7 @@ import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
 import { type Action, STANDARD_RULES } from "@game/nyrongppong-engine";
 import { describe, expect, it } from "vitest";
 
-import { closeWhenDone } from "@/net/close-when-done";
-import { type AuditResult, GuestRoom } from "@/net/guest-room";
+import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { losesUntilBack } from "@/net/unopened-round-fixture";
 import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
@@ -16,11 +15,12 @@ import { onlineRules } from "@/nyrongppong/settings";
 
 import {
   type AnyGuest,
-  guestRandom,
   playHwatu,
   setupHwatu,
   until,
 } from "./fair-room-fixture";
+import { playLatePpong } from "./nyrongppong-late-ppong-fixture";
+import { reloadGuest } from "./nyrongppong-reload-guest-fixture";
 
 /** 이 씨앗이면 참가자가 선이라 첫 차례에 버린다 */
 const GUEST_FIRST = "nyrongppong-guest-first";
@@ -89,27 +89,73 @@ describe("나이롱뽕 암호화방: 버린 순간에 끊긴 참가자", () => {
     expect(audits).toEqual([{ ok: true }]);
   });
 
-  it("버리기가 닿지 않은 채 새로고침해도, 버리기는 한 번 들어가고 정직한 방장을 짚지 않는다", async () => {
-    const { net, clock, random, host, guest, discards, incidents } =
-      await discarded((m) => m.t === "action");
-    const lostCard = cardOf(JSON.parse(guest.match?.sent.at(-1) as string));
+  it("끊긴 사이 열쇠가 늦어 거절됐으면 이어진 뒤 그 답을 받아 다시 버리고, 정직한 방장을 짚지 않는다", async () => {
+    const room = await discarded((m) => m.k === "keys" && m.reason === "play");
+    const { net, clock, host, guest, line, discards, audits, incidents } = room;
     net.disconnect("g0");
-    guest.leave();
-    const fresh = new GuestRoom({
-      kit: nyrongppongRoomKit,
-      transport: net.join("g0-reloaded"),
-      name: "손님0",
-      token: guest.token,
-      secret: guest.secret,
-      fairStore: (guest as unknown as { fairStore: never }).fairStore,
-      clock,
-      testRandom: guestRandom(random.child("reloaded"), 0),
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    const seat = (
+      host as unknown as { guests: Map<number, { refused?: unknown }> }
+    ).guests.get(1);
+    await until(() => {
+      clock.advance(1_000);
+      return seat?.refused !== undefined;
+    }, "늦은 거절");
+    line.back();
+    net.reconnect("g0");
+    await until(() => guest.match?.rejections.length === 1, "거절");
+    expect(discards()).toBe(0);
+    await playHwatu({
+      host,
+      guests: [guest],
+      bot: nyrongppongBeginnerBot,
+      incidents,
+      done: () => discards() === 1 && !guest.match?.awaiting(),
     });
-    closeWhenDone(host, [fresh]);
-    const audits: AuditResult[] = [];
-    fresh.on("audit", (r) => audits.push(r));
-    fresh.on("incident", (n) => incidents.push(n as never));
-    await until(() => fresh.match !== null, "새로고침한 참가자 화면");
+    host.abandon();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(incidents).toEqual([]);
+    expect(audits).toEqual([{ ok: true }]);
+  });
+
+  it("끊긴 사이 방장이 부정을 찾아 판을 멈췄으면, 돌아와 그 알림을 듣고 거절을 의심하지 않는다", async () => {
+    const { net, host, guest, line, incidents } = await discarded(
+      (m) => m.t === "action",
+    );
+    net.disconnect("g0");
+    line.back();
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    const reason = "섞은 카드가 맞지 않아요.";
+    (
+      host as unknown as {
+        raiseIncident(i: { seat: number; reason: string }): void;
+      }
+    ).raiseIncident({ seat: 1, reason });
+    net.reconnect("g0");
+    await until(() => guest.match?.rejections.length === 1, "거절");
+    expect(guest.match?.rejections).toMatchObject([
+      { why: "stopped", refuted: false },
+    ]);
+    // 방장 화면의 알림과 돌아온 참가자 화면의 알림
+    expect(incidents.map((i) => [i.own, i.reason])).toEqual([
+      [true, reason],
+      [false, reason],
+    ]);
+  });
+
+  it("새로고침해 돌아오자마자 게임이 끝나도, 지난 더미 요청을 다 처리한 뒤에 보아 정직한 방장을 짚지 않는다", async () => {
+    const room = await playLatePpong(() => ({ count: () => 0 }));
+    const { audits } = await reloadGuest(room, room.guest);
+    room.host.abandon();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(audits).toEqual([{ ok: true }]);
+  });
+
+  it("버리기가 닿지 않은 채 새로고침해도, 버리기는 한 번 들어가고 정직한 방장을 짚지 않는다", async () => {
+    const room = await discarded((m) => m.t === "action");
+    const { host, guest, discards, incidents } = room;
+    const lostCard = cardOf(JSON.parse(guest.match?.sent.at(-1) as string));
+    const { fresh, audits } = await reloadGuest(room, guest);
     await playHwatu({
       host,
       guests: [fresh as unknown as AnyGuest],

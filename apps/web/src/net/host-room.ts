@@ -133,8 +133,16 @@ interface GuestSeat {
   secret: string | null;
   /** 컴퓨터가 대신 두기를 거는 타이머를 끄는 함수 */
   standInTimer: (() => void) | null;
-  /** 마지막으로 받은 행동의 `nth`(늦게 거절할 때 싣는다) */
-  acting?: number | undefined;
+  /** 마지막으로 받은 행동(늦게 거절할 때 싣는다) */
+  acting?: ActionTag;
+  /** 마지막으로 거절한 행동과 그 답. 끊겨 답을 못 받은 참가자가 다시 보내면 새로 처리하지 않고 같은 답을 준다 */
+  refused?: { id: string; answer: HostMessage<never, never, never> };
+}
+
+/** 참가자 행동의 차례와 이름(`GuestMessage`의 `action`) */
+interface ActionTag {
+  nth?: number;
+  id?: string;
 }
 
 /**
@@ -172,6 +180,10 @@ export class HostRoom<
   private readonly store: HostStore | null;
   /** 이 판 시드 */
   private seed: number | null = null;
+  /** 한 판 더로 치운 앞 게임의 끝 기록 길이. 그 게임의 행동이 늦게 닿으면 이 상태에서 거절한다 */
+  private endedAt: number | null = null;
+  /** 부정을 찾아 판을 멈췄다고 알린 것. 그때 끊겨 있던 참가자가 돌아오면 화면과 함께 다시 알린다 */
+  private stopReport: IncidentReport | null = null;
   private hostCommit: string | null = null;
   private readonly standInDelayMs: number;
   private readonly revealTimeoutMs: number;
@@ -653,6 +665,8 @@ export class HostRoom<
   > {
     // 앞 게임 판 끝 기록을 다 공개한 뒤에만 지운다(참가자에게 닿기 전에 상태를 지우지 않는다).
     await this.sendAudit();
+    this.endedAt = this.match?.actionLog().length ?? null;
+    this.stopReport = null;
     this.match?.dispose();
     this.match = null;
     this.fair = null;
@@ -815,6 +829,7 @@ export class HostRoom<
       reason: incident.reason,
       ...(incident.pending ? { pending: true } : {}),
     };
+    this.stopReport = report;
     this.send(report);
     for (const l of this.incidentListeners)
       l({
@@ -1091,7 +1106,7 @@ export class HostRoom<
       onLateError: (seat, error, why) => {
         if (seat === 0) for (const l of this.errorListeners) l(error);
         const guest = this.guests.get(seat);
-        if (guest?.peerId) this.reject(guest.peerId, error, guest.acting, why);
+        if (guest) this.reject(guest, error, guest.acting, why);
       },
       ...(start.resume ? { resume: start.resume } : {}),
     });
@@ -1101,34 +1116,59 @@ export class HostRoom<
 
   /** 거절에 그 순간의 기록 길이와 엔진이 아닌 까닭을 싣는다. 참가자는 게임 끝에 그 상태를 다시 계산해 거절이 맞는지 본다 */
   private reject(
-    peerId: string,
+    guest: GuestSeat,
     error: string,
-    nth?: number,
+    tag: ActionTag = {},
     why?: RejectWhy,
   ): void {
     const { match } = this;
-    // 멈춘 대국은 준비하던 행동도 열쇠를 더 기다리지 않고 바로 거절한다.
-    const reason = !match ? "resuming" : match.halted ? "stopped" : why;
-    this.send(
-      {
-        t: "rejected",
-        error,
-        ...(nth === undefined ? {} : { nth }),
-        at: match?.actionLog().length ?? 0,
-        ...(reason ? { why: reason } : {}),
-      },
-      peerId,
-    );
+    // 멈춘 대국은 준비하던 행동도 열쇠를 더 기다리지 않고 바로 거절한다. 한 판 더로 치운 앞 게임은 끝난 상태의 엔진이
+    // 거절한 것과 같다(까닭 없이 끝 기록 길이만 싣는다). 대국도 앞 게임도 없으면 새로고침해 이어 가는 중이다.
+    const reason = match
+      ? match.halted
+        ? "stopped"
+        : why
+      : this.endedAt === null
+        ? "resuming"
+        : undefined;
+    const answer: HostMessage<never, never, never> = {
+      t: "rejected",
+      error,
+      ...(tag.nth === undefined ? {} : { nth: tag.nth }),
+      ...(tag.id === undefined ? {} : { id: tag.id }),
+      at: match?.actionLog().length ?? this.endedAt ?? 0,
+      ...(reason ? { why: reason } : {}),
+    };
+    if (match && tag.id !== undefined) guest.refused = { id: tag.id, answer };
+    if (guest.peerId) this.send(answer, guest.peerId);
   }
 
-  /** 기록 속 이 자리 행동 수. 방장 시계가 넣은 것(시간패 등)은 그 사람이 보낸 것이 아니라 뺀다 */
+  /**
+   * 기록 속 이 사람이 보낸 행동 수. 방장 시계가 넣은 것(시간패 등)과 끊긴 사이 컴퓨터가 대신 둔 수는 그 사람이 보낸 것이
+   * 아니라 뺀다(세면 참가자가 닿지 않은 자기 행동을 기록에 든 것으로 본다)
+   */
   private mineOf(
     match: { actionLog(): readonly KitLoggedAction<ActionT>[] },
     seat: number,
   ): number {
     return match
       .actionLog()
-      .filter((e) => e.seat === seat && !isUnsigned(this.kit, e.action)).length;
+      .filter(
+        (e) => e.seat === seat && !e.bot && !isUnsigned(this.kit, e.action),
+      ).length;
+  }
+
+  /** 이 사람이 마지막으로 둔 뒤에 컴퓨터가 그 자리를 대신 뒀는가 */
+  private stoodInSince(
+    match: { actionLog(): readonly KitLoggedAction<ActionT>[] },
+    seat: number,
+  ): boolean {
+    return (
+      match
+        .actionLog()
+        .findLast((e) => e.seat === seat && !isUnsigned(this.kit, e.action))
+        ?.bot === true
+    );
   }
 
   /**
@@ -1339,28 +1379,49 @@ export class HostRoom<
         const seat = this.seatOf(from);
         const guest = seat === null ? undefined : this.guests.get(seat);
         if (seat === null || !guest) return;
-        const nth = typeof message.nth === "number" ? message.nth : undefined;
-        // 새로고침한 방장이 판을 아직 이어 가지 못했다. 말없이 버리면 참가자 화면이 결과를 영영 기다리니
-        // 거절로 알려 기다림을 푼다(참가자 화면에 다시 내 차례가 보인다)
+        const { nth, id } = message;
+        const tag: ActionTag = {
+          ...(typeof nth === "number" ? { nth } : {}),
+          ...(typeof id === "string" ? { id } : {}),
+        };
+        // 새로고침한 방장이 판을 아직 이어 가지 못했거나, 한 판 더로 앞 게임을 치운 뒤에 닿았다. 말없이 버리면 참가자
+        // 화면이 결과를 영영 기다리니 거절로 알려 기다림을 푼다(참가자 화면에 다시 내 차례가 보인다)
         if (!this.match) {
-          this.reject(from, "방장이 판을 이어 가는 중이에요.", nth);
+          this.reject(
+            guest,
+            this.endedAt === null
+              ? "방장이 판을 이어 가는 중이에요."
+              : "게임이 끝났어요.",
+            tag,
+          );
           return;
         }
         // 끊겼다 이어진 참가자가 한 번 더 보낸 행동이다. 준비하는 중이면 그 결과가 곧 가고, 기록에 들었으면 결과가 이미
-        // 갔다. 거절하면 참가자가 보낸 목록에서 빼 판 끝에 기록과 어긋난다
-        if (
-          nth !== undefined &&
-          (this.match.isPreparing(seat, message.action) ||
-            nth <= this.mineOf(this.match, seat))
-        )
+        // 갔다. 거절하면 참가자가 보낸 목록에서 빼 판 끝에 기록과 어긋난다. 거절했던 것이면 그 답을 다시 준다
+        if (tag.nth !== undefined) {
+          if (this.match.isPreparing(seat, message.action)) {
+            // 늦은 거절은 지금 참가자가 아는 이름으로 보낸다(예전 판이 남긴 행동을 되살리면 이름을 새로 짓는다)
+            guest.acting = tag;
+            return;
+          }
+          if (tag.nth <= this.mineOf(this.match, seat)) return;
+        }
+        if (tag.id !== undefined && guest.refused?.id === tag.id) {
+          this.send(guest.refused.answer, from);
           return;
-        guest.acting = nth;
+        }
+        guest.acting = tag;
+        // 닿지 않은 행동을 다시 보냈는데 그 차례는 컴퓨터가 이미 뒀다. 지난 화면을 보고 고른 것이라 지금 차례에 넣지 않는다
+        if (message.again === true && this.stoodInSince(this.match, seat)) {
+          this.reject(guest, "끊긴 사이 컴퓨터가 대신 뒀어요.", tag);
+          return;
+        }
         if (this.kit.guestMayAct && !this.kit.guestMayAct(message.action)) {
-          this.reject(from, "할 수 없는 행동", nth);
+          this.reject(guest, "할 수 없는 행동", tag);
           return;
         }
         const result = this.match.submitAs(seat, message.action);
-        if (!result.ok) this.reject(from, result.error, nth, result.why);
+        if (!result.ok) this.reject(guest, result.error, tag, result.why);
         break;
       }
       case "chat": {
@@ -1515,6 +1576,7 @@ export class HostRoom<
               events: [],
               resync: true,
               mine: this.mineOf(this.match, seat),
+              ...(this.stopReport ? { stopped: this.stopReport } : {}),
             },
             peerId,
           );
@@ -1571,7 +1633,6 @@ export class HostRoom<
   }
 }
 
-/** 그 자리 행동이 기록에 몇 개인가(참가자가 보낸 행동이 들어갔는지 알려 주는 수) */
 /** 멘탈 포커 메시지가 속한 판(원카드 다시 섞기 알림도 `deal`을 싣는다) */
 export function fairDealOf(message: FairMessage): number {
   const m = message as { deal?: number; query?: { deal?: number } };

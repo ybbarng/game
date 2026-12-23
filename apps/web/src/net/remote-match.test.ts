@@ -90,19 +90,27 @@ describe("RemoteMatch: 게임 끝에 따져 볼 거절", () => {
         action: '"call"',
         before: 0,
         at: 7,
-        sawBefore: match.seen.length,
-        sawAfter: match.seen.length,
+        saw: 1,
+        screen: '{"decision":"call"}',
         refuted: false,
       },
     ]);
   });
 
-  it("다시 보낸 행동의 거절은 남기지 않는다", () => {
-    const { match } = remote(0);
+  it("다시 보낸 행동의 거절은 처음 보낼 때 본 화면으로 남긴다", () => {
+    const { match, screen } = remote(0);
     match.submit("call");
     match.resendLost(0);
+    screen(0);
     match.rejected(1, claim);
-    expect(match.rejections).toEqual([]);
+    expect(match.rejections).toMatchObject([{ action: '"call"', saw: 1 }]);
+  });
+
+  it("다른 이름의 거절은 지금 기다리는 행동의 것이 아니다", () => {
+    const { match } = remote(0);
+    match.submit("call");
+    expect(match.rejected(1, claim, "다른 행동")).toBe(false);
+    expect(match.awaiting()).toBe(true);
   });
 
   it("기록 길이를 싣지 않는 예전 판 방장의 거절은 남기지 않는다", () => {

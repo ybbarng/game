@@ -580,9 +580,10 @@ export class LocalMatch<
           error: "앞 행동을 처리하는 중이에요.",
           why: "busy",
         };
-      // 아직 보여 주지 못한 화면이 있으면(멘탈 포커로 섞고 나누는 중) 지난 화면을 보고 한 행동이다.
+      // 아직 보여 주지 못한 화면이 있으면(멘탈 포커로 섞고 나누는 중) 지난 화면을 보고 한 행동이다. 이 기기의 자리만
+      // 그렇다: 참가자 자리의 화면은 카드를 열지 않은 채 바로 보낸다(`revealView`).
       if (this.held.has(seat))
-        return { ok: false, error: "섞고 나누는 중이에요.", why: "held" };
+        return { ok: false, error: "섞고 나누는 중이에요." };
       this.enqueue(seat, action, false);
       return { ok: true };
     }

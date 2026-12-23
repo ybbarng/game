@@ -9,13 +9,13 @@ export interface Snapshot<View = PlayerView, Event = GameEvent> {
 /**
  * 엔진이 아닌 까닭의 거절. 참가자는 이 까닭이 없는 거절을 「엔진이 거절했다」는 말로 보고 게임 끝에 다시 계산해 본다
  * (`net/rejection.ts`). 까닭을 더하면 예전 판 참가자는 그것도 엔진 거절로 보니, 정직한 방장이 짚일 수 있다
- * - `held`: 그 자리에 아직 보내지 못한 화면이 있다(지난 화면을 보고 한 행동)
- * - `busy`: 그 자리의 앞 행동을 준비하는 중
+ * - `busy`: 그 자리의 앞 행동을 준비하는 중. 정직한 방장이 참가자에게 이 까닭을 댈 일은 없다(결과가 오기 전에는 다음
+ *   행동을 보내지 않는다)
  * - `stopped`: 대국을 멈췄거나 끝냈다
  * - `resuming`: 새로고침한 방장이 판을 아직 이어 가지 못했다
  * - `keys`: 카드 열쇠를 기다렸지만 오지 않았다(`KEY_WAIT_MS`)
  */
-export type RejectWhy = "held" | "busy" | "stopped" | "resuming" | "keys";
+export type RejectWhy = "busy" | "stopped" | "resuming" | "keys";
 
 export type SubmitResult =
   | { ok: true }

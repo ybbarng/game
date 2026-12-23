@@ -152,9 +152,10 @@ export type GuestMessage<A = Action> =
     }
   /**
    * `nth`: 기록에 들어가면 내 몇 번째 행동인가(1부터, 화면의 `mine`으로 센다). 다시 이어진 뒤 같은 행동을 한 번 더 보내도
-   * 방장이 한 번만 처리한다
+   * 방장이 한 번만 처리한다. `id`: 행동마다 새로 짓는 이름(다시 보내도 같다). `again`: 다시 보낸 것이다. 예전 판 참가자는
+   * `id`·`again`을 싣지 않는다
    */
-  | { t: "action"; action: A; nth?: number }
+  | { t: "action"; action: A; nth?: number; id?: string; again?: boolean }
   | { t: "reveal"; secret: string }
   | { t: "chat"; text: string }
   /** 끝내기 투표의 표(`LobbyState.endVote`) */
@@ -186,15 +187,29 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
   | { t: "started"; commitments: Commitment[] }
   /**
    * `resync`: 다시 연결한 참가자에게 보내는 지금 화면(사건 없음).
-   * `mine`: 기록에 든 그 자리 행동 수(방장 시계가 넣은 시간패 등은 빼고). 새로고침한 방장이 받지 못한 행동을 참가자가
-   * 다시 보낸다
+   * `mine`: 기록에 든 그 사람의 행동 수(방장 시계가 넣은 시간패와 컴퓨터가 대신 둔 수는 빼고). 새로고침한 방장이 받지 못한
+   * 행동을 참가자가 다시 보낸다. `stopped`: 방장이 부정을 찾아 판을 멈춘 알림(그때 끊겨 있었으면 처음 듣는다)
    */
-  | { t: "snapshot"; view: V; events: E[]; resync?: boolean; mine?: number }
+  | {
+      t: "snapshot";
+      view: V;
+      events: E[];
+      resync?: boolean;
+      mine?: number;
+      stopped?: IncidentReport;
+    }
   /**
-   * `nth`: 거절한 행동의 `nth`(실려 왔을 때만). `at`: 거절할 때의 기록 길이. `why`: 엔진이 아닌 까닭(없으면 엔진이
+   * `nth`·`id`: 거절한 행동의 것(실려 왔을 때만). `at`: 거절할 때의 기록 길이. `why`: 엔진이 아닌 까닭(없으면 엔진이
    * 거절했다). 참가자가 게임 끝에 이 거절이 맞는지 본다(net/rejection.ts). 예전 판 방장은 `at`·`why`를 싣지 않는다
    */
-  | { t: "rejected"; error: string; nth?: number; at?: number; why?: RejectWhy }
+  | {
+      t: "rejected";
+      error: string;
+      nth?: number;
+      id?: string;
+      at?: number;
+      why?: RejectWhy;
+    }
   /** 게임이 끝나면 모든 비밀 값과 행동 기록을 공개한다. 참가자가 시드와 진행을 직접 다시 계산해 확인한다 */
   | {
       t: "audit";

@@ -455,6 +455,7 @@ export async function verifyFairLog(
             .slice(0, at)
             .filter((e) => e.seat === seat && !game.byClock?.(e.action)).length,
         where,
+        replayed,
         acceptsAt: (at, action) => {
           const state = states[at];
           if (!state) return null;

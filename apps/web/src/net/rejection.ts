@@ -21,24 +21,25 @@ export interface Rejection {
   /** 거절할 때의 기록 길이(방장의 말) */
   at: number;
   why?: RejectWhy;
-  /** 보낼 때와 거절을 받았을 때까지 받은 화면 수. 새로고침 전 것이면 null(그때 받은 화면을 모른다) */
-  sawBefore: number | null;
-  sawAfter: number | null;
+  /** 보낼 때까지 받은 화면 수. 새로고침 전 것이면 null(받은 화면 목록은 새로고침하면 사라진다) */
+  saw: number | null;
+  /** 보낼 때 보고 있던 화면(JSON). 새로고침한 뒤에는 이것으로 자리를 찾는다 */
+  screen: string | null;
   /** 까닭이 내 기기가 아는 사실과 맞지 않는다(`refutes`) */
   refuted: boolean;
 }
 
 /** 거절을 받았을 때 내 기기가 아는 것 */
 export interface RejectionFacts {
-  /** 행동을 보내고 지난 시간 */
+  /** 행동을 처음 보내고 지난 시간. 새로고침해 모르면 끝없이 긴 것으로 본다 */
   waitedMs: number;
-  /** 이 게임에서 방장과 끊긴 적이 없고 새로고침하지도 않았다 */
-  steady: boolean;
+  /** 방장이 대국을 가지고 있다: 마지막으로 이어진 뒤에 화면을 받았다 */
+  hostPlaying: boolean;
   /** 방장이 부정을 찾아 판을 멈췄다고 알렸다 */
   hostStopped: boolean;
 }
 
-/** 엔진이 아닌 까닭이 내 기기가 아는 사실과 맞지 않는가. `held`는 게임 끝에 화면 자리로 본다(`rejectionProblem`) */
+/** 엔진이 아닌 까닭이 내 기기가 아는 사실과 맞지 않는가 */
 export function refutes(
   why: RejectWhy | undefined,
   facts: RejectionFacts,
@@ -46,12 +47,16 @@ export function refutes(
   switch (why) {
     case "keys":
       return facts.waitedMs < KEYS_TOO_SOON_MS;
-    // 결과가 오기 전에는 다음 행동을 보내지 않으니, 이어진 채라면 준비하는 앞 행동이 있을 수 없다.
+    // 결과가 오기 전에는 다음 행동을 보내지 않고, 다시 보낸 행동은 방장이 한 번만 처리한다(`HostRoom`). 끊긴 적이
+    // 있어도 준비하는 앞 행동은 있을 수 없다.
     case "busy":
+      return true;
+    // 새로고침한 방장은 판을 이어 가기 전에만 이렇게 답하고, 이어 가면 화면부터 보낸다.
     case "resuming":
-      return facts.steady;
+      return facts.hostPlaying;
+    // 방장은 멈추면서 모두에게 알리고, 그때 끊겨 있던 사람에게는 돌아왔을 때 알린다.
     case "stopped":
-      return facts.steady && !facts.hostStopped;
+      return !facts.hostStopped;
     default:
       return false;
   }
@@ -71,13 +76,13 @@ export function rejectionProblem(
     /** 기록 앞 `at`개에 든 내 행동 수 */
     mineBefore(at: number): number;
     where: readonly number[];
+    /** 다시 계산한 화면(기록 길이마다 하나) */
+    replayed: readonly string[];
     /** 기록 `at`개 뒤의 상태에서 엔진이 이 행동을 받아들이나. 그 상태를 모르면 null */
     acceptsAt(at: number, action: unknown): boolean | null;
   },
 ): string | null {
-  const { at, before, why, sawBefore, sawAfter } = rejection;
-  const reached = (saw: number | null) =>
-    saw === null ? null : (game.where[saw - 1] ?? null);
+  const { at, before, why, saw, screen } = rejection;
   // 판을 이어 가지 못한 방장은 기록 길이를 모른다.
   if (why === "resuming") return rejection.refuted ? FALSE_REJECTION : null;
   // 거절할 때의 기록에는 그 앞에 보낸 내 행동이 모두 들어 있고, 내가 보고 있던 화면보다 짧을 수 없다. 내 차례처럼 나만
@@ -85,13 +90,14 @@ export function rejectionProblem(
   if (!Number.isInteger(at) || at < 0 || at > game.log.length)
     return FALSE_REJECTION;
   if (game.mineBefore(at) !== before) return FALSE_REJECTION;
-  if (at < (reached(sawBefore) ?? 0)) return FALSE_REJECTION;
+  const seen =
+    saw !== null
+      ? (game.where[saw - 1] ?? 0)
+      : screen !== null
+        ? game.replayed.indexOf(screen)
+        : 0;
+  if (at < seen) return FALSE_REJECTION;
   switch (why) {
-    case "held": {
-      // 아직 보내지 못한 화면이 있다더니 그 상태의 화면을 이미 받았다.
-      const seen = reached(sawAfter);
-      return seen !== null && seen >= at ? FALSE_REJECTION : null;
-    }
     case "stopped": {
       const ended = game.log
         .slice(0, at)
@@ -103,6 +109,7 @@ export function rejectionProblem(
     case "keys":
     case "busy":
       return rejection.refuted ? FALSE_REJECTION : null;
+    // 까닭이 없거나 모르는 까닭이면 엔진이 거절했다는 말로 본다.
     default:
       return game.acceptsAt(at, JSON.parse(rejection.action))
         ? FALSE_REJECTION
