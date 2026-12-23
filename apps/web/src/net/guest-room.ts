@@ -1960,7 +1960,7 @@ export class GuestRoom<
           bot.observe(this.kit.viewOf(state, s), result.events);
       replayedViews.push(JSON.stringify(this.kit.viewOf(state, this.seat)));
     }
-    const unsignedEnd = this.kit.verifyUnsignedDone?.(context) ?? null;
+    const unsignedEnd = this.kit.verifyUnsignedDone?.(context, state) ?? null;
     if (unsignedEnd) return { ok: false, reason: unsignedEnd };
     if (replayedViews.at(-1) !== JSON.stringify(this.match.current())) {
       return { ok: false, reason: "다시 계산한 결과가 내가 본 화면과 달라요." };

@@ -61,6 +61,22 @@ export interface ScreenArrival {
 }
 
 /**
+ * 방장이 말한 판 번호의 화면이 아직 없으면, 그 뒤 방장의 말이 `AHEAD_STEP_MS`보다 벌어져 이만큼 더 닿을 때까지
+ * 기다린다. 시간만 재면 멈춘 연결이나 잠들었다 깨어난 탭에서 정직한 방장을 짚는다. 실제 연결에서 잰 값과 여유는
+ * docs/42 17-3
+ */
+export const AHEAD_STEPS = 3;
+export const AHEAD_STEP_MS = 1_000;
+
+/** 방장이 말했지만 화면이 아직 닿지 않은 판 번호 */
+interface Ahead {
+  board: number;
+  /** 그 뒤 벌어져 닿은 방장의 말 수와 마지막으로 센 때 */
+  steps: number;
+  last: number;
+}
+
+/**
  * 참가자가 본 방장과의 연결. 끊김(`lost`) → 방장이 다시 맞아 줌(`back`) → 첫 화면이 옴(`catching`) → 이어짐(`steady`)
  *
  * - `lost`: 청구를 보내지 않는다. 새로고침한 기기도 여기서 시작한다.
@@ -101,7 +117,8 @@ export interface ClaimHubOptions<View> {
   object(seat: number | null, reason: string): void;
   /**
    * 참가자: 발표의 판 번호(`at`)가 내 마지막 판과 정확히 같아야 하나. 일반 방은 화면이 바로 오므로 true.
-   * 화면을 미루는 방(멘탈 포커)은 false로 두고, 방장이 판 번호를 줄여 말한 것(`at` < 내 판)만 잡는다
+   * 화면을 미루는 방(멘탈 포커)은 false로 두고, 줄여 말한 것(`at` < 내 판)은 바로, 늘려 말한 것은 그 판의 화면이
+   * 끝내 오지 않을 때 짚는다(`noteAhead`)
    */
   strictAt?(): boolean;
   /**
@@ -116,8 +133,18 @@ export interface ClaimHubOptions<View> {
 /** 받은 청구 하나(참가자가 이의 판단에 쓴다) */
 interface Received {
   claim: ClaimMessage;
-  /** 받은(내 것은 보낸) 시각(`Clock.now`). 늦은 발표를 가리는 데 쓴다 */
+  /** 받은(내 것은 보낸) 시각(`Clock.now`) */
   at: number;
+  /** 내 청구: 청구 바로 뒤에 보낸 핑의 번호. 이 핑이나 그 뒤 핑에 답했으면 방장은 청구도 받았다. 남의 청구는 null */
+  ping: number | null;
+  /** 방장이 청구를 받은 것을 안 시각 */
+  heldAt: number | null;
+  /** 발표했어야 할 때가 지난 뒤에 방장이 답했다. `board`는 그때 방장의 판 번호(답에 없으면 null) */
+  overdue: { board: number | null } | null;
+  /** 유예가 지났는데 방장이 답하지 않아, 빠뜨렸다고 하지 않고 기다린다 */
+  waiting: boolean;
+  /** 기다리다 보낸 핑의 번호. `last`면 이 답을 받고도 발표가 없을 때 빠뜨린 것으로 본다 */
+  probe: { n: number; last: boolean } | null;
   /** 발표에서 보았다 */
   announced: boolean;
   /** 방장과 끊긴 때에 걸쳐 있다: 발표를 놓쳤을 수 있어 빠뜨림 이의를 내지 않는다 */
@@ -133,7 +160,7 @@ interface Received {
  * - 방장은 첫 청구를 받은 뒤 `windowMs`가 지나면 묶음을 닫고 `resolveClaimBatch`로 판정해 발표한 뒤 엔진에 넣는다.
  * - 참가자는 발표를 자기가 받은 청구와 자기가 본 판으로 다시 계산해 맞춰 본다. 다르면 이의(`object`):
  *   직접 받은 청구가 `graceMs` 안에 어느 발표에도 없음, 내용이 다름, 내가 보내지 않은 내 청구, 순서·판정이 다름,
- *   판 번호(`at`)를 줄여 말함, 발표를 미뤄 정직한 청구를 "늦음"으로 만듦(`staleSlackMs`).
+ *   판 번호(`at`)를 줄이거나 부풀려 말함(`noteAhead`), 발표를 미뤄 내 청구를 "늦음"으로 만듦(`checkStaleDelay`).
  * - 기억(받은 청구·발표 사본·내 청구)은 발표로 정리되면 지우고, 판정에 쓸 판보다 한참 옛 판(`keepBoards`)이면 지운다.
  * - 각 기기는 판 번호마다 공개 판(`KitClaims.board`)을 남긴다(`observe`). 판정은 늘 청구의 `seen` 판 기준이다.
  */
@@ -153,10 +180,10 @@ export class ClaimHub<View = unknown> {
   private caughtUpAt: number | null = null;
   /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
   private arrivedSeen: number | null = null;
-  /** 참가자: 방장이 답한 핑 가운데 마지막 것을 보낸 시각. 그때까지는 연결이 살아 있었다 */
-  private answeredAt: number | null = null;
   /** 참가자: 방장과 끊긴 횟수 */
   private losses = 0;
+  /** 참가자: 방장이 말했지만 화면이 아직 닿지 않은 판 번호들 */
+  private ahead: Ahead[] = [];
   /** 참가자: 방장과의 연결 */
   private line: HostLine;
   private latest: number | null = null;
@@ -223,7 +250,7 @@ export class ClaimHub<View = unknown> {
   private ping(): void {
     const n = this.pingSeq++;
     this.pings.set(n, this.options.clock.now());
-    trim(this.pings, 16);
+    trim(this.pings, 64);
     this.options.transport.send({
       v: 1,
       kind: "claim-ping",
@@ -265,11 +292,108 @@ export class ClaimHub<View = unknown> {
     this.losses++;
     this.line = { state: "lost" };
     const me = this.options.mySeat();
-    for (const entry of this.received.values())
-      entry.excused ||=
-        entry.claim.seat !== me ||
-        this.answeredAt === null ||
-        this.answeredAt < entry.at + ANNOUNCE_DUE_MS;
+    for (const [id, entry] of this.received) {
+      // 유예가 지나 기다리던 것은 답을 받기 전에 끊겨 더 알 수 없다
+      if (entry.waiting) this.received.delete(id);
+      else entry.excused ||= entry.claim.seat !== me || entry.overdue === null;
+    }
+  }
+
+  /** 방장이 청구를 받고 이만큼 안에 발표한다(ms) */
+  private get dueMs(): number {
+    return this.race ? ANNOUNCE_DUE_MS : this.rules.windowMs + 1_500;
+  }
+
+  /**
+   * 참가자: 방장이 `sent`에 보낸 `n`번 핑에 답했다. 청구와 핑은 보낸 차례대로 닿으므로, 청구 뒤에 보낸 핑의 답은 방장이
+   * 청구를 받았다는 뜻이다. 그 답을 받고 `dueMs`가 지나 보낸 핑에도 답했는데 발표가 없으면 발표를 미루는 것이다.
+   * 보낸 시각이나 화면이 닿은 시각으로 재면, 청구가 가는 길만 막힌 정직한 방장을 짚는다
+   */
+  private answered(n: number, sent: number, board: number | null): void {
+    for (const entry of this.received.values()) {
+      if (entry.probe) {
+        if (n < entry.probe.n) continue;
+        if (entry.probe.last) this.omitted(entry);
+        else this.probe(entry, true);
+        continue;
+      }
+      if (entry.ping === null) continue;
+      if (entry.heldAt === null) {
+        if (n < entry.ping) continue;
+        entry.heldAt = this.options.clock.now();
+        this.options.clock.after(this.dueMs, () => {
+          if (!this.closed && this.received.get(entry.claim.claimId) === entry)
+            this.ping();
+        });
+      } else if (sent >= entry.heldAt + this.dueMs) {
+        entry.overdue ??= { board };
+        if (entry.waiting) this.probe(entry, true);
+      }
+    }
+  }
+
+  /**
+   * 참가자: 유예가 지난 청구를 방장에게 핑으로 묻는다. 시간만 보면 길이 멈췄거나 내 탭이 잠들었던 때 정직한 방장을 짚는다.
+   * 잠들었던 방장은 깨어나 밀린 핑에 먼저 답하고 바로 발표하므로, 첫 답 뒤에 한 번 더 묻는다
+   */
+  private probe(entry: Received, last: boolean): void {
+    entry.probe = { n: this.pingSeq, last };
+    this.ping();
+  }
+
+  private omitted({ claim }: Received): void {
+    this.received.delete(claim.claimId);
+    this.raise(
+      `omit:${claim.claimId}`,
+      0,
+      `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 발표하지 않았어요.`,
+    );
+  }
+
+  /**
+   * 참가자: 방장이 판 번호를 말했다(발표나 핑 답). 방장은 화면을 보낸 뒤에 번호를 올리므로 그 판의 화면이 이미 오는 중이다.
+   * 큰 메시지 뒤에 줄 선 화면은 줄을 서지 않는 말보다 늦을 수 있어, 방장의 말이 벌어져 몇 번 더 닿을 때까지 기다린다
+   */
+  private noteAhead(board: number): void {
+    if (this.arrivedSeen !== null && board <= this.arrivedSeen) return;
+    if (this.ahead.some((a) => a.board >= board)) return;
+    this.ahead.push({ board, steps: 0, last: this.options.clock.now() });
+    if (this.ahead.length > MAX_REMEMBERED) this.ahead.shift();
+    this.askLater();
+  }
+
+  /** 기다리는 화면이 있는 동안 방장이 말하게 핑을 보낸다 */
+  private askLater(): void {
+    this.options.clock.after(AHEAD_STEP_MS, () => {
+      if (!this.closed && this.ahead.length > 0 && this.line.state !== "lost")
+        this.ping();
+    });
+  }
+
+  /**
+   * 참가자: 방장의 핑 답이나 발표가 닿았다. 화면과 같은 줄에 서는 방 메시지는 세지 않는다(큰 메시지 바로 뒤에 기다리는
+   * 화면이 올 수 있다). 끊긴 뒤 첫 화면을 받기 전에도 세지 않는다(놓친 것 묶음 뒤에 화면이 서 있다)
+   */
+  private heard(): void {
+    if (this.ahead.length === 0) return;
+    if (this.behind || this.arrivedSeen === null) return;
+    const now = this.options.clock.now();
+    let counted = false;
+    this.ahead = this.ahead.filter((a) => {
+      if (now - a.last < AHEAD_STEP_MS) return true;
+      a.last = now;
+      a.steps++;
+      counted = true;
+      if (a.steps < AHEAD_STEPS) return true;
+      this.raise(
+        // 번호마다 내면 판마다 알림이 뜬다. 한 게임에 한 번만 낸다
+        "ahead",
+        0,
+        `방장이 나오지 않은 판 번호(${a.board})를 말했어요.`,
+      );
+      return false;
+    });
+    if (counted && this.ahead.length > 0) this.askLater();
   }
 
   /** 참가자: 끊겼던 방장이 나를 다시 맞았다. 이 뒤로 나온 판은 놓치지 않지만 놓친 것 묶음 뒤에서 기다린다 */
@@ -296,6 +420,18 @@ export class ClaimHub<View = unknown> {
     else if (this.line.state === "catching") {
       if (at <= this.line.until) late = at - this.line.back;
       else this.line = { state: "steady" };
+    }
+    this.ahead = this.ahead.filter((a) => a.board > seen);
+    // 처음 받은 화면이나 다시 이어진 뒤 첫 화면: 앞선 번호를 이제부터 센다
+    if (
+      this.ahead.length > 0 &&
+      (this.arrivedSeen === null || this.line.state === "back")
+    ) {
+      for (const a of this.ahead) {
+        a.steps = 0;
+        a.last = at;
+      }
+      this.askLater();
     }
     if (this.line.state === "back")
       this.line = {
@@ -463,6 +599,9 @@ export class ClaimHub<View = unknown> {
     this.shownAt.clear();
     this.lateBy.clear();
     this.arrivedSeen = null;
+    this.ahead = [];
+    // 앞 게임에서 보낸 핑의 답에는 앞 게임의 판 번호가 실려 온다
+    this.pings.clear();
     if (this.line.state === "catching") this.line = { state: "steady" };
     this.latest = null;
     this.first = null;
@@ -490,7 +629,7 @@ export class ClaimHub<View = unknown> {
     const kind = (message as { kind?: unknown }).kind;
     if (kind === "claim-ping" || kind === "claim-pong") {
       const m = message as { game?: unknown; n?: unknown; at?: unknown };
-      if (!this.race || m.game !== this.options.game) return;
+      if (m.game !== this.options.game) return;
       if (!Number.isSafeInteger(m.n)) return;
       const n = m.n as number;
       if (kind === "claim-ping") {
@@ -511,10 +650,17 @@ export class ClaimHub<View = unknown> {
       const sent = this.pings.get(n);
       if (sent === undefined) return;
       if (this.options.role === "guest" && sender === 0) {
-        this.answeredAt = Math.max(this.answeredAt ?? 0, sent);
-        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 판 번호가 맞을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
+        const board = Number.isSafeInteger(m.at) ? (m.at as number) : null;
+        this.answered(n, sent, board);
+        this.heard();
+        if (board !== null) this.noteAhead(board);
+        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 그 판까지 받았을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
         // 지금 화면이 오지 않아도 마찬가지라, 방장이 화면을 미뤄 봐주는 시간을 늘리지 못한다.
-        if (m.at === this.arrivedSeen)
+        if (
+          board !== null &&
+          this.arrivedSeen !== null &&
+          board <= this.arrivedSeen
+        )
           this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, sent);
       }
       const list = this.rtts.get(from) ?? [];
@@ -532,7 +678,9 @@ export class ClaimHub<View = unknown> {
     }
     if (this.options.role !== "guest" || sender !== 0) return;
     const resolved = parseResolved(message, this.options.game, this.isBody);
-    if (resolved) this.check(resolved);
+    if (!resolved) return;
+    this.heard();
+    this.check(resolved);
   }
 
   /** 청구 하나를 받아들인다(내 것도, 그때 `from`은 null) */
@@ -574,6 +722,11 @@ export class ClaimHub<View = unknown> {
     const entry: Received = {
       claim,
       at: this.options.clock.now(),
+      ping: from === null ? this.pingSeq : null,
+      heldAt: null,
+      overdue: null,
+      waiting: false,
+      probe: null,
       announced: false,
       // 내 청구는 방장이 나를 다시 맞은 뒤에만 나가므로 방장이 발표해야 한다. 남의 청구는 끊긴 사이에 발표됐을 수 있다.
       excused: from !== null && this.behind,
@@ -581,20 +734,17 @@ export class ClaimHub<View = unknown> {
     };
     entry.cancel = this.options.clock.after(this.rules.graceMs, () => {
       entry.cancel = null;
-      this.received.delete(claim.claimId);
-      if (!entry.announced && !entry.excused && !this.closed)
-        this.raise(
-          `omit:${claim.claimId}`,
-          0,
-          `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 발표하지 않았어요.`,
-        );
+      if (this.closed || entry.announced || entry.excused)
+        this.received.delete(claim.claimId);
+      else if (entry.overdue) this.omitted(entry);
+      else {
+        entry.waiting = true;
+        if (from !== null) this.probe(entry, false);
+      }
     });
     this.received.set(claim.claimId, entry);
-    // 내 청구를 발표했어야 할 때 방장에게 묻는다. 답하고도 발표하지 않은 뒤 끊으면 봐주지 않는다(`hostLost`).
-    if (this.race && from === null)
-      this.options.clock.after(ANNOUNCE_DUE_MS, () => {
-        if (!this.closed && this.received.has(claim.claimId)) this.ping();
-      });
+    // 내 청구는 방장이 받았는지, 발표했어야 할 때가 지났는지 핑으로 묻는다(`answered`)
+    if (from === null) this.ping();
   }
 
   /** 방장: 묶음을 닫고 판정해 발표한다 */
@@ -706,7 +856,8 @@ export class ClaimHub<View = unknown> {
           0,
           `방장 발표의 판 번호(${resolved.at})가 내가 받은 판(${this.latest})과 달라요.`,
         );
-    }
+      else this.noteAhead(resolved.at);
+    } else this.noteAhead(resolved.at);
     const claims = resolved.entries.map((e) => e.claim);
     const ids = new Set(claims.map((c) => c.claimId));
     if (ids.size !== claims.length)
@@ -839,25 +990,20 @@ export class ClaimHub<View = unknown> {
   }
 
   /**
-   * 방장이 묶음을 늦게 닫아 정직한 청구를 "늦음"으로 만들었나. 늦음이 정직하려면 청구가 방장에게 닿을 때
-   * 방장 판이 이미 `seen + staleBoards + 1`(늦음이 되는 판, S)이어야 한다. 방장 판은 내게 편도만큼 늦게 오고
-   * 청구도 방장에게 편도만큼 늦게 닿으므로, 정직하면 "내가 S를 받은 시각 − 내가 청구를 받은(보낸) 시각"이
-   * 편도 몇 번 안쪽이다. 그보다 한참 뒤(`staleSlackMs`)에 S를 받았는데 늦음이면, 방장이 청구를 받고도
-   * 발표를 미루다 판을 넘긴 것이다
+   * 방장이 발표를 미뤄 내 청구를 "늦음"으로 만들었나. 발표했어야 할 때가 지나 물었을 때(`answered`) 방장 판이 아직
+   * 늦음이 되는 판(`seen + staleBoards + 1`)이 아니었으면, 제때 닫은 묶음에서는 늦음일 수 없다.
+   * 남의 청구는 방장에게 닿은 때를 몰라 낸 사람에게 맡긴다
    */
   private checkStaleDelay(entry: ResolvedClaim, got: Received): void {
     if (entry.outcome.status !== "ignored" || entry.outcome.reason !== "stale")
       return;
-    const staleBoard = entry.claim.seen + this.rules.staleBoards + 1;
-    const shown = this.shownAt.get(staleBoard);
-    if (shown === undefined) return;
-    // 끊겨서 그 판을 늦게 받았으면 방장은 그만큼 일찍 냈을 수 있다
-    const late = this.lateBy.get(staleBoard) ?? 0;
-    if (shown - late - got.at > this.rules.staleSlackMs)
+    const { claim } = entry;
+    const board = got.overdue?.board ?? null;
+    if (board !== null && board <= claim.seen + this.rules.staleBoards)
       this.raise(
-        `late:${entry.claim.claimId}`,
+        `late:${claim.claimId}`,
         0,
-        `방장이 ${entry.claim.seat}번 자리의 청구(${entry.claim.seen}번 판)를 늦게 발표해 늦음으로 버렸어요.`,
+        `방장이 ${claim.seat}번 자리의 청구(${claim.seen}번 판)를 늦게 발표해 늦음으로 버렸어요.`,
       );
   }
 

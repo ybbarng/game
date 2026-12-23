@@ -14,6 +14,8 @@ import type { ClaimsResolved } from "./claim";
  *   그 밖에서 기대와 다른 묶음은 바꾸거나 지어낸 것이다. `gaps`가 없으면(구간을 모르는 호출) 받은 발표가 빠짐없이
  *   차례대로 들어 있는지만 본다.
  * - 빠진 것은 끝에서만 안다(`verifyUnsignedDone`). `complete`가 아니면(판마다 검증) 끝 확인은 건너뛴다.
+ * - 판 번호는 줄지 않으므로 정직한 발표의 판 번호(`at`)는 마지막 판보다 클 수 없다. 크면 정직한 청구를 "늦음"으로
+ *   버리려고 부풀린 것이다. 끊겼는지, 화면을 받았는지와 상관없다.
  * 같은 `context`로 차례대로 부르는 동안의 진행 위치는 `context`를 열쇠로 든다
  */
 export function claimsVerifier<Action>(
@@ -81,11 +83,19 @@ export function claimsVerifier<Action>(
         return "기록 속 청구 묶음이 받은 발표보다 많아요(방장이 없던 청구를 넣었어요).";
       return "기록 속 청구 묶음이 방장 발표와 달라요(빼거나 바꿨어요).";
     },
-    verifyUnsignedDone(context: VerifyContext): string | null {
+    /** `lastBoard`: 다시 계산한 마지막 상태의 판 번호 */
+    verifyUnsignedDone(
+      context: VerifyContext,
+      lastBoard: number,
+    ): string | null {
       if (!context.complete) return null;
       const c = cursorOf(context);
-      return c.at < c.expected.length
-        ? "방장이 발표한 청구 묶음이 기록에서 빠졌어요."
+      if (c.at < c.expected.length)
+        return "방장이 발표한 청구 묶음이 기록에서 빠졌어요.";
+      const resolved = (context.claimsResolved ?? []) as ClaimsResolved[];
+      const ahead = resolved.find((r) => r.at > lastBoard);
+      return ahead
+        ? `방장 발표의 판 번호(${ahead.at})가 게임의 마지막 판(${lastBoard})보다 커요(없는 판을 댔어요).`
         : null;
     },
   };

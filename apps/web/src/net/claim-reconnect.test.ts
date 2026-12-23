@@ -48,6 +48,8 @@ interface Cheat {
   drop?: "snapshot" | "welcome";
   /** 방장은 끊긴 것을 모른다(정직한 방장도 이럴 수 있다). 그러면 환영만 하고 지금 화면은 보내지 않는다 */
   unaware?: boolean;
+  /** 핑 답에 한 판 앞의 번호를 싣는다 */
+  oldPong?: boolean;
 }
 
 async function setup(inflate: Cheat = { ms: 0 }) {
@@ -65,6 +67,15 @@ async function setup(inflate: Cheat = { ms: 0 }) {
       if (inflate.mute && m.kind === "claims-resolved") return;
       if (inflate.drop && (message as { t?: string }).t === inflate.drop)
         return;
+      const pong = message as { kind?: string; at?: number };
+      if (
+        inflate.oldPong &&
+        pong.kind === "claim-pong" &&
+        pong.at !== undefined
+      ) {
+        wire.send({ ...pong, at: pong.at - 1 }, to);
+        return;
+      }
       wire.send(
         m.kind === "claims-resolved" && m.race
           ? { ...m, race: { rt: m.race.rt.map((rt) => rt + inflate.ms) } }
@@ -357,6 +368,24 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     inflate.ms = 400;
 
     await t.shout(1, 250);
+    expect(t.troubles).toEqual([INFLATED]);
+  });
+
+  it("고친 방장이 핑 답의 판 번호를 줄여 말해도 끊긴 만큼만 봐준다", async () => {
+    const inflate: Cheat = { ms: 0, oldPong: true };
+    const t = await setup(inflate);
+    t.next();
+    await t.sees(1);
+    await t.pass(20_000);
+    t.net.disconnect("a");
+    await flush();
+    t.next();
+    t.clock.advance(1_000);
+    t.net.reconnect("a");
+    await t.sees(2);
+    inflate.ms = 5_000;
+
+    await t.shout(2, 250);
     expect(t.troubles).toEqual([INFLATED]);
   });
 
