@@ -195,7 +195,8 @@ describe("해설 값", () => {
 });
 
 describe("추측을 새로 해도 답이 같다", () => {
-  const AGAIN = [1, 3];
+  // 판을 고를 때는 1~5로 보았다. 시험은 파일 하나를 2초 안쪽으로 두려고 앞의 둘만 본다
+  const AGAIN = [1, 2];
   const answersOf = (data: ReviewQuiz, again: number): unknown => {
     if ("move" in data) {
       const values = means(data.move, again);
@@ -224,7 +225,8 @@ describe("추측을 새로 해도 답이 같다", () => {
   it("작은 차이 문제: 정답인 두 카드만 순서가 바뀐다", () => {
     const flips = CLOSE_SCENES.map(({ move }) => {
       const [a, b] = Object.keys(move.values) as [Card, Card];
-      return AGAIN.some((again) => {
+      // 정답인 두 카드는 세 번째 추측에서 순서가 바뀐다
+      return [...AGAIN, 3].some((again) => {
         const values = means(move, again);
         return (values.get(a) as number) < (values.get(b) as number);
       });
@@ -348,14 +350,62 @@ describe("지름길로 풀리지 않는다", () => {
     expect(answerSpreadFaults(verdicts)).toEqual([]);
   });
 
-  it("턴 고르기 셋은 보기 하나를 바로 짚는 요령으로 3분의 2를 맞힐 수 없다", () => {
-    // 문제가 셋뿐이라 빼고 고르기를 거듭한 요령(「→」)은 우연히 맞는 것이 많아 보지 않는다
+  it("턴 고르기 셋은 보기만 보고 바로 짚으면 둘을, 하나를 빼고 짚으면 셋을 맞힐 수 없다", () => {
     const firsts = shown.filter((q) => q.concept === "first");
     expect(firsts).toHaveLength(3);
+    const faults = optionShortcutFaults(firsts);
+    const steps = (fault: string) => fault.split("→").length - 1;
+    expect(faults.filter((fault) => steps(fault) === 0)).toEqual([]);
     expect(
-      optionShortcutFaults(firsts).filter((fault) => !fault.includes("→")),
+      faults.filter((fault) => steps(fault) === 1 && fault.endsWith("3.00/3")),
     ).toEqual([]);
+    // 보기 넷에서 둘을 빼고 고르는 요령은 조합이 많아 문제 셋으로는 우연히 다 맞는 것이 생긴다. 그래서 보지 않는다
     expect(answerSpreadFaults(firsts)).toEqual([]);
+  });
+
+  it("턴 고르기 셋은 두 평균을 빼지 않고 3분의 2를 넘게 맞힐 수 없다", () => {
+    const missed = (m: ReviewMove) => bestOf(m)[0] !== m.card;
+    const rows: Record<string, (m: ReviewMove) => boolean> = {
+      "모든 턴": () => true,
+      "두 카드가 다른 턴": missed,
+      "먹지 않은 턴": (m) => m.ate === 0,
+      "두 카드가 다르고 먹지 않은 턴": (m) => missed(m) && m.ate === 0,
+    };
+    const picks: Record<string, (m: ReviewMove) => number> = {
+      아무거나: () => 0,
+      "맨 앞": (m) => -m.turn,
+      "맨 뒤": (m) => m.turn,
+      "낸 카드의 평균이 가장 낮은": (m) => -meanOf(m),
+      "낸 카드의 평균이 가장 높은": meanOf,
+      "가장 좋은 카드의 평균이 가장 낮은": (m) => -bestOf(m)[1],
+      "가장 좋은 카드의 평균이 가장 높은": (m) => bestOf(m)[1],
+      "가장 많이 먹은": (m) => m.ate,
+      "가장 적게 먹은": (m) => -m.ate,
+    };
+    const firsts = QUIZZES.flatMap(({ data, step }) =>
+      data.concept === "first"
+        ? [{ moves: data.moves, right: data.moves[step.answer] }]
+        : [],
+    );
+    for (const { moves } of firsts) {
+      expect(moves.every(missed)).toBe(true);
+      expect(moves.filter((m) => m.ate === 0).length).toBeGreaterThan(1);
+    }
+    // 여럿이 남으면 그 가운데 하나를 찍어 맞힐 기대값으로 센다
+    const hits = (of: string, by: string) =>
+      firsts.reduce((sum, { moves, right }) => {
+        const left = moves.filter(rows[of] as (m: ReviewMove) => boolean);
+        const score = picks[by] as (m: ReviewMove) => number;
+        const top = Math.max(...left.map(score));
+        const tied = left.filter((m) => score(m) === top);
+        return sum + (tied.some((m) => m === right) ? 1 / tied.length : 0);
+      }, 0);
+    const faults = Object.keys(rows).flatMap((of) =>
+      Object.keys(picks)
+        .filter((by) => hits(of, by) > (firsts.length * 2) / 3)
+        .map((by) => `${of} 가운데 ${by} 턴`),
+    );
+    expect(faults).toEqual([]);
   });
 
   it("물음 앞 문장이나 앞 문제의 정답 글이 답을 가리키지 않는다", () => {
@@ -384,13 +434,15 @@ describe("글", () => {
         const first = data.moves[step.answer] as ReviewMove;
         expect(step.explain).toContain(`${first.turn}턴은`);
         expect(step.explain).toContain(`${gapOf(first).toFixed(1)}점`);
-        const turnOf = (of: (m: ReviewMove) => number) =>
-          data.moves[most(data.moves, of)]?.turn;
+        const moveOf = (of: (m: ReviewMove) => number) =>
+          data.moves[most(data.moves, of)] as ReviewMove;
+        const ate = moveOf((m) => m.ate);
+        const low = moveOf((m) => -meanOf(m));
         expect(step.explain).toContain(
-          `${turnOf((m) => m.ate)}턴에 점수를 가장 많이 먹었지만`,
+          `${ate.turn}턴에 점수를 가장 많이 먹었지만 차이는 ${gapOf(ate).toFixed(1)}점`,
         );
         expect(step.explain).toContain(
-          `${turnOf((m) => -meanOf(m))}턴은 평균이 가장 낮지만`,
+          `${low.turn}턴은 평균이 가장 낮지만 차이는 ${gapOf(low).toFixed(1)}점`,
         );
       }
   });
@@ -415,6 +467,9 @@ describe("글", () => {
   it("평균은 클수록 좋다고 하고, 표에서 가장 큰 ♥K를 가장 좋은 카드라고 한다", () => {
     const text = pageText("평균 읽기");
     expect(text).toContain("해설의 평균은 클수록 좋아요.");
+    expect(text).toContain(
+      "「문 슛을 노리면」이 앞에 붙은 평균도 똑같이 클수록 좋아요.",
+    );
     expect(text).toContain("그래서 ♥K가 가장 좋은 카드예요.");
   });
 

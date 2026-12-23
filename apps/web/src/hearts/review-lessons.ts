@@ -28,7 +28,7 @@ import { HEARTS_VERDICT_STEPS } from "./verdict-steps";
 
 type Step = HeartsLesson["steps"][number];
 
-/** 문제가 가르치는 개념. `sign`은 부호 읽기, `first`는 먼저 다시 볼 수, `close`는 작은 차이 */
+/** 문제가 가르치는 개념. `sign`은 부호 읽기, `first`는 먼저 다시 볼 턴, `close`는 작은 차이 */
 export type ReviewQuiz =
   | { concept: "sign" | VerdictConcept; move: ReviewMove }
   | { concept: "first" | "close"; moves: readonly ReviewMove[] };
@@ -85,7 +85,7 @@ function moveTable(move: ReviewMove): StepTable {
 
 /** 한 판의 내 수 여럿. 폭 320px에서 칸이 붙지 않게 턴은 수만 적는다 */
 const turnsTable = (moves: readonly ReviewMove[]): StepTable => ({
-  caption: "내가 낸 수마다의 평균과 먹은 점수",
+  caption: "턴마다의 평균과 먹은 점수",
   columns: ["턴", "낸 카드", "가장 좋은 카드", "먹은 점수"],
   rows: moves.map((m) => [
     `${m.turn}`,
@@ -188,10 +188,7 @@ function firstStep(moves: readonly ReviewMove[]): Step {
   const first = largest(moves, gapOf);
   const ate = largest(moves, (m) => m.ate);
   const low = largest(moves, (m) => -meanOf(m));
-  const lost = (move: ReviewMove) =>
-    gapOf(move) === 0
-      ? "더 좋은 카드가 없었어요."
-      : `차이는 ${copula(gapText(move))}.`;
+  const lost = (move: ReviewMove) => `차이는 ${copula(gapText(move))}.`;
   return quiz(
     { concept: "first", moves },
     {
@@ -260,8 +257,8 @@ function buildSteps(): Step[] {
       kind: "explain",
       title: "끝난 판 다시 보기",
       body: [
-        "끝난 판을 다시 보며 아쉬웠던 수를 찾는 것을 **복기**라고 해요. 점수를 많이 받았다고 모두 잘못 둔 판은 아니에요. 그래서 점수만 보지 말고, 내가 낸 카드를 하나씩 봐요.",
-        "첫 화면의 「내 기록」에서 「지난 게임 복기」를 열어요. 게임을 고르고 「이 판 다시 보기」를 누른 다음, ▶로 한 걸음씩 넘겨요.",
+        "내 차례에 카드 한 장을 낸 것을 **수**라고 해요. 끝난 판을 다시 보며 더 좋은 카드가 있었는지 한 수씩 살피는 것은 **복기**라고 해요. 점수를 많이 받았다고 모두 잘못 둔 판은 아니라서, 점수만 보지 않고 수를 봐요.",
+        "첫 화면의 「내 기록」에서 「지난 게임 복기」를 열어요. 게임을 고르고 「이 판 다시 보기」를 누른 다음, ▶ 단추로 한 걸음씩 넘겨요.",
         `「상황판」을 켜면 다음에 낸 카드와 그 **평가**가 보여요. 평가는 ${GRADES.map((g) => VERDICT_LABEL[g]).join(", ")} 넷이에요. 그렇게 평가한 까닭을 적은 글이 **해설**이에요. 휴대폰에서는 평가가 적힌 줄을 누르면 해설이 펼쳐져요.`,
         "카드를 넘길 때와 낼 수 있는 카드가 하나뿐일 때는 평가가 없어요.",
       ],
@@ -271,7 +268,7 @@ function buildSteps(): Step[] {
       title: "평균 읽기",
       body: [
         "컴퓨터는 남이 가진 카드를 여러 가지로 추측하고, 카드마다 그것을 냈을 때를 판 끝까지 둬 봐요. 그런 다음 **다른 세 사람이 받은 점수의 평균에서 내가 받은 점수를 빼요.** 추측마다 나온 이 값을 평균한 것이 해설의 「평균」이에요.",
-        "하트는 점수를 적게 받을수록 좋아요. 그래서 **해설의 평균은 클수록 좋아요.** +5.0점이면 다른 사람보다 5점 덜 받고, −5.0점이면 5점 더 받는다는 뜻이에요.",
+        "하트는 점수를 적게 받을수록 좋아요. 그래서 **해설의 평균은 클수록 좋아요.** +5.0점이면 다른 사람보다 5점 덜 받고, −5.0점이면 5점 더 받는다는 뜻이에요. 「문 슛을 노리면」이 앞에 붙은 평균도 똑같이 클수록 좋아요.",
         `−가 붙은 값끼리는 0에 가까운 쪽이 더 커요. 이 표에서는 ${label(best)}의 ${subj(points(mean))} 가장 크고, ${label(seventh.card)}의 ${subj(points(meanOf(seventh)))} 가장 작아요. 그래서 ${subj(label(best))} 가장 좋은 카드예요.`,
       ],
       table: moveTable(seventh),
@@ -308,11 +305,11 @@ function buildSteps(): Step[] {
     ...VERDICT_SCENES.result.map((s) => verdictStep("result", s)),
     {
       kind: "explain",
-      title: "어느 수부터 다시 볼까",
+      title: "어느 턴부터 다시 볼까",
       body: [
-        "한 판에 카드를 열세 장 내요. **가장 좋은 카드와 차이가 가장 큰 수부터 다시 봐요.** 다른 카드를 냈다면 가장 많이 나아졌을 수예요.",
-        "▶로 넘기며 내 차례마다 평가를 봐요. 나쁜 수가 나오면 해설을 읽고, 가장 좋은 카드의 평균에서 낸 카드의 평균을 빼요. 나쁜 수가 여럿이면 뺀 값이 가장 큰 수를 골라요. 나쁜 수가 없으면 아쉬운 수에서 같은 방법으로 찾아요.",
-        `이 표의 네 수에서는 차이가 ${gapText(seventh)}인 ${seventh.turn}턴부터 봐요. **점수를 가장 많이 먹은 턴이나 평균이 가장 낮은 턴을 고르지 않아요.** ${eighth.turn}턴에 ${eighth.ate}점을 먹었지만 차이는 ${copula(gapText(eighth))}. ${twelfth.turn}턴은 평균이 가장 낮지만 다른 카드를 내도 똑같았어요.`,
+        "한 판에 카드를 열세 장 내요. **가장 좋은 카드와 차이가 가장 큰 턴부터 다시 봐요.** 다른 카드를 냈다면 가장 많이 나아졌을 턴이에요.",
+        "▶ 단추로 넘기며 내 차례마다 평가를 봐요. 나쁜 수가 나오면 해설을 읽고, 가장 좋은 카드의 평균에서 낸 카드의 평균을 빼요. 나쁜 수가 여럿이면 뺀 값이 가장 큰 턴을 골라요. 나쁜 수가 없으면 아쉬운 수에서 같은 방법으로 찾아요.",
+        `이 표의 네 턴에서는 차이가 ${gapText(seventh)}인 ${seventh.turn}턴부터 봐요. **점수를 가장 많이 먹은 턴이나 평균이 가장 낮은 턴을 고르지 않아요.** ${eighth.turn}턴에 ${eighth.ate}점을 먹었지만 차이는 ${copula(gapText(eighth))}. ${twelfth.turn}턴은 평균이 가장 낮지만 다른 카드를 내도 똑같았어요.`,
       ],
       table: turnsTable([third, seventh, eighth, twelfth]),
     },
@@ -323,7 +320,7 @@ function buildSteps(): Step[] {
       body: [
         "해설의 평균은 추측으로 셈한 값이에요. 정답이라고 증명한 것은 아니에요. **남의 카드를 다시 추측하면 평균도 조금 달라져요.**",
         `이 표는 같은 수를 두 번 셈한 것이에요. 처음에는 ${subj(label("CK"))} 더 좋았는데, 다시 추측하니 ${subj(label("H10"))} 더 좋아요. **차이가 작은 두 카드는 어느 쪽을 내도 비슷하다고 봐요.**`,
-        "차이가 크면 다시 추측해도 순서가 잘 바뀌지 않아요. 그래서 차이가 큰 수부터 보는 것이 좋아요.",
+        "차이가 크면 다시 추측해도 순서가 잘 바뀌지 않아요. 그래서 차이가 큰 턴부터 보는 것이 좋아요.",
       ],
       table: {
         caption: "추측을 새로 했을 때의 평균",
@@ -345,7 +342,7 @@ export const heartsReviewLesson = (): HeartsLesson =>
     {
       id: "hearts-review",
       title: "내 판 복기하기",
-      summary: "해설의 평균과 평가 읽기, 다시 볼 수 고르기",
+      summary: "해설의 평균과 평가 읽기, 다시 볼 턴 고르기",
       after: REVIEW_PAGE_LINK,
     },
     buildSteps,
