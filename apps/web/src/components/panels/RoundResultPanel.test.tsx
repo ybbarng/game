@@ -1,32 +1,18 @@
 // @vitest-environment jsdom
-// 판 결과 표의 돈 변화 칸. 파산한 판을 이어서 열면 판 앞의 돈을 알 수 없다
-import { heuristicBot } from "@game/mighty-ai";
-import { type PlayerView, presetRules } from "@game/mighty-engine";
+// 판 결과 표의 돈 변화 칸. 파산한 판을 이어서 열면 판 앞의 돈을 모르는 자리가 있다
+import type { PlayerView } from "@game/mighty-engine";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
-import { MightyLocalMatch } from "@/game/mighty-local-match";
+import { firstRound } from "@/game/bot-rounds-fixture";
+import type { StartMoney } from "@/game/round-start-money";
 
 import { RoundResultPanel } from "./OtherPanels";
 
 afterEach(cleanup);
 
-function firstRoundResult(): PlayerView {
-  const match = new MightyLocalMatch({
-    rules: presetRules("standard5"),
-    seed: 41,
-    bot: heuristicBot,
-  });
-  for (let i = 0; match.current().phase !== "roundEnd"; i++) {
-    const view = match.current();
-    if (!view.decision) throw new Error(`판이 끝나지 않았다: ${view.phase}`);
-    match.submit(heuristicBot.decide(view, { seed: i }));
-  }
-  return match.current();
-}
-
 /** 표의 줄마다 마지막 칸(돈 변화) */
-function changesWith(view: PlayerView, startMoney: number[]) {
+function changesWith(view: PlayerView, startMoney: StartMoney) {
   render(
     <RoundResultPanel
       view={view}
@@ -41,15 +27,25 @@ function changesWith(view: PlayerView, startMoney: number[]) {
   return [...table.rows].map((r) => r.cells[r.cells.length - 1]?.textContent);
 }
 
-it("판 앞의 돈을 알면 자리마다 바뀐 돈을 적는다", () => {
-  const view = firstRoundResult();
-  const expected = view.order.map((seat) => {
+/** 표의 줄 차례대로, 100에서 시작한 판의 돈 변화(화면은 10배) */
+const changes = (view: PlayerView) =>
+  view.order.map((seat) => {
     const change = ((view.money[seat] ?? 0) - 100) * 10;
     return `${change > 0 ? "+" : ""}${change}`;
   });
-  expect(changesWith(view, [100, 100, 100, 100, 100])).toEqual(expected);
+
+it("판 앞의 돈을 알면 자리마다 바뀐 돈을 적는다", () => {
+  const { view, start } = firstRound();
+  expect(changesWith(view, start)).toEqual(changes(view));
 });
 
-it("판 앞의 돈을 모르면 0으로 적지 않고 비운다", () => {
-  expect(changesWith(firstRoundResult(), [])).toEqual(["", "", "", "", ""]);
+it("판 앞의 돈을 모르는 자리만 0으로 적지 않고 비운다", () => {
+  const { view, start } = firstRound();
+  const unknown = view.order[1];
+  expect(
+    changesWith(
+      view,
+      start.map((m, seat) => (seat === unknown ? undefined : m)),
+    ),
+  ).toEqual(changes(view).map((c, i) => (i === 1 ? "" : c)));
 });

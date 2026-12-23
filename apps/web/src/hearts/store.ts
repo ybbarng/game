@@ -153,14 +153,15 @@ export const useHearts = create<HeartsStore>((set, get) => {
       return;
     }
     const before = get().view;
-    const started = next.events.some((e) => e.type === "roundStarted");
+    // 온라인에서 끊긴 사이 시작된 판은 사건 없이 화면만 온다. 그래서 사건이 아니라 판 번호로 본다
+    const newRound = before?.roundNumber !== next.view.roundNumber;
     set({
       queue: rest,
       view: next.view,
       events: next.events,
       seq: get().seq + 1,
       busy: true,
-      ...(started ? { roundResult: null } : {}),
+      ...(newRound ? { roundResult: null } : {}),
     });
     const scored = next.events.some((e) => e.type === "roundScored");
     const finishRound = () =>
