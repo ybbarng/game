@@ -1,4 +1,10 @@
-import { no3d, presetCurrentSize, shot } from "./cube";
+import {
+  firstBotPlanned,
+  installClock,
+  no3d,
+  presetCurrentSize,
+  shot,
+} from "./cube";
 import { ONLY_DESKTOP } from "./projects";
 import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
 
@@ -17,7 +23,7 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
   }, info) => {
     await no3d(page);
     await presetCurrentSize(page, 3);
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await speedUpAnimations(page);
     const kind = page.locator("[data-cube-kind]");
@@ -42,9 +48,7 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
     await expect(
       page.locator(`[data-cube-peer="bot1"] ${ARROW}`).first(),
     ).toBeVisible();
-    await expect(
-      page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
-    ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
+    await firstBotPlanned(page);
     await shot(page, "picture-vs-race", info.project.name);
 
     // 제한 시간(3×3 5분)까지 감으면 판이 끝난다. 초고수 컴퓨터는 그 안에 센터까지 맞춘다

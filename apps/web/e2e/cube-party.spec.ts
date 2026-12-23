@@ -1,4 +1,5 @@
 import {
+  firstBotPlanned,
   inputReady,
   installClock,
   keysFor,
@@ -73,6 +74,7 @@ async function startParty(
     { timeout: SCRAMBLE_TIMEOUT },
   );
   await inputReady(page);
+  await firstBotPlanned(page);
   await expect(page.locator('[data-cube-hp="me"]')).toHaveAttribute(
     "data-cube-hp-value",
     "100",
@@ -171,7 +173,7 @@ test(
     // 한 순간에는 이정표 하나 몫만
     expect(await hpOf(page, "me")).toBe(50);
     await shot(page, "party-skip", info.project.name);
-    // 남은 몫은 판정 시각 + 1초. 처음 본 때는 컴퓨터의 다음 수(0.34초 뒤)가 온 뒤라 많아야 0.55초쯤 늦다
+    // 화면의 체력은 컴퓨터가 수를 둘 때 바뀐다: 지난 수 바로 다음 수에 50, 지난 뒤 1초가 넘은 첫 수에 0
     await page.clock.fastForward(300);
     expect(await hpOf(page, "me")).toBe(50);
     await fastForwardUntil(page, async () => (await hpOf(page, "me")) === 0, {

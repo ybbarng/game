@@ -19,6 +19,7 @@ import { slowCpu, stopFrames, watchFrames } from "./frames";
 import { NO_PHONE_LANDSCAPE } from "./projects";
 import { setSize } from "./set-size";
 import {
+  endHeld,
   expect,
   type Locator,
   leaveOnline,
@@ -115,6 +116,7 @@ test("장기: 게임 목록에서 들어가 상차림을 고르고 두다가 무
   const touch = info.project.name.startsWith("phone");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install();
   await page.goto("/");
   await page.getByRole("link", { name: /장기/ }).first().click();
   await expect(page).toHaveURL(/\/janggi$/);
@@ -156,9 +158,11 @@ test("장기: 게임 목록에서 들어가 상차림을 고르고 두다가 무
   await page.getByRole("button", { name: "계속하기" }).click();
   await expect(page.getByRole("status")).toContainText("내 차례");
   await page.getByRole("button", { name: "기권" }).click();
-  await page.getByRole("button", { name: "기권하기" }).click();
-  await expect(page.getByRole("status")).toHaveText("기권했어요.");
+  await endHeld(page, () =>
+    page.getByRole("button", { name: "기권하기" }).click(),
+  );
   await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("기권했어요.");
   await page.screenshot({ path: info.outputPath("janggi-end.png") });
   expect(errors).toEqual([]);
 });
