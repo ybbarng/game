@@ -301,7 +301,9 @@ export class HwatuCoordinator<
   knownCards(round: number): Map<number, Card> {
     const ctx = this.rounds.get(round);
     const out = new Map<number, Card>();
-    if (!ctx) return out;
+    // 바닥을 보기 전에는 이 섞기로 두는지 모른다. 다시 섞은 판에 새로고침해 들어오면 기기는 처음 섞기의 내 손패도 기억하고
+    // 있어, 그 카드를 넘기면 지금 손패의 자리 표가 엉뚱한 카드로 바뀐다.
+    if (!ctx?.floorOk) return out;
     for (const [slot, card] of this.device.myCards(ctx.dealId))
       out.set(slot, card);
     const ledger = this.device.ledger(ctx.dealId);
@@ -1346,10 +1348,22 @@ export class HwatuGuestSeat<
   /** 방장에게 보내 거절되지 않은 내 행동이 내는 카드 */
   private sent: readonly string[] = [];
 
+  /** 이 행동으로 내는 카드 */
+  playedBy(action: Action): string[] {
+    return this.lastReal ? this.spec.revealsOf(action, this.lastReal) : [];
+  }
+
   /** 방장에게 보낸 내 행동. 거절되면 null */
   sending(action: Action | null): void {
-    this.sent =
-      action && this.lastReal ? this.spec.revealsOf(action, this.lastReal) : [];
+    this.sent = action ? this.playedBy(action) : [];
+  }
+
+  /**
+   * 새로고침 전에 마지막으로 보낸 행동이 낸 카드. 손패를 다시 열기 전에 방장이 그 카드로 더미를 열 수 있어, 방장의 말을 듣기
+   * 전에 부른다. 이미 기록에 든 행동이면 그 카드는 화면에 나와 있어 더미를 여는 까닭이 되지 못한다
+   */
+  restoreSent(cards: readonly string[]): void {
+    this.sent = cards;
   }
 
   receive(message: FairWire | FairControl, from: number): void {

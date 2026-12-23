@@ -79,6 +79,8 @@ interface SentContext {
   deal: number | null;
   /** 보낸 때 */
   sentAt: number;
+  /** 그 행동으로 내는 카드(`KitFairSeat.playedBy`) */
+  cards?: string[];
 }
 
 /**
@@ -96,6 +98,13 @@ export interface SentAction {
   saw: number | null;
   /** 예전 판이 남긴 행동이면 없다 */
   context?: SentContext;
+}
+
+/** 보낸 행동으로 낸 카드. 예전 판이 남긴 행동에는 적혀 있지 않아 행동에 적힌 카드로 본다 */
+function cardsOf({ action, context }: SentAction): readonly string[] {
+  if (context?.cards) return context.cards;
+  const { card } = JSON.parse(action) as { card?: unknown };
+  return typeof card === "string" ? [card] : [];
 }
 
 /** 참가자 화면이 아는 대국. 행동은 방장에게 보내고, 방장이 보낸 스냅숏을 받는다 */
@@ -139,7 +148,7 @@ export class RemoteMatch<
     firstMine?: number,
     firstLate?: LateView<View>,
     /** 행동과 함께 적어 둘 것 */
-    private readonly context?: () => SentContext,
+    private readonly context?: (action: ActionT) => SentContext,
   ) {
     this.last = first.view;
     this.mine = firstMine ?? null;
@@ -190,7 +199,7 @@ export class RemoteMatch<
       id,
       screen: this.seen.at(-1) ?? null,
       saw: this.seen.length,
-      ...(this.context ? { context: this.context() } : {}),
+      ...(this.context ? { context: this.context(outgoing) } : {}),
     });
     this.inFlight = true;
     this.expectMine = this.mine === null ? null : this.mine + 1;
@@ -953,6 +962,8 @@ export class GuestRoom<
     }));
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
+    const lastSent = this.restoredSent.at(-1);
+    if (lastSent) fair.restoreSent?.(cardsOf(lastSent));
     for (const { message, from } of this.fairEarly.splice(0))
       fair.receive(message, from);
     if (fairTable.seeded) {
@@ -1098,9 +1109,10 @@ export class GuestRoom<
         : undefined,
       mine,
       late,
-      () => ({
+      (action) => ({
         deal: this.fair?.keyDeal() ?? null,
         sentAt: this.clock.now(),
+        cards: this.fair?.playedBy?.(action) ?? [],
       }),
     );
     this.match.rejections.push(...this.restoredRejections);

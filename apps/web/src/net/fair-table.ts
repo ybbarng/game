@@ -191,6 +191,10 @@ export interface KitFairSeat {
    * 보는 데 쓴다. 볼 것이 없는 판은 두지 않는다
    */
   sending?(action: unknown | null): void;
+  /** 이 행동으로 내는 카드. 새로고침에 대비해 보낼 때 적어 둔다 */
+  playedBy?(action: unknown): string[];
+  /** 새로고침 전에 마지막으로 보낸 행동이 낸 카드. 방장의 메시지를 넘기기 전에 부른다 */
+  restoreSent?(cards: readonly string[]): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
   start?(): void;
 }
