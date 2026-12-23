@@ -21,12 +21,13 @@ import { lessonTexts, toneProblems } from "@/study/tone";
 import { lessonQuizOrders } from "./answer-slots";
 import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import type { EndScene } from "./endgame-lessons";
-import { playedOut } from "./endgame-lessons";
+import { exampleRecord, playedOut } from "./endgame-lessons";
 import {
   EndReader,
   type EndState,
   endStateOf,
   type Move,
+  movesOf,
   playMove,
 } from "./endgame-solver-suite";
 import {
@@ -40,6 +41,7 @@ import {
   FIRST_PROBLEMS,
   FIRST_STEP_DATA,
   type FirstProblem,
+  LATER_MEASURED,
   LEAD_EXAMPLES,
   LEAD_LESSON_ID,
   LEAD_STEP_DATA,
@@ -193,7 +195,11 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
     );
 
   /** 손을 정해 준 판. 0번이 주공이고 조커 프렌드 */
-  const dealt = (kiruda: Suit, wanted: Record<number, readonly Card[]>) => {
+  const dealt = (
+    kiruda: Suit,
+    wanted: Record<number, readonly Card[]>,
+    rules = RECORD_RULES,
+  ) => {
     const used = new Set(Object.values(wanted).flat());
     const rest = fullDeck().filter((c) => !used.has(c));
     const hands = [0, 1, 2, 3, 4].map((seat) => {
@@ -202,7 +208,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
     });
     const goal = { kiruda, score: 13 };
     const start = createScenario({
-      rules: RECORD_RULES,
+      rules,
       phase: "exchange",
       declarer: ME,
       goal,
@@ -298,10 +304,22 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
 
   it("내가 쥔 조커콜 카드: 그 기루다의 조커콜 카드가 답이다", () => {
     const [{ quiz, data }] = of("held") as [ReturnType<typeof of<"held">>[0]];
-    const callers = data.choices.filter((card) =>
-      allowed(dealt(data.kiruda, { 0: data.choices, 4: ["JK"] }), card, true),
-    );
-    expect(callers.map(cardLabel)).toEqual([quiz.options[quiz.answer]]);
+    const callers = (rules = RECORD_RULES) => {
+      const state = dealt(data.kiruda, { 0: data.choices, 4: ["JK"] }, rules);
+      return data.choices
+        .filter((card) => allowed(state, card, true))
+        .map(cardLabel);
+    };
+    expect(callers()).toEqual([quiz.options[quiz.answer]]);
+    // 조커콜 카드를 바꾸는 방 옵션이면 답도 바뀐다. 그래서 물음이 기본 규칙이라고 말한다
+    expect(callers({ ...RECORD_RULES, alterJokerCall: "H3" })).toEqual([
+      cardLabel("H3"),
+    ]);
+  });
+
+  it("물음마다 기본 규칙이라고 말한다(마이티·조커콜 카드는 방 옵션으로 바뀐다)", () => {
+    for (const { quiz } of FIRST)
+      expect(quiz.question).toMatch(/^기본 규칙으로 두는 판이에요\./);
   });
 });
 
@@ -325,8 +343,12 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       if (move !== q.data.answer) expect(named).toContain(move);
   });
 
-  it("틀린 생각 하나로 묶음의 3분의 2 넘게 맞히지 못한다", () => {
-    for (const [name, idea] of Object.entries(LEAD_WRONG_IDEAS)) {
+  it("틀린 생각이나 외운 답 하나로 묶음의 3분의 2 넘게 맞히지 못한다", () => {
+    const rote: typeof LEAD_WRONG_IDEAS = {
+      ...LEAD_WRONG_IDEAS,
+      "늘 기루다를 낸다": (s) => movesOf(s).filter((m) => isTrump(s, m.card)),
+    };
+    for (const [name, idea] of Object.entries(rote)) {
       const hits = QUIZZES.reduce((sum, q) => {
         const picks = idea(q.state).map(key);
         return sum + (picks.includes(q.data.answer) ? 1 / picks.length : 0);
@@ -439,6 +461,101 @@ describe("두 갈래 비교 기록", () => {
     expect(FIRST_MEASURED.low).toContain(
       `점수 카드가 평균 ${(-diff).toFixed(1)}장 더 많았어요.`,
     );
+  });
+
+  it("둘째 턴부터의 네 자리는 평균 차가 0.1장이 안 되고, 판마다는 결과가 갈린다", () => {
+    const later = SITUATION_IDS.filter((id) => !id.startsWith("first"));
+    expect(later).toHaveLength(4);
+    for (const id of later) {
+      expect(clearLead(A.pairs[id], B.pairs[id]), id).toBeNull();
+      const { n, diff, se, split } = pairStats(both(id));
+      expect(n).toBe(600);
+      expect(Math.abs(diff), id).toBeLessThan(0.1);
+      expect(Math.abs(diff) + 2 * se, id).toBeLessThan(0.3);
+      expect(split, id).toBeGreaterThan(430);
+    }
+    expect(LATER_MEASURED).toContain("평균 차이는 0.1장이 안 됐어요.");
+    expect(
+      STEPS.some(
+        (s) =>
+          s.kind === "explain" &&
+          s.body.some((p) => p.includes("600판 가운데 430판이 넘게")),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("풀이 글의 카드", () => {
+  const PEOPLE = ["민준", "서연", "지호", "하린"];
+  const CARD = "[♠♥◆♣](?:10|[2-9JQKA])";
+  const deck = new Map(fullDeck().map((c) => [cardLabel(c), c]));
+  const cardsIn = (text: string) =>
+    [...text.matchAll(new RegExp(CARD, "g"))].map((m) => {
+      const card = deck.get(m[0]);
+      if (!card) throw new Error(`없는 카드: ${m[0]}`);
+      return card;
+    });
+  /** 「지호의 ♠J와 ♠5」처럼 그 사람이 쥔 카드 */
+  const OWNED = new RegExp(
+    `(${PEOPLE.join("|")})의 (${CARD}(?:[와과,]? ${CARD})*)`,
+    "g",
+  );
+  /** 「하린이 ♥Q로」, 「민준이 더 높은 ♠J로」처럼 그 사람이 낸 카드 */
+  const PLAYED = new RegExp(
+    `(${PEOPLE.join("|")})[이가] (?:(?!${PEOPLE.join("|")})[^.♠♥◆♣])*(${CARD})(?:으로|로)`,
+    "g",
+  );
+
+  /** 글이 이 판(과 이 수순들)과 맞는지. 본 자리 수를 돌려준다 */
+  const check = (text: string, { game }: EndScene, lines: string[]) => {
+    const start = endStateOf(replayGame(game));
+    const left = start.hands.flat();
+    for (const card of cardsIn(text)) expect(left, text).toContain(card);
+    let seen = 0;
+    for (const [, who, cards] of text.matchAll(OWNED)) {
+      const seat = PEOPLE.indexOf(who as string) + 1;
+      for (const card of cardsIn(cards as string))
+        expect(start.hands[seat], text).toContain(card);
+      seen++;
+    }
+    const played = lines.flatMap((line) =>
+      playedOut(game, line).round.tricks.slice(start.trickIndex),
+    );
+    for (const [, who, label] of text.matchAll(PLAYED)) {
+      const seat = PEOPLE.indexOf(who as string) + 1;
+      const [card] = cardsIn(label as string);
+      expect(
+        played.flatMap((t) => t.plays).filter((p) => p.card === card),
+        text,
+      ).toContainEqual(expect.objectContaining({ seat }));
+      seen++;
+    }
+    return seen;
+  };
+
+  it("문제 풀이가 말하는 카드는 남은 손에 있고, 말한 사람이 쥐거나 낸 카드다", () => {
+    let seen = 0;
+    for (const { data } of QUIZZES)
+      for (const [move, why] of Object.entries(data.why))
+        seen += check(why, data, [data.lines[move] as string]);
+    expect(seen).toBeGreaterThan(QUIZZES.length);
+  });
+
+  it.each(CONCEPTS)("%s 설명이 말하는 카드도 그렇다", (concept) => {
+    const scene = LEAD_EXAMPLES[concept];
+    const line = scene.lines[scene.answer] as string;
+    const page = STEPS.find(
+      (s) =>
+        s.kind === "explain" &&
+        s.record?.tricks.length === 3 &&
+        JSON.stringify(s.record.tricks) ===
+          JSON.stringify(exampleRecord(scene, true).tricks),
+    );
+    if (page?.kind !== "explain") throw new Error("설명 쪽이 없다");
+    const seen = page.body.map((p) =>
+      check(p, scene, [line, ...Object.values(scene.lines)]),
+    );
+    expect(seen.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 });
 
