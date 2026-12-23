@@ -106,7 +106,7 @@ describe("방장의 환영을 확인하지 못했을 때", () => {
   it("한 번 실패해도 다시 청해 이어지고, 60초 뒤 방장이 나간 것으로 끝내지 않는다", async () => {
     const t = await setup();
     t.wire.read = t.misread;
-    t.net.disconnect("a", true);
+    t.net.disconnect("a", "others");
     await flush();
     t.net.reconnect("a");
     await until(() => t.a.impostors === 1, "확인 실패");
@@ -140,7 +140,7 @@ describe("방장의 환영을 확인하지 못했을 때", () => {
       await flush();
     }
     t.wire.read = t.misread;
-    t.net.disconnect("a", true);
+    t.net.disconnect("a", "others");
     await flush();
     const mine = () =>
       host.match?.actionLog().filter((e) => e.seat === a.seat && !e.bot).length;
@@ -160,7 +160,7 @@ describe("방장의 환영을 확인하지 못했을 때", () => {
   it("환영마다 확인이 실패하면 정한 횟수까지만 다시 청하고 60초에 끝낸다", async () => {
     const t = await setup();
     t.wire.read = t.misread;
-    t.net.disconnect("a", true);
+    t.net.disconnect("a", "others");
     await flush();
     t.net.reconnect("a");
     await until(() => t.a.impostors === 1, "확인 실패");

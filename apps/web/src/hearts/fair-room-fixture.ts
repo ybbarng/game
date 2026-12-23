@@ -81,15 +81,16 @@ export function hostOptions(
  */
 export const DEFAULT_FAIR_SEED = "hearts";
 
-export async function setup(
+export async function setup<N extends MemoryNetwork = MemoryNetwork>(
   guestCount: number,
   store?: HostStore,
   voteDelayMs?: number,
   endScore?: number,
   /** 판을 정하는 씨앗(없으면 `DEFAULT_FAIR_SEED`) */
   seed = DEFAULT_FAIR_SEED,
+  /** 기기를 잇는 망(없으면 보낸 차례대로 닿는 `MemoryNetwork`) */
+  net: N = new MemoryNetwork() as N,
 ) {
-  const net = new MemoryNetwork();
   // 제한 시간(투표 열기 등)은 시험이 이 시계를 옮길 때만 지난다.
   const clock = new ManualClock();
   const random = seededTestRandom(seed);
