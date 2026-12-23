@@ -1,0 +1,193 @@
+import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
+import { minhwatuLessons } from "../src/minhwatu/tutorial";
+import { NYRONGPPONG_LESSONS } from "../src/nyrongppong/tutorial";
+import { prepareFast } from "./fast";
+import { actionProblems, pileProblems } from "./hwatu-boxes";
+import { openScene } from "./hwatu-scene";
+import { resizeTable } from "./resize";
+import { expect, type Page, test } from "./test";
+
+/*
+ * 낮거나 좁은 휴대폰의 화투 판: 단추 셋이 함께 뜬 내 단추 칸과, 미션 띠가 자리를 쓰는 배우기 판에서 카드·글·단추가 서로 겹치거나
+ * 밖으로 나가지 않는지 화면 크기마다 상자로 잰다
+ */
+
+const SIZES = [
+  [667, 375],
+  [740, 360],
+  [640, 360],
+  [568, 320],
+  [320, 568],
+] as const;
+
+for (const players of [2, 3])
+  test(
+    `고스톱 ${players}명: 폭탄 뒤 「내기」·「뒤집기만」·「무르기」가 함께 떠도 단추 칸 안에 든다`,
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await prepareFast(page, {
+        "gostop-settings": { state: { players }, version: 0 },
+      });
+      await page.goto("/gostop?seed=7");
+      await page.getByRole("button", { name: /나홀로 고스톱/ }).click();
+      await openScene(page, "gostop", { seed: 15, moves: 3, bomb: true });
+      const actions = page.locator("[data-actions]");
+      await expect(actions).toContainText("뒤집기만");
+      await page
+        .locator('section[aria-label="손패"] [data-card]')
+        .first()
+        .click();
+      await expect(actions.getByRole("button")).toHaveText([
+        "내기",
+        "뒤집기만",
+        "무르기",
+      ]);
+      for (const [width, height] of SIZES) {
+        await resizeTable(page, width, height);
+        await expect(actions.getByRole("button")).toHaveCount(3);
+        await expect
+          .poll(() => actionProblems(actions), `${width}×${height}`)
+          .toEqual([]);
+        await page.screenshot({
+          animations: "disabled",
+          path: info.outputPath(`three-${players}-${width}.png`),
+        });
+      }
+    },
+  );
+
+/** 배우기 단원 하나에서 보는 것만(게임마다 화면·장면 꼴이 달라 공통 부분만 쓴다) */
+interface LessonLike {
+  title: string;
+  steps: readonly (
+    | { kind: "explain" }
+    | { kind: "quiz"; options: string[]; answer: number }
+    | { kind: "mission"; objective: string; hint: string }
+  )[];
+}
+
+const plain = (text: string) => text.replaceAll("**", "");
+
+/** 단원을 열어 설명과 퀴즈를 지나 첫 미션을 시작한다 */
+async function startMission(page: Page, lesson: LessonLike) {
+  await page.getByRole("button", { name: lesson.title }).click();
+  for (const step of lesson.steps) {
+    if (step.kind === "mission") {
+      await page.getByRole("button", { name: "미션 시작" }).click();
+      return;
+    }
+    if (step.kind === "quiz")
+      await page
+        .getByRole("button", {
+          name: plain(step.options[step.answer] as string),
+          exact: true,
+        })
+        .click();
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+  }
+  throw new Error(`미션이 없는 단원: ${lesson.title}`);
+}
+
+/** 미션 띠에 글을 넣어 보고, 띠를 담은 막대 밖으로 나가는 것을 찾는다. 글꼴이 넓은 기기에서도 들게 폭의 15%를 남긴다 */
+const longTexts = (page: Page, texts: readonly string[]) =>
+  page.locator("[data-mission-strip] p").evaluate((el, texts) => {
+    const p = el as HTMLElement;
+    const bar = (p.closest("header") as Element).getBoundingClientRect();
+    const shown = p.innerHTML;
+    p.style.maxWidth = `${p.getBoundingClientRect().width * 0.85}px`;
+    const out: string[] = [];
+    for (const text of texts) {
+      p.innerHTML = text.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+      const r = p.getBoundingClientRect();
+      if (r.top < bar.top || r.bottom > bar.bottom) out.push(text);
+    }
+    p.innerHTML = shown;
+    p.style.maxWidth = "";
+    return out;
+  }, texts);
+
+const last = <T>(list: readonly T[], find: (x: T) => boolean) =>
+  list.filter(find).at(-1) as T;
+
+const MISSIONS: {
+  game: string;
+  path: string;
+  /** 처음 나눈 판에서 내가 선인 씨앗 */
+  seed: number;
+  lessons: readonly LessonLike[];
+  /** 판을 재는 단원 */
+  open: readonly LessonLike[];
+}[] = [
+  {
+    game: "고스톱",
+    path: "/gostop",
+    seed: 2,
+    lessons: GOSTOP_LESSONS,
+    // 처음 나눈 판: 둘이서(바닥 여덟 장)와 셋이서
+    open: [
+      last(GOSTOP_LESSONS, (l) => l.id === "real"),
+      last(GOSTOP_LESSONS, (l) => l.id === "judge-three"),
+    ],
+  },
+  {
+    game: "민화투",
+    path: "/minhwatu",
+    seed: 2,
+    lessons: minhwatuLessons(),
+    open: [last(minhwatuLessons(), (l) => l.id === "real")],
+  },
+  {
+    game: "나이롱뽕",
+    path: "/nyrongppong",
+    seed: 9,
+    lessons: NYRONGPPONG_LESSONS,
+    // 「약 내기」 단추가 뜨는 판과 처음 나눈 판
+    open: [
+      last(NYRONGPPONG_LESSONS, (l) => l.id === "yak"),
+      last(NYRONGPPONG_LESSONS, (l) => l.id === "play"),
+    ],
+  },
+];
+
+for (const { game, path, seed, lessons, open } of MISSIONS)
+  for (const lesson of open)
+    test(
+      `${game} 배우기 미션 「${lesson.title}」: 낮은 화면에서도 띠·카드·글·단추가 서로 겹치지 않는다`,
+      { tag: "@only-phone-portrait" },
+      async ({ page }, info) => {
+        await prepareFast(page);
+        await page.goto(`${path}?seed=${seed}`);
+        await page
+          .getByRole("button", { name: new RegExp(`${game} 배우기`) })
+          .click();
+        await startMission(page, lesson);
+        const board = page.getByRole("region", {
+          name: /^(판|가운데)$/,
+        });
+        // 낼 수 있을 때만 단추다
+        const cards = page.locator('[data-flip-zone="hand"] button[data-card]');
+        const actions = page.locator("[data-actions]");
+        // 확정 단추까지 띄운다(손가락은 겨누기만 하고, 마우스는 바로 낸다)
+        await cards.first().tap();
+        await expect(actions.getByRole("button").first()).toBeVisible();
+        const texts = lessons.flatMap((l) =>
+          l.steps.flatMap((s) =>
+            s.kind === "mission" ? [s.objective, s.hint] : [],
+          ),
+        );
+        for (const [width, height] of SIZES) {
+          const at = `${width}×${height}`;
+          await resizeTable(page, width, height);
+          await expect.poll(() => pileProblems(board), at).toEqual([]);
+          await expect.poll(() => actionProblems(actions), at).toEqual([]);
+          if (width > height)
+            expect(await longTexts(page, texts), at).toEqual([]);
+          await page.screenshot({
+            animations: "disabled",
+            path: info.outputPath(
+              `mission-${path.slice(1)}-${open.indexOf(lesson)}-${width}.png`,
+            ),
+          });
+        }
+      },
+    );

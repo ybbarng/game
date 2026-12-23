@@ -1,6 +1,7 @@
 import { textWidth } from "../src/hwatu/plate-plan";
-import { hwatuLayout, pilesBeside } from "../src/hwatu/table-layout";
+import { hwatuLayout, PPUK_ROOM, pilesBeside } from "../src/hwatu/table-layout";
 import { prepareFast, TEST_SPEED } from "./fast";
+import { pileProblems } from "./hwatu-boxes";
 import { openScene, type Scene } from "./hwatu-scene";
 import { resizeTable } from "./resize";
 import { expect, type Locator, type Page, test } from "./test";
@@ -15,6 +16,9 @@ const SIZES = [
   [320, 568],
   [390, 844],
   [740, 360],
+  // 둘이 하면 내 자리 판이 가장 좁다(손패 열 장 옆)
+  [667, 375],
+  [568, 320],
   [1280, 800],
 ] as const;
 
@@ -184,56 +188,11 @@ for (const { players, scene, yaks, see } of [
     },
   );
 
-/** 가운데 판에서 더미·뒤집은 패·뻑 글, 바닥 카드, 상대 손패 뒷면, 판 아래 두 줄 글이 서로 겹친 것 */
-const pileProblems = (board: Locator) =>
-  board.evaluate((el) => {
-    type Box = { name: string; r: DOMRect };
-    const boxes = (kind: string, root: ParentNode, selector: string): Box[] =>
-      [...root.querySelectorAll<HTMLElement>(selector)].map((e) => ({
-        name: `${kind} ${e.dataset.card ?? ""}`.trim(),
-        r: e.getBoundingClientRect(),
-      }));
-    const text = (kind: string, e: Element): Box => {
-      const range = document.createRange();
-      range.selectNodeContents(e);
-      return { name: kind, r: range.getBoundingClientRect() };
-    };
-    const deck = el.querySelector('[aria-label^="더미"]') as Element;
-    const flipped = [...el.querySelectorAll("[data-card]")].find(
-      (e) => !e.closest('[aria-label="바닥"]'),
-    )?.parentElement;
-    const piles: Box[] = [
-      { name: "더미", r: deck.getBoundingClientRect() },
-      ...(flipped
-        ? [{ name: "뒤집은 패", r: flipped.getBoundingClientRect() }]
-        : []),
-      ...boxes("뻑", el, "[data-ppuk]"),
-    ];
-    const lines = [
-      text("앞 걸음", el.querySelector("p[aria-live]") as Element),
-      text("상태 줄", el.querySelector("[role=status]") as Element),
-    ];
-    const fans = boxes("뒷면", document, "[data-fan] > span");
-    const cards = boxes("바닥", el, '[aria-label="바닥"] [data-card]');
-    const over = (a: Box, b: Box) =>
-      Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 &&
-      Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1;
-    const problems: string[] = [];
-    for (const [i, a] of piles.entries())
-      for (const b of piles.slice(i + 1))
-        if (over(a, b)) problems.push(`${a.name}·${b.name}`);
-    for (const a of [...piles, ...cards])
-      for (const b of [...lines, ...fans])
-        if (over(a, b)) problems.push(`${a.name}·${b.name}`);
-    return problems;
-  });
-
 /** 화투 판을 재는 작은 화면: 세로로 좁은 것과 눕힌 휴대폰 */
 const BOARD_SIZES = [
   ...SIZES,
   [360, 640],
   [375, 667],
-  [667, 375],
   [844, 390],
   [932, 430],
 ] as const;
@@ -325,7 +284,7 @@ for (const { what, game, players, scene, see = [], months } of BOARDS) {
           ),
           `${at} 상태 줄`,
         ).toBeGreaterThan(0.15);
-        if (pilesBeside(layout)) {
+        if (pilesBeside(layout, game === "gostop" ? PPUK_ROOM : 0)) {
           const deck = board.getByRole("img", { name: /^더미/ });
           expect(
             await lineSlack(deck.getByText(/장$/), deck),

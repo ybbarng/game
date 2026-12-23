@@ -13,6 +13,8 @@ export interface Scene {
   seed: number;
   /** 이만큼 둔 뒤의 장면 */
   moves: number;
+  /** 고스톱: 폭탄을 할 수 있으면 흔들지 않고 폭탄을 둔다 */
+  bomb?: boolean;
 }
 
 interface Move {
@@ -28,6 +30,7 @@ export function playGostop(
   seed: number,
   rules: gostop.GostopRules,
   see: (state: gostop.GostopState, log: readonly Move[]) => boolean,
+  bomb = false,
 ): void {
   const rng = createRng(seed);
   let { state } = gostop.createMatch(rules, seed);
@@ -40,6 +43,8 @@ export function playGostop(
     if (d?.kind === "goStop") action = { type: "go" };
     else if (d?.kind === "choose")
       action = { type: "choose", card: pick(rng, d.options) };
+    else if (bomb && d?.kind === "play" && d.bombs[0] !== undefined)
+      action = { type: "bomb", month: d.bombs[0] };
     else if (d?.kind === "play" && d.shakeable.length > 0)
       action = { type: "play", card: d.shakeable[0] as string, shake: true };
     else if (d?.kind === "play" && d.cards.length > 0)
@@ -86,12 +91,13 @@ export function playMinhwatu(
 
 const PLAY = {
   gostop: (
-    seed: number,
+    { seed, bomb }: Scene,
     rules: unknown,
     see: (log: readonly Move[]) => boolean,
-  ) => playGostop(seed, rules as gostop.GostopRules, (_, log) => see(log)),
+  ) =>
+    playGostop(seed, rules as gostop.GostopRules, (_, log) => see(log), bomb),
   minhwatu: (
-    seed: number,
+    { seed }: Scene,
     rules: unknown,
     see: (log: readonly Move[]) => boolean,
   ) =>
@@ -109,7 +115,7 @@ export async function openScene(
     (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
   );
   let log: Move[] = [];
-  PLAY[game](scene.seed, saved.rules, (now) => {
+  PLAY[game](scene, saved.rules, (now) => {
     log = [...now];
     return now.length === scene.moves;
   });
