@@ -1,4 +1,5 @@
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { MINHWATU_LESSON_IDS } from "../src/minhwatu/tutorial";
 import { useTestSpeed } from "./fast";
 import { expect, leaveOnline, type Page, ready, test } from "./test";
@@ -47,9 +48,9 @@ async function playTurn(page: Page, touch: boolean): Promise<boolean> {
     .toBe(true);
   if ((await ended.count()) > 0) return false;
   const text = await statusNow(page);
-  if (/먹을 바닥 패를 고르세요/.test(text)) {
+  if (text.includes(PICK_FOR_FLIPPED)) {
     await floorButtons(page).first().click();
-    await expect(status(page)).not.toHaveText(/먹을 바닥 패를 고르세요/);
+    await expect(status(page)).not.toContainText(PICK_FOR_FLIPPED);
     return true;
   }
   const before = await handCards(page).count();
@@ -60,7 +61,7 @@ async function playTurn(page: Page, touch: boolean): Promise<boolean> {
     await page.getByRole("button", { name: "내기" }).click();
   } else await card.click();
   // 바닥에 같은 달이 둘이면 하나를 고른다.
-  if (/둘이에요/.test(await statusNow(page)))
+  if ((await statusNow(page)).includes(PICK_FOR_HAND))
     await floorButtons(page).first().click();
   await expect(handCards(page)).toHaveCount(before - 1);
   return true;
@@ -241,8 +242,10 @@ test(
     await expect(handCards(host)).toHaveCount(7);
 
     // 차례인 쪽이 낸다. 둘 다 끝 상자가 뜰 때까지
-    const myTurn = async (p: Page) =>
-      /내 차례|먹을 바닥 패를 고르세요/.test(await statusNow(p));
+    const myTurn = async (p: Page) => {
+      const text = await statusNow(p);
+      return text.includes("내 차례") || text.includes(PICK_FOR_FLIPPED);
+    };
     for (let guard = 0; guard < 60; guard++) {
       const done =
         (await host.locator("[data-outcome]").count()) > 0 &&

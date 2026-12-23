@@ -1,3 +1,4 @@
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -64,14 +65,15 @@ async function playTurn(page: Page): Promise<boolean> {
     .toBe(true);
   if ((await ended.count()) > 0) return false;
   const floor = page.getByRole("region", { name: "바닥" }).getByRole("button");
-  if (/먹을 바닥 패를 고르세요/.test(await statusNow(page))) {
+  if ((await statusNow(page)).includes(PICK_FOR_FLIPPED)) {
     await floor.first().click();
-    await expect(status(page)).not.toHaveText(/먹을 바닥 패를 고르세요/);
+    await expect(status(page)).not.toContainText(PICK_FOR_FLIPPED);
     return true;
   }
   const before = await handCards(page).count();
   await hand(page).getByRole("button").first().click();
-  if (/둘이에요/.test(await statusNow(page))) await floor.first().click();
+  if ((await statusNow(page)).includes(PICK_FOR_HAND))
+    await floor.first().click();
   await expect(handCards(page)).toHaveCount(before - 1);
   return true;
 }
