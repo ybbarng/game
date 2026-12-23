@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { SuitMark, SuitText } from "@/components/SuitText";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
@@ -357,7 +364,9 @@ function Board({
               </span>
             )}
           </div>
-          <Explanation review={review} compact={compact} />
+          <KeepHeight busy={review === null}>
+            <Explanation review={review} compact={compact} />
+          </KeepHeight>
         </section>
       )}
       {compact && situation.tally.length > 0 && (
@@ -482,6 +491,33 @@ const VERDICT_STYLE: Record<Verdict, string> = {
   slip: "bg-amber-500/25 text-amber-200",
   bad: "bg-rose-500/30 text-rose-200",
 };
+
+/**
+ * 셈하는 동안(`busy`) 앞 걸음 해설의 높이를 지킨다. 해설이 한 줄로 줄었다 다시 늘면 그 아래 점수와 패가 걸음마다
+ * 위아래로 튄다
+ */
+export function KeepHeight({
+  busy,
+  children,
+}: {
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!busy) setHeight(box.current?.offsetHeight ?? 0);
+  });
+  return (
+    <div
+      ref={box}
+      className="flow-root"
+      style={busy ? { minHeight: height } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** 걸음 해설: 평가, 상황, 판단과 근거. 좁은 화면에서는 근거를 접어 둔다 */
 function Explanation({
