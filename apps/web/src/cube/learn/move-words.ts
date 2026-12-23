@@ -2,6 +2,8 @@
 // 표기는 3강에서 배운다. 표기를 배우기 전 강은 힌트·쪽 글을 「앞면 윗줄이 오른쪽으로 가게 윗면을 한 번」처럼 말로 쓴다.
 // 줄이 가는 쪽은 1강 기본 방향(흰 면 위, 초록 면 앞)으로 앞에서 볼 때다. move-words.test.ts가 엔진으로 확인한다.
 // 강 글(lessons-333.ts)이 부르므로 강의 묶음(courses.ts)을 부르지 않는다. 표기를 배웠는지는 notation-taught.ts
+import { ro } from "@/lib/josa";
+
 import { algTokens } from "./notation";
 
 /** 면 글자 → [면 이름(목적격), 앞에서 보이는 줄, 글자만일 때 가는 쪽, 작은따옴표일 때 가는 쪽] */
@@ -26,7 +28,7 @@ export function moveClause(token: string): string | null {
   ];
   if (m[2]?.startsWith("2")) return `${face} 반 바퀴`;
   const to = m[2] === "'" ? prime : plain;
-  return `${row} ${to}${to === "위" || to === "아래" ? "로" : "으로"} 가게 ${face} 한 번`;
+  return `${row} ${ro(to)} 가게 ${face} 한 번`;
 }
 
 /** 힌트 한 줄: 「앞면 윗줄이 오른쪽으로 가게 윗면을 한 번 돌려요.」 */

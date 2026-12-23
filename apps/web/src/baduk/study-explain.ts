@@ -21,7 +21,7 @@ import {
   xyOf,
 } from "@game/baduk-engine";
 
-import { copula, hasBatchim, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, na, obj, ro, subj, topic, wa } from "@/lib/josa";
 import {
   BADUK_PUZZLE_SETS,
   type BadukPuzzle,
@@ -728,7 +728,7 @@ function eyeSplitLines(puzzle: Life, owner: Stone): string[] {
 function orText(names: readonly string[]): string {
   const [a, b] = names;
   if (b === undefined) return a ?? "";
-  return `${a}${hasBatchim(a ?? "") ? "이나" : "나"} ${b}`;
+  return `${na(a as string)} ${b}`;
 }
 
 /** 같은 묶음에서 이 문제보다 앞에 같은 모양 문제가 있나 */

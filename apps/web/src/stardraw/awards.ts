@@ -14,6 +14,8 @@ import {
   twinCount,
 } from "@game/stardraw-core";
 
+import { obj, topic } from "@/lib/josa";
+
 import { astronautOf } from "./astronaut/identity";
 import { SKY_STARS, starOf, tempWord } from "./sky";
 
@@ -202,13 +204,6 @@ interface AwardDef {
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 const key = (nums: readonly number[]) => nums.join(",");
-/** 끝 글자에 받침이 있나(을/를, 은/는을 고른다) */
-function hasBatchim(word: string): boolean {
-  const code = (word.at(-1) ?? "").charCodeAt(0) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0;
-}
-const obj = (word: string) => `${word}${hasBatchim(word) ? "을" : "를"}`;
-const topic = (word: string) => `${word}${hasBatchim(word) ? "은" : "는"}`;
 const hitsOf = (record: RoundRecord, nums: readonly number[]) =>
   nums.filter((n) => record.numbers.includes(n)).length;
 
