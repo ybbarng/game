@@ -1563,10 +1563,13 @@ export class GuestRoom<
         }
         const snapshot = { view: message.view, events: message.events };
         this.noteHostRound(message.view);
-        this.claims?.acted(message.mine);
-        // 화면마다 온 기록 속 내 행동 수. 멘탈 포커 자리는 화면을 받은 차례대로 하나씩 넘기므로 같은 차례로 짝짓는다
+        // 화면마다 온 기록 속 내 행동 수. 수가 아니면 빼고 보낸 것과 같다
+        const mine =
+          typeof message.mine === "number" ? message.mine : undefined;
+        this.claims?.acted(mine);
+        // 멘탈 포커 자리는 화면을 받은 차례대로 하나씩 넘기므로 같은 차례로 짝짓는다
         this.screenQueue.push({
-          mine: typeof message.mine === "number" ? message.mine : undefined,
+          mine,
           arrival: this.claims?.arrive(message.view),
         });
         const fair = this.ensureFair();

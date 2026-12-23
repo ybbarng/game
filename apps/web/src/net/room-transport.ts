@@ -30,9 +30,9 @@ function laneOf(message: unknown): string {
 
 /**
  * 줄을 서지 않고 바로 보내는 작은 메시지. 지연을 재는 것은 줄에서 기다린 시간까지 지연으로 잰다. 외침과 그 발표
- * (`ClaimHub`)는 늦으면 정직한 사람을 짚는다: 참가자는 남의 외침을 직접 받고 몇 초 안에 발표가 없으면 방장이
- * 빠뜨렸다고 본다. 둘 다 방 메시지보다 먼저 닿아도 된다. 행동 바로 앞에 보내는 핑과 그 답(`ordered`)만 방 메시지와
- * 차례를 지킨다
+ * (`ClaimHub`)는 늦으면 정직한 사람이 손해를 본다: 외침은 닿은 때로 반응 시간을 재고, 발표가 늦으면 방장이 미룬 것과
+ * 비슷해진다. 둘 다 방 메시지보다 먼저 닿아도 된다. 행동 바로 앞에 보내는 핑과 그 답(`ordered`)만 방 메시지와 차례를
+ * 지킨다
  */
 function isUrgent(message: unknown): boolean {
   if (isLatencyMessage(message)) return true;
@@ -76,12 +76,13 @@ export function roomTransport(
 
   return {
     selfId,
-    send: (message, to) => {
+    send: (message, to, onLost) => {
       const data = JSON.stringify(message);
       const targets = to === undefined ? [...peers] : [to];
       const urgent = isUrgent(message);
       for (const target of targets)
-        if (urgent) channel.send(data, { target }).catch(() => {});
+        if (urgent)
+          channel.send(data, { target }).catch(() => onLost?.(target));
         else queue.push(target, laneOf(message), data);
     },
     onMessage: (h) => messageHandlers.push(h),

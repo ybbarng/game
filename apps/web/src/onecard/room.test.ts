@@ -268,16 +268,26 @@ describe("원카드 일반방", () => {
       return result;
     }
 
-    it("방장이 외침을 받았는지 묻는 말에 답하지 않으면 참가자가 한 번 짚는다", async () => {
+    it.each([
+      ["확인 요청에 답하지 않으면", {}],
+      ["답하지 않으면서 내 행동 수를 null로 보내도", { mine: null }],
+      ["답하지 않으면서 내 행동 수를 글자로 보내도", { mine: "0" }],
+    ])("방장이 %s 참가자가 한 번 짚는다", async (_, screen) => {
       const t = await setup(
         2,
-        rewriting((m) => (m.kind === "claim-pong" ? null : m)),
+        rewriting((m) =>
+          m.kind === "claim-pong"
+            ? null
+            : m.t === "snapshot"
+              ? { ...m, ...screen }
+              : m,
+        ),
       );
       t.guests[0]?.claims?.claim({});
       await settleClaims(t.clock);
       for (let i = 0; i < 3; i++) await guestActs(t);
       const reason =
-        "방장이 내 행동은 받으면서, 내 외침을 받았는지 묻는 말에는 답하지 않아요.";
+        "방장이 내 행동은 받으면서 확인 요청에는 두 번 이어 답하지 않았어요. 외침을 빼거나 늦췄는지 확인할 수 없어요.";
       // 참가자의 이의는 방장 기기에도 전해진다
       expect(t.troubles).toEqual([`g1 ${reason}`, `host ${reason}`]);
     });

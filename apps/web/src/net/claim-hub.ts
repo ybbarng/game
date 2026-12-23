@@ -73,6 +73,8 @@ export const AHEAD_STEP_MS = 1_000;
 /** 방장이 말했지만 화면이 아직 닿지 않은 판 번호 */
 interface Ahead {
   board: number;
+  /** 세기 시작한 때. 이때 그 판의 화면은 이미 방장의 줄에 서 있다 */
+  since: number;
   /** 그 뒤 벌어져 닿은 방장의 말 수와 마지막으로 센 때 */
   steps: number;
   last: number;
@@ -167,8 +169,9 @@ interface Received {
  * - 청구는 **모두에게 직접**(`transport.send` 대상 없이) 보낸다. 방장만 받으면 방장이 빼도 아무도 모른다.
  * - 방장은 첫 청구를 받은 뒤 `windowMs`가 지나면 묶음을 닫고 `resolveClaimBatch`로 판정해 발표한 뒤 엔진에 넣는다.
  * - 참가자는 발표를 자기가 받은 청구와 자기가 본 판으로 다시 계산해 맞춰 본다. 다르면 이의(`object`):
- *   직접 받은 청구가 `graceMs` 안에 어느 발표에도 없음, 내용이 다름, 내가 보내지 않은 내 청구, 순서·판정이 다름,
- *   판 번호(`at`)를 줄이거나 부풀려 말함(`noteAhead`), 발표를 미뤄 내 청구를 "늦음"으로 만듦(`checkStaleDelay`).
+ *   직접 받은 청구를 방장도 받았고 발표할 때가 지났는데 발표에 없음(`answered`·`probeOther`), 내용이 다름, 내가 보내지
+ *   않은 내 청구, 순서·판정이 다름, 판 번호(`at`)를 줄이거나 부풀려 말함(`noteAhead`), 발표를 미뤄 내 청구를 "늦음"으로
+ *   만듦(`checkStaleDelay`), 확인 요청에 답하지 않음(`acted`).
  * - 기억(받은 청구·발표 사본·내 청구)은 발표로 정리되면 지우고, 판정에 쓸 판보다 한참 옛 판(`keepBoards`)이면 지운다.
  * - 각 기기는 판 번호마다 공개 판(`KitClaims.board`)을 남긴다(`observe`). 판정은 늘 청구의 `seen` 판 기준이다.
  */
@@ -318,7 +321,7 @@ export class ClaimHub<View = unknown> {
       this.raise(
         "deaf",
         0,
-        "방장이 내 행동은 받으면서, 내 외침을 받았는지 묻는 말에는 답하지 않아요.",
+        "방장이 내 행동은 받으면서 확인 요청에는 두 번 이어 답하지 않았어요. 외침을 빼거나 늦췄는지 확인할 수 없어요.",
       );
     this.unanswered = last.n;
   }
@@ -449,7 +452,8 @@ export class ClaimHub<View = unknown> {
   private noteAhead(board: number): void {
     if (this.arrivedSeen !== null && board <= this.arrivedSeen) return;
     if (this.ahead.some((a) => a.board >= board)) return;
-    this.ahead.push({ board, steps: 0, last: this.options.clock.now() });
+    const now = this.options.clock.now();
+    this.ahead.push({ board, since: now, steps: 0, last: now });
     if (this.ahead.length > MAX_REMEMBERED) this.ahead.shift();
     this.askLater();
   }
@@ -464,15 +468,17 @@ export class ClaimHub<View = unknown> {
 
   /**
    * 참가자: 방장의 핑 답이나 발표가 닿았다. 화면과 같은 줄에 서는 방 메시지는 세지 않는다(큰 메시지 바로 뒤에 기다리는
-   * 화면이 올 수 있다). 끊긴 뒤 첫 화면을 받기 전에도 세지 않는다(놓친 것 묶음 뒤에 화면이 서 있다)
+   * 화면이 올 수 있다). 같은 줄에 선 핑 답은 `asked`(핑을 보낸 때)가 판 번호를 들은 뒤일 때만 센다: 그 판의 화면이 답보다
+   * 먼저 줄에 섰다. 끊긴 뒤 첫 화면을 받기 전에도 세지 않는다(놓친 것 묶음 뒤에 화면이 서 있다)
    */
-  private heard(): void {
+  private heard(asked: number | null = null): void {
     if (this.ahead.length === 0) return;
     if (this.behind || this.arrivedSeen === null) return;
     const now = this.options.clock.now();
     let counted = false;
     this.ahead = this.ahead.filter((a) => {
       if (now - a.last < AHEAD_STEP_MS) return true;
+      if (asked !== null && asked < a.since) return true;
       a.last = now;
       a.steps++;
       counted = true;
@@ -520,6 +526,7 @@ export class ClaimHub<View = unknown> {
       (this.arrivedSeen === null || this.line.state === "back")
     ) {
       for (const a of this.ahead) {
+        a.since = at;
         a.steps = 0;
         a.last = at;
       }
@@ -656,9 +663,17 @@ export class ClaimHub<View = unknown> {
     );
     if (!parsed) return null;
     this.mine.set(parsed.claimId, parsed.seen);
-    this.options.transport.send(parsed);
+    this.options.transport.send(parsed, undefined, (peer) => {
+      if (this.options.seatOfPeer(peer) === 0) this.unsent(parsed.claimId);
+    });
     this.accept(parsed);
     return parsed;
+  }
+
+  /** 참가자: 내 외침이 방장에게 가지 못했다. 뒤에 보낸 핑에 답해도 외침을 받았다는 뜻이 아니니 빠뜨림을 묻지 않는다 */
+  private unsent(claimId: string): void {
+    this.received.get(claimId)?.cancel?.();
+    this.received.delete(claimId);
   }
 
   /** 발표(방장은 낸 것, 참가자는 맞춰 보고 받아들인 것) */
@@ -758,7 +773,7 @@ export class ClaimHub<View = unknown> {
         if (this.shoutPing !== null && n >= this.shoutPing)
           this.shoutPing = null;
         this.answered(n, sent, board);
-        if (!ordered) this.heard();
+        this.heard(ordered ? sent : null);
         if (board !== null) this.noteAhead(board);
         // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 그 판까지 받았을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
         // 지금 화면이 오지 않아도 마찬가지라, 방장이 화면을 미뤄 봐주는 시간을 늘리지 못한다.
@@ -860,6 +875,9 @@ export class ClaimHub<View = unknown> {
       }
     });
     this.received.set(claim.claimId, entry);
+    // 방장이 낸 외침은 받았는지 물을 것이 없다: 내게 닿았으면 방장은 이미 가지고 있다
+    if (from !== null && claim.seat === 0)
+      this.held(entry, () => this.probeOther(entry));
     this.shoutPing = entry.ping ?? this.shoutPing;
     // 내 청구는 방장이 받았는지, 발표했어야 할 때가 지났는지 핑으로 묻는다(`answered`)
     if (from === null) this.ping();

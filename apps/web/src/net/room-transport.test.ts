@@ -96,6 +96,24 @@ describe("보낸 차례대로 닿는다", () => {
   });
 });
 
+it("줄을 서지 않는 외침을 보내지 못하면, 누구에게 못 보냈는지 보낸 쪽에 알린다", async () => {
+  const room = {
+    makeAction: () => ({
+      send: (_: string, { target }: { target: string }) =>
+        target === "g0"
+          ? Promise.reject(new Error("버퍼가 10초 동안 빠지지 않음"))
+          : Promise.resolve(),
+    }),
+  } as unknown as WireRoom;
+  const guest = roomTransport(room, "me", new ManualClock());
+  for (const id of ["g0", "g1"]) room.onPeerJoin?.(id);
+  const lost: string[] = [];
+  const claim = { v: 1, kind: "claim", game: "onecard" };
+  guest.send(claim, undefined, (peer) => lost.push(peer));
+  await flush();
+  expect(lost).toEqual(["g0"]);
+});
+
 describe("오래 걸리는 메시지", () => {
   it("조금씩이라도 가고 있으면 130초를 넘겨도 끊지 않고, 멈추면 그만두고 다음 것을 보낸다", async () => {
     const { host, clock, sent } = stuckRoom();
