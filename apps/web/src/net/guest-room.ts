@@ -1338,13 +1338,14 @@ export class GuestRoom<
     );
     const fairTable = this.kit.fairTable;
     if (!fairTable) return null;
-    const game = fairTable.replay({
-      kit: this.kit,
-      seat: this.fair,
-      verifyContext: this.verifyContext(complete),
-    });
+    const { kit, fair } = this;
+    const context = this.verifyContext(complete);
+    // 게임은 `context`를 열쇠로 어디까지 봤는지 든다(`GameKit.verifyUnsigned`). 다시 볼 때는 새것이어야 처음부터 센다.
+    const newGame = () =>
+      fairTable.replay({ kit, seat: fair, verifyContext: { ...context } });
     return {
-      game,
+      game: newGame(),
+      newGame,
       rules: rules.rules,
       seed: this.fairSeed,
       seat: this.seat,
@@ -1374,7 +1375,9 @@ export class GuestRoom<
    * 기록을 검증한다. 보낸 행동의 결과를 기다리던 중에 내 행동이 다르다고 나오면, 방장의 답이 온 뒤에 다시 본다. 끊긴 사이
    * 그만둔 게임에 돌아오면 다시 보낸 행동의 거절보다 판 기록이 먼저 올 수 있다. 답이 끝내 없으면 다르다고 한다(삼킨 행동)
    */
-  private async verdictOf(input: FairVerifyInput): Promise<FairVerdict> {
+  private async verdictOf(
+    input: FairVerifyInput & { newGame: () => FairVerifyInput["game"] },
+  ): Promise<FairVerdict> {
     const { match } = this;
     const waiting = match?.awaiting() ?? false;
     const verdict = await verifyFairLog(input);
@@ -1382,7 +1385,11 @@ export class GuestRoom<
       return verdict;
     await this.whenAnswered();
     // 거절된 행동은 이제 보낸 목록에서 빠져 있다.
-    return verifyFairLog({ ...input, sent: match.sent });
+    return verifyFairLog({
+      ...input,
+      game: input.newGame(),
+      sent: match.sent,
+    });
   }
 
   /**
