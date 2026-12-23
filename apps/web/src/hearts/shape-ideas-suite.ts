@@ -12,7 +12,9 @@ import {
   LEAD_THUMBS,
   lowest,
   othersOf,
+  passedLeads,
   pickMost,
+  queenHunts,
 } from "./lead-ideas-suite";
 import type { ShapeIdea } from "./shape-scenes";
 
@@ -79,17 +81,19 @@ function ruleDiscards(state: HeartsEnd, without?: ShapeIdea): Card[] {
 }
 
 /**
- * 시작할 카드. 남이 먹을 낮은 카드로 시작하는 것은 앞 단원 「선을 잡을 때」가 가르쳤고, 그런 카드가 여러 무늬에 있으면 하트여도 한 장뿐인
- * 무늬로 시작한다(`lead`). 한 장뿐인 무늬가 없으면 하트는 뒤로 미룬다
+ * 시작할 카드. 퀸 사냥과 남이 먹을 카드로 시작하는 것은 앞 단원 「선을 잡을 때」가 가르쳤고, 남이 먹을 카드가 여러 무늬에 있으면 한 장뿐인
+ * 무늬로 시작한다(`lead`). 그런 무늬가 여럿이면 하트부터, 하나도 없으면 하트는 뒤로 미룬다
  */
 function ruleStarts(state: HeartsEnd, without?: ShapeIdea): Card[] {
-  const open = heartsEndMoves(state);
-  const low = open.filter((c) => isLow(state, c));
-  if (low.length === 0) return open;
-  const alone = low.filter((c) => countIn(handOf(state), c) === 1);
-  if (without !== "lead" && alone.length > 0) return alone;
-  const plain = low.filter((c) => !isHeart(c));
-  return plain.length > 0 ? plain : low;
+  const hunts = queenHunts(state);
+  if (hunts.length > 0) return hunts;
+  const passed = passedLeads(state);
+  if (passed.length === 0) return heartsEndMoves(state);
+  const alone = passed.filter((c) => countIn(handOf(state), c) === 1);
+  if (without !== "lead" && alone.length > 0)
+    return alone.some(isHeart) ? alone.filter(isHeart) : alone;
+  const plain = passed.filter((c) => !isHeart(c));
+  return plain.length > 0 ? plain : passed;
 }
 
 /** 단원의 규칙만으로 고르는 카드들. `without`이면 그 개념 하나만 모르고 고른다 */

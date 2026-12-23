@@ -182,7 +182,8 @@ export function HeartsTable({
       ? new Set((decision as PlayDecision).cards)
       : null;
   const passing = decision?.kind === "pass" && outgoing === null;
-  const trick = shownTrick ?? view.trick;
+  // 트릭 도중에 그만둔 게임은 엔진에 낸 카드가 남아 있다. 결과 패널 자리이니 판에서 치운다
+  const trick = shownTrick ?? (view.phase === "gameOver" ? null : view.trick);
   const trickPlays = trick?.plays ?? [];
   const received = new Set(
     view.phase === "play" && view.trickIndex === 0 ? view.received : [],
