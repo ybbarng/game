@@ -36,8 +36,8 @@ import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
   HwatuCaptured,
-  HwatuDeck,
   HwatuFloor,
+  HwatuPiles,
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
@@ -68,10 +68,11 @@ import {
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
-import { subj, wa } from "@/lib/josa";
+import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../status-text";
 import { useMinhwatu } from "../store";
 
 /** 민화투 화면 바탕 */
@@ -467,12 +468,12 @@ export function MinhwatuTable({
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick
-      ? `뒤집은 ${wa(cardOf(view.pending?.flipped ?? "01g").name)} 짝: 먹을 바닥 패를 고르세요.`
+      ? PICK_FOR_FLIPPED
       : `${subj(name(view.turn))} 먹을 패를 고르는 중`;
   else if (view.phase === "play")
     status = myPlay
       ? needTarget
-        ? "같은 달 바닥 패가 둘이에요. 먹을 패를 누르세요."
+        ? PICK_FOR_HAND
         : selected
           ? `내 차례 · ${cardOf(selected).name}`
           : "내 차례 — 낼 패를 누르세요."
@@ -658,25 +659,18 @@ export function MinhwatuTable({
           />
         }
       >
-        <div
-          className={cn(
-            "flex shrink-0 flex-col items-center gap-2",
-            dealing && "invisible",
-          )}
-        >
-          <HwatuDeck count={view.deckCount} width={layout.deck} />
-          {view.pending && (
-            <div className="flex flex-col items-center gap-0.5 text-[10px] text-amber-200">
-              <HwatuCardView
-                id={view.pending.flipped}
-                flip={view.pending.flipped}
-                width={layout.deck}
-                highlight
-              />
-              뒤집은 패
-            </div>
-          )}
-        </div>
+        <HwatuPiles
+          layout={layout}
+          count={view.deckCount}
+          pending={
+            view.pending && {
+              id: view.pending.flipped,
+              label: "뒤집은 패",
+              flip: view.pending.flipped,
+            }
+          }
+          hidden={dealing}
+        />
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col items-center justify-center",
