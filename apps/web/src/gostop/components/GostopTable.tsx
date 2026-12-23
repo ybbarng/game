@@ -26,12 +26,14 @@ import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
+import { useBarMission } from "@/hwatu/bar-mission";
 import {
   HwatuDeal,
   hwatuDealMs,
   useHwatuDealing,
   useHwatuFlights,
 } from "@/hwatu/card-fx";
+import { HwatuAct, HwatuActions } from "@/hwatu/components/HwatuActions";
 import { HwatuCardView } from "@/hwatu/components/HwatuCard";
 import { HwatuFan } from "@/hwatu/components/HwatuFan";
 import {
@@ -42,7 +44,6 @@ import {
 } from "@/hwatu/components/HwatuLayout";
 import { HwatuPlateHead, hwatuPlateClass } from "@/hwatu/components/HwatuPlate";
 import {
-  at,
   HWATU_PRIMARY,
   HWATU_SECONDARY,
   HwatuBoard,
@@ -66,12 +67,15 @@ import {
   type HwatuLayout,
   handStepFor,
   hwatuLayout,
+  PPUK_ROOM,
+  pilesBeside,
 } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { gostopDealCounts, gostopMoves } from "../card-fx";
+import { ppukText } from "../ppuk";
 import { GOSTOP_LEVELS, useGostopSettings } from "../settings";
 import { useGostop } from "../store";
 
@@ -308,6 +312,7 @@ export function GostopTable({
   const canUndo = useGostop((s) => s.canUndo());
   const clearNotice = useGostop((s) => s.clearNotice);
   const stage = useStageSize();
+  const barMission = useBarMission(mission);
   const controls = useHandControls<string>();
   const [selected, setSelected] = useState<string | null>(null);
   /** 흔들기·폭탄을 물을 카드 */
@@ -346,7 +351,7 @@ export function GostopTable({
     <HwatuStage
       game="gostop"
       background="bg-[radial-gradient(ellipse_at_center,#166534_0%,#0a3622_75%)]"
-      mission={mission}
+      mission={barMission.above}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -366,6 +371,7 @@ export function GostopTable({
     stage.height,
     n,
     Math.max(dealSizes(view.rules).hand, view.hand.length),
+    { missionBar: barMission.bar !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·물음 창·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
@@ -466,6 +472,7 @@ export function GostopTable({
   const pendingFlip =
     view.pending && d?.kind === "choose" && view.pending.flipped;
   const last = lastStepText(events, name);
+  const ppuk = ppukText(view.stacks, name, layout);
   const threshold = goThreshold(view.rules);
   const { center, hud } = layout;
 
@@ -510,6 +517,7 @@ export function GostopTable({
         stacked={layout.orientation === "portrait"}
         title="← 고스톱"
         onExit={onExit}
+        mission={barMission.bar}
         online={online}
         mySeat={me}
         settings={
@@ -575,6 +583,7 @@ export function GostopTable({
       {/* 가운데 판: 더미와 바닥. 판 끝 결과·정산도 여기에 띄운다 */}
       <HwatuBoard
         rect={center}
+        notes={layout.notes}
         dim={ended}
         footer={
           !ended && (
@@ -582,9 +591,15 @@ export function GostopTable({
               <p
                 aria-live="off"
                 data-last-step
-                className="max-w-full truncate text-[11px] text-white/65"
+                className="flex min-w-0 max-w-full whitespace-nowrap text-[11px] text-white/65"
               >
-                {last ?? ""}
+                {ppuk.underBoard && (
+                  <span data-ppuk-line className="shrink-0 whitespace-pre">
+                    {ppuk.underBoard}
+                    {last ? " · " : ""}
+                  </span>
+                )}
+                <span className="truncate">{last}</span>
               </p>
               {outcomeView}
             </>
@@ -596,6 +611,7 @@ export function GostopTable({
       >
         <HwatuPiles
           layout={layout}
+          beside={pilesBeside(layout, PPUK_ROOM)}
           count={view.deckCount}
           pending={
             pendingCard && d?.kind === "choose"
@@ -606,15 +622,16 @@ export function GostopTable({
               : null
           }
           note={
-            view.stacks.length > 0 && (
-              <p className="max-w-24 text-center text-[10px] text-white/60">
-                뻑:{" "}
-                {view.stacks
-                  .map(
-                    (x) =>
-                      `${MONTH_NAMES[x.month]}${x.owner === null ? "" : `(${name(x.owner)})`}`,
-                  )
-                  .join(", ")}
+            ppuk.underDeck.length > 0 && (
+              <p
+                data-ppuk
+                className="whitespace-nowrap text-center text-[10px] text-white/60 leading-[15px]"
+              >
+                {ppuk.underDeck.map((text) => (
+                  <span key={text} className="block">
+                    {text}
+                  </span>
+                ))}
               </p>
             )
           }
@@ -629,6 +646,7 @@ export function GostopTable({
           <HwatuFloor
             ids={view.floor}
             width={layout.floor}
+            gap={layout.floorGap}
             highlight={(id) =>
               chooseOptions.length > 0
                 ? chooseOptions.includes(id)
@@ -695,42 +713,30 @@ export function GostopTable({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <div
-          className="absolute flex flex-wrap content-center items-center justify-center gap-2"
-          style={at(layout.actions)}
-        >
+        <HwatuActions rect={layout.actions} packed={layout.packedActions}>
           {myPlay && selected && (
-            <button
-              type="button"
-              onClick={() => commit(selected)}
-              className={PRIMARY}
-            >
+            <HwatuAct cell="confirm" primary onClick={() => commit(selected)}>
               내기
-            </button>
+            </HwatuAct>
           )}
           {myPlay?.flip && (
-            <button
-              type="button"
-              onClick={() => send({ type: "flip" })}
-              className={SECONDARY}
-            >
+            <HwatuAct cell="wide" onClick={() => send({ type: "flip" })}>
               뒤집기만
-            </button>
+            </HwatuAct>
           )}
           {view.phase === "play" && !online && !mission && (
-            <button
-              type="button"
+            <HwatuAct
+              cell="undo"
               disabled={!canUndo}
               onClick={() => {
                 setSelected(null);
                 undo();
               }}
-              className={SECONDARY}
             >
               무르기
-            </button>
+            </HwatuAct>
           )}
-        </div>
+        </HwatuActions>
       )}
 
       {/* 내 손패(나눠 주는 동안은 숨긴다) */}

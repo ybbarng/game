@@ -55,8 +55,9 @@ export interface LayoutInput {
    */
   fanHeight?: number;
   /**
-   * `floor` 판의 바닥이 세로 화면에서 이보다 낮으면, 맞은편보다 내려앉은 양옆 자리 판을 모자란 만큼(많아야 맞은편과
-   * 나란해질 때까지) 올려 바닥을 넓힌다. 자리 판끼리 겹치게 되면 올리지 않는다
+   * `floor` 판의 바닥이 이보다 낮으면, 맞은편보다 내려앉은 양옆 자리 판을 올려 바닥을 넓힌다. 세로 화면은 모자란
+   * 만큼만(많아야 맞은편과 나란해질 때까지), 가로 화면은 맞은편과 나란히. 자리 판끼리 겹치게 되면 올리지 않는다.
+   * 두세 명은 모두 위 끝에 앉아 달라지지 않는다
    */
   minFloorH?: number;
 }
@@ -97,6 +98,10 @@ export const MY_PLATE_MIN_W = 100;
 export const MY_PLATE_LOW_H = 30;
 /** 7명이 좁은 화면에서 할 때처럼 그 높이도 없을 때. 두 줄이 간신히 들어가는 높이다 */
 const MY_PLATE_LOWEST_H = 26;
+/** 눕힌 휴대폰의 화투 판에서 손패 옆에 두는 내 자리 판의 가장 좁은 폭. 320px 화면의 네 명 자리 판(96px)과 같다 */
+const BESIDE_MIN_W = 96;
+/** 단추 칸의 가장 낮은 높이. 좁은 칸에서 40px 단추 두 줄과 사이 4px(`HwatuActions`)이 든다 */
+const ACTIONS_MIN_H = 84;
 /** 이 폭보다 좁으면 이름 옆에 「프렌드」·「선」이 함께 들지 않아 자리 판이 「주공」·「프렌드」를 제 줄에 둔다 */
 const PLATE_INLINE_TAG_W = 118;
 /** 점수 카드 그림(16px)까지 드는 높이: 세 줄인 넓은 판(내 판 포함) */
@@ -145,6 +150,11 @@ const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
+/** 눕힌 휴대폰처럼 낮은 가로 화면인가. 화면이 낮아 바닥·단추 자리를 따로 셈한다(화투 판) */
+export function lowLandscape(width: number, height: number): boolean {
+  return width >= height && height <= 600;
+}
+
 export function rectsOverlap(a: Rect, b: Rect): boolean {
   return (
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -161,6 +171,8 @@ function handLayout(
   portrait: boolean,
   ratio: number,
   share: { landscape: number; portrait: number },
+  /** 좁아도 두 줄로 나누지 않는다(화투 판은 손패를 한 줄로 그린다, `handStepFor`) */
+  oneRow: boolean,
 ) {
   const usableW = W - 2 * g;
   const count = Math.max(1, n);
@@ -171,7 +183,7 @@ function handLayout(
   let cw = clamp(Math.min(byWidth, byHeight), 44, 200);
   let step = count > 1 ? Math.min(cw * 0.75, (usableW - cw) / (count - 1)) : 0;
   let rows = 1;
-  if (portrait && count > 1 && step < Math.max(30, cw * 0.42)) {
+  if (!oneRow && portrait && count > 1 && step < Math.max(30, cw * 0.42)) {
     rows = 2;
     const top = Math.ceil(count / 2);
     cw = Math.min(W * share.portrait, usableW / (1 + 0.55 * (top - 1)));
@@ -210,6 +222,7 @@ export function computeLayout(input: LayoutInput): Layout {
     portrait,
     ratio,
     input.handShare ?? DEFAULT_HAND_SHARE,
+    floorBoard,
   );
   // 세로 화면 마이티는 위쪽 막대를 두 줄(공약·버튼 / 주공·프렌드)로 쓴다.
   const hudH = input.hudHeight ?? (portrait ? 58 : H < 480 ? 32 : 40);
@@ -301,13 +314,40 @@ export function computeLayout(input: LayoutInput): Layout {
       });
     const placed = place(seats);
     const short = (input.minFloorH ?? 0) - placed.center.h;
-    if (!portrait || short <= 0) return placed;
+    const tops = seats.slice(1).filter((s) => s.plate.y <= table.y + 0.5);
+    // 두세 명은 모두 위 끝에 앉아 올릴 판이 없다
+    if (short <= 0 || tops.length === seats.length - 1) return placed;
+    /** 가로 화면에서 모든 자리 판을 한 줄에 고르게 놓을 때 왼쪽에서 `i`번째 판의 x */
+    const inRow = (i: number) =>
+      table.x + (i * (table.w - plate.w)) / (playerCount - 2);
     const raised = seats.map((s) => {
-      const up = s.offset === 0 ? 0 : Math.min(short, s.plate.y - table.y);
+      if (s.offset === 0) return s;
+      // 세로 화면은 모자란 만큼만 올려 바닥을 높인다. 위에 앉은 사람과 좌우로 겹치면 그 사람 손패 뒷면 아래까지다
+      if (portrait) {
+        const highest = Math.max(
+          table.y,
+          ...tops
+            .filter(
+              (t) =>
+                t !== s &&
+                t.plate.x < s.plate.x + s.plate.w &&
+                s.plate.x < t.plate.x + t.plate.w,
+            )
+            .map((t) => t.plate.y + t.plate.h + peek + g / 2),
+        );
+        const up = clamp(short, 0, Math.max(0, s.plate.y - highest));
+        return {
+          ...s,
+          anchor: { ...s.anchor, y: s.anchor.y - up },
+          plate: { ...s.plate, y: s.plate.y - up },
+        };
+      }
+      // 가로 화면은 맞은편과 나란히 놓아 바닥이 화면 폭을 다 쓰게 한다. 자리는 왼쪽부터 차례 순서다
+      const x = inRow(s.offset - 1);
       return {
         ...s,
-        anchor: { ...s.anchor, y: s.anchor.y - up },
-        plate: { ...s.plate, y: s.plate.y - up },
+        anchor: { x: x + plate.w / 2, y: table.y + plate.h / 2 },
+        plate: { ...s.plate, x, y: table.y },
       };
     });
     const clash = raised.some((a, i) =>
@@ -450,18 +490,27 @@ function floorLayout(p: {
   let myPlate: Rect;
   let actions: Rect;
   let bottom = table.y + table.h;
-  if (side >= Math.min(plate.w, 200)) {
+  // 눕힌 휴대폰은 낮아서, 손패 위에 두면 바닥이 남지 않는다. 좁은 자리 판의 글이 드는 폭까지는 손패 옆에 둔다
+  const low = lowLandscape(W, H);
+  if (side >= Math.min(plate.w, low ? BESIDE_MIN_W : 200)) {
     const w = Math.min(side, plate.w);
-    const h = Math.min(handH, Math.max(plate.h, handH * 0.8));
+    // 눕힌 휴대폰은 폭이 좁아 단추가 두 줄, 자리 판 글이 많으면 세 줄이 되므로 손패 줄 높이를 다 쓴다
+    const h = low ? handH : Math.min(handH, Math.max(plate.h, handH * 0.8));
     myPlate = { x: g, y: H - g - h, w, h };
     actions = { x: W - g - w, y: H - g - h, w, h };
   } else {
     const h = plate.h;
-    const y = table.y + table.h - h;
+    const actionsH = Math.max(h, ACTIONS_MIN_H);
+    const end = table.y + table.h;
     const w = Math.round((table.w - g) * 0.62);
-    myPlate = { x: table.x, y, w, h };
-    actions = { x: table.x + w + g, y, w: table.w - w - g, h };
-    bottom = y - g / 2;
+    myPlate = { x: table.x, y: end - h, w, h };
+    actions = {
+      x: table.x + w + g,
+      y: end - actionsH,
+      w: table.w - w - g,
+      h: actionsH,
+    };
+    bottom = actions.y - g / 2;
   }
 
   const others = seats.slice(1).map((s) => s.plate);

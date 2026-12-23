@@ -1,3 +1,4 @@
+import { YAK_NAMES, type YakKind } from "@game/nyrongppong-engine";
 import { hasBatchim } from "@/lib/josa";
 
 /*
@@ -17,4 +18,9 @@ export function drawStatus(canStop: boolean, value: number): string {
     return `스톱할 수 있어요(${penaltyLabel(value)}). 스톱하거나 한 장 가져오세요.`;
   const ira = hasBatchim(String(value)) ? "이라" : "라";
   return `${penaltyLabel(value)}${ira} 스톱할 수 없어요. 한 장 가져오세요.`;
+}
+
+/** 손패가 약이 된 버릴 차례의 상태 줄 */
+export function yakStatus(kind: YakKind): string {
+  return `약이 됐어요: ${YAK_NAMES[kind]}! 내거나 한 장 버리세요.`;
 }

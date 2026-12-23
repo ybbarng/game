@@ -1,9 +1,10 @@
 import { expect, type Page } from "./test";
 
 /**
- * 둘러앉은 판의 화면 크기를 바꾸고, 판이 새 크기로 놓일 때까지 기다린다. `main`은 바로 새 폭이 되지만 판은 다음
- * 그리기에서 놓여, `main`만 기다리면 앞 크기의 배치를 잴 수 있다. 위 막대는 자리 판·바닥과 한 번에 놓이므로 그 폭으로
- * 보고, 놓는 동안 가린 판(`useRelayoutFade`)이 다시 다 보일 때까지 기다린다
+ * 둘러앉은 판의 화면 크기를 바꾸고, 판이 새 크기로 놓일 때까지 기다린다. 무대는 바로 새 크기가 되지만 판은 다음
+ * 그리기에서 놓여, 무대만 기다리면 앞 크기의 배치를 잴 수 있다. 판을 놓은 크기(`useStageSize`의 `data-stage-size`)가
+ * 무대의 지금 크기와 같고, 놓는 동안 가린 판(`useRelayoutFade`)이 다시 다 보일 때까지 기다린다. 높이만 바뀐 때도
+ * 기다린다
  */
 export async function resizeTable(
   page: Page,
@@ -11,19 +12,31 @@ export async function resizeTable(
   height: number,
 ): Promise<void> {
   await page.setViewportSize({ width, height });
-  // `computeLayout`의 바깥 여백
-  const gutter = Math.min(24, Math.max(8, Math.min(width, height) * 0.02));
+  const stage = page.locator("[data-stage-size]").first();
   const bar = page.locator("main header, [data-table-bar]").first();
   await expect
-    .poll(
-      () =>
-        bar.evaluate((el) => {
-          let shown = 1;
-          for (let e: Element | null = el; e; e = e.parentElement)
-            shown = Math.min(shown, Number(getComputedStyle(e).opacity));
-          return [Math.round(el.getBoundingClientRect().width), shown];
-        }),
-      `${width}×${height} 위 막대 폭과 투명도`,
-    )
-    .toEqual([Math.round(width - 2 * gutter), 1]);
+    .poll(async () => {
+      const placed = await stage.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const px = (v: string) => Number.parseFloat(v);
+        const w =
+          el.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+        const h =
+          el.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+        const [pw = 0, ph = 0] = ((el as HTMLElement).dataset.stageSize ?? "")
+          .split("x")
+          .map(Number);
+        return Math.abs(pw - w) < 1 && Math.abs(ph - h) < 1
+          ? [window.innerWidth, window.innerHeight]
+          : null;
+      });
+      const shown = await bar.evaluate((el) => {
+        let least = 1;
+        for (let e: Element | null = el; e; e = e.parentElement)
+          least = Math.min(least, Number(getComputedStyle(e).opacity));
+        return least;
+      });
+      return { placed, shown };
+    }, `${width}×${height}로 놓은 판`)
+    .toEqual({ placed: [width, height], shown: 1 });
 }

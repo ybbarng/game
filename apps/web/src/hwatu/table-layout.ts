@@ -2,6 +2,7 @@ import { cardHeight, cardWidth, HWATU_SHAPE } from "@/components/card-fx/kind";
 import {
   computeLayout,
   type Layout,
+  lowLandscape,
   type Rect,
   rectsOverlap,
   type Size,
@@ -9,6 +10,15 @@ import {
 
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
+
+/**
+ * 가운데 판의 글을 놓는 꼴(`HwatuBoard`).
+ * - `under`: 카드 아래 두 줄(지난 걸음, 상태 줄)
+ * - `line`: 아주 낮은 판. 카드 아래 한 줄에 나란히
+ * - `tall`: 좁은 판. 상태 글이 두 줄로 바뀔 자리까지 카드 아래에 비운다
+ * - `beside`: 좁고 낮은 판. 카드 옆에
+ */
+export type BoardNotes = "under" | "line" | "tall" | "beside";
 
 export interface HwatuLayout extends Layout {
   /** 자리 판 안 먹은 패 한 장 폭 */
@@ -19,7 +29,21 @@ export interface HwatuLayout extends Layout {
   deck: number;
   /** 다른 사람 손패 뒷면 부채 한 장 크기(`fanSlot`에 넣는다) */
   fan: Size;
+  /** 바닥 묶음 사이. 낮은 판의 작은 카드는 좁혀야 열두 묶음이 셈한 줄 수에 든다 */
+  floorGap: number;
+  /** 가운데 판의 글(지난 걸음·상태 줄)을 놓는 꼴 */
+  notes: BoardNotes;
+  /** 가운데 판에서 카드를 놓을 수 있는 높이. 판 아래 글과 위아래 여백을 뺀 것이다 */
+  cardRoom: number;
+  /**
+   * 단추 칸을 두 줄로 채워 놓는가(`HwatuActions`). 휴대폰은 칸이 낮아, 글 길이에 따라 줄을 바꾸게 두면 단추 셋이 세 줄이 되어
+   * 화면 밖으로 나간다. 눕힌 휴대폰은 칸 폭과 상관없이 늘 채운다
+   */
+  packedActions: boolean;
 }
+
+/** 세로 화면의 단추 칸이 이보다 좁으면 두 줄로 채운다 */
+const PACKED_W = 170;
 
 /**
  * 다른 사람 자리 판의 처음 크기. 셋 넘게 둘러앉으면 판을 좁혀 양옆·위에 나란히 앉힌다.
@@ -32,7 +56,7 @@ function plateSize(
   compact: boolean,
 ): Size {
   const portrait = width < height;
-  const short = !portrait && height <= 600;
+  const short = lowLandscape(width, height);
   const g = clamp(Math.min(width, height) * 0.02, 8, 24);
   const others = players - 1;
   if (portrait) {
@@ -49,7 +73,13 @@ function plateSize(
   const many = others >= 3;
   if (short)
     return {
-      w: many ? clamp(width * 0.22, 180, 260) : clamp(width * 0.34, 240, 340),
+      w: many
+        ? Math.min(
+            clamp(width * 0.22, 180, 260),
+            // 다섯 명이면 네 판을 위에 나란히 놓을 수 있는 폭까지
+            (width - (others + 1) * g) / others,
+          )
+        : clamp(width * 0.34, 240, 340),
       h: compact ? clamp(height * 0.17, 56, 68) : clamp(height * 0.22, 76, 90),
     };
   return {
@@ -58,18 +88,71 @@ function plateSize(
   };
 }
 
-/** 바닥 카드 두 줄과 판 아래 두 줄 글이 겹치지 않는 판 높이 */
+/**
+ * 바닥 높이의 목표. 이보다 낮으면 양옆 자리 판을 올려 바닥을 넓힌다. 다 올려도 이보다 낮을 수 있어, 바닥·더미 카드
+ * 크기와 `pilesBeside`가 남은 높이에 맞춘다
+ */
 const MIN_FLOOR_H = 180;
+/**
+ * 나이롱뽕의 바닥 높이 목표. 버린 패는 뽕을 부를지 보는 카드라 손패만 하게 둔다. 손패 한 장(폭 78px이면 높이 125px)과 두 줄
+ * 상태 글·장수 줄이 든다
+ */
+const MIN_PILE_H = 240;
 
-/** 가운데 판에서 카드를 놓을 수 있는 높이(위 여백과 아래 두 줄 글을 뺀 것, `HwatuBoard`) */
-const boardRoom = (center: Rect) => center.h - 56;
+/**
+ * 바닥이 이보다 낮으면 묶음 사이를 좁힌다. 눕힌 휴대폰과 320×568 같은 작은 휴대폰이다. 이보다 높아도 8px씩 띄운 열두 묶음이
+ * 글을 덮으면 좁힌다
+ */
+const LOW_FLOOR_H = 200;
+/** 바닥 카드 한 장의 가장 작은 폭 */
+const FLOOR_MIN_W = 24;
+/** 나이롱뽕의 버린 패 한 장의 가장 작은 폭 */
+export const PILE_MIN_W = 32;
+/** 카드 위아래에서 글과 여백이 쓰는 높이 */
+const NOTES_H: Record<BoardNotes, number> = {
+  under: 52,
+  line: 28,
+  tall: 76,
+  beside: 12,
+};
+/** 판 아래 글을 한 줄에 나란히 적을 수 있는 판의 폭 */
+const ONE_LINE_MIN_W = 300;
+/**
+ * 나이롱뽕의 가장 긴 상태 글(「스톱할 수 있어요(벌점 10). 스톱하거나 한 장 가져오세요.」)이 한 줄에 드는 판의 폭.
+ * 글꼴이 넓은 기기에서도 들게 폭의 15%를 남긴다
+ */
+const LONG_STATUS_W = 440;
+
+/** 낮은 가로 화면에서 배우기 미션 띠를 담은 위 막대의 높이(12px 글 두 줄) */
+export const MISSION_BAR_H = 42;
+
+/** 더미 아래에 적는 고스톱의 뻑 두 줄이 한 줄보다 더 쓰는 높이 */
+export const PPUK_ROOM = 15;
 
 /**
  * 더미 아래에 고를 카드를 쌓을 높이가 없으면 참. 남은 장수를 더미 위에 적고, 고를 카드는 더미 옆에 놓는다(`HwatuPiles`).
- * 쌓는 높이는 카드 둘과 남은 장수 줄·카드 이름 줄·둘 사이 틈, 고스톱의 뻑 줄이다
+ * 쌓는 높이는 카드 둘과 남은 장수 줄·카드 이름 줄·둘 사이 틈이고, 그 아래에 더 적을 것이 있으면 `extra`로 넣는다
  */
-export const pilesBeside = (layout: HwatuLayout): boolean =>
-  2 * cardHeight(HWATU_SHAPE, layout.deck) + 64 > boardRoom(layout.center);
+export const pilesBeside = (layout: HwatuLayout, extra = 0): boolean =>
+  2 * cardHeight(HWATU_SHAPE, layout.deck) + 64 + extra > layout.cardRoom;
+
+/** 버린 패 아래 장수 줄과 틈 */
+const PILE_COUNT_H = 24;
+
+/**
+ * 나이롱뽕의 버린 패 한 장의 폭과 장수를 적는 자리. 손패보다 크게 하지 않는다. 장수를 카드 아래에 적어 카드가 손패의 8할보다
+ * 작아지면 카드 위에 적고 그만큼 키운다
+ */
+export function pileSize(layout: HwatuLayout): {
+  width: number;
+  countOnCard: boolean;
+} {
+  const fit = (room: number) =>
+    Math.floor(Math.min(layout.hand.card.w, cardWidth(HWATU_SHAPE, room)));
+  const below = fit(layout.cardRoom - PILE_COUNT_H);
+  const countOnCard = below < layout.hand.card.w * 0.8;
+  return { width: countOnCard ? fit(layout.cardRoom) : below, countOnCard };
+}
 
 /**
  * 화투 둘러앉은 판(docs/05 4.11, `computeLayout`의 `board: "floor"`). 다른 사람은 판 위 끝(넷 넘으면 양옆도)
@@ -81,11 +164,17 @@ export function hwatuLayout(
   height: number,
   players: number,
   handMax: number,
-  /** 낮은 자리 판(`plateSize`) */
-  { compact = false }: { compact?: boolean } = {},
+  {
+    compact = false,
+    missionBar = false,
+  }: {
+    /** 낮은 자리 판(`plateSize`) */
+    compact?: boolean;
+    /** 위 막대에 배우기 미션 띠를 둔다(`useBarMission`) */
+    missionBar?: boolean;
+  } = {},
 ): HwatuLayout {
-  const portrait = width < height;
-  const short = !portrait && height <= 600;
+  const short = lowLandscape(width, height);
   const input = {
     width,
     height,
@@ -96,7 +185,7 @@ export function hwatuLayout(
       ? { landscape: 0.2, portrait: 0.2 }
       : { landscape: 0.17, portrait: 0.2 },
     plate: plateSize(width, height, players, compact),
-    hudHeight: short ? 30 : 36,
+    hudHeight: missionBar ? MISSION_BAR_H : short ? 30 : 36,
     board: "floor" as const,
   };
   // 부채 높이는 자리 판 높이로 정해진다. 한 번 놓아 본 자리 판으로 부채를 정하고, 그만큼 바닥을 내려 다시 놓는다
@@ -107,7 +196,7 @@ export function hwatuLayout(
   const layout = computeLayout({
     ...input,
     fanHeight: fanH,
-    ...(compact ? {} : { minFloorH: MIN_FLOOR_H }),
+    minFloorH: compact ? MIN_PILE_H : MIN_FLOOR_H,
   });
 
   const plates = [...layout.seats.slice(1).map((s) => s.plate), layout.myPlate];
@@ -122,20 +211,51 @@ export function hwatuLayout(
     ),
   );
   const { center, hand } = layout;
+  const minCard = cardHeight(HWATU_SHAPE, compact ? PILE_MIN_W : FLOOR_MIN_W);
+  const notes: BoardNotes =
+    compact && center.w < LONG_STATUS_W
+      ? center.h - NOTES_H.tall - 4 >= minCard
+        ? "tall"
+        : "beside"
+      : center.h - NOTES_H.under >= minCard || center.w < ONE_LINE_MIN_W
+        ? "under"
+        : "line";
   // 바닥: 같은 달끼리 겹친 묶음이 여남은 개(넉넉히 12묶음, 묶음 하나는 카드 1.3장 폭). 한 줄~세 줄 중 카드가
-  // 가장 커지는 줄 수로 잡고, 손패보다 크게 하지 않는다. 아래 52px는 지난 걸음·차례 글 자리
+  // 가장 커지는 줄 수로 잡고, 손패보다 크게 하지 않는다. 판 아래 글 자리(`NOTES_H`)를 뺀다
   const bySide = (w: number) =>
     Math.max(
       ...[1, 2, 3].map((rows) =>
         Math.min(
-          (center.h - 52) / (rows * HWATU_SHAPE.ratio + (rows - 1) * 0.12),
+          (center.h - NOTES_H[notes]) /
+            (rows * HWATU_SHAPE.ratio + (rows - 1) * 0.12),
           (center.w - w - 40) / (Math.ceil(12 / rows) * 1.3),
         ),
       ),
     );
-  const floor = Math.floor(clamp(bySide(hand.card.w * 0.8), 24, hand.card.w));
+  const floor = Math.floor(
+    clamp(bySide(hand.card.w * 0.8), FLOOR_MIN_W, hand.card.w),
+  );
   const deck = Math.floor(Math.min(floor, hand.card.w * 0.8));
-  return { ...layout, captured, floor, deck, fan };
+  const cardRoom = center.h - NOTES_H[notes] - (notes === "line" ? 0 : 4);
+  /** 열두 묶음을 `gap`씩 띄워 놓은 높이가 글 위에 드는지. 36px은 판 여백과 더미 옆 틈(`HwatuBoard`) */
+  const fits = (gap: number) => {
+    const row = Math.floor((center.w - 36 - deck + gap) / (floor + gap));
+    const rows = Math.ceil(12 / Math.max(1, row));
+    return rows * cardHeight(HWATU_SHAPE, floor) + (rows - 1) * gap <= cardRoom;
+  };
+  const floorGap =
+    center.h < LOW_FLOOR_H || !fits(8) ? clamp(floor * 0.1, 4, 8) : 8;
+  return {
+    ...layout,
+    captured,
+    floor,
+    deck,
+    fan,
+    floorGap,
+    notes,
+    cardRoom,
+    packedActions: short || (layout.actions?.w ?? 0) < PACKED_W,
+  };
 }
 
 /**
