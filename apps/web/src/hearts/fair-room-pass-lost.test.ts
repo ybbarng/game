@@ -184,18 +184,15 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
     expect(incidents).toEqual([]);
   });
 
-  it("받을 참가자가 새로고침해 새 연결로 돌아와도 받는다", async () => {
+  it("그사이 넘긴 참가자가 새로고침했어도, 모르는 연결이 거짓 열쇠를 쏟아 내도 받는다", async () => {
     const room = await passedWhileAway(true);
-    const to = reload(room, 1);
-    await received(to);
-    expect(cards(viewOf(to)?.received)).toEqual(
-      cards(viewOf(room.from)?.myPass),
-    );
-    expect(room.incidents).toEqual([]);
-  });
-
-  it("그사이 넘긴 참가자가 새로고침했어도 받는다", async () => {
-    const room = await passedWhileAway(true);
+    // 받을 사람이 돌아오면 넘긴 사람보다 먼저 보낸다
+    const stranger = room.net.join("stranger");
+    stranger.onPeerJoin((id) => {
+      if (id !== "g1") return;
+      for (let i = 0; i < 60; i++)
+        stranger.send({ t: "fp", k: "handover", deal: 0, keys: [] }, id);
+    });
     const passed = cards(viewOf(room.from)?.myPass);
     const from = reload(room, 0);
     await until(() => viewOf(from)?.phase === "play", 5_000);
@@ -203,5 +200,82 @@ describe("참가자가 다른 참가자에게 넘긴 카드의 열쇠를 놓쳤�
     await received(room.to);
     expect(cards(viewOf(room.to)?.received)).toEqual(passed);
     expect(room.incidents).toEqual([]);
+  });
+
+  describe("고친 방장이 받을 사람의 연결을 자기 것으로 바꿔 알리면, 넘긴 참가자는 열쇠를 보내지 않는다", () => {
+    /** 넘긴 참가자에게만 받을 사람의 연결을 `mine`으로 알린다. 그 참가자가 `mine`에 보낸 열쇠를 모은다 */
+    const claimSeat = (
+      { net, host }: Awaited<ReturnType<typeof passedWhileAway>>,
+      mine: string,
+    ) => {
+      const got: unknown[] = [];
+      const second = net.join("host-second");
+      for (const transport of [host.transport, second])
+        transport.onMessage((m, sender) => {
+          const { k, to } = m as { k?: string; to?: number };
+          if (sender.startsWith("g0") && k === "handover" && to === 2)
+            got.push(m);
+        });
+      let told = 0;
+      const send = host.transport.send.bind(host.transport);
+      host.transport.send = (message, to) => {
+        const m = message as { t?: string; lobby?: { seats: object[] } };
+        if (m.t !== "lobby" || !to?.startsWith("g0")) return send(message, to);
+        told++;
+        const seats = m.lobby?.seats.map((s) =>
+          (s as { seat: number }).seat === 2
+            ? { ...s, connected: true, peerId: mine }
+            : s,
+        );
+        send({ ...m, lobby: { ...m.lobby, seats } }, to);
+      };
+      return { got, told: () => told };
+    };
+
+    it.each([
+      ["방장의 연결", "host"],
+      ["방장이 하나 더 연 연결", "host-second"],
+    ])("%s", async (_name, mine) => {
+      const room = await passedWhileAway();
+      const claim = claimSeat(room, mine);
+      room.net.reconnect("g1");
+      // 받을 사람은 넘긴 사람이 아는 연결로 돌아왔지만, 대기실 정보로는 그 자리가 아니다
+      await until(() => room.host.lobby().seats[2]?.connected === true);
+      await until(() => claim.told() > 0);
+      await idle(room.guests[0] as never);
+      expect(claim.got).toEqual([]);
+    });
+
+    it("넘긴 참가자가 새로고침한 뒤에도", async () => {
+      const room = await passedWhileAway(true);
+      const claim = claimSeat(room, "host-second");
+      const from = reload(room, 0);
+      await until(() => viewOf(from)?.phase === "play", 5_000);
+      await idle(from as never);
+      expect(claim.told()).toBeGreaterThan(0);
+      expect(claim.got).toEqual([]);
+    });
+  });
+
+  it("받을 참가자가 새로고침해 새 연결로 돌아오면 보내지 않는다(고친 방장이 바꿔 알린 것과 가를 수 없다)", async () => {
+    const room = await passedWhileAway(true);
+    const got: unknown[] = [];
+    const { net } = room;
+    const join = net.join.bind(net);
+    net.join = (id) => {
+      const transport = join(id);
+      transport.onMessage((m, sender) => {
+        if (sender === "g0" && (m as { k?: string }).k === "handover")
+          got.push(m);
+      });
+      return transport;
+    };
+    reload(room, 1);
+    await until(
+      () => room.guests[0]?.lobby?.seats[2]?.peerId === "g1-reloaded",
+      5_000,
+    );
+    await idle(room.guests[0] as never);
+    expect(got).toEqual([]);
   });
 });

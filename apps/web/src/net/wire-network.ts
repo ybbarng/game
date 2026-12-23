@@ -20,7 +20,7 @@ type Frame =
  */
 export class WireNetwork extends MemoryNetwork {
   private accepting = true;
-  private readonly offered: (() => void)[] = [];
+  private readonly offered: { accept(): void; reject(): void }[] = [];
   private failing = 0;
   /** 실패시킨 메시지 수 */
   failed = 0;
@@ -39,7 +39,7 @@ export class WireNetwork extends MemoryNetwork {
           this.failed++;
           reject();
         } else if (this.accepting) accept();
-        else this.offered.push(accept);
+        else this.offered.push({ accept, reject });
       },
       (peerId) => {
         // 한 쌍만 끊는 길은 없어, 참가자 쪽을 방에서 끊었다 잇는다
@@ -53,6 +53,7 @@ export class WireNetwork extends MemoryNetwork {
         if (lost) this.failed++;
         return lost;
       },
+      (data, to) => this.big?.(JSON.parse(data) as never, to) === true,
     );
     // 메모리 망에는 연결 인증서가 없다
     const { fingerprints: _, ...transport } = roomTransport(
@@ -75,14 +76,34 @@ export class WireNetwork extends MemoryNetwork {
     this.fails = matches;
   }
 
-  /** 큰 메시지의 승낙을 늦춘다(느린 연결). `count`는 기다리는 큰 메시지 수, `release`를 부르면 승낙한다 */
-  holdBig(): { count(): number; release(): void } {
+  private big: ((message: never, to: string) => boolean) | null = null;
+
+  /**
+   * 큰 메시지의 승낙을 늦춘다(느린 연결). `also`가 고른 메시지는 작아도 큰 것으로 본다. `count`는 기다리는 큰 메시지
+   * 수, `release`를 부르면 승낙하고 `fail`을 부르면 승낙하지 않아 실패한다. 둘 다 그 뒤로는 늦추지 않는다
+   */
+  holdBig<M>(also: ((message: M, to: string) => boolean) | null = null): {
+    count(): number;
+    release(): void;
+    fail(): void;
+  } {
     this.accepting = false;
+    this.big = also;
+    const finish = () => {
+      this.accepting = true;
+      this.big = null;
+      return this.offered.splice(0);
+    };
     return {
       count: () => this.offered.length,
       release: () => {
-        this.accepting = true;
-        for (const accept of this.offered.splice(0)) accept();
+        for (const { accept } of finish()) accept();
+      },
+      fail: () => {
+        for (const { reject } of finish()) {
+          this.failed++;
+          reject();
+        }
       },
     };
   }
@@ -93,6 +114,7 @@ function wireRoom(
   onOffer: (accept: () => void, reject: () => void) => void,
   onClose: (peerId: string) => void,
   loses: (data: string, to: string) => boolean,
+  isBig: (data: string, to: string) => boolean,
 ): WireRoom {
   const present = new Set<string>();
   let nextId = 0;
@@ -113,8 +135,8 @@ function wireRoom(
       const to = target as string;
       const post = (frame: Frame) => wire.send(frame, to);
       if (loses(data, to)) throw new Error("보내지 못함");
-      if (new TextEncoder().encode(data).length <= INLINE_LIMIT)
-        return post({ w: "inline", data });
+      const small = new TextEncoder().encode(data).length <= INLINE_LIMIT;
+      if (small && !isBig(data, to)) return post({ w: "inline", data });
       const id = nextId++;
       try {
         await new Promise<void>((accept, fail) => {

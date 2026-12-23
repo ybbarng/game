@@ -420,7 +420,21 @@ export interface FairSaved {
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
   /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
-  direct?: [number, FairMessage[]][];
+  direct?: [number, DirectSent[]][];
+}
+
+/**
+ * 한 기기에게만 보낸 것과 그때 받을 사람의 연결. 이 연결에만 다시 보낸다. 자리마다 어느 연결인지는 방장이 알려 주므로,
+ * 바뀐 연결을 따라가 보내면 고친 방장이 자기 연결을 그 자리로 알려 주고 넘긴 카드의 열쇠를 받아 낸다
+ */
+export interface DirectSent {
+  message: FairMessage;
+  to: string | null;
+}
+
+/** `first`에게 처음 보낸 것을 지금 연결에 보내도 되는가. 방장 기기(0)의 연결은 내가 환영으로 확인해, 새로고침했어도 방장이다 */
+function maySend(device: number, peer: string, first: string | null): boolean {
+  return device === 0 || peer === first;
 }
 
 /** 방장과의 연결 상태 */
@@ -470,6 +484,9 @@ const HELD_UNTIL_WELCOME: ReadonlySet<string> = new Set([
   "audit",
   "rematch",
 ]);
+
+/** 자리를 모르는 연결 하나에서 맡아 두는 넘긴 카드 열쇠 수. 한 판에 열쇠와 증명 둘이고, 다시 이어지며 또 올 수 있다 */
+const STRANGER_HANDOVERS = 8;
 
 /** 다시 이어지기를 기다리는 시간(`reconnectTimeoutMs`)을 이만큼 나눠, 마지막 말고는 끝마다 다시 청한다 */
 const REJOIN_ROUNDS = 6;
@@ -560,10 +577,18 @@ export class GuestRoom<
   /** 내 기기가 보낸 멘탈 포커 메시지. 새로고침한 방장에게 다시 보낸다 */
   private readonly ownFair: { message: FairMessage; to: number | null }[] = [];
   private readonly ownFairSeen = new Set<string>();
-  /** 받을 기기 → 그 기기에게만 보낸 것. 방장을 거치지 않아 방장이 다시 보내 주지 못한다. 받을 사람이 돌아오면 다시 보낸다 */
-  private direct = new Map<number, FairMessage[]>();
-  /** 누구 것인지 모르는 연결이 보낸 넘긴 카드 열쇠. 새로고침한 내가 대기실 정보를 받기 전에 온 것이다 */
-  private strangerHandovers: { message: FairMessage; from: string }[] = [];
+  /**
+   * 받을 기기 → 그 기기에게만 보낸 것. 방장을 거치지 않아 방장이 다시 보내 주지 못한다. 받을 사람이 같은 연결로
+   * 돌아오면 다시 보낸다
+   */
+  private direct = new Map<number, DirectSent[]>();
+  /** 자리마다 마지막으로 이어져 있던 연결. 끊긴 사이 넘긴 카드의 열쇠는 이 연결이 돌아오면 보낸다 */
+  private readonly lastPeers = new Map<number, string>();
+  /**
+   * 누구 것인지 모르는 연결이 보낸 넘긴 카드 열쇠. 넘긴 사람이 새로고침해 연결이 바뀌었는데, 그 자리의 새 연결을 알리는
+   * 대기실 정보보다 열쇠가 먼저 온 것일 수 있다
+   */
+  private readonly strangerHandovers = new Map<string, FairMessage[]>();
   /** 서명이 맞지 않아 무시한 "방장" 응답 수(시험·화면 표시용) */
   impostors = 0;
   /** 시작할 때 방장이 알린 약속 */
@@ -737,6 +762,7 @@ export class GuestRoom<
     });
     this.transport.onPeerLeave((peerId) => {
       this.peers.delete(peerId);
+      this.strangerHandovers.delete(peerId);
       if (peerId !== this.hostId) return;
       this.hostId = null;
       this.hostPlaying = false;
@@ -991,10 +1017,7 @@ export class GuestRoom<
         if (!live()) return;
         const tagged = tagFair(message, gen);
         if (device === 0) this.rememberOwn(tagged, 0);
-        this.direct.set(device, keepDirect(this.direct.get(device), tagged));
-        this.persistFair();
-        const peer = this.peerOfDevice(device);
-        if (peer) this.transport.send(tagged, peer);
+        this.sendDirect(tagged, device);
       },
       onSnapshot: deliver,
       onVerify: verify,
@@ -1059,22 +1082,56 @@ export class GuestRoom<
       [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
     );
     this.lobby = lobby;
+    for (const s of lobby.seats)
+      if (s.kind !== "guest") this.lastPeers.delete(s.seat);
+      else if (s.peerId) this.lastPeers.set(s.seat, s.peerId);
     for (const l of this.listeners.lobby) l(lobby);
-    // 받을 사람이 돌아왔다(새로고침했으면 새 연결이다).
+    // 받을 사람이 돌아왔다.
     for (const [device, peer] of before)
       if (this.peerOfDevice(device) !== peer) this.resendDirect(device);
-    for (const { message, from } of this.strangerHandovers.splice(0)) {
+    for (const [from, messages] of [...this.strangerHandovers]) {
       const seat = this.seatOfPeer(from);
-      if (seat !== null) this.onFair(message, seat);
+      this.strangerHandovers.delete(from);
+      if (seat !== null)
+        for (const message of messages) this.onFair(message, seat);
     }
   }
 
-  /** 그 기기에게만 보냈던 것을 다시 보낸다(받는 쪽은 같은 것을 여러 번 받아도 된다) */
+  /**
+   * 한 기기에게만 보내고, 놓치면 다시 보내게 남긴다. 받을 연결은 그 판에서 처음 보낼 때 정한 것으로 둔다. 증명을 붙여
+   * 다시 보내는 사이에도 바뀐 연결을 따라가지 않는다
+   */
+  private sendDirect(message: FairMessage, device: number): void {
+    const before = this.direct.get(device) ?? [];
+    const dealOf = (m: FairMessage) => (m as { deal?: number }).deal;
+    const first = before.find(
+      (sent) =>
+        fairGameOf(sent.message) === fairGameOf(message) &&
+        dealOf(sent.message) === dealOf(message),
+    );
+    const to = first
+      ? first.to
+      : (this.peerOfDevice(device) ?? this.lastPeers.get(device) ?? null);
+    this.direct.set(
+      device,
+      keepDirect(
+        before.map((sent) => sent.message),
+        message,
+      ).map(
+        (m) => before.find((sent) => sent.message === m) ?? { message: m, to },
+      ),
+    );
+    this.persistFair();
+    const peer = this.peerOfDevice(device);
+    if (peer && maySend(device, peer, to)) this.transport.send(message, peer);
+  }
+
+  /** 그 기기에게만 보냈던 것을 같은 연결에 다시 보낸다(받는 쪽은 같은 것을 여러 번 받아도 된다) */
   private resendDirect(device: number): void {
     const peer = this.peerOfDevice(device);
     if (!peer) return;
-    for (const message of this.direct.get(device) ?? [])
-      this.transport.send(message, peer);
+    for (const { message, to } of this.direct.get(device) ?? [])
+      if (maySend(device, peer, to)) this.transport.send(message, peer);
   }
 
   /** 새로고침 전에 보낸 행동(되살린 대국의 `sent` 앞에 붙인다) */
@@ -1457,9 +1514,12 @@ export class GuestRoom<
       const seat = this.seatOfPeer(from);
       const fair: FairMessage = message;
       if (seat !== null) this.onFair(fair, seat);
-      // 자리 없는 연결이 쏟아 내도 끝없이 쌓이지 않게 일정 수까지만
-      else if (fair.k === "handover" && this.strangerHandovers.length < 50)
-        this.strangerHandovers.push({ message: fair, from });
+      else if (fair.k === "handover") {
+        // 자리 없는 연결 하나가 쏟아 내도 끝없이 쌓이지 않고 다른 연결의 것을 막지 않게 연결마다 세어 둔다.
+        const kept = this.strangerHandovers.get(from) ?? [];
+        if (kept.length < STRANGER_HANDOVERS) kept.push(fair);
+        this.strangerHandovers.set(from, kept);
+      }
       return;
     }
     switch (message.t) {
@@ -1566,6 +1626,8 @@ export class GuestRoom<
         break;
       case "full":
         if (!this.fromHost(from)) return;
+        // 앉아 있던 방이면 나를 두고 새 게임을 시작했다는 말이다. 앞서 받은 앞 게임 기록의 검증부터 마친다.
+        await this.auditTask;
         for (const l of this.listeners.full) l();
         break;
       case "kicked":
