@@ -313,7 +313,8 @@ export const onecardKit: OnecardKit = {
   claims: onecardClaims,
   // 판 끝 다시 계산: 사람 자리의 외침(`shout`)은 지어낸 것, 청구 묶음은 받은 발표와 차례·내용이 같아야 한다
   verifyUnsigned: (input) => onecardVerifier.verifyUnsigned(input),
-  verifyUnsignedDone: (context) => onecardVerifier.verifyUnsignedDone(context),
+  verifyUnsignedDone: (context, last) =>
+    onecardVerifier.verifyUnsignedDone(context, last.turnNo),
   // 암호화방(멘탈 포커): 방장도 남의 패를 모른다. 다시 섞기는 새 섞기 사슬로(`autoAction`이 낸 다시 섞기를
   // 방장 진행이 받아 버린 더미를 알리고 그 조각의 자리 표로 바꾼다)
   loadFairTable: () => import("./fair-table").then((m) => m.onecardFairTable),
