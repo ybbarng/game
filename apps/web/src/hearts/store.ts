@@ -160,7 +160,8 @@ export const useHearts = create<HeartsStore>((set, get) => {
       view: next.view,
       events: next.events,
       seq: get().seq + 1,
-      busy: true,
+      // 보일 사건이 없는 장면(다른 자리가 「다음 판」을 누름)은 판 끝 결과 상자를 떼었다 다시 붙이지 않는다
+      busy: get().busy || next.events.length > 0,
       ...(newRound ? { roundResult: null } : {}),
     });
     const scored = next.events.some((e) => e.type === "roundScored");

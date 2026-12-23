@@ -31,7 +31,7 @@ export function Panel({
   return (
     // 판 위에 떠서 화면 틀의 줄바꿈을 이어받지 못하니 뿌리에 둔다(고정 규칙 3절)
     <div className="panel wrap-anywhere flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto overscroll-contain break-keep rounded-2xl border border-white/15 bg-black/70 p-4 shadow-2xl backdrop-blur">
-      <h2 className="text-center font-bold text-base">
+      <h2 className="text-center font-bold text-base [@container_panel_(max-height:300px)]:leading-5">
         {typeof title === "string" ? <RichText text={title} /> : title}
         {term && <TermQuestion id={term} />}
       </h2>
@@ -47,7 +47,7 @@ export function Panel({
  */
 export function PanelButtons({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-80% from-black to-transparent px-4 pt-4 pb-4">
+    <div className="sticky -bottom-4 order-last -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-80% from-black to-transparent px-4 pt-4 pb-4 [@container_panel_(max-height:300px)]:pt-2 [@container_panel_(max-height:300px)]:pb-2.5">
       {children}
     </div>
   );

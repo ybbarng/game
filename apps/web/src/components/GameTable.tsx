@@ -37,6 +37,7 @@ import {
   fanSlot as fanSlotOf,
   type Point,
 } from "@/layout/compute-layout";
+import { endPanelBox, mightyEndFull } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
@@ -514,6 +515,22 @@ export function GameTable({
     dealing === null &&
     shownTrick === null &&
     trickPlays.length === 0;
+  const showResult =
+    showPanel &&
+    !busy &&
+    (view.phase === "roundEnd" || view.phase === "gameOver");
+  /** 패널 자리. 점수가 나온 판 끝은 보통 모양이 다 들지 않으면 촘촘한 모양이 되게 낮춘다 */
+  const panelBox =
+    showResult && view.result
+      ? endPanelBox(
+          panelArea.top,
+          panelArea.bottom,
+          mightyEndFull(
+            n,
+            view.money.some((m) => m <= 0),
+          ),
+        )
+      : { top: panelArea.top, height: panelArea.bottom - panelArea.top };
   const waiting = waitingText(view, seatName);
   /** 차례 안내와 기다림 안내 양옆 빈칸의 가장 좁은 폭. 내 이름표는 손패 위 왼쪽이나 오른쪽 구석에 있다.
    * 손패가 비면 안내가 이름표보다 아래에 떠서 비켜날 일이 없다 */
@@ -957,9 +974,9 @@ export function GameTable({
                 className="panel-area absolute z-[200] flex items-end justify-center"
                 style={{
                   left: panelArea.left,
-                  top: panelArea.top,
+                  top: panelBox.top,
                   width: panelArea.width,
-                  height: panelArea.bottom - panelArea.top,
+                  height: panelBox.height,
                 }}
               >
                 <div className="flex max-h-full w-full flex-col justify-end">
@@ -1007,9 +1024,7 @@ export function GameTable({
                     />
                   ) : decision?.kind === "pick" ? (
                     <PickPanel faceUp={decision.faceUp} onSubmit={act} />
-                  ) : (view.phase === "roundEnd" ||
-                      view.phase === "gameOver") &&
-                    !busy ? (
+                  ) : showResult ? (
                     <RoundResultPanel
                       view={view}
                       startMoney={startMoney}
