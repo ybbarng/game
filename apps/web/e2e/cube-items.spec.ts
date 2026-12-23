@@ -1,9 +1,10 @@
 import {
-  inputReady,
+  installClock,
   keysFor,
   no3d,
   pickSize,
   shot,
+  startRacePaused,
   useNotationKeys,
 } from "./cube";
 import { expect, fastForwardUntil, type Page, test } from "./test";
@@ -13,8 +14,6 @@ import { expect, fastForwardUntil, type Page, test } from "./test";
  * 뽑기는 화면 시험 갈고리(`__cubeItemDraw`)로 정해 둔다(컴퓨터와 대결 화면만 읽는다). 컴퓨터가 첫 층을 지나 받은 방해를
  * 나에게 쓰면 맞은 쪽 표시가 뜨고, 내가 이정표를 지나 받은 한 수 섞기를 컴퓨터에게 쓰면 컴퓨터가 넣고 되돌린다.
  */
-
-const SCRAMBLE_TIMEOUT = 60_000;
 
 test.use({ video: process.env.E2E_VIDEO ? "on" : "off" });
 
@@ -50,20 +49,17 @@ async function fixDraw(page: Page, bot: string, me: string) {
   );
 }
 
+/**
+ * 시계를 멈추고 시작한다. 알림은 1.6초, 흑백 화면과 색 뒤집기는 4초뿐이라 흐르게 두면 느린 기기에서 확인하는 사이에 사라진다
+ */
 async function startItems(page: Page) {
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", 2);
   await page.getByRole("button", { name: "입문", exact: true }).click();
   await page.locator('[data-cube-vs-party="items"]').click();
   await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
-  await page.locator("[data-cube-vs-start]").click();
-  await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
-    "data-cube-race-phase",
-    "race",
-    { timeout: SCRAMBLE_TIMEOUT },
-  );
-  await inputReady(page);
+  await startRacePaused(page);
   await expect(page.locator("[data-cube-item-slot]")).toHaveAttribute(
     "data-cube-item-slot",
     "",
@@ -132,11 +128,9 @@ test.describe("화면 시험(3D 없음)", () => {
       await shot(page, "items-got", info.project.name);
       // 맞추는 중인 컴퓨터에게 쓴다
       await slot.click();
-      await expect(page.locator("[data-cube-item-slot]")).toHaveAttribute(
-        "data-cube-item-slot",
-        "",
-        { timeout: 10_000 },
-      );
+      await fastForwardUntil(page, async () => (await slot.count()) === 0, {
+        step: 50,
+      });
 
       // 컴퓨터가 첫 층을 지나 흑백 화면을 받고 0.8초 뒤 나에게 쓴다
       const notice = page.locator('[data-cube-item-notice="gray"]');

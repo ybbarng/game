@@ -1,4 +1,11 @@
-import { inputReady, no3d, pickSize, shot, useNotationKeys } from "./cube";
+import {
+  inputReady,
+  installClock,
+  no3d,
+  pickSize,
+  shot,
+  useNotationKeys,
+} from "./cube";
 import { expect, type Page, test } from "./test";
 
 /**
@@ -25,7 +32,7 @@ async function start(page: Page) {
     w.__cubeVsBots = k;
     w.__cubeVsSeed = "seats";
   }, BOTS);
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", 2);
   await page.getByRole("button", { name: "입문", exact: true }).click();

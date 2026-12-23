@@ -1,4 +1,4 @@
-import { no3d, presetCurrentSize, shot } from "./cube";
+import { installClock, no3d, presetCurrentSize, shot } from "./cube";
 import { ONLY_DESKTOP } from "./projects";
 import { expect, fastForwardUntil, speedUpAnimations, test } from "./test";
 
@@ -17,7 +17,7 @@ test.describe("그림 큐브 대결", { tag: ONLY_DESKTOP }, () => {
   }, info) => {
     await no3d(page);
     await presetCurrentSize(page, 3);
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await speedUpAnimations(page);
     const kind = page.locator("[data-cube-kind]");

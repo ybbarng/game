@@ -1,5 +1,7 @@
 import {
+  botPlanned,
   inputReady,
+  installClock,
   keysFor,
   no3d,
   pickSize,
@@ -77,7 +79,7 @@ async function setup(
     w.__cubeTestHooks = true;
     w.__cubeVsSeed = s;
   }, o.seed);
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", o.size);
   await page.getByRole("button", { name: "초고수", exact: true }).click();
@@ -111,6 +113,7 @@ async function solve(page: Page, scramble: string) {
 
 async function finalResult(page: Page) {
   const result = page.locator("[data-cube-result]");
+  await botPlanned(page);
   await fastForwardUntil(
     page,
     async () => (await result.getAttribute("data-cube-result")) === "final",

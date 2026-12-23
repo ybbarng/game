@@ -1,4 +1,11 @@
-import { inputReady, keysFor, no3d, pickSize, useNotationKeys } from "./cube";
+import {
+  inputReady,
+  installClock,
+  keysFor,
+  no3d,
+  pickSize,
+  useNotationKeys,
+} from "./cube";
 import {
   expect,
   fastForwardUntil,
@@ -31,7 +38,7 @@ test.beforeEach(({ page }) => no3d(page));
 test("컴퓨터와 대결: 2×2 입문 컴퓨터가 먼저 맞추면 결과 상자가 뜬다", async ({
   page,
 }, info) => {
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await speedUpAnimations(page);
   // 지금 크기(처음이면 3×3)로 열린다. 2×2를 고른다
@@ -160,7 +167,7 @@ test(
   async ({ page }, info) => {
     // 알림 규칙은 화면 크기와 상관없다
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await speedUpAnimations(page);
     await pickSize(page, "[data-cube-vs-size]", 2);
@@ -203,7 +210,7 @@ test(
   async ({ page }, info) => {
     // 크기만 다른 같은 길
     test.setTimeout(150_000);
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await pickSize(page, "[data-cube-vs-size]", 4);
     await page.getByRole("button", { name: "입문", exact: true }).click();

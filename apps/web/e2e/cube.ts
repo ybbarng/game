@@ -110,9 +110,22 @@ export async function pauseClock(page: Page): Promise<void> {
   await page.clock.pauseAt(CLOCK_START + CLOCK_PAUSE_AFTER);
 }
 
+/** 컴퓨터 계획(워커)이 올 때까지의 상한. 조건으로 기다리고, 이 값은 멈춘 시험을 잡는 안전장치다 */
+const PLAN_LIMIT = 60_000;
+
 /**
- * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력이 준비될 때까지 조금씩 감는다. 그 뒤로도 감을
- * 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다
+ * 컴퓨터 1의 계획이 올 때까지 기다린다. 시계를 감기 전에 부른다: 먼저 감으면 계획이 늦게 온 만큼 컴퓨터가 늦게 시작해
+ * 밀린 수를 한꺼번에 둔다
+ */
+export async function botPlanned(page: Page): Promise<void> {
+  await expect(
+    page.locator('[data-cube-peer="bot1"][data-cube-bot-planned]'),
+  ).toBeAttached({ timeout: PLAN_LIMIT });
+}
+
+/**
+ * 컴퓨터와 대결 화면에서 시계를 멈추고 대결을 시작해, 판이 열리고 키 입력과 컴퓨터 계획이 준비될 때까지 조금씩 감는다. 그
+ * 뒤로도 감을 때만 흘러, 컴퓨터는 계획 시각이 지난 수만 둔다. 페이지를 열기 전에 `installClock`을 부른다
  */
 export async function startRacePaused(page: Page): Promise<void> {
   await holdClock(page);
@@ -125,6 +138,7 @@ export async function startRacePaused(page: Page): Promise<void> {
     { step: 50, timeout: 60_000 },
   );
   await inputReady(page);
+  await botPlanned(page);
 }
 
 /**

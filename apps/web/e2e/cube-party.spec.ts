@@ -1,4 +1,5 @@
 import {
+  botPlanned,
   inputReady,
   installClock,
   keysFor,
@@ -73,6 +74,7 @@ async function startParty(
     { timeout: SCRAMBLE_TIMEOUT },
   );
   await inputReady(page);
+  await botPlanned(page);
   await expect(page.locator('[data-cube-hp="me"]')).toHaveAttribute(
     "data-cube-hp-value",
     "100",

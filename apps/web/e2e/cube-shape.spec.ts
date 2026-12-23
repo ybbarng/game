@@ -1,5 +1,7 @@
 import {
+  botPlanned,
   inputReady,
+  installClock,
   keysFor,
   no3d,
   pickSize,
@@ -81,7 +83,7 @@ test.describe("화면 시험(스크린샷을 찍지 않으면 3D 없음)", () =>
       w.__cubeTestHooks = true;
       w.__cubeVsSeed = "shape";
     });
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await pickSize(page, "[data-cube-vs-size]", 2);
     await page.getByRole("button", { name: "입문", exact: true }).click();
@@ -123,6 +125,7 @@ test.describe("화면 시험(스크린샷을 찍지 않으면 3D 없음)", () =>
       "done",
     );
     // 컴퓨터가 끝낼 때까지 감는다(입문, 몇 초)
+    await botPlanned(page);
     const result = page.locator('[data-cube-result="final"]');
     const until = Date.now() + 30_000;
     while (!(await result.isVisible())) {

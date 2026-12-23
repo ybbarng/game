@@ -3,6 +3,7 @@ import type { Locator } from "@playwright/test";
 import {
   expect,
   fastForwardUntil,
+  holdClock,
   type Page,
   ready,
   speedUpAnimations,
@@ -139,11 +140,18 @@ test("원카드: 들어가 단계를 고르고 7·먹기·더미 치기를 한 �
     .toBeGreaterThan(before);
 
   // 아무도 한 장이 아닐 때 더미를 치면 헛외침: 말풍선이 잠깐 뜨고 한 장 먹는다.
+  // 말풍선은 1.5초뿐이라, 볼 때까지는 시계를 멈추고 감을 때만 가게 한다
   const count = await hand(page).getByRole("button").count();
+  await holdClock(page);
   await slap(page);
-  await expect(hand(page).locator('[data-bubble="false"]')).toBeVisible();
+  const bubble = hand(page).locator('[data-bubble="false"]');
+  await fastForwardUntil(page, async () => (await bubble.count()) > 0, {
+    step: 50,
+  });
+  await expect(bubble).toBeVisible();
   await expect(hand(page).getByRole("button")).toHaveCount(count + 1);
   await page.screenshot({ path: info.outputPath("onecard-bubble.png") });
+  await page.clock.resume();
 
   // 판 끝 화면은 기권으로(docs/21 10절). 판을 끝까지 두지 않는다.
   await page.getByRole("button", { name: "기권", exact: true }).click();
