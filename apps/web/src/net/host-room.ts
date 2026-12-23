@@ -26,7 +26,7 @@ import {
 import { LocalMatch, type ResumeState } from "@/game/local-match";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
-import { lobbyBotFields } from "./bot-plan";
+import { lobbyBotFields, savedPlanDiffers } from "./bot-plan";
 import { ClaimHub } from "./claim-hub";
 import { watchFairDevice } from "./diag";
 import {
@@ -168,6 +168,8 @@ export class HostRoom<
   private hostSecret: string;
   /** 이 방에서 몇 번째 게임인가(한 판 더마다 1씩) */
   gameNo = 1;
+  /** 이 게임의 컴퓨터 수가 두 계획 판 번호에 걸쳤다(게임 중에 새 화면으로 새로고침, net/bot-plan.ts) */
+  private botPlanMixed = false;
   private readonly recommitTimeoutMs: number;
   /** 한 판 더를 시작하는 중(약속을 모으고 새 대국을 만들 때까지) */
   private rematching: Promise<
@@ -354,6 +356,7 @@ export class HostRoom<
       kickedTokens: [...this.kickedTokens],
       commitments: this.commitments,
       ...(this.gameNo > 1 ? { gameNo: this.gameNo } : {}),
+      botPlan: this.botPlanMixed ? null : botPlanOf(this.kit),
       match:
         this.match && this.seed !== null
           ? {
@@ -422,6 +425,7 @@ export class HostRoom<
     this.commitments = saved.commitments;
     const resumed = saved.match;
     if (!resumed) return;
+    this.botPlanMixed = savedPlanDiffers(this.kit, saved.botPlan);
     this.seed = resumed.seed;
     this.audited = resumed.audited;
     const group = this.fairGroup();
@@ -522,7 +526,9 @@ export class HostRoom<
       rules: this.rules,
       seed: this.seed,
       log: this.match.actionLog() as KitLoggedAction<unknown>[],
-      ...(this.botLevel !== null ? { botPlan: botPlanOf(this.kit) } : {}),
+      ...(this.botLevel !== null && !this.botPlanMixed
+        ? { botPlan: botPlanOf(this.kit) }
+        : {}),
       ...(this.fair
         ? {
             deals: serializeDeals(
@@ -584,7 +590,7 @@ export class HostRoom<
       game: this.kit.id,
       ruleCode: this.kit.encodeRules(this.rules),
       ...(this.ruleName ? { ruleName: this.ruleName } : {}),
-      ...lobbyBotFields(this.kit, this.botLevel),
+      ...lobbyBotFields(this.kit, this.botLevel, this.botPlanMixed),
       seats,
       started: this.match !== null,
       ...(this.fairGroup()
@@ -672,6 +678,7 @@ export class HostRoom<
     this.fair = null;
     this.fairHost = null;
     this.seed = null;
+    this.botPlanMixed = false;
     this.audited = false;
     this.auditing = null;
     this.claimsLanding = null;

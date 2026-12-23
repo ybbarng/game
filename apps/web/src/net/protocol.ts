@@ -34,6 +34,11 @@ export interface LobbyState {
    * 없으면 1(번호를 싣기 전 화면, net/bot-plan.ts)
    */
   botPlan?: number;
+  /**
+   * 게임 중에 방장이 새로고침해 이 게임의 컴퓨터 수가 두 계획 판 번호에 걸쳤다. 이때는 `botLevel`을 싣지 않아
+   * 이 칸을 모르는 옛 화면도 컴퓨터 수를 맞춰 보지 않는다
+   */
+  botPlanMixed?: true;
   seats: LobbySeat[];
   started: boolean;
   /**
