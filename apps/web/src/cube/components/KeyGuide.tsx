@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { KeepJosaTree } from "@/components/KeepJosa";
 import { actionLabel, canonicalNotation, parseAction } from "../input/actions";
 import { withLayers } from "../input/interpreter";
 import {
@@ -255,33 +256,35 @@ export function KeyGuide({
       <p
         className={`mt-1 break-keep text-white/55 text-xs ${pressable ? "hidden sm:block" : ""}`}
       >
-        {layers && (
-          <span data-key-layers={`${layers.left}-${layers.right}`}>
-            <b className="text-sky-300">{handLayersText(layers)}</b>
-            {" (3·4 왼손, 7·8 오른손) · "}
-          </span>
-        )}
-        배치 「{PRESET_LABEL[keymap.preset]}」
-        {hasShift && !hideActions && (
-          <span data-key-shift-hint>
-            {" · "}
-            {keymap.preset === "notation"
-              ? "Shift를 누르는 동안 반대 방향이 보여요"
-              : keymap.preset === "twoHand"
-                ? "Shift를 누르는 동안 넓게 돌리기가 보여요"
-                : "Shift를 누르는 동안 Shift 층이 보여요"}
-          </span>
-        )}
-        {COMMAND_KEYS.map((c) => {
-          const chords = chordsFor(keymap, c);
-          if (chords.length === 0) return null;
-          return (
-            <span key={c}>
-              {" · "}
-              {chords.map(chordLabel).join("/")} {actionLabel(c)}
+        <KeepJosaTree>
+          {layers && (
+            <span data-key-layers={`${layers.left}-${layers.right}`}>
+              <b className="text-sky-300">{handLayersText(layers)}</b>
+              {" (3·4 왼손, 7·8 오른손) · "}
             </span>
-          );
-        })}
+          )}
+          배치 「{PRESET_LABEL[keymap.preset]}」
+          {hasShift && !hideActions && (
+            <span data-key-shift-hint>
+              {" · "}
+              {keymap.preset === "notation"
+                ? "Shift를 누르는 동안 반대 방향이 보여요"
+                : keymap.preset === "twoHand"
+                  ? "Shift를 누르는 동안 넓게 돌리기가 보여요"
+                  : "Shift를 누르는 동안 Shift 층이 보여요"}
+            </span>
+          )}
+          {COMMAND_KEYS.map((c) => {
+            const chords = chordsFor(keymap, c);
+            if (chords.length === 0) return null;
+            return (
+              <span key={c}>
+                {" · "}
+                {chords.map(chordLabel).join("/")} {actionLabel(c)}
+              </span>
+            );
+          })}
+        </KeepJosaTree>
       </p>
     </div>
   );

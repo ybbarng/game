@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { KeepJosaTree } from "@/components/KeepJosa";
 import { cn } from "@/lib/cn";
 import { ro } from "@/lib/josa";
 
@@ -242,9 +243,11 @@ function CompareAndScore({
           ))}
         </div>
         <p className="text-[11px] text-white/55">
-          점 하나가 우주인 한 명, 색이 사는 주소입니다. 견본 우주인은 가짜
-          열쇠로 만든 점이라 이름과 사진이 없습니다
-          {me ? ". ★는 이 기기의 내 등록증입니다" : ""}.
+          <KeepJosaTree>
+            점 하나가 우주인 한 명, 색이 사는 주소입니다. 견본 우주인은 가짜
+            열쇠로 만든 점이라 이름과 사진이 없습니다
+            {me ? ". ★는 이 기기의 내 등록증입니다" : ""}.
+          </KeepJosaTree>
         </p>
         {prev && (
           <Verdict ok={hrwMoved.size < modMoved.size} testId="rendezvous-moves">
