@@ -76,7 +76,7 @@ const ends = ({ trumps }: Spot) =>
 
 /** 이름은 「앞 카드 - 뒤 카드」 */
 export const SITUATIONS = {
-  /** 조커 프렌드, 첫 턴: 마이티 - 가장 낮은 다른 무늬 카드 */
+  /** 조커 프렌드, 첫 턴: 마이티 - 가장 낮은 다른 무늬 카드. A가 있는 패도 섞여 있어 읽는 쪽이 가른다(lead-aces-suite.ts) */
   firstMightyLow: {
     turn: "first",
     friend: ["joker"],
@@ -102,7 +102,7 @@ export const SITUATIONS = {
   },
   /** 마이티 프렌드, 둘째 턴부터: 가장 높은 기루다 - 가장 낮은 기루다 */
   highLowMightyFriend: { turn: "later", friend: ["mighty"], pair: ends },
-  /** 마이티를 쥐고 조커 프렌드, 둘째 턴부터: 가장 높은 기루다 - 가장 낮은 기루다 */
+  /** 조커 프렌드, 둘째 턴부터(마이티는 받았지만 그 전에 냈을 수 있다): 가장 높은 기루다 - 가장 낮은 기루다 */
   highLowJokerFriend: { turn: "later", friend: ["joker"], pair: ends },
   /** 기루다 A 프렌드, 둘째 턴부터: 가장 높은 기루다 - 가장 낮은 기루다 */
   highLowAceFriend: { turn: "later", friend: ["ace"], pair: ends },

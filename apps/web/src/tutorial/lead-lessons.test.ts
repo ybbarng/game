@@ -3,6 +3,7 @@
 import {
   type Action,
   type Card,
+  countPoints,
   createMatch,
   createScenario,
   fullDeck,
@@ -21,7 +22,7 @@ import { lessonTexts, toneProblems } from "@/study/tone";
 import { lessonQuizOrders } from "./answer-slots";
 import { asideGroups, asideShortcutFaults } from "./aside-shortcuts-suite";
 import type { EndScene } from "./endgame-lessons";
-import { exampleRecord, playedOut } from "./endgame-lessons";
+import { exampleRecord, playedOut, rulingTaken } from "./endgame-lessons";
 import {
   EndReader,
   type EndState,
@@ -30,6 +31,7 @@ import {
   movesOf,
   playMove,
 } from "./endgame-solver-suite";
+import { sideAcesDealt } from "./lead-aces-suite";
 import {
   foeTrumps,
   isTrump,
@@ -55,6 +57,7 @@ import {
 } from "./lead-pairs-hash-suite";
 import {
   clearLead,
+  findSpot,
   LEAD_PAIRS,
   type Pair,
   pairStats,
@@ -249,7 +252,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
     expect(FIRST).toHaveLength(FIRST_PROBLEMS.length);
   });
 
-  it("반드시 이기는 카드: 정답은 마이티이고, 나머지는 간을 맞아 지는 판이 있다", () => {
+  it("반드시 이기는 카드: 정답은 마이티이고, 나머지는 첫 턴에 낼 수 없거나 간을 맞아 지는 판이 있다", () => {
     const [{ quiz, data }] = of("sure") as [ReturnType<typeof of<"sure">>[0]];
     const { kiruda, hand, choices } = data;
     expect(quiz.options[quiz.answer]).toBe(
@@ -267,6 +270,8 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         1: [...trumps, ...plain].slice(0, 10),
         4: ["JK"],
       });
+      expect(allowed(state, card), card).toBe(suitOf(card) !== kiruda);
+      if (!allowed(state, card)) continue;
       const cut = playTurn(state, card, (cards) =>
         cards.find((c) => suitOf(c) === kiruda),
       );
@@ -274,6 +279,10 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         card === mightyOf(RECORD_RULES, kiruda),
       );
     }
+    // 마이티와 다른 무늬 A가 함께 있으면 「A로 시작하는 쪽이 조금 나았다」는 뒤쪽과 부딪혀 보인다
+    expect(hand.filter((c) => c[1] === "A" && suitOf(c) !== kiruda)).toEqual([
+      mightyOf(RECORD_RULES, kiruda),
+    ]);
   });
 
   it("조커콜을 외칠 수 있는 사람: 첫 턴을 그 사람이 이겼을 때만 둘째 턴에 외칠 수 있다", () => {
@@ -289,6 +298,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         [data.joker]: ["JK"],
       };
       wanted[data.callCard] = [...(wanted[data.callCard] ?? []), "C3"];
+      wanted[data.decoy] = [...(wanted[data.decoy] ?? []), "S3"];
       wanted[seat] = [...(wanted[seat] ?? []), "DA"];
       for (const s of [1, 2, 3, 4])
         if (s !== seat) wanted[s] = [...(wanted[s] ?? []), `D${s + 4}` as Card];
@@ -296,9 +306,17 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         cards.find((c) => c === "DA"),
       );
       expect(next.round.turn).toBe(seat);
-      if (next.round.hands[seat]?.includes("C3") && allowed(next, "C3", true))
+      if (
+        (["C3", "S3"] as const).some(
+          (c) => next.round.hands[seat]?.includes(c) && allowed(next, c, true),
+        )
+      )
         ruled.push(name);
     }
+    // 물음은 어느 것이 조커콜 카드인지 말하지 않는다. ♠3의 주인도 보기에 있다
+    expect(quiz.question).not.toContain("조커콜 카드");
+    expect(data.decoy).not.toBe(data.callCard);
+    expect(quiz.options[data.decoy - 1]).toBeDefined();
     expect(ruled).toEqual([quiz.options[quiz.answer]]);
     expect(quiz.explain).toContain(`♣3을 가진 ${ruled[0]}이 이겨야`);
   });
@@ -312,15 +330,15 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         .map(cardLabel);
     };
     expect(callers()).toEqual([quiz.options[quiz.answer]]);
-    // 조커콜 카드를 바꾸는 방 옵션이면 답도 바뀐다. 그래서 물음이 기본 규칙이라고 말한다
+    // 조커콜 카드를 바꾸는 방 옵션이면 답도 바뀐다. 그래서 물음이 표준 규칙이라고 말한다
     expect(callers({ ...RECORD_RULES, alterJokerCall: "H3" })).toEqual([
       cardLabel("H3"),
     ]);
   });
 
-  it("물음마다 기본 규칙이라고 말한다(마이티·조커콜 카드는 방 옵션으로 바뀐다)", () => {
+  it("물음마다 표준 규칙이라고 말한다(마이티·조커콜 카드는 방 옵션으로 바뀐다)", () => {
     for (const { quiz } of FIRST)
-      expect(quiz.question).toMatch(/^기본 규칙으로 두는 판이에요\./);
+      expect(quiz.question).toMatch(/^표준 규칙으로 두는 판이에요\./);
   });
 });
 
@@ -356,6 +374,51 @@ describe("문제는 가르치는 개념 때문에 풀린다", () => {
       }, 0);
       expect(hits, name).toBeLessThanOrEqual(QUIZZES.length * (2 / 3));
     }
+  });
+
+  /** 앞 설명 쪽의 제목이 시키는 대로 고르는 카드 */
+  const TITLE_SAYS: Record<LeadConcept, (s: EndState) => Move[]> = {
+    draw: (s) => movesOf(s).filter((m) => isTrump(s, m.card)),
+    high: LEAD_WRONG_IDEAS["높은 기루다부터 낸다"] as (s: EndState) => Move[],
+    stop: (s) => movesOf(s).filter((m) => !isTrump(s, m.card)),
+    ace: LEAD_WRONG_IDEAS["낮은 기루다부터 낸다"] as (s: EndState) => Move[],
+    back: LEAD_WRONG_IDEAS["낮은 기루다부터 낸다"] as (s: EndState) => Move[],
+  };
+
+  it("바로 앞 설명의 제목대로만 고르는 풀이는 단원 문제의 3분의 2를 넘게 맞히지 못한다", () => {
+    // 섞인 문제와 첫 턴 문제는 앞 설명이 어느 카드인지 말하지 않아 하나를 찍는다
+    const hits = STEPS.reduce((sum, s) => {
+      if (s.kind !== "quiz") return sum;
+      const data = LEAD_STEP_DATA.get(s);
+      if (!data || data.mixed) return sum + 1 / s.options.length;
+      const picks = TITLE_SAYS[data.concept](
+        endStateOf(replayGame(data.game)),
+      ).map(key);
+      return sum + (picks.includes(data.answer) ? 1 / picks.length : 0);
+    }, 0);
+    const total = QUIZZES.length + FIRST_PROBLEMS.length;
+    expect(hits).toBeGreaterThan(total / 2);
+    expect(hits).toBeLessThanOrEqual(total * (2 / 3));
+  });
+
+  it("섞인 문제는 설명 한 쪽 뒤에 이어 나오고, 쓰는 개념이 서로 다르며, 그 쪽은 어느 방법인지 말하지 않는다", () => {
+    const at = STEPS.flatMap((s, i) => (LEAD_STEP_DATA.get(s)?.mixed ? i : []));
+    const first = at[0] as number;
+    expect(at).toEqual(at.map((_, i) => first + i));
+    const concepts = at.map(
+      (i) => LEAD_STEP_DATA.get(STEPS[i] as (typeof STEPS)[number])?.concept,
+    );
+    expect(new Set(concepts).size).toBe(at.length);
+    expect(at.length).toBeGreaterThanOrEqual(3);
+    const intro = STEPS[first - 1];
+    if (intro?.kind !== "explain") throw new Error("섞인 문제 앞 설명이 없다");
+    expect(intro.body.join(" ")).not.toMatch(/부터 내|멈추|빼|♠|♥|◆|♣/);
+    // 개념마다 가르친 쪽 바로 뒤에 푸는 문제도 하나는 남긴다
+    for (const c of CONCEPTS)
+      expect(
+        QUIZZES.some((q) => q.data.concept === c && !q.data.mixed),
+        c,
+      ).toBe(true);
   });
 
   it("빼기 문제는 야당에게 기루다가 있고, 멈추기 문제는 야당에게 없고 내게 있다", () => {
@@ -443,25 +506,61 @@ describe("두 갈래 비교 기록", () => {
     const id = "firstMightyAce";
     expect(clearLead(A.pairs[id], B.pairs[id])).toBe("back");
     const { n, diff } = pairStats(both(id));
-    const foe = both(id).filter((p) => p[4]?.[1] === "야당").length;
     expect(FIRST_MEASURED.ace).toContain(
       `패 ${n}개에서 여당이 점수 카드를 평균 ${(-diff).toFixed(1)}장 더 얻었어요.`,
     );
-    expect(FIRST_MEASURED.ace).toContain(
-      `${n}판 가운데 ${foe}판은 야당이 간을 쳐서`,
-    );
   });
 
-  it("A가 없을 때는 한 묶음이 세 배에 못 미쳐 정답을 말하지 않고, 글의 숫자는 기록과 같다", () => {
+  describe("다른 무늬 A가 없는 패", () => {
     const id = "firstMightyLow";
-    expect(clearLead(A.pairs[id], B.pairs[id])).toBeNull();
-    const { n, diff, se } = pairStats(both(id));
-    expect(-diff).toBeGreaterThan(3 * se);
-    const foe = both(id).filter((p) => p[4]?.[1] === "야당").length;
-    expect(FIRST_MEASURED.low).toContain(`${n}판 가운데 ${foe}판은 야당이`);
-    expect(FIRST_MEASURED.low).toContain(
-      `점수 카드가 평균 ${(-diff).toFixed(1)}장 더 많았어요.`,
-    );
+    const bare = (pairs: readonly Pair[]) =>
+      pairs.filter(([seed]) => sideAcesDealt(seed).length === 0);
+
+    it("씨앗대로 나눈 패에 다른 무늬 A가 없는 판만 센다", () => {
+      for (const { pairs } of [A, B]) {
+        // A가 있는 자리만 잰 기록이 같은 씨앗부터 차례로 쟀으니, 거기 있는 씨앗은 모두 빠지고 없는 씨앗은 모두 남아야 한다
+        const withAce = new Set(pairs.firstMightyAce.map(([seed]) => seed));
+        expect(Math.max(...withAce)).toBeGreaterThan(
+          Math.max(...pairs[id].map(([seed]) => seed)),
+        );
+        expect(bare(pairs[id])).toEqual(
+          pairs[id].filter(([seed]) => !withAce.has(seed)),
+        );
+        // 견준 카드를 낼 자리까지 엔진으로 둔 손에서도 그렇다(고수가 묻는 데 시간이 들어 처음 몇 판만)
+        for (const [seed] of pairs[id].slice(0, 6)) {
+          const state = findSpot(id, seed)?.state as MatchState;
+          const kiruda = state.round.goal?.kiruda as Suit;
+          const aces = (state.round.hands[ME] ?? []).filter(
+            (c) =>
+              c.endsWith("A") &&
+              suitOf(c) !== kiruda &&
+              c !== mightyOf(RECORD_RULES, kiruda),
+          );
+          expect(aces.length === 0, String(seed)).toBe(
+            sideAcesDealt(seed).length === 0,
+          );
+        }
+      }
+    });
+
+    it("한 묶음이 세 배에 못 미쳐 정답을 말하지 않고, 글의 숫자는 기록과 같다", () => {
+      const [a, b] = [bare(A.pairs[id]), bare(B.pairs[id])];
+      expect(clearLead(a, b)).toBeNull();
+      const [x, y] = [pairStats(a), pairStats(b)];
+      expect(-x.diff).toBeLessThan(3 * x.se);
+      expect(-y.diff).toBeGreaterThan(3 * y.se);
+      const { n, diff } = pairStats([...a, ...b]);
+      expect(FIRST_MEASURED.low).toContain(`이런 패 ${n}개를`);
+      expect(FIRST_MEASURED.low).toContain(
+        `점수 카드가 평균 ${(-diff).toFixed(2)}장 더 많았어요.`,
+      );
+      expect(FIRST_MEASURED.low).toContain(
+        "패를 두 묶음으로 나눠 보면 한 묶음은 차이가 뚜렷하지 않았어요.",
+      );
+      // 「낮은 카드로 시작하면 야당이 첫 턴을 이길 때가 많아요」
+      const foe = [...a, ...b].filter((p) => p[4]?.[1] === "야당").length;
+      expect(foe).toBeGreaterThan(n * 0.6);
+    });
   });
 
   it("둘째 턴부터의 네 자리는 평균 차가 0.1장이 안 되고, 판마다는 결과가 갈린다", () => {
@@ -557,6 +656,34 @@ describe("풀이 글의 카드", () => {
       check(p, scene, [line, ...Object.values(scene.lines)]),
     );
     expect(seen.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it("따라가기 쪽의 ♣Q 수순: 지호가 간을 쳐 8턴을 이기고, 남은 점수 카드가 필요한 수와 같아 공약을 지키지 못한다", () => {
+    const scene = LEAD_EXAMPLES.draw;
+    const line = scene.lines.CQ as string;
+    const start = endStateOf(replayGame(scene.game));
+    const points = start.hands.flat().filter((c) => countPoints([c]) > 0);
+    const need = goalOf(scene) - rulingTaken(replayGame(scene.game));
+    const bodyOf = (title: string) => {
+      const s = STEPS.find((x) => x.kind === "explain" && x.title === title);
+      return s?.kind === "explain" ? s.body.join(" ") : "";
+    };
+    expect(points).toHaveLength(need);
+    expect(bodyOf("다섯 손을 보고 끝까지 따지기")).toContain(
+      `다섯 손에 남은 점수 카드가 꼭 ${points.length}장`,
+    );
+    const page = bodyOf("카드 한 장씩 따라가기");
+    check(page, scene, [line]);
+    const names = (keep: (hand: readonly Card[]) => boolean) =>
+      PEOPLE.filter((_, i) => keep(start.hands[i + 1] ?? []));
+    const [lacksOne, lacksTwo] = names(
+      (hand) => !hand.some((c) => suitOf(c) === "C"),
+    );
+    expect(page).toContain(`♣가 없는 사람은 ${lacksOne}과 ${lacksTwo}예요.`);
+    const eighth = playedOut(scene.game, line).round.tricks[start.trickIndex];
+    expect(page).toContain(
+      `8턴을 ${PEOPLE[(eighth?.winner ?? 0) - 1]}가 이겨서`,
+    );
   });
 });
 

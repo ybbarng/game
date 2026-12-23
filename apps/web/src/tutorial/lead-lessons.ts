@@ -1,7 +1,7 @@
 /*
  * 마이티 초급 4 「주공의 첫 턴과 기루다 빼기」 단원(docs/60-curriculum-mighty.md 초급 4). 첫 턴에 낼 카드(조커 프렌드) → 다섯 손을
  * 보고 끝까지 따지는 법 → 야당의 기루다 먼저 빼기 → 높은 기루다부터 → 다 빠졌으면 멈추기 → 기루다 A 프렌드 → 조커 프렌드와 마이티 →
- * 정리 차례다.
+ * 어느 방법을 쓸지 알리지 않는 섞인 문제 → 정리 차례다.
  *
  * 첫 턴 문제는 누가 무엇을 들었어도 규칙만으로 답이 정해지는 것만 묻는다. 나머지 문제는 세 턴이 남고 다섯 손이 보이는 판에서 공약을
  * 지키는 하나뿐인 카드를 고른다. 판과 풀이 표의 꼴은 고급 1(endgame-lessons.ts)과 같다. 판은 컴퓨터끼리 둔 판에서 골랐고, 정답이
@@ -15,6 +15,7 @@ import {
   type EndExample,
   type EndScene,
   exampleRecord,
+  lineRecord,
   openQuiz,
   openRecord,
   resultLine,
@@ -31,6 +32,8 @@ export interface LeadProblem extends EndScene {
   concept: LeadConcept;
   answer: string;
   why: Record<string, string>;
+  /** 개념을 가르친 쪽 뒤가 아니라 섞인 문제(`MIXED_ORDER`)로 낸다 */
+  mixed?: true;
 }
 
 /* ---------- 첫 턴 문제 ---------- */
@@ -40,7 +43,8 @@ export type FirstConcept = "sure" | "caller" | "held";
 
 export type FirstProblem = { kiruda: Suit; explain: string } & (
   | { concept: "sure"; hand: readonly Card[]; choices: readonly Card[] }
-  | { concept: "caller"; joker: number; callCard: number }
+  /** `decoy`는 기루다가 ♣일 때의 조커콜 카드 ♠3을 가진 사람 */
+  | { concept: "caller"; joker: number; callCard: number; decoy: number }
   | { concept: "held"; choices: readonly Card[] }
 );
 
@@ -48,18 +52,19 @@ export const FIRST_PROBLEMS: readonly FirstProblem[] = [
   {
     concept: "sure",
     kiruda: "S",
-    hand: ["SA", "SK", "SJ", "S8", "S6", "DA", "D5", "HA", "H9", "CK"],
-    choices: ["DA", "HA", "CK"],
+    hand: ["SA", "SK", "SJ", "S8", "S6", "DA", "D5", "HQ", "H9", "CK"],
+    choices: ["DA", "SA", "CK"],
     explain:
-      "기루다가 ♠이면 마이티는 ◆A예요. 마이티는 어떤 카드에도 지지 않아요. ♥A는 ♥가 없는 사람이 기루다로 간을 치면 져요. ♣K는 ♣A에도 지고 간에도 져요.",
+      "기루다가 ♠이면 마이티는 ◆A예요. 마이티는 어떤 카드에도 지지 않아요. ♠A는 기루다라서 첫 턴의 선이 낼 수 없어요. ♣K는 ♣A에도 지고 간에도 져요. 반드시 이기는 카드가 늘 가장 좋은 첫 카드는 아니에요.",
   },
   {
     concept: "caller",
     kiruda: "H",
     joker: 4,
     callCard: 2,
+    decoy: 3,
     explain:
-      "조커콜은 선만 외칠 수 있고, 둘째 턴의 선은 첫 턴을 이긴 사람이에요. ♣3을 가진 서연이 이겨야 외칠 수 있어요. 민준이나 지호가 이기면 둘째 턴에는 외칠 사람이 없어요.",
+      "기루다가 ♥이면 조커콜 카드는 ♣3이에요. 조커콜은 선만 외칠 수 있고, 둘째 턴의 선은 첫 턴을 이긴 사람이에요. ♣3을 가진 서연이 이겨야 외칠 수 있어요. ♠3은 이 판의 조커콜 카드가 아니에요. 그래서 민준이나 지호가 이기면 둘째 턴에는 외칠 사람이 없어요.",
   },
   {
     concept: "held",
@@ -76,6 +81,44 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
   draw: [
     {
       concept: "draw",
+      answer: "DJ",
+      game: {
+        hands: [
+          "C10 D8 H3 JK C4 DQ C5 CQ DJ DA",
+          "C8 CA S6 D10 S10 SQ SK H2 D5 C6",
+          "S9 HJ S3 S7 D6 H5 D7 D4 CK CJ",
+          "DK SJ S8 H8 D9 C2 D3 S2 H9 C7",
+          "HK D2 HA S5 C9 H7 HQ H10 H6 SA",
+        ],
+        kitty: "S4 C3 H4",
+        declarer: 0,
+        goal: "D17",
+        buried: "H3 S4 H4",
+        friend: "SA",
+        tricks: [
+          "C3 C6 CJ C2 SA",
+          "HA C4 H2 H5 H8",
+          "S5 C5 S6 S3 S2",
+          "CA CK C7 C9 JK",
+          "DA D5 D4 D3 D2",
+          "DQ D10 D6 DK H6",
+          "S8 H7 D8 S10 S7",
+        ],
+      },
+      lines: {
+        C10: "C10 C8 D7 H9 H10 / S9 SJ HQ DJ SQ / CQ SK HJ D9 HK",
+        CQ: "CQ C8 D7 H9 H10 / S9 SJ HQ C10 SQ / SK HJ D9 HK DJ",
+        DJ: "DJ C8 D7 D9 H10 / C10 SQ S9 H9 HQ / CQ SK HJ SJ HK",
+      },
+      why: {
+        C10: "♣가 없는 서연이 ◆7로 간을 쳐서 가져가요. 다음 턴은 ◆J로 이겨도, 마지막에 낸 ♣Q에 지호가 ◆9로 간을 쳐요.",
+        CQ: "♣가 없는 서연이 ◆7로 간을 쳐서 가져가요. 지호의 ◆9도 남아서, 뒤 두 턴 가운데 한 턴은 또 져요.",
+        DJ: "서연의 ◆7과 지호의 ◆9가 함께 나와서 야당에게 기루다가 없어요. 이제 간을 칠 사람이 없어서 ♣10과 ♣Q가 모두 이겨요.",
+      },
+    },
+    {
+      concept: "draw",
+      mixed: true,
       answer: "S7",
       game: {
         hands: [
@@ -148,43 +191,6 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
         D7: "◆가 없는 서연이 ♥10으로 간을 쳐요. 하린의 ♥7도 남아서 마지막에 낸 ◆K까지 가져가요.",
       },
     },
-    {
-      concept: "draw",
-      answer: "DQ",
-      game: {
-        hands: [
-          "SJ D2 D10 D7 D9 C6 H8 DQ SK DK",
-          "S8 H7 S6 H10 D5 S5 S3 CQ D6 C8",
-          "JK HK HA H9 DA S9 D8 HQ H3 D3",
-          "SQ CK C4 S10 H5 CJ C7 SA HJ C10",
-          "C5 H4 S2 C9 H2 D4 DJ C2 CA C3",
-        ],
-        kitty: "S7 H6 S4",
-        declarer: 0,
-        goal: "D19",
-        buried: "C6 H6 H8",
-        friend: "SA",
-        tricks: [
-          "S4 S5 S9 S10 S2",
-          "C4 C5 D2 C8 D3",
-          "HA H5 H2 D7 H7",
-          "DK D5 DA SA D4",
-          "C7 C9 D9 CQ JK",
-          "H3 HJ H4 S7 H10",
-          "C10 CA D10 S3 H9",
-        ],
-      },
-      lines: {
-        SJ: "SJ S6 HQ SQ DJ / C2 DQ S8 D8 CJ / SK D6 HK CK C3",
-        DQ: "DQ D6 D8 CJ DJ / SJ S6 HQ SQ C2 / CK C3 SK S8 HK",
-        SK: "SK S6 HQ SQ DJ / C2 SJ D6 HK CJ / S8 D8 CK C3 DQ",
-      },
-      why: {
-        SJ: "♠가 없는 하린이 ◆J로 간을 쳐서 가져가요. 마지막에 낸 ♠K에도 민준이 ◆6으로 간을 쳐요.",
-        DQ: "야당 세 사람의 ◆6, ◆8, ◆J가 한꺼번에 나와요. 이제 ♠J를 내도 간을 칠 사람이 없어서, 같은 여당인 지호가 ♠Q로 이기고 마지막 턴까지 이겨요.",
-        SK: "♠가 없는 하린이 ◆J로 간을 쳐서 가져가요. 다음 턴에는 민준이 ◆6으로 간을 쳐요.",
-      },
-    },
   ],
   high: [
     {
@@ -226,6 +232,7 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
     },
     {
       concept: "high",
+      mixed: true,
       answer: "CQ",
       game: {
         hands: [
@@ -256,7 +263,7 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
         C9: "C9 SQ CJ DJ SJ / HJ DQ HQ H10 SK / HK CQ D8 D9 DK",
       },
       why: {
-        H10: "하린이 ♥Q로 이겨요. 다음 턴에 내가 ♣9로 간을 쳐도 서연이 더 높은 ♣J로 이겨요.",
+        H10: "하린이 ♥Q로 이겨요. 남은 ♣Q와 ♣9 가운데 ♣9는 언제 내도 서연의 ♣J에 져요.",
         CQ: "하나 남은 야당의 기루다 ♣J가 져서 나와요. 그러면 ♣9도 이겨요. 앞의 두 턴으로 충분해서 마지막 턴은 내줘도 돼요.",
         C9: "서연이 ♣J로 이기고 선까지 가져가요. 다음 턴도 하린의 ♥Q가 이겨요.",
       },
@@ -302,6 +309,7 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
     },
     {
       concept: "stop",
+      mixed: true,
       answer: "HJ",
       game: {
         hands: [
@@ -409,12 +417,13 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
       },
       why: {
         H8: "하린의 ♥A가 이기고 서연의 ♥J도 나와요. 내 손에는 ♥Q와 ♥10이 남아서, 다음 턴에 ♥10으로 간을 치고 마지막 턴에 ♥Q로 이겨요.",
-        HQ: "♥A가 어차피 이길 턴에 ♥Q를 써 버렸어요. 다음 턴에 남은 ♥8로 간을 치면 지호가 더 높은 ♥9로 이겨요.",
-        H10: "♥A가 어차피 이길 턴에 ♥10을 써 버렸어요. 다음 턴에 ♥8로 간을 치면 지호가 더 높은 ♥9로 이겨요.",
+        HQ: "♥A가 어차피 이길 턴에 ♥Q를 써 버렸어요. 남은 ♥10과 ♥8 가운데 ♥8은 언제 내도 지호의 ♥9에 져요.",
+        H10: "♥A가 어차피 이길 턴에 ♥10을 써 버렸어요. 남은 ♥Q와 ♥8 가운데 ♥8은 언제 내도 지호의 ♥9에 져요.",
       },
     },
     {
       concept: "ace",
+      mixed: true,
       answer: "D8",
       game: {
         hands: [
@@ -445,7 +454,7 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
         HQ: "HQ SQ D9 HK H6 / SK CK D4 D8 S7 / DJ S9 CA DA D10",
       },
       why: {
-        D8: "지호의 ◆A가 이기고 서연의 ◆9와 하린의 ◆4도 나와요. 마지막 턴에 하린이 ◆10으로 간을 치면, 남겨 둔 ◆J로 다시 이겨요.",
+        D8: "지호의 ◆A가 이기고 서연의 ◆9와 하린의 ◆4도 나와요. 지호의 ♣K는 서연의 ♣A에 지는 카드라, 지호는 ♥K를 먼저 내요. 하린은 ♥6을 따라 내야 해서 간을 치지 못하고, ♥K가 내 ♥Q까지 가져와요. 마지막 턴에 하린이 ◆10으로 간을 치면, 남겨 둔 ◆J로 다시 이겨요.",
         DJ: "◆A가 이길 턴에 ◆J를 써 버렸어요. 마지막 턴에 하린이 ◆10으로 간을 치면 남은 ◆8로는 이길 수 없어요.",
         HQ: "♥가 없는 서연이 ◆9로 간을 쳐서 가져가요. 하린의 기루다도 남아요.",
       },
@@ -484,8 +493,8 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
         SA: "SA CJ SK S5 D4 / SQ DQ JK S6 H10 / C9 DK HJ H6 CK",
       },
       why: {
-        H6: "서연이 조커로 이기고 하린의 ♥10이 나와요. 서연이 이어서 ♠K로 이기고, 마지막 턴에 하린이 ♥J로 간을 쳐도 남겨 둔 마이티로 이겨요.",
-        SQ: "서연이 조커로 이기지만 하린의 기루다가 하나도 나오지 않아요. 다음 턴에 하린이 ♥10으로 간을 쳐서 가져가요.",
+        H6: "서연이 조커로 이기고 하린의 ♥10이 나와요. 서연이 이어서 ♠K로 이기고, 마지막 턴에 하린이 ♥J로 간을 쳐도 남겨 둔 마이티로 이겨요. 하린이 ♠K에 먼저 ♥J로 간을 치면 그때 마이티로 이겨요. 그러면 마지막 턴은 ♠Q가 이겨요.",
+        SQ: "서연이 조커로 이기지만 하린의 기루다 두 장이 그대로 남아요. 다음 턴에 하린이 ♥10으로 간을 치면 마이티로 막을 수 있어요. 하지만 그러면 마지막 턴에 남은 ♥6이 하린의 ♥J에 져요.",
         SA: "마이티를 먼저 써서 마지막 턴을 이길 카드가 없어요. 하린이 ♥J로 간을 쳐서 가져가요.",
       },
     },
@@ -523,7 +532,7 @@ export const LEAD_PROBLEMS: Record<LeadConcept, readonly LeadProblem[]> = {
       why: {
         C4: "민준이 조커로 이기고 서연의 ♣8이 나와요. 민준이 ♥6을 내면 ♥K로 선을 되찾고, 마지막 턴에는 서연의 ♣10까지 마이티로 이겨요.",
         SA: "마이티를 먼저 썼는데 서연의 기루다 두 장이 그대로 남았어요. 마지막 턴에 서연이 ♣10으로 간을 쳐서 가져가요.",
-        HK: "민준이 조커로 이기지만 서연의 기루다가 나오지 않아요. 다음 턴에 서연이 ♣10으로 간을 쳐서, 내 ♣4로는 이길 수 없어요.",
+        HK: "민준이 조커로 이기지만 서연의 기루다 두 장이 그대로 남아요. 다음 턴에 서연이 ♣10으로 간을 치면 마이티로 막을 수 있어요. 하지만 그러면 마지막 턴에 남은 ♣4가 서연의 ♣8에 져요.",
       },
     },
   ],
@@ -698,8 +707,8 @@ const PLAYERS = ["나", "민준", "서연", "지호", "하린"];
 
 function firstQuiz(problem: FirstProblem): Step {
   const { kiruda, explain, concept } = problem;
-  // 마이티·조커콜 카드와 첫 턴의 효력은 방 옵션으로 바뀐다. 답은 기본 규칙에서만 정해진다
-  const setting = `기본 규칙으로 두는 판이에요. 기루다는 ${SUIT_SYMBOL[kiruda]}, 프렌드 카드는 조커예요. 나는 주공이고 첫 턴의 선이에요.`;
+  // 마이티·조커콜 카드와 첫 턴의 효력은 방 옵션으로 바뀐다. 답은 표준 규칙에서만 정해진다
+  const setting = `표준 규칙으로 두는 판이에요. 기루다는 ${SUIT_SYMBOL[kiruda]}, 프렌드 카드는 조커예요. 나는 주공이고 첫 턴의 선이에요.`;
   const step = ((): Step => {
     if (concept === "sure")
       return {
@@ -713,7 +722,7 @@ function firstQuiz(problem: FirstProblem): Step {
     if (concept === "caller")
       return {
         kind: "quiz",
-        question: `${setting} 조커는 ${PLAYERS[problem.joker]}에게, 조커콜 카드 ♣3은 ${PLAYERS[problem.callCard]}에게 있어요. **첫 턴을 누가 이기면** 둘째 턴에 조커콜이 나올 수 있을까요?`,
+        question: `${setting} 조커는 ${PLAYERS[problem.joker]}에게, ♣3은 ${PLAYERS[problem.callCard]}에게, ♠3은 ${PLAYERS[problem.decoy]}에게 있어요. **첫 턴을 누가 이기면** 둘째 턴에 조커콜이 나올 수 있을까요?`,
         options: [1, 2, 3].map((seat) => PLAYERS[seat] as string),
         answer: problem.callCard - 1,
         explain,
@@ -736,6 +745,17 @@ function openStep(problem: LeadProblem): Step {
   return step;
 }
 
+/** 그 개념을 가르친 쪽 바로 뒤에 두는 문제 */
+const practice = (concept: LeadConcept) =>
+  LEAD_PROBLEMS[concept].filter((p) => !p.mixed).map(openStep);
+
+/** 섞인 문제의 차례. 바로 앞에서 어느 방법을 쓸지 알리지 않고, 문제마다 쓰는 방법이 다르다 */
+const MIXED_ORDER: readonly LeadConcept[] = ["stop", "ace", "draw", "high"];
+const mixedSteps = () =>
+  MIXED_ORDER.flatMap((c) => LEAD_PROBLEMS[c].filter((p) => p.mixed)).map(
+    openStep,
+  );
+
 const shown = (key: LeadConcept) => exampleRecord(LEAD_EXAMPLES[key], true);
 
 /** 그 카드를 냈을 때 여당이 모두 몇 장이고 공약을 지키는지 */
@@ -744,10 +764,13 @@ const endOf = (key: LeadConcept, move: string) => {
   return resultLine(game, lines[move] as string);
 };
 
-/** 첫 턴에 마이티를 쓴 쪽과 아낀 쪽을 비교한 것. 숫자는 시험이 기록(lead-pairs-a.json·lead-pairs-b.json)과 견준다 */
+/**
+ * 첫 턴에 마이티를 쓴 쪽과 아낀 쪽을 비교한 것. 숫자는 시험이 기록(lead-pairs-a.json·lead-pairs-b.json)과 견준다. `low`는 기록에서
+ * 다른 무늬 A가 없는 패만 골라 센 값이다(lead-aces-suite.ts)
+ */
 export const FIRST_MEASURED = {
-  ace: "**다른 무늬 A도 있으면 A로 시작하고 마이티는 아끼는 쪽이 조금 나았어요.** 패 600개에서 여당이 점수 카드를 평균 0.6장 더 얻었어요. 첫 턴에는 조커가 나올 수 없고 마이티는 내게 있으니, A는 간만 맞지 않으면 이겨요. 600판 가운데 59판은 야당이 간을 쳐서 가져갔어요.",
-  low: "**다른 무늬 A가 없으면** 마이티로 첫 턴을 이기는 것이 정석이에요. 낮은 카드로 시작하면 600판 가운데 398판은 야당이 첫 턴을 가져갔어요. 그래도 마이티를 아낀 쪽이 여당의 점수 카드가 평균 0.5장 더 많았어요. 정석과 다른 결과라서, 어느 쪽이 정답이라고 하지는 않을게요.",
+  ace: "**A로 시작하고 마이티는 아끼는 쪽이 조금 나았어요.** 패 600개에서 여당이 점수 카드를 평균 0.6장 더 얻었어요.",
+  low: "이런 패 315개를 같은 방법으로 비교해 보니, 낮은 카드로 시작하고 마이티를 아낀 쪽이 여당의 점수 카드가 평균 0.65장 더 많았어요. 정석과 다른 결과예요. 하지만 패를 두 묶음으로 나눠 보면 한 묶음은 차이가 뚜렷하지 않았어요. **그래서 어느 쪽이 정답이라고 하지는 않을게요.**",
 };
 
 /** 둘째~넷째 턴에 낸 카드 하나를 바꿔 비교한 것. 뚜렷한 차이가 없어 요령으로 가르치지 않는다. 숫자는 같은 시험이 견준다 */
@@ -762,17 +785,26 @@ function buildSteps(): Step[] {
       body: [
         "주공은 첫 턴의 선이에요. 첫 턴의 선은 기루다를 낼 수 없으니, 다른 무늬 카드나 마이티 가운데 골라요.",
         "프렌드 카드가 조커라면 조커콜을 조심해요. **첫 턴을 야당이 이겼는데 그 사람에게 조커콜 카드가 있으면, 둘째 턴에 조커콜로 프렌드의 조커를 끌어낼 수 있어요.** 끌려 나온 조커는 힘을 잃어요.",
+        "첫 턴을 여당이 이기면 둘째 턴의 선도 여당이라, 야당은 둘째 턴에 조커콜을 외칠 수 없어요.",
       ],
     },
     ...FIRST_PROBLEMS.map(firstQuiz),
     {
       kind: "explain",
-      title: "마이티를 쓸까, 아낄까",
+      title: "마이티와 다른 무늬 A가 함께 있을 때",
       body: [
-        "프렌드 카드가 조커이고 마이티가 내 손에 있을 때, 첫 턴에 마이티를 쓰는 쪽과 아끼는 쪽을 비교해 봤어요. 같은 패에서 첫 카드만 바꾸고, 그 뒤는 고수 컴퓨터 다섯이 끝까지 뒀어요. 공약은 모두 13이에요.",
+        "프렌드 카드가 조커이고 내 손에 마이티와 다른 무늬 A가 함께 있을 때, 첫 턴에 어느 것을 낼지 비교해 봤어요. 같은 패에서 첫 카드만 바꾸고, 그 뒤는 고수 컴퓨터 다섯이 끝까지 뒀어요. 공약은 모두 13이에요.",
         FIRST_MEASURED.ace,
+        "첫 턴에는 조커를 낼 수 없고 마이티는 내게 있어요. 그래서 A는 간만 맞지 않으면 이겨요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "마이티는 있고 다른 무늬 A는 없을 때",
+      body: [
+        "프렌드 카드가 조커인데 내 손에 다른 무늬 A가 없으면, 마이티로 첫 턴을 이기는 것이 정석이에요. 낮은 카드로 시작하면 야당이 첫 턴을 이길 때가 많아요. 정석은 많이 해 본 사람들이 좋다고 정리한 수이고, 늘 맞는 것은 아니에요.",
         FIRST_MEASURED.low,
-        "0.5장쯤은 한 판에서 느끼기 어려운 차이예요. 공약이나 프렌드 카드가 다르면 결과도 다를 수 있어요.",
+        "앞쪽의 차이도 이 차이도 한 판에서는 느끼기 어려울 만큼 작아요. 공약이나 프렌드 카드가 다르면 결과도 다를 수 있어요.",
       ],
     },
     {
@@ -782,22 +814,35 @@ function buildSteps(): Step[] {
         "실제 판에서는 다른 사람의 손이 보이지 않아요. 여기서는 까닭을 알아보려고 **다섯 사람의 손을 모두 펴 놓고** 세 턴이 남은 판을 끝까지 따져 봐요. 손이 보이지 않을 때 쓰는 법은 뒤에서 배워요.",
         "표 맨 위 「손」 줄이 다섯 사람에게 남은 카드예요. 이름 아래에는 주공·프렌드·야당이 적혀 있어요. 표 위의 「여당 6장」은 여당이 지금까지 얻은 점수 카드이고, 주공이 묻은 점수 카드도 들어 있어요.",
         "**공약까지 몇 장이 더 필요한지 먼저 세요.** 이 판은 공약 16에 6장이라 10장을 더 얻어야 해요.",
-        "그다음 내 카드마다 누가 이기고 누가 다음 선이 되는지 따라가요. 다른 사람도 모두 자기 편에 가장 좋은 카드를 낸다고 봐요.",
+        "**남은 점수 카드가 필요한 장수와 같으면 한 턴도 지면 안 돼요.** 이 판은 다섯 손에 남은 점수 카드가 꼭 10장이에요.",
       ],
       record: openRecord(LEAD_EXAMPLES.draw.game, true),
+    },
+    {
+      kind: "explain",
+      title: "카드 한 장씩 따라가기",
+      body: [
+        "이제 내 카드를 한 장씩 골라, 그 뒤를 끝까지 따라가요. 다른 사람도 모두 자기 편에 가장 좋은 카드를 낸다고 봐요. 아래 표는 앞의 판에서 ♣Q를 먼저 냈을 때예요. 왼쪽 8·9·10은 몇째 턴인지이고, 노란 테두리를 두른 카드가 그 턴을 이긴 카드예요.",
+        "**먼저 그 무늬가 없는 사람을 찾고, 그 사람에게 기루다가 있는지 봐요.** ♣가 없는 사람은 서연과 지호예요. 서연은 기루다가 없지만 지호는 ♠J가 있어서 간을 쳐요.",
+        "**그다음 누가 이겨서 다음 선이 되는지 봐요.** 8턴을 지호가 이겨서 9턴의 선은 지호예요.",
+        `한 턴도 지면 안 되는 판에서 8턴을 졌으니 ♣Q는 답이 아니에요. ${endOf("draw", "CQ")}`,
+      ],
+      record: lineRecord(
+        LEAD_EXAMPLES.draw.game,
+        LEAD_EXAMPLES.draw.lines.CQ as string,
+      ),
     },
     {
       kind: "explain",
       title: "야당의 기루다부터 빼기",
       body: [
         "둘째 턴부터는 선도 기루다를 낼 수 있어요. 내가 기루다를 내면 기루다가 있는 사람은 기루다를 따라 내야 해요. 이렇게 **야당의 기루다가 나오게 하는 것을 「기루다 빼기」**라고 해요.",
-        "야당에게 기루다가 없어지면 간을 칠 수 없어서, **내 다른 무늬 카드가 안전해져요.** 그래서 주공이 선을 잡으면 기루다부터 빼는 것이 정석이에요.",
-        `앞에서 본 판의 기루다는 ♠이고, 야당에게는 지호의 ♠J와 하린의 ♠5가 있어요. ♠Q를 내면 둘 다 나와요. 아래 표처럼 ♣Q와 ♣K까지 세 턴을 모두 이겨요. ${endOf("draw", "SQ")}`,
-        `♣Q부터 내면 ♣가 없는 지호가 ♠J로 간을 쳐요. ${endOf("draw", "CQ")}`,
+        "야당에게 기루다가 없어지면 간을 칠 수 없어서, **내 다른 무늬 카드가 안전해져요.** 그래서 주공이 선을 잡으면 기루다부터 빼는 것이 정석이에요. 정석도 늘 맞지는 않으니, 이제부터 까닭을 하나씩 따져 봐요.",
+        `앞에서 본 판의 기루다는 ♠이고, 야당에게는 지호의 ♠J와 하린의 ♠5가 있어요. ♠Q를 내면 둘 다 나와요. 이제 간을 칠 사람이 없어서 ♣Q와 ♣K까지 세 턴을 모두 이겨요. ${endOf("draw", "SQ")}`,
       ],
       record: shown("draw"),
     },
-    ...LEAD_PROBLEMS.draw.map(openStep),
+    ...practice("draw"),
     {
       kind: "explain",
       title: "높은 기루다부터 내기",
@@ -808,7 +853,7 @@ function buildSteps(): Step[] {
       ],
       record: shown("high"),
     },
-    ...LEAD_PROBLEMS.high.map(openStep),
+    ...practice("high"),
     {
       kind: "explain",
       title: "다 빠졌으면 멈추기",
@@ -820,7 +865,7 @@ function buildSteps(): Step[] {
       ],
       record: shown("stop"),
     },
-    ...LEAD_PROBLEMS.stop.map(openStep),
+    ...practice("stop"),
     {
       kind: "explain",
       title: "프렌드에게 기루다 A가 있으면",
@@ -828,11 +873,11 @@ function buildSteps(): Step[] {
         "프렌드 카드가 기루다 A이거나, 프렌드에게 기루다 A가 있는 것을 알면 정석의 차례가 바뀌어요. **낮은 기루다부터 내서 프렌드의 A가 이기게 하고, 내 높은 기루다를 남겨요.**",
         "높은 기루다를 내도 프렌드에게 다른 기루다가 없으면 A를 따라 내야 해요. 그러면 한 턴에 높은 기루다를 두 장이나 써요.",
         `이 판의 기루다는 ◆이고 지호에게 ◆A가 있어요. ◆5를 내면 ◆A가 이기고 민준의 ◆2가 나와요. 다음 턴에 ◆J로 간을 치고, 마지막 턴은 ◆K로 이겨요. ${endOf("ace", "D5")}`,
-        `◆K부터 내면 다음 턴에 남은 ◆5로 간을 쳐야 하는데, 민준이 더 높은 ◆7로 이겨요. ${endOf("ace", "DK")}`,
+        `◆K부터 내면 ◆J와 ◆5가 남아요. ◆5는 언제 내도 민준의 더 높은 기루다에 져요. ${endOf("ace", "DK")}`,
       ],
       record: shown("ace"),
     },
-    ...LEAD_PROBLEMS.ace.map(openStep),
+    ...practice("ace"),
     {
       kind: "explain",
       title: "프렌드의 조커와 내 마이티",
@@ -843,15 +888,26 @@ function buildSteps(): Step[] {
       ],
       record: shown("back"),
     },
-    ...LEAD_PROBLEMS.back.map(openStep),
+    ...practice("back"),
+    {
+      kind: "explain",
+      title: "어느 방법을 쓸지 고르기",
+      body: [
+        "지금까지는 문제를 풀기 전에 쓸 방법을 알려 줬어요. 이어지는 네 문제는 **어느 방법을 쓸 판인지부터** 골라요.",
+        "표에서 세 가지를 먼저 찾아요. 야당에게 남은 기루다, 내 기루다의 높고 낮음, 프렌드의 손에 있는 카드예요.",
+        "고른 방법이 맞는지는 끝까지 따라가서 확인해요.",
+      ],
+    },
+    ...mixedSteps(),
     {
       kind: "explain",
       title: "손이 보이지 않을 때",
       body: [
         "실제 판에서도 **남은 기루다 수는 셀 수 있어요.** 기루다는 모두 13장이에요. 나온 기루다, 내 손의 기루다, 내가 묻은 기루다를 빼면 다른 네 사람에게 남은 장수예요. 0장이면 더 뺄 것이 없어요.",
+        "**선이 기루다를 냈는데 다른 무늬를 낸 사람은 기루다가 없어요.** 마이티와 조커는 기루다가 있어도 낼 수 있으니, 그때는 알 수 없어요.",
         "남은 기루다가 있으면 나온 기루다를 보고 **내 기루다보다 높은 것이 아직 남았는지**도 확인해요. 프렌드에게 있을 수도 있어요.",
         LATER_MEASURED,
-        "하지만 판마다 보면 달랐어요. 자리마다 600판 가운데 430판이 넘게 여당의 점수 카드 수가 달라졌고, 더 나은 카드도 판마다 달랐어요. 그래서 외운 차례대로만 내지 말고, 남은 기루다를 세고 이번 턴을 누가 이길지 따져서 골라요.",
+        "하지만 결과는 판마다 갈렸어요. 자리마다 600판 가운데 430판이 넘게 여당의 점수 카드 수가 달라졌어요. 그래서 외운 차례대로만 내지 말고, 남은 기루다를 세고 이번 턴을 누가 이길지 따져서 골라요.",
       ],
     },
     {
@@ -859,7 +915,7 @@ function buildSteps(): Step[] {
       title: "한눈에 정리",
       body: [
         "**먼저 프렌드 카드가 무엇인지 봐요.** 조커면 첫 턴에 조커콜을 조심하고, 기루다 A면 기루다를 내는 차례가 바뀌어요.",
-        "**첫 턴**에는 기루다를 낼 수 없어요. 프렌드 카드가 조커이고 내게 마이티와 다른 무늬 A가 있으면, A로 시작하고 마이티는 아끼는 쪽이 조금 나아요.",
+        "**첫 턴**에는 기루다를 낼 수 없어요. 프렌드 카드가 조커이고 내게 마이티와 다른 무늬 A가 있으면, A로 시작하고 마이티는 아끼는 쪽이 조금 나아요. 다른 무늬 A가 없으면 마이티로 이기는 것이 정석이지만, 비교해 보니 어느 쪽이 나은지 뚜렷하지 않았어요.",
         "**둘째 턴부터**는 야당의 기루다를 빼는 것이 정석이에요. 프렌드에게 기루다 A가 있으면 낮은 기루다부터, 내게 마이티가 있고 프렌드에게 조커가 있으면 낮은 기루다로 조커가 이기게 해요. 둘 다 아니면 높은 기루다부터 내요.",
         "**야당의 기루다가 다 빠졌으면 멈춰요.** 남은 기루다는 간을 칠 때 쓰고, 이제 다른 무늬 카드를 내요.",
         "정석이 늘 맞지는 않아요. **남은 기루다를 세고 누가 이길지 따져서** 골라요.",
