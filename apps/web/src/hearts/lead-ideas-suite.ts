@@ -115,36 +115,69 @@ export function blindLeads(idea: LeadIdea, state: HeartsEnd): Card[] {
 
 /* ---------- 단원이 가르친 규칙만 쓰는 풀이 ---------- */
 
+const suited = (hand: readonly Card[], card: Card) =>
+  hand.filter((c) => suitOf(c) === suitOf(card));
+/** ♠Q를 쥔 남의 손. 없으면 빈 손 */
+const holderOf = ({ hands }: HeartsEnd): readonly Card[] =>
+  hands.find((hand, seat) => seat !== ME && hand.includes(QUEEN_OF_SPADES)) ??
+  [];
+/** ♠Q를 쥔 사람이 다른 ♠를 내고 버틸 수 있는가 */
+const stallsIn = (state: HeartsEnd) =>
+  suited(holderOf(state), QUEEN_OF_SPADES).length > 1;
+
+/**
+ * 남이 먹을 카드: 그 무늬가 있는 남 가운데 한 명이라도 더 높은 카드만 있다. ♠Q를 쥔 사람이 버틸 수 있을 때의 ♠는 뺀다(그때 ♠로
+ * 시작할지는 `queenHunts`가 정한다)
+ */
+export const passedLeads = (state: HeartsEnd): Card[] =>
+  heartsEndMoves(state).filter(
+    (card) =>
+      !(stallsIn(state) && suitOf(card) === "S") &&
+      state.hands.some((hand, seat) => {
+        const follow = suited(hand, card);
+        return (
+          seat !== ME &&
+          follow.length > 0 &&
+          follow.every((c) => rankPower(c) > rankPower(card))
+        );
+      }),
+  );
+
+/**
+ * 퀸 사냥을 먼저 할 때 시작할 낮은 ♠. 아니면 빈 목록. ♠Q를 쥔 사람의 ♠가 ♠Q뿐이면 언제나 먼저이고, 버틸 수 있으면 남이 먹을 다른
+ * 카드가 있고 내 낮은 ♠가 한 장뿐일 때만 먼저다(docs/60 초급 4 「잰 값」)
+ */
+export function queenHunts(state: HeartsEnd): Card[] {
+  const lures = spades(heartsEndMoves(state));
+  if (holderOf(state).length === 0 || lures.some(isHigh)) return [];
+  if (!stallsIn(state)) return lures;
+  return lures.length === 1 && passedLeads(state).length > 0 ? lures : [];
+}
+
 /**
  * 뒤 턴을 읽지 않고 단원의 규칙만으로 고르는 카드들. 뒤 턴을 읽어 견주는 법은 뒤 단원 「판 끝 읽기」가 가르치므로, 이 풀이로 답이
  * 하나로 정해지지 않는 판은 문제로 쓰지 않는다.
- * 1. 그 무늬가 있는 남 가운데 한 명이라도 더 높은 카드만 있으면 내가 먹지 않는다. 그런 카드를 고르고, 하트는 뒤로 미룬다
- * 2. ♠Q를 쥔 사람에게 다른 ♠가 있으면 낮은 ♠로 시작하지 않는다. 1에서 고를 것이 없으면 그 사람에게 있는 다른 무늬로 시작한다
- * 3. 어느 것도 아니면 이번 턴에 가장 적게 먹는 카드를 고른다
+ * 1. 퀸 사냥을 먼저 할 때면 낮은 ♠로 시작한다
+ * 2. 남이 먹을 카드로 시작한다. 하트에도 다른 무늬에도 있으면, 하트가 여러 장일 때는 다른 무늬로, 한 장뿐일 때는 그 하트로 시작한다
+ *    (docs/60 초급 4 「잰 값」)
+ * 3. 없으면, ♠Q를 쥔 사람이 버틸 수 있을 때 그 사람에게 있는 다른 무늬로 시작한다
+ * 4. 어느 것도 아니면 이번 턴에 가장 적게 먹는 카드를 고른다
  */
 export function ruleLeads(state: HeartsEnd): Card[] {
-  const others = state.hands.filter((_, seat) => seat !== ME);
-  const suited = (hand: readonly Card[], card: Card) =>
-    hand.filter((c) => suitOf(c) === suitOf(card));
-  const holder = others.find((hand) => hand.includes(QUEEN_OF_SPADES)) ?? [];
-  const stalls = suited(holder, QUEEN_OF_SPADES).length > 1;
-
-  const open = heartsEndMoves(state).filter(
-    (c) => !(stalls && suitOf(c) === "S"),
-  );
-  const passed = open.filter((card) =>
-    others.some((hand) => {
-      const follow = suited(hand, card);
-      return (
-        follow.length > 0 && follow.every((c) => rankPower(c) > rankPower(card))
-      );
-    }),
-  );
+  const hunts = queenHunts(state);
+  if (hunts.length > 0) return hunts;
+  const passed = passedLeads(state);
   if (passed.length > 0) {
-    const early = plain(passed);
-    return early.length > 0 ? early : passed;
+    const loneHeart = heartsEndMoves(state).filter(isHeart).length === 1;
+    const first = loneHeart ? passed.filter(isHeart) : plain(passed);
+    return first.length > 0 ? first : passed;
   }
-  const tied = stalls ? open.filter((c) => suited(holder, c).length > 0) : [];
+  const holder = holderOf(state);
+  const tied = stallsIn(state)
+    ? heartsEndMoves(state).filter(
+        (c) => suitOf(c) !== "S" && suited(holder, c).length > 0,
+      )
+    : [];
   return pickMost(
     tied.length > 0 ? tied : heartsEndMoves(state),
     (c) => -turnPoints(state, c),
