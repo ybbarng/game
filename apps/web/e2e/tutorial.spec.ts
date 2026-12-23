@@ -20,6 +20,7 @@ import {
   FRIEND_QUIZ_PICKS,
 } from "../src/tutorial/basics";
 import { BURY_WRONG } from "../src/tutorial/basics-book";
+import { BID_COUNT_LESSON_ID } from "../src/tutorial/bid-count-lessons";
 import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
 import { countLesson } from "../src/tutorial/count-lessons";
 import { endgameLesson } from "../src/tutorial/endgame-lessons";
@@ -410,6 +411,7 @@ const TEXT_LESSONS = LESSONS.filter((l) =>
     "election",
     "declarer",
     "score",
+    BID_COUNT_LESSON_ID,
     BID_VALUE_LESSON_ID,
   ].includes(l.id),
 );
