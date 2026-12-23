@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import LIVE from "./fixtures/live-ledger-2026-10-30.json";
-import { main } from "./main";
+import { main, timedFetch } from "./main";
 
 /**
  * 2026-10-30 시험 서버(https://game.byb.kr/stardraw-api)에서 받아 둔 공개 장부와 앵커 저장소 파일.
@@ -52,6 +52,16 @@ async function run(argv: string[], fetch: typeof globalThis.fetch) {
   });
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
+
+describe("응답 기다리기", () => {
+  it("부르는 쪽이 먼저 끊으면 30초를 채우지 않고 끊는다", async () => {
+    const url = "data:text/plain,ok"; // 네트워크 없이 받는 주소
+    expect(await (await timedFetch(url)).text()).toBe("ok");
+    await expect(
+      timedFetch(url, { signal: AbortSignal.abort() }),
+    ).rejects.toThrow("aborted");
+  });
+});
 
 describe("장부 검사(받아 둔 실제 장부)", () => {
   it("정직한 장부는 drand 서명·시각 인증·앵커까지 모두 통과한다", async () => {

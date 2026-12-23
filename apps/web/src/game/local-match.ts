@@ -13,7 +13,7 @@ import type {
 } from "@game/mighty-engine";
 
 import type { BotRunner } from "./bot-runner";
-import type { MatchHost, Snapshot, SubmitResult } from "./host";
+import type { MatchHost, RejectWhy, Snapshot, SubmitResult } from "./host";
 import type { GameKit, KitBot, KitLoggedAction, StepOutcome } from "./kit";
 import { QUIT_STATUS } from "./quit-end";
 
@@ -75,7 +75,9 @@ export interface LocalMatchOptions<
     state: State,
     seat: number,
     action: ActionT,
-  ) => Promise<{ ok: true; action: ActionT } | { ok: false; error: string }>;
+  ) => Promise<
+    { ok: true; action: ActionT } | { ok: false; error: string; why?: "keys" }
+  >;
   /** 그 자리에 보낼 화면을 바꾼다. null이면 아직 보여 줄 수 없어 미룬다(`flushViews`) */
   revealView?: (seat: number, view: View) => View | null;
   /** 아직 보여 줄 수 없는 화면 대신 쓸 것(결정을 숨긴 화면). 없으면 마지막으로 보낸 화면 */
@@ -85,7 +87,7 @@ export interface LocalMatchOptions<
   /** 엔진 걸음 뒤 */
   afterStep?: (state: State, events: Event[]) => void;
   /** 준비하다 거절된 행동(비동기라 `submitAs`가 돌려준 뒤에 알게 된다) */
-  onLateError?: (seat: number, error: string) => void;
+  onLateError?: (seat: number, error: string, why?: RejectWhy) => void;
   /**
    * 새로고침한 방장: 남겨 둔 엔진 상태·기록·컴퓨터 난수에서 이어 간다. 컴퓨터는 `refresh`를 부를 때 깨운다
    * (멘탈 포커 진행을 되살린 뒤에)
@@ -174,8 +176,8 @@ export class LocalMatch<
   private work: Promise<void> = Promise.resolve();
   /** 컴퓨터 행동을 준비하는 중 */
   private botBusy = false;
-  /** 행동을 준비 중인 사람 자리 */
-  private readonly preparing = new Set<number>();
+  /** 사람 자리마다 준비 중인 행동(JSON) */
+  private readonly preparing = new Map<number, string>();
   /** 아직 보여 줄 수 없어 미룬 화면(자리별) */
   private readonly held = new Map<number, Snapshot<View, Event>[]>();
   /** 자리별로 마지막에 보낸 화면 */
@@ -573,8 +575,13 @@ export class LocalMatch<
     if (this.options.prepare) {
       // 앞 행동을 준비하는 동안 같은 자리의 행동은 받지 않는다(두 번 누르면 헛다리 뒤 두 번째 지목이 들어간다).
       if (this.preparing.has(seat))
-        return { ok: false, error: "앞 행동을 처리하는 중이에요." };
-      // 아직 보여 주지 못한 화면이 있으면(멘탈 포커로 섞고 나누는 중) 지난 화면을 보고 한 행동이다.
+        return {
+          ok: false,
+          error: "앞 행동을 처리하는 중이에요.",
+          why: "busy",
+        };
+      // 아직 보여 주지 못한 화면이 있으면(멘탈 포커로 섞고 나누는 중) 지난 화면을 보고 한 행동이다. 이 기기의 자리만
+      // 그렇다: 참가자 자리의 화면은 카드를 열지 않은 채 바로 보낸다(`revealView`).
       if (this.held.has(seat))
         return { ok: false, error: "섞고 나누는 중이에요." };
       this.enqueue(seat, action, false);
@@ -584,6 +591,11 @@ export class LocalMatch<
     if (!result.ok) return result;
     this.runBots();
     return { ok: true };
+  }
+
+  /** 이 자리의 바로 이 행동을 이미 준비하는 중인가(끊겼다 이어진 참가자가 한 번 더 보냈다) */
+  isPreparing(seat: number, action: ActionT): boolean {
+    return this.preparing.get(seat) === JSON.stringify(action);
   }
 
   /** 준비가 필요한 행동을 차례로 처리한다. 돌려준 약속은 이 행동을 처리하면(넣거나 버리면) 풀린다 */
@@ -605,7 +617,7 @@ export class LocalMatch<
       ? (...a: unknown[]) => console.info("[fair]", ...a)
       : () => {};
     debug("줄 섬", seat, JSON.stringify(action));
-    if (!bot && !byClock) this.preparing.add(seat);
+    if (!bot && !byClock) this.preparing.set(seat, JSON.stringify(action));
     this.work = this.work.then(async () => {
       if (this.haltedReason) {
         if (!byClock) this.preparing.delete(seat);
@@ -636,7 +648,11 @@ export class LocalMatch<
         // 창 시간 끝이 거절됐으면 창 시계를 다시 맞춘다(남은 창이 다음 걸음까지 안 재지지 않게).
         if (who === "clock") this.syncTimers();
         if (byClock) return;
-        this.options.onLateError?.(seat, result.error);
+        this.options.onLateError?.(
+          seat,
+          result.error,
+          "why" in result ? result.why : undefined,
+        );
         // 컴퓨터 행동이 거절되면 같은 생각을 되풀이하지 않게 멈춘다(다음 `refresh`에 다시 생각한다).
         if (bot) return;
       }

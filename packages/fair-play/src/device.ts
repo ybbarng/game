@@ -571,15 +571,26 @@ export class FairDevice {
     const ctx = this.deals.get(deal);
     if (!ctx) return;
     void this.queue(async () => {
+      const mine: [number, bigint][] = [];
       const keys: [number, string][] = [];
       for (const slot of slots) {
         if (slot >= ctx.ledger.deck.length) continue;
         const key = ctx.party.revealKey(slot, reason);
-        ctx.ledger.publish(slot, this.id, key);
+        mine.push([slot, key]);
         if (reason === "audit" && ctx.published.has(slot)) continue;
-        ctx.published.add(slot);
         keys.push([slot, key.toString(16)]);
       }
+      // 증명을 다 만든 뒤 내 장부에 올리기와 보내기를 한꺼번에 한다. 장부에 먼저 올리면 방장이 카드가 열린 것을 보고
+      // 더미를 열라는 요청을 열쇠보다 먼저 보내, 남들이 정직한 방장을 미리 보기로 짚는다.
+      const proofs =
+        keys.length > 0
+          ? await this.prove(
+              ctx,
+              keys.map(([s]) => s),
+            )
+          : [];
+      for (const [slot, key] of mine) ctx.ledger.publish(slot, this.id, key);
+      for (const [slot] of keys) ctx.published.add(slot);
       if (keys.length > 0)
         this.send({
           t: "fp",
@@ -588,10 +599,7 @@ export class FairDevice {
           from: this.id,
           reason,
           keys,
-          proofs: await this.prove(
-            ctx,
-            keys.map(([s]) => s),
-          ),
+          proofs,
         });
       // 넘겨받은 카드를 낼 때는 넘겨준 사람 열쇠도 공개해야 모두가 연다. 넘겨준 사람의 증명을 그대로 붙인다.
       if (reason === "play" || reason === "proof") {
@@ -917,33 +925,34 @@ export class FairDevice {
 
   /** 남에게 준 자리 중 장부에 있는데 아직 내 열쇠를 안 낸 것을 공개하고, 내 자리를 열어 본다 */
   private async publishGrants(ctx: DealCtx): Promise<void> {
-    const keys: [number, string][] = [];
-    const reasons = new Set<RevealReason>();
+    const mine: [number, bigint][] = [];
     for (const [slot, device] of ctx.owners) {
       if (slot >= ctx.ledger.deck.length) continue;
       if (device === this.id || ctx.published.has(slot)) continue;
       // 하트에서 넘겨받은 자리는 이제 내 자리다. 새로고침 뒤 처음 나눈 주인으로 다시 처리해도 내 열쇠는 이미 냈다.
       if (ctx.party.mySlots.has(slot)) continue;
-      const reason: RevealReason = "deal";
-      const key = ctx.party.revealKey(slot, reason);
-      reasons.add(reason);
-      ctx.ledger.publish(slot, this.id, key);
-      ctx.published.add(slot);
-      keys.push([slot, key.toString(16)]);
+      mine.push([slot, ctx.party.revealKey(slot, "deal")]);
     }
-    if (keys.length > 0)
+    if (mine.length > 0) {
+      const proofs = await this.prove(
+        ctx,
+        mine.map(([s]) => s),
+      );
+      // 장부에 올리기와 보내기는 한꺼번에(`reveal` 설명)
+      for (const [slot, key] of mine) {
+        ctx.ledger.publish(slot, this.id, key);
+        ctx.published.add(slot);
+      }
       this.send({
         t: "fp",
         k: "keys",
         deal: ctx.id,
         from: this.id,
         reason: "deal",
-        keys,
-        proofs: await this.prove(
-          ctx,
-          keys.map(([s]) => s),
-        ),
+        keys: mine.map(([slot, key]) => [slot, key.toString(16)]),
+        proofs,
       });
+    }
     this.openMine(ctx);
   }
 

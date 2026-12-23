@@ -1,7 +1,7 @@
-import { DEFAULT_WEBAUTHN_POLICY } from "@game/stardraw-core";
+import { DEFAULT_WEBAUTHN_POLICY, DRAND_RELAYS } from "@game/stardraw-core";
 import { describe, expect, it } from "vitest";
 
-import { originConfig, originProblems } from "./config";
+import { drandUrlsConfig, originConfig, originProblems } from "./config";
 
 /** 환경 변수 대신 넣는 값(process.env를 건드리지 않는다) */
 const from =
@@ -13,6 +13,22 @@ const problemsOf = (values: Record<string, string>) => {
   const { policy, devOrigins } = originConfig(from(values));
   return originProblems(policy, devOrigins);
 };
+
+describe("난수를 묻는 중계", () => {
+  it("설정이 없으면 브라우저 검사와 같은 목록에 묻는다", () => {
+    expect(drandUrlsConfig(from({}))).toEqual([...DRAND_RELAYS]);
+  });
+
+  it("설정이 있으면 적은 차례대로 그 주소에만 묻는다", () => {
+    expect(
+      drandUrlsConfig(
+        from({
+          STARDRAW_DRAND_URLS: "https://api2.drand.sh,https://api.drand.sh",
+        }),
+      ),
+    ).toEqual(["https://api2.drand.sh", "https://api.drand.sh"]);
+  });
+});
 
 describe("운영 시작 검사: 출처", () => {
   it("운영 설정(기본값, 또는 game.byb.kr과 https 출처 하나)은 통과하고, 받는 출처가 공개 검사기의 출처 안에 있다", () => {
