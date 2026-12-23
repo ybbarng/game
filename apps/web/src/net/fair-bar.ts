@@ -1,4 +1,4 @@
-import type { BusyReason } from "@game/fair-play";
+import type { BusyReason, KeyWait } from "@game/fair-play";
 import { create } from "zustand";
 
 import { useChat } from "./chat";
@@ -31,6 +31,8 @@ export interface IncidentNoticeLike {
 
 export interface BusyCoordinator {
   onBusy(listener: (busy: BusyReason | null) => void): () => void;
+  /** 덜 온 카드 열쇠를 기다리는 자리를 알린다. 없는 판도 있다 */
+  readonly keyWait?: KeyWait;
 }
 
 /**
@@ -61,6 +63,8 @@ interface FairBarState {
   /** 자리 이름과 연결이 끊긴 사람 자리(대기실 정보) */
   names: string[];
   offline: number[];
+  /** 판이 카드 열쇠를 기다리는 자리(오래 오지 않을 때만) */
+  lateKeys: number[];
   /** 새 판을 붙일 때: 지난 판의 부정 알림과 섞는 중 표시를 지운다 */
   clearRound(): void;
   /** 혼자 하기·다시 보기·방을 떠날 때: 암호화방 표시를 모두 지운다 */
@@ -86,8 +90,14 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
   voteEnd: null,
   names: [],
   offline: [],
+  lateKeys: [],
   clearRound: () =>
-    set({ incident: null, shuffling: null, shuffleStartedAt: null }),
+    set({
+      incident: null,
+      shuffling: null,
+      shuffleStartedAt: null,
+      lateKeys: [],
+    }),
   reset: () =>
     set({
       incident: null,
@@ -99,6 +109,7 @@ export const useFairBar = create<FairBarState>()((set, get) => ({
       voteEnd: null,
       names: [],
       offline: [],
+      lateKeys: [],
     }),
 }));
 
@@ -149,6 +160,28 @@ export function bindFair(
   }
   useFairBar.setState({ fair: true, endGame, voteEnd });
   coordinator.onBusy((busy) => useFairBar.getState().setShuffling(busy));
+  stopLateKeys();
+  stopLateKeys =
+    coordinator.keyWait?.onChange((lateKeys) =>
+      useFairBar.setState({ lateKeys }),
+    ) ?? (() => {});
+}
+
+/** 앞 게임의 열쇠 기다림을 그만 듣는다 */
+let stopLateKeys: () => void = () => {};
+
+/** 「지호님의 카드 열쇠를 기다리고 있어요.」 끊긴 사람은 따로 알리므로 뺀다. 기다리는 사람이 없으면 null */
+export function lateKeysText(
+  lateKeys: readonly number[],
+  offline: readonly number[],
+  nameOf: (seat: number) => string,
+): string | null {
+  const names = lateKeys
+    .filter((seat) => !offline.includes(seat))
+    .map((seat) => `${nameOf(seat)}님`);
+  return names.length > 0
+    ? `${names.join(", ")}의 카드 열쇠를 기다리고 있어요.`
+    : null;
 }
 
 /** 대기실 정보에서 끝내기 투표(열려 있을 때). 표를 낼 수 있는 사람은 연결된 사람 자리다 */

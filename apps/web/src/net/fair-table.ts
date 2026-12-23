@@ -170,6 +170,8 @@ export interface FairGuestContext<Rules, View, Event> {
   released?: readonly KeyRelease[];
   /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
   onRelease(): void;
+  /** 다른 기기의 열쇠가 덜 와 판이 멈췄다: 방장에게 놓친 것을 다시 청한다 */
+  onKeysMissing(): void;
 }
 
 /** 방이 쓰는 참가자 자리 진행(fair-play 자리 그대로) */

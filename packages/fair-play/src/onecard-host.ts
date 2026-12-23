@@ -900,7 +900,7 @@ export class OnecardGuestSeat<
       case "sproof":
       case "cproof":
       case "handover":
-        this.device.receive(message, from);
+        this.device.receive(message, from, relayed);
         break;
       case "deck":
         if (from === 0) {

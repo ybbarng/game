@@ -196,6 +196,30 @@ export function losesUntilBack(
   };
 }
 
+/**
+ * 이 참가자가 모두에게 보내는 것 가운데 `when`에 맞는 것이 `lost`에게만 닿지 않는다(둘 사이 연결만 잠깐 끊긴 것과 같다).
+ * `count`는 닿지 않은 수
+ */
+export function losesToOne(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  peers: readonly string[],
+  lost: string,
+  when: (message: Record<string, unknown>) => boolean,
+): { count(): number } {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    if (to !== undefined || !when(message as Record<string, unknown>)) {
+      send(message, to);
+      return;
+    }
+    count++;
+    for (const peer of peers) if (peer !== lost) send(message, peer);
+  };
+  return { count: () => count };
+}
+
 /** 방장이 보내는 것 가운데 `when`에 맞는 것이 늦게 닿는다(보낸 차례와 닿는 차례를 바꾼다). `release`를 부르면 그때 닿는다 */
 export function holdsFromHost(
   host: { transport: { send(message: unknown, to?: string): void } },
