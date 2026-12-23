@@ -1,0 +1,102 @@
+/*
+ * 기기 사이 연결(trystero 방)을 `Transport`로 감싼다.
+ *
+ * trystero는 메시지마다 따로 보내, 부른 차례대로 닿는다는 보장이 없다. 16KB를 넘는 것은 상대의 승낙을 받은 뒤 나눠
+ * 보내고 작은 것은 바로 보내므로, 큰 메시지 뒤에 부른 작은 메시지가 먼저 닿는다. 방 코드는 차례대로 닿는다고 믿는다:
+ * 끊겼던 참가자에게 놓친 카드 열쇠 묶음을 보내고 곧바로 더미를 열면, 열쇠보다 더미 요청이 먼저 닿아 정직한 방장이
+ * 더미를 미리 본 것으로 짚인다. 그래서 상대마다 줄을 세워 앞 메시지를 다 보낸 뒤 다음 것을 보낸다(`SendQueue`).
+ */
+import type { Clock } from "@game/fair-play";
+import type { Room } from "@trystero-p2p/core";
+
+import { isClaimWire } from "./claim";
+import { isLatencyMessage } from "./latency";
+import { SendQueue } from "./send-queue";
+import { sdpFingerprint, type Transport } from "./transport";
+
+/** 방이 쓰는 trystero 방의 몫 */
+export type WireRoom = Pick<
+  Room,
+  "makeAction" | "getPeers" | "leave" | "onPeerJoin" | "onPeerLeave"
+>;
+
+/**
+ * 섞기 증명은 따로 줄을 선다. 한 통이 수십 KB라 다 보낼 때까지 뒤를 막으면 그사이 낸 카드와 외침이 늦는다.
+ * 증명은 다른 메시지와 앞뒤가 바뀌어도 되고(받는 쪽이 종류마다 모아 두었다가 맞춘다), 증명끼리는 차례를 지킨다
+ */
+function laneOf(message: unknown): string {
+  return (message as { k?: unknown } | null)?.k === "sproof" ? "proof" : "room";
+}
+
+/**
+ * 줄을 서지 않고 바로 보내는 작은 메시지. 지연을 재는 것은 줄에서 기다린 시간까지 지연으로 잰다. 외침과 그 발표
+ * (`ClaimHub`)는 늦으면 정직한 사람을 짚는다: 참가자는 남의 외침을 직접 받고 몇 초 안에 발표가 없으면 방장이
+ * 빠뜨렸다고 본다. 둘 다 방 메시지보다 먼저 닿아도 된다
+ */
+function isUrgent(message: unknown): boolean {
+  return isLatencyMessage(message) || isClaimWire(message);
+}
+
+export function roomTransport(
+  room: WireRoom,
+  selfId: string,
+  clock: Clock,
+): Transport {
+  const channel = room.makeAction<string>("m");
+  const messageHandlers: ((message: unknown, from: string) => void)[] = [];
+  const joinHandlers: ((peerId: string) => void)[] = [];
+  const leaveHandlers: ((peerId: string) => void)[] = [];
+  const peers = new Set<string>();
+  const queue = new SendQueue({
+    clock,
+    deliver: (data, target, { signal, onProgress }) =>
+      channel.send(data, { target, signal, onProgress }),
+  });
+
+  channel.onMessage = (data, { peerId }) => {
+    let message: unknown;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return;
+    }
+    for (const h of messageHandlers) h(message, peerId);
+  };
+  room.onPeerJoin = (peerId) => {
+    peers.add(peerId);
+    for (const h of joinHandlers) h(peerId);
+  };
+  room.onPeerLeave = (peerId) => {
+    peers.delete(peerId);
+    queue.drop(peerId);
+    for (const h of leaveHandlers) h(peerId);
+  };
+
+  return {
+    selfId,
+    send: (message, to) => {
+      const data = JSON.stringify(message);
+      const targets = to === undefined ? [...peers] : [to];
+      const urgent = isUrgent(message);
+      for (const target of targets)
+        if (urgent) channel.send(data, { target }).catch(() => {});
+        else queue.push(target, laneOf(message), data);
+    },
+    onMessage: (h) => messageHandlers.push(h),
+    onPeerJoin: (h) => joinHandlers.push(h),
+    onPeerLeave: (h) => leaveHandlers.push(h),
+    leave: () => {
+      // 「방을 닫는다」처럼 떠나기 직전에 부른 말이 줄에 남은 채 사라지지 않게 한다.
+      queue.flush();
+      void room.leave();
+    },
+    // 연결 정보(SDP)의 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지 확인한 뒤에야
+    // 데이터를 주고받으므로, 메시지가 오가는 연결이면 이 값이 그 연결의 실제 인증서다.
+    fingerprints: async (peerId) => {
+      const pc = room.getPeers()[peerId];
+      const local = sdpFingerprint(pc?.localDescription?.sdp);
+      const remote = sdpFingerprint(pc?.remoteDescription?.sdp);
+      return local && remote ? { local, remote } : null;
+    },
+  };
+}

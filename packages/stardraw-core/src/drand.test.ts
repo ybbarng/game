@@ -6,6 +6,7 @@ import {
   drandRoundAtOrAfter,
   drandRoundForClose,
   drandTime,
+  fetchQuicknetBeacon,
   QUICKNET,
   verifyQuicknetBeacon,
 } from "./drand";
@@ -42,6 +43,17 @@ describe("drand quicknet", () => {
         signature: new Uint8Array(47),
       }),
     ).toBe(false);
+  });
+
+  it("api가 멈추고 cloudflare가 빈 200 응답을 줘도 다른 중계에서 값을 받는다", async () => {
+    // 2026-12-23 장애 때의 응답
+    const fetchFn = (async (input) => {
+      const { host } = new URL(String(input));
+      if (host === "api.drand.sh") throw new TypeError("fetch failed");
+      if (host === "drand.cloudflare.com") return new Response("");
+      return Response.json(REAL);
+    }) as typeof fetch;
+    expect(await fetchQuicknetBeacon(REAL.round, { fetchFn })).toEqual(beacon);
   });
 
   it("회차와 시각을 서로 바꾼다", () => {
