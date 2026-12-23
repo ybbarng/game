@@ -120,7 +120,7 @@ export function HwatuHud({
         // 단추의 넓힌 누르는 자리(44px)가 잘리지 않게 넘침을 자르지 않는다. 긴 판 정보는 줄임표로 줄인다
         className={cn(
           "absolute flex items-center whitespace-nowrap rounded-xl bg-black/30 text-sm",
-          stacked ? "gap-1.5 px-2 max-[359px]:px-1.5" : "gap-2 px-3",
+          stacked ? "gap-1.5 px-2 max-[359px]:px-1" : "gap-2 px-3",
         )}
         style={at(rect)}
       >
