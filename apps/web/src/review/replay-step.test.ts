@@ -6,54 +6,16 @@ import { heuristicBot } from "@game/mighty-ai";
 import { presetRules } from "@game/mighty-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GameKit, KitBot } from "@/game/kit";
-import { LocalMatch } from "@/game/local-match";
 import { mightyKit } from "@/game/mighty-kit";
 import { useGame } from "@/game/store";
 import { heartsKit } from "@/hearts/kit";
 import { useHearts } from "@/hearts/store";
 
-import type { GameArchive } from "./archive";
 import { replayArchive } from "./replay";
 import { showStep, stepForward } from "./replay-step";
 import type { AnyReplayHost } from "./replay-table";
 import { replayTableFor } from "./replay-tables";
-
-// biome-ignore lint/suspicious/noExplicitAny: 게임마다 형이 달라 틀은 모양만 본다
-type AnyKit = GameKit<any, any, any, any, any, any>;
-
-/** 사람 자리도 컴퓨터가 두게 해 대국 하나를 남긴다(앞 걸음 n개만) */
-function archived(
-  game: string,
-  kit: AnyKit,
-  rules: unknown,
-  seed: number,
-  // biome-ignore lint/suspicious/noExplicitAny: 게임마다 형이 다르다
-  bot: KitBot<any, any>,
-  steps: number,
-): GameArchive {
-  const match = new LocalMatch({ kit, rules, seed, bot });
-  for (let i = 0; i < steps; i++) {
-    const view = match.current() as { decision: unknown };
-    if (!view.decision) break;
-    match.submit(bot.decide(view, { seed: i }));
-  }
-  const saved = match.save();
-  return {
-    id: `solo:${seed}`,
-    game,
-    mode: "solo",
-    startedAt: 0,
-    updatedAt: 0,
-    rules: saved.rules,
-    seed: saved.seed,
-    log: saved.log,
-    seat: 0,
-    seatNames: null,
-    rounds: 0,
-    over: false,
-  };
-}
+import { type AnyGameKit, soloArchive } from "./solo-archive-fixture";
 
 /** 연달아 넘길 걸음 수. 두 게임 모두 첫 턴이 끝나는 걸음(trickWon)을 지나도록 넉넉히 */
 const STEPS = 40;
@@ -62,27 +24,27 @@ const CASES = [
   {
     game: "mighty",
     archive: () =>
-      archived(
-        "mighty",
-        mightyKit as AnyKit,
-        presetRules("standard5"),
-        41,
-        heuristicBot,
-        STEPS + 5,
-      ),
+      soloArchive({
+        game: "mighty",
+        kit: mightyKit as AnyGameKit,
+        rules: presetRules("standard5"),
+        seed: 41,
+        bot: heuristicBot,
+        steps: STEPS + 5,
+      }),
     shown: () => useGame.getState(),
   },
   {
     game: "hearts",
     archive: () =>
-      archived(
-        "hearts",
-        heartsKit as AnyKit,
-        { ...WINDOWS_RULES, endScore: 30 },
-        3,
-        heartsNormalBot,
-        STEPS + 5,
-      ),
+      soloArchive({
+        game: "hearts",
+        kit: heartsKit as AnyGameKit,
+        rules: { ...WINDOWS_RULES, endScore: 30 },
+        seed: 3,
+        bot: heartsNormalBot,
+        steps: STEPS + 5,
+      }),
     shown: () => useHearts.getState(),
   },
 ] as const;
