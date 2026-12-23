@@ -5,8 +5,11 @@ import { create } from "zustand";
  * 방 화면(`RoomScreen`)이 방에 들어갈 때 채우고, 방을 떠나면(`endRoomSession`) 지운다
  */
 interface RematchState {
-  /** 지금 들어가 있는 온라인 방에서 내 역할. 방 밖(혼자 하기·다시 보기)이면 null */
-  role: "host" | "guest" | null;
+  /**
+   * 지금 들어가 있는 온라인 방에서 내 역할. 방 밖(혼자 하기·다시 보기)이면 null. `left`는 연결이 막힌 사이 나를 두고 새
+   * 게임이 시작된 참가자다
+   */
+  role: "host" | "guest" | "left" | null;
   /** 방장: 지금은 한 판 더를 시작할 수 없다(친구가 들어와야 하는 게임인데 친구가 나갔다) */
   blocked: boolean;
   /** 방장: 한 판 더를 시작하는 중(참가자 약속을 모으고 새로 섞는 동안) */
