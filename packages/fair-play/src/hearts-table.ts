@@ -37,7 +37,7 @@ import {
 } from "./hearts";
 import type { FairControl } from "./messages";
 import type { PartySnapshot } from "./protocol";
-import { QuitViews } from "./quit-views";
+import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
 
 /*
@@ -701,7 +701,11 @@ export class HeartsGuestSeat {
       broadcast: (message: FairWire | FairControl) => void;
       sendTo: (message: FairWire, device: number) => void;
       onIncident: (incident: Incident) => void;
-      onSnapshot: (view: PlayerView, events: GameEvent[]) => void;
+      onSnapshot: (
+        view: PlayerView,
+        events: GameEvent[],
+        late?: LateView<PlayerView>,
+      ) => void;
       onVerify: (deal: number, log: HeartsLogged[]) => void;
       restore?: Record<number, PartySnapshot>;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -792,16 +796,18 @@ export class HeartsGuestSeat {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
       const round = next.view.roundNumber;
-      const cards = seatCards(this.coordinator, this.device, round);
+      const cards = () => seatCards(this.coordinator, this.device, round);
+      const open = () => revealHeartsView(next.view, cards());
+      const opened = open();
       const real =
-        revealHeartsView(next.view, cards) ??
+        opened ??
         (this.quit.mayHide(round)
-          ? hideUnopenedHearts(next.view, cards)
+          ? hideUnopenedHearts(next.view, cards())
           : null);
       if (!real) return;
       this.queue.shift();
       if (real.phase === "play") this.coordinator.handoverDone();
-      this.options.onSnapshot(real, next.events);
+      this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }
 

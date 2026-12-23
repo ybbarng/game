@@ -23,7 +23,7 @@ import { FairDevice, type FairWire, type GroupName } from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
-import { QuitViews } from "./quit-views";
+import { type LateView, QuitViews } from "./quit-views";
 import type { SeededTestRandom } from "./test-random";
 
 /*
@@ -43,7 +43,11 @@ export interface GuestSeatOptions {
   broadcast: (message: FairWire | FairControl) => void;
   onIncident: (incident: Incident) => void;
   /** 화면을 내 카드로 바꿔 넘긴다 */
-  onSnapshot: (view: PlayerView, events: GameEvent[]) => void;
+  onSnapshot: (
+    view: PlayerView,
+    events: GameEvent[],
+    late?: LateView<PlayerView>,
+  ) => void;
   /** 판의 모든 카드가 열리고 기록이 왔다: 다시 계산해 검증할 때 */
   onVerify: (deal: number, log: FairLogged[]) => void;
   /** 새로고침 전에 남겨 둔 열쇠 */
@@ -189,13 +193,17 @@ export class FairGuestSeat {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: PlayerView; events: GameEvent[] };
       const round = next.view.roundNumber;
-      const cards = seatCards(this.coordinator, this.device, round);
+      const cards = () => seatCards(this.coordinator, this.device, round);
+      const open = () => revealSeatView(next.view, cards());
+      const opened = open();
       const real =
-        revealSeatView(next.view, cards) ??
-        (this.quit.mayHide(round) ? hideUnopenedSeat(next.view, cards) : null);
+        opened ??
+        (this.quit.mayHide(round)
+          ? hideUnopenedSeat(next.view, cards())
+          : null);
       if (!real) return;
       this.queue.shift();
-      this.options.onSnapshot(real, next.events);
+      this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }
 

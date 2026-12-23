@@ -2,6 +2,7 @@ import { createRng } from "@game/core";
 import type {
   FairLogged,
   Incident,
+  LateView,
   PartySnapshot,
   SeededTestRandom,
 } from "@game/fair-play";
@@ -93,11 +94,28 @@ export class RemoteMatch<
     private readonly offTurn?: (view: View, action: ActionT) => boolean,
     /** 첫 화면과 함께 온 기록 속 내 행동 수 */
     firstMine?: number,
+    firstLate?: LateView<View>,
   ) {
     this.last = first.view;
     this.mine = firstMine ?? null;
-    this.seen.push(JSON.stringify(first.view));
+    this.see(first.view, firstLate);
     this.pending.push(first);
+  }
+
+  /** 못 연 카드를 빼고 받은 화면(`seen`의 자리)과, 그 뒤에 카드가 다 열렸으면 다시 만드는 함수 */
+  private readonly late = new Map<number, LateView<View>>();
+
+  private see(view: View, late?: LateView<View>): void {
+    if (late) this.late.set(this.seen.length, late);
+    this.seen.push(JSON.stringify(view));
+  }
+
+  /** 암호화방 검증에 쓸 받은 화면: 가리고 받은 화면은 이제 열린 카드로 채운다(아직 못 열었으면 받은 그대로) */
+  seenOpened(): string[] {
+    return this.seen.map((view, i) => {
+      const opened = this.late.get(i)?.() ?? null;
+      return opened ? JSON.stringify(opened) : view;
+    });
   }
 
   current(): View {
@@ -179,7 +197,11 @@ export class RemoteMatch<
   private resent = false;
 
   /** 화면을 받는다. `mine`은 이 화면과 함께 온 기록 속 내 행동 수(방장이 알려 주지 않으면 없다) */
-  receive(snapshot: Snapshot<View, Event>, mine?: number): void {
+  receive(
+    snapshot: Snapshot<View, Event>,
+    mine?: number,
+    late?: LateView<View>,
+  ): void {
     if (typeof mine === "number") this.mine = mine;
     if (this.resent) this.resent = false;
     else if (this.undelivered) {
@@ -201,7 +223,7 @@ export class RemoteMatch<
       this.expectMine = null;
     }
     this.last = snapshot.view;
-    this.seen.push(JSON.stringify(snapshot.view));
+    this.see(snapshot.view, late);
     if (this.listeners.size === 0) this.pending.push(snapshot);
     for (const l of this.listeners) l(snapshot);
   }
@@ -740,8 +762,8 @@ export class GuestRoom<
         ? { testRandom: this.testRandom.child(`g${gen}`) }
         : {}),
     };
-    const deliver = (view: View, events: Event[]) => {
-      if (live()) this.deliver({ view, events });
+    const deliver = (view: View, events: Event[], late?: LateView<View>) => {
+      if (live()) this.deliver({ view, events }, late);
     };
     const verify = (deal: number, log: unknown) => {
       if (live()) void this.verifyRound(deal, log as FairLogged[]);
@@ -844,13 +866,16 @@ export class GuestRoom<
   private readonly mineQueue: (number | undefined)[] = [];
 
   /** 화면을 대국에 넘긴다(첫 화면이면 대국을 만든다) */
-  private deliver(snapshot: Snapshot<View, Event>): void {
+  private deliver(
+    snapshot: Snapshot<View, Event>,
+    late?: LateView<View>,
+  ): void {
     if (this.seat === null) return;
     const mine = this.mineQueue.shift();
     this.claims?.observe(snapshot.view);
     this.arrivals.record();
     if (this.match) {
-      this.match.receive(snapshot, mine);
+      this.match.receive(snapshot, mine, late);
       return;
     }
     this.match = new RemoteMatch<View, ActionT, Event>(
@@ -869,6 +894,7 @@ export class GuestRoom<
         ? (view, action) => this.kit.offTurn?.(view, action) ?? false
         : undefined,
       mine,
+      late,
     );
     this.match.sent.push(...this.restoredSent);
     const round = (snapshot.view as { roundNumber?: unknown }).roundNumber;
@@ -943,7 +969,7 @@ export class GuestRoom<
       bot: bot as never,
       unchecked,
       sent: this.match.sent,
-      seen: this.match.seen,
+      seen: this.match.seenOpened(),
       // 새로고침해 판 중간에 다시 들어왔으면 그 판은 처음부터 지켜보지 않았다.
       watchedFrom:
         this.firstRound === null

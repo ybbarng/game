@@ -20,7 +20,7 @@ import {
   onecardReshuffleMessage,
 } from "./onecard-table";
 import type { PartySnapshot } from "./protocol";
-import { hideUnopenedHands, QuitViews } from "./quit-views";
+import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens } from "./slot-token";
 import type { SeededTestRandom } from "./test-random";
 
@@ -685,7 +685,7 @@ export class OnecardGuestSeat<
       group: GroupName;
       broadcast: (message: FairWire | FairControl) => void;
       onIncident: (incident: Incident) => void;
-      onSnapshot: (view: View, events: Event[]) => void;
+      onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: OnecardLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -741,11 +741,17 @@ export class OnecardGuestSeat<
   private flush(): void {
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
-      const real = this.reveal(next.view, this.seat, this.quit.mayHide(ROUND));
+      const open = () => this.reveal(next.view, this.seat, false);
+      const opened = open();
+      const real =
+        opened ??
+        (this.quit.mayHide(ROUND)
+          ? this.reveal(next.view, this.seat, true)
+          : null);
       if (!real) return;
       this.queue.shift();
       this.lastReal = real;
-      this.options.onSnapshot(real, next.events);
+      this.options.onSnapshot(real, next.events, opened ? undefined : open);
     }
   }
 

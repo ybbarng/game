@@ -7,7 +7,7 @@ import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl } from "./messages";
 import { nothingOpened } from "./nothing-opened";
 import type { PartySnapshot } from "./protocol";
-import { hideUnopenedHands, QuitViews } from "./quit-views";
+import { hideUnopenedHands, type LateView, QuitViews } from "./quit-views";
 import { slotOfToken, swapTokens, tokenOf } from "./slot-token";
 import { reportShuffleTamper } from "./tamper";
 import type { SeededTestRandom } from "./test-random";
@@ -1134,7 +1134,7 @@ export class HwatuGuestSeat<
       group: GroupName;
       broadcast: (message: FairWire | FairControl) => void;
       onIncident: (incident: Incident) => void;
-      onSnapshot: (view: View, events: Event[]) => void;
+      onSnapshot: (view: View, events: Event[], late?: LateView<View>) => void;
       onVerify: (round: number, log: HwatuLogged<Action>[]) => void;
       restore?: Record<number, PartySnapshot>;
       /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
@@ -1279,18 +1279,24 @@ export class HwatuGuestSeat<
     while (this.queue.length > 0) {
       const next = this.queue[0] as { view: View; events: Event[] };
       const round = next.view.roundNumber;
-      const swapped = swapTokens(next.view, this.coordinator.knownCards(round));
-      const view =
-        swapped.missing === 0
-          ? swapped.value
-          : this.quit.mayHide(round)
-            ? hideUnopenedHands(swapped.value, this.seat)
-            : null;
+      const swap = () =>
+        swapTokens(next.view, this.coordinator.knownCards(round));
+      const swapped = swap();
+      const hidden = swapped.missing > 0;
+      const view = !hidden
+        ? swapped.value
+        : this.quit.mayHide(round)
+          ? hideUnopenedHands(swapped.value, this.seat)
+          : null;
       if (!view) return;
       this.queue.shift();
       const real = this.spec.refreshView(view);
       this.lastReal = real;
-      this.options.onSnapshot(real, next.events);
+      const late = () => {
+        const again = swap();
+        return again.missing === 0 ? this.spec.refreshView(again.value) : null;
+      };
+      this.options.onSnapshot(real, next.events, hidden ? late : undefined);
     }
   }
 
