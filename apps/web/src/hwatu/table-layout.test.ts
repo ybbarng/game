@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 import { cardHeight, HWATU_SHAPE } from "@/components/card-fx/kind";
 import { fanSlot, type Rect, rectsOverlap } from "@/layout/compute-layout";
 
-import { endBoxRect, handStepFor, hwatuLayout, rowStep } from "./table-layout";
+import {
+  endBoxRect,
+  handStepFor,
+  hwatuLayout,
+  pilesBeside,
+  rowStep,
+} from "./table-layout";
 
 describe("나이롱뽕 자리 판의 카드 줄", () => {
   // 안쪽 폭과 카드 폭: 넷이 하는 320px·390px·412px 휴대폰
@@ -30,7 +36,7 @@ describe("나이롱뽕 자리 판의 카드 줄", () => {
 });
 
 describe("작은 휴대폰의 판 끝 결과 상자", () => {
-  // 나이롱뽕 넷(320×568 판 높이 157px), 맞고(740×360 판 높이 30px)
+  // 나이롱뽕 넷(320×568 판 높이 157px), 맞고(740×360 판 높이 113px)
   const nyrong = hwatuLayout(320, 568, 4, 6, { compact: true });
   const matgo = hwatuLayout(740, 360, 2, 10, { compact: false });
 
@@ -114,6 +120,60 @@ describe("작은 휴대폰의 민화투 네 명 판", () => {
   it("바닥이 넉넉한 휴대폰에서는 양옆 자리를 올리지 않는다", () => {
     const layout = hwatuLayout(390, 844, 4, 5);
     expect(layout.seats[1]?.plate.y).toBeGreaterThan(layout.table.y + 50);
+  });
+});
+
+describe("눕힌 휴대폰의 고스톱·민화투 판", () => {
+  it.each(
+    [
+      [667, 375],
+      [740, 360],
+      [844, 390],
+    ].flatMap(([w, h]) =>
+      [
+        [2, 10],
+        [3, 7],
+        [4, 5],
+      ].map(([players, hand]) => [w, h, players, hand] as number[]),
+    ) as [number, number, number, number][],
+  )(
+    "%i×%i %i명(손패 %i장): 바닥이 화면 폭을 다 쓰고 카드 한 줄과 글 두 줄이 든다",
+    (w, h, players, hand) => {
+      const layout = hwatuLayout(w, h, players, hand);
+      expect(layout.center.w).toBe(layout.table.w);
+      // 아래 52px는 글 두 줄 자리(`hwatuLayout`의 바닥 카드 크기 셈과 같다)
+      expect(layout.center.h).toBeGreaterThanOrEqual(
+        cardHeight(HWATU_SHAPE, layout.floor) + 52,
+      );
+      const plates = layout.seats.slice(1).map((s) => s.plate);
+      for (const [i, a] of plates.entries())
+        for (const b of [
+          ...plates.slice(i + 1),
+          layout.center,
+          layout.myPlate,
+          layout.actions as Rect,
+        ])
+          expect(rectsOverlap(a, b)).toBe(false);
+    },
+  );
+});
+
+describe("더미와 고를 카드", () => {
+  it.each([
+    [320, 568, true],
+    [360, 640, true],
+    [390, 844, false],
+    [1280, 720, false],
+  ])("고스톱 세 명 %i×%i: 나란히 놓기 %s", (w, h, beside) => {
+    expect(pilesBeside(hwatuLayout(w, h, 3, 7))).toBe(beside);
+  });
+});
+
+describe("가장 작은 휴대폰의 두 명 판", () => {
+  it("320×568: 손패 열 장을 한 줄로 잡아 바닥이 180px 이상이다", () => {
+    const layout = hwatuLayout(320, 568, 2, 10);
+    expect(layout.hand.rows).toBe(1);
+    expect(layout.center.h).toBeGreaterThanOrEqual(180);
   });
 });
 

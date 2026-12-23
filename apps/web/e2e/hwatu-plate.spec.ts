@@ -1,6 +1,8 @@
 import { textWidth } from "../src/hwatu/plate-plan";
+import { hwatuLayout, pilesBeside } from "../src/hwatu/table-layout";
 import { prepareFast, TEST_SPEED } from "./fast";
 import { openScene, type Scene } from "./hwatu-scene";
+import { resizeTable } from "./resize";
 import { expect, type Locator, type Page, test } from "./test";
 import { lineSlack } from "./word-wrap";
 
@@ -141,10 +143,7 @@ for (const { what, scene, see } of GOSTOP)
       const plates = page.getByRole("region", { name: /자리$/ });
       await expect(plates.filter({ hasText: see }).first()).toBeVisible();
       for (const [width, height] of SIZES) {
-        await page.setViewportSize({ width, height });
-        await expect
-          .poll(async () => (await page.locator("main").boundingBox())?.width)
-          .toBe(width);
+        await resizeTable(page, width, height);
         for (const plate of await plates.all()) {
           const at = `${width}×${height} ${await plate.innerText()}`;
           await expect.poll(() => plateProblems(plate), at).toEqual([]);
@@ -172,10 +171,7 @@ for (const { players, scene, yaks, see } of [
       const plates = page.getByRole("region", { name: /자리$|내 먹은 패/ });
       await expect(plates.filter({ hasText: see })).toBeVisible();
       for (const [width, height] of SIZES) {
-        await page.setViewportSize({ width, height });
-        await expect
-          .poll(async () => (await page.locator("main").boundingBox())?.width)
-          .toBe(width);
+        await resizeTable(page, width, height);
         for (const plate of await plates.all()) {
           const at = `${width}×${height} ${await plate.innerText()}`;
           await expect.poll(() => plateProblems(plate), at).toEqual([]);
@@ -188,16 +184,9 @@ for (const { players, scene, yaks, see } of [
     },
   );
 
-/** 바닥에 같은 달이 둘이라 뒤집은 패로 무엇을 먹을지 내가 고르는 장면 */
-const FLIPPED = [
-  { players: 2, scene: { seed: 13, moves: 5 } },
-  { players: 3, scene: { seed: 4, moves: 6 } },
-  { players: 4, scene: { seed: 19, moves: 6 } },
-];
-
-/** 가운데 판에서 더미·뒤집은 패, 상대 손패 뒷면, 판 아래 두 줄 글이 서로 겹친 것. `floor`면 바닥 카드도 본다 */
-const pileProblems = (board: Locator, floor: boolean) =>
-  board.evaluate((el, floor) => {
+/** 가운데 판에서 더미·뒤집은 패·뻑 글, 바닥 카드, 상대 손패 뒷면, 판 아래 두 줄 글이 서로 겹친 것 */
+const pileProblems = (board: Locator) =>
+  board.evaluate((el) => {
     type Box = { name: string; r: DOMRect };
     const boxes = (kind: string, root: ParentNode, selector: string): Box[] =>
       [...root.querySelectorAll<HTMLElement>(selector)].map((e) => ({
@@ -212,63 +201,147 @@ const pileProblems = (board: Locator, floor: boolean) =>
     const deck = el.querySelector('[aria-label^="더미"]') as Element;
     const flipped = [...el.querySelectorAll("[data-card]")].find(
       (e) => !e.closest('[aria-label="바닥"]'),
-    )?.parentElement as Element;
+    )?.parentElement;
     const piles: Box[] = [
       { name: "더미", r: deck.getBoundingClientRect() },
-      { name: "뒤집은 패", r: flipped.getBoundingClientRect() },
+      ...(flipped
+        ? [{ name: "뒤집은 패", r: flipped.getBoundingClientRect() }]
+        : []),
+      ...boxes("뻑", el, "[data-ppuk]"),
     ];
     const lines = [
       text("앞 걸음", el.querySelector("p[aria-live]") as Element),
       text("상태 줄", el.querySelector("[role=status]") as Element),
     ];
     const fans = boxes("뒷면", document, "[data-fan] > span");
-    const cards = floor
-      ? boxes("바닥", el, '[aria-label="바닥"] [data-card]')
-      : [];
+    const cards = boxes("바닥", el, '[aria-label="바닥"] [data-card]');
     const over = (a: Box, b: Box) =>
       Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 &&
       Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1;
     const problems: string[] = [];
-    if (over(piles[0] as Box, piles[1] as Box)) problems.push("더미·뒤집은 패");
+    for (const [i, a] of piles.entries())
+      for (const b of piles.slice(i + 1))
+        if (over(a, b)) problems.push(`${a.name}·${b.name}`);
     for (const a of [...piles, ...cards])
       for (const b of [...lines, ...fans])
         if (over(a, b)) problems.push(`${a.name}·${b.name}`);
     return problems;
-  }, floor);
+  });
 
-for (const { players, scene } of FLIPPED)
+/** 화투 판을 재는 작은 화면: 세로로 좁은 것과 눕힌 휴대폰 */
+const BOARD_SIZES = [
+  ...SIZES,
+  [360, 640],
+  [375, 667],
+  [667, 375],
+  [844, 390],
+  [932, 430],
+] as const;
+
+/** 처음 손패 장수(`hwatuLayout`의 `handMax`) */
+const HAND = { 2: 10, 3: 7, 4: 5 } as const;
+
+/** 가운데 판에 놓을 것이 많은 내 차례 장면. `see`는 판에 보여야 하는 글, `months`는 바닥 묶음 수 */
+const BOARDS: {
+  what: string;
+  game: "gostop" | "minhwatu";
+  players: keyof typeof HAND;
+  scene: Scene;
+  see?: string[];
+  months?: number;
+}[] = [
+  ...(
+    [
+      ["gostop", 2, { seed: 881, moves: 5 }],
+      ["gostop", 3, { seed: 779, moves: 4 }],
+      ["minhwatu", 2, { seed: 436, moves: 4 }],
+      ["minhwatu", 3, { seed: 4089, moves: 12 }],
+      ["minhwatu", 4, { seed: 480, moves: 7 }],
+    ] as const
+  ).map(([game, players, scene]) => ({
+    what: "바닥이 열두 묶음으로 가득 찬",
+    game,
+    players,
+    scene,
+    months: 12,
+  })),
+  // 바닥에 같은 달이 둘이라 뒤집은 패로 무엇을 먹을지 내가 고른다
+  ...(
+    [
+      [2, { seed: 13, moves: 5 }],
+      [3, { seed: 4, moves: 6 }],
+      [4, { seed: 19, moves: 6 }],
+    ] as const
+  ).map(([players, scene]) => ({
+    what: "뒤집은 패를 고르는",
+    game: "minhwatu" as const,
+    players,
+    scene,
+    see: ["뒤집은 패"],
+  })),
+  {
+    what: "뻑이 둘일 때 먹을 카드를 고르는",
+    game: "gostop",
+    players: 2,
+    scene: { seed: 597, moves: 9 },
+    see: ["뻑: "],
+  },
+  {
+    what: "뻑이 둘일 때 먹을 카드를 고르는",
+    game: "gostop",
+    players: 3,
+    scene: { seed: 1255, moves: 6 },
+    see: ["뻑: "],
+  },
+];
+
+for (const { what, game, players, scene, see = [], months } of BOARDS) {
+  const name = game === "gostop" ? "고스톱" : "민화투";
   test(
-    `민화투 ${players}명: 뒤집은 패를 고를 때 더미와 뒤집은 패가 상대 손패나 판 아래 글과 겹치지 않는다`,
+    `${name} ${players}명: ${what} 장면에서 가운데 판의 카드와 글이 서로 겹치지 않는다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
-      await open(page, "minhwatu", /나홀로 민화투/, players);
-      await openScene(page, "minhwatu", scene);
+      await open(page, game, new RegExp(`나홀로 ${name}`), players);
+      await openScene(page, game, scene);
       const board = page.getByRole("region", { name: "판", exact: true });
-      await expect(board).toContainText("뒤집은 패");
-      for (const [width, height] of [...SIZES, [360, 640]] as const) {
-        await page.setViewportSize({ width, height });
-        await expect
-          .poll(async () => (await page.locator("main").boundingBox())?.width)
-          .toBe(width);
-        await expect
-          .poll(
-            () => pileProblems(board, players === 4 && width < height),
-            `${width}×${height}`,
-          )
-          .toEqual([]);
+      if (months)
+        await expect(board.locator("[data-month]")).toHaveCount(months);
+      for (const text of see) await expect(board).toContainText(text);
+      for (const [width, height] of BOARD_SIZES) {
+        const at = `${width}×${height}`;
+        await resizeTable(page, width, height);
+        // 앞 크기의 배치를 재고 있지 않은지: 기다리지 않고 잰 판이 이 크기의 배치와 같다
+        const layout = hwatuLayout(width, height, players, HAND[players]);
+        const rect = await board.boundingBox();
+        expect(rect?.width, at).toBeCloseTo(layout.center.w, 0);
+        expect(rect?.height, at).toBeCloseTo(layout.center.h, 0);
+        await expect.poll(() => pileProblems(board), at).toEqual([]);
+        for (const text of see) await expect(board).toContainText(text);
         // 두 줄이 되면 앞 걸음 글을 카드 쪽으로 밀어 올린다. 글꼴이 넓은 기기에서도 한 줄이게 여유를 본다
-        const status = board.getByRole("status");
         expect(
-          await lineSlack(status, status.locator("../..")),
-          `${width}×${height}`,
+          await lineSlack(
+            board.getByRole("status"),
+            board.locator("p[aria-live]").locator(".."),
+          ),
+          `${at} 상태 줄`,
         ).toBeGreaterThan(0.15);
+        if (pilesBeside(layout)) {
+          const deck = board.getByRole("img", { name: /^더미/ });
+          expect(
+            await lineSlack(deck.getByText(/장$/), deck),
+            `${at} 남은 장수`,
+          ).toBeGreaterThan(0.15);
+        }
         await page.screenshot({
           animations: "disabled",
-          path: info.outputPath(`minhwatu-flip-${players}-${width}.png`),
+          path: info.outputPath(
+            `board-${game}-${players}-${scene.seed}-${width}.png`,
+          ),
         });
       }
     },
   );
+}
 
 test("민화투: 내 자리 판은 약 셋이 붙어도 이름과 같은 줄에 둔다", {
   tag: "@only-phone-portrait",
@@ -278,7 +351,7 @@ test("민화투: 내 자리 판은 약 셋이 붙어도 이름과 같은 줄에 
   const mine = page.getByRole("region", { name: "내 먹은 패" });
   await expect(mine).toContainText("비약");
   for (const width of [360, 390]) {
-    await page.setViewportSize({ width, height: 800 });
+    await resizeTable(page, width, 800);
     await expect.poll(() => oneLine(mine), `${width}px`).toBe(true);
     expect(await plateProblems(mine)).toEqual([]);
   }
