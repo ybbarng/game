@@ -17,6 +17,23 @@ export interface MissionProps {
   failText: string;
   onNext: () => void;
   onRetry: () => void;
+  /** 띠를 다른 자리로 옮겨 다시 만드는 게임(화투)이 띠 밖에 두는 상태(`useBarMission`). 없으면 띠가 갖는다 */
+  strip?: MissionStripState;
+}
+
+/** 띠의 상태: 힌트를 펼쳤는지, 결과 창을 접고 판을 보는지 */
+export interface MissionStripState {
+  showHint: boolean;
+  setShowHint: (show: boolean) => void;
+  peek: boolean;
+  setPeek: (peek: boolean) => void;
+}
+
+export function useMissionStrip(): MissionStripState {
+  const [showHint, setShowHint] = useState(false);
+  // 성공 안내를 잠시 접고 뒤에 깔린 판 결과를 볼 수 있다.
+  const [peek, setPeek] = useState(false);
+  return { showHint, setShowHint, peek, setPeek };
 }
 
 /** 띠 자리로 비울 높이를 알리는 CSS 변수(띠를 둔 부모에 붙는다) */
@@ -44,9 +61,8 @@ export function MissionOverlay({
   /** 띠를 띄우지 않고 위 막대 안에 줄지어 둔다(화투의 낮은 가로 화면). 작은 글 두 줄까지 든다 */
   inline?: boolean;
 }) {
-  const [showHint, setShowHint] = useState(false);
-  // 성공 안내를 잠시 접고 뒤에 깔린 판 결과를 볼 수 있다.
-  const [peek, setPeek] = useState(false);
+  const own = useMissionStrip();
+  const { showHint, setShowHint, peek, setPeek } = mission.strip ?? own;
   const { status } = mission;
   const strip = useRef<HTMLDivElement>(null);
   // 띠를 화면 위에 띄우는 게임은 띠 자리를 비워 둔다. 목표 글이 길어 띠가 높아지면 그만큼 더 비우게
@@ -97,7 +113,7 @@ export function MissionOverlay({
         </p>
         <button
           type="button"
-          onClick={() => setShowHint((v) => !v)}
+          onClick={() => setShowHint(!showHint)}
           className="shrink-0 rounded-lg bg-white/10 px-2 py-0.5 text-xs hover:bg-white/20"
         >
           {showHint ? "목표" : "힌트"}

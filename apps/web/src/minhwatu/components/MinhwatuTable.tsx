@@ -361,7 +361,7 @@ export function MinhwatuTable({
     <HwatuStage
       game="minhwatu"
       background={MINHWATU_BG}
-      mission={barMission ? undefined : mission}
+      mission={barMission.above}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -379,7 +379,7 @@ export function MinhwatuTable({
     stage.height,
     n,
     Math.max(DEAL_SIZES[n as PlayerCount]?.hand ?? 7, view.hand.length),
-    { missionBar: barMission !== undefined },
+    { missionBar: barMission.bar !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·바닥 고르기를 닫는다(두 번 내기 방지)
   const decision = sent.waiting ? null : view.decision;
@@ -581,7 +581,7 @@ export function MinhwatuTable({
         stacked={layout.orientation === "portrait"}
         title="← 민화투"
         onExit={onExit}
-        mission={barMission}
+        mission={barMission.bar}
         online={online}
         mySeat={me}
         settings={
@@ -747,11 +747,11 @@ export function MinhwatuTable({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <HwatuActions rect={layout.actions}>
+        <HwatuActions rect={layout.actions} packed={layout.packedActions}>
           {hint && (
             <p className="w-full break-keep text-center text-amber-200 text-xs">
               추천: {cardOf(hint).name}
-              <span className="group-data-narrow/act:hidden">
+              <span className="@max-[170px]/act:hidden">
                 (바닥에 짝이 있어요)
               </span>
             </p>

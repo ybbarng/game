@@ -119,30 +119,44 @@ async function open(
   await page.getByRole("button", { name: start }).click();
 }
 
-const GOSTOP: { what: string; scene: Scene; see: string }[] = [
+const GOSTOP: {
+  what: string;
+  players: 2 | 3;
+  scene: Scene;
+  see: string;
+}[] = [
   {
+    what: "맞고에서 내게 4고·흔들·뻑이 모두 붙고 먹은 패가 서른일곱 장",
+    players: 2,
+    scene: { seed: 716140, moves: 24 },
+    see: "4고",
+  },
+  {
+    players: 3,
     what: "2고·흔들·뻑이 모두 붙고 먹은 패가 열아홉 장",
     scene: { seed: 414692, moves: 18 },
     see: "뻑 1",
   },
   {
     what: "두 번 흔들어 넉 장을 펴 보인",
+    players: 3,
     scene: { seed: 20371, moves: 8 },
     see: "흔들 2",
   },
   {
     what: "광 없이 다섯 장, 피만 넉 장을 먹은",
+    players: 3,
     scene: { seed: 4697, moves: 7 },
     see: "피",
   },
 ];
 
-for (const { what, scene, see } of GOSTOP)
+for (const { what, players, scene, see } of GOSTOP)
   test(
     `고스톱: ${what} 자리 판의 글과 카드가 판 안에 있고 서로 가리지 않는다`,
     { tag: "@only-phone-portrait" },
     async ({ page }, info) => {
-      await open(page, "gostop", /나홀로 고스톱/, 3);
+      await open(page, "gostop", /나홀로 고스톱/, players);
       await openScene(page, "gostop", scene);
       const plates = page.getByRole("region", { name: /자리$/ });
       await expect(plates.filter({ hasText: see }).first()).toBeVisible();
@@ -316,13 +330,22 @@ test("민화투: 내 자리 판은 약 셋이 붙어도 이름과 같은 줄에 
   }
 });
 
-test("나이롱뽕: 넷이 하는 가장 좁은 휴대폰에서 자리 판의 글이 판 안에 있고 서로 가리지 않는다", {
-  tag: "@only-phone-portrait",
-}, async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await open(page, "nyrongppong", /나홀로 나이롱뽕/, 4);
-  const plates = page.getByRole("region", { name: /자리$/ });
-  await expect(plates.filter({ hasText: "선" }).first()).toBeVisible();
-  for (const plate of await plates.all())
-    await expect.poll(() => plateProblems(plate)).toEqual([]);
-});
+for (const { players, scene } of [
+  { players: 4, scene: { seed: 9, moves: 35 } },
+  { players: 5, scene: { seed: 15, moves: 17 } },
+])
+  test(`나이롱뽕 ${players}명: 뽕한 사람이 있는 자리 판의 글이 판 안에 있고 서로 가리지 않는다`, {
+    tag: "@only-phone-portrait",
+  }, async ({ page }) => {
+    await open(page, "nyrongppong", /나홀로 나이롱뽕/, players);
+    await openScene(page, "nyrongppong", scene);
+    const plates = page.getByRole("region", { name: /자리$/ });
+    await expect(plates).toHaveCount(players);
+    for (const [width, height] of [...SIZES, [600, 320]] as const) {
+      await resizeTable(page, width, height);
+      for (const plate of await plates.all()) {
+        const at = `${width}×${height} ${await plate.innerText()}`;
+        await expect.poll(() => plateProblems(plate), at).toEqual([]);
+      }
+    }
+  });

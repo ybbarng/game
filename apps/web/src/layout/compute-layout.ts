@@ -314,15 +314,40 @@ export function computeLayout(input: LayoutInput): Layout {
       });
     const placed = place(seats);
     const short = (input.minFloorH ?? 0) - placed.center.h;
-    if (short <= 0) return placed;
+    const tops = seats.slice(1).filter((s) => s.plate.y <= table.y + 0.5);
+    // 두세 명은 모두 위 끝에 앉아 올릴 판이 없다
+    if (short <= 0 || tops.length === seats.length - 1) return placed;
+    /** 가로 화면에서 모든 자리 판을 한 줄에 고르게 놓을 때 왼쪽에서 `i`번째 판의 x */
+    const inRow = (i: number) =>
+      table.x + (i * (table.w - plate.w)) / (playerCount - 2);
     const raised = seats.map((s) => {
-      // 세로 화면은 모자란 만큼만 올려 바닥을 높인다. 가로 화면은 맞은편과 나란히 놓아 바닥이 화면 폭을 다 쓰게 한다
-      const room = s.plate.y - table.y;
-      const up = s.offset === 0 ? 0 : portrait ? Math.min(short, room) : room;
+      if (s.offset === 0) return s;
+      // 세로 화면은 모자란 만큼만 올려 바닥을 높인다. 위에 앉은 사람과 좌우로 겹치면 그 사람 손패 뒷면 아래까지다
+      if (portrait) {
+        const highest = Math.max(
+          table.y,
+          ...tops
+            .filter(
+              (t) =>
+                t !== s &&
+                t.plate.x < s.plate.x + s.plate.w &&
+                s.plate.x < t.plate.x + t.plate.w,
+            )
+            .map((t) => t.plate.y + t.plate.h + peek + g / 2),
+        );
+        const up = clamp(short, 0, Math.max(0, s.plate.y - highest));
+        return {
+          ...s,
+          anchor: { ...s.anchor, y: s.anchor.y - up },
+          plate: { ...s.plate, y: s.plate.y - up },
+        };
+      }
+      // 가로 화면은 맞은편과 나란히 놓아 바닥이 화면 폭을 다 쓰게 한다. 자리는 왼쪽부터 차례 순서다
+      const x = inRow(s.offset - 1);
       return {
         ...s,
-        anchor: { ...s.anchor, y: s.anchor.y - up },
-        plate: { ...s.plate, y: s.plate.y - up },
+        anchor: { x: x + plate.w / 2, y: table.y + plate.h / 2 },
+        plate: { ...s.plate, x, y: table.y },
       };
     });
     const clash = raised.some((a, i) =>
@@ -469,11 +494,10 @@ function floorLayout(p: {
   const low = lowLandscape(W, H);
   if (side >= Math.min(plate.w, low ? BESIDE_MIN_W : 200)) {
     const w = Math.min(side, plate.w);
-    const h = Math.min(handH, Math.max(plate.h, handH * 0.8));
+    // 눕힌 휴대폰은 폭이 좁아 단추가 두 줄, 자리 판 글이 많으면 세 줄이 되므로 손패 줄 높이를 다 쓴다
+    const h = low ? handH : Math.min(handH, Math.max(plate.h, handH * 0.8));
     myPlate = { x: g, y: H - g - h, w, h };
-    // 폭이 좁아 단추가 두 줄이 되므로 손패 줄 높이를 다 쓴다
-    const actionsH = low ? handH : h;
-    actions = { x: W - g - w, y: H - g - actionsH, w, h: actionsH };
+    actions = { x: W - g - w, y: H - g - h, w, h };
   } else {
     const h = plate.h;
     const actionsH = Math.max(h, ACTIONS_MIN_H);

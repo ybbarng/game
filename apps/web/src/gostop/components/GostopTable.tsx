@@ -351,7 +351,7 @@ export function GostopTable({
     <HwatuStage
       game="gostop"
       background="bg-[radial-gradient(ellipse_at_center,#166534_0%,#0a3622_75%)]"
-      mission={barMission ? undefined : mission}
+      mission={barMission.above}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -371,7 +371,7 @@ export function GostopTable({
     stage.height,
     n,
     Math.max(dealSizes(view.rules).hand, view.hand.length),
-    { missionBar: barMission !== undefined },
+    { missionBar: barMission.bar !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·물음 창·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
@@ -517,7 +517,7 @@ export function GostopTable({
         stacked={layout.orientation === "portrait"}
         title="← 고스톱"
         onExit={onExit}
-        mission={barMission}
+        mission={barMission.bar}
         online={online}
         mySeat={me}
         settings={
@@ -713,7 +713,7 @@ export function GostopTable({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <HwatuActions rect={layout.actions}>
+        <HwatuActions rect={layout.actions} packed={layout.packedActions}>
           {myPlay && selected && (
             <HwatuAct cell="confirm" primary onClick={() => commit(selected)}>
               내기

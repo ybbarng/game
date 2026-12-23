@@ -1,6 +1,7 @@
 import { createRng, nextInt, type RngState } from "@game/core";
 import * as gostop from "@game/gostop-engine";
 import * as minhwatu from "@game/minhwatu-engine";
+import * as nyrongppong from "@game/nyrongppong-engine";
 
 import type { Page } from "./test";
 
@@ -89,6 +90,31 @@ export function playMinhwatu(
   }
 }
 
+/** 뽕할 수 있으면 언제나 뽕하고, 스톱과 약 내기는 하지 않으며, 버릴 카드는 막 고르는 두기 */
+export function playNyrongppong(
+  seed: number,
+  rules: nyrongppong.NyrongppongRules,
+  see: (state: nyrongppong.NyrongppongState, log: readonly Move[]) => boolean,
+): void {
+  const rng = createRng(seed);
+  let { state } = nyrongppong.createMatch(rules, seed);
+  const log: Move[] = [];
+  while (state.phase !== "roundEnd" && state.phase !== "gameOver") {
+    if (see(state, log)) return;
+    const seat = nyrongppong.pendingSeats(state)[0] as number;
+    const action: nyrongppong.Action =
+      state.phase === "call"
+        ? { type: "call" }
+        : state.phase === "draw"
+          ? { type: "draw" }
+          : { type: "discard", card: pick(rng, state.hands[seat] ?? []) };
+    const next = nyrongppong.step(state, seat, action);
+    if (!next.ok) throw new Error(next.error);
+    log.push({ seat, action });
+    state = next.state;
+  }
+}
+
 const PLAY = {
   gostop: (
     { seed, bomb }: Scene,
@@ -102,6 +128,14 @@ const PLAY = {
     see: (log: readonly Move[]) => boolean,
   ) =>
     playMinhwatu(seed, rules as minhwatu.MinhwatuRules, (_, log) => see(log)),
+  nyrongppong: (
+    { seed }: Scene,
+    rules: unknown,
+    see: (log: readonly Move[]) => boolean,
+  ) =>
+    playNyrongppong(seed, rules as nyrongppong.NyrongppongRules, (_, log) =>
+      see(log),
+    ),
 };
 
 /** 지금 저장된 대국을 `scene`까지 둔 것으로 바꾸고 이어서 연다 */

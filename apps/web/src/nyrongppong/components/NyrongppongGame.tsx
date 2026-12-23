@@ -54,7 +54,7 @@ import {
   endBoxRect,
   handStepFor,
   hwatuLayout,
-  PILE_MIN_W,
+  pileSize,
   rowStep,
 } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
@@ -357,7 +357,7 @@ export function NyrongppongGame({
     <HwatuStage
       game="nyrongppong"
       background={NYRONGPPONG_BG}
-      mission={barMission ? undefined : mission}
+      mission={barMission.above}
       stageRef={stage.ref}
       fx={fx}
       handlers={controls.handlers}
@@ -385,7 +385,7 @@ export function NyrongppongGame({
     stage.height,
     n,
     Math.max(HAND_SIZE + 1, view.hand.length),
-    { compact: true, missionBar: barMission !== undefined },
+    { compact: true, missionBar: barMission.bar !== undefined },
   );
   // 행동을 보낸 뒤 다음 장면이 오기 전에는 손패·단추를 닫는다(두 번 내기 방지)
   const d = sent.waiting ? null : view.decision;
@@ -479,16 +479,7 @@ export function NyrongppongGame({
 
   const callOpen = view.call !== null;
   const { center, hud } = layout;
-  // 가운데 판의 더미·버린 패: 판 높이에 맞추고 손패보다 크게 하지 않는다. 카드 아래 장수 줄(24px)까지 들지 않는 낮은
-  // 판은 장수를 카드 위에 적는다
-  const countOnCard =
-    layout.cardRoom - 24 < cardHeight(HWATU_SHAPE, PILE_MIN_W);
-  const pileW = Math.floor(
-    Math.min(
-      layout.hand.card.w,
-      cardWidth(HWATU_SHAPE, layout.cardRoom - (countOnCard ? 0 : 24)),
-    ),
-  );
+  const { width: pileW, countOnCard } = pileSize(layout);
   const myHand = roundOver && result ? (result.hands[me] ?? []) : view.hand;
   const outcomeView = (
     <RoundOutcome
@@ -508,7 +499,7 @@ export function NyrongppongGame({
         stacked={layout.orientation === "portrait"}
         title="← 나이롱뽕"
         onExit={onExit}
-        mission={barMission}
+        mission={barMission.bar}
         online={online}
         mySeat={me}
         settings={
@@ -648,7 +639,7 @@ export function NyrongppongGame({
               )}
             </div>
             {!countOnCard && (
-              <span className="text-white/70 text-xs">
+              <span data-pile-count className="text-white/70 text-xs">
                 버린 패 {view.pile.length}장
               </span>
             )}
@@ -725,7 +716,7 @@ export function NyrongppongGame({
 
       {/* 내 단추(방장이 나가 끝난 판에서는 두지 않는다) */}
       {layout.actions && !hostLeft && (
-        <HwatuActions rect={layout.actions}>
+        <HwatuActions rect={layout.actions} packed={layout.packedActions}>
           {d?.kind === "call" && view.call && (
             <div className="flex w-full items-center gap-2 group-data-narrow/act:gap-1">
               <button
@@ -787,7 +778,7 @@ export function NyrongppongGame({
               className="bg-white/15"
             >
               {/* 고른 카드는 손패에서 떠 있어, 좁으면 이름은 화면 읽기에만 남긴다 */}
-              <span className="group-data-narrow/act:sr-only">
+              <span className="group-data-narrow/act:@max-[280px]/act:sr-only">
                 {cardOf(selected).name}{" "}
               </span>
               버리기

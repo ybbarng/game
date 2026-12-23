@@ -37,6 +37,7 @@ export const pileProblems = (board: Locator): Promise<string[]> =>
         ? [{ name: "뒤집은 패", r: flipped.getBoundingClientRect() }]
         : []),
       ...boxes("뻑", el, "[data-ppuk]"),
+      ...[...el.querySelectorAll<HTMLElement>("[data-pile-count]")].map(text),
     ];
     const lines = [...el.querySelectorAll<HTMLElement>("p")]
       .filter(

@@ -7,27 +7,26 @@ import { cn } from "@/lib/cn";
 
 import { at, HWATU_PRIMARY, HWATU_SECONDARY } from "./HwatuTable";
 
-/** 단추 칸이 이보다 좁으면 두 줄로 채워 놓는다(제 폭으로 늘어놓으면 단추 셋이 세 줄이 된다) */
-const NARROW_W = 170;
-
 /**
- * 내 단추 칸. 넓으면 단추를 제 폭으로 늘어놓는다. 좁으면 첫 줄에 확정 단추와 「무르기」를 나란히, 다음 줄에 글이 긴
- * 단추를 통째로 놓아, 셋이 떠도 두 줄(84px)이다
+ * 내 단추 칸. 넓은 화면은 단추를 제 폭으로 늘어놓는다. 휴대폰(`packed`)은 첫 줄에 확정 단추와 「무르기」를 나란히, 다음 줄에
+ * 글이 긴 단추를 통째로 놓아, 셋이 떠도 두 줄(84px)이다
  */
 export function HwatuActions({
   rect,
+  packed: narrow,
   children,
 }: {
   rect: Rect;
+  /** 두 줄로 채워 놓는다(`HwatuLayout.packedActions`) */
+  packed: boolean;
   children: ReactNode;
 }) {
-  const narrow = rect.w < NARROW_W;
   return (
     <div
       data-actions
       data-narrow={narrow || undefined}
       className={cn(
-        "group/act absolute flex flex-wrap content-center items-center justify-center",
+        "group/act @container/act absolute flex flex-wrap content-center items-center justify-center",
         narrow ? "gap-1" : "gap-2",
       )}
       style={at(rect)}

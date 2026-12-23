@@ -10,6 +10,7 @@ import {
   hwatuLayout,
   PILE_MIN_W,
   PPUK_ROOM,
+  pileSize,
   pilesBeside,
   rowStep,
 } from "./table-layout";
@@ -244,8 +245,8 @@ describe("나이롱뽕의 긴 상태 글 자리", () => {
     [568, 320, 2, "line"],
     [390, 844, 4, "tall"],
     [320, 568, 2, "tall"],
-    [320, 496, 4, "beside"],
-    [640, 360, 4, "tall"],
+    [320, 568, 5, "beside"],
+    [640, 360, 4, "under"],
     [568, 320, 4, "line"],
   ] as const)("%i×%i %i명: %s", (w, h, players, notes) => {
     const layout = hwatuLayout(w, h, players, 6, { compact: true });
@@ -256,7 +257,65 @@ describe("나이롱뽕의 긴 상태 글 자리", () => {
   });
 });
 
+describe("나이롱뽕의 버린 패", () => {
+  it.each([
+    [320, 568, 4, 64, false],
+    [320, 568, 5, 64, true],
+    [360, 640, 4, 72, false],
+    [360, 640, 5, 60, true],
+    [375, 667, 5, 74, true],
+    [390, 664, 4, 78, false],
+    [390, 664, 5, 68, true],
+    [390, 844, 5, 78, false],
+  ])(
+    "세운 휴대폰 %i×%i %i명: 폭 %ipx, 장수를 카드 위에 %s",
+    (w, h, players, card, onCard) => {
+      const layout = hwatuLayout(w, h, players, 6, { compact: true });
+      expect(pileSize(layout)).toEqual({ width: card, countOnCard: onCard });
+    },
+  );
+});
+
+describe("눕힌 휴대폰의 다섯 명 판", () => {
+  it.each([
+    [568, 320],
+    [600, 320],
+    [640, 360],
+    [667, 375],
+    [844, 390],
+  ])(
+    "%i×%i: 자리 판 넷이 차례 순서로 위 한 줄에 서고 바닥이 화면 폭을 쓴다",
+    (w, h) => {
+      const layout = hwatuLayout(w, h, 5, 6, { compact: true });
+      const plates = layout.seats.slice(1).map((s) => s.plate);
+      for (const p of plates) expect(p.y).toBe(layout.table.y);
+      for (const [i, p] of plates.slice(1).entries())
+        expect(p.x).toBeGreaterThanOrEqual(
+          (plates[i] as Rect).x + (plates[i] as Rect).w,
+        );
+      expect(layout.center.w).toBe(layout.table.w);
+    },
+  );
+});
+
 describe("단추 칸", () => {
+  it("눕힌 휴대폰은 칸 폭과 상관없이 두 줄로 채운다", () => {
+    for (const [w, h] of [
+      [568, 320],
+      [667, 375],
+      [844, 390],
+      [932, 430],
+    ] as const)
+      for (const players of [2, 3, 4, 5])
+        expect(
+          hwatuLayout(w, h, players, 6, { compact: true }).packedActions,
+          `${w}×${h} ${players}명`,
+        ).toBe(true);
+    expect(hwatuLayout(1280, 800, 4, 6, { compact: true }).packedActions).toBe(
+      false,
+    );
+  });
+
   it("모든 휴대폰에서 40px 단추 두 줄이 든다", () => {
     for (const [w, h] of [
       [320, 568],

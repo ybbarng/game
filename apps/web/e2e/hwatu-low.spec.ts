@@ -58,6 +58,77 @@ for (const players of [2, 3])
     },
   );
 
+/** 나이롱뽕에서 단추 셋이 뜨는 내 차례. 약은 이름이 가장 긴 「네 장 또이」이고 손에 이름이 가장 긴 카드가 있다 */
+const NYRONGPPONG = [
+  {
+    what: "「스톱」·「한 장 가져오기」·「무르기」",
+    buttons: ["스톱", "한 장 가져오기", "무르기"],
+    scenes: {
+      2: { seed: 14, moves: 27 },
+      3: { seed: 2, moves: 27 },
+      4: { seed: 9, moves: 35 },
+      5: { seed: 15, moves: 17 },
+    },
+  },
+  {
+    what: "「약 내기」·「버리기」·「무르기」",
+    buttons: [/^약 내기: 네 장 또이\(.+점\)$/, /버리기$/, "무르기"],
+    pick: /홍싸리 멧돼지|흑싸리 두견새/,
+    scenes: {
+      2: { seed: 137804, moves: 0 },
+      3: { seed: 454102, moves: 0 },
+      4: { seed: 279670, moves: 0 },
+      5: { seed: 568767, moves: 0 },
+    },
+  },
+];
+
+/** 나이롱뽕을 재는 화면: 눕힌 휴대폰과 세운 작은 휴대폰 */
+const NYRONGPPONG_SIZES = [
+  ...SIZES,
+  [600, 320],
+  [844, 390],
+  [360, 640],
+  [390, 664],
+] as const;
+
+for (const { what, buttons, pick, scenes } of NYRONGPPONG)
+  for (const players of [2, 3, 4, 5] as const)
+    test(
+      `나이롱뽕 ${players}명: ${what}가 함께 떠도 단추 칸 안에 들고 가운데 판의 카드와 글이 겹치지 않는다`,
+      { tag: "@only-phone-portrait" },
+      async ({ page }, info) => {
+        await prepareFast(page, {
+          "nyrongppong-settings": { state: { players }, version: 0 },
+        });
+        await page.goto("/nyrongppong?seed=7");
+        await page.getByRole("button", { name: /나홀로 나이롱뽕/ }).click();
+        await openScene(page, "nyrongppong", scenes[players]);
+        const actions = page.locator("[data-actions]");
+        const board = page.getByRole("region", { name: "가운데" });
+        if (pick)
+          await page
+            .locator('[data-flip-zone="hand"]')
+            .getByRole("button", { name: pick })
+            .first()
+            .tap();
+        await expect(actions.getByRole("button")).toHaveText(buttons);
+        for (const [width, height] of NYRONGPPONG_SIZES) {
+          const at = `${width}×${height}`;
+          await resizeTable(page, width, height);
+          await expect(actions.getByRole("button")).toHaveCount(3);
+          await expect.poll(() => actionProblems(actions), at).toEqual([]);
+          await expect.poll(() => pileProblems(board), at).toEqual([]);
+          await page.screenshot({
+            animations: "disabled",
+            path: info.outputPath(
+              `nyrong-${pick ? "yak" : "stop"}-${players}-${width}x${height}.png`,
+            ),
+          });
+        }
+      },
+    );
+
 /** 배우기 단원 하나에서 보는 것만(게임마다 화면·장면 꼴이 달라 공통 부분만 쓴다) */
 interface LessonLike {
   title: string;
@@ -185,6 +256,63 @@ const MISSIONS: {
     ],
   },
 ];
+
+test(
+  "배우기 미션 중에 화면을 돌려도 펼친 힌트와 접은 결과 창이 그대로이고, 결과 창은 화면 전체를 덮는다",
+  {
+    tag: "@only-phone-portrait",
+  },
+  async ({ page }, info) => {
+    await prepareFast(page);
+    await page.goto("/nyrongppong?seed=9");
+    await page.getByRole("button", { name: /나이롱뽕 배우기/ }).click();
+    await startMission(
+      page,
+      last(NYRONGPPONG_LESSONS, (l) => l.id === "yak"),
+    );
+    const strip = page.locator("[data-mission-strip]");
+    await strip.getByRole("button", { name: "힌트" }).click();
+    await expect(strip).toContainText("단추를 누르세요");
+    await resizeTable(page, 740, 360);
+    await expect(page.locator("header [data-mission-strip]")).toContainText(
+      "단추를 누르세요",
+    );
+
+    await page.getByRole("button", { name: /^약 내기/ }).click();
+    const result = page.getByRole("dialog", { name: "미션 성공" });
+    await expect(result).toBeVisible();
+    // 뒤를 가린 막이 화면 전체이고, 판의 것이 그 위로 올라오지 않는다
+    const veil = await result.locator("..").boundingBox();
+    expect(veil).toEqual({ x: 0, y: 0, width: 740, height: 360 });
+    expect(
+      await result.locator("..").evaluate((el) =>
+        [
+          [4, 4],
+          [736, 4],
+          [4, 356],
+          [736, 356],
+          [370, 356],
+        ].map(([x, y]) =>
+          el.contains(document.elementFromPoint(x as number, y as number)),
+        ),
+      ),
+    ).toEqual([true, true, true, true, true]);
+    const box = await result.boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(360);
+    await page.screenshot({
+      animations: "disabled",
+      path: info.outputPath("mission-result-740.png"),
+    });
+
+    await result.getByRole("button", { name: "판 보기" }).click();
+    const back = page.getByRole("button", { name: "미션 결과로 돌아가기" });
+    await expect(back).toBeVisible();
+    await resizeTable(page, 360, 640);
+    await expect(back).toBeVisible();
+    await expect(result).toBeHidden();
+  },
+);
 
 for (const { game, path, seed, lessons, open, statuses } of MISSIONS)
   for (const lesson of open)

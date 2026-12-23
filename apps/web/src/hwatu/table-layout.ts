@@ -35,7 +35,15 @@ export interface HwatuLayout extends Layout {
   notes: BoardNotes;
   /** 가운데 판에서 카드를 놓을 수 있는 높이. 판 아래 글과 위아래 여백을 뺀 것이다 */
   cardRoom: number;
+  /**
+   * 단추 칸을 두 줄로 채워 놓는가(`HwatuActions`). 휴대폰은 칸이 낮아, 글 길이에 따라 줄을 바꾸게 두면 단추 셋이 세 줄이 되어
+   * 화면 밖으로 나간다. 눕힌 휴대폰은 칸 폭과 상관없이 늘 채운다
+   */
+  packedActions: boolean;
 }
+
+/** 세로 화면의 단추 칸이 이보다 좁으면 두 줄로 채운다 */
+const PACKED_W = 170;
 
 /**
  * 다른 사람 자리 판의 처음 크기. 셋 넘게 둘러앉으면 판을 좁혀 양옆·위에 나란히 앉힌다.
@@ -65,7 +73,13 @@ function plateSize(
   const many = others >= 3;
   if (short)
     return {
-      w: many ? clamp(width * 0.22, 180, 260) : clamp(width * 0.34, 240, 340),
+      w: many
+        ? Math.min(
+            clamp(width * 0.22, 180, 260),
+            // 다섯 명이면 네 판을 위에 나란히 놓을 수 있는 폭까지
+            (width - (others + 1) * g) / others,
+          )
+        : clamp(width * 0.34, 240, 340),
       h: compact ? clamp(height * 0.17, 56, 68) : clamp(height * 0.22, 76, 90),
     };
   return {
@@ -79,8 +93,11 @@ function plateSize(
  * 크기와 `pilesBeside`가 남은 높이에 맞춘다
  */
 const MIN_FLOOR_H = 180;
-/** 나이롱뽕의 바닥 높이 목표. 가운데에 더미와 버린 패 한 더미만 놓아 낮아도 된다 */
-const MIN_PILE_H = 96;
+/**
+ * 나이롱뽕의 바닥 높이 목표. 버린 패는 뽕을 부를지 보는 카드라 손패만 하게 둔다. 손패 한 장(폭 78px이면 높이 125px)과 두 줄
+ * 상태 글·장수 줄이 든다
+ */
+const MIN_PILE_H = 240;
 
 /**
  * 바닥이 이보다 낮으면 묶음 사이를 좁힌다. 눕힌 휴대폰과 320×568 같은 작은 휴대폰이다. 이보다 높아도 8px씩 띄운 열두 묶음이
@@ -118,6 +135,24 @@ export const PPUK_ROOM = 15;
  */
 export const pilesBeside = (layout: HwatuLayout, extra = 0): boolean =>
   2 * cardHeight(HWATU_SHAPE, layout.deck) + 64 + extra > layout.cardRoom;
+
+/** 버린 패 아래 장수 줄과 틈 */
+const PILE_COUNT_H = 24;
+
+/**
+ * 나이롱뽕의 버린 패 한 장의 폭과 장수를 적는 자리. 손패보다 크게 하지 않는다. 장수를 카드 아래에 적어 카드가 손패의 8할보다
+ * 작아지면 카드 위에 적고 그만큼 키운다
+ */
+export function pileSize(layout: HwatuLayout): {
+  width: number;
+  countOnCard: boolean;
+} {
+  const fit = (room: number) =>
+    Math.floor(Math.min(layout.hand.card.w, cardWidth(HWATU_SHAPE, room)));
+  const below = fit(layout.cardRoom - PILE_COUNT_H);
+  const countOnCard = below < layout.hand.card.w * 0.8;
+  return { width: countOnCard ? fit(layout.cardRoom) : below, countOnCard };
+}
 
 /**
  * 화투 둘러앉은 판(docs/05 4.11, `computeLayout`의 `board: "floor"`). 다른 사람은 판 위 끝(넷 넘으면 양옆도)
@@ -219,6 +254,7 @@ export function hwatuLayout(
     floorGap,
     notes,
     cardRoom,
+    packedActions: short || (layout.actions?.w ?? 0) < PACKED_W,
   };
 }
 
