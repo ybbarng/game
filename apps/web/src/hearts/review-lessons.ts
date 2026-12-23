@@ -5,7 +5,7 @@
 import type { Card } from "@game/mighty-engine";
 
 import { cardLabel } from "@/game/terms";
-import { obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, ro, subj, topic, wa } from "@/lib/josa";
 import { signed, VERDICT_LABEL, verdictOf } from "@/review/commentary";
 import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
 import { lazyLesson } from "@/tutorial/lazy-lesson";
@@ -113,9 +113,9 @@ function meaningStep({ move }: ReviewScene): Step {
     {
       question: `해설에 「${topic(label(move.card))} 평균 ${points(meanOf(move))}」이라고 나왔어요. **무슨 뜻일까요?**`,
       options: [
-        `다른 사람 평균보다 ${amount}점 더 받아요`,
-        `다른 사람 평균보다 ${amount}점 덜 받아요`,
-        `내가 이 판에서 모두 ${amount}점을 받아요`,
+        `다른 사람 평균보다 ${amount}점 더 받는다는 뜻`,
+        `다른 사람 평균보다 ${amount}점 덜 받는다는 뜻`,
+        `내가 이 판에서 모두 ${amount}점을 받는다는 뜻`,
       ],
       answer: 0,
       explain: `평균은 다른 사람이 받은 점수에서 내 점수를 뺀 값이에요. −가 붙으면 내가 더 많이 받는다는 뜻이라, 다른 사람 평균보다 ${amount}점 더 받아요. 내 점수가 ${amount}점이라는 뜻은 아니에요.`,
@@ -138,7 +138,7 @@ function bestStep({ move }: ReviewScene): Step {
       },
       options: cards.map(([card]) => label(card)),
       answer: cards.findIndex(([card]) => card === best),
-      explain: `평균은 클수록 좋아요. 셋 다 −이니 0에 가장 가까운 ${topic(cardPoints(best, mean))} 가장 커요. ${topic(cardPoints(worst[0], worst[1]))} 숫자가 가장 커 보이지만 −라서 가장 나쁜 카드예요. 내가 낸 ${cardPoints(move.card, meanOf(move))}보다도 ${label(best)}의 평균이 더 커요.`,
+      explain: `평균은 클수록 좋아요. 셋 다 −이니 0에 가장 가까운 ${subj(cardPoints(best, mean))} 가장 커요. ${topic(cardPoints(worst[0], worst[1]))} 숫자가 가장 커 보이지만 −라서 가장 나쁜 카드예요. 내가 낸 ${cardPoints(move.card, meanOf(move))}보다도 ${label(best)}의 평균이 더 커요.`,
     },
   );
 }
@@ -153,7 +153,7 @@ function verdictStep(concept: VerdictConcept, { move }: ReviewScene): Step {
   const reason =
     best[0] === move.card
       ? `낸 카드 ${mine}보다 평균이 큰 카드가 없어요. 차이가 0점이라`
-      : `가장 좋은 카드 ${wa(cardPoints(best[0], best[1]))} 낸 카드 ${mine}의 차이는 ${gapText(move)}이에요. ${GRADE_RANGE[at]}이라`;
+      : `가장 좋은 카드 ${wa(cardPoints(best[0], best[1]))} 낸 카드 ${mine}의 차이는 ${copula(gapText(move))}. ${GRADE_RANGE[at]}이라`;
   const wrong =
     concept === "result"
       ? move.ate > 0
@@ -176,7 +176,7 @@ function verdictStep(concept: VerdictConcept, { move }: ReviewScene): Step {
       options: GRADES.map((g) => VERDICT_LABEL[g]),
       ordered: true,
       answer: at,
-      explain: `${reason} **${VERDICT_LABEL[GRADES[at] as (typeof GRADES)[number]]}**예요. ${wrong}`,
+      explain: `${reason} ${copula(`**${VERDICT_LABEL[GRADES[at] as (typeof GRADES)[number]]}**`)}. ${wrong}`,
     },
   );
 }
@@ -188,7 +188,10 @@ function firstStep(moves: readonly ReviewMove[]): Step {
   const first = largest(moves, gapOf);
   const ate = largest(moves, (m) => m.ate);
   const low = largest(moves, (m) => -meanOf(m));
-  const lowGap = gapOf(low);
+  const lost = (move: ReviewMove) =>
+    gapOf(move) === 0
+      ? "더 좋은 카드가 없었어요."
+      : `차이는 ${copula(gapText(move))}.`;
   return quiz(
     { concept: "first", moves },
     {
@@ -197,11 +200,7 @@ function firstStep(moves: readonly ReviewMove[]): Step {
       options: moves.map((m) => `${m.turn}턴`),
       ordered: true,
       answer: moves.indexOf(first),
-      explain: `${first.turn}턴은 가장 좋은 카드와 차이가 ${gapText(first)}으로 가장 커요. ${ate.turn}턴에 점수를 가장 많이 먹었지만 차이는 ${gapText(ate)}이에요. ${low.turn}턴은 평균이 가장 낮지만 ${
-        lowGap === 0
-          ? "더 좋은 카드가 없었어요."
-          : `차이는 ${gapText(low)}이에요.`
-      }`,
+      explain: `${first.turn}턴은 가장 좋은 카드와 차이가 ${ro(gapText(first))} 가장 커요. ${ate.turn}턴에 점수를 가장 많이 먹었지만 ${lost(ate)} ${low.turn}턴은 평균이 가장 낮지만 ${lost(low)}`,
     },
   );
 }
@@ -273,7 +272,7 @@ function buildSteps(): Step[] {
       body: [
         "컴퓨터는 남이 가진 카드를 여러 가지로 추측하고, 카드마다 그것을 냈을 때를 판 끝까지 둬 봐요. 그런 다음 **다른 세 사람이 받은 점수의 평균에서 내가 받은 점수를 빼요.** 추측마다 나온 이 값을 평균한 것이 해설의 「평균」이에요.",
         "하트는 점수를 적게 받을수록 좋아요. 그래서 **해설의 평균은 클수록 좋아요.** +5.0점이면 다른 사람보다 5점 덜 받고, −5.0점이면 5점 더 받는다는 뜻이에요.",
-        `−가 붙은 수끼리는 0에 가까운 쪽이 더 커요. 이 표에서는 ${label(best)}의 ${points(mean)}이 가장 크고, ${label(seventh.card)}의 ${points(meanOf(seventh))}이 가장 작아요. 그래서 ${subj(label(best))} 가장 좋은 카드예요.`,
+        `−가 붙은 값끼리는 0에 가까운 쪽이 더 커요. 이 표에서는 ${label(best)}의 ${subj(points(mean))} 가장 크고, ${label(seventh.card)}의 ${subj(points(meanOf(seventh)))} 가장 작아요. 그래서 ${subj(label(best))} 가장 좋은 카드예요.`,
       ],
       table: moveTable(seventh),
     },
@@ -313,7 +312,7 @@ function buildSteps(): Step[] {
       body: [
         "한 판에 카드를 열세 장 내요. **가장 좋은 카드와 차이가 가장 큰 수부터 다시 봐요.** 다른 카드를 냈다면 가장 많이 나아졌을 수예요.",
         "▶로 넘기며 내 차례마다 평가를 봐요. 나쁜 수가 나오면 해설을 읽고, 가장 좋은 카드의 평균에서 낸 카드의 평균을 빼요. 나쁜 수가 여럿이면 뺀 값이 가장 큰 수를 골라요. 나쁜 수가 없으면 아쉬운 수에서 같은 방법으로 찾아요.",
-        `이 표의 네 수에서는 차이가 ${gapText(seventh)}인 ${seventh.turn}턴부터 봐요. **점수를 가장 많이 먹은 턴이나 평균이 가장 낮은 턴을 고르지 않아요.** ${eighth.turn}턴에 ${eighth.ate}점을 먹었지만 차이는 ${gapText(eighth)}이에요. ${twelfth.turn}턴은 평균이 가장 낮지만 다른 카드를 내도 똑같았어요.`,
+        `이 표의 네 수에서는 차이가 ${gapText(seventh)}인 ${seventh.turn}턴부터 봐요. **점수를 가장 많이 먹은 턴이나 평균이 가장 낮은 턴을 고르지 않아요.** ${eighth.turn}턴에 ${eighth.ate}점을 먹었지만 차이는 ${copula(gapText(eighth))}. ${twelfth.turn}턴은 평균이 가장 낮지만 다른 카드를 내도 똑같았어요.`,
       ],
       table: turnsTable([third, seventh, eighth, twelfth]),
     },

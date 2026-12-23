@@ -8,8 +8,9 @@ import {
   WINDOWS_RULES,
 } from "@game/hearts-engine";
 
+import { HEARTS_LESSONS } from "../src/hearts/tutorial";
 import { expect, test } from "./test";
-import { brokenWords } from "./word-wrap";
+import { brokenWords, tableSpills } from "./word-wrap";
 
 /** 중수 넷이 `seed` 판을 끝까지 두되 `at`걸음에는 `card`를 낸 복기 기록 파일 */
 function archive(seed: number, at: number, card: string) {
@@ -86,3 +87,47 @@ for (const { what, file, at, says } of SCENES)
       expect(lines.broken).toEqual([]);
     },
   );
+
+test(
+  "하트 지난 게임에서 「복기 배우기」로 가서 단원을 가장 좁은 휴대폰에서 마치고 지난 게임으로 돌아온다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    const lesson = HEARTS_LESSONS.find((l) => l.id === "hearts-review");
+    if (!lesson) throw new Error("없는 단원: hearts-review");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/review");
+    await page
+      .getByLabel("복기 기록 파일")
+      .setInputFiles(archive(175, 8, "S2"));
+    await page.getByRole("button", { name: /하트 · 혼자/ }).click();
+    await page.getByRole("link", { name: "복기 배우기" }).click();
+
+    const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+    await expect(page).toHaveURL(/\/hearts\/?(#.*)?$/);
+    for (const [i, step] of lesson.steps.entries()) {
+      const what = `${i + 1}쪽`;
+      await expect(bar).toHaveAttribute("aria-valuenow", String(i + 1));
+      const text = await brokenWords(page.locator("main p"));
+      expect(text.checked, what).toBeGreaterThan(0);
+      expect(text.broken, what).toEqual([]);
+      for (const table of await page.locator("main table").all())
+        expect(await tableSpills(table), what).toEqual([]);
+      if (step.kind === "quiz") {
+        const option = page
+          .locator("main button")
+          .filter({ hasText: step.options[step.answer] as string });
+        await option.first().click();
+        await expect(page.getByText("정답이에요!")).toBeVisible();
+      }
+      await page.screenshot({
+        path: info.outputPath(`lesson-${String(i + 1).padStart(2, "0")}.png`),
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+    }
+    await expect(page.getByText("단원 완료!")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("lesson-done.png") });
+    await page.getByRole("link", { name: "지난 게임 복기" }).click();
+    await expect(page).toHaveURL(/\/review\/?$/);
+  },
+);

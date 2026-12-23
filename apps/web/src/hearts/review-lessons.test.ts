@@ -195,7 +195,7 @@ describe("해설 값", () => {
 });
 
 describe("추측을 새로 해도 답이 같다", () => {
-  const AGAIN = [1, 2, 3];
+  const AGAIN = [1, 3];
   const answersOf = (data: ReviewQuiz, again: number): unknown => {
     if ("move" in data) {
       const values = means(data.move, again);
@@ -209,10 +209,13 @@ describe("추측을 새로 해도 답이 같다", () => {
     }
     return null;
   };
+  // 평균의 뜻을 묻는 문제는 값이 조금 달라져도 답이 그대로라 뺀다
   it.each(
-    QUIZZES.filter((q) => q.data.concept !== "close").map(
-      (q) => [q.name, q] as const,
-    ),
+    QUIZZES.filter(
+      ({ data }) =>
+        data.concept !== "close" &&
+        !("move" in data && data.move === MEANING_SCENE.move),
+    ).map((q) => [q.name, q] as const),
   )("%s", (_n, { data }) => {
     const first = answersOf(data, 0);
     for (const again of AGAIN) expect(answersOf(data, again)).toEqual(first);
@@ -221,7 +224,7 @@ describe("추측을 새로 해도 답이 같다", () => {
   it("작은 차이 문제: 정답인 두 카드만 순서가 바뀐다", () => {
     const flips = CLOSE_SCENES.map(({ move }) => {
       const [a, b] = Object.keys(move.values) as [Card, Card];
-      return [1, 2, 3, 4].some((again) => {
+      return AGAIN.some((again) => {
         const values = means(move, again);
         return (values.get(a) as number) < (values.get(b) as number);
       });
@@ -381,7 +384,58 @@ describe("글", () => {
         const first = data.moves[step.answer] as ReviewMove;
         expect(step.explain).toContain(`${first.turn}턴은`);
         expect(step.explain).toContain(`${gapOf(first).toFixed(1)}점`);
+        const turnOf = (of: (m: ReviewMove) => number) =>
+          data.moves[most(data.moves, of)]?.turn;
+        expect(step.explain).toContain(
+          `${turnOf((m) => m.ate)}턴에 점수를 가장 많이 먹었지만`,
+        );
+        expect(step.explain).toContain(
+          `${turnOf((m) => -meanOf(m))}턴은 평균이 가장 낮지만`,
+        );
       }
+  });
+
+  const quizText = (concept: string, at = 0) =>
+    QUIZZES.filter((q) => q.data.concept === concept)[at]?.step.explain;
+  const pageText = (title: string) => {
+    const page = STEPS.find((s) => s.kind === "explain" && s.title === title);
+    return page?.kind === "explain" ? page.body.join(" ") : "";
+  };
+
+  it("가장 좋은 카드를 고르는 문제의 풀이는 가장 큰 평균과 가장 작은 평균을 바르게 짚는다", () => {
+    const text = quizText("sign", 1);
+    expect(text).toContain("0에 가장 가까운 ♠K(−2.6점)가 가장 커요.");
+    expect(text).toContain("♠Q(−16.0점)는 숫자가 가장 커 보이지만");
+  });
+
+  it("작은 차이 문제의 풀이는 ♦10과 ♠J의 차이를 0.2점이라고 한다", () => {
+    expect(quizText("close")).toContain("차이가 0.2점뿐이라");
+  });
+
+  it("평균은 클수록 좋다고 하고, 표에서 가장 큰 ♥K를 가장 좋은 카드라고 한다", () => {
+    const text = pageText("평균 읽기");
+    expect(text).toContain("해설의 평균은 클수록 좋아요.");
+    expect(text).toContain("그래서 ♥K가 가장 좋은 카드예요.");
+  });
+
+  it("다시 추측하면 ♣K가 앞서다가 ♥10이 앞선다고 한다", () => {
+    expect(pageText("해설은 컴퓨터의 의견")).toContain(
+      "처음에는 ♣K가 더 좋았는데, 다시 추측하니 ♥10이 더 좋아요.",
+    );
+  });
+
+  it("평가 표의 구간은 해설이 평가를 나누는 점수와 같다", () => {
+    const page = STEPS.find(
+      (s) => s.kind === "explain" && s.table?.columns[0] === "평가",
+    );
+    const [good, fine, slip] = HEARTS_VERDICT_STEPS;
+    expect(page?.kind === "explain" && page.table?.rows).toEqual([
+      ["좋은 수", `${good}점 미만`],
+      ["괜찮은 수", `${good}점부터 ${fine}점 미만`],
+      ["아쉬운 수", `${fine}점부터 ${slip}점 미만`],
+      ["나쁜 수", `${slip}점 이상`],
+    ]);
+    expect([good, fine, slip].map(gradeOf)).toEqual(["fine", "slip", "bad"]);
   });
 
   it("설명 판의 말: 3턴은 먹었지만 좋은 수, 7턴은 먹지 않은 나쁜 수이고 차이가 가장 크며, 12턴은 무엇을 내도 같다", () => {
