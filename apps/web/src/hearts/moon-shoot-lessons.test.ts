@@ -1,5 +1,5 @@
 // 하트 고급 2 「문 슛 노리기」(moon-shoot-lessons.ts). 정답은 두 길로 구한다: 끝까지 읽는 도구(`HeartsEndReader`)와, 그 도구를 쓰지
-// 않고 엔진 `step`으로 낼 수 있는 카드를 모두 내 보는 셈(`engineValue`). 판은 단원이 적어 둔 것을 믿지 않고 받은 13장부터 엔진으로 다시
+// 않고 엔진 `step`으로 낼 수 있는 카드를 모두 내 보는 셈(`canKeep`). 판은 단원이 적어 둔 것을 믿지 않고 받은 13장부터 엔진으로 다시
 // 둔다. 풀이와 설명 글이 말하는 카드와 사람은 판과 그 수순에서 하나하나 견준다(`moon-shoot-claims-suite.ts`).
 import {
   type HeartsEnd,
@@ -12,6 +12,7 @@ import {
   createMatch,
   decisionFor,
   heartsDeck,
+  isHeart,
   isPenaltyCard,
   type MatchState,
   pendingSeats,
@@ -46,6 +47,7 @@ import {
   readerOf,
   SHOOT_THUMBS,
   SHOOT_WRONGS,
+  theirCards,
 } from "./moon-shoot-ideas-suite";
 import { SHOOT_STEP_DATA } from "./moon-shoot-lessons";
 import {
@@ -54,6 +56,7 @@ import {
   SHOOT_PROBLEMS,
   type ShootConcept,
 } from "./moon-shoot-scenes";
+import { turnEnds } from "./moon-stop-ideas-suite";
 import { STOP_EXAMPLES, STOP_PROBLEMS } from "./moon-stop-scenes";
 import { HEARTS_LESSONS } from "./tutorial";
 
@@ -433,6 +436,45 @@ describe("글이 판과 맞다", () => {
           `${title}: ${boards[i]}`,
         ).toEqual([]);
     }
+  });
+
+  it("「아무도 막지 못하는 문 슛」이 말하는 남은 턴과 먹은 점수, 남은 점수 카드 수가 그 판과 같다", () => {
+    const state = stateOf(SHOOT_EXAMPLES.top.game);
+    const page = STEPS.find(
+      (s) => "title" in s && s.title === "아무도 막지 못하는 문 슛",
+    );
+    const left = state.hands.flat().filter(isPenaltyCard).length;
+    expect(page?.kind === "explain" && page.body.join(" ")).toContain(
+      `이 판은 ${["", "한", "두", "세", "네"][heartsTurnsLeft(state)]} 턴이 남았고, 지금까지 나온 점수 카드를 모두 내가 먹어서 ${pointsOf(state.taken[ME] as Card[], state.rules)}점이에요. 남은 점수 카드 ${["", "한", "두", "세", "네", "다섯"][left]} 장까지`,
+    );
+  });
+
+  it("하트를 따라 내는 판마다 답은 틀림없이 이기는 하트 가운데 가장 낮은 것이고, 하트로 시작하라는 판의 답은 남의 하트보다 높은 내 가장 높은 하트다", () => {
+    const rank = (c: Card) => rankPower(c);
+    const follows: string[] = [];
+    const leads: string[] = [];
+    for (const [name, { game, answer }, concept] of SCENES) {
+      const state = stateOf(game);
+      const hearts = (state.hands[ME] as Card[]).filter(isHeart);
+      const led = state.trick.plays[0]?.card;
+      if (led && isHeart(led) && hearts.length > 0) {
+        const sure = hearts.filter((c) =>
+          turnEnds(state, c).every((end) => end.winner === ME),
+        );
+        expect(sure.length, name).toBeGreaterThan(1);
+        expect(sure.sort((a, b) => rank(a) - rank(b))[0], name).toBe(answer);
+        follows.push(name);
+      }
+      if (!led && concept === "top") {
+        const top = hearts.sort((a, b) => rank(b) - rank(a))[0] as Card;
+        expect(top, name).toBe(answer);
+        for (const c of theirCards(state).filter(isHeart))
+          expect(rank(c), name).toBeLessThan(rank(top));
+        leads.push(name);
+      }
+    }
+    expect(follows).toHaveLength(3);
+    expect(leads).toHaveLength(4);
   });
 
   it("판 없이 규칙을 말하는 쪽이 짚는 카드는 잰 조건에 있는 ♥A뿐이다", () => {

@@ -1,7 +1,12 @@
 // 시험 도우미: 하트 「문 슛 노리기」의 풀이와 설명이 말하는 카드와 사람이 그 판과 풀이 수순에서 참인지 견준다. 글에서 아는 말을 찾아
 // 하나씩 판에 대 보고, 어느 말에도 들지 않은 카드나 사람 이름이 남으면 그것도 틀린 것으로 돌려준다(말을 고치면 여기도 고치게 된다).
-import { type HeartsEnd, heartsEndOf, playHeartsEnd } from "@game/hearts-ai";
-import { isHeart, isPenaltyCard } from "@game/hearts-engine";
+import {
+  type HeartsEnd,
+  heartsEndOf,
+  heartsTurnsLeft,
+  playHeartsEnd,
+} from "@game/hearts-ai";
+import { isHeart, isPenaltyCard, pointsOf } from "@game/hearts-engine";
 import { type Card, rankPower, suitOf } from "@game/mighty-engine";
 
 import { startOf } from "./endgame-lessons";
@@ -59,6 +64,11 @@ function boardOf(scene: EndScene, card: string): Board {
   }
   return { now, ends: turnEnds(now, card as Card), turns, card: card as Card };
 }
+
+const turnOf = ({ winner, trick }: TurnEnd): Turn => ({
+  winner,
+  plays: [...trick.plays] as Turn["plays"],
+});
 
 const OTHERS = [1, 2, 3];
 const inSuit = (cards: readonly Card[], suit: string) =>
@@ -514,8 +524,12 @@ const CLAIMS = [
   ),
 ];
 
-/** 이번 턴에 점수 카드가 나오지 않는다거나 틀림없이 이긴다는, 카드 이름 없는 말 */
-const FACTS: [RegExp, (b: Board) => boolean][] = [
+const COUNTS = ["", "한", "두", "세", "네"];
+const pointsIn = (b: Board, cards: readonly Card[]) =>
+  pointsOf([...cards], b.now.rules);
+
+/** 이번 턴에 점수 카드가 나오지 않는다거나 몇 점을 먹는다는, 카드 이름 없는 말 */
+const FACTS: [RegExp, (b: Board, m: RegExpMatchArray) => boolean][] = [
   [
     /점수 카드가 나오지 않|하트를 버릴 수 있는 사람이 없|하트가 나오지 않/,
     (b) => always(b, (e) => !e.trick.plays.some((p) => isPenaltyCard(p.card))),
@@ -530,9 +544,29 @@ const FACTS: [RegExp, (b: Board) => boolean][] = [
           e.winner !== ME && e.trick.plays.some((p) => isPenaltyCard(p.card)),
       ),
   ],
+  // 「하트를 버리면 3점을 먹지만」: 이번 턴에 내가 먹을 수 있는 가장 많은 점수이고, 풀이 수순에서도 그만큼 먹는다
   [
-    /3점을 먹|2점을 먹/,
-    (b) => b.turns[0]?.winner === ME && b.turns[0].plays.length === 4,
+    /(\d+)점을 먹지만/,
+    (b, m) => {
+      const eaten = [b.turns[0] as Turn, ...b.ends.map(turnOf)].map((t) =>
+        t.winner === ME
+          ? pointsIn(
+              b,
+              t.plays.map((p) => p.card),
+            )
+          : 0,
+      );
+      return eaten[0] === Number(m[1]) && eaten[0] === Math.max(...eaten);
+    },
+  ],
+  // 묻는 때까지 먹은 점수와 남은 턴
+  [
+    /(\d+)점을 먹었/,
+    (b, m) => pointsIn(b, b.now.taken[ME] as Card[]) === Number(m[1]),
+  ],
+  [
+    /(한|두|세|네) 턴이 남았/,
+    (b, m) => COUNTS.indexOf(m[1] as string) === heartsTurnsLeft(b.now),
   ],
 ];
 
@@ -554,8 +588,14 @@ export function claimFaults(
       if (!check(board, m, text)) faults.push(`틀림: ${m[0]}`);
       covered.fill(true, m.index, m.index + m[0].length);
     }
-  for (const [pattern, holds] of FACTS)
-    if (pattern.test(text) && !holds(board)) faults.push(`틀림: ${pattern}`);
+  for (const [pattern, holds] of FACTS) {
+    const said = text.match(pattern);
+    if (said && !holds(board, said)) faults.push(`틀림: ${said[0]}`);
+  }
+  // 점수를 말했으면 위의 셈 가운데 하나가 견준 것이어야 한다. 끝 문장의 받는 점수는 시험이 엔진 값과 따로 견준다
+  const told = text.replace(/ (?:나는 [^.]*점|문 슛이에요\. 나는)[^.]*\.$/, "");
+  for (const [said] of told.matchAll(/\d+점(?!을 먹지만|을 먹었)/g))
+    faults.push(`견주지 못함: ${said}`);
   // 「서연과 서연」처럼 같은 것을 두 번 이은 말과, 묻는 때 판에 없는 카드
   for (const [list] of text.matchAll(
     new RegExp(
