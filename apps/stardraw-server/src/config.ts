@@ -4,6 +4,7 @@ import {
   DEFAULT_GATE_TRIES,
   DEFAULT_TSA_NAMES,
   DEFAULT_WEBAUTHN_POLICY,
+  DRAND_RELAYS,
   type Phase,
   POW_PARAMS,
   type PowParams,
@@ -224,10 +225,7 @@ export function loadConfig(): ServerConfig {
     qualAffiliations: parseQualAffiliations(
       env("STARDRAW_QUAL_AFFILIATIONS") ?? "",
     ),
-    drandUrls: (
-      env("STARDRAW_DRAND_URLS") ??
-      "https://api.drand.sh,https://drand.cloudflare.com"
-    ).split(","),
+    drandUrls: env("STARDRAW_DRAND_URLS")?.split(",") ?? [...DRAND_RELAYS],
     ...outside,
   };
 }
