@@ -6,6 +6,7 @@
  * 식 풀이(formulaNote)·끝말(note)은 「답만 보기」를 눌러도 보인다. 그래서 낱말의 뜻은 늘 보이는 쪽에서 먼저 알린다
  * (`math-terms.test.ts`, docs/standing-rules.md 1절).
  */
+import { topic } from "@/lib/josa";
 
 export function factorial(k: number): bigint {
   let out = 1n;
@@ -420,12 +421,6 @@ export function readableApprox(v: bigint): string {
   return unit <= 3 ? koreanApprox(v) : `약 ${scientific(v)}`;
 }
 
-/** 받침이 있으면 「은」, 없으면 「는」 */
-function topic(word: string): string {
-  const code = (word.at(-1) ?? "").charCodeAt(0) - 0xac00;
-  return code >= 0 && code % 28 !== 0 ? "은" : "는";
-}
-
 /**
  * 보인 글에 낯선 큰 수 표기(조보다 큰 단위, 10^k)가 있으면 뜻을 알리는 한 문장. 없으면 빈 글.
  * 「약 4,325경」 → 「경은 1 뒤에 0이 16개 붙은 수예요.」
@@ -436,7 +431,7 @@ export function bigNumberNote(shown: string): string {
   for (let i = KOREAN_UNITS.length - 1; i > 3; i--) {
     const u = KOREAN_UNITS[i] as string;
     if (new RegExp(`\\d${u}`).test(shown))
-      return `${u}${topic(u)} 1 뒤에 0이 ${i * 4}개 붙은 수예요.`;
+      return `${topic(u)} 1 뒤에 0이 ${i * 4}개 붙은 수예요.`;
   }
   return "";
 }

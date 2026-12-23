@@ -15,7 +15,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
-import { copula, hasBatchim, obj, ro, subj, topic, wa } from "@/lib/josa";
+import { copula, obj, pastCopula, ro, subj, topic, wa } from "@/lib/josa";
 
 import RECORD from "./edge-problems.json" with { type: "json" };
 import {
@@ -180,10 +180,6 @@ function redealExplain(
   ) as string;
   return `${FLOOR_TAGS[at]} 바닥에 ${say(quizFact.month(four))} 카드 ${subj(say(ruleFact.perMonth()))} 다 깔렸어요. 그 달은 아무도 먹을 수 없어 다시 섞어 나눠요. 다른 바닥은 같은 달이 많아야 셋이라 그대로 시작해요.`;
 }
-
-/** 「하준이었어요」·「지우였어요」 */
-const pastCopula = (word: string) =>
-  `${word}${hasBatchim(word) ? "이었어요" : "였어요"}`;
 
 function dealerQuestion(
   q: Extract<TurnQuiz, { kind: "dealer" }>,

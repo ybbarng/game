@@ -22,6 +22,7 @@ import {
   type BoardScene,
   boardGroup,
   boardStar,
+  compareExplain,
   GALAXY_LESSONS,
   GALAXY_TUTORIAL_RULES,
   type GalaxyLesson,
@@ -341,6 +342,18 @@ describe("별자리 퀴즈(무작위 문제)", () => {
       }
     },
   );
+
+  it("견주기 해설은 이긴 별을 문장으로 말하고, 이긴 별이 없으면 오류를 낸다", () => {
+    expect(compareExplain("Sirius", "Wezen", "farther")).toBe(
+      "시리우스 8.6광년 · 웨젠 1,600광년. 광년이 클수록 멀어요. **웨젠**이 더 먼 별이에요.",
+    );
+    expect(compareExplain("Vega", "Arcturus", "hotter")).toMatch(
+      /\*\*베가\*\*가 더 뜨거운 별이에요\.$/,
+    );
+    expect(() => compareExplain("Vega", "Vega", "hotter")).toThrow(
+      "견줄 수 없는 짝",
+    );
+  });
 
   it("갈래를 고르지 않으면 다섯 갈래가 모두 나온다", () => {
     const random = seeded(3);
