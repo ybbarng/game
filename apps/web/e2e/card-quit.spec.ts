@@ -1,0 +1,209 @@
+import { createRng } from "@game/core";
+
+import type { GameKit } from "../src/game/kit";
+import { mightyKit } from "../src/game/mighty-kit";
+import { gostopKit } from "../src/gostop/kit";
+import { heartsKit } from "../src/hearts/kit";
+import { minhwatuKit } from "../src/minhwatu/kit";
+import { nyrongppongKit } from "../src/nyrongppong/kit";
+import { prepareFast } from "./fast";
+import { quitFromSettings } from "./solo-quit";
+import { expect, type Page, test } from "./test";
+
+/*
+ * 카드 게임을 중간에 끝냈을 때(설정 「그만하기」)의 끝 화면. 이긴 사람이 없는데 「나 승리」·「이겼어요!」가 뜨거나 상대 차례
+ * 글과 빈 화면에 머물지 않는지 본다. 판을 화면에서 끝까지 두지 않고, 컴퓨터끼리 둔 기록을 이어하기 저장본에 넣어 연다
+ */
+
+/** 게임마다 다른 상태에서 이 시험이 보는 칸 */
+interface Peek {
+  phase: string;
+  roundNumber: number;
+  /** 지난 판 결과로 내(0번)가 이겼나 */
+  iWon: boolean;
+}
+
+type AnyKit = GameKit<unknown, unknown, unknown, unknown, unknown, unknown>;
+
+interface Case {
+  game: string;
+  start: RegExp;
+  kit: AnyKit;
+  peek(view: unknown): Peek;
+}
+
+const least = (scores: readonly number[]) => scores[0] === Math.min(...scores);
+
+const GAMES: Case[] = [
+  {
+    game: "gostop",
+    start: /나홀로 고스톱/,
+    kit: gostopKit as unknown as AnyKit,
+    peek: (view) => {
+      const v = view as ReturnType<typeof gostopKit.viewOf>;
+      return { ...v, iWon: v.result?.winner === 0 };
+    },
+  },
+  {
+    game: "minhwatu",
+    start: /나홀로 민화투/,
+    kit: minhwatuKit as unknown as AnyKit,
+    peek: (view) => {
+      const v = view as ReturnType<typeof minhwatuKit.viewOf>;
+      return { ...v, iWon: v.result?.winners.includes(0) ?? false };
+    },
+  },
+  {
+    game: "nyrongppong",
+    start: /나홀로 나이롱뽕/,
+    kit: nyrongppongKit as unknown as AnyKit,
+    peek: (view) => {
+      const v = view as ReturnType<typeof nyrongppongKit.viewOf>;
+      return { ...v, iWon: v.result ? least(v.result.scores) : false };
+    },
+  },
+  {
+    game: "hearts",
+    start: /나홀로 하트/,
+    kit: heartsKit as unknown as AnyKit,
+    peek: (view) => {
+      const v = view as ReturnType<typeof heartsKit.viewOf>;
+      return { ...v, iWon: v.roundPoints !== null && least(v.scores) };
+    },
+  },
+  {
+    game: "mighty",
+    start: /나홀로 마이티/,
+    kit: mightyKit as unknown as AnyKit,
+    peek: (view) => {
+      const v = view as ReturnType<typeof mightyKit.viewOf>;
+      const ruling = v.declarer === 0 || v.friend === 0;
+      return { ...v, iWon: v.result?.rulingWon === ruling };
+    },
+  },
+];
+
+/** 입문 컴퓨터끼리 두어 `done`이 되는 가장 이른 씨앗과 그때까지의 기록 */
+function playUntil(
+  { kit, peek }: Case,
+  rules: unknown,
+  done: (p: Peek) => boolean,
+): { seed: number; log: unknown[] } {
+  const bot = kit.botFor?.(0);
+  if (!bot) throw new Error("컴퓨터가 없는 게임");
+  for (let seed = 1; seed <= 200; seed++) {
+    let { state } = kit.createMatch(rules, seed);
+    const rng = createRng(seed);
+    const log: unknown[] = [];
+    // 판이 끝난 뒤에는 둘째 판을 볼 때만 이어 간다. 셋째 판까지는 가지 않는다
+    while (peek(kit.viewOf(state, 0)).roundNumber < 3) {
+      if (done(peek(kit.viewOf(state, 0)))) return { seed, log };
+      const seat = kit.pendingSeats(state)[0];
+      if (seat === undefined) break;
+      const action = bot.decide(kit.viewOf(state, seat), rng);
+      const next = kit.step(state, seat, action);
+      if (!next.ok) throw new Error(next.error);
+      log.push({ seat, action });
+      state = next.state;
+    }
+  }
+  throw new Error("맞는 판을 찾지 못했다");
+}
+
+/** 지금 저장된 대국을 `done`이 되는 곳까지 둔 것으로 바꾸고 이어서 연다 */
+async function resumeAt(page: Page, c: Case, done: (p: Peek) => boolean) {
+  const key = `${c.game}-save`;
+  const saved = JSON.parse(
+    (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
+  );
+  const at = playUntil(c, saved.rules, done);
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [
+    key,
+    JSON.stringify({ ...saved, ...at }),
+  ] as const);
+  await page.reload();
+  await page.getByRole("button", { name: /하던 게임 이어하기/ }).click();
+}
+
+/** 끝 화면: 중간에 끝냈다는 글과 합계, 판 끝 단추가 있고 이기고 졌다는 글이 없다. 기록은 그만둔 게임 하나 */
+async function expectQuit(page: Page, game: string) {
+  await expect(page.getByText(/^게임을 중간에 끝냈어요\.?$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 하기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "처음으로" })).toBeVisible();
+  await expect(
+    page.getByText(/승리|패배|이겼어요|나가리$|차례…|판 1등!/),
+  ).toHaveCount(0);
+  await expect(page.locator("[data-outcome]")).toHaveCount(0);
+  const games = await page.evaluate(
+    (id) =>
+      (
+        JSON.parse(localStorage.getItem("mighty-stats") ?? "{}").games as {
+          game: string;
+          data: { retired?: boolean; won?: boolean };
+        }[]
+      )
+        .filter((g) => g.game === id)
+        .map((g) => ({ retired: g.data.retired, won: g.data.won ?? false })),
+    game,
+  );
+  expect(games.at(-1)).toEqual({ retired: true, won: false });
+}
+
+for (const c of GAMES) {
+  const open = async (page: Page) => {
+    await prepareFast(page);
+    await page.goto(`/${c.game}?seed=7`);
+    await page.getByRole("button", { name: c.start }).click();
+    await expect(
+      page.getByRole("button", { name: "설정", exact: true }),
+    ).toBeVisible();
+  };
+
+  test(
+    `${c.game}: 첫 판 도중에 그만두면 중간에 끝냈다고 알리고 판 끝 단추를 보인다`,
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await open(page);
+      await quitFromSettings(page);
+      await expectQuit(page, c.game);
+      await page.screenshot({ path: info.outputPath(`${c.game}-first.png`) });
+    },
+  );
+
+  test(
+    `${c.game}: 이긴 판이 끝난 화면에서 그만두면 게임을 이긴 것으로 보이지 않는다`,
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await open(page);
+      await resumeAt(page, c, (p) => p.phase === "roundEnd" && p.iWon);
+      await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();
+      await quitFromSettings(page);
+      await expectQuit(page, c.game);
+      await page.screenshot({ path: info.outputPath(`${c.game}-end.png`) });
+    },
+  );
+}
+
+test(
+  "gostop: 둘째 판 도중에 그만두면 첫 판까지의 합계를 보인다",
+  { tag: "@only-phone-portrait" },
+  async ({ page }, info) => {
+    const c = GAMES[0] as Case;
+    await prepareFast(page);
+    await page.goto("/gostop?seed=7");
+    await page.getByRole("button", { name: c.start }).click();
+    await resumeAt(page, c, (p) => p.phase === "play" && p.roundNumber === 2);
+    await expect(page.locator("main header")).toContainText("2/3판");
+    await quitFromSettings(page);
+    await expectQuit(page, "gostop");
+    const cells = await page
+      .getByRole("table", { name: "합계" })
+      .locator("tbody td:last-child")
+      .allInnerTexts();
+    const totals = cells.map((t) => Number.parseInt(t, 10));
+    // 점수는 주고받아 더하면 0이고, 첫 판에서 이긴 사람이 있어 0이 아니다
+    expect(totals[0]).not.toBe(0);
+    expect(totals.reduce((a, b) => a + b, 0)).toBe(0);
+    await page.screenshot({ path: info.outputPath("gostop-second.png") });
+  },
+);
