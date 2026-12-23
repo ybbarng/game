@@ -2,6 +2,7 @@ import {
   expect,
   fastForwardUntil,
   fixStardrawClock,
+  holdClock,
   type Page,
   SAVE_SCREENSHOTS,
   speedUpAnimations,
@@ -41,11 +42,10 @@ test(
   async ({ page }, info) => {
     // 휴대폰 세로와 PC에서
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    // 연출은 페이지를 열면 바로 돌기 시작한다: 열기 전에 시계를 멈춘다
+    await holdClock(page);
     await page.goto("/stardraw/demo#tour-draw");
     await expect(skyOf(page)).toBeVisible({ timeout: 30_000 });
-    await page.clock.pauseAt(
-      new Date((await page.evaluate(() => Date.now())) + 1000),
-    );
     await speedUpAnimations(page);
 
     // 관측이 끝나고 정렬하기 전에는 하늘에 다시 빛나는 별이 없다
@@ -120,13 +120,11 @@ test("관측 마무리: 움직임 줄이기면 하늘 별을 다시 빛내지 �
 }, async ({ page }) => {
   // 휴대폰 세로 한 크기로
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await holdClock(page);
   await page.goto("/stardraw/demo#tour-draw");
   await expect(
     page.locator("[data-tour-screen] [data-roulette-stop='7']"),
   ).toBeVisible({ timeout: 30_000 });
-  await page.clock.pauseAt(
-    new Date((await page.evaluate(() => Date.now())) + 1000),
-  );
   for (let i = 0; i < 20; i++) {
     expect(await glowing(page)).toEqual({ sky: null, ball: null });
     await page.clock.fastForward(300);
