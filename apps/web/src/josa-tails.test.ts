@@ -11,7 +11,7 @@
  * 값을 받는 스스로 닫는 태그(`<SuitText text={name} />는`) 뒤. JSX에서는 `{topic(x)}`처럼 값과 조사를 함께 내거나
  * `{josaOf(m, obj)}`로 조사만 낸다. 태그 안이 고정 글(`<code>type</code>이`)이거나 속성이 모두 고정 글인 것은
  * 받침이 정해져 있어 보지 않는다.
- * 같은 파일들에서 받침을 직접 세거나 `? "을" : "를"`처럼 조사 짝에서 고르는 코드도 찾는다(「조사를 직접 고르는 코드」).
+ * 같은 파일들에서 받침을 직접 세거나 조사 짝에서 고르는 코드도 찾는다(「조사를 직접 고르는 코드」, 찾는 꼴은 `OWN_PICKS`).
  */
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: 소스에서 찾은 템플릿 자리를 글 그대로 적어 견준다
 import { describe, expect, it } from "vitest";
