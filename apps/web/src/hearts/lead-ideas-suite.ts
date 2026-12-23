@@ -118,7 +118,8 @@ export function blindLeads(idea: LeadIdea, state: HeartsEnd): Card[] {
 /**
  * 뒤 턴을 읽지 않고 단원의 규칙만으로 고르는 카드들. 뒤 턴을 읽어 견주는 법은 뒤 단원 「판 끝 읽기」가 가르치므로, 이 풀이로 답이
  * 하나로 정해지지 않는 판은 문제로 쓰지 않는다.
- * 1. 그 무늬가 있는 남 가운데 한 명이라도 더 높은 카드만 있으면 내가 먹지 않는다. 그런 카드를 고르고, 하트는 뒤로 미룬다
+ * 1. 그 무늬가 있는 남 가운데 한 명이라도 더 높은 카드만 있으면 내가 먹지 않는다. 그런 카드를 고른다. 하트에도 다른 무늬에도 있으면,
+ *    하트가 여러 장일 때는 다른 무늬로, 한 장뿐일 때는 그 하트로 시작한다(docs/60 초급 4 「잰 값」)
  * 2. ♠Q를 쥔 사람에게 다른 ♠가 있으면 낮은 ♠로 시작하지 않는다. 1에서 고를 것이 없으면 그 사람에게 있는 다른 무늬로 시작한다
  * 3. 어느 것도 아니면 이번 턴에 가장 적게 먹는 카드를 고른다
  */
@@ -141,8 +142,10 @@ export function ruleLeads(state: HeartsEnd): Card[] {
     }),
   );
   if (passed.length > 0) {
-    const early = plain(passed);
-    return early.length > 0 ? early : passed;
+    const hearts = passed.filter(isHeart);
+    const onlyHeart = heartsEndMoves(state).filter(isHeart).length === 1;
+    const first = onlyHeart ? hearts : plain(passed);
+    return first.length > 0 ? first : passed;
   }
   const tied = stalls ? open.filter((c) => suited(holder, c).length > 0) : [];
   return pickMost(
