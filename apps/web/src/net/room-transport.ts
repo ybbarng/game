@@ -40,11 +40,13 @@ function isUrgent(message: unknown): boolean {
 }
 
 /**
- * 살아 있는 연결을 이 시간 안에 이만큼 닫았는데도 또 보내지 못하면 그 상대를 다시 받지 않는다. 다시 이을 때마다 같은
- * 큰 묶음이 또 막혀 끝없이 되풀이하지 않게 한다. 한 번 막히는 데 10초에서 130초가 걸리므로 셋이면 길어도 7분쯤이다
+ * 같은 상대와의 연결은 이 시간에 한 번까지만 닫는다. 다시 이을 때마다 곧바로 또 실패하면 연결을 쉬지 않고 새로 맺게 된다.
+ * 몇 번을 닫아도 포기하지는 않는다: 포기하면 방장은 그대로 있는데 참가자에게는 나간 것으로 보인다
  */
-export const CUT_LIMIT = 3;
-export const CUT_WINDOW_MS = 600_000;
+export const CUT_GAP_MS = 10_000;
+
+/** 섞기 증명 한 통을 보내 보는 횟수. 증명이 없어도 게임은 이어지므로 연결을 닫지 않고 그 증명만 다시 보낸다 */
+export const PROOF_TRIES = 3;
 
 export function roomTransport(
   room: WireRoom,
@@ -57,22 +59,24 @@ export function roomTransport(
   const leaveHandlers: ((peerId: string) => void)[] = [];
   const failHandlers: ((peerId: string) => void)[] = [];
   const peers = new Set<string>();
-  /** 살아 있는 연결을 닫은 때(상대마다) */
-  const cuts = new Map<string, number[]>();
-  /** 되풀이해 막혀 다시 받지 않는 상대 */
-  const givenUp = new Set<string>();
+  /** 연결을 마지막으로 닫은 때(상대마다) */
+  const cutAt = new Map<string, number>();
+  /** 닫기로 한 상대 → 미뤄 둔 닫기를 그만두는 함수. 끊긴 것을 알 때까지 이 상대에게는 아무것도 보내지 않는다 */
+  const closing = new Map<string, () => void>();
   let left = false;
   const queue = new SendQueue({
     clock,
-    onFail: (peerId) => {
-      if (!left) for (const h of failHandlers) h(peerId);
+    onFail: ({ peerId, lane, tries }) => {
+      if (left) return undefined;
+      if (lane === "proof") return tries < PROOF_TRIES ? "again" : undefined;
+      for (const h of failHandlers) h(peerId);
+      return undefined;
     },
     deliver: (data, target, { signal, onProgress }) =>
       channel.send(data, { target, signal, onProgress }),
   });
 
   channel.onMessage = (data, { peerId }) => {
-    if (givenUp.has(peerId)) return;
     let message: unknown;
     try {
       message = JSON.parse(data);
@@ -82,31 +86,33 @@ export function roomTransport(
     for (const h of messageHandlers) h(message, peerId);
   };
   const cut = (peerId: string) => {
+    if (closing.has(peerId)) return;
     queue.drop(peerId);
-    const connection = room.getPeers()[peerId];
-    if (!connection) return;
-    // 망이 끊겨 보내지 못한 것은 세지 않는다. 이어졌다 끊겼다 하는 사람을 내보내지 않으려는 것이다.
-    if (connection.connectionState === "connected") {
-      const now = clock.now();
-      const recent = (cuts.get(peerId) ?? []).filter(
-        (at) => now - at < CUT_WINDOW_MS,
-      );
-      recent.push(now);
-      cuts.set(peerId, recent);
-      if (recent.length >= CUT_LIMIT) givenUp.add(peerId);
-    }
-    connection.close();
+    if (!room.getPeers()[peerId]) return;
+    const close = () => {
+      cutAt.set(peerId, clock.now());
+      room.getPeers()[peerId]?.close();
+    };
+    const last = cutAt.get(peerId);
+    const wait = last === undefined ? 0 : last + CUT_GAP_MS - clock.now();
+    // 닫아도 끊긴 것은 조금 뒤에 알게 된다. 그사이 부른 것이 새 줄로 나가면 빠진 것보다 먼저 닿을 수 있다.
+    closing.set(peerId, () => {});
+    if (wait > 0) closing.set(peerId, clock.after(wait, close));
+    else close();
+  };
+  const reopen = (peerId: string) => {
+    closing.get(peerId)?.();
+    closing.delete(peerId);
   };
   room.onPeerJoin = (peerId) => {
-    if (givenUp.has(peerId)) return;
+    reopen(peerId);
     peers.add(peerId);
     for (const h of joinHandlers) h(peerId);
   };
   room.onPeerLeave = (peerId) => {
-    const known = peers.delete(peerId);
+    reopen(peerId);
+    peers.delete(peerId);
     queue.drop(peerId);
-    // 다시 받지 않은 상대가 떠나는 것은 알리지 않는다(들어온 것도 알리지 않았다)
-    if (!known && givenUp.has(peerId)) return;
     for (const h of leaveHandlers) h(peerId);
   };
 
@@ -117,9 +123,14 @@ export function roomTransport(
       const targets = to === undefined ? [...peers] : [to];
       const urgent = isUrgent(message);
       for (const target of targets)
-        if (urgent)
+        if (closing.has(target)) {
+          if (urgent) queueMicrotask(() => onLost?.(target));
+        } else if (urgent)
           channel.send(data, { target }).catch(() => onLost?.(target));
         else queue.push(target, laneOf(message), data);
+    },
+    onceSent: (peerId, handler) => {
+      if (!closing.has(peerId)) queue.push(peerId, "room", handler);
     },
     onMessage: (h) => messageHandlers.push(h),
     onPeerJoin: (h) => joinHandlers.push(h),
@@ -128,6 +139,7 @@ export function roomTransport(
     cut,
     leave: () => {
       left = true;
+      for (const cancel of closing.values()) cancel();
       // 「방을 닫는다」처럼 떠나기 직전에 부른 말이 줄에 남은 채 사라지지 않게 한다.
       queue.flush();
       void room.leave();

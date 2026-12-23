@@ -22,7 +22,7 @@ export class WireNetwork extends MemoryNetwork {
   private accepting = true;
   private readonly offered: (() => void)[] = [];
   private failing = 0;
-  /** 실패시킨 큰 메시지 수 */
+  /** 실패시킨 메시지 수 */
   failed = 0;
   /** 살아 있는 연결을 닫은 횟수 */
   cuts = 0;
@@ -48,6 +48,11 @@ export class WireNetwork extends MemoryNetwork {
         this.disconnect(guest);
         queueMicrotask(() => queueMicrotask(() => this.reconnect(guest)));
       },
+      (data, to) => {
+        const lost = this.fails?.(JSON.parse(data) as never, to) === true;
+        if (lost) this.failed++;
+        return lost;
+      },
     );
     // 메모리 망에는 연결 인증서가 없다
     const { fingerprints: _, ...transport } = roomTransport(
@@ -61,6 +66,13 @@ export class WireNetwork extends MemoryNetwork {
   /** 앞으로 보내는 큰 메시지 `count`개가 닿지 못하고 실패한다(연결은 살아 있다) */
   failBig(count: number): void {
     this.failing = count;
+  }
+
+  private fails: ((message: never, to: string) => boolean) | null = null;
+
+  /** `matches`가 고른 메시지는 크기와 상관없이 닿지 못하고 실패한다(연결은 살아 있다). null이면 그만 실패한다 */
+  failWhen<M>(matches: ((message: M, to: string) => boolean) | null): void {
+    this.fails = matches;
   }
 
   /** 큰 메시지의 승낙을 늦춘다(느린 연결). `count`는 기다리는 큰 메시지 수, `release`를 부르면 승낙한다 */
@@ -80,6 +92,7 @@ function wireRoom(
   wire: Transport,
   onOffer: (accept: () => void, reject: () => void) => void,
   onClose: (peerId: string) => void,
+  loses: (data: string, to: string) => boolean,
 ): WireRoom {
   const present = new Set<string>();
   let nextId = 0;
@@ -99,6 +112,7 @@ function wireRoom(
     ) => {
       const to = target as string;
       const post = (frame: Frame) => wire.send(frame, to);
+      if (loses(data, to)) throw new Error("보내지 못함");
       if (new TextEncoder().encode(data).length <= INLINE_LIMIT)
         return post({ w: "inline", data });
       const id = nextId++;
@@ -151,7 +165,8 @@ function wireRoom(
     present.delete(id);
     for (const offer of offers.values())
       if (offer.target === id) offer.fail(new Error("상대가 떠남"));
-    room.onPeerLeave?.(id);
+    // 떠나기 직전에 보낸 것은 떠난 것을 알기 전에 넘어온다
+    queueMicrotask(() => room.onPeerLeave?.(id));
   });
   return room;
 }

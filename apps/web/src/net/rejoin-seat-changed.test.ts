@@ -75,7 +75,7 @@ function openRoom() {
       restore,
     });
   };
-  return { net, store, host, enter, reopen };
+  return { net, clock, store, host, enter, reopen };
 }
 
 /** 환영 서명을 붙잡는다. `release`를 부르면 그때 서명한다 */
@@ -110,7 +110,7 @@ function sentTo(
 }
 
 it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작하면, 지워진 자리로 환영하지 않는다", async () => {
-  const { net, host, enter } = openRoom();
+  const { net, clock, host, enter } = openRoom();
   const guest = enter(await host.fingerprint());
   await until(() => guest.seat !== null, "입장");
   await host.start();
@@ -120,6 +120,8 @@ it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작�
 
   net.disconnect("g");
   await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+  // 방금 끊긴 사람의 자리는 남기므로, 끊긴 지 오래된 사람으로 본다
+  clock.advance(30_001);
   const signing = holdSigning(host);
   const kinds = sentTo(host, "g");
   net.reconnect("g");

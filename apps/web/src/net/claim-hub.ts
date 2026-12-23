@@ -933,7 +933,10 @@ export class ClaimHub<View = unknown> {
   }
 
   private announce(resolved: ClaimsResolved): void {
-    this.options.transport.send(resolved);
+    // 발표를 한 사람만 받지 못하면 그 사람은 내가 외침을 빠뜨렸다고 안다. 늦게 다시 보내면 판 번호가 옛것이라 또
+    // 짚이므로, 연결을 닫고 다시 이어 끊긴 사이의 일로 다룬다.
+    const { transport } = this.options;
+    transport.send(resolved, undefined, (peer) => transport.cut?.(peer));
     for (const l of this.resolvedListeners) l(resolved);
     this.options.apply?.(resolved);
   }

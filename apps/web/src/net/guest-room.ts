@@ -1119,6 +1119,9 @@ export class GuestRoom<
     });
   }
 
+  /** 이 게임에서 내가 알린 부정과 검증 결과. 끊기며 방장에게 가지 못했을 수 있어 다시 이어지면 또 보낸다 */
+  private readonly notices: (IncidentReport | AuditReport)[] = [];
+
   /** 내 기기가 부정을 찾았다: 모두에게 알리고 화면에 표시한다 */
   private raiseIncident(incident: Incident): void {
     if (this.seat === null) return;
@@ -1129,6 +1132,7 @@ export class GuestRoom<
       reason: incident.reason,
       ...(incident.pending ? { pending: true } : {}),
     };
+    this.notices.push(report);
     this.transport.send(report);
     for (const l of this.listeners.incident)
       l({
@@ -1538,6 +1542,7 @@ export class GuestRoom<
           // 받지 못한 행동이 있는지 지금 화면에서 확인한다.
           this.checkLost = true;
           this.resendOwnFair(from);
+          for (const notice of this.notices) this.transport.send(notice, from);
           // 끊김을 알기 전에 새로고침한 방장이 먼저 보였을 수 있다: 받지 못한 발표는 지금까지 받은 것 뒤에 낀다.
           this.markClaimGap();
           this.arrivals.breakSegment();
@@ -1737,18 +1742,20 @@ export class GuestRoom<
     if (result.ok && this.pendingArchive)
       for (const l of this.listeners.archive) l(this.pendingArchive);
     // 방장을 거치지 않고 모두에게 결과를 알린다.
-    if (this.seat !== null)
-      this.transport.send({
-        t: "auditReport",
-        seat: this.seat,
-        name: this.name,
-        ok: result.ok,
-        ...(result.ok
-          ? result.unchecked
-            ? { unchecked: result.unchecked }
-            : {}
-          : { reason: result.reason }),
-      } satisfies AuditReport);
+    if (this.seat === null) return;
+    const report: AuditReport = {
+      t: "auditReport",
+      seat: this.seat,
+      name: this.name,
+      ok: result.ok,
+      ...(result.ok
+        ? result.unchecked
+          ? { unchecked: result.unchecked }
+          : {}
+        : { reason: result.reason }),
+    };
+    this.notices.push(report);
+    this.transport.send(report);
   }
 
   /**
@@ -1801,6 +1808,7 @@ export class GuestRoom<
     this.hostStopped = false;
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
+    this.notices.length = 0;
     this.direct.clear();
     this.checkLost = false;
     this.arrivals = new ArrivalBook(this.clock);
