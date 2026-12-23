@@ -119,7 +119,8 @@ async function holdLedger(page: Page): Promise<() => Promise<void>> {
       w.__stardrawLedgerRelease = resolve;
     });
   });
-  await page.clock.pauseAt(new Date(STARDRAW_START.getTime() + 1000));
+  // 시계를 건 뒤 여기까지 오는 시간보다 넉넉히 뒤에서 멈춘다(지난 시각이면 실패한다)
+  await page.clock.pauseAt(new Date(STARDRAW_START.getTime() + 60_000));
   return () =>
     page.evaluate(() =>
       (

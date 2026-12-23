@@ -8,6 +8,7 @@ import { useSettings } from "@/game/settings";
 
 import type { GameArchive } from "./archive";
 import { GAME_NAME, when } from "./labels";
+import { REVIEW_LESSON_LINKS } from "./lesson-links";
 import { ReplayView } from "./ReplayView";
 import { replayArchive } from "./replay";
 import { CARD_REPLAY_GAMES, type ReplayTable } from "./replay-table";
@@ -101,6 +102,19 @@ export function ArchiveView({
   return <BoardArchiveView archive={archive} onBack={onBack} />;
 }
 
+/** 복기를 가르치는 단원이 있는 게임이면 그 단원으로 가는 단추 */
+function ReviewLessonLink({ game }: { game: string }) {
+  const link = REVIEW_LESSON_LINKS[game];
+  return link ? (
+    <a
+      href={link.href}
+      className="self-start rounded-lg bg-white/10 px-3 py-1 text-sm hover:bg-white/15"
+    >
+      {link.label}
+    </a>
+  ) : null;
+}
+
 /** 판 게임(오목·장기) 다시 보기 */
 function BoardArchiveView({
   archive,
@@ -126,6 +140,7 @@ function BoardArchiveView({
           {archive.mode === "solo" ? "혼자" : "친구와"} ·{" "}
           {when(archive.startedAt)}
         </h1>
+        <ReviewLessonLink game={archive.game} />
         {archive.game === "janggi" ? (
           <JanggiReplay archive={archive} name={name} />
         ) : archive.game === "baduk" ? (
@@ -214,6 +229,7 @@ function CardArchiveView({
           {archive.mode === "solo" ? "혼자" : "친구와"} ·{" "}
           {when(archive.startedAt)}
         </h1>
+        <ReviewLessonLink game={archive.game} />
         {replayed.error && (
           <p className="text-sm text-rose-300">{replayed.error}</p>
         )}

@@ -97,6 +97,11 @@ describe("판 위에 뜨는 상자의 글은 낱말 단위로 줄이 바뀐다",
       "./components/panels/common.tsx",
       /<div className="(panel [^"]*)"/,
     ],
+    [
+      "다시 보기 상황판(해설)",
+      "./review/ReplayView.tsx",
+      /<aside\n\s*className=\{cn\(\n\s*"([^"]*)"/,
+    ],
   ])("뿌리에 줄바꿈을 두는 상자: %s", (_, file, root) => {
     const names = (sources[file] ?? "").match(root)?.[1];
     expect(names).toContain("break-keep");

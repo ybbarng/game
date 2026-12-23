@@ -290,39 +290,62 @@ export function closeBracketSplits(
   locator: Locator,
   widths: readonly number[],
 ): Promise<{ checked: number; split: string[] }> {
-  return locator.evaluate((el, ws) => {
-    const box = el as HTMLElement;
-    const split: string[] = [];
-    let checked = 0;
-    for (const w of ws) {
-      box.style.maxWidth = `${w}px`;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let prev: { ch: string; top: number; bottom: number } | null = null;
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const text = n.textContent ?? "";
-        for (let i = 0; i < text.length; i++) {
-          const ch = text[i] ?? "";
-          if (/\s/.test(ch)) {
-            prev = null;
-            continue;
+  return splitsAfter(locator, widths, ")」』");
+}
+
+/**
+ * 기호 바로 뒤에 붙은 글자(조사·어미)가 다음 줄로 떨어진 자리를 찾는다(「✓ / 예요」, 2026-12-23). `break-keep`도 기호 뒤는 끊어,
+ * 그리는 쪽이 낱말을 묶는다(`lib/bracket-josa.ts` `symbolRanges`). 재는 법과 돌려주는 값은 `closeBracketSplits`와 같다
+ */
+export function symbolSplits(
+  locator: Locator,
+  widths: readonly number[],
+): Promise<{ checked: number; split: string[] }> {
+  return splitsAfter(locator, widths, "✓✕×▶←→↑↓↔★○●□△");
+}
+
+/** `marks`의 글자마다 바로 뒤에 붙은 글자와 같은 줄인지 폭마다 잰다 */
+function splitsAfter(
+  locator: Locator,
+  widths: readonly number[],
+  marks: string,
+): Promise<{ checked: number; split: string[] }> {
+  return locator.evaluate(
+    (el, [ws, marks]) => {
+      const box = el as HTMLElement;
+      const split: string[] = [];
+      let checked = 0;
+      for (const w of ws) {
+        box.style.maxWidth = `${w}px`;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let prev: { ch: string; top: number; bottom: number } | null = null;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = n.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            const ch = text[i] ?? "";
+            if (/\s/.test(ch)) {
+              prev = null;
+              continue;
+            }
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + 1);
+            const rect = r.getClientRects()[0];
+            if (!rect || rect.width === 0) continue;
+            if (prev && marks.includes(prev.ch)) {
+              checked++;
+              if (rect.top >= prev.bottom || rect.bottom <= prev.top)
+                split.push(`${w}px: ${prev.ch} / ${ch}`);
+            }
+            prev = { ch, top: rect.top, bottom: rect.bottom };
           }
-          const r = document.createRange();
-          r.setStart(n, i);
-          r.setEnd(n, i + 1);
-          const rect = r.getClientRects()[0];
-          if (!rect || rect.width === 0) continue;
-          if (prev && ")」』".includes(prev.ch)) {
-            checked++;
-            if (rect.top >= prev.bottom || rect.bottom <= prev.top)
-              split.push(`${w}px: ${prev.ch} / ${ch}`);
-          }
-          prev = { ch, top: rect.top, bottom: rect.bottom };
         }
       }
-    }
-    box.style.maxWidth = "";
-    return { checked, split };
-  }, widths);
+      box.style.maxWidth = "";
+      return { checked, split };
+    },
+    [widths, marks] as const,
+  );
 }
 
 /**

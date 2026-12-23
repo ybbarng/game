@@ -4,6 +4,7 @@ import {
   expect,
   fastForwardUntil,
   fixStardrawClock,
+  holdClock,
   type Locator,
   type Page,
   SAVE_SCREENSHOTS,
@@ -1996,12 +1997,11 @@ test("관측 진동: 공마다 톡, 내 별은 톡톡, 한꺼번에 보이면 �
   const hits = row.locator(".sd-ball-hit");
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  // 공은 페이지를 열면 바로 나오기 시작한다: 열기 전에 시계를 멈춘다
+  await holdClock(page);
   await page.goto("/stardraw/demo#tour-draw");
   await expect(page.locator("[data-tour-screen] canvas[data-sky]")).toBeVisible(
     { timeout: 30_000 },
-  );
-  await page.clock.pauseAt(
-    new Date((await page.evaluate(() => Date.now())) + 1000),
   );
   await speedUpAnimations(page);
   await fastForwardUntil(page, () => row.isVisible(), { step: 200 });
