@@ -47,6 +47,45 @@ describe("메시지로 하는 멘탈 포커", () => {
     );
   });
 
+  it("카드를 공개하는 기기에서 그 카드가 열렸으면 열쇠는 이미 보낸 뒤다", async () => {
+    const { devices, settle } = network([0, 1, 2]);
+    for (const d of devices) {
+      d.start(1, [0, 1, 2], DECK);
+      d.assign(1, OWNERS);
+    }
+    await settle();
+    const host = devices[0];
+    if (!host) throw new Error("기기가 없다");
+    const wire = host as unknown as {
+      send(message: { k: string; keys?: [number, string][] }): void;
+      deals: Map<
+        number,
+        { ledger: { publish(slot: number, by: number, key: bigint): void } }
+      >;
+    };
+    const send = wire.send.bind(host);
+    const sent: number[] = [];
+    wire.send = (message) => {
+      if (message.k === "keys")
+        sent.push(...(message.keys ?? []).map(([slot]) => slot));
+      send(message);
+    };
+    // 방장은 카드가 열린 것을 보고 바로 더미를 열라고 한다. 그때 열쇠가 아직 가지 않았으면 남들은 미리 보기로 안다
+    const ledger = wire.deals.get(1)?.ledger;
+    if (!ledger) throw new Error("장부가 없다");
+    const publish = ledger.publish.bind(ledger);
+    const whenOpened: { opened: boolean; sent: number[] }[] = [];
+    ledger.publish = (slot, by, key) => {
+      publish(slot, by, key);
+      queueMicrotask(() =>
+        whenOpened.push({ opened: host.open(1, 0) !== null, sent: [...sent] }),
+      );
+    };
+    host.reveal(1, [0], "play");
+    await settle();
+    expect(whenOpened).toEqual([{ opened: true, sent: [0] }]);
+  });
+
   describe("열쇠 증명: 카드가 열리지 않으면 누가 틀린 열쇠를 냈는지 짚는다", () => {
     async function dealt(cheater: number, reason: RevealReason) {
       const { devices, settle } = network([0, 1, 2]);

@@ -95,6 +95,7 @@ async function rejectedStop(
   if (cut === "stop" || cut === "early") await play(() => line.count() > 0);
   if (cut) await cutAndBack();
   await play(() => view()?.phase === "roundEnd");
+  expect(incidents).toEqual([]);
   expect(refused()).toBe(1);
   host.abandon();
   await until(() => audits.length === 1, "게임 끝 검증");
