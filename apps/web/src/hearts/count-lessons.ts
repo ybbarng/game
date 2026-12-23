@@ -14,8 +14,6 @@ import {
   mixedText,
   subtractionText,
   suitCards,
-  suitRo,
-  suitSubj,
 } from "@/tutorial/record-count";
 import {
   higherThan,
@@ -136,7 +134,7 @@ function whereLine(scene: HeartsScene, card: Card): string {
     return join(
       place,
       lead && lead !== suitOf(card)
-        ? `${suitRo(SUIT_SYMBOL[lead])} 시작한 턴에 버린 카드예요.`
+        ? `${ro(SUIT_SYMBOL[lead])} 시작한 턴에 버린 카드예요.`
         : "",
       "한 번 나온 카드는 누구 손에도 없어요.",
     );
@@ -152,7 +150,7 @@ function whereLine(scene: HeartsScene, card: Card): string {
   return join(
     `${topic(name)} 나온 적이 없고 내 손에도 없어요.`,
     led.length > 0
-      ? `${led.join("·")}에 ${suitRo(suit)} 시작했지만 ${topic(name)} 나오지 않았어요.`
+      ? `${led.join("·")}에 ${ro(suit)} 시작했지만 ${topic(name)} 나오지 않았어요.`
       : "",
     record.passed
       ? `내가 넘긴 카드는 ${cardList(record.passed)}뿐이에요.`
@@ -223,7 +221,7 @@ function leadLine(scene: HeartsScene, card: Card): string {
     higher.length === 0
       ? `아무도 ${name}보다 높은 카드를 낼 수 없으니 내가 먹어요.`
       : lower.length === 0
-        ? `${suitSubj(SUIT_SYMBOL[suit])} 있는 사람은 따라 내야 하고, 낼 카드가 모두 ${name}보다 높아서 내가 먹지 않아요.`
+        ? `${subj(SUIT_SYMBOL[suit])} 있는 사람은 따라 내야 하고, 낼 카드가 모두 ${name}보다 높아서 내가 먹지 않아요.`
         : "누가 높은 카드를 내면 피하고, 아무도 높은 카드를 내지 않으면 내가 먹어요.";
   return join(
     `못 본 ${suitCards(suit)} 가운데 ${name}보다 ${facts}`,

@@ -5,7 +5,7 @@
 import type { Card, Suit } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { josaOf, obj, ro, subj, topic } from "@/lib/josa";
+import { obj, topic } from "@/lib/josa";
 
 import { mixedIn, type TrickRecord } from "./trick-record";
 
@@ -13,12 +13,6 @@ export const cardList = (cards: readonly Card[]) =>
   cards.map(cardLabel).join("·");
 
 export const suitCards = (suit: Suit) => `${SUIT_SYMBOL[suit]} 카드`;
-
-/** 무늬 그림 뒤 조사. 스페이드·다이아몬드·하트·클로버 모두 받침이 없어 하트로 고른다 */
-export const suitSubj = (symbols: string) => symbols + josaOf("하트", subj);
-export const suitObj = (symbols: string) => symbols + josaOf("하트", obj);
-export const suitTopic = (symbols: string) => symbols + josaOf("하트", topic);
-export const suitRo = (symbols: string) => symbols + josaOf("하트", ro);
 
 export const notIn = (cards: readonly Card[], seen: ReadonlySet<Card>) =>
   cards.filter((c) => !seen.has(c));
