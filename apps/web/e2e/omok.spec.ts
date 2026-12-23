@@ -3,7 +3,17 @@ import { OMOK_LESSONS } from "../src/omok/tutorial";
 import { useTestSpeed } from "./fast";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
-import { expect, leaveOnline, type Page, ready, test } from "./test";
+import { stickAudit } from "./stuck-audit";
+import {
+  endHeld,
+  expect,
+  holdClock,
+  type Locator,
+  leaveOnline,
+  type Page,
+  ready,
+  test,
+} from "./test";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -236,6 +246,117 @@ test("오목: 두던 게임은 새로고침해도 이어 둔다", {
   await expect(page.locator("[data-hint]")).toHaveCount(0);
 });
 
+const over = (page: Page) => page.getByRole("button", { name: "처음으로" });
+
+/** 글과 자리가 겹치는 단추·링크의 이름 */
+const buttonsUnder = (text: Locator) =>
+  text.evaluate((element) => {
+    const a = element.getBoundingClientRect();
+    return [...document.querySelectorAll("button, a")]
+      .filter((button) => {
+        const b = button.getBoundingClientRect();
+        return (
+          a.left < b.right &&
+          b.left < a.right &&
+          a.top < b.bottom &&
+          b.top < a.bottom
+        );
+      })
+      .map((button) => button.textContent);
+  });
+
+/** 방장이 방을 만들고 친구가 링크로 들어와 대국을 시작한다 */
+async function openRoom(host: Page, guest: Page) {
+  await host.goto("/omok?net=local");
+  await host.getByRole("button", { name: /다함께 오목/ }).click();
+  await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
+  await host.getByRole("button", { name: "방 만들기", exact: true }).click();
+  // 친구가 들어오기 전에는 시작할 수 없다.
+  await expect(
+    host.getByRole("button", { name: "친구가 들어오면 시작할 수 있어요" }),
+  ).toBeDisabled();
+  const link = await host.locator("input[readonly]").inputValue();
+  expect(link).toContain("/omok");
+  expect(link).toContain("room=");
+
+  await guest.goto(link);
+  await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
+  await guest.getByRole("button", { name: "들어가기" }).click();
+  await expect(guest.getByText("방장이 시작하기를 기다리는 중")).toBeVisible();
+  await expect(host.getByText("철수")).toBeVisible();
+  await host.getByRole("button", { name: "시작하기" }).click();
+  await expect(board(guest)).toBeVisible();
+  await expect(guest.getByText("방장", { exact: true })).toBeVisible();
+}
+
+/** 둘 차례인 쪽이 기권해 게임을 바로 끝낸다 */
+async function resignOnTurn(host: Page, guest: Page) {
+  const turnOf = async () => {
+    for (const p of [host, guest])
+      if ((await p.getByRole("status").textContent())?.includes("내 차례"))
+        return p;
+    return null;
+  };
+  await expect.poll(turnOf, { intervals: [50] }).not.toBeNull();
+  const mover = (await turnOf()) as Page;
+  await mover.getByRole("button", { name: "기권" }).click();
+  await mover.getByRole("button", { name: "기권하기" }).click();
+}
+
+for (const [how, name] of [
+  ["rejoin", "사라져 다시 이어지면"],
+  ["release", "늦게 닿으면"],
+] as const)
+  test(
+    `오목: 판 끝 기록이 막힌 사람을 두고 새 게임이 시작된 뒤, 기록이 ${name} 앞 게임의 검증 결과와 새 게임이 시작된 것을 보고 묻지 않고 나간다`,
+    { tag: "@only-desktop" },
+    async ({ context }, info) => {
+      // 크기는 안에서 바꿔 본다
+      const host = await context.newPage();
+      const guest = await context.newPage();
+      const audit = await stickAudit(host, guest);
+      await openRoom(host, guest);
+      await resignOnTurn(host, guest);
+      await expect(over(guest)).toBeVisible();
+      await audit.stuck();
+      await audit.rematch();
+      if (how === "rejoin") await audit.cut();
+      await audit.startWithout();
+
+      // 검증 결과 알림은 2.2초만 뜨니 시계를 멈추고 본다
+      await holdClock(guest);
+      if (how === "rejoin") await audit.rejoin();
+      else await audit.release();
+      const left = guest.getByText("연결이 늦어 새 게임이 먼저 시작됐어요.");
+      await expect(left).toBeVisible();
+      await expect(guest.locator("[data-rematch-wait]")).toHaveCount(0);
+      await expect(guest.getByRole("status")).toHaveText(
+        /기록 확인: 진행에 문제가 없어요\./,
+      );
+      await expect(guest.getByText(/검증.*문제없음/)).toHaveCount(1);
+
+      for (const [size, width, height] of [
+        ["pc", 1280, 720],
+        ["phone", 320, 640],
+      ] as const) {
+        await guest.setViewportSize({ width, height });
+        // 휴대폰은 글꼴에 따라 결과 글이 길어질 수 있어 굴려서 볼 수 있으면 된다
+        for (const part of [left, over(guest)]) {
+          if (size === "phone") await part.scrollIntoViewIfNeeded();
+          await expect(part).toBeInViewport({ ratio: 1 });
+        }
+        expect(await buttonsUnder(left)).toEqual([]);
+        await guest.screenshot({
+          path: info.outputPath(`omok-left-${how}-${size}.png`),
+        });
+      }
+      await over(guest).click();
+      await expect(
+        guest.getByRole("button", { name: /다함께 오목/ }),
+      ).toBeVisible();
+    },
+  );
+
 test(
   "오목: 방장이 방을 만들고 친구가 링크로 들어와 한 판을 두고, 같은 방에서 한 판 더 둔다",
   { tag: "@only-desktop" },
@@ -247,31 +368,9 @@ test(
     for (const p of [host, guest])
       p.on("pageerror", (e) => errors.push(e.message));
 
-    await host.goto("/omok?net=local");
-    await host.getByRole("button", { name: /다함께 오목/ }).click();
-    await host.getByPlaceholder("친구에게 보일 이름").fill("방장");
-    await host.getByRole("button", { name: "방 만들기", exact: true }).click();
-    // 친구가 들어오기 전에는 시작할 수 없다.
-    await expect(
-      host.getByRole("button", { name: "친구가 들어오면 시작할 수 있어요" }),
-    ).toBeDisabled();
-    const link = await host.locator("input[readonly]").inputValue();
-    expect(link).toContain("/omok");
-    expect(link).toContain("room=");
-
-    await guest.goto(link);
-    await guest.getByPlaceholder("친구에게 보일 이름").fill("철수");
-    await guest.getByRole("button", { name: "들어가기" }).click();
-    await expect(
-      guest.getByText("방장이 시작하기를 기다리는 중"),
-    ).toBeVisible();
-    await expect(host.getByText("철수")).toBeVisible();
-    await host.getByRole("button", { name: "시작하기" }).click();
-    await expect(board(guest)).toBeVisible();
-    await expect(guest.getByText("방장", { exact: true })).toBeVisible();
+    await openRoom(host, guest);
 
     // 온라인 판 끝: 방장은 「한 판 더」·「처음으로」, 참가자는 기다림 꼬리표와 「처음으로」.
-    const over = (p: Page) => p.getByRole("button", { name: "처음으로" });
     for (let i = 0; i < 300; i++) {
       if ((await over(host).isVisible()) && (await over(guest).isVisible()))
         break;
@@ -306,16 +405,7 @@ test(
       await expect(stones(p)).toHaveCount(0);
     }
     // 새 게임은 둘 차례인 쪽이 기권해 바로 끝낸다.
-    const turnOf = async () => {
-      for (const p of [host, guest])
-        if ((await p.getByRole("status").textContent())?.includes("내 차례"))
-          return p;
-      return null;
-    };
-    await expect.poll(turnOf, { intervals: [50] }).not.toBeNull();
-    const mover = (await turnOf()) as Page;
-    await mover.getByRole("button", { name: "기권" }).click();
-    await mover.getByRole("button", { name: "기권하기" }).click();
+    await resignOnTurn(host, guest);
     await expect(over(host)).toBeVisible();
     await expect(over(guest)).toBeVisible();
     // 새 게임도 따로 검증한다.
@@ -514,10 +604,19 @@ test(
       timeout: 10_000,
     });
 
-    // 남은 2분 40초 + 초읽기 30초×3을 넘기면 시간패
-    await page.clock.runFor(250_001);
-    await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
+    // 남은 기본 시간(약 2분 40초) + 초읽기 30초×3을 넘기면 시간패. 느린 기기에서는 여기까지 오는 사이에도 시계가 가므로
+    // 남은 시간을 화면에서 읽는다(초는 올림이라 1초까지 적을 수 있다)
+    const { main, at } = await myClock.evaluate((el) => {
+      const [m, s] = (el.textContent ?? "").split(":").map(Number);
+      return { main: ((m ?? 0) * 60 + (s ?? 0)) * 1_000, at: Date.now() };
+    });
+    await endHeld(page, async () => {}, 1_000);
+    const took = (await page.evaluate(() => Date.now())) - at - main;
+    expect(took).toBeGreaterThanOrEqual(89_000);
+    // 띠가 떠 있는 2.6초 안에 봤으니 늦어도 세 걸음 뒤다
+    expect(took).toBeLessThanOrEqual(93_000);
     await expect(page.locator('[data-result-banner="lose"]')).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText("시간이 다 돼 졌어요.");
     await page.screenshot({ path: info.outputPath("omok-time.png") });
   },
 );

@@ -20,6 +20,8 @@ import {
 } from "@game/janggi-engine";
 import { describe, expect, it } from "vitest";
 
+import { ro } from "@/lib/josa";
+
 import { JANGGI_PUZZLE_SETS, type JanggiPuzzle } from "./puzzles";
 import {
   cannonOpening,
@@ -38,7 +40,6 @@ import {
   palaceDiagonalMove,
   parseMove,
   puzzleState,
-  ro,
 } from "./study";
 
 type Mate = Extract<JanggiPuzzle, { kind: "mate" }>;

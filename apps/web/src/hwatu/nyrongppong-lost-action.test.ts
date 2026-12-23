@@ -154,7 +154,7 @@ describe("나이롱뽕 암호화방: 버린 순간에 끊긴 참가자", () => {
       () => guest.match?.current().decision?.kind === "discard",
       "참가자 차례",
     );
-    net.disconnect("g0", true);
+    net.disconnect("g0", "others");
     await until(() => host.lobby().seats[1]?.connected === false, "끊김");
     guest.match?.submit(
       nyrongppongBeginnerBot.decide(guest.match.current(), { seed: 1 }),

@@ -1,4 +1,5 @@
 import {
+  firstBotPlanned,
   inputReady,
   installClock,
   keysFor,
@@ -81,6 +82,7 @@ async function startPaused(page: Page) {
 
 async function finalResult(page: Page) {
   const result = page.locator("[data-cube-result]");
+  await firstBotPlanned(page);
   await fastForwardUntil(
     page,
     async () => (await result.getAttribute("data-cube-result")) === "final",

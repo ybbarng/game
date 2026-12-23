@@ -1,5 +1,5 @@
 import { YAK_NAMES, type YakKind } from "@game/nyrongppong-engine";
-import { hasBatchim } from "@/lib/josa";
+import { ra } from "@/lib/josa";
 
 /*
  * 화면·해설 글은 손패 벌점(엔진 `handValue`, 자연뽕을 뺀 달 숫자 합)을 「벌점」 한 낱말로 부른다.
@@ -16,8 +16,7 @@ export function penaltyLabel(value: number): string {
 export function drawStatus(canStop: boolean, value: number): string {
   if (canStop)
     return `스톱할 수 있어요(${penaltyLabel(value)}). 스톱하거나 한 장 가져오세요.`;
-  const ira = hasBatchim(String(value)) ? "이라" : "라";
-  return `${penaltyLabel(value)}${ira} 스톱할 수 없어요. 한 장 가져오세요.`;
+  return `${ra(penaltyLabel(value))} 스톱할 수 없어요. 한 장 가져오세요.`;
 }
 
 /** 손패가 약이 된 버릴 차례의 상태 줄 */

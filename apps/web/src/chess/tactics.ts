@@ -821,20 +821,6 @@ export function moverName(pos: Position, move: Move): string {
   return twin ? `${name}(${squareName(move.from)})` : name;
 }
 
-/** 끝 글자에 받침이 있나(을/를, 이/가를 고른다) */
-function hasBatchim(word: string): boolean {
-  const code = (word.at(-1) ?? "").charCodeAt(0) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0;
-}
-const objOf = (board: Board, at: number) => {
-  const word = KIND_NAMES[(board[at] as string)[1] as Kind];
-  return `${named(board, at)}${hasBatchim(word) ? "을" : "를"}`;
-};
-const subjOf = (board: Board, at: number) => {
-  const word = KIND_NAMES[(board[at] as string)[1] as Kind];
-  return `${named(board, at)}${hasBatchim(word) ? "이" : "가"}`;
-};
-
 /**
  * 문제의 주된 수순 첫 두 수(기보): 정답 뒤 흑의 가장 좋은 받기와 그 뒤 전술이 말하는 백의 수. 기물 값만 센 탐색으로 고른 것
  * (`tactic-gain.ts` `tacticLine`)을 문제 자료에 적어 두고, 시험이 그 탐색과 같은지 본다(화면에서 탐색을 다시 돌리지 않는다).
@@ -1413,7 +1399,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       // 킹이 끼면 「하나만 지킬 수 있다」가 아니라 체크부터 풀어야 해서 다른 기물을 돌볼 수 없다(2026-12-14 독자 점검, fork-6·8)
       const others = shape.targets.filter((t) => after[t] !== "bK");
       return [
-        `${head}: ${targets}${hasBatchim(KIND_NAMES[(after[shape.targets.at(-1) as number] as string)[1] as Kind]) ? "을" : "를"} 함께 노려요(포크).`,
+        `${head}: ${obj(targets)} 함께 노려요(포크).`,
         others.length < shape.targets.length
           ? // 흑이 그 기물로 체크를 풀기도 해(fork-6 Qxf3) 칸은 적지 않는다
             `킹이 체크를 받아 흑은 체크부터 풀어야 해서, 그다음 백이 흑 ${obj(others.map((t) => KIND_NAMES[(after[t] as string)[1] as Kind]).join("·"))} 잡을 수 있어요.`
@@ -1422,7 +1408,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
     }
     case "pin":
       return [
-        `${head}: ${objOf(after, shape.targets[0] as number)} 노려요. 뒤에 ${subjOf(after, shape.back as number)} 있어 비킬 수 없어요(핀).`,
+        `${head}: ${obj(named(after, shape.targets[0] as number))} 노려요. 뒤에 ${subj(named(after, shape.back as number))} 있어 비킬 수 없어요(핀).`,
         after[shape.back as number] !== "bK"
           ? "앞 기물이 비키면 뒤의 값이 더 높은 기물을 잡아요."
           : legalMoves(applyMove(pos, move)).some(
@@ -1433,7 +1419,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       ];
     case "skewer":
       return [
-        `${head}: ${objOf(after, shape.targets[0] as number)} 노려요. 비키면 뒤의 ${objOf(after, shape.back as number)} 잡아요(스큐어).`,
+        `${head}: ${obj(named(after, shape.targets[0] as number))} 노려요. 비키면 뒤의 ${obj(named(after, shape.back as number))} 잡아요(스큐어).`,
         // 앞이 킹이면 피하는 까닭은 값이 아니라 체크다(킹은 묶음 소개의 값 차례에 없다, 2026-12-13 독자 점검)
         after[shape.targets[0] as number] === "bK"
           ? "앞 기물이 킹이라 체크예요. 킹은 피할 수밖에 없어요."
@@ -1441,7 +1427,7 @@ function shapeText(pos: Position, move: Move, tactic: Tactic): string[] {
       ];
     case "discovered":
       return [
-        `${head}: 길이 열려 ${subjOf(after, shape.by)} ${targets}${hasBatchim(KIND_NAMES[(after[shape.targets.at(-1) as number] as string)[1] as Kind]) ? "을" : "를"} 노려요(발견 공격).`,
+        `${head}: 길이 열려 ${subj(named(after, shape.by))} ${obj(targets)} 노려요(발견 공격).`,
         `옮긴 ${mover}도 흑 ${obj(
           attacksFrom(after, move.to)
             .filter((t) => isBlack(after[t]) && after[t]?.[1] !== "P")

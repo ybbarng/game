@@ -5,12 +5,31 @@
 export interface Transport {
   /** 이 기기의 아이디. 방 안에서 겹치지 않는다 */
   readonly selfId: string;
-  /** `to`가 없으면 방 안 모두에게 */
-  send(message: unknown, to?: string): void;
+  /**
+   * `to`가 없으면 방 안 모두에게. `onLost`는 줄을 서지 않는 메시지(외침 등)를 그 상대에게 보내지 못했을 때 부른다.
+   * 연결이 살아 있어도 보내기가 오래 막히면 그 메시지만 사라진다
+   */
+  send(message: unknown, to?: string, onLost?: (peerId: string) => void): void;
   onMessage(handler: (message: unknown, from: string) => void): void;
   onPeerJoin(handler: (peerId: string) => void): void;
   onPeerLeave(handler: (peerId: string) => void): void;
   leave(): void;
+  /**
+   * 그 상대에게 지금까지 부른 것을 다 보내면 한 번 부른다(내 손을 떠난 것이지 닿았다는 뜻은 아니다). 그 전에 끊기면
+   * 부르지 않는다. 섞기 증명과 줄을 서지 않는 메시지는 기다리지 않는다
+   */
+  onceSent?(peerId: string, handler: () => void): void;
+  /**
+   * 그 상대에게 보내던 방 메시지 하나가 닿지 못하고 사라졌다(연결이 살아 있는데 보내지 못했을 때도). 그대로 두면 다음
+   * 것부터 이어 보낸다. 빠진 것이 있으면 안 되는 상대면 여기서 `cut`을 부른다. 섞기 증명과 줄을 서지 않는 메시지는
+   * 알리지 않는다
+   */
+  onSendFailed?(handler: (peerId: string) => void): void;
+  /**
+   * 그 상대와의 연결을 닫는다. 끊긴 것을 양쪽이 알고(`onPeerLeave`) 곧 다시 이어진다. 그때까지 그 상대에게 부르는 것은
+   * 모두 버린다
+   */
+  cut?(peerId: string): void;
   /**
    * 그 상대와의 연결을 암호화하는 인증서(DTLS)의 지문. 내 것과 상대 것.
    * 신호 릴레이가 연결 정보를 바꿔치기해 가운데 끼면 상대 지문이 진짜 상대의 것과 달라진다(identity.ts).
@@ -81,18 +100,23 @@ export class MemoryNetwork {
   private readonly down = new Set<string>();
 
   /**
-   * 연결이 잠깐 끊긴 것처럼 서로에게 나갔다고 알린다(처리기는 그대로 둔다). `unaware`이면 끊긴 쪽(`id`)에는 알리지
-   * 않는다(상대만 끊김을 알아챘다)
+   * 연결이 잠깐 끊겨 `id`와 오가는 메시지가 사라진다(처리기는 그대로 둔다). `noticed`는 끊김을 알아챈 쪽: 둘 다,
+   * 상대들만, 끊긴 쪽(`id`)만, 아무도 모름(연결만 새것으로 바뀜)
    */
-  disconnect(id: string, unaware = false): void {
+  disconnect(
+    id: string,
+    noticed: "both" | "others" | "self" | "none" = "both",
+  ): void {
     const self = this.peers.get(id);
     if (!self || this.down.has(id)) return;
     this.down.add(id);
     for (const [otherId, other] of this.peers) {
       if (otherId === id) continue;
       queueMicrotask(() => {
-        for (const h of other.leave) h(id);
-        if (!unaware) for (const h of self.leave) h(otherId);
+        if (noticed === "both" || noticed === "others")
+          for (const h of other.leave) h(id);
+        if (noticed === "both" || noticed === "self")
+          for (const h of self.leave) h(otherId);
       });
     }
   }

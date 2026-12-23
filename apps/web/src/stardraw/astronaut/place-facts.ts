@@ -10,6 +10,8 @@
  * 키 규칙: 끝 천체는 places.ts의 `id`(지구 대륙은 대륙 id), 경로 중간 단계는 화면 이름. id는 places.ts처럼 바꾸지 않는다.
  * 모든 주소와 모든 중간 단계에 설명이 있는지는 place-facts.test.ts가 확인한다.
  */
+import { wa } from "@/lib/josa";
+
 import { ARM_PLACES, EARTH_AREAS, OTHER_GALAXY_PLACES } from "./places";
 
 /** 끝 천체 설명(태양계·다른 은하·대륙, 그리고 이야기가 있는 외계 행성) */
@@ -515,7 +517,7 @@ function exoText(id: string): string | null {
       radius >= 6 ? ["목성", radius / 11.21] : ["지구", radius];
     parts.push(
       ko(ratio, 1) === "1"
-        ? `지름은 ${who}${who === "지구" ? "와" : "과"} 거의 같`
+        ? `지름은 ${wa(who)} 거의 같`
         : `지름은 ${who}의 ${ko(ratio, 1)}배`,
     );
   } else if (mass !== null) {

@@ -510,7 +510,7 @@ export function withLatency(
   inner.onPeerLeave((peer) => meter.removePeer(peer));
   return {
     selfId: inner.selfId,
-    send: (message, to) => inner.send(message, to),
+    send: (message, to, onLost) => inner.send(message, to, onLost),
     onMessage: (h) => handlers.push(h),
     onPeerJoin: (h) => inner.onPeerJoin(h),
     onPeerLeave: (h) => inner.onPeerLeave(h),
@@ -518,6 +518,14 @@ export function withLatency(
       meter.stop();
       inner.leave();
     },
+    ...(inner.onceSent
+      ? {
+          onceSent: (peer: string, handler: () => void) =>
+            inner.onceSent?.(peer, handler),
+        }
+      : {}),
+    onSendFailed: (handler) => inner.onSendFailed?.(handler),
+    cut: (peerId) => inner.cut?.(peerId),
     ...(inner.fingerprints
       ? {
           fingerprints: (peer: string) =>

@@ -2,6 +2,7 @@ import { GOSTOP_LESSONS } from "../src/gostop/tutorial";
 import { HWATU_CARD_IDS } from "../src/hwatu/learn/ids";
 import { useTestSpeed } from "./fast";
 import {
+  endHeld,
   expect,
   fastForwardUntil,
   leaveOnline,
@@ -152,6 +153,7 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
     console.log("PAGEERROR", e.message);
     errors.push(e.message);
   });
+  await page.clock.install();
   await page.goto("/");
   await page
     .getByRole("link", { name: /고스톱/ })
@@ -175,10 +177,11 @@ test("고스톱: 게임 목록에서 들어가 입문 컴퓨터와 맞고 한 �
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("gostop-play.png") });
 
-  await playRound(page);
+  await endHeld(page, () => playRound(page));
   // 결과 띠가 먼저 뜨고, 띠가 사라진 뒤에야 정산 상자가 뜬다(한꺼번에 뜨지 않는다)
   await expect(page.locator("[data-result-banner]")).toBeVisible();
   await expect(page.getByRole("region", { name: "판 정산" })).toHaveCount(0);
+  await page.clock.resume();
   await expect(page.locator("[data-result-banner]")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "판 정산" })).toBeVisible();
   await noOverflow(page);

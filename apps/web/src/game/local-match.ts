@@ -770,8 +770,8 @@ export class LocalMatch<
   private readonly appliedListeners = new Set<() => void>();
 
   /**
-   * 엔진 걸음이 기록에 들어가고 화면을 보낸 뒤에 부른다(실시간 청구가 판 번호마다 판을 남길 때, `ClaimHub`).
-   * 끄는 함수를 돌려준다
+   * 엔진 걸음이 기록에 들어가고 모든 자리에 화면을 보낸 뒤에 부른다. 실시간 청구가 판 번호마다 판을 남기고(`ClaimHub`),
+   * 방장이 마지막 화면 뒤에 판 끝 기록을 공개하는 것(`HostRoom.watchEnd`)이 이 차례에 기댄다. 끄는 함수를 돌려준다
    */
   onApplied(listener: () => void): () => void {
     this.appliedListeners.add(listener);

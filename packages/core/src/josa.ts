@@ -46,8 +46,6 @@ function pick(word: string, withBatchim: string, without: string): string {
   return `${word}${s.batchim ? withBatchim : without}`;
 }
 
-/** 받침이 있나(모르면 false) */
-export const hasBatchim = (word: string) => lastSound(word)?.batchim ?? false;
 /** 「이/가」. 「나」는 「내가」 */
 export const subj = (word: string) =>
   word === "나" ? "내가" : pick(word, "이", "가");
@@ -59,6 +57,12 @@ export const obj = (word: string) => pick(word, "을", "를");
 export const wa = (word: string) => pick(word, "과", "와");
 /** 「이에요/예요」 */
 export const copula = (word: string) => pick(word, "이에요", "예요");
+/** 「이었어요/였어요」 */
+export const pastCopula = (word: string) => pick(word, "이었어요", "였어요");
+/** 「이라/라」(까닭: 「벌점 3이라 스톱할 수 없어요」) */
+export const ra = (word: string) => pick(word, "이라", "라");
+/** 「이나/나」(둘 가운데 하나: 「민준이나 지호」) */
+export const na = (word: string) => pick(word, "이나", "나");
 /** 「으로/로」(ㄹ 받침은 「로」) */
 export function ro(word: string): string {
   const s = lastSound(word);

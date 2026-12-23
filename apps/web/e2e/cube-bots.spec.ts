@@ -103,7 +103,7 @@ async function untilRivalDone(page: Page) {
 test("컴퓨터와 대결: 단계마다 예상 시간이 보이고, 컴퓨터를 여럿 둘 수 있다", async ({
   page,
 }, info) => {
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", 3);
   // 기록이 없으니 「내 실력에 맞춤」은 초보 목표(약 1분)
@@ -155,7 +155,7 @@ for (const [value, label, time, step] of [
   test(`컴퓨터와 대결: 4×4 ${label} 컴퓨터는 야우 차례로 맞춘다`, async ({
     page,
   }, info) => {
-    await page.clock.install();
+    await installClock(page);
     await page.goto("/cube/vs");
     await pickSize(page, "[data-cube-vs-size]", 4);
     await expect(

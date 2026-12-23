@@ -195,7 +195,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
 
   it("방장만 끊김을 알아챘어도 정직한 방장을 짚지 않는다", async () => {
     const t = await setup();
-    t.net.disconnect("a", true);
+    t.net.disconnect("a", "others");
     await flush();
     t.next();
     t.clock.advance(3_000);
@@ -335,7 +335,7 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
     const cheat: Cheat = { ms: 0 };
     const t = await setup(cheat);
     cheat.drop = "welcome";
-    t.net.disconnect("a", true);
+    t.net.disconnect("a", "others");
     await flush();
     t.net.reconnect("a");
     await flush();

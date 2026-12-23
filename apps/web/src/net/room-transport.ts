@@ -23,19 +23,38 @@ export type WireRoom = Pick<
 /**
  * 섞기 증명은 따로 줄을 선다. 한 통이 수십 KB라 다 보낼 때까지 뒤를 막으면 그사이 낸 카드와 외침이 늦는다.
  * 증명은 다른 메시지와 앞뒤가 바뀌어도 되고(받는 쪽이 종류마다 모아 두었다가 맞춘다), 증명끼리는 차례를 지킨다
+ * 돌아온 참가자에게 다시 보내는 증명 약속 묶음(`fpRelay`)도 증명이다
  */
 function laneOf(message: unknown): string {
-  return (message as { k?: unknown } | null)?.k === "sproof" ? "proof" : "room";
+  const m = message as { k?: unknown; t?: unknown; items?: unknown } | null;
+  const proofs =
+    m?.k === "sproof" ||
+    (m?.t === "fpRelay" &&
+      Array.isArray(m.items) &&
+      m.items.length > 0 &&
+      m.items.every((item) => item?.message?.k === "sproof"));
+  return proofs ? "proof" : "room";
 }
 
 /**
  * 줄을 서지 않고 바로 보내는 작은 메시지. 지연을 재는 것은 줄에서 기다린 시간까지 지연으로 잰다. 외침과 그 발표
- * (`ClaimHub`)는 늦으면 정직한 사람을 짚는다: 참가자는 남의 외침을 직접 받고 몇 초 안에 발표가 없으면 방장이
- * 빠뜨렸다고 본다. 둘 다 방 메시지보다 먼저 닿아도 된다
+ * (`ClaimHub`)는 늦으면 정직한 사람이 손해를 본다: 외침은 닿은 때로 반응 시간을 재고, 발표가 늦으면 방장이 미룬 것과
+ * 비슷해진다. 둘 다 방 메시지보다 먼저 닿아도 된다. 행동 바로 앞에 보내는 핑과 그 답(`ordered`)만 방 메시지와 차례를
+ * 지킨다
  */
 function isUrgent(message: unknown): boolean {
-  return isLatencyMessage(message) || isClaimWire(message);
+  if (isLatencyMessage(message)) return true;
+  return isClaimWire(message) && !("ordered" in (message as object));
 }
+
+/**
+ * 같은 상대와의 연결은 이 시간에 한 번까지만 닫는다. 다시 이을 때마다 곧바로 또 실패하면 연결을 쉬지 않고 새로 맺게 된다.
+ * 몇 번을 닫아도 포기하지는 않는다: 포기하면 방장은 그대로 있는데 참가자에게는 나간 것으로 보인다
+ */
+export const CUT_GAP_MS = 10_000;
+
+/** 섞기 증명 한 통을 보내 보는 횟수. 증명이 없어도 게임은 이어지므로 연결을 닫지 않고 그 증명만 다시 보낸다 */
+export const PROOF_TRIES = 3;
 
 export function roomTransport(
   room: WireRoom,
@@ -46,9 +65,21 @@ export function roomTransport(
   const messageHandlers: ((message: unknown, from: string) => void)[] = [];
   const joinHandlers: ((peerId: string) => void)[] = [];
   const leaveHandlers: ((peerId: string) => void)[] = [];
+  const failHandlers: ((peerId: string) => void)[] = [];
   const peers = new Set<string>();
+  /** 연결을 마지막으로 닫은 때(상대마다) */
+  const cutAt = new Map<string, number>();
+  /** 닫기로 한 상대 → 미뤄 둔 닫기를 그만두는 함수. 끊긴 것을 알 때까지 이 상대에게는 아무것도 보내지 않는다 */
+  const closing = new Map<string, () => void>();
+  let left = false;
   const queue = new SendQueue({
     clock,
+    onFail: ({ peerId, lane, tries }) => {
+      if (left) return undefined;
+      if (lane === "proof") return tries < PROOF_TRIES ? "again" : undefined;
+      for (const h of failHandlers) h(peerId);
+      return undefined;
+    },
     deliver: (data, target, { signal, onProgress }) =>
       channel.send(data, { target, signal, onProgress }),
   });
@@ -62,11 +93,32 @@ export function roomTransport(
     }
     for (const h of messageHandlers) h(message, peerId);
   };
+  const cut = (peerId: string) => {
+    if (closing.has(peerId)) return;
+    queue.drop(peerId);
+    if (!room.getPeers()[peerId]) return;
+    const close = () => {
+      cutAt.set(peerId, clock.now());
+      room.getPeers()[peerId]?.close();
+    };
+    const last = cutAt.get(peerId);
+    const wait = last === undefined ? 0 : last + CUT_GAP_MS - clock.now();
+    // 닫아도 끊긴 것은 조금 뒤에 알게 된다. 그사이 부른 것이 새 줄로 나가면 빠진 것보다 먼저 닿을 수 있다.
+    closing.set(peerId, () => {});
+    if (wait > 0) closing.set(peerId, clock.after(wait, close));
+    else close();
+  };
+  const reopen = (peerId: string) => {
+    closing.get(peerId)?.();
+    closing.delete(peerId);
+  };
   room.onPeerJoin = (peerId) => {
+    reopen(peerId);
     peers.add(peerId);
     for (const h of joinHandlers) h(peerId);
   };
   room.onPeerLeave = (peerId) => {
+    reopen(peerId);
     peers.delete(peerId);
     queue.drop(peerId);
     for (const h of leaveHandlers) h(peerId);
@@ -74,18 +126,28 @@ export function roomTransport(
 
   return {
     selfId,
-    send: (message, to) => {
+    send: (message, to, onLost) => {
       const data = JSON.stringify(message);
       const targets = to === undefined ? [...peers] : [to];
       const urgent = isUrgent(message);
       for (const target of targets)
-        if (urgent) channel.send(data, { target }).catch(() => {});
+        if (closing.has(target)) {
+          if (urgent) queueMicrotask(() => onLost?.(target));
+        } else if (urgent)
+          channel.send(data, { target }).catch(() => onLost?.(target));
         else queue.push(target, laneOf(message), data);
+    },
+    onceSent: (peerId, handler) => {
+      if (!closing.has(peerId)) queue.push(peerId, "room", handler);
     },
     onMessage: (h) => messageHandlers.push(h),
     onPeerJoin: (h) => joinHandlers.push(h),
     onPeerLeave: (h) => leaveHandlers.push(h),
+    onSendFailed: (h) => failHandlers.push(h),
+    cut,
     leave: () => {
+      left = true;
+      for (const cancel of closing.values()) cancel();
       // 「방을 닫는다」처럼 떠나기 직전에 부른 말이 줄에 남은 채 사라지지 않게 한다.
       queue.flush();
       void room.leave();

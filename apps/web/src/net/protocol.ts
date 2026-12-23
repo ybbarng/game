@@ -80,6 +80,24 @@ export function untagFair(message: FairMessage): FairMessage {
 }
 
 /**
+ * 한 사람에게만 보낸 메시지(하트에서 넘긴 카드 열쇠)에 하나를 더한다. 그 사람이 돌아오면 다시 보내려고 두는 것이라 지난
+ * 게임·지난 판 것은 뺀다
+ */
+export function keepDirect(
+  list: readonly FairMessage[] | undefined,
+  message: FairMessage,
+): FairMessage[] {
+  const dealOf = (m: FairMessage) => (m as { deal?: number }).deal ?? 0;
+  return [
+    ...(list ?? []).filter(
+      (m) =>
+        fairGameOf(m) === fairGameOf(message) && dealOf(m) >= dealOf(message),
+    ),
+    message,
+  ];
+}
+
+/**
  * 부정을 찾았다. 찾은 기기가 모두에게 직접 알린다(방장을 거치지 않는다).
  * 받은 쪽은 "그 사람의 주장"으로 보여 주고, 자기 기기가 찾은 것만 판을 멈추는 근거로 쓴다.
  */

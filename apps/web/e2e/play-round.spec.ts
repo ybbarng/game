@@ -1,7 +1,7 @@
 import { bestSaid } from "../src/review/commentary";
 import { prepareFast } from "./fast";
 import { startSolo } from "./start";
-import { expect, type Page, test } from "./test";
+import { endHeld, expect, type Page, test } from "./test";
 import {
   brokenWords,
   closeBracketSplits,
@@ -19,8 +19,7 @@ async function expectSwitchFlips(page: Page, name: string | RegExp) {
 
 /** 낼 수 있는 첫 카드나 지금 필요한 단추를 누른다. 판이 끝나면 true */
 async function stepOnce(page: Page): Promise<boolean> {
-  if (await page.getByRole("button", { name: "다음 판" }).isVisible())
-    return true;
+  if (await page.locator("[data-result-banner]").isVisible()) return true;
   // 은어(기본으로 켜짐)면 "그냥 내기"가 "쪼콜 아님"으로 보인다.
   for (const name of ["포기", "그냥 내기", "쪼콜 아님"]) {
     const button = page.getByRole("button", { name, exact: true });
@@ -65,6 +64,7 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
     if (m.type() === "error") errors.push(m.text());
   });
   await prepareFast(page);
+  await page.clock.install();
   // 판을 씨앗으로 고정한다(사람 자리는 늘 낼 수 있는 첫 카드를 내니 판 전체가 같다). 복기의 상황판·해설 견주기가
   // 운에 따라 견줄 걸음을 못 찾는 일이 없게
   await page.goto("/mighty?seed=7");
@@ -78,25 +78,28 @@ test("컴퓨터 4명과 한 판을 끝까지 하고, 내 기록과 복기에 남
   });
   await page.screenshot({ path: testInfo.outputPath("2-election.png") });
 
-  let tookTrickShot = false;
-  for (let i = 0; i < 800; i++) {
-    if (await stepOnce(page)) break;
-    if (
-      !tookTrickShot &&
-      (await page
-        .getByText(/\d+\/10( ·|턴)/)
-        .first()
-        .isVisible())
-    ) {
-      await page.screenshot({ path: testInfo.outputPath("3-trick.png") });
-      tookTrickShot = true;
+  await endHeld(page, async () => {
+    let tookTrickShot = false;
+    for (let i = 0; i < 800; i++) {
+      if (await stepOnce(page)) break;
+      if (
+        !tookTrickShot &&
+        (await page
+          .getByText(/\d+\/10( ·|턴)/)
+          .first()
+          .isVisible())
+      ) {
+        await page.screenshot({ path: testInfo.outputPath("3-trick.png") });
+        tookTrickShot = true;
+      }
     }
-  }
+  });
 
   // 판이 끝나면 가운데에 크게 승패 문구가 떴다가 사라진다.
   const banner = page.locator("[data-result-banner]");
   await expect(banner).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("4-banner.png") });
+  await page.clock.resume();
   await expect(banner).toBeHidden({ timeout: 5_000 });
 
   await expect(page.getByRole("button", { name: "다음 판" })).toBeVisible();

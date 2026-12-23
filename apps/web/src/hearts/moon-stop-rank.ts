@@ -2,7 +2,7 @@
  * 하트 고급 3의 순위 문제: 남은 점수를 한 사람이 모두 먹으면 게임이 끝나는지, 끝나면 누가 이기는지 셈한다. 두 사람 이상이 점수 카드를
  * 먹은 판만 쓰므로 문 슛은 나오지 않는다. 점수판이 실제 게임에서 나온 것인지와 셈이 엔진과 같은지는 시험이 본다.
  */
-import { copula, hasBatchim, subj } from "@/lib/josa";
+import { copula, na, subj } from "@/lib/josa";
 
 import { ME } from "./hearts-record";
 import {
@@ -140,8 +140,7 @@ export const boardOf = ({ before, taken }: RankBoard): ScoreBoard =>
 
 const nameOf = (seat: number) => SEAT_NAMES[seat] as string;
 /** 「민준이나 지호」 */
-const orOf = (a: string, b: string) =>
-  `${a}${hasBatchim(a) ? "이나" : "나"} ${b}`;
+const orOf = (a: string, b: string) => `${na(a)} ${b}`;
 
 /** 그 사람들이 먹었을 때의 결과 문장. 결과가 같은 두 사람은 한 문장으로 묶는다 */
 function resultLine(problem: RankProblem, eaters: number[]): string {
