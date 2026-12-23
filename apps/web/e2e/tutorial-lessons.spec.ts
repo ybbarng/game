@@ -19,7 +19,7 @@ import { LESSONS, type Lesson } from "../src/tutorial/lessons";
 import { ODDS_LESSON_ID, oddsLesson } from "../src/tutorial/odds-lessons";
 import { ruffLesson } from "../src/tutorial/ruff-lessons";
 import { voidLesson } from "../src/tutorial/void-lessons";
-import { expect, type Page, test } from "./test";
+import { expect, type Locator, type Page, test } from "./test";
 import {
   everyPixel,
   linesBreakAtSpaces,
@@ -299,25 +299,48 @@ async function finishRecordLesson(
 }
 
 /**
- * 문단 폭을 직접 바꿔 가며, 묶어 둔 자리(셈식, 무늬와 뒤 글)가 갈리거나 넘치지 않는지 잰다. 창 폭과 상관없어 한 번만 잰다.
- * 잰 무늬 자리 수를 돌려준다
+ * 문단 폭을 바꿔 재기 전에, 그 문단이 `width`까지 정말 넓어지는지 본다. 도우미는 최대 폭만 정해서, 창이 좁으면 문단이 더 넓어지지
+ * 않은 채 같은 폭만 되풀이해 재고도 통과한다
+ */
+async function reaches(p: Locator, width: number, what: string) {
+  const actual = await p.evaluate((el, px) => {
+    const box = el as HTMLElement;
+    box.style.maxWidth = `${px}px`;
+    const { width } = box.getBoundingClientRect();
+    box.style.maxWidth = "";
+    return width;
+  }, width);
+  expect(actual, `${what} 문단 폭`).toBe(width);
+}
+
+/** 문단을 이 폭들로 바꿔 가며, 묶어 둔 자리가 넘치지 않는지 잰다. 넓은 창에서 부른다. 잰 묶음 수를 돌려준다 */
+async function glueFits(p: Locator, what: string): Promise<number> {
+  const widths = [160, 200, 240];
+  await reaches(p, Math.max(...widths), what);
+  const glue = await overflowingGlue(p, widths);
+  expect(glue.over, what).toEqual([]);
+  return glue.checked;
+}
+
+/**
+ * 문단 폭을 직접 바꿔 가며, 묶어 둔 자리(셈식, 무늬와 뒤 글)가 갈리거나 넘치지 않는지 잰다. 320px 창에서는 문단이 246px쯤에서 더
+ * 넓어지지 않아, 문단이 320px까지 넓어지는 넓은 창에서 잰다. 잰 무늬 자리 수를 돌려준다
  */
 async function gluedAtAnyWidth(
   page: Page,
   title: string,
   what: string,
 ): Promise<number> {
+  await page.setViewportSize(WIDE);
   // 셈식을 묶은 자리는 더 좁은 칸에서도 넘치지 않는다
-  for (const p of await page.locator("main p").all()) {
-    if (!/\d [÷×+−=] \d/.test(await p.innerText())) continue;
-    const glue = await overflowingGlue(p, [160, 200, 240]);
-    expect(glue.checked, what).toBeGreaterThan(0);
-    expect(glue.over, what).toEqual([]);
-  }
+  for (const p of await page.locator("main p").all())
+    if (/\d [÷×+−=] \d/.test(await p.innerText()))
+      expect(await glueFits(p, what), what).toBeGreaterThan(0);
   // 짧은 셈식은 「8 / ÷ 15」로 갈리지 않는다. 갈리는 폭은 30px쯤 이어지므로 8px씩 바꿔 잰다
   const formula = FORMULA_LINES[title];
   if (formula) {
     const line = page.locator("main p", { hasText: formula });
+    await reaches(line, 320, what);
     for (let width = 120; width <= 320; width += 8) {
       await line.evaluate((el, px) => {
         el.style.maxWidth = `${px}px`;
@@ -333,6 +356,7 @@ async function gluedAtAnyWidth(
   const suitText = SUIT_LINES[title];
   if (!suitText) return 0;
   const line = page.locator("main p", { hasText: suitText });
+  await reaches(line, 320, what);
   const suits = await suitSplits(line, everyPixel(120, 320));
   expect(suits.split).toEqual([]);
   return suits.checked;
@@ -385,10 +409,9 @@ async function finishTextLesson(page: Page, lesson: Lesson) {
       });
     });
     if (step.kind === "explain") {
-      for (const p of await page.locator("main p").all()) {
-        const { over } = await overflowingGlue(p, [160, 200, 240]);
-        expect(over, what).toEqual([]);
-      }
+      await page.setViewportSize(WIDE);
+      for (const p of await page.locator("main p").all())
+        await glueFits(p, what);
     } else {
       await optionButton(page, step.options[step.answer] as string).click();
       await expect(page.getByText("정답이에요!")).toBeVisible();
