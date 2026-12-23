@@ -1,5 +1,7 @@
 import {
   type Action,
+  cardPoints,
+  isPenaltyCard,
   type PlayerView,
   passTarget,
   QUEEN_OF_SPADES,
@@ -76,11 +78,25 @@ export function lowest(cards: readonly Card[]): Card | undefined {
 }
 
 /**
- * 문 슛을 노리는 것 같은 자리: 점수를 한 사람만 먹었고 그게 꽤 많다.
- * 그 사람이 점수를 다 가져가지 못하게 막아야 한다.
+ * 자리마다 먹은 벌점 카드의 점수(하트 1점, ♠Q 13점). 문 슛은 이 카드를 모두 먹는 것이라
+ * ◆J(−10점 옵션)를 뺀 값인 `takenPoints`로는 깨졌는지 알 수 없다(◆J와 하트 하나면 −9점).
+ */
+export function penaltyTaken(view: PlayerView): number[] {
+  const taken = view.takenPoints.map(() => 0);
+  for (const { winner, plays } of view.tricks)
+    for (const { card } of plays)
+      if (isPenaltyCard(card))
+        taken[winner] = (taken[winner] ?? 0) + cardPoints(card, view.rules);
+  return taken;
+}
+
+/**
+ * 문 슛을 노리는 것 같은 자리: 벌점 카드를 한 사람만 먹었고 그게 8점 이상이다.
+ * 그 사람이 벌점 카드를 다 가져가지 못하게 막아야 한다. 문 슛이 없는 규칙이면 막을 것이 없다.
  */
 export function moonThreat(view: PlayerView): number | null {
-  const scorers = view.takenPoints
+  if (view.rules.moon === "off") return null;
+  const scorers = penaltyTaken(view)
     .map((p, s) => ({ p, s }))
     .filter(({ p }) => p > 0);
   const only = scorers.length === 1 ? scorers[0] : undefined;
