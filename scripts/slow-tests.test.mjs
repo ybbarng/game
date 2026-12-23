@@ -9,6 +9,7 @@ import {
   readVitest,
   renderBody,
   soloCommand,
+  timesDrift,
   update,
 } from "./slow-tests.mjs";
 
@@ -377,6 +378,41 @@ describe("바뀐 것만 돈 실행(2026-11-04)", () => {
     expect(lacking).toEqual([]);
     expect(r.body).toContain("지금은 기준을 넘는 시험이 없다.");
     expect(issueStateOf(r.slow, lacking, "open")).toBe("closed");
+  });
+
+  it("조각 나누기 기준이 실제와 크게 다르면 이슈를 열고, 전부 다시 잴 때까지 일부 실행이 지우지 않는다", () => {
+    const times = { seconds: { a: 30, b: 100, c: 300 } };
+    // 자료에 없는 spec은 나눌 때처럼 평균(143초)으로 친다. 조각 하나 몫의 절반(120초)까지는 두고 본다
+    const drift = timesDrift({ a: 1160, b: 220, c: 100, d: 200 }, times);
+    expect(drift).toEqual([
+      { spec: "a", was: 30, now: 1160 },
+      { spec: "c", was: 300, now: 100 },
+    ]);
+
+    const step = (prevBody, more) => {
+      const r = update(
+        parseState(prevBody),
+        { items: [], e2eMs: [], ...more },
+        CONFIG,
+        { at: "2026-12-24", sha: "abcdef0" },
+      );
+      return { ...r, body: renderBody(r.state, r.slow, CONFIG) };
+    };
+    const full = step(null, { drift });
+    expect(full.body).toContain("| `a` | 30초 | 1160초 |");
+    expect(issueStateOf(full.slow, [], "closed", full.state.drift)).toBe(
+      "open",
+    );
+    expect(issueTitle(full.slow, [], full.state.drift)).toBe(
+      "느린 시험: 화면 시험 조각 기준 새로 쓰기",
+    );
+    const partial = step(full.body, {});
+    expect(partial.state.drift).toEqual(drift);
+    const fixed = step(partial.body, { drift: [] });
+    expect(fixed.body).not.toContain("조각 나누기 기준이");
+    expect(issueStateOf(fixed.slow, [], "open", fixed.state.drift)).toBe(
+      "closed",
+    );
   });
 
   it("전체 시간 표에 일부 실행을 표시한다", () => {
