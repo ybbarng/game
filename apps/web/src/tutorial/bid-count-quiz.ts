@@ -1,7 +1,7 @@
 /*
  * 마이티 초급 1 「공약 어림하기」 문제의 셈(docs/60-curriculum-mighty.md 초급 1). 공약 숫자는 정답이 하나가 아니라서 묻지 않고,
  * 규칙과 세기로 정해지는 것만 묻는다. 정답은 모든 개념을 아는 셈(`FULL`), 오답은 개념 하나만 모르는 셈과 이름 붙은 틀린 생각이
- * 낸 답뿐이다. 기본 규칙(표준 5마)으로 센다.
+ * 낸 답뿐이다. 표준 규칙(5마)으로 센다.
  */
 import {
   type Card,
@@ -36,7 +36,8 @@ export const BID_RULES = presetRules("standard5");
  * - single: 한 장뿐인 무늬도 그 한 장을 내고 나면 간 칠 자리다
  * - friendOurs: 프렌드로 부른 카드는 여당 것이다
  * - noRuff: 노기루다에는 간이 없다
- * - cell: 표의 센 카드는 마이티와 조커만 센다(기루다 A는 넣지 않는다)
+ * - cell: 표의 마이티·조커 장수에 기루다 A는 넣지 않는다
+ * - raise: 누가 이미 불렀으면 그보다 큰 숫자만 부를 수 있다
  */
 export const BID_CONCEPTS = [
   "edge",
@@ -51,6 +52,7 @@ export const BID_CONCEPTS = [
   "friendOurs",
   "noRuff",
   "cell",
+  "raise",
 ] as const;
 export type BidConcept = (typeof BID_CONCEPTS)[number];
 export type Knows = ReadonlySet<BidConcept>;
@@ -67,6 +69,7 @@ export const without = (c: BidConcept): Knows =>
  * - seats: 두 번째로 나올 때 간을 칠 수 있는(비었거나 한 장뿐인) 무늬의 수 · when: 그 무늬가 몇 번째로 나올 때부터 간을 칠 수 있나
  * - opponents: 내 카드를 이길 수 있는 카드(`beaters`) 가운데 야당이 가질 수 있는 것
  * - cell: 표의 어느 칸인가
+ * - bids: 남이 `bid`를 불렀을 때 내 범위(`range`) 안에서 부를 수 있는 숫자
  */
 export type BidAsked =
   | { kind: "room"; goal: number; side: "max" | "min" }
@@ -89,7 +92,8 @@ export type BidAsked =
       card: Card;
       friend: Card;
     }
-  | { kind: "cell"; hand: readonly Card[]; kiruda: Suit };
+  | { kind: "cell"; hand: readonly Card[]; kiruda: Suit }
+  | { kind: "bids"; bid: number; range: readonly [number, number] };
 
 const POINT_CARDS = 20;
 export const sheets = (n: number) => `${n}장`;
@@ -166,7 +170,15 @@ const ROW_LABEL = {
 export const ROW_LABELS = LENGTH_ROWS.map((r) => ROW_LABEL[r]);
 
 export const cellText = (count: number, strong: number) =>
-  `기루다 ${ROW_LABEL[lengthRow(count)]}, 센 카드 ${sheets(strong)}`;
+  `기루다 ${ROW_LABEL[lengthRow(count)]}, 마이티·조커 ${sheets(strong)}`;
+
+/** 범위 안의 숫자 가운데 `least` 이상인 것 */
+const bidsFrom = ([from, to]: readonly [number, number], least: number) =>
+  list(
+    Array.from({ length: to - from + 1 }, (_, i) => from + i)
+      .filter((n) => n >= least)
+      .map(String),
+  );
 
 const kirudaAceOf = (kiruda: Suit) => makeCard(kiruda, "A");
 
@@ -233,6 +245,8 @@ export function bidAnswer(asked: BidAsked, knows: Knows = FULL): string {
       ).length;
       return cellText(kirudaCount(BID_RULES, hand, kiruda), strong);
     }
+    case "bids":
+      return bidsFrom(asked.range, asked.bid + (knows.has("raise") ? 1 : 0));
   }
 }
 
@@ -252,7 +266,7 @@ function holdsText(
     : "둘 다 아니에요";
 }
 
-/** 센 카드 장수만 다르게 센 칸. 표에 없는 장수(3장부터)면 null */
+/** 마이티·조커 장수만 다르게 센 칸. 표에 없는 장수(3장부터)면 null */
 const strongText = (
   { hand, kiruda }: Extract<BidAsked, { kind: "cell" }>,
   strong: number,
@@ -339,23 +353,13 @@ export const BID_WRONG: readonly {
     },
   },
   {
-    name: "기루다 A와 K를 센 카드로 센다",
+    name: "기루다 A와 K를 마이티·조커 장수에 넣는다",
     answer: (a) =>
       a.kind === "cell"
         ? strongText(
             a,
             strongCount(BID_RULES, a.hand, a.kiruda) +
               ofSuit(a.hand, a.kiruda).filter((c) => rankPower(c) >= 11).length,
-          )
-        : null,
-  },
-  {
-    name: "마이티만 센 카드로 센다",
-    answer: (a) =>
-      a.kind === "cell"
-        ? strongText(
-            a,
-            a.hand.filter((c) => c === mightyOf(BID_RULES, a.kiruda)).length,
           )
         : null,
   },
@@ -369,6 +373,18 @@ export const BID_WRONG: readonly {
         strong,
       );
     },
+  },
+  {
+    name: "마이티와 조커를 기루다로만 센다",
+    answer: (a) => {
+      if (a.kind !== "cell") return null;
+      const strong = strongCount(BID_RULES, a.hand, a.kiruda);
+      return cellText(kirudaCount(BID_RULES, a.hand, a.kiruda) + strong, 0);
+    },
+  },
+  {
+    name: "남이 내 범위 안의 숫자를 부르면 포기해야 한다",
+    answer: (a) => (a.kind === "bids" ? list([]) : null),
   },
 ];
 

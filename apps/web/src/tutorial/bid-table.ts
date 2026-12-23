@@ -1,6 +1,6 @@
 /*
  * 「공약 어림하기」 단원의 득점 표. bench 기록 둘(`bid-cells-a.json`·`bid-cells-b.json`, 재는 법은 `bid-cells-suite.ts`)을 합쳐 칸마다
- * 평균, 넷 중 셋이 넘긴 장수, 평균(내림)에 못 미친 비율을 낸다. 두 기록이 서로 같은지와 이웃 칸이 정말 다른지는 시험이 본다.
+ * 평균과 부를 만한 범위(넷 중 셋이 가져온 장수부터 평균까지)를 낸다. 두 기록이 서로 같은지와 이웃 칸이 정말 다른지는 시험이 본다.
  */
 
 import { LENGTH_ROWS, type LengthRow } from "./bid-cells";
@@ -56,8 +56,6 @@ const cellOf = (row: LengthRow, strong: number) => {
     points,
     ...stats,
     top,
-    /** 득점이 `top`에 못 미친 비율 */
-    misses: 1 - winShare(points, top),
     safe: safeOf(points),
   };
 };
@@ -79,7 +77,7 @@ export const CELL_ROUNDS = cellAt("5", 1).rounds;
 
 const higher = A.higher.map((n, i) => n + (B.higher[i] ?? 0));
 /**
- * 기루다 5장·센 카드 1장 칸의 같은 패를 공약 15로 둔 판(`bid-cells-suite.ts`의 `HIGHER`). 그 파일은 컴퓨터까지 불러와 화면이
+ * 기루다 5장, 마이티·조커 1장 칸의 같은 패를 공약 15로 둔 판(`bid-cells-suite.ts`의 `HIGHER`). 그 파일은 컴퓨터까지 불러와 화면이
  * 쓰지 않으므로 공약을 여기에도 적고, 같은지는 시험이 본다.
  */
 export const HIGHER_BID = {
@@ -107,7 +105,7 @@ const table = (
   text: (cell: BidCell) => string,
 ): StepTable => ({
   caption,
-  columns: ["기루다", ...CELL_COLUMNS.map((c) => `센 카드 ${c}`)],
+  columns: ["기루다", ...CELL_COLUMNS.map((c) => `마이티·조커 ${c}`)],
   rows: CELLS.map((row, i) => [ROW_LABELS[i] as string, ...row.map(text)]),
 });
 
@@ -117,4 +115,4 @@ export const averageText = (cell: BidCell) => `${cell.average.toFixed(1)}장`;
 export const averageTable = () =>
   table("여당 득점의 평균(공약 13, 가장 많은 무늬가 기루다)", averageText);
 export const rangeTable = () =>
-  table("부를 만한 범위(넷 중 셋이 넘긴 장수부터 평균까지)", rangeText);
+  table("부를 만한 범위(넷 중 셋이 가져온 장수부터 평균까지)", rangeText);

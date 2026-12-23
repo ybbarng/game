@@ -1,7 +1,7 @@
 /*
  * 마이티 초급 1 「공약 어림하기」 단원(docs/60-curriculum-mighty.md 초급 1). 공약이 뜻하는 장수 → 기루다마다 다른 마이티 → 내 높은
- * 카드를 이길 수 있는 카드 세기(기루다 A, 이어진 K·Q, 기루다 밖 A) → 간 칠 자리 → 프렌드 → 노기루다 → 패 하나를 끝까지 어림하기 →
- * 고수 컴퓨터로 잰 득점 표 차례다.
+ * 카드를 이길 수 있는 카드 세기(기루다 A, 이어진 K·Q, 기루다 밖 A) → 간 칠 자리 → 프렌드 → 노기루다 → 고수 컴퓨터로 잰 득점 표 →
+ * 부를 만한 범위와 그 쓰임 → 패 하나를 끝까지 어림하기 차례다.
  *
  * 퀴즈의 답과 보기는 모두 `bid-count-quiz.ts`의 셈에서 나오고 시험이 엔진으로 다시 센다. 공약 숫자는 정답이 하나가 아니라서 묻지
  * 않는다. 표의 수는 bench 기록(`bid-cells-a.json`·`bid-cells-b.json`)에서 `bid-table.ts`가 셈한다.
@@ -72,8 +72,8 @@ export const BID_PROBLEMS = {
       concept: "mightySuit",
       asked: {
         kind: "holds",
-        suits: ["S", "H"],
-        hand: hand("S", "SA SJ S8 S4 S2 HK HQ H7 H3 C9"),
+        suits: ["S", "D"],
+        hand: hand("S", "SK SJ S8 S4 S2 DA DQ D7 D3 C9"),
       },
     },
   ],
@@ -124,7 +124,7 @@ export const BID_PROBLEMS = {
         kind: "beat",
         kiruda: "H",
         card: "DA",
-        hand: hand("H", "HK HQ H9 H6 H3 DA D7 S8 C10 C4"),
+        hand: hand("H", "HK HQ H9 H6 H4 H3 DA S8 C10 C4"),
       },
     },
     {
@@ -173,9 +173,9 @@ export const BID_PROBLEMS = {
       asked: {
         kind: "opponents",
         kiruda: "C",
-        card: "CA",
+        card: "CK",
         friend: "SA",
-        hand: hand("C", "CA CK C9 C6 C4 HQ H8 D10 D3 S5"),
+        hand: hand("C", "CK CQ C9 C6 C4 HQ H8 D10 D3 S5"),
       },
     },
     {
@@ -224,7 +224,7 @@ export const BID_PROBLEMS = {
       asked: {
         kind: "cell",
         kiruda: "H",
-        hand: hand("H", "JK HA HJ H8 H7 H5 H2 D9 S8 C4"),
+        hand: hand("H", "JK HA HJ H8 H5 S9 S6 D10 D7 C4"),
       },
     },
     {
@@ -232,9 +232,12 @@ export const BID_PROBLEMS = {
       asked: {
         kind: "cell",
         kiruda: "C",
-        hand: hand("C", "CA CK C8 C4 HQ H7 H3 D9 D5 SJ"),
+        hand: hand("C", "CA CK C8 C4 C3 HQ H7 D9 D5 SJ"),
       },
     },
+  ],
+  range: [
+    { concept: "raise", asked: { kind: "bids", bid: 15, range: [15, 16] } },
   ],
 } satisfies Record<string, readonly BidProblem[]>;
 
@@ -260,13 +263,8 @@ function questionOf(asked: BidAsked): string {
       const [a, b] = asked.suits.map(symbol) as [string, string];
       return `기루다를 ${ro(a)} 할지 ${ro(b)} 할지 고르고 있어요. **마이티가 내 패에 있는 것**은 기루다가 무엇일 때일까요?`;
     }
-    case "beat": {
-      const left =
-        asked.kiruda !== "NT" && suitOf(asked.card) !== asked.kiruda
-          ? ` 기루다는 모두 ${copula(sheets(RANKS.length))}.`
-          : "";
-      return `${planLine(asked.kiruda)}${left} 내가 둘째 턴에 선으로 ${obj(cardLabel(asked.card))} 낸다면, 내 패에 없는 카드 가운데 **${obj(cardLabel(asked.card))} 이길 수 있는 카드**는 모두 몇 장일까요?`;
-    }
+    case "beat":
+      return `${planLine(asked.kiruda)} 내가 둘째 턴에 선으로 ${obj(cardLabel(asked.card))} 낸다면, 내 패에 없는 카드 가운데 **${obj(cardLabel(asked.card))} 이길 수 있는 카드**는 모두 몇 장일까요?`;
     case "can":
       return `${asked.kiruda === "NT" ? "노기루다 판이에요." : `기루다는 ${copula(symbol(asked.kiruda))}.`} 내가 선으로 ${obj(cardLabel(asked.lead))} 냈어요. 서연의 손에는 아래 세 장이 남았어요. 서연이 **${ro(cardLabel(asked.card))} 이 턴을 이길 수 있을까요?**`;
     case "seats":
@@ -282,6 +280,10 @@ function questionOf(asked: BidAsked): string {
     }
     case "cell":
       return `${planLine(asked.kiruda)} 이 패는 표의 **어느 칸**일까요?`;
+    case "bids": {
+      const [from, to] = asked.range;
+      return `내 패로 부를 만한 범위가 ${copula(`**${from}~${to}**`)}. 내 차례가 오기 전에 남이 ${obj(plainGoal({ kiruda: "S", score: asked.bid }))} 불렀어요. **내 범위 안에서 내가 부를 수 있는 숫자**는 무엇일까요?`;
+    }
   }
 }
 
@@ -321,7 +323,7 @@ function explainOf(asked: BidAsked): string {
     case "strong":
       return `기루다가 ♠면 마이티는 ◆A예요. ♠A는 마이티가 아니라 가장 높은 기루다예요. 그래서 내 패의 마이티와 조커는 ${copula(bidAnswer(asked))}.`;
     case "holds":
-      return "기루다가 ♥면 마이티는 ♠A이고, 내 패에 있어요. 기루다가 ♠면 마이티는 ◆A로 바뀌는데 내 패에 ◆A가 없어요. ♠A는 가장 높은 기루다가 돼요.";
+      return "기루다가 ♠면 마이티는 ◆A이고, 내 패에 있어요. 기루다가 ◆면 마이티는 ♠A로 바뀌는데 내 패에 ♠A가 없어요. ◆A는 가장 높은 기루다가 돼요.";
     case "beat": {
       const { hand: h, kiruda, card } = asked;
       const suit = suitOf(card) as Suit;
@@ -380,10 +382,12 @@ function explainOf(asked: BidAsked): string {
       const high = ofSuit(h, kiruda).filter((c) => /[AK]$/.test(c));
       const has =
         strong.length > 0
-          ? `센 카드는 ${strong.join("·")} ${copula(sheets(strongCount(BID_RULES, h, kiruda)))}.`
-          : `마이티인 ${topic(cardLabel(mightyOf(BID_RULES, kiruda)))} 조커와 마찬가지로 내 패에 없어서 센 카드는 0장이에요.`;
-      return `기루다 ${topic(s)} ${sheets(count)}이고, ${has}${high.length > 0 ? ` ${topic(high.map(cardLabel).join("·"))} 기루다 장수에 이미 들어 있으니 센 카드로 또 세지 않아요.` : ""}`;
+          ? `${subj(strong.join("·"))} 있어서 마이티·조커는 ${copula(sheets(strongCount(BID_RULES, h, kiruda)))}.`
+          : `마이티인 ${cardLabel(mightyOf(BID_RULES, kiruda))}도 조커도 내 패에 없어서 마이티·조커는 0장이에요.`;
+      return `기루다 ${topic(s)} ${sheets(count)}이고, ${has}${high.length > 0 ? ` ${topic(high.map(cardLabel).join("·"))} 기루다 장수에 이미 들어 있으니 또 세지 않아요.` : ""}`;
     }
+    case "bids":
+      return `누가 이미 불렀으면 그보다 큰 숫자만 부를 수 있어요. 남이 ${obj(`${asked.bid}`)} 불렀으니 나는 ${asked.bid + 1}부터예요. 내 범위는 ${asked.range[1]}까지라서 부를 수 있는 숫자는 ${bidAnswer(asked)}뿐이에요.`;
   }
 }
 
@@ -414,8 +418,7 @@ function quizStep(problem: BidProblem): Step {
 /** 설명에 쓰는 패(문제와 겹치지 않는다) */
 export const BID_EXAMPLES = {
   mighty: hand("S", "SA SK S9 S7 S5 HQ H9 H8 H4 C6"),
-  ace: hand("H", "HA H10 H9 H7 H4 SQ S8 D6 D2 C5"),
-  aceMighty: hand("H", "HA H10 H9 H7 H4 SA S8 D6 D2 C5"),
+  ace: hand("H", "JK HA H10 H9 H7 H4 S8 D6 D2 C5"),
   run: hand("C", "CA CK CJ C8 C3 HK H6 S10 S2 D7"),
   side: hand("S", "SK SJ S8 S6 S5 HA H4 D10 D9 C7"),
   seats: hand("H", "HA HQ H8 H6 H5 S9 D10 D8 D7 D3"),
@@ -425,17 +428,10 @@ export const BID_EXAMPLES = {
 
 const EX = BID_EXAMPLES;
 /**
- * 같은 칸 안에서 나눠 본 평균 차(장). 판마다 남긴 기록(`bid-rounds-<묶음>.json`)이 커서 화면은 읽지 않고, 시험이 다시 센다.
- * - ace: 기루다 A 있음 − 없음 · sideAce: 마이티가 아닌 다른 무늬 A 있음 − 없음 · points: 점수 카드 5장 이상 − 3장 이하
- * - good·bad: 기루다 A가 있고 점수 카드 5장 이상인 패, A가 없고 3장 이하인 패가 칸의 평균보다 많은·적은 장수
+ * 같은 칸 안에서 나눠 본 장수. 좋은 패(기루다 A가 있고 점수 카드 5장 이상)와 나쁜 패(기루다 A가 없고 3장 이하)가 칸의 평균보다
+ * 많은·적은 장수다. 판마다 남긴 기록(`bid-rounds-<묶음>.json`)이 커서 화면은 읽지 않고, 시험이 다시 센다.
  */
-export const WITHIN = {
-  ace: 1.2,
-  sideAce: 1.4,
-  points: 1.3,
-  good: 1.2,
-  bad: 0.9,
-} as const;
+export const WITHIN = { good: 1.2, bad: 0.9 } as const;
 /** 끝까지 어림하는 패의 칸 */
 const EXAMPLE = cellAt("5", 1);
 const percent = (share: number) => Math.round(share * 100);
@@ -449,7 +445,7 @@ const pages: Record<string, () => Explain[]> = {
       kind: "explain",
       title: "공약은 몇 장을 내줘도 되는지예요",
       body: [
-        "선거에서 숫자를 부르기 전에 내 패로 점수 카드를 몇 장 가져올지 어림해 봐요. 이 단원은 그 어림을 **내 패를 세어서** 하는 법이에요. 기본 규칙으로 다섯이 할 때의 이야기예요.",
+        "선거에서 숫자를 부르기 전에 내 패로 점수 카드를 몇 장 가져올지 어림해 봐요. 이 단원은 그 어림을 **내 패를 세어서** 하는 법이에요. 표준 규칙으로 다섯이 할 때의 이야기예요.",
         "점수 카드는 모두 20장이에요. 여당은 공약과 **같은 장수**만 가져와도 이겨요.",
         "그래서 **20에서 공약을 뺀 장수**까지는 야당이 가져가도 돼요. 공약이 13이면 7장, 16이면 4장까지 내줘도 이겨요.",
         "공약이 클수록 내줘도 되는 점수 카드가 적어요. 내가 이기지 못할 턴이 얼마나 되는지 보고 공약을 정해요.",
@@ -464,7 +460,7 @@ const pages: Record<string, () => Explain[]> = {
         "기루다는 장수가 가장 많은 무늬로 하는 것이 정석이에요. 이때 마이티가 무엇이 되는지도 함께 봐요.",
         "기루다가 ♥·◆·♣면 마이티는 **♠A**예요. 기루다가 **♠면 마이티는 ◆A**예요.",
         "이 패는 ♠가 5장으로 가장 많아요. 그런데 기루다를 ♠로 하면 ♠A는 가장 높은 기루다가 되고, 마이티인 ◆A는 내 패에 없어요. 기루다를 ♥로 하면 4장이지만 ♠A가 마이티예요.",
-        "그래서 무늬마다 **기루다 장수**와 **마이티·조커가 몇 장 있는지**를 따로 세요. 기루다를 무엇으로 하느냐에 따라 두 숫자가 모두 달라질 수 있어요.",
+        "이 패는 정석대로 장수가 더 많은 **♠**로 해요. 이때 기루다는 5장이고, 마이티와 조커는 내 패에 없다고 세요.",
       ],
       cards: [...EX.mighty],
     },
@@ -475,8 +471,8 @@ const pages: Record<string, () => Explain[]> = {
       title: "기루다 A를 이길 수 있는 카드",
       body: [
         "내 높은 카드가 얼마나 센지는 **그 카드를 이길 수 있는데 내 패에 없는 카드**를 세면 알 수 있어요. 적을수록 이길 때가 많아요.",
-        `이 패로 기루다를 ♥로 하고 ♥A를 선으로 내 볼게요. 기루다 A보다 센 카드는 마이티와 조커뿐이에요. ${count(EX.ace, "H", "HA")}`,
-        "마이티나 조커가 **내 패에 있으면 빼고 세요.** 남이 낼 수 없으니까요. 이 패에 마이티가 있었다면 조커 1장만 남아요.",
+        "이 패로 기루다를 ♥로 하고 ♥A를 선으로 내 볼게요. 기루다 A보다 센 카드는 마이티와 조커뿐이에요.",
+        `마이티나 조커가 **내 패에 있으면 빼고 세요.** 남이 낼 수 없으니까요. 이 패에는 조커가 있어서 ♥A를 ${count(EX.ace, "H", "HA")}`,
         "첫 턴에는 조커를 낼 수 없어서, 문제는 **둘째 턴**에 낸다고 하고 세요.",
         "이길 수 있는 카드가 남았다고 꼭 지는 것은 아니에요. 가진 사람이 아껴 둘 수도 있고, 같은 편인 프렌드가 가졌을 수도 있어요.",
       ],
@@ -550,13 +546,13 @@ const pages: Record<string, () => Explain[]> = {
   table: () => [
     {
       kind: "explain",
-      title: "세어 본 것을 두 숫자로 줄이기",
+      title: "두 숫자로 평균 득점 찾기",
       body: [
-        "지금까지 센 것을 공약 숫자로 바꾸려면 **기루다 장수**와 **센 카드 장수**, 두 숫자만 있으면 돼요. 여기서 센 카드는 **마이티와 조커**예요.",
-        "기루다 A와 K는 기루다 장수에 넣고 센 카드로 또 세지 않아요. 마이티와 조커는 센 카드로만 세고 기루다 장수에 넣지 않아요.",
-        `아래 표는 내 패의 두 숫자로 칸을 찾으면 여당이 **평균 몇 장**을 가져왔는지 보여 줘요. 고수 컴퓨터 다섯이 칸마다 ${CELL_ROUNDS}판씩 둔 결과예요.`,
-        "잴 때는 **가장 많은 무늬를 기루다로, 공약은 13으로** 하고 다른 사람은 모두 포기하게 했어요. 바닥 카드 3장을 받고 프렌드를 부른 뒤의 득점이라, 바닥 카드와 프렌드의 몫도 들어 있어요.",
-        "그래서 이 표는 **가장 많은 무늬를 기루다로 할 때만** 쓸 수 있어요. 더 적은 무늬를 기루다로 하면 얼마나 가져올지는 이 표로 알 수 없어요.",
+        "이길 수 있는 카드와 간 칠 자리는 **판을 둘 때** 써요. 공약 숫자는 더 간단하게, **기루다 장수**와 **마이티·조커 장수** 두 숫자로 찾아요.",
+        "기루다 A와 K는 기루다 장수에만 넣어요. 마이티와 조커는 기루다 장수에 넣지 않아요.",
+        `아래 표는 공약 13으로 했을 때 여당이 **평균 몇 장**을 가져왔는지 보여 줘요. 고수 컴퓨터 다섯이 칸마다 ${CELL_ROUNDS}판씩 둔 결과이고, 바닥 카드 3장과 프렌드의 몫도 들어 있어요.`,
+        "잴 때는 **가장 많은 무늬를 기루다로** 했어요. 더 적은 무늬로 하면 얼마나 가져올지는 이 표로 알 수 없어요.",
+        "가장 많은 무늬가 둘 이상이면 마이티가 내 패에 있게 되는 무늬를 골라요. 그것도 같으면 점수 카드가 많은 무늬를 골라요. 컴퓨터도 대체로 그렇게 골랐어요.",
       ],
       table: averageTable(),
     },
@@ -567,21 +563,39 @@ const pages: Record<string, () => Explain[]> = {
       title: "평균만큼 부르면 자주 져요",
       body: [
         "표의 수는 평균이라 **실제 득점은 위아래로 3장쯤 흩어져요.** 같은 칸의 패라도 남의 패와 바닥 카드가 판마다 다르니까요.",
-        `그래서 평균만큼 부르면 **열 판 가운데 서너 판**은 져요. 기루다 5장에 센 카드 1장인 칸에서 공약을 ${ro(`${HIGHER_BID.goal}`)} 두고 ${HIGHER_BID.rounds}판을 따로 재니, 100판 가운데 ${percent(HIGHER_BID.loses)}판꼴로 졌어요.`,
-        "아래 표는 칸마다 부를 만한 범위예요. **작은 수**는 네 판 가운데 세 판에서 그 장수 이상을 가져온 숫자이고, **큰 수**는 평균에서 소수점 아래를 버린 숫자예요. 작은 쪽일수록 안전해요.",
-        "공약은 13부터라서 작은 수가 13보다 작으면 13으로 적었어요. 「13」만 적힌 칸은 13을 불러도 열 판 가운데 서너 판은 져요. 「포기」는 평균이 13장에 못 미치는 칸이에요. 13을 불러도 두 판에 한 판꼴이나 그보다 자주 져요.",
+        `그래서 평균만큼 부르면 **열 판 가운데 서너 판**은 져요. 기루다 5장에 마이티·조커 1장인 칸에서 공약을 ${ro(`${HIGHER_BID.goal}`)} 두고 ${HIGHER_BID.rounds}판을 따로 재니, 100판 가운데 ${percent(HIGHER_BID.loses)}판꼴로 졌어요.`,
+        "덜 지려면 평균보다 작게 불러야 해요. 그래서 부를 숫자는 **안전한 작은 수**와 **평균에 가까운 큰 수**, 둘로 잡아요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "칸마다 부를 만한 범위",
+      body: [
+        "**작은 수**는 네 판 가운데 세 판에서 그 장수 이상을 가져온 숫자예요. 공약은 13부터라서 13보다 작으면 13으로 적었어요.",
+        "**큰 수**는 평균에서 소수점 아래를 버린 숫자예요.",
+        "「13」만 적힌 칸은 13을 불러도 열 판 가운데 서너 판은 져요.",
+        "「포기」는 평균이 13장에 못 미치는 칸이에요. 13을 불러도 두 판에 한 판꼴이나 그보다 자주 져요.",
       ],
       table: rangeTable(),
     },
     {
       kind: "explain",
-      title: "같은 칸에서 더 좋은 패",
+      title: "큰 수까지 갈 패, 작은 수에서 멈출 패",
       body: [
-        "같은 칸의 패도 더 가져오는 패와 덜 가져오는 패가 있어요. 표를 잰 판을 칸마다 나눠 견주니 A와 점수 카드에서 뚜렷하게 갈렸어요.",
-        `**A**: 기루다 A가 있는 패는 없는 패보다 평균 ${sheets(WITHIN.ace)}, 마이티가 아닌 다른 무늬의 A가 있는 패는 없는 패보다 평균 ${sheets(WITHIN.sideAce)} 더 가져왔어요.`,
-        `**점수 카드 장수**: 내 패에 점수 카드가 5장 이상이면 3장 이하일 때보다 평균 ${sheets(WITHIN.points)} 더 가져왔어요.`,
-        `기루다 A가 있고 점수 카드도 5장 이상인 패는 칸의 평균보다 ${sheets(WITHIN.good)} 많았고, 기루다 A가 없고 점수 카드도 3장 이하인 패는 ${sheets(WITHIN.bad)} 적었어요. 그래서 앞의 패는 범위의 **큰 수**까지, 뒤의 패는 **작은 수**까지만 따라 올라가요.`,
-        "빈 무늬가 있는 패와 없는 패는 같은 칸에서 뚜렷하게 다르지 않았어요. 빈 무늬만 보고 더 크게 부르지는 않아요.",
+        "같은 칸의 패도 **기루다 A**가 있는지와 **점수 카드**가 몇 장인지에 따라 다르게 가져왔어요.",
+        `**좋은 패**는 기루다 A가 있고 점수 카드도 5장 이상인 패예요. 칸의 평균보다 ${sheets(WITHIN.good)} 더 가져왔어요. 그래서 평균에 가까운 **큰 수**까지 따라 올라갈 만해요.`,
+        `**나쁜 패**는 기루다 A가 없고 점수 카드도 3장 이하인 패예요. 칸의 평균보다 ${sheets(WITHIN.bad)} 덜 가져왔어요. **작은 수**까지만 따라 올라가요.`,
+        "이렇게 가르는 것은 **숫자가 둘인 칸**에서만이에요. 「13」만 적힌 칸의 나쁜 패는 13을 불러도 두 판에 한 판꼴로 져서 포기하는 쪽이에요.",
+        "빈 무늬가 있는지는 뚜렷한 차이를 만들지 않았어요. 빈 무늬만 보고 더 크게 부르지는 않아요.",
+      ],
+    },
+    {
+      kind: "explain",
+      title: "범위는 부르기를 멈출 기준이에요",
+      body: [
+        "표는 **남이 모두 포기한 판**만 잰 것이에요. 남이 높은 숫자를 불렀다면 그 사람의 패가 세기 쉬워서, 내가 표만큼 가져오지 못할 수도 있어요.",
+        "큰 수는 「이보다 크게 부르면 손해」라는 뜻이 아니에요. **열 판 가운데 예닐곱 판은 이기는 데까지만** 부르기로 한 기준이에요. 이기고 질 때의 돈까지 따지는 법은 뒤에 나오는 「공약 높이기」 단원에서 배워요.",
+        "고수 컴퓨터끼리 둔 결과라서, 마이티가 아직 익숙하지 않으면 **작은 수에 가깝게** 부르는 것이 좋아요.",
       ],
     },
   ],
@@ -593,7 +607,7 @@ const pages: Record<string, () => Explain[]> = {
         "이 패로 해 볼게요. 가장 많은 무늬는 5장인 ♥예요. 기루다를 ♥로 하면 마이티는 ♠A이고 내 패에 없어요. 조커는 있어요.",
         `**이길 수 있는 카드 세기**: ♥A를 이길 수 있는 카드는 마이티 1장이고, 이어진 ♥K도 같아요. 마이티 프렌드를 부르면 야당은 이 둘을 이길 수 없어요. ◆A는 내 패에 없는 기루다 ${sheets(beatersOf(EX.whole, "H", "DA").ruffs.length)}에도 져요.`,
         "**간 칠 자리**: ♣가 없어서 ♣가 나오면 바로 간을 칠 수 있어요.",
-        `**표의 칸**: 기루다 5장, 센 카드 1장이에요. 평균은 ${copula(averageText(EXAMPLE))}.`,
+        `**표의 칸**: 기루다 5장, 마이티·조커 1장이에요. 평균은 ${copula(averageText(EXAMPLE))}.`,
         `**부를 만한 범위**: 표에서 ${copula(rangeText(EXAMPLE))}. 이 패는 기루다 A가 있고 점수 카드도 ${sheets(countPoints(EX.whole))}이라 큰 수인 ${EXAMPLE.top}까지 따라 올라갈 만해요. 처음부터 ${obj(`${EXAMPLE.top}`)} 부르지는 않아요.`,
       ],
       cards: [...EX.whole],
@@ -604,9 +618,8 @@ const pages: Record<string, () => Explain[]> = {
       body: [
         "**무늬 고르기**: 장수가 가장 많은 무늬를 고르고, 그때 마이티가 무엇인지 확인해요.",
         "**세기**: 높은 카드마다 이길 수 있는 카드가 몇 장 남았는지, 간 칠 자리가 어디인지 세어 두면 판을 둘 때도 써요.",
-        "**어림하기**: 기루다 장수와 센 카드 장수로 표의 칸을 찾아요. 범위는 처음부터 부를 숫자가 아니라 **어디까지 따라 올라갈지** 정하는 숫자예요. 기루다 A가 있고 점수 카드가 많을수록 큰 수에 가깝게 잡아요.",
+        "**어림하기**: 기루다 장수와 마이티·조커 장수로 표의 칸을 찾아요. 범위는 처음부터 부를 숫자가 아니라 **어디까지 따라 올라갈지** 정하는 숫자예요. 숫자가 둘이면 좋은 패는 큰 수까지, 나쁜 패는 작은 수까지 가요.",
         `**부르기**: 아무도 부르지 않았으면 ${BID_RULES.minGoal}부터, 누가 불렀으면 그보다 1만 크게 불러요. 남이 ${obj(plainGoal({ kiruda: "S", score: 16 }))} 불렀는데 내 범위가 16까지라면, 17부터 부를 수 있으니 포기해요.`,
-        "당선된 뒤에 공약을 더 올릴지는 뒤에 나오는 「공약 높이기」 단원에서 돈으로 셈해 봐요.",
       ],
     },
   ],
