@@ -72,6 +72,7 @@ import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
 import { minhwatuDealCounts, minhwatuMoves } from "../card-fx";
 import { MINHWATU_LEVELS, useMinhwatuSettings } from "../settings";
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../status-text";
 import { useMinhwatu } from "../store";
 
 /** 민화투 화면 바탕 */
@@ -467,12 +468,12 @@ export function MinhwatuTable({
     status = "보내는 중…";
   else if (view.phase === "pick")
     status = myPick
-      ? "뒤집은 패로 먹을 바닥 패를 고르세요."
+      ? PICK_FOR_FLIPPED
       : `${subj(name(view.turn))} 먹을 패를 고르는 중`;
   else if (view.phase === "play")
     status = myPlay
       ? needTarget
-        ? "같은 달 둘 가운데 먹을 패를 누르세요."
+        ? PICK_FOR_HAND
         : selected
           ? `내 차례 · ${cardOf(selected).name}`
           : "내 차례 — 낼 패를 누르세요."
