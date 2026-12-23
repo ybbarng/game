@@ -17,6 +17,7 @@ import {
   symbolRanges,
   unitJosaRanges,
 } from "@/lib/bracket-josa";
+import { sourceTexts } from "@/lib/source-texts";
 
 import { RichText, richRuns } from "./RichText";
 
@@ -532,6 +533,61 @@ describe("게임 배우기 장면: 장면 글은 묶음을 거쳐 그린다", ()
       /(?:>|\{" "\})\s*\{\s*[a-zA-Z]+(?:\??\.[a-zA-Z]+)*\??\.(?:why|ask|notes\??\.\[\w+\]|note|reason|caption|text|summary|explain|body|hint|status)\s*\}/g;
     const bad = Object.entries(sceneScreens).flatMap(([file, src]) =>
       [...src.matchAll(raw)].map((m) => `${file}: ${m[0].trim()}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
+// 화면에 바로 적은 글(`<span>금지 자리를 ×로 보이기</span>`, `{me ? "★는 …" : ""}`)은 묶음을 거치지 않으면 「× / 로」로 갈린다
+const allScreens: Record<string, string> = import.meta.glob(
+  ["../../**/*.tsx", "!../../**/*.test.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+/** `KeepJosaTree`가 묶는 글을 뺀, JSX에 바로 적은 글 가운데 기호 뒤에 한글이 붙은 것 */
+function rawSymbolTexts(src: string): string[] {
+  const rest = src.replace(/<KeepJosaTree>[\s\S]*?<\/KeepJosaTree>/g, "");
+  return sourceTexts(rest)
+    .filter(({ start }) =>
+      // JSX 글, `{"…"}`, `{a ? "…" : "…"}`, `{a && "…"}`, `{a || "…"}`, `{a ?? "…"}`(괄호로 감싼 것까지)
+      /(?:[>}?:{]|&&|\|\|)\s*\(?\s*["'`]?$/.test(rest.slice(0, start)),
+    )
+    .filter(
+      // `sourceTexts`는 템플릿의 `${…}` 자리를 「○」로 바꾼다. 값이 올 자리라 기호로 보지 않는다
+      ({ text, key }) =>
+        !key && symbolRanges(text.replaceAll("○", "0")).length > 0,
+    )
+    .map(({ text }) => text);
+}
+
+describe("화면에 바로 적은 글: 기호 뒤에 한글이 붙으면 묶음을 거쳐 그린다", () => {
+  it("날글과 조건으로 고른 날글을 찾고, 묶음을 거친 글은 지나간다", () => {
+    expect(
+      rawSymbolTexts(
+        '<p><span>금지 자리를 ×로 보이기</span>{me ? "★는 내 등록증" : ""}</p>',
+      ),
+    ).toEqual(["금지 자리를 ×로 보이기", "★는 내 등록증"]);
+    expect(
+      rawSymbolTexts(
+        `<p>{me && "★는 등록증"}{"×로 보이기"}{me && ("✓예요")}{name ?? '△는 이름'}</p>`,
+      ),
+    ).toEqual(["★는 등록증", "×로 보이기", "✓예요", "△는 이름"]);
+    expect(
+      rawSymbolTexts(
+        '<p><RichText text="×로" /><KeepJosaTree>{me ? "★는" : ""}</KeepJosaTree></p>',
+      ),
+    ).toEqual([]);
+  });
+
+  it("오목 옵션과 별 따기 랑데부를 비롯한 웹 화면에 날글이 없다", () => {
+    expect(Object.keys(allScreens)).toEqual(
+      expect.arrayContaining([
+        "../../omok/components/OmokApp.tsx",
+        "../../stardraw/learn/RendezvousToy.tsx",
+      ]),
+    );
+    const bad = Object.entries(allScreens).flatMap(([file, src]) =>
+      rawSymbolTexts(src).map((text) => `${file}: ${text}`),
     );
     expect(bad).toEqual([]);
   });

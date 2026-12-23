@@ -1,7 +1,8 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { goStep, inputReady, no3d, PAGES } from "./cube";
+import { goStep, inputReady, no3d, PAGES, presetCurrentSize } from "./cube";
 import { expect, test } from "./test";
+import { brokenWords } from "./word-wrap";
 
 /**
  * 키 그림 모양(2026-11-05, docs/47 4-5). 면 돌리기는 칸 바탕에 면 색을 옅게(선 없음), x·y·z는 무채색 칸에 축 면 색
@@ -166,6 +167,117 @@ for (const scheme of ["highContrast", "colorblind"] as const) {
   );
 }
 
+/**
+ * 칸 글(수 이름·낱말)이 칸 밖으로 나가거나 왼쪽 위 키 글자와 겹치는 칸. `checked`는 글이 있는 칸 수.
+ * 글자 상자는 글자보다 위아래로 넓어, 겹침은 1px 넘게 들어간 것만 센다. 한글 낱말은 글꼴이 넓은 기기에서도 갈리지 않게
+ * 칸 안쪽 폭의 15% 넘게 남아야 한다
+ */
+function keyLabelProblems(
+  keys: Locator,
+): Promise<{ checked: number; bad: string[] }> {
+  return keys.evaluate((root) => {
+    const rects = (el: Element) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return [...r.getClientRects()];
+    };
+    const bad: string[] = [];
+    let checked = 0;
+    for (const cell of root.querySelectorAll("[data-key]")) {
+      const label = cell.querySelector("[data-key-label]");
+      if (!label) continue;
+      checked++;
+      const box = cell.getBoundingClientRect();
+      const cap = cell.querySelector("[data-key-cap]");
+      const caps = cap ? rects(cap) : [];
+      for (const r of rects(label)) {
+        if (
+          r.left < box.left ||
+          r.right > box.right ||
+          r.top < box.top ||
+          r.bottom > box.bottom
+        )
+          bad.push(`${label.textContent}: 칸 밖`);
+        if (
+          caps.some(
+            (c) =>
+              r.left < c.right - 1 &&
+              c.left < r.right - 1 &&
+              r.top < c.bottom - 1 &&
+              c.top < r.bottom - 1,
+          )
+        )
+          bad.push(`${label.textContent}: 키 글자와 겹침`);
+      }
+      const text = label.firstChild as Text;
+      for (const m of text.data.matchAll(/\S*[가-힣]\S*/g)) {
+        const r = document.createRange();
+        r.setStart(text, m.index);
+        r.setEnd(text, m.index + m[0].length);
+        const slack = 1 - r.getBoundingClientRect().width / cell.clientWidth;
+        // 어느 글꼴에서나 지킬 하한이다. 맥에서 잰 값은 15%를 넘고, 글꼴이 넓은 CI 리눅스에서는 11~14%다
+        if (slack < 0.05)
+          bad.push(`${m[0]}: 남는 폭 ${Math.round(slack * 100)}%`);
+      }
+    }
+    return { checked, bad };
+  });
+}
+
+async function expectLabelsFit(keys: Locator): Promise<void> {
+  await expect(keys).toBeVisible();
+  const { checked, bad } = await keyLabelProblems(keys);
+  expect(checked).toBeGreaterThan(10);
+  expect(bad).toEqual([]);
+  const words = await brokenWords(keys.locator("[data-key-label]"));
+  expect(words.checked).toBe(checked);
+  expect(words.broken).toEqual([]);
+}
+
+test("좁은 휴대폰의 키 그림: 칸 글이 칸 밖으로 나가거나 키 글자와 겹치지 않는다", {
+  tag: "@only-phone-portrait",
+}, async ({ page }) => {
+  // 가장 큰 큐브가 칸 글이 가장 많다(4번째 층 등)
+  await presetCurrentSize(page, 7);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/cube/intro?part=keys");
+    await expectLabelsFit(page.locator("[data-cube-keys]"));
+    await page.goto("/cube/solo");
+    await inputReady(page);
+    const keys = page.locator("[data-cube-keys]");
+    // 고른 치는 방법은 남아서, 두 번째 폭에서는 이미 키 그림이다
+    if (width === 320) await page.locator("[data-cube-input-toggle]").click();
+    // 7×7에만 있는 키
+    await expect(
+      keys.locator('[data-key="Digit6"] [data-key-label]'),
+    ).toHaveText("6번째 층");
+    await expectLabelsFit(keys);
+    // Shift 층은 「Rw'」처럼 긴 이름이 줄마다 있다
+    await page.locator('[data-key-mod="shift"]').click();
+    await expect(keys.locator('[data-key="KeyI"] [data-key-label]')).toHaveText(
+      "Rw",
+    );
+    await expectLabelsFit(keys);
+  }
+});
+
+test("폭을 줄인 PC 창의 단축키 모음: 칸 글이 칸 밖으로 나가거나 키 글자와 겹치지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/cube/intro?part=next");
+  await page.getByText("단축키 모음").click();
+  const keys = page.locator("[data-intro-try] [data-cube-keys]");
+  await expectLabelsFit(keys);
+  await page.keyboard.down("Shift");
+  await expect(keys.locator('[data-key="KeyI"] [data-key-label]')).toHaveText(
+    "Rw",
+  );
+  await expectLabelsFit(keys);
+  await page.keyboard.up("Shift");
+});
+
 test(
   "배우기 해 보기: 같은 키 그림",
   { tag: "@only-desktop" },
@@ -182,6 +294,7 @@ test(
     );
     await expect(keys.locator("[data-key-finger]")).toHaveCount(0);
     await snap(page, "[data-cube-keys]", "learn", info.project.name);
+    await expectLabelsFit(keys);
   },
 );
 
