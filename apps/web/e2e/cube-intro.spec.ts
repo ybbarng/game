@@ -1,0 +1,62 @@
+import { no3d } from "./cube";
+import { expect, test } from "./test";
+import {
+  brokenWords,
+  closeBracketSplits,
+  everyPixel,
+  overflowingGlue,
+  symbolSplits,
+} from "./word-wrap";
+
+test(
+  "사이트 쓰는 법 「화면 읽기」: 가장 좁은 휴대폰에서 「✓예요」의 ✓와 뒤 글이 갈리지 않는다",
+  { tag: "@only-desktop" },
+  async ({ page }, info) => {
+    await no3d(page);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/cube/intro");
+    await page
+      .getByRole("navigation", { name: "안내 차례" })
+      .getByText("화면 읽기")
+      .click();
+    const step = page.locator("[data-intro-step='screen']");
+    // 보기는 화면에 놓인 차례와 상관없이 원래 번호로 고른다
+    await step.locator("[data-choice='1']").click();
+    await expect(step.getByRole("status")).toContainText("맞아요!");
+    await page.screenshot({
+      path: info.outputPath("cube-intro-screen-320.png"),
+      fullPage: true,
+    });
+    // 키캡 칩이 든 줄은 칩 글자의 높이가 달라 줄이 바뀐 것으로 보인다
+    const lines = await brokenWords(step.locator("li:not(:has(kbd)), p"));
+    expect(lines.checked).toBeGreaterThan(4);
+    expect(lines.broken).toEqual([]);
+
+    // 기호 뒤에서만 갈리는 폭은 몇 px뿐이라 1px씩 바꿔 가며 잰다
+    // (물음은 짧아서 상자가 훨씬 좁아야 ✓에서 줄이 바뀐다)
+    const texts = [
+      {
+        text: step.locator("li", { hasText: "✓예요" }),
+        widths: everyPixel(120, 280),
+      },
+      {
+        text: step.locator("p", { hasText: "✓는 무엇일까요?" }),
+        widths: everyPixel(60, 280),
+      },
+    ];
+    for (const { text, widths } of texts) {
+      const symbols = await symbolSplits(text, widths);
+      expect(symbols.checked).toBeGreaterThanOrEqual(widths.length);
+      expect(symbols.split).toEqual([]);
+      expect((await closeBracketSplits(text, widths)).split).toEqual([]);
+      expect((await overflowingGlue(text, widths)).over).toEqual([]);
+    }
+
+    // 묶음을 풀면 같은 폭에서 갈린다(위 확인이 갈림을 볼 수 있다)
+    await page.addStyleTag({
+      content: "[data-keep-josa] { white-space: normal !important; }",
+    });
+    for (const { text, widths } of texts)
+      expect((await symbolSplits(text, widths)).split).not.toEqual([]);
+  },
+);
