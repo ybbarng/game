@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 /** 판 게임 단추의 기본 모양(무르기·힌트·쉬기와 같은 회색 단추) */
@@ -74,21 +74,35 @@ export function ResignConfirm({
   /** 줄 바깥 모양(판 위에 띄울 때 바탕 등) */
   className?: string;
 }) {
+  // 낮은 휴대폰에서는 이 줄이 판 단추 아래로 붙어 화면 밖에 생긴다. 물은 것이 보이게 그만큼만 굴린다
+  const row = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    row.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
     <span
-      className={cn("flex w-full items-center justify-center gap-2", className)}
+      ref={row}
+      // 좁은 화면에서는 묻는 글이 단추 윗줄로 간다. 단추를 줄이면 「기권하 / 기」로 끊긴다
+      className={cn(
+        "flex w-full flex-wrap items-center justify-center gap-2",
+        className,
+      )}
     >
-      <span className="text-sm text-white/80">정말 기권할까요?</span>
-      <button
-        type="button"
-        onClick={onResign}
-        className="rounded-xl bg-rose-600 px-4 py-2 font-semibold"
-      >
-        기권하기
-      </button>
-      <button type="button" onClick={onKeep} className={keepClassName}>
-        계속하기
-      </button>
+      <span className="whitespace-nowrap text-sm text-white/80">
+        정말 기권할까요?
+      </span>
+      <span className="flex shrink-0 gap-2 whitespace-nowrap">
+        <button
+          type="button"
+          onClick={onResign}
+          className="rounded-xl bg-rose-600 px-4 py-2 font-semibold"
+        >
+          기권하기
+        </button>
+        <button type="button" onClick={onKeep} className={keepClassName}>
+          계속하기
+        </button>
+      </span>
     </span>
   );
 }

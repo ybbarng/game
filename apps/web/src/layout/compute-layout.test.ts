@@ -187,6 +187,34 @@ it.each([
   },
 );
 
+it.each([
+  [320, 568],
+  [320, 640],
+  [360, 640],
+  [390, 844],
+])(
+  "남의 자리 판은 %i×%i에서 일곱 명까지 이름·장수·돈이 들어갈 폭(76px)을 지키고 서로 겹치지 않는다",
+  (width, height) => {
+    const bad = [2, 3, 4, 5, 6, 7].filter((playerCount) => {
+      const plates = computeLayout({
+        width,
+        height,
+        playerCount,
+        handCount: 10,
+      })
+        .seats.slice(1)
+        .map((s) => s.plate);
+      return (
+        plates.some((p) => p.w < 76) ||
+        plates.some((a, i) =>
+          plates.some((b, j) => i < j && rectsOverlap(a, b)),
+        )
+      );
+    });
+    expect(bad).toEqual([]);
+  },
+);
+
 /**
  * 뒷면 부채 높이(`fanHeight`):위쪽 자리 판 아래로 나온 부채가 바닥과 겹치지 않는다. 낮은 가로 화면 2인
  * (원카드)에서 겹치던 것. 마이티·하트처럼 손패 13장·10장, 2~4인
