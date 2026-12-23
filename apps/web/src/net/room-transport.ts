@@ -23,9 +23,17 @@ export type WireRoom = Pick<
 /**
  * 섞기 증명은 따로 줄을 선다. 한 통이 수십 KB라 다 보낼 때까지 뒤를 막으면 그사이 낸 카드와 외침이 늦는다.
  * 증명은 다른 메시지와 앞뒤가 바뀌어도 되고(받는 쪽이 종류마다 모아 두었다가 맞춘다), 증명끼리는 차례를 지킨다
+ * 돌아온 참가자에게 다시 보내는 증명 약속 묶음(`fpRelay`)도 증명이다
  */
 function laneOf(message: unknown): string {
-  return (message as { k?: unknown } | null)?.k === "sproof" ? "proof" : "room";
+  const m = message as { k?: unknown; t?: unknown; items?: unknown } | null;
+  const proofs =
+    m?.k === "sproof" ||
+    (m?.t === "fpRelay" &&
+      Array.isArray(m.items) &&
+      m.items.length > 0 &&
+      m.items.every((item) => item?.message?.k === "sproof"));
+  return proofs ? "proof" : "room";
 }
 
 /**

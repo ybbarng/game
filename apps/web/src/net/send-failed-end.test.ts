@@ -227,4 +227,79 @@ describe("한 판 더를 준비할 때", () => {
     await t.host.rematch();
     expect(t.host.lobby().seats[1]?.kind).toBe("bot");
   });
+
+  /** 판 끝 기록이 막힌 채 방장이 한 판 더를 눌렀다. 참가자가 겪은 일을 차례대로 모은다 */
+  async function stuckAudit() {
+    const t = await playing();
+    const seen: unknown[] = [];
+    t.guest.on("audit", (r) => seen.push(r));
+    t.guest.on("rematch", (gameNo) => seen.push(`${gameNo}번째 게임 준비`));
+    t.guest.on("full", () => seen.push("새 게임이 먼저 시작됐다"));
+    const held = t.net.holdBig<{ t?: string }>((m) => m.t === "audit");
+    t.host.match?.submit({ type: "resign" });
+    await until(() => held.count() > 0, "기록이 막힘");
+    const next = t.host.rematch();
+    await until(() => t.host.match === null, "새 게임 준비");
+    return { ...t, seen, held, next };
+  }
+
+  it("이어져 있어도 30초 안에 새 약속을 내지 못하면 두고 시작하고, 막힌 기록이 사라지면 다시 이어 앞 게임을 검증한다", async () => {
+    const t = await stuckAudit();
+    t.clock.advance(30_001);
+    await t.next;
+    expect(t.host.lobby().seats[1]?.kind).toBe("bot");
+    expect(t.seen).toEqual([]);
+
+    t.held.fail();
+    await until(() => t.seen.length > 1, "앞 게임의 끝");
+    expect(t.net.cuts).toBe(1);
+    expect(t.seen).toEqual([{ ok: true }, "새 게임이 먼저 시작됐다"]);
+
+    // 그 뒤에 방장이 나가도 기록을 숨긴 것으로 보지 않는다
+    t.host.close();
+    await until(() => t.hostLeft() > 0, "방장이 나감");
+    expect(t.audits).toEqual([{ ok: true }]);
+  });
+
+  it("두고 시작한 뒤 막힌 기록이 늦게라도 닿으면, 이어진 채로 앞 게임을 검증하고 새 게임이 시작된 것을 안다", async () => {
+    const t = await stuckAudit();
+    t.clock.advance(30_001);
+    await t.next;
+    t.held.release();
+    await until(() => t.seen.length > 2, "앞 게임의 끝");
+    expect(t.net.cuts).toBe(0);
+    expect(t.seen).toEqual([
+      { ok: true },
+      "2번째 게임 준비",
+      "새 게임이 먼저 시작됐다",
+    ]);
+
+    // 다시 끊겼다 이어져도 자리가 없다는 것을 안다. 앞 게임의 끝은 또 보내지 않는다
+    let dropped = false;
+    t.guest.on("connection", () => {
+      dropped = true;
+    });
+    t.net.disconnect("g");
+    await until(() => dropped, "끊김");
+    t.net.reconnect("g");
+    await until(() => t.seen.length > 3, "방장의 답");
+    expect(t.seen[3]).toBe("새 게임이 먼저 시작됐다");
+    expect(t.audits).toEqual([{ ok: true }]);
+  });
+
+  it("준비하는 중에 방장이 새로고침해도, 앞 게임에 남은 참가자는 앞 게임을 검증하고 새 게임을 한다", async () => {
+    const t = await stuckAudit();
+    const back = t.reload();
+    t.held.release();
+    await until(() => back.lobby().seats[1]?.connected === true, "돌아옴");
+    await back.start();
+    await until(
+      () => t.guest.gameNo === 2 && t.guest.match !== null,
+      "새 게임",
+    );
+    expect(t.seen).toEqual([{ ok: true }, "2번째 게임 준비"]);
+    back.match?.submit({ type: "resign" });
+    await until(() => t.audits.length > 1, "새 게임 검증");
+    expect(t.audits).toEqual([{ ok: true }, { ok: true }]);
+  });
 });

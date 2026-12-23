@@ -74,6 +74,30 @@ describe("보낸 차례대로 닿는다", () => {
     expect(heard.g0).toEqual(["낸 카드", "증명 약속", "증명 답"]);
   });
 
+  it("돌아온 사람에게 다시 보내는 묶음은 증명 약속만 든 것만 증명 줄로 간다", async () => {
+    const { host, heard } = await setup();
+    const relay = (name: string, ...kinds: string[]) => ({
+      name,
+      t: "fpRelay",
+      body: BIG,
+      items: kinds.map((k) => ({ from: 1, message: { t: "fp", k } })),
+    });
+    host.send(relay("증명 약속", "sproof", "sproof"), "g0");
+    host.send(relay("놓친 것", "chain", "sproof", "keys"), "g0");
+    host.send({ name: "지금 화면", t: "snapshot" }, "g0");
+    await flush();
+    expect(heard.g0?.filter((name) => name !== "증명 약속")).toEqual([
+      "놓친 것",
+      "지금 화면",
+    ]);
+    const { room, host: failing, connection, sent, fail } = failingRoom();
+    room.onPeerJoin?.("g0");
+    failing.send(relay("증명 약속", "sproof"), "g0");
+    for (let i = 0; i < PROOF_TRIES; i++) await fail();
+    expect(sent).toEqual(Array(PROOF_TRIES).fill("증명 약속"));
+    expect(connection.closed).toBe(0);
+  });
+
   it("방장이 외침을 정리한 발표는 큰 메시지를 기다리지 않는다", async () => {
     const { net, host, heard } = await setup();
     // 참가자는 남의 외침을 직접 받고 몇 초 안에 발표가 없으면 방장이 빠뜨렸다고 짚는다

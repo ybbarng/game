@@ -1,0 +1,22 @@
+// @vitest-environment jsdom
+
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+
+import { useRematch } from "@/net/rematch-store";
+
+import { RoundEndButtons } from "./RoundEndButtons";
+
+afterEach(() => {
+  cleanup();
+  useRematch.getState().reset();
+});
+
+it.each([
+  ["guest", "방장이 고르는 중처음으로게임 목록"],
+  ["left", "새 게임이 먼저 시작됐어요.처음으로게임 목록"],
+] as const)("온라인 참가자(%s)의 판 끝 단추", (role, text) => {
+  useRematch.setState({ role });
+  const { container } = render(<RoundEndButtons onHome={() => {}} />);
+  expect(container.textContent).toBe(text);
+});

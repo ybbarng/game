@@ -461,7 +461,11 @@ export function RoomScreen<
           syncLobby(l);
           setPhase("lobby");
         });
-        guest.on("full", () => setPhase("full"));
+        guest.on("full", () => {
+          setPhase("full");
+          // 앉아 있던 사람이면 나를 두고 새 게임이 시작됐다. 앞 게임 화면에 알린다.
+          if (guest.seat !== null) useRematch.setState({ role: "left" });
+        });
         guest.on("kicked", () => setPhase("kicked"));
         useRematch.setState({ role: "guest", busy: false, start: null });
         guest.on("hostLeft", () => {
@@ -481,7 +485,9 @@ export function RoomScreen<
             reconnecting: state === "reconnecting",
             hostLeft: false,
           });
-          useRematch.setState({ role: "guest" });
+          useRematch.setState((s) =>
+            s.role === "left" ? s : { role: "guest" },
+          );
         });
         guest.on("rejected", (e) => {
           useStore.setState({ notice: e });

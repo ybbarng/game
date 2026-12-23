@@ -101,6 +101,37 @@ describe("한 사람에게만 보내지 못했을 때", () => {
     ]);
     expect(t.incidents).toEqual([]);
   });
+
+  it("판 끝 기록이 30초 넘게 막히면 나머지가 새 게임을 하고, 막힌 사람은 다시 이어 앞 게임을 검증한다", async () => {
+    const t = await openRoom(2);
+    let told = 0;
+    t.guests[1]?.on("full", () => told++);
+    const held = t.net.holdBig<{ t?: string }>(
+      (m, to) => to === "g1" && m.t === "audit",
+    );
+    t.host.abandon();
+    await until(() => held.count() > 0, 10_000);
+    const next = t.host.rematch();
+    await until(() => t.host.match === null, 10_000);
+    t.clock.advance(30_001);
+    await until(() => t.host.lobby().seats[2]?.kind === "bot", 10_000);
+    held.fail();
+    await next;
+    await until(
+      () =>
+        t.guests[0]?.gameNo === 2 && viewOf(t.guests[0])?.hand.length === 13,
+      10_000,
+    );
+    await until(() => told > 0, 10_000);
+    expect(t.audits).toEqual([[{ ok: true }], [{ ok: true }]]);
+    expect(t.host.lobby().seats.map((s) => s.kind === "bot")).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(t.incidents).toEqual([]);
+  });
 });
 
 it("돌아온 사람에게 놓친 것을 아직 다 보내지 못했으면 끝내기 투표를 열고, 다 보내면 닫는다", async () => {
