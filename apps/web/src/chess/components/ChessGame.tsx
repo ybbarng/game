@@ -34,6 +34,7 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { adviseWith } from "@/game/bot-runner";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { subj } from "@/lib/josa";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -256,7 +257,7 @@ export function ChessGame({
       : online
         ? `${opponent}의 차례`
         : "컴퓨터가 생각하는 중…";
-  else if (view.retired) status = "게임을 끝냈어요.";
+  else if (view.retired) status = QUIT_STATUS;
   else if (result?.kind === "draw")
     status = result.reason === "agreed" ? "합의해 비겼어요." : "비겼어요.";
   else if (result?.seat === me)

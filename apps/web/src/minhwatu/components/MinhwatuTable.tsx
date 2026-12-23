@@ -22,6 +22,7 @@ import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -49,6 +50,7 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import { HwatuTotals } from "@/hwatu/components/HwatuTotals";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
   endBoxRect,
@@ -494,7 +496,7 @@ export function MinhwatuTable({
       : online
         ? `${name(view.turn)}의 차례`
         : `${subj(`${name(view.turn)}(컴퓨터)`)} 생각하는 중…`;
-  else if (view.retired) status = "게임을 끝냈어요.";
+  else if (view.retired) status = QUIT_STATUS;
   else if (gameOver) {
     const best = Math.max(...view.totals);
     const winners = view.totals.flatMap((t, s) => (t === best ? [s] : []));
@@ -599,7 +601,7 @@ export function MinhwatuTable({
             solo={!online && !mission}
             tone="bg-[#0a3622]/95"
             onQuit={
-              !over && !online && !mission
+              !gameOver && !online && !mission
                 ? () => submit({ type: "retire" })
                 : undefined
             }
@@ -718,7 +720,9 @@ export function MinhwatuTable({
           }
           side={
             <>
-              {result && (
+              {view.retired || !result ? (
+                <HwatuTotals totals={view.totals} name={name} me={me} />
+              ) : (
                 <div className="rounded-2xl border border-white/15 bg-black/60 px-3 py-1">
                   <ScoreTable
                     result={result}

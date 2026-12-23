@@ -117,10 +117,15 @@ async function resumeAt(page: Page, c: Case, done: (p: Peek) => boolean) {
     (await page.evaluate((k) => localStorage.getItem(k), key)) as string,
   );
   const at = playUntil(c, saved.rules, done);
-  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [
-    key,
-    JSON.stringify({ ...saved, ...at }),
-  ] as const);
+  // 떠 있는 판이 컴퓨터 차례마다 저장하므로, 새로 뜨는 페이지가 읽기 직전에 한 번 넣는다
+  await page.addInitScript(
+    ([k, v]) => {
+      if (sessionStorage.getItem("scene-set")) return;
+      sessionStorage.setItem("scene-set", "1");
+      localStorage.setItem(k, v);
+    },
+    [key, JSON.stringify({ ...saved, ...at })] as const,
+  );
   await page.reload();
   await page.getByRole("button", { name: /하던 게임 이어하기/ }).click();
 }

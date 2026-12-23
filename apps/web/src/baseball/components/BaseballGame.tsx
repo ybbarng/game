@@ -25,6 +25,7 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -237,7 +238,7 @@ export function BaseballGame({
   // 그만둔 게임: 끝내기로 정해진 결과(기다리던 사람의 기권패)가 아니면 마지막 판 결과로 승패를 보이지 않는다.
   const quit = view.retired && result?.kind !== "forfeit";
   let status: string;
-  if (quit) status = "게임을 끝냈어요.";
+  if (quit) status = QUIT_STATUS;
   else if (result) status = resultText(result, me, view);
   else if (view.phase === "setup")
     status =

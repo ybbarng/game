@@ -22,6 +22,7 @@ import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { HwatuDeal, useHwatuDealing, useHwatuFlights } from "@/hwatu/card-fx";
@@ -39,6 +40,7 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import { HwatuTotals } from "@/hwatu/components/HwatuTotals";
 import { useSentLock } from "@/hwatu/sent-lock";
 import { endBoxRect, handStepFor, hwatuLayout } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
@@ -393,13 +395,12 @@ export function NyrongppongGame({
   });
 
   let status: string;
-  if (result) {
+  if (view.retired) status = QUIT_STATUS;
+  else if (result) {
     const scores = result.scores;
     status =
       view.phase === "gameOver"
-        ? view.retired
-          ? "게임을 끝냈어요."
-          : `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${view.totals[me]}점)`
+        ? `게임 끝 — ${ranksOf(view.totals)[me]}등 (합계 ${view.totals[me]}점)`
         : roundWinners(scores).includes(me)
           ? `이번 판 1등! (${scores[me]}점)`
           : `이번 판 ${scores[me]}점`;
@@ -435,13 +436,14 @@ export function NyrongppongGame({
         }
       : null;
   const roundWinnersNow = result ? roundWinners(result.scores) : [];
-  const outcome: Outcome | null = !result
-    ? null
-    : roundWinnersNow.includes(me)
-      ? roundWinnersNow.length > 1
-        ? "draw"
-        : "win"
-      : "loss";
+  const outcome: Outcome | null =
+    !result || view.retired
+      ? null
+      : roundWinnersNow.includes(me)
+        ? roundWinnersNow.length > 1
+          ? "draw"
+          : "win"
+        : "loss";
 
   const callOpen = view.call !== null;
   const { center, hud } = layout;
@@ -457,12 +459,10 @@ export function NyrongppongGame({
     <RoundOutcome
       outcome={outcome}
       status={notice ?? status}
-      {...(result
-        ? {
-            summary: endText(result, name, view.rules.bagaji),
-            className: "max-w-md px-4 py-2",
-          }
+      {...(result && !view.retired
+        ? { summary: endText(result, name, view.rules.bagaji) }
         : {})}
+      {...(roundOver ? { className: "max-w-md px-4 py-2" } : {})}
     />
   );
 
@@ -627,9 +627,13 @@ export function NyrongppongGame({
           }
           side={
             <>
-              <div className="rounded-2xl border border-white/15 bg-black/60 px-3 py-1">
-                <RoundTable view={view} name={name} />
-              </div>
+              {view.retired || !result ? (
+                <HwatuTotals totals={view.totals} name={name} me={me} />
+              ) : (
+                <div className="rounded-2xl border border-white/15 bg-black/60 px-3 py-1">
+                  <RoundTable view={view} name={name} />
+                </div>
+              )}
               {online && <HwatuVerifyLines />}
             </>
           }

@@ -9,6 +9,7 @@ import {
   type Suit,
 } from "@game/mighty-engine";
 import { useState } from "react";
+import { QUIT_TITLE } from "@/game/quit-end";
 import { useCardTheme } from "@/game/settings";
 import {
   cardLabel,
@@ -227,7 +228,7 @@ export function RoundResultPanel({
   // 판 점수 없이 끝났다: 끊긴 사람을 더 기다리지 않고 중간에 끝냈다(멘탈 포커 온라인).
   if (view.phase === "gameOver" && (!result || !view.goal))
     return (
-      <Panel title="게임을 중간에 끝냈어요">
+      <Panel title={QUIT_TITLE}>
         <p className="text-center text-sm">이번 판은 점수를 매기지 않았어요.</p>
         <div className="flex flex-wrap justify-center gap-2">
           <RoundEndButtons
@@ -249,7 +250,7 @@ export function RoundResultPanel({
   const teamRow = (seat: number) =>
     cn(isRuling(seat) === ruling && "bg-white/10 font-bold");
   return (
-    <Panel title={won ? "승리!" : "패배"}>
+    <Panel title={gameOver && !bankrupt ? QUIT_TITLE : won ? "승리!" : "패배"}>
       <p className="text-center text-sm">
         <RichText
           text={`${seatName(view.declarer ?? 0)}의 공약 ${goalLabel(view.goal, view.rules.playerCount)} — 여당 ${result.rulingPoints}장 ${result.rulingWon ? "달성" : "실패"}`}
@@ -354,10 +355,7 @@ export function RoundResultPanel({
       {gameOver ? (
         <div className="flex flex-col items-center gap-2">
           <p className="text-center text-sm">
-            {bankrupt
-              ? "돈이 0이 된 사람이 생겨 게임이 끝났어요."
-              : "게임을 끝냈어요."}{" "}
-            내 등수는{" "}
+            {bankrupt && "돈이 0이 된 사람이 생겨 게임이 끝났어요. "}내 등수는{" "}
             <b>
               {view.order.filter(
                 (s) => (view.money[s] ?? 0) > (view.money[view.seat] ?? 0),

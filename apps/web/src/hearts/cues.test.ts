@@ -38,6 +38,12 @@ describe("하트 효과음 고르기", () => {
     ]);
   });
 
+  it("게임을 중간에 끝내면 승리·패배 소리를 내지 않는다", () => {
+    expect(
+      heartsCuesFor(view, [{ type: "gameOver", winners: [0], retired: true }]),
+    ).toEqual([]);
+  });
+
   it("내가 벌점 카드를 먹으면 아쉬운 소리, 점수를 깎는 카드를 먹으면 반가운 소리", () => {
     const won = (seat: number, points: number) =>
       heartsCuesFor(view, [{ type: "trickWon", seat, trickIndex: 3, points }]);

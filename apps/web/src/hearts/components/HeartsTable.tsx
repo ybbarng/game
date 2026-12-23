@@ -5,6 +5,7 @@ import {
   type PlayerView,
   passTarget,
   QUEEN_OF_SPADES,
+  quitMidway,
 } from "@game/hearts-engine";
 import type { Card } from "@game/mighty-engine";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ import {
 } from "@/components/tutorial/MissionOverlay";
 import { RichText } from "@/components/tutorial/RichText";
 import { botName } from "@/game/bot-names";
+import { QUIT_TITLE } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -815,8 +817,7 @@ function RoundPanel({
   onRestart: (() => void) | undefined;
 }) {
   const over = view.phase === "gameOver";
-  // 판 점수 없이 끝났다: 끊긴 사람을 더 기다리지 않고 중간에 끝냈다.
-  const retired = over && view.roundPoints === null;
+  const retired = quitMidway(view);
   const low = Math.min(...view.scores);
   const winners = view.players.filter((s) => view.scores[s] === low);
   const points = view.roundPoints ?? view.history.at(-1) ?? [];
@@ -824,7 +825,7 @@ function RoundPanel({
     <Panel
       title={
         retired
-          ? "게임을 중간에 끝냈어요."
+          ? QUIT_TITLE
           : over
             ? winners.includes(view.seat)
               ? "🏆 이겼어요!"

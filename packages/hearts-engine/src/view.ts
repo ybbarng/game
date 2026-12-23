@@ -42,6 +42,17 @@ export interface PlayerView {
   decision: Decision | null;
 }
 
+/**
+ * 게임을 중간에 끝냈나(`retire`). 끝낼 점수에 닿은 사람이 없는데 게임이 끝났으면 그렇다.
+ * 화면에 칸을 새로 두면 옛 판과 새 판이 한 방에서 만날 때 판 끝 검증이 어긋나, 있는 값에서 셈한다
+ */
+export function quitMidway(view: PlayerView): boolean {
+  return (
+    view.phase === "gameOver" &&
+    !view.scores.some((score) => score >= view.rules.endScore)
+  );
+}
+
 export function viewOf(state: MatchState, seat: number): PlayerView {
   const { round, rules } = state;
   return {
