@@ -4,7 +4,15 @@ import { useTestSpeed } from "./fast";
 import { setSize } from "./set-size";
 import { expectQuitEnd, quitFromSettings } from "./solo-quit";
 import { stickAudit } from "./stuck-audit";
-import { expect, holdClock, leaveOnline, type Page, ready, test } from "./test";
+import {
+  expect,
+  holdClock,
+  type Locator,
+  leaveOnline,
+  type Page,
+  ready,
+  test,
+} from "./test";
 
 /** 켜고 끄는 공용 스위치(docs/standing-rules.md 3절): 이 이름의 스위치 하나가 누르면 켜짐·꺼짐이 바뀐다 */
 async function expectSwitchFlips(page: Page, name: string | RegExp) {
@@ -239,6 +247,23 @@ test("오목: 두던 게임은 새로고침해도 이어 둔다", {
 
 const over = (page: Page) => page.getByRole("button", { name: "처음으로" });
 
+/** 글과 자리가 겹치는 단추·링크의 이름 */
+const buttonsUnder = (text: Locator) =>
+  text.evaluate((element) => {
+    const a = element.getBoundingClientRect();
+    return [...document.querySelectorAll("button, a")]
+      .filter((button) => {
+        const b = button.getBoundingClientRect();
+        return (
+          a.left < b.right &&
+          b.left < a.right &&
+          a.top < b.bottom &&
+          b.top < a.bottom
+        );
+      })
+      .map((button) => button.textContent);
+  });
+
 /** 방장이 방을 만들고 친구가 링크로 들어와 대국을 시작한다 */
 async function openRoom(host: Page, guest: Page) {
   await host.goto("/omok?net=local");
@@ -314,8 +339,12 @@ for (const [how, name] of [
         ["phone", 320, 640],
       ] as const) {
         await guest.setViewportSize({ width, height });
-        await expect(left).toBeInViewport({ ratio: 1 });
-        await expect(over(guest)).toBeInViewport({ ratio: 1 });
+        // 휴대폰은 글꼴에 따라 결과 글이 길어질 수 있어 굴려서 볼 수 있으면 된다
+        for (const part of [left, over(guest)]) {
+          if (size === "phone") await part.scrollIntoViewIfNeeded();
+          await expect(part).toBeInViewport({ ratio: 1 });
+        }
+        expect(await buttonsUnder(left)).toEqual([]);
         await guest.screenshot({
           path: info.outputPath(`omok-left-${how}-${size}.png`),
         });
