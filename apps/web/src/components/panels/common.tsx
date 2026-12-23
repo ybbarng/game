@@ -47,7 +47,7 @@ export function Panel({
  */
 export function PanelButtons({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-80% from-black to-transparent px-4 pt-4 pb-4">
+    <div className="sticky -bottom-4 -mx-4 -mb-4 [@container_panel_(max-height:300px)]:-bottom-2.5 [@container_panel_(max-height:300px)]:-mx-3 [@container_panel_(max-height:300px)]:-mb-2.5 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-80% from-black to-transparent px-4 pt-4 pb-4 [@container_panel_(max-height:300px)]:pt-2 [@container_panel_(max-height:300px)]:pb-2.5">
       {children}
     </div>
   );

@@ -13,6 +13,7 @@ import {
   suitOf,
 } from "@game/onecard-engine";
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -69,6 +70,7 @@ import {
   type Point,
   type Rect,
 } from "@/layout/compute-layout";
+import { endPanelCoversHand, LOW_PANEL } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -232,6 +234,23 @@ function SuitChip({ suit }: { suit: Suit | null }) {
   );
 }
 
+/** 판 끝 패널의 위 끝: 위 막대 바로 아래 */
+const endPanelTop = (layout: Layout) =>
+  layout.hud.y + layout.hud.h + layout.gutter;
+
+/** 판 끝 패널의 세로 자리. 손패까지 덮을 때는 낮은 패널의 촘촘한 모양(`panel` 컨테이너)으로 그린다 */
+function endPanelY(layout: Layout, height: number): CSSProperties {
+  const top = endPanelTop(layout);
+  if (!endPanelCoversHand(layout, top))
+    return { top, height: layout.hand.top - layout.gutter - top };
+  const h = Math.min(LOW_PANEL, height - layout.gutter - top);
+  return {
+    top: height - layout.gutter - h,
+    height: h,
+    container: "panel / size",
+  };
+}
+
 /** 판 끝 순위표 */
 function RankTable({
   view,
@@ -259,7 +278,7 @@ function RankTable({
             key={seat}
             className={cn(seat === view.mySeat && "font-bold text-amber-200")}
           >
-            <td className="wrap-anywhere py-0.5 max-[359px]:py-0">
+            <td className="wrap-anywhere py-0.5 [@container_panel_(max-height:300px)]:py-0 max-[359px]:py-0">
               {result.ranks[seat]}등 {name(seat)}
               {view.bankrupt.includes(seat) ? " (파산)" : ""}
               {view.resigned === seat ? " (기권)" : ""}
@@ -971,11 +990,7 @@ export function OnecardGame({
                   tableCenter.x -
                   Math.min(170, stage.width / 2 - layout.gutter),
                 width: Math.min(340, stage.width - 2 * layout.gutter),
-                top: layout.hud.y + layout.hud.h + layout.gutter,
-                height:
-                  layout.hand.top -
-                  layout.gutter -
-                  (layout.hud.y + layout.hud.h + layout.gutter),
+                ...endPanelY(layout, stage.height),
               }}
             >
               <div className="flex max-h-full w-full flex-col justify-end">
@@ -984,7 +999,7 @@ export function OnecardGame({
                     outcome={outcome}
                     status={status}
                     // 가장 좁고 낮은 휴대폰(320×568)에서 다섯 명 순위표와 단추까지 굴리지 않고 다 보이게 줄인다
-                    className="max-[359px]:px-2 max-[359px]:[&>p:first-child]:text-xl"
+                    className="[@container_panel_(max-height:300px)]:py-1.5 max-[359px]:px-2 [@container_panel_(max-height:300px)]:[&>p:first-child]:text-xl max-[359px]:[&>p:first-child]:text-xl"
                     summary={
                       result
                         ? `남은 카드 ${result.scores[me]}장 · ${n}명 중 ${result.ranks[me]}등`
@@ -1109,7 +1124,13 @@ export function OnecardGame({
                 className="top-0 left-1/2 -translate-x-1/2"
               />
             )}
-            {(dealing ? [] : hand).map((card, i) => {
+            {(dealing ||
+            (over &&
+              !bannerUp &&
+              endPanelCoversHand(layout, endPanelTop(layout)))
+              ? []
+              : hand
+            ).map((card, i) => {
               const slot = layout.hand.slots[i];
               if (!slot) return null;
               const { w, h } = layout.hand.card;

@@ -47,6 +47,7 @@ import {
   fanSlot as fanSlotOf,
   type Point,
 } from "@/layout/compute-layout";
+import { endPanelCoversHand } from "@/layout/end-panel";
 import { useStageSize } from "@/layout/stage-size";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -346,6 +347,13 @@ export function HeartsTable({
     dealing === null &&
     shownTrick === null &&
     trickPlays.length === 0;
+  /** 판 끝 패널이 손패 자리까지 덮는다 */
+  const endPanelOnHand =
+    showPanel &&
+    !shuffling &&
+    !busy &&
+    (view.phase === "roundEnd" || view.phase === "gameOver") &&
+    endPanelCoversHand(layout, layout.center.y);
 
   return (
     <div
@@ -541,7 +549,7 @@ export function HeartsTable({
           />
 
           {[
-            ...(dealing ? [] : hand).map((card, i) => {
+            ...(dealing || endPanelOnHand ? [] : hand).map((card, i) => {
               const slot = layout.hand.slots[i] as Point;
               const lifted = passPick.includes(card) || selected === card;
               const canPlay = playable?.has(card) ?? false;
@@ -657,7 +665,10 @@ export function HeartsTable({
                   Math.min(170, stage.width / 2 - layout.gutter),
                 width: Math.min(340, stage.width - 2 * layout.gutter),
                 top: layout.center.y,
-                height: layout.hand.top - layout.gutter - layout.center.y,
+                height:
+                  (endPanelOnHand ? stage.height : layout.hand.top) -
+                  layout.gutter -
+                  layout.center.y,
               }}
             >
               <div className="flex max-h-full w-full flex-col justify-end">

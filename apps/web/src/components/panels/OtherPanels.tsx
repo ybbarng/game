@@ -270,7 +270,7 @@ export function RoundResultPanel({
             const delta = after - before;
             return (
               <tr key={seat} className={teamRow(seat)}>
-                <td className="py-0.5 pr-2 pl-1">
+                <td className="py-0.5 pr-2 pl-1 [@container_panel_(max-height:300px)]:py-0">
                   <SideTag ruling={isRuling(seat)} />
                 </td>
                 <td className="wrap-anywhere min-w-12 pr-3">
