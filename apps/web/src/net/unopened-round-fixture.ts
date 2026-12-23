@@ -1,5 +1,7 @@
 /** 시험 도우미: 고친 방장 기기·열리지 않는 판을 흉내 낸다(게임 끝 검증 시험, docs/13 4절) */
 
+import type { BusyCoordinator } from "./fair-bar";
+
 /**
  * 고친 방장 기기. 참가자에게 나가는 화면(`snapshot`)을 `rewrite`로 바꾼다. null을 돌려주면 그 화면을 보내지 않는다
  * (판 끝 화면 숨기기). 방장 메시지는 서명 없이 통로로 나가므로 통로의 `send`를 감싼다
@@ -15,6 +17,41 @@ export function forgeHostViews(
     if (m.t !== "snapshot" || !m.view) return send(message, to);
     const view = rewrite(m.view);
     if (view) send({ ...m, view }, to);
+  };
+}
+
+/**
+ * 참가자 기기가 멘탈 포커 메시지 한 가지를 보내지 않는다(그 순간에 끊긴 것과 같다). `chain`은 섞기 차례의 답이라
+ * 그 판이 섞는 중에 멈추고, `keys`는 카드 열쇠라 남이 먹은 카드가 열리지 않는다. `when`이 있으면 맞는 것만 버린다
+ */
+export function neverSends(
+  guest: { transport: { send(message: unknown, to?: string): void } },
+  kind: "chain" | "keys",
+  when: (deal: number) => boolean = () => true,
+): void {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; deal?: unknown };
+    if (m.k === kind && when(Number(m.deal))) return;
+    send(message, to);
+  };
+}
+
+/** 이 기기에 지금 보이는 화면: 단계, 섞는 중 표시, 자리 표(못 연 카드)가 남았는지 */
+export function shownScreen(room: {
+  match: { current(): unknown } | null;
+  fair: { coordinator: BusyCoordinator } | null;
+}) {
+  const view = room.match?.current() as { phase?: string } | undefined;
+  let busy: unknown;
+  room.fair?.coordinator.onBusy((b) => {
+    busy = b;
+  })();
+  return {
+    phase: view?.phase,
+    busy,
+    unopened: JSON.stringify(view ?? null).includes('"?_'),
   };
 }
 
