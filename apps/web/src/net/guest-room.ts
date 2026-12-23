@@ -1068,6 +1068,7 @@ export class GuestRoom<
       (action, nth, { id, again }) => {
         const delivered = this.hostId !== null;
         this.sentHere = delivered;
+        this.fair?.sending?.(action);
         if (this.hostId)
           this.send(
             {
@@ -1199,13 +1200,14 @@ export class GuestRoom<
    * 그만둔 게임에 돌아오면 다시 보낸 행동의 거절보다 판 기록이 먼저 올 수 있다. 답이 끝내 없으면 다르다고 한다(삼킨 행동)
    */
   private async verdictOf(input: FairVerifyInput): Promise<FairVerdict> {
-    const waiting = this.match?.awaiting() ?? false;
+    const { match } = this;
+    const waiting = match?.awaiting() ?? false;
     const verdict = await verifyFairLog(input);
-    if (verdict.ok || verdict.reason !== SENT_MISMATCH || !waiting)
+    if (verdict.ok || verdict.reason !== SENT_MISMATCH || !match || !waiting)
       return verdict;
     await this.whenAnswered();
-    // `sent`는 대국의 목록 그대로라 거절된 행동은 이제 빠져 있다.
-    return verifyFairLog(input);
+    // 거절된 행동은 이제 보낸 목록에서 빠져 있다.
+    return verifyFairLog({ ...input, sent: match.sent });
   }
 
   /**
@@ -1495,11 +1497,11 @@ export class GuestRoom<
           return;
         for (const l of this.listeners.chat) l(message.message);
         break;
-      case "rejected":
+      case "rejected": {
         if (!this.fromHost(from)) return;
         // 거절된 행동은 기록에 없으므로 보낸 목록에서 뺀다. 보낼 때 남긴 목록에도 그 행동이 들어 있으니 다시 남긴다
         // (그대로 두면 새로고침 뒤 되살린 목록에 거절된 행동이 남아 판 끝 검증이 "내가 보낸 것과 다르다"고 한다).
-        this.match?.rejected(
+        const refused = this.match?.rejected(
           message.nth,
           typeof message.at === "number"
             ? {
@@ -1518,9 +1520,11 @@ export class GuestRoom<
             : undefined,
           message.id,
         );
+        if (refused) this.fair?.sending?.(null);
         this.persistFair();
         for (const l of this.listeners.rejected) l(message.error);
         break;
+      }
       case "audit": {
         if (from !== this.hostId || this.audited) return;
         this.audited = true;

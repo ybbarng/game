@@ -1343,6 +1343,15 @@ export class HwatuGuestSeat<
       this.device.reveal(deal, slots, "play");
   }
 
+  /** 방장에게 보내 거절되지 않은 내 행동이 내는 카드 */
+  private sent: readonly string[] = [];
+
+  /** 방장에게 보낸 내 행동. 거절되면 null */
+  sending(action: Action | null): void {
+    this.sent =
+      action && this.lastReal ? this.spec.revealsOf(action, this.lastReal) : [];
+  }
+
   receive(message: FairWire | FairControl, from: number): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
@@ -1375,11 +1384,11 @@ export class HwatuGuestSeat<
   private deckQueue: Promise<void> = Promise.resolve();
 
   private guardDeck(deal: number, slot: number, to: number): void {
-    const view = this.last;
+    const { last: view, sent } = this;
     this.deckQueue = this.deckQueue
       .then(() => this.device.settled())
       .then(() => {
-        if (to === -1 && view && !this.mayOpenDeck(view, deal, slot)) {
+        if (to === -1 && view && !this.mayOpenDeck(view, sent, deal, slot)) {
           this.coordinator.incident({
             seat: 0,
             reason:
@@ -1391,8 +1400,16 @@ export class HwatuGuestSeat<
       });
   }
 
-  /** 차례인 사람이 이번 차례에 카드를 냈거나 뒤집기만 하는 때인가(`HwatuFairSpec.deckGuard`) */
-  private mayOpenDeck(view: View, deal: number, slot: number): boolean {
+  /**
+   * 차례인 사람이 이번 차례에 카드를 냈거나 뒤집기만 하는 때인가(`HwatuFairSpec.deckGuard`). `view`와 `sent`는 요청을 받은
+   * 순간의 화면과 내가 보낸 카드
+   */
+  private mayOpenDeck(
+    view: View,
+    sent: readonly string[],
+    deal: number,
+    slot: number,
+  ): boolean {
     const guard = this.spec.deckGuard;
     if (!guard) return true;
     const ctx = this.coordinator.ctxOf(view.roundNumber);
@@ -1404,12 +1421,14 @@ export class HwatuGuestSeat<
     const turn = (view as { turn?: unknown }).turn;
     if (typeof turn !== "number") return true;
     // 내 손패는 화면에 나온 카드로 치지 않는다: 열쇠가 늦어 거절된 카드는 모두에게 열린 채 내 손에 남아, 방장이 보내는 내
-    // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다.
+    // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다. 내 차례에는 내가 낸 카드를 내가 아니,
+    // 방장에게 보내 거절되지 않은 것만 막 낸 카드로 친다. 남의 차례에는 거절된 채 남은 카드와 막 낸 카드를 가를 수 없다.
     const text = JSON.stringify({ ...view, hand: [] });
     const fresh: string[] = [];
     for (const s of ctx.layout.hands[turn] ?? []) {
       const card = this.device.open(deal, s);
-      if (card !== null && !text.includes(`"${card}"`)) fresh.push(card);
+      if (card === null || text.includes(`"${card}"`)) continue;
+      if (turn !== this.seat || sent.includes(card)) fresh.push(card);
     }
     return guard(view, fresh);
   }

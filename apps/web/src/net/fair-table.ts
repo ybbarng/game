@@ -186,6 +186,11 @@ export interface KitFairSeat {
    * 부르면 아직 내지 않은 카드가 열린다
    */
   revealAgain(action: unknown): void;
+  /**
+   * 방장에게 보낸 내 행동이 이것이다(다시 보낼 때도). 거절되면 null. 내가 카드를 내지 않았는데 방장이 더미를 열라고 하는지
+   * 보는 데 쓴다. 볼 것이 없는 판은 두지 않는다
+   */
+  sending?(action: unknown | null): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
   start?(): void;
 }
