@@ -133,7 +133,8 @@ export function beatersOf(
     kiruda === "NT" || suit === kiruda || !knows.has("ruffable")
       ? []
       : RANKS.map((r) => makeCard(kiruda, r)).filter(
-          (c) => c !== mighty && !hand.includes(c),
+          // 마이티는 기루다 무늬가 아니어서(기루다가 ♠면 ◆A) 여기 들지 않는다
+          (c) => !hand.includes(c),
         );
   const strong = ([mighty, JOKER] as Card[]).filter(
     (c) => !hand.includes(c) || !knows.has("mine"),

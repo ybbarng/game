@@ -3,6 +3,7 @@
 // 기록의 소스 지문·두 묶음이 같은지·이웃 칸이 정말 다른지를 보고, 글에 적은 수를 기록에서 다시 센다.
 import {
   type Card,
+  countPoints,
   fullDeck,
   isJoker,
   type Kiruda,
@@ -41,7 +42,7 @@ import {
   bidAnswer,
   without,
 } from "./bid-count-quiz";
-import { CELLS, statsOf, winShare } from "./bid-table";
+import { CELLS, cellAt, statsOf, winShare } from "./bid-table";
 import { LESSONS } from "./lessons";
 import {
   answerSpreadFaults,
@@ -238,6 +239,7 @@ function explainNeeds(asked: BidAsked): string[] {
     case "room": {
       const spare = 20 - asked.goal;
       return [
+        `점수 카드는 모두 ${countPoints(fullDeck())}장이에요`,
         `20 − ${asked.goal} = ${spare}장까지`,
         `${spare + 1}장을 가져가`,
         ...(asked.side === "max"
@@ -247,16 +249,19 @@ function explainNeeds(asked: BidAsked): string[] {
     }
     case "strong":
       return [
-        `마이티는 ${cardLabel(mightyOf(RULES, asked.kiruda))}예요`,
+        `기루다가 ${cardLabel(`${asked.kiruda}A` as Card)[0]}면 마이티는 ${cardLabel(mightyOf(RULES, asked.kiruda))}예요. ${cardLabel(`${asked.kiruda}A` as Card)}는 마이티가 아니라 가장 높은 기루다예요`,
         `마이티와 조커는 ${engineAnswer(asked)}예요`,
       ];
     case "holds":
       return asked.suits.flatMap((s) => {
         const m = mightyOf(RULES, s);
         const name = cardLabel(m);
+        const top = cardLabel(`${s}A` as Card);
         return asked.hand.includes(m)
-          ? [`마이티는 ${name}이고, 내 패에 있어요`]
-          : [`마이티는 ${name}로 바뀌는데 내 패에 ${name}가 없어요`];
+          ? [`기루다가 ${top[0]}면 마이티는 ${name}이고, 내 패에 있어요`]
+          : [
+              `기루다가 ${top[0]}면 마이티는 ${name}로 바뀌는데 내 패에 ${name}가 없어요. ${top}는 가장 높은 기루다가 돼요`,
+            ];
       });
     case "beat": {
       const { hand, kiruda, card } = asked;
@@ -372,63 +377,147 @@ describe("설명의 수", () => {
   const texts = (title: string) => {
     const step = STEPS.find((s) => s.kind === "explain" && s.title === title);
     if (step?.kind !== "explain") throw new Error(`없는 쪽: ${title}`);
-    return step.body.join("\n");
+    return step.body.join("\n").replaceAll("**", "");
   };
   const E = BID_EXAMPLES;
+  const s = (suit: Suit) => cardLabel(`${suit}A` as Card).slice(0, 1);
+  const held = (h: readonly Card[], suit: Suit) =>
+    h.filter((c) => suitOf(c) === suit);
+  /** 가장 많은 무늬 */
+  const longest = (h: readonly Card[]) =>
+    SUITS.reduce((a, b) => (held(h, b).length > held(h, a).length ? b : a));
+  const has = (title: string, ...facts: string[]) => {
+    for (const fact of facts) expect(texts(title)).toContain(fact);
+  };
 
-  it("설명 패에서 이길 수 있는 카드 수가 엔진과 같다", () => {
-    expect(beaters(E.ace, "H", "HA")).toHaveLength(2);
-    expect(texts("기루다 A를 이길 수 있는 카드")).toContain(
-      "마이티·조커 2장이에요.",
+  it("공약: 야당이 가져가도 되는 장수가 엔진 정산과 같다", () => {
+    const most = (goal: number) =>
+      engineAnswer({ kind: "room", goal, side: "max" });
+    has(
+      "공약은 몇 장을 내줘도 되는지예요",
+      `점수 카드는 모두 ${countPoints(fullDeck())}장이에요`,
+      `공약이 13이면 ${most(13)}, 16이면 ${most(16)}까지`,
     );
-    // 「이 패에 마이티가 있었다면 조커 1장만 남아요」: 가장 낮은 ♠ 대신 ♠A를 쥔 패
+  });
+
+  it("마이티: 무늬마다 마이티가 무엇인지, 설명 패의 장수와 센 카드가 엔진과 같다", () => {
+    const usual = (["H", "D", "C", "S"] as const).filter(
+      (k) => mightyOf(RULES, k) === "SA",
+    );
+    const mine = longest(E.mighty);
+    const other = "H";
+    expect(strongIn(E.mighty, mine)).toEqual([]);
+    expect(strongIn(E.mighty, other)).toEqual(["SA"]);
+    has(
+      "기루다를 고르면 마이티도 정해져요",
+      `기루다가 ${usual.map(s).join("·")}면 마이티는 ♠A예요. 기루다가 ♠면 마이티는 ${cardLabel(mightyOf(RULES, "S"))}예요.`,
+      `이 패는 ${s(mine)}가 ${held(E.mighty, mine).length}장으로 가장 많아요. 그런데 기루다를 ${s(mine)}로 하면 ${s(mine)}A는 가장 높은 기루다가 되고, 마이티인 ${cardLabel(mightyOf(RULES, mine))}는 내 패에 없어요. 기루다를 ${s(other)}로 하면 ${held(E.mighty, other).length}장이지만 ${cardLabel(mightyOf(RULES, other))}가 마이티예요.`,
+    );
+  });
+
+  it("기루다 A: 이길 수 있는 카드가 엔진과 같다", () => {
+    const k = longest(E.ace);
+    const ace = `${k}A` as Card;
+    expect(beaters(E.ace, k, ace).sort()).toEqual(["JK", "SA"]);
+    // 「이 패에 마이티가 있었다면」: ♠Q 대신 ♠A를 쥔 패
     const withMighty = E.ace.map((c) => (c === "SQ" ? "SA" : c)) as Card[];
-    expect(beaters(withMighty, "H", "HA")).toEqual(["JK"]);
-
-    expect(beaters(E.run, "C", "CJ").sort()).toEqual(["CQ", "JK", "SA"]);
-    expect(beaters(E.run, "C", "CK")).toHaveLength(2);
-    expect(texts("이어진 K와 Q도 A만큼 세요")).toContain("모두 3장이에요.");
-
-    expect(beaters(E.side, "S", "HA")).toHaveLength(10);
-    expect(texts("기루다가 아닌 무늬의 A")).toContain(
-      "내 패에 없는 기루다 8장, 마이티·조커 2장이라 모두 10장이에요.",
+    expect(beaters(withMighty, k, ace)).toEqual(["JK"]);
+    has(
+      "기루다 A를 이길 수 있는 카드",
+      `이 패로 기루다를 ${s(k)}로 하고 ${s(k)}A를 선으로 내 볼게요.`,
+      "이길 수 있는 카드는 마이티·조커 2장이에요.",
+      "마이티가 있었다면 조커 1장만 남아요.",
     );
-    expect(beaters(E.friend, "H", "HA")).toHaveLength(2);
+  });
+
+  it("이어진 카드: 빠진 카드와 이길 수 있는 카드가 엔진과 같다", () => {
+    const k = longest(E.run);
+    const high = held(E.run, k).filter((c) => /[AKQJ]$/.test(c));
+    const last = high.at(-1) as Card;
+    const gap = beaters(E.run, k, last).filter((c) => suitOf(c) === k);
+    expect(high).toHaveLength(3);
+    expect(gap).toHaveLength(1);
+    expect(beaters(E.run, k, high[1] as Card).sort()).toEqual(["JK", "SA"]);
+    const missing = cardLabel(gap[0] as Card);
+    has(
+      "이어진 K와 Q도 A만큼 세요",
+      `이 패는 기루다 ${s(k)}가 ${high.map((c) => c.slice(1)).join("·")}예요. 사이의 ${missing}가 내 패에 없어서 ${cardLabel(last)}는 ${missing}에도 져요. ${cardLabel(last)}를 선으로 내면 ${missing} 1장, 마이티·조커 2장이라 모두 ${beaters(E.run, k, last).length}장이에요.`,
+    );
+  });
+
+  it("기루다 밖 A: 기루다 장수와 이길 수 있는 카드가 엔진과 같다", () => {
+    const k = longest(E.side);
+    const ace = E.side.find((c) => c.endsWith("A") && suitOf(c) !== k) as Card;
+    const all = beaters(E.side, k, ace);
+    const lead = s(suitOf(ace) as Suit);
+    has(
+      "기루다가 아닌 무늬의 A",
+      `이 패로 기루다를 ${s(k)}로 하고 ${cardLabel(ace)}를 선으로 내 볼게요. 기루다는 ${held(fullDeck(), k).length}장인데 내 패에 ${held(E.side, k).length}장이 있어요.`,
+      `내 패에 없는 기루다 ${held(all, k).length}장, 마이티·조커 2장이라 모두 ${all.length}장이에요.`,
+      `${lead}가 손에 있는 사람은 ${lead}를 따라 내야 해서 기루다를 낼 수 없어요. ${lead}가 없는 사람만`,
+    );
+  });
+
+  it("프렌드: 마이티를 프렌드로 부르면 야당에게 남는 것은 조커뿐이다", () => {
+    const k = longest(E.friend);
+    const all = beaters(E.friend, k, `${k}A` as Card);
+    expect(all.filter((c) => c !== mightyOf(RULES, k))).toEqual(["JK"]);
+    const lesson = LESSONS.findIndex((l) => l.id === "friend") + 1;
+    has(
+      "없는 카드는 프렌드로 불러요",
+      `이 패로 기루다를 ${s(k)}로 하면 ${s(k)}A를 이길 수 있는 카드는 마이티와 조커 ${all.length}장이에요.`,
+      `${lesson}단원에서 배운 정석`,
+    );
   });
 
   it("노기루다에서 다른 무늬의 A를 이길 수 있는 카드는 마이티와 조커뿐이다", () => {
-    for (const s of SUITS.filter((x) => x !== "S")) {
-      const ace = `${s}A` as Card;
+    for (const x of SUITS.filter((x) => x !== "S")) {
+      const ace = `${x}A` as Card;
       expect(beaters([ace], "NT", ace).sort()).toEqual(["JK", "SA"]);
     }
-  });
-
-  it("간 칠 자리 설명: ♣는 첫 번째, ♠는 두 번째부터 간을 칠 수 있다", () => {
-    expect(firstRuff(E.seats, "H", "C")).toBe(1);
-    expect(firstRuff(E.seats, "H", "S")).toBe(2);
-    expect(firstRuff(E.seats, "H", "D")).toBe(5);
-  });
-
-  it("마이티 설명: 기루다가 ♠면 이 패에 마이티가 없고 ♥면 있다", () => {
-    expect(strongIn(E.mighty, "S")).toEqual([]);
-    expect(strongIn(E.mighty, "H")).toEqual(["SA"]);
-    expect(E.mighty.filter((c) => suitOf(c) === "S")).toHaveLength(5);
-    expect(E.mighty.filter((c) => suitOf(c) === "H")).toHaveLength(4);
-  });
-
-  it("끝까지 어림하는 패: 마이티만 ♥A·♥K를 이기고, 표의 칸은 기루다 5장·센 카드 1장이다", () => {
-    expect(beaters(E.whole, "H", "HA")).toEqual(["SA"]);
-    expect(beaters(E.whole, "H", "HK")).toEqual(["SA"]);
-    expect(
-      beaters(E.whole, "H", "DA").filter((c) => suitOf(c) === "H"),
-    ).toHaveLength(8);
-    expect(texts("패 하나를 처음부터 끝까지 어림하기")).toContain(
-      "내 패에 없는 기루다 8장에도 져요.",
+    expect(RULES.doubleForNoKiruda).toBe(true);
+    has(
+      "노기루다를 걸 만한 패",
+      "이기면 돈이 2배지만",
+      `마이티와 조커에만 져요. 마이티는 ${cardLabel(mightyOf(RULES, "NT"))}예요.`,
     );
-    expect(engineAnswer({ kind: "cell", hand: E.whole, kiruda: "H" })).toBe(
-      "기루다 5장, 센 카드 1장",
+  });
+
+  it("간 칠 자리: 무늬마다 몇 번째부터 간을 칠 수 있는지 엔진과 같다", () => {
+    const k = longest(E.seats);
+    const at = (n: number) =>
+      SUITS.filter((x) => x !== k && firstRuff(E.seats, k, x) === n);
+    const [none] = at(1);
+    const [one] = at(2);
+    const long = SUITS.find((x) => x !== k && x !== none && x !== one) as Suit;
+    const kitty = fullDeck().length - 5 * 10;
+    has(
+      "간 칠 자리",
+      `이 패로 기루다를 ${s(k)}로 하면 ${s(none as Suit)}는 없고 ${s(one as Suit)}는 1장이에요. ${s(none as Suit)}는 처음 나올 때부터, ${s(one as Suit)}는 두 번째로 나올 때부터 간을 칠 수 있어요. ${s(long)}는 ${held(E.seats, long).length}장이라`,
+      `바닥 카드 ${kitty}장을 받고 ${kitty}장을 묻으면서`,
     );
-    expect(firstRuff(E.whole, "H", "C")).toBe(1);
+    has("세어 본 것을 두 숫자로 줄이기", `바닥 카드 ${kitty}장을 받고`);
+  });
+
+  it("끝까지 어림하는 패: 세는 것마다 엔진과 같다", () => {
+    const h = E.whole;
+    const k = longest(h);
+    const mighty = mightyOf(RULES, k);
+    expect(h).toContain("JK");
+    expect(h).not.toContain(mighty);
+    expect(beaters(h, k, `${k}A` as Card)).toEqual([mighty]);
+    expect(beaters(h, k, `${k}K` as Card)).toEqual([mighty]);
+    const ace = h.find((c) => c.endsWith("A") && suitOf(c) !== k) as Card;
+    const none = SUITS.find((x) => firstRuff(h, k, x) === 1 && x !== k) as Suit;
+    has(
+      "패 하나를 처음부터 끝까지 어림하기",
+      `가장 많은 무늬는 ${held(h, k).length}장인 ${s(k)}예요. 기루다를 ${s(k)}로 하면 마이티는 ${cardLabel(mighty)}이고 내 패에 없어요. 조커는 있어요.`,
+      `${s(k)}A를 이길 수 있는 카드는 마이티 1장이고, 이어진 ${s(k)}K도 같아요.`,
+      `${cardLabel(ace)}는 내 패에 없는 기루다 ${held(beaters(h, k, ace), k).length}장에도 져요.`,
+      `간 칠 자리: ${s(none)}가 없어서 ${s(none)}가 나오면`,
+      `표의 칸: ${engineAnswer({ kind: "cell", hand: h, kiruda: k })}이에요.`,
+      `이 패는 ${s(k)}A·K가 이어지고`,
+    );
   });
 });
 
@@ -482,6 +571,75 @@ describe("득점 표", () => {
       expect(winShare(points, safe)).toBeGreaterThanOrEqual(0.75);
       expect(winShare(points, safe + 1)).toBeLessThan(0.75);
     }
+  });
+});
+
+describe("표를 풀어 쓴 글", () => {
+  const cells = CELLS.flat();
+  const table = (title: string) => {
+    const step = STEPS.find((s) => s.kind === "explain" && s.title === title);
+    if (step?.kind !== "explain" || !step.table) throw new Error(title);
+    return step.table.rows.flatMap((r) => r.slice(1));
+  };
+  const range = table("평균만큼 부르면 자주 져요");
+  const bodies = STEPS.flatMap((s) =>
+    s.kind === "explain" ? s.body : [],
+  ).join("\n");
+
+  it("평균 표는 기록의 평균을 소수 첫째 자리로 적는다", () => {
+    expect(table("세어 본 것을 두 숫자로 줄이기")).toEqual(
+      cells.map(({ groups: [a, b] }) => {
+        const n = [...a, ...b].reduce((x, y) => x + y, 0);
+        const sum = [...a, ...b].reduce((s, c, i) => s + c * (i % 21), 0);
+        return `${Math.round((sum / n) * 10) / 10}장`;
+      }),
+    );
+  });
+
+  it("득점은 평균에서 3장쯤 흩어지고, 평균만큼 부르면 열 판에 서너 판에서 다섯 판 가까이 진다", () => {
+    for (const { spread, points, average } of cells) {
+      expect(Math.round(spread)).toBeGreaterThanOrEqual(2);
+      expect(spread).toBeLessThan(4);
+      const loses = 1 - winShare(points, Math.round(average));
+      expect(loses).toBeGreaterThan(0.3);
+      expect(loses).toBeLessThan(0.5);
+    }
+    const mean = cells.reduce((s, { spread }) => s + spread, 0) / cells.length;
+    expect(bodies).toContain(`위아래로 ${Math.round(mean)}장쯤 흩어져요`);
+  });
+
+  it("범위는 「넷 중 셋」 장수(13부터)에서 평균까지고, 「13」과 「포기」 칸의 지는 비율은 글과 같다", () => {
+    cells.forEach(({ points, average }, i) => {
+      const text = range[i] as string;
+      const at13 = 1 - winShare(points, 13);
+      if (text === "포기") {
+        expect(average).toBeLessThan(13);
+        expect(at13).toBeGreaterThan(0.5);
+        return;
+      }
+      const [from, to] = text.split("~").map(Number) as [number, number?];
+      expect(to ?? from).toBe(Math.floor(average));
+      if (text === "13") expect(Math.round(at13 * 10)).toBe(4);
+      else expect(winShare(points, from)).toBeGreaterThanOrEqual(0.75);
+    });
+    expect(range).toContain("포기");
+    expect(range).toContain("13");
+  });
+
+  it("보기로 든 칸(기루다 5장·센 카드 1장)의 숫자가 기록과 같다", () => {
+    const { points, average } = cellAt("5", 1);
+    const near = Math.round(average);
+    const lost = points.slice(0, near).reduce((a, b) => a + b, 0);
+    const all = points.reduce((a, b) => a + b, 0);
+    const body = STEPS.flatMap((s) =>
+      s.kind === "explain" ? s.body : [],
+    ).join("\n");
+    expect(body).toContain(
+      `기루다 5장에 센 카드 1장인 칸에서 ${near}를 불렀다면 100판 가운데 ${Math.round((lost / all) * 100)}판을 졌어요.`,
+    );
+    expect(body).toContain(`평균은 ${average.toFixed(1)}장이에요.`);
+    expect(body).toContain(`**부를 만한 범위**: 표에서 ${range[4]}예요.`);
+    expect(body).toContain(`칸마다 ${all}판씩`);
   });
 });
 
