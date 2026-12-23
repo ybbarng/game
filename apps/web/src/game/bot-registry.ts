@@ -111,13 +111,13 @@ export const registeredGames = (): string[] => Object.keys(loaders);
 
 /** 워커에 보내는 일 한 건(`bot-worker.ts`) */
 export interface BotJob {
-  id: number;
   key: BotKey;
   view: unknown;
   seed: number;
 }
 
-/** 워커의 답: 고른 행동과 그 뒤 난수, 또는 실패 */
-export type BotReply =
-  | { id: number; action: unknown; seed: number }
-  | { id: number; error: string };
+/** 워커의 답: 고른 행동과 그 뒤 난수 */
+export interface BotResult {
+  action: unknown;
+  seed: number;
+}

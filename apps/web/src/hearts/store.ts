@@ -14,6 +14,7 @@ import type { DealTiming } from "@/game/cues";
 import type { MatchHost, Snapshot, SubmitResult } from "@/game/host";
 import { LocalMatch, type SavedMatch } from "@/game/local-match";
 import { browserPace } from "@/game/pace";
+import { isRepeatedScene } from "@/game/repeated-scene";
 import { savedMatchSlot } from "@/game/saved-slot";
 import { useSettings } from "@/game/settings";
 import { play as playCue } from "@/game/sound";
@@ -326,7 +327,7 @@ export const useHearts = create<HeartsStore>((set, get) => {
       persist();
       recorder?.observe(snapshot);
       archiver?.observe(snapshot);
-      enqueue([snapshot]);
+      if (!isRepeatedScene(snapshot, get())) enqueue([snapshot]);
     });
     enqueue(pending);
   };

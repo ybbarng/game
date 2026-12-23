@@ -7,7 +7,7 @@ import {
   scoreCaptured,
   settlementLines,
 } from "@game/gostop-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   HwatuCaptured,
@@ -20,7 +20,8 @@ import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { explainGostop, gostopKit } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { gostopKit } from "../kit";
 
 /** 자동 재생에서 한 걸음 사이 시간 */
 const PLAY_MS = 900;
@@ -44,8 +45,6 @@ export function GostopReplay({
   const state = states[index] as GostopState;
   const next = archive.log[index] ?? null;
   const go = (i: number) => setIndex(Math.max(0, Math.min(last, i)));
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   useEffect(() => {
     if (!playing) return;
@@ -66,30 +65,11 @@ export function GostopReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  // 고수 계산이 조금 걸려 그린 뒤에 한다.
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainGostop>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next || state.phase !== "play") return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainGostop(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const played = state.phase === "play" ? next : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(gostopKit, { state, next: played, after, index }, name)
+      ?.commentary ?? null;
   const seats = Array.from({ length: state.rules.players }, (_, s) => s);
 
   return (

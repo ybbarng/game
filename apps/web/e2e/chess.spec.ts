@@ -480,6 +480,9 @@ test(
     await expect(page.locator("[data-move-list]")).toHaveText(
       "기보: 아직 둔 수가 없어요.",
     );
+    await expect(page.getByText(/다음 수: /)).toBeVisible({ timeout: 10_000 });
+    // 해설은 화면이 멈추지 않게 워커에서 셈한다(화면 스레드에서 이어서 셈한 답이면 워커가 없다)
+    expect(page.workers()).toHaveLength(1);
     await page.getByRole("button", { name: "한 수 앞으로" }).click();
     await expect(page.locator("[data-move-list]")).toContainText("1. ");
     await expect(page.getByText(/다음 수: /)).toBeVisible({ timeout: 10_000 });
