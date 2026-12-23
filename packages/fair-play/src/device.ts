@@ -696,7 +696,9 @@ export class FairDevice {
   receive(message: FairWire, from: number): void {
     const ctx = this.deals.get(message.deal);
     if (message.k === "handover") {
-      this.receiveHandover(message, from);
+      // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 다시 보내지 않으니 맡아 둔다.
+      if (!ctx) this.early.push({ message, from });
+      else this.receiveHandover(message, from);
       return;
     }
     if (message.k === "keys") {
@@ -723,7 +725,7 @@ export class FairDevice {
   }
 
   private early: {
-    message: Exclude<FairWire, { k: "keys" | "handover" }>;
+    message: Exclude<FairWire, { k: "keys" }>;
     from: number;
   }[] = [];
 

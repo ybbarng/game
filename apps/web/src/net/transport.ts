@@ -94,18 +94,23 @@ export class MemoryNetwork {
   private readonly down = new Set<string>();
 
   /**
-   * 연결이 잠깐 끊긴 것처럼 서로에게 나갔다고 알린다(처리기는 그대로 둔다). `unaware`이면 끊긴 쪽(`id`)에는 알리지
-   * 않는다(상대만 끊김을 알아챘다)
+   * 연결이 잠깐 끊겨 `id`와 오가는 메시지가 사라진다(처리기는 그대로 둔다). `noticed`는 끊김을 알아챈 쪽: 둘 다,
+   * 상대들만, 끊긴 쪽(`id`)만, 아무도 모름(연결만 새것으로 바뀜)
    */
-  disconnect(id: string, unaware = false): void {
+  disconnect(
+    id: string,
+    noticed: "both" | "others" | "self" | "none" = "both",
+  ): void {
     const self = this.peers.get(id);
     if (!self || this.down.has(id)) return;
     this.down.add(id);
     for (const [otherId, other] of this.peers) {
       if (otherId === id) continue;
       queueMicrotask(() => {
-        for (const h of other.leave) h(id);
-        if (!unaware) for (const h of self.leave) h(otherId);
+        if (noticed === "both" || noticed === "others")
+          for (const h of other.leave) h(id);
+        if (noticed === "both" || noticed === "self")
+          for (const h of self.leave) h(otherId);
       });
     }
   }

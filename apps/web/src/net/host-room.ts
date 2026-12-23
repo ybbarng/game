@@ -55,6 +55,7 @@ import {
   type IncidentReport,
   isFairMessage,
   isGuestMessage,
+  keepDirect,
   type LobbySeat,
   type LobbyState,
   type Reveal,
@@ -146,8 +147,8 @@ interface GuestSeat {
   acting?: ActionTag;
   /** 마지막으로 거절한 행동과 그 답. 끊겨 답을 못 받은 참가자가 다시 보내면 새로 처리하지 않고 같은 답을 준다 */
   refused?: { id: string; answer: HostMessage<never, never, never> };
-  /** 이 사람에게만 보낼 것(하트에서 넘긴 카드 열쇠) 가운데 끊긴 사이 못 보낸 것. 돌아오면 보낸다 */
-  unsent?: FairMessage[];
+  /** 이 사람에게만 보낸 것(하트에서 넘긴 카드 열쇠). 닿았는지 알 수 없어 돌아올 때마다 다시 보낸다 */
+  direct?: FairMessage[];
 }
 
 /** 참가자 행동의 차례와 이름(`GuestMessage`의 `action`) */
@@ -1077,8 +1078,8 @@ export class HostRoom<
           const guest = this.guests.get(device);
           if (!guest) return;
           const tagged = tagFair(message, this.gameNo);
+          guest.direct = keepDirect(guest.direct, tagged);
           if (guest.peerId) this.send(tagged, guest.peerId);
-          else guest.unsent = [...(guest.unsent ?? []), tagged];
         },
         onIncident: out.incident,
       },
@@ -1553,76 +1554,25 @@ export class HostRoom<
     }
     // 토큰 확인을 기다리는 사이 나간 연결은 앉히지 않는다(gone 설명)
     if (this.gone.has(peerId)) return true;
-    // 이미 앉은 연결이 다시 요청하면 새 자리를 주지 않고 같은 자리를 다시 알린다(한 연결로 여러 자리).
-    const already = this.seatOf(peerId);
-    if (already !== null) {
-      const guest = this.guests.get(already);
-      if (!guest) return true;
-      const welcome = await this.welcome(peerId, already, guest.token, nonce);
-      if (changed()) return false;
-      if (this.guests.get(already) === guest) this.send(welcome, peerId);
-      return true;
-    }
+    // 이미 앉은 연결이면 새 자리를 주지 않는다(한 연결로 여러 자리). 방장이 끊김을 몰랐을 뿐 그사이 보낸 것은 닿지
+    // 않았을 수 있으니, 토큰으로 돌아온 사람과 똑같이 놓친 것을 보낸다.
+    let back = this.seatOf(peerId);
     // 재접속: 토큰 증명이 맞으면 같은 자리로 돌려보낸다.
-    for (const [seat, guest] of this.guests) {
-      if (await matches(guest.token)) {
-        const welcome = await this.welcome(peerId, seat, guest.token, nonce);
-        if (this.gone.has(peerId)) return true;
-        // 서명하는 사이 지워진 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다.
-        if (changed() || this.guests.get(seat) !== guest) return false;
-        // 여기부터 지금 화면까지 기다리지 않고 한 번에 보낸다. 자리의 연결을 먼저 채우면, 서명하는 사이에 생긴 더미
-        // 요청이나 화면이 끊긴 동안 놓친 카드 열쇠보다 먼저 닿아 정직한 방장이 미리 보기로 짚인다.
-        guest.peerId = peerId;
-        guest.standInTimer?.();
-        guest.standInTimer = null;
-        this.send(welcome, peerId);
-        if (this.match) {
-          this.match.setStandIn(seat, false);
-          this.send({ t: "started", commitments: this.commitments }, peerId);
-          if (this.fair) {
-            // 새로고침했으면 대기실 정보부터 다시 있어야 멘탈 포커 진행을 만든다.
-            this.send({ t: "lobby", lobby: this.lobby() }, peerId);
-            this.send(
-              {
-                t: "seed",
-                reveals: this.reveals(),
-                commitments: this.commitments,
-              },
-              peerId,
-            );
-            // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건을 다시 보낸다(이미 받은 것은 참가자가 건너뛴다).
-            this.send(
-              {
-                t: "fpRelay",
-                items: [...this.fpLog, ...this.proofCommits.values()],
-              },
-              peerId,
-            );
-            this.send(
-              { t: "fpHistory", items: [...this.fair.history] as never },
-              peerId,
-            );
-            for (const message of guest.unsent ?? [])
-              if (fairGameOf(message) === this.gameNo)
-                this.send(message, peerId);
-            guest.unsent = [];
-          }
-          this.send(
-            {
-              t: "snapshot",
-              view: this.match.viewFor(seat),
-              events: [],
-              resync: true,
-              mine: this.mineOf(this.match, seat),
-              ...(this.stopReport ? { stopped: this.stopReport } : {}),
-            },
-            peerId,
-          );
+    if (back === null)
+      for (const [seat, guest] of this.guests)
+        if (await matches(guest.token)) {
+          back = seat;
+          break;
         }
-        this.updateVote();
-        this.broadcastLobby();
-        return true;
-      }
+    if (back !== null) {
+      const guest = this.guests.get(back);
+      if (!guest) return false;
+      const welcome = await this.welcome(peerId, back, guest.token, nonce);
+      if (this.gone.has(peerId)) return true;
+      // 서명하는 사이 지워진 자리로 환영하면, 참가자는 이어진 줄 알지만 방장에게는 자리가 없다.
+      if (changed() || this.guests.get(back) !== guest) return false;
+      this.seatAgain(peerId, back, guest, welcome);
+      return true;
     }
     // 토큰을 견주는 사이 내보낸 사람이면 새 자리에 앉히지 않는다.
     if (changed()) return false;
@@ -1654,6 +1604,66 @@ export class HostRoom<
     if (this.guests.get(free) === guest) this.send(welcome, peerId);
     this.broadcastLobby();
     return true;
+  }
+
+  /**
+   * 돌아온 사람을 같은 자리에 앉히고, 환영부터 놓친 것과 지금 화면까지 기다리지 않고 한 번에 보낸다. 자리의 연결을 먼저
+   * 채우면, 서명하는 사이에 생긴 더미 요청이나 화면이 끊긴 동안 놓친 카드 열쇠보다 먼저 닿아 정직한 방장이 미리 보기로
+   * 짚인다
+   */
+  private seatAgain(
+    peerId: string,
+    seat: number,
+    guest: GuestSeat,
+    welcome: HostMessage<View, Event, ActionT>,
+  ): void {
+    guest.peerId = peerId;
+    guest.standInTimer?.();
+    guest.standInTimer = null;
+    this.send(welcome, peerId);
+    if (this.match) {
+      this.match.setStandIn(seat, false);
+      this.send({ t: "started", commitments: this.commitments }, peerId);
+      if (this.fair) {
+        // 새로고침했으면 대기실 정보부터 다시 있어야 멘탈 포커 진행을 만든다.
+        this.send({ t: "lobby", lobby: this.lobby() }, peerId);
+        this.send(
+          {
+            t: "seed",
+            reveals: this.reveals(),
+            commitments: this.commitments,
+          },
+          peerId,
+        );
+        // 끊긴 동안 오간 멘탈 포커 메시지와 걸음별 사건을 다시 보낸다(이미 받은 것은 참가자가 건너뛴다).
+        this.send(
+          {
+            t: "fpRelay",
+            items: [...this.fpLog, ...this.proofCommits.values()],
+          },
+          peerId,
+        );
+        this.send(
+          { t: "fpHistory", items: [...this.fair.history] as never },
+          peerId,
+        );
+        for (const message of guest.direct ?? [])
+          if (fairGameOf(message) === this.gameNo) this.send(message, peerId);
+      }
+      this.send(
+        {
+          t: "snapshot",
+          view: this.match.viewFor(seat),
+          events: [],
+          resync: true,
+          mine: this.mineOf(this.match, seat),
+          ...(this.stopReport ? { stopped: this.stopReport } : {}),
+        },
+        peerId,
+      );
+    }
+    this.updateVote();
+    this.broadcastLobby();
   }
 
   private onPeerLeave(peerId: string): void {

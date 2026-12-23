@@ -48,6 +48,7 @@ import {
   type IncidentReport,
   isFairMessage,
   isHostMessage,
+  keepDirect,
   type LobbyState,
   type Reveal,
   tagFair,
@@ -418,6 +419,8 @@ export interface FairSaved {
   sent: (SentAction | string)[];
   /** 방장이 거절한 내 행동(예전 판이 남긴 것에는 없다) */
   rejections?: Rejection[];
+  /** 받을 기기마다 그 기기에게만 보낸 것(하트에서 넘긴 카드 열쇠, 예전 판이 남긴 것에는 없다) */
+  direct?: [number, FairMessage[]][];
 }
 
 /** 방장과의 연결 상태 */
@@ -557,6 +560,10 @@ export class GuestRoom<
   /** 내 기기가 보낸 멘탈 포커 메시지. 새로고침한 방장에게 다시 보낸다 */
   private readonly ownFair: { message: FairMessage; to: number | null }[] = [];
   private readonly ownFairSeen = new Set<string>();
+  /** 받을 기기 → 그 기기에게만 보낸 것. 방장을 거치지 않아 방장이 다시 보내 주지 못한다. 받을 사람이 돌아오면 다시 보낸다 */
+  private direct = new Map<number, FairMessage[]>();
+  /** 누구 것인지 모르는 연결이 보낸 넘긴 카드 열쇠. 새로고침한 내가 대기실 정보를 받기 전에 온 것이다 */
+  private strangerHandovers: { message: FairMessage; from: string }[] = [];
   /** 서명이 맞지 않아 무시한 "방장" 응답 수(시험·화면 표시용) */
   impostors = 0;
   /** 시작할 때 방장이 알린 약속 */
@@ -718,6 +725,9 @@ export class GuestRoom<
 
     this.transport.onPeerJoin((peerId) => {
       this.peers.add(peerId);
+      // 방장은 모르고 우리 둘 사이만 끊겼다 이어졌으면 대기실 정보가 바뀌지 않는다.
+      const device = this.seatOfPeer(peerId);
+      if (device !== null) this.resendDirect(device);
       // 이어져 있다고 알던 방장이 다시 보인다: 방장만 끊김을 알아챘다. 그사이 보낸 것은 방장이 버렸다.
       if (this.hostId === peerId) this.waitForHost();
       // 누가 방장인지 모르므로 새로 보이는 상대에게 들어가겠다고 알린다. 방장만 답한다.
@@ -981,6 +991,8 @@ export class GuestRoom<
         if (!live()) return;
         const tagged = tagFair(message, gen);
         if (device === 0) this.rememberOwn(tagged, 0);
+        this.direct.set(device, keepDirect(this.direct.get(device), tagged));
+        this.persistFair();
         const peer = this.peerOfDevice(device);
         if (peer) this.transport.send(tagged, peer);
       },
@@ -997,6 +1009,9 @@ export class GuestRoom<
       ...r,
       saw: null,
     }));
+    // 새로고침하기 전에 보낸 것이 닿았는지 모르니 지금 보이는 사람에게 다시 보낸다.
+    this.direct = new Map(saved?.direct ?? []);
+    for (const device of this.direct.keys()) this.resendDirect(device);
     fair.device.on("persist", () => this.persistFair());
     watchFairDevice(fair.device);
     const lastSent = this.restoredSent.at(-1);
@@ -1039,6 +1054,29 @@ export class GuestRoom<
     for (const message of this.ownCommits) this.transport.send(message, hostId);
   }
 
+  private onLobby(lobby: LobbyState): void {
+    const before = new Map(
+      [...this.direct.keys()].map((d) => [d, this.peerOfDevice(d)]),
+    );
+    this.lobby = lobby;
+    for (const l of this.listeners.lobby) l(lobby);
+    // 받을 사람이 돌아왔다(새로고침했으면 새 연결이다).
+    for (const [device, peer] of before)
+      if (this.peerOfDevice(device) !== peer) this.resendDirect(device);
+    for (const { message, from } of this.strangerHandovers.splice(0)) {
+      const seat = this.seatOfPeer(from);
+      if (seat !== null) this.onFair(message, seat);
+    }
+  }
+
+  /** 그 기기에게만 보냈던 것을 다시 보낸다(받는 쪽은 같은 것을 여러 번 받아도 된다) */
+  private resendDirect(device: number): void {
+    const peer = this.peerOfDevice(device);
+    if (!peer) return;
+    for (const message of this.direct.get(device) ?? [])
+      this.transport.send(message, peer);
+  }
+
   /** 새로고침 전에 보낸 행동(되살린 대국의 `sent` 앞에 붙인다) */
   private restoredSent: SentAction[] = [];
   /** 새로고침 전에 거절된 행동 */
@@ -1077,6 +1115,7 @@ export class GuestRoom<
       rejections: this.match
         ? [...this.match.rejections]
         : this.restoredRejections,
+      ...(this.direct.size > 0 ? { direct: [...this.direct] } : {}),
     });
   }
 
@@ -1375,8 +1414,11 @@ export class GuestRoom<
           ? this.lastHostId !== null
           : this.hostId === from && this.heldFromHost.has(from);
       if (!waiting) return false;
+      // 넘긴 카드 열쇠는 그사이 새로고침한 다른 참가자의 것일 수 있다. 버리지 않게 따로 둔다(`strangerHandovers`).
       const hostOnly = isFairMessage(message)
-        ? this.seatOfPeer(from) === null || from === this.hostId
+        ? from === this.hostId ||
+          (this.seatOfPeer(from) === null &&
+            (message as FairMessage).k !== "handover")
         : HELD_UNTIL_WELCOME.has(message.t);
       if (!hostOnly) return false;
     }
@@ -1409,7 +1451,11 @@ export class GuestRoom<
     if (this.rematching && !awaited) await this.rematching;
     if (isFairMessage(message)) {
       const seat = this.seatOfPeer(from);
-      if (seat !== null) this.onFair(message, seat);
+      const fair: FairMessage = message;
+      if (seat !== null) this.onFair(fair, seat);
+      // 자리 없는 연결이 쏟아 내도 끝없이 쌓이지 않게 일정 수까지만
+      else if (fair.k === "handover" && this.strangerHandovers.length < 50)
+        this.strangerHandovers.push({ message: fair, from });
       return;
     }
     switch (message.t) {
@@ -1536,8 +1582,7 @@ export class GuestRoom<
           for (const l of this.listeners.rejected) l(OTHER_GAME_ROOM);
           return;
         }
-        this.lobby = message.lobby;
-        for (const l of this.listeners.lobby) l(message.lobby);
+        this.onLobby(message.lobby);
         break;
       case "started": {
         if (from !== this.hostId) return;
@@ -1756,6 +1801,7 @@ export class GuestRoom<
     this.hostStopped = false;
     this.ownFair.length = 0;
     this.ownFairSeen.clear();
+    this.direct.clear();
     this.checkLost = false;
     this.arrivals = new ArrivalBook(this.clock);
     this.claims?.reopen();
