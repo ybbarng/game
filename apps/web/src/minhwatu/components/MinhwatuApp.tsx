@@ -15,6 +15,7 @@ import {
   HwatuTutorialHome,
   useHwatuLearned,
 } from "@/hwatu/learn/kit";
+import { takeLessonFromUrl } from "@/lib/url-lesson";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 
 import { minhwatuRoom } from "../online";
@@ -273,6 +274,11 @@ export function MinhwatuApp() {
     const room = new URLSearchParams(window.location.search).get("room");
     if (room) {
       setScreen({ kind: "online", room });
+      return;
+    }
+    const lessonId = takeLessonFromUrl(minhwatuTutorial.lessons);
+    if (lessonId) {
+      setScreen({ kind: "lesson", lessonId });
       return;
     }
     const hosted = hostedRoom("minhwatu");

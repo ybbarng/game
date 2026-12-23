@@ -15,6 +15,7 @@ import { YAK_CARDS, YAK_NAMES, type YakId } from "@game/minhwatu-engine";
 import type { Explain, Quiz } from "@/hwatu/learn/card-lessons";
 import { TAGS } from "@/hwatu/learn/card-quiz";
 import { copula, obj, ro, subj, topic } from "@/lib/josa";
+import { REVIEW_PAGE_LINK } from "@/review/lesson-links";
 
 import BENCH from "./review-bench.json" with { type: "json" };
 import { type ReviewFact, reviewFact, toldReview } from "./review-facts";
@@ -384,6 +385,7 @@ export interface ReviewLesson {
   id: string;
   title: string;
   summary: string;
+  after: typeof REVIEW_PAGE_LINK;
   steps: (Explain | Quiz)[];
 }
 
@@ -396,6 +398,7 @@ export function reviewLessonOnce(): ReviewLesson {
     id: REVIEW_LESSON_ID,
     title: "복기",
     summary: "다시 보기 해설의 평가를 읽고 정해 둔 판에서 나쁜 수를 찾는다",
+    after: REVIEW_PAGE_LINK,
     steps: [
       rulesPage(),
       commentaryPage(),

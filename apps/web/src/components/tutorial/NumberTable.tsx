@@ -25,11 +25,11 @@ export function NumberTable({ table }: { table: StepTable }) {
           {table.rows.map(([name, ...cells]) => (
             <tr key={name} className="border-white/10 border-t">
               <th scope="row" className="whitespace-nowrap py-1.5 font-normal">
-                {name}
+                <SuitText text={name ?? ""} />
               </th>
               {cells.map((cell, i) => (
                 <td key={table.columns[i + 1]} className="whitespace-nowrap">
-                  {cell}
+                  <SuitText text={cell} />
                 </td>
               ))}
             </tr>

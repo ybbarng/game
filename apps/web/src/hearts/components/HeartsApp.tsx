@@ -20,6 +20,7 @@ import { RichText } from "@/components/tutorial/RichText";
 import { TutorialHome } from "@/components/tutorial/TutorialHome";
 import { useScreenHistory } from "@/game/screen-history";
 import { cn } from "@/lib/cn";
+import { takeLessonFromUrl } from "@/lib/url-lesson";
 import { seedFromUrl } from "@/lib/url-seed";
 import { type HostRestore, hostedRoom } from "@/net/host-store";
 import { useHeartsTutorialProgress } from "@/tutorial/progress";
@@ -84,6 +85,11 @@ export function HeartsApp() {
     const room = new URLSearchParams(window.location.search).get("room");
     if (room) {
       setScreen({ kind: "online", room });
+      return;
+    }
+    const lessonId = takeLessonFromUrl(HEARTS_LESSONS);
+    if (lessonId) {
+      setScreen({ kind: "lesson", lessonId });
       return;
     }
     const hosted = hostedRoom("hearts");

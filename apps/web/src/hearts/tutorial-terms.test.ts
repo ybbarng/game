@@ -48,6 +48,15 @@ const TERMS: OrderedTerm[] = [
   { term: "칸", use: /\d칸|칸(이|은|에|을|의|도)/, define: /\*\*칸\*\*이라고/ },
   { term: "조합", use: /조합/, define: /\*\*조합\*\*이라고/ },
   { term: "퀸 사냥", use: /퀸 사냥/, define: /\*\*퀸 사냥\*\*이라고/ },
+  // 복기 단원(review-lessons.ts)
+  { term: "복기", use: /복기/, define: /\*\*복기\*\*라고/ },
+  { term: "평가", use: /평가/, define: /그 \*\*평가\*\*가 보여요/ },
+  { term: "해설", use: /해설/, define: /적은 글이 \*\*해설\*\*이에요/ },
+  {
+    term: "해설의 평균",
+    use: /해설의 (「)?평균/,
+    define: /평균한 것이 해설의 「평균」이에요/,
+  },
 ];
 
 termOrderSuite("하트", HEARTS_LESSONS, TERMS);
