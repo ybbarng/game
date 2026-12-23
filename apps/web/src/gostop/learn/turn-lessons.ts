@@ -15,7 +15,7 @@ import type {
   PictureRow,
   Quiz,
 } from "@/hwatu/learn/card-lessons";
-import { copula, hasBatchim, obj, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, pastCopula, ro, subj, topic } from "@/lib/josa";
 import type { MissionContext, MissionStatus } from "@/tutorial/types";
 
 import type { GostopLesson } from "../tutorial";
@@ -168,9 +168,8 @@ function questionOf(q: TurnQuiz, say: Say): string {
       "판의 마지막 차례예요. 낼 카드가 내 마지막 손패이고, 다른 사람 손패는 다 썼어요.",
     );
   if (scene.myGo) {
-    const at = say(quizFact.goScore(scene));
     lines.push(
-      `나는 앞에서 고를 불렀고, 그때 점수는 ${at}${hasBatchim(at) ? "이었어요" : "였어요"}.`,
+      `나는 앞에서 고를 불렀고, 그때 점수는 ${pastCopula(say(quizFact.goScore(scene)))}.`,
     );
   }
   if (q.asked === "after")

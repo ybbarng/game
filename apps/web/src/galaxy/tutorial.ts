@@ -351,6 +351,7 @@ export function compareExplain(
     return found;
   };
   const win = winnerOf(a, b, by, board);
+  if (!win) throw new Error(`견줄 수 없는 짝: ${a}·${b}`);
   const name = (id: string) => s(id).ko;
   const val = (id: string) =>
     by === "brighter"
@@ -364,7 +365,7 @@ export function compareExplain(
       : by === "hotter"
         ? "푸른 별일수록 뜨겁고 붉은 별일수록 차가워요."
         : "광년이 클수록 멀어요.";
-  return `${name(a)} ${val(a)} · ${name(b)} ${val(b)}. ${why} ${win ? subj(`**${name(win)}**`) : "****"} ${COMPARE_WORD[by]} 별이에요.`;
+  return `${name(a)} ${val(a)} · ${name(b)} ${val(b)}. ${why} ${subj(`**${name(win)}**`)}${COMPARE_WORD[by]} 별이에요.`;
 }
 
 /** 8단원 견주기 넷 */

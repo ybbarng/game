@@ -278,16 +278,28 @@ const PAIRS = [
   ["과", "와"],
   ["으로", "로"],
   ["이에요", "예요"],
+  ["이었어요", "였어요"],
+  ["이라", "라"],
+  ["이나", "나"],
 ];
-const PAIR = PAIRS.flatMap(([a, b]) => [
-  `"${a}"\\s*:\\s*"${b}"`,
-  `"${b}"\\s*:\\s*"${a}"`,
-]);
-/** 조사를 직접 고르는 꼴: 한글 첫 글자 번호로 받침을 세거나, 「? "을" : "를"」로 짝에서 고른다 */
-const OWN_PICK = new RegExp(
-  `0xac00|\\b44032\\b|\\?\\s*(?:${PAIR.join("|")})`,
-  "gi",
-);
+/**
+ * 조사를 직접 고르는 꼴: 한글 첫 글자 번호로 받침을 세거나, 짝에서 고른다(`? "을" : "를"`, `["을", "를"]`). 따옴표는
+ * 셋 다 보고, 조사 뒤에 같은 글이 붙은 것(`? "을 노려요" : "를 노려요"`)도 본다.
+ * 받침을 보고 `if`로 나눠 돌려주거나, 두 조사를 상수에 따로 담거나, 조사 뒤 글이 서로 다른 것은 찾지 못한다.
+ */
+const OWN_PICKS = [
+  /0xac00|\b44032\b/gi,
+  ...PAIRS.flatMap(([a, b]) => [
+    [a, b],
+    [b, a],
+  ])
+    .map(([x, y]) => {
+      const two = (between: string) =>
+        `(["'\`])${x}((?:(?!\\1)[^\\n])*)\\1\\s*${between}\\s*\\1${y}\\2\\1`;
+      return [`\\?\\s*${two(":")}`, `\\[\\s*${two(",")}\\s*,?\\s*\\]`];
+    })
+    .flatMap((forms) => forms.map((form) => new RegExp(form, "g"))),
+];
 
 /** 받침을 직접 보지만 조사를 고르는 것이 아닌 파일 */
 const OWN_PICK_EXCEPTIONS = [
@@ -296,7 +308,9 @@ const OWN_PICK_EXCEPTIONS = [
 ];
 
 const ownPicks = (source: string) =>
-  [...source.matchAll(OWN_PICK)].map((m) => m[0].replace(/\s+/g, " "));
+  OWN_PICKS.flatMap((form) => [...source.matchAll(form)])
+    .sort((a, b) => a.index - b.index)
+    .map((m) => m[0].replace(/\s+/g, " "));
 
 describe("조사를 직접 고르는 코드", () => {
   it("받침을 직접 세거나 조사 짝에서 고르는 꼴을 찾는다", () => {
@@ -313,6 +327,38 @@ describe("조사를 직접 고르는 코드", () => {
       "0xAC00",
       '? "와" : "과"',
       '? "가" : "이"',
+    ]);
+  });
+
+  it("배열 짝·뒤에 글이 붙은 짝·다른 따옴표도 찾는다", () => {
+    // 장기 review-notes.ts에 있던 옛 도우미
+    const label = [
+      "function label(board: Board, at: number, josa: [string, string]): string {",
+      "  const name = KIND_NAMES[kindAt(board, at)];",
+      "  return `${name}(${pointName(at)})${hasBatchim(name) ? josa[0] : josa[1]}`;",
+      "}",
+      'notes.push(`이 수 뒤 ${label(after, risky.at, ["이", "가"])} 위험해요.`);',
+      "label(board, free.at, [",
+      '  "을",',
+      '  "를",',
+      "]);",
+    ].join("\n");
+    expect(ownPicks(label)).toEqual(['["이", "가"]', '[ "을", "를", ]']);
+    const source = [
+      'const a = last ? "을 " : "를 ";',
+      'const b = last ? "을 노려요" : "를 노려요";',
+      "const c = last ? `은` : `는`;",
+      "const d = last ? '이나' : '나';",
+      'const e = last ? "이었어요" : "였어요";',
+      'const f = last ? "이 판" : "가위";',
+      'const g = ["이", "그"];',
+    ].join("\n");
+    expect(ownPicks(source)).toEqual([
+      '? "을 " : "를 "',
+      '? "을 노려요" : "를 노려요"',
+      "? `은` : `는`",
+      "? '이나' : '나'",
+      '? "이었어요" : "였어요"',
     ]);
   });
 

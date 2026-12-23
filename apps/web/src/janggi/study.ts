@@ -408,7 +408,7 @@ export function explainDefend(board: Board, move: Move): string[] {
     threat.attackers.map((at) => (board[at] as string)[1] as Kind),
   );
   const lines = [
-    `한 ${subj(by)} ${pieceAt(board, threat.at, "을")} 공짜로 노려요.`,
+    `한 ${subj(by)} ${obj(pieceAt(board, threat.at))} 공짜로 노려요.`,
   ];
   const after = applyMove(board, move);
   const mover = KIND_NAMES[(board[move.from] as string)[1] as Kind];
@@ -539,13 +539,9 @@ export function legBlock(
   return null;
 }
 
-/** "차(14)"처럼 기물과 자리. 조사는 기물 이름 받침에 맞춘다 */
-function pieceAt(board: Board, at: number, josa: "을" | "이" | "의" | "") {
-  const word = `${KIND_NAMES[(board[at] as string)[1] as Kind]}(${pointName(at)})`;
-  if (josa === "을") return obj(word);
-  if (josa === "이") return subj(word);
-  return `${word}${josa}`;
-}
+/** "차(14)"처럼 기물과 자리 */
+const pieceAt = (board: Board, at: number) =>
+  `${KIND_NAMES[(board[at] as string)[1] as Kind]}(${pointName(at)})`;
 
 /** 포 길 열기를 말로 풀어 준다. 장면에서 엔진으로 만든다 */
 export function explainCannon(board: Board, move: Move): string[] {
@@ -553,8 +549,8 @@ export function explainCannon(board: Board, move: Move): string[] {
   if (!open) return [];
   const after = applyMove(board, move);
   const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
-  const target = pieceAt(after, open.target, "을");
-  const cannon = pieceAt(after, open.cannon, "이");
+  const target = obj(pieceAt(after, open.target));
+  const cannon = subj(pieceAt(after, open.cannon));
   return [
     open.bridge
       ? `${obj(mover)} ${ro(pointName(move.to))}: ${subj(mover)} 다리가 되어 ${cannon} ${target} 노려요.`
@@ -606,8 +602,8 @@ export function explainPin(board: Board, move: Move): string[] {
   const pinnedName = KIND_NAMES[pinnedKind];
   const line = xyOf(king)[0] === xyOf(pin.pinned)[0] ? "세로줄" : "가로줄";
   const lines = [
-    `${obj(mover)} ${ro(pointName(move.to))}: 한의 ${pieceAt(after, pin.pinned, "을")} 노려요.`,
-    `${topic(pieceAt(after, pin.pinned, ""))} 초 ${wa(pieceAt(after, pin.pinner, ""))} 한의 궁(${pointName(king)}) 사이, 같은 ${line}에 서 있어요. 비키면 궁이 잡혀서 움직일 수 없어요.`,
+    `${obj(mover)} ${ro(pointName(move.to))}: 한의 ${obj(pieceAt(after, pin.pinned))} 노려요.`,
+    `${topic(pieceAt(after, pin.pinned))} 초 ${wa(pieceAt(after, pin.pinner))} 한의 궁(${pointName(king)}) 사이, 같은 ${line}에 서 있어요. 비키면 궁이 잡혀서 움직일 수 없어요.`,
   ];
   // 그 판의 사실: 한이 어떻게 받아도 잡은 뒤 다시 잡히지 않는지(문제는 그런 판만 고른다), 궁성 밖이라 궁·사가 못 오는지
   if (safeAfterEveryReply(after, pin.pinned)) {
@@ -796,9 +792,9 @@ export function explainDiscovered(board: Board, move: Move): string[] {
     .join(" ");
   return [
     found.captured
-      ? `${ro(mover)} ${pieceAt(board, found.gain, "을")} 잡으며 비켜요(${PIECE_VALUE[gainKind]}점).`
-      : `${obj(mover)} ${ro(pointName(move.to))} 비켜 한의 ${pieceAt(after, found.gain, "을")} 노려요.`,
-    `${pieceAt(board, move.from, "이")} 막고 있던 길이 열려 ${pieceAt(after, found.checker, "이")} 장군을 불러요.`,
+      ? `${ro(mover)} ${obj(pieceAt(board, found.gain))} 잡으며 비켜요(${PIECE_VALUE[gainKind]}점).`
+      : `${obj(mover)} ${ro(pointName(move.to))} 비켜 한의 ${obj(pieceAt(after, found.gain))} 노려요.`,
+    `${subj(pieceAt(board, move.from))} 막고 있던 길이 열려 ${subj(pieceAt(after, found.checker))} 장군을 불러요.`,
     found.captured
       ? `한은 ${answer} 장군부터 풀어야 해서, ${obj(mover)} 다시 잡을 틈이 없어요.`
       : safeAfterEveryReply(after, found.gain)
@@ -910,7 +906,7 @@ export function explainCounter(board: Board, move: Move): string[] {
       : checkerKind === "N" || checkerKind === "E"
         ? `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${KIND_NAMES[checkerKind]}의 멱을 막아요.`
         : `내 ${obj(mover)} ${ro(at)} 옮겨 한의 ${subj(KIND_NAMES[checkerKind])} 오는 길을 막아요.`;
-  const giver = pieceAt(after, found.giver, "이");
+  const giver = subj(pieceAt(after, found.giver));
   const check =
     found.how === "self"
       ? `막은 ${subj(mover)} 바로 ${hanKing} 장군을 불러요.`
@@ -918,7 +914,7 @@ export function explainCounter(board: Board, move: Move): string[] {
         ? `막은 ${subj(mover)} 다리가 되어 내 ${giver} ${hanKing} 장군을 불러요.`
         : `${subj(mover)} ${pointName(move.from)}에서 비키자, 그 자리를 지나는 내 ${giver} ${hanKing} 장군을 불러요.`;
   const lines = [
-    `한의 ${pieceAt(board, found.checker, "이")} 장군을 불렀어요.`,
+    `한의 ${subj(pieceAt(board, found.checker))} 장군을 불렀어요.`,
     block,
     check,
   ];
@@ -941,11 +937,9 @@ export function explainBlock(board: Board, move: Move): string[] {
   const after = applyMove(board, move);
   const mover = KIND_NAMES[(after[move.to] as string)[1] as Kind];
   const attackerKind = (after[block.attacker] as string)[1] as Kind;
-  const saved = block.saved.map((t, i) =>
-    pieceAt(after, t, i === block.saved.length - 1 ? "을" : ""),
-  );
+  const saved = obj(block.saved.map((t) => pieceAt(after, t)).join("·"));
   return [
-    `${obj(mover)} ${ro(pointName(move.to))}: 한 ${pieceAt(after, block.attacker, "의")} 멱을 막아 ${saved.join("·")} 지켜요.`,
+    `${obj(mover)} ${ro(pointName(move.to))}: 한 ${pieceAt(after, block.attacker)}의 멱을 막아 ${saved} 지켜요.`,
     attackerKind === "N"
       ? "마는 곧게 한 칸 간 뒤 비스듬히 가요. 곧게 가는 첫 칸(멱)이 막히면 못 가요."
       : "상은 곧게 한 칸, 비스듬히 두 칸 가요. 지나는 칸 하나라도 막히면 못 가요.",
