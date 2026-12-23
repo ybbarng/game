@@ -96,7 +96,7 @@ export function hwatuLayout(
   const plates = [...layout.seats.slice(1).map((s) => s.plate), layout.myPlate];
   const platH = Math.min(...plates.map((p) => p.h));
   const platW = Math.min(...plates.map((p) => p.w));
-  // 자리 판: 이름 줄(약 20px)·묶음 이름(14px)·위아래 여백을 빼고 남는 높이에, 네 묶음이 한 줄로 들어가게
+  // 자리 판: 글과 여백(38px, `plateHeadH`)·묶음 이름(16px)을 빼고 남는 높이에, 네 묶음이 한 줄로 들어가게
   const captured = Math.floor(
     clamp(
       Math.min(cardWidth(HWATU_SHAPE, platH - 54), (platW - 40) / 4),
@@ -136,6 +136,22 @@ export function handStepFor(layout: HwatuLayout, count: number): number {
     hand.card.w * 0.3,
     Math.min(hand.card.w * 1.06, (avail - hand.card.w) / (count - 1)),
   );
+}
+
+/**
+ * 카드 묶음 여럿(장수 `sizes`)을 폭 `fit` 안 한 줄에 놓을 때 묶음 안 카드 사이 간격. 보통은 8px씩 겹치고, 넘치면 더
+ * 겹친다. 나이롱뽕 자리 판의 뽕 묶음과 판 끝에 펴 보인 손패가 쓴다
+ */
+export function rowStep(
+  fit: number,
+  width: number,
+  gap: number,
+  sizes: readonly number[],
+): number {
+  const groups = sizes.filter((n) => n > 0);
+  const hidden = groups.reduce((sum, n) => sum + n - 1, 0);
+  const left = fit - groups.length * width - (groups.length - 1) * gap;
+  return Math.max(2, Math.min(width - 8, left / Math.max(1, hidden)));
 }
 
 /** 판 끝 결과 상자를 판에만 두기에 이보다 낮으면 아래(손패 줄)까지 넓힌다 */
