@@ -479,6 +479,14 @@ export function createMatchStore<
         persist();
         recorder?.observe(snapshot);
         archiver?.observe(snapshot);
+        // 방장이 새로고침하거나 끊겼다 이어지면 지금 화면을 한 번 더 보낸다. 새로 보일 것이 없는데 줄에 세우면 앞 걸음을
+        // 보이는 동안 내 차례에 누른 것을 버리고, 보낸 행동을 기다리며 잠근 화면이 풀린다.
+        const last = get().queue.at(-1)?.view ?? get().view;
+        if (
+          snapshot.events.length === 0 &&
+          JSON.stringify(snapshot.view) === JSON.stringify(last)
+        )
+          return;
         set({ queue: [...get().queue, snapshot] } as Partial<Store>);
         advance();
       });
