@@ -41,6 +41,8 @@ const ROOM_SOURCES = import.meta.glob(
     "./host-room.ts",
     "./guest-room.ts",
     "./p2p-transport.ts",
+    "./room-transport.ts",
+    "./send-queue.ts",
     "./protocol.ts",
     "./fair-table.ts",
     "./diag.ts",
@@ -66,7 +68,7 @@ function valueImportsFromIndex(source: string): string[] {
 
 describe("모든 방이 싣는 코드는 멘탈 포커 묶음에서 값을 부르지 않는다", () => {
   it("검사할 파일을 모두 읽었다", () => {
-    expect(Object.keys(ROOM_SOURCES)).toHaveLength(8);
+    expect(Object.keys(ROOM_SOURCES)).toHaveLength(10);
   });
 
   for (const [file, source] of Object.entries(ROOM_SOURCES))
