@@ -32,7 +32,7 @@ function roundEndView(kit: AnyKit, rules: unknown, bot: AnyBot) {
 }
 
 /** 화면만 보내 주는 온라인 대국. `send`로 다음 장면을 보낸다 */
-function remote(view: unknown) {
+function remote(view: object) {
   let listener: (snapshot: unknown) => void = () => {};
   return {
     host: {
@@ -44,7 +44,8 @@ function remote(view: unknown) {
         return () => {};
       },
     } as never,
-    send: (events: unknown[]) => listener({ view, events }),
+    /** 사건 없는 장면. 내가 「다음 판」을 눌렀으면 내가 고를 것이 없다 */
+    send: () => listener({ view: { ...view, decision: null }, events: [] }),
   };
 }
 
@@ -80,13 +81,13 @@ describe("판 끝 화면", () => {
   });
 
   for (const { game, store, view } of CASES)
-    it(`${game}: 다른 자리가 「다음 판」을 눌러도 진행 중이 되지 않는다`, () => {
+    it(`${game}: 나와 다른 자리가 「다음 판」을 눌러도 진행 중이 되지 않는다`, () => {
       const { host, send } = remote(view());
       store.getState().attachOnline(host, []);
       const seen: boolean[] = [];
       const stop = store.subscribe((s) => seen.push(s.busy));
-      send([]);
-      send([]);
+      send();
+      send();
       vi.runAllTimers();
       stop();
       expect(store.getState().queue).toEqual([]);
