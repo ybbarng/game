@@ -41,6 +41,50 @@ export interface HostSaved {
     audited: boolean;
     table: HostTableSaved<unknown> | null;
   } | null;
+  /** 한 판 더를 준비하는 동안: 아직 새 약속을 내지 않은 사람에게 보낼 앞 게임의 끝. 여럿에게 같은 것은 한 번만 남긴다 */
+  endings?: SavedEndings;
+}
+
+interface SavedEndings {
+  messages: unknown[];
+  /** `order`는 차례대로 보낼 `messages` 자리 */
+  seats: { seat: number; gameNo: number; commit: string; order: number[] }[];
+}
+
+/** 한 사람에게 보낼 앞 게임의 끝 */
+interface SeatEnding {
+  seat: number;
+  gameNo: number;
+  commit: string;
+  messages: unknown[];
+}
+
+export function packEndings(
+  endings: readonly SeatEnding[],
+): SavedEndings | null {
+  if (endings.length === 0) return null;
+  const messages: unknown[] = [];
+  const places = new Map<string, number>();
+  const placeOf = (message: unknown): number => {
+    const key = JSON.stringify(message);
+    const place = places.get(key) ?? messages.push(message) - 1;
+    places.set(key, place);
+    return place;
+  };
+  return {
+    seats: endings.map(({ messages: own, ...rest }) => ({
+      ...rest,
+      order: own.map(placeOf),
+    })),
+    messages,
+  };
+}
+
+export function unpackEndings(saved: SavedEndings | undefined): SeatEnding[] {
+  return (saved?.seats ?? []).map(({ order, ...rest }) => ({
+    ...rest,
+    messages: order.map((place) => saved?.messages[place]),
+  }));
 }
 
 /** 되살릴 때 받는 것: 방 정보와 방장 기기가 보낸 멘탈 포커 메시지 */
@@ -91,11 +135,24 @@ export function sessionHostStore(room: string): HostStore {
       }
     },
     save(saved) {
-      try {
-        sessionStorage.setItem(key, JSON.stringify(saved));
-      } catch {
-        // 저장하지 못하면 새로고침 뒤 이 방을 이어 가지 못한다.
-      }
+      const write = (value: HostSaved): boolean => {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (write(saved) || !saved.endings) return;
+      // 앞 게임의 끝이 커서 자리가 모자라면 그것만 빼고 방은 남긴다. 그래도 못 남기면 새로고침 뒤 이 방을 이어 가지 못한다.
+      const { messages: _, seats } = saved.endings;
+      write({
+        ...saved,
+        endings: {
+          messages: [],
+          seats: seats.map((seat) => ({ ...seat, order: [] })),
+        },
+      });
     },
     saveOwn(deal, messages) {
       try {

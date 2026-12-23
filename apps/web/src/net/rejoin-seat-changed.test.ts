@@ -13,6 +13,7 @@ import { HostRoom } from "./host-room";
 import { memoryHostStore } from "./host-store";
 import { reloadTab } from "./reload-tab";
 import { roomRandom } from "./room-random-fixture";
+import { startRematch } from "./start-rematch-fixture";
 import { MemoryNetwork } from "./transport";
 
 const random = roomRandom("rejoin-seat-changed");
@@ -75,7 +76,7 @@ function openRoom() {
       restore,
     });
   };
-  return { net, store, host, enter, reopen };
+  return { net, clock, store, host, enter, reopen };
 }
 
 /** 환영 서명을 붙잡는다. `release`를 부르면 그때 서명한다 */
@@ -109,8 +110,10 @@ function sentTo(
   return kinds;
 }
 
-it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작하면, 지워진 자리로 환영하지 않는다", async () => {
-  const { net, host, enter } = openRoom();
+/** 끝난 게임에서 끊긴 참가자가 `away`ms 뒤에 돌아와, 방장이 환영에 서명하는 중이다 */
+async function rejoiningAfterEnd(away: number) {
+  const room = openRoom();
+  const { net, clock, host, enter } = room;
   const guest = enter(await host.fingerprint());
   await until(() => guest.seat !== null, "입장");
   await host.start();
@@ -120,16 +123,38 @@ it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작�
 
   net.disconnect("g");
   await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+  clock.advance(away);
   const signing = holdSigning(host);
   const kinds = sentTo(host, "g");
   net.reconnect("g");
   await until(() => signing.asked() > 0, "환영 서명");
+  return { ...room, guest, signing, kinds };
+}
+
+it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 시작해 자리가 없어졌으면, 앞 게임의 끝을 주고 새 게임이 시작됐다고 알린다", async () => {
+  const { host, guest, signing, kinds } = await rejoiningAfterEnd(30_001);
   await host.rematch();
   signing.release();
-  await until(() => kinds.length > 0, "방장의 답");
+  let full = 0;
+  guest.on("full", () => full++);
+  await until(() => full > 0, "방장의 답");
 
-  expect(kinds).toEqual(["full"]);
+  expect(kinds).toEqual(["welcome", "started", "snapshot", "audit", "full"]);
+  expect(guest.gameNo).toBe(1);
   expect(host.lobby().seats[1]?.kind).toBe("bot");
+});
+
+it("돌아온 참가자를 환영하기 전에 방장이 한 판 더를 눌렀어도 자리가 남았으면, 그 자리에서 새 게임을 한다", async () => {
+  const { host, guest, signing } = await rejoiningAfterEnd(1_000);
+  const { next } = await startRematch(host);
+  signing.release();
+  await next;
+  await until(() => guest.gameNo === 2 && guest.match !== null, "새 게임");
+
+  expect(host.lobby().seats[1]).toMatchObject({
+    kind: "guest",
+    connected: true,
+  });
 });
 
 it("새로고침한 방장이 돌아온 참가자를 환영하기 전에 내보내면, 그 참가자는 되살아나지 않는다", async () => {
