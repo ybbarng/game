@@ -193,7 +193,7 @@ export function LiveCube({
             settings={settings}
             className="w-full"
           />
-          <p className="text-center text-white/50 text-xs">
+          <p className="wrap-anywhere break-keep text-center text-white/50 text-xs">
             이 기기에서는 3D를 그릴 수 없어 그림으로 보여 드려요.
           </p>
         </div>

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { type AnyGuest, setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import type { ClaimsResolved } from "@/net/claim";
+import { inflateBoards } from "@/net/claim-cheat-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
 import { MemoryNetwork, type Transport } from "@/net/transport";
@@ -173,6 +174,15 @@ async function setup() {
     inflate,
     incidents,
     move,
+    hostClaims: host.claims,
+    /** 방장의 지금 판 번호 */
+    turn: hostTurn,
+    /** 차례인 사람이 누구든 한 번 둔다 */
+    moveNext: async () => {
+      await until(() => PLAYERS.every(shown), "모두 같은 판");
+      await until(() => mover() !== undefined, "차례인 사람");
+      await move(mover() as Player);
+    },
     /** 철수가 카드를 먹는데 그 카드를 열 `from`의 열쇠가 막혀, 철수는 화면을 받고도 보지 못한다 */
     drawHeldBy: async (from: Player) => {
       net.holdKeys(from);
@@ -207,6 +217,23 @@ async function setup() {
     reasons: () => incidents.map((n) => n.reason),
   };
 }
+
+describe("암호화방: 발표의 판 번호를 부풀리는 방장", () => {
+  it("철수의 외침을 세 판 뒤라고 속여 늦음으로 버리면, 그 판의 화면이 오지 않아 철수와 영희가 짚는다", async () => {
+    const t = await setup();
+    await t.moveNext();
+    await t.chulsooSees();
+    inflateBoards(t.hostClaims, 3);
+    await t.shout(250);
+    expect(t.reasons()).toEqual([]);
+
+    const reason = `방장이 나오지 않은 판 번호(${t.turn() + 3})를 말했어요.`;
+    await until(() => {
+      t.clock.advance(1_000);
+      return t.reasons().filter((r) => r === reason).length >= 2;
+    }, "두 사람의 이의");
+  });
+});
 
 describe("암호화방: 화면을 붙잡아 둔 채 끊겼다 돌아온 참가자의 외침", () => {
   it("끊기기 전 화면이 끊긴 동안 보여도, 돌아와 처음 본 판에서 정직한 방장을 짚지 않는다", async () => {

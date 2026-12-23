@@ -6,16 +6,10 @@
 import { type Card, type Suit, suitOf } from "@game/mighty-engine";
 
 import { cardLabel, SUIT_SYMBOL } from "@/game/terms";
-import { copula, ro, subj, topic } from "@/lib/josa";
+import { copula, obj, ro, subj, topic } from "@/lib/josa";
 import { lazyLesson } from "@/tutorial/lazy-lesson";
 import { about, shareOptionTexts } from "@/tutorial/odds-options";
-import {
-  cardList,
-  notIn,
-  suitObj,
-  suitSubj,
-  suitTopic,
-} from "@/tutorial/record-count";
+import { cardList, notIn } from "@/tutorial/record-count";
 import { inSuit } from "@/tutorial/trick-record";
 
 import { type HeartsGame, type HeartsScene, sceneOf } from "./hearts-record";
@@ -207,7 +201,7 @@ export function voidReason(scene: HeartsScene, seat: number, suit: Suit) {
   const miss = missesIn(scene).find((m) => m.seat === seat && m.suit === suit);
   if (!miss) throw new Error(`${nameOf(seat)}: 따라 내지 않은 턴이 없다`);
   const s = SUIT_SYMBOL[suit];
-  return `${topic(nameOf(seat))} ${miss.turn}턴에 ${suitObj(s)} 따라 내지 않아서 ${suitSubj(s)} 없어요.`;
+  return `${topic(nameOf(seat))} ${miss.turn}턴에 ${obj(s)} 따라 내지 않아서 ${subj(s)} 없어요.`;
 }
 
 /** 내가 넘긴 카드가 받은 사람 손에 있는지 */
@@ -245,7 +239,7 @@ function explainSeat(
   if (empty) {
     const s = SUIT_SYMBOL[empty.suit];
     const gone = looseIn(l, empty.suit).length;
-    return `못 본 카드 ${all}장 가운데 ${suitTopic(s)} ${gone}장이에요. ${name}의 ${mine}칸에는 ${suitSubj(s)} 들어갈 수 없으니, 나머지 ${all} − ${gone} = ${all - gone}장 가운데 ${mine}장이 있어요. ${topic(card)} 그 ${all - gone}장 가운데 하나예요. ${end(all - gone)}`;
+    return `못 본 카드 ${all}장 가운데 ${topic(s)} ${gone}장이에요. ${name}의 ${mine}칸에는 ${subj(s)} 들어갈 수 없으니, 나머지 ${all} − ${gone} = ${all - gone}장 가운데 ${mine}장이 있어요. ${topic(card)} 그 ${all - gone}장 가운데 하나예요. ${end(all - gone)}`;
   }
   const hands = piles.map((p) => `${nameOf(p.seat)} ${p.cells}칸`).join(", ");
   const passed = passedLine(l);
@@ -316,7 +310,7 @@ function explainDump(
   const values = compareValues(l, asked).map(about);
   const suits = asked.cards.map((c) => suitOf(c) as Suit);
   const counts = suits.map(
-    (s) => `${suitTopic(SUIT_SYMBOL[s])} ${inSuit(l.unseen, s).length}장`,
+    (s) => `${topic(SUIT_SYMBOL[s])} ${inSuit(l.unseen, s).length}장`,
   );
   const shares = asked.cards.map(
     (c, i) => `${ro(cardLabel(c))} 시작하면 ${values[i]}`,
@@ -335,7 +329,7 @@ function explainDump(
     const loose = looseIn(l, suit).length;
     const other = suits.find((x) => x !== suit) as Suit;
     const many = inSuit(l.unseen, other).length;
-    return `${left} 그런데 내가 넘긴 ${topic(cardList(kept))} ${to} 손에 있어요. ${topic(to)} ${suitObj(s)} 따라 내야 해서 ♠Q를 버리지 못하지만, 누가 들었는지 모르는 ${suitTopic(s)} ${loose}장뿐이에요. 한 장을 더해 ${loose + 1}장으로 봐도 ${SUIT_SYMBOL[other]} ${many}장보다 적어요. ${result}`;
+    return `${left} 그런데 내가 넘긴 ${topic(cardList(kept))} ${to} 손에 있어요. ${topic(to)} ${obj(s)} 따라 내야 해서 ♠Q를 버리지 못하지만, 누가 들었는지 모르는 ${topic(s)} ${loose}장뿐이에요. 한 장을 더해 ${loose + 1}장으로 봐도 ${SUIT_SYMBOL[other]} ${many}장보다 적어요. ${result}`;
   }
   return `${left} 두 무늬 다 누구에게 없는지 아직 몰라요. 못 본 카드가 많은 무늬일수록 ♠Q를 쥔 사람도 그 무늬를 들고 있어서, 따라 내야 할 때가 많아요. ${result}`;
 }

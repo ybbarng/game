@@ -273,8 +273,11 @@ export interface GameKit<Rules, State, View, Action, Event, Extra = undefined> {
     index: number;
     context: VerifyContext;
   }): string | null;
-  /** 기록을 다 본 뒤 한 번(받은 발표가 기록에서 빠졌는지 등 끝에서만 알 수 있는 것). 글이면 판 끝 검증 실패 까닭 */
-  verifyUnsignedDone?(context: VerifyContext): string | null;
+  /**
+   * 기록을 다 본 뒤 한 번(받은 발표가 기록에서 빠졌는지 등 끝에서만 알 수 있는 것). 글이면 판 끝 검증 실패 까닭.
+   * `last`는 다시 계산한 마지막 상태
+   */
+  verifyUnsignedDone?(context: VerifyContext, last: State): string | null;
 }
 
 /**

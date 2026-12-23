@@ -526,7 +526,7 @@ function KeysPage() {
       </div>
       {keymap && (
         <div className="flex flex-col gap-2">
-          <KeyboardMap keymap={keymap} n={n} layer="all" />
+          <KeyboardMap keymap={keymap} n={n} layer="all" shrink />
           <KeyLegend />
           <p className="break-keep text-white/60 text-xs">
             칸마다 맨 위 굵은 글은 그냥 칠 때, 그 아래는 Shift와 함께, 맨 아래는
@@ -603,6 +603,7 @@ function KeysPanelPage() {
         n={n}
         layer="all"
         pressed={pressed?.code ?? null}
+        shrink
       />
       <p className="break-keep text-white/50">
         칸마다 맨 위 굵은 글은 그냥 칠 때, 그 아래는 Shift와 함께, 맨 아래는
