@@ -67,7 +67,8 @@ export function onecardFairTableOf<Rules, State, View, Action, Event, Extra>(
                   index,
                   context,
                 }) ?? null,
-              unsignedDone: () => kit.verifyUnsignedDone?.(context) ?? null,
+              unsignedDone: (last) =>
+                kit.verifyUnsignedDone?.(context, last as State) ?? null,
             }
           : {}),
         check: (rules, seed, log, deals) =>
