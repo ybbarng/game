@@ -56,6 +56,19 @@ export function shownScreen(room: {
 }
 
 /**
+ * 이 기기에 지금 보이는 화면 어디엔가 실린 카드(남의 손패·버린 카드가 새로 드러나지 않았는지 볼 때).
+ * 방 규칙에 적힌 카드(마이티 조커콜 ♣3·♠3)는 패가 아니라 뺀다
+ */
+export function shownCards(
+  room: { match: { current(): unknown } | null },
+  cards: readonly string[],
+): string[] {
+  const view = room.match?.current() as Record<string, unknown> | undefined;
+  const text = JSON.stringify({ ...view, rules: null });
+  return cards.filter((c) => text.includes(`"${c}"`));
+}
+
+/**
  * 참가자 기기에서 그 판의 패가 끝내 열리지 않게 한다(방장이 판 끝 열쇠를 숨긴 것과 같은 결과).
  * 판이 다 열리면 멘탈 포커 자리가 판의 진짜 패를 `deals`에 넣는데, 그 판만 넣지 않는다. 네 게임(마이티·하트·
  * 화투·원카드)의 참가자 자리가 모두 `deals` Map을 쓴다. 게임 끝 검증이 그 판을 다시 계산하지 못한다

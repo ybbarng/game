@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { hostBidsTop, setup, until } from "./fair-room-fixture";
 import type { AuditResult } from "./guest-room";
-import { neverSends, shownScreen } from "./unopened-round-fixture";
+import { neverSends, shownCards, shownScreen } from "./unopened-round-fixture";
 
 const ENDED = { phase: "gameOver", busy: null, unopened: false };
 
@@ -65,16 +65,21 @@ describe("마이티 암호화방: 못 여는 카드가 남은 채 그만하기",
       return false;
     });
     await until(() => guest.match?.current().phase === "play");
-    const hand = guest.match?.current().hand;
-    expect(hand?.length).toBeGreaterThan(0);
+    const hand = guest.match?.current().hand ?? [];
+    const declarer = match.current();
+    const discarded = declarer.discarded ?? [];
+    expect([hand.length, declarer.hand.length, discarded.length]).toEqual([
+      10, 10, 3,
+    ]);
     host.abandon();
     await until(() => audits.length === 1);
-    expect(match.current().discarded?.length).toBeGreaterThan(0);
     expect(shownScreen(host)).toEqual(ENDED);
     expect(shownScreen(guest)).toEqual(ENDED);
-    // 내 손패는 그대로 보이고, 주공이 버린 카드는 진행 중처럼 모른다
+    // 내 손패는 그대로 보이고, 서로의 손패와 주공이 버린 카드는 새로 드러나지 않는다
     expect(guest.match?.current().hand).toEqual(hand);
-    expect(guest.match?.current().discarded).toBeNull();
+    expect(shownCards(guest, [...declarer.hand, ...discarded])).toEqual([]);
+    expect(shownCards(host, hand)).toEqual([]);
+    expect(shownCards(host, discarded)).toEqual(discarded);
     expect(audits).toEqual([{ ok: true }]);
     expect(incidents).toEqual([]);
   });

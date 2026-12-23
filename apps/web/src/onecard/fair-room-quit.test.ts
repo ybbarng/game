@@ -10,7 +10,11 @@ import { describe, expect, it } from "vitest";
 import { setupHwatu, until } from "@/hwatu/fair-room-fixture";
 import { GuestRoom } from "@/net/guest-room";
 import { HostRoom } from "@/net/host-room";
-import { neverSends, shownScreen } from "@/net/unopened-round-fixture";
+import {
+  neverSends,
+  shownCards,
+  shownScreen,
+} from "@/net/unopened-round-fixture";
 
 import { onecardBotFor, toKitBot } from "./bots";
 import { onecardRoomKit } from "./fair-table";
@@ -68,6 +72,11 @@ describe("원카드 암호화방: 못 여는 카드가 남은 채 그만하기",
     expect(shownScreen(stays)).toEqual(ENDED);
     expect(viewOf(stays.match)?.hand).toEqual(hand);
     expect(viewOf(stays.match)?.handCounts[seat]).toBe(drawn());
+    // 남의 손패는 새로 드러나지 않는다
+    const others = [match, gone.match].flatMap((m) => viewOf(m)?.hand ?? []);
+    expect(others.length).toBeGreaterThan(0);
+    expect(shownCards(stays, others)).toEqual([]);
+    expect(shownCards(host, hand)).toEqual([]);
     expect(audits).toEqual([{ ok: true }]);
     expect(incidents).toEqual([]);
   });
