@@ -95,6 +95,12 @@ type Check = (b: Board, m: RegExpMatchArray, text: string) => boolean;
 const rule = (pattern: string, check: Check) =>
   [new RegExp(pattern, "g"), check] as const;
 
+/** 「서연의 ♥6과 지호의 ♥2」처럼 짝지어 말한 카드가 모두 그 사람 손에 있다 */
+const ownsEach = (b: Board, text: string) =>
+  [...text.matchAll(new RegExp(`(${P})의 (${C})`, "g"))].every((m) =>
+    handOf(b, seatsIn(m[1])[0] as number).includes(cardsIn(m[2])[0] as Card),
+  );
+
 /** 앞에 나온 사람 가운데 가장 가까운 사람 */
 const lastSeat = (text: string, m: RegExpMatchArray) =>
   seatsIn(text.slice(0, (m.index ?? 0) + m[0].length)).at(-1) as number;
@@ -154,18 +160,25 @@ const CLAIMS = [
   rule(`(${PEOPLE}) 모두 (${SUIT})를 따라 내야`, (b, m) =>
     seatsIn(m[1]).every((seat) =>
       always(b, (e) =>
-        e.trick.plays.some(
-          (p) => p.seat === seat && suitOf(p.card) === SUITS[m[2] as string],
-        ),
+        e.trick.plays
+          .slice(1)
+          .some(
+            (p) => p.seat === seat && suitOf(p.card) === SUITS[m[2] as string],
+          ),
       ),
     ),
   ),
   rule(
-    `(${P})에게 있는 하트|남에게 있는 하트는 (${P})의 (${C})과 (${P})의 (${C})이에요`,
+    `남에게 있는 하트는 (${P})의 (${C})과 (${P})의 (${C})이에요`,
     (b, m) =>
-      m[3] === undefined ||
-      `${theirs(b.now).filter(isHeart).sort()}` === `${cardsIn(m[0]).sort()}` ||
-      false,
+      `${theirs(b.now).filter(isHeart).sort()}` === `${cardsIn(m[0]).sort()}` &&
+      ownsEach(b, m[0]),
+  ),
+  rule(
+    // 문 슛이 막히는 까닭이라, 낮은 하트가 여럿이라는 말은 참이어도 까닭이 되지 않는다
+    "더 (높|낮)은 하트가 남에게 여럿",
+    (b, m) =>
+      m[1] === "높" && theirs(b.now).filter((o) => above(o, b.card)).length > 1,
   ),
   rule(`(${P})에게 (${C})(?:가|이) 있어서`, (b, m) =>
     handOf(b, seatsIn(m[1])[0] as number).includes(cardsIn(m[2])[0] as Card),
@@ -232,12 +245,23 @@ const CLAIMS = [
   rule(
     `(?:(?:${SUIT})가 없(?:는|어진) )?(${PEOPLE})(?:이|가) 하트를 (?:(${P})에게 )?버`,
     (b, m) => {
-      const thrown = seatsIn(m[1]).map((s) => discards(b, s, isHeart));
-      const can = m[1]?.includes("나 ")
-        ? thrown.some(Boolean)
-        : thrown.every(Boolean);
+      const seats = seatsIn(m[1]);
+      // 「민준이나 지호」는 이번 턴에 저마다 버릴 수 있다는 말이다
+      if (m[1]?.includes("나 "))
+        return seats.every((s) =>
+          b.ends.some(({ trick: { plays } }) =>
+            plays.some(
+              (p) =>
+                p.seat === s &&
+                isHeart(p.card) &&
+                !isHeart(plays[0]?.card as Card),
+            ),
+          ),
+        );
+      const thrown = seats.map((s) => discards(b, s, isHeart));
       return (
-        can && (!m[2] || thrown.every((t) => t?.winner === seatsIn(m[2])[0]))
+        thrown.every((t) => t !== undefined && t === thrown[0]) &&
+        (!m[2] || thrown.every((t) => t?.winner === seatsIn(m[2])[0]))
       );
     },
   ),
@@ -253,7 +277,7 @@ const CLAIMS = [
   rule(
     `(${PEOPLE})(?:이|가) (?:더 높은 (?:${SUIT})(?:으)?로 )?(?:이기|이겨|이길)`,
     (b, m) =>
-      seatsIn(m[1]).some((s) =>
+      seatsIn(m[1]).every((s) =>
         /이나|나 /.test(m[1] as string)
           ? b.ends.some((e) => e.winner === s)
           : b.turns.some((t) => t.winner === s),
@@ -273,7 +297,6 @@ const CLAIMS = [
         above(c, inSuit(handOf(b, ME), "H").at(-1) as Card),
       ).length === 2,
   ),
-  rule(`(${P})(?:은|는) (?:하트를|하트가)`, () => true),
   /* ---------- 남은 카드 ---------- */
   rule(
     `(?:이제 |지금 )?남은 점수 카드는 내 (${C})(?: 한 장)?뿐`,
@@ -298,14 +321,14 @@ const CLAIMS = [
     `(${P})의 (${C})(?:과|와) (${P})의 (${C})(?:을|를) 모두 먹`,
     (b, m) =>
       `${theirs(b.now).filter(isHeart).sort()}` === `${cardsIn(m[0]).sort()}` &&
-      handOf(b, seatsIn(m[1])[0] as number).includes(
-        cardsIn(m[2])[0] as Card,
-      ) &&
+      ownsEach(b, m[0]) &&
       always(b, (e) => e.winner === ME && !theirs(e.after).some(isHeart)),
   ),
   rule(`시작하면 (${LIST})(?:이|가) 모두 나오고`, (b, m) => {
     const turn = b.turns[1] as Turn;
-    return cardsIn(m[1]).every((c) => turn.plays.some((p) => p.card === c));
+    return cardsIn(m[1]).every((c) =>
+      turn.plays.some((p) => p.seat !== ME && p.card === c),
+    );
   }),
   rule(
     `(${P})의 (${LIST})(?:은|는) 내 (${LIST})(?:으로|로) 이겨요`,
@@ -423,14 +446,29 @@ const CLAIMS = [
       mine(b, cardsIn(m[1])) &&
       cardsIn(m[2]).every(
         (o) => theirs(b.now).includes(o) && above(o, cardsIn(m[1])[0] as Card),
-      ),
+      ) &&
+      // 하나만 말했으면 그 카드에 지는 것이 수순에 나와야 한다
+      (cardsIn(m[2]).length > 1 ||
+        b.turns.some(
+          (t) =>
+            cardBy(t, ME) === cardsIn(m[1])[0] &&
+            cardBy(t, t.winner) === cardsIn(m[2])[0],
+        )),
   ),
-  rule(`(${C})(?:이|가) ${P}의 하트에 져서`, (b, m) => mine(b, cardsIn(m[1]))),
+  rule(`(${C})(?:이|가) (${P})의 하트에 져서`, (b, m) =>
+    b.turns.some(
+      (t) =>
+        cardBy(t, ME) === cardsIn(m[1])[0] &&
+        t.winner === seatsIn(m[2])[0] &&
+        above(cardBy(t, t.winner), cardBy(t, ME)),
+    ),
+  ),
   rule(
     `(${C})보다 높은 하트가 여럿`,
     (b, m) =>
+      mine(b, cardsIn(m[1])) &&
       theirs(b.now).filter((o) => above(o, cardsIn(m[1])[0] as Card)).length >
-      1,
+        1,
   ),
   rule(`(${C})보다 높은 (${C})(?:이면|면) 이겨`, (b, m) => {
     const [low, high] = cardsIn(m[0]) as [Card, Card];
@@ -518,6 +556,22 @@ export function claimFaults(
     }
   for (const [pattern, holds] of FACTS)
     if (pattern.test(text) && !holds(board)) faults.push(`틀림: ${pattern}`);
+  // 「서연과 서연」처럼 같은 것을 두 번 이은 말과, 묻는 때 판에 없는 카드
+  for (const [list] of text.matchAll(
+    new RegExp(
+      `${C}(?:(?:, |와 |과 |나 )${C})+|${P}(?:[이와과나]+ ${P})+`,
+      "g",
+    ),
+  )) {
+    const names = list.match(new RegExp(`${C}|${P}`, "g")) ?? [];
+    if (new Set(names).size < names.length) faults.push(`되풀이: ${list}`);
+  }
+  const shown = [
+    ...board.now.hands.flat(),
+    ...board.now.trick.plays.map((p) => p.card),
+  ];
+  for (const c of cardsIn(text))
+    if (!shown.includes(c)) faults.push(`판에 없는 카드: ${c}`);
   for (const m of text.matchAll(new RegExp(`${C}|${P}`, "g")))
     if (!covered[m.index]) faults.push(`견주지 못함: ${m[0]} (${m.index})`);
   return faults;

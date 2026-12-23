@@ -435,6 +435,22 @@ describe("글이 판과 맞다", () => {
     }
   });
 
+  it("판 없이 규칙을 말하는 쪽이 짚는 카드는 잰 조건에 있는 ♥A뿐이다", () => {
+    const hand = "이 패는 ♠A, ♥A, ♥K, ◆K, ◆Q, ♣A, ♣K로 일곱 장이에요.";
+    for (const title of [
+      "문 슛을 노릴 패",
+      "실패해도 노리는 까닭",
+      "♥A의 무게",
+      "그만둘 때",
+      "한눈에 정리",
+    ]) {
+      const page = STEPS.find((s) => "title" in s && s.title === title);
+      const told = page?.kind === "explain" ? page.body.join(" ") : "";
+      const cards = told.replace(hand, "").match(/[♠♥◆♣](\d+|[AKQJ])/g) ?? [];
+      expect(new Set(cards), title).toEqual(new Set(["♥A"]));
+    }
+  });
+
   it("설명·물음·풀이는 해요체 마침표 문장이고, 설명은 한 쪽에 다섯 문단까지다", () => {
     expect(LESSON).toBeDefined();
     // 단원 요약은 목록의 이름표라 문장이 아니다
