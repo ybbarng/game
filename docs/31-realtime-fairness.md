@@ -21,7 +21,7 @@ docs/18의 부류 C(실시간 경쟁, 공유 판)를 어떻게 공정하게 판�
 | 사실 | 위치 | 판정에 주는 뜻 |
 |---|---|---|
 | 방장 기기가 엔진을 돌리고, 참가자는 방장 연결만 방장으로 믿는다 | `apps/web/src/net/guest-room.ts`(`hostId` 확인), `host-room.ts` | 지금 그대로면 순서 판정도 방장 손에 있다(C1) |
-| **참가자끼리도 WebRTC로 직접 이어져 있다**(trystero는 모두가 모두와 잇는 그물 구조). 멘탈 포커 카드 열쇠는 이미 "받는 기기에게만 직접" 보낸다 | `guest-room.ts` 531행 근처, `p2p-transport.ts`(`send(message, to)`) | 청구를 모두에게 직접 뿌리면 방장이 청구를 숨기거나 순서를 바꿔도 다른 기기가 안다 |
+| **참가자끼리도 WebRTC로 직접 이어져 있다**(trystero는 모두가 모두와 잇는 그물 구조). 멘탈 포커 카드 열쇠는 이미 "받는 기기에게만 직접" 보낸다 | `guest-room.ts` 531행 근처, `room-transport.ts`(`send(message, to)`) | 청구를 모두에게 직접 뿌리면 방장이 청구를 숨기거나 순서를 바꿔도 다른 기기가 안다 |
 | 데이터 채널은 trystero 기본값 `createDataChannel("data")`, 즉 **순서 보장·재전송 있음** | `node_modules/@trystero-p2p/core/dist/peer.mjs` | 패킷 하나가 사라지면 뒤 메시지가 같이 늦는다(앞 막힘). 도착 시각 기반 판정은 흔들리기 쉽다. 반응 시간 기반 판정은 영향이 작다 |
 | 연결이 이어지면 선택된 경로(직접/바깥 주소/중계)와 **그 순간 RTT 한 번**(`currentRoundTripTime`)을 진단으로 보낸다 | `apps/web/src/net/rtc-diag.ts` `summarize` | 지연 측정의 시작점은 있다. 하지만 연결 때 한 번뿐이고, 게임 메시지 왕복(브라우저 큐·JS 처리 포함)은 재지 않는다 |
 | 진단 기록은 `/diag`로 모아 보낸다. 방 코드는 해시만, 시각은 `performance.now` 기준 | `apps/web/src/net/diag.ts` | 측정 계획(9절)의 수집 통로로 그대로 쓸 수 있다 |

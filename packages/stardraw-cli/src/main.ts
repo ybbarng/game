@@ -45,9 +45,14 @@ export interface Io {
   env: Readonly<Record<string, string | undefined>>;
 }
 
-/** 30초 안에 응답이 없으면 끊는다(멈춘 연결에 매달리지 않게) */
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: AbortSignal.timeout(30_000) });
+/** 30초 안에 응답이 없으면 끊는다(멈춘 연결에 매달리지 않게). 부르는 쪽이 더 짧게 정했으면 그때 끊는다 */
+export const timedFetch: typeof fetch = (input, init) => {
+  const limit = AbortSignal.timeout(30_000);
+  return fetch(input, {
+    ...init,
+    signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit,
+  });
+};
 
 const DEFAULT_IO: Io = {
   fetch: timedFetch,
