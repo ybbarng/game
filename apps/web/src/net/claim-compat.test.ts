@@ -53,6 +53,8 @@ function claimShapes(game: string, seq: number): unknown[] {
       at: seq,
       entries: [{ claim, outcome: { status: "judged", verdict: "hit" } }],
     },
+    { v: 1, kind: "claim-ping", game, n: seq, ordered: true },
+    { v: 1, kind: "claim-held", game, claimId: `c${seq}` },
     { jr: 1, k: "commit", scope: `r${seq}`, seat: 1, hash: "b".repeat(64) },
     { jr: 1, k: "reveal", scope: `r${seq}`, seat: 1, secret: "secretAAAA0" },
   ];

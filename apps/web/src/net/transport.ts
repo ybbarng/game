@@ -5,8 +5,11 @@
 export interface Transport {
   /** 이 기기의 아이디. 방 안에서 겹치지 않는다 */
   readonly selfId: string;
-  /** `to`가 없으면 방 안 모두에게 */
-  send(message: unknown, to?: string): void;
+  /**
+   * `to`가 없으면 방 안 모두에게. `onLost`는 줄을 서지 않는 메시지(외침 등)를 그 상대에게 보내지 못했을 때 부른다.
+   * 연결이 살아 있어도 보내기가 오래 막히면 그 메시지만 사라진다
+   */
+  send(message: unknown, to?: string, onLost?: (peerId: string) => void): void;
   onMessage(handler: (message: unknown, from: string) => void): void;
   onPeerJoin(handler: (peerId: string) => void): void;
   onPeerLeave(handler: (peerId: string) => void): void;
