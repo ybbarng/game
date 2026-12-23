@@ -34,14 +34,12 @@ describe("나이롱뽕 암호화방: 답을 기다리는 중에 한 판 더", ()
     expect(host.lobby().seats[1]?.kind).toBe("guest");
   });
 
-  it("거절이 한 판 더보다 늦게 닿아도 바로 받아, 정직한 방장을 짚지 않는다", async () => {
-    const { host, audits } = await waitingForAnswer();
+  it("행동이 한 판 더보다 늦게 닿아 거절돼도 바로 받아, 정직한 방장을 짚지 않는다", async () => {
+    const { host, match, arrives, audits } = await waitingForAnswer();
     await pressRematch(host);
-    host.transport.send(
-      { t: "rejected", error: "방장이 판을 이어 가는 중이에요." },
-      "g0",
-    );
+    arrives();
     await until(() => audits.length > 0, "게임 끝 검증");
+    expect(match.rejections).toHaveLength(1);
     expect(audits).toEqual([{ ok: true }]);
   });
 

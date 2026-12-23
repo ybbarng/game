@@ -72,10 +72,15 @@ export function randomnessMatches(
   return equalBytes(drandRandomness(beacon), randomness);
 }
 
-/** drand HTTP 중계(둘 다 CORS를 열어 두어 브라우저에서도 받는다, 2026-10-31 확인) */
+/**
+ * drand HTTP 중계. 2026-12-23에 api가 응답하지 않고 cloudflare는 빈 200 응답(최대 7일 저장)만 되풀이해,
+ * 둘만 묻던 회차 서버가 관측을 하지 못했다. 그때 api2·api3은 값을 주었다.
+ */
 export const DRAND_RELAYS = [
   "https://api.drand.sh",
   "https://drand.cloudflare.com",
+  "https://api2.drand.sh",
+  "https://api3.drand.sh",
 ] as const;
 
 /**

@@ -1,7 +1,7 @@
 import { cardOf, HWATU_DECK, type PresetDeal } from "@game/hwatu";
 import type { Card } from "@game/mighty-engine";
 
-import { type Clock, realClock } from "./clock";
+import { type Clock, KEY_WAIT_MS, keysLate, realClock } from "./clock";
 import type { BusyReason, Incident } from "./coordinator";
 import { FairDevice, type FairWire, type GroupName } from "./device";
 import type { FairControl } from "./messages";
@@ -301,7 +301,9 @@ export class HwatuCoordinator<
   knownCards(round: number): Map<number, Card> {
     const ctx = this.rounds.get(round);
     const out = new Map<number, Card>();
-    if (!ctx) return out;
+    // 바닥을 보기 전에는 이 섞기로 두는지 모른다. 다시 섞은 판에 새로고침해 들어오면 기기는 처음 섞기의 내 손패도 기억하고
+    // 있어, 그 카드를 넘기면 지금 손패의 자리 표가 엉뚱한 카드로 바뀐다.
+    if (!ctx?.floorOk) return out;
     for (const [slot, card] of this.device.myCards(ctx.dealId))
       out.set(slot, card);
     const ledger = this.device.ledger(ctx.dealId);
@@ -668,7 +670,7 @@ export function checkHwatuReplay<
 
 type Prepared<Action> =
   | { ok: true; action: Action }
-  | { ok: false; error: string };
+  | { ok: false; error: string; why?: "keys" };
 
 export interface HwatuHostHooks<State, Action> {
   patch(fn: (state: State) => State): void;
@@ -888,7 +890,7 @@ export class HwatuHostTable<
     if (deal === null) return Promise.resolve(false);
     return this.until(
       () => slots.every((s) => this.device.open(deal, s) !== null),
-      15_000,
+      KEY_WAIT_MS,
     );
   }
 
@@ -928,7 +930,11 @@ export class HwatuHostTable<
       slots = Array.isArray(claimed)
         ? claimed.filter((s): s is number => Number.isInteger(s))
         : [];
-      if (slots.some((s) => !hand.includes(tokenOf(s)))) {
+      // 판이 끝나 카드가 다 열렸으면 손패가 자리 표가 아니라 진짜 카드다(판이 끝난 뒤 늦게 닿은 「뽕」은 엔진이 거절한다).
+      const holds = (s: number) =>
+        hand.includes(tokenOf(s)) ||
+        hand.includes(this.device.open(deal, s) ?? "");
+      if (!slots.every(holds)) {
         this.coordinator.incident({
           seat,
           reason: "자기 손에 없는 자리의 카드를 내려 했어요.",
@@ -937,8 +943,7 @@ export class HwatuHostTable<
       }
     }
     if (slots.length > 0) {
-      if (!(await this.waitOpen(round, slots)))
-        return { ok: false, error: "카드 열쇠가 오지 않았어요." };
+      if (!(await this.waitOpen(round, slots))) return keysLate();
       const opened = slots.map((s) => this.device.open(deal, s) as string);
       const known = new Set([...opened, ...hand]);
       if (this.spec.claimedOf(action).some((c) => !known.has(c))) {
@@ -999,7 +1004,7 @@ export class HwatuHostTable<
         }
         if (publicSlots.length > 0) {
           if (!(await this.waitOpen(r, publicSlots)))
-            return { ok: false, error: "뒤집을 카드 열쇠가 오지 않았어요." };
+            return keysLate("뒤집을 카드 열쇠가 오지 않았어요.");
           continue;
         }
       }
@@ -1013,10 +1018,10 @@ export class HwatuHostTable<
         if (
           !(await this.until(
             () => this.device.openAll(ctx.dealId) !== null,
-            15_000,
+            KEY_WAIT_MS,
           ))
         )
-          return { ok: false, error: "판 끝 열쇠가 오지 않았어요." };
+          return keysLate("판 끝 열쇠가 오지 않았어요.");
         continue;
       }
       break;
@@ -1322,6 +1327,45 @@ export class HwatuGuestSeat<
     return { ...action, fairSlots: slots } as Action;
   }
 
+  /** 지금까지 온 더미 요청을 모두 처리했다 */
+  settled(): Promise<void> {
+    return this.deckQueue;
+  }
+
+  /** `outgoing`이 지금 열쇠를 공개할 섞기의 번호. 아직 없으면 null */
+  keyDeal(): number | null {
+    return this.last && this.coordinator.dealOf(this.last.roundNumber);
+  }
+
+  /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
+  revealAgain(action: Action): void {
+    const slots = (action as { fairSlots?: number[] }).fairSlots ?? [];
+    const deal = this.keyDeal();
+    if (slots.length > 0 && deal !== null)
+      this.device.reveal(deal, slots, "play");
+  }
+
+  /** 방장에게 보내 거절되지 않은 내 행동이 내는 카드 */
+  private sent: readonly string[] = [];
+
+  /** 이 행동으로 내는 카드 */
+  playedBy(action: Action): string[] {
+    return this.lastReal ? this.spec.revealsOf(action, this.lastReal) : [];
+  }
+
+  /** 방장에게 보낸 내 행동. 거절되면 null */
+  sending(action: Action | null): void {
+    this.sent = action ? this.playedBy(action) : [];
+  }
+
+  /**
+   * 새로고침 전에 마지막으로 보낸 행동이 낸 카드. 손패를 다시 열기 전에 방장이 그 카드로 더미를 열 수 있어, 방장의 말을 듣기
+   * 전에 부른다. 이미 기록에 든 행동이면 그 카드는 화면에 나와 있어 더미를 여는 까닭이 되지 못한다
+   */
+  restoreSent(cards: readonly string[]): void {
+    this.sent = cards;
+  }
+
   receive(message: FairWire | FairControl, from: number): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {
@@ -1354,11 +1398,11 @@ export class HwatuGuestSeat<
   private deckQueue: Promise<void> = Promise.resolve();
 
   private guardDeck(deal: number, slot: number, to: number): void {
-    const view = this.last;
+    const { last: view, sent } = this;
     this.deckQueue = this.deckQueue
       .then(() => this.device.settled())
       .then(() => {
-        if (to === -1 && view && !this.mayOpenDeck(view, deal, slot)) {
+        if (to === -1 && view && !this.mayOpenDeck(view, sent, deal, slot)) {
           this.coordinator.incident({
             seat: 0,
             reason:
@@ -1370,8 +1414,16 @@ export class HwatuGuestSeat<
       });
   }
 
-  /** 차례인 사람이 이번 차례에 카드를 냈거나 뒤집기만 하는 때인가(`HwatuFairSpec.deckGuard`) */
-  private mayOpenDeck(view: View, deal: number, slot: number): boolean {
+  /**
+   * 차례인 사람이 이번 차례에 카드를 냈거나 뒤집기만 하는 때인가(`HwatuFairSpec.deckGuard`). `view`와 `sent`는 요청을 받은
+   * 순간의 화면과 내가 보낸 카드
+   */
+  private mayOpenDeck(
+    view: View,
+    sent: readonly string[],
+    deal: number,
+    slot: number,
+  ): boolean {
     const guard = this.spec.deckGuard;
     if (!guard) return true;
     const ctx = this.coordinator.ctxOf(view.roundNumber);
@@ -1382,11 +1434,15 @@ export class HwatuGuestSeat<
     if (slot !== ctx.layout.deck[ctx.deckNext]) return true;
     const turn = (view as { turn?: unknown }).turn;
     if (typeof turn !== "number") return true;
-    const text = JSON.stringify(view);
+    // 내 손패는 화면에 나온 카드로 치지 않는다: 열쇠가 늦어 거절된 카드는 모두에게 열린 채 내 손에 남아, 방장이 보내는 내
+    // 손패에 자리 표가 아니라 카드로 실린다. 나중에 그 카드를 내면 막 낸 카드다. 내 차례에는 내가 낸 카드를 내가 아니,
+    // 방장에게 보내 거절되지 않은 것만 막 낸 카드로 친다. 남의 차례에는 거절된 채 남은 카드와 막 낸 카드를 가를 수 없다.
+    const text = JSON.stringify({ ...view, hand: [] });
     const fresh: string[] = [];
     for (const s of ctx.layout.hands[turn] ?? []) {
       const card = this.device.open(deal, s);
-      if (card !== null && !text.includes(`"${card}"`)) fresh.push(card);
+      if (card === null || text.includes(`"${card}"`)) continue;
+      if (turn !== this.seat || sent.includes(card)) fresh.push(card);
     }
     return guard(view, fresh);
   }

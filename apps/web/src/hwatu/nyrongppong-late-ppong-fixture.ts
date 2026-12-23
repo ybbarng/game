@@ -11,7 +11,12 @@ import { HostRoom } from "@/net/host-room";
 import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
 import { ONLINE_CALL_SECONDS, onlineRules } from "@/nyrongppong/settings";
 
-import { type AnyGuest, playHwatu, setupHwatu } from "./fair-room-fixture";
+import {
+  type AnyGuest,
+  type AnyHost,
+  playHwatu,
+  setupHwatu,
+} from "./fair-room-fixture";
 
 /**
  * 이 씨앗이면 판 끝 무렵, 참가자 차례가 다시 오지 않는 버린 패에 참가자가 뽕할 수 있다. 그때 부른 「뽕」이 사라지면
@@ -55,7 +60,7 @@ const hoarder: typeof nyrongppongBeginnerBot = {
  * 첫 판이 끝날 때까지(`done`이 있으면 그것이 참일 때까지) 둔다. `lose`가 참가자의 행동을 사라지게 하고 그 수를 돌려준다
  */
 export async function playLatePpong(
-  lose: (guest: AnyGuest) => { count(): number },
+  lose: (guest: AnyGuest, host: AnyHost) => { count(): number },
   done: (roundOver: boolean) => boolean = (roundOver) => roundOver,
 ) {
   const room = await setupHwatu({
@@ -76,7 +81,7 @@ export async function playLatePpong(
   const { host, guests, incidents, clock } = room;
   const [guest] = guests;
   if (!guest) throw new Error("참가자가 없다");
-  const lost = lose(guest);
+  const lost = lose(guest, host);
   await host.start();
   const state = () => host.match?.rawState() as NyrongppongState | undefined;
   // 사라진 「뽕」 말고는 모두 답한 창이면 시계를 끝까지 보낸다

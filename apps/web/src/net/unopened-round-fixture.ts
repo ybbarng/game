@@ -40,19 +40,65 @@ export function neverSends(
 
 /**
  * 고친 방장 기기가 이 참가자의 `kind` 행동을 기록에 넣지도 거절하지도 않는다(받지 못한 척한다). 정직한 방장이 그
- * 행동을 처리하기 전에 게임이 끝난 것도 참가자에게는 똑같이 보인다. `count`는 삼킨 수
+ * 행동을 처리하기 전에 게임이 끝난 것도 참가자에게는 똑같이 보인다. `count`는 삼킨 수, `release`를 부르면 그 행동이
+ * 그제야 방장에게 닿는다(통로가 느렸던 것과 같다)
  */
 export function hostSwallows(
   guest: { transport: { send(message: unknown, to?: string): void } },
   kind: string,
+): { count(): number; release(): void } {
+  return holdsFromHost(guest, (m) => {
+    const action = m.action as { type?: unknown } | undefined;
+    return m.t === "action" && action?.type === kind;
+  });
+}
+
+/** 거짓 거절을 보낼 방장(자리 번호로 참가자의 연결 아이디를 찾는다) */
+interface LyingHost {
+  transport: { send(message: unknown, to?: string): void };
+  lobby(): { seats: readonly { seat: number; peerId?: string }[] };
+  match: { actionLog(): readonly unknown[] } | null;
+}
+
+/**
+ * 고친 방장 기기가 이 참가자의 첫 `kind` 행동을 엔진에 넣어 보지도 않고 거절한다. `claim`으로 거절에 실을 말(기록 길이
+ * `at`, 까닭 `why`)을 바꾼다. 없으면 「엔진이 거절했다」고 한다. `count`는 거짓으로 거절한 수
+ */
+export function hostRejects(
+  host: LyingHost,
+  guest: {
+    seat: number | null;
+    transport: { send(message: unknown, to?: string): void };
+  },
+  kind: string,
+  claim: (at: number) => Record<string, unknown> = () => ({}),
 ): { count(): number } {
   const { transport } = guest;
   const send = transport.send.bind(transport);
   let count = 0;
   transport.send = (message, to) => {
-    const m = message as { t?: unknown; action?: { type?: unknown } };
-    if (m.t === "action" && m.action?.type === kind) count++;
-    else send(message, to);
+    const m = message as {
+      t?: unknown;
+      nth?: number;
+      id?: string;
+      action?: { type?: unknown };
+    };
+    if (m.t !== "action" || m.action?.type !== kind || count > 0)
+      return send(message, to);
+    count++;
+    const at = host.match?.actionLog().length ?? 0;
+    const peer = host.lobby().seats.find((s) => s.seat === guest.seat)?.peerId;
+    host.transport.send(
+      {
+        t: "rejected",
+        error: "지금은 할 수 없어요.",
+        nth: m.nth,
+        id: m.id,
+        at,
+        ...claim(at),
+      },
+      peer,
+    );
   };
   return { count: () => count };
 }
@@ -121,10 +167,12 @@ export function holdsFromHost(
       held.push([message, to]);
     else send(message, to);
   };
+  let count = 0;
   return {
-    count: () => held.length,
+    count: () => count + held.length,
     release: () => {
       open = true;
+      count += held.length;
       for (const [message, to] of held.splice(0)) send(message, to);
     },
   };

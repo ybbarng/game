@@ -80,8 +80,11 @@ export class MemoryNetwork {
   /** 연결이 잠시 끊긴 참가자. 메시지가 오가지 않는다 */
   private readonly down = new Set<string>();
 
-  /** 연결이 잠깐 끊긴 것처럼 서로에게 나갔다고 알린다(처리기는 그대로 둔다) */
-  disconnect(id: string): void {
+  /**
+   * 연결이 잠깐 끊긴 것처럼 서로에게 나갔다고 알린다(처리기는 그대로 둔다). `unaware`이면 끊긴 쪽(`id`)에는 알리지
+   * 않는다(상대만 끊김을 알아챘다)
+   */
+  disconnect(id: string, unaware = false): void {
     const self = this.peers.get(id);
     if (!self || this.down.has(id)) return;
     this.down.add(id);
@@ -89,7 +92,7 @@ export class MemoryNetwork {
       if (otherId === id) continue;
       queueMicrotask(() => {
         for (const h of other.leave) h(id);
-        for (const h of self.leave) h(otherId);
+        if (!unaware) for (const h of self.leave) h(otherId);
       });
     }
   }
