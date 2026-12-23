@@ -1,8 +1,9 @@
 import { ManualClock } from "@game/fair-play";
 import { describe, expect, it } from "vitest";
 
-import type { ClaimsResolved } from "./claim";
+import { CLAIM_RULES, type ClaimsResolved } from "./claim";
 import { buttonClaims, buttonKit, targetOf } from "./claim-fixture";
+import { ANNOUNCE_DUE_MS } from "./claim-hub";
 import { GuestRoom } from "./guest-room";
 import { HostRoom } from "./host-room";
 import { roomRandom } from "./room-random-fixture";
@@ -19,6 +20,7 @@ const raceKit: typeof buttonKit = {
   ...buttonKit,
   claims: {
     ...buttonClaims,
+    rules: { ...buttonClaims.rules, graceMs: CLAIM_RULES.graceMs },
     race: { isOwner: () => false, floorMs: FLOOR, tieMs: 10, sendDelayMs: 0 },
   },
 };
@@ -36,8 +38,8 @@ async function until(condition: () => boolean, what: string) {
   }
 }
 
-/** 방장이 발표하는 철수의 반응 시간을 `inflate.ms`만큼 늘린다(고친 방장) */
-async function setup(inflate = { ms: 0 }) {
+/** 방장이 발표하는 철수의 반응 시간을 `inflate.ms`만큼 늘리거나, `mute`면 발표하지 않는다(고친 방장) */
+async function setup(inflate: { ms: number; mute?: boolean } = { ms: 0 }) {
   const clock = new ManualClock();
   const net = new MemoryNetwork();
   const wire = net.join("host");
@@ -45,6 +47,7 @@ async function setup(inflate = { ms: 0 }) {
     ...wire,
     send: (message, to) => {
       const m = message as Partial<ClaimsResolved>;
+      if (inflate.mute && m.kind === "claims-resolved") return;
       wire.send(
         m.kind === "claims-resolved" && m.race
           ? { ...m, race: { rt: m.race.rt.map((rt) => rt + inflate.ms) } }
@@ -191,6 +194,60 @@ describe("끊겼다 돌아온 참가자의 외침", () => {
 
     expect(back.resolved[0]?.race?.rt).toEqual([8_000 - 50]);
     expect(back.troubles).toEqual([]);
+  });
+
+  it("외친 바로 뒤에 끊겨 발표를 받지 못했으면 정직한 방장을 짚지 않는다", async () => {
+    const t = await setup();
+    t.a.claims?.claim({ button: targetOf(0) }, { rtMs: 250 });
+    await flush();
+    t.net.disconnect("a");
+    await flush();
+    t.clock.advance(3_000);
+    t.net.reconnect("a");
+    await until(() => t.host.lobby().seats[1]?.connected !== false, "재입장");
+    t.clock.advance(6_000);
+    await flush();
+    expect(t.troubles).toEqual([]);
+  });
+
+  it("외침을 발표하지 않은 채 핑에 답하던 방장이 연결을 끊었다 이으면 빠뜨렸다고 짚는다", async () => {
+    const t = await setup({ ms: 0, mute: true });
+    t.a.claims?.claim({ button: targetOf(0) }, { rtMs: 250 });
+    await flush();
+    // 발표했어야 할 때가 지나 철수가 묻고, 방장은 답한다
+    t.clock.advance(ANNOUNCE_DUE_MS);
+    await flush();
+    await flush();
+    t.net.disconnect("a");
+    await flush();
+    t.clock.advance(1_000);
+    t.net.reconnect("a");
+    await until(() => t.host.lobby().seats[1]?.connected !== false, "재입장");
+    t.clock.advance(6_000);
+    await flush();
+    expect(t.troubles).toEqual([
+      "방장이 1번 자리의 청구(0번 판)를 발표하지 않았어요.",
+    ]);
+  });
+
+  it("한 판을 오래 생각한 뒤 잠깐 끊겼으면 끊긴 만큼만 봐준다", async () => {
+    const inflate = { ms: 0 };
+    const t = await setup(inflate);
+    for (let i = 0; i < 20; i++) {
+      t.clock.advance(2_000);
+      await flush();
+      await flush();
+    }
+    t.net.disconnect("a");
+    await flush();
+    t.next();
+    t.clock.advance(1_000);
+    t.net.reconnect("a");
+    await t.sees(1);
+    inflate.ms = 400;
+
+    await t.shout(1, 250);
+    expect(t.troubles).toEqual([INFLATED]);
   });
 
   it("고친 방장이 끊긴 시간보다 더 늘리면 짚는다", async () => {

@@ -37,14 +37,33 @@ const RTT_RECENT = 5;
 
 /**
  * 다시 이어진 뒤 첫 화면을 받고 이만큼 안에 온 새 판은, 놓친 메시지 묶음 뒤에서 기다리다 온 것으로 본다(ms).
- * 묶음을 다 보내면 뒤의 화면이 곧바로 이어 오므로 흔들림만 덮으면 된다
+ * 묶음을 다 보내면 뒤의 화면이 곧바로 이어 오므로 흔들림만 덮으면 된다. 실제 망에서 재지 않은 어림값이다
  */
 export const CATCH_UP_MS = 500;
 
+/**
+ * 정직한 방장이면 내 청구를 받고 이만큼 안에 발표한다(ms): 모으는 시간 상한에, 보이지 않는 탭의 시계가 1초에 한 번만
+ * 울리는 것과 계산이 밀리는 것을 더했다. 더한 1.5초는 실제 기기에서 재지 않은 어림값이다
+ */
+export const ANNOUNCE_DUE_MS = RACE_GATHER.maxMs + 1_500;
+
+/** 방장보다 얼마나 늦게 보았는지 모른다(새로고침해 그 전 화면을 모른다) */
+const LATE_UNKNOWN = Number.POSITIVE_INFINITY;
+
+/** 화면이 방장에게서 닿은 때의 사정. 카드를 여느라 늦게 보여도 이것으로 셈한다 */
+export interface ScreenArrival {
+  /** 닿은 시각(`Clock.now`) */
+  at: number;
+  /** 끊김 때문에 방장이 낸 때보다 늦게 닿았을 수 있는 가장 긴 시간(ms) */
+  late: number;
+  /** 그때까지 방장과 끊긴 횟수 */
+  losses: number;
+}
+
 /** 넣은 순서가 오래된 것부터 지워 크기를 맞춘다 */
-function trim(items: Map<string, unknown> | Set<string>, max: number): void {
+function trim<K>(items: Map<K, unknown> | Set<K>, max: number): void {
   while (items.size > max) {
-    const oldest = items.keys().next().value as string;
+    const oldest = items.keys().next().value as K;
     items.delete(oldest);
   }
 }
@@ -118,15 +137,21 @@ export class ClaimHub<View = unknown> {
   /** 판 번호 → 이 기기가 그 판을 처음 받은 시각(`Clock.now`) */
   private readonly shownAt = new Map<number, number>();
   /**
-   * 참가자: 끊김 때문에 늦게 본 판 → 방장보다 늦었을 수 있는 가장 긴 시간(ms). 방장은 판을 낸 때부터 재므로 이만큼
-   * 벌어질 수 있다. 끊긴 시간의 시작을 모르면(새로고침) 무한대
+   * 참가자: 끊김이나 남의 카드 열쇠 때문에 늦게 본 판 → 방장보다 늦었을 수 있는 가장 긴 시간(ms). 방장은 판을 낸
+   * 때부터 재므로 이만큼 벌어질 수 있다
    */
   private readonly lateBy = new Map<number, number>();
-  /** 마지막으로 화면을 받은 시각 */
-  private screenAt: number | null = null;
+  /** 참가자: 이 시각까지 방장이 낸 판은 모두 받았다. 모르면 null */
+  private caughtUpAt: number | null = null;
+  /** 참가자: 닿은 화면의 가장 뒤 판(아직 보이지 않은 것도) */
+  private arrivedSeen: number | null = null;
+  /** 참가자: 방장이 답한 핑 가운데 마지막 것을 보낸 시각. 그때까지는 연결이 살아 있었다 */
+  private answeredAt: number | null = null;
+  /** 참가자: 방장과 끊긴 횟수 */
+  private losses = 0;
   /**
-   * 참가자: 방장과 끊긴 뒤 아직 화면을 다시 받지 못했다. `from`은 끊기기 전 마지막 화면을 받은 시각(그 뒤에 나온 판만
-   * 놓쳤다), `back`은 방장이 다시 맞아 준 시각
+   * 참가자: 방장과 끊긴 뒤 아직 화면을 다시 받지 못했다. `from` 뒤에 나온 판만 놓쳤다(모르면 null). `back`은 방장이
+   * 다시 맞아 준 시각
    */
   private gap: { from: number | null; back: number | null } | null;
   /** 참가자: 다시 이어진 뒤 첫 화면을 받았고, 그 뒤에 밀려 있던 판이 이어 온다 */
@@ -187,16 +212,20 @@ export class ClaimHub<View = unknown> {
   private schedulePing(): void {
     this.pingTimer = this.options.clock.after(RACE_PING_MS, () => {
       if (this.closed) return;
-      const n = this.pingSeq++;
-      this.pings.set(n, this.options.clock.now());
-      if (this.pings.size > 16) this.pings.delete(n - 16);
-      this.options.transport.send({
-        v: 1,
-        kind: "claim-ping",
-        game: this.options.game,
-        n,
-      });
+      this.ping();
       this.schedulePing();
+    });
+  }
+
+  private ping(): void {
+    const n = this.pingSeq++;
+    this.pings.set(n, this.options.clock.now());
+    trim(this.pings, 16);
+    this.options.transport.send({
+      v: 1,
+      kind: "claim-ping",
+      game: this.options.game,
+      n,
     });
   }
 
@@ -226,12 +255,19 @@ export class ClaimHub<View = unknown> {
 
   /**
    * 참가자: 방장과 끊겼다. 내 연결이 알려 준 것으로만 부른다(방장의 말로 부르면 고친 방장이 언제든 핑계로 쓴다).
-   * 그 앞뒤로 받은 청구는 발표를 놓쳤을 수 있다
+   * 그 앞에 받은 청구는 발표를 놓쳤을 수 있다. 다만 발표했어야 할 때가 지난 뒤에도 방장이 답했으면 놓친 것이 아니라
+   * 방장이 빠뜨린 것이다. 남의 청구는 방장에게 닿은 때를 몰라 낸 사람에게 맡긴다
    */
   hostLost(): void {
-    this.gap = { from: this.gap ? this.gap.from : this.screenAt, back: null };
+    this.losses++;
+    this.gap = { from: this.gap ? this.gap.from : this.caughtUpAt, back: null };
     this.catchUp = null;
-    for (const entry of this.received.values()) entry.excused = true;
+    const me = this.options.mySeat();
+    for (const entry of this.received.values())
+      entry.excused ||=
+        entry.claim.seat !== me ||
+        this.answeredAt === null ||
+        this.answeredAt < entry.at + ANNOUNCE_DUE_MS;
   }
 
   /** 참가자: 끊겼던 방장이 나를 다시 맞았다. 이 뒤로 나온 판은 놓치지 않지만 놓친 것 묶음 뒤에서 기다린다 */
@@ -239,28 +275,56 @@ export class ClaimHub<View = unknown> {
     if (this.gap) this.gap.back ??= this.options.clock.now();
   }
 
-  /** 참가자: 새 판을 끊김 때문에 늦게 받았나 적는다 */
-  private noteLate(seen: number, now: number): void {
-    if (this.gap)
-      this.lateBy.set(
-        seen,
-        this.gap.from === null ? Number.POSITIVE_INFINITY : now - this.gap.from,
-      );
-    else if (this.catchUp && now <= this.catchUp.until)
-      this.lateBy.set(seen, now - this.catchUp.back);
+  /**
+   * 참가자: 화면이 방장에게서 닿았다. 보이는 것은 카드를 연 뒤라 늦을 수 있어, 끊김과 견줄 것은 닿은 때 정해 둔다.
+   * 다시 맞아 주기 전에 닿은 화면은 끊기기 전에 보낸 것이라 끊긴 것을 끝내지 않는다
+   */
+  arrive(view: View): ScreenArrival {
+    const at = this.options.clock.now();
+    const seen = this.options.spec.stimulusOf(view);
+    let late = 0;
+    if (this.gap) {
+      late = this.gap.from === null ? LATE_UNKNOWN : at - this.gap.from;
+      if (this.gap.back !== null) {
+        this.catchUp = { back: this.gap.back, until: at + CATCH_UP_MS };
+        this.gap = null;
+      }
+    } else if (this.catchUp && at <= this.catchUp.until)
+      late = at - this.catchUp.back;
+    this.arrivedSeen = Math.max(this.arrivedSeen ?? seen, seen);
+    // 이 화면을 낸 때는 가장 이르면 `at - late`다. 그 뒤에 나온 판은 아직 오는 중일 수 있다.
+    if (late !== LATE_UNKNOWN)
+      this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, at - late);
+    return { at, late, losses: this.losses };
   }
 
-  /** 판 번호가 바뀐 화면을 받으면 부른다. 같은 판 번호의 판은 처음 것을 남긴다 */
-  observe(view: View): void {
+  /**
+   * 새 판을 방장보다 얼마나 늦게 보았을 수 있나. 카드를 여느라 붙잡힌 시간은, 그사이 끊겼거나 남의 열쇠를 기다린 것만
+   * 넣는다. 방장의 열쇠만 기다린 것은 방장이 늦춘 것일 수 있어 넣지 않는다
+   */
+  private lateOf(
+    { at, late, losses }: ScreenArrival,
+    othersUntil: number | null,
+  ): number {
+    const now = this.options.clock.now();
+    const until = losses !== this.losses ? now : (othersUntil ?? at);
+    return late + Math.max(0, until - at);
+  }
+
+  /**
+   * 판 번호가 바뀐 화면을 보면 부른다. 같은 판 번호의 판은 처음 것을 남긴다. 화면이 닿은 뒤 늦게 보면 닿은 때의 사정
+   * (`arrive`)과, 방장 아닌 기기의 열쇠를 마지막으로 기다린 시각(`othersUntil`)을 함께 넘긴다
+   */
+  observe(
+    view: View,
+    arrival: ScreenArrival = this.arrive(view),
+    othersUntil: number | null = null,
+  ): void {
     const seen = this.options.spec.stimulusOf(view);
     const now = this.options.clock.now();
-    if (!this.boards.has(seen)) this.noteLate(seen, now);
-    if (this.gap) {
-      this.catchUp = { back: this.gap.back ?? now, until: now + CATCH_UP_MS };
-      this.gap = null;
-    }
-    this.screenAt = now;
     if (!this.boards.has(seen)) {
+      const late = this.lateOf(arrival, othersUntil);
+      if (late > 0) this.lateBy.set(seen, late);
       this.boards.set(
         seen,
         JSON.parse(JSON.stringify(this.options.spec.board(view))) as unknown,
@@ -385,10 +449,8 @@ export class ClaimHub<View = unknown> {
     this.boards.clear();
     this.shownAt.clear();
     this.lateBy.clear();
-    this.screenAt = null;
+    this.arrivedSeen = null;
     this.catchUp = null;
-    // 끊긴 채 새 게임이 시작됐으면 새 게임의 어느 판부터 놓쳤는지 모른다
-    if (this.gap) this.gap.from = null;
     this.latest = null;
     this.first = null;
     this.seenIds.clear();
@@ -414,19 +476,33 @@ export class ClaimHub<View = unknown> {
     if (sender === null) return;
     const kind = (message as { kind?: unknown }).kind;
     if (kind === "claim-ping" || kind === "claim-pong") {
-      const m = message as { game?: unknown; n?: unknown };
+      const m = message as { game?: unknown; n?: unknown; at?: unknown };
       if (!this.race || m.game !== this.options.game) return;
       if (!Number.isSafeInteger(m.n)) return;
       const n = m.n as number;
       if (kind === "claim-ping") {
+        // 방장은 지금 판 번호도 답한다: 참가자가 그 판까지 받았으면 핑을 보낸 때까지 놓친 판이 없다.
+        const at = this.options.role === "host" ? this.latest : null;
         this.options.transport.send(
-          { v: 1, kind: "claim-pong", game: this.options.game, n },
+          {
+            v: 1,
+            kind: "claim-pong",
+            game: this.options.game,
+            n,
+            ...(at === null ? {} : { at }),
+          },
           from,
         );
         return;
       }
       const sent = this.pings.get(n);
       if (sent === undefined) return;
+      if (this.options.role === "guest" && sender === 0) {
+        this.answeredAt = Math.max(this.answeredAt ?? 0, sent);
+        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 판 번호가 맞을 때만 모두 받은 것으로 본다.
+        if (this.gap === null && m.at === this.arrivedSeen)
+          this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, sent);
+      }
       const list = this.rtts.get(from) ?? [];
       list.push(this.options.clock.now() - sent);
       if (list.length > RTT_SAMPLES) list.shift();
@@ -499,6 +575,11 @@ export class ClaimHub<View = unknown> {
         );
     });
     this.received.set(claim.claimId, entry);
+    // 내 청구를 발표했어야 할 때 방장에게 묻는다. 답하고도 발표하지 않은 뒤 끊으면 봐주지 않는다(`hostLost`).
+    if (this.race && from === null)
+      this.options.clock.after(ANNOUNCE_DUE_MS, () => {
+        if (!this.closed && this.received.has(claim.claimId)) this.ping();
+      });
   }
 
   /** 방장: 묶음을 닫고 판정해 발표한다 */

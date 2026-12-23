@@ -26,7 +26,7 @@ import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
 import type { ClaimsResolved } from "./claim";
-import { ClaimHub } from "./claim-hub";
+import { ClaimHub, type ScreenArrival } from "./claim-hub";
 import { watchFairDevice } from "./diag";
 import { FAIR_TABLE_MISSING, type KitFairSeat } from "./fair-table";
 import {
@@ -1072,8 +1072,11 @@ export class GuestRoom<
       });
   }
 
-  /** 방장 화면과 함께 온 기록 속 내 행동 수(받은 차례). 화면을 넘길 때 하나씩 꺼낸다 */
-  private readonly mineQueue: (number | undefined)[] = [];
+  /** 방장 화면과 함께 온 기록 속 내 행동 수와 닿은 때의 사정(받은 차례). 화면을 넘길 때 하나씩 꺼낸다 */
+  private readonly screenQueue: {
+    mine: number | undefined;
+    arrival: ScreenArrival | undefined;
+  }[] = [];
 
   /** 화면을 대국에 넘긴다(첫 화면이면 대국을 만든다) */
   private deliver(
@@ -1081,8 +1084,12 @@ export class GuestRoom<
     late?: LateView<View>,
   ): void {
     if (this.seat === null) return;
-    const mine = this.mineQueue.shift();
-    this.claims?.observe(snapshot.view);
+    const { mine, arrival } = this.screenQueue.shift() ?? {};
+    this.claims?.observe(
+      snapshot.view,
+      arrival,
+      this.fair?.othersWaitedUntil?.() ?? null,
+    );
     this.arrivals.record();
     if (this.match) {
       this.match.receive(snapshot, mine, late);
@@ -1518,9 +1525,10 @@ export class GuestRoom<
         const snapshot = { view: message.view, events: message.events };
         this.noteHostRound(message.view);
         // 화면마다 온 기록 속 내 행동 수. 멘탈 포커 자리는 화면을 받은 차례대로 하나씩 넘기므로 같은 차례로 짝짓는다
-        this.mineQueue.push(
-          typeof message.mine === "number" ? message.mine : undefined,
-        );
+        this.screenQueue.push({
+          mine: typeof message.mine === "number" ? message.mine : undefined,
+          arrival: this.claims?.arrive(message.view),
+        });
         const fair = this.ensureFair();
         if (!fair && this.kit.fairTable?.seeded && this.lobby?.fair) {
           this.seedEarly.snapshots.push({
@@ -1687,7 +1695,7 @@ export class GuestRoom<
     this.pendingArchive = null;
     this.fairEarly.length = 0;
     this.match = null;
-    this.mineQueue.length = 0;
+    this.screenQueue.length = 0;
     this.firstRound = null;
     this.resumedFair = false;
     // 판 번호·판 끝·끝 화면도 게임 단위다. 앞 게임 검증(`auditTask`)은 위에서 끝났고, 바꿔 넣으므로 그 검증이
