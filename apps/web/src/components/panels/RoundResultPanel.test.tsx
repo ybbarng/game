@@ -23,7 +23,8 @@ function changesWith(view: PlayerView, startMoney: StartMoney) {
       onRestart={undefined}
     />,
   );
-  const table = screen.getAllByRole("table")[0] as HTMLTableElement;
+  // 접어 둔 「이번 판 분석」 표 뒤가 돈 표다
+  const table = screen.getAllByRole("table").at(-1) as HTMLTableElement;
   return [...table.rows].map((r) => r.cells[r.cells.length - 1]?.textContent);
 }
 
