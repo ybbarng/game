@@ -300,6 +300,7 @@ describe("첫 턴 문제의 정답은 규칙만으로 정해진다", () => {
         ruled.push(name);
     }
     expect(ruled).toEqual([quiz.options[quiz.answer]]);
+    expect(quiz.explain).toContain(`♣3을 가진 ${ruled[0]}이 이겨야`);
   });
 
   it("내가 쥔 조커콜 카드: 그 기루다의 조커콜 카드가 답이다", () => {
@@ -495,14 +496,14 @@ describe("풀이 글의 카드", () => {
       if (!card) throw new Error(`없는 카드: ${m[0]}`);
       return card;
     });
-  /** 「지호의 ♠J와 ♠5」처럼 그 사람이 쥔 카드 */
+  /** 「지호의 ♠J와 ♠5」, 「내 손에는 ♠K와 ♠J」처럼 그 사람이 쥔 카드 */
   const OWNED = new RegExp(
-    `(${PEOPLE.join("|")})의 (${CARD}(?:[와과,]? ${CARD})*)`,
+    `(${PEOPLE.join("|")}|내 손에)[의는] (?:마지막 )?(${CARD}(?:[와과,]? ${CARD})*)`,
     "g",
   );
-  /** 「하린이 ♥Q로」, 「민준이 더 높은 ♠J로」처럼 그 사람이 낸 카드 */
+  /** 「하린이 ♥Q로」, 「서연이 조커로」, 「하린이 ◆10을 따라 내고」처럼 그 사람이 낸 카드 */
   const PLAYED = new RegExp(
-    `(${PEOPLE.join("|")})[이가] (?:(?!${PEOPLE.join("|")})[^.♠♥◆♣])*(${CARD})(?:으로|로)`,
+    `(${PEOPLE.join("|")})[이가] (?:(?!${PEOPLE.join("|")}|조커)[^.♠♥◆♣])*(${CARD}|조커)(?:으로|로|[을를] (?:따라 )?[내버])`,
     "g",
   );
 
@@ -523,7 +524,7 @@ describe("풀이 글의 카드", () => {
     );
     for (const [, who, label] of text.matchAll(PLAYED)) {
       const seat = PEOPLE.indexOf(who as string) + 1;
-      const [card] = cardsIn(label as string);
+      const card = label === "조커" ? "JK" : cardsIn(label as string)[0];
       expect(
         played.flatMap((t) => t.plays).filter((p) => p.card === card),
         text,
