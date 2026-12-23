@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { KeyChord, Keymap } from "../input/keymaps";
 import { capRepeats } from "../keys/key-colors";
@@ -149,16 +149,19 @@ export function KeyboardMap({
   const grid = (
     <div className={cn("@container", !shrink && "min-w-[720px] print:min-w-0")}>
       <div
-        className="relative grid gap-[0.35cqw]"
-        style={
-          {
-            gridTemplateColumns: "repeat(60, minmax(0, 1fr))",
-            gridAutoRows: "calc(100cqw / 15.6)",
-            fontSize: `clamp(${shrink ? 6 : 9}px, 1.15cqw, 12px)`,
-            // 칸 안 작은 글(키 글자·화살표 동작)의 하한
-            "--key-min": shrink ? "0px" : "8px",
-          } as CSSProperties
-        }
+        // `--text-min`은 바탕 글자, `--key-min`은 칸 안 작은 글(키 글자·화살표 동작)의 하한. 종이는 굴릴 수 없어 그림을 종이
+        // 폭에 맞춰 줄이므로 글자도 함께 줄인다
+        className={cn(
+          "relative grid gap-[0.35cqw]",
+          shrink
+            ? "[--key-min:0px] [--text-min:6px]"
+            : "[--key-min:8px] [--text-min:9px] print:[--key-min:0px] print:[--text-min:6px]",
+        )}
+        style={{
+          gridTemplateColumns: "repeat(60, minmax(0, 1fr))",
+          gridAutoRows: "calc(100cqw / 15.6)",
+          fontSize: "clamp(var(--text-min), 1.15cqw, 12px)",
+        }}
       >
         {rows.map((row) =>
           row.map((cell, i) =>
@@ -318,7 +321,8 @@ function Key({
           : idle
             ? "border-white/[0.05] bg-transparent print:border-neutral-200"
             : "border-white/10 bg-white/[0.04] print:border-neutral-400",
-        state && STATE_CLASS[state],
+        // 면 색은 어두운 화면용이라, 배경까지 인쇄하면 검은 글자가 묻힌다. 직접 적은 바탕(`paint.cell`)을 이기게 `!`를 붙인다
+        state ? STATE_CLASS[state] : "print:bg-white! print:bg-none!",
         press && (mod || !cell.modifier) && PRESS_CLASS,
       )}
     >

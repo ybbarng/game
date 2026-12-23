@@ -305,6 +305,60 @@ test("좁은 휴대폰의 키 그림: 글자 키에 둔 「되돌리기」가 �
   expect(words.broken).toEqual([]);
 });
 
+/** 키보드 그림에서 `min`px보다 작거나 칸을 벗어난 글, 그림과 화면이 가로로 굴러가는지 */
+const mapText = (table: Locator, min: number) =>
+  table.evaluate((root, min) => {
+    const bad: string[] = [];
+    let checked = 0;
+    for (const cell of root.querySelectorAll("[data-key]")) {
+      const box = cell.getBoundingClientRect();
+      for (const el of cell.querySelectorAll("span")) {
+        const text = [...el.childNodes].find(
+          (c) => c.nodeType === Node.TEXT_NODE,
+        );
+        if (!text) continue;
+        checked++;
+        const size = Number.parseFloat(getComputedStyle(el).fontSize);
+        if (size < min) bad.push(`${el.textContent}: ${size}px`);
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const t = r.getBoundingClientRect();
+        if (
+          el.scrollWidth > el.clientWidth + 1 ||
+          t.right > box.right ||
+          t.bottom > box.bottom
+        )
+          bad.push(`${el.textContent}: 잘림`);
+      }
+    }
+    const page = document.documentElement;
+    return {
+      bad,
+      checked,
+      scrolls: root.scrollWidth > root.clientWidth,
+      pageScrolls: page.scrollWidth > page.clientWidth,
+    };
+  }, min);
+
+test("단축키 표를 인쇄하면 그림 전체가 종이 폭에 들어가고 글이 칸에서 잘리지 않는다", {
+  tag: "@only-desktop",
+}, async ({ page }) => {
+  await presetCurrentSize(page, 7);
+  await page.setViewportSize({ width: 650, height: 900 });
+  await page.goto("/cube/keys");
+  await expect(page.locator("[data-keys-ready]")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  // 배경까지 인쇄해도 면 색 칸의 검은 글자가 읽힌다
+  await expect(page.locator('[data-keyboard-map] [data-key="KeyJ"]')).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  const seen = await mapText(page.locator("[data-keyboard-map]"), 5);
+  expect(seen.checked).toBeGreaterThan(60);
+  expect(seen.bad).toEqual([]);
+  expect(seen.scrolls).toBe(false);
+});
+
 test("좁은 휴대폰의 단축키 표: 글자는 8px 이상이고 칸에서 잘리지 않으며, 표만 가로로 굴린다", {
   tag: "@only-phone-portrait",
 }, async ({ page }) => {
@@ -318,38 +372,7 @@ test("좁은 휴대폰의 단축키 표: 글자는 8px 이상이고 칸에서 �
     await expect(
       table.locator('[data-key="KeyG"] [data-layer-line="plain"]'),
     ).toHaveText("되돌리기");
-    const seen = await table.evaluate((root) => {
-      const bad: string[] = [];
-      let checked = 0;
-      for (const cell of root.querySelectorAll("[data-key]")) {
-        const box = cell.getBoundingClientRect();
-        for (const el of cell.querySelectorAll("span")) {
-          const text = [...el.childNodes].find(
-            (c) => c.nodeType === Node.TEXT_NODE,
-          );
-          if (!text) continue;
-          checked++;
-          const size = Number.parseFloat(getComputedStyle(el).fontSize);
-          if (size < 8) bad.push(`${el.textContent}: ${size}px`);
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          const t = r.getBoundingClientRect();
-          if (
-            el.scrollWidth > el.clientWidth + 1 ||
-            t.right > box.right ||
-            t.bottom > box.bottom
-          )
-            bad.push(`${el.textContent}: 잘림`);
-        }
-      }
-      const page = document.documentElement;
-      return {
-        bad,
-        checked,
-        scrolls: root.scrollWidth > root.clientWidth,
-        pageScrolls: page.scrollWidth > page.clientWidth,
-      };
-    });
+    const seen = await mapText(table, 8);
     expect(seen.checked).toBeGreaterThan(60);
     expect(seen.bad).toEqual([]);
     expect(seen.scrolls).toBe(true);
