@@ -1,3 +1,4 @@
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { expect, type Page, ready, test } from "./test";
 
 /**
@@ -21,8 +22,10 @@ async function prepare(page: Page) {
 
 /** 내 차례면 한 번 낸다. 낸 게 있으면 true */
 async function playIfMine(page: Page): Promise<boolean> {
-  const text = (await page.getByRole("status").allTextContents()).join(" ");
-  if (/먹을 바닥 패를 고르세요/.test(text)) {
+  const statusNow = async () =>
+    (await page.getByRole("status").allTextContents()).join(" ");
+  const text = await statusNow();
+  if (text.includes(PICK_FOR_FLIPPED)) {
     await floorButtons(page).first().click();
     return true;
   }
@@ -30,11 +33,7 @@ async function playIfMine(page: Page): Promise<boolean> {
   const before = await handCards(page).count();
   if (before === 0) return false;
   await hand(page).getByRole("button").first().click();
-  if (
-    /둘이에요/.test(
-      (await page.getByRole("status").allTextContents()).join(" "),
-    )
-  )
+  if ((await statusNow()).includes(PICK_FOR_HAND))
     await floorButtons(page).first().click();
   await expect(handCards(page)).not.toHaveCount(before, { timeout: 20_000 });
   return true;
