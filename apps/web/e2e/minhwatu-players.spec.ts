@@ -1,3 +1,4 @@
+import { PICK_FOR_FLIPPED, PICK_FOR_HAND } from "../src/minhwatu/status-text";
 import { expect, type Locator, type Page, test } from "./test";
 import { linesBreakAtSpaces } from "./word-wrap";
 
@@ -49,6 +50,11 @@ const handCards = (page: Page) => hand(page).locator("[data-card]");
 const status = (page: Page) => page.getByRole("status");
 const statusNow = async (page: Page) =>
   (await status(page).allTextContents()).join("");
+/** 내가 손패를 내거나 뒤집은 패로 먹을 패를 고를 차례인가. 남이 고르는 중이면 아니다 */
+const myTurn = async (page: Page) => {
+  const text = await statusNow(page);
+  return text.includes("내 차례") || text.includes(PICK_FOR_FLIPPED);
+};
 
 /** 내 차례면 한 장 낸다(같은 달이 둘이면 바닥 패도 고른다). 판이 끝났거나 미션 결과가 떴으면 false */
 async function playTurn(page: Page): Promise<boolean> {
@@ -56,22 +62,22 @@ async function playTurn(page: Page): Promise<boolean> {
     '[data-result-banner], [data-outcome], [role="dialog"][aria-label^="미션"]',
   );
   await expect
-    .poll(
-      async () =>
-        (await ended.count()) > 0 || /내 차례|먹을/.test(await statusNow(page)),
-      { timeout: 20_000, intervals: [50] },
-    )
+    .poll(async () => (await ended.count()) > 0 || (await myTurn(page)), {
+      timeout: 20_000,
+      intervals: [50],
+    })
     .toBe(true);
   if ((await ended.count()) > 0) return false;
   const floor = page.getByRole("region", { name: "바닥" }).getByRole("button");
-  if (/먹을 바닥 패를 고르세요/.test(await statusNow(page))) {
+  if ((await statusNow(page)).includes(PICK_FOR_FLIPPED)) {
     await floor.first().click();
-    await expect(status(page)).not.toHaveText(/먹을 바닥 패를 고르세요/);
+    await expect(status(page)).not.toContainText(PICK_FOR_FLIPPED);
     return true;
   }
   const before = await handCards(page).count();
   await hand(page).getByRole("button").first().click();
-  if (/둘이에요/.test(await statusNow(page))) await floor.first().click();
+  if ((await statusNow(page)).includes(PICK_FOR_HAND))
+    await floor.first().click();
   await expect(handCards(page)).toHaveCount(before - 1);
   return true;
 }
