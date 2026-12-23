@@ -4,10 +4,11 @@ import { selfId } from "@trystero-p2p/core";
 import { type DiagContext, diag, startDiag } from "./diag";
 import { LATENCY_PROBE, withLatency } from "./latency";
 import { performanceClock } from "./monotonic-clock";
+import { roomTransport } from "./room-transport";
 import { trackedPeerConnections } from "./rtc-diag";
 import { negotiatedUnordered, rtcSample } from "./rtc-latency";
 import { joinRoom } from "./signal";
-import { sdpFingerprint, type Transport } from "./transport";
+import type { Transport } from "./transport";
 import { turnConfig } from "./turn";
 
 /** 같은 앱끼리만 서로를 찾도록 쓰는 이름 */
@@ -37,57 +38,25 @@ export async function joinP2P(
     },
     roomId,
   );
-  const channel = room.makeAction<string>("m");
-  const messageHandlers: ((message: unknown, from: string) => void)[] = [];
-  const joinHandlers: ((peerId: string) => void)[] = [];
-  const leaveHandlers: ((peerId: string) => void)[] = [];
-
-  channel.onMessage = (data, { peerId }) => {
-    let message: unknown;
-    try {
-      message = JSON.parse(data);
-    } catch {
-      return;
-    }
-    for (const h of messageHandlers) h(message, peerId);
-  };
+  const wired = roomTransport(room, selfId, realClock);
   let peers = 0;
   // 참가자는 방장과 이어지기 전, 방장은 첫 참가자가 오기 전까지 연결 시도 상황을 보낸다.
   const stopWatching = tracking.watchWaiting(() => peers > 0);
-  room.onPeerJoin = (peerId) => {
+  wired.onPeerJoin(() => {
     peers++;
     diag("peer", { peers });
-    for (const h of joinHandlers) h(peerId);
-  };
-  room.onPeerLeave = (peerId) => {
+  });
+  wired.onPeerLeave(() => {
     peers--;
     diag("peerLeave", { peers });
-    for (const h of leaveHandlers) h(peerId);
-  };
+  });
 
   const transport: Transport = {
-    selfId,
-    send: (message, to) => {
-      void channel.send(
-        JSON.stringify(message),
-        to ? { target: to } : undefined,
-      );
-    },
-    onMessage: (h) => messageHandlers.push(h),
-    onPeerJoin: (h) => joinHandlers.push(h),
-    onPeerLeave: (h) => leaveHandlers.push(h),
+    ...wired,
     leave: () => {
       stopWatching();
       diag("leave");
-      void room.leave();
-    },
-    // 연결 정보(SDP)의 인증서 지문. 브라우저는 상대 SDP의 지문과 실제 DTLS 인증서가 같은지 확인한 뒤에야
-    // 데이터를 주고받으므로, 메시지가 오가는 연결이면 이 값이 그 연결의 실제 인증서다.
-    fingerprints: async (peerId) => {
-      const pc = room.getPeers()[peerId];
-      const local = sdpFingerprint(pc?.localDescription?.sdp);
-      const remote = sdpFingerprint(pc?.remoteDescription?.sdp);
-      return local && remote ? { local, remote } : null;
+      wired.leave();
     },
   };
   if (!LATENCY_PROBE.enabled) return transport;

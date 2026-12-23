@@ -105,8 +105,10 @@ export async function setupHwatu(options: {
   hostStore?: boolean;
   /** 판을 정하는 씨앗(없으면 `DEFAULT_FAIR_SEED`). 같은 씨앗이면 같은 패·같은 흐름이다 */
   seed?: string;
+  /** 기기를 잇는 망(없으면 보낸 차례대로 닿는 `MemoryNetwork`) */
+  net?: MemoryNetwork;
 }) {
-  const net = new MemoryNetwork();
+  const net = options.net ?? new MemoryNetwork();
   const clock = new ManualClock();
   const random = seededTestRandom(options.seed ?? DEFAULT_FAIR_SEED);
   const store = options.hostStore ? memoryHostStore() : undefined;
