@@ -511,8 +511,15 @@ export class HostRoom<
             { t: "snapshot", ...snapshot, mine: this.mineOf(match, seat) },
             guest.peerId,
           );
-        if (this.kit.isOver(snapshot.view)) void this.sendAudit();
       });
+    // 판 끝 기록은 그 걸음의 화면을 모든 자리에 보낸 뒤에 공개한다. 자리 하나의 화면을 보내다 공개하면 뒤 자리는 마지막
+    // 화면보다 기록을 먼저 받아, 다시 계산한 결과가 제 화면과 다르다며 정직한 방장을 의심한다. 암호화방에서 방장 화면은
+    // 카드를 열 때까지 미뤄질 수 있어 엔진 상태로 본다
+    match.onApplied(() => {
+      if (this.match !== match) return;
+      if (this.kit.isOver(this.kit.viewOf(match.rawState(), match.seat)))
+        void this.sendAudit();
+    });
   }
 
   /**
