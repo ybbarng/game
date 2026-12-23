@@ -2,6 +2,7 @@ import { inputReady, keysFor, no3d, pickSize, useNotationKeys } from "./cube";
 import {
   expect,
   fastForwardUntil,
+  holdClock,
   type Page,
   SAVE_SCREENSHOTS,
   speedUpAnimations,
@@ -170,6 +171,8 @@ test(
     ).toBeAttached({ timeout: SCRAMBLE_TIMEOUT });
     const peers = page.locator("[data-cube-peers]");
     await expect(peers).toHaveAttribute("data-cube-race-alerts", "on");
+    // 톡은 1초 안쪽으로 사라지니 시계를 멈추고 감을 때만 가게 한다
+    await holdClock(page);
     await fastForwardUntil(
       page,
       async () =>

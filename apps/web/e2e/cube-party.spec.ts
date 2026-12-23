@@ -1,9 +1,11 @@
 import {
   inputReady,
+  installClock,
   keysFor,
   no3d,
   pickSize,
   shot,
+  startRacePaused,
   useNotationKeys,
 } from "./cube";
 import { expect, fastForwardUntil, type Page, test } from "./test";
@@ -11,7 +13,8 @@ import { expect, fastForwardUntil, type Page, test } from "./test";
 /**
  * 파티 모드 체력바 대결(docs/51 3-2, docs/47 9-6): 컴퓨터와 대결에서 「파티: 체력바」로 한 판 한다.
  * 컴퓨터가 이정표를 먼저 지나면 내 체력이 깎이고, 결과 상자에 남은 체력과 끝난 까닭이 적힌다.
- * 시계는 흐르게 두고, 기다릴 곳만 `fastForward`로 감는다(한 번에 컴퓨터 수가 하나씩 나간다).
+ * 시계는 흐르게 두고, 기다릴 곳만 `fastForward`로 감는다(한 번에 컴퓨터 수가 하나씩 나간다). 잠깐만 보이는 체력을 보는
+ * 시험은 예외로, `hold: true`로 시계를 멈추고 시작해 감을 때만 가게 한다.
  */
 
 const SCRAMBLE_TIMEOUT = 60_000;
@@ -46,13 +49,15 @@ async function startParty(
   size: string,
   level: string,
   seed: string,
+  /** 시작하기 전에 시계를 멈춘다. 그 뒤에는 시험이 감을 때만 간다 */
+  { hold = false } = {},
 ) {
   await page.addInitScript((s) => {
     const w = window as unknown as Record<string, unknown>;
     w.__cubeTestHooks = true;
     w.__cubeVsSeed = s;
   }, seed);
-  await page.clock.install();
+  await installClock(page);
   await page.goto("/cube/vs");
   await pickSize(page, "[data-cube-vs-size]", size);
   await page.getByRole("button", { name: level, exact: true }).click();
@@ -60,7 +65,8 @@ async function startParty(
   // 체력바는 시간 순위 「평균 대비」와 함께 쓰지 않는다
   await expect(page.locator("[data-cube-vs-score]")).toBeHidden();
   await page.getByRole("switch", { name: "15초 살펴보기" }).uncheck();
-  await page.locator("[data-cube-vs-start]").click();
+  if (hold) await startRacePaused(page);
+  else await page.locator("[data-cube-vs-start]").click();
   await expect(page.locator("[data-cube-race-phase]")).toHaveAttribute(
     "data-cube-race-phase",
     "race",
@@ -156,7 +162,8 @@ test(
   async ({ page }, info) => {
     // 데스크톱·휴대폰 세로로 본다
     test.setTimeout(150_000);
-    await startParty(page, "2", "입문", SEEDS.skip2);
+    // 50인 때는 1초뿐이니 시계를 멈추고 감을 때만 가게 한다
+    await startParty(page, "2", "입문", SEEDS.skip2, { hold: true });
     await fastForwardUntil(page, async () => (await hpOf(page, "me")) < 100, {
       step: 200,
       timeout: 90_000,
