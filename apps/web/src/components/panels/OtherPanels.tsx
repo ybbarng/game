@@ -10,6 +10,7 @@ import {
 } from "@game/mighty-engine";
 import { useState } from "react";
 import { QUIT_TITLE } from "@/game/quit-end";
+import type { StartMoney } from "@/game/round-start-money";
 import { useCardTheme } from "@/game/settings";
 import {
   cardLabel,
@@ -216,7 +217,7 @@ export function RoundResultPanel({
   onRestart,
 }: {
   view: PlayerView;
-  startMoney: number[];
+  startMoney: StartMoney;
   seatName: (seat: number) => string;
   onSubmit: (action: Action) => void;
   /** 게임 첫 화면으로 */

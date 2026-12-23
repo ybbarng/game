@@ -25,7 +25,7 @@ import { mightyKit } from "./mighty-kit";
 import { MightyLocalMatch } from "./mighty-local-match";
 import { browserPace } from "./pace";
 import { saveGame } from "./persistence";
-import { roundStartMoney } from "./round-start-money";
+import { roundStartMoney, type StartMoney } from "./round-start-money";
 import { useSettings } from "./settings";
 import { play as playCue } from "./sound";
 import { dealPlan, prefersReducedMotion, SHUFFLE_MS } from "./timing";
@@ -96,8 +96,8 @@ interface GameStore {
     /** 섞는 연출 시간(멘탈 포커로 이미 섞는 연출을 보였으면 남은 만큼) */
     shuffleMs: number;
   } | null;
-  /** 판 시작 때의 돈. 결과 화면에서 변화를 보여 준다. 알 수 없으면 비어 있다 */
-  roundStartMoney: number[];
+  /** 판 시작 때의 돈. 결과 화면에서 변화를 보여 준다 */
+  roundStartMoney: StartMoney;
   busy: boolean;
   notice: string | null;
   /** 온라인 대전이 끝난 뒤 공정성 확인 결과(참가자) */
@@ -129,7 +129,12 @@ interface GameStore {
   ): void;
   setSeatNames(seatNames: string[]): void;
   /** 다시 보기: 남긴 기록을 화면에 붙인다(저장·기록하지 않는다) */
-  attachReplay(host: AttachableHost, seatNames: string[] | null): void;
+  attachReplay(
+    host: AttachableHost,
+    seatNames: string[] | null,
+    /** 보이는 판을 시작할 때의 돈 */
+    startMoney: StartMoney,
+  ): void;
   submit(action: Action): SubmitResult;
   clearNotice(): void;
   /**
@@ -296,6 +301,8 @@ export const useGame = create<GameStore>((set, get) => {
       save: boolean;
       seatNames: string[] | null;
       network?: boolean;
+      /** 지금 판을 시작할 때의 돈(다시 보기). 없으면 화면에서 구한다 */
+      startMoney?: StartMoney;
       /** 내 기록에 남길 대국(배우기는 남기지 않는다) */
       stats?: StatsTarget;
       /** 복기용으로 남길 대국(시작 조건과 행동 기록은 이 기기의 대국에서 꺼낸다) */
@@ -322,7 +329,7 @@ export const useGame = create<GameStore>((set, get) => {
       roundResult: null,
       dealing: null,
       busy: false,
-      roundStartMoney: roundStartMoney(current),
+      roundStartMoney: options.startMoney ?? roundStartMoney(current),
       seatNames: options.seatNames,
       network: options.network ?? false,
       invalid: null,
@@ -444,8 +451,8 @@ export const useGame = create<GameStore>((set, get) => {
       });
     },
 
-    attachReplay(host, seatNames) {
-      attach(host, { save: false, seatNames });
+    attachReplay(host, seatNames, startMoney) {
+      attach(host, { save: false, seatNames, startMoney });
       useFairBar.getState().reset();
     },
 
