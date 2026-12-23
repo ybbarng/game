@@ -33,6 +33,7 @@ import {
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
 import { adviseWith } from "@/game/bot-runner";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { subj } from "@/lib/josa";
@@ -247,7 +248,7 @@ export function JanggiGame({
       : online
         ? `${opponent}의 차례`
         : "컴퓨터가 생각하는 중…";
-  else if (view.retired) status = "게임을 끝냈어요.";
+  else if (view.retired) status = QUIT_STATUS;
   else if (result?.seat === me)
     status =
       result.kind === "checkmate"

@@ -15,6 +15,7 @@ import type {
 import type { BotRunner } from "./bot-runner";
 import type { MatchHost, Snapshot, SubmitResult } from "./host";
 import type { GameKit, KitBot, KitLoggedAction, StepOutcome } from "./kit";
+import { QUIT_STATUS } from "./quit-end";
 
 /** 컴퓨터를 주지 않은 대국의 자리 채움. 컴퓨터 차례가 오면 까닭을 밝히고 멈춘다 */
 const NO_BOT: KitBot<unknown, unknown> = {
@@ -513,7 +514,7 @@ export class LocalMatch<
     const result = this.apply(this.seat, this.kit.retireAction);
     if (!result.ok) return result;
     this.ended = true;
-    this.haltedReason = "게임을 끝냈어요.";
+    this.haltedReason = QUIT_STATUS;
     this.stopThinking();
     this.clearTimers();
     for (const seat of [...this.held.keys()]) this.deliver(seat);

@@ -199,7 +199,12 @@ export const gostopKit: GostopKit = {
         value: `${score}점`,
       })),
     }),
-    describe: (action) => describeAction(action as Action),
+    // 엔진은 「그만두기」라고 적는다. 엔진 소스를 고치면 컴퓨터 세기 기록을 다시 재야 해서, 여기서 화면 단추·다른 게임과
+    // 같은 「그만하기」로 바꾼다
+    describe: (action) =>
+      (action as Action).type === "retire"
+        ? "그만하기"
+        : describeAction(action as Action),
     sortHand: (_state, cards) => sortCards(cards),
     explain: explainGostop,
   },

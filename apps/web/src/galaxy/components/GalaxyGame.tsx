@@ -31,6 +31,7 @@ import {
   MissionOverlay,
   type MissionProps,
 } from "@/components/tutorial/MissionOverlay";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { cn } from "@/lib/cn";
 import { useAutoClear } from "@/lib/use-auto-clear";
@@ -76,7 +77,7 @@ function resultText(
   view: GalaxyView,
   name: (seat: number) => string,
 ): string {
-  if (!result) return "게임을 끝냈어요.";
+  if (!result) return QUIT_STATUS;
   const mine = result.standings.find((s) => s.seat === view.mySeat);
   const rank = mine ? `${mine.rank}등` : "";
   switch (result.kind) {

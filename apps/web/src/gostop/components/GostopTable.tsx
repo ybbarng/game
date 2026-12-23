@@ -22,6 +22,7 @@ import { type Outcome, RoundOutcome } from "@/components/RoundOutcome";
 import { SeatPlateFrame } from "@/components/SeatPlate";
 import type { MissionProps } from "@/components/tutorial/MissionOverlay";
 import { botName } from "@/game/bot-names";
+import { QUIT_STATUS } from "@/game/quit-end";
 import type { ResultBanner as Banner } from "@/game/result-banner";
 import { useSettings } from "@/game/settings";
 import { playUiCue } from "@/game/ui-sound";
@@ -51,6 +52,7 @@ import {
   HwatuStage,
   HwatuVerifyLines,
 } from "@/hwatu/components/HwatuTable";
+import { HwatuTotals } from "@/hwatu/components/HwatuTotals";
 import {
   type PlateText,
   plateCardWidth,
@@ -370,7 +372,7 @@ export function GostopTable({
   const myPlay = d?.kind === "play" ? d : null;
   const levelName = GOSTOP_LEVELS.find((l) => l.value === level)?.label ?? "";
   const result = view.result;
-  const ended = view.phase !== "play" && result !== null;
+  const ended = view.phase !== "play";
 
   /** 행동을 보낸다. 받아들여지면 다음 장면이 올 때까지 화면을 잠그고, 고른 카드와 물음 창을 닫는다 */
   const send = (action: Parameters<typeof submit>[0]) => {
@@ -429,10 +431,11 @@ export function GostopTable({
     else if (d?.kind === "choose") status = "먹을 바닥 카드를 고르세요.";
     else if (d?.kind === "goStop") status = `${d.score}점! 고 또는 스톱`;
     else status = `${name(view.turn)} 차례…`;
-  } else if (result?.winner === me)
+  } else if (view.retired || !result) status = QUIT_STATUS;
+  else if (result.winner === me)
     status = result.kind === "chongtong" ? "총통으로 이겼어요!" : "이겼어요!";
-  else if (result?.winner === null) status = "나가리";
-  else status = `${name(result?.winner ?? 0)} 승리`;
+  else if (result.winner === null) status = "나가리";
+  else status = `${name(result.winner)} 승리`;
 
   // 판이 막 끝난 장면이면 가운데에 크게 띄운다(미션은 결과 창이 따로 있다).
   const endedNow = events.find((e) => e.type === "roundEnded");
@@ -447,13 +450,14 @@ export function GostopTable({
               : `${(endedNow.settlement.deltas[me] ?? 0) > 0 ? "+" : ""}${endedNow.settlement.deltas[me] ?? 0}점`,
         }
       : null;
-  const outcome: Outcome | null = !ended
-    ? null
-    : result?.winner === null
-      ? "draw"
-      : result?.winner === me
-        ? "win"
-        : "loss";
+  const outcome: Outcome | null =
+    !ended || !result || view.retired
+      ? null
+      : result.winner === null
+        ? "draw"
+        : result.winner === me
+          ? "win"
+          : "loss";
 
   const highlightMonth =
     d?.kind === "play" && selected ? monthOf(selected) : null;
@@ -470,7 +474,7 @@ export function GostopTable({
       outcome={outcome}
       status={notice ?? status}
       summary={
-        result
+        result && !view.retired
           ? `나 ${view.scores[me] ?? 0}점 · ${others.map((s) => `${name(s)} ${view.scores[s] ?? 0}점`).join(" · ")}`
           : undefined
       }
@@ -640,9 +644,9 @@ export function GostopTable({
       </HwatuBoard>
 
       {/* 판 끝 결과 상자(판이 낮으면 비는 손패 줄까지 넓힌다) */}
-      {ended && result && !bannerUp && (
+      {ended && !bannerUp && (
         <HwatuEndBox
-          rect={endBoxRect(layout, stage.height)}
+          rect={endBoxRect(layout, stage.height, view.retired)}
           main={
             <>
               {outcomeView}
@@ -651,12 +655,16 @@ export function GostopTable({
           }
           side={
             <>
-              <SettlementBox
-                s={result}
-                name={name}
-                players={n}
-                className="bg-black/60"
-              />
+              {view.retired || !result ? (
+                <HwatuTotals totals={view.scores} name={name} me={me} />
+              ) : (
+                <SettlementBox
+                  s={result}
+                  name={name}
+                  players={n}
+                  className="bg-black/60"
+                />
+              )}
               {online && <HwatuVerifyLines />}
             </>
           }
