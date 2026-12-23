@@ -17,12 +17,14 @@ import { GuestRoom } from "./guest-room";
 import type { IncidentNotice } from "./host-room";
 import { countsOpenedKeys, forgesOneSnapshot } from "./unopened-round-fixture";
 
-const BACK = "방장이 이미 끝났다고 한 판으로 되돌아갔어요.";
+const BACK = "방장이 끝났다고 했던 판을 다시 보냈어요.";
 
 interface Table {
   name: string;
   /** 마지막 턴 번호 */
   last: number;
+  /** 둘째 판 화면을 규칙에 맞게 지어낼 때 바꿀 것(하트의 넘기는 방향) */
+  second?: object;
   open(): Promise<{
     host: { transport: never; start(): Promise<unknown> };
     guest: { transport: never; match: unknown };
@@ -50,6 +52,7 @@ const TABLES: Table[] = [
   {
     name: "하트",
     last: 12,
+    second: { direction: "right" },
     async open() {
       const { host, guests, incidents } = await hearts.setup(1);
       return {
@@ -137,7 +140,7 @@ describe.each(TABLES)("$name 암호화방: 판이 끝나기 전의 열쇠", (tab
     const forged = forgesOneSnapshot(host, (view, events) =>
       events.some((e) => e.type === "trickWon")
         ? {
-            view: { ...view, roundNumber: 2 },
+            view: { ...view, roundNumber: 2, ...table.second },
             events: [{ type: "roundStarted", roundNumber: 2 }],
           }
         : null,

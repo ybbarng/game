@@ -22,6 +22,7 @@ import {
 import { FairDevice, type FairWire, type GroupName } from "./device";
 import { hideUnopenedSeat, revealSeatView } from "./host-table";
 import { type KeyRelease, KeyReleases } from "./key-release";
+import { KeyWait } from "./key-wait";
 import type { FairControl, FairQuery } from "./messages";
 import type { PartySnapshot } from "./protocol";
 import { type LateView, QuitViews } from "./quit-views";
@@ -57,6 +58,8 @@ export interface GuestSeatOptions {
   released?: readonly KeyRelease[];
   /** 방장 화면을 믿고 열쇠를 내기 직전: 새로고침에 대비해 남긴다 */
   onRelease?: () => void;
+  /** 다른 기기의 열쇠가 덜 와 멈췄다: 방장에게 놓친 것을 다시 청한다 */
+  onKeysMissing?: () => void;
   /** 시험 전용 난수원(`FairDeviceOptions.testRandom`). 제품은 넘기지 않는다 */
   testRandom?: SeededTestRandom;
   /** 제한 시간을 재는 시계. 시험은 ManualClock을 넣는다 */
@@ -101,6 +104,7 @@ export class FairGuestSeat {
   private readonly clock: Clock;
   /** 방장 화면을 믿고 낸 열쇠 */
   readonly releases: KeyReleases;
+  private readonly keyWait: KeyWait;
   /** 다시 연결해 받은 걸음별 사건. 뒤이어 오는 지금 화면과 맞춰 보고 처리한다 */
   private readonly past: { events: GameEvent[]; pub: PublicView }[] = [];
   /** 지금 화면을 기다리는 동안 온 방장 물음 */
@@ -136,6 +140,13 @@ export class FairGuestSeat {
       onIncident: options.onIncident,
       onRelease: (deal, all) => this.releases.add(deal, all),
     });
+    this.keyWait = new KeyWait({
+      clock: this.clock,
+      missing: () => this.coordinator.waitingFor(),
+      ask: options.onKeysMissing,
+    });
+    this.coordinator.keyWait = this.keyWait;
+    this.device.on("keys", () => this.keyWait.check());
     this.device.on("cards", () => this.flush());
     this.coordinator.onOpened((deal) => {
       const real = roundDealOf(this.coordinator, deal);
@@ -177,6 +188,7 @@ export class FairGuestSeat {
     for (const item of this.past.splice(0))
       this.coordinator.handle(item.events, item.pub, view);
     this.show(view, events, resync);
+    this.keyWait.check();
     for (const [id, query] of this.askedEarly.splice(0))
       this.onQuery(id, query);
   }
@@ -305,7 +317,11 @@ export class FairGuestSeat {
   }
 
   /** 다른 기기의 멘탈 포커 메시지. `from`은 연결 아이디로 확인한 자리 */
-  receive(message: FairWire | FairControl, from: number): void {
+  receive(
+    message: FairWire | FairControl,
+    from: number,
+    relayed = false,
+  ): void {
     // 판을 멈추면 게임을 진행시키는 메시지(판 기록·물음)만 받지 않는다. 섞은 덱·열쇠·증명은 끝까지 받는다
     // (누가 조작했는지 확인하는 데 쓴다).
     if (this.halted && (message.k === "log" || message.k === "query")) return;
@@ -314,7 +330,7 @@ export class FairGuestSeat {
       case "keys":
       case "sproof":
       case "cproof":
-        this.device.receive(message, from);
+        this.device.receive(message, from, relayed);
         break;
       case "query":
         if (from === 0) {

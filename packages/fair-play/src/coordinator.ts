@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type Kiruda,
   lastTrickIndex,
+  type Phase,
   type RuleSet,
   type Suit,
 } from "@game/mighty-engine";
@@ -13,6 +14,14 @@ import type { RoundDeal } from "./audit";
 import { cardText, redealOwners, slotOfToken, tokenDeal } from "./blind";
 import type { Clock } from "./clock";
 import type { FairDevice } from "./device";
+import {
+  EVENTS_AHEAD,
+  everyonePlayed,
+  type ScreenAt,
+  showsRound,
+  showsTrick,
+} from "./host-screen";
+import { type KeyWait, lackingPlays } from "./key-wait";
 import { RenegeWatch } from "./renege";
 import { reportShuffleTamper } from "./tamper";
 
@@ -54,25 +63,22 @@ export interface PublicView {
   goal: { kiruda: Kiruda } | null;
 }
 
-/**
- * 참가자가 열쇠를 어디까지 낼지 정하는 방장 화면(마지막에 받은 것). 사건은 게임 끝에 견주지 않지만 화면은 견주므로,
- * 사건이 화면보다 앞서면 따르지 않는다
- */
-export interface HostScreen {
-  roundNumber: number;
-  phase: string;
+/** 참가자가 열쇠를 어디까지 낼지 정하는 방장 화면(마지막에 받은 것, `host-screen.ts`) */
+export interface HostScreen extends ScreenAt<Phase> {
   players: readonly number[];
+  /** 고르고 공약하는 동안은 판의 첫 선, 당선한 뒤로는 당선자(엔진 `elect`) */
   beginner: number;
+  election: { log: readonly { seat: number }[] };
   declarer: number | null;
   dead: readonly number[];
   kittyCount: number;
   handCounts: readonly number[];
-  trickIndex: number;
 }
 
-/** 방장이 보낸 사건이 그때의 화면과 맞지 않는다 */
-export const EVENTS_AHEAD =
-  "방장이 화면과 맞지 않는 진행을 보냈어요(열쇠를 미리 받으려 했어요).";
+export { EVENTS_AHEAD };
+
+/** 카드를 내는 사람 수. 6·7마는 죽은 사람을 빼고 다섯이 남는다 */
+const PLAYING_SEATS = 5;
 
 export interface CoordinatorOptions {
   rules: RuleSet;
@@ -235,10 +241,7 @@ export class FairCoordinator {
     const { screen } = this;
     if (!screen) return true;
     if (event.type === "roundStarted")
-      return (
-        event.roundNumber === this.deal + 1 &&
-        event.roundNumber <= screen.roundNumber
-      );
+      return showsRound(screen, this.deal, event.roundNumber);
     if (screen.roundNumber > this.deal) return true;
     switch (event.type) {
       case "picked": {
@@ -260,10 +263,7 @@ export class FairCoordinator {
           view.players.every((seat) => !this.dead.includes(seat))
         );
       case "trickWon":
-        return (
-          event.trickIndex + 1 < lastTrickIndex(this.rules) ||
-          screen.trickIndex >= lastTrickIndex(this.rules)
-        );
+        return showsTrick(screen, event.trickIndex, lastTrickIndex(this.rules));
       default:
         return true;
     }
@@ -274,24 +274,32 @@ export class FairCoordinator {
    * (방장이 마지막 턴이라고 말만 해서는 내지 않는다). 아직이면 열쇠가 올 때마다 다시 본다
    */
   private revealLastTurn(): void {
-    if (!this.lastTurn || this.halted) return;
-    const { screen } = this;
-    if (
-      screen &&
-      screen.roundNumber === this.deal &&
-      screen.phase === "play" &&
-      !screen.players.every((seat) => this.playedBy(seat) >= this.trickIndex)
-    )
-      return;
+    if (!this.lastTurn || this.halted || this.lastTurnBlocked()) return;
     this.revealDeal(this.deal);
   }
 
-  /** 이 판에서 이 자리가 냈다고 열쇠로 확인한 서로 다른 카드 수 */
-  private playedBy(seat: number): number {
-    let count = 0;
-    for (const slot of this.playedSlots)
-      if (this.seatOwners.get(slot) === seat) count++;
-    return count;
+  /** 참가자: 마지막 턴이 시작했다는데 그 앞 턴까지 낸 카드의 열쇠가 덜 왔다 */
+  lastTurnBlocked(): boolean {
+    if (!this.lastTurn || !this.screen || this.revealedDeals.has(this.deal))
+      return false;
+    return !everyonePlayed(
+      [...this.playedSlots].map((slot) => this.seatOwners.get(slot) ?? -1),
+      Math.min(this.rules.playerCount, PLAYING_SEATS),
+      lastTrickIndex(this.rules),
+    );
+  }
+
+  /** 덜 온 열쇠를 기다리면 화면에 알린다(참가자 자리가 넣는다) */
+  keyWait?: KeyWait;
+
+  /** 참가자: 마지막 턴에서 열쇠를 기다리는 기기 */
+  waitingFor(): number[] {
+    if (this.halted || !this.lastTurnBlocked()) return [];
+    return lackingPlays(
+      this.device,
+      this.deal,
+      this.pendingPlays.map((p) => this.deviceOf(p.seat)),
+    );
   }
 
   private startDeal(deal: number): void {
@@ -332,11 +340,15 @@ export class FairCoordinator {
   /** 2마: 지금 보여 준 두 장(덱 맨 뒤부터)과 몇 번째 고르기인지 */
   private pick = { count: 0, faceUp: -1, faceDown: -1, seat: -1 };
 
-  /** 2마: 지금 고를 자리. 판의 선부터 번갈아 고른다. 참가자가 방장 화면으로 센다(지난 판이거나 방장이면 null) */
+  /**
+   * 2마: 지금 고를 자리. 판의 첫 선부터 번갈아 고른다. 참가자가 방장 화면으로 센다(지난 판이거나 방장이면 null). 화면의 선은
+   * 당선하면 당선자로 바뀌므로, 공약을 시작했으면 맨 먼저 공약한 사람이 첫 선이다
+   */
   private pickTurn(): number | null {
     const { screen } = this;
     if (screen?.roundNumber !== this.deal) return null;
-    return (screen.beginner + this.pick.count) % 2;
+    const first = screen.election.log[0]?.seat ?? screen.beginner;
+    return (first + this.pick.count) % 2;
   }
 
   /** 2마: 다음 두 장을 내놓고, 앞면 카드는 차례인 사람만 열게 한다 */

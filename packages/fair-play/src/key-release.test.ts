@@ -91,9 +91,7 @@ describe("방장 화면을 믿고 낸 열쇠의 기록", () => {
     const kept = new KeyReleases(undefined, () => {});
     expect(kept.receive(first)).toBeNull();
     kept.add(1, true);
-    expect(kept.receive(back)).toBe(
-      "방장이 이미 끝났다고 한 판으로 되돌아갔어요.",
-    );
+    expect(kept.receive(back)).toBe("방장이 끝났다고 했던 판을 다시 보냈어요.");
   });
 
   it("새로고침해도 남긴 기록으로 뒤로 간 화면을 짚고, 이미 낸 판을 안다", () => {

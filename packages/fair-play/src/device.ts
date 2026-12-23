@@ -206,6 +206,8 @@ interface DealCtx {
   commitments: Map<string, bigint>;
   /** 남이 공개한 열쇠의 증명(`${slot}:${기기}` → 그 열쇠를 낸 메시지). 카드가 안 열릴 때 누가 틀렸는지 본다 */
   proofs: Map<string, ProofRecord>;
+  /** 본인에게 직접 받지 못하고 방장이 전해 준 열쇠(`${slot}:${기기}`) */
+  told: Set<string>;
   /** 이미 탓한 자리(같은 자리를 두 번 알리지 않는다) */
   blamed: Set<number>;
   /** 섞는 단계마다 섞기 증명 진행 */
@@ -227,6 +229,8 @@ interface ProofRecord {
   round: number;
   keys: [number, bigint][];
   proof: KeyProof;
+  /** 방장이 전해 준 것이다 */
+  told: boolean;
   /** 확인한 결과(한 번만 계산한다) */
   checked?: Promise<boolean | null>;
 }
@@ -430,6 +434,7 @@ export class FairDevice {
       handed: new Map(),
       commitments: new Map(),
       proofs: new Map(),
+      told: new Set(),
       blamed: new Set(),
       shuffles: new Map(),
       deferredProofs: new Set(),
@@ -692,8 +697,41 @@ export class FairDevice {
     return cards;
   }
 
-  /** 다른 기기의 메시지. `from`은 부르는 쪽이 연결 아이디로 확인한 기기 번호 */
-  receive(message: FairWire, from: number): void {
+  /** 이 판의 열쇠를 아직 다 내지 않은 기기. 섞는 중이거나 없는 판이면 모든 기기 */
+  missingFrom(deal: number): number[] {
+    const ctx = this.deals.get(deal);
+    if (!ctx || !this.chainsDone(ctx)) return ctx ? [...ctx.devices] : [];
+    return ctx.devices.filter((d) =>
+      ctx.ledger.deck.some((_, slot) => !ctx.ledger.has(slot, d)),
+    );
+  }
+
+  /** 다른 기기가 모두 이 판의 열쇠를 다 냈다. 본인에게 직접 받은 것만 센다(방장이 전해 준 말로는 참이 되지 않는다) */
+  othersOpened(deal: number): boolean {
+    const told = this.deals.get(deal)?.told;
+    return (
+      told?.size === 0 &&
+      this.missingFrom(deal).every((device) => device === this.id)
+    );
+  }
+
+  /** 받은 사람이 연(제 열쇠를 낸) 자리인데 아직 열쇠를 내지 않은 다른 기기 */
+  lackingShown(deal: number): number[] {
+    const ctx = this.deals.get(deal);
+    if (!ctx) return [];
+    const shown = this.liveSlots(deal).filter((slot) =>
+      ctx.ledger.has(slot, ctx.owners.get(slot) ?? -1),
+    );
+    return ctx.devices.filter((d) =>
+      shown.some((slot) => !ctx.ledger.has(slot, d)),
+    );
+  }
+
+  /**
+   * 다른 기기의 메시지. `from`은 부르는 쪽이 연결 아이디로 확인한 기기 번호. `relayed`면 다시 연결하며 방장이 전해 준
+   * 지난 메시지라 `from`은 방장의 말이다
+   */
+  receive(message: FairWire, from: number, relayed = false): void {
     const ctx = this.deals.get(message.deal);
     if (message.k === "handover") {
       // 새로고침한 받는 사람이 그 판을 되살리기 전에 왔다. 준 사람은 내 연결이 바뀌면 다시 보내지 않으니 맡아 둔다.
@@ -703,7 +741,9 @@ export class FairDevice {
     }
     if (message.k === "keys") {
       if (message.from !== from) return;
-      void this.queue(() => this.onKeys(message, from));
+      // 방장이 제 열쇠를 다시 보낸 것은 방장이 직접 낸 것과 같다.
+      const told = relayed && from !== 0;
+      void this.queue(() => this.onKeys(message, from, told));
       return;
     }
     if (message.k === "sproof" || message.k === "cproof") {
@@ -958,13 +998,15 @@ export class FairDevice {
     this.openMine(ctx);
   }
 
+  /** `told`면 방장이 전해 준 것이라, 틀려도 `from`이 정말 그렇게 냈는지 모른다 */
   private onKeys(
     message: Extract<FairWire, { k: "keys" }>,
     from: number,
+    told: boolean,
   ): void {
     const ctx = this.deals.get(message.deal);
     if (!ctx) {
-      this.earlyKeys.push({ message, from });
+      this.earlyKeys.push({ message, from, told });
       return;
     }
     const slots: number[] = [];
@@ -978,24 +1020,31 @@ export class FairDevice {
         continue;
       }
       const known = ctx.ledger.keys.get(slot)?.get(of);
-      if (known !== undefined && known !== key) {
-        this.emit(
-          "problem",
-          ctx.id,
-          `자리 ${slot}에 앞서 낸 것과 다른 열쇠를 냈어요.`,
-          from,
-        );
+      const id = `${slot}:${of}`;
+      // 전해 들은 열쇠는 본인이 직접 낸 열쇠로 바꾼다.
+      const corrects = !told && ctx.told.has(id);
+      if (known !== undefined && known !== key && !corrects) {
+        // 이미 받은 열쇠가 있으면 방장이 전해 준 다른 열쇠는 쓰지 않는다. 그 사람이 정말 그렇게 냈는지도 모른다.
+        if (!told)
+          this.emit(
+            "problem",
+            ctx.id,
+            `자리 ${slot}에 앞서 낸 것과 다른 열쇠를 냈어요.`,
+            from,
+          );
         continue;
       }
       if (!ctx.ledger.keys.has(slot)) {
         // 아직 장부에 없는 자리(사슬이 덜 끝남): 자리를 미리 만들어 둔다.
-        this.pendingKeys.push({ deal: ctx.id, slot, from: of, key });
+        this.pendingKeys.push({ deal: ctx.id, slot, from: of, key, told });
         continue;
       }
+      if (!told) ctx.told.delete(id);
+      else if (known === undefined) ctx.told.add(id);
       ctx.ledger.publish(slot, of, key);
       slots.push(slot);
     }
-    this.recordMessage(ctx, message, from);
+    this.recordMessage(ctx, message, from, told);
     this.openMine(ctx);
     if (slots.length > 0) this.emit("keys", ctx.id, from, slots);
     this.checkOpen(ctx, slots);
@@ -1004,12 +1053,14 @@ export class FairDevice {
   private earlyKeys: {
     message: Extract<FairWire, { k: "keys" }>;
     from: number;
+    told: boolean;
   }[] = [];
   private pendingKeys: {
     deal: number;
     slot: number;
     from: number;
     key: bigint;
+    told?: boolean;
   }[] = [];
 
   /** 장부가 늘었거나 판이 시작되면 맡아 둔 열쇠를 다시 넣는다 */
@@ -1019,6 +1070,10 @@ export class FairDevice {
     );
     this.pendingKeys = this.pendingKeys.filter((p) => !waiting.includes(p));
     for (const p of waiting) {
+      const id = `${p.slot}:${p.from}`;
+      if (!p.told) ctx.told.delete(id);
+      else if (ctx.ledger.has(p.slot, p.from)) continue;
+      else ctx.told.add(id);
       ctx.ledger.publish(p.slot, p.from, p.key);
       this.emit("keys", ctx.id, p.from, [p.slot]);
     }
@@ -1028,7 +1083,7 @@ export class FairDevice {
     );
     const early = this.earlyKeys.filter((e) => e.message.deal === ctx.id);
     this.earlyKeys = this.earlyKeys.filter((e) => !early.includes(e));
-    for (const e of early) this.onKeys(e.message, e.from);
+    for (const e of early) this.onKeys(e.message, e.from, e.told);
   }
 
   /** 내 자리 중 다른 기기 열쇠가 모두 모인 것을 연다 */
@@ -1149,14 +1204,16 @@ export class FairDevice {
     keys: [number, bigint][],
     proof: KeyProof,
     round = this.roundOf(ctx, keys[0]?.[0] ?? -1),
+    told = false,
   ): void {
     if (round === null) return;
-    const rec: ProofRecord = { device, sender, round, keys, proof };
+    const rec: ProofRecord = { device, sender, round, keys, proof, told };
     for (const [slot] of keys) {
       const id = `${slot}:${device}`;
       // 넘겨받은 열쇠를 대신 공개한 것보다 그 열쇠 주인이 직접 낸 증명을 먼저 본다.
       const before = ctx.proofs.get(id);
-      if (before && before.sender === before.device) continue;
+      if (before && before.sender === before.device && (told || !before.told))
+        continue;
       ctx.proofs.set(id, rec);
     }
   }
@@ -1166,6 +1223,7 @@ export class FairDevice {
     ctx: DealCtx,
     message: Extract<FairWire, { k: "keys" }>,
     from: number,
+    told: boolean,
   ): void {
     if (!Array.isArray(message.proofs)) return;
     const of = typeof message.of === "number" ? message.of : from;
@@ -1178,7 +1236,7 @@ export class FairDevice {
           keys.push([slot, BigInt(`0x${hex}`)]);
         } catch {}
       }
-      if (keys.length > 0) this.record(ctx, of, from, keys, proof, round);
+      if (keys.length > 0) this.record(ctx, of, from, keys, proof, round, told);
     }
   }
 
@@ -1241,7 +1299,8 @@ export class FairDevice {
     for (const device of ctx.devices) {
       if (device === this.id) continue;
       const rec = ctx.proofs.get(`${slot}:${device}`);
-      if (!rec) continue;
+      // 방장이 전해 준 열쇠가 틀렸으면 방장이 바꿨는지 그 사람이 틀리게 냈는지 가릴 수 없다.
+      if (!rec || rec.told) continue;
       rec.checked ??= (async () => {
         const st = this.statement(ctx, rec.device, rec.round, rec.keys);
         return st ? verifyKeys(this.g, st, rec.proof) : null;

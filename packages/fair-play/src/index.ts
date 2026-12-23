@@ -10,6 +10,7 @@ export * from "./hearts-table";
 export * from "./host-table";
 export * from "./hwatu-table";
 export * from "./key-release";
+export * from "./key-wait";
 export * from "./messages";
 export * from "./nothing-opened";
 export * from "./onecard-host";
