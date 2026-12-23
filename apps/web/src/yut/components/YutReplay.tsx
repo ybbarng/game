@@ -6,13 +6,14 @@ import {
   viewOf,
   type YutState,
 } from "@game/yut-engine";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { explainYut, yutKit } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { yutKit } from "../kit";
 import { sceneOf } from "../scene";
 import { type ReplayCue, replayCue } from "../toss/plan";
 import { PendingChips, SeatRing, SideTray, sideLabel, useSplit } from "./parts";
@@ -50,8 +51,6 @@ export function YutReplay({
   const [playing, setPlaying] = useState(false);
   const state = states[index] as YutState;
   const next = archive.log[index] ?? null;
-  const nameRef = useRef(name);
-  nameRef.current = name;
   /** 한 걸음 앞으로(끝이면 그대로) */
   const step = useCallback(
     () =>
@@ -109,30 +108,10 @@ export function YutReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [step]);
 
-  // 고수 계산이 조금 걸려 그린 뒤에 한다(어느 걸음의 해설인지 함께 둔다).
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainYut>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainYut(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(yutKit, { state, next, after, index }, name)?.commentary ??
+    null;
 
   const split = useSplit();
   const view = viewOf(state, archive.seat);

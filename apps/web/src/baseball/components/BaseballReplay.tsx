@@ -1,13 +1,14 @@
 "use client";
 
 import type { BaseballState } from "@game/baseball-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { GameArchive } from "@/review/archive";
 import { VERDICT_LABEL } from "@/review/commentary";
 import { replayArchive } from "@/review/replay";
 
-import { baseballKit, explainBaseball } from "../kit";
+import { useStepReview } from "@/review/use-step-review";
+import { baseballKit } from "../kit";
 import { GuessLog, NumberBoxes } from "./parts";
 
 /** 자동 재생에서 한 걸음 사이 시간 */
@@ -36,8 +37,6 @@ export function BaseballReplay({
   const state = states[index] as BaseballState;
   const next = archive.log[index] ?? null;
   const go = (i: number) => setIndex(Math.max(0, Math.min(last, i)));
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   /** 판 번호 → 자리마다 공개한 비밀(공개하지 않았으면 없음) */
   const secrets = useMemo(() => {
@@ -69,30 +68,10 @@ export function BaseballReplay({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  // 고수 계산이 조금 걸려 그린 뒤에 한다(어느 걸음의 해설인지 함께 둔다).
-  const [explained, setExplained] = useState<{
-    index: number;
-    commentary: ReturnType<typeof explainBaseball>;
-  } | null>(null);
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(
-      () =>
-        setExplained({
-          index,
-          commentary: explainBaseball(
-            state,
-            next,
-            states[index + 1] ?? null,
-            index,
-            nameRef.current,
-          ),
-        }),
-      30,
-    );
-    return () => clearTimeout(timer);
-  }, [state, next, states, index]);
-  const commentary = explained?.index === index ? explained.commentary : null;
+  const after = states[index + 1] ?? null;
+  const commentary =
+    useStepReview(baseballKit, { state, next, after, index }, name)
+      ?.commentary ?? null;
 
   const digits = state.rules.digits;
   const roundSecrets = secrets.get(state.roundNumber) ?? [null, null];
