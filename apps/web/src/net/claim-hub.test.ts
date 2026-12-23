@@ -439,11 +439,9 @@ describe("ClaimHub", () => {
       ).toEqual([]);
     });
 
-    it("외침이 가는 길이 막히면 외친 사람은 이의하지 않는다", () => {
+    it("외침이 가는 길이 막히면 외친 사람도 지켜본 사람도 이의하지 않는다", () => {
       expect(
-        stalled("g1", (from, to) => from === "g1" && to === "host").filter(
-          (o) => o.startsWith("g1:"),
-        ),
+        stalled("g1", (from, to) => from === "g1" && to === "host"),
       ).toEqual([]);
     });
   });
@@ -577,6 +575,57 @@ describe("ClaimHub", () => {
       t.clock.advance(200);
       t.g1.beforeAct("host", 3);
       expect(pings).toHaveLength(1);
+    });
+
+    /** 철수의 첫 외침이 방장에게만 가지 않는다 */
+    const lost = () => {
+      const t = setup();
+      const wire = t.raws.g1 as Transport;
+      const send = wire.send.bind(wire);
+      let first = true;
+      wire.send = (m, to) => {
+        const missed = first && (m as { kind?: string }).kind === "claim";
+        if (missed) first = false;
+        send(m, missed ? "g2" : to);
+      };
+      return { ...t, send };
+    };
+    const held = (claimId: string) => ({
+      v: 1,
+      kind: "claim-held",
+      game: "buttons",
+      claimId,
+    });
+
+    it("방장에게 가지 못한 외침은, 다시 이어진 뒤 핑의 답이 와도 받은 것으로 알리지 않는다", () => {
+      const t = lost();
+      t.g1.claim({ button: targetOf(0) });
+      t.g1.hostLost();
+      t.g1.hostBack();
+      // 다시 이어진 뒤 다른 외침을 내며 보낸 핑에 방장이 답한다
+      t.g1.observe(0);
+      t.g1.claim({ button: targetOf(0) });
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
+    });
+
+    it("외친 사람이 방장이 받았다고 하면 지켜본 사람은 그 말을 믿는다", () => {
+      const t = lost();
+      // 외친 기기는 닫아, 거짓말하는 메시지만 나가게 한다
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.send(held(claim?.claimId ?? ""));
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([omitted("g2")]);
+    });
+
+    it("외친 사람이 아닌 사람이 받았다고 하면 믿지 않는다", () => {
+      const t = lost();
+      const claim = t.g1.claim({ button: targetOf(0) });
+      t.g1.close();
+      t.raws.host?.send(held(claim?.claimId ?? ""));
+      t.clock.advance(20_000);
+      expect(t.objections).toEqual([]);
     });
   });
 

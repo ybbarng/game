@@ -82,7 +82,15 @@ export interface ClaimPing {
   ordered?: true;
 }
 
-export type ClaimWire = ClaimMessage | ClaimsResolved | ClaimPing;
+/** 청구를 낸 사람이 다른 참가자에게: 방장이 내 청구를 받은 것을 알았다. 옛 화면은 모르는 `kind`라 버린다 */
+export interface ClaimHeld {
+  v: 1;
+  kind: "claim-held";
+  game: string;
+  claimId: string;
+}
+
+export type ClaimWire = ClaimMessage | ClaimsResolved | ClaimPing | ClaimHeld;
 
 /** 판정 규칙 값. 게임마다 `KitClaims.rules`로 바꾼다 */
 export interface ClaimRules {
@@ -231,7 +239,8 @@ export function isClaimWire(value: unknown): value is ClaimWire {
     (m.kind === "claim" ||
       m.kind === "claims-resolved" ||
       m.kind === "claim-ping" ||
-      m.kind === "claim-pong")
+      m.kind === "claim-pong" ||
+      m.kind === "claim-held")
   );
 }
 

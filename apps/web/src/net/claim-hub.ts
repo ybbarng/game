@@ -3,6 +3,7 @@ import type { Clock } from "@game/fair-play";
 import type { KitClaims } from "@/game/kit";
 import {
   CLAIM_RULES,
+  type ClaimHeld,
   type ClaimMessage,
   type ClaimPing,
   type ClaimRules,
@@ -144,7 +145,7 @@ interface Received {
   at: number;
   /** 내 청구: 청구 바로 뒤에 보낸 핑의 번호. 이 핑이나 그 뒤 핑에 답했으면 방장은 청구도 받았다. 남의 청구는 null */
   ping: number | null;
-  /** 방장이 청구를 받은 것을 안 시각 */
+  /** 방장이 청구를 받은 것을 안 시각. 남의 청구는 낸 사람이 알려 준다(`ClaimHeld`) */
   heldAt: number | null;
   /** 발표했어야 할 때가 지난 뒤에 방장이 답했다. `board`는 그때 방장의 판 번호(답에 없으면 null) */
   overdue: { board: number | null } | null;
@@ -390,17 +391,37 @@ export class ClaimHub<View = unknown> {
       }
       if (entry.ping === null) continue;
       if (entry.heldAt === null) {
-        if (n < entry.ping) continue;
-        entry.heldAt = this.options.clock.now();
-        this.options.clock.after(this.dueMs, () => {
-          if (!this.closed && this.received.get(entry.claim.claimId) === entry)
-            this.ping();
-        });
+        // 끊긴 때에 걸친 청구는 가지 못했을 수 있다: 다시 이어진 뒤의 답은 청구를 받았다는 뜻이 아니다.
+        if (n < entry.ping || entry.excused) continue;
+        const { claimId } = entry.claim;
+        this.options.transport.send({
+          v: 1,
+          kind: "claim-held",
+          game: this.options.game,
+          claimId,
+        } satisfies ClaimHeld);
+        this.held(entry, () => this.ping());
       } else if (sent >= entry.heldAt + this.dueMs) {
         entry.overdue ??= { board };
         if (entry.waiting) this.probe(entry, true);
       }
     }
+  }
+
+  /** 참가자: 방장이 이 청구를 받은 것을 알았다. 발표했어야 할 때가 지나도 발표가 없으면 `overdue`를 부른다 */
+  private held(entry: Received, overdue: () => void): void {
+    entry.heldAt = this.options.clock.now();
+    this.options.clock.after(this.dueMs, () => {
+      if (!this.closed && this.received.get(entry.claim.claimId) === entry)
+        overdue();
+    });
+  }
+
+  /** 참가자: 유예도 지났고, 방장이 이 남의 청구를 받아 발표했어야 할 때도 지났으면 방장에게 묻는다 */
+  private probeOther(entry: Received): void {
+    if (!entry.waiting || entry.probe || entry.heldAt === null) return;
+    if (this.options.clock.now() >= entry.heldAt + this.dueMs)
+      this.probe(entry, false);
   }
 
   /**
@@ -756,6 +777,15 @@ export class ClaimHub<View = unknown> {
       this.rtts.set(from, list);
       return;
     }
+    if (kind === "claim-held") {
+      const m = message as { game?: unknown; claimId?: unknown };
+      if (m.game !== this.options.game) return;
+      const entry = this.received.get(m.claimId as string);
+      // 낸 사람의 말만, 청구마다 한 번 받는다.
+      if (entry?.claim.seat !== sender || entry.heldAt !== null) return;
+      this.held(entry, () => this.probeOther(entry));
+      return;
+    }
     if (kind === "claim") {
       const claim = parseClaim(message, this.options.game, this.isBody);
       // 남의 자리를 사칭한 청구는 버린다(모든 기기가 같은 연결-자리 표로 본다).
@@ -826,7 +856,7 @@ export class ClaimHub<View = unknown> {
       else if (entry.overdue) this.omitted(entry);
       else {
         entry.waiting = true;
-        if (from !== null) this.probe(entry, false);
+        if (from !== null) this.probeOther(entry);
       }
     });
     this.received.set(claim.claimId, entry);
