@@ -58,7 +58,10 @@ function plateSize(
   };
 }
 
-/** 바닥 카드 두 줄과 판 아래 두 줄 글이 겹치지 않는 판 높이 */
+/**
+ * 바닥 높이의 목표. 이보다 낮으면 양옆 자리 판을 올려 바닥을 넓힌다. 다 올려도 이보다 낮을 수 있어, 바닥·더미 카드
+ * 크기와 `pilesBeside`가 남은 높이에 맞춘다
+ */
 const MIN_FLOOR_H = 180;
 
 /** 가운데 판에서 카드를 놓을 수 있는 높이(위 여백과 아래 두 줄 글을 뺀 것, `HwatuBoard`) */
@@ -66,10 +69,10 @@ const boardRoom = (center: Rect) => center.h - 56;
 
 /**
  * 더미 아래에 고를 카드를 쌓을 높이가 없으면 참. 남은 장수를 더미 위에 적고, 고를 카드는 더미 옆에 놓는다(`HwatuPiles`).
- * 쌓는 높이는 카드 둘과 남은 장수 줄·카드 이름 줄·둘 사이 틈, 고스톱의 뻑 줄이다
+ * 쌓는 높이는 카드 둘과 남은 장수 줄·카드 이름 줄·둘 사이 틈, 고스톱의 뻑 두 줄이다
  */
 export const pilesBeside = (layout: HwatuLayout): boolean =>
-  2 * cardHeight(HWATU_SHAPE, layout.deck) + 64 > boardRoom(layout.center);
+  2 * cardHeight(HWATU_SHAPE, layout.deck) + 79 > boardRoom(layout.center);
 
 /**
  * 화투 둘러앉은 판(docs/05 4.11, `computeLayout`의 `board: "floor"`). 다른 사람은 판 위 끝(넷 넘으면 양옆도)
@@ -107,6 +110,7 @@ export function hwatuLayout(
   const layout = computeLayout({
     ...input,
     fanHeight: fanH,
+    // 나이롱뽕은 가운데에 더미와 버린 패 한 더미만 놓아 낮은 바닥에도 든다
     ...(compact ? {} : { minFloorH: MIN_FLOOR_H }),
   });
 

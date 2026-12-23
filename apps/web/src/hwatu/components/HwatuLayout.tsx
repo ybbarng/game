@@ -129,7 +129,9 @@ export function HwatuFloor({
     <section
       aria-label="바닥"
       data-flip-zone="floor"
-      className="flex flex-wrap items-start justify-center gap-2"
+      className="flex flex-wrap items-start justify-center"
+      // 눕힌 휴대폰의 작은 카드는 묶음 사이도 좁혀야 열두 묶음이 한 줄에 든다
+      style={{ gap: Math.max(4, Math.min(8, width * 0.1)) }}
     >
       {groups.length === 0 && (
         <p className="py-6 text-sm text-white/50">바닥이 비었어요.</p>
@@ -178,7 +180,7 @@ export function HwatuPiles({
   count: number;
   /** `flip`은 더미에서 날아와 이 자리에 앉는 연출의 이름(`HwatuCardView`) */
   pending?: { id: string; label: string; flip?: string } | null | undefined;
-  /** 더미 아래 한 줄(고스톱의 뻑) */
+  /** 더미 아래 글(고스톱의 뻑). 두 줄까지만 자리가 있다(`pilesBeside`) */
   note?: ReactNode;
   /** 나눠 주는 연출 동안 자리만 지킨다 */
   hidden?: boolean;
@@ -244,9 +246,11 @@ export function HwatuDeck({
         className={cn(
           "tabular-nums",
           countOnCard
-            ? "absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 text-center text-[10px] text-white leading-3.5"
+            ? "absolute inset-x-0 bottom-0 whitespace-nowrap rounded-b-md bg-black/75 text-center text-white leading-3.5"
             : "text-white/70 text-xs",
         )}
+        // 폭 24px 카드에서도 「20장」 옆이 15% 넘게 남는다
+        style={countOnCard ? { fontSize: width < 27 ? 9 : 10 } : undefined}
       >
         {count}장
       </span>

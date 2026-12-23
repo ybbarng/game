@@ -59,6 +59,7 @@ import {
   plateInset,
   platePlan,
   REVEALED,
+  textWidth,
 } from "@/hwatu/plate-plan";
 import { useSentLock } from "@/hwatu/sent-lock";
 import {
@@ -66,6 +67,7 @@ import {
   type HwatuLayout,
   handStepFor,
   hwatuLayout,
+  pilesBeside,
 } from "@/hwatu/table-layout";
 import type { Rect } from "@/layout/compute-layout";
 import { useStageSize } from "@/layout/stage-size";
@@ -466,6 +468,15 @@ export function GostopTable({
   const pendingFlip =
     view.pending && d?.kind === "choose" && view.pending.flipped;
   const last = lastStepText(events, name);
+  const ppuk = view.stacks.map(
+    (x, i) =>
+      `${i === 0 ? "뻑: " : ""}${MONTH_NAMES[x.month]}${x.owner === null ? "" : `(${name(x.owner)})`}`,
+  );
+  // 더미 아래에는 짧은 두 줄까지만 든다. 넘치거나 판이 낮으면 판 아래 글 앞에 적는다
+  const ppukUnderDeck =
+    !pilesBeside(layout) &&
+    ppuk.length <= 2 &&
+    ppuk.every((text) => textWidth(text, 10) <= 96);
   const threshold = goThreshold(view.rules);
   const { center, hud } = layout;
 
@@ -584,7 +595,9 @@ export function GostopTable({
                 data-last-step
                 className="max-w-full truncate text-[11px] text-white/65"
               >
-                {last ?? ""}
+                {[ppukUnderDeck ? "" : ppuk.join(", "), last ?? ""]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
               {outcomeView}
             </>
@@ -606,15 +619,17 @@ export function GostopTable({
               : null
           }
           note={
-            view.stacks.length > 0 && (
-              <p className="max-w-24 text-center text-[10px] text-white/60">
-                뻑:{" "}
-                {view.stacks
-                  .map(
-                    (x) =>
-                      `${MONTH_NAMES[x.month]}${x.owner === null ? "" : `(${name(x.owner)})`}`,
-                  )
-                  .join(", ")}
+            ppukUnderDeck &&
+            ppuk.length > 0 && (
+              <p
+                data-ppuk
+                className="whitespace-nowrap text-center text-[10px] text-white/60 leading-[15px]"
+              >
+                {ppuk.map((text) => (
+                  <span key={text} className="block">
+                    {text}
+                  </span>
+                ))}
               </p>
             )
           }
