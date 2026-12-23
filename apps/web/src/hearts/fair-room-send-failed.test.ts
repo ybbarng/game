@@ -5,7 +5,7 @@ import type { PlayerView } from "@game/hearts-engine";
 import { describe, expect, it } from "vitest";
 
 import type { AuditResult } from "@/net/guest-room";
-import { startRematch } from "@/net/start-rematch-fixture";
+import { recommitted, startRematch } from "@/net/start-rematch-fixture";
 import { WireNetwork } from "@/net/wire-network";
 import { setup, until } from "./fair-room-fixture";
 
@@ -113,6 +113,7 @@ describe("한 사람에게만 보내지 못했을 때", () => {
     t.host.abandon();
     await until(() => held.count() > 0, 10_000);
     const { next } = await startRematch(t.host);
+    await until(() => recommitted(t.host, 1), 10_000);
     t.clock.advance(30_001);
     await until(() => t.host.lobby().seats[2]?.kind === "bot", 10_000);
     held.fail();
