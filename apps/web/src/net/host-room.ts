@@ -522,6 +522,7 @@ export class HostRoom<
         );
     }
     this.subscribeGuests(match);
+    this.watchEnd(match);
     this.watchClaims(match);
     match.refresh();
     // 멘탈 포커 판에서 돌아오지 않는 사람이 있으면 전처럼 투표로 끝낼 수 있게 한다.
@@ -545,14 +546,25 @@ export class HostRoom<
             guest.peerId,
           );
       });
-    // 판 끝 기록은 그 걸음의 화면을 모든 자리에 보낸 뒤에 공개한다. 자리 하나의 화면을 보내다 공개하면 뒤 자리는 마지막
-    // 화면보다 기록을 먼저 받아, 다시 계산한 결과가 제 화면과 다르다며 정직한 방장을 의심한다. 암호화방에서 방장 화면은
-    // 카드를 열 때까지 미뤄질 수 있어 엔진 상태로 본다
-    match.onApplied(() => {
-      if (this.match !== match) return;
-      if (this.kit.isOver(this.kit.viewOf(match.rawState(), match.seat)))
-        void this.sendAudit();
-    });
+  }
+
+  /**
+   * 게임이 끝나면 그 걸음의 화면을 모든 자리에 보낸 뒤에 판 끝 기록을 공개한다. 자리 하나의 화면을 보내다 공개하면 뒤 자리는
+   * 마지막 화면보다 기록을 먼저 받아, 다시 계산한 결과가 제 화면과 다르다며 정직한 방장을 의심한다
+   */
+  private watchEnd(
+    match: LocalMatch<Rules, State, View, ActionT, Event, Extra>,
+  ): void {
+    match.onApplied(() => this.auditIfOver(match));
+  }
+
+  /** 끝난 게임이면 판 끝 기록을 공개한다. 암호화방에서 방장 화면은 카드를 열 때까지 미뤄질 수 있어 엔진 상태로 본다 */
+  private auditIfOver(
+    match: LocalMatch<Rules, State, View, ActionT, Event, Extra>,
+  ): void {
+    if (this.match !== match) return;
+    if (this.kit.isOver(this.kit.viewOf(match.rawState(), match.seat)))
+      void this.sendAudit();
   }
 
   /**
@@ -1118,6 +1130,7 @@ export class HostRoom<
     }
     const startEvents = this.kit.startEvents(match.viewFor(0));
     this.subscribeGuests(match);
+    this.watchEnd(match);
     this.watchClaims(match);
     // 시작하는 사이 끊겨 아직 돌아오지 않은 사람
     if (!this.fair)
@@ -1136,8 +1149,8 @@ export class HostRoom<
           guest.peerId,
         );
     }
-    // 첫 판이 바로 끝나 게임도 끝났으면(화투 한 판짜리 총통) 뒤따르는 화면이 없어 구독에서 판 끝 기록을 보내지 못한다.
-    if (this.fair && this.kit.isOver(match.viewFor(0))) void this.sendAudit();
+    // 첫 판이 바로 끝나 게임도 끝났으면(화투 한 판짜리 총통) 뒤따르는 걸음이 없다. 첫 화면을 모두 보냈으니 여기서 공개한다.
+    this.auditIfOver(match);
     this.broadcastLobby();
     this.persist();
     return match;
