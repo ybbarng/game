@@ -232,7 +232,7 @@ const planLine = (kiruda: Kiruda) =>
 function questionOf(asked: BidAsked): string {
   switch (asked.kind) {
     case "room": {
-      const bid = `공약이 **${asked.goal}**이에요.`;
+      const bid = `공약이 ${copula(`**${asked.goal}**`)}.`;
       return asked.side === "max"
         ? `${bid} **야당이 몇 장까지** 가져가도 여당이 이길까요?`
         : `${bid} **야당이 적어도 몇 장**을 가져가야 야당이 이길까요?`;
@@ -246,7 +246,7 @@ function questionOf(asked: BidAsked): string {
     case "beat": {
       const left =
         asked.kiruda !== "NT" && suitOf(asked.card) !== asked.kiruda
-          ? ` 내 패에 없는 기루다는 ${sheets(beatersOf(asked.hand, asked.kiruda, asked.card).ruffs.length)}이에요.`
+          ? ` 내 패에 없는 기루다는 ${copula(sheets(beatersOf(asked.hand, asked.kiruda, asked.card).ruffs.length))}.`
           : "";
       return `${planLine(asked.kiruda)}${left} 내가 둘째 턴에 선으로 ${obj(cardLabel(asked.card))} 낸다면, 내 패에 없는 카드 가운데 **${obj(cardLabel(asked.card))} 이길 수 있는 카드**는 모두 몇 장일까요?`;
     }
@@ -288,8 +288,8 @@ export function countLine(h: readonly Card[], kiruda: Kiruda, card: Card) {
   const all = beaterCards(beaters).length;
   if (all === 0) return "이길 수 있는 카드가 남아 있지 않아요.";
   return parts.length === 1
-    ? `이길 수 있는 카드는 ${parts[0]}이에요.`
-    : `${parts.join(", ")}이라 모두 ${sheets(all)}이에요.`;
+    ? `이길 수 있는 카드는 ${copula(parts[0] as string)}.`
+    : `${parts.join(", ")}이라 모두 ${copula(sheets(all))}.`;
 }
 
 function explainOf(asked: BidAsked): string {
@@ -298,8 +298,8 @@ function explainOf(asked: BidAsked): string {
       const spare = 20 - asked.goal;
       const base = `점수 카드는 모두 20장이에요. 여당은 공약과 같은 ${sheets(asked.goal)}만 가져와도 이기니, 야당이 20 − ${asked.goal} = ${sheets(spare)}까지 가져가도 여당이 이겨요.`;
       return asked.side === "max"
-        ? `${base} 야당이 ${sheets(spare + 1)}을 가져가면 여당은 ${sheets(asked.goal - 1)}이라 져요.`
-        : `${base} 야당이 이기려면 한 장 더 많은 ${sheets(spare + 1)}을 가져가야 해요.`;
+        ? `${base} 야당이 ${obj(sheets(spare + 1))} 가져가면 여당은 ${sheets(asked.goal - 1)}이라 져요.`
+        : `${base} 야당이 이기려면 한 장 더 많은 ${obj(sheets(spare + 1))} 가져가야 해요.`;
     }
     case "strong":
       return `기루다가 ♠면 마이티는 ◆A예요. ♠A는 마이티가 아니라 가장 높은 기루다예요. 그래서 내 패의 마이티와 조커는 ${copula(bidAnswer(asked))}.`;
@@ -357,7 +357,7 @@ function explainOf(asked: BidAsked): string {
         .map((c) => (c === "JK" ? "조커" : `마이티인 ${cardLabel(c)}`));
       const count = kirudaCount(BID_RULES, h, kiruda);
       const ace = ofSuit(h, kiruda).find((c) => c.endsWith("A"));
-      return `기루다 ${topic(s)} ${sheets(count)}이고, 센 카드는 ${strong.join("·")} ${sheets(strongCount(BID_RULES, h, kiruda))}이에요.${ace ? ` ${topic(cardLabel(ace))} 기루다 장수에 이미 들어 있으니 센 카드로 또 세지 않아요.` : ""}`;
+      return `기루다 ${topic(s)} ${sheets(count)}이고, 센 카드는 ${strong.join("·")} ${copula(sheets(strongCount(BID_RULES, h, kiruda)))}.${ace ? ` ${topic(cardLabel(ace))} 기루다 장수에 이미 들어 있으니 센 카드로 또 세지 않아요.` : ""}`;
     }
   }
 }
@@ -556,7 +556,7 @@ const pages: Record<string, () => Explain[]> = {
         "**무늬 고르기**: 장수가 가장 많은 무늬를 고르고, 그때 마이티가 무엇인지 확인해요.",
         "**세기**: 높은 카드마다 이길 수 있는 카드가 몇 장 남았는지, 간 칠 자리가 있는지 봐요.",
         "**어림하기**: 기루다 장수와 센 카드 장수로 표의 칸을 찾고, 범위 안에서 패가 좋으면 큰 쪽, 나쁘면 작은 쪽을 불러요.",
-        `남이 먼저 범위보다 큰 숫자를 불렀으면 포기하는 것도 좋은 수예요. 예를 들어 ${plainGoal({ kiruda: "S", score: 18 })}을 누가 불렀는데 내 범위가 16까지라면 포기해요.`,
+        `남이 먼저 범위보다 큰 숫자를 불렀으면 포기하는 것도 좋은 수예요. 예를 들어 ${obj(plainGoal({ kiruda: "S", score: 18 }))} 누가 불렀는데 내 범위가 16까지라면 포기해요.`,
         "당선된 뒤에 공약을 더 올릴지는 뒤에 나오는 「공약 높이기」 단원에서 돈으로 셈해 봐요.",
       ],
     },
