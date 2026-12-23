@@ -411,6 +411,13 @@ export function simulateCardTable(options: {
         spec.roundOver(dry.state) &&
         !ctx.allRevealed
       ) {
+        // 정직한 방장이 열쇠를 모두 달라고 하는 때다. 참가자가 거절하거나 게임 끝에 짚으면 안 된다.
+        const { view: shown, state: real } = spec.revealBeforeEnd;
+        for (const s of seats)
+          if (!shown(spec.viewOf(current, s)))
+            fail(`${s}번 자리가 아직 판이 끝날 수 없다고 본다`, out);
+        if (!real(swapTokens(current, asCards(ctx.cards)).value))
+          fail("다시 계산하면 아직 판이 끝날 수 없다고 본다", out);
         ctx.allRevealed = true;
         for (const slot of ctx.cards.keys())
           if (ctx.audience.get(slot) !== PUBLIC)

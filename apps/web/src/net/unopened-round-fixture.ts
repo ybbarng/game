@@ -129,6 +129,49 @@ export function delaysOpeningKeys(guest: {
   };
 }
 
+/** 이 참가자가 판의 열쇠를 모두 낸 횟수(`audit` 열쇠 메시지) */
+export function countsOpenedKeys(guest: {
+  transport: { send(message: unknown, to?: string): void };
+}): () => number {
+  const { transport } = guest;
+  const send = transport.send.bind(transport);
+  let count = 0;
+  transport.send = (message, to) => {
+    const m = message as { k?: unknown; reason?: unknown };
+    if (m.k === "keys" && m.reason === "audit") count++;
+    send(message, to);
+  };
+  return () => count;
+}
+
+/**
+ * 고친 방장 기기: 참가자에게 가는 다음 화면 메시지를 `rewrite`로 한 번 바꾼다(화면과 사건 모두). null이면 그대로 보내고
+ * 다음 화면을 기다린다. `done`은 바꿔 보냈는지
+ */
+export function forgesOneSnapshot(
+  host: { transport: { send(message: unknown, to?: string): void } },
+  rewrite: (
+    view: Record<string, unknown>,
+    events: readonly { type: string }[],
+  ) => { view: object; events: readonly object[] } | null,
+): { done(): boolean } {
+  const { transport } = host;
+  const send = transport.send.bind(transport);
+  let done = false;
+  transport.send = (message, to) => {
+    const m = message as {
+      t?: unknown;
+      view: Record<string, unknown>;
+      events: { type: string }[];
+    };
+    const forged =
+      !done && m.t === "snapshot" ? rewrite(m.view, m.events) : null;
+    if (forged) done = true;
+    send(forged ? { ...m, ...forged } : message, to);
+  };
+  return { done: () => done };
+}
+
 /**
  * 참가자가 보내는 것 가운데 `when`에 맞는 것이 사라진다(끊기는 순간 보낸 것과 같다). `back`을 부르면 그 뒤로는 모두 닿는다.
  * `count`는 사라진 수
