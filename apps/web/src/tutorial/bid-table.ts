@@ -7,7 +7,7 @@ import { LENGTH_ROWS, type LengthRow } from "./bid-cells";
 // 화면 시험(Playwright, Node ESM)도 이 파일을 불러 써서 JSON 불러오기 표시를 단다
 import A from "./bid-cells-a.json" with { type: "json" };
 import B from "./bid-cells-b.json" with { type: "json" };
-import { BID_RULES, CELL_COLUMNS, ROW_LABELS, sheets } from "./bid-count-quiz";
+import { BID_RULES, CELL_COLUMNS, ROW_LABELS } from "./bid-count-quiz";
 import type { StepTable } from "./types";
 
 type Points = readonly number[];
@@ -111,7 +111,8 @@ const table = (
   rows: CELLS.map((row, i) => [ROW_LABELS[i] as string, ...row.map(text)]),
 });
 
-export const averageText = (cell: BidCell) => sheets(+cell.average.toFixed(1));
+/** 한 표 안에서 자리가 같게 「14.0장」도 소수 첫째 자리까지 적는다 */
+export const averageText = (cell: BidCell) => `${cell.average.toFixed(1)}장`;
 
 export const averageTable = () =>
   table("여당 득점의 평균(공약 13, 가장 많은 무늬가 기루다)", averageText);

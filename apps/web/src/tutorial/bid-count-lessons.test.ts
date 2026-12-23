@@ -804,7 +804,7 @@ describe("표를 풀어 쓴 글", () => {
       cells.map(({ groups: [a, b] }) => {
         const n = [...a, ...b].reduce((x, y) => x + y, 0);
         const sum = [...a, ...b].reduce((s, c, i) => s + c * (i % 21), 0);
-        return `${Math.round((sum / n) * 10) / 10}장`;
+        return `${(sum / n).toFixed(1)}장`;
       }),
     );
   });
