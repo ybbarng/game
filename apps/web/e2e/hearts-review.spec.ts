@@ -8,9 +8,44 @@ import {
   WINDOWS_RULES,
 } from "@game/hearts-engine";
 
+import { suitText } from "../src/game/suit-style";
 import { HEARTS_LESSONS } from "../src/hearts/tutorial";
-import { expect, test } from "./test";
+import { BID_VALUE_LESSON_ID } from "../src/tutorial/bid-value-lessons";
+import { LESSONS } from "../src/tutorial/lessons";
+import { expect, type Locator, type Page, test } from "./test";
 import { brokenWords, tableSpills } from "./word-wrap";
+
+/** 표의 줄마다 이웃한 두 칸의 글자 사이가 가장 좁은 곳(px) */
+const narrowestGap = (table: Locator) =>
+  table.evaluate((el) => {
+    const gaps: number[] = [];
+    for (const row of el.querySelectorAll("tr")) {
+      const texts = [...row.cells]
+        .filter((cell) => cell.innerText.trim())
+        .map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getBoundingClientRect();
+        });
+      texts.slice(1).forEach((text, i) => {
+        gaps.push(text.left - (texts[i]?.right ?? 0));
+      });
+    }
+    return Math.min(...gaps);
+  });
+
+/** 표가 상자 안에 들고, 칸의 낱말과 수가 갈리지 않고, 이웃한 칸의 글자가 떨어져 보인다 */
+async function expectRoomyTable(table: Locator, what: string) {
+  expect(await tableSpills(table), what).toEqual([]);
+  expect((await brokenWords(table.locator("th, td"))).broken, what).toEqual([]);
+  expect(await narrowestGap(table), `${what} 칸 사이`).toBeGreaterThan(11);
+}
+
+/** 보기 글이 정확히 그것인 단추 */
+const optionOf = (page: Page, option: string) =>
+  page.locator("main button").filter({
+    hasText: new RegExp(`^${option.replace(/[()+?.*]/g, "\\$&")}$`),
+  });
 
 /** 중수 넷이 `seed` 판을 끝까지 두되 `at`걸음에는 `card`를 낸 복기 기록 파일 */
 function archive(seed: number, at: number, card: string) {
@@ -111,12 +146,9 @@ test(
       expect(text.checked, what).toBeGreaterThan(0);
       expect(text.broken, what).toEqual([]);
       for (const table of await page.locator("main table").all())
-        expect(await tableSpills(table), what).toEqual([]);
+        await expectRoomyTable(table, what);
       if (step.kind === "quiz") {
-        const option = page
-          .locator("main button")
-          .filter({ hasText: step.options[step.answer] as string });
-        await option.first().click();
+        await optionOf(page, step.options[step.answer] as string).click();
         await expect(page.getByText("정답이에요!")).toBeVisible();
       }
       await page.screenshot({
@@ -131,3 +163,62 @@ test(
     await expect(page).toHaveURL(/\/review\/?$/);
   },
 );
+
+/** 카드 이름이 든 표(`NumberTable`)로 가르치는 단원 */
+const TABLE_LESSONS = [
+  {
+    path: "/hearts",
+    learn: /하트 배우기/,
+    lesson: HEARTS_LESSONS.find((l) => l.id === "hearts-review"),
+  },
+  {
+    path: "/mighty",
+    learn: /마이티 배우기/,
+    lesson: LESSONS.find((l) => l.id === BID_VALUE_LESSON_ID),
+  },
+];
+
+for (const { path, learn, lesson } of TABLE_LESSONS)
+  test(
+    `「${lesson?.title}」: 무늬를 이름으로 적어도 표가 휴대폰 상자 안에 들고 칸이 붙지 않는다`,
+    { tag: "@only-desktop" },
+    async ({ page }, info) => {
+      if (!lesson) throw new Error(`없는 단원: ${path}`);
+      await page.addInitScript(() => {
+        sessionStorage.setItem("mighty-splash-seen", "1");
+        localStorage.setItem(
+          "mighty-settings",
+          JSON.stringify({
+            state: { sound: false, suitStyle: "name" },
+            version: 1,
+          }),
+        );
+      });
+      await page.goto(path);
+      await page.getByRole("button", { name: learn }).click();
+      await page
+        .getByRole("button")
+        .filter({ has: page.getByText(lesson.title, { exact: true }) })
+        .click();
+      const bar = page.getByRole("progressbar", { name: "단원 쪽" });
+      const table = page.locator("[data-number-table] table");
+      for (const [i, step] of lesson.steps.entries()) {
+        await expect(bar).toHaveAttribute("aria-valuenow", String(i + 1));
+        if (step.kind !== "mission" && step.table)
+          for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 640 });
+            await expectRoomyTable(table, `${i + 1}쪽 폭 ${width}px`);
+            await table.screenshot({
+              path: info.outputPath(`table-${i + 1}-${width}.png`),
+            });
+          }
+        if (step.kind === "quiz")
+          await optionOf(
+            page,
+            suitText(step.options[step.answer] as string, "name"),
+          ).click();
+        await page.getByRole("button", { name: "다음", exact: true }).click();
+      }
+      await expect(page.getByText("단원 완료!")).toBeVisible();
+    },
+  );
