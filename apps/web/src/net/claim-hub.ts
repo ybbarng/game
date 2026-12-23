@@ -620,9 +620,13 @@ export class ClaimHub<View = unknown> {
         this.answered(n, sent, board);
         this.heard();
         if (board !== null) this.noteAhead(board);
-        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 판 번호가 맞을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
+        // 큰 메시지 뒤에 줄 선 화면은 답보다 늦게 오므로, 그 판까지 받았을 때만 모두 받은 것으로 본다. 끊겼다 이어진 뒤
         // 지금 화면이 오지 않아도 마찬가지라, 방장이 화면을 미뤄 봐주는 시간을 늘리지 못한다.
-        if (m.at === this.arrivedSeen)
+        if (
+          board !== null &&
+          this.arrivedSeen !== null &&
+          board <= this.arrivedSeen
+        )
           this.caughtUpAt = Math.max(this.caughtUpAt ?? 0, sent);
       }
       const list = this.rtts.get(from) ?? [];
