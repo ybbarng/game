@@ -76,6 +76,7 @@ export const EXTRA_SPECS = {
     "play-round",
     "online",
     "tutorial",
+    "tutorial-lessons",
     "variants",
     "fair-multi",
     "table-bar",

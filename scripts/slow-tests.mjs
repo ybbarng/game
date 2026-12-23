@@ -14,6 +14,12 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  readTimes,
+  SHARD_SECONDS,
+  specSeconds,
+  timesFromReports,
+} from "./affected-e2e.mjs";
 
 export const LABEL = "slow-test";
 const STATE_OPEN = "<!-- slow-tests-state";
@@ -128,6 +134,7 @@ export function parseState(body) {
       items: s.items ?? {},
       runs: Array.isArray(s.runs) ? s.runs : [],
       firstSeen: s.firstSeen ?? {},
+      ...(s.drift?.length ? { drift: s.drift } : {}),
     };
   } catch {
     return empty;
@@ -204,7 +211,27 @@ export function lackingGroups(state, { minHits }) {
 }
 
 /**
- * 이번 실행을 기록에 더하고 이슈에 올릴 시험을 고른다.
+ * 화면 시험을 조각에 나눌 때 쓰는 시간 기준(scripts/e2e-times.json)이 실제와 조각 하나 몫의 절반 넘게 다른 spec.
+ * 시험이 불어난 spec 하나를 가볍다고 보면 그 조각만 길어진다(2026-12-24 tutorial: 기준 30.5초, 실제 약 1,160초)
+ */
+export function timesDrift(actual, times) {
+  return Object.entries(actual)
+    .map(([spec, now]) => ({
+      spec,
+      was: Math.round(specSeconds(times, spec)),
+      now: Math.round(now),
+    }))
+    .filter(({ was, now }) => Math.abs(now - was) > SHARD_SECONDS / 2)
+    .sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was));
+}
+
+/** 이슈에 올릴 어긋난 기준: 화면 시험을 전부 잰 실행에서 minHits번 이어서 어긋난 것(한 번 우연히 느린 것은 뺀다) */
+export const steadyDrift = (state, { minHits }) =>
+  (state.drift ?? []).filter(({ hits }) => hits >= minHits);
+
+/**
+ * 이번 실행을 기록에 더하고 이슈에 올릴 시험을 고른다. 화면 시험을 전부 잰 실행이면 current.drift(timesDrift)로
+ * 어긋난 기준을 새로 적고, 일부만 잰 실행이면 앞에서 적은 것을 그대로 둔다.
  * current: { items, unitMs, e2eMs: number[], ran?: { unit, e2e } }(ran은 종류별로 null=전부 또는 돈 파일 경로 배열),
  * meta: { at: "YYYY-MM-DD", sha }.
  * 시험마다 "그 시험을 잰" 최근 window번 실행으로 판단한다. 고른 시험만 돈 실행에서 빠진 시험을 "빨라졌다"로 읽지
@@ -267,6 +294,12 @@ export function update(prev, current, config, meta) {
     firstSeen[id] = prev.firstSeen[id] ?? overIn(id)[0].at;
   }
 
+  // 이어서 몇 번 어긋났는지 함께 적는다. 한 번이라도 맞으면 처음부터 센다
+  const drift =
+    current.drift?.map((d) => ({
+      ...d,
+      hits: 1 + (prev.drift?.find((p) => p.spec === d.spec)?.hits ?? 0),
+    })) ?? prev.drift;
   // 그래도 크면 옛 실행부터 버린다. 시험마다 새 기록부터 남으므로 옛 값으로 되돌아가지 않고, 전체 실행까지 버렸으면
   // lackingGroups가 모자란다고 알린다
   let state;
@@ -275,7 +308,13 @@ export function update(prev, current, config, meta) {
     const kept = Object.fromEntries(
       Object.entries(items).filter(([id]) => used.has(id)),
     );
-    state = { v: 1, items: kept, runs, firstSeen };
+    state = {
+      v: 1,
+      items: kept,
+      runs,
+      firstSeen,
+      ...(drift?.length ? { drift } : {}),
+    };
     if (stateBlock(state).length <= STATE_MAX_CHARS || runs.length <= 1) break;
     runs = runs.slice(1);
   }
@@ -379,6 +418,21 @@ function bodyText(state, slow, config, meta, solo) {
       "",
     );
   }
+  const drift = steadyDrift(state, config);
+  if (drift.length) {
+    lines.push(
+      "### 조각 나누기 기준이 실제와 다르다",
+      "",
+      "CI는 `scripts/e2e-times.json`의 시간으로 화면 시험을 조각에 나눈다. 아래 spec은 기준과 실제가 크게 달라 한 조각만 길어질 수 있다. 시험이 불어난 까닭을 먼저 보고, 그 파일의 notes대로 기준을 새로 쓴다.",
+      "",
+      "| spec | 기준 | 실제 |",
+      "|---|---|---|",
+      ...drift.map(
+        ({ spec, was, now }) => `| \`${cell(spec)}\` | ${was}초 | ${now}초 |`,
+      ),
+      "",
+    );
+  }
   lines.push(
     "### 전체 시간",
     "",
@@ -400,16 +454,17 @@ function bodyText(state, slow, config, meta, solo) {
 }
 
 /** 이슈 제목: 남은 개수가 목록에서 바로 보이게 */
-export function issueTitle(slow, lacking = []) {
+export function issueTitle(slow, lacking = [], drift = []) {
   if (slow.length) return `느린 시험 ${slow.length}개: 기준을 넘는 시험 고치기`;
+  if (drift.length) return "느린 시험: 화면 시험 조각 기준 새로 쓰기";
   return lacking.length
     ? "느린 시험: 기록이 모자라 아직 모름"
     : "느린 시험: 지금은 없음";
 }
 
 /** 이슈를 열지 닫을지. 기록이 모자라 모르면 지금 상태(current)를 그대로 두고, 새로 만드는 이슈면 닫아 둔다 */
-export function issueStateOf(slow, lacking, current) {
-  if (slow.length) return "open";
+export function issueStateOf(slow, lacking, current, drift = []) {
+  if (slow.length || drift.length) return "open";
   return lacking.length ? (current ?? "closed") : "closed";
 }
 
@@ -495,6 +550,7 @@ async function main() {
 
   const current = { items: [], unitMs: null, e2eMs: [] };
   const ranFiles = { unit: [], e2e: [] };
+  const e2eReports = [];
   for (const f of args.unit) {
     const r = readJson(f);
     if (!r) continue;
@@ -510,12 +566,16 @@ async function main() {
     current.items.push(...p.items);
     ranFiles.e2e.push(...p.files);
     current.e2eMs.push(p.totalMs);
+    e2eReports.push(r);
   }
   current.ran = ranOf(
     args.selection ? readJson(args.selection) : null,
     ranFiles,
     current.e2eMs.length,
   );
+  const times = readTimes(path.join(here, "e2e-times.json"));
+  if (current.ran.e2e === null && times)
+    current.drift = timesDrift(timesFromReports(e2eReports), times);
   if (current.items.length === 0) {
     console.log("::warning::시험 시간이 하나도 없어 이슈를 건드리지 않는다");
     return;
@@ -532,7 +592,8 @@ async function main() {
     runUrl: process.env.RUN_URL,
   });
   const lacking = lackingGroups(state, config);
-  const title = issueTitle(slow, lacking);
+  const drift = steadyDrift(state, config);
+  const title = issueTitle(slow, lacking, drift);
   console.log(title);
   for (const s of slow) console.log(`  ${KIND_LABEL[s.kind]} ${s.name}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -547,7 +608,7 @@ async function main() {
   }
 
   // 첫 실행에서 나중을 위해 기록만 남길 때도 이슈가 있어야 한다(기록은 닫힌 이슈 본문에도 이어 둔다)
-  const state_ = issueStateOf(slow, lacking, issue?.state);
+  const state_ = issueStateOf(slow, lacking, issue?.state, drift);
   if (!issue) {
     try {
       await github("POST", "/labels", {
