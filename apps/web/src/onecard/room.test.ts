@@ -237,6 +237,97 @@ describe("원카드 일반방", () => {
     expect(troubles).toContain(`g1 ${omitted}`);
   });
 
+  describe("외친 참가자가 이어서 두 번 둘 때", () => {
+    /** 방장이 보내는 메시지를 고치거나(다른 값) 버린다(null) */
+    const rewriting =
+      (rewrite: (m: Record<string, unknown>) => unknown) =>
+      (t: Transport): Transport => ({
+        ...t,
+        send: (message, to) => {
+          const out = rewrite(message as Record<string, unknown>);
+          if (out !== null) t.send(out, to);
+        },
+      });
+
+    /** 참가자 차례까지 둔 뒤 한 번 둔다. 참가자의 `submit` 결과를 돌려준다 */
+    async function guestActs(
+      t: Awaited<ReturnType<typeof setup>>,
+      after: () => Promise<void> = async () => {},
+    ) {
+      const guest = t.guests[0] as Guest;
+      const turn = () => guest.match?.current().decision === "turn";
+      for (let i = 0; i < 20 && !turn(); i++) {
+        const view = t.match.current();
+        if (view.decision === "turn") t.match.submit({ type: "draw" });
+        await tick(t.clock, 50);
+      }
+      expect(turn()).toBe(true);
+      const result = guest.match?.submit({ type: "draw" });
+      await after();
+      await tick(t.clock, 50);
+      return result;
+    }
+
+    it.each([
+      ["확인 요청에 답하지 않으면", {}],
+      ["답하지 않으면서 내 행동 수를 null로 보내도", { mine: null }],
+      ["답하지 않으면서 내 행동 수를 글자로 보내도", { mine: "0" }],
+    ])("방장이 %s 참가자가 한 번 짚는다", async (_, screen) => {
+      const t = await setup(
+        2,
+        rewriting((m) =>
+          m.kind === "claim-pong"
+            ? null
+            : m.t === "snapshot"
+              ? { ...m, ...screen }
+              : m,
+        ),
+      );
+      t.guests[0]?.claims?.claim({});
+      await settleClaims(t.clock);
+      for (let i = 0; i < 3; i++) await guestActs(t);
+      const reason =
+        "방장이 내 행동은 받으면서 확인 요청에는 두 번 이어 답하지 않았어요. 외침을 빼거나 늦췄는지 확인할 수 없어요.";
+      // 참가자의 이의는 방장 기기에도 전해진다
+      expect(t.troubles).toEqual([`g1 ${reason}`, `host ${reason}`]);
+    });
+
+    it("방장이 내 행동 수를 낮춰 말하면 짚지는 못하지만, 참가자가 다음 차례에 둘 수 없게 된다", async () => {
+      const t = await setup(
+        2,
+        rewriting((m) =>
+          m.kind === "claim-pong"
+            ? null
+            : m.t === "snapshot"
+              ? { ...m, mine: 0 }
+              : m,
+        ),
+      );
+      t.guests[0]?.claims?.claim({});
+      await settleClaims(t.clock);
+      expect(await guestActs(t)).toEqual({ ok: true });
+      expect(await guestActs(t)).toEqual({
+        ok: false,
+        error: "앞 행동을 처리하는 중이에요.",
+      });
+      expect(t.troubles).toEqual([]);
+    });
+
+    it("두자마자 끊겼다 이어져 다시 보내도 정직한 방장을 짚지 않는다", async () => {
+      const t = await setup(2);
+      t.guests[0]?.claims?.claim({});
+      const cutOff = async () => {
+        t.net.disconnect("g1");
+        await flush();
+        t.net.reconnect("g1");
+        await pump(t.clock, () => t.host.lobby().seats[1]?.connected !== false);
+      };
+      for (let i = 0; i < 3; i++)
+        expect(await guestActs(t, cutOff)).toEqual({ ok: true });
+      expect(t.troubles).toEqual([]);
+    });
+  });
+
   it("고수 컴퓨터 자리(기억을 쓴다)가 낀 판도 참가자가 같은 사건을 들려주며 컴퓨터 수를 다시 세어 통과한다", async () => {
     const { clock, host, guests, match, troubles } = await setup(3, (t) => t, {
       humans: 2,
