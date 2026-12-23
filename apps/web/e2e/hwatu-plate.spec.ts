@@ -2,6 +2,7 @@ import { textWidth } from "../src/hwatu/plate-plan";
 import { prepareFast, TEST_SPEED } from "./fast";
 import { openScene, type Scene } from "./hwatu-scene";
 import { expect, type Locator, type Page, test } from "./test";
+import { lineSlack } from "./word-wrap";
 
 /*
  * 화투 자리 판(`HwatuPlateHead`·`HwatuCaptured`)의 글과 카드가 판 안에 들고 서로 가리지 않는지. 표시와 먹은 패가 많은 장면을
@@ -182,6 +183,88 @@ for (const { players, scene, yaks, see } of [
         await page.screenshot({
           animations: "disabled",
           path: info.outputPath(`minhwatu-${players}-${width}.png`),
+        });
+      }
+    },
+  );
+
+/** 바닥에 같은 달이 둘이라 뒤집은 패로 무엇을 먹을지 내가 고르는 장면 */
+const FLIPPED = [
+  { players: 2, scene: { seed: 13, moves: 5 } },
+  { players: 3, scene: { seed: 4, moves: 6 } },
+  { players: 4, scene: { seed: 19, moves: 6 } },
+];
+
+/** 가운데 판에서 더미·뒤집은 패, 상대 손패 뒷면, 판 아래 두 줄 글이 서로 겹친 것. `floor`면 바닥 카드도 본다 */
+const pileProblems = (board: Locator, floor: boolean) =>
+  board.evaluate((el, floor) => {
+    type Box = { name: string; r: DOMRect };
+    const boxes = (kind: string, root: ParentNode, selector: string): Box[] =>
+      [...root.querySelectorAll<HTMLElement>(selector)].map((e) => ({
+        name: `${kind} ${e.dataset.card ?? ""}`.trim(),
+        r: e.getBoundingClientRect(),
+      }));
+    const text = (kind: string, e: Element): Box => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return { name: kind, r: range.getBoundingClientRect() };
+    };
+    const deck = el.querySelector('[aria-label^="더미"]') as Element;
+    const flipped = [...el.querySelectorAll("[data-card]")].find(
+      (e) => !e.closest('[aria-label="바닥"]'),
+    )?.parentElement as Element;
+    const piles: Box[] = [
+      { name: "더미", r: deck.getBoundingClientRect() },
+      { name: "뒤집은 패", r: flipped.getBoundingClientRect() },
+    ];
+    const lines = [
+      text("앞 걸음", el.querySelector("p[aria-live]") as Element),
+      text("상태 줄", el.querySelector("[role=status]") as Element),
+    ];
+    const fans = boxes("뒷면", document, "[data-fan] > span");
+    const cards = floor
+      ? boxes("바닥", el, '[aria-label="바닥"] [data-card]')
+      : [];
+    const over = (a: Box, b: Box) =>
+      Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 &&
+      Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1;
+    const problems: string[] = [];
+    if (over(piles[0] as Box, piles[1] as Box)) problems.push("더미·뒤집은 패");
+    for (const a of [...piles, ...cards])
+      for (const b of [...lines, ...fans])
+        if (over(a, b)) problems.push(`${a.name}·${b.name}`);
+    return problems;
+  }, floor);
+
+for (const { players, scene } of FLIPPED)
+  test(
+    `민화투 ${players}명: 뒤집은 패를 고를 때 더미와 뒤집은 패가 상대 손패나 판 아래 글과 겹치지 않는다`,
+    { tag: "@only-phone-portrait" },
+    async ({ page }, info) => {
+      await open(page, "minhwatu", /나홀로 민화투/, players);
+      await openScene(page, "minhwatu", scene);
+      const board = page.getByRole("region", { name: "판", exact: true });
+      await expect(board).toContainText("뒤집은 패");
+      for (const [width, height] of [...SIZES, [360, 640]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(async () => (await page.locator("main").boundingBox())?.width)
+          .toBe(width);
+        await expect
+          .poll(
+            () => pileProblems(board, players === 4 && width < height),
+            `${width}×${height}`,
+          )
+          .toEqual([]);
+        // 두 줄이 되면 앞 걸음 글을 카드 쪽으로 밀어 올린다. 글꼴이 넓은 기기에서도 한 줄이게 여유를 본다
+        const status = board.getByRole("status");
+        expect(
+          await lineSlack(status, status.locator("../..")),
+          `${width}×${height}`,
+        ).toBeGreaterThan(0.15);
+        await page.screenshot({
+          animations: "disabled",
+          path: info.outputPath(`minhwatu-flip-${players}-${width}.png`),
         });
       }
     },
