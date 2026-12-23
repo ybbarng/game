@@ -26,6 +26,7 @@ import {
   JOKER_CALL_STEPS,
   JOKER_STEPS,
 } from "./joker-lessons";
+import { leadLesson } from "./lead-lessons";
 import { oddsLesson } from "./odds-lessons";
 import { ruffLesson } from "./ruff-lessons";
 import { scoreLesson } from "./score-lessons";
@@ -538,8 +539,9 @@ export const LESSONS: readonly Lesson[] = [
       },
     ],
   },
-  // 초급 1, 초급 5(docs/60-curriculum-mighty.md)
+  // 초급 1, 초급 4, 초급 5(docs/60-curriculum-mighty.md)
   bidCountLesson(),
+  leadLesson(),
   ruffLesson(),
   // 여기부터 중급
   countLesson(),

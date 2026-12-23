@@ -116,8 +116,8 @@ function baseRecord(state: MatchState, from: number): TrickRecord {
   };
 }
 
-/** 묻는 판: 다섯 손과 지금 턴 */
-export function openRecord(game: RecordGame): TrickRecord {
+/** 묻는 판: 다섯 손과 지금 턴. `friendCard`면 주공이 부른 프렌드 카드도 적는다 */
+export function openRecord(game: RecordGame, friendCard = false): TrickRecord {
   const state = startOf(game);
   const { round, rules } = state;
   const kiruda = round.goal?.kiruda ?? "NT";
@@ -125,7 +125,7 @@ export function openRecord(game: RecordGame): TrickRecord {
   return {
     ...record,
     facts: [
-      ...record.facts.filter((f) => !f.startsWith("프렌드")),
+      ...record.facts.filter((f) => friendCard || !f.startsWith("프렌드")),
       `여당 ${rulingTaken(state)}장`,
     ],
     open: round.hands.map((h) => sortHand(h, rules, kiruda)),
@@ -943,21 +943,25 @@ export const ENDGAME_PROBLEMS: Record<
 
 export const ENDGAME_STEP_DATA = new Map<Step, EndProblem>();
 
-function quizStep(problem: EndProblem): Step {
+/** 다섯 손을 보이고 낼 카드를 묻는 쪽(초급 4 lead-lessons.ts도 쓴다) */
+export function openQuiz(
+  problem: Omit<EndProblem, "concept">,
+  friendCard = false,
+): Step {
   const { game, lines, why, answer } = problem;
   const moves = Object.keys(lines);
   const at = moves.indexOf(answer);
   // 어느 단원이든 첫 퀴즈를 그릴 때 모든 단원의 보기와 정답을 읽는다(lazy-lesson.ts). 그때 판을 두지 않게, 판이 있어야 하는
   // 물음·표·풀이는 그 쪽을 그릴 때 만든다
   const question = once(() => questionOf(problem));
-  const record = once(() => openRecord(game));
+  const record = once(() => openRecord(game, friendCard));
   const outcomes = once(() =>
     moves.map((m) => ({
       text: `${why[m]} ${resultLine(game, lines[m] as string)}`,
       record: lineRecord(game, lines[m] as string),
     })),
   );
-  const step: Step = {
+  return {
     kind: "quiz",
     options: moves.map(moveLabel),
     answer: at,
@@ -974,6 +978,10 @@ function quizStep(problem: EndProblem): Step {
       return outcomes();
     },
   };
+}
+
+function quizStep(problem: EndProblem): Step {
+  const step = openQuiz(problem);
   ENDGAME_STEP_DATA.set(step, problem);
   return step;
 }
@@ -1262,11 +1270,14 @@ export const ENDGAME_EXAMPLES: Record<ExampleKey, EndExample> = {
 };
 
 /** 설명 쪽의 표: 다섯 손과, 설명이 권하는 카드부터 판 끝까지를 함께 보인다 */
-function shownRecord(key: ExampleKey): TrickRecord {
-  const { game, lines, answer } = ENDGAME_EXAMPLES[key];
+export function exampleRecord(
+  { game, lines, answer }: EndExample,
+  friendCard = false,
+): TrickRecord {
   const played = lineRecord(game, lines[answer] as string);
-  return { ...openRecord(game), tricks: played.tricks };
+  return { ...openRecord(game, friendCard), tricks: played.tricks };
 }
+const shownRecord = (key: ExampleKey) => exampleRecord(ENDGAME_EXAMPLES[key]);
 
 const endOf = (key: ExampleKey, move: string) => {
   const { game, lines } = ENDGAME_EXAMPLES[key];
