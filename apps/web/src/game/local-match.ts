@@ -174,8 +174,8 @@ export class LocalMatch<
   private work: Promise<void> = Promise.resolve();
   /** 컴퓨터 행동을 준비하는 중 */
   private botBusy = false;
-  /** 행동을 준비 중인 사람 자리 */
-  private readonly preparing = new Set<number>();
+  /** 사람 자리마다 준비 중인 행동(JSON) */
+  private readonly preparing = new Map<number, string>();
   /** 아직 보여 줄 수 없어 미룬 화면(자리별) */
   private readonly held = new Map<number, Snapshot<View, Event>[]>();
   /** 자리별로 마지막에 보낸 화면 */
@@ -586,6 +586,11 @@ export class LocalMatch<
     return { ok: true };
   }
 
+  /** 이 자리의 바로 이 행동을 이미 준비하는 중인가(끊겼다 이어진 참가자가 한 번 더 보냈다) */
+  isPreparing(seat: number, action: ActionT): boolean {
+    return this.preparing.get(seat) === JSON.stringify(action);
+  }
+
   /** 준비가 필요한 행동을 차례로 처리한다. 돌려준 약속은 이 행동을 처리하면(넣거나 버리면) 풀린다 */
   private enqueue(
     seat: number,
@@ -605,7 +610,7 @@ export class LocalMatch<
       ? (...a: unknown[]) => console.info("[fair]", ...a)
       : () => {};
     debug("줄 섬", seat, JSON.stringify(action));
-    if (!bot && !byClock) this.preparing.add(seat);
+    if (!bot && !byClock) this.preparing.set(seat, JSON.stringify(action));
     this.work = this.work.then(async () => {
       if (this.haltedReason) {
         if (!byClock) this.preparing.delete(seat);

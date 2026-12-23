@@ -16,7 +16,12 @@ import type {
   RuleSet,
 } from "@game/mighty-engine";
 import type { MatchHost, Snapshot, SubmitResult } from "@/game/host";
-import type { GameKit, KitLoggedAction, VerifyContext } from "@/game/kit";
+import {
+  type GameKit,
+  isUnsigned,
+  type KitLoggedAction,
+  type VerifyContext,
+} from "@/game/kit";
 import type { ArchiveSource } from "@/review/recorder";
 import { serializeDeals } from "@/review/replay";
 import { botCheckFor, lobbyBotPlan } from "./bot-plan";
@@ -92,7 +97,7 @@ export class RemoteMatch<
     readonly seat: number,
     first: Snapshot<View, Event>,
     /** 행동을 방장에게 보낸다. 방장 연결이 없어 보내지 못했으면 false */
-    private readonly sendAction: (action: ActionT) => boolean,
+    private readonly sendAction: (action: ActionT, nth?: number) => boolean,
     /** 보내기 전에 행동을 바꾼다(멘탈 포커: 낼 카드 열쇠 공개, 버릴 카드를 자리 표로). null이면 못 보낸다 */
     private readonly transform?: (action: ActionT) => ActionT | null,
     /** 내 차례가 아니어도 보낼 수 있는 행동(`GameKit.offTurn`) */
@@ -145,8 +150,30 @@ export class RemoteMatch<
     this.sent.push(JSON.stringify(outgoing));
     this.inFlight = true;
     this.expectMine = this.mine === null ? null : this.mine + 1;
-    this.undelivered = !this.sendAction(outgoing);
+    this.undelivered = !this.sendAction(outgoing, this.expectMine ?? undefined);
     return { ok: true };
+  }
+
+  /**
+   * 새로고침 전에 보낸 행동을 되살린다. 기록에 든 것보다 하나 많으면 마지막 것은 결과를 못 받았다. 방장에게 닿지 않았을 수
+   * 있으니 다시 보내고 결과를 기다린다(닿았으면 방장이 한 번만 처리한다). 기다리지 않으면 다른 행동을 골라 보낸 목록에 둘이
+   * 남고, 판 끝에 기록과 어긋난다. `before`는 다시 보내기 전에 부른다(카드 열쇠를 다시 공개한다)
+   */
+  restore(sent: readonly string[], before?: (action: ActionT) => void): void {
+    this.sent.push(...sent);
+    if (this.mine === null || this.sent.length !== this.mine + 1) return;
+    before?.(JSON.parse(this.sent.at(-1) as string) as ActionT);
+    this.inFlight = true;
+    this.expectMine = this.mine + 1;
+    this.undelivered = !this.sendLast();
+  }
+
+  /** 결과를 기다리는 행동을 한 번 더 보낸다 */
+  private sendLast(): boolean {
+    return this.sendAction(
+      JSON.parse(this.sent.at(-1) as string) as ActionT,
+      this.expectMine ?? undefined,
+    );
   }
 
   subscribe(listener: (snapshot: Snapshot<View, Event>) => void): () => void {
@@ -180,10 +207,17 @@ export class RemoteMatch<
     for (const l of listeners) l();
   }
 
-  /** 보낸 행동이 거절됐다 */
-  rejected(): void {
+  /**
+   * 보낸 행동이 거절됐다. 결과를 기다리는 행동의 거절이 아니면(같은 거절이 두 번 왔거나, 이미 기록에 들어간 행동의 거절)
+   * 보낸 목록을 그대로 두고 false: 받아들이면 기록에 든 행동이 보낸 목록에서 빠진다. `mine`을 모르는 옛 방장이면 다른 사람의
+   * 화면이 기다림을 먼저 풀 수 있어 그대로 받는다
+   */
+  rejected(nth?: number): boolean {
+    if (this.mine !== null && !this.inFlight) return false;
+    if (nth !== undefined && nth !== this.expectMine) return false;
     this.sent.pop();
     this.settle();
+    return true;
   }
 
   /**
@@ -196,7 +230,7 @@ export class RemoteMatch<
     if (this.inFlight && this.undelivered) {
       this.undelivered = false;
       this.resent = true;
-      this.sendAction(JSON.parse(this.sent.at(-1) as string) as ActionT);
+      this.sendLast();
       return;
     }
     if (!this.inFlight) return;
@@ -205,12 +239,12 @@ export class RemoteMatch<
     if (this.expectMine !== null) {
       if (mine >= this.expectMine) return;
       this.resent = true;
-      this.sendAction(JSON.parse(this.sent.at(-1) as string) as ActionT);
+      this.sendLast();
       return;
     }
     if (this.sent.length !== mine + 1) return;
     this.resent = true;
-    this.sendAction(JSON.parse(this.sent.at(-1) as string) as ActionT);
+    this.sendLast();
   }
 
   /** 다시 보낸 행동의 결과가 아직이다(바로 뒤에 오는 지금 화면은 그 결과가 아니다) */
@@ -229,7 +263,7 @@ export class RemoteMatch<
       // 화면이 왔다는 것은 방장과 다시 이어졌다는 뜻이니 바로 다시 보내고 결과를 기다린다(두 번 들어갈 수 없다).
       // 방장이 아직 이어 가기를 마치지 않아 거절하면 `rejected`가 기다림을 풀어 다시 누를 수 있다.
       this.undelivered = false;
-      this.sendAction(JSON.parse(this.sent.at(-1) as string) as ActionT);
+      this.sendLast();
     } else if (
       this.inFlight &&
       this.expectMine !== null &&
@@ -916,9 +950,13 @@ export class GuestRoom<
     this.match = new RemoteMatch<View, ActionT, Event>(
       this.seat,
       snapshot,
-      (action) => {
+      (action, nth) => {
         const delivered = this.hostId !== null;
-        if (this.hostId) this.send({ t: "action", action }, this.hostId);
+        if (this.hostId)
+          this.send(
+            { t: "action", action, ...(nth === undefined ? {} : { nth }) },
+            this.hostId,
+          );
         this.persistFair();
         return delivered;
       },
@@ -931,7 +969,9 @@ export class GuestRoom<
       mine,
       late,
     );
-    this.match.sent.push(...this.restoredSent);
+    this.match.restore(this.restoredSent, (action) =>
+      this.fair?.revealAgain(action),
+    );
     const round = (snapshot.view as { roundNumber?: unknown }).roundNumber;
     this.firstRound = typeof round === "number" ? round : null;
     for (const l of this.listeners.match) l(this.match);
@@ -1328,7 +1368,7 @@ export class GuestRoom<
         if (!this.fromHost(from)) return;
         // 거절된 행동은 기록에 없으므로 보낸 목록에서 뺀다. 보낼 때 남긴 목록에도 그 행동이 들어 있으니 다시 남긴다
         // (그대로 두면 새로고침 뒤 되살린 목록에 거절된 행동이 남아 판 끝 검증이 "내가 보낸 것과 다르다"고 한다).
-        this.match?.rejected();
+        this.match?.rejected(message.nth);
         this.persistFair();
         for (const l of this.listeners.rejected) l(message.error);
         break;
@@ -1618,9 +1658,7 @@ export class GuestRoom<
       }
       // 방장 시계가 남긴 기록(시간패, 응답 창 끝)과 방장 기기가 넣은 행동(`hostAction`)은 누가 둔 수가 아니다.
       // 엔진이 받아들일 수 있는지는 아래 `step`이 그대로 본다.
-      const byClock =
-        this.kit.timing?.strip(action) === null ||
-        this.kit.hostAction?.(action) === true;
+      const byClock = isUnsigned(this.kit, action);
       // 사람이 보낸 것이 아닌 기록은 맞춰 볼 사람이 없으니 게임이 따로 본다(방장이 지어내거나 뺀 청구 등)
       if (byClock && this.kit.verifyUnsigned) {
         const problem = this.kit.verifyUnsigned({

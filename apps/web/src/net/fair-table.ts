@@ -176,6 +176,11 @@ export interface KitFairSeat {
   snapshot(view: unknown, events: unknown[], resync?: boolean): void;
   /** 내가 보낼 행동을 자리 표로 바꾼다(못 바꾸면 null) */
   outgoing(action: unknown): unknown;
+  /**
+   * 새로고침 전에 `outgoing`으로 바꿔 보낸 행동을 다시 보낸다: 그때 공개하던 열쇠도 다시 공개한다(보내기 전에 새로고침하면
+   * 방장이 그 열쇠를 영영 기다린다)
+   */
+  revealAgain(action: unknown): void;
   /** 시드가 공개됐다: 첫 판 섞기에 낀다(시드로 판을 정하는 판). 없으면 할 일이 없다 */
   start?(): void;
 }

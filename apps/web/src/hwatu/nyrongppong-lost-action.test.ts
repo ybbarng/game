@@ -1,0 +1,127 @@
+// @vitest-environment node
+/**
+ * 나이롱뽕 암호화방: 참가자가 버린 순간에 끊기거나 새로고침했다. 버리기는 한 번만 기록에 들어가고, 게임 끝 검증은 정직한
+ * 방장을 짚지 않는다
+ */
+import { nyrongppongBeginnerBot } from "@game/nyrongppong-ai";
+import { type Action, STANDARD_RULES } from "@game/nyrongppong-engine";
+import { describe, expect, it } from "vitest";
+
+import { closeWhenDone } from "@/net/close-when-done";
+import { type AuditResult, GuestRoom } from "@/net/guest-room";
+import { HostRoom } from "@/net/host-room";
+import { losesUntilBack } from "@/net/unopened-round-fixture";
+import { nyrongppongRoomKit } from "@/nyrongppong/fair-table";
+import { onlineRules } from "@/nyrongppong/settings";
+
+import {
+  type AnyGuest,
+  guestRandom,
+  playHwatu,
+  setupHwatu,
+  until,
+} from "./fair-room-fixture";
+
+/** 이 씨앗이면 참가자가 선이라 첫 차례에 버린다 */
+const GUEST_FIRST = "nyrongppong-guest-first";
+
+const cardOf = (action: Action) =>
+  action.type === "discard" ? action.card : null;
+
+/** `card` 말고 다른 카드를 버리는 사람 */
+const otherCard = (card: string | null): typeof nyrongppongBeginnerBot => ({
+  name: "nyrongppong-other-card",
+  decide: (view, rng) =>
+    view.decision?.kind === "discard"
+      ? {
+          type: "discard",
+          card: view.hand.find((c) => c !== card) as string,
+        }
+      : nyrongppongBeginnerBot.decide(view, rng),
+});
+
+/** 참가자가 첫 카드를 버린 데까지. 버리면서 보낸 것 가운데 `lost`에 맞는 것은 사라진다 */
+async function discarded(lost: (message: Record<string, unknown>) => boolean) {
+  const room = await setupHwatu({
+    kit: nyrongppongRoomKit,
+    rules: onlineRules({ ...STANDARD_RULES, players: 2, rounds: 1 }),
+    guests: 1,
+    bot: nyrongppongBeginnerBot,
+    botLevel: 0,
+    HostRoom: HostRoom as never,
+    GuestRoom: GuestRoom as never,
+    seed: GUEST_FIRST,
+  });
+  const { host, guests, incidents } = room;
+  const guest = guests[0] as AnyGuest;
+  const line = losesUntilBack(guest, lost);
+  await host.start();
+  await playHwatu({
+    host,
+    guests,
+    bot: nyrongppongBeginnerBot,
+    incidents,
+    done: () => line.count() > 0,
+  });
+  /** 기록에 든 참가자의 버리기 수 */
+  const discards = () =>
+    (host.match?.actionLog() ?? []).filter(
+      (e) => e.seat === 1 && (e.action as Action).type === "discard",
+    ).length;
+  expect(discards()).toBe(0);
+  return { ...room, guest, line, discards };
+}
+
+describe("나이롱뽕 암호화방: 버린 순간에 끊긴 참가자", () => {
+  it("방장이 버린 카드의 열쇠를 기다리는 사이 끊겼다 이어져도, 버리기는 한 번 들어가고 정직한 방장을 짚지 않는다", async () => {
+    const { net, host, guest, line, discards, audits, incidents } =
+      await discarded((m) => m.k === "keys" && m.reason === "play");
+    net.disconnect("g0");
+    await until(() => host.lobby().seats[1]?.connected === false, "끊김");
+    line.back();
+    net.reconnect("g0");
+    await until(() => discards() === 1, "버리기");
+    await until(() => !guest.match?.awaiting(), "버리기의 결과");
+    host.abandon();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(discards()).toBe(1);
+    expect(incidents).toEqual([]);
+    expect(audits).toEqual([{ ok: true }]);
+  });
+
+  it("버리기가 닿지 않은 채 새로고침해도, 버리기는 한 번 들어가고 정직한 방장을 짚지 않는다", async () => {
+    const { net, clock, random, host, guest, discards, incidents } =
+      await discarded((m) => m.t === "action");
+    const lostCard = cardOf(JSON.parse(guest.match?.sent.at(-1) as string));
+    net.disconnect("g0");
+    guest.leave();
+    const fresh = new GuestRoom({
+      kit: nyrongppongRoomKit,
+      transport: net.join("g0-reloaded"),
+      name: "손님0",
+      token: guest.token,
+      secret: guest.secret,
+      fairStore: (guest as unknown as { fairStore: never }).fairStore,
+      clock,
+      testRandom: guestRandom(random.child("reloaded"), 0),
+    });
+    closeWhenDone(host, [fresh]);
+    const audits: AuditResult[] = [];
+    fresh.on("audit", (r) => audits.push(r));
+    fresh.on("incident", (n) => incidents.push(n as never));
+    await until(() => fresh.match !== null, "새로고침한 참가자 화면");
+    await playHwatu({
+      host,
+      guests: [fresh as unknown as AnyGuest],
+      // 다시 고르게 되면 다른 카드를 버린다
+      bot: otherCard(lostCard),
+      incidents,
+      done: () => discards() === 1 && !fresh.match?.awaiting(),
+    });
+    host.abandon();
+    await until(() => audits.length > 0, "게임 끝 검증");
+    expect(discards()).toBe(1);
+    expect(incidents).toEqual([]);
+    expect(audits).toEqual([{ ok: true }]);
+  });
+});

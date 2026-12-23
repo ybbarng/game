@@ -258,6 +258,16 @@ export class FairGuestSeat {
     }
   }
 
+  /** 새로고침 전에 보낸 행동을 다시 보낸다: 그때 공개하던 열쇠를 다시 공개한다 */
+  revealAgain(action: Action): void {
+    const deal = this.coordinator.deal;
+    const slot = (action as { deckSlot?: number }).deckSlot;
+    if (action.type === "play" && slot !== undefined)
+      this.device.reveal(deal, [slot], "play");
+    if (action.type === "dealMiss")
+      this.device.reveal(deal, this.mySlots(), "dealMiss");
+  }
+
   /** 다른 기기의 멘탈 포커 메시지. `from`은 연결 아이디로 확인한 자리 */
   receive(message: FairWire | FairControl, from: number): void {
     // 판을 멈추면 게임을 진행시키는 메시지(판 기록·물음)만 받지 않는다. 섞은 덱·열쇠·증명은 끝까지 받는다

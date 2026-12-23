@@ -834,6 +834,13 @@ export class HeartsGuestSeat {
     return action;
   }
 
+  /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
+  revealAgain(action: Action): void {
+    const slot = (action as { deckSlot?: number }).deckSlot;
+    if (action.type === "play" && slot !== undefined)
+      this.device.reveal(this.coordinator.deal, [slot], "play");
+  }
+
   receive(message: FairWire | FairControl, from: number): void {
     // 판을 멈추면 게임을 진행시키는 메시지(판 기록·물음)만 받지 않는다. 섞은 덱·열쇠·증명은 끝까지 받는다
     // (누가 조작했는지 확인하는 데 쓴다).

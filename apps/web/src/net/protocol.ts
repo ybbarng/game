@@ -149,7 +149,11 @@ export type GuestMessage<A = Action> =
       /** 방장 서명에 넣을 임의의 값(identity.ts) */
       nonce?: string;
     }
-  | { t: "action"; action: A }
+  /**
+   * `nth`: 기록에 들어가면 내 몇 번째 행동인가(1부터, 화면의 `mine`으로 센다). 다시 이어진 뒤 같은 행동을 한 번 더 보내도
+   * 방장이 한 번만 처리한다
+   */
+  | { t: "action"; action: A; nth?: number }
   | { t: "reveal"; secret: string }
   | { t: "chat"; text: string }
   /** 끝내기 투표의 표(`LobbyState.endVote`) */
@@ -181,10 +185,12 @@ export type HostMessage<V = PlayerView, E = GameEvent, A = Action> =
   | { t: "started"; commitments: Commitment[] }
   /**
    * `resync`: 다시 연결한 참가자에게 보내는 지금 화면(사건 없음).
-   * `mine`: 기록에 든 그 자리 행동 수. 새로고침한 방장이 받지 못한 행동을 참가자가 다시 보낸다
+   * `mine`: 기록에 든 그 자리 행동 수(방장 시계가 넣은 시간패 등은 빼고). 새로고침한 방장이 받지 못한 행동을 참가자가
+   * 다시 보낸다
    */
   | { t: "snapshot"; view: V; events: E[]; resync?: boolean; mine?: number }
-  | { t: "rejected"; error: string }
+  /** `nth`: 거절한 행동의 `nth`(실려 왔을 때만) */
+  | { t: "rejected"; error: string; nth?: number }
   /** 게임이 끝나면 모든 비밀 값과 행동 기록을 공개한다. 참가자가 시드와 진행을 직접 다시 계산해 확인한다 */
   | {
       t: "audit";

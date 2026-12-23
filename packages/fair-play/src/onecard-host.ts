@@ -770,6 +770,12 @@ export class OnecardGuestSeat<
     return { ...(action as object), fairSlots: slots } as Action;
   }
 
+  /** 새로고침 전에 보낸 행동을 다시 보낸다: 그 카드의 열쇠를 다시 공개한다 */
+  revealAgain(action: Action): void {
+    const slots = (action as { fairSlots?: number[] }).fairSlots ?? [];
+    if (slots.length > 0) this.revealSlots(slots);
+  }
+
   receive(message: FairWire | FairControl, from: number): void {
     if (this.halted && message.k === "log") return;
     switch (message.k) {

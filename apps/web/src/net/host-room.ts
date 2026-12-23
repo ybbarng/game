@@ -18,6 +18,7 @@ import type { BotRunner } from "@/game/bot-runner";
 import {
   botPlanOf,
   type GameKit,
+  isUnsigned,
   type KitBot,
   type KitLoggedAction,
 } from "@/game/kit";
@@ -131,6 +132,8 @@ interface GuestSeat {
   secret: string | null;
   /** 컴퓨터가 대신 두기를 거는 타이머를 끄는 함수 */
   standInTimer: (() => void) | null;
+  /** 마지막으로 받은 행동의 `nth`(늦게 거절할 때 싣는다) */
+  acting?: number | undefined;
 }
 
 /**
@@ -477,7 +480,7 @@ export class HostRoom<
         if (this.match !== match) return;
         if (guest.peerId)
           this.send(
-            { t: "snapshot", ...snapshot, mine: mineOf(match, seat) },
+            { t: "snapshot", ...snapshot, mine: this.mineOf(match, seat) },
             guest.peerId,
           );
         if (this.kit.isOver(snapshot.view)) void this.sendAudit();
@@ -961,7 +964,7 @@ export class HostRoom<
             t: "snapshot",
             view: match.viewFor(seat),
             events: startEvents,
-            mine: mineOf(match, seat),
+            mine: this.mineOf(match, seat),
           },
           guest.peerId,
         );
@@ -1086,13 +1089,30 @@ export class HostRoom<
       },
       onLateError: (seat, error) => {
         if (seat === 0) for (const l of this.errorListeners) l(error);
-        const peerId = this.guests.get(seat)?.peerId;
-        if (peerId) this.send({ t: "rejected", error }, peerId);
+        const guest = this.guests.get(seat);
+        if (guest?.peerId) this.reject(guest.peerId, error, guest.acting);
       },
       ...(start.resume ? { resume: start.resume } : {}),
     });
     bind(match);
     return match;
+  }
+
+  private reject(peerId: string, error: string, nth?: number): void {
+    this.send(
+      { t: "rejected", error, ...(nth === undefined ? {} : { nth }) },
+      peerId,
+    );
+  }
+
+  /** 기록 속 이 자리 행동 수. 방장 시계가 넣은 것(시간패 등)은 그 사람이 보낸 것이 아니라 뺀다 */
+  private mineOf(
+    match: { actionLog(): readonly KitLoggedAction<ActionT>[] },
+    seat: number,
+  ): number {
+    return match
+      .actionLog()
+      .filter((e) => e.seat === seat && !isUnsigned(this.kit, e.action)).length;
   }
 
   /**
@@ -1301,22 +1321,30 @@ export class HostRoom<
       }
       case "action": {
         const seat = this.seatOf(from);
-        if (seat === null) return;
+        const guest = seat === null ? undefined : this.guests.get(seat);
+        if (seat === null || !guest) return;
+        const nth = typeof message.nth === "number" ? message.nth : undefined;
         // 새로고침한 방장이 판을 아직 이어 가지 못했다. 말없이 버리면 참가자 화면이 결과를 영영 기다리니
         // 거절로 알려 기다림을 푼다(참가자 화면에 다시 내 차례가 보인다)
         if (!this.match) {
-          this.send(
-            { t: "rejected", error: "방장이 판을 이어 가는 중이에요." },
-            from,
-          );
+          this.reject(from, "방장이 판을 이어 가는 중이에요.", nth);
           return;
         }
+        // 끊겼다 이어진 참가자가 한 번 더 보낸 행동이다. 준비하는 중이면 그 결과가 곧 가고, 기록에 들었으면 결과가 이미
+        // 갔다. 거절하면 참가자가 보낸 목록에서 빼 판 끝에 기록과 어긋난다
+        if (
+          nth !== undefined &&
+          (this.match.isPreparing(seat, message.action) ||
+            nth <= this.mineOf(this.match, seat))
+        )
+          return;
+        guest.acting = nth;
         if (this.kit.guestMayAct && !this.kit.guestMayAct(message.action)) {
-          this.send({ t: "rejected", error: "할 수 없는 행동" }, from);
+          this.reject(from, "할 수 없는 행동", nth);
           return;
         }
         const result = this.match.submitAs(seat, message.action);
-        if (!result.ok) this.send({ t: "rejected", error: result.error }, from);
+        if (!result.ok) this.reject(from, result.error, nth);
         break;
       }
       case "chat": {
@@ -1470,7 +1498,7 @@ export class HostRoom<
               view: this.match.viewFor(seat),
               events: [],
               resync: true,
-              mine: mineOf(this.match, seat),
+              mine: this.mineOf(this.match, seat),
             },
             peerId,
           );
@@ -1528,13 +1556,6 @@ export class HostRoom<
 }
 
 /** 그 자리 행동이 기록에 몇 개인가(참가자가 보낸 행동이 들어갔는지 알려 주는 수) */
-function mineOf(
-  match: { actionLog(): readonly { seat: number }[] },
-  seat: number,
-): number {
-  return match.actionLog().filter((e) => e.seat === seat).length;
-}
-
 /** 멘탈 포커 메시지가 속한 판(원카드 다시 섞기 알림도 `deal`을 싣는다) */
 export function fairDealOf(message: FairMessage): number {
   const m = message as { deal?: number; query?: { deal?: number } };
